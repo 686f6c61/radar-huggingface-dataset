@@ -2,109 +2,98 @@
 
 ## Resumen
 
-AI-KSK/anima-aesthetic-1-1-workflows-279 no es un modelo de lenguaje en sentido estricto, sino un repositorio de grafos de ComfyUI (archivos JSON) asociados al modelo de generación de imágenes Anima Aesthetic 1.1, orientado a ilustración de estilo anime. El autor, AI-KSK, publica diez flujos de trabajo que cubren text-to-image, image-to-image, ControlNet, muestreo acelerado DMDX a cuatro pasos, renderizado en tres etapas, upscaling por teselas y reparación de caras y manos, además de pruebas con LoRAs Anima-Edit. El repositorio no incluye pesos del modelo ni LoRAs: solo los JSON y las imágenes de portada.
+AI-KSK/anima-aesthetic-1-1-workflows-279 no es un modelo de lenguaje, sino un repositorio de 10 grafos de ComfyUI publicados como parte del episodio 279 de la serie AI-KSK. Los flujos están construidos sobre modelos de imagen de terceros de las familias Qwen-Image (Qwen-Image-Edit) y FLUX, y cubren tareas de generación de imagen anime: text-to-image, image-to-image, ControlNet, muestreo acelerado con DMDX en 4 pasos, render en tres etapas, upscale por bloques (tiled) y reparación de rostros y manos.
 
-El interés de esta publicación es práctico: sirve como recetario reproducible para quienes ya trabajan con Anima Aesthetic 1.1 en ComfyUI y quieren atajar la configuración de pipelines complejos (ControlNet, upscaling por mosaicos, refinado facial). No aporta arquitectura, datos de entrenamiento ni evaluación de capacidades propias, porque el artefacto distribuido es un conjunto de grafos de nodos, no un checkpoint.
+El repositorio no redistribuye pesos ni entrena modelos: aporta el cableado de nodos, los ajustes concretos y el registro de lo que falló. El tamaño del repositorio es de 0,0 GB y contiene 10 archivos de workflow (342 nodos en total) más 10 imágenes de portada que son fotogramas de la ejecución registrada, no imágenes de stock.
 
-Dado que el tamaño del repositorio es de 0,0 GB y no hay pipeline declarado ni métricas publicadas, cualquier evaluación de rendimiento debe remitirse al modelo base Anima Aesthetic 1.1, cuyas especificaciones no figuran en la información disponible.
+Su relevancia es práctica: ofrece grafos exportados tal cual se ejecutaron, con la composición de nodos documentada (`PreviewImage` ×42, `CLIPTextEncode` ×24, `SaveImage` ×24, `VAEDecode` ×21, `KSampler` ×17, `LoraLoaderModelOnly` ×15), lo que permite reproducir pipelines de anime con ControlNet, LoRA y upscale sin partir de cero. La licencia del repositorio es Apache-2.0 para grafos y notas, mientras que los modelos referenciados quedan sujetos a sus propios términos.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | no disponible (el repositorio contiene grafos ComfyUI, no pesos de modelo) |
-| Parametros totales | no disponible |
-| Parametros activos | no disponible |
-| Longitud de contexto | no disponible |
-| Tipos de cuantizacion | no disponible |
-| Idiomas soportados | en (según metadatos del repo) |
-| Licencia | other |
-| Formato de pesos | JSON (grafos ComfyUI); no se distribuyen safetensors, GGUF ni checkpoints |
+| Arquitectura | No aplica (repositorio de workflows de ComfyUI sobre modelos de difusion Qwen-Image y FLUX) |
+| Parametros totales | No disponible |
+| Parametros activos | No aplica |
+| Longitud de contexto | No disponible |
+| Tipos de cuantizacion | No disponible |
+| Idiomas soportados | Ingles (etiqueta `en`); los nombres de archivo de los workflows incluyen caracteres en chino |
+| Licencia | Grafos y notas: Apache-2.0. Modelos referenciados: términos de terceros (licencia `other` en el repo) |
+| Formato de pesos | No redistribuye pesos; los grafos referencian archivos `.safetensors`, `.pth` y `.pt` de terceros |
 
 ## Arquitectura y entrenamiento
 
-El repositorio no contiene un modelo entrenado. Su contenido son diez archivos JSON de ComfyUI, cada uno con un grafo de nodos distinto: desde 17 nodos en el flujo básico de text-to-image hasta 60 nodos en el pipeline de text-to-image con ControlNet y reparación de cara y manos. Los flujos incluyen variantes de muestreo DMDX a cuatro pasos (19 nodos), renderizado en tres etapas (26 nodos), upscaling por teselas (45 nodos) y pruebas de LoRAs Anima-Edit con métodos IC (52 nodos).
+No se trata de un modelo entrenado por el autor. Los grafos se construyen sobre modelos de difusión de imagen de terceros: Qwen-Image (incluida la variante Qwen-Image-Edit) y la familia FLUX. El repositorio aporta la orquestación en ComfyUI: carga de checkpoints, codificación de prompts con `CLIPTextEncode`, muestreo con `KSampler`, decodificación con `VAEDecode` y guardado con `SaveImage`.
 
-No se especifican datos de entrenamiento, número de tokens, composición del dataset ni técnicas de alineación como RLHF o DPO, porque el objeto publicado no es un modelo generativo entrenado por el autor, sino una colección de configuraciones de inferencia para el modelo Anima Aesthetic 1.1 y LoRAs de terceros. La model card indica explícitamente que los archivos JSON se distribuyen sin modificar y que los pesos y LoRAs de terceros conservan sus propias licencias.
+Los flujos incorporan 16 nodos `LoraLoaderModelOnly` para intercambiar adaptadores sin recablear el grafo, además de etapas dedicadas de upscale/restauración y repintado con máscara (masked repaint). Los modelos referenciados por nombre de archivo incluyen checkpoints base de la familia Anima (`anima-base-202605-v1.0.safetensors`, `anima_aestheticV11.safetensors`, `anima-highres-aesthetic-boost.safetensors`), LoRA turbo (`anima-turbo-lora-v0.1.safetensors`, `anima-turbo-lora-v0.2.safetensors`), adaptadores LLLite (`anima-lllite-any-test-like-v2.safetensors`, `anima-lllite-inpainting-v2.safetensors`), un estudiante DMDX (`dmdx_student_final_comfy.safetensors`), el VAE de Qwen-Image (`qwen_image_HDR_vae_fp32_comfy.safetensors`), el codificador de texto `qwen_3_06b_base.safetensors`, detectores YOLOv8 para rostro y mano (`bbox/face_yolov8n.pt`, `bbox/hand_yolov8s.pt`), SAM (`sam_vit_b_01ec64.pth`), el modelo de segmentación de manos `segm/PitHandDetailer-v2-Test-v9c.pt` y el upscaler `4x_NMKD-Siax_200k.pth`. No se documenta el entrenamiento de ninguno de estos pesos.
 
 ## Capacidades
 
-- Generación de imágenes text-to-image mediante grafos de ComfyUI para el modelo Anima Aesthetic 1.1, con estilo orientado a anime.
-- Image-to-image con ControlNet para control preciso de composición y estructura.
-- Muestreo acelerado DMDX en cuatro pasos, pensado para reducir el coste de inferencia.
-- Renderizado en tres etapas para calidad progresiva.
-- Upscaling por teselas (tiled upscale) y ampliación a 1,5x.
-- Reparación de caras y manos en pipelines de imagen y de texto.
-- Pruebas de integración con LoRAs Anima-Edit y métodos de control IC.
-- No incluye capacidades de texto, razonamiento, código, tool calling, agentes ni audio.
+- Generación de imagen anime a partir de texto (text-to-image) mediante grafos dedicados.
+- Edición y transformación de imagen existente (image-to-image).
+- Control condicionado con ControlNet para composición y estructura precisas.
+- Muestreo acelerado en 4 pasos mediante el estudiante DMDX (`dmdx_student_final_comfy.safetensors`).
+- Render en tres etapas para mayor calidad final.
+- Upscale por bloques (tiled) y etapa de restauración/upscale con `4x_NMKD-Siax_200k.pth`.
+- Reparación de rostros y manos con detección YOLOv8 y segmentación SAM más PitHandDetailer.
+- Repintado con máscara (masked repaint) e inpainting mediante adaptadores LLLite.
+- Carga y combinación de múltiples LoRA (16 nodos `LoraLoaderModelOnly`).
+- Pruebas de LoRA de edición (Anima-Edit) y métodos de control de imagen (IC).
+- Entradas: una o más imágenes fijas y prompts de texto. Salidas: imágenes PNG.
 
 ## Casos de uso
 
-- Prototipado rápido de ilustración anime: el flujo de text-to-image de 17 nodos permite generar imágenes de prueba con el modelo base sin construir el grafo desde cero, útil para validar prompts y semillas antes de invertir en pipelines más costosos.
-- Control de composición en encargos de ilustración: el grafo con ControlNet (32 nodos) permite fijar poses y siluetas a partir de una imagen de referencia, lo que resulta adecuado para ilustradores que necesitan consistencia entre boceto y render final.
-- Iteración con presupuesto de cómputo ajustado: la variante DMDX de cuatro pasos reduce el número de evaluaciones del modelo por imagen, apropiada para sesiones de exploración masiva de variaciones o para hardware de gama media.
-- Producción de imágenes en alta resolución: el flujo de upscaling por teselas (45 nodos) permite ampliar ilustraciones por regiones, útil para láminas, portadas o material imprimible donde el detalle local importa.
-- Retoque de retratos generados: los grafos de reparación de caras y manos corrigen los artefactos típicos de la generación anime en extremidades y rostros, un paso habitual en la cadena de posproducción.
-- Evaluación de LoRAs de edición: el flujo de pruebas Anima-Edit con métodos IC (52 nodos) sirve para comparar el efecto de distintas LoRAs sobre una misma imagen base antes de adoptarlas en un pipeline estable.
-- Reproducción de tutoriales: los enlaces a vídeos en YouTube y Bilibili y a los espejos en Civitai y ModelScope permiten reconstruir el entorno del autor paso a paso, útil para formación de equipos.
+- Generación de ilustración anime desde prompt de texto: usar el grafo `Anima+Aesthetic+1.1｜文生图.json` (17 nodos) para producir imágenes con el checkpoint `anima_aestheticV11.safetensors` y el VAE de Qwen-Image.
+- Edición de imagen existente: emplear `Anima+Aesthetic+1.1｜图生图.json` (19 nodos) para transformar una imagen de entrada manteniendo coherencia de estilo.
+- Control estructural preciso: aplicar `Anima+Aesthetic+1.1｜ControlNet精准控制.json` (32 nodos) cuando se necesita fijar pose o composición antes de generar.
+- Iteración rápida con presupuesto de pasos bajo: usar `Anima+Aesthetic+1.1｜DMDX+四步极速版.json` (19 nodos) con el estudiante DMDX para obtener borradores en 4 pasos antes de un render final.
+- Render final de alta calidad: encadenar el grafo de tres etapas (`三阶高质量渲染.json`, 26 nodos) tras elegir una semilla y composición válidas.
+- Ampliación de resolución sin reventar VRAM: aplicar `分块放大.json` (45 nodos) con el upscaler NMKD-Siax y la etapa de restauración.
+- Reparación de caras y manos en ilustraciones producidas: ejecutar `图生图+CN+修脸+修手.json` (52 nodos) o `文生图+CN+修脸+修手+.json` (60 nodos), que combinan ControlNet, detección YOLOv8 y segmentación SAM.
+- Evaluación de LoRA de edición: usar `Testing+Anima-Edit+loras+and+IC-methods.json` (52 nodos) para comparar adaptadores Anima-Edit y métodos IC antes de fijar un pipeline.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible.
+No se han publicado resultados de benchmarks en la informacion disponible. El propio repositorio declara que no publica benchmark de tiempo de reloj porque el rendimiento depende de GPU, resolución, número de pasos y ajustes de offload.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible; depende del modelo base Anima Aesthetic 1.1 y de las LoRAs empleadas, cuyos pesos no se incluyen en el repositorio.
-- GPU recomendadas: no disponible por parte del autor; el uso de ComfyUI con ControlNet y upscaling por teselas sugiere GPUs con memoria suficiente para el checkpoint base y los modelos auxiliares, pero no se aportan cifras.
-- Compatibilidad con GPU de consumo: no confirmada en la información disponible.
-- Opciones de despliegue: ComfyUI como entorno principal; los grafos también se publican en RunningHub como servicio alojado con código de invitación.
-- Latencia y throughput: no disponibles; el flujo DMDX de cuatro pasos está diseñado para reducir pasos de muestreo, pero no se publican tiempos medidos.
+- VRAM estimada para inferencia: no disponible de forma explícita; los grafos referencian modelos de difusión de imagen de la familia Qwen-Image/FLUX junto con VAE FP32 (`qwen_image_HDR_vae_fp32_comfy.safetensors`), lo que implica requisitos de VRAM elevados en resolución nativa y menores con tiled upscale y offload.
+- GPU recomendadas: no disponibles en la documentación; el repositorio indica que los resultados dependen del hardware y la versión de ComfyUI.
+- Cabe en GPU de consumo: no confirmado; el uso de VAE FP32 y modelos FLUX/Qwen-Image sugiere que en GPUs de consumo se requerirá cuantización u offload, pero no se documenta.
+- Opciones de despliegue: ComfyUI (build reciente) con los nodos ComfyUI-TTP tile tools, ComfyUI-Easy-Use y rgthree-comfy. También hay copias ejecutables en RunningHub enlazadas al final del repositorio.
+- Latencia y throughput: no disponibles; el autor rechaza publicar cifras sin parámetros de contexto.
 
 ## Comparativa con modelos similares
 
-| Modelo | Tipo de artefacto | Parametros | Contexto | Licencia | Disponibilidad |
-|---|---|---|---|---|---|
-| AI-KSK/anima-aesthetic-1-1-workflows-279 | Grafos ComfyUI (JSON) | no aplica | no aplica | other | Hugging Face, ModelScope, Civitai, RunningHub |
-| Anima Aesthetic 1.1 (modelo base) | Checkpoint de generación de imágenes | no disponible | no disponible | no disponible | referenciado, no incluido en este repo |
-| Repositorios de workflows ComfyUI de terceros | Grafos JSON | no aplica | no aplica | variable | Hugging Face, Civitai |
+| Aspecto | AI-KSK/anima-aesthetic-1-1-workflows-279 | Repositorio de workflows ComfyUI genérico | Checkpoint anime de la familia Anima |
+|---|---|---|---|
+| Tipo | Grafos de ComfyUI sobre Qwen-Image/FLUX | Grafos de ComfyUI sobre otros modelos | Pesos de modelo de difusión |
+| Parámetros | No aplica | No aplica | No disponible |
+| Contexto | No aplica | No aplica | No aplica |
+| Rendimiento medido | No publicado | Habitualmente no publicado | No disponible |
+| Licencia | Apache-2.0 (grafos), terceros (modelos) | Variable | Términos del autor del checkpoint |
+| Disponibilidad | Hugging Face y RunningHub | Hugging Face y foros | Hugging Face y repos de terceros |
 
-La comparación con modelos de lenguaje no procede: este repositorio no compite en la categoría de LLM ni de modelos generativos entrenados, sino en la de recursos de configuración para ComfyUI. Frente a otros repositorios de workflows, su valor diferencial es la cobertura de diez pipelines concretos con espejos verificados y tutoriales en vídeo.
+No se dispone de datos suficientes para comparar rendimiento numérico con alternativas concretas.
 
 ## Limitaciones y advertencias
 
-- El repositorio no contiene pesos de modelo ni LoRAs; sin el checkpoint Anima Aesthetic 1.1 y las LoRAs correspondientes, los grafos no son ejecutables.
-- La licencia "other" no especifica condiciones de uso comercial; debe consultarse la licencia del modelo base y de cada LoRA de terceros antes de desplegar en producción.
-- Los resultados dependen del prompt, la semilla y la configuración del sampler, según advierte el propio autor; no hay garantía de reproducibilidad entre entornos.
-- Los enlaces a RunningHub incluyen códigos de invitación que pueden beneficiar económicamente al autor; la model card también incluye un enlace de afiliado a la plataforma 88API.
-- El repositorio está etiquetado únicamente en inglés y no documenta sesgos del modelo base ni riesgos de contenido generado.
-- No se aportan métricas de calidad, tiempos de inferencia ni comparaciones cuantitativas con otros pipelines, lo que limita la evaluación objetiva.
-- La fecha de creación del repositorio (2026-11-07) y la de actualización (2026-12-10) figuran en los metadatos; conviene verificar su vigencia antes de reutilizar los grafos con versiones posteriores de ComfyUI.
+- Los grafos resuelven los pesos por nombre de archivo exacto; si los archivos se renombran o se colocan en otra subcarpeta, los loaders fallan (de forma silenciosa o ruidosa según el nodo).
+- Apilar varios LoRA multiplica su efecto en lugar de mezclarlo; se recomienda cargar un solo movimiento o estilo cada vez.
+- Los resultados dependen del hardware y de la versión de ComfyUI; un grafo que funciona en un build puede fallar en otro sin cambiar el JSON.
+- El repositorio no redistribuye pesos ni reclama autoría sobre los modelos referenciados; los términos de uso de cada checkpoint y LoRA son responsabilidad del usuario.
+- Algunos nombres de archivo de modelo referenciados incluyen términos NSFW; conviene revisar la idoneidad de cada peso antes de usarlo en producción.
+- La licencia `other` del repositorio y la mención de Apache-2.0 para grafos y notas deben verificarse antes de uso comercial; los modelos de terceros tienen sus propias restricciones.
+- No hay benchmarks ni métricas de latencia publicadas, por lo que no se puede garantizar un rendimiento concreto en producción.
 
 ## Enlaces
 
-- Repositorio en Hugging Face: https://huggingface.co/AI-KSK/anima-aesthetic-1-1-workflows-279
-- Tutorial en YouTube: https://youtu.be/ShiAjBa8EXc
-- Tutorial en Bilibili: https://www.bilibili.com/video/BV1xJKB6vEfp/
-- Espejo en ModelScope: https://modelscope.cn/models/Sunjian520/anima-aesthetic-1-1-workflows-279
-- Civitai, upscale 1.5x: https://civitai.com/models/3040551
-- Civitai, ControlNet: https://civitai.com/models/3040552
-- Civitai, DMDX 4 pasos: https://civitai.com/models/3040554
-- Civitai, render en tres etapas: https://civitai.com/models/3040555
-- Civitai, tiled upscale: https://civitai.com/models/3040556
-- Civitai, image-to-image con ControlNet y reparación: https://civitai.com/models/3040558
-- Civitai, image-to-image: https://civitai.com/models/3040559
-- Civitai, text-to-image con ControlNet y reparación: https://civitai.com/models/3040560
-- Civitai, text-to-image base: https://civitai.com/models/3040561
-- Civitai, pruebas de LoRA Anima-Edit: https://civitai.com/models/3040562
-- RunningHub, upscale 1.5x: https://www.runninghub.ai/post/2078721287299805186?inviteCode=rh-v1111
-- RunningHub, image-to-image: https://www.runninghub.ai/post/2078721264412741633?inviteCode=rh-v1111
-- RunningHub, render en tres etapas: https://www.runninghub.ai/post/2078721272133029889?inviteCode=rh-v1111
-- RunningHub, pruebas de LoRA e IC: https://www.runninghub.ai/post/2078721128689258497?inviteCode=rh-v1111
-- RunningHub, texto con control y reparación: https://www.runninghub.ai/post/2078374939884212225?inviteCode=rh-v1111
-- RunningHub, imagen con control y reparación: https://www.runninghub.ai/post/2078374948430950401?inviteCode=rh-v1111
-- RunningHub, text-to-image: https://www.runninghub.ai/post/2078374989396717570?inviteCode=rh-v1111
-- RunningHub, DMDX cuatro pasos: https://www.runninghub.ai/post/2078374958207700993?inviteCode=rh-v1111
-- RunningHub, tiled upscale: https://www.runninghub.ai/post/2078374969167417346?inviteCode=rh-v1111
-- RunningHub, ControlNet: https://www.runninghub.ai/post/2078374978801905666?inviteCode=rh-v1111
-- Materiales complementarios del autor: https://pan.quark.cn/s/f2b25509534c
-- Plataforma 88API (enlace de afiliado): https://88api.ai/sign-up?aff=usx3
+- Hugging Face: https://huggingface.co/AI-KSK/anima-aesthetic-1-1-workflows-279
+- Tutorial en Bilibili (chino): https://www.bilibili.com/video/BV1xJKB6vEfp/
+- Tutorial en YouTube: https://www.youtube.com/watch?v=ShiAjBa8EXc
+- Copia ejecutable en RunningHub: https://www.runninghub.ai/post/2078374939884212225?inviteCode=rh-v1111
+- Copia ejecutable en RunningHub: https://www.runninghub.ai/post/2078374948430950401?inviteCode=rh-v1111
+- Copia ejecutable en RunningHub: https://www.runninghub.ai/post/2078374958207700993?inviteCode=rh-v1111
+- Copia ejecutable en RunningHub: https://www.runninghub.ai/post/2078374969167417346?inviteCode=rh-v1111
+- Copia ejecutable en RunningHub: https://www.runninghub.ai/post/2078374978801905666?inviteCode=rh-v1111

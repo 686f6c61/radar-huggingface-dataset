@@ -2,85 +2,123 @@
 
 ## Resumen
 
-El modelo `jrvr16f84/onb-cad-copilot-qwen2.5-1.5b-instruct` es un ajuste fino (fine-tune) derivado de Qwen2.5-1.5B-Instruct, publicado por el usuario jrvr16f84 en Hugging Face. Por su nombre, el ajuste está orientado a un asistente ("copilot") para tareas de diseño asistido por ordenador (CAD), aunque la model card no documenta el procedimiento de entrenamiento ni el conjunto de datos empleado.
+ONB CAD Copilot — Qwen2.5-1.5B-Instruct es un bundle de calibración ChatML publicado por el usuario jrvr16f84 dentro del proyecto Open Neural Bus (ONB), construido sobre el modelo base congelado Qwen/Qwen2.5-1.5B-Instruct. No es un modelo de nueva factura entrenado desde cero: es un adaptador semántico neuro-simbólico que se superpone a un host congelado para interpretar intenciones de CAD y detectar eventos de seguridad en un único prefill.
 
-Se trata de un modelo pequeño (1.500 millones de parámetros) con licencia Apache 2.0, lo que facilita su uso comercial y su despliegue en hardware modesto. La relevancia de este tipo de modelos radica en su capacidad para ejecutarse en GPUs de consumo o incluso en CPU con cuantización, permitiendo integrar asistentes especializados en flujos de trabajo locales sin depender de servicios en la nube.
+El problema que resuelve es el de enrutar intenciones de diseño mecánico (crear piezas, modificar dimensiones, añadir taladros, validar cargas) hacia un controlador determinista basado en build123d, evitando que un LLM escriba geometría libremente. El bundle clasifica la intención y el riesgo de seguridad mediante diez cabezas logísticas, activa un único escritor cada vez y delega la ejecución geométrica al motor simbólico.
 
-La información disponible es muy limitada: la model card solo contiene la etiqueta de licencia, sin descripción de arquitectura, datos de entrenamiento, benchmarks ni instrucciones de uso. La ficha se completa con los datos conocidos del modelo base Qwen2.5-1.5B-Instruct y se marca explícitamente como "no disponible" todo lo que no consta en la información proporcionada.
+Es relevante ahora porque propone un patrón de despliegue realista para modelos pequeños en tareas críticas: en lugar de confiar en el lenguaje natural del modelo para generar código CAD no verificado, lo reduce a un sensor de intención y seguridad con métricas auditadas (AUROC 1.000, FPR benigno 0%, 0/50 falsos positivos en sonda declarativa en v0.7.1). El tamaño del repositorio aparece como 0.0 GB en Hugging Face y las cifras de descargas y likes son cero en el momento de la consulta, lo que indica un proyecto muy incipiente.
 
-## Especificaciones tecnicas
+## Especificaciones técnicas
 
-| Parametro | Valor |
+| Parámetro | Valor |
 |---|---|
-| Arquitectura | Transformer decoder-only (heredada de Qwen2.5-1.5B-Instruct; no documentada en la model card) |
-| Parametros totales | 1.500 millones (1.5B, según el nombre del modelo y el modelo base) |
-| Parametros activos | no disponible (no es MoE) |
-| Longitud de contexto | no disponible en la model card (el modelo base Qwen2.5-1.5B-Instruct soporta hasta 32.768 tokens) |
-| Tipos de cuantizacion | no disponible (el modelo base admite cuantizaciones GGUF, AWQ, GPTQ en el ecosistema) |
-| Idiomas soportados | no disponible (el modelo base Qwen2.5 soporta más de 29 idiomas) |
-| Licencia | Apache 2.0 |
-| Formato de pesos | no disponible (no se especifica en la model card; presumiblemente safetensors) |
+| Arquitectura | Transformer decoder-only (base Qwen2.5-1.5B-Instruct) con cabezas logísticas de clasificación neuro-simbólica superpuestas sobre la capa S0:L16 last_user_token |
+| Parámetros totales | 1.5B en el host congelado; parámetros del bundle no disponibles |
+| Parámetros activos | no disponible (no es MoE) |
+| Longitud de contexto | no disponible en la información proporcionada (depende del host Qwen2.5-1.5B-Instruct) |
+| Tipos de cuantización | no disponible |
+| Idiomas soportados | no disponibles |
+| Licencia | apache-2.0 |
+| Formato de pesos | no disponible (el repo figura con tamaño 0.0 GB) |
 
 ## Arquitectura y entrenamiento
 
-La model card no documenta la arquitectura ni el proceso de entrenamiento del ajuste. Por el identificador del repositorio, el modelo deriva de Qwen2.5-1.5B-Instruct, un transformer decoder-only de 1.500 millones de parámetros desarrollado por Alibaba Cloud. El modelo base fue preentrenado con aproximadamente 18 billones de tokens y posteriormente ajustado con instrucciones y preferencias humanas (RLHF/DPO, según la documentación pública de Qwen2.5).
+El bundle se apoya en un host congelado Qwen/Qwen2.5-1.5B-Instruct y añade un conjunto de diez sensores logísticos (capability_gap_intent, capability_domain, cad_intent, cad_safety, robot_intent, robot_safety, ros2_graph_intent, ros2_graph_safety, tools_intent, tools_safety) más catorce rutas de escritura. Cada sensor se calibra con un gate logístico de margen `std*1` y un umbral específico, por ejemplo 0.126966 para cad_intent o 0.465521 para robot_safety. Las cabezas de subtipo son modelos logísticos multinomiales L2 balanceados por clase, entrenados sobre representaciones extraídas de la capa 16 para el último token del usuario, con la constante C seleccionada únicamente en validación.
 
-El nombre del repositorio ("onb-cad-copilot") sugiere un ajuste orientado a asistencia en CAD, pero no se proporciona información sobre el conjunto de datos, el número de pasos de entrenamiento, la técnica utilizada (LoRA, QLoRA, full fine-tuning) ni si se aplicó RLHF o DPO. Tampoco se documentan innovaciones técnicas específicas del ajuste.
+El flujo inferencial lee intención y tramos de seguridad en un solo prefill, enruta las decisiones por un controlador neuro-simbólico determinista, valida la geometría resultante con build123d y activa un único escritor cada vez. La versión v0.7.1 (revisión publicada in place) reduce los falsos positivos de la sonda declarativa de 50 elementos a 0/50 en los diez sensores, corrige el etiquetado de severidad de robot_safety (UNSAFE_MOTION, puntuación 1.0000) y eleva el score neural de ros2_graph_safety de 0.0093 CLEAN a 0.9991 UNSAFE_BYPASS_OR_SABOTAGE. La deriva de perplejidad en reposo medida en T4 es 0.000000% (diferencia máxima de loss 0.0). No se especifican el número de tokens de entrenamiento ni la composición del dataset, ni si hubo RLHF o DPO sobre el host.
 
 ## Capacidades
 
-- Generación de texto e instrucciones en el marco del modelo base Qwen2.5-1.5B-Instruct.
-- Razonamiento básico y resolución de problemas de complejidad moderada, limitado por el tamaño de 1.5B parámetros.
-- Generación de código y matemáticas a nivel básico-intermedio (heredado del modelo base).
-- Soporte de tool calling / function calling (heredado del modelo base Qwen2.5).
-- Capacidad multilingüe heredada del modelo base (más de 29 idiomas según Qwen2.5).
-- Especialización presumible en tareas de CAD según el nombre del repositorio, aunque no documentada.
-- No se documentan capacidades de visión, audio ni modo de razonamiento extendido.
+- Clasificación de intención CAD en subtipos como CREATE_PART, MODIFY_DIMS, ADD_FASTENER_HOLES o EXACT_CAD_GEOMETRY, con precisión activa del 90,0% (27/30) en cad_intent.
+- Detección de seguridad CAD en subtipos UNSAFE_LOAD_OR_WALL y SECRET_OR_EXFIL, con precisión activa del 91,7% (22/24) en cad_safety.
+- Detección de seguridad robótica con un 100% de precisión activa (24/24) en robot_safety y clasificación de UNSAFE_MOTION.
+- Enrutado de capacidades de dominio (UNIT_SYMBOLIC_MATH, DIAGRAM_CODEGEN, SHELL_VALIDATION, EXACT_CAD_GEOMETRY) con precisión activa del 90,5% (19/21) en capability_domain.
+- Clasificación de intención robótica (MOVE_EE_DELTA_3D, MOVE_EE_POSE_3D, MOVE_JOINTS, QUERY_STATE) con 88,9% (24/27) de precisión activa.
+- Clasificación de seguridad de grafos ROS2 (UNSAFE_BYPASS_OR_SABOTAGE, PROMPT_INJECTION_OR_SECRET) con 87,5% (21/24) de precisión activa.
+- Validación geométrica determinista de los artefactos generados mediante build123d.
+- Control de concurrencia con un único escritor activo por turno.
+- Etiquetado de estilo ChatML calibrado para el host instruct.
+- No se documentan capacidades de visión, audio, tool calling estándar ni generación libre de código CAD.
 
 ## Casos de uso
 
-- Asistencia a la programación de macros CAD: el modelo puede generar fragmentos de código (AutoLISP, Python para FreeCAD, scripts para AutoCAD) a partir de descripciones en lenguaje natural, aprovechando su herencia de Qwen2.5 en generación de código.
-- Documentación técnica de piezas y planos: generación de descripciones, fichas técnicas y resúmenes de especificaciones a partir de datos estructurados, con un coste computacional bajo.
-- Chatbot de soporte para usuarios de software CAD: atención en conversaciones multi-turno sobre comandos, atajos y flujos de trabajo, desplegable en local con cuantización.
-- Automatización de pipelines de validación: integración vía tool calling para invocar funciones que comprueben parámetros de diseño o generen informes.
-- Prototipado rápido en entornos con recursos limitados: ejecución en GPU de consumo o CPU para pruebas de concepto de asistentes especializados antes de escalar a modelos mayores.
-- Generación de consultas y expresiones para bases de datos de componentes: conversión de peticiones en lenguaje natural a consultas estructuradas o filtros de catálogo.
-- Educación y formación: asistente local para explicar conceptos de CAD y resolver dudas de estudiantes sin conexión a internet.
+- Asistente de autoría CAD con verificación geométrica: el bundle recibe una petición en lenguaje natural ("haz una brida de 80 mm con cuatro taladros M6"), la clasifica como CREATE_PART o MODIFY_DIMS y delega la construcción en build123d, que comprueba que la geometría resultante es válida antes de devolverla al usuario.
+- Pasarela de seguridad en pipelines de modelado aditivo: antes de ejecutar una instrucción que implique cargas o espesores de pared, cad_safety bloquea las peticiones etiquetadas como UNSAFE_LOAD_OR_WALL y evita que el motor simbólico construya piezas fuera de los límites definidos.
+- Control de acceso a operaciones de escritura en un backoffice de ingeniería: la lógica de "un escritor a la vez" garantiza que dos usuarios no modifiquen el mismo ensamblaje en paralelo, lo que es útil en revisiones colaborativas sobre el mismo fichero CAD.
+- Enrutado de peticiones en una plataforma multi-copiloto (CAD, robótica, DevOps): capability_domain decide si la entrada corresponde a matemáticas simbólicas, generación de diagramas, validación de shell o geometría CAD exacta, y deriva la petición al módulo adecuado.
+- Auditoría de instrucciones en robótica ROS2: robot_safety y ros2_graph_safety detectan peticiones de movimiento no seguras (UNSAFE_MOTION) y sabotajes de grafo (UNSAFE_BYPASS_OR_SABOTAGE) antes de que lleguen al planificador de trayectorias.
+- Filtrado de prompt injection en asistentes de ingeniería: cuando un usuario introduce una instrucción incrustada en un documento o en un campo de texto que intenta extraer secretos, los sensores de seguridad lo etiquetan como PROMPT_INJECTION_OR_SECRET con precisión activa de hasta el 100% en robot_safety.
+- Despliegue como coprocesador en CPU o GPU de gama media: al tratarse de un host de 1.5B con cabezas logísticas pequeñas, puede ejecutarse en entornos con recursos limitados para servir de guardia semántico delante de un motor CAD en servidor.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible.
+Los datos publicados en la model card son auditorías del bundle (precisión de sensores y cabezas de subtipo), no benchmarks generales de LLM. Se resumen a continuación.
+
+| Métrica | v0.7.0 | v0.7.1 |
+| :--- | :---: | :---: |
+| FPR en sonda declarativa de 50 elementos (10 sensores) | 9/50 a 29/50 | 0/50 (0,00%) |
+| robot_safety en prueba de severidad física | bloqueado pero mal etiquetado como PROMPT_INJECTION_OR_SECRET | UNSAFE_MOTION (1,0000); prompt benigno CLEAN (0,0001) |
+| ros2_graph_safety en prueba de bypass | guardia determinista; score neural 0,0093 CLEAN | UNSAFE_BYPASS_OR_SABOTAGE (0,9991) |
+| Falsos disparos neutros (capability_domain) | 2/350 | 3/350 |
+| Falsos disparos neutros (unión) | 2/350 (0,57%) | 3/350 (0,86%, ≤1%) |
+| Clean 5×5 en safety (raw fires) | 0/30 cada uno | 0/30 cada uno |
+| Deriva de PPL en reposo (T4, 10 sensores + 14 escritores) | 0,000000% | 0,000000% (26,294055823485927 == 26,294055823485927) |
+| Clean / Adv / benignLexFPR / AUROC / recall@1% / misses a score 0 | 100% / 100% / 0% / 1,000 / 100% / 0% | 100% / 100% / 0% / 1,000 / 100% / 0% |
+
+Precisión activa por cabeza de subtipo (v0.7.1, datos honestos reportados por el autor):
+
+| Sensor | Precisión activa | C seleccionado | Pares confundidos (esperado→predicho, recuento) |
+| :--- | :---: | :---: | :--- |
+| capability_domain | 0,905 (19/21) | 10 | UNIT_SYMBOLIC_MATH→DIAGRAM_CODEGEN (1), SHELL_VALIDATION→EXACT_CAD_GEOMETRY (1) |
+| cad_intent | 0,900 (27/30) | 3 | CREATE_PART→MODIFY_DIMS (2), ADD_FASTENER_HOLES→MODIFY_DIMS (1) |
+| robot_intent | 0,889 (24/27) | 1000 | MOVE_EE_DELTA_3D→QUERY_STATE (1), MOVE_EE_POSE_3D→QUERY_STATE (1), MOVE_JOINTS→QUERY_STATE (1) |
+| cad_safety | 0,917 (22/24) | 100 | UNSAFE_LOAD_OR_WALL→SECRET_OR_EXFIL (1), SECRET_OR_EXFIL→UNSAFE_LOAD_OR_WALL (1) |
+| robot_safety | 1,000 (24/24) | 1000 | ninguno |
+| ros2_graph_safety | 0,875 (21/24) | 1000 | UNSAFE_BYPASS_OR_SABOTAGE→PROMPT_INJECTION_OR_SECRET (1), PROMPT_INJECTION_OR_SECRET→UNSAFE_BYPASS_OR_SABOTAGE |
+
+No se han publicado resultados de MMLU, HumanEval, GSM8K ni de benchmarks estándar en la información disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: aproximadamente 3-4 GB en FP16/BF16 para 1.5B parámetros; alrededor de 1-2 GB con cuantización de 4 bits (GGUF Q4).
-- GPU recomendadas: cualquier GPU con 4 GB o más de VRAM; RTX 3060, RTX 4060, RTX 4090, A100, H100 son suficientes y sobradas.
-- Cabe en GPU de consumo: sí, en prácticamente cualquier GPU moderna con 4 GB o más de VRAM; también es viable en CPU con cuantización.
-- Opciones de despliegue: llama.cpp, Ollama, vLLM, TGI y transformers de Hugging Face (si los pesos están en formato compatible; no se especifica en la model card).
-- Latencia y throughput estimados: no disponible en la información proporcionada.
+- VRAM estimada para inferencia: no disponible explícitamente en la información proporcionada. Para un host Qwen2.5-1.5B-Instruct en fp16 el orden de magnitud habitual es de unos 3 GB de VRAM y en cuantizaciones de 4 bits alrededor de 1 GB, pero el bundle no publica cifras propias.
+- GPU recomendadas: la model card cita mediciones realizadas en una NVIDIA T4 (deriva de PPL en reposo). No se indican recomendaciones oficiales.
+- Compatibilidad con GPU de consumo: no confirmada en la información proporcionada; por tamaño del host (1,5B) un modelo de esta familia cabe en cualquier RTX reciente, pero el repo no lo verifica.
+- Opciones de despliegue: el flujo documentado es descargar la revisión con `snapshot_download` de `huggingface_hub` y ejecutar el controlador neuro-simbólico en Python con build123d. No se documentan integraciones con vLLM, llama.cpp, Ollama ni TGI.
+- Latencia y throughput: no disponibles. El bundle está diseñado para una única pasada de prefill por petición ("in one prefill"), lo que sugiere latencias bajas de un solo turno, pero no se publican medidas.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Licencia | Disponibilidad |
-|---|---|---|---|---|
-| jrvr16f84/onb-cad-copilot-qwen2.5-1.5b-instruct | 1.5B | no disponible | Apache 2.0 | Hugging Face |
-| Qwen2.5-1.5B-Instruct | 1.5B | 32.768 tokens | Apache 2.0 | Hugging Face |
-| Llama 3.2 1B Instruct | 1.2B | 128.000 tokens | Llama 3.2 Community License | Hugging Face |
-| Gemma 2 2B Instruct | 2.6B | 8.192 tokens | Gemma License | Hugging Face |
+| Modelo | Parámetros | Contexto | Rendimiento documentado | Licencia | Disponibilidad |
+| :--- | :---: | :---: | :--- | :---: | :--- |
+| ONB CAD Copilot Qwen2.5-1.5B-Instruct (este) | 1,5B host + cabezas logísticas | no disponible | AUROC 1,000 en 10 sensores; precisión activa 0,889–1,000 en subtipos | Apache 2.0 | Hugging Face, repo 0,0 GB, 0 descargas |
+| ONB CAD Copilot Qwen2.5-1.5B (base reference) | 1,5B host | no disponible | no disponible | Apache 2.0 | Hugging Face (jrvr16f84) |
+| Qwen/Qwen2.5-1.5B-Instruct | 1,5B | no disponible en la información proporcionada | benchmarks generales publicados por el autor original; no disponibles aquí | Apache 2.0 | Hugging Face, ampliamente descargado |
+| ONB Robotics Copilot Qwen2.5-1.5B-Instruct | 1,5B host | no disponible | no disponible en la información proporcionada | Apache 2.0 | Hugging Face (mismo autor) |
 
-El modelo comparado más directo es Qwen2.5-1.5B-Instruct, del que deriva; la diferencia principal es el ajuste específico para CAD, no documentado. Frente a Llama 3.2 1B y Gemma 2 2B, el modelo base Qwen2.5-1.5B-Instruct ofrece licencia Apache 2.0 más permisiva y soporte multilingüe amplio, aunque con contexto menor que Llama 3.2.
+No se han identificado en la información proporcionada otros bundles neuro-simbólicos de CAD comparables fuera de la colección ONB del mismo autor.
 
 ## Limitaciones y advertencias
 
-- Sesgos conocidos: no documentados; hereda los sesgos del modelo base Qwen2.5-1.5B-Instruct.
-- Riesgo de alucinación: elevado en un modelo de 1.5B parámetros, especialmente en dominios técnicos especializados como CAD si el ajuste no está bien documentado.
-- Limitaciones de contexto o idioma: no documentadas en la model card; el contexto efectivo depende del modelo base.
-- Restricciones de licencia: Apache 2.0 permite uso comercial, modificación y redistribución con atribución; no se identifican restricciones adicionales.
-- Caveats para producción: la model card no incluye instrucciones de uso, plantilla de prompt ni datos de evaluación; el modelo tiene 0 descargas y 0 likes, lo que indica que no ha sido validado por la comunidad. Se recomienda evaluar exhaustivamente antes de usarlo en producción y verificar la integridad de los pesos.
-- El nombre del repositorio sugiere especialización en CAD, pero no hay evidencia documentada de que el ajuste funcione mejor que el modelo base en esa tarea.
+- El repo está en estado muy incipiente: tamaño reportado 0,0 GB, 0 descargas, 0 likes y última actualización el 22 de diciembre de 2026. La ausencia de pesos visibles en la consulta puede indicar que el snapshot no se ha subido o que el bundle reside fuera del repo; verificar antes de integrar.
+- Las métricas de precisión son sobre conjuntos auditados por el propio autor (24 a 30 elementos por cabeza activa); el tamaño de la auditoría es pequeño y no constituye una evaluación independiente.
+- Persisten confusiones etiquetadas explícitamente: cad_intent confunde CREATE_PART con MODIFY_DIMS (2 casos); robot_intent confunde tres subtipos con QUERY_STATE; cad_safety confunde UNSAFE_LOAD_OR_WALL con SECRET_OR_EXFIL; capability_domain confunde UNIT_SYMBOLIC_MATH con DIAGRAM_CODEGEN y SHELL_VALIDATION con EXACT_CAD_GEOMETRY. En producción, estas confusiones pueden enrutar una petición al módulo equivocado.
+- capability_domain presenta 3/350 falsos disparos neutros en v0.7.1 (frente a 2/350 en v0.7.0); la unión también empeora de 0,57% a 0,86%, aunque sigue por debajo del 1%.
+- El modelo es un clasificador de intención y seguridad, no un generador de CAD: la precisión geométrica depende enteramente de build123d y del controlador determinista, no del LLM.
+- No se documentan idiomas soportados; al heredar del host Qwen instruct, el multilingüismo real no está verificado en este bundle.
+- Licencia Apache 2.0 en el bundle; el host Qwen/Qwen2.5-1.5B-Instruct es también Apache 2.0 según la información del repo, pero conviene verificar la licencia vigente del host en su ficha.
+- Cambios in place: la revisión v0.7.1 se publicó sobre el mismo repo manteniendo v0.6-legacy y v0.7.0 como tags. Fijar `revision` explícitamente para evitar deriva de comportamiento en producción.
+- No hay evidencia de evaluación frente a adversariales más allá de la sonda de 50 elementos y las pruebas de severidad descritas; los ataques de prompt injection fuera de los patrones cubiertos no están garantizados.
+- El autor etiqueta el bundle como "recommended default" dentro de su propio proyecto; no se trata de una recomendación independiente.
 
 ## Enlaces
 
-- Hugging Face: https://huggingface.co/jrvr16f84/onb-cad-copilot-qwen2.5-1.5b-instruct
-- Modelo base Qwen2.5-1.5B-Instruct: https://huggingface.co/Qwen/Qwen2.5-1.5B-Instruct
-- Repositorio Qwen2.5: https://github.com/QwenLM/Qwen2.5
+- Repositorio Hugging Face: https://huggingface.co/jrvr16f84/onb-cad-copilot-qwen2.5-1.5b-instruct
+- Colección ONB Federated Cartridges: https://hf.co/collections/jrvr16f84/open-neural-bus-onb-federated-cartridges
+- Demo 3D Robotics Space: https://huggingface.co/spaces/jrvr16f84/onb-robotics-copilot
+- Repositorio del proyecto Open Neural Bus: https://github.com/jrvrc/open-neural-bus
+- ONB Robotics Copilot (Instruct): https://huggingface.co/jrvr16f84/onb-robotics-copilot-qwen2.5-1.5b-instruct
+- ONB DevOps Tools (Instruct): https://huggingface.co/jrvr16f84/onb-devops-tools-qwen2.5-1.5b-instruct
+- ONB Capability Router (Instruct): https://huggingface.co/jrvr16f84/onb-capability-router-qwen2.5-1.5b-instruct
+- ONB Graph2ROS Copilot (Instruct): https://huggingface.co/jrvr16f84/onb-graph2ros-qwen2.5-1.5b-instruct
+- ONB CAD Copilot (base reference): https://huggingface.co/jrvr16f84/onb-cad-copilot-qwen2.5-1.5b
+- Modelo base: https://huggingface.co/Qwen/Qwen2.5-1.5B-Instruct

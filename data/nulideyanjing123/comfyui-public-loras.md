@@ -2,101 +2,128 @@
 
 ## Resumen
 
-`nulideyanjing123/comfyui-public-loras` no es un modelo de lenguaje, sino un repositorio espejo de 4,8 GB que agrupa 19 adaptadores LoRA en formato safetensors para modelos de difusion de imagen (Krea 2 y MOSS Image). Lo publica el usuario nulideyanjing123 con el proposito explicito de servir como fuente de descarga rapida (via `hf_transfer`) para un cuaderno de Google Colab (`ComfyUI_Colab_Launcher.ipynb`) orientado a ejecutar ComfyUI en instancias L4 o A100 de Colab Pro.
+`nulideyanjing123/comfyui-public-loras` es un repositorio de Hugging Face que actúa como espejo verificado de licencias de LoRAs publicos para ComfyUI. No es un modelo de lenguaje ni un modelo difusor completo, sino una coleccion de 40 archivos LoRA en formato safetensors que modifican modelos base de generacion de imagenes: Krea 2 y MOSS Image. El autor, nulideyanjing123, ha recopilado los adaptadores y ha documentado la atribucion original de cada uno con enlaces a Civitai.
 
-El valor practico del repositorio es la agregacion y la trazabilidad: cada archivo incluye en la model card el enlace a su pagina original de Civitai y el modelo base al que va asociado, de modo que el usuario puede verificar la licencia antes de usarlo. No contiene pesos de un modelo fundacional ni informacion sobre arquitectura, entrenamiento o evaluacion.
+El problema que resuelve es la trazabilidad de licencias: los LoRAs publicados en plataformas como Civitai pueden acabar redistribuidos sin indicar su origen, y este repositorio mantiene una tabla de atribucion con el fichero, el modelo base, la categoria funcional y la URL original. Es relevante ahora porque la generacion de imagenes con flujos ComfyUI depende intensamente de adaptadores LoRA y la verificacion de licencias es un requisito para su uso comercial.
 
-Es relevante unicamente para flujos de generacion de imagen con ComfyUI que necesiten aprovisionar estilos LoRA de terceros de forma automatizada. Para cualquier tarea de NLP, razonamiento, codigo o agentes, este repositorio no aplica.
+El repositorio ocupa 11.4 GB y fue creado el 17 de diciembre de 2026, con ultima actualizacion el 18 de diciembre de 2026. Tiene 0 descargas y 0 likes en el momento de la consulta. No dispone de pipeline declarado ni de idiomas especificados, y la licencia figura como "other".
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | no disponible (adaptadores LoRA sobre modelos de difusion de imagen; no se especifica la arquitectura del modelo base) |
-| Parametros totales | no disponible |
-| Parametros activos | no disponible (no es MoE) |
-| Longitud de contexto | no disponible (no aplica a modelos de difusion) |
-| Tipos de cuantizacion | no disponible; los archivos son LoRA en safetensors, sin cuantizacion declarada |
-| Idiomas soportados | no disponible (los prompts de estos modelos suelen ser multilingues, pero no se declara) |
-| Licencia | other (cada LoRA conserva la licencia de su autor original en Civitai) |
-| Formato de pesos | safetensors (19 archivos LoRA) |
+| Arquitectura | Adaptadores LoRA sobre modelos base de difusion (Krea 2 y MOSS Image); arquitectura del modelo base no disponible |
+| Parametros totales | No disponible (adaptadores LoRA individuales; el repo completo ocupa 11.4 GB) |
+| Parametros activos | No aplica (no es un modelo MoE) |
+| Longitud de contexto | No aplica / no disponible (modelo de generacion de imagenes) |
+| Tipos de cuantizacion | No disponible; los LoRA se distribuyen en safetensors, sin cuantizar |
+| Idiomas soportados | No disponibles (los prompts dependen del modelo base) |
+| Licencia | other (cada LoRA remite a la licencia de su pagina original en Civitai) |
+| Formato de pesos | safetensors (.safetensors) |
 
 ## Arquitectura y entrenamiento
 
-El repositorio no documenta arquitectura ni proceso de entrenamiento propios: es un espejo de archivos LoRA creados por terceros. Los adaptadores se dividen en dos familias segun el modelo base: Krea 2 (14 archivos) y MOSS Image (5 archivos). Entre los ejemplos de Krea 2 figuran `AfterveilWornMemoryStylev1.0Krea.safetensors`, `BArtstyle-KREA2-V2-1024.safetensors`, `K2_Anime_Flat_V20_nnegret.safetensors`, `krea2-masterpieces-v51.safetensors` y `电影胶片-TJFilmStyleKrea2_V2.safetensors`; entre los de MOSS Image, `TJFilmMoss_V1.safetensors`, `feverdream-epoch-07.safetensors`, `moss_anima_pure_text_slider_rank16.safetensors`, `moss_context_detaile_tweaker_20261018_rank2.safetensors` y `moss_image_color_depth_control.safetensors`.
+No se dispone de informacion sobre la arquitectura de los modelos base Krea 2 y MOSS Image en la documentacion proporcionada, ni sobre datos de entrenamiento, numero de tokens, composicion del dataset o uso de RLHF/DPO. Los archivos incluidos son adaptadores LoRA (Low-Rank Adaptation) aplicables a dichos modelos base, con rangos variables: la model card menciona explicitamente `rank16` en `moss_anima_pure_text_slider_rank16.safetensors` y `rank2` en `moss_context_detaile_tweaker_20261018_rank2.safetensors`, y algunos nombres de fichero indican el paso de entrenamiento (`st2000`, `st5000`, `st6000`, `st8000`).
 
-Algunos nombres de archivo sugieren el rango del LoRA (por ejemplo, `rank16` y `rank2`) y su funcion (control de profundidad de color, ajuste de detalle de contexto, slider de texto puro), pero no se aportan hiperparametros de entrenamiento, tamano de dataset, numero de pasos ni metodo de ajuste. Tampoco se indica si los LoRA se entrenaron con DreamBooth, fine-tuning clasico de LoRA o tecnicas derivadas.
+Los LoRAs cubren dos familias de modelo base. La familia Krea 2 agrupa 29 adaptadores y la familia MOSS Image agrupa 11. Las categorias funcionales declaradas en la tabla de atribucion son: "基础库" (biblioteca base), "二次元/细节增强" (anime y mejora de detalle), "游戏场景/概念图" (escenarios de juego y concept art), "游戏角色设计" (diseno de personajes de juego), "道具/武器/资产设计" (props, armas y diseno de assets) y "MOSS 提速工具" (herramienta de aceleracion para MOSS). Destaca `HaDeS-MOSS-Turbo-Fast-4steps-v0.1.safetensors`, orientado a reducir a 4 pasos el muestreo en MOSS Image.
 
 ## Capacidades
 
-- Aplicacion de estilos visuales sobre modelos de difusion de imagen Krea 2 y MOSS Image dentro de ComfyUI.
-- Control de atributos especificos de imagen mediante LoRA especializados: profundidad de color (`moss_image_color_depth_control`), ajuste de detalle (`moss_context_detaile_tweaker`), estilos cinematograficos (`电影胶片-TJFilmStyleKrea2_V2`, `TJFilmMoss_V1`) y estilos artisticos variados.
-- Carga acelerada de los pesos en entornos Colab mediante `hf_transfer`.
-- No ofrece generacion de texto, razonamiento, codigo, matematicas, vision por comprension, tool calling, capacidades de agente ni modo thinking.
-- No se declara soporte multilingue ni idiomas concretos.
+- Generacion de imagenes mediante adaptadores LoRA aplicados sobre Krea 2 o MOSS Image en ComfyUI.
+- Estilizado artistico: adaptadores de estilo como `AfterveilWornMemoryStylev1.0Krea`, `BArtstyle-KREA2-V2-1024` o `krea2-masterpieces-v51`.
+- Estetica anime y mejora de detalle: `Detailer-KREA2`, `AddMicroDetails_Krea2_v2`, `MJAnime_K2_v1-000025`, `Krea2_rda v1.2`, `ANIFR-MOSS-V1`, `MOSS_rda moss base1.0` y `SKP_MOS_Dv1`.
+- Concept art y escenarios de juego: `Create Concept (Style) Krea2`, `EnvironmentalArt2_c2-st6000`, `houTuIllustrationLoLV1.0_Krea2RawV1.0`, `Aetherwild_MOSS_LoRA`.
+- Diseno de personajes de juego: `Anime_character_sheet_krea_2`, `GachaStyleKrea2FINAL`, `dojen_moss_v1`.
+- Diseno de props, armas y assets: `sint-isometric-krea2-v1`, `scythe-krea-2-epoch-06`, `WeaponBowByHailoKnight_krea2_3266392_epoch_10`, `KnifePistol-krea-2-epoch-09`, `MOSS_sintalbedo_moss_v2` y `Krea2_sintAlbedoTileableGame_krea10`.
+- Control de atributos visuales: `moss_image_color_depth_control` (profundidad de color), `moss_context_detaile_tweaker_20261018_rank2` (ajuste de detalle) y `moss_anima_pure_text_slider_rank16` (slider de texto puro).
+- Aceleracion de inferencia en MOSS Image: `HaDeS-MOSS-Turbo-Fast-4steps-v0.1`, orientado a 4 pasos.
+- Estetica de cine: `TJFilmMoss_V1` y `电影胶片-TJFilmStyleKrea2_V2` (film analogico).
+- No se declaran capacidades de texto, codigo, razonamiento, tool calling, agentes, audio ni vision mas alla de la generacion de imagen del modelo base.
 
 ## Casos de uso
 
-- Estilizado de imagenes en ComfyUI: cargar un LoRA de Krea 2 como `BArtstyle-KREA2-V2-1024.safetensors` sobre el modelo base correspondiente para aplicar un estilo artistico concreto en un pipeline de txt2img o img2img.
-- Aprovisionamiento automatizado en Google Colab: el cuaderno `ComfyUI_Colab_Launcher.ipynb` descarga el repositorio con `hf_transfer` en instancias L4 o A100, evitando descargas manuales desde Civitai y reduciendo el tiempo de arranque del entorno.
-- Control fino de la salida de MOSS Image: usar `moss_image_color_depth_control.safetensors` para ajustar la profundidad de color o `moss_context_detaile_tweaker_20261018_rank2.safetensors` para modular el nivel de detalle sin reentrenar el modelo base.
-- Produccion de imagenes con estetica cinematografica: combinar `TJFilmMoss_V1.safetensors` o `电影胶片-TJFilmStyleKrea2_V2.safetensors` con prompts descriptivos para generar fotogramas con grano y paleta de cine.
-- Exploracion de estilos para proyectos creativos: probar varios LoRA de Krea 2 (`Krea2VividlySurreal`, `Krea2MythD4rkL1nes`, `Krea2Rella_c1-st8000`) en una misma sesion para comparar resultados antes de fijar una direccion visual.
-- Auditoria de licencias en un flujo de trabajo: la tabla de atribucion de la model card permite rastrear cada LoRA hasta su pagina de Civitai y verificar las condiciones de uso antes de incorporarlo a un proyecto comercial.
+- Pipeline de produccion artistica de videojuegos: incorporar `sint-isometric-krea2-v1` o `Krea2_sintAlbedoTileableGame_krea10` en ComfyUI para generar sprites isometricos o texturas repetibles (tileables) para assets del juego.
+- Diseno de armas y props: usar `WeaponBowByHailoKnight_krea2_3266392_epoch_10` o `KnifePistol-krea-2-epoch-09` para iterar conceptualmente modelos de armas antes de pasar a modelado 3D.
+- Concept art de escenarios: aplicar `EnvironmentalArt2_c2-st6000` o `Create Concept (Style) Krea2` para generar moodboards y conceptos de nivel con una direccion visual consistente.
+- Generacion de fiches de personajes: emplear `Anime_character_sheet_krea_2` en ComfyUI para producir hojas de personaje con vistas multiples que sirvan de referencia al equipo de modelado.
+- Postprocesado y mejora de detalle en generacion anime: encadenar `Detailer-KREA2` y `AddMicroDetails_Krea2_v2` al final del grafo para incrementar el nivel de detalle sin reentrenar el modelo base.
+- Aceleracion de flujos MOSS en prototipado: usar `HaDeS-MOSS-Turbo-Fast-4steps-v0.1` para generar previsualizaciones rapidas en 4 pasos antes de una pasada final con mas pasos de muestreo.
+- Control de color y profundidad en ilustracion: aplicar `moss_image_color_depth_control` para guiar la paleta y la profundidad de campo en piezas comerciales.
+- Auditoria de licencias en equipos creativos: consultar la tabla de atribucion del repositorio para verificar el origen Civitai de cada LoRA antes de integrarlo en un flujo comercial.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible. El repositorio no incluye metricas de calidad de imagen (FID, CLIP score, evaluaciones humanas) ni comparaciones con otros LoRA.
+No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible en el repositorio; depende del modelo base (Krea 2 o MOSS Image) y de la resolucion de generacion, no del LoRA en si. Los LoRA en safetensors anaden una sobrecarga pequena respecto al modelo base.
-- GPU recomendadas: el autor menciona Google Colab Pro con L4 o A100 como entorno de destino del cuaderno de lanzamiento.
-- Compatibilidad con GPU de consumo: no se declara; en la practica dependera de si el modelo base Krea 2 o MOSS Image cabe en la VRAM disponible.
-- Opciones de despliegue: ComfyUI (entorno principal), con descarga via `hf_transfer` en Colab. No se documentan vLLM, llama.cpp, Ollama ni TGI, que no aplican a modelos de difusion.
-- Latencia y throughput: no disponibles.
+- VRAM para inferencia: no disponible de forma especifica. Depende del modelo base (Krea 2 o MOSS Image) y no de los adaptadores LoRA; los LoRA anaden una sobrecarga pequena sobre el modelo base.
+- El repositorio completo ocupa 11.4 GB, pero en inferencia solo se carga el LoRA seleccionado junto al modelo base.
+- GPU recomendadas: no disponibles en la documentacion proporcionada.
+- Cabe en GPU de consumo: no disponible; depende del modelo base, no del LoRA.
+- Opciones de despliegue: ComfyUI (etiqueta `comfyui` y uso previsto por la model card). No se mencionan vLLM, llama.cpp, Ollama ni TGI, que no aplican a modelos de difusion.
+- Latencia y throughput: no disponibles. `HaDeS-MOSS-Turbo-Fast-4steps-v0.1` apunta a una inferencia en 4 pasos, pero no se documentan tiempos medidos.
 
 ## Comparativa con modelos similares
 
-| Aspecto | Este repositorio | Repositorio de LoRA individual en Civitai | Repositorio de modelo base (Krea 2 / MOSS Image) |
+| Aspecto | Este repositorio | Repositorios de LoRA individuales en Hugging Face | Civitai (pagina original) |
 |---|---|---|---|
-| Contenido | 19 LoRA agregados en un solo repo | 1 LoRA por pagina | Pesos del modelo fundacional de difusion |
-| Tamano | 4,8 GB en total | Variable, tipicamente cientos de MB | Decenas de GB |
-| Trazabilidad de licencia | Tabla de atribucion con enlaces a Civitai | Declarada por el autor en la propia pagina | Licencia del modelo base |
-| Facilidad de descarga automatizada | Alta (un solo `hf_transfer`) | Baja (descarga manual o API de Civitai) | Alta |
-| Uso previsto | Aprovisionamiento para ComfyUI en Colab | Uso puntual de un estilo | Generacion de imagen desde cero |
+| Contenido | 40 LoRAs de Krea 2 y MOSS Image con atribucion | 1 LoRA por repo, sin agregacion | Pagina de modelo con versionado y comentarios |
+| Trazabilidad de licencia | Tabla de atribucion con URL original | Depende del autor individual | Licencia declarada en la plataforma |
+| Formato | safetensors | safetensors | safetensors |
+| Licencia | other (remision a la licencia original) | Variada | Variada |
+| Descargas / popularidad | 0 descargas, 0 likes | Variable | Metrica de la plataforma |
 
-No se dispone de datos de rendimiento para comparar la calidad de estos LoRA frente a alternativas.
+No se dispone de modelos comparables adicionales en la informacion proporcionada.
 
 ## Limitaciones y advertencias
 
-- No es un modelo de lenguaje ni un modelo multimodal: no debe evaluarse ni desplegarse para tareas de NLP, codigo, razonamiento o agentes.
-- La licencia es `other` y cada LoRA mantiene la licencia de su autor original en Civitai; es imprescindible revisar cada pagina de Civitai antes de cualquier uso comercial. El repositorio no garantiza compatibilidad de licencias entre los 19 archivos.
-- El repositorio tiene 0 descargas y 0 likes en el momento de la consulta, y fue creado y actualizado el 2026-12-17; no hay evidencia de mantenimiento ni de verificacion independiente de los pesos.
-- No se documenta la integridad criptografica de los archivos (hashes), por lo que la verificacion de que los pesos coinciden con los originales de Civitai queda en manos del usuario.
-- Los nombres de archivo incluyen caracteres no ASCII y espacios (`enaa97 style Krea2 v1 EP5.safetensors`, `电影胶片-TJFilmStyleKrea2_V2.safetensors`), lo que puede causar problemas en scripts de descarga o en sistemas de archivos con restricciones.
-- No se declaran idiomas soportados ni comportamiento multilingue de los prompts.
-- Al ser un espejo de terceros, no hay garantia de que los LoRA hayan sido entrenados con datos libres de sesgos; los sesgos visuales dependen de cada autor y dataset.
+- La licencia es "other" y cada adaptador queda sujeto a la licencia de su publicacion original en Civitai. Es obligatorio revisar cada termino antes de un uso comercial; el repositorio solo documenta la atribucion, no concede permisos.
+- No es un modelo autonomo: requiere el modelo base Krea 2 o MOSS Image para funcionar, y las prestaciones dependen de dicho modelo.
+- No se documentan sesgos, idiomas, resolucion de salida ni parametros de muestreo recomendados.
+- Riesgo de alucinacion visual: como cualquier modelo de difusion, puede producir artefactos, anatomia incorrecta o incoherencias en las imagenes generadas.
+- Los LoRA de rango bajo (`rank2`, `rank16`) tienen capacidad limitada para aprender conceptos complejos; pueden sobreajustar o degradar la coherencia si se aplica una fuerza elevada.
+- No hay garantia de compatibilidad entre el LoRA y versiones concretas de ComfyUI o del modelo base.
+- El repositorio no tiene descargas ni likes, por lo que no existe validacion comunitaria en el momento de la consulta.
+- El contenido de la model card esta en chino; los nombres de fichero mezclan chino, ingles y transliteraciones, lo que complica el inventario automatizado.
 
 ## Enlaces
 
-- Repositorio en Hugging Face: https://huggingface.co/nulideyanjing123/comfyui-public-loras
-- Civitai, AfterveilWornMemoryStylev1.0Krea: https://civitai.com/models/2833560?modelVersionId=3197671
-- Civitai, BArtstyle-KREA2-V2-1024: https://civitai.com/models/29215?modelVersionId=3220090
-- Civitai, K2_Anime_Flat_V20_nnegret: https://civitai.com/models/2741033?modelVersionId=3103017
-- Civitai, KREA_MIDJ_1: https://civitai.com/models/2751419?modelVersionId=3095398
-- Civitai, Krea2MythD4rkL1nes: https://civitai.com/models/2807075?modelVersionId=3165227
-- Civitai, Krea2Rella_c1-st8000: https://civitai.com/models/2752705?modelVersionId=3096998
-- Civitai, Krea2VividlySurreal: https://civitai.com/models/930804?modelVersionId=3147918
-- Civitai, TJFilmMoss_V1: https://civitai.com/models/2840370?modelVersionId=3413455
-- Civitai, enaa97 style Krea2 v1 EP5: https://civitai.com/models/2628773?modelVersionId=3220582
-- Civitai, feverdream-epoch-07: https://civitai.com/models/2675439?modelVersionId=3418563
-- Civitai, krea2-masterpieces-v51: https://civitai.com/models/929497?modelVersionId=3077110
-- Civitai, light_c1-st2000: https://civitai.com/models/2908126?modelVersionId=3289034
-- Civitai, lzzytest_c1-st6000: https://civitai.com/models/3045511?modelVersionId=3470410
-- Civitai, moss_anima_pure_text_slider_rank16: https://civitai.com/models/3008688?modelVersionId=3414043
-- Civitai, moss_context_detaile_tweaker: https://civitai.com/models/3007815?modelVersionId=3412961
-- Civitai, moss_image_color_depth_control: https://civitai.com/models/3010285?modelVersionId=3416153
-- Civitai, si_(wooupp)_000001000: https://civitai.com/models/2767709?modelVersionId=3115551
-- Civitai, z3zz4-k2-4_c1-st5000: https://civitai.com/models/2771337?modelVersionId=3120222
-- Civitai, 电影胶片-TJFilmStyleKrea2_V2: https://civitai.com/models/2840370?modelVersionId=3254151
+- Hugging Face: https://huggingface.co/nulideyanjing123/comfyui-public-loras
+- Civitai (AfterveilWornMemoryStylev1.0Krea): https://civitai.com/models/2833560?modelVersionId=3197671
+- Civitai (BArtstyle-KREA2-V2-1024): https://civitai.com/models/29215?modelVersionId=3220090
+- Civitai (K2_Anime_Flat_V20_nnegret): https://civitai.com/models/2741033?modelVersionId=3103017
+- Civitai (KREA_MIDJ_1): https://civitai.com/models/2751419?modelVersionId=3095398
+- Civitai (Krea2MythD4rkL1nes): https://civitai.com/models/2807075?modelVersionId=3165227
+- Civitai (Krea2Rella_c1-st8000): https://civitai.com/models/2752705?modelVersionId=3096998
+- Civitai (Krea2VividlySurreal): https://civitai.com/models/930804?modelVersionId=3147918
+- Civitai (TJFilmMoss_V1 y TJFilmStyleKrea2_V2): https://civitai.com/models/2840370?modelVersionId=3413455
+- Civitai (enaa97 style Krea2 v1 EP5): https://civitai.com/models/2628773?modelVersionId=3220582
+- Civitai (feverdream-epoch-07): https://civitai.com/models/2675439?modelVersionId=3418563
+- Civitai (krea2-masterpieces-v51): https://civitai.com/models/929497?modelVersionId=3077110
+- Civitai (light_c1-st2000): https://civitai.com/models/2908126?modelVersionId=3289034
+- Civitai (lzzytest_c1-st6000): https://civitai.com/models/3045511?modelVersionId=3470410
+- Civitai (moss_anima_pure_text_slider_rank16): https://civitai.com/models/3008688?modelVersionId=3414043
+- Civitai (moss_context_detaile_tweaker): https://civitai.com/models/3007815?modelVersionId=3412961
+- Civitai (moss_image_color_depth_control): https://civitai.com/models/3010285?modelVersionId=3416153
+- Civitai (si_(wooupp)_000001000): https://civitai.com/models/2767709?modelVersionId=3115551
+- Civitai (z3zz4-k2-4_c1-st5000): https://civitai.com/models/2771337?modelVersionId=3120222
+- Civitai (Detailer-KREA2): https://civitai.com/models/2729908?modelVersionId=3068874
+- Civitai (AddMicroDetails_Krea2_v2): https://civitai.com/models/1377820?modelVersionId=3407019
+- Civitai (MJAnime_K2_v1-000025): https://civitai.com/models/640247?modelVersionId=3503586
+- Civitai (Krea2_rda v1.2 y MOSS_rda moss base1.0): https://civitai.com/models/2969802?modelVersionId=3381693
+- Civitai (ANIFR-MOSS-V1): https://civitai.com/models/3048873?modelVersionId=3521112
+- Civitai (Create Concept (Style) Krea2): https://civitai.com/models/1324671?modelVersionId=3443131
+- Civitai (EnvironmentalArt2_c2-st6000): https://civitai.com/models/2863372?modelVersionId=3234708
+- Civitai (houTuIllustrationLoLV1.0_Krea2RawV1.0): https://civitai.com/models/2876944?modelVersionId=3251198
+- Civitai (Aetherwild_MOSS_LoRA): https://civitai.com/models/3037158?modelVersionId=3451319
+- Civitai (Anime_character_sheet_krea_2): https://civitai.com/models/2626052?modelVersionId=3109106
+- Civitai (GachaStyleKrea2FINAL): https://civitai.com/models/2905380?modelVersionId=3285656
+- Civitai (dojen_moss_v1): https://civitai.com/models/3070892?modelVersionId=3497870
+- Civitai (sint-isometric-krea2-v1): https://civitai.com/models/3054567?modelVersionId=3474384
+- Civitai (scythe-krea-2-epoch-06): https://civitai.com/models/148333?modelVersionId=3429190
+- Civitai (WeaponBowByHailoKnight_krea2_3266392_epoch_10): https://civitai.com/models/963061?modelVersionId=3319025
+- Civitai (KnifePistol-krea-2-epoch-09): https://civitai.com/models/2993698?modelVersionId=3439965
+- Civitai (MOSS_sintalbedo_moss_v2 y Krea2_sintAlbedoTileableGame_krea10): https://civitai.com/models/3049124?modelVersionId=3476030
+- Civitai (HaDeS-MOSS-Turbo-Fast-4steps-v0.1): https://civitai.com/models/3038322?modelVersionId=3497918
+- Civitai (SKP_MOS_Dv1): https://civitai.com/models/3005005?modelVersionId=3459744

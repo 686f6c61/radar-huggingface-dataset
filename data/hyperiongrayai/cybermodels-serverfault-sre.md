@@ -1,92 +1,80 @@
 # HyperionGrayAI/cybermodels-serverfault-sre
 
 ## Resumen
-
-`HyperionGrayAI/cybermodels-serverfault-sre` (v0.3) es un adaptador LoRA de tipo PEFT desarrollado por Hyperion Gray sobre el modelo base `Qwen/Qwen3-Coder-Next`. Su proposito es actuar como especialista en conocimiento tecnico de seguridad defensiva y administracion de sistemas, entrenado sobre preguntas y respuestas de ServerFault (Linux networking, DNS, TLS, proxies inversos, systemd y operaciones SRE en produccion). No es un modelo completo: es un adaptador de rango 4 con adaptacion dispersa en `lm_head` que debe aplicarse sobre el modelo base.
-
-El adaptador se entreno con una tecnica propietaria denominada "GPUless native averaged MeZO + pTPU VNNI", que segun el autor permite entrenar sin GPU mediante MeZO (zeroth-order optimization) y aceleracion VNNI en pTPU. El repositorio incluye artefactos adicionales poco habituales en un LoRA: un indice SQLite FTS5 offline de referencias, resultados exactos de evaluacion en `eval/scores.json` y metadatos de procedencia en `release.json`.
-
-Su relevancia radica en el enfoque de evaluacion con fuga cero entre particiones de entrenamiento y test, y en la combinacion de adaptacion LoRA con recuperacion FTS5 (RAG) para tareas de SRE. El modelo esta orientado exclusivamente a conocimiento defensivo y sistemas, con licencia Apache 2.0.
+HyperionGrayAI/cybermodels-serverfault-sre es un adaptador LoRA (PEFT) de rango 4 sobre el modelo base Qwen/Qwen3-Coder-Next, desarrollado por Hyperion Gray bajo la coleccion Cybermodels v0.4. Su objetivo es especializar al modelo base en administracion de sistemas y redes con enfoque estrictamente defensivo, a partir de preguntas y respuestas de alta votacion de ServerFault que cubren redes Linux, DNS, TLS, proxies inversos, systemd y operaciones SRE en produccion.
+El adaptador se entrena con una tecnica denominada GPUless native averaged MeZO junto con pTPU VNNI, y se distribuye acompanado de un indice de referencia SQLite FTS5 offline y de los resultados de evaluacion sobre un conjunto retenido sin fuga de pasajes entre entrenamiento y test. La licencia es Apache 2.0 y el idioma declarado es unicamente ingles.
+Es relevante ahora porque propone una via de bajo coste computacional (sin GPU dedicada, con adaptacion dispersa del lm_head) para incorporar conocimiento tecnico verificable a un modelo de codigo, y porque publica metricas cerradas de evaluacion top-1 y NLL tanto en modo cerrado como con recuperacion RAG, lo que permite auditar el efecto real del adaptador.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Adaptador LoRA (PEFT) sobre transformer Qwen/Qwen3-Coder-Next; rango 4 con adaptacion dispersa en `lm_head` |
-| Parametros totales | No disponible (adaptador LoRA; el modelo base no se distribuye en este repo) |
+| Arquitectura | LoRA (PEFT) de rango 4 con adaptacion dispersa del lm_head sobre Qwen/Qwen3-Coder-Next; arquitectura del base no disponible |
+| Parametros totales | No disponible (solo adaptador; el base no se declara) |
 | Parametros activos | No disponible |
-| Longitud de contexto | No disponible (heredada del modelo base Qwen3-Coder-Next, no especificada en la model card) |
-| Tipos de cuantizacion | No disponible (el adaptador se distribuye en safetensors; la cuantizacion depende del modelo base) |
-| Idiomas soportados | Ingles (`en`) |
+| Longitud de contexto | No disponible (heredada del modelo base Qwen/Qwen3-Coder-Next, no declarada en la ficha) |
+| Tipos de cuantizacion | No disponible |
+| Idiomas soportados | Ingles (en) |
 | Licencia | Apache 2.0 |
-| Formato de pesos | Safetensors (`adapter_model.safetensors`, `adapter_config.json`), mas `references.sqlite` (indice FTS5) |
+| Formato de pesos | safetensors (adapter_model.safetensors) + adapter_config.json (PEFT) |
 
 ## Arquitectura y entrenamiento
-
-El adaptador es un LoRA PEFT de rango 4 aplicado sobre `Qwen/Qwen3-Coder-Next`, con adaptacion dispersa especifica en la capa `lm_head`. El entrenamiento se realizo con "GPUless native averaged MeZO + pTPU VNNI": MeZO es un metodo de optimizacion de orden cero que evita el calculo de gradientes completos y reduce drasticamente los requisitos de memoria, mientras que pTPU VNNI se refiere a aceleracion con instrucciones VNNI (Vector Neural Network Instructions) en hardware pTPU. El autor declara explicitamente que no existe fuga de pasajes entre las particiones de entrenamiento y las de evaluacion held-out.
-
-El dataset de entrenamiento procede de preguntas y respuestas de ServerFault con mayor numero de votos, centradas en networking de Linux, DNS, TLS, proxies inversos, systemd y operaciones SRE. El repositorio incluye un indice SQLite FTS5 offline (`references.sqlite`) que actua como base de recuperacion para el modo RAG. No se especifican en la model card el numero de tokens de entrenamiento, la composicion detallada del dataset ni si se aplico RLHF o DPO. El alcance declarado es estrictamente defensivo: seguridad y conocimiento de ingenieria de sistemas.
+El modelo entregado no es un modelo completo, sino un adaptador LoRA de rango 4 aplicado sobre Qwen/Qwen3-Coder-Next mediante la libreria PEFT. Segun la model card, el entrenamiento emplea una tecnica propia descrita como GPUless native averaged MeZO con pTPU VNNI, junto con una adaptacion dispersa (sparse) del lm_head. El adaptador se distribuye con artefactos adicionales de trazabilidad y uso: un indice SQLite FTS5 de referencia offline (references.sqlite), el archivo release.json con procedencia y un eval/scores.json con los resultados del conjunto retenido.
+El corpus de entrenamiento procede de preguntas y respuestas de ServerFault con mayor votacion, centradas en redes Linux, DNS, TLS, proxies inversos, systemd y operaciones SRE en produccion. La model card afirma que la evaluacion se realiza con cero fuga de pasajes entre las particiones de entrenamiento y de evaluacion. No se informan el numero de tokens de entrenamiento, la composicion exacta del dataset ni el uso de RLHF o DPO.
 
 ## Capacidades
-
-- Generacion de texto y respuesta a preguntas tecnicas sobre administracion de sistemas y redes (Linux, DNS, TLS, proxies inversos, systemd, SRE).
-- Especializacion en seguridad defensiva y conocimiento de operaciones de produccion.
-- Integracion con recuperacion aumentada (RAG) mediante el indice FTS5 offline incluido en el repositorio.
-- Soporte de tool calling y function calling: no disponible (heredado del modelo base, no documentado en la model card).
-- Soporte de agentes y razonamiento multi-paso: no disponible (heredado del modelo base, no documentado).
-- Capacidades multilingues: solo ingles segun el campo `language`.
-- Modo thinking y etiquetas think: no disponible (no documentado en la model card).
-- Vision y audio: no disponible.
+- Generacion de texto tecnico en ingles sobre administracion de sistemas, redes Linux, DNS, TLS, proxies inversos y systemd.
+- Conocimiento especializado en operaciones SRE en produccion y en seguridad defensiva ("defensive security").
+- Uso con recuperacion aumentada: el paquete incluye un indice SQLite FTS5 offline que puede consultarse para fundamentar las respuestas en pasajes de referencia.
+- Integracion como adaptador PEFT sobre el modelo base, cargable con la libreria peft y compatible con pipelines de text-generation.
+- Capacidades heredadas del modelo base (codigo, razonamiento, tool calling): no disponibles de forma explicita en la ficha del adaptador; se asumen las de Qwen/Qwen3-Coder-Next.
 
 ## Casos de uso
-
-- Asistente de operaciones SRE con RAG: combinando el adaptador con el indice `references.sqlite` se pueden responder consultas sobre configuracion de systemd, reglas de firewall o depuracion de DNS citando pasajes recuperados, lo que el autor demuestra con una tasa Top-1 del 90,91% en el modo `test-rag`.
-- Documentacion tecnica interna de infraestructura: el adaptador puede generar explicaciones sobre TLS, proxies inversos y networking de Linux ajustadas al conocimiento de ServerFault para bases de conocimiento corporativas.
-- Triaje de incidentes de red: para diagnosticar problemas de resolucion DNS, certificados TLS o configuracion de proxy, el modelo puede generar hipotesis y comandos de verificacion sobre el modelo base Qwen3-Coder-Next.
-- Soporte a desarrolladores en pipelines de despliegue: integrado en herramientas de chat o CI/CD para consultar dudas operativas sobre systemd y configuracion de servidores.
-- Formacion y onboarding de ingenieros: generacion de preguntas y respuestas de referencia sobre administracion de sistemas a partir del dominio ServerFault.
-- Evaluacion de tecnicas de entrenamiento sin GPU: el repositorio sirve como caso reproducible de MeZO y pTPU VNNI con artefactos de evaluacion (`eval/scores.json`) y procedencia (`release.json`) para investigacion en eficiencia de entrenamiento.
-- Filtrado y clasificacion de consultas defensivas: el adaptador puede orientar respuestas hacia conocimiento de seguridad defensiva, evitando contenido ofensivo fuera de alcance.
+- Asistente de operaciones SRE en produccion: responde a preguntas sobre diagnosticos de red, DNS, TLS y systemd apoyandose en el indice FTS5 incluido, lo que reduce el riesgo de respuestas inventadas en incidencias reales.
+- Base para un asistente de mesa de ayuda de sistemas: el adaptador aporta tono y contenido de preguntas y respuestas de ServerFault, apropiado para entornos donde se quiere una guia tecnica motivada por casos reales.
+- Generacion de runbooks y documentacion operativa: se puede usar como asistente para redactar procedimientos de mitigacion de fallos de red y servicios en entornos Linux.
+- Soporte a revisiones de configuracion (hardening defensivo): analisis de reglas de firewall, configuracion de TLS o proxies inversos con un sesgo hacia recomendaciones seguras de tipo defensivo.
+- Entrenamiento y evaluacion de pipelines RAG: los resultados publicados (48.38% top-1 sin recuperacion frente a 90.91% con FTS5) sirven como linea base medible para evaluar mejoras en sistemas de recuperacion sobre dominios tecnicos.
+- Prototipado con recursos limitados (sin GPU dedicada): el flujo MeZO y su distribucion como adaptador de bajo rango permiten experimentar con especializacion de modelos en entornos con poca capacidad de computo.
 
 ## Benchmarks y rendimiento
-
-Resultados held-out publicados por el autor (fuga cero entre train y test):
+Resultados de evaluacion sobre el conjunto retenido sin fuga de pasajes, segun la model card:
 
 | Condicion | Tokens | Base Top-1 | LoRA Top-1 | Base NLL | LoRA NLL |
 |---|---:|---:|---:|---:|---:|
-| Solo pregunta (`test-closed`) | 1267 | 48,62% | 48,38% | 2,753 | 2,757 |
-| Con recuperacion FTS5 (`test-rag`) | 1662 | 90,37% | 90,91% | 0,507 | 0,494 |
+| Solo pregunta (test-closed) | 1267 | 48.62% | 48.38% | 2.753 | 2.757 |
+| Con recuperacion FTS5 (test-rag) | 1662 | 90.37% | 90.91% | 0.507 | 0.494 |
 
-Observacion: en modo cerrado el LoRA no mejora al base (ligeramente inferior en Top-1 y NLL); la mejora aparece en modo RAG, donde el LoRA pasa de 90,37% a 90,91% en Top-1 y de 0,507 a 0,494 en NLL. No se han publicado resultados de benchmarks estandar (MMLU, HumanEval, GSM8K) en la informacion disponible.
+Observacion: en modo cerrado el adaptador no mejora al base (ligeramente inferior en top-1 y NLL); con recuperacion FTS5 tampoco hay una ganancia sustancial (90.37% frente a 90.91%). No se han publicado resultados de benchmarks generales (MMLU, HumanEval, GSM8K u otros) en la informacion disponible.
 
 ## Requisitos de hardware
-
-- VRAM estimada para inferencia: no disponible para el adaptador; depende del modelo base `Qwen/Qwen3-Coder-Next` y de su cuantizacion. El adaptador LoRA en si ocupa un espacio minimo (repo de 0,0 GB).
-- GPU recomendadas: no disponible; el entrenamiento se realizo sin GPU (GPUless MeZO + pTPU VNNI), pero la inferencia requiere cargar el modelo base.
-- Cabe en GPU consumer: no disponible; depende del modelo base y su cuantizacion.
-- Opciones de despliegue: el adaptador es PEFT, por lo que se carga con la libreria `peft` sobre el modelo base. No se documentan integraciones con vLLM, llama.cpp, Ollama o TGI en la model card.
-- Latencia y throughput: no disponibles.
+- VRAM estimada: no disponible. El adaptador LoRA es de rango 4 y el repo ocupa 0.0 GB, pero el requisito dominante es el del modelo base Qwen/Qwen3-Coder-Next, cuyos parametros no se informan en esta ficha.
+- GPUs recomendadas: no disponible por la misma razon; el entrenamiento del adaptador se describe como "GPUless" (sin GPU), con MeZO y pTPU VNNI.
+- Cabida en GPU de consumo: no disponible sin conocer la configuracion del base; la tecnica citada sugiere que el adaptador se puede entrenar y aplicar en entornos sin GPU dedicada, pero no se concreta.
+- Opciones de despliegue: libreria PEFT sobre Qwen/Qwen3-Coder-Next; no se detallan soportes para llama.cpp, Ollama, vLLM o TGI de forma explicita para este adaptador.
+- Latencia y throughput: no disponible.
 
 ## Comparativa con modelos similares
 
-No disponible. La model card no incluye comparativas con otros adaptadores o modelos especializados en seguridad defensiva o SRE. El unico punto de comparacion documentado es el propio modelo base (`Qwen/Qwen3-Coder-Next`) en la tabla de evaluacion held-out, donde el LoRA solo supera al base en el modo con recuperacion FTS5.
+No se dispone de datos de benchmarks publicados para este adaptador frente a alternativas equivalentes, por lo que la comparativa cuantitativa no esta disponible.
+
+| Modelo | Tipo | Parametros | Contexto | Licencia | Disponibilidad |
+|---|---|---|---|---|---|
+| HyperionGrayAI/cybermodels-serverfault-sre | LoRA sobre Qwen/Qwen3-Coder-Next | no disponible | no disponible | Apache 2.0 | Hugging Face (28 descargas, 0 likes) |
+| Qwen/Qwen3-Coder-Next (base) | Modelo de codigo | no disponible | no disponible | no disponible | Hugging Face |
+| Alternativas de seguridad/LoRA en el mismo espacio | no disponible | no disponible | no disponible | no disponible | no comparados |
 
 ## Limitaciones y advertencias
-
-- El adaptador no es un modelo autonomo: requiere cargar `Qwen/Qwen3-Coder-Next` como base; sin el, no es utilizable.
-- En modo cerrado (sin RAG) el LoRA no mejora al modelo base e incluso empeora ligeramente (48,38% frente a 48,62% Top-1; NLL 2,757 frente a 2,753).
-- La ganancia principal depende del indice FTS5 (`references.sqlite`); sin el, el rendimiento cae al nivel del base.
-- Solo soporta ingles; no hay capacidades multilingues documentadas.
-- Alcance restringido a seguridad defensiva y administracion de sistemas; el autor declara explicitamente este limite, por lo que puede rechazar o degradar respuestas fuera de dominio.
-- Riesgo de alucinacion: no se documenta una evaluacion especifica de alucinacion; el conocimiento proviene de un conjunto limitado de Q&As de ServerFault.
-- Sesgos conocidos: no disponibles en la model card; el dataset de origen (ServerFault) puede sesgar hacia practicas y configuraciones populares en esa comunidad.
-- Licencia Apache 2.0: permite uso comercial, pero conviene verificar las condiciones del modelo base `Qwen/Qwen3-Coder-Next` antes de produccion.
-- El repositorio tiene 0 descargas y 0 likes y fue creado en 2026; no hay evidencia de uso en produccion ni de validacion independiente.
-- No se documentan soporte de tool calling, agentes, modo thinking ni vision; no deben asumirse en produccion sin verificacion sobre el modelo base.
+- Idioma: el modelo solo declara soporte de ingles (`language: en`); el rendimiento en castellano u otros idiomas no esta garantizado.
+- Especializacion estrecha: el adaptador esta entrenado exclusivamente sobre preguntas y respuestas de ServerFault de sistemas y redes; fuera de ese dominio puede degradar el rendimiento respecto al base.
+- Sin mejora medible en el benchmark publicado: en el conjunto retenido cerrado el LoRA obtiene 48.38% frente al 48.62% del base, y con RAG 90.91% frente al 90.37%; conviene no sobreestimar la ganancia del adaptador.
+- Dependencia del modelo base: requiere cargar Qwen/Qwen3-Coder-Next junto al adaptador, y la licencia y condiciones finales de despliegue dependen tambien de las del base (no declaradas aqui; el adaptador declara Apache 2.0).
+- Riesgo de alucionacion: como todo modelo de lenguaje, no existe garantia de exactitud; la evaluacion con FTS5 sugiere que el rendimiento depende criticamente de la recuperacion de contexto y del indice `references.sqlite` incluido.
+- Sesgos: no se documentan sesgos en la model card; el corpus de datos es de la comunidad ServerFault, lo que puede sesgar los ejemplos y recomendaciones hacia practicas convencionales de esa comunidad.
+- Mantenimiento y madurez: repositorio con 0 likes y 28 descargas, creado el 21/12/2026 y actualizado el 22/12/2026; version v0.4, lo que sugiere un proyecto en fase temprana.
 
 ## Enlaces
-
-- Hugging Face: https://huggingface.co/HyperionGrayAI/cybermodels-serverfault-sre
-- Dataset del equipo: https://huggingface.co/datasets/HyperionGrayAI/cybermodels-team
-- Dataset v0.3: https://huggingface.co/datasets/HyperionGrayAI/cybermodels-v0.3
+- Hugging Face del modelo: https://huggingface.co/HyperionGrayAI/cybermodels-serverfault-sre
 - Modelo base: https://huggingface.co/Qwen/Qwen3-Coder-Next
+- Dataset de equipo y catalogo: https://huggingface.co/datasets/HyperionGrayAI/cybermodels-team
+- Dataset de version: https://huggingface.co/datasets/HyperionGrayAI/cybermodels-v0.4

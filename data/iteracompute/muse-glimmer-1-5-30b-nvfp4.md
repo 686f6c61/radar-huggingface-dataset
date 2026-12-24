@@ -1,98 +1,95 @@
 # IteraCompute/Muse-Glimmer-1.5-30B-NVFP4
 
 ## Resumen
+Muse-Glimmer-1.5-30B-NVFP4 es una version cuantizada en formato NVFP4 (W4A16, `compressed-tensors`) del modelo multimodal `meta-models/Muse-Glimmer-1.5-30B`, publicada por IteraCompute. El modelo original, de Meta Superintelligence Labs, combina un codificador visual ViT-G/14 de aproximadamente 1.800 millones de parametros con un decodificador hibrido de 52 capas y 29.600 millones de parametros totales, orientado a tareas image-text-to-text con ventanas de contexto de mas de 1 millon de tokens.
 
-Muse-Glimmer-1.5-30B-NVFP4 es una cuantización en formato NVFP4 (W4A16) del modelo multimodal Muse-Glimmer-1.5-30B, desarrollado por Meta Superintelligence Labs y cuantizado por IteraCompute. Se trata de un modelo de visión-lenguaje (VLM) de 29.600 millones de parámetros con una ventana de contexto superior a 1 millón de tokens, pensado para tareas de razonamiento multimodal de contexto largo.
+La relevancia de esta release es practica: reduce el peso del artefacto de 55,46 GiB (BF16) a 21,77 GiB, lo que permite ejecutar el modelo en una sola GPU de 24 GB (RTX 4090, RTX 3090 o L4) o de 32 GB (RTX 5090), donde la version original exigia 48-80 GB. La cuantizacion solo afecta a las 416 matrices lineales del decodificador (pesos en FP4, activaciones en BF16), mientras que el torre de vision, el adaptador multimodal, los embeddings de vocabulario de 202.048 entradas, el `lm_head` y todas las LayerNorm se mantienen en BF16 nativo.
 
-La versión NVFP4 reduce el peso del artefacto de 55,46 GiB (BF16) a 21,77 GiB, una compresión del 60,7 %, lo que permite ejecutar el modelo en una única GPU de 24 GB (RTX 4090, RTX 3090 o L4) o de 32 GB (RTX 5090), cuando la versión original requería 2x48 GB o una H100/A100 de 80 GB. La cuantización emplea `compressed-tensors` con pesos E2M1 de grupo 16 y escalas FP8 E4M3, manteniendo en BF16 nativo la torre de visión, los conectores y las capas de normalización.
-
-Es relevante porque demuestra que un VLM de casi 30B con contexto de 1M+ puede desplegarse en hardware de consumo sin cuantizar las activaciones (W4A16 en lugar de W4A4), lo que amplía la compatibilidad a las arquitecturas Ampere, Ada, Hopper y Blackwell mediante kernels Marlin FP4.
+Al estar publicada bajo licencia Apache 2.0 y con soporte para vLLM y Transformers, la ficha resulta relevante para desarrolladores que necesitan desplegar un VLM de rango 30B con contexto largo en hardware de consumo o en nodos compactos de inferencia.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer híbrido multimodal (decoder de 52 capas con atención SWA local + global, más torre de visión ViT-G/14) |
-| Parametros totales | 29,6B (según la model card; recuento de parámetros sin verificar) |
-| Parametros activos | No aplica (no es MoE) |
+| Arquitectura | Decodificador híbrido de 52 capas (atencion local con SWA de 2048 tokens + capas globales) + codificador visual ViT-G/14; clase `MuseGlimmerForConditionalGeneration` (`muse_glimmer`) |
+| Parametros totales | 29,6 mil millones (modelo base) |
+| Parametros activos | No disponible |
 | Longitud de contexto | 1M+ tokens |
-| Tipos de cuantizacion | NVFP4 W4A16 (E2M1, grupo 16, escala de bloque FP8 E4M3 y escala global FP32) |
-| Idiomas soportados | Inglés (en) y chino (zh) |
+| Tipos de cuantizacion | NVFP4 (E2M1), grupo de 16, escala de bloque FP8 E4M3 + escala global FP32, esquema W4A16; lineales del decodificador en FP4 y resto en BF16 |
+| Idiomas soportados | Ingles (en), chino (zh) |
 | Licencia | Apache 2.0 |
-| Formato de pesos | safetensors (6 shards, 23,38 GB; 21,77 GiB) |
+| Formato de pesos | safetensors con `compressed-tensors`, 6 shards (21,77 GiB / 23,38 GB) |
+
+Detalles adicionales del decodificador: `hidden_size=6656`, `intermediate_size=19968`, 32 cabezas Q y 2 cabezas KV, atencion con puerta de salida (`self_attn.gate_proj`), `final_logit_softcapping=20.0` y vocabulario de 202.048 tokens. El codificador visual ViT-G/14 tiene 50 capas, anchura 1536 y `fc1=8960`; el adaptador (`vision_adapter`) mapea 6144 -> 4096 -> 4096 y la proyeccion multimodal 4096 -> 6656.
 
 ## Arquitectura y entrenamiento
+El modelo es un VLM con percepcion visual separada del decodificador de lenguaje. La torre de vision ViT-G/14 (aproximadamente 1.800 millones de parametros) procesa las imagenes, y sus representaciones pasan por el `vision_adapter` y el `vision_projection` antes de entrar en el decodificador. El decodificador de 52 capas alterna capas de atencion local con ventana deslizante de 2048 tokens y capas globales segun el patron repetido `[Local 2048 SWA, Local, Local, Global]`, lo que permite extender el contexto hasta 1M+ tokens sin un coste cuadratico en todas las capas. Cada bloque de atencion incorpora una puerta de salida (`self_attn.gate_proj`), y el modelo usa bloques SwiGLU (`gate_proj`, `up_proj`, `down_proj`) con `intermediate_size=19968`.
 
-El modelo base, `MuseGlimmerForConditionalGeneration` (tipo `muse_glimmer`), combina un codificador de percepción ViT-G/14 de aproximadamente 1,8B de parámetros (50 capas, anchura 1536, fc1 de 8960) con un decoder híbrido de 52 capas de `hidden_size=6656` e `intermediate_size=19968`. El decoder usa 32 cabezas de consulta y 2 cabezas KV, con un patrón de atención que repite `[Local 2048 SWA, Local, Local, Global]`, una puerta de salida de atención (`self_attn.gate_proj`), `final_logit_softcapping=20.0` y un vocabulario de 202.048 tokens.
-
-La cuantización de IteraCompute protege en BF16 nativo todos los componentes sensibles: la torre de visión completa, `vision_adapter` (fc1/fc2, 6144→4096→4096), `vision_projection` (4096→6656), los embeddings del vocabulario, `lm_head`, QK-norms y todas las LayerNorms (8,59 GiB en total). Las 416 matrices lineales densas del decoder (13,18 GiB empaquetadas) se comprimen a NVFP4. La fidelidad de reconstrucción de pesos medida es de 20,486 dB de SQNR medio (mínimo 20,43 dB, RMSE equivalente del 9,46 %).
-
-No se dispone de información sobre el número de tokens de entrenamiento, la composición del dataset ni si se aplicaron técnicas de RLHF o DPO en la información proporcionada.
+No se ha publicado informacion sobre el numero de tokens de entrenamiento, la composicion del dataset ni el uso de RLHF o DPO en la documentacion disponible. La release de IteraCompute no reentrena el modelo: solo reempaqueta los pesos del checkpoint oficial (`meta-models/Muse-Glimmer-1.5-30B@4bc2b405`) mediante reglas de compilacion que cuantizan unicamente las 416 matrices lineales del decodificador (13,18 GiB empaquetados) y protegen 8,59 GiB en BF16 nativo, incluidos `embed_tokens`, `lm_head` y las normas QK y LayerNorm. La fidelidad declarada de reconstruccion de pesos es de 20,486 dB de SQNR media (minima 20,43 dB, RMSE equivalente del 9,46 %) medida sobre 2.268 tensores de salida, con auditoria offline de integridad (SHA256SUMS) y ausencia de NaN o Inf.
 
 ## Capacidades
-
-- Generación de texto y razonamiento multimodal (entrada de imagen y texto).
-- Comprensión de imágenes mediante el codificador de percepción ViT-G/14.
-- Contexto extremadamente largo (1M+ tokens), adecuado para documentos extensos y múltiples imágenes.
-- Conversación multi-turno.
-- Capacidades bilingües en inglés y chino.
-- Soporte de tool calling / function calling: no disponible en la información proporcionada.
-- Soporte de agentes y razonamiento multi-paso: no disponible en la información proporcionada.
-- Modo de razonamiento extendido (etiquetas think): no disponible en la información proporcionada.
+- Generacion de texto y comprension de imagenes en tareas image-text-to-text (pipeline `image-text-to-text`).
+- Razonamiento multimodal con contexto de 1M+ tokens gracias al esquema hibrido de atencion local/global.
+- Conversacion multi-turno seccionada en los tags de la release: `conversational`, `vision-language`, `multimodal`, `long-context`.
+- Procesamiento de documentos e imagenes extensas: la combinacion de ViT-G/14 de 50 capas y ventana de un millon de tokens permite manejar entradas visuales largas en un unico contexto.
+- Capacidades multilingues limitadas a ingles y chino segun los metadatos del modelo.
+- Soporte de despliegue con vLLM (donde se aplican los kernels Marlin FP4) y con Transformers.
+- No disponible: soporte de tool calling, function calling, uso de agentes o modo de razonamiento explicito, al no figurar en la informacion proporcionada.
 
 ## Casos de uso
-
-- Análisis de documentos extensos con imágenes: el modelo puede procesar informes de cientos de páginas con figuras intercaladas gracias a su ventana de 1M+ tokens, manteniendo el contexto completo sin truncar.
-- Atención al cliente multimodal: gestión de conversaciones multi-turno en inglés o chino donde el usuario adjunta capturas o fotos de producto, con el modelo respondiendo en el mismo hilo.
-- Extracción de información de facturas y formularios: el pipeline image-text-to-text permite convertir imágenes de documentos en datos estructurados, aprovechando la torre de visión en BF16 sin pérdida de precisión.
-- Despliegue en estación de trabajo con GPU de 24 GB: al caber en una RTX 4090 o RTX 3090, es viable para prototipado local de aplicaciones VLM sin depender de clústeres.
-- Asistencia sobre bases de código con diagramas: el contexto de 1M+ tokens permite incluir repositorios completos junto con diagramas de arquitectura para preguntas de razonamiento técnico.
-- Servicio de inferencia con vLLM: la compatibilidad con `compressed-tensors` y los kernels Marlin FP4 permite servir el modelo en producción sobre GPUs Ampere, Ada, Hopper o Blackwell con un único nodo.
-- Moderación de contenido visual: clasificación y descripción de imágenes en flujos de revisión automatizada, con el modelo respondiendo en inglés o chino según el caso.
+- Analisis de documentos extensos con imagenes: informes con tablas, diagramas y capturas integrados en un contexto de un millon de tokens; el modelo puede referirse simultaneamente al texto y a las figuras sin recortar el documento.
+- Atencion al cliente multimedia: un asistente que recibe capturas de pantalla o fotos del problema del usuario y responde en ingles o chino, aprovechando la ventana larga para mantener el historial completo de la conversacion.
+- Extraccion estructurada de informacion de imagenes: conversion de recibos, formularios o etiquetas a texto estructurado; el codificador visual completo en BF16 preserva la calidad de percepcion en tareas de OCR.
+- Revision de interfaces y contenidos visuales: verificacion automatizada de capturas de UI contra especificaciones textuales, usando la combinacion de codificacion visual y generacion de texto del decodificador.
+- Generacion de descripciones y resumenes de documentos multiformato: catalogacion de archivos con imagenes y texto que aprovecha el contexto largo para resumir lotes de entradas en una sola pasada.
+- Despliegue en hardware de consumo: inferencia en una RTX 4090, RTX 3090, L4 o RTX 5090 para prototipos y demos locales gracias a los 21,77 GiB del artefacto cuantizado, sin necesidad de A100 o H100.
+- Evaluacion comparativa de cuantizacion: uso del artefacto como referencia para medir el impacto de NVFP4 frente al BF16 original en pipelines propios de vision-lenguaje, con los datos de SQNR publicados como linea base.
 
 ## Benchmarks y rendimiento
+No se han publicado resultados de benchmarks en la informacion disponible. El `model-index` oficial del modelo declara una lista de resultados vacia. Los unicos datos de rendimiento publicados son de fidelidad de cuantizacion:
 
-No se han publicado resultados de benchmarks en la informacion disponible. El campo `model-index` de la model card declara una entrada para el modelo con la lista `results` vacía.
-
-Como métrica de fidelidad de la cuantización (no de rendimiento de tarea), la model card reporta un SQNR medio de reconstrucción de pesos de 20,486 dB (mínimo 20,43 dB, RMSE equivalente del 9,46 %) sobre 2.268 tensores de salida frente al modelo base BF16.
+| Metrica | Valor |
+|---|---|
+| SQNR media de reconstruccion de pesos | 20,486 dB |
+| SQNR minima | 20,43 dB |
+| RMSE equivalente | 9,46 % |
+| Tensores auditados | 2.268 |
+| Reduccion de tamano del artefacto | -60,7 % (55,46 GiB -> 21,77 GiB) |
 
 ## Requisitos de hardware
-
-- VRAM estimada para inferencia: el artefacto de pesos ocupa 21,77 GiB (23,38 GB); con overhead de activaciones y KV cache, el objetivo mínimo declarado es una GPU de 24 GB.
-- GPU recomendadas: RTX 4090, RTX 3090 o L4 (24 GB); RTX 5090 o Blackwell (32 GB); el modelo base BF16 requería 2x48 GB o 1x80 GB (H100/A100).
-- Cabe en GPU de consumo: sí, en RTX 4090, RTX 3090 y RTX 5090.
-- Opciones de despliegue: vLLM (>=0.8.5) con `compressed-tensors`, y Transformers (>=4.51.0). Kernels Marlin FP4 para Ampere, Ada, Hopper y Blackwell.
-- Latencia y throughput estimados: no disponible en la información proporcionada.
+- VRAM para inferencia: el artefacto pesa 21,77 GiB (23,38 GB) en disco; el minimo single-GPU objetivo declarado por el autor es de 24 GB, con margen ajustado para cache KV y activaciones. En GPUs de 32 GB (RTX 5090 o Blackwell) el margen aumenta.
+- GPU recomendadas: RTX 4090 (24 GB), RTX 3090 (24 GB), L4 (24 GB) y RTX 5090 (32 GB) como objetivo principal; tambien es compatible con Ampere, Ada, Hopper y Blackwell mediante los kernels Marlin FP4. Con el modelo original en BF16 hacian falta 2x 48 GB o 1x 80 GB (H100/A100), por lo que la version NVFP4 reduce sustancialmente el requisito.
+- Cabe en GPU de consumo: si, en RTX 4090 y RTX 3090 con 24 GB, y con mayor holgura en RTX 5090 de 32 GB.
+- Opciones de despliegue: vLLM (recomendado, `vllm>=0.8.5` segun la guia de inicio rapido) y Transformers; no se menciona soporte para llama.cpp, Ollama ni TGI en la informacion proporcionada.
+- Latencia y throughput: no disponibles.
+- Nota de compatibilidad: frente a las versiones W4A4 de ModelOpt, esta release W4A16 no cuantiza activaciones y funciona en todas las arquitecturas soportadas por Marlin FP4.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Cuantizacion | Licencia | Disponibilidad |
+| Modelo | Parametros | Contexto | Formato | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| Muse-Glimmer-1.5-30B-NVFP4 (este) | 29,6B | 1M+ | NVFP4 W4A16 (21,77 GiB) | Apache 2.0 | Hugging Face (IteraCompute) |
-| Muse-Glimmer-1.5-30B (base BF16) | 29,6B | 1M+ | BF16 (55,46 GiB) | Apache 2.0 | Hugging Face (meta-models) |
-| Muse-Glimmer-1.5-30B-MXFP4 | 29,6B | 1M+ | MXFP4 (OCP) | Apache 2.0 | Hugging Face (IteraCompute) |
-| Versión upstream W4A4 (modelopt) | 29,6B | 1M+ | W4A4 | Apache 2.0 | No disponible en detalle |
+| Muse-Glimmer-1.5-30B-NVFP4 (IteraCompute) | 29,6B | 1M+ tokens | NVFP4 W4A16, safetensors, 21,77 GiB | Apache 2.0 | Hugging Face |
+| Muse-Glimmer-1.5-30B (meta-models, BF16) | 29,6B | 1M+ tokens | BF16, safetensors, 55,46 GiB | Apache 2.0 | Hugging Face |
+| Muse-Glimmer-1.5-30B-MXFP4 (IteraCompute) | 29,6B | 1M+ tokens | MXFP4 (formato OCP), safetensors | Apache 2.0 | Hugging Face |
 
-No se dispone de datos de rendimiento comparativo entre estas variantes en la información proporcionada; la única diferencia cuantificada es el tamaño del artefacto y la compatibilidad de kernels.
+No se dispone de datos de rendimiento comparado entre estas variantes ni de modelos externos equivalentes en la informacion disponible; la unica diferencia documentada es el formato de cuantizacion y el tamano resultante del artefacto.
 
 ## Limitaciones y advertencias
-
-- Sesgos conocidos: no disponible en la información proporcionada.
-- Riesgo de alucinación: no se han publicado evaluaciones de fidelidad; al ser un VLM de propósito general, cabe esperar el riesgo habitual en tareas de descripción de imágenes y razonamiento de contexto largo.
-- Limitaciones de idioma: solo se declaran inglés y chino; el rendimiento en castellano no está verificado.
-- Restricciones de licencia: Apache 2.0 permite uso comercial con atribución y sin garantías; conviene revisar las condiciones del modelo base de Meta.
-- La cuantización NVFP4 introduce una pérdida de fidelidad de pesos medida (SQNR de 20,49 dB); no se han publicado evaluaciones de tarea que cuantifiquen el impacto en precisión.
-- El recuento de parámetros de 29,6B no está verificado por la plataforma y no debe usarse para inferir el tamaño de pesos ni la VRAM.
-- El modelo base tiene `final_logit_softcapping=20.0`; las capas de normalización y el vocabulario se mantienen en BF16 precisamente para preservar la estabilidad en contextos largos, por lo que no deben cuantizarse en despliegues propios.
-- La compatibilidad de kernels FP4 depende de la arquitectura de GPU; en hardware sin soporte Marlin FP4 el rendimiento puede degradarse.
+- La model card solo declara soporte para ingles y chino; el rendimiento en castellano u otros idiomas no esta garantizado.
+- El `model-index` no incluye resultados de benchmarks, por lo que no existe evidencia publicada del impacto de la cuantizacion NVFP4 en tareas de evaluacion estandar; la unica metrica es el SQNR de reconstruccion de pesos (20,49 dB).
+- La cuantizacion W4A16 elimina la cuantizacion de activaciones, pero los 416 lineales del decodificador operan en FP4; puede haber degradaciones en tareas sensibles a precision numerica que no son visibles en el SQNR de pesos.
+- El artefacto de 21,77 GiB entra justo en GPUs de 24 GB; la cache KV para contexto de 1M+ tokens no cabe en ese margen, por lo que contextos muy largos requeriran hardware de mayor capacidad o reducir la longitud.
+- Riesgo de alucinacion presente, como en cualquier VLM de este rango: no hay datos publicados de evaluacion de factibilidad ni de calibracion.
+- Licencia Apache 2.0: permite uso comercial, pero conviene revisar las condiciones del modelo base `meta-models/Muse-Glimmer-1.5-30B` antes de desplegar en produccion.
+- No se documenta soporte de tool calling, function calling ni de modo de razonamiento explicito, lo que limita su uso en pipelines basados en agentes.
+- El modelo se situa en un pipeline `image-text-to-text`; el despliegue en vLLM requiere versiones >= 0.8.5 para los kernels FP4, lo que condiciona el entorno de produccion.
 
 ## Enlaces
-
-- Hugging Face: https://huggingface.co/IteraCompute/Muse-Glimmer-1.5-30B-NVFP4
+- Hugging Face (modelo cuantizado): https://huggingface.co/IteraCompute/Muse-Glimmer-1.5-30B-NVFP4
 - Modelo base: https://huggingface.co/meta-models/Muse-Glimmer-1.5-30B
-- Edición MXFP4: https://huggingface.co/IteraCompute/Muse-Glimmer-1.5-30B-MXFP4
-- Colección NVFP4 y MXFP4 de IteraCompute: https://huggingface.co/collections/IteraCompute/nvfp4-and-mxfp4-open-weight-quantizations-6b17b7402d966c3919ccd775
-- Repositorio compressed-tensors: https://github.com/vllm-project/compressed-tensors
-- Página de modelos de IteraCompute: https://iteracompute.com/models/
+- Edicion MXFP4: https://huggingface.co/IteraCompute/Muse-Glimmer-1.5-30B-MXFP4
+- Coleccion de cuantizaciones NVFP4 y MXFP4 de IteraCompute: https://huggingface.co/collections/IteraCompute/nvfp4-and-mxfp4-open-weight-quantizations-6b17b7402d966c3919ccd775
+- Repositorio de compressed-tensors: https://github.com/vllm-project/compressed-tensors
+- Catalogo de modelos de IteraCompute: https://iteracompute.com/models/
 - IteraBot Desktop: https://iteracompute.com/harness/
-- Notebook de reproducción en Colab: https://colab.research.google.com/github/IteraCompute/qwen4-35b-a3b-quant/blob/main/notebooks/34_colab_muse_glimmer_1_5_30b_nvfp4_mxfp4.ipynb
+- Notebook de reproduccion en Colab: https://colab.research.google.com/github/IteraCompute/qwen4-35b-a3b-quant/blob/main/notebooks/34_colab_muse_glimmer_1_5_30b_nvfp4_mxfp4.ipynb

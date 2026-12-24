@@ -2,89 +2,90 @@
 
 ## Resumen
 
-`local-factories/voice-helpers` no es un modelo entrenado, sino un repositorio espejo que agrupa copias byte a byte de cuatro modelos de audio publicados por terceros. El autor (local-factories) declara explícitamente que no ha reentrenado, convertido ni editado ningún archivo: cada peso conserva el mismo SHA-256 que el original. Su función es servir como punto de descarga alternativo para un pipeline de voz completo: representaciones acústicas, embeddings de hablante y vocoders neuronales.
+`local-factories/voice-helpers` es un repositorio espejo de descarga que reúne copias sin modificar de tres modelos de audio y voz publicados por terceros: `facebook/w2v-bert-2.0` (codificador de representaciones de voz de Meta), `funasr/campplus` (modelo de reconocimiento de hablante de CAM++ / 3D-Speaker de Alibaba) y `nvidia/bigvgan_v2_22khz_80band_256x` (vocoder neuronal de NVIDIA). El autor, `local-factories`, no ha reentrenado, convertido ni editado ninguno de los ficheros: cada archivo es idéntico bit a bit al original (mismo SHA-256).
 
-El contenido cubre tres piezas técnicas: `w2v-bert-2.0` de Meta (encoder auto-supervisado de habla), `campplus` de FunASR/Alibaba (modelo de verificación de hablante) y dos variantes de `bigvgan_v2` de NVIDIA (vocoders generativos a 22 kHz y 44 kHz). Juntos permiten construir sistemas de reconocimiento, diarización o síntesis de voz sin depender de un único proveedor.
+El propósito del repositorio es servir de espejo de descarga, no de paquete de inferencia unificado. No existe un pipeline declarado, no hay idiomas declarados y cada carpeta se rige por su propia licencia (por eso la licencia global figura como `other` / `per-folder`). El tamaño total del repositorio es de 3,3 GB.
 
-La relevancia es logística más que científica: al no haber pipeline declarado, idiomas ni métricas propias, el interés está en la disponibilidad de pesos verificables y en la claridad de las licencias por carpeta (MIT, Apache-2.0 y una licencia agregada "per-folder"). No debe confundirse con un modelo único evaluable de extremo a extremo.
+Su relevancia es logística: permite obtener en una sola descarga los tres componentes habituales de una cadena de voz (representaciones de voz, verificación de hablante y síntesis de audio a 22 kHz) cuando no se quiere depender de tres repositorios separados, siempre que se respeten las licencias de cada fabricante.
 
-## Especificaciones técnicas
+## Especificaciones tecnicas
 
-| Parámetro | Valor |
+| Parametro | Valor |
 |---|---|
-| Arquitectura | Repositorio agregado: W2v-BERT 2.0 (encoder conformer auto-supervisado), CAM++ (red de embeddings de hablante), BigVGAN v2 (vocoder GAN) |
-| Parámetros totales | no disponible (no se publican recuentos por carpeta) |
-| Parámetros activos | no aplica (no es MoE) |
-| Longitud de contexto | no disponible |
-| Tipos de cuantización | no disponible (se distribuyen pesos originales sin conversión) |
-| Idiomas soportados | no disponible (los modelos subyacentes son multilingües en habla, pero el repositorio no lo declara) |
-| Licencia | per-folder: MIT (w2v-bert-2.0, bigvgan v2 22 kHz, bigvgan v2 44 kHz), Apache-2.0 (campplus) |
-| Formato de pesos | no disponible en la información proporcionada (copias idénticas a los originales) |
+| Arquitectura | No es un modelo único: repositorio espejo con tres modelos independientes (codificador W2V-BERT 2.0, modelo de hablante CAM++, vocoder BigVGAN v2) |
+| Parametros totales | No disponible (no declarado; el repo ocupa 3,3 GB en safetensors y otros formatos) |
+| Parametros activos | No aplica (no es un modelo MoE) |
+| Longitud de contexto | No disponible (no aplica a modelos de audio) |
+| Tipos de cuantizacion | No disponible (se distribuyen los pesos originales sin cuantizar) |
+| Idiomas soportados | No disponible |
+| Licencia | per-folder: MIT (`w2v-bert-2.0/`, `bigvgan_v2_22khz_80band_256x/`) y Apache-2.0 (`campplus/`) |
+| Formato de pesos | safetensors (según los tags del repositorio) |
 
 ## Arquitectura y entrenamiento
 
-El repositorio no entrena nada: replica cuatro checkpoints. `w2v-bert-2.0` es un encoder de habla auto-supervisado de Meta basado en arquitectura conformer con preentrenamiento contrastivo sobre audio multilingüe; se usa habitualmente como extractor de características para ASR. `campplus` es un modelo de embeddings de hablante de la familia 3D-Speaker/FunASR, orientado a verificación y diarización. `bigvgan_v2_22khz_80band_256x` y `bigvgan_v2_44khz_128band_512x` son vocoders GAN de NVIDIA que convierten representaciones mel en forma de onda a 22 kHz y 44 kHz respectivamente.
+El repositorio no contiene entrenamiento propio ni una arquitectura única. Agrupa tres artefactos con arquitecturas distintas:
 
-No hay información sobre tokens de entrenamiento, composición del dataset, RLHF/DPO ni innovaciones técnicas propias, porque el autor no aporta nada nuevo: solo conserva revisiones concretas (por ejemplo, `da985ba0` para w2v-bert-2.0 o `633ff708` para el vocoder de 22 kHz) para garantizar reproducibilidad.
+- `w2v-bert-2.0/`: codificador de voz de Meta basado en la combinación de Wav2Vec 2.0 y BERT (extracción de representaciones auto-supervisada sobre audio de voz). Se distribuye sin modificar respecto a la revisión `da985ba0` de `facebook/w2v-bert-2.0`.
+- `campplus/`: modelo de verificación e identificación de hablante CAM++ (CAM++) del proyecto 3D-Speaker / FunASR de Alibaba, distribuido sin modificar respecto a la revisión `e4b6ede7` de `funasr/campplus`, con su `MODEL_LICENSE` y `NOTICE` originales.
+- `bigvgan_v2_22khz_80band_256x/`: vocoder neuronal BigVGAN v2 de NVIDIA para síntesis de audio a 22 kHz con 80 bandas y factor de sobremuestreo 256x, sin modificar respecto a la revisión `633ff708` de `nvidia/bigvgan_v2_22khz_80band_256x`.
+
+No hay datos de entrenamiento, número de tokens, composición de dataset ni técnicas de alineación (RLHF/DPO) en la información disponible, dado que el autor del repositorio no entrenó ninguno de los modelos.
 
 ## Capacidades
 
-- Extracción de representaciones acústicas de habla (w2v-bert-2.0) como base para ASR o clasificación de audio.
-- Generación de embeddings de hablante para verificación, identificación y diarización (campplus).
-- Síntesis de voz mediante vocoder: conversión de mel-espectrogramas a audio a 22 kHz y 44 kHz (bigvgan v2).
-- Integración en pipelines de voz compuestos (ASR + diarización + TTS) al reunir las piezas en un solo repositorio.
-- Verificación de integridad de pesos mediante SHA-256 idéntico al original.
-- No incluye tool calling, agentes, razonamiento multi-paso, visión ni modo thinking: no es un modelo de lenguaje.
+- Extracción de representaciones de voz con W2V-BERT 2.0 (entrada de audio, salida de características latentes).
+- Verificación e identificación de hablante con CAM++ (embeddings de hablante).
+- Síntesis de audio a 22 kHz mediante el vocoder BigVGAN v2 (conversión de espectrograma a forma de onda).
+- Uso combinado potencial en cadenas de voz: representaciones → reconocimiento/verificación → síntesis.
+- No se declara soporte de tool calling, agentes, razonamiento multi-paso ni capacidades multimodales texto-vision.
+- No es un modelo de lenguaje: no genera texto ni responde instrucciones.
 
 ## Casos de uso
 
-- Transcripción de audio con encoder preentrenado: usar `w2v-bert-2.0` como extractor de características congelado y añadir una cabeza CTC o un decoder para ASR en dominios concretos.
-- Diarización de reuniones: combinar `campplus` para separar hablantes con `w2v-bert-2.0` para las representaciones, útil en actas automáticas y análisis de llamadas.
-- Verificación biométrica de voz: emplear los embeddings de `campplus` para autenticación de locutor en aplicaciones de control de acceso.
-- Síntesis de voz de alta fidelidad: usar `bigvgan_v2_44khz_128band_512x` como vocoder en un sistema TTS para audio de calidad musical.
-- Síntesis de voz de baja latencia: elegir `bigvgan_v2_22khz_80band_256x` en asistentes conversacionales donde el coste computacional importa más que el ancho de banda.
-- Reproducibilidad en producción: fijar las revisiones exactas del repositorio espejo para garantizar que los pesos desplegados coinciden con los auditados.
-- Entornos con restricciones de red: usar el espejo como fuente de descarga alternativa cuando el acceso a los repositorios originales está limitado.
+- Verificación biométrica de hablante en aplicaciones de acceso o antifraude: usar `campplus/` para obtener embeddings de hablante y comparar similitud coseno entre muestras. Adecuado por ser el modelo de referencia de 3D-Speaker/FunASR.
+- Reconocimiento y diarización de hablantes en pipelines de transcripción: combinar `w2v-bert-2.0/` como extractor de características con `campplus/` para segmentar quién habla en cada tramo.
+- Generación de voz sintética a 22 kHz: usar `bigvgan_v2_22khz_80band_256x/` como etapa final de un pipeline TTS que produzca espectrogramas mel.
+- Espejo interno de descarga en entornos con acceso restringido a Hugging Face: el repositorio permite obtener los tres modelos en una sola descarga de 3,3 GB, verificando SHA-256 contra los originales.
+- Reproducibilidad de experimentos: fijar las revisiones `da985ba0`, `e4b6ede7` y `633ff708` desde este espejo para garantizar pesos idénticos a los publicados por los fabricantes.
+- Evaluación comparativa de componentes de voz en investigación: disponer de codificador, modelo de hablante y vocoder en un mismo snapshot facilita la reproducibilidad de benchmarks internos de audio.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la información disponible. El repositorio es un espejo sin evaluación propia; las métricas de cada componente deben consultarse en las model cards originales de Meta, FunASR y NVIDIA.
+No se han publicado resultados de benchmarks en la información disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada: no disponible (depende de cada componente; los vocoders BigVGAN son ligeros, mientras que w2v-bert-2.0 requiere más memoria).
-- GPU recomendadas: no disponible en la información proporcionada.
-- Compatibilidad con GPU de consumo: no confirmada; los vocoders suelen caber en GPUs de consumo, el encoder de habla puede requerir 8-16 GB según lote y precisión.
-- Opciones de despliegue: no declaradas; al ser pesos originales, aplican las herramientas habituales de cada modelo (PyTorch, ONNX, etc.).
+- VRAM estimada: no disponible de forma agregada; depende del componente. El repositorio completo ocupa 3,3 GB en disco, por lo que la inferencia de cada componente por separado requiere menos memoria que ese total.
+- GPU recomendadas: no especificadas por el autor; los modelos originales (W2V-BERT 2.0, CAM++, BigVGAN v2) se ejecutan típicamente en GPU CUDA, pero no hay datos en la información proporcionada.
+- Encaje en GPU de consumo: no disponible (no se declara).
+- Opciones de despliegue: no se declara ninguna (ni vLLM, ni llama.cpp, ni Ollama, ni TGI). El repositorio es un espejo de pesos, no un paquete con código de inferencia.
 - Latencia y throughput: no disponibles.
 
 ## Comparativa con modelos similares
 
-| Aspecto | voice-helpers (espejo) | w2v-bert-2.0 (original) | Whisper (OpenAI) | BigVGAN v2 (original) |
+| Modelo | Tipo | Licencia | Disponibilidad | Notas |
 |---|---|---|---|---|
-| Tipo | Repositorio agregado | Encoder de habla | Modelo ASR completo | Vocoder |
-| Parámetros | no disponible | no disponible | ~39M-1.5B según variante | no disponible |
-| Contexto | no disponible | no disponible | 30 s por ventana | no aplica |
-| Licencia | per-folder (MIT/Apache-2.0) | MIT | MIT | MIT |
-| Disponibilidad | Espejo en HF | HF oficial | HF oficial | HF oficial |
+| `local-factories/voice-helpers` (este repo) | Espejo de 3 modelos de voz | per-folder (MIT y Apache-2.0) | Hugging Face, 3,3 GB | Copias idénticas de los originales, sin pipeline declarado |
+| `facebook/w2v-bert-2.0` | Codificador de voz | MIT | Hugging Face | Original del codificador incluido en este espejo |
+| `funasr/campplus` | Modelo de hablante | Apache-2.0 | Hugging Face | Original del modelo CAM++ incluido en este espejo |
+| `nvidia/bigvgan_v2_22khz_80band_256x` | Vocoder | MIT | Hugging Face | Original del vocoder incluido en este espejo |
 
-La comparación directa no es posible porque el repositorio agrupa modelos de categorías distintas; se ofrece como referencia de las alternativas originales.
+No hay modelos alternativos de terceros comparados en la información disponible.
 
 ## Limitaciones y advertencias
 
-- No es un modelo entrenado ni evaluado: no hay métricas, idiomas declarados ni pipeline asignado.
-- El autor no está afiliado a Meta, Alibaba/FunASR ni NVIDIA; no hay soporte oficial.
-- La licencia "per-folder" obliga a revisar el archivo `LICENSES.md` y la licencia de cada carpeta antes de uso comercial.
-- Algunos componentes (campplus) incluyen `MODEL_LICENSE` y `NOTICE` adicionales que deben respetarse.
-- Riesgo de desactualización: si los originales publican nuevas revisiones, el espejo no se actualiza automáticamente.
-- No apto para tareas de generación de texto, razonamiento o agentes.
-- Posibles sesgos de los modelos subyacentes (habla, acento, idioma) no documentados en este repositorio.
+- El repositorio no es un modelo entrenado por su autor: no hay garantías técnicas propias, solo las de los fabricantes originales.
+- La licencia es por carpeta (`per-folder`): MIT para `w2v-bert-2.0/` y `bigvgan_v2_22khz_80band_256x/`, Apache-2.0 para `campplus/`. Cualquier uso comercial debe verificar la licencia de cada carpeta y el `LICENSES.md` del repositorio.
+- No hay página de modelo con pipeline de inferencia, ejemplos de uso ni código asociado en la información disponible.
+- Los idiomas soportados no están declarados; el comportamiento multilingüe de cada componente debe consultarse en los repositorios originales.
+- El espejo no está afiliado ni respaldado por Meta, Alibaba o NVIDIA; los ficheros se suministran "AS IS", sin garantía.
+- El tamaño del repositorio (3,3 GB) puede ser excesivo si solo se necesita uno de los tres componentes; conviene descargar solo la carpeta relevante.
+- Posible riesgo de obsolescencia: si los fabricantes publican nuevas revisiones, este espejo no se actualiza automáticamente y quedará fijado a las revisiones indicadas.
 
 ## Enlaces
 
-- Repositorio espejo: https://huggingface.co/local-factories/voice-helpers
-- Licencias agregadas: https://huggingface.co/local-factories/voice-helpers/blob/main/LICENSES.md
-- Original w2v-bert-2.0: https://huggingface.co/facebook/w2v-bert-2.0
-- Original campplus: https://huggingface.co/funasr/campplus
+- Repositorio en Hugging Face: https://huggingface.co/local-factories/voice-helpers
+- Fichero de licencias del repositorio: https://huggingface.co/local-factories/voice-helpers/blob/main/LICENSES.md
+- Original W2V-BERT 2.0: https://huggingface.co/facebook/w2v-bert-2.0
+- Original CAM++: https://huggingface.co/funasr/campplus
 - Original BigVGAN v2 22 kHz: https://huggingface.co/nvidia/bigvgan_v2_22khz_80band_256x
-- Original BigVGAN v2 44 kHz: https://huggingface.co/nvidia/bigvgan_v2_44khz_128band_512x

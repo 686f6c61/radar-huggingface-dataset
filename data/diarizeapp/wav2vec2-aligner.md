@@ -2,96 +2,96 @@
 
 ## Resumen
 
-`diarizeapp/wav2vec2-aligner` es una exportación ONNX de `facebook/wav2vec2-base-960h` especializada en alineamiento forzado (forced alignment) CTC. No es un modelo entrenado desde cero ni un fine-tuning sustantivo: es un artefacto de despliegue que empaqueta los pesos del modelo base de Meta en formato ONNX Runtime con cuantización INT8 selectiva, junto con un vocabulario reducido de 32 tokens y un fichero de metadatos que documenta el contrato de ejecución y las métricas de paridad frente a la referencia en PyTorch.
+`diarizeapp/wav2vec2-aligner` es una exportación verificada a ONNX Runtime del modelo `facebook/wav2vec2-base-960h` de Meta, especializada en alineamiento forzado (forced alignment) mediante CTC. El modelo está pensado para su uso dentro de la herramienta `diarize`, un sistema de diarización de hablantes, y permite obtener las marcas temporales exactas de inicio y fin de cada palabra a partir de un audio y su transcripción. Lo publica el usuario `diarizeapp` bajo licencia Apache 2.0.
 
-El modelo resuelve un problema concreto en pipelines de diarización y subtitulado: dado un audio y una transcripción conocida, determinar las marcas temporales exactas de cada palabra o fonema. Para ello aprovecha la cabeza CTC del wav2vec2 base, que emite logits por frame y permite aplicar decodificación Viterbi restringida al texto de referencia. El bundle pesa 0,1 GB e incluye únicamente el grafo INT8 de 123,2 MB, el vocabulario y los metadatos.
+Arquitectura de referencia: wav2vec2-base, transformer auto-supervisado sobre audio con cabeza CTC, con un vocabulario reducido de 32 tokens (blank en el índice 0, separador de palabra en el índice 4). El bundle distribuye un único fichero ONNX cuantizado a INT8 de 123,2 MB, con métricas de paridad verificadas frente a la referencia FP32: similitud coseno de logits de 0,99226 y coincidencia de argmax del 100 %. La ventaja práctica está en el coste de inferencia: en ARM64 CPU, p50 de 828,3 ms frente a 1319,7 ms en FP32 sobre una sonda de 5 segundos.
 
-Su relevancia práctica es la de un componente de infraestructura: elimina la dependencia de PyTorch en producción, reduce el tamaño del artefacto y permite ejecutar el alineador en CPU ARM64 con una latencia p50 de 1624,4 ms para una sonda de 5 segundos, frente a los 1956,0 ms de la referencia FP32. La licencia Apache 2.0 facilita su integración comercial sin fricciones.
+Es relevante porque las exportaciones listas para producción de modelos de audio con paridad verificada escasean: la mayoría de implementaciones obligan a montar PyTorch, fijar versiones de CUDA y replicar el decodificador CTC. Este bundle expone un contrato de runtime explícito (`metadata.json`) y un vocabulario mínimo, lo que simplifica la integración en aplicaciones de subtitulado, diarización o transcripción rápida.
 
 ## Especificaciones tecnicas
 
-| Parametro | Valor |
+| Parámetro | Valor |
 |---|---|
-| Arquitectura | wav2vec2-base (transformer convolucional + encoder, cabeza CTC) |
-| Parametros totales | no disponible (modelo base wav2vec2-base-960h, ~95 M) |
-| Parametros activos | no aplica (no es MoE) |
-| Longitud de contexto | no disponible (ventana de audio de entrada; la sonda documentada es de 5,0 s) |
-| Tipos de cuantizacion | INT8 (solo operaciones MatMul) y FP32 de referencia |
-| Idiomas soportados | no disponible (el modelo base se entrenó sobre inglés, 960 h de LibriSpeech; no se declara en la model card) |
+| Arquitectura | wav2vec2-base con cabeza CTC (transformer convolucional + transformer, forced alignment) |
+| Parámetros totales | no disponible en la información proporcionada (referencia `wav2vec2-base-960h`, ~95 M típicamente) |
+| Parámetros activos | no aplica (no es MoE) |
+| Longitud de contexto | no disponible (entrada de audio de longitud variable; sonda de 5 s reportada) |
+| Tipos de cuantización | INT8 (MatMul-only) sobre ONNX Runtime; referencia FP32 disponible para paridad |
+| Idiomas soportados | no disponible |
 | Licencia | Apache 2.0 |
-| Formato de pesos | ONNX (`wav2vec2_aligner_int8.onnx`), más `vocab.json` y `metadata.json` |
+| Formato de pesos | ONNX (`wav2vec2_aligner_int8.onnx`, 123,2 MB) + `vocab.json` + `metadata.json` |
+| Vocabulario | 32 tokens (`blank_id=0`, `word_sep_id=4`) |
+| Tamaño del repo | 1,5 GB |
+| SHA-256 del ONNX | `0cdae4429fd4db045e715d74a8eeb0010303bf93072d1988239ad4a8d3afedb9` |
 
 ## Arquitectura y entrenamiento
 
-El modelo subyacente es `facebook/wav2vec2-base-960h`, un transformer de tipo wav2vec2 con extractor convolucional de características seguido de un encoder de 12 capas y una cabeza de clasificación CTC sobre un vocabulario de caracteres. Se entrenó originalmente sobre 960 horas de LibriSpeech en inglés con el objetivo de reconocimiento de voz, y aquí se reutiliza su distribución de logits por frame para alineamiento forzado: la decodificación CTC restringida al texto de referencia produce las marcas temporales.
+El modelo es una exportación a ONNX Runtime del checkpoint `facebook/wav2vec2-base-960h`. La arquitectura base de wav2vec2 combina un extractor de características convolucional sobre la forma de onda brutas con un transformer de codificación de contexto, seguido de una cabeza CTC para decodificación de caracteres. Para el alineamiento forzado, se utiliza la matriz de emisiones CTC y un algoritmo de programación dinámica (típicamente Viterbi restringido o forward-backward) para asignar cada token de la transcripción a un intervalo temporal del audio.
 
-Esta exportación concreta no documenta entrenamiento adicional ni fine-tuning. El trabajo técnico consiste en la conversión a ONNX Runtime con cuantización INT8 aplicada únicamente a las operaciones MatMul, preservando el resto del grafo en precisión original. El bundle declara un vocabulario de 32 tokens con `blank_id=0` y `word_sep_id=4`, y un fichero `metadata.json` que actúa como contrato de ejecución. La model card reporta métricas de paridad frente a PyTorch FP32: coseno de logits de 0,99226 y coincidencia de argmax del 100,00 % sobre la sonda de 5 segundos.
+El bundle distribuye un modelo cuantizado INT8 con cuantización aplicada solo en las MatMuls, lo que preserva las capas convolucionales y de normalización en mayor precisión y minimiza la deriva numérica. Las métricas de paridad publicadas deben interpretarse como el resultado de esa exportación: similitud coseno de 0,99226 frente a la referencia FP32 de PyTorch y un 100 % de coincidencia en el argmax, lo que indica que la secuencia de tokens decodificada por CTC no cambia. El vocabulario compacto de 32 tokens responde al mapa de caracteres de `wav2vec2-base-960h` (letras del alfabeto inglés, apóstrofos y separadores).
+
+No hay información disponible sobre RLHF, DPO ni datos de entrenamiento propios: este repositorio no reentrena el modelo, únicamente lo exporta y verifica.
 
 ## Capacidades
 
-- Alineamiento forzado CTC: genera marcas temporales de palabras o tokens dado un audio y su transcripción.
-- Extracción de logits por frame mediante el encoder wav2vec2, apta para decodificación Viterbi restringida.
-- Ejecución en ONNX Runtime sin dependencia de PyTorch, con grafo INT8 de 123,2 MB.
-- Inferencia en CPU, incluida ARM64, con latencia medida en la sonda documentada.
-- Integración como componente dentro de pipelines de diarización (el autor es `diarizeapp`).
-- No soporta tool calling, function calling, agentes ni razonamiento multi-paso: es un modelo acústico de alineamiento, no un LLM.
-- No se declaran capacidades multilingües ni modos especiales (thinking, visión, audio generativo).
+- Alineamiento forzado de transcripciones a audio: dado un par (audio, texto), devuelve marcas temporales por token y por palabra.
+- Extracción de emisiones CTC reutilizables para otros fines de decodificación.
+- Ejecución en ONNX Runtime sobre CPU sin dependencias de PyTorch.
+- Optimizado explícitamente para ARM64 CPU en la versión publicada (p50 de 828,3 ms para 5 s de audio).
+- Vocabulario y tasas de emisión disponibles en `vocab.json` y `metadata.json` para construir el decodificador.
+- No tiene soporte de tool calling, agentes, multilingüismo declarado ni otras capacidades que no sean la descodificación y el alineamiento de audio.
+- No se ha documentado un modo de razonamiento ni capacidades de visión.
 
 ## Casos de uso
 
-- Diarización de hablantes con marcas temporales: el alineador proporciona los límites de palabra necesarios para segmentar turnos de habla y atribuirlos a cada interlocutor en una reunión o llamada.
-- Subtitulado automático con sincronización precisa: a partir de una transcripción ya generada por un ASR, el modelo calcula los tiempos de entrada y salida de cada palabra para generar ficheros SRT o VTT.
-- Verificación de transcripciones: comparar la transcripción con los logits alineados permite detectar palabras mal reconocidas o segmentos donde el ASR se desvía del audio.
-- Indexación y búsqueda en archivos de audio: las marcas temporales permiten construir índices navegables sobre horas de grabación (podcasts, entrevistas, clases) para saltar a la frase buscada.
-- Análisis de calidad de locución: medir duración por palabra, pausas y ritmo a partir del alineamiento para evaluar doblaje, lectura o pronunciación.
-- Despliegue en entornos sin GPU y con arquitectura ARM: el grafo INT8 en ONNX Runtime permite ejecutar el alineador en servidores ARM64 o dispositivos de borde donde PyTorch no es viable.
-- Preprocesado para datasets de voz: generar alineamientos a escala para entrenar o evaluar otros modelos de ASR y diarización.
+- Diarización con marcas temporales por palabra: combinado con un modelo de separación de hablantes, este export permite asignar cada palabra de la transcripción a su hablante, resolviendo el clásico problema de fronteras entre intervenciones.
+- Subtitulado automático: a partir de una transcripción generada por un ASR, el alineador produce los tiempos de entrada y salida de cada subtítulo; la cuantización INT8 reduce el coste de CPU en servidores sin GPU.
+- Etiquetado de datos de audio para ASR: anotar corpus con alineación léxica es una tarea habitual para preparar datasets de entrenamiento; el bundle evita instalar PyTorch en el pipeline.
+- Búsqueda por palabra en grabaciones: con las marcas temporales por palabra se puede implementar un índice de citas temporales para reuniones, entrevistas o podcasts.
+- Inferencia en dispositivos ARM64: los benchmarks publicados sobre ARM64 CPU (828,3 ms p50 para 5 s) lo hacen viable para despliegues en Raspberry Pi, Macs con Apple Silicon o servidores ARM en edge.
+- Integración en herramientas de análisis de conversaciones: aligmentar audio y transcripción permite construir curvas de velocidad de habla, duración de pausas y solapamientos entre hablantes.
+- Anomalías de pronunciación o calidad ASR: comparar las emisiones CTC reales con la transcripción forzada revela segmentos con alta incertidumbre, que suelen corresponder a errores de transcripción o a audio degradado.
 
 ## Benchmarks y rendimiento
 
-Los únicos datos publicados en la información disponible son las métricas de paridad y la latencia de la sonda de 5,0 segundos en CPU ARM64:
-
-| Build | Coseno de logits vs PyTorch FP32 | Coincidencia de argmax | p50 en CPU ARM64 | Tamano |
+| Build | Coseno de logits vs PyTorch FP32 | Coincidencia argmax | p50 CPU ARM64 | Tamaño |
 |---|---:|---:|---:|---:|
-| Referencia FP32 | 1,0 | 100,00 % | 1956,0 ms | no disponible |
-| INT8 solo MatMul | 0,99226 | 100,00 % | 1624,4 ms | 123,2 MB |
+| FP32 reference | 1,0 | 100,00 % | 1319,7 ms | no disponible |
+| INT8 MatMul-only (`wav2vec2_aligner_int8.onnx`) | 0,99226 | 100,00 % | 828,3 ms | 123,2 MB |
 
-No se han publicado resultados de benchmarks estándar (WER, alineamiento, MMLU, HumanEval, GSM8K) en la información disponible.
+La única comparativa publicada es frente a la referencia FP32 del mismo modelo. No hay resultados de benchmarks estándar (MMLU, HumanEval, GSM8K, WER, tiempo de alineamiento) en la información disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no aplica en el caso documentado, que es ejecución en CPU; el grafo INT8 ocupa 123,2 MB en disco y una fracción similar en memoria.
-- GPU recomendadas: no se documentan; al ser un modelo de ~95 M de parámetros, cualquier GPU consumer (RTX 3060 en adelante) sería sobrada si se ejecutara con el backend CUDA de ONNX Runtime.
-- Cabe en GPU consumer: sí, con amplio margen; también en CPU de escritorio y en servidores ARM64.
-- Opciones de despliegue: ONNX Runtime (documentado), con posibilidad de exportación a otros runtimes ONNX; no se mencionan vLLM, llama.cpp, Ollama ni TGI, que no son aplicables a este tipo de modelo.
-- Latencia y throughput: p50 de 1624,4 ms para 5,0 s de audio en CPU ARM64 con INT8, es decir, aproximadamente 3,1× tiempo real en ese hardware; el throughput escala con la longitud del audio y el número de hilos.
+- El bundle es un ONNX de 123,2 MB cuantizado a INT8; en memoria de trabajo el modelo cabe en menos de 1 GB de RAM para audios cortos (sonda de 5 s).
+- Ejecuta sobre CPU ARM64 según los benchmarks propios; el resto de plataformas no tiene datos publicados.
+- No necesita GPU; no hay datos de latencia o throughput en CUDA o ROCm.
+- Cabía en cualquier consumer GPU con librería ONNX Runtime, pero el caso de uso previsto es CPU.
+- Opciones de despliegue: ONNX Runtime (nativo), con wrappers habituales como `onnxruntime` en Python; no hay build de llama.cpp, Ollama ni TGI para este formato.
+- Latencia publicada: 828,3 ms p50 para 5 s de audio en ARM64 CPU con INT8; 1319,7 ms en FP32.
+- Un audio mucho más largo escala linealmente con la duración: usar troceado en ventanas.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto / entrada | Formato | Licencia | Notas |
-|---|---|---|---|---|---|
-| diarizeapp/wav2vec2-aligner | ~95 M (base) | ventana de audio, sonda de 5 s | ONNX INT8 | Apache 2.0 | Alineador CTC empaquetado, sin PyTorch |
-| facebook/wav2vec2-base-960h | ~95 M | ventana de audio | PyTorch (safetensors/bin) | Apache 2.0 | Modelo base original de ASR en inglés |
-| torchaudio MMS_FA (wav2vec2 forced aligner) | ~300 M | ventana de audio | PyTorch | CC-BY-NC 4.0 | Alineador multilingüe, licencia no comercial |
-| whisper-timestamped / WhisperX | variable (tiny a large) | 30 s | PyTorch | MIT / Apache 2.0 | Alineamiento vía ASR con marcas temporales, mayor coste computacional |
-
-La comparativa se limita a alternativas de la misma tarea; no se dispone de datos de rendimiento comparables publicados para este bundle frente a ellas.
+| Modelo | Arquitectura | Formato | Licencia | Comentario |
+|---|---|---|---|---|
+| diarizeapp/wav2vec2-aligner | wav2vec2-base + CTC, INT8 | ONNX | Apache 2.0 | Exportación específica para alineamiento, 123,2 MB |
+| facebook/wav2vec2-base-960h | wav2vec2-base + CTC, FP32 | PyTorch (safetensors) | Apache 2.0 | Referencia original; este bundle es su derivado |
+| torchaudio forced alignment (`torchaudio.functional.forced_align`) | wav2vec2-base + CTC | PyTorch | BSD 2-clause (torchaudio) | Implementación de referencia sin empaquetado ONNX |
+| faster-whisper / whisper.cpp | Encoder-decoder transformer | CTranslate2 / ggml | MIT | Orientados a transcripción, no a alineamiento forzado de transcripciones dadas |
 
 ## Limitaciones y advertencias
 
-- El modelo base se entrenó sobre inglés (LibriSpeech); el rendimiento en otros idiomas no está documentado y probablemente sea deficiente.
-- Al ser un alineador, requiere una transcripción de referencia: no transcribe audio por sí mismo de forma fiable como ASR general.
-- La cuantización INT8 reduce el coseno de logits a 0,99226; aunque la coincidencia de argmax es del 100 % en la sonda, pueden aparecer desviaciones en límites temporales finos con audios más largos o ruidosos.
-- La latencia documentada (1624,4 ms para 5 s en ARM64) implica un coste de aproximadamente 3,1× tiempo real en ese hardware; para lotes grandes conviene paralelizar o usar GPU.
-- El repositorio tiene 0 descargas y 0 likes, y fue creado y actualizado el mismo día: no hay evidencia de uso en producción ni de validación comunitaria.
-- No se declaran sesgos específicos, pero al derivar de LibriSpeech hereda el sesgo demográfico y acústico de ese corpus (habla leída, dominio limitado).
-- Licencia Apache 2.0: permite uso comercial, pero el usuario debe verificar las condiciones del modelo base y de cualquier dependencia de ONNX Runtime.
-- El bundle solo contiene el grafo INT8, el vocabulario y los metadatos; no incluye tokenizador de texto ni pipeline de preprocesado de audio, que deben implementarse aparte.
+- Es un derivado directo de `wav2vec2-base-960h`, entrenado sobre inglés de dominio público (LibriSpeech 960h); no se han documentado capacidades multilingües. Los acentos no ingleses pueden degradar la alineación.
+- Al ser verificado con solo una sonda de 5 s, no hay garantías publicadas de conservación (deriva) en audios largos: el uso recomendado es con fragmentos cortos y supervisión en producción.
+- El vocabulario es minúsculo y proviene del modelo base; si tu transcripción contiene caracteres fuera de ese vocabulario (por ejemplo tildes de idiomas romances), el alineamiento fallará.
+- No se ha publicado una evaluación de sesgo ni una caracterización de la precisión temporal (error medio de fronteras). No hay que asumir exactitud milimétrica.
+- La cuantización INT8 puede alterar logits en casos límite; conviene monitorizar la concordancia argmax en producción o validarla contra FP32 en un conjunto de prueba propio.
+- No hay datos de rendimiento en GPU ni de estabilidad numérica con respecto a los distintos backends de ONNX Runtime.
+- Se distribuye bajo Apache 2.0 con las obligaciones habituales de aviso de copyright y copia de licencia. Al derivar de `facebook/wav2vec2-base-960h`, conviene comprobar también los términos del modelo original antes de un uso comercial.
+- Repositorio con 0 descargas y 0 likes: no hay evidencia de uso en producción ni una comunidad que valide la exportación.
 
 ## Enlaces
 
-- Hugging Face: https://huggingface.co/diarizeapp/wav2vec2-aligner
-- Modelo base: https://huggingface.co/facebook/wav2vec2-base-960h
-- Paper de wav2vec 2.0: https://arxiv.org/abs/2006.11477
-- ONNX Runtime: https://onnxruntime.ai/
-- Repositorio de referencia de fairseq para wav2vec2: https://github.com/facebookresearch/fairseq/tree/main/examples/wav2vec
+- Modelo en Hugging Face: https://huggingface.co/diarizeapp/wav2vec2-aligner
+- Modelo base referenciado: https://huggingface.co/facebook/wav2vec2-base-960h

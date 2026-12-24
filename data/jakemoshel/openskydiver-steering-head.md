@@ -2,95 +2,88 @@
 
 ## Resumen
 
-OpenSkyDiver steering head es una cabeza de clasificación de texto experimental de 1.155 parámetros publicada por el usuario jakemoshel. No es un modelo de lenguaje completo, sino una capa lineal entrenada sobre el encoder congelado MiniLM de 22,7 millones de parámetros que forma parte del componente `gate/` del modelo Kinglet-2B de sahilmahendrakar. Su función es enrutar comandos de voz hacia tres etiquetas: `ambient` (conversación de fondo o baja confianza), `steer` (redirigir una tarea en curso) y `bounded_navigation` (petición sencilla de navegador o sitio web).
+Wings (repo `jakemoshel/openskydiver-steering-head`) es una cabeza clasificadora de texto de 1.155 parametros desarrollada por jakemoshel para el enrutamiento de comandos de voz en el proyecto OpenSkyDiver. No es un modelo de lenguaje autonomo: se trata de una capa lineal entrenada sobre los embeddings congelados del encoder MiniLM de 22,7 M de parametros incluido en el componente `gate/` del modelo Kinglet-2B de sahilmahendrakar. El clasificador asigna cada transcripcion a una de tres etiquetas de intencion: `ambient`, `steer` y `bounded_navigation`.
 
-El modelo se entrenó sobre 72 transcripciones sintéticas etiquetadas con un presupuesto de 40 tokens, mapeando cada vector de 384 dimensiones a tres logits de intención mediante una capa lineal. Se realizaron 120 actualizaciones AdamW a gran lote con tasa de aprendizaje 0,025, entropía cruzada y una escala de logits fija de 5, con umbral de confianza de 0,80 (por debajo de ese valor se devuelve `ambient`). En la evaluación con 32 transcripciones sintéticas reservadas se clasificaron correctamente todas, incluidas las 12 de fondo.
+El problema que resuelve es acotado y operativo: decidir si una transcripcion debe ignorarse (charla de fondo o baja confianza), si debe redirigir una tarea en curso o si corresponde a una peticion sencilla de navegacion web. Este tipo de discriminador ligero se usa habitualmente como primera etapa de un pipeline de agentes por voz, donde conviene filtrar ruido y enrutar intenciones antes de invocar un LLM grande y costoso.
 
-Su relevancia es limitada y de nicho: se trata de un artefacto de investigación con 0 descargas y 0 likes en el momento de la consulta, pensado para integrarse en el pipeline OpenSkyDiver junto al encoder MiniLM descargado por separado. El propio autor advierte de que la cabeza no se usa en la ruta en vivo de OpenSkyDiver y de que no hay validación con voz real, ruido de audio, atribución de hablante ni latencia en tiempo de ejecución.
+Su relevancia es marginal pero ilustrativa: la cabeza completa ocupa 1.155 parametros, con una version cuantizada a 4 bits (`model-int4.safetensors`) que reproduce exactamente las 32 decisiones publicadas, con una diferencia maxima de confianza de 0,05543. Es un modelo experimental, sin validacion con audio real, y el propio autor indica que OpenSkyDiver no utiliza esta cabeza en su ruta en produccion. Publicado el 21 de diciembre de 2026, cuenta con 48 descargas y 0 likes en Hugging Face.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Cabeza lineal (clasificador de 3 clases) sobre encoder MiniLM congelado de 22,7 M de parámetros |
-| Parametros totales | 1.155 (cabeza); 22,7 M adicionales en el encoder MiniLM congelado, descargado aparte |
+| Arquitectura | Cabeza lineal (384 -> 3) sobre encoder MiniLM congelado de 22,7 M de parametros |
+| Parametros totales | 1.155 (solo la cabeza; el encoder base se descarga aparte) |
 | Parametros activos | No aplica (no es MoE) |
-| Longitud de contexto | 40 tokens (presupuesto de entrenamiento); no disponible para inferencia fuera de ese rango |
-| Tipos de cuantizacion | No disponible (pesos safetensors en precisión de entrenamiento) |
-| Idiomas soportados | Inglés (en) |
-| Licencia | Apache 2.0 |
-| Formato de pesos | safetensors |
+| Longitud de contexto | 40 tokens (presupuesto de transcripcion usado en el entrenamiento) |
+| Tipos de cuantizacion | 4 bits afin (grupos de 64, escalas y offsets en punto flotante); pesos originales en safetensors |
+| Idiomas soportados | Ingles (en) |
+| Licencia | Apache-2.0 |
+| Formato de pesos | safetensors (`model-int4.safetensors` y version original en safetensors) |
 
 ## Arquitectura y entrenamiento
 
-La cabeza es una única capa lineal que proyecta el vector de embedding de 384 dimensiones producido por el encoder MiniLM congelado hacia tres logits de intención. El encoder no se entrena en este repositorio: se descarga por separado desde la revisión `e372a5465c8f4fe39a48f9029d8c78930e30c6b9` del componente `gate/` de Kinglet-2B. El entrenamiento usó 72 transcripciones sintéticas etiquetadas con un límite de 40 tokens por ejemplo, 120 actualizaciones AdamW de lote completo con tasa 0,025, pérdida de entropía cruzada y una escala de logits fija de 5. La decisión final aplica un umbral de confianza de 0,80: cualquier predicción por debajo se recategoriza como `ambient`.
+La arquitectura es una cabeza lineal de 384 dimensiones a 3 logits, aplicada sobre los embeddings que produce el encoder MiniLM de 22,7 M de parametros congelado del componente `gate/` de Kinglet-2B (revision fijada `e372a5465c8f4fe39a48f9029d8c78930e30c6b9`). El texto se tokeniza con un presupuesto de 40 tokens por transcripcion y cada vector de 384 dimensiones se proyecta a tres etiquetas: `ambient`, `steer` y `bounded_navigation`.
 
-No hay innovaciones técnicas destacables más allá del propio esquema de enrutamiento por intención. El autor indica explícitamente que la evaluación mide clasificación de transcripciones y que no se ha validado con voz en vivo, ruido acústico, atribución de hablante ni latencia de ejecución. Tampoco hay evidencia de entrenamiento con RLHF, DPO ni datos reales de usuarios.
+El entrenamiento se realizo sobre 72 transcripciones sinteticas etiquetadas, con 120 actualizaciones AdamW a batch completo, tasa de aprendizaje 0,025, perdida de entropia cruzada y una escala fija de logits de 5. La umbralizacion de confianza se fijo en 0,80: cualquier prediccion por debajo de ese valor se devuelve como `ambient`. En la evaluacion se usaron 32 transcripciones sinteticas retenidas, todas clasificadas correctamente, incluidas las 12 de fondo. La version a 4 bits usa pesos afin en grupos de 64 con escalas y offsets en punto flotante, y reproduce las 32 etiquetas de la prueba de regresion.
 
 ## Capacidades
 
-- Clasificación de texto en tres etiquetas: `ambient`, `steer` y `bounded_navigation`.
-- Enrutamiento de comandos de voz a partir de transcripciones de hasta 40 tokens.
-- Gestión de confianza mediante umbral: las predicciones con probabilidad inferior a 0,80 se devuelven como `ambient`.
-- Detección de conversación de fondo o ruido conversacional (12 ejemplos de fondo correctamente clasificados en la evaluación sintética).
-- Redirección de tareas en curso (`steer`) y peticiones acotadas de navegador (`bounded_navigation`).
-- No soporta tool calling, function calling, agentes multi-paso, generación de texto, razonamiento, código, matemáticas, visión ni audio.
-- Capacidad multilingüe: no; solo inglés.
+- Clasificacion de texto en tres clases de intencion: `ambient`, `steer` y `bounded_navigation`.
+- Deteccion de ruido o baja confianza mediante umbral de 0,80, devolviendo `ambient` por debajo.
+- Inferencia cuantizada a 4 bits con carga unica al arranque del proceso.
+- Solo trabaja con transcripciones de texto; no procesa audio.
+- Sin soporte de tool calling, agentes ni generacion de texto.
 
 ## Casos de uso
 
-- Enrutamiento de comandos de voz en asistentes domésticos: la cabeza clasifica transcripciones cortas en `ambient`, `steer` o `bounded_navigation` para decidir si se ignora la entrada o se lanza una acción, siempre que el encoder MiniLM esté cargado y las acciones pasen validación en tiempo de ejecución.
-- Filtro de conversación de fondo en micrófonos siempre activos: al devolver `ambient` cuando la confianza es inferior a 0,80, evita activar acciones por charla ambiental, aunque el autor no ha validado este comportamiento con audio real.
-- Prototipado de pipelines de intención para investigación: sirve como ejemplo mínimo reproducible de cómo entrenar una cabeza lineal de 1.155 parámetros sobre un encoder congelado con un conjunto sintético de 72 ejemplos.
-- Control de navegación acotada en interfaces de voz: para peticiones simples del tipo "abre el resultado inferior", la etiqueta `bounded_navigation` puede disparar una acción de navegador predefinida tras validación independiente.
-- Redirección de tareas en asistentes con estado: la etiqueta `steer` permite señalar que el usuario quiere cambiar el rumbo de una tarea en curso, integrándose en un orquestador que gestione el estado.
-- Evaluación comparativa de cabezas de clasificación: al ser un artefacto pequeño y con receta publicada, resulta útil como línea base para medir el efecto de ampliar el conjunto sintético o cambiar el umbral de confianza.
-- Docencia y experimentación con MiniLM: permite ilustrar el flujo completo de extracción de embeddings con un encoder congelado y entrenamiento de una cabeza de clasificación sin GPU dedicada.
+- Filtrado de ruido en asistentes de voz: el clasificador descarta charla de fondo (`ambient`) antes de que la transcripcion llegue a un LLM grande, reduciendo costes y falsos positivos.
+- Redireccion de tareas en curso: con la etiqueta `steer`, un agente puede detectar que el usuario quiere cambiar de objetivo a mitad de un flujo y abortar la ejecucion actual.
+- Enrutamiento de peticiones de navegacion web: etiqueta `bounded_navigation` para derivar peticiones simples del tipo "abre la pestana" o "usa el resultado de abajo" a un ejecutor de navegador acotado.
+- Primera etapa de un pipeline de agentes por voz: como gate de bajo coste que decide si merece la pena invocar un modelo mayor.
+- Prototipado de routers de comandos en entornos academicos: con 72 ejemplos sinteticos y 120 pasos de entrenamiento, sirve como plantilla reproducible para experimentar con cabezas de clasificacion sobre encoders congelados.
+- Evaluacion comparativa de cuantizacion: la version de 4 bits permite medir el impacto de la cuantizacion en una cabeza muy pequena con la regresion incluida (`int4-eval.json`).
 
 ## Benchmarks y rendimiento
 
-Los únicos resultados publicados en la información disponible son los de la evaluación sintética del propio autor:
-
-| Conjunto | Ejemplos | Aciertos | Notas |
+| Conjunto | Tamano | Exactitud | Notas |
 |---|---|---|---|
-| Transcripciones sintéticas reservadas | 32 | 32/32 (100 %) | Incluye 12 ejemplos de fondo (`ambient`) |
-| Transcripciones sintéticas de entrenamiento | 72 | No disponible | Usadas para 120 actualizaciones AdamW |
+| Evaluacion sintetica retenida (texto) | 32 transcripciones | 32/32 correctas | Incluye las 12 de fondo |
+| Regresion 4 bits vs original | 32 decisiones | 32/32 coincidentes | Diferencia maxima de confianza 0,05543 |
 
-No se han publicado resultados de benchmarks estándar (MMLU, HumanEval, GSM8K u otros) en la información disponible. La evaluación mide exclusivamente clasificación de transcripciones sintéticas; no hay datos de voz real, ruido acústico ni latencia.
+No se han publicado resultados de benchmarks publicos (MMLU, HumanEval, GSM8K) en la informacion disponible; las unicas metricas corresponden a transcripciones sinteticas.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: inferior a 1 GB. La cabeza ocupa 1.155 parámetros y el encoder MiniLM congelado 22,7 M de parámetros, lo que en fp32 ronda los 90 MB de pesos más el overhead de activaciones.
-- GPU recomendadas: cualquier GPU consumer moderna es suficiente; no se requiere A100, H100 ni RTX 4090. Una RTX 3060 o incluso CPU es más que suficiente para este tamaño.
-- Cabe en GPU consumer: sí, en cualquier GPU con al menos 1 GB de VRAM; también funciona en CPU.
-- Opciones de despliegue: el autor documenta un script `predict.py` que usa el paquete `fastcu` de OpenDive, PyTorch y safetensors, descargando el encoder con `hf download sahilmahendrakar/Kinglet-2B --revision e372a5465c8f4fe39a48f9029d8c78930e30c6b9 --include 'gate/*'`. No se mencionan vLLM, llama.cpp, Ollama ni TGI, que no aplican a una cabeza de clasificación de este tamaño.
-- Latencia y throughput estimados: no disponibles. El autor indica explícitamente que no ha validado la latencia en tiempo de ejecución.
+- VRAM estimada: la cabeza ocupa un espacio despreciable (1.155 parametros); el encoder MiniLM de 22,7 M de parametros en fp32 ronda los 90 MB de pesos, y en 4 bits aproximadamente 12-15 MB.
+- CPU: ejecutable en CPU sin problemas.
+- GPU: no requiere GPU; cualquier GPU consumer (RTX 3060 o superior) es sobrada y no aporta apenas ventaja frente a CPU.
+- Despliegue: script `predict.py` con PyTorch y safetensors, y la dependencia `fastcu` del entorno OpenDive. No hay integracion documentada con vLLM, llama.cpp, Ollama ni TGI.
+- Latencia y throughput: no disponibles; la model card indica explicitamente que no existe validacion de latencia en tiempo real.
 
 ## Comparativa con modelos similares
 
-No se han encontrado modelos comparables en la información disponible. La categoría es muy específica (cabezas de clasificación de intención entrenadas sobre encoders congelados) y el repositorio no cita alternativas. Como referencia estructural, cualquier clasificador de texto basado en MiniLM de 22,7 M de parámetros con una cabeza lineal de 3 clases sería funcionalmente equivalente, pero no se dispone de datos de benchmarks ni de licencias de esos hipotéticos comparables para establecer una tabla rigurosa.
+| Modelo | Parametros | Contexto | Tarea | Licencia | Disponibilidad |
+|---|---|---|---|---|---|
+| Wings (este modelo) | 1.155 (cabeza) + 22,7 M encoder | 40 tokens | Clasificacion de intencion en 3 clases | Apache-2.0 | Hugging Face |
+| Kinglet-2B (modelo base) | 2B (completo) | No disponible | LLM general | No disponible | Hugging Face |
+| Router/clasificador MiniLM estandar (p. ej. MiniLM-L6 fine-tuned) | 22,7 M | 512 tokens | Clasificacion generica | Apache-2.0 en la base | Hugging Face |
 
-| Modelo | Parametros | Contexto | Licencia | Disponibilidad |
-|---|---|---|---|---|
-| OpenSkyDiver steering head | 1.155 (cabeza) + 22,7 M (encoder) | 40 tokens | Apache 2.0 | Hugging Face, 0 descargas |
-| Alternativas comparables | No disponible | No disponible | No disponible | No disponible |
+No se dispone de datos de rendimiento comparativos entre estos modelos en la informacion proporcionada.
 
 ## Limitaciones y advertencias
 
-- Entrenado y evaluado únicamente con transcripciones sintéticas: no hay validación con voz real, ruido acústico, acentos ni variación de hablante.
-- El conjunto de evaluación es muy pequeño (32 ejemplos), por lo que el 100 % de acierto no es extrapolable a producción.
-- El autor advierte de que OpenSkyDiver no usa esta cabeza en su ruta en vivo.
-- Todas las acciones derivadas de las etiquetas requieren validación independiente en tiempo de ejecución.
-- Ventana de contexto limitada a 40 tokens: transcripciones más largas quedan truncadas o fuera de distribución.
-- Solo inglés; no hay soporte multilingüe.
-- Riesgo de alucinación no aplica como tal (es un clasificador), pero sí de falsos positivos en `steer` o `bounded_navigation` con entradas ambiguas.
-- Sesgos desconocidos: no se ha publicado análisis de sesgo; el conjunto sintético de 72 ejemplos no permite caracterizarlos.
-- Licencia Apache 2.0: permite uso comercial con atribución y sin garantías; el encoder MiniLM base se distribuye bajo la misma licencia desde el componente `gate/` de Kinglet-2B.
-- Dependencia de una revisión concreta del repositorio base (`e372a5465c8f4fe39a48f9029d8c78930e30c6b9`): cambios en Kinglet-2B pueden romper la compatibilidad de dimensiones o embeddings.
-- Repositorio con 0 descargas y 0 likes: sin comunidad ni mantenimiento demostrado.
+- Entrenado exclusivamente con texto sintetico; no hay validacion con habla real, ruido acustico, atribucion de hablante ni latencia.
+- Vocabulario de intenciones reducido a tres etiquetas; no generaliza a tareas fuera de ese conjunto.
+- Solo ingles.
+- Contexto efectivo de 40 tokens, adecuado para ordenes cortas pero insuficiente para transcripciones largas.
+- El autor señala que OpenSkyDiver no usa esta cabeza en su ruta en produccion.
+- Todas las acciones derivadas de la clasificacion requieren validacion independiente en tiempo de ejecucion.
+- Riesgo de alucinacion no aplicable (es un clasificador), pero si de falsos positivos por sobreconfianza en texto sintetico.
+- Sin masas criticas en benchmarks publicos: los 32 aciertos no son representativos de un uso real.
 
 ## Enlaces
 
 - Hugging Face: https://huggingface.co/jakemoshel/openskydiver-steering-head
-- Modelo base Kinglet-2B: https://huggingface.co/sahilmahendrakar/Kinglet-2B
-- Resultado de búsqueda web (no relacionado con el modelo): https://www.finance4.net/best-nft-aggregator-tools/
+- Modelo base (Kinglet-2B): https://huggingface.co/sahilmahendrakar/Kinglet-2B
+- Componente `gate/` de Kinglet-2B (revision fijada): https://huggingface.co/sahilmahendrakar/Kinglet-2B/tree/e372a5465c8f4fe39a48f9029d8c78930e30c6b9

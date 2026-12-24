@@ -2,104 +2,105 @@
 
 ## Resumen
 
-kev-0.8b-voicebuilder-v2 es un adaptador LoRA con cabeza de decisión (pointer head) entrenado sobre el modelo base Qwen/Qwen3.5-0.8B-Base, publicado por el usuario HollowRose. No es un modelo generativo de propósito general, sino un clasificador de decisión especializado: en cada turno lee lo que ha dicho el hablante junto con lo que aparece en pantalla y responde, en una sola pasada hacia delante, a un conjunto fijo de preguntas de la aplicación Pick Your AI Voice Builder (qué slot se ha rellenado, intención, postura, comparaciones, hardware, etc.), devolviendo una probabilidad para cada opción.
+Kev-0.8B Voice Builder v2 es un adaptador LoRA (con cabeza de decisión) desarrollado por HollowRose sobre el modelo base Qwen/Qwen3.5-0.8B-Base, orientado a tareas de clasificación de texto y decisión estructurada. No es un modelo generativo generalista, sino un clasificador de opciones múltiples que, en cada turno de una conversación, lee el texto del hablante junto con el estado de la interfaz y responde preguntas concretas del flujo de la aplicación "Pick Your AI Voice Builder" (ranura rellenada, intención, postura, comparaciones, hardware, etc.) en un único forward pass, devolviendo una probabilidad por cada opción.
 
-El modelo pertenece a la familia Kev, definida por jaredpalmer, y se inicializa (warm-start) desde jaredpalmer/kev-0.8b. Su interfaz es compatible con la API de System One de TypeSafe, de modo que la aplicación puede invocarlo como sustituto de Jev. Con 0,8B parámetros en el backbone y un adaptador de apenas 0,1 GB en el repositorio, su interés radica en la eficiencia: alcanza un 98,8% de acierto en el conjunto de desarrollo (4.099 preguntas) frente al 68,5% del profesor anterior (d3-nano), con unos 0,26 s por registro en una RTX 3080.
+El modelo se presenta como un checkpoint del ecosistema Kev (inspirado en el enfoque de System One de TypeSafe), con API compatible para sustituir a otros modelos de decisión en el pipeline de la aplicación. Su relevancia radica en el tamaño reducido (0,8B de parámetros base, adaptador de 0,1 GB en repositorio) combinado con una precisión reportada de 98,8% en un conjunto de desarrollo de 4.099 preguntas, lo que permite ejecutarlo en GPU de consumo con latencias de ~0,26 s por registro.
 
-Es relevante ahora porque demuestra que un modelo de decisión pequeño y destilado de etiquetas generadas por modelos frontera (Kimi K3.1 Pro y GLM-5.4) puede sustituir a un modelo de 35B en una tarea estructurada concreta, con una fracción del coste de inferencia. La contrapartida es que está fuertemente acoplado al esquema de preguntas de la aplicación (`app/schema.json`) y no sirve como clasificador general.
+La información disponible sobre arquitectura, datos de entrenamiento, benchmarks y requisitos de hardware procede exclusivamente de la model card del autor; los campos no cubiertos se marcan como "no disponible".
 
-## Especificaciones tecnicas
+## Especificaciones técnicas
 
-| Parametro | Valor |
+| Parámetro | Valor |
 |---|---|
-| Arquitectura | Transformer (Qwen/Qwen3.5-0.8B-Base) con adaptador LoRA y cabeza de puntero (pointer head) para clasificación multi-opción |
-| Parametros totales | 0,8B en el modelo base; tamaño del adaptador LoRA no disponible (repositorio de 0,1 GB) |
-| Parametros activos | No aplica (no es MoE) |
+| Arquitectura | Modelo base transformer (Qwen/Qwen3.5-0.8B-Base) con adaptador LoRA y cabeza de decisión (pointer head) |
+| Parámetros totales | No disponible (modelo base de 0,8B; tamaño de adaptador no especificado) |
+| Parámetros activos | No disponible |
 | Longitud de contexto | No disponible en la ficha; el entrenamiento usó `--max_state 4096 --row_budget 4096` |
-| Tipos de cuantizacion | No disponible (pesos en bf16 durante el entrenamiento) |
+| Tipos de cuantización | No disponible |
 | Idiomas soportados | Inglés (en) |
 | Licencia | Apache-2.0 |
-| Formato de pesos | safetensors (adaptador PEFT/LoRA) más `head.pt` con la temperatura de calibración (0,965) |
+| Formato de pesos | Safetensors + PEFT (adaptador LoRA); cabeza en `head.pt` |
 
 ## Arquitectura y entrenamiento
 
-El modelo parte de Qwen/Qwen3.5-0.8B-Base y añade un adaptador LoRA junto con una cabeza de puntero que puntúa cada opción de respuesta de las preguntas planteadas por la aplicación. La inferencia se realiza en una única pasada hacia delante por registro, devolviendo una distribución de probabilidad sobre las opciones de cada pregunta. El recetario de entrenamiento es `kev.train` con LoRA en bf16, gradient checkpointing, learning rate 2e-5, acumulación de gradiente 4 y 1 época, con `--max_state 4096 --row_budget 4096` (el autor señala que un límite de 1536 descarta la mayoría de registros de hardware y el modelo nunca aprende esa pregunta). Se ejecutaron 813 pasos a 0,66 s por registro en una L40S, con pérdida final de 0,408.
+El modelo parte de Qwen/Qwen3.5-0.8B-Base y añade un adaptador LoRA junto con una cabeza de decisión (pointer head) que produce una distribución de probabilidad sobre las opciones de cada pregunta. Se inicializa desde `jaredpalmer/kev-0.8b` (warm-start) y se entrena mediante la librería `kev.train`. El despliegue se realiza con el servidor `kev.serve`, que expone la misma API que el System One de TypeSafe.
 
-Los datos consisten en 3.250 registros de entrenamiento (18.874 preguntas) generados a partir del flujo del voice builder, más 693 para calibración y 713 para desarrollo, divididos por sesión. Las etiquetas se obtienen por acuerdo entre Kimi K3.1 Pro y GLM-5.4: cuando ambos coinciden, la respuesta acordada recibe 0,92; las 303 preguntas con desacuerdo se reparten entre ambas respuestas; y 265 preguntas con respuesta conocida conservan su etiqueta exacta. La temperatura de calibración (0,965) se almacena en `head.pt`; el modelo está ligeramente subconfiado porque se entrenó hacia objetivos de 0,92.
+Los datos de entrenamiento consisten en 3.250 registros (18.874 preguntas) generados a partir del flujo de la aplicación Voice Builder, más 693 registros para calibración y 713 para desarrollo, divididos por sesión. Las etiquetas se obtienen de dos modelos de etiquetado fuerte (Kimi K3.1 Pro y GLM-5.4): cuando ambos coinciden, se asigna 0,92 a la respuesta acordada; las 303 preguntas con desacuerdo se reparten entre ambas respuestas; y 265 preguntas con respuesta conocida mantienen su etiqueta exacta. La receta de entrenamiento es LoRA en bf16 con gradient checkpointing, learning rate 2e-5, acumulación 4, 1 época, 813 pasos, 0,66 s por registro en una L40S y pérdida final de 0,408. Se destaca que un límite de `--max_state` de 1536 descarta la mayoría de registros de hardware y el modelo no llega a aprender esa pregunta.
 
 ## Capacidades
 
-- Clasificación de decisión multi-opción en una sola pasada: identificación de slot rellenado, intención, fuerza, postura, comparaciones, hardware, literacy y "sounds".
-- Salida probabilística por opción, apta para umbrales y calibración por tipo de pregunta.
-- Preguntas de guarda y de separación (split / guard) con 100% de acierto en el conjunto de desarrollo.
-- Procesamiento conjunto de texto del hablante y estado de pantalla como entrada.
-- Compatibilidad de API con System One de TypeSafe y con el servidor `kev.serve`.
-- No es un modelo generativo: no produce texto libre, no hace tool calling ni razonamiento multi-paso.
-- Solo inglés; sin capacidades de visión, audio o modo de pensamiento.
+- Clasificación de texto y decisión estructurada de opciones múltiples con probabilidad por opción.
+- Respuesta a preguntas específicas del flujo Voice Builder: tipo de ranura, intención, fortaleza de la postura, comparaciones, selección de hardware, alfabetización técnica, entre otras.
+- Procesamiento en un único forward pass por turno, combinando texto del hablante y estado de pantalla.
+- Calibración por tipo de pregunta mediante temperatura almacenada en `head.pt` (0,965) y ajuste opcional de temperatura y sesgo por tipo.
+- Soporte multilingüe limitado al inglés.
+- API compatible con el SDK de TypeSafe y con el servidor `kev.serve`.
+- No dispone de generación de texto libre, tool calling ni modo de razonamiento explícito (etiquetas think).
 
 ## Casos de uso
 
-- Asistente de configuración de voz en tiempo real: el modelo decide en cada turno qué slot de la interfaz se ha rellenado y qué intención tiene el usuario, con ~0,26 s por registro (unas 60 preguntas) en una RTX 3080, lo que permite ciclos de conversación interactivos.
-- Enrutado de intención en aplicaciones de voz: al recibir la transcripción y el estado de pantalla, devuelve la intención con probabilidad asociada (99,2% en dev) para disparar la siguiente acción de la interfaz.
-- Detección de postura y comparaciones en diálogo: útil para distinguir si el usuario compara dos opciones o expresa preferencia (89,8% en stance, 97,0% en compare), alimentando lógica de recomendación.
-- Selección de hardware o endpoint dentro de un flujo guiado: el modelo responde preguntas de tipo "named" y "hardware" (98,6% en named) para completar formularios de configuración.
-- Sustitución de un modelo grande en producción: el autor lo plantea como reemplazo de Jev o de un modelo de 35B (Kev-Q4 v2) en la misma tarea, reduciendo el coste de inferencia manteniendo ~98,8% de acierto frente a la clave de respuestas.
-- Calibración y umbralización por tipo de pregunta: con 10 registros etiquetados por tipo se ajusta temperatura y sesgo y el ECE mediano por tipo baja de 0,086 a 0,006 sin pérdida de precisión, lo que permite usar las probabilidades para decisiones automáticas con umbral.
-- Evaluación offline de flujos conversacionales: al procesar registros de sesión en lote (0,26 s por registro), sirve para auditar qué preguntas del esquema fallan antes de desplegar cambios en la aplicación.
+- Integración en el flujo de Pick Your AI Voice Builder: el modelo actúa como componente de decisión en cada turno, determinando qué ranura de la interfaz se ha rellenado y qué intención tiene el usuario, con latencia de ~0,26 s por registro en RTX 3080.
+- Sustitución de modelos de decisión de mayor tamaño en entornos con recursos limitados: al ser un adaptador sobre un base de 0,8B, puede desplegarse en GPUs de consumo manteniendo una precisión reportada del 98,8% frente al 99,2% de Kev-Q4 v2 (35B).
+- Clasificación de intención en asistentes de voz con estado de interfaz: permite combinar texto transcrito y contexto de pantalla para resolver preguntas de intent y stance en una sola pasada.
+- Enrutamiento de opciones de hardware y comparaciones en asistentes de configuración técnica: el modelo responde preguntas de tipo `named`, `compare` y `hardware` con probabilidades calibradas, útil para recomendaciones de configuración.
+- Evaluación y calibración de sistemas de etiquetado: la cabeza de decisión puede emplearse para comparar el juicio del modelo frente a anotaciones de referencia mediante ECE por tipo de pregunta.
+- Prototipado de clasificadores específicos de dominio con LoRA: el repositorio sirve como ejemplo reproducible de entrenamiento con `kev.train` (LoRA, bf16, gradient checkpointing) para adaptar Qwen3.5-0.8B-Base a flujos concretos.
+- Despliegue de bajo coste en servidores propios: el servidor `kev.serve` puede levantarse con `uv run --extra serve` y exponerse a un endpoint de decisión en producción.
 
 ## Benchmarks y rendimiento
 
-Resultados en el split de desarrollo (texto con plantillas), evaluados contra la clave de respuestas formada por las 4.099 preguntas en las que Kimi K3.1 Pro y GLM-5.4 coinciden (acuerdo del 98,3%):
+Resultados reportados por el autor en el split de desarrollo (texto con plantilla), evaluados contra una clave de respuestas formada por las 4.099 preguntas donde Kimi K3.1 Pro y GLM-5.4 coinciden (acuerdo del 98,3%; ambos responden correctamente las 62 preguntas de respuesta conocida):
 
 | Tipo de pregunta | n | Este modelo | Kev-Q4 v2 (35B) | Profesor anterior (d3-nano) |
 |---|---|---|---|---|
-| Todas | 4099 | 98,8% | 99,2% | 68,5% |
-| Slot | 2064 | 99,0% | 99,4% | 67,4% |
-| Intención | 1450 | 99,2% | 99,4% | 71,2% |
-| Fuerza | 144 | 100% | 100% | 68,8% |
-| Split / guard | 72 / 72 | 100% / 100% | 100% / 100% | 98,6% / 100% |
-| Named | 70 | 98,6% | 98,6% | 15,7% |
-| Compare | 66 | 97,0% | 97,0% | 21,2% |
-| Literacy | 64 | 89,1% | 96,9% | 89,1% |
-| Stance | 59 | 89,8% | 88,1% | 39,0% |
-| Sounds | 38 | 92,1% | 100% | 89,5% |
+| Total | 4099 | 98,8% | 99,2% | 68,5% |
+| slot | 2064 | 99,0% | 99,4% | 67,4% |
+| intent | 1450 | 99,2% | 99,4% | 71,2% |
+| strength | 144 | 100% | 100% | 68,8% |
+| split / guard | 72 / 72 | 100% / 100% | 100% / 100% | 98,6% / 100% |
+| named | 70 | 98,6% | 98,6% | 15,7% |
+| compare | 66 | 97,0% | 97,0% | 21,2% |
+| literacy | 64 | 89,1% | 96,9% | 89,1% |
+| stance | 59 | 89,8% | 88,1% | 39,0% |
+| sounds | 38 | 92,1% | 100% | 89,5% |
 
-Preguntas con respuesta conocida: 55/62. Los fallos corresponden a preguntas raras con listas largas de opciones (5 de hardware, 1 de endpoint, 1 de tarea), donde el modelo responde "none".
+- Preguntas de respuesta conocida: 55/62. Los fallos corresponden a preguntas raras con listas de opciones largas (5 selecciones de hardware, 1 endpoint, 1 tarea), donde el modelo responde "none".
+- Velocidad: aproximadamente 0,26 s por registro (unas 60 preguntas) en una RTX 3080.
+- Calibración: temperatura 0,965 almacenada en `head.pt`; el modelo es ligeramente infraconfiado (entrenado con objetivos de 0,92). El ajuste de temperatura y sesgo por tipo de pregunta con 10 registros etiquetados por tipo reduce el ECE mediano por tipo de 0,086 a 0,006 sin pérdida de precisión.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible de forma explícita; con un backbone de 0,8B en bf16 el peso ronda 1,6 GB, más el adaptador LoRA y la cabeza, por lo que cabe holgadamente en GPU de consumo.
-- GPU recomendadas: el autor reporta mediciones en RTX 3080 (~0,26 s por registro) y entrenamiento en L40S. No se publican datos para A100, H100 ni RTX 4090.
-- Cabe en GPU de consumo: sí, según la medición en RTX 3080; no se detallan otras tarjetas.
-- Opciones de despliegue: servidor propio `kev.serve` del repositorio jaredpalmer/kev (`uv run --extra serve python -m kev.serve --run HollowRose/kev-0.8b-voicebuilder-v2 --port 8009`), o integración vía el SDK de TypeSafe apuntando al endpoint de decisión del voice builder. No se mencionan vLLM, llama.cpp, Ollama ni TGI.
-- Latencia y throughput: ~0,26 s por registro (unas 60 preguntas) en RTX 3080; 0,66 s por registro durante el entrenamiento en L40S (no es latencia de inferencia).
+- VRAM estimada para inferencia: no disponible de forma explícita; por el tamaño del base (0,8B) y el adaptador (0,1 GB), el modelo es compatible con GPUs de consumo, pero la ficha no publica cifras de VRAM.
+- GPU recomendadas: el autor reporta ejecución en una RTX 3080 (inferencia a ~0,26 s/registro) y entrenamiento en una L40S (0,66 s/registro). No se especifican otras GPUs.
+- Cabe en GPU de consumo: sí, según la prueba del autor en RTX 3080; no se detallan otras.
+- Opciones de despliegue: servidor `kev.serve` (con `uv sync --extra serve` y `python -m kev.serve --run HollowRose/kev-0.8b-voicebuilder-v2 --port 8009`); compatible con el SDK de TypeSafe. No se mencionan vLLM, llama.cpp, Ollama ni TGI.
+- Latencia y throughput estimados: ~0,26 s por registro (unas 60 preguntas) en RTX 3080; no se publica throughput agregado.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parámetros | Contexto | Rendimiento (dev, todas) | Licencia | Disponibilidad |
+| Modelo | Parámetros | Contexto | Rendimiento (dev, total) | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| kev-0.8b-voicebuilder-v2 | 0,8B (base) + LoRA | no disponible | 98,8% | Apache-2.0 | Hugging Face (adaptador PEFT) |
-| Kev-Q4 v2 | 35B | no disponible | 99,2% | no disponible | no disponible |
-| d3-nano (profesor anterior) | no disponible | no disponible | 68,5% | no disponible | no disponible |
-| jaredpalmer/kev-0.8b (modelo de partida) | 0,8B | no disponible | no disponible en la ficha | Apache-2.0 | Hugging Face |
-
-La comparativa se limita a los modelos citados en la model card; no se dispone de datos de alternativas externas de la misma categoría (clasificadores de decisión sobre Qwen 0,8B).
+| Kev-0.8B Voice Builder v2 (este) | Base 0,8B + LoRA (tamaño de adaptador no disponible) | No disponible | 98,8% (4099 preguntas) | Apache-2.0 | Hugging Face (27 descargas) |
+| Kev-Q4 v2 | 35B | No disponible | 99,2% (4099 preguntas) | No disponible | No disponible |
+| Profesor anterior (d3-nano) | No disponible | No disponible | 68,5% (4099 preguntas) | No disponible | No disponible |
 
 ## Limitaciones y advertencias
 
-- La clave de respuestas y las etiquetas de entrenamiento provienen de los mismos dos modelos (Kimi K3.1 Pro y GLM-5.4) y del mismo prompt: el 98,8% indica que el modelo ha aprendido su criterio, no que ese criterio sea correcto.
-- Los datos son texto con plantillas generado por el flujo del voice builder, no habla real; la precisión sobre voz real no está medida.
-- Está acoplado al conjunto de preguntas del voice builder (`app/schema.json`); no es un clasificador de propósito general y no debe reutilizarse fuera de ese esquema.
-- Solo inglés; no se ha evaluado en otros idiomas.
-- El modelo está ligeramente subconfiado (entrenado hacia objetivos de 0,92); las probabilidades brutas requieren calibración por tipo de pregunta para uso con umbrales.
-- Falla en preguntas raras con listas largas de opciones (hardware, endpoint, tarea), respondiendo "none".
-- Licencia Apache-2.0, igual que el modelo base y jaredpalmer/kev-0.8b; las etiquetas se generaron con Kimi K3.1 Pro (MIT modificada) y GLM-5.4 (licencia tipo MIT), que no restringen el entrenamiento de otros modelos con sus salidas según el autor.
-- El repositorio tiene 0 descargas y 0 likes en el momento de la consulta, y se creó y actualizó el 2026-12-20; no hay evidencia de uso en producción más allá de la reportada por el autor.
+- Sesgo de la clave de respuestas: la clave y las etiquetas de entrenamiento provienen de los mismos dos modelos (Kimi K3.1 Pro y GLM-5.4) y del mismo prompt; el 98,8% indica que el modelo aprendió fielmente su juicio, no que ese juicio sea siempre correcto.
+- Datos de texto con plantilla, no habla real: la precisión sobre voz real no está medida.
+- Acoplamiento al conjunto de preguntas del Voice Builder (`app/schema.json`); no es un clasificador de propósito general.
+- Idiomas: solo inglés; no se reporta soporte multilingüe.
+- Fallos en preguntas raras con listas de opciones largas (responde "none" en 7 de las 62 preguntas de respuesta conocida).
+- El límite `--max_state` debe ser 4096: con 1536 se descartan la mayoría de registros de hardware y el modelo no aprende esa pregunta.
+- Licencia Apache-2.0: sin restricciones conocidas para uso comercial; las etiquetas generadas con Kimi K3.1 Pro (MIT modificada) y GLM-5.4 (MIT-style) no restringen el entrenamiento de otros modelos según el autor.
+- Calibración: el modelo es ligeramente infraconfiado de serie (objetivos de 0,92); conviene aplicar el ajuste de temperatura/sesgo por tipo si se usan las probabilidades como confianza.
+- El repositorio tiene 27 descargas y 0 likes; el ecosistema Kev y la API TypeSafe son externos y su disponibilidad debe verificarse antes de integrar en producción.
 
 ## Enlaces
 
 - Hugging Face: https://huggingface.co/HollowRose/kev-0.8b-voicebuilder-v2
-- Modelo base: https://huggingface.co/Qwen/Qwen3.5-0.8B-Base
-- Modelo de partida: https://huggingface.co/jaredpalmer/kev-0.8b
+- Blog sobre RLCD (referenciado en la model card): https://blog.verdantbloom.bar/what-is-rlcd/
+- Repositorio Pick Your AI Voice Builder: https://github.com/Pick-Your-AI/pick-your-ai-voice-builder
 - Repositorio Kev: https://github.com/jaredpalmer/kev
-- Aplicación Pick Your AI Voice Builder: https://github.com/Pick-Your-AI/pick-your-ai-voice-builder
+- Modelo base: https://huggingface.co/Qwen/Qwen3.5-0.8B-Base
+- Checkpoint de referencia: https://huggingface.co/jaredpalmer/kev-0.8b

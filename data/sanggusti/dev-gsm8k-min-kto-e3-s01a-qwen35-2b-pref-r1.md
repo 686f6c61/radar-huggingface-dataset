@@ -2,93 +2,98 @@
 
 ## Resumen
 
-`sanggusti/dev-gsm8k-min-kto-e3-s01a-qwen35-2b-pref-r1` es un checkpoint experimental de ajuste fino por preferencias (KTO, Kahneman-Tversky Optimization) sobre el modelo base `Qwen/Qwen3.5-2B`, publicado por el usuario `sanggusti` como parte de un estudio de preference tuning nativo en modelos de bajo recurso. El entrenamiento se realizó con un adaptador LoRA (r=16, alpha=32, dropout=0.05) y se distribuye en formato `safetensors` bajo licencia MIT.
+`sanggusti/dev-gsm8k-min-kto-e3-s01a-qwen35-2b-pref-r1` es un checkpoint de investigación derivado de Qwen/Qwen3.5-2B mediante ajuste fino con KTO (Kahneman-Tversky Optimisation), una técnica de optimización de preferencias alineada con la de DPO pero diseñada para funcionar con señal binaria de "bueno/malo". Lo publica el usuario sanggusti dentro de un estudio de ajuste fino con preferencias nativas (`native-preference-tuning`) orientado a idiomas con pocos recursos, en este caso el minangkabau (código `min`), sobre datos GSM8K de aritmética escolar.
 
-El objetivo declarado es evaluar el ajuste por preferencias para el idioma `min` (minangkabau, una lengua regional de Indonesia) empleando el conjunto de datos GSM8K traducido o adaptado a ese idioma. El checkpoint se enmarca en la serie `s01a_language_medium` y se etiqueta explícitamente como un dev checkpoint de tipo pilot/smoke run, por lo que su valor es principalmente de investigación y trazabilidad experimental, no de producción.
+El modelo es un adaptador LoRA sobre la base Qwen3.5-2B, con rango 16 y alpha 32, aplicado a los módulos de proyección del transformer (atención y MLP). Su peculiaridad es que combina un benchmark de razonamiento matemático (GSM8K) con un idioma de bajos recursos: la evaluación reporta 27,8% de acierto en minangkabau frente a 79,8% en inglés sobre el mismo conjunto de 1319 ejemplos, lo que evidencia una brecha lingüística fuerte y lo convierte en un artefacto útil para estudiar el efecto del ajuste de preferencias en lenguas de bajos recursos.
 
-Es relevante ahora porque documenta una línea de trabajo poco explorada: aplicar KTO con LoRA a modelos pequeños (2B) para lenguas de bajos recursos, con evaluación numérica en el idioma objetivo y en inglés para medir transferencia. Los resultados publicados muestran una brecha muy marcada entre el rendimiento en `min` (0,2782) y en `en` (0,7976), lo que evidencia la dificultad del ajuste en la lengua de destino.
+Es relevante ahora porque documenta, con intervalos de confianza Wilson al 95% y trazabilidad de revisiones de datos, una línea de trabajo reproducible en la que el ajuste de preferencias se aplica explícitamente a la capa lingüística en lugar de solo a la tarea. Su uso recomendado es de investigación, no de producción.
 
-## Especificaciones tecnicas
+## Especificaciones técnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Qwen3.5 text (transformer decoder-only), adaptador LoRA sobre `Qwen/Qwen3.5-2B` |
-| Parametros totales | no disponible (el recuento del repo no está verificado; no se infiere del tamaño de pesos) |
-| Parametros activos | no disponible |
+| Arquitectura | Transformer text-only `qwen3_5_text` (base Qwen/Qwen3.5-2B) con adaptador LoRA |
+| Parametros totales | no disponible (el recuento no está verificado; el repo ocupa 3,9 GB) |
+| Parametros activos | no aplica (modelo denso, no MoE) |
 | Longitud de contexto | no disponible |
-| Tipos de cuantizacion | no disponible (se distribuye en `safetensors`; no se documentan cuantizaciones GGUF/AWQ/GPTQ) |
-| Idiomas soportados | `min` (minangkabau) como idioma de entrenamiento declarado; el modelo base Qwen3.5-2B soporta multilingüe, pero no se detalla la lista |
+| Tipos de cuantizacion | no disponible (pesos en safetensors; no se publican variantes GGUF/AWQ/GPTQ) |
+| Idiomas soportados | minangkabau (`min`); la model card solo declara ese idioma |
 | Licencia | MIT |
 | Formato de pesos | safetensors (librería `transformers`) |
 
+Configuración del adaptador LoRA declarada: `lora_r` = 16, `lora_alpha` = 32, `lora_dropout` = 0,05. Módulos objetivo: `up_proj`, `down_proj`, `gate_proj`, `q_proj`, `k_proj`, `v_proj`, `o_proj`, `in_proj_a`, `in_proj_b`, `in_proj_qkv`, `in_proj_z`, `out_proj`.
+
 ## Arquitectura y entrenamiento
 
-El modelo parte de `Qwen/Qwen3.5-2B`, un transformer decoder-only de la familia Qwen3.5, y se ajusta mediante un adaptador LoRA con rango 16, alpha 32 y dropout 0,05 aplicado sobre los módulos `q_proj`, `k_proj`, `v_proj`, `o_proj`, `gate_proj`, `up_proj`, `down_proj` y los módulos de proyección de estado `in_proj_qkv`, `in_proj_z`, `in_proj_a`, `in_proj_b` y `out_proj`, lo que indica que el backbone incorpora capas de atención lineal o híbrida con proyecciones de estado.
+Se trata de un checkpoint de ajuste fino con preferencias sobre Qwen/Qwen3.5-2B, un transformer de solo texto de la familia Qwen3.5 en su variante de 2 000 millones de parámetros. La técnica empleada es KTO, publicada como alternativa a DPO en la que cada ejemplo se etiqueta individualmente como deseable o indeseable en lugar de requerir pares emparejados, algo especialmente práctico en conjuntos de pocos recursos donde construir pares de preferencia es costoso.
 
-El método de ajuste es KTO (Kahneman-Tversky Optimization), una técnica de optimización por preferencias que no requiere pares de comparación emparejados y que trabaja con señales binarias de deseabilidad. El entrenamiento se ejecutó sobre el benchmark GSM8K en el idioma `min` (minangkabau), configurado en la serie `s01a_language_medium`. La model card indica que los datos de entrenamiento no están registrados en el repositorio para esta ejecución y que los hiperparámetros más allá de la configuración del adaptador no se documentan; se trata de un checkpoint de desarrollo (pilot/smoke run).
+El entrenamiento se enmarca en la configuración de serie `s01a_language_medium` de un estudio de ajuste de preferencias nativas. La model card indica que los datos de entrenamiento no están registrados en el repositorio para esta ejecución y que no se anotan hiperparámetros más allá de la configuración del adaptador, por lo que se desconoce el número de tokens, la composición del dataset y si hubo etapas previas de SFT o RLHF. Las revisiones de datos fijadas se documentan en `data/dataset_revisions.json` y el registro de experimentos en `docs/experiments.md` (sección 3). El checkpoint se identifica explícitamente como de desarrollo (`dev`), de una ejecución piloto o de prueba de humo.
 
 ## Capacidades
 
-- Generación de texto conversacional en el idioma `min` (minangkabau) y en inglés, heredadas del modelo base.
-- Razonamiento aritmético y resolución de problemas matemáticos tipo GSM8K (evaluado con el scorer `numeric_match_locale`).
-- Ajuste por preferencias orientado a mejorar la calidad de respuestas en una lengua de bajos recursos.
-- Capacidades multilingües del modelo base Qwen3.5-2B (no se detalla la lista completa en la información disponible).
-- No se documentan capacidades de tool calling, function calling, agentes, visión, audio ni modo de razonamiento explícito en la información proporcionada.
+- Generación de texto en minangkabau y, por herencia de la base, en los idiomas cubiertos por Qwen3.5 (aunque no se documentan).
+- Razonamiento aritmético de problemas de nivel escolar (GSM8K): el checkpoint se entrena y evalúa específicamente sobre esa tarea.
+- Conversacional: el tag `conversational` está presente en el repositorio.
+- Ajuste de preferencias simplificado: la señal de entrenamiento es binaria por ejemplo, no por par.
+- Soporte de tool calling y function calling: no disponible en la información proporcionada.
+- Capacidades de agente y razonamiento multi-paso: no disponible.
+- Capacidades de visión o audio: no disponibles (la arquitectura es de solo texto, `qwen3_5_text`).
 
 ## Casos de uso
 
-- Investigación en preference tuning para lenguas de bajos recursos: sirve como punto de comparación reproducible para estudiar cómo KTO con LoRA afecta a un modelo de 2B cuando se ajusta en `min` con datos GSM8K, gracias a que la model card documenta la configuración del adaptador y los resultados de evaluación.
-- Evaluación de transferencia cross-lingüe: el par de métricas en `min` (0,2782) y en `en` (0,7976) permite analizar cuánto rendimiento en inglés retiene el modelo tras el ajuste en la lengua objetivo, útil para diseñar experimentos de olvido catastrófico.
-- Línea base para experimentos de alineación: al ser un checkpoint de la serie `s01a_language_medium`, se puede usar como referencia frente a otros métodos (DPO, ORPO) o configuraciones de datos en la misma matriz experimental.
-- Prototipado de asistentes matemáticos en minangkabau: aunque el rendimiento es bajo (27,82 % de acierto), el checkpoint permite explorar el comportamiento del modelo en preguntas aritméticas en `min` antes de escalar a modelos mayores o más datos.
-- Reproducción de pipelines de entrenamiento LoRA+KTO: la configuración de hiperparámetros publicada (r=16, alpha=32, dropout=0,05 y lista de módulos objetivo) sirve como plantilla para replicar el ajuste en otros idiomas o modelos de la familia Qwen3.5.
-- Docencia y formación en ajuste fino: el checkpoint ilustra de forma práctica las limitaciones de aplicar KTO con LoRA a un modelo de 2B en una lengua de bajos recursos, con métricas e intervalos de confianza Wilson publicados.
+- Investigación sobre lenguas de bajos recursos: el checkpoint permite medir cuantitativamente cuánto ayuda el ajuste de preferencias KTO a un modelo de 2B en minangkabau, comparando el 0,2782 de acierto frente al 0,7976 en inglés sobre el mismo conjunto.
+- Reproducción de estudios de alineamiento: se puede usar como punto de partida para replicar las series `s01a_language_medium` con otros idiomas o métodos (DPO, ORPO) y comparar curvas de aprendizaje.
+- Evaluación de brechas lingüísticas en benchmarks numéricos: sirve para cuantificar el deterioro del razonamiento aritmético cuando el enunciado pasa de inglés a una lengua con pocos recursos.
+- Base para experimentos de curricula de entrenamiento: al tener el adaptador separado y rango bajo (16), se puede fusionar, conmutar o continuar `trainer` con nuevos conjuntos de preferencias sin reentrenar la base.
+- Estudio de técnicas de optimización con señal binaria: útil para quien quiera comparar KTO frente a DPO en un escenario concreto y con métricas reproducibles (scorer `numeric_match_locale`, intervalos Wilson al 95%).
+- Aplicación en entornos de despliegue de baja latencia: al partir de Qwen3.5-2B, cabe en hardware de consumo y puede servir para validar pipelines de inferencia en servidor antes de escalar a los checkpoints finales del estudio.
+- Documentación metodológica de un ajuste LoRA sobre modelos Qwen3.5, con lista explícita de módulos objetivo, útil para plantillas de entrenamiento propias.
 
 ## Benchmarks y rendimiento
 
-Evaluación con el scorer `numeric_match_locale` (primario) sobre GSM8K; intervalos de confianza Wilson al 95 %. No hay referencia del modelo base disponible (las evaluaciones dev quedan fuera de la matriz).
+El evaluador principal es `numeric_match_locale`, con intervalos de confianza Wilson al 95%. No hay referencia disponible de la base (evaluaciones de desarrollo fuera de la matriz de comparación).
 
-| Eval | Condición | Accuracy | n | Base | Delta | Datos de eval |
+| Eval | Condición | Precisión | n | Base | Delta | Datos de evaluación |
 |---|---|---|---|---|---|---|
 | min | dev eval (fuera de la matriz) | 0,2782 [0,255, 0,303] | 1319 | ? | ? | `sanggusti/gsm8k-min@d468efb6` |
 | en | dev eval (fuera de la matriz) | 0,7976 [0,775, 0,818] | 1319 | ? | ? | `sanggusti/gsm8k-en@7b1298ef` |
 
-No se han publicado resultados de benchmarks adicionales (MMLU, HumanEval, etc.) en la información disponible.
+No se han publicado resultados de MMLU, HumanEval ni otros benchmarks en la información disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible de forma verificada. El tamaño del repositorio es de 3,9 GB, pero la información advierte de que no se debe inferir el tamaño de pesos ni la VRAM a partir del recuento de parámetros sin verificar.
-- GPU recomendadas: no disponible en la información proporcionada.
-- Encaje en GPU de consumo: no disponible; no se confirma ni se descarta.
-- Opciones de despliegue: `transformers` (librería declarada) y endpoints compatibles (`endpoints_compatible` en los tags). No se documentan vLLM, llama.cpp, Ollama ni TGI.
-- Latencia y throughput estimados: no disponibles.
+- VRAM estimada: no disponible en la información proporcionada; depende de si se despliega el adaptador LoRA sobre la base Qwen3.5-2B (debe cargarse la base) o los pesos completos del repo de 3,9 GB.
+- GPU recomendadas: no especificadas por el autor. La base de 2B es de tamaño moderado, pero el repo no incluye requisitos de hardware.
+- GPU de consumo: no confirmado; la escala de 2B suele ser viable en elementos como RTX 4090 con cuantización, pero no hay datos de la publicación que lo acrediten.
+- Opciones de despliegue: la librería declarada es `transformers` y el repo es compatible con Inference Endpoints (`endpoints_compatible`). No se documentan vLLM, llama.cpp, Ollama ni TGI.
+- Latencia y throughput: no disponibles.
 
 ## Comparativa con modelos similares
 
-No se dispone de datos suficientes para una comparativa rigurosa: la información proporcionada no incluye resultados de modelos alternativos ni referencias del modelo base. Como referencia estructural, el checkpoint se apoya en `Qwen/Qwen3.5-2B` (misma familia y tamaño), pero no se han publicado métricas comparables de ese base en la información disponible.
-
 | Modelo | Parámetros | Contexto | Rendimiento GSM8K | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| `sanggusti/dev-gsm8k-min-kto-e3-s01a-qwen35-2b-pref-r1` | no disponible (base 2B + LoRA) | no disponible | min: 0,2782; en: 0,7976 | MIT | Hugging Face |
-| `Qwen/Qwen3.5-2B` (base) | 2B (según nombre) | no disponible | no disponible | no disponible en la información | Hugging Face |
-| Alternativas de 2B para lenguas de bajos recursos | no disponible | no disponible | no disponible | no disponible | no disponible |
+| `sanggusti/dev-gsm8k-min-kto-e3-s01a-qwen35-2b-pref-r1` | no verificado (base 2B) | no disponible | 0,2782 (min) / 0,7976 (en), dev | MIT | Hugging Face |
+| Qwen/Qwen3.5-2B (base) | 2B (según nombre) | no disponible | no disponible | no disponible en la información | Hugging Face |
+| Alternativas de 2B: no disponible | no disponible | no disponible | no disponible | no disponible | no disponible |
+
+No se dispone de datos comparativos fiables de otros modelos en la información proporcionada; la única referencia directa es la base Qwen/Qwen3.5-2B, cuyo rendimiento en este conjunto no está publicado en el repositorio.
 
 ## Limitaciones y advertencias
 
-- Checkpoint de desarrollo (pilot/smoke run): la propia model card lo califica como dev checkpoint, con hiperparámetros más allá del adaptador no registrados en el repositorio.
-- Datos de entrenamiento no documentados: la model card indica explícitamente que los datos de entrenamiento no están registrados para esta ejecución, lo que limita la reproducibilidad.
-- Brecha de rendimiento muy pronunciada entre idiomas: 0,2782 en `min` frente a 0,7976 en `en` sobre GSM8K, lo que sugiere un ajuste débil en la lengua objetivo y posible olvido o degradación parcial.
-- Ausencia de referencia del modelo base: las evaluaciones dev están fuera de la matriz y no hay valor base ni delta, por lo que no se puede cuantificar la mejora atribuible al ajuste.
-- Riesgo de alucinación: no se documenta ninguna evaluación de fidelidad o de tasas de alucinación; al tratarse de un modelo de 2B ajustado en una lengua de bajos recursos, el riesgo es relevante y no está medido.
-- Sesgos conocidos: no se documentan sesgos específicos en la información disponible.
-- Restricciones de licencia: licencia MIT, permisiva para uso comercial, pero el modelo base `Qwen/Qwen3.5-2B` puede tener sus propias condiciones que deben verificarse por separado.
-- Idiomas: solo se declara `min` como idioma de entrenamiento; el resto de capacidades multilingües dependen del modelo base y no están verificadas en este checkpoint.
-- No apto para producción sin validación adicional: el bajo rendimiento en `min` y la naturaleza experimental del checkpoint desaconsejan su uso directo en aplicaciones reales.
+- Checkpoint de desarrollo (ejecución piloto o de prueba de humo): resultados extremadamente inestables, con intervalos de confianza Wilson que abarcan ~5 puntos porcentuales (0,255–0,303) en minangkabau.
+- No se registran los datos de entrenamiento; no se puede auditar la composición ni el tamaño del conjunto.
+- No se anotan hiperparámetros más allá de la configuración del adaptador (sin pasos, tasas de aprendizaje, épocas).
+- Brecha lingüística muy marcada: 0,2782 en minangkabau frente a 0,7976 en inglés, aproximadamente la mitad del rendimiento. No se debe asumir capacidad multilingüe general.
+- Riesgo de alucinación: sin evaluaciones de fidelidad pública; el scorer numeric_match_locale mide coincidencia numérica, no consistencia semántica ni confianza del modelo.
+- Sin referencia de la base en la degradación medida: no se puede atribuir el delta al ajuste de preferencias.
+- Licencia MIT: permite uso comercial, pero el modelo declara fines de investigación y su autor no ofrece garantías de calidad para producción.
+- No se documentan riesgos de sesgo, pruebas de seguridad ni pares de preferencia dañinos que hayan pasado los datos.
+- Tamaño de repo de 3,9 GB y pesos safetensors sin cuantizar: puede ser costoso en memoria para entornos de despliegue con límites.
 
 ## Enlaces
 
-- Hugging Face: https://huggingface.co/sanggusti/dev-gsm8k-min-kto-e3-s01a-qwen35-2b-pref-r1
+- Modelo en Hugging Face: https://huggingface.co/sanggusti/dev-gsm8k-min-kto-e3-s01a-qwen35-2b-pref-r1
 - Modelo base: https://huggingface.co/Qwen/Qwen3.5-2B
-- Dataset de evaluación (min): https://huggingface.co/datasets/sanggusti/gsm8k-min
-- Dataset de evaluación (en): https://huggingface.co/datasets/sanggusti/gsm8k-en
-- No se han encontrado en la información proporcionada enlaces a papers, blogs, repositorios de código ni demos adicionales.
+- Conjunto de datos de evaluación (min): https://huggingface.co/datasets/sanggusti/gsm8k-min
+- Conjunto de datos de evaluación (en): https://huggingface.co/datasets/sanggusti/gsm8k-en
+- Papers, blogs, repositorios y demos adicionales: no disponibles en la información proporcionada

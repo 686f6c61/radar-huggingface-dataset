@@ -2,96 +2,100 @@
 
 ## Resumen
 
-Inkling-2-Mini-Swarm-PRIME-Quant es una cuantización del modelo base `thinkingmachines/Inkling-2-Mini`, publicada por el usuario `batteryphil`, que empaqueta un checkpoint cuantizado de aproximadamente 11,97 GB junto con un runtime propio para ejecutar un enjambre descentralizado de cuatro agentes colaborativos (`architect`, `builder_a`, `builder_b`, `verifier`) sobre una única copia de pesos cargada en VRAM. El modelo subyacente es un MoE de 26,4B parámetros con arquitectura de transformer en bucle (looped transformer) de tres pasadas, y el paquete añade un puente de recurrencia FastKAN de 6,8 MB y dos deltas nativos autodestilados de 65 MB cada uno que se aplican in-place sin consumo adicional de VRAM.
+Inkling-2-Mini-Swarm PRIME-Quant es una cuantizacion experimental del modelo base `thinkingmachines/Inkling-2-Mini`, publicada por el usuario `batteryphil` el 20 de diciembre de 2026. El paquete combina un checkpoint cuantizado de 11,97 GB (aproximadamente 3,63 bits por peso, con mezcla de tensores de 2 y 4 bits), un puente de recurrencia FastKAN de 6,8 MB y dos deltas nativos opcionales de 65 MB cada uno, junto con un conjunto de scripts propios para ejecutar un enjambre descentralizado de cuatro agentes colaborativos (`architect`, `builder_a`, `builder_b`, `verifier`) sobre una unica copia de los pesos en VRAM.
 
-La propuesta resuelve un problema práctico de despliegue: ejecutar varios agentes especializados que comparten pesos en una sola GPU de consumo de 16 GB (AMD ROCm o NVIDIA CUDA), con sandboxes de Python y de espacio de trabajo, y un servidor compatible con la API de OpenAI lanzable con un solo comando. Incluye soporte nativo de `tool_calls`, modo single-agent (`--solo`), modo enjambre de cuatro agentes y modo servidor HTTP con streaming SSE.
+El modelo base es un transformer con MoE y bucles recurrentes (looped transformer) de 26,4 B de parametros y tres pasadas de loop, con torre de vision, soporte de tool calling y capacidad multilingue. La propuesta de esta cuantizacion es habilitar la inferencia en una GPU de consumo de 16 GB (AMD ROCm o NVIDIA CUDA) sin duplicar memoria de pesos por agente, anadiendo ademas sandboxes de Python y de espacio de trabajo, un servidor compatible con la API de OpenAI y una cache de prefijos KV en RAM de CPU de ocho ranuras.
 
-Es relevante ahora porque demuestra una vía de bajo coste para orquestación multiagente local sin duplicar el modelo en memoria por cada agente, con métricas medidas en hardware de consumo (RX 9060 XT de 16 GB) y una licencia que permite uso personal, académico e investigador gratuito con una cláusula de reparto de beneficios del 5% para despliegues comerciales.
+Su relevancia radica en que demuestra un caso real de cuantizacion agresiva (sin tensores de 3 bits, pese al nombre interno `p3_loop12`) combinada con orquestacion multiagente compartiendo un solo conjunto de pesos. La licencia es personalizada (`bartsch-personal-free-5pct-commercial`): gratuita para uso personal, academico e investigacion, con un 5 % de los beneficios netos o una compra plana para despliegues comerciales. El repositorio acumula 48 descargas y 0 likes en el momento de redactar la ficha, y el autor incluye mediciones propias sobre una GPU AMD RX 9060 XT de 16 GB con ROCm 7.2.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer MoE en bucle (looped transformer, 3 pasadas) con puente de recurrencia FastKAN |
-| Parametros totales | 26,4B (modelo base Inkling-2-Mini) |
+| Arquitectura | Transformer con capas MoE y nucleo recurrente en bucle (looped transformer, tres pasadas), mas torre de vision de 23 capas |
+| Parametros totales | 26,4 B (modelo base); checkpoint cuantizado de 11,97 GB |
 | Parametros activos | no disponible |
 | Longitud de contexto | no disponible |
-| Tipos de cuantizacion | Mezcla 2-bit/4-bit (~3,63 bpw): `P4_G32` (4,50 bpw) y `P2_V4` (2,50 bpw), sin tensores de 3 bits; BF16/FP32 sin comprimir en gates recurrentes, routers, norms y consultas AttnRes |
-| Idiomas soportados | Ingles y multilingue |
-| Licencia | `bartsch-personal-free-5pct-commercial` (gratuita para uso personal, hobby, academico e investigacion; 5% de beneficios netos o compra plana para uso comercial) |
-| Formato de pesos | Safetensors (`inkling2_mini_p3_loop12.safetensors`, 11,97 GB) mas deltas `.pt` (FastKAN bridge 6,8 MB, deltas nativos de 65 MB) |
+| Tipos de cuantizacion | Mezcla de 2 bits `P2_V4` (2,50 bpw) y 4 bits `P4_G32` (4,50 bpw); media de ~3,63 bpw; capas criticas en BF16/FP32 |
+| Idiomas soportados | Ingles y multilingue (sin listado cerrado de idiomas) |
+| Licencia | `bartsch-personal-free-5pct-commercial` (gratuita para uso personal, academico e investigacion; 5 % de beneficios netos o compra plana para uso comercial) |
+| Formato de pesos | safetensors (checkpoint principal) y PyTorch (`inkling2_kan_bridge_reasoning.pt`, deltas nativos `.pt`) |
 
 ## Arquitectura y entrenamiento
 
-El modelo base es un transformer MoE con mecanismo de bucle de tres pasadas sobre un núcleo recurrente (capas L6 a L17), flanqueado por capas exteriores MoE (L0 a L4 y L18 a L23). La cuantización PRIME-Quant asigna 4 bits (`P4_G32`) al núcleo en bucle, atención, embeddings, `lm_head` y la torre de visión de 23 capas, y 2 bits (`P2_V4`) a los expertos MoE exteriores. Los gates recurrentes, routers MoE, normas y consultas AttnRes permanecen en BF16/FP32, lo que permite aplicar los deltas nativos in-place con 0 MB de VRAM adicional y sin penalización de velocidad (0 tok/s de overhead).
+El modelo base `thinkingmachines/Inkling-2-Mini` es un transformer con mezcla de expertos y un nucleo recurrente en bucle de tres pasadas (segun la model card, "3-pass looped MoE") de 26,4 B de parametros. La cuantizacion elimina por completo los tensores de 3 bits: el nucleo en bucle (`L6..L17`), la capa `L5.down`, la atencion, los embeddings, `lm_head` y la torre de vision de 23 capas se almacenan en 4 bits (`P4_G32`, 4,50 bpw), mientras que los expertos MoE externos (`L0..L4`, `L5.gate_up`, `L18..L23`) se almacenan en 2 bits (`P2_V4`, 2,50 bpw). Las compuertas recurrentes (`L6..L17`), los routers MoE (`L6..L23`), las normalizaciones y las consultas AttnRes permanecen en BF16/FP32 sin comprimir, lo que permite aplicar los deltas nativos de 65 MB en sitio sin incremento de VRAM.
 
-Sobre el checkpoint se superponen dos deltas nativos autodestilados (Stage-2 v1 y v2) y un puente FastKAN de recurrencia activo a `scale=0.75`. El delta v1 está orientado a razonamiento y modo servidor (reduce tokens un 34,3%, reduce mensajes de tablero un 39,1% y mejora la perplejidad de WikiText-2 en 0,1476); el delta v2 está orientado a higiene de herramientas en tareas de ingeniería de software. No se dispone de información sobre el número de tokens de entrenamiento, la composición del dataset ni si hubo RLHF o DPO en el modelo base.
+Sobre el checkpoint se anade un puente de recurrencia FastKAN de 6,8 MB, activo por defecto a escala 0,75, y dos deltas opcionales de destilacion propia: la etapa 2 v1, orientada a razonamiento compacto, y la etapa 2 v2, orientada a higiene de llamadas a herramientas en tareas de ingenieria de software (0 volcados de texto sin procesar, 8 veces mas llamadas a `write_file`). El runtime usa kernels Triton con grafos HIP y CUDA, una cache de prefijos KV exactos en RAM de CPU con ocho ranuras y un cargador de deltas sin coste anadido. No se disponible en la informacion proporcionada el numero de tokens de entrenamiento, la composicion del dataset ni la existencia de fases de RLHF o DPO para el modelo base.
 
 ## Capacidades
 
-- Generación de texto y razonamiento multi-paso mediante cuatro agentes colaborativos con roles definidos (`architect`, `builder_a`, `builder_b`, `verifier`).
-- Programación y resolución de tareas verificables con ejecución de Python en sandbox (`python_exec`).
-- Soporte nativo de `tool_calls` y función de llamada a herramientas en modo single-agent.
-- Ejecución de agentes sobre un espacio de trabajo de proyecto con sandbox con jaula de rutas (`make_workspace_executor`).
-- Capacidad de visión heredada de la torre de visión de 23 capas del modelo base (etiqueta `image-text-to-text` en el repositorio).
-- Multilingüe, con inglés como idioma principal declarado.
-- Servidor compatible con OpenAI (`/v1/chat/completions`, `/v1/models`, `/health`) con streaming SSE y dos identificadores de modelo: `prime-quant/inkling-2-mini-swarm` (enjambre) y `prime-quant/inkling-2-mini` (single-agent).
-- Comunicación entre agentes mediante un `MessageBoard` descentralizado con operaciones de tablero (`board_post`, `board_read`, `board_wait`, `board_done`).
+- Generacion de texto y razonamiento en modo multi-paso, con orquestacion de cuatro agentes (`architect`, `builder_a`, `builder_b`, `verifier`) mediante un tablon de mensajes (`board_post`, `board_read`, `board_wait`, `board_done`).
+- Generacion de codigo y tareas de ingenieria de software, con sandbox de Python y ejecutor de espacio de trabajo en ruta restringida.
+- Tool calling y function calling nativos (modo `prime-quant/inkling-2-mini` con `tool_calls` completos).
+- Capacidades multimodales de entrada: la torre de vision de 23 capas aparece en el checkpoint y el pipeline declarado es `image-text-to-text`.
+- Capacidad multilingue, con ingles como idioma principal y etiqueta multilingue en la model card.
+- Verificacion automatica de resultados mediante ejecucion de Python sin tiempo limite por defecto (`--task-timeout 0`).
+- Servidor HTTP compatible con OpenAI (`/v1/chat/completions` con JSON y streaming SSE, `/v1/models` y `/health`).
+- Comparticion de una unica copia de pesos en VRAM entre los cuatro agentes, con cache de prefijos KV en RAM de CPU de ocho ranuras.
 
 ## Casos de uso
 
-- Orquestación multiagente local en GPU de consumo: ejecutar los cuatro agentes sobre una sola copia de pesos de 11,97 GB permite razonamiento colaborativo en tarjetas de 16 GB sin multiplicar el consumo de VRAM por agente.
-- Resolución verificada de problemas matemáticos y algorítmicos: el modo enjambre con sandbox de Python permite que el agente `verifier` compruebe resultados ejecutando código, como en el ejemplo de suma de primos menores que 50.
-- Ingeniería de software asistida dentro de un proyecto: el modo `--workspace ./my_project` con el delta v2 aplica higiene de herramientas (escrituras de fichero, sin volcados de texto crudo) para tareas como corregir tests fallidos.
-- Servidor de inferencia compatible con OpenAI para integrar en aplicaciones existentes: expone `/v1/chat/completions` con streaming SSE, lo que permite sustituir un endpoint remoto por uno local sin cambiar el cliente.
-- Modo single-agent de baja latencia: `--solo` ofrece generación rápida con soporte de `tool_calls` para tareas que no requieren colaboración entre agentes.
-- Evaluación e investigación de arquitecturas en bucle y cuantización extrema: el repositorio incluye kernels Triton/HIP personalizados y scripts de benchmark con conjuntos de entrenamiento y evaluación disjuntos, útil para reproducir experimentos de cuantización 2/4 bits.
-- Prototipado académico y de hobby sin coste de licencia: la licencia permite uso personal, académico e investigador gratuito con 0% de royalties.
+- Asistente de programacion multiagente en proyecto local: `run_inkling_swarm.py --workspace ./my_project --prompt "Fix failing tests."` lanza los cuatro agentes sobre el mismo espacio de trabajo y verifica los parcheos con el sandbox de Python, aprovechando que solo existe una copia de pesos en memoria.
+- Correccion y refactorizacion guiada por pruebas: la combinacion de agente `verifier` con el ejecutor de Python sin tiempo limite permite iterar sobre fallos de test de forma autonoma antes de devolver el resultado.
+- Verificacion matematica asistida: el ejemplo de la model card ("suma de todos los primos estrictamente menores que 50") muestra el uso de Python como verificador externo, lo que reduce el riesgo de alucinacion en calculos.
+- Servidor de inferencia autoalojado en una GPU de consumo de 16 GB: `--serve` expone los modelos `prime-quant/inkling-2-mini-swarm` y `prime-quant/inkling-2-mini` con la interfaz de OpenAI, util para integrar en aplicaciones existentes sin cambios de codigo.
+- Evaluacion comparativa de orquestacion multiagente: los deltas v1 y v2 permiten medir el efecto de la higiene de herramientas y del razonamiento compacto frente al modo base, con suites de evaluacion como `Verifiable-20`.
+- Prototipado en investigacion academica: al ser gratuita para uso academico e investigacion, la licencia permite experimentar con tecnicas de cuantizacion mixta y enjambres descentralizados en entornos universitarios.
+- Despliegue en Linux con AMD ROCm o NVIDIA CUDA: los kernels Triton con grafos HIP y CUDA admiten hardware de ambas familias, lo que abre la puerta a entornos no habituales en la comunidad de modelos abiertos.
 
 ## Benchmarks y rendimiento
 
-Resultados medidos en una AMD RX 9060 XT de 16 GB con ROCm 7.2, sobre el conjunto retenido `Verifiable-20` (seed 20261219, 4 categorías × 5 tareas):
+Los datos siguientes proceden de las mediciones del propio autor sobre una GPU AMD RX 9060 XT de 16 GB con ROCm 7.2, usando suites de entrenamiento y evaluacion disjuntas. La model card detaliza la primera tabla y queda truncada antes de cerrar los resultados de WikiText-2.
 
-| Configuracion | Tasa de exito | Tokens de finalizacion | Tiempo | Ratio vs solo | Mensajes de tablero |
+| Configuracion | Tasa de exito | Tokens de finalizacion | Tiempo total | Ratio frente a solo | Mensajes medios en el tablon |
 |---|---:|---:|---:|---:|---:|
-| Base solo (`p3_loop12`) | 20/20 (100%) | 5.425 | 119,72 s | 1,00× | — |
-| Enjambre base (`--delta base`) | 20/20 (100%) | 22.017 | 721,28 s | 4,06× | 4,35 |
-| Enjambre Stage-2 v1 (`--delta v1`, por defecto) | 20/20 (100%) | 14.462 (-34,3%) | 461,57 s (1,56× mas rapido) | 2,46× | 2,65 (-39,1%) |
-| Enjambre Stage-2 v2 (`--delta v2`) | 20/20 (100%) | 21.026 (-4,5%) | 603,48 s (1,20× mas rapido) | 3,59× | 3,20 (-26,4%) |
+| Base solo (`p3_loop12`) | 20/20 (100 %) | 5.425 | 119,72 s | 1,00x | no disponible |
+| Enjambre base 4 agentes (`--delta base`) | 20/20 (100 %) | 22.017 | 721,28 s | 4,06x | 4,35 |
+| Enjambre etapa 2 v1 (`--delta v1`, por defecto) | 20/20 (100 %) | 14.462 (−34,3 %) | 461,57 s (1,56x mas rapido) | 2,46x | 2,65 (−39,1 %) |
+| Enjambre etapa 2 v2 (`--delta v2`) | 20/20 (100 %) | 21.026 (−4,5 %) | 603,48 s (1,20x mas rapido) | 3,59x | 3,20 (−26,4 %) |
 
-Perplejidad en WikiText-2 retenido (checkpoint base `p2_v4_maxcomp` donde se autodestilaron los deltas): 8,3792 → 8,2316 (-0,1476). No se han publicado resultados de benchmarks estándar (MMLU, HumanEval, GSM8K) en la información disponible.
+El delta v1 reporta ademas una reduccion de −0,1476 de perplejidad en WikiText-2 segun el texto de la model card, aunque la tabla correspondiente aparece truncada en la informacion disponible. No hay resultados publicados de MMLU, HumanEval, GSM8K ni otros benchmarks estandar en la informacion proporcionada.
 
 ## Requisitos de hardware
 
-- VRAM para inferencia: aproximadamente 11,97 GB de pesos más overhead de activaciones y runtime, dimensionado para una GPU de 16 GB de consumo.
-- GPU recomendadas: AMD RX 9060 XT de 16 GB (medida en los benchmarks con ROCm 7.2); compatible con NVIDIA CUDA mediante kernels Triton/HIP. No se especifican requisitos para A100, H100 ni RTX 4090.
-- Cabe en GPU de consumo de 16 GB; no se indica comportamiento en tarjetas de 8 o 12 GB.
-- Opciones de despliegue: servidor compatible con OpenAI incluido (`run_inkling_swarm.py --serve`), CLI (`--solo`, modo enjambre, modo `--workspace`), y runtime propio con kernels Triton y grafos HIP/CUDA. No se mencionan vLLM, llama.cpp, Ollama ni TGI.
-- Latencia y throughput: en el conjunto `Verifiable-20`, el modo solo completa 20 tareas en 119,72 s (5.425 tokens) y el enjambre v1 en 461,57 s (14.462 tokens). No se publica throughput en tok/s.
+- VRAM estimada: el checkpoint ocupa 11,97 GB; el autor indica que cabe en una GPU de consumo de 16 GB (RX 9060 XT con ROCm 7.2) junto con los cuatro agentes y el puente FastKAN de 6,8 MB, que anade 0 MB de VRAM extra.
+- GPU probadas: AMD RX 9060 XT de 16 GB con ROCm 7.2. El runtime declara soporte para HIP y CUDA mediante kernels Triton, pero no se proporcionan mediciones en GPU NVIDIA.
+- GPU de consumo: si, segun el autor, en tarjetas de 16 GB como la RX 9060 XT. No se concrete si cabe en GPU de 12 GB o menos.
+- Opciones de despliegue: servidor HTTP propio compatible con OpenAI (`--serve`), CLI (`--solo`), y los scripts incluidos `inkling_engine.py` y `inkling2_kernels.py`. No se mencionan vLLM, llama.cpp, Ollama ni TGI.
+- Cache de prefijos: ocho ranuras de prefijos KV exactos en RAM de CPU, con 0 MB de VRAM extra.
+- Latencia y rendimiento: el modo solo completa 20 tareas en 119,72 s (5.425 tokens), lo que implica del orden de decenas de tokens por segundo, aunque el dato exacto de tokens por segundo no se detalla.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Rendimiento | Licencia | Disponibilidad |
+| Modelo | Parametros | Contexto | Resultados publicados | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| Inkling-2-Mini-Swarm-PRIME-Quant | 26,4B MoE (cuantizado ~3,63 bpw) | no disponible | 20/20 en Verifiable-20; PPL WT2 8,2316 | bartsch-personal-free-5pct-commercial | Hugging Face, repo de 12,1 GB |
-| thinkingmachines/Inkling-2-Mini (base) | 26,4B MoE | no disponible | no disponible en la informacion | no disponible | Hugging Face (modelo base referenciado) |
-| Alternativas de la misma categoria | no disponible | no disponible | no disponible | no disponible | no disponible |
+| Inkling-2-Mini-Swarm PRIME-Quant | 26,4 B base (11,97 GB cuantizado) | no disponible | 20/20 en Verifiable-20 (autor) | bartsch-personal-free-5pct-commercial | Hugging Face, 48 descargas |
+| `thinkingmachines/Inkling-2-Mini` | 26,4 B | no disponible | no disponible | no disponible | Hugging Face (modelo base) |
+| Otros modelos de la misma categoria | no disponible | no disponible | no disponible | no disponible | no disponible |
 
-No se dispone de datos de modelos comparables en la información proporcionada.
+No se dispone en la informacion proporcionada de datos de modelos alternativos con los que establecer una comparativa cuantitativa.
 
 ## Limitaciones y advertencias
 
-- La licencia `bartsch-personal-free-5pct-commercial` no es completamente libre: los despliegues comerciales con ánimo de lucro requieren un 5% de beneficios netos o una compra plana; conviene revisar el fichero LICENSE antes de uso en producción.
-- La cuantización mixta 2-bit/4-bit (~3,63 bpw) introduce pérdida de precisión frente al modelo base; no se publican comparativas de calidad frente al original.
-- El modo enjambre multiplica por 2,46× a 4,06× el tiempo y los tokens respecto al modo solo en las mediciones presentadas, por lo que no es adecuado para cargas sensibles a latencia.
-- No se dispone de información sobre sesgos, tasa de alucinación, longitud de contexto máxima ni cobertura real de idiomas distintos del inglés.
-- El repositorio tiene 0 descargas y 0 likes en el momento de la consulta, y el runtime depende de kernels Triton/HIP personalizados, lo que reduce la madurez y el soporte de la comunidad.
-- Los benchmarks presentados son del propio autor y sobre un conjunto de 20 tareas; no hay validación independiente.
-- El modelo base es un transformer en bucle con deltas aplicados in-place; cualquier incompatibilidad de versión del runtime puede impedir la carga correcta de los deltas.
+- La licencia `bartsch-personal-free-5pct-commercial` es personalizada y no equivale a una licencia abierta estandar: exige un 5 % de los beneficios netos o una compra plana en despliegues comerciales, lo que debe revisarse antes de producción.
+- El modelo base no es de pensamiento: los datos de entrenamiento, contexto y sesgos del modelo subyacente no se detallan en la informacion disponible.
+- La cuantizacion agresiva (2 bits en los expertos MoE externos y 4 bits en el nucleo) puede degradar el rendimiento en tareas sensibles a precision numerica; los unicos benchmarks disponibles son los del propio autor y no hay MMLU, HumanEval ni GSM8K.
+- Los benchmarks se midieron en una unica GPU AMD con ROCm 7.2; no hay datos en hardware NVIDIA ni en entornos multi-GPU.
+- Las mediciones de WikiText-2 aparecen truncadas en la model card, por lo que no puede confirmarse el resultado completo de perplejidad.
+- El enjambre multiagente incrementa el consumo de tokens entre 2,46x y 4,06x frente al modo solo, con el consiguiente coste de latencia.
+- El soporte de imagenes se declara en el pipeline y en la torre de vision del checkpoint, pero no se documentan ejemplos ni evaluaciones de vision.
+- Repositorio con muy poca traccion (48 descargas, 0 likes) y creado apenas tres dias antes de la fecha de consulta; conviene auditar el codigo de los scripts `run_inkling_swarm.py` e `inkling_swarm.py` antes de ejecutarlo en producción, ya que lanzan ejecucion de Python y acceden al sistema de archivos.
+- No se especifica la longitud de contexto del modelo, lo que impide planificar aplicaciones que dependan de ventanas largas.
 
 ## Enlaces
 
-- Repositorio en Hugging Face: https://huggingface.co/batteryphil/Inkling-2-Mini-Swarm-PRIME-Quant
+- Hugging Face: https://huggingface.co/batteryphil/Inkling-2-Mini-Swarm-PRIME-Quant
 - Modelo base: https://huggingface.co/thinkingmachines/Inkling-2-Mini
-- Benchmarks del autor (referenciado en la model card): `benchmarks/SWARM_BENCHMARKS.md` dentro del repositorio
-- Licencia: `LICENSE` dentro del repositorio
+- Licencia: LICENSE incluido en el repositorio de Hugging Face
+- Benchmarks del autor: `benchmarks/SWARM_BENCHMARKS.md` dentro del repositorio
+- Inspiracion declarada: SmolSwarm de Hugging Face (no se proporciona URL en la informacion disponible)

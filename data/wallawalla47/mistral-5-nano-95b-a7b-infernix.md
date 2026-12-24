@@ -2,105 +2,112 @@
 
 ## Resumen
 
-Mistral-5-Nano-95B-A7B-Infernix es un artefacto de conversión y empaquetado del modelo MoE multimodal Mistral 5 Nano Preview (NemoChonk Nano 95B-A7B), publicado por el usuario wallawalla47 para su motor de inferencia propio, Infernix, escrito en C++/CUDA. El modelo base pertenece a Mistral AI y combina una arquitectura Mixture of Experts de 95.000 millones de parámetros totales con 7.000 millones activos, junto con un codificador de visión y una capa MTP (Multi-Token Prediction) para decodificación especulativa.
+Mistral-5-Nano-95B-A7B-Infernix es un artefacto de cuantizacion y empaquetado del modelo Mistral 5 Nano (NemoChonk Nano 95B-A7B Preview) para el motor de inferencia Infernix, un runtime C++/CUDA creado por wallawalla47. El modelo base es un Mixture-of-Experts de 95 mil millones de parametros totales con unos 7 mil millones activos por token, desarrollado por Mistral AI, y esta version lo reempaqueta en dos ficheros propietarios del formato `.infernix` para ejecutarlo en una unica GPU RTX 5090 de 32 GB manteniendo los expertos en memoria del sistema.
 
-La aportación de este repositorio no es un modelo nuevo, sino un formato de pesos y una receta de ejecución que permiten correr el modelo completo en una única NVIDIA RTX 5090 (32 GB de VRAM) manteniendo los expertos en RAM del sistema (46,1 GiB de memoria paginada). Los expertos enrutados conservan los códigos y escalas MXFP4 originales de Mistral, mientras que las matrices densas se almacenan en BF16 y el motor decide su precisión al cargar.
+La relevancia de esta ficha es practica: demuestra que un MoE de 95B puede servirse en hardware de consumo de gama alta (Blackwell, 32 GB de VRAM + 64 GB de RAM) con un stack de inferencia especializado que soporta contexto de hasta 1M tokens, vision por imagenes, decodificacion especulativa mediante capa MTP y KV cache en INT8. No obstante, es trabajo de aficionado, no revisado por Mistral, con licencia propia del autor y con requisitos de version de motor muy especificos.
 
-Es relevante para desarrolladores que quieran probar modelos MoE de gran tamaño en hardware de consumo con una ventana de contexto muy larga (hasta 262.144 tokens configurados y verificados en prompts de más de un millón de tokens), aunque con importantes limitaciones de madurez: es trabajo amateur, solo probado en Windows con una GPU concreta y sin benchmarks oficiales reproducidos.
+El modelo se publica con etiquetas de generacion image-text-to-text (multimodal), razonamiento con etiquetas think y modo conversacional. Tiene 81 descargas y 1 like en el momento de la consulta, lo que refleja su caracter experimental.
 
-## Especificaciones técnicas
+## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Mixture of Experts (MoE) multimodal con capa MTP para decodificación especulativa |
-| Parametros totales | 95.000 millones (95B) |
-| Parametros activos | 7.000 millones (A7B) |
-| Longitud de contexto | 262.144 tokens configurables (verificado en prompt de 1.039.413 tokens) |
-| Tipos de cuantizacion | MXFP4 en expertos enrutados (códigos y escalas originales); matrices densas en BF16 con selección de precisión en carga (`dense8`, `mixed8`, `exact`); KV cache en INT8 |
+| Arquitectura | Mixture-of-Experts (MoE) transformer con vision encoder y capa MTP para decodificacion especulativa |
+| Parametros totales | 95B (95 mil millones) |
+| Parametros activos | 7B (A7B) |
+| Longitud de contexto | 262.144 tokens configurados por defecto; probado con prompts de hasta 1.039.413 tokens |
+| Tipos de cuantizacion | MXFP4 (expertos enrutados, publicado por Mistral); matrices densas en BF16 o INT8 (seleccionable en carga); KV cache INT8; drafter cuantizado adicionalmente |
 | Idiomas soportados | no disponible |
-| Licencia | mistral-5-ecosystem-open-weight-license (licencia "other" de Mistral AI) |
-| Formato de pesos | `.infernix` propietario (dos ficheros: 32.000.000.000 y 30.908.175.616 bytes) |
+| Licencia | mistral-5-ecosystem-open-weight-license (license: other) |
+| Formato de pesos | Formato propietario `.infernix` (dos ficheros), con `config.json` auxiliar; safetensors solo para el gate y el adaptador LoRA |
 
 ## Arquitectura y entrenamiento
 
-El modelo base es un transformer Mixture of Experts de 95B parámetros totales con 7B activos por token, lo que reduce el coste computacional por token a pesar del tamaño total. Incluye un codificador de visión para entrada image-text-to-text y una capa MTP (Multi-Token Prediction) que actúa como drafter para decodificación especulativa: el modelo completo verifica cada token propuesto, de modo que el borrador afecta a la velocidad y no a la salida. El razonamiento está siempre activo, con niveles de esfuerzo low, high (por defecto) y max.
+El modelo base, Mistralai/NemoChonk-Nano-95B-A7B-Preview, es un transformer de arquitectura Mixture-of-Experts con 95B parametros totales y aproximadamente 7B activos por token. Incluye un encoder de vision para entradas de imagen y una capa MTP (Multi-Token Prediction) que el motor Infernix utiliza como drafter para decodificacion especulativa; la verificacion completa la realiza el modelo grande, de modo que el drafting no altera el resultado (greedy o muestreado). Los expertos enrutados se conservan en los codigos y escalas MXFP4 originales de Mistral; las matrices densas se almacenan en BF16 y el motor decide la precision (BF16 o INT8) en tiempo de carga. Solo el drafter recibe una cuantizacion adicional, que afecta a la velocidad y no a la salida.
 
-No se dispone de información sobre el número de tokens de entrenamiento, la composición del dataset ni si se aplicaron técnicas de RLHF o DPO. La conversión de wallawalla47 no modifica los pesos publicados salvo en el drafter, que se cuantiza adicionalmente. Según las mediciones del autor, la cuantización de matrices densas a 8 bits introduce una divergencia de la elección top respecto al modelo exacto del 3,5 % de tokens con `dense8`, 3,0 % con `mixed8` y 2,9 % con `exact`, con una KL media de 0,035, 0,031 y 0,030 respectivamente.
+No se dispone de informacion sobre el dataset de entrenamiento, numero de tokens, composicion de datos ni si hubo RLHF o DPO: la model card solo indica que el artefacto es una conversion y empaquetado, no un entrenamiento nuevo, y que la propia conversion y la card se generaron con asistencia de IA (Claude Opus 5.5, segun el autor). El modelo dispone de niveles de esfuerzo de razonamiento (`low`, `high` por defecto y `max`) y aplica una temperatura de muestreo por defecto de 1.0, top-p 1.0 y min-p 0.005.
 
 ## Capacidades
 
-- Generación de texto conversacional multi-turno.
-- Razonamiento explícito con niveles de esfuerzo configurables (low, high, max).
-- Procesamiento multimodal de imágenes (pipeline image-text-to-text, requiere flag `--vision`).
-- Generación de código y transformación de texto estructurado (el autor reporta 403 tok/s generando código y 533 tok/s en texto a JSON).
-- Decodificación especulativa mediante capa MTP integrada.
-- Manejo de contextos muy largos: el autor verificó la recuperación de cinco códigos ocultos en un prompt de 1.039.413 tokens.
-- Servido mediante APIs compatibles con OpenAI Chat Completions, OpenAI Responses y Anthropic Messages.
-- Soporte de concurrencia de 1 a 8 peticiones con `--max-concurrency`.
-- No se documenta soporte explícito de tool calling ni de agentes multi-paso en la información disponible.
+- Generacion de texto conversacional multi-turno con soporte de contexto largo (hasta 1M tokens en pruebas).
+- Razonamiento explicito en modo `low`, `high` y `max`, gestionado mediante etiquetas think.
+- Capacidades multimodales de image-text-to-text: el paquete incluye el encoder de vision y se activa con la opcion `--vision`.
+- Generacion de codigo y transformacion de texto a JSON (destaca en throughput segun la tabla del autor).
+- Resumen de documentos extensos y explicaciones con trazas de razonamiento.
+- Decodificacion especulativa MTP integrada y compatible con muestreo, sin perdida de calidad.
+- Servidores compatibles con OpenAI Chat Completions, OpenAI Responses y Anthropic Messages.
+- Concurrencia configurable (`--max-concurrency` entre 1 y 8).
+- Soporte experimental de Dynamic LoRA con gate de deteccion de refusals para ablacion condicional.
+- Capacidades de tool calling y agentes: no disponible en la informacion proporcionada.
 
 ## Casos de uso
 
-- Análisis de documentos extensos: con 262.144 tokens de contexto configurados y verificación empírica más allá del millón de tokens, el modelo puede procesar libros completos, expedientes o bases de código extensas en una sola pasada, manteniendo coherencia sobre información distribuida a lo largo del texto.
-- Generación de código en local: el rendimiento de 403 tok/s en generación de código sobre una RTX 5090 permite integrar el modelo en flujos de autocompletado o generación de parches sin depender de APIs externas, siempre que el entorno sea Windows con 64 GB de RAM.
-- Asistente conversacional con razonamiento: los niveles de esfuerzo low, high y max permiten ajustar la profundidad de razonamiento por tipo de consulta, útil en atención técnica o soporte donde algunas preguntas requieren cadenas de razonamiento largas y otras respuestas directas.
-- Extracción de datos estructurados: la velocidad de 533 tok/s en conversión de texto a JSON lo hace adecuado para pipelines de extracción de entidades o normalización de documentos, con la salvedad de que no se han publicado evaluaciones de precisión en este tipo de tareas.
-- Procesamiento de imágenes con texto asociado: el pipeline image-text-to-text permite describir, resumir o extraer información de capturas, diagramas o documentos escaneados, activando `--vision` en el servidor.
-- Evaluación e investigación de MoE en hardware de consumo: el artefacto sirve como banco de pruebas para estudiar el comportamiento de un MoE de 95B con expertos en RAM del sistema, midiendo el impacto de la precisión de matrices densas y del tamaño de la caché KV en la latencia.
+- Atencion al cliente automatizada: al servirse mediante la API de Chat Completions compatible con OpenAI, el modelo puede gestionar conversaciones multi-turno con hasta 262K tokens de contexto, lo que permite adjuntar historiales largos y documentacion del cliente sin perder referencias.
+- Generacion de codigo asistida en local: con un pico de 403 tok/s en generacion de codigo nuevo sobre una RTX 5090, el modelo es viable para autocompletado y generacion de bloques de codigo en un entorno de desarrollo individual sin depender de servicios en la nube.
+- Extraccion estructurada a JSON: los 533 tok/s reportados en conversion de texto a JSON lo hacen adecuado para pipelines de ETL que normalizan documentos o emisiones hacia esquemas fijos.
+- Resumen de documentos largos con vision: el encoder de vision y el contexto de 262K permiten resumir informes extensos con figuras o diagramas, aunque el rendimiento cae con el contexto.
+- Razonamiento asequible con trazas: los niveles `low`/`high`/`max` permiten elegir el coste computacional en tareas de analisis, auditoria o explicaciones tecnicas donde se necesita ver el proceso de razonamiento.
+- Despliegue de un MoE grande en un solo equipo de gama alta: sirve como referencia para demos internas de investigacion que requieran un modelo de 95B activando 7B, con un coste de hardware de una RTX 5090 y 64 GB de RAM en vez de un nodo multi-GPU.
+- Ablacion condicional con adaptadores: el sistema Dynamic LoRA con gate de refusals permite evaluar el efecto de adaptadores de seguridad en investigacion de alineamiento, aunque el propio autor advierte de limitaciones del gate.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks estándar (MMLU, HumanEval, GSM8K) en la información disponible. El autor indica explícitamente que no ha ejecutado los benchmarks de Mistral sobre esta conversión. Los únicos datos de rendimiento son mediciones de latencia y throughput del propio motor:
+No se han publicado resultados de benchmarks en la informacion disponible (no hay datos de MMLU, HumanEval, GSM8K ni similares).
 
-| Metrica | Valor |
+El autor si reporta mediciones de rendimiento de inferencia en RTX 5090 (PCIe Gen5 x8, Windows 11, KV INT8, una peticion):
+
+| Metrica | Resultado |
 |---|---|
 | Primer token, prompt de 4.096 tokens | 1,54 s |
 | Primer token, prompt de 16.384 tokens | 1,75 s |
 | Primer token, prompt de 1.039.413 tokens | 6 min 51 s |
-| Decodificación, texto a JSON (contexto 8K) | 533 tok/s |
-| Decodificación, código nuevo (contexto 8K) | 403 tok/s |
-| Decodificación, resumen (contexto 8K) | 360 tok/s |
-| Decodificación, explicación con razonamiento (contexto 8K) | 303 tok/s |
-| Decodificación en prompt de 1M de tokens | 193 tok/s |
-
-Condiciones de medida: RTX 5090 en PCIe Gen5 x8, Windows 11, una petición, KV en INT8, configuración por defecto (`dense8`). Reservar 262.144 tokens de contexto en lugar de 8.192 reduce la velocidad de decodificación entre un 1,5 % y un 2,5 % porque la caché KV resta VRAM a la caché de expertos.
+| Decode, texto a JSON (contexto 8K) | 533 tok/s |
+| Decode, codigo nuevo | 403 tok/s |
+| Decode, resumen | 360 tok/s |
+| Decode, explicacion con thinking | 303 tok/s |
 
 ## Requisitos de hardware
 
-- GPU: construido y ajustado para NVIDIA RTX 5090 (Blackwell, `sm_120a`, 32 GB). Otras tarjetas no han sido probadas.
-- RAM: 46,1 GiB de memoria paginada para expertos y embeddings; 64 GB es el mínimo práctico. Con menos memoria, el motor lee parte de los expertos desde disco, con la consiguiente penalización de velocidad.
-- Disco: 62,9 GB en una unidad NVMe.
-- Sistema operativo: solo Windows; el autor no lo ha ejecutado en Linux.
-- Motor: Infernix compilado desde `main` de GitHub del 20 de diciembre de 2026 o posterior, o una release de Windows posterior a `windows-2026.12.15`.
-- Despliegue: servidor propio `infernix-serve.exe` con APIs compatibles con OpenAI y Anthropic. No hay soporte documentado para vLLM, llama.cpp, Ollama ni TGI con este formato de pesos.
-- Throughput estimado: entre 303 y 533 tok/s en decodificación según tarea, con contexto de 8K; 193 tok/s en un prompt de 1M de tokens.
+- VRAM: una NVIDIA RTX 5090 (Blackwell, `sm_120a`, 32 GB) es el unico hardware validado; los expertos permanecen en RAM del sistema, por lo que la VRAM se usa para matrices densas, KV cache y buffers del motor.
+- RAM: 46,1 GiB de memoria bloqueada en paginas para expertos y embeddings; minimo practico de 64 GB. Con menos RAM, el motor lee parte de los expertos desde disco, con penalizacion de velocidad.
+- Disco: 62,9 GB en NVMe.
+- GPU: solo se ha probado en RTX 5090. No hay datos sobre A100, H100, RTX 4090 u otras tarjetas.
+- Cabe en GPU de consumo: si, en RTX 5090 (32 GB) con 64 GB de RAM; no hay informacion para GPUs de 24 GB o menos.
+- Motores de despliegue: Infernix exclusivamente (build de GitHub `main` del 20 de diciembre de 2026 o posterior, o release de Windows posterior a `windows-2026.12.15`). No compatible con vLLM, llama.cpp, Ollama ni TGI segun la informacion disponible.
+- Sistema operativo: probado en Windows; Linux no verificado por el autor.
+- Throughput: entre 303 y 533 tok/s en decode segun tarea (contexto 8K); latencia de primer token de 1,54 s para 4K.
+- Servidor: CLI `infernix-serve.exe` con API compatible OpenAI y Anthropic; launcher grafico disponible.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Licencia | Disponibilidad |
-|---|---|---|---|---|
-| Mistral-5-Nano-95B-A7B-Infernix | 95B totales / 7B activos | 262.144 configurable | mistral-5-ecosystem-open-weight-license | Hugging Face, formato `.infernix` |
-| mistralai/NemoChonk-Nano-95B-A7B-Preview | 95B totales / 7B activos | no disponible | mistral-5-ecosystem-open-weight-license | Hugging Face (modelo base) |
-| llama.cpp con pesos BF16 densos y mismos expertos | 95B totales / 7B activos | no disponible | dependiente del modelo base | Motor genérico |
+| Modelo | Parametros (total/activo) | Contexto | Formato | Motor | Licencia | Notas |
+|---|---|---|---|---|---|---|
+| Mistral-5-Nano-95B-A7B-Infernix | 95B / 7B | 262K (probado 1M) | `.infernix` | Infernix | mistral-5-ecosystem-open-weight-license | Conversion de aficionado; 1 GPU 5090 |
+| Mistralai/NemoChonk-Nano-95B-A7B-Preview | 95B / 7B | no disponible | safetensors (modelo base) | no especificado | licencia Mistral 5 | Modelo original de Mistral, sin cuantizar por terceros |
+| abliter8-ai/NemoChonk-Nano-95B-A7B-GSQ-RCO-EXL3-3.02bpw-Abliteration-LoRA | adaptador LoRA sobre base | depende del base | safetensors (adaptador) | depende del base | depende | Adaptador sugerido por el autor para ablacion; no comparable en rendimiento bruto |
 
-El autor compara su conversión con llama.cpp sobre 512 tokens de cuatro textos: `dense8` coincide con la elección top del modelo exacto en 498 tokens, `mixed8` en 496 y llama.cpp en 497 en lotes o 499 token a token. La KL media de llama.cpp es menor (0,009 y 0,013 frente a 0,020 y 0,022), atribuida mayoritariamente a un texto de chat. No se ha comparado con SGLang.
+No se dispone de datos suficientes para comparar con alternativas de arquitectura o tamano similares (por ejemplo, otros MoE de 7B activos) porque no se ha proporcionado informacion de benchmarks ni de sus especificaciones.
 
 ## Limitaciones y advertencias
 
-- Trabajo amateur: el autor advierte que el artefacto, la receta de conversión, el motor y la mayor parte de la model card se hicieron con IA y probablemente no estén completos ni sean totalmente exactos.
-- No revisado por Mistral: la conversión es de wallawalla47 y Mistral AI no la ha revisado.
-- Hardware restringido: solo probado en RTX 5090 con Windows 11; otras GPU y Linux no han sido verificados.
-- Dependencia del motor: requiere una versión concreta de Infernix; versiones anteriores no soportan el modelo.
-- Riesgo de alucinación: no se han publicado evaluaciones de fiabilidad factual ni de benchmarks de razonamiento; la divergencia del 3,5 % de tokens top respecto al modelo exacto con `dense8` puede afectar a tareas sensibles.
-- Idiomas: no se documenta qué idiomas soporta el modelo.
-- Licencia: la licencia `mistral-5-ecosystem-open-weight-license` es de tipo "other" y no se detallan en la información disponible las restricciones concretas para uso comercial; debe consultarse el fichero LICENSE.md del repositorio.
-- Rendimiento en contextos largos: el primer token en un prompt de más de un millón de tokens tarda casi 7 minutos, lo que limita su uso interactivo en esos rangos.
-- Memoria: sin 64 GB de RAM el rendimiento se degrada al leer expertos desde disco.
+- El artefacto es trabajo de aficionado, generado con asistencia de IA, y no ha sido revisado por Mistral AI; puede contener imprecisiones o estar incompleto.
+- La licencia `mistral-5-ecosystem-open-weight-license` debe consultarse antes de cualquier uso comercial; no es una licencia permisiva estandar.
+- Solo validado en RTX 5090 con Windows; no hay pruebas en Linux ni en otras GPUs.
+- Requiere una version concreta de Infernix (build posterior a 20 de diciembre de 2026); versiones anteriores no soportan el modelo.
+- Riesgo de alucinacion no cuantificado: no hay benchmarks publicados que permitan estimarlo.
+- Idiomas soportados no disponibles: no se puede assumir cobertura multilingue completa sin verificacion.
+- La evaluacion del gate de Dynamic LoRA fallo aproximadamente la mitad de los prompts de desafio de XSTest, segun el propio autor.
+- El adaptador de ablacion sugerido apunta a una cuantizacion distinta (EXL3 3.02bpw), por lo que su comportamiento con esta conversion puede diferir.
+- Contexto muy largo (1M) ya requiere 6 min 51 s para el primer token, lo que invalida su uso interactivo en ese regimen.
+- El modelo siempre razona (no hay modo sin trazas de pensamiento), lo que incrementa el coste por respuesta.
+- No se han publicado datos de sesgo, seguridad ni evaluacion etica.
 
 ## Enlaces
 
-- Repositorio Hugging Face: https://huggingface.co/wallawalla47/Mistral-5-Nano-95B-A7B-Infernix
+- Modelo en Hugging Face: https://huggingface.co/wallawalla47/Mistral-5-Nano-95B-A7B-Infernix
 - Modelo base: https://huggingface.co/mistralai/NemoChonk-Nano-95B-A7B-Preview
-- Motor Infernix: https://github.com/Wallawalla47/Infernix
-- Guía de Mistral 5 Nano: https://github.com/Wallawalla47/Infernix/blob/main/docs/mistral5-nano.md
-- Documento de diseño: https://github.com/Wallawalla47/Infernix/blob/main/docs/maintainer/mistral5_nano-design.md
+- Repositorio del motor Infernix: https://github.com/Wallawalla47/Infernix
+- Guia de Mistral 5 Nano en Infernix: https://github.com/Wallawalla47/Infernix/blob/main/docs/mistral5-nano.md
+- Documentacion de Dynamic LoRA: https://github.com/Wallawalla47/Infernix/blob/d01979a7e143792b63ed996825db8ad0be472927/docs/lora.md#dynamic-lora
+- Gate de ablacion v1: https://huggingface.co/wallawalla47/Mistral-5-Nano-95B-A7B-Infernix/resolve/main/ablation/gate-v1/gate.safetensors
+- Adaptador de ablacion sugerido: https://huggingface.co/abliter8-ai/NemoChonk-Nano-95B-A7B-GSQ-RCO-EXL3-3.02bpw-Abliteration-LoRA

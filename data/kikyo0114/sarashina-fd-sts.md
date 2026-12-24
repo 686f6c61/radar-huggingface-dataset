@@ -1,112 +1,101 @@
 # kikyo0114/Sarashina-FD-STS
 
 ## Resumen
+Sarashina-FD-STS es un modelo experimental de dialogo por voz en japones con arquitectura full-duplex, desarrollado por el usuario kikyo0114 sobre el modelo de lenguaje sbintuitions/sarashina2.2-1b-instruct-v0.1. Su caracteristica principal es que mantiene la escucha y el habla de forma simultanea: en lugar de segmentar turnos con un detector de actividad vocal (VAD), el modelo decide cada 80 ms si habla, calla o empieza a hablar, y emite audio directamente sin pasar por una etapa de transcripcion intermedia.
 
-Sarashina-FD-STS es un modelo experimental de diálogo de voz a voz en japonés con arquitectura full-duplex, desarrollado por el usuario kikyo0114 sobre el modelo de lenguaje sarashina2.2-1b-instruct-v0.1 de SB Intuitions. A diferencia de los pipelines clásicos de voz (ASR → LM → TTS), este modelo escucha y habla de forma simultánea: cada 80 ms decide si habla, calla o empieza a hablar, sin módulo VAD separado y sin transcripción intermedia. El resultado es un sistema de audio-a-audio que emite voz a 48 kHz y, además, el texto de su propia locución.
+El sistema encadena un codificador de audio congelado (Nemotron 3.5 ASR Streaming, con 480 ms de lookahead), dos adaptadores de "oido" (texto y audio), el LM base afinado en su totalidad (24 capas), un modulo Voicer que construye representaciones latentes de voz a partir de los estados internos de las capas 6 y 24, y un decodificador Semantic-DACVAE-Japanese-32dim que genera onda a 48 kHz. Los pesos publicados suman aproximadamente 1,5B de parametros (1,43B en `lm.safetensors`, 66,5M en `voicer.safetensors`) y el repositorio ocupa 6,0 GB.
 
-El modelo combina un codificador de audio congelado (Nemotron 3.5 ASR Streaming), un LM de 24 capas afinado a fondo (≈1,43 B de parámetros con adaptadores de "oído"), un módulo Voicer (≈66,5 M de parámetros) que genera representaciones latentes de voz a partir de los estados internos de las capas 6 y 24 del LM, y un decodificador Semantic-DACVAE-Japanese-32dim. Todo el entrenamiento usa voz sintética generada con Irodori-TTS, sin referencias a personas reales.
-
-Es relevante porque demuestra que es viable un diálogo hablado full-duplex de baja latencia (≈28 ms de cómputo por trama de 80 ms en una RTX 3090) partiendo de un LM de 1 B de parámetros, con licencia CC BY-SA 4.0 y código de inferencia abierto en Apache-2.0. Se trata de un modelo no oficial, de investigación, no de producción.
+Es relevante porque demuestra un flujo audio-a-audio en tiempo real (unos 28 ms de computo por trama de 80 ms en una RTX 3090) sin arquitectura de turnos, algo poco habitual en modelos abiertos de este tamano. No obstante, es un experimento no oficial de un autor individual, entrenado con audio sintetico y orientado a charla informal en japones, no a tareas de conocimiento o instrucciones.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Híbrida: codificador de audio congelado + LM transformer de 24 capas (base sarashina2.2-1b-instruct) + Voicer (transformer con cabeza de rectified flow) + decodificador DACVAE |
-| Parametros totales | ≈1,43 B (LM + adaptadores de oído) + ≈66,5 M (Voicer) ≈ 1,50 B |
-| Parametros activos | no disponible (no es MoE) |
-| Longitud de contexto | no disponible (ventana de audio con prelectura de 480 ms en el codificador) |
-| Tipos de cuantizacion | no disponible (pesos en safetensors; no se documentan cuantizaciones GGUF/INT8) |
-| Idiomas soportados | japonés (ja) |
-| Licencia | CC BY-SA 4.0 (pesos); código de inferencia Apache-2.0 |
+| Arquitectura | Pipeline full-duplex audio-a-audio: encoder de audio congelado (Nemotron 3.5 ASR Streaming, lookahead 480 ms) + adaptadores de oido + LM transformer de 24 capas + Voicer (transformer con cabeza de rectified flow) + decoder Semantic-DACVAE-Japanese-32dim (48 kHz) |
+| Parametros totales | Aproximadamente 1,5B (LM con adaptadores de oido: ~1,43B; Voicer: ~66,5M). El encoder y el decoder no se publican en el repo y se descargan aparte |
+| Parametros activos | No disponible (no es un modelo MoE) |
+| Longitud de contexto | No disponible |
+| Tipos de cuantizacion | No disponible (solo safetensors sin cuantizar) |
+| Idiomas soportados | Japones (ja) |
+| Licencia | CC BY-SA 4.0 (pesos); el modelo base sarashina2.2-1b-instruct-v0.1 es MIT |
 | Formato de pesos | safetensors (`lm.safetensors`, `voicer.safetensors`) |
-| Tamaño del repositorio | 6,0 GB |
-| Frecuencia de salida | 48 kHz (entrada 16 kHz) |
-| Paso temporal de decisión | 80 ms |
-| Pipeline | audio-to-audio |
 
 ## Arquitectura y entrenamiento
+El modelo hereda el LM Sarashina 2.2 de 1B y lo reentrena por completo con adaptadores de entrada. La voz del interlocutor entra a 16 kHz, se codifica con el encoder de Nemotron 3.5 ASR Streaming y se proyecta mediante dos adaptadores ("oido de texto" y "oido de audio"). El LM genera tokens de texto, PAD y EPAD; a partir de sus estados internos, el Voicer crea una representacion latente de voz que decodifica a 48 kHz con un VAE de audio. Los dos ficheros de pesos estan entrenados conjuntamente y no son intercambiables. El modelo decide acciones a una cadencia de 80 ms y no usa VAD externo.
 
-La arquitectura encadena cuatro bloques. La voz del interlocutor (16 kHz) entra en el codificador de Nemotron 3.5 ASR Streaming (congelado, con prelectura de 480 ms) y pasa por adaptadores de "oído" textual y acústico hasta el LM, que es sarashina2.2-1b-instruct afinado por completo (24 capas) y produce tres tipos de salida: texto propio, PAD y EPAD. El Voicer toma los estados internos de las capas 6 y 24 del LM y genera una representación latente de voz mediante un transformer con cabeza de rectified flow. Finalmente, Semantic-DACVAE-Japanese-32dim decodifica esa latente a onda de 48 kHz. Los bloques `lm.safetensors` y `voicer.safetensors` se entrenaron conjuntamente y no son intercambiables.
-
-El entrenamiento usa exclusivamente voz sintética (Irodori-TTS-600M-v3-VoiceDesign y similares), sin voces de personas reales. Los datos de texto provienen de RealPersonaChat (13.583 diálogos de charla, CC BY-SA 4.0; 6.000 de ellos convertidos a voz sintética para LM, oído y Voicer), spoken-magpie-ja (1 pregunta / 1 respuesta, Apache 2.0, con respuestas reescritas a habla oral mediante Gemma 4) y guiones propios generados con Gemma 4 26B-A4B (charlas de dos hablantes y discusiones con lenguaje soez). A RealPersonaChat se le añadieron marcas de tiempo, interjecciones de asentimiento generadas con Gemma 4 y locución sintética. La model card no documenta número total de tokens, uso de RLHF/DPO ni detalles de la función de pérdida.
+Los datos son enteramente sinteticos (generados con Irodori-TTS-600M-v3-VoiceDesign y similares, sin referenciar personas reales). Se usan 13.583 dialogos de RealPersonaChat (CC BY-SA 4.0) para texto, de los cuales 6.000 se transforman en audio para LM, adaptadores y Voicer; 1.410 pares de spoken-magpie-ja (Apache 2.0), reescritos en lenguaje hablado con Gemma 4, para texto y texto de lectura del Voicer; y guiones propios de dos hablantes generados con Gemma 4 26B-A4B, incluidas discusiones. A RealPersonaChat se le anaden marcas de tiempo de emision y backchannels sinteticos. No se informa de RLHF ni DPO.
 
 ## Capacidades
-
-- Diálogo hablado full-duplex en japonés: escucha y habla simultáneamente sin segmentación VAD externa.
-- Decisión autónoma cada 80 ms entre hablar, callar o empezar a hablar.
-- Audio-a-audio directo, sin etapa intermedia de ASR ni de texto.
-- Emisión simultánea de voz y del texto de su propia locución.
-- Funcionamiento en tiempo real: ≈28 ms de cómputo por trama de 80 ms en RTX 3090.
-- Interjecciones de asentamiento y solapamiento controlado con el interlocutor (42 de 135 turnos con solapamiento superior a 0,32 s).
-- No dispone de tool calling, function calling, razonamiento multi-paso explícito, visión, audio de entrada distinto de voz ni modo de pensamiento.
+- Dialogo full-duplex en japonés: escucha y habla simultaneamente, sin segmentacion de turnos ni VAD.
+- Audio-a-audio directo: no transcribe la voz del usuario antes de generar la respuesta (salvo la salida textual que el propio modelo emite).
+- Generacion conjunta de voz (48 kHz) y texto transcrito de lo que el modelo dice.
+- Decision autonoma de accion cada 80 ms (hablar, callar, empezar a hablar).
+- Interrupciones: el modelo puede solaparse con la voz del usuario (se observo solapamiento superior a 0,32 s en 42 de 135 respuestas).
+- No dispone de tool calling, function calling, capacidades de vision ni modo de razonamiento extendso; su perfil es exclusivamente conversacional.
 
 ## Casos de uso
+- Investigacion en dialogos full-duplex: banco de pruebas abierto para estudiar deteccion de turnos implicita, backchannels e interrupciones sin VAD.
+- Prototipos de asistente por voz en japones: interacciones de charla informal sobre RTX 3090 con respuestas en menos de 1,6 s en el 90% de los pares, segun la evaluacion del autor.
+- Evaluacion de pipelines audio-a-audio: permite medir latencia, precipitacion y tasa de solapamiento de una arquitectura sin etapa ASR intermedia.
+- Demos web locales de conversacion hablada: el repositorio de inferencia incluye aplicacion `app.web` en localhost con entrada por microfono (requiere auriculares).
+- Generacion de datos conversacionales sinteticos de bajo coste: sirve como interlocutor ruidoso para pipelines de evaluacion o como generador de jardines de datos en japones.
+- Pruebas de TTS integrado sobre un LM compacto: combina LM de 1B y decoder de VAE, lo que permite experimentar con destilacion o susticion de componentes en laboratorio.
 
-- Prototipos de asistente conversacional japonés en tiempo real: el modelo mantiene una charla de 15 turnos por tema con respuesta mediana de 1,20 s desde que el interlocutor termina, adecuado para demos de interacción natural en local con una RTX 3090.
-- Investigación en diálogo full-duplex: sirve como línea base reproducible (código Apache-2.0, pesos CC BY-SA 4.0) para estudiar solapamiento, turn-taking y latencia sin depender de pipelines ASR+LM+TTS.
-- Evaluación de modelos de voz sintética y de métricas de naturalidad: al generar voz y texto alineados, permite medir CER (17,0 % en diálogo, 19,8 % en lectura) y comparar con otras arquitecturas.
-- Generación de datos de diálogo hablado sintético: el modelo puede producir pares voz-texto en japonés para aumentar corpus de entrenamiento de otros sistemas, siempre que se respete la licencia CC BY-SA 4.0.
-- Demos web interactivas: el repositorio de inferencia incluye una aplicación web en el puerto 8031 que permite conversar desde el navegador con micrófono y auriculares, útil para validación cualitativa rápida.
-- Estudio de adaptadores de audio sobre LM pequeños: la combinación de adaptadores de oído, Voicer y DACVAE sobre un LM de 1 B es replicable para otros idiomas o dominios con presupuesto de cómputo moderado.
-- Análisis de fallos de alineación y solapamiento: los 42 turnos con solapamiento superior a 0,32 s y los errores de coherencia (85,6 % de respuestas coherentes) permiten estudiar estrategias de turn-taking en sistemas hablados.
+Nota: no es adecuado para atencion al cliente en produccion, agentes multi-paso ni tareas que requieran exactitud factual.
 
 ## Benchmarks y rendimiento
+No se han publicado resultados de benchmarks en la informacion disponible. El autor solo aporta las siguientes metricas de evaluacion propias (no comparables con MMLU, HumanEval o GSM8K):
 
 | Metrica | Resultado |
 |---|---|
-| Coherencia de respuesta (0/0,5/1, media por Gemma 4 26B-A4B) | 85,6 % |
-| Latencia desde fin de habla del interlocutor hasta inicio de voz | mediana 1,20 s; 90 % de turnos ≤ 1,60 s |
-| Turnos con solapamiento > 0,32 s durante el habla del interlocutor | 42 de 135 |
-| CER en diálogo (menor es mejor) | 17,0 % (referencia de audio correcto: 12,8 %) |
-| CER en lectura (menor es mejor) | 19,8 % (referencia de audio correcto: 13,9 %) |
-
-La evaluación se realizó con voz sintética de Gemma 4 E4B, 9 temas × 15 turnos, una ejecución por tema. La coherencia la puntuó Gemma 4 26B-A4B, no evaluadores humanos. La latencia y el solapamiento se midieron por volumen de la grabación, excluyendo 7 turnos en los que la voz ya estaba activa al terminar el interlocutor. El CER se midió transcribiendo la voz generada con Nemotron. No hay resultados de MMLU, HumanEval, GSM8K ni benchmarks estándar de LM.
+| Coherencia de respuesta | 85,6% (evaluacion con Gemma 4 26B-A4B, sin juicio humano) |
+| Latencia tras fin de turno | Mediana 1,20 s; 90% de pares en menos de 1,60 s |
+| Solapamiento superior a 0,32 s | 42 de 135 pares (sin condicion de interrupcion) |
+| CER (inteligibilidad de la voz) | 17,0% dialogo / 19,8% lectura (12,8% / 13,9% con audio de referencia) |
+| Coste de computo | Aproximadamente 28 ms por trama de 80 ms en RTX 3090 |
+| Coherencia con interrupciones (articulo Qiita) | 85,2% |
 
 ## Requisitos de hardware
-
-- GPU NVIDIA obligatoria; probado en RTX 3090 de 24 GB.
-- VRAM estimada: no disponible de forma explícita; el repositorio pesa 6,0 GB en safetensors y el modelo completo ronda 1,5 B de parámetros, por lo que cabe holgadamente en 24 GB con margen para el codificador, el decodificador y buffers de audio.
-- No se documenta compatibilidad con GPU de consumo de gama inferior (p. ej. RTX 4090, 4080, 3080); el único dato es RTX 3090.
-- Despliegue: no se soporta con `transformers` estándar; requiere el repositorio `RyotaroNumata/sarashina-sts` (Apache-2.0), con `uv sync --locked` y descarga de pesos vía `hf download`. No se documentan integraciones con vLLM, llama.cpp, Ollama ni TGI.
-- Latencia de cómputo: ≈28 ms por trama de 80 ms en RTX 3090; latencia fija añadida de ≈0,8 s más el tiempo de cómputo.
-- Se recomienda auriculares; con altavoces el modelo se realimenta con su propia voz.
+- VRAM estimada para inferencia: no se indica cifra explicita; el autor confirma funcionamiento en RTX 3090 de 24 GB con el pipeline completo (LM 1,43B, Voicer 66,5M, encoder ASR 0,6B y decoder de audio), lo que deja margen por debajo de ese limite.
+- GPU recomendadas: NVIDIA con 24 GB o mas (RTX 3090 confirmada). No se mencionan pruebas en A100, H100 o GPUs de 16 GB.
+- La model card indica que se requiere GPU de NVIDIA; no se documenta soporte en CPU.
+- Opciones de despliegue: unicamente el repositorio RyotaroNumata/sarashina-sts (Apache-2.0). No hay soporte de vLLM, llama.cpp, Ollama ni TGI (no es un formato GGUF y depende de componentes y codigo propios).
+- Latencia observada: 28 ms por paso de 80 ms; latencia total fija de aproximadamente 0,8 s mas el tiempo de computo; mediana de 1,20 s desde el final del turno del interlocutor.
+- Throughput agregado: no disponible.
 
 ## Comparativa con modelos similares
+No se han identificado modelos comparables con la misma configuracion full-duplex y licencia abierta en la informacion proporcionada. Como referencia de los componentes reutilizados:
 
-| Modelo | Parametros | Contexto / modalidad | Rendimiento | Licencia | Disponibilidad |
-|---|---|---|---|---|---|
-| Sarashina-FD-STS | ≈1,50 B (LM 1,43 B + Voicer 66,5 M) | Audio-a-audio full-duplex, japonés | Coherencia 85,6 %; latencia mediana 1,20 s; CER 17,0 % | CC BY-SA 4.0 | Hugging Face, código Apache-2.0 |
-| sarashina2.2-1b-instruct-v0.1 | ≈1 B | Texto, japonés | no disponible en esta ficha | MIT | Hugging Face |
-| Nemotron 3.5 ASR Streaming 0.6b | ≈0,6 B | ASR en streaming (componente) | no disponible en esta ficha | OpenMDW-1.1 | Hugging Face |
-| Semantic-DACVAE-Japanese-32dim | no disponible | Decodificador de audio (componente) | no disponible en esta ficha | MIT | Hugging Face |
-
-No se dispone de comparativas publicadas frente a otros sistemas full-duplex (p. ej. modelos de diálogo hablado end-to-end de otros autores) en la información proporcionada.
+| Modelo | Rol | Parametros | Licencia | Disponibilidad |
+|---|---|---|---|---|
+| kikyo0114/Sarashina-FD-STS | Dialogo voz full-duplex en japones | ~1,5B | CC BY-SA 4.0 | Hugging Face |
+| sbintuitions/sarashina2.2-1b-instruct-v0.1 | LM base (texto) | 1B | MIT | Hugging Face |
+| nvidia/nemotron-3.5-asr-streaming-0.6b | Encoder ASR (dependencia) | 0,6B | OpenMDW-1.1 | Hugging Face |
+| Aratako/Semantic-DACVAE-Japanese-32dim | Decoder de audio (dependencia) | No disponible | MIT | Hugging Face |
 
 ## Limitaciones y advertencias
-
-- Entrenado principalmente con charla entre desconocidos; no es fiable para conocimiento factual, explicaciones largas ni tareas de seguimiento de instrucciones. El conocimiento del LM base queda peor explotado que en el modelo original.
-- Errores documentados: malentendidos, respuestas incoherentes, afirmaciones falsas e interrupciones no deseadas del interlocutor.
-- Latencia fija de ≈0,8 s más el tiempo de cómputo, lo que limita la sensación de inmediatez.
-- Una sola voz sintética, no seleccionable.
-- Asume entorno silencioso; no se entrenó con ruido ni con realimentación de altavoces.
-- Sin ajuste de seguridad: los guiones de discusión incluyen provocaciones y el modelo puede emitir contenido inapropiado.
-- La voz generada no lleva marca de agua.
-- Licencia CC BY-SA 4.0 en los pesos: obliga a atribución y a compartir derivados bajo la misma licencia; el código de inferencia es Apache-2.0.
-- El autor pide no usar el modelo para suplantar personas reales, difundir desinformación, identificar hablantes de RealPersonaChat ni estimar atributos; son recomendaciones, no condiciones de licencia.
-- No es un modelo oficial de SB Intuitions; es un experimento personal de investigación.
-- No se documentan cuantizaciones ni despliegue fuera de NVIDIA GPU con el código propio.
+- El modelo esta entrenado para charla de primer encuentro: no es fiable para conocimiento preciso, explicaciones extendidas ni instrucciones complejas; su rendimiento de recuperacion de conocimiento es inferior al LM base.
+- Se documentan errores de escucha, respuestas incoherentes, alucinaciones factuales e interrupciones involuntarias.
+- Latencia fija de aproximadamente 0,8 s, a la que se suma el computo.
+- Una sola voz sintetica, no seleccionable ni configurable.
+- Supone un entorno silencioso: no fue entrenado para ruido ni para realimentacion por altavoces. El autor recomienda auriculares.
+- No se aplico ajuste de seguridad adicional; los guiones de discusion incluyen provocaciones, por lo que puede generar expresiones inapropiadas.
+- La salida de audio no lleva marcas de agua.
+- La evaluacion se realiza con LLM juez (Gemma 4) y no con evaluacion humana; las cifras de CER se miden volviendo a transcribir la voz generada con Nemotron.
+- Licencia CC BY-SA 4.0: cualquier redistribucion de los pesos o de modelos derivados debe mantener la misma licencia y atribuir. Las dependencias descargadas aparte tienen licencias distintas (OpenMDW-1.1, MIT) que deben respetarse.
+- El autor solicita no usarlo para suplantar personas reales ni difundir desinformacion; los audios publicados deben identificarse como sinteticos.
+- Proyecto no oficial de un investigador individual, con 0 descargas y 0 "likes" en el momento de la consulta; no cuenta con mantenimiento garantizado.
 
 ## Enlaces
-
-- Modelo en Hugging Face: https://huggingface.co/kikyo0114/Sarashina-FD-STS
-- Código de inferencia: https://github.com/RyotaroNumata/sarashina-sts
+- Hugging Face: https://huggingface.co/kikyo0114/Sarashina-FD-STS
+- Codigo de inferencia: https://github.com/RyotaroNumata/sarashina-sts
+- Articulo explicativo (Qiita): https://qiita.com/Taaroo/items/a4f19f879c15c38d20d1
 - Modelo base: https://huggingface.co/sbintuitions/sarashina2.2-1b-instruct-v0.1
-- Codificador de audio: https://huggingface.co/nvidia/nemotron-3.5-asr-streaming-0.6b
-- Decodificador de audio: https://huggingface.co/Aratako/Semantic-DACVAE-Japanese-32dim
-- TTS para síntesis de datos: https://huggingface.co/Aratako/Irodori-TTS-600M-v3-VoiceDesign
-- Repositorio Irodori-TTS: https://github.com/Aratako/Irodori-TTS
-- Repositorio DACVAE: https://github.com/facebookresearch/dacvae
+- Encoder de audio: https://huggingface.co/nvidia/nemotron-3.5-asr-streaming-0.6b
+- Decoder de audio: https://huggingface.co/Aratako/Semantic-DACVAE-Japanese-32dim
 - Dataset RealPersonaChat: https://github.com/nu-dialogue/real-persona-chat
 - Dataset spoken-magpie-ja: https://huggingface.co/datasets/Atotti/spoken-magpie-ja
+- TTS usado para sintetizar voz: https://huggingface.co/Aratako/Irodori-TTS-600M-v3-VoiceDesign
+- Repositorio Irodori-TTS: https://github.com/Aratako/Irodori-TTS
+- Repositorio DACVAE: https://github.com/facebookresearch/dacvae
 - Licencia CC BY-SA 4.0: https://creativecommons.org/licenses/by-sa/4.0/

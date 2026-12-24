@@ -2,117 +2,119 @@
 
 ## Resumen
 
-Qwen4-35B-A3B-BE-DFlash2 es un modelo borrador (drafter) de decodificación especulativa del tipo DFlash2, publicado por el usuario BlackwellBoy. No es un modelo generativo autónomo: su función es proponer tokens candidatos que el modelo objetivo Qwen4-35B-A3B BE (en cuantización NVFP4 o en el paquete Basalt Spark) verifica uno a uno. Por tanto, la calidad de las respuestas finales es la del modelo objetivo; lo que cambia es la velocidad de inferencia.
+Qwen4-35B-A3B-BE-DFlash2 es un modelo "drafter" de decodificacion especulativa (speculative decoding) para el modelo objetivo Qwen4-35B-A3B en su variante BE (BlackwellBoy Edition, distribuida en NVFP4 y en el pack Basalt Spark). No es un modelo generativo independiente: propone tokens candidatos que el modelo objetivo verifica, de modo que la calidad de las respuestas finales la determina el modelo objetivo y lo que cambia es la velocidad de inferencia.
 
-El modelo parte de RadixArk/Qwen4-35B-A3B-Dflash2 y se ha ajustado fino sobre las 81 tensores de esa arquitectura, manteniendo el mismo `config.json`, los mismos nombres de tensor y las mismas formas. Es, por tanto, un reemplazo directo (drop-in) del borrador original. Su tamaño es de 790 MB en BF16, con 5 capas y un bloque de 8 posiciones (7 borradores por paso de verificación).
+Lo publica el usuario BlackwellBoy y se construye a partir de RadixArk/Qwen4-35B-A3B-Dflash2, con los 81 tensores ajustados (fine-tuning) sobre respuestas generadas por el propio modelo objetivo (on-policy) y estados ocultos capturados de la version NVFP4. Tiene 395.158.784 parametros (aproximadamente 395 M), 5 capas, cuantizacion BF16, tamano de bloque 8 (7 borradores por paso) y un repositorio de 0,8 GB.
 
-La relevancia actual reside en que acelera la inferencia del modelo Qwen4-35B-A3B BE sin degradar la salida en modo greedy cuando se usa el motor Basalt, y con ganancias medibles en código (hasta un 15 % en tokens por segundo con Hibana `--fast`) y en cargas multiusuario con vLLM y paralelismo tensorial en dos DGX Spark (320 frente a 290 tok/s con 4 usuarios). El repositorio tiene 0 descargas y 0 likes en el momento de la consulta, y la licencia no está declarada.
+Su relevancia es practica: es un reemplazo directo ("drop-in") del drafter de RadixArk, con la misma arquitectura, nombres y formas de tensores y el mismo `config.json`, y funciona en Hibana, SGLang y vLLM. Sobre un DGX Spark con los pesos NVFP4 del objetivo, mejora el rendimiento de 129 a 148 tok/s en codigo con Hibana `--fast`, y en vLLM con paralelismo de tensores sobre dos DGX Spark pasa de 290 a 320 tok/s totales con 4 usuarios y de 552 a 580 tok/s con 16 usuarios.
 
-## Especificaciones técnicas
+## Especificaciones tecnicas
 
-| Parámetro | Valor |
+| Parametro | Valor |
 |---|---|
-| Arquitectura | DFlash2 (borrador de decodificación especulativa), transformer de 5 capas con bloque de 8 posiciones (7 borradores) |
-| Parámetros totales | 395.158.784 (según safetensors); el autor indica 790 MB en BF16 |
-| Parámetros activos | no disponible (no es MoE; el modelo objetivo sí lo es) |
+| Arquitectura | Transformer drafter para decodificacion especulativa DFlash2 (5 capas, bloque de 8 con 7 borradores) |
+| Parametros totales | 395.158.784 |
+| Parametros activos | no disponible (no es un modelo MoE; el objetivo Qwen4-35B-A3B si lo es, pero este artefacto es el drafter) |
 | Longitud de contexto | no disponible |
-| Tipos de cuantización | BF16 (pesos publicados); el modelo objetivo admite NVFP4 y el paquete Basalt Spark |
+| Tipos de cuantizacion | BF16 (pesos publicados en `model.safetensors`) |
 | Idiomas soportados | no disponible |
-| Licencia | no disponible |
-| Formato de pesos | safetensors (model.safetensors), config.json |
-| Librería | sglang |
-| Motores compatibles | Hibana, SGLang, vLLM (allí donde cargue el DFlash2 de RadixArk) |
-| Modelo base | RadixArk/Qwen4-35B-A3B-Dflash2; BlackwellBoy/Qwen4-35B-A3B-BE-NVFP4 |
-| Tamaño del repo | 0,8 GB |
+| Licencia | Apache 2.0 |
+| Formato de pesos | safetensors (BF16; 81 tensores) |
+| Tamano del repositorio | 0,8 GB (790 MB) |
+| Modelo base | RadixArk/Qwen4-35B-A3B-Dflash2 y BlackwellBoy/Qwen4-35B-A3B-BE-NVFP4 |
+| Libreria / motores | sglang (tag); compatible con Hibana, SGLang y vLLM |
+| Pipeline | text-generation |
+| Descargas / likes | 268 descargas, 0 likes |
+| Creacion / actualizacion | 2026-12-08 / 2026-12-23 |
 
 ## Arquitectura y entrenamiento
 
-El modelo es un borrador de decodificación especulativa DFlash2 de 5 capas que opera con un bloque de 8 posiciones, generando hasta 7 tokens candidatos por paso de verificación. No genera texto de forma autónoma: propone tokens y el modelo objetivo Qwen4-35B-A3B BE los valida. La arquitectura, los nombres de tensor y las formas coinciden exactamente con las del borrador RadixArk del que parte, lo que permite sustituirlo sin cambios en la configuración.
+El modelo es un drafter de 5 capas con tamano de bloque 8 (hasta 7 tokens borrador por paso de verificacion) que sigue la receta de DFlash2 de RadixArk. Se inicializa desde RadixArk/Qwen4-35B-A3B-Dflash2 y se ajustan los 81 tensores, manteniendo identicos la arquitectura, los nombres y formas de tensores y el `config.json`, por lo que sustituye al drafter original sin cambios en la configuracion del motor. El entrenamiento sigue la receta de Blackfrost-AI/Cyber-Frost-35B-DFlash2: 19.875 respuestas generadas por el propio modelo objetivo (on-policy), 23 millones de tokens de prosa, chat y codigo, con un 30 % de las respuestas incluyendo modo de razonamiento (etiquetas think); se usaron los estados ocultos del objetivo capturados de la version NVFP4.
 
-El entrenamiento siguió la receta de Blackfrost-AI/Cyber-Frost-35B-DFlash2 adaptada al modelo BE. Se usaron 19.875 respuestas escritas por el propio BE (on-policy), con 23 millones de tokens de prosa, chat y código, y un 30 % de las respuestas incluyen modo thinking. El entrenamiento empleó los estados ocultos del modelo objetivo capturados desde la versión NVFP4. La pérdida combina una LK-lambda token loss que mezcla divergencia KL y variación total, calculada sobre los 64 tokens más probables del objetivo, más una pérdida de selector de candidatos top-16 y pesos de posición basados en la raíz cuadrada de la probabilidad de que el verificador alcance cada posición del borrador. Se usaron 256 anclas por respuesta, batch efectivo de 32 respuestas, AdamW con lr 1,5e-4, decaimiento coseno, 5 % de warmup, recorte de gradiente 1,0 y pesos EMA. El entrenamiento duró 1.400 pasos (unas 2,25 épocas) en una sola DGX Spark; los pesos publicados corresponden al mejor checkpoint EMA (paso ~1.340), y la aceptación en validación se estabilizó a partir del paso ~420.
+La funcion de perdida combina una "LK-lambda token loss" que mezcla divergencia KL y variacion total y optimiza directamente la tasa de aceptacion, calculada sobre los 64 tokens mas probables del objetivo, mas una perdida de selector de candidatos top-16 y ponderaciones por posicion iguales a la raiz cuadrada de la probabilidad de que el verificador alcance cada posicion del borrador. Se usan 256 anclas por respuesta, lote efectivo de 32 respuestas, AdamW con lr 1,5e-4, decaimiento coseno, 5 % de warmup, recorte de gradiente 1,0 y pesos EMA. Entrenamiento de 1.400 pasos (unas 2,25 epocas) en un unico DGX Spark; los pesos publicados son el mejor checkpoint EMA (paso ~1.340), con la aceptacion en held-out plana a partir del paso ~420.
 
 ## Capacidades
 
-- Generación de tokens candidatos para decodificación especulativa sobre Qwen4-35B-A3B BE (NVFP4 o Basalt Spark) y sobre el Qwen4-35B-A3B estándar.
-- Aceleración de inferencia en modo greedy con verificación por el modelo objetivo; la calidad de respuesta es la del objetivo.
-- Mejora de la tasa de aceptación en código: 0,78 frente a 0,75 del borrador original en Basalt; 0,61 frente a 0,56 en prosa.
-- Mayor longitud aceptada por paso en evaluación offline: 2,865 tokens/paso frente a 2,845 del original (2,034 en prosa, 2,422 en chat, 4,632 en código).
-- Compatibilidad con Hibana (`--fast` y `--exact`), SGLang (algoritmo DFLASH con verificación por bloques) y vLLM con paralelismo tensorial.
-- Soporte de salida determinista con un borrador fijo en Hibana; en Basalt la salida greedy es idéntica byte a byte con cualquiera de los dos borradores (48/48).
-- No soporta tool calling, agentes ni capacidades multimodales por sí mismo: esas capacidades residen en el modelo objetivo.
+- No genera respuestas finales de forma autonoma: propone tokens candidatos que el modelo objetivo Qwen4-35B-A3B verifica; la calidad de la respuesta es la del objetivo.
+- Decodificacion especulativa con verificacion por bloque en SGLang (`--speculative-algorithm DFLASH`, `--speculative-dflash-block-size 8`, `--speculative-draft-kv-cache-dtype bf16`, `--speculative-use-block-verification`).
+- Compatibilidad con Hibana (`--fast` y `--exact`), SGLang y vLLM, en cualquier punto donde cargue el drafter DFlash2 de RadixArk.
+- Funciona con el objetivo Qwen4-35B-A3B BE en NVFP4, con el pack Basalt Spark y con el Qwen4-35B-A3B estandar.
+- Aceptacion de 2,865 tokens por paso en 260 respuestas BE en held-out (prosa 2,034; chat 2,422; codigo 4,632).
+- Mayor ganancia en codigo, donde los bloques de tokens predecibles son frecuentes; ganancia pequena en prosa.
+- No tiene capacidades propias de razonamiento, codigo, matematicas, vision o tool calling; esas capacidades dependen del modelo objetivo.
+- Salida determinista con un drafter fijo en Hibana; en Basalt las respuestas greedy son identicas byte a byte que con el drafter original (48/48).
+- No soporta multiidioma de forma independiente ni modo de pensamiento propio (el 30 % de los datos de entrenamiento incluian etiquetas think del objetivo, pero como senal de entrenamiento).
 
 ## Casos de uso
 
-- Servicio de generación de código en producción: el borrador aporta la mayor ganancia en código (148 tok/s frente a 129 con Hibana `--fast`, +5 % en tokens por ronda), por lo que es adecuado para asistentes de programación y autocompletado donde predominan bloques de tokens predecibles.
-- Despliegue multiusuario con vLLM: con paralelismo tensorial en dos DGX Spark, el rendimiento agregado sube a 320 tok/s con 4 usuarios (frente a 290 del borrador original) y a 580 tok/s con 16 usuarios (frente a 552).
-- Sustitución directa en infraestructuras SGLang existentes: al compartir arquitectura, nombres de tensor y `config.json` con el DFlash2 de RadixArk, se puede cambiar el borrador sin modificar los flags del servidor (`--speculative-algorithm DFLASH`, `--speculative-dflash-block-size 8`, etc.).
-- Inferencia en hardware de borde o estación de trabajo: con 790 MB en BF16 y 5 capas, cabe en una DGX Spark y se ejecuta junto al modelo objetivo NVFP4 en el mismo dispositivo.
-- Reducción de latencia en asistentes conversacionales: en prosa la ganancia es modesta (74 frente a 71 tok/s, +2 % en tokens por ronda), pero suficiente para recortar la latencia percibida en respuestas de 400 tokens.
-- Evaluación y benchmarking de decodificación especulativa: sirve como referencia reproducible para medir tasas de aceptación y tokens por paso sobre las 260 respuestas de validación del modelo BE.
-- Experimentación con recetas de borradores ajustados: el modelo documenta la receta completa (LK-lambda, selector top-16, pesos de posición, EMA) y puede servir de base para adaptar borradores a otros modelos objetivo.
+- Aceleracion de servidores de codigo asistido: el drafter eleva la aceptacion en codigo a 4,632 tokens/paso (frente a 4,504 del drafter original) y en Hibana `--fast` pasa de 129 a 148 tok/s, por lo que es adecuado en asistentes de autocompletado y generacion de codigo donde el objetivo es Qwen4-35B-A3B.
+- Despliegue en hardware limitado (DGX Spark): con el objetivo en NVFP4, el par completo cabe en un DGX Spark y el drafter ocupa solo 790 MB, lo que permite decodificacion especulativa sin mover el modelo a GPUs de mayor memoria.
+- Servicio multi-usuario en vLLM con tensor parallelism sobre dos DGX Spark: el rendimiento total agregado sube de 290 a 320 tok/s con 4 usuarios y de 552 a 580 tok/s con 16 usuarios, por lo que escala mejor en despliegues compartidos.
+- Sustitucion directa del drafter de RadixArk en infraestructuras existentes: al compartir arquitectura, tensores y `config.json`, basta cambiar la ruta del drafter en SGLang, vLLM o Hibana sin reconfigurar el objetivo.
+- Pipelines de generacion de texto largo con requisitos de latencia (batch offline): la aceptacion media de 2,865 tokens/paso sobre respuestas BE held-out reduce el numero de pasos de verificacion respecto a 2,845 del original.
+- Experimentacion con decodificacion especulativa en entornos de investigacion: el modelo sirve como caso reproducible de ajuste de drafter con perdidas orientadas a la tasa de aceptacion (KL + variacion total y selector top-16).
+- Generacion greedy reproducible en Basalt: al producir salidas identicas byte a byte al drafter original (48/48) con mayor tasa de aceptacion (0,78 frente a 0,75 en codigo; 0,61 frente a 0,56 en prosa), es util donde se exige determinismo en la salida.
 
 ## Benchmarks y rendimiento
 
-Rendimiento con un usuario, modo greedy, thinking desactivado, respuestas de 400 tokens, 8 prompts de código y 8 de prosa por 3 rondas, pesos BE NVFP4 en una DGX Spark:
+Datos publicados en la model card. Un usuario, decodificacion greedy, modo de pensamiento desactivado, respuestas de 400 tokens, 8 prompts de codigo y 8 de prosa, 3 rondas, pesos BE NVFP4 en un DGX Spark:
 
-| Motor | Tipo | Este borrador (tok/s) | Original (tok/s) | Tokens/ronda (este vs original) |
+| Motor | Tipo | Este drafter (tok/s) | Stock (tok/s) | Tokens/ronda, este vs stock |
 |---|---|---:|---:|---|
-| Hibana `--fast` | código | 148 | 129 | 5,16 vs 4,90 (+5 %) |
+| Hibana `--fast` | codigo | 148 | 129 | 5,16 vs 4,90 (+5 %) |
 | Hibana `--fast` | prosa | 74 | 71 | 2,40 vs 2,35 (+2 %) |
-| Hibana `--exact` | código | 109 | 104 | 4,88 vs 4,71 (+4 %) |
+| Hibana `--exact` | codigo | 109 | 104 | 4,88 vs 4,71 (+4 %) |
 | Hibana `--exact` | prosa | 58 | 56 | 2,40 vs 2,39 (+0,5 %) |
-| Basalt (paquete BE-Spark) | código | 199 | 197 | mismo nivel |
-| Basalt (paquete BE-Spark) | prosa | 124 | 122 | mismo nivel |
+| Basalt (pack BE-Spark) | codigo | 199 | 197 | empatado |
+| Basalt (pack BE-Spark) | prosa | 124 | 122 | empatado |
 
-Rendimiento multiusuario con vLLM y paralelismo tensorial en dos DGX Spark (tok/s totales):
+Varios usuarios, vLLM con tensor parallelism sobre dos DGX Spark (tok/s totales):
 
-| Usuarios | Este borrador | Original |
-|---:|---|---|
+| Usuarios | Este drafter | Stock |
+|---:|---:|---:|
 | 1 | 167-173 | 167-172 |
 | 4 | 320 | 290 |
 | 16 | 580 | 552 |
 
-Evaluación offline sobre 260 respuestas de validación del modelo BE (longitud aceptada, tokens/paso):
-
-| Categoría | Este borrador | Original |
-|---|---:|---:|
-| Global | 2,865 | 2,845 |
-| Prosa | 2,034 | 2,001 |
-| Chat | 2,422 | 2,381 |
-| Código | 4,632 | 4,504 |
-
-No se han publicado resultados de benchmarks de calidad (MMLU, HumanEval, GSM8K) en la información disponible, ya que la calidad corresponde al modelo objetivo.
+Aceptacion en held-out (260 respuestas BE): 2,865 tokens/paso frente a 2,845 del stock; prosa 2,034 (stock 2,001), chat 2,422 (stock 2,381), codigo 4,632 (stock 4,504). No se publican resultados de benchmarks de calidad tipo MMLU, HumanEval o GSM8K, y no tendria sentido medirlos en el drafter, ya que la calidad de salida la fija el modelo objetivo.
 
 ## Requisitos de hardware
 
-- VRAM estimada: aproximadamente 0,8 GB en BF16 para el borrador; debe sumarse a la del modelo objetivo Qwen4-35B-A3B BE en NVFP4 o Basalt Spark.
-- GPU recomendadas: DGX Spark (probado por el autor), y cualquier GPU compatible con Hibana, SGLang o vLLM que ya ejecute el DFlash2 de RadixArk.
-- Cabe en GPU de consumo: no disponible (no se especifican modelos concretos ni requisitos de VRAM del objetivo).
-- Opciones de despliegue: Hibana (`hibana serve qwen4 --fast --draft ...`), SGLang (`python -m sglang.launch_server` con `--speculative-algorithm DFLASH`), vLLM con paralelismo tensorial.
-- Latencia y throughput: 148 tok/s en código y 74 tok/s en prosa con Hibana `--fast` en una DGX Spark; 320 tok/s agregados con 4 usuarios en vLLM sobre dos DGX Spark.
+- VRAM estimada del drafter: unos 0,8 GB en BF16 (pesos publicados), independientemente del objetivo; la memoria total dependera del modelo objetivo Qwen4-35B-A3B y de su cuantizacion (NVFP4 en el despliegue de referencia).
+- Hardware de referencia: un unico DGX Spark para el par objetivo NVFP4 + drafter; dos DGX Spark con tensor parallelism en vLLM para el escenario multi-usuario.
+- GPU recomendadas: no hay datos publicados para GPUs de datacenter (A100, H100) ni para tarjetas de consumo (RTX 4090 u otras); la model card solo documenta DGX Spark.
+- Cabe en GPU de consumo: no disponible (no se documenta; el drafter pesa 790 MB, pero se necesita ademas el objetivo de 35B/A3B).
+- Opciones de despliegue: Hibana (`hibana serve qwen4 --fast --draft /path/to/Qwen4-35B-A3B-BE-DFlash2`), SGLang (`python -m sglang.launch_server --model-path BlackwellBoy/Qwen4-35B-A3B-BE-NVFP4 --speculative-algorithm DFLASH --speculative-draft-model-path BlackwellBoy/Qwen4-35B-A3B-BE-DFlash2 --speculative-dflash-block-size 8 --speculative-draft-kv-cache-dtype bf16 --speculative-use-block-verification`) y vLLM.
+- Latencia y throughput: 148 tok/s (codigo, Hibana `--fast`), 74 tok/s (prosa, Hibana `--fast`), 109 y 58 tok/s en Hibana `--exact`; 199 y 124 tok/s en Basalt; 167-173 tok/s con un usuario y 580 tok/s con 16 usuarios en vLLM sobre dos DGX Spark.
+- Entrenamiento: 1.400 pasos en un solo DGX Spark, con los pesos finales en el paso ~1.340.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parámetros | Capas / bloque | Licencia | Rendimiento (código, Hibana `--fast`) | Disponibilidad |
-|---|---|---|---|---|---|
-| Qwen4-35B-A3B-BE-DFlash2 (este) | 395.158.784 | 5 / 8 (7 borradores) | no disponible | 148 tok/s; 5,16 tokens/ronda | Hugging Face (0 descargas) |
-| RadixArk/Qwen4-35B-A3B-Dflash2 | no disponible | no disponible | no disponible | 129 tok/s; 4,90 tokens/ronda | Hugging Face |
-| Blackfrost-AI/Cyber-Frost-35B-DFlash2 | no disponible | no disponible | no disponible | no disponible | Hugging Face (referencia de receta) |
+| Modelo | Tipo | Parametros | Contexto | Rendimiento documentado | Licencia | Disponibilidad |
+|---|---|---|---|---|---|---|
+| Qwen4-35B-A3B-BE-DFlash2 (este) | Drafter DFlash2 | 395.158.784 | no disponible | 148 tok/s codigo en Hibana `--fast`; aceptacion 2,865 tok/paso | Apache 2.0 | Hugging Face |
+| RadixArk/Qwen4-35B-A3B-Dflash2 | Drafter DFlash2 (stock) | no disponible | no disponible | 129 tok/s codigo en Hibana `--fast`; aceptacion 2,845 tok/paso | no disponible | Hugging Face |
+| Blackfrost-AI/Cyber-Frost-35B-DFlash2 | Drafter (receta de referencia) para Cyber-Frost-35B | no disponible | no disponible | no disponible | no disponible | Hugging Face |
+| Qwen4-35B-A3B-BE-NVFP4 | Modelo objetivo (generativo) | 35B totales, A3B activos (MoE) | no disponible | evaluado como objetivo en todos los datos anteriores | no disponible | Hugging Face |
+
+Los tres primeros son drafter de decodificacion especulativa, no modelos comparables por calidad de respuesta: la comparacion relevante es la tasa de aceptacion y el throughput sobre el mismo objetivo. Frente a otros drafts de distintos modelos no hay datos en la informacion disponible.
 
 ## Limitaciones y advertencias
 
-- No es un modelo generativo autónomo: solo propone tokens; requiere siempre el modelo objetivo Qwen4-35B-A3B BE o el Qwen4-35B-A3B estándar para verificar y producir la salida final.
-- La ganancia en prosa es marginal (2,40 frente a 2,35 tokens/ronda con Hibana `--fast`); un borrador de 5 capas no puede anticipar mucho en texto libre.
-- En Hibana, el texto greedy cambia al cambiar de borrador (incluso frente a no usar borrador), porque sus kernels de verificación no son invariantes al batch y los empates cercanos pueden invertirse. Con un borrador fijo la salida es determinista.
-- En Basalt la salida greedy es idéntica byte a byte con cualquiera de los dos borradores (48/48), pero el autor mantiene el borrador original en el paquete Basalt publicado porque los tokens por ronda son iguales.
-- Licencia no declarada: no se puede confirmar el uso comercial; conviene contactar con el autor antes de desplegarlo en producción.
-- Idiomas soportados no disponibles; el comportamiento multilingüe depende del modelo objetivo.
-- Riesgo de alucinación y sesgos: no evaluados en la información disponible; al ser un borrador verificado, estos riesgos recaen sobre el modelo objetivo.
-- El repositorio no tiene descargas ni likes y se creó el 2026-12-08, por lo que carece de validación comunitaria independiente.
+- No es un modelo generativo independiente: no produce respuestas por si mismo; la calidad depende del modelo objetivo Qwen4-35B-A3B.
+- Ganancia limitada en prosa: con 5 capas el drafter solo puede predecir un numero reducido de tokens, y las mejoras en prosa son de entre el 0,5 % y el 2 % (Basalt queda empatado).
+- En Hibana el texto greedy cambia al cambiar de drafter, porque los kernels de verificacion no son invariantes de lote y los empates cercanos pueden invertirse; con un drafter fijo la salida es determinista. En Basalt la salida greedy es identica byte a byte (48/48).
+- El pack Basalt publicado mantiene el drafter original: aunque este tiene mayor tasa de aceptacion (0,78 frente a 0,75 en codigo; 0,61 frente a 0,56 en prosa), los tokens por ronda son iguales.
+- Los datos de rendimiento provienen de uno o dos DGX Spark con pesos NVFP4; no hay mediciones publicadas en otras GPUs, cuantizaciones ni arquitecturas.
+- Idiomas soportados no disponibles; la cobertura linguistica depende del modelo objetivo y de los datos de entrenamiento (prosa, chat y codigo, sin desglose por idioma).
+- No hay datos de sesgos, tasas de alucinacion ni evaluaciones de seguridad especificas del drafter; la verificacion del objetivo mitiga la propagacion de tokens erroneos, pero no elimina los sesgos del objetivo.
+- Licencia Apache 2.0 declarada en los metadatos del Hub, sin informacion adicional en la model card sobre restricciones de uso comercial.
+- Camino de actualizacion recomendado por el autor: cualquier punto donde se cargue el drafter de RadixArk puede pasar a este; no modificar `config.json` ni los nombres de tensores.
+- En produccion conviene fijar la version exacta de los pesos: se publican hashes SHA-256 de `model.safetensors` (`3d235e14ccbd6d54ec4b82250d795a66e4ef271d169ec9c2f12001dcb8b47f16`) y `config.json` (`62812584d0cb5a1824a8141d7996cd546a97df952fe785a8e6e0c07e96a0801f`).
 
 ## Enlaces
 
 - Hugging Face: https://huggingface.co/BlackwellBoy/Qwen4-35B-A3B-BE-DFlash2
-- Modelo base (borrador original): https://huggingface.co/RadixArk/Qwen4-35B-A3B-Dflash2
 - Modelo objetivo NVFP4: https://huggingface.co/BlackwellBoy/Qwen4-35B-A3B-BE-NVFP4
-- Receta de referencia: https://huggingface.co/Blackfrost-AI/Cyber-Frost-35B-DFlash2
+- Drafter base (stock): https://huggingface.co/RadixArk/Qwen4-35B-A3B-Dflash2
+- Receta de entrenamiento: https://huggingface.co/Blackfrost-AI/Cyber-Frost-35B-DFlash2

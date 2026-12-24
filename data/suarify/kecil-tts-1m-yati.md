@@ -2,85 +2,92 @@
 
 ## Resumen
 
-kecil-tts-1m-yati es un modelo de síntesis de voz (text-to-speech) en malayo de Malasia, desarrollado por Suarify. Se trata de una voz femenina sintética llamada Yati, construida sobre el modelo base Suarify/kecil-tts-yati-v0.5.0 y publicada en formato ONNX cuantizado para su uso con transformers.js y en navegador. El modelo resuelve la generación de voz en malayo con un presupuesto de tamaño extremadamente reducido: el archivo de pesos pesa 991.945 bytes (menos de 1 MB).
+kecil-tts-1m-yati (v2) es un modelo de texto a voz (TTS) sintetico de voz femenina para malayo de Malasia, desarrollado por Suarify. El modelo resuelve la sintesis de voz en bahasa melayu en un presupuesto extremadamente reducido: el archivo ONNX cuantizado ocupa 991.945 bytes (menos de 1 MB) y el presupuesto del modelo excluye el frontend compartido y el runtime, lo que permite ejecucion offline en navegador y en dispositivos con recursos muy limitados.
 
-La propuesta es relevante por su enfoque en despliegue local y offline: una vez descargado, el modelo funciona sin conexión, con una red convolucional INT8 compacta que sustituye cuatro bloques acústicos del modelo original de 1,5 MB. El modelo no requiere grabación de referencia, vector de hablante ni profesor en inferencia; la configuración de consonantes fuertes (C = 1,6) está integrada directamente en el grafo de la voz.
+La version v2 sustituye cuatro bloques acusticos por una red convolucional compacta en INT8, con la temporizacion, el tono y el enfasis consonante (ajuste C 1.6) embebidos directamente en el grafo. La inferencia solo requiere IDs de fonemas y un valor de velocidad, y produce una onda mono float32 a 24 kHz. Se distribuye como modelo ONNX listo para transformers.js, con paquete npm y demo en navegador, y se publica bajo licencia CC BY 4.0.
 
-El modelo está orientado a aplicaciones ligeras de TTS en malayo, como demos web, asistentes embebidos y prototipos de bajo consumo, y se distribuye bajo licencia CC BY 4.0.
+Su relevancia actual es practica: demuestra que un TTS en un idioma de menos recursos puede empaquetarse en menos de un megabyte manteniendo una calidad util para avisos, menus y respuestas cortas, con despliegue en cliente sin servidor.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Red neuronal convolucional compacta INT8 (decodificador de voz sobre estados ocultos del modelo base) |
-| Parametros totales | No disponible (presupuesto de modelo de ~1 MB; el tamaño del archivo ONNX cuantizado es de 991.945 bytes) |
-| Parametros activos | No disponible (no es MoE) |
-| Longitud de contexto | No disponible |
-| Tipos de cuantizacion | INT8 (archivo `onnx/model_quantized.onnx`) |
-| Idiomas soportados | Malayo de Malasia (ms) |
+| Arquitectura | Red convolucional compacta INT8 (sustituye cuatro bloques acusticos de la version anterior) |
+| Parametros totales | no disponible (archivo ONNX cuantizado de 991.945 bytes; el presupuesto del modelo excluye frontend y runtime) |
+| Parametros activos | no aplica (no es un modelo MoE) |
+| Longitud de contexto | no aplica (modelo TTS; la entrada es una secuencia de IDs de fonemas con un cero en cada extremo) |
+| Tipos de cuantizacion | INT8 |
+| Idiomas soportados | malayo (bahasa melayu, `ms`) |
 | Licencia | CC BY 4.0 |
-| Formato de pesos | ONNX cuantizado (`onnx/model_quantized.onnx`) |
+| Formato de pesos | ONNX (`onnx/model_quantized.onnx`) |
 
 ## Arquitectura y entrenamiento
 
-El modelo es un decodificador de voz de tipo red convolucional compacta cuantizada a INT8. Según la model card, el decodificador v2 se entrenó sobre estados ocultos del modelo Yati de 1,5 MB correspondiente, y sustituye cuatro bloques acústicos del modelo original. Se conservan el timing, el tono, el generador de forma de onda y el énfasis en consonantes del modelo profesor.
+kecil-tts-1m-yati v2 es un modelo de texto a voz que recibe `input_ids` (int64, forma [1, tokens]) y `speed` (float32, forma [1]), y devuelve una onda de 24 kHz mono en float32. El texto no entra directamente al modelo: requiere el frontend Kecil para malayo, configurado con estres desactivado, `r` preservada, diptongos con glide y `a` final, y la secuencia de IDs debe llevar un cero en cada extremo. La v2 reemplaza cuatro bloques acusticos por una red convolucional compacta cuantizada en INT8, con temporizacion, tono y enfasis consonante (C 1.6) integrados en el grafo.
 
-La inferencia no necesita grabación de referencia, vector de hablante ni modelo profesor. La configuración de consonantes fuertes C (1,6) está incorporada directamente en el grafo de la voz. El presupuesto de modelo excluye el frontend compartido y el runtime. La salida es una forma de onda mono a 24 kHz en float32, y las entradas son `input_ids` (int64, forma [1, tokens]) y `speed` (float32, forma [1]).
+No se especifican en la informacion disponible los datos de entrenamiento (numero de tokens, composicion del corpus, voces fuente) ni si hubo etapas de RLHF o DPO, que no tendrian sentido en un modelo TTS de este tipo. El modelo base es Suarify/kecil-tts-yati-v0.5.0 y la revision anterior de esta ficha (commit f28300d) permanece disponible para reproducibilidad. El presupuesto de tamano anunciado excluye el frontend compartido y el runtime.
 
 ## Capacidades
 
-- Síntesis de voz (text-to-speech) en malayo de Malasia con voz femenina sintética (Yati).
-- Generación de forma de onda mono a 24 kHz en float32.
-- Control de velocidad mediante la entrada `speed`.
-- Funcionamiento offline una vez descargado el modelo.
-- Ejecución en navegador mediante transformers.js y paquete npm `@suarify/kecil-tts-1m`.
-- Integración con el frontend Malay Kecil (estrés desactivado, r preservada, diptongos con glide y a final) y phoneme IDs con un cero en cada extremo.
-- No dispone de tool calling, capacidades de agente, visión, audio de entrada ni modo de razonamiento.
+- Sintesis de voz femenina sintetica en malayo de Malasia con salida a 24 kHz mono float32.
+- Control de velocidad mediante el parametro escalar `speed`.
+- Enfasis consonante fija (ajuste C 1.6) y prosodia de temporizacion y tono embebidas en el grafo.
+- Ejecucion offline una vez descargado el modelo.
+- Inferencia en navegador mediante transformers.js y el paquete npm `@suarify/kecil-tts-1m`.
+- Inferencia en Python mediante el cargador `kecil_tts` con `KecilTTS.from_pretrained`.
+- No soporta tool calling, razonamiento multi-paso, vision, audio de entrada ni modo de pensamiento.
+- No es multilingue: solo malayo (`ms`).
 
 ## Casos de uso
 
-- Demos web de TTS en navegador: el modelo funciona con transformers.js y el paquete npm, por lo que puede integrarse en una página web para generar voz en malayo sin servidor, aprovechando su tamaño inferior a 1 MB.
-- Asistentes de voz embebidos de bajo consumo: al caber en menos de 1 MB, es adecuado para dispositivos con memoria limitada que necesiten anuncios o respuestas habladas en malayo.
-- Atención al cliente automatizada en malayo: puede generar mensajes pregrabados dinámicamente (saludos, avisos de grabación de llamadas) con la voz Yati, como muestran los ejemplos de la model card.
-- Avisos y notificaciones de reparto: frases como "Rider kami tak jumpa rumah puan" pueden sintetizarse en el momento para aplicaciones de logística o mensajería.
-- Prototipado rápido de interfaces de voz: gracias a la licencia CC BY 4.0 y al formato ONNX, permite experimentar con TTS en malayo sin infraestructura GPU.
-- Aplicaciones offline en kioscos o terminales: el modelo funciona sin conexión tras la descarga, lo que facilita su uso en entornos sin red.
-- Generación de contenido de audio sintético para pruebas: útil para crear muestras de voz en malayo en pipelines de test o validación de sistemas de reconocimiento de voz.
+- Avisos de atencion al cliente en malayo: frases cortas predecibles ("Selamat pagi, boleh saya bantu encik hari ini?") sintetizadas en el cliente sin enviar texto a un servidor, lo que reduce coste y latencia.
+- Sistemas de megafonia y anuncios en comercios: generacion de locuciones para colas, ofertas y horarios a partir de plantillas, con la ventaja de un modelo de menos de 1 MB que cabe en el firmware o en un navegador.
+- Integracion en aplicaciones web de accesibilidad: lectura de mensajes de estado y confirmaciones para usuarios hispanohablantes no aplica, pero para hablantes de malayo el modelo se carga desde npm y suena en el navegador sin backend.
+- Aplicaciones moviles y embebidas con almacenamiento restringido: el archivo ONNX de 991.945 bytes permite incluir la voz en el paquete de la aplicacion y funcionar sin conexion.
+- Prototipado rapido de interfaces conversacionales: uso del cargador Python `kecil_tts` para validar guiones y flujos de voz antes de invertir en un TTS de mayor calidad.
+- Contenido educativo y museistico en malayo: locuciones para audioguias y material didactico con la advertencia de declarar que la voz es sintetica segun exige el autor en la model card.
+- Pruebas de regresion de pipelines TTS: la revision anterior (commit f28300d) y la v2 permiten comparar salidas y detectar cambios acusticos en integracion continua.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible.
+No se han publicado resultados de benchmarks en la informacion disponible. La model card no incluye MOS ni otras metricas objetivas; se limita a enlazar muestras de audio generadas.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible; por el tamaño del archivo (991.945 bytes en ONNX INT8), la huella de memoria es mínima y compatible con CPU.
-- GPU recomendadas: no disponible; no se requieren GPU para la inferencia según el enfoque de despliegue descrito.
-- Compatibilidad con GPU de consumo: no disponible; el modelo está pensado para ejecución en CPU y navegador.
-- Opciones de despliegue: transformers.js (navegador), paquete npm `@suarify/kecil-tts-1m`, loader de Python `kecil_tts` (`KecilTTS.from_pretrained`), y ONNX Runtime.
-- Latencia y throughput estimados: no disponible.
+- VRAM estimada: menos de 1 MB para los pesos ONNX; el consumo real dependera del frontend Kecil y del runtime, no cuantificados en la informacion disponible.
+- GPU recomendadas: no se requiere GPU; el modelo esta pensado para ejecucion en CPU.
+- GPU de consumo: cabe en cualquier GPU de consumo, aunque no es necesaria; tambien cabe en navegador via WebAssembly con transformers.js y en dispositivos embebidos.
+- Opciones de despliegue: transformers.js, ONNX Runtime, paquete npm `@suarify/kecil-tts-1m` y cargador Python `kecil_tts`. No se documenta soporte de vLLM, llama.cpp, Ollama ni TGI.
+- Latencia y throughput: no disponible.
 
 ## Comparativa con modelos similares
 
-No disponible: no se han proporcionado datos de modelos comparables en la informacion disponible. Como referencia interna del propio autor, existe el modelo base Suarify/kecil-tts-yati-v0.5.0 (1,5 MB) y las voces originales de 8 MB en el repositorio suarify/kecil-tts-js, pero no se dispone de métricas comparativas publicadas.
+| Modelo | Parametros / tamano | Contexto | Idiomas | Licencia | Estado |
+|---|---|---|---|---|---|
+| kecil-tts-1m-yati (v2) | archivo ONNX de 991.945 bytes, INT8 | no aplica | ms | CC BY 4.0 | disponible |
+| Suarify/kecil-tts-yati-v0.5.0 (base) | no disponible | no aplica | ms | no disponible | disponible |
+| suarify/kecil-tts-js (voces originales) | 8 MB | no aplica | ms | no disponible | disponible |
+| Suarify/kecil-tts-1mb (demo cuatro voces) | no disponible | no aplica | ms | no disponible | disponible |
+
+No se dispone de datos de otros TTS en malayo de la misma categoria en la informacion proporcionada; no se comparan resultados de calidad porque no hay benchmarks publicados.
 
 ## Limitaciones y advertencias
 
-- Es voz sintética en malayo de Malasia; la model card recomienda divulgar que la voz es sintética cuando se utilice.
-- Se recomienda verificar de oído nombres propios, palabras en inglés y cantidades, lo que indica posibles errores en esos casos.
-- El modelo solo soporta malayo de Malasia (ms); no hay soporte multilingüe declarado.
-- El presupuesto de modelo excluye el frontend compartido y el runtime, por lo que el tamaño total de despliegue es mayor que el archivo de pesos.
-- La licencia CC BY 4.0 exige atribución; deben consultarse NOTICE y LICENSE para los términos exactos.
-- No se han publicado benchmarks, por lo que no hay métricas objetivas de calidad.
-- El modelo requiere phoneme IDs con un cero en cada extremo y un frontend específico (Malay Kecil con estrés desactivado, r preservada, diptongos con glide y a final), lo que añade dependencias de preprocesado.
-- La versión anterior del modelo permanece disponible para reproducibilidad, pero la v2 cambia el decodificador y puede requerir refrescar la caché de modelos.
+- Modelo mono-idioma: solo malayo (`ms`); no se debe usar para castellano ni otros idiomas.
+- Voz sintetica: la model card exige declarar que la voz es sintetica al usarla.
+- El autor recomienda verificar de oido nombres propios, palabras en ingles y cantidades; no se garantiza su pronunciacion correcta.
+- La entrada debe pasar por el frontend Kecil con configuracion concreta (estres desactivado, `r` preservada, diptongos con glide, `a` final) y con un cero en cada extremo de la secuencia de IDs; un uso incorrecto del frontend degrada la salida.
+- El presupuesto de tamano del modelo excluye el frontend y el runtime, por lo que el despliegue completo ocupa mas de lo que sugiere el archivo de 991.945 bytes.
+- Licencia CC BY 4.0: permite uso comercial con atribucion; deben cumplirse los terminos de LICENSE y NOTICE del repositorio.
+- No se documentan evaluaciones de sesgo, MOS ni pruebas de estres en produccion; la calidad acustica no esta cuantificada.
 
 ## Enlaces
 
 - Hugging Face: https://huggingface.co/Suarify/kecil-tts-1m-yati
-- Modelo base: https://huggingface.co/Suarify/kecil-tts-yati-v0.5.0
+- Revision anterior: https://huggingface.co/Suarify/kecil-tts-1m-yati/tree/f28300d81314bf5a9c0a8b31dc4e9d01612f99d3
 - Demo en Hugging Face Spaces: https://huggingface.co/spaces/Suarify/kecil-tts-1mb
 - Repositorio GitHub: https://github.com/suarify/kecil-tts-1m-js
 - Paquete npm: https://www.npmjs.com/package/@suarify/kecil-tts-1m
-- Demo GitHub Pages: https://suarify.github.io/kecil-tts-1m-js/
+- Demo en GitHub Pages: https://suarify.github.io/kecil-tts-1m-js/
 - Voces originales de 8 MB: https://github.com/suarify/kecil-tts-js
-- Versión anterior: https://huggingface.co/Suarify/kecil-tts-1m-yati/tree/f28300d81314bf5a9c0a8b31dc4e9d01612f99d3
+- Modelo base: https://huggingface.co/Suarify/kecil-tts-yati-v0.5.0

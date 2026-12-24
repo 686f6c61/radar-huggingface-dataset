@@ -2,89 +2,86 @@
 
 ## Resumen
 
-MARINER swarm checkpoints es una coleccion de 291 checkpoints finales de modelos Llama de 157,5 millones de parametros entrenados sobre 1.200 millones de tokens cada uno, publicados por el autor Calvin-Xu como material reproducible del articulo *MARINER: Measuring and Modeling Repetition Harm for Multi-Epoch Data Mixing*. No es un modelo pensado para uso en produccion, sino un artefacto de investigacion: cada checkpoint corresponde a una ejecucion independiente de preentrenamiento con una mezcla de datos distinta sobre una particion de 39 buckets de los corpus Dolma 3 y Dolmino.
+MARINER swarm checkpoints: Llama 160M/1.2B es una colección de checkpoints finales de un enjambre de 291 ejecuciones de proxy (runs) utilizadas en el artículo *MARINER: Measuring and Modeling Repetition Harm for Multi-Epoch Data Mixing* (arXiv:2612.28402). El repositorio lo publica Calvin-Xu y contiene 281 mezclas de datos distintas —238 diseños muestreados, 4 líneas base y 39 eliminaciones de un solo bucket— más diez repeticiones de la mezcla proporcional con semillas diferentes, sobre una partición de 39 buckets de los pools Dolma 3 y Dolmino.
 
-El conjunto cubre 281 mezclas (238 disenos muestreados, 4 lineas base y 39 eliminaciones de un unico bucket) mas diez repeticiones de la mezcla proporcional con semillas distintas. Los fits del articulo usan 242 disenos muestreados y lineas base; las eliminaciones quedan como ejecuciones held-out. Cada carpeta se identifica por su `run_label` y el fichero `runs.csv` mapea cada carpeta con su `observation_id` en el dataset MARINER, que coincide con el id de ejecucion de W&B, el tipo de diseno y si los fits del articulo lo utilizan.
+Cada ejecución es un modelo Llama de 157,5 millones de parámetros entrenado con 1.200 millones de tokens y guardado en fp32. El problema que resuelve no es la inferencia de propósito general, sino el estudio experimental del daño por repetición (repetition harm) en el mezclado de datos multi-época: el repositorio permite reproducir los ajustes del artículo y auditar las mezclas. Resulta relevante porque expone de forma abierta tanto los pesos como los metadatos de mezcla y evaluación, algo poco habitual en estudios de data mixing.
 
-La relevancia es metodologica: el repositorio permite reproducir y auditar experimentalmente el efecto de la repeticion de datos en el preentrenamiento multi-epoca y el impacto de distintas mezclas sobre el rendimiento final, con 291 puntos de medida reales en lugar de simulaciones. El modelo base es un transformer denso tipo Llama, sin innovaciones arquitectonicas, guardado en fp32.
+El repositorio pesa 183,3 GB en safetensors, lo que refleja la acumulación de 291 checkpoints independientes, no el tamaño de un único modelo.
 
-## Especificaciones tecnicas
+## Especificaciones técnicas
 
-| Parametro | Valor |
+| Parámetro | Valor |
 |---|---|
-| Arquitectura | Transformer denso tipo Llama (familia Llama) |
-| Parametros totales | 157,5 M por checkpoint |
-| Parametros activos | no aplica (modelo denso, no MoE) |
-| Longitud de contexto | no disponible |
-| Tipos de cuantizacion | no disponible (pesos publicados en fp32) |
-| Idiomas soportados | no disponible |
-| Licencia | Apache 2.0 |
-| Formato de pesos | safetensors (libreria transformers) |
+| Arquitectura | Transformer tipo Llama (según model card, "Llama model") |
+| Parámetros totales | 157,5 M por ejecución |
+| Parámetros activos | No aplica (modelo denso, no MoE) |
+| Longitud de contexto | No disponible |
+| Tipos de cuantización | No disponible; los checkpoints se guardan en fp32 |
+| Idiomas soportados | No disponibles |
+| Licencia | Apache-2.0 |
+| Formato de pesos | Safetensors (fp32), librería transformers |
 
 ## Arquitectura y entrenamiento
 
-Cada checkpoint es un Llama denso de 157,5 M de parametros entrenado durante 1.200 millones de tokens, es decir, aproximadamente 7,6 tokens por parametro. El entrenamiento se realizo sobre mezclas variables de una particion en 39 buckets de los pools Dolma 3 y Dolmino, con configuraciones de epochs distintas segun el diseno experimental. Los pesos se guardan en fp32, lo que explica el tamano del repositorio (68,1 GB para los 291 checkpoints, unos 630 MB por checkpoint en fp32).
+Cada run es un modelo de lenguaje causal de arquitectura Llama con 157,5 millones de parámetros, entrenado sobre 1.200 millones de tokens (aproximadamente 7,6 tokens por parámetro). El entrenamiento se organiza como un barrido sistemático de mezclas de datos: 281 combinaciones sobre una partición en 39 buckets de los corpus Dolma 3 y Dolmino, que incluyen 238 diseños muestreados, 4 líneas base y 39 eliminaciones de un solo bucket, más 10 repeticiones de la mezcla proporcional con semillas distintas.
 
-La innovacion no esta en la arquitectura sino en el diseno experimental: 238 mezclas muestreadas, 4 lineas base, 39 eliminaciones de un unico bucket (held-out respecto a los fits del articulo) y 10 repeticiones de la mezcla proporcional con semillas diferentes. Esta estructura permite separar el efecto de la composicion de la mezcla del de la repeticion multi-epoca y ajustar modelos predictivos del "repetition harm". No se documenta en la informacion disponible el uso de RLHF, DPO ni tecnicas de alineacion posteriores al preentrenamiento.
+Los ajustes del artículo se realizan sobre los 242 diseños muestreados y las líneas base; las eliminaciones de bucket quedan como ejecuciones reservadas (held-out). El repositorio mapea cada carpeta `run_XXXXX` mediante `runs.csv` a su `observation_id` en el dataset MARINER, que coincide con el id de la ejecución en Weights & Biases, e incluye el tipo de diseño y si se usa en los ajustes. El dataset asociado contiene los pesos de mezcla, las épocas y los resultados de evaluación de cada ejecución. No se indica en la información disponible si hubo fases de alineamiento como RLHF o DPO, ni detalles de decodificación especulativa o mecanismos de atención lineal.
 
 ## Capacidades
 
-- Generacion de texto autoregresiva basica, limitada por el tamano del modelo (157,5 M de parametros) y por un preentrenamiento de solo 1.200 millones de tokens.
-- Modelado de lenguaje causal para evaluacion de perplexity y metricas de validacion sobre los dominios de Dolma 3 y Dolmino.
-- Reproduccion experimental de mezclas de datos: cada checkpoint permite medir el rendimiento asociado a una configuracion concreta de pesos de mezcla y epochs.
-- Analisis de repeticion multi-epoca: las diez repeticiones con semillas distintas de la mezcla proporcional permiten estimar varianza entre ejecuciones.
-- Evaluacion held-out: los 39 checkpoints de eliminacion de bucket sirven para validar los ajustes del articulo sobre datos no vistos.
-- No se documenta soporte de tool calling, function calling, agentes, razonamiento multi-paso, vision, audio ni modo thinking.
-- Capacidades multilingues: no disponibles en la informacion proporcionada.
+- Generación de texto autorregresiva con un modelo causal de 157,5 M de parámetros.
+- Modelado de lenguaje a escala de proxy para estudios de mezcla de datos y repetición multi-época.
+- Reproducción de experimentos de data mixing: cada checkpoint permite reevaluar una mezcla concreta.
+- Evaluación controlada de efectos de semilla mediante los diez runs repetidos de la mezcla proporcional.
+- Auditoría de eliminaciones de bucket (39 runs held-out) para medir contribuciones marginales de cada porción del corpus.
+- Soporte de tool calling, agentes, visión, audio, modo de razonamiento o multilingüismo: no disponible en la información proporcionada.
 
 ## Casos de uso
 
-- Investigacion sobre mezclas de datos de preentrenamiento: cargar varios `run_label` con `subfolder` en `from_pretrained` y comparar la perdida de validacion entre mezclas para validar modelos predictivos de data mixing.
-- Estudio del "repetition harm": usar las diez repeticiones con semillas distintas de la mezcla proporcional para cuantificar la varianza entre ejecuciones y aislar el efecto de la repeticion multi-epoca.
-- Validacion held-out de ajustes: emplear los 39 checkpoints de eliminacion de bucket como conjunto de test para comprobar la generalizacion de los fits publicados en el articulo.
-- Reproducibilidad de articulos: el mapeo `runs.csv` con `observation_id` y W&B run id permite reconstruir cada experimento y contrastar resultados publicados.
-- Docencia y formacion en preentrenamiento: modelos de 157,5 M de parametros con contexto de entrenamiento conocido y pesos en fp32, utiles para ilustrar el efecto de la composicion del corpus en curvas de aprendizaje.
-- Baseline para experimentos de mezcla a pequena escala: punto de partida barato para comparar nuevas estrategias de muestreo antes de escalar a modelos mayores.
-- Analisis de sensibilidad por dominio: al partir de 39 buckets de Dolma 3 y Dolmino, permite medir que dominios degradan o mejoran el rendimiento cuando se eliminan de la mezcla.
+- Investigación en data mixing: usar los 291 checkpoints para replicar los ajustes del artículo y contrastar modelos de predicción de daño por repetición sobre mezclas multi-época.
+- Diseño de currículos de preentrenamiento a pequeña escala: entrenar o validar políticas de mezcla con runs de 157,5 M de parámetros y 1,2 B de tokens antes de escalar a modelos mayores.
+- Análisis de ablaciones por bucket: las 39 eliminaciones de un solo bucket permiten cuantificar el impacto de retirar una fracción concreta de Dolma 3 o Dolmino.
+- Estudio de varianza por semilla: los diez runs repetidos de la mezcla proporcional sirven para estimar la variabilidad irreducible de las métricas de evaluación.
+- Validación de pipelines de evaluación: dado que todos los runs comparten arquitectura y presupuesto de tokens, son una base homogénea para comparar métricas o scripts de evaluación.
+- Docencia y formación: ejemplo reproducible de barrido experimental completo con pesos, mezclas y resultados públicos bajo licencia Apache-2.0.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible. La model card indica que el dataset MARINER contiene los resultados de evaluacion de cada ejecucion, pero no se incluyen cifras concretas (MMLU, HumanEval, GSM8K u otras) en el material proporcionado.
+No se han publicado resultados de benchmarks en la información disponible. La model card indica que el dataset MARINER contiene los resultados de evaluación de cada ejecución, pero no se incluyen cifras concretas en la información proporcionada.
 
 ## Requisitos de hardware
 
-- VRAM estimada en fp32: aproximadamente 630 MB solo para pesos, mas overhead de activaciones y tokenizer; inferior a 2 GB en la practica para inferencia con lotes pequenos.
-- VRAM estimada en fp16/bf16: unos 315 MB para pesos; cuantizaciones de 8 y 4 bits no estan publicadas pero serian del orden de 160 MB y 80 MB respectivamente.
-- GPU recomendadas: cualquier GPU consumer moderna (RTX 3060, RTX 4060, RTX 4090) es suficiente; tambien cabe en CPU para inferencia puntual.
-- Cabe holgadamente en GPU consumer, incluso en GPUs de portatil con 4-6 GB de VRAM.
-- Opciones de despliegue: transformers (via `AutoModelForCausalLM` con `subfolder`), y previsiblemente llama.cpp u Ollama si se convierte a GGUF, aunque no se documenta en la informacion disponible.
-- Latencia y throughput: no disponibles. Al ser un modelo de 157,5 M de parametros, el throughput esperado es alto en GPU consumer, pero no se aportan medidas.
+- VRAM estimada para inferencia: un checkpoint de 157,5 M de parámetros en fp32 ocupa aproximadamente 0,63 GB de pesos; en fp16 unos 0,32 GB. La carga completa del repositorio (183,3 GB) exige almacenamiento considerable.
+- GPU recomendadas: cualquier GPU con al menos 1-2 GB de VRAM para un run individual en fp32; no se requiere hardware de centro de datos.
+- Cabe en GPU de consumo: sí, en cualquier GPU consumer moderna (por ejemplo, series GTX 10xx en adelante) para un único run.
+- Opciones de despliegue: transformers con `subfolder="run_XXXXX"`; conversión a GGUF para llama.cpp u Ollama no está documentada en la información disponible; vLLM y TGI no se mencionan.
+- Latencia y throughput estimados: no disponibles.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Proposito | Licencia | Disponibilidad |
+| Modelo | Parámetros | Contexto | Propósito | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| MARINER swarm Llama 160M/1.2B | 157,5 M | no disponible | Investigacion de data mixing (291 checkpoints) | Apache 2.0 | Hugging Face (Calvin-Xu) |
-| Llama 3.2 1B | 1,24 B | 128k | Modelo generalista pequeno | Llama 3.2 Community License | Hugging Face (Meta) |
-| SmolLM2-135M | 135 M | 8k (entrenado hasta 2k en algunas variantes) | Modelo generalista pequeno | Apache 2.0 | Hugging Face (HuggingFaceTB) |
-| Pythia-160M | 162 M | 2k | Investigacion de interpretabilidad y escalado | Apache 2.0 | Hugging Face (EleutherAI) |
+| MARINER swarm Llama 160M/1.2B | 157,5 M por run (291 runs) | No disponible | Barrido de mezclas de datos | Apache-2.0 | Hugging Face |
+| Llama 3.2 1B | 1,2 B | 128 K | Modelo de propósito general | Llama 3.2 Community License | Hugging Face |
+| SmolLM2-135M | 135 M | 8 K | Modelo pequeño de propósito general | Apache-2.0 | Hugging Face |
+| Pythia-160M | 160 M | 2 K | Suite de estudio de escalado | Apache-2.0 | Hugging Face |
 
-La comparativa es orientativa: MARINER no compite en capacidad generalista sino en diseno experimental. Frente a Pythia-160M, el conjunto de Calvin-Xu ofrece 291 variantes de mezcla en lugar de una sola trayectoria de entrenamiento, lo que lo hace adecuado para estudiar el efecto de la composicion del corpus, no para tareas de generacion de calidad.
+La comparativa es aproximada: los tres alternativos son modelos de propósito general, mientras que el repositorio MARINER es una colección experimental de 291 runs orientada a investigación sobre mezclas de datos, no un modelo listo para producción. No se dispone de datos de rendimiento comparativos en la información proporcionada.
 
 ## Limitaciones y advertencias
 
-- No es un modelo para produccion: 157,5 M de parametros y 1.200 millones de tokens de entrenamiento implican una capacidad de generacion y conocimiento factual muy limitada.
-- Riesgo alto de alucinacion y de texto incoherente en tareas abiertas; no se ha aplicado alineacion (RLHF/DPO) segun la informacion disponible.
-- No se documentan sesgos conocidos, pero al entrenarse sobre Dolma 3 y Dolmino hereda los sesgos de esos corpus.
-- Idiomas soportados no documentados; el comportamiento multilingue no esta caracterizado.
-- Longitud de contexto no disponible; no se debe asumir una ventana concreta sin consultar la configuracion de cada checkpoint.
-- El repositorio ocupa 68,1 GB por los 291 checkpoints en fp32; descargar el repo completo es costoso, conviene usar `subfolder` para bajar solo las ejecuciones necesarias.
-- La licencia Apache 2.0 permite uso comercial, pero el valor practico del modelo fuera de investigacion es marginal.
-- Los resultados de evaluacion no estan incluidos en la model card; hay que consultar el dataset MARINER para obtener metricas por ejecucion.
+- El modelo está entrenado con solo 1,2 B de tokens y 157,5 M de parámetros: su calidad como asistente de propósito general es muy limitada.
+- Cada carpeta `run_XXXXX` es un checkpoint independiente; es necesario especificar `subfolder` al cargar y no existe un checkpoint "principal" por defecto.
+- El tamaño del repositorio (183,3 GB) puede dificultar la descarga completa; conviene usar descargas parciales por carpeta.
+- No se especifican idiomas soportados ni longitud de contexto en la información disponible.
+- Riesgo de alucinación y sesgos: no evaluados en la información proporcionada; un modelo de este tamaño y presupuesto de entrenamiento presenta habitualmente ambos.
+- Licencia Apache-2.0 permite uso comercial, pero el valor del repositorio es experimental y no se recomienda su despliegue en producción.
+- Los resultados de los ajustes del artículo excluyen las 39 eliminaciones de bucket, que son runs held-out; no deben mezclarse con los 242 diseños muestreados al reproducir cifras.
 
 ## Enlaces
 
-- Modelo en Hugging Face: https://huggingface.co/Calvin-Xu/mariner-swarm-llama-160m-1p2b
-- Dataset MARINER (referenciado en la model card, con mezclas, epochs y resultados de evaluacion): no disponible como URL directa en la informacion proporcionada
-- Articulo *MARINER: Measuring and Modeling Repetition Harm for Multi-Epoch Data Mixing*: no disponible como URL directa en la informacion proporcionada
-- Repositorio de pesos: https://huggingface.co/Calvin-Xu/mariner-swarm-llama-160m-1p2b/tree/main (carpetas por `run_label` y `runs.csv`)
+- Repositorio en Hugging Face: https://huggingface.co/Calvin-Xu/mariner-swarm-llama-160m-1p2b
+- Artículo MARINER: https://arxiv.org/abs/2612.28402
+- Dataset MARINER: no disponible como enlace directo en la información proporcionada (se referencia en la model card)
+- Repositorio de código: no disponible
+- Demo: no disponible

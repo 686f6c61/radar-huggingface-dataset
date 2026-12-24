@@ -2,103 +2,102 @@
 
 ## Resumen
 
-Laya Multilingual zh/ai detector es un modelo de clasificación de tokens (token-classification) especializado en la detección de texto generado por inteligencia artificial en chino e inglés. Lo desarrolla el usuario chengli-thu como un fine-tuning del modelo base convaiinnovations/laya-multilingual, y su propósito es triple: devolver una probabilidad global de que un texto sea artificial, una máscara binaria por token que identifica qué fragmentos concretos son de origen IA, y una estimación de la proporción de contenido artificial dentro del documento.
+Laya Multilingual Chinese/English AI-text detector es un modelo de clasificación de tokens (*token-classification*) desarrollado por chengli-thu y afinado a partir del modelo base `convaiinnovations/laya-multilingual`. Su función es estimar si un texto en chino o en inglés ha sido generado por una IA, devolviendo tres salidas complementarias: una probabilidad global de texto IA con su decisión binaria, una máscara binaria por token con probabilidades individuales y una estimación de la proporción de contenido IA.
 
-El modelo resulta relevante porque aborda un problema cada vez más acuciante en plataformas educativas, editoriales y de moderación de contenido: distinguir texto humano de texto generado por LLM, incluso en documentos mixtos donde conviven párrafos originales y párrafos sintéticos. A diferencia de los detectores puramente a nivel de documento, este modelo ofrece granularidad a nivel de token, lo que permite señalar exactamente qué tramos fueron generados artificialmente.
+El modelo emplea una arquitectura de tres cabezas sobre el codificador Laya Multilingual y cuenta con 309.154.948 parámetros según los metadatos del Hub, con un tamaño de repositorio de 2,5 GB. Está pensado para analizar documentos de hasta 16 ventanas de 2.048 tokens cada una (32.768 tokens en total), gestionando tanto texto puro como texto mixto con segmentos humanos e IA intercalados.
 
-Con 309 millones de parámetros, licencia Apache 2.0 y soporte para ventanas de hasta 16 fragmentos de 2.048 tokens, el modelo se posiciona como una herramienta práctica para pipelines de moderación y auditoría de contenido, aunque con advertencias importantes sobre su rendimiento real fuera del dominio de entrenamiento.
+Su relevancia práctica reside en que cubre un caso de uso creciente (detección de contenido sintético en entornos educativos, editoriales y de moderación) con soporte bilingüe chino-inglés y offsets de caracteres en Unicode y UTF-16 para integración en interfaces de navegador. El modelo se distribuye bajo licencia Apache 2.0 y la versión publicada corresponde al checkpoint de la época 1 de un entrenamiento de tres épocas, seleccionado por recall global de IA.
 
-## Especificaciones tecnicas
+## Especificaciones técnicas
 
-| Parametro | Valor |
+| Parámetro | Valor |
 |---|---|
-| Arquitectura | Transformer encoder (fine-tuning de convaiinnovations/laya-multilingual) con tres cabezas de clasificación |
-| Parametros totales | 309.154.948 |
-| Parametros activos | no disponible (no es MoE) |
-| Longitud de contexto | 16 ventanas de hasta 2.048 tokens cada una (cobertura limitada, con metadatos de cola no procesada) |
-| Tipos de cuantizacion | FP32 (pesos publicados); se exploraron INT8 dinámico y INT4 bloque-128 a nivel local, pero no se publican checkpoints cuantizados |
-| Idiomas soportados | chino (zh) e inglés (en) |
-| Licencia | Apache 2.0 |
-| Formato de pesos | safetensors (Transformers); exportación ONNX FP32 disponible solo en el proyecto local, no en el Hub |
+| Arquitectura | Encodificador transformer de tres cabezas (documento, token y proporción) derivado de `convaiinnovations/laya-multilingual` |
+| Parámetros totales | 309.154.948 |
+| Parámetros activos | no disponible (no es MoE) |
+| Longitud de contexto | 2.048 tokens por ventana, hasta 16 ventanas (32.768 tokens procesados) |
+| Tipos de cuantización | No se han publicado checkpoints cuantizados; se exploraron localmente INT8 dinámico (−26,7 % de tamaño) e INT4 bloque 128 (−86,0 %), sin publicarse |
+| Idiomas soportados | Chino (zh) e inglés (en); la etiqueta de idioma oficial del Hub indica solo zh |
+| Licencia | apache-2.0 |
+| Formato de pesos | safetensors (repositorio de 2,5 GB); exportación ONNX FP32 experimental no incluida |
 
 ## Arquitectura y entrenamiento
 
-El modelo parte del checkpoint convaiinnovations/laya-multilingual (revisión upstream `e4e9ddf21a7b1903b7acffd8814ad4307bf63a67`) y añade tres cabezas de predicción: una para la probabilidad global de texto IA, otra para la clasificación por token (máscara binaria IA/humano) y una tercera para estimar la proporción de contenido artificial. El entrenamiento consistió en tres épocas sobre 999.061 registros etiquetados (341.346.152 tokens supervisados), con 174.083 registros en chino y 824.978 en inglés. Las fuentes de datos incluyen Zhihu (39.624 zh), OpenReview (12.270 en), C-HAT-240K (117.306 zh), GPABench2 (794.493 en) y artículos académicos (35.368, de los cuales 18.215 en inglés y 17.153 en chino). El checkpoint publicado es el de la época 1, seleccionado por validación priorizando recall global de IA, luego accuracy y finalmente menor tasa de falsos positivos sobre texto humano.
+El detector se construye como un modelo de tres cabezas sobre un codificador multiligüe preentrenado. Las tres salidas son: probabilidad global de texto IA (con decisión binaria), probabilidad por token con máscara binaria (valores 1 IA, 0 humano, nulo fuera de ventana) y proporción estimada de contenido IA. El entrenamiento se realizó durante tres épocas y el checkpoint publicado corresponde a la época 1, seleccionado por criterio de recall global de IA, exactitud y menor tasa de falsos positivos sobre texto humano.
 
-Una innovación técnica destacable es el soporte de offsets en caracteres Unicode y offsets paralelos en UTF-16 para interfaces de navegador, lo que facilita la integración en aplicaciones web. También se exportó un grafo ONNX FP32 con dimensiones dinámicas de batch y secuencia (1.237.322.539 bytes) que validó contra PyTorch con tolerancias `atol=1e-4` y `rtol=1e-4`, aunque dicho fichero no se distribuye en el repositorio del Hub. Se exploró cuantización post-entrenamiento (INT8 dinámico redujo el paquete ONNX un 26,7%; INT4 bloque-128 lo redujo un 86,0%), pero el grafo INT4 resultó más lento que FP32 en CPU de escritorio para longitudes de 512, 1.024 y 2.048 tokens, y no se publicó ningún modelo cuantizado.
+Los datos de entrenamiento preparados suman 999.061 registros etiquetados (341.346.152 tokens supervisados), con 174.083 registros en chino y 824.978 en inglés. Por fuente: Zhihu 39.624, OpenReview 12.270, C-HAT-240K 117.306, GPABench2 794.493 y artículos académicos 35.368 (18.215 en inglés y 17.153 en chino). La partición de validación contiene 63.281 registros (16.468 en chino y 46.813 en inglés). Los umbrales guardados son 0,05 para la decisión a nivel de documento y 0,45 para la decisión a nivel de token.
+
+Se exploró también una exportación ONNX FP32 con dimensiones dinámicas de lote y secuencia (1.237.322.539 bytes, SHA-256 `268449612630849213a39bb113cd69c819565473831bbcfd32e862b21d64b206`), validada frente a PyTorch con tolerancias `atol=1e-4` y `rtol=1e-4`, pero el archivo no está incluido en el repositorio del Hub.
 
 ## Capacidades
 
-- Detección de texto generado por IA a nivel de documento: devuelve `probability_ai`, `prediction` y `ai_proportion`.
-- Clasificación por token: genera una máscara binaria (`1` = similar a IA, `0` = similar a humano, `null` = fuera de la ventana analizada) con offsets en caracteres Unicode y UTF-16.
-- Procesamiento de texto mixto: identifica segmentos artificiales dentro de documentos con partes humanas y partes generadas.
-- Soporte bilingüe chino-inglés, tanto en entrada como en el etiquetado de entrenamiento.
-- Manejo de entradas largas mediante ventanas múltiples (hasta 16 ventanas de 2.048 tokens) con metadatos de cobertura para señalar colas no procesadas.
-- Integración como librería Python mediante la clase `ThreeHeadDetector` y script `predict.py` incluido.
-- Exportación ONNX experimental (no publicada) para inferencia local y potencial uso en navegador con ONNX Runtime Web y backend WASM.
-- No soporta tool calling, function calling, agentes ni razonamiento multi-paso: es un modelo discriminativo de clasificación, no generativo.
+- Detección binaria de texto generado por IA a nivel de documento, con una probabilidad global y una decisión.
+- Detección a nivel de token: probabilidad y máscara binaria por token, con offsets de caracteres Unicode y offsets UTF-16 paralelos para interfaces web.
+- Estimación de la proporción de contenido IA en textos mixtos.
+- Soporte bilingüe chino e inglés en la misma inferencia.
+- Procesamiento de entradas largas mediante ventana deslizante de hasta 16 ventanas de 2.048 tokens, con metadatos de cobertura que señalan los tramos no procesados.
+- Integración como biblioteca Python (`ThreeHeadDetector.from_pretrained`) y como script de línea de comandos (`predict.py`).
+- No se han documentado capacidades de tool calling, agentes, razonamiento multi-paso, visión, audio o modo de pensamiento.
 
 ## Casos de uso
 
-- Moderación de contenido en plataformas educativas: detectar si un ensayo o trabajo académico ha sido generado total o parcialmente por IA, usando la probabilidad global y la máscara por token para señalar los párrafos sospechosos.
-- Auditoría editorial de artículos y manuscritos: revisar envíos a revistas o medios comprobando la proporción estimada de contenido artificial y localizando los tramos concretos afectados.
-- Moderación de foros y comunidades chinas (Zhihu, foros técnicos): el modelo está entrenado específicamente con datos de Zhihu, por lo que es adecuado para detectar contenido sintético en plataformas de habla china.
-- Detección de reseñas falsas en comercio electrónico: analizar reseñas en chino o inglés y marcar las generadas automáticamente mediante la máscara por token y la probabilidad de documento.
-- Filtrado previo en pipelines de curación de datos: descartar documentos generados por LLM antes de usarlos en entrenamiento de otros modelos, aprovechando la salida de proporción de IA para aplicar umbrales configurables.
-- Verificación de originalidad en plataformas de publicación: integrar el detector como servicio HTTP que devuelva la máscara por token y los offsets UTF-16, facilitando el resaltado en interfaces web.
-- Investigación sobre detección de texto sintético: usar el modelo como línea base bilingüe y comparar sus umbrales (documento 0,05; token 0,45) en conjuntos de datos independientes.
+- Moderación de contenido en plataformas editoriales: clasificar artículos enviados por usuarios en chino o inglés y marcar automáticamente los que superen un umbral de probabilidad IA antes de revisión humana.
+- Verificación de trabajos académicos: analizar secciones de artículos sometidos a revisión (el entrenamiento incluye OpenReview y artículos académicos) y señalar fragmentos concretos por token como sospechosos de generación automática.
+- Integración en editores web: los offsets UTF-16 devueltos por el modelo permiten resaltar en el DOM los spans marcados como IA dentro de un editor colaborativo o una herramienta de corrección de estilo.
+- Análisis de mezcla humana/IA en redacciones y equipos de contenido: la salida de proporción IA y máscara por token permite auditar si un texto combina secciones humanas y secciones sintéticas.
+- Forense de texto en comunicación pública o análisis de procedencia: los campos `probability_ai`, `ai_mask` y `token_offsets` permiten montar flujos de auditoría sobre corpus históricos en chino y en inglés.
+- Detección de contenido generado en foros de larga conversación (el dataset se apoya en Zhihu): clasificar respuestas largas recorriendo hasta 16 ventanas de 2.048 tokens con cobertura verificable.
+- Análisis de texto de longitud media en pipelines de CI de contenido o QA editorial: invocar `predict.py` en un step de integración continua para bloquear publicaciones que superen un umbral definido por el equipo.
 
 ## Benchmarks y rendimiento
 
-Los resultados publicados provienen del split congelado Zhihu split 0 (19.797 ejemplos: 9.997 documentos de texto puro y 9.800 documentos mixtos A/B). El autor advierte explícitamente que **no es un test ciego**: se usó en el desarrollo previo y en la selección de checkpoints, por lo que son reevaluaciones de histórico de desarrollo y no garantías de generalización.
+Los datos siguientes provienen de re-evaluaciones de desarrollo sobre la partición congelada Zhihu split 0 (19.797 ejemplos: 9.997 documentos de texto puro y 9.800 documentos mixtos A/B). El autor advierte explícitamente de que **no es un test ciego**: se empleó en desarrollos previos y en la selección del checkpoint, por lo que los valores no son garantías de generalización ni scores comparables a benchmarks públicos.
 
 | Medida | Resultado |
-|---|---:|
-| Recall de IA en documentos puros (umbral guardado 0,05) | 99,74% |
-| Tasa de falsos positivos sobre humano en documentos puros (umbral 0,05) | 8,08% |
-| Macro-F1 de documento en documentos puros (umbral 0,05) | 0,9582 |
-| Recall de IA / falsos positivos sobre humano (umbral común 0,5) | 99,38% / 2,70% |
-| Macro-F1 de token en documentos puros / mixtos | 0,9677 / 0,8358 |
-| Macro-F1 de segmento fuente en documentos mixtos | 0,6732 |
-| IoU de token IA en documentos mixtos / F1 de frontera (±1 token) | 0,8271 / 0,1107 |
+|---|---|
+| Recall IA en documento puro, umbral guardado 0,05 | 99,74 % |
+| Tasa de falsos positivos en documento humano, umbral 0,05 | 8,08 % |
+| Macro-F1 en documento puro, umbral 0,05 | 0,9582 |
+| Recall IA / FPR humano con umbral común 0,5 | 99,38 % / 2,70 % |
+| Macro-F1 por token, puro / mixto | 0,9677 / 0,8358 |
+| Macro-F1 por segmento fuente en mixto | 0,6732 |
+| IoU de tokens IA en mixto / F1 de frontera (±1 token) | 0,8271 / 0,1107 |
 
-No se han publicado resultados de benchmarks estándar (MMLU, HumanEval, GSM8K) porque el modelo no es generativo. Las métricas completas, predicciones por ejemplo y comparaciones de cobertura común están en `local_data/011-08-evaluation-laya-final/` del proyecto de entrenamiento, no incluidas en el repositorio del Hub.
+No se han publicado resultados en benchmarks públicos estándar como MMLU, HumanEval o GSM8K, ni comparaciones directas con otros detectores en la información disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia en FP32: aproximadamente 1,24 GB solo para pesos (309 M de parámetros × 4 bytes), más memoria de activaciones según longitud de secuencia; con batch pequeño cabe holgadamente en GPUs de 8 GB.
-- GPU recomendadas: cualquier GPU con al menos 8 GB de VRAM (RTX 3060, RTX 4060, RTX 4090, A100, H100). Para secuencias de 2.048 tokens y batches grandes conviene 16 GB o más.
-- Cabe en GPU de consumo: sí, en RTX 3060/4060/4070/4090 y equivalentes; también puede ejecutarse en CPU para volúmenes moderados.
-- Opciones de despliegue: Transformers con PyTorch (ruta soportada y empaquetada), script `predict.py` incluido, y ONNX Runtime (grafo FP32 experimental no publicado en el Hub). No se documenta soporte para vLLM, llama.cpp, Ollama ni TGI, ya que no es un modelo generativo.
-- Latencia y throughput: no disponibles de forma publicada. El autor midió forwards en CPU de escritorio para longitudes de 512, 1.024 y 2.048 tokens al comparar INT4 frente a FP32, pero no se publican cifras concretas. El rendimiento en navegador (WASM) no se ha medido.
+- En FP32 y con 309 millones de parámetros, la huella en pesos ronda 1,2 GB; para inferencia en una sola secuencia de 2.048 tokens hay que añadir activaciones y memoria del tokenizador. Se han ejecutado comprobaciones en CPU con ONNX Runtime 1.20.1 sobre secuencias de hasta 2.048 tokens.
+- Cabe en GPU de consumo como RTX 4090 (24 GB) con margen amplio en FP32 y FP16; en tarjetas de 8-12 GB (RTX 3060, RTX 4070) la ejecución es viable en FP32 para lotes pequeños y puede serlo para mayores con FP16 (no se han publicado medidas).
+- En GPU de centro de datos (A100, H100) el modelo no representa carga alguna; el uso es razonable en CPU o en GPU de entrada.
+- El ejemplo del repositorio está pensado para ejecutarse en CPU (`python predict.py --file example.txt --device cpu`), por lo que un despliegue en CPU es una opción práctica para volúmenes moderados.
+- En cuanto a cuantización, el autor probó localmente INT8 dinámico (−26,7 % de tamaño) e INT4 bloque 128 (−86,0 %), pero no se publicaron checkpoints cuantizados; en el experimento en CPU el grafo INT4 fue más lento que FP32 para longitudes 512, 1.024 y 2.048.
+- Frameworks de despliegue compatibles: la librería `transformers` y el `predict.py` empaquetado; exportación ONNX (probada para ONNX Runtime CPU y ONNX Runtime Web/WASM en un demo local no verificado en navegador). No se documenta compatibilidad con vLLM, TGI, llama.cpp u Ollama.
+- Latencia y throughput no están medidos ni publicados en el repositorio.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parámetros | Contexto | Idiomas | Licencia | Enfoque |
-|---|---|---|---|---|---|
-| laya-multilingual-zh-ai-detector | 309 M | 16 × 2.048 tokens | zh, en | Apache 2.0 | Detección IA por documento y token |
-| Modelos de detección de IA tipo GPTZero / OpenAI classifier | no disponible | no disponible | multilingüe | propietaria | Detección IA a nivel de documento |
-| Detectores basados en RoBERTa fine-tuneados | ~125 M | 512 tokens | según fine-tuning | variable | Detección IA binaria de documento |
-
-No se dispone de datos públicos comparables de benchmarks entre estos modelos en la información proporcionada. La principal diferencia de este modelo frente a alternativas propietarias es su granularidad por token y su licencia Apache 2.0, que permite uso comercial y modificación.
+No se han incluido en la información disponible resultados comparativos con otros detectores de texto IA. Los únicos antecedentes relacionados citados son el modelo base `convaiinnovations/laya-multilingual` (codificador de partida) y datasets de detección usados en el entrenamiento (C-HAT-240K y GPABench2). No se dispone de tablas de parámetros, contexto o rendimiento frente a alternativas públicas como roberta-base-openai-detector, detrás de librerías de detección comerciales o clasificadores específicos para chino, por lo que la comparativa cuantitativa se declara no disponible.
 
 ## Limitaciones y advertencias
 
-- El split de evaluación no es ciego: se usó en el desarrollo y la selección de checkpoints, por lo que las métricas publicadas no garantizan generalización.
-- La tasa de falsos positivos sobre texto humano es material: 8,08% con el umbral guardado de 0,05, lo que puede penalizar a autores humanos en producción.
-- El modelo no se ha evaluado de forma independiente en texto naturalmente mixto ni en otros dominios distintos de los de entrenamiento.
-- El rendimiento en documentos mixtos es notablemente inferior: macro-F1 de segmento fuente de 0,6732 y F1 de frontera de solo 0,1107, lo que limita la precisión al delimitar exactamente dónde empieza y acaba el texto IA.
-- Sesgos potenciales derivados de las fuentes de entrenamiento: sobrerrepresentación de Zhihu y GPABench2, lo que puede afectar a otros estilos o registros.
-- Riesgo de alucinación no aplica (modelo discriminativo), pero sí de clasificaciones erróneas con alta confianza; la salida es una estimación del modelo, no una prueba de autoría.
-- Cobertura limitada: entradas largas se truncan a 16 ventanas de 2.048 tokens; la cola no procesada se señala en metadatos pero no se analiza.
-- Solo soporta chino e inglés; otros idiomas no están cubiertos.
-- La licencia Apache 2.0 permite uso comercial, pero el autor no redistribuye los datos de entrenamiento y no ofrece garantías sobre el rendimiento en producción.
-- Los artefactos ONNX, el demo de navegador y los modelos cuantizados no están publicados en el Hub, por lo que no son directamente utilizables desde el repositorio.
-- Requiere Python 3.10–3.12 y dependencias incluidas en `requirements.txt`; la entrada en blanco lanza `ValueError`.
+- La evaluación publicada se hizo sobre la partición Zhihu split 0, que participó en desarrollos previos y en la selección del checkpoint; los valores son historia de desarrollo, no garantías de generalización.
+- El modelo no ha sido evaluado de forma independiente en texto naturalmente mixto ni en otros dominios distintos de los del entrenamiento (Zhihu, OpenReview, C-HAT-240K, GPABench2, artículos).
+- En el umbral guardado de 0,05 la tasa de falsos positivos sobre texto humano es material (8,08 % en split 0); el autor recomienda calibrar umbrales y costes de error sobre un conjunto independiente y representativo antes de usar en producción.
+- La detección por segmento fuente en documentos mixtos tiene un macro-F1 de 0,6732, y la localización de fronteras por token es baja (F1 ±1 token de 0,1107): no conviene usar la máscara por token como prueba fina de autoría.
+- La salida es una estimación, no una prueba de autoría; el propio autor lo señala explícitamente.
+- El idioma oficial declarado en el Hub es solo chino (zh), aunque la model card lo presenta como detector chino/inglés; puede haber comportamiento menos fiable en inglés de otras variantes o mezclas con terceros idiomas.
+- El límite de 16 ventanas de 2.048 tokens implica que entradas muy largas quedan parcialmente analizadas; los tokens fuera de cobertura devuelven `null` en la máscara y hay que consultar los metadatos de cobertura.
+- La entrada vacía produce `ValueError`.
+- Los datos de entrenamiento no se redistribuyen en el repositorio.
+- Las rutas de ONNX y del demo en navegador son experimentales y no se publican en este Hub: el único camino soportado es el paquete Python.
+- La licencia Apache 2.0 permite uso comercial sin restricción significativa, pero no existe aval de indemnización; conviene revisar los términos antes de integrarlo en productos sujetos a escrutinio regulatorio.
+- Los sesgos por fuente (predominancia de Zhihu y GPABench2 en el conjunto de entrenamiento) pueden trasladarse a los resultados en dominios distintos.
 
 ## Enlaces
 
-- Modelo en Hugging Face: https://huggingface.co/chengli-thu/laya-multilingual-zh-ai-detector
+- Repositorio en Hugging Face: https://huggingface.co/chengli-thu/laya-multilingual-zh-ai-detector
 - Modelo base: https://huggingface.co/convaiinnovations/laya-multilingual
-- Revisión fijada recomendada: `b465c1b1c349919a2030eaa34aede1746c31981b`
+- Revisión fijada citada en la model card: `b465c1b1c349919a2030eaa34aede1746c31981b`
 - Revisión upstream del modelo base: `e4e9ddf21a7b1903b7acffd8814ad4307bf63a67`
+- Otros papers, blogs, repos y demos: no disponibles en la información proporcionada.

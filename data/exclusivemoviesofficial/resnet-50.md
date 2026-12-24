@@ -1,80 +1,86 @@
 # ExclusiveMoviesOfficial/resnet-50
 
 ## Resumen
-ResNet-50 v1.5 es una red neuronal convolucional (CNN) de 25,6 millones de parámetros, publicada originalmente por Kaiming He et al. (Microsoft Research) en el artículo "Deep Residual Learning for Image Recognition" (2015) y distribuida en Hugging Face por el equipo de Microsoft. Está preentrenada sobre ImageNet-1k a resolución 224x224 y su pipeline es `image-classification` sobre 1.000 clases.
 
-Este repositorio concreto (`ExclusiveMoviesOfficial/resnet-50`) es una copia byte a byte de `microsoft/resnet-50` (revisión `34c2154c194f829b11125337b98c8f5f9965ff19`) republicada por EXCLUSIVE MOVIES LTD. Según la model card, no se ha entrenado, ajustado, evaluado ni modificado nada: los ficheros de pesos y auxiliares son idénticos por sha256 y por LFS object id. La licencia declarada es Apache-2.0, heredada del publicador original.
+ResNet-50 v1.5 es una red neuronal convolucional (CNN) de 25.610.152 parámetros, preentrenada en ImageNet-1k a resolución 224x224, introducida por He et al. en el artículo "Deep Residual Learning for Image Recognition" (2015/2016). El artefacto aquí documentado es una réplica sin modificaciones de los pesos de `microsoft/resnet-50` en la revisión `34c2154c194f829b11125337b98c8f5f9965ff19`, republicada por EXCLUSIVE MOVIES LTD. (ID `ExclusiveMoviesOfficial/resnet-50`), sin entrenamiento, fine-tuning ni evaluación propios.
 
-Su relevancia actual es la de un backbone clásico de visión por computador: sirve como extractor de características, línea base de comparación y punto de partida para fine-tuning en tareas de clasificación de imágenes, con soporte en PyTorch, TensorFlow y JAX.
+La relevancia de esta ficha es acotada: el modelo no añade innovación técnica sobre el original, pero sirve como referencia de una arquitectura clásica de clasificación de imágenes de 1.000 clases con licencia Apache-2.0, pesos en safetensors/PyTorch/TF/JAX y consumo hardware moderado (repo de 0,4 GB). Su valor práctico reside en su uso como extractor de características visuales y base para fine-tuning, no como modelo generativo.
 
-## Especificaciones tecnicas
+La model card advierte de que la procedencia del backbone no está registrada y que el artefacto no ha sido verificado con una prueba de descarga y carga. La licencia pertenece al publicador original, no a esta copia.
 
-| Parametro | Valor |
+## Especificaciones técnicas
+
+| Parámetro | Valor |
 |---|---|
-| Arquitectura | CNN residual (ResNet-50 v1.5), bloques bottleneck con skip connections |
-| Parametros totales | 25.610.152 |
-| Parametros activos | no aplica (no es MoE) |
-| Longitud de contexto | no aplica (modelo de visión; entrada de imagen 224x224) |
-| Tipos de cuantizacion | no disponible (no se documentan en la información proporcionada) |
-| Idiomas soportados | no disponible (no es un modelo de lenguaje) |
+| Arquitectura | Red neuronal convolucional (CNN) residual, ResNet-50 v1.5, con bloques bottleneck y conexiones residuales (skip connections) |
+| Parámetros totales | 25.610.152 |
+| Parámetros activos | No aplica (modelo denso, no MoE) |
+| Longitud de contexto | No disponible (modelo de visión; entrada de imagen 224x224 píxeles, sin ventana de tokens de texto) |
+| Tipos de cuantización | No disponible en la información proporcionada (pesos safetensors en precisión completa/estándar) |
+| Idiomas soportados | No disponible (clasificación de imágenes de ImageNet-1k, sin texto) |
 | Licencia | Apache-2.0 |
-| Formato de pesos | safetensors (repo de 0,4 GB; tags PyTorch, TF y JAX) |
+| Formato de pesos | safetensors, PyTorch, TensorFlow, JAX |
 
 ## Arquitectura y entrenamiento
-ResNet-50 es una CNN de 50 capas con conexiones residuales (skip connections) que permiten entrenar redes profundas sin degradación del gradiente. La variante v1.5 mueve el stride = 2 de la primera convolución 1x1 al bloque 3x3 en los bloques bottleneck que hacen downsampling; según NVIDIA, esto mejora el top-1 en torno a un 0,5 % respecto a v1 a costa de una ligera pérdida de rendimiento (~5 % imgs/sec).
 
-El modelo está preentrenado sobre ImageNet-1k a 224x224. La información disponible no detalla el número de tokens/epochs, la composición del dataset ni si hubo etapas de RLHF o DPO (no aplica a un modelo de clasificación). No se documentan innovaciones adicionales como decodificación especulativa o attention linear, por no tratarse de un transformer.
+ResNet-50 es una CNN de 50 capas con bloques residuales tipo bottleneck (convoluciones 1x1, 3x3 y 1x1) y conexiones skip que permiten entrenar redes más profundas mitigando el problema de degradación. La variante v1.5 se diferencia de la v1 en que, en los bloques bottleneck con downsampling, aplica stride = 2 en la convolución 3x3 en lugar de en la primera 1x1. Según NVIDIA, esto mejora la precisión top-1 aproximadamente un 0,5 % a costa de una ligera pérdida de rendimiento (~5 % imágenes/seg). El modelo original fue desarrollado por He, Zhang, Ren y Sun y entrenado sobre ImageNet-1k a 224x224.
+
+La model card de esta copia indica explícitamente que no se realizó entrenamiento, fine-tuning, evaluación ni modificación por parte de EXCLUSIVE MOVIES LTD., y que los archivos (excepto la tarjeta) son idénticos byte a byte a los del repositorio fuente. No se documenta información sobre composición del dataset de entrenamiento, proceso de RLHF/DPO (no aplicable a un modelo de visión de esta arquitectura) ni innovaciones técnicas propias.
 
 ## Capacidades
+
 - Clasificación de imágenes en 1.000 clases de ImageNet-1k.
-- Extracción de características visuales como backbone para tareas downstream (detección, segmentación, fine-tuning).
-- Inferencia en tres frameworks: PyTorch, TensorFlow y JAX (tags del repositorio).
-- Uso con `AutoImageProcessor` y `ResNetForImageClassification` de la librería `transformers`.
-- No soporta tool calling, function calling, agentes, razonamiento multi-paso ni capacidades multilingües (no es un modelo de lenguaje).
-- No dispone de modo thinking, visión generativa, audio ni otras capacidades multimodales más allá de la clasificación de imagen.
+- Extracción de características visuales (embeddings) mediante las activaciones intermedias de la red, útil para transfer learning.
+- Base para fine-tuning en tareas de visión concretas (clasificación de dominio, detección de patologías visuales, etc.).
+- Soporte de inferencia en PyTorch, TensorFlow y JAX, con pesos en safetensors.
+- No dispone de generación de texto, razonamiento, código, matemáticas, tool calling, agentes ni capacidades multilingües.
+- No dispone de modo "thinking", visión generativa ni procesamiento de audio (la capa de pensamiento no existe en este modelo).
 
 ## Casos de uso
-- Clasificación de imágenes en producción: el modelo predice una de las 1.000 clases de ImageNet sobre imágenes de 224x224; es adecuado como clasificador genérico o como punto de partida antes de fine-tuning en un dominio concreto.
-- Extracción de embeddings visuales: usar la salida de la penúltima capa como vector de características para búsqueda por similitud, clustering o sistemas de recomendación visual.
-- Backbone para fine-tuning: sustituir la cabeza de clasificación por una capa adaptada a un dataset propio (por ejemplo, control de calidad industrial o clasificación médica) y reentrenar con menos datos gracias al preentrenamiento en ImageNet.
-- Filtrado y moderación de contenido: clasificación automática de imágenes en pipelines de subida para detectar categorías no permitidas, combinada con umbrales de confianza.
-- Etiquetado automático de catálogos: generación de etiquetas preliminares para grandes volúmenes de imágenes (e-commerce, archivos fotográficos) que luego se revisan manualmente.
-- Línea base de evaluación: comparar el rendimiento de modelos más recientes (ViT, ConvNeXt) frente a un backbone clásico bien conocido y ampliamente soportado.
-- Prototipado rápido en investigación: al estar disponible en PyTorch, TF y JAX y ser un modelo pequeño (0,4 GB), permite experimentar en entornos con recursos limitados.
+
+- Filtrado y moderación de imágenes en plataformas: clasificar imágenes subidas por usuarios en las 1.000 categorías de ImageNet para detectar contenido no deseado; el modelo es ligero y ejecutable en CPU/GPU consumer con latencia baja.
+- Extracción de features para búsqueda visual: usar los embeddings de la penúltima capa como vector de características para indexar imágenes y construir un motor de búsqueda por similitud visual.
+- Fine-tuning para clasificación de dominio: adaptar la red a tareas como clasificación de plantas, defectos industriales o radiology, partiendo de pesos preentrenados en ImageNet-1k para reducir coste de entrenamiento.
+- Preprocesado en pipelines de CI/CD de visión: clasificar rápidamente lotes de imágenes en un pipeline automatizado (p. ej. validar que las imágenes de test corresponden a la categoría esperada) antes de entrenar modelos mayores.
+- Clasificación en dispositivos con recursos limitados: 25,6 M de parámetros y 0,4 GB de repo permiten desplegar en Raspberry Pi/jetson o CPU, útil para cámaras de vigilancia con clasificación básica de escenas.
+- Prototipado rápido de modelos de visión: servir de baseline reproducible y de licencia permisiva (Apache-2.0) para experimentos de investigación y comparaciones de arquitectura.
 
 ## Benchmarks y rendimiento
-No se han publicado resultados de benchmarks en la informacion disponible. La model card no incluye métricas numéricas (top-1/top-5) para este repositorio; únicamente menciona la mejora de ~0,5 % top-1 de v1.5 frente a v1 según NVIDIA, sin cifras absolutas.
+
+No se han publicado resultados de benchmarks en la información disponible. La model card solo cita la mejora aproximada de ~0,5 % en top-1 de la variante v1.5 frente a v1 y una pérdida de ~5 % imgs/sec según NVIDIA, pero no aporta cifras absolutas (top-1/top-5) ni resultados de MMLU, HumanEval, GSM8K u otros (no aplicables a un modelo de clasificación de imágenes).
 
 ## Requisitos de hardware
-- VRAM estimada para inferencia: el modelo tiene 25,6 M de parámetros (~100 MB en fp32); en la práctica cabe holgadamente en cualquier GPU consumer, con un consumo de VRAM típico de 1-2 GB incluyendo buffers de activación para lotes pequeños.
-- GPU recomendadas: cualquier GPU moderna; funciona en RTX 4090, RTX 3090, A100, H100 y también en GPUs de gama baja o incluso CPU para inferencia puntual.
-- Cabe en consumer GPU: sí, en prácticamente cualquier GPU consumer con al menos 2 GB de VRAM.
-- Opciones de despliegue: `transformers` (PyTorch/TF/JAX), exportación a ONNX, TensorRT y TorchScript; no se documentan integraciones específicas con vLLM, llama.cpp, Ollama o TGI (no aplican a un modelo de visión de este tipo).
-- Latencia y throughput estimados: no disponible en la información proporcionada.
+
+- VRAM estimada: ~0,1 GB en precisión de 32 bits para una sola imagen (25,6 M parámetros × 4 bytes ≈ 102 MB de pesos); la activación con batch moderado añade VRAM adicional. El repo completo pesa 0,4 GB.
+- GPU recomendadas: cualquier GPU con ≥1 GB de VRAM para inferencia de una imagen; NVIDIA RTX 4090, A100 o H100 sobredimensionadas para esta tarea, útiles solo para lotes grandes o fine-tuning.
+- Cabe en GPU consumer: sí, en cualquier GPU consumer moderna (incluso integradas) y en CPU, gracias a su tamaño reducido.
+- Opciones de despliegue: PyTorch con `transformers` (`ResNetForImageClassification`), TensorFlow/Keras, JAX, y exportación a ONNX para servidores; también ejecutable con TorchScript. No se documenta soporte GGUF/llama.cpp (orientado a LLM).
+- Latencia y throughput estimados: no disponible en la información proporcionada; la pérdida relativa de ~5 % imgs/sec (v1.5 vs v1) es la única referencia.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parámetros | Contexto/entrada | Licencia | Disponibilidad |
-|---|---|---|---|---|
-| ResNet-50 v1.5 (este repo) | 25,6 M | imagen 224x224 | Apache-2.0 | Hugging Face (copia de microsoft/resnet-50) |
-| ResNet-101 | ~44,5 M | imagen 224x224 | Apache-2.0 (según repo original) | Hugging Face (microsoft/resnet-101) |
-| ResNet-18 | ~11,7 M | imagen 224x224 | Apache-2.0 (según repo original) | Hugging Face (microsoft/resnet-18) |
-| ViT-Base/16 | ~86 M | imagen 224x224 (parches 16x16) | Apache-2.0 (según repo original) | Hugging Face (google/vit-base-patch16-224) |
-
-Nota: los datos de parámetros de los modelos comparables son aproximados y no se han verificado en la información proporcionada; el rendimiento comparativo no está disponible.
+| Modelo | Parámetros | Contexto/entrada | Rendimiento relativo | Licencia | Disponibilidad |
+|---|---|---|---|---|---|
+| ExclusiveMoviesOfficial/resnet-50 | 25.610.152 | Imagen 224x224 | ~0,5 % top-1 mejor que ResNet-50 v1 según NVIDIA | Apache-2.0 | HF Hub (135 descargas, 0 likes) |
+| microsoft/resnet-50 (fuente original) | 25.610.152 | Imagen 224x224 | Idéntico (copia byte a byte) | Apache-2.0 | HF Hub (referencia canónica) |
+| ResNet-50 v1 (variante original) | 25.610.152 | Imagen 224x224 | ~0,5 % top-1 inferior a v1.5, ~5 % más rápido | Apache-2.0 (según repo) | Múltiples fuentes (NVIDIA NGC, torchvision) |
+| Otras arquitecturas de clasificación (p. ej. ViT, EfficientNet) | No disponible en la información | Entrada variable | No disponible | Variable (no documentada aquí) | No documentado en esta búsqueda |
 
 ## Limitaciones y advertencias
-- Este repositorio es una copia no modificada de `microsoft/resnet-50`; no añade mejoras ni garantías sobre el modelo original.
-- Sesgos conocidos: al estar entrenado en ImageNet-1k, hereda los sesgos de ese dataset (desequilibrio de clases, sesgos culturales y de representación); no se documentan análisis específicos.
-- Riesgo de alucinación: no aplica en el sentido de generación de texto, pero sí existe riesgo de clasificaciones erróneas con alta confianza en imágenes fuera de dominio.
-- Limitaciones de contexto o idioma: no aplica; es un modelo de visión con entrada fija de 224x224 y 1.000 clases predefinidas.
-- Restricciones de licencia: Apache-2.0 permite uso comercial, modificación y redistribución con atribución y aviso de licencia; el repositorio incluye `LICENSE-APACHE-2.0.txt`.
-- Caveat para producción: al ser una copia de terceros, conviene verificar la integridad frente al repositorio original (`microsoft/resnet-50`) antes de desplegar; la model card indica que los ficheros son idénticos por sha256 y LFS object id a fecha 2026-12-15.
-- El modelo solo clasifica en las 1.000 clases de ImageNet; para cualquier otra taxonomía es necesario fine-tuning.
+
+- Sesgos conocidos: no documentados en la información disponible; al estar preentrenado en ImageNet-1k, hereda sus sesgos de muestreo y etiquetado.
+- Riesgo de alucinación: no aplica en sentido generativo, pero puede producir clasificaciones erróneas en imágenes fuera de las 1.000 clases de ImageNet-1k (toda imagen se asignará forzosamente a una de las 1.000 clases).
+- Limitaciones de contexto o idioma: no maneja texto ni idiomas; solo clasificación visual cerrada de 1.000 categorías.
+- Restricción de licencia: Apache-2.0 permite uso comercial, pero la licencia pertenece al publicador original; esta copia no es un respaldo oficial de Microsoft.
+- Procedencia del backbone no registrada y artefacto no verificado con prueba de carga según la propia model card.
+- La actualización reciente (2026-12-23) y el escaso interés (0 likes, 135 descargas) sugieren que debe preferirse la fuente canónica `microsoft/resnet-50` en producción.
+- No hay garantía de soporte a largo plazo por parte del repositorio espejo.
 
 ## Enlaces
+
 - Repositorio en Hugging Face: https://huggingface.co/ExclusiveMoviesOfficial/resnet-50
-- Repositorio original: https://huggingface.co/microsoft/resnet-50
-- Paper: https://arxiv.org/abs/1512.03385
-- Documentación de ResNet en transformers: https://huggingface.co/docs/transformers/main/en/model_doc/resnet
-- Referencia NVIDIA ResNet-50 v1.5: https://catalog.ngc.nvidia.com/orgs/nvidia/resources/resnet_50_v1_5_for_pytorch
+- Repositorio fuente (Microsoft): https://huggingface.co/microsoft/resnet-50
+- Artículo original (arXiv:1512.03385): https://arxiv.org/abs/1512.03385
+- Documentación de ResNet en Transformers: https://huggingface.co/docs/transformers/main/en/model_doc/resnet
+- Referencia de NVIDIA sobre ResNet-50 v1.5: https://catalog.ngc.nvidia.com/orgs/nvidia/resources/resnet_50_v1_5_for_pytorch
+- Imagen de arquitectura citada en la model card: https://huggingface.co/datasets/huggingface/documentation-images/resolve/main/resnet_architecture.png

@@ -5,7 +5,7 @@
   "author": "GhostA1",
   "url": "https://huggingface.co/GhostA1/Elf-1-1.7B",
   "created_at": "2026-12-18T20:26:33.000Z",
-  "updated_at": "2026-12-18T23:54:14.000Z",
+  "updated_at": "2026-12-23T19:32:10.000Z",
   "license": "lfm1.0",
   "license_family": "unknown",
   "pipeline_tag": "text-generation",
@@ -44,7 +44,7 @@
   "trending_score": 0,
   "parameters": 1728801536,
   "parameters_human": "1.73B",
-  "storage_bytes": 3481007746,
+  "storage_bytes": 3482442602,
   "storage_human": "3.5 GB",
   "context_length": null,
   "base_model": "LiquidAI/LFM3-1.7B",
@@ -64,7 +64,7 @@
       "task": "Mobile Wallet Tool Calling (Ghost AI Production Tool Suite, n=971)",
       "dataset": "Ghost AI Production Tool Suite (Active Non-Agent, 30 Categories)",
       "metric": "End-to-End Accuracy (iPhone 16 Pro, Q4_K_M)",
-      "value": 82.9
+      "value": 82.8
     },
     {
       "task": "Mobile Wallet Tool Calling (Ghost AI Production Tool Suite, n=971)",

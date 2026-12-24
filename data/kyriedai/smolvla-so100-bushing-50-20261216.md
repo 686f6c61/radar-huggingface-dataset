@@ -2,86 +2,97 @@
 
 ## Resumen
 
-SmolVLA fine-tuned para la tarea de agarre de un casquillo de goma (bushing) con el brazo robotico SO-100. Lo desarrolla el usuario KyrieDai y se publica bajo el identificador `KyrieDai/smolvla-so100-bushing-50-20261216`. Se trata de una politica de imitacion (imitation learning) derivada de `lerobot/smolvla_base`, entrenada sobre 50 demostraciones del dataset `KyrieDai/so100_bushing_50`.
+KyrieDai/smolvla-so100-bushing-50-20261216 es un ajuste fino (fine-tuning) de SmolVLA, el modelo de vision-lenguaje-accion (VLA) ligero de LeRobot, especializado en una unica tarea robotica: agarrar un casquillo de goma cilindrico con dos rebordes circulares usando un brazo SO-100. El autor es KyrieDai y el modelo se publica en la libreria LeRobot con el pipeline `robotics`, entrenado mediante aprendizaje por imitacion sobre 50 demostraciones del dataset `KyrieDai/so100_bushing_50`.
 
-El modelo resuelve una tarea concreta de manipulacion robotica: agarrar una pieza cilindrica de goma con dos rebordes circulares elevados, siguiendo la instruccion en lenguaje natural "Grab the cylindrical rubber part with two raised circular rims". No es un modelo de lenguaje general, sino una politica visuomotora que consume observaciones de dos camaras (`observation.images.top` y `observation.images.wrist`) y el estado del robot (6 dimensiones) para producir acciones de 6 dimensiones.
+El repositorio no contiene un unico modelo final, sino diez checkpoints intermedios guardados cada 2.000 pasos de entrenamiento (de 2.000 a 20.000), junto con el estado de entrenamiento (optimizador, scheduler, RNG y contador de pasos) para reanudar el ajuste. El modelo base es `lerobot/smolvla_base`, un VLA compacto disenado para controlar robots de bajo coste con hardware asequible, lo que lo hace relevante para la comunidad de robotica open source que trabaja con brazos SO-100/SO-101.
 
-Es relevante como ejemplo de fine-tuning de bajo coste de SmolVLA sobre un brazo de bajo presupuesto (SO-100) con muy pocas demostraciones (50), y porque publica cuatro checkpoints independientes (pasos 14.000, 16.000, 18.000 y 20.000) para evaluacion comparativa. El repositorio ocupa 3,6 GB y usa el formato safetensors dentro de la libreria LeRobot.
+Es un ejemplo representativo del flujo actual de LeRobot: partir de un VLA preentrenado, ajustarlo con pocas demostraciones (50 episodios) y publicar checkpoints periodicos para evaluar el compromiso entre pasos de entrenamiento y rendimiento en hardware real. No se proporcionan datos de licencia, idiomas ni parametros explicitos en la informacion disponible.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | no disponible (politica SmolVLA de LeRobot; detalles de la arquitectura base no figuran en la model card) |
+| Arquitectura | VLA (vision-lenguaje-accion) SmolVLA, ajustada sobre `lerobot/smolvla_base`; detalles internos no disponibles |
 | Parametros totales | no disponible |
 | Parametros activos | no disponible |
-| Longitud de contexto | no disponible (no es un modelo de lenguaje; usa chunks de accion de 50 pasos con horizonte de ejecucion de 10) |
-| Tipos de cuantizacion | no disponible |
-| Idiomas soportados | no disponible |
+| Longitud de contexto | no disponible |
+| Tipos de cuantizacion | no disponible (pesos en safetensors) |
+| Idiomas soportados | no disponible (instruccion de tarea en ingles) |
 | Licencia | no disponible |
-| Formato de pesos | safetensors (libreria lerobot) |
+| Formato de pesos | safetensors (libreria LeRobot) |
+| Tamano del repositorio | 13,2 GB (10 checkpoints + estados de entrenamiento) |
+| Pipeline | robotics |
+| Modelo base | lerobot/smolvla_base |
+| Dataset de entrenamiento | KyrieDai/so100_bushing_50 (50 demostraciones) |
+| Checkpoints | 10 (pasos 2.000 a 20.000, cada 2.000) |
+| Entradas | `observation.images.top`, `observation.images.wrist`; estado del robot de 6 dimensiones |
+| Salidas | accion de 6 dimensiones, chunks de 50 pasos, horizonte de ejecucion de 10 pasos |
+| Hiperparametros | batch global 64, seed 42, aumento de imagen |
 
 ## Arquitectura y entrenamiento
 
-La model card no describe la arquitectura interna del modelo base `lerobot/smolvla_base`; se limita a indicar que se trata de una politica SmolVLA gestionada por la libreria LeRobot. La politica consume dos flujos de imagen (`observation.images.top` y `observation.images.wrist`) y un vector de estado del robot de 6 dimensiones, y emite acciones de 6 dimensiones en chunks de 50 pasos, con un horizonte de ejecucion configurado de 10 pasos.
+El modelo es un ajuste fino de SmolVLA (`lerobot/smolvla_base`), un modelo de vision-lenguaje-accion que combina observaciones visuales (camara superior y camara de muneca), el estado del robot y una instruccion textual en lenguaje natural para predecir acciones de control. La arquitectura interna concreta (backbone de vision, LLM y cabeza de accion) no se detalla en la informacion proporcionada, por lo que no se puede confirmar el numero de parametros ni la composicion exacta de capas.
 
-El entrenamiento se realizo por imitacion sobre 50 demostraciones del dataset `KyrieDai/so100_bushing_50`, con batch global de 64, semilla 42 y aumento de imagenes (image augmentation). Se exportan cuatro checkpoints (14.000, 16.000, 18.000 y 20.000 pasos), cada uno como politica independiente solo de demostracion. Los estados de optimizador y scheduler se excluyen del repositorio. Las rutas locales de la maquina de entrenamiento en los ficheros de configuracion exportados se abrevian a `~`.
+El entrenamiento se realizo por imitacion (imitation learning) sobre 50 demostraciones del dataset `KyrieDai/so100_bushing_50`, con una unica instruccion de tarea: "Grab the cylindrical rubber part with two raised circular rims". Se guardaron diez checkpoints cada 2.000 pasos hasta 20.000, con estado de entrenamiento para reanudar. Las politicas generan chunks de 50 pasos con un horizonte de ejecucion configurado de 10 pasos, y se aplico aumento de imagen durante el entrenamiento. El autor indica explicitamente que ningun checkpoint esta designado como el de mejor rendimiento, lo que sugiere que la evaluacion en hardware debe hacerla el usuario.
 
 ## Capacidades
 
-- Control visuomotor para una tarea de manipulacion concreta: agarrar un casquillo de goma cilindrico con dos rebordes circulares.
-- Consumo de observaciones multimodales: dos camaras (superior y de muneca) mas estado articular de 6 dimensiones.
-- Generacion de acciones en chunks de 50 pasos con horizonte de ejecucion de 10 pasos.
-- Condicionamiento por instruccion en lenguaje natural ("Grab the cylindrical rubber part with two raised circular rims").
-- Aprendizaje por imitacion a partir de 50 demostraciones.
-- No dispone de generacion de texto, razonamiento simbolico, codigo, matematicas, tool calling ni capacidades de agente multi-paso.
+- Control robotico por imitacion: genera acciones de 6 dimensiones para un brazo SO-100 a partir de dos vistas de camara y el estado del robot.
+- Condicionamiento por instruccion textual: acepta una instruccion en lenguaje natural ("Grab the cylindrical rubber part with two raised circular rims") para definir la tarea.
+- Prediccion de chunks de accion: emite secuencias de 50 pasos con horizonte de ejecucion de 10, lo que reduce la frecuencia de inferencia necesaria.
+- Entrada multimodal de vision: dos camaras (`top` y `wrist`) como observaciones.
+- Reanudacion de entrenamiento: los checkpoints incluyen estado de optimizador, scheduler, RNG y contador de pasos.
+- No se documentan capacidades de tool calling, agentes, razonamiento multi-paso, generacion de texto general ni multilingueismo; el modelo esta especializado en una unica tarea de manipulacion.
 
 ## Casos de uso
 
-- Evaluacion de politicas de imitacion en robotica de bajo coste: usar los cuatro checkpoints (14.000 a 20.000 pasos) para comparar estabilidad y tasa de exito del agarre sobre el brazo SO-100 antes de desplegar una politica en produccion.
-- Automatizacion de una celda de ensamblaje con SO-100: la politica ejecuta el agarre del casquillo de goma a partir de la instruccion textual y las dos camaras, integrándose en un bucle de control de 10 pasos de horizonte.
-- Generacion de datos sinteticos o aumentados: ejecutar la politica en simulacion o en hardware para recoger trayectorias adicionales que alimenten un siguiente ciclo de fine-tuning.
-- Benchmark interno de metodos de imitacion: comparar SmolVLA fine-tuned con 50 demostraciones frente a otras politicas (ACT, Diffusion Policy) sobre la misma tarea y el mismo brazo.
-- Prototipado rapido de tareas de manipulacion: sustituir la instruccion y el dataset para adaptar la politica a nuevas piezas con un coste de entrenamiento bajo.
-- Investigacion en generalizacion con pocas demostraciones: analizar hasta que punto 50 demostraciones bastan para una tarea de agarre con geometria especifica (cilindro con rebordes).
-- Validacion de calibracion y mapeo de camaras: usar los checkpoints como referencia para verificar la correspondencia entre `observation.images.top`, `observation.images.wrist` y la cinematica del SO-100 antes de evaluar en hardware.
+- Recogida automatizada de casquillos de goma en linea de montaje: el modelo ejecuta la tarea de agarre sobre un brazo SO-100 tras recibir la instruccion textual, adecuado porque fue ajustado especificamente con 50 demostraciones de esa pieza y ese brazo.
+- Banco de pruebas de aprendizaje por imitacion con pocos datos: sirve para estudiar como evoluciona el rendimiento entre 2.000 y 20.000 pasos con solo 50 episodios, comparando checkpoints en hardware real.
+- Prototipado de robotica de bajo coste: al partir de SmolVLA y ejecutarse con LeRobot, permite validar politicas VLA en brazos SO-100 economicos sin entrenar desde cero.
+- Reanudacion y ajuste continuo: los estados de entrenamiento permiten extender el entrenamiento o cambiar hiperparametros partiendo de un checkpoint concreto (por ejemplo, el de 20.000 pasos).
+- Investigacion en chunking de acciones: el modelo usa chunks de 50 pasos con horizonte de 10, util para evaluar estrategias de ejecucion de acciones en politicas VLA.
+- Validacion de calibracion y mapeo de camaras: el autor recomienda comprobar el mapeo de camaras y la calibracion de articulaciones antes de evaluar en hardware, lo que lo convierte en un caso practico de verificacion de pipelines de robotica.
+- Demostracion docente de fine-tuning VLA: ejemplo reproducible de ajuste de SmolVLA con un dataset pequeno y publicacion de checkpoints intermedios.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible. La model card indica explicitamente que ningun checkpoint esta designado como el de mejor rendimiento y que la evaluacion en hardware debe hacerse tras verificar el mapeo de camaras y la calibracion articular.
+No se han publicado resultados de benchmarks en la informacion disponible. El autor no designa ningun checkpoint como mejor rendimiento y no incluye metricas de exito ni comparativas numericas.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible. El repositorio completo ocupa 3,6 GB, pero incluye cuatro checkpoints; el tamano de un unico checkpoint no se detalla.
-- GPU recomendadas: no disponible.
-- Compatibilidad con GPU de consumo: no disponible (la politica SmolVLA esta pensada para ejecutarse en hardware de robotica de bajo coste, pero la model card no especifica requisitos).
-- Opciones de despliegue: libreria LeRobot (carga del directorio `pretrained_model` con su modelo, configuracion, preprocesador, postprocesador y estadisticas de normalizacion). No se mencionan vLLM, llama.cpp, Ollama ni TGI, que no aplican a este tipo de politica.
-- Latencia y throughput: no disponible.
+- VRAM estimada para inferencia: no disponible. El repositorio ocupa 13,2 GB, pero incluye 10 checkpoints y estados de entrenamiento; el tamano de un checkpoint individual no se detalla.
+- GPU recomendadas: no disponible en la informacion proporcionada.
+- Compatibilidad con GPU de consumo: no disponible; SmolVLA esta disenado para ser ligero, pero no se confirma en la ficha.
+- Opciones de despliegue: LeRobot (libreria oficial del modelo), con carga del directorio `pretrained_model` que incluye modelo, configuracion, preprocesador, postprocesador y estadisticas de normalizacion. No se mencionan vLLM, llama.cpp, Ollama ni TGI.
+- Latencia y throughput: no disponibles.
+- Nota de despliegue: el autor recomienda mantener juntos modelo, configuracion, preprocesador, postprocesador y estadisticas de normalizacion, y verificar el mapeo de camaras (`observation.images.top`, `observation.images.wrist`) y la calibracion de articulaciones antes de la evaluacion en hardware.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Rendimiento | Licencia | Disponibilidad |
+| Modelo | Tipo | Parametros | Contexto | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| KyrieDai/smolvla-so100-bushing-50-20261216 | no disponible | no disponible | sin benchmarks publicados | no disponible | Hugging Face (LeRobot) |
-| lerobot/smolvla_base | no disponible | no disponible | no disponible | no disponible | Hugging Face (LeRobot) |
-| Otras politicas de imitacion para SO-100 (ACT, Diffusion Policy) | no disponible | no disponible | no disponible | no disponible | no disponible en la informacion proporcionada |
+| KyrieDai/smolvla-so100-bushing-50-20261216 | VLA ajustado a tarea de agarre SO-100 | no disponible | no disponible | no disponible | Hugging Face (LeRobot), 0 descargas |
+| lerobot/smolvla_base | VLA base de LeRobot | no disponible | no disponible | no disponible | Hugging Face (LeRobot) |
+| Otros VLA de robotica (p. ej. OpenVLA, pi0) | VLA generalistas | no disponible en la informacion | no disponible | no disponible | no disponible en la informacion |
 
-La unica comparativa directa posible es con el modelo base `lerobot/smolvla_base`, del que este repositorio es un fine-tuning. No se dispone de datos de parametros, contexto, rendimiento ni licencia de ninguno de los dos en la informacion proporcionada.
+La comparativa cuantitativa no esta disponible: no hay datos de parametros, contexto ni rendimiento para este modelo ni para alternativas en la informacion proporcionada. La diferencia principal frente al modelo base es la especializacion en una tarea concreta (agarre de casquillo de goma con SO-100) mediante 50 demostraciones.
 
 ## Limitaciones y advertencias
 
-- Sesgos conocidos: no disponible.
-- Riesgo de alucinacion: no aplica en el sentido habitual de modelos de lenguaje, pero la politica puede producir acciones erroneas fuera de la distribucion de las 50 demostraciones de entrenamiento.
-- Limitaciones de contexto o idioma: la politica esta condicionada a una unica instruccion textual concreta; no se documenta soporte multilingue ni generalizacion a otras instrucciones.
-- Restricciones de licencia: la licencia no esta disponible, por lo que no puede asumirse uso comercial sin consultar al autor.
-- Caveats para produccion: cada checkpoint es una politica independiente solo de demostracion; no hay checkpoint designado como mejor. Es obligatorio verificar el mapeo de camaras (`observation.images.top`, `observation.images.wrist`) y la calibracion articular frente al montaje de entrenamiento antes de evaluar en hardware. Deben mantenerse juntos modelo, configuracion, preprocesador, postprocesador y estadisticas de normalizacion. Los estados de optimizador y scheduler no se incluyen. Las rutas de la maquina de entrenamiento aparecen abreviadas a `~` en las configuraciones exportadas. El repositorio contiene multiples checkpoints en la raiz, por lo que hay que descargar solo el directorio `pretrained_model` deseado.
+- Especializacion extrema: el modelo solo se ha ajustado para una tarea y una instruccion concretas; no es un VLA generalista.
+- Dataset muy pequeno: 50 demostraciones limitan la generalizacion a variaciones de posicion, iluminacion o piezas no vistas.
+- Licencia no disponible: no se puede confirmar si el uso comercial esta permitido; debe consultarse al autor antes de produccion.
+- Idiomas no disponibles: la instruccion de tarea esta en ingles y no se documenta soporte multilingue.
+- Ningun checkpoint marcado como mejor: el autor indica explicitamente que no hay un modelo de referencia; hay que evaluar en hardware.
+- Riesgo de fallo por calibracion: el autor advierte de verificar el mapeo de camaras y la calibracion de articulaciones antes de la evaluacion fisica.
+- Riesgo de alucinacion/acciones erroneas: en robotica, una politica mal generalizada puede producir movimientos incorrectos; se recomienda evaluacion supervisada.
+- Rutas de entrenamiento abreviadas: las rutas del equipo de entrenamiento en los ficheros de configuracion se abrevian a `~`, lo que puede requerir ajustes al reanudar.
+- Sin metricas publicadas: no hay tasas de exito ni benchmarks que respalden el rendimiento en produccion.
 
 ## Enlaces
 
-- Hugging Face: https://huggingface.co/KyrieDai/smolvla-so100-bushing-50-20261216
-- Dataset de entrenamiento: https://huggingface.co/datasets/KyrieDai/so100_bushing_50/tree/5a7b26fa3eabd54ca6404e0e96c538d9160d5f75
+- Modelo en Hugging Face: https://huggingface.co/KyrieDai/smolvla-so100-bushing-50-20261216
+- Dataset de entrenamiento: https://huggingface.co/datasets/KyrieDai/so100_bushing_50
 - Modelo base: https://huggingface.co/lerobot/smolvla_base
-- Checkpoint 14.000: https://huggingface.co/KyrieDai/smolvla-so100-bushing-50-20261216/tree/c3e880094411facf0eec8690654fd8632d9f37e9/checkpoints/014000/pretrained_model
-- Checkpoint 16.000: https://huggingface.co/KyrieDai/smolvla-so100-bushing-50-20261216/tree/c3e880094411facf0eec8690654fd8632d9f37e9/checkpoints/016000/pretrained_model
-- Checkpoint 18.000: https://huggingface.co/KyrieDai/smolvla-so100-bushing-50-20261216/tree/c3e880094411facf0eec8690654fd8632d9f37e9/checkpoints/018000/pretrained_model
-- Checkpoint 20.000: https://huggingface.co/KyrieDai/smolvla-so100-bushing-50-20261216/tree/c3e880094411facf0eec8690654fd8632d9f37e9/checkpoints/020000/pretrained_model
+- Revision de checkpoints (commit): https://huggingface.co/KyrieDai/smolvla-so100-bushing-50-20261216/tree/16f9b450bc0b0a78df0fe038784f3dce8bc41c16
+- Checkpoint 20.000 (ejemplo): https://huggingface.co/KyrieDai/smolvla-so100-bushing-50-20261216/tree/16f9b450bc0b0a78df0fe038784f3dce8bc41c16/checkpoints/020000/pretrained_model

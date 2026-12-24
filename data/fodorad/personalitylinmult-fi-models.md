@@ -2,96 +2,103 @@
 
 ## Resumen
 
-PersonalityLinMulT es un conjunto de checkpoints entrenados para la regresión de personalidad aparente (Big Five) a partir de clips audiovisuales cortos, desarrollado por fodorad sobre el dataset First Impressions V2 (FI) de ChaLearn. No es un modelo generativo ni un LLM: es un modelo multimodal de predicción afectiva que estima cinco rasgos de personalidad (apertura, responsabilidad, extraversión, amabilidad y estabilidad emocional) tal y como los percibe un panel de anotadores humanos.
+PersonalityLinMulT FI son un conjunto de pesos preentrenados para la predicción de rasgos de personalidad Big Five a partir de senales multimodales (audio, vídeo y texto), desarrollados por el autor fodorad y publicados en Hugging Face. El paquete incluye variantes que van desde modelos solo acústicos (WavLM, eGeMAPS) hasta un modelo de fusión multimodal completa (acústico + visual + textual) denominado `avt_best-ccc`.
 
-El repositorio contiene únicamente pesos "campeones", es decir, la mejor ejecución actual para cada combinación de características, promovidos de forma deliberada a través del registro de modelos de MLflow del proyecto y replicados en Hugging Face para que puedan cargarse con `pip install personalitylinmult` sin necesidad de clonar el repositorio ni de disponer de MLflow. El checkpoint documentado con más detalle es `wavlm_best-ccc`, un modelo de una sola modalidad (audio WavLM) con arquitectura LinT.
+El modelo resuelve una tarea de regresión sobre rasgos de personalidad (5 salidas continuas) evaluada sobre el corpus ChaLearn First Impressions. La arquitectura se basa en LinT (transformer lineal para una modalidad) y LinMulT (multimodal), con capas Lightning y soporte de exportación a ONNX. Los pesos se seleccionan por métrica de validación (CCC o L1) y se distribuyen mediante la librería `personalitylinmult`.
 
-La relevancia actual es acotada y muy específica: sirve como infraestructura reproducible para investigación en computación afectiva y análisis de primera impresión, con soporte opcional de ONNX Runtime para inferencia sin PyTorch. El tamaño del repositorio (4,1 GB) corresponde a los pesos de los distintos checkpoints y a las exportaciones ONNX de los extractores de características.
+Es relevante para investigadores en computación afectiva y análisis de comportamiento que necesiten reproducir resultados del reto ChaLearn FI sin reentrenar. El repositorio ocupa 4,1 GB y contiene múltiples checkpoints listos para inferencia tanto en PyTorch como en ONNX.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | LinT (una sola modalidad) y LinMulT (fusión multimodal); transformer multimodal sobre características preextraídas |
+| Arquitectura | LinT (monomodal) y LinMulT (multimodal), transformer con fusion por atencion |
 | Parametros totales | no disponible |
-| Parametros activos | no aplica (no es MoE) |
-| Longitud de contexto | no disponible (opera sobre clips cortos; longitud exacta no especificada) |
-| Tipos de cuantizacion | no disponible; exportación ONNX disponible como alternativa a PyTorch |
-| Idiomas soportados | no disponible (los extractores incluyen WavLM y texto, pero no se declaran idiomas) |
-| Licencia | chalearn-fi-derived (derivada de los términos del dataset ChaLearn First Impressions V2) |
-| Formato de pesos | checkpoints PyTorch (`.ckpt` de Lightning) y exportaciones ONNX (p. ej. `wavlm-base-plus.onnx`) |
+| Parametros activos | no disponible |
+| Longitud de contexto | no disponible (ventana de entrenamiento de 15 s para audio) |
+| Tipos de cuantizacion | no disponible (pesos en precision completa PyTorch/ONNX) |
+| Idiomas soportados | no disponible |
+| Licencia | chalearn-fi-derived (license: other) |
+| Formato de pesos | PyTorch y ONNX (equivalentes con diferencia <1e-6) |
 
 ## Arquitectura y entrenamiento
 
-La familia se construye sobre LinMulT, un marco de fusión multimodal basado en atención entre modalidades, y LinT, su variante de una sola modalidad. Cada checkpoint es autocontenido: `PersonalityModel.from_pretrained(...)` lee del propio fichero descargado qué arquitectura y qué características de entrada necesita, expuestas en `model.feature_names`. Las modalidades posibles son audio (WavLM, emotion2vec), visual y texto; el checkpoint `avt_best-ccc` usaría las siete características de audio, vídeo y texto, aunque la model card indica que todavía no se ha promovido ningún campeón multimodal completo.
+Los modelos emplean bloques LinT y LinMulT, variantes de transformer con atencion lineal disenadas para secuencias largas. LinT procesa una sola modalidad; LinMulT fusiona multiples modalidades mediante atencion cruzada. Las variantes disponibles cubren: acustico puro con WavLM, acustico con descriptores eGeMAPS LLD (25 dimensiones a 100 Hz), combinacion WavLM + eGeMAPS, y fusion completa audio + vídeo + texto (`avt_best-ccc`).
 
-El entrenamiento se realiza sobre First Impressions V2, un dataset de clips cortos anotados por múltiples evaluadores con los cinco rasgos Big Five. La pérdida preferida es CCC (concordancia de Lin) en lugar de MAE o MSE, porque las pérdidas elemento a elemento colapsan la varianza de las predicciones hacia la media del entrenamiento; el checkpoint `wavlm_best-ccc` se entrenó con pérdida CCC y `batch_size=256`, tamaño que resuelve el ruido estadístico por lote de CCC. No se documentan en la información disponible el número de tokens, la composición exacta del dataset ni si hubo RLHF o DPO (no aplica a una tarea de regresión).
+El entrenamiento se realiza sobre el corpus ChaLearn First Impressions, con ventanas de audio de 15 s y extraccion de caracteristicas faciales y transcripciones (ASR con Whisper cuando no se proporciona transcripcion). Cada checkpoint se selecciona por una metrica concreta (CCC o 1-MAE) y se reportan tanto metricas globales como metricas por cola (clases L, M, H definidas por media ± desviacion estandar del conjunto de entrenamiento). Se incluyen lineas base (`train-mean` y `random-input_l1`) que confirman que la red aprende senal por encima de la media trivial.
 
 ## Capacidades
 
-- Regresión de personalidad aparente Big Five: devuelve cinco puntuaciones en el rango [0, 1], una por rasgo, en el orden `openness`, `conscientiousness`, `extraversion`, `agreeableness`, `emotional_stability`.
-- Procesamiento de audio: extracción de características con WavLM y, en checkpoints multimodales, con emotion2vec.
-- Fusión multimodal: combinación de características de audio, vídeo y texto mediante atención cruzada en la variante LinMulT.
-- Inferencia sin PyTorch: clase `PersonalityModelONNX` que acepta audio o vídeo en bruto (`predict_from_audio`) usando solo `onnxruntime` y `ffmpeg`.
-- Autodescripción de checkpoints: la arquitectura y las entradas requeridas se leen del propio fichero, sin configuración manual.
-- No soporta generación de texto, tool calling, agentes ni razonamiento multi-paso; no es un modelo de lenguaje.
+- Prediccion de los cinco rasgos Big Five como valores continuos (regresion multi-salida).
+- Prediccion multimodal completa (audio + vídeo + texto) con `avt_best-ccc`.
+- Prediccion solo acustica con WavLM, eGeMAPS o su combinacion.
+- Inferencia desde audio bruto mediante `predict_from_audio` (modelos de audio) y desde media bruto mediante `predict_from_media` (solo el modelo multimodal, en ONNX).
+- Deteccion y seguimiento facial automaticos en el pipeline ONNX multimodal.
+- Extraccion de caracteristicas eGeMAPS mediante openSMILE (extra `[onnx]`) con normalizacion z-score precalculada.
+- Integracion con servidor REST (`MODEL_ID=<id>`) y HF Space.
+- Conversion automatica de checkpoint a arquitectura (LinT vs LinMulT) detectada en el propio archivo.
 
 ## Casos de uso
 
-- Investigación en computación afectiva: evaluación reproducible de rasgos de personalidad aparente sobre FI con checkpoints versionados y trazabilidad completa vía MLflow (experimento, run_id y SHA de Git documentados).
-- Análisis de primera impresión en estudios de comunicación no verbal: estimación de cómo un panel de anotadores percibiría a un hablante a partir de un clip corto, útil para comparar condiciones experimentales.
-- Prototipado de sistemas de análisis de entrevistas: puntuación automática de clips de candidatos para estudiar sesgos de percepción, siempre como señal de percepción y no como evaluación objetiva.
-- Despliegue ligero en entornos sin GPU ni PyTorch: la ruta ONNX permite ejecutar la inferencia con `onnxruntime` y `ffmpeg`, reduciendo dependencias en servicios de análisis por lotes.
-- Benchmarking de extracción de características: comparación de WavLM frente a emotion2vec y frente a combinaciones audiovisuales usando la misma interfaz y las mismas métricas (MAE, CCC, Pearson, std_ratio).
-- Reproducción de experimentos: el comando `make train-fi-wavlm` con los parámetros documentados permite replicar el campeón de audio y verificar la estabilidad de las métricas.
-- Filtrado o enriquecimiento de datasets audiovisuales: anotación automática de rasgos percibidos para preetiquetar grandes colecciones de clips antes de una revisión humana.
+- Investigacion academica en computacion afectiva: reproducir metricas del reto ChaLearn FI cargando directamente cualquiera de los ids disponibles con `PersonalityModel.from_pretrained`.
+- Analisis de entrevistas en video: emplear `avt_best-ccc` para obtener predicciones Big Five a partir de clips de 15 s, aprovechando la fusion de voz, expresion facial y transcripcion.
+- Screening preliminar en recursos humanos: usar el modelo solo acustico (`wavlm_best-ccc`) sobre grabaciones de audio para estimar rasgos sin necesidad de vídeo ni transcripcion.
+- Sistemas de evaluacion conductual en entornos controlados: integrar la inferencia ONNX en un pipeline C++/Python con `PersonalityModelONNX.from_pretrained` para desplegar predicciones de baja latencia.
+- Analisis de sesgos y metricas de cola: emplear los modelos como referencia al estudiar regresion hacia la media en predicciones (bias L/H y recall L/H documentados).
+- Servicio REST interno: desplegar el servidor incluido (`MODEL_ID=avt_best-ccc`) para exponer inferencia sobre clips de audio/vídeo a otros componentes del sistema.
 
 ## Benchmarks y rendimiento
 
-Resultados publicados para el checkpoint `wavlm_best-ccc` (conjunto de test):
+Metricas publicadas en la model card sobre el conjunto de test de ChaLearn FI:
 
-| Metrica | Valor |
-|---|---|
-| mean(1 - MAE) | 0.8918 |
-| mean CCC | 0.5604 |
-| mean Pearson r | 0.5609 |
-| mean std_ratio | 1.0013 |
+| Model id | Modalidad | Arq. | Test 1-MAE | Test CCC | Test Pearson r | Test std_ratio |
+|---|---|---|---|---|---|---|
+| `avt_best-ccc` | audio + visual + texto | LinMulT | 0.9074 | 0.6901 | 0.7086 | 0.9924 |
+| `wavlm_best-ccc` | audio WavLM | LinT | 0.8918 | 0.5604 | 0.5609 | 1.0013 |
+| `wavlm_best-l1` | audio WavLM | LinT | 0.9026 | 0.4908 | 0.5551 | 0.6106 |
+| `wavlm-egemaps_ccc` | WavLM + eGeMAPS | LinMulT | 0.8856 | 0.5543 | 0.5600 | 1.0929 |
+| `egemaps_ccc` | eGeMAPS | LinT | 0.8710 | 0.4908 | 0.5062 | 1.1519 |
+| `egemaps_l1` | eGeMAPS | LinT | 0.8973 | 0.4461 | 0.4932 | 0.6378 |
+| `random-input_l1` | ruido N(0,1) | LinT | 0.8810 | 0.0005 | 0.0039 | 0.0657 |
+| `train-mean` | constante media | — | 0.8814 | 0.0000 | n/a | 0.0000 |
 
-No se han publicado resultados de benchmarks comparativos con otros modelos en la información disponible. La model card menciona un benchmark de precisión y velocidad para la ruta ONNX en `docs/experiments.md` (bloques 5-6), con una deriva de predicción medida de aproximadamente 0,001-0,004 por rasgo atribuida al remuestreo con `ffmpeg`, pero no se incluyen las cifras concretas.
+Metricas por cola (clases L/M/H segun media ± std de entrenamiento):
+
+| Model id | 1-MAE L | 1-MAE M | 1-MAE H | bias L | bias H | recall L | recall H | AUC L | AUC H | tail 1-MAE |
+|---|---|---|---|---|---|---|---|---|---|---|
+| `avt_best-ccc` | 0.8778 | 0.9116 | 0.9179 | +0.0973 | -0.0336 | 0.424 | 0.631 | 0.871 | 0.851 | 0.8979 |
+| `wavlm_best-ccc` | 0.8633 | 0.8998 | 0.8852 | +0.0984 | -0.0956 | 0.444 | 0.444 | 0.800 | 0.779 | 0.8743 |
+| `wavlm_best-l1` | 0.8382 | 0.9266 | 0.8634 | +0.1588 | -0.1351 | 0.171 | 0.155 | 0.795 | 0.776 | 0.8508 |
+| `wavlm-egemaps_ccc` | 0.8683 | 0.8917 | 0.8765 | +0.0747 | -0.0975 | 0.513 | 0.450 | 0.797 | 0.778 | 0.8724 |
+| `egemaps_ccc` | 0.8221 | 0.8776 | 0.8899 | +0.1213 | -0.0668 | 0.369 | 0.556 | 0.769 | 0.743 | 0.8560 |
+| `egemaps_l1` | 0.8288 | 0.9224 | 0.8575 | +0.1654 | -0.1410 | 0.190 | 0.151 | 0.758 | 0.737 | 0.8431 |
+| `random-input_l1` | 0.7534 | 0.9296 | 0.8000 | +0.2466 | -0.2000 | 0.000 | 0.000 | 0.512 | 0.507 | 0.7767 |
+| `train-mean` | 0.7693 | 0.9305 | 0.7835 | +0.2307 | -0.2165 | 0.000 | 0.000 | 0.500 | 0.500 | 0.7764 |
 
 ## Requisitos de hardware
 
-- VRAM estimada: no disponible con precisión; al tratarse de un transformer pequeño sobre características preextraídas, la inferencia del cabezal es ligera, pero el extractor WavLM (base-plus) domina el coste.
-- GPU recomendadas: no especificadas. Cualquier GPU con suficiente memoria para WavLM base (del orden de pocos GB) debería bastar; no se documentan requisitos oficiales.
-- GPU de consumo: probablemente viable en tarjetas consumer recientes, aunque no hay confirmación en la información proporcionada.
-- Opciones de despliegue: paquete `personalitylinmult` (PyTorch/Lightning) y `personalitylinmult[onnx]` con `onnxruntime`; no se mencionan vLLM, llama.cpp, Ollama ni TGI (no aplican a este tipo de modelo).
-- Latencia y throughput: no disponibles; la model card remite a `docs/experiments.md` para el benchmark de velocidad ONNX.
+- VRAM estimada para inferencia: no disponible de forma explicita; el repositorio completo pesa 4,1 GB y contiene multiples checkpoints, por lo que la huella de un unico modelo es una fraccion de ese tamano.
+- GPU recomendadas: no indicadas; el pipeline ONNX multimodal ejecuta detectores faciales, extractores de caracteristicas y un paso opcional de ASR (Whisper), lo que sugiere GPU con al menos varios GB de VRAM.
+- Cabe en GPU de consumo: previsiblemente si para los modelos de audio puro; no confirmado para `avt_best-ccc` en ONNX con todos los extractores activos.
+- Opciones de despliegue: `personalitylinmult` (PyTorch), `PersonalityModelONNX` (ONNX Runtime), servidor REST incluido y HF Space.
+- Latencia y throughput: no disponibles. Se reporta que las predicciones sobre audio bruto quedan dentro de 0,015 por rasgo respecto a las metricas de test registradas.
 
 ## Comparativa con modelos similares
 
-| Modelo | Tipo | Modalidades | Contexto | Licencia | Disponibilidad |
-|---|---|---|---|---|---|
-| PersonalityLinMulT (este) | Regresión Big Five | Audio, vídeo, texto | no disponible | chalearn-fi-derived | Hugging Face + PyPI |
-| Modelos FI de referencia (ChaLearn) | Regresión Big Five | Audio, vídeo, texto | no disponible | según competición | no disponible en esta ficha |
-| LLMs multimodales de propósito general | Generación | Audio, vídeo, texto | miles de tokens | variable | amplia |
-
-No se dispone de datos comparativos de rendimiento frente a otras propuestas sobre First Impressions V2 en la información proporcionada; la comparación con LLMs multimodales no es directa porque la tarea es de regresión supervisada, no de generación.
+No se ha publicado comparativa con modelos externos en la informacion disponible. Internamente, `avt_best-ccc` supera a todas las variantes solo acusticas en 1-MAE, CCC y Pearson r, mientras que `wavlm_best-ccc` obtiene el mejor std_ratio (1,0013) frente al 0,9924 del multimodal.
 
 ## Limitaciones y advertencias
 
-- Modelo de percepción, no de verdad: predice cómo un panel de anotadores valoró a una persona en un clip, no rasgos reales de personalidad. La model card lo advierte explícitamente.
-- Riesgo de sesgo: al aprender de anotaciones humanas, puede reproducir sesgos demográficos, culturales y de apariencia presentes en las valoraciones del panel.
-- Varianza de predicción: las pérdidas elemento a elemento colapsan la varianza hacia la media; por eso se selecciona por CCC y se monitoriza `std_ratio`, que en el campeón es 1,0013.
-- Contexto limitado a clips cortos de primera impresión; no está diseñado para grabaciones largas ni para análisis longitudinal.
-- Idiomas no declarados; el comportamiento multilingüe no está garantizado ni documentado.
-- Licencia restrictiva: los pesos derivan del dataset ChaLearn First Impressions V2 y quedan sujetos a sus términos; es necesario revisar el enlace oficial antes de cualquier uso comercial.
-- Solo hay un campeón documentado en detalle (audio WavLM); los checkpoints multimodales completos aún no se han promovido, según la model card.
-- Deriva menor en la ruta ONNX (0,001-0,004 por rasgo) por el remuestreo con `ffmpeg`; a tener en cuenta si se compara con la ruta PyTorch.
-- Sin métricas de calibración por subgrupo ni auditorías de equidad publicadas.
+- Riesgo de regresion hacia la media: se documentan sesgos positivos en la cola L (+0,0747 a +0,1654) y negativos en H (-0,0336 a -0,1410), con recalls bajos en clases extremas.
+- Licencia `chalearn-fi-derived` (license: other): restringe el uso derivado del corpus ChaLearn FI; revisar los terminos en el enlace de licencia antes de uso comercial.
+- Entrenamiento solo en el dominio ChaLearn First Impressions (clips cortos de 15 s); la generalizacion a otros dominios o longitudes no esta documentada.
+- Idiomas soportados no disponibles; la transcripcion se realiza con Whisper y depende del sistema externo.
+- Los modelos eGeMAPS requieren openSMILE y el fichero de normalizacion `egemaps_zscore.json` para reproducir predicciones.
+- La ruta ONNX multimodal (`predict_from_media`) no tiene equivalente PyTorch para extraccion en vivo.
+- No se reportan parametros del modelo ni huella de VRAM; el repo tiene multiples checkpoints (4,1 GB total), no un peso unico.
 
 ## Enlaces
 
 - Hugging Face: https://huggingface.co/fodorad/personalitylinmult-fi-models
-- Repositorio del proyecto: https://github.com/fodorad/PersonalityLinMulT
-- Licencia y descripción del dataset ChaLearn LAP: https://chalearnlap.cvc.uab.cat/dataset/24/description/
-- Documentación de experimentos del proyecto: `docs/experiments.md` (referenciada en la model card, sin URL directa disponible)
+- Licencia ChaLearn FI: https://chalearnlap.cvc.uab.cat/dataset/24/description/
+- Experimentos: https://fodorad.github.io/PersonalityLinMulT/experiments.html

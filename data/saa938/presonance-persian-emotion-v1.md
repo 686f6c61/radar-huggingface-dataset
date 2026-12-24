@@ -2,80 +2,100 @@
 
 ## Resumen
 
-Presonance Persian Emotion v1 es un modelo publicado en Hugging Face por el usuario saa938 bajo licencia MIT. Por su nombre, el repositorio apunta a una finalidad de reconocimiento o clasificacion de emociones en persa (farsi), aunque la model card asociada no aporta descripcion funcional alguna: se limita a una unica linea de metadatos de licencia.
+Presonance Persian Emotion v1 es un clasificador de emociones para texto en persa (farsi) desarrollado por el usuario saa938. El modelo se presenta bajo la librería `sentence-transformers` con pipeline de `text-classification` y asigna a cada texto de entrada seis probabilidades de clase en el orden numérico del conjunto de datos (0 a 5). No es un modelo generativo basado en transformer preentrenado de gran escala: se trata de un codificador léxico que aplica normalización de letras persas, extrae características TF-IDF a nivel de palabra y carácter, y las pasa por un clasificador logístico congelado. La dimensión de salida es 6.
 
-El repositorio no declara pipeline, idiomas soportados, arquitectura, tamano ni datos de entrenamiento. Se creo y actualizo el 16 de diciembre de 2026, con cero descargas y cero likes en el momento de la consulta, lo que indica un proyecto muy reciente o sin difusion publica.
+El interés de esta ficha reside en su naturaleza híbrida de "encoder léxico" más cabeza logística: no requiere GPU, puede ejecutarse en CPU y su peso real es mínimo. El entrenamiento se realizó sobre 4.422 de las 5.524 filas oficiales de entrenamiento de PersianTextEmotion.v2, con un holdout de 1.102 filas que no comparte grupos normalizados con el conjunto de ajuste. El autor reporta una accuracy local del 89,5800% sobre las 1.381 filas oficiales de test.
 
-Su relevancia actual es limitada desde el punto de vista tecnico: sin documentacion ni artefactos descritos, no es posible evaluarlo para uso en produccion. Se incluye esta ficha para dejar constancia del estado del repositorio y de la informacion disponible.
+La relevancia actual es limitada pero concreta: cubre una tarea de clasificación emocional en persa con un artefacto ligero, reproducible y de licencia MIT, útil para prototipos o pipelines de bajo coste. Existen advertencias importantes sobre la definición de clases y sobre la exposición de datos de entrenamiento del benchmark, que se detallan más abajo.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | no disponible |
-| Parametros totales | no disponible |
-| Parametros activos | no disponible |
-| Longitud de contexto | no disponible |
-| Tipos de cuantizacion | no disponible |
-| Idiomas soportados | no disponible (el nombre del modelo sugiere persa) |
+| Arquitectura | Codificador léxico TF-IDF (palabra y carácter) con normalización de letras persas + clasificador logístico congelado |
+| Parametros totales | No disponible (el repo ocupa 0.0 GB; contiene parámetros numéricos del clasificador y del IDF y identificadores SHA-256 de características, sin pesos de transformer) |
+| Parametros activos | No aplica (no es MoE) |
+| Longitud de contexto | No disponible (modelo léxico de bolsa de características, sin ventana de contexto definida) |
+| Tipos de cuantizacion | No aplica / no disponible (no hay pesos neuronales que cuantizar) |
+| Idiomas soportados | Persa (fa) |
 | Licencia | MIT |
-| Formato de pesos | no disponible |
+| Formato de pesos | Parámetros numéricos de clasificador e IDF más identificadores SHA-256 de características, empaquetados para `sentence-transformers` con `trust_remote_code=True` |
 
 ## Arquitectura y entrenamiento
 
-No se ha publicado informacion sobre la arquitectura del modelo en la model card ni en los metadatos del repositorio. No hay datos sobre el tipo de red (transformer, MoE, hibrido u otro), el numero de parametros, el volumen de tokens de entrenamiento, la composicion del dataset ni si se aplicaron tecnicas de ajuste como RLHF o DPO.
+El modelo sigue un pipeline léxico en dos fases. Primero se normalizan las letras persas del texto de entrada; después se generan características TF-IDF sobre palabras y caracteres, que se indexan mediante identificadores SHA-256. Un clasificador logístico congelado convierte ese vector de características en seis probabilidades de clase, en el orden numérico del conjunto de datos original (0 a 5). La salida tiene dimensión 6 y se obtiene con el método `encode()` de `SentenceTransformer`, configurando `trust_remote_code=True` y pudiendo ejecutarse en CPU.
 
-Tampoco se documentan innovaciones tecnicas, metodos de decodificacion ni detalles del proceso de entrenamiento. Toda esta seccion queda como no disponible hasta que el autor publique documentacion adicional.
+El entrenamiento se realizó sobre 4.422 de las 5.524 filas oficiales de entrenamiento de PersianTextEmotion.v2. El holdout agrupado normalizado contiene 1.102 filas y no comparte grupos normalizados con las filas de ajuste. No se emplean técnicas de RLHF, DPO ni decodificación especulativa, dado que no hay un modelo generativo implicado.
+
+Un caveat relevante que el propio autor declara: la tarea original PersianTextEmotion utiliza el corpus fuente para v2, por lo que ambas tareas deben considerarse expuestas en comparaciones que excluyan datos de entrenamiento del modelo. Además, la model card upstream nombra la clase 3 como "disgust", mientras que la descripción de MTEB la lista como "love". Para reproducir el benchmark debe usarse la coordenada numérica, no la etiqueta textual. Diez textos de test coincidieron con un texto de entrenamiento tras la normalización; ninguno coincidió de forma exacta.
 
 ## Capacidades
 
-- No se documentan capacidades en la model card.
-- Por el nombre del repositorio, se infiere una posible tarea de deteccion o clasificacion de emociones en texto persa, pero no esta confirmado por el autor.
-- Soporte de tool calling / function calling: no disponible.
-- Soporte de agentes y razonamiento multi-paso: no disponible.
-- Capacidades multilingues: no disponible.
-- Capacidades especiales (vision, audio, modo de razonamiento con etiquetas think): no disponible.
+- Clasificación de emociones en texto persa en seis clases numéricas (0 a 5).
+- Salida de probabilidades por clase, no de etiquetas ilegibles ni de texto generado.
+- Normalización de letras persas antes de la extracción de características.
+- Extracción de características TF-IDF a nivel de palabra y de carácter.
+- Ejecución en CPU con la librería `sentence-transformers` mediante `trust_remote_code=True`.
+- No soporta tool calling ni function calling.
+- No soporta agentes ni razonamiento multi-paso.
+- No es multilingüe; está entrenado y pensado para persa.
+- No genera texto, código, matemáticas ni visión.
 
 ## Casos de uso
 
-Dado que no hay documentacion funcional, los casos de uso son hipoteticos y deben validarse antes de cualquier despliegue:
-
-- Analisis de sentimiento y emociones en redes sociales en persa: si el modelo efectivamente clasifica emociones, podria aplicarse a monitorizacion de opinion en textos en farsi, aunque no hay evidencia de su rendimiento.
-- Moderacion de contenido en comunidades persas: un clasificador emocional podria ayudar a priorizar mensajes con carga negativa, siempre que se verifique su precision.
-- Investigacion en procesamiento de lenguaje natural persa: el repositorio podria servir como punto de partida para experimentos academicos, con la cautela de que falta documentacion.
-- Atencion al cliente en persa: solo seria viable si el autor confirma que el modelo es un clasificador de emociones y publica metricas de evaluacion.
-- Analisis de encuestas abiertas en persa: permitiria agrupar respuestas por tono emocional, condicionado a que existan pesos descargables y una interfaz de inferencia clara.
-- Sistemas de alerta temprana en foros: deteccion de mensajes con emociones intensas para revision humana, de nuevo sujeto a validacion empirica.
-
-En todos los casos, la ausencia de especificaciones impide garantizar que el modelo funcione como se espera.
+- Análisis de sentimiento y emoción en reseñas persas: el modelo clasifica cada reseña en una de las seis clases de emoción con probabilidades, lo que permite agregar distribuciones emotivas por producto o tienda sin GPU.
+- Monitorización de redes sociales en persa: al procesar publicaciones o comentarios en lotes en CPU, se pueden construir series temporales de emoción o filtrar contenidos por categoría emotiva en un pipeline de ingesta.
+- Moderación de contenido en plataformas persa: la salida probabilística por clase permite fijar umbrales para marcar comentarios con alta probabilidad en clases sensibles y derivarlos a revisión humana.
+- Investigación en PLN persa: el modelo sirve como línea base reproducible de bajo coste para experimentos de clasificación emocional en persa, dado que no requiere GPU ni pesos descargables grandes.
+- Sistemas de atención al cliente en persa: se puede incorporar como componente de enrutamiento para detectar quejas, frustración o satisfacción y dirigir el ticket a la cola adecuada, siempre como señal auxiliar y no como decisión final.
+- Etiquetado asistido de corpus: el modelo puede preetiquetar grandes volúmenes de texto persa con sus seis clases y probabilidades para que anotadores humanos revisen solo los casos de baja confianza, reduciendo el coste de anotación.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible.
+El autor reporta mediciones locales (no verificadas de forma independiente en la información disponible):
+
+| Metrica | Valor |
+|---|---|
+| Accuracy MTEB nativa sobre holdout local de entrenamiento | 88,5844% |
+| Accuracy MTEB nativa sobre las 1.381 filas oficiales de test (10 sondeos) | 89,5800% |
+| Accuracy sobre las 1.371 filas restantes tras eliminar coincidencias normalizadas con entrenamiento | 89,5040% |
+
+No se han publicado resultados comparativos con modelos similares en la información disponible. No se reportan métricas por clase, F1, precisión, recall ni calibración de probabilidades.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible, al desconocerse el tamano del modelo.
-- GPU recomendadas: no disponible.
-- Compatibilidad con GPU de consumo: no disponible.
-- Opciones de despliegue (vLLM, llama.cpp, Ollama, TGI): no disponible.
-- Latencia y throughput estimados: no disponible.
+- VRAM estimada para inferencia: 0 GB (modelo léxico sin pesos neuronales; el propio autor muestra la ejecución en `device="cpu"`).
+- GPU recomendadas: no aplica; cualquier CPU sirve. No hay GPU recomendada ni necesaria.
+- Cabe en cualquier consumer GPU, aunque no la necesita.
+- Opciones de despliegue: `sentence-transformers` con `trust_remote_code=True`; integrable en pipelines de Python en CPU. No se ha verificado disponibilidad en vLLM, llama.cpp, Ollama ni TGI, dado que no hay pesos GGUF ni un transformer estándar.
+- Latencia y throughput estimados: no disponibles; al tratarse de TF-IDF y un clasificador logístico, la latencia será dominada por el coste de normalización y tokenización en CPU, pero no se ha publicado ninguna medición.
 
 ## Comparativa con modelos similares
 
-No disponible. Al no conocerse la arquitectura, el tamano ni la tarea exacta del modelo, no es posible establecer una comparativa rigurosa con alternativas de la misma categoria.
+| Modelo | Tipo | Parametros | Contexto | Rendimiento | Licencia | Disponibilidad |
+|---|---|---|---|---|---|---|
+| Presonance Persian Emotion v1 | Clasificador léxico TF-IDF + logístico | No disponible (repo 0.0 GB) | No aplica | 89,58% accuracy local en test oficial | MIT | Hugging Face (saa938) |
+| Modelos de clasificación emocional persa basados en transformers (p. ej. variantes de ParsBERT ajustadas) | Transformer encoder | No disponible en la información | No disponible | No disponible | Variable | No disponible en la información |
+| Modelos multilingües de emoción (p. ej. XLM-R ajustado a clasificación emocional) | Transformer encoder | No disponible en la información | No disponible | No disponible | Variable | No disponible en la información |
+
+No se dispone de datos suficientes en la información proporcionada para construir una comparativa cuantitativa fiable con alternativas concretas.
 
 ## Limitaciones y advertencias
 
-- La model card no contiene descripcion funcional, lo que impide conocer el proposito real del modelo.
-- No hay informacion sobre sesgos conocidos ni sobre la composicion del dataset de entrenamiento.
-- Riesgo de alucinacion: no evaluable sin documentacion; si el modelo es generativo, el riesgo no puede descartarse.
-- Limitaciones de contexto e idioma: no disponibles; el nombre sugiere persa, pero no esta confirmado.
-- La licencia MIT permite uso comercial, pero la ausencia de especificaciones tecnicas hace desaconsejable su uso en produccion sin una evaluacion propia.
-- El repositorio registra cero descargas y cero likes, lo que sugiere que no ha sido validado por la comunidad.
-- No se han publicado formatos de pesos ni instrucciones de uso.
+- El modelo ejecuta código personalizado (`trust_remote_code=True`): el autor recomienda leer el módulo Python antes de habilitar código personalizado.
+- Ambigüedad en la etiqueta de la clase 3: la model card upstream indica "disgust" y la descripción de MTEB indica "love". Para reproducir resultados debe usarse la coordenada numérica.
+- Exposición de datos: la tarea original PersianTextEmotion comparte corpus con v2, por lo que las comparativas que excluyan datos de entrenamiento del modelo deben tratar ambas tareas como expuestas.
+- Diez textos de test coincidieron con textos de entrenamiento tras normalización; ninguno exactamente. La accuracy sobre las 1.371 filas restantes fue 89,5040%, ligeramente inferior a la reportada sobre todo el test.
+- Las métricas son mediciones locales del autor, no verificadas de forma independiente.
+- El modelo solo está entrenado para persa; no hay garantía de comportamiento en otros idiomas ni de manejo de transliteraciones o dialectos.
+- No se han publicado métricas por clase, calibración ni sesgos; el clasificador logístico sobre TF-IDF es sensible a la distribución léxica del corpus de entrenamiento y puede degradarse con vocabulario o dominios distintos.
+- El repositorio figura con 0 descargas y 0 likes en el momento de la consulta, lo que refleja ausencia de validación comunitaria.
+- Licencia MIT declarada para el modelo; el corpus upstream (SeyedAli, Persian-Text-Emotion) declara MIT, pero la tarjeta de MTEB v2 lista la licencia de la tarea como no especificada. Esto conviene verificarlo antes de uso comercial.
+- No se incluyen filas del conjunto de datos, etiquetas ni matrices de predicción en el release, según el autor.
 
 ## Enlaces
 
-- Repositorio en Hugging Face: https://huggingface.co/saa938/presonance-persian-emotion-v1
-- No se han encontrado otros enlaces (papers, blogs, repositorios o demos) en la informacion disponible.
+- Hugging Face: https://huggingface.co/saa938/presonance-persian-emotion-v1
+- Dataset upstream (SeyedAli, Persian-Text-Emotion): https://huggingface.co/datasets/SeyedAli/Persian-Text-Emotion/blob/518fcd2c8b89917c7696770672688217a2eabf88/README.md
+- Tarjeta de datos MTEB v2 (pinned): https://huggingface.co/datasets/mteb/persian_text_emotion/blob/a45594021eca1d1577296edc030d972a92ff26b3/README.md
+- Texto de la licencia MIT: https://opensource.org/license/mit

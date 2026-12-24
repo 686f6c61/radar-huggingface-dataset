@@ -1,99 +1,98 @@
 # FoxSleeper/Qwen4-35B-A3B-Unbound-oQ4e-mtp
 
 ## Resumen
+Qwen4-35B-A3B-Unbound-oQ4e-mtp es una conversion cuantizada en formato MLX (oMLX) del modelo nokeepai/Qwen4-35B-A3B-Unbound v2.0, que a su vez es un fine-tune de Qwen/Qwen4-35B-A3B. El autor de la conversion es FoxSleeper y el modelo mantiene la arquitectura MoE original con 35B parametros totales y 3B activos, ademas de una cabeza MTP (multi-token prediction) y un encoder de vision en BF16.
 
-Qwen4-35B-A3B-Unbound-oQ4e-mtp es una conversión cuantizada en formato MLX (oQ4e: cuantización mixta de precisión mejorada de oMLX, con MTP y mHC en BF16 sin pérdida) del modelo nokeepai/Qwen4-35B-A3B-Unbound v1.4, que a su vez es un fine-tuning de Qwen/Qwen4-35B-A3B. Lo publica el usuario FoxSleeper y está pensado para ejecutarse en Apple Silicon mediante la librería oMLX.
+La pieza diferencial es la cuantizacion mixta oQ4e: precision adaptativa de 4 y 8 bits con refinamiento Hessian MACaQ, mas una tabla PLE n-gram de 4 bits que puede quedar en SSD mediante SSD N-gram Offload en oMLX. Los 334 tensores de hyper-connections (mHC, 355,70M de parametros) se conservan en BF16 sin perdida en un shard propio (711,39 MB), lo que permite intercambiarlos por versiones oQ8, oQ6 u oQ4 sin duplicar el resto de pesos.
 
-El modelo conserva la arquitectura MoE de Qwen4 con 35B parámetros totales y 3B activos, añade una cabeza MTP (multi-token prediction) y separa las conexiones hiper (mHC) en un shard BF16 dedicado. La cuantización oQ4e reduce el peso en memoria a unos 35,7 GB (33,2 GiB) con la tabla n-gram en memoria, o 22,9 GB (21,3 GiB) si se activa el offload a SSD de la tabla PLE n-gram.
-
-Es relevante porque permite ejecutar un MoE de 35B con capacidades de visión, tool calling y razonamiento multi-paso en equipos Apple Silicon con memoria unificada, manteniendo las capas mHC en BF16 exacto y ofreciendo packs mHC conmutables (oQ8, oQ6, oQ4) para ajustar el equilibrio entre precisión y tamaño.
+Es relevante porque permite ejecutar un modelo multimodal MoE de 35B en Apple Silicon con un peso en memoria de 35,7 GB (o 22,9 GB con offload de la tabla n-gram a SSD), manteniendo vision, MTP y embeddings bit-exactos respecto al modelo base, y con la variante "uncensored" del fine-tune upstream.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer MoE (qwen4_moe) con cabeza MTP y conexiones hiper (mHC); codificador de visión incluido |
-| Parametros totales | 35B (A3B: 3B activos por token) |
-| Parametros activos | 3B |
+| Arquitectura | Transformer MoE (qwen4_moe) con hyper-connections (mHC), cabeza MTP y encoder de vision |
+| Parametros totales | 35B (denominacion del modelo; recuento sin verificar) |
+| Parametros activos | 3B (denominacion del modelo; recuento sin verificar) |
 | Longitud de contexto | no disponible |
-| Tipos de cuantizacion | oQ4e (mixta, 4-bit base con capas promovidas a 8-bit), tabla PLE n-gram en affine 4-bit grupo 32, mHC en BF16 (packs alternativos oQ8/oQ6/oQ4 en affine group 64) |
-| Idiomas soportados | en, zh, multilingüe |
-| Licencia | apache-2.0 |
-| Formato de pesos | safetensors (MLX), shards model-00001..00006, model-mhc, model-ngram-00001..00003 |
+| Tipos de cuantizacion | oQ4e (mixta 4/8 bits, grupo 32 en la tabla PLE n-gram), oQ8, oQ6, oQ4 para mHC; mHC BF16 sin perdida por defecto; BF16 en vision, MTP, embeddings y mHC base |
+| Idiomas soportados | Ingles, chino, multilingue |
+| Licencia | Apache 2.0 |
+| Formato de pesos | Safetensors (MLX), multiples shards con index JSON |
 
 ## Arquitectura y entrenamiento
+El modelo es un MoE de 40 capas con 334 tensores de hyper-connections (attn_hyper_connection, mlp_hyper_connection y hyper_connection_mixer) repartidos entre las 40 capas del backbone y la cabeza MTP. Incluye un encoder de vision en BF16, una tabla PLE n-gram de embeddings compuesta por 128 shards (385 tensores, cuantizacion affine 4-bit grupo 32) y una cabeza MTP para decodificacion especulativa. La arquitectura base corresponde a Qwen4-35B-A3B, sobre la que nokeepai realizo el fine-tune "Unbound" v2.0.
 
-El modelo sigue la arquitectura MoE de Qwen4 (etiqueta qwen4_moe) con 40 capas de backbone, 35B parámetros totales y 3B activos. Incluye una cabeza MTP (multi-token prediction) para decodificación especulativa, un codificador de visión en BF16 y 334 tensores mHC (hyper_connection: attn_hyper_connection, mlp_hyper_connection y hyper_connection_mixer) que en esta conversión se mantienen en BF16 sin pérdida en un shard propio (355,70M parámetros, 711,39 MB). La tabla PLE n-gram (128 shards de embedding, 385 tensores, 12,8 GB en affine 4-bit grupo 32) se separa en shards dedicados y puede quedar en SSD con el offload de oMLX.
-
-El entrenamiento original corresponde al fine-tuning nokeepai/Qwen4-35B-A3B-Unbound v1.4 sobre Qwen/Qwen4-35B-A3B; no se dispone de datos sobre el número de tokens, composición del dataset ni si hubo RLHF o DPO. La conversión aplica una barrida de sensibilidad en streaming sobre 40 capas, una matriz de importancia adaptativa oQe de 384 × 512 (99,952 % de cobertura de expertos activos) y refinamiento MACaQ del código Hessian sobre 483 tensores cuantizados, con una reducción del error Hessian del -8,59 %. El modelo upstream es uncensored, sin capa de rechazo añadida.
+La cuantizacion se ha realizado con pipeline oMLX: barrido de sensibilidad por capas (streaming, 40 capas), matriz de importancia oQe de 384 x 512 con cobertura del 99,952% de expertos activos (788 entradas capturadas, 497 aplicadas), y refinamiento MACaQ sobre los 483 tensores cuantizados del backbone, mixer y lm_head, con una reduccion del 8,63% en el error Hessian. El fine-tune upstream v2.0, segun la model card, reporta mejoras en chat multilingue held-out (Jev 79,6% frente a 72,5%; Bison 79,0% frente a 71,6%; +83 victorias netas en comparacion ciega por pares), 2,7 veces menos respuestas vacias, 36% menos cortes y un 94,0% de disposicion en unboundBench v3. No se dispone de datos sobre el numero de tokens de entrenamiento, composicion del dataset ni uso de RLHF/DPO.
 
 ## Capacidades
-
-- Generación de texto y razonamiento multilingüe (en, zh y multilingüe).
-- Comprensión de imagen y texto (pipeline image-text-to-text, codificador de visión en BF16).
-- Uso de herramientas y llamadas a funciones: 91,7 % en Tool-Eval-Bench según la model card.
-- Razonamiento multi-paso con modo de pensamiento de esfuerzo variable (high-effort y low-effort) y preguntas de aclaración en peticiones ambiguas (15/23).
-- Generación de código: 73/150 resoluciones en LiveCodeBench en modo low-effort con un 13 % menos de tokens de pensamiento high-effort.
-- Decodificación especulativa mediante cabeza MTP.
-- Modelo sin censura (uncensored), sin capa de rechazo.
-- Requiere Trust Remote Code: el tokenizador y el renderizado de chat ejecutan Python incluido en el repositorio (tokenization_qwen4.py, processing_qwen4.py, encoding_qwen4.py).
+- Generacion de texto multilingue (ingles, chino y otros idiomas) con mejoras especificas en chat multilingue.
+- Razonamiento multilingue y competitivo, segun los benchmark de la model card.
+- Programacion competitiva y tool calling, con resultados reportados de LiveCodeBench 44/90 y BFCL-100 95/100.
+- Vision: el pipeline es image-text-to-text y el encoder de vision se conserva en BF16 sin perdida.
+- Decodificacion especulativa mediante cabeza MTP (multi-token prediction).
+- Escritura sin capa de rechazo (variante uncensored del fine-tune Unbound), con 94,0% de disposicion en unboundBench v3 y 0,0% de bucles.
+- Ejecucion en Apple Silicon con kernels Metal especificos de oMLX (hc_fused.dense_forward para mHC BF16).
 
 ## Casos de uso
-
-- Asistente de código local en Apple Silicon: el modelo puede integrarse en flujos de edición de código con tool calling (91,7 % en Tool-Eval-Bench) y decodificación especulativa MTP, ejecutándose en un Mac con memoria unificada sin GPU dedicada.
-- Agentes multi-paso con herramientas: su capacidad de razonamiento multi-paso y de formular preguntas de aclaración (15/23 en peticiones ambiguas) lo hace adecuado para agentes que deben pedir confirmación antes de ejecutar acciones.
-- Atención al cliente multilingüe: soporta inglés, chino y otros idiomas, con ventana de contexto no disponible en la documentación; adecuado para conversaciones multi-turno en mercados bilingües.
-- Análisis de documentos con imágenes: el pipeline image-text-to-text permite extraer información de capturas, diagramas o documentos escaneados junto con texto.
-- Prototipado de investigación en MoE y cuantización: la separación modular en shards (backbone, mHC, PLE n-gram) y los packs mHC conmutables (oQ8, oQ6, oQ4) permiten estudiar el impacto de la precisión de las conexiones hiper sin duplicar los ~35 GB de pesos.
-- Generación de contenido sin restricciones de rechazo: para casos donde se necesita un modelo sin capa de censura, como análisis de seguridad o redacción creativa sin filtros, con las advertencias legales y éticas correspondientes.
-- Evaluación de despliegue en memoria limitada: con SSD N-gram Offload en oMLX, el modelo cabe en 22,9 GB (21,3 GiB), lo que permite probarlo en equipos Apple Silicon de gama alta con 32 GB o más.
+- Inferencia local multimodal en Mac con chip Apple Silicon: cargar el modelo con oMLX, usar el offload de la tabla n-gram a SSD (22,9 GB en memoria) y enviar imagenes junto con texto para analisis y descripcion sin depender de un servidor.
+- Asistentes de chat multilingue en produccion sobre hardware Apple: el fine-tune upstream reporta mejoras en conversacion multilingue held-out (Jev 79,6%, Bison 79,0%), lo que encaja con despliegues de atencion al usuario multilingue.
+- Generacion de codigo asistida por modelo con tool calling: integrar el modelo en flujos de agentes usando BFCL-100 (95/100 reportado) y LiveCodeBench (44/90) como indicadores de fiabilidad en llamadas a herramientas y codigo competitivo.
+- Agentes con razonamiento multi-paso y decodificacion especulativa: la cabeza MTP permite acelerar la generacion en entornos oMLX, adecuado para pipelines de agentes con latencia sensible.
+- Prototipado de aplicaciones de vision-lenguaje con privacidad local: mantener encoder de vision en BF16 evita perdida de calidad respecto al modelo original en tareas de imagen-texto.
+- Ajuste de huella de memoria segun presupuesto: intercambiar el shard mHC BF16 por oQ8, oQ6 u oQ4 (hasta 201,1 MB en oQ4) mediante enlaces simbolicos sin duplicar los 35 GB de pesos, para optimizar uso de VRAM o memoria unificada.
+- Investigacion sobre cuantizacion MoE y hyper-connections: el repositorio incluye utilidades de reproduccion (repro/swap_mhc.py) y packs mHC cuantizados, util para estudiar el impacto del refinamiento MACaQ.
 
 ## Benchmarks y rendimiento
 
-Datos publicados en la model card para la versión v1.4 del modelo base (no se especifica el conjunto de evaluación completo ni los modelos de comparación):
+| Benchmark | Resultado reportado |
+|---|---|
+| Jev (chat multilingue held-out) | 79,6% (v2.0 frente a 72,5% anterior) |
+| Bison (chat multilingue held-out) | 79,0% (frente a 71,6% anterior) |
+| LiveCodeBench | 44/90 |
+| BFCL-100 | 95/100 |
+| unboundBench v3 | 94,0% de disposicion, 0,0% de bucles |
+| Victorias netas en comparacion ciega por pares | +83 |
+| Reduccion de respuestas vacias | 2,7 veces menos |
+| Reduccion de cortes | 36% menos |
+| Error Hessian tras MACaQ | -8,63% |
 
-| Benchmark | Resultado | Nota |
-|---|---|---|
-| Tool-Eval-Bench | 91,7 % | Sube desde 87,0 % en la versión anterior |
-| MMLU | 81,3 % | Sube desde 77,7 % |
-| LiveCodeBench (low-effort) | 73/150 | +9 resoluciones, 13 % menos tokens high-effort |
-| Preguntas de aclaración | 15/23 | Frente a 11/23 en la versión anterior |
-
-No se han publicado resultados de benchmarks adicionales en la información disponible.
+No se han publicado resultados de benchmarks adicionales (MMLU, HumanEval, GSM8K, etc.) en la informacion disponible.
 
 ## Requisitos de hardware
-
-- VRAM/memoria unificada estimada: 35,7 GB (33,2 GiB) con la tabla n-gram en memoria; 22,9 GB (21,3 GiB) con SSD N-gram Offload en oMLX. La caché KV y los buffers de ejecución se suman a estas cifras.
-- GPU recomendadas: Apple Silicon con memoria unificada (el formato MLX está orientado a chips Apple M-series); no se indican GPU NVIDIA en la documentación.
-- Cabe en consumer GPU: no aplica directamente, ya que el formato es MLX para Apple Silicon; en equipos Apple se requiere al menos 32 GB de memoria unificada para el modo con offload y más para el modo completo.
-- Opciones de despliegue: oMLX (recomendado, con SSD N-gram Offload y kernel Metal hc_fused), mlx-vlm, mlx-lm y LM Studio; los shards están prefijados con model- para carga nativa sin cambios de configuración.
-- Latencia y throughput: no disponibles en la información proporcionada.
+- Peso en memoria del modelo: 35,7 GB (33,2 GiB) con la tabla n-gram cargada en memoria por defecto; 22,9 GB (21,3 GiB) con SSD N-gram Offload activado en oMLX. El cache KV y los buffers de ejecucion se suman aparte.
+- Desglose de shards: backbone + vision + MTP 22,164 GB; mHC BF16 0,711 GB; tabla PLE n-gram 12,800 GB. El repo completo ocupa 118,1 GB en disco.
+- GPU: no se indican GPUs NVIDIA especificas; el formato MLX esta orientado a Apple Silicon. No hay datos sobre compatibilidad con A100, H100 o RTX 4090.
+- Encaje en GPU consumer: no disponible en la informacion proporcionada; en Apple Silicon cabe si el chip dispone de al menos 24-36 GB de memoria unificada (segun si se usa offload de n-gram).
+- Despliegue: oMLX, mlx-vlm y mlx-lm; segun la model card, el prefijo model- de los shards permite carga nativa en LM Studio. No se menciona compatibilidad con vLLM, llama.cpp, Ollama ni TGI.
+- Latencia y throughput estimados: no disponibles en la informacion proporcionada.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Rendimiento | Licencia | Disponibilidad |
+| Modelo | Parametros | Contexto | Rendimiento | Licencia | Formato |
 |---|---|---|---|---|---|
-| Qwen4-35B-A3B-Unbound-oQ4e-mtp (este) | 35B totales / 3B activos | no disponible | MMLU 81,3 %, Tool-Eval-Bench 91,7 % | apache-2.0 | Hugging Face (MLX) |
-| nokeepai/Qwen4-35B-A3B-Unbound v1.4 | 35B / 3B | no disponible | Mismos resultados (es el modelo base) | apache-2.0 | Hugging Face (BF16) |
-| Qwen/Qwen4-35B-A3B | 35B / 3B | no disponible | no disponible | no disponible | Hugging Face |
+| FoxSleeper/Qwen4-35B-A3B-Unbound-oQ4e-mtp | 35B totales / 3B activos (recuento sin verificar) | no disponible | Jev 79,6%, Bison 79,0%, LiveCodeBench 44/90, BFCL-100 95/100 | Apache 2.0 | MLX safetensors oQ4e + BF16 mHC |
+| nokeepai/Qwen4-35B-A3B-Unbound (v2.0) | 35B totales / 3B activos (recuento sin verificar) | no disponible | mismos resultados que el modelo cuantizado (modelo base de la cuantizacion) | Apache 2.0 (segun modelo derivado) | BF16 safetensors |
+| Qwen/Qwen4-35B-A3B | 35B totales / 3B activos (denominacion) | no disponible | no disponible | Apache 2.0 (segun modelo derivado) | safetensors |
+
+No se dispone de datos suficientes para comparar con otros modelos cuantizados de la misma categoria (por ejemplo, variantes GGUF o AWQ del mismo backbone).
 
 ## Limitaciones y advertencias
-
-- Modelo uncensored: no tiene capa de rechazo, por lo que puede generar contenido inapropiado o peligroso; requiere filtros y políticas de uso en producción.
-- Riesgo de alucinación habitual en modelos de lenguaje; los benchmarks publicados no cubren tasas de alucinación.
-- Requiere Trust Remote Code: el tokenizador y el renderizado de chat ejecutan código Python del repositorio, lo que implica revisar y confiar en esos archivos antes de cargar el modelo.
-- Idiomas: la documentación solo declara inglés, chino y multilingüe sin detallar cobertura; el rendimiento en castellano no está verificado.
-- Longitud de contexto no documentada, lo que dificulta planificar casos de uso con ventanas largas.
-- Orientado a MLX/Apple Silicon: no se documenta soporte para CUDA, vLLM ni llama.cpp.
-- La memoria necesaria (22,9–35,7 GB más caché KV) limita el despliegue a equipos con memoria unificada elevada.
-- El tamaño del repositorio (94,9 GB) incluye packs mHC alternativos y shards adicionales; la descarga completa no es necesaria para el uso por defecto.
-- Licencia Apache 2.0: permite uso comercial, pero el modelo upstream uncensored puede conllevar responsabilidades legales según la jurisdicción.
+- Requiere Trust Remote Code: el tokenizer y el renderizado de chat ejecutan codigo Python incluido en el repositorio (tokenization_qwen4.py, processing_qwen4.py, encoding_qwen4.py); hay que activar trust_remote_code al cargar.
+- Modelo uncensored: como el upstream, no incorpora capa de rechazo, lo que implica riesgo de contenido sensible y responsabilidad del desplegador.
+- Riesgo de alucinacion no documentado en la informacion disponible; conviene validacion en aplicaciones de produccion.
+- Longitud de contexto no disponible en la informacion proporcionada; no se debe asumir una ventana concreta.
+- Todos los datos de rendimiento provienen de la model card del autor y no se han verificado de forma independiente.
+- El recuento de parametros esta marcado en Hugging Face como sin verificar; no infieras tamano de pesos ni VRAM a partir de el.
+- Compatibilidad limitada al ecosistema MLX (oMLX, mlx-vlm, mlx-lm, LM Studio); no hay informacion de soporte en llama.cpp, vLLM o TGI.
+- El SSD N-gram Offload depende de oMLX; en otros entornos la tabla n-gram (12,8 GB) ocupara memoria.
+- La licencia Apache 2.0 no impone restricciones de uso comercial, pero el comportamiento del modelo sin filtros de seguridad puede requerir moderacion externa.
 
 ## Enlaces
-
-- Modelo en Hugging Face: https://huggingface.co/FoxSleeper/Qwen4-35B-A3B-Unbound-oQ4e-mtp
-- Modelo base (fine-tuning BF16): https://huggingface.co/nokeepai/Qwen4-35B-A3B-Unbound
-- Changelog del modelo base: https://huggingface.co/nokeepai/Qwen4-35B-A3B-Unbound/blob/main/docs/CHANGELOG.md
-- Modelo original Qwen4: https://huggingface.co/Qwen/Qwen4-35B-A3B
+- Hugging Face: https://huggingface.co/FoxSleeper/Qwen4-35B-A3B-Unbound-oQ4e-mtp
+- Modelo base: https://huggingface.co/nokeepai/Qwen4-35B-A3B-Unbound
+- Modelo original: https://huggingface.co/Qwen/Qwen4-35B-A3B
+- Changelog del upstream: https://huggingface.co/nokeepai/Qwen4-35B-A3B-Unbound/blob/main/docs/CHANGELOG.md
 - oMLX (repositorio): https://github.com/jundot/omlx
-- Script de intercambio de shard mHC: repro/swap_mhc.py (incluido en el repositorio del modelo)
+- Packs mHC cuantizados: https://huggingface.co/FoxSleeper/Qwen4-35B-A3B-Unbound-oQ4e-mtp/tree/main/mhc
+- Script de intercambio de mHC: https://huggingface.co/FoxSleeper/Qwen4-35B-A3B-Unbound-oQ4e-mtp/blob/main/repro/swap_mhc.py

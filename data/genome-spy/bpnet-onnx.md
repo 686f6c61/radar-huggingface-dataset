@@ -2,50 +2,53 @@
 
 ## Resumen
 
-BPNet-ONNX es una coleccion de 11.695 modelos en formato ONNX para la prediccion de union de proteinas al ADN a partir de datos de ChIP-seq. Los modelos originales fueron desarrollados por el Kundaje Lab utilizando datos del consorcio ENCODE, y esta publicacion los redistribuye convertidos a ONNX para su ejecucion con ONNX Runtime en Python o con ONNX Runtime Web en navegador (WebGPU o WASM). La coleccion cubre 2.339 experimentos, cada uno con cinco modelos (folds) de validacion cruzada.
+BPNet-ONNX es un repositorio de modelos ONNX derivados de BPNet, la red neuronal convolucional de la Kundaje Lab para predecir la union de factores de transcripcion a ADN a partir de datos ChIP-seq de ENCODE. El repositorio, publicado por genome-spy, empaqueta 11 695 modelos en formato ONNX: cinco folds por cada uno de los 2 339 experimentos disponibles. Resuelve el problema de llevar modelos de genomica profunda a entornos de produccion y navegador sin depender de TensorFlow, gracias a ONNX Runtime en Python y ONNX Runtime Web con WebGPU o WASM.
 
-No se trata de un modelo de lenguaje ni de un transformer generativo, sino de una red neuronal especializada en genomica computacional que predice perfiles de enriquecimiento de ChIP-seq base a base. La arquitectura subyacente es BPNet (Base Pair Network), una red convolucional disenada para modelar resolucion a nivel de par de bases con interpretabilidad mediante mapas de importancia.
+La relevancia actual del proyecto es doble: por un lado, estandariza una familia grande de modelos de biologia computacional en un formato portable e interoperable; por el otro, habilita inferencia en cliente (navegador) sobre secuencias de ADN, algo poco comun en modelos de genomica. Los modelos originales provienen de la Kundaje Lab y usan datos de ENCODE; el repositorio conserva en `source/` las descripciones y resultados originales.
 
-La relevancia actual del repositorio radica en su empaquetado: al ofrecer los pesos en ONNX con una interfaz de entrada/salida documentada y un manifiesto de modelos aceptados, facilita el despliegue en navegador y en pipelines ligeros sin dependencias de frameworks de aprendizaje profundo pesados. El tamano del repositorio es de 8,5 GB.
+El input es una secuencia de ADN codificada en cuatro canales float32 (A, C, G, T) de longitud 2 114 bases, junto con controles opcionales de perfil (1000 posiciones, hebra plus y minus) y totales de control. La salida son logits por posicion para 1 000 bases (que comienzan 557 bases dentro de la secuencia de entrada, en coordenadas humanas hg38) y un log del conteo total en escala natural.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | BPNet (red convolucional para genomica, prediccion de perfiles ChIP-seq) |
+| Arquitectura | BPNet (red neuronal convolucional, CNN) para prediccion de perfiles ChIP-seq, exportada a ONNX |
 | Parametros totales | no disponible |
-| Parametros activos | no aplica (no es MoE) |
-| Longitud de contexto | no aplica; entrada fija de 2.114 bases de ADN |
-| Tipos de cuantizacion | no disponible (pesos en ONNX, presumiblemente float32) |
-| Idiomas soportados | no aplica (modelo de genomica, no linguistico) |
+| Parametros activos | no disponible (no es un modelo MoE) |
+| Longitud de contexto | no aplica; ventana de entrada de 2 114 bases de ADN y salida de 1 000 posiciones |
+| Tipos de cuantizacion | no disponible (pesos ONNX float32; no se documentan variantes cuantizadas) |
+| Idiomas soportados | no aplica (modelo sobre secuencias de ADN, no sobre texto) |
 | Licencia | MIT |
-| Formato de pesos | ONNX (ejecutable con onnxruntime y onnxruntime-web) |
+| Formato de pesos | ONNX |
 
 ## Arquitectura y entrenamiento
 
-BPNet es una red neuronal convolucional de una dimension que opera directamente sobre secuencias de ADN codificadas en cuatro canales (A, C, G, T) y produce dos salidas: un perfil de logits por posicion para las hebras plus y minus (`profile_logits`, forma `[N, 2, 1000]`) y un recuento total predicho en escala logaritmica natural (`log_counts`, forma `[N, 1]`). La ventana de entrada es de 2.114 pares de bases y la region predicha de 1.000 bases comienza 557 bases dentro de la secuencia de entrada, en coordenadas de referencia humana hg38. La red incorpora controles experimentales opcionales mediante dos entradas adicionales: conteos de control por posicion (`profile_controls`) y totales de control en logaritmo natural (`count_controls`).
+Los modelos son BPNet exportados a ONNX. BPNet es una arquitectura convolutional disenada para predecir perfiles de union de factores de transcripcion a resolucion de base a partir de secuencias de ADN; originalmente se entrena sobre datos ChIP-seq de ENCODE. En este repositorio se conservan 2 339 experimentos y cinco folds por experimento, es decir, 11 695 modelos en total, cada uno en formato ONNX para ejecucion mediante ONNX Runtime.
 
-Los modelos originales fueron entrenados por el Kundaje Lab con datos de ChIP-seq del consorcio ENCODE. La coleccion incluye cinco folds por experimento (validacion cruzada), lo que permite promediar predicciones y estimar incertidumbre. No se dispone en la informacion proporcionada de detalles sobre el numero de tokens de entrenamiento, composicion exacta del dataset, ni uso de tecnicas de RLHF o DPO, que en cualquier caso no aplican a este tipo de modelo. La innovacion practica de esta publicacion es la conversion a ONNX y la inclusion de un manifiesto (`accepted-manifest.json`) que enumera los modelos y rutas de artefactos disponibles.
+La interfaz de entrada/salida del modelo es: `sequence` de forma `[N, 4, 2114]` con codificacion one-hot en orden A, C, G, T (las bases desconocidas se codifican como cuatro ceros); `profile_controls` de forma `[N, 2, 1000]` con conteos de control por posicion en hebras plus y minus; `count_controls` de forma `[N, 2]` con logaritmos naturales de los totales de control. Las salidas son `profile_logits` (`[N, 2, 1000]`) y `log_counts` (`[N, 1]`), donde el conteo total es compartido entre ambas hebras.
+
+No se documentan en la model card datos concretos sobre tokens de entrenamiento, composicion del dataset, tecnicas de ajuste (RLHF, DPO) ni innovaciones adicionales; remite a la Kundaje Lab y a la carpeta `source/` del repositorio para detalles originales.
 
 ## Capacidades
 
-- Prediccion de perfiles de union de proteinas al ADN (factores de transcripcion y otras proteinas) a resolucion de par de bases a partir de datos de ChIP-seq.
-- Prediccion de recuento total de lecturas por experimento en escala logaritmica natural.
-- Modelado de ambas hebras (plus y minus) con un recuento total compartido.
-- Incorporacion de controles experimentales medidos o prediccion solo a partir de secuencia (controles a cero).
-- Ejecucion en Python mediante ONNX Runtime y en navegador mediante ONNX Runtime Web con WebGPU o WASM.
-- Cobertura de 2.339 experimentos con cinco folds cada uno para promediado y estimacion de variabilidad.
-- No soporta tool calling, agentes, razonamiento multi-paso ni capacidades multilingues; no es un modelo de lenguaje.
+- Prediccion de union de proteinas a ADN (ChIP-seq) a partir de secuencias de ADN de 2 114 bases.
+- Prediccion de perfiles por posicion en hebras plus y minus (1 000 bases de salida).
+- Prediccion de conteo total (log natural) compatible con normalizacion de controles.
+- Manejo de controles experimentales (`profile_controls` y `count_controls`) o prediccion solo con secuencia (controles a cero).
+- Ejecucion via ONNX Runtime en Python y via ONNX Runtime Web en navegador (WebGPU o WASM).
+- Cobertura de 2 339 experimentos con cinco folds por experimento para ensamblado o validacion cruzada.
+- Manifest (`accepted-manifest.json`) para descubrir modelos y rutas de artefactos.
+- No contempla generacion de texto, vision, tool calling ni agentes multi-paso; no es un modelo de lenguaje.
 
 ## Casos de uso
 
-- Analisis de ChIP-seq en pipelines bioinformaticos: cargar el modelo ONNX correspondiente al experimento de interes y predecir el perfil de union sobre secuencias candidatas, sustituyendo o complementando el analisis de picos tradicional.
-- Visualizacion interactiva en navegador: gracias a ONNX Runtime Web y WebGPU, se puede desplegar la inferencia directamente en una aplicacion web para explorar predicciones sobre regiones genomicas sin servidor backend.
-- Priorizacion de variantes en regiones reguladoras: evaluar como secuencias con variantes afectan al perfil predicho de union de un factor de transcripcion, comparando la salida del modelo sobre la secuencia de referencia y la alternativa.
-- Analisis de importancia de bases: al ser una red convolucional con salidas densas, permite derivar mapas de contribucion por posicion para identificar motivos relevantes en la secuencia de entrada.
-- Validacion cruzada de experimentos ENCODE: usar los cinco folds por experimento para obtener predicciones promediadas y medir la consistencia entre folds como indicador de robustez.
-- Docencia y prototipado en genomica computacional: el formato ONNX y el ejemplo en Python de la model card permiten reproducir inferencia en pocas lineas sin instalar frameworks de deep learning completos.
-- Integracion en entornos con recursos limitados: al ejecutarse con ONNX Runtime en CPU o en navegador, se puede desplegar en infraestructura sin GPU dedicada.
+- Variante de efecto funcional en region no codificante: puntuar cambios puntuales en secuencias candidatas usando `sequence` y comparando senales predichas en `profile_logits` y `log_counts`; el modelo da perfiles de union por base para priorizar variantes.
+- Analisis de accesibilidad y union en navegador: integrar ONNX Runtime Web con WebGPU para evaluar secuencias de ADN directamente en una aplicacion web sin back-end, usando las 2 114 bases de contexto.
+- Priorizacion de experimentos ENCODE: consultar `accepted-manifest.json` y ejecutar el modelo correspondiente al factor de transcripcion y condicion celular de interes, usando los cinco folds para estimar incertidumbre.
+- Evaluacion de motivos de union: usar la salida `profile_logits` por posicion para inspeccionar la contribucion local de cada base dentro de la ventana de 1 000 posiciones desplazada 557 bases respecto al inicio.
+- Integracion de controles reales: alimentar `profile_controls` y `count_controls` con conteos ChIP-seq medidos para obtener predicciones calibradas frente a condiciones experimentales concretas.
+- Prediccion solo con secuencia: en escenarios donde no hay controles disponibles, rellenar con ceros y obtener una prediccion base de union, util en cribados masivos de disenos sinteticos.
+- Portabilidad reproduceible en pipelines bioinformaticos: al estar en ONNX, los modelos pueden embeberse en flujos Python existentes y versionarse con el SHA del repositorio via `huggingface_hub`.
 
 ## Benchmarks y rendimiento
 
@@ -53,38 +56,39 @@ No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible en la informacion proporcionada. El repositorio completo ocupa 8,5 GB, pero cada modelo individual (un fold de un experimento) es un subconjunto de ese total; el tamano por modelo no se especifica.
-- GPU recomendadas: no disponible. La model card menciona ejecucion en CPU (`CPUExecutionProvider`) y en navegador con WebGPU o WASM, lo que sugiere que la inferencia por modelo es ligera.
-- Compatibilidad con GPU de consumo: probable segun el diseno (ejecucion en WebGPU y CPU), pero no se confirma con datos de VRAM en la informacion disponible.
-- Opciones de despliegue: ONNX Runtime (Python) y ONNX Runtime Web (navegador, WebGPU o WASM). No se mencionan vLLM, llama.cpp, Ollama ni TGI, que no aplican a este tipo de modelo.
-- Latencia y throughput estimados: no disponibles.
+- VRAM estimada para inferencia: no disponible. El repositorio ocupa 8,5 GB en total pero contiene 11 695 modelos; el tamano de un artefacto ONNX individual no se especifica en la informacion.
+- GPU recomendadas: no disponible; los ejemplos oficiales usan `CPUExecutionProvider`.
+- Cabe en GPU de consumo: si, con la precaucion de que el tamano individual de cada fold no esta documentado; el soporte de WebGPU/WASM indica que el diseno apunta a GPUs integradas y navegador.
+- Opciones de despliegue: ONNX Runtime (Python, `CPUExecutionProvider` y otros providers no listados), ONNX Runtime Web con WebGPU o WASM.
+- Latencia y throughput estimados: no disponible.
+- Otros requisitos: `huggingface_hub`, `onnxruntime` y `numpy` para el ejemplo en Python.
 
 ## Comparativa con modelos similares
 
-| Modelo | Tipo | Entrada | Salida | Formato | Licencia |
+| Modelo | Parametros | Contexto/entrada | Formato | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| BPNet-ONNX (este) | BPNet convertido a ONNX | Secuencia de 2.114 pb + controles | Perfil 2x1000 + log count | ONNX | MIT |
-| Modelos originales Kundaje Lab | BPNet en framework original | Igual | Igual | no disponible | segun repositorio original |
-| Otras colecciones ChIP-seq ENCODE | no disponible | no disponible | no disponible | no disponible | no disponible |
+| BPNet-ONNX (genome-spy) | no disponible | 2 114 bases de ADN | ONNX | MIT | Hugging Face (genome-spy/BPNet-ONNX) |
+| BPNet original (Kundaje Lab) | no disponible | 2 114 bases de ADN | no disponible en la informacion | no disponible en la informacion | Hugging Face (kundajelab) y `source/` del repo |
+| Otros modelos de union TF (p. ej. de la misma categoria) | no disponible | no disponible | no disponible | no disponible | no disponible |
 
-No se dispone en la informacion proporcionada de datos de rendimiento ni de especificaciones detalladas de modelos alternativos para establecer una comparativa cuantitativa.
+El rival directo es el BPNet original de Kundaje Lab, del que este repositorio es una reexportacion a ONNX; no se dispone de comparativas cuantitativas entre ambos en la informacion proporcionada. No se conocen otras alternativas comparables con detalle suficiente en la informacion disponible.
 
 ## Limitaciones y advertencias
 
-- Modelo especifico de genomica: no es un modelo de lenguaje y no debe evaluarse con criterios de NLP (MMLU, HumanEval, etc.).
-- Entrada de longitud fija: la secuencia debe tener exactamente 2.114 pares de bases; no admite ventanas variables.
-- Coordenadas humanas: la region predicha se define en referencia hg38, lo que limita su aplicacion directa a otros genomas sin remapeo.
-- Cobertura limitada a los 2.339 experimentos incluidos; no generaliza a factores o condiciones no representados en ENCODE.
-- Las predicciones dependen de la calidad y del diseno experimental de los datos ENCODE originales; los sesgos de dichos datos se heredan.
-- Riesgo de sobreinterpretacion: los perfiles predichos son estimaciones estadisticas, no evidencia experimental; deben validarse con datos independientes.
-- Licencia MIT para los pesos, segun la model card; conviene revisar el contenido de `source/` para las condiciones y citas de los modelos originales.
-- El repositorio es de gran tamano (8,5 GB); la descarga completa puede ser costosa si solo se necesita un experimento concreto, por lo que se recomienda usar el manifiesto para descargar solo los artefactos necesarios.
-- Sin datos publicados de benchmarks ni de latencia en la informacion disponible.
+- No es un modelo de lenguaje: no procesa texto, no soporta idiomas ni generacion de lenguaje; su dominio son secuencias de ADN con la codificacion A, C, G, T.
+- La salida esta en coordenadas humanas hg38 y la ventana de 2 114 bases produce 1 000 posiciones de perfil desplazadas 557 bases; usar fuera de ese encuadre exige adaptar la interpretacion.
+- Las bases desconocidas se codifican como cuatro ceros; secuencias con bases no canonicas pueden degradar las predicciones.
+- Los controles son opcionales; usar ceros (prediccion solo con secuencia) reduce la calibracion frente a condiciones experimentales reales.
+- Se recomienda usar los cinco folds y, cuando sea posible, los controles medidos; no se documentan metricas de evaluacion propias en la model card.
+- El repositorio es grande (8,5 GB) y agrupa 11 695 modelos; descargar unicamente el artefacto necesario mediante el manifest es relevante para evitar transferencias innecesarias.
+- Licencia MIT para los pesos; los datos de origen ENCODE y los modelos originales de Kundaje Lab pueden tener sus propios terminos que conviene revisar en `source/`.
+- Riesgo de sobreinterpretacion biologica: las predicciones de union deben contrastarse con ensayos experimentales; la documentacion no reporta tasas de falsos positivos.
 
 ## Enlaces
 
-- Repositorio Hugging Face: https://huggingface.co/genome-spy/BPNet-ONNX
-- Modelos originales del Kundaje Lab: https://huggingface.co/kundajelab
-- Consorcio ENCODE (datos de origen): no disponible en la informacion proporcionada
-- Paper de BPNet: no disponible en la informacion proporcionada
-- Repositorio de codigo o demo: no disponible en la informacion proporcionada
+- Repositorio en Hugging Face: https://huggingface.co/genome-spy/BPNet-ONNX
+- Kundaje Lab en Hugging Face: https://huggingface.co/kundajelab
+- ONNX Runtime (documentacion): no disponible en la informacion proporcionada
+- Paper original de BPNet: no disponible en la informacion proporcionada
+- Datos ENCODE: no disponible (solo se mencionan como origen de datos)
+- Folder `source/` del repositorio: descripciones y resultados originales de los modelos (ruta interna, no enlace externo)

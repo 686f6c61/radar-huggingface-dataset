@@ -1,88 +1,73 @@
 # FerroLoop/Dextra-1-12B-G4-Uncensored
 
 ## Resumen
+Dextra-1-12B-G4-Uncensored es un modelo de lenguaje y visión (image-text-to-text) desarrollado por FerroLoop, obtenido mediante ajuste fino del modelo google/gemma-4-12B-it (a su vez pasado por trohrbaugh/gemma-4-12b-it-heretic). Está orientado a tareas de "pure-vision", gui-grounding y computer-use, con soporte para trayectorias de cursor, lo que lo hace relevante para agentes que operan interfaces gráficas. La variante "uncensored" o "abliterated" implica que se han eliminado o reducido los mecanismos de rechazo del modelo base.
 
-Dextra-1-12B-G4-Uncensored es un modelo de vision-lenguaje (VLM) de 12.000 millones de parametros desarrollado por FerroLoop, derivado mediante fine-tuning de google/gemma-4-12B-it. El modelo esta especializado en tareas de comprension de interfaces graficas (GUI grounding) y computer-use, es decir, interpretar capturas de pantalla y localizar elementos interactivos para automatizar la interaccion con aplicaciones de escritorio y web. Su nombre indica una variante "uncensored" o "abliterated", obtenida mediante tecnicas de ablacion de direcciones de rechazo para reducir las negativas del modelo base ante peticiones sensibles.
-
-La arquitectura se etiqueta como gemma4_unified dentro de la libreria transformers, con pipeline image-text-to-text y pesos en formato safetensors. El contexto, los parametros activos y la composicion del dataset de entrenamiento no estan documentados en la informacion disponible. Su relevancia radica en cubrir un nicho concreto, los agentes de computer-use y el seguimiento de trayectorias de cursor, sobre una base multimodal de Gemma 4 con licencia Apache 2.0, lo que facilita su integracion en productos comerciales.
+El modelo cuenta con 11.959.730.224 parámetros totales (aproximadamente 12B), se distribuye en formato safetensors con un repositorio de 24,0 GB y está publicado bajo licencia apache-2.0. El acceso está restringido (gated), por lo que es necesario aceptar condiciones en Hugging Face antes de la descarga. La información disponible es limitada: no se detallan datos de entrenamiento, contexto, benchmarks ni idiomas soportados más allá de la etiqueta "en".
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer multimodal (etiqueta gemma4_unified), vision-lenguaje |
-| Parametros totales | 12B (segun el nombre del modelo) |
-| Parametros activos | no disponible (no se indica que sea MoE) |
+| Arquitectura | no disponible (etiqueta "gemma4_unified", transformer multimodal de la familia Gemma 4) |
+| Parametros totales | 11.959.730.224 (~12B) |
+| Parametros activos | no disponible (no se indica modelo MoE) |
 | Longitud de contexto | no disponible |
-| Tipos de cuantizacion | no disponible (pesos publicados en safetensors; cuantizaciones GGUF no confirmadas) |
-| Idiomas soportados | Ingles (tag en); resto no disponible |
-| Licencia | Apache 2.0 |
-| Formato de pesos | safetensors |
-| Pipeline | image-text-to-text |
-| Modelo base | google/gemma-4-12B-it |
+| Tipos de cuantizacion | no disponible |
+| Idiomas soportados | no disponible (tag "en") |
+| Licencia | apache-2.0 |
+| Formato de pesos | safetensors (transformers) |
 
 ## Arquitectura y entrenamiento
+La arquitectura se etiqueta como "gemma4_unified", perteneciente a la familia Google Gemma 4, un modelo multimodal de tipo visión-lenguaje capaz de procesar imagen y texto (pipeline image-text-to-text). El ajuste fino parte de google/gemma-4-12B-it, con la variante intermedia trohrbaugh/gemma-4-12b-it-heretic, lo que sugiere un proceso de "abliteration" o reducción de rechazos, si bien la model card no detalla el método concreto ni los parámetros de entrenamiento.
 
-El modelo parte de google/gemma-4-12B-it, un modelo multimodal de la familia Gemma 4 orientado a instrucciones, y se publica como fine-tune del mismo. La etiqueta de arquitectura gemma4_unified sugiere una unificacion de los modulos de texto y vision dentro de un unico transformer, aunque no se detallan el numero de capas, la dimension oculta ni el mecanismo de atencion. Los tags indican especializacion en GUI grounding, computer-use, pure-vision y cursor-trajectory, lo que apunta a un entrenamiento adicional con datos de capturas de pantalla, anotaciones de elementos de interfaz y trayectorias de cursor.
-
-No se dispone de informacion sobre el numero de tokens de entrenamiento, la composicion del dataset, ni si se aplicaron tecnicas de RLHF o DPO. La designacion "uncensored" y el tag "abliterated" indican que se aplico una ablacion de direcciones de rechazo en los pesos, un procedimiento que reduce la probabilidad de respuestas negativas del modelo base pero que no se documenta en detalle (capas afectadas, magnitud de la ablacion, evaluacion posterior).
+No se dispone de datos sobre número de tokens, composición del dataset, uso de RLHF o DPO, ni innovaciones técnicas específicas como decodificación especulativa o attention lineal. Las etiquetas indican especialización en gui-grounding, computer-use y cursor-trajectory, lo que implica entrenamiento o ajuste orientado a tareas de control de interfaz.
 
 ## Capacidades
-
-- Generacion de texto conversacional e instruccional en ingles.
-- Comprension de imagenes y texto combinados (image-text-to-text).
-- GUI grounding: localizacion de elementos de interfaz en capturas de pantalla a partir de instrucciones en lenguaje natural.
-- Computer-use: soporte para agentes que operan aplicaciones mediante clics y acciones sobre la interfaz.
-- Seguimiento de trayectorias de cursor (cursor-trajectory), orientado a modelar secuencias de interaccion.
-- Modo "uncensored": menor tasa de rechazo ante peticiones sensibles gracias a la ablacion.
-- Capacidades multilingues: solo ingles confirmado; otros idiomas no disponibles.
-- Tool calling y function calling: no disponible en la informacion proporcionada.
-- Razonamiento multi-paso y modo thinking: no disponible en la informacion proporcionada.
+- Generación de texto conversacional (etiqueta "conversational").
+- Comprensión de imagen y texto (image-text-to-text), con foco en "pure-vision".
+- Grounding de interfaces gráficas (gui-grounding) y control de cursor.
+- Soporte para trayectorias de cursor (cursor-trajectory), orientado a computer-use y agentes.
+- Variante uncensored/abliterated que reduce los rechazos del modelo base.
+- Soporte de tool calling, agentes y razonamiento multi-paso: no disponible en la información proporcionada.
+- Idiomas: etiqueta "en" (inglés); otros no disponibles.
 
 ## Casos de uso
-
-- Automatizacion de escritorio (RPA con vision): el modelo recibe una captura de pantalla y una instruccion ("pulsa el boton Guardar") y devuelve las coordenadas del elemento, sustituyendo selectores fragiles por comprension visual.
-- Agentes de computer-use para navegacion web: integrado en un bucle de agente que observa la pantalla, decide la siguiente accion y ejecuta clics o escritura, util para tareas de rellenado de formularios o extraccion de datos.
-- Testing de interfaces de usuario: generacion de trayectorias de cursor y acciones para pruebas automatizadas de aplicaciones, aprovechando el entrenamiento en cursor-trajectory.
-- Asistencia a usuarios mediante soporte visual: el modelo interpreta capturas de pantalla enviadas por el usuario y responde con pasos concretos para resolver un problema en una aplicacion.
-- Automatizacion de flujos internos en empresas: agentes que operan software heredado sin API, donde la unica via de integracion es la interfaz grafica.
-- Investigacion en agentes multimodales: base para experimentos de grounding y planificacion visual, con licencia Apache 2.0 que permite publicar derivados y resultados.
+- Control de escritorio mediante agentes de computer-use: el modelo puede recibir capturas de pantalla y decidir acciones de cursor utilizando sus capacidades de gui-grounding.
+- Automatización de pruebas de interfaz: generar trayectorias de cursor para scripts de QA visual.
+- Asistentes de navegación por aplicaciones: interpretar pantallas y localizar elementos de UI.
+- Análisis de capturas de pantalla con descripción en lenguaje natural (image-text-to-text).
+- Aplicaciones de investigación en seguridad de modelos "abliterated", estudiando cómo varían los rechazos.
+- Generación de texto creativo sin filtros, empleando la variante uncensored para escenarios editoriales o de ficción.
+- Prototipos de agentes multimodales en entornos controlados (no recomendado en producción sin validación previa, dado que faltan datos de rendimiento).
 
 ## Benchmarks y rendimiento
-
-No se han publicado resultados de benchmarks en la informacion disponible.
+No se han publicado resultados de benchmarks en la información disponible.
 
 ## Requisitos de hardware
-
-- VRAM estimada para inferencia en precision completa (bf16/fp16): aproximadamente 24 GB para los 12B parametros, mas overhead de activaciones y procesador de vision; en la practica, 32 GB o mas para contexto largo.
-- Cuantizacion a 8 bits: en torno a 12-13 GB de VRAM; cuantizacion a 4 bits: en torno a 7-8 GB, aunque no se confirman pesos GGUF publicados.
-- GPU recomendadas: A100 40/80 GB, H100, L40S o RTX A6000 para despliegue en produccion; RTX 4090 (24 GB) viable en bf16 con contexto moderado o en 8 bits con holgura.
-- GPU de consumo: cabe en RTX 4090 y, con cuantizacion 4 bits, potencialmente en RTX 3090/4080 (16-24 GB); en tarjetas de 12 GB solo con cuantizacion agresiva.
-- Opciones de despliegue: transformers (libreria declarada); vLLM, TGI, llama.cpp u Ollama no estan confirmados para esta arquitectura gemma4_unified.
+- VRAM estimada: por peso (≈12B parámetros), en fp16 requeriría alrededor de 24 GB; en cuantizaciones de 8 bits unos 12–14 GB; en 4 bits unos 7–8 GB (estimación basada en el tamaño de parámetros, no en pruebas oficiales).
+- GPU recomendadas: A100/H100 para fp16; L40S o RTX 6000 para fp16/8 bits; RTX 4090 para 8 bits o cuantizaciones bajas.
+- Cabe en consumer GPU: posible en RTX 4090 con cuantización 8 bits o 4 bits; en GPU de 12 GB solo con cuantizaciones agresivas (no verificado).
+- Despliegue: transformers (librería indicada por el autor); no se documentan soportes para vLLM, llama.cpp, Ollama o TGI.
 - Latencia y throughput: no disponibles.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Especialidad | Licencia | Disponibilidad |
-|---|---|---|---|---|---|
-| Dextra-1-12B-G4-Uncensored | 12B | no disponible | GUI grounding, computer-use, uncensored | Apache 2.0 | Hugging Face (0 descargas, 0 likes en el momento de la ficha) |
-| google/gemma-4-12B-it | 12B | no disponible | VLM generalista instruccional | Gemma terms (no confirmado como Apache 2.0) | Hugging Face, ampliamente usado |
-| Qwen2.5-VL-7B-Instruct | 7B | hasta 128K en variantes documentadas | VLM generalista con grounding | Apache 2.0 | Hugging Face, ecosistema amplio |
-| UI-TARS (variantes 7B/72B) | 7B/72B | no disponible | Agentes GUI y computer-use | Apache 2.0 en variantes abiertas | Hugging Face y GitHub |
-
-La comparativa se limita a categoria y especialidad; no hay datos de rendimiento de Dextra-1-12B-G4-Uncensored para contrastar.
+| Modelo | Parametros | Contexto | Licencia | Disponibilidad |
+|---|---|---|---|---|
+| Dextra-1-12B-G4-Uncensored | ~12B | no disponible | apache-2.0 | gated en HF |
+| google/gemma-4-12B-it | ~12B (base) | no disponible | Gemma terms (no disponible en detalles) | público |
+| trohrbaugh/gemma-4-12b-it-heretic | ~12B | no disponible | no disponible | no disponible |
 
 ## Limitaciones y advertencias
-
-- Sesgos conocidos: no documentados; al derivar de Gemma 4 hereda los sesgos del modelo base, no evaluados en esta ficha.
-- Riesgo de alucinacion: presente como en cualquier VLM; en GUI grounding puede devolver coordenadas plausibles pero incorrectas, por lo que conviene validar acciones antes de ejecutarlas.
-- La ablacion "uncensored" reduce las negativas de seguridad, lo que aumenta el riesgo de generar contenido inapropiado o de seguir instrucciones daninas; requiere filtros y politicas de uso en produccion.
-- Limitaciones de contexto e idioma: solo ingles confirmado; el contexto no esta documentado.
-- Restricciones de licencia: Apache 2.0 permite uso comercial, pero el modelo base google/gemma-4-12B-it puede estar sujeto a los terminos de Gemma, cuya compatibilidad con la relicenciacion Apache 2.0 no esta verificada en la informacion disponible.
-- Caveat de produccion: el modelo tiene 0 descargas y 0 likes y fue creado en diciembre de 2026; no hay evidencia publica de evaluacion independiente, por lo que debe validarse antes de desplegarlo.
-- No se confirman pesos cuantizados ni soporte en motores de inferencia distintos de transformers.
+- Al ser una variante "uncensored/abliterated", puede generar contenido sensible o inapropiado; el uso en producción exige filtros adicionales.
+- Riesgo de alucinación en descripciones de imagen o decisiones de grounding no verificadas.
+- Sin datos de benchmarks ni de contexto máximo, no es posible garantizar rendimiento.
+- Acceso restringido (gated): requiere aceptar condiciones antes de su uso.
+- Idiomas e información multilingüe no disponibles; la etiqueta indica inglés.
+- La licencia apache-2.0 no exime de las condiciones de la licencia del modelo base de Google.
 
 ## Enlaces
-
 - Hugging Face: https://huggingface.co/FerroLoop/Dextra-1-12B-G4-Uncensored
 - Modelo base: https://huggingface.co/google/gemma-4-12B-it
+- Modelo intermedio: https://huggingface.co/trohrbaugh/gemma-4-12b-it-heretic (según metadatos del Hub)

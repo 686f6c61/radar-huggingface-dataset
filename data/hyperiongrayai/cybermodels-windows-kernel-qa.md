@@ -1,88 +1,89 @@
 # HyperionGrayAI/cybermodels-windows-kernel-qa
 
 ## Resumen
+HyperionGrayAI/cybermodels-windows-kernel-qa (v0.4) es un adaptador LoRA de especialidad en seguridad defensiva y conocimiento tecnico de sistemas, publicado por HyperionGrayAI sobre el modelo base Qwen/Qwen3-Coder-Next. Su dominio concreto son las tripas de Windows y el desarrollo de drivers de kernel: estructuras DRIVER_OBJECT, mecanica de IRPs e IOCTLs, trazado ETW, gestor de memoria y planificacion de hilos.
 
-HyperionGrayAI/cybermodels-windows-kernel-qa (v0.3) es un adaptador LoRA de tipo PEFT publicado por Hyperion Gray sobre el modelo base Qwen/Qwen3-Coder-Next. Su proposito es especializar al modelo base en conocimiento tecnico de seguridad defensiva y desarrollo de controladores del kernel de Windows: estructuras como DRIVER_OBJECT, gestion de IRPs/IOCTLs, trazas ETW, gestor de memoria y planificacion de hilos.
+Se distribuye como adaptador PEFT (safetensors) acompanado de un indice de referencia SQLite FTS5, resultados de evaluacion held-out y metadatos de procedencia. El autor indica que se entreno con una tecnica propia denominada "GPUless native averaged MeZO + pTPU VNNI", con adaptacion rank-4 y dispersa sobre `lm_head`, sin fugas de pasajes entre los splits de entrenamiento y evaluacion.
 
-El adaptador se entrena mediante una tecnica no convencional: GPUless native averaged MeZO combinado con pTPU VNNI, con una adaptacion dispersa de rango 4 sobre `lm_head`. El autor declara explicitamente que no existe fuga de pasajes entre los conjuntos de entrenamiento y de evaluacion held-out, y publica los resultados de esa evaluacion junto con un indice de referencia SQLite FTS5 offline.
-
-Su relevancia radica en que demuestra un flujo de especializacion de bajo coste (sin GPU, con adaptadores de rango minimo) para dominios tecnicos muy especificos, acompanado de artefactos de trazabilidad (indice de referencias, `release.json`, scores exactos) que permiten auditar el comportamiento del adaptador en tareas de Q&A con y sin recuperacion.
+Es relevante ahora porque demuestra una via de especializacion de bajo coste (entrenamiento sin GPU) sobre un modelo base grande, con evaluacion reproducible en dos condiciones (cierre de libro y con recuperacion RAG). El repo tiene 32 descargas y 0 likes en el momento de redactar esta ficha, y ocupa 0.0 GB, lo que es coherente con un adaptador minimo mas un indice de referencia.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | LoRA (PEFT) sobre Qwen/Qwen3-Coder-Next; adaptacion dispersa de rango 4 sobre `lm_head` |
-| Parametros totales | No disponible (el adaptador no declara su numero de parametros; el tamano del repo figura como 0.0 GB) |
+| Arquitectura | LoRA (PEFT) sobre Qwen/Qwen3-Coder-Next; rank 4, adaptacion dispersa en `lm_head` |
+| Parametros totales | No disponibles para el adaptador; los del modelo base no se especifican en la model card |
 | Parametros activos | No disponible |
-| Longitud de contexto | No disponible (heredada del modelo base, no declarada en la ficha) |
+| Longitud de contexto | No disponible |
 | Tipos de cuantizacion | No disponible |
 | Idiomas soportados | Ingles (en) |
 | Licencia | Apache 2.0 |
-| Formato de pesos | safetensors (PEFT: `adapter_model.safetensors`, `adapter_config.json`) |
+| Formato de pesos | Safetensors (`adapter_model.safetensors`), configuracion PEFT (`adapter_config.json`), indice SQLite FTS5 (`references.sqlite`) |
 
 ## Arquitectura y entrenamiento
+El artefacto es un adaptador PEFT de tipo LoRA, no un modelo completo: requiere cargar Qwen/Qwen3-Coder-Next y aplicar el adaptador encima. Segun la model card, el adaptador usa rank 4 con adaptacion dispersa sobre la capa de salida (`lm_head`), un diseno poco habitual que reduce el numero de parametros entrenables a un subconjunto pequeno de la matriz de vocabulario.
 
-El artefacto no es un modelo completo sino un adaptador LoRA de PEFT que se carga sobre Qwen/Qwen3-Coder-Next. Segun la model card, el entrenamiento emplea "GPUless native averaged MeZO + pTPU VNNI", con una adaptacion dispersa de rango 4 sobre la cabeza de salida (`lm_head`). MeZO es un optimizador zeroth-order que estima el gradiente mediante perturbaciones, lo que permite ajustar modelos sin memoria de gradientes por parametro; el autor lo combina con pTPU VNNI (instrucciones de producto punto vectorial de red neuronal en CPU) para ejecutar el entrenamiento sin GPU.
-
-El dominio de entrenamiento es estrictamente seguridad defensiva e ingenieria de sistemas, centrado en Windows internals y desarrollo de drivers de kernel. El autor afirma que no hay fuga de pasajes entre los splits de entrenamiento y held-out, y distribuye un indice de referencia SQLite FTS5 ("pinned offline SQLite FTS5 reference index") junto con `eval/scores.json` y `release.json` de procedencia. No se detallan en la informacion disponible el numero de tokens de entrenamiento, la composicion del dataset ni si se aplico RLHF o DPO.
+El entrenamiento se describe como "GPUless native averaged MeZO + pTPU VNNI". MeZO es un metodo de optimizacion sin gradientes para modelos grandes, que combina estimaciones de gradiente por perturbacion de parametros; la model card indica que el proceso se realizo sin GPU (etiqueta "gpuless"), con una variante denominada pTPU VNNI en el backend. El autor afirma explicitamente que no ha habido fuga de pasajes entre los splits de entrenamiento y held-out, y publica un `eval/scores.json` junto a un `release.json` de trazabilidad. No se especifica el volumen de tokens de entrenamiento, la composicion del dataset ni si hubo RLHF, DPO o tecnicas de preferencia.
 
 ## Capacidades
-
-- Generacion de texto en ingles orientada a preguntas y respuestas tecnicas sobre Windows internals y desarrollo de drivers de kernel.
-- Cobertura de temas concretos: DRIVER_OBJECT, IRPs/IOCTLs, trazas ETW, gestor de memoria y planificacion de hilos del kernel de Windows.
-- Integracion con recuperacion: el autor publica un indice SQLite FTS5 que permite ejecutar el flujo RAG evaluado en `test-rag`.
-- Especializacion en seguridad defensiva y ingenieria de sistemas; el autor declara que el alcance es estrictamente defensivo.
-- Capacidades heredadas del modelo base (Qwen/Qwen3-Coder-Next) como generacion de codigo y razonamiento, aunque no se documentan en la ficha del adaptador.
-- Soporte de tool calling, agentes, vision, audio o modo de razonamiento: no disponible en la informacion proporcionada.
+- Generacion de texto especializada en respuestas (QA) sobre internals de Windows y desarrollo de drivers de kernel.
+- Cobertura explicita de DRIVER_OBJECT, IRPs, IOCTLs, ETW, gestor de memoria y planificacion de hilos.
+- Uso combinado con recuperacion: el paquete incluye un indice FTS5 de referencia que el modelo puede consumir como contexto para respuestas ancladas a fuentes.
+- Enfoque estricto en seguridad defensiva e ingenieria de sistemas; la model card declara explicitamente el alcance como "strictly defensive security & systems engineering knowledge".
+- Soporte de codigo heredado del modelo base Qwen3-Coder-Next, no documentado de forma especifica en la model card.
+- Soporte de function calling / tool calling: no documentado para este adaptador.
+- Capacidades multimodales: no documentadas.
+- Multilingue: limitado a ingles en la model card.
 
 ## Casos de uso
-
-- Asistente de Q&A para desarrolladores de drivers de Windows: el adaptador responde preguntas sobre DRIVER_OBJECT, IRPs e IOCTLs apoyandose en el indice FTS5 incluido, con una precision top-1 del 90,75% en la evaluacion con recuperacion (`test-rag`).
-- Revision de codigo de kernel con criterio defensivo: puede usarse como capa de consulta para verificar que un driver gestiona correctamente IRPs y IOCTLs antes de pasar a revision humana.
-- Soporte a analisis de trazas ETW: el modelo cubre el dominio de ETW tracing y puede servir de guia en la interpretacion de eventos y en la redaccion de consultas.
-- Formacion interna de ingenieros de sistemas: banco de preguntas tecnicas con respuestas generadas y verificables contra el indice de referencias offline.
-- Documentacion tecnica asistida: redaccion de notas sobre planificacion de hilos y gestor de memoria del kernel a partir de consultas concretas.
-- Evaluacion reproducible de adaptadores: el paquete incluye `eval/scores.json` y `release.json`, lo que permite reproducir la evaluacion held-out y auditar la mejora frente al modelo base (60,12% frente a 57,23% en `test-closed`).
-- Despliegue en entornos sin GPU: al ser un adaptador LoRA de rango 4 entrenado con MeZO y pTPU VNNI, es adecuado para escenarios donde el ajuste y la inferencia se plantean sobre CPU.
+- Asistente de documentacion interna de kernel: dado un IRP o un IOCTL concreto, el adaptador responde con la semantica esperada y los campos relevantes de la estructura, apoyado en el indice FTS5 para citar fuentes internas.
+- Revisión de codigo de drivers en fase de desarrollo: consultas sobre uso correcto de DRIVER_OBJECT y rutinas de despacho, ideal para equipos que versionan drivers propietarios y necesitan explicar errores tipicos.
+- Analisis defensivo de telemetria ETW: el modelo razona sobre eventos de trazado y su interpretacion en investigaciones de incidentes.
+- Formacion de ingenieros en internals de Windows: generacion de preguntas y respuestas guiadas sobre memoria y planificacion de hilos, con evaluacion ligera si se integra en una herramienta de estudio.
+- Punto de consulta en pipelines de seguridad: integrado como paso de Q&A para enriquecer alertas con contexto tecnico (por ejemplo, qué implica un IOCTL concreto en un driver sospechoso).
+- Auditoria de documentacion tecnica: deteccion de afirmaciones contradictorias o incompletas en documentacion interna de kernel, contrastando con el indice de referencia.
+- Entorno sin GPU para despliegues pequenos: la propuesta de entrenamiento "gpuless" sugiere que el adaptador puede servir como ejemplo reproducible de especializacion barata para dominios muy concretos.
 
 ## Benchmarks y rendimiento
-
-Evaluacion held-out publicada por el autor (sin fuga de pasajes entre train y test):
+La model card informa de una evaluacion held-out con dos condiciones, sin fugas de pasajes entre entrenamiento y test. Los datos son de top-1 accuracy y NLL:
 
 | Condicion | Tokens | Base top-1 | LoRA top-1 | Base NLL | LoRA NLL |
 |---|---:|---:|---:|---:|---:|
-| Solo pregunta (`test-closed`) | 519 | 57,23% | 60,12% | 2,205 | 2,135 |
-| Con recuperacion FTS5 (`test-rag`) | 1211 | 89,35% | 90,75% | 0,530 | 0,446 |
+| Solo pregunta (test-closed) | 519 | 57.23% | 60.12% | 2.205 | 2.135 |
+| Con recuperacion FTS5 (test-rag) | 1211 | 89.35% | 90.75% | 0.530 | 0.446 |
 
-No se han publicado en la informacion disponible resultados de benchmarks estandar (MMLU, HumanEval, GSM8K u otros).
+El adaptador mejora al modelo base en ambas condiciones, con ganancia mas clara en NLL bajo recuperacion (0.446 frente a 0.530). No hay datos de MMLU, HumanEval, GSM8K ni de otros benchmarks generales. Comparativas con otros adaptadores no estan disponibles.
 
 ## Requisitos de hardware
-
-- VRAM estimada: no disponible en la informacion proporcionada. Al tratarse de un adaptador LoRA, los requisitos vienen determinados por el modelo base Qwen/Qwen3-Coder-Next, cuyas especificaciones no se detallan en la ficha.
-- GPU recomendadas: no disponible.
-- Compatibilidad con GPU de consumo: no disponible.
-- Opciones de despliegue: el artefacto es un adaptador PEFT en safetensors que se carga con la libreria `peft` sobre el modelo base; no se documentan integraciones con vLLM, llama.cpp, Ollama o TGI.
-- Latencia y throughput: no disponible. El autor destaca que el entrenamiento se realizo sin GPU ("gpuless", "ptpu"), pero no aporta cifras de inferencia.
+- VRAM estimada: no disponible en la model card. Depende del modelo base Qwen/Qwen3-Coder-Next y de la cuantizacion elegida; el adaptador solo anade decenas de megabytes. El indice `references.sqlite` es de tamano reducido (el repo completo ocupa 0.0 GB segun Hugging Face).
+- GPU recomendadas: no disponibles. La carga del adaptador requiere consultar las especificaciones del modelo base.
+- Compatibilidad con GPU de consumo: no documentada. El entorno de entrenamiento fue sin GPU, pero la inferencia del modelo base Qwen3-Coder-Next no se describe en la model card.
+- Opciones de despliegue: al ser un adaptador PEFT, se aplica sobre el modelo base con librerias compatibles con PEFT (Hugging Face Transformers + PEFT). No se mencionan despliegues via vLLM, llama.cpp u Ollama, aunque vLLM soporta multiples adaptadores LoRA en general.
+- Latencia y throughput: no disponibles.
 
 ## Comparativa con modelos similares
 
-No disponible. La informacion proporcionada no incluye modelos comparables de la misma categoria (adaptadores LoRA de seguridad defensiva sobre modelos de codigo) ni datos de rendimiento de alternativas.
+| Modelo | Parametros | Contexto | Licencia | Enfoque |
+|---|---|---|---|---|
+| HyperionGrayAI/cybermodels-windows-kernel-qa | Adaptador PEFT rango 4 sobre Qwen/Qwen3-Coder-Next | No disponible | Apache 2.0 | Q&A de kernel Windows y seguridad defensiva |
+| Qwen/Qwen3-Coder-Next (base) | No especificado en la model card | No disponible | No disponible | Agentic coding generalista |
+| Otros adaptadores cybermodels de Hyperion Gray | No disponible | No disponible | No disponible | Otros dominios de seguridad |
+
+No hay comparables publicados con metricas equivalentes en la informacion disponible. Los datos de top-1 y NLL de la evaluacion sirven para medir la mejora del adaptador respecto a su base, no frente a terceros.
 
 ## Limitaciones y advertencias
-
-- Alcance restringido: el adaptador esta especializado en Windows internals y desarrollo de drivers de kernel con enfoque defensivo; fuera de ese dominio su comportamiento depende del modelo base y no esta evaluado.
-- Idioma: solo se declara soporte de ingles (`en`); no hay evaluacion en castellano ni en otros idiomas.
-- Riesgo de alucinacion: no se documentan mecanismos de mitigacion mas alla de la recuperacion FTS5; en modo `test-closed` la precision top-1 es del 60,12%, lo que implica una tasa de error significativa sin contexto recuperado.
-- Dependencia del modelo base: el adaptador requiere Qwen/Qwen3-Coder-Next; no es un modelo autonomo y su licencia y requisitos efectivos dependen tambien de los del base.
-- Licencia: Apache 2.0 para el adaptador, sin restricciones adicionales declaradas para uso comercial.
-- Trazabilidad: el autor afirma ausencia de fuga de pasajes entre splits, pero no se aporta el dataset de entrenamiento completo en la informacion disponible, solo referencias a los datasets del equipo.
-- Madurez: el repositorio registra 0 descargas y 0 likes en el momento de la consulta, y el tamano del repo figura como 0.0 GB, lo que sugiere que los artefactos pueden no estar completamente subidos o indexados.
-- No se documentan sesgos conocidos ni caveats adicionales de produccion.
+- Es un adaptador, no un modelo autonomo: requiere cargar Qwen/Qwen3-Coder-Next y aplicar la configuracion PEFT. El licenciamiento del modelo base debe revisarse por separado antes de uso comercial.
+- Solo ingles en la model card; no se documenta rendimiento en castellano ni en otros idiomas.
+- El alcance del dominio es muy estrecho (Windows internals y drivers). Fuera de ese ambito, el adaptador no debe usarse como Q&A fiable y conviene recurrir al modelo base.
+- No hay datos de context window, cuantizacion, requisitos de GPU ni latencia, lo que complica la planificacion de produccion.
+- El texto de la model card advierte el alcance "estrictamente defensivo"; usos ofensivos quedan fuera de la intencion del autor aunque la licencia Apache 2.0 no los restrinja.
+- Riesgo de alucinacion: no se han publicado metricas de calibracion ni de deteccion de contaminacion. El resultado de top-1 del 60% en cierre de libro sugiere que, sin recuperacion, sigue habiendo una fraccion notable de errores; para respuestas criticas conviene usar la condicion RAG.
+- La evaluacion se realizo sobre 519 y 1211 tokens, muestras pequenas que pueden no representar el rendimiento en produccion.
+- El modelo base puede tener sus propios limites (sesgos, fechas de corte, idiomas), no documentados en esta model card.
 
 ## Enlaces
-
 - Modelo en Hugging Face: https://huggingface.co/HyperionGrayAI/cybermodels-windows-kernel-qa
-- Dataset del equipo: https://huggingface.co/datasets/HyperionGrayAI/cybermodels-team
-- Dataset de la version: https://huggingface.co/datasets/HyperionGrayAI/cybermodels-v0.3
 - Modelo base: https://huggingface.co/Qwen/Qwen3-Coder-Next
+- Dataset del equipo: https://huggingface.co/datasets/HyperionGrayAI/cybermodels-team
+- Dataset v0.4: https://huggingface.co/datasets/HyperionGrayAI/cybermodels-v0.4
+- Model card (fuente de esta ficha): https://huggingface.co/HyperionGrayAI/cybermodels-windows-kernel-qa/raw/main/README.md

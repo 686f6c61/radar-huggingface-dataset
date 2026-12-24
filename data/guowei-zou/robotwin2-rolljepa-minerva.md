@@ -2,50 +2,56 @@
 
 ## Resumen
 
-RoboTwin2-RollJEPA-MINERVA es un modelo de robótica publicado por el usuario Guowei-Zou en Hugging Face, orientado a tareas de manipulación robótica dentro del ecosistema RoboTwin 2.0. Por los tags del repositorio (robotics, robotwin, imitation-learning), se trata de un modelo entrenado mediante aprendizaje por imitación para políticas de robot, presumiblemente integrado con el framework de simulación y evaluación RoboTwin.
+RoboTwin2-RollJEPA-MINERVA es un modelo de robótica publicado en Hugging Face por el usuario Guowei-Zou, orientado a imitación (imitation learning) en el entorno de simulación RoboTwin 2.0. El repositorio tiene un tamaño de 4,0 GB en formato safetensors y está etiquetado con el pipeline `robotics`, lo que indica que su propósito es la generación de acciones o políticas de control robótico más que el procesamiento de lenguaje natural.
 
-El nombre sugiere una combinación de RollJEPA (posible variante de arquitectura basada en Joint Embedding Predictive Architecture, JEPA, aplicada a datos de rodadura o trayectorias) y MINERVA, aunque la información pública disponible en la ficha de Hugging Face no detalla la arquitectura concreta. El repositorio tiene 0 descargas y 0 likes en el momento de la consulta, lo que indica un modelo recién publicado y sin validación comunitaria.
+El nombre sugiere una política basada en JEPA (Joint Embedding Predictive Architecture) con un componente denominado "Roll" y una variante o configuración llamada "MINERVA", aunque la información pública disponible en Hugging Face no detalla la arquitectura interna, el número de parámetros ni los datos de entrenamiento. El modelo se distribuye bajo licencia MIT, pero el acceso está restringido (gated): es necesario aceptar las condiciones en la página del repositorio antes de descargar los pesos.
 
-Su relevancia es limitada por ahora: se trata de un artefacto de investigación con acceso restringido (gated), sin model card pública con especificaciones, y sin benchmarks publicados en la información disponible. Resulta útil únicamente para quienes trabajen con RoboTwin 2.0 y quieran reproducir o extender experimentos de imitación con esta variante concreta.
+Su relevancia actual radica en que RoboTwin 2.0 es un benchmark de manipulación robótica bimanual ampliamente usado en la comunidad de aprendizaje por imitación, y este modelo se posiciona como una política entrenada específicamente para ese entorno. No obstante, al tratarse de un repositorio con 0 descargas y 0 likes en el momento de la consulta, no hay evidencia pública de validación externa ni de resultados comparativos.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | No disponible (el nombre sugiere JEPA, sin confirmar) |
+| Arquitectura | No disponible (el nombre sugiere JEPA con componente "Roll"; no confirmado en la información proporcionada) |
 | Parametros totales | No disponible |
-| Parametros activos | No disponible |
+| Parametros activos | No aplica / no disponible |
 | Longitud de contexto | No disponible |
 | Tipos de cuantizacion | No disponible |
 | Idiomas soportados | No disponible |
 | Licencia | MIT |
-| Formato de pesos | No disponible |
+| Formato de pesos | safetensors |
+| Tamano del repositorio | 4,0 GB |
+| Pipeline | robotics |
+| Acceso | Restringido (gated) |
+| Fecha de creacion | 2026-12-18 |
+| Ultima actualizacion | 2026-12-19 |
 
 ## Arquitectura y entrenamiento
 
-No se dispone de información detallada sobre la arquitectura en la información proporcionada. El identificador del modelo (RoboTwin2-RollJEPA-MINERVA) y los tags (robotics, robotwin, imitation-learning) apuntan a una política de robot entrenada mediante aprendizaje por imitación en el entorno RoboTwin 2.0, posiblemente basada en una variante de JEPA (Joint Embedding Predictive Architecture) para representaciones latentes.
+No se ha publicado en la información disponible la arquitectura concreta del modelo, el número de parámetros, la composición del dataset de entrenamiento ni si se emplearon técnicas de refuerzo o ajuste fino supervisado. El identificador "RollJEPA" sugiere el uso de una arquitectura de tipo Joint Embedding Predictive Architecture, un paradigma de aprendizaje autosupervisado que predice representaciones en un espacio latente en lugar de reconstruir píxeles, y "Roll" podría referirse a un mecanismo de despliegue temporal (rollout) de predicciones latentes. "MINERVA" podría designar una configuración, variante o módulo específico dentro de esa familia, pero no hay documentación pública que lo confirme.
 
-No hay datos disponibles sobre número de tokens o episodios de entrenamiento, composición del dataset, uso de RLHF/DPO ni innovaciones técnicas concretas. Tampoco se especifica si el modelo procesa observaciones visuales, propioceptivas o multimodales.
+El etiquetado `imitation-learning` y `robotwin` indica que el entrenamiento se realizó sobre demostraciones del entorno RoboTwin 2.0, un simulador de manipulación robótica bimanual con tareas de interacción física. Sin model card detallada ni información de la búsqueda web, no es posible verificar el número de tokens o episodios de entrenamiento, la composición de las tareas incluidas, ni si se aplicó algún tipo de regularización o aumento de datos.
 
 ## Capacidades
 
-- Políticas de manipulación robótica mediante aprendizaje por imitación (según los tags del repositorio).
-- Integración con el entorno de simulación RoboTwin 2.0 (según el nombre del modelo).
-- Capacidades de generación de texto, razonamiento, código, matemáticas o visión: no disponibles.
+- Generación de políticas de control robótico en el entorno de simulación RoboTwin 2.0 (según el pipeline y las etiquetas del repositorio).
+- Aprendizaje por imitación: el modelo está diseñado para reproducir comportamientos a partir de demostraciones, no para generación de texto ni diálogo.
+- Representación latente predictiva (presumiblemente JEPA): podría facilitar la predicción de estados futuros en el espacio de representaciones, aunque no está confirmado.
 - Soporte de tool calling / function calling: no disponible.
 - Soporte de agentes y razonamiento multi-paso: no disponible.
-- Capacidades multilingües: no disponibles.
-- Modo de razonamiento (etiquetas think), visión o audio: no disponible.
+- Capacidades multilingües: no aplica / no disponible.
+- Capacidades especiales (modo thinking, visión, audio): no disponibles.
 
 ## Casos de uso
 
-- Evaluación de políticas de imitación en RoboTwin 2.0: el modelo puede cargarse en el pipeline de RoboTwin 2.0 para ejecutar tareas de manipulación en simulación y comparar su rendimiento frente a otras políticas del mismo benchmark.
-- Reproducción de experimentos de investigación: útil para investigadores que quieran replicar los resultados asociados a la variante RollJEPA-MINERVA dentro de RoboTwin 2.0.
-- Punto de partida para fine-tuning en tareas de manipulación específicas: al estar bajo licencia MIT, puede adaptarse a nuevos conjuntos de demostraciones en entornos simulados.
-- Generación de datos sintéticos de trayectorias: si el modelo actúa como política en simulación, puede emplearse para rodar episodios y recolectar trayectorias adicionales para entrenar otras políticas.
-- Comparación de arquitecturas basadas en JEPA frente a políticas de imitación clásicas (diffusion policy, ACT, etc.) en el mismo entorno de evaluación.
-- Integración en pipelines de investigación sobre representaciones latentes en robótica, si el componente JEPA se expone como codificador reutilizable.
-- Validación de despliegue en entornos simulados antes de transferencia a robot real, siempre que el modelo haya sido entrenado con ese propósito (no confirmado).
+- Investigación en manipulación bimanual simulada: el modelo puede emplearse como política base en tareas de RoboTwin 2.0 para evaluar la viabilidad de arquitecturas JEPA en robótica, comparando su tasa de éxito con políticas de imitación clásicas (por ejemplo, difusión de acciones o transformers de política).
+- Generación de datos sintéticos de comportamiento: al ejecutar la política en el simulador, se pueden recolectar rollouts que sirvan para entrenar políticas adicionales o para análisis de distribución de estados.
+- Benchmarking de aprendizaje por imitación: los investigadores pueden usar el modelo como línea base en experimentos de generalización a nuevas tareas, variaciones de objetos o condiciones iniciales, siempre que respeten las condiciones de acceso del repositorio.
+- Prototipado de pipelines de evaluación robótica: permite integrar un checkpoint real en infraestructura de evaluación automatizada (por ejemplo, scripts que ejecutan episodios en RoboTwin y registran métricas de éxito).
+- Exploración de arquitecturas JEPA en control continuo: el componente "Roll" puede estudiarse como mecanismo de predicción temporal para tareas de planificación a corto plazo, aunque su efectividad no está validada públicamente.
+- Reproducibilidad de experimentos: al estar distribuido en safetensors y con licencia MIT, el modelo facilita la reproducción de resultados en entornos de investigación con acceso restringido controlado, una vez aceptadas las condiciones del repositorio.
+
+En todos los casos, el uso principal está restringido al dominio robótico simulado; no se dispone de información que avale su aplicación en robótica real ni en tareas fuera de RoboTwin.
 
 ## Benchmarks y rendimiento
 
@@ -53,36 +59,28 @@ No se han publicado resultados de benchmarks en la información disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible (no se conocen parámetros ni formato de pesos).
+- VRAM estimada para inferencia: no disponible. El repositorio pesa 4,0 GB en safetensors, lo que sugiere que la carga en memoria podría rondar ese orden de magnitud en precisión completa, pero no se confirma el tipo de tensor ni el número de parámetros.
 - GPU recomendadas: no disponible.
 - Compatibilidad con GPU de consumo: no disponible.
-- Opciones de despliegue: no disponible; al ser un modelo de robótica, el despliegue previsible sería mediante el propio entorno RoboTwin 2.0 o un runtime de políticas de robot, no mediante servidores de inferencia de texto (vLLM, TGI, llama.cpp, Ollama).
-- Latencia y throughput estimados: no disponibles.
+- Opciones de despliegue: no disponible (no se ha confirmado soporte para vLLM, llama.cpp, Ollama, TGI ni frameworks específicos de robótica como LeRobot o RoboTwin).
+- Latencia y throughput: no disponibles.
 
 ## Comparativa con modelos similares
 
-| Modelo | Categoria | Parametros | Contexto | Licencia | Disponibilidad |
-|---|---|---|---|---|---|
-| RoboTwin2-RollJEPA-MINERVA | Política robótica (imitación) | No disponible | No disponible | MIT | Gated en Hugging Face |
-| Otras políticas de RoboTwin 2.0 | Política robótica (imitación) | No disponible | No disponible | Variable | No disponible en la información proporcionada |
-| Diffusion Policy | Política robótica (imitación) | No disponible | No disponible | MIT (referencia) | Pública |
-| ACT (Action Chunking Transformer) | Política robótica (imitación) | No disponible | No disponible | MIT (referencia) | Pública |
-
-No se dispone de datos comparativos de rendimiento entre estas alternativas en la información proporcionada.
+No disponible. No se han proporcionado datos de modelos comparables de la misma categoría (políticas robóticas para RoboTwin 2.0 o arquitecturas JEPA para control) en la información disponible, ni se dispone de resultados de rendimiento del propio modelo para establecer una comparación.
 
 ## Limitaciones y advertencias
 
-- Acceso restringido (gated): es necesario aceptar condiciones en Hugging Face para descargar el modelo, lo que limita su uso inmediato.
-- Ausencia de model card detallada: no hay información pública sobre arquitectura, datos de entrenamiento, parámetros ni formato de pesos.
-- Sin benchmarks publicados: no es posible evaluar su rendimiento frente a alternativas sin ejecutar experimentos propios.
-- Sin validación comunitaria: 0 descargas y 0 likes en el momento de la consulta; el modelo no ha sido contrastado por la comunidad.
-- Sesgos conocidos: no disponibles; en modelos de imitación robótica es habitual el sesgo hacia las condiciones de la simulación de entrenamiento (iluminación, texturas, dinámicas), pero no se confirma en este caso.
-- Riesgo de alucinación: no aplica en el sentido habitual de modelos de lenguaje; en políticas de robot el riesgo equivalente es la generalización deficiente fuera de la distribución de entrenamiento, no cuantificada.
-- Limitaciones de contexto o idioma: no disponibles.
-- Restricciones de licencia: MIT permite uso comercial, pero el acceso gated puede imponer condiciones adicionales que deben revisarse antes de su uso en producción.
-- Caveat para producción: al tratarse de un artefacto de investigación sin documentación, no se recomienda su uso en sistemas robóticos reales sin una validación exhaustiva previa.
+- Acceso restringido: el repositorio es gated y requiere aceptar condiciones en Hugging Face antes de descargar los pesos, lo que puede limitar la reproducibilidad inmediata.
+- Ausencia de model card detallada: no se documentan arquitectura, parámetros, datos de entrenamiento ni hiperparámetros, lo que dificulta la evaluación técnica rigurosa.
+- Cero validación pública: el repositorio muestra 0 descargas y 0 likes en el momento de la consulta; no hay evidencia externa de que el modelo funcione correctamente en las tareas para las que se anuncia.
+- Dominio muy restringido: el modelo está orientado a RoboTwin 2.0 y aprendizaje por imitación; no se ha verificado su transferencia a otros simuladores, a robots reales ni a tareas fuera de ese benchmark.
+- Riesgo de sobreajuste al simulador: sin datos de generalización publicados, es plausible que el rendimiento caiga fuera de las condiciones de entrenamiento.
+- Licencia MIT: permite uso comercial y modificación, pero al tratarse de un modelo sin documentación de sesgos ni de procedencia de datos, el usuario asume el riesgo de uso en producción.
+- Sesgos conocidos: no disponibles.
+- Riesgo de alucinación: no aplica en el sentido de generación de texto, pero no hay información sobre la fiabilidad de las políticas generadas en estados fuera de distribución.
 
 ## Enlaces
 
 - Hugging Face: https://huggingface.co/Guowei-Zou/RoboTwin2-RollJEPA-MINERVA
-- No se han encontrado otros enlaces (papers, blogs, repositorios o demos) en la información disponible.
+- No se han encontrado otros enlaces (papers, blogs, repositorios o demos) en la información proporcionada.

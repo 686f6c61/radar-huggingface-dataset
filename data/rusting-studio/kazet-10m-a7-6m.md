@@ -2,105 +2,120 @@
 
 ## Resumen
 
-KazeT-10m-A7.6M es un modelo de lenguaje de muy pequeno tamano desarrollado por rusting-studio, implementado y entrenado en Rust, que combina atencion local, estado recurrente, atencion latente, mezcla de expertos (MoE) y memoria de n-gramas hasheados. La familia se etiqueta como 10m-A7.6M porque el transformer base tiene 10,01M de parametros con 7,64M activos por token, a los que se suman 16,79M de entradas n-gram aprendidas almacenadas en un fichero separado, lo que da un total de 26,80M en inferencia.
+SparkV1:10M-A7M (también etiquetado como KazeT-10m-A7.6M en el Hub) es un modelo de lenguaje conversacional en inglés de tamaño muy reducido, desarrollado por RustingStudio (rusting-studio). Su objetivo es explorar cuánto rendimiento se puede alcanzar entrenando desde cero en una única GPU de consumo (una RTX 3060 de 12 GB) y cómo de cerca puede situarse un modelo de ~10M parámetros transformadores de un GPT-2 124M.
 
-El modelo se distribuye como prerelease con dos checkpoints: Base (completado de ingles y codigo Rust) y Chat (dialogos cortos e instrucciones en ingles). Su relevancia radica en explorar arquitecturas hibridas de bajo coste computacional (reutilizacion de bloques, enrutado disperso de expertos y recuperacion de patrones de tokens) ejecutables en CPU x86-64 Linux sin necesidad de GPU, con una licencia permisiva Apache 2.0.
+El modelo responde a una mezcla de recursión adaptativa (Mixture of Recursions), expertos por token (Mixture of Experts) y memoria por tablas de n-gramas aprendidas, con un tokenizador de 8.192 entradas y una ventana de contexto muy amplia (32.768 posiciones según los metadatos). Su relevancia ahora reside en ser una prueba técnica reproducible y de bajo coste (código de entrenamiento en Rust disponible) sobre arquitecturas híbridas eficientes para modelos conversacionales diminutos.
 
-La ventana de entrenamiento fue de 512 tokens, aunque se ofrece un presupuesto experimental de contexto de 32.768 tokens que incluye marcadores de chat y salida, con un helper opcional de busqueda local para tareas de recall.
+En una evaluación de 3.000 preguntas de opción múltiple, SparkV1 Chat respondió correctamente 1.209 (40,3%) frente a 1.269 (42,3%) de GPT-2 124M y 40,57% de LFM2-350M. La model card advierte que esta comparación refleja selección de respuesta ante muestras conocidas del mismo tipo de benchmarks y no mide chat abierto.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Hibrida: atencion local + estado recurrente + atencion latente, con bloques compartidos reutilizables, capas MoE y memoria de n-gramas hasheados |
-| Parametros totales | Base: 10,01M en transformer (26,80M incluyendo memoria n-gram); Chat: 9,21M en transformer (25,99M incluyendo memoria) |
-| Parametros activos | Base: 7,64M por token; Chat: 6,84M por token (excluyen las 16,79M entradas n-gram) |
-| Longitud de contexto | Entrenamiento: 512 tokens; presupuesto experimental: 32.768 tokens (incluye marcadores de chat y salida) |
-| Tipos de cuantizacion | No disponible (formato propietario RustingBrain) |
-| Idiomas soportados | Ingles (el modelo base tambien cubre codigo Rust) |
+| Arquitectura | Transformer híbrido con Mixture of Recursions, Mixture of Experts (8 expertos enrutados + 1 compartido), atención local, atención latente global, estado recurrente y memoria de n-gramas |
+| Parametros totales | 25.991.608 según metadatos del Hub (≈9,21M parámetros del transformer + 16,79M valores aprendidos de n-gramas) |
+| Parametros activos | ≈6,84M por token (contando cada bloque compartido una vez; etiqueta A7M) |
+| Longitud de contexto | 32.768 posiciones (metadatos `max_seq_len`) |
+| Tipos de cuantizacion | F32, F8 (valores E4M3FN escalados en tensores I8), Q6_K, Q4_K (Q6_K y Q4_K con precisión mixta) |
+| Idiomas soportados | Inglés (en) |
 | Licencia | Apache 2.0 |
-| Formato de pesos | RustingBrain (`.rbw` y `.rbw.ngram`); no compatible con loaders estandar de Transformers |
+| Formato de pesos | GGUF (cada archivo incluye pesos, tokenizador, umbrales de enrutado, tablas de n-gramas y plantilla de conversación) |
 
 ## Arquitectura y entrenamiento
 
-La arquitectura consta de seis bloques distintos que combinan atencion local, estado recurrente y atencion latente. Dos bloques compartidos pueden ejecutarse hasta tres veces (mixture-of-recursions). Cada capa MoE utiliza un experto compartido y dos de ocho expertos enrutados por token. Ademas, el modelo consulta ocho tablas de n-gramas hasheados en dos profundidades, con un tokenizador de 8.192 entradas.
+El modelo se compone de seis bloques, de los cuales dos pueden ejecutarse hasta tres veces mediante puertas aprendidas que deciden qué tokens continúan (Mixture of Recursions). Cada bloque de bucle emplea un experto compartido y selecciona dos de ocho expertos enrutados por token (Mixture of Experts). El procesamiento de la conversación combina atención local, atención latente global y estado recurrente, apoyado en ocho tablas de n-gramas con hash que suministran patrones aprendidos de pares y ternas de tokens; cada token consulta 128 de ellos. El tokenizador tiene 8.192 entradas.
 
-El entrenamiento del base inicial partio de cero sobre 500M de tokens de Rust e ingles. Esta prerelease continuo ese checkpoint durante 54.882.304 posiciones de token adicionales sobre una mezcla de texto web en ingles, escritura educativa y Rust de repeticion, deteniendose antes de completar el corpus. El entrenamiento de chat uso una pasada sobre 64.962 ejemplos con supervision solo en el asistente y memoria n-gram congelada. Los resultados de validacion muestran mejora en texto educativo ingles (BPB de 3,395 a 2,777) pero degradacion en ingles general (3,343 a 3,536), Rust (2,450 a 3,267) y chat (1,609 a 1,825).
+El entrenamiento se realizó desde cero en una única RTX 3060 de 12 GB de VRAM, cubriendo 2.280 millones de posiciones de token en 556.201 actualizaciones con ventanas de 512 tokens. Las primeras 500M posiciones se repartieron al 50% entre código Rust y texto en inglés de FineWeb-Edu; después se mezclaron FineWeb-Edu, Cosmopedia v2 y más código Rust. Para el ajuste conversacional se eliminó la cabeza auxiliar de predicción y se congelaron las tablas de n-gramas, entrenando con respuestas del asistente, ordenación de respuestas plausibles a preguntas de ciencia y práctica de aritmética y correcciones. El código de entrenamiento está en el repositorio KazeTraining (Rust); los datasets originales no se incluyen.
 
 ## Capacidades
 
-- Generacion de texto en ingles para completado y dialogos cortos.
-- Completado de codigo Rust (checkpoint Base).
-- Conversacion multi-turno breve e instrucciones simples (checkpoint Chat).
-- Memoria de n-gramas para recuperacion de patrones cortos de tokens.
-- Presupuesto experimental de contexto de 32.768 tokens con helper de busqueda local (`--recall`) para tareas de recall sobre documentos.
-- Soporte de tool calling / function calling: no disponible.
-- Soporte de agentes y razonamiento multi-paso: no disponible; el autor indica explicitamente que no existe modo de razonamiento dedicado.
-- Capacidades multilingues: limitadas al ingles (mas Rust en el base).
-- Capacidades especiales: no dispone de vision, audio ni modo de pensamiento.
+- Generación de texto conversacional en inglés orientada a conversaciones cortas.
+- Razonamiento básico de selección de respuesta mediante puntuación de probabilidad sobre opciones.
+- Aritmética elemental y práctica de correcciones según el ajuste conversacional descrito en la model card.
+- Capacidad de «pensamiento» recurrente: los bloques de bucle deciden por token cuánta computación adicional aplicar (hasta tres pasadas).
+- Memoria de patrones locales mediante n-gramas aprendidos (pares y ternas de tokens).
+- Ejecución en CPU con el runtime RustingStrata junto con los archivos GGUF.
+- No se documenta soporte de tool calling, function calling, agentes, visión ni audio.
 
 ## Casos de uso
 
-- Completado de codigo Rust en editor local: el checkpoint Base puede autocompletar fragmentos como `fn main() {` con `generate_mini` en CPU, util para entornos sin GPU o para pruebas de arquitecturas experimentales.
-- Chat breve embebido en herramientas de linea de comandos: el checkpoint Chat gestiona dialogos cortos en ingles con `chat_mini` y temperatura 0, adecuado para asistentes ligeros en terminal Linux x86-64.
-- Investigacion sobre arquitecturas hibridas de bajo coste: el modelo sirve como banco de pruebas reproducible para estudiar reutilizacion de bloques, MoE disperso y memoria n-gram en un presupuesto de ~10M de parametros.
-- Experimentos de recuperacion de contexto largo: con `--context-len 32768` y `--recall`, se puede evaluar el comportamiento de un modelo diminuto sobre documentos extensos, aunque el propio autor advierte que el recall no es fiable.
-- Educacion e investigacion en compresion de lenguaje: las metricas BPB sobre TinyStories permiten comparar tecnicas de compresion con modelos como SmolLM2 o GPT-2 en tareas controladas.
-- Prototipado de pipelines de generacion en Rust: al estar implementado en Rust y distribuir binarios CPU, encaja en proyectos que quieran integrar generacion de texto sin dependencias Python ni CUDA.
-- Evaluacion de sesgos y alucinacion en modelos pequenos: su tamano reducido facilita auditorias exhaustivas de salidas y analisis de errores en entornos academicos.
+- Prototipado de asistentes conversacionales diminutos en inglés: adecuado para validar interfaces de chat y plantillas de turnos con una huella de disco de 17-105 MB y ejecución en CPU.
+- Investigación de arquitecturas eficientes: reproduce y compara variantes de recursión adaptativa, MoE y memoria de n-gramas con un coste de entrenamiento de una sola GPU de consumo.
+- Evaluación educativa de opción múltiple: sirve de modelo base de bajo coste para medir selección de respuesta con puntuación log-probabilística sobre tareas de ciencia, lógica y comprensión lectora.
+- Demostraciones de inferencia local sin GPU: los GGUF Q4_K (16,9 MB) y Q6_K (23,3 MB) permiten llevar el modelo a dispositivos embebidos o entornos sin acelerador.
+- Generación de fragmentos de código Rust de forma auxiliar: el corpus de preentrenamiento dedicó 250M posiciones a código Rust, útil para experimentos de autocompletado a muy baja escala.
+- Banco de pruebas de cuantización: la disponibilidad de F32, F8, Q6_K y Q4_K permite estudiar la degradación de precisión entre formatos (los cuantizados aún tienen precisión de benchmark no verificada).
+- Experimentos de memoria n-gramática: útil para investigar cómo las tablas de n-gramas complementan al transformer en tareas de memoria local.
 
 ## Benchmarks y rendimiento
 
-El autor publica resultados sobre 3.256 ejemplos con prompts zero-shot, comparando con SmolLM2, GPT-2 y Qwen2.5 Instruct. Los graficos y ficheros de resultados estan en la model card (`base-scores.png`, `chat-scores.png`, `PUBLIC_EVAL.md`, `public_results.json`), pero los valores numericos concretos por tarea no aparecen transcritos en la informacion disponible.
+Evaluación propia sobre 3.000 preguntas de opción múltiple (500 por tarea), prompts zero-shot idénticos, selección por suma de log-probabilidades. La adivinación aleatoria uniforme promedia 37,5%.
 
-Datos cualitativos reportados por el autor:
+| Modelo | Parámetros (transformer) | Precisión media | Compute estimado de preentrenamiento (PFLOP) |
+|---|---|---|---|
+| SparkV1 Chat | 9,21M | 40,3% | 104,5 |
+| FineWeb 10M Base | 10,10M | 35,5% | 12,1 |
+| Pythia 14M | 14,07M | 36,4% | 13.700 |
+| Pythia 31M | 30,49M | 38,1% | 31.700 |
+| Pythia 70M | 70,43M | 40,1% | 80.400 |
+| GPT-2 | 124,44M | 42,3% | no disponible |
+| SmolLM2 135M | 134,52M | 49,3% | 1.610.000 |
+| SmolLM2 135M Instruct | 134,52M | 44,0% | 1.610.000 |
+| LFM2-350M | 354,48M | 40,6% | 21.300.000 |
+| Qwen2.5 0.5B Instruct | 494,03M | 52,4% | no disponible |
 
-| Aspecto | Resultado |
+Desglose por tarea de SparkV1 Chat:
+
+| Tarea | Precisión |
 |---|---|
-| Base vs SmolLM2 / GPT-2 | SmolLM2 lidera cinco tareas de precision y compresion de historias; GPT-2 lidera WinoGrande; tres modelos empatan en GSM8K |
-| Chat vs Qwen2.5 Instruct | Qwen2.5 Instruct lidera las ocho metricas evaluadas |
-| Mejora respecto a checkpoint anterior (chat) | +1,2 puntos en PIQA y OpenBookQA; -9,2 en BoolQ; -5,2 en WinoGrande |
-| Precision matematica | Dos coincidencias numericas en el scorer, ninguna demuestra razonamiento fiable |
-| Intervalo de confianza | ~±4,4 puntos porcentuales al 95% cerca del 50% de precision |
+| ARC-Easy | 34,2% |
+| OpenBookQA | 18,4% |
+| PIQA | 55,2% |
+| HellaSwag | 24,8% |
+| WinoGrande | 50,8% |
+| BoolQ | 58,4% |
 
-El autor advierte que estos son resultados de desarrollo, con muestras ya inspeccionadas y posible solapamiento con datos de entrenamiento.
+SparkV1 respondió correctamente 144 preguntas más que FineWeb 10M Base (94 de ellas en BoolQ) y quedó a 8 respuestas de LFM2-350M (40,57%). En las 870 preguntas donde solo uno de los dos acertaba, Spark obtuvo 431 y LFM2 439. El eje de tamaño del gráfico excluye los 16,79M de n-gramas y la métrica refleja el checkpoint final de cada modelo.
 
 ## Requisitos de hardware
 
-- VRAM estimada: no aplica para el flujo principal; los binarios distribuidos son programas CPU para Linux x86-64.
-- GPU recomendadas: no disponible; el modelo no requiere GPU y no se documenta soporte CUDA.
-- Compatibilidad con GPU consumer: no disponible; el formato RustingBrain no es compatible con loaders estandar de Transformers, por lo que no se puede ejecutar directamente en llama.cpp, vLLM u Ollama.
-- Opciones de despliegue: binarios `chat_mini`, `generate_mini` y `score_mini` incluidos en el repositorio (0,2 GB); proximamente en RustingRunner.
-- Latencia y throughput: no disponible; el autor no publica cifras de latencia ni tokens por segundo.
+- Inferencia en CPU: soportada mediante RustingStrata; pesos de 104,5 MB (F32), 26,6 MB (F8), 23,3 MB (Q6_K) y 16,9 MB (Q4_K).
+- VRAM estimada para inferencia: inferior a 1 GB en cualquiera de las cuantizaciones (no se han publicado cifras exactas de consumo en VRAM).
+- Cabe en cualquier GPU de consumo, incluida la propia RTX 3060 de 12 GB usada para el entrenamiento; incluso tarjetas con menos de 2 GB son suficientes.
+- Despliegue: RustingStrata (comando `rustingstrata chat --model <archivo.gguf> --temp 0`). Es necesario un build que acepte el campo `max_seq_len` de 32.768; los builds que esperan 2.048 posiciones fallan con `unsupported KazeT config field max_seq_len`.
+- Se probaron los cuatro archivos GGUF con un parche de cargador local.
+- Latencia y throughput: no disponibles.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Rendimiento relativo | Licencia | Disponibilidad |
+| Modelo | Parámetros | Contexto | Precisión media (benchmark SparkV1) | Licencia | Formato/disponibilidad |
 |---|---|---|---|---|---|
-| KazeT-10m-A7.6M | 10,01M transformer / 26,80M con memoria (base) | 512 entrenamiento; 32.768 experimental | No lidera ninguna tarea frente a SmolLM2, GPT-2 y Qwen2.5 Instruct | Apache 2.0 | Hugging Face, formato propietario `.rbw` |
-| SmolLM2 | No disponible en la informacion | No disponible | Lidera cinco tareas de precision y compresion de historias en la evaluacion del autor | No disponible | No disponible |
-| GPT-2 | No disponible en la informacion | No disponible | Lidera WinoGrande en la evaluacion del autor | No disponible | No disponible |
-| Qwen2.5 Instruct | No disponible en la informacion | No disponible | Lidera las ocho metricas de chat en la evaluacion del autor | No disponible | No disponible |
+| SparkV1 Chat | 9,21M transformer + 16,79M n-gramas | 32.768 | 40,3% | Apache 2.0 | GGUF en Hugging Face |
+| FineWeb 10M Base | 10,10M | no disponible | 35,5% | no disponible | no disponible |
+| Pythia 14M / 31M / 70M | 14,07M / 30,49M / 70,43M | 2.048 (estándar Pythia) | 36,4% / 38,1% / 40,1% | Apache 2.0 | pesos en safetensors |
+| GPT-2 124M | 124,44M | 1.024 | 42,3% | MIT (según distribución original) | pesos ampliamente disponibles |
+| LFM2-350M | 354,48M | no disponible | 40,6% | no disponible | no disponible |
+| SmolLM2 135M Instruct | 134,52M | 8.192 (según model card estándar) | 44,0% | Apache 2.0 | safetensors y GGUF |
 
 ## Limitaciones y advertencias
 
-- Riesgo alto de alucinacion: el autor recomienda verificar afirmaciones factuales y revisar el codigo generado antes de ejecutarlo.
-- Cambios de tema frecuentes e imprecision en aritmetica; no existe modo de razonamiento dedicado.
-- Contexto de entrenamiento de solo 512 tokens; el presupuesto de 32.768 tokens es experimental y el recall puede fallar aunque la entrada quepa.
-- El helper `--recall` puede seleccionar el pasaje equivocado; un unico ejemplo de prueba no establece comprension fiable a 32K.
-- Idiomas: solo ingles (y Rust en el base); no hay soporte multilingue.
-- Formato propietario `.rbw`/`.rbw.ngram`: no es compatible con Transformers, llama.cpp, vLLM, TGI ni Ollama, lo que limita su integracion en stacks estandar.
-- Licencia Apache 2.0 permite uso comercial, pero el modelo es un prerelease sin garantias de calidad en produccion.
-- Los benchmarks son de desarrollo, con posible solapamiento de datos y muestras ya inspeccionadas; las diferencias pequenas pueden ser ruido de muestreo.
-- El entrenamiento adicional degrada el rendimiento en ingles general, Rust y chat respecto al checkpoint previo.
+- Solo soporta inglés, y su ajuste conversacional está pensado para conversaciones cortas; el rendimiento en chat abierto no ha sido medido.
+- Riesgo alto de alucinación y respuestas incoherentes por el tamaño extremo: en OpenBookQA obtiene 18,4%, por debajo del azar uniforme (25% con 4 opciones).
+- La evaluación se realizó con muestras conocidas de las mismas familias de benchmarks que vieron durante el entrenamiento; aunque se filtró el solapamiento, la exposición previa es posible y las puntuaciones no generalizan a tareas nuevas.
+- Los cuantizados F8, Q6_K y Q4_K pasaron comprobaciones de conversión y generación, pero su precisión en benchmark no está verificada; solo F32 conserva los pesos evaluados.
+- La model card advierte de que los pesos retienen el entrenamiento original y el modelo puede presentarse como «Kaze».
+- El campo de configuración `max_seq_len` de 32.768 exige un cargador compatible; builds estándar fallan al cargar.
+- Los datasets de entrenamiento originales no se publican, lo que limita la reproducción exacta.
+- Licencia Apache 2.0: permite uso comercial, pero el autor no ofrece garantías sobre el comportamiento en producción.
+- Las tablas de n-gramas (16,79M valores) no aparecen en el eje de tamaño de la comparativa; comparaciones directas por «parámetros» pueden inducir a error.
 
 ## Enlaces
 
 - Hugging Face: https://huggingface.co/rusting-studio/KazeT-10m-A7.6M
-- Data provenance (referenciado en la model card): DATA_PROVENANCE.md
-- Protocolo de evaluacion publica: PUBLIC_EVAL.md
-- Resultados publicos: public_results.json
-- Predicciones publicas: public_predictions.csv
-- Comprobaciones internas de chat: BENCHMARKS.md
-- Resultados de experimentos anteriores: previous_results.json
-- Graficos de arquitectura y benchmarks: architecture.png, base-scores.png, chat-scores.png, checkpoint-scores.png
+- Pesos F32: https://huggingface.co/rusting-studio/SparkV1-10M-A7M/resolve/main/SparkV1-10M-A7M-chat-F32.gguf
+- Pesos F8: https://huggingface.co/rusting-studio/SparkV1-10M-A7M/resolve/main/SparkV1-10M-A7M-chat-F8.gguf
+- Pesos Q6_K: https://huggingface.co/rusting-studio/SparkV1-10M-A7M/resolve/main/SparkV1-10M-A7M-chat-Q6_K.gguf
+- Pesos Q4_K: https://huggingface.co/rusting-studio/SparkV1-10M-A7M/resolve/main/SparkV1-10M-A7M-chat-Q4_K.gguf
+- Repositorio de entrenamiento: https://github.com/RustingStudio/KazeTraining
+- Guía de entrenamiento 10M: https://github.com/RustingStudio/KazeTraining/tree/main/models/kaze-t1-10m
+- Artículo referenciado en etiquetas: arXiv:2001.08361 (Scaling Laws for Neural Language Models)

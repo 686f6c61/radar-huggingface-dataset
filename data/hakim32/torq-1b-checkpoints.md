@@ -1,88 +1,91 @@
 # hakim32/torq-1b-checkpoints
 
 ## Resumen
+TORQ-1B es un modelo de lenguaje pequeno (SLM) de aproximadamente 1.000 millones de parametros, bilinguee (indonesio e ingles), preentrenado desde cero por el autor hakim32 para los dominios de ingenieria mecanica y STEM. El repositorio `hakim32/torq-1b-checkpoints` no contiene un modelo final, sino checkpoints intermedios de preentrenamiento (`ckpt_step_005000`, `ckpt_step_006065`), un lote de validacion fijo (`val_batch.npy`) y los registros completos de entrenamiento (`metrics_history.jsonl`), con el objetivo de garantizar transparencia y reproducibilidad.
 
-Torq-1B-checkpoints es un repositorio alojado en Hugging Face por el usuario hakim32 bajo el identificador `hakim32/torq-1b-checkpoints`. Por el nombre y el tamano del repositorio (32,5 GB) se deduce que se trata de una coleccion de puntos de control (checkpoints) de un modelo de lenguaje de aproximadamente 1000 millones de parametros, presumiblemente entrenado desde cero o afinado por el autor. La model card publicada es practicamente vacia: solo contiene la declaracion de licencia Apache 2.0, sin descripcion, sin especificaciones y sin datos de entrenamiento.
+Arquitectura decoder-only Transformer de 28 capas, `hidden_size` de 1792 y atencion grouped-query (GQA 16:4), con una longitud de contexto de 2048 tokens y un tokenizador BPE propio de 49.000 entradas optimizado para terminologia de ingenieria mecanica en indonesio e ingles y para LaTeX. El entrenamiento se realizo en JAX sobre TPU v5e-8 con un curriculum multi-fase a partir del dataset `hakim32/torq-20b-shard`.
 
-La relevancia de este repositorio es limitada en el momento de redactar esta ficha: no tiene descargas ni interacciones, no declara pipeline, idiomas ni arquitectura, y no se ha publicado ningun benchmark ni documentacion tecnica. El interes principal, si lo hubiera, reside en que agrupa multiples checkpoints intermedios de un modelo de 1B, lo que podria ser util para estudiar la evolucion del entrenamiento o para reanudar un proceso de fine-tuning, pero no como modelo listo para produccion.
-
-Dado que la informacion disponible es minima, esta ficha marca explicitamente como "no disponible" todos los datos que el autor no ha publicado, y se limita a describir lo que puede inferirse del identificador, el tamano del repositorio y la licencia.
+Es relevante como ejemplo de entrenamiento completo desde cero en hardware TPU con publicacion abierta de metricas y checkpoints intermedios, aunque en su estado actual es un modelo base sin ajuste supervisado (SFT): completa texto y no sigue instrucciones de chat. El repositorio ocupa 156,5 GB y no registra descargas en el momento de la consulta.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | no disponible |
-| Parametros totales | aproximadamente 1B (inferido del nombre; no confirmado por el autor) |
-| Parametros activos | no disponible (no se indica que sea MoE) |
-| Longitud de contexto | no disponible |
-| Tipos de cuantizacion | no disponible |
-| Idiomas soportados | no disponible |
+| Arquitectura | Transformer decoder-only (28 capas, `hidden_size` = 1792, GQA 16:4) |
+| Parametros totales | ~1.000 millones (1B) |
+| Parametros activos | No aplica (no es MoE) |
+| Longitud de contexto | 2048 tokens |
+| Tipos de cuantizacion | No disponible (checkpoints en formato de entrenamiento JAX; no se documentan variantes cuantizadas) |
+| Idiomas soportados | Indonesio (id) e ingles (en) |
 | Licencia | Apache 2.0 |
-| Formato de pesos | no disponible (el repositorio ocupa 32,5 GB, compatible con multiples checkpoints en safetensors o similar, pero no se especifica) |
+| Formato de pesos | Checkpoints JAX (no se mencionan safetensors ni GGUF) |
 
 ## Arquitectura y entrenamiento
+Modelo decoder-only tipo transformer con 28 capas, dimension oculta de 1792 y atencion grouped-query (GQA) con proporcion 16:4, es decir, 16 cabezas de consulta por cada 4 de clave-valor, lo que reduce la memoria del KV cache durante la inferencia. Emplea un tokenizador BPE personalizado de 49.000 tokens optimizado para terminologia de ingenieria mecanica en indonesio e ingles y para notacion LaTeX.
 
-No se ha publicado informacion sobre la arquitectura del modelo. El nombre "torq-1b" sugiere un transformer decoder-only de aproximadamente 1000 millones de parametros, pero no hay confirmacion en la model card ni en metadatos del repositorio. Tampoco se indica si emplea atencion completa, atencion lineal, arquitectura hibrida o alguna variante MoE.
-
-Respecto al entrenamiento, no se especifica el numero de tokens, la composicion del dataset, ni si se aplicaron tecnicas de alineacion como RLHF, DPO o SFT. El hecho de que el repositorio se llame "checkpoints" y ocupe 32,5 GB sugiere que contiene varias instantaneas del entrenamiento (por ejemplo, checkpoints cada N pasos), lo que es coherente con un proceso de preentrenamiento en curso o recientemente finalizado, pero es una inferencia y no un dato confirmado. No se describe ninguna innovacion tecnica destacable.
+El preentrenamiento parte de cero sobre el dataset `hakim32/torq-20b-shard`, con un curriculum multi-ola que cubre STEM general, codigo fuente y literatura de ingenieria mecanica. Se entreno con JAX sobre TPU v5e-8 usando un esquema de learning rate con warmup lineal (pasos 1 a 1.500), pico de 3e-4 y annealing posterior hasta 3e-5. En el paso 6.000 se alcanzo una mejor perdida de validacion de 2,558 y una perplejidad de 12,91 sobre el lote fijo `val_batch.npy`, con una perdida de entrenamiento final de 2,563, practicamente alineada con la de validacion. No se documenta el numero total de tokens procesados ni el uso de RLHF o DPO; el propio autor indica que el modelo esta approximately al 25-30% del calendario total de preentrenamiento.
 
 ## Capacidades
-
-- Generacion de texto: no confirmada por el autor; es la capacidad esperable en un modelo de lenguaje, pero no hay documentacion que lo avale.
-- Razonamiento, codigo y matematicas: no disponible.
-- Vision o audio: no disponible.
-- Tool calling / function calling: no disponible.
-- Soporte de agentes y razonamiento multi-paso: no disponible.
-- Capacidades multilingues: no disponible (no se declaran idiomas).
-- Modo de razonamiento explicito (etiquetas think): no disponible.
+- Generacion de texto con tareas de completado (next-token completion), no de chat ni de seguimiento de instrucciones.
+- Conocimiento de dominio en termodinamica, mecanica de fluidos y sistemas de control, con calidad creciente a medida que baja la perdida.
+- Generacion de codigo Python con docstrings de estilo NumPy (limitada a sintaxis y estructura; las ecuaciones exactas aun convergen).
+- Formateo de matematicas en LaTeX, incluyendo modo display y simbolos de conjuntos numericos (ejemplos de salida bien formada en el paso 5.000).
+- Capacidad bilinguee indonesio-ingles, documentada por la model card.
+- Sin soporte documentado de tool calling, function calling, agentes, vision ni audio.
+- No dispone de modo de razonamiento (etiquetas think) documentado.
 
 ## Casos de uso
-
-Dado que no hay documentacion tecnica ni benchmarks, los casos de uso son especulativos y deben tratarse con cautela. Se enumeran a continuacion escenarios plausibles para un modelo de 1B con licencia Apache 2.0, no confirmados para este repositorio concreto:
-
-- Fine-tuning experimental: el repositorio agrupa varios checkpoints, lo que permite reanudar entrenamiento o comparar estados intermedios en tareas de investigacion.
-- Clasificacion de texto y extraccion de informacion: un modelo de 1B puede ajustarse para tareas de NLP supervisadas con requisitos de latencia bajos.
-- Generacion de texto en local: si los pesos estan en formato compatible con llama.cpp u Ollama, podria ejecutarse en hardware de consumo, aunque esto no esta confirmado.
-- Prototipado de asistentes conversacionales: util como base para experimentar con pipelines de dialogo antes de escalar a modelos mayores.
-- Estudio de dinamica de entrenamiento: los checkpoints intermedios permiten analizar la evolucion de las representaciones internas a lo largo del preentrenamiento.
-- Educacion e investigacion: la licencia Apache 2.0 facilita su uso en entornos academicos sin restricciones de uso comercial.
+- Generacion asistida de documentacion tecnica de ingenieria mecanica: completar memorias de calculo y fichas de equipos con vocabulario especifico (calderas, turbinas, ciclos de potencia) gracias al tokenizador optimizado para terminologia del sector.
+- Prototipado de scripts de calculo cientifico: servir como base para un posterior fine-tuning sobre repositorios de simulacion numerica, ya que a los pasos 5.000-6.000 produce funciones Python con docstrings NumPy bien formados.
+- Generacion de borradores de ecuaciones en LaTeX para articulos academicos y apuntes de asignaturas STEM: el modelo emite bloques display-math coherentes, utiles como punto de partida para edicion humana.
+- Investigacion sobre entrenamiento de modelos desde cero en TPU: los checkpoints y `metrics_history.jsonl` permiten reproducir curvas de convergencia y comparar estrategias de curriculum o de learning rate.
+- Creacion de corpora sinteticos en indonesio tecnico: como modelo base bilinguee, puede generar texto de dominio para ampliar datasets en un idioma con menos recursos administrativos en ingenieria.
+- Linea base de evaluacion de modelos pequenos de dominio: su perplejidad de 12,91 en validacion y pruebas cualitativas de termodinamica, Reynolds y PID permiten comparar enfoques de preentrenamiento especializado en 1B de parametros.
+- Fine-tuning de clasificadores de documentos tecnicos: los embeddings internos (dimension 1792) pueden aprovecharse como encoder congelado o parcialmente ajustado para tareas de extraccion en informes de ingenieria.
 
 ## Benchmarks y rendimiento
+No se han publicado resultados de benchmarks estandar (MMLU, HumanEval, GSM8K y similares) en la informacion disponible. La unica metrica cuantitativa publicada es la convergencia de preentrenamiento:
 
-No se han publicado resultados de benchmarks en la informacion disponible.
+| Metrica | Valor | Notas |
+|---|---|---|
+| Mejor perdida de validacion | 2,558 | `val_batch.npy`, paso 6.000 |
+| Perplejidad de validacion | 12,91 | Frente a ~9,30 de perdida en inicializacion aleatoria |
+| Perdida de entrenamiento final | 2,563 | Alineada con validacion, sin sobreajuste aparente |
+| Velocidad de generacion observada | 4,7-10,8 tok/s | Segun prueba y configuracion de muestreo, en el entorno TPU del autor |
+
+Ademas, la model card incluye evaluaciones cualitativas comparando el paso 2.500 y el 5.000 en tres pruebas: ciclo Rankine (termodinamica), numero de Reynolds en Python y controlador PID en LaTeX. Ninguno de estos resultados constituye un benchmark formal.
 
 ## Requisitos de hardware
-
-- VRAM estimada para inferencia: no confirmada. Como referencia orientativa para un modelo de 1B, en FP16 se necesitarian aproximadamente 2 GB de pesos mas memoria para el contexto y el runtime; en cuantizacion de 8 bits, alrededor de 1 GB; en 4 bits, alrededor de 0,6 GB. Estas cifras son estimaciones genericas, no medidas sobre este repositorio.
-- GPU recomendadas: no disponible. Para un 1B en FP16 bastaria una GPU de consumo con 8 GB o mas, pero no hay confirmacion de que los pesos sean cargables.
-- Cabe en GPU de consumo: probablemente si, segun el tamano, pero no confirmado.
-- Opciones de despliegue: no disponible. No se indica compatibilidad con vLLM, llama.cpp, Ollama, TGI ni transformers.
-- Latencia y throughput: no disponible.
+- VRAM estimada para inferencia: aproximadamente 2 GB en FP16/BF16 y entre 0,7 y 1 GB en cuantizacion de 4 bits; el KV cache para 2048 tokens con GQA 16:4 es reducido.
+- GPU recomendadas: cualquier GPU con 4 GB o mas de VRAM es suficiente para el modelo en precision media; A100 y H100 ofrecen mayor throughput para procesamiento por lotes, pero no son necesarias.
+- Cabe en GPU de consumo: si, incluyendo RTX 3050/3060, RTX 4060 y superiores, siempre que se conviertan los checkpoints JAX a formatos estandar.
+- Opciones de despliegue: el repositorio solo publica checkpoints JAX, por lo que vLLM, llama.cpp, Ollama o TGI requeririan una exportacion previa a safetensors y GGUF, no documentada por el autor.
+- Latencia y throughput estimados: entre 4,7 y 10,8 tokens por segundo segun las pruebas del propio autor en TPU v5e-8; no hay datos de latencia en GPU.
 
 ## Comparativa con modelos similares
 
-No hay datos suficientes para una comparativa rigurosa, ya que no se conocen arquitectura, contexto ni rendimiento. A modo de referencia de categoria (modelos de ~1B con licencia permisiva), se podria comparar con alternativas como Llama 3.2 1B (Meta, licencia Llama 3.2 Community), Qwen2.5-1.5B (Alibaba, Apache 2.0) o SmolLM2-1.7B (Hugging Face, Apache 2.0), pero cualquier comparacion seria especulativa porque no se dispone de resultados de Torq-1B.
+| Modelo | Parametros | Contexto | Dominio/idiomas | Licencia | Disponibilidad |
+|---|---|---|---|---|---|
+| TORQ-1B (hakim32) | ~1B | 2048 | Ingenieria mecanica y STEM; id, en | Apache 2.0 | Checkpoints JAX parciales en Hugging Face |
+| SmolLM2-1.7B | 1,7B | 8192 | General; mayoritariamente ingles | Apache 2.0 | SFT e instructivo, formatos GGUF y safetensors |
+| Qwen2.5-1.5B | 1,5B | 32K | Multilinguee (mas de 29 idiomas) | Apache 2.0 | SFT, instructivo, GGUF, AWQ y vLLM |
+| Midtraining/domesticos 1B especializados (p. ej. TinyLlama) | ~1,1B | 2048 | General; ingles | Apache 2.0 | Checkpoint final y versiones cuantizadas |
 
-| Modelo | Parametros | Contexto | Licencia | Benchmarks publicados |
-|---|---|---|---|---|
-| Torq-1B-checkpoints | ~1B (inferido) | no disponible | Apache 2.0 | no disponible |
-| Llama 3.2 1B | 1,24B | 128k | Llama 3.2 Community | si |
-| Qwen2.5-1.5B | 1,54B | 32k | Apache 2.0 | si |
-| SmolLM2-1.7B | 1,7B | 8k | Apache 2.0 | si |
+La comparativa debe tomarse con cautela: TORQ-1B es un modelo base en preentrenamiento parcial, mientras que los alternativos estan completados y, en varios casos, ajustados para seguir instrucciones. A favor de TORQ-1B estan su especializacion declarada en ingenieria mecanica, su tokenizador de dominio y la transparencia de checkpoints y trayectorias de entrenamiento.
 
 ## Limitaciones y advertencias
-
-- Ausencia total de documentacion: la model card no describe arquitectura, datos de entrenamiento ni uso previsto, lo que impide evaluar su calidad o idoneidad.
-- Riesgo de alucinacion: desconocido, pero inherente a cualquier modelo de lenguaje; sin benchmarks no puede acotarse.
-- Sesgos conocidos: no documentados; al no conocer la composicion del dataset, no puede evaluarse el sesgo.
-- Limitaciones de contexto e idioma: no disponibles.
-- Licencia: Apache 2.0 permite uso comercial, modificacion y redistribucion, pero el autor no ofrece garantias ni soporte.
-- Estado del repositorio: cero descargas y cero interacciones; no hay evidencia de que los pesos sean funcionales o esten completos.
-- Checkpoints intermedios: si el repositorio contiene instantaneas de entrenamiento, es posible que algunos pesos no correspondan a un modelo final convergido.
-- Fecha de creacion futura (2026-12-01): el metadato indica una fecha posterior a la actual, lo que sugiere un posible error de configuracion o un repositorio de prueba; conviene verificar la integridad antes de usarlo.
+- El modelo no esta ajustado con SFT ni con RLHF/DPO: no sigue instrucciones de chat y debe usarse como base para completado de texto.
+- El preentrenamiento esta aproximadamente al 25-30% del calendario previsto; las evaluaciones cualitativas muestran confusiones conceptuales (por ejemplo, mezcla entre turbina y compresor) y formulas que aun no convergen (ecuacion de Reynolds).
+- Riesgo de alucinacion documentado por el propio autor: en el paso 2.500 aparecian datos inventados sobre mezclas de combustible; en general, los modelos base de 1B con preentrenamiento parcial son propensos a repetir patrones incoherentes.
+- Cobertura linguistica limitada a indonesio e ingles; no hay datos sobre rendimiento en espanol u otros idiomas.
+- Contexto corto (2048 tokens) para tareas de documentacion extensa o análisis de escritos largos.
+- Los checkpoints solo estan en formato JAX, sin safetensors ni GGUF, lo que anade friccion a la adopcion y dificulta el uso con herramientas habituales del ecosistema.
+- Aunque la licencia Apache 2.0 permite uso comercial, no existe documentacion de evaluacion de seguridad, sesgos ni toxicidad, por lo que no se recomienda su despliegue directo en produccion.
+- El repositorio ocupa 156,5 GB debido a los checkpoints completos, lo que puede dificultar su descarga en entornos con cuota de almacenamiento reducida.
 
 ## Enlaces
-
 - Repositorio en Hugging Face: https://huggingface.co/hakim32/torq-1b-checkpoints
-- No se han encontrado papers, blogs, repositorios de codigo ni demos asociados en la informacion disponible.
+- Dataset de preentrenamiento: https://huggingface.co/datasets/hakim32/torq-20b-shard
+- Informe de evaluacion paso 2.500 frente al 5.000 (PDF, alojado en el repositorio): ./STEP%205000%20VS%20STEEP%202500.pdf
+- Registros de entrenamiento (`metrics_history.jsonl`) y lote de validacion (`val_batch.npy`), incluidos en el mismo repositorio de Hugging Face
+- No se han localizado papers, blogs ni demos adicionales en la informacion disponible

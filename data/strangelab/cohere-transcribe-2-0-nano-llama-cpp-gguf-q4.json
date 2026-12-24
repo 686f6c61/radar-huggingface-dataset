@@ -336,6 +336,42 @@
       "dataset": "LibriSpeech test-clean, Whispering 7.11.0 web client and llama-server b13494, 40 English clips",
       "metric": "Smallest requests returning text out of 40",
       "value": 0
+    },
+    {
+      "task": null,
+      "dataset": "whisper.el in batch Emacs 31.1, 80 LibriSpeech test-clean English files, 40 speakers, Apple M4. Warm server.",
+      "metric": "Nano Q4 usable Emacs insertions",
+      "value": 80
+    },
+    {
+      "task": null,
+      "dataset": "whisper.el in batch Emacs 31.1, 80 LibriSpeech test-clean English files, 40 speakers, Apple M4. Warm server.",
+      "metric": "Nano Q4 median file-to-insertion time, ms",
+      "value": 187.5
+    },
+    {
+      "task": null,
+      "dataset": "whisper.el in batch Emacs 31.1, 80 LibriSpeech test-clean English files, 40 speakers, Apple M4. Warm server.",
+      "metric": "Nano Q4 word edits across 1,731 reference words",
+      "value": 39
+    },
+    {
+      "task": null,
+      "dataset": "whisper.el in batch Emacs 31.1, 80 LibriSpeech test-clean English files, 40 speakers, Apple M4. Warm server.",
+      "metric": "2B Q4 usable Emacs insertions",
+      "value": 80
+    },
+    {
+      "task": null,
+      "dataset": "whisper.el in batch Emacs 31.1, 80 LibriSpeech test-clean English files, 40 speakers, Apple M4. Warm server.",
+      "metric": "2B Q4 median file-to-insertion time, ms",
+      "value": 407.6
+    },
+    {
+      "task": null,
+      "dataset": "whisper.el in batch Emacs 31.1, 80 LibriSpeech test-clean English files, 40 speakers, Apple M4. Warm server.",
+      "metric": "2B Q4 word edits across 1,731 reference words",
+      "value": 38
     }
   ],
   "sources": []

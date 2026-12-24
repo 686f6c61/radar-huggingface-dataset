@@ -2,120 +2,119 @@
 
 ## Resumen
 
-MITRE Mapper es un conjunto de artefactos de aprendizaje automatico supervisado orientados a ciberseguridad, concretamente a deteccion de intrusiones en red (NDR), mapeo a tacticas y tecnicas de MITRE ATT&CK y triaje automatizado en centros de operaciones de seguridad (SOC). Lo publica el usuario khoraiss en Hugging Face como repositorio complementario del proyecto open source `egemenkhorais/mitre_mapper`, un motor hibrido de NDR y triaje con IA.
+`khoraiss/mitre-mapper-models` es un repositorio de artefactos de aprendizaje automatico clasico (no de un modelo de lenguaje) publicado por el usuario khoraiss. Contiene seis clasificadores tabulares serializados en formato joblib —cuatro basados en XGBoost y dos en TF-IDF con scikit-learn— que forman las capas de deteccion de **MorpheusAct** (`egemenkhorais/mitre_mapper`), un motor open source de Network Detection & Response (NDR), mapeo a MITRE ATT&CK y triaje SOC asistido por IA.
 
-No es un modelo de lenguaje ni una red neuronal profunda generativa: se trata de clasificadores tabulares y de texto entrenados con XGBoost y scikit-learn (TF-IDF) sobre caracteristicas extraidas de trafico de red, logs de Zeek (`conn.log`, `ssl.log`, DNS) y cargas HTTP. El repositorio agrupa seis artefactos `.joblib` con sus codificadores de etiquetas, esquemas de caracteristicas, matrices de confusion e informes de metricas en JSON.
+El repositorio cubre tres capas de analisis de red: Layer 1 (NetFlow v2 con 39 caracteristicas y 16 clases, y Zeek `conn.log` con 24 caracteristicas y 8 clases), Layer 2 (exploits HTTP a nivel 7 con TF-IDF y 13 clases, mas un clasificador de payload HTTP de respaldo) y detectores especificos para DNS (DGA, tunneling y exfiltracion, 3 clases) y TLS/SSL (JA3, SNI y certificados, 4 clases). Las metricas declaradas por el autor en holdout van del 94,22 % al 99,67 % de exactitud, con latencias por inferencia entre 0,09 y 1,0 ms.
 
-Su relevancia radica en que ofrece deteccion de muy baja latencia (entre 0,09 ms y 1,0 ms por inferencia) y alto rendimiento (hasta 389.553 eventos por segundo en el kernel DNS), con precisiones declaradas entre el 94,22 % y el 99,67 % en conjuntos de validacion, todo bajo licencia MIT y sin incluir capturas de red reales ni datos personales.
+Su relevancia ahora es practica: ofrece un pipeline NDR completo, ligero y desplegable en CPU, con modelos pequenos (macro F1 entre 0,9310 y 0,9957) que pueden ejecutarse en el borde de la red o en un SOC sin GPU, algo poco habitual frente a enfoques basados en LLM. El repositorio pesa 0,0 GB segun los metadatos de Hugging Face (tamano redondeado; los ficheros joblib individuales no se detallan), tiene 0 descargas y 1 like en el momento de la consulta.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Conjunto de clasificadores clasicos: XGBoost (arboles impulsados por gradiente) para caracteristicas tabulares y TF-IDF + scikit-learn para texto HTTP |
-| Parametros totales | No disponible (no es un modelo neuronal; el tamano del repo es 0.0 GB) |
-| Parametros activos | No aplica (no es MoE) |
-| Longitud de contexto | No aplica (modelos de clasificacion por evento, no secuenciales) |
-| Tipos de cuantizacion | No disponible (artefactos `.joblib`; no se documenta cuantizacion) |
-| Idiomas soportados | No disponible (procesa trafico de red y logs, no texto natural multilingue) |
+| Arquitectura | Conjunto de clasificadores tabulares: XGBoost (gradient boosted trees) para NetFlow, Zeek conn, DNS y TLS; TF-IDF + scikit-learn para HTTP L7 |
+| Parametros totales | No disponible (modelos de arboles y vectorizadores; no se publica numero de parametros ni de nodos) |
+| Parametros activos | No aplica (no es un modelo MoE) |
+| Longitud de contexto | No aplica: modelos de clasificacion por evento, no secuenciales. El contexto lo determina la ventana de eventos que gestione el motor NDR |
+| Tipos de cuantizacion | No disponible (artefactos joblib en precision nativa de scikit-learn/XGBoost; no hay variantes GGUF ni cuantizadas) |
+| Idiomas soportados | No disponible (no aplica: entrada tabular y texto de protocolo HTTP) |
 | Licencia | MIT |
-| Formato de pesos | joblib (`.joblib`), con codificadores y esquemas auxiliares en JSON |
-| Libreria | joblib |
-| Tamano del repositorio | 0.0 GB |
-| Descargas / likes | 0 descargas, 1 like |
-| Fecha de creacion / actualizacion | 2026-12-17 / 2026-12-17 |
+| Formato de pesos | joblib (`.joblib`), con ficheros auxiliares `SHA256SUMS.txt`, informes JSON y fixtures JSON en `demo_cache/` |
+| Libreria | joblib (según metadatos de Hugging Face) |
+| Tarea (pipeline) | tabular-classification |
+| Datasets asociados | `khoraiss/web-exploit-payloads-eval` |
+| Tamano del repositorio | 0.0 GB (segun metadatos de Hugging Face) |
+| Creado / actualizado | 2026-12-17 / 2026-12-23 |
+
+Inventario de ficheros y metricas declaradas por el autor:
+
+| Fichero | Capa / protocolo | Caracteristicas | Clases | Exactitud holdout | Macro F1 | Latencia (1x) |
+|---|---|---|---|---|---|---|
+| `artifacts/xgb_nfv2_model.joblib` | Layer 1 NetFlow v2 (PCAP / Flow) | 39 | 16 | 94,22 % | 0,9310 | ~1,0 ms |
+| `artifacts/xgb_zeek_v2.joblib` | Layer 1 Zeek `conn.log` (NDR en vivo) | 24 | 8 | 99,45 % | 0,9764 | 0,60 ms |
+| `models/http_zeek_tfidf_v2.joblib` | Layer 2 exploits HTTP L7 (TF-IDF) | TF-IDF | 13 | 97,97 % | 0,9795 | 0,33 ms |
+| `models/dns_zeek_detector_v2.joblib` | DNS DGA, tunneling y exfiltracion | 12 | 3 | 99,67 % | 0,9957 | 0,09 ms |
+| `models/ssl_zeek_detector_v2.joblib` | TLS/SSL `ssl.log` (JA3/SNI/certificado) | 12 | 4 | 99,33 % | 0,9935 | 0,12 ms |
+| `models/payload_attack_classifier_v2.joblib` | Layer 2 payload HTTP (respaldo) | TF-IDF | No disponible | No disponible | No disponible | No disponible |
+
+Encoders y esquemas incluidos: `artifacts/label_encoder.joblib` y `artifacts/feature_names.joblib` para `xgb_nfv2_model.joblib`, informes JSON de metricas y benchmarks en `artifacts/*.json`, salidas sinteticas de demostracion en `demo_cache/*.json` e hashes de integridad en `SHA256SUMS.txt`.
 
 ## Arquitectura y entrenamiento
 
-El repositorio contiene seis modelos especializados por capa y protocolo. En la capa 1 (flujo de red) hay dos clasificadores XGBoost: `xgb_nfv2_model.joblib`, con 39 caracteristicas y 16 clases para NetFlow v2 a partir de PCAP y flujos, y `xgb_zeek_v2.joblib`, con 24 caracteristicas y 8 clases sobre `conn.log` de Zeek para NDR en vivo. En la capa 2 (aplicacion) se incluyen `http_zeek_tfidf_v2.joblib` (TF-IDF, 13 clases, explotaciones HTTP L7), `dns_zeek_detector_v2.joblib` (12 caracteristicas, 3 clases, deteccion de DGA, tunelizacion y exfiltracion), `ssl_zeek_detector_v2.joblib` (12 caracteristicas, 4 clases, con JA3, SNI y certificado) y `payload_attack_classifier_v2.joblib` como clasificador de respaldo de cargas HTTP.
+El sistema es un ensamble por capas de modelos de clasificacion supervisada sobre caracteristicas extraidas de trafico de red. La capa 1 usa XGBoost sobre 39 caracteristicas derivadas de PCAP y flujos NetFlow v2 (16 clases) y sobre 24 caracteristicas de `conn.log` de Zeek (8 clases) para clasificacion de trafico y mapeo a tacticas o tecnicas MITRE ATT&CK. La capa 2 aborda carga util HTTP de nivel 7 mediante vectorizacion TF-IDF con modelos de scikit-learn (13 clases en el detector principal y un clasificador de payload de respaldo). Los detectores de DNS y TLS/SSL son tambien XGBoost, con 12 caracteristicas y 3 y 4 clases respectivamente, cubriendo DGA, tunneling, exfiltracion y atributos de TLS como JA3, SNI y certificado.
 
-Los artefactos auxiliares incluyen `label_encoder.joblib` y `feature_names.joblib` para el modelo NetFlow v2, informes completos de metricas y benchmarks en JSON, salidas de demostracion sinteticas en `demo_cache/` y hashes de integridad en `SHA256SUMS.txt`. La model card no detalla el volumen de datos de entrenamiento, la composicion del dataset ni si se aplicaron tecnicas de calibracion o validacion cruzada; unicamente reporta metricas de holdout. No hay innovaciones de arquitectura declaradas mas alla del diseno por capas y protocolos.
+No se especifican en la informacion disponible el numero de tokens, la composicion del dataset de entrenamiento, el esquema de validacion (salvo referencias a holdout y a matrices de confusion), ni procesos de RLHF o DPO, que no aplican a este tipo de modelos. El repositorio incluye `artifacts/label_encoder.joblib` y `artifacts/feature_names.joblib` para reproducir el orden de caracteristicas y las etiquetas, y el autor declara que el entrenamiento se apoya en el dataset `khoraiss/web-exploit-payloads-eval` y que los artefactos no contienen capturas personales ni credenciales. Como innovacion tecnica, el diseno separa inferencia por protocolo en kernels independientes, lo que permite altas tasas de procesamiento en CPU y una latencia por evento inferior al milisegundo.
 
 ## Capacidades
 
-- Clasificacion de flujos de red en 16 categorias a partir de caracteristicas NetFlow v2 extraidas de PCAP.
-- Deteccion en vivo sobre `conn.log` de Zeek con 8 clases de eventos de red.
-- Deteccion de explotaciones HTTP en capa 7 mediante vectorizacion TF-IDF sobre 13 clases.
-- Deteccion de dominios generados por algoritmo (DGA), tunelizacion DNS y exfiltracion en 3 clases.
-- Analisis de TLS/SSL con caracteristicas JA3, SNI y certificado en 4 clases.
-- Clasificador de respaldo de cargas HTTP de ataque.
-- Mapeo a MITRE ATT&CK y soporte de triaje SOC segun el proyecto asociado.
-- Inferencia de muy baja latencia (0,09 ms a 1,0 ms por evento) y alto rendimiento en lote.
-- No dispone de generacion de texto, razonamiento conversacional, tool calling ni capacidades multimodales.
+- Clasificacion de flujos de red (NetFlow v2, 16 clases) y de conexiones Zeek (`conn.log`, 8 clases) para deteccion de intrusiones y mapeo a MITRE ATT&CK.
+- Deteccion de exploits HTTP de nivel 7 mediante TF-IDF con 13 clases, mas un clasificador de payload HTTP de respaldo.
+- Deteccion de dominios DGA, tunelizacion DNS y exfiltracion con tres clases.
+- Analisis de TLS/SSL a partir de JA3, SNI y certificado con cuatro clases.
+- Procesamiento de datos tabulares y texto de protocolo, no de lenguaje natural general.
+- Encoders y esquemas de caracteristicas incluidos para integracion directa en el motor MorpheusAct.
+- Informes JSON de metricas, matrices de confusion y hashes SHA-256 para verificacion de integridad.
+- No dispone de generacion de texto, razonamiento, codigo, matematicas, vision, audio, tool calling ni modo de pensamiento: no es un modelo de lenguaje. Las etiquetas think no aparecen en la model card.
 
 ## Casos de uso
 
-- Deteccion de intrusiones en red en tiempo real: el modelo `xgb_zeek_v2.joblib` procesa eventos de `conn.log` a 54.181 eventos por segundo con 0,59 ms de latencia, lo que permite desplegarlo en un sensor NDR que clasifique conexiones sospechosas antes de que el analista revise la alerta.
-- Analisis forense de capturas PCAP: `xgb_nfv2_model.joblib` clasifica flujos extraidos de PCAP en 16 categorias con 94,22 % de exactitud, util para triar grandes volumenes de trafico historico en investigaciones post-incidente.
-- Deteccion de exfiltracion y tunelizacion DNS: el detector DNS procesa 389.553 eventos por segundo con 99,67 % de exactitud, adecuado para monitorizar resoluciones en un resolver corporativo o en un colector Zeek.
-- Inspeccion de trafico cifrado sin descifrado: el detector TLS usa JA3, SNI y metadatos de certificado para clasificar conexiones en 4 clases con 99,33 % de exactitud, lo que permite detectar clientes maliciosos o C2 aun con TLS activo.
-- Deteccion de explotaciones web en produccion: el clasificador TF-IDF HTTP analiza peticiones en 13 clases con 97,97 % de exactitud y 0,33 ms de latencia, integrable en un WAF o en un proxy inverso para bloquear o etiquetar intentos de explotacion.
-- Triaje automatizado en SOC: combinando las capas 1 y 2, el motor puede asignar tecnicas MITRE ATT&CK a cada alerta y priorizar casos, reduciendo el volumen de alertas que llega al analista humano.
-- Enriquecimiento de SIEM y pipelines de deteccion: los artefactos `joblib` se cargan desde Python con scikit-learn y XGBoost, por lo que pueden integrarse como etapa de puntuacion en un pipeline de ingestacion que ya procese logs de Zeek.
-- Despliegue en entornos con recursos limitados: al no requerir GPU y ocupar un repositorio de 0.0 GB, los modelos pueden ejecutarse en contenedores pequenos o en equipos de analisis locales.
+- Deteccion de intrusiones en red perimetral: los modelos `xgb_nfv2_model.joblib` y `xgb_zeek_v2.joblib` clasifican flujos y conexiones en lotes con latencias de ~1,0 ms y 0,60 ms por evento, adecuados para inspeccion en linea de trafico de un sensor NDR en CPU.
+- Triaje SOC con mapeo MITRE ATT&CK: las 16 clases de NetFlow v2 y las 8 de `conn.log` permiten etiquetar eventos con tecnicas de la matriz, de modo que el motor MorpheusAct priorice alertas sin intervencion humana.
+- Analisis retrospectivo de capturas PCAP: el extractor de NetFlow v2 procesa volcados historicos para clasificar incidentes ya ocurridos y generar informes en JSON.
+- Monitorizacion de DNS para seguridad: `dns_zeek_detector_v2.joblib` detecta DGA, tunneling y exfiltracion con 0,09 ms de latencia y un throughput declarado de 389.553 eventos/s en Apple Silicon con lotes de 128, apto para resolvers de alto volumen.
+- Inspeccion de sesiones TLS sospechosas: `ssl_zeek_detector_v2.joblib` analiza JA3, SNI y certificado (361.663 eventos/s) para identificar malware con cifrado propio o certificados anom alos sin descifrar el trafico.
+- Deteccion de ataques web en aplicaciones expuestas: `http_zeek_tfidf_v2.joblib` clasifica payloads HTTP en 13 clases (19.783 eventos/s en lotes de 128) y puede insertarse como etapa previa al WAF o como complemento de firmas.
+- Reproduccion de entornos de demostracion: los fixtures de `demo_cache/*.json` permiten levantar el showcase interactivo `khoraiss/mitre-mapper-showcase` con datos sinteticos y coste cero.
+- Verificacion de cadena de suministro de modelos: los hashes de `SHA256SUMS.txt` permiten validar los ficheros joblib antes de cargarlos en produccion.
 
 ## Benchmarks y rendimiento
 
-Metricas de holdout declaradas en la model card:
+Metricas declaradas por el autor en la model card (conjuntos de holdout, sin detalle de particiones ni de tamaños muestrales):
 
-| Modelo | Capa / protocolo | Caracteristicas | Clases | Exactitud holdout | Macro F1 | Latencia (1x) |
-|---|---|---|---|---|---|---|
-| `xgb_nfv2_model.joblib` | Capa 1 NetFlow v2 (PCAP / flujo) | 39 | 16 | 94,22 % | 0,9310 | ~1,0 ms |
-| `xgb_zeek_v2.joblib` | Capa 1 Zeek `conn.log` (NDR en vivo) | 24 | 8 | 99,51 % | 0,9800 | 0,59 ms |
-| `http_zeek_tfidf_v2.joblib` | Capa 2 HTTP L7 (TF-IDF) | TF-IDF | 13 | 97,97 % | 0,9795 | 0,33 ms |
-| `dns_zeek_detector_v2.joblib` | DNS DGA, tunelizacion y exfiltracion | 12 | 3 | 99,67 % | 0,9957 | 0,09 ms |
-| `ssl_zeek_detector_v2.joblib` | TLS/SSL `ssl.log` (JA3/SNI/cert) | 12 | 4 | 99,33 % | 0,9935 | 0,12 ms |
-| `payload_attack_classifier_v2.joblib` | Capa 2 carga HTTP (respaldo) | TF-IDF | No disponible | No disponible | No disponible | No disponible |
+| Modelo | Exactitud | Macro F1 | Latencia (1x) | Throughput (lotes de 128, Apple Silicon) |
+|---|---|---|---|---|
+| NetFlow v2 (16 clases) | 94,22 % | 0,9310 | ~1,0 ms | No disponible |
+| Zeek `conn.log` v2 (8 clases) | 99,45 % | 0,9764 | 0,60 ms | 54.181 eventos/s |
+| HTTP TF-IDF v2 (13 clases) | 97,97 % | 0,9795 | 0,33 ms | 19.783 eventos/s |
+| DNS detector v2 (3 clases) | 99,67 % | 0,9957 | 0,09 ms | 389.553 eventos/s |
+| TLS/SSL detector v2 (4 clases) | 99,33 % | 0,9935 | 0,12 ms | 361.663 eventos/s |
+| Payload HTTP fallback | No disponible | No disponible | No disponible | No disponible |
 
-Rendimiento en lote (Apple Silicon, batch 128), segun `artifacts/benchmark_results.json`:
-
-| Kernel | Throughput |
-|---|---|
-| Zeek `conn.log` XGBoost | 54.181 eventos/s |
-| DNS XGBoost | 389.553 eventos/s |
-| SSL/TLS XGBoost | 361.663 eventos/s |
-| HTTP TF-IDF en lote | 19.783 eventos/s |
-
-No se han publicado resultados de benchmarks comparativos frente a otros sistemas NDR en la informacion disponible.
+No hay comparativas publicadas frente a otros modelos NDR en la informacion disponible. El autor incluye matrices de confusion en `artifacts/confusion_matrix.png` (NetFlow v2) y `artifacts/zeek_confusion_matrix.png` (Zeek v2), e informes completos en `artifacts/*.json`.
 
 ## Requisitos de hardware
 
-- VRAM: no aplica; los modelos XGBoost y TF-IDF se ejecutan en CPU y no requieren GPU.
-- GPU recomendadas: no aplica; no se documenta uso de GPU.
-- Cabe en cualquier equipo consumer: el repositorio completo ocupa 0.0 GB y los clasificadores son ligeros en memoria.
-- Opciones de despliegue: carga directa con `joblib` y `scikit-learn`/`xgboost` en Python, o mediante `huggingface_hub.snapshot_download` con `allow_patterns=["artifacts/*.joblib", "models/*.joblib"]`. No se documenta soporte para vLLM, llama.cpp, Ollama ni TGI, al no ser modelos de lenguaje.
-- Latencia y throughput: entre 0,09 ms y 1,0 ms por inferencia individual; hasta 389.553 eventos/s en el kernel DNS y 54.181 eventos/s en Zeek `conn.log` sobre Apple Silicon con batch 128.
-- Verificacion de integridad: se recomienda ejecutar `shasum -a 256 -c SHA256SUMS.txt` tras la descarga.
+- VRAM estimada para inferencia: 0 GB; son modelos de arboles y vectorizadores TF-IDF que se ejecutan en CPU. El tamano exacto de los ficheros joblib no se detalla en la informacion disponible.
+- GPU recomendadas: no se requieren. Los benchmarks se han medido en Apple Silicon, lo que confirma funcionamiento en CPU sin aceleracion.
+- Ejecucion en GPU de consumo: no aplica; el despliegue natural es CPU, desde un portatil hasta un servidor de SOC.
+- Opciones de despliegue: carga directa con joblib y scikit-learn/XGBoost dentro del motor MorpheusAct; descarga con `huggingface_hub.snapshot_download` filtrando `config.json`, `artifacts/*.joblib` y `models/*.joblib`; validacion con `shasum -a 256 -c SHA256SUMS.txt`; integracion en una imagen Docker del proyecto GitHub. No se mencionan vLLM, llama.cpp, Ollama ni TGI, que no aplican a este formato.
+- Latencia y throughput estimados: 0,09-1,0 ms por evento en inferencia individual; 54.181 eventos/s (Zeek conn), 389.553 eventos/s (DNS), 361.663 eventos/s (TLS) y 19.783 eventos/s (HTTP TF-IDF) con lotes de 128 en Apple Silicon.
 
 ## Comparativa con modelos similares
 
-| Criterio | MITRE Mapper (este repo) | Modelos NDR comerciales (p. ej. Darktrace, Vectra) | Reglas Suricata / Zeek signatures |
-|---|---|---|---|
-| Tipo | Clasificadores XGBoost y TF-IDF | Plataformas propietarias con ML | Motores de firmas y reglas |
-| Parametros / tamano | No aplica; repo de 0.0 GB | No disponible | No aplica |
-| Contexto | No aplica (clasificacion por evento) | No disponible | No aplica |
-| Rendimiento | 94,22 %-99,67 % de exactitud en holdout; hasta 389.553 eventos/s | No disponible publicamente | Depende de la firma; sin metricas comparables |
-| Licencia | MIT | Propietaria | GPL / BSD segun proyecto |
-| Disponibilidad | Publico en Hugging Face y GitHub | Comercial | Publico |
-| Mapeo MITRE ATT&CK | Si, segun el proyecto asociado | Si | Parcial, mediante reglas etiquetadas |
+| Modelo / enfoque | Tipo | Parametros | Contexto | Rendimiento | Licencia | Disponibilidad |
+|---|---|---|---|---|---|---|
+| khoraiss/mitre-mapper-models | Ensamble XGBoost + TF-IDF para NDR y mapeo MITRE ATT&CK | No disponible (arboles y vectorizadores) | No aplica (por evento) | Exactitud 94,22-99,67 % en holdout; 0,09-1,0 ms por evento | MIT | Hugging Face, GitHub, Space de demostracion |
+| MorpheusAct (proyecto contenedor) | Motor NDR completo con LLM opcional | No disponible | No disponible | No disponible | Open source, licencia no especificada en la informacion | github.com/egemenkhorais/mitre_mapper |
+| Modelos NDR basados en LLM (categoria generica) | LLM para analisis de logs | Miles de millones | Decenas de miles de tokens | No disponible | Variable | No disponible como referencia concreta |
+| Detectores de firmas IDS (Suricata, Snort) | Reglas y heuristica | No aplica | No aplica | No disponible | GPL/BSD segun proyecto | Ampliamente desplegados |
 
-No se dispone de datos publicos de benchmarks de los sistemas comerciales que permitan una comparacion numerica directa.
+No se han localizado en la informacion proporcionada modelos comparables con metricas publicadas en la misma tarea y tamano; la comparativa anterior es estructural, no numerica.
 
 ## Limitaciones y advertencias
 
-- Las metricas de exactitud y F1 proceden de conjuntos de holdout no descritos en detalle; no se documenta la composicion del dataset, el volumen de entrenamiento ni el metodo de particion, por lo que la generalizacion a trafico real de otra organizacion no esta garantizada.
-- No se documentan sesgos conocidos ni analisis de robustez frente a trafico adversarial, pese a que el proyecto asociado se describe como "adversarial-safe"; esa afirmacion no viene acompanada de evidencia en la model card.
-- Riesgo de falsos positivos y negativos en protocolos no representados en el entrenamiento; los clasificadores dependen de un esquema fijo de caracteristicas (39, 24 o 12 segun el modelo) y fallaran si el extractor de caracteristicas cambia.
-- El modelo de respaldo `payload_attack_classifier_v2.joblib` no publica metricas, por lo que su fiabilidad es desconocida.
-- No hay soporte multilingue ni procesamiento de lenguaje natural; no debe usarse para tareas fuera de la clasificacion de eventos de red y cargas HTTP.
-- Restricciones de licencia: MIT permite uso comercial, modificacion y redistribucion con atribucion y sin garantia; el autor no ofrece soporte ni garantias de idoneidad para produccion.
-- Advertencia de seguridad del propio autor: cargar unicamente ficheros `joblib` de commits de confianza verificados contra `SHA256SUMS.txt`, ya que `joblib` puede deserializar objetos arbitrarios y ejecutar codigo.
-- El repositorio no incluye capturas de red reales ni credenciales, pero los modelos se entrenaron con datos de terceros no identificados en la model card.
-- Fecha de creacion y actualizacion en 2026-12-17, con 0 descargas y 1 like: el proyecto es muy reciente y carece de validacion independiente por parte de la comunidad.
+- Sesgos: no se documentan, pero al ser modelos supervisados entrenados con un dataset propio (`khoraiss/web-exploit-payloads-eval`) su rendimiento puede degradarse frente a trafico no representado en el entrenamiento.
+- Riesgo de alucinacion: no aplica en el sentido de LLM, pero si existe riesgo de falsos positivos y falsos negativos; el macro F1 de NetFlow v2 (0,9310) es el mas bajo del conjunto, con 16 clases y 94,22 % de exactitud, por lo que esa capa debe tratarse con mayor cautela.
+- Limitaciones de contexto e idioma: la entrada es tabular o texto de protocolo; no procesa lenguaje natural ni contenido semantico de payloads mas alla de TF-IDF. Los detectores de capa 2 dependen de la calidad de la extraccion previa de Zeek y de la tokenizacion TF-IDF.
+- Restricciones de licencia: MIT en el repositorio de modelos, permisiva para uso comercial; el proyecto contenedor (MorpheusAct) no detalla licencia en la informacion disponible, por lo que conviene verificarla antes de uso comercial.
+- Caveat de seguridad: el propio autor advierte de cargar solo ficheros `joblib` de commits de confianza verificados contra `SHA256SUMS.txt`, ya que joblib puede ejecutar codigo arbitrario al deserializar.
+- Los datos de rendimiento (exactitud, F1, throughput) son declaraciones del autor sin particiones de holdout publicadas ni tamanos muestrales detallados, y el throughput se ha medido en Apple Silicon con lotes de 128, no en hardware de servidor.
+- El proyecto tiene 0 descargas y 1 like en Hugging Face en el momento de la consulta: poca validacion independiente de la comunidad.
+- El repositorio figura con 0.0 GB de tamano en los metadatos y no se publica el numero de parametros ni de nodos de los arboles, lo que dificulta estimar recursos exactos y coste de mantenimiento.
 
 ## Enlaces
 
-- Repositorio en Hugging Face: https://huggingface.co/khoraiss/mitre-mapper-models
-- Demo interactiva (Space): https://huggingface.co/spaces/khoraiss/mitre-mapper-showcase
-- Proyecto en GitHub: https://github.com/egemenkhorais/mitre_mapper
-- Documentacion de MITRE ATT&CK (referencia del dominio): https://attack.mitre.org/
+- Modelo en Hugging Face: https://huggingface.co/khoraiss/mitre-mapper-models
+- Space de demostracion interactiva: https://huggingface.co/spaces/khoraiss/mitre-mapper-showcase
+- Dataset de evaluacion: https://huggingface.co/datasets/khoraiss/web-exploit-payloads-eval
+- Codigo fuente (MorpheusAct): https://github.com/egemenkhorais/mitre_mapper

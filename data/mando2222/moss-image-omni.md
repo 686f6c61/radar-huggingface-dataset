@@ -2,82 +2,108 @@
 
 ## Resumen
 
-MOSS-Image Omni es un paquete delgado (thin bundle) de tipo `vllm-omni` publicado por el usuario mando2222 que permite servir el modelo de generacion de imagenes OpenMOSS-Team/MOSS-Image-Base sobre hardware Tenstorrent, concretamente dos tarjetas Blackhole p150a. No contiene pesos propios: el repositorio tiene un tamano de 0.0 GB y apunta a los pesos originales de MOSS-Image-Base. Su funcion es portar el modelo a la pila `ttnn` (ttnn_moss) e integrarlo en el plugin de vLLM para Tenstorrent mediante la ruta `vllm serve --omni`.
+MOSS-Image Omni es un bundle delgado (thin bundle) de tipo `vllm-omni` publicado por el usuario `mando2222` que empaqueta el port a TTNN de MOSS-Image (`ttnn_moss`) junto con su clase de pipeline de vLLM-Omni, y apunta a los pesos originales del modelo base `OpenMOSS-Team/MOSS-Image-Base`. El objetivo no es entrenar un modelo nuevo, sino hacer que un modelo de generación de texto a imagen (text-to-image) basado en DiT (Diffusion Transformer) se ejecute sobre dos tarjetas Tenstorrent Blackhole p150a mediante el plugin TT de vLLM y `vllm serve --omni`.
 
-El paquete resuelve un problema de despliegue: ejecutar un modelo de difusion transformer (DiT) de generacion texto-a-imagen en aceleradores Tenstorrent en lugar de GPUs NVIDIA, exponiendo una API compatible con OpenAI Images. Es relevante para equipos que evaluan alternativas de hardware para inferencia generativa y necesitan un punto de entrada reproducible con `tt-model serve`.
+Tecnicamente es relevante porque demuestra una puesta en produccion de un modelo difusor sobre aceleradores no-GPU, con optimizaciones especificas de la arquitectura: paralelismo tensorial en malla 1x2, fusion de operaciones (qkv-head attention, RoPE en una sola llamada, activaciones SiTU y residuales con gating), loop residente en dispositivo sin intervencion del host entre pasos de denoising, decodificador VAE partido por filas y cache de pasos tipo TaylorSeer. El repositorio no tiene descargas ni likes en la informacion disponible, y no declara licencia ni idiomas.
 
-La informacion disponible no incluye detalles del modelo base (parametros, contexto, licencia ni idiomas), ya que la model card se centra exclusivamente en el despliegue en Tenstorrent.
+El modelo hereda las caracteristicas del base MOSS-Image-Base (no especificadas en la informacion disponible en cuanto a parametros o contexto), y este bundle aporta los scripts y configuracion de despliegue en Tenstorrent con la API OpenAI Images en el puerto 20000.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | DiT (diffusion transformer) del modelo base MOSS-Image-Base; inferencia con atencion qkv-head fusionada y chunk de flash-SDPA de 256 |
+| Arquitectura | DiT (Diffusion Transformer) con text encoder causal (GDN token scan) y VAE; port TTNN (`ttnn_moss`) sobre vLLM-Omni |
 | Parametros totales | no disponible |
-| Parametros activos | no disponible (no se indica que sea MoE) |
-| Longitud de contexto | no disponible (modelo texto-a-imagen; no aplica contexto de texto largo) |
-| Tipos de cuantizacion | no disponible |
+| Parametros activos | no disponible (no es MoE segun la informacion disponible) |
+| Longitud de contexto | no disponible (text encoder procesa prompts con buckets de 32 tokens) |
+| Tipos de cuantizacion | no disponible (matmuls en HiFi2 con pesos bf16; latentes en fp32 en dispositivo) |
 | Idiomas soportados | no disponible |
 | Licencia | no disponible |
-| Formato de pesos | no incluidos en el repo (bundle de 0.0 GB); apunta a los pesos de OpenMOSS-Team/MOSS-Image-Base |
+| Formato de pesos | bundle v6 thin (`vllm-omni`); apunta a pesos upstream de `OpenMOSS-Team/MOSS-Image-Base` (formato de pesos del base no disponible) |
+
+Otros datos del bundle: tags `1x2`, `blackhole`, `tenstorrent`, `thin`, `tt-model`, `tt-model-cache`, `vllm-omni`; pipeline `text-to-image`; tamano de repo 0.0 GB; creado el 2026-12-17 y actualizado el 2026-12-18.
 
 ## Arquitectura y entrenamiento
 
-El paquete no entrena ni modifica el modelo: es un thin bundle v6 de tipo `vllm-omni` que incluye el port a `ttnn` (ttnn_moss) y la clase de pipeline de vLLM-Omni. El modelo base es un DiT de generacion texto-a-imagen que, en esta configuracion, se ejecuta con paralelismo tensorial sobre una malla 1x2 de dos tarjetas Blackhole p150a (`MOSS_MESH=1x2`).
+La arquitectura subyacente es un DiT con atencion qkv-head fusionada y RoPE en una sola llamada `ttnn.experimental.rotary_embedding` con acumulacion fp32. El text encoder es causal y emplea un GDN token scan que se detiene en la longitud real del prompt. El modelo corre en paralelismo tensorial sobre las dos Blackhole p150a en una malla 1x2 (`MOSS_MESH=1x2`), con un chunk de flash-SDPA de 256 y matmuls en HiFi2 con pesos bf16 mediante `ttnn.experimental.minimal_matmul`. Las activaciones SiTU, la modulacion y los residuales con gating se ejecutan como operaciones fusionadas.
 
-La configuracion de inferencia usa la ruta de atencion qkv-head fusionada (`MOSS_DIT_FUSED_HEADS=1`) y un chunk de flash-SDPA de 256 (`MOSS_DIT_SDPA_CHUNK=256`). Requiere firmware tt-metal 0.80.0 y la version de SFPI que declara ttnn 0.80.0. No se dispone de informacion sobre datos de entrenamiento, numero de tokens, composicion del dataset ni tecnicas de alineacion (RLHF, DPO) del modelo base.
+Entre pasos de denoising no se ejecuta nada en el host: el latente permanece en fp32 en las tarjetas, la combinacion de guidance y el paso de Euler se resuelven con operaciones TTNN, la modulacion temporal se precalcula para toda la agenda y las tablas RoPE se cachean por resolucion y longitud de prompt. La predecodificacion del VAE (denormalizacion batch-norm y 2x2 pixel unshuffle) tambien corre en dispositivo. Todo ello produce, segun la model card, los mismos latentes e imagenes bit a bit que el bucle host equivalente. El modelo base no declara en esta ficha datos de entrenamiento (tokens, composicion del dataset, RLHF/DPO) ni innovaciones de entrenamiento; la informacion disponible se centra en la ruta de inferencia optimizada, no en cambios de pesos.
 
 ## Capacidades
 
-- Generacion de imagenes a partir de texto (pipeline text-to-image).
-- API compatible con OpenAI Images (`/v1/images/generations`) con parametros de prompt, tamano (`1024x1024`), semilla (`seed`) y formato de respuesta (`b64_json`).
-- Ejecucion en aceleradores Tenstorrent Blackhole mediante el plugin de vLLM para Tenstorrent.
-- Reutilizacion de kernels compilados para un mismo tamano de imagen tras la primera peticion.
-- No se documentan capacidades de tool calling, agentes, vision de entrada, audio ni modo de razonamiento.
+- Generacion de imagenes a partir de prompts de texto (pipeline `text-to-image`), con resoluciones como 1024x1024.
+- Reproducibilidad por semilla (`seed`), con ruido inicial sembrado subido una vez al dispositivo.
+- API compatible con OpenAI Images (`/v1/images/generations`, respuesta `b64_json` o similar), con `model` fijado a `OpenMOSS-Team/MOSS-Image-Base`.
+- Cache de pasos (TaylorSeer de primer orden, amortiguado en tiempo de agenda) para acelerar el muestreo; el sampler exacto sigue disponible con `MOSS_CACHE=off`.
+- Decodificador VAE partido por filas entre tarjetas con intercambio de filas halo y estadisticas GroupNorm combinadas.
+- Buckets de texto de 32 tokens (`MOSS_TEXT_BUCKET=32`, `MOSS_TE_BUCKET=32`) que reducen recompilaciones de kernels al variar la longitud del prompt.
+- Text encoder residente entre peticiones (`MOSS_TE_RESIDENT=1`) y cache de tablas RoPE por resolucion.
+- No se documentan en la informacion disponible capacidades de vision de entrada, audio, tool calling, function calling, agentes ni modo thinking.
 
 ## Casos de uso
 
-- Generacion de imagenes en infraestructura Tenstorrent: servir MOSS-Image-Base en dos Blackhole p150a con `tt-model serve` para producir imagenes 1024x1024 desde prompts de texto sin depender de GPUs NVIDIA.
-- Evaluacion de hardware alternativo: medir latencia y throughput reales de un DiT en Blackhole (aproximadamente 126 s por imagen 1024x1024 en caliente a 50 pasos) para comparar con despliegues en GPU.
-- Integracion en pipelines con API OpenAI: al exponer `/v1/images/generations`, el modelo puede conectarse a clientes y orquestadores que ya hablan el estandar OpenAI Images sin cambios de codigo.
-- Generacion reproducible con semilla: el parametro `seed` permite regenerar la misma imagen para pruebas de regresion o comparativas de calidad entre versiones del bundle.
-- Prototipado de aplicaciones creativas: generacion de ilustraciones, fondos o conceptos visuales a partir de descripciones textuales en un entorno controlado y on-premise.
-- Banco de pruebas de portabilidad: validar el port `ttnn_moss` y la clase de pipeline vLLM-Omni antes de adoptar el modelo base en produccion sobre Tenstorrent.
+- Generacion de imagenes por lotes en infraestructura Tenstorrent: servicio `tt-model serve` expuesto en el puerto 20000 que responde peticiones OpenAI Images; adecuado porque evita dependencias de GPU CUDA y reutiliza kernels compilados en disco entre reinicios.
+- Prototipado de interfaces de generacion de imagenes: llamadas `curl` o clientes compatibles con OpenAI Images que piden imagenes 1024x1024 con `seed` fija para resultados repetibles, util en pruebas de regresion visual.
+- Servicio interno de generacion de imagenes con prompts repetidos o de longitudes recurrentes: los buckets de 32 tokens y el text encoder residente reducen el coste entre 17,4-19,0 s frente a 22,6-34,9 s sin buckets en prompts nuevos.
+- Evaluacion de rendimiento en aceleradores alternativos a GPU: el bundle permite medir latencias (15,1-15,4 s por imagen 1024x1024 a 50 pasos con split VAE y cache de pasos) y comparar contra las 35,3-35,9 s de la revision anterior.
+- Investigacion sobre difusion sobre hardware especializado: permite ejecutar un DiT con paralelismo tensorial 1x2, fusion de operaciones y loop residente, y verificar la equivalencia bit a bit con el bucle host.
+- Generacion de imagenes en entornos aislados sin GPUs NVIDIA: al ser un bundle `vllm-omni` sobre tt-metal 0.80.0, se puede desplegar en dos Blackhole p150a con `tt-model serve`.
+- Produccion de imagenes para pruebas A/B de prompts: el sampler exacto (`MOSS_CACHE=off`) y la cache de pasos (con PSNR 22-27 dB respecto al exacto en el bench de 4 prompts) permiten elegir entre fidelidad y latencia.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible. El unico dato de rendimiento es la latencia de inferencia: una peticion 1024x1024 en caliente con los 50 pasos por defecto tarda aproximadamente 126 s de extremo a extremo en dos tarjetas Blackhole p150a. La primera peticion para un tamano de imagen compila kernels y tarda varios minutos.
+La model card aporta datos de latencia en hardware Tenstorrent Blackhole (1x2, dos p150a), no resultados de calidad de benchmarks como MMLU, HumanEval o GSM8K.
+
+| Escenario (1024x1024, 50 pasos, caliente) | Tiempo |
+|---|---|
+| Revision anterior (VAE replicado, sampler exacto) | 35,3-35,9 s |
+| Split VAE, sampler exacto (`MOSS_CACHE=off`) | 34,0-34,4 s |
+| Esta revision (split VAE + cache de pasos) | 15,1-15,4 s |
+
+| Escenario (1024x1024, 50 pasos, caliente, en proceso) | Prompt repetido | Longitud de prompt nueva |
+|---|---|---|
+| Sin buckets | 14,8 s | 22,6-34,9 s |
+| Con buckets | 14,8 s | 17,4-19,0 s (aproximadamente 22 s para el primer prompt de un bucket de 32 tokens nuevo) |
+
+- A traves de la API en el puerto 20000: 14,7 s con prompt repetido; 17,5-17,6 s con prompts nuevos de 106 y 120 tokens (frente a 22,6-23,6 s de la revision anterior en prompts de unos 25 tokens).
+- El primer prompt de cada bucket de 32 tokens tras una instalacion tarda 32-37 s por compilacion de kernels.
+- Quality de las optimizaciones: split VAE con 44-46 dB PSNR frente a las imagenes del decodificador anterior; cache de pasos con 22-27 dB PSNR frente al sampler exacto en el bench de 4 prompts (configuracion `F1B1:every=4/3:tay=1:td=0.5`); `F1B1:every=4/2:tay=1:td=0.5` ejecuta 28 pasos completos en 20,4 s y se aproxima mejor al exacto.
+- La configuracion de buckets produce imagenes bit identicas.
 
 ## Requisitos de hardware
 
-- Dos tarjetas Tenstorrent Blackhole p150a (el DiT se ejecuta con paralelismo tensorial en malla 1x2).
+- Dos tarjetas Tenstorrent Blackhole p150a: el DiT corre en paralelismo tensorial sobre una malla 1x2.
 - Firmware tt-metal 0.80.0 y la version de SFPI que declara ttnn 0.80.0.
-- No cabe en GPU consumer: el bundle esta disenado exclusivamente para Tenstorrent Blackhole.
-- Despliegue mediante `tt-model serve <repo>`, que instala el bundle en un venv propio y sirve en el puerto 20000 (o el siguiente libre).
-- Latencia: aproximadamente 126 s por imagen 1024x1024 en caliente a 50 pasos; la primera peticion de cada tamano tarda varios minutos por compilacion de kernels.
-- Throughput: no disponible.
+- VRAM/media estimada: no aplica en el sentido de VRAM de GPU; no se especifica el consumo de memoria de las tarjetas en la informacion disponible.
+- No cabe en GPUs de consumo (RTX 4090, etc.): el bundle esta orientado a Tenstorrent Blackhole; no se documenta ruta para CUDA.
+- Despliegue: `tt-model serve <repo>`, que instala el bundle en un venv propio en el primer uso y sirve en el puerto 20000 (o el siguiente libre); `tt-model pull` para revisiones (empieza con cache de kernels vacia).
+- Primer arranque: la primera peticion compila kernels para el tamano de imagen y tarda varios minutos; las siguientes del mismo tamano los reutilizan.
+- Latencia y throughput medidos en la propia model card: 15,1-15,4 s por imagen 1024x1024 a 50 pasos en caliente; 14,7 s por peticion via API con prompt repetido; 17,5-17,6 s por prompt nuevo de 106-120 tokens. El primer prompt de cada bucket tarda 32-37 s.
 
 ## Comparativa con modelos similares
 
-| Modelo | Hardware | Parametros | Contexto | Licencia | Disponibilidad |
-|---|---|---|---|---|---|
-| mando2222/moss-image-omni | 2x Tenstorrent Blackhole p150a | no disponible | no disponible | no disponible | Hugging Face (bundle sin pesos) |
-| OpenMOSS-Team/MOSS-Image-Base | GPU (no especificado) | no disponible | no disponible | no disponible | Hugging Face (pesos upstream) |
-| Otros modelos text-to-image | no disponible | no disponible | no disponible | no disponible | no disponible |
+| Modelo | Tipo | Parametros | Contexto | Rendimiento | Licencia | Disponibilidad |
+|---|---|---|---|---|---|---|
+| MOSS-Image Omni (este bundle, sobre MOSS-Image-Base) | Text-to-image, DiT en Tenstorrent | no disponible | no disponible | 15,1-15,4 s por imagen 1024x1024 (50 pasos, 2x Blackhole) | no disponible | Hugging Face `mando2222/moss-image-omni` |
+| OpenMOSS-Team/MOSS-Image-Base | Text-to-image, DiT (modelo base) | no disponible | no disponible | no disponible | no disponible | Hugging Face `OpenMOSS-Team/MOSS-Image-Base` |
+| tenstorrent/tt-flux-klein | Repositorio de optimizaciones para flux-klein en TTNN | no disponible | no disponible | Fuente de row-split VAE y step caching; no da cifras propias en la informacion disponible | no disponible | GitHub `tenstorrent/tt-flux-klein` |
 
-La comparativa se limita al modelo base upstream, ya que la informacion proporcionada no incluye datos de otros modelos de generacion texto-a-imagen ni sus especificaciones.
+No hay en la informacion disponible comparativas cuantitativas frente a otros modelos de texto a imagen (por ejemplo, familias Flux o SD) en el mismo hardware; las comparativas se limitan a las revisiones internas del bundle descritas en los benchmarks.
 
 ## Limitaciones y advertencias
 
-- El repositorio no contiene pesos (0.0 GB): es un bundle de despliegue que depende de los pesos de OpenMOSS-Team/MOSS-Image-Base.
-- Requiere hardware especifico (dos Blackhole p150a) y versiones concretas de firmware (tt-metal 0.80.0), lo que limita su portabilidad.
-- La primera peticion para cada tamano de imagen compila kernels y tarda varios minutos, lo que afecta al arranque en frio.
-- Licencia no disponible: no se puede confirmar si el uso comercial esta permitido.
-- No se documentan sesgos, riesgos de alucinacion visual ni limitaciones de idioma del modelo base.
-- El repositorio tiene 0 descargas y 0 likes y fue creado en 2026-12-17, por lo que no hay evidencia de uso en produccion ni soporte comunitario.
-- La latencia de aproximadamente 126 s por imagen puede ser insuficiente para aplicaciones interactivas en tiempo real.
+- Repo con 0 descargas y 0 likes y creado unos dias antes de la ultima actualizacion: se trata de un bundle de reciente publicacion y con validacion externa no documentada.
+- Licencia no disponible en la ficha de Hugging Face del bundle: no se puede asumir uso comercial hasta verificar la licencia del modelo base `OpenMOSS-Team/MOSS-Image-Base` (tambien no disponible en la informacion proporcionada).
+- No hay datos de idiomas: no se puede garantizar el comportamiento de los prompts en castellano ni multilingue.
+- La primera peticion de cada bucket de 32 tokens tras una instalacion tarda 32-37 s por compilacion de kernels; el primer arranque del servicio puede tardar varios minutos.
+- La cache de pasos (`MOSS_CACHE`, activada por defecto) no reproduce el sampler exacto: 22-27 dB PSNR frente a el en el bench de 4 prompts, aunque conserva composicion y detalle. Para fidelidad maxima hay que usar `MOSS_CACHE=off` (34,0-34,4 s).
+- Limitacion de hardware estricta: requiere exactamente dos Blackhole p150a y tt-metal 0.80.0 con la SFPI correspondiente; no hay ruta CUDA documentada.
+- La recompilacion de atencion sigue ocurriendo una vez por cada longitud nueva (aproximadamente 2 s) incluso con buckets.
+- No se documentan sesgos, tasas de alucinacion ni limites de resolucion; no hay evaluaciones de calidad en benchmarks estandar.
+- El bundle no incluye los pesos (repo de 0.0 GB): la descarga real depende de `OpenMOSS-Team/MOSS-Image-Base` y del acceso a sus pesos.
 
 ## Enlaces
 
-- Repositorio en Hugging Face: https://huggingface.co/mando2222/moss-image-omni
-- Modelo base: https://huggingface.co/OpenMOSS-Team/MOSS-Image-Base
+- https://huggingface.co/mando2222/moss-image-omni
+- https://huggingface.co/OpenMOSS-Team/MOSS-Image-Base
+- https://github.com/tenstorrent/tt-flux-klein

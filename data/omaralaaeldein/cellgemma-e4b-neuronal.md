@@ -2,99 +2,116 @@
 
 ## Resumen
 
-CellGemma-E4B-Neuronal es un adaptador LoRA de 4 bits (NF4 QLoRA) sobre el modelo base `google/cellgemma-e4b`, publicado por Omar Alaaeldein. Su objetivo es la prediccion de respuestas transcripcionales a perturbaciones geneticas (CRISPRi/KO y CRISPRa) en neuronas humanas, astrocitos, microglia y organoides cerebrales 3D. El adaptador se entrenO sobre un corpus de Perturb-seq neural humano deduplicado (719 perfiles de entrenamiento, 73 de validacion y 134 de test bloqueado) con separacion estricta del 0 % de genes perturbados entre particiones.
+CellGemma-E4B-Neuronal es un adaptador LoRA en precisión `bfloat16` (rango 32, alpha 64) entrenado sobre el modelo base `google/cellgemma-e4b`, un modelo de lenguaje orientado a biología celular. Lo publica el usuario OmarAlaaeldein y está especializado en predicción de perturbaciones genéticas (CRISPRi/CRISPRa) en neuronas humanas, células gliales y organoides cerebrales, con aplicación directa en oncología (glioblastoma) y neurociencia.
 
-El modelo hereda la arquitectura de Gemma 4 E4B (42 capas, vocabulario de 282 000 tokens) y se distribuye como adaptador PEFT en safetensors de 0,2 GB. No es conversacional: predice residuales de expresion especificos de la perturbacion respecto a una linea base de desplazamiento de cohorte. Ademas del flujo autoregresivo estandar (`+GENE / -GENE` con un `ExpressionDecoder` de etapa 2), el repositorio incluye `predict.py` para una lectura continua en una sola pasada (`H + log P(+g) - log P(-g)` sobre 17 458 genes de token unico), unas 33 veces mas rapida (~3,4 s por perfil en una GPU de 8 GB) y con mejor correlacion genetica aguas abajo que la decodificacion autoregresiva de 512 tokens.
+El adaptador añade 77,76 millones de parámetros entrenables sobre un modelo base de 7,81 mil millones, y se entrenó con 26 cohortes primarias humanas de perturbación. Su relevancia radica en que propone una lectura continua de log-odds (`log P(+g) - log P(-g)`) junto con la entropía del prompt (`H_prompt`), lo que permite obtener un perfil de respuesta en 0,71–0,95 segundos por perfil sobre una A100, en lugar de depender exclusivamente de la generación autoregresiva de listas de genes.
 
-Su relevancia radica en que demuestra adaptacion de dominio en un modelo biologico de gran tamano entrenado en una unica GPU de consumo (RTX 3070 Laptop de 8 GB) y publica evaluacion con test bloqueado por genes no vistos y transferencia externa entre laboratorios.
+El modelo se distribuye bajo licencia Apache 2.0 y con la librería PEFT, por lo que no es un modelo autónomo: requiere cargar el modelo base y superponer el adaptador. El repositorio ocupa 0,3 GB.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Adaptador LoRA sobre Gemma 4 E4B (transformer, 42 capas, vocabulario de 282 000 tokens) |
-| Parametros totales | No disponible (adaptador LoRA: r=32, alpha=64, dropout=0.05, sobre atencion, MLP y PLE) |
-| Parametros activos | No disponible (el modelo base no se declara como MoE en la informacion) |
-| Longitud de contexto | No disponible |
-| Tipos de cuantizacion | 4-bit NF4 (QLoRA); checkpoint bf16 LoRA anunciado como proximo |
-| Idiomas soportados | No disponible |
+| Arquitectura | Adaptador LoRA (PEFT) sobre transformer causal `google/cellgemma-e4b` |
+| Parametros totales | 7,81B (modelo base) + 77,76M (adaptador LoRA entrenable) |
+| Parametros activos | no disponible (no es MoE) |
+| Longitud de contexto | no disponible |
+| Tipos de cuantizacion | `bfloat16` (versión publicada); existió una release previa en 4-bit NF4 (tag `v1.0-nf4-v7`) |
+| Idiomas soportados | no disponibles |
 | Licencia | Apache 2.0 |
-| Formato de pesos | safetensors (adaptador PEFT); tamano del repo 0,2 GB |
+| Formato de pesos | safetensors (adaptador PEFT, `library_name: peft`) |
 
 ## Arquitectura y entrenamiento
 
-El adaptador se aplica sobre `google/cellgemma-e4b`, un transformer de 42 capas y vocabulario de 282 000 tokens. El entrenamiento usa QLoRA en 4 bits NF4 con rango 32, alpha 64 y dropout 0,05, actualizando modulos de atencion, MLP y PLE. Se ejecuto en una unica GPU NVIDIA RTX 3070 Laptop de 8 GB. El autor indica que se publicara un checkpoint LoRA en bf16 de precision completa.
+El adaptador es un LoRA puro en `bfloat16` con rango 32 y alpha 64, montado sobre el modelo base `google/cellgemma-e4b`. El entrenamiento se realizó en dos fases: una Stage 1 de 2 épocas sobre 719 perfiles (78,5 minutos en A100-40GB, `bf16`, batch size 4) y una Stage 1b de 1 época sobre 400 perfiles equilibrados 50/50 knockdown/activación (22,8 minutos), que corrige el desequilibrio de tokens `-g`/`+g` de 3,86:1. El split mantiene 0% de solapamiento de genes entre conjuntos: 719 de entrenamiento, 73 de validación, 134 de test bloqueado por SHA-256 y 11 externos de Lalli2020.
 
-El corpus de entrenamiento es Perturb-seq neural humano multiestudio y deduplicado, con 719 perfiles de entrenamiento, 73 de validacion y 134 de test bloqueado. La particion mantiene un 0 % de solapamiento de genes perturbados entre entrenamiento, validacion, test bloqueado y benchmarks externos de otros laboratorios. Las modalidades de perturbacion cubiertas son `Gene knockdown:` (CRISPRi/KO) y `Gene activation:` (CRISPRa). Como innovacion tecnica, el repositorio aporta una ruta de lectura continua en una sola pasada que evita la decodificacion autoregresiva de 512 tokens, con una aceleracion de 33x y mejor correlacion aguas abajo.
+Se incorpora un decodificador Stage-2 consistente en un MLP `[32,32,32]` scale-equivariant con R² de validación de +0,659 y correlación r = 0,903, sin cohortes con R² negativo (frente a 0,047–0,139 del modelo preentrenado). La lectura de resultados sigue el paradigma de logit-readout de FlashCellGemma (Rocha-Gomes 2026), extrayendo `log P(+g) - log P(-g)` y `H_prompt`. En las ablaciones, el adaptador se combinó con BioKernel, un kernel ridge no-LLM de 4 vistas sobre co-expresión fetal de BrainSpan, características TF/texto de grafos de conocimiento y embeddings de genes de CellGemma.
 
 ## Capacidades
 
-- Prediccion de residuales de expresion genetica especificos de perturbacion respecto a una linea base de desplazamiento de cohorte.
-- Modelado de perturbaciones por knockdown (`Gene knockdown:`, CRISPRi/KO) y activacion (`Gene activation:`, CRISPRa).
-- Adaptacion a tipos celulares neurales humanos: neuronas, astrocitos, microglia y organoides cerebrales 3D.
-- Generacion autoregresiva PEFT estandar con marcadores `+GENE / -GENE` y `ExpressionDecoder` de etapa 2.
-- Lectura continua en una sola pasada (`H + log P(+g) - log P(-g)`) sobre 17 458 genes de token unico mediante `predict.py`.
-- Modo hibrido con BioKernel (integracion con BrainSpan y conocimiento biologico) para mejorar la prediccion.
-- No es un modelo conversacional: no se declara soporte de chat, tool calling ni razonamiento multi-paso.
-- Capacidades multilingues: no disponible.
+- Predicción de perturbaciones genéticas CRISPRi (knockdown) y CRISPRa (activación) en neuronas humanas, células gliales y organoides cerebrales.
+- Lectura continua de log-odds por gen mediante `log P(+g) - log P(-g)` y entropía de prompt.
+- Generación de listas de genes diferencialmente expresados (DEGs) en sintaxis nativa `model.generate()`, con salida alternante `+/-` y nombres HGNC válidos (32,0 genes por salida en test).
+- Evaluación downstream con exclusión del gen objetivo (`zero_self=True`).
+- Aplicación en oncología, en particular glioblastoma (GBM), y en neurociencia del desarrollo.
+- Combinación con predictores no-LLM (BioKernel) en modo híbrido.
+- Capacidades multilingües: no disponibles.
+- Tool calling, agentes y modo de razonamiento extendido: no disponibles en la información proporcionada.
 
 ## Casos de uso
 
-- Priorizacion de genes en cribados CRISPR: el modelo predice el residual de expresion de cada perturbacion y permite ordenar genes candidatos antes de validacion experimental, usando la lectura continua para evaluar miles de perfiles en minutos.
-- Analisis de Perturb-seq en neuronas humanas: dado un perfil de cohorte y una perturbacion, estima la respuesta transcripcional esperada y la compara con la observada para detectar perturbaciones con fenotipo atipico.
-- Estudios de organoides cerebrales: aplica el adaptador a datos de organoides 3D para predecir respuestas a knockdown o activacion de genes de neurodesarrollo, como se evaluo en el conjunto externo GSE85417 con CHD8 frente al control negativo MYC.
-- Transferencia entre laboratorios: el modelo muestra transferencia a neuronas LUHMES del estudio Lalli2020 con genes no vistos en entrenamiento, lo que lo hace util para predecir respuestas en lineas celulares externas antes de generar datos propios.
-- Integracion en pipelines bioinformaticos: `predict.py` expone una API de lectura continua que se puede insertar en flujos de analisis de expresion para generar puntuaciones de respuesta por gen sin decodificacion autoregresiva.
-- Modelado hibrido con conocimiento biologico: combinado con BioKernel (BrainSpan y grafos de conocimiento), mejora la correlacion en genes aguas abajo, util para estudios mecanisticos de regulacion genica en cerebro.
-- Evaluacion de hipotesis de perturbacion en microglia y astrocitos: permite estimar respuestas transcriptionales en tipos celulares gliales incluidos en el entrenamiento para priorizar experimentos de validacion.
+- Predicción de efectos de perturbación génica en neuronas humanas: dado un gen objetivo y un contexto celular, el modelo produce una lista ordenada de genes respuesta y una puntuación de log-odds; adecuado porque se entrenó específicamente con 26 cohortes neuronales/gliales/organoides.
+- Cribado virtual de dianas en glioblastoma: la ablación en 18 slices de pacientes GBM reporta `r_T400` de +0,2320 y consenso Pano de 7 puntos de +0,6098, lo que permite priorizar dianas antes de validación experimental.
+- Análisis de datos Perturb-seq: el pipeline acepta perfiles de perturbación de célula única y devuelve predicciones de DEGs, integrable en flujos de análisis post-secuenciación.
+- Inferencia de alta velocidad en pipelines de investigación: la lectura de log-odds tarda 0,71–0,95 s por perfil en A100, lo que permite procesar cientos de perturbaciones por experimento sin generación autoregresiva.
+- Evaluación híbrida con modelos estadísticos: combinado con BioKernel mejora los p-valores de permutación (0,002 frente a 0,028 del LoRA puro en `ΔfullP`), útil cuando se necesita máxima sensibilidad en cohortes pequeñas.
+- Retención de dominio farmacológico: el modelo mantiene r_T400 de +0,6140 a +0,6285 en Tahoe-100M con 60 fármacos no vistos, por lo que sirve para predecir respuestas a fármacos en nuevos compuestos.
+- Validación en organoides cerebrales: permite generar hipótesis de respuesta a perturbaciones antes de experimentos costosos en cultivo.
 
 ## Benchmarks y rendimiento
 
-Evaluacion en test bloqueado de genes no vistos (n = 134 perfiles, 84 genes no vistos, 15 estudios independientes de cerebro humano). Metricas: elevacion de Pearson sobre la linea base `MeanShift` (`ΔfullP`) y correlacion residual (`resid_r`) en genes puramente aguas abajo (gen perturbado excluido) y transcriptoma completo, con pruebas nulas de permutacion de 500 permutaciones (`shuf_p`).
+Test bloqueado humano neural (n = 134, downstream only, `bf16` emparejado; `shuf_p` es el p-valor de permutación de 500 permutaciones dentro de cohorte):
 
-| Modelo | Todos los genes DN `ΔfullP` (`resid_r`) | Top-400 DEGs DN `ΔfullP` (`resid_r`) | DN `shuf_p` | Transcriptoma completo `ΔfullP` | Full `p_w` |
+| Modelo | ΔfullP | resid_r | shuf_p (fP / rr) |
+|---|---|---|---|
+| Zero-Shot `google/cellgemma-e4b` | +0,00229 | +0,0697 | 0,092 / 0,020 |
+| BioKernel solo (no-LLM) | +0,00393 | +0,0744 | 0,008 / 0,002 |
+| LoRA `bf16` puro (solo log-odds) | +0,00064 | +0,0420 | 0,008 / 0,078 |
+| LoRA `bf16` puro (H + log-odds) | +0,00329 | +0,0781 | 0,028 / 0,006 |
+| Híbrido (LoRA + BioKernel) | +0,00589 | +0,0869 | 0,002 / 0,002 |
+
+PertEval-scFM (n = 134, downstream only):
+
+| Modelo | T20 r | T20 ΔR² | shuf20 | T400 r | T400 ΔR² |
 |---|---|---|---|---|---|
-| Zero-Shot `google/cellgemma-e4b` (continuo) | +0.00246 (+0.072) | +0.00383 (+0.099) | 0.226 / 0.112 (n.s.) | +0.00884 | 1.1e-4 |
-| 4-View BrainSpan + KG BioKernel | +0.00442 (+0.079) | +0.00766 (+0.111) | 0.006 / 0.004 | +0.01068 | 7.9e-5 |
-| CellGemma-E4B-Neuronal (LLM independiente) | +0.00355 (+0.081) | +0.00575 (+0.115, p_w=0.020) | 0.106 / 0.076 | +0.00995 | 1.2e-5 |
-| CellGemma-E4B-Neuronal (hibrido + BioKernel) | +0.00670 (+0.094) | +0.01221 (+0.131, p_w=0.008) | 0.008 / 0.006 | +0.01298 | 3.6e-5 |
+| Baseline Mean | +0,5397 | +0,0000 | 1,000 | +0,6144 | +0,0000 |
+| Ridge_BrainSpan / PCA50_Bio / KNN | 0,5287 / 0,5279 / 0,4169 | -0,0077 / -0,0126 / -0,2126 | no disponible | 0,6068 / 0,6073 / 0,4769 | -0,0080 / -0,0113 / -0,2582 |
+| Ridge_CellGemmaEmb | +0,5397 | -0,0003 | no disponible | +0,6146 | -0,0000 |
+| Zero-Shot `bf16` | +0,5445 | -0,0176 | 0,3792 | +0,6188 | -0,0080 |
+| BioKernel solo | +0,5519 | +0,0042 | 0,0040 | +0,6224 | +0,0050 |
+| LoRA `bf16` puro (alpha legacy) | +0,5477 | -0,0243 | 0,1517 | +0,6212 | -0,0113 |
+| Híbrido (alpha legacy) | +0,5582 | -0,0095 | 0,0120 | +0,6268 | -0,0015 |
+| Híbrido (recalibrado en validación 0,6/0,2/0,0) | +0,5466 | +0,0015 | 0,0040 | +0,6200 | +0,0029 |
 
-- Significacion pareada (n = 134): el modelo independiente supera al zero-shot en genes puramente aguas abajo (+0.00109, 59,0 % de victorias, p_w = 0.0042); el hibrido supera tanto al zero-shot (+0.00424, p_w = 0.0027) como al BioKernel BrainSpan/KG (+0.00228, p_w = 0.0313).
-- Transferencia externa entre laboratorios (Lalli2020, neuronas LUHMES, n = 11 genes no vistos, 0 % de solapamiento): el modelo independiente en log-odds continuo alcanza +0.00689 de elevacion en genes aguas abajo (81,8 % de victorias, p_w = 0.0186, r = +0.0704) frente a -0.00367 del zero-shot; el hibrido en transcriptoma completo alcanza +0.02567 (81,8 % de victorias, p_w = 0.0098).
-- Organoide masivo externo (GSE85417, CHD8 frente a control negativo MYC): el modelo independiente fue el unico con mayor correlacion en CHD8 (r_sig = +0.0952) que en MYC (r_sig = +0.0697).
+Retención en dominio original (Tahoe-100M, n = 60 fármacos no vistos): `r_all` pasa de +0,3299 a +0,3275 (Δ = -0,0024, IC 95% [-0,0081, +0,0031]); `r_T400` pasa de +0,6140 a +0,6285 (Δ = +0,0145, [+0,0049, +0,0244]); Sign% de 79,2% a 80,2%.
+
+Ablación de replay de fármacos: la variante CRISPR-only (enviada) obtiene +0,00179 en validación híbrida (p = 0,0439) y +0,00589 en test híbrido (shuf = 0,002), frente a +0,00062 (p = 0,238) y +0,00533 (shuf = 0,004) con 25% de replay de fármacos Tahoe.
+
+Piloto exploratorio en GBM de pacientes (n = 18 slices): `r_all` de +0,1244 a +0,1333; `r_T400` de +0,2020 a +0,2320 (63,8%); consenso Pano de +0,5222 a +0,6098. El caso de vortioxetina (n = 1, P024) cae de +0,2869 a +0,0460.
 
 ## Requisitos de hardware
 
-- VRAM estimada: el adaptador se entrenO y evalua en una GPU de 8 GB con cuantizacion 4-bit NF4; el checkpoint bf16 completo requeriria aproximadamente 22 GB o mas segun la nota del autor (`precision="auto"` usa bf16 en GPU de >=22 GB y 4-bit NF4 en 8 GB).
-- GPU recomendadas: RTX 3070 Laptop (8 GB) como minimo documentado; GPU de 22 GB o mas (por ejemplo A100, H100 o RTX 4090) para bf16.
-- Cabe en GPU de consumo: si, en tarjetas de 8 GB con cuantizacion NF4.
-- Opciones de despliegue: transformers + peft + bitsandbytes (carga 4-bit NF4); el script `predict.py` del repositorio para lectura continua; no se documentan integraciones con vLLM, llama.cpp, Ollama ni TGI.
-- Latencia y throughput estimados: ~3,4 s por perfil en una GPU de 8 GB con lectura continua, unas 33 veces mas rapido que la decodificacion autoregresiva de 512 tokens.
+- VRAM estimada: el modelo base de 7,81B en `bfloat16` requiere aproximadamente 16 GB de VRAM para los pesos, más overhead de activaciones; el adaptador LoRA añade 77,76M de parámetros (del orden de 0,16 GB en `bf16`).
+- GPU de referencia: el entrenamiento se ejecutó en A100-40GB (`bf16`, batch size 4).
+- GPU recomendadas: A100 o H100 para entrenamiento y evaluación a gran escala; en consumer GPUs, la viabilidad de una RTX 4090 (24 GB) no está documentada en la información disponible.
+- Opciones de despliegue: PEFT + Transformers (`PeftModel.from_pretrained` sobre `google/cellgemma-e4b`), soporte de `model.generate()`; la compatibilidad con vLLM, llama.cpp, Ollama o TGI no está documentada en la información disponible.
+- Latencia: lectura de log-odds en 0,71–0,95 s por perfil en A100; throughput no disponible.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Rendimiento (DN `ΔfullP`) | Licencia | Disponibilidad |
+| Modelo | Parámetros | Contexto | Rendimiento en test (ΔfullP / resid_r) | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| `google/cellgemma-e4b` (zero-shot) | Gemma 4 E4B | No disponible | +0.00246 | Apache 2.0 | Hugging Face |
-| 4-View BrainSpan + KG BioKernel | No disponible | No disponible | +0.00442 | No disponible | No disponible |
-| CellGemma-E4B-Neuronal (independiente) | Adaptador LoRA sobre E4B | No disponible | +0.00355 | Apache 2.0 | Hugging Face |
-| CellGemma-E4B-Neuronal (hibrido + BioKernel) | Adaptador LoRA sobre E4B | No disponible | +0.00670 | Apache 2.0 | Hugging Face |
+| Zero-shot `google/cellgemma-e4b` | 7,81B | no disponible | +0,00229 / +0,0697 | no disponible | Hugging Face |
+| BioKernel (no-LLM) | no disponible | no aplica | +0,00393 / +0,0744 | no disponible | implementación del autor |
+| CellGemma-E4B-Neuronal (este modelo) | 7,81B + 77,76M LoRA | no disponible | +0,00329 / +0,0781 | Apache 2.0 | Hugging Face |
+| Híbrido LoRA + BioKernel | 7,81B + 77,76M | no disponible | +0,00589 / +0,0869 | Apache 2.0 | combinación |
+
+En PertEval-scFM (T400 r), el híbrido legacy alcanza +0,6268 frente a +0,6144 del baseline Mean y +0,6188 del zero-shot.
 
 ## Limitaciones y advertencias
 
-- Modelo estrictamente no conversacional: no debe usarse como asistente general ni para tareas de chat.
-- Predice residuales respecto a una linea base de desplazamiento de cohorte; los valores absolutos de expresion no son directamente interpretables sin esa referencia.
-- El adaptador publicado es 4-bit NF4 QLoRA; el checkpoint bf16 completo aun no estaba disponible en el momento de la ficha.
-- La evaluacion se limita a datos de cerebro humano (neuronas, astrocitos, microglia, organoides) y perturbaciones CRISPRi/KO y CRISPRa; no se declara generalizacion a otros tejidos, especies o modalidades de perturbacion.
-- La separacion por genes no vistos reduce el riesgo de fuga, pero el tamano de test es reducido (134 perfiles, 84 genes) y la transferencia externa se evalua con n = 11 genes.
-- Riesgo de alucinacion y sesgos: no se documentan analisis especificos en la informacion disponible.
-- Idiomas soportados y longitud de contexto: no disponibles.
-- Licencia Apache 2.0: permite uso comercial, pero no se detallan restricciones adicionales del modelo base en la informacion proporcionada.
-- El rendimiento depende del modo de lectura: la decodificacion autoregresiva de 512 tokens es sustancialmente peor y mas lenta que la lectura continua recomendada.
+- El adaptador no es un modelo autónomo: requiere descargar `google/cellgemma-e4b` y cargarlo con PEFT.
+- La model card corta la sección de limitaciones; se mencionan explícitamente `Replogle K562/RPE1`, `Norman`, `VCC` y otros conjuntos citológicos como no cubiertos, por lo que el modelo no debe extrapolarse sin validación a líneas celulares no neuronales.
+- El piloto en GBM de pacientes es exploratorio (n = 18 slices, varios fármacos con n = 1) y un caso individual (vortioxetina, P024) empeora drásticamente, de +0,2869 a +0,0460; no debe usarse como evidencia clínica.
+- El conjunto externo Lalli2020 (n = 11) está infraponderado y los resultados no son significativos.
+- En PertEval-scFM, el LoRA puro con alpha legacy obtiene ΔR² negativos (-0,0243 en T20 y -0,0113 en T400); solo la recalibración en validación corrige el signo, lo que indica sensibilidad al hiperparámetro alpha y al método de calibración.
+- El modelo se entrena con datos de perturbación CRISPR y no con datos de fármacos; la ablación con replay de fármacos no mejora el rendimiento en test.
+- Riesgo de alucinación: se evalúa la validez HGNC de los genes generados (100% en las pruebas reportadas), pero no hay garantías fuera de la distribución de entrenamiento.
+- Idiomas soportados y restricciones específicas de uso comercial más allá de Apache 2.0: no disponibles en la información proporcionada.
 
 ## Enlaces
 
-- Hugging Face: https://huggingface.co/OmarAlaaeldein/cellgemma-e4b-neuronal
+- Modelo en Hugging Face: https://huggingface.co/OmarAlaaeldein/cellgemma-e4b-neuronal
 - Modelo base: https://huggingface.co/google/cellgemma-e4b
-- Script de prediccion: `predict.py` incluido en el repositorio del adaptador
-- Paper, blog o demo: no disponibles en la informacion proporcionada
+- Release previa 4-bit NF4: https://huggingface.co/OmarAlaaeldein/cellgemma-e4b-neuronal/tree/v1.0-nf4-v7
+- Paper de referencia (FlashCellGemma, Rocha-Gomes 2026): no disponible como enlace directo en la información proporcionada.

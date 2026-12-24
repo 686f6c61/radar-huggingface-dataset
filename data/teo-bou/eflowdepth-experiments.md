@@ -2,90 +2,93 @@
 
 ## Resumen
 
-`Teo-Bou/eflowdepth-experiments` es un repositorio de experimentos de entrenamiento e inferencia para E-FlowDepth, un modelo de visión por computador orientado a la estimación conjunta de flujo óptico, disparidad estéreo y scene flow a partir de cámaras de eventos. Lo publica el usuario Teo-Bou en Hugging Face con la librería PyTorch y un tamaño de repositorio de 3,6 GB, lo que indica que los pesos y estados de entrenamiento están incluidos en el propio repo.
+E-FlowDepth es una arquitectura de visión por computador para estimación conjunta de flujo óptico, disparidad estéreo y scene flow a partir de cámaras de eventos y fotogramas. El repositorio `Teo-Bou/eflowdepth-experiments`, publicado por el usuario Teo-Bou bajo licencia MIT, no contiene un modelo final sino un conjunto de checkpoints y registros de entrenamiento y adaptación no supervisada sobre los conjuntos de datos DSEC y E-MOTION.
 
-El problema que aborda es el entrenamiento no supervisado de estimación de movimiento y profundidad en dominios de cámaras de eventos, evaluado sobre los conjuntos `emotion` y `dsec`. La model card actúa como informe de entrenamiento y benchmark: documenta una única entrada en el historial (step 0) con métricas de error de flujo (EPE), disparidad (MAE), profundidad (MAE en metros) y scene flow (EPE en m/s).
+La arquitectura emplea bloques Mamba-1 con 7,08 millones de parámetros, un tamaño muy reducido que la sitúa en la categoría de modelos ligeros para percepción embebida. El trabajo explora la adaptación sin etiquetas de un modelo preentrenado en DSEC hacia el dominio de E-MOTION, evaluando distintas variantes (3 vistas, 4 vistas, consistencia izquierda-derecha y ciclo de 4 vistas) con una descomposición experimental de cuatro brazos.
 
-Es relevante ahora porque los modelos de visión basados en eventos están ganando tracción para robótica, conducción autónoma y visión de alta velocidad con bajo consumo, y este repo expone checkpoints reanudables y pesos solo de inferencia (`weights_only.pth`) listos para reproducir o continuar el entrenamiento. La información pública disponible es muy limitada: no hay pipeline declarado, ni licencia, ni idiomas, ni arquitectura detallada en la model card.
+El repositorio es relevante como material de investigación reproducible: incluye código de evaluación, métricas por secuencia y una discusión explícita sobre los sesgos de los protocolos de evaluación de scene flow. No obstante, se declara explícitamente como trabajo en curso, con un único seed por ejecución y un conjunto de desarrollo contaminado por inspección repetida.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | no disponible (modelo de visión para flujo óptico, disparidad estéreo y scene flow; implementado en PyTorch) |
-| Parametros totales | no disponible |
-| Parametros activos | no disponible (no se indica que sea MoE) |
-| Longitud de contexto | no disponible (no es un modelo de lenguaje) |
-| Tipos de cuantizacion | no disponible (checkpoints en PyTorch `.pth`) |
-| Idiomas soportados | no disponible (modelo de visión, sin capacidades lingüísticas) |
-| Licencia | no disponible |
-| Formato de pesos | PyTorch `.pth` (`best.pth`, `latest.pth`, `weights_only.pth`) |
+| Arquitectura | Mamba-1 (modelo de espacio de estados) para flujo óptico, disparidad y scene flow |
+| Parametros totales | 7,08 M |
+| Parametros activos | no disponible (no es MoE) |
+| Longitud de contexto | no disponible (modelo de visión, no de lenguaje) |
+| Tipos de cuantizacion | no disponible (checkpoints en PyTorch `latest.pth`) |
+| Idiomas soportados | no disponible (no aplica, modelo de visión) |
+| Licencia | MIT |
+| Formato de pesos | PyTorch (`checkpoints/latest.pth`) |
 
 ## Arquitectura y entrenamiento
 
-La model card no describe la arquitectura interna de E-FlowDepth más allá de las etiquetas del repositorio: `event-cameras`, `optical-flow`, `stereo-disparity` y `scene-flow`. Las tareas declaradas son `both`, lo que sugiere un entrenamiento conjunto de flujo óptico y disparidad/profundidad. El entrenamiento es no supervisado (así lo indica el título "Unsupervised Training & Benchmark Report"), con un parámetro `w_cycle: 0.0` en la configuración del run `emotion_scratch_p1`, lo que indica que el término de consistencia cíclica estaba desactivado en este experimento.
+El modelo, denominado `EFlowDisp` en el código, se construye sobre bloques Mamba-1 y recibe una entrada de 15 canales (`n_first_channels=15`), coherente con la combinación de representaciones de eventos y fotogramas. Con 7,08 M de parámetros, el diseño apunta a inferencia de bajo coste en plataformas con recursos limitados, algo habitual en robótica y drones.
 
-El historial de benchmark registra únicamente el paso 0, es decir, las métricas iniciales antes de entrenamiento significativo: DSEC Flow EPE de 12,377 px, DSEC Disp MAE de 10,478 px, E-MOTION Flow EPE de 581,80 px/s, E-MOTION IMO Flow EPE de 613,94, E-MOTION Depth MAE de 5,757 m y E-MOTION SceneFlow EPE de 3,978 m/s. No se documentan el número de tokens, la composición del dataset, ni si hubo etapas de ajuste fino con supervisión.
+El entrenamiento parte de un modelo supervisado en DSEC y se adapta de forma no supervisada a E-MOTION mediante pérdidas de reconstrucción SSIM + Charbonnier. Las ejecuciones de adaptación comparadas comparten pesos preentrenados, seed 42, 9 secuencias de entrenamiento, batch 4 y 1 500 pasos. Se evalúan cuatro variantes: A (3 vistas), B (4 vistas sin pérdida de consistencia), D (4 vistas más consistencia izquierda-derecha) y E (4 vistas más consistencia izquierda-derecha más ciclo de 4 vistas). La consistencia izquierda-derecha es el término que limita la deriva de profundidad; el ciclo de 4 vistas mejora el flujo óptico global pero empeora el flujo de objetos en movimiento y la disparidad en DSEC.
 
 ## Capacidades
 
-- Estimación de flujo óptico a partir de datos de cámaras de eventos.
-- Estimación de disparidad estéreo.
-- Estimación de profundidad (depth MAE en metros sobre E-MOTION).
-- Estimación de scene flow (EPE en m/s sobre E-MOTION).
-- Evaluación sobre los conjuntos DSEC y E-MOTION.
-- Entrenamiento no supervisado con checkpoints reanudables (`latest.pth`) y pesos de solo inferencia (`weights_only.pth`).
-- Registro de métricas con TensorBoard.
-- No se documentan capacidades de generación de texto, tool calling, agentes ni multilingüismo, coherente con un modelo puramente de visión.
+- Estimación de flujo óptico denso a partir de cámaras de eventos y fotogramas.
+- Estimación de disparidad estéreo y profundidad métrica.
+- Estimación de scene flow (movimiento 3D) en escenas dinámicas.
+- Adaptación de dominio no supervisada entre conjuntos de datos de percepción (DSEC a E-MOTION).
+- Evaluación reproducible con métricas por secuencia y comparación de protocolos (máscara por predicción frente a máscara por ground truth).
+- No dispone de capacidades de lenguaje, tool calling, agentes ni multimodalidad texto-imagen.
 
 ## Casos de uso
 
-- Investigación en visión con cámaras de eventos: el repo sirve como base reproducible para experimentos de entrenamiento no supervisado de flujo y profundidad, con checkpoints reanudables y métricas registradas en TensorBoard.
-- Robótica de baja latencia: el flujo óptico y el scene flow sobre eventos permiten estimar movimiento en escenas dinámicas con alta tasa temporal, útil en control de drones o brazos robóticos.
-- Conducción autónoma y ADAS: la combinación de disparidad estéreo y scene flow sobre DSEC (dataset orientado a conducción) es directamente aplicable a percepción de entorno y detección de movimiento de objetos.
-- Reconstrucción 3D y profundidad: la salida de depth MAE en metros sobre E-MOTION permite integrar el modelo en pipelines de reconstrucción de escena.
-- Benchmarking de métodos no supervisados: el historial de métricas (EPE, MAE) facilita comparar variantes de entrenamiento (`w_cycle`, datasets) frente a líneas base.
-- Prototipado académico: al incluir `weights_only.pth`, se puede cargar el modelo para inferencia sin arrastrar el estado completo del optimizador, simplificando la integración en notebooks de investigación.
-- Análisis de movimiento en escenarios de alta velocidad: las cámaras de eventos capturan cambios rápidos donde las cámaras RGB convencionales sufren motion blur, y este modelo está diseñado para ese régimen.
+- Percepción para drones y robots móviles: el modelo estima flujo óptico y profundidad a partir de sensores de eventos, adecuado para plataformas con restricciones de potencia gracias a sus 7,08 M de parámetros.
+- Investigación en adaptación de dominio sin etiquetas: el repositorio proporciona checkpoints y scripts para reproducir experimentos de adaptación no supervisada entre dominios de percepción.
+- Navegación en condiciones de alta dinámica: las cámaras de eventos capturan movimiento rápido sin desenfoque, y el modelo estima flujo y disparidad en esos escenarios.
+- Detección de objetos en movimiento: la métrica de flujo de objetos en movimiento permite evaluar la capacidad del modelo para segmentar movimiento independiente del ego-movimiento.
+- Benchmarking de protocolos de evaluación: el repositorio documenta cómo la máscara de scene flow basada en predicción (corte a 30 m/s) puede favorecer a modelos con predicciones erróneas, útil para diseñar evaluaciones más robustas.
+- Comparación con estéreo clásico: el material incluye una comparación con OpenCV semi-global matching sobre imágenes de conteo de eventos, útil como línea base para nuevos métodos.
 
 ## Benchmarks y rendimiento
 
-Los únicos datos disponibles son las métricas del paso 0 del run `emotion_scratch_p1` (estado inicial, no convergido):
+Evaluación con máscara basada en ground truth sobre 3 secuencias de E-MOTION (116 fotogramas) y 2 de DSEC. Menor es mejor en todas las columnas.
 
-| Metrica | Valor (step 0) |
-|---|---|
-| DSEC Flow EPE (px) | 12,377 |
-| DSEC Disp MAE (px) | 10,478 |
-| E-MOTION Flow EPE (px/s) | 581,80 |
-| E-MOTION IMO Flow EPE | 613,94 |
-| E-MOTION Depth MAE (m) | 5,757 |
-| E-MOTION SceneFlow EPE (m/s) | 3,978 |
+| Modelo | E-MOTION flow (px/s) | Moving-object flow (px/s) | Depth MAE (m) | Moving-object depth (m) | DSEC flow (px) | DSEC disparity (px) | Scene flow median (m/s) |
+|---|---:|---:|---:|---:|---:|---:|---:|
+| Trivial (flujo cero, profundidad 3 m) | 543,4 | 556,8 | 3,89 | 0,93 | 11,91 | 10,09 | 1,98 |
+| Supervisado en DSEC, sin adaptación | 89,8 | 145,0 | 0,71 | 2,33 | 0,45 | 0,48 | 2,77 |
+| A: adaptado, 3 vistas | 80,1 | 102,8 | 1,22 | 0,76 | 1,10 | 1,22 | 4,11 |
+| B: adaptado, 4 vistas, sin consistencia | 80,2 | 103,4 | 1,19 | 0,74 | 1,09 | 1,17 | 3,59 |
+| D: adaptado, 4 vistas + consistencia izq.-der. | 81,5 | 102,8 | 0,91 | 0,66 | 1,10 | 1,32 | 1,99 |
+| E: adaptado, 4 vistas + consistencia + ciclo 4 vistas | 76,4 | 115,1 | 0,96 | 0,78 | 1,19 | 1,69 | 1,67 |
 
-No se han publicado resultados de benchmarks adicionales ni comparaciones con otros modelos en la información disponible.
+Observaciones del autor: la adaptación mejora el flujo óptico y la profundidad de objetos en movimiento, pero degrada la profundidad global (de 0,71 m a 0,91 m en el mejor caso) y la precisión en DSEC (olvido catastrófico). El scene flow métrico no está resuelto: predecir movimiento cero da un error medio de 2,0 m/s y todos los modelos son peores en la media. El estéreo clásico (OpenCV semi-global matching sobre imágenes de conteo de eventos) responde en el 65 % de los píxeles con 0,64 m de error, y con huecos rellenos por la mediana del fotograma alcanza 1,00 m, peor que el modelo D adaptado (0,91 m). Los modelos no se han puntuado sobre ese mismo 65 % de píxeles, por lo que no se establece ranking.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible. El repo ocupa 3,6 GB, lo que da una cota superior del espacio en disco de los checkpoints, pero no se especifica el tamaño del modelo ni la VRAM necesaria.
-- GPU recomendadas: no disponible. Al tratarse de un modelo de visión con entrenamiento en PyTorch, se espera que requiera GPU con soporte CUDA, pero no se indican modelos concretos (A100, H100, RTX 4090, etc.).
-- Compatibilidad con GPU de consumo: no disponible.
-- Opciones de despliegue: no se documentan; los checkpoints son `.pth` de PyTorch, por lo que el despliegue pasaría por cargar `weights_only.pth` en un entorno PyTorch. No hay mención a vLLM, llama.cpp, Ollama ni TGI (no aplican a un modelo de visión de este tipo).
-- Latencia y throughput: no disponible.
+- VRAM estimada para inferencia: no disponible en la información proporcionada; con 7,08 M de parámetros y checkpoints PyTorch, el modelo es muy ligero y cabe con holgura en cualquier GPU consumer.
+- GPU recomendadas: no se especifican; por tamaño, cualquier GPU con soporte CUDA (incluidas RTX 3060/4060 en adelante) es suficiente.
+- Cabe en GPU consumer: sí, con alta probabilidad, dado el reducido número de parámetros.
+- Opciones de despliegue: PyTorch nativo (carga mediante `EFlowDisp` y `load_pretrained_weights`); no se documentan exportaciones a ONNX, TensorRT ni integraciones con vLLM, llama.cpp u Ollama (no aplica a modelos de visión).
+- Latencia y throughput: no disponibles.
 
 ## Comparativa con modelos similares
 
-No se dispone de información sobre modelos comparables en la documentación proporcionada. Como referencia de categoría, existirían métodos de flujo óptico y scene flow basados en eventos (por ejemplo, enfoques evaluados sobre DSEC y E-MOTION), pero no se incluyen datos de parámetros, contexto, rendimiento ni licencia de alternativas en la información disponible, por lo que la comparativa queda como no disponible.
+No se han publicado comparativas con otros modelos en la información disponible. El único punto de comparación documentado es el estéreo clásico (OpenCV semi-global matching sobre imágenes de conteo de eventos), con 0,64 m de error en el 65 % de píxeles donde responde y 1,00 m tras rellenar huecos, frente a 0,91 m del modelo D adaptado. No se establece ranking entre ambos por diferencias en el subconjunto de píxeles evaluado.
 
 ## Limitaciones y advertencias
 
-- La model card solo registra el paso 0 del entrenamiento; no hay evidencia de convergencia ni de calidad final del modelo.
-- No se especifica la licencia, lo que impide determinar si el uso comercial está permitido; debe consultarse al autor antes de cualquier uso en producción.
-- No se documenta la arquitectura, el número de parámetros ni los datos de entrenamiento, lo que dificulta evaluar sesgos y generalización.
-- El modelo está especializado en cámaras de eventos y tareas de flujo/disparidad/scene flow; no es un modelo de lenguaje y no ofrece capacidades de texto, tool calling ni agentes.
-- Las métricas reportadas corresponden a un único run (`emotion_scratch_p1`) con `w_cycle: 0.0`; no hay validación cruzada ni comparación con líneas base.
-- No hay información sobre sesgos conocidos, riesgo de alucinación (no aplica en el sentido de LLM, pero sí posibles artefactos en predicciones de flujo/profundidad) ni limitaciones de contexto o idioma.
-- El repositorio tiene 0 descargas y 2 likes, lo que indica que es un experimento personal sin validación comunitaria.
+- Trabajo en curso: el propio autor lo declara explícitamente; los checkpoints y resultados pueden cambiar.
+- Conjunto de evaluación contaminado: las 3 secuencias de E-MOTION y las 2 de DSEC se inspeccionaron repetidamente durante el desarrollo; es un conjunto de desarrollo, no un test limpio.
+- Un único seed (42) por ejecución de adaptación; no hay estimación de varianza entre semillas.
+- Una de las 9 secuencias de entrenamiento (`drone_normal_1`) pertenece al split oficial de test de E-MOTION, usada sin etiquetas.
+- El protocolo oficial de scene flow (corte a 30 m/s sobre la predicción) elimina entre el 4 % y el 26 % de píxeles según el modelo y puede favorecer a modelos con predicciones erróneas; los números oficiales deben leerse junto a los de máscara por ground truth.
+- El scene flow métrico no está resuelto: todos los modelos son peores que predecir movimiento cero en error medio.
+- La profundidad se puntúa sobre ground truth en [0,5, 13] m, distinto del script oficial (estimación en [2, 13] m).
+- Parte del error medio sin recorte proviene de disparidades predichas cerca del suelo de 1 px (profundidad hasta unos 358 m), que la métrica de profundidad recorta a 20 m pero el cálculo de scene flow no.
+- Licencia MIT: permite uso comercial, pero el estado experimental y la falta de validación en test limpio desaconsejan su uso en producción sin una reevaluación propia.
+- No se documentan sesgos demográficos ni de otro tipo, al no ser un modelo de lenguaje.
 
 ## Enlaces
 
-- Hugging Face: https://huggingface.co/Teo-Bou/eflowdepth-experiments
-- No se han encontrado otros enlaces (papers, blogs, repos, demos) en la información proporcionada.
+- Repositorio Hugging Face: https://huggingface.co/Teo-Bou/eflowdepth-experiments
+- Repositorio GitHub mencionado en la model card: no se proporciona URL directa; se citan los ficheros `benchmark.py` y `scripts/eval/p0_rescore_benchmark.py`.
+- Utilidades oficiales de evaluación de E-MOTION: `heudiasyc/emotion_utils` (script `eval_scene_flow.py`).
+- Conjuntos de datos: DSEC y E-MOTION (no se incluyen URLs en la información proporcionada).
+- Paper, blog o demo: no disponibles en la información proporcionada.

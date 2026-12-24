@@ -2,91 +2,88 @@
 
 ## Resumen
 
-`Mike030668/splitter-time-consistent` es un checkpoint de investigación (`scratch_42`, versión `v3.0.0`) que implementa un operador temporal latente sin decoder, entrenado desde inicialización aleatoria dentro del espacio latente congelado del prior de imagen de Kandinsky 2.2 (R^1280). Lo publica el usuario Mike030668 bajo el marco que denomina Operator Field Learning (OFL), con el objetivo de aprender dinámicas temporales latentes mediante incrementos locales escalados por paso (Δ_t = h · r_t).
+`Mike030668/splitter-time-consistent` (checkpoint `scratch_42`) es un modelo de investigación para generación de vídeo en espacio latente, desarrollado por el usuario Mike030668. Implementa la arquitectura Splitter V3c, un modelo de dinámica latente de 6,29 millones de parámetros que opera sobre latentes de Kandinsky 2.2 (dimensión 1280) para predecir trayectorias temporales de 31 pasos a partir de un latente ancla y estados ocultos de texto.
 
-El modelo es deliberadamente pequeño: 6.288.129 parámetros totales (5.958.912 activos) con `d_model=256`, sin RoPE y con un state dict de 80 claves. No emplea la API `transformers.AutoModel`, sino una arquitectura PyTorch propia (`SplitterV3cModel`) distribuida en un repositorio de GitHub separado.
+El modelo se entrena exclusivamente desde inicialización aleatoria sobre un dataset sintético propio (Splitter3D-Physics, 8 plantillas de referencia), sin utilizar vídeo natural. Su relevancia es estrictamente académica: sirve como referencia reproducible y como línea base negativa en el estudio de dinámicas latentes temporales, ya que sus propios resultados empíricos muestran que no supera a un control estático trivial (`Hold`) en la métrica SmoothL1.
 
-Su relevancia es estrictamente científica: el propio autor documenta que el checkpoint no supera al baseline trivial de movimiento cero (`Hold`, 0.035077 frente a 0.051451 en el endpoint recursivo principal) y que la transferencia generativa en escenarios prompt-específicos es limitada. Es, por tanto, un artefacto de investigación reproducible, no un modelo listo para producción.
+No es un modelo listo para producción: el repositorio publica solo el checkpoint `scratch_42` (Apache-2.0), y la decodificación end-to-end a vídeo requiere descargar por separado los pesos de Kandinsky 2.2 Prior y Decoder.
 
-## Especificaciones tecnicas
+## Especificaciones técnicas
 
-| Parametro | Valor |
+| Parámetro | Valor |
 |---|---|
-| Arquitectura | Operador temporal latente sin decoder (`SplitterV3cModel`), sin RoPE, sobre espacio latente del prior de Kandinsky 2.2 (R^1280) |
-| Parametros totales | 6.288.129 |
-| Parametros activos | 5.958.912 (329.217 inactivos y no entrenados en `anchor_direction_head` y `hybrid_gate`) |
-| Longitud de contexto | No disponible |
-| Tipos de cuantizacion | No disponible (solo pesos safetensors en precisión de entrenamiento) |
-| Idiomas soportados | No disponibles (modelo de generación de vídeo/latentes, no de texto) |
+| Arquitectura | Splitter V3c (modelo de dinámica latente, sin RoPE) |
+| Parámetros totales | 6.288.129 |
+| Parámetros activos | 5.958.912 en `mode="local"` (329.217 inactivos sin entrenar en `anchor_direction_head` y `hybrid_gate`) |
+| Longitud de contexto | no disponible (opera sobre latentes de 1280 dimensiones y 77 tokens de texto) |
+| Tipos de cuantización | no disponible (solo FP32 verificado con paridad 80/80) |
+| Idiomas soportados | no disponibles |
 | Licencia | Apache-2.0 |
-| Formato de pesos | safetensors (state dict de 80 claves) |
+| Formato de pesos | safetensors (librería PyTorch) |
 
 ## Arquitectura y entrenamiento
 
-`SplitterV3c` es un operador temporal latente decoder-free que opera sobre el espacio latente R^1280 del prior de Kandinsky 2.2 congelado. Aprende incrementos locales escalados por paso (Δ_t = h · r_t), de modo que h = 0 implica estructuralmente Δ_t = 0 para salidas de tasa finita. El modelo tiene `d_model=256`, no usa RoPE y contiene cabezas `anchor_direction_head` y `hybrid_gate` que permanecen inactivas y sin entrenar en este checkpoint.
+Splitter V3c es un modelo de dinámica latente con `d_model=256` y 6.288.129 parámetros totales, de los cuales 5.958.912 están activos en modo local. No emplea RoPE. El modelo consume un latente ancla (`anchor_latent`, shape `(1, 1280)`) y estados ocultos de texto (`text_hidden_states`, shape `(1, 77, 1280)`) y produce una trayectoria latente de `(31, 1280)` mediante rollouts de N pasos (`rollout_v3c_n_steps`). Se verificó paridad exacta de state-dict FP32 (80/80 claves, diferencia 0.0) frente a `arm_scratch_s42_u1024.pt`.
 
-El entrenamiento parte de inicialización aleatoria (`T060-B1`, `seed=42`, `u1024`) con pérdida SmoothL1 (`beta=1.0`) y se realiza exclusivamente sobre datos sintéticos generados por el autor (`Splitter3D-Physics`, `S3P TRAIN`, `Fit80`). No hay datos de vídeo natural en la línea de entrenamiento de `scratch_42`; los candidatos `frozen_a42` y `ft_42`, que sí derivan de la línea TGIF (`TRAIN364`), están retenidos internamente a la espera de permisos de redistribución. La paridad tensorial verificada frente al `.pt` original es de 80/80 claves con `max_abs_diff = 0.0`, según `PARITY_AND_SHA256_RECEIPT.json`.
+El entrenamiento de `scratch_42` se realizó estrictamente desde inicialización aleatoria sobre el dataset sintético Splitter3D-Physics (`S3P TRAIN`, `Fit80`), compuesto por 8 plantillas de referencia generadas por el autor. No se emplearon vídeos naturales. Los checkpoints `frozen_a42` (linaje TRAIN364/TGIF) y `ft_42` no se publican y permanecen retenidos internamente a la espera de autorización de redistribución de TGIF. No se documenta el uso de RLHF, DPO ni otras técnicas de alineación.
 
 ## Capacidades
 
-- Generación de dinámicas temporales latentes en el espacio del prior de Kandinsky 2.2, no generación de texto ni de imagen directa.
-- Decodificación opcional a vídeo/imagen requiriendo por separado `kandinsky-community/kandinsky-2-2-prior` y `kandinsky-community/kandinsky-2-2-decoder`.
-- Incrementos locales escalados por paso con identidad estructural en h = 0.
-- Soporte de tool calling / function calling: no disponible.
+- Generación de trayectorias latentes temporales de 31 pasos sobre latentes de Kandinsky 2.2 (dimensión 1280).
+- Condicionamiento por texto mediante estados ocultos de 77 tokens × 1280 dimensiones.
+- Rollout configurable en número de pasos (`n_steps`) y parámetro `alpha`.
+- Integración con la cadena Kandinsky 2.2 Prior + Decoder para decodificación a vídeo (requiere pesos externos).
+- Capacidad de tool calling: no disponible.
 - Soporte de agentes y razonamiento multi-paso: no disponible.
-- Capacidades multilingües: no aplica (modelo no textual).
-- Capacidades especiales: modo de evaluación recursivo (`prefix_warm_k30`, `ord 1 -> 31`) sobre grupos `Probe40`; rúbrica de 7 ejes `0–4` (`T058`) usada en evaluación cualitativa.
+- Capacidades multilingües: no disponibles.
+- Modo thinking: no disponible.
 
 ## Casos de uso
 
-- Investigación reproducible en dinámicas latentes: el checkpoint sirve como punto de partida para replicar los experimentos `T060-B1` y comparar contra el baseline `Hold` con la métrica group-macro SmoothL1 (`beta=1.0`).
-- Estudio de operadores temporales decoder-free: permite analizar si un operador de 6,3 M de parámetros puede modelar incrementos locales en un espacio latente congelado de 1280 dimensiones sin arquitectura transformer completa.
-- Evaluación de transferencia prompt-específica: los escenarios `sphere_translate`, `sphere_interact`, `patterned_sphere` y `colored_cube` de `T061`/`T061-B` sirven como banco de pruebas controlado para medir hasta dónde llega la transferencia generativa.
-- Baseline académico para comparativas de vídeo-generación latente: al estar bajo Apache-2.0 y con paridad tensorial documentada, puede citarse como referencia negativa o punto de partida en publicaciones.
-- Auditoría de linaje de datos: el repositorio documenta explícitamente qué checkpoints provienen de datos sintéticos (`scratch_42`) y cuáles quedan retenidos por procedencia TGIF, lo que lo hace útil como ejemplo de trazabilidad en datasets de vídeo.
-- Prototipado de pipelines de decodificación con Kandinsky 2.2: integrable en scripts que carguen prior y decoder por separado para inspeccionar latentes generados por el operador.
+- Investigación en dinámicas latentes: el modelo permite reproducir experimentos de predicción temporal en espacio latente con paridad exacta de pesos, útil para validar metodologías de evaluación de modelos de vídeo.
+- Línea base negativa en benchmarks de generación de vídeo: su resultado SmoothL1 de 0.051451 frente al control estático `Hold` (0.035077) lo convierte en una referencia útil para demostrar que una métrica o arquitectura no aporta ganancia real.
+- Estudio de no-rigidez en movimiento 3D: los rollouts de `colored_cube` (0/3 movimiento rígido 3D, repintado no rígido de la cara amarilla a rojo) sirven para analizar fallos de consistencia temporal en modelos latentes.
+- Prototipado de pipelines de vídeo con Kandinsky 2.2: permite experimentar con la integración Prior–Splitter–Decoder en entornos de investigación con `.[gpu]` instalado.
+- Docencia y formación: ejemplo mínimo (6,3 M de parámetros) para explicar modelos de dinámica latente y evaluación con controles estáticos.
+- Reproducibilidad científica: el repositorio incluye recibos de paridad SHA256 y galería de GIFs nativos con controles Static/Hold, adecuado para auditorías de resultados.
 
 ## Benchmarks y rendimiento
 
-| Metrica | scratch_42 | Frozen A42 | Hold (baseline) |
-|---|---|---|---|
-| `prefix_warm_k30`, `ord 1 -> 31`, 8 grupos `Probe40`, group-macro SmoothL1 (`beta=1.0`) | 0.051451 (rango 3-seed Scratch: 0.045964–0.051998) | 0.126308 | 0.035077 |
-| Runs entrenados que superan a `Hold` | 0/6 | — | — |
-| `T061` `sphere_translate` (traslación izquierda-derecha solicitada) | 0/3 brazos neuronales lo logran | — | — |
-| `T061` `sphere_interact` (evaluación sparse 6 frames) | 0/3 brazos neuronales | — | — |
-| `T061-B` `patterned_sphere` (rúbrica 7 ejes 0–4) | 2/3 con movimiento aparente ambiguo (incluye `scratch_42`), 1/3 sin movimiento rígido | — | — |
-| `T061-B` `colored_cube` | 3/3 sin movimiento rígido aparente según un único evaluador; preservación aproximada de silueta/borde con repintado no rígido amarillo→rojo | — | — |
+| Benchmark | Métrica | scratch_42 | Frozen A42 | Hold (control estático) |
+|---|---|---|---|---|
+| T060-B1 (Probe40, prefix_warm_k30) | SmoothL1 beta=1.0 (menor mejor) | 0.051451 | 0.126308 | 0.035077 |
 
-No se han publicado resultados de benchmarks estándar (MMLU, HumanEval, GSM8K, FVD, etc.) en la información disponible.
+Semillas individuales de Scratch: 0.045964, 0.051451, 0.051998. En 0 de 6 ejecuciones entrenadas el modelo supera a `Hold`. En salida visual `T061-B` (`alpha=1.0`, `seed=8599`): `colored_cube` muestra cambio de píxel (3/3) pero 0/3 de movimiento rígido 3D; `patterned_sphere` se clasifica como `AMBIGUOUS` en movimiento aparente.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible en la model card; por el tamaño (6,3 M de parámetros en safetensors, repo de 0,0 GB), el operador en sí cabe holgadamente en cualquier GPU consumer, pero la decodificación opcional con Kandinsky 2.2 prior y decoder requiere VRAM adicional no especificada.
-- GPU recomendadas: no disponibles. El operador es lo bastante pequeño para ejecutarse en CPU o en cualquier GPU con unos pocos GB; el cuello de botella está en los modelos Kandinsky 2.2 externos.
-- Cabe en consumer GPU: sí para el operador `SplitterV3cModel`; para el pipeline completo con prior y decoder, no se especifica.
-- Opciones de despliegue: carga mediante `huggingface_hub.snapshot_download` y la API propia `splitter_tc.SplitterV3cModel.from_pretrained`. No es compatible con `transformers.AutoModel`, vLLM, llama.cpp, Ollama ni TGI.
+- El checkpoint pesa 0,0 GB en el repositorio (6,3 M de parámetros en FP32 ≈ 25 MB), por lo que cabe en CPU y en cualquier GPU consumer.
+- GPU recomendadas: no se especifican; el smoke check del autor se ejecuta en CPU con tensores aleatorios.
+- Cabe en GPU consumer: sí, en cualquier GPU con al menos unos cientos de MB libres.
+- Despliegue: instalación vía `pip install "git+https://github.com/Mike030668/splitter-time-consistent.git"` y API custom (`SplitterV3cModel.from_pretrained`, no `AutoModel`). Para decodificación a vídeo se requiere `.[gpu]` y los pesos de Kandinsky 2.2 Prior y Decoder.
 - Latencia y throughput: no disponibles.
 
 ## Comparativa con modelos similares
 
-No disponible. La model card no referencia modelos comparables de la misma categoría (operadores temporales latentes decoder-free sobre espacios latentes de difusión) y no se dispone de datos de terceros en la información proporcionada. El único punto de comparación documentado es el baseline trivial `Hold` (movimiento cero) y el candidato interno `Frozen A42`, ambos del mismo autor.
+No disponible. No se han identificado en la información proporcionada modelos comparables de dinámica latente con las mismas características (6,3 M de parámetros, condicionamiento Kandinsky 2.2, entrenamiento sintético). El propio autor compara únicamente contra sus variantes internas `Frozen A42` y `FT`, no publicadas.
 
 ## Limitaciones y advertencias
 
-- No demuestra superioridad sobre el baseline trivial `Hold`: 0.051451 frente a 0.035077 en el endpoint recursivo principal, con 0/6 runs entrenados que lo superen.
-- Transferencia generativa limitada en escenarios prompt-específicos: `T061` y `T061-B` muestran 0/3 brazos neuronales logrando la traslación solicitada y ausencia de movimiento rígido aparente en `colored_cube` según un único evaluador.
-- La identidad estructural en h = 0 (Δ_t = 0) no garantiza estabilidad recursiva en bucle cerrado multi-paso.
-- Los pesos de Kandinsky 2.2 (prior y decoder) no están incluidos en el repositorio y deben descargarse por separado; sin ellos no hay decodificación a imagen/vídeo.
-- Los candidatos `frozen_a42` y `ft_42` no se publican por procedencia TGIF pendiente de permisos; no deben asumirse disponibles.
-- La paridad tensorial verificada (0.0 en 80/80 claves) no equivale a equivalencia conductual completa entre entornos.
-- Licencia Apache-2.0 permite uso comercial del checkpoint, pero el pipeline completo depende de las licencias de los modelos Kandinsky 2.2 externos (también Apache-2.0 según la model card, aunque conviene verificarlo en sus repositorios).
-- Repositorio con 0 descargas y 0 likes en el momento de la consulta; sin mantenimiento comunitario demostrado.
-- No compatible con `transformers.AutoModel`, lo que limita su integración en stacks estándar.
+- El modelo no supera al control estático `Hold` en la métrica principal (0.051451 frente a 0.035077), lo que indica ausencia de ganancia predictiva real.
+- Los rollouts visuales no muestran movimiento rígido 3D consistente (`colored_cube`: 0/3; `patterned_sphere`: ambiguo).
+- Solo se publica `scratch_42`; `frozen_a42` y `ft_42` no son descargables.
+- Entrenado exclusivamente con datos sintéticos (8 plantillas), sin vídeo natural: no generaliza a dominios reales.
+- El smoke check del autor usa tensores aleatorios y no constituye decodificación end-to-end de texto a vídeo.
+- Requiere descargar pesos externos de Kandinsky 2.2 (Prior y Decoder) con commits fijados para funcionar de extremo a extremo.
+- Licencia Apache-2.0 permite uso comercial del checkpoint, pero el código fuente del repositorio GitHub se distribuye bajo MIT y el dataset bajo CC BY 4.0 / MIT; verificar compatibilidad en producción.
+- Riesgo de alucinación y sesgos: no evaluados en la información disponible.
+- Idiomas soportados: no disponibles; el condicionamiento textual depende de los estados ocultos de Kandinsky 2.2.
 
 ## Enlaces
 
 - Hugging Face: https://huggingface.co/Mike030668/splitter-time-consistent
-- Repositorio de código (`splitter_tc`, v3.0.0): https://github.com/Mike030668/splitter-time-consistent
-- Prior de Kandinsky 2.2 (dependencia opcional): https://huggingface.co/kandinsky-community/kandinsky-2-2-prior (commit `9fc51ad5732afc5d031724219d22e6c42179c5a8`)
-- Decoder de Kandinsky 2.2 (dependencia opcional): https://huggingface.co/kandinsky-community/kandinsky-2-2-decoder (commit `9ae140d347fed8ce6e8bb3005dcc1f48543bb8e3`)
-- Recibo de paridad y SHA-256: `PARITY_AND_SHA256_RECEIPT.json` (referenciado en la model card, no se proporciona URL directa)
+- Código fuente y documentación (MIT): https://github.com/Mike030668/splitter-time-consistent
+- Dataset sintético Splitter3D-Physics: https://huggingface.co/datasets/Mike030668/splitter3d-physics
+- Galería visual (GIFs nativos y controles Static/Hold): https://github.com/Mike030668/splitter-time-consistent/blob/master/docs/visual_gallery.md
+- Kandinsky 2.2 Prior (commit fijado): https://huggingface.co/kandinsky-community/kandinsky-2-2-prior/tree/9fc51ad5732afc5d031724219d22e6c42179c5a8
+- Kandinsky 2.2 Decoder (commit fijado): https://huggingface.co/kandinsky-community/kandinsky-2-2-decoder/tree/9ae140d347fed8ce6e8bb3005dcc1f48543bb8e3

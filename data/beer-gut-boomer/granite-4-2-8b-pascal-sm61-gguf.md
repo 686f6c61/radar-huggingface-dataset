@@ -2,96 +2,93 @@
 
 ## Resumen
 
-Granite-4.2-8B-Pascal-sm61-GGUF es una reedición cuantizada en GGUF del modelo base ibm-granite/granite-4.2-8b de IBM, publicada por el usuario Beer-Gut-Boomer dentro de su proyecto "Pascal sm_61 LLM Training Factory". El objetivo no es crear un modelo nuevo de propósito general, sino adaptar un modelo de 8.000 millones de parámetros a hardware NVIDIA Pascal (arquitectura sm_61, GP104/GP102, sin Tensor Cores y con tasa FP16 nativa de 1:64) y a hosts x86 con AVX1 sin AVX2, mediante cuantización K-quant lineal (Q4_K, Q6_K, Q8_0) y calibración con llama-imatrix.
+Granite-4.2-8B-Pascal-sm61-GGUF es una reedición en formato GGUF del modelo ibm-granite/granite-4.2-8b de IBM, publicada por el usuario Beer-Gut-Boomer dentro de su iniciativa "Pascal Factory". El objetivo no es crear un modelo nuevo, sino adaptar los pesos de un transformer de 8.000 millones de parámetros para que funcionen de forma eficiente en GPU NVIDIA Pascal (compute capability sm_61, desde GP108 hasta GP102), arquitecturas sin Tensor Cores y con tasa nativa FP16 de 1:64, donde las cuantizaciones habituales con tablas de búsqueda o bitwidths impares penalizan gravemente el rendimiento.
 
-La ficha cubre la versión cuantizada del repositorio, no el modelo original de IBM. La información disponible procede de la model card del autor y de los metadatos de Hugging Face; no se han publicado datos de benchmarks ni especificaciones detalladas del modelo base en esa información, por lo que varios campos figuran como "no disponible".
+Para ello se aplica un LoRA de ajuste supervisado centrado en código y tool calling (140 pasos, r=16, lora_alpha=32, sobre 3.783 ejemplos verificados), una calibración con llama-imatrix sobre un corpus de unos 630.000 tokens con predominio de Python, C++17 y CUDA, y una cuantización estricta a K-quants lineales Q4_K, Q6_K y Q8_0 con normas y routers en F32, auditada para garantizar cero tensores BF16, F16, IQ*, Q3_K, Q5_K o MXFP4.
 
-El interés actual del release es práctico: permite ejecutar un modelo conversacional de 8B en tarjetas como GTX 1070, GTX 1080, Tesla P4 o Quadro P5000 con llama.cpp y variantes optimizadas para sm_61, algo que las cuantizaciones estándar orientadas a Tensor Cores y AVX2/AVX-512 penalizan.
+La relevancia práctica es directa: permite ejecutar un modelo conversacional de 8B en tarjetas como GTX 1070, GTX 1080 o Quadro P5000 con un camino de inferencia optimizado para la instrucción INT8 `__dp4a` de Pascal, y con los pesos calibrados específicamente para preservar precisión en código estructurado y llamadas a herramientas.
 
-## Especificaciones técnicas
+## Especificaciones tecnicas
 
-| Parámetro | Valor |
+| Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer denso (modelo base ibm-granite/granite-4.2-8b); no se especifica en la información disponible si es decoder-only puro, MoE o híbrido |
-| Parámetros totales | No disponible (el nombre del modelo indica 8B; el recuento no está verificado) |
-| Parámetros activos | No aplica / no disponible |
-| Longitud de contexto | No disponible en la información proporcionada (la model card menciona "131K KV" en el contexto de requisitos de VRAM, sin confirmar el límite oficial) |
-| Tipos de cuantización | Q4_K, Q6_K, Q8_0 (lineal, sin BF16/F16/IQ*/Q3_K/Q5_K/MXFP4); normas y routers en F32 |
+| Arquitectura | Transformer denso (base ibm-granite/granite-4.2-8b), cuantizado en GGUF; no se detalla la arquitectura interna en la informacion disponible |
+| Parametros totales | 8B segun el nombre del modelo base; el recuento de parametros del repo no esta verificado |
+| Parametros activos | No aplica (modelo denso, no MoE) |
+| Longitud de contexto | No disponible |
+| Tipos de cuantizacion | Q4_K, Q6_K, Q8_0 (K-quants lineales de bitwidth par) con normas y routers en F32; auditado con cero BF16, F16, IQ*, Q3_K, Q5_K y MXFP4 |
 | Idiomas soportados | No disponible |
 | Licencia | Apache-2.0 |
-| Formato de pesos | GGUF (librería gguf, compatible con llama.cpp) |
+| Formato de pesos | GGUF (repo de 21,8 GB, libreria gguf) |
 
 ## Arquitectura y entrenamiento
 
-El modelo base es ibm-granite/granite-4.2-8b, un modelo de IBM de aproximadamente 8.000 millones de parámetros según su denominación. La información proporcionada no detalla el número de capas, dimensiones, tipo de atención ni el número de tokens de entrenamiento del modelo original, por lo que esos datos deben consultarse en la model card de IBM.
+El modelo parte de ibm-granite/granite-4.2-8b, un transformer de 8.000 millones de parámetros. Sobre esa base, el autor aplica un LoRA de ajuste supervisado (SFT) de 140 pasos dirigido a las proyecciones de atención (q_proj, k_proj, v_proj, o_proj) con rango 16, lora_alpha 32, learning rate 2e-5 y schedule coseno, entrenado sobre 3.783 ejemplos de código y de etiquetas tool_call verificados por ejecución, con solapamiento cero respecto al conjunto de evaluación coding_eval_v1. El adaptador se fusiona posteriormente en BF16 sin deriva apreciable respecto al modelo base.
 
-Sobre ese modelo, el autor aplica tres etapas documentadas:
-
-1. **LoRA SFT orientada a código y tool calling**: 140 pasos de fine-tuning sobre las proyecciones de atención (q_proj, k_proj, v_proj, o_proj) con r=16, lora_alpha=32 y learning rate 2e-5 con schedule coseno, usando 3.783 ejemplos de código y llamadas a herramientas verificados por ejecución (train_sft.jsonl), con solapamiento cero respecto a los conjuntos de evaluación coding_eval_v1. El adaptador se fusiona en BF16.
-2. **Calibración con llama-imatrix**: se usa un corpus de aproximadamente 630.000 tokens (40% Python/C++17/CUDA sm_61, 25% tool_call/JSON, 20% matemáticas y razonamiento, 15% prosa) para calcular pesos de importancia de activaciones y proteger las capas críticas para código frente a la pérdida de precisión del 4-bit.
-3. **Cuantización K-quant lineal estricta y auditoría**: solo se permiten pesos Q4_K, Q6_K y Q8_0 con normas y routers en F32; se verifica con pascal_gguf_audit.py que no haya tensores BF16, F16, IQ*, Q3_K, Q5_K ni MXFP4, y se publican sumas SHA256.
-
-La justificación técnica de este perfil es que Pascal sm_61 carece de Tensor Cores y tiene una tasa FP16 nativa de 1:64, pero soporta INT8 mediante la instrucción __dp4a. El bloque Q4_K (144 bytes, qs[128]) se alinea con líneas de caché de 128 bytes y desempaqueta nibbles lineales en dos operaciones ALU antes de __dp4a, evitando tablas de búsqueda de 9 operaciones (IQ4_XS) y el tráfico extra de máscaras de Q5_K.
+Después se realiza una calibración con llama-imatrix sobre un corpus de aproximadamente 630.000 tokens (40 % Python/C++17/CUDA para sm_61, 25 % tool_call/JSON, 20 % matemáticas y razonamiento, 15 % prosa), lo que guía el redondeo de Q4_K y Q6_K hacia los pesos más sensibles a sintaxis, esquemas de herramientas y salidas estructuradas. La cuantización final se restringe a K-quants lineales con normas y routers en F32, auditada mediante pascal_gguf_audit.py y SHA256SUMS. La justificación técnica es que block_q4_K (144 bytes, qs[128]) se alinea a líneas de caché GPU de 128 bytes y desempaqueta nibbles lineales en dos operaciones ALU antes de `__dp4a`, evitando las tablas de búsqueda de IQ4_XS y el tráfico extra de máscaras de Q5_K, algo crítico en Pascal, sin Tensor Cores y con FP16 nativo muy lento.
 
 ## Capacidades
 
-- Generación de texto conversacional en inglés (el pipeline es text-generation y el tag conversational está presente; los idiomas no están listados).
-- Generación de código, reforzada por la LoRA SFT sobre Python, C++17 y CUDA sm_61.
-- Tool calling / function calling con formato JSON de etiquetas tool_call, reforzado tanto en la LoRA como en la calibración imatrix.
-- Razonamiento matemático y multi-paso, presente en el corpus de calibración (20% matemáticas y razonamiento).
-- Capacidad de seguir instrucciones estructuradas y producir salidas JSON.
-- No se documentan capacidades de visión, audio, modo thinking explícito ni agentes autónomos más allá del tool calling.
+- Generación de texto conversacional en pipeline text-generation.
+- Generación y edición de código, reforzada específicamente con ejemplos Python, C++17 y CUDA.
+- Soporte de tool calling y function calling con formato JSON estructurado mediante etiquetas tool_call, reforzado en el LoRA y en la calibración imatrix.
+- Razonamiento matemático básico, presente en el 20 % del corpus de calibración.
+- Capacidad conversacional multi-turno (tag conversational).
+- Capacidades multilingües: no disponibles en la información proporcionada.
+- No se declaran capacidades de visión, audio ni modo de pensamiento extendido.
 
 ## Casos de uso
 
-- **Asistente de código en estaciones de trabajo antiguas**: un desarrollador con una GTX 1070 u 8 GB de VRAM puede ejecutar la variante Q4_K (4,81 GiB) con llama.cpp y obtener autocompletado y generación de funciones Python/C++ sin depender de la nube.
-- **Agente de tool calling en local**: la LoRA y la calibración imatrix están orientadas a producir llamadas a herramientas en JSON; el modelo puede integrarse en un bucle de agente que invoque APIs locales o scripts mediante el formato tool_call.
-- **Generación de kernels CUDA para sm_61**: el corpus de calibración incluye un 40% de CUDA sm_61, por lo que el modelo está ajustado para asistir en la escritura de kernels compatibles con Pascal.
-- **Despliegue en Quadro P5000 (16 GB) con Q8_0**: la model card recomienda Q8_0 para esta tarjeta, permitiendo mayor fidelidad en un entorno de oficina o laboratorio con GPU profesional antigua.
-- **Inferencia fuera de VRAM con PolyStrata**: para configuraciones con menos VRAM que el peso del modelo (por ejemplo, GTX 1050 Ti de 4 GB), el autor documenta el motor PolyStrata con PeerExpertCache para descargar capas a RAM del host.
-- **Procesamiento por lotes en hosts AVX1**: en servidores Ivy Bridge sin AVX2, el perfil K-quant lineal evita las rutas de decuantización que dependen de AVX2/FMA/BMI2, manteniendo compatibilidad con llama.cpp.
-- **Evaluación comparativa de cuantizaciones**: útil como referencia para medir la degradación de Q4_K frente a Q8_0 en tareas de código y tool calling sobre hardware Pascal.
+- Atención al cliente con herramientas: el modelo puede mantener conversaciones multi-turno e invocar APIs mediante tool calling JSON, y el ajuste específico en etiquetas tool_call reduce errores de formato en producción.
+- Asistente de programación local en estaciones de trabajo antiguas: al estar calibrado con código Python, C++17 y CUDA y optimizado para `__dp4a`, permite autocompletado y generación de funciones en equipos con GTX 1070/1080 o Quadro P5000 sin GPU moderna.
+- Agente de automatización de tareas de desarrollo: el soporte de function calling permite encadenar llamadas a herramientas (lectura de ficheros, ejecución de tests, consultas a APIs) en pipelines de CI/CD o scripts de mantenimiento.
+- Generación de código en entornos con GPU legacy: en servidores con Tesla P40 o Quadro P6000 se puede desplegar con llama.cpp o ik_llama.cpp adaptado a sm_61 y servir generación de código a equipos internos.
+- Prototipado educativo e investigación en inferencia cuantizada: el repo documenta un pipeline reproducible (LoRA, imatrix, auditoría de cuantización) útil para estudiar el impacto de la cuantización en modelos de 8B sobre hardware sin Tensor Cores.
+- Resolución de problemas matemáticos y razonamiento estructurado en local: adecuado para prototipos de asistente técnico en estaciones aisladas sin conexión a servicios en la nube.
+- Evaluación comparativa de cuantizaciones: los perfiles Q4_K, Q6_K y Q8_0 permiten medir el compromiso precisión/memoria en un mismo modelo y hardware.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la información disponible.
+No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-- **VRAM para Q4_K**: el archivo granit_4_2_8b-pascal_q4k.gguf ocupa 4,81 GiB; con overhead de contexto y KV cache, se recomienda un mínimo de 8 GB de VRAM para contexto moderado.
-- **VRAM para Q6_K y Q8_0**: no se publican tamaños exactos en la información disponible; el autor indica Q8_0 como opción para Quadro P5000 de 16 GB.
-- **GPU recomendadas (Pascal sm_61)**: GTX 1070/1080 (8 GB), Tesla P4 (8 GB), Quadro P5000 (16 GB), GTX 1080 Ti, Tesla P40, Quadro P6000; el autor clasifica el modelo en el "Tier 3 (8–16 GB GP104)".
-- **GPU modernas**: al ser GGUF estándar, debería funcionar en Ampere/Hopper con llama.cpp, aunque el perfil de cuantización está optimizado para sm_61.
-- **Opciones de despliegue**: llama.cpp estándar, ik_llama.cpp con soporte sm_61, Pascal-GP102-sFNX-Port y PolyStrata para configuraciones fuera de VRAM.
-- **Latencia y throughput**: no disponibles en la información proporcionada.
+- VRAM estimada para inferencia: con Q4_K, en torno a 5-6 GB de pesos más overhead de contexto (estimación orientativa para un modelo de 8B; no publicada por el autor); Q6_K aproximadamente 7-8 GB y Q8_0 en torno a 9-10 GB.
+- GPU objetivo declaradas: tier 3 (8-16 GB, GP104) como GTX 1070, GTX 1080, P4 y Quadro P5000; el pipeline cubre también GP108 (GT 1030, GTX 1050 Ti, Quadro P2000/P2200) y GP102 (GTX 1080 Ti, Tesla P40, Quadro P6000).
+- Cabe en GPU consumer: sí, en GTX 1070/1080 (8 GB) con Q4_K o Q6_K y en Quadro P5000 (16 GB) con Q8_0; Q8_0 no cabe en tarjetas de 8 GB.
+- Opciones de despliegue: llama.cpp e ik_llama.cpp con parches sm_61, Pascal-GP102-sFNX-Port y PolyStrata (strata-poly) para ejecución con desbordamiento a RAM del host en GPUs de 4-16 GB. No se mencionan vLLM, Ollama ni TGI.
+- Latencia y throughput estimados: no disponibles.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parámetros | Contexto | Licencia | Disponibilidad | Notas |
+| Modelo | Parametros | Contexto | Formato | Licencia | Enfoque |
 |---|---|---|---|---|---|
-| Granite-4.2-8B-Pascal-sm61-GGUF | ~8B (según nombre, no verificado) | No disponible | Apache-2.0 | Hugging Face (523 descargas, 1 like) | Cuantización GGUF optimizada para Pascal sm_61 con LoRA de código y tool calling |
-| ibm-granite/granite-4.2-8b | ~8B (según nombre) | No disponible | Apache-2.0 (según el derivado) | Hugging Face, modelo oficial de IBM | Modelo base sin adaptaciones para Pascal |
-| Otras cuantizaciones GGUF de Granite-4.2-8B | ~8B | No disponible | Apache-2.0 | Hugging Face (comunidad) | Orientadas a Ampere/Hopper y CPUs AVX2/AVX-512, sin auditoría de tensores para sm_61 |
+| Granite-4.2-8B-Pascal-sm61-GGUF | 8B (no verificado) | No disponible | GGUF Q4_K/Q6_K/Q8_0 | Apache-2.0 | Optimizado para Pascal sm_61 con LoRA de código y tool calling |
+| ibm-granite/granite-4.2-8b | 8B | No disponible | Safetensors (modelo base) | Apache-2.0 | Modelo original de IBM; no optimizado para sm_61 |
+| Q4_K/Q6_K/Q8_0 estándar de Granite-4.2-8B | 8B | No disponible | GGUF | Apache-2.0 | Cuantizaciones comunitarias genéricas, sin imatrix específico ni auditoría sm_61 |
 
-No se dispone de datos de rendimiento comparativo en la información proporcionada.
+La comparativa con otros modelos de 8B (Llama 3.1 8B, Qwen2.5 7B, Mistral 7B) no está respaldada por datos de benchmarks en la información disponible.
 
 ## Limitaciones y advertencias
 
-- **Sesgos**: no documentados en la información disponible; al ser un derivado de un modelo de IBM, hereda los sesgos del modelo base.
-- **Alucinación**: riesgo estándar de los modelos de 8B; la cuantización Q4_K puede incrementarlo ligeramente frente a Q8_0.
-- **Idiomas**: no se especifican los idiomas soportados; el corpus de calibración es mayoritariamente en inglés.
-- **Contexto**: la longitud de contexto oficial del modelo base no se detalla en la información; el autor menciona "131K KV" en el contexto de requisitos de VRAM, pero no está confirmado como límite operativo.
-- **Licencia**: Apache-2.0 permite uso comercial, pero conviene verificar las condiciones del modelo base de IBM.
-- **Auditoría**: el autor afirma que la auditoría pasa con 0 tensores prohibidos y publica SHA256SUMS; no hay verificación independiente en la información disponible.
-- **Madurez del release**: 523 descargas y 1 like indican un uso muy limitado; el repositorio tiene 21,8 GB y fue creado y actualizado en diciembre de 2026.
-- **LoRA aplicada**: el modelo no es idéntico al base; el fine-tuning de 140 pasos puede introducir deriva en tareas distintas de código y tool calling.
+- El LoRA de código y tool calling puede desplazar ligeramente el comportamiento conversacional general respecto al modelo base; el autor afirma cero deriva, pero no aporta métricas.
+- No hay benchmarks publicados que respalden las mejoras de precisión tras la cuantización.
+- El recuento de parámetros del repo está sin verificar; no se debe inferir tamaño de pesos ni VRAM a partir de él.
+- Idiomas soportados y longitud de contexto no están documentados; no se debe asumir un contexto largo sin comprobarlo con el modelo base.
+- Riesgo de alucinación inherente a un modelo de 8B en cuantización de 4 bits, especialmente en dominios fuera de código y matemáticas.
+- Licencia Apache-2.0: permite uso comercial, pero conviene verificar las condiciones del modelo base de IBM.
+- Para producción en Pascal es necesario usar los motores recomendados (llama.cpp sm_61, ik_llama.cpp o PolyStrata); el rendimiento en GPU modernas no está caracterizado en la información disponible.
 
 ## Enlaces
 
-- Repositorio Hugging Face: https://huggingface.co/Beer-Gut-Boomer/Granite-4.2-8B-Pascal-sm61-GGUF
+- Repo Hugging Face: https://huggingface.co/Beer-Gut-Boomer/Granite-4.2-8B-Pascal-sm61-GGUF
 - Modelo base: https://huggingface.co/ibm-granite/granite-4.2-8b
-- Proyecto Pascal sm_61 LLM Training Factory: https://github.com/Hypo30285/Pascal-sm61-LLM-Training-Factory
-- Script de auditoría: https://github.com/Hypo30285/Pascal-sm61-LLM-Training-Factory/blob/main/scripts/pascal_gguf_audit.py
-- Matriz de motores: https://github.com/Hypo30285/Pascal-sm61-LLM-Training-Factory/blob/main/ENGINE_MODEL_MATRIX.md
+- Guía de arquitectura Pascal sm_61: https://huggingface.co/spaces/Beer-Gut-Boomer/Pascal-sm61-Architecture-Guide
+- Colección completa Pascal Factory: https://huggingface.co/collections/Beer-Gut-Boomer/pascal-factory-by-beer-gut-boomer-complete-sm-61-suite-6b201cb3437f5c528d392120
+- Tier GP104 8-16 GB: https://huggingface.co/collections/Beer-Gut-Boomer/pascal-factory-gp104-mid-range-tier-816-gb-6b28a1b99c724b64abd44f47
+- Matriz de motores: https://huggingface.co/spaces/Beer-Gut-Boomer/Pascal-sm61-Architecture-Guide/blob/main/ENGINE_MODEL_MATRIX.md
 - Pascal-GP102-sFNX-Port: https://github.com/Hypo30285/Pascal-GP102-sFNX-Port
-- PolyStrata: https://github.com/Hypo30285/PolyStrata-on-13-year-old-Z420-with-RTX-1050Ti-4GB
+- PolyStrata (estudio con RTX 1050 Ti 4 GB): https://github.com/Hypo30285/PolyStrata-on-13-year-old-Z420-with-RTX-1050Ti-4GB
+- Monitor en la nube: https://hypo30285.github.io/pascal-factory-monitor/
+- Estudio económico: https://beer-gut-boomer-pascal-sm61-architecture-guide.static.hf.space/economics.html
+- Documento de filosofía: https://beer-gut-boomer-pascal-sm61-architecture-guide.static.hf.space/philosophy.html

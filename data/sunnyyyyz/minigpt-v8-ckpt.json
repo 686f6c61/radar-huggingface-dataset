@@ -1,0 +1,42 @@
+{
+  "schema": 2,
+  "id": "sunnyyyyz/minigpt-v8-ckpt",
+  "slug": "sunnyyyyz-minigpt-v8-ckpt",
+  "author": "sunnyyyyz",
+  "url": "https://huggingface.co/sunnyyyyz/minigpt-v8-ckpt",
+  "created_at": "2026-11-14T20:11:02.000Z",
+  "updated_at": "2026-12-24T02:57:54.000Z",
+  "license": null,
+  "license_family": "unknown",
+  "pipeline_tag": null,
+  "library": null,
+  "languages": [],
+  "tags": [
+    "gguf",
+    "endpoints_compatible",
+    "region:us",
+    "conversational"
+  ],
+  "likes": 0,
+  "downloads_30d": 66,
+  "trending_score": 0,
+  "parameters": 992028672,
+  "parameters_human": "992.0M",
+  "storage_bytes": 24701659986,
+  "storage_human": "24.7 GB",
+  "context_length": 2048,
+  "base_model": null,
+  "formats": [
+    "gguf"
+  ],
+  "is_conversational": true,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [],
+  "sources": []
+}

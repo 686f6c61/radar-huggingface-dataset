@@ -44,14 +44,14 @@
   "benchmarks": [],
   "sources": [
     {
-      "title": "Aléa · Dofus roguelite, client custom 3.0 et monde ouvert",
-      "url": "https://aleaonline.com/",
-      "snippet": "Client custom 3.0. Monde ouvert. Dofus roguelite. Jouable dans le navigateur, sur mobile, Windows et macOS."
-    },
-    {
       "title": "tables de bureau, mobilier de collectivité - Alea",
       "url": "https://www.aleaoffice.com/fr/",
       "snippet": "Depuis 1972, Alea est une entreprise de mobilier de bureau spécialisée dans les solutions design pour l’ameublement contract 100% …"
+    },
+    {
+      "title": "Office furniture: office tables, contract furniture | Alea",
+      "url": "https://www.aleaoffice.com/en/",
+      "snippet": "Since 1972 Alea has been an office furniture company focused on contract design solutions 100% made in Italy."
     },
     {
       "title": "MathALÉA – Exercices de maths interactifs, automatismes et annales",
@@ -59,14 +59,9 @@
       "snippet": "Nov 7, 2026 · Des milliers d'exercices corrigés à données aléatoires pour tout le collège et le lycée, des annales de brevet et de …"
     },
     {
-      "title": "Mobilier | Alea",
-      "url": "https://www.aleaoffice.com/fr/mobilier",
-      "snippet": "ALEA S.R.L. SB ... Tel. +39 0434 777333 E-mail: info@aleaoffice.com Politique de confidentialité Politique relative aux Cookies"
-    },
-    {
-      "title": "Portail d'authentification - Ministère de l'Agriculture et de la ...",
-      "url": "https://ecoagri.agriculture.gouv.fr/aleanat/",
-      "snippet": "Identité Numérique FranceConnect est une solution proposée par l’État pour sécuriser et simplifier la connexion à vos services en ligne."
+      "title": "Award-winning casino aggregator & game API integration - Alea",
+      "url": "https://www.alea.com/en/",
+      "snippet": "Mar 15, 2016 · Alea Play provides a one-stop modern solution for all casinos. Go further into your markets and unlock player …"
     }
   ]
 }

@@ -2,53 +2,50 @@
 
 ## Resumen
 
-Gemma3-12B-v2 es un ajuste fino del modelo multimodal google/gemma-3-12b-it, publicado por el usuario 1ason en Hugging Face. Se distribuye en formato GGUF, pensado para su ejecución con llama.cpp y Ollama, y declara soporte para la tarea image-text-to-text (entrada de imagen y texto, salida de texto). El modelo cuenta con 11.766.034.176 parámetros según los metadatos del Hub y un repositorio de 44,2 GB, coherente con la publicación de múltiples cuantizaciones GGUF del modelo base de 12B.
+Gemma3-12B-v2 es un ajuste fino (fine-tuning) del modelo multimodal google/gemma-3-12b-it, publicado por el usuario 1ason en Hugging Face. El modelo se distribuye en formato GGUF, lo que facilita su ejecución con llama.cpp y Ollama, y está orientado a tareas de conversación e image-text-to-text. Según las etiquetas de la model card, el ajuste incorpora DPO (Direct Preference Optimization) con un enfoque de debiasing, lo que sugiere una especialización en reducir sesgos en las respuestas generadas.
 
-Según las etiquetas de la model card, el ajuste se ha realizado mediante DPO con un objetivo declarado de debiasing, partiendo del modelo instructivo oficial de Google. El modelo está etiquetado únicamente con el idioma chino (zh), lo que sugiere que el ajuste se ha orientado a ese idioma, aunque no se detalla la composición del dataset ni el alcance real del entrenamiento.
+El modelo base, Gemma 3 12B IT, es un transformer multimodal de Google con 11.766.034.176 parámetros (aproximadamente 11,8 mil millones), capacitado para procesar texto e imágenes. Esta versión ajustada conserva esa arquitectura y añade una capa de alineación adicional mediante DPO. El repositorio ocupa 44,2 GB, lo que es coherente con múltiples cuantizaciones GGUF del modelo de 12B.
 
-Su relevancia es limitada y experimental: se trata de una publicación con cero descargas y cero likes en el momento de la consulta, con acceso restringido (gated) y sin documentación técnica detallada más allá de las etiquetas. Resulta útil como ejemplo de cuantización GGUF de Gemma 3 12B con ajuste DPO, pero no hay evidencia publicada de mejoras medibles frente al modelo base.
+Su relevancia actual radica en que ofrece una alternativa ajustada para reducir sesgos en un modelo multimodal de tamaño medio, desplegable en hardware de consumo mediante cuantización. Sin embargo, el acceso está restringido (gated) y el modelo declara soporte únicamente para chino (zh), lo que limita su aplicabilidad fuera de ese idioma.
 
-## Especificaciones tecnicas
+## Especificaciones técnicas
 
-| Parametro | Valor |
+| Parámetro | Valor |
 |---|---|
-| Arquitectura | No disponible (heredada del modelo base google/gemma-3-12b-it; no se detalla en la informacion proporcionada) |
-| Parametros totales | 11.766.034.176 |
-| Parametros activos | No disponible (no se indica que sea MoE) |
-| Longitud de contexto | No disponible |
-| Tipos de cuantizacion | GGUF (cuantizaciones concretas no detalladas; el repo de 44,2 GB sugiere varios niveles) |
-| Idiomas soportados | Chino (zh) segun la etiqueta del Hub; no se detallan otros |
-| Licencia | Gemma (licencia de Google para la familia Gemma) |
+| Arquitectura | Transformer multimodal (image-text-to-text), basado en google/gemma-3-12b-it |
+| Parámetros totales | 11.766.034.176 (aproximadamente 11,8B) |
+| Parámetros activos | No aplica (no es MoE) |
+| Longitud de contexto | No disponible en la información proporcionada |
+| Tipos de cuantización | GGUF (múltiples cuantizaciones, repo de 44,2 GB) |
+| Idiomas soportados | Chino (zh) |
+| Licencia | Gemma (licencia de Google) |
 | Formato de pesos | GGUF |
-| Modelo base | google/gemma-3-12b-it |
-| Libreria | gguf (llama.cpp) |
-| Acceso | Restringido (gated) en Hugging Face |
 
 ## Arquitectura y entrenamiento
 
-No se proporciona información sobre la arquitectura interna del modelo en la información disponible. Al tratarse de un ajuste de google/gemma-3-12b-it, la arquitectura subyacente corresponde a la del modelo base de Google, pero esta ficha no puede detallar capas, tipo de atención ni configuración de visión sin datos adicionales.
+El modelo se basa en google/gemma-3-12b-it, un transformer multimodal de 11,8B parámetros que procesa entradas de texto e imagen. La versión v2 de 1ason aplica un ajuste fino con DPO (Direct Preference Optimization) orientado a debiasing, según las etiquetas del repositorio. Esto implica que el entrenamiento incluyó pares de preferencia para alinear las respuestas del modelo hacia una menor presencia de sesgos.
 
-Respecto al entrenamiento, las etiquetas indican que se ha aplicado DPO (Direct Preference Optimization) con un propósito declarado de debiasing sobre el modelo instructivo base. No se especifica el número de tokens de entrenamiento, la composición del dataset de preferencias, ni si hubo fases adicionales de SFT. Tampoco se documenta ninguna innovación técnica propia del ajuste (por ejemplo, decodificación especulativa o atención lineal). El pipeline declarado es image-text-to-text, lo que implica que el modelo conserva la capacidad multimodal del base, aunque no se detalla si el ajuste DPO afectó a la torre de visión o solo al componente de lenguaje.
+No se dispone de información detallada sobre el número de tokens de entrenamiento, la composición del dataset de ajuste ni hiperparámetros específicos del DPO. El modelo base Gemma 3 12B IT fue entrenado por Google con datos multilingües e imágenes, pero esta versión ajustada declara soporte únicamente para chino, lo que sugiere que el ajuste se realizó sobre datos en ese idioma o que la model card restringe el uso a ese idioma.
 
 ## Capacidades
 
-- Generación de texto conversacional, heredada de google/gemma-3-12b-it (etiqueta "conversational").
-- Procesamiento multimodal de entrada: imagen y texto (pipeline image-text-to-text).
-- Ajuste DPO orientado a reducción de sesgos según la model card.
-- Compatibilidad con endpoints (etiqueta "endpoints_compatible").
-- Ejecución en llama.cpp y Ollama gracias al formato GGUF.
-- Capacidades de tool calling, agentes, matemáticas o razonamiento avanzado: no disponibles en la información proporcionada.
-- Capacidades multilingües: solo se declara chino (zh) en las etiquetas; no se confirma el resto de idiomas del modelo base.
+- Generación de texto conversacional en chino.
+- Procesamiento de entradas imagen-texto (image-text-to-text): el modelo puede recibir imágenes y texto para generar respuestas.
+- Razonamiento y generación de código heredados del modelo base Gemma 3 12B IT (no verificado específicamente tras el ajuste DPO).
+- Soporte de tool calling / function calling: no disponible en la información proporcionada.
+- Soporte de agentes y razonamiento multi-paso: no disponible en la información proporcionada.
+- Capacidades multilingües: limitadas a chino según la model card.
+- Capacidad especial: ajuste con DPO para debiasing.
 
 ## Casos de uso
 
-- Inferencia local multimodal en chino: el modelo puede ejecutarse con llama.cpp u Ollama en equipos con GPU de consumo, recibiendo una imagen y una pregunta en chino para generar una descripción o respuesta textual, aprovechando el formato GGUF y el tamaño de 12B.
-- Evaluación de técnicas de debiasing con DPO: investigadores interesados en medir el efecto de un ajuste DPO sobre sesgos en un modelo multimodal pueden usar este checkpoint como caso de estudio reproducible frente a google/gemma-3-12b-it.
-- Prototipado de asistentes conversacionales en chino: la etiqueta "conversational" y el pipeline image-text-to-text permiten montar un chatbot con entrada de imagen en entornos de desarrollo sin infraestructura de servidor.
-- Experimentación con cuantizaciones GGUF: el repositorio de 44,2 GB y la librería gguf lo convierten en un punto de partida para comparar calidad y latencia entre cuantizaciones de un modelo de 12B en hardware limitado.
-- Integración en pipelines con endpoints compatibles: la etiqueta "endpoints_compatible" permite desplegarlo detrás de APIs compatibles con el ecosistema de Hugging Face para pruebas internas.
-- Docencia y formación en ajuste fino: sirve como ejemplo práctico de publicación de un ajuste DPO sobre un modelo base multimodal con licencia Gemma y acceso restringido.
-- Análisis de imágenes con salida textual en entornos sin conexión: al ser GGUF y ejecutable en local, puede usarse para tareas de captioning o VQA en chino donde no se permite enviar datos a la nube.
+- Atención al cliente en chino: el modelo puede gestionar conversaciones multi-turno en chino, aprovechando su naturaleza conversacional y el ajuste DPO para reducir sesgos en respuestas sensibles. Es adecuado para entornos donde se requiere un tono neutral.
+- Moderación de contenido con imágenes: gracias a su pipeline image-text-to-text, puede analizar imágenes acompañadas de texto y generar descripciones o respuestas en chino, útil en sistemas de moderación.
+- Asistente multimodal para usuarios chinos: integración en aplicaciones que reciben imágenes (capturas, fotos) y texto, y devuelven respuestas en chino con menor sesgo gracias al ajuste DPO.
+- Generación de descripciones de imágenes en chino: el modelo puede describir el contenido de una imagen en chino, aplicable en accesibilidad o catalogación automática.
+- Investigación sobre debiasing: el modelo sirve como caso de estudio para evaluar el efecto de DPO en la reducción de sesgos en un modelo multimodal de 12B, comparándolo con el base google/gemma-3-12b-it.
+- Despliegue local con Ollama o llama.cpp: al estar en GGUF, puede ejecutarse en estaciones de trabajo con GPU de consumo para prototipos de chat multimodal en chino sin depender de la nube.
+- Evaluación de calidad de respuestas: uso en pipelines de investigación para comparar respuestas antes y después del ajuste DPO en tareas de conversación con imágenes.
 
 ## Benchmarks y rendimiento
 
@@ -56,36 +53,33 @@ No se han publicado resultados de benchmarks en la información disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible de forma explícita; para un modelo de 11,77B parámetros en GGUF, las cuantizaciones de 4 bits suelen requerir del orden de 7-8 GB de VRAM y las de 8 bits alrededor de 12-13 GB, pero estos valores son estimaciones generales y no datos publicados en la ficha.
-- GPU recomendadas: no disponibles en la información proporcionada.
-- Cabe en GPU de consumo: previsiblemente sí en tarjetas con 12 GB o más para cuantizaciones de 4 bits, aunque no se confirma en la documentación.
-- Opciones de despliegue: llama.cpp y Ollama (declarados en las etiquetas); vLLM, TGI u otros no se mencionan.
-- Latencia y throughput estimados: no disponibles.
+- VRAM estimada para inferencia: no disponible en la información proporcionada. Como referencia general para un modelo de 11,8B en GGUF, las cuantizaciones Q4 suelen requerir alrededor de 7-8 GB de VRAM, y Q8 alrededor de 12-13 GB, pero estos valores no están confirmados en la model card.
+- GPU recomendadas: no disponible en la información proporcionada.
+- Compatibilidad con GPU de consumo: no confirmada, pero el formato GGUF y el tamaño de 12B sugieren que cuantizaciones bajas podrían caber en GPUs de consumo con 8-12 GB de VRAM (no verificado).
+- Opciones de despliegue: llama.cpp y Ollama (según las etiquetas gguf, llama.cpp, ollama); endpoints_compatible indica compatibilidad con endpoints.
+- Latencia y throughput estimados: no disponible en la información proporcionada.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Formato | Licencia | Acceso |
-|---|---|---|---|---|---|
-| 1ason/Gemma3-12B-v2 | 11,77B | No disponible | GGUF | Gemma | Restringido (gated) |
-| google/gemma-3-12b-it | 12B (modelo base) | No disponible en esta ficha | Safetensors y otros | Gemma | Disponible en Hugging Face |
-| Otras cuantizaciones GGUF de Gemma 3 12B | 12B | No disponible | GGUF | Gemma | Variable según autor |
+| Modelo | Parámetros | Contexto | Idiomas | Licencia | Formato | Acceso |
+|---|---|---|---|---|---|---|
+| 1ason/Gemma3-12B-v2 | 11,8B | No disponible | Chino | Gemma | GGUF | Restringido (gated) |
+| google/gemma-3-12b-it | 11,8B | No disponible | Multilingüe (según modelo base) | Gemma | Safetensors, GGUF | Restringido (gated) |
+| Gemma 3 12B (versión base) | 11,8B | No disponible | Multilingüe | Gemma | Safetensors | Restringido (gated) |
 
-La comparativa se limita al modelo base y a cuantizaciones equivalentes, ya que no se dispone de datos de rendimiento ni de especificaciones detalladas de alternativas en la información proporcionada.
+La comparativa se limita al modelo base y su versión instruct, ya que no se dispone de información sobre otros modelos ajustados con DPO y debiasing de tamaño similar en la información proporcionada. La principal diferencia de esta versión es el ajuste DPO para debiasing y la restricción a chino.
 
 ## Limitaciones y advertencias
 
-- No hay benchmarks publicados que respalden mejoras del ajuste DPO frente al modelo base; el efecto del debiasing no está cuantificado.
-- El modelo está etiquetado solo en chino (zh); el rendimiento en castellano u otros idiomas no está documentado.
-- Riesgo de alucinación: no evaluado en la información disponible, pero aplicable a cualquier modelo generativo de 12B sin datos de evaluación.
-- Sesgos conocidos: el ajuste declara un objetivo de debiasing, pero no se especifican los sesgos mitigados ni su magnitud residual.
-- Licencia Gemma: impone condiciones de uso comercial y restricciones específicas de Google; es necesario revisar los términos antes de un despliegue en producción.
-- Acceso restringido (gated): requiere aceptar condiciones en Hugging Face, lo que limita la reproducibilidad automática en pipelines.
-- Publicación con cero descargas y cero likes: no hay evidencia comunitaria de calidad ni mantenimiento.
-- El repositorio de 44,2 GB incluye presumiblemente múltiples cuantizaciones; no se detalla cuáles ni su calidad relativa.
-- No se documenta la longitud de contexto efectiva, dato crítico para aplicaciones de contexto largo.
+- Sesgos conocidos: el ajuste DPO busca reducir sesgos, pero no se garantiza la eliminación total; el modelo base puede conservar sesgos residuales.
+- Riesgo de alucinación: como cualquier modelo de lenguaje de 12B, puede generar información falsa o inventada, especialmente en tareas de razonamiento complejo.
+- Limitaciones de contexto o idioma: el modelo declara soporte únicamente para chino (zh), lo que limita su uso en castellano u otros idiomas. La longitud de contexto no está documentada.
+- Restricciones de licencia: la licencia Gemma de Google impone condiciones de uso, incluidas restricciones para uso comercial y requisitos de atribución; es necesario revisar los términos completos.
+- Acceso restringido: el repositorio es gated, por lo que requiere aceptar condiciones en Hugging Face antes de descargar.
+- Caveat para producción: no hay benchmarks publicados que validen el rendimiento tras el ajuste DPO; se recomienda evaluar en el dominio objetivo antes de desplegar.
+- El modelo tiene pocas descargas (11) y 0 likes, lo que sugiere poca validación comunitaria.
 
 ## Enlaces
 
 - Hugging Face: https://huggingface.co/1ason/Gemma3-12B-v2
 - Modelo base: https://huggingface.co/google/gemma-3-12b-it
-- Licencia Gemma: no se proporciona enlace directo en la información disponible.

@@ -1,0 +1,48 @@
+{
+  "schema": 2,
+  "id": "mradermacher/microcoderfim-1B-GGUF",
+  "slug": "mradermacher-microcoderfim-1b-gguf",
+  "author": "mradermacher",
+  "url": "https://huggingface.co/mradermacher/microcoderfim-1B-GGUF",
+  "created_at": "2025-01-17T06:09:23.000Z",
+  "updated_at": "2026-12-24T04:14:39.000Z",
+  "license": "mit",
+  "license_family": "oss",
+  "pipeline_tag": null,
+  "library": "transformers",
+  "languages": [
+    "en"
+  ],
+  "tags": [
+    "transformers",
+    "gguf",
+    "en",
+    "base_model:xvadov01/microcoderfim-1B",
+    "base_model:quantized:xvadov01/microcoderfim-1B",
+    "license:mit",
+    "endpoints_compatible",
+    "region:us"
+  ],
+  "likes": 0,
+  "downloads_30d": 72,
+  "trending_score": 0,
+  "parameters": 1137207296,
+  "parameters_human": "1.14B",
+  "storage_bytes": 11083708544,
+  "storage_human": "11.1 GB",
+  "context_length": 8192,
+  "base_model": "xvadov01/microcoderfim-1B",
+  "formats": [
+    "gguf"
+  ],
+  "is_conversational": false,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [],
+  "sources": []
+}

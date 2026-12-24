@@ -2,92 +2,125 @@
 
 ## Resumen
 
-NemoChonk-Flash-422B-Nano-95B-IQR-V4-RAD es un contenedor `.rad` de cuantizacion publicado por Pearcenator para el motor Radiance (fork RadianceNemoChonk v2.10.1, ABI 51) dirigido a GPU AMD RDNA4 (`gfx1201`, Radeon R9700). Empaqueta dos variantes de la familia Mistral 5 NemoChonk: Flash 422B-A24B (422,1B parametros totales, 24,1B activos) en formato `IQ3R-S` de ~172,0 GiB y Nano 95B-A7B (95,2B totales, 6,7B activos) en formato `IQ8R` con cabeza `int8` de ~55,3 GiB. Ambos son modelos MoE multimodales con vision Pixtral de 30 capas y prediccion multi-token (MTP) de 1 capa.
+NemoChonk-Flash-422B-Nano-95B-IQR-V4-RAD es un contenedor `.rad` cuantizado y optimizado para GPUs AMD RDNA4 (`gfx1201`) del modelo Mistral 5 NemoChonk Nano 95B-A7B, desarrollado por el usuario Pearcenator a partir del modelo base `mistralai/NemoChonk-Nano-95B-A7B-Preview`. Se trata de una mezcla de expertos (MoE) de 95,2B parámetros totales y 6,7B activos, con capacidad multimodal de imagen a texto y un bloque de visión Pixtral de 30 capas.
 
-El problema que resuelve es el despliegue de un MoE de 422B en hardware de consumo profesional AMD: el contenedor Flash reduce los 240,53 GiB en BF16/MXFP4 nativo a 172,0 GiB mediante cuantizacion trellis con rotacion Hadamard (`fwht128`) y calibracion Hessiana por experto, permitiendo servirlo en 4x R9700 32 GB con 128-256 GB de RAM en modo `expert_tiered` y sin paginacion a disco. El contenedor Nano cabe integramente en VRAM en 4x R9700 (`all_vram`, ~14 GiB por tarjeta) o en 2x R9700 con 128 GB de RAM.
+El valor principal del repositorio reside en la receta de conversión: empaqueta el modelo en un contenedor Radiance con pesos `IQ8R` rotados, cabecera LM en `int8` sin rotar, expertos enrutados en `MXFP4` nativos y una lista corta MTP (`draft-vocab`) de 49.152 tokens para decodificación especulativa. Todo ello permite servir el modelo en 4 GPU R9700 de 32 GB en TP4 con alrededor de 12,7 GiB por tarjeta de caché KV.
 
-Es relevante porque demuestra una ruta de cuantizacion especifica para RDNA4 que evita el aliasing de rejilla al pasar de 4 bits a 3 bits, algo que la cuantizacion escalar directa de `fp4_e2m1` no consigue, y porque publica recetas de conversion y presets de servicio TP2/TP4 reproducibles.
+Es relevante ahora porque demuestra una alternativa viable al ecosistema NVIDIA para modelos MoE grandes en GPUs de consumo/profesionales AMD, con tasas de decodificación superiores a 320 tok/s en TP4 y prefill en torno a 13.000 tok/s a 16K, además de cuantización que preserva la calidad numérica respecto a la referencia BF16.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer MoE con bloques Shortcut LatentMoE (bottleneck latente 1536, intermedio 7168, matrices w1 y w2), MTP de 1 capa y vision Pixtral de 30 capas |
-| Parametros totales | Flash: 422,1B (417,15B en expertos enrutados). Nano: 95,2B |
-| Parametros activos | Flash: 24,1B. Nano: 6,7B |
-| Longitud de contexto | no disponible |
-| Tipos de cuantizacion | Flash: `IQ3R-S` (u3/u4, `tcq=16 tcq_code=mad`, `fwht128`, ~3,17 bpw) en expertos, `IQ8R` en trunk, `int8` en cabeza, `MXFP4` nativo en Tier-0. Nano: `IQ8R` (`w8a8 fwht128`, grupo 256) en trunk, `int8` (`logits_gemm_i8`, grupo 128) en `output.weight`, `MXFP4` nativo en expertos |
+| Arquitectura | Transformer MoE multimodal (texto + visión Pixtral de 30 capas) con decodificación especulativa MTP; contenedor Radiance para RDNA4 |
+| Parametros totales | 95,2B |
+| Parametros activos | 6,7B |
+| Longitud de contexto | Hasta 131K tokens (sesiones completas citadas en la model card) |
+| Tipos de cuantizacion | IQ8R rotado (w8a8, fwht128, grupo 256), int8 grupo 128 en la cabecera LM, MXFP4 nativo en expertos enrutados |
 | Idiomas soportados | no disponible |
-| Licencia | mistral-5-ecosystem-open-weight-license (etiqueta `other`) |
-| Formato de pesos | Contenedor `.rad` (Radiance, `RAD_ABI_VERSION` 51) |
+| Licencia | mistral-5-ecosystem-open-weight-license |
+| Formato de pesos | `.rad` (contenedor Radiance); fichero principal `nemochonk-nano-iq8r-head-tp4.rad` de 54,93 GiB |
+| Tamano del repositorio | 118,0 GB |
+| Pipeline | image-text-to-text |
+| Modelo base | mistralai/NemoChonk-Nano-95B-A7B-Preview |
+| Vocabulario | Tekken v15, 262.144 tokens (lista corta MTP de 49.152 tokens) |
+| Libreria | radiance |
 
 ## Arquitectura y entrenamiento
 
-La arquitectura es un MoE disperso con atencion estandar y bloques de expertos enrutados implementados como Shortcut LatentMoE con activacion `relu^2` acotada y cuello de botella latente de 1536 dimensiones sobre una anchura intermedia de 7168. Los 417,15B parametros de expertos se almacenan en dos matrices por bloque (`w1` y `w2`), lo que ocupa 206,39 GiB en MXFP4 OCP nativo a 4,25 bpw; el trunk en BF16, la MTP y la vision Pixtral suman 34,14 GiB, para un total bruto de 240,53 GiB. El modelo no incluye tablas de embeddings n-gram paginadas en NVMe (tipo Engram), lo que simplifica el despliegue.
+El modelo base es una arquitectura MoE de tipo transformer con 95,2B parámetros totales y 6,7B activos por token. Incluye un codificador de visión Pixtral de 30 capas, lo que habilita el pipeline imagen-texto-a-texto. La model card del contenedor no documenta el proceso de entrenamiento del modelo base (número de tokens, composición del dataset ni fases de RLHF/DPO), por lo que esos datos no están disponibles.
 
-La innovacion tecnica principal es la cuantizacion trellis por bandas de capas. La conversion aplica una rotacion Hadamard `fwht128` que mezcla 128 coordenadas MXFP4 independientes en coordenadas casi gaussianas antes de la cuantizacion Viterbi `tcq=16 tcq_code=mad`, calibrada contra matrices Gram de activaciones por experto (`RADIANCE_CALIB_ROWS_EXPERT`) registradas desde el contenedor Tier-0 nativo MXFP4 de 224,5 GiB. Se mantiene un ancho de bits uniforme por matriz MoE (`u4` en `w2` de entrada y en los 5 bloques finales; `u3` en el resto), de modo que `MoeQ` despacha un unico kernel `moe_gemm_iqr` a plena ocupacion por matriz, con 2 lanzamientos por capa sobre los 64 CU de la R9700. No se dispone de datos sobre volumen de tokens de entrenamiento, composicion del dataset ni uso de RLHF o DPO en la informacion proporcionada.
+La innovación del contenedor es la conversión de pesos para Radiance en GPUs AMD RDNA4. Los lineales del tronco y del bloque MTP usan `IQ8R` rotado con `fwht128` y grupo de cuantización 256; los pesos `*blk.*.gdp_out.weight` se rotan con grupo 128 de modo que `K / 4 = 384` divide exactamente en TP1, TP2 y TP4. La cabecera LM (`output.weight`) emplea `int8` sin rotar con grupo 128. Los expertos enrutados conservan `MXFP4` nativo bit a bit. Además, se incluye un bloque MTP con lista corta de vocabulario de 65.536 tokens (49.152 en el corte por defecto) que reduce las lecturas de la cabecera de borrador durante la decodificación especulativa sin perder exactitud en la verificación del tronco.
 
 ## Capacidades
 
-- Generacion de texto y razonamiento con modo de pensamiento configurable en tres niveles de esfuerzo (`low`, `high`, `max`) mediante etiquetas think del template `mistrallarge5.jinja`.
-- Llamada a herramientas mediante el formato `[TOOL_CALLS]` del template Mistral v15 Tekken.
-- Capacidad multimodal de entrada imagen-texto con marcadores `[IMG]` de Pixtral y 30 capas de vision.
-- Prediccion multi-token (MTP) de 1 capa, con kernels acoplados especificos para RDNA4.
-- Capacidades de agente y razonamiento multi-paso derivadas del soporte de tool calling y del modo de pensamiento.
-- Capacidades multilingues: no disponibles en la informacion proporcionada.
+- Generación de texto y razonamiento multi-paso (la model card reporta métricas específicas en categorías de razonamiento, código, matemáticas, JSON, edición de ficheros y prosa).
+- Comprensión de imágenes (visión Pixtral verificada en las pruebas del autor).
+- Llamada a herramientas y salida estructurada, con formato `[TOOL_CALLS]` verificado.
+- Decodificación especulativa mediante MTP con lista corta de vocabulario (`draft-vocab`).
+- Cuantización compatible con TP1, TP2 y TP4, con determinismo bit a bit en modo greedy (300/300 respuestas idénticas en la prueba reportada).
+- Soporte multi-idioma no disponible en la información proporcionada.
 
 ## Casos de uso
 
-- Servicio de inferencia multimodal en estaciones AMD RDNA4: el contenedor Nano de ~55,3 GiB se sirve en 4x R9700 32 GB en modo `all_vram` (~14 GiB por tarjeta) con el preset TP4, adecuado para equipos de investigacion sin acceso a GPU NVIDIA.
-- Despliegue de un MoE de 422B en hardware de gama profesional: el contenedor Flash de ~172,0 GiB usa `expert_tiered` con ~96 GiB de expertos residentes en VRAM y ~58 GiB en pool de host fijado, sin spill a disco, lo que permite servir el modelo con 4x R9700 y 128-256 GB de RAM.
-- Asistentes con razonamiento controlado por coste: los niveles `low`/`high`/`max` del template permiten ajustar el esfuerzo de pensamiento segun la tarea, reduciendo tokens generados en consultas simples y aumentandolos en tareas complejas.
-- Pipelines de agentes con herramientas: el formato `[TOOL_CALLS]` y el razonamiento multi-paso permiten integrar el modelo en flujos que invocan APIs externas, con el motor Radiance gestionando el estado de la conversacion.
-- Analisis de documentos con imagenes: las 30 capas de vision Pixtral y los marcadores `[IMG]` permiten procesar capturas, diagramas o paginas escaneadas junto con texto en una misma peticion.
-- Reproduccion y auditoria de cuantizaciones: las recetas incluidas (`nemochonk-flash-tier0-iq8r-mxfp4.recipe`, `nemochonk-flash-iq3r-s.recipe`, `nemochonk-nano-iq8r-head.recipe`) permiten regenerar los contenedores y verificar la calibracion Hessiana por experto.
-- Evaluacion comparativa de precision de cuantizacion: la disponibilidad del oraculo Tier-0 nativo MXFP4 de 224,5 GiB frente al contenedor `IQ3R-S` de 172,0 GiB permite medir la perdida de calidad introducida por la cuantizacion trellis a ~3,17 bpw.
+- Atención al cliente automatizada: el modelo puede gestionar conversaciones multi-turno con hasta 131K tokens de contexto, manteniendo historial extenso y usando salidas estructuradas para registrar tickets o consultar sistemas internos.
+- Edición de ficheros y generación de código en producción: la model card reporta 372,4 tok/s en la categoría `file_edit` y 339,1 tok/s en `code` (TP4), lo que lo hace apto para asistentes de IDE y pipelines de refactorización con tool calling.
+- Procesamiento de documentos con imágenes: el bloque Pixtral permite extraer texto y estructura de capturas, formularios o diagramas y transformarlos en JSON validado.
+- Análisis matemático y razonamiento estructurado: la categoría `math` alcanza 364,6 tok/s en TP4 y la salida JSON 389,1 tok/s, adecuado para motores de resolución paso a paso con formato estricto.
+- Resumen de documentos largos: el prefill de 13.000 tok/s a 16K y los 336,3 tok/s en resumen permiten ingerir informes extensos y producir resúmenes en tiempos interactivos.
+- Despliegue en infraestructura AMD sin NVIDIA: un servidor con 4x Radeon R9700 32 GB puede servir una MoE de 95B con 12,7 GiB por tarjeta de KV y concurrencia c4/c8/c16 reportada.
+- Evaluación de calidad numérica en investigación: el contenedor incluye métricas KLD (`0,004457` nats de mediana), acuerdo top-1 del 94,25% y perplejidad 1,0095x frente a BF16, útiles para validar esquemas de cuantización.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible.
+Resultados reportados por el autor con BetterBench (4x Radeon AI PRO R9700, TP4, 210 W / -70 mV):
+
+| Metrica (BetterBench v26.12.2.2, v2.13.0 + TP4-Lab) | Valor |
+|---|---|
+| Decodificación combinada global | 321,4 tok/s |
+| `code` / `reasoning` | 328,3 / 287,6 tok/s |
+| TTFT | 36,0 ms |
+| p99 de actualización | 8,7 ms |
+| Prefill 16K / 64K | 13.451,5 / 13.195,3 tok/s |
+| KV por tarjeta | 12,74 GiB |
+
+| Metrica BetterBench (v2.12.1 + TP4-Lab) | Valor |
+|---|---|
+| Decodificación combinada global | 329,9 tok/s |
+| chat / code / file_edit / json | 325,6 / 339,1 / 372,4 / 389,1 tok/s |
+| math / prose / reasoning / summarization | 364,6 / 265,6 / 295,5 / 336,3 tok/s |
+| TTFT p50 | 35,9 ms |
+| Prefill frío 2K / 8K / 16K / 32K / 64K | 11.602,2 / 13.370,8 / 13.421,5 / 13.423,9 / 13.170,9 tok/s |
+
+| Calidad numérica (BetterBench 0.6.1, 539 posiciones, 16 documentos) | Valor |
+|---|---|
+| KLD mediana / media | 0,004457 / 0,008149 nats |
+| Acuerdo top-1 | 94,25% |
+| Perplejidad | 14,2059 frente a 14,0727 (1,0095x) |
+| Determinismo greedy TP4 | 300/300 respuestas idénticas |
+
+| Workload (v2.10.1, 4x R9700) | BF16 ref | IQ8R-Head EP4 base | Superopt 210 W | Superopt 250 W |
+|---|---|---|---|---|
+| Decode combinado | 214,7 tok/s | 232,5 tok/s | 319,2 tok/s | 324,8 tok/s |
+| TTFT p50 / p99 | 54 / 13,2 ms | 45 / 11,2 ms | 41 / 9,1 ms | 35 / 8,1 ms |
+| Concurrencia c1 / c4 | — / 485,0 | 220,0 / 561,7 | 294,9 / 694,8 | 306,8 / 725,3 |
 
 ## Requisitos de hardware
 
-- Flash 422B `IQ3R-S` (~172,0 GiB): 4x Radeon R9700 32 GB mas 128-256 GB de RAM del sistema en modo `expert_tiered`, con ~96 GiB de expertos residentes en VRAM y ~58 GiB en pool de host fijado, 0 B de spill a disco.
-- Flash 422B Tier-0 nativo MXFP4: 224,5 GiB, requiere configuracion de mayor capacidad que la documentada para el contenedor cuantizado.
-- Nano 95B `IQ8R-Head` (~55,3 GiB): 4x R9700 32 GB en modo `all_vram` (~14 GiB por tarjeta) o 2x R9700 32 GB mas 128 GB de RAM en modo `expert_tiered`.
-- GPU soportadas: AMD RDNA4 `gfx1201` (Radeon R9700). No se documenta soporte para NVIDIA A100, H100 ni RTX 4090 en la informacion proporcionada.
-- Motor de despliegue: RadianceNemoChonk v2.10.1 (fork de StillDeadcode/radiance), con kernels RDNA4 GDP/SDSA/wide-residual/coupled-MTP. No se mencionan vLLM, llama.cpp, Ollama ni TGI.
-- Presets incluidos: YAML en `configs/` para TP4 (Nano `all_vram`, Flash `expert_tiered` con 128 GiB y 256 GiB) y TP2 (Nano con 128 GiB).
-- Latencia y throughput: no disponibles.
+- 4x Radeon AI PRO R9700 32 GB (`gfx1201`, PCIe 4.0 x16): configuración principal `all_vram`, con 16,37 GiB por tarjeta de pesos y 12,16 GiB por tarjeta de KV FP8, suficiente para 15,2 sesiones completas de 131K.
+- 2x R9700 32 GB + 128 GB de RAM en modo `expert_tiered`: alternativa con descarga de expertos a memoria del sistema.
+- No se indica compatibilidad con GPU de consumo de gama doméstica (RX 7000/9000 de 16 GB o menos) ni con NVIDIA; el pipeline Radiance está orientado a RDNA4.
+- Servidores de despliegue: Radiance (`v2.13.0 + TP4-Lab`, ABI 53) con el fix `dsp8_s2 --draft-vocab`. No se mencionan vLLM, llama.cpp, Ollama ni TGI.
+- Opciones de paralelismo: TP1, TP2 y TP4; los pesos están rotados para que TP1/TP2/TP4 encajen sin recolocar dimensiones.
+- Latencia y throughput medidos: TTFT 36 ms, p99 8,7 ms y más de 320 tok/s en decodificación con 4x R9700.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros totales / activos | Contexto | Formato | Licencia | Disponibilidad |
+| Modelo | Parametros | Contexto | Rendimiento conocido | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| NemoChonk-Flash-422B `IQ3R-S` (este contenedor) | 422,1B / 24,1B | no disponible | `.rad` ~172,0 GiB | mistral-5-ecosystem-open-weight-license | Receta y soporte de motor listos; subida del contenedor pendiente |
-| NemoChonk-Nano-95B `IQ8R-Head` (este contenedor) | 95,2B / 6,7B | no disponible | `.rad` ~55,3 GiB | mistral-5-ecosystem-open-weight-license | Receta y soporte de motor listos; subida del contenedor pendiente |
-| mistralai/NemoChonk-Flash-422B-A24B-Preview | 422,1B / 24,1B | no disponible | pesos originales (MXFP4/BF16) | mistral-5-ecosystem-open-weight-license | Publicado en Hugging Face |
-| mistralai/NemoChonk-Nano-95B-A7B-Preview | 95,2B / 6,7B | no disponible | pesos originales (MXFP4/BF16) | mistral-5-ecosystem-open-weight-license | Publicado en Hugging Face |
-
-La comparativa se limita a los modelos base de la misma familia; no se dispone de datos de rendimiento ni de modelos alternativos de otros fabricantes en la informacion proporcionada.
+| NemoChonk-Flash-422B-Nano-95B-IQR-V4-RAD (este) | 95,2B totales / 6,7B activos | hasta 131K | 321,4 tok/s decode, 13.451 tok/s prefill 16K en 4x R9700 TP4 | mistral-5-ecosystem-open-weight-license | Hugging Face, formato `.rad` |
+| NemoChonk-Flash-422B-Pruned-IQ3R-GPTQ-RAD | no disponible en la ficha (el autor cita 165,60 GiB) | no disponible | 145,2 tok/s single-stream, 4.580 tok/s prefill 16K, 4,04 GiB/card KV en TP4 | no disponible | Hugging Face, formato `.rad` |
+| NemoChonk-Flash-422B-IQ3R-RAD | no disponible (176,27 GiB) | no disponible | no disponible | no disponible | Hugging Face, formato `.rad` |
+| mistralai/NemoChonk-Nano-95B-A7B-Preview (base, BF16) | 95,2B / 6,7B activos | no disponible | 214,7 tok/s en la referencia TP4 del autor | no disponible | Hugging Face |
 
 ## Limitaciones y advertencias
 
-- El repositorio no contiene pesos listos para usar: segun la matriz de conversion, ambos contenedores estan en estado "pendiente de subida" y solo se publican recetas, template y configuraciones. Las descargas y likes son 0.
-- El formato `.rad` solo es utilizable con el motor Radiance (fork RadianceNemoChonk v2.10.1, ABI 51) y kernels especificos para RDNA4 `gfx1201`; no hay compatibilidad documentada con otros runtimes.
-- La licencia `mistral-5-ecosystem-open-weight-license` es de tipo `other` y no equivale a Apache 2.0 ni MIT; deben revisarse las restricciones de uso comercial en el archivo LICENSE.md antes de llevar el modelo a produccion.
-- La cuantizacion `IQ3R-S` a ~3,17 bpw introduce perdida de precision respecto al oraculo Tier-0 MXFP4 de 224,5 GiB; no se publican metricas de esa degradacion.
-- Los idiomas soportados no estan documentados, por lo que no puede asumirse cobertura multilingue.
-- La longitud de contexto no esta disponible, lo que impide planificar despliegues con ventanas largas.
-- No se han publicado benchmarks, por lo que no hay evidencia publicada de calidad en tareas de razonamiento, codigo o vision.
-- El modelo base es una version Preview, sujeta a cambios y sin garantias de estabilidad.
-- El despliegue del contenedor Flash exige configuracion `expert_tiered` con pool de host fijado de ~58 GiB; un ajuste incorrecto de la memoria del sistema provocaria fallos por falta de memoria.
+- La model card no documenta idiomas soportados ni sesgos conocidos; conviene evaluar el comportamiento multilingüe antes de ponerlo en producción.
+- La cuantización introduce una divergencia medible frente a BF16 (KLD mediana de 0,004457 nats, acuerdo top-1 del 94,25%, perplejidad 1,0095x), por lo que hay riesgo de alucinación y desviación en tareas de alta precisión.
+- La licencia `mistral-5-ecosystem-open-weight-license` no es una licencia open source estándar; deben revisarse sus restricciones comerciales en `LICENSE.md` del repositorio.
+- El pipeline Radiance y los presets TP4 son específicos de Hardware AMD RDNA4 (`gfx1201`); el modelo no funciona en vLLM, llama.cpp u otros motores habituales sin reconversión.
+- El modelo depende de versiones concretas del runtime (v2.13.0 + TP4-Lab, ABI 53) y del fix `dsp8_s2 --draft-vocab`; versiones anteriores pueden presentar errores o rendimiento inferior.
+- El repositorio tiene 0 descargas y 0 likes en el momento de la consulta y no aporta resultados de benchmarks estándar (MMLU, HumanEval, GSM8K); las cifras disponibles son de rendimiento propio del autor, no de evaluaciones independientes.
+- Repositorio de 118,0 GB: el almacenamiento y la carga inicial requieren planificación en infraestructura.
+- El modo `expert_tiered` con 2 GPU y RAM es una alternativa pero el autor no publica latencias para esa configuración.
 
 ## Enlaces
 
-- Repositorio en Hugging Face: https://huggingface.co/Pearcenator/NemoChonk-Flash-422B-Nano-95B-IQR-V4-RAD
-- Modelo base Flash: https://huggingface.co/mistralai/NemoChonk-Flash-422B-A24B-Preview
-- Modelo base Nano: https://huggingface.co/mistralai/NemoChonk-Nano-95B-A7B-Preview
-- Motor RadianceNemoChonk: https://github.com/Pearcenator/RadianceNemoChonk
-- Motor Radiance original: https://codeberg.org/StillDeadcode/radiance
-- Licencia: LICENSE.md (en el repositorio de Hugging Face)
+- Repositorio Hugging Face: https://huggingface.co/Pearcenator/NemoChonk-Flash-422B-Nano-95B-IQR-V4-RAD
+- Modelo base: https://huggingface.co/mistralai/NemoChonk-Nano-95B-A7B-Preview
+- Runtime Radiance TP4-Lab: https://github.com/Pearcenator/RadianceTP4-Lab
+- Configuración TP4: https://github.com/Pearcenator/RadianceTP4-Lab/blob/main/configs/tp4-nemochonk-nano-allvram.yaml
+- Repositorio anterior: https://github.com/Pearcenator/RadianceNemoChonk
+- Pull request upstream de Radiance: https://codeberg.org/StillDeadcode/radiance/pulls/1596
+- Contenedor Flash 422B Pruned: https://huggingface.co/Pearcenator/NemoChonk-Flash-422B-Pruned-IQ3R-GPTQ-RAD
+- Contenedor Flash 422B IQ3R: https://huggingface.co/Pearcenator/NemoChonk-Flash-422B-IQ3R-RAD

@@ -2,96 +2,86 @@
 
 ## Resumen
 
-CellTouch es un modelo de segmentación de instancias de núcleos en 3D para cultivos celulares densos y con muestreo anisotrópico, desarrollado por el grupo grexai (I. Grexa, M. Bolf, E. Recsanyi, A. Diosdi y P. Horvath). Resuelve un problema clásico en microscopía de light-sheet: la separación de núcleos que se tocan en volúmenes 3D con resolución desigual entre el eje z y el plano xy. La innovación principal es un canal de predicción adicional, el "contact channel", que marca exclusivamente las superficies donde dos núcleos se tocan; al restar esa superficie del foreground, el modelo separa núcleos en contacto directamente desde la salida de la red, sin depender de post-procesado heurístico tipo watershed.
+CellTouch es un modelo de segmentacion de instancias de nucleos en 3D desarrollado por grexai (grupo asociado a la Universidad de Szeged, segun la autoria del paper). Resuelve un problema concreto de la microscopia de celulas 3D: separar nucleos que se tocan en cultivos densos y con muestreo anisotropo, como esferoides capturados por light-sheet. Su innovacion es predecir, ademas de la mascara de primer plano y un campo de flujo, un "canal de contacto" que marca unicamente las superficies de contacto entre dos nucleos; restar esa superficie del primer plano separa los nucleos directamente desde la salida de la red.
 
-El modelo se distribuye como pesos PyTorch (`.pt`) empaquetados con su configuración de entrenamiento y los parámetros de decodificación elegidos sobre volúmenes de validación. El repositorio ocupa 0,7 GB e incluye dos familias de checkpoints: `general`, entrenada con datos propios de light-sheet de esferoides más los conjuntos públicos BlastoSPIM 1.0/2.0, NucMM-Z/M y *C. elegans* sobre una rejilla isotrópica remuestreada (un núcleo ocupa unos 24 vóxeles), y `spheroid`, entrenada solo con esferoides propios y ejecutada sobre la rejilla anisotrópica nativa. Cada familia tiene tres folds (`f0`-`f2`) correspondientes a la validación cruzada del artículo, siendo `f0` el fold por defecto.
-
-La relevancia actual es doble: por un lado, ataca un cuello de botella real en pipelines de análisis de organoides y esferoides, donde la segmentación de núcleos densos condiciona todo el análisis posterior (conteo, morfología, tracking); por otro, su licencia MIT y su empaquetado autocontenido facilitan la integración en herramientas existentes. No es un modelo de lenguaje ni un modelo fundacional multimodal: es un modelo de visión 3D especializado, y como tal debe evaluarse.
+Se distribuye como pesos PyTorch (0,7 GB en el repositorio) con dos familias: `general_f0/f1/f2.pt`, entrenados con esferoides propios mas BlastoSPIM 1.0/2.0, NucMM-Z/M y *C. elegans* sobre una rejilla isotropa remuestreada (un nucleo ocupa unos 24 voxeles), y `spheroid_f0/f1/f2.pt`, entrenados solo con esferoides light-sheet sobre su rejilla anisotropa nativa. Los sufijos f0-f2 corresponden a los tres folds de validacion cruzada del paper, siendo f0 el modelo por defecto. Es relevante ahora porque ofrece una alternativa especifica para segmentacion 3D densa con licencia no comercial, un nicho donde la mayoria de modelos de segmentacion son 2D o requieren postprocesado complejo.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Red neuronal convolucional 3D para segmentación de instancias (detalles de capas no disponibles) |
-| Parametros totales | no disponible |
-| Parametros activos | no aplica (no es MoE) |
-| Longitud de contexto | no aplica (entrada volumétrica 3D; tamaño de parche no disponible) |
-| Tipos de cuantizacion | no disponible (pesos distribuidos en precisión de entrenamiento, presumiblemente fp32) |
-| Idiomas soportados | no aplica (modelo de imagen) |
-| Licencia | MIT |
-| Formato de pesos | `.pt` (PyTorch), un archivo por fold con pesos, configuración de entrenamiento y ajustes de decodificador |
-| Tarea (pipeline) | image-segmentation (instance segmentation 3D) |
-| Entrada | Volumen 3D de microscopía (p. ej. TIFF) con tamaño de vóxel en µm (z, y, x) |
-| Salida | Máscara de etiquetas de instancias de núcleos |
-| Checkpoints | `general_f0/f1/f2.pt`, `spheroid_f0/f1/f2.pt` |
-| Tamaño del repositorio | 0,7 GB |
+| Arquitectura | Red neuronal convolucional 3D con prediccion multi-cabeza (primer plano, campo de flujo y canal de contacto); detalles exactos no disponibles |
+| Parametros totales | No disponible |
+| Parametros activos | No aplica (no es MoE) |
+| Longitud de contexto | No aplica (modelo de imagen 3D); tamano de parche de inferencia no disponible |
+| Tipos de cuantizacion | No disponible (pesos en precision nativa PyTorch) |
+| Idiomas soportados | No aplica (modelo de vision) |
+| Licencia | CC BY-NC 4.0 para los pesos; PolyForm Noncommercial 1.0.0 para el codigo |
+| Formato de pesos | PyTorch (`.pt`), con pesos, configuracion de entrenamiento y ajustes de decodificador incluidos en cada fichero |
 
 ## Arquitectura y entrenamiento
 
-La model card describe la red como un modelo que predice tres salidas por vóxel: foreground (probabilidad de pertenecer a un núcleo), un campo de flujo (flow field, típicamente usado para agrupar vóxeles de la misma instancia) y el canal de contacto, que marca solo las superficies de contacto entre dos núcleos. La separación de instancias se obtiene "vaciando" esa superficie de contacto del foreground, lo que permite separar núcleos adheridos directamente desde la salida de la red. No se especifican en la información disponible el número de capas, el backbone concreto, el número de parámetros ni la función de pérdida exacta.
+CellTouch es una red de segmentacion de instancias 3D que predice tres salidas por voxel: mascara de primer plano, campo de flujo (para separar instancias) y un canal de contacto que identifica las superficies donde dos nucleos se tocan. La separacion de nucleos adyacentes se obtiene "recortando" esas superficies de contacto del primer plano, lo que evita depender exclusivamente de postprocesado tipo watershed o de umbrales de distancia. El repositorio y el paper describen la arquitectura completa, pero la informacion disponible no detalla el numero de capas, parametros ni el backbone exacto.
 
-En cuanto a datos, los checkpoints `general` se entrenan con esferoides de light-sheet generados internamente más BlastoSPIM 1.0/2.0, NucMM-Z/M y *C. elegans*, sobre una rejilla isotrópica remuestreada para que un núcleo abarque aproximadamente 24 vóxeles. Los checkpoints `spheroid` se entrenan solo con los esferoides propios y operan sobre la rejilla anisotrópica nativa, lo que evita el remuestreo y preserva la resolución original en z. Cada fold (`f0`-`f2`) corresponde a la validación cruzada del artículo asociado, actualmente en preparación. No se indica en la información disponible si hubo aumento de datos específico, número de épocas ni composición exacta del dataset interno.
+El entrenamiento usa dos regimenes. Los modelos `general` combinan esferoides light-sheet generados internamente con los datasets publicos BlastoSPIM 1.0/2.0, NucMM-Z/M y *C. elegans*, y se ejecutan sobre una rejilla isotropa remuestreada en la que un nucleo ocupa aproximadamente 24 voxeles. Los modelos `spheroid` se entrenan solo con esferoides light-sheet sobre la rejilla anisotropa nativa, pensados para datos con la misma distribucion de voxeles. Cada fichero `f0`-`f2` corresponde a un fold de validacion cruzada e incorpora los ajustes de decodificador seleccionados sobre volumenes de validacion. No se indica en la informacion disponible el numero de tokens/voxeles de entrenamiento ni si hubo etapas de refinamiento tipo RLHF (no aplica a un modelo de segmentacion).
 
 ## Capacidades
 
-- Segmentación de instancias de núcleos en volúmenes 3D de microscopía, incluyendo núcleos en contacto directo.
-- Manejo explícito de muestreo anisotrópico: la variante `spheroid` trabaja sobre la rejilla nativa y la `general` remuestrea a isotrópico.
-- Predicción de campo de flujo para agrupar vóxeles de una misma instancia.
-- Predicción de canal de contacto para separar núcleos adheridos sin post-procesado heurístico.
-- Generalización a distintos tipos de muestra (esferoides, embriones de pez cebra vía BlastoSPIM, *C. elegans*, NucMM).
-- Interfaz de línea de comandos (`celltouch predict`) y API Python (`CellTouch.from_pretrained`, `segment`).
-- Acepta tamaño de vóxel manual o leído de los metadatos del archivo.
-- No soporta tool calling, agentes, texto, visión 2D general ni audio: es un modelo puramente de segmentación 3D.
+- Segmentacion de instancias de nucleos en volumenes 3D de microscopia.
+- Separacion explicita de nucleos que se tocan mediante el canal de contacto.
+- Manejo de muestreo anisotropo: los modelos `spheroid` operan sobre la rejilla nativa y los `general` remuestrean a isotropo.
+- Prediccion de campo de flujo para asistir la separacion de instancias.
+- Inferencia por linea de comandos (`celltouch predict stack.tif --voxel-size z y x`) y por API Python (`CellTouch.from_pretrained("general")`).
+- Soporte de metadatos de tamaño de voxel desde el fichero TIFF (`--model spheroid`).
+- Sin capacidades de texto, tool calling, agentes ni multilingues (modelo puramente de vision 3D).
 
 ## Casos de uso
 
-- Análisis de organoides y esferoides en drug discovery: conteo y caracterización morfológica de núcleos en volúmenes de light-sheet donde los núcleos se apiñan en el centro del esferoide; la variante `spheroid` evita el remuestreo y preserva la resolución z original.
-- Cuantificación de proliferación y densidad celular: la separación fiable de núcleos en contacto permite obtener recuentos por volumen y mapas de densidad, insumo directo para estudios de crecimiento.
-- Segmentación de embriones en desarrollo (pez cebra, *C. elegans*): el checkpoint `general` se entrenó con BlastoSPIM y NucMM, por lo que cubre muestras de developmental biology con núcleos densos.
-- Pipeline de citometría de imagen 3D: integración de la máscara de instancias como paso previo a la extracción de features por núcleo (volumen, elongación, intensidad de marcadores).
-- Control de calidad de adquisiciones de microscopía: detectar volúmenes con segmentación anómala (núcleos fusionados o fragmentados) como señal de problemas de muestreo o de tinción.
-- Análisis de imágenes de alto contenido en placas multi-well: ejecución por lotes vía CLI sobre stacks TIFF con tamaños de vóxel heterogéneos, leyendo los metadatos del archivo cuando estén disponibles.
-- Investigación en métodos de segmentación: los tres folds permiten reproducir la validación cruzada del artículo y comparar contra watershed clásico u otros modelos 3D.
+- Segmentacion de esferoides en light-sheet: usar `spheroid_f0.pt` sobre pilas TIFF con voxel anisotropo (por ejemplo 2 x 0,144 x 0,144 um) para contar y medir nucleos en cultivos 3D densos sin remuestrear.
+- Analisis de organoides y esferoides tumorales: extraer instancias de nucleos para estudiar proliferacion, tamano nuclear o densidad celular a lo largo del tiempo en experimentos de imagen 3D.
+- Transferencia a otros organismos con los modelos generales: `general_f0.pt` se entrenó con BlastoSPIM, NucMM y *C. elegans*, por lo que sirve como punto de partida en embriones y tejidos con nucleos de tamano comparable (unos 24 voxeles tras remuestreo isotropo).
+- Benchmark de pipelines de segmentacion 3D: comparar contra watershed o modelos 2D apilados usando los tres folds f0-f2 para estimar variabilidad de validacion cruzada.
+- Integracion en pipelines de alto rendimiento: la CLI permite procesar lotes de pilas TIFF en scripts, y la API Python facilita el encadenado con bibliotecas de analisis (scikit-image, napari, etc.).
+- Docencia e investigacion no comercial: la licencia CC BY-NC 4.0 permite usar los pesos en proyectos academicos con atribucion; para uso comercial hay que contactar con los autores.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la información disponible. La model card remite al artículo "CellTouch: Learning to separate touching nuclei in anisotropic 3D cell cultures" (en preparación) y al repositorio de GitHub para métricas cuantitativas.
+No se han publicado resultados de benchmarks en la informacion disponible. El paper de bioRxiv (DOI 10.64898/2026.11.27.769674) es la referencia para metricas como AP/Dice en BlastoSPIM, NucMM y los esferoides internos, pero no se ha incluido tabla de resultados en la model card.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible en la información proporcionada; el repositorio pesa 0,7 GB, lo que sugiere que un solo checkpoint cabe holgadamente en GPUs de consumo, pero el consumo real depende del tamaño de parche y del volumen de entrada.
-- GPU recomendadas: no especificadas por el autor. Por el tamaño del repositorio, una GPU consumer con 8-12 GB de VRAM debería ser suficiente para inferencia por parches; para volúmenes completos de light-sheet conviene una GPU con 24 GB o más (RTX 4090, A100, H100).
-- Cabe en GPU consumer: probablemente sí, en función del tamaño de parche; no confirmado por el autor.
-- Opciones de despliegue: paquete Python instalable desde GitHub (`pip install git+https://github.com/grexai/CellTouch`), CLI `celltouch predict` y API Python. No se documenta soporte para vLLM, llama.cpp, Ollama ni TGI (no aplican a este tipo de modelo).
+- VRAM estimada: no disponible en la informacion proporcionada; el repositorio ocupa 0,7 GB (tres weights `general` y tres `spheroid`), por lo que cada modelo individual previsiblemente cabe en GPU consumer de 8-16 GB, aunque no se confirma.
+- GPU recomendadas: no especificadas; para volumentes 3D de microscopia se suele requerir GPU con al menos 8 GB de VRAM.
+- Cabe en GPU consumer: probablemente si (en base al tamano del repositorio), pero sin dato confirmado.
+- Opciones de despliegue: inferencia via el paquete `celltouch` (pip desde GitHub) con PyTorch; no se mencionan soporte de ONNX, TensorRT ni integraciones con vLLM/Ollama (no aplica a segmentacion de imagen).
 - Latencia y throughput: no disponibles.
 
 ## Comparativa con modelos similares
 
-| Modelo | Tipo | Contexto/entrada | Licencia | Disponibilidad |
+| Modelo | Tipo | Contexto / rejilla | Licencia | Disponibilidad |
 |---|---|---|---|---|
-| CellTouch | Segmentación de instancias 3D de núcleos con canal de contacto | Volumen 3D anisotrópico o isotrópico | MIT | Hugging Face + GitHub |
-| Cellpose 3D | Segmentación de instancias celulares 2D/3D (flujo) | Volumen 3D | BSD-3 (versiones públicas) | GitHub + pesos públicos |
-| StarDist 3D | Detección y segmentación de objetos con formas convexas | Volumen 3D | BSD-3 | GitHub + pesos públicos |
-| BlastoSPIM (baseline) | Segmentación de núcleos en embriones | Volumen 3D | no disponible en esta ficha | Dataset y métodos publicados |
+| CellTouch (general_f0) | Segmentacion 3D con canal de contacto | Rejilla isotropa, nucleo ~24 voxeles | CC BY-NC 4.0 | Hugging Face + GitHub |
+| CellTouch (spheroid_f0) | Segmentacion 3D anisotropa | Rejilla nativa light-sheet | CC BY-NC 4.0 | Hugging Face + GitHub |
+| Stardist 3D | Segmentacion de instancias 3D | Requiere datos etiquetados propios | BSD-3 | GitHub |
+| Cellpose 3D | Segmentacion de instancias 3D | 2D/3D con pesos generales | BSD-3 | GitHub / PyPI |
 
-La comparación cuantitativa con Cellpose o StarDist 3D no está disponible en la información proporcionada; el artículo de CellTouch está en preparación y no se han publicado métricas comparativas.
+La comparacion detallada de rendimiento con Stardist 3D y Cellpose 3D no esta disponible en la informacion proporcionada; los modelos citados son alternativas habituales de la misma categoria.
 
 ## Limitaciones y advertencias
 
-- Modelo especializado en núcleos celulares en microscopía 3D; no es un modelo de propósito general y no debe usarse fuera de ese dominio.
-- No hay datos publicados de benchmarks ni de comparación con baselines en la información disponible; el artículo está en preparación, por lo que la evidencia de rendimiento es preliminar.
-- El checkpoint `spheroid` se entrenó solo con datos internos de light-sheet de esferoides; puede generalizar mal a otras modalidades (confocal, expansion microscopy) o a otras especies.
-- El checkpoint `general` depende de un remuestreo isotrópico a ~24 vóxeles por núcleo; un tamaño de vóxel mal estimado o metadatos incorrectos degradarán la segmentación.
-- Riesgo de fusión de núcleos en regiones extremadamente densas o de fragmentación en núcleos con tinción débil; no se documentan umbrales de confianza ni métricas de calibración.
-- Sesgos conocidos: no documentados en la información disponible; al entrenarse con un conjunto limitado de muestras, puede estar sesgado hacia morfologías y condiciones de imagen presentes en el dataset.
-- Licencia MIT: permite uso comercial y modificación, pero conviene revisar la licencia de los datasets de entrenamiento (BlastoSPIM, NucMM) si se redistribuyen pesos derivados.
-- No se especifican requisitos de memoria ni límites de tamaño de volumen; volúmenes grandes requerirán estrategia de parcheo manual.
-- La fecha de creación del repositorio (2026) y el estado "en preparación" del artículo aconsejan tratar el modelo como trabajo de investigación, no como herramienta validada en producción clínica.
+- Licencia CC BY-NC 4.0: prohibido el uso comercial de los pesos sin permisos; el codigo usa PolyForm Noncommercial 1.0.0.
+- Modelo especializado en nucleos; no segmenta membranas, citoplasma ni otros organulos.
+- Los modelos `general` esperan rejilla isotropa con nucleos de ~24 voxeles; fuera de ese rango la segmentacion puede degradarse.
+- Los modelos `spheroid` estan entrenados con esferoides light-sheet internos; su generalizacion a otras modalidades o microscopios no esta documentada.
+- No se han publicado benchmarks en la informacion disponible, por lo que el rendimiento no puede verificarse a priori.
+- Un nucleo con superficie de contacto muy pequena puede no quedar separado si el canal de contacto no lo detecta; el articulo deberia detallar los modos de fallo.
+- Riesgo de sesgo hacia los dominios de entrenamiento (esferoides light-sheet, BlastoSPIM, NucMM, *C. elegans*).
+- No hay cuantizacion documentada ni soporte de despliegue fuera de PyTorch.
 
 ## Enlaces
 
-- Modelo en Hugging Face: https://huggingface.co/grexai/Celltouch
-- Código y documentación: https://github.com/grexai/CellTouch
-- Artículo (en preparación): I. Grexa, M. Bolf, E. Recsanyi, A. Diosdi, P. Horvath. "CellTouch: Learning to separate touching nuclei in anisotropic 3D cell cultures."
-- BlastoSPIM (dataset de entrenamiento): no disponible en la información proporcionada
-- NucMM (dataset de entrenamiento): no disponible en la información proporcionada
+- Repositorio en Hugging Face: https://huggingface.co/grexai/Celltouch
+- Codigo y documentacion: https://github.com/grexai/CellTouch
+- Licencia del codigo: https://github.com/grexai/CellTouch/blob/main/LICENSE
+- Paper: https://doi.org/10.64898/2026.11.27.769674
+- Preprint: https://www.biorxiv.org/content/10.64898/2026.11.27.769674v1

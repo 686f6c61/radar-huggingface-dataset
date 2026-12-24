@@ -2,87 +2,98 @@
 
 ## Resumen
 
-Solstice Neon Sign LoRA es un adaptador de estilo (LoRA) de rango 16 desarrollado por ThalisAI (autor individual: thalismind) para el modelo de generacion de imagenes Solstice 62M, un modelo text-to-image de 62 millones de parametros especializado en pixel art de 32 px. El adaptador anade un estilo visual concreto: al anteponer la etiqueta `neon sign` a cualquier caption, el sujeto se dibuja como un letrero de neon, con contornos de tubo luminoso de 1-2 px en los colores propios del sujeto, un halo suave de 1 px y un relleno oscuro, manteniendo el fondo transparente.
+Solstice Neon Sign LoRA es un adaptador de bajo rango (rank 16, 2,5 millones de parametros en fp32) desarrollado por ThalisAI (thalismind) para el modelo de generacion de imagenes Solstice 62M en su variante d62-1211. Su funcion es transformar cualquier sprite pixel-art generado por el modelo base en un cartel de neon: el sujeto se dibuja como contorno de tubos de 1-2 px en sus propios colores, con un halo suave de 1 px, relleno oscuro y fondo transparente.
 
-El LoRA se publica en formato safetensors con 2,5 millones de parametros (rank 16) y licencia Apache 2.0. Su relevancia es acotada pero clara: demuestra un flujo de trabajo de destilacion de estilo sintetico sobre un modelo pequeno, donde el dataset de entrenamiento se genera automaticamente a partir de los propios sprites del modelo base mediante un script de post-procesado, sin necesidad de datos externos ni anotaciones humanas.
+La relevancia practica del adaptador radica en que actua como un interruptor de estilo: basta anteponer la etiqueta de activacion "neon sign" al prompt para obtener el efecto completo a fuerza 1.0, mientras que sin la etiqueta el comportamiento permanece cercano al modelo base. El LoRA se distribuye en safetensors (fp32 y bf16) bajo licencia Apache 2.0, con integracion mediante nodos de ComfyUI y un script de generacion incluido en el repositorio del modelo base.
+
+Al tratarse de un adaptador de estilo sobre un modelo de 62M de parametros, el conjunto completo cabe en GPU de consumo (1,0-1,4 GB de VRAM con el codificador de texto Prism 60M), lo que lo hace util para pipelines de sprites retro, prototipado rapido y generacion de assets 2D con estilo luminoso.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | LoRA (adaptador de bajo rango) sobre el modelo base Solstice 62M (text-to-image, pixel art 32 px) |
-| Parametros totales | 2,5 M (adaptador); el modelo base tiene 62 M |
-| Parametros activos | No aplica (no es MoE) |
-| Longitud de contexto | No disponible |
-| Tipos de cuantizacion | No disponible; los pesos se distribuyen en fp32 y bf16 |
-| Idiomas soportados | No disponibles; las etiquetas de prompt estan en ingles |
+| Arquitectura | LoRA (adaptador de bajo rango) sobre modelo de difusion text-to-image Solstice 62M |
+| Parametros totales | 2,5 millones (adaptador, rank 16); 62M en el modelo base |
+| Parametros activos | no disponible (no es MoE) |
+| Longitud de contexto | no disponible (no aplica a text-to-image) |
+| Tipos de cuantizacion | no disponible; pesos en fp32 y bf16 |
+| Idiomas soportados | no disponible (prompts en ingles segun los ejemplos de la model card) |
 | Licencia | Apache 2.0 |
-| Formato de pesos | safetensors (`neon-sign.safetensors` en fp32 y `neon-sign.bf16.safetensors`) |
+| Formato de pesos | safetensors (neon-sign.safetensors en fp32, neon-sign.bf16.safetensors en bf16) |
 
 ## Arquitectura y entrenamiento
 
-El adaptador es un LoRA de rango 16 aplicado sobre todas las capas lineales de atencion y MLP del modelo base, ademas de las capas de pixeles. El entrenamiento uso AdamW con tasa de aprendizaje 2e-4, batch de 16, 1.500 pasos y mirroring activado. La mitad de cada batch corresponde al conjunto prior: los 238 sprites planos del modelo base bajo los mismos captions sin la etiqueta activadora, para evitar que el adaptador degrade el comportamiento base cuando no se invoca el estilo.
+El adaptador es un LoRA de rank 16 (2,5M de parametros) entrenado especificamente para los pesos d62-1211 del modelo base Solstice 62M, en formato compatible con los LoRAs propios de la release. Funciona como adaptador de estilo para text-to-image: no modifica el backbone, sino que inyecta el estilo de cartel de neon sobre la salida del modelo base cuando se detecta la etiqueta "neon sign" en el prompt.
 
-El dataset se construyo de forma sintetica: se generaron 253 sujetos a partir de captions simples con el modelo base y un script transformo cada sprite al estilo neon (fusion de sombreado en regiones planas, conversion del contorno exterior y de los bordes entre regiones en tubos de color saturado, halo de 1 px, relleno oscuro y fondo transparente). Se conservaron 238 pares, de los cuales 24 se reservaron para validacion. La perdida de validacion en los pares retenidos bajo de 0,2243 (modelo base) a 0,1535 en el paso 750. El adaptador solo es compatible con los pesos d62-1211 del modelo base.
+Los datos de entrenamiento se generaron de forma sintetica a partir de los propios sprites del modelo base. Se dibujaron 253 sujetos desde captions planos; en cada sprite se fusiono el sombreado en regiones de color plano y se convirtieron el contorno exterior, los bordes entre regiones y las marcas oscuras pequenas en tubos de neon (version saturada y brillante del color mas cercano, con marrones y tostados convertidos a blanco calido). Se anadio un halo de 1 px del color del tubo, el interior se relleno con una version oscura del color del sujeto y el exterior quedo transparente. Se conservaron 238 pares. El LoRA se entreno con el sprite de neon de cada par bajo el caption plano con la etiqueta de activacion antepuesta, y los sprites planos bajo los mismos captions sin etiqueta se usaron como conjunto previo.
 
 ## Capacidades
 
-- Generacion de imagenes text-to-image en estilo pixel art de 32 px, heredada del modelo base Solstice 62M.
-- Aplicacion de un estilo neon condicionado por la etiqueta `neon sign` antepuesta al caption; la intensidad del efecto se controla con el parametro de fuerza del LoRA (0,5 efecto parcial, 1,0 efecto completo).
-- Coloracion de los tubos a partir del caption: los colores descritos en el texto (por ejemplo, rana verde, pez azul con cola amarilla) determinan el color de los tubos luminosos.
-- Fondo transparente: solo se dibujan el sujeto, su halo y su relleno oscuro, sin panel de fondo, lo que permite componer el resultado sobre cualquier fondo.
-- Sin la etiqueta activadora, el modelo se mantiene cercano al comportamiento del modelo base.
-- No dispone de soporte de tool calling, agentes, razonamiento multi-paso ni capacidades multilingues documentadas.
+- Generacion de sprites pixel-art con estilo de cartel de neon mediante text-to-image.
+- Control de estilo por fuerza del LoRA: 0.5 aplica unos pocos bordes iluminados, 0.75 queda a medio camino y 1.0 produce el cartel completo.
+- Colores de tubo derivados del caption: manzana roja con hoja verde, pez azul con cola amarilla, rana verde, pato amarillo, mago en azul.
+- Fondo transparente: solo se dibuja el sujeto, su halo y su relleno oscuro, sin panel de fondo.
+- Conversion de lineas interiores (hoja, cola, tapa de tetera) en tubos de neon.
+- Compatible con el modelo base Regular y con los modelos Turbo (donde el efecto puede ser mas fuerte y conviene bajar la fuerza).
+- Prompts sin la etiqueta "neon sign" permanecen cercanos al modelo base.
+- Soporte de cuantizacion en fp32 y bf16.
+- Integracion con ComfyUI a traves del nodo LoRA de Pixel Art Nodes.
 
 ## Casos de uso
 
-- Generacion de sprites de neon para videojuegos: el LoRA produce iconos de 32 px con contorno luminoso y fondo transparente, listos para integrarse como assets en escenas nocturnas o cyberpunk sin retoque manual.
-- Composicion de letreros decorativos en interfaces: al mantener el fondo transparente, los sprites generados pueden superponerse sobre paneles, mapas o fondos arbitrarios en una UI.
-- Prototipado rapido de assets para juegos indie: con 62 M de parametros y ejecucion en 1,0-1,4 GB de VRAM usando el text encoder Prism 60M, el flujo completo cabe en una GPU de consumo y permite iterar sobre decenas de captions en minutos.
-- Generacion por lotes de variantes de un mismo sujeto: fijando la semilla y variando el caption se obtienen familias coherentes de sprites con el mismo estilo neon, utiles para sets de enemigos, objetos o iconos.
-- Integracion en pipelines de ComfyUI: el LoRA se carga con el nodo LoRA de Pixel Art Nodes, lo que permite encadenarlo con otros nodos de post-procesado o composicion dentro de un grafo de generacion.
-- Educacion y experimentacion con LoRA: el repositorio incluye `train-config.json` y documenta el proceso completo de generacion sintetica del dataset, lo que lo convierte en un ejemplo reproducible para estudiar adaptadores de estilo de bajo rango.
+- Generacion de assets de videojuego retro: el adaptador produce sprites con estetica de neon y fondo transparente, listos para importar en motores 2D sin recorte posterior, gracias a la salida sin panel de fondo.
+- Creacion de iconos y emblemas luminosos para interfaces: la etiqueta "neon sign" permite obtener pictogramas de tubos de 1-2 px con halo suave para botones, logotipos o avatares en aplicaciones con tema oscuro.
+- Prototipado rapido de carteles y rotulos decorativos: a fuerza 1.0 y con prompts descriptivos de color, el modelo genera variantes de un mismo sujeto cambiando la seed, util para explorar direcciones visuales antes de un encargo de diseno.
+- Integracion en pipelines de ComfyUI: el nodo LoRA de Pixel Art Nodes carga el adaptador dentro de un grafo existente de Solstice 62M, permitiendo activar o desactivar el estilo de neon por proyecto sin reentrenar.
+- Generacion por lotes de sprites tematicos: con 238 pares de entrenamiento centrados en sujetos coloreados, el adaptador es adecuado para producir series coherentes de criaturas, objetos y personajes con el mismo lenguaje visual.
+- Experimentacion academica con LoRA de estilo: el adaptador, de solo 2,5M de parametros, sirve como caso de estudio reproducible de generacion sintetica de datos de entrenamiento y de estilo condicionado por etiqueta.
+- Produccion de material para redes y merchandising: la salida transparente y el halo fino facilitan la composicion sobre fondos arbitrarios en herramientas de diseno.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible. El unico dato cuantitativo de evaluacion es la perdida de validacion sobre 24 pares retenidos: 0,2243 para el modelo base frente a 0,1535 en el paso 750 del entrenamiento.
+No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada: 1,0 a 1,4 GB de GPU para el flujo completo usando el text encoder Prism 60M en lugar del encoder por defecto (que esta restringido y requiere descarga con autorizacion).
-- GPU recomendadas: cualquier GPU de consumo con al menos 2 GB de VRAM es suficiente dado el tamano del modelo base (62 M); no se dispone de datos especificos para A100, H100 o RTX 4090.
-- Cabe en GPU de consumo: si, con margen amplio.
-- Opciones de despliegue: script `generate.py` del repositorio del modelo base, nodo LoRA de Pixel Art Nodes en ComfyUI. No se documentan soportes para vLLM, llama.cpp, Ollama ni TGI (son herramientas orientadas a modelos de lenguaje, no aplicables aqui).
-- Latencia y throughput: no disponibles.
+- VRAM estimada para inferencia: 1,0-1,4 GB de GPU con el codificador de texto Prism 60M; el codificador por defecto esta restringido (gated) y aumenta los requisitos.
+- GPU recomendadas: cualquier GPU consumer con al menos 2 GB de VRAM; el modelo base de 62M no requiere datacenter.
+- Cabe en consumer GPU: si, en tarjetas de gama baja y media (por ejemplo, GTX 1650, RTX 3050, RTX 4060) gracias al reducido tamano del modelo base.
+- Opciones de despliegue: script `generate.py` del repositorio de Solstice 62M con `--lora` y `--lora-strength`; nodo LoRA de Pixel Art Nodes en ComfyUI; el formato safetensors es el mismo que usan los LoRAs de la release.
+- Latencia y throughput estimados: no disponibles en la informacion proporcionada.
 
 ## Comparativa con modelos similares
 
-| Modelo | Tipo | Parametros | Contexto | Licencia | Notas |
+| Modelo | Parametros | Contexto | Rendimiento | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| Solstice Neon Sign LoRA (este) | LoRA de estilo sobre Solstice 62M | 2,5 M (adaptador) | No disponible | Apache 2.0 | Estilo neon con tubos luminosos y fondo transparente |
-| Solstice Rarity LoRA | LoRA de estilo sobre Solstice 62M | No disponible | No disponible | No disponible | Mantiene el sujeto coloreado y sombreado y anade un anillo de brillo; efecto distinto al de Neon Sign |
-| Solstice 62M (modelo base) | Text-to-image pixel art | 62 M | No disponible | No disponible | Sin la etiqueta `neon sign` solo anade pequenos acentos neon en algunos sujetos |
+| Solstice Neon Sign LoRA (este) | 2,5M (adaptador) sobre 62M | no aplica | sin benchmarks publicados | Apache 2.0 | Hugging Face, ComfyUI |
+| Solstice Rarity LoRA | no disponible | no aplica | sin benchmarks publicados | no disponible | Hugging Face |
+| Solstice 62M (base) | 62M | no aplica | sin benchmarks publicados | no disponible | Hugging Face |
+| Solstice Prism 60M (text encoder) | 60M | no disponible | no disponible | no disponible | Hugging Face |
 
-No se dispone de informacion sobre otros adaptadores o modelos comparables de la misma categoria en la documentacion proporcionada.
+Nota: la diferencia clave frente a Rarity es que Rarity mantiene el sujeto coloreado y sombreado y anade un anillo de brillo, mientras que Neon Sign sustituye el relleno del sujeto por uno oscuro y dibuja el propio sujeto como tubos.
 
 ## Limitaciones y advertencias
 
-- Los sujetos grises y blancos (caballero, silla, calavera) quedan con rellenos gris palido y tubos blancos en lugar de relleno oscuro; el caballero resulta dificil de leer.
-- Los sujetos marrones (bota, silla) producen tubos blanco calido o naranja, lo que puede alejarse del efecto neon esperado.
-- Las figuras humanas o humanoides (arquero, mago) pierden los rostros y quedan como siluetas de contorno.
-- El adaptador solo es compatible con los pesos d62-1211 del modelo base; no funciona con otras versiones.
-- En los modelos Turbo del modelo base el efecto puede ser mas fuerte de lo esperado y requiere reducir la fuerza del LoRA.
-- El text encoder por defecto esta restringido; para evitar la descarga con autorizacion hay que usar el encoder alternativo Prism 60M.
-- Los prompts estan en ingles; no hay soporte multilingue documentado.
-- Riesgo de alucinacion y sesgos: no hay informacion especifica sobre sesgos del modelo base ni del adaptador en la documentacion disponible.
-- La licencia Apache 2.0 permite uso comercial del adaptador, pero conviene verificar la licencia del modelo base y del text encoder asociados.
+- Sujetos grises y blancos (caballero, silla, calavera) quedan con rellenos gris palido y tubos blancos en lugar de relleno oscuro; el caballero resulta dificil de leer.
+- Sujetos marrones (bota, silla) producen tubos blanco calido o naranja.
+- Las figuras se convierten en siluetas de contorno: arquero y mago conservan sus colores como tubos, pero pierden los rostros.
+- El LoRA esta ajustado exclusivamente a los pesos d62-1211 del modelo base; no es portable a otras releases.
+- En los modelos Turbo el efecto puede ser mas fuerte de lo deseado y requiere reducir la fuerza.
+- La etiqueta de activacion "neon sign" no produce el efecto por si sola en el modelo base sin el LoRA: solo anade pequenos acentos de neon en algunos sujetos.
+- El fondo transparente se mantiene, pero no se genera panel de soporte; en fondos claros el halo es muy fino y puede perder contraste.
+- Licencia Apache 2.0: uso comercial permitido con las obligaciones de atribucion y aviso de licencia.
+- El codificador de texto por defecto esta restringido (gated), lo que puede complicar la reproduccion de pipelines sin usar Prism 60M.
+- No hay datos publicados de sesgos ni de evaluacion cuantitativa de calidad; la valoracion se basa en las notas cualitativas de la model card sobre seeds 42 y 43.
+- Los prompts de ejemplo estan en ingles; no hay informacion sobre el comportamiento con otros idiomas.
 
 ## Enlaces
 
-- Repositorio del LoRA en Hugging Face: https://huggingface.co/ThalisAI/solstice-neon-sign-lora
+- Modelo en Hugging Face: https://huggingface.co/ThalisAI/solstice-neon-sign-lora
 - Modelo base Solstice 62M: https://huggingface.co/ThalisAI/solstice-62m-pixel-art
-- LoRA Rarity (estilo relacionado): https://huggingface.co/ThalisAI/solstice-rarity-lora
-- Text encoder alternativo Solstice Prism 60M: https://huggingface.co/ThalisAI/solstice-prism-60m-t5gemma2b
-- Nodos de ComfyUI para pixel art: https://github.com/thalismind/comfyui-pixel-art-nodes
+- Solstice Rarity LoRA: https://huggingface.co/ThalisAI/solstice-rarity-lora
+- Solstice Prism 60M (codificador de texto): https://huggingface.co/ThalisAI/solstice-prism-60m-t5gemma2b
+- LoRA Atlas: https://thalismind.github.io/solstice-lora-atlas/#lora=neon-sign
+- Embedding Atlas: https://thalismind.github.io/solstice-embedding-atlas/
+- Repositorio de nodos ComfyUI: https://github.com/thalismind/comfyui-pixel-art-nodes
 - Perfil del autor en GitHub: https://github.com/thalismind
-- Listado de todos los LoRA para Solstice 62M: https://huggingface.co/models?other=base_model:adapter:ThalisAI/solstice-62m-pixel-art
+- Todos los LoRAs para Solstice 62M: https://huggingface.co/models?other=base_model:adapter:ThalisAI/solstice-62m-pixel-art

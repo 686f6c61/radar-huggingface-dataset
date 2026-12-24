@@ -2,112 +2,114 @@
 
 ## Resumen
 
-OpenCareQ (`v6.4.0`) es un artefacto de investigación publicado por Arun Nadarasa (Mid and South Essex NHS Foundation Trust, INALYN CIC, ISPPA y Association for Clinical Quantum) bajo el identificador `socialprescribing/opencareq-quantum-card-pp` en Hugging Face. No se trata de un modelo de lenguaje en el sentido convencional: el repositorio empaqueta una "quantum card" jerárquica que sintetiza tres estándares de documentación (la Quantum Model Card de Everitt y Ji, la Model Card++ de NVIDIA con taxonomía CycloneDX y el marco CSC-QT de Curistica) para describir un compilador clínico cuántico de sala limpia orientado a rutas de atención vecinal del NHS.
+OpenCareQ (`v6.6.0`) es un sistema de compilación cuántica clínica de "sala limpia" orientado a enrutar vías de atención vecinal del NHS (National Health Service británico) sobre bases clásicas exactas y cuatro backends cuánticos verificados. Lo desarrolla Arun Nadarasa (Mid and South Essex NHS Foundation Trust, INALYN CIC, ISPPA y Association for Clinical Quantum), con despliegue previsto en Reino Unido (42 ICB estatutarios de NHS England) y EMEA en cómputo `eu-west` sin datos identificativos de paciente (Zero-PID).
 
-El artefacto declara explícitamente su estado operativo como "solo para investigación, simulación en modo sombra y diseño de ensayos pre-registrados", y advierte que no es un dispositivo médico certificado (Non-SaMD). Su ámbito geográfico es el Reino Unido, cubriendo las 42 ICB estatutarias de NHS England, con despliegue de cómputo Zero-PID en `eu-west`. La licencia principal es CC BY-NC-SA 4.0 para documentación y tarjetas, con componentes adicionales bajo PolyForm-Noncommercial-1.0.0, CC BY 4.0, CC0-1.0 y UK OGL v3.0.
+No es un modelo de lenguaje ni una red neuronal: es un paquete de artefactos (tarjetas de modelo cuántico, binarios HUGR compilados con Guppy 1.0, kernels CUDA-Q, taxonomía CycloneDX 1.6 de QBOM y documentación de conformidad) que sintetiza tres estándares: la Quantum Model Card de Everitt y Ji (`arXiv:2412.13151`), el esquema NVIDIA Model Card++ con CycloneDX `v1.0.0` y el marco CSC-QT de Oskrochi y Grimes (2026) enlazado a las normas estatutarias NHS DCB0129 y DCB0160.
 
-El interés actual del artefacto reside en su propuesta de formato: combina subcards de sesgo, explicabilidad, privacidad y seguridad con un QBOM CycloneDX 1.6 y vinculación estatutaria a las normas NHS DCB0129/DCB0160. Los datos declarados incluyen 925 verificaciones de paridad sin ajuste sobre 200 estructuras PDB, 42 trayectorias 4D, 73 recibos ML-DSA-65 de NIST y un ahorro estimado de +155 120 millones de libras anuales en modo sombra sobre las 42 ICB. No se ha publicado información sobre arquitectura de red neuronal, parámetros, contexto ni pesos en el material disponible.
+Es relevante porque propone una metodología de documentación y verificación reproducible para sistemas cuánticos de uso clínico, con afirmaciones verificables (paridad determinista, reducción de inversiones de ranking mediante post-selección de síndrome GF(2), diagramas de fallos FMEA) y una declaración explícita de estado: solo para investigación, simulación en modo sombra y diseño de ensayos pre-registrados, no como producto sanitario certificado (Non-SaMD).
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | No disponible como modelo neuronal; artefacto de documentación cuántica (quantum card jerárquica con entidades ENT-01 a ENT-04) |
-| Parametros totales | No disponible |
-| Parametros activos | No aplica (no es MoE) |
-| Longitud de contexto | No disponible |
-| Tipos de cuantizacion | No disponible |
-| Idiomas soportados | Inglés (`en`) |
-| Licencia | CC BY-NC-SA 4.0 (documentación y tarjetas); componentes bajo PolyForm-Noncommercial-1.0.0, CC BY 4.0, CC0-1.0 y UK OGL v3.0 |
-| Formato de pesos | No disponible (no se publican pesos; el artefacto incluye binarios HUGR de 4 536 B y 5 579 B para circuitos de 6q y 8q) |
+| Arquitectura | Sistema compuesto: modelos cuánticos de puertas dinámicas (Quantum Comb de Chiribella-Pollock con post-selección de síndrome GF(2)) compilados a HUGR mediante Guppy 1.0, más simulación clásica con CUDA-Q 0.17.0 sobre estado vectorial FP64 (`target='qpp-cpu'`) |
+| Parametros totales | no disponible (no es un modelo de parametros neuronales; los artefactos cuantitativos son 6 q y 8 q en ENT-01 y simulacion de 26 q y 75 q en ENT-02) |
+| Parametros activos | no disponible |
+| Longitud de contexto | no disponible |
+| Tipos de cuantizacion | no disponible |
+| Idiomas soportados | en |
+| Licencia | CC BY-NC-SA 4.0 (documentacion, tarjetas y figuras); PolyForm-Noncommercial-1.0.0 (software y configuraciones originales); CC BY 4.0 (indicadores CSC-QT); CC0-1.0 (esquema NVIDIA Model Card++ y PDB de RCSB); UK OGL v3.0 (datos PCN) |
+| Formato de pesos | no disponible (artefactos en HUGR, 4.536 B para 6 q y 5.579 B para 8 q; recibos ML-DSA-65 NIST FIPS 204) |
 
 ## Arquitectura y entrenamiento
 
-El artefacto no describe una red neuronal entrenada. Su estructura interna es una "quantum card" jerárquica que documenta cuatro entidades hijo (`ENT-01` a `ENT-04`). `ENT-01` describe un circuito cuántico dinámico basado en compuertas (quantum comb no markoviano) compilado mediante Quantinuum Guppy 1.0 a binarios portables HUGR, con post-selección de paridad GF(2) sobre ancillas y ramificación condicional a mitad de circuito para farmacogenómica hepática. `ENT-02` describe un simulador serverless NVIDIA CUDA-Q 0.17.0 desplegado en Modal `eu-west` sobre 24 vCPU x86_64 con OpenMP y soporte opcional de GPU L4, ejecutando combs de Stinespring de 26 qubits y HUBOs cúbicos NHS de 75 qubits.
+OpenCareQ no se entrena con datasets convencionales; el entrenamiento del sistema corresponde a la verificacion contra 200 estructuras experimentales RCSB PDB y 42 trayectorias 4D de 16 fotogramas a 310,15 K, con paridad sin ajuste de 925/925 (100%) y 42 por debajo del angstrom. La componente cuantica principal (`ENT-01`) es un circuito de puertas dinamico con ramificacion condicional mid-circuit (`measure(q_pgx).read()`, `project_z`, `reset`) y ancilla de paridad GF(2) para post-seleccion (ASPS). Se compila con Guppy 1.0 a binarios HUGR portables de 6 y 8 qubits logicos/fisicos dirigidos a iones atrapados de tipo `171Yb+` o `137Ba+` con conectividad total (`Helios-1E-lite` / `H2`).
 
-El "entrenamiento" declarado no es un entrenamiento de pesos, sino un proceso de verificación y falsación: 925 de 925 comprobaciones de paridad sin ajuste (`100 %`) sobre 200 estructuras RCSB PDB y 42 trayectorias 4D a 310,15 K; convergencia cruzada entre seis plataformas (`SC-OO-TR-SqTTN`, `pyblock2 SU(2) DMRG(M=512)`, kernel `U1-CC-QE4`, `NL-HDQI-FB-DCQO` de 52 qubits, `Haiqu 1.8.2` con Chromobius y Helios-1E-lite con Iceberg, y doble Heron en `ibm_kingston` e `ibm_fez`). Se declaran además 408 casos G1–G204 con 5 712 evaluaciones deterministas y cero daños, y 73 recibos criptográficos ML-DSA-65. La validación farmacocinética fundacional reporta un GMFE de 1,2423 y un GMFE de CKM+PGx de 1,0701, ambos con el 100 % dentro de un factor de 2.
+La componente de simulacion (`ENT-02`) es un contenedor serverless de Modal en `eu-west` con 24 vCPU x86_64 OpenMP (con opcion `--gpu L4`), que ejecuta combs de Stinespring de 26 qubits y HUBOs cubicos NHS de 75 qubits usando CUDA-Q 0.17.0 (`cuda-quantum-cu12`). El sistema incluye ademas comparativas clasicas de referencia: alternativa clasica de 9 estados RK4 hepatocito PBPK (`GMFE = 1.2423`) y MPO de tensor de proceso canonico a la derecha (`chi = 16`, `TVD = 2,7e-5` con kappa=0, superando el umbral `TVD > 0,01` con `kappa_crit = 0,30`). Se documentan 73 recibos de firma ML-DSA-65 y 42 ICB resueltos sobre Modal `eu-west`; no se mencionan fases de RLHF ni DPO.
 
 ## Capacidades
 
-- Compilación de rutas de atención clínica (`CarePathway`) combinando suelos clásicos exactos con cuatro backends cuánticos verificados.
-- Simulación de circuitos cuánticos de compuertas mediante CUDA-Q (`target='qpp-cpu'`, statevector FP64) y ejecución de HUBOs cúbicos NHS de 75 qubits.
-- Compilación de combs cuánticos dinámicos a binarios HUGR portables con ramificación condicional a mitad de circuito y post-selección de paridad GF(2).
-- Modelado farmacocinético de hepatocitos mediante ODE PBPK RK4 de 9 estados y MPO de tensor de proceso canónico derecho (`chi = 16`, TVD = 2,7e-5 a kappa = 0).
-- Generación de recibos criptográficos ML-DSA-65 (NIST FIPS 204) para trazabilidad de verificaciones.
-- Documentación estructurada conforme a DCB0129/DCB0160 con indicadores CSC-QT (siete indicadores `H-OCQ-01..07` abiertos, sin puntuación numérica CSC-QT calculada).
-- Emisión de QBOM CycloneDX 1.6 y subcards de sesgo, explicabilidad, privacidad y seguridad.
-- No se declaran capacidades de generación de texto, razonamiento general, código, matemáticas, visión, tool calling ni agentes.
+- Compilacion cuantica dinamica mid-circuit con ramificacion condicional basada en mediciones intermedias.
+- Post-seleccion de sindrome GF(2) para reducir inversiones de ranking (`-44,57%`, con supervivencia de paridad del `96,82%` a `p2 = 2,5e-3`).
+- Simulacion de combs de Stinespring de hasta 26 qubits y HUBOs cubicos de 75 qubits en contenedor serverless.
+- Emision de recibos criptograficos firmados con ML-DSA-65 (NIST FIPS 204).
+- Documentacion conforme a tres estandares de tarjeta de modelo cuantico y QBOM CycloneDX 1.6.
+- Enrutado de vias de atencion vecinal del NHS sobre 42 ICB con pila NICE PMG36 en modo sombra.
+- Analisis farmacogenetico simulado (CYP2C19, valore de informacion `evaluate_nice_dg59_cyp2c19_voi`) y combinacion CKM+PGx.
+- Diseno de ensayos escalonados (stepped-wedge) mediante analisis EVSI (`OPENCAREQ-SW-MSE`, 25 PCN, `ENBS = +£2,449M`).
+- FMEA de dos niveles para riesgos cuanticos (`FMEA-Q1 RPN=48`, `FMEA-Q2 RPN=54`).
+- No soporta tool calling ni es un modelo de lenguaje; no tiene capacidades de vision o audio.
 
 ## Casos de uso
 
-- Diseño de ensayos clínicos pre-registrados: el artefacto documenta un diseño stepped-wedge (`OPENCAREQ-SW-MSE`) con ENBS de +2,449 millones de libras sobre 25 PCN y resolución en las 42 ICB, utilizable como plantilla de justificación económica y estadística.
-- Evaluación económica sanitaria en modo sombra: el stack determinista NICE PMG36 NHS/PSS sobre las 42 ICB permite estimar impacto presupuestario (+155 120 millones de libras anuales declarados) sin exponer datos de pacientes (`phi_present = False`).
-- Auditoría de seguridad clínica de software sanitario: la vinculación a DCB0129/DCB0160 y los análisis FMEA de dos niveles (RPN 48 y 54, banda residual tolerable) sirven como modelo de expediente de gestión de riesgos.
-- Verificación de estructuras moleculares: las 200 estructuras PDB y 42 trayectorias 4D con paridad sub-Ångström (hasta 0,80 Å) pueden reproducirse como banco de pruebas de kernels cuánticos y clásicos.
-- Simulación cuántica serverless en la nube: el despliegue Modal `eu-west` con CUDA-Q permite ejecutar combs de Stinespring de 26 qubits y HUBOs de 75 qubits sin infraestructura propia.
-- Trazabilidad y cadena de custodia documental: los 73 recibos ML-DSA-65 y los prefijos sellados (por ejemplo `50a5e60176d71060`) permiten verificar la integridad de artefactos en auditorías regulatorias.
-- Formación y transferencia de formato: el artefacto puede usarse como referencia para redactar quantum cards que sinteticen Everitt y Ji, Model Card++ y CSC-QT en un único documento.
+- Simulacion en modo sombra de vias de atencion NHS: el sistema ejecuta en paralelo las rutas clínicas reales y las alternativas cuantizadas, permitiendo medir el efecto contrafactual sobre las 42 ICB sin intervenir en la atencion real ni exponer datos PII (entorno Zero-PID).
+- Diseno y valoracion de ensayos escalonados: el modulo EVSI (`OPENCAREQ-SW-MSE`) calcula el valor esperado de informacion para 25 PRIMARY CARE NETWORKS y decide el orden de despliegue, util para comites de investigacion que deben justificar priorizacion.
+- Documentacion regulatoria de sistemas cuanticos sanitarios: el paquete entrega tarjetas conformes a `arXiv:2412.13151`, NVIDIA Model Card++ y CSC-QT con enlace a DCB0129/DCB0160, reduciendo el trabajo manual de preparacion de expedientes para conformidad.
+- Evaluacion de farmacogenetica CYP2C19 en entorno experimental: el comb cuantico simula ramificacion condicional por alelo `*2/*3` y compara con un PBPK clasico RK4 (GMFE 1.2423), como protocolo de falsificacion antes de pasar a hardware cuantico real.
+- Investigacion en optimizacion HUBO de planificacion sanitaria: ENT-02 resuelve HUBOs cubicos de hasta 75 qubits sobre `qpp-cpu` o L4 GPU, util para estudiar formulaciones QUBO/HUBO de asignacion de recursos en un entorno reproducible.
+- Verificacion de restricciones de seguridad clínica: los FMEA con RPN bajo umbrales NHS (48 y 54 vs. bandas de tolerancia) permiten auditar riesgos del pipeline cuantico antes de incorporarlo a un protocolo de investigacion.
+- Benchmarking reproducible de compiladores cuanticos: los binarios HUGR de 4.536 y 5.579 bytes y las metricas de determinismo de compilacion sirven para comparar compiladores Guppy contra alternativas (Qiskit, Cirq, tket).
 
 ## Benchmarks y rendimiento
 
-| Métrica | Valor medido | Referencia clásica | Límite fundamental |
+| Metrica | OpenCareQ | Referencia clasica / limite | Comentario |
 |---|---|---|---|
-| Paridad sin ajuste (v6.4.0) | 925/925 (100 %) | No disponible | No disponible |
-| GMFE farmacocinético 4 cohortes | 1,2423 | No disponible | 100 % dentro de factor 2 |
-| GMFE CKM+PGx | 1,0701 | No disponible | 100 % dentro de factor 2 |
-| Reducción de inversión de ranking ASPS | −44,57 % (96,82 % supervivencia de paridad a p2 = 2,5e-3) | Circuito ruidoso sin síndrome GF(2) | Cero inversiones bajo umbral tolerante a fallos |
-| TVD del MPO de tensor de proceso | 2,7e-5 a kappa = 0 | — | Suelo CPTP exacto = 0,0000 |
-| Umbral de cruce TVD > 0,01 | kappa_crit = 0,30 | — | — |
-| INMB basal CKM+PGx (42 ICB) | +299,23 M £/año | — | — |
-| Diálisis evitada (10 años, KDIGO ESKD) | 18 741,7 pacientes-año | — | — |
-| PSA CEAC | 91,5 % | — | — |
-| ENBS ensayo stepped-wedge | +2,449 M £ (25 PCN, 42/42 ICB) | — | — |
+| Tamano de binario HUGR | 4.536 B (6 q PGx+CKM) / 5.579 B (8 q Depot Comb) | PT-MPO chi=16: TVD = 0,0171 (> 0,01 a kappa = 0,34) | Determinismo de compilacion verificado |
+| TVD con kappa = 0 (MPO) | 2,7e-5 | Limite CPTP = 0,0000 | Umbral `TVD > 0,01` se supera en `kappa_crit = 0,30` |
+| Reduccion de inversiones de ranking (ASPS) | -44,57% | Sin correccion de sindrome GF(2) | Supervivencia de paridad 96,82% a `p2 = 2,5e-3` |
+| Punto critico de ruido de paridad | `p2_crit = 0,02` | Umbral fault-tolerant | FMEA-Q2 RPN=54, banda residual NHS tolerable |
+| Paridad experimental | 925/925 (100%) | 200 estructuras RCSB PDB + 42 trayectorias 4D | 42 por debajo del angstrom |
+| GMFE farmacocinetica (4 cohortes) | 1,2423 | 100% dentro de factor 2 | Zero-fit |
+| GMFE CKM+PGx | 1,0701 | 100% dentro de factor 2 | Zero-fit |
+| Impacto economico 42 ICB | +£155,12 mil millones/ano | Pila NICE PMG36 en modo sombra | Modelo deterministico |
+| INMB CKM+PGx anual | +£299,23 M/ano | Umbral NICE £20.000/QALY | DCEA 10 anos KDIGO ESKD |
+| Anos-paciente de dialisis evitados | 18.741,7 | - | Con 91,5% de CEAC PSA |
+| EVSI stepped-wedge | ENBS = +£2,449 M (25 PCN) | 42/42 ICB resueltos en Modal `eu-west` | `OPENCAREQ-SW-MSE` |
 
-No se han publicado resultados de benchmarks de modelos de lenguaje (MMLU, HumanEval, GSM8K u otros) en la información disponible.
+No se han publicado resultados de benchmarks en la informacion disponible en el sentido convencional (MMLU, HumanEval, GSM8K) porque OpenCareQ no es un modelo de lenguaje. Los datos anteriores son las metricas verificables que el autor reporta en la tarjeta.
 
 ## Requisitos de hardware
 
-- No aplica VRAM para inferencia de un modelo neuronal: no se publican pesos ni parámetros.
-- `ENT-01` declara como objetivo físico un sistema de iones atrapados con 6 a 8 qubits lógicos/físicos (modelo de hiperfina `171Yb+` / `137Ba+`, backends `Helios-1E-lite` / `H2`), con acoplamiento all-to-all.
-- `ENT-02` declara ejecución serverless en Modal `eu-west` sobre 24 vCPU x86_64 con OpenMP, con soporte opcional de GPU NVIDIA L4 mediante `--gpu L4`.
-- El simulador CUDA-Q 0.17.0 (`cuda-quantum-cu12==0.17.0`) requiere CUDA 12 para el target GPU; el target `qpp-cpu` funciona en CPU con statevector FP64.
-- Cabe en GPU de consumo únicamente en la medida en que el backend L4 de Modal lo permita; no se especifican requisitos para RTX 4090, A100 o H100.
-- Opciones de despliegue documentadas: Modal (serverless), CUDA-Q, Quantinuum Guppy/HUGR, IBM Heron (`ibm_kingston`, `ibm_fez`), Haiqu 1.8.2 y Tierkreis 3.2.
-- Latencia y throughput: no disponibles.
+- ENT-01 (circuitos cuanticos de 6 y 8 qubits): requiere hardware de iones atrapados de conectividad total (`Helios-1E-lite`, `H2`, `171Yb+` o `137Ba+`) o simulacion exacta en CPU; no aplica VRAM de GPU para el circuito cuantico real.
+- ENT-01 simulacion clasica: puede ejecutarse en CPU de portatil para 6-8 qubits (estado vectorial de 8 y 256 amplitudes complejas); el MPO de `chi = 16` requiere memoria del orden de kilobytes.
+- ENT-02 simulador Modal: 24 vCPU x86_64 con OpenMP por defecto; modo alternativo `--gpu L4` (NVIDIA L4) para aceleracion de simulacion de 26 y 75 qubits. La memoria de 75 qubits en estado vectorial FP64 (2^75 amplitudes) no cabe en una sola maquina; el sistema se presenta como simulacion dividida/condensada.
+- GPU recomendadas para ENT-02 en modo GPU: NVIDIA L4 (expresamente mencionada); no se especifican A100, H100 ni RTX 4090 en la informacion disponible.
+- GPU de consumo (RTX 3090/4090): no aplica a los artefactos cuanticos; solo servirian como hardware generico para ejecutar los scripts de Modal.
+- Despliegue: Modal serverless (`eu-west`), paquetes Python (Guppy 1.0, `cuda-quantum-cu12==0.17.0`), recibos firmados ML-DSA-65. No se menciona soporte de vLLM, llama.cpp, Ollama ni TGI porque no es un modelo de lenguaje.
+- Latencia y throughput: no disponibles; la tarjeta solo reporta velocidades agregadas de simulacion en el entorno Modal sin cifras por inferencia individual.
 
 ## Comparativa con modelos similares
 
-| Artefacto | Tipo | Ámbito | Licencia | Disponibilidad |
-|---|---|---|---|---|
-| OpenCareQ v6.4.0 (`socialprescribing/opencareq-quantum-card-pp`) | Quantum card jerárquica + compilador clínico cuántico | NHS England, 42 ICB | CC BY-NC-SA 4.0 + componentes | Hugging Face, 0 descargas |
-| Quantum Model Card (Everitt y Ji, arXiv:2412.13151) | Estándar de documentación de modelos cuánticos | Genérico | No disponible | Paper |
-| NVIDIA Model Card++ | Estándar de documentación de modelos | Genérico | CC0-1.0 (esquema) | Público |
-| Curistica CSC-QT (Oskrochi y Grimes 2026) | Marco de indicadores de seguridad clínica | NHS (DCB0129/DCB0160) | CC BY 4.0 | Paper |
+No es un modelo de lenguaje, por lo que la comparacion natural es con otros sistemas de documentacion o compilacion cuantica clinica.
 
-No se dispone de modelos comparables de la misma categoría con parámetros, contexto y rendimiento medibles en la información proporcionada.
+| Sistema | Tipo | Ambito | Estandares | Licencia | Disponibilidad |
+|---|---|---|---|---|---|
+| OpenCareQ v6.6.0 | Compilador y tarjetas cuanticas | NHS 42 ICB, farmacogenetica, HUBO | Everitt-Ji + NVIDIA Model Card++ + CSC-QT | CC BY-NC-SA 4.0 / PolyForm Noncommercial 1.0.0 | Hugging Face (`socialprescribing/opencareq-quantum-card-pp`) |
+| Quantum Model Card (Everitt & Ji, arXiv:2412.13151) | Metodologia de tarjeta | Generico hardware cuantico | Secciones A-J, 18 palabras | no disponible en la informacion | Paper |
+| NVIDIA Model Card++ + CycloneDX 1.6 QBOM | Esquema de documentacion | Generico IA/quantum | Subcards Bias, Explainability, Privacy, Safety | CC0-1.0 (esquema) | Publico |
+| CSC-QT (Oskrochi & Grimes 2026) | Framework regulatorio cuantico clinico | Sanidad | NHS DCB0129/DCB0160 | CC BY 4.0 | Paper |
+
+Nota: OpenCareQ se distingue de estas alternativas porque las combina en un unico paquete operativo con artefactos ejecutables (binarios HUGR, kernels CUDA-Q, recibos firmados) en lugar de ser solo una plantilla o un marco metodologico.
 
 ## Limitaciones y advertencias
 
-- No es un dispositivo médico certificado (Non-SaMD); su uso está restringido a investigación, simulación en modo sombra y diseño de ensayos pre-registrados.
-- No se publican pesos, parámetros, contexto ni arquitectura de red neuronal; no puede evaluarse como modelo de lenguaje.
-- La licencia CC BY-NC-SA 4.0 y PolyForm-Noncommercial-1.0.0 prohíben el uso comercial de los componentes originales sin licencia adicional.
-- El artefacto declara `0` puntuación numérica CSC-QT calculada y siete indicadores `H-OCQ-01..07` abiertos, por lo que la evaluación de seguridad clínica está incompleta.
-- Las cifras económicas (+155 120 M £/año, +299,23 M £/año, +2,449 M £ ENBS) provienen de un stack determinista en modo sombra y no de resultados observados en producción.
-- El alcance geográfico y regulatorio se limita al Reino Unido (NHS England, 42 ICB); su aplicabilidad fuera de ese marco no está documentada.
-- El idioma declarado es únicamente inglés.
-- El repositorio registra 0 descargas y 0 likes, sin evidencia de validación independiente por terceros.
-- Riesgo de alucinación y sesgos: no evaluables al no tratarse de un modelo generativo; no se declaran subcards de sesgo con métricas cuantitativas.
-- Algunas referencias del material (por ejemplo `arXiv:2611.18440` y autores con año 2026) no son verificables de forma independiente con la información disponible.
+- Estado formal: marcado como "Non-SaMD", no es producto sanitario certificado y solo debe usarse para investigacion, simulacion en modo sombra y diseno de ensayos pre-registrados.
+- Afirmaciones extraordinarias sin replicacion independiente: +£155,12 mil millones/ano, 925/925 paridad, 42 ICB resueltos, recibos ML-DSA-65. Todas provienen del propio autor; no consta validacion por terceros.
+- Licencias no comerciales: PolyForm-Noncommercial-1.0.0 y CC BY-NC-SA 4.0 impiden uso comercial directo; el despliegue en una organizacion sanitaria con fines operativos requeriria autorizacion expresa.
+- Idiomas: solo ingles (`en`), sin garantias de comportamiento en castellano u otras lenguas.
+- Documentacion interna incoherente o pendiente: la propia tarjeta declara `H-OCQ-01..07 OPEN` y `0` puntuaciones numericas CSC-QT calculadas, lo que indica que parte del marco regulatorio cuantitativo esta todavia sin cerrar.
+- Riesgo de sobreajuste a hardware especifico: ENT-01 esta atado a conectividad total de iones atrapados (`171Yb+`, `137Ba+`); trasladarlo a superconductores con conectividad limitada puede degradar la post-seleccion de paridad y romper los supuestos de FMEA.
+- Limites fisicos documentados: la ventaja cae cuando el ruido supera `p2_crit = 0,02` o `kappa_crit = 0,30`, lo que restringe la utilidad practica a regimenes de bajo ruido.
+- No es un modelo generativo: no debe esperarse texto, codigo ni razonamiento general; cualquier uso como LLM fallaria.
+- Sesgos y datos: la tarjeta no documenta analisis de sesgos demograficos sobre los 42 ICB, pero al usar datos PCN britanicos existe riesgo de sesgo geografico y de representacion etnica en salud.
+- Caveat de produccion: la denominacion "Zero-PID Compute" se afirma pero no se acompana de auditoria externa independiente en la informacion disponible.
 
 ## Enlaces
 
 - Hugging Face: https://huggingface.co/socialprescribing/opencareq-quantum-card-pp
-- Dataset asociado: https://huggingface.co/datasets/socialprescribing/opencareq-nhs-42icb-atlas
-- Paper Quantum Model Card (Everitt y Ji): https://arxiv.org/abs/2412.13151
-- Paper referenciado arXiv:2611.18440: https://arxiv.org/abs/2611.18440
-- NVIDIA Model Card++: no disponible en la información proporcionada
-- CycloneDX Property Taxonomy v1.0.0: no disponible en la información proporcionada
-- Curistica CSC-QT (Oskrochi y Grimes 2026): no disponible en la información proporcionada
-- Quantinuum Guppy / HUGR: no disponible en la información proporcionada
-- NVIDIA CUDA-Q 0.17.0: no disponible en la información proporcionada
-- Modal: no disponible en la información proporcionada
+- Paper Quantum Model Card de Everitt y Ji: https://arxiv.org/abs/2412.13151
+- Paper referenciado adicional: https://arxiv.org/abs/2611.18440
+- Dataset: https://huggingface.co/datasets/socialprescribing/opencareq-nhs-42icb-atlas
+- Repositorio de Guppy/HUGR: no disponible en la informacion proporcionada
+- Documentacion de CUDA-Q: no disponible en la informacion proporcionada
+- Esquema NVIDIA Model Card++ y CycloneDX: no disponibles como URL directa en la informacion proporcionada

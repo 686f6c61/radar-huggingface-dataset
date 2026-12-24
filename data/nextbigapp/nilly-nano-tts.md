@@ -1,124 +1,108 @@
 # nextbigapp/Nilly-Nano-TTS
 
 ## Resumen
+Nilly Nano TTS es un sistema de síntesis de voz (text-to-speech) en turco desarrollado por NextBigApp, diseñado para ejecutarse íntegramente en el dispositivo sin conexión a red. El modelo cuenta con 996.823 parámetros (889.749 en el módulo lector y 107.074 en el vocoder) y un archivo de voz cuantizado en INT8 de 1.051.880 bytes (aproximadamente 1,05 MB), lo que lo sitúa entre los sistemas TTS más compactos disponibles para turco. El runtime está escrito en Rust y cubre desde la normalización de texto y la conversión a pronunciación hasta la generación de la onda, sin dependencias de Python, frameworks de ML ni GPU.
 
-Nilly Nano TTS es un modelo de síntesis de voz (text-to-speech) para turco desarrollado por NextBigApp, diseñado específicamente para ejecución local en dispositivos sin conexión a red ni servidor. Con 996.823 parámetros totales (889.749 en el lector y 107.074 en el vocoder), el modelo se distribuye como un fichero de voz cuantizado en INT8 de 1,05 MB y se ejecuta mediante un runtime nativo escrito en Rust, sin dependencias de Python, frameworks de machine learning ni GPU.
+La propuesta de valor es la inferencia totalmente local en dispositivos con recursos muy limitados (móviles, relojes inteligentes, ordenadores de placa única). El modelo genera una única voz neutra en turco a 24 kHz, mono, en PCM de 16 bits con signo o WAV, y no ofrece clonación de voz ni control de emociones. La información disponible no especifica la arquitectura interna del lector ni del vocoder más allá de su descomposición en dos módulos.
 
-La propuesta es deliberadamente minimalista: una única voz neutra en turco, sin clonación de voz ni controles de emoción, orientada a asistentes offline, kioscos locales y anuncios embebidos en dispositivos con recursos muy limitados (teléfonos, relojes, portátiles y placas de un solo board). El frontend en Rust se encarga de la normalización de texto (horas, cantidades, porcentajes), la conversión a pronunciación y la generación de entradas de timing, mientras que el lector predice características acústicas y el vocoder las convierte en muestras de audio a 24 kHz.
-
-Su relevancia radica en el extremo de eficiencia que alcanza: menos de un millón de parámetros y un fichero de voz de 1 MB, con mediciones en cinco dispositivos físicos que reportan 8 minutos y 17,8 segundos de habla sintetizada en 194 peticiones, con 2,37 segundos de tiempo de síntesis en iPhone y 13,95 segundos en reloj. Es un caso de estudio de TTS on-device en lugar de un modelo de propósito general.
+Su relevancia radica en cubrir un nicho poco atendido: TTS offline en turco con huella mínima. La model card reporta mediciones de error de palabra (WER) del 0,964 % con variantes aceptadas y del 5,01 % en modo estricto sobre 150 frases de call center, además de pruebas en cinco dispositivos físicos, aunque los autores advierten de que son mediciones de desarrollo y no de preferencia de oyente.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Lector de características acústicas + vocoder, runtime nativo en Rust (no Transformer) |
+| Arquitectura | No disponible (descomposición en lector de características acústicas y vocoder; runtime en Rust) |
 | Parametros totales | 996.823 (889.749 lector + 107.074 vocoder) |
 | Parametros activos | No aplica (no es MoE) |
-| Longitud de contexto | No disponible (modelo TTS, no de lenguaje) |
-| Tipos de cuantizacion | INT8 con escalas FP16 y pesos adicionales FP16; inferencia en FP32 tras la carga |
+| Longitud de contexto | No disponible (TTS por frases; no se especifica ventana de tokens) |
+| Tipos de cuantizacion | INT8 con escalas FP16 y pesos FP16 adicionales; inferencia en FP32 tras carga |
 | Idiomas soportados | Turco (tr) |
-| Licencia | nilly-nano-community-1.0 (etiquetada como "other") |
-| Formato de pesos | Binario propietario `nilly-nano-int8.bin` (1.051.880 bytes); no cargable con Transformers |
-| Frecuencia de salida | 24.000 Hz, mono, PCM con signo de 16 bits o WAV |
-| Voz | Una voz neutra, sin clonación ni control de emoción |
+| Licencia | nilly-nano-community-1.0 (categoría "other") |
+| Formato de pesos | Binario propietario (`nilly-nano-int8.bin`, 1.051.880 bytes); no cargable con Transformers |
 
 ## Arquitectura y entrenamiento
+El sistema se organiza en tres etapas encadenadas dentro de un runtime nativo en Rust: un frontend que expande formas escritas (horas, cantidades, porcentajes) y convierte el texto en entradas de pronunciación y temporización; un lector que predice características acústicas (889.749 parámetros); y un vocoder que convierte esas características en muestras de onda (107.074 parámetros). El archivo de voz almacena pesos cuantizados en INT8 con escalas FP16 y pesos FP16 adicionales, y se carga en FP32 para la inferencia.
 
-Nilly Nano no es un modelo Transformer de lenguaje sino un pipeline TTS en dos etapas ejecutado en Rust. El frontend expande formas escritas como horas y cantidades, convierte el texto en entradas de pronunciación y timing, el lector predice características acústicas y el vocoder las transforma en muestras de onda. El ejecutable contiene las reglas de lectura y requiere memoria adicional en tiempo de ejecución; el fichero de voz de 1,05 MB cubre únicamente los pesos del modelo.
-
-La model card no detalla el número de tokens de entrenamiento, la composición del dataset ni si se emplearon técnicas de RLHF o DPO. Sí indica que los 150 prompts de evaluación del centro de llamadas "ayudaron a dar forma al lector", lo que sugiere que esos datos participaron en el desarrollo, y que las puntuaciones deben tratarse como mediciones de desarrollo. No se documenta ninguna innovación técnica más allá del propio diseño de runtime nativo sin framework.
+No se dispone de información en la model card sobre el número de tokens de entrenamiento, la composición del dataset, ni si se emplearon técnicas de RLHF o DPO. Los autores indican que las 150 frases de call center usadas en la evaluación "ayudaron a dar forma al lector", lo que sugiere que ese conjunto influyó en el desarrollo, aunque no se detalla el procedimiento. La salida es audio de 24.000 Hz, mono, PCM de 16 bits con signo o WAV.
 
 ## Capacidades
-
-- Síntesis de voz en turco a partir de texto impreso, con una voz neutra única.
-- Normalización de texto en turco: horas con sufijos turcos ("14:30'da"), porcentajes ("%25") y cantidades.
-- Expansión de formas escritas a pronunciación y timing antes de la síntesis.
-- Ejecución completamente offline y on-device, sin red, sin servidor, sin Python ni GPU.
-- Runtime nativo en Rust con CLI y servidor HTTP local para streaming.
-- Salida en WAV o PCM de 16 bits a 24 kHz mono.
-- No soporta clonación de voz, control de emoción, ni múltiples estilos o voces.
-- No es un modelo de lenguaje: no hay razonamiento, generación de texto, código, matemáticas, visión, tool calling ni agentes.
+- Síntesis de voz en turco con una única voz neutra y velocidad por defecto.
+- Normalización de texto en Rust: expansión de horas (por ejemplo, "14:30'da"), cantidades y porcentajes ("%25 indirim") con sufijos turcos.
+- Generación de audio a 24.000 Hz, mono, en PCM de 16 bits con signo o WAV.
+- Ejecución completamente offline y en el dispositivo, sin red, servidor, Python, framework de ML ni GPU.
+- Servidor HTTP local para streaming de audio y CLI en Rust.
+- No dispone de clonación de voz, control de emociones, tool calling ni capacidades de visión o audio de entrada.
+- No se describe soporte de agentes ni razonamiento multi-paso (no es un modelo de lenguaje conversacional).
 
 ## Casos de uso
-
-- Asistentes offline en dispositivos móviles: el modelo cabe en un fichero de 1,05 MB y se ejecuta en iPhone con 2,37 segundos de síntesis para 29 prompts, lo que permite respuestas habladas locales sin conexión.
-- Kioscos locales de información: anuncios de horarios, precios y descuentos en turco, aprovechando la normalización de horas y porcentajes integrada en el frontend Rust.
-- Anuncios embebidos en relojes y dispositivos vestibles: con 13,95 segundos de síntesis para el mismo conjunto de 29 prompts, es viable para mensajes cortos y predecibles.
-- Automatización de atención telefónica con prompts controlados: en la evaluación con filtro telefónico de 300–3400 Hz y G.711 A-law, 420 de 500 prompts críticos pasaron con todos los detalles anotados correctos, incluyendo 207 de 233 importes y 144 de 156 fechas.
-- Sistemas de accesibilidad en placas de un solo board: el runtime Rust no requiere framework de ML ni GPU, lo que simplifica el despliegue en hardware restringido.
-- Servidor HTTP local para prototipos: la model card documenta un servidor HTTP para streaming desde localhost, útil para integrar la síntesis en aplicaciones locales de escritorio.
-- Lectura de importes y fechas en aplicaciones de comercio: los porcentajes y cantidades son los casos con mejor tasa de acierto en la evaluación telefónica, aunque los identificadores como IBAN no son fiables.
+- Asistentes offline en dispositivos móviles: el modelo se integra en una app nativa para leer avisos y respuestas sin conexión, aprovechando el archivo de voz de 1,05 MB y la ausencia de dependencias de Python o GPU.
+- Kioscos locales de información: en puntos de atención presencial sin red, el servidor HTTP local permite reproducir anuncios y respuestas a partir de prompts cortos y predecibles en turco.
+- Anuncios embebidos en relojes y wearables: las mediciones reportadas en cinco dispositivos físicos (8 minutos y 17,8 segundos de habla en 194 peticiones; 2,37 s de síntesis en iPhone y 13,95 s en reloj) indican viabilidad en hardware muy restringido, siempre que los textos sean breves.
+- Lectura de horas, fechas y porcentajes en contextos de call center: la evaluación sobre 150 frases de call center con WER del 0,964 % (variantes aceptadas) y 420 de 500 prompts aprobados tras filtro telefónico (300–3400 Hz, G.711 A-law) respalda su uso para mensajes con cantidades y fechas, no así para identificadores.
+- Automatización de avisos en placas como Raspberry Pi: aunque no hay mediciones para Raspberry Pi 5, el runtime en Rust sin GPU y el tamaño del archivo de voz lo hacen candidato para anuncios locales; conviene validar latencia en el hardware objetivo.
+- Sustitución de servicios TTS en la nube para privacidad: al ejecutarse sin red, el texto nunca sale del dispositivo, lo que encaja en entornos con requisitos de confidencialidad.
+- Prototipado de interfaces de voz en turco: la demo estática y el repositorio de GitHub permiten probar la voz sin infraestructura antes de integrarla.
 
 ## Benchmarks y rendimiento
+Evaluación de lectura sobre 150 frases de call center, transcritas con faster-whisper large-v3 en turco (FP32, beam size 5):
 
-Evaluación sobre 150 frases de centro de llamadas, transcritas con faster-whisper large-v3 en turco (FP32, beam size 5):
-
-| Regla de puntuacion | WER | CER | Cero errores de palabra |
+| Regla de puntuación | WER | CER | Sin errores de palabra |
 |---|---:|---:|---:|
 | Variantes aceptadas | 0,964 % | 0,216 % | 139 / 150 |
 | Estricta | 5,01 % | 2,37 % | 128 / 150 |
 
-Evaluación telefónica sobre los primeros 500 prompts críticos de TR-TTS-Bench, con filtro de 300–3400 Hz y codificación G.711 A-law:
+Evaluación telefónica sobre los primeros 500 prompts críticos de TR-TTS-Bench (filtro 300–3400 Hz y G.711 A-law):
 
-| Metrica | Resultado |
-|---|---:|
+| Métrica | Resultado |
+|---|---|
 | Prompts con todos los detalles correctos | 420 / 500 |
 | Importes correctos | 207 / 233 |
 | Fechas correctas | 144 / 156 |
-| Numeros de telefono correctos | 65 / 86 |
+| Números de teléfono correctos | 65 / 86 |
 | IBAN correctos | 4 / 25 |
-| Entradas con audio generado (conjunto de 5.000) | 3.832 (76,64 %) |
+| Entradas con audio generado (5.000 entradas) | 3.832 (76,64 %) |
 
-Pruebas en cinco dispositivos físicos con los mismos 29 prompts (194 peticiones, 8 minutos y 17,8 segundos de habla por dispositivo):
+Pruebas en cinco dispositivos físicos: 29 prompts, 194 peticiones y 8 minutos y 17,8 segundos de habla por dispositivo; 2,37 s de síntesis en iPhone y 13,95 s en reloj. No hay mediciones para iPad, Android ni Raspberry Pi 5.
 
-| Dispositivo | Tiempo de sintesis |
-|---|---:|
-| iPhone | 2,37 s |
-| Reloj | 13,95 s |
-
-La model card advierte de que los sistemas de comparación usan resultados archivados con voces y ajustes de inferencia distintos, que los errores de reconocimiento afectan a ambas tasas y que las cifras no miden preferencia de oyentes.
+Advertencias de los propios autores: son mediciones de desarrollo, los errores de reconocimiento afectan a WER y CER, los sistemas de comparación usan resultados archivados con voces y ajustes distintos, y las cifras no miden preferencia del oyente. No se han publicado resultados de MMLU, HumanEval, GSM8K ni benchmarks de razonamiento, por no ser aplicables a un sistema TTS.
 
 ## Requisitos de hardware
-
-- VRAM: no aplica; el modelo no requiere GPU y ejecuta inferencia en FP32 sobre CPU tras cargar los pesos INT8.
-- Almacenamiento: fichero de voz de 1,05 MB más el ejecutable Rust con las reglas de lectura.
-- GPU recomendadas: ninguna; el diseño es explícitamente CPU-only.
-- Compatibilidad con GPU de consumo: no aplica, no necesita GPU.
-- Dispositivos probados: cinco dispositivos físicos, incluyendo iPhone y reloj; la model card indica que no hay mediciones para iPad, Android ni Raspberry Pi 5.
-- Despliegue: runtime nativo Rust con CLI y servidor HTTP local; no es compatible con vLLM, llama.cpp, Ollama, TGI ni Transformers.
-- Latencia: 2,37 s de síntesis en iPhone y 13,95 s en reloj para 29 prompts (194 peticiones totales, 8 min 17,8 s de audio por dispositivo).
-- Cobertura: en el conjunto de 5.000 entradas, el modelo generó audio para 3.832 (76,64 %), cifra que mide cobertura y no precisión.
+- VRAM: no requiere GPU; la inferencia se ejecuta en CPU con el runtime en Rust en FP32 tras carga.
+- Almacenamiento: archivo de voz `nilly-nano-int8.bin` de 1.051.880 bytes (aproximadamente 1,05 MB); el ejecutable incluye las reglas de lectura y necesita memoria adicional en tiempo de ejecución (cantidad no especificada).
+- GPU recomendadas: no aplica; el sistema está pensado para CPU y dispositivos embebidos.
+- ¿Cabe en GPU de consumo? Sí, pero no es su objetivo ni aprovecha GPU; funciona por completo en CPU.
+- Opciones de despliegue: CLI nativa en Rust y servidor HTTP local con streaming; no hay soporte de vLLM, llama.cpp, Ollama ni TGI (el formato binario propio no es compatible con Transformers).
+- Latencia y throughput: en cinco dispositivos físicos, 194 peticiones generaron 8 minutos y 17,8 segundos de audio; 2,37 s de síntesis en iPhone y 13,95 s en reloj. No se reporta throughput ni latencia para Raspberry Pi 5, Android o iPad.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Licencia | Disponibilidad | Notas |
-|---|---|---|---|---|---|
-| Nilly Nano TTS | 996.823 | No aplica (TTS) | nilly-nano-community-1.0 | Hugging Face, runtime Rust propio | Turco, una voz, INT8, 1,05 MB, offline |
-| Alternativas comparables | No disponible | No disponible | No disponible | No disponible | La model card menciona sistemas de comparación con resultados archivados, pero no los identifica ni aporta sus especificaciones |
+| Modelo | Parametros | Idioma | Licencia | Formato | Notas |
+|---|---:|---|---|---|---|
+| Nilly Nano TTS | 996.823 | Turco | nilly-nano-community-1.0 | Binario propio + runtime Rust | Offline, CPU, INT8, voz única |
+| Comparativas de TR-TTS-Bench | No disponible | Turco | No disponible | No disponible | Usadas con resultados archivados y ajustes distintos; no hay tabla comparable en la información |
+| Alternativas TTS multilingües de tamaño similar | No disponible | No disponible | No disponible | No disponible | No hay datos proporcionados |
 
-No se dispone en la información proporcionada de modelos comparables de la misma categoría (TTS turco on-device de tamaño similar) con parámetros, contexto, rendimiento y licencia verificables.
+La model card menciona sistemas de comparación con resultados archivados de TR-TTS-Bench, pero no ofrece datos concretos ni comparaciones numéricas con modelos de la misma categoría. No hay disponible una comparativa cuantitativa fiable con alternativas.
 
 ## Limitaciones y advertencias
-
-- Una única voz neutra: no hay clonación de voz ni controles de emoción o estilo.
-- Cobertura limitada de idioma: solo turco; no se documenta soporte de acentos, grupos de edad ni dialectos.
-- Riesgo en identificadores: solo 4 de 25 IBAN pasaron la evaluación telefónica; la model card recomienda un paso de verificación separado para identificadores.
-- Nombres, códigos y puntuación propios deben probarse antes del despliegue; las lecturas ambiguas deben escribirse de forma explícita.
-- Cobertura incompleta: en el conjunto de 5.000 entradas solo se generó audio para el 76,64 %; las peticiones rechazadas deben gestionarse de forma explícita.
-- Las métricas son mediciones de desarrollo y los 150 prompts de evaluación ayudaron a conformar el lector; los errores de faster-whisper afectan a WER y CER.
-- Las mediciones móviles provienen de una app de prueba nativa y no implican una app o SDK instalable.
-- Sin mediciones en iPad, Android ni Raspberry Pi 5.
-- Licencia "nilly-nano-community-1.0" etiquetada como "other": las restricciones de uso comercial deben consultarse en el enlace de licencia antes de producción.
-- Formato de pesos propietario: no es cargable con Transformers ni con runtimes TTS estándar.
-- No es un modelo de lenguaje: no ofrece razonamiento, tool calling, agentes ni capacidades multilingües.
+- Una única voz neutra sin clonación ni control de emociones; la model card no establece cobertura de acentos, edades o dialectos.
+- Riesgo alto con identificadores: solo 4 de 25 IBAN correctos y 65 de 86 números de teléfono en la prueba telefónica; los autores recomiendan verificación separada para identificadores.
+- Cobertura del 76,64 % en el conjunto de 5.000 entradas (se generó audio para 3.832); las entradas rechazadas no tienen salida y deben gestionarse explícitamente.
+- Debe usarse con prompts turcos cortos y predecibles; conviene escribir de forma explícita lecturas ambiguas y probar nombres propios, códigos y puntuación antes del despliegue.
+- Las métricas de WER y CER se obtuvieron con faster-whisper large-v3 y son mediciones de desarrollo influidas por errores de reconocimiento; no miden preferencia del oyente.
+- Licencia "nilly-nano-community-1.0" bajo categoría "other": las condiciones de uso comercial deben consultarse en el archivo LICENSE enlazado, no se detallan en la model card.
+- El formato de pesos es binario propietario y no es cargable con Transformers; requiere el runtime Nilly Nano.
+- Las mediciones móviles provienen de una app de pruebas nativa y no implican la existencia de una app instalable o SDK.
+- No hay mediciones en iPad, Android ni Raspberry Pi 5; el tamaño de memoria en tiempo de ejecución del ejecutable no está cuantificado.
+- Riesgo de alucinación o lecturas incorrectas en textos no previstos; el sistema no tiene mecanismo de razonamiento ni de verificación.
 
 ## Enlaces
-
 - Hugging Face: https://huggingface.co/nextbigapp/Nilly-Nano-TTS
 - Licencia: https://huggingface.co/nextbigapp/Nilly-Nano-TTS/blob/main/LICENSE
-- GitHub: https://github.com/nextbig-app/nilly-nano-tts
-- Web del autor: https://nextbig.app
-- README en turco: README.tr.md (referenciado en la model card)
-- Muestras de audio: samples/welcome.wav, samples/time.wav, samples/discount.wav
-- Graficas: charts/github-cover.png, charts/voice-prints.png, charts/reading-errors.png, charts/call-details.png
+- Repositorio GitHub: https://github.com/nextbig-app/nilly-nano-tts
+- Demo en vivo: https://nextbigapp-nilly-nano.static.hf.space/
+- Sitio del autor: https://nextbig.app
+- README en turco: https://huggingface.co/nextbigapp/Nilly-Nano-TTS/blob/main/README.tr.md
+- Muestras de audio: https://huggingface.co/nextbigapp/Nilly-Nano-TTS/resolve/main/samples/welcome.wav
+- Muestras de audio (hora): https://huggingface.co/nextbigapp/Nilly-Nano-TTS/resolve/main/samples/time.wav
+- Muestras de audio (descuento): https://huggingface.co/nextbigapp/Nilly-Nano-TTS/resolve/main/samples/discount.wav

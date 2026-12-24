@@ -2,50 +2,50 @@
 
 ## Resumen
 
-YOLOv8-Pose es un modelo de estimación de pose humana multi-persona de una sola etapa, derivado de Ultralytics YOLOv8-Pose y empaquetado por APLUX-Pandora en formato AIDEM para su ejecución sobre la NPU Hexagon de Qualcomm (QNN HTP) con cuantización `w8a8`. Detecta cajas delimitadoras y 17 puntos clave COCO por persona en imágenes de 640x640, lo que lo convierte en una alternativa de despliegue en dispositivos edge con aceleración NPU en lugar de GPU o CPU.
+YOLOv8-Pose de APLUX-Pandora es un paquete de modelos de estimacion de pose multi-persona de una sola etapa, con 17 keypoints COCO, precompilados y empaquetados en formato AIDEM para ejecutarse en la NPU Hexagon de Qualcomm mediante QNN HTP en precision `w8a8`. Deriva de los pesos de Ultralytics YOLOv8-Pose y se distribuye con la misma licencia AGPL-3.0.
 
-El paquete incluye cinco variantes de escala (`yolov8n_pose`, `yolov8s_pose`, `yolov8m_pose`, `yolov8l_pose`, `yolov8x_pose`) y binarios precompilados para cuatro plataformas Qualcomm: QCS8550, QCS9075, QCS8625 y QCS8275. Se carga mediante el SDK `pandora_yolov8_pose` y requiere Aidlux LMS en el dispositivo, sin instalación separada de QNN.
+El modelo resuelve la deteccion simultanea de personas y la localizacion de sus puntos clave corporales en imagenes de 640x640, ofreciendo variantes de distinto tamano (`yolov8n_pose`, `yolov8s_pose`, `yolov8m_pose`, `yolov8l_pose` y `yolov8x_pose`) y compilaciones especificas para los SoC QCS8550, QCS9075, QCS8625, QCS8275 y QCS6490. Su relevancia radica en que elimina la necesidad de instalar QNN por separado: basta con el Aidlux LMS del dispositivo y el SDK del repositorio de demostracion.
 
-Su relevancia radica en que elimina la conversión manual de pesos a QNN y ofrece un pipeline listo para producción en hardware Qualcomm concreto, algo poco habitual en el ecosistema open source de visión por computador. El repositorio ocupa 0,5 GB y la licencia es AGPL-3.0, heredada de Ultralytics.
+El repositorio ocupa 0,6 GB y no registra descargas ni likes en el momento de la consulta. No es un modelo de lenguaje: no dispone de contexto, parametros de texto ni capacidades generativas, por lo que las filas correspondientes de la ficha se marcan como no disponibles.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | YOLOv8-Pose (detector one-stage con cabeza de keypoints, 17 puntos COCO) |
-| Parametros totales | no disponible (varía según variante n/s/m/l/x; no se publican cifras) |
+| Arquitectura | YOLOv8-Pose (detector de una etapa con cabeza de keypoints, derivado de Ultralytics) |
+| Parametros totales | no disponible (variantes n/s/m/l/x de YOLOv8-Pose) |
 | Parametros activos | no aplica (no es MoE) |
-| Longitud de contexto | no aplica (modelo de visión; entrada de imagen 640x640) |
-| Tipos de cuantizacion | w8a8 (pesos y activaciones de 8 bits) para QNN HTP |
-| Idiomas soportados | no disponible (no es un modelo de lenguaje) |
+| Longitud de contexto | no aplica (modelo de vision, entrada de imagen 640x640) |
+| Tipos de cuantizacion | w8a8 (entero de 8 bits en pesos y activaciones) |
+| Idiomas soportados | no aplica (modelo de vision) |
 | Licencia | AGPL-3.0 (o licencia enterprise de Ultralytics) |
-| Formato de pesos | AIDEM (empaquetado propio con `model.json` y carpetas por dispositivo/precisión) |
+| Formato de pesos | AIDEM (model.json mas carpeta de dispositivo y precision), empaquetado para QNN HTP |
 
 ## Arquitectura y entrenamiento
 
-El modelo sigue la arquitectura YOLOv8-Pose de Ultralytics: un backbone y neck tipo CSP/C2f con una cabeza que predice simultáneamente cajas delimitadoras, puntuaciones de confianza y 17 keypoints por persona en una única pasada. La resolución de entrada es 640x640 y el formato de salida incluye `det_score`, `box`, `keypoints` y `scores` por detección, según la API de Python del SDK.
+Se trata de un detector de una sola etapa basado en la familia YOLOv8 de Ultralytics, con una cabeza especifica de estimacion de pose que predice 17 keypoints COCO por persona junto con la caja delimitadora y la puntuacion de deteccion. Las variantes cubren los cinco escalones habituales de la familia (n, s, m, l, x) y todas operan sobre entradas de 640x640.
 
-APLUX-Pandora no entrena el modelo desde cero: convierte los pesos de Ultralytics YOLOv8-Pose a formato AIDEM y los compila para QNN HTP con cuantización `w8a8`. No se proporcionan datos sobre el dataset de entrenamiento original, número de tokens (no aplica), composición del dataset ni si hubo ajuste fino posterior. La innovación técnica destacable es el empaquetado y la compilación específica para NPU Hexagon en cuatro SoC Qualcomm, con carga mediante `PoseEstimationModel.from_pretrained` y precisión seleccionable.
+Los pesos no se han entrenado desde cero en este repositorio: se convierten desde Ultralytics YOLOv8-Pose y se compilan para la NPU Hexagon de Qualcomm con QNN HTP en precision `w8a8`. No se proporcionan en la informacion disponible datos sobre el dataset de entrenamiento original, el numero de tokens o imagenes, ni sobre tecnicas de ajuste como RLHF o DPO, que no aplican a un modelo de vision de este tipo.
 
 ## Capacidades
 
-- Estimación de pose humana multi-persona con 17 keypoints COCO en imágenes de 640x640.
-- Detección de cajas delimitadoras junto con los keypoints en una sola inferencia.
-- Parámetros de inferencia configurables: `score_threshold` y `max_detections` (por ejemplo, 0.3 y 32 en el ejemplo de la model card).
-- Medición de latencia por inferencia (`inference_ms`).
-- Ejecución acelerada en NPU Hexagon mediante QNN HTP con cuantización `w8a8`.
-- Soporte de cuatro plataformas: QCS8550, QCS9075, QCS8625 y QCS8275.
-- No es un modelo de lenguaje: no soporta tool calling, agentes, razonamiento multi-paso ni capacidades multilingües.
+- Estimacion de pose multi-persona en una sola pasada, con 17 keypoints COCO por deteccion.
+- Deteccion de personas con caja delimitadora, puntuacion de deteccion y puntuaciones por keypoint.
+- Parametros de inferencia configurables: `score_threshold` y `max_detections` (por ejemplo, 0,3 y 32 en el ejemplo de la model card).
+- Medicion de latencia por inferencia mediante el atributo `inference_ms`.
+- Ejecucion acelerada en NPU Hexagon (QNN HTP) en los SoC QCS8550, QCS9075, QCS8625, QCS8275 y QCS6490.
+- Integracion mediante SDK de Python (`pandora_yolov8_pose.PoseEstimationModel`) y demo web incluida en el repositorio de demostracion.
+- No dispone de generacion de texto, razonamiento, codigo, tool calling, agentes ni capacidades multilingues.
 
 ## Casos de uso
 
-- Análisis de aforo y comportamiento en comercio minorista: el modelo detecta múltiples personas y sus keypoints en 640x640, permitiendo contar clientes y estimar posturas en tiempo real sobre un SoC Qualcomm integrado en cámaras o pasarelas edge.
-- Monitorización de ergonomía en puestos de trabajo: los 17 keypoints permiten calcular ángulos de hombros, codos y rodillas para alertar de posturas de riesgo, ejecutando la inferencia en la NPU del dispositivo sin enviar vídeo a la nube.
-- Seguridad industrial y detección de caídas: la combinación de caja y keypoints permite identificar personas en el suelo o posturas anómalas con umbral de confianza ajustable (`score_threshold`) y un máximo de detecciones por fotograma.
-- Rehabilitación y seguimiento físico en dispositivos portátiles: al ejecutarse en QCS8550/QCS9075 con cuantización `w8a8`, es adecuado para equipos de bajo consumo que registran ejercicios y comparan ángulos articulares entre sesiones.
-- Control de calidad en líneas de montaje: la detección de pose permite verificar que los operarios realizan gestos concretos o manipulan piezas en zonas definidas, con latencia medida por `inference_ms` para integrarse en bucles de control.
-- Robótica y sistemas de interacción humano-máquina: los keypoints sirven como entrada para gestos o seguimiento de operarios en robots móviles equipados con SoC Qualcomm, evitando dependencias de GPU dedicada.
-- Análisis deportivo en edge: extracción de poses de varios jugadores por fotograma para métricas de movimiento, con despliegue en cámaras inteligentes que ejecutan el modelo localmente.
+- Analisis de aforo y ocupacion en espacios publicos: el modelo detecta multiples personas y sus keypoints en una sola pasada, lo que permite contar individuos y estimar su postura en tiempo real sobre dispositivos con NPU Qualcomm.
+- Monitorizacion de seguridad laboral: la deteccion de keypoints permite comprobar posturas (por ejemplo, elevacion de brazos o inclinacion del torso) y generar alertas cuando se detectan posiciones de riesgo.
+- Rehabilitacion y ejercicio fisico en dispositivos edge: al ejecutarse en la NPU de un SoC QCS, puede integrarse en aplicaciones de seguimiento de movimientos sin enviar video a la nube.
+- Control gestual e interaccion hombre-maquina: los keypoints de brazos y manos (segun el esquema COCO) sirven para reconocer gestos en aplicaciones de realidad aumentada o paneles interactivos.
+- Analisis deportivo automatizado: el modelo permite extraer esqueletos de jugadores en secuencias de video para calcular angulos articulares y trayectorias, con la latencia baja que ofrece la ejecucion en NPU.
+- Robotica y conduccion asistida en edge: la estimacion de pose de peatones y operarios puede alimentar sistemas de percepcion embebidos en plataformas con QCS8550 o QCS9075, donde el consumo y la latencia son criticos.
+- Anonimizacion de video: a partir de las cajas y keypoints detectados se pueden aplicar mascaras o desenfoques sobre las personas antes de almacenar o transmitir el video.
 
 ## Benchmarks y rendimiento
 
@@ -53,38 +53,38 @@ No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no aplica GPU; el modelo se ejecuta en NPU Hexagon (QNN HTP) con cuantización `w8a8`. No se publica el consumo de memoria exacto por variante.
-- GPU recomendadas: no aplica; el empaquetado AIDEM está orientado a NPU Qualcomm. No se indica soporte para CUDA, ROCm ni CPU.
-- Cabe en consumer GPU: no disponible; el despliegue documentado es exclusivamente en SoC Qualcomm (QCS8550, QCS9075, QCS8625, QCS8275).
-- Opciones de despliegue: SDK `pandora_yolov8_pose` con `PoseEstimationModel.from_pretrained`, más Aidlux LMS en el dispositivo (`sudo lms check`). No se documenta vLLM, llama.cpp, Ollama ni TGI (no son aplicables a un modelo de visión).
-- Latencia y throughput estimados: no se publican cifras; la API expone `inference_ms` para medirla en el dispositivo. El repositorio ocupa 0,5 GB e incluye cinco variantes y cuatro carpetas de dispositivo.
+- No requiere GPU convencional: esta disenado para la NPU Hexagon de Qualcomm mediante QNN HTP en precision `w8a8`.
+- SoC soportados: QCS8550, QCS9075, QCS8625, QCS8275 y QCS6490, cada uno con su carpeta de dispositivo correspondiente.
+- Requiere el Aidlux LMS en el dispositivo (`sudo lms check` debe devolver true); no hace falta instalar QNN por separado.
+- No cabe en GPU consumer en el sentido habitual porque el paquete AIDEM esta pensado para el runtime de la NPU; no se documenta despliegue en vLLM, llama.cpp, Ollama ni TGI, que no aplican a este tipo de modelo.
+- El repositorio ocupa 0,6 GB e incluye las cinco variantes y las compilaciones por dispositivo; la descarga selectiva se hace con `hf download` indicando la variante y el dispositivo.
+- Latencia y throughput: no se proporcionan cifras concretas; el SDK expone `inference_ms` para medirla en el dispositivo.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto / entrada | Rendimiento | Licencia | Disponibilidad |
+| Modelo | Tipo | Entrada | Keypoints | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| APLUX-Pandora/YOLOv8-Pose | no disponible (variantes n/s/m/l/x) | imagen 640x640, 17 keypoints COCO | sin benchmarks publicados | AGPL-3.0 | Hugging Face + repo demo |
-| Ultralytics YOLOv8-Pose (upstream) | no disponible en la información | imagen 640x640, 17 keypoints COCO | benchmarks públicos en Ultralytics (no incluidos aquí) | AGPL-3.0 / Enterprise | GitHub Ultralytics |
-| Otros estimadores de pose (p. ej. MediaPipe Pose, OpenPose) | no disponible | no disponible | no disponible | variable | no disponible |
+| APLUX-Pandora YOLOv8-Pose | YOLOv8-Pose empaquetado para QNN HTP | 640x640 | 17 COCO | AGPL-3.0 | Hugging Face (AIDEM) |
+| Ultralytics YOLOv8-Pose | YOLOv8-Pose original | 640x640 | 17 COCO | AGPL-3.0 / Enterprise | GitHub Ultralytics |
+| Otros estimadores de pose (p. ej. MediaPipe Pose, OpenPose) | no disponible en la informacion proporcionada | no disponible | no disponible | no disponible | no disponible |
 
-La comparativa se limita al modelo upstream de Ultralytics, del que deriva directamente; no se dispone de datos de benchmarks ni de parámetros para establecer comparaciones cuantitativas con alternativas.
+La diferencia principal frente al YOLOv8-Pose original de Ultralytics es el empaquetado AIDEM y la compilacion `w8a8` para NPU Hexagon, que anade soporte nativo en los SoC QCS listados a cambio de atarse al SDK de Pandora y al runtime de Qualcomm.
 
 ## Limitaciones y advertencias
 
-- Licencia AGPL-3.0: el uso comercial en productos propietarios requiere licencia enterprise de Ultralytics o cumplir las obligaciones de copyleft del AGPL.
-- Dependencia de hardware: solo se documenta ejecución en NPU Hexagon de Qualcomm con Aidlux LMS; no hay soporte declarado para GPU, CPU u otras plataformas.
-- Sin benchmarks publicados: no hay métricas de precisión (AP, OKS) ni de latencia verificables en la información proporcionada.
-- Riesgo de alucinación no aplica (modelo de visión), pero sí errores de detección en oclusiones, poses atípicas o imágenes de baja resolución, propios de estimadores de pose.
-- No se especifican sesgos del dataset de entrenamiento ni cobertura de condiciones demográficas o de iluminación.
-- El aviso de la model card indica que la grabación de demo está reservada para una publicación posterior; no hay demo pública verificable en el momento de la ficha.
-- El repositorio tiene 0 descargas y 0 likes, lo que indica un lanzamiento muy reciente o sin adopción documentada.
-- No se detalla el proceso de conversión ni la pérdida de precisión introducida por la cuantización `w8a8`.
+- Licencia AGPL-3.0: el uso comercial en productos cerrados exige cumplir la AGPL o adquirir una licencia enterprise de Ultralytics.
+- El modelo esta restringido al runtime AIDEM y a la NPU Hexagon de los SoC QCS soportados; no se documenta ejecucion en CPU, GPU ni otros aceleradores.
+- La precision `w8a8` puede degradar la exactitud de los keypoints en comparacion con los pesos en punto flotante originales; no se aportan metricas de esa perdida.
+- No se publican resultados de benchmarks (AP, OKS, latencia) en la informacion disponible, por lo que no es posible comparar su rendimiento de forma cuantitativa.
+- Es un modelo de vision sin capacidades de texto ni de razonamiento; no debe emplearse para tareas generativas.
+- El repositorio no registra descargas ni likes, y la grabacion de demostracion esta reservada para una publicacion posterior, lo que limita la evidencia publica de su funcionamiento.
+- Riesgo de sesgos y alucinacion propio de los detectores de vision: depende de la distribucion de COCO y puede fallar en poses atipicas, oclusiones severas o personas parcialmente visibles.
 
 ## Enlaces
 
 - Hugging Face: https://huggingface.co/APLUX-Pandora/YOLOv8-Pose
-- Repositorio demo en GitHub: https://github.com/APLUX-Pandora/yolov8-pose-demo
-- API de Python del SDK: https://github.com/APLUX-Pandora/yolov8-pose-demo/blob/main/sdk/PYTHON_API.md
+- Repositorio de demostracion: https://github.com/APLUX-Pandora/yolov8-pose-demo
+- API de Python: https://github.com/APLUX-Pandora/yolov8-pose-demo/blob/main/sdk/PYTHON_API.md
 - Ejemplos: https://github.com/APLUX-Pandora/yolov8-pose-demo/blob/main/examples/README.md
-- Licencia AGPL-3.0 en el repo: https://github.com/APLUX-Pandora/yolov8-pose-demo/blob/main/LICENSES/AGPL-3.0.txt
-- Ultralytics (proyecto upstream): https://github.com/ultralytics/ultralytics
+- Licencia AGPL-3.0: https://github.com/APLUX-Pandora/yolov8-pose-demo/blob/main/LICENSES/AGPL-3.0.txt
+- Ultralytics (origen de los pesos): https://github.com/ultralytics/ultralytics

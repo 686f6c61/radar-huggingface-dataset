@@ -2,94 +2,94 @@
 
 ## Resumen
 
-`arabic-sentiment-bilstm` es un clasificador de sentimiento en arabe desarrollado por el usuario 2716omar (Omar Abdulfattah Qasim). Clasifica resenas escritas en arabe en tres categorias: Positive, Negative y Mixed (resenas que contienen elogios y criticas a la vez). No es un modelo de lenguaje generativo, sino una red neuronal recurrente especifica para una tarea de clasificacion de texto.
+`arabic-sentiment-bilstm` es un modelo de clasificacion de sentimiento en arabe desarrollado por el usuario 2716omar (Omar Abdulfattah Qasem). Clasifica resenas escritas en arabe en tres categorias: positiva, negativa y mixta, esta ultima pensada para textos que contienen elogios y criticas a la vez. Combina embeddings preentrenados de FastText en arabe (`cc.ar.300`) con una pila de dos capas BiLSTM y pooling global, sobre un vocabulario de 100.000 palabras y una longitud maxima de 190 tokens.
 
-Tecnicamente combina embeddings estaticos FastText en arabe (`cc.ar.300`, 300 dimensiones) con dos capas Bidirectional LSTM (128 y 64 unidades), pooling global maximo y promedio, y una cabeza densa con salida softmax de tres clases. El modelo tiene 30,6 millones de parametros, de los cuales unos 30 millones corresponden a la matriz de embeddings, y trabaja con una longitud maxima de 190 tokens, que cubre el 95 % de las resenas del corpus.
+El modelo cuenta con 30,6 millones de parametros, de los cuales unos 30 millones residen en la capa de embeddings, y se distribuye en formato nativo de Keras (`sentiment_model.keras`) dentro de un repositorio de 0,1 GB, con licencia Apache 2.0. Su interes practico radica en ser una alternativa ligera y autoalojable para analisis de opiniones en arabe, un idioma con menos modelos de clasificacion accesibles que el ingles, y en abordar explicitamente la clase "mixta", habitualmente ignorada en los clasificadores binarios.
 
-Su relevancia es acotada pero practica: ofrece un clasificador ligero, con licencia MIT y entrenado sobre 79.896 resenas depuradas del dataset Arabic 100K Reviews, facil de desplegar con TensorFlow/Keras y util como linea base o componente de analisis de opinion en productos y servicios en arabe.
+Se trata de un modelo de reciente publicacion (diciembre de 2026) con baja traccion en Hugging Face (64 descargas, 2 likes), por lo que debe considerarse una pieza experimental o de nicho mas que un componente consolidado para produccion.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | BiLSTM (2 capas) sobre embeddings FastText congelados/ajustados |
-| Parametros totales | 30,6 millones (aprox. 30 M en la capa de embeddings) |
-| Parametros activos | no disponible (no es MoE) |
-| Longitud de contexto | 190 tokens (cubre el 95 % de las resenas) |
-| Tipos de cuantizacion | no disponible |
-| Idiomas soportados | arabe (`ar`) |
-| Licencia | MIT |
-| Formato de pesos | Keras (`sentiment_model.keras`), con `vocab.json` y `config.json` |
+| Arquitectura | BiLSTM apilada (2 capas) sobre embeddings FastText, con pooling global y cabeza densa |
+| Parametros totales | 30,6 millones (aproximadamente 30 millones en la capa de embeddings) |
+| Parametros activos | No aplica (no es un modelo MoE) |
+| Longitud de contexto | 190 palabras (cubre el 95 % de las resenas del corpus) |
+| Tipos de cuantizacion | No disponible |
+| Idiomas soportados | Arabe (`ar`) |
+| Licencia | Apache 2.0 (embeddings FastText `cc.ar.300` bajo CC BY-SA 3.0; dataset bajo MIT) |
+| Formato de pesos | Keras nativo (`sentiment_model.keras`), acompanado de `vocab.json`, `config.json` e `inference.py` |
 
 ## Arquitectura y entrenamiento
 
-La arquitectura es una red secuencial de Keras: capa de embeddings inicializada con FastText `cc.ar.300` (100.000 palabras x 300 dimensiones), SpatialDropout1D con tasa 0,3, dos capas Bidirectional LSTM de 128 y 64 unidades, concatenacion de GlobalMaxPooling y GlobalAveragePooling, capa densa de 64 neuronas con ReLU, Dropout de 0,5 y capa final densa de 3 unidades con softmax.
+La red sigue la secuencia: capa de embeddings FastText `cc.ar.300` (100.000 palabras x 300 dimensiones) -> SpatialDropout1D (0,3) -> Bidirectional LSTM de 128 unidades -> Bidirectional LSTM de 64 unidades -> concatenacion de GlobalMaxPooling1D y GlobalAveragePooling1D -> capa densa de 64 unidades con ReLU -> Dropout (0,5) -> capa densa de 3 unidades con softmax para las clases Positive, Negative y Mixed. El preprocesado elimina URL, diacriticos, tatweel y simbolos, unifica alef y reduce letras repetidas; deliberadamente no aplica stemming ni elimina palabras vacias para conservar negaciones y conjunciones como "لا" o "لكن".
 
-El entrenamiento se realizo sobre el dataset `2716omar/arabic-100k-reviews` (propiedad original de Abed Khooli) tras eliminar duplicados, quedando 79.896 ejemplos de entrenamiento, 9.987 de validacion y 9.988 de test. El preprocesado elimina URLs, diacriticos, tatweel y simbolos, unifica alef y reduce letras repetidas, sin stemming ni eliminacion de stopwords para conservar palabras como "la" y "lakin". El 92,7 % de las palabras del vocabulario estaban presentes en los embeddings FastText. El entrenamiento fue en dos fases: primero con embeddings congelados (Adam, lr 0,001, hasta 8 epocas) y despues con embeddings descongelados (Adam, lr 0,0002) con early stopping.
+El entrenamiento usa el dataset `2716omar/arabic-100k-reviews` (original de Abed Khooli), con 79.896 ejemplos de entrenamiento, 9.987 de validacion y 9.988 de test tras deduplicar. El 92,7 % de las palabras del vocabulario tienen vector preentrenado. Se desarrollo en dos fases: primero con los embeddings congelados, optimizador Adam a tasa 0,001 y hasta 8 epocas; despues descongelando los embeddings con Adam a tasa 0,0002 y early stopping. No se menciona RLHF, DPO ni decodificacion especulativa.
 
 ## Capacidades
 
-- Clasificacion de sentimiento en arabe en tres clases: Positive, Negative y Mixed.
-- Deteccion de sentimiento mixto (elogio y critica en la misma resena), algo poco habitual en clasificadores binarios.
-- Inferencia por lotes mediante la clase `ArabicSentiment` incluida en `inference.py`.
-- Incluye la funcion de limpieza de texto y el vocabulario (`vocab.json`) necesarios para reproducir el preprocesado.
-- No soporta generacion de texto, tool calling, agentes, vision ni audio.
-- Capacidad multilingue limitada al arabe; no procesa arabe escrito en caracteres latinos (arabizi) ni emojis, que se eliminan en el preprocesado.
+- Clasificacion de texto en arabe en tres etiquetas: Positive, Negative y Mixed.
+- Separacion explicita de sentimiento mixto, mas alla del clasico binario positivo/negativo.
+- Longitud de entrada de hasta 190 palabras, suficiente para la mayoria de resenas completas.
+- Ejecucion autoalojada en CPU o GPU mediante TensorFlow/Keras, sin dependencias de servicios externos.
+- Incluye una utilidad de preprocesado y prediccion (`inference.py`) con un controlador `ArabicSentiment`.
+- Funciona sobre dominios cercanos a resenas (hoteles, libros, productos); no hay evidencia de soporte fuera de ese registro.
+- No hay soporte de tool calling, agentes, razonamiento multi-paso, vision ni audio.
 
 ## Casos de uso
 
-- Analisis de resenas de productos y hoteles: el modelo fue entrenado precisamente con resenas de hoteles, libros y productos, por lo que puede etiquetar automaticamente opiniones de clientes en plataformas de comercio electronico y agregar puntuaciones por producto.
-- Monitorizacion de satisfaccion en encuestas abiertas: procesar respuestas de texto libre en arabe y separar comentarios positivos, negativos y mixtos para priorizar incidencias.
-- Clasificacion previa en pipelines de atencion al cliente: etiquetar tickets o mensajes entrantes antes de enrutarlos a un agente humano o a un flujo automatico.
-- Analisis de opinion por lotes en investigacion social: el modelo es ligero (repo de 0,1 GB) y puede ejecutarse en CPU para clasificar corpus grandes de resenas sin GPU.
-- Filtrado de feedback en apps moviles: detectar resenas negativas o mixtas en tiendas de aplicaciones para activar alertas de calidad.
-- Linea base en experimentos de NLP arabe: sirve como referencia para comparar modelos mas grandes (transformers) en tareas de sentimiento con el mismo dataset y split.
+- Monitorizacion de resenas en comercio electronico arabe: el clasificador puede etiquetar en lote resenas de producto de hasta 190 palabras y detectar automaticamente las que mezclan queja y elogio, utiles para escalar a soporte en lugar de perderlas en promedios binarios.
+- Analisis de reputacion hotelera: el modelo esta entrenado con resenas de hoteles y libros, por lo que encaja como primer filtro de sentimiento en paneles de gestion de reservas en paises arabofonos.
+- Enrutado de tickets de atencion al cliente: al ejecutarse localmente en Keras (30,6 M de parametros) puede correr en un contenedor modesto y etiquetar quejas negativas para priorizarlas frente a consultas mixtas.
+- Investigacion en analisis de sentimiento arabe: sirve como linea base reproducible frente a transformers, con notebook de entrenamiento y particiones fijas de train/validacion/test publicadas.
+- Clasificacion preliminar en plataformas de reseñas de libros o aplicaciones, donde el bajo coste de inferencia permite procesar volumenes altos sin GPU dedicada.
+- Procesado offline y privado de corpus de opiniones: al cargar el modelo y el vocabulario localmente, los textos no salen del entorno, algo relevante para encuestas internas o resenas internas de empleados en arabe.
 
 ## Benchmarks y rendimiento
 
-Resultados declarados por el autor sobre 9.988 resenas de test no vistas durante el entrenamiento (no verificados):
+Resultados declarados por el autor sobre el conjunto de test de 9.988 resenas no vistas durante el entrenamiento. Ninguno de los valores esta verificado de forma independiente.
 
 | Metrica | Valor |
 |---|---|
 | Accuracy | 0,7192 |
 | Macro F1 | 0,7196 |
-| Precision / Recall / F1 Positive | 0,7518 / 0,7649 / 0,7583 |
-| Precision / Recall / F1 Negative | 0,7783 / 0,7502 / 0,7640 |
-| Precision / Recall / F1 Mixed | 0,6306 / 0,6423 / 0,6364 |
 
-La clase Mixed es claramente la mas dificil (F1 de 0,6364 frente a 0,758-0,764 de las clases binarias).
+Desglose por clase:
+
+| Clase | Precision | Recall | F1 |
+|---|---|---|---|
+| Positive | 0,7518 | 0,7649 | 0,7583 |
+| Negative | 0,7783 | 0,7502 | 0,7640 |
+| Mixed | 0,6306 | 0,6423 | 0,6364 |
 
 ## Requisitos de hardware
 
-- Inferencia en CPU: viable, dado que el modelo tiene 30,6 millones de parametros y el repositorio ocupa 0,1 GB; no se publican cifras de latencia.
-- VRAM estimada para inferencia en GPU: no disponible en la informacion proporcionada; por tamano de pesos (del orden de 100-120 MB en float32) cabria en cualquier GPU consumer con holgura.
-- GPU recomendadas: no se especifican; cualquier GPU con soporte TensorFlow (RTX 3060 o superior, A100, H100) es mas que suficiente.
-- Despliegue: requiere TensorFlow 2.21.0 y Keras 3.13.2 segun la model card; no hay soporte documentado para vLLM, llama.cpp, Ollama ni TGI, al no ser un modelo de lenguaje con pesos en safetensors/GGUF.
-- Throughput y latencia: no disponibles.
+- Inferencia en CPU asequible: con 30,6 M de parametros, la prediccion se ejecuta por debajo del segundo por texto en portatiles modernos (estimacion, no medida publicada).
+- Inferencia en GPU: cualquier GPU con 4 GB de VRAM o mas es suficiente; los pesos en float32 rondan los 120 MB.
+- Compatibilidad con GPU de consumo: si, cabe con holgura en RTX 3060, RTX 4060, RTX 4090 y similares; probablemente incluso en iGPUs via TensorFlow sin optimizar.
+- Despliegue: TensorFlow/Keras (version recomendada por el autor: `tensorflow==2.21.0` y `keras==3.13.2`), exportable a TensorFlow Serving o wrappable en FastAPI. vLLM, llama.cpp, Ollama y TGI no aplican porque no es un transformer generativo ni GGUF.
+- Latencia y throughput: no publicados.
 
 ## Comparativa con modelos similares
 
-| Modelo | Tipo | Parametros | Contexto | Accuracy / F1 | Licencia |
-|---|---|---|---|---|---|
-| 2716omar/arabic-sentiment-bilstm | BiLSTM + FastText | 30,6 M | 190 tokens | 0,7192 / 0,7196 (Macro F1) | MIT |
-| Modelos transformer arabes de sentimiento (p. ej. MARBERT, AraBERT) | Transformer encoder | no disponible en esta ficha | 512 tokens tipico | no disponible | variable segun modelo |
-| Clasificadores binarios de sentimiento arabe en Hugging Face | varios | no disponible | no disponible | no disponible | variable |
-
-No se dispone de datos comparativos verificados en la informacion proporcionada para modelos alternativos concretos; la comparativa con transformers arabes solo es cualitativa (mayor contexto y capacidad, pero mayor coste computacional).
+No disponible: la informacion proporcionada no incluye datos comparativos con otros modelos. Cabe senalar, sin cifras, que la alternativa natural serian clasificadores basados en transformers preentrenados en arabe (del tipo MARBERT o AraBERT), de los cuales no se aportan metricas en esta fuente.
 
 ## Limitaciones y advertencias
 
-- La clase Mixed tiene un F1 de 0,6364 y el modelo puede confundirla con Positive o Negative.
-- Entrenado sobre resenas de hoteles, libros y productos; su precision puede caer en otros dominios como noticias o tuits politicos.
-- No entiende caracteres latinos (arabizi) ni emojis, porque se eliminan durante el preprocesado.
-- El preprocesado elimina diacriticos y normaliza el texto; textos con mucho ruido ortografico pueden degradar la prediccion.
-- Los resultados de benchmark estan declarados por el autor y marcados como no verificados.
-- Licencia MIT: permite uso comercial, pero no hay garantias ni soporte del autor.
-- Dependencia de versiones concretas de TensorFlow (2.21.0) y Keras (3.13.2); puede requerir ajustes en entornos con otras versiones.
-- No es un modelo generativo: no puede explicar sus decisiones ni responder preguntas.
+- La clase Mixed es la mas debil (F1 0,6364 frente a 0,758 y 0,764 de las otras dos) y el autor reconoce confusiones con Positive y Negative.
+- Entrenado con resenas de hoteles, libros y productos; su precision puede degradarse en noticias, tweets o discurso politico.
+- No procesa texto en alfabeto latino ni arabizi, ni emojis: el preprocesado los elimina, por lo que el sentimiento expresado por esos medios se pierde.
+- No hay ajuste de calibracion reportado; las probabilidades de salida deben tratarse como heuristicas en produccion.
+- Sesgos de dominio y de distribucion del dataset heredados del corpus original; no se ha evaluado estabilidad en subgrupos ni en dialectos.
+- La licencia Apache 2.0 cubre el codigo y el modelo, pero los embeddings FastText `cc.ar.300` estan bajo CC BY-SA 3.0 y el dataset bajo MIT; la atribucion y comparticion de derivados de la capa de embeddings debe respetarse.
+- Metricas no verificadas de forma independiente (`verified: false` en el model-index).
+- La ficha solo recomienda TensorFlow 2.21.0 y Keras 3.13.2; otras versiones pueden presentar incompatibilidades al cargar el `.keras`.
 
 ## Enlaces
 
-- Modelo en Hugging Face: https://huggingface.co/2716omar/arabic-sentiment-bilstm
-- Demo (Space): https://huggingface.co/spaces/2716omar/arabic-sentiment-analysis
-- Dataset: https://huggingface.co/datasets/2716omar/arabic-100k-reviews
+- [Modelo en Hugging Face](https://huggingface.co/2716omar/arabic-sentiment-bilstm)
+- [Dataset de entrenamiento](https://huggingface.co/datasets/2716omar/arabic-100k-reviews)
+- [Notebook de preprocesado](https://huggingface.co/datasets/2716omar/arabic-100k-reviews/blob/main/cleaning.ipynb)
+- [Notebook de entrenamiento](https://huggingface.co/2716omar/arabic-sentiment-bilstm/blob/main/training.ipynb)
+- [Space de demostracion](https://huggingface.co/spaces/2716omar/arabic-sentiment-analysis)

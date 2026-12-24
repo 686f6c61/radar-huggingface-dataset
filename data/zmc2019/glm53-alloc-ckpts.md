@@ -2,110 +2,116 @@
 
 ## Resumen
 
-`ZMC2019/glm53-alloc-ckpts` es un repositorio de checkpoints cuantizados de GLM-5.3-Flash (modelo base de zai-org) publicados por el usuario ZMC2019 bajo licencia MIT. No es un modelo entrenado desde cero, sino un estudio de asignacion de bits (allocation study) que aplica cuantizacion trellis-coded (TCQ) en estilo QTIP sobre los pesos FP8 oficiales, con presupuestos de bytes distintos por checkpoint. El objetivo es reducir el tamano de un modelo MoE de gran escala manteniendo la fidelidad respecto al original FP8, medida como KL generativa.
+`ZMC2019/glm53-alloc-ckpts` es una coleccion de checkpoints comprimidos del modelo `zai-org/GLM-5.3-Flash`, un modelo MoE de gran escala con al menos 288 expertos por capa (dato deducible de la descripcion de la capa MTP) publicado por el usuario ZMC2019. Los pesos se derivan de los pesos oficiales en FP8 y se cuantizan con el formato propietario `glm_tcq`, que combina cuantizacion con codigos trellis al estilo QTIP (trellis de desplazamiento de bits con L = 12 estados) y LUTs gaussianas aleatorias almacenadas en el `config.json`.
 
-El checkpoint principal es `alloc72/`, de 72,0 GB en tensores mas 1,27 GB de embedding en bf16 exacto, con tasas por experto entre 1,0 y 4,0 bpw (media ponderada 1,758 bpw) y modulos densos entre 3 y 6 bpw. El repositorio incluye ademas `alloc63/` (control de igual presupuesto de bytes), `base/` (referencia uniforme a 1,5 bpw), `alt/` (ancla de baja tasa a 1,0 bpw) y `mix/` (material de intercambio para pruebas intra-capa). La capa MTP (capa 45) no esta incluida en ningun checkpoint.
+La linea principal es `alloc72v3kd/` (72,0 GB de tensores mas 1,27 GB de embedding en bf16), que aplica una asignacion no uniforme de bits por modulo (1,0 a 4,0 bpw por experto, 6 bpw en todas las lineales de atencion) y una destilacion con codigos congelados hacia el modelo FP8. El interes practico radica en que el checkpoint comprimido reduce la huella de memoria hasta 72 GB con una divergencia KL de 0,0656 frente al FP8 original (mejora del 49,9% sobre la referencia uniforme), lo que permite servir el modelo en un nodo de 4 GPU de 24 GB con un patch de sglang incluido en el repo.
 
-Su relevancia es metodologica: documenta un procedimiento completo de asignacion de bits por experto y por modulo basado en barridos de sensibilidad y optimizacion convexa, con evaluacion de calidad mediante KL frente a FP8 y acuerdo top-1, y con instrucciones de despliegue sobre sglang en 4 GPU consumer de 24 GB.
+El repositorio incluye tambien variantes de control (`alloc63`, `base`, `alt`, `mix`), estados de prefijo FP8 (`prefix/`), scripts de entrenamiento (`training/`) y un parche de servicio (`serving/`). La licencia es MIT y el tamano total del repo es de 393,8 GB.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer MoE (modelo base GLM-5.3-Flash); cuantizacion TCQ estilo QTIP con trellis bitshift de L = 12 estados y LUT gaussianas |
-| Parametros totales | No disponible (el repo indica 288 expertos por capa MoE en la capa 45; el total no se especifica) |
+| Arquitectura | Transformer MoE (basado en GLM-5.3-Flash); la capa MTP es una capa MoE completa de 288 expertos, lo que indica al menos 288 expertos por capa en el modelo base |
+| Parametros totales | No disponible (el repo almacena 72,0 GB + 1,27 GB en bf16 en la variante principal) |
 | Parametros activos | No disponible |
-| Longitud de contexto | 131.072 tokens en la configuracion por defecto del stack de referencia; 65.536 tokens en la configuracion que funciona con alloc72 en 4x RTX A5000 |
-| Tipos de cuantizacion | TCQ (trellis-coded quantization) con tasas por experto de 1,0 a 4,0 bpw y por modulo denso de 3 a 6 bpw; embedding y lm_head en bf16 exacto en alloc72 |
+| Longitud de contexto | No disponible en la informacion proporcionada (la validacion de destilacion usa contextos de hasta 24k tokens) |
+| Tipos de cuantizacion | TCQ trellis-coded (formato `glm_tcq`): expertos enrutados 1,0–4,0 bpw (media 1,706 bpw); lineales de atencion 6 bpw; MLPs compartidos/densos 3–6 bpw; embedding y lm_head en bf16 exacto |
 | Idiomas soportados | No disponible |
 | Licencia | MIT |
-| Formato de pesos | safetensors, con codebooks TCQ almacenados en `config.json`; shards por (kind, part): `attn_L`, `mlp_L`, `experts_L`, `misc_*` |
+| Formato de pesos | safetensors (cuantizacion TCQ con codebooks en `config.json`); checkpoints auxiliares en `.pt` |
 
 ## Arquitectura y entrenamiento
 
-El modelo base es GLM-5.3-Flash, un transformer con capas MoE de 288 expertos enrutados (confirmado al menos en la capa 45, que corresponde al modulo MTP). Este repositorio no entrena el modelo: cuantiza los pesos FP8 oficiales mediante TCQ con trellis bitshift de 12 estados y LUT gaussianas aleatorias cuyos codebooks se guardan en `config.json`. La cuantizacion de expertos usa LDLQ sobre hessianas ponderadas por gate tras una rotacion de Hadamard aleatoria, con shrinkage para expertos raros y refit de escalas por fila; las estadisticas FP8 provienen de capturas fp8-v1. Los modulos densos usan hessianas de probe-fp8.
+El modelo base es GLM-5.3-Flash de `zai-org`, una arquitectura MoE. Los checkpoints derivados aplican una cuantizacion por modulo distinta en funcion de la sensitividad medida: cada experto enrutado recibe entre 1,0 y 4,0 bpw (media ponderada 2:1 entre w13 y w2 de 1,706 bpw en `alloc72v3`), todas las lineales de atencion se fijan a 6 bpw y los MLPs compartidos/densos se asignan entre 3 y 6 bpw. El embedding (bf16) queda fuera del presupuesto total de bytes; el lm_head tambien es bf16 exacto.
 
-La asignacion de bits se hizo en cinco fases: barridos de sensibilidad intercambiando grupos de modulos entre `base` y `alt` (capas MoE individuales, leave-one-out en bloques de 6 capas, bloques de atencion, grupos densos y mitades de expertos intra-capa); estimacion de una constante c por capa (delta de KL por unidad de error de distorsion-tasa, como punto medio de las estimaciones single-swap y leave-one-out); asignacion mediante greedy sobre envolvente convexa de menus RD por experto y por modulo bajo el presupuesto de bytes, sin bajar de la tasa `alt` probada; cuantizacion; y ensamblado con `assemble.py --per-part`, con permutacion de expertos balanceada para EP y filas de router permutadas en consecuencia. El modelo aditivo sobreestima la ganancia: la ganancia realizada fue aproximadamente el 42 % de la prediccion para alloc63 y el 52 % para alloc72. Las medias de bpw se ponderan 2:1 sobre w13 (gate+up) y w2 (down).
+En `alloc72v3` se mide que la atencion vale aproximadamente 3 veces mas KL por byte que la asignacion basada en RD asumia: con toda la atencion exacta la KL mejora un 11,3% (o_proj sola, 5,6%). 6 bpw es el optimo para atencion: a 8 bpw solo se gana 0,2% por +0,47 GB, y a 5 bpw se pierde 2,0% por -0,76 GB.
+
+`alloc72v3kd` anade destilacion de conocimiento con codigos congelados: se entrenan solo 140M parametros continuos (escalas por fila, vectores de signo de rotacion, pesos de RMSNorm y parametros mHC) contra la KL de vocabulario completo del modelo FP8, usando trayectorias generadas por FP8 (unos 0,4M tokens, contexto hasta 24k) y un coste de aproximadamente 4 horas-nodo en un nodo de 4 x A5000. Resultado: KL de validacion -10,7% frente a `alloc72v3`. Los codigos trellis no cambian, por lo que el tamano y los kernels de inferencia son identicos. Los vectores de signo entrenados se guardan en fp16 en lugar de int8 (+2 MB). La capa MTP (capa 45, MoE de 288 expertos mas eh_proj, enorm y hnorm) no esta incluida en ningun checkpoint y se comprimira por separado para decodificacion especulativa.
 
 ## Capacidades
 
-- Generacion de texto y razonamiento de cadena larga, segun las trayectorias de razonamiento y codigo usadas para la evaluacion de calidad.
-- Generacion de codigo, implicita en el conjunto de evaluacion (trayectorias de coding).
-- Capacidades multilingues: no disponibles en la informacion proporcionada.
+- Generacion de texto y razonamiento: el modelo base GLM-5.3-Flash se evalua con trayectorias largas de razonamiento y codigo, lo que indica capacidad de cadena de pensamiento extendida.
+- Generacion de codigo: el conjunto de evaluacion incluye trayectorias de codificacion model-generated; la destilacion se ajusta a esas trayectorias.
+- Plantilla de chat: usa la plantilla de chat de GLM-5.3 con linea de sistema de esfuerzo de razonamiento (`Reasoning Effort:`).
+- Estados de prefijo FP8 (`prefix/prefix_states.pt`): precacheado de la entrada de atencion de cada capa para los 8 tokens iniciales `[gMASK]<sop><|system|>Reasoning Effort:`, que acelera el arranque de cada peticion.
+- Decodificacion especulativa: prevista mediante la capa MTP (no incluida en estos checkpoints).
 - Tool calling / function calling: no disponible en la informacion proporcionada.
-- Soporte de agentes y razonamiento multi-paso: no disponible en la informacion proporcionada.
-- Modo thinking, vision o audio: no disponible en la informacion proporcionada.
-- Decodificacion especulativa: prevista mediante compresion separada de la capa MTP (capa 45), no incluida aun en estos checkpoints.
+- Capacidades de agentes y razonamiento multi-paso: no disponible en la informacion proporcionada.
+- Capacidades multilingues: no disponible.
+- Vision, audio u otras modalidades: no disponible.
 
 ## Casos de uso
 
-- Investigacion en cuantizacion de MoE: el repositorio sirve como referencia reproducible de asignacion de bits por experto y por modulo, con planes (`plan_<tag>.pt`, `dense_<tag>.json`) y scripts de ensamblado, para comparar metodos de asignacion frente a tasas uniformes.
-- Despliegue de un MoE grande en hardware consumer: `alloc72` cabe en 4x RTX A5000 de 24 GB con TP4 en atencion y EP4 en expertos, con 20,7 GB de pesos por GPU y 1,13 GB libres por GPU usando los parametros documentados.
-- Servido de alta concurrencia con contexto largo: con `--context-length 65536` y `--max-running-requests 8` en el stack sglang `glm-fp8`, se pueden atender hasta 8 peticiones concurrentes con ventanas de 64k tokens.
-- Evaluacion de fidelidad frente a FP8: uso de las metricas de KL generativa y acuerdo top-1 para decidir si un checkpoint comprimido es aceptable antes de sustituir al modelo original en un pipeline existente.
-- Control experimental de presupuesto de bytes: `alloc63` y `base` comparten 63,10 GB, lo que permite aislar el efecto del metodo de asignacion frente a la tasa uniforme en experimentos controlados.
-- Barrido de sensibilidad por capa: `mix/` y `alt/` permiten reproducir pruebas intra-capa e intercambios de subconjuntos de expertos para estudiar que capas toleran tasas mas bajas.
-- Decodificacion especulativa futura: cuando se publique la compresion de la capa MTP, estos checkpoints podrian combinarse con ella para acelerar la generacion, aunque hoy esa pieza no esta disponible.
+- Servicio de inferencia de bajo presupuesto en un solo nodo: desplegar `alloc72v3kd` en 4 GPU de 24 GB (por ejemplo, 4 x A5000) con el patch de sglang incluido en `serving/`; para equipos que no pueden dedicar 8 x H100 al modelo FP8 completo, esta es la ruta de produccion documentada por el autor.
+- Razonamiento y codigo sobre trayectorias largas: el modelo base se evalua en trayectorias generadas de razonamiento y codigo con contextos de hasta 24k tokens, por lo que es adecuado para asistencia de programacion con contexto de repositorio.
+- Evaluacion de tecnicas de cuantizacion (investigacion): el repo incluye las variantes `base`, `alloc63`, `alt` y `mix` junto con las tablas de KL por configuracion, lo que convierte este repo en un banco de pruebas reproducible para estudios de asignacion de bits por modulo.
+- Reduccion de costes de memoria en segundo plano: colocar el embedding bf16 en el lado CPU (el diseno de `alloc72v3` lo deja fuera del presupuesto de GPU) para reservar los 24 GB por GPU a los tensores cuantizados.
+- Despliegue con precacheado de sistema: reutilizar `prefix/prefix_states.pt` para evitar recalcular las primeras 8 posiciones en cada peticion cuando se usa la plantilla de chat con esfuerzo de razonamiento configurado.
+- Ajuste fino ligero de parametros continuos: los scripts en `training/` muestran como destilar solo los 140M parametros continuos con codigos congelados, util para adaptar la asignacion a otro conjunto de datos sin recomprimir los codigos.
+- Pruebas de decodificacion especulativa: cuando se publique la compresion de la capa MTP (capa 45), estos checkpoints pueden servir como modelo objetivo para la decodificacion especulativa.
 
 ## Benchmarks y rendimiento
 
-Calidad medida como KL generativa (FP8 frente a estudiante) sobre tokens generados por el modelo en trayectorias largas de razonamiento y codigo.
+Calidad medida como KL(FP8 ‖ estudiante) sobre tokens generados por el modelo en trayectorias largas de razonamiento y codigo.
 
-Filas de sensibilidad (64 filas, 1,1 M de tokens; filas usadas para ajustar la asignacion):
+Filas de sensitividad (64 filas, 1,1M tokens, usadas para ajustar la asignacion):
 
-| Checkpoint | Gen KL | vs base | IC 95 % (bootstrap por grupos) |
+| Variante | Gen KL | vs base | IC 95% |
 |---|---|---|---|
-| base | 0,1439 | — | ±0,0001 (ejecuciones replicadas) |
-| alloc63 | 0,1073 | −25,4 % | [−30 %, −21 %] |
-| alloc72 | 0,0849 | −41,0 % | [−49 %, −34 %] |
+| base | 0,1439 | — | — |
+| alloc63 | 0,1073 | −25,4% | [−30%, −21%] |
+| alloc72 | 0,0849 | −41,0% | [−49%, −34%] |
+| alloc72v3 | 0,0789 | −45,2% | — |
+| alloc72v3 + prefix states | 0,0780 | −45,8% | — |
+| alloc72v3kd | 0,0708 | −50,8% | — |
+| alloc72v3kd + prefix states | 0,0701 | −51,3% | — |
 
-Filas de validacion retenidas (no usadas en el ajuste; 116 filas con tokens generados, 2,14 M de tokens generados):
+Filas de validacion no vistas (116 filas, 2,14M tokens generados):
 
-| Checkpoint | Gen KL | vs base | IC 95 % (bootstrap por grupos) | Acuerdo top-1 con FP8 |
+| Variante | Gen KL | vs base | IC 95% | Top-1 vs FP8 |
 |---|---|---|---|---|
-| v4 (mezcla previa 4-bit/2-bit) | 0,1992 | +52,2 % | [+39 %, +67 %] | 0,882 |
+| v4 (mezcla 4/2 bits anterior) | 0,1992 | +52,2% | [+39%, +67%] | 0,882 |
 | base | 0,1310 | — | — | 0,900 |
-| alloc63 | 0,0998 | −23,8 % | [−27 %, −21 %] | 0,916 |
-| alloc72 | 0,0784 | −40,1 % | [−45 %, −36 %] | 0,926 |
+| alloc63 | 0,0998 | −23,8% | [−27%, −21%] | 0,916 |
+| alloc72 | 0,0784 | −40,1% | [−45%, −36%] | 0,926 |
+| alloc72v3 | 0,0734 | −43,9% | — | 0,929 |
+| alloc72v3 + prefix states | 0,0726 | −44,6% | — | 0,930 |
+| alloc72v3kd | 0,0656 | −49,9% | — | 0,933 |
 
-Comprobacion greedy: argmax offline en la ultima posicion coincide con el token greedy del servidor en 121/121 casos para alloc72 y 120/121 para alloc63.
+Comprobacion greedy (argmax offline en la ultima posicion igual al token greedy del servidor): alloc72 121/121, alloc63 120/121, alloc72v3kd 120/121.
 
-No se han publicado resultados de benchmarks estandar (MMLU, HumanEval, GSM8K, etc.) en la informacion disponible.
+No hay resultados publicados de benchmarks estandar (MMLU, HumanEval, GSM8K) en la informacion proporcionada.
 
 ## Requisitos de hardware
 
-- VRAM estimada: `alloc72` ocupa 20,7 GB de pesos por GPU en un despliegue TP4 + EP4 sobre 4 GPU; `base` y `alloc63` (63,10 GB de tensores) caben con los ajustes por defecto del stack de referencia.
-- GPU recomendadas: 4x RTX A5000 de 24 GB es la configuracion validada para `alloc72`. No hay datos de despliegue en A100, H100 u otras GPU en la informacion disponible.
-- GPU consumer: si, `alloc72` cabe en 4x RTX A5000 de 24 GB con los parametros indicados; no hay datos para GPU de 16 GB o inferiores.
-- Opciones de despliegue: sglang en la rama `glm-fp8` con el metodo de cuantizacion `glm_tcq` (stack de referencia; bundle y parches en el dataset `ZMC2019/glm53-compress-probe`, ruta `alloc/study/code/`). Los expertos enrutados permanecen comprimidos y se decodifican dentro del GEMM fusionado de MoE; el resto de capas lineales se decodifican a bf16 una sola vez al cargar. No hay soporte documentado para vLLM, llama.cpp, Ollama ni TGI.
-- Parametros de servido validados para `alloc72` en 4x RTX A5000: `--mem-fraction-static 0.95`, `--max-total-tokens 131072`, `--context-length 65536`, `--max-running-requests 8`, `--cuda-graph-max-bs-decode 8`, `--max-mamba-cache-size 10`. Deja 1,13 GB libres por GPU.
-- Un motor personalizado que mantenga el embedding en CPU y no descomprima los pesos densos a bf16 liberaria unos 3 GB por GPU.
+- VRAM estimada: 72,0 GB de tensores en `alloc72v3kd` mas 1,27 GB de embedding bf16; el embedding puede alojarse en el lado CPU, lo que reduce la VRAM a unos 72 GB mas overhead de activaciones.
+- GPU recomendadas: el autor documenta un nodo de 4 x 24 GB (por ejemplo, 4 x RTX A5000) con un patch de sglang incluido en `serving/`. El modelo FP8 original requeria mucha mas capacidad.
+- GPU de consumo: no cabe en una unica GPU de consumo de 24 GB; si en un nodo de 4 GPU de 24 GB, o en configuraciones como 2 x 48 GB o 1 x 80 GB si el pipeline de servicio lo permite (no documentado).
+- Despliegue: sglang con el patch del repositorio; llama.cpp, Ollama y TGI no estan documentados para el formato `glm_tcq` porque requiere kernels especificos.
 - Latencia y throughput: no disponibles en la informacion proporcionada.
 
 ## Comparativa con modelos similares
 
-| Modelo | Tamano en tensores | Contexto | Calidad (Gen KL vs FP8) | Licencia | Disponibilidad |
-|---|---|---|---|---|---|
-| `alloc72` | 72,0 GB + 1,27 GB embedding bf16 | 131k por defecto; 65k en 4x A5000 | 0,0784 (val) | MIT | Publico en HF |
-| `alloc63` | 63,10 GB | 131k por defecto | 0,0998 (val) | MIT | Publico en HF |
-| `base` | 63,10 GB | 131k por defecto | 0,1310 (val) | MIT | Publico en HF |
-| `alt` | 41,9 GB | No disponible | No disponible | MIT | Publico en HF |
-
-No se dispone de datos de modelos externos comparables (mismo tamano o misma tarea) en la informacion proporcionada.
+No hay en la informacion proporcionada modelos comparables en la misma categoria (checkpoints cuantizados de GLM-5.3-Flash) con los que contrastar parametros, contexto y rendimiento. El propio repositorio oficia de comparativa interna entre variantes (ver tabla de calidad). Frente al modelo FP8 original, la variante `alloc72v3kd` reduce el almacenamiento a 72 GB con una KL de 0,0656 y una tasa de coincidencia top-1 del 93,3%.
 
 ## Limitaciones y advertencias
 
-- La capa MTP (capa 45, MoE de 288 expertos mas eh_proj, enorm y hnorm) no esta incluida en ningun checkpoint, por lo que la decodificacion especulativa no esta disponible con estos pesos.
-- El modelo aditivo de asignacion sobreestima la ganancia real: la ganancia realizada fue aproximadamente el 42 % de la prediccion para alloc63 y el 52 % para alloc72, lo que indica que las predicciones de ahorro deben tomarse con cautela.
-- `alloc72` no arranca con los ajustes por defecto del stack de referencia: el prefill de warmup agota la memoria en 4x RTX A5000 y requiere reducir el contexto a 65.536 tokens y limitar las peticiones concurrentes a 8.
-- El despliegue depende de una rama no estandar de sglang (`glm-fp8`) con el metodo `glm_tcq`; no hay soporte documentado en otros motores de inferencia.
-- El repositorio tiene 0 descargas y 0 likes, y los checkpoints se describen como privados; no hay validacion externa de la calidad mas alla de las metricas del autor.
-- La evaluacion de calidad se limita a KL generativa y acuerdo top-1 frente a FP8 sobre trayectorias de razonamiento y codigo; no hay benchmarks estandar ni evaluacion multilingue.
-- Sesgos conocidos, riesgo de alucinacion y limitaciones de idioma: no disponibles en la informacion proporcionada.
-- Restricciones de licencia: MIT, sin restricciones adicionales documentadas, pero el uso comercial del modelo base GLM-5.3-Flash debe verificarse en su propia licencia.
+- Estadisticas de adopcion nulas: 0 descargas y 0 likes en el momento de la consulta; es una publicacion experimental de un autor individual, no un checkpoint oficial de `zai-org`.
+- La capa MTP no esta incluida; sin ella no hay decodificacion especulativa en estos checkpoints.
+- La comprobacion greedy falla 1 de 121 veces frente al FP8 en `alloc72v3kd` y `alloc63` (121/121 solo en `alloc72`); diferencias de 1 token pueden propagarse en generaciones largas.
+- Las metricas de calidad se miden como KL frente a FP8 sobre trayectorias generadas por el modelo; no son resultados de benchmarks academicos y no garantizan paridad en tareas fuera de ese dominio.
+- El formato `glm_tcq` requiere kernels y un parche de sglang propio; no es compatible con vLLM, llama.cpp, Ollama ni TGI sin adaptacion.
+- La asignacion de bits se ajusto con 64 filas de sensitividad; generalizacion a otros dominios o idiomas no esta validada (los idiomas soportados no se declaran).
+- No se documentan sesgos ni riesgos de alucinacion especificos; al ser un checkpoint cuantizado del modelo base, hereda los del modelo GLM-5.3-Flash, no descritos en la informacion disponible.
+- Licencia MIT en el repositorio; la licencia y condiciones del modelo base GLM-5.3-Flash deben verificarse antes de uso comercial en produccion.
+- La cuantizacion extrema (1,0 bpw en algunos expertos) implica posible perdida de capacidad en modulos concretos; el desglose por modulo puede consultarse en `alloc72v3`, pero el impacto por tarea no esta medido.
 
 ## Enlaces
 
-- Repositorio Hugging Face: https://huggingface.co/ZMC2019/glm53-alloc-ckpts
-- Modelo base: https://huggingface.co/zai-org/GLM-5.3-Flash
-- Dataset con detalles del estudio (planes, codigo, README de asignacion): https://huggingface.co/datasets/ZMC2019/glm53-compress-probe
+- Hugging Face: https://huggingface.co/ZMC2019/glm53-alloc-ckpts
+- Repositorio de servicio (patch de sglang y script de lanzamiento): `serving/` dentro del repo
+- Codigo de destilacion: `training/` dentro del repo
+- Estados de prefijo FP8: `prefix/prefix_states.pt` dentro del repo
+- Modelo base: zai-org/GLM-5.3-Flash (enlace directo no proporcionado en la informacion disponible)
+- No se han encontrado otros enlaces relevantes en la busqueda web; los resultados devueltos se refieren a una pelicula y no guardan relacion con el modelo.

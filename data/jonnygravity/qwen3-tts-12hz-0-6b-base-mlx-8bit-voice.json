@@ -1,0 +1,81 @@
+{
+  "schema": 2,
+  "id": "jonnygravity/qwen3-tts-12hz-0.6b-base-mlx-8bit-voice",
+  "slug": "jonnygravity-qwen3-tts-12hz-0-6b-base-mlx-8bit-voice",
+  "author": "jonnygravity",
+  "url": "https://huggingface.co/jonnygravity/qwen3-tts-12hz-0.6b-base-mlx-8bit-voice",
+  "created_at": "2026-12-23T22:02:02.000Z",
+  "updated_at": "2026-12-23T22:02:13.000Z",
+  "license": "apache-2.0",
+  "license_family": "oss",
+  "pipeline_tag": "text-to-speech",
+  "library": "mlx",
+  "languages": [
+    "en",
+    "zh",
+    "ja",
+    "ko",
+    "de",
+    "fr",
+    "ru",
+    "pt",
+    "es",
+    "it"
+  ],
+  "tags": [
+    "mlx",
+    "safetensors",
+    "qwen3_tts",
+    "tts",
+    "text-to-speech",
+    "8-bit",
+    "en",
+    "zh",
+    "ja",
+    "ko",
+    "de",
+    "fr",
+    "ru",
+    "pt",
+    "es",
+    "it",
+    "base_model:mlx-community/Qwen3-TTS-12Hz-0.6B-Base-8bit",
+    "base_model:quantized:mlx-community/Qwen3-TTS-12Hz-0.6B-Base-8bit",
+    "license:apache-2.0",
+    "region:us"
+  ],
+  "likes": 0,
+  "downloads_30d": 0,
+  "trending_score": 0,
+  "parameters": 905788672,
+  "parameters_human": "905.8M",
+  "storage_bytes": 1744067788,
+  "storage_human": "1.7 GB",
+  "context_length": null,
+  "base_model": "mlx-community/Qwen3-TTS-12Hz-0.6B-Base-8bit",
+  "formats": [
+    "mlx",
+    "safetensors"
+  ],
+  "is_conversational": false,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [],
+  "sources": [
+    {
+      "title": "How to Build a Strong Brand Identity Through Social Media",
+      "url": "https://kenji.ai/blog/build-brand-identity-social-media",
+      "snippet": "Jul 22, 2026 · Discover how to build a strong brand identity through social media with tips on visual design, brand voice, and content …Read more"
+    },
+    {
+      "title": "How to Create a Brand Identity on Social Media (2026)",
+      "url": "https://raysomestudio.com/blog-how-to-create-a-brand-identity-on-social-media/",
+      "snippet": "Create a brand identity on social media in 2026: a designer's step-by-step guide to your visual system, platform specs, brand voice, …Read more"
+    }
+  ]
+}

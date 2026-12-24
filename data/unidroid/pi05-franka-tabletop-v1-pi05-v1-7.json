@@ -39,6 +39,13 @@
   "removal_pattern": null,
   "renamed_to": null,
   "renamed_at": null,
-  "benchmarks": [],
+  "benchmarks": [
+    {
+      "task": null,
+      "dataset": "Franka Tabletop Pi0.5 Training Challenge – Phase 1",
+      "metric": "Success rate",
+      "value": 55
+    }
+  ],
   "sources": []
 }

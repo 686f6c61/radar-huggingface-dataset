@@ -2,85 +2,90 @@
 
 ## Resumen
 
-`cyttic/optionb-crnn-lc-augpre-hhdft-aug-human10bi-llmgen-50k-n500-s43` es un modelo de reconocimiento optico de escritura manuscrita (HTR, *handwritten text recognition*) a nivel de linea, desarrollado por el autor `cyttic` y publicado bajo licencia MIT. No es un modelo de lenguaje: se trata de una red neuronal convolucional recurrente (CRNN) con salida CTC, disenada para transcribir imagenes de lineas de texto manuscrito a cadenas de caracteres.
+El modelo `cyttic/optionb-crnn-lc-augpre-hhdft-aug-human10bi-llmgen-50k-n500-s43` es un sistema de reconocimiento de escritura manuscrita (HTR, Handwritten Text Recognition) basado en una arquitectura CRNN (red convolucional recurrente) con salida CTC, al estilo de PyLaia. Lo desarrolla el usuario `cyttic` y forma parte de una curva de aprendizaje experimental sobre el particionado HHD Option-B (`cyttic/hhd-optionb-split`), concretamente el punto de la curva con 500 líneas de entrenamiento procedentes de 29 escritores.
 
-El modelo emplea un diseno al estilo PyLaia: cinco bloques convolucionales seguidos de una BiLSTM de tres capas y una capa de decodificacion CTC. Con 5.329.926 parametros, es un modelo compacto pensado para entrenamiento e inferencia en entornos con recursos limitados. Forma parte de un estudio de curvas de aprendizaje (*learning curve*) sobre el split HHD Option-B, en concreto la ejecucion `lc_wgsaug_n500_s43`, centrada en medir el rendimiento con solo 500 lineas de entrenamiento procedentes de 29 escritores.
+El modelo resuelve la transcripción de líneas manuscritas a texto usando 5 bloques convolucionales seguidos de una BiLSTM de 3 capas y decodificación CTC voraz (greedy). Cuenta con aproximadamente 5,33 millones de parámetros, un tamaño que lo sitúa dentro de la categoría ligera de los sistemas HTR, apto para inferencia en hardware modesto.
 
-Su relevancia es metodologica y experimental: cuantifica cuanto puede rendir un CRNN pequeno con un volumen de datos muy reducido (500 lineas) y aumenta la informacion mediante *data augmentation* en tiempo de entrenamiento. El checkpoint parte de un modelo preentrenado (`cyttic/exp42-crnn-p0pre-aug-human10bi-hhdgeom-llmgen-50k`) y alcanza en test un CER de 0,1022 y un WER de 0,4228 sobre 955 lineas.
+Su relevancia es fundamentalmente experimental: sirve para estudiar el efecto de la cantidad de datos de entrenamiento y de la aumentación (aumentos 「pinkas」 y preentrenamiento desde un run previo con 10 veces más datos sintéticos generados por LLM) en el rendimiento HTR, con métricas publicadas sobre un conjunto de test de 955 líneas (CER 0,1022 y WER 0,4228). Es un artefacto de investigación, no un modelo de propósito general.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | CRNN con CTC (5 bloques convolucionales + BiLSTM de 3 capas, estilo PyLaia) |
+| Arquitectura | CRNN (5 bloques convolucionales + BiLSTM de 3 capas, estilo PyLaia) con salida CTC |
 | Parametros totales | 5.329.926 |
 | Parametros activos | no disponible (no es MoE) |
-| Longitud de contexto | no disponible (modelo de vision, entrada por lineas de imagen) |
+| Longitud de contexto | no disponible (modelo de lectura de líneas, sin ventana de contexto en el sentido de los LLM) |
 | Tipos de cuantizacion | no disponible |
-| Idiomas soportados | no disponible |
-| Licencia | MIT |
-| Formato de pesos | safetensors |
+| Idiomas soportados | no disponibles (entrenado sobre transcripciones del dataset HHD; idioma de los datos no especificado) |
+| Licencia | CC BY-NC-SA 4.0 |
+| Formato de pesos | safetensors (acompañado de results.json, test_predictions.tsv y logs de entrenamiento) |
 
 ## Arquitectura y entrenamiento
 
-La arquitectura es una CRNN clasica para HTR: una torre convolucional de cinco bloques extrae caracteristicas de la imagen de la linea, una BiLSTM de tres capas modela la secuencia temporal y una capa lineal con decodificacion CTC greedy produce la transcripcion. El modelo sigue el esquema de PyLaia, con pooling en altura para colapsar la dimension vertical y preservar la horizontal. No incorpora mecanismos de atencion ni decodificacion especulativa.
+La arquitectura es una CRNN clásica para HTR: 5 bloques convolucionales que extraen características locales de la imagen de la línea manuscrita, seguidos de una red recurrente bidireccional de 3 capas (BiLSTM) que modela dependencias temporales a lo largo del ancho de la imagen, y una cabeza de predicción con función de pérdida CTC y decodificación greedy en inferencia. Este esquema es el utilizado por PyLaia, referencia habitual en competiciones de HTR (ICFHR, IJDAR). El modelo tiene 5.329.926 parámetros.
 
-El entrenamiento se realizo sobre el split HHD Option-B (`cyttic/hhd-optionb-split`), en la ejecucion `lc_wgsaug_n500_s43` con semilla 43. Se usaron 500 lineas de entrenamiento de 29 escritores (subconjuntos anidados de escritores con `SUBSET_SEED` 42) y un conjunto de desarrollo fijo del 20 por ciento de escritores. El mejor epoch fue el 44, sin fase 2. El modelo parte del checkpoint `cyttic/exp42-crnn-p0pre-aug-human10bi-hhdgeom-llmgen-50k`. Se aplico *augmentation* en tiempo de entrenamiento mediante `exp42_pinkas/pinkas_augment.py`. La evaluacion en test se hizo con decodificacion greedy sobre entrada con *contrast stretch*.
+El entrenamiento se realizó sobre el split Option-B de HHD (`cyttic/hhd-optionb-split`) con el run `lc_wgsaug_n500_s43`, semilla 43, usando una curva de aprendizaje con 500 líneas de entrenamiento de 29 escritores (subconjuntos anidados de escritores con `SUBSET_SEED 42`). Se partió de los pesos preentrenados de `cyttic/exp42-crnn-p0pre-aug-human10bi-hhdgeom-llmgen-50k`, es decir, un run previo con aumentación y datos sintéticos generados por LLM (10 veces «human10bi», 50k muestras). Se aplicó aumentación de datos en entrenamiento (`exp42_pinkas/pinkas_augment.py`), y el mejor epoch fue el 44 sobre el 20 % fijo de escritores de validación, sin fase 2. En test se aplicó preprocesado de contraste estirado (contrast-stretching) sobre las imágenes de entrada.
 
 ## Capacidades
 
-- Reconocimiento de texto manuscrito a nivel de linea (transcripcion imagen a texto).
-- Decodificacion CTC greedy para generar la secuencia de caracteres.
-- Entrenado especificamente para el dominio HHD (escritura historica manuscrita).
-- No soporta *tool calling* ni *function calling*.
-- No soporta agentes ni razonamiento multi-paso.
-- Capacidades multilingues: no disponible.
-- No dispone de modo *thinking*, vision general, audio ni otras capacidades fuera del HTR.
+- Reconocimiento de texto manuscrito a nivel de línea (transcripción imagen a texto).
+- Decodificación CTC voraz (greedy), con las limitaciones propias de este método frente a decodificación con modelo de lenguaje.
+- Entrenamiento con aumentación de datos y preentrenamiento desde un modelo previo con datos sintéticos generados por LLM.
+- Funciona sobre imágenes preprocesadas con estiramiento de contraste.
+- No dispone de generación de texto libre, razonamiento, código, matemáticas, visión general, tool calling, agentes ni capacidades multilingües en el sentido de los LLM.
 
 ## Casos de uso
 
-- Digitalizacion de archivos historicos: el modelo transcribe lineas de manuscritos del corpus HHD, adecuado para proyectos de preservacion documental que requieran un CRNN ligero y entrenable con pocos datos.
-- Linea base en estudios de curvas de aprendizaje: sirve como referencia reproducible (semilla 43, 500 lineas) para comparar el efecto del volumen de datos en HTR.
-- Prototipado rapido en HTR: sus 5,3 millones de parametros permiten iterar y desplegar en CPU o GPU modesta sin infraestructura pesada.
-- Investigacion en *data augmentation*: el checkpoint documenta el uso de `pinkas_augment.py`, util para reproducir experimentos de aumento de datos.
-- Evaluacion comparativa de arquitecturas CRNN: punto de comparacion para arquitecturas basadas en transformers o attention en HTR con presupuesto de datos bajo.
-- Experimentos de ajuste fino con pocos escritores: el modelo parte de un preentrenamiento y puede adaptarse a nuevos conjuntos pequenos de escritores.
+- Transcripción de manuscritos históricos o archivos: el modelo convierte líneas manuscritas escaneadas en texto plano, aplicable a digitalización de legajos y colecciones documentales, siempre que la calidad de imagen y el preprocesado (contraste estirado) sean los adecuados.
+- Línea base experimental para curvas de aprendizaje en HTR: al estar entrenado con exactamente 500 líneas de 29 escritores, permite comparar el efecto de la cantidad de datos frente a otros modelos de la misma serie.
+- Estudio de aumentación de datos («pinkas», pre-aumentación, datos sintéticos LLM): el modelo y sus resultados publicados (CER 0,1022, WER 0,4228) sirven para validar métodos de aumentación en condiciones controladas.
+- Investigación sobre preentrenamiento con datos sintéticos generados por LLM: el run parte de un modelo preentrenado con 50k muestras LLM son «human10bi», por lo que es útil como referencia en estudios de destilación o generación sintética de datos HTR.
+- Prototipado de sistemas de lectura de formularios manuscritos en entornos de investigación con pocos datos anotados (500 líneas), donde el coste de etiquetado es el factor limitante.
+- Evaluación comparativa de decodificadores CTC: disponer de `test_predictions.tsv` permite analizar errores y comparar decodificación greedy con estrategias más avanzadas (beam search, modelos de lenguaje) sobre el mismo modelo.
 
 ## Benchmarks y rendimiento
 
-Resultados en test (955 lineas, decodificacion greedy, entrada con *contrast stretch*):
+Los únicos resultados publicados en la información disponible son los del test propio del autor (955 líneas, decodificación greedy, entrada con contraste estirado):
 
-| Metrica | Valor |
-|---|---|
-| CER | 0,1022 |
-| WER | 0,4228 |
+| Conjunto | Métrica | Valor |
+|---|---|---|
+| Test (955 líneas) | CER | 0,1022 |
+| Test (955 líneas) | WER | 0,4228 |
 
-No se han publicado resultados de benchmarks comparativos con otros modelos en la informacion disponible.
+No se han publicado resultados de benchmarks estandarizados (MMLU, HumanEval, GSM8K u otros) en la información disponible, ya que el modelo no es un LLM de propósito general.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: muy baja; con 5,3 millones de parametros, el modelo cabe holgadamente en menos de 1 GB en precision completa.
-- GPU recomendadas: cualquier GPU consumer moderna (GTX 1650, RTX 3060, RTX 4090) es mas que suficiente; tambien A100/H100 para lotes grandes.
-- Cabe en GPU consumer: si, en practicamente cualquier GPU consumer e incluso en CPU.
-- Opciones de despliegue: inferencia directa con PyTorch cargando `model.safetensors`; integracion en pipelines PyLaia; exportacion a ONNX no documentada.
-- Latencia y throughput: no disponibles en la informacion proporcionada.
+- VRAM estimada: con 5,33 millones de parámetros, los pesos ocupan aproximadamente 21 MB en fp32 (unas decenas de MB contando buffers y salidas intermedias de la BiLSTM y la red convolucional). Cabe en cualquier GPU de consumo.
+- GPU recomendadas: cualquiera con al menos unos pocos GB de VRAM; para lotes grandes se recomienda una RTX 3060 o superior, aunque es viable en GPU integradas y CPU.
+- Opciones de despliegue: al ser un modelo PyLaia-style con pesos safetensors, el despliegue natural es mediante el ecosistema PyLaia o PyTorch propio; no hay soporte documentado para vLLM, llama.cpp, Ollama o TGI (no son aplicables a este tipo de modelo).
+- Latencia y throughput: no disponibles en la información proporcionada.
 
 ## Comparativa con modelos similares
 
-No disponible. La informacion proporcionada no incluye modelos comparables de la misma categoria con datos de parametros, contexto o rendimiento.
+| Modelo | Parametros | Tarea | Licencia | Disponibilidad |
+|---|---|---|---|---|
+| cyttic/optionb-crnn-lc-augpre-hhdft-aug-human10bi-llmgen-50k-n500-s43 | 5,33 M | HTR (línea manuscrita) | CC BY-NC-SA 4.0 | Hugging Face |
+| cyttic/exp42-crnn-p0pre-aug-human10bi-hhdgeom-llmgen-50k | no disponible | HTR (preentrenamiento base de este run) | no disponible en esta ficha | Hugging Face |
+| Otros modelos HTR estilo PyLaia | no disponible | HTR | variable | no disponible |
+
+No se dispone de datos detallados de los modelos comparables en la información proporcionada, por lo que la comparativa se limita a señalar el modelo preentrenado del que deriva el run y a indicar que esta familia usa el mismo esquema CRNN+CTC.
 
 ## Limitaciones y advertencias
 
-- Entrenado con solo 500 lineas de 29 escritores: alta probabilidad de sobreajuste a esos escritores y baja generalizacion a otros estilos.
-- WER elevado (0,4228) frente al CER (0,1022), lo que indica errores frecuentes a nivel de palabra pese a caracteres mayoritariamente correctos.
-- Dominio restringido a escritura manuscrita del corpus HHD; no es un modelo de lenguaje ni un OCR general.
-- Riesgo de alucinacion de caracteres propio de la decodificacion CTC en lineas ambiguas o de baja calidad.
-- Idiomas soportados no documentados; probablemente limitado al idioma del corpus de entrenamiento.
-- Licencia MIT permite uso comercial, pero el rendimiento con tan pocos datos desaconseja su uso en produccion sin reentrenamiento.
-- Sin datos de sesgos ni evaluacion de robustez fuera del split de test.
+- Licencia CC BY-NC-SA 4.0: uso comercial prohibido y obligación de compartir derivados con la misma licencia. Es un impedimento directo para producción empresarial.
+- Modelo de investigación con 0 descargas y 0 likes, y sin model card detallada más allá de las métricas de test; no hay garantías de soporte ni mantenimiento.
+- Entrenado con solo 500 líneas de 29 escritores, con un WER de 0,4228 que indica un rendimiento limitado, especialmente si se requiere transcripción exacta.
+- Decodificación greedy sin modelo de lenguaje: no corrige errores léxicos, a diferencia de pipelines con LM o beam search.
+- Preprocesado específico (estiramiento de contraste) necesario; otras distribuciones de imagen pueden degradar el rendimiento.
+- El idioma de los manuscritos no se especifica explícitamente, por lo que no puede asumirse cobertura multilingüe.
+- Al ser un modelo HTR de línea, no gestiona páginas completas ni segmentación de líneas por sí mismo; requiere un pipeline de segmentación previo.
+- Riesgo de sobreajuste a los escritores de HHD (29 escritores) y de sesgo hacia características de escritura de ese conjunto.
 
 ## Enlaces
 
 - Hugging Face: https://huggingface.co/cyttic/optionb-crnn-lc-augpre-hhdft-aug-human10bi-llmgen-50k-n500-s43
-- Split de datos: https://huggingface.co/cyttic/hhd-optionb-split
-- Checkpoint preentrenado: https://huggingface.co/cyttic/exp42-crnn-p0pre-aug-human10bi-hhdgeom-llmgen-50k
+- Dataset de particionado HHD Option-B: https://huggingface.co/cyttic/hhd-optionb-split
+- Modelo preentrenado base: https://huggingface.co/cyttic/exp42-crnn-p0pre-aug-human10bi-hhdgeom-llmgen-50k
+- Archivos incluidos en el repositorio: model.safetensors, results.json, test_predictions.tsv y logs de entrenamiento (dentro del propio repositorio).

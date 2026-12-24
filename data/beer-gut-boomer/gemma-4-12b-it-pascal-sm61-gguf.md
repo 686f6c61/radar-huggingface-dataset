@@ -2,50 +2,54 @@
 
 ## Resumen
 
-Gemma-4-12B-it-Pascal-sm61-GGUF es una redistribucion cuantizada en formato GGUF del modelo google/gemma-4-12B-it, publicada por el usuario Beer-Gut-Boomer dentro de su proyecto "Pascal sm_61 18-Model LLM Training & Audited K-Quant Factory". El objetivo no es mejorar el modelo base, sino producir una conversion auditable y optimizada especificamente para GPUs NVIDIA Pascal (compute capability sm_61, familias GP108 a GP102) y CPUs antiguas con AVX1, entornos donde las cuantizaciones comunitarias habituales rinden peor o directamente fallan por depender de Tensor Cores, BF16 o kernels AVX2/AVX-512.
+Gemma-4-12B-it-Pascal-sm61-GGUF es una conversion cuantizada en GGUF del modelo google/gemma-4-12B-it, publicada por el usuario Beer-Gut-Boomer dentro de la iniciativa "Pascal Factory". Su objetivo no es entrenar un modelo nuevo, sino adaptar la inferencia de un modelo de 11.907.350.576 parametros a GPUs NVIDIA Pascal (sm_61, tier GP104 de 8-16 GB) y a hosts antiguos con AVX1, evitando formatos y operaciones que penalizan especialmente a esa arquitectura (BF16, F16, tensor cores).
 
-El modelo base tiene 11.907.350.576 parametros (aproximadamente 12B, arquitectura densa) y se distribuye bajo licencia Apache 2.0. Esta release se centra en tres decisiones tecnicas: cero entrenamiento por gradiente (sin LoRA ni RL, para evitar deriva de comportamiento), calibracion con llama-imatrix sobre un corpus propio de unos 630K tokens orientado a codigo y tool calling, y cuantizacion restringida a K-quants lineales de ancho par (Q4_K, Q6_K, Q8_0) con normas y routers en F32. El resultado es un repositorio de 29,4 GB con varios ficheros GGUF y verificacion SHA256.
+La pieza diferencial es el perfil estricto de cuantizacion lineal K-quant: solo Q4_K, Q6_K y Q8_0, con normas y routers en F32, y calibracion con llama-imatrix sobre un corpus de aproximadamente 630.000 tokens orientado a codigo Python/C++17/CUDA sm_61, tool calling y JSON. Esto busca preservar la precision en tareas de codigo y salida estructurada con cero deriva respecto al checkpoint original, sin aplicar LoRA ni RL sobre los pesos base.
 
-Su relevancia actual es de nicho pero muy concreta: permite ejecutar un modelo conversacional de 12B en tarjetas como GTX 1070/1080, Quadro P5000 o Tesla P40 con un perfil de cuantizacion disenado para el hardware real de esas GPUs, algo que las releases estandar no garantizan.
+Es relevante ahora porque el parque de GPUs Pascal (GTX 1070/1080, GTX 1080 Ti, Quadro P5000, Tesla P40) sigue siendo abundante en entornos economicos y despliegues locales, y las cuantizaciones habituales (IQ*, MXFP4, mixtures con Q3_K/Q5_K) rinden mal en sm_61. Este repo ofrece una alternativa auditada y verificable para esos equipos.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer denso (modelo base google/gemma-4-12B-it; detalles de capas no disponibles) |
+| Arquitectura | No disponible en detalle (modelo base google/gemma-4-12B-it, pipeline text-generation; el repo solo documenta el empaquetado GGUF) |
 | Parametros totales | 11.907.350.576 (metadatos del Hub) |
-| Parametros activos | No aplica (modelo denso) |
-| Longitud de contexto | No disponible en la informacion proporcionada (la model card menciona KV de 131K en recetas de despliegue) |
-| Tipos de cuantizacion | Q4_K, Q6_K, Q8_0 (solo K-quants lineales de ancho par; normas y routers en F32) |
+| Parametros activos | No disponible |
+| Longitud de contexto | No disponible |
+| Tipos de cuantizacion | Q4_K, Q6_K, Q8_0 (K-quants lineales de ancho de bits par; F32 en normas y routers) |
 | Idiomas soportados | No disponible |
 | Licencia | Apache 2.0 |
-| Formato de pesos | GGUF (libreria `gguf`, ejecutable con llama.cpp y derivados) |
+| Formato de pesos | GGUF (libreria gguf, compatible con llama.cpp y derivados) |
+| Tamano del repositorio | 29,4 GB |
+| Base | google/gemma-4-12B-it |
+| Audicion | PASS en pascal_gguf_audit.py: 0 BF16, 0 F16, 0 IQ*, 0 Q3_K, 0 Q5_K, 0 MXFP4, con SHA256SUMS |
+| Uso previsto | Conversacional (tag conversational), text-generation, endpoints compatible |
 
 ## Arquitectura y entrenamiento
 
-El modelo base es un transformer denso de aproximadamente 12B parametros de Google. Esta release no aplica ningun tipo de entrenamiento adicional: la model card indica explicitamente `do_lora = False`, es decir, cero gradiente, cero LoRA y cero RL sobre los pesos originales. La razon declarada es evitar olvido catastrofico y deriva de comportamiento durante la conversion, incluyendo checkpoints nativos en MXFP4 cuando existen.
+El modelo hereda la arquitectura del checkpoint google/gemma-4-12B-it, cuya configuracion tecnica detallada no se recoge en la model card aportada mas alla del tamano (11,9 mil millones de parametros) y la tarea de generacion de texto. El repo no documenta capa por capa si el modelo base es un transformer denso, hibrido o MoE; la informacion disponible solo describe el proceso de conversion.
 
-Las innovaciones de esta release son de proceso de cuantizacion, no de arquitectura. Primero, una calibracion con `llama-imatrix` sobre un corpus propio de aproximadamente 630K tokens con esta composicion: 40% Python/C++17/CUDA orientado a sm_61, 25% tool calling y JSON, 20% matematicas y razonamiento, y 15% prosa. Segundo, una restriccion estricta del perfil de cuantizacion a Q4_K, Q6_K y Q8_0 con normas y routers en F32, prohibiendo BF16, F16, IQ*, Q3_K, Q5_K y MXFP4. La justificacion tecnica es que Pascal sm_61 carece de Tensor Cores, tiene una tasa nativa de FP16 de 1:64 y si dispone de INT8 via `__dp4a`; el bloque `block_q4_K` (144 bytes, `qs[128]`) se alinea con lineas de cache de 128 bytes y desempaqueta nibbles de 4 bits en dos operaciones ALU antes del `__dp4a`, frente a las tablas de lookup de 9 operaciones de IQ4_XS o el trafico extra de mascaras de Q5_K. Tercero, una auditoria automatizada con `pascal_gguf_audit.py` que verifica cero tensores prohibidos, acompanada de ficheros SHA256SUMS.
+El proceso de Beer-Gut-Boomer es estrictamente de cuantizacion, sin fine-tuning: do_lora = False y cero actualizaciones por gradiente, para evitar olvido catastrofico. Se emplea llama-imatrix con un corpus de calibracion de aproximadamente 630.000 tokens (40 % Python/C++17/CUDA sm_61, 25 % tool_call/JSON, 20 % matematicas y razonamiento, 15 % prosa) para calcular pesos de importancia por activacion y guiar el redondeo de Q4_K y Q6_K. El perfil de cuantizacion es exclusivamente lineal y de ancho par, lo cual alinea block_q4_K (144 bytes, qs[128]) con lineas de cache GPU de 128 bytes y permite unpack en dos operaciones ALU antes de __dp4a, operacion nativa de INT8 en Pascal que compensa la ausencia de tensor cores y el bajo ratio nativo de FP16 (1:64).
 
 ## Capacidades
 
-- Generacion de texto conversacional (pipeline `text-generation`, tag `conversational`).
-- Razonamiento y matematicas, reforzados en la calibracion imatrix con un 20% del corpus.
-- Generacion de codigo en Python, C++17 y CUDA, con un 40% del corpus de calibracion dedicado a estos lenguajes.
-- Tool calling y function calling en formato JSON, con un 25% del corpus orientado a `<tool_call>` y JSON; la model card menciona etiquetas think para el modo de razonamiento.
-- Salidas estructuradas en JSON, beneficiadas por la calibracion especifica de tool schemas.
-- Capacidades multilingues: no disponibles en la informacion proporcionada.
-- Vision, audio u otras modalidades: no disponibles en la informacion proporcionada.
+- Generacion de texto conversacional multi-turno (pipeline text-generation, tag conversational).
+- Aplicability la base Gemma-4-12B-it, con rendimiento esperado en codigo (Python, C++17, CUDA sm_61) gracias a la calibracion imatrix orientada a codigo.
+- Salida estructurada y tool calling en formato tool_call/JSON; el 25 % del corpus de calibracion incide en estos pesos.
+- Razonamiento y matematicas: el 20 % del corpus de calibracion cubre esta clase de tareas.
+- Ejecucion en hardware Pascal sin tensor cores, mediante operaciones dp4a y cuantizaciones compatibles.
+- Compatible con endpoints, segun los tags del repo.
+- Capacidades multilingues, vision, audio o thinking mode: no disponibles en la informacion proporcionada.
 
 ## Casos de uso
 
-- Asistente de codigo en estaciones de trabajo antiguas: un desarrollador con una GTX 1080 Ti (11 GB) puede cargar el fichero Q6_K y usar el modelo para autocompletado, explicacion de codigo y generacion de funciones Python o C++17, aprovechando la calibracion imatrix orientada a codigo que preserva pesos sensibles a sintaxis.
-- Automatizacion de tool calling en pipelines internos: el modelo puede generar llamadas JSON a APIs con esquemas estrictos gracias al 25% del corpus de calibracion dedicado a `<tool_call>` y JSON, integrándose en scripts de orquestacion que ejecutan herramientas locales.
-- Atencion al cliente o chat multi-turno en entornos con hardware legacy: el formato conversacional del modelo base y su ventana de contexto (131K segun las recetas de despliegue de la model card) permiten mantener conversaciones largas en servidores con Tesla P40 o Quadro P6000.
-- Generacion asistida de codigo CUDA para sm_61: el corpus de calibracion incluye CUDA orientado a sm_61, por lo que el modelo es especialmente adecuado para escribir kernels `__dp4a` o codigo de bajo nivel para GPUs Pascal.
-- Razonamiento matematico en entornos educativos o de investigacion sin GPU moderna: con Q4_K (6,50 GiB) cabe en GPUs de 8 GB como GTX 1070/1080, permitiendo desplegar un modelo de 12B en laboratorios con hardware de hace una decada.
-- Despliegue con offload en GPUs de 4 GB: mediante PolyStrata (`PeerExpertCache`), el modelo puede ejecutarse en tarjetas como RTX 1050 Ti 4 GB con apoyo de RAM del host, util para prototipado en equipos Z420 o similares.
-- Evaluacion comparativa de cuantizaciones: investigadores que estudian el impacto de K-quants en modelos de 12B pueden usar este repo como referencia auditable con SHA256SUMS y perfil de cuantizacion documentado.
+- Despliegue local en GPUs GP104: GTX 1070/1080 (8 GB) con Q4_K, GTX 1080 Ti (11 GB) con Q6_K y Quadro P5000 (16 GB) con Q8_0, usando llama.cpp o ik_llama.cpp en sm_61; es la via mas directa de explotar el modelo sin depender de tensor cores.
+- Asistencia conversacional en estaciones de trabajo antiguas: el tag conversational y el pipeline de texto permiten chat multi-turno en equipos con CPU Ivy Bridge (AVX1) y GPUs Pascal, evita los formatos que no rinden en esas plataformas.
+- Generacion de codigo con salida estructurada: la calibracion sobre Python/C++17/CUDA y JSON hace del modelo una opcion razonable para asistentes de programacion que emiten respuestas o tool calls en JSON sobre hardware Pascal.
+- Servicios con APIs de herramienta en integraciones de automatizacion: el peso de calibracion en tool_call/JSON permite construir agentes que ejecutan funciones externas en entornos con presupuesto de hardware bajo.
+- Prototipado de inferencia economica en entornos educativos: el modelo cabe en 8-16 GB y se ejecuta con llama.cpp, lo que facilita laboratorios con tarjetas de segunda mano y servidores reacondicionados.
+- Inferencia fuera de VRAM: mediante PolyStrata (strata-poly) se puede operar en configuraciones con 4-16 GB de VRAM y RAM del host, segun la documentacion del autor.
+- Evaluacion y reproducion de cuantizaciones: el repo incluye SHA256SUMS y un script de auditoria que permite verificar la ausencia de tensores prohibidos (BF16/F16/IQ*/Q3_K/Q5_K/MXFP4), util para auditores de modelos y equipos de seguridad de la cadena de suministro.
 
 ## Benchmarks y rendimiento
 
@@ -53,44 +57,42 @@ No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: el fichero Q4_K ocupa 6,50 GiB y es el de menor huella; el repo completo pesa 29,4 GB, por lo que existen variantes Q6_K y Q8_0 de mayor tamano (tamanos exactos por fichero no disponibles en el extracto).
-- GPU recomendadas segun la model card: Tier 3 (8-16 GB, GP104) con GTX 1070/1080, Quadro P4 y Quadro P5000; tambien menciona GTX 1080 Ti 11 GB para Q6_K, P5000 16 GB para Q8_0, y GPUs de 4 GB como GT 1030, GTX 1050 Ti y Quadro P2000/P2200 con offload.
-- Cabe en GPU consumer: si, en GTX 1070/1080 8 GB con Q4_K, GTX 1080 Ti 11 GB con Q6_K y Quadro P5000 16 GB con Q8_0. En GPUs de 4 GB requiere PolyStrata u offload a RAM.
-- Opciones de despliegue: llama.cpp (custom y estandar), ik_llama.cpp con soporte sm_61, Pascal-GP102-sFNX-Port, PolyStrata (`strata-poly`) para offload, y motores multi-GPU con TP=2 y BAR1 P2P Ring para dual P6000/P40.
-- Latencia y throughput: no disponibles en la informacion proporcionada.
-- Nota de hardware: la release esta pensada para GPUs sin Tensor Cores y hosts con AVX1 sin AVX2/FMA/BMI2 (por ejemplo, Ivy Bridge), por lo que los kernels emplean `__dp4a` y K-quants lineales en lugar de rutas BF16 o IQ*.
+- VRAM estimada: aproximadamente 8 GB para Q4_K, 11 GB para Q6_K (GTX 1080 Ti) y 16 GB para Q8_0 (Quadro P5000), segun las recomendaciones de la model card por cuadrante.
+- GPU recomendadas dentro del perfil: GTX 1070/1080 (8 GB), GTX 1080 Ti (11 GB), Quadro P5000 (16 GB); tambien se mencionan P4, P6000, Tesla P40, GT 1030, GTX 1050 Ti, Quadro P2000/P2200 y P5000 como hardware de la familia sm_61.
+- Configuraciones fuera de VRAM: con 4-16 GB de VRAM y RAM del host, el autor menciona PolyStrata (strata-poly) como motor de offload.
+- Motores de inferencia: ik_llama.cpp con soporte sm_61, llama.cpp, Pascal-GP102-sFNX-Port y PolyStrata; el repo no confirma compatibilidad explicita con vLLM, TGI ni Ollama.
+- Latencia y throughput: no disponibles.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Rendimiento | Licencia | Disponibilidad |
+| Modelo | Parametros | Contexto | Formatos de cuantizacion | Licencia | Enfoque |
 |---|---|---|---|---|---|
-| Gemma-4-12B-it-Pascal-sm61-GGUF (esta release) | 11,9B | No disponible | Benchmarks no disponibles | Apache 2.0 | Hugging Face, 1724 descargas, 1 like |
-| google/gemma-4-12B-it (modelo base) | 11,9B | No disponible | Benchmarks no disponibles en esta ficha | Apache 2.0 | Hugging Face (modelo oficial) |
-| GGUFs comunitarios estandar de Gemma-4-12B-it | 11,9B | No disponible | No disponible | Apache 2.0 | Hugging Face (multitud de repos) |
-| Gemma-4-26B-A4B (mencionado en la model card como MoE) | No disponible | No disponible | No disponible | No disponible | Hugging Face (referenciado por el autor) |
-
-La diferencia clave frente al modelo base y a los GGUFs comunitarios es el publico objetivo: esta release aplica cuantizacion lineal de ancho par con auditoria y calibracion imatrix orientada a codigo y tool calling, mientras que las conversiones estandar se optimizan para Ampere/Hopper y CPUs AVX2/AVX-512.
+| Gemma-4-12B-it-Pascal-sm61-GGUF (Beer-Gut-Boomer) | 11.907.350.576 | No disponible | Q4_K, Q6_K, Q8_0 (lineales; sin BF16/F16/IQ*/MXFP4) | Apache 2.0 | GGUF optimizado para Pascal sm_61 y hosts AVX1 |
+| google/gemma-4-12B-it | No disponible | No disponible | Segun repositorio original (no verificado) | No disponible en la informacion aportada | Modelo base de Google |
+| Cuantizaciones comunitarias estandar de gemma-4-12B-it | 11.9B aprox. | No disponible | IQ*, Q3_K, Q5_K, MXFP4, etc. | Variable | Tuned para Ampere/Hopper con tensor cores y AVX2/AVX-512 |
+| No se dispone de datos de rendimiento de alternativas comparables en la informacion proporcionada | — | — | — | — | — |
 
 ## Limitaciones y advertencias
 
-- La release no anade entrenamiento ni fine-tuning: cualquier sesgo, alucinacion o limitacion del modelo base google/gemma-4-12B-it se conserva intacta.
-- La cuantizacion Q4_K introduce perdida de precision respecto a los pesos originales; aunque la calibracion imatrix mitiga el impacto en codigo y tool calling, no lo elimina.
-- Los idiomas soportados no estan documentados en la informacion disponible; el modelo base de Google suele ser multilingue, pero no hay confirmacion en esta ficha.
-- La longitud de contexto no esta confirmada en la informacion proporcionada; la model card menciona KV de 131K en recetas de despliegue, pero no es una especificacion oficial del modelo.
-- El perfil de cuantizacion esta restringido deliberadamente a Q4_K, Q6_K y Q8_0: no hay variantes Q2_K, Q3_K, Q5_K ni IQ* para usuarios que necesiten menor huella o mayor calidad que Q8_0.
-- El modelo esta optimizado para Pascal sm_61 y AVX1; en GPUs Ampere/Hopper o CPUs AVX-512 puede no aprovechar las rutas rapidas de cuantizacion y no es la opcion mas eficiente.
-- La licencia Apache 2.0 permite uso comercial, pero el usuario debe verificar las condiciones del modelo base google/gemma-4-12B-it, ya que esta release es una redistribucion.
-- El repositorio tiene 1 like y 1724 descargas: es una release de nicho con poca validacion comunitaria; conviene ejecutar la auditoria SHA256SUMS antes de usarla en produccion.
-- El autor recomienda PolyStrata para pesos que excedan la VRAM de una sola tarjeta; sin ese motor, los ficheros Q6_K y Q8_0 pueden no caber en GPUs de 8 GB.
+- Sin datos de contexto, idiomas ni arquitectura detallada en la model card; cualquier integracion de produccion debe verificar estos extremos contra el repositorio del modelo base.
+- No hay resultados de benchmarks publicados; la calibracion imatrix orientada a codigo y tool call beneficia a esas tareas, pero no se cuantifica la degradacion en otros dominios.
+- Al ser una cuantizacion Q4_K/Q6_K/Q8_0 no se elimina el riesgo de alucinacion ni los sesgos del modelo base Gemma-4-12B-it.
+- El perfil excluye IQ*, Q5_K y MXFP4; en hardware no Pascal este GGUF puede quedarse sin usar motores optimizados para esos formatos.
+- La receta indicada recomienda motores y repositorios propios del autor (sFNX, PolyStrata, scripts de auditoria); conviene auditar la cadena de suministro aunque el repo incluya SHA256SUMS.
+- Licencia Apache 2.0 segun los metadatos del Hub, pero la documentacion del autor sobre su pipeline no detalla condiciones adicionales; revisar el repartiro original antes de desplegar comercialmente.
+- No se confirma compatibilidad con vLLM, TGI ni Ollama; el despliegue documentado se apoya en llama.cpp/ik_llama.cpp.
+- No se indica si el modelo soporta tool calling de forma nativa o si depende del formato JSON emitido tras la calibracion; validar con pruebas antes de produccion.
 
 ## Enlaces
 
-- Repositorio Hugging Face: https://huggingface.co/Beer-Gut-Boomer/Gemma-4-12B-it-Pascal-sm61-GGUF
+- Modelo en Hugging Face: https://huggingface.co/Beer-Gut-Boomer/Gemma-4-12B-it-Pascal-sm61-GGUF
 - Modelo base: https://huggingface.co/google/gemma-4-12B-it
-- Proyecto Pascal sm_61 LLM Training Factory: https://github.com/Hypo30285/Pascal-sm61-LLM-Training-Factory
-- Script de auditoria pascal_gguf_audit.py: https://github.com/Hypo30285/Pascal-sm61-LLM-Training-Factory/blob/main/scripts/pascal_gguf_audit.py
-- Matriz de motores y modelos: https://github.com/Hypo30285/Pascal-sm61-LLM-Training-Factory/blob/main/ENGINE_MODEL_MATRIX.md
+- Guia de arquitectura sm_61 y scripts de auditoria: https://huggingface.co/spaces/Beer-Gut-Boomer/Pascal-sm61-Architecture-Guide
+- Coleccion completa Pascal Factory: https://huggingface.co/collections/Beer-Gut-Boomer/pascal-factory-by-beer-gut-boomer-complete-sm-61-suite-6b201cb3437f5c528d392120
+- Coleccion GP104 8-16 GB: https://huggingface.co/collections/Beer-Gut-Boomer/pascal-factory-gp104-mid-range-tier-816-gb-6b28a1b99c724b64abd44f47
+- Estudio economico: https://beer-gut-boomer-pascal-sm61-architecture-guide.static.hf.space/economics.html
+- Philosophy paper: https://beer-gut-boomer-pascal-sm61-architecture-guide.static.hf.space/philosophy.html
+- Monitor de nube en vivo: https://hypo30285.github.io/pascal-factory-monitor/
 - Pascal-GP102-sFNX-Port: https://github.com/Hypo30285/Pascal-GP102-sFNX-Port
-- PolyStrata (offload en Z420 con RTX 1050 Ti 4 GB): https://github.com/Hypo30285/PolyStrata-on-13-year-old-Z420-with-RTX-1050Ti-4GB
-- Q4R sFNX Race (multi-GPU dual P6000/P40): https://github.com/Hypo30285/Qwen4-35B-A3B-Pascal-GP102-sFNX-Race
-- Qwen3.8-27B sFNX (motor de inferencia denso): https://github.com/Hypo30285/Qwen-3.8-27B-Dense-sFNX-DFlash2-Inference-Engine
+- Matriz de motores y modelos: https://huggingface.co/spaces/Beer-Gut-Boomer/Pascal-sm61-Architecture-Guide/blob/main/ENGINE_MODEL_MATRIX.md
+- PolyStrata: https://github.com/Hypo30285/PolyStrata-on-13-year-old-Z420-with-RTX-105

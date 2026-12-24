@@ -2,105 +2,100 @@
 
 ## Resumen
 
-`avelin-ai/qwen4-35b-a3b-neuron-neff` es un artefacto de grafos de ejecución precompilados (NEFF, Neuron Executable File Format) para ejecutar el modelo `Qwen/Qwen4-35B-A3B` sobre aceleradores AWS Inferentia2 y Trainium. Lo publica AVELIN AI, que mantiene el port de código abierto `avelin-ai/qwen4-neuron` que adapta el modelo base a NeuronCores. No es un modelo de pesos: es una caché de compilación lista para usar.
+`avelin-ai/qwen4-35b-a3b-neuron-neff` es un artefacto de grafos de ejecución precompilados (NEFF) para AWS Neuron, generados por AVELIN AI, que permiten ejecutar el modelo Mixture-of-Experts `Qwen/Qwen4-35B-A3B` (35.000 millones de parámetros totales, 3.000 millones activos) sobre NeuronCores de AWS Inferentia2 mediante el port de código abierto `avelin-ai/qwen4-neuron`. No es un modelo de pesos: el repositorio ocupa 0,3 GB y contiene cero pesos, que se inyectan en tiempo de ejecución directamente desde el repositorio base de Qwen.
 
-El modelo base es un Mixture-of-Experts de 35.000 millones de parámetros totales con 3.000 millones activos por token. El artefacto cubre chunks de prefill `T ∈ {1, 512, 1024, 2048}` y cachés KV de hasta 32.768 tokens, con ejecución en `bf16` y router MoE en `fp32`. Su relevancia práctica es reducir el tiempo de arranque en `inf2.24xlarge` de unos 24 minutos de compilación HLO a unos 7 minutos de trazado y carga de dispositivo.
+La relevancia del artefacto está en el arranque sin compilación: al precargar la caché de compilación de Neuron se elimina la compilación HLO de primera ejecución. Según la model card, la ejecución de texto con MTP pasa de 49 a 31 minutos en `inf2.24xlarge` (12 NeuronCore-v2), y lo único que queda es cargar cada grafo en su core la primera vez. La versión v0.2 cubre texto, imágenes y vídeo, decodificación especulativa MTP y lotes de 4 u 8 peticiones.
 
-El repositorio ocupa 0,1 GB y contiene 135 grafos `.neff` más 135 ficheros `.hint` (270 ficheros en total con sumas SHA-256), sin pesos embebidos: los pesos se pasan en tiempo de ejecución desde el modelo base.
+El target de compilación es muy específico (instancia, AMI, SDK de Neuron, revisión del modelo base y revisión del código del port), por lo que cualquier desviación provoca un fallo de caché y recompilación local, con ejecución funcionalmente idéntica pero con la latencia de compilación inicial.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer Mixture-of-Experts (modelo base Qwen4-35B-A3B) |
-| Parametros totales | 35B (según el nombre del modelo base) |
-| Parametros activos | 3B (según el nombre del modelo base) |
-| Longitud de contexto | Hasta 32.768 tokens en la caché KV compilada (`Lmax ∈ {4096, 32768}`) |
-| Tipos de cuantizacion | No aplica al artefacto: ejecución en `bf16` con router MoE en `fp32` |
+| Arquitectura | Mixture-of-Experts (MoE) sobre transformer; ejecución `bf16` con router en `fp32`; grafos Neuron (NEFF) compilados para Inferentia2 |
+| Parametros totales | 35B (modelo base Qwen4-35B-A3B) |
+| Parametros activos | 3B |
+| Longitud de contexto | Hasta 32.768 tokens de caché KV (`Lmax ∈ {4096, 32768}`) |
+| Tipos de cuantizacion | No disponible (el artefacto ejecuta el modelo base en `bf16`, router en `fp32`; no incluye pesos) |
 | Idiomas soportados | No disponible |
-| Licencia | Apache-2.0 |
-| Formato de pesos | NEFF (grafos Neuron precompilados, sin pesos); los pesos se cargan desde `Qwen/Qwen4-35B-A3B` en safetensors |
-| Tamano del repositorio | 0,1 GB (92.175.360 bytes de grafos) |
-| Instancia objetivo | `inf2.24xlarge` (12x NeuronCore-v2) |
-| SDK Neuron | 2.34.0 (2026-12-03), `torch-neuronx 2.14.3.1`, `neuronx-cc 2.29.16866.0` |
-| Revision del modelo base | `c93e56b88723044caa5fb44d752795e41f7a0cc8` |
-| Particionado | 12 cores con distribución `4,4,4,4,3,3,3,3,3,3,3,3`; `lm_head` en el core 11 |
-| Revision del port | `avelin-ai/qwen4-neuron@cf81138` |
+| Licencia | Apache 2.0 |
+| Formato de pesos | Sin pesos: 212 grafos `.neff` compilados y 215 ficheros `.hint` de índice de caché, más `SHA256SUMS` (427 ficheros, 164.548.608 bytes) |
 
 ## Arquitectura y entrenamiento
 
-El artefacto no entrena nada: es la salida de compilación del modelo base `Qwen/Qwen4-35B-A3B` mediante `torch-neuronx` y `neuronx-cc`. El modelo base es un Mixture-of-Experts de 35B parámetros totales con 3B activos, con capas ejecutadas en `bf16` y logits del router en `fp32` para preservar la estabilidad de decisión del enrutado, según el estudio de AVELIN AI Lab sobre paridad de precisión reducida frente a FP32.
+El modelo base es Qwen4-35B-A3B, un Mixture-of-Experts de 35B parámetros totales y 3B activos. Este repositorio no entrena ni afina el modelo: distribuye los grafos de ejecución compilados para Neuron con `neuronx-cc 2.29.16866.0` sobre `torch-neuronx 2.14.3.1`. El reparto en 12 cores es `4,4,4,4,3,3,3,3,3,3,3,3` capas por core, con el codificador de visión en el core 10 y el mixer final, `lm_head` y la cabeza MTP en el core 11.
 
-La compilación reparte las capas entre 12 NeuronCore-v2 con la distribución `4,4,4,4,3,3,3,3,3,3,3,3`, dejando el mixer final y el `lm_head` en el core 11. Los bloques MoE se compilan en grupos de 64 filas, 64 bloques por llamada. Los grafos cubren chunks de prefill de 1, 512, 1024 y 2048 tokens y dos capacidades de KV cache (4096 y 32768). El artefacto incluye 2,4 MB de constantes embebidas (matrices identidad y máscaras causales) y ningún peso.
-
-La caché de Neuron es sensible a la clave: cualquier cambio en versión de SDK, topología de sharding, formas o ficheros fuente provoca un cache miss y recompilación local. El propio HLO exportado incrusta `source_file` y `source_line` por operador, de modo que incluso editar comentarios que desplacen números de línea en `src/qwen4_neuron.py`, `src/qwen4_device.py` o `src/qwen4_generate.py` invalida la caché.
+Las formas compiladas son: chunks de tokens `T ∈ {1, 2, 512, 1024, 2048}` (donde `T = 2` corresponde a la comprobación de MTP), caché KV `Lmax ∈ {4096, 32768}`, lotes de 4 y 8 slots, parches de visión `{256, 1024, 2048, 4096}` y bloques MoE de 64 filas con 64 bloques por llamada. La revisión del modelo base es `Qwen/Qwen4-35B-A3B` en el commit `c93e56b88723044caa5fb44d752795e41f7a0cc8` (modelo de texto, codificador de visión y cabeza MTP). No se dispone de datos de entrenamiento, composición del dataset ni uso de RLHF/DPO en la información proporcionada.
 
 ## Capacidades
 
-- Generación de texto autoregresiva con el modelo base Qwen4-35B-A3B.
-- Ejecución en AWS Inferentia2 mediante grafos NEFF precompilados, con arranque sin compilación HLO en primera ejecución.
-- Prefill por chunks de 1, 512, 1024 y 2048 tokens.
-- Contexto de hasta 32.768 tokens con la caché KV compilada.
-- Ejecución determinista repartida en 12 NeuronCore-v2.
-- Router MoE en `fp32` para mantener paridad de decisión frente a FP32.
-- Verificación de integridad mediante `SHA256SUMS` sobre los 270 ficheros de la caché.
-- Capacidades específicas del modelo base (tool calling, agentes, multilingüismo, visión o modo de razonamiento): no disponibles en la información proporcionada.
+- Generación de texto sobre el modelo base Qwen4-35B-A3B en Inferentia2 mediante el port `qwen4-neuron`.
+- Procesamiento de imágenes y vídeo (v0.2 incorpora el codificador de visión con buckets de parches `{256, 1024, 2048, 4096}`).
+- Decodificación especulativa MTP (Multi-Token Prediction): reduce la latencia de 82,3 a 66,9 ms por token en contexto corto.
+- Procesamiento por lotes: 4 u 8 slots simultáneos, con 11,9 a 23,1 tokens/s de generación con 8 slots (sin contar el primer token de cada respuesta).
+- Caché KV configurable de hasta 32.768 tokens.
+- Ejecución en 12 NeuronCore-v2 con el modelo distribuido por capas entre cores.
+- Arranque sin compilación: las 212 gráficas están precompiladas y verificadas con SHA-256.
+- Tool calling, agentes y capacidades multilingües: no disponibles en la información proporcionada (son capacidades del modelo base, no documentadas aquí).
 
 ## Casos de uso
 
-- Despliegue de Qwen4-35B-A3B en AWS Inferentia2 sin esperar la compilación inicial: copiando `neff_cache/` a `/tmp/neff_cache` se evita la compilación HLO de ~24 minutos y el warm-up completo baja a ~7 minutos en `inf2.24xlarge`, lo que acelera arranques de instancia y recuperación tras reinicios.
-- Inferencia de larga duración en producción sobre `inf2.24xlarge`: los grafos cubren hasta 32.768 tokens de KV cache, adecuado para cargas con prompts largos y conversaciones multi-turno que no caben en ventanas de 4K.
-- Evaluación de modelos MoE en hardware Neuron: el artefacto permite reproducir el port con paridad numérica verificada y sin recompilaciones en tiempo de ejecución, útil para validar pipelines de investigación antes de invertir en optimización de kernels.
-- Servicio de generación de texto por lotes con chunks de prefill de 512 a 2048 tokens: los tamaños compilados permiten agrupar peticiones en bloques que aprovechan mejor los 12 cores frente a prefill token a token.
-- Integración en pipelines de CI/CD que validan el port `avelin-ai/qwen4-neuron`: los checksums SHA-256 de los 270 ficheros permiten comprobar que la caché coincide con la revisión `cf81138` antes de desplegar.
-- Base para trabajo de optimización de kernels y rutas MoE personalizadas: al ser una implementación de referencia v0.1 con paridad numérica establecida, sirve como línea base reproducible para medir mejoras de throughput.
-- Experimentación con precisión mixta en MoE: el diseño `bf16` en capas con router `fp32` es un caso práctico para estudiar el impacto de la precisión reducida en las decisiones de enrutado.
+- Servicio de generación de texto en producción sobre AWS Inferentia: desplegar el port `qwen4-neuron` con la caché de grafos precargada en `/tmp/neff_cache` elimina la espera de compilación inicial (49 a 31 minutos en el run de texto con MTP), lo que hace viable el arranque de instancias bajo demanda.
+- Atención al cliente multi-turno: con hasta 32.768 tokens de caché KV, el modelo mantiene conversaciones largas y contexto acumulado sin reiniciar la sesión.
+- Análisis de documentos e imágenes: el bucket de parches de visión hasta 4096 permite procesar imágenes en el mismo pipeline de texto, devolviendo descripciones o extracción de información.
+- Procesamiento de vídeo con descripción textual: la v0.2 incluye el codificador de visión para vídeo con los mismos buckets de parches, útil para resumen y etiquetado automático.
+- Batching de peticiones concurrentes: con 8 slots y 23,1 tokens/s de generación, es adecuado para servir varias consultas cortas en paralelo en una sola instancia `inf2.24xlarge`.
+- Evaluación de coste en Inferentia frente a GPU: al no incluir pesos, el artefacto permite montar un banco de pruebas comparativo reutilizando los pesos de `Qwen/Qwen4-35B-A3B` sin duplicar almacenamiento (165 MB de grafos frente a decenas de GB de pesos).
+- Pipelines de investigación reproducibles: las revisiones fijadas (base `c93e56b`, port `8d8efde`, SDK `2.34.0`) y los checksums SHA-256 permiten reproducir exactamente el entorno de ejecución.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la información disponible.
+No se han publicado resultados de benchmarks (MMLU, HumanEval, GSM8K, etc.) en la información disponible. Los únicos datos de rendimiento proporcionados son de infraestructura y latencia:
 
-Los únicos datos de rendimiento aportados son de arranque: el warm-up de forma completa en `inf2.24xlarge` (12 NeuronCore-v2) baja de ~24 minutos a ~7 minutos con la caché precompilada, y la validación se realizó con `--tasks gen,bench` y prompts de hasta 30.958 tokens sin recompilaciones en tiempo de ejecución. No se indican tokens por segundo ni latencias de prefill o decode.
+| Metrica | Valor |
+|---|---|
+| Tiempo de compilación primera ejecución (texto con MTP, `inf2.24xlarge`) | 31 min con caché precargada frente a 49 min sin ella |
+| Latencia por token (contexto corto, con MTP) | 66,9 ms (antes 82,3 ms) |
+| Throughput con 8 slots | 23,1 tokens/s de generación (antes 11,9 tokens/s) |
+| Instancia de referencia | `inf2.24xlarge` (12x NeuronCore-v2) |
 
 ## Requisitos de hardware
 
-- Hardware objetivo: `inf2.24xlarge` con 12 NeuronCore-v2. `trn1.32xlarge` comparte arquitectura de core, pero la reutilización de caché entre instancias no está probada y el target del compilador puede formar parte de la clave.
-- VRAM: no aplica; el artefacto no contiene pesos y se ejecuta sobre memoria de NeuronCore, no sobre GPU. El modelo base en `bf16` con 35B parámetros totales requiere del orden de 70 GB solo en pesos, más KV cache, por lo que no cabe en GPU de consumo.
-- GPU recomendadas: no disponibles; este artefacto no está pensado para GPU.
-- Despliegue: mediante `avelin-ai/qwen4-neuron` en el commit `cf81138`, con `hf download avelin-ai/qwen4-35b-a3b-neuron-neff`, verificación con `sha256sum -c SHA256SUMS` y copia a `/tmp/neff_cache`. No se documentan opciones con vLLM, llama.cpp, Ollama ni TGI.
-- Entorno exacto requerido para hit de caché: Deep Learning AMI Neuron con `torch-neuronx 2.14.3.1` (Ubuntu 24.04), Neuron SDK 2.34.0, `torch 2.14.0`, `neuronx-cc 2.29.16866.0`.
-- Latencia y throughput: no disponibles.
+- Instancia objetivo: `inf2.24xlarge` con 12 NeuronCore-v2. `trn1.32xlarge` comparte arquitectura de core, pero la reutilización de caché entre instancias no está probada.
+- Entorno exacto: Deep Learning AMI Neuron `torch-neuronx 2.14.3.1` (Ubuntu 24.04), Neuron SDK `2.34.0` (2026-12-03), `torch 2.14.0`, `torch-neuronx 2.14.3.1` (`c2c62770`), `neuronx-cc 2.29.16866.0` (`afdc7c06`).
+- No cabe en GPU de consumo: los grafos NEFF solo se ejecutan en NeuronCores (Inferentia2/Trainium); no hay soporte para RTX, A100 ni H100.
+- Almacenamiento: 0,3 GB para el artefacto de grafos; los pesos del modelo base deben descargarse aparte de `Qwen/Qwen4-35B-A3B`.
+- Despliegue: mediante el repositorio `avelin-ai/qwen4-neuron` en la release `v0.2` (commit `8d8efde`). No se mencionan vLLM, llama.cpp, Ollama ni TGI.
+- Latencia y throughput: 66,9 ms/token en contexto corto con MTP y 23,1 tokens/s con 8 slots.
+- Se está trabajando en kernels NKI (delta rule, MoE, atención dispersa) y paralelismo tensorial entre cores, según la hoja de ruta del repositorio.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Licencia | Despliegue | Notas |
-|---|---|---|---|---|---|
-| `avelin-ai/qwen4-35b-a3b-neuron-neff` | 35B totales / 3B activos (modelo base) | 32.768 tokens | Apache-2.0 | AWS Inferentia2 / Trainium (Neuron) | Grafos precompilados, sin pesos |
-| `Qwen/Qwen4-35B-A3B` | 35B totales / 3B activos | No disponible | No disponible | GPU (safetensors) | Modelo base; pesos en `bf16` |
-| Otros ports Neuron de modelos MoE | No disponible | No disponible | No disponible | AWS Inferentia2 / Trainium | No se dispone de datos comparables |
+| Modelo | Parametros | Contexto | Licencia | Ejecucion |
+|---|---|---|---|---|
+| `avelin-ai/qwen4-35b-a3b-neuron-neff` | 35B totales / 3B activos | Hasta 32.768 tokens de KV | Apache 2.0 | Solo AWS Inferentia2/Trainium vía port |
+| `Qwen/Qwen4-35B-A3B` (base) | 35B totales / 3B activos | No disponible en la informacion | Apache 2.0 | GPU / CPU con frameworks habituales |
+| `avelin-ai/qwen4-35b-a3b-neuron-neff` (revision v0.1) | 35B totales / 3B activos | No disponible en la informacion | Apache 2.0 | Inferentia2; solo 135 grafos de texto (sin vision ni MTP) |
 
-No se dispone de información sobre alternativas equivalentes de ports Neuron para modelos MoE del mismo tamaño, ni de resultados de benchmarks que permitan comparar rendimiento.
+No se dispone de datos de rendimiento de los modelos base ni alternativas para comparar resultados de benchmarks.
 
 ## Limitaciones y advertencias
 
-- Es una implementación de referencia v0.1: el trabajo de throughput a nivel de kernel, rutas MoE personalizadas y optimizaciones de batching está en desarrollo según la hoja de ruta del repositorio.
-- La caché solo acierta con coincidencia exacta de SDK, topología, formas y ficheros fuente; cualquier actualización de Neuron SDK o edición de los tres ficheros fuente provoca recompilación local.
-- La reutilización de caché en `trn1.32xlarge` no está probada.
-- El artefacto no contiene pesos: requiere descargar `Qwen/Qwen4-35B-A3B` por separado en la revisión `c93e56b88723044caa5fb44d752795e41f7a0cc8`.
-- No hay datos de benchmarks de calidad, latencia ni throughput; no se puede estimar coste por token a partir de la información disponible.
-- No se documentan sesgos, riesgos de alucinación ni limitaciones idiomáticas del modelo base; deben consultarse en la model card de `Qwen/Qwen4-35B-A3B`.
-- Licencia Apache-2.0 en el artefacto; las condiciones del modelo base no se detallan en la información proporcionada, por lo que conviene verificar la licencia de `Qwen/Qwen4-35B-A3B` antes de uso comercial.
-- Dependencia fuerte de un entorno concreto (AMI, versiones de `torch-neuronx` y `neuronx-cc`) que limita la portabilidad fuera de AWS.
-- El repositorio tiene 0 descargas y 0 likes en el momento de la consulta, sin evidencia de adopción en producción.
+- No contiene pesos: sin descargar `Qwen/Qwen4-35B-A3B` en la revisión exacta `c93e56b88723044caa5fb44d752795e41f7a0cc8`, los grafos no pueden ejecutarse.
+- Cualquier diferencia de entorno (SDK de Neuron más reciente, otro reparto de cores, ficheros de código modificados) invalida la caché y fuerza recompilación local. Neuron codifica `source_file` y `source_line` en el HLO, así que incluso cambios de comentarios que desplacen líneas provocan fallo de caché.
+- La reutilización de caché entre `inf2.24xlarge` y `trn1.32xlarge` no está probada; el target del compilador puede formar parte de la clave de caché.
+- Solo funciona en NeuronCores de AWS; no es desplegable en GPU, CPU de consumo ni entornos fuera de AWS.
+- Los buckets de visión (parches 256, 1024, 2048, 4096) y los tamaños de lote (4 u 8) están fijos; peticiones fuera de esas formas requieren recompilación.
+- El throughput de 23,1 tokens/s con 8 slots está documentado sin contar el primer token de cada respuesta; el rendimiento efectivo puede ser menor en prompts largos.
+- No hay información sobre sesgos, riesgo de alucinación, idiomas soportados ni restricciones de uso comercial más allá de la licencia Apache 2.0.
+- El paralelismo tensorial entre cores y los kernels NKI optimizados no están disponibles todavía en v0.2, lo que limita el rendimiento máximo.
 
 ## Enlaces
 
-- Artefacto en Hugging Face: https://huggingface.co/avelin-ai/qwen4-35b-a3b-neuron-neff
+- Repositorio del artefacto en Hugging Face: https://huggingface.co/avelin-ai/qwen4-35b-a3b-neuron-neff
 - Modelo base: https://huggingface.co/Qwen/Qwen4-35B-A3B
-- Repositorio del port: https://github.com/avelin-ai/qwen4-neuron
+- Port y código de ejecución: https://github.com/avelin-ai/qwen4-neuron
+- Release v0.2 del port: https://github.com/avelin-ai/qwen4-neuron/tree/v0.2
 - Hoja de ruta y limitaciones: https://github.com/avelin-ai/qwen4-neuron#limitations-and-roadmap
-- Commit del port: https://github.com/avelin-ai/qwen4-neuron/tree/cf81138c0a9f2bfc8345c641c252f8957f20543d
-- AVELIN AI Lab: https://avelin.ai/lab
-- AVELIN AI: https://avelin.ai
-- Estudio de paridad en precisión reducida: https://avelin.ai/lab/reduced-precision-decision-stability-roberta-mnli
-- Estudio de latencia en contexto largo: https://avelin.ai/lab/where-the-time-of-long-context-requests-goes
+- Artículos de AVELIN AI Lab: https://avelin.ai/lab
+- Sitio de AVELIN AI: https://avelin.ai

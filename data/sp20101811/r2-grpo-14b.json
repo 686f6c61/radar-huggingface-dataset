@@ -50,6 +50,13 @@
   "removal_pattern": null,
   "renamed_to": null,
   "renamed_at": null,
-  "benchmarks": [],
+  "benchmarks": [
+    {
+      "task": "Mathematical Reasoning",
+      "dataset": "MATH-500 (50-Problem Stratified Subset)",
+      "metric": "Accuracy (max_new_tokens=1536, math-verify)",
+      "value": 62
+    }
+  ],
   "sources": []
 }

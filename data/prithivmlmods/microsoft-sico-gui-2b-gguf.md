@@ -1,91 +1,101 @@
 # prithivMLmods/microsoft-Sico-GUI-2B-GGUF
 
 ## Resumen
-microsoft-Sico-GUI-2B es un agente multimodal de interfaz grafica para Android desarrollado por Microsoft Sico, publicado el 4 de diciembre de 2026. Se trata de un modelo de 2.000 millones de parametros (1.942.653.248 segun los metadatos del Hub) afinado a partir de Qwen/Qwen3.5-2B, especializado en computer-use: observa una captura de pantalla del telefono, una tarea en lenguaje natural y los resumenes de pasos previos, y emite un bloque de razonamiento, un resumen de paso y una accion XML estructurada de tipo `<tool_call>` (click, type, scroll, navigate, answer) normalizada a una rejilla de coordenadas `[0, 1000]`.
 
-El modelo se entreno mediante siete rondas de Data-Model Co-Evolution, con LoRA de rango 16 (alfa 32) sobre todas las capas lineales del modelo de lenguaje y con el codificador de vision y el proyector congelados. La ronda final utilizo 153.048 ejemplos (140.413 de trayectorias de emulador y 12.635 de capacidades de interfaz del State Machine Graph) acumulados en unas 3,2 jornadas sobre 8 GPU NVIDIA H20. Su relevancia radica en que eleva la tasa de exito en AndroidWorld de 12,1% (base Qwen3.5-2B) a 41,1%, y forma parte de una familia con hermanos de 0,8B (29,0%), 4B (54,3%) y 9B (61,5%).
+Sico-GUI-2B es un agente GUI multimodal para Android de 2.000 millones de parametros publicado por Microsoft el 4 de diciembre de 2026 y afinado a partir de Qwen/Qwen3.5-2B. Observa la captura de pantalla del telefono, la tarea en lenguaje natural y los resumenes de pasos previos, y emite un bloque de razonamiento, un resumen de paso y una accion estructurada en XML (`click`, `type`, `scroll`, `navigate`, `answer`) normalizada a una rejilla de coordenadas `[0, 1000]`.
 
-Esta ficha concreta corresponde a la distribucion GGUF de prithivMLmods, que anade cuantizaciones con matriz de importancia (imatrix) y soporte de Multi-Token Prediction (MTP) para decodificacion especulativa integrada en los propios pesos, sin necesidad de un modelo borrador separado.
+La version distribuida en este repositorio es la cuantizacion GGUF realizada por prithivMLmods, con variantes desde BF16 (3,9 GB) hasta IQ2_XXS (848 MB), calibradas con importance matrix (imatrix). Incluye soporte de Multi-Token Prediction (MTP) empaquetado en los pesos para decodificacion especulativa local sin modelo borrador separado.
+
+Su relevancia inmediata es doble: por un lado, eleva la tasa de exito en AndroidWorld del 12,1 % (Qwen3.5-2B base) al 41,1 %; por otro, su ventana de 262.144 tokens y su licencia MIT lo hacen viable para automatizacion de dispositivos moviles en entornos de produccion y para investigacion reproducible en agentes de computer-use.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer multimodal (lenguaje + codificador de vision y proyector), base Qwen/Qwen3.5-2B; afinado con LoRA rango 16 (alfa 32) |
-| Parametros totales | 1.942.653.248 |
-| Parametros activos | No aplica (no es MoE) |
+| Arquitectura | Transformer multimodal (vision-language) basado en Qwen/Qwen3.5-2B, con encoder de vision y proyector congelados durante el ajuste; cabezas MTP para decodificacion especulativa |
+| Parametros totales | 1.942.653.248 (2B) |
+| Parametros activos | no disponible (arquitectura densa, no MoE) |
 | Longitud de contexto | 262.144 tokens |
-| Tipos de cuantizacion | BF16, IQ2_XXS, IQ2_XS, IQ2_S, IQ2_M, IQ3_XXS, IQ3_XS, IQ3_S, IQ3_M, IQ4_XS, IQ4_NL, Q2_K, Q3_K_S, Q3_K_M, Q3_K_L y siguientes variantes Q_K listadas en el repositorio |
-| Idiomas soportados | Ingles (en) |
+| Tipos de cuantizacion | BF16, IQ2_XXS, IQ2_XS, IQ2_S, IQ2_M, IQ3_XXS, IQ3_XS, IQ3_S, IQ3_M, IQ4_XS, IQ4_NL, Q2_K, Q3_K_S, Q3_K_M, Q3_K_L (entre otros listados en la model card) |
+| Idiomas soportados | Ingles (`en`) |
 | Licencia | MIT |
-| Formato de pesos | GGUF (con extension MTP para decodificacion especulativa); el modelo base esta en Transformers |
+| Formato de pesos | GGUF (cuantizado con imatrix); pesos originales en safetensors en `microsoft/Sico-GUI-2B` |
 
 ## Arquitectura y entrenamiento
-Sico-GUI-2B parte de Qwen/Qwen3.5-2B y conserva su pila multimodal: un codificador de vision y un proyector congelados durante el ajuste, y un modelo de lenguaje ajustado con LoRA de rango 16 y alfa 32 en todas las capas lineales. El entrenamiento se estructuro en siete rondas de Data-Model Co-Evolution; la ronda final combino 140.413 ejemplos de trayectorias de emulador con 12.635 ejemplos de capacidades de interfaz derivados del State Machine Graph (SMG), lo que suma 153.048 ejemplos procesados en aproximadamente 3,2 dias sobre 8 GPU NVIDIA H20.
 
-La innovacion tecnica principal de esta distribucion GGUF es el soporte de Multi-Token Prediction (MTP) combinado con cuantizacion por matriz de importancia (imatrix). Los ficheros MTP incrustan cabezas de prediccion adicionales en la arquitectura del modelo, de modo que una sola pasada hacia delante predice varios tokens futuros y acelera la inferencia local mediante decodificacion especulativa sin requerir un modelo borrador externo. El modelo emite, en cada paso, un bloque de razonamiento, un resumen de paso y una llamada a herramienta XML con coordenadas normalizadas en el rango `[0, 1000]`.
+Sico-GUI-2B es un modelo denso multimodal (image-text-to-text) derivado de Qwen/Qwen3.5-2B al que se ha incorporado un encoder de vision y un proyector, ambos congelados durante el ajuste. El ajuste se realizo con LoRA de rango 16 (`alpha=32`) sobre todas las capas lineales del modelo de lenguaje, en siete rondas de un proceso de Data-Model Co-Evolution. La ronda final uso 153.048 ejemplos: 140.413 trayectorias de emulador y 12.635 ejemplos de capacidad de UI generados a partir de un State Machine Graph (SMG), acumulados en aproximadamente 3,2 dias de entrenamiento sobre 8 GPU NVIDIA H20.
+
+La salida del modelo sigue un protocolo de tres partes: bloque de razonamiento, resumen de paso y llamada a herramienta XML con acciones GUI normalizadas a `[0, 1000]`. La variante GGUF publicada aqui anade Multi-Token Prediction (MTP): cabezas adicionales en la arquitectura principal que predicen varios tokens futuros en un unico forward pass, integrando decodificacion especulativa directamente en los pesos y evitando la necesidad de un modelo borrador externo. La cuantizacion usa calibracion por importance matrix (imatrix) para preservar las capas mas sensibles.
 
 ## Capacidades
-- Generacion de texto multimodal: procesa imagen (captura de pantalla) y texto (tarea e historial de pasos) para producir acciones.
-- Razonamiento explicito por paso: bloque de razonamiento y resumen de paso antes de la accion.
-- Llamada a herramientas estructurada: emite `<tool_call>` en XML con acciones `click`, `type`, `scroll`, `navigate` y `answer`.
-- Normalizacion de coordenadas a rejilla `[0, 1000]` para localizacion de elementos de interfaz.
-- Agente multi-paso: mantiene el estado de la tarea a traves de resumenes de pasos previos con hasta 262.144 tokens de contexto.
-- Computer-use en Android: interaccion con interfaces moviles mediante emulador.
-- Decodificacion especulativa integrada via MTP en los ficheros GGUF.
-- Capacidades multilingues: limitadas al ingles segun los metadatos.
+
+- Razonamiento multimodal sobre capturas de pantalla: interpreta la pantalla actual del dispositivo y el estado de la interfaz.
+- Generacion de acciones GUI estructuradas en XML: `click`, `type`, `scroll`, `navigate` y `answer`, con coordenadas en rejilla `[0, 1000]`.
+- Planificacion multi-paso con resumen del paso anterior y ventana de 262.144 tokens para trazas largas.
+- Soporte de tool calling mediante las etiquetas `<tool_call>` definidas en el protocolo de entrenamiento.
+- Comportamiento de agente de computer-use en Android: navegacion por menus, introduccion de texto y ejecucion de tareas declaradas en lenguaje natural.
+- Decodificacion especulativa integrada vía cabezas MTP en los GGUF publicados.
+- Modalidad image-text-to-text: texto + imagen como entrada, texto como salida.
+- Idioma: solo ingles.
 
 ## Casos de uso
-- Automatizacion de pruebas de aplicaciones Android: el modelo puede recorrer flujos de interfaz en un emulador emitiendo clicks, escritura y navegacion normalizados, y usarse como oraculo de regresion frente a trayectorias grabadas.
-- Agente de asistencia en dispositivo movil: dado un objetivo en lenguaje natural y capturas sucesivas, el modelo planifica y ejecuta la secuencia de acciones; su contexto de 262.144 tokens permite mantener tareas largas con historial de pasos.
-- Generacion de trayectorias sinteticas para entrenamiento: al operar sobre el emulador produce datos etiquetados (captura, accion, resumen) utiles para ampliar conjuntos de datos de agentes GUI.
-- Evaluacion de interfaces en CI: integrado en un pipeline que arranca un emulador, el modelo ejecuta tareas definidas y se compara la tasa de exito con la linea base, como en el protocolo AndroidWorld de 116 tareas.
-- Despliegue en dispositivos con recursos limitados: las cuantizaciones IQ2 e IQ3 (entre 848 MB y 1,1 GB) permiten ejecutar el agente en hardware modesto con llama.cpp u Ollama.
-- Inferencia local acelerada: los ficheros MTP con decodificacion especulativa reducen la latencia por paso en estaciones de trabajo sin GPU de datacenter, algo critico en bucles de agente donde cada paso requiere una pasada de vision.
-- Investigacion en computer-use: el modelo, su harness y la plantilla de system prompt son abiertos bajo MIT, lo que facilita reproducir y extender los experimentos de Data-Model Co-Evolution.
+
+- Automatizacion de QA de aplicaciones Android: el agente puede recorrer flujos de usuario sobre el emulador, emitir acciones y registrar fallos; la ventana de 262.144 tokens permite mantener memoria de sesiones largas de prueba sin reiniciar el contexto.
+- Asistentes de accesibilidad movil: convierte ordenes en lenguaje natural en secuencias de acciones sobre la UI, con coordenadas normalizadas que funcionan en distintas resoluciones.
+- Ejecucion de tareas repetitivas en dispositivos gestionados: aprovisionamiento de aplicaciones, cambios de ajustes o rellenado de formularios sobre el emulador.
+- Investigacion en computer-use agents: modelo base de 2B bajo licencia MIT para experimentos reproducibles con el harness Sico-GUI y su plantilla de prompt de sistema.
+- Rastreo y monitorizacion de regresiones de UI: el modelo puede revisar pantallas y verificar que el estado visible coincide con el esperado.
+- Despliegue en entornos con recursos limitados: las cuantizaciones IQ3 e IQ4 permiten ejecutar el agente en GPU consumer o incluso en dispositivos con poca memoria.
+- Generacion de trayectorias sinteticas: uso del agente como generador de datos de interaccion para entrenar otros modelos de UI.
 
 ## Benchmarks y rendimiento
 
-| Modelo | Parametros | AndroidWorld (116 tareas, media de 3 ejecuciones) |
+| Benchmark | Modelo | Resultado |
 |---|---|---|
-| Qwen3.5-2B (base) | 2B | 12,1% |
-| Sico-GUI-0.8B | 0,8B | 29,0% |
-| Sico-GUI-2B | 2B | 41,1% |
-| Sico-GUI-4B | 4B | 54,3% |
-| Sico-GUI-9B | 9B | 61,5% |
+| AndroidWorld (116 tareas, media de 3 ejecuciones) | Qwen3.5-2B base | 12,1 % |
+| AndroidWorld | Sico-GUI-0.8B | 29,0 % |
+| AndroidWorld | Sico-GUI-2B | 41,1 % |
+| AndroidWorld | Sico-GUI-4B | 54,3 % |
+| AndroidWorld | Sico-GUI-9B | 61,5 % |
 
-La mejora de Sico-GUI-2B sobre su base es de +29,0 puntos porcentuales, la mayor ganancia de la familia. No se han publicado en la informacion disponible resultados de otros benchmarks (MMLU, HumanEval, GSM8K u otros).
+Sico-GUI-2B representa una mejora de +29,0 puntos sobre el modelo base, la mayor ganancia de la familia segun la model card. No se publican resultados de MMLU, HumanEval, GSM8K ni de benchmarks de codigo o matematicas en la informacion disponible.
 
 ## Requisitos de hardware
-- VRAM estimada para inferencia: aproximadamente 4 GB con pesos BF16 (fichero de 3,9 GB) mas la memoria del codificador de vision y la cache KV; entre 0,85 GB y 1,3 GB con cuantizaciones IQ2/IQ3/IQ4, a lo que hay que sumar la memoria de la imagen y la cache KV.
-- GPU recomendadas: NVIDIA H20 (usadas en el entrenamiento), A100 y H100 para evaluacion a gran escala; cualquier GPU consumer con 6-8 GB o mas para BF16.
-- Cabe en GPU consumer: si, en tarjetas con 6-8 GB (RTX 3060, RTX 4060, RTX 4070) usando cuantizaciones Q4/IQ4; las variantes IQ2/IQ3 pueden ejecutarse incluso en equipos con 2-4 GB de VRAM o en CPU.
-- Opciones de despliegue: llama.cpp y llama-cli (etiquetas del repositorio), Ollama, text-generation-inference, vLLM (version 0.24.0 documentada para el modelo base) y Transformers.
-- Latencia y throughput: no disponible; el repositorio indica que los ficheros MTP aceleran la inferencia local mediante decodificacion especulativa, pero no se publican cifras concretas.
+
+- VRAM estimada para inferencia (solo pesos, sin contar overhead de contexto): BF16 ~3,9 GB; IQ4_NL/IQ4_XS ~1,2-1,3 GB; IQ3_M ~1,1 GB; IQ2_M ~918 MB; IQ2_XXS ~848 MB. El contexto de 262.144 tokens anade una huella KV significativa, por lo que en contextos largos conviene reservar VRAM adicional.
+- GPU recomendadas: NVIDIA H20 (entrenamiento del modelo base), A100/H100 para el BF16 con contexto largo, RTX 4090 para cuantizaciones IQ4/IQ3 con contexto moderado.
+- Compatibilidad con GPU consumer: si, con cuantizaciones de 4 bits o inferiores cabe en GPUs de 8 GB o menos; la variante BF16 cabe en tarjetas de 8-12 GB.
+- Opciones de despliegue: llama.cpp (llama-cli), llama-cpp-python, `transformers` (para los pesos originales), vLLM (==0.24.0 segun la model card) y backends compatibles con GGUF.
+- Latencia y throughput: no se han publicado mediciones concretas. Las cabezas MTP estan pensadas para acelerar la generacion en local, pero faltan cifras de tokens por segundo.
 
 ## Comparativa con modelos similares
 
 | Modelo | Parametros | Contexto | AndroidWorld | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| Sico-GUI-2B (esta ficha, GGUF) | 2B | 262.144 | 41,1% | MIT | GGUF en Hugging Face (prithivMLmods) |
-| Sico-GUI-0.8B | 0,8B | no disponible | 29,0% | MIT | familia Sico-GUI de Microsoft |
-| Sico-GUI-4B | 4B | no disponible | 54,3% | MIT | familia Sico-GUI de Microsoft |
-| Sico-GUI-9B | 9B | no disponible | 61,5% | MIT | familia Sico-GUI de Microsoft |
-| Qwen3.5-2B (base) | 2B | no disponible | 12,1% | no disponible en la informacion proporcionada | Hugging Face (Qwen) |
+| Sico-GUI-2B (este) | 2B | 262.144 | 41,1 % | MIT | GGUF en prithivMLmods; base en microsoft/Sico-GUI-2B |
+| Sico-GUI-0.8B | 0,8B | no disponible | 29,0 % | MIT | misma familia Sico |
+| Sico-GUI-4B | 4B | no disponible | 54,3 % | MIT | misma familia Sico |
+| Sico-GUI-9B | 9B | no disponible | 61,5 % | MIT | misma familia Sico |
+| Qwen/Qwen3.5-2B (base) | 2B | no disponible | 12,1 % | no disponible | Hugging Face |
+
+La familia Sico-GUI cubre el rango 0,8B-9B con la misma licencia MIT y el mismo harness, por lo que la eleccion entre variantes depende del presupuesto de VRAM y de la tasa de exito tolerable.
 
 ## Limitaciones y advertencias
-- Sesgos conocidos: no se documentan sesgos especificos en la informacion disponible; al entrenarse sobre trayectorias de emulador Android, el comportamiento puede estar sesgado hacia las aplicaciones y flujos presentes en esos datos.
-- Riesgo de alucinacion: el modelo emite razonamiento y acciones estructuradas; en tareas fuera de la distribucion de entrenamiento puede generar acciones plausibles pero incorrectas (coordenadas o tipos de accion invalidos).
-- Limitaciones de contexto e idioma: el contexto es amplio (262.144 tokens), pero el soporte linguistico se limita al ingles; las tareas en otros idiomas no estan garantizadas.
-- Restricciones de licencia: MIT, lo que permite uso comercial y modificacion con atribucion; el modelo base Qwen3.5-2B y el harness Sico-GUI tienen sus propias condiciones que deben verificarse.
-- Caveats para produccion: las cuantizaciones IQ2 e IQ3 introducen perdida de calidad notable (el propio repositorio lo advierte), por lo que para agentes en produccion se recomienda IQ4_NL, IQ4_XS o BF16; los ficheros MTP requieren un runtime de llama.cpp compatible con la extension MTP; el despliegue con vLLM se documento para la version 0.24.0 del modelo base, no necesariamente para estos GGUF.
+
+- Solo soporta ingles; las tareas en otros idiomas no estan cubiertas explicitamente.
+- El dominio es Android GUI; no hay evidencia de generalizacion a escritorio, iOS ni a interfaces fuera de pantalla movil.
+- Riesgo de alucinacion de acciones y de interpretacion erronea de la captura: el agente puede emitir clics sobre elementos que no existen o con coordenadas desviadas.
+- Las cuantizaciones de 2 y 3 bits (IQ2_*, Q3_K_S) conllevan perdida de calidad perceptible; para produccion se recomienda IQ4_XS o IQ4_NL.
+- El contexto maximo de 262.144 tokens incrementa de forma notable la memoria KV y el coste por paso en sesiones largas.
+- Los resultados de AndroidWorld (41,1 %) implican que ~59 % de tareas fallan: no es adecuado para automatizacion sin supervision ni para acciones irreversibles.
+- La licencia MIT de este repositorio cubre los pesos GGUF derivados; conviene verificar las condiciones del modelo base `microsoft/Sico-GUI-2B` antes de uso comercial.
+- No hay datos de sesgos publicados en la informacion disponible.
 
 ## Enlaces
+
 - Repositorio GGUF: https://huggingface.co/prithivMLmods/microsoft-Sico-GUI-2B-GGUF
 - Modelo base: https://huggingface.co/microsoft/Sico-GUI-2B
-- Fichero BF16: https://huggingface.co/prithivMLmods/microsoft-Sico-GUI-2B-GGUF/blob/main/microsoft-Sico-GUI-2B.BF16.gguf
-- Fichero IQ4_NL (recomendado): https://huggingface.co/prithivMLmods/microsoft-Sico-GUI-2B-GGUF/blob/main/microsoft-Sico-GUI-2B.IQ4_NL.gguf
-- Fichero IQ4_XS (recomendado): https://huggingface.co/prithivMLmods/microsoft-Sico-GUI-2B-GGUF/blob/main/microsoft-Sico-GUI-2B.IQ4_XS.gguf
-- Fichero IQ2_M: https://huggingface.co/prithivMLmods/microsoft-Sico-GUI-2B-GGUF/blob/main/microsoft-Sico-GUI-2B.IQ2_M.gguf
-- Fichero Q3_K_L: https://huggingface.co/prithivMLmods/microsoft-Sico-GUI-2B-GGUF/blob/main/microsoft-Sico-GUI-2B.Q3_K_L.gguf
-- Modelo base Qwen3.5-2B: https://huggingface.co/Qwen/Qwen3.5-2B
+- Modelo Qwen3.5-2B: https://huggingface.co/Qwen/Qwen3.5-2B
+- Archivo BF16: https://huggingface.co/prithivMLmods/microsoft-Sico-GUI-2B-GGUF/blob/main/microsoft-Sico-GUI-2B.BF16.gguf
+- Variante recomendada IQ4_XS: https://huggingface.co/prithivMLmods/microsoft-Sico-GUI-2B-GGUF/blob/main/microsoft-Sico-GUI-2B.IQ4_XS.gguf
+- Variante recomendada IQ4_NL: https://huggingface.co/prithivMLmods/microsoft-Sico-GUI-2B-GGUF/blob/main/microsoft-Sico-GUI-2B.IQ4_NL.gguf

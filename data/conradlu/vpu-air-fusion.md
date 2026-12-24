@@ -2,107 +2,97 @@
 
 ## Resumen
 
-VPU + Air Microphone Fusion CNN es un modelo de mejora de voz (speech enhancement) desarrollado por el usuario conradlu que combina la señal de un microfono de aire con la de un sensor de conduccion osea VPU (vibration pickup unit) para reducir ruido en llamadas. El modelo estima una mascara espectral sobre la STFT del microfono de aire, guiandose por la informacion de la vibracion osea, y devuelve la forma de onda limpia del microfono de aire.
+WAVEN (Weighted Air-VPU Enhancement Network) es un modelo de mejora de voz en tiempo real que combina la señal de un micrófono aéreo con la de un sensor de vibración por conducción ósea (VPU) para reducir el ruido en llamadas. Lo publica el usuario conradlu en Hugging Face bajo licencia MIT, con un checkpoint de solo 10.139 parámetros y una latencia algorítmica de 100 ms.
 
-Se trata de una CNN muy compacta: el checkpoint contiene 4.961 parametros y opera con una latencia algoritmica de 100 ms en configuracion de streaming (bloques de 20 ms, 200 ms de historial y 80 ms de lookahead). El pipeline trabaja a 16 kHz con ventana STFT de 320 muestras, hop de 160 y FFT de 512 puntos, y ofrece un checkpoint en PyTorch y un export ONNX (opset 17) del estimador de mascara.
+La propuesta es poco convencional: en lugar de un único estimador de máscara, el modelo integra tres expertos (el micrófono aéreo en bruto como rama de seguridad, una CNN solo-aire de 4.817 parámetros y un DeepFilterLite de 5.063 parámetros que predice máscara de ganancia y tres taps de filtro complejo por debajo de 4 kHz) y una MLP de compuerta de 259 parámetros que decide cómo mezclarlos a partir de 12 características.
 
-Su relevancia radica en que demuestra que un modelo de menos de 5.000 parametros puede superar a un modelo neuronal sin VPU en +0,915 dB de SI-SNR y reducir la latencia un 80,8 % respecto a una variante de 520 ms, lo que lo hace adecuado para auriculares, gafas o dispositivos vestibles con presupuesto de computo y latencia muy ajustados.
+Es relevante para desarrolladores de audio embebido porque el tamaño es extremadamente pequeño (compatible con DSP o NPU de bajo consumo), el pipeline es totalmente en streaming y se publican exportaciones ONNX de los tres componentes aprendidos. El entrenamiento, sin embargo, es únicamente sintético y no se ha validado en el hardware objetivo.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | CNN de tres capas sobre caracteristicas espectrales de magnitud log1p |
-| Parametros totales | 4.961 |
-| Parametros activos | no disponible (no es MoE) |
-| Longitud de contexto | no disponible; ventana de streaming con 200 ms de historial y 80 ms de lookahead |
-| Tipos de cuantizacion | no disponible (checkpoint PyTorch y ONNX en float32) |
-| Idiomas soportados | zh, en |
+| Arquitectura | Híbrida de tres expertos: CNN solo-aire + DeepFilterLite (enmascarado y filtrado complejo) + MLP de compuerta |
+| Parametros totales | 10.139 |
+| Parametros activos | No aplica (no es MoE) |
+| Longitud de contexto | No aplica; procesa bloques de 20 ms con 200 ms de historial y 80 ms de lookahead (latencia algorítmica de 100 ms) |
+| Tipos de cuantizacion | No disponible (se distribuyen pesos PyTorch en FP32 y exportaciones ONNX; no se documentan esquemas de cuantización) |
+| Idiomas soportados | zh, en (etiquetas de la model card) |
 | Licencia | MIT |
-| Formato de pesos | PyTorch (.pt) y ONNX (opset 17) |
+| Formato de pesos | PyTorch (`neural_fusion_100ms.pt`) y ONNX por componente (`deep_filter_lite.onnx`, `air_only.onnx`, `gate.onnx`) |
 
 ## Arquitectura y entrenamiento
 
-El modelo procesa dos canales de caracteristicas: `log1p(abs(air_stft))` y `log1p(abs(vpu_stft))`, obtenidos con ventana de 320 muestras, hop de 160 y FFT de 512 puntos a 16 kHz. Una CNN de tres capas recibe el tensor de forma `[1, 2, 257, frames]` y predice una mascara sigmoidea acotada entre 0,05 y 1,0 que se multiplica por el espectro del microfono de aire antes de reconstruir con ISTFT. El pipeline completo incluye cancelacion de eco lejano opcional, normalizacion de ganancia comun, monitorizacion de silencio, clipping y senal constante del VPU, y conmutacion a denoising solo-aire cuando el VPU no es fiable.
+El modelo opera sobre espectrogramas STFT de 16 kHz con ventana de 320 muestras, salto de 160 muestras y FFT de 512 puntos. Las magnitudes de aire y VPU se convierten a características `log1p` y alimentan a los tres expertos en paralelo. El primero es el micrófono aéreo en bruto, que actúa como rama de seguridad de alto SNR. El segundo es una CNN solo-aire de 4.817 parámetros que estima una máscara. El tercero es DeepFilterLite, de 5.063 parámetros, que predice una máscara de ganancia y tres coeficientes de filtro complejo por debajo de 4 kHz. Una MLP de compuerta de 259 parámetros recibe 12 características (de audio y de diferencias entre salidas de expertos) y produce los pesos de mezcla, con `gate_temperature=0.15`, `fusion_floor=0.5` y cinco bloques de suavizado de 20 ms. La reconstrucción se hace con ISTFT.
 
-El entrenamiento se realizo exclusivamente con datos sinteticos generados por el simulador acustico y de conduccion osea del proyecto: 50 enunciados TTS, tres tipos de ruido (viento, trafico y chatter), tres niveles de SNR (0, 10 y 20 dB) y dos realizaciones de ruido, en total 900 muestras divididas por voz fuente en 540 de entrenamiento, 180 de validacion y 180 de test. Las voces de entrenamiento son Microsoft Kangkang, Yaoyao y Zira Desktop; validacion con Huihui Desktop y test con Huihui. No se especifica el uso de RLHF, DPO ni tecnicas de decodificacion especulativa.
+El entrenamiento se realizó sobre datos sintéticos: 180 muestras de evaluación con 60 de viento, 60 de tráfico y 60 de charla, a 0, 10 y 20 dB de SNR. No se documenta el volumen total de datos de entrenamiento, la composición del dataset ni si se aplicó RLHF, DPO o algún tipo de ajuste por preferencias (no aplica en un modelo de audio de este tipo). Los experimentos relacionados con Vibravox emplean captadores de vibración en la sien, no el VPU de pinza de oreja Pill 2 que es el objetivo declarado del modelo, por lo que la transferencia al hardware final no está verificada.
 
 ## Capacidades
 
-- Mejora de voz en tiempo real a partir de la fusion de microfono de aire y sensor de conduccion osea VPU.
-- Estimacion de mascara espectral con salida acotada entre 0,05 y 1,0 para evitar atenuaciones excesivas.
-- Operacion en streaming con bloques de 20 ms y latencia algoritmica de 100 ms.
-- Conmutacion automatica a modo solo-aire cuando el VPU presenta silencio, clipping o senal constante.
-- Cancelacion opcional de eco lejano usando la referencia de reproduccion.
-- Normalizacion y restauracion de ganancia de entrada.
-- Exportacion a ONNX para inferencia en CPU con ONNX Runtime.
-- No soporta tool calling, agentes, vision ni audio generativo; es un modelo especifico de denoising.
+- Mejora de voz en tiempo real a partir de dos señales: micrófono aéreo y sensor VPU de conducción ósea.
+- Reducción de ruido en llamadas con latencia algorítmica de 100 ms y procesamiento por bloques de 20 ms.
+- Cancelación opcional de eco de extremo lejano (AEC) usando la referencia de reproducción antes del bloque STFT.
+- Selección adaptativa de experto mediante compuerta aprendida, con mezcla suave y umbral de seguridad (`fusion_floor=0.5`).
+- Filtrado complejo por debajo de 4 kHz con tres taps (DeepFilterLite).
+- Inferencia en streaming con 200 ms de historial y 80 ms de lookahead.
+- Exportación ONNX de los tres componentes aprendidos para integración en runtimes nativos.
+- Soporte declarado de chino (zh) e inglés (en) en las etiquetas del repositorio; no se detalla el tratamiento multilingüe.
+- No dispone de tool calling, capacidades de agente, visión, audio generativo ni modo de razonamiento.
 
 ## Casos de uso
 
-- Auriculares y gafas con microfono de aire y sensor de conduccion osea: el modelo reduce ruido de viento y trafico en llamadas manteniendo la voz del usuario, con 100 ms de latencia y 4.961 parametros, compatible con DSP o MCU con aceleracion NPU.
-- Dispositivos vestibles con presupuesto de computo minimo: al caber en menos de 5.000 parametros y exportarse a ONNX, puede ejecutarse en CPU de bajo consumo sin GPU dedicada.
-- Llamadas en entornos con ruido de trafico: el modelo logra +3,617 dB de SI-SNR frente al microfono de aire bruto en ruido de trafico, lo que mejora la inteligibilidad percibida en escenarios urbanos.
-- Comunicaciones en entornos con viento: en ruido de viento el modelo alcanza 17,981 dB de SI-SNR (+7,996 dB frente al aire bruto), adecuado para uso exterior.
-- Sistemas de voz en entornos con chatter (conversaciones de fondo): con +1,425 dB de SI-SNR frente al aire bruto, ayuda a mantener la calidad en oficinas o espacios publicos.
-- Integracion en pipelines de VoIP o telefonia: el pipeline incluye AEC opcional y monitorizacion de calidad del VPU, lo que permite integrarlo en cadenas de procesamiento de llamadas existentes.
-- Evaluacion e investigacion en fusion de sensores acusticos y de conduccion osea: el repositorio incluye metricas por muestra, resumenes comparativos y validacion de paridad PyTorch/ONNX.
+- Reducción de ruido en auriculares con VPU: el modelo fusiona la señal del micrófono aéreo con la vibración captada por el sensor de conducción ósea para limpiar la voz del usuario en entornos ruidosos, aprovechando que el VPU es inmune al ruido aéreo.
+- Llamadas VoIP en movilidad: con 100 ms de latencia algorítmica y bloques de 20 ms, encaja en el presupuesto de latencia de una llamada bidireccional sin introducir eco perceptible.
+- Integración en DSP o NPU de bajo consumo: los 10.139 parámetros y las exportaciones ONNX permiten desplegar el pipeline en hardware embebido de auriculares o wearables, siempre que el host implemente STFT, ISTFT y el buffer de streaming.
+- Preprocesado para ASR en entornos hostiles: al mejorar el SNR (de 9,982 dB a 15,581 dB de SI-SNR en la evaluación sintética), la señal de salida puede alimentar un reconocedor de voz en escenarios de viento, tráfico o charla de fondo.
+- Sistemas de comunicación en cascos industriales o de emergencias: la rama de seguridad con el micrófono aéreo en bruto y el `fusion_floor=0.5` limitan el riesgo de que la compuerta degrade la señal cuando el VPU no aporta información útil.
+- Evaluación e investigación en fusión aire-VPU: el repositorio incluye el código fuente de inferencia y entrenamiento (`vpu_air_fusion_source.zip`), métricas por muestra (`metrics.csv`) y configuraciones de streaming, lo que facilita reproducir y extender el enfoque.
+- Prototipado de AEC + denoising en un solo pipeline: la cancelación de eco opcional con la referencia de reproducción permite usar el modelo como etapa única de limpieza en dispositivos con altavoz y micrófono cercanos.
 
 ## Benchmarks y rendimiento
 
-Evaluacion sobre 180 muestras sinteticas de test (60 de viento, 60 de trafico y 60 de chatter a 0, 10 y 20 dB de SNR). SI-SNR, STOI y PESQ son higher-is-better.
+Evaluación sobre 180 muestras sintéticas (60 de viento, 60 de tráfico, 60 de charla) a 0, 10 y 20 dB de SNR:
 
-| Metodo | SI-SNR (dB) | STOI | PESQ | Ganancia SI-SNR vs aire bruto |
-|---|---:|---:|---:|---:|
-| Microfono de aire bruto | 9,982 | 0,9000 | 2,0921 | 0,000 dB |
-| Denoising solo-aire | 12,164 | 0,9022 | 2,2589 | +2,182 dB |
-| Fusion por reglas | 12,306 | 0,9045 | 2,2617 | +2,324 dB |
-| Modelo neuronal sin VPU | 13,412 | 0,9022 | 2,3555 | +3,431 dB |
-| Modelo dual-channel 520 ms | 14,364 | 0,9153 | 2,5244 | +4,382 dB |
-| Modelo dual-channel 100 ms | 14,328 | 0,9124 | 2,5509 | +4,346 dB |
-
-Rendimiento del modelo de 100 ms por tipo de ruido:
-
-| Tipo de ruido | SI-SNR 100 ms (dB) | Ganancia vs aire bruto | Ganancia vs modelo neuronal sin VPU |
+| Metodo | SI-SNR (dB) | STOI | PESQ |
 |---|---:|---:|---:|
-| Viento | 17,981 | +7,996 dB | +0,639 dB |
-| Trafico | 13,603 | +3,617 dB | +0,918 dB |
-| Chatter | 11,401 | +1,425 dB | +1,189 dB |
+| Microfono aereo en bruto | 9,982 | 0,9000 | 2,0921 |
+| CNN solo-aire | 13,482 | 0,9023 | 2,3612 |
+| DeepFilterLite solo | 15,552 | 0,92479 | 2,71918 |
+| Compuerta automatica de tres expertos | 15,581 | 0,92492 | 2,71833 |
 
-El modelo de 100 ms supera en 0,915 dB de SI-SNR al modelo neuronal sin VPU y reduce la latencia un 80,8 % respecto al modelo de 520 ms, con un PESQ 0,026 superior a este ultimo.
+La compuerta automática cambia el SI-SNR en -0,002 dB a 0 dB de SNR, +0,0003 dB a 10 dB y +0,088 dB a 20 dB respecto a DeepFilterLite solo. Dos de las 180 muestras puntúan por debajo del micrófono aéreo en bruto. No se han publicado resultados de benchmarks en la información disponible más allá de esta evaluación interna.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible; con 4.961 parametros el modelo ocupa unos pocos kilobytes en float32 y puede ejecutarse en CPU.
-- GPU recomendadas: no se requiere GPU; cualquier CPU moderna es suficiente para ONNX Runtime con CPUExecutionProvider.
-- Cabe en cualquier GPU consumer (RTX 4090, RTX 3060, etc.) y tambien en dispositivos embebidos, aunque no es necesario.
-- Opciones de despliegue: ONNX Runtime (CPUExecutionProvider) para el estimador de mascara; PyTorch para el checkpoint completo; el pipeline de STFT, aplicacion de mascara, ISTFT, normalizacion y buffering de streaming permanece en el runtime anfitrion.
-- Latencia: 100 ms algoritmicos en streaming (bloques de 20 ms, 200 ms de historial, 80 ms de lookahead). Throughput no disponible.
+- VRAM estimada para inferencia: inferior a 1 MB para los pesos en FP32 (10.139 parámetros); el consumo real vendrá del buffer de streaming y de las transformadas STFT/ISTFT en el host.
+- GPU recomendadas: no se especifican; por tamaño, cualquier GPU consumer (incluso integradas) es suficiente. El modelo está pensado para CPU, DSP o NPU.
+- Cabe en cualquier GPU consumer y en hardware embebido; el cuello de botella es la latencia del host, no la memoria.
+- Opciones de despliegue: PyTorch (checkpoint `neural_fusion_100ms.pt`) y ONNX Runtime para los tres componentes (`deep_filter_lite.onnx`, `air_only.onnx`, `gate.onnx`). No se proporciona un grafo ONNX extremo a extremo; STFT, comparación de salidas, suavizado de compuerta, suma ponderada, ISTFT, AEC y buffering deben implementarse en el runtime anfitrión.
+- Latencia y throughput estimados: latencia algorítmica de 100 ms (20 ms de bloque, 200 ms de historial, 80 ms de lookahead). No se publican cifras de throughput ni de latencia medida en hardware concreto.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Latencia | SI-SNR (dB) | Licencia | Disponibilidad |
-|---|---:|---:|---:|---|---|
-| VPU + Air Fusion CNN 100 ms | 4.961 | 100 ms | 14,328 | MIT | Hugging Face y GitHub |
-| VPU + Air Fusion CNN 520 ms | no disponible | 520 ms | 14,364 | MIT | Incluido en el mismo repo |
-| Modelo neuronal sin VPU | no disponible | no disponible | 13,412 | MIT | Incluido en el mismo repo |
-| Denoising solo-aire | no disponible | no disponible | 12,164 | MIT | Incluido en el mismo repo |
+No se dispone de comparativas publicadas frente a otros modelos de mejora de voz con fusión de sensores de conducción ósea en la información proporcionada. La única referencia interna es la versión anterior del propio modelo (una CNN única de 4.961 parámetros), que fue sustituida por esta arquitectura de tres expertos. Como referencia de la categoría, DeepFilterNet es un modelo de filtrado complejo para mejora de voz, pero no se aportan datos de comparación directa en esta ficha.
 
-No se dispone de comparativas con modelos externos de speech enhancement en la informacion proporcionada.
+| Modelo | Parametros | Contexto / latencia | Licencia | Disponibilidad |
+|---|---|---|---|---|
+| WAVEN (este modelo) | 10.139 | 100 ms algorítmicos, streaming | MIT | Hugging Face (`conradlu/vpu-air-fusion`) |
+| WAVEN version anterior (CNN unica) | 4.961 | no disponible | MIT | Retirada (`fusion_cnn.onnx` eliminado) |
+| DeepFilterNet | no disponible | no disponible | no disponible | no disponible |
 
 ## Limitaciones y advertencias
 
-- Entrenado solo con datos sinteticos del simulador del proyecto; no incluye datos reales de Vibravox ni calibracion para hardware Pill 2, por lo que el rendimiento en dispositivos reales puede diferir.
-- El checkpoint no incorpora entrenamiento con el dataset Vibravox de capturas reales con sensores de conduccion osea.
-- Riesgo de sobreajuste a las voces TTS empleadas (Kangkang, Yaoyao, Zira Desktop, Huihui) y a los tres tipos de ruido simulados.
-- Solo soporta chino e ingles segun los metadatos; no se documenta comportamiento en otros idiomas.
-- La evaluacion se limita a 180 muestras sinteticas; no hay validacion en condiciones acusticas reales ni en dominios distintos.
-- El modelo solo estima la mascara; la cancelacion de eco, la monitorizacion del VPU y el streaming deben implementarse en el runtime anfitrion.
-- Licencia MIT: permite uso comercial sin restricciones, pero el autor no ofrece garantias ni soporte.
-- No se han publicado datos de sesgo, robustez frente a clipping severo o comportamiento con VPU degradado mas alla de la conmutacion a modo solo-aire.
+- El checkpoint está entrenado únicamente con datos sintéticos; el rendimiento en grabaciones reales de llamadas no está validado.
+- Los experimentos relacionados con Vibravox usan captadores de vibración en la sien, no el VPU de pinza de oreja Pill 2 objetivo, por lo que la calibración al hardware final está pendiente.
+- No se incluye calibración de hardware objetivo ni validación en NPU.
+- Solo existen exportaciones ONNX por componente; no hay un grafo ONNX extremo a extremo, lo que obliga a implementar en el host STFT, ISTFT, AEC, suavizado de compuerta y buffering.
+- Dos de las 180 muestras de evaluación puntúan por debajo del micrófono aéreo en bruto, lo que indica que la compuerta no garantiza mejora en todos los casos.
+- El repositorio tiene 0 descargas y 0 likes en el momento de la consulta, y un tamaño de 0,0 GB; no hay evidencia de uso en producción ni de revisión por la comunidad.
+- La licencia MIT permite uso comercial, pero no se documentan patentes ni restricciones adicionales sobre los datos de entrenamiento sintético.
+- No se detallan sesgos conocidos ni el comportamiento fuera de los idiomas declarados (zh, en).
 
 ## Enlaces
 
 - Hugging Face: https://huggingface.co/conradlu/vpu-air-fusion
-- Repositorio GitHub: https://github.com/ConradLu2740/vpu-air-fusion-sim
-- Paper Vibravox (arXiv:2407.11828): https://arxiv.org/abs/2407.11828
+- Paper relacionado (Vibravox): https://arxiv.org/abs/2407.11828
+- Archivos del repositorio: `neural_fusion_100ms.pt`, `deep_filter_lite.onnx`, `air_only.onnx`, `gate.onnx`, `onnx_validation.json`, `model_info.json`, `manifest.json`, `summary.json`, `comparison_summary.json`, `robustness_summary.json`, `metrics.csv`, `metrics.json`, `model_architecture.png`, `vpu_air_fusion_source.zip`

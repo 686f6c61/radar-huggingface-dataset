@@ -2,89 +2,90 @@
 
 ## Resumen
 
-`cyttic/hmt-trocrscratch-elastic3-s42` es un modelo de reconocimiento de texto manuscrito (HTR, *Handwritten Text Recognition*) desarrollado por el grupo cyttic. Se trata de un checkpoint experimental dentro de un estudio de aumentación de datos denominado `htr-metrics-transfer`, en el que se entrena una variante de TrOCR desde cero (`trocrscratch`) con una política de aumento concreta (`elastic3`) y una semilla fija (42). El modelo está pensado para transcribir texto manuscrito en hebreo (`he`) y se distribuye con licencia MIT.
+`cyttic/hmt-trocrscratch-elastic3-s42` es un modelo de reconocimiento de texto manuscrito (HTR, *handwritten text recognition*) desarrollado por el usuario `cyttic` en el contexto de un estudio de aumentación de datos denominado *htr-metrics-transfer*. Se trata de un checkpoint concreto de una serie de experimentos: arquitectura TrOCR entrenada desde cero (*trrocrscratch*), con una política de aumentación concreta (*elastic3*) y una semilla fija (42).
 
-El modelo tiene 22.421.004 parámetros y se publica en formato `safetensors` con un tamaño de repositorio de 0,1 GB, lo que lo sitúa en la franja de modelos ligeros desplegables en hardware modesto. Su cabecera de decodificación es CTC (sin modelo de lenguaje externo en la evaluación reportada), y el autor documenta un CER de 0,2153 y un WER de 0,7411 sobre el conjunto de test HHD Option-B con decodificación greedy.
+El modelo resuelve la transcripción de imágenes de texto manuscrito en hebreo (`he`) mediante un esquema de reconocimiento con decodificación CTC, y se publica como artefacto de investigación para comparar el efecto de distintas estrategias de aumentación sobre métricas HTR. Con 22,4 millones de parámetros y un repositorio de 0,1 GB, es un modelo pequeño, entrenado sobre el conjunto `cyttic/hhd-optionb-split` (parte de entrenamiento, excluyendo los escritores de validación).
 
-La relevancia de esta ficha es acotada: no es un modelo de propósito general ni un asistente conversacional, sino un artefacto de investigación reproducible para medir cómo distintas estrategias de aumentación afectan a la transferencia de métricas en HTR. Resulta útil para quien investigue aumentación de datos en reconocimiento de escritura manuscrita o necesite una línea base ligera para hebreo manuscrito.
+Su relevancia es acotada y experimental: no es un modelo de propósito general ni un asistente conversacional, sino una línea base reproducible dentro de una evaluación comparativa. Los resultados publicados (CER 0,2153 y WER 0,7411 sobre el conjunto de test HHD Option-B con decodificación greedy y sin modelo de lenguaje) deben interpretarse como una referencia interna del estudio, no como un estado del arte.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | TrOCR entrenado desde cero (encoder-decoder transformer para HTR; detalles internos no disponibles) |
+| Arquitectura | TrOCR (transformer encoder-decoder de visión y texto para HTR), cabecera de decodificación CTC |
 | Parametros totales | 22.421.004 |
 | Parametros activos | no disponible (no es MoE) |
 | Longitud de contexto | no disponible |
-| Tipos de cuantizacion | no disponible (pesos en safetensors; no se documentan variantes GGUF/INT8) |
+| Tipos de cuantizacion | no disponible |
 | Idiomas soportados | hebreo (`he`) |
-| Licencia | MIT |
+| Licencia | cc-by-nc-sa-4.0 |
 | Formato de pesos | safetensors |
 
 ## Arquitectura y entrenamiento
 
-El modelo sigue la familia TrOCR, es decir, un transformer encoder-decoder orientado a reconocimiento de texto a partir de imágenes, entrenado desde cero (`trocrscratch`) en lugar de partir de un checkpoint preentrenado. La decodificación empleada en la evaluación es CTC con decodificación greedy y sin modelo de lenguaje, según indica la model card. No se dispone de información sobre el número de tokens de entrenamiento, la composición exacta del dataset ni sobre si se aplicaron etapas de RLHF o DPO (no aplicables habitualmente en HTR).
+El modelo pertenece a la familia TrOCR, un enfoque de reconocimiento de texto que combina un codificador de visión tipo transformer con un decodificador de texto autorregresivo. En este caso, las etiquetas del repositorio indican soporte de CTC, de modo que el reconocimiento se resuelve con una salida alineable a nivel de carácter mediante *Connectionist Temporal Classification*, lo que evita la necesidad de un módulo de detección o segmentación previo para la transcripción de la línea de texto.
 
-El entrenamiento se realizó sobre el split de entrenamiento de `cyttic/hhd-optionb-split`, excluyendo los escritores reservados para desarrollo, con la política de aumentación `elastic3` y semilla 42. La innovación declarada no es arquitectónica sino metodológica: el modelo forma parte de un estudio de transferencia de métricas (`htr-metrics-transfer`) que compara configuraciones de aumentación bajo condiciones controladas de datos y semilla, lo que permite atribuir diferencias de rendimiento al pipeline de aumentación.
+El entrenamiento parte de cero (*scratch*) sobre el *split* de entrenamiento de `cyttic/hhd-optionb-split`, excluyendo los escritores que componen el conjunto de validación. La política de aumentación aplicada es `elastic3` y la semilla es 42, parámetros que identifican el experimento dentro del estudio *htr-metrics-transfer*. La model card indica que la evaluación se realizó con decodificación greedy y sin modelo de lenguaje, y remite a un archivo `results.json` para el detalle completo de las métricas. No se especifican en la información disponible el número de tokens de entrenamiento, la composición exacta del dataset ni si se aplicaron etapas de ajuste como RLHF o DPO.
 
 ## Capacidades
 
-- Reconocimiento de texto manuscrito (HTR) en hebreo a partir de imágenes de línea o región de texto.
-- Decodificación CTC con salida de secuencia de caracteres; evaluación reportada con decodificación greedy y sin modelo de lenguaje.
-- Entrenamiento desde cero, sin dependencia de pesos preentrenados de TrOCR en el checkpoint publicado.
-- No se documenta soporte de tool calling, function calling ni capacidades de agente.
-- No se documentan capacidades multimodales más allá de la entrada de imagen para transcripción, ni modo de razonamiento explícito, audio o vídeo.
-- Cobertura multilingüe limitada al hebreo según el campo `language` de la model card.
+- Reconocimiento de texto manuscrito (HTR) en hebreo a partir de imágenes de líneas de texto.
+- Decodificación CTC con alineamiento a nivel de carácter, sin necesidad de segmentación previa.
+- Trabajo en modo greedy, sin integración de modelo de lenguaje en la configuración evaluada.
+- Capacidad multilingüe: no disponible; la model card solo declara hebreo.
+- Tool calling / function calling: no disponible.
+- Uso como agente o razonamiento multi paso: no disponible (no es un modelo de lenguaje generativo general ni un asistente).
+- Capacidades de visión, audio o *thinking mode* más allá de la entrada de imagen para HTR: no disponible.
 
 ## Casos de uso
 
-- Digitalización de archivos manuscritos en hebreo: el modelo puede transcribir líneas de manuscritos escaneados en pipelines de OCR/HTR por lotes, aprovechando su tamaño reducido (22,4 M de parámetros) para procesar volúmenes altos en CPU o GPU modesta.
-- Línea base reproducible en investigación de aumentación: sirve como referencia controlada (semilla 42, aumentación `elastic3`) para comparar el efecto de otras políticas de aumento sobre CER y WER en el mismo split.
-- Evaluación de transferencia de métricas: útil para estudiar si las mejoras medidas en validación se trasladan al conjunto de test HHD Option-B, dado que el autor publica resultados en `results.json`.
-- Prototipado rápido de HTR en entornos con recursos limitados: al ocupar 0,1 GB en safetensors, puede cargarse en estaciones de trabajo sin GPU dedicada para pruebas de concepto.
-- Generación de transcripciones auxiliares para anotación humana: las salidas CTC pueden emplearse como preanotación que revisores corrigen, reduciendo el coste de etiquetado en corpus manuscritos hebreos.
-- Integración en herramientas de accesibilidad o archivística: transcripción automática de documentos históricos o formularios manuscritos en hebreo dentro de flujos de catalogación.
+- Digitalización de archivos manuscritos en hebreo: transcripción automática de líneas escaneadas de documentos históricos o administrativos, aprovechando la decodificación CTC para obtener texto por carácter.
+- Línea base de investigación en HTR: comparación reproducible del efecto de la aumentación `elastic3` frente a otras políticas dentro del estudio *htr-metrics-transfer*, gracias a la semilla fija y al identificador de experimento.
+- Etiquetado asistido de corpus manuscritos: generación de transcripciones preliminares que después se corrigen manualmente, útil para construir datasets de entrenamiento de mayor tamaño.
+- Evaluación de transferencia de métricas: uso del checkpoint para medir cómo se transfieren las métricas de CER y WER entre conjuntos de escritores distintos.
+- Análisis de robustez ante aumento de datos: comparación entre experimentos con distintas políticas de aumentación y semillas para cuantificar la varianza del entrenamiento.
+- Búsqueda y digitalización por lotes en pipelines de archivo: integración en un flujo de procesamiento de imágenes que devuelva transcripciones por línea para posterior indexación.
 
 ## Benchmarks y rendimiento
 
-| Benchmark | Metrica | Resultado |
-|---|---|---|
-| HHD Option-B test (greedy, sin LM) | CER | 0,2153 |
-| HHD Option-B test (greedy, sin LM) | WER | 0,7411 |
+Los únicos datos de rendimiento disponibles en la model card son las métricas sobre el conjunto de test HHD Option-B, con decodificación greedy y sin modelo de lenguaje:
 
-No se han publicado en la información disponible resultados de benchmarks estándar como MMLU, HumanEval o GSM8K, que no son aplicables a un modelo de HTR.
+| Metrica | Valor | Configuracion |
+|---|---|---|
+| CER | 0,2153 | HHD Option-B test, greedy, sin LM |
+| WER | 0,7411 | HHD Option-B test, greedy, sin LM |
+
+No se han publicado resultados de benchmarks adicionales (comparativas con MMLU, HumanEval, GSM8K u otros) en la información disponible; el autor remite a `results.json` dentro del repositorio para el detalle.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: inferior a 1 GB en FP32 para los 22,4 M de parámetros; en la práctica, el cuello de botella será el tamaño de las imágenes de entrada y el batch, no los pesos.
-- GPU recomendadas: cualquier GPU consumer moderna (por ejemplo, RTX 3060, RTX 4090) es sobradamente suficiente; también puede ejecutarse en CPU para lotes pequeños.
-- Cabe en GPU consumer: sí, con margen amplio, incluidas GPUs de gama baja o iGPU con suficiente memoria compartida.
-- Opciones de despliegue: carga directa con `transformers` y `safetensors`; no se documentan integraciones con vLLM, llama.cpp, Ollama o TGI (orientados a LLM, no a HTR).
-- Latencia y throughput estimados: no disponibles en la información proporcionada.
+- VRAM estimada para inferencia: no disponible de forma explícita. Con 22,4 millones de parámetros, una carga en fp32 ocupa aproximadamente 90 MB de pesos, por lo que la inferencia cabe con holgura en cualquier GPU orientada a consumo y, según la resolución de imagen, también en CPU.
+- GPU recomendadas: no disponible. Por el tamaño del modelo, cualquier GPU moderna con al menos 2-4 GB de VRAM sería suficiente en la práctica, aunque el autor no publica configuraciones de referencia.
+- Cabe en tarjeta gráfica de consumo: sí, por el tamaño del repositorio (0,1 GB) y el recuento de parámetros; no se especifica qué modelos concretos (RTX 4090, etc.) han sido validados.
+- Opciones de despliegue: no disponible. Al publicarse en `safetensors` sin pipeline declarado en el Hub, no se indica compatibilidad con vLLM, llama.cpp, Ollama o TGI.
+- Latencia y throughput estimados: no disponible.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Rendimiento | Licencia | Disponibilidad |
+| Modelo | Parametros | Contexto | Rendimiento (CER) | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| cyttic/hmt-trocrscratch-elastic3-s42 | 22,4 M | no disponible | CER 0,2153 / WER 0,7411 en HHD Option-B | MIT | Hugging Face |
-| TrOCR base (Microsoft) | no disponible en esta ficha | no disponible | no disponible | MIT (según versión) | Hugging Face |
-| Otros checkpoints del estudio `htr-metrics-transfer` (cyttic) | no disponible | no disponible | no disponible | MIT | Hugging Face (presumiblemente) |
+| `cyttic/hmt-trocrscratch-elastic3-s42` | 22,4 M | no disponible | 0,2153 (HHD Option-B, greedy, sin LM) | cc-by-nc-sa-4.0 | Hugging Face (repo de 0,1 GB) |
+| Alternativas TrOCR para HTR | no disponible | no disponible | no disponible | no disponible | no disponible |
+| Otros checkpoints del estudio *htr-metrics-transfer* | no disponible en la información proporcionada | no disponible | no disponible | no disponible | no disponible |
 
-No se dispone de datos comparativos verificados de modelos alternativos de HTR en hebreo en la información proporcionada; la comparación cuantitativa con TrOCR estándar u otros sistemas queda como no disponible.
+No se dispone de datos de modelos comparables en la información proporcionada; la única referencia del estudio es el propio checkpoint frente a otras políticas de aumentación y semillas no detalladas.
 
 ## Limitaciones y advertencias
 
-- El WER reportado (0,7411) es alto en términos absolutos, lo que indica que la transcripción a nivel de palabra requiere revisión humana en la mayoría de los casos.
-- El CER de 0,2153 implica aproximadamente un 21,5 % de errores a nivel de carácter; no es adecuado para producción sin postprocesado o corrección.
-- Entrenado únicamente en hebreo; no se garantiza comportamiento en otros idiomas o alfabetos.
-- Modelo experimental de un estudio de aumentación: no se documentan sesgos específicos, pero al derivarse de un corpus concreto (`hhd-optionb-split`) heredará las características y posibles sesgos de ese dataset.
-- Riesgo de alucinación en el sentido de generar caracteres plausibles pero incorrectos, especialmente en decodificación CTC sin modelo de lenguaje.
-- La licencia MIT permite uso comercial, pero el autor no ofrece garantías de idoneidad; conviene validar el rendimiento en el dominio objetivo antes de desplegarlo.
-- No se documentan limitaciones de longitud de contexto ni de resolución de imagen; estos parámetros deberán inferirse del código de entrenamiento, no disponible en la información proporcionada.
-- Fecha de creación indicada como 2026-11-05, posterior a la fecha habitual de referencia; conviene verificar la vigencia del checkpoint antes de integrarlo.
+- Sesgos conocidos: no disponible; el modelo se entrenó sobre un conjunto de escritores concreto (`hhd-optionb-split`), lo que puede limitar la generalización a otros estilos de escritura.
+- Riesgo de alucinación: en el contexto de HTR, existe riesgo de transcripciones erróneas o incoherentes, especialmente con WER de 0,7411, que indica una tasa alta de errores a nivel de palabra.
+- Limitaciones de contexto o idioma: solo hebreo (`he`); no se declara soporte multilingüe. No hay datos sobre el tamaño de contexto de la decodificación.
+- Restricciones de licencia: `cc-by-nc-sa-4.0` impide el uso comercial y obliga a compartir derivados bajo la misma licencia (ShareAlike); cualquier despliegue en producción comercial requiere revisión legal o permiso del autor.
+- Caveats para producción: el modelo no tiene pipeline declarado en el Hub ni métricas reproducidas de latencia; el resultado publicado se obtuvo con decodificación greedy y sin modelo de lenguaje, de modo que la integración de un LM cambiaría la configuración y podría variar el rendimiento. El repositorio tiene 0 descargas y 0 *likes*, por lo que no hay evidencia de uso en producción.
+- Estado del arte: los valores CER 0,2153 y WER 0,7411 corresponden a una línea base experimental y no deben tratarse como rendimiento optimizado.
 
 ## Enlaces
 
 - Hugging Face: https://huggingface.co/cyttic/hmt-trocrscratch-elastic3-s42
-- Dataset de entrenamiento referenciado: https://huggingface.co/datasets/cyttic/hhd-optionb-split (según la model card)
-- Resultados detallados: `results.json` en el repositorio del modelo (según la model card)
+- Dataset referenciado en la model card: https://huggingface.co/datasets/cyttic/hhd-optionb-split (según la denominación `cyttic/hhd-optionb-split`)
+- Detalle de resultados: `results.json` en el repositorio del modelo (no se proporciona URL directa)

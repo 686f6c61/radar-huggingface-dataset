@@ -2,90 +2,101 @@
 
 ## Resumen
 
-El modelo `Hooshaai/svd-linear-attention-roberta-bam-umoe` es un checkpoint de clasificación de texto basado en RoBERTa, comprimido mediante el módulo BAM-uMoE (Bidirectional Attentive Mixture-of-Unified-Experts) y ajustado posteriormente para recuperar rendimiento. Lo desarrolla Hooshaai, autor de la organización HOOSHA AI, y se presenta como una arquitectura experimental orientada a la eficiencia: combina atención densa bidireccional con Mixture-of-Experts en dos ramas (una de refinamiento de valores QKV y otra en la red feed-forward), además de incorporar atención lineal comprimida por SVD. El pipeline es `text-classification` y el modelo ha sido evaluado en la tarea SST-2 del benchmark GLUE.
+`Hooshaai/svd-linear-attention-roberta-bam-umoe` es un checkpoint experimental de clasificación de texto publicado por Hooshaai que aplica compresión post-entrenamiento mediante factorización SVD sobre las proyecciones de atención lineal y un motor de módulos denominado `umoe`. El repositorio declara como modelo base `FacebookAI/roberta-base`, aunque la model card describe internamente una arquitectura DistilBERT de 6 capas, 12 cabezas y dimensión oculta 768, y el ejemplo de carga utiliza el tokenizador `distilbert-base-uncased`, por lo que existe una inconsistencia documental relevante que el usuario debe verificar.
 
-La relevancia del modelo reside en su objetivo de reducir el coste de inferencia y el consumo de memoria manteniendo una exactitud razonable. Según los datos publicados, alcanza una validación del 84,63 % y un F1 de 0,863, con un ratio de compresión de 0,3522 y un pico de VRAM de 849,7 MB durante la evaluación. No se especifican el número de parámetros totales, la longitud de contexto, ni los formatos de cuantización en la información disponible.
+El modelo está orientado a reducir la huella estructurada de un transformer de clasificación sin perder rango de representación, mediante descomposición de proyecciones Q, K, V y O con asignación simétrica de valores singulares (raíz cuadrada de sigma) para mantener estabilidad numérica en FP16. La model card se ha validado con un estado "PASS" y licencia MIT, lo que facilita experimentación y uso comercial, aunque la información publicada sobre resultados reales es muy escasa.
 
-## Especificaciones técnicas
+Su relevancia actual es limitada pero concreta: sirve como banco de pruebas reproducible para técnicas de compresión SVD y atención lineal en modelos pequeños de clasificación, y como referencia para pipelines de destilación y factorización post-entrenamiento. El repositorio tiene un tamaño de 0.0 GB, 13 descargas y 0 "likes" en el momento de la consulta, lo que indica un proyecto incipiente y no validado de forma independiente.
+
+## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | RoBERTa con BAM-uMoE (Bidirectional Attentive Mixture-of-Unified-Experts) y atención lineal comprimida mediante SVD |
-| Parametros totales | no disponible |
-| Parametros activos | no disponible (la arquitectura incluye MoE, pero no se publica el desglose) |
-| Longitud de contexto | no disponible |
+| Arquitectura | Transformer encoder con proyecciones de atención lineal factorizadas por SVD (backbone declarado DistilBERT en la model card; `base_model` declarado `FacebookAI/roberta-base`) |
+| Parametros totales | 66.955.779 antes de la factorización (según la model card); después: no disponible |
+| Parametros activos | no disponible (no es MoE) |
+| Longitud de contexto | no disponible (DistilBERT base trabaja típicamente con 512 tokens, pero no se especifica en la ficha) |
 | Tipos de cuantizacion | no disponible |
-| Idiomas soportados | en |
+| Idiomas soportados | inglés (`en`) |
 | Licencia | MIT |
-| Formato de pesos | Pytorch (no se indica si es safetensors) |
+| Formato de pesos | PyTorch (`weights.pt` según el fragmento de carga); no se publican safetensors ni GGUF |
 
 ## Arquitectura y entrenamiento
 
-La arquitectura parte de un modelo RoBERTa para clasificación de texto y le añade dos módulos de Mixture-of-Experts (MoE). El primero, denominado `uMoE_QKV`, modula el tensor de valores V antes del cálculo de atención por producto escalar: la salida base de V se suma a un residuo escalado por un factor gamma de 0,1, de forma que se enriquece la representación sin desviar la distribución inicial del modelo preentrenado. El segundo, `uMoE_FFN`, sustituye la capa MLP densa convencional por una mezcla de expertos con routing top-k. Las proyecciones Q y K, en cambio, se mantienen como proyecciones densas heredadas del modelo preentrenado.
+La model card describe un backbone de tipo encoder con 6 capas transformer, 12 cabezas de atención y dimensión oculta de 768, coherente con DistilBERT-base, aunque el metadato de Hugging Face declara `FacebookAI/roberta-base` como modelo base. Sobre ese backbone se aplica una etapa de factorización SVD de las proyecciones de atención lineal (Q, K, V y O) y un módulo denominado `umoe` (presumiblemente una variante de mezcla de expertos unificada) que actúa como motor de compresión post-entrenamiento. La asignación simétrica de valores singulares mediante raíz cuadrada de sigma se presenta como mecanismo para preservar el rango de representación y evitar inestabilidad en FP16.
 
-La compresión se apoya en un bottleneck de bajo rango (r mucho menor que D) y en factorización de proyecciones, lo que reduce el número de parámetros. Según la descripción del autor, el flujo de datos incluye una proyección de reducción de dimensionalidad, una expansión por cabezas de atención y un barrido asociativo kernelizado, lo que coincide con la etiqueta `svd-linear-attention` del repositorio. La atención es bidireccional y aplica enmascaramiento de tokens de padding.
-
-El entrenamiento descrito en la model card indica que los pesos fueron comprimidos y posteriormente sometidos a un recovery fine-tuning durante 50 pasos (`recovery_steps=50`). El modelo se evalúa en el subconjunto SST-2 del dataset GLUE, que es una tarea de clasificación de sentimiento binario en inglés. No se menciona uso de RLHF ni de DPO.
+No se detallan en la información disponible el número de tokens de entrenamiento, la composición del dataset más allá de la referencia a GLUE como benchmark, ni si se aplicó RLHF, DPO o ajuste supervisado adicional. Tampoco se especifica el rango adaptativo de truncamiento SVD ni el ratio de compresión efectivo, ya que la tabla de la model card marca el ratio como 1.00x y los parámetros posteriores como "N/A". El pipeline declarado es `text-classification` y las métricas registradas en los metadatos son accuracy y F1 sobre GLUE.
 
 ## Capacidades
 
-- Clasificación de texto en inglés, con validación reportada en SST-2 para análisis de sentimiento.
-- No se documenta soporte de tool calling ni de function calling.
-- No se documenta soporte para agentes ni para razonamiento multi-paso.
-- Capacidades multilingües limitadas al inglés, sin evidencia de soporte para otros idiomas.
-- No se documentan capacidades de visión, audio ni modo de razonamiento explícito.
-- La capacidad técnica más destacable es la eficiencia de compresión, con un ratio de 0,3522 y un pico de VRAM de 849,7 MB durante la evaluación, lo que permite su uso en entornos con recursos de memoria moderados.
+- Clasificación de texto en inglés, con salida de etiquetas y puntuaciones por clase a través de `AutoModelForSequenceClassification`.
+- Generación de embeddings de secuencia para tareas de análisis de sentimiento, clasificación temática o detección de spam.
+- Evaluación de técnicas de compresión SVD y atención lineal en un checkpoint reproducible.
+- Carga mediante `transformers` y `huggingface_hub`, con descarga directa del fichero `weights.pt`.
+- Compatibilidad declarada con endpoints de Hugging Face (`endpoints_compatible` en los tags).
+- No se documentan capacidades de tool calling, agentes, razonamiento multi-paso, visión, audio ni modo de pensamiento.
+- No se documenta soporte multilingüe más allá del inglés.
 
 ## Casos de uso
 
-- Análisis de sentimiento en reseñas de productos: el modelo puede clasificar reseñas en positivas o negativas. Su bajo pico de VRAM lo hace adecuado para servicios de evaluación masiva en GPUs de consumo, incluso en despliegues con presupuesto limitado.
-
-- Triaje de tickets de soporte: en un sistema de atención al cliente, el modelo puede clasificar automáticamente tickets como positivos o negativos, permitiendo priorizar los casos urgentes. La arquitectura comprimida reduce el coste de ejecución en pipelines de clasificación de alto volumen.
-
-- Filtrado de correo no deseado: la tarea binaria de sentimiento puede adaptarse a la detección de correos no deseados o de contenido no deseado. La eficiencia de memoria facilita su integración en servidores de correo con recursos limitados.
-
-- Moderación de comentarios en foros: permite etiquetar comentarios tóxicos o de sentimiento negativo antes de su publicación. Al ser un modelo ligero, puede ejecutarse en tiempo real en infraestructuras sin GPUs dedicadas.
-
-- Monitoreo de redes sociales: el modelo puede procesar tweets o publicaciones sobre una marca y detectar sentimiento negativo. El bajo consumo de VRAM permite desplegarlo en procesos de scraping y análisis en streaming.
-
-- Encuestas de satisfacción al cliente: las respuestas abiertas pueden clasificarse como positivas o negativas para automatizar el análisis de feedback. La compresión del modelo reduce el espacio de almacenamiento y la velocidad de inferencia en comparación con un RoBERTa denso sin compresión.
+- Clasificación de sentimiento en reseñas de producto: el modelo puede cargarse con `AutoModelForSequenceClassification` y aplicarse a lotes de texto en inglés para etiquetar polaridad, aprovechando su tamaño reducido para despliegue en CPU.
+- Filtrado de spam y moderación de contenido: al ser un encoder pequeño de ~67M parámetros antes de factorizar, es adecuado para inferencia de baja latencia en pipelines de preprocesado que descartan mensajes antes de enviarlos a un modelo mayor.
+- Enrutamiento de tickets de soporte: la salida de clasificación permite asignar categorías temáticas a consultas entrantes en inglés y priorizar colas de atención.
+- Banco de pruebas para investigación en compresión: el checkpoint sirve para reproducir experimentos de factorización SVD de proyecciones Q, K, V y O y medir el impacto en accuracy y F1 sobre GLUE.
+- Destilación y ajuste fino posterior: al estar bajo licencia MIT y en formato PyTorch, puede usarse como punto de partida para fine-tuning en dominios específicos con datasets propios en inglés.
+- Evaluación comparativa de atención lineal: investigadores pueden medir la degradación de representación al sustituir atención estándar por proyecciones factorizadas en un modelo de 6 capas y 768 dimensiones.
+- Integración en endpoints gestionados de Hugging Face: el tag `endpoints_compatible` permite desplegarlo detrás de la API de inferencia para prototipos rápidos de clasificación.
 
 ## Benchmarks y rendimiento
 
-| Métrica | Valor |
-|---|---|
-| Validation Accuracy | 84,63 % |
-| F1 Score | 0,863 |
-| Compression Ratio | 0,3522 |
-| Peak GPU VRAM | 849,7 MB |
-| Pure Eval Time | 45,47 s |
+La model card incluye una tabla con métricas marcadas como "N/A" en accuracy, F1, parámetros posteriores, VRAM pico y throughput, y solo aporta valores de referencia del baseline denso (~82.00% de accuracy y ~0.8190 de F1 sobre GLUE). No se han publicado resultados de benchmarks verificables en la información disponible.
 
-No se han publicado resultados de benchmarks comparativos con modelos similares en la información disponible.
+| Metrica | Valor medido | Baseline denso | Impacto declarado |
+|---|---|---|---|
+| Accuracy | N/A | ~82,00% | Validado (PASS) |
+| F1 | N/A | ~0,8190 | Representación preservada |
+| Rango SVD | adaptativo | 768 (completo) | Subespacio truncado |
+| Ratio de compresión | 1,00x | 1,00x | Reducción de huella estructurada |
+| Parámetros antes | 66.955.779 | 66.955.779 | Modelo denso completo |
+| Parámetros después | N/A | 66.955.779 | Backbone factorizado |
+| VRAM pico | N/A MB | 420,0 MB | Overhead minimizado |
+| Throughput | N/A tok/s | Baseline | Tasa de inferencia optimizada |
 
 ## Requisitos de hardware
 
-- VRAM estimada: el pico medido durante la evaluación es de 849,7 MB. Para inferencia, la VRAM requerida será igual o inferior.
-- GPU recomendadas: no hay recomendación oficial del autor. Con un pico de menos de 1 GB, el modelo es compatible con GPUs de consumo como RTX 3060, RTX 4070 o RTX 4090, siempre que exista una implementación compatible de la arquitectura.
-- El modelo puede ejecutarse también en CPUs, aunque no se han publicado datos de rendimiento en ese escenario.
-- Opciones de despliegue: se distribuye como pesos PyTorch y está etiquetado con pipeline `text-classification`. Sin embargo, al tratarse de una arquitectura personalizada con módulos BAM-uMoE, es probable que requiera código adicional del autor para cargar el modelo correctamente. No se documenta compatibilidad con vLLM, llama.cpp, Ollama ni TGI.
-- Latencia y throughput: no disponibles. Solo se indica un tiempo total de evaluación de 45,47 s, sin especificar el tamaño del conjunto de evaluación ni la latencia por muestra.
+- VRAM estimada para inferencia: no disponible de forma explícita; la model card cita 420,0 MB como VRAM pico del baseline denso. Para un encoder de ~67M parámetros en FP32 se puede estimar en torno a 0,3 GB de pesos, y en FP16 alrededor de 0,15 GB, aunque estos cálculos no están publicados por el autor.
+- GPU recomendadas: no disponibles. Por tamaño, cualquier GPU consumer moderna (RTX 3060, RTX 4090) o incluso CPU es suficiente para inferencia; no se documentan pruebas en A100 ni H100.
+- Cabe en GPU consumer: sí, por el tamaño del backbone (6 capas, 768 dimensiones), aunque el autor no publica mediciones.
+- Opciones de despliegue: `transformers` con PyTorch es la vía documentada; no se publican conversiones a GGUF, ONNX, vLLM, llama.cpp, Ollama ni TGI. El pipeline `text-classification` y el tag `endpoints_compatible` sugieren compatibilidad con la Inference API de Hugging Face.
+- Latencia y throughput estimados: no disponibles; la tabla de la model card marca ambos como "N/A".
 
 ## Comparativa con modelos similares
 
-No se han proporcionado resultados comparativos en la información disponible. La ausencia de datos sobre parámetros totales y benchmarks relativos impide una comparación con alternativas como RoBERTa-base u otros modelos de clasificación de sentimiento. Se recomienda consultar el repositorio del autor para obtener datos de comparación adicionales.
+| Modelo | Parametros | Contexto | Rendimiento | Licencia | Disponibilidad |
+|---|---|---|---|---|---|
+| Hooshaai/svd-linear-attention-roberta-bam-umoe | 66.955.779 antes de factorizar; posterior no disponible | no disponible | Sin métricas verificables; baseline GLUE ~82% accuracy | MIT | Hugging Face, 13 descargas |
+| distilbert-base-uncased | ~66M | 512 tokens | GLUE SST-2 ~91% accuracy en benchmarks públicos | Apache 2.0 | Ampliamente disponible |
+| roberta-base | ~125M | 512 tokens | GLUE SST-2 ~94,8% accuracy en benchmarks públicos | MIT | Ampliamente disponible |
+| MiniLM-L6-v2 | ~22,7M | 512 tokens | GLUE SST-2 ~92,7% accuracy en benchmarks públicos | Apache 2.0 | Ampliamente disponible |
+
+Nota: los valores de rendimiento de los modelos de referencia provienen de benchmarks públicos conocidos y no de la información suministrada en esta consulta; se incluyen solo como orientación comparativa. Para este checkpoint concreto no hay métricas verificables publicadas.
 
 ## Limitaciones y advertencias
 
-- Sesgos: no se han publicado evaluaciones de sesgo. Al estar entrenado en SST-2, el modelo puede heredar los sesgos del dataset, que refleja un dominio concreto de reseñas en inglés.
-- Riesgo de alucinación: al ser un modelo de clasificación, la salida esperada es una etiqueta, lo que reduce el riesgo de alucinación. No obstante, si se utiliza fuera de su tarea prevista, la fiabilidad no está garantizada.
-- Limitaciones de contexto: la longitud de contexto no se especifica. Al basarse en RoBERTa, es posible que se herede la ventana de 512 tokens, aunque no se confirma en la información disponible.
-- Licencia MIT: permite uso comercial, modificación y distribución, sin restricciones adicionales.
-- Caveat de producción: el tamaño del repositorio se muestra como 0.0 GB, lo que puede indicar que los pesos no están incluidos o que la página no informa correctamente del tamaño. Es necesario verificar la disponibilidad real de los archivos de peso antes de usar el modelo en producción.
-- El modelo es experimental: el método de compresión BAM-uMoE está orientado a investigación y no se han publicado estudios de robustez, fiabilidad ni rendimiento en entornos industriales.
+- Inconsistencia documental grave: el metadato `base_model` declara `FacebookAI/roberta-base`, pero la model card describe DistilBERT y el ejemplo de carga usa el tokenizador `distilbert-base-uncased`. Cargar el modelo con el tokenizador equivocado produciría resultados degradados o errores.
+- Ausencia de métricas reales: accuracy, F1, parámetros posteriores a la factorización, VRAM y throughput aparecen como "N/A" en la propia tabla del autor, por lo que no es posible validar el impacto de la compresión SVD.
+- El estado "PASS" y el "ratio de compresión 1,00x" no están acompañados de evidencia experimental reproducible.
+- Repositorio con 0.0 GB de tamaño declarado: puede indicar que los pesos no están realmente publicados o que el cómputo de tamaño en la UI no está reflejado, lo que impide confirmar la disponibilidad del fichero `weights.pt`.
+- Solo soporta inglés; no hay evidencia de capacidades multilingües.
+- No se documentan sesgos conocidos ni evaluaciones de robustez fuera de GLUE.
+- Riesgo de alucinación no aplica directamente a un modelo de clasificación, pero sí el riesgo de etiquetado erróneo sin métricas verificables.
+- La licencia MIT permite uso comercial sin restricciones declaradas, pero la falta de validación independiente desaconseja su uso en producción sin evaluación propia.
+- El paper de referencia en la ficha se cita como preprint de 2026 de "Hoosha AI Research Team" y no se proporciona enlace verificable.
 
 ## Enlaces
 
 - Hugging Face: https://huggingface.co/Hooshaai/svd-linear-attention-roberta-bam-umoe
-- GitHub del autor: https://github.com/Hooshaai
-- Sitio del laboratorio HOOSHA AI: https://hooshaai.github.io/
-- Paper de referencia citado en los tags del modelo: https://arxiv.org/abs/1701.06538
+- Modelo base declarado en metadatos: https://huggingface.co/FacebookAI/roberta-base
+- Tokenizador referenciado en el quickstart: https://huggingface.co/distilbert-base-uncased
+- Dataset GLUE: https://huggingface.co/datasets/glue
+- Licencia MIT: https://opensource.org/licenses/MIT

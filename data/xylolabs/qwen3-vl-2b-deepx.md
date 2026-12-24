@@ -2,105 +2,101 @@
 
 ## Resumen
 
-Qwen3-VL-2B-DEEPX es una compilación del decodificador de texto de Qwen/Qwen3-VL-2B-Instruct para la NPU DEEPX DX-M1, publicada por Xylolabs. No es un modelo nuevo: es un empaquetado de inferencia (formato `dxrt`/`dxnn`) que ejecuta los grafos del transformer en la NPU y delega en el host las partes no compiladas (embeddings, normalizaciones, atención, los 8 mayores inputs `down` de cada token en 13 capas y el muestreo). La torre de visión se distribuye por separado en Xylolabs/Qwen3-VL-2B-Vision-DEEPX.
+Qwen3-VL-2B-DEEPX es una compilacion del decodificador de texto de Qwen/Qwen3-VL-2B-Instruct para la NPU DEEPX DX-M1, publicada por Xylolabs. No es un modelo entrenado desde cero: es el modelo base cuantizado y convertido a grafos ejecutables con el runtime propietario `dxrt`/`dxnn`, de modo que las capas densas se ejecutan en la NPU y el host se encarga de embeddings, normas, atencion, las 8 entradas mayores de `down` en 13 capas y el muestreo.
 
-El interés práctico es que permite ejecutar un modelo multimodal de 2B parámetros en hardware de borde (tarjeta M.2 DX-M1 por PCIe Gen3 x4) con pesos de 4, 6 y 8 bits (5,49 bits por peso de media) y grafos de prompt en INT8, ocupando 2,43 GiB en la tarjeta. Según las mediciones del autor, alcanza 22,3 tokens/s en decodificación y 712 ms hasta el primer token, con una fidelidad frente a FP32 de KL 0,0332 y top-1 del 90,2% en WikiText-2.
+El objetivo es llevar un modelo de vision-lenguaje de 2.000 millones de parametros a hardware de borde con acelerador NPU (DX-M1 en formato M.2), con un presupuesto de pesos medio de 5,49 bits por parametro y grafos en 4, 6 y 8 bits mas grafos de prompt en INT8. El repositorio ocupa 3,9 GB y el paquete de grafos para la NPU 2,43 GiB repartidos en 116 grafos de decodificacion y 112 de prompt.
 
-Es relevante ahora porque demuestra que un VLM de 2B puede desplegarse en NPUs de bajo consumo con pérdida de calidad acotada, aunque el ecosistema de ejecución es propietario y específico del chip.
+Es relevante ahora porque demuestra que un VLM de tamano compacto puede ejecutarse de forma nativa en una NPU de borde con calidad cercana a BF16 (30/33 en la comprobacion de respuestas, identico a BF16), a 22,6 tok/s de decodificacion y con un TTFT de 617 ms sobre PCIe 3.0 x4. La torre de vision se distribuye por separado en Xylolabs/Qwen3-VL-2B-Vision-DEEPX.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer (decodificador de Qwen3-VL-2B-Instruct) compilado para NPU DX-M1; torre de visión separada |
-| Parametros totales | 2B (heredados del modelo base Qwen3-VL-2B-Instruct) |
-| Parametros activos | No aplica (no es MoE) |
-| Longitud de contexto | No disponible en la información proporcionada (el ejemplo de uso emplea `--ctx 1024`) |
-| Tipos de cuantizacion | Pesos de 4, 6 y 8 bits (5,49 bits por peso de media); grafos de prompt en INT8 |
-| Idiomas soportados | No disponible |
-| Licencia | Apache 2.0 |
-| Formato de pesos | Grafos `dxnn`/`dxrt` para NPU DX-M1, más `pack/` con tokenizer, `outliers_wt.bf16` y `prefill.txt` |
+| Arquitectura | Transformer del decodificador de Qwen3-VL-2B-Instruct, compilado a grafos para NPU DEEPX DX-M1 (runtime `dxrt`) |
+| Parametros totales | Aproximadamente 2.000 millones (modelo base Qwen3-VL-2B); el repositorio incluye solo el decodificador de texto |
+| Parametros activos | No aplica: no es un modelo MoE |
+| Longitud de contexto | No disponible en la documentacion del modelo; el ejemplo de uso emplea `--ctx 1024` |
+| Tipos de cuantizacion | Grafos con pesos en 4, 6 y 8 bits (media de 5,49 bits por peso) y grafos de prompt en INT8; el host opera en BF16 para atencion y laminas auxiliares |
+| Idiomas soportados | No disponibles |
+| Licencia | Apache 2.0 (heredada de Qwen/Qwen3-VL-2B-Instruct) |
+| Formato de pesos | Grafos DXNN/DXRT con paquete `pack/` (tokenizer.json, prefill.txt, outliers_wt.bf16) y directorio `graphs/`; no son safetensors ni GGUF |
 
 ## Arquitectura y entrenamiento
 
-El modelo es una cuantización y compilación del decodificador de texto de Qwen3-VL-2B-Instruct. Los grafos de decodificación (116) y de prompt (112) se ejecutan en la NPU DX-M1 con pesos de 4, 6 y 8 bits; el host ejecuta los embeddings, las normalizaciones, la atención, el cálculo de los 8 mayores inputs `down` de cada token en 13 capas sin grafo feed-forward fusionado y el muestreo. La torre de visión vive en un repositorio aparte (Qwen3-VL-2B-Vision-DEEPX), por lo que el pipeline multimodal requiere ambos artefactos.
+Se trata de un transformer decoder de aproximadamente 2.000 millones de parametros derivado de Qwen3-VL-2B-Instruct, la variante vision-lenguaje de la familia Qwen3. El proceso aplicado por Xylolabs es de compilacion y cuantizacion, no de entrenamiento: las matrices de proyeccion y las capas feed-forward se convierten en grafos DXNN con pesos en 4, 6 y 8 bits (5,49 bits por peso de media), mientras que el host ejecuta en BF16 las operaciones que la NPU no cubre: embeddings, normalizacion, atencion completa, el calculo de las 8 entradas mayores de la proyeccion `down` por token en las 13 capas sin grafo feed-forward fusionado (fichero `pack/outliers_wt.bf16`) y el muestreo.
 
-No se dispone de información sobre el entrenamiento del modelo base (número de tokens, composición del dataset, RLHF/DPO) en la información proporcionada. La innovación técnica destacable es el esquema de compilación híbrida NPU/host con cuantización mixta de 5,49 bits por peso y grafos de prompt INT8, que reduce el peso en la tarjeta a 2,43 GiB.
+No hay informacion disponible sobre los datos de entrenamiento originales (numero de tokens, composicion del corpus, uso de RLHF o DPO), ya que el modelo base no detalla esos datos en la documentacion suministrada. La innovacion tecnica del artefacto es la estrategia de descarga al host de las activaciones atipicas ("outliers") para evitar perdida de calidad con pesos de baja precision, junto con la ejecucion de los grafos de prompt (112) y de decodificacion (116) en la NPU con el runtime `dx-open-runtime` v0.5.0/v0.7.0 y el driver `dxm1-open`.
 
 ## Capacidades
 
-- Generación de texto y razonamiento heredados de Qwen3-VL-2B-Instruct.
-- Capacidades de visión a través de la torre separada Qwen3-VL-2B-Vision-DEEPX (no incluida en este repositorio).
-- Ejecución en NPU de borde DX-M1 con grafos de prompt (`--prefill`) y de decodificación.
-- Muestreo en el host (`--outliers`, `--threads`, `--spin-us`).
-- Soporte de tool calling, agentes y multi-step reasoning: no disponible en la información proporcionada.
-- Capacidades multilingües: no disponible en la información proporcionada.
-- Modo thinking: no disponible en la información proporcionada.
+- Generacion de texto autoregresiva en modo greedy, con muestreo ejecutado en el host.
+- Razonamiento multilingue y generacion de codigo en linea con las capacidades de Qwen3-VL-2B-Instruct (no se enumeran limites en la model card).
+- Capacidades de vision via la torre publicada aparte (Xylolabs/Qwen3-VL-2B-Vision-DEEPX), aunque este repositorio solo contiene el decodificador de texto.
+- Ejecucion en NPU DX-M1 con prefilling en INT8 (`--prefill`, `pack/prefill.txt`) y decodificacion con grafos de 4, 6 y 8 bits.
+- Modo de procesado "fast" con `--spin-us` para reducir latencia de sincronizacion, y paralelismo en host con `--threads`.
+- No se documentan capacidades de tool calling, function calling, agentes, salida estructurada, audio ni modo de razonamiento especifico en la informacion disponible para esta exportacion.
 
 ## Casos de uso
 
-- Inferencia multimodal en dispositivos de borde: desplegar un VLM de 2B en una tarjeta DX-M1 M.2 (PCIe Gen3 x4) para tareas de descripción de imagen o VQA en equipos con presupuesto térmico y de potencia limitado, usando la torre de visión de Qwen3-VL-2B-Vision-DEEPX junto con este decodificador.
-- Asistentes locales sin conexión: aprovechar los 22,3 tokens/s de decodificación y los 712 ms de TTFT para un asistente de texto en un host x86 con NPU, sin depender de la nube.
-- Clasificación y extracción de información en línea de producción: procesar documentos o capturas con prompts cortos (el ejemplo usa `--ctx 1024`) en un flujo por lotes donde el coste por token importa más que la latencia interactiva.
-- Prototipado de pipelines NPU/host: usar el pack y el runtime `dx_open_vlm` para validar la integración de grafos `dxnn` en una aplicación propia antes de escalar a modelos mayores.
-- Evaluación de cuantización en hardware real: comparar la fidelidad frente a FP32 (KL 0,0332, top-1 90,2% en WikiText-2) con otras configuraciones de bits para decidir el compromiso calidad/velocidad.
-- Investigación en eficiencia de inferencia: estudiar el reparto NPU/host (atención y outliers en CPU, feed-forward en NPU) como caso de diseño para aceleradores de borde.
+- Inferencia de borde en dispositivos DEEPX DX-M1 (M.2 PCIe): el modelo permite ejecutar un VLM de 2.000 millones de parametros en una NPU de bajo consumo con 22,6 tok/s, util para asistentes en dispositivos autonomos.
+- Asistentes visuales en local para revision de imagenes y descripciones: combinando este decodificador con la torre de vision DEEPX se pueden procesar fotografias en el propio dispositivo sin enviar datos a la nube.
+- Procesamiento de documentos en borde: transcripcion de formularios, lectura de etiquetas o extraccion de textos desde capturas, aprovechando el prefill INT8 y el TTFT de 617 ms.
+- Prototipado de aplicaciones de IA en hardware DEEPX: punto de partida para validar el flujo `dxrt`/`dx-open-runtime` antes de escalar a modelos mas grandes.
+- Automatizacion industrial con interfaz conversacional: asistencia a operarios en planta con respuestas cortas y baja latencia, sin dependencia de red.
+- Demo y evaluacion de calidad de cuantizacion: util para investigadores que quieran medir el impacto real de la cuantizacion 4/6/8 bits sobre calidad (KL 0,0332 en WikiText-2) frente a BF16.
+- Despliegue en estaciones de trabajo con Ryzen y una DX-M1 como coprocesador: inferencia desacoplada de la GPU para tareas de texto en segundo plano.
 
 ## Benchmarks y rendimiento
 
-Mediciones del autor en una tarjeta DX-M1 M.2 (PCIe Gen3 x4) con host Ryzen 5 9600X y driver `dxm1-open 3.2.2`, prompt de 128 tokens de WikiText-2 y 128 tokens greedy, media de 5 ejecuciones:
+Los resultados publicados por el autor son sobre DX-M1 M.2 (PCIe 3.0 x4), Ryzen 5 9600X y `dxm1-open 3.2.2`, con un prompt de 128 tokens de WikiText-2 y 128 tokens de salida greedy (media de 6 ejecuciones).
 
 | Metrica | Valor |
 |---|---|
-| Decodificacion | 22,3 tokens/s (44,86 ms por token) |
-| Time to first token | 712 ms |
-| Grafos en la tarjeta | 2,43 GiB (116 decode, 112 prompt) |
-| WikiText-2 KL / top-1 vs FP32 | 0,0332 / 90,2% |
-| Chat KL / top-1 vs FP32 | 0,0325 / 97,3% |
-| Answer check | 30/33 (BF16: 30/33; 0 perdidos, 1 casi empate) |
+| Velocidad de decodificacion | 22,6 tok/s (44,18 ms/token) |
+| TTFT (`dx-open-runtime` v0.7.0, mediana de 4 ejecuciones) | 617 ms |
+| Memoria de grafos en NPU | 2,43 GiB (116 grafos de decodificacion, 112 de prompt) |
+| WikiText-2 KL / top-1 | 0,0332 / 90,2% |
+| Chat KL / top-1 | 0,0325 / 97,3% |
+| Comprobacion de respuestas | 30/33 (BF16: 30/33; 0 perdidas, 1 casi empate) |
 
-Sin `--prefill`, el prompt se ejecuta token a token por los grafos de decodificación y tarda unos 4,8 s para 128 tokens.
+La comparativa con llama.cpp `Q4_K_M` y las cifras publicadas de DEEPX se remite al fichero BENCHMARKS.md del repositorio, no incluido en la informacion suministrada. No se han publicado resultados de benchmarks clasicos (MMLU, HumanEval, GSM8K) en la informacion disponible.
 
 ## Requisitos de hardware
 
-- NPU DEEPX DX-M1 (tarjeta M.2, PCIe Gen3 x4) con driver `dxm1-open` cargado; los grafos ocupan 2,43 GiB en la tarjeta.
-- Host Linux x86 con el runtime `dx_open_vlm` compilado desde `dx-open-runtime` (Rust, commit 496a7ac o posterior; versiones anteriores a `e58ceda` rechazan `--prefill`).
-- Host de referencia del autor: Ryzen 5 9600X con 6 hilos (`--threads 6`).
-- VRAM en GPU: no aplica; el modelo no está pensado para GPU, sino para NPU DX-M1 más CPU del host.
-- Despliegue: exclusivamente mediante `dx_open_vlm` del repositorio `dx-open-runtime`; no hay soporte documentado para vLLM, llama.cpp, Ollama ni TGI.
-- Latencia y throughput: 712 ms de TTFT y 22,3 tokens/s en decodificación según las mediciones del autor.
+- Hardware imprescindible: NPU DEEPX DX-M1 (modulo M.2, interfaz PCIe 3.0 x4) con firmware 2.8.1 y `dx-open-runtime` v0.5.0 o superior (v0.7.0 recomendado para el TTFT medido).
+- Memoria de dispositivo: 2,43 GiB de grafos cargados en la NPU (116 de decodificacion + 112 de prompt); el paquete completo en disco ocupa 3,9 GB.
+- CPU host: el ejemplo usa `--threads 6`; el benchmark se ejecuto con un Ryzen 5 9600X, donde el host ejecuta atencion, normas y outliers.
+- GPU tradicional: no aplica; el modelo esta compilado para DX-M1, no para CUDA ni ROCm. No hay soporte anunciado para llama.cpp, vLLM, TGI ni Ollama con estos pesos.
+- Opciones de despliegue: `dx_open_vlm` de `dx-open-runtime` (Rust, compilado con `cargo build --release`), driver `dxm1-open`, y tokenizacion con la libreria `tokenizers<1` de Hugging Face.
+- Latencia y throughput medidos: 44,18 ms/token y TTFT de 617 ms en la configuracion de referencia. No se proporcionan datos para otros tamanos de contexto ni para lotes mayores.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Rendimiento | Licencia | Disponibilidad |
+| Modelo | Parametros | Contexto | Hardware objetivo | Licencia | Formato |
 |---|---|---|---|---|---|
-| Qwen3-VL-2B-DEEPX | 2B | No disponible | 22,3 tok/s en DX-M1; KL 0,0332 vs FP32 | Apache 2.0 | Hugging Face, runtime `dx-open-runtime` |
-| Qwen/Qwen3-VL-2B-Instruct | 2B | No disponible | Referencia FP32/BF16 del propio autor | Apache 2.0 | Hugging Face |
-| Qwen3-VL-2B-Vision-DEEPX | Torre de visión | No disponible | No disponible | Apache 2.0 | Hugging Face |
-| llama.cpp `Q4_K_M` del base | 2B | No disponible | Comparativa en BENCHMARKS.md del autor | Apache 2.0 | llama.cpp |
+| Qwen3-VL-2B-DEEPX | ~2.000 M (solo decodificador de texto) | No disponible (ejemplo con `--ctx 1024`) | NPU DEEPX DX-M1 + host | Apache 2.0 | Grafos DXNN/DXRT |
+| Qwen/Qwen3-VL-2B-Instruct | ~2.000 M | No disponible en la informacion | GPU convencional | Apache 2.0 | Safetensors |
+| Xylolabs/Qwen3-VL-2B-Vision-DEEPX | Torre de vision de Qwen3-VL-2B | No aplica | NPU DEEPX DX-M1 | Apache 2.0 | Grafos DXNN/DXRT |
 
-No se dispone de cifras de benchmarks de los modelos comparables en la información proporcionada, salvo la referencia BF16 (30/33 en answer check) citada por el autor.
+Comparativa con llama.cpp `Q4_K_M` y con las cifras publicadas por DEEPX pendiente de consultar en BENCHMARKS.md, no disponible en la informacion suministrada.
 
 ## Limitaciones y advertencias
 
-- Dependencia total del hardware DEEPX DX-M1 y del driver `dxm1-open`; no es portable a GPU ni a CPU sin recompilar.
-- El repositorio solo contiene el decodificador de texto; sin la torre de visión separada no hay capacidades multimodales.
-- El runtime debe ser posterior a `e58ceda` para usar `--prefill`; versiones antiguas fallan con este pack.
-- El ejemplo de uso fija `--ctx 1024`; la longitud de contexto máxima del modelo no está documentada en la información proporcionada.
-- Riesgo de alucinación y sesgos heredados del modelo base Qwen3-VL-2B-Instruct; no se documentan evaluaciones de seguridad.
-- Idiomas soportados no disponibles; no se garantiza cobertura multilingüe.
-- Licencia Apache 2.0 heredada del modelo base; revisar `NOTICE` para atribuciones.
-- Proyecto comunitario independiente, no afiliado ni respaldado por DEEPX Co., Ltd.; DEEPX y DX-M1 son marcas de DEEPX.
-- Repositorio con 0 descargas y 0 likes en el momento de la consulta; madurez y soporte comunitario limitados.
-- La cuantización de 5,49 bits por peso introduce degradación medible (top-1 90,2% en WikiText-2 frente a FP32).
+- El repositorio contiene unicamente el decodificador de texto: sin la torre de vision (Qwen3-VL-2B-Vision-DEEPX) no hay capacidades multimodales.
+- Dependencia de hardware y runtime propietarios: no funciona en GPU CUDA, ROCm ni Apple Silicon. Requiere driver `dxm1-open` y `dx-open-runtime`, que actualmente se compilan desde fuente en Linux.
+- La cuantizacion a 5,49 bits por peso introduce perdida medible de calidad (KL de 0,0332 en WikiText-2), aunque el autor reporta 30/33 en la comprobacion de respuestas, igual que BF16.
+- No se proporciona la longitud de contexto soportada oficialmente; el ejemplo usa 1024 tokens y el rendimiento a contextos mayores no esta documentado.
+- No hay informacion sobre sesgos, alucinacion ni evaluaciones de seguridad especificas para esta cuantizacion.
+- La licencia Apache 2.0 heredada permite uso comercial; no obstante, el proyecto se declara comunitario, sin afiliacion a DEEPX Co., Ltd., y las marcas DEEPX y DX-M1 pertenecen a dicha empresa.
+- Repositorio con 0 descargas y 0 likes en el momento de la consulta: el soporte de la comunidad es nulo y la madurez del paquete esta por validar.
+- La instalacion requiere `pip install 'tokenizers<1'`, restriccion que puede entrar en conflicto con entornos que dependan de versiones 1.x.
 
 ## Enlaces
 
-- Modelo en Hugging Face: https://huggingface.co/Xylolabs/Qwen3-VL-2B-DEEPX
-- Modelo base: https://huggingface.co/Qwen/Qwen3-VL-2B-Instruct
-- Torre de visión: https://huggingface.co/Xylolabs/Qwen3-VL-2B-Vision-DEEPX
-- Runtime: https://github.com/XylolabsInc/dx-open-runtime
+- Repositorio Hugging Face: https://huggingface.co/Xylolabs/Qwen3-VL-2B-DEEPX
+- Modelo base: https://huggingface.co/Qwen/Qwen3-VL-2B-Instruct (revision 89644892e4d85e24eaac8bacfd4f463576704203)
+- Torre de vision: https://huggingface.co/Xylolabs/Qwen3-VL-2B-Vision-DEEPX
+- Repositorio de runtime: https://github.com/XylolabsInc/dx-open-runtime (tag v0.7.0)
 - Driver: https://github.com/XylolabsInc/dx-open-driver
-- Repositorio de assets y cuantización: https://github.com/XylolabsInc/tensix-bfp-gptq
-- Benchmarks comparativos: BENCHMARKS.md (referenciado en la model card)
-- Licencia: LICENSE y NOTICE en el repositorio del modelo
+- Repositorio auxiliar de assets: https://github.com/XylolabsInc/tensix-bfp-gptq
+- Comparativa de benchmarks: fichero BENCHMARKS.md del repositorio (no disponible en la informacion suministrada)

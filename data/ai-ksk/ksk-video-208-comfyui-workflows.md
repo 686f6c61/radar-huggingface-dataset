@@ -2,93 +2,91 @@
 
 ## Resumen
 
-AI-KSK/ksk-video-208-comfyui-workflows no es un modelo de IA en el sentido estricto, sino un repositorio de flujos de trabajo (workflows) para ComfyUI publicados como complemento del episodio 208 del canal AI-KSK. El contenido consiste en dos ficheros JSON que orquestan un pipeline de reconstruccion de color sobre video en blanco y negro, apoyado en el modelo LTX 2.3 y un adaptador IC LoRA. El autor no distribuye pesos de red neuronal: solo la definicion de nodos, conexiones y parametros que ComfyUI necesita para ejecutar el pipeline en un entorno donde los modelos referenciados ya esten instalados.
+AI-KSK/ksk-video-208-comfyui-workflows no es un modelo de IA en el sentido estricto, sino un repositorio de flujos de trabajo (workflows) para ComfyUI publicados como parte del episodio 208 de la serie AI-KSK. El contenido son dos ficheros JSON de grafos de nodos (81 y 44 nodos respectivamente) que orquestan modelos de terceros para una tarea concreta: la reconstruccion de color de video en blanco y negro mediante LTX-2.3 y un LoRA de colorizacion (IC-LoRA-Colorizer-0.9), con soporte de Qwen-Image-Edit para edicion de imagen.
 
-La relevancia del repositorio es, por tanto, divulgativa y practica: sirve como material de tutorial reproducible para quien quiera experimentar con colorizacion de video mediante difusion. No aporta arquitectura propia, dataset ni innovacion algoritmica; su valor esta en la configuracion concreta del grafo y en los enlaces a espejos (ModelScope, Civitai) y a plataformas de ejecucion alojada como RunningHub.
+El repositorio no entrena ni redistribuye pesos: solo aporta el cableado de nodos, los ajustes y el registro de lo que funciono y lo que fallo. Los grafos referencian modelos externos como LTX-2.3-22b-dev, LTX-2.3-22b-IC-LoRA-Colorizer-0.9, Qwen-Image-Edit-2511, Gemma-3-12B, Qwen-2.5-VL-7B y YOLOX-L, entre otros. El tamano del repositorio es de 0,0 GB, lo que confirma que no contiene pesos.
 
-Dado que el repositorio no contiene informacion sobre parametros, contexto, licencia ni idiomas, la mayor parte de las especificaciones tecnicas de esta ficha se marcan como no disponibles. El tamano del repositorio es de 0.0 GB y no registra descargas ni likes en el momento de la consulta.
+Es relevante para desarrolladores que quieran reproducir un pipeline de colorizacion de video con LoRA sobre LTX-2.3 en ComfyUI sin tener que reconstruir el grafo desde cero, aunque requiere disponer localmente de todos los ficheros de pesos con los nombres exactos esperados por los nodos.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | no disponible (repositorio de workflows ComfyUI, no contiene pesos) |
-| Parametros totales | no disponible |
-| Parametros activos | no disponible |
-| Longitud de contexto | no disponible |
-| Tipos de cuantizacion | no disponible |
-| Idiomas soportados | no disponible |
-| Licencia | no disponible |
-| Formato de pesos | JSON de workflows ComfyUI (no hay safetensors ni GGUF en el repo) |
+| Arquitectura | No aplica (repositorio de workflows ComfyUI; los grafos orquestan LTX-2.3, Qwen-Image-Edit, Gemma-3 y Qwen-2.5-VL como modelos de terceros) |
+| Parametros totales | No disponible (no es un modelo; los modelos referenciados van de 7B a 22B) |
+| Parametros activos | No aplica |
+| Longitud de contexto | No disponible |
+| Tipos de cuantizacion | No disponible (los grafos referencian pesos fp8_e4m3fn, fp8_scaled y bf16 de terceros) |
+| Idiomas soportados | Ingles (en) y chino (zh) segun los tags del repositorio |
+| Licencia | Apache-2.0 (solo para los grafos y notas; los modelos referenciados tienen sus propias licencias) |
+| Formato de pesos | No aplica (JSON de workflows ComfyUI; los pesos referenciados son .safetensors, .pt y .onnx) |
 
 ## Arquitectura y entrenamiento
 
-El repositorio no incluye ningun modelo entrenado. Contiene dos ficheros de workflow para ComfyUI: `LTX 2.3 IC LoRA 视频上色工作流.json` y su variante con prompt manual, `LTX 2.3 IC LoRA 视频上色工作流（手动提示）.json`. Estos ficheros describen un grafo de nodos que referencia externamente el modelo LTX 2.3 y un adaptador IC LoRA de colorizacion; el usuario debe disponer de ambos en su instalacion local de ComfyUI para que el workflow se ejecute.
+El repositorio no contiene ningun modelo entrenado. Su "arquitectura" es la topologia de dos grafos de ComfyUI: uno de 81 nodos (`LTX 2.3 IC LoRA 视频上色工作流.json`) y otro de 44 nodos (`LTX 2.3 IC LoRA 视频上色工作流（手动提示）.json`), con 125 nodos en total. La composicion de nodos incluye `LoadImage` x5, `VHS_LoadVideo` x5, `VHS_VideoCombine` x5, `LoraLoaderModelOnly` x4, `GemmaAPITextEncode` x4 y `CLIPTextEncode` x4, entre otros.
 
-No se proporciona informacion sobre el entrenamiento del modelo base LTX 2.3 ni del LoRA, ni sobre el dataset utilizado, ni sobre tecnicas de alineacion. La unica indicacion tecnica es la combinacion de un modelo de difusion de video (LTX 2.3) con un adaptador de bajo rango orientado a la reconstruccion de color (IC LoRA), orquestados mediante ComfyUI.
+Los grafos se apoyan en dos stacks de terceros: LTX-2 (stack de video de 19B-22B con codificador de texto Gemma-3) para la generacion y colorizacion de video, y Qwen-Image / Qwen-Image-Edit para edicion de imagen. El LoRA de colorizacion referenciado es `LTX-2.3-22b-IC-LoRA-Colorizer-0.9.safetensors`, junto con `ltx-2.3-22b-dev.safetensors` y `ltx-2.3-22b-distilled-lora-384.safetensors`. No hay informacion sobre datos de entrenamiento, RLHF, DPO ni innovaciones tecnicas propias del autor; el valor anadido declarado es el cableado, los ajustes y el registro de fallos.
 
 ## Capacidades
 
-- Colorizacion de video en blanco y negro mediante un pipeline de difusion basado en LTX 2.3 con un adaptador IC LoRA.
-- Ejecucion en dos modos: workflow automatizado y workflow con prompt manual para control adicional del resultado.
-- Integracion con ComfyUI como entorno de ejecucion basado en grafos de nodos.
-- Reproducibilidad del tutorial del episodio 208 del canal AI-KSK.
-- No se documentan capacidades de generacion de texto, razonamiento, codigo, matematicas, tool calling, agentes ni multilingueismo, al no tratarse de un modelo de lenguaje.
-- No se documentan modos de pensamiento, vision general ni audio mas alla del procesamiento de video implícito en el pipeline.
+- Colorizacion de video en blanco y negro a color mediante LTX-2.3 con LoRA de colorizacion.
+- Edicion de imagen con Qwen-Image-Edit-2511 (incluye variante Lightning de 4 pasos).
+- Sincronizacion labial guiada por audio (audio-driven lip sync).
+- Repintado enmascarado (masked repaint) sobre regiones del video o imagen.
+- Ensamblaje de video MP4 mediante VideoHelperSuite (`VHS_VideoCombine`) y salida de imagenes PNG.
+- Carga de LoRA intercambiable sin recablear el grafo (4 nodos `LoraLoaderModelOnly`).
+- Deteccion/segmentacion auxiliar con YOLOX-L (`yolox_l.onnx`) y comprension visual con Qwen-2.5-VL-7B.
+- Codificacion de texto con Gemma-3-12B (fp8) y prompts manuales o automaticos.
+- No se declaran capacidades de tool calling, agentes ni razonamiento multi-paso propias del repositorio.
 
 ## Casos de uso
 
-- Restauracion de archivo audiovisual: aplicar el workflow a metraje historico en blanco y negro para obtener una version colorizada preliminar, usando el modo con prompt manual para ajustar paletas por escena.
-- Prototipado rapido de colorizacion: cargar el JSON en una instalacion local de ComfyUI con LTX 2.3 e IC LoRA ya descargados para validar el pipeline antes de integrarlo en un flujo mayor.
-- Docencia y divulgacion tecnica: usar los workflows como ejemplo reproducible en talleres sobre difusion aplicada a video, ya que el grafo esta exportado y es inspeccionable nodo a nodo.
-- Experimentacion con LoRAs de color: comparar el resultado del modo automatico frente al modo con prompt manual para estudiar como afecta la guia textual a la fidelidad cromatica.
-- Ejecucion alojada sin GPU local: emplear los enlaces a RunningHub indicados por el autor para probar el mismo pipeline en infraestructura remota, util si no se dispone de hardware suficiente.
-- Base para variantes propias: partir del JSON como plantilla y sustituir el adaptador IC LoRA por otro para adaptar el pipeline a otras tareas de video (por ejemplo, estilizacion), reutilizando la estructura de nodos.
+- Restauracion de archivo audiovisual: aplicar el grafo de colorizacion a metraje historico en blanco y negro para obtener una version a color, usando el LoRA IC-Colorizer sobre LTX-2.3-22b-dev con el video original como entrada.
+- Produccion de contenido para redes: generar clips cortos con colorizacion y sincronizacion labial a partir de una imagen fija, un video fuente y un audio, ensamblando el resultado en MP4 con VideoHelperSuite.
+- Edicion de imagen asistida: usar el grafo con Qwen-Image-Edit-2511 Lightning (4 pasos) para retoques rapidos de imagen antes de pasarla al pipeline de video.
+- Prototipado de pipelines de video generativo: servir como plantilla reproducible de un grafo LTX-2.3 funcional, con los ajustes reales que se ejecutaron, para iterar sobre ellos en lugar de partir de cero.
+- Repintado localizado de video: emplear el modo de masked repaint para corregir regiones concretas de un video sin regenerar el fotograma completo.
+- Integracion en flujos ComfyUI existentes: los grafos se pueden importar y adaptar en instalaciones de ComfyUI con VideoHelperSuite, rgthree-comfy y los nodos nativos de LTX-2, reutilizando el cableado de loaders y combinadores.
+- Evaluacion comparativa de LoRA: el nodo `LoraLoaderModelOnly` permite intercambiar adaptadores de colorizacion o estilo y comparar resultados sin tocar el resto del grafo.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible.
+No se han publicado resultados de benchmarks en la informacion disponible. El propio repositorio indica que no publica ningun benchmark de tiempo de ejecucion ("No wall-clock benchmark is published with this repository") y que el rendimiento depende de GPU, resolucion, numero de pasos y ajustes de offload.
 
 ## Requisitos de hardware
 
-- VRAM estimada: no disponible. Depende enteramente del modelo LTX 2.3 y del IC LoRA referenciados, cuyos requisitos no se detallan en el repositorio.
-- GPU recomendadas: no disponibles.
-- Compatibilidad con GPU de consumo: no disponible; debe consultarse la documentacion de LTX 2.3 y del adaptador IC LoRA.
-- Opciones de despliegue: ComfyUI en local (requisito implicito del formato de los ficheros) y ejecucion alojada mediante los enlaces a RunningHub proporcionados por el autor.
-- Latencia y throughput: no disponibles.
+- VRAM estimada para inferencia: no disponible en el repositorio. Depende de los modelos referenciados (LTX-2.3-22b, Qwen-Image-Edit-2511, Gemma-3-12B, Qwen-2.5-VL-7B) y de la resolucion y pasos configurados.
+- GPU recomendadas: no disponible. El repositorio no especifica GPU; por el tamano de los modelos referenciados (hasta 22B) se requiere hardware de gama alta con suficiente VRAM, pero no hay dato confirmado.
+- Cabe en consumer GPU: no disponible.
+- Opciones de despliegue: ComfyUI (build reciente) con ComfyUI-VideoHelperSuite, nodos nativos de LTX-2 y rgthree-comfy. No se mencionan vLLM, llama.cpp, Ollama ni TGI.
+- Latencia y throughput estimados: no disponible; el repositorio declara explicitamente que cualquier cifra sin GPU, resolucion, pasos y offload seria carente de sentido.
 
 ## Comparativa con modelos similares
 
-| Repositorio | Tipo de contenido | Modelo base referenciado | Licencia | Disponibilidad |
-|---|---|---|---|---|
-| AI-KSK/ksk-video-208-comfyui-workflows | Workflows ComfyUI (JSON) | LTX 2.3 + IC LoRA | no disponible | Hugging Face, ModelScope, Civitai, RunningHub |
-| Repositorios de pesos de LTX 2.3 | Pesos del modelo de difusion de video | no aplica | no disponible en esta ficha | no disponible en esta ficha |
-| Adaptadores IC LoRA de colorizacion | Pesos de adaptador LoRA | LTX 2.3 | no disponible en esta ficha | no disponible en esta ficha |
-
-No se dispone de datos suficientes para una comparativa cuantitativa con alternativas; las filas anteriores solo describen la naturaleza del contenido, no rendimiento.
+No disponible. El repositorio no es un modelo y no se han identificado en la informacion proporcionada alternativas comparables de workflows de colorizacion de video con LTX-2.3 IC-LoRA. Los propios grafos tienen copias en ModelScope, Civitai y RunningHub, que son espejos del mismo build y no variantes.
 
 ## Limitaciones y advertencias
 
-- No es un modelo: no contiene pesos ni puede ejecutarse por si solo; requiere LTX 2.3, el IC LoRA y ComfyUI instalados.
-- Licencia no declarada: no se especifica bajo que terminos puede reutilizarse o redistribuirse el contenido del repositorio, lo que impide confirmar su uso comercial.
-- Los workflows son material de tutorial, segun indica el propio autor, y no productos empaquetados ni listos para produccion.
-- El autor declara no estar afiliado a los creadores de los modelos referenciados ni a RunningHub.
-- El repositorio incluye enlaces de afiliado y de invitacion (88API, RunningHub) que pueden generar comisiones para el autor; conviene tenerlo en cuenta al evaluar las recomendaciones.
-- Sin descargas ni likes registrados y con 0.0 GB de tamano: no hay evidencia de validacion por parte de la comunidad.
-- No se documentan sesgos, tasas de alucinacion ni limitaciones de contexto o idioma porque no aplica a un repositorio de workflows; cualquier limitacion de ese tipo proviene de los modelos subyacentes.
-- La calidad de la colorizacion dependera del modelo LTX 2.3 y del IC LoRA, no de este repositorio.
+- Los grafos resuelven los pesos por nombre de fichero exacto; si se renombran o se colocan en otra subcarpeta, los loaders fallan de forma silenciosa o ruidosa segun el nodo.
+- Apilar varios LoRA multiplica su efecto en lugar de mezclarlo; se recomienda cargar un movimiento o un estilo cada vez.
+- Los resultados dependen del hardware y de la version de ComfyUI; un grafo que funciona en un build puede fallar en otro sin cambios en el JSON.
+- El repositorio no redistribuye pesos: los modelos referenciados son de terceros y estan sujetos a sus propias licencias, que deben revisarse antes de uso comercial.
+- La licencia Apache-2.0 cubre solo los grafos y notas de AI-KSK, no los modelos de terceros.
+- No hay informacion sobre sesgos, riesgo de alucinacion ni limitaciones de idioma mas alla de los tags en/zh.
+- El repositorio tiene 0 descargas y 0 likes en el momento de la consulta; no hay evidencia de validacion por parte de la comunidad.
+- El contenido incluye un enlace de afiliado a 88API en la model card; no afecta al funcionamiento de los grafos pero conviene tenerlo en cuenta.
 
 ## Enlaces
 
 - Hugging Face: https://huggingface.co/AI-KSK/ksk-video-208-comfyui-workflows
-- YouTube del episodio: https://youtu.be/7msepxHGqq8
-- Bilibili del episodio: https://www.bilibili.com/video/BV11sAGzvE1M/
-- Espejo en ModelScope: https://modelscope.cn/models/Sunjian520/ksk-video-208-comfyui-workflows
-- Civitai (workflow con prompt manual): https://civitai.com/models/3066058
-- Civitai (workflow automatico): https://civitai.com/models/3066059
-- RunningHub (post 2035643489333022722): https://www.runninghub.cn/post/2035643489333022722/?inviteCode=rh-v1111
-- RunningHub (post 2035010437032448002): https://www.runninghub.cn/post/2035010437032448002/?inviteCode=rh-v1111
-- RunningHub (LTX 2.3 IC-LoRA Video Coloring Workflow): https://www.runninghub.ai/post/2072999187853385728?inviteCode=rh-v1111
-- RunningHub (LTX 2.3 IC-LoRA Video Coloring Workflow, variante): https://www.runninghub.ai/post/2072999187329097728?inviteCode=rh-v1111
-- Recursos del creador en Quark: https://pan.quark.cn/s/211fdd2355a7
-- Plataforma 88API (enlace de afiliado): https://88api.ai/sign-up?aff=usx3
+- Bilibili walkthrough (chino): https://www.bilibili.com/video/BV11sAGzvE1M/
+- YouTube walkthrough: https://www.youtube.com/watch?v=7msepxHGqq8
+- RunningHub (copia ejecutable): https://www.runninghub.ai/post/2035010437032448002?inviteCode=rh-v1111
+- RunningHub (copia ejecutable): https://www.runninghub.ai/post/2035643489333022722?inviteCode=rh-v1111
+- RunningHub (copia ejecutable): https://www.runninghub.ai/post/2072999187329097728?inviteCode=rh-v1111
+- RunningHub (copia ejecutable): https://www.runninghub.ai/post/2072999187853385728?inviteCode=rh-v1111
+- Quark drive bundle: https://pan.quark.cn/s/211fdd2355a7
+- ModelScope: https://modelscope.cn/models/Sunjian520/ksk-video-208-comfyui-workflows
+- Civitai (workflow manual prompt): https://civitai.com/models/3066058
+- Civitai (workflow): https://civitai.com/models/3066059
+- 88API (enlace de afiliado): https://88api.ai/sign-up?aff=usx3

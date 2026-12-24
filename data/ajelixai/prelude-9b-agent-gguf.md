@@ -2,97 +2,109 @@
 
 ## Resumen
 
-Prelude-9B-Agent es un modelo de lenguaje de 9.090 millones de parametros, desarrollado por AjelixAI, especializado en tareas de agente, razonamiento y tool calling. Se trata de un finetune del modelo Qwen3 de 9B, publicado bajo licencia Apache 2.0 y con una ventana de contexto de 64.000 tokens. La ficha que nos ocupa corresponde a la version cuantizada en formato GGUF del modelo original, optimizada para su ejecucion con llama.cpp, Ollama y LM Studio.
+Prelude-9B-Agent-GGUF es la distribucion cuantizada en formato GGUF del modelo AjelixAI/prelude-9b-agent, desarrollado por AjelixAI. Se trata de un modelo de lenguaje de 9.093.567.488 parametros orientado a agentes, razonamiento y tool calling, construido sobre la arquitectura Qwen3 segun las etiquetas de la model card. Su proposito es ofrecer un modelo de ~9B con ventana de contexto de 64K que pueda ejecutarse en hardware de consumo mediante llama.cpp, Ollama o LM Studio.
 
-El modelo esta orientado a flujos agenticos: soporta etiquetas think para razonamiento explicito y etiquetas tool_call para invocacion de funciones, lo que lo hace adecuado para pipelines de automatizacion, asistentes con acceso a herramientas y razonamiento multi-paso. La version GGUF incluye metadatos de tokenizer parcheados para que los tokens especiales de razonamiento y tool calling se reconozcan correctamente en llama.cpp.
+La relevancia de esta publicacion (version v1.1 / revision 2312) radica en el parcheo de metadatos del tokenizer y de la plantilla de chat: los archivos incorporan una plantilla multi-turno corregida para llama.cpp (sin `<bos>` redundante) y metadatos de tokenizer adaptados para que las etiquetas think y tool_call funcionen de forma nativa en llama.cpp, Ollama y LM Studio en UTF-8. Esto elimina ajustes manuales que habitualmente son necesarios al portar modelos de razonamiento a motores GGUF.
 
-Su relevancia radica en que ofrece capacidades de agente y razonamiento en un tamano de 9B que cabe en GPUs de consumo (a partir de 8 GB de VRAM en cuantizacion Q4_K_M) y con una licencia permisiva (Apache 2.0) que facilita su uso comercial.
+El modelo base es Apache 2.0, soporta solo ingles de forma declarada y ha recibido 1.814 descargas y 2 likes en el repositorio. El repo GGUF ocupa 91,3 GB debido a la multiplicidad de archivos y revisiones, aunque cada cuantizacion individual pesa entre 5,3 GB y 9,1 GB.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer (derivado de Qwen3) |
-| Parametros totales | 9.090 millones (9.09B) |
-| Parametros activos | no disponible (no es MoE segun la informacion disponible) |
-| Longitud de contexto | 64.000 tokens (64K) |
+| Arquitectura | Transformer tipo Qwen3 (segun tag `qwen3` de la model card) |
+| Parametros totales | 9.093.567.488 (9,09B) |
+| Parametros activos | No disponible (no se indica que sea MoE) |
+| Longitud de contexto | 64K tokens (segun la model card del repo GGUF y el benchmark RULER 8K-60K) |
 | Tipos de cuantizacion | Q4_K_M, Q6_K, Q8_0 |
-| Idiomas soportados | Ingles (en) |
+| Idiomas soportados | Ingles (declarado: `en`) |
 | Licencia | Apache 2.0 |
 | Formato de pesos | GGUF |
+| Modelo base | AjelixAI/prelude-9b-agent |
+| Pipeline | text-generation |
+| Version | v1.1 / revision 2312 en `main`; v1.0 preservada en tag `v1.0` |
+| Tamano de archivos | Q4_K_M: 5,3 GB; Q6_K: 7,0 GB; Q8_0: 9,1 GB |
 
 ## Arquitectura y entrenamiento
 
-La informacion disponible indica que Prelude-9B-Agent es un finetune de la familia Qwen3 (etiqueta `qwen3` en la model card), con 9.090 millones de parametros y una ventana de contexto de 64.000 tokens. El modelo base sobre el que se construye es `AjelixAI/prelude-9b-agent`, y la version aqui descrita es su cuantizacion GGUF. No se detallan en la informacion proporcionada el numero de tokens de entrenamiento, la composicion del dataset ni si se emplearon tecnicas de RLHF o DPO.
+El modelo sigue la arquitectura Qwen3, tal como indica la etiqueta de la model card y el codigo de ejemplo (`--reasoning-format deepseek`). No se dispone de informacion detallada en la documentacion proporcionada sobre el numero de tokens de entrenamiento, la composicion del dataset, ni si se aplicaron tecnicas de RLHF o DPO. El modelo base de referencia tiene version BF16 y soporta modo de razonamiento controlable mediante `enable_thinking=True/False`.
 
-La innovacion tecnica destacable de esta version GGUF es el parcheado de los metadatos del tokenizer: se marcan los 256 tokens de byte (`<0x00>`..`<0xFF>`) como `BYTE` y los tokens especiales de razonamiento y tool calling (etiquetas think y tool_call, ademas de tool_response) como `USER_DEFINED`. Ademas, todos los archivos incrustan una plantilla de chat corregida para llama.cpp sin `<bos>` redundante. El modelo soporta un modo de razonamiento activable (`enable_thinking`) que puede desactivarse para respuestas directas de baja latencia.
+La innovacion tecnica destacable de esta version GGUF no esta en el modelo en si, sino en el proceso de cuantizacion y ajuste de metadatos: todos los archivos embeben una plantilla de chat multi-turno de llama.cpp corregida (sin doble `<bos>`) y un tokenizer parcheado, en el que los 256 tokens `<0x00>..<0xFF>` se marcan como `BYTE` y las etiquetas think y tool_call (`<think>`, `</think>`, `<tool_call>`, `</tool_call>`, `<tool_response>`, `</tool_response>`) se marcan como `USER_DEFINED`. Esto garantiza que los motores de inferencia locales detecten correctamente los bloques de razonamiento y llamadas a herramientas sin configuracion adicional.
 
 ## Capacidades
 
-- Generacion de texto en ingles con soporte de razonamiento explicito mediante etiquetas think.
-- Razonamiento multi-paso y modo de pensamiento activable o desactivable (`enable_thinking`).
-- Tool calling / function calling nativo mediante etiquetas tool_call y tool_response.
-- Capacidades de agente: el modelo esta disenado para flujos agenticos con invocacion de herramientas.
-- Razonamiento matematico (GSM8K, MATH-500 reportados en el modelo base).
-- Comprension de contexto largo: 64K tokens, con 100% en la prueba Needle-in-a-Haystack a 64K segun el modelo base.
-- Soporte de cuantizacion GGUF para despliegue en llama.cpp, Ollama y LM Studio.
-- No se mencionan capacidades de vision, audio ni multimodalidad en la informacion disponible.
+- Generacion de texto en ingles con razonamiento explicito en bloques think, activable o desactivable mediante `enable_thinking`.
+- Soporte de tool calling y function calling, con etiquetas dedicadas para llamadas y respuestas.
+- Modo de razonamiento (thinking) configurable; la model card advierte de que con `temperature=0.0` pueden producirse bucles de pensamiento.
+- Capacidades agenticas y de razonamiento multi-paso, reflejadas en los buenos resultados de BFCL v3 Live Multiple (94,0%).
+- Razonamiento matematico y cuantitativo: 79,6% en MATH-500 y 23,3% en AIME 2024 (v1.1 BF16).
+- Capacidades de codigo evaluadas en LiveCodeBench v5+v6 (30,4% en v1.1 BF16).
+- Razonamiento cientifico evaluado en GPQA Diamond (39,9% en v1.1 BF16).
+- Ventana de contexto extendida de 64K tokens, con buen rendimiento en RULER 8K-60K (91,67%) y NIAH 64K (100%).
+- Multilingue: no soportado de forma declarada; solo se lista ingles.
 
 ## Casos de uso
 
-- Asistentes de atencion al cliente con acceso a herramientas: el modelo puede gestionar conversaciones multi-turno y invocar funciones (consultas a bases de datos, gestion de tickets) gracias a su soporte de tool calling y su ventana de 64K tokens, que permite mantener historiales largos.
-- Automatizacion de flujos agenticos en local: con cuantizacion Q4_K_M (5,3 GB) puede ejecutarse en una GPU de 8 GB, lo que permite desplegar agentes de razonamiento en estaciones de trabajo sin depender de la nube.
-- Generacion y revision de codigo asistida por herramientas: el modelo puede integrarse en pipelines de CI/CD como agente que invoca linters, ejecuta pruebas o consulta documentacion mediante function calling.
-- Analisis de documentos largos: con 64K tokens de contexto y 100% en Needle-in-a-Haystack a 64K, es adecuado para resumir o extraer informacion de contratos, informes o expedientes extensos.
-- Razonamiento matematico y resolucion de problemas: los resultados reportados en el modelo base (90,98% en GSM8K, 69,40% en MATH-500) lo hacen util para tutoria automatica o validacion de calculos.
-- Prototipado rapido de agentes en LM Studio u Ollama: la disponibilidad de GGUF con plantilla de chat corregida permite probar flujos agenticos en local con una sola linea de comando.
-- Evaluacion de llamadas a funciones en entornos de investigacion: el 90,22% en BFCL v3 (900 pruebas) reportado en el modelo base lo convierte en candidato para experimentos de tool calling reproducibles en hardware de consumo.
+- Agentes locales de desarrollo: el modelo puede ejecutarse en un portatil con GPU de 8 GB (cuantizacion Q4_K_M) y usarse como asistente de codigo con tool calling nativo sobre el editor, gracias a la plantilla de chat parcheada para llama.cpp.
+- Automatizacion de flujos de trabajo con herramientas: la buena puntuacion en BFCL v3 Live Multiple (94,0%) lo hace adecuado para orquestar funciones a traves de APIs en pipelines de agentes multi-paso.
+- Analisis de documentos largos: los 64K tokens de contexto permiten cargar contratos, informes o repositorios completos y hacer preguntas sobre ellos; el rendimiento de 100% en NIAH a 64K indica que recupera informacion enterrada incluso en los extremos de la ventana.
+- Razonamiento matematico asistido: en entornos donde la resolver de problemas cuantitativos es el objetivo, con modo thinking activado y samplig recomendado (temp 0,6, top_p 0,95), el modelo alcanza 79,6% en MATH-500.
+- Integracion en local con Ollama y LM Studio: gracias a los metadatos corregidos, el modelo funciona sin ajustes manuales de plantilla en aplicaciones de escritorio, lo que reduce el coste de integracion para desarrolladores individuales.
+- Servidor de inferencia privado con llama-server: el ejemplo oficial (`llama-server -hf ... --ctx-size 32768 --jinja --reasoning-format deepseek`) permite desplegar un endpoint local compatible con OpenAI para equipos que no quieren enviar datos a la nube.
+- Evaluacion comparativa de modelos de razonamiento en tamano 9B: investigadores pueden reproducir benchmarks locales (MATH-500, AIME, GPQA) con la cuantizacion Q8_0, que conserva casi la fidelidad de BF16.
 
 ## Benchmarks y rendimiento
 
-Los siguientes resultados corresponden al modelo base `AjelixAI/prelude-9b-agent` en BF16, segun la model card del modelo original:
+Resultados publicados en la model card del modelo base (AjelixAI/prelude-9b-agent, version v1.1 BF16). La model card del repo GGUF referencia estas cifras; no incluye resultados especificos de las cuantizaciones GGUF.
 
-| Benchmark | Resultado |
-|---|---|
-| MMLU (5-shot) | 70,40% |
-| GSM8K | 90,98% |
-| MATH-500 | 69,40% |
-| BFCL v3 (900 pruebas) | 90,22% |
-| Needle-in-a-Haystack (64K) | 100% |
+| Benchmark | v1.1 BF16 | v1.0 BF16 |
+|---|---:|---:|
+| MATH-500 | 79,6% | 77,0% |
+| AIME 2024 | 23,3% | 20,0% |
+| GPQA Diamond | 39,9% | 29,8% |
+| LiveCodeBench v5+v6 | 30,4% | 25,7% |
+| BFCL v3 Live Multiple | 94,0% | no disponible |
+| RULER 8K-60K | 91,67% | no disponible |
+| NIAH 64K | 100% | no disponible |
+| MMLU (5-shot) | 70,40% | no disponible |
 
-No se han publicado resultados de benchmarks especificos para las versiones cuantizadas GGUF en la informacion disponible.
+No se han publicado en la informacion disponible resultados de benchmarks medidos especificamente sobre los archivos GGUF (Q4_K_M, Q6_K, Q8_0). Las cifras anteriores corresponden al modelo base en BF16.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia segun cuantizacion: Q4_K_M requiere 8 GB de GPU (o 16 GB en Apple Silicon); Q6_K requiere 12 GB de GPU (o 16 GB en Apple Silicon); Q8_0 requiere 16 GB o mas de GPU (o 24 GB o mas en Apple Silicon).
-- GPU recomendadas: no se especifican modelos concretos en la informacion disponible; por tamano de VRAM, Q4_K_M cabe en GPUs de 8 GB, Q6_K en 12 GB y Q8_0 en 16 GB o superiores.
-- Cabe en GPU de consumo: si, en cuantizacion Q4_K_M a partir de 8 GB de VRAM.
-- Opciones de despliegue: llama.cpp (`llama-server`), Ollama y LM Studio, segun la model card.
-- Parametros de muestreo recomendados para modo razonamiento: temperatura 0,6, top-p 0,95, top-k 20 y presence penalty 0,3; se advierte de evitar temperatura 0,0 (decodificacion greedy) porque puede inducir bucles en las etiquetas think.
-- Latencia y throughput estimados: no disponible.
+- VRAM estimada: entre 5,3 GB (Q4_K_M) y 9,1 GB (Q8_0) solo para los pesos; sumando la KV cache para 32K-64K de contexto hay que anadir 2-4 GB adicionales dependiendo del motor y de la precision.
+- Segun la propia model card:
+  - Q4_K_M (5,3 GB): recomendado para GPU de 8 GB / Apple Silicon de 16 GB.
+  - Q6_K (7,0 GB): recomendado para GPU de 12 GB / Apple Silicon de 16 GB.
+  - Q8_0 (9,1 GB): recomendado para GPU de 16 GB+ / Apple Silicon de 24 GB+ (proximidad al BF16).
+- Cabe en GPU de consumo tipo RTX 3060 12 GB, RTX 4060 Ti 16 GB y RTX 4090 (con cualquier cuantizacion y contexto extendido). En Apple Silicon funciona desde 16 GB (Q4_K_M, Q6_K) hasta 24 GB+ (Q8_0).
+- Opciones de despliegue: llama.cpp (`llama-server`), Ollama y LM Studio (mencionados explicitamente en la model card); no se mencionan vLLM ni TGI para la version GGUF.
+- Parametros de muestreo recomendados por el autor para razonamiento: `temp=0.6, top_p=0.95, top_k=20, presence_penalty=0.3`. Aviso: no usar `temperature=0.0` (greedy) para evitar bucles de razonamiento.
+- Latencia y throughput estimados: no disponibles.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Licencia | Formato | Notas |
-|---|---|---|---|---|---|
-| Prelude-9B-Agent (GGUF) | 9,09B | 64K | Apache 2.0 | GGUF | Finetune de Qwen3 orientado a agentes y tool calling |
-| Qwen3-8B | ~8B | no disponible en esta ficha | Apache 2.0 | safetensors, GGUF | Modelo base de la familia; referencia natural |
-| Llama 3.1 8B Instruct | 8B | 128K | Llama 3.1 Community | safetensors, GGUF | Alternativa generalista de tamano similar |
+No se dispone en la informacion proporcionada de datos comparativos frente a modelos competidores como Qwen2.5-7B, Llama 3.1-8B o Mistral-7B. Se puede mencionar que:
 
-La comparativa se limita a los datos disponibles; no se dispone de resultados de benchmarks de los modelos alternativos en la informacion proporcionada para realizar una comparacion cuantitativa directa.
+- La arquitectura Qwen3 y la licencia Apache 2.0 lo situan en la misma categoria que Qwen3-8B (Apache 2.0, ventana extendida), pero no hay comparativa publicada en la documentacion.
+- El rendimiento en BFCL v3 (94,0%) y NIAH 64K (100%) son cifras que pueden compararse con modelos similares si el lector dispone de sus resultados; no se incluyen en la fuente.
+
+No disponible comparativa detallada con alternativas.
 
 ## Limitaciones y advertencias
 
-- Sesgos conocidos: no se documentan sesgos especificos en la informacion disponible; al ser un finetune de Qwen3 entrenado principalmente en ingles, es esperable un sesgo hacia el ingles y la cultura anglosajona.
-- Riesgo de alucinacion: no se cuantifica en la informacion disponible; como todo modelo de 9B, existe riesgo en tareas de conocimiento factual.
-- Limitaciones de contexto o idioma: el modelo solo declara soporte de ingles (`en`); no se garantiza un rendimiento adecuado en castellano u otros idiomas. El contexto maximo es de 64K tokens.
-- Restricciones de licencia: Apache 2.0 permite uso comercial, modificacion y redistribucion con atribucion; no se identifican restricciones adicionales en la informacion disponible.
-- Caveats para produccion: en modo razonamiento, la decodificacion greedy (temperatura 0,0) puede provocar bucles en las etiquetas think; se recomienda usar los parametros de muestreo indicados o desactivar `enable_thinking` para respuestas de baja latencia.
-- La model card de la version GGUF indica que se han parcheado los metadatos del tokenizer; si se usa una herramienta distinta de llama.cpp, Ollama o LM Studio, conviene verificar que los tokens especiales se interpretan correctamente.
-- Los benchmarks reportados corresponden al modelo base en BF16; las versiones cuantizadas pueden presentar degradacion no cuantificada en la informacion disponible.
+- Multilingue limitado: solo ingles declarado; no garantiza comportamiento en castellano ni en otros idiomas.
+- Bucles de razonamiento: la model card advierte de que `temperature=0.0` en modo thinking induce bucles, por lo que hay que usar sampling no trivial.
+- Fidelidad reducida en cuantizaciones: Q4_K_M y Q6_K pueden perder puntos en benchmarks frente a Q8_0 y BF16; no hay evaluaciones publicadas de los GGUF para verificar el impacto.
+- Riesgo de alucinacion: como todo LLM de 9B sin datos de mitigacion especificos, existe; no se documentan tecnicas adicionales de calibracion.
+- Sesgos: no se documenta ningun analisis de sesgos en la informacion disponible.
+- Licencia Apache 2.0 permite uso comercial, pero conviene verificar las condiciones del modelo base (tambien Apache 2.0) y las dependencias de la arquitectura Qwen3.
+- El repo presenta 91,3 GB de tamano total, lo que puede suponer un coste de descarga importante si se clona sin filtrar archivos q4/q6/q8.
+- Las marcas de tool calling requieren que el cliente respete las etiquetas `<tool_call>`, `<tool_response>` y, en general, la convencion Qwen3; integraciones con clientes genericos pueden necesitar ajustes.
 
 ## Enlaces
 
-- Repositorio Hugging Face (GGUF): https://huggingface.co/AjelixAI/prelude-9b-agent-GGUF
-- Repositorio Hugging Face (modelo base): https://huggingface.co/AjelixAI/prelude-9b-agent
-- Sitio web del autor: https://ajelix.com
+- Repositorio GGUF: https://huggingface.co/AjelixAI/prelude-9b-agent-GGUF
+- Modelo base (BF16): https://huggingface.co/AjelixAI/prelude-9b-agent
+- Web del autor: https://ajelix.com
+- Paper, blog o demo adicionales: no disponibles en la informacion proporcionada.

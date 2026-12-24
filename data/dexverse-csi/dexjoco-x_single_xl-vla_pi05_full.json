@@ -5,7 +5,7 @@
   "author": "Dexverse-CSI",
   "url": "https://huggingface.co/Dexverse-CSI/DexJoCo-X_single_XL-VLA_pi05_full",
   "created_at": "2026-12-18T16:13:25.000Z",
-  "updated_at": "2026-12-20T14:30:25.000Z",
+  "updated_at": "2026-12-23T10:12:16.000Z",
   "license": null,
   "license_family": "unknown",
   "pipeline_tag": "robotics",
@@ -20,7 +20,7 @@
     "region:us"
   ],
   "likes": 0,
-  "downloads_30d": 9,
+  "downloads_30d": 11,
   "trending_score": 0,
   "parameters": 3616769814,
   "parameters_human": "3.62B",

@@ -2,109 +2,114 @@
 
 ## Resumen
 
-`bert-comp-slicegpt-slicegpt-sst2` es un checkpoint de `google-bert/bert-base-uncased` (109.483.778 parametros, 12 capas, dimension oculta 768) sometido a un proceso de compresion fisica mediante la tecnica SliceGPT implementada en la libreria NeuralOps, bajo la clase `PCAActivationAwareSVDCompressor`. El modelo esta afinado sobre GLUE SST-2 (clasificacion de sentimiento binaria en ingles) y posteriormente comprimido a rango `k=64`, lo que reduce el numero de parametros a 35.170.562 (un 67,88% menos, ratio de compresion fisica de 3,113x). Tras la compresion se aplico un "healing" con LoRA de rango 8 durante 50 pasos.
+`Hooshaai/bert-comp-slicegpt-sst2` es un checkpoint de clasificación de sentimiento en inglés obtenido a partir de `google-bert/bert-base-uncased` (109 483 778 parámetros, 12 capas, dimensión oculta 768) y comprimido físicamente con el motor `slicegpt` (`PCAActivationAwareSVDCompressor`) de la librería NeuralOps. El modelo está ajustado sobre GLUE SST-2 y se publica como ejemplo del "Compressor Zoo" de NeuralOps, una iniciativa centrada en compresión de modelos y recuperación mediante LoRA ("LoRA healing").
 
-El modelo lo publica el usuario Hooshaai dentro del proyecto NeuralOps (repositorio `tahamajs/NeuralOps`), un zoo de modelos comprimidos orientado a experimentacion con tecnicas de compresion (SVD con conciencia de activaciones, cuantizacion, LoRA de recuperacion). No es un modelo pensado para produccion: es una pieza de demostracion del pipeline de compresion, con un rendimiento muy degradado respecto al profesor original.
+La compresión empleada es una factorización de bajo rango consciente de las activaciones (PCA-ASVD): por cada capa lineal se estima la covarianza de las activaciones de entrada, se rota el peso con los autovectores de esa covarianza, se trunca a las `keep` coordenadas principales y se almacena como factorización de rango `keep`. En el rank publicado (`k=64`) el modelo pasa de 109,5 M a 35 170 562 parámetros, lo que supone una reducción del 67,88 % y un ratio de compresión físico de 3,113x.
 
-La relevancia es doble. Por un lado, documenta de forma transparente el coste en calidad de una compresion agresiva (3,11x) sobre un transformer pequeno: la exactitud en SST-2 cae del 91,63% del profesor al 50,92% tras el healing LoRA. Por otro, sirve como referencia reproducible para quienes investigan tecnicas de compresion post-entrenamiento y quieren medir el compromiso entre reduccion de parametros y precision en tareas downstream.
+Es relevante como referencia negativa y como caso de estudio metodológico: el autor reporta una precisión en SST-2 validation de 50,92 % frente al 91,63 % del modelo profesor, es decir, una caída de 40,71 puntos. Con ese dato, el checkpoint sirve para evaluar los límites de la compresión agresiva con recuperación LoRA de presupuesto corto, no como clasificador de sentimiento listo para producción.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer encoder BERT-base (12 capas, D=768), comprimido con PCA-Activation-Aware SVD (SliceGPT) a rango k=64 |
-| Parametros totales | 35.170.562 (comprimido); modelo base original: 109.483.778 |
+| Arquitectura | BERT-base (transformer encoder bidireccional, 12 capas, D=768) con capas lineales sustituidas por factorizaciones de bajo rango PCA-ASVD |
+| Parametros totales | 35 170 562 (comprimido); 109 483 778 en el modelo base sin comprimir |
 | Parametros activos | no disponible (no es MoE) |
-| Longitud de contexto | no disponible (heredada de bert-base-uncased, tipicamente 512 tokens, no confirmado en la model card) |
-| Tipos de cuantizacion | no disponible (el checkpoint usa factores de bajo rango, no cuantizacion de enteros) |
-| Idiomas soportados | ingles (en) |
+| Longitud de contexto | no disponible en la informacion proporcionada (el modelo base BERT-base admite 512 tokens) |
+| Tipos de cuantizacion | no disponible; se indica compresion por factorizacion de bajo rango (rank k=64), no cuantizacion de enteros |
+| Idiomas soportados | ingles (`en`) |
 | Licencia | MIT |
-| Formato de pesos | `pytorch_model.bin` (state dict serializado de PyTorch) |
+| Formato de pesos | `pytorch_model.bin` (state dict PyTorch serializado); assets de tokenizador `vocab.txt`, `tokenizer.json`, `tokenizer_config.json` |
+
+Datos adicionales del perfil de compresion: metodo `slicegpt` (`PCAActivationAwareSVDCompressor`), rank `k=64`, ratio fisico 3,113x, reduccion del 67,88 %, tamano del repo 0,1 GB, recuperacion LoRA aplicada con `r=8`, 50 pasos, `lr=2e-4` y presupuesto de 45 s.
 
 ## Arquitectura y entrenamiento
 
-La arquitectura base es un transformer encoder estilo BERT-base: 12 capas, 768 dimensiones ocultas, atencion multi-cabeza y embeddings de tipo WordPiece (`bert-base-uncased`). Sobre ese modelo afinado en SST-2, NeuralOps aplica el compresor `slicegpt` (`PCAActivationAwareSVDCompressor`), que para cada capa lineal objetivo: (1) acumula online la covarianza de activaciones de entrada `C = E[X^T X]`; (2) calcula una rotacion ortogonal `Q` mediante eigendescomposicion de `C`; (3) rota los pesos `W_pca = W @ Q`; (4) trunca a las `keep` coordenadas principales; y (5) almacena una factorizacion de bajo rango `U = W_pca[:, :keep]`, `V = Q[:, :keep]^T`. La reduccion de parametros por capa es aproximadamente `(d_out + d_in) * keep` frente a `d_out * d_in` del original.
+Parte de `google-bert/bert-base-uncased` (BERT-base, 12 capas de transformer encoder, 768 dimensiones ocultas, 109 483 778 parametros) ajustado para clasificacion de secuencias con `num_labels=2` sobre GLUE SST-2. Sobre ese modelo se aplica el compresor `PCAActivationAwareSVDCompressor` (registro `slicegpt`), que opera capa por capa sobre las matrices lineales objetivo: (1) recoge online la covarianza de activaciones de entrada C = E[X^T X]; (2) obtiene la rotacion ortogonal Q por descomposicion espectral de C; (3) rota el peso como W_pca = W @ Q; (4) trunca a las `keep` coordenadas principales; y (5) almacena la factorizacion de rango `keep` con U = W_pca[:, :keep] y V = Q[:, :keep]^T. La reduccion de parametros por capa responde a la relacion (d_out + d_in) frente a (d_out * d_in).
 
-El pipeline evalua varios rangos (`k=256, 128, 64, 32`) sobre la particion de validacion de GLUE SST-2 (872 muestras). Los rangos 256, 128 y 32 fallaron con `FAIL_CRASH`; solo el rango 64 produjo un checkpoint serializable. Cuando la compresion en zero-shot degrada la exactitud mas de 2,0 puntos con una reduccion superior a 1,10x, NeuralOps aplica un healing con LoRA de rango 8 (50 pasos, `lr=2e-4`, presupuesto de 45 segundos). El resultado final del checkpoint publicado es 50,92% de exactitud en SST-2, frente al 49,08% en zero-shot y al 91,63% del profesor.
+El pipeline de evaluacion se ejecuto fisicamente en una NVIDIA GeForce RTX 3090 (24 GB) sobre el split de validacion de GLUE SST-2 (872 muestras). Cuando la compresion zero-shot degrada la precision mas de 2,0 puntos con una reduccion superior a 1,10x, NeuralOps aplica LoRA healing dirigido con `r=8`, 50 pasos, tasa de aprendizaje `2e-4` y 45 s de presupuesto. Con `k=64` la precision zero-shot fue 49,08 % y tras LoRA healing 50,92 %. Los ranks `k=256`, `k=128` y `k=32` terminaron en `FAIL_CRASH` segun la tabla publicada por el autor. No se detalla en la informacion disponible el numero de tokens de entrenamiento del ajuste original en SST-2, la composicion exacta del dataset ni si hubo RLHF o DPO (en un encoder de clasificacion no seria el mecanismo habitual).
 
 ## Capacidades
 
-- Clasificacion de texto binaria (sentimiento positivo/negativo) sobre la tarea GLUE SST-2.
-- Generacion de logits para dos clases mediante `BertForSequenceClassification` con `num_labels=2`.
-- Inferencia en ingles unicamente (tokenizador `bert-base-uncased`).
-- Reconstruccion del grafo comprimido mediante la API de NeuralOps (`compress_model` con `method: "slicegpt"`, `rank: 64`) y carga del state dict con `strict=False`.
-- Carga mediante la API universal `load_surgeried_model` de `neuralops.hub` (segun la model card, aunque el ejemplo aparece truncado).
-- No soporta tool calling, function calling, agentes, multi-step reasoning, vision, audio ni modos de pensamiento. Es un clasificador de una sola tarea.
-- No es un modelo generativo: no produce texto libre.
+- Clasificacion binaria de sentimiento en ingles (salida de 2 clases: 0 = negativo, 1 = positivo) segun el ejemplo de inferencia de la model card.
+- Encoder bidireccional apto para representaciones contextuales de secuencia; el clasificador final es una cabeza sobre el token `[CLS]`.
+- No se declara soporte de generacion de texto: es un modelo de clasificacion, no autoregresivo.
+- No se declara soporte de tool calling ni function calling.
+- No se declara soporte de agentes ni razonamiento multi-paso.
+- Capacidad multilingue no disponible: el modelo esta etiquetado solo como `en` y usa vocabulario `bert-base-uncased`.
+- Capacidad de vision o audio: no disponible.
+- Modo "thinking": no disponible.
 
 ## Casos de uso
 
-- **Investigacion en compresion de modelos**: el checkpoint sirve como referencia reproducible del compromiso entre ratio de compresion (3,11x) y precision (caida de 40,71 puntos porcentuales) en un transformer pequeno. Util para validar implementaciones propias del algoritmo SliceGPT.
-- **Docencia y divulgacion tecnica**: permite ilustrar en un notebook el pipeline completo de PCA-ASVD, rotacion de pesos, truncado de rango y healing LoRA sobre un modelo conocido y ligero (67,2 MB de pesos).
-- **Pruebas de integracion de la libreria NeuralOps**: sirve como caso de prueba de las APIs `compress_model`, `COMPRESSOR_REGISTRY` y `load_surgeried_model`, verificando que la reconstruccion del grafo y la carga con `strict=False` funcionan.
-- **Baseline de ablacion para tecnicas de recuperacion**: util para comparar futuras estrategias de healing (distilacion, LoRA de mayor rango, fine-tuning completo) contra el 50,92% obtenido con LoRA r=8 en 50 pasos.
-- **Analisis de robustez de clasificadores de sentimiento comprimidos**: permite estudiar como degrada la calibracion de un clasificador SST-2 al reducir parametros, midiendo la distribucion de logits frente al profesor.
-- **Prototipado de pipelines de clasificacion de bajo coste en CPU**: con 35 millones de parametros y pesos en `pytorch_model.bin` de ~67 MB, puede ejecutarse en entornos sin GPU para experimentos exploratorios, siempre que la precision del 50,92% sea aceptable (no lo es para produccion).
+- Estudio comparativo de metodos de compresion: sirve como punto de referencia reproducible para medir el coste en precision de PCA-ASVD con rank `k=64` frente al modelo profesor en SST-2 (50,92 % frente a 91,63 %), dentro de un banco de pruebas de tecnicas como SliceGPT, ASVD o destilacion.
+- Pruebas de integracion de la libreria NeuralOps: el checkpoint permite validar el flujo `compress_model` + carga de `pytorch_model.bin` con `strict=False` y verificar que la topologia de bajo rango se reconstruye correctamente antes de desplegar otros modelos comprimidos.
+- Analisis de robustez de LoRA healing: con 50 pasos y `r=8` el autor reporta una recuperacion de 1,84 puntos (49,08 % a 50,92 %), por lo que el artefacto es util para calibrar presupuestos de recuperacion y decidir si merecen la pena frente a un reentrenamiento completo.
+- Evaluacion de latencia y huella de memoria en GPU de consumo: al ocupar 0,1 GB de repo y 35,17 M de parametros, permite medir throughput y VRAM en tarjetas pequenas (RTX 3090 y similares) como linea base de un modelo comprimido de 3,11x.
+- Comparacion frente al modelo base sin comprimir en pipelines de clasificacion de resenas: ejecutando ambos en el mismo conjunto de validacion se cuantifica la perdida real de precision y se documenta el compromiso tamano/calidad antes de decidir una compresion en produccion.
+- Docencia y divulgacion sobre compresion de modelos: el caso ilustra de forma medible por que una reduccion del 67,9 % de parametros sin recuperacion suficiente destruye la utilidad de un clasificador (caida de 40,71 puntos), y sirve de ejemplo para explicar la diferencia entre compresion fisica y compresion efectiva.
+- Filtrado de bajo riesgo en preprocesado: en escenarios donde solo se necesita una senal debil de polaridad o un tamiz previo de bajo coste, el modelo puede ejecutarse en CPU con 35 M de parametros; con un 50,92 % de precision sobre SST-2 su utilidad practica es limitada, por lo que solo es razonable como etapa de descarte o en estudios controlados.
 
 ## Benchmarks y rendimiento
 
-Datos declarados por el autor en la model card (no verificados):
+Resultados declarados por el autor (no verificados, `verified: false`) sobre GLUE SST-2, split de validacion (872 muestras):
 
-| Modelo | Dataset | Split | Metrica | Valor |
-|---|---|---|---|---|
-| `bert-comp-slicegpt-sst2` (rango k=64, con LoRA) | GLUE SST-2 | validation | Accuracy | 50,92% |
-| `bert-comp-slicegpt-sst2` (rango k=64, zero-shot) | GLUE SST-2 | validation | Accuracy | 49,08% |
-| Profesor `bert-base-uncased` afinado SST-2 | GLUE SST-2 | validation | Accuracy | 91,63% |
+| Metrica | Valor |
+|---|---|
+| GLUE SST-2 Validation Accuracy (modelo final, k=64 + LoRA) | 50,92 % |
+| GLUE SST-2 Accuracy zero-shot tras compresion (k=64) | 49,08 % |
+| Teacher baseline (`google-bert/bert-base-uncased` fine-tuned SST-2) | 91,63 % |
+| Parity delta frente al teacher | -40,71 % |
 
-Desglose por rango de compresion evaluado (RTX 3090, 24 GB, 872 muestras de validacion):
+Evaluacion multi-rank publicada por el autor (RTX 3090 24 GB, SST-2 validation):
 
-| Rango (k) | Ratio fisico | Parametros comprimidos | Zero-shot | Healed | Paridad vs profesor |
+| Rank (k) | Ratio fisico | Parametros comprimidos (reduccion) | Zero-shot Acc | Healed Acc | Parity vs teacher (91,63 %) |
 |:---:|:---:|---:|---:|---:|---:|
-| 256 | — | — | FAIL_CRASH | — | — |
-| 128 | — | — | FAIL_CRASH | — | — |
-| 64 | 3,11x | 35.170.562 (-67,9%) | 49,08% | 50,92% (LoRA) | -40,71% |
-| 32 | — | — | FAIL_CRASH | — | — |
+| 256 | no disponible | no disponible | FAIL_CRASH | no disponible | no disponible |
+| 128 | no disponible | no disponible | FAIL_CRASH | no disponible | no disponible |
+| 64 (publicado) | 3,11x | 35 170 562 (-67,9 %) | 49,08 % | 50,92 % (LoRA) | -40,71 % |
+| 32 | no disponible | no disponible | FAIL_CRASH | no disponible | no disponible |
 
-No se han publicado otros resultados de benchmarks (MMLU, HumanEval, GSM8K, etc.) en la informacion disponible.
+No se han publicado en la informacion disponible resultados de MMLU, HumanEval, GSM8K ni de otras tareas distintas de SST-2.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: inferior a 1 GB en FP32 (35,17 M de parametros, ~140 MB de pesos; el archivo `pytorch_model.bin` ocupa 67,2 MB). La carga requiere ademas instanciar el modelo base (`bert-base-uncased`, ~440 MB) antes de aplicar la compresion.
-- GPU recomendadas: cualquier GPU con al menos 2 GB de VRAM; el autor evaluo en NVIDIA GeForce RTX 3090 (24 GB), aunque el modelo es muy inferior a ese presupuesto.
-- Cabe en cualquier GPU de consumo (GTX 1050 Ti, RTX 2060, RTX 3060, RTX 4090) y en CPU.
-- Opciones de despliegue: la model card solo documenta carga via `transformers` + `neuralops` (reconstruccion del grafo comprimido y `load_state_dict(strict=False)`). No se mencionan vLLM, llama.cpp, Ollama ni TGI; el formato `pytorch_model.bin` no es directamente compatible con llama.cpp sin conversion.
-- Latencia y throughput estimados: no disponibles en la informacion proporcionada. El healing LoRA se ejecuto con un presupuesto de 45 segundos en RTX 3090.
+- VRAM estimada para inferencia: no disponible de forma explicita en la informacion proporcionada. Con 35 170 562 parametros en FP32 el peso ocupa aproximadamente 141 MB, y alrededor de 70 MB en FP16/BF16; a ello hay que sumar activaciones y buffers de inferencia.
+- GPU recomendadas: el autor evaluo en NVIDIA GeForce RTX 3090 (24 GB). Por tamano, el modelo cabe holgadamente en cualquier GPU consumer reciente (por ejemplo, RTX 3060, RTX 4060, RTX 4090) y en GPUs de centro de datos como A100 o H100, aunque no se publican mediciones especificas en esas tarjetas.
+- Cabe en GPU consumer: si, con amplio margen, dado el tamano del checkpoint (repo de 0,1 GB).
+- Opciones de despliegue: la model card documenta carga mediante `transformers` (`BertForSequenceClassification`) mas `neuralops` (`compress_model`, `load_surgeried_model` desde `neuralops.hub`). La reconstruccion exige aplicar primero la topologia de compresion (`method: slicegpt`, `rank: 64`) y despues cargar el state dict con `strict=False`. No se documenta compatibilidad con vLLM, llama.cpp, Ollama ni TGI en la informacion disponible.
+- Latencia y throughput estimados: no disponible. El unico dato temporal publicado es el presupuesto de 45 s para la fase de LoRA healing durante la evaluacion.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | SST-2 (val) | Licencia | Disponibilidad |
+| Modelo | Parametros | Contexto | SST-2 accuracy | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| `Hooshaai/bert-comp-slicegpt-sst2` | 35,17 M (comprimido) | no disponible | 50,92% | MIT | Hugging Face |
-| `google-bert/bert-base-uncased` (profesor afinado SST-2) | 109,48 M | 512 tokens | 91,63% (segun el autor) | Apache 2.0 | Hugging Face |
-| `distilbert-base-uncased-finetuned-sst-2-english` | 66,96 M | 512 tokens | no disponible en esta ficha | Apache 2.0 | Hugging Face |
-| `textattack/bert-base-uncased-SST-2` | 109,48 M | 512 tokens | no disponible en esta ficha | Apache 2.0 | Hugging Face |
+| `Hooshaai/bert-comp-slicegpt-sst2` (k=64) | 35 170 562 (3,11x comprimido respecto al base) | no disponible | 50,92 % (autor, no verificado) | MIT | Hugging Face |
+| `google-bert/bert-base-uncased` fine-tuned en SST-2 (teacher citado por el autor) | 109 483 778 | no disponible (BERT-base: 512) | 91,63 % (baseline reportado por el autor) | Apache-2.0 en el modelo base | Hugging Face |
+| `google-bert/bert-base-uncased` sin ajustar | 109 483 778 | no disponible | no disponible | Apache-2.0 | Hugging Face |
 
-La comparativa relevante es contra el profesor: la compresion a 3,11x reduce los parametros un 67,9% pero degrada la exactitud 40,71 puntos, muy por debajo de lo que cabria esperar de tecnicas de destilacion como DistilBERT (que conserva en torno al 97% del rendimiento del profesor con un 40% menos de parametros, aunque ese dato no se ha verificado en esta ficha). El checkpoint es, por tanto, una demostracion de pipeline, no una alternativa competitiva a modelos comprimidos por destilacion.
+No se dispone de datos para comparar con otros checkpoints comprimidos de BERT para SST-2 (por ejemplo, variantes de destilacion o de poda de otros autores) dentro de la informacion proporcionada.
 
 ## Limitaciones y advertencias
 
-- **Rendimiento muy degradado**: 50,92% de exactitud en SST-2 esta practicamente al nivel de un clasificador aleatorio (50% en tarea binaria). El modelo no es util para clasificacion de sentimiento real.
-- **Los rangos k=256, 128 y 32 fallan**: solo el checkpoint k=64 es cargable; el resto de configuraciones evaluadas producen `FAIL_CRASH`, lo que indica fragilidad del pipeline de compresion en este modelo.
-- **Resultados no verificados**: la metrica de la model card tiene `verified: false`; no hay evaluacion independiente.
-- **Idioma**: solo ingles; no hay soporte multilingue.
-- **Tarea unica**: no es generativo, no soporta tool calling, agentes ni razonamiento multi-paso. No debe usarse como modelo de proposito general.
-- **Formato propietario del pipeline**: requiere la libreria `neuralops` y reconstruir el grafo comprimido antes de cargar el state dict con `strict=False`; no es plug-and-play con `transformers` estandar.
-- **Riesgo de alucinacion**: no aplica en sentido generativo, pero la calibracion de logits puede estar sesgada tras la compresion y el healing parcial.
-- **Licencia MIT**: permite uso comercial, pero el modelo base `bert-base-uncased` es Apache 2.0; conviene revisar la compatibilidad y atribucion en despliegues comerciales.
-- **Sesgos**: hereda los sesgos del corpus de preentrenamiento de BERT (libros y Wikipedia en ingles); no se documenta ninguna mitigacion.
-- **Fecha de publicacion futura en los metadatos**: el repositorio indica creacion en 2026-11-10, lo que sugiere metadatos inconsistentes o generados automaticamente; conviene verificar la procedencia antes de usarlo.
-- **Repo de ejemplo con URL inconsistente**: el snippet de la model card referencia `tahamajs/bert-comp-slicegpt-sst2`, mientras que el ID real es `Hooshaai/bert-comp-slicegpt-sst2`; el ejemplo de codigo puede fallar tal cual.
+- Precision muy baja: 50,92 % en SST-2 validation equivale practicamente a clasificar al azar en una tarea binaria. El propio autor reporta un parity delta de -40,71 % frente al teacher de 91,63 %. No es apto para uso en produccion como clasificador de sentimiento.
+- Resultados no verificados: la metrica del model-index esta marcada con `verified: false`, por lo que debe tratarse como declaracion del autor.
+- Ranks alternativos fallidos: `k=256`, `k=128` y `k=32` aparecen como `FAIL_CRASH`; solo `k=64` esta serializado, lo que sugiere fragilidad del pipeline de compresion en esta configuracion.
+- Carga no estandar: no es un checkpoint cargable directamente con `AutoModel.from_pretrained`; requiere reconstruir la topologia comprimida con `neuralops` y cargar el state dict con `strict=False`, con el riesgo de silenciar discrepancias de claves.
+- Idiomas: solo ingles (`en`); el vocabulario `bert-base-uncased` no cubre adecuadamente otros idiomas.
+- Longitud de contexto: no se especifica en la ficha del modelo comprimido; el modelo base es un encoder limitado a 512 tokens.
+- Sesgos: proceden del corpus de entrenamiento de `bert-base-uncased` (predominantemente texto web en ingles) y de SST-2; no se documenta ningun analisis de sesgos en la informacion disponible.
+- Riesgo de alucinacion: no aplica de forma directa por ser un clasificador de dos clases, pero la salida puede ser erronea con alta frecuencia dado el nivel de precision reportado.
+- Restricciones de licencia: MIT para el checkpoint publicado; el modelo base `google-bert/bert-base-uncased` tiene su propia licencia (Apache-2.0), que debe respetarse al distribuir derivados.
+- Reproducibilidad: conviene fijar la version de `neuralops`, `transformers` y PyTorch para reconstruir la arquitectura, dado que la carga depende de la definicion exacta de las capas de bajo rango.
+- Uso comercial: la licencia MIT permite uso comercial, pero las limitaciones de precision hacen inviable un despliegue real basado en este checkpoint.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/Hooshaai/bert-comp-slicegpt-sst2
 - Modelo base: https://huggingface.co/google-bert/bert-base-uncased
 - Repositorio NeuralOps: https://github.com/tahamajs/NeuralOps
-- Implementacion del compresor SliceGPT: https://github.com/tahamajs/NeuralOps/blob/main/neuralops/compression/quantization/slicegpt.py
-- Licencia MIT del proyecto: https://github.com/tahamajs/NeuralOps/blob/main/LICENSE
-- Dataset GLUE SST-2: https://huggingface.co/datasets/nyu-mll/glue
+- Licencia NeuralOps: https://github.com/tahamajs/NeuralOps/blob/main/LICENSE
+- Implementacion del compresor slicegpt: https://github.com/tahamajs/NeuralOps/blob/main/neuralops/compression/quantization/slicegpt.py
+- Dataset GLUE (nyu-mll/glue): https://huggingface.co/datasets/nyu-mll/glue
+- Otros enlaces (paper, blog, demo) sobre este checkpoint: no disponible en la informacion proporcionada.

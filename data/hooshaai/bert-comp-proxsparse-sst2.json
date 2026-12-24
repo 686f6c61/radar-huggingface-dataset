@@ -5,7 +5,7 @@
   "author": "Hooshaai",
   "url": "https://huggingface.co/Hooshaai/bert-comp-proxsparse-sst2",
   "created_at": "2026-11-10T21:34:46.000Z",
-  "updated_at": "2026-11-11T12:38:59.000Z",
+  "updated_at": "2026-12-19T23:27:06.000Z",
   "license": "mit",
   "license_family": "oss",
   "pipeline_tag": "text-classification",
@@ -33,7 +33,7 @@
     "region:us"
   ],
   "likes": 0,
-  "downloads_30d": 49,
+  "downloads_30d": 48,
   "trending_score": 0,
   "parameters": null,
   "parameters_human": null,
@@ -58,5 +58,16 @@
       "value": 82.34
     }
   ],
-  "sources": []
+  "sources": [
+    {
+      "title": "Full Guide to Understanding zk-SNARKs and zk-STARKS",
+      "url": "https://www.cyfrin.io/blog/a-full-comparison-what-are-zk-snarks-and-zk-starks",
+      "snippet": "Oct 1, 2024 · What are zk-SNARKs and what are zk-STARKs? They're both zero-knowledge proofs but what are their features and …Read more"
+    },
+    {
+      "title": "zkSNARKs — How They Work, Where They Are Used, and Why They …",
+      "url": "https://dapp.expert/analytics/zksnarks-how-they-work-where-they-are-used-and-why-they-matter-for-cryptocurrencies",
+      "snippet": "Efficiency — zkSNARK proofs are very compact and require minimal computational resources for verification. However, like any …Read more"
+    }
+  ]
 }

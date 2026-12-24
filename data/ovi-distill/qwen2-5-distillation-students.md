@@ -2,89 +2,86 @@
 
 ## Resumen
 
-`qwen2.5-distillation-students` es un repositorio de artefactos de investigacion del proyecto ovi-distill, publicado por el usuario ovi-distill. No es un modelo unico, sino una coleccion de decenas de ejecuciones de destilacion on-policy en las que se entrenan estudiantes de las familias Qwen2.5-0.5B-Instruct, Qwen2.5-1.5B-Instruct y Qwen2.5-7B-Instruct a partir de profesores Qwen2.5-7B-Instruct y Qwen2.5-14B-Instruct. Cada carpeta del repositorio corresponde a una ejecucion concreta, nombrada con el esquema `<grupo>__<celda>__s<semilla>`, y contiene los pesos finales del estudiante en formato Hugging Face con la LoRA ya fusionada.
+`qwen2.5-distillation-students` es un repositorio de artefactos de investigación del proyecto ovi-distill, centrado en destilación on-policy de modelos de lenguaje (comparando OVI denso o directo frente a GKD y otras líneas base). No se trata de un modelo único, sino de un conjunto de ejecuciones de entrenamiento: cada subcarpeta `<grupo>__<celda>__s<semilla>` contiene los pesos finales del estudiante en formato Hugging Face, con la LoRA fusionada cuando se empleó LoRA, y una tarjeta `README.md` con su configuración.
 
-El objetivo del proyecto es comparar variantes de destilacion directa on-policy (OVI) frente a lineas base como GKD, barriendo tasas de aprendizaje, tamanos de estudiante y profesor, y tecnicas de replay. El repositorio ocupa 292,2 GB y se distribuye bajo licencia Apache 2.0. Los propios autores advierten de que se trata de artefactos de investigacion subidos para permitir la reevaluacion de los experimentos y que no estan ajustados para ningun uso en produccion.
+Los estudiantes son variantes de Qwen2.5-Instruct (0,5B, 1,5B y 7B) destilados desde profesores Qwen2.5-Instruct de mayor tamaño (1,5B, 7B y 14B), con cuadrículas de tasas de aprendizaje, semillas 0-2 y conjuntos de datos GSM8K y MATH. El repositorio ocupa 1377,6 GB y se publica para permitir la reevaluación de los experimentos, no para uso en producción.
 
-La relevancia es metodologica: permite reproducir y auditar experimentos de destilacion on-policy con estudiantes y profesores de la familia Qwen2.5, incluyendo comparativas de escalado de profesor (1.5B, 7B y 14B) sobre tareas de matematicas como GSM8K y MATH.
+Es relevante ahora por su valor metodológico: ofrece pesos intermedios y finales de destilación con configuración reproducible, lo que permite auditar resultados de destilación on-policy. Fue creado el 16 de diciembre de 2026 y actualizado el 20 de diciembre de 2026; las ejecuciones `Q25S_*` se añadieron el 17 de diciembre de 2026 y se almacenan en bfloat16 bajo la licencia de investigación de su profesor.
 
-## Especificaciones tecnicas
+## Especificaciones técnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer decoder-only (heredada de Qwen2.5-Instruct) |
-| Parametros totales | Variable segun ejecucion: 0,5B, 1,5B o 7B (estudiantes Qwen2.5) |
-| Parametros activos | No aplica (modelos densos) |
-| Longitud de contexto | No disponible en la informacion proporcionada |
-| Tipos de cuantizacion | No disponible (pesos en safetensors; cuantizacion no documentada) |
-| Idiomas soportados | No disponible |
-| Licencia | Apache 2.0 |
-| Formato de pesos | Safetensors (formato Hugging Face, LoRA fusionada) |
+| Arquitectura | Transformer decoder-only (arquitectura de los modelos Qwen2.5-Instruct) |
+| Parametros totales | Variable por ejecución: 0,5B, 1,5B o 7B (estudiantes); profesores de 1,5B, 7B o 14B |
+| Parametros activos | No aplica (modelos densos, no MoE) |
+| Longitud de contexto | No disponible en la información proporcionada |
+| Tipos de cuantizacion | No disponible; las ejecuciones `Q25S_*` se almacenan en bfloat16 |
+| Idiomas soportados | No disponibles |
+| Licencia | `other`: `apache-2.0-and-qwen-research` (ver `LICENSES.md`); las ejecuciones `Q25S_*` están bajo la Qwen Research License de su profesor |
+| Formato de pesos | Safetensors en formato Hugging Face (`transformers`), con LoRA fusionada cuando se usó LoRA |
 
 ## Arquitectura y entrenamiento
 
-Cada ejecucion parte de un estudiante Qwen2.5-Instruct (0,5B, 1,5B o 7B) y aplica destilacion on-policy con un profesor Qwen2.5-Instruct de mayor tamano (7B o 14B). El algoritmo principal es OVI directo, comparado en el proyecto con GKD y otras lineas base. Las ejecuciones varian la tasa de aprendizaje (desde 3e-7 hasta 3e-4), el uso de `replay4` (repeticion de datos con factor 4), la semilla (0, 1, 2) y el conjunto de tareas (GSM8K y MATH en los experimentos de escalado de profesor).
+Las arquitecturas subyacentes son las de la familia Qwen2.5-Instruct: transformers decoder-only densos de 0,5B, 1,5B y 7B parámetros como estudiantes, y de 1,5B, 7B y 14B como profesores. El foco del proyecto es el algoritmo de destilación on-policy: `ovi_direct` (OVI denso o directo) frente a GKD y GKD-RKL. Cada ejecución se nombra `<grupo>__<celda>__s<semilla>` y almacena los pesos finales del estudiante junto con una tarjeta de configuración.
 
-Los pesos publicados son los del estudiante final con la LoRA fusionada, cargables con `AutoModelForCausalLM.from_pretrained` indicando la subcarpeta de la ejecucion. No se documentan en la informacion disponible el numero de tokens de entrenamiento, la composicion exacta del dataset ni si hubo etapas de RLHF o DPO adicionales. La innovacion tecnica destacable es el propio protocolo de destilacion on-policy directa (OVI) y su evaluacion sistematica frente a GKD.
+La matriz experimental cubre grupos `JwithDirect` (estudiantes de 0,5B y 1,5B con profesor de 7B, tasas de 1e-6, 3e-6 y 3e-7, con y sin `replay4`, semillas 0-2) y `SizeDirect` / `SizeDirect7B` (7B con profesor de 14B sobre GSM8K y MATH, tasas de 1e-4 a 3e-6, semillas 0-2). Las ejecuciones `Q25S_*` entrenan Qwen2.5-1.5B-Instruct desde Qwen2.5-3B-Instruct en GSM8K con ajuste fino completo (GKD, GKD-RKL y OVI denso, cuadrícula de tasas con semilla 0 y semillas 1-2 a las tasas seleccionadas). No se detallan en la información disponible el número de tokens de entrenamiento ni la composición completa del dataset.
 
 ## Capacidades
 
-- Generacion de texto y razonamiento heredados de la base Qwen2.5-Instruct del estudiante correspondiente.
-- Razonamiento matematico, con experimentos especificos sobre GSM8K y MATH.
-- Capacidades de instruccion y conversacion multi-turno heredadas del modelo base.
-- Soporte de tool calling y function calling: no disponible en la informacion proporcionada (depende de la base Qwen2.5-Instruct).
-- Soporte de agentes y razonamiento multi-paso: no disponible en la informacion proporcionada.
-- Capacidades multilingues: no disponible.
-- Capacidades especiales (vision, audio, modo thinking): no disponible.
+- Generación de texto y razonamiento heredados de los modelos base Qwen2.5-Instruct.
+- Resolución de problemas matemáticos: las ejecuciones se entrenan y evalúan sobre GSM8K y MATH.
+- Soporte de destilación como artefacto de investigación: los pesos permiten reevaluar algoritmos on-policy.
+- Carga directa con `AutoModelForCausalLM.from_pretrained` indicando `subfolder="<run>"`.
+- Compatibilidad de endpoints declarada en las etiquetas del repositorio.
+- Capacidades multilingües: no disponibles en la información proporcionada.
+- Tool calling, agentes, visión, audio o modo thinking: no disponibles en la información proporcionada.
 
 ## Casos de uso
 
-- Reevaluacion de experimentos de destilacion: cargar una ejecucion concreta con `subfolder="<run>"` y medir su rendimiento en GSM8K o MATH para reproducir los resultados del proyecto ovi-distill.
-- Estudio de escalado de profesor: comparar estudiantes de 0,5B destilados desde profesores de 1,5B, 7B y 14B para analizar la relacion entre capacidad del profesor y calidad del estudiante.
-- Analisis de sensibilidad a la tasa de aprendizaje: las ejecuciones cubren tasas de 3e-7 a 3e-4, lo que permite estudiar la estabilidad del entrenamiento on-policy en funcion del lr.
-- Comparativa de algoritmos de destilacion: usar los estudiantes OVI directo como referencia frente a lineas base GKD en el mismo estudiante y profesor.
-- Investigacion sobre replay de datos: las variantes `replay4` permiten evaluar el efecto de repetir datos cuatro veces en la destilacion on-policy.
-- Experimentos de destilacion de razonamiento matematico: los grupos `SizeDirect` sobre GSM8K y MATH sirven para estudiar la transferencia de habilidades matematicas de profesores 7B y 14B a estudiantes de 0,5B y 7B.
-- Punto de partida para ajuste posterior: los pesos fusionados pueden servir como inicializacion para experimentos propios, aunque los autores advierten de que no estan ajustados para uso real.
+- Reevaluación de algoritmos de destilación: cargar cada subcarpeta `<run>` y repetir las evaluaciones sobre GSM8K y MATH para verificar los resultados publicados.
+- Investigación en destilación on-policy: comparar `ovi_direct` con GKD y GKD-RKL usando los mismos profesores y estudiantes.
+- Estudios de sensibilidad a la tasa de aprendizaje: las cuadrículas de `lr` por celda permiten analizar la estabilidad del entrenamiento.
+- Análisis de reproducibilidad: las semillas 0, 1 y 2 en los grupos `main` permiten medir la varianza entre ejecuciones.
+- Estudio del efecto `replay4`: las ejecuciones con y sin `replay4` permiten aislar el impacto de esa componente.
+- Referencia para ajuste fino de modelos pequeños: los pares 0,5B <- 7B y 1,5B <- 7B sirven como puntos de partida para comparar con métodos propios.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible.
+No se han publicado resultados de benchmarks en la información disponible. Las tarjetas individuales `<run>/README.md` pueden contener la configuración de cada ejecución, pero no se proporcionan métricas en la información suministrada.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia en fp16/bf16: aproximadamente 1 GB para estudiantes de 0,5B, 3 GB para 1,5B y 14-16 GB para 7B, mas overhead de contexto y KV cache.
-- GPU recomendadas: estudiantes de 0,5B y 1,5B caben en cualquier GPU consumer (RTX 3060, RTX 4090); el estudiante de 7B requiere al menos 16 GB de VRAM en bf16, por lo que cabe en RTX 4090 (24 GB) y en GPUs de datacenter como A100 o H100.
-- Cabe en GPU consumer: si, para las variantes de 0,5B y 1,5B en todas las configuraciones habituales; la de 7B cabe en RTX 4090 en bf16 y con cuantizacion en GPUs de 8-12 GB.
-- Opciones de despliegue: transformers (carga directa por subcarpeta), vLLM, TGI y llama.cpp/Ollama si se convierten los pesos a GGUF (no documentado en la informacion disponible).
-- Latencia y throughput estimados: no disponible.
-- Nota de almacenamiento: el repositorio completo ocupa 292,2 GB, por lo que conviene descargar solo la subcarpeta de la ejecucion deseada.
+- VRAM estimada para inferencia: aproximadamente 2 GB para un modelo de 0,5B en bfloat16, 3 GB para 1,5B y 15 GB para 7B (estimación orientativa; no confirmada en la información proporcionada).
+- GPU recomendadas: no disponible en la información proporcionada.
+- Cabe en GPU de consumo: previsiblemente los estudiantes de 0,5B y 1,5B sí; el de 7B requiere cuantización o GPU de gama alta (estimación orientativa).
+- Opciones de despliegue: `transformers` con `AutoModelForCausalLM.from_pretrained` usando el parámetro `subfolder`; el repositorio declara compatibilidad con endpoints. Otras opciones (vLLM, llama.cpp, Ollama, TGI) no están confirmadas.
+- Latencia y throughput: no disponibles.
+- Nota de almacenamiento: el repositorio completo ocupa 1377,6 GB; conviene descargar solo la subcarpeta necesaria.
 
 ## Comparativa con modelos similares
 
 | Modelo | Parametros | Contexto | Rendimiento | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| ovi-distill/qwen2.5-distillation-students | 0,5B / 1,5B / 7B (segun ejecucion) | No disponible | No disponible | Apache 2.0 | Hugging Face (repo unico con subcarpetas) |
-| Qwen/Qwen2.5-0.5B-Instruct | 0,5B | No disponible en esta ficha | Base de referencia del estudiante | Apache 2.0 | Hugging Face |
-| Qwen/Qwen2.5-1.5B-Instruct | 1,5B | No disponible en esta ficha | Base de referencia del estudiante | Apache 2.0 | Hugging Face |
-| Qwen/Qwen2.5-7B-Instruct | 7B | No disponible en esta ficha | Base de referencia y profesor | Apache 2.0 | Hugging Face |
+| ovi-distill/qwen2.5-distillation-students (0,5B) | 0,5B | No disponible | No disponible | apache-2.0-and-qwen-research | Hugging Face (subcarpeta) |
+| Qwen2.5-0.5B-Instruct | 0,5B | No disponible | No disponible en la información | Qwen (no detallada aquí) | Hugging Face |
+| Qwen2.5-1.5B-Instruct | 1,5B | No disponible | No disponible en la información | Qwen (no detallada aquí) | Hugging Face |
+| Qwen2.5-7B-Instruct | 7B | No disponible | No disponible en la información | Qwen (no detallada aquí) | Hugging Face |
 
-La comparativa directa de rendimiento frente a las bases Qwen2.5-Instruct no esta disponible en la informacion proporcionada.
+Los estudiantes destilados son variantes afinadas de los modelos base con el mismo tamaño; no se dispone de métricas comparativas en la información proporcionada.
 
 ## Limitaciones y advertencias
 
-- Artefactos de investigacion: los autores indican explicitamente que no estan ajustados para ningun uso; no deben desplegarse en produccion sin validacion propia.
-- Riesgo de alucinacion: no evaluado en la informacion disponible; al ser estudiantes destilados de modelos de 0,5B a 7B, el riesgo es al menos el de la base correspondiente.
-- Sesgos conocidos: no documentados; heredados de los modelos Qwen2.5 y de los datos de destilacion no especificados.
-- Limitaciones de contexto e idioma: no disponibles en la informacion proporcionada.
-- Restricciones de licencia: Apache 2.0 permite uso comercial, pero el estado de artefacto de investigacion desaconseja su uso directo en producto.
-- Caveat de despliegue: el repositorio contiene decenas de ejecuciones en un solo repo de 292,2 GB; es necesario seleccionar la subcarpeta correcta al cargar y evitar descargar el repositorio completo.
-- Algunas celdas de la tabla de ejecuciones aparecen con algoritmo `?` en la model card, por lo que la configuracion exacta de ciertas ejecuciones no esta documentada.
+- Artefactos de investigación: la model card indica explícitamente que no están ajustados para ningún uso.
+- Licencia mixta `apache-2.0-and-qwen-research`: revisar `LICENSES.md`; las ejecuciones `Q25S_*` quedan bajo la Qwen Research License de su profesor, con posibles restricciones de uso comercial.
+- Repositorio muy grande (1377,6 GB): descargar solo la subcarpeta necesaria con `subfolder`.
+- Idiomas soportados: no disponibles; no asumir cobertura multilingüe más allá de la de los modelos base.
+- Sesgos, riesgo de alucinación y degradación fuera de dominio: no cuantificados en la información proporcionada; los estudiantes pueden haber perdido capacidades generales durante la destilación.
+- Longitud de contexto y cuantizaciones probadas: no disponibles; las ejecuciones `Q25S_*` están en bfloat16.
+- No usar en producción sin evaluación propia y verificación de la licencia aplicable a cada subcarpeta.
 
 ## Enlaces
 
 - Repositorio en Hugging Face: https://huggingface.co/ovi-distill/qwen2.5-distillation-students
-- Modelo base estudiante (0,5B): https://huggingface.co/Qwen/Qwen2.5-0.5B-Instruct
-- Modelo base estudiante (1,5B): https://huggingface.co/Qwen/Qwen2.5-1.5B-Instruct
-- Modelo base estudiante y profesor (7B): https://huggingface.co/Qwen/Qwen2.5-7B-Instruct
-- Modelo profesor (14B): https://huggingface.co/Qwen/Qwen2.5-14B-Instruct
+- Licencias del repositorio: https://huggingface.co/ovi-distill/qwen2.5-distillation-students/blob/main/LICENSES.md
+- Repositorios anteriores de ejecuciones `JwithDirect_*` y `SizeDirect_*`: `ovi-distill/<run>` (según la model card; no se proporcionan enlaces directos)

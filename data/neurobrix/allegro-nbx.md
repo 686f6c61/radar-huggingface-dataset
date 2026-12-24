@@ -2,86 +2,87 @@
 
 ## Resumen
 
-Allegro-nbx es una adaptación del modelo de generación de vídeo texto-a-vídeo Allegro de Rhymes AI, publicada por Neurobrix bajo el identificador `Neurobrix/Allegro-nbx`. Se trata de un fine-tune del modelo base `rhymes-ai/Allegro` orientado a inferencia local mediante el stack propietario de Neurobrix, que integra Triton para aceleración en GPU. El pipeline declarado en Hugging Face es `text-to-video`, por lo que su función principal es sintetizar clips de vídeo a partir de descripciones textuales.
+Allegro-nbx es una adaptación del modelo de generación de vídeo texto-a-vídeo Allegro, desarrollada por Neurobrix como un ajuste fino (finetune) sobre el modelo original de rhymes-ai/Allegro. Se distribuye a través de Hugging Face con acceso restringido (gated) y está etiquetado como un modelo de inferencia local optimizado mediante Triton, lo que sugiere un enfoque en el despliegue eficiente en hardware propio.
 
-El repositorio ocupa 76,0 GB y se distribuye bajo licencia Apache 2.0, aunque el acceso está restringido (gated): es necesario aceptar las condiciones en Hugging Face antes de descargar los pesos. La librería asociada es `neurobrix`, no estándar dentro del ecosistema de difusión, lo que implica que la inferencia depende del runtime específico del autor en lugar de herramientas habituales como `diffusers`.
+El modelo resuelve la tarea de text-to-video: generar clips de vídeo a partir de descripciones textuales. Su relevancia radica en que combina el modelo base Allegro con una capa de optimización (Neurobrix, librería `neurobrix`) orientada a inferencia local con kernels Triton, lo que puede reducir la dependencia de infraestructura en la nube para pipelines de generación de vídeo.
 
-La relevancia de esta ficha radica en que Allegro-nbx es un ejemplo de modelo de vídeo de gran tamaño empaquetado para ejecución local con un backend optimizado (Triton), un patrón cada vez más común para evitar depender de APIs cerradas en tareas de generación de vídeo. No obstante, la información pública disponible es escasa: no se detallan parámetros, contexto, idiomas ni benchmarks en la model card.
+Los datos disponibles son limitados: no se especifican parámetros, contexto, idiomas ni benchmarks en la información proporcionada. El repositorio ocupa 101,3 GB, lo que indica pesos de gran tamaño típicos de modelos de difusión para vídeo, pero no permite derivar con precisión el número de parámetros.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | no disponible (modelo base: rhymes-ai/Allegro, difusión texto-a-vídeo) |
+| Arquitectura | Modelo de difusion texto-a-video (base: rhymes-ai/Allegro); detalles internos no disponibles |
 | Parametros totales | no disponible |
-| Parametros activos | no disponible |
-| Longitud de contexto | no disponible |
+| Parametros activos | no aplica / no disponible |
+| Longitud de contexto | no disponible (modelo de difusion, no de contexto textual) |
 | Tipos de cuantizacion | no disponible |
 | Idiomas soportados | no disponible |
-| Licencia | Apache 2.0 |
-| Formato de pesos | no disponible (repositorio de 76,0 GB; librería `neurobrix`) |
+| Licencia | Apache-2.0 |
+| Formato de pesos | no disponible (repositorio de 101,3 GB; biblioteca `neurobrix`) |
 
 ## Arquitectura y entrenamiento
 
-No se ha publicado información detallada sobre la arquitectura interna de Allegro-nbx en la información disponible. Se sabe que deriva de `rhymes-ai/Allegro` mediante fine-tuning (etiqueta `base_model:finetune:rhymes-ai/Allegro`), y que el pipeline es `text-to-video`. El modelo base Allegro es un modelo de difusión para generación de vídeo, pero la model card de esta variante no especifica el número de parámetros, la resolución nativa, la duración de los clips, el esquema de muestreo ni los detalles del dataset de entrenamiento o del proceso de ajuste (RLHF, DPO, etc.).
+Allegro-nbx es un finetune del modelo Allegro de rhymes-ai, un modelo de generación de vídeo texto-a-vídeo. La información proporcionada no detalla la arquitectura interna concreta (por ejemplo, si emplea difusión latente, DiT o una variante híbrida), ni el volumen de datos de entrenamiento, la composición del dataset o si se aplicaron técnicas de alineación como RLHF o DPO.
 
-La innovación declarada en las etiquetas es el uso de Triton para inferencia local (`triton`, `local-inference`), lo que sugiere kernels optimizados para GPU dentro del runtime `neurobrix`. No hay información sobre decodificación especulativa, atención lineal ni otras técnicas concretas.
+La etiqueta `triton` y la librería `neurobrix` apuntan a que el ajuste incluye optimizaciones de inferencia mediante kernels Triton para ejecución local. No se dispone de detalles sobre innovaciones técnicas adicionales (decodificación especulativa, atención lineal, etc.) en la información disponible.
 
 ## Capacidades
 
-- Generación de vídeo a partir de texto (pipeline `text-to-video`).
-- Inferencia local mediante el stack `neurobrix` con aceleración Triton.
-- Fine-tune del modelo base `rhymes-ai/Allegro`, orientado a ejecución en hardware propio.
-- Soporte de tool calling / function calling: no disponible.
-- Soporte de agentes y razonamiento multi-paso: no disponible.
-- Capacidades multilingües: no disponible (idiomas no declarados).
-- Capacidades especiales (modo thinking, visión, audio): no disponible.
+- Generación de vídeo a partir de texto (pipeline text-to-video).
+- Orientado a inferencia local con optimizaciones Triton.
+- Posible soporte de ejecución en hardware propio mediante la librería `neurobrix` (no confirmado en detalle).
+- Tool calling / function calling: no disponible en la información.
+- Agentes y razonamiento multi-paso: no aplica / no disponible.
+- Capacidades multilingües: no disponibles.
+- Capacidades especiales (modo thinking, visión, audio): no disponibles.
 
 ## Casos de uso
 
-- Generación de clips publicitarios cortos: el modelo puede producir vídeo texto-a-vídeo para prototipado rápido de anuncios, evitando depender de APIs cerradas gracias a su ejecución local con Triton.
-- Creación de contenido para redes sociales: útil para generar B-roll o fondos animados a partir de prompts descriptivos, con la ventaja de que los datos no salen del entorno local.
-- Prototipado en investigación de difusión de vídeo: al ser un fine-tune de Allegro con licencia Apache 2.0, sirve como punto de partida para experimentos académicos sobre modelos de vídeo.
-- Integración en pipelines de previsualización de guiones: un equipo de producción puede generar storyboards animados a partir de descripciones textuales antes de rodar.
-- Generación de material de formación o e-learning: clips ilustrativos para cursos, generados bajo demanda y sin coste por llamada a API.
-- Evaluación de infraestructura de inferencia local: el modelo permite medir el rendimiento de Triton y del runtime `neurobrix` en GPUs propias para decidir si migrar cargas de vídeo a infraestructura local.
-- Experimentación con fine-tuning sobre Allegro: al estar etiquetado como `base_model:finetune`, puede usarse como referencia para comparar ajustes propios sobre el modelo base.
+- Generación de clips publicitarios cortos: el modelo puede producir vídeo a partir de prompts textuales para prototipado creativo rápido, evitando la dependencia de servicios en la nube gracias a su orientación a inferencia local.
+- Previsualización de escenas para cine y animación: útil para crear storyboards animados a partir de descripciones de guion antes de la producción final.
+- Creación de contenido para redes sociales: generación de vídeos breves a partir de texto para marketing y comunicación, con la ventaja de ejecución en infraestructura propia.
+- Prototipado de videojuegos y experiencias interactivas: generar secuencias de vídeo de referencia para assets o cinemáticas preliminares.
+- Investigación en generación de vídeo: servir como base para experimentos de ajuste fino o comparación de técnicas de difusión, al estar bajo licencia Apache-2.0.
+- Pipelines de datos sintéticos: generar vídeo sintético para entrenamiento o aumento de datasets en tareas de visión por computador, sujeto a las condiciones de acceso restringido.
+- Demostraciones educativas: explicar conceptos de modelos generativos de vídeo en entornos con hardware local y kernels Triton.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la información disponible.
+No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible. El repositorio ocupa 76,0 GB, lo que da una cota inferior aproximada del espacio en disco necesario; la VRAM dependerá de la cuantización y del runtime, datos no publicados.
-- GPU recomendadas: no disponible. Por el tamaño del repositorio y el uso de Triton, se intuye hardware de gama alta (A100/H100 o similar), pero no hay confirmación en la información proporcionada.
-- Compatibilidad con GPU de consumo: no disponible.
-- Opciones de despliegue: runtime `neurobrix` (librería declarada). No se indica soporte para vLLM, llama.cpp, Ollama, TGI ni `diffusers`.
-- Latencia y throughput estimados: no disponible.
+- VRAM estimada para inferencia: no disponible en la información proporcionada. El tamaño del repositorio (101,3 GB) sugiere requisitos elevados, pero no se confirma la VRAM exacta.
+- GPU recomendadas: no disponible.
+- Compatibilidad con GPU de consumo: no disponible (el tamaño del repositorio indica que probablemente no quepa en GPU de consumo estándar, pero no se confirma).
+- Opciones de despliegue: la librería `neurobrix` con soporte Triton; no se detallan integraciones con vLLM, llama.cpp, Ollama o TGI (herramientas orientadas a LLM, no a modelos de vídeo).
+- Latencia y throughput: no disponibles.
 
 ## Comparativa con modelos similares
 
 | Modelo | Parametros | Contexto | Rendimiento | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| Neurobrix/Allegro-nbx | no disponible | no disponible | no disponible | Apache 2.0 | Gated en Hugging Face |
-| rhymes-ai/Allegro (modelo base) | no disponible en esta ficha | no disponible | no disponible | no disponible en esta ficha | Público en Hugging Face |
-| Otros modelos texto-a-vídeo | no disponible | no disponible | no disponible | no disponible | no disponible |
+| Neurobrix/Allegro-nbx | no disponible | no disponible | no disponible | Apache-2.0 | Gated en HF |
+| rhymes-ai/Allegro (base) | no disponible | no disponible | no disponible | no disponible en esta ficha | HF público |
+| Otros modelos text-to-video | no disponible | no disponible | no disponible | no disponible | no disponible |
 
 No se dispone de datos suficientes para una comparativa cuantitativa con alternativas de la misma categoría.
 
 ## Limitaciones y advertencias
 
-- Acceso restringido (gated): es obligatorio aceptar las condiciones en Hugging Face antes de descargar los pesos, lo que puede bloquear automatizaciones y pipelines de CI.
-- Dependencia del runtime `neurobrix`: la librería no es estándar en el ecosistema de difusión, por lo que la portabilidad a `diffusers` u otras herramientas no está garantizada.
-- Tamaño del repositorio (76,0 GB): requiere almacenamiento significativo y tiempos de descarga elevados.
-- Ausencia de benchmarks: no hay evidencia pública de calidad de generación, fidelidad al prompt ni coherencia temporal.
-- Sesgos conocidos: no disponible.
-- Riesgo de alucinación visual: no evaluado en la información disponible; los modelos de difusión de vídeo pueden generar artefactos y contenido inconsistente con el prompt.
-- Limitaciones de contexto o idioma: no disponible.
-- Restricciones de licencia: Apache 2.0 permite uso comercial, pero el acceso gated puede imponer condiciones adicionales que deben revisarse antes de producción.
-- Caveat de producción: al ser un fine-tune con escasa documentación, conviene validar el modelo en el caso de uso concreto antes de integrarlo en flujos críticos.
+- Acceso restringido (gated): es necesario aceptar las condiciones en Hugging Face antes de descargar el modelo.
+- Sesgos conocidos: no disponibles en la información proporcionada.
+- Riesgo de alucinación: no evaluado; los modelos de difusión de vídeo pueden generar artefactos o contenido incoherente con el prompt.
+- Limitaciones de contexto o idioma: no disponibles.
+- Licencia Apache-2.0: permisiva para uso comercial, pero debe verificarse el cumplimiento de las condiciones del modelo base rhymes-ai/Allegro.
+- Datos técnicos incompletos (parámetros, cuantización, benchmarks), lo que dificulta la evaluación de producción.
+- Repositorio de gran tamaño (101,3 GB): requiere almacenamiento y ancho de banda considerables.
+- Solo 749 descargas y 0 likes: adopción limitada, lo que reduce la comunidad de soporte y la validación externa.
 
 ## Enlaces
 
 - Hugging Face: https://huggingface.co/Neurobrix/Allegro-nbx
 - Modelo base: https://huggingface.co/rhymes-ai/Allegro
+- Librería neurobrix: no disponible en la información proporcionada.
+- Paper, blog, repositorio o demo: no disponibles en la información proporcionada.

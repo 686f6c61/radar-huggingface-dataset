@@ -1,97 +1,95 @@
 # victoria-lpt/pubmed-sentence-roles
 
 ## Resumen
+`victoria-lpt/pubmed-sentence-roles` es un clasificador de frases para resúmenes (abstracts) de PubMed que etiqueta cada oración como `background`, `methods`, `results` o `conclusions`. Lo desarrolla el usuario de Hugging Face victoria-lpt como segundo paso de su herramienta [pubmed-appraiser](https://github.com/victoria-lpt/pubmed-appraiser), que comprueba si un estudio tiene evidencia suficiente para respaldar su propia conclusión. El problema que resuelve es práctico: la mayoría de los resultados de una búsqueda en PubMed devuelven abstracts sin encabezados, por lo que no se distingue a simple vista dónde están los resultados y la conclusión.
 
-`victoria-lpt/pubmed-sentence-roles` es un clasificador de frases para resúmenes (abstracts) biomédicos de PubMed. Su tarea consiste en etiquetar cada frase de un abstract como **background**, **methods**, **results** o **conclusions**, de modo que sea posible localizar los resultados y la conclusión incluso en abstracts sin encabezados estructurados, que son la mayoría de los que devuelve una búsqueda en PubMed. Es el segundo paso de la herramienta [pubmed-appraiser](https://github.com/victoria-lpt/pubmed-appraiser), que comprueba si un estudio dispone de evidencia suficiente para respaldar su propia conclusión.
+No es un modelo neuronal, sino un `Pipeline` de scikit-learn de unos 5,6 MB basado en TF-IDF y regresión logística, con una etapa de decodificación de Viterbi que impone el orden de las secciones. Está entrenado sin anotación manual a partir de 4.240 abstracts estructurados de PubMed (inglés, 2012-2025) y declara una precisión (accuracy) de 0,935 sobre 848 abstracts no vistos. Su relevancia radica en que ofrece una alternativa ligera y ejecutable en CPU para tareas de extracción de evidencia en texto biomédico, con licencia MIT.
 
-No se trata de un modelo neuronal ni de un LLM: es un `Pipeline` de scikit-learn de aproximadamente 5,6 MB que combina un `TfidfVectorizer` (unigramas y bigramas, 75.121 características) con una `LogisticRegression` de cuatro clases, más un paso de decodificación ordenada tipo Viterbi. El modelo se entrenó sobre 4.240 abstracts estructurados en inglés (2012-2025) y reporta una accuracy de 0,935 sobre 848 abstracts no vistos (10.899 frases).
-
-Su relevancia práctica es doble: resuelve una tarea de extracción de información muy concreta en el dominio biomédico con un coste computacional mínimo (inferencia en CPU, sin GPU), y lo hace con una licencia MIT que permite uso comercial. Está pensado como componente dentro de un pipeline mayor de evaluación de evidencia científica, no como modelo de propósito general.
-
-## Especificaciones tecnicas
-
-| Parametro | Valor |
+## Especificaciones técnicas
+| Parámetro | Valor |
 |---|---|
-| Arquitectura | Pipeline scikit-learn: TfidfVectorizer + LogisticRegression + decodificacion ordenada (Viterbi) |
-| Parametros totales | no disponible (modelo clasico; coeficientes de regresion logistica sobre 75.121 caracteristicas) |
-| Parametros activos | no aplica (no es MoE) |
-| Longitud de contexto | no aplica (clasificacion frase a frase; la decodificacion opera sobre el abstract completo) |
-| Tipos de cuantizacion | no aplica (no es un modelo neuronal; no hay pesos en coma flotante de bajo bit) |
-| Idiomas soportados | en (ingles) |
+| Arquitectura | Pipeline de scikit-learn: TfidfVectorizer + LogisticRegression, con decodificación ordenada (Viterbi) |
+| Parámetros totales | no disponible (5,6 MB de artefacto en formato joblib) |
+| Parámetros activos | no disponible (no es MoE) |
+| Longitud de contexto | no disponible (procesa un abstract completo como secuencia de oraciones; entrada por oración con tokens de posición) |
+| Tipos de cuantización | no aplica (artefacto joblib de scikit-learn) |
+| Idiomas soportados | inglés (`en`) |
 | Licencia | MIT |
-| Formato de pesos | joblib (pickle de scikit-learn); guardado con scikit-learn 1.9.1 |
+| Formato de pesos | joblib (`sentence_roles.joblib`, cargado con `joblib.load`) |
+| Librería | sklearn |
+| Pipeline | text-classification |
+| Tamaño del repositorio | 0,0 GB (según metadatos de Hugging Face) |
 
 ## Arquitectura y entrenamiento
+El modelo es un `Pipeline` de scikit-learn compuesto por dos etapas. Primero, un `TfidfVectorizer` con unigramas y bigramas de palabras, `min_df=3`, `max_df=0.5` y frecuencia de término sublineal, que produce 75.121 características. Segundo, una `LogisticRegression` con `C=4` sobre 4 clases. Las características incluyen cada oración con todos los números sustituidos por `__num__` y tokens posicionales que indican en qué décima parte del abstract cae la oración y si es la primera o la última. Sobre las probabilidades predichas se aplica una decodificación ordenada mediante Viterbi que elige la secuencia más probable que nunca retrocede en el orden `background → methods → results → conclusions`.
 
-La arquitectura es un clasificador lineal clásico sobre representación TF-IDF. Cada frase se transforma sustituyendo todos los números por el token `__num__` y añadiendo tokens de posición: la décima parte del abstract en la que cae y si es la primera o la última frase. El `TfidfVectorizer` extrae unigramas y bigramas con `min_df=3`, `max_df=0.5` y TF sublinear, generando 75.121 características. La `LogisticRegression` (C=4, cuatro clases) produce probabilidades por frase, y una decodificación de Viterbi selecciona la secuencia de etiquetas más probable que nunca retrocede en el orden background → methods → results → conclusions. Esto evita que una frase anómala salte hacia atrás a "methods" en mitad de los resultados.
-
-El entrenamiento no usó etiquetado manual. Se aprovecharon los abstracts estructurados de PubMed, donde cada encabezado tiene una categoría estándar registrada (`NlmCategory`): BACKGROUND y OBJECTIVE se mapean a background, METHODS a methods, RESULTS a results y CONCLUSIONS a conclusions. Las secciones sin categoría estándar se mapean por el texto del encabezado y las extras como "Trial registration" se descartan. Los encabezados se eliminan antes del entrenamiento, de modo que el modelo aprende cómo suena cada rol y no dónde está el encabezado. Se conservaron únicamente abstracts con al menos tres secciones etiquetadas y tres roles distintos, resultando en 4.240 abstracts. El modelo distribuido se reentrenó sobre todos los abstracts tras la evaluación.
+El entrenamiento no usa anotación manual: se aprovechan los encabezados de los abstracts estructurados y sus categorías `NlmCategory` de PubMed para asignar etiquetas automáticamente (BACKGROUND y OBJECTIVE → background; METHODS → methods; RESULTS → results; CONCLUSIONS → conclusions). Las secciones sin categoría estándar se mapean por el texto del encabezado y se descartan extras como "Trial registration". Se dividen las secciones en oraciones y cada oración hereda la etiqueta de su sección. El conjunto son 4.240 abstracts estructurados en inglés (2012-2025), procedentes de diez búsquedas por tipo de estudio, y solo se conservan abstracts con al menos tres secciones etiquetadas y tres roles distintos. Los encabezados se eliminaron antes del entrenamiento, de modo que el modelo aprende cómo suena cada rol y no dónde está el encabezado. El modelo publicado se reentrenó con todos los abstracts tras la evaluación.
 
 ## Capacidades
-
-- Clasificación de frases de abstracts biomédicos en cuatro roles: background, methods, results y conclusions.
-- Funciona sobre abstracts sin encabezados estructurados, infiriendo el rol por el contenido lingüístico.
-- Decodificación ordenada que impone la secuencia canónica de un abstract, mejorando la coherencia global.
-- Manejo explícito de cifras mediante el token `__num__`, lo que evita sobreajuste a valores numéricos concretos.
-- Uso de señales posicionales (posición relativa en el abstract, primera y última frase).
-- Inferencia en CPU con un modelo de ~5,6 MB, sin requisitos de GPU.
-- Integración como componente dentro del pipeline `pubmed-appraiser` (función `label_sentences`).
-- No soporta tool calling, agentes, visión, audio ni modo de razonamiento; es un clasificador supervisado de dominio específico.
-- Capacidad multilingüe limitada al inglés.
+- Clasificación de oraciones de abstracts biomédicos en cuatro roles: background, methods, results y conclusions.
+- Funciona con abstracts sin encabezados, donde la etiqueta no es evidente por la estructura.
+- Decodificación secuencial ordenada: garantiza que la asignación de roles nunca retroceda en el orden background → methods → results → conclusions.
+- Robustez a números: sustituye cifras por `__num__` y utiliza la posición relativa de la oración dentro del abstract.
+- Extracción de la conclusión y de las oraciones de resultados para tareas de comprobación de evidencia.
+- Salida de probabilidades por clase (`predict_proba`), apta para umbrales o integración en pipelines posteriores.
+- Solo procesa texto en inglés.
 
 ## Casos de uso
-
-- **Extracción de conclusiones en revisiones sistemáticas**: dado un conjunto de abstracts de PubMed, el modelo identifica qué frase contiene la conclusión de cada estudio, lo que permite agregar afirmaciones de forma automatizada sin leer manualmente cada abstract.
-- **Evaluación de respaldo de evidencia**: integrado en `pubmed-appraiser`, separa la afirmación (conclusión) de la evidencia (resultados) para comprobar si el estudio respalda su propia conclusión. Es su caso de uso principal y para el que fue diseñado.
-- **Indexación y búsqueda semántica de literatura biomédica**: al etiquetar las frases por rol, se pueden construir índices que permitan buscar solo en secciones de resultados o solo en conclusiones, mejorando la precisión de las búsquedas sobre grandes corpus.
-- **Generación de resúmenes estructurados**: a partir de abstracts no estructurados, el modelo reconstruye la estructura implícita, lo que facilita la producción de resúmenes con secciones para revisiones o informes.
-- **Filtrado y priorización de resultados de búsqueda**: en una herramienta de descubrimiento de literatura, se puede priorizar artículos cuya conclusión contenga términos de interés, descartando los que no la mencionan, con coste computacional despreciable.
-- **Análisis a gran escala de la estructura de la literatura**: permite estudiar cómo varía la proporción de frases de resultados frente a conclusiones según el tipo de estudio, la revista o el año, sobre corpus de miles de abstracts procesables en CPU.
-- **Preprocesamiento para pipelines de NLP biomédico**: como paso previo a modelos mayores (extracción de relaciones, NER, resumen generativo), segmenta el abstract por rol para que el modelo posterior reciba solo las frases relevantes.
+- Extracción de evidencia biomédica: etiquetar las oraciones de un abstract para separar la afirmación final (conclusion) de las pruebas (results), como hace la herramienta pubmed-appraiser para evaluar si la conclusión está respaldada por los resultados.
+- Revisión sistemática y cribado de literatura: procesar en lote abstracts devueltos por búsquedas en PubMed y acceder solo a las oraciones de results/conclusions sin necesidad de leer el texto completo.
+- Estructuración de abstracts no estructurados: reconstruir la estructura implícita de resúmenes sin encabezados para indexarlos, mostrarlos o resumirlos por secciones.
+- Sistemas de问答 sobre PubMed en producción: servir como localizador de evidencia en pipelines de recuperación aumentada (RAG) que necesitan resaltar la frase de resultados o la conclusión.
+- Integración en extensiones de navegador o front-ends: su tamaño (~5,6 MB) y su ejecución en CPU permiten usarlo en cliente o en un servicio ligero que inspecciona abstracts tal como aparecen en la página de PubMed.
+- Filtrado de evidencia para clasificadores de tipo de estudio: combinarlo con otros clasificadores (como el study-type classifier del mismo autor) para enrutar estudios a paneles de evidencia o alertas bibliográficas.
+- Investigación sobre texto científico: utilidad como línea base ligera y reproducible (licencia MIT) para comparar contra modelos neurónicos en la clasificación de roles de oraciones en abstracts.
 
 ## Benchmarks y rendimiento
+Los resultados son los declarados por el autor en el model-index y la model card (no verificados, `verified: false`).
 
-Resultados declarados por el autor sobre 848 abstracts no vistos (10.899 frases), con partición por artículo (`GroupShuffleSplit`, `random_state=7`):
-
-| Rol | Precision | Recall | F1 | Frases |
+| Rol | Precisión | Recall | F1 | Oraciones |
 |---|---|---|---|---|
 | background | 0,98 | 0,94 | 0,96 | 2.064 |
 | methods | 0,93 | 0,95 | 0,94 | 3.085 |
 | results | 0,93 | 0,93 | 0,93 | 3.839 |
 | conclusions | 0,91 | 0,92 | 0,91 | 1.911 |
-| **Accuracy con decodificacion ordenada** | | | **0,935** | 10.899 |
-| Accuracy frase a frase (sin decodificacion) | | | 0,928 | 10.899 |
 
-La decodificación ordenada aporta una mejora de 0,7 puntos porcentuales de accuracy frente a clasificar cada frase de forma independiente. No se han publicado comparaciones con otros modelos en la información disponible.
+| Métrica | Valor | Conjunto |
+|---|---|---|
+| Accuracy con decodificación ordenada | 0,935 | 848 abstracts / 10.899 oraciones |
+| Accuracy con cada oración por separado | 0,928 | 848 abstracts / 10.899 oraciones |
+
+Evaluación: 20 % de abstracts retenidos por artículo (`GroupShuffleSplit`, `random_state=7`), sin compartir oraciones entre entrenamiento y prueba.
 
 ## Requisitos de hardware
-
-- Inferencia exclusivamente en CPU; no requiere GPU ni VRAM dedicada.
-- Tamaño del artefacto: ~5,6 MB (joblib), lo que permite cargarlo en cualquier máquina, contenedor o función serverless.
-- Cabe en cualquier equipo consumer, incluidos portátiles de gama baja y dispositivos de borde.
-- Dependencias: scikit-learn 1.9.1 (versión con la que se guardó el modelo), joblib y huggingface_hub para la descarga.
-- Despliegue mediante scripts de Python, servicios REST propios o integración en el repositorio `pubmed-appraiser` (`uv run pubmed-appraiser download-models`).
-- Latencia y throughput: no disponibles de forma explícita; por la naturaleza del modelo (TF-IDF + regresión logística sobre decenas de frases por abstract) el coste por abstract es del orden de milisegundos en CPU.
-- No aplican opciones como vLLM, llama.cpp, Ollama o TGI, al no ser un modelo neuronal de lenguaje.
+- VRAM estimada: no requiere GPU; es un `Pipeline` de scikit-learn de unos 5,6 MB que se ejecuta en CPU.
+- GPU recomendadas: no aplica.
+- Cabe en cualquier equipo consumer: ejecutable en CPU sobre portátil o servidor ligero, sin consumo de VRAM.
+- Opciones de despliegue: llamada directa con `joblib` y `huggingface_hub` (descarga del `.joblib`), empaquetado en un servicio Python propio, o integración en `pubmed-appraiser` (`pubmed_appraiser.ml.sentence_roles.label_sentences`). No hay soporte nativo de vLLM, llama.cpp, Ollama ni TGI, porque no son pesos de transformer.
+- Latencia y throughput estimados: no disponibles en los metadatos; por la naturaleza del modelo (TF-IDF + regresión logística + Viterbi sobre un abstract), el coste dominante es la vectorización de las oraciones.
 
 ## Comparativa con modelos similares
+No se dispone de datos de benchmarks ni de características de modelos comparables en la información proporcionada.
 
-No se dispone de información sobre modelos comparables en la documentación proporcionada. La tarea de clasificación de roles de frases en abstracts biomédicos se ha abordado con modelos neuronales (por ejemplo, variantes de BERT biomédico), pero no se han encontrado en la información disponible datos que permitan una comparación rigurosa de parámetros, contexto, rendimiento o licencia. Se indica, por tanto, "no disponible".
+| Modelo | Tipo | Parámetros | Contexto | Licencia | Disponibilidad |
+|---|---|---|---|---|---|
+| `victoria-lpt/pubmed-sentence-roles` | TF-IDF + regresión logística + Viterbi | no disponible (artefacto de 5,6 MB) | no disponible | MIT | Hugging Face, GitHub (`pubmed-appraiser`) |
+| `victoria-lpt/pubmed-study-type-classifier` (mencionado por el autor) | Clasificador de tipo de estudio, detalles no disponibles | no disponible | no disponible | no disponible en la información | enlace indicado en la model card |
+| Alternativas neuronales de clasificación de abstracts | no disponible | no disponible | no disponible | no disponible | no disponible |
 
 ## Limitaciones y advertencias
-
-- **Dominio restringido**: entrenado solo con abstracts estructurados de PubMed en inglés (2012-2025); el rendimiento puede degradarse en abstracts no estructurados, en otros idiomas o en textos de dominio no biomédico.
-- **Riesgo de alucinación**: al ser un clasificador, no genera texto, pero puede asignar roles incorrectos a frases ambiguas; la accuracy de 0,935 implica que aproximadamente 1 de cada 15 frases se etiqueta mal en la práctica.
-- **Sesgo de los datos de entrenamiento**: las etiquetas provienen de encabezados estructurados de PubMed, lo que puede introducir sesgos hacia convenciones de redacción de determinadas revistas o tipos de estudio.
-- **Dependencia de la segmentación de frases**: el modelo espera frases ya segmentadas; una segmentación deficiente afecta a la calidad de las etiquetas. La función `label_sentences` del repositorio resuelve esto en un solo paso.
-- **Riesgo de seguridad en la carga**: los archivos joblib son pickles y pueden ejecutar código arbitrario al cargarse; solo deben cargarse desde fuentes de confianza (el propio repositorio del autor).
-- **Compatibilidad de versiones**: guardado con scikit-learn 1.9.1; cargarlo con versiones distintas puede producir avisos o errores.
-- **Licencia MIT**: permite uso comercial y modificación, pero conviene revisar las condiciones de los datos de origen (PubMed) si se redistribuye el modelo o los datos derivados.
-- **Sin soporte de contexto largo ni conversación**: no es adecuado para tareas generativas, de diálogo o de razonamiento multi-paso.
+- Solo inglés: el entrenamiento usa abstracts en inglés (2012-2025) y no hay evidencia de transferencia a otros idiomas.
+- Sesgo por tipo de datos: los datos provienen de diez búsquedas por tipo de estudio de PubMed; abstracts de revistas o dominios fuera de ese muestreo pueden estar peor cubiertos.
+- Dependencia del segmentado de oraciones: la calidad de la salida depende de cómo se divida el abstract en oraciones; la model card recomienda usar `pubmed_appraiser.ml.sentence_roles.label_sentences`.
+- Asume abstracts con al menos tres secciones/roles durante el entrenamiento: abstracts muy cortos o con estructura atípica pueden degradar la precisión.
+- Decodificación ordenada: impone explícitamente que las etiquetas no retrocedan en el orden background → methods → results → conclusions; los abstracts que no siguen el orden canónico pueden etiquetarse de forma errónea.
+- No es un modelo generativo: no produce texto ni razonamiento; no tiene tool calling ni capacidades de agentes.
+- Licencia MIT: permite uso comercial con atribución y aviso de licencia; no es un modelo de pesos neuronales y no admite cuantización.
+- Los resultados de benchmarks están declarados por el autor y figuran como `verified: false`; conviene reproducirlos antes de usarlos como referencia en producción.
+- Riesgo de sobreajuste al dominio: sustituye números por `__num__`, por lo que no interpreta magnitudes ni unidades, solo el papel estructural de la oración.
 
 ## Enlaces
-
-- Modelo en Hugging Face: https://huggingface.co/victoria-lpt/pubmed-sentence-roles
-- Repositorio GitHub de pubmed-appraiser: https://github.com/victoria-lpt/pubmed-appraiser
-- Demo Space de la herramienta completa: https://huggingface.co/spaces/victoria-lpt/pubmed-appraiser
-- Clasificador de tipo de estudio relacionado: https://huggingface.co/victoria-lpt/pubmed-study-type-classifier
+- Hugging Face: https://huggingface.co/victoria-lpt/pubmed-sentence-roles
+- GitHub del proyecto: https://github.com/victoria-lpt/pubmed-appraiser
+- Demo Space: https://huggingface.co/spaces/victoria-lpt/pubmed-appraiser
+- Extensión de Chrome: https://chromewebstore.google.com/detail/pubmed-appraiser/pknfbbcojkoknmnpmkmapdonjdnkflcl
+- Clasificador de tipo de estudio (citado por el autor): https://huggingface.co/victoria-lpt/pubmed-study-type-classifier

@@ -2,92 +2,98 @@
 
 ## Resumen
 
-XLM-RoBERTa Large for Vietnamese Natural Language Inference & Fact Verification es un modelo de clasificación de texto especializado en inferencia de lenguaje natural (NLI) y verificación de hechos (fact-checking) en vietnamita. Lo desarrolla el usuario Nhatcam y se distribuye con licencia MIT. Se trata de un fine-tuning de `joeddav/xlm-roberta-large-xnli`, un modelo multilingüe de tipo XNLI, adaptado al dominio del vietnamita para la tarea de determinar la relación entre una afirmación (claim) y una evidencia.
+`Nhatcam/xlm-roberta-large-nli-vietnamese` es un modelo de clasificación de pares de secuencias especializado en inferencia de lenguaje natural (NLI) y verificación de hechos (fact-checking) en vietnamita. Lo publica el usuario Nhatcam en Hugging Face y se obtiene mediante ajuste fino (fine-tuning) del checkpoint `joeddav/xlm-roberta-large-xnli`, una variante multilingüe de XLM-RoBERTa Large ya adaptada a NLI. El modelo clasifica la relación entre una afirmación (claim) y un fragmento de evidencia en tres etiquetas: `SUPPORTS`, `NOT_ENOUGH_INFO` y `REFUTES`.
 
-El modelo resuelve un problema concreto: dada una afirmación y un fragmento de evidencia, clasifica la relación en tres categorías mutuamente excluyentes: SUPPORTS (la evidencia respalda la afirmación), NOT_ENOUGH_INFO (la evidencia no permite verificar) y REFUTES (la evidencia contradice la afirmación). Esta formulación de tres clases es la habitual en tareas de verificación de hechos y NLI.
+La arquitectura es un transformer encoder de 24 capas, dimensión oculta 1024 y 16 cabezas de atención, con aproximadamente 559,9 millones de parámetros. La ventana de contexto efectiva en inferencia se limita a 512 tokens y el truncado debe aplicarse solo al primer segmento (el contexto o evidencia), por lo que el diseño está pensado para pares evidencia-afirmación relativamente cortos más que para documentos largos.
 
-Con 559,9 millones de parámetros y arquitectura XLM-RoBERTa Large (24 capas, 1024 de dimensión oculta, 16 cabezas de atención), el modelo es relevante para pipelines de fact-checking en vietnamita, un idioma con relativamente pocos recursos especializados en esta tarea. El autor reporta un Macro F1 de aproximadamente 87,94% en dev y 86,49% en test, aplicando un vector de offsets de logits (`best_offsets.npy`) para la calibración de la decisión.
+Su relevancia práctica está en que cubre una tarea poco servida en vietnamita: la verificación automatizada de afirmaciones con evidencia textual. El autor reporta un Macro F1 de desarrollo de aproximadamente 87,94 % y de test de aproximadamente 86,49 % aplicando un vector de desplazamiento de logits (`best_offsets.npy`) que forma parte del repositorio. La licencia MIT facilita su integración en productos, aunque el autor advierte de que las métricas de test no están cerradas en una única cifra.
 
-## Especificaciones técnicas
+## Especificaciones tecnicas
 
-| Parámetro | Valor |
+| Parametro | Valor |
 |---|---|
-| Arquitectura | XLM-RoBERTa Large (transformer encoder, 24 capas, 1024 hidden size, 16 attention heads) |
-| Parámetros totales | 559.893.507 |
-| Parámetros activos | no aplica (no es MoE) |
-| Longitud de contexto | 512 tokens (max_length en el ejemplo de inferencia) |
-| Tipos de cuantización | no disponible |
+| Arquitectura | XLM-RoBERTa Large (transformer encoder), 24 capas, hidden size 1024, 16 cabezas de atencion |
+| Parametros totales | 559.893.507 |
+| Parametros activos | no disponible (no es MoE) |
+| Longitud de contexto | 512 tokens (truncation="only_first" sobre el primer segmento) |
+| Tipos de cuantizacion | no disponible (no se documentan cuantizaciones oficiales) |
 | Idiomas soportados | vietnamita (vi) |
 | Licencia | MIT |
 | Formato de pesos | safetensors |
 
 ## Arquitectura y entrenamiento
 
-El modelo parte de `joeddav/xlm-roberta-large-xnli`, un checkpoint XLM-RoBERTa Large ajustado previamente para XNLI multilingüe. Sobre esa base, el autor ha realizado un fine-tuning específico para la tarea de NLI/fact-checking en vietnamita con tres etiquetas: SUPPORTS (id 0), NOT_ENOUGH_INFO (id 1) y REFUTES (id 2). La arquitectura es un transformer encoder estándar de tipo RoBERTa con 24 capas, 1024 de dimensión oculta y 16 cabezas de atención, sobre el que se añade una cabeza de clasificación de secuencias (`AutoModelForSequenceClassification`).
+El modelo es un encoder transformer de la familia XLM-RoBERTa en su variante Large: 24 capas de atención, dimensión de representación de 1024 y 16 cabezas de atención por capa, con una cabeza de clasificación de tres clases. Se parte de `joeddav/xlm-roberta-large-xnli`, un checkpoint ya entrenado para NLI multilingüe, y se realiza un ajuste fino específico sobre datos de NLI y verificación de hechos en vietnamita cuyo volumen, composición y procedimiento exacto no están documentados en la información disponible.
 
-La innovación técnica destacable es el uso de un vector de offsets de logits (`best_offsets.npy`, con valores [0.6425, 0.0, 0.375]) que se suma a los logits crudos antes de aplicar `argmax`. Este ajuste de calibración permite corregir el sesgo de las probabilidades del modelo y mejora la métrica Macro F1, que es la reportada. No se especifican en la información disponible el número de tokens de entrenamiento, la composición del dataset, ni si hubo RLHF/DPO (no aplicable en un encoder de clasificación).
+Un detalle operativo relevante es que el modelo requiere aplicar un vector de desplazamiento de logits (`best_offsets.npy`, con valores `[0.6425, 0.0, 0.375]`) antes de tomar el `argmax` para reproducir las métricas reportadas. El orden de entrada debe ser evidencia primero y afirmación después, con truncado aplicado únicamente al primer segmento y longitud máxima de 512 tokens. No se documenta en la información disponible el uso de RLHF, DPO ni técnicas de decodificación especulativa.
 
 ## Capacidades
 
-- Clasificación de relaciones NLI en vietnamita: dado un par (claim, evidence), devuelve una de tres etiquetas (SUPPORTS, NOT_ENOUGH_INFO, REFUTES).
-- Verificación de hechos (fact-checking) en vietnamita: evalúa si una evidencia respalda, contradice o no permite verificar una afirmación.
-- Clasificación de texto con `pipeline_tag: text-classification` y `AutoModelForSequenceClassification`.
-- Procesamiento de pares de secuencias con truncación a 512 tokens.
-- Calibración de decisiones mediante offsets de logits precalculados.
-- No soporta tool calling, function calling, agentes, visión, audio ni modo thinking (es un encoder de clasificación, no un modelo generativo).
-- Capacidad monolingüe: entrenado y etiquetado para vietnamita; no se declara soporte para otros idiomas.
+- Clasificación de pares (evidencia, afirmación) en tres etiquetas: `SUPPORTS`, `NOT_ENOUGH_INFO` y `REFUTES`.
+- Verificación de hechos en vietnamita: determinar si un fragmento de evidencia respalda, refuta o no permite verificar una afirmación.
+- Inferencia de lenguaje natural (NLI) en vietnamita, útil para detección de contradicciones entre textos.
+- Procesamiento de secuencias de hasta 512 tokens por par.
+- Etiquetado de abstención explícita mediante la clase `NOT_ENOUGH_INFO`, que permite distinguir "refutado" de "sin evidencia suficiente".
+- Ajuste del umbral de decisión mediante el vector de offsets incluido en el repositorio.
+- No dispone de generación de texto libre, tool calling, capacidades multimodales ni modo de razonamiento extendido, al ser un modelo de clasificación.
 
 ## Casos de uso
 
-- Verificación de afirmaciones en medios y redes sociales: dado un titular o publicación en vietnamita y un fragmento de una fuente fiable, el modelo clasifica si la evidencia respalda, refuta o es insuficiente, integrándose en un pipeline de fact-checking asistido.
-- Moderación de contenido informativo: clasificar pares claim-evidencia extraídos de artículos para priorizar revisiones humanas cuando el modelo devuelve NOT_ENOUGH_INFO o REFUTES.
-- Asistencia a redacciones periodísticas: comprobar automáticamente si una afirmación de un borrador está respaldada por el corpus de fuentes internas antes de publicar.
-- Construcción de datasets de NLI en vietnamita: usar el modelo como etiquetador débil o para pre-anotar pares claim-evidencia y acelerar la creación de corpus supervisados.
-- Sistemas de preguntas y respuestas con verificación: en un pipeline RAG, usar el modelo para validar que el pasaje recuperado respalda la respuesta generada antes de mostrarla al usuario.
-- Investigación académica en PLN vietnamita: servir como baseline reproducible (licencia MIT, pesos safetensors) para experimentos de NLI y fact-checking en vietnamita.
-- Filtrado de desinformación en plataformas: clasificar a escala pares de afirmaciones y evidencias para señalar candidatos a revisión, con la salvedad de que requiere supervisión humana por el riesgo de falsos positivos y negativos.
+- Moderación de contenidos en plataformas vietnamitas: comparar publicaciones o comentarios de usuarios con artículos de referencia y clasificar automáticamente si se contradicen, para priorizar revisiones humanas.
+- Asistencia a redacciones en verificación de declaraciones: dado un extracto de una fuente oficial y una afirmación de un político, obtener una señal previa `SUPPORTS`/`REFUTES`/`NOT_ENOUGH_INFO` antes de la comprobación manual.
+- Búsqueda y filtrado de contenido contradictorio en corpus: procesar pares de párrafos de noticias y marcar contradicciones, aprovechando la clase `REFUTES` para construir listas de revisión.
+- Calidad de bases de conocimiento: validar afirmaciones extraídas de documentos frente a pasajes de soporte y descartar las que no tengan evidencia suficiente.
+- Detección de reclamaciones sin respaldo en atención al cliente: comparar afirmaciones de agentes o usuarios contra la documentación oficial en vietnamita y marcar las no verificables.
+- Análisis de discurso parlamentario o informativo: cruzar declaraciones con transcripciones o comunicados y cuantificar proporciones de afirmaciones refutadas o sin evidencia.
+- Construcción de un clasificador de abstención en pipelines de QA: usar `NOT_ENOUGH_INFO` como señal de baja confianza para derivar consultas a revisión humana, dado que el modelo distingue explícitamente la falta de evidencia.
 
 ## Benchmarks y rendimiento
 
-| Métrica | Resultado reportado |
-|---|---|
-| Dev Macro F1 | ~87,94% (con logit offsets) |
-| Test Macro F1 | ~86,49% (con logit offsets) |
+| Conjunto | Metrica | Valor |
+|---|---|---|
+| Dev | Macro F1 (con logit offsets) | ~87,94 % |
+| Test | Macro F1 (con logit offsets) | ~86,49 % |
+| Test | Macro F1 (segun `final_benchmark_metrics.json`) | 87,25 % (el autor indica que debe re-evaluarse sobre `best_model/` y `test.jsonl` para fijar una única cifra) |
 
-No se han publicado en la información disponible resultados de benchmarks estándar (MMLU, HumanEval, GSM8K, etc.), ni comparativas numéricas con otros modelos en la model card.
+El autor no publica resultados de benchmarks generales como MMLU, HumanEval o GSM8K, que no son aplicables a un modelo de clasificación de pares. Tampoco se han publicado resultados de benchmarks comparativos en la información disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia en fp32: aproximadamente 2,2 GB solo para pesos (559,9 M parámetros × 4 bytes), más overhead de activaciones y tokenizador; en la práctica, entre 3 y 4 GB para batches pequeños.
-- VRAM estimada en fp16/bf16: aproximadamente 1,1 GB para pesos, más overhead; cabe holgadamente en GPUs consumer.
-- Cabe en GPU consumer: sí, en tarjetas con 6-8 GB o más (RTX 3060, RTX 4060, RTX 4090, etc.); también puede ejecutarse en CPU para inferencia por lotes pequeños.
-- GPU recomendadas para producción: T4, L4, A10G, A100 o H100 para throughput alto; para desarrollo, cualquier GPU consumer reciente es suficiente.
-- Opciones de despliegue: Hugging Face `transformers` (PyTorch), `text-classification` pipeline, TorchServe/Triton, ONNX Runtime; no se documenta soporte explícito de vLLM, llama.cpp ni Ollama (son orientados a modelos generativos).
-- Latencia y throughput: no disponibles en la información proporcionada.
+- VRAM estimada para inferencia en fp32: aproximadamente 2,2 GB de pesos, con un pico de unos 3-4 GB incluyendo activaciones para secuencias de 512 tokens y batch pequeño.
+- VRAM estimada en fp16/bf16: aproximadamente 1,1-1,2 GB de pesos, con pico de unos 2-3 GB.
+- GPU recomendadas para producción: A100, H100, L40S o L4 para servir con batching; A10G o RTX 4090 para cargas medias.
+- Cabe en GPU de consumo: sí, en RTX 3090, RTX 4090, RTX 4070 con 12 GB o superiores en fp16; también en GPUs de 8 GB con batch pequeño y secuencias acotadas.
+- Tambien puede ejecutarse en CPU para cargas de baja latencia o por lotes, con latencias por petición mayores; no se proporcionan cifras de latencia ni throughput.
+- Opciones de despliegue: `transformers` con `AutoModelForSequenceClassification`, y serialización vía TGI, vLLM (oportunista para clasificación), Infinity o TorchServe. No hay GGUF publicado, por lo que llama.cpp y Ollama requerirían conversión propia y no están soportados de forma oficial.
+- Latencia y throughput estimados: no disponible en la información proporcionada.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parámetros | Contexto | Tarea | Licencia | Disponibilidad |
+| Modelo | Parametros | Contexto | Tarea | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| Nhatcam/xlm-roberta-large-nli-vietnamese | 559,9 M | 512 tokens | NLI/fact-checking en vietnamita (3 clases) | MIT | Hugging Face |
-| joeddav/xlm-roberta-large-xnli | ~559 M | 512 tokens | XNLI multilingüe (3 clases) | MIT | Hugging Face |
-| xlm-roberta-large | ~559 M | 512 tokens | Modelo base multilingüe (encoder) | MIT | Hugging Face |
+| `Nhatcam/xlm-roberta-large-nli-vietnamese` | 559,9 M | 512 tokens | NLI y fact-checking en vi (3 clases) | MIT | Hugging Face, 58 descargas, 1 like |
+| `joeddav/xlm-roberta-large-xnli` | ~559 M (misma arquitectura) | 512 tokens | NLI multilingüe, 15 idiomas, clasificacion zero-shot | MIT | Hugging Face |
+| `MoritzLaurer/mDeBERTa-v3-base-mnli-xnli` | ~278 M | 512 tokens | NLI multilingüe zero-shot | MIT | Hugging Face |
+| `cambridgeltl/vilt`-basados o modelos por idioma para vi | no disponible | no disponible | NLI en vietnamita | no disponible | no disponible |
 
-El modelo se distingue de `joeddav/xlm-roberta-large-xnli` por el fine-tuning específico en vietnamita y la calibración de logits; frente a `xlm-roberta-large` base, añade la cabeza de clasificación NLI y el ajuste de la tarea. No se dispone de comparativas numéricas con otros modelos NLI en vietnamita en la información proporcionada.
+Comparado con `joeddav/xlm-roberta-large-xnli`, este modelo reutiliza la misma base pero opera con datos de vietnamita y añade un corpus y etiquetas específicos de fact-checking, además de un ajuste de offsets. Frente a `MoritzLaurer/mDeBERTa-v3-base-mnli-xnli`, este modelo duplica aproximadamente los parámetros a cambio de un ajuste específico en vietnamita, a costa de perder cobertura multilingüe. No se dispone de resultados de benchmark de modelos alternativos en la información proporcionada para hacer una comparación cuantitativa.
 
 ## Limitaciones y advertencias
 
-- Sesgos conocidos: no se documentan sesgos específicos en la model card; al derivar de XLM-RoBERTa, puede heredar sesgos presentes en los datos de preentrenamiento multilingües.
-- Riesgo de alucinación: al ser un clasificador, no genera texto, pero puede producir clasificaciones erróneas (falsos SUPPORTS o REFUTES) cuando la evidencia es ambigua o el dominio es distinto del de entrenamiento.
-- Limitación de contexto: truncación a 512 tokens; evidencias más largas deben dividirse o resumirse, lo que puede perder información relevante.
-- Limitación de idioma: monolingüe en vietnamita; no se garantiza su rendimiento en otros idiomas pese al origen multilingüe del checkpoint base.
-- Dependencia de la calibración: el rendimiento reportado (Macro F1) se obtiene aplicando `best_offsets.npy`; usar los logits crudos sin offsets puede degradar la métrica.
-- Licencia MIT: permite uso comercial, pero el autor no ofrece garantías ni soporte; conviene validar el modelo en el dominio concreto antes de producción.
-- Desequilibrio de clases: la clase NOT_ENOUGH_INFO tiene offset 0,0, lo que sugiere posible desbalance; revisar métricas por clase antes de desplegar.
-- No apto para generación de texto, tool calling ni agentes: es un encoder de clasificación.
+- El modelo está entrenado y etiquetado exclusivamente para vietnamita; su comportamiento en otros idiomas, incluido el castellano, no está documentado y previsiblemente será deficiente.
+- La ventana de contexto está limitada a 512 tokens y el truncado se aplica únicamente al primer segmento; evidencias largas pueden perder la parte relevante y provocar clasificaciones erroneas hacia `NOT_ENOUGH_INFO` o `REFUTES`.
+- El orden de entrada (evidencia primero, afirmación después) y el uso de `truncation="only_first"` son parte del protocolo de entrenamiento; invertirlos degrada el rendimiento.
+- El autor advierte de que las métricas de test no están unificadas (86,49 % frente a 87,25 % según el archivo `final_benchmark_metrics.json`) y recomienda re-evaluar sobre `best_model/` y `test.jsonl` antes de tomar una cifra de referencia.
+- Las métricas reportadas dependen de aplicar el vector de offsets `[0.6425, 0.0, 0.375]`; sin él, los resultados pueden diferir.
+- Riesgo de alucinación no aplica en sentido estricto al no generar texto, pero existe riesgo de falsos positivos en `SUPPORTS` y `REFUTES` cuando la evidencia es ambigua; no se han documentado estudios de calibración por clase.
+- La ficha no documenta datos de sesgo; al ser un modelo ajustado en vietnamita, puede heredar sesgos de los corpus de origen y de la base XLM-R.
+- Licencia MIT: permite uso comercial y modificaciones con atribución, pero conviene revisar las restricciones de la licencia del checkpoint base `joeddav/xlm-roberta-large-xnli`, que también es MIT.
+- La popularidad es baja (58 descargas, 1 like en el momento de la consulta), por lo que no hay evidencia de uso extensiva en producción.
+- No hay cuantizaciones publicadas; cualquier despliegue cuantizado requeriría conversión y validación propia.
 
 ## Enlaces
 
-- Hugging Face: https://huggingface.co/Nhatcam/xlm-roberta-large-nli-vietnamese
+- Repositorio en Hugging Face: https://huggingface.co/Nhatcam/xlm-roberta-large-nli-vietnamese
 - Checkpoint base: https://huggingface.co/joeddav/xlm-roberta-large-xnli
-- Modelo base XLM-RoBERTa Large: https://huggingface.co/xlm-roberta-large
+- Modelo NLI multilingüe alternativo: https://huggingface.co/MoritzLaurer/mDeBERTa-v3-base-mnli-xnli
+- Documentación de `AutoModelForSequenceClassification`: https://huggingface.co/docs/transformers/model_doc/auto

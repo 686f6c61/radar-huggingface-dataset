@@ -2,49 +2,53 @@
 
 ## Resumen
 
-Neurobrix/mochi-1-preview-nbx es una conversión y reempaquetado del modelo de generación de vídeo a partir de texto Mochi 1 Preview, originalmente desarrollado por Genmo. El repositorio, publicado por Neurobrix, adapta los pesos del modelo base para su ejecución en inferencia local mediante la librería propietaria `neurobrix`, con núcleos optimizados en Triton. Se trata, por tanto, de un fine-tune/derivado del modelo original, no de un modelo entrenado desde cero.
+Mochi-1-preview-nbx es una conversión del modelo text-to-video Mochi 1 Preview de Genmo al formato y runtime de Neurobrix (etiqueta `nbx`), una librería de inferencia local construida sobre kernels Triton. Neurobrix actúa como autor de este repositorio, mientras que el modelo base es `genmo/mochi-1-preview`, un generador de vídeo de tipo DiT (diffusion transformer) presentado por Genmo como modelo abierto de alta fidelidad de movimiento.
 
-Mochi 1 Preview es un modelo de difusión para text-to-video que genera clips de alta fidelidad visual y movimiento coherente a partir de una descripción textual. La versión `nbx` mantiene la arquitectura del original pero cambia el formato de empaquetado y el runtime de ejecución, orientándose a despliegues en hardware local en lugar de infraestructura en la nube.
+El objetivo de esta variante es permitir la ejecución local del pipeline text-to-video en GPUs de consumo mediante kernels Triton optimizados, eliminando la dependencia de stacks propietarios. El repositorio ocupa 204,1 GB, coherente con un modelo de difusión de gran tamaño en precisión completa/bf16, y se distribuye bajo licencia Apache 2.0 con acceso restringido (gated) en Hugging Face.
 
-Su relevancia radica en que ofrece una vía para ejecutar un modelo de vídeo de gran tamaño (el repositorio ocupa 143,1 GB) fuera de servicios gestionados, aunque con acceso restringido (gated) y dependencia de una librería específica. La información pública disponible sobre esta conversión concreta es limitada: no se detallan parámetros, contexto ni benchmarks propios.
+Es relevante ahora porque consolida el ecosistema de inferencia local de vídeo generativo: la combinación de un modelo abierto respaldado por Genmo con una capa de runtime alternativa (Neurobrix/Triton) ofrece una vía para experimentar con generación de vídeo en hardware propio sin depender de servicios en la nube. Los datos de arquitectura interna, número de parámetros y licencia específica del modelo base no se detallan en la información proporcionada.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Difusion (text-to-video), derivada de genmo/mochi-1-preview; detalles internos no disponibles |
+| Arquitectura | No disponible en la información proporcionada (modelo base: genmo/mochi-1-preview, difusión text-to-video) |
 | Parametros totales | No disponible |
 | Parametros activos | No disponible (no se indica que sea MoE) |
-| Longitud de contexto | No disponible (modelo de difusion, no de lenguaje) |
+| Longitud de contexto | No disponible (modelo de difusión; no aplica ventana de contexto textual) |
 | Tipos de cuantizacion | No disponible |
-| Idiomas soportados | No disponible (prompts en texto; el repositorio no declara idiomas) |
-| Licencia | Apache 2.0 |
-| Formato de pesos | Formato propio de la libreria `neurobrix` (no se especifica safetensors/GGUF); tamano del repo 143,1 GB |
+| Idiomas soportados | No disponible |
+| Licencia | Apache 2.0 (repositorio Neurobrix); licencia del modelo base no disponible en la información proporcionada |
+| Formato de pesos | Formato nbx de Neurobrix (runtime Triton); tamaño del repo 204,1 GB |
+| Pipeline | text-to-video |
+| Libreria | neurobrix |
+| Acceso | Restringido (gated) en Hugging Face |
+| Descargas / likes | 732 descargas, 0 likes |
+| Creado / actualizado | 2026-11-13 / 2026-12-24 |
 
 ## Arquitectura y entrenamiento
 
-El modelo base, genmo/mochi-1-preview, es un modelo de difusion generativa para texto-a-video. La ficha del repositorio no documenta el número de parámetros, la composición del dataset de entrenamiento, el número de tokens o frames vistos, ni si se aplicaron etapas de ajuste como RLHF o DPO. Tampoco se describe la innovación técnica concreta del pipeline de difusión en esta conversión.
+No se han publicado detalles de arquitectura en la información proporcionada más allá de que el modelo base es `genmo/mochi-1-preview` y de que esta variante emplea kernels Triton a través del runtime Neurobrix para inferencia local. Mochi 1 Preview de Genmo es un modelo de difusión para generación de vídeo a partir de texto; los parámetros concretos (número de bloques, dimensiones de atención, resolución nativa, duración de clips) no están disponibles en los datos suministrados.
 
-La aportación específica de Neurobrix/mochi-1-preview-nbx es de ingeniería de despliegue: reempaqueta los pesos del modelo base y los integra con la librería `neurobrix`, que según las etiquetas emplea Triton para kernels de inferencia local. No hay evidencia en la información proporcionada de que se haya realizado un reentrenamiento o fine-tune adicional más allá del reempaquetado; la etiqueta `base_model:finetune` sugiere una adaptación, pero no se detalla su alcance.
+Tampoco se dispone de información sobre el conjunto de entrenamiento (número de tokens o pares texto-vídeo, composición del dataset) ni sobre técnicas de alineación como RLHF o DPO. La innovación destacable de esta publicación es de infraestructura: la reimplementación del pipeline de inferencia sobre Triton orientada a ejecución local, no cambios en el entrenamiento del modelo base.
 
 ## Capacidades
 
-- Generación de vídeo a partir de texto (pipeline `text-to-video`).
-- Producción de clips con coherencia temporal y de movimiento, heredada del modelo base Mochi 1 Preview.
-- Ejecución en inferencia local mediante la librería `neurobrix` y kernels Triton.
-- No se documentan capacidades de tool calling, function calling, agentes, razonamiento multi-paso ni modo de pensamiento (etiquetas think), al no ser un modelo de lenguaje conversacional.
-- Capacidades multilingües: no disponibles; no se declara soporte de idiomas.
-- No se documentan capacidades de visión, audio ni otras modalidades distintas de texto-a-vídeo.
+- Generación de vídeo a partir de texto (pipeline text-to-video).
+- Ejecución local mediante el runtime Neurobrix con kernels Triton, sin depender de APIs en la nube.
+- Integración con el ecosistema Hugging Face a través de la librería `neurobrix`.
+- Soporte multilingüe: no disponible en la información proporcionada.
+- Tool calling, function calling y uso como agente: no disponible (modelo de difusión, no orientado a texto conversacional).
+- Capacidades de visión, audio o modo de razonamiento explícito: no disponible.
 
 ## Casos de uso
 
-- Generación de clips publicitarios cortos: el modelo produce vídeo a partir de descripciones textuales, adecuado para prototipado rápido de piezas de marketing antes de una producción final.
-- Creación de material para redes sociales: permite generar secuencias breves de vídeo de forma local, evitando el envío de prompts a servicios en la nube cuando hay requisitos de privacidad.
-- Previsualización de storyboards: los equipos de cine o animación pueden convertir descripciones de escenas en clips de referencia para validar encuadres y movimiento.
-- Prototipado en investigación de vídeo generativo: al ejecutarse localmente con Triton, sirve como banco de pruebas para estudiar latencia y calidad en hardware propio.
-- Generación de fondos y b-roll para vídeo corporativo: clips de apoyo sin necesidad de rodaje, integrables en flujos de edición.
-- Evaluación de infraestructura de inferencia local: el reempaquetado `nbx` permite medir rendimiento de modelos de difusión de vídeo en GPUs propias frente a alternativas gestionadas.
-- Experimentación con prompts y control de estilo en entornos aislados: útil cuando la organización no puede usar APIs externas por políticas de datos.
+- Prototipado de vídeo generativo en local: investigadores pueden generar clips a partir de prompts de texto en su propio hardware usando el runtime Neurobrix, sin costes de API ni envío de datos a terceros.
+- Evaluación comparativa de runtimes de inferencia: al ser una conversión con kernels Triton, sirve para medir rendimiento y consumo de VRAM frente a otras implementaciones del mismo modelo base (por ejemplo, el repo original de Genmo).
+- Creación de material de previsualización para producción audiovisual: generación de clips cortos de prueba para guiones, storyboards o animáticas antes de rodar.
+- Investigación en difusión de vídeo: base para fine-tuning o experimentos de destilación sobre un checkpoint abierto con licencia Apache 2.0 en este repositorio.
+- Integración en pipelines de contenido automatizado: generación de vídeos de apoyo para redes sociales o demos de producto en flujos batch sobre GPUs propias.
+- Educación y divulgación técnica: demostraciones de modelos de difusión text-to-video en entornos con GPU local, con acceso controlado mediante el sistema gated de Hugging Face.
 
 ## Benchmarks y rendimiento
 
@@ -52,34 +56,34 @@ No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible en la información proporcionada; el tamaño del repositorio (143,1 GB) indica que los pesos completos requieren almacenamiento muy superior al de una GPU de consumo típica.
-- GPU recomendadas: no disponible; no se especifican modelos concretos (A100, H100, RTX 4090 u otros).
-- Viabilidad en GPU de consumo: no confirmada; por el tamaño del repositorio, es improbable que quepa en GPUs de consumo sin cuantización o descarga selectiva, pero no hay datos que lo confirmen.
-- Opciones de despliegue: librería `neurobrix` con kernels Triton (según etiquetas). No se mencionan vLLM, llama.cpp, Ollama ni TGI, que además no son runtimes habituales para modelos de difusión de vídeo.
+- VRAM estimada: no disponible en la información proporcionada; el repositorio ocupa 204,1 GB, lo que sugiere pesos en bf16/fp16 de gran tamaño, pero no se detalla la huella en inferencia ni opciones de cuantización.
+- GPU recomendadas: no disponibles; el modelo base Mochi 1 Preview está orientado a GPUs de centro de datos, pero no hay datos específicos de esta conversión.
+- Cabeza en GPU de consumo: no confirmado en la información proporcionada; la existencia de kernels Triton y la etiqueta `local-inference` sugieren que el proyecto persigue ese objetivo, pero no se aportan cifras de VRAM.
+- Opciones de despliegue: librería `neurobrix` (runtime propio sobre Triton). No se mencionan vLLM, llama.cpp, Ollama ni TGI (no aplicables o no disponibles para este pipeline).
 - Latencia y throughput: no disponibles.
+- Nota: el acceso es gated, por lo que es necesario aceptar las condiciones del repositorio en Hugging Face antes de descargar los 204,1 GB.
 
 ## Comparativa con modelos similares
 
-| Modelo | Tipo | Parametros | Contexto | Licencia | Disponibilidad |
+| Modelo | Tipo | Contexto/entrada | Licencia | Disponibilidad | Notas |
 |---|---|---|---|---|---|
-| Neurobrix/mochi-1-preview-nbx | Text-to-video (difusion) | No disponible | No aplica | Apache 2.0 | Gated en Hugging Face |
-| genmo/mochi-1-preview | Text-to-video (difusion) | No disponible | No aplica | No disponible en esta ficha | Modelo base original |
-| Otras alternativas text-to-video | Text-to-video | No disponible | No aplica | No disponible | No disponible |
-
-No se dispone de datos suficientes para comparar parámetros, contexto o rendimiento con alternativas concretas como otros modelos de vídeo generativo; la comparación se limita al modelo base del que deriva.
+| Neurobrix/mochi-1-preview-nbx | Text-to-video (conversión de Mochi 1 Preview) | Prompt de texto; longitud no disponible | Apache 2.0 (repo); base no disponible | Gated en HF; runtime neurobrix/Triton | 204,1 GB; 732 descargas |
+| genmo/mochi-1-preview | Text-to-video (original) | Prompt de texto; parámetros no disponibles | No disponible en la información proporcionada | HF (modelo base referenciado) | Modelo original de Genmo; detalles técnicos no incluidos en la información |
+| Otras alternativas text-to-video | No disponible | No disponible | No disponible | No disponible | No hay datos en la información proporcionada para comparar con otros modelos |
 
 ## Limitaciones y advertencias
 
-- Acceso restringido (gated): requiere aceptar condiciones en Hugging Face antes de descargar los pesos, lo que condiciona su uso en producción y en automatizaciones.
-- Dependencia de la librería `neurobrix`: el formato de pesos es propio y no se garantiza compatibilidad con runtimes estándar de difusión (Diffusers, ComfyUI, etc.), lo que puede dificultar la integración.
-- Tamaño del repositorio de 143,1 GB: implica requisitos de almacenamiento y ancho de banda considerables, y probablemente VRAM elevada o estrategias de offloading no documentadas.
-- Riesgo de alucinación visual y artefactos: como todo modelo de difusión de vídeo, puede generar incoherencias temporales, anatomías incorrectas o movimientos irreales; no hay métricas publicadas para esta versión.
-- Sesgos: no documentados en la información disponible; los modelos de difusión heredan sesgos de sus datasets de entrenamiento, pero no se detallan aquí.
-- Idiomas: no se declara soporte multilingüe; el comportamiento con prompts en castellano no está verificado.
-- Licencia Apache 2.0: permite uso comercial, pero debe verificarse que las condiciones del acceso gated y las del modelo base no impongan restricciones adicionales.
-- Sin benchmarks ni documentación técnica detallada: la evaluación en producción requiere pruebas propias de calidad, latencia y estabilidad.
+- Sesgos: no disponibles en la información proporcionada; los modelos text-to-video heredan sesgos de sus datasets de entrenamiento, pero no hay datos específicos.
+- Riesgo de alucinación visual: inherente a los modelos de difusión; no se aportan métricas de fidelidad al prompt.
+- Idiomas: la lista de idiomas está marcada como no disponible, por lo que no hay garantía documentada de soporte multilingüe en los prompts.
+- Licencia: el repositorio se declara Apache 2.0, pero la licencia del modelo base (`genmo/mochi-1-preview`) no está confirmada en la información suministrada; conviene verificar las condiciones antes de uso comercial.
+- Acceso gated: requiere aceptar condiciones en Hugging Face; no es descargable de forma anónima.
+- Runtime propietario/alternativo: depende de la librería `neurobrix` y kernels Triton; la compatibilidad con versiones específicas de GPU y CUDA no está documentada.
+- Tamaño del repositorio (204,1 GB): requiere almacenamiento considerable y ancho de banda elevado para la descarga.
+- Sin datos de benchmarks ni de cuantización: la planificación de despliegue en producción queda sujeta a medición empírica propia.
 
 ## Enlaces
 
-- Hugging Face: https://huggingface.co/Neurobrix/mochi-1-preview-nbx
-- Modelo base: https://huggingface.co/genmo/mochi-1-preview
+- Repositorio en Hugging Face: https://huggingface.co/Neurobrix/mochi-1-preview-nbx
+- Modelo base referenciado: https://huggingface.co/genmo/mochi-1-preview
+- No se han encontrado otros enlaces (papers, blogs, repos, demos) en la información proporcionada.

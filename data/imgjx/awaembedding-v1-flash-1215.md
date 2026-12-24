@@ -1,83 +1,109 @@
 # imgjx/awaembedding-v1-flash-1215
 
 ## Resumen
-`imgjx/awaembedding-v1-flash-1215` es un repositorio de modelo publicado en Hugging Face por el usuario `imgjx` bajo licencia MIT. El identificador sugiere un modelo de embeddings (familia "embedding", variante "flash") con fecha o version "1215", pero la model card disponible no contiene ninguna descripcion tecnica, por lo que no es posible confirmar su naturaleza exacta, su arquitectura ni el problema concreto que resuelve.
 
-La informacion publica se limita a metadatos del repositorio: licencia MIT, etiqueta de region `us`, cero descargas y cero likes en el momento de la consulta, y fechas de creacion y actualizacion identicas (diciembre de 2026). No se declara pipeline, idiomas soportados, tamano de parametros ni longitud de contexto.
+awaembedding-v1-flash-1215 es un modelo de embeddings de frases para texto en chino (simplificado y tradicional) desarrollado por el usuario imgjx. Se trata de un encoder transformer bidireccional de tan solo ~12M de parámetros que mapea cada oración a un vector unitario de 256 dimensiones, diseñado para ejecutarse en CPU y en hardware modesto como portátiles o dispositivos edge sin GPU.
 
-Su relevancia actual es, por tanto, limitada y dificil de evaluar: se trata de un artefacto sin documentacion ni adopcion observable, lo que impide recomendarlo para uso en produccion o para investigacion comparativa sin una inspeccion directa de los pesos y la configuracion del repositorio.
+El modelo se entrena desde inicialización aleatoria, sin destilación de un profesor de mayor tamaño, y emplea pooling de media enmascarada seguido de whitening y normalización L2 para producir vectores con buen aprovechamiento dimensional. Su objetivo principal es la similitud semántica en chino: búsqueda semántica, deduplicación, clustering y recuperación (retrieval).
+
+Es relevante ahora porque el autor publica una evaluación completa con protocolo Spearman sobre conjuntos de test oficiales (LCQMC, STS-B, ATEC, BQ Corpus, AFQMC, PAWS-X), reportando mejoras sustanciales frente a su release anterior en identificación de paráfrasis y pares difíciles, además de soporte formal de chino tradicional con recuperación entre escrituras (top1 0,960). No obstante, el repositorio tiene un tamaño de 0,0 GB y 0 descargas en el momento de la consulta.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | no disponible |
-| Parametros totales | no disponible |
-| Parametros activos | no disponible |
-| Longitud de contexto | no disponible |
-| Tipos de cuantizacion | no disponible |
-| Idiomas soportados | no disponible |
+| Arquitectura | Transformer encoder bidireccional (Pre-LN) |
+| Parametros totales | ~12M |
+| Parametros activos | No aplica (no es MoE) |
+| Longitud de contexto | 384 tokens (secuencia máxima) |
+| Tipos de cuantizacion | No disponible |
+| Idiomas soportados | Chino (simplificado y tradicional) |
 | Licencia | MIT |
-| Formato de pesos | no disponible |
+| Formato de pesos | No disponible (librería PyTorch) |
+
+Datos arquitectónicos adicionales proporcionados por el autor: 8 capas, tamaño oculto 256, 8 cabezas de atención, tamaño FFN 1664, vocabulario BPE de 11.992 tokens (10.345 aprendidos + 1.647 añadidos). Pooling de media enmascarada. Salida de 256 dimensiones, con whitening y normalización L2.
 
 ## Arquitectura y entrenamiento
-No se ha publicado informacion sobre la arquitectura en la model card ni en los metadatos del repositorio. El nombre del modelo sugiere una arquitectura orientada a generacion de embeddings, pero no hay confirmacion de si se trata de un transformer encoder, un modelo derivado de un decoder o una variante destilada ("flash").
 
-Tampoco hay datos sobre el corpus de entrenamiento, el numero de tokens procesados, la composicion del dataset ni si se aplicaron tecnicas de ajuste como RLHF, DPO o destilacion. Cualquier afirmacion sobre innovaciones tecnicas (atencion lineal, decodificacion especulativa, cuantizacion nativa) seria especulativa y no se incluye.
+El modelo es un transformer encoder bidireccional con normalización Pre-LN de 8 capas y 256 dimensiones ocultas, con 8 cabezas de atención y una FFN de 1664 unidades. El vocabulario es BPE con 11.992 tokens, de los cuales 1.647 se añadieron específicamente para cubrir caracteres tradicionales comunes y variantes a nivel de frase.
+
+El entrenamiento parte de inicialización aleatoria, sin destilación de un modelo profesor grande. El autor indica que la representación final combina pooling de media enmascarada, whitening y normalización L2, lo que produce vectores unitarios con buena utilización dimensional y una separación más limpia entre pares relacionados y no relacionados. El release incorpora entrenamiento con margen explícito: el coseno medio de pares no relacionados baja a −0,008 (p95 = 0,182), de modo que un umbral en torno a 0,5–0,7 separa texto relacionado de no relacionado. No se especifican el número de tokens de entrenamiento, la composición del dataset ni si se empleó RLHF o DPO.
 
 ## Capacidades
-- Generacion de embeddings: inferida del nombre del repositorio, no confirmada por documentacion.
-- Generacion de texto: no disponible.
-- Razonamiento y matematicas: no disponible.
-- Generacion de codigo: no disponible.
-- Soporte de tool calling o function calling: no disponible.
-- Soporte de agentes y razonamiento multi-paso: no disponible.
-- Capacidades multilingues: no disponible.
-- Capacidades especiales (modo thinking, vision, audio): no disponible.
+
+- Generación de embeddings de frases y pares de oraciones en chino simplificado y tradicional (salida de 256 dimensiones).
+- Similitud semántica y coincidencia de oraciones en chino: identificación de paráfrasis, recuperación de texto corto y emparejamiento de pares difíciles.
+- Recuperación cross-script entre simplificado y tradicional (top1 de 0,960 en conjuntos de evaluación reservados según el autor).
+- Separación limpia entre pares relacionados y no relacionados mediante margen de similitud coseno.
+- Ejecución en CPU y en dispositivos sin GPU gracias a su tamaño reducido.
+- No soporta tool calling, function calling, agentes ni razonamiento multi-paso (es un modelo de embeddings, no generativo).
+- No dispone de capacidades de visión, audio ni modo de razonamiento.
 
 ## Casos de uso
-Dado que no hay documentacion tecnica, los casos de uso solo pueden plantearse de forma hipotetica a partir del nombre del modelo. Se indican como escenarios a validar, no como usos confirmados:
 
-- Busqueda semantica en bases documentales: si el modelo produce embeddings de calidad, podria indexarse una coleccion de documentos y recuperar fragmentos por similitud coseno. Requiere validar dimension del vector y normalizacion.
-- Clasificacion de texto por similitud: calcular embeddings de etiquetas y de entradas para asignar categorias sin entrenamiento adicional. Solo viable si el modelo esta realmente entrenado para embeddings.
-- Deduplicacion de contenidos: comparar embeddings de articulos o registros para detectar duplicados cercanos en pipelines de datos.
-- Sistemas de recomendacion basados en contenido: representar items y usuarios en un espacio vectorial comun para recuperar candidatos por vecino mas proximo.
-- RAG (retrieval-augmented generation): usar el modelo como recuperador en una arquitectura RAG junto a un LLM generador. Requiere confirmar que la longitud de contexto cubre los fragmentos habituales (512-1024 tokens).
-- Filtrado de spam o moderacion: clasificar mensajes por proximidad a prototipos de contenido indeseado. Necesita evaluacion previa de sesgos y falsos positivos.
-
-En todos los casos, la ausencia de model card obliga a inspeccionar `config.json`, `tokenizer.json` y los pesos antes de considerar cualquier despliegue.
+- Búsqueda semántica en aplicaciones chinas: indexar un corpus de documentos y consultar mediante similitud coseno con vectores de 256 dimensiones; el modelo cabe en CPU y admite contextos de hasta 384 tokens, adecuado para titulares, descripciones y resúmenes.
+- Deduplicación de registros: calcular embeddings de titulares o nombres de producto y filtrar duplicados con un umbral coseno cercano a 0,7, aprovechando el margen limpio entre pares relacionados y no relacionados reportado por el autor.
+- Clustering de textos cortos: agrupar reseñas, consultas o noticias por similitud semántica en entornos sin GPU, con inferencia por lotes en CPU.
+- Recuperación híbrida con escrituras mixtas: en corpus que combinan simplificado y tradicional, el modelo realiza recuperación cross-script sin conversión previa, útil para buscadores de e-commerce o bases documentales con contenido de ambas variantes.
+- Sistemas de preguntas y respuestas sobre base documental: usar el modelo como recuperador denso en un pipeline RAG que seleccione pasajes candidatos antes de un lector generativo.
+- Filtrado de contenido y moderación por coincidencia semántica: detectar mensajes con significado similar a patrones conocidos mediante similitud coseno y umbrales configurables.
+- Verificación de paráfrasis en pipelines de anotación: comparar pares de oraciones para asistir a etiquetadores humanos en tareas de coincidencia de significado.
 
 ## Benchmarks y rendimiento
-No se han publicado resultados de benchmarks en la informacion disponible.
+
+El autor reporta resultados en el conjunto de test completo con protocolo de Spearman entre coseno y etiqueta (estilo MTEB/CoSENT), comparando con el release anterior `awaembedding-v1-flash`:
+
+| Benchmark (test completo, Spearman) | n | Release anterior | v1-1217 |
+|---|---|---|---|
+| LCQMC | 12.500 | 0,577 | 0,673 |
+| STS-B (test) | 1.361 | 0,639 | 0,629 |
+| ATEC (dev) | 20.000 | 0,277 | 0,366 |
+| BQ Corpus (test) | 10.000 | 0,490 | 0,569 |
+| AFQMC (dev) | 4.316 | 0,179 | 0,267 |
+| PAWS-X (test zh) | 2.000 | 0,064 | 0,061 |
+
+Sondas internas del autor (mismo protocolo en ambos modelos, no son benchmarks públicos):
+
+| Sonda interna | Release anterior | v1-1217 |
+|---|---|---|
+| Coseno de pares no relacionados (media, menor es mejor) | 0,239 | −0,008 |
+| Coseno de pares no relacionados (p95, menor es mejor) | 0,423 | 0,182 |
+| Coseno de pares de negación/antónimo (menor es mejor) | 0,923 | 0,805 |
+| Precisión de discriminación de negación | 0,093 | 0,850 |
+| Recuperación simplificado→tradicional top1 | 0,930 | 0,960 |
+
+Nota: los datos corresponden al release v1-1217 citado en la model card; la ficha describe la variante 1215 del repositorio, cuyas métricas específicas no se detallan por separado.
 
 ## Requisitos de hardware
-- VRAM estimada para inferencia: no disponible, al desconocerse el numero de parametros.
-- GPU recomendadas: no disponible.
-- Compatibilidad con GPU de consumo: no determinable sin conocer el tamano del modelo.
-- Opciones de despliegue: no documentadas. Si el repositorio contiene pesos en formato safetensors, seria compatible con `sentence-transformers`, `transformers` y, tras conversion, con `llama.cpp` u `Ollama` en el caso de modelos decoder.
-- Latencia y throughput estimados: no disponible.
+
+- VRAM estimada para inferencia: muy baja; con ~12M de parámetros el modelo cabe en unos pocos cientos de MB de memoria, incluso en cuantización fp16 o fp32.
+- GPU recomendadas: no requiere GPU; funciona en CPU. Es compatible con cualquier GPU consumer (por ejemplo, RTX 3060 o RTX 4090) si se desea acelerar la inferencia por lotes.
+- Cabe con holgura en GPU consumer y en dispositivos sin GPU (portátiles, edge).
+- Opciones de despliegue: PyTorch (librería declarada), exportación a ONNX o integración en frameworks de embeddings; no hay formatos GGUF ni integración nativa documentada en la información disponible.
+- Latencia y throughput estimados: no disponibles en la información proporcionada.
 
 ## Comparativa con modelos similares
-No es posible establecer una comparativa fiable porque no se conocen parametros, contexto ni rendimiento del modelo. Como referencia de categoria (modelos de embeddings open source), podrian considerarse alternativas consolidadas como `BAAI/bge-m3`, `intfloat/multilingual-e5-large` o `sentence-transformers/all-MiniLM-L6-v2`, pero la comparacion carece de base sin datos del modelo evaluado.
 
-| Modelo | Parametros | Contexto | Licencia | Disponibilidad |
-|---|---|---|---|---|
-| imgjx/awaembedding-v1-flash-1215 | no disponible | no disponible | MIT | Hugging Face |
-| BAAI/bge-m3 | no disponible en esta ficha | no disponible en esta ficha | MIT | Hugging Face |
-| intfloat/multilingual-e5-large | no disponible en esta ficha | no disponible en esta ficha | MIT | Hugging Face |
-| sentence-transformers/all-MiniLM-L6-v2 | no disponible en esta ficha | no disponible en esta ficha | Apache-2.0 | Hugging Face |
+| Modelo | Parámetros | Contexto | Rendimiento destacado | Licencia | Disponibilidad |
+|---|---|---|---|---|---|
+| awaembedding-v1-flash-1215 | ~12M | 384 tokens | LCQMC 0,673 en v1-1217 (Spearman) | MIT | Hugging Face |
+| Baselines de embeddings chinos (~102M) | ~102M | No disponible | Referidos por el autor como territorio cercano en LCQMC | No disponible | No disponible |
+| Modelos de embeddings chinos de mayor tamaño (STS-B/PAWS-X) | No disponible | No disponible | Mejores en STS-B y PAWS-X según el autor | No disponible | No disponible |
+
+El autor declara explícitamente que el modelo no supera a modelos más grandes en todos los benchmarks: en LCQMC se acerca a baselines chinos de ~102M bajo un protocolo similar, pero en STS-B y PAWS-X los modelos mayores siguen claramente por delante. No se dispone de comparativas detalladas adicionales en la información proporcionada.
 
 ## Limitaciones y advertencias
-- Ausencia total de model card: no hay descripcion de arquitectura, datos de entrenamiento ni evaluacion.
-- Cero descargas y cero likes: no hay evidencia de adopcion ni de validacion por parte de la comunidad.
-- Riesgo de alucinacion: no aplica directamente si el modelo es solo de embeddings, pero no puede descartarse que sea un modelo generativo mal etiquetado.
-- Idiomas soportados desconocidos: no se puede asumir cobertura multilingue.
-- Longitud de contexto desconocida: impide planificar su uso en RAG o busqueda sobre documentos largos.
-- Licencia MIT: permite uso comercial y modificacion, pero sin garantias de idoneidad ni soporte del autor.
-- Fechas de creacion y actualizacion identicas y muy recientes: no hay historial de mantenimiento.
-- Antes de cualquier uso en produccion, es imprescindible auditar los archivos del repositorio (configuracion, tokenizer, pesos) y ejecutar evaluaciones propias.
+
+- Riesgo de alucinación no aplicable en el sentido generativo (es un modelo de embeddings), pero sí de falsos positivos o negativos en similitud semántica; los umbrales deben calibrarse por caso de uso.
+- Regresión de −0,9% en STS-B y resultados muy bajos en PAWS-X (0,061) por pares con alta superposición léxica y significado distinto.
+- Cobertura limitada de glifos variantes poco frecuentes y tipografía específica de chino tradicional (texto vertical, marcas de formato), según reconoce el autor.
+- Vocabulario BPE de 11.992 tokens con 1.647 añadidos; el modelo está orientado exclusivamente al chino, sin soporte multilingüe declarado.
+- Longitud de contexto máxima de 384 tokens: los documentos largos requieren división en fragmentos.
+- Repositorio con 0 descargas y tamaño 0,0 GB en el momento de la consulta, lo que sugiere disponibilidad limitada o descarga no verificada.
+- Licencia MIT: permite uso comercial sin restricciones adicionales relevantes.
+- En producción no hay documentación de opciones de cuantización ni de despliegue estándar (vLLM, TGI, Ollama, llama.cpp); habría que exportar manualmente desde PyTorch.
 
 ## Enlaces
-- Repositorio en Hugging Face: https://huggingface.co/imgjx/awaembedding-v1-flash-1215
-- Perfil del autor: https://huggingface.co/imgjx
-- No se han encontrado papers, blogs, repositorios de codigo ni demos asociados en la informacion disponible.
+
+- Hugging Face: https://huggingface.co/imgjx/awaembedding-v1-flash-1215
+- No se han encontrado enlaces adicionales (paper, blog, repositorio o demos) en la información disponible.

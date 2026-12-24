@@ -61,8 +61,8 @@
       "value": 0.62
     },
     {
-      "task": "Zero-Shot Cross-Corpus Historical German Newspapers (3,507 lines)",
-      "dataset": "BnL Historical Newspaper OCR",
+      "task": "Zero-Shot Historical German Newspapers (3,507 lines, normalized)",
+      "dataset": "BnL Historical Newspaper OCR (lines_fraktur)",
       "metric": "Character Error Rate (%)",
       "value": 3.87
     }

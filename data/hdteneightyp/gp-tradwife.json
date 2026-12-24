@@ -5,13 +5,15 @@
   "author": "HDTenEightyP",
   "url": "https://huggingface.co/HDTenEightyP/GP-Tradwife",
   "created_at": "2026-12-23T04:11:52.000Z",
-  "updated_at": "2026-12-23T04:17:23.000Z",
+  "updated_at": "2026-12-23T04:21:35.000Z",
   "license": "mit",
   "license_family": "oss",
   "pipeline_tag": null,
   "library": null,
   "languages": [],
   "tags": [
+    "text-generation-inference",
+    "en",
     "license:mit",
     "region:us"
   ],

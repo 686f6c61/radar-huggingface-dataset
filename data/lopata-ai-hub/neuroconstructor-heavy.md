@@ -2,100 +2,98 @@
 
 ## Resumen
 
-LOPATA Neuroconstructor · Heavy es un paquete especializado local, publicado por LOPATA-AI-Hub, que resuelve una tarea muy concreta: dada una pantalla con una rejilla de cuatro iconos, una instruccion corta y dos grabaciones de voz, devolver el numero de la celda seleccionada. No es un modelo de lenguaje general, sino un ensamblaje fusionado de diez componentes preentrenados (ASR, vision, OCR y embeddings) unidos mediante conexiones aprendidas y empaquetados en un unico artefacto ejecutable en local.
+LOPATA Neuroconstructor · Heavy es un paquete multimodal experimental y especializado que resuelve una tarea muy concreta: seleccionar una de cuatro celdas de una pantalla dispuesta en cuadricula 2x2 a partir de una instruccion breve y dos grabaciones de audio. Lo desarrolla LOPATA-AI-Hub (PiTrolKun) y se distribuye como un fichero fusionado de 26,3 GB que integra tanto los componentes base atribuidos como las conexiones aprendidas por el autor.
 
-El paquete se apoya en Qwen3-ASR-1.7B para el procesamiento de audio y en Qwen3-VL-8B-Instruct para la extraccion de caracteristicas visuales, ademas de componentes de OCR de PaddlePaddle (PP-OCRv5 y PaddleOCR-VL), parsers visuales de Microsoft (OmniParser-v2.0, Florence-2-base y Florence-2-base-ft) y un modelo de embeddings multilingue (paraphrase-multilingual-MiniLM-L12-v2). El resultado se exporta como un fichero `.lopatanet` de 26,3 GB que se ejecuta con el runtime `lopata-neuro` 1.2.0.
+El sistema combina diez modelos fuente: Qwen3-ASR-1.7B para reconocimiento de voz, Qwen3-VL-8B-Instruct para extraccion de caracteristicas visuales, Florence-2 y OmniParser para vision, PP-OCRv5 y PaddleOCR-VL para OCR, y paraphrase-multilingual-MiniLM-L12-v2 como encoder de texto. Sobre esa pila, el autor entrena una capa de conexiones que fusiona las senales en una decision de posicion (0 = arriba a la izquierda).
 
-Su relevancia es experimental y acotada: el autor publica metricas de una unica tarea sintetica de seleccion de iconos (15/32 antes del entrenamiento de conexiones, 18/32 despues), junto con la latencia medida en un equipo concreto (i9-13900KF y RTX 4090). Es un artefacto de investigacion reproducible, no un modelo de proposito general.
+Su relevancia es acotada pero interesante como prueba de concepto de "neuroconstructor": un pipeline local y offline que compone modelos fundacionales heterogeneos y aprende solo el enrutado entre ellos. El propio autor reporta 15/32 en ejecucion independiente y 18/32 tras entrenar las conexiones, con latencia media de 3,61 s a 2,52 s en un i9-13900KF con RTX 4090.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Ensamblaje multimodal de componentes (ASR, vision-lenguaje, OCR, embeddings) con conexiones aprendidas; no es un transformer unico |
-| Parametros totales | no disponible (el artefacto pesa 26.282.819.523 bytes; los componentes individuales suman varios miles de millones, pero el total fusionado no se declara) |
-| Parametros activos | no disponible |
-| Longitud de contexto | no disponible |
-| Tipos de cuantizacion | no disponible (formato de paquete propietario `.lopatanet`, no cuantizable de forma estandar) |
-| Idiomas soportados | ru, en |
-| Licencia | other (component-specific); atribuciones en ATTRIBUTION.md |
-| Formato de pesos | `.lopatanet` (paquete propietario, formato 2); componentes subyacentes en sus formatos originales |
+| Arquitectura | Pipeline multimodal fusionado (ASR + VLM + OCR + encoder de texto con capa de conexiones aprendidas) |
+| Parametros totales | No disponible (paquete de 26.282.819.523 bytes; suma de componentes fuente) |
+| Parametros activos | No disponible |
+| Longitud de contexto | No disponible |
+| Tipos de cuantizacion | No disponible |
+| Idiomas soportados | Ruso (ru), ingles (en) |
+| Licencia | Component-specific (licencia "other"; ver ATTRIBUTION.md) |
+| Formato de pesos | Paquete propietario `.lopatanet` (formato de paquete 2, exportado desde LOPATA 0.9.4-dev) |
 
 ## Arquitectura y entrenamiento
 
-El sistema no es un modelo monolítico entrenado de cero, sino una composicion de diez modelos base: `sentence-transformers/paraphrase-multilingual-MiniLM-L12-v2`, `microsoft/OmniParser-v2.0`, `microsoft/Florence-2-base`, `microsoft/Florence-2-base-ft`, `PaddlePaddle/PP-OCRv5_mobile_det`, `PaddlePaddle/en_PP-OCRv5_mobile_rec`, `PaddlePaddle/eslav_PP-OCRv5_mobile_rec`, `PaddlePaddle/PaddleOCR-VL`, `Qwen/Qwen3-ASR-1.7B` y `Qwen/Qwen3-VL-8B-Instruct`. La entrada es una pantalla 2x2, una instruccion que selecciona la primera o la segunda de dos grabaciones WAV PCM mono, y las propias grabaciones; la salida es una posicion (0 = arriba a la izquierda).
+No es un transformer unico, sino un grafo de componentes. La entrada consta de una imagen de pantalla con cuatro iconos en cuadricula 2x2, una instruccion textual corta que indica si se elige el primer o el segundo de dos WAV PCM mono, y los dos ficheros de audio. El modulo de habla es Qwen3-ASR-1.7B; la extraccion visual corre a cargo de Qwen3-VL-8B-Instruct, con apoyo de Florence-2-base / Florence-2-base-ft, OmniParser-v2.0, PP-OCRv5_mobile_det, en_PP-OCRv5_mobile_rec, eslav_PP-OCRv5_mobile_rec y PaddleOCR-VL; el texto se codifica con paraphrase-multilingual-MiniLM-L12-v2. La salida es una posicion de celda.
 
-El "entrenamiento" descrito consiste en aprender las conexiones entre estos componentes, no en ajustar sus pesos: el autor reporta 64 ejemplos de entrenamiento, 24 de validacion y 32 comandos reservados. Se realizaron seis ciclos completos y se exporto el ciclo 1 como version final para los 24 ejemplos de validacion. El paquete se exporto desde LOPATA 0.9.4-dev. No se detalla la composicion del dataset mas alla de que la tarea es sintetica, ni se mencionan tecnicas como RLHF, DPO o decodificacion especulativa.
+El entrenamiento se limita a las conexiones entre componentes: 64 ejemplos de entrenamiento, 24 de validacion y 32 comandos reservados (held-out). Se ejecutaron seis ciclos y se exporto el ciclo 1 por su rendimiento en validacion. El autor menciona una configuracion hibrida de transcripcion como diagnostico separado. El paquete se ejecuta offline una vez instaladas las dependencias locales con `lopata-neuro` 1.2.0. El trafico medido entre nodos del grafo es de 2.144 bytes por tarea, contador que excluye la subida de la imagen fuente, el subproceso de OCR y la sobrecarga del driver.
 
 ## Capacidades
 
-- Seleccion de iconos en pantalla: dado un layout 2x2 y una instruccion, devuelve la celda elegida (0 a 3).
-- Procesamiento de audio: transcripcion y comprension de dos grabaciones WAV PCM mono mediante Qwen3-ASR-1.7B.
-- Comprension visual: extraccion de caracteristicas de la pantalla mediante Qwen3-VL-8B-Instruct, OmniParser-v2.0 y Florence-2.
-- OCR: deteccion y reconocimiento de texto en pantalla con PP-OCRv5 (modelos `en` y `eslav`) y PaddleOCR-VL.
-- Embeddings multilingues: representacion semantica de instrucciones con paraphrase-multilingual-MiniLM-L12-v2.
-- Ejecucion offline: el runtime `lopata-neuro` 1.2.0 puede ejecutar el paquete sin conexion una vez instaladas las dependencias locales.
-- Idiomas de trabajo: ruso e ingles.
-- No se documentan capacidades de tool calling, function calling, agentes multi-paso, generacion de texto libre, codigo ni matematicas.
+- Seleccion de celda en cuadricula 2x2 a partir de instruccion textual y dos audios.
+- Reconocimiento de voz en ruso e ingles mediante Qwen3-ASR-1.7B.
+- Extraccion de caracteristicas visuales y comprension de pantallas con Qwen3-VL-8B-Instruct.
+- OCR multilingue (incluido eslavo) con la familia PP-OCRv5 y PaddleOCR-VL.
+- Deteccion de elementos de interfaz con OmniParser-v2.0.
+- Descripcion y grounding visual con Florence-2.
+- Codificacion semantica de texto multilingue con MiniLM-L12-v2.
+- Ejecucion completamente offline tras instalar dependencias.
+- No se documenta tool calling, modo thinking, agentes multi-paso ni generacion de texto libre.
 
 ## Casos de uso
 
-- Investigacion sobre composicion de modelos: el paquete sirve como caso reproducible para estudiar como se combinan diez componentes preentrenados mediante conexiones aprendidas, con metricas publicadas y artefacto descargable.
-- Prototipado de interfaces por voz: un sistema que recibe una instruccion hablada y una captura de pantalla para seleccionar un icono entre cuatro, util como base para asistentes de accesibilidad.
-- Automatizacion de pruebas de UI: dado un layout de cuatro iconos y una instruccion, verificar que el elemento seleccionado coincide con el esperado en un pipeline de CI.
-- Benchmarking de latencia en local: el autor publica latencias (3,61 s y 2,52 s por tarea en i9-13900KF + RTX 4090) que permiten comparar configuraciones de hardware.
-- Evaluacion de OCR multilingue: el uso de PP-OCRv5 en variantes `en` y `eslav` permite probar deteccion de texto en pantallas con contenido en ingles y lenguas eslavas.
-- Demostracion educativa de pipelines multimodales: el espacio de Hugging Face permite escuchar y comparar respuestas, util para docencia sobre sistemas ASR + vision.
-- Reproduccion de experimentos: el artefacto con SHA-256 publicado facilita replicar los resultados 15/32 y 18/32 en el mismo hardware.
+- Automatizacion de interfaces por voz: el paquete recibe una pantalla con cuatro opciones y una orden hablada ("elige el segundo") y devuelve la celda, util en kioscos o paneles accesibles donde el usuario no toca la pantalla.
+- Pruebas de concepto de "neuroconstructor": sirve como ejemplo reproducible de como componer modelos fundacionales y entrenar solo el enrutado, con 64 ejemplos y seis ciclos documentados.
+- Investigacion sobre fusion multimodal: el grafo ASR + VLM + OCR permite estudiar como se combinan modalidades en una decision discreta y medir el trafico entre nodos (2.144 bytes/tarea).
+- Asistencia a personas con movilidad reducida: una instruccion de voz y dos grabaciones de referencia seleccionan una opcion en pantalla, con inferencia local y sin enviar audio a la nube.
+- Evaluacion de pipelines OCR en ruso y eslavo: los componentes PP-OCRv5 y PaddleOCR-VL pueden aprovecharse por separado para extraer texto de capturas.
+- Docencia y divulgacion: el Space de estudio con audio y comparativa de respuestas sirve para explicar arquitecturas multimodales en clase.
+- Prototipado de seleccion visual guiada por audio en entornos sin conectividad, dado que el runtime funciona offline.
 
 ## Benchmarks y rendimiento
 
-| Metrica | Valor |
-|---|---|
-| Precision en 32 tareas reservadas (ejecucion independiente) | 15/32 |
-| Precision en 32 tareas reservadas (tras entrenar conexiones) | 18/32 |
-| Precision en conjunto adicional 1 | 24/48 |
-| Precision en conjunto adicional 2 | 37/64 |
-| Latencia media por tarea (antes de cargar modelos) | 3,61 s |
-| Latencia media por tarea (despues de cargar modelos) | 2,52 s |
-| Hardware de medida | Intel i9-13900KF + NVIDIA RTX 4090 |
-| Trafico por tarea (mensajes de grafo contados) | 2.144 bytes |
+| Conjunto | Resultado | Notas |
+|---|---|---|
+| Tareas reservadas (32) | 15/32 | Ejecucion independiente |
+| Tareas reservadas (32) | 18/32 | Tras entrenar las conexiones |
+| Conjunto adicional 1 | 24/48 | Segun model card |
+| Conjunto adicional 2 | 37/64 | Segun model card |
+| Latencia media | 3,61 s -> 2,52 s | i9-13900KF + RTX 4090, modelos cargados |
 
-No se han publicado resultados de benchmarks estandar (MMLU, HumanEval, GSM8K) en la informacion disponible. Las cifras anteriores corresponden exclusivamente a la tarea sintetica de seleccion de iconos definida por el autor.
+No se han publicado resultados de benchmarks estandar (MMLU, HumanEval, GSM8K) en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible de forma desglosada; el paquete completo ocupa 26,3 GB en disco y requiere cargar Qwen3-VL-8B-Instruct y Qwen3-ASR-1.7B, por lo que se necesita una GPU con memoria suficiente para ambos (orientativamente 16-24 GB, aunque el autor no lo especifica).
-- GPU recomendadas: el autor valida el sistema en una NVIDIA RTX 4090; no se documentan pruebas en A100, H100 ni otras GPU.
-- Compatibilidad con GPU de consumo: si, segun la unica prueba publicada en RTX 4090.
-- Opciones de despliegue: runtime propietario `lopata-neuro` 1.2.0 (wheel probado y release de codigo fuente disponibles en el espacio de Hugging Face). No se indica soporte para vLLM, llama.cpp, Ollama ni TGI.
-- Latencia y throughput: 3,61 s por tarea antes de cargar los modelos y 2,52 s despues, medidos en el hardware indicado. No se publica throughput agregado.
+- El autor reporta ejecucion en un PC con Intel i9-13900KF y NVIDIA RTX 4090; el paquete pesa 26,3 GB, por lo que se necesita espacio en disco equivalente mas margen para dependencias.
+- VRAM estimada: no disponible de forma explicita; por los componentes (Qwen3-VL-8B-Instruct y Qwen3-ASR-1.7B) cabe esperar del orden de 16-24 GB en precision nativa, aunque el autor no publica la cifra.
+- GPU recomendadas: RTX 4090 (probada); no se documentan pruebas en A100, H100 ni GPUs consumer inferiores.
+- Opciones de despliegue: runtime `lopata-neuro` 1.2.0 (wheel probado y release de codigo fuente en el Space de estudio). No se mencionan vLLM, llama.cpp, Ollama ni TGI.
+- Latencia: 3,61 s por tarea antes de entrenar conexiones y 2,52 s despues, con modelos cargados. Throughput no disponible.
 
 ## Comparativa con modelos similares
 
-No disponible. No se han identificado en la informacion proporcionada modelos comparables de la misma categoria (ensamblajes multimodales empaquetados para seleccion de iconos por voz). Los componentes individuales (Qwen3-VL-8B-Instruct, Qwen3-ASR-1.7B, Florence-2-base) si tienen alternativas publicas, pero el artefacto fusionado no es directamente comparable con ellos.
+No disponible. El paquete resuelve una tarea sintetica muy especifica (seleccion de celda en cuadricula 2x2 con audio) y no se han identificado alternativas publicadas directamente comparables. Como referencia de componentes, Qwen3-VL-8B-Instruct y Qwen3-ASR-1.7B son los bloques dominantes, pero no hay comparativa publicada frente a otros pipelines equivalentes.
 
 ## Limitaciones y advertencias
 
-- Alcance muy restringido: solo resuelve una tarea sintetica de seleccion entre cuatro celdas; no es un modelo de proposito general ni admite instrucciones arbitrarias.
-- Precision limitada: 18/32 en el conjunto reservado tras el entrenamiento de conexiones, es decir, menos del 60 % de acierto.
-- Entrenamiento minimo: 64 ejemplos de entrenamiento y 24 de validacion, con una unica tarea y un unico hardware de evaluacion; riesgo alto de sobreajuste y de falta de generalizacion.
-- Idiomas: solo ruso e ingles; sin soporte documentado para castellano.
-- Licencia: `other` con condiciones por componente; es imprescindible revisar ATTRIBUTION.md antes de cualquier uso comercial, ya que cada modelo base puede tener terminos distintos.
-- Formato propietario: el paquete `.lopatanet` no es compatible con toolchains estandar (vLLM, llama.cpp, TGI) y depende del runtime `lopata-neuro` 1.2.0.
-- Riesgo de alucinacion: no evaluado por el autor; al combinar ASR y vision, errores de transcripcion o de OCR pueden propagarse a la seleccion final.
-- Sesgos: no documentados.
-- Reproducibilidad: las metricas provienen de una unica maquina y de un unico conjunto sintetico; no hay validacion externa independiente.
+- Alcance muy restringido: una unica tarea sintetica de seleccion de icono, con 64 ejemplos de entrenamiento, 24 de validacion y 32 reservados; no generaliza a otras tareas sin reentrenar.
+- Rendimiento modesto: 18/32 en tareas reservadas (56,25 %) y 24/48 / 37/64 en conjuntos adicionales; no es apto para produccion sin validacion adicional.
+- Idiomas limitados a ruso e ingles; el OCR eslavo amplia cobertura pero no se detalla.
+- Licencia "other" component-specific: cada componente fuente conserva sus terminos; es imprescindible revisar ATTRIBUTION.md antes de uso comercial.
+- Riesgo de alucinacion y errores de ASR/OCR no cuantificado; el autor no publica tasas de fallo por modalidad.
+- Dependencia de un runtime propietario (`lopata-neuro`) y de un formato de paquete propio (`.lopatanet`), lo que dificulta la integracion con stacks estandar.
+- Sin datos de cuantizacion, contexto ni parametros totales; el paquete de 26,3 GB implica requisitos de disco y memoria elevados.
+- Repositorio con 0 descargas y 0 likes en el momento de la consulta; validacion externa practicamente inexistente.
 
 ## Enlaces
 
-- Modelo en Hugging Face: https://huggingface.co/LOPATA-AI-Hub/neuroconstructor-heavy
-- Artefacto descargable: https://huggingface.co/LOPATA-AI-Hub/neuroconstructor-heavy/resolve/main/LOPATA-heavy-6.lopatanet?download=true
-- Atribuciones y terminos: https://huggingface.co/LOPATA-AI-Hub/neuroconstructor-heavy/blob/main/ATTRIBUTION.md
-- Espacio de estudio y comparacion: https://huggingface.co/spaces/LOPATA-AI-Hub/neuroconstructor-study
+- Hugging Face: https://huggingface.co/LOPATA-AI-Hub/neuroconstructor-heavy
+- Paquete descargable: https://huggingface.co/LOPATA-AI-Hub/neuroconstructor-heavy/resolve/main/LOPATA-heavy-6.lopatanet?download=true
+- Space de estudio: https://huggingface.co/spaces/LOPATA-AI-Hub/neuroconstructor-study
 - Instrucciones de ejecucion: https://huggingface.co/spaces/LOPATA-AI-Hub/neuroconstructor-study/blob/main/RUN.md
 - Estudio y ajustes: https://huggingface.co/spaces/LOPATA-AI-Hub/neuroconstructor-study/blob/main/STUDY.md
-- Repositorio GitHub: https://github.com/PiTrolKun/LOPATA
-- Perfil del autor en GitHub: https://github.com/PiTrolKun
+- Atribucion y terminos: https://huggingface.co/LOPATA-AI-Hub/neuroconstructor-heavy/blob/main/ATTRIBUTION.md
+- GitHub: https://github.com/PiTrolKun/LOPATA
+- Perfil del autor: https://github.com/PiTrolKun
 - YouTube: https://youtube.com/@lopata_ai_hub
 - VK: https://vk.ru/lopata_ai_localhub
+- Telegram: https://t.me/LOPATA_AI_Hub

@@ -2,106 +2,104 @@
 
 ## Resumen
 
-`JayanthaNayak/k8s_security_assessment` es un repositorio publicado en Hugging Face que no contiene un modelo de lenguaje ni una red neuronal entrenada con pesos en formato estándar, sino un artefacto serializado con `joblib` (0,2 GB) asociado a la plataforma "Kubernetes ML Security Assessment Platform v2.0.0". Según la model card del autor, el paquete forma parte de un conjunto de herramientas CNAPP (Cloud-Native Application Protection Platform) que combina análisis estático AST de manifiestos Kubernetes, inspección de capas de imágenes de contenedor, detección de anomalías en telemetría de runtime y un webhook de admisión en clúster.
+`JayanthaNayak/k8s_security_assessment` no es un modelo de lenguaje, sino un artefacto empaquetado con `joblib` (0,2 GB en el repositorio) que forma parte de la "Kubernetes ML Security Assessment Platform v2.0.0 Commercial Suite", una plataforma de seguridad cloud-native que combina análisis estático de manifiestos de Kubernetes, inspección de capas de imágenes de contenedor, detección de anomalías en telemetría de runtime y enforcement mediante webhooks de admisión.
 
-El componente de aprendizaje automático descrito se articula en torno a dos modelos: el "Model 11", un ensemble de stacking con Ridge no negativo que combina XGBoost, Random Forest y modelos de dominio consolidados para puntuar el riesgo de cargas de trabajo, y el "Model 12", un detector de anomalías no supervisado basado en Isolation Forest y modelos de mezcla gaussiana (GMM) que opera sobre métricas de Prometheus. La model card menciona además un veto determinista de exploits catastróficos que limita la puntuación de riesgo a 35,0/100 cuando se detectan contenedores privilegiados, namespaces de host o capacidades peligrosas.
+Según la model card, el paquete agrupa varios componentes de machine learning: un ensamblado de *stacking* Ridge con pesos 0,92 XGBoost, 0,08 Random Forest y 0,0002 de un modelo sintético ("Model 11"), junto con un detector no supervisado de anomalías basado en GMM e Isolation Forest ("Model 12") y actualización bayesiana Beta-Binomial para gestionar incertidumbre epistémica. El objetivo declarado es puntuar el riesgo de cargas de trabajo en Kubernetes entre 0 y 100 y aplicar un veto determinista que limita la puntuación a 35,0 ante exploits críticos.
 
-La relevancia del artefacto es acotada: se trata de un proyecto personal con cero descargas, sin pipeline declarado, sin licencia especificada en los metadatos de Hugging Face y sin idiomas declarados. No es un modelo fundacional ni un LLM, por lo que las comparativas habituales de benchmarks de lenguaje no aplican; su interés reside en el enfoque de seguridad de contenedores y en la ingeniería de reglas y ensembles descrita, no en capacidades generativas.
+Su relevancia es limitada desde el punto de vista de evaluación de modelos: no hay información sobre arquitectura de red neuronal, parámetros, contexto, idiomas ni formatos de pesos convencionales, por lo que debe tratarse como un artefacto de seguridad especializado y no como un modelo fundacional. Cualquier uso en producción exige validación independiente de las afirmaciones de la model card.
 
 ## Especificaciones técnicas
 
 | Parámetro | Valor |
 |---|---|
-| Arquitectura | Ensemble de stacking (Ridge no negativo) sobre XGBoost, Random Forest y modelos de dominio; detector de anomalías con Isolation Forest y GMM (Model 12) |
-| Parámetros totales | no disponible (artefacto `joblib` de 0,2 GB; no se especifica el número de parámetros) |
-| Parámetros activos | no aplica (no es un modelo MoE) |
-| Longitud de contexto | no disponible (no es un modelo de lenguaje) |
-| Tipos de cuantización | no disponible (formato `joblib`, no cuantizable como pesos de red neuronal) |
-| Idiomas soportados | no disponible en los metadatos; la model card está redactada en inglés |
-| Licencia | no disponible en los metadatos de Hugging Face; la model card enlaza un badge Apache-2.0 en el repositorio de GitHub asociado |
-| Formato de pesos | `joblib` (serialización de scikit-learn / XGBoost) |
+| Arquitectura | Artefacto de machine learning clásico empaquetado con joblib; la model card declara un ensamblado de stacking Ridge (XGBoost + Random Forest + modelo sintético) y un detector de anomalías GMM + Isolation Forest. No se describe una red neuronal ni un transformer |
+| Parámetros totales | no disponible |
+| Parámetros activos | no disponible (no es un modelo MoE) |
+| Longitud de contexto | no disponible (no aplica) |
+| Tipos de cuantización | no disponible (no se distribuyen pesos en formatos cuantizados; el paquete se distribuye en joblib) |
+| Idiomas soportados | no disponible |
+| Licencia | no disponible en la ficha de Hugging Face; el repositorio citado en la model card muestra un badge Apache-2.0 |
+| Formato de pesos | joblib |
 
 ## Arquitectura y entrenamiento
 
-El repositorio no documenta el proceso de entrenamiento con el nivel de detalle habitual de un modelo fundacional. La model card describe un pipeline de seguridad con cuatro planos: ingesta de telemetría (manifiestos Kubernetes, imágenes de contenedor y métricas de Prometheus), motores de amenazas (escáner AST nativo con 56 reglas V01–V56, desempaquetador de capas en Python puro para Debian/Ubuntu/Alpine y base de datos SQLite embebida con 349+ CVEs), inteligencia ML (Model 11 y Model 12) y enforcement (CLI, webhooks de admisión mutante y validador, consola web y chart de Helm).
+La model card describe un sistema de seguridad híbrido con cuatro bloques: ingestión de telemetría (manifiestos de Kubernetes, imágenes de contenedor en streaming con `docker save` en memoria y métricas de Prometheus), motores de amenazas (escáner AST propio con 56 reglas, desempaquetador de capas en Python puro para Debian/Ubuntu/Alpine, base de datos SQLite embebida con 349+ CVE y detector de anomalías "Model 12"), inteligencia de ML (ensamblado Ridge dinámico "Model 11" con pesos declarados 0,92 XGBoost, 0,08 Random Forest y 0,0002 sintético, más actualización bayesiana Beta-Binomial y veto de exploits catastróficos) y enforcement (CLI `k8s-sec`, webhooks de admisión validante y mutante, consola web y chart de Helm v2.0.0).
 
-El "Model 11" se presenta como un ensemble de stacking dinámico con pesos 0,92 XGBoost + 0,08 Random Forest + 0,0002 de modelo sintético, con actualización bayesiana Beta-Binomial para incertidumbre epistémica y un veto determinista de exploits que fija la puntuación máxima en 35,0 ante configuraciones peligrosas. El "Model 12" es no supervisado y se entrena únicamente con comportamiento normal de contenedores, con actualizaciones de línea base mediante media móvil exponencial (EMA) y salvaguardas anti-envenenamiento. No se especifican el volumen de datos de entrenamiento, la composición del dataset ni si hubo ajuste por refuerzo o preferencias; tampoco se detalla la innovación de decodificación especulativa ni atención lineal, que no aplican a este tipo de modelo tabular.
+Se mencionan análisis AST puro en Python con latencias de 2 a 8 ms por carga de trabajo, un motor de DAG de rutas de ataque entre recursos, detección de secretos por entropía de Shannon (H > 3,8) y exportación de SBOM en CycloneDX v1.5 y SPDX v2.3. No se aportan detalles sobre el conjunto de datos de entrenamiento, número de muestras, proceso de generación de etiquetas, validación cruzada ni metodología de entrenamiento del ensamblado o del detector de anomalías, por lo que no es posible evaluar la reproducibilidad ni la robustez estadística de los modelos.
 
 ## Capacidades
 
-- Puntuación de riesgo de cargas de trabajo Kubernetes a partir de 17 características de seguridad extraídas de manifiestos.
-- Detección de secretos filtrados mediante entropía de Shannon con umbral H > 3,8 (claves, JWT, credenciales cloud).
-- Análisis estático AST de manifiestos con 56 reglas (V01–V56) en 2–8 ms por carga de trabajo, según el autor.
-- Inspección de capas de imágenes de contenedor y generación de SBOM para Debian, Ubuntu y Alpine en menos de 600 ms.
-- Consulta de CVEs contra una base SQLite embebida con 349+ entradas y latencia de microsegundos.
-- Detección de anomalías de runtime no supervisada sobre métricas de Prometheus (CPU, memoria, red TX/RX).
-- Veto determinista de exploits críticos que limita la puntuación de riesgo a 35,0/100.
-- Webhook de admisión validador (HTTP 403 ante incumplimiento) y mutador (JSONPatch RFC 6902 para inyectar `securityContext` de mínimo privilegio).
-- CLI unificada `k8s-sec` con 9 subcomandos (scan, scan-image, remediate, daemon, ebpf, entre otros).
-- Interceptación de syscalls eBPF (`execve`, `openat`, `ptrace`, `connect`) con latencia declarada inferior a 0,5 ms.
-- No se documentan capacidades de generación de texto, razonamiento, código, matemáticas, visión, tool calling ni agentes multi-paso.
+- Puntuación de riesgo de manifiestos de Kubernetes mediante un ensamblado supervisado con pesos declarados (XGBoost, Random Forest y un modelo sintético).
+- Veto determinista de exploits críticos: limita la puntuación de riesgo a 35,0/100 ante contenedores privilegiados, namespaces del host o capacidades peligrosas.
+- Escaneo estático AST con 56 reglas sobre siete planos de seguridad, con detección de secretos por entropía de Shannon.
+- Inspección de capas de imagen de contenedor y generación de SBOM en CycloneDX v1.5 y SPDX v2.3.
+- Detección no supervisada de anomalías de runtime sobre métricas de Prometheus (CPU, memoria, red).
+- Trazado de rutas de ataque multi-salto y cálculo de "blast radius" en el rango [0,0, 100,0].
+- Auditoría de typosquatting en cadenas de suministro mediante distancia de Levenshtein (d ≤ 2).
+- Enforcement en clúster mediante Validating Admission Webhook (HTTP 403) y Mutating Admission Webhook con parches RFC 6902.
+- Mapeo de cumplimiento normativo a PCI-DSS v4.0, SOC 2 Type II, HIPAA, ISO/IEC 27001:2022 y NIST SP 800-190.
+- No se declaran capacidades de generación de texto, visión, audio, tool calling ni razonamiento multi-paso propias de un LLM.
 
 ## Casos de uso
 
-- Puerta de seguridad en CI/CD: integración del escáner AST y del ensemble de riesgo en pipelines de GitHub Actions para bloquear manifiestos con configuraciones peligrosas antes del despliegue, aprovechando la latencia de milisegundos declarada.
-- Admisión en clúster: despliegue del webhook validador en un clúster de producción para rechazar pods privilegiados o con `hostNetwork` y devolver un resumen de remediación basado en MITRE.
-- Endurecimiento automático de despliegues: uso del webhook mutador para inyectar `runAsNonRoot`, `readOnlyRootFilesystem` y `capabilities.drop: ALL` en cargas que no los declaren.
-- Auditoría de imágenes de contenedor: escaneo de capas y paquetes del sistema operativo para generar SBOM y cruzar versiones contra la base de CVEs embebida antes de publicar una imagen.
-- Detección de anomalías en producción: ejecución del daemon con el Model 12 sobre métricas de Prometheus para identificar desviaciones de comportamiento sin necesidad de datos etiquetados de exploits.
-- Detección de secretos en repositorios de infraestructura: análisis de entropía sobre manifiestos y ficheros de configuración para localizar claves y tokens filtrados antes de un commit.
-- Respuesta a incidentes en runtime: uso del módulo eBPF para interceptar shells no permitidas, herramientas de reconocimiento y conexiones a puertos C2 conocidos (4444, 1337).
-- Cuadro de mando de cumplimiento: consola web en el puerto 8080 para revisar puntuaciones de cumplimiento por flota y aplicar remediación en un clic.
+- Puerta de calidad de seguridad en CI/CD: el escáner AST y la base de datos SQLite de CVE se ejecutan en cada *pull request* antes del despliegue, rechazando manifiestos con secretos, privilegios elevados o imágenes vulnerables.
+- Admisión en tiempo real en clúster: los webhooks validante y mutante interceptan la creación de pods, aplican el veto a 35,0/100 y parchean automáticamente configuraciones inseguras antes de que el pod arranque.
+- Auditoría de imágenes en entornos con restricciones de red: el cliente OCI v2 y el desempaquetador en Python puro permiten inspeccionar capas y SBOM sin demonio Docker ni acceso a internet.
+- Detección de anomalías de comportamiento en producción: el modelo GMM + Isolation Forest consume métricas de Prometheus para alertar de picos de CPU, memoria o red compatibles con criptominería o exfiltración.
+- Cumplimiento normativo y auditoría: la generación de certificados de auditoría y el mapeo a PCI-DSS, SOC 2, HIPAA, ISO 27001 y NIST 800-190 sirven para justificar controles ante revisores externos.
+- Gestión de vulnerabilidades de la cadena de suministro: la exportación a CycloneDX y SPDX y la sincronización con OSV.dev permiten integrar hallazgos en plataformas corporativas de gestión de vulnerabilidades.
+- Priorización de riesgos por rutas de ataque: el motor de DAG identifica rutas Ingress → Service → Pod → ServiceAccount → RBAC → Secret y prioriza remediaciones según el blast radius calculado.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la información disponible en el sentido habitual (MMLU, HumanEval, GSM8K). La model card incluye métricas propias del sistema, que se recogen a continuación tal como las declara el autor, sin verificación independiente:
-
-| Métrica declarada | Valor | Contexto |
+| Métrica declarada | Valor | Fuente |
 |---|---|---|
-| Precisión zero-shot del Model 11 | 100 % | Sobre 10 charts de Helm de terceros (GitLab, Prometheus, Cert-Manager, Vault, etc.) |
-| Falsos negativos en exploits críticos | 0,0 % | Gracias al veto determinista |
-| Latencia del escáner AST | 2–8 ms por carga | 56 reglas V01–V56 |
-| Latencia del desempaquetador de capas | < 600 ms | Debian, Ubuntu, Alpine |
-| Latencia de consulta CVE | < 1 ms | SQLite embebida, 349+ CVEs |
-| Latencia de detección eBPF | < 0,5 ms | Syscalls `execve`, `openat`, `ptrace`, `connect` |
-| Tests del proyecto | 596 superados | Según badge del repositorio |
+| Tests automáticos | 702 superados | Badge de la model card |
+| "Model 11" zero-shot | 100 % de precisión declarada | Badge de la model card |
+| Falsos negativos en exploits críticos | 0,0 % declarado | Model card |
+| Latencia del escáner AST | 2 a 8 ms por carga de trabajo | Model card |
+| Latencia del desempaquetador de capas | < 600 ms | Model card |
+| Consultas CVE | < 1 ms sobre 349+ CVE indexadas | Model card |
+| Generalización zero-shot | 10 charts de Helm de terceros (GitLab, Prometheus, Cert-Manager, Vault, entre otros) | Model card |
+
+No se han publicado resultados en benchmarks estándar de modelos (MMLU, HumanEval, GSM8K) porque el artefacto no es un modelo de lenguaje. Las cifras anteriores son afirmaciones del autor sin metodología pública ni evaluación independiente.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no aplica en el sentido de un LLM; el artefacto `joblib` de 0,2 GB se carga en memoria RAM. Se recomienda al menos 1–2 GB de RAM libre para el modelo y la base SQLite asociada.
-- GPU recomendadas: no se especifican; el ensemble XGBoost/Random Forest puede ejecutarse en CPU. No se documenta soporte CUDA.
-- Compatibilidad con GPU de consumo: no disponible; el diseño descrito es CPU-céntrico (Python puro, SQLite embebida, streaming en memoria).
-- Opciones de despliegue: CLI `k8s-sec` (`pip install -e .` o binario en `bin/k8s-sec`), chart de Helm `charts/k8s-security` v2.0.0 con automatización TLS vía Cert-Manager y ServiceMonitors de Prometheus, consola web en el puerto 8080 y webhooks en HTTPS :8443. No se mencionan vLLM, llama.cpp, Ollama ni TGI, que no aplican.
-- Latencia y throughput: el autor declara 2–8 ms por workload en el escáner AST, menos de 600 ms en el desempaquetado de capas y menos de 0,5 ms en la interceptación eBPF. No se publican cifras de throughput agregado.
+- El paquete ocupa 0,2 GB en el repositorio; la inferencia de XGBoost, Random Forest, GMM e Isolation Forest sobre unas decenas de características se ejecuta en CPU sin GPU.
+- No se requiere VRAM dedicada ni GPU de clase A100, H100 o RTX 4090.
+- Cualquier CPU de propósito general es suficiente; no se declaran requisitos mínimos de memoria RAM, pero el desempaquetado de imágenes en memoria (`BytesIO`) puede requerir varios GB para imágenes grandes.
+- Opciones de despliegue: el artefacto se carga con la librería `joblib` desde Python 3.10 o superior, según los badges de la model card; no hay soporte declarado para vLLM, llama.cpp, Ollama ni TGI.
+- El despliegue completo de la plataforma se ofrece como chart de Helm v2.0.0 con webhooks y consola web en el puerto 8080; no se publican cifras de latencia o throughput del proceso de inferencia más allá de las del escáner AST y el desempaquetador.
 
 ## Comparativa con modelos similares
 
-| Herramienta | Enfoque | Contexto / alcance | Rendimiento declarado | Licencia | Disponibilidad |
+| Modelo o herramienta | Naturaleza | Parámetros | Contexto | Licencia | Notas |
 |---|---|---|---|---|---|
-| `JayanthaNayak/k8s_security_assessment` | Ensemble ML + reglas AST + eBPF + webhooks | Manifiestos, imágenes, runtime Prometheus | 2–8 ms por workload; 100 % zero-shot según el autor | No disponible en HF; badge Apache-2.0 en GitHub | Hugging Face, 0 descargas |
-| Kubescape | Reglas y controles de seguridad Kubernetes | Manifiestos y clúster | Referenciado por el autor como más lento (1.000x–3.000x) | Apache-2.0 | Proyecto open source consolidado |
-| Trivy | Escaneo de vulnerabilidades de imágenes y manifiestos | Imágenes, SBOM, IaC | Referenciado por el autor como más lento | Apache-2.0 | Proyecto open source consolidado |
-| `JayanthaNayak/K8s_Security_tool` | Clasificación tabular con Random Forest | 17 características de seguridad | No disponible | MIT | Hugging Face, 1 like |
+| JayanthaNayak/k8s_security_assessment | Ensamblado ML clásico + plataforma de seguridad | no disponible | no disponible | no disponible en la ficha (badge Apache-2.0 en el repositorio) | 0 descargas, 1 like; afirmaciones sin validación externa |
+| Kubescape | Escáner de configuración de Kubernetes basado en reglas | no aplica | no aplica | Apache-2.0 | Proyecto CNCF, ampliamente auditado |
+| Trivy | Escáner de vulnerabilidades de imágenes y configuraciones | no aplica | no aplica | Apache-2.0 | Mantenido por Aqua Security, base de datos de CVE pública |
+| OPA Gatekeeper / Kyverno | Motores de políticas para admisión en Kubernetes | no aplica | no aplica | Apache-2.0 | Enfoque basado en políticas declarativas, sin ML |
 
-No se dispone de datos independientes que permitan verificar las comparativas de latencia declaradas por el autor frente a Kubescape o Trivy.
+La comparación directa es limitada porque no existen modelos de la misma categoría con especificaciones publicadas; las alternativas son herramientas de seguridad basadas en reglas o en bases de datos de vulnerabilidades, no artefactos de machine learning.
 
 ## Limitaciones y advertencias
 
-- El repositorio no declara licencia en los metadatos de Hugging Face; la model card enlaza un badge Apache-2.0 al repositorio de GitHub, pero la licencia efectiva del artefacto publicado no está confirmada. Verificar antes de cualquier uso comercial.
-- No hay pipeline, idiomas ni descargas declarados; el proyecto tiene cero descargas y un único like, lo que indica ausencia de validación por parte de la comunidad.
-- Las métricas de rendimiento (100 % zero-shot, 0,0 % de falsos negativos, latencias de milisegundos) proceden exclusivamente del autor y no han sido replicadas de forma independiente.
-- El artefacto es un `joblib` de 0,2 GB sin documentación de esquema de características, versiones de dependencias ni procedimiento de reproducción del entrenamiento; la integración en producción requeriría ingeniería inversa del pipeline.
-- El veto determinista que limita la puntuación a 35,0 puede enmascarar la severidad relativa entre distintos exploits críticos, ya que colapsa varios escenarios en un mismo techo.
-- El Model 12 no supervisado depende de una línea base de comportamiento normal; cambios legítimos en la carga de trabajo pueden generar falsos positivos si la EMA no se ajusta adecuadamente.
-- La base CVE embebida con 349+ entradas es reducida frente a los feeds NVD/GHSA completos y requiere sincronización con OSV.dev para no quedar desactualizada.
-- No se documentan sesgos ni evaluación de robustez frente a manifiestos adversariales diseñados para evadir las 56 reglas AST.
-- Riesgo de alucinación: no aplica en el sentido de un LLM, pero el sistema puede producir falsos negativos ante configuraciones no cubiertas por las reglas o el espacio de características del ensemble.
+- La model card contiene afirmaciones superlativas no verificadas (100 % de precisión zero-shot, 0,0 % de falsos negativos, "1000x a 3000x más rápido que Kubescape o Trivy"); no se documenta la metodología de evaluación ni el conjunto de prueba.
+- No se describe el conjunto de entrenamiento ni el proceso de etiquetado, por lo que el riesgo de sobreajuste a los datos del autor es alto y desconocido.
+- No hay información sobre sesgos, dominio de aplicación ni comportamiento fuera de los manifiestos Helm de Kubernetes.
+- Riesgo de falsos positivos y negativos en producción: el veto determinista a 35,0 puede bloquear despliegues legítimos con contenedores privilegiados o capacidades necesarias.
+- La licencia no está declarada en la ficha de Hugging Face; el badge de Apache-2.0 en el repositorio no es un consentimiento explícito para el uso comercial del artefacto en Hugging Face.
+- El artefacto se empaqueta con `joblib`, lo que introduce un riesgo de seguridad al deserializar código arbitrario: debe cargarse únicamente en entornos aislados y desde fuentes fiables.
+- El repositorio tiene 0 descargas y un único like; no existe validación de la comunidad ni auditoría de terceros.
+- Los webhooks de admisión, si se despliegan, tienen acceso de escritura a la creación de pods en el clúster y requieren la misma revisión de seguridad que cualquier componente con privilegios elevados.
+- No hay idiomas, contexto ni formato de pesos aplicables, por lo que cualquier integración debe tratar el artefacto como una librería de puntuación, no como un modelo generativo.
 
 ## Enlaces
 
-- Modelo en Hugging Face: https://huggingface.co/JayanthaNayak/k8s_security_assessment
-- Modelo relacionado `K8s_Security_tool`: https://huggingface.co/JayanthaNayak/K8s_Security_tool
-- Perfil del autor en Hugging Face: https://huggingface.co/JayanthaNayak
-- Repositorio GitHub referenciado en la model card: https://github.com/Jayanthanayak/K8S-security-assessment
-- Workflow de CI de seguridad: https://github.com/Jayanthanayak/K8S-security-assessment/actions/workflows/k8s_security_gate.yml
-- OSV.dev (fuente de feeds CVE citada): https://osv.dev
+- Hugging Face: https://huggingface.co/JayanthaNayak/k8s_security_assessment
+- Repositorio y GitHub Actions citados en la model card: https://github.com/Jayanthanayak/K8S-security-assessment
+- Workflow de CI Security Gate: https://github.com/Jayanthanayak/K8S-security-assessment/actions/workflows/k8s_security_gate.yml
+- OSV.dev (fuente de sincronización de CVE): https://osv.dev
+- CycloneDX: https://cyclonedx.org
+- SPDX: https://spdx.dev

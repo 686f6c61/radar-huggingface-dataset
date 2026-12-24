@@ -2,96 +2,104 @@
 
 ## Resumen
 
-DeepSeek-V4.1-Flash-1214-U312-Thor es una version podada y cuantizada del checkpoint DeepSeek-V4.1-Flash-1214 de DeepSeek, publicada por el usuario patrickbdevaney. El modelo conserva 312 de los 384 expertos enrutados por capa (6 activos mas 1 compartido) y cuantiza los expertos mantenidos a una media de 1,767 bits por peso (IQ1_M en su mayoria), mientras que los pesos densos se sirven desde un overlay NVFP4 redondeado con GPTQ sobre los tensores FP8/BF16 originales.
+DeepSeek-V4.1-Flash-1214-U312-Thor es una version cuantizada y podada del modelo MoE DeepSeek-V4.1-Flash-1214 (unos 763.000 millones de parametros), publicada por el usuario patrickbdevaney con el objetivo de hacerlo caber en los 128 GB de memoria unificada de una unica placa NVIDIA Jetson AGX Thor. La variante aplica poda de expertos (se conservan 312 de los 384 expertos enrutados por capa), un pool de expertos en precision mixta de aproximadamente 1,77 bits por peso (mayoritariamente IQ1_M) y un overlay NVFP4 para el camino denso (atencion, indexador disperso y experto compartido).
 
-El objetivo del autor es empaquetar un modelo MoE de gran tamano en una unica Jetson AGX Thor de 128 GB, con las tablas Engram leidas por token desde NVMe y las capas especulativas DSpark/MTP del modelo base intactas. El pipeline image-text-to-text se mantiene, con el ViT y el aligner en BF16 sin modificar. La relevancia practica esta en la inferencia local de un MoE de estas dimensiones en hardware edge: el autor reporta 24,08 tok/s a 8K de contexto y 22,42 tok/s a 200K en la propia Thor.
-
-La ficha se basa exclusivamente en la informacion publicada en la model card y en los metadatos de Hugging Face; los datos no presentes se marcan como no disponibles.
+El modelo mantiene las capacidades del modelo base: generacion de texto, conversacion, tool calling con llamadas en paralelo, vision (pipeline `image-text-to-text`) y capas especulativas DSpark/MTP del propio modelo base. Se sirve mediante un motor CUDA propio con API compatible con OpenAI, y tambien existe una version GGUF para llama.cpp. Su relevancia radica en que demuestra inferencia de un MoE de gran escala en hardware de borde con memoria unificada, con 24,1 tok/s en decodificacion simple y 32,1 tok/s con decodificacion especulativa a 8K de contexto.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | MoE transformer (modelo base DeepSeek-V4.1-Flash-1214) con capas especulativas DSpark/MTP y modulo de vision ViT + aligner |
-| Parametros totales | no disponible (repo de 123,7 GB; build en disco 116.321.609.191 bytes, 108,3 GiB, mas 3,42 GiB por overlay) |
-| Parametros activos | 6 expertos enrutados activos por capa, mas 1 experto compartido (312 de 384 expertos enrutados conservados) |
-| Longitud de contexto | no disponible como maximo declarado; se evaluan 8K y 200K en las gates |
-| Tipos de cuantizacion | Expertos: IQ1_M (12.368 slots), MXFP4 (77), IQ2_XXS (21), IQ2_XS (7), Q3_K (7); media 1,767 bpw. Pesos densos: overlay NVFP4 con redondeo GPTQ (recomendado) u overlay NVFP4 RTN. Vision y MTP en BF16 |
-| Idiomas soportados | no disponible (la gate G-KL incluye 3 filas multilingues, sin detalle de idiomas) |
-| Licencia | MIT (heredada del modelo base) |
-| Formato de pesos | safetensors en layout propietario `thor-v1` con manifiesto `thor.json`; version GGUF para llama.cpp publicada por separado |
+| Arquitectura | Mixture-of-Experts (MoE) transformer con 40 capas, 384 expertos enrutados por capa en el modelo base, mas dos tablas de lookup Engram n-gram |
+| Parametros totales | ~763.000 millones (modelo base); build podado U312g con 312 de 384 expertos por capa (12.480 slots de experto conservados) |
+| Parametros activos | no disponible |
+| Longitud de contexto | Hasta 200K medido en el motor CUDA; configuracion de arranque por defecto 32K |
+| Tipos de cuantizacion | IQ1_M (12.368 de 12.480 slots de experto), IQ2_XXS, IQ2_XS, Q3_K para expertos sensibles, MXFP4 para 77 super-expertos, NVFP4 con redondeo GPTQ para el camino denso; ~1,77 bits/peso en el pool de expertos |
+| Idiomas soportados | no disponible |
+| Licencia | MIT |
+| Formato de pesos | Pesos propietarios del motor CUDA (108,3 GiB build + 3,42 GiB overlay NVFP4); version alternativa en GGUF (104,8 GB) |
 
 ## Arquitectura y entrenamiento
 
-El modelo parte del checkpoint `deepseek-ai/DeepSeek-V4.1-Flash-1214` (commit `1589ebaad349c28fa53ee02584ff0b48c1728522`). Es un MoE con 384 expertos enrutados por capa, de los que se conservan 312 mediante poda (keep-set con huella `96ec2d14…` en `keepset.json`). Los 12.480 slots de expertos conservados se cuantizan con una mezcla de tipos: mayoritariamente IQ1_M, con 77 slots MXFP4 copiados bit-exactos del origen y un numero reducido de IQ2_XXS, IQ2_XS y Q3_K. El reparto por capa esta en `thor.json`. Los pesos densos se sirven desde un overlay NVFP4 (40 archivos de capa por conjunto), con dos variantes: `overlay_nvfp4_gptq/` (redondeo GPTQ, configuracion recomendada y sujeta a gates) y `overlay_nvfp4/` (RTN, solo de referencia). Las 3 capas DSpark/MTP del modelo base (`mtp-0..2.safetensors`) y el ViT mas aligner (`vision.safetensors`) se mantienen en BF16 sin cambios.
+El modelo base es un transformer MoE de 40 capas con 384 expertos enrutados por capa, donde reside la practica totalidad de los ~763.000 millones de parametros, complementado con dos tablas de lookup Engram n-gram de unos 203 GB. La variante U312g reduce el modelo a 128 GB mediante cuatro tecnicas: poda de expertos por saliencia (masa de enrutamiento y norma de salida medidas por dominio sobre un corpus de calibracion, con un solver que elige conjuntamente el conjunto de expertos a conservar y la precision de cada uno bajo un presupuesto fijo de bytes); pool de expertos en precision mixta a ~1,77 bits por peso; overlay NVFP4 con redondeo GPTQ para atencion, indexador disperso y experto compartido; y mantencion de Engram en NVMe mediante lecturas `O_DIRECT` de unos pocos KB por token, de modo que sus ~203 GB nunca entran en RAM.
 
-No se documenta en la informacion disponible el numero de tokens de entrenamiento, la composicion del dataset ni si hubo RLHF o DPO; el modelo es una derivacion cuantizada y podada del base, no un entrenamiento nuevo. La innovacion tecnica destacable es el empaquetado para una Jetson AGX Thor de 128 GB: las tablas Engram se leen por token desde NVMe y el layout `thor-v1` incluye manifiestos con bytes y sha256 por archivo y por tensor. El autor declara "healing: none", es decir, no se aplica correccion posterior a la cuantizacion.
+No se dispone de informacion sobre el entrenamiento del modelo base (numero de tokens, composicion del dataset, RLHF/DPO). La innovacion destacable de esta variante es la combinacion de poda selectiva de expertos con cuantizacion extrema y decodificacion especulativa mediante las capas DSpark/MTP del propio modelo base, que elevan el rendimiento de 24,1 a 32,1 tok/s (2,71 tokens por paso de verificacion).
 
 ## Capacidades
 
-- Generacion de texto y razonamiento en el pipeline image-text-to-text, con el modulo de vision del modelo base conservado en BF16 (no evaluado por separado en este build).
-- Soporte de tool calling y llamadas paralelas: la gate G-ENC verifica 5/5 tests golden del renderer y parser de tool calls y 2/2 round trips exactos de llamadas paralelas; G-SMOKE confirma hasta 3 tool calls en un turno.
-- Capacidades multilingues presentes en las gates (3 filas multilingues en G-KL), aunque sin listado de idiomas.
-- Decodificacion especulativa con las capas DSpark: 32,08 tok/s a 8K con 2,71 tokens por paso de verificacion.
-- Contexto largo operativo: 22,42 tok/s a 200K de contexto en la Jetson AGX Thor.
-- Modo thinking: no disponible en la informacion proporcionada.
-- Audio: no disponible.
+- Generacion de texto y conversacion multi-turno con contexto de hasta 200K tokens.
+- Tool calling y function calling, incluido soporte de llamadas en paralelo, con el parser del modelo base 1214.
+- Capacidades de vision mediante torre visual heredada del modelo base (pipeline `image-text-to-text`).
+- Decodificacion especulativa nativa con capas DSpark/MTP del modelo base.
+- Razonamiento y generacion de codigo (capacidades heredadas del modelo base; sin benchmarks de tarea publicados todavia).
+- Servidor con API compatible con OpenAI (streaming, tool calls e imagenes).
+- Capacidades multilingues: no disponible.
 
 ## Casos de uso
 
-- Asistente local en Jetson AGX Thor: el modelo cabe en una unica placa de 128 GB con 4,60 GiB libres en el peor caso medido, lo que permite desplegar un MoE de gran tamano en entornos edge sin GPU de datacenter.
-- Atencion al cliente automatizada con contexto largo: los 200K de contexto a 22,42 tok/s permiten mantener conversaciones multi-turno con historial extenso y documentos adjuntos en el mismo prompt.
-- Agentes con tool calling en produccion: el parser y renderer de tool calls pasan 5/5 tests golden y soportan llamadas paralelas (hasta 3 por turno), lo que encaja en pipelines de agentes que consultan varias APIs por paso.
-- Procesamiento de documentos con vision: el ViT y el aligner en BF16 permiten tareas image-text-to-text como extraccion de informacion de capturas o formularios, aunque el autor no ha evaluado esta parte por separado en este build.
-- Generacion de codigo asistida en local: el modelo hereda las capacidades del base DeepSeek-V4.1-Flash-1214 y puede integrarse en IDE o CLI con tool calling para ejecutar comandos y editar archivos.
-- Razonamiento multi-paso con decodificacion especulativa: las capas DSpark dan 2,71 tokens por paso de verificacion, util en tareas de cadena de pensamiento donde la latencia por token es critica.
-- Despliegue en entornos con conectividad limitada: al residir integramente en una Thor con tablas Engram en NVMe, es adecuado para escenarios sin acceso a la nube.
+- Inferencia en el borde con Jetson AGX Thor: despliegue de un MoE de 763.000 millones de parametros en una unica placa de 128 GB con memoria unificada, util para robots, vehiculos o instalaciones sin centro de datos.
+- Asistente conversacional local con contexto largo: el motor mantiene 22,4 tok/s incluso a 200K de contexto, lo que permite resumir documentos extensos o mantener sesiones largas sin salir del dispositivo.
+- Automatizacion con tool calling: la fidelidad del 0,979 en top-1 sobre nombres y parametros de llamadas frente al modelo sin podar lo hace adecuado para agentes que invocan APIs en produccion.
+- Analisis de imagenes y documentos: la torre visual permite procesar capturas, diagramas o documentos escaneados junto con texto en el mismo flujo.
+- Prototipado de agentes multi-paso: el soporte de llamadas en paralelo y la API compatible con OpenAI facilitan integrarlo en frameworks de agentes existentes.
+- Investigacion sobre cuantizacion extrema: el repositorio documenta gates de calidad registrados antes de los datos y metricas de fidelidad (KL top-32 de 0,7511 y acuerdo top-1 de 0,7278), lo que lo convierte en una referencia reproducible para estudiar poda y cuantizacion de MoE.
+- Servicio local con llama.cpp: la version GGUF permite desplegar el modelo en DGX Spark, AMD Strix Halo o Apple Silicon de 128 GB (recetas no probadas), a costa de unas 3 veces menos velocidad (~8,1 tok/s).
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible. La model card solo reporta gates de correctitud y rendimiento medidos en una Jetson AGX Thor:
+No se han publicado resultados de benchmarks de tarea en la informacion disponible. El autor indica explicitamente que todavia no hay puntuaciones de tareas (codigo, matematicas, conocimiento, uso de herramientas) frente al modelo base y que se publicaran en la model card.
 
-| Gate | Regla registrada | Medido | Veredicto |
-|---|---|---|---|
-| G-ENC | 5 tests golden del renderer/parser de tool calls y round trip exacto de llamadas paralelas | goldens 5/5, round trips paralelos 2/2 | PASS |
-| G-KL | 15 filas held-out (104.107 tokens puntuados: 11 toolcall, 3 multilingue, 1 conocimiento), teacher-forced contra logits del profesor 1214; top-32 KL <= 0,60 y top-1 >= 0,75; enmienda del 2026-12-15: KL no mayor que el 1017 U312g re-ponderado a esta mezcla (0,8414) y KL <= 0,10 en tokens de nombre/parametro de tool call | top-32 KL 0,7511, top-1 0,7278; tokens de tool call: KL 0,0341, top-1 0,9787 | PASS bajo la regla enmendada (FAIL con la regla original) |
-| G-SMOKE | Carga del motor; decode plano a 8K >= 24,0 tok/s; a 200K >= 22,0 tok/s; >= 3,0 GiB de memoria host libre; 20 prompts fijos sin bucles greedy | 8K: 24,08 tok/s; 200K: 22,42 tok/s; memoria libre minima 4,60 GiB; 20/20 prompts ok, 0 bucles | PASS |
+Las metricas disponibles son de fidelidad frente al modelo base sin podar y de velocidad:
 
-Medidas adicionales no sujetas a gate: decodificacion especulativa con capas DSpark a 8K de contexto 32,08 tok/s (2,71 tokens por paso de verificacion); prefill de 311 tok/s a 8K de contexto. El autor advierte que las evaluaciones comparativas contra la release 1017 U312g (conjunto L2 de 21 suites y otras medidas S10) aun no se han ejecutado y que los resultados de calidad y velocidad de la ficha 1017 no deben darse por heredados.
+| Metrica | Motor CUDA (este repo) | llama.cpp (GGUF) |
+|---|---|---|
+| Decodificacion simple | 24,1 tok/s @ 8K; 22,4 tok/s @ 200K | ~8,1 tok/s (16K contexto) |
+| Decodificacion especulativa | 32,1 tok/s @ 8K (2,71 tokens por paso) | ~9,1 tok/s (DSpark drafter) |
+| Prefill | 311 tok/s @ 8K | lento en prompts largos |
+| KL top-32 al modelo base | 0,7511 | 0,7406 |
+| Acuerdo top-1 | 0,7278 | 0,7295 |
+| Memoria libre minima | 10,1 GiB simple; 4,6 GiB especulativa | 11,6 GiB simple; 3,8 GiB con drafter |
+| Pesos | 108,3 GiB build + 3,42 GiB overlay NVFP4 | 104,8 GB GGUF |
+
+Ademas, en los tokens de nombre y parametros de tool calls sobre filas reservadas, el acuerdo top-1 con el modelo 1214 sin podar es de 0,979 (KL 0,034).
 
 ## Requisitos de hardware
 
-- VRAM/almacenamiento: build de 108,3 GiB en disco mas 3,42 GiB del overlay NVFP4 cargado; disenado para una unica NVIDIA Jetson AGX Thor de 128 GB.
-- GPU recomendadas: Jetson AGX Thor (unico hardware validado en las gates). No hay datos de despliegue en A100, H100 ni RTX 4090.
-- GPU de consumo: no disponible; el layout `thor-v1` y las tablas Engram en NVMe estan orientados a Thor.
-- Opciones de despliegue: motor propio con layout `thor-v1` y script de arranque que espera `reap_keepset.json`; version GGUF para llama.cpp publicada en un repositorio separado.
-- Memoria host: al menos 3,0 GiB libres exigidos por G-SMOKE; minimo medido 4,60 GiB.
-- Latencia y throughput: 24,08 tok/s a 8K en decode plano, 22,42 tok/s a 200K, 32,08 tok/s a 8K con decodificacion especulativa y prefill de 311 tok/s a 8K, todo medido en Jetson AGX Thor.
+- VRAM/memoria: 128 GB de memoria unificada en NVIDIA Jetson AGX Thor; el motor CUDA solo soporta `sm_110a` y requiere CUDA 13 y liburing.
+- GPU recomendadas: NVIDIA Jetson AGX Thor (128 GB) es el unico dispositivo probado. Otras maquinas de 128 GB (DGX Spark, AMD Strix Halo 128 GB, Apple Silicon 128 GB) requieren la version GGUF y el fork de llama.cpp; son plausibles pero no estan probadas.
+- Disco: unos 124 GB para el repositorio (incluye ambos overlays) mas unos 203 GB en NVMe local para los dos ficheros de filas Engram.
+- Consumer GPU: no cabe en GPUs de consumo convencionales; el requisito minimo es un dispositivo de 128 GB de memoria unificada.
+- Opciones de despliegue: motor CUDA propio con API compatible con OpenAI (servidor y script de arranque en `cuda/` del repositorio de pipeline); llama.cpp mediante el fork del autor y la version GGUF.
+- Latencia y throughput: 24,1 tok/s en decodificacion simple a 8K, 22,4 tok/s a 200K, 32,1 tok/s con decodificacion especulativa a 8K y 311 tok/s de prefill a 8K.
+- Advertencia operativa: no arrancar el motor junto a otro proceso que cargue modelos, ya que en la memoria unificada de Thor puede provocar un reinicio forzado de la placa.
 
 ## Comparativa con modelos similares
 
 | Modelo | Parametros | Contexto | Rendimiento | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| DeepSeek-V4.1-Flash-1214-U312-Thor (este) | 312 de 384 expertos por capa, 6 activos + 1 compartido; 1,767 bpw en expertos | 200K evaluados | 24,08 tok/s a 8K y 22,42 tok/s a 200K en Thor; top-32 KL 0,7511 frente al profesor 1214 | MIT | Hugging Face, layout `thor-v1` |
-| DeepSeek-V4.1-Flash-1017-U312-Thor | Mismo esquema U312 + overlay NVFP4 GPTQ sobre el checkpoint 1017 | no disponible | kl32 0,473 en panel L1 de 69 filas; KL 0,899 en la categoria toolcall | MIT | Hugging Face |
-| DeepSeek-V4.1-Flash-1214-U312-GGUF | Misma poda U312 en formato GGUF | no disponible | no disponible | MIT | Hugging Face (repositorio separado del mismo autor) |
-| deepseek-ai/DeepSeek-V4.1-Flash-1214 (base) | 384 expertos enrutados por capa; pesos FP8/BF16 | no disponible | referencia (profesor de las gates) | MIT | Hugging Face |
+| DeepSeek-V4.1-Flash-1214-U312-Thor (este) | ~763.000 M (base), 312/384 expertos por capa | hasta 200K | 24,1 tok/s simple, 32,1 tok/s especulativa en Jetson Thor; sin benchmarks de tarea | MIT | Hugging Face, motor CUDA propio y GGUF |
+| DeepSeek-V4.1-Flash-1214 (base) | ~763.000 M | no disponible | referencia de fidelidad; no cabe en 128 GB sin cuantizar/podar | no disponible | Hugging Face (`deepseek-ai/DeepSeek-V4.1-Flash-1214`) |
+| DeepSeek-V4.1-Flash-1214-128GB-312E-IQ1M-GGUF | mismos pesos en GGUF (104,8 GB) | 16K medido | ~8,1 tok/s simple, ~9,1 tok/s con drafter | MIT | Hugging Face, llama.cpp fork |
+
+No se dispone de datos de otros modelos comparables de la misma categoria en la informacion proporcionada.
 
 ## Limitaciones y advertencias
 
-- La gate G-KL fallo sus limites registrados originalmente (KL <= 0,60 y top-1 >= 0,75); el autor acepto el build comparando contra una estimacion del 1017 U312g re-ponderado a la misma mezcla (0,7511 frente a 0,8414). La top-1 agreement (0,7278) sigue por debajo del 0,75 registrado.
-- Las filas de G-KL son mayoritariamente de tool call (11 de 15), sin filas de texto general ni de matematicas; los valores no son comparables con las metricas L1 de 69 filas de la ficha 1017.
-- Las evaluaciones comparativas contra la release 1017 (conjunto L2 de 21 suites y otras medidas S10) estan pendientes y son informativas; no se deben asumir los resultados de calidad y velocidad de la 1017.
-- El modulo de vision (ViT y aligner BF16) no se ha evaluado por separado en este build.
-- La cuantizacion a 1,767 bpw en los expertos y el overlay NVFP4 implican perdida de precision frente al modelo base; el autor no aplica "healing" posterior.
-- El layout `thor-v1` y la lectura de tablas Engram desde NVMe estan ligados a la Jetson AGX Thor; no hay datos de portabilidad a otras GPU.
-- No se dispone de listado de idiomas soportados ni de evaluaciones de sesgo o alucinacion en la informacion proporcionada.
-- La licencia MIT se hereda del modelo base; no se documentan restricciones adicionales de uso comercial en la model card.
-- El autor no ha publicado resultados de benchmarks estandar (MMLU, HumanEval, GSM8K u otros) para este build.
+- No hay benchmarks de tarea publicados frente al modelo base; el autor advierte de que los publicara, incluidos los que resulten desfavorables.
+- La poda de expertos y la cuantizacion IQ1_M introducen divergencia respecto al modelo base: KL top-32 de 0,7511 y acuerdo top-1 de 0,7278, lo que puede degradar tareas sensibles a precision.
+- Riesgo de alucinacion: no cuantificado en la informacion disponible; el modelo hereda el comportamiento del base sin evaluacion especifica.
+- El motor CUDA solo se ha probado en Jetson AGX Thor (`sm_110a`, CUDA 13, liburing); el despliegue en DGX Spark, Strix Halo o Apple Silicon es plausible pero no esta verificado.
+- La version GGUF es aproximadamente 3 veces mas lenta y muestra prefill lento en prompts largos.
+- Requiere unos 203 GB adicionales en NVMe local para los ficheros Engram; sin ellos el modelo no funciona.
+- No arrancar el servidor junto a otro proceso de carga de modelos en Thor: riesgo de reinicio forzado.
+- Idiomas soportados no disponibles en la informacion.
+- Licencia MIT: permite uso comercial, pero conviene verificar las condiciones del modelo base `deepseek-ai/DeepSeek-V4.1-Flash-1214`, cuyo licenciamiento no se detalla en la informacion disponible.
 
 ## Enlaces
 
-- Modelo en Hugging Face: https://huggingface.co/patrickbdevaney/DeepSeek-V4.1-Flash-1214-U312-Thor
+- Hugging Face (este modelo): https://huggingface.co/patrickbdevaney/DeepSeek-V4.1-Flash-1214-U312-Thor
+- Hugging Face (version GGUF): https://huggingface.co/patrickbdevaney/DeepSeek-V4.1-Flash-1214-128GB-312E-IQ1M-GGUF
 - Modelo base: https://huggingface.co/deepseek-ai/DeepSeek-V4.1-Flash-1214
-- Release anterior 1017 U312 Thor: https://huggingface.co/patrickbdevaney/DeepSeek-V4.1-Flash-1017-U312-Thor
-- Version GGUF para llama.cpp: https://huggingface.co/patrickbdevaney/DeepSeek-V4.1-Flash-1214-U312-GGUF
+- Repositorio del motor CUDA y recetas de portado: https://github.com/patrickbdevaney/deepseek-v4.1-flash-reap-thor
+- Recetas de portado (PORTING): https://github.com/patrickbdevaney/deepseek-v4.1-flash-reap-thor/tree/main/PORTING
+- Servidor CUDA y script de arranque: https://github.com/patrickbdevaney/deepseek-v4.1-flash-reap-thor/tree/main/cuda

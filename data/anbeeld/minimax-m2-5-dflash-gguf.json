@@ -30,7 +30,7 @@
     "endpoints_compatible",
     "region:us",
     "base_model:z-lab/MiniMax-M2.5-DFlash",
-    "base_model:finetune:z-lab/MiniMax-M2.5-DFlash"
+    "base_model:drafter:z-lab/MiniMax-M2.5-DFlash"
   ],
   "likes": 0,
   "downloads_30d": 0,

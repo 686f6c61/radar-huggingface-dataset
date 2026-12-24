@@ -2,80 +2,91 @@
 
 ## Resumen
 
-AI-KSK/ksk-video-167-comfyui-workflows no es un modelo de IA en sentido estricto, sino un repositorio de recursos asociado al episodio 167 del tutorial de AI-KSK sobre ComfyUI. El repositorio se presenta como un paquete de materiales de un walkthrough en video (publicado en Bilibili y YouTube) centrado en la generacion de video con personajes digitales, sintesis de voz y generacion musical dentro de flujos de trabajo de ComfyUI. El autor declara explicitamente que no esta afiliado a los autores de los modelos que menciona ni a RunningHub.
+AI-KSK/ksk-video-167-comfyui-workflows no es un modelo de IA, sino un repositorio de documentación publicado en Hugging Face por el canal AI-KSK. Corresponde al episodio 167 de su serie sobre ComfyUI y recoge notas escritas, enlaces y cuatro fotogramas fijos (archivos `covers/cover_0X.jpg`) del tutorial en vídeo titulado en chino «终于等到你!史诗级数字人V2镜像来了:"小Suno" HeartMuLa AI歌曲一键生成,Qwen3-TTS旗舰配音加持,三大数字人长视频工作流一站式打包!».
 
-El contenido del repositorio es fundamentalmente documental y promocional: cubre imagenes de portada del episodio, enlaces a plataformas de despliegue en la nube (CompShare) y enlaces de afiliado a una plataforma de APIs (88API). No se distribuyen pesos, checkpoints ni un workflow JSON redistribuible; el propio autor indica que un workflow de ComfyUI redistribuible "no esta disponible actualmente".
+El tutorial describe un flujo de trabajo de generación de avatares digitales de vídeo largo que combina el modelo de música HeartMuLa, la síntesis de voz Qwen3-TTS y rutas de animación como InfiniteTalk y LTX-2, todo dentro de ComfyUI. El repositorio no incluye ningún grafo de ComfyUI ni pesos de modelos: es únicamente un registro documental del episodio.
 
-Por tanto, esta ficha documenta un artefacto de tipo tutorial/repositorio y no un modelo entrenado. Los nombres que aparecen en la model card (HeartMuLa, Qwen3-TTS, InfiniteTalk, LTX-2) corresponden a modelos o herramientas de terceros utilizados en el tutorial, no a componentes de este repositorio. Cualquier evaluacion tecnica de capacidades debe dirigirse a esos modelos por separado.
+Es relevante para quien implemente pipelines de vídeo con avatares en ComfyUI y quiera consultar qué combinación de modelos, nodos y puntos de fallo se probó, aunque la configuración ejecutable solo puede seguirse en el vídeo enlazado.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | no disponible (el repositorio no contiene un modelo; es un paquete de recursos de tutorial) |
+| Arquitectura | no disponible (repositorio de documentación, no es un modelo) |
 | Parametros totales | no disponible |
 | Parametros activos | no disponible |
 | Longitud de contexto | no disponible |
 | Tipos de cuantizacion | no disponible |
-| Idiomas soportados | no disponible (la model card incluye texto en chino e ingles, pero no declara idiomas del artefacto) |
-| Licencia | no disponible |
-| Formato de pesos | no disponible (tamano del repo: 0.0 GB; sin safetensors, GGUF ni checkpoints) |
+| Idiomas soportados | en, zh (según etiquetas y model card) |
+| Licencia | Apache-2.0 (contenidos del repositorio: notas y fotogramas) |
+| Formato de pesos | no disponible; el repositorio no distribuye pesos |
+
+Otros datos del repositorio: descargas 0, likes 0, sin pipeline declarado, tamaño 0,0 GB, creado el 2026-11-15 y actualizado el 2026-12-14.
 
 ## Arquitectura y entrenamiento
 
-No aplica. El repositorio no contiene un modelo entrenado, pesos ni codigo de entrenamiento. Se trata de un contenedor de materiales de un episodio de tutorial (descripcion, enlaces a video, imagenes de portada y enlaces de afiliado). No hay informacion sobre arquitectura de red, dataset, numero de tokens de entrenamiento ni tecnicas de alineacion (RLHF/DPO).
+No aplica. El repositorio no contiene ningún modelo entrenado ni red neuronal propia: la model card indica explícitamente que AI-KSK no ha entrenado los modelos utilizados, no redistribuye sus pesos y no reclama autoría sobre ellos. La tabla de activos del repositorio se limita a `.gitattributes`, `LICENSE`, `README.md` y cuatro imágenes `covers/cover_01.jpg` a `cover_04.jpg`, descritas como fotogramas del episodio grabado y no como imágenes de stock.
 
-Los sistemas que se mencionan en la model card pertenecen a terceros: HeartMuLa (descrito como "pequeno Suno" para generacion de canciones), Qwen3-TTS (sintesis de voz) e InfiniteTalk / LTX-2 (rutas de generacion de video con personajes digitales). El repositorio no documenta sus arquitecturas ni su entrenamiento.
+El material técnico describe un stack de terceros (ComfyUI con nodos personalizados, HeartMuLa para música, Qwen3-TTS para voz, InfiniteTalk y la ruta LTX-2 para animación facial) y registra puntos de fallo observados, como el escaso movimiento bucal de personajes no humanos con InfiniteTalk. Los números de versión y los paquetes de nodos exactos solo aparecen en pantalla en el vídeo.
 
 ## Capacidades
 
-- No se declara ninguna capacidad de inferencia propia del repositorio.
-- El repositorio actua como indice de recursos: enlaces a video tutorial (YouTube, Bilibili), imagenes de portada e instrucciones de despliegue en la nube.
-- Menciona, como contenido del tutorial, el uso de HeartMuLa para musica, Qwen3-TTS para voz e InfiniteTalk/LTX-2 para video de personajes digitales.
-- No incluye soporte de tool calling, agentes, vision, audio ni modo de razonamiento como funcionalidad del artefacto.
-- No se declaran capacidades multilingues.
+- Documentación de un flujo de trabajo de vídeo con avatares digitales en ComfyUI, descrito paso a paso en la model card y en el vídeo.
+- Registro del briefing probado, del stack nombrado en el título y de los puntos donde falló la ejecución.
+- Publicación de cuatro fotogramas de la ejecución real grabada.
+- Enlaces a la demostración en Bilibili y YouTube.
+- No incluye grafo de ComfyUI ejecutable, pesos, benchmarks ni pipeline de inferencia.
+- No dispone de soporte de tool calling, agentes, visión, audio ni capacidades multilingües propias: no es un modelo.
 
 ## Casos de uso
 
-- Consulta de material de referencia sobre flujos de ComfyUI para video con personajes digitales: el repositorio enlaza al walkthrough en video, util para quien quiera reproducir el pipeline mostrado en el episodio 167.
-- Localizacion de enlaces a videos originales: los enlaces de YouTube y Bilibili permiten acceder al tutorial completo con explicaciones paso a paso.
-- Evaluacion de rutas alternativas para lip-sync: la model card sugiere comparar InfiniteTalk con la ruta LTX-2 cuando la boca de un personaje no humano apenas se mueve, lo que sirve como pista de diagnostico para creadores.
-- Descubrimiento de modelos de terceros: el repositorio menciona HeartMuLa y Qwen3-TTS, util como punto de partida para buscar esos modelos en sus repositorios originales.
-- Despliegue en la nube para pruebas: el enlace a CompShare permite lanzar una imagen en la nube con los recursos del episodio, aunque se trata de un enlace de referido del creador.
-- Acceso a APIs de terceros: el enlace a 88API (tambien de afiliado) permite probar APIs de modelos, con la advertencia de que el autor puede recibir comision.
+- Seguimiento del tutorial: consultar la model card como acompañamiento escrito del vídeo para reconstruir el flujo nodo a nodo de avatares digitales con HeartMuLa y Qwen3-TTS.
+- Diagnóstico de fallos de animación facial: revisar los puntos de fallo registrados (movimiento bucal insuficiente en personajes no humanos con InfiniteTalk) antes de invertir tiempo en la configuración.
+- Comparación de rutas de animación: usar el episodio para contrastar la misma imagen fija y el mismo audio procesados con InfiniteTalk y con la ruta LTX-2 de la imagen V2.
+- Punto de partida para pipelines de vídeo musical: tomar como referencia la combinación HeartMuLa (canción) más Qwen3-TTS (locución) dentro de ComfyUI.
+- Reconstrucción de ajustes en instancias propias de ComfyUI: seguir el vídeo para rehacer las partes necesarias, ajustando rutas de modelos y versiones de nodos.
+- Localización de recursos externos: acceder desde un único punto a los enlaces de los vídeos, el paquete en Drive y el espejo del episodio, si bien la propia model card advierte de que esos enlaces son dinámicos y pueden cambiar entre episodios.
+- Catalogación de episodios AI-KSK: usar la estructura del repositorio (briefing, stack, puntos de fallo) como plantilla documental para otros episodios de la serie.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible.
+No se han publicado resultados de benchmarks en la información disponible. La model card señala expresamente que no se publica ningún benchmark de tiempo de ejecución, porque el rendimiento depende de la GPU, la resolución, el número de pasos y la configuración de offload, y que cualquier cifra sin esos parámetros sería engañosa.
 
 ## Requisitos de hardware
 
-- No aplica al repositorio: no contiene pesos ni codigo ejecutable, por lo que no requiere VRAM ni GPU para su uso directo.
-- El tamano del repositorio es de 0.0 GB, coherente con un paquete de enlaces e imagenes.
-- Para ejecutar los flujos descritos en el tutorial (ComfyUI con HeartMuLa, Qwen3-TTS, InfiniteTalk o LTX-2) seria necesario consultar los requisitos de hardware de cada uno de esos proyectos por separado; no estan documentados aqui.
-- El autor ofrece una imagen en la nube (CompShare) como alternativa al despliegue local, sin detallar GPU ni VRAM asignadas.
-- Opciones de despliegue local (vLLM, llama.cpp, Ollama, TGI): no disponibles para este artefacto.
-- Latencia y throughput: no disponibles.
+- VRAM estimada: no disponible; el repositorio no ejecuta ningún modelo y no incluye un grafo que declarar.
+- GPU recomendadas: no disponible; la model card indica que todo lo mostrado en el vídeo depende del hardware y de las versiones concretas.
+- GPU de consumo: sin datos concretos; la única indicación disponible es que el rendimiento varía con la GPU, la resolución, los pasos y el offload.
+- Opciones de despliegue: ComfyUI con el build y los nodos personalizados que aparecen en el vídeo, que es la referencia de instalación de este episodio. No hay instalación posible desde el propio repositorio, que solo contiene documentación e imágenes.
+- Latencia y throughput: no disponible.
 
 ## Comparativa con modelos similares
 
-No disponible. Este repositorio no es un modelo y no existen alternativas equivalentes en la misma categoria (paquetes de recursos de tutorial) que se puedan comparar con parametros, contexto o rendimiento. Los modelos mencionados en la model card (HeartMuLa, Qwen3-TTS, InfiniteTalk, LTX-2) pertenecen a categorias distintas y deben evaluarse en sus propias fichas.
+No aplica: no es un modelo. Como repositorios de documentación sobre flujos de ComfyUI de la misma serie de AI-KSK, la alternativa natural serían otros episodios del mismo autor, cuyos datos no están disponibles en la información proporcionada.
+
+| Elemento | ksk-video-167-comfyui-workflows | Alternativas de la serie AI-KSK | Modelos de vídeo/aprendizaje citados en el episodio |
+|---|---|---|---|
+| Tipo | Repositorio de documentación | Repositorios de documentación | Modelos de terceros |
+| Parámetros | no disponible | no disponible | no disponible |
+| Contexto | no disponible | no disponible | no disponible |
+| Licencia | Apache-2.0 (contenidos) | no disponible | Términos propios de cada tercero |
+| Disponibilidad | Público en Hugging Face | Público en Hugging Face | No redistribuidos en este repositorio |
 
 ## Limitaciones y advertencias
 
-- No es un modelo: no contiene pesos, no se puede descargar para inferencia y no ofrece ninguna capacidad de generacion por si mismo.
-- El autor declara que un workflow JSON redistribuible de ComfyUI no esta disponible actualmente, lo que limita su utilidad practica como recurso reproducible.
-- La model card incluye enlaces de afiliado (CompShare y 88API) y el propio autor reconoce que puede recibir comisiones; conviene tratar el contenido promocional con cautela.
-- El autor indica que la publicacion es independiente y no esta afiliada a los autores de los modelos ni a RunningHub, por lo que no hay garantia de exactitud tecnica sobre los sistemas de terceros mencionados.
-- Sin licencia declarada: no se especifican condiciones de uso comercial ni de redistribucion.
-- Sin idiomas declarados: la model card mezcla chino e ingles, pero no se documenta soporte multilingue del artefacto.
-- Riesgo de confusion: el nombre del repositorio sugiere un modelo de video, cuando en realidad es un paquete de recursos de tutorial; verificar siempre el contenido antes de integrarlo en un pipeline.
-- Fechas de creacion y actualizacion (2026) poco habituales en el ecosistema; conviene contrastar la vigencia de los enlaces antes de usarlos.
+- El repositorio no contiene ningún grafo de ComfyUI: no se puede ejecutar ni comparar con una configuración local.
+- No se distribuyen pesos; los modelos tratados (HeartMuLa, Qwen3-TTS, InfiniteTalk, LTX-2) son releases de terceros con sus propias condiciones de licencia.
+- La licencia Apache-2.0 del repositorio cubre las notas y los fotogramas, no esos modelos ni el stack de terceros.
+- Todo lo mostrado en el vídeo es dependiente del hardware y de las versiones: reconstrucciones sobre otros builds pueden comportarse de forma distinta.
+- Los enlaces al vídeo, al paquete en Drive y al espejo se mantienen dinámicamente y pueden cambiar entre episodios.
+- El contenido del título y del tutorial está mayoritariamente en chino; las notas están en inglés, y no consta traducción al castellano.
+- No se publican benchmarks de latencia, VRAM ni calidad, por lo que no hay datos reproducibles de rendimiento.
+- El repositorio incluye un enlace de afiliación a una plataforma de API (88API) con divulgación explícita de comisión por registro; no es material técnico.
+- Ausencia total de métricas de uso (0 descargas, 0 likes) y de validación comunitaria en el momento de la consulta.
 
 ## Enlaces
 
-- Repositorio en Hugging Face: https://huggingface.co/AI-KSK/ksk-video-167-comfyui-workflows
-- Video en YouTube: https://youtu.be/LrfupTdTA_8
-- Video en Bilibili: https://www.bilibili.com/video/BV186z9BAEd5/
-- Imagen en la nube CompShare (enlace de referido): https://www.compshare.cn/images/6gjBnk7aQC3Q?referral_code=A7fTQUYY9lCDFJwA6MMvoq
-- Plataforma 88API (enlace de afiliado): https://88api.ai/sign-up?aff=usx3
+- Hugging Face: https://huggingface.co/AI-KSK/ksk-video-167-comfyui-workflows
+- Vídeo en Bilibili (chino): https://www.bilibili.com/video/BV186z9BAEd5/
+- Vídeo en YouTube: https://www.youtube.com/watch?v=LrfupTdTA_8
+- Enlace de afiliación de la plataforma citada (no técnico): https://88api.ai/sign-up?aff=usx3

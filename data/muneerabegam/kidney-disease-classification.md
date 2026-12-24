@@ -2,78 +2,98 @@
 
 ## Resumen
 
-`MuneeraBegam/kidney-disease-classification` es un repositorio publicado en Hugging Face por el usuario MuneeraBegam que, por su identificador y su clasificacion dentro de la plataforma, se presenta como un modelo o artefacto orientado a la clasificacion de enfermedad renal. No es un modelo de lenguaje generativo: no hay pipeline declarado, no consta informacion sobre arquitectura de red neuronal ni sobre datos de entrenamiento, y el tamano del repositorio es de 0.0 GB, lo que sugiere que no contiene pesos descargables o que estos no se han subido.
+`MuneeraBegam/kidney-disease-classification` es un clasificador de imagenes medicas de rinon basado en una red neuronal convolucional (CNN) implementada con TensorFlow/Keras. Lo desarrolla Muneera Begam y se publica en Hugging Face el 15 de diciembre de 2026 con licencia Apache 2.0 (la model card declara tambien MIT en los metadatos, lo que supone una contradiccion que conviene revisar antes de reutilizarlo).
 
-La model card asociada es practicamente vacia: unicamente declara la licencia Apache 2.0 en el frontmatter YAML, sin descripcion, sin especificaciones, sin ejemplos de uso ni resultados. El repositorio tiene 0 descargas y 0 likes en el momento de la consulta, y las fechas de creacion y actualizacion son del 15 de diciembre de 2026, con apenas cinco minutos de diferencia entre ambas, lo que apunta a un artefacto de pruebas o a un repositorio recien creado sin contenido sustantivo.
+El modelo resuelve una tarea concreta de vision por computador: dada una imagen de exploracion renal en formato RGB de 224 x 224 pixeles, la clasifica en una de cuatro categorias (Cyst, Normal, Stone, Tumor). No es un modelo de lenguaje ni un modelo generativo: no procesa texto, no tiene ventana de contexto y no dispone de parametros de tipo transformer. Su interes es practico y educativo, como ejemplo de extremo a extremo de un pipeline de clasificacion medica con Keras y una interfaz Gradio.
 
-Por todo ello, no es posible evaluar el modelo tecnicamente ni recomendarlo para uso en produccion. Esta ficha documenta lo que existe, senala explicitamente los datos ausentes y advierte de que cualquier uso clinico real requeriria validacion externa, trazabilidad de datos y cumplimiento normativo que aqui no se acredita.
+La ficha se limita a los datos publicados en el repositorio y la model card, que son escasos: el autor no detalla arquitectura interna, numero de parametros, composicion del dataset ni metricas.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | no disponible |
+| Arquitectura | Red neuronal convolucional (CNN) en TensorFlow/Keras |
 | Parametros totales | no disponible |
-| Parametros activos | no disponible (no consta que sea MoE) |
-| Longitud de contexto | no disponible (no es un modelo de lenguaje) |
-| Tipos de cuantizacion | no disponible |
-| Idiomas soportados | no disponible |
-| Licencia | apache-2.0 |
-| Formato de pesos | no disponible (tamano del repo: 0.0 GB) |
+| Parametros activos | no aplica (no es un modelo MoE) |
+| Longitud de contexto | no aplica (modelo de vision, no de lenguaje) |
+| Tipos de cuantizacion | no disponible (solo se distribuye el fichero Keras `kidney_model.h5`) |
+| Idiomas soportados | no disponibles (no procesa texto) |
+| Licencia | Apache 2.0 en el campo license; la model card declara ademas MIT (contradiccion sin resolver) |
+| Formato de pesos | Keras HDF5 (`kidney_model.h5`) |
+
+Datos adicionales del pipeline de inferencia publicados por el autor:
+
+| Parametro | Valor |
+|---|---|
+| Tamano de entrada | 224 x 224 pixeles |
+| Formato de entrada | RGB |
+| Normalizacion | reescalado de pixeles a 0-1 |
+| Numero de clases de salida | 4 (Cyst, Normal, Stone, Tumor) |
+| Framework | TensorFlow / Keras |
+| Tamano del repositorio | 0,0 GB segun Hugging Face (no se publican pesos en la cuenta) |
 
 ## Arquitectura y entrenamiento
 
-No se ha publicado informacion sobre la arquitectura del modelo: la model card no describe si se trata de una red convolucional, un modelo tabular clasico (por ejemplo, regresion logistica o gradient boosting) o un transformer, ni incluye diagramas, hiperparametros o configuracion de capas. Tampoco consta el numero de parametros ni el formato de serializacion de los pesos.
+La model card describe el modelo como una CNN entrenada con TensorFlow y Keras, con una entrada RGB de 224 x 224 normalizada entre 0 y 1 y cuatro clases de salida. No se especifica el numero de capas, el tipo de bloques convolucionales, la funcion de activacion final, el optimizador ni la funcion de perdida. El tamano de 224 x 224 es habitual en arquitecturas de la familia ResNet/EfficientNet, pero el autor no confirma cual se ha usado.
 
-Respecto al entrenamiento, no hay datos sobre el conjunto de datos utilizado, el numero de muestras, la procedencia de las variables clinicas o analiticas, el particionado train/validation/test, ni si se aplicaron tecnicas de regularizacion, aumento de datos o ajuste fino. No se menciona ningun proceso de RLHF, DPO ni evaluacion humana, lo cual es coherente con un artefacto de clasificacion y no de generacion. Tampoco se documentan innovaciones tecnicas ni metodos de interpretabilidad.
+Tampoco se publican los datos de entrenamiento: numero de imagenes, origen del dataset, particion entre entrenamiento, validacion y test, ni si se aplico aumento de datos. No hay informacion sobre tecnicas de regularizacion, balanceo de clases ni metricas de validacion. El repositorio ocupa 0,0 GB en Hugging Face, por lo que los pesos no estan subidos al hub a fecha de la consulta, o bien son de un tamano despreciable no reflejado.
 
 ## Capacidades
 
-- Clasificacion de enfermedad renal: el identificador del repositorio sugiere esta tarea, pero no hay documentacion que confirme el esquema de clases (binario sano/enfermo, estadios de enfermedad renal cronica, etc.).
-- Generacion de texto: no disponible; no es un modelo de lenguaje.
-- Razonamiento, codigo y matematicas: no disponibles.
-- Soporte de tool calling o function calling: no disponible.
-- Soporte de agentes y razonamiento multi-paso: no disponible.
-- Capacidades multilingues: no disponibles; no se declaran idiomas.
-- Capacidades especiales (modo thinking, vision, audio): no disponibles.
+- Clasificacion de imagenes de rinon en cuatro categorias: Cyst, Normal, Stone y Tumor.
+- Entrada de imagen RGB a 224 x 224 con reescalado a 0-1 como unico preprocesamiento documentado.
+- Inferencia con TensorFlow/Keras mediante `tf.keras.models.load_model(..., compile=False)`.
+- Salida como vector de probabilidades de cuatro elementos, del que se extrae la clase con `argmax`.
+- No soporta tool calling, function calling, agentes ni razonamiento multi-paso.
+- No soporta generacion de texto, codigo, matematicas ni vision general mas alla de la clasificacion de la imagen de entrada.
+- No tiene capacidades multilingues ni modo de razonamiento (thinking mode).
+- La model card menciona Gradio en el stack, por lo que el proyecto original incluye una interfaz de demostracion, aunque no se enlaza una demo publica.
 
 ## Casos de uso
 
-- Deteccion temprana de enfermedad renal cronica en datos tabulares: el modelo podria aplicarse a registros con variables como creatinina serica, tasa de filtrado glomerular, albuminuria o presion arterial, pero al no existir pesos ni documentacion de las features de entrada, el caso es solo hipotetico.
-- Triaje de pacientes en atencion primaria: un clasificador de este tipo podria priorizar derivaciones a nefrologia, siempre que se validase sensibilidad y especificidad en la poblacion objetivo; no hay datos para afirmarlo.
-- Investigacion academica y docencia: el repositorio puede servir como ejemplo de publicacion de artefactos en Hugging Face, aunque sin contenido tecnico que estudiar.
-- Integracion en pipelines de datos sanitarios: requeriria un formato de entrada definido y un contrato de inferencia, ambos ausentes.
-- Monitorizacion de cohortes: no aplicable sin modelo entrenado verificable ni metricas de rendimiento.
-- Auditoria de sesgos en modelos clinicos: el repositorio no aporta informacion suficiente para analizar sesgos por edad, sexo o etnia.
+- Prototipo educativo de clasificacion medica: permite a estudiantes y docentes reproducir el flujo completo de carga de imagen, normalizacion, inferencia Keras y lectura de la clase predicha, sin depender de modelos propietarios.
+- Demostracion en un curso o taller de deep learning: el ejemplo de codigo publicado es autocontenido (PIL, NumPy, TensorFlow) y sirve como plantilla para explicar preprocesamiento de imagenes y clasificacion multiclase.
+- Aplicacion Gradio de prueba interna: la dependencia de Gradio documentada permite montar una interfaz web local donde un usuario sube una exploracion y recibe la etiqueta y la confianza.
+- Revision asistida de conjuntos de datos: el modelo puede ejecutarse en lote sobre carpetas de imagenes para etiquetar preliminarmente ejemplos y detectar posibles errores de anotacion, siempre con revision humana posterior.
+- Sistema de triaje para investigacion: en un entorno controlado de estudios sobre imagenes renales, se puede usar como clasificador inicial para separar categorias como Calcini o Normal antes de un analisis manual.
+- Integracion en un pipeline de vision propio: al ser un fichero `.h5` de Keras, se puede importar dentro de un script de Python que alimente otros procesos (informes, bases de datos) con la etiqueta predicha.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible. No constan metricas de exactitud, AUC-ROC, sensibilidad, especificidad, F1 ni matrices de confusion, ni comparaciones con lineas base.
+No se han publicado resultados de benchmarks en la informacion disponible. La model card no incluye matriz de confusion, exactitud, precision, recall, F1 ni comparacion con otros clasificadores.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible; el repositorio ocupa 0.0 GB y no contiene pesos descargables.
-- GPU recomendadas: no aplica sin pesos ni arquitectura conocida.
-- Encaje en GPU de consumo: no determinable.
-- Opciones de despliegue (vLLM, llama.cpp, Ollama, TGI): no aplicables; no es un modelo de lenguaje y no hay artefactos de inferencia.
-- Latencia y throughput estimados: no disponibles.
+- VRAM estimada: no disponible. Una CNN de vision con entrada 224 x 224 suele requerir poca memoria en inferencia (del orden de cientos de MB a pocos GB), pero el autor no publica el numero de parametros ni el porcentaje de la arquitectura.
+- GPU recomendadas: no disponibles. Al tratarse de un modelo Keras de vision, funciona en CPU para inferencia puntual y se beneficia de cualquier GPU CUDA compatible con TensorFlow.
+- Cabe en GPU de consumo: previsiblemente si, por la naturaleza del modelo (CNN de imagen), aunque no se puede confirmar sin conocer la arquitectura. No hay datos para indicar modelos concretos (RTX 4090, etc.).
+- Opciones de despliegue: carga directa con TensorFlow/Keras (`tf.keras.models.load_model`), o exportacion a TensorFlow SavedModel/TFLite si se requiere. No hay conversion a GGUF ni soporte documentado para vLLM, TGI o Ollama, al no ser un modelo de lenguaje.
+- Latencia y throughput: no disponibles.
 
 ## Comparativa con modelos similares
 
-No disponible. No se han identificado en la informacion proporcionada modelos comparables de clasificacion de enfermedad renal, ni datos de parametros, contexto, rendimiento o disponibilidad de alternativas.
+| Modelo | Tipo | Parametros | Contexto | Licencia | Disponibilidad |
+|---|---|---|---|---|---|
+| MuneeraBegam/kidney-disease-classification | CNN de clasificacion de imagen (Keras) | no disponible | no aplica | Apache 2.0 / MIT (contradiccion) | Hugging Face, pesos `.h5` no publicados en el hub |
+| Clasificadores medicos de imagen en Keras/Hugging Face con fichas completas | CNN de clasificacion de imagen | depende del caso | no aplica | variable | Hugging Face |
+| Modelos de vision tipo ViT medicos (por ejemplo, variantes de MedViT o clasificadores con Vision Transformer) | Transformer de vision | cientos de millones en modelos base | no aplica | variable | Hugging Face |
+
+No se dispone de datos verificados para establecer una comparativa numerica con modelos alternativos de clasificacion de imagenes renales; cualquier cifra comparativa requeriria reentrenar y evaluar el modelo en el mismo conjunto de datos, cosa que la informacion publicada no permite.
 
 ## Limitaciones y advertencias
 
-- Ausencia total de documentacion: la model card solo contiene la licencia, sin descripcion, uso previsto ni limitaciones.
-- Repositorio vacio o sin pesos: 0.0 GB de tamano y 0 descargas sugieren que no hay modelo utilizable.
-- Sin metricas de rendimiento: imposible evaluar fiabilidad clinica o estadistica.
-- Sin trazabilidad de datos: se desconoce la procedencia, licencia y calidad del conjunto de entrenamiento, lo que impide verificar cumplimiento de normativa de proteccion de datos de salud (RGPD, HIPAA).
-- Riesgo de uso indebido en contexto clinico: un clasificador de enfermedad renal sin validacion externa no debe emplearse para decisiones medicas.
-- Licencia Apache 2.0: permite uso comercial y modificacion, pero no exime de las obligaciones regulatorias aplicables a software sanitario.
-- Sesgos desconocidos: al no haber informacion sobre la poblacion de entrenamiento, no se pueden descartar sesgos por edad, sexo, etnia o nivel socioeconomico.
-- Riesgo de alucinacion: no aplica en sentido generativo, pero si existe riesgo de predicciones erroneas sin calibracion documentada.
+- La model card declara explicitamente que las predicciones pueden ser incorrectas y que el modelo no es una herramienta de diagnostico medico; cualquier hallazgo debe revisarlo un profesional sanitario cualificado.
+- El rendimiento depende del dataset de entrenamiento y de la calidad de la imagen, pero no se publica ni el dataset ni la exactitud obtenida.
+- Contradiccion de licencia: el campo `license` indica Apache 2.0 y el bloque YAML de la model card indica MIT, dentro del mismo repositorio. Antes de cualquier uso comercial hay que resolver esa ambiguedad con el autor.
+- No se especifica si el dataset de entrenamiento tenia restricciones de uso, permisos eticos o datos sensibles de pacientes, lo que impide garantizar el cumplimiento en entornos sanitarios.
+- El orden de las clases (`["Cyst", "Normal", "Stone", "Tumor"]`) debe coincidir con el indice real usado en el entrenamiento; la propia model card avisa de ello.
+- El repositorio aparece con tamano 0,0 GB, por lo que el fichero `kidney_model.h5` puede no estar accesible en Hugging Face; la carga del ejemplo fallaria si los pesos no estan presentes.
+- No hay informacion sobre sesgos por poblacion, sexo, edad o tipo de equipo de imagen, ni sobre el comportamiento en imagenes fuera de dominio.
+- Al ser un modelo de vision aislado, no aporta trazabilidad clinica, gestion de incertidumbres ni calibracion documentada; su uso en produccion sanitaria no esta justificado con los datos disponibles.
 
 ## Enlaces
 
 - Repositorio en Hugging Face: https://huggingface.co/MuneeraBegam/kidney-disease-classification
-- No se han encontrado otros enlaces (papers, blogs, repositorios de codigo o demos) en la informacion proporcionada.
+- Model card en Hugging Face: https://huggingface.co/MuneeraBegam/kidney-disease-classification/blob/main/README.md
+- Documentacion de TensorFlow/Keras para carga de ficheros `.h5`: https://www.tensorflow.org/guide/keras/serialization_and_saving
+- Documentacion de Gradio: https://www.gradio.app/docs/

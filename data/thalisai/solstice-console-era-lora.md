@@ -2,48 +2,49 @@
 
 ## Resumen
 
-Solstice Console Era LoRA es un conjunto de cuatro adaptadores de bajo rango (LoRA) desarrollados por ThalisAI (thalismind) para el modelo de generacion de imagenes Solstice 62M, especializado en pixel art. Cada adaptador aplica un estilo visual de hardware retro concreto: 8 bits, 16 bits, consola portatil y PC de 16 colores. El modelo resuelve el problema de controlar de forma consistente la paleta, el sombreado y el contorno de los sprites generados, algo dificil de lograr solo con prompting sobre el modelo base.
+Solstice Console Era LoRA es un conjunto de adaptadores de estilo (LoRA) para el modelo de generacion de imagenes Solstice 62M en su variante pixel art, desarrollado por ThalisAI (thalismind). Su funcion es imponer cuatro esteticas de hardware retro a los sprites generados: era de 8 bits, era de 16 bits, era portatil (cuatro tonos de verde) y era PC de 16 colores. Cada adaptador tiene rango 16 y 2,5 millones de parametros, y modifica unicamente color, sombreado y contorno, manteniendo la forma y la pose que produce el modelo base para una misma semilla.
 
-Los LoRA se publican en formato safetensors con rango 16 y 2,5 millones de parametros cada uno en fp32, y se cargan sobre los pesos d62-1211 de Solstice 62M. La relevancia practica reside en que permiten obtener estilos retro coherentes en un modelo pequeno (62M de parametros) que puede ejecutarse en 1,0 a 1,4 GB de memoria GPU, lo que facilita la generacion local de assets para videojuegos. La licencia es Apache 2.0.
+El repositorio, publicado el 15 de diciembre de 2026 y actualizado el 17 de diciembre de 2026, distribuye cuatro archivos LoRA individuales en fp32 y bf16, mas un archivo unificado (`console-era-unified.safetensors`) que agrupa los cuatro estilos bajo disparadores propios. Es relevante porque permite controlar la paleta y el tratamiento grafico de sprites de videojuego sin reentrenar el modelo base, con un coste de almacenamiento de 0,1 GB y compatibilidad con ComfyUI mediante el nodo LoRA de Pixel Art Nodes.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | LoRA (adaptador de bajo rango, rank 16) sobre el modelo base Solstice 62M de text-to-image |
-| Parametros totales | 2,5M por archivo LoRA (cuatro archivos: 8-bit, 16-bit, handheld, 16-colour PC) |
-| Parametros activos | No aplica (no es MoE) |
-| Longitud de contexto | No disponible |
-| Tipos de cuantizacion | Pesos LoRA en fp32; el modelo base soporta ejecucion en 1,0-1,4 GB de VRAM segun configuracion |
-| Idiomas soportados | No disponible (prompts en ingles en los ejemplos) |
+| Arquitectura | LoRA (adaptador de bajo rango) sobre el modelo de difusion Solstice 62M |
+| Parametros totales | 2,5 millones por adaptador (rango 16) |
+| Parametros activos | no disponible |
+| Longitud de contexto | no disponible |
+| Tipos de cuantizacion | no disponible (pesos en fp32 y bf16) |
+| Idiomas soportados | no disponible |
 | Licencia | Apache 2.0 |
-| Formato de pesos | safetensors |
+| Formato de pesos | safetensors (fp32 y bf16) |
 
 ## Arquitectura y entrenamiento
 
-Cada archivo es un LoRA de rango 16 con 2,5M de parametros en fp32, entrenado sobre el modelo base Solstice 62M (release d62-1211, variante Regular). Los adaptadores se entrenaron de forma independiente: cada uno aprendio unicamente su propia era visual, por lo que el autor indica que no se ha probado cargar dos archivos a la vez. No se dispone de informacion sobre el dataset de entrenamiento, el numero de pasos ni la composicion de las imagenes utilizadas.
+Se trata de adaptadores LoRA de rango 16, con 2,5 millones de parametros cada uno, entrenados sobre los pesos de Solstice 62M en su release d62-1211 (variante Regular). Cada archivo aprendio un unico estilo: `8-bit-era` aplica rellenos planos desde una paleta maestra de 54 colores con contorno negro solido; `16-bit-era` usa color de 15 bits con rampas de tres tonos por color y contornos coloreados; `handheld-era` restringe la imagen a cuatro tonos de verde; y `16-colour-pc-era` impone una paleta fija de 16 colores con tramado en damero al 50 %.
 
-El comportamiento aprendido afecta exclusivamente a color, sombreado y contorno; la forma y la pose del sujeto siguen proviniendo del modelo base con la misma semilla. Los prompts sin las palabras de la era (por ejemplo, "8-bit era") se mantienen cercanos al modelo base, lo que permite dejar un LoRA cargado mientras se generan otros sprites.
+El archivo unificado, anadido el 17 de diciembre de 2026, combina los cuatro estilos en un solo LoRA con cuatro disparadores distintos de los textos de era originales, porque estos compartian demasiadas palabras y el archivo conjunto mezclaba los estilos. No se indica en la informacion disponible el numero de imagenes, pasos de entrenamiento ni la composicion del dataset empleado para entrenar los adaptadores.
 
 ## Capacidades
 
-- Generacion de texto a imagen especializada en pixel art de 32 px (el script `generate.py` anade el prefijo `pixel art, 32px, ` automaticamente).
-- Aplicacion de cuatro estilos retro diferenciados: 8-bit era (rellenos planos, paleta maestra de 54 colores, contorno negro solido), 16-bit era (sombreado de tres tonos, contornos coloreados), handheld era (cuatro tonos de verde) y 16-colour PC era (paleta fija de 16 colores con tramado a cuadros al 50%).
-- Control de paleta y contorno mediante palabras clave de era al inicio del prompt.
-- Compatibilidad con ComfyUI a traves del nodo LoRA de Pixel Art Nodes.
-- Funcionamiento con el modelo base en variantes Regular y Turbo (en Turbo el efecto puede ser mas intenso).
-- Capacidad de ejecucion local en 1,0 a 1,4 GB de VRAM usando el text encoder alternativo Solstice Prism 60M (`--text-encoder prism-60m`).
-- No se documentan capacidades de tool calling, agentes, razonamiento multilingue ni vision.
+- Generacion de sprites pixel art en cuatro esteticas retro diferenciadas: 8-bit, 16-bit, portatil y PC de 16 colores.
+- Control de paleta, sombreado y tipo de contorno mediante el texto de era al inicio del prompt.
+- Disparadores por archivo (`8-bit era`, `16-bit era`, `handheld era`, `16-colour PC era`) con fuerzas recomendadas de 0,75 a 1,0 (0,5 a 0,75 en el caso de 16-colour PC era).
+- Fuerza variable: los prompts sin palabras de era se mantienen cerca del modelo base, lo que permite dejar cargado un archivo para otros sprites.
+- Compatibilidad con la variante Turbo del modelo base, donde el efecto puede ser mas intenso y conviene reducir la fuerza.
+- Integracion con ComfyUI a traves del nodo LoRA de Pixel Art Nodes.
+- Sin capacidades de texto, razonamiento, codigo, vision ni tool calling: es un adaptador de generacion de imagen.
 
 ## Casos de uso
 
-- Generacion de sprites para videojuegos retro: cargando `8-bit-era.safetensors` con strength 0.75-1.0 y el prefijo "8-bit era", se obtienen sprites de relleno plano con contorno negro solido adecuados para juegos de estetica NES o similares.
-- Creacion de assets para juegos de 16 bits: con `16-bit-era.safetensors` se logran sombreados de tres tonos y contornos coloreados que imitan la paleta de 15 bits de consolas como Mega Drive o SNES.
-- Prototipado para juegos de Game Boy: `handheld-era.safetensors` convierte cualquier prompt en sprites de cuatro tonos de verde, util para maquetas o juegos con esa estetica.
-- Generacion de arte con paleta restringida para PC retro: `16-colour-pc-era.safetensors` a strength 0.5-0.75 produce imagenes con la paleta fija de 16 colores y tramado, adecuada para portadas o fondos de estilo DOS.
-- Integracion en pipelines de ComfyUI: mediante el nodo LoRA de Pixel Art Nodes se puede automatizar la generacion por lotes de sprites con un estilo fijo para un proyecto.
-- Generacion local en equipos modestos: al requerir solo 1,0-1,4 GB de VRAM con el text encoder Prism 60M, es viable en GPUs de gama media o portatiles para iterar rapidamente sobre disenos.
-- Exploracion de variantes de estilo manteniendo la composicion: al cambiar de LoRA con la misma semilla, la forma del sujeto se conserva y solo cambia el tratamiento de color, lo que permite comparar eras sobre un mismo diseno.
+- Produccion de sprites para juegos de estetica NES: cargar `8-bit-era.safetensors` con fuerza 1,0 y prefijar las descripciones con `8-bit era` para obtener personajes de relleno plano con contorno negro y paleta calida, coherente con un catalogo de assets limitado.
+- Assets para juegos de epoca de 16 bits: usar `16-bit-era.safetensors` para conseguir sombreado de tres tonos y contornos coloreados en sprites de personajes y objetos con una paleta mas saturada.
+- Prototipado para consolas portatiles monocromas: `handheld-era.safetensors` convierte cualquier descripcion en una imagen de cuatro verdes, util para maquetas de juegos con restriccion de pantalla tipo Game Boy.
+- Sprites para aventuras graficas de PC antiguas: `16-colour-pc-era.safetensors` con fuerza 0,75 genera imagenes en paleta fija de 16 colores con tramado limitado al sombreado.
+- Iteracion de direccion de arte en ComfyUI: el flujo con Pixel Art Nodes permite comparar las cuatro eras sobre el mismo seed y prompt sin cambiar el modelo base, acelerando la eleccion de estilo.
+- Generacion de conjuntos de iconos y objetos coherentes: al mantener fija la semilla, las formas coinciden entre eras y se pueden producir variantes del mismo sprite para distintas plataformas.
+- Experimentacion con LoRA unificada: cargar `console-era-unified.safetensors` una sola vez y cambiar el estilo mediante el disparador al inicio del caption, util en pipelines que generan lotes con varias esteticas.
+- Entornos con poca VRAM: el flujo completo con el codificador de texto alternativo `prism-60m` funciona en 1,0 a 1,4 GB de memoria de GPU, adecuado para estaciones de trabajo modestas.
 
 ## Benchmarks y rendimiento
 
@@ -51,33 +52,42 @@ No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada: 1,0 a 1,4 GB con el text encoder Solstice Prism 60M; el text encoder por defecto esta restringido (gated) y no se especifica su requisito de memoria.
-- GPU recomendadas: no se indica una GPU concreta; por el consumo de memoria, cualquier GPU consumer con al menos 2 GB de VRAM deberia ser suficiente en la configuracion ligera.
-- Cabe en GPU consumer: si, con el text encoder Prism 60M.
-- Opciones de despliegue: script `generate.py` del repositorio de Solstice 62M y ComfyUI mediante Pixel Art Nodes.
-- Latencia y throughput: no disponibles.
+- VRAM estimada: 1,0 a 1,4 GB de memoria de GPU para el flujo de generacion completo usando `--text-encoder prism-60m` (Solstice Prism 60M) en lugar del codificador de texto por defecto, que esta restringido.
+- El modelo base tiene 62 millones de parametros y los adaptadores 2,5 millones de parametros con rango 16, por lo que la huella de memoria es muy reducida.
+- Cabe en GPU de consumo: cualquier GPU con 2 GB o mas de VRAM es suficiente segun los requisitos indicados por el autor; no se especifican modelos concretos.
+- Opciones de despliegue: script `generate.py` del repositorio de Solstice 62M con los argumentos `--lora` y `--lora-strength`, y ComfyUI mediante el nodo LoRA de Pixel Art Nodes.
+- Tamano del repositorio: 0,1 GB.
+- Latencia y throughput: no disponible.
 
 ## Comparativa con modelos similares
 
-No disponible. No se han proporcionado datos de otros modelos de LoRA de estilo pixel art ni de sus benchmarks para establecer una comparacion cuantitativa.
+| Modelo | Tipo | Parametros | Contexto o resolucion | Licencia | Disponibilidad |
+|---|---|---|---|---|---|
+| Solstice Console Era LoRA | LoRA de estilo sobre Solstice 62M | 2,5 M por adaptador | no disponible | Apache 2.0 | Hugging Face, ComfyUI |
+| Solstice 62M Pixel Art | Modelo base text-to-image | 62 M | no disponible | no disponible en la informacion | Hugging Face |
+| Otros LoRA para Solstice 62M | LoRA de estilo | rango no disponible | no disponible | no disponible | listado en Hugging Face con etiqueta base_model:adapter |
+
+No se dispone de datos de modelos comparables de otros autores en la informacion proporcionada.
 
 ## Limitaciones y advertencias
 
-- Cada LoRA fue entrenado solo para su era; no se ha probado cargar dos archivos simultaneamente.
-- Los LoRA solo son compatibles con los pesos d62-1211 de Solstice 62M.
-- El LoRA de 16-colour PC era es el menos limpio: a strength 1.0 puede dispersar pixeles verdes o azules en areas grandes de color uniforme y dejar pixeles sueltos fuera del sprite; a 0.75 aun aparece moteado en algunos sujetos.
-- A strength 1.25 o superior, el LoRA de 8-bit desplaza verdes hacia marron y amarillo, y el de 16-bit satura en exceso.
-- El LoRA handheld sustituye los colores del prompt por verdes por diseno, y el de 16-colour PC mueve cada color al mas cercano de su paleta, por lo que tonos de piel y marrones suaves pueden volverse grises o naranjas.
-- El LoRA de 8-bit puede alterar colores del prompt (el autor documenta un vestido verde que se volvio mostaza en la semilla 43).
-- Riesgo de alucinacion y sesgos: no se documentan sesgos especificos, pero al ser un modelo de 62M de parametros la fidelidad a prompts complejos puede ser limitada.
-- Licencia Apache 2.0: permite uso comercial con las obligaciones habituales de atribucion y aviso de licencia.
-- El text encoder por defecto esta restringido (gated), lo que anade un paso de solicitud de acceso antes de poder ejecutar el flujo por defecto.
+- Los LoRA solo son compatibles con los pesos d62-1211 del modelo base; no funcionan con otras versiones.
+- Cada archivo individual aprendio un unico estilo y no se ha probado cargar dos archivos a la vez.
+- Los disparadores del archivo unificado son distintos de las palabras de era de los archivos individuales; usar los antiguos con el unificado mezcla los estilos.
+- En `16-colour-pc-era` a fuerza 1,0 el tramado se convierte en moteado coloreado en zonas grandes de tono medio; el autor recomienda 0,75.
+- En las variantes Turbo el efecto puede ser mas fuerte de lo deseado y requiere bajar la fuerza.
+- Los adaptadores solo cambian color, sombreado y contorno: no alteran la forma ni la pose del modelo base.
+- El codificador de texto por defecto es de acceso restringido; hay que usar `prism-60m` para evitar la descarga con control de acceso.
+- No hay informacion sobre sesgos, riesgo de alucinacion, idiomas soportados ni evaluaciones de calidad objetivas.
+- La licencia Apache 2.0 permite uso comercial, pero no se detallan condiciones adicionales del modelo base.
 
 ## Enlaces
 
-- Repositorio Hugging Face: https://huggingface.co/ThalisAI/solstice-console-era-lora
+- Repositorio del LoRA: https://huggingface.co/ThalisAI/solstice-console-era-lora
 - Modelo base Solstice 62M: https://huggingface.co/ThalisAI/solstice-62m-pixel-art
-- Text encoder Solstice Prism 60M: https://huggingface.co/ThalisAI/solstice-prism-60m-t5gemma2b
-- Repositorio GitHub de thalismind: https://github.com/thalismind
-- Nodos de ComfyUI para pixel art: https://github.com/thalismind/comfyui-pixel-art-nodes
-- Listado de todos los LoRA para Solstice 62M: https://huggingface.co/models?other=base_model:adapter:ThalisAI/solstice-62m-pixel-art
+- Solstice LoRA Atlas: https://thalismind.github.io/solstice-lora-atlas/#lora=console-era/16-bit-era
+- Solstice Embedding Atlas: https://thalismind.github.io/solstice-embedding-atlas/
+- Perfil del autor en GitHub: https://github.com/thalismind
+- Nodos de ComfyUI: https://github.com/thalismind/comfyui-pixel-art-nodes
+- Solstice Prism 60M: https://huggingface.co/ThalisAI/solstice-prism-60m-t5gemma2b
+- Listado de LoRA para Solstice 62M: https://huggingface.co/models?other=base_model:adapter:ThalisAI/solstice-62m-pixel-art

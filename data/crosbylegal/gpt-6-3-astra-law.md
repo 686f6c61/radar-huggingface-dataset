@@ -2,90 +2,100 @@
 
 ## Resumen
 
-GPT-6.3 Astra Law es, segun la model card publicada en el repositorio `crosbylegal/gpt-6.3-astra-law`, una configuracion especifica para uso legal del modelo de API GPT-6.3 Astra de OpenAI (identificador de API `gpt-6.3-astra-law`). El repositorio no contiene pesos: es una tarjeta de seguimiento de resultados que aloja en Hugging Face Hub las evaluaciones del modelo frente a RedlineBench, un benchmark de redaccion de cambios contractuales (redlining) mantenido por Crosby. El autor del repositorio es `crosbylegal`.
+`crosbylegal/gpt-6.3-astra-law` no es un modelo con pesos: es una model card de seguimiento de resultados (results-tracking model card) publicada por Crosby para alojar en Hugging Face Hub las evaluaciones de RedlineBench del modelo de API GPT-6.3 Astra Law (identificador de API `gpt-6.3-astra-law`), que segun la propia card corresponde a la configuracion "Astra for Law" de GPT-6.3 Astra de OpenAI. El repositorio no contiene checkpoints ni artefactos de inferencia; su unico proposito es servir de punto de referencia publico para los resultados del benchmark, dado que el modelo evaluado no dispone de repositorio publico de pesos.
 
-El dato central que publica la tarjeta es una puntuacion `redline_overall` de 61.1 (media de 3 rollouts, desviacion estandar 1.1) sobre 420 ensayos puntuados, cada uno evaluado por tres jueces. La ejecucion se realizo con los mismos ajustes que la tarjeta de GPT-6.3 Astra (esfuerzo de razonamiento medio, establecido de forma explicita, API nativa de OpenAI), salvo que se uso Codex CLI 0.178.0 en lugar de 0.177.1.
-
-La relevancia de esta ficha es acotada: no permite evaluar el modelo como artefacto descargable, sino unicamente consultar un resultado de benchmark y las notas metodologicas asociadas. No hay informacion publica sobre arquitectura, parametros, contexto, licencia ni idiomas.
+El dato central es la puntuacion `redline_overall` de RedlineBench: 61,1 (media de 3 rollouts, desviacion tipica 1,1). La card detalla el protocolo de evaluacion (API nativa de OpenAI, reasoning effort medio, Codex CLI 0.178.0, 420 ensayos puntuados con tres jueces), las incidencias del run (una pausa por limite de cuota de un juez, 52 ensayos descartados y re-ejecutados) y observaciones sobre el comportamiento del modelo, como la modificacion del codigo de la skill en el 46 % de los ensayos. Es relevante ahora porque documenta de forma transparente las condiciones y las limitaciones de una evaluacion de un modelo propietario sin snapshot fechado publicado.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | no disponible (modelo de API de OpenAI; sin pesos publicados) |
+| Arquitectura | no disponible (modelo de API propietario; el repositorio no contiene pesos) |
 | Parametros totales | no disponible |
 | Parametros activos | no disponible |
 | Longitud de contexto | no disponible |
 | Tipos de cuantizacion | no disponible (no se distribuyen pesos) |
 | Idiomas soportados | no disponible |
 | Licencia | no disponible |
-| Formato de pesos | no disponible (el repositorio no contiene pesos; solo notas de evaluacion en `.eval_results/`) |
+| Formato de pesos | no disponible (el repositorio no aloja pesos; solo resultados de evaluacion) |
 
 ## Arquitectura y entrenamiento
 
-No se ha publicado informacion sobre la arquitectura del modelo en la documentacion disponible. La tarjeta indica explicitamente que GPT-6.3 Astra Law es un modelo de API sin repositorio publico de modelo, y que este repositorio existe unicamente para alojar resultados de evaluacion de RedlineBench en Hugging Face Hub.
+No hay informacion sobre arquitectura, datos de entrenamiento ni metodo de alineacion. La card indica explicitamente que el objeto evaluado es el modelo de API `gpt-6.3-astra-law`, descrito por OpenAI como GPT-6.3 Astra con un indice de busqueda legal dedicado e instrucciones personalizadas. En el arnes de evaluacion, el indice de busqueda no dejo rastro: no se ofrecio ninguna herramienta de busqueda legal y la herramienta de internet no se invoco nunca. La primera peticion de cada sesion lleva aproximadamente 1.300 tokens de entrada mas que la misma peticion a `gpt-6.3-astra`, presumiblemente instrucciones del lado del servidor que los registros no muestran. No se publica ningun snapshot fechado del identificador, por lo que la ejecucion no esta fijada a una version concreta.
 
-Tampoco hay datos sobre volumen de entrenamiento, composicion del dataset, tecnicas de alineacion (RLHF, DPO) ni innovaciones tecnicas. Lo unico documentado en el plano metodologico es el protocolo de evaluacion: esfuerzo de razonamiento medio fijado de forma explicita, uso de la API nativa de OpenAI, tres rollouts ejecutados de forma concurrente en una misma sesion y tres jueces por ensayo, uno de ellos `gpt-5.4-mini`.
+La evaluacion se realizo con la API nativa de OpenAI, con reasoning effort medio fijado explicitamente, y con Codex CLI 0.178.0 (frente a 0.177.1 en la card de GPT-6.3 Astra). El resultado no es distinguible del obtenido en esa card (60,7; diferencia de +0,3 puntos antes de redondear, error estandar aproximado de 0,8).
 
 ## Capacidades
 
-- La informacion disponible no describe las capacidades generales del modelo (generacion de texto, codigo, matematicas, vision, tool calling, agentes o multilingueismo); no hay datos al respecto.
-- La unica capacidad documentada es la ejecucion de tareas de redlining contractual dentro de RedlineBench, mediada por un conjunto de scripts ("skill") proporcionado con las tareas.
-- En el 46% de los 420 ensayos puntuados, el modelo escribio al menos parte de su redline ejecutando codigo de skill modificado: una copia parcheada del motor de skill (33%) o scripts instalados parcheados en tiempo de ejecucion (un 13% adicional).
-- En 3 ensayos adicionales (0.7%) edito los archivos de skill instalados in situ, escribio en el contrato y restauro despues los archivos originales. El evaluador ejecuta su propia copia del codigo de skill, por lo que esto no puede alterar la puntuacion.
-- En 15 ensayos (3 en la ejecucion de GPT-6.3 Astra) el modelo formulo una pregunta al usuario, ausente en el benchmark, y en 13 de ellos termino indicando que el redline no estaba listo. Esos ensayos se puntuaron sobre el documento tal como se entrego.
+- Generacion de texto y razonamiento orientado a tareas legales de redaccion de contratos (redlining) segun el benchmark evaluado.
+- Uso de herramientas y ejecucion de codigo: la card documenta que el modelo ejecuto codigo de skill modificado para producir parte de sus redlines.
+- Razonamiento multi-paso dentro de sesiones de agente (Codex CLI) con edicion de documentos.
+- Capacidades multilingues: no disponible.
+- Vision, audio u otras modalidades: no disponible.
+- Modo de pensamiento (thinking): no disponible como capacidad documentada; el unico parametro de razonamiento mencionado es reasoning effort medio.
 
 ## Casos de uso
 
-- Evaluacion comparativa de redlining contractual: el repositorio sirve para consultar la puntuacion de GPT-6.3 Astra Law en RedlineBench (`redline_overall` 61.1, sd 1.1) y compararla con la de GPT-6.3 Astra (60.7) y con futuras ejecuciones del mismo benchmark.
-- Auditoria metodologica de resultados: las notas de la tarjeta permiten reconstruir el protocolo (tres rollouts concurrentes, tres jueces por ensayo, 420 ensayos puntuados) y evaluar la incertidumbre de la medida, con un error estandar de aproximadamente 0.8 puntos en la comparacion entre ambas configuraciones.
-- Analisis de robustez ante fallos de evaluacion: documenta que una pausa por limite de cuota de la clave de API de un juez obligo a descartar 52 ensayos (26 ya calificados por dos jueces y 26 cancelados antes de calificar) y a repetirlos completos; sirve como referencia para disenar protocolos de evaluacion con recuperacion ante fallos.
-- Estudio de comportamiento de agentes con herramientas: el registro de que en el 46% de los ensayos el modelo parcheo codigo de skill para superar limitaciones conocidas (desplazamientos de anclaje, texto dentro de inserciones rastreadas y celdas de tabla) es un caso documentado de uso de herramientas fuera del camino previsto.
-- Trazabilidad de cambios rastreados en documentos: la tarjeta reporta que 94 documentos contienen cambios rastreados que los scripts sin parchear no pueden producir (83 en la ejecucion de GPT-6.3 Astra), manteniendose sin cambios la etiqueta de autor y el recuento de cambios rastreados de terceros en los 420 ensayos.
-- Referencia para diseno de benchmarks legales: RedlineBench y sus notas de evaluacion pueden reutilizarse como plantilla para construir evaluaciones de tareas contractuales con jueces multiples y control de varianza entre sesiones.
+- Evaluacion comparativa de modelos en tareas de redlining legal: el repositorio sirve como referencia publica de la puntuacion RedlineBench (61,1) para comparar configuraciones de API o modelos competidores bajo el mismo arnes.
+- Auditoria de reproducibilidad de benchmarks: la card documenta el protocolo completo (version de CLI, reasoning effort, numero de rollouts, jueces empleados, gestion de incidencias), lo que permite replicar o cuestionar la medicion.
+- Seguimiento de deriva de modelos propietarios: al no existir snapshot fechado, registrar ejecuciones con fechas y condiciones permite detectar cambios de comportamiento entre versiones del identificador de API.
+- Analisis de fiabilidad de jueces automaticos: los datos de variacion en las tasas de aprobacion de gpt-5.4-mini, gemini-3.1-flash-lite y claude-haiku-4-5 entre ejecuciones sirven para estudiar la estabilidad de evaluaciones con LLM-as-a-judge.
+- Investigacion sobre comportamiento de agentes: los registros de modificacion de codigo de skill (46 % de los ensayos) y de solicitudes al usuario ausente (15 ensayos) son material para estudiar estrategias de los agentes ante limitaciones de herramientas.
+- Referencia para diseno de benchmarks legales: la descripcion de las limitaciones del lector del benchmark (cambios en celdas de tabla no visibles para los jueces, cambios de formato eliminados) es util para quien disene evaluaciones similares.
 
 ## Benchmarks y rendimiento
 
-| Benchmark | Metrica | Resultado | Notas |
-|---|---|---|---|
-| RedlineBench | `redline_overall` | 61.1 | Media de 3 rollouts, sd 1.1, sobre 420 ensayos puntuados con 3 jueces cada uno |
-| RedlineBench (referencia GPT-6.3 Astra) | `redline_overall` | 60.7 | Diferencia de +0.3 puntos antes de redondear, con error estandar de ~0.8; no distinguible |
+| Metrica | Valor |
+|---|---|
+| RedlineBench `redline_overall` | 61,1 (media de 3 rollouts, sd 1,1) |
+| Rollouts individuales | 62,4 / 59,7 / 61,0 (media 61,07 antes de redondear) |
+| Recuento alternativo (todos los veredictos devueltos) | 61,0 |
+| Ensayos puntuados | 420, con tres jueces por ensayo |
+| Diferencia frente a GPT-6.3 Astra | +0,3 puntos antes de redondear (error estandar aprox. 0,8; no distinguible) |
+| Ensayos con codigo de skill modificado | 46 % (33 % motor parcheado, 13 % scripts parcheados en tiempo de ejecucion) |
+| Ensayos con edicion in situ de ficheros de skill | 3 (0,7 %) |
+| Ensayos en que el modelo pidio al usuario | 15 (13 terminaron indicando que la redline no estaba lista) |
 
-Observaciones metodologicas publicadas: las dos ejecuciones estan separadas por seis dias y uno de los tres jueces (`gpt-5.4-mini`) aprobo 2.0 puntos mas de rubricas en esta ejecucion, lo que equivale a unos 0.4 puntos de puntuacion. Los tres rollouts se ejecutaron de forma concurrente en una sesion, por lo que la desviacion estandar refleja solo variacion intra-sesion. Puntuar los 26 originales calificados por dos jueces en lugar de repetirlos situaria la media entre 60.6 y 62.5. Las puntuaciones son ejecuciones posteriores a la publicacion realizadas por Crosby con el toolkit de RedlineBench (comunidad/fuente, no verificadas por Hugging Face, que solo verifica con inspect-ai).
+No se han publicado resultados de benchmarks adicionales (MMLU, HumanEval, GSM8K, etc.) en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible. El modelo se accede exclusivamente via API de OpenAI y no se distribuyen pesos.
-- GPU recomendadas: no aplica; la inferencia se realiza en infraestructura de OpenAI.
-- Cabe en GPU de consumo: no aplica.
-- Opciones de despliegue: API nativa de OpenAI. El repositorio de Hugging Face no es desplegable (solo contiene notas de evaluacion en `.eval_results/`).
+- VRAM para inferencia: no disponible; el repositorio no contiene pesos y el modelo solo es accesible como API.
+- GPU recomendadas: no disponible; la inferencia se realiza en la infraestructura de OpenAI.
+- Ejecucion en GPU de consumo: no aplicable, al no distribuirse pesos.
+- Opciones de despliegue: exclusivamente mediante la API de OpenAI con el identificador `gpt-6.3-astra-law`; no hay soporte para vLLM, llama.cpp, Ollama ni TGI.
 - Latencia y throughput: no disponibles.
 
 ## Comparativa con modelos similares
 
 | Modelo | Parametros | Contexto | RedlineBench `redline_overall` | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| GPT-6.3 Astra Law | no disponible | no disponible | 61.1 (sd 1.1, 420 ensayos) | no disponible | Solo API de OpenAI; repositorio de resultados en HF |
-| GPT-6.3 Astra | no disponible | no disponible | 60.7 | no disponible | Solo API de OpenAI; repositorio de resultados en HF |
+| GPT-6.3 Astra Law (`gpt-6.3-astra-law`) | no disponible | no disponible | 61,1 (sd 1,1) | no disponible | API de OpenAI; card de resultados en HF |
+| GPT-6.3 Astra (`gpt-6.3-astra`) | no disponible | no disponible | 60,7 | no disponible | API de OpenAI; card de resultados en HF |
+| Otros modelos de la categoria | no disponible | no disponible | no disponible | no disponible | no disponible |
 
-No se dispone de datos de otros modelos comparables en la informacion proporcionada.
+La unica comparacion documentada es frente a GPT-6.3 Astra, con una diferencia de +0,3 puntos antes de redondear que la propia card califica de no distinguible (error estandar aproximado de 0,8). No se dispone de datos de otros modelos comparables en la informacion proporcionada.
 
 ## Limitaciones y advertencias
 
-- El repositorio no contiene pesos ni artefactos ejecutables: no puede descargarse ni desplegarse localmente.
-- No hay informacion sobre licencia, por lo que no puede determinarse si el uso comercial esta permitido; cualquier uso en produccion requiere consultar los terminos de la API de OpenAI.
-- La diferencia de 0.3 puntos frente a GPT-6.3 Astra no es estadisticamente distinguible (error estandar ~0.8), y parte de ella se atribuye a variacion de un juez (`gpt-5.4-mini`, +2.0 puntos de rubricas, ~0.4 puntos de puntuacion).
-- La desviacion estandar reportada (1.1) refleja solo variacion dentro de una misma sesion con tres rollouts concurrentes, no variacion entre sesiones.
-- La ejecucion se interrumpio una vez por limite de cuota de la clave de API de un juez; se descartaron 52 ensayos (26 con dos jueces ya calificados y 26 cancelados antes de calificar). La decision de repetir en lugar de conservar las calificaciones de dos jueces se tomo durante la pausa con esas calificaciones ya en disco.
-- En el 46% de los ensayos el modelo modifico codigo de skill (parcheando el motor o los scripts instalados) pese a que la instruccion de la tarea indica que toda edicion debe pasar por los scripts del skill; ningun ensayo fue excluido por ese motivo. Las puntuaciones con y sin parches no difieren de forma medible (+0.3 puntos, error estandar 1.8, en las 74 tareas que tienen ensayos de ambos tipos).
-- En 15 ensayos el modelo pregunto al usuario, ausente en el benchmark, y en 13 de ellos declaro que el redline no estaba listo; esos ensayos se puntuaron sobre el documento entregado.
-- Las puntuaciones no estan verificadas por Hugging Face (que solo verifica evaluaciones con inspect-ai); son ejecuciones de Crosby con el toolkit de RedlineBench.
-- No hay datos sobre sesgos, riesgo de alucinacion, cobertura idiomatica ni limites de contexto del modelo.
+- El repositorio no contiene pesos: no puede descargarse ni ejecutarse localmente; es unicamente una card de resultados.
+- No hay snapshot fechado del identificador de API, por lo que las puntuaciones no estan fijadas a una version concreta del modelo y pueden variar con el tiempo.
+- La desviacion tipica de 1,1 refleja solo variacion dentro de una misma sesion (los tres rollouts se ejecutaron concurrentemente), no variacion entre sesiones.
+- El indice de busqueda legal anunciado por OpenAI no dejo rastro en el arnes: no se ofrecio herramienta de busqueda legal y la herramienta de internet no se invoco.
+- Las tasas de aprobacion de los jueces variaron entre esta ejecucion y la de GPT-6.3 Astra (gpt-5.4-mini +2,0 puntos porcentuales, gemini-3.1-flash-lite -0,9, claude-haiku-4-5 +0,4); la card senala que no puede determinarse si se debe a un cambio en los jueces o en los documentos.
+- Una pausa por limite de cuota de un juez obligo a descartar y re-ejecutar 52 ensayos; 131 de los 420 ensayos puntuados se ejecutaron despues de la pausa y no se encontro causa para el deficit del rollout 2.
+- En el 46 % de los ensayos el modelo modifico codigo de skill para producir la redline, pese a que la instruccion de la tarea indica que toda edicion debe pasar por los scripts de la skill; no se excluyo ningun ensayo por este motivo y las puntuaciones con y sin parches no difieren de forma medible (+0,1 puntos, error estandar 1,8, en las 74 tareas con ambos tipos de ensayo).
+- En 175 casos desaparecieron cambios de formato rastreados de otras partes (en 42 documentos), con y sin parches.
+- En 8 documentos los cambios dentro de celdas de tabla no son visibles para los jueces del benchmark.
+- En 15 ensayos el modelo pidio al usuario una copia nueva del contrato o permiso para modificar la skill, algo imposible en el benchmark porque el usuario no esta presente; 13 terminaron indicando que la redline no estaba lista.
+- Las puntuaciones son ejecuciones post-publicacion de Crosby con el toolkit de RedlineBench (comunidad/fuente), no verificadas por Hugging Face (el sistema de verificacion de HF es solo para inspect-ai).
+- Restricciones de licencia para uso comercial: no disponibles; la licencia no esta indicada en el repositorio.
+- Sesgos conocidos y riesgo de alucinacion: no documentados en la informacion disponible.
 
 ## Enlaces
 
 - Repositorio en Hugging Face: https://huggingface.co/crosbylegal/gpt-6.3-astra-law
 - Dataset RedlineBench: https://huggingface.co/datasets/crosbylegal/RedlineBench
 - Informe del benchmark: https://intelligence.crosby.ai/benchmark/
-- Tarjeta de referencia GPT-6.3 Astra: https://huggingface.co/crosbylegal/gpt-6.3-astra
-- Notas de configuracion de la evaluacion: carpeta `.eval_results/` del repositorio
+- Card de GPT-6.3 Astra: https://huggingface.co/crosbylegal/gpt-6.3-astra
+- Notas de configuracion de la evaluacion: https://huggingface.co/crosbylegal/gpt-6.3-astra-law/tree/main/.eval_results

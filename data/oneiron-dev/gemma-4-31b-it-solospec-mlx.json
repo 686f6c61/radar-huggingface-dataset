@@ -1,0 +1,87 @@
+{
+  "schema": 2,
+  "id": "oneiron-dev/Gemma-4-31B-it-SoloSpec-MLX",
+  "slug": "oneiron-dev-gemma-4-31b-it-solospec-mlx",
+  "author": "oneiron-dev",
+  "url": "https://huggingface.co/oneiron-dev/Gemma-4-31B-it-SoloSpec-MLX",
+  "created_at": "2026-12-24T01:32:03.000Z",
+  "updated_at": "2026-12-24T01:32:36.000Z",
+  "license": "apache-2.0",
+  "license_family": "oss",
+  "pipeline_tag": "text-generation",
+  "library": "peft",
+  "languages": [
+    "en"
+  ],
+  "tags": [
+    "peft",
+    "safetensors",
+    "mlx",
+    "solospec",
+    "speculative-decoding",
+    "lora",
+    "drafter",
+    "gemma4",
+    "text-generation",
+    "en",
+    "base_model:google/gemma-4-31B-it",
+    "base_model:drafter:google/gemma-4-31B-it",
+    "license:apache-2.0",
+    "model-index",
+    "region:us"
+  ],
+  "likes": 0,
+  "downloads_30d": 0,
+  "trending_score": 0,
+  "parameters": null,
+  "parameters_human": null,
+  "storage_bytes": 230451462,
+  "storage_human": "230 MB",
+  "context_length": null,
+  "base_model": "google/gemma-4-31B-it",
+  "formats": [
+    "mlx",
+    "safetensors"
+  ],
+  "is_conversational": false,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [
+    {
+      "task": "Speculative decoding, single user, greedy (Apple M4 Max, MLX)",
+      "dataset": "Held-out 120-prompt panel (80 IFEval, 20 HumanEval, 20 GSM8K)",
+      "metric": "End-to-end throughput (tok/s)",
+      "value": 21.58
+    },
+    {
+      "task": "Speculative decoding, single user, greedy (Apple M4 Max, MLX)",
+      "dataset": "Held-out 120-prompt panel (80 IFEval, 20 HumanEval, 20 GSM8K)",
+      "metric": "End-to-end speedup vs plain decoding",
+      "value": 1.2187
+    },
+    {
+      "task": "Speculative decoding, single user, greedy (Apple M4 Max, MLX)",
+      "dataset": "Held-out 120-prompt panel (80 IFEval, 20 HumanEval, 20 GSM8K)",
+      "metric": "Decode throughput (tok/s)",
+      "value": 26.31
+    },
+    {
+      "task": "Speculative decoding, single user, greedy (Apple M4 Max, MLX)",
+      "dataset": "Held-out 120-prompt panel (80 IFEval, 20 HumanEval, 20 GSM8K)",
+      "metric": "Decode speedup vs plain decoding",
+      "value": 1.2712
+    },
+    {
+      "task": "Speculative decoding, single user, greedy (Apple M4 Max, MLX)",
+      "dataset": "Held-out 120-prompt panel (80 IFEval, 20 HumanEval, 20 GSM8K)",
+      "metric": "Mean accepted tokens per round",
+      "value": 1.527
+    }
+  ],
+  "sources": []
+}

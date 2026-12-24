@@ -2,82 +2,89 @@
 
 ## Resumen
 
-GeneFlowV2 es un modelo generativo de flujo (flow matching) que sintetiza imágenes de histología controlables mediante perfiles de expresión génica (RNA). Lo desarrolla Changlu Guo y colaboradores (DTU y Universidad de Copenhague) y se publica como parte de un artículo de ICLR 2027. El modelo resuelve el problema inverso de la transcriptómica espacial: dada una expresión génica medida por Xenium o HEST-1K, generar la imagen H&E correspondiente, y viceversa mediante edición contrafactual.
+GeneFlowV2 es un modelo generativo de difusión por flow matching (image-to-image) desarrollado por Changlu Guo y colaboradores (con afiliaciones en Dinamarca y Reino Unido según la autoría del paper), presentado en ICLR 2027. Resuelve un problema específico de patología computacional: generar y editar imágenes de histología H&E condicionadas por perfiles de expresión de ARN, incluyendo edición contrafactual (modificar un patrón de expresión génica y observar el cambio morfológico resultante en la imagen). Es relevante ahora porque aborda la brecha entre imagen y transcriptómica espacial, un campo en rápido crecimiento con datasets públicos como Xenium y HEST-1K.
 
-La relevancia radica en que permite simular contrafactuales biológicos: editar la expresión génica de una región y observar cómo cambia la morfología del tejido, algo útil para validación de biomarcadores y análisis de sensibilidad a tratamientos. Internamente el código lo denomina `geneflowv4`/`GeneFlowV4`, aunque el artículo lo llama GeneFlowV2.
-
-El repositorio (5,1 GB) incluye cuatro checkpoints entrenados sobre paneles génicos de distinto tamaño (282, 382, 377 y 5.006 genes) y dos datasets asociados. No es un modelo de lenguaje: es un modelo de imagen a imagen con condicionamiento por RNA.
+El modelo se distribuye como checkpoints PyTorch (repo de 6,0 GB) entrenados en cuatro configuraciones: C1 (282 genes), C2 (382 genes), P1 (5.006 genes, conversión H&E-to-RNA) y HEST-1K (377 genes). La arquitectura combina flow matching con cross-attention enrutada por expresión (K = 128 genes enrutados) y un objetivo de ranking matched-versus-shuffled de ARN. No es un LLM ni un modelo de lenguaje: es un modelo de imagen médica condicionado por datos biológicos, y su nombre interno en el código es `geneflowv4` / `GeneFlowV4`.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Flow matching condicionado por RNA con cross-attention enrutada por expresión (K = 128 genes enrutados) |
-| Parametros totales | no disponible |
-| Parametros activos | no disponible (no es MoE) |
-| Longitud de contexto | no disponible (no aplica; condicionamiento por panel génico) |
-| Tipos de cuantizacion | no disponible |
-| Idiomas soportados | no disponible (modelo de imagen, no de texto) |
-| Licencia | MIT (código y checkpoints C1, C2, P1); HEST-1K sujeto además a CC BY-NC-SA 4.0 |
-| Formato de pesos | `.pt` (PyTorch, checkpoints originales sin modificar) |
+| Arquitectura | Flow matching image-to-image con cross-attention enrutada por expresión (K = 128 genes enrutados); configurada mediante `model_config` del repo |
+| Parametros totales | No disponible en la model card (los `.pt` incluyen `model_config`, estado EMA y estado del optimizador) |
+| Parametros activos | No procede: no es un modelo MoE |
+| Longitud de contexto | No aplicable; entrada de parches H&E de 256×256 RGB en rango [0, 1] |
+| Tipos de cuantizacion | No disponible; el entrenamiento usa bfloat16 AMP y los checkpoints se publican en `.pt` sin cuantizar |
+| Idiomas soportados | No aplica: modelo de imagen médica; no hay datos de idioma |
+| Licencia | MIT para código y checkpoints C1, C2 y P1; el checkpoint HEST-1K queda sujeto además a CC BY-NC-SA 4.0 de HEST-1k; los evaluadores UNI2-h bajo CC BY-NC-ND 4.0 (investigación no comercial) |
+| Formato de pesos | `.pt` (PyTorch), con `ema_model_state_dict`, `model_config`, `geneflowv4_config.json` y `gene_names.json` por carpeta |
 
 ## Arquitectura y entrenamiento
 
-GeneFlowV2 es un modelo generativo de flow matching para imágenes de histología condicionado por la expresión de un conjunto de genes. La innovación principal es una cross-attention enrutada por expresión con K = 128 genes enrutados, que selecciona dinámicamente qué genes condicionan la generación en cada paso. El objetivo de entrenamiento combina el flow loss con un ranking loss matched-versus-shuffled de peso 0,5, y la selección de checkpoint usa flow loss + 5 × ranking loss.
+GeneFlowV2 es un modelo de flow matching para traducción imagen-a-imagen con condicionamiento biológico. La innovación central es la cross-attention enrutada por expresión: de un panel amplio de genes se seleccionan K = 128 genes enrutados que modulan la generación. El objetivo de entrenamiento combina el flow loss con un objetivo de ranking matched-versus-shuffled sobre el ARN (peso 0,5), y la selección de checkpoint se hace por flow loss + 5 × ranking loss. El optimizador es AdamW con learning rate 3e-5, EMA 0,999, precisión bfloat16 AMP y semilla 42 en los cuatro entrenamientos.
 
-Se han publicado cuatro checkpoints con configuraciones de entrenamiento distintas: AdamW a 3e-5, EMA 0,999, bfloat16 AMP y semilla 42 en todos ellos. Los batch sizes y épocas varían: C1 (batch 8, 50 épocas, paciencia 15), C2 (batch 8, 80 épocas, paciencia 5), P1 (batch 4, 50 épocas, paciencia 5) y HEST-1K (batch 8, 50 épocas, paciencia 5). Cada checkpoint almacena el SHA-256 del manifiesto de partición con el que se entrenó, y la generación utiliza los pesos EMA (`ema_model_state_dict`).
-
-Los paneles génicos difieren por checkpoint: C1 con 282 genes, C2 con 382, P1 con 5.006 y HEST-1K con 377. El checkpoint HEST-1K se evalúa en modo zero-shot sobre TENX125 (tejido amigdalino de un paciente no visto), con un panel fijo de 8.192 células.
+Se publican cuatro runs con distinto número de genes y datos: C1 (282 genes, 80.197/20.049/351 muestras, batch 8, máx. 50 épocas, paciencia 15, checkpoint en época 25), C2 (382 genes, 50.427/12.607/55, batch 8, máx. 80 épocas, paciencia 5, checkpoint en época 50), P1 (5.006 genes, 68.833/18.548/3.718, batch 4, máx. 50 épocas, paciencia 5, checkpoint en época 15) y HEST-1K (377 genes, 828.287/207.072/13.614, batch 8, máx. 50 épocas, paciencia 5, checkpoint en época 11). La evaluación RNA-consistency usa evaluadores H&E-to-RNA entrenados específicamente sobre UNI2-h congelado: bloques finales fine-tuned más cabeza lineal para C1, C2, P1 y HEST-1K, y un readout ridge (alpha 10) para HEST-1K. La diapositiva TENX125 (tonsila, paciente no visto) se reserva para evaluación zero-shot sobre un panel fijo de 8.192 células.
 
 ## Capacidades
 
-- Generación de imágenes histológicas H&E condicionadas por perfiles de expresión génica (RNA a imagen).
-- Edición contrafactual: modificar la expresión génica de entrada y observar el cambio morfológico resultante.
-- Ranking matched-versus-shuffled para verificar la coherencia entre RNA e imagen generada.
-- Evaluación zero-shot en pacientes no vistos (demostrada en TENX125 con el checkpoint HEST-1K).
-- Soporte de paneles génicos de tamaño variable (282 a 5.006 genes según checkpoint).
-- No dispone de soporte de tool calling, agentes, razonamiento multi-paso ni capacidades multilingües (no es un modelo de lenguaje).
+- Generación de imágenes de histología H&E condicionada por perfiles de expresión de ARN.
+- Edición contrafactual: alterar un perfil de ARN y obtener la imagen histológica correspondiente a esa intervención.
+- Traducción H&E-to-RNA: estimación de expresión génica a partir de parches, vía evaluadores UNI2-h (C1, C2, P1, HEST-1K).
+- Control de expresión con paneles variables: 282 genes (C1), 382 (C2), 377 (HEST-1K) y 5.006 (P1).
+- Evaluación zero-shot en paciente no visto (TENX125) con el checkpoint HEST-1K.
+- No dispone de generación de texto, tool calling, soporte de agentes, visión general ni capacidades multilingües: es un modelo específico de patología computacional.
 
 ## Casos de uso
 
-- Validación de biomarcadores: dado un perfil de expresión génica alterado, generar la imagen histológica esperada para comprobar si la morfología predicha coincide con la observada en cohortes reales.
-- Análisis de sensibilidad a tratamientos: aplicar ediciones contrafactuales sobre genes diana y visualizar el efecto morfológico antes de experimentos in vitro.
-- Aumento de datos en patología computacional: sintetizar imágenes H&E etiquetadas por expresión génica para entrenar clasificadores con clases poco representadas.
-- Simulación de pacientes no vistos: el checkpoint HEST-1K permite generar morfología coherente con perfiles de RNA de pacientes fuera del conjunto de entrenamiento.
-- Estudio de heterogeneidad espacial: condicionar la generación por regiones con perfiles génicos distintos para explorar variabilidad dentro de un mismo tejido.
-- Investigación en transcriptómica espacial: comparar la imagen generada con la real para detectar discrepancias entre expresión y morfología en datasets Xenium o HEST-1K.
+- Investigación en transcriptómica espacial: usar el modelo para simular cambios morfológicos asociados a perturbaciones de expresión génica y formular hipótesis antes de experimentos húmedos.
+- Edición contrafactual de tejido: dado un parche real y un perfil de ARN intervenido, generar la imagen histológica esperada para evaluar la respuesta morfológica.
+- Aumento de datos para entrenamiento: sintetizar parches H&E condicionados por ARN para datasets de patología con pocas muestras etiquetadas.
+- Predicción H&E-to-RNA como línea base: emplear los evaluadores UNI2-h para estimar expresión génica en parches donde no hay transcriptómica espacial disponible.
+- Validación de modelos biológicos: comparar las imágenes generadas con la morfología real para detectar qué genes tienen efecto morfológico detectable.
+- Screening zero-shot en nuevos pacientes: el checkpoint HEST-1K permite evaluar en muestras de pacientes no vistos sobre el panel fijo de 8.192 células.
+- Docencia y divulgación de patología computacional: generar ejemplos controlados de cambios histológicos inducidos por expresión génica.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible. La model card menciona métricas de selección de checkpoint (flow loss y ranking loss) y el panel zero-shot de TENX125, pero no incluye tablas de resultados numéricos comparativos.
+No se han publicado resultados numéricos de benchmarks en la información disponible. La model card describe los evaluadores H&E-to-RNA, las métricas de consistencia de ARN y los splits, pero no incluye tablas con valores concretos (MMLU, HumanEval, GSM8K o equivalentes no aplican a este modelo). No se deben inventar cifras; las únicas métricas operativas conocidas son los tamaños de split y la configuración de entrenamiento.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible en la información proporcionada; el repositorio pesa 5,1 GB y los checkpoints se cargan con `torch.load(..., map_location="cpu")`, lo que sugiere que la inferencia puede ejecutarse en CPU aunque con mayor latencia.
-- GPU recomendadas: no disponible; el entrenamiento usó bfloat16 AMP, por lo que se recomienda una GPU con soporte bfloat16 (Ampere o posterior, como A100, H100 o RTX 30/40).
-- Cabe en GPU consumer: no confirmado, pero el tamaño del repositorio (5,1 GB) es compatible con GPUs consumer de 8-16 GB si se carga un solo checkpoint.
-- Opciones de despliegue: no se documentan integraciones con vLLM, llama.cpp, Ollama ni TGI (no aplica a un modelo de imagen); el despliegue se realiza mediante los scripts de inferencia del repositorio de GitHub.
+- Repo de 6,0 GB con cuatro checkpoints `.pt` (uno por carpeta: C1, C2, P1, HEST1K), además de evaluadores y manifiestos de split; el tamaño exacto de VRAM por checkpoint no está indicado.
+- El entrenamiento usa bfloat16 AMP, lo que reduce el requisito frente a fp32; batch size 8 (C1, C2, HEST-1K) y 4 (P1), con `epochs` hasta 80.
+- GPU recomendadas: no disponibles en la documentación; no obstante, el uso de UNI2-h para los evaluadores exige acceso aprobado a MahmoodLab/UNI2-h y hardware adecuado para un ViT de gran tamaño.
+- Cabe en GPU consumer: no confirmado; el repo de 6 GB y el modelo base sugieren alta demanda de VRAM, pero no hay cifras publicadas.
+- Opciones de despliegue: PyTorch con los scripts de inferencia del repositorio GitHub; no se documentan vLLM, llama.cpp, Ollama ni TGI.
 - Latencia y throughput: no disponibles.
 
 ## Comparativa con modelos similares
 
-No se han identificado modelos comparables en la información proporcionada. GeneFlowV2 opera en el cruce entre generación de imágenes histológicas y transcriptómica espacial, una categoría con pocos modelos públicos; no se dispone de alternativas documentadas con las que comparar parámetros, contexto, rendimiento o licencia.
+| Modelo | Categoria | Parametros | Contexto / entrada | Licencia | Disponibilidad |
+|---|---|---|---|---|---|
+| GeneFlowV2 | Flow matching H&E ↔ ARN | No disponible | Parches 256×256 RGB; paneles de 282–5.006 genes | MIT (C1/C2/P1); HEST-1K con CC BY-NC-SA 4.0 | Hugging Face, repo 6,0 GB |
+| UNI2-h | Evaluador/fundacional de histología | No disponible | Parches H&E | CC BY-NC-ND 4.0 | Hugging Face, acceso bajo solicitud |
+| HEST-1k (dataset) | Dataset de transcriptómica espacial | No aplica | LCM de patología | CC BY-NC-SA 4.0 | Hugging Face |
+
+No se dispone en la información proporcionada de otros modelos comparables en la misma tarea (generación H&E condicionada por ARN con edición contrafactual); la comparativa se limita a los componentes y datos citados por el propio autor.
 
 ## Limitaciones y advertencias
 
-- Sesgos: no documentados explícitamente; al entrenarse con datasets específicos (Xenium Melanoma, HEST-1K), el modelo puede reflejar sesgos de esos tejidos y pacientes.
-- Riesgo de alucinación morfológica: al ser un modelo generativo, puede producir estructuras histológicas plausibles pero inexistentes; no debe usarse como sustituto de diagnóstico.
-- Limitaciones de contexto o idioma: no aplica (modelo de imagen); el condicionamiento depende del panel génico exacto esperado por cada checkpoint (`gene_names.json`).
-- Restricciones de licencia: el checkpoint HEST-1K se entrenó con datos de HEST-1k bajo CC BY-NC-SA 4.0, por lo que su uso comercial está restringido y debe cumplir los términos de HEST-1k; el resto (código, C1, C2, P1) es MIT.
-- Caveats para producción: los checkpoints son los originales de entrenamiento sin modificar; la generación debe usar los pesos EMA; el modelo se denomina `geneflowv4` en el código y GeneFlowV2 en el artículo, lo que puede causar confusión en integraciones.
-- El checkpoint HEST-1K no debe usarse en TENX125 para entrenamiento ni selección (solo evaluación zero-shot).
+- Uso no comercial restringido: los evaluadores H&E-to-RNA contienen pesos fine-tuned de UNI2-h y solo pueden usarse junto a UNI2-h bajo CC BY-NC-ND 4.0.
+- El checkpoint HEST-1K está sujeto a los términos de HEST-1k (CC BY-NC-SA 4.0), lo que limita su uso comercial aunque el código sea MIT.
+- Los checkpoints se publican como estado EMA; si se usan otros pesos hay que reconstruir el modelo con `model_config` y el código del repo.
+- La model card avisa de que el código y los checkpoints se nombran `geneflowv4` / `GeneFlowV4` mientras el paper los llama GeneFlowV2.
+- Riesgo de alucinación morfológica: al ser un modelo generativo de imagen médica, las imágenes sintéticas no son evidencia clínica ni sustituyen a muestras reales; la evaluación depende de evaluadores UNI2-h y de métricas de consistencia de ARN.
+- Sesgos desconocidos: no hay documentación sobre sesgos por tejido, paciente o centro; los splits y la guarda de TENX125 son los únicos controles de generalización descritos.
+- Contexto: no es un modelo de lenguaje; cualquier requisito de texto o de contexto largo no aplica.
+- Acceso a UNI2-h: para reconstruir los evaluadores hace falta una cuenta con acceso aprobado a MahmoodLab/UNI2-h, lo que puede bloquear la reproducción.
+- Los números de benchmark, VRAM y latencia no están publicados, por lo que la evaluación de producción exige medición propia.
 
 ## Enlaces
 
-- Hugging Face: https://huggingface.co/ChangluGuo/GeneFlowV2
+- Modelo en Hugging Face: https://huggingface.co/ChangluGuo/GeneFlowV2
 - Paper (OpenReview): https://openreview.net/forum?id=UjbhM3TSyJ
-- Código (GitHub): https://github.com/clguo/GeneFlowV2
+- Código: https://github.com/clguo/GeneFlowV2
 - Página del proyecto: https://clguo.github.io/GeneFlowV2/
 - Dataset Xenium Melanoma: https://huggingface.co/datasets/ChangluGuo/GeneFlowV2-Xenium-Melanoma
-- Dataset HEST1K: https://huggingface.co/datasets/ChangluGuo/GeneFlowV2-HEST1K
-- Dataset HEST-1k original: https://huggingface.co/datasets/MahmoodLab/hest
+- Dataset HEST-1K: https://huggingface.co/datasets/ChangluGuo/GeneFlowV2-HEST1K
+- UNI2-h (dependencia de evaluadores): https://huggingface.co/MahmoodLab/UNI2-h

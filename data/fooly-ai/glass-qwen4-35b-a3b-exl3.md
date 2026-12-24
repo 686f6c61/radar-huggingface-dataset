@@ -1,113 +1,105 @@
 # Fooly-AI/Glass-Qwen4-35B-A3B-EXL3
 
 ## Resumen
+Glass es una cuantización EXL3 (ExLlamaV3) del modelo Qwen/Qwen4-35B-A3B, un transformer MoE de 40 capas y 256 expertos enroutados (~3B parámetros activos por token), con capacidades image-text-to-text. La cuantización la ha publicado Fooly-AI (Fooly-AI/Glass-Qwen4-35B-A3B-EXL3) en diciembre de 2026, con un formato EXL3 de ~3,4 bits por peso (bpw) y un repo de 69,2 GB (los pesos activos cargan en ~14,8 GiB + 160 MiB respecto a su predecesor Quartz).
 
-Glass-Qwen4-35B-A3B-EXL3 es una cuantización de precisión mixta en formato ExLlamaV3 (EXL3) del modelo Qwen/Qwen4-35B-A3B, un transformer de tipo mezcla de expertos (MoE) de 40 capas con 256 expertos enrutados y aproximadamente 3B de parámetros activos por token. La publica Fooly-AI, un autor especializado en cuantizaciones EXL3 de alta fidelidad (su antecesor es Quartz-Qwen4-35B-A3B-EXL3-3.35bpw). El modelo resuelve un problema puramente de eficiencia de despliegue: comprimir un modelo de ~35B parámetros totales hasta ≈3,4 bits por peso (bpw) para que quepa en una única GPU de 16 GB sin perder prácticamente calidad respecto al BF16 original.
+Resuelve el problema de servir un MoE grande en hardware consumer: reduce el modelo base a ~3,4 bpw manteniendo una fidelidad cercana al BF16 (KLD 0,0953, acuerdo top-1 del 92,71 % y perplejidad x1,0719) y alcanzando 239 tok/s en una RTX 5070 Ti de 16 GB. Es relevante porque introduce un nuevo layout de bits (v2c) y una nueva calibración (v4) que mejoran a Quartz en todos los ejes (KLD, top-1, perplejidad y p99) con solo +160 MiB de tamaño, y porque está optimizado para coding agéntico con Cline y uso de herramientas.
 
-Es relevante porque introduce dos innovaciones sobre su predecesor: un nuevo diseño de bits (**v2c**) que reparte medios bits por capa en lugar de añadir bits enteros, y un conjunto de calibración nuevo (**v4**) con modos de razonamiento mixtos. El resultado es la cuantización más cercana a BF16 que el autor ha medido (KLD 0,0953; 92,71% de coincidencia top-1 con BF16) con solo 160 MiB más que Quartz. El modelo base es de tipo image-text-to-text, aunque la ficha se centra en las capacidades de texto, código y agentes declaradas.
-
-## Especificaciones tecnicas
-
-| Parametro | Valor |
+## Especificaciones técnicos
+| Parámetro | Valor |
 |---|---|
-| Arquitectura | Transformer MoE (40 capas, 256 expertos enrutados, ~3B activos por token) |
-| Parametros totales | 8.721.882.752 (según metadatos del Hub para los pesos cuantizados); el modelo base se denomina 35B-A3B |
-| Parametros activos | ~3B por token |
-| Longitud de contexto | No disponible en la información proporcionada |
-| Tipos de cuantizacion | EXL3 de precisión mixta: media ≈3,4 bpw; tronco 7-bit, cabeza de salida 6-bit, expertos enrutados 3-bit y 3,5-bit (down_proj 3,5-bit en capas 3-33; 3,5-bit en capas 35-37 y 39; 3-bit en capas 0-2, 34 y 38) |
-| Idiomas soportados | Inglés (en) |
+| Arquitectura | Transformer MoE (40 capas, 256 expertos enroutados; atención, Gated DeltaNet, shared expert) |
+| Parámetros totales | 35B (según el nombre/base Qwen4-35B-A3B) |
+| Parámetros activos | ~3B |
+| Longitud de contexto | no disponible |
+| Tipos de cuantización | EXL3, ~3,4 bpw (trunk 7-bit; experts 3-bit/3,5-bit; head 6-bit; codebook `mul1`) |
+| Idiomas soportados | en |
 | Licencia | Apache 2.0 |
-| Formato de pesos | safetensors (formato EXL3, librería exllamav3) |
+| Formato de pesos | EXL3 (ExLlamaV3) |
+| Modelo base | Qwen/Qwen4-35B-A3B (BF16 stock) |
+| Fecha de creación | 2026-12-18 |
+| Repo | 69,2 GB |
 
 ## Arquitectura y entrenamiento
+Glass es una cuantización de ExLlamaV3 del modelo base Qwen/Qwen4-35B-A3B: una arquitectura MoE de 40 capas, 256 expertos enroutados y ~3B parámetros activos por token, con atención habitual, una capa de Gated DeltaNet y un shared expert en el trunk. El modelo base está en BF16; Glass no aplica abliteración, fine-tune ni ediciones: solo cuantiza los pesos. El layout de bits se denomina **v2c** y se aparta del approach de Quartz (que usaba 8-bit en el trunk y 4-bit en las seis capas finales): Glass usa un trunk de 7 bits, output head de 6 bits, expertos 3-bit en capas 0–2, `down_proj` 3,5-bit con gate/up 3-bit en capas 3–33, y 3-bit en 34 y 38 más 3,5-bit en 35–37 y 39. Resultado: ~3,4 bpw, +160 MiB sobre Quartz (14,8 GiB).
 
-El modelo base Qwen4-35B-A3B es un transformer de mezcla de expertos de 40 capas con 256 expertos enrutados y cerca de 3B parámetros activos por token. La model card menciona además componentes de atención y "Gated DeltaNet" dentro del tronco, lo que sugiere una arquitectura híbrida atención/estado lineal, aunque no se detalla la proporción ni el mecanismo exacto. No se proporcionan datos sobre el número de tokens de entrenamiento, la composición del dataset ni si hubo RLHF o DPO en el modelo base.
-
-Esta versión es una cuantización **sin modificaciones** del modelo original ("clean build": sin abliteración, sin fine-tune, sin ediciones; solo se cuantizaron los pesos). La innovación técnica está en el empaquetado de bits v2c: en lugar de asignar bits enteros (como hacía Quartz con expertos de 4 bits en las seis capas finales y tronco de 8 bits), Glass vuelve a un tronco de 7 bits y gasta el ahorro en pasos de medio bit repartidos por el modelo, con expertos de 3,5 bits verificados para cargar en Basalt 0.7.3 con códec `mul1`. La calibración v4 usa 200 secuencias (~621k tokens, hasta 4.096 tokens cada una) con modos de razonamiento mixtos: ~58% de tokens de asistente con razonamiento desactivado y ~42% con razonamiento activado, para reflejar el uso diario con Cline.
+La calibración v4 usa 200 secuencias y ~621.000 tokens (hasta 4.096 tokens cada una), 100 en reasoning effort `off` (~280k tokens) y 100 en `low` (~341k tokens), alineada con el uso real en Cline. Se incluyó un control de Quartz con la misma calibración v4 para aislar el efecto: la calibración mueve poco (KLD 0,1066 → 0,1047) y la mayor ganancia proviene del layout v2c.
 
 ## Capacidades
-
-- Generación de texto conversacional y razonamiento, con soporte de modo de razonamiento (etiquetas think) según la model card.
-- Generación de código y trabajo a nivel de repositorio (repo coding), con evaluación específica en la suite quicksuite3.
-- Uso de herramientas (tool calling / function calling): la model card reporta 94,9 en la categoría Tools de quicksuite3 --hard.
-- Flujos agénticos multi-paso: integración validada con Cline, con métricas de "Cline tools 89,9" y "repo coding 91,3", y menos turnos de agente y bucles.
-- Capacidad multimodal image-text-to-text declarada en el pipeline del Hub (heredada del modelo base), aunque no se detalla el soporte de visión en la model card.
-- Multilingüe: limitado a inglés según el campo `language`.
+- Generación de texto y conversación image-text-to-text (pipeline_tag: image-text-to-text).
+- Razonamiento con effort configurable (`off` y `low`; en la feature card se menciona además thinking).
+- Coding agéntico y uso de herramientas: Cline tools, repo-level coding, uso de agentes en varios turnos.
+- Soporte de tool calling / function calling (evaluado en la suite, 94,9 en Tools).
+- Multilingüe solo inglés (language: en).
+- Modo thinking/low effort para coding agéntico (etiquetas think).
+- Tamaño pequeño de memoria activa (~14,8 GiB de carga) para agentes que necesitan muchas iteraciones.
 
 ## Casos de uso
-
-- **Programación agéntica en Cline**: el modelo está optimizado y evaluado específicamente para trabajo agéntico con Cline (94,2 en Agent, 89,9 en Cline tools). Su ventaja frente a Quartz es un menor número de turnos y bucles, lo que reduce coste y latencia en tareas de varios pasos.
-- **Edición de código a nivel de repositorio**: con 91,3 en repo coding frente a 85,7 de Quartz, es adecuado para tareas que requieren leer y modificar varios ficheros dentro de un mismo proyecto, ejecutándose en una sola GPU de 16 GB.
-- **Asistentes de desarrollo en estaciones de trabajo modestas**: al ocupar ~14,96 GiB (Quartz + 160 MiB), cabe en tarjetas de 16 GB como la RTX 5070 Ti, permitiendo un asistente de código local sin depender de la nube.
-- **Automatización con tool calling**: con 94,9 en la categoría Tools, puede orquestar llamadas a funciones en pipelines de automatización (consultas a APIs, ejecución de comandos, gestión de ficheros) con una tasa de acierto alta para un modelo de 3,4 bpw.
-- **Generación de texto y redacción técnica**: la categoría Writing obtiene 95,6 en quicksuite3 --hard, por lo que es utilizable para documentación, resúmenes y redacción técnica en inglés.
-- **Evaluación e investigación de cuantización**: el repositorio incluye metodología reproducible (basalt-bench --quality, 410 conversaciones, 201.448 tokens puntuados) y comparativas controladas (Quartz control con calibración v4), lo que lo convierte en una referencia útil para estudiar el impacto de diseños de bits en modelos MoE.
-- **Despliegue en servidores compatibles con EXL3**: al ser una carpeta EXL3 estándar, se carga en ExLlamaV3 y servidores compatibles, integrándose en backends de inferencia locales.
+- Coding agéntico en Cline: el modelo ha mostrado 94,2 en el bloque Agent y 94,9 en Tools de quicksuite3 --hard, con menos turnos en el bucle; es la elección declarada para este flujo con una sola GPU de 16 GB.
+- Edición de repositorios a nivel de repo: obtiene 91,3 en repo coding frente a 85,7 de Quartz, por lo que es adecuado para tareas de varios ficheros en las que se necesita vista del repositorio y tool use.
+- Asistente de herramientas/function calling: apto para llamadas a APIs y flujos multi-paso con Cline tools (89,9 vs 88,2 de Quartz).
+- Despliegue en GPU consumer (RTX 5070 Ti 16 GB) con inferencia EXL3: cubre el caso de desarrolladores que quieren un MoE de 35B en local sin cuantización agresiva.
+- Generación de código en producción en pipelines de CI/CD: con tool use y formato EXL3, se puede integrar en servicios de análisis/revisión de código dentro de una ventana de memoria de 16 GB.
+- Evaluación comparativa de cuantizaciones: el repo proporciona benchmarks reproducidos (KLD, top-1, perplejidad y quicksuite3 --hard) para medir el impacto de la cuantización EXL3 frente al BF16.
+- Investigación sobre calibración y bit allocation: el layout v2c y la calibración v4 son ejemplos reproducibles de cómo distribuir 3,4 bpw en un MoE.
 
 ## Benchmarks y rendimiento
+Fidelidad frente al BF16 (basalt-bench --quality, 410 conversaciones, 201.448 tokens puntuados):
 
-Fidelidad frente a BF16 (basalt-bench `--quality`, 410 conversaciones, 201.448 tokens puntuados):
-
-| Estadística | Glass | BF16 |
+| Métrica | Glass | BF16 |
 |---|---|---|
-| KLD medio (↓) | 0,0953 | 0 |
-| Mismo token top-1 (↑) | 92,71% | 100% |
-| Ratio de perplejidad (↓) | 1,0719 | 1,000 |
-| KLD p99, peor 1% de tokens (↓) | 1,604 | 0 |
+| KLD mean ↓ | **0,0953** | 0 |
+| Same top-1 token ↑ | **92,71 %** | 100 % |
+| Perplexity ratio ↓ | **1,0719** | 1,000 |
+| KLD p99 (peor 1 % de tokens) ↓ | **1,604** | 0 |
 
-Comparativa de cuantizaciones del mismo modelo base (mismo banco, misma referencia):
+Ranking de KLD frente a BF16 (mismo banco, referencia y ajustes):
 
-| Modelo | KLD vs BF16 (↓) | Discrepancia top-1 (↓) | Aumento de perplejidad (↓) | KLD p99 (↓) | Tamaño |
+| Modelo | KLD ↓ | Top-1 disagreement ↓ | Aumento de perplejidad ↓ | KLD p99 ↓ | Tamaño |
 |---|---|---|---|---|---|
-| Glass (este repo) | 0,0953 | 7,29% | 7,19% | 1,604 | Quartz + 160 MiB |
-| Quartz control (cal v4) | 0,1047 | 7,65% | 8,46% | 1,752 | = Quartz |
-| Quartz | 0,1066 | 7,82% | 8,54% | 1,760 | 14,8 GiB |
+| Glass (este repo) | **0,0953** | **7,29 %** | **7,19 %** | **1,604** | Quartz + 160 MiB |
+| Quartz control (cal v4) | 0,1047 | 7,65 % | 8,46 % | 1,752 | igual a Quartz |
+| Quartz | 0,1066 | 7,82 % | 8,54 % | 1,760 | 14,8 GiB |
 | turboderp EXL3 3.17 | 0,113 | no disponible | no disponible | no disponible | 14,3 GiB |
 | STQ 3.00 | 0,134 | no disponible | no disponible | no disponible | no disponible |
 
-quicksuite3 --hard (107 ítems, 3 ejecuciones por build, media mostrada):
+quicksuite3 --hard (107 ítems, media de 3 ejecuciones):
 
-| Modelo | PRIMARY | Coding (40%) | Agent (30%) | Tools (20%) | Writing (10%) |
+| | PRIMARY | Coding (40 %) | Agent (30 %) | Tools (20 %) | Writing (10 %) |
 |---|---|---|---|---|---|
-| Glass | 91,5 | 86,7 | 94,2 | 94,9 | 95,6 |
-| Quartz | 91,0 | 87,6 | 92,2 | 94,0 | 95,5 |
+| Glass | **91,5** | 86,7 | **94,2** | **94,9** | **95,6** |
+| Quartz | 91,0 | **87,6** | 92,2 | 94,0 | 95,5 |
 | Quartz control | 89,1 | 82,3 | 93,3 | 93,4 | 95,2 |
 
-Desglose adicional citado: Cline tools 89,9 vs 88,2 y repo coding 91,3 vs 85,7 (Glass vs Quartz); Quartz sigue siendo mejor en coding aislado (88,1 vs 85,5).
-
 ## Requisitos de hardware
-
-- **VRAM estimada**: ~14,96 GiB para los pesos (Quartz carga 14,8 GiB y Glass añade 160 MiB), más overhead de contexto KV-cache; el autor lo probó en una RTX 5070 Ti de 16 GB con 32 GB de RAM de sistema.
-- **GPU recomendadas**: RTX 5070 Ti 16 GB (configuración de referencia del autor); cualquier GPU con ≥16 GB de VRAM (RTX 4080/4090, RTX 5080, A4000, etc.). En GPUs de 24 GB o más (RTX 3090/4090 24 GB, A10, L4, A100, H100) sobra espacio para contextos largos.
-- **Consumer GPU**: sí, cabe en GPUs de consumo de 16 GB; no cabe en tarjetas de 8-12 GB.
-- **Opciones de despliegue**: ExLlamaV3 (librería nativa del formato) y servidores compatibles con EXL3; verificado en Basalt 0.7.3. No es compatible con llama.cpp, Ollama ni TGI, que no soportan EXL3.
-- **Latencia y throughput**: 239 tok/s en quicksuite3 con Basalt 0.7.3 sobre RTX 5070 Ti 16 GB.
+- VRAM de inferencia: ~14,8 GiB de pesos cargados (más 160 MiB que Quartz) en EXL3 ~3,4 bpw; con overhead de contexto/kv se necesita al menos una GPU de 16 GB.
+- GPU probada: RTX 5070 Ti 16 GB con 32 GB de RAM de sistema.
+- Cabe en GPU consumer de 16 GB; rendimiento declarado de 239 tok/s en quicksuite3 (Basalt 0.7.3).
+- Despliegue: ExLlamaV3 (librería exllamav3) y cargadores EXL3 compatibles; el repo cita Basalt 0.7.3.
+- Latencia/throughput: 239 tok/s en la prueba citada; no hay más datos de latencia.
+- RAM de sistema: la configuración de referencia usa 32 GB.
 
 ## Comparativa con modelos similares
-
-| Modelo | Parámetros | Contexto | Fidelidad / rendimiento | Licencia | Disponibilidad |
+| Modelo | Parámetros | Contexto | KLD vs BF16 | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| Glass (este repo) | ~35B totales, ~3B activos | no disponible | KLD 0,0953; PRIMARY 91,5 | Apache 2.0 | Hugging Face (EXL3) |
-| Quartz-Qwen4-35B-A3B-EXL3-3.35bpw | ~35B totales, ~3B activos | no disponible | KLD 0,1066; PRIMARY 91,0; mejor coding aislado (88,1 vs 85,5) | Apache 2.0 (heredada) | Hugging Face (EXL3) |
-| turboderp EXL3 3.17 | ~35B totales, ~3B activos | no disponible | KLD 0,113; 14,3 GiB | Apache 2.0 (heredada) | Hugging Face (EXL3) |
-| STQ 3.00 | ~35B totales, ~3B activos | no disponible | KLD 0,134 | Apache 2.0 (heredada) | Hugging Face |
-
-Todas las alternativas son cuantizaciones del mismo Qwen4-35B-A3B, por lo que la comparación es de fidelidad y tamaño, no de arquitectura. Glass lidera en KLD, coincidencia top-1, perplejidad y KLD p99, y en la suite agéntica; Quartz mantiene ventaja en coding aislado.
+| Glass (este repo) | 35B total / ~3B activos | no disponible | 0,0953 | Apache 2.0 | EXL3, HF |
+| Quartz | 35B total / ~3B activos | no disponible | 0,1066 | Apache 2.0 | EXL3, HF |
+| turboderp EXL3 3.17 | 35B total / ~3B activos | no disponible | 0,113 | no disponible | EXL3, 14,3 GiB |
+| STQ 3.00 | 35B total / ~3B activos | no disponible | 0,134 | no disponible | no disponible |
 
 ## Limitaciones y advertencias
-
-- **Solo inglés**: el campo `language` declara únicamente `en`; el rendimiento en castellano no está garantizado ni evaluado.
-- **Riesgo de alucinación**: propio de un modelo de ~3B parámetros activos; la cuantización a ≈3,4 bpw añade un 7,19% de aumento de perplejidad y un 7,29% de discrepancia top-1 respecto a BF16, lo que puede agravar errores en tareas sensibles.
-- **Sesgos**: no se documentan sesgos específicos; al ser una cuantización "clean build" del modelo base, hereda los sesgos de Qwen4-35B-A3B, no evaluados en la model card.
-- **Contexto**: la longitud de contexto no está especificada en la información disponible; la calibración usó secuencias de hasta 4.096 tokens, por lo que el comportamiento más allá de esa longitud no está validado.
-- **Compatibilidad restringida**: solo funciona con ExLlamaV3 y servidores EXL3 (Basalt 0.7.3 verificado); no hay conversión a GGUF ni soporte en llama.cpp/Ollama.
-- **Licencia**: Apache 2.0 permite uso comercial, pero conviene verificar las condiciones del modelo base Qwen4-35B-A3B, ya que la model card no las detalla.
-- **Madurez**: el repositorio tiene 0 descargas y 1 like en el momento de la consulta; es un artefacto reciente con validación limitada a la suite del propio autor (quicksuite3, basalt-bench), no a benchmarks estándar independientes como MMLU o HumanEval.
-- **Multimodalidad**: el pipeline declara image-text-to-text, pero la model card no documenta el soporte de visión ni su calidad tras la cuantización.
+- Fidelidad imperfecta: KLD 0,0953, 92,71 % de acuerdo top-1 y KLD p99 1,604, es decir, hay deriva respecto a BF16 y riesgo de alucinación como en cualquier cuantización.
+- Uso mono-idioma inglés (language: en); cualquier otro idioma degrada.
+- Coding standalone: Quartz es mejor en coding aislado (88,1 vs 85,5) y en Coding de la suite (87,6 vs 86,7); Glass rinde mejor en flujos agénticos en Cline.
+- Requiere tooling EXL3/ExLlamaV3 (Basalt 0.7.3 o compatible); no es un formato portable como GGUF/safetensors.
+- Licencia Apache 2.0 desde el modelo base, pero el autor del modelo base (Qwen) impone condiciones propias en su model card; conviene revisarlas antes de uso comercial.
+- El repo ocupa 69,2 GB aunque los pesos cargan en ~14,8 GiB; el almacenamiento del checkout completo no debe confundirse con VRAM.
+- Recuento de parámetros "sin verificar" por parte de Hugging Face; no se debe inferir VRAM a partir del tamaño del repo.
+- Dependencia de versión de Basalt para el codebook `mul1` (expertos de 3,5 bits verificados en Basalt 0.7.3).
+- No se publican datos de longitud de contexto ni de tasas de benchmark adicionales (MMLU, HumanEval, GSM8K).
 
 ## Enlaces
-
 - Hugging Face: https://huggingface.co/Fooly-AI/Glass-Qwen4-35B-A3B-EXL3
 - Modelo base: https://huggingface.co/Qwen/Qwen4-35B-A3B
-- Predecesor Quartz: https://huggingface.co/Fooly-AI/Quartz-Qwen4-35B-A3B-EXL3-3.35bpw
-- ExLlamaV3 (GitHub): https://github.com/turboderp-org/exllamav3
+- Quartz (predecesor): https://huggingface.co/Fooly-AI/Quartz-Qwen4-35B-A3B-EXL3-3.35bpw
+- ExLlamaV3: https://github.com/turboderp-org/exllamav3

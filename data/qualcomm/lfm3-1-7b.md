@@ -2,108 +2,109 @@
 
 ## Resumen
 
-LFM3-1.7B es un modelo de lenguaje de la familia LFM3 desarrollada por Liquid AI, distribuido en este repositorio por Qualcomm en una version pre-exportada y optimizada para su despliegue en dispositivos con chipsets Snapdragon y Dragonwing. Se trata de un modelo de 1.700 millones de parametros disenado para inferencia en el propio dispositivo (on-device), con enfasis en instrucciones, chat y uso de herramientas (tool use). La relevancia actual radica en la creciente demanda de asistentes locales que no dependan de la nube, con latencias bajas y privacidad de datos.
+LFM3-1.7B es un modelo de lenguaje de 1.700 millones de parametros de la familia LFM3 de Liquid AI, orientado a inferencia en dispositivo (on-device) con baja latencia. Qualcomm publica en este repositorio la exportacion del modelo optimizada para ejecutarse en chipsets Snapdragon y Dragonwing mediante su runtime GenieX basado en llama.cpp, con pesos cuantizados en Q4_0 y soporte de contextos de 512 y 4096 tokens.
 
-El modelo base es un transformer hibrido segun la model card del autor original, aunque esta ficha se centra en la version empaquetada por Qualcomm, que incluye pesos ya compilados para el runtime GenieX (basado en llama.cpp) en cuantizacion q4_0. La longitud de contexto evaluada en las pruebas de rendimiento publicadas alcanza los 4.096 tokens, y el modelo esta afinado para seguir instrucciones, mantener conversaciones y ejecutar llamadas a funciones.
+El modelo esta afinado para seguimiento de instrucciones, chat y uso de herramientas, lo que lo convierte en candidato para asistentes locales en movil, PC con Snapdragon o dispositivos embebidos donde no es viable depender de la nube. Qualcomm reporta tasas de generacion de entre 35 y 86 tokens por segundo segun el chipset, un rango util para interacciones conversacionales en tiempo real.
 
-Este repositorio no contiene los pesos originales en safetensors, sino artefactos listos para desplegar en hardware Qualcomm, lo que lo hace especialmente util para desarrolladores de aplicaciones moviles y de borde (edge computing) que necesiten integrar un LLM local sin depender de infraestructura de servidor.
+Su relevancia actual radica en la combinacion de tamano contenido (1,7B), arquitectura hibrida reportada por el autor y un pipeline de compilacion reproducible (Qualcomm AI Hub Models) que permite reexportar checkpoints ajustados. La informacion publicada no detalla la arquitectura interna, los datos de entrenamiento ni los idiomas soportados.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer hibrido (familia LFM3 de Liquid AI); empaquetado para runtime GenieX/llama.cpp |
-| Parametros totales | 1.700 millones (1.7B) |
-| Parametros activos | no disponible (no se indica que sea MoE) |
-| Longitud de contexto | 4.096 tokens (evaluado en las pruebas de rendimiento publicadas); contexto maximo no disponible |
-| Tipos de cuantizacion | q4_0 (unica precision pre-exportada en este repositorio) |
-| Idiomas soportados | no disponible |
-| Licencia | other (licencia personalizada; consultar terminos en el repositorio original de Liquid AI) |
-| Formato de pesos | GGUF (LFM3-1.7B-QAD-Q4_0.gguf); exportacion personalizada via Qualcomm AI Hub Models |
+| Arquitectura | Hibrida segun el autor (Liquid AI); detalles internos no disponibles |
+| Parametros totales | 1.700 millones (1,7B) |
+| Parametros activos | No disponible (no se indica que sea MoE) |
+| Longitud de contexto | 4096 tokens en las pruebas publicadas (tambien evaluado con 512) |
+| Tipos de cuantizacion | Q4_0 (formato llama.cpp); otras cuantizaciones no disponibles |
+| Idiomas soportados | No disponible |
+| Licencia | other (terminos no detallados en la informacion disponible) |
+| Formato de pesos | PyTorch (repositorio base) y GGUF QAD Q4_0 preexportado |
 
 ## Arquitectura y entrenamiento
 
-La model card indica que LFM3 es una familia de modelos de lenguaje hibridos de Liquid AI, disenada para despliegue rapido y de alta calidad en dispositivo. El modelo de 1.7B esta ajustado para seguimiento de instrucciones, chat y uso de herramientas. No se detallan en la informacion proporcionada el numero de tokens de entrenamiento, la composicion del dataset ni si se emplearon tecnicas de RLHF o DPO.
+Liquid AI describe LFM3 como una familia de modelos de lenguaje hibridos disenada para despliegue en dispositivo con alta calidad y velocidad. En esta ficha se dispone unicamente de la designacion "hibrida" y del tamano de 1,7B; no se publican detalles sobre la mezcla de capas (attention completa, attention lineal u otras), el numero de capas, la dimension del modelo ni la ventana maxima nativa.
 
-La innovacion principal de este repositorio no reside en el entrenamiento, sino en el proceso de exportacion: Qualcomm AI Hub Workbench compila, perfila y evalua el modelo para chipsets concretos, generando artefactos GGUF en cuantizacion q4_0 listos para el runtime GenieX. Ademas, la libreria Qualcomm AI Hub Models permite reexportar el modelo con pesos personalizados (por ejemplo, checkpoints afinados), formas de entrada personalizadas y configuraciones de dispositivo y runtime a medida.
+Tampoco se especifican el numero de tokens de entrenamiento, la composicion del dataset, ni si se aplicaron fases de RLHF, DPO u otras tecnicas de alineamiento. El autor indica que la variante de 1,7B esta ajustada para seguimiento de instrucciones, chat y uso de herramientas. La innovacion destacable de este repositorio no es arquitectonica sino de despliegue: pesos preexportados y compilados con Qualcomm AI Hub Workbench para runtimes GenieX (llama.cpp) sobre chipsets Snapdragon y Dragonwing, con la posibilidad de reexportar checkpoints propios mediante la libreria `ai-hub-models`.
 
 ## Capacidades
 
-- Generacion de texto y conversacion multi-turno (chat).
-- Seguimiento de instrucciones (instruction following).
-- Uso de herramientas y llamadas a funciones (tool use).
-- Razonamiento de varios pasos orientado a agentes (segun la descripcion del modelo base).
-- Despliegue local en dispositivo sin conexion a la nube.
+- Generacion de texto en modo chat y seguimiento de instrucciones, segun la model card.
+- Uso de herramientas (tool use) declarado por el autor; el detalle del formato no se especifica.
+- Conversaciones multiturno con ventanas de 512 y 4096 tokens en las pruebas publicadas.
+- Ejecucion local en dispositivo sin conexion a la nube mediante GenieX.
 - Capacidades multilingues: no disponibles en la informacion proporcionada.
-- Vision, audio o modo de razonamiento explicito (thinking mode): no disponibles en la informacion proporcionada.
+- Razonamiento extendido, vision, audio o modo "thinking": no disponibles; la model card no las menciona.
+- Ajuste fino y reexportacion con pesos personalizados mediante la libreria de Qualcomm AI Hub Models.
 
 ## Casos de uso
 
-- Asistentes moviles sin conexion: el modelo puede ejecutarse integramente en un smartphone con Snapdragon 8 Elite o superior, ofreciendo respuestas de chat con latencias de decenas de tokens por segundo sin enviar datos a la nube.
-- Atencion al cliente en aplicaciones de borde: con 4.096 tokens de contexto puede gestionar conversaciones multi-turno y consultar bases de conocimiento locales mediante tool calling.
-- Automatizacion de tareas en PC con Snapdragon X Elite/X2 Elite: integracion en asistentes de escritorio que resumen documentos, redactan correos o extraen datos estructurados, con velocidades de 33 a 85 tokens por segundo segun contexto y chipset.
-- Procesamiento de lenguaje natural en dispositivos industriales (Dragonwing IQ-8275, IQ-9075, IQ-X7181): clasificacion de texto, extraccion de entidades y generacion de informes en entornos sin conectividad.
-- Privacidad y cumplimiento normativo: al ejecutarse localmente, el modelo evita el envio de datos personales a terceros, lo que facilita el cumplimiento de RGPD en aplicaciones sensibles.
-- Prototipado rapido de agentes locales: el soporte de tool calling y la posibilidad de reexportar con pesos personalizados permiten iterar sobre asistentes especializados sin reentrenar desde cero.
-- Integracion en pipelines de CI/CD para pruebas en dispositivo: la libreria Qualcomm AI Hub Models permite automatizar la compilacion y el perfilado del modelo en hardware real.
+- Asistente conversacional en movil: el modelo puede gestionar chat multiturno con hasta 4096 tokens de contexto a 35-58 tokens/s en Snapdragon 8 Elite, lo que permite respuestas fluidas sin salir del dispositivo.
+- Autocompletado y redaccion en PC con Snapdragon: en Snapdragon X2 Elite alcanza 60-86 tokens/s con contexto de 4096, adecuado para correccion y generacion de texto dentro de aplicaciones de escritorio.
+- Agentes locales con uso de herramientas: el ajuste declarado para tool use permite encadenar llamadas a funciones del sistema (calendario, archivos, APIs locales) en flujos de varios pasos.
+- Asistentes en dispositivos industriales o IoT: en Dragonwing IQ-8275 e IQ-X7181 se obtienen entre 6 y 64 tokens/s, suficiente para comandos de voz, resumenes de registros y consultas de estado en entornos sin conectividad.
+- Clasificacion y extraccion de informacion en local: para etiquetado de tickets, resumenes de correos o extraccion de campos estructurados donde la privacidad exige no enviar datos a la nube.
+- Prototipado de aplicaciones edge con arquitectura hibrida: util para equipos que quieren evaluar el rendimiento real de LFM3 en hardware Qualcomm antes de integrarlo en producto, usando la exportacion con formas de entrada personalizadas.
+- Base para ajuste fino de dominio: al depender de la implementacion de LiquidAI, se puede partir de un checkpoint propio y recompilar con `ai-hub-models` para el chipset objetivo.
 
 ## Benchmarks y rendimiento
 
-La model card proporciona una tabla de rendimiento (Response Rate, en tokens por segundo) medida con el runtime GENIEX_LLAMACPP en precision q4_0. Se muestran los valores representativos por chipset y longitud de contexto:
+No se han publicado resultados de benchmarks de calidad (MMLU, HumanEval, GSM8K, etc.) en la informacion disponible. La model card solo incluye metricas de velocidad de respuesta ("Response Rate", tokens por segundo) medidas con el runtime GENIEX_LLAMACPP y precision Q4_0. Se muestran los rangos agregados por chipset:
 
-| Chipset | Contexto | Response Rate (tokens/s) |
+| Chipset | Contexto | Tokens/s (rango observado, 3 medidas) |
 |---|---|---|
-| Snapdragon 8 Elite Gen 5 for Galaxy Mobile | 512 | 44,72 - 51,07 |
-| Snapdragon 8 Elite Gen 5 for Galaxy Mobile | 4096 | 38,82 - 45,53 |
-| Snapdragon 8 Elite for Galaxy Mobile | 512 | 41,24 - 52,56 |
-| Snapdragon 8 Elite for Galaxy Mobile | 4096 | 34,53 - 39,92 |
-| Snapdragon X2 Elite | 512 | 57,83 - 85,88 |
-| Snapdragon X2 Elite | 4096 | 55,78 - 70,41 |
-| Snapdragon X Elite | 512 | 35,66 - 68,13 |
-| Snapdragon X Elite | 4096 | 33,50 - 47,87 |
-| Dragonwing IQ-8275 | 512 | 7,67 - 28,53 |
-| Dragonwing IQ-8275 | 4096 | 7,09 - 25,24 |
-| Dragonwing IQ-9075 | 512 | 18,36 - 44,73 |
-| Dragonwing IQ-X7181 | 512 | 35,66 - 68,13 |
-
-No se han publicado resultados de benchmarks de calidad (MMLU, HumanEval, GSM8K, etc.) en la informacion disponible.
+| Snapdragon 8 Elite Gen 5 for Galaxy Mobile | 512 | 44,1 - 58,0 |
+| Snapdragon 8 Elite Gen 5 for Galaxy Mobile | 4096 | 39,9 - 52,4 |
+| Snapdragon 8 Elite for Galaxy Mobile | 512 | 44,4 - 53,9 |
+| Snapdragon 8 Elite for Galaxy Mobile | 4096 | 37,1 - 46,3 |
+| Snapdragon X2 Elite | 512 | 65,1 - 86,1 |
+| Snapdragon X2 Elite | 4096 | 60,7 - 72,6 |
+| Snapdragon X Elite | 512 | 38,3 - 64,0 |
+| Snapdragon X Elite | 4096 | 35,5 - 62,7 |
+| Dragonwing IQ-8275 | 512 | 7,4 - 34,8 |
+| Dragonwing IQ-8275 | 4096 | 6,8 - 30,8 |
+| Dragonwing IQ-X7181 | 512 | 38,3 - 64,0 |
+| Dragonwing Q-8750 | 512 | 44,4 - 53,9 |
 
 ## Requisitos de hardware
 
-- VRAM/memoria estimada: con cuantizacion q4_0, un modelo de 1.7B ocupa aproximadamente 1 GB de pesos, mas overhead de contexto y runtime; no se especifica el consumo exacto en la informacion disponible.
-- GPU/chipsets recomendados: Snapdragon 8 Elite Gen 5, Snapdragon 8 Elite, Snapdragon X2 Elite, Snapdragon X Elite, Dragonwing IQ-8275, IQ-9075 e IQ-X7181 (todos ellos con aceleracion Qualcomm).
-- Cabe en dispositivos de consumo: si, el modelo esta disenado especificamente para moviles y portatiles con Snapdragon; no se menciona soporte para GPU de escritorio NVIDIA/AMD en este repositorio.
-- Opciones de despliegue: runtime GenieX (basado en llama.cpp) mediante el quickstart oficial; exportacion personalizada via Qualcomm AI Hub Models; pesos en formato GGUF compatibles con llama.cpp en teoria, aunque la optimizacion oficial es para hardware Qualcomm.
-- Latencia y throughput: ver tabla de benchmarks; el throughput varia entre 7 y 86 tokens/s segun chipset y longitud de contexto.
+- VRAM/RAM estimada: aproximadamente 1,0-1,2 GB para los pesos en Q4_0 (1,7B a 4 bits mas cabeceras y overhead), no disponible de forma oficial en la model card.
+- Chipsets objetivo recomendados: Snapdragon 8 Elite y 8 Elite Gen 5 (movil), Snapdragon X Elite y X2 Elite (PC), Dragonwing IQ-8275, IQ-X7181 y Q-8750 (embebido/industrial). Todos usan el runtime GENIEX_LLAMACPP con Q4_0.
+- Ejecucion en GPU consumidora: no hay datos publicados para RTX 4090, A100 u H100; al estar empaquetado para llama.cpp, puede ser ejecutable con builds GGUF estandar, pero se desconoce el rendimiento.
+- Opciones de despliegue: GenieX (quickstart oficial de Qualcomm), llama.cpp mediante el GGUF Q4_0 publicado por LiquidAI, y compilacion con Qualcomm AI Hub Models (`ai-hub-models` v0.70.0) y Qualcomm AI Hub Workbench.
+- Latencia/throughput: 35-86 tokens/s en Snapdragon X2 Elite y 8 Elite segun contexto; 6-35 tokens/s en Dragonwing IQ-8275. No se publica latencia al primer token ni uso de memoria real.
+- Se necesita una cuenta de Qualcomm (myaccount.qualcomm.com) para ejecutar los modelos en dispositivos hospedados de AI Hub.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Licencia | Disponibilidad |
-|---|---|---|---|---|
-| LFM3-1.7B (Qualcomm) | 1.7B | 4.096 (evaluado) | other | Repositorio Qualcomm, GGUF q4_0 |
-| LFM3-1.7B (Liquid AI original) | 1.7B | no disponible | other | Hugging Face (LiquidAI/LFM3-1.7B) |
-| Alternativas de ~1-2B para on-device | no disponible | no disponible | no disponible | no disponible |
+| Modelo | Parametros | Contexto | Licencia | Formato/Despliegue | Notas |
+|---|---|---|---|---|---|
+| LFM3-1.7B (Qualcomm) | 1,7B | 4096 | other | GGUF Q4_0, GenieX, AI Hub | Optimizado para Snapdragon/Dragonwing; velocidad medida en movil y PC ARM |
+| LFM3-1.7B (LiquidAI) | 1,7B | no disponible | no disponible | Checkpoint original, GGUF | Repositorio base del que deriva esta exportacion |
+| Otros LLM de ~1,7B (p. ej. familia Qwen 1.5B/1.8B, Llama 3.2 1B) | 1-2B | no disponible | no disponible | GGUF/llama.cpp | Comparacion cualitativa: misma clase de tamano para on-device, pero sin datos de benchmark en la informacion disponible |
 
-No se dispone en la informacion proporcionada de datos de rendimiento comparativo con modelos de la misma categoria (por ejemplo, Gemma 2B, Phi-2, Qwen2-1.5B), por lo que la comparativa cuantitativa no esta disponible.
+No se han proporcionado datos de benchmarks comparativos en la informacion disponible, por lo que no es posible comparar calidad de forma cuantitativa con modelos de la misma categoria. La unica ventaja verificable documentada es la optimizacion especifica para chipsets Qualcomm con metricas de throughput publicadas.
 
 ## Limitaciones y advertencias
 
-- La licencia es "other": es imprescindible revisar los terminos del modelo original de Liquid AI antes de cualquier uso comercial.
-- El repositorio solo incluye la cuantizacion q4_0; otras precisiones requieren reexportacion manual.
-- El contexto evaluado es de 4.096 tokens; no se especifica el contexto maximo soportado por el modelo base.
-- No se detallan los idiomas soportados, lo que limita la evaluacion de su calidad en castellano.
-- No se han publicado datos sobre sesgos, tasas de alucinacion ni evaluaciones de seguridad en la informacion disponible.
-- El rendimiento depende fuertemente del chipset; en plataformas Dragonwing IQ-8275 el throughput puede caer por debajo de 10 tokens/s en contexto largo.
-- La optimizacion esta ligada al ecosistema Qualcomm (GenieX, AI Hub); el despliegue en otras plataformas no esta garantizado ni documentado en este repositorio.
-- Al ser un modelo de 1.7B, su capacidad de razonamiento complejo y conocimiento factual es limitada en comparacion con modelos de mayor tamano.
+- No se detalla la licencia "other": es imprescindible revisar los terminos del autor (LiquidAI) antes de usar el modelo en produccion o de forma comercial; la informacion disponible no aclara las restricciones.
+- No hay benchmarks de calidad publicados, por lo que el rendimiento en razonamiento, codigo o matematicas es desconocido y debe validarse con evaluaciones propias.
+- No se especifican los idiomas soportados; el contenido generado en castellano puede degradarse sin validacion previa.
+- Riesgo de alucinacion habitual en modelos de 1,7B; para tareas facticas se recomienda verificacion externa o RAG.
+- El contexto documentado se limita a 4096 tokens en las pruebas; no hay evidencia de ventanas mayores.
+- Las metricas de velocidad corresponden a tres ejecuciones por configuracion y no se informa de latencia de primer token, uso de memoria real ni variabilidad.
+- El requisito de cuenta Qualcomm para AI Hub y de herramientas propietarias (GenieX, AI Hub Workbench) puede condicionar la portabilidad del flujo de despliegue.
+- La descarga desde Hugging Face figura con 0 descargas y 0 likes en el momento de la consulta; el repositorio es reciente (creado en noviembre de 2026) y puede cambiar.
+- No se indica si el modelo incorpora filtros de seguridad, ni el comportamiento ante prompts maliciosos.
 
 ## Enlaces
 
 - Repositorio Hugging Face: https://huggingface.co/qualcomm/LFM3-1.7B
-- Modelo original de Liquid AI: https://huggingface.co/LiquidAI/LFM3-1.7B
-- Pesos GGUF: https://huggingface.co/LiquidAI/LFM3-1.7B-GGUF/resolve/main/LFM3-1.7B-QAD-Q4_0.gguf
-- Qualcomm AI Hub Models (GitHub): https://github.com/qualcomm/ai-hub-models/blob/v0.68.0/src/qai_hub_models/models/lfm3_1_7b
-- Ficha en Qualcomm AI Hub: https://aihub.qualcomm.com/models/lfm3_1_7b
-- Quickstart de GenieX: https://geniex.aihub.qualcomm.com/en/get-started/quickstart
+- Repositorio base de Liquid AI: https://huggingface.co/LiquidAI/LFM3-1.7B
+- GGUF Q4_0 preexportado: https://huggingface.co/LiquidAI/LFM3-1.7B-GGUF/resolve/main/LFM3-1.7B-QAD-Q4_0.gguf
+- Qualcomm AI Hub (modelo): https://aihub.qualcomm.com/models/lfm3_1_7b
+- Qualcomm AI Hub Models en GitHub: https://github.com/qualcomm/ai-hub-models/blob/v0.70.0/src/qai_hub_models/models/lfm3_1_7b
 - Qualcomm AI Hub Workbench: https://workbench.aihub.qualcomm.com
+- Quickstart de GenieX: https://geniex.aihub.qualcomm.com/en/get-started/quickstart
 - Registro en Qualcomm: https://myaccount.qualcomm.com/signup
+- Web de Qualcomm: https://www.qualcomm.com/

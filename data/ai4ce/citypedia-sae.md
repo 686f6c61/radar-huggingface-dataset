@@ -2,48 +2,47 @@
 
 ## Resumen
 
-CityPedia-SAE es un conjunto de tres autoencoders dispersos (sparse autoencoders, SAE) publicados por el grupo ai4ce como parte del artículo *CityPedia: Mask-Grounded Concept Acquisition for Urban Visual Analysis* (arXiv:2612.00548). No es un modelo generativo: es una herramienta de interpretabilidad que descompone las representaciones internas de CLIP ViT-L/14 en conceptos interpretables.
+CityPedia-SAE es un conjunto de tres autoencoders dispersos (sparse autoencoders, SAE) publicados por el grupo ai4ce junto al artículo *CityPedia: Mask-Grounded Concept Acquisition for Urban Visual Analysis* (arXiv:2612.00548). No es un modelo generativo, sino una herramienta de interpretabilidad y extracción de conceptos: cada checkpoint aprende un diccionario disperso de 16.384 átomos sobre los tokens de parche de CLIP ViT-L/14 (bloque 22, resolución 224 px), de modo que es posible descomponer representaciones visuales de escenas urbanas en características interpretables individualmente.
 
-Cada checkpoint se entrena sobre los tokens de parche (patch tokens) de la capa 22 del backbone CLIP ViT-L/14 a 224 px, con una configuración TopK SAE de 16.384 átomos y k = 32. Se publican tres variantes, una por conjunto de datos urbano: TSP6K, Cityscapes y BDD100K.
-
-Su relevancia radica en que permite analizar qué conceptos visuales aprende un backbone de visión-lenguaje en el dominio urbano, algo útil para investigación en interpretabilidad y para auditar sesgos o comportamientos de modelos de visión en aplicaciones de conducción y análisis de escena.
+Hay tres checkpoints, uno por dataset de entrenamiento (TSP6K, Cityscapes y BDD100K), todos en la configuración principal del artículo: arquitectura TopK SAE con k = 32 y semilla 0. Cada fichero `.safetensors` ocupa 134 MB y el repositorio suma aproximadamente 0,4 GB. El interés actual está en la interpretabilidad de visión por computador aplicada a dominios urbanos concretos y en la posibilidad de reutilizar los conceptos aprendidos para segmentación, anotación o análisis de escenas de tráfico. La licencia CC BY-NC 4.0 restringe el uso comercial.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
 | Arquitectura | Sparse autoencoder TopK sobre tokens de parche de CLIP ViT-L/14 (bloque 22, 224 px) |
-| Parametros totales | 16.384 átomos; tensores W_enc (16384 x 1024) y W_dec (1024 x 16384), aproximadamente 33,6 M de parámetros por checkpoint |
+| Parametros totales | 16.384 átomos `W_enc` (16384 x 1024) + bias, `W_dec` (1024 x 16384) + bias; en float32 |
 | Parametros activos | k = 32 átomos activos por token (TopK) |
-| Longitud de contexto | No aplica (opera token a token sobre parches de imagen) |
-| Tipos de cuantizacion | No disponible (pesos en float32) |
-| Idiomas soportados | No aplica (modelo de visión); no disponible en la model card |
-| Licencia | No disponible |
-| Formato de pesos | safetensors (más archivo YAML de configuración y SHA256SUMS) |
+| Longitud de contexto | No aplica (actúa por token de parche; no modela secuencias) |
+| Tipos de cuantizacion | No disponible; pesos publicados en float32 |
+| Idiomas soportados | No disponible (modelo visual, independiente de idioma) |
+| Licencia | CC BY-NC 4.0 |
+| Formato de pesos | `.safetensors` (un fichero por dataset) + configuración `.yaml` y `SHA256SUMS` |
 
 ## Arquitectura y entrenamiento
 
-Cada checkpoint es un autoencoder disperso TopK con diccionario de 16.384 átomos y 1.024 dimensiones de entrada, que corresponde a la dimensión de los tokens de parche de CLIP ViT-L/14 en el bloque 22. La codificación se define como `z = topk(W_enc (x - b_dec) + b_enc)` sobre tokens normalizados a norma L2 unitaria, y la decodificación reconstruye la representación original a partir de los k = 32 átomos activos.
+Cada checkpoint es un autoencoder disperso de enmascarado TopK que opera sobre la salida del bloque 22 de CLIP ViT-L/14 a 224 px, normalizada con norma L2 unitaria por token. La codificación es `z = topk(W_enc (x - b_dec) + b_enc)`, de forma que solo se conservan las k = 32 activaciones mayores por token, lo que produce representaciones altamente dispersas sobre un diccionario de 16.384 átomos y una dimensión latente de 1024. Los tensores almacenados son `W_enc.weight`, `W_enc.bias`, `W_dec.weight` y `W_dec.bias`.
 
-Los tres modelos se entrenan con semilla 0, uno por conjunto de datos (TSP6K, Cityscapes y BDD100K), en la configuración principal del artículo. Cada archivo safetensors contiene cuatro tensores float32: `W_enc.weight`, `W_enc.bias`, `W_dec.weight` y `W_dec.bias`. No se detallan en la información disponible el número de tokens de entrenamiento, la composición exacta del dataset ni si hubo etapas de ajuste adicionales.
+Hay tres variantes entrenadas de forma independiente, una sobre TSP6K, otra sobre Cityscapes y otra sobre BDD100K. No se especifican en la información disponible el número de tokens de entrenamiento, la composición del dataset ni si hubo fases de ajuste adicionales. El artículo describe el método CityPedia como adquisición de conceptos guiada por máscaras para análisis visual urbano, y estos SAE son uno de los artefactos liberados para inspeccionar los conceptos descubiertos. El código de referencia se carga con `citypedia.sae.load_sae`, que descarga y verifica el checkpoint antes de instanciar el módulo.
 
 ## Capacidades
 
-- Descomposición de representaciones visuales de CLIP ViT-L/14 en conceptos interpretables mediante 16.384 átomos.
-- Extracción de conceptos activos por token de parche con dispersión controlada (k = 32).
-- Reconstrucción de representaciones originales a partir de los átomos activos.
-- Análisis de conceptos en escenas urbanas gracias a los tres checkpoints especializados (TSP6K, Cityscapes, BDD100K).
-- Integración con la librería `citypedia` mediante `citypedia.sae.load_sae`, con verificación de integridad por SHA-256.
-- No soporta generación de texto, tool calling, agentes, visión directa ni capacidades multilingües: es un módulo de interpretabilidad, no un modelo de lenguaje.
+- Codificación dispersa de tokens visuales de parche procedentes de CLIP ViT-L/14, con dimensión de entrada 1024.
+- Extracción de conceptos interpretables mediante los 16.384 átomos del diccionario, con 32 activaciones por token.
+- Análisis de escenas urbanas y de conducción en tres dominios: vista urbana general (TSP6K), segmentación de ciudad (Cityscapes) y tráfico con cajas de detección (BDD100K).
+- Reconstrucción de representaciones: decodificación a partir de la activación dispersa mediante `W_dec`.
+- Integración con pipelines de interpretabilidad y análisis de características, apoyada en el paquete `citypedia`.
+- No incluye generación de texto, visión-lenguaje, tool calling ni capacidades agenticas: es un componente de análisis, no un modelo de propósito general.
 
 ## Casos de uso
 
-- Interpretabilidad de modelos de visión: analizar qué conceptos activa CLIP ViT-L/14 en imágenes urbanas, identificando átomos asociados a objetos como vehículos, señales o edificios, y estudiando su correlación con etiquetas semánticas.
-- Auditoría de sesgos en visión por computador: inspeccionar qué átomos se activan de forma diferencial según condiciones de iluminación, clima o tipo de escena, para detectar representaciones sesgadas antes de desplegar un sistema.
-- Investigación en conducción autónoma: usar el checkpoint de BDD100K para estudiar cómo el backbone codifica escenas de tráfico real y qué conceptos emergen en situaciones complejas.
-- Análisis de segmentación urbana: con el checkpoint de Cityscapes, relacionar átomos activos con clases de segmentación y validar si el backbone captura conceptos alineados con anotaciones densas.
-- Desarrollo de métodos de descubrimiento de conceptos: emplear los SAE como base para técnicas de concept bottleneck models o para generar explicaciones locales de las predicciones de CLIP en imágenes urbanas.
-- Reproducibilidad de investigación: los checkpoints permiten reproducir los experimentos del artículo CityPedia con configuración fija (semilla 0, k = 32, 16.384 átomos) y verificar integridad mediante los hashes publicados.
+- Interpretabilidad de un backbone de visión: dado un clasificador o un pipeline de segmentación basado en CLIP ViT-L/14, se descompone cada token en 32 átomos activos para auditar qué conceptos activan las predicciones.
+- Análisis de escenas de tráfico con BDD100K: el checkpoint específico permite estudiar qué átomos se asocian a vehículos, peatones, señales o carreteras en imágenes de conducción.
+- Estudio de segmentación urbana con Cityscapes: los conceptos obtenidos sobre este dominio sirven para revisar coherencia entre regiones etiquetadas y características latentes del modelo.
+- Investigación de clasificación de vistas urbanas con TSP6K: los átomos del diccionario actúan como descriptor intermedio interpretable para experimentos de atribución de clases.
+- Construcción de features dispersas para modelos aguas abajo: la activación TopK con k = 32 y 1024 entradas puede alimentar clasificadores ligeros o detectores de anomalías en escenas urbanas.
+- Detección de sesgos y conceptos espurios: al inspeccionar los átomos activados en subconjuntos de datos se pueden señalar correlaciones no deseadas aprendidas por CLIP ViT-L/14.
+- Reproducción de experimentos del artículo: los checkpoints de la configuración principal (semilla 0) permiten replicar las figuras y tablas del trabajo de CityPedia.
 
 ## Benchmarks y rendimiento
 
@@ -51,27 +50,37 @@ No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: cada checkpoint ocupa aproximadamente 134 MB en float32; la inferencia requiere además el backbone CLIP ViT-L/14 (alrededor de 1,7 GB en fp32 o menos en fp16), por lo que el consumo total ronda los 2-3 GB de VRAM.
-- GPU recomendadas: cualquier GPU con al menos 4 GB de VRAM es suficiente; no requiere A100 ni H100 para inferencia.
-- Cabe en GPU de consumo: sí, en tarjetas como RTX 3060, RTX 4060, RTX 4090 o incluso GPUs integradas con suficiente memoria.
-- Opciones de despliegue: la librería `citypedia` con `citypedia.sae.load_sae`; al ser un módulo pequeño en safetensors, puede cargarse con PyTorch estándar. No se documentan integraciones con vLLM, llama.cpp, Ollama ni TGI (no aplican a un SAE).
-- Latencia y throughput estimados: no disponible.
+- VRAM para inferencia: cada checkpoint ocupa 134 MB en float32 (pesos completos de encoder y decoder); con activaciones y lotes pequeños la huella es inferior a 1 GB.
+- GPU recomendadas: no se especifican; cualquier GPU con al menos 1-2 GB de memoria libre puede ejecutar el SAE. Como el backbone CLIP ViT-L/14 es el componente pesado, se recomienda una GPU con 8 GB o más (RTX 3060/4070, RTX 4090, A100 o H100) si se procesan imágenes en lote.
+- GPU de consumo: cabe holgadamente en cualquier GPU de consumo moderna (RTX 20/30/40, RTX 4090), e incluso en iGPU o en CPU si se procesan pocas imágenes.
+- Opciones de despliegue: el paquete `citypedia` con `load_sae` es la ruta oficial; el fichero `.safetensors` puede cargarse con `safetensors.torch` y el `.yaml` permite reconstruir el módulo. No hay soporte documentado para vLLM, llama.cpp, Ollama ni TGI, al no ser un LLM.
+- Latencia y throughput: no se proporcionan cifras; dependerán principalmente del backbone CLIP ViT-L/14, no del SAE, cuyo coste por token es una multiplicación dispersa 1024 x 16384 con TopK sobre 32 salidas.
 
 ## Comparativa con modelos similares
 
-No se dispone de información sobre modelos comparables en la documentación proporcionada. Como referencia conceptual, los SAE sobre representaciones de CLIP o de modelos de lenguaje (por ejemplo, los publicados por Anthropic o por proyectos de interpretabilidad como SAELens) comparten la misma familia de técnica, pero no se aportan datos concretos de comparación en la información disponible.
+| Modelo | Tipo | Dimensión de entrada | Átomos | k activos | Licencia | Disponibilidad |
+|---|---|---|---|---|---|---|
+| CityPedia-SAE (TSP6K) | TopK SAE sobre CLIP ViT-L/14 | 1024 | 16.384 | 32 | CC BY-NC 4.0 | Hugging Face |
+| CityPedia-SAE (Cityscapes) | TopK SAE sobre CLIP ViT-L/14 | 1024 | 16.384 | 32 | CC BY-NC 4.0 | Hugging Face |
+| CityPedia-SAE (BDD100K) | TopK SAE sobre CLIP ViT-L/14 | 1024 | 16.384 | 32 | CC BY-NC 4.0 | Hugging Face |
+| Otros SAE sobre CLIP ViT-L/14 | No disponible | No disponible | No disponible | No disponible | No disponible | No disponible |
+
+No hay en la información proporcionada modelos alternativos comparables con datos verificables; la comparativa se limita a las tres variantes de CityPedia-SAE entre sí.
 
 ## Limitaciones y advertencias
 
-- Licencia no especificada: no se indica si el uso comercial está permitido; conviene contactar con los autores antes de utilizarlo en producción.
-- Ámbito restringido: los SAE solo operan sobre tokens de parche de CLIP ViT-L/14 en el bloque 22 a 224 px; no son transferibles a otros backbones ni a otras capas sin reentrenamiento.
-- Dependencia de los datasets de entrenamiento: cada checkpoint está especializado en un conjunto urbano concreto (TSP6K, Cityscapes, BDD100K), por lo que su interpretabilidad puede degradarse fuera de ese dominio.
-- Sin datos de evaluación publicados: no hay benchmarks que permitan cuantificar la fidelidad de la reconstrucción ni la calidad de los conceptos descubiertos.
-- No es un modelo generativo: no debe emplearse para tareas de predicción, generación ni diálogo.
-- Posibles sesgos heredados del backbone CLIP y de los datasets urbanos utilizados, no evaluados en la información disponible.
+- Licencia CC BY-NC 4.0: prohibido el uso comercial de los pesos sin permiso adicional del autor.
+- Se trata de un SAE, no de un modelo generativo: no responde a prompts ni genera texto; requiere como entrada tokens de CLIP ViT-L/14 bloque 22 a 224 px, normalizados con L2 unitaria.
+- Cada checkpoint está entrenado para un único dataset (TSP6K, Cityscapes o BDD100K); su uso fuera de ese dominio puede reducir la interpretabilidad de los átomos.
+- Los conceptos activados son proxies estadísticos y pueden arrastrar sesgos presentes en CLIP ViT-L/14 y en los datasets de entrenamiento (escenas de conducción, ciudades etiquetadas).
+- La reconstrucción no es exacta: TopK con k = 32 introduce error de aproximación que conviene cuantificar antes de usarlo como sustituto de las características completas.
+- No se documentan idiomas ni cobertura geográfica de los datasets; las conclusiones extraídas no son necesariamente extrapolables a otras regiones.
+- El repositorio muestra 0 descargas y 1 like: es un artefacto reciente (creado el 2026-12-16) sin validación comunitaria extensa.
+- La documentación disponible es breve: no se detallan hiperparámetros de entrenamiento ni protocolos de evaluación.
 
 ## Enlaces
 
 - Hugging Face: https://huggingface.co/ai4ce/CityPedia-SAE
-- Artículo (arXiv): https://arxiv.org/abs/2612.00548
+- Artículo: https://arxiv.org/abs/2612.00548
 - Página del proyecto: https://ai4ce.github.io/CityPedia
+- Licencia CC BY-NC 4.0: https://creativecommons.org/licenses/by-nc/4.0/

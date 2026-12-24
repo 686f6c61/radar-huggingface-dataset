@@ -2,104 +2,120 @@
 
 ## Resumen
 
-Mad Spin es una política de control robótico entrenada mediante aprendizaje por refuerzo (PPO) para el robot cuadrúpedo Microduck de Pollen Robotics, empaquetada como grafo ONNX para su uso en simulación. No es un modelo de lenguaje, sino una política de locomoción que combina un actor de giro pivotante entrenado localmente con la política de velocidad y bipedestación de Pollen Robotics (velstand), añadiendo un adaptador de comandos ajustado mediante búsqueda por entropía cruzada a lo largo de ocho generaciones.
+Mad Spin es un modelo de política de control (policy) para robótica publicado por el usuario bluepanda en Hugging Face. Se trata de un actor PPO de giro pivotante, entrenado originalmente con el framework Microduck RL de Pollen Robotics, que se ha adaptado a formato ONNX y combinado con la política de velocidad y bipedestación de Pollen Robotics (velstand) para su ejecución en el simulador web de Microduck.
 
-El modelo resuelve el problema de ejecutar giros sobre el eje vertical (yaw) a alta velocidad —aproximadamente 15,8 rad/s, unas 151 rpm— manteniendo la estabilidad y frenando de forma controlada, además de soportar marcha, desplazamiento lateral y marcha atrás mediante un único grafo que recibe un vector de observación de 61 flotantes y devuelve 14 acciones motoras. Su relevancia radica en que demuestra la integración de políticas de RL en un simulador web ejecutable en navegador (MuJoCo WASM + ONNX Runtime Web) con un protocolo de evaluación reproducible y con resultados publicados.
+El modelo no procesa texto ni imágenes: recibe un vector de observaciones de 61 flotantes que codifica el estado del robot y los comandos de movimiento, y devuelve 14 acciones de motor. Su propósito es controlar una caminata/carrera con giros sobre el eje vertical (pivot turn) en el Microduck, un robot薪资 tipo pato con diez articulaciones. La innovación principal es la fusión de dos redes entrenadas por separado más un adaptador de comandos ajustado mediante búsqueda por entropía cruzada para gestionar el frenado y el retorno a la postura erguida.
 
-El modelo está pensado exclusivamente para simulación: no se ha probado en hardware físico y no dispone de licencia declarada en el repositorio.
+Su relevancia es acotada pero concreta: demuestra que un policy de locomoción entrenado en simulación puede desplegarse de forma ligera en navegador (ONNX Runtime Web), con una tasa de sostenimiento medida de 15,78 rad/s a la izquierda y 15,81 rad/s a la derecha (aproximadamente 151 rpm) y un 24 de 24 de aciertos en secuencias de giro con frenado. Las limitaciones son claras: solo ha sido validado en simulación y no en hardware físico.
 
-## Especificaciones tecnicas
+## Especificaciones técnicas
 
-| Parametro | Valor |
+| Parámetro | Valor |
 |---|---|
-| Arquitectura | Política neuronal de control (actor PPO combinado con política velstand de Pollen Robotics); grafo ONNX con normalizador y proyección de frames plegados en la primera capa |
-| Parametros totales | no disponible |
-| Parametros activos | no aplica (no es MoE) |
-| Longitud de contexto | no aplica; entrada fija `obs` de forma `[1,61]` float32, salida `actions` de forma `[1,14]` |
-| Tipos de cuantizacion | no disponible (pesos en ONNX, presumiblemente float32) |
-| Idiomas soportados | no aplica (modelo de robótica, sin capacidades lingüísticas) |
-| Licencia | no disponible en el repositorio; el componente velstand es Apache 2.0 (© 2026 Pollen Robotics) y el vídeo de previsualización es CC BY-NC-SA 4.0 |
+| Arquitectura | Grafos neuronales combinados: actor PPO de giro pivotante + política de velocidad y bipedestación (velstand) + adaptador de comandos, exportados como grafo ONNX |
+| Parámetros totales | No disponible |
+| Parámetros activos | No disponible (no es un modelo MoE) |
+| Longitud de contexto | No aplica; la entrada es un vector fijo de observaciones de forma `[1,61]` |
+| Tipos de cuantización | No disponible (entrada `obs` en float32) |
+| Idiomas soportados | No aplica (modelo de control robótico) |
+| Licencia | No disponible (la política base de Pollen Robotics se cita como Apache 2.0; la licencia de Mad Spin en sí no aparece especificada) |
 | Formato de pesos | ONNX |
+| Tarea (pipeline) | Robótica / locomoción |
+| Entrada | `obs`, float32, forma `[1,61]` |
+| Salida | `actions`, forma `[1,14]`, escala 1 |
+| Bucle de control | 50 Hz |
+| Fuente de observaciones | 10 fotogramas de observación y 15 motores en el actor original; normalizador y proyección de fotogramas plegados en la primera capa |
 
 ## Arquitectura y entrenamiento
 
-Mad Spin adapta un actor PPO de giro pivotante entrenado localmente a partir del proyecto Microduck RL. El actor original utilizaba diez frames de observación y 15 motores. Para la versión web, el normalizador de observaciones y la proyección de frames repetidos se pliegan en la primera capa del grafo, de modo que la entrada se reduce a un único vector `obs` de 61 valores float32 y la salida a 14 acciones a escala 1. El grafo refleja las articulaciones para los giros a la derecha y emplea el objetivo previo de roll de cabeza para rampar el comando de giro y el frenado.
+Mad Spin parte de un actor PPO entrenado localmente para giro pivotante en el framework Microduck RL. El actor original trabaja con diez fotogramas de observación y 15 motores. Para la versión web se plegaron el normalizador de observaciones y la proyección de fotogramas repetidos dentro de la primera capa, de modo que el grafo ONNX recibe un único tensor `obs` de 61 elementos y produce `actions` de 14.
 
-El entrenamiento combina dos redes: el actor pivotante y la política de velocidad y bipedestación (velstand) de Pollen Robotics, cuyos pesos aprendidos se conservan. Sobre esa combinación se añade un adaptador de comandos ajustado mediante búsqueda por entropía cruzada durante ocho generaciones, junto con direccionamiento por waypoints y un retorno temporizado a la postura de bipedestación tras el frenado. Solo una petición de yaw completo (±1) con traslación nula dispara un giro; el controlador de waypoints suaviza el yaw por debajo de ese umbral. No se dispone de información sobre el número de tokens, composición del dataset ni detalles del bucle de entrenamiento PPO más allá de lo indicado.
+Sobre esa base se combinaron tres componentes: el actor de giro pivotante, la política de velocidad y bipedestación de Pollen Robotics (velstand, licencia Apache 2.0) y un adaptador de comandos ajustado mediante búsqueda por entropía cruzada a lo largo de ocho generaciones. El grafo espeja las articulaciones para los giros a la derecha y utiliza el objetivo anterior de roll de cabeza para rampar el comando de giro y el frenado. Solo se solicita un giro cuando se pide yaw completo (±1) con traducción nula; por debajo de ese umbral, el controlador de waypoint suaviza el yaw. La ganancia de movimiento y los objetivos direccionales se ajustaron con búsqueda por entropía cruzada sobre ambos sentidos de giro.
+
+Los ensayos se realizaron con el código fuente oficial del simulador en ejecución headless, con el cargador de movimientos personalizado, geometría del robot, arena plana, bucle de control a 50 Hz, MuJoCo WASM 3.11.0 y ONNX Runtime Web 1.27.0.
 
 ## Capacidades
 
-- Locomoción cuadrúpeda en simulación: marcha adelante y atrás, desplazamiento lateral (strafe) y giro sobre el eje vertical.
-- Giros sostenidos de alta velocidad: tasas medianas de 15,78 rad/s a la izquierda y 15,81 rad/s a la derecha (aproximadamente 151 rpm) en el conjunto de ajuste.
-- Frenado controlado tras el giro, con retorno temporizado a la postura de bipedestación (altura de tronco en reposo de unos 116 mm).
-- Navegación hacia objetivos en el suelo: alcanzó 12 de 12 objetivos a intervalos de 30°, a 65 cm de distancia.
-- Transiciones continuas entre marcha, parada, giro, marcha atrás y strafe sin reinicio (cuatro ejecuciones continuas documentadas).
-- Inferencia en navegador mediante ONNX Runtime Web 1.27.0 sobre MuJoCo WASM 3.11.0, con bucle de control a 50 Hz.
-- No dispone de capacidades de lenguaje, visión, tool calling ni razonamiento multi-paso.
+- Locomoción de un robot tipo pato con patas y diez articulaciones en el simulador Microduck.
+- Giro pivotante sobre el eje vertical a alta tasa angular (aproximadamente 15,8 rad/s, unas 151 rpm) en ambos sentidos.
+- Frenado controlado tras el giro y retorno con temporizador a la postura erguida.
+- Marcha adelante y atrás, y desplazamiento lateral (strafe), inferido por la política a partir de las señales de velocidad y dirección.
+- Seguimiento de waypoints con suavizado de yaw por debajo del umbral de giro completo.
+- Caminata dirigida por clic en el suelo en el simulador (el duck camina hacia el objetivo).
+- Ejecución en navegador mediante ONNX Runtime Web, sin dependencias de servidor.
+- No dispone de tool calling, function calling, agentes, razonamiento multi-paso ni capacidades multilingües: no es un modelo de lenguaje.
 
 ## Casos de uso
 
-- Evaluación de políticas de RL en simulador web: el modelo se carga como movimiento personalizado en el simulador oficial de Microduck y permite probar giros, frenados y transiciones sin instalar entorno local, gracias al grafo ONNX ejecutado en navegador.
-- Investigación en locomoción de robots cuadrúpedos: sirve como referencia reproducible para comparar estrategias de giro pivotante y frenado, con protocolo de evaluación publicado y resultados deterministas.
-- Desarrollo de controladores híbridos: el patrón de combinar un actor PPO con una política base (velstand) y un adaptador ajustado por búsqueda por entropía cruzada es reutilizable para añadir habilidades específicas a políticas existentes.
-- Validación de pipelines de simulación a hardware: antes de transferir a un Microduck físico, se puede verificar el comportamiento del grafo ONNX en el simulador con bucle de 50 Hz y condiciones de suelo plano.
-- Generación de datos sintéticos de movimiento: las trayectorias registradas (poses de articulaciones y base) pueden emplearse para entrenar o ajustar otras políticas o para analizar deriva y estabilidad.
-- Demostraciones interactivas y divulgación: el simulador con controles de teclado (flechas para marcha, strafe y giro) permite mostrar comportamientos de giro a alta velocidad en tiempo real con cámara de seguimiento.
-- Benchmarking de robustez al frenado: el protocolo de 24 secuencias de ajuste y 12 adicionales con nuevos tiempos permite medir tasas de éxito y fallos (un vuelco documentado durante el frenado).
+- Simulación de locomoción en navegador: el modelo se carga en el simulador web de Microduck en el espacio de Pollen Robotics y permite probar marchas y giros directamente en el navegador del investigador, útil para validar políticas sin infraestructura local.
+- Investigación en control de robots de patas: sirve como referencia reproducible de un actor PPO de giro pivotante con métricas publicadas de sostenimiento angular y frenado.
+- Evaluación de despliegue ONNX en el borde: al ser un grafo ONNX ligero, es un caso de estudio de exportación y ejecución de políticas de control en entornos sin GPU.
+- Benchmark de cambio de marchas: permite probar transiciones entre caminar, parar, girar, retroceder y hacer strafe en una misma ejecución continua (los ensayos oficiales encadenaron estas maniobras sin reinicio).
+- Docencia y demostraciones: el control por teclado (flechas para caminar y girar) y el zoom con rueda lo hacen adecuado para sesiones explicativas sobre control por aprendizaje por refuerzo.
+- Integración como módulo de control en proyectos con Microduck RL: al seguir el formato de observaciones y acciones del proyecto Microduck RL, puede servir como capa de control en prototipos de robots similares.
 
 ## Benchmarks y rendimiento
 
-| Prueba | Resultado |
-|---|---|
-| Secuencias de giro y parada (conjunto de ajuste) | 24 de 24 completadas |
-| Secuencias adicionales con nuevos tiempos | 11 de 12 completadas (un vuelco durante el frenado) |
-| Tasa sostenida de giro a la izquierda (mediana) | 15,78 rad/s |
-| Tasa sostenida de giro a la derecha (mediana) | 15,81 rad/s |
-| Objetivos en el suelo a 30° y 65 cm | 12 de 12 alcanzados |
-| Altura de tronco en reposo | ~116 mm |
-| Ejecuciones continuas sin reinicio | 4 (marcha, parada, giro, marcha atrás y strafe) |
+Los resultados publicados corresponden a ensayos deterministas en el simulador oficial.
 
-Criterio de aprobación por giro: más de 12 rad/s en cada dirección solicitada, coseno de verticalidad superior a 0,57 y tasa absoluta media de heading inferior a 0,5 rad/s en el último medio segundo de cada parada. Las tasas excluyen el primer segundo de cada giro. Los resultados completos, incluidos los fallos, están en `eval/simulator.json` y los de marcha y transiciones en `eval/walking.json`.
+| Métrica | Resultado |
+|---|---|
+| Secuencias de giro completadas y frenadas (ajuste de frenado) | 24 de 24 |
+| Secuencias de giro con timings nuevos (validación) | 11 de 12 |
+| Tasa sostenida mediana de giro a la izquierda | 15,78 rad/s |
+| Tasa sostenida mediana de giro a la derecha | 15,81 rad/s |
+| Equivalente en rpm | Aproximadamente 151 rpm |
+| Tasa aparente de sostenimiento en la izquierda | 15,78 rad/s |
+| Objetivos de suelo alcanzados (12 a intervalos de 30° a 65 cm) | 12 de 12 |
+| Altura del tronco en reposo | Aproximadamente 116 mm |
+| Secuencias continuas combinando marchas | 4 ejecuciones sin reinicio |
+| Fallo azul durante frenado | 1 ejecución adicional volcó al frenar |
+
+Protocolo: cada prueba incluyó dos giros opuestos de 5,5 a 18 segundos, con distintos tiempos de inicio y ambos órdenes. Se excluyó el primer segundo de cada giro en el cálculo de tasa angular; para pasar, cada giro debía superar 12 rad/s en la dirección solicitada, con coseno de postura erguida superior a 0,57 y menos de 0,5 rad/s de tasa angular absoluta media en el último medio segundo de cada frenada.
+
+No se han publicado resultados de benchmarks de modelos de lenguaje (no aplica a este tipo de modelo).
 
 ## Requisitos de hardware
 
-- VRAM estimada: no disponible; el grafo ONNX es pequeño (entrada `[1,61]`, salida `[1,14]`), por lo que la inferencia es viable en CPU.
-- GPU recomendadas: no se especifican; el modelo está diseñado para ejecutarse en navegador con ONNX Runtime Web, sin requisitos de GPU dedicada.
-- Cabe en cualquier equipo consumer: la ejecución de referencia usa MuJoCo WASM 3.11.0 y ONNX Runtime Web 1.27.0 en el navegador.
-- Opciones de despliegue: simulador oficial de Microduck en Hugging Face Spaces (carga de movimientos personalizados), ONNX Runtime (Web o nativo) y el repositorio Microduck RL para el entrenamiento y la evaluación local.
-- Latencia y throughput: bucle de control a 50 Hz en el simulador; no se publican cifras de latencia de inferencia ni throughput del grafo.
+- Inferencia en el navegador: se ejecuta con ONNX Runtime Web 1.27.0 sobre WASM y el simulador MuJoCo WASM 3.11.0, sin requisitos de GPU. El tamaño del repositorio es de 0,0 GB (no se dispone de cifras exactas de pesos).
+- No requiere VRAM: no es un modelo de lenguaje y no está pensado para ejecutarse en GPU dedicada.
+- GPU recomendadas: no aplica; cualquier equipo que ejecute un navegador moderno con WebAssembly debería poder cargarlo.
+- Bucle de control: 50 Hz, lo que marca la latencia objetivo del sistema de control.
+- Opciones de despliegue: carga como movimiento personalizado en el simulador web de Microduck; el grafo ONNX puede integrarse en pipelines con ONNX Runtime.
+- Latencia y throughput: no disponibles más allá del bucle de control a 50 Hz y la ejecución en tiempo real descrita en la vista previa en vídeo.
 
 ## Comparativa con modelos similares
 
-| Modelo | Tipo | Entrada/Salida | Licencia | Disponibilidad |
-|---|---|---|---|---|
-| Mad Spin (`bluepanda/mad-spin`) | Política RL para Microduck (giro pivotante + velstand) | `[1,61]` → `[1,14]` | no disponible (velstand Apache 2.0) | ONNX en HF, simulador web |
-| Microduck RL (Pollen Robotics) | Entorno y actor PPO base para Microduck | 10 frames de observación, 15 motores | no disponible en la información | GitHub |
-| Microduck Policies (velstand, Pollen Robotics) | Política de velocidad y bipedestación | no disponible | Apache 2.0 | Hugging Face |
+| Modelo | Tipo | Tamaño | Contexto | Licencia | Disponibilidad |
+|---|---|---|---|---|---|
+| Mad Spin | Actor PPO de locomoción y giro pivotante en ONNX para Microduck | No disponible | No aplica | No disponible | Hugging Face (bluepanda/mad-spin) |
+| Microduck Policies (velstand) | Política de velocidad y bipedestación de Pollen Robotics | No disponible | No aplica | Apache 2.0 | Hugging Face (pollen-robotics/microduck-policies) |
+| Microduck RL | Framework de entrenamiento RL para el robot Microduck | No disponible | No aplica | No disponible | GitHub (pollen-robotics/microduck_rl) |
 
-No se dispone de datos de benchmarks comparativos entre estas políticas en la información proporcionada.
+Pollen Robotics velstand es la política base sobre la que se construye Mad Spin; Microduck RL es el entorno de entrenamiento que produjo el actor original. No se dispone de datos comparativos de rendimiento entre ellos en la información proporcionada.
 
 ## Limitaciones y advertencias
 
-- Solo simulación: el modelo no se ha probado en hardware físico; los giros a alta velocidad pueden derivar, volcar o fallar al frenar.
-- Deriva: hay que prever desplazamientos de varias décimas de metro durante los giros.
-- Requiere configuración estándar de patas y suelo plano; no se documenta comportamiento en terrenos irregulares.
-- El controlador de waypoints no ve las coordenadas del objetivo, por lo que puede girar durante el trayecto; solo yaw completo (±1) con traslación nula dispara un giro.
-- Un vuelco documentado durante el frenado en el conjunto de pruebas adicional (11 de 12).
-- Licencia del repositorio no disponible: no se puede confirmar el uso comercial de Mad Spin; el componente velstand es Apache 2.0 y el vídeo de previsualización es CC BY-NC-SA 4.0 (no comercial).
-- No aplica a tareas de lenguaje, visión ni agentes; no tiene capacidades multilingües ni de tool calling.
-- Los resultados son de ensayos deterministas en simulador con tiempos variados; no garantizan robustez ante perturbaciones externas.
+- Solo simulación: el autor indica explícitamente que Mad Spin no ha sido probado en hardware físico.
+- Los giros a alta velocidad pueden producir deriva, volcadura o fallo de frenado; se documenta al menos un caso de vuelco durante el frenado.
+- El solapamiento latente con el navegador no plantea problemas de control, pero la tasa angular depende del bucle a 50 Hz del simulador.
+- El giro de 24 de 24 y 11 de 12 corresponde a pruebas deterministas con timings variados; no garantiza generalización a condiciones fuera de la arena plana ni a configuración de patas distinta de la estándar.
+- La política base (velstand) es Apache 2.0 según la cita del autor; la licencia del propio modelo Mad Spin no está disponible, por lo que no puede confirmarse el uso comercial.
+- El controlador de waypoint no ve las coordenadas del objetivo, por lo que puede girar durante el recorrido; para una marcha concreta deben usarse las teclas del simulador.
+- Los giros requieren yaw completo (±1) con traducción nula; por debajo de ese umbral el controlador suaviza el yaw y no se ejecuta el giro pivotante.
+- La vista previa en vídeo se comparte bajo CC BY-NC-SA 4.0 (no comercial), y las mallas del robot pertenecen a Pollen Robotics.
+- No es un modelo de lenguaje: no tiene capacidades de texto, idiomas, agentes ni razonamiento.
 
 ## Enlaces
 
-- Modelo en Hugging Face: https://huggingface.co/bluepanda/mad-spin
-- Simulador oficial de Microduck: https://pollen-robotics-microduck-simulator.hf.space/?move=bluepanda%2Fmad-spin
-- Space del simulador: https://huggingface.co/spaces/pollen-robotics/microduck-simulator
-- Código fuente del simulador (revisión usada en las pruebas): https://huggingface.co/spaces/pollen-robotics/microduck-simulator/tree/a0d6bdcb515a73dbcae72ef6b5d281f18cf5da7d
-- Repositorio Microduck RL: https://github.com/pollen-robotics/microduck_rl
-- Políticas Microduck (velstand): https://huggingface.co/pollen-robotics/microduck-policies
-- Vídeo de previsualización: https://huggingface.co/bluepanda/mad-spin/resolve/main/media/preview.mp4
-- Resultados de giro y frenado: `eval/simulator.json`
-- Resultados de marcha y transiciones: `eval/walking.json`
-- Versión anterior solo de giro: https://huggingface.co/bluepanda/mad-spin/tree/72d0ba548cfe66b2792dbc6bda25bf451e2f1855
-- Licencia CC BY-NC-SA 4.0 del vídeo: https://creativecommons.org/licenses/by-nc-sa/4.0/
+- [Modelo en Hugging Face](https://huggingface.co/bluepanda/mad-spin)
+- [Simulador oficial Microduck](https://pollen-robotics-microduck-simulator.hf.space/?move=bluepanda%2Fmad-spin)
+- [Espacio del simulador en Hugging Face](https://huggingface.co/spaces/pollen-robotics/microduck-simulator)
+- [Políticas de Microduck (velstand) en Hugging Face](https://huggingface.co/pollen-robotics/microduck-policies)
+- [Repositorio Microduck RL](https://github.com/pollen-robotics/microduck_rl)
+- [Código fuente del simulador (revisión usada en las pruebas)](https://huggingface.co/spaces/pollen-robotics/microduck-simulator/tree/a0d6bdcb515a73dbcae72ef6b5d281f18cf5da7d)
+- [Versión anterior spin-only de Mad Spin](https://huggingface.co/bluepanda/mad-spin/tree/72d0ba548cfe66b2792dbc6bda25bf451e2f1855)
+- [Resultados de caminata y transiciones (eval/walking.json)](eval/walking.json)
+- [Resultados completos y protocolo de pruebas (eval/simulator.json)](eval/simulator.json)
+- [Licencia Apache 2.0 de la política base](LICENSE)
+- [Licencia CC BY-NC-SA 4.0 del vídeo](https://creativecommons.org/licenses/by-nc-sa/4.0/)

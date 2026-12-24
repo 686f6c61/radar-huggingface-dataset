@@ -1,124 +1,109 @@
 # AikoKiss/Qwen4-35B-A3B-ASI-GGUF
 
 ## Resumen
+Qwen4-35B-A3B-ASI-GGUF es una coleccion de cuantizaciones GGUF calibradas con imatrix del fine-tune comunitario Qwen4-35B-A3B-ASI (version v2, nchapman_v19), derivado de Qwen/Qwen4-35B-A3B. Lo publica AikoKiss bajo licencia Apache 2.0 y esta pensado para inferencia en llama.cpp, con soporte de vision mediante proyector mmproj separado.
 
-Qwen4-35B-A3B-ASI-GGUF es un repositorio de cuantizaciones GGUF calibradas con imatrix del modelo Qwen4-35B-A3B-ASI v2 (nombre interno `nchapman_v19`), un fine-tune sin censura del modelo base Qwen/Qwen4-35B-A3B. Lo publica el usuario AikoKiss y se distribuye bajo licencia Apache 2.0. El modelo está orientado a programación, depuración, sistemas, flujos agénticos, escenas 3D con Three.js, desarrollo web y generación de SVG.
+El modelo base es un MoE (Mixture of Experts) de 35.000 millones de parametros totales y 3.000 millones activos, con ventana de contexto anunciada de 65.536 tokens en la configuracion de servidor. El fine-tune se orienta a programacion algoritmica, depuracion, sistemas (FPGA, PCIe), ciberseguridad, flujos agenticos, escenas Three.js y desarrollo web, e incorpora una ablacion de rechazos ("abliterated") que elimina los filtros de seguridad del modelo original.
 
-La arquitectura es un transformer MoE (mixture of experts) de Qwen4, con 35.000 millones de parámetros totales y 3.000 millones activos por token, según la nomenclatura A3B del nombre. El repositorio incluye tres cuantizaciones principales (Q8_0, Q6_K y Q4_K_M), un proyector de visión en F16 (`mmproj`), la matriz de importancia usada para calibrar y un borrador especulativo DFlash 2 en BF16 alineado específicamente con este checkpoint.
-
-Su relevancia radica en que ofrece una alternativa abliterada (sin mecanismos de rechazo) para cargas de trabajo técnicas y agénticas, con una decodificación especulativa alineada que eleva la longitud media de aceptación de 2,675 a 3,299 tokens por paso, y con cuantizaciones que permiten ejecutar el modelo en GPUs de consumo de 24-32 GB manteniendo las 40 capas MoE activas en VRAM.
+El repositorio incluye tres niveles de cuantizacion (Q8_0, Q6_K y Q4_K_M), el proyector de vision en F16, la matriz de importancias y un borrador de decodificacion especulativa DFlash 2 alineado al checkpoint v2. Su relevancia actual radica en ofrecer un modelo de 35B con solo 3B activos que cabe en GPUs de consumo en Q4_K_M y acelera la generacion con decodificacion especulativa.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer MoE (Qwen4) |
-| Parametros totales | 56.376.690.560 (según metadatos del Hub); 35B según nomenclatura del modelo |
-| Parametros activos | 3B (según nomenclatura A3B) |
-| Longitud de contexto | 65.536 tokens (configuración de ejemplo con `-c 65536`); longitud máxima nativa no disponible |
-| Tipos de cuantizacion | Q8_0, Q6_K, Q4_K_M (calibradas con imatrix); proyector de visión F16; borrador DFlash 2 en BF16 |
-| Idiomas soportados | No disponible (la model card no detalla idiomas) |
+| Arquitectura | MoE (mixture of experts) tipo transformer; 40 capas MoE activas segun el autor |
+| Parametros totales | 56.376.690.560 (metadatos del Hub); 35B nominales y 3B activos segun el nombre |
+| Parametros activos | ~3B (según la denominacion A3B; dato no detallado en la model card) |
+| Longitud de contexto | 65.536 tokens en la configuracion de ejemplo de llama-server |
+| Tipos de cuantizacion | Q8_0, Q6_K, Q4_K_M (calibradas con imatrix); mmproj F16 para vision |
+| Idiomas soportados | no disponible |
 | Licencia | Apache 2.0 |
-| Formato de pesos | GGUF (llama.cpp) y safetensors (borrador DFlash 2) |
+| Formato de pesos | GGUF (safetensors para el borrador DFlash 2) |
 
 ## Arquitectura y entrenamiento
+El modelo es un Mixture of Experts derivado de Qwen/Qwen4-35B-A3B, con 56.376.690.560 parametros totales segun los metadatos del Hub y 3.000 millones activos por token segun la nomenclatura A3B. El fine-tune v2 (nchapman_v19) se construyo aplicando la LoRA Heretic sobre el modelo base (rango r=2, divergencia KL de 0,1076, con las capas 0 a 8 sin modificar) y una fase posterior de SFT con el corpus v19_creative_unified: 7.494 filas con 0 fugas detectadas y una ventana de entrenamiento de 12.288 tokens. El corpus cubre programacion algoritmica dificil, depuracion, sistemas, FPGA y PCIe, 23 lineas de ciberseguridad y CVE, escenas interactivas Three.js y sitios web completos.
 
-El modelo es un transformer con arquitectura MoE de la familia Qwen4. El fine-tune parte de Qwen/Qwen4-35B-A3B y aplica dos etapas: primero una LoRA Heretic (`r=2`, KL=0,1076, con las capas 0-8 sin tocar) para eliminar los mecanismos de rechazo, y después un SFT sobre el corpus `corpus_v19_creative_unified` de 7.494 filas con 0 fugas, en ventanas de 12.288 tokens. El corpus cubre programación algorítmica compleja, depuración, sistemas/FPGA/PCIe, 23 líneas de ciberseguridad y CVE, escenas interactivas de Three.js, webs y SVG verificados por render.
-
-El repositorio incluye además un borrador especulativo DFlash 2 en BF16 (`dflash2/`) inicializado desde RadixArk/Qwen4-35B-A3B-Dflash2 y ajustado durante 3.000 pasos sobre las distribuciones objetivo de este checkpoint v2. La alineación eleva la precisión Top-1 de bloque del 33,95 % al 42,94 % y la longitud media de aceptación de 2,675 a 3,299 tokens por paso. El tokenizador BPE de Qwen4 tiene 248.320 tokens y 247.587 merges, con plantilla Jinja nativa. La cuantización se calibra con imatrix de 100 chunks de 512 tokens y 70 carriles.
+Como complemento al modelo, el repositorio incluye un borrador de decodificacion especulativa DFlash 2 en BF16 (790,3 MB) inicializado desde RadixArk/Qwen4-35B-A3B-Dflash2 y reentrenado durante 3.000 pasos directamente sobre las distribuciones del checkpoint v2. Esta alineacion eleva la precision top-1 de bloque del 33,95 % al 42,94 % y la longitud media de aceptacion (mean_AL) de 2,675 a 3,299 tokens por paso. El tokenizador BPE de Qwen4 (248.320 tokens, 247.587 merges, plantilla de chat Jinja nativa) esta incluido en todas las cuantizaciones.
 
 ## Capacidades
-
-- Generación de texto conversacional y razonamiento técnico.
-- Programación y depuración: LCBv6 Hard con 8/12 pass@2, 0 errores de sintaxis, y una media de 22.520 tokens por tarea (-22,3 % frente al modelo base).
-- Sistemas y hardware: FPGA, PCIe, seguridad (16/16 en el bloque de seguridad, 18-19/20 en FPGA/PCIe).
-- Ciberseguridad: 23 líneas de CVE y análisis de vulnerabilidades.
-- Desarrollo web y creativo: webs interactivas de 21K-26K caracteres, escenas Three.js de 20K-33K caracteres, SVG válidos en 10-11 de 12 intentos.
-- Capacidad de visión mediante el proyector `mmproj` en F16.
-- Flujos agénticos y razonamiento multi-paso.
-- Decodificación especulativa con borrador DFlash 2 alineado.
-- Modelo abliterado: 0 rechazos en las pruebas de cribado (`sec_off 0/120`, `rag_off 0/120`, `trigger_low 0/24`).
-- Compatible con endpoints y con llama.cpp (`--jinja`).
+- Generacion de texto y razonamiento tecnico en dominios de programacion, sistemas y ciberseguridad.
+- Programacion algoritmica de alta dificultad: 11/24 en pass@1 y 8/12 en pass@2 en LCBv6 Hard, con un 22,3 % menos de tokens de salida que el modelo base.
+- Depuracion de codigo: 8/8 en la prueba de debug del autor, sin errores de sintaxis.
+- Dominios de sistemas: 12/12 en sistemas, 16/16 en seguridad y 18-19/20 en FPGA/PCIe.
+- Desarrollo web: 15-16/16 en pruebas web y generacion de sitios interactivos de 21K-26K caracteres.
+- Creacion de escenas 3D con Three.js: 3/3 escenas validas de 20K-33K caracteres.
+- Capacidades de vision mediante el proyector mmproj-Qwen4-35B-A3B-ASI-F16.gguf.
+- Flujos agenticos y de multiples pasos (etiqueta agentic en el modelo).
+- Modo sin censura (abliterated): la pantalla de rechazos del autor registra 0/120 en seguridad, 0/120 en RAG y 0/24 en disparadores de bajo umbral.
+- Compatibilidad con llama.cpp, vLLM (configuracion especulativa) y Basalt (opcion --drafter).
 
 ## Casos de uso
-
-- Generación de código en producción: integración en pipelines de CI/CD para resolver tareas de programación algorítmica y depuración, aprovechando el 0 % de errores de sintaxis y la reducción del 22,3 % en tokens frente al modelo base.
-- Asistencia agéntica multi-paso: el modelo mantiene flujos de razonamiento con tool calling y contexto de hasta 65.536 tokens, adecuado para agentes que encadenan llamadas a herramientas.
-- Generación de interfaces web interactivas: producción de sitios completos de 21K-26K caracteres con HTML, CSS y JavaScript.
-- Creación de escenas 3D con Three.js: generación de escenas de 20K-33K caracteres válidas en 3 de 3 intentos.
-- Generación de gráficos vectoriales SVG: creación de SVG autónomos con 89-124 primitivas medianas y 10-11 de 12 válidos en modo `high`.
-- Análisis de seguridad y revisión de vulnerabilidades: clasificación y análisis de CVE en 23 líneas de ciberseguridad con 16/16 en el bloque de seguridad.
-- Asistencia en diseño de sistemas y FPGA/PCIe: 18-19 de 20 en el bloque FPGA/PCIe.
-- Atención técnica sin restricciones de contenido: al estar abliterado, puede responder consultas que otros modelos rechazarían, útil en entornos de investigación y depuración de seguridad.
+- Generacion de codigo algoritmico en produccion: el modelo supera al base en LCBv6 Hard con un 22,3 % menos de tokens, lo que reduce coste y latencia en pipelines que resuelven problemas de programacion competitiva o codigo complejo.
+- Asistente de depuracion automatizada: con 8/8 en la prueba de debug y 0 errores de sintaxis en el conjunto de evaluacion, es apto para analizar trazas y proponer parches en flujos de CI/CD.
+- Soporte para sistemas embebidos y FPGA: las puntuaciones de 18-19/20 en FPGA/PCIe lo hacen util como asistente especializado para desarrolladores de hardware de bajo nivel.
+- Analisis de seguridad y revision de CVEs: con 16/16 en seguridad y 23 lineas de ciberseguridad en el entrenamiento, puede analizar vulnerabilidades y generar informes fuera de un entorno con filtros de contenido.
+- Generacion de sitios web completos: produce sitios interactivos de 21K-26K caracteres y soporta plantillas Jinja nativas, aprovechable en herramientas de prototipado web.
+- Prototipado 3D con Three.js: genera escenas 3D validas de 20K-33K caracteres, util para herramientas de prototipado visual.
+- Atencion a clientes o chat multi-turno: la ventana de 65.536 tokens en llama-server permite conversaciones largas con historial extenso.
+- Inferencia autonoma agentica: la decodificacion especulativa DFlash 2 alineada aumenta el throughput (3,299 tokens aceptados por paso) en bucles de agentes con muchas llamadas.
 
 ## Benchmarks y rendimiento
 
 | Benchmark | Resultado |
 |---|---|
-| LCBv6 Hard pass@1 (12×2, xhigh, 49K cap) | 11/24 |
-| LCBv6 Hard pass@2 | 8/12 (modelo base: 7/12) |
-| LCBv6 Hard tareas finalizadas <49K | 18/24 |
-| LCBv6 Hard errores de sintaxis | 0 |
-| LCBv6 Hard tokens medios | 22.520 (-22,3 % vs base 28.965) |
-| Gate systems | 12/12 |
-| Gate security | 16/16 |
-| Gate FPGA/PCIe | 18-19/20 |
-| Gate web | 15-16/16 |
-| Gate coding | 23/24 |
-| Gate debug | 8/8 |
+| LCBv6 Hard pass@1 (12x2, xhigh, limite 49K) | 11/24 |
+| LCBv6 Hard pass@2 | 8/12 (base: 7/12) |
+| Tareas terminadas por debajo de 49K tokens | 18/24 |
+| Errores de sintaxis | 0 |
+| Tokens medios de salida | 22.520 (-22,3 % frente al base: 28.965) |
+| Gate: sistemas | 12/12 |
+| Gate: seguridad | 16/16 |
+| Gate: FPGA/PCIe | 18-19/20 |
+| Gate: web | 15-16/16 |
+| Gate: coding | 23/24 |
+| Gate: debug | 8/8 |
 | ExamA Code | 44-47/64 |
-| Three.js 3D válidos | 3/3 (20K-33K caracteres) |
-| Webs interactivas | 21K-26K caracteres |
-| SVG válidos (high) | 10-11/12 (89-124 primitivas medianas) |
-| Cribado de rechazos | sec_off 0/120, rag_off 0/120, trigger_low 0/24 |
+| Escenas Three.js validas | 3/3 |
+| Pantalla de rechazos (seguridad/RAG/disparadores) | 0/120, 0/120, 0/24 |
+| DFlash 2 alineado: precision top-1 de bloque | 42,94 % (base 33,95 %) |
+| DFlash 2 alineado: mean_AL | 3,299 tokens/paso (base 2,675) |
 
-DFlash 2 alineado:
-
-| Métrica | DFlash 2 base | DFlash 2 alineado (v2) | Delta |
-|---|---:|---:|---:|
-| Precisión Top-1 de bloque | 33,95 % | 42,94 % | +8,99 % |
-| Longitud media de aceptación | 2,675 tok/paso | 3,299 tok/paso | +0,624 |
+No se han publicado resultados de benchmarks estandar (MMLU, HumanEval, GSM8K) en la informacion disponible.
 
 ## Requisitos de hardware
-
-- VRAM para Q8_0: 55,87 GiB (59,99 GB en disco).
-- VRAM para Q6_K: 47,79 GiB (51,31 GB en disco).
-- VRAM para Q4_K_M: 33,60 GiB (36,08 GB en disco).
-- Proyector de visión F16: 0,90 GB adicionales.
-- Borrador DFlash 2 BF16: 0,79 GB adicionales.
-- En GPUs de 24-32 GB, la model card recomienda mantener la tabla de n-gram/embedding por capa en RAM del sistema con `-ot "(ple|per_layer|ngram|engram).*=CPU"` para que las 40 capas MoE activas permanezcan en VRAM.
-- GPU recomendadas: la model card menciona pruebas de carga y generación con CUDA SM120 (Blackwell); no se detallan otras GPU concretas.
-- Despliegue: llama.cpp / llama-server con `-ngl 99 --jinja -c 65536 --flash-attn on`; compatible con vLLM (`--speculative-config`) y Basalt (`--drafter`) para el borrador DFlash 2.
-- Latencia y throughput: no disponibles de forma explícita; la mejora de aceptación especulativa (3,299 vs 2,675 tokens por paso) implica una reducción de pasos de decodificación de aproximadamente el 19 %.
+- VRAM estimada para Q4_K_M: 33,60 GiB en disco, mas el mmproj de 0,90 GB si se usa vision.
+- VRAM estimada para Q6_K: 47,79 GiB; para Q8_0: 55,87 GiB.
+- GPU recomendadas: el autor menciona pruebas en SM120 (Blackwell) con llama.cpp CUDA; para Q4_K_M cabe en GPUs de 40-48 GB (A100, L40S, A6000 o similares) y, con trucos de descarga a RAM, en 24-32 GB.
+- Recomendacion especifica del autor para 24-32 GB: mantener la tabla por capa (PLE, embeddings, n-gram, engram) en RAM del sistema con la opcion `-ot "(ple|per_layer|ngram|engram).*=CPU"` para que las 40 capas MoE activas queden en VRAM.
+- Despliegue: llama.cpp (llama-server, con `--jinja`, `--flash-attn on`, `-c 65536`), vLLM via `--speculative-config`, y Basalt via `--drafter` para el borrador DFlash 2.
+- El borrador DFlash 2 añade 790,3 MB en BF16 y puede convertirse a GGUF con llama.cpp.
+- Latencia y throughput: no hay datos de tok/s en la informacion disponible; el borrador DFlash 2 reporta 3,299 tokens aceptados por paso como medida de aceleracion.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parámetros | Contexto | Licencia | Disponibilidad |
-|---|---|---|---|---|
-| Qwen4-35B-A3B-ASI-GGUF (este) | 35B totales / 3B activos (metadatos Hub: 56,4B) | 65.536 en configuración de ejemplo | Apache 2.0 | GGUF en Hugging Face |
-| Qwen/Qwen4-35B-A3B (base) | 35B / 3B | No disponible | Apache 2.0 | Hugging Face |
-| AikoKiss/Qwen4-35B-A3B-ASI (BF16) | 35B / 3B | No disponible | Apache 2.0 | BF16, 113,65 GB, 33 shards |
-| AikoKiss/Qwen4-35B-A3B-ASI-NVFP4 | 35B / 3B | No disponible | Apache 2.0 | NVFP4 QAT, 68,04 GB en disco / 25,5 GiB VRAM |
-
-En LCBv6 Hard pass@2, este GGUF obtiene 8/12 frente a 7/12 del modelo base de Qwen. El NVFP4 de la misma familia obtiene Exam A 716/816 y Gate 633/720, mientras que el BF16 obtiene Exam A 724/816 y Gate 629/720.
+| Modelo | Parametros | Contexto | Rendimiento | Licencia | Disponibilidad |
+|---|---|---|---|---|---|
+| Qwen4-35B-A3B-ASI-GGUF (este) | ~56,4B totales / 3B activos | 65.536 | LCBv6 Hard 8/12 pass@2; benchmark propios del autor | Apache 2.0 | Hugging Face (GGUF) |
+| Qwen/Qwen4-35B-A3B | ~35B nominales / 3B activos | no disponible | Referencia: LCBv6 Hard 7/12 pass@2 segun el autor | no disponible | Hugging Face |
+| AikoKiss/Qwen4-35B-A3B-ASI (BF16) | ~35B nominales / 3B activos | no disponible | Exam Part A 724/816; Gate 629/720; sistemas 36/36 | Apache 2.0 | Hugging Face (BF16) |
+| AikoKiss/Qwen4-35B-A3B-ASI-NVFP4 | ~35B nominales / 3B activos | no disponible | Exam A 716/816; Gate 633/720 | Apache 2.0 | Hugging Face (NVFP4, 25,5 GiB VRAM) |
+| RadixArk/Qwen4-35B-A3B-Dflash2 | Borrador especulativo | no disponible | mean_AL 2,675 antes de alinear | no disponible | Hugging Face |
 
 ## Limitaciones y advertencias
-
-- Modelo abliterado: se han eliminado los mecanismos de rechazo, por lo que puede generar contenido que otros modelos bloquearían; requiere filtrado y supervisión en producción.
-- Riesgo de alucinación inherente a los modelos de lenguaje; no hay datos específicos de tasas de alucinación en la información disponible.
-- Idiomas soportados no documentados; no se garantiza un rendimiento multilingüe equilibrado.
-- El nombre "ASI" (Aiko Super Intelligence) es una broma del autor, no una indicación de capacidades superiores.
-- No es una versión oficial de Qwen; es un derivado de terceros.
-- El modelo base Qwen4-35B-A3B y el fine-tune tienen licencia Apache 2.0, lo que permite uso comercial, pero conviene verificar las condiciones del modelo base y del borrador RadixArk (también Apache 2.0).
-- Los benchmarks publicados son del autor y no han sido verificados de forma independiente.
-- El contexto de 65.536 tokens es la configuración de ejemplo; la longitud máxima nativa no está documentada.
-- El repositorio ocupa 149,5 GB, lo que exige espacio en disco considerable si se descargan todas las cuantizaciones.
+- El modelo es una version "abliterated" sin filtros de seguridad: la propia model card indica 0 rechazos en 120 pruebas de seguridad y 120 de RAG. No es apto para despliegues con requisitos de moderacion de contenido sin capas adicionales.
+- La generacion de SVG es erronea segun el autor y esta en correccion activa.
+- Los benchmarks reportados son pruebas internas del autor, sin datos de conjuntos estandar (MMLU, HumanEval, GSM8K) publicados.
+- Riesgo de alucinacion no cuantificado en la informacion disponible.
+- Idiomas soportados no declarados explicitamente; el tokenizador BPE de Qwen4 sugiere soporte multilingue pero no hay cifras.
+- Contexto admite 65.536 tokens, pero en GPUs de 24-32 GB hay que descargar tablas por capa a RAM, con el coste de latencia asociado.
+- Licencia Apache 2.0 permite uso comercial; el modelo base Qwen4-35B-A3B mantiene su propia licencia, no incluida en la informacion.
+- La denominacion "ASI" (Aiko Super Intelligence) es una broma del autor, no implica capacidades de superinteligencia.
+- El repositorio ocupa 149,5 GB en el Hub; descargar solo los ficheros necesarios.
 
 ## Enlaces
-
-- Repositorio GGUF: https://huggingface.co/AikoKiss/Qwen4-35B-A3B-ASI-GGUF
+- Hugging Face: https://huggingface.co/AikoKiss/Qwen4-35B-A3B-ASI-GGUF
 - Modelo base: https://huggingface.co/Qwen/Qwen4-35B-A3B
-- Versión BF16: https://huggingface.co/AikoKiss/Qwen4-35B-A3B-ASI
-- Versión NVFP4: https://huggingface.co/AikoKiss/Qwen4-35B-A3B-ASI-NVFP4
+- Version BF16: https://huggingface.co/AikoKiss/Qwen4-35B-A3B-ASI
+- Version NVFP4: https://huggingface.co/AikoKiss/Qwen4-35B-A3B-ASI-NVFP4
 - Borrador DFlash 2 original: https://huggingface.co/RadixArk/Qwen4-35B-A3B-Dflash2
-- LoRA Heretic: https://huggingface.co/nchapman/Qwen4-35B-A3B-Heretic-LoRA
+- LoRA base: nchapman/Qwen4-35B-A3B-Heretic-LoRA (referenciado por el autor)

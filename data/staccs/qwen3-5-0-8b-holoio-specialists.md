@@ -2,112 +2,129 @@
 
 ## Resumen
 
-Qwen3.5-0.8B-HoloIO-Specialists es un conjunto de 15 adaptadores LoRA de baja graduacion (rank 8) entrenados sobre el modelo base Qwen/Qwen3.5-0.8B, publicado por el usuario staccs dentro del proyecto HoloIO Lab. Cada adaptador especializa al modelo base en una categoria concreta (agent-harness, coding, finance, legal, structured-output, etc.) y se distribuye en un formato propio de MultiLoRA denominado HoloIO, con ficheros `adapter.safetensors` acompanados de un `manifest.json` por categoria.
+Qwen3.5-0.8B HoloIO Specialists es un conjunto de 15 adaptadores LoRA de bajo rango (rango 8, alpha 16, escala 2.0) construidos sobre el modelo base Qwen/Qwen3.5-0.8B, publicado por el autor staccs dentro del proyecto HoloIO Lab. Cada adaptador esta especializado en una categoria concreta (agent-harness, coding, finance, legal, structured-output, entre otras) y se almacena en un formato propio de HoloIO (`adapter.safetensors` + `manifest.json`), no en el formato estandar de PEFT.
 
-El objetivo del proyecto es ofrecer un enrutador ("Arrow router") que despache cada consulta al especialista adecuado, de modo que un modelo de 0,8B parametros pueda alcanzar precisiones cercanas al 100% en tareas acotadas sin necesidad de un modelo mayor. El autor reporta mejoras en 14 de las 15 categorias frente al modelo base, aunque con evaluaciones auto-ejecutadas de 60 items por categoria y sin verificador independiente.
+El objetivo es disponer de un enrutador multiexperto ("Arrow router") que dirija cada consulta al adaptador de la categoria correspondiente, aplicando un LoRA ligero sobre un modelo de 0,8B de parametros en lugar de desplegar varios modelos completos. La relevancia practica radica en el bajo coste de inferencia (un unico modelo base cargado en memoria) y en la posibilidad de activar o desactivar expertos por categoria.
 
-Es relevante ahora porque ejemplifica una tendencia practica: especializacion mediante adaptadores de bajo rango sobre modelos pequenos, con enrutado dinamico, para despliegues de bajo coste en GPU de consumo. No obstante, la ausencia de benchmarks independientes y el uso de un formato de adaptador no estandar limitan su adopcion directa.
+El autor reporta mejoras en 14 de las 15 categorias frente al modelo base en una evaluacion propia de 60 items retenidos por categoria. Los propios datos son autoevaluados (`canonical: false`) y el autor advierte explicitamente de que no existe un verificador independiente, por lo que las cifras deben tomarse como indicativas y no como benchmarks de terceros. El repositorio ocupa 0,2 GB.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer (modelo base Qwen3.5-0.8B) + 15 adaptadores LoRA de rango 8 sobre 114 modulos objetivo (q/k/v/o/out/gate/up/down) |
-| Parametros totales | 0,8B en el modelo base; parametros de cada adaptador no disponibles |
-| Parametros activos | no disponible (no es MoE) |
-| Longitud de contexto | no disponible |
-| Tipos de cuantizacion | no disponible |
-| Idiomas soportados | no disponible |
-| Licencia | Apache-2.0 |
-| Formato de pesos | `adapter.safetensors` en formato HoloIO MultiLoRA (no compatible con PEFT `adapter_model.safetensors`) + `manifest.json` |
+| Arquitectura | Adaptadores LoRA de bajo rango (rango 8, alpha 16, escala 2.0) sobre el modelo base Qwen/Qwen3.5-0.8B; el modelo base es un transformer de tipo Qwen3.5 |
+| Parametros totales | No disponible de forma explicita; el modelo base es de 0,8B de parametros. Los adaptadores LoRA son de rango 8 sobre 114 modulos objetivo, por lo que anaden una fraccion muy pequeña de parametros |
+| Parametros activos | No disponible (no es MoE) |
+| Longitud de contexto | No disponible |
+| Tipos de cuantizacion | No disponible; el formato propio de HoloIO (`adapter.safetensors`) no documenta cuantizacion |
+| Idiomas soportados | No disponibles (el campo de idiomas del repositorio aparece como no disponible) |
+| Licencia | Apache 2.0 |
+| Formato de pesos | `adapter.safetensors` + `manifest.json` en formato MultiLoRA propio de HoloIO (`<module>.a`, `<module>.b`); no compatible con `PeftModel` de PEFT de forma directa |
+| Tamano del repositorio | 0,2 GB |
+| Categorias/adaptadores | 15 adaptadores en esta version (v2); 18 en el repositorio v3 separado |
+| Modulos objetivo | 114 modulos en 8 tipos de proyeccion: q, k, v, o, out, gate, up y down |
+| Libreria | `custom` |
 
 ## Arquitectura y entrenamiento
 
-El modelo parte de Qwen/Qwen3.5-0.8B y anade 15 adaptadores LoRA independientes, uno por categoria. Cada adaptador tiene rango 8, alpha 16 y escala 2,0, y afecta a 114 modulos objetivo repartidos en 8 tipos de proyeccion (q, k, v, o, out, gate, up y down). Los tensores se almacenan con la nomenclatura `<module>.a` y `<module>.b` en un fichero `adapter.safetensors` propio del proyecto HoloIO, que no es legible directamente por `PeftModel` de PEFT.
+El modelo no es una arquitectura nueva, sino un conjunto de 15 adaptadores LoRA independientes que se montan sobre el modelo base Qwen/Qwen3.5-0.8B. Cada adaptador usa rango 8, alpha 16 y escala 2.0, con 114 modulos objetivo repartidos entre 8 tipos de proyeccion (q, k, v, o, out, gate, up y down). Los tensores se almacenan en un archivo `adapter.safetensors` cuyas claves siguen la nomenclatura propia de HoloIO (`<module>.a`, `<module>.b`), acompanado de un `manifest.json` que documenta los modulos, hiperparametros, las precisiones de base y tras el adaptador, y el sha256 del adaptador.
 
-El entrenamiento de cada categoria se realizo con 260 items generados mediante plantillas (`train_hfindex_specialists.gen_example`), 60 items reservados para evaluacion, semilla 8401, 220 pasos de optimizador, batch 4, learning rate 2e-4, rango 8, alpha 16 y escala 2,0. No se documenta el numero total de tokens de entrenamiento, la composicion del dataset ni el uso de RLHF o DPO. El autor proporciona los scripts `scripts/train_hfindex_specialists.py` (entrenador) y `scripts/serve_holoio_ladder.py` (enrutador y servidor) en el repositorio de GitHub del proyecto.
+El entrenamiento se realizo por categoria con 260 items de entrenamiento generados por plantilla (`train_hfindex_specialists.gen_example`) y 60 items retenidos por categoria, con semilla 8401, 220 pasos de optimizador, batch 4, tasa de aprendizaje 2e-4, rango 8, alpha 16 y escala 2.0. La evaluacion fue autoejecutada (sin verificador externo) con `canonical: false`. El autor documenta los sha256 de cada adaptador en `evidence/specialist_speedrun_v2.json` y describe dos scripts: `scripts/train_hfindex_specialists.py` como entrenador y `scripts/serve_holoio_ladder.py` como enrutador/servidor. El enrutamiento en produccion se realiza mediante un clasificador "Arrow+trust" de dos saltos que selecciona experto por consulta, con 16 expertos sin gate; `dialogue-care` y `legal` estan en gate (desactivados del enrutado automatico porque el modelo base ya puntuaba 1,0). No se reportan datos sobre RLHF, DPO ni mezcla de dataset mas alla de la generacion por plantilla descrita.
 
 ## Capacidades
 
-- Generacion de texto especializada por categoria mediante adaptadores LoRA independientes.
-- Enrutado automatico ("Arrow router") que selecciona el especialista adecuado segun la categoria de la consulta.
-- Categorias cubiertas: agent-harness, alignment-research, coding, creative-style, crypto, finance, knowledge-citation, language, legal, multimodal, reasoning-decision, retrieval-embedding, science-medical, security y structured-output.
-- Soporte de salida estructurada (categoria structured-output con 60/60 en la evaluacion auto-ejecutada).
-- Razonamiento y toma de decisiones (categoria reasoning-decision con 60/60).
-- Citas y conocimiento (categoria knowledge-citation con 60/60).
-- Capacidades multilingues: no disponibles de forma explicita; la categoria "language" reporta 60/60 en la evaluacion del autor.
-- No se documenta soporte de tool calling, function calling ni modo thinking.
+- Generacion de texto especializada por categoria: el repositorio cubre 15 dominios distintos, cada uno con su adaptador LoRA dedicado.
+- Categorias disponibles en esta version (v2): agent-harness, alignment-research, coding, creative-style, crypto, finance, knowledge-citation, language, legal, multimodal, reasoning-decision, retrieval-embedding, science-medical, security y structured-output.
+- Enrutado de consultas por categoria mediante el "Arrow router" de HoloIO, con 16 expertos activos y dos categorias con gate (`legal` y `dialogue-care`).
+- Soporte de llamadas a herramientas y agentes: la categoria `agent-harness` puntua 1,000 tras el adaptador frente a 0,750 del base, segun la evaluacion propia.
+- Razonamiento y toma de decisiones: la categoria `reasoning-decision` pasa de 0,433 a 1,000.
+- Salidas estructuradas: la categoria `structured-output` pasa de 0,000 a 1,000.
+- Capacidades multilingues: el campo de idiomas del repositorio es "no disponible"; la categoria `language` mejora de 0,433 a 1,000 en la evaluacion propia.
+- Capacidades multimodales: existe un adaptador `multimodal` (0,533 -> 0,983), pero no se detalla que modalidades concretas soporta.
+- Cumplimiento normativo y legal: adaptador `legal` (1,000 -> 1,000, sin mejora; en gate).
+- Seguridad: adaptador `security` (0,517 -> 1,000).
+- Recuperacion y embeddings: adaptador `retrieval-embedding` (0,517 -> 0,850).
+- No se documentan modos de razonamiento extendido (etiquetas think), vision detallada, audio ni capacidades adicionales fuera de las categorias listadas.
 
 ## Casos de uso
 
-- Enrutado de consultas por dominio en un asistente unico: el Arrow router despacha cada peticion al adaptador de la categoria correspondiente (finance, legal, coding, etc.) sobre un unico modelo base de 0,8B, reduciendo el coste frente a desplegar varios modelos especializados.
-- Generacion de salida estructurada: el adaptador structured-output (60/60 en evaluacion auto-ejecutada) puede emplearse para producir JSON u otros formatos validos en pipelines de extraccion de datos, aunque requiere verificacion posterior por la ausencia de benchmarks independientes.
-- Clasificacion y decision en flujos de agentes: el adaptador agent-harness (60/60) y reasoning-decision (60/60) permiten construir bucles de decision multi-paso en entornos de bajo presupuesto de computo.
-- Analisis financiero basico: el adaptador finance (55/60) puede usarse para resumir o interpretar documentos financieros en un entorno controlado, siempre con supervision humana por la naturaleza del dominio.
-- Filtrado de seguridad en contenidos: el adaptador security (60/60) puede integrarse como capa de moderacion o comprobacion de politicas antes de servir respuestas.
-- Generacion creativa y de estilo: el adaptador creative-style (60/60) es adecuado para tareas de redaccion con tono controlado en aplicaciones de bajo coste.
-- Recuperacion y embeddings: el adaptador retrieval-embedding (51/60) puede emplearse como componente auxiliar en pipelines RAG, aunque su precision es inferior a la de los adaptadores mejor evaluados.
+- Enrutado de consultas por dominio en un asistente unico: cargando el modelo base Qwen3.5-0.8B una sola vez en memoria y activando el adaptador correspondiente segun la categoria detectada por el Arrow router, se evita desplegar varios modelos completos y se mantiene una huella de inferencia baja (modelo base de 0,8B mas LoRA de rango 8).
+- Generacion de codigo asistida y tareas de programacion sobre un modelo muy pequeno: el adaptador `coding` mejora de 0,017 a 0,567 en la evaluacion del autor, aunque con margen claro de mejora; adecuado para entornos con restricciones fuertes de VRAM o para prototipado local.
+- Generacion de salidas estructuradas (JSON, XML) en pipelines de extraccion de datos: el adaptador `structured-output` pasa de 0,000 a 1,000, lo que lo hace util como primer eslabon de un pipeline que valide despues la salida con un schema formal.
+- Agentes y automatizacion de tareas multi-paso: la categoria `agent-harness` alcanza 1,000 frente a 0,750 del base, lo que permite construir bucles de agente con llamadas a herramientas sobre un modelo compacto.
+- Analisis financiero y cumplimiento normativo en herramientas internas: los adaptadores `finance` (0,017 -> 0,917) y `legal` (1,000 -> 1,000) cubren consultas de ese ambito, aunque `legal` esta en gate y requiere invocacion explicita.
+- Clasificacion y enriquecimiento documental con citas de conocimiento: el adaptador `knowledge-citation` pasa de 0,000 a 1,000, siendo util para tareas donde cada respuesta debe ir acompanada de una referencia.
+- Filtrado de seguridad y revision de contenido: el adaptador `security` (0,517 -> 1,000) puede integrarse en un pipeline de validacion previa de prompts o salidas en un servidor propio (el proyecto publica un registro en vivo con 140 modelos y 131 entradas de especialistas).
+- Prototipos de investigacion sobre enrutado de expertos LoRA: el repositorio incluye scripts de entrenamiento (`train_hfindex_specialists.py`) y de servidor/enrutador (`serve_holoio_ladder.py`), utiles para reproducir o extender el esquema MultiLoRA con 18 categorias en la version v3.
 
 ## Benchmarks y rendimiento
 
-Resultados auto-evaluados por el autor (60 items reservados por categoria, generados con plantillas, sin verificador independiente; `canonical: false`):
+Los unicos datos son los de la evaluacion propia del autor (60 items retenidos por categoria, semilla 8401, autoejecutada, `canonical: false`, sin verificador independiente).
 
-| Categoria | Precision base | Precision tras adaptador | Mejora |
-|---|---|---|---|
-| agent-harness | 0,750 | 1,000 (60/60) | si |
-| alignment-research | 0,683 | 1,000 (60/60) | si |
-| coding | 0,017 | 0,567 (34/60) | si |
-| creative-style | 0,617 | 1,000 (60/60) | si |
-| crypto | 0,000 | 0,050 (3/60) | si |
-| finance | 0,017 | 0,917 (55/60) | si |
-| knowledge-citation | 0,000 | 1,000 (60/60) | si |
-| language | 0,433 | 1,000 (60/60) | si |
-| legal | 1,000 | 1,000 (60/60) | no |
-| multimodal | 0,533 | 0,983 (59/60) | si |
-| reasoning-decision | 0,433 | 1,000 (60/60) | si |
-| retrieval-embedding | 0,517 | 0,850 (51/60) | si |
-| science-medical | 0,000 | 0,617 (37/60) | si |
-| security | 0,517 | 1,000 (60/60) | si |
-| structured-output | 0,000 | 1,000 (60/60) | si |
+| Categoria | Precision base | Precision post-adaptador | Mejora | sha256 del adaptador (prefijo) |
+|---|---|---|---|---|
+| agent-harness | 0,750 | 1,000 (60/60) | si | 4f74580b4657 |
+| alignment-research | 0,683 | 1,000 (60/60) | si | 235d1e69c3dd |
+| coding | 0,017 | 0,567 (34/60) | si | 6b1e294a1cdf |
+| creative-style | 0,617 | 1,000 (60/60) | si | 3d9831188c57 |
+| crypto | 0,000 | 0,050 (3/60) | si | 927c44c37dc4 |
+| finance | 0,017 | 0,917 (55/60) | si | 3046dd9fbe13 |
+| knowledge-citation | 0,000 | 1,000 (60/60) | si | 4a2a6bf517e0 |
+| language | 0,433 | 1,000 (60/60) | si | 1680a76bb4b8 |
+| legal | 1,000 | 1,000 (60/60) | no | 4e3bef769679 |
+| multimodal | 0,533 | 0,983 (59/60) | si | 9c7dbbcf60cb |
+| reasoning-decision | 0,433 | 1,000 (60/60) | si | 56d360655a49 |
+| retrieval-embedding | 0,517 | 0,850 (51/60) | si | eec346a2bd92 |
+| science-medical | 0,000 | 0,617 (37/60) | si | 1eb1a359030f |
+| security | 0,517 | 1,000 (60/60) | si | 3010169baf3d |
+| structured-output | 0,000 | 1,000 (60/60) | si | 7205c2326b76 |
 
-No se han publicado resultados de benchmarks independientes (MMLU, HumanEval, GSM8K u otros) en la informacion disponible.
+No se han publicado resultados de benchmarks estandar (MMLU, HumanEval, GSM8K y similares) en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible de forma explicita; al tratarse de un modelo base de 0,8B parametros, la inferencia en precision completa (fp16/bf16) requiere del orden de 1,6-2 GB de VRAM, y en cuantizacion de 4 bits aproximadamente 0,5-0,7 GB, aunque estos valores son estimaciones generales no confirmadas por el autor.
-- GPU recomendadas: no disponibles en la documentacion; por tamano, el modelo cabe en cualquier GPU de consumo moderna (RTX 3060, RTX 4060, RTX 4090) y en GPUs de datacenter (A100, H100) con holgura.
-- Cabe en GPU de consumo: si, previsiblemente en cualquier GPU con al menos 2-4 GB de VRAM, aunque no se documenta soporte de cuantizacion.
-- Opciones de despliegue: el autor proporciona `scripts/serve_holoio_ladder.py` como servidor y enrutador; no se documenta compatibilidad con vLLM, llama.cpp, Ollama ni TGI. El formato de adaptador HoloIO no es compatible con PEFT, por lo que no puede cargarse con las herramientas estandar.
-- Latencia y throughput estimados: no disponibles.
+- VRAM estimada para inferencia: no disponible de forma explicita. El modelo base tiene 0,8B de parametros y el repositorio completo ocupa 0,2 GB (adaptadores LoRA). En fp16, un modelo de 0,8B requiere aproximadamente 1,6 GB solo para pesos, mas memoria para el contexto y el runtime; en cuantizaciones de 4 bits el requisito de pesos baja a unos 400-500 MB (estimacion orientativa, no publicada por el autor).
+- GPU recomendadas: no disponible. Un modelo de 0,8B cabe con holgura en cualquier GPU consumer moderna (RTX 30/40/50, incluso GPUs integradas o CPU para cuantizaciones bajas), pero el autor no publica configuraciones de referencia.
+- Cabe en GPU consumer: si, por el tamano del modelo base (0,8B) y el formato LoRA de rango 8.
+- Opciones de despliegue: el autor proporciona `scripts/serve_holoio_ladder.py` (servidor y enrutador propio) y un servicio en vivo en `https://rpc.holosol.xyz` con endpoints `/holoio/ladder/specialist` y `/holoio/ladder/route`. No se documenta compatibilidad con vLLM, llama.cpp, Ollama o TGI, y el formato de adaptador (`adapter.safetensors` propio) no es directamente legible por PEFT.
+- Latencia y throughput: no disponibles.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Rendimiento | Licencia | Disponibilidad |
+| Modelo | Parametros | Contexto | Licencia | Disponibilidad | Notas |
 |---|---|---|---|---|---|
-| Qwen3.5-0.8B-HoloIO-Specialists | 0,8B base + 15 LoRA | no disponible | Auto-evaluado, 60 items/categoria, sin verificador | Apache-2.0 | Hugging Face (staccs) |
-| Qwen/Qwen3.5-0.8B (modelo base) | 0,8B | no disponible | Referencia base del proyecto | Apache-2.0 (segun el autor) | Hugging Face |
-| Qwen4-35B-A3B-HoloIO-Specialists | 35B totales (A3B) | no disponible | Auto-evaluado por el mismo autor | Apache-2.0 (segun el autor) | Hugging Face (staccs) |
+| Qwen3.5-0.8B HoloIO Specialists (este modelo) | Base 0,8B + 15 LoRA de rango 8 | No disponible | Apache 2.0 | Hugging Face (staccs) | Especializacion por categoria con enrutado propio; evaluacion autoejecutada |
+| Qwen/Qwen3.5-0.8B (base) | 0,8B | No disponible | No disponible en la informacion | Hugging Face | Modelo base sin adaptadores; fuera de las categorias especializadas |
+| Qwen3.5-0.8B HoloIO Specialists v3 | Base 0,8B + 18 LoRA | No disponible | Apache 2.0 | Hugging Face (`staccs/Qwen3.5-0.8B-HoloIO-Specialists-v3`) | Version posterior con 18 categorias y 16/18 mejoras; conformance documentada en `results/specialist_v3_conformance.json` |
+| Qwen4-35B-A3B HoloIO Specialists | Base 35B (MoE, A3B) | No disponible | No disponible en la informacion | Hugging Face (`staccs/Qwen4-35B-A3B-HoloIO-Specialists`) | Misma familia de especialistas sobre un modelo base mucho mayor; 15 categorias |
+| HoloIO-1 a HoloIO-4 | No disponible | No disponible | No disponible en la informacion | Hugging Face (staccs) | Modelos de la misma linea "byte-native, verifiable I/O"; no son comparables directamente por tamano |
 
-No se dispone de datos suficientes para comparar con modelos de terceros de la misma categoria.
+No se dispone de datos de terceros sobre modelos equivalentes con LoRA por categoria, por lo que la comparativa se limita a los artefactos publicados por el mismo autor y al modelo base.
 
 ## Limitaciones y advertencias
 
-- Evaluacion auto-ejecutada: 60 items por categoria generados con plantillas (`train_hfindex_specialists.gen_example`), no son benchmarks independientes; el autor marca explicitamente `canonical: false` y la ausencia de verificador externo.
-- Categorias debiles: crypto 0,05 (3/60), coding 0,567 (34/60) y science-medical 0,617 (37/60); no son fiables para uso en produccion sin supervision.
-- Legal no mejoro (1,0 -> 1,0) y esta excluida del enrutado automatico Arrow; solo funciona mediante llamada explicita.
-- Formato de adaptador propietario: `adapter.safetensors` no se carga con `PeftModel` de PEFT; es necesario usar los scripts de HoloIO.
-- Riesgo de alucinacion: no cuantificado en la documentacion; al tratarse de un modelo de 0,8B, el riesgo es alto en tareas abiertas.
-- Sesgos conocidos: no documentados.
-- Longitud de contexto e idiomas soportados: no disponibles.
-- Uso comercial: la licencia Apache-2.0 lo permite, pero la ausencia de verificacion independiente y las debilidades de evaluacion recomiendan validacion propia antes de produccion.
-- Dependencia de un servicio en vivo del autor (`rpc.holosol.xyz` y proxy en RunPod) para el enrutado Arrow, lo que introduce un punto unico de fallo externo.
+- Evaluacion no independiente: los resultados (60 items por categoria, generados por plantilla con `train_hfindex_specialists.gen_example`) son autoejecutados y el autor marca `canonical: false` y la ausencia de verificador externo.
+- Categorias debiles: `crypto` con 0,050 (3/60), `coding` con 0,567 (34/60) y `science-medical` con 0,617 (37/60). No son fiables para uso en produccion sin validacion adicional.
+- `legal` no mejora respecto al base (1,000 -> 1,000) y esta en gate, fuera del enrutado automatico; solo funciona con invocacion explicita.
+- Formato de adaptador propietario: `adapter.safetensors` usa claves `<module>.a` y `<module>.b` y no es directamente cargable con `PeftModel` de PEFT; requiere los scripts de HoloIO.
+- Riesgo de alucinacion: no se documenta un analisis especifico; al tratarse de un modelo base pequeno (0,8B) y adaptadores de rango 8 entrenados sobre datos generados por plantilla, el riesgo de generalizacion deficiente a dominios fuera de la plantilla es alto.
+- Idiomas: el campo de idiomas del repositorio es "no disponible"; no hay garantia documentada de cobertura multilingue fuera de la categoria `language`.
+- Licencia Apache 2.0: permisiva para uso comercial, pero el autor no documenta condiciones adicionales ni restricciones especificas de HoloIO.
+- Sin datos de benchmarks estandar (MMLU, HumanEval, GSM8K), ni de latencia/throughput, ni de cualizacion soportada: cualquier cifra de rendimiento debe obtenerse por evaluacion propia antes de decidir su uso.
+- El modelo se sirve desde un registro en vivo (`rpc.holosol.xyz`) con 140 modelos/131 entradas de especialistas; la disponibilidad de ese servicio es responsabilidad del autor y no hay SLA publicado.
 
 ## Enlaces
 
-- Modelo en Hugging Face: https://huggingface.co/staccs/Qwen3.5-0.8B-HoloIO-Specialists
+- Hugging Face: https://huggingface.co/staccs/Qwen3.5-0.8B-HoloIO-Specialists
 - Modelo base: https://huggingface.co/Qwen/Qwen3.5-0.8B
-- Coleccion HoloIO Lab: https://huggingface.co/collections/staccs/holoio-lab-6b23317ef521ad6f1d8c5e5e
 - Repositorio de codigo y evidencia: https://github.com/staccDOTsol/holoio
+- Coleccion HoloIO Lab: https://huggingface.co/collections/staccs/holoio-lab-6b23317ef521ad6f1d8c5e5e
 - Registro de modelos en vivo: https://rpc.holosol.xyz/v1/models
-- Proxy de servicio (Arrow router): https://n3vx92vid6irhx-19123.proxy.runpod.net
-- Modelos relacionados del mismo autor: HoloIO-1, HoloIO-2, HoloIO-3, HoloIO-4 y Qwen4-35B-A3B-HoloIO-Specialists (enlaces en el encabezado de la model card)
+- Endpoint de especialistas: https://rpc.holosol.xyz/holoio/ladder/specialist
+- Endpoint de enrutado Arrow: https://rpc.holosol.xyz/holoio/ladder/route
+- Version v3 (18 categorias): https://huggingface.co/staccs/Qwen3.5-0.8B-HoloIO-Specialists-v3
+- Especialistas Qwen4-35B-A3B: https://huggingface.co/staccs/Qwen4-35B-A3B-HoloIO-Specialists
+- Modelos HoloIO-1: https://huggingface.co/staccs/HoloIO-1
+- Modelos HoloIO-2: https://huggingface.co/staccs/HoloIO-2
+- Modelos HoloIO-3: https://huggingface.co/staccs/HoloIO-3
+- Modelos HoloIO-4: https://huggingface.co/staccs/HoloIO-4

@@ -2,81 +2,87 @@
 
 ## Resumen
 
-ActivationGuard GLM-5.3 Cyber es un modelo de guardrail publicado por hirundo-io que se construye como un ajuste fino (finetune) del modelo base zai-org/GLM-5.3. Su propósito declarado, según las etiquetas del repositorio, es la detección y mitigación de uso indebido en el ámbito de la ciberseguridad (cyber-misuse), actuando como una capa de seguridad que clasifica o filtra peticiones y respuestas relacionadas con actividades maliciosas. La familia "ActivationGuard" sugiere un enfoque basado en intervenciones sobre activaciones internas del modelo, aunque la model card no detalla el mecanismo exacto.
+ActivationGuard GLM-5.3 Cyber es un modelo guardrail desarrollado por hirundo-io, construido como fine-tune de zai-org/GLM-5.3, orientado a la deteccion y mitigacion de usos maliciosos en el ambito de ciberseguridad (cyber-misuse). A diferencia de un modelo generativo generalista, su proposito es actuar como capa de seguridad: evalúa solicitudes y respuestas para bloquear peticiones asociadas a actividades maliciosas, como generacion de exploit, reconocimiento ofensivo o asistencia a ciberataques.
 
-El modelo se distribuye bajo una licencia propia denominada hirundo-activationguard-guard-license, con acceso restringido (gated) que requiere aceptar condiciones en Hugging Face. El repositorio tiene un tamaño de 0.0 GB, lo que indica que los pesos no están alojados en el momento de la consulta, y no registra descargas ni interacciones. Está etiquetado para despliegue con vLLM y SGLang.
+El modelo se distribuye con acceso restringido (gated) en Hugging Face, requiere aceptar condiciones y usa la licencia propietaria hirundo-activationguard-guard-license. Incorpora etiquetas y soporte declarado para despliegue con vLLM y SGLang, lo que indica un enfoque de integracion en pipelines de inferencia de alta concurrencia. La informacion publica disponible es muy limitada: no se detallan parametros, contexto ni idiomas.
 
-La relevancia de esta ficha es limitada por la escasez de información publicada: no hay datos de arquitectura, parámetros, contexto, benchmarks ni idiomas. Se documenta lo que consta en los metadatos del repositorio, indicando explícitamente los campos no disponibles.
+Su relevancia radica en la creciente necesidad de guardrails especializados en dominios tecnicos de alto riesgo, donde los filtros genericos de contenido suelen producir demasiados falsos positivos o no detectan peticiones tecnicamente validas pero ofensivas.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | no disponible (hereda del base zai-org/GLM-5.3) |
+| Arquitectura | no disponible (fine-tune de zai-org/GLM-5.3; arquitectura base no detallada en la informacion proporcionada) |
 | Parametros totales | no disponible |
 | Parametros activos | no disponible |
 | Longitud de contexto | no disponible |
 | Tipos de cuantizacion | no disponible |
 | Idiomas soportados | no disponible |
-| Licencia | hirundo-activationguard-guard-license (acceso restringido) |
-| Formato de pesos | no disponible (repo de 0.0 GB en el momento de la consulta) |
+| Licencia | hirundo-activationguard-guard-license (licencia propietaria «other»; acceso restringido) |
+| Formato de pesos | no disponible |
 
 ## Arquitectura y entrenamiento
 
-No se dispone de información sobre la arquitectura interna del modelo. Al ser un finetune de zai-org/GLM-5.3, hereda presumiblemente la arquitectura del modelo base, pero la model card no especifica si se trata de un transformer denso, un MoE o una arquitectura híbrida, ni el número de parámetros o la longitud de contexto.
+El modelo es un fine-tune de zai-org/GLM-5.3, segun las etiquetas base_model y base_model:finetune del repositorio. No se ha publicado informacion sobre la arquitectura interna, el numero de parametros, la composicion del dataset de entrenamiento ni si se emplearon tecnicas de RLHF, DPO o clasificacion supervisada. El nombre «ActivationGuard» sugiere el uso de tecnicas de monitorizacion o intervencion sobre activaciones internas, pero la informacion disponible no permite confirmar el mecanismo exacto de entrenamiento.
 
-Tampoco se detallan los datos de entrenamiento: no consta el volumen de tokens, la composición del dataset de seguridad, ni si se emplearon técnicas de RLHF, DPO o ajuste supervisado. La etiqueta "activationguard" sugiere una metodología basada en activaciones, pero no hay documentación técnica publicada que la describa. No se han encontrado papers, blogs ni repositorios asociados en la información proporcionada.
+Las etiquetas indican compatibilidad declarada con vLLM y SGLang, lo que apunta a un diseno pensado para inferencia en servidor con motores de alto rendimiento. No hay datos publicados sobre tokens de entrenamiento, composicion del corpus, procesos de filtrado de datos ni innovaciones tecnicas concretas.
 
 ## Capacidades
 
-- Clasificación y filtrado de contenido relacionado con uso indebido en ciberseguridad (cyber-misuse), según la etiqueta del repositorio.
-- Actuación como guardrail: presumiblemente evalúa peticiones o respuestas para detectar intenciones maliciosas, aunque el formato de salida no está documentado.
-- Despliegue previsto en motores de inferencia de alto rendimiento (vLLM, SGLang), lo que sugiere uso en pipelines de producción con requisitos de latencia.
-- Capacidades del modelo base GLM-5.3: no disponibles en la información proporcionada.
-- Soporte de tool calling, agentes, visión, audio o modo thinking: no disponible.
+- Deteccion de uso malicioso en ambito cibernetico (cyber-misuse): orientado a identificar peticiones y respuestas relacionadas con actividades ofensivas.
+- Funcion de guardrail: actua como filtro de seguridad sobre entradas y salidas de otros modelos.
+- Integracion en pipelines de inferencia mediante vLLM y SGLang, segun las etiquetas del repositorio.
+- Soporte de tool calling: no disponible en la informacion proporcionada.
+- Capacidades de agente y razonamiento multi-paso: no disponible.
+- Capacidades multilingues: no disponible.
+- Capacidades especiales (modo thinking, vision, audio): no disponible.
 
 ## Casos de uso
 
-- Moderación de asistentes de ciberseguridad: el modelo se situaría como capa previa o posterior a un LLM generativo para bloquear peticiones o respuestas que impliquen explotación de vulnerabilidades, generación de malware o reconocimiento ofensivo no autorizado.
-- Filtrado en plataformas de bug bounty: evaluar si las consultas de los usuarios se ajustan a un marco de divulgación responsable y marcar las que soliciten armamento de exploits.
-- Protección de APIs de modelos de código: interceptar prompts enviados a asistentes de programación que intenten obtener código de ataque, exfiltración o persistencia maliciosa.
-- Cumplimiento normativo en SOC y entornos corporativos: registrar y clasificar intentos de uso indebido de herramientas de IA internas relacionadas con seguridad ofensiva.
-- Evaluación de red teaming controlado: etiquetar tráfico generado durante ejercicios de simulación para separar pruebas autorizadas de abuso real.
-- Investigación en seguridad de IA: servir como componente de referencia para estudiar la eficacia de guardrails basados en activaciones frente a ataques de jailbreak en dominios de ciberseguridad.
+- Filtrado de entrada en plataformas de asistencia a desarrolladores: el modelo se situa delante de un LLM general para bloquear peticiones con intencion ofensiva (explotacion, bypass de controles) antes de que lleguen al generador.
+- Proteccion de asistentes de codigo en entornos corporativos: se usa como capa de moderacion sobre prompts y respuestas en herramientas de autocompletado o generacion de codigo, reduciendo el riesgo de que el asistente produzca artefactos maliciosos.
+- SOC y triaje de seguridad: integrado en pipelines de analisis de amenazas para clasificar contenido generado o recibido y marcar indicios de cyber-misuse.
+- Cumplimiento normativo y auditoria: registro y clasificacion de interacciones en sistemas de IA para demostrar que existen controles frente a usos abusivos.
+- Modo de evaluacion de seguridad (red teaming): uso como clasificador de referencia para medir la tasa de fallos de otros modelos ante prompts maliciosos.
+- Despliegue como servicio sidecar en arquitecturas de inferencia: con soporte para vLLM y SGLang, puede ejecutarse junto al modelo principal para inspeccionar peticiones sin salir del cluster.
+- Educacion y formacion en ciberseguridad: analisis de casos practicos donde se necesita distinguir peticiones legitimas de peticiones maliciosas.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la información disponible.
+No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada: no disponible, al desconocerse el número de parámetros del modelo base y del finetune.
+- VRAM estimada para inferencia: no disponible (no se conocen parametros ni cuantizaciones).
 - GPU recomendadas: no disponible.
 - Compatibilidad con GPU de consumo: no disponible.
-- Opciones de despliegue: vLLM y SGLang (según las etiquetas del repositorio).
-- Latencia y throughput: no disponible.
+- Opciones de despliegue: etiquetas del repositorio indican vLLM y SGLang; otras opciones no disponibles.
+- Latencia y throughput estimados: no disponible.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Licencia | Acceso | Notas |
-|---|---|---|---|---|---|
-| hirundo-io/activationguard-glm-5.3-cyber | no disponible | no disponible | hirundo-activationguard-guard-license | Restringido (gated) | Guardrail de ciberseguridad sobre GLM-5.3 |
-| zai-org/GLM-5.3 (base) | no disponible | no disponible | no disponible | no disponible | Modelo base del finetune |
-| Alternativas de guardrail de ciberseguridad | no disponible | no disponible | no disponible | no disponible | No se dispone de datos comparables en la información proporcionada |
+| Modelo | Parametros | Contexto | Licencia | Acceso |
+|---|---|---|---|---|
+| ActivationGuard GLM-5.3 Cyber | no disponible | no disponible | hirundo-activationguard-guard-license | Restringido (gated) |
+| Llama Guard (familia) | no disponible en la informacion proporcionada | no disponible | Licencia Llama | Abierto con registro |
+| ShieldGemma (familia) | no disponible en la informacion proporcionada | no disponible | Licencia Gemma | Abierto con registro |
+| WildGuard (familia) | no disponible en la informacion proporcionada | no disponible | no disponible | Abierto |
+
+Nota: los datos de los modelos comparables no proceden de la informacion proporcionada en esta busqueda y deben verificarse antes de usarse en produccion.
 
 ## Limitaciones y advertencias
 
-- Información pública mínima: no hay model card técnica, paper ni documentación de entrenamiento, lo que impide validar su comportamiento real.
-- Repositorio de 0.0 GB: los pesos no parecen estar alojados en el momento de la consulta, por lo que la descarga podría no ser posible.
-- Acceso restringido: requiere aceptar condiciones en Hugging Face, lo que puede limitar su uso en entornos automatizados o de investigación abierta.
-- Licencia no estándar: la hirundo-activationguard-guard-license debe revisarse antes de cualquier uso comercial; no se conocen sus términos.
-- Riesgo de falsos positivos y negativos: al ser un guardrail de dominio específico, puede bloquear consultas legítimas de investigación en seguridad o dejar pasar ataques ofuscados; no hay métricas publicadas que lo cuantifiquen.
-- Sesgos e idiomas: no disponibles; se desconoce la cobertura multilingüe y el comportamiento fuera del inglés.
-- Dependencia del modelo base: sus limitaciones de contexto, alucinación y sesgos se heredan en la medida en que el finetune no los corrija.
-- Sin benchmarks: no es posible comparar su eficacia con otros guardrails de ciberseguridad.
+- No hay informacion publica sobre sesgos, tasas de falsos positivos o falsos negativos.
+- El modelo hereda las limitaciones del modelo base zai-org/GLM-5.3, cuyas capacidades y sesgos no se detallan en la informacion disponible.
+- Riesgo de alucinacion en la funcion de clasificacion: no se han publicado metricas de precision o recall.
+- Cobertura linguistica desconocida: los idiomas soportados figuran como no disponibles.
+- Restricciones de licencia: la licencia hirundo-activationguard-guard-license es propietaria y el acceso esta restringido; es imprescindible revisar los terminos antes de cualquier uso comercial.
+- El repositorio figura con 0.0 GB y 0 descargas, lo que sugiere que los pesos no estan publicados o no son accesibles publicamente.
+- No se dispone de informacion sobre el procedimiento de entrenamiento ni de evaluacion independiente, por lo que no se recomienda su uso en produccion sin una validacion propia.
+- La fecha de creacion (2026-11-28) y ultima actualizacion (2026-12-14) indican un lanzamiento reciente sin historial de mantenimiento.
 
 ## Enlaces
 
 - Hugging Face: https://huggingface.co/hirundo-io/activationguard-glm-5.3-cyber
 - Modelo base: https://huggingface.co/zai-org/GLM-5.3
-- No se han encontrado papers, blogs, repositorios ni demos adicionales en la información proporcionada.
+- Paper, blog, repositorio o demo adicionales: no disponible en la informacion proporcionada.

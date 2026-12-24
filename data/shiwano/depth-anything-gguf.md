@@ -2,86 +2,107 @@
 
 ## Resumen
 
-`shiwano/depth-anything-gguf` es una conversión a formato GGUF de Depth Anything V2 Small, un modelo de estimación de profundidad relativa a partir de una sola imagen (monocular depth estimation). Lo publica el usuario `shiwano` como parte del ecosistema de `imaging.cpp`, una implementación en C++/GGML orientada a inferencia local de modelos de imagen, y deriva directamente del checkpoint oficial `depth-anything/Depth-Anything-V2-Small` de Depth Anything (arXiv:2406.09414).
+`shiwano/depth-anything-gguf` es un repositorio de pesos cuantizados en formato GGUF para modelos de estimación de profundidad monocular de la familia Depth Anything, preparados para ejecutarse con el motor [imaging.cpp](https://github.com/shiwano/imaging.cpp). Lo publica el usuario shiwano (no es un lanzamiento oficial de Depth Anything) y agrupa tres conversiones: Depth Anything V2 Small (ViT-S), Depth Anything 3 Small y Depth Anything 3 Base, todas derivadas de checkpoints oficiales bajo licencia Apache 2.0.
 
-El modelo resuelve el problema de recuperar un mapa de profundidad denso (por píxel) desde una única fotografía RGB, sin necesidad de calibración ni de pares estéreo. Es relevante porque permite ejecutar estimación de profundidad en CPU o en hardware modesto mediante GGUF/GGML, integrándose en pipelines de visión por computador sin depender de PyTorch ni de GPU dedicada.
+El problema que resuelve es llevar estos modelos de visión a un runtime C++ ligero sin dependencias de PyTorch, lo que permite inferencia local sobre CPU o GPU con ficheros de entre 48 y 199 MiB. Depth Anything V2 Small predice profundidad inversa relativa (valores mayores = superficies más cercanas); Depth Anything 3 Small y Base predicen profundidad Z relativa, confianza, nubes de puntos en espacio de cámara e intrínsecos de cámara (valores Z mayores = superficies más lejanas).
 
-Con 24.785.095 parámetros (~24,8 M) y un único archivo F16 de 48,4 MiB, es un modelo muy ligero pensado para despliegue en el borde y para aplicaciones que requieren procesamiento de imagen en tiempo real o en entornos con recursos limitados.
+Es relevante porque facilita integrar estimación de profundidad en pipelines de imagen, vídeo o robótica con un binario CLI (`imaging-cli`) y pesos autocontenidos, y porque Depth Anything 3 es una arquitectura reciente (arXiv:2511.10647) que unifica profundidad y recuperación de espacio visual desde múltiples vistas. El repositorio tiene 853 descargas y 0 likes en el momento de la consulta.
 
-## Especificaciones tecnicas
+## Especificaciones técnicas
 
-| Parametro | Valor |
+| Parámetro | Valor |
 |---|---|
-| Arquitectura | ViT-Small (Vision Transformer) con cabezal de estimación de profundidad; familia `depth-anything-v2-vits` |
-| Parametros totales | 24.785.095 (~24,8 M) |
-| Parametros activos | no disponible (no es MoE) |
-| Longitud de contexto | no disponible (modelo de visión, no de texto; entrada de imagen de resolución variable) |
-| Tipos de cuantizacion | F16 (única variante publicada en este repo) |
-| Idiomas soportados | no disponible (modelo de imagen, sin componente lingüístico) |
+| Arquitectura | Vision Transformer (Depth Anything V2 ViT-S y Depth Anything 3 en variantes Small y Base); detalles internos de DA3 no disponibles en la información proporcionada |
+| Parámetros totales | 103.012.196 (metadatos del Hub para el checkpoint base DA3-BASE); DA3-Small y V2-Small no especificados |
+| Parámetros activos | No aplica (no es MoE) |
+| Longitud de contexto | No aplica (modelo de visión sobre imagen única; no hay ventana de contexto textual) |
+| Tipos de cuantización | F16 únicamente (pesos lineales y convolucionales en F16; biases, normalización y embeddings posicionales en F32) |
+| Idiomas soportados | No disponible (no es un modelo de lenguaje) |
 | Licencia | Apache 2.0 |
-| Formato de pesos | GGUF (GGML), un archivo `depth-anything-v2-vits-f16.gguf` de 48,4 MiB |
+| Formato de pesos | GGUF / GGML |
+
+Ficheros incluidos:
+
+| Fichero | Tamaño | Arquitectura |
+|---|---:|---|
+| `depth-anything-v2-vits-f16.gguf` | 48,4 MiB | `depth-anything-v2-vits` |
+| `depth-anything-3-small-f16.gguf` | 51,1 MiB | `depth-anything-3-small` |
+| `depth-anything-3-base-f16.gguf` | 198,8 MiB | `depth-anything-3-base` |
 
 ## Arquitectura y entrenamiento
 
-El modelo es un Vision Transformer de tamaño Small (ViT-S) adaptado a estimación de profundidad monocular, según la arquitectura Depth Anything V2. La conversión a GGUF redondea a F16 los pesos de capas lineales y convolucionales, mientras que los sesgos, parámetros de normalización y embeddings posicionales se mantienen en F32. El archivo GGUF incluye tanto los pesos como la configuración necesaria para la familia `depth_anything` de `imaging.cpp`.
+Depth Anything V2 Small se basa en un Vision Transformer ViT-S (checkpoint `depth_anything_v2_vits.pth`) y estima profundidad inversa relativa a partir de una sola imagen. Depth Anything 3 (Small y Base) amplía el planteamiento para recuperar el espacio visual desde cualquier número de vistas: además de profundidad Z relativa, produce mapas de confianza, puntos en espacio de cámara e intrínsecos de cámara. Las conversiones a GGUF omiten el codificador de cámara, la cabeza de rayos ("ray head") y las proyecciones de traslación y rotación de cámara, por lo que esas salidas no están disponibles en estos ficheros.
 
-Los detalles de entrenamiento (número de tokens, composición del dataset, uso de datos sintéticos o pseudoetiquetados, técnicas de destilación) no están disponibles en la información proporcionada; corresponden al paper original de Depth Anything V2 (arXiv:2406.09414). La conversión se realizó desde el checkpoint `depth_anything_v2_vits.pth` del repositorio oficial `depth-anything/Depth-Anything-V2-Small` (commit `03876f8`), con SHA-256 verificado. No se aplicó cuantización más agresiva que F16 ni fine-tuning adicional.
+Las conversiones se generaron con scripts del proyecto imaging.cpp (`depth_anything2.py` y `depth_anything3.py`) a partir de checkpoints oficiales con hashes SHA-256 verificados en la model card. Los pesos lineales y convolucionales se almacenan en F16 y el resto (biases, parámetros de normalización, embeddings posicionales) en F32, sin cuantización de baja precisión adicional como Q4 o Q8. No se documentan en la información proporcionada el número de tokens de entrenamiento, la composición del dataset ni el uso de RLHF o DPO, ya que se trata de un repositorio de conversión y no de un trabajo de entrenamiento propio.
 
 ## Capacidades
 
-- Estimación de profundidad relativa densa (mapa por píxel) a partir de una sola imagen RGB.
-- Procesamiento de imágenes de resolución variable (sin contexto de texto asociado).
-- Inferencia local en CPU o GPU mediante `imaging.cpp` (GGML), sin dependencias de PyTorch.
-- Integración como herramienta de imagen en `ggen` (`depth_anything/image.estimate`), usando este GGUF como pesos por defecto.
-- No dispone de capacidades de generación de texto, razonamiento, código ni tool calling.
-- No dispone de capacidades multilingües ni de visión general (clasificación, detección, VQA); su única tarea es profundidad.
+- Estimación de profundidad monocular sobre una sola imagen (Depth Anything V2 Small, profundidad inversa relativa).
+- Estimación de profundidad Z relativa (Depth Anything 3 Small y Base).
+- Predicción de mapas de confianza y nubes de puntos en espacio de cámara con Depth Anything 3.
+- Predicción de intrínsecos de cámara con Depth Anything 3 (salvo lo omitido en la conversión: codificador de cámara, cabeza de rayos y proyecciones de traslación/rotación).
+- Ejecución mediante CLI de imaging.cpp sobre ficheros de imagen individuales (`-i input.png -o output`).
+- Soporte en runtime C++ (imaging.cpp) con pesos GGUF/GGML, sin dependencia de frameworks Python en inferencia.
+- No tiene capacidades de generación de texto, razonamiento lingüístico, código, tool calling ni agentes.
+- No se documenta soporte multilingüe ni procesamiento de audio o vídeo multi-frame en la información proporcionada.
 
 ## Casos de uso
 
-- Reconstrucción 3D aproximada en pipelines de fotogrametría: a partir de un mapa de profundidad relativa por imagen se pueden generar nubes de puntos o mallas preliminares para previsualización, usando el modelo por su ligereza (48,4 MiB) y su ejecución en CPU.
-- Efecto bokeh o desenfoque selectivo en edición de imagen: el mapa de profundidad permite separar primer plano y fondo para aplicar desenfoque sintético en aplicaciones de retoque fotográfico.
-- Realce de escenas en visión por computador para robótica móvil de bajo coste: estimar obstáculos cercanos en tiempo real en dispositivos embebidos sin GPU, gracias a la inferencia GGML en CPU.
-- Generación de mapas de disparidad para gafas de realidad aumentada o visores estereoscópicos de gama baja: conversión de una imagen 2D a par estéreo aproximado usando la profundidad estimada.
-- Control de profundidad en pipelines de generación de imagen (ControlNet-style): usar el mapa de profundidad como condicional para modelos de difusión, ejecutando la estimación en local con `imaging.cpp`.
-- Segmentación por profundidad en aplicaciones de videoconferencia o fondos virtuales: separar sujeto y fondo en tiempo real en equipos sin aceleración gráfica dedicada.
-- Análisis de escenas en agricultura o inspección industrial: estimar distancias relativas de objetos en imágenes capturadas por cámaras fijas para tareas de monitorización con hardware de borde.
+- Estimación de profundidad en preprocesado de imagen local: usar Depth Anything V2 Small vía `imaging-cli` para generar mapas de profundidad en aplicaciones de retoque con desenfoque sintético por profundidad (efecto bokeh) sin levantar un entorno PyTorch.
+- Reconstrucción de escena ligera: Depth Anything 3 Base puede generar nubes de puntos en espacio de cámara a partir de una imagen para prototipos de realidad aumentada o mediciones aproximadas de distancia relativa.
+- Pipelines de robótica o navegación embebida: el tamaño de 48-51 MiB de las variantes Small permite desplegar estimación de profundidad en dispositivos con poca memoria, usando el binario C++ de imaging.cpp sobre un flujo de imágenes.
+- Análisis de vídeo fotograma a fotograma: procesar cada fotograma con V2 Small o DA3 Small para obtener cartas de profundidad temporales en tareas de segmentación por profundidad o detección de obstáculos.
+- Evaluación y benchmarks offline: usar los pesos F16 como referencia reproducible con hashes SHA-256 publicados para comparar resultados frente a las versiones originales en PyTorch.
+- Prototipado en C++: integrar el modelo en una aplicación C++ existente a través de imaging.cpp sin añadir un servidor de inferencia Python, lo que reduce el tamaño de despliegue.
+- Filtrado de imágenes por confianza: con DA3 Small/Base, utilizar el mapa de confianza para descartar regiones donde la estimación de profundidad es poco fiable antes de alimentar etapas posteriores.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible.
+No se han publicado resultados de benchmarks en la información disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: inferior a 1 GB en F16 (el archivo de pesos ocupa 48,4 MiB; el pico de memoria depende de la resolución de la imagen de entrada y de los mapas intermedios del ViT-S, típicamente unos cientos de MB).
-- GPU recomendadas: cualquier GPU con soporte GGML/CUDA, incluidas GTX 1060, RTX 3060, RTX 4090, A100 o H100; el modelo es tan pequeño que la GPU no es un cuello de botella.
-- Cabe holgadamente en GPU de consumo (incluso en iGPU y en CPU sin GPU), al tratarse de un ViT-S de ~24,8 M de parámetros.
-- Opciones de despliegue: `imaging.cpp` (CLI `imaging-cli`), `ggen` (que lo usa como pesos por defecto de `depth_anything/image.estimate`). No se indica compatibilidad con vLLM, llama.cpp, Ollama ni TGI, ya que no es un modelo de lenguaje.
-- Latencia y throughput estimados: no disponibles en la información proporcionada; dependen de la resolución de entrada, del backend (CPU/GPU) y de la implementación de `imaging.cpp`.
+- VRAM estimada: los ficheros F16 ocupan 48,4 MiB (V2 Small), 51,1 MiB (DA3 Small) y 198,8 MiB (DA3 Base); la memoria adicional en inferencia depende de la resolución de la imagen y de las activaciones intermedias, no documentada en la información proporcionada.
+- GPU recomendadas: no se especifican en la información disponible; por tamaño de pesos, cualquier GPU con unos pocos cientos de MiB libres sería suficiente en la práctica, incluidas GPUs de consumo.
+- Cabe en GPU de consumo: sí, en principio, dado el tamaño reducido de los ficheros; no hay lista de compatibilidad publicada.
+- Opciones de despliegue: runtime `imaging.cpp` (CLI `imaging-cli`); no se documenta soporte en llama.cpp, Ollama, vLLM ni TGI, ya que no es un modelo de lenguaje.
+- Latencia y throughput: no disponibles en la información proporcionada.
+
+Comandos de ejemplo de la model card:
+
+```sh
+imaging-cli -m depth-anything-v2-vits-f16.gguf -i input.png -o output
+```
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto / entrada | Tarea | Licencia | Disponibilidad |
-|---|---|---|---|---|---|
-| `shiwano/depth-anything-gguf` (este) | ~24,8 M | imagen de resolución variable | profundidad relativa monocular | Apache 2.0 | GGUF para `imaging.cpp` |
-| `depth-anything/Depth-Anything-V2-Small` (upstream) | ~24,8 M | imagen de resolución variable | profundidad relativa monocular | Apache 2.0 | PyTorch (`.pth`) |
-| Depth Anything V2 Base / Large | no disponible en la información | imagen de resolución variable | profundidad relativa monocular | Apache 2.0 (según upstream) | PyTorch (`.pth`) |
-| MiDaS / DPT (referencias habituales de la tarea) | no disponible en la información | imagen de resolución variable | profundidad relativa monocular | no disponible | PyTorch |
+| Modelo | Parámetros | Salida | Formato de despliegue | Licencia |
+|---|---|---|---|---|
+| shiwano/depth-anything-gguf (V2 Small, DA3 Small, DA3 Base) | 103.012.196 en DA3 Base (metadatos); Small no especificado | Profundidad inversa relativa (V2) o profundidad Z + confianza + puntos + intrínsecos (DA3) | GGUF con imaging.cpp | Apache 2.0 |
+| depth-anything/Depth-Anything-V2-Small | No disponible | Profundidad inversa relativa | PyTorch (`.pth`) | Apache 2.0 |
+| depth-anything/DA3-SMALL | No disponible | Profundidad Z, confianza, puntos, intrínsecos | Safetensors | Apache 2.0 |
+| depth-anything/DA3-BASE | No disponible | Profundidad Z, confianza, puntos, intrínsecos | Safetensors | Apache 2.0 |
 
-La comparativa se limita a la familia Depth Anything V2 y a referencias generales de la tarea; no se dispone de datos de benchmarks ni de parámetros de los modelos alternativos en la información proporcionada.
+Las alternativas son los propios checkpoints base: la diferencia es operativa (GGUF + imaging.cpp frente a PyTorch/safetensors) y las conversiones DA3 omiten la codificación de cámara, la cabeza de rayos y las proyecciones de pose. No se documentan otros modelos cuantizados en GGUF comparables en la información disponible.
 
 ## Limitaciones y advertencias
 
-- Sesgos conocidos: no disponibles en la información proporcionada; al ser un modelo de profundidad relativa, hereda los sesgos de los datos de entrenamiento del upstream (Depth Anything V2), no documentados aquí.
-- Riesgo de alucinación: en el contexto de profundidad, puede producir mapas inconsistentes en escenas fuera de distribución (texturas repetitivas, superficies transparentes o reflectantes, iluminación extrema).
-- Limitaciones de contexto o idioma: no aplica idioma (modelo de imagen); la resolución de entrada y el rango de profundidad relativa están limitados por la arquitectura ViT-S y por la configuración incluida en el GGUF.
-- Restricciones de licencia: Apache 2.0, permisiva para uso comercial, con obligación de atribución y de incluir el aviso de licencia. Se debe conservar la atribución al paper de Depth Anything V2 y al autor de la conversión.
-- Caveats para producción: solo se publica una variante F16 (no hay Q4/Q8 ni otras cuantizaciones en este repo); el modelo está acoplado a `imaging.cpp` y `ggen`, por lo que no es directamente usable con llama.cpp u otros runtimes GGUF genéricos; el repo tiene 0 descargas y 0 likes, lo que indica un proyecto reciente y sin validación comunitaria extensa; el SHA-256 del archivo está documentado y conviene verificarlo antes de desplegar.
+- Las salidas de profundidad de V2 son inversas y relativas; las de DA3 son Z relativa con escala desconocida compartida entre profundidad y puntos: no producen distancias métricas absolutas sin calibración.
+- Las conversiones de Depth Anything 3 omiten el codificador de cámara, la cabeza de rayos y las proyecciones de traslación y rotación de cámara, por lo que la pose de cámara y las salidas asociadas no están disponibles.
+- Solo se ofrecen pesos F16; no hay versiones Q4/Q8 u otras cuantizaciones, lo que limita la reducción de memoria adicional.
+- La estimación es monocular sobre imagen individual: puede degradarse en superficies reflectantes, superficies sin textura, oclusiones fuertes y condiciones de iluminación adversas (caveat general de los modelos de profundidad monocular; no documentado empíricamente en el repo).
+- Sin datos de sesgos publicados en la información disponible; como modelo de visión, puede heredar sesgos del dataset de entrenamiento original (no detallado).
+- La licencia Apache 2.0 permite uso comercial, pero se recomienda verificar las condiciones de los checkpoints originales de Depth Anything y de imaging.cpp de forma independiente.
+- El repositorio no tiene likes ni documentación de rendimiento; el soporte de DA3 requiere una build de imaging.cpp con soporte DA3 específico, según la model card.
+- La model card omite el número de parámetros de las variantes Small y no documenta requisitos de memoria para resoluciones altas.
 
 ## Enlaces
 
-- Hugging Face: https://huggingface.co/shiwano/depth-anything-gguf
-- Modelo base (upstream): https://huggingface.co/depth-anything/Depth-Anything-V2-Small
-- Repositorio Depth Anything V2: https://github.com/DepthAnything/Depth-Anything-V2
-- Paper Depth Anything V2 (arXiv:2406.09414): https://arxiv.org/abs/2406.09414
-- `imaging.cpp`: https://github.com/shiwano/imaging.cpp
-- `ggen`: https://github.com/shiwano/ggen
+- Repositorio Hugging Face: https://huggingface.co/shiwano/depth-anything-gguf
+- Runtime imaging.cpp: https://github.com/shiwano/imaging.cpp
+- Checkpoint base Depth Anything V2 Small: https://huggingface.co/depth-anything/Depth-Anything-V2-Small/tree/03876f8651c73a60fe4c2c48294e09fcb6838fcf
+- Checkpoint base DA3 Small: https://huggingface.co/depth-anything/DA3-SMALL/tree/e08cab65ca0ec38e7826075418411ab90cab4da3
+- Checkpoint base DA3 Base: https://huggingface.co/depth-anything/DA3-BASE/tree/f4a6c9b3c95e41c82048423d3493a81ec3fa810e
+- Construcción de imaging.cpp usada para la conversión V2: https://github.com/shiwano/imaging.cpp/tree/04394cdda748569b0c7faf068f4b644b5ac2e570
+- Paper Depth Anything V2: https://arxiv.org/abs/2406.09414
+- Paper Depth Anything 3: https://arxiv.org/abs/2511.10647

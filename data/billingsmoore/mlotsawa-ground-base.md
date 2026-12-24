@@ -1,93 +1,88 @@
 # billingsmoore/mlotsawa-ground-base
 
 ## Resumen
+MLotsawa Ground Base es un modelo de traduccion automatica tibetano-ingles derivado de google-t5/t5-base (223 millones de parametros) y afinado por el desarrollador billingsmoore en el marco del proyecto MLotsawa, en colaboracion con la Tibetan and Himalayan Library de la Universidad de Virginia. Traduce textos budistas tibetanos, recibidos en escritura uchen, a ingles, y forma parte de un estudio academico sobre traduccion automatica tibetana de bajo coste publicado en Research Square (Moore & Lauren, 2025).
 
-mlotsawa-ground-base es un modelo de traduccion automatica neuronal para tibetano clasico a ingles, desarrollado por billingsmoore en colaboracion con la Tibetan and Himalayan Library de la Universidad de Virginia, como parte del proyecto MLotsawa. Se trata de un fine-tuning de google-t5/t5-base, con 222,8 millones de parametros, especializado en textos budistas tibetanos en escritura Uchen.
+El modelo es deliberadamente un modelo de investigacion: el autor indica explicito que no esta pensado como traductor listo para produccion, sino como base para reproducir el estudio y como punto de partida para afinados posteriores sobre corpus mayores o especificos de una tradicion (por ejemplo, Dzogchen). Su interes actual radica en el uso de un tokenizador propio (getok-v0), disenado para tibetano, y en que documenta el efecto del preentrenamiento continuado y el tamano del modelo en un idioma de bajos recursos con escasez de datos paralelos.
 
-El modelo resuelve la necesidad de traduccion accesible y ligera de corpus dharma tibetanos, un dominio con escasez de traductores cualificados y de herramientas automatizadas. Es un modelo "ground" o base: su rendimiento es razonable, pero el autor lo disena explicitamente como punto de partida para fine-tuning posterior sobre corpus mayores o tradiciones especificas (por ejemplo, Dzogchen). Su tamano compacto le permite ejecutarse en CPU local, lo que lo hace util para editores de traduccion de escritorio y flujos de trabajo sin GPU.
-
-Utiliza un tokenizador propio llamado getok (billingsmoore/getok-v0) y espera entradas en escritura Uchen. La licencia MIT permite uso comercial sin restricciones significativas.
+El modelo se publica bajo licencia MIT, en formato safetensors y compatible con la libreria transformers mediante pipeline de traduccion.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer encoder-decoder (T5 base) |
-| Parametros totales | 222.805.248 (~223 M) |
-| Parametros activos | No aplica (no es MoE) |
-| Longitud de contexto | No disponible en la informacion proporcionada (el ejemplo de fine-tuning usa max_length=256) |
-| Tipos de cuantizacion | No disponible (pesos safetensors; compatible con cuantizacion via transformers/PyTorch) |
-| Idiomas soportados | Tibetano (bo) y ingles (en) |
+| Arquitectura | Transformer encoder-decoder (T5, google-t5/t5-base) |
+| Parametros totales | 222.805.248 (223 millones) |
+| Parametros activos | no disponible (no es MoE) |
+| Longitud de contexto | no disponible (la receta de afinado usa max_length=256) |
+| Tipos de cuantizacion | no disponible (pesos safetensors en punto flotante; cuantizacion posterior no documentada) |
+| Idiomas soportados | tibetano (bo) y ingles (en) |
 | Licencia | MIT |
-| Formato de pesos | safetensors (transformers) |
+| Formato de pesos | safetensors (tamano del repo: 0,9 GB) |
 
 ## Arquitectura y entrenamiento
+La arquitectura es la de T5-base, un transformer encoder-decoder de 223 millones de parametros (12 capas de encoder y 12 de decoder, con atencion completa; T5 relief no disponible en los datos proporcionados). El modelo parte de los pesos de google-t5/t5-base y ha sido afinado para traduccion tibetano-ingles con un tokenizador especifico del proyecto, getok-v0, que sustituye al tokenizador SentencePiece original de T5. El modelo espera como entrada texto tibetano en escritura uchen, y en las recetas de afinado se antepone a la entrada la cadena "Translate Tibetan to English: ".
 
-El modelo es un fine-tuning de google-t5/t5-base, un transformer encoder-decoder de tipo text-to-text con 223 millones de parametros. T5 emplea un objetivo de denoising span-corruption durante el preentrenamiento y aqui se adapta a la tarea de traduccion mediante fine-tuning supervisado con pares tibetano-ingles.
-
-El autor describe el modelo como un "ground model": entrenado sobre un corpus inicial de textos budistas tibetanos, con la intencion de servir de base para fine-tuning adicional. No se detallan en la informacion disponible el numero exacto de tokens de entrenamiento, la composicion del dataset ni si se aplicaron tecnicas de RLHF o DPO (T5 base tipicamente no usa RLHF). La investigacion asociada, Moore & Lauren (2025), "Optimizing T5 for Lightweight Tibetan-English Translation", documenta el procedimiento de optimizacion del modelo. El tokenizador getok-v0 es una pieza tecnica destacable, disenado especificamente para tibetano.
+El autor indica que este modelo "ground base" se entreno para estudiar tres factores: tokenizacion, preentrenamiento continuado y tamano del modelo. El detalle completo del corpus, numero de tokens y composicion del conjunto de datos se encuentra en el articulo Moore & Lauren (2025), pero no esta recogido en la informacion disponible en esta ficha, por lo que no se reportan cifras concretas de tokens ni de si se aplicaron tecnicas de alineamiento como RLHF o DPO. Las metricas declaradas en la model card (BLEU, TER, chrF) se utilizan en el estudio para la evaluacion, sin que consten valores numericos en la informacion proporcionada.
 
 ## Capacidades
-
-- Traduccion de tibetano clasico (escritura Uchen) a ingles.
-- Generacion de texto en ingles como salida de la traduccion.
-- Procesamiento por lotes de frases o lineas mediante pipeline de transformers.
-- Ejecucion en CPU y GPU (el ejemplo oficial usa device='cpu').
-- Integracion con la interfaz grafica SimpleTranslationUI para traducir documentos .txt, .docx y .pdf.
-- Fine-tuning posterior sobre datasets propios (receta de entrenamiento incluida en la model card).
-- No dispone de tool calling, capacidades de agente, vision, audio ni modo de razonamiento extendido.
+- Traduccion de texto tibetano (escritura uchen) a ingles.
+- Generacion de borradores de traduccion de textos budistas y literarios tibetanos; el autor lo describe como borrador aproximado, no como traduccion final.
+- Funcionamiento como backend de traduccion local en CPU dentro de la aplicacion SimpleTranslationUI para archivos .txt, .docx y .pdf.
+- Base para afinado posterior (por ejemplo, sobre corpus Dzogchen o de mayor volumen).
+- Compatible con transformers (AutoModelForSeq2SeqLM, pipeline), TGI y endpoints compatibles segun los metadatos del Hub.
+- No consta soporte de tool calling, function calling, agentes, razonamiento multidia, modo pensamiento ("thinking mode"), vision ni audio.
 
 ## Casos de uso
-
-- Traduccion de textos liturgicos y sadhanas budistas: el modelo traduce lineas de plegarias y versos en Uchen a ingles, como demuestra el ejemplo de la model card con tres lineas de alabanza y oracion.
-- Edicion y revision de traducciones en escritorio: mediante SimpleTranslationUI, un traductor puede cargar documentos .docx o .pdf y obtener borradores de traduccion en local sin GPU, acelerando el flujo de trabajo editorial.
-- Fine-tuning por tradicion especifica: investigadores pueden reentrenar el modelo sobre corpus de Dzogchen o de una escuela concreta para mejorar la calidad en ese subdominio, usando la receta proporcionada.
-- Procesamiento de corpus para investigacion academica: digitalizacion y traduccion preliminar de colecciones tibetanas para analisis textual, busqueda y alineamiento.
-- Base para modelos mayores: al ser un ground model ligero, sirve como punto de partida en pipelines de investigacion que luego escalan a modelos mayores o a corpus mas amplios.
-- Herramientas de aprendizaje de tibetano: estudiantes pueden usar el modelo para obtener traducciones de referencia rapidas de pasajes y comparar con traducciones humanas.
-- Integracion en aplicaciones web o de linea de comandos: el pipeline de transformers permite incrustar la traduccion en herramientas propias con endpoints compatibles con text-generation-inference.
+- Investigacion academica en traduccion automatica de bajo recurso: el modelo permite reproducir los experimentos del articulo sobre tokenizacion y preentrenamiento continuado en tibetano-ingles.
+- Linea base de comparacion: puede evaluarse frente al benchmark Tibetan-English Translation de Khyentse Vision Project y su leaderboard para medir el estado del arte en traduccion tibetano-ingles.
+- Generacion de borradores para traductores humanos: traduce fragmentos de textos budistas en lotes y sirve como primera version que un traductor experto revisa y corrige.
+- Aplicacion local en CPU sin conexion: SimpleTranslationUI lo integra como backend gratuito local para traducir documentos .txt, .docx y .pdf sin enviar datos a servicios en la nube.
+- Afinado sobre subsectores especificos: partiendo de los pesos base, se puede reentrenar con corpus de una tradicion concreta (por ejemplo, Dzogchen) para mejorar el vocabulario tecnico en ese dominio.
+- Analisis de sensibilidad a la tokenizacion: comparar el tokenizador getok frente al tokenizador original de T5 ofrece una fuente experimental para estudiar el impacto de la segmentacion en lenguas con alfabeto no latino.
+- Prototipado de herramientas de lectura bilingue: dado su tamano reducido (0,9 GB en disco), es viable integrarlo en utilidades de escritorio o web ligeras para alinear pasajes tibetanos con su traduccion aproximada.
 
 ## Benchmarks y rendimiento
-
-No se han publicado resultados numericos de benchmarks (BLEU, chrF, TER) en la informacion disponible. La model card declara las metricas bleu, ter y chrf como parte de la evaluacion, pero no incluye sus valores. El autor remite al benchmark y leaderboard del Khyentse Vision Project (kvp-tibetan-translation-benchmark-v0.4) para evaluacion comparativa, sin cifras en esta ficha.
+No se han publicado resultados de benchmarks en la informacion disponible. La model card declara el uso de las metricas BLEU, TER y chrF, pero no incluye valores numericos en la informacion proporcionada.
 
 ## Requisitos de hardware
-
-- VRAM estimada para inferencia: aproximadamente 0,9 GB en precision completa (fp32) para los 223 M de parametros; alrededor de 0,45 GB en fp16/bf16. El repo ocupa 0,9 GB.
-- GPU recomendadas: cualquier GPU consumer moderna es suficiente; el modelo cabe holgadamente en RTX 3060, RTX 4090, A100 o H100, aunque no las necesita.
-- Cabe en GPU consumer: si, en practicamente cualquier GPU con al menos 1-2 GB de VRAM libre; tambien funciona en CPU.
-- Opciones de despliegue: transformers (pipeline oficial), text-generation-inference (tag endpoints_compatible), y despliegue local via SimpleTranslationUI. No se menciona soporte GGUF/llama.cpp ni Ollama en la informacion disponible.
-- Latencia y throughput estimados: no disponibles. El autor indica que el modelo esta pensado para ejecucion en CPU local, lo que sugiere latencias de segundos por lote de frases, pero no se aportan cifras.
+- VRAM estimada: al tratarse de un modelo de 223 millones de parametros en punto flotante (0,9 GB en disco), la inferencia completa tipicamente cabe en few GB de VRAM; no se dispone de cifras exactas de VRAM publicadas en la informacion disponible.
+- GPU recomendadas: cualquier GPU con al menos unos pocos GB de memoria libre; dado el tamano, incluso GPUs consumer modestas son suficientes. El autor muestra un ejemplo de pipeline con device='cpu', por lo que la inferencia en CPU es viable.
+- Cabe en GPU consumer: si; la model card lo ejecuta por defecto en CPU.
+- Opciones de despliegue: transformers (pipeline de traduccion), text-generation-inference (TGI segun metadatos del Hub) y endpoints compatibles; SimpleTranslationUI lo usa como backend local en CPU.
+- Latencia y throughput estimados: no disponible.
 
 ## Comparativa con modelos similares
+La informacion proporcionada no incluye datos de rendimiento de modelos similares, por lo que la comparativa se limita a caracteristicas declaradas en el propio ecosistema del proyecto:
 
-| Modelo | Parametros | Contexto | Idiomas | Licencia | Notas |
+| Modelo | Parametros | Contexto | Idiomas | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| mlotsawa-ground-base | ~223 M | No disponible | bo, en | MIT | Fine-tuning de T5-base, tokenizador getok, orientado a textos budistas |
-| google-t5/t5-base | ~223 M | 512 tokens (configuracion estandar de T5) | Multilingue (preentrenamiento) | Apache 2.0 | Modelo base generalista; no especializado en tibetano |
-| Modelos del Khyentse Vision Project | No disponible | No disponible | bo, en | No disponible | Benchmark y leaderboard de traduccion tibetano-ingles; alternativas evaluadas alli |
+| billingsmoore/mlotsawa-ground-base | 223 M | no disponible | bo, en | MIT | Hugging Face |
+| billingsmoore (variantes del mismo estudio) | no disponible | no disponible | bo, en | no disponible | Coleccion Tibetan MT en Hugging Face |
+| getok-v0 (tokenizador del proyecto) | no aplica | no disponible | bo, en | no disponible | Hugging Face |
+| Benchmark y leaderboard Khyentse Vision | no aplica | no aplica | bo, en | no disponible | Dataset y Space en Hugging Face |
 
-No se dispone de datos de rendimiento comparativo en la informacion proporcionada para establecer diferencias cuantitativas con estas alternativas.
+Otros modelos comparables de la misma categoria (traduccion tibetano-ingles de bajo coste, como los publicados por Khyentse Vision Project) se mencionan en la model card como referencia, pero no se dispone de sus especificaciones ni rendimiento en la informacion proporcionada.
 
 ## Limitaciones y advertencias
-
-- Rendimiento limitado por diseno: el autor lo califica como "ground model", pensado como base para fine-tuning, no como solucion final de maxima calidad.
-- Restriccion de escritura: espera entrada en escritura Uchen; otras escrituras tibetanas (por ejemplo, Umê) no estan soportadas segun la informacion disponible.
-- Dominio restringido: entrenado para textos budistas tibetanos; el rendimiento fuera de ese dominio (lenguaje coloquial, textos modernos, otros generos) es incierto.
-- Riesgo de alucinacion: como todo modelo generativo de traduccion, puede producir traducciones plausibles pero incorrectas en pasajes dificiles o terminos tecnicos.
-- Contexto limitado: el ejemplo de fine-tuning usa max_length=256; la longitud de contexto real no esta documentada, lo que puede truncar pasajes largos.
-- Idiomas: solo tibetano e ingles; no soporta otros pares de idiomas.
-- Licencia MIT: permite uso comercial, pero conviene revisar las condiciones de los datos de entrenamiento originales, no detalladas en la informacion disponible.
-- Sin datos de benchmarks publicados: no es posible verificar cuantitativamente la calidad frente a alternativas sin acudir al leaderboard externo del Khyentse Vision Project.
+- Modelo de investigacion: el propio autor advierte de que no es un traductor listo para produccion y que sus salidas contienen errores; no debe usarse sin revision de un traductor humano experimentado.
+- Riesgo de alucinacion y errores de traduccion: al ser un modelo de bajo recurso, la calidad de las traducciones es limitada por la escasez de datos paralelos; consiste en un borrador.
+- Dominio restringido: esta afinado sobre textos budistas tibetanos; el rendimiento fuera de ese registro o de textos modernos no esta documentado.
+- Escritura de entrada: espera entrada en escritura uchen; no se documenta soporte para variantes ortograficas o transliteraciones.
+- Idioma: solo tibetano (bo) e ingles (en); no hay capacidades multilingues adicionales.
+- Contexto limitado: la receta de afinado utiliza max_length=256; la longitud maxima de contexto del modelo no esta documentada en la informacion disponible.
+- Licencia MIT: permite uso comercial y modificacion con atribucion, sin restricciones especificas de proposito, pero la propia naturaleza experimental limita su idoneidad en produccion.
+- Sin datos de sesgo ni evaluacion etica publicados en la informacion disponible.
 
 ## Enlaces
-
-- Hugging Face: https://huggingface.co/billingsmoore/mlotsawa-ground-base
-- Tokenizador getok: https://huggingface.co/billingsmoore/getok-v0
-- Repositorio MLotsawa: https://github.com/billingsmoore/MLotsawa
-- Codigo del paper: https://github.com/billingsmoore/optimizing-t5-tibetan-english-mt
-- Paper (Moore & Lauren, 2025): https://doi.org/10.21203/rs.3.rs-7409829/v1
-- SimpleTranslationUI: https://github.com/billingsmoore/SimpleTranslationUI
-- Benchmark Khyentse Vision: https://huggingface.co/datasets/khyentsevision/kvp-tibetan-translation-benchmark-v0.4
+- Modelo en Hugging Face: https://huggingface.co/billingsmoore/mlotsawa-ground-base
+- Tokenizador getok-v0: https://huggingface.co/billingsmoore/getok-v0
+- Repositorio MLotsawa en GitHub: https://github.com/billingsmoore/MLotsawa
+- Codigo del articulo: https://github.com/billingsmoore/optimizing-t5-tibetan-english-mt
+- Articulo (Research Square): https://doi.org/10.21203/rs.3.rs-7409829/v1
+- PDF del articulo: https://www.researchsquare.com/article/rs-7409829/latest.pdf
+- Aplicacion SimpleTranslationUI: https://github.com/billingsmoore/SimpleTranslationUI
+- Coleccion Tibetan MT: https://huggingface.co/collections/billingsmoore/tibetan-mt-6b2aa8df9041ed318e460e86
+- Benchmark Khyentse Vision Project: https://huggingface.co/datasets/khyentsevision/kvp-tibetan-translation-benchmark-v0.4
 - Leaderboard tibetano: https://huggingface.co/spaces/khyentsevision/tibetan-ai-leaderboard
 - Alineador tibetano-ingles: https://huggingface.co/spaces/khyentsevision/tibetan-english-aligner

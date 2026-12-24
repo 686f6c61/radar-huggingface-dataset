@@ -5,7 +5,7 @@
   "author": "ExclusiveMoviesOfficial",
   "url": "https://huggingface.co/ExclusiveMoviesOfficial/Kimi-K2-Instruct",
   "created_at": "2026-12-10T02:05:36.000Z",
-  "updated_at": "2026-12-15T02:56:30.000Z",
+  "updated_at": "2026-12-23T09:09:38.000Z",
   "license": "kimi-k2-modified-mit-license",
   "license_family": "oss",
   "pipeline_tag": "text-generation",
@@ -25,7 +25,7 @@
     "region:us"
   ],
   "likes": 0,
-  "downloads_30d": 664,
+  "downloads_30d": 692,
   "trending_score": 0,
   "parameters": 1026408235864,
   "parameters_human": "1026.41B",

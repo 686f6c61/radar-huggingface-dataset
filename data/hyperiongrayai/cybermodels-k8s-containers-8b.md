@@ -2,89 +2,93 @@
 
 ## Resumen
 
-HyperionGrayAI/cybermodels-k8s-containers-8b (v0.3) es un adaptador LoRA de especialidad en seguridad defensiva y endurecimiento de Kubernetes y runtimes de contenedores, construido sobre el modelo base Qwen/Qwen3-8B. Lo desarrolla Hyperion Gray (HyperionGrayAI) y se publica bajo licencia Apache 2.0, con artefactos en formato PEFT (safetensors) y un LoRA nativo en GGUF v3 para llama.cpp.
+HyperionGrayAI/cybermodels-k8s-containers-8b (v0.4) es un adaptador LoRA especializado en seguridad defensiva y conocimientos tecnicos de Kubernetes y runtimes de contenedores, desarrollado por Hyperion Gray sobre el modelo base Qwen/Qwen3-8B. El adaptador cubre Pod Security Standards, privilegio minimo en RBAC, sandboxing de Linux, NetworkPolicies y verificacion de la cadena de suministro de imagenes.
 
-El adaptador se entrena con una metodología denominada "GPUless native averaged MeZO + pTPU VNNI", con adaptación sparse de rango 4 en la capa `lm_head` y sin fuga de pasajes entre los splits de entrenamiento y de evaluación. El alcance temático es estrictamente defensivo: Pod Security Standards, RBAC de mínimo privilegio, sandboxing en Linux, NetworkPolicies y verificación de la cadena de suministro de imágenes.
+El modelo se entrena con una tecnica denominada GPUless native averaged MeZO + pTPU VNNI, que segun el autor permite entrenamiento sin GPU mediante optimizacion sin gradientes (MeZO) y aceleracion con instrucciones VNNI, con una adaptacion sparsa de rango 8 sobre lm_head y sin fuga de pasajes entre los conjuntos de entrenamiento y validacion.
 
-Su relevancia radica en que demuestra un flujo de ajuste fino de bajo coste (sin GPU, mediante optimización zeroth-order MeZO sobre un modelo de 8B) orientado a un dominio técnico acotado, e incluye un índice de referencia offline SQLite FTS5 y resultados de evaluación held-out reproducibles, lo que facilita auditar la ganancia real del adaptador frente al modelo base.
+Su relevancia radica en ser un adaptador pequeno (repo de 0,0 GB) que mejora ligeramente el rendimiento del base en evaluacion held-out de dominio (47,03% frente a 43,64% Top-1 sin recuperacion; 68,75% frente a 68,16% con recuperacion FTS5), pensado para escenarios de respuesta tecnica en defensa de infraestructura de contenedores.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer (Qwen3-8B) con adaptador LoRA PEFT (rango 4 sparse en `lm_head`) |
-| Parametros totales | 8B en el modelo base (parametros del adaptador: no disponible) |
-| Parametros activos | No aplica (no es MoE) |
+| Arquitectura | LoRA (PEFT) sobre Qwen/Qwen3-8B; adaptador sparsa de rango 8 en lm_head |
+| Parametros totales | No disponible (el ID indica 8B pero la cuenta de parametros no esta verificada) |
+| Parametros activos | No aplica (no es un MoE) |
 | Longitud de contexto | No disponible |
-| Tipos de cuantizacion | No disponible (artefactos en safetensors y GGUF v3 LoRA) |
+| Tipos de cuantizacion | GGUF v3 para el adaptador LoRA (adapter.gguf); no se especifican cuantizaciones del base |
 | Idiomas soportados | Ingles (en) |
 | Licencia | Apache 2.0 |
-| Formato de pesos | PEFT safetensors (`adapter_model.safetensors`), `adapter_config.json`, GGUF v3 LoRA (`adapter.gguf`) |
+| Formato de pesos | safetensors (adapter_model.safetensors), JSON (adapter_config.json), GGUF (adapter.gguf), SQLite (references.sqlite) |
 
 ## Arquitectura y entrenamiento
 
-El modelo es un adaptador LoRA (PEFT) sobre Qwen/Qwen3-8B, un transformer decoder-only de 8.000 millones de parametros. El adaptador aplica una adaptacion sparse de rango 4 sobre la capa de salida `lm_head`, lo que reduce el numero de parametros entrenables y el coste de entrenamiento frente a un LoRA convencional de rango alto.
+El artefacto es un adaptador LoRA sobre el transformer Qwen/Qwen3-8B, con adaptacion sparsa de rango 8 sobre lm_head. El entrenamiento se realizo con una tecnica denominada GPUless native averaged MeZO (optimizacion zeroth-order sin gradientes) combinada con pTPU VNNI, lo que segun el autor permite ajustar el modelo sin GPU. No se ha detallado el numero de tokens de entrenamiento ni la composicion completa del dataset, aunque la tematica se restringe estrictamente a seguridad defensiva y sistemas en el ambito de Kubernetes y contenedores.
 
-El entrenamiento se realizo con la tecnica "GPUless native averaged MeZO + pTPU VNNI": optimizacion zeroth-order (MeZO) con promediado nativo, ejecutada sin GPU y apoyada en instrucciones VNNI de las unidades pTPU. Se controla explicitamente la fuga de pasajes entre los conjuntos de entrenamiento y de evaluacion (zero passage leakage), de modo que las metricas held-out reflejan generalizacion y no memorizacion del corpus de referencia. No se especifican en la informacion disponible el numero de tokens de entrenamiento, la composicion del dataset ni si se aplico RLHF o DPO.
+Los artefactos incluyen un indice de referencia SQLite FTS5 fijado para recuperacion offline (references.sqlite), que se usa en la condicion test-rag de la evaluacion. El autor declara cero fuga de pasajes entre los splits de entrenamiento y held-out, y proporciona scores exactos de evaluacion con condiciones sin recuperacion y con recuperacion FTS5.
 
 ## Capacidades
 
-- Generacion de texto tecnico en ingles sobre seguridad defensiva y sistemas.
-- Conocimiento especializado en Kubernetes y runtimes de contenedores: Pod Security Standards, RBAC de minimo privilegio, sandboxing en Linux, NetworkPolicies y verificacion de cadena de suministro de imagenes.
-- Integracion con recuperacion aumentada (RAG) mediante el indice offline SQLite FTS5 incluido (`references.sqlite`), que mejora la precision top-1 del 43,64% al 67,77% en el modelo base y del 46,61% al 68,36% con el adaptador.
-- Razonamiento tecnico sobre configuraciones y politicas de seguridad.
-- Capacidad de ejecucion en entornos sin GPU durante el ajuste (flujo GPUless) y despliegue en llama.cpp mediante LoRA GGUF.
-- No se documentan capacidades de tool calling, agentes, vision, audio ni modo thinking especifico del adaptador.
+- Generacion de texto en ingles sobre temas de seguridad defensiva y sistemas Kubernetes.
+- Conocimiento especifico de Pod Security Standards, RBAC con privilegio minimo, Linux sandboxing, NetworkPolicies y verificacion de la cadena de suministro de imagenes.
+- Respuesta aumentada por recuperacion (RAG) usando el indice SQLite FTS5 incluido.
+- Adaptador ligero y portatil: se aplica sobre el base Qwen/Qwen3-8B mediante PEFT o mediante el adaptador GGUF v3 en llama.cpp.
+- Entrenamiento orientado a reduccion de fuga de datos entre splits.
 
 ## Casos de uso
 
-- Auditoria de manifiestos de Kubernetes: el adaptador responde preguntas sobre Pod Security Standards y RBAC de minimo privilegio, y puede combinarse con el indice FTS5 para citar politicas concretas en revisiones de configuracion.
-- Generacion de NetworkPolicies: dado un descripcion de servicio y su flujo de trafico, el modelo propone politicas de red restrictivas por defecto, apoyandose en el conocimiento de dominio del adaptador.
-- Endurecimiento de contenedores en pipelines de CI/CD: revision de Dockerfiles y configuraciones de runtime para detectar privilegios excesivos, capacidades innecesarias o montajes sensibles.
-- Verificacion de cadena de suministro de imagenes: asistencia en la definicion de controles de firma, procedencia y escaneo de imagenes antes del despliegue.
-- Formacion y soporte a equipos de plataforma: respuestas tecnicas sobre sandboxing en Linux y aislamiento de contenedores, con recuperacion documental para reducir alucinaciones.
-- Base para asistentes internos de seguridad defensiva: despliegue en llama.cpp con el LoRA GGUF sobre Qwen3-8B para consultas offline en entornos sin conectividad, usando el indice SQLite local como fuente.
+- Revision de manifiestos Kubernetes: el adaptador puede responder preguntas sobre configuracion segura de Pod Security Standards aplicada a despliegues concretos.
+- Asistencia en diseno de politicas RBAC: ayuda a proponer permisos de privilegio minimo para cuentas de servicio y roles.
+- Evaluacion de aislamiento de contenedores: asesora sobre opciones de Linux sandboxing (seccomp, AppArmor, etc.) en entornos productivos.
+- Auditoria de NetworkPolicies: genera y explica reglas de segmentacion de red entre namespaces y pods.
+- Verificacion de cadena de suministro: orienta sobre firmas y validacion de imagenes antes del despliegue.
+- Centro de operaciones de seguridad (SOC) con recuperacion: usando el indice FTS5, responde consultas operativas con pasajes verificados del corpus incluido.
+- Formacion y documentacion interna: responde preguntas tecnicas de hardening con citas de un corpus controlado.
 
 ## Benchmarks y rendimiento
 
-Evaluacion held-out sin fuga de pasajes entre entrenamiento y test:
+Evaluacion held-out realizada por el autor (sin fuga de pasajes entre train y test):
 
 | Condicion | Tokens | Base Top-1 | LoRA Top-1 | Base NLL | LoRA NLL |
 |---|---:|---:|---:|---:|---:|
-| Solo pregunta (`test-closed`) | 236 | 43,64% | 46,61% | 6,214 | 6,132 |
-| Con recuperacion FTS5 (`test-rag`) | 512 | 67,77% | 68,36% | 3,604 | 3,531 |
+| Solo pregunta (test-closed) | 236 | 43,64% | 47,03% | 6,201 | 6,096 |
+| Con recuperacion FTS5 (test-rag) | 512 | 68,16% | 68,75% | 3,606 | 3,552 |
 
-La ganancia del adaptador es modesta pero consistente en ambas condiciones (entre +0,59 y +2,97 puntos de top-1, y reduccion de NLL en ambos casos). No se han publicado resultados de benchmarks estandar (MMLU, HumanEval, GSM8K) en la informacion disponible.
+Nota: estas cifras reflejan una evaluacion pequena (236 y 512 tokens) y especifica del dominio del adaptador; no son comparables con benchmarks generales tipo MMLU o HumanEval.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible de forma explicita; al estar sobre Qwen3-8B, el modelo base en precision completa requiere del orden de 16 GB, y en cuantizacion de 4 bits del orden de 5-6 GB (estimacion orientativa, no confirmada por el autor).
-- GPU recomendadas: no especificadas por el autor; el flujo de entrenamiento es GPUless (MeZO + pTPU VNNI), por lo que no requiere GPU para el ajuste.
-- Cabe en GPU consumer: previsiblemente si en cuantizacion de 4-8 bits (RTX 4090, RTX 3090), aunque no hay datos confirmados.
-- Opciones de despliegue: llama.cpp con el LoRA GGUF v3 incluido (`adapter.gguf`); PEFT sobre transformers para cargar el adaptador safetensors; el indice `references.sqlite` para RAG offline con FTS5.
-- Latencia y throughput: no disponibles.
+- Al ser un adaptador LoRA sobre un base de 8B, los requisitos de VRAM derivan principalmente de Qwen/Qwen3-8B.
+- En inferencia con el base en BF16 se necesitan del orden de 16-18 GB de VRAM; en cuantizacion de 4 bits, aproximadamente 5-6 GB (estimaciones generales para un modelo de 8B, no verificadas en esta ficha).
+- El propio autor indica que el entrenamiento se hizo "GPUless" (sin GPU) con MeZO + pTPU VNNI, aunque no se detallan el hardware ni los tiempos.
+- Opciones de despliegue: PEFT en frameworks compatibles, llama.cpp con el adaptador GGUF v3 y, en general, cualquier runtime capaz de cargar el base Qwen3-8B.
+- Latencia y throughput no disponibles.
+- No se especifican GPU recomendadas concretas ni si cabe en GPU de consumo; probablemente sea viable en consumer GPU en 4 bits, pero no hay datos oficiales.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Enfoque | Licencia | Disponibilidad |
-|---|---|---|---|---|---|
-| HyperionGrayAI/cybermodels-k8s-containers-8b | 8B (base) + LoRA | No disponible | Seguridad defensiva Kubernetes/contenedores | Apache 2.0 | Hugging Face (0 descargas, 0 likes) |
-| Qwen/Qwen3-8B (base) | 8B | No disponible en la informacion | Modelo generalista | Apache 2.0 | Hugging Face |
-| Otros modelos de seguridad ofensiva/defensiva | No disponible | No disponible | Seguridad | Variable | No disponible |
+| Modelo | Base | Enfoque | Licencia | Disponibilidad |
+|---|---|---|---|---|
+| cybermodels-k8s-containers-8b | Qwen/Qwen3-8B (LoRA) | Seguridad defensiva Kubernetes/contenedores | Apache 2.0 | Hugging Face (adaptador + GGUF) |
+| Qwen/Qwen3-8B | - | Modelo generalista | No disponible en esta ficha | Hugging Face |
+| Otros adaptadores de dominio sobre Qwen3-8B | Qwen/Qwen3-8B | Seguridad/tecnico | no disponible | no disponible |
 
-No se dispone de datos suficientes en la informacion proporcionada para comparar rendimiento con alternativas de la misma categoria.
+No se dispone de datos de modelos comparables en la informacion proporcionada para realizar una comparativa de rendimiento cuantitativa.
 
 ## Limitaciones y advertencias
 
-- Sesgos conocidos: no documentados por el autor; al estar entrenado exclusivamente en ingles y en un dominio acotado, el rendimiento fuera de ese dominio puede degradarse respecto al modelo base.
-- Riesgo de alucinacion: presente como en cualquier modelo de lenguaje; el autor mitiga parcialmente con recuperacion FTS5, que eleva la precision top-1 a ~68%, lo que implica que aproximadamente un tercio de las respuestas top-1 no son correctas.
-- Limitaciones de contexto e idioma: solo ingles; longitud de contexto no disponible.
-- Restricciones de licencia: Apache 2.0 permite uso comercial, pero debe respetarse tambien la licencia del modelo base Qwen/Qwen3-8B.
-- Caveats para produccion: el repositorio tiene 0 descargas y 0 likes y fue creado y actualizado en la misma fecha, por lo que no hay validacion externa de la comunidad; las metricas son sobre un conjunto held-out pequeno (236 y 512 tokens), con lo que la significacion estadistica es limitada; el recuento de parametros no esta verificado y no debe inferirse el tamano de pesos ni la VRAM a partir de el; el alcance estrictamente defensivo no garantiza calidad en consultas generales.
+- El alcance es estrictamente defensivo y de dominio Kubernetes/contenedores; no es un modelo generalista ni de seguridad ofensiva.
+- Solo soporta ingles; no hay evidencia de capacidad multilingue.
+- La evaluacion held-out es muy pequena (236 y 512 tokens) y propia del autor; los numeros no son extrapolables a rendimiento general.
+- El adaptador se basa en Qwen/Qwen3-8B, cuyo comportamiento no verificado en esta ficha puede afectar la calidad final; requisitos de VRAM reales dependen del base.
+- Licencia Apache 2.0 en el adaptador; verificad las condiciones del modelo base antes de uso comercial.
+- Riesgo de alucinacion inherente a modelos generativos: aunque incluye un indice FTS5 para RAG, las salidas sin recuperacion pueden contener errores tecnicos.
+- No se proporcionan garantias de seguridad operativa: las recomendaciones del modelo deben validarse antes de aplicarse en produccion.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/HyperionGrayAI/cybermodels-k8s-containers-8b
 - Modelo base: https://huggingface.co/Qwen/Qwen3-8B
-- Dataset del equipo: https://huggingface.co/datasets/HyperionGrayAI/cybermodels-team
-- Dataset de la version: https://huggingface.co/datasets/HyperionGrayAI/cybermodels-v0.3
+- Dataset de equipo: https://huggingface.co/datasets/HyperionGrayAI/cybermodels-team
+- Dataset v0.4: https://huggingface.co/datasets/HyperionGrayAI/cybermodels-v0.4
+- Otros enlaces (papers, blogs, demo): no disponibles en la informacion proporcionada.

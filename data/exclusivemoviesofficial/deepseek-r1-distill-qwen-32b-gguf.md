@@ -2,93 +2,87 @@
 
 ## Resumen
 
-DeepSeek-R1-Distill-Qwen-32B-GGUF es una cuantización en formato GGUF (Q4_K_M, 4 bits por peso) de una copia re-alojada del modelo DeepSeek-R1-Distill-Qwen-32B, publicada por el usuario ExclusiveMoviesOfficial. No se trata de un modelo nuevo: los pesos son los mismos, re-codificados para reducir el espacio en disco de unos 65,5 GB (8 shards safetensors en BF16) a 19,85 GB, de modo que puedan ejecutarse en máquinas con menos memoria mediante llama.cpp.
+DeepSeek-R1-Distill-Qwen-32B-GGUF es una cuantizacion en formato GGUF (Q4_K_M, 4 bits por peso) del modelo DeepSeek-R1-Distill-Qwen-32B, publicado por el usuario ExclusiveMoviesOfficial en Hugging Face. No es un modelo nuevo: se trata de los mismos pesos re-codificados para reducir el espacio en disco de unos 65,5 GB (safetensors en BF16) a 19,85 GB, de modo que pueda ejecutarse en equipos con menos memoria mediante llama.cpp.
 
-El modelo subyacente, DeepSeek-R1-Distill-Qwen-32B, es un destilado de razonamiento de DeepSeek sobre la base Qwen2.5-32B, con 32.763.876.352 parámetros y licencia MIT. La ficha resulta relevante por dos motivos: por un lado, ofrece una vía práctica de ejecución local de un modelo de razonamiento de 32B en hardware de consumo; por otro, la propia model card documenta un defecto grave de integridad en el fichero de origen que invalida la cuantización como reproducción fiel del modelo canónico.
+El modelo base es un destilado de DeepSeek-R1 sobre arquitectura Qwen (32.763.876.352 parametros, unos 32,8 mil millones), orientado a generacion de texto y razonamiento en ingles. La ficha es relevante sobre todo como caso de estudio de integridad de artefactos: la propia model card documenta que el repositorio fuente del que se convirtio este GGUF contiene un tensor corrupto (`model.layers.61.mlp.up_proj.weight`), por lo que la cuantizacion no es fiel al modelo canonico y no deberia usarse en produccion sin re-derivarla desde una fuente verificada.
 
-La model card advierte explícitamente de que este GGUF no debe usarse como si fuera una cuantización fiel de DeepSeek-R1-Distill-Qwen-32B hasta que se regenere desde una fuente verificada, y de que el fichero nunca ha sido ejecutado por el autor.
+La licencia declarada es MIT (heredada del upstream), el repo ocupa 19,9 GB y acumula 2.326 descargas y 0 likes en el momento de la consulta.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer (derivada de Qwen2.5-32B, destilada de DeepSeek-R1); detalles de capas no disponibles en la informacion proporcionada |
-| Parametros totales | 32.763.876.352 |
-| Parametros activos | no disponible (no es MoE) |
-| Longitud de contexto | no disponible en la informacion proporcionada |
-| Tipos de cuantizacion | Q4_K_M (4 bits por peso); el repo contiene un unico fichero GGUF |
-| Idiomas soportados | en (segun metadatos del Hub y model card) |
-| Licencia | MIT (licencia upstream heredada de deepseek-ai/DeepSeek-R1-Distill-Qwen-32B) |
-| Formato de pesos | GGUF (un fichero de 19.851.335.680 B); origen en 8 shards safetensors BF16 de 65.535.737.075 B |
-| Tamano del repo | 19,9 GB |
-| Fichero GGUF | `deepseek-r1-distill-qwen-32b-q4_k_m.gguf`, sha256 `10cb4a4f91ed7631f248421426e0ec722a28d3b1179095832f0b795950c8db35` |
-| Herramienta de conversion | llama.cpp, commit `307ffd87481d64aea413003ac9e798669f06d4ce` |
-| Pipeline | no disponible |
+| Arquitectura | Transformer (derivada de Qwen, destilado de DeepSeek-R1); detalles internos no disponibles en la informacion proporcionada |
+| Parametros totales | 32.763.876.352 (32,8 B) |
+| Parametros activos | No aplica (no es MoE) |
+| Longitud de contexto | No disponible |
+| Tipos de cuantizacion | Q4_K_M (4 bits por peso); no se listan otras variantes |
+| Idiomas soportados | Ingles (en) |
+| Licencia | MIT |
+| Formato de pesos | GGUF (llama.cpp) |
 
 ## Arquitectura y entrenamiento
 
-La model card no describe la arquitectura interna ni el proceso de entrenamiento del modelo base; se limita a documentar la procedencia de la cuantización. Por los metadatos del Hub y la nomenclatura, el modelo subyacente es DeepSeek-R1-Distill-Qwen-32B, un destilado de razonamiento de DeepSeek-R1 sobre Qwen2.5-32B con 32.763.876.352 parámetros. No hay información disponible sobre número de tokens de entrenamiento, composición del dataset ni uso de RLHF o DPO.
+La ficha describe exclusivamente el proceso de cuantizacion, no el entrenamiento del modelo base. Segun la model card, el GGUF se genero con el conversor de llama.cpp (commit `307ffd87481d64aea413003ac9e798669f06d4ce`) mediante `convert_hf_to_gguf.py` con `--outtype f16` y `CHUNK_TENSORS=1`, y despues se cuantizo con `llama-quantize --max-buffer-size 256 ... Q4_K_M`. El resultado f16 pesa 65.535.969.280 B y el Q4_K_M final 19.851.335.680 B, con sha256 `10cb4a4f91ed7631f248421426e0ec722a28d3b1179095832f0b795950c8db35`.
 
-Lo que sí está documentado es el proceso de conversión y cuantización: conversión a F16 con `convert_hf_to_gguf.py` (con la variable `CHUNK_TENSORS=1` para escribir el tensor de embeddings por bloques de filas, dado que el embedding de 1.557.135.360 B en BF16 no cabía en la máquina de 1.993 MB de RAM) y cuantización con `llama-quantize --max-buffer-size 256` a Q4_K_M, con un tiempo de pared de 1.963 s. El resultado F16 fue de 65.535.969.280 B con sha256 `1cfc07d08e80ebf69cfca35cb974078f360adac5a53d2615f3b02022256d1c23`.
+La conversion se ejecuto en una maquina de 1 vCPU con 1.993 MB de RAM y sin swap, lo que obligo a usar `--max-buffer-size 256` para limitar las filas mantenidas en memoria durante la cuantizacion. La memoria anonima se mantuvo en 227.696 kB durante todo el proceso (771 tensores), lo que indica que el cuantizador trabajo en streaming. No hay informacion sobre datos de entrenamiento, numero de tokens, composicion del dataset ni tecnicas de RLHF/DPO, porque este repositorio solo contiene el artefacto cuantizado.
 
-El punto crítico es la integridad de la fuente: siete de los ocho shards de origen coinciden exactamente con su sha256 registrado, pero `model-00008-of-000008.safetensors` (4.073.821.536 B) no. Su hash es `edd785e4da57fb38ce1005f7490b779e665dff01cc3f0f8a46d5b1e5573b6e35`, mientras que el registrado (y el del fichero canónico upstream) es `1a6b6f41ddd7d1c07d4fdb9a626f66cb9a0fb3138c7d1116fc528255c6bb2b2b`. La comparación byte a byte localiza 28.879.938 bytes distintos dentro de un único tensor, `model.layers.61.mlp.up_proj.weight` (BF16, 27648 x 5120); los otros 29 tensores del shard son idénticos al canónico. El primer byte distinto está en el offset 48.000.000, que no está alineado con filas de 10.240 B, lo que apunta a un artefacto de almacenamiento (escritura parcial o empalme de reanudación), sin causa establecida.
+Defecto de integridad documentado: el shard `model-00008-of-000008.safetensors` del repositorio fuente (4.073.821.536 B) no coincide con el sha256 registrado (`1a6b6f41...` frente a `edd785e4...`). La comparacion byte a byte localizo 28.879.938 bytes distintos, todos dentro del tensor `model.layers.61.mlp.up_proj.weight` (BF16, 27648 x 5120), con la primera diferencia en el offset 48.000.000 (no alineada a fila). Los otros 29 tensores de ese shard y los siete shards restantes son identicos al upstream canonico (`deepseek-ai/DeepSeek-R1-Distill-Qwen-32B`).
 
 ## Capacidades
 
-- Generación de texto en inglés y razonamiento multi-paso propio de la familia DeepSeek-R1 (modo de razonamiento con etiquetas think, según la naturaleza del modelo base; no detallado en la model card).
-- Conversación multi-turno (tag `conversational` en el Hub).
-- Compatibilidad con endpoints (tag `endpoints_compatible`).
-- Ejecución local mediante llama.cpp y herramientas compatibles con GGUF.
-- Capacidades de código y matemáticas: no disponibles en la información proporcionada para esta ficha concreta.
-- Tool calling / function calling: no disponible en la información proporcionada.
-- Capacidades de agente: no disponible en la información proporcionada.
-- Visión y audio: no disponibles (modelo de texto).
+- Generacion de texto conversacional en ingles (pipeline `text-generation`, tag `conversational`).
+- Razonamiento y resolucion de problemas: el modelo base es un destilado de DeepSeek-R1, orientado a tareas de razonamiento; la model card no detalla capacidades especificas.
+- Soporte de etiquetas think: el modelo base R1-Distill emplea etiquetas think para separar el razonamiento de la respuesta final, aunque la model card de este GGUF no lo documenta explicitamente.
+- Tool calling / function calling: no disponible en la informacion proporcionada.
+- Soporte de agentes y razonamiento multi-paso: no disponible.
+- Capacidades multilingues: solo ingles declarado.
+- Vision, audio u otras modalidades: no disponibles.
 
 ## Casos de uso
 
-- Ejecución local de un modelo de razonamiento de 32B en equipos con 16-24 GB de VRAM o RAM: el GGUF Q4_K_M de 19,85 GB permite cargar el modelo con llama.cpp en GPUs de consumo o en servidores con memoria unificada, algo inviable con los 65,5 GB del BF16 original. No obstante, debe verificarse primero la integridad del fichero, dado el defecto documentado.
-- Prototipado de asistentes conversacionales en inglés: el modelo base está orientado a razonamiento y conversación; el GGUF sirve para probar flujos de chat multi-turno en local antes de desplegar en infraestructura mayor.
-- Evaluación comparativa de cuantizaciones: útil como caso de estudio de cuantización Q4_K_M de un modelo de 32B y de su impacto en calidad frente a F16, especialmente por la documentación detallada de memoria y hashes que incluye la model card.
-- Despliegue en entornos sin GPU dedicada: con llama.cpp y CPU, un Q4_K_M de 32B puede ejecutarse en máquinas con 24-32 GB de RAM, aunque la latencia será alta; adecuado para tareas por lotes no interactivas.
-- Integración en pipelines de inferencia con endpoints compatibles: el tag `endpoints_compatible` sugiere compatibilidad con servidores de inferencia tipo OpenAI; útil para pruebas internas de APIs.
-- Docencia e investigación sobre verificación de artefactos: el repositorio documenta un fallo real de integridad en la cadena de suministro de modelos (hash no verificado en ingesta), lo que lo convierte en material didáctico sobre procedencia y verificación de pesos.
+- Evaluacion de integridad de artefactos en un registro de modelos: este repositorio sirve como ejemplo de como auditar un GGUF comparando hashes contra el upstream y detectando discrepancias en tensores concretos antes de distribuirlo.
+- Pruebas locales de llama.cpp en maquinas con poca memoria: el formato Q4_K_M de 19,85 GB permite cargar el modelo en equipos con 24 GB de RAM/VRAM, aunque solo para validar el pipeline, no para resultados fiables.
+- Reproduccion del proceso de cuantizacion: la model card incluye los comandos exactos (`convert_hf_to_gguf.py`, `llama-quantize`), utiles para equipos que quieran re-derivar el GGUF desde una fuente verificada.
+- Investigacion sobre corrupcion silenciosa en almacenamiento: el caso documenta un patron de "resume splice" o escritura parcial en un limite de megabyte decimal, relevante para disenar pipelines de ingesta con verificacion.
+- Generacion de texto en ingles con razonamiento, una vez re-derivado desde el upstream canonico: chat, resumen y preguntas y respuestas de un solo turno o multi-turno segun el contexto que soporte el modelo base.
+- Base para fine-tuning o destilados posteriores sobre Qwen-32B: como punto de partida para experimentos academicos, siempre que se sustituya el tensor defectuoso.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible. La model card indica además que el fichero cuantizado nunca ha sido ejecutado (19,85 GB no cabía en los ~1,6 GB disponibles en la máquina que lo produjo), por lo que no existen mediciones de salida ni de calidad para esta cuantización concreta.
+No se han publicado resultados de benchmarks en la informacion disponible. La model card indica explicitamente que el archivo no se ha ejecutado ("It has not been run"), porque 19,85 GB no cabian en la memoria disponible en la maquina que lo genero.
 
 ## Requisitos de hardware
 
-- VRAM/RAM estimada para inferencia: el fichero GGUF ocupa 19.851.335.680 B (~18,5 GiB); con overhead de contexto y KV cache, se recomienda al menos 22-24 GB de memoria total (VRAM o RAM) para Q4_K_M.
-- GPU recomendadas: no hay datos medidos en la información proporcionada; por tamaño, encaja en RTX 3090/4090 (24 GB) con contexto moderado, o en A100/H100 para contexto largo y mayor throughput.
-- Cabe en GPU de consumo: sí, en tarjetas de 24 GB (RTX 3090, RTX 4090) con cuantización Q4_K_M y contexto contenido; en tarjetas de 16 GB no cabe el fichero completo en VRAM y requeriría offload parcial a CPU o cuantizaciones menores no presentes en este repo.
-- Opciones de despliegue: llama.cpp (formato nativo), Ollama y otros runners compatibles con GGUF; el tag `endpoints_compatible` sugiere servidores de inferencia con API compatible.
-- Latencia y throughput estimados: no disponibles; el autor no ejecutó el modelo.
-- Nota de proceso: la cuantización se generó en una máquina de 1 vCPU, 1.993 MB de RAM y sin swap, con `--max-buffer-size 256`; en máquinas con 16 GB o más se puede omitir ese flag para acelerar la cuantización.
+- VRAM estimada para inferencia: alrededor de 20-24 GB para el Q4_K_M de 19,85 GB, dependiendo de la longitud de contexto y del overhead de llama.cpp.
+- GPU recomendadas: no hay datos especificos en la informacion proporcionada; por tamano, encaja en A100 40GB, H100, RTX 3090/4090 (24 GB) y similares.
+- GPU de consumo: si cabe en RTX 3090 y RTX 4090 (24 GB) en Q4_K_M; no cabe en GPUs de 16 GB o menos sin cuantizaciones mas agresivas (no disponibles en este repo).
+- Opciones de despliegue: llama.cpp (formato nativo), y teoricamente cualquier runtime compatible con GGUF (Ollama, por ejemplo), aunque no se documenta compatibilidad explicita.
+- Latencia y throughput: no disponibles.
+- Nota de memoria del proceso de cuantizacion: VmHWM 1.728.492 kB, VmRSS entre 282.600 y 460.792 kB, memoria anonima plana en 227.696 kB.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Formato | Licencia | Notas |
-|---|---|---|---|---|---|
-| DeepSeek-R1-Distill-Qwen-32B-GGUF (este repo) | 32,76 B | no disponible | GGUF Q4_K_M (19,85 GB) | MIT | Cuantización con defecto documentado en un tensor; nunca ejecutada por el autor |
-| deepseek-ai/DeepSeek-R1-Distill-Qwen-32B | 32,76 B | no disponible | safetensors BF16 (65,5 GB) | MIT | Modelo canónico upstream; integridad verificada (hash `1a6b6f41...`) |
-| ExclusiveMoviesOfficial/DeepSeek-R1-Distill-Qwen-32B | 32,76 B | no disponible | safetensors BF16 | MIT | Copia re-alojada con el shard 8 corrupto (hash no coincide) |
-| Otras cuantizaciones GGUF de DeepSeek-R1-Distill-Qwen-32B | 32,76 B | no disponible | GGUF (varias) | MIT | No disponibles en la información proporcionada; se recomienda usar cuantizaciones derivadas del repo canónico |
+| Modelo | Parametros | Contexto | Formato | Licencia | Disponibilidad | Notas |
+|---|---|---|---|---|---|---|
+| DeepSeek-R1-Distill-Qwen-32B-GGUF (este repo) | 32,8 B | No disponible | GGUF Q4_K_M, 19,85 GB | MIT | Hugging Face, 2.326 descargas | Contiene un tensor defectuoso frente al upstream |
+| deepseek-ai/DeepSeek-R1-Distill-Qwen-32B (upstream canonico) | 32,8 B | No disponible | safetensors BF16, ~65,5 GB | MIT | Hugging Face | Version de referencia, integridad verificada |
+| ExclusiveMoviesOfficial/DeepSeek-R1-Distill-Qwen-32B (copia fuente) | 32,8 B | No disponible | safetensors BF16, ~65,5 GB | MIT | Hugging Face | Repositorio fuente con el shard 8 defectuoso |
 
 ## Limitaciones y advertencias
 
-- Defecto de integridad grave: el shard 8 de la fuente tiene un tensor con valores incorrectos (`model.layers.61.mlp.up_proj.weight`, 28.879.938 bytes distintos del canónico). Esta cuantización hereda ese defecto y no es una reproducción fiel del modelo canónico.
-- El fichero nunca ha sido ejecutado por el autor; no hay evidencia empírica de que produzca salidas correctas. Debe probarse antes de confiar en él.
-- La ingesta del fichero de origen aceptó un shard cuyo sha256 no coincidía con el registrado, lo que indica un fallo de verificación en el proceso; no hay garantía de que el resto de la cadena esté libre de problemas.
-- Riesgo de alucinación: no evaluado para esta cuantización; los modelos de razonamiento de la familia R1 pueden generar cadenas de pensamiento largas con contenido incorrecto.
-- Idiomas: los metadatos declaran únicamente inglés; el rendimiento en castellano no está documentado.
-- Longitud de contexto: no disponible en la información proporcionada; debe consultarse la ficha del modelo base.
-- Licencia MIT: permite uso comercial, pero al tratarse de una cuantización derivada conviene verificar los términos del modelo canónico upstream y no asumir que este mirror añade garantías.
-- Recomendación operativa: para producción, usar una cuantización GGUF derivada directamente de `deepseek-ai/DeepSeek-R1-Distill-Qwen-32B` verificada por hash, no este repositorio.
+- Integridad comprometida: un tensor del modelo (`model.layers.61.mlp.up_proj.weight`) contiene valores incorrectos, por lo que el GGUF no es una cuantizacion fiel del modelo canonico y no deberia usarse en produccion.
+- No verificado: el archivo nunca se ha ejecutado; no existe ninguna salida observada que confirme su funcionamiento.
+- Riesgo de alucinacion: no evaluado; al ser un destilado de razonamiento, el modelo base puede generar cadenas de razonamiento plausibles pero incorrectas.
+- Idioma: solo ingles declarado; el rendimiento en castellano u otros idiomas no esta garantizado.
+- Contexto: la longitud maxima de contexto no se especifica en la ficha.
+- Licencia MIT heredada del upstream; no se detallan restricciones adicionales, pero conviene revisar la licencia original de DeepSeek por si existieran condiciones no reflejadas en el mirror.
+- Repositorio de un tercero (ExclusiveMoviesOfficial): no es una publicacion oficial de DeepSeek ni de Qwen.
+- La model card reconoce que la ingesta acepto un archivo cuyo sha256 no coincidia con el registrado, lo que indica un fallo de proceso en el control de calidad del repositorio fuente.
 
 ## Enlaces
 
-- Repositorio Hugging Face: https://huggingface.co/ExclusiveMoviesOfficial/DeepSeek-R1-Distill-Qwen-32B-GGUF
-- Modelo base re-alojado: https://huggingface.co/ExclusiveMoviesOfficial/DeepSeek-R1-Distill-Qwen-32B
-- Modelo canónico upstream: https://huggingface.co/deepseek-ai/DeepSeek-R1-Distill-Qwen-32B
-- llama.cpp (herramienta de conversión y cuantización): https://github.com/ggml-org/llama.cpp
+- Hugging Face: https://huggingface.co/ExclusiveMoviesOfficial/DeepSeek-R1-Distill-Qwen-32B-GGUF
+- Repositorio base: https://huggingface.co/ExclusiveMoviesOfficial/DeepSeek-R1-Distill-Qwen-32B
+- Upstream canonico: https://huggingface.co/deepseek-ai/DeepSeek-R1-Distill-Qwen-32B
+- llama.cpp: https://github.com/ggml-org/llama.cpp

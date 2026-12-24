@@ -61,31 +61,5 @@
   "renamed_to": null,
   "renamed_at": null,
   "benchmarks": [],
-  "sources": [
-    {
-      "title": "Amazon.fr : livres, DVD, jeux vidéo, musique, high-tech, informatique ...",
-      "url": "https://www.amazon.fr/",
-      "snippet": "Achat et vente en ligne parmi des millions de produits en stock. Livraison gratuite à partir de 25€. Vos articles à petits prix : culture, …"
-    },
-    {
-      "title": "Rudraneel93/mastyf-guard-1.5b · Hugging Face",
-      "url": "https://huggingface.co/Rudraneel93/mastyf-guard-1.5b",
-      "snippet": "We’re on a journey to advance and democratize artificial intelligence through open source and open science."
-    },
-    {
-      "title": "Amazon.fr : Votre Compte",
-      "url": "https://www.amazon.fr/compte/s?k=votre+compte",
-      "snippet": "Amazon.fr: votre compte Amazon.fr Points de retrait Amazon Hub Ventes Flash Outlet Coupons Meilleures ventes Amazon Seconde …"
-    },
-    {
-      "title": "anonymous - Research Square",
-      "url": "https://www.researchsquare.com/article/rs-10868139/v1.pdf?c=1788347111000",
-      "snippet": "Mastyf Guard 1.5B: Cognitive Harvard Architectures for Sub-Millisecond AI Agent Perimeter Defense and Capability-Based Access Control. Research Square Comprehensive Monograph, doi: 10.21203/rs.3.rs-mastyf.2026.01, 7 pages."
-    },
-    {
-      "title": "Amazon.fr : Amazon Prime",
-      "url": "https://www.amazon.fr/amazonprime",
-      "snippet": "Amazon Photos Stockage gratuit et illimité de vos photos avec Amazon Photos Prime Day Prime Day est un événement shopping …"
-    }
-  ]
+  "sources": []
 }

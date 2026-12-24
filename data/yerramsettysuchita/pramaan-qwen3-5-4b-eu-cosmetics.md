@@ -2,102 +2,99 @@
 
 ## Resumen
 
-Pramaan es un conjunto de adaptadores LoRA para el modelo base Qwen/Qwen3.5-4B, desarrollados por el usuario yerramsettysuchita, que verifican listas de ingredientes cosméticos frente al Reglamento (CE) n.º 1223/2009 de la Unión Europea (anexos II a VI). La salida es un bloque JSON con etiquetas de veredicto que incluye flags con identificadores de regla, declaraciones de etiquetado obligatorias y nombres no verificables, acompañado de un máximo de dos frases.
+Pramaan es un conjunto de adaptadores LoRA publicados por el usuario yerramsettysuchita sobre el modelo base Qwen/Qwen3.5-4B, orientados a una tarea muy concreta: comprobar listas de ingredientes cosméticos frente a la normativa europea (Reglamento (CE) n.º 1223/2009) y emitir un veredicto en JSON. El proyecto no entrena un modelo desde cero, sino que especializa un modelo pequeño de 4.000 millones de parámetros mediante PEFT y lo acompaña de un verificador de reglas construido a partir del texto legal (2.385 reglas derivadas de los anexos de la UE). El repositorio ocupa 0,3 GB y contiene los pesos del adaptador en formato safetensors.
 
-El proyecto destaca por su enfoque de verificación: cada respuesta de entrenamiento de los adaptadores publicados fue comprobada y, cuando era incorrecta, reparada por un verificador de reglas construido a partir del texto legal. Ese mismo verificador puede certificar una respuesta afirmación por afirmación en tiempo de inferencia. Se publican tres brazos (E3, E4 y E5) con datos de entrenamiento y prompts distintos, lo que permite comparar el efecto de la cobertura multilingüe y de la inserción de filas de regla oracle en el prompt.
+La relevancia práctica del proyecto está en su enfoque de "prueba respaldada": en lugar de confiar en la fluidez del modelo, cada afirmación de la respuesta se contrasta con el verificador de reglas, que la clasifica como confirmada, pendiente de revisión o rechazada. Sobre un conjunto de test de 2.000 elementos, el adaptador E5 (con filas de reglas en el prompt) alcanza un 24,8 % de respuestas exactas y un 76,8 % de F1 en la detección de flags, con solo un 0,6 % de ingredientes alucinados.
 
-El alcance es exclusivamente informativo sobre regulación cosmética europea: no constituye asesoramiento médico, legal ni de seguridad, y cubre únicamente los anexos de la UE. Los adaptadores están bajo licencia Apache 2.0 y el repositorio ocupa 0,3 GB.
+El modelo está pensado para un nicho regulatorio y lingüístico: cubre inglés, francés, hindi y telugu, y su licencia Apache 2.0 permite uso comercial. Su utilidad real es como componente de un pipeline de cumplimiento normativo asistido, no como sustituto de la revisión legal.
 
-## Especificaciones tecnicas
+## Especificaciones técnicas
 
-| Parametro | Valor |
+| Parámetro | Valor |
 |---|---|
-| Arquitectura | LoRA (PEFT) sobre Qwen/Qwen3.5-4B; rank 16, alpha 32, dropout 0, configuración all-linear |
-| Parametros totales | No disponible (el adaptador es LoRA; el modelo base Qwen3.5-4B tiene 4B) |
-| Parametros activos | No aplica (no es MoE) |
-| Longitud de contexto | No disponible (decodificación con máximo 2.048 tokens nuevos) |
-| Tipos de cuantizacion | No disponible (los pesos del adaptador se publican en safetensors; la cuantización depende del modelo base) |
-| Idiomas soportados | en, hi, te, fr |
-| Licencia | apache-2.0 |
-| Formato de pesos | safetensors (adaptador LoRA PEFT) |
-| Modelo base | Qwen/Qwen3.5-4B (revisión 851bf6e806efd8d0a36b00ddf55e13ccb7b8cd0a) |
-| Libreria | peft |
-| Tamano del repo | 0,3 GB |
+| Arquitectura | Transformer con adaptadores LoRA (PEFT) sobre Qwen/Qwen3.5-4B |
+| Parámetros totales | No disponible (el adaptador ocupa 0,3 GB; el base Qwen3.5-4B tiene 4B) |
+| Parámetros activos | No disponible (no es MoE) |
+| Longitud de contexto | No disponible |
+| Tipos de cuantización | No disponible |
+| Idiomas soportados | Inglés, francés, hindi y telugu |
+| Licencia | Apache 2.0 |
+| Formato de pesos | safetensors (adaptador PEFT/LoRA) |
 
 ## Arquitectura y entrenamiento
 
-Los adaptadores son LoRA de rango 16 y alpha 32, con dropout 0, entrenados durante 2 épocas con tasa de aprendizaje 1e-4 (coseno, warmup del 3 %) y pérdida calculada solo sobre la respuesta. Los pesos LoRA cubren las proyecciones MLP de las 32 capas del modelo base y las proyecciones q, k, v y o de las 8 capas de atención completa; las otras 24 capas no tienen adaptador en la parte de atención. El entrenamiento se realizó con Adaption AutoScientist (una iteración, sin filas de aumento) con su configuración `all-linear`.
+El modelo no es un modelo nuevo, sino un adaptador LoRA acoplado a Qwen/Qwen3.5-4B mediante la librería `peft`. La innovación del proyecto no está en la arquitectura del transformer, sino en el método de construcción de los datos de entrenamiento: parte del Reglamento (CE) n.º 1223/2009, lo convierte en una tabla de 2.385 reglas y genera un verificador que certifica filas de datos extraídas de etiquetas de Open Beauty Facts (procesados con Adaption Adaptive Data). Solo las filas certificadas por el verificador se usan para entrenar los adaptadores, y el mismo verificador puntúa las salidas del modelo en inferencia.
 
-Los tres brazos publicados difieren en los datos y el prompt:
-
-- E3: 2.000 filas mejoradas con Adaption y luego conservadas (79) o reparadas (1.921) por el verificador de reglas; el prompt contiene solo la pregunta.
-- E4: las 2.000 filas de E3 más 2.804 filas certificadas en francés, hindi y telugu (total 4.804); el prompt contiene solo la pregunta. Las preguntas en francés, hindi y telugu provienen de un trabajo de traducción de Adaption: las 2.804 son idénticas a la salida de Adaption; la certificación conservó 73 respuestas y reparó las otras 2.731.
-- E5: las 2.000 filas de E3 con filas de regla oracle insertadas antes de la pregunta; el prompt contiene filas de regla más la pregunta.
-
-E1 y E5 usan recuperación oracle: sus prompts incluyen las filas de regla de la UE de cada nombre de entrada que el resolutor de nombres empareja. Las filas provienen del resolutor determinista que calculó las respuestas gold, por lo que el recall de recuperación en este benchmark es perfecto por construcción. El resolutor funciona con cualquier lista de ingredientes, pero su recall en etiquetas reales aún no se ha medido. La coincidencia simple de nombres, sin el resolutor, recupera el 97,2 % (validación) y el 96,6 % (test) de las filas de regla que necesitan las respuestas gold. El benchmark solo conservó listas que el resolutor podía leer al 70 % o más, por lo que el recall en etiquetas reales más difíciles sigue sin medirse.
+Se publican varias variantes entrenadas (E1 a E5) más dos brazos de referencia no entrenados (E0, modelo base, y E0-3shot). La variante E3 usa filas certificadas, E4 añade versiones en inglés, francés, hindi y telugu, y E5 introduce filas de reglas oráculo directamente en el prompt. No hay información disponible sobre el número de tokens de entrenamiento, la composición exacta del dataset ni el uso de RLHF o DPO; el proyecto no menciona ninguna de estas técnicas.
 
 ## Capacidades
 
-- Generación de texto con salida estructurada en un bloque JSON de veredicto (flags con identificadores de regla, declaraciones de etiquetado obligatorias y nombres no verificables).
-- Verificación de listas de ingredientes cosméticos frente a los anexos II a VI del Reglamento (CE) n.º 1223/2009.
-- Certificación de respuestas afirmación por afirmación en tiempo de inferencia mediante el verificador incluido en el paquete.
-- Capacidades multilingües limitadas a inglés, hindi, telugu y francés (E4).
-- Prompt builder `pramaan-prompt-v2` incluido en el paquete Python.
-- No se declaran capacidades de tool calling, agentes, visión ni audio.
+- Generación de veredictos de cumplimiento normativo en formato JSON sobre listas de ingredientes cosméticos.
+- Aplicación de reglas derivadas de los anexos del Reglamento (CE) n.º 1223/2009 de la UE.
+- Explicación de flags y citas de identificadores de regla con los que el verificador puede contrastar cada afirmación.
+- Capacidad multilingüe en inglés, francés, hindi y telugu (variante E4).
+- Integración con un verificador externo en Python que clasifica cada claim en confirmado, pendiente de revisión o rechazado.
+- No se ha documentado soporte de tool calling, function calling ni modos de razonamiento especiales.
 
 ## Casos de uso
 
-- Revisión previa de etiquetas cosméticas: el modelo recibe la lista de ingredientes y devuelve un JSON de veredicto con las infracciones detectadas y los identificadores de regla, lo que permite a un equipo de cumplimiento normativo priorizar revisiones antes de comercializar un producto.
-- Auditoría automatizada de catálogos: integrado en un pipeline que procesa fichas de producto en lote, el adaptador puede marcar ingredientes prohibidos o restringidos en los anexos II a VI y generar declaraciones obligatorias de etiquetado.
-- Verificación con certificación en producción: el verificador incluido en `pramaan_package` puede comprobar afirmación por afirmación la salida del modelo, lo que permite descartar o marcar respuestas no certificadas antes de mostrarlas a un usuario final.
-- Asistencia multilingüe en mercados europeos: el brazo E4 cubre inglés, francés, hindi y telugu, útil para equipos de cumplimiento que revisan etiquetas en varios idiomas o para fabricantes con proveedores en India.
-- Generación de borradores de declaraciones de etiquetado: el modelo produce las declaraciones obligatorias asociadas a cada ingrediente restringido, que luego un revisor humano valida.
-- Integración en herramientas internas de formulación: un equipo de I+D puede consultar rápidamente si una combinación de ingredientes requiere advertencias o restricciones de concentración antes de pasar a la fase de prototipado.
-- Evaluación de modelos con recuperación oracle: el brazo E5 permite medir qué hace el modelo cuando recibe las filas de regla correctas, útil para equipos que investigan el efecto de la recuperación en tareas de cumplimiento normativo.
+- Revisión previa de etiquetado de productos cosméticos: el adaptador E4 recibe una lista INCI y devuelve un JSON con ingredientes prohibidos o restringidos, cantidades máximas y texto obligatorio de etiqueta, con las reglas citadas para que un verificador las contraste antes de publicación.
+- Integración en el flujo de formulación de un fabricante: antes de fijar la fórmula, el pipeline consulta el adaptador y presenta una lista de incidencias con su referencia normativa, reduciendo el trabajo manual del equipo de asuntos regulatorios.
+- Auditoría de catálogos históricos de minoristas: E4 permite lotes de revisión en inglés y francés, con salidas en JSON parseables (96,5 % de tasa de parseo) aptas para volcado a una base de datos.
+- Asistencia multilingüe en mercados de India: los idiomas hindi y telugu cubren la comunicación con proveedores y equipos locales, manteniendo el mismo esquema de veredictos que el pipeline central.
+- Pre-filtrado en herramientas de cumplimiento para marketplaces: el modelo genera candidatos de infracción que el verificador de reglas filtra antes de escalar a un revisor humano, lo que reduce falsos positivos en la revisión.
+- Documentación técnica asistida: a partir del JSON de veredicto, se generan borradores de fichas de producto con textos de advertencia obligatorios y justificación normativa, siempre que las afirmaciones hayan pasado el verificador.
+- Formación interna en equipos regulatorios: el modelo permite experimentar con casos de prueba en un entorno local de 4B, sin necesidad de infraestructura cloud, gracias a la licencia Apache 2.0.
 
 ## Benchmarks y rendimiento
 
-Resultados declarados por el autor del modelo sobre el conjunto Pramaan test_v1 (2.000 elementos, puntuado una sola vez). Ninguno de los valores está verificado de forma independiente (`verified: false`).
+Los datos declarados por el autor corresponden al conjunto de test `pramaan-test_v1` (2.000 elementos, evaluado una sola vez) y a tres variantes del adaptador. Ninguno de los resultados está marcado como verificado.
 
-| Metrica | E3 | E4 | E5 |
-|---|---|---|---|
-| Exact answer, % (primaria) | 10,4 | 15,5 † | 24,8 |
-| Flag F1, % | 55,2 | 63,3 † | 76,8 |
-| Rule-ID consistency, % | 30,4 | 40,8 † | 99,9 |
-| Hallucinated ingredients, % (menor es mejor) | 1,5 | 1,4 † | 0,6 |
-| Parse rate, % | 96,1 | 96,5 † | 100,0 |
-| Cited exact, % (secundaria, no predeclarada) | 0,9 | 1,7 † | 24,6 |
+| Modelo | Exact answer (%) | Flag F1 (%) | Rule-ID consistency (%) | Hallucinated ingredients (%) | Parse rate (%) | Cited exact (%) |
+|---|---:|---:|---:|---:|---:|---:|
+| Base Qwen3.5-4B (E0) | 3,2 | No disponible | No disponible | No disponible | No disponible | No disponible |
+| Pramaan E3 (filas certificadas) | 10,4 | 55,2 | 30,4 | 1,5 | 96,1 | 0,9 |
+| Pramaan E4 (filas certificadas en 4 idiomas) | 15,5 | 63,3 | 40,8 | 1,4 | 96,5 | 1,7 |
+| Pramaan E5 (filas oráculo en prompt) | 24,8 | 76,8 | 99,9 | 0,6 | 100,0 | 24,6 |
 
-† En E4 la comprobación en fp32 no se ejecutó.
-
-E5 usa recuperación oracle (filas de regla en el prompt), por lo que sus resultados no son comparables directamente con E3 y E4, que reciben solo la pregunta. Las métricas de E5 miden qué hace el modelo con las filas de regla correctas en mano.
+La model card menciona además una mejora de 11,3 % a 24,8 % en respuestas exactas entre E1 y E5, y señala que la mayoría de respuestas siguen sin ser exactas, por lo que el verificador y el texto legal deben consultarse antes de fiarse de una respuesta individual.
 
 ## Requisitos de hardware
 
-- VRAM estimada: no disponible en la información proporcionada. El adaptador LoRA en safetensors ocupa parte de los 0,3 GB del repositorio; el modelo base Qwen3.5-4B debe cargarse aparte.
-- GPU recomendadas: no disponible.
-- Cabe en GPU consumer: no disponible (depende del modelo base y de la cuantización elegida).
-- Opciones de despliegue: el repositorio incluye `examples/infer.py`, que renderiza el prompt como en entrenamiento y evaluación, carga el modelo base en la revisión fijada con un adaptador y devuelve la respuesta. Requiere `torch`, `transformers` y `peft`. No se mencionan vLLM, llama.cpp, Ollama ni TGI.
+- Inferencia con el modelo base Qwen3.5-4B y el adaptador LoRA: la VRAM depende de la cuantización elegida, que no está documentada en la ficha; un modelo de 4B en FP16 ronda los 8-9 GB y en 4 bits puede situarse en el entorno de 3-4 GB.
+- GPUs recomendadas: no hay recomendaciones explícitas del autor; por tamaño, una RTX 4090, RTX 3090 o A100 son compatibles, y una GPU consumer con 8 GB o más puede ejecutar el modelo si se cuantiza.
+- Despliegue: no se especifican opciones de servicio; al ser un adaptador PEFT sobre Qwen3.5-4B, encaja en stacks de vLLM, TGI o `transformers`, y el modelo base puede servirse con llama.cpp u Ollama si se dispone de una cuantización GGUF del base.
 - Latencia y throughput: no disponibles.
+- El verificador de reglas y la parte de parsing JSON se ejecutan en Python y no requieren GPU.
 
 ## Comparativa con modelos similares
 
-No se han identificado modelos comparables en la información proporcionada. El modelo es un adaptador LoRA especializado en cumplimiento del Reglamento (CE) n.º 1223/2009 sobre un modelo base de 4B, una categoría muy específica para la que no se dispone de alternativas documentadas.
+| Modelo | Tamaño | Contexto | Especialización | Licencia | Disponibilidad |
+|---|---|---|---|---|---|
+| Pramaan (LoRA sobre Qwen3.5-4B) | 4B + adaptador | No disponible | Cumplimiento cosmético UE, 4 idiomas | Apache 2.0 | Hugging Face |
+| Qwen3.5-4B base | 4B | No disponible | Uso general | Apache 2.0 | Hugging Face |
+| Qwen2.5-3B / Qwen3-4B (familia) | 3B-4B | No disponible | Uso general | Apache 2.0 | Hugging Face |
+| Mistral 7B Instruct | 7B | No disponible | Uso general | Apache 2.0 | Hugging Face |
+
+No hay datos públicos comparativos de otros modelos en la misma tarea (cumplimiento cosmético UE), por lo que la comparativa se limita a modelos de tamaño y licencia similares. El único punto de comparación directo documentado es el propio base Qwen3.5-4B sin adaptar, con 3,2 % de exactitud frente al 24,8 % de la variante E5.
 
 ## Limitaciones y advertencias
 
-- Alcance restringido: solo cubre información regulatoria cosmética de los anexos II a VI de la UE. No es asesoramiento médico, legal ni de seguridad.
-- Riesgo de alucinación: el autor declara una tasa de ingredientes alucinados del 1,5 % (E3), 1,4 % (E4) y 0,6 % (E5), por lo que puede inventar nombres de ingredientes.
-- Exact answer bajo: entre el 10,4 % y el 24,8 % según el brazo, lo que indica que la respuesta exacta completa rara vez coincide con la gold.
-- Consistencia de identificadores de regla limitada en E3 (30,4 %) y E4 (40,8 %); solo E5 alcanza el 99,9 %, y con recuperación oracle.
-- Recall del resolutor de nombres sin medir en etiquetas reales: el benchmark solo conservó listas legibles al 70 % o más, por lo que el rendimiento en etiquetas más difíciles es desconocido.
-- Resultados no verificados: todos los valores de benchmark tienen `verified: false` y E4 no pasó la comprobación en fp32.
-- Idiomas limitados a inglés, hindi, telugu y francés; no se declara soporte de español.
-- Licencia Apache 2.0: permite uso comercial, pero el modelo base Qwen/Qwen3.5-4B tiene su propia licencia que debe respetarse.
-- El adaptador depende de la revisión fijada del modelo base (`851bf6e806efd8d0a36b00ddf55e13ccb7b8cd0a`); otras revisiones pueden alterar el comportamiento.
+- El alcance es exclusivamente informativo cosmético regulatorio: no constituye asesoramiento médico, legal ni de seguridad.
+- Cubre solamente los anexos de la UE; no contempla regulaciones de otros mercados.
+- La exactitud de E5 es del 24,8 %, por lo que la mayoría de respuestas no son exactas; es obligatorio pasar cada afirmación por el verificador antes de usarla.
+- Los benchmarks declarados no están verificados (`verified: false`) y corresponden a un único conjunto de test de 2.000 elementos.
+- Riesgo de alucinación de ingredientes documentado entre 0,6 % y 1,5 % según variante.
+- No hay información sobre sesgos conocidos, longitud de contexto efectiva ni comportamiento fuera de dominio.
+- La variante E5 depende de que el prompt incluya filas oráculo, lo que puede no replicarse en producción sin un sistema que recupere esas filas.
+- El modelo no ha sido probado por terceros según los datos disponibles.
+- La licencia Apache 2.0 cubre el adaptador publicado; el uso debe cumplir también las condiciones del modelo base Qwen3.5-4B.
 
 ## Enlaces
 
-- Hugging Face: https://huggingface.co/yerramsettysuchita/pramaan-qwen3.5-4b-eu-cosmetics
-- Modelo base: https://huggingface.co/Qwen/Qwen3.5-4B
-- Dataset Kaggle `pramaan-code`: no disponible como enlace directo en la información proporcionada.
+- Modelo en Hugging Face: https://huggingface.co/yerramsettysuchita/pramaan-qwen3.5-4b-eu-cosmetics
+- Dataset certificado: https://huggingface.co/datasets/yerramsettysuchita/pramaan-certified-inci
+- Notebook de resultados: https://www.kaggle.com/code/suchitayerramsetty/pramaan-results
+- Demo en Kaggle: https://www.kaggle.com/code/suchitayerramsetty/pramaan-try-v1
+- Repositorio GitHub: https://github.com/yerramsettysuchita/Pramaan
+- Dataset de reglas en Kaggle: https://www.kaggle.com/datasets/suchitayerramsetty/pramaan-eu-cosmetic-rules

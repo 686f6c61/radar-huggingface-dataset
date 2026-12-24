@@ -5,7 +5,7 @@
   "author": "Dexverse-CSI",
   "url": "https://huggingface.co/Dexverse-CSI/DexJoCo-X_single_DexFormer_smolvla_full",
   "created_at": "2026-12-19T10:09:28.000Z",
-  "updated_at": "2026-12-19T10:09:53.000Z",
+  "updated_at": "2026-12-23T10:12:21.000Z",
   "license": null,
   "license_family": "unknown",
   "pipeline_tag": "robotics",
@@ -20,7 +20,7 @@
     "region:us"
   ],
   "likes": 0,
-  "downloads_30d": 27,
+  "downloads_30d": 30,
   "trending_score": 0,
   "parameters": 452707814,
   "parameters_human": "452.7M",

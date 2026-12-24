@@ -56,6 +56,19 @@
   "removal_pattern": null,
   "renamed_to": null,
   "renamed_at": null,
-  "benchmarks": [],
+  "benchmarks": [
+    {
+      "task": "Automatic Speech Recognition",
+      "dataset": "WAXAL Ewe (speaker-disjoint test split by esacode)",
+      "metric": "WER",
+      "value": 29.2
+    },
+    {
+      "task": "Automatic Speech Recognition",
+      "dataset": "WAXAL Ewe (speaker-disjoint test split by esacode)",
+      "metric": "CER",
+      "value": 8.9
+    }
+  ],
   "sources": []
 }

@@ -1,108 +1,111 @@
 # thundron/DeepSeek-V4.1-Flash-1214-Looped-Swift-Adapter
 
 ## Resumen
+DeepSeek-V4.1-Flash-1214-Looped-Swift-Adapter es un adaptador de tipo LoRA publicado por el usuario thundron sobre el modelo base `deepseek-ai/DeepSeek-V4.1-Flash-1214`. No es un modelo completo: pesa aproximadamente 63 MB en BF16 (126 MB en FP32) y añade al modelo base capacidades de profundidad recurrente (looping en las capas L24–35 con una "coda" en L36–37), compresión de trazas de razonamiento (Offline Swift) y un mecanismo adaptativo denominado `phase_latch` que decide cuándo escalar de T=1 a T=2/3 pasos de cómputo.
 
-`thundron/DeepSeek-V4.1-Flash-1214-Looped-Swift-Adapter` es un adaptador LoRA de profundidad recurrente publicado por el usuario `thundron` para el modelo base `deepseek-ai/DeepSeek-V4.1-Flash-1214`. El adaptador introduce un bucle de capas (`L24–35`) con estado compartido entre iteraciones (`WorkspaceEntry`, rango 128) y una "coda" adicional (`L36–37`), manteniendo estrictamente congeladas las capas de lectura `L38–39` para no romper la decodificación especulativa `DSpark` de 5 tokens del modelo original. El objetivo declarado es mejorar la calidad de razonamiento en tareas de código y matemáticas mediante múltiples pasadas sobre el núcleo, con un coste de parámetros de aproximadamente 31,5 millones (~63 MB en BF16).
+El adaptador está empaquetado en formato MLX para Apple Silicon y forma parte de una familia de artefactos ("Megazord") que incluye parches de abliteración, GGUF cuantizados y builds EXL3 para DGX Spark. Su relevancia inmediata radica en que reduce la longitud de las trazas de razonamiento sin degradar la precisión en HumanEval+, y en que preserva de forma bit-exacta la salida del modelo base con T=1, lo que permite usarlo como capa adicional sin reentrenar el drafter de decodificación especulativa DSpark.
 
-El adaptador se distribuye en formato MLX (orientado a Apple Silicon) y aplica una mezcla de trazas concisas verificadas ("Offline Swift Concise-Trace Mix") sobre 561 filas de Codeforces, DAPO-Math y KodCode, con selección Best-of-2 de la respuesta correcta más corta y descontaminación por 13-gramas. La segunda fase del proyecto (Milestone 1.5) añade un mecanismo de disparo adaptativo (`phase_latch`) que decide cuándo escalar de `T=1` a `T=2/3` pasadas usando señales de entropía de logits y divergencia entre flujos, sin coste FLOP adicional en la ruta `T=1`.
+El modelo base apunta a una arquitectura MoE con 384 expertos enrutados (etiquetados MXFP4), capacidades de visión, tool calling y un contexto que el autor menciona de hasta 1M de tokens en las builds EXL3. La licencia declarada del adaptador es MIT.
 
-Es relevante porque documenta una receta reproducible de adaptación recurrente sobre un modelo frontera, con resultados de validación emparejados y significación estadística explícita, algo poco habitual en adaptadores comunitarios. No obstante, el repositorio tiene 0 descargas y 0 likes en el momento de la consulta, y no se ha publicado información sobre el modelo base en la ficha proporcionada.
+## Especificaciones técnicas
 
-## Especificaciones tecnicas
-
-| Parametro | Valor |
+| Parámetro | Valor |
 |---|---|
-| Arquitectura | Adaptador LoRA de profundidad recurrente sobre transformer MoE (modelo base `DeepSeek-V4.1-Flash-1214`); bucle en capas `L24–35`, coda en `L36–37`, capas `L38–39` congeladas |
-| Parametros totales | ~31,5 M (adaptador); parámetros del modelo base: no disponible |
-| Parametros activos | no disponible (el modelo base es MoE con 384 expertos enrutados MXFP4 congelados, pero no se indica el número de parámetros activos) |
-| Longitud de contexto | no disponible |
-| Tipos de cuantizacion | BF16 (~63 MB), FP32 (~120 MiB); expertos enrutados del base en MXFP4 (congelados) |
-| Idiomas soportados | no disponible |
+| Arquitectura | Adaptador LoRA sobre transformer MoE con profundidad recurrente (looped transformer, `LoopCD`) y mecanismo adaptativo `phase_latch`; el modelo base es DeepSeek-V4.1-Flash-1214 |
+| Parámetros totales | ~31,5 M (adaptador); params del modelo base no disponibles |
+| Parámetros activos | No aplica al adaptador (LoRA rank-16); params activos del base no disponibles |
+| Longitud de contexto | No disponible para el adaptador; el base es citado con hasta 1M de tokens en las builds EXL3 |
+| Tipos de cuantización | BF16 (~63 MB), FP32 (~126 MB); el adaptador en sí no se cuantiza |
+| Idiomas soportados | en, zh, ru, it, fr (según la model card) |
 | Licencia | MIT |
-| Formato de pesos | MLX (librería `mlx`); tamaño del repo 0,1 GB |
+| Formato de pesos | MLX (librería `mlx`, Apple Silicon) |
+| Repo principal | thundron/DeepSeek-V4.1-Flash-1214-Looped-Swift-Adapter |
 
 ## Arquitectura y entrenamiento
+El adaptador añade LoRA de rango 16 sobre atención y expertos compartidos en las capas L24–35 (bloque "core") con un `WorkspaceEntry` convexo con rank 128 y `b_init_scale=12.0`, más LoRA de rango 16 en las capas L36–37 ("coda"). Las capas L38–39 permanecen estrictamente congeladas para no romper la decodificación especulativa de 5 tokens del drafter DSpark. Los 384 expertos enrutados MXFP4 del modelo base permanecen congelados (KLD = 0.000 frente al base oficial).
 
-El adaptador se estructura en tres bloques: un núcleo recurrente (`core/`) que aplica LoRA de rango 16 sobre atención y expertos compartidos en las capas `L24–35`, con un estado `WorkspaceEntry` de rango de entrada 128 y `b_init_scale=12.0` compartido entre iteraciones; una coda (`coda/`) con LoRA de rango 16 en `L36–37`; y las capas `L38–39` estrictamente congeladas para preservar la salida bit-exacta en `T=1` y la compatibilidad con el drafter `DSpark`. Los 384 expertos enrutados MXFP4 del modelo base permanecen congelados (KLD = 0,000 respecto al base oficial).
-
-El entrenamiento combina varias objectives: Dual Progressive Margin (`Pass 2 < Pass 1 < Pass 0`), Partial-Span Anchor Dropout (0,35), CoT Clause Elision (0,35 × 0,20) y un ancla KL Top-128 contra el profesor (`lam_kl=0.1`). Los datos son trazas on-policy verificadas en sandbox del propio `DeepSeek-V4.1-Flash-1214`: 561 filas que cubren Codeforces (`stdin/stdout`), DAPO-Math (`\boxed{}`), KodCode (`py_assert`), trazas de ejecución con estado y retención solo-KL, con selección Best-of-2 de la respuesta correcta más corta (14,67 % de compresión media de razonamiento en problemas multi-paso con BoN) y descontaminación por 13-gramas a nivel de token (`decontam_receipt.json`).
-
-El Milestone 1.5 añade `phase_latch_config.json`, un disparador sin FLOP adicional que decide el salto `T=1 → T=2/3` a partir de señales libres de `T=1`: divergencia entre flujos `hc_mult=4` en `L35` y EMA de entropía de logits (`ema_alpha=0.08`, warmup `W=512`, latch duro `2048`), con umbrales calibrados (`tau_entropy_bal = 1.3389`, `tau_entropy_fast = 1.9229`, `tau_hc_div_bal = 0.6581`, `tau_s2_bal = 0.2519`). Se propone además una cascada de dos etapas sin etiquetas: servir en `T=1` puro y escalar a `T=3 + LoopCD (ω=0.3)` solo cuando `finish_reason == "length"` en el conjunto de trampa.
+El entrenamiento del adaptador combina trazas on-policy verificadas en sandbox del modelo base (561 filas sobre Codeforces `stdin/stdout`, DAPO-Math `\boxed{}`, KodCode `py_assert`, trazas con estado y retención KL-only), con selección Best-of-N de la respuesta más corta correcta (compresión media de −14,67% y −25,59% frente a la más larga) y decontaminación por 13-gramos a nivel de token (0/561 de contaminación). Los objetivos incluyen Dual Progressive Margin, Partial-Span Anchor Dropout (0,35), CoT Clause Elision (0,35 × 0,20) y un anclaje KL Top-128 con `lam_kl=0.1`.
 
 ## Capacidades
-
-- Generación de texto y razonamiento multi-paso mediante múltiples pasadas sobre el núcleo (`T=2`, `T=3`).
-- Razonamiento conciso: el adaptador está entrenado para comprimir cadenas de pensamiento en problemas de matemáticas y código.
-- Generación y verificación de código: las trazas de entrenamiento cubren Codeforces (`stdin/stdout`) y KodCode (`py_assert`).
-- Matemáticas: trazas de DAPO-Math con formato `\boxed{}`.
-- Ejecución con estado: trazas de ejecución con estado incluidas en el conjunto de entrenamiento.
-- Compatibilidad con decodificación especulativa `DSpark` de 5 tokens del modelo base, al mantener `L38–39` congeladas y la salida `T=1` bit-exacta.
-- Escalado adaptativo de cómputo (`phase_latch`): el modelo puede decidir cuándo ejecutar más pasadas según señales de entropía y divergencia.
-- Soporte de tool calling / function calling: no disponible en la información proporcionada.
-- Capacidades multilingües: no disponible en la información proporcionada.
-- Capacidades de visión o audio: no disponible en la información proporcionada.
+- Generación de texto y razonamiento en modo thinking (la model card menciona "etiquetas think" con IDs de control)
+- Razonamiento con profundidad adaptativa: el multiplicador T (1 → 2 → 3) se decide por señales gratuitas del paso T=1 (divergencia inter-stream en L35, `hc_mult=4`, y EMA de entropía de logits con `ema_alpha=0.08`)
+- Codificación: entrenado con trazas verificadas de Codeforces, KodCode y DAPO-Math
+- Matemáticas con formato `\boxed{}` (por las trazas de entrenamiento DAPO-Math)
+- Tool calling / function calling (etiquetado en la model card y capacidades del base)
+- Capacidades de visión e imagen-texto-a-texto (heredadas del base y declaradas en el pipeline)
+- Multilingüe en cinco idiomas: inglés, chino, ruso, italiano y francés
+- Compatible con decodificación especulativa DSpark sin reentrenar el drafter
+- Compresión de trazas de razonamiento ("Offline Swift") sin degradación significativa de precisión (ver resultados)
+- Integración en Apple Silicon vía MLX
 
 ## Casos de uso
-
-- Razonamiento matemático con control de presupuesto: servir en `T=1` para consultas sencillas y escalar a `T=3` cuando el `phase_latch` detecte alta entropía o divergencia entre flujos, obteniendo la mejora de NLL documentada (`-0.0125` en validación) solo en los casos difíciles.
-- Generación de código competitivo: las trazas de entrenamiento provienen de Codeforces con `stdin/stdout`, por lo que el adaptador está alineado con problemas de programación con entrada y salida estándar y verificación automática.
-- Compresión de cadenas de razonamiento en producción: la selección Best-of-2 de la respuesta correcta más corta (14,67 % de compresión media) reduce tokens de salida en problemas multi-paso, lo que abarata la inferencia en pipelines de agentes.
-- Cascada de dos etapas para atención al cliente técnica: servir `T=1` con `DSpark` a plena velocidad y escalar únicamente las respuestas que terminen por `finish_reason == "length"` (trampa de truncamiento) a `T=3 + LoopCD`, evitando el coste de múltiples pasadas en el caso común.
-- Evaluación de investigación en profundidad recurrente: el repositorio documenta brazos de validación emparejados (`N=40`) con test de signos exacto, útil como referencia reproducible para estudiar adaptadores recurrentes sobre modelos MoE frontera.
-- Integración en flujos de desarrollo sobre Apple Silicon: al distribuirse en MLX, el adaptador se puede cargar directamente en `mlx` para prototipado local de razonamiento y código sin necesidad de GPUs NVIDIA.
-- Despliegue con decodificación especulativa existente: al preservar la salida `T=1` bit-exacta y las capas `L38–39` congeladas, el adaptador se puede insertar en un despliegue que ya use el drafter `DSpark` sin reentrenarlo.
+- **Compresión de razonamiento en producción:** el adaptador reduce la longitud de la traza sin perder precisión (median 340,5 → 293,0 tokens en HumanEval+ con −13,95% de longitud y precisión 90,24% vs 91,46% del base). Se aplica a cualquier pipeline que genere cadenas de razonamiento largas y quiera reducir latencia y coste de salida por petición.
+- **Inferencia en Apple Silicon:** al estar empaquetado en MLX y pesar ~63 MB en BF16, es directamente cargable en Macs con chip de la serie M bajo el runtime MLX, evitando dependencias CUDA para ejecuciones locales del modelo base.
+- **Razonamiento adaptativo coste-consciente:** el `phase_latch` con trigger de stall permite ejecutar T=1 en peticiones triviales y escalar automáticamente a T=2/3 en peticiones complejas, equilibrando latencia y calidad sin intervención manual.
+- **Pipelines de generación de código con verificación:** las trazas se entrenaron con `py_assert` (KodCode) y `stdin/stdout` de Codeforces, por lo que encaja en flujos de generación y testeo automático de funciones Python o soluciones competitivas.
+- **Agentes con tool calling:** el modelo base soporta tool calling; el adaptador conserva esa capacidad (las capas L38–39 permanecen congeladas) y puede integrarse en bucles multi-paso con contexto largo heredado del base.
+- **Evaluación e investigación de recurrent-depth transformers:** el adaptador sirve como referencia reproducible para estudiar el efecto del looping en NLL/KL (resultados publicados en la model card con test exacto de signos sobre N=40 filas).
+- **Complemento a la decodificación especulativa DSpark:** al congelar L38–39 y mantener bit-exact T=1, el adaptador se aplica sobre el base sin invalidar el drafter de 5 tokens, útil en despliegues donde ya se emplea DSpark.
 
 ## Benchmarks y rendimiento
+No se han publicado resultados de benchmarks en la información disponible para el adaptador en formatos como MMLU, GSM8K o similares. La model card sí incluye métricas de validación propias (NLL y KL sobre 40 filas estratificadas) y un resultado downstream en HumanEval+:
 
-Resultados de validación multi-brazo sobre `N = 40` filas estratificadas de validación (según la model card):
-
-| Brazo | NLL medio de validación (↓ mejor) | Δ NLL vs Stock `T=1` | KL medio vs Stock `T=1` |
+| Arm | Mean Val NLL | Δ NLL vs Stock T=1 | Mean KL vs Stock T=1 |
 |---|---:|---:|---:|
-| Stock Base (`T=1`, bit-exacto) | 0,4361 | 0,0000 | 0,0000 |
-| 1-Pass Same-LoRA Control (`T=1`, `control=True`) | 0,4259 | -0,0102 | 0,0035 |
-| Looped `T=2` (`ω=0.0`) | 0,4300 | -0,0062 | 0,0150 |
-| Looped `T=3` (`ω=0.0`) | 0,4237 | -0,0125 | 0,0101 |
-| Looped `T=3 + LoopCD (ω=0.3)` | 0,4261 | -0,0100 | 0,0128 |
+| Stock Base (T=1, bit-exact) | 0.4361 | 0.0000 | 0.0000 |
+| 1-Pass Same-LoRA Control (T=1) | 0.4259 | −0.0102 | 0.0035 |
+| Looped T=2 (ω=0.0) | 0.4300 | −0.0062 | 0.0150 |
+| Looped T=3 (ω=0.0) | **0.4237** | **−0.0125** | 0.0101 |
+| Looped T=3 + LoopCD (ω=0.3) | 0.4261 | −0.0100 | 0.0128 |
 
-Significación emparejada (test de signos exacto bilateral, `N = 40`):
-
-| Comparación | Victorias / derrotas | p-valor exacto |
+| Comparación | Victorias / Derrotas | p-valor exacto |
 |---|---:|---:|
-| `T=3` vs Stock `T=1` | 36 / 4 | 0,000000 |
-| `T=3` vs 1-Pass Same-LoRA Control | 29 / 11 | 0,006427 |
-| `T=3 + LoopCD (ω=0.3)` vs Stock `T=1` | 33 / 7 | 0,000042 |
-| `T=3 + LoopCD (ω=0.3)` vs 1-Pass Control | 14 / 26 | 0,080690 |
+| T=3 vs Stock T=1 | 36 / 4 | < 1e-6 |
+| T=3 vs 1-Pass Same-LoRA Control | 29 / 11 | 0.006427 |
+| T=3 + LoopCD (ω=0.3) vs Stock T=1 | 33 / 7 | 0.000042 |
+| T=3 + LoopCD (ω=0.3) vs 1-Pass Control | 14 / 26 | 0.080690 |
 
-No se han publicado resultados de benchmarks estándar (MMLU, HumanEval, GSM8K, etc.) en la información disponible.
+Resultado downstream (LoRA plegado en `IQ2_XXS-Engram-Q3_K`, 2,38 bpw, en `llama.cpp` sobre HumanEval+ 164/164): longitud mediana de completado 340,5 → 293,0 tokens (−13,95%); precisión 90,24% (148/164) frente al 91,46% (150/164) del modelo oficial a precisión completa (McNemar exacto p=0,727).
 
 ## Requisitos de hardware
-
-- VRAM del adaptador: ~63 MB en BF16 y ~120 MiB en FP32; el modelo base `DeepSeek-V4.1-Flash-1214` no tiene requisitos publicados en la información disponible.
-- GPU recomendadas: no disponible para el modelo base; el adaptador está en formato MLX, orientado a Apple Silicon (M-series) con memoria unificada.
-- Cabe en GPU de consumo: el adaptador por sí solo sí; el modelo base no se puede evaluar con los datos disponibles.
-- Opciones de despliegue: librería `mlx` (formato nativo del repositorio). No se documentan integraciones con vLLM, llama.cpp, Ollama ni TGI.
-- Latencia y throughput: no disponibles. La model card indica que la ruta `T=1` preserva la salida bit-exacta y la decodificación especulativa `DSpark` de 5 tokens, pero no cuantifica latencia ni tokens por segundo.
+- Adaptador: ~63 MB en BF16, ~126 MB en FP32. Cabe en cualquier Mac con chip de la serie M por su format MLX.
+- Modelo base: el tamaño del base no se detalla en la información; las builds mencionadas indican despliegue en 1× DGX Spark (108,5 GiB) en cuantización EXL3 a 1,55 bpw y GGUF de 6 tiers (2,38 bpw en el tier más agresivo citado).
+- GPUs recomendadas: no disponibles de forma explícita; los artefactos cubren Apple Silicon (MLX) y DGX Spark (EXL3). No hay datos de A100, H100 ni RTX 4090.
+- Sí cabe en hardware consumer: el adaptador sí; el base, solo en cuantizaciones GGUF de 6 tiers que el autor publica aparte.
+- Opciones de despliegue: MLX (Apple Silicon), llama.cpp para los GGUF cuantizados (`IQ2_XXS-Engram-Q3_K` citado), y el stack EXL3 para DGX Spark. vLLM, TGI y Ollama no aparecen mencionados.
+- Latencia y throughput: no disponibles; la única métrica relacionada es la reducción de longitud de la respuesta (−13,95% en tokens medianos en HumanEval+), que afecta indirectamente al throughput.
 
 ## Comparativa con modelos similares
 
-No disponible. La información proporcionada no incluye modelos comparables de la misma categoría (adaptadores recurrentes de profundidad sobre modelos MoE frontera) ni datos de rendimiento de alternativas.
+| Modelo | Parámetros | Contexto | Licencia | Disponibilidad | Notas |
+|---|---|---|---|---|---|
+| thundron/DeepSeek-V4.1-Flash-1214-Looped-Swift-Adapter | ~31,5 M (adaptador) | No disponible (hasta 1M en EXL3 del base) | MIT | Hugging Face (MLX) | Adaptador recurrent-depth + compresión |
+| thundron/DeepSeek-V4.1-Flash-1214-Megazord-Looped-Swift-Adapter | 126 MB (FP32) | No disponible | MIT | Hugging Face | Variante autocontenida sin abliteración |
+| thundron/DeepSeek-V4.1-Flash-1214-Megazord-Abliterated-Patch | 4,4 GB | No disponible | No disponible | Hugging Face | Patch de abliteración (82 dense writers) |
+| thundron/DeepSeek-V4.1-Flash-1214-Megazord-Looped-Swift-GSQ-RCO-GGUF | Tamaño no disponible | No disponible | No disponible | Hugging Face | GGUF listo para ejecutar (Swift-T1, DSpark, mmproj) |
+| deepseek-ai/DeepSeek-V4.1-Flash-1214 | No disponible | No disponible | No disponible | Hugging Face | Modelo base oficial |
+
+No se dispone de comparación con modelos de terceros (Llama, Qwen, Gemma, etc.) porque la información proporcionada solo cubre la familia del mismo autor.
 
 ## Limitaciones y advertencias
-
-- Sesgos conocidos: no disponible. El adaptador hereda los sesgos del modelo base `DeepSeek-V4.1-Flash-1214`, que no se documentan en la información proporcionada.
-- Riesgo de alucinación: no evaluado en la model card; los benchmarks publicados son de NLL y KL sobre validación, no de fidelidad factual.
-- Limitaciones de contexto e idioma: no disponibles. No se indica la longitud de contexto del modelo base ni los idiomas soportados.
-- Restricciones de licencia: MIT, coincidente con el modelo base. No se documentan restricciones adicionales para uso comercial.
-- Validación limitada: los resultados se basan en `N = 40` filas de validación estratificadas; el tamaño muestral es pequeño y el test de signos exacto, aunque significativo en varios brazos, no sustituye a una evaluación en benchmarks estándar.
-- Brazo `T=3 + LoopCD (ω=0.3)` frente al control 1-Pass: el p-valor es 0,080690, por encima del umbral convencional de 0,05; la mejora frente al control no es concluyente.
-- Estado del repositorio: 0 descargas y 0 likes en el momento de la consulta; creado y actualizado el 16 de diciembre de 2026, sin historial de uso comunitario.
-- Dependencia del modelo base: el adaptador no es autónomo; requiere cargar `deepseek-ai/DeepSeek-V4.1-Flash-1214` y aplicar el LoRA, con el coste de memoria del base completo.
-- Formato exclusivo MLX: no se distribuyen pesos en safetensors ni GGUF, lo que limita el despliegue fuera de Apple Silicon o de entornos con soporte MLX.
-- Umbrales calibrados: los valores de `phase_latch` (`tau_entropy_bal`, `tau_hc_div_bal`, etc.) están calibrados para este modelo base y conjunto de validación; su transferencia a otras distribuciones de entrada no está verificada.
-- Etiquetas think: el disparador `phase_latch` depende de los IDs de control del modelo base (`<think>=128821`, salida `[128822, 128825, 128806, 128840, 1]`); cambios en el tokenizador o en el modelo base invalidarían la calibración.
+- El adaptador depende íntegramente del modelo base `deepseek-ai/DeepSeek-V4.1-Flash-1214`; no es un modelo autónomo.
+- Está empaquetado en MLX, por lo que su uso directo está restringido a Apple Silicon salvo que se convierta o se pliegue en las builds GGUF/EXL3 publicadas aparte.
+- El mecanismo `phase_latch` está ligado a IDs de control específicos del modelo base (por ejemplo `<think>=128821` y conjunto de salida `[128822, 128825, 128806, 128840, 1]`); cambios en el tokenizador o en el modelo base invalidarían el trigger.
+- La evaluación principal del adaptador se hace sobre N=40 filas de validación y una única métrica downstream en HumanEval+ (164 problemas); no hay cobertura publicada en MMMU, GSM8K, MMLU ni en tareas de agente o visión.
+- El resultado en HumanEval+ (90,24% vs 91,46%) es una caída de 2 problemas sobre 164 y el autor la reporta como no significativa (p=0,727), pero la muestra es pequeña.
+- Los beneficios reportados en NLL y compresión se han medido sobre datos de validación del autor; no hay validación independiente.
+- Las builds GGUF/EXL3 de la familia incluyen variantes "uncensored" con abliteración (coeficiente 1,20). Este adaptador en concreto declara 0,0 de abliteración, pero conviene revisar qué artefacto se despliega en cada caso.
+- Riesgo de alucinación y sesgos: no hay estudio publicado. Aplica el comportamiento heredado del modelo base, cuya ficha de sesgos no se incluye aquí.
+- El idioma no inglés tiene cobertura declarada (zh, ru, it, fr) pero sin métricas publicadas por idioma.
+- Repositorio con 0 descargas en la fecha de consulta; madurez de producción no demostrada fuera del benchmark HumanEval+.
 
 ## Enlaces
-
 - Repositorio Hugging Face del adaptador: https://huggingface.co/thundron/DeepSeek-V4.1-Flash-1214-Looped-Swift-Adapter
+- Repositorio del adaptador autocontenido (126 MB): https://huggingface.co/thundron/DeepSeek-V4.1-Flash-1214-Megazord-Looped-Swift-Adapter
+- Parche de abliteración (4,4 GB): https://huggingface.co/thundron/DeepSeek-V4.1-Flash-1214-Megazord-Abliterated-Patch
+- GGUF limpio (6 tiers): https://huggingface.co/thundron/DeepSeek-V4.1-Flash-1214-Megazord-Looped-Swift-GSQ-RCO-GGUF
+- GGUF uncensored (6 tiers): https://huggingface.co/thundron/DeepSeek-V4.1-Flash-1214-Megazord-Looped-Swift-Abliterated-GSQ-RCO-GGUF
+- EXL3 para 1× DGX Spark (limpio): https://huggingface.co/thundron/DeepSeek-V4.1-Flash-1214-Megazord-One-DGX-Spark-EXL3
+- EXL3 para 1× DGX Spark (uncensored): https://huggingface.co/thundron/DeepSeek-V4.1-Flash-1214-Megazord-One-DGX-Spark-Abliterated-EXL3
 - Modelo base: https://huggingface.co/deepseek-ai/DeepSeek-V4.1-Flash-1214
-- Paper, blog, repositorio de código o demo: no disponible en la información proporcionada.
+- Papers citados en las tags: arXiv 2608.07935, arXiv 2610.02185 y arXiv 2611.11901 (los identificadores aparecen en las tags de la model card; no se dispone de títulos ni URLs completas en la información proporcionada)

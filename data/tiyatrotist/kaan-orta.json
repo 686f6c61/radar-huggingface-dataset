@@ -43,16 +43,5 @@
   "renamed_to": null,
   "renamed_at": null,
   "benchmarks": [],
-  "sources": [
-    {
-      "title": "Wikipédia, l'encyclopédie libre",
-      "url": "https://fr.wikipedia.org/wiki/Wikip%C3%A9dia:Accueil_principal",
-      "snippet": "Wikipédia L'encyclopédie libre que vous pouvez améliorer Accueil de la communauté Comment contribuer ? Portails thématiques …Read more"
-    },
-    {
-      "title": "Wikipedia, la enciclopedia libre",
-      "url": "https://es.wikipedia.org/wiki/Wikipedia:Portada",
-      "snippet": "Bienvenidos a Wikipedia, la enciclopedia de contenido libre que todos pueden editar. 2 156 054 artículos en español. Café ¿Cómo …Read more"
-    }
-  ]
+  "sources": []
 }

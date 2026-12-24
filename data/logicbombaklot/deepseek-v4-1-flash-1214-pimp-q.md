@@ -2,100 +2,101 @@
 
 ## Resumen
 
-Deepseek-V4.1-Flash-1214-PIMP-Q es una cuantización GGUF del modelo base deepseek-ai/DeepSeek-V4.1-Flash-1214, publicada por el usuario LogicBombaklot. Se trata de un modelo de lenguaje de arquitectura Mixture-of-Experts (MoE) con 748.494.643.824 parámetros totales según los metadatos del Hub, de los cuales 551,9B corresponden al backbone MoE con 384 expertos enrutados y 196,6B a una tabla Per-Layer Engram de conocimiento estático. El modelo activa 16B parámetros por token en decodificación y 8B en prefill.
+DeepSeek-V4.1-Flash-1214-PIMP-Q es una cuantizacion GGUF de 4 shards del modelo base deepseek-ai/DeepSeek-V4.1-Flash-1214, un transformer MoE de 748.494.643.824 parametros con 384 expertos enrutados y una tabla Per-Layer Engram de 196,61B parametros. La cuantizacion la firma LogicBombaklot bajo el formato propietario PIMP-Q (Procrustean Isomorphic Manifold Programming), que reduce la memoria activa del backbone de MoE a 139,97 GB (130,36 GiB) a 2,03 bpw, con 2,13x de compresion frente al checkpoint oficial MXFP8/MXFP4.
 
-La relevancia de esta ficha radica en que la cuantización reduce el backbone activo del checkpoint oficial (501,53 GB en MXFP8/MXFP4) a 140,0 GB (130,36 GiB) con 2,03 bits por peso, manteniendo el 100% de los 384 expertos y una fidelidad de perplejidad del 96,88% frente al modelo original. Además, incorpora la plantilla de chat y ajustes de peso WSP/Concept-Country directamente en el GGUF, sin necesidad de LoRAs externas. Está pensada para ejecutarse en llama.cpp con streaming perezoso del Engram desde NVMe.
+El modelo resuelve el problema de desplegar un MoE de tres cuartos de billon de parametros en memoria acotada sin perder fidelidad: segun la model card retiene el 100% de los 384 expertos, el 98,60% de coincidencia top-5 en tokens held-out y un 96,88% de retencion de perplejidad (PPL 3,889 frente a 3,768 del profesor), con la tabla Engram de 103,0 GiB streameada de forma perezosa desde NVMe a 0 GB de VRAM cableada. Incluye la plantilla de chat de 1214 fusionada en el GGUF, de modo que no hacen falta LoRAs ni sidecars externos, y se distribuye con licencia MIT.
+
+Es relevante ahora porque el repo se ha actualizado el 23 de diciembre de 2026, acumula 1056 descargas en diez dias y ofrece un camino practico para servir un modelo de contexto largo y razonamiento en llama.cpp con presupuesto de RAM/VRAM muy inferior al del release oficial.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Mixture-of-Experts (MoE) con 384 expertos enrutados, 6 activos por token; atención CSA2 Cross-Layer Latent Attention; mezclador de hiperconexiones mHC de 4 flujos con Sinkhorn; tabla Per-Layer Engram de conocimiento estático |
-| Parametros totales | 748.494.643.824 (551,9B backbone MoE + 196,6B Per-Layer Engram) |
-| Parametros activos | 16B por token en decodificación, 8B en prefill |
-| Longitud de contexto | no disponible (etiqueta "long-context" sin cifra publicada) |
-| Tipos de cuantizacion | GGUF mixto: F32, Q8_0 y Q6_K en tronco activo; IQ3_XXS, IQ2_XXS e IQ2_XS en 24 matrices expertas promovidas; IQ1_M en bancos expertos tolerantes; IQ4_NL (4,50 bpw) en la tabla Engram; media de 1,94 bpw en expertos y 2,03 bpw en backbone activo |
-| Idiomas soportados | en, zh |
+| Arquitectura | Transformer MoE con atencion CSA2 (Cross-Layer Latent Attention), 384 expertos enrutados (top-6) y tabla Per-Layer Engram |
+| Parametros totales | 748.494.643.824 (748,49B): 551,88B de backbone MoE + 196,61B de Engram |
+| Parametros activos | 16B por token en decodificacion; 8B en prefill |
+| Longitud de contexto | no disponible (el tag indica long-context, sin cifra concreta) |
+| Tipos de cuantizacion | GGUF PIMP-Q a 2,03 bpw de media en el backbone activo: tronco activo en F32/Q8_0/Q6_K, banco de expertos en IQ3_XXS, IQ2_XS, IQ2_XXS e IQ1_M |
+| Idiomas soportados | Ingles (en) y chino (zh) |
 | Licencia | MIT |
-| Formato de pesos | GGUF en 4 shards (repo de 260,1 GB) |
+| Formato de pesos | GGUF, 4 shards, 260,1 GB de tamano total de repo |
 
 ## Arquitectura y entrenamiento
 
-El modelo base es un transformer MoE de 384 expertos enrutados con 6 activos por token. La arquitectura incorpora atención CSA2 (Cross-Layer Latent Attention), un mezclador de hiperconexiones mHC de 4 flujos con normalización Sinkhorn, un experto compartido siempre activo y una tabla Per-Layer Engram de 196,61B parámetros que almacena conocimiento estático en forma de 4-gramas. El checkpoint oficial emplea cuantización MXFP8/MXFP4 y ocupa 501,53 GB en disco.
+El backbone es una Mixture-of-Experts de 551,88B parametros con 384 expertos enrutados, de los que 6 se activan por token, mas expertos compartidos siempre activos. Sobre esa base se montan modulos CSA2 de atencion latente entre capas, un router de 384 vias, un mezclador de hiperconexiones mHC Sinkhorn de 4 flujos y una tabla Per-Layer Engram de 196,61B parametros en MXFP8. El checkpoint oficial del que deriva el PIMP-Q pesa 501,53 GB (298,77 GB de backbone activo + 202,76 GB de Engram) y usa cuantizacion MXFP8/MXFP4. La model card no detalla el corpus de preentrenamiento ni si hubo RLHF, DPO o post-entrenamiento por refuerzo; solo se menciona la plantilla de chat 1214 embebida en el GGUF.
 
-El proceso de cuantización PIMP-Q (Procrustean Isomorphic Manifold Programming) aplica tres técnicas: protección asimétrica del tronco activo (matrices de atención, routers, mezcladores, embeddings y head en F32/Q8_0/Q6_K), bancos de expertos por niveles de sensibilidad (con 24 matrices promovidas a IQ3_XXS/IQ2_XXS/IQ2_XS y el resto a IQ1_M) y calibración en bucle cerrado contra el flujo de activaciones ya cuantizado para conservar la coalición de expertos top-6/384 (83,6% de solapamiento medio en 40 capas, hasta 96,9% en bloques tempranos). El Engram se aísla en el shard 00001 a IQ4_NL y se carga de forma perezosa desde NVMe con `-lzm on`, con 0 GB de VRAM fija. La model card menciona además refinamiento en espacio de pesos WSP, GEPA-WSP y Concept-Country, y la plantilla de chat 1214 va fusionada en el GGUF. No se detallan datos de entrenamiento del modelo base (tokens, composición del dataset, RLHF/DPO).
+La innovacion de esta release no esta en la arquitectura del modelo base, sino en el esquema PIMP-Q. Por un lado, el tronco activo (el ~1,5% de los pesos que se usa en cada token) se mantiene a alta precision (6,56-32,0 bpw) mientras el 98,5% restante, los expertos dispersos, se comprime con granularidad sensible: 24 matrices de expertos promovidas a IQ3_XXS/IQ2_XS/IQ2_XXS en bloques de routing temprano y en la capa 20 (pivote de transicion de fase, con 29,68 dB de Val-SQNR y 0,99950 de similitud de coseno de salida), y el resto a 1,75 bpw en IQ1_M. Por otro lado, la calibracion se hace en bucle cerrado contra el flujo de activaciones ya cuantizado, lo que evita la deriva acumulada que provoca el desalineado de router gates en MoE profundos. La model card evalua la fidelidad sobre un split de validacion tecnica multi-dominio disjunto a nivel de fichero (8.176 predicciones de siguiente token, 16 x 512, en prosa tecnica, papers, Python, CUDA, Prolog y Markdown).
 
 ## Capacidades
 
-- Generación de texto conversacional en inglés y chino.
-- Razonamiento multi-paso y modo de pensamiento (etiquetas think), con calibración WSP/Concept-Country para reducir bucles de sobrepensamiento.
-- Contexto largo (etiqueta "long-context" en el repo, sin longitud numérica publicada).
-- Razonamiento matemático y generación de código, según la model card (menciona síntesis de código como caso sensible a la cuantización).
-- Routing MoE con 384 expertos y 6 activos por token.
-- Tabla Engram de conocimiento estático de 196,61B parámetros consultable por n-gramas.
-- Compatible con endpoints de Inferencia (etiqueta "endpoints_compatible").
-- No se documenta soporte de tool calling, function calling, visión, audio ni agentes en la información disponible.
+- Generacion de texto conversacional multi-turno con plantilla de chat 1214 embebida en el GGUF.
+- Razonamiento y modo de pensamiento mediante etiquetas think, segun el tag de reasoning y la naturaleza de la release.
+- Generacion de codigo en Python, CUDA y Prolog, dominios presentes en el split de validacion declarado por el autor.
+- Escritura tecnica y documentacion en Markdown, validada en el mismo split.
+- Funcionamiento en contexto largo (tag long-context) con soporte de streaming perezoso de la tabla Engram desde disco.
+- Soporte multilingue para ingles y chino.
+- Integracion con endpoints compatibles (tag endpoints_compatible) y ejecucion con llama.cpp (tag llama.cpp, libreria gguf).
+- No se documentan capacidades de vision, audio ni tool calling/function calling en la informacion disponible.
 
 ## Casos de uso
 
-- Razonamiento matemático y verificación algebraica: el modo de pensamiento con etiquetas think y la calibración WSP están orientados a evitar re-verificaciones redundantes; útil en pipelines de resolución de problemas con trazabilidad del razonamiento.
-- Generación de código en producción: la model card señala la síntesis de código como capacidad sensible a la cuantización y PIMP-Q la preserva mediante la protección del tronco activo y la conservación de la coalición de expertos; encaja en asistentes de código con llama.cpp.
-- Asistente conversacional bilingüe inglés-chino: la plantilla de chat 1214 fusionada en el GGUF permite despliegue directo sin plantillas externas ni LoRAs.
-- Despliegue en hardware con VRAM limitada: con 140 GB de memoria activa y streaming perezoso del Engram desde NVMe, es viable en estaciones con 2-4 GPUs de 48-80 GB o en configuraciones con offload a disco, donde el checkpoint oficial de 501 GB no cabría.
-- Evaluación de cuantizaciones y reproducibilidad: útil para investigadores que comparan fidelidad de cuantización (98,60% de acuerdo top-5, PPL 3,889 frente a 3,768 del profesor) en modelos MoE de gran escala.
-- Procesamiento de documentos largos en inglés o chino: la etiqueta long-context y la tabla Engram de conocimiento estático permiten tareas de recuperación y resumen sobre entradas extensas.
-- Servicio de inferencia local con llama.cpp: compatible con endpoints y con el ecosistema GGUF, adecuado para entornos sin acceso a GPUs de centro de datos.
+- Servido de codigo en produccion: el modelo cubre Python y CUDA y puede servir como backend de un asistente de autocompletado o revision en llama.cpp, con 140 GB de memoria activa en lugar de los 298,77 GB del backbone original.
+- Generacion de documentacion tecnica: el objetivo de entrenamiento y validacion incluye Markdown y prosa tecnica, por lo que es adecuado para generar README, manuales y comentarios de API en pipelines de documentacion.
+- Razonamiento asistido sobre papers e investigacion: el split declarado incluye articulos de investigacion y prosa tecnica; un investigador puede consultar y resumir literatura en contextos largos con salida bilingue en y zh.
+- Despliegue en nodos con NVMe y VRAM limitada: con el modo -lzm on la tabla Engram de 103,0 GiB se streamea desde disco a 0 GB de VRAM cableada, lo que permite servir la familia 1214 en estaciones de trabajo con 160-192 GB de RAM o en GPUs de gama alta sin el requisito de 188,83 GiB del checkpoint oficial.
+- Evaluacion de tecnicas de cuantizacion sub-2-bit: el repo documenta fidelidad top-5, PPL, KL y solapamiento de router, por lo que sirve como referencia reproducible para investigadores que comparan estrategias de compresion en MoE.
+- Asistencia conversacional bilingue en y zh: la combinacion de Microsoft? No: la combinacion de licencia MIT, plantilla 1214 embebida y soporte de endpoints compatibles lo hace desplegable en un servicio conversacional restringido a esos dos idiomas.
+- Enrutamiento de cargas de prefill masivo: el modelo activa solo 8B parametros en prefill frente a 16B en decodificacion, util si el patron de uso se concentra en peticiones largas con poca generacion.
 
 ## Benchmarks y rendimiento
 
-La model card publica métricas de fidelidad de la cuantización frente al profesor oficial, no benchmarks de tareas estándar (MMLU, HumanEval, GSM8K):
+Los datos publicados en la model card son metricas de fidelidad frente al profesor oficial (MXFP8/MXFP4), no resultados de tareas estandar como MMLU o HumanEval. No se han publicado resultados de benchmarks de tareas en la informacion disponible.
 
-| Metrica | Oficial 1214 (MXFP8/MXFP4) | GGUF 4-bit estándar | PIMP-Q (140 GB) |
-|---|---|---|---|
-| Parámetros retenidos | 748,49B (384 expertos) | 748,49B | 748,49B (100% de los 384 expertos) |
-| Memoria del backbone MoE activo | 298,77 GB / 278,25 GiB (4,33 bpw) | ~334 GB (~4,84 bpw) | 139,97 GB / 130,36 GiB (2,03 bpw) |
-| Tabla Engram (196,61B params) | 202,76 GB / 188,83 GiB (MXFP8) | ~111 GB RAM/disco | 0 GB VRAM fija (103,0 GiB en NVMe con `-lzm on`) |
-| Acuerdo top-5 en held-out | 100,0% (profesor) | ~98,4% | 98,60% (KL = 0,1046 nats/token) |
-| Coincidencia exacta top-1 argmax | 100,0% | ~89% | 89,75% |
-| Perplejidad held-out | 3,768 | ~3,89 | 3,889 (96,88% de fidelidad) |
-| Sidecars externos | — | plantilla .jinja externa habitual | 0 (plantilla y ediciones WSP fusionadas) |
-
-No se han publicado resultados de benchmarks de tareas (MMLU, HumanEval, GSM8K) en la información disponible.
+| Metrica | Oficial 1214 (profesor) | PIMP-Q (140GB) |
+|---|---|---|
+| Parametros retenidos | 748,49B (384 expertos) | 748,49B (100% de los 384 expertos) |
+| Memoria del backbone activo | 298,77 GB / 278,25 GiB (4,33 bpw) | 139,97 GB / 130,36 GiB (2,03 bpw) |
+| Tabla Engram (196,61B params) | 202,76 GB / 188,83 GiB (MXFP8) | 0 GB de VRAM cableada (103,0 GiB lazy NVMe con -lzm on) |
+| Compresion del backbone activo | 1,00x | 2,13x frente al oficial (3,58x en RAM cableada con -lzm on) |
+| Coincidencia top-5 held-out | 100,0% | 98,60% (KL = 0,10455 nats/token) |
+| Coincidencia exacta top-1 | 100,0% | 89,75% |
+| Perplejidad held-out | 3,768 | 3,889 (+0,121, retencion 96,88%) |
+| Solapamiento medio de router top-6 en 40 capas | 100,0% | 83,62% (hasta 96,87% en bloques tempranos) |
 
 ## Requisitos de hardware
 
-- VRAM para inferencia: 140,0 GB (130,36 GiB) de memoria activa para el backbone MoE; la tabla Engram (103,01 GiB) se transmite de forma perezosa desde NVMe con `-lzm on` y 0 GB de VRAM fija.
-- GPU recomendadas: no se especifican modelos concretos; por volumen de memoria, el backbone activo requiere configuraciones multi-GPU de gama alta (por ejemplo, varias A100/H100 de 80 GB) o un único nodo con suficiente memoria agregada.
-- GPU de consumo: no cabe en una RTX 4090 (24 GB) ni en GPUs consumer individuales; requeriría offload masivo a RAM/disco con caída de rendimiento.
-- Opciones de despliegue: llama.cpp (soporte GGUF y flag `-lzm on` para streaming perezoso); la model card no menciona vLLM, TGI, Ollama ni otros servidores.
-- Almacenamiento: repo de 260,1 GB en 4 shards; se necesita NVMe con al menos 103 GiB libres para el streaming del Engram.
-- Latencia y throughput: no disponibles; el streaming desde NVMe introduce dependencia del ancho de banda de disco.
+- VRAM/RAM para el backbone activo: 139,97 GB (130,36 GiB) segun la model card; el repo completo ocupa 260,1 GB en disco.
+- Tabla Engram: 103,0 GiB que con -lzm on se streamean desde NVMe y no consumen VRAM cableada; sin ese modo habria que residenciarla en memoria.
+- GPU recomendadas: no disponibles como lista oficial del autor. Por presupuesto de memoria, el backbone activo exige configuraciones de 140 GB o mas entre GPUs (por ejemplo, varias GPU de 48-80 GB) o bien un nodo con RAM suficiente para offload parcial.
+- En consumer GPU: no cabe en una unica RTX 4090 (24 GB); seria necesaria una configuracion multi-GPU o descarga parcial en CPU, con el rendimiento correspondiente, y no hay cifras publicadas.
+- Opciones de despliegue: llama.cpp es el destino declarado (tag llama.cpp, GGUF de 4 shards, plantilla fusionada); la release es compatible con endpoints (tag endpoints_compatible). No se mencionan vLLM, Ollama ni TGI en la informacion disponible.
+- Latencia y throughput: no disponibles. La model card solo indica que se activan 16B parametros por token en decodificacion y 8B en prefill.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parámetros | Memoria activa | Contexto | Licencia | Notas |
-|---|---|---|---|---|---|
-| Deepseek-V4.1-Flash-1214 (oficial) | 748,49B (384 expertos) | 298,77 GB (MXFP8/MXFP4) | no disponible | MIT (según este repo) | Profesor de referencia; checkpoint de 501,53 GB |
-| Deepseek-V4.1-Flash-1214-PIMP-Q (este) | 748,49B (100% de expertos) | 139,97 GB (2,03 bpw) + Engram en NVMe | no disponible | MIT | Fidelidad PPL 96,88%; plantilla fusionada |
-| GGUF 4-bit estándar del mismo base | 748,49B | ~334 GB (~4,84 bpw) | no disponible | MIT | Fidelidad top-5 ~98,4%, PPL ~3,89; requiere plantilla externa |
+| Modelo | Parametros totales | Contexto | Licencia | Estado |
+|---|---|---|---|---|
+| DeepSeek-V4.1-Flash-1214-PIMP-Q | 748,49B (16B activos) | no disponible | MIT | GGUF, 4 shards, 260,1 GB de repo |
+| DeepSeek-V4.1-Flash-1214 (oficial) | 748,49B (16B activos) | no disponible | no disponible en esta ficha | MXFP8/MXFP4, 501,53 GB de checkpoint de texto |
+| GGUF 4-bit estandar (estimacion analitica) | 748,49B | no disponible | no disponible | ~334 GB MoE + ~111 GB Engram, solo estimacion de tamano |
 
-No se dispone de datos de otros modelos comparables de la misma categoría en la información proporcionada.
+No se dispone de datos de benchmark de tareas para comparar el rendimiento funcional con alternativas de la misma categoria; la comparativa se limita a los datos de tamano, fidelidad y licencia publicados en la model card.
 
 ## Limitaciones y advertencias
 
-- Solo soporta inglés y chino; no hay evaluación de otros idiomas.
-- La cuantización a 2,03 bpw media en el backbone y 1,75 bpw en bancos expertos introduce divergencia medible: 89,75% de coincidencia exacta top-1 y PPL 3,889 frente a 3,768 del profesor.
-- El streaming perezoso del Engram desde NVMe depende del ancho de banda de disco; en almacenamiento lento la latencia puede degradarse de forma significativa.
-- La model card no documenta sesgos, tasas de alucinación ni evaluaciones de seguridad.
-- No se documenta soporte de tool calling, agentes, visión ni audio; no asumir estas capacidades en producción.
-- La longitud de contexto no está cuantificada, solo etiquetada como "long-context".
-- Licencia MIT declarada, permisiva para uso comercial, pero conviene verificar la licencia del modelo base deepseek-ai/DeepSeek-V4.1-Flash-1214 de forma independiente.
-- El repositorio tiene 703 descargas y 0 likes; es una cuantización de terceros sin validación externa publicada.
-- La fecha de creación del repo (2026-12-15) y el nombre del modelo base no se han podido contrastar con fuentes independientes en la información disponible.
+- Sesgos: no se documentan evaluaciones de sesgo ni de seguridad en la informacion disponible.
+- Alucinacion: el modelo es un modelo de lenguaje sin datos de tasas de alucinacion en la model card; la perdida de fidelidad frente al profesor (96,88% de retencion de perplejidad, 89,75% de coincidencia top-1) implica que en tareas sensibles a un token concreto puede divergir del original.
+- Cuantizacion agresiva: el 96,25% de las matrices de expertos se comprime a 1,75 bpw (IQ1_M); pese a la retencion reportada, las tareas fuera del split de validacion declarado (dominios no cubiertos) no estan medidas.
+- Idiomas: el modelo solo declara ingles y chino; el castellano no figura como idioma soportado, por lo que la calidad en espanol no esta garantizada ni medida.
+- Contexto: el tag indica long-context pero no se publica la longitud maxima; la operacion correcta del streaming de Engram depende de un NVMe con latencia y ancho de banda adecuados.
+- Licencia MIT: permite uso comercial, pero los terminos del modelo base oficial deepseek-ai/DeepSeek-V4.1-Flash-1214 no se detallan en esta ficha y conviene verificarlos antes de produccion.
+- El identificador del repo incluye la etiqueta PIMP-Q y el autor LogicBombaklot, no el laboratorio DeepSeek; se trata de una cuantizacion comunitaria, sin garantia de soporte ni de actualizaciones.
+- Dependencia de flags especificos (por ejemplo -lzm on) y de 4 shards coherentes; un shard corrupto o ausente impide cargar el modelo.
+- Fecha de revision muy reciente (23 de diciembre de 2026) y solo 1056 descargas: poca validacion independiente acumulada.
 
 ## Enlaces
 
-- Hugging Face: https://huggingface.co/LogicBombaklot/Deepseek-V4.1-Flash-1214-PIMP-Q
+- Repositorio Hugging Face: https://huggingface.co/LogicBombaklot/Deepseek-V4.1-Flash-1214-PIMP-Q
 - Modelo base: https://huggingface.co/deepseek-ai/DeepSeek-V4.1-Flash-1214
-- Imagen de retención de compresión: ./assets/pimpq_1214_compression_retention.png (relativa al repo)
-- No se han encontrado papers, blogs, repositorios de código ni demos adicionales en la información proporcionada.
+- Imagen de compresion y retencion referenciada en la model card: ./assets/pimpq_1214_compression_retention.png (relativa al repo)
+- No se han encontrado en la informacion proporcionada otros enlaces a papers, blogs, repositorios de codigo o demos.

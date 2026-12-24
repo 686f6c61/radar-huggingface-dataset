@@ -2,93 +2,114 @@
 
 ## Resumen
 
-InkCommons Recognition M2.5 research preview es un modelo experimental de reconocimiento de escritura manual sobre tinta digital (digital ink), desarrollado por InkCommons. Su tarea es transcribir palabras aisladas o lineas cortas a partir de trazos de lapiz ordenados en formato InkML, no de imagenes: no procesa fotos ni escaneos. El modelo se distribuye en safetensors con 248.702 parametros de pesos y se acompana de un decodificador CTC en Rust (con compilacion a WebAssembly) y dos modelos de lenguaje de caracteres de orden cuatro para ingles y frances.
+InkCommons Recognition M2.10 preview es un modelo experimental de reconocimiento de escritura manual a partir de trazos de lápiz digital (ink digital) en formato InkML. Lo desarrolla el proyecto InkCommons y está orientado a leer palabras aisladas y líneas cortas en francés e inglés, no imágenes o escaneos de paginas.
 
-Es relevante ahora porque propone una via de reconocimiento local y ligera, ejecutable en navegador via WASM, orientada a privacidad y a entornos sin servidor. Sin embargo, se trata de un preview de investigacion con resultados muy limitados en tinta real: el WER estricto en ingles real es del 62,54% sobre 315 muestras de solo tres escritores, y no existe evaluacion con tinta francesa real. Cualquier uso en produccion exige revision humana y validacion propia.
+El modelo es un reconocedor secuencial con decodificación CTC (Connectionist Temporal Classification) que procesa trazos ordenados con características de línea en su versión 1, un conjunto de 133 clases y un alfabeto fijo, junto con modelos de lenguaje de caracteres de orden 4 incluidos en el paquete. Sus pesos ocupan 249.605 parámetros según los metadatos del Hub y el repositorio se distribuye con licencia MIT.
+
+Esta versión concreta parte del checkpoint M2.9 y se ha ajustado con un 30 % de tinta real procedente de una única persona adulta que consintió el uso de sus datos, y se ha seleccionado sobre líneas separadas de esa misma persona. La relevancia actual es metodológica: documenta de forma transparente un incremento de rendimiento sobre un escritor concreto, advirtiendo de que parte de la mejora puede deberse a adaptación a ese escritor y no a generalización. Es un research preview, no un modelo listo para producción.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | no disponible (decodificador CTC sobre secuencias de trazos; detalles de la red no especificados) |
-| Parametros totales | 248.702 (pesos completos segun metadatos del Hub) |
-| Parametros activos | no aplica (no es MoE) |
-| Longitud de contexto | no disponible (entrada: palabra segmentada o linea corta en InkML) |
+| Arquitectura | Reconocedor secuencial con decodificación CTC; características de línea versión 1, 133 clases |
+| Parametros totales | 249.605 |
+| Parametros activos | no disponible (no es MoE) |
+| Longitud de contexto | no disponible (entrada variable: palabra aislada o línea corta en trazos ordenados) |
 | Tipos de cuantizacion | no disponible |
-| Idiomas soportados | en, fr (frances e ingles; resultados en linea solo con tinta sintetica) |
+| Idiomas soportados | en, fr |
 | Licencia | MIT |
-| Formato de pesos | safetensors (bundle con `model.alphabet.txt` y modelos LM `lm/en-4.lm`, `lm/fr-4.lm`) |
+| Formato de pesos | safetensors |
 
 ## Arquitectura y entrenamiento
 
-La informacion disponible no detalla la arquitectura interna de la red neuronal; si se especifica que el reconocimiento se realiza con decodificacion CTC (prefix beam search con anchura 4 en nativo), acompanada de dos modelos de lenguaje de caracteres de orden cuatro con suavizado Witten-Bell interpolado, uno para ingles y otro para frances. El decodificador nativo (`inkrec`) aplica peso de LM 0.35, bonus de inicio de palabra 1.5 y bonus de 1.0 por caracter colapsado, sin lexico; el wrapper JavaScript usa anchura 16, peso de LM 1 y bonus cero, y no permite fijar los parametros ajustados.
+La arquitectura se mantiene idéntica a la del checkpoint M2.9: mismo número de clases (133), mismas características de línea (versión 1), mismo archivo de alfabeto y mismos modelos de lenguaje. Solo cambian los pesos, de modo que los hosts que cargaban M2.9 pueden cargar este paquete sin modificaciones. La decodificación utiliza CTC con búsqueda en haz de prefijo (beam 4) y un LM de caracteres de orden 4 incluido, con peso 0,35, bonus de palabra 1,5 y bonus de carácter 1,0.
 
-El entrenamiento combina tinta sintetica con tinta real en un esquema de adaptacion con replay. Segun los informes citados, el entrenamiento solo con sintetico daba un CER estricto medio en ingles real del 76,22%, que bajo al 14,50% con entrenamiento mixto (WER 67,09%). La variante M2.4d, que cambio los ejemplos sinteticos reproducidos durante la adaptacion, obtuvo CER real medio de 14,67% y WER de 66,03%, y mejoro el CER de linea en tableta de 2,41% a 1,62% en frances y de 2,10% a 1,42% en ingles, a costa de empeorar las palabras sinteticas aisladas. No se especifican el numero de tokens, la composicion del dataset ni si hubo RLHF o DPO.
+El ajuste parte de M2.9 y se prolonga seis épocas sobre todas las capas, con optimizador Adam a 5e-4 y tamaño de lote 32. Cada época de 5.600 muestras contiene 1.680 muestras reales (280 líneas y palabras reales de un único escritor más cinco copias aumentadas de cada una), 1.000 números sintéticos largos y agrupados, 800 gemelos numéricos sintéticos, 1.802 gemelos robustos sintéticos y 318 palabras de PluColl. El directorio `math/` no se modifica en esta versión.
+
+La selección de hiperparámetros se hizo con una regla fijada antes del entrenamiento que comparaba un brazo de control sin tinta real con tres proporciones de tinta real, cada una con tres semillas. La regla se enmendó después de observar los resultados de desarrollo (límites por categoría contados en caracteres, PR #242 de reconocimiento), porque con el límite original un error adicional en la categoría de cartas de 32 caracteres excluía todos los brazos con tinta real. La mitad de test, escrita tras la enmienda y no leída con anterioridad, fue la que decidió.
 
 ## Capacidades
 
-- Reconocimiento de palabras aisladas o lineas cortas escritas a mano sobre tinta digital en formato InkML.
-- Decodificacion CTC con modelos de lenguaje de caracteres para ingles y frances.
-- Ejecucion nativa en Rust y compilacion a WebAssembly para inferencia local en navegador.
-- Generacion de multiples candidatos de transcripcion (`maxCandidates`).
-- Seleccion de idioma en tiempo de inferencia (`en`, `fr`).
-- No soporta: fotos, escaneos, segmentacion de pagina, transcripcion automatica sin revision, alfabetos fuera del latin.
-- No se documenta soporte de tool calling, agentes, vision, audio ni modo de razonamiento.
+- Reconocimiento de palabras aisladas y líneas cortas escritas con lápiz digital a partir de trazos ordenados en formato InkML.
+- Operación en inglés y francés.
+- Decodificación con LM de caracteres de orden 4 integrado y ajuste de bonus de palabra y carácter.
+- Aumento de datos en tiempo de test (TTA): estiramiento y cizalladura de la línea (dos estiramientos y dos cizalladuras) con agrupación de lecturas, a un coste aproximado de cinco veces el tiempo de decodificación.
+- Preservación de mayúsculas, acentos y puntuación en el protocolo de evaluación estricto.
+- Integración orientada a Rust y WASM según las etiquetas del repositorio.
+- No soporta: fotos, escaneos, segmentación de página ni transcripción automática sin revisión.
 
 ## Casos de uso
 
-- Cuadernos digitales con revision asistida: el modelo propone transcripciones de palabras o lineas cortas en tinta InkML y el usuario las confirma o corrige; es adecuado por su ejecucion local via WASM y su licencia MIT, pero el WER real del 62,54% obliga a revision humana en cada sugerencia.
-- Investigacion en reconocimiento de tinta: sirve como punto de partida reproducible para estudiar adaptacion con replay sintetico y metricas CER/WER estrictas y laxas, dado que el repositorio publica protocolos e informes de evaluacion.
-- Aplicaciones de privacidad en navegador: integracion en editores web que procesan trazos sin enviar datos a servidores, usando el wrapper JavaScript y los modelos de caracteres de orden cuatro incluidos.
-- Filtrado o autocompletado de formularios manuscritos de una sola palabra: aceptable como sugerencia de bajo riesgo si la interfaz muestra varias candidatas y el usuario elige.
-- Prototipos de investigacion en idiomas latin con tinta sintetica: permite validar pipelines de captura de trazos y decodificacion CTC antes de disponer de datos reales etiquetados.
-- Banco de pruebas de despliegue ligero: el bundle de 248.702 parametros y los LM de caracteres permiten experimentar con inferencia Rust/WASM en dispositivos sin GPU y medir latencia propia, ya que el autor no ha publicado benchmarks de latencia.
+- Digitalización de notas manuscritas en aplicaciones de tinta digital: el modelo consume trazos ordenados directamente desde el cuaderno o la tableta, sin pasar por OCR de imagen, y devuelve texto para búsqueda e indización.
+- Corrección asistida en interfaces de escritura: como el modelo trabaja sobre una palabra o línea ya segmentada, puede sugerir una transcripción al usuario en el momento de terminar un trazo, siempre con revisión contra la tinta.
+- Formularios con campos de escritura corta: campos de nombre, código o fecha escritos con lápiz digital se transcriben con un reconocedor especializado en líneas cortas.
+- Pruebas de investigación en evaluación de sistemas de reconocimiento de tinta: el repositorio publica protocolo de evaluación, umbrales y reportes, lo que permite reproducir comparativas y auditar métodos de selección.
+- Prototipos web mediante el formato WASM: las etiquetas del proyecto indican soporte para WASM, útil para demos de reconocimiento en el navegador sin servicio de servidor.
+- Anotación de números y series cortas: el modelo se entrenó con números sintéticos largos y agrupados, lo que lo hace útil como componente en la lectura de campos numéricos manuscritos.
+- Filtro de calidad en pipelines de digitalización: al estar limitado a palabras y líneas cortas, puede insertarse como etapa previa en un pipeline mayor, marcando las lecturas de baja confianza para revisión humana.
 
 ## Benchmarks y rendimiento
 
-Resultados publicados para el checkpoint M2.4d French-weighted replay (seed 27), en porcentajes:
+Resultados publicados por el autor sobre líneas separadas de un único escritor (mitad de test: 40 líneas, leídas una sola vez). CER estricto en porcentaje, calculado como ediciones totales divididas por caracteres de referencia totales, conservando mayúsculas, acentos y puntuación. Decodificación: beam de prefijo 4, LM de caracteres de orden 4 incluido con peso 0,35, bonus de palabra 1,5, bonus de carácter 1,0 y `markOrder: "strokes"`.
 
-| Vista de test | Muestras | CER estricto | WER estricto | CER laxo | WER laxo |
-|---|---:|---:|---:|---:|---:|
-| PluColl palabras en ingles | 315 | 13,98 | 62,54 | 13,93 | 62,54 |
-| PluColl repeticion en neerlandes | 315 | 12,95 | 61,90 | 12,95 | 61,90 |
-| Tableta sintetica frances | 500 | 1,89 | 9,42 | 1,17 | 5,79 |
-| Tableta sintetica ingles | 500 | 1,42 | 5,36 | 1,36 | 5,13 |
-| Original sintetico frances | 500 | 2,38 | 11,77 | 1,06 | 5,32 |
-| Original sintetico ingles | 500 | 1,22 | 4,69 | 1,16 | 4,47 |
+| Modelo | Decodificacion | CER | Lineas exactas | Letras | Palabras | Frases | Numeros | Simbolos |
+| --- | --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
+| M2.9 preview | plana | 32,75 | 6 | 36,7 | 13,6 | 37,8 | 21,5 | 43,1 |
+| M2.9 preview | TTA | 31,57 | 6 | 40,0 | 12,1 | 36,3 | 17,7 | 44,6 |
+| M2.10 | plana | 23,33 | 16 | 33,3 | 7,6 | 32,6 | 6,3 | 16,9 |
+| M2.10 | TTA (seleccionada) | 22,94 | 17 | 33,3 | 7,6 | 31,9 | 5,1 | 18,5 |
 
-Notas del autor: en ingles real, 191 de 315 transcripciones difirieron del prompt; seis predicciones inglesas contenian multiples tokens, por lo que 191 transcripciones incorrectas produjeron 197 ediciones de palabra. El CER estricto en ingles real oscilo entre 9,68% y 17,34% segun el escritor. La vista en neerlandes repite las mismas 105 palabras con los mismos tres escritores y el decodificador ingles, por lo que no evidencia cobertura de neerlandes. No hay tinta francesa real ni evaluacion de linea real. No se han publicado resultados de benchmarks de latencia en nativo ni en WebAssembly.
+Otras cifras publicadas en la model card:
+
+| Medida | M2.9 | M2.10 | Control sin tinta real |
+| --- | ---: | ---: | ---: |
+| Test, CER sin espacios | 21,88 | 3,13 (plana) / 1,56 (TTA) | no disponible |
+| Mitad de desarrollo (40 líneas, seleccion) | 18,2 | 8,8 plana / 7,4 TTA | 17,3 (media de 3 semillas) |
+| Dispersión entre semillas del brazo r30, plana | no disponible | 8,8 / 9,8 / 10,0 | no disponible |
+| Gemelos robustos M2.9 (CER estricto) | 3,38 | 2,95 | 2,22 |
+| Gemelos numericos M2.9 (CER estricto) | 3,71 | 2,32 | 2,29 |
+| Numeros largos y agrupados (CER estricto) | 2,68 | 0,56 | 0,10 |
+
+En las frases de test que caben en una sola fila, el CER mediano de frase con decodificación plana es 15,6 % en M2.9 y 4,6 % en M2.10, frente a 14,4 % y 7,9 % en la mitad de desarrollo. Las vistas de test sintéticas de la card de M2.9 no se volvieron a puntuar para esta versión.
 
 ## Requisitos de hardware
 
-- VRAM estimada: no disponible; con 248.702 parametros de pesos y modelos de caracteres de orden cuatro, la huella de memoria es muy reducida y cabe en CPU.
-- GPU recomendadas: no aplica; no se documenta uso de GPU.
-- Cabe en GPU de consumo: si, aunque el diseno apunta a ejecucion en CPU, Rust nativo y WebAssembly.
-- Opciones de despliegue: binario nativo `inkrec` (Rust estable, compilacion con `cargo build --locked --release`) y modulo WebAssembly (`wasm32-unknown-unknown` con `./scripts/build-wasm.sh`).
-- Latencia y throughput: no disponibles; el autor indica explicitamente que no se han medido para este checkpoint.
+- Con 249.605 parámetros y un repositorio de 0,0 GB, el modelo cabe en CPU y en cualquier GPU con unos pocos megabytes libres; no requiere VRAM significativa.
+- No hay cifras de latencia o throughput publicadas en la información disponible; la model card solo indica que la decodificación TTA multiplica el tiempo de decodificación por un factor aproximado de cinco.
+- Cualquier GPU consumer sirve; no se especifican modelos recomendados por el autor.
+- Opciones de despliegue: el proyecto se asocia a Rust y WASM según los tags del Hub, con pin a un commit concreto para sitio web y herramientas del proyecto. No se mencionan vLLM, llama.cpp, Ollama ni TGI.
+- Los hosts que ya cargaban el bundle M2.9 cargan este paquete sin cambios, según la card.
 
 ## Comparativa con modelos similares
 
-No disponible. La informacion proporcionada no incluye comparaciones con otros sistemas de reconocimiento de tinta digital (por ejemplo, motores OCR/ICR comerciales o modelos academicos de online handwriting recognition), por lo que no se puede establecer una tabla comparativa fiable.
+| Modelo | Parametros | Contexto / entrada | Rendimiento | Licencia | Disponibilidad |
+|---|---|---|---|---|---|
+| InkCommons M2.10 preview | 249.605 | palabra o línea corta en trazos InkML | CER estricto 22,94 % en test de un escritor | MIT | Hub de Hugging Face, research preview |
+| InkCommons M2.9 preview | mismo paquete y arquitectura | idem | CER estricto 32,75 % (plana) en el mismo test | MIT | tag `m2.9-preview` |
+| Control sin tinta real del mismo estudio | misma arquitectura | idem | 17,3 % en desarrollo (media de 3 semillas) | no disponible | interno del estudio |
+| Modelos de reconocimiento de escritura basados en imagen (OCR) | no disponible | imágenes de página | no disponible | no disponible | no disponible |
+
+No se ha encontrado en la información proporcionada ninguna comparativa externa frente a otros reconocedores de tinta; la única comparación disponible es interna entre versiones y contra el brazo de control del propio estudio.
 
 ## Limitaciones y advertencias
 
-- Modelo experimental de investigacion: el propio autor advierte que debe revisarse cada sugerencia contra la tinta.
-- Precision baja en tinta real: WER estricto del 62,54% en ingles real con solo tres escritores; no hay datos de tinta francesa real ni de evaluacion de linea real.
-- Los resultados en frances e ingles de linea provienen exclusivamente de tinta sintetica y no predicen el rendimiento en edades, dispositivos, estilos de escritura o alfabetos distintos del latin.
-- No procesa fotos, escaneos ni segmentacion de pagina; la transcripcion automatica sin revision queda fuera de alcance.
-- El test en neerlandes no demuestra cobertura de ese idioma.
-- El wrapper JavaScript no permite fijar los parametros ajustados del decodificador; para reproducir las metricas hay que usar `inkrec` nativo.
-- Requiere conservar el alfabeto byte a byte (incluido el espacio y el salto de linea final) y mantener el bundle unido bajo `models/release/m2.5-preview` con verificacion `sha256sum`.
-- Licencia MIT: permite uso comercial, pero sin garantias y con la responsabilidad de validar el modelo en el dominio propio.
-- Riesgo de alucinacion en el sentido de transcripciones plausibles pero incorrectas: el decodificador con LM de caracteres puede sesgar hacia palabras frecuentes.
+- El checkpoint es experimental y de vista previa de investigación; no está pensado para transcripción automática sin revisión.
+- Entrada restringida a tinta digital ya segmentada en palabra o línea corta. Fotos, escaneos, segmentación de página y transcripción automática quedan fuera del alcance declarado.
+- La mejora de 32,75 % a 22,94 % se midió en líneas separadas de un único escritor adulto, y la selección se hizo sobre ese mismo escritor. Parte de la ganancia puede ser adaptación a ese escritor y no generalización a otros.
+- La regla de selección se enmendó después de ver los resultados de desarrollo, lo cual condiciona la interpretación del resultado de test.
+- Ambos modelos empeoran entre 14 y 16 puntos en la mitad de test respecto a la de desarrollo por cuatro frases consecutivas que excedían el ancho del pad y se escribieron en dos filas; un lector de una sola línea mezcla las filas (CER aproximado de 50 a 65 % en ambos modelos). No hay soporte para líneas de varias filas.
+- Cada mitad de evaluación consta de 40 líneas de un único escritor; el tamaño de muestra es pequeño.
+- No hay pruebas de precisión para estilos de escritura, dispositivos, edades o alfabetos distintos del latino.
+- El modelo no aporta predicciones sobre su propia fiabilidad; no se documentan sesgos específicos más allá de la limitación de datos de un solo escritor.
+- Licencia MIT: permite uso comercial, pero la condición de research preview y la falta de garantías de generalización desaconsejan su uso directo en producción sin validación propia.
+- Los pesos están fijados al commit `c864e49` (tag `m2.10-preview`); los commits posteriores solo cambian la model card y `SHA256SUMS`.
 
 ## Enlaces
 
-- Repositorio en Hugging Face: https://huggingface.co/InkCommons/inkcommons-recognition-preview
-- Repositorio de codigo fuente: https://github.com/InkCommons/inkcommons-recognition
-- Protocolo de evaluacion: https://github.com/InkCommons/inkcommons-recognition/blob/bc1f7b5/docs/evaluation.md
-- Informe M2.4c: https://github.com/InkCommons/inkcommons-recognition/blob/84e0d72/eval/reports/m2.4c-full-model.md
-- Informe M2.4d: https://github.com/InkCommons/inkcommons-recognition/blob/bc1f7b5/eval/reports/m2.4d-retention.md
-- Wrapper JavaScript (WASM): https://github.com/InkCommons/inkcommons-recognition/tree/bc1f7b5/crates/wasm
-- Registro de datasets: https://github.com/InkCommons/inkcommons-recognition/blob/bc1f7b5/data/datasets.toml
+- Repositorio de Hugging Face: https://huggingface.co/InkCommons/inkcommons-recognition-preview
+- Commit de pesos `c864e49`: https://huggingface.co/InkCommons/inkcommons-recognition-preview/tree/c864e49dde807e672387cb8f9a6e5f5ab3cf75cf
+- Informe de evaluación M2.10: https://github.com/InkCommons/inkcommons-recognition/blob/fadeb512515322a8272c98d23b35ac86299a3c22/eval/reports/m2.10-real.md
+- Umbrales de selección `m2.10-real.toml`: https://github.com/InkCommons/inkcommons-recognition/blob/fadeb512515322a8272c98d23b35ac86299a3c22/eval/thresholds/m2.10-real.toml
+- Protocolo de evaluación: https://github.com/InkCommons/inkcommons-recognition/blob/fadeb512515322a8272c98d23b35ac86299a3c22/docs/evaluation.md
+- Repositorio principal: https://github.com/InkCommons/inkcommons-recognition

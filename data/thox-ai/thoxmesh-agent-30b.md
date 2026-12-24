@@ -1,86 +1,110 @@
 # Thox-ai/ThoxMesh-Agent-30B
 
 ## Resumen
-ThoxMesh-Agent-30B es un paquete de configuración publicado por Thox-ai sobre los pesos del modelo Qwen3-30B-A3B de Alibaba Cloud, un transformer con arquitectura de mezcla de expertos (MoE) de 30.000 millones de parámetros totales y unos 3.000 millones activos por token. El repositorio de Hugging Face no contiene pesos: incluye un `Modelfile` de Ollama, un manifiesto de release y un paquete de conocimiento en JSONL (THOX Knowledge Pack v0.1) que se aplican en tiempo de ejecución sobre el modelo base.
 
-El autor declara explícitamente que no ha entrenado ni ajustado los pesos: estos son idénticos byte a byte a la release original de Qwen. El valor añadido es un perfil de sistema orientado a agentes, un conjunto de prompts de razonamiento empresarial y ocho entradas verificadas de conocimiento sobre la plataforma THOX. El modelo se distribuye como build ejecutable en Ollama (`ollama run Thox-ai/thoxmesh-agent-30b`).
+ThoxMesh-Agent-30B es un empaquetado de Qwen3-30B-A3B (modelo MoE de Alibaba Cloud con 30.000 millones de parametros totales y unos 3.000 millones activos por token) publicado por Thox-ai. El repositorio no contiene pesos nuevos ni entrenamiento: segun el propio autor, "THOX did not train these weights". Lo que anade Thox es un perfil de sistema de agente, un paquete de prompts de razonamiento orientado a entorno empresarial y el "THOX Knowledge Pack v0.1", distribuidos como build ejecutable en Ollama y como GGUF cuantizado Q4_K_M de 18,56 GB.
 
-Es relevante como ejemplo de empaquetado de agentes sobre un MoE eficiente de licencia Apache-2.0, pero conviene tratarlo como una configuración reproducible, no como un modelo nuevo. No aporta mejoras de rendimiento sobre el base ni capacidades adicionales más allá del condicionamiento por prompt.
+El objetivo declarado es ofrecer un agente conversacional listo para usar via `ollama run` que siga la persona y el encuadre de tarea definidos por la aplicacion anfitriona y que fundamente las respuestas sobre la plataforma Thox en su Knowledge Pack. Es relevante como ejemplo de la categoria "configuration-derived models": artefactos cuyo valor es la configuracion, el prompt y la cuantizacion, no los pesos.
 
-## Especificaciones técnicas
+Las mediciones publicadas indican que la configuracion reduce ligeramente la precision en razonamiento frente a la base (GSM8K 96,0% a 92,0%; ARC-Challenge 94,0% a 92,0%) mientras mejora de forma marginal el uso nativo de herramientas (58,0% frente a 56,0%) y reduce la longitud media de respuesta. La evaluacion se hizo con 50 items por conjunto y un prompt de sistema plano, sustituyendo la persona propia de la pagina.
 
-| Parámetro | Valor |
+## Especificaciones tecnicas
+
+| Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer con mezcla de expertos (MoE), base Qwen3-30B-A3B |
-| Parámetros totales | 30B |
-| Parámetros activos | ~3B por token |
-| Longitud de contexto | 8.192 tokens verificados en la evaluación del autor (el máximo del base no se detalla en la información disponible) |
-| Tipos de cuantización | No disponible (el build de Ollama usa el formato del runner; el digest base pesa 18,56 GB) |
-| Idiomas soportados | Inglés (declarado); el base Qwen3 es multilingüe, pero la ficha solo declara `en` |
-| Licencia | Apache-2.0 (heredada de Qwen3) |
-| Formato de pesos | Modelfile de Ollama; los pesos se descargan del pin `qwen3:30b-a3b` |
+| Arquitectura | Transformer mixture-of-experts (MoE), base Qwen/Qwen3-30B-A3B |
+| Parametros totales | 30B |
+| Parametros activos | ~3B (MoE) |
+| Longitud de contexto | no disponible en la informacion proporcionada |
+| Tipos de cuantizacion | Q4_K_M (unico archivo publicado, 18,56 GB) |
+| Idiomas soportados | Ingles (en) |
+| Licencia | Apache-2.0 (heredada de la base) |
+| Formato de pesos | GGUF / Ollama Modelfile (pesos base identicos byte a byte a los de Qwen/Qwen3-30B-A3B) |
 
 ## Arquitectura y entrenamiento
-La arquitectura subyacente es la de Qwen3-30B-A3B: un transformer decoder-only con capas de mezcla de expertos que activa aproximadamente 3.000 millones de parámetros por token, lo que reduce el coste de inferencia frente a un modelo denso del mismo tamaño. El autor no documenta detalles adicionales de la arquitectura (número de expertos, top-k, atención, etc.) en la información disponible.
 
-No hay entrenamiento, fine-tuning ni modificación de pesos por parte de Thox-ai. El trabajo se limita a tres artefactos: un perfil de sistema THOX en el `Modelfile`, un paquete de prompts de razonamiento y el Knowledge Pack v0.1 (8 entradas JSONL verificadas, 4.652 bytes). El manifiesto fija la versión del pin base y del paquete de conocimiento. No se documentan fases de RLHF, DPO ni datos de entrenamiento propios.
+Hereda la arquitectura mixture-of-experts de Qwen3-30B-A3B: 30.000 millones de parametros totales con aproximadamente 3.000 millones activos por token, lo que permite throughput alto con un footprint de memoria muy inferior al de un denso de 30B. Thox no entrena ni afina los pesos; toda la variacion respecto a la base proviene de la configuracion (perfil de sistema de agente), del paquete de prompts de razonamiento, del Knowledge Pack v0.1 y de la cuantizacion Q4_K_M.
+
+No se detallan en la informacion disponible el numero de tokens de entrenamiento, la composicion del dataset ni el uso de RLHF o DPO; corresponderian a la model card original de Qwen3-30B-A3B. Las mediciones se realizaron con "thinking on", es decir, con el modo de razonamiento de Qwen3 activado (etiquetas think), y con las semillas fijadas por item.
 
 ## Capacidades
-- Generación de texto y razonamiento general heredados de Qwen3-30B-A3B.
-- Adopción de la persona de agente y el encuadre de tarea que la aplicación anfitriona proporcione en tiempo de ejecución.
-- Respuestas fundamentadas sobre la plataforma THOX a partir del Knowledge Pack v0.1 (8 de 8 temas respondidos con pasajes verificados en la evaluación del autor).
-- Explicación del enrutamiento de solicitudes completo de MeshStack frente a paralelismo tensorial.
-- No incluye herramientas propias ni realiza inferencia distribuida.
-- Soporte de tool calling y function calling: no disponible como capacidad empaquetada; depende de las herramientas que inyecte el host.
-- Capacidades multimodales, de audio o modo thinking explícito: no documentadas en la información disponible.
+
+- Generacion de texto en ingles y razonamiento multi-paso con modo thinking (etiquetas think).
+- Razonamiento matematico: GSM8K 92,0% y MATH niveles 1–4 66,0% sobre el conjunto de evaluacion de Thox.
+- Razonamiento cientifico de conocimiento general: ARC-Challenge 92,0%.
+- Llamada a funciones nativa: en 58,0% de 146 prompts held-out se emite llamada nativa; coincidencia exacta en 44,0%.
+- Abstenerse cuando ninguna herramienta encaja: 100,0% en 100 preguntas de control sin herramienta aplicable.
+- Seguimiento de persona de agente y encuadre de tarea definidos por la aplicacion anfitriona.
+- Fundamentacion (grounding) sobre el THOX Knowledge Pack v0.1: 8/8 en el test de grounding declarado por el autor.
+- Explicacion de MeshStack como enrutado por peticion completa.
+- No incluye vision, audio ni herramientas propias embebidas.
 
 ## Casos de uso
-- Asientos de agente en flotas tipo THOX: el modelo recibe persona y herramientas del host en tiempo de ejecución, por lo que encaja en orquestadores que inyectan contexto por sesión.
-- Soporte interno sobre la plataforma THOX: responde preguntas sobre marca, enrutamiento y arquitectura apoyándose en el Knowledge Pack, con pasajes verificados como fuente.
-- Pruebas de resistencia a alucinación de topología: el smoke test incluye una trampa de topología fabricada (verificar MeshStack en tres nodos), útil para validar guardarraíles en pipelines de evaluación.
-- Despliegue en estaciones de trabajo con GPU de 16 GB: el footprint cargado medido es de 14,99 GB, lo que permite ejecución local en hardware de gama alta de consumo.
-- Prototipado rápido de agentes conversacionales: el build de Ollama se levanta con un solo comando, adecuado para demos y validación de flujos multi-turno.
-- Generación de texto largo en inglés: con 52,23 tok/s medidos en generación extensa (3.386 tokens evaluados), sirve para tareas de redacción y resumen en ese idioma.
-- Base para comparativas de empaquetado: al ser pesos idénticos al upstream, permite aislar el efecto del perfil de sistema frente al modelo original.
+
+- Agente conversacional en Ollama para desarrollo local: `ollama run Thox-ai/thoxmesh-agent-30b` habilita un agente con ~3B parametros activos y footprint cargado de 14,99 GB, adecuado para prototipado en estaciones de trabajo con GPU de 24 GB.
+- Soporte interno sobre la plataforma Thox: el Knowledge Pack v0.1 actua como base de conocimiento de referencia, de modo que las respuestas sobre productos Thox se anclan a material versionado en lugar de depender solo del conocimiento parametrico.
+- Orquestacion de herramientas en backends de agentes: soporta function calling nativo, con un 100% de no-llamada correcta cuando ninguna herramienta aplica, lo que reduce llamadas espurias en pipelines que ofrecen un catalogo amplio de funciones.
+- Asistentes con identidad controlada: el perfil de sistema permite que una aplicacion host imponga persona, tono y marco de tarea sin reentrenar pesos.
+- Tareas de razonamiento con control de verbosidad: las respuestas medianas son mas cortas que en la base (791 frente a 855 tokens en GSM8K; 468 frente a 525 en ARC-Challenge), util en entornos con coste por token o ventanas de contexto ajustadas.
+- Evaluacion comparativa de "configuration-derived models": util para investigadores que quieran medir cuanto del comportamiento de agente proviene de la configuracion y no del entrenamiento, con evaluaciones reproducibles y semillas fijadas.
+- Despliegue en servidor de inferencia gestionado: al ser pesos Qwen3-30B-A3B en GGUF, puede servirse con llama.cpp o integradores compatibles en lugar de Ollama, aunque la model card solo documenta el build de Ollama.
 
 ## Benchmarks y rendimiento
-No se han publicado resultados de benchmarks estándar (MMLU, HumanEval, GSM8K) en la información disponible. El autor solo reporta métricas de su propia evaluación:
 
-| Métrica | Resultado | Condiciones |
+Evaluacion estandar de THOX, ejecutada el 2026-12-13 sobre el modelo publicado en Ollama (ollama 0.40.22, thinking on, semilla por item, prompt de sistema plano, GPU NVIDIA L40S en AWS). 50 items por conjunto en GSM8K, MATH L1–4 y ARC-Challenge; 146 prompts de function calling; 100 preguntas sin herramienta aplicable.
+
+| Test | Base Qwen3-30B-A3B | ThoxMesh-Agent-30B |
 |---|---|---|
-| Throughput en generación larga | 52,23 tok/s | 3.386 tokens evaluados, host compartido x86_64 |
-| Footprint cargado | 14,99 GB | VRAM + RAM del sistema según planificación del runner |
-| Contexto de carga | 8.192 tokens | Carga correcta |
-| Smoke test de fábrica | 3/3 | Sin herramientas del host |
-| Grounding del Knowledge Pack | 8/8 | Pasajes verificados |
+| GSM8K accuracy | 96,0% | 92,0% |
+| MATH L1–4 accuracy | 68,0% | 66,0% |
+| ARC-Challenge accuracy | 94,0% | 92,0% |
+| Tool calls: llamada nativa emitida | 56,0% | 58,0% |
+| Tool calls: coincidencia exacta | 40,0% | 44,0% |
+| Sin llamada cuando no encaja herramienta | 100,0% | 100,0% |
+| GSM8K tokens medianos de respuesta | 855 | 791 |
+| MATH tokens medianos de respuesta | 1.396 | 1.346 |
+| ARC tokens medianos de respuesta | 525 | 468 |
+
+El autor advierte que el margen de error es de ±4 puntos con 150 items y ±7 con 50, por lo que las diferencias de 2 puntos en razonamiento y de 2 a 4 puntos en tool calling deben tratarse como empates. Otras cifras declaradas en la tarjeta anterior, no remedidas para esta pagina: 52,23 tok/s en generacion de texto largo (2026-11-01, host compartido), footprint cargado 14,99 GB, smoke test 3/3 y grounding del Knowledge Pack 8/8.
 
 ## Requisitos de hardware
-- VRAM estimada: el autor mide 14,99 GB de footprint combinado (VRAM + RAM) con contexto de 8.192 tokens; el pin base descargado pesa 18,56 GB.
-- GPU recomendadas: no especificadas por el autor; una GPU de clase 16 GB es el mínimo observado en su evaluación.
-- GPU de consumo: cabe en tarjetas de 16 GB o más (por ejemplo, RTX 4080/4090 o equivalentes), con posible offload a RAM del sistema.
-- Despliegue: Ollama es la vía soportada (`ollama run Thox-ai/thoxmesh-agent-30b` o build local con `ollama create`). vLLM, llama.cpp o TGI no se mencionan en la información disponible.
-- Latencia y throughput: 52,23 tok/s en generación larga bajo host compartido; el autor lo describe como suelo, no como perfil de estación de trabajo dedicada.
+
+- VRAM/almacenamiento: el archivo Q4_K_M pesa 18.556.685.856 bytes (18,56 GB); footprint cargado declarado de 14,99 GB. Necesita una GPU o un equipo con al menos ~19 GB disponibles para el archivo y margen para el contexto KV.
+- GPU recomendadas: NVIDIA L40S (usada en la evaluacion), A100, H100, RTX 4090 (24 GB, cabe en Q4_K_M con contexto moderado).
+- Consumer GPU: cabe en RTX 4090 / RTX 3090 de 24 GB y en GPU de 16 GB solo con cuantizaciones mas agresivas que no se publican en este repositorio.
+- Dispositivos Thox: no es compatible; la propia tarjeta indica que ThoxMini y ThoxClip tienen 12 GB de RAM y el archivo Q4_K_M de 18,6 GB supera esa cifra.
+- Despliegue: Ollama (`ollama run Thox-ai/thoxmesh-agent-30b`) es la via documentada; GGUF tambien es ejecutable con llama.cpp. vLLM y TGI no se mencionan en la informacion proporcionada.
+- Rendimiento: 52,23 tok/s en texto largo segun la medicion del autor (2026-11-01, host compartido); latencia no disponible.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parámetros | Activos | Contexto | Licencia | Formato | Notas |
-|---|---|---|---|---|---|---|
-| ThoxMesh-Agent-30B | 30B | ~3B | 8.192 verificados | Apache-2.0 | Modelfile Ollama | Pesos idénticos a Qwen3-30B-A3B; solo empaquetado |
-| Qwen3-30B-A3B | 30B | ~3B | No disponible en esta ficha | Apache-2.0 | Safetensors, GGUF, etc. | Modelo base upstream; sin perfil THOX |
-| Alternativas MoE de tamaño similar | No disponible | No disponible | No disponible | No disponible | No disponible | No se aportan datos comparables en la información disponible |
+| Modelo | Parametros | Contexto | Rendimiento (GSM8K / ARC-C) | Licencia | Disponibilidad |
+|---|---|---|---|---|---|
+| ThoxMesh-Agent-30B | 30B totales, ~3B activos (MoE) | no disponible | 92,0% / 92,0% (evaluacion THOX, n=50) | Apache-2.0 | Ollama y repo HF (packaging) |
+| Qwen3-30B-A3B (base) | 30B totales, ~3B activos (MoE) | no disponible | 96,0% / 94,0% (misma evaluacion) | Apache-2.0 | Hugging Face, Ollama, amplio ecosistema |
+| Qwen2.5-7B-Instruct | 7B densos | no disponible | no disponible | Apache-2.0 | Hugging Face, Ollama |
+
+Frente a su base, ThoxMesh-Agent-30B no aporta pesos nuevos y muestra cifras de razonamiento dentro del margen de error; su diferenciacion esta en la configuracion de agente, el Knowledge Pack y el flujo de Ollama. No se dispone de resultados de modelos de agente comparables en la informacion proporcionada.
 
 ## Limitaciones y advertencias
-- No es un modelo entrenado: los pesos son byte a byte los de Qwen3-30B-A3B; cualquier mejora atribuida al empaquetado proviene solo del condicionamiento por prompt.
-- El Knowledge Pack cubre únicamente 8 entradas verificadas; fuera de ese dominio el modelo responde con el conocimiento general del base y puede alucinar.
-- Solo declara inglés; el rendimiento en castellano no está evaluado ni garantizado por el autor.
-- No incluye herramientas propias ni inferencia distribuida; requiere que el host inyecte persona y herramientas.
-- El throughput de 52,23 tok/s se midió en un host compartido y debe tratarse como cota inferior, no como referencia de producción.
-- Licencia Apache-2.0: permite uso comercial, pero obliga a conservar el aviso de Apache y los avisos de Qwen sobre los pesos upstream.
-- Repositorio con 0 descargas y 0 likes en el momento de la consulta; sin validación independiente de la comunidad.
-- No se documentan sesgos específicos; aplican los del modelo base Qwen3, no evaluados en esta ficha.
+
+- No es un modelo entrenado: los pesos son byte a byte los de Qwen/Qwen3-30B-A3B; el autor asi lo declara ("PACKAGING ONLY").
+- Regresion ligera en razonamiento frente a la base (GSM8K -4 puntos absolutos, ARC-Challenge -2), aunque el autor considera estas diferencias dentro del ruido muestral.
+- Sin herramientas propias ni inferencia distribuida: no cumple por si mismo las promesas de "Mesh" o "distributed" que sugiere el nombre.
+- Idioma: solo ingles declarado; no hay garantia de calidad en castellano.
+- Evaluacion con conjuntos pequenos (50 items por prueba de razonamiento) y un unico run de 2026-12-13; las cifras de 52,23 tok/s proceden de un host compartido y no son reproducibles directamente.
+- Licencia Apache-2.0 heredada: permite uso comercial, pero conviene verificar las condiciones de la model card original de Qwen3-30B-A3B.
+- Riesgo de alucinacion en afirmaciones sobre la plataforma Thox fuera del Knowledge Pack v0.1; el grounding se midio solo con 8 preguntas.
+- Longitud de contexto no documentada en la informacion disponible.
+- Repositorio de 0,0 GB: el archivo GGUF se referencia via Ollama desde la base fijada, lo que anade una dependencia externa en el despliegue.
+- Los benchmarks de la tarjeta anterior (grounding 8/8, smoke 3/3, 52,23 tok/s) no fueron remedidos para la version actual de la pagina.
 
 ## Enlaces
-- Hugging Face: https://huggingface.co/Thox-ai/ThoxMesh-Agent-30B
+
+- Modelo en Hugging Face: https://huggingface.co/Thox-ai/ThoxMesh-Agent-30B
 - Modelo base: https://huggingface.co/Qwen/Qwen3-30B-A3B
-- Ejecución en Ollama: `ollama run Thox-ai/thoxmesh-agent-30b`
-- Descarga del paquete: `hf download Thox-ai/ThoxMesh-Agent-30B --local-dir ./ThoxMesh-Agent-30B`
+- Badges del proyecto: https://huggingface.co/Thox-ai/ThoxMesh-Agent-30B/resolve/main/assets/thoxmesh-agent-30b-badges.png
+- Diagrama de construccion y ejecucion: https://huggingface.co/Thox-ai/ThoxMesh-Agent-30B/resolve/main/assets/thoxmesh-agent-30b-stack.png
+- Grafico de precision: https://huggingface.co/Thox-ai/ThoxMesh-Agent-30B/resolve/main/assets/thoxmesh-agent-30b-accuracy.png
+- Grafico de tool calling: https://huggingface.co/Thox-ai/ThoxMesh-Agent-30B/resolve/main/assets/thoxmesh-agent-30b-tools.png
+- Grafico de longitud de respuesta: https://huggingface.co/Thox-ai/ThoxMesh-Agent-30B/resolve/main/assets/thoxmesh-agent-30b-tokens.png

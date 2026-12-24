@@ -2,102 +2,96 @@
 
 ## Resumen
 
-DeepSeek-V4.1-Flash-1214-Profundus-RAD es un contenedor híbrido en formato RAD2 (`B2-1214-hybrid.rad`, 372,70 GiB) del modelo `deepseek-ai/DeepSeek-V4.1-Flash-1214`, publicado por el usuario Noblistic y orientado al motor de inferencia Radiance (C++/HIP) sobre GPUs AMD RDNA4 (`gfx1201`). No es el modelo nativo ni una conversión estándar a GGUF/safetensors: es una conversión cuantizada de calidad prioritaria pensada para una máquina con 4 GPU RDNA4 de 32 GB y 256 GB de RAM en configuración TP4.
+Profundus Native v1 es un contenedor RAD2 nativo del modelo DeepSeek-V4.1-Flash-1214, empaquetado por Noblistic para el motor de inferencia Radiance (C++/HIP) sobre GPU AMD RDNA4 con objetivo `gfx1201`. No se trata de un modelo entrenado desde cero, sino de una distribución optimizada del checkpoint oficial de DeepSeek, orientada a servir el modelo con los pesos tal y como el checkpoint los almacena, sin recuantizar.
 
-El modelo base es un transformer híbrido MoE de 763B parámetros totales y aproximadamente 32B activos, con 40 capas de MLA dispersa, 384 expertos (top-6 enrutados más 1 compartido), tabla Engram, borrador DSpark de 3 etapas y torre de visión nativa. El contenedor mantiene la ventana de contexto de 512.000 tokens con YaRN×16 y caché KV en FP8 (E4M3).
+El modelo base es un transformer MoE de 763.000 millones de parámetros totales con aproximadamente 32.000 millones activos: 40 capas de atención MLA dispersa, 384 expertos enrutados por capa (top-6 más un experto compartido), una tabla Engram de gran tamaño, un drafter DSpark de tres etapas y una torre de visión nativa. El contenedor ocupa 510.299.095.040 bytes (475,25 GiB) en disco y admite hasta 512.000 tokens de contexto con YaRN×16 ya integrado.
 
-Su relevancia es acotada pero específica: es un ejemplo de despliegue de un MoE de gran escala sobre hardware AMD consumer/prosumer mediante un motor alternativo a vLLM o llama.cpp, con decisiones técnicas explícitas (tabla Engram sin pérdida, suelo de cuantización de 2,1 bpw, torre de visión en BF16) y un aviso claro de que se trata de software beta.
+Su relevancia radica en que es una de las pocas distribuciones públicas orientadas específicamente al stack de AMD (ROCm/HIP, RDNA4, MXFP4 y FP8 nativos), con rutas de kernel verificadas para los formatos de peso del checkpoint y con decodificación especulativa mediante el drafter DSpark. La licencia del contenedor es MIT, heredada del modelo base.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer híbrido MoE con MLA dispersa (40 capas), tabla Engram, borrador DSpark de 3 etapas y torre de visión nativa |
+| Arquitectura | Transformer MoE con MLA dispersa (40 capas), 384 expertos enrutados + 1 compartido, tabla Engram, torre de visión nativa y drafter DSpark de 3 etapas |
 | Parametros totales | 763B |
-| Parametros activos | ~32B (MoE con 384 expertos: top-6 enrutados + 1 compartido) |
-| Longitud de contexto | 512.000 tokens (YaRN×16 integrado) |
-| Tipos de cuantizacion | Expertos enrutados: `iq2_xxs` (capas 0-36) e `iq4_nl` (capas 37-39), 2,2453 bpw totales, suelo ≥2,1 bpw; densos/atención/compartidos en `q6_K`; tabla Engram en FP8 nativo con códigos afines `fp8exact`; expertos del borrador en MXFP4; `fc` en INT8 rotado (grupo 128, `fwht128`, escala bf16); caché KV en FP8 E4M3 |
+| Parametros activos | ~32B |
+| Longitud de contexto | Hasta 512.000 tokens (YaRN×16 integrado); baseline de referencia con `max-model-len: 250000` |
+| Tipos de cuantizacion | Nativo del checkpoint: block FP8 E4M3 con escalas E8M0 (bloques 32×32) en tronco denso/atención/expertos compartidos; MXFP4 (fp4_e2m1 con escalas E8M0 grupo-32) en expertos enrutados; BF16/F32 para embeddings, head, normas, router, indexador y compresor; KV cache en FP8 E4M3 |
 | Idiomas soportados | No disponible |
-| Licencia | MIT (contenedor y modelo base); motor Radiance bajo Apache-2.0 |
-| Formato de pesos | RAD2 (`.rad`), contenedor propietario del motor Radiance; no es safetensors ni GGUF |
+| Licencia | MIT (contenedor); motor Radiance Apache-2.0 |
+| Formato de pesos | RAD2 (`.rad`), 510.299.095.040 bytes (475,25 GiB); SHA-256 `3e736c8c4e00b3c7b274d2ceae5be65c826db983d61543a62af4d29d2be26af7` |
 
 ## Arquitectura y entrenamiento
 
-El modelo base es un transformer MoE híbrido de 40 capas con atención MLA dispersa, 384 expertos por capa (top-6 enrutados más un experto compartido), una tabla Engram de n-gramas, un borrador especulativo DSpark de tres etapas y una torre de visión nativa. La conversión a RAD2 conserva la tabla Engram en FP8 nativo con verificación bit-exacta en escritura (error de cuantización 0,000e+00, 206,00 GiB) y se sirve por streaming desde NVMe local, sin cuantizar. Los expertos enrutados usan cuantización de bloques de 2 a 4 bits y los pesos densos, de atención y compartidos se mantienen en `q6_K`. La torre de visión se conserva en BF16 (0,90 GiB) en RAM del host.
+El modelo base combina atención MLA dispersa en 40 capas con un MoE de 384 expertos enrutados (top-6 más un experto compartido) y un bloque Engram de más de 768 millones de filas por 256 dimensiones, codificado en E4M3 con escalas E8M0 y almacenado en disco en formato local con 188,83 GiB dedicados a la tabla Engram. El contenedor añade un drafter DSpark de tres capas con block size 5, 128 expertos MXFP4 top-3 y Markov de rango 256, acoplado con profundidad 5 y verificación por recorrido, más una torre de visión BF16 de 0,90 GiB que reside en RAM del host.
 
-No hay información disponible sobre los datos de entrenamiento del modelo base (número de tokens, composición del dataset, si hubo RLHF, DPO u otras etapas de alineamiento). El contenedor añade optimizaciones de inferencia: decodificación especulativa con borrador DSpark (profundidad fija 5, verificación por traversal, aceptación medida 0,45-0,53), una optimización de prefill denominada CED_SKIP que omite el trabajo de contexto de la capa 20 en chunks de prefill sin checkpoint (con guarda `n_ahead >= 2432` tokens) y cuantización rotada INT8 con transformada FWHT128 para la capa `fc` del borrador.
+La conversión a RAD2 se realizó mediante `rad-convert` el 17 de diciembre de 2026 con solo dos reglas de receta: convertir a f32 las dos puertas Engram (`blk.1` y `blk.14`) porque el checkpoint entrega la ganancia como dos factores BF16 cuyo producto es exacto. No se aplicó recuantización IQ1, q6_K ni IQ8R: 33.008 de los 33.010 pesos se conservan tal cual. No hay datos disponibles sobre el número de tokens de entrenamiento, la composición del dataset ni si el modelo base usó RLHF o DPO.
+
+Como innovaciones técnicas destacan la decodificación especulativa con presupuesto adaptativo de profundidad (profundidad 2 para una sola petición y profundidad 1 para 2-8 peticiones), el salto de capas en prefill (`CED_SKIP`, activo por defecto desde v296) que evita las capas 20-39 en los primeros fragmentos de prompts largos, y la residencia y fijación de expertos calientes (`expert-pin-top: 0.3`) que según el autor mejora +1,2 puntos el hit de decodificación general y reduce un 55 % la rotación de expertos.
 
 ## Capacidades
 
-- Generación de texto y razonamiento multi-paso, heredados del modelo base DeepSeek-V4.1-Flash-1214.
-- Procesamiento de imagen y texto (`pipeline_tag: image-text-to-text`) mediante torre de visión nativa en BF16.
-- Ventana de contexto de 512.000 tokens con YaRN×16, adecuada para documentos largos y conversaciones extensas.
-- Decodificación especulativa con borrador DSpark para reducir latencia en generación.
-- Caché KV en FP8 E4M3, con ahorro de memoria en contextos largos.
-- Soporte de cuantización mixta por capa y por componente (expertos, densos, tabla Engram, torre de visión).
-- No se documenta en la información disponible soporte explícito de tool calling, function calling ni modo de razonamiento con etiquetas think.
+- Generación de texto y razonamiento con ventana de hasta 512.000 tokens.
+- Procesamiento de imagen y texto (`image-text-to-text`) mediante torre de visión nativa en BF16.
+- Razonamiento multiturno y de varios pasos con contexto largo.
+- Decodificación especulativa integrada mediante drafter DSpark (profundidad adaptativa 1-2).
+- Prefill acelerado con salto de capas (`CED_SKIP`) para prompts extensos.
+- Servido en cuantización nativa FP8 y MXFP4 sin pérdida adicional de conversión.
+- Gestión de discrepancia de chat template corregida (`safe_text()`), que evita que un literal de etiqueta de imagen en texto plano rompa la conversación.
+- Soporte de tool calling, function calling y modo pensamiento (etiquetas think): no disponible en la información proporcionada.
+- Capacidades multilingües específicas: no disponible.
 
 ## Casos de uso
 
-- Análisis de documentos extensos: con 512.000 tokens de contexto, el modelo puede ingerir contratos, informes o código de repositorio completos en una sola pasada, útil para resumen y extracción estructurada.
-- Procesamiento de documentos con imágenes: la torre de visión nativa permite tareas de image-text-to-text como descripción de capturas, extracción de datos de formularios escaneados o análisis de diagramas técnicos.
-- Investigación en inferencia sobre AMD: el contenedor sirve como referencia reproducible para evaluar el motor Radiance y el rendimiento de MoE de gran escala sobre RDNA4 con TP4.
-- Evaluación de cuantización de calidad prioritaria: útil para estudiar el impacto de cuantizaciones mixtas (iq2_xxs, iq4_nl, q6_K, FP8 exacto) en un MoE de 763B con verificación bit-exacta de la tabla Engram.
-- Servicio de chat de contexto largo en entornos con hardware AMD: despliegue en una máquina de 4 GPU RDNA4 de 32 GB y 256 GB de RAM para conversaciones multi-turno con historial extenso.
-- Benchmarking de decodificación especulativa: permite medir aceptación de borrador (0,45-0,53) y throughput de prefill/decode en configuraciones TP4, útil para comparar estrategias de optimización.
-- Prototipado de pipelines multimodales en investigación: combinación de visión y contexto largo para tareas de razonamiento sobre documentos mixtos.
+- Atención al cliente automatizada: el modelo puede sostener conversaciones multiturno con historiales muy extensos gracias a su ventana de hasta 512.000 tokens y al salto de capas en prefill, que acelera el procesamiento de prompts largos.
+- Análisis documental con imágenes: la torre de visión nativa permite extraer información de capturas, diagramas o documentos escaneados dentro de un pipeline `image-text-to-text`.
+- Generación de código en producción: con ~32B parámetros activos por token, el MoE reduce coste de inferencia frente a un modelo denso de 763B y puede integrarse detrás de herramientas de completado siempre que se confirme soporte de tool calling.
+- Asistentes técnicos con razonamiento de varios pasos: la combinación de MoE, contexto largo y decodificación especulativa favorece tareas de análisis encadenado donde el cuello de botella es la latencia de los tokens intermedios.
+- Implantación en clústeres AMD RDNA4: el contenedor está construido expresamente para `gfx1201` y ROCm, lo que lo hace adecuado para organizaciones que no quieren depender de NVIDIA para servir modelos de este tamaño.
+- Experimentación en investigación sobre atención MLA dispersa y arquitecturas MoE de gran escala: los kernels WMMA FP8 y group-32 MXFP4 del motor Radiance están verificados y son reutilizables para evaluar variantes.
+- Inferencia con restricciones de memoria local: la tabla Engram puede transmitirse desde NVMe local, lo que permite servir el modelo aunque no quepa íntegramente en memoria de la GPU, a cambio de latencia adicional.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks de calidad (MMLU, HumanEval, GSM8K, KLD, QualityBench) en la información disponible. El autor indica explícitamente que el tablero de calidad formal está pendiente y que el objetivo es un KLD medio ≤ 0,05 frente a la mejor referencia disponible.
+No se han publicado resultados de benchmarks en la informacion disponible.
 
-Sí se publican mediciones de rendimiento de inferencia en la configuración de referencia (4× Radeon AI PRO R9700 32 GB, 247 GiB de RAM del host, imagen `v290-ds41-w58`, CED_SKIP activado):
-
-| Caso | tok/s pared (CED off → on) | Notas |
-|---|---:|---|
-| cold 16K | 2.111,9 → 2.234,6 | 7,06 s; solo el primer chunk de 8192 tokens es elegible |
-| cold 32K | 2.248,4 → 3.489,8 | 9,02 s |
-| cold 60K | 2.207,2 → 3.385,6 | 17,42 s |
-| cold 70K | 1.959,3 → 3.977,0 | 17,79 s |
-| resume 70K | 19.086,3 → 18.782,5 | 3,77 s; 65.536 tokens en caché |
-| live 249K cold request | ~3.267 | TTFT 76,47 s |
-
-Línea base híbrida previa a w58 (fixed-5, sin CED, chunk 2048): pendiente de decodificación de 52,8 tok/s de pared; prefill en frío de 1.571 a 1.860 tok/s según longitud (15.778 a 125.933 tokens); prefijo en caché de 0,21-0,23 s para ~31K-63K tokens. Receipt de arranque: `decode_tps 84,3` (diagnóstico del motor), memoria fijada 120,09 GiB frente a `ttm` 123,64 GiB, aceptación de borrador 0,45-0,53.
+Los únicos datos numéricos de rendimiento son del motor: verificación de kernel dense GEMM WMMA FP8 con 156/156 pruebas y peor `rel_l2` de 1,9e-4, y mejoras de perfilado de expertos (+1,2 puntos de hit de decodificación general, +5,2 puntos tras prefill, -55 % de rotación de expertos) medidas en el equipo del autor.
 
 ## Requisitos de hardware
 
-- VRAM estimada: el contenedor pesa 372,70 GiB en disco; en la configuración de referencia se fijan 120,09 GiB de memoria en GPU con `ttm` de 123,64 GiB, más la tabla Engram (206,00 GiB) en streaming desde NVMe y la torre de visión (0,90 GiB) en RAM del host.
-- GPU recomendadas: 4× AMD Radeon AI PRO R9700 de 32 GB (RDNA4, `gfx1201`) en TP4, que es la configuración de referencia del autor. Requiere arquitectura `gfx1201`.
-- No cabe en GPU consumer de gama alta convencional (RTX 4090, 24 GB) ni en una única GPU de 32 GB: el diseño exige 4 GPU de 32 GB más 256 GB de RAM del host.
-- Opciones de despliegue: motor Radiance (C++/HIP) con imagen de referencia `localhost/radiance-prod:v290-ds41-w58` (rama `ds41/prod`, commit `98489c5660051bf92cb10da1b46cea90b41a1289`). No se documenta soporte para vLLM, llama.cpp, Ollama ni TGI.
-- Latencia y throughput: ver tabla de benchmarks. TTFT de 76,47 s en una petición en frío de 249K tokens; decodificación de pared de 52,8 tok/s en la línea base y `decode_tps` de 84,3 en diagnóstico del motor.
+- VRAM estimada: el contenedor pesa 475,25 GiB en disco, de los cuales 188,83 GiB corresponden a la tabla Engram, que se transmite desde NVMe local y nunca se cuantiza; el resto de pesos exige decenas de cientos de GiB de memoria de GPU salvo que se reparta con tensor parallelism.
+- GPU: objetivo `gfx1201` (AMD RDNA4) con ROCm. La configuración de referencia es TP4, es decir, tensor parallelism sobre cuatro GPU.
+- GPU consumer: no cabe en una RTX 4090 ni en tarjetas de 24 GB; las tarjetas RDNA4 de gama alta son el mínimo razonable dentro del stack soportado, y aun así el modelo exige despliegue multi-GPU.
+- Opciones de despliegue: motor Radiance (C++/HIP) mediante su imagen de referencia `v300-pr1505-nohq-20261220`, con archivo de configuración validado por `radiance --config <archivo> --check`. vLLM, llama.cpp, Ollama y TGI no figuran como soportados en la información disponible.
+- Latencia y throughput: no disponibles; el autor solo reporta mejoras relativas de perfilado de expertos y la versión del motor (v300, 233 pruebas de host superadas).
 
 ## Comparativa con modelos similares
 
-| Modelo | Parámetros | Contexto | Licencia | Disponibilidad | Notas |
+| Modelo | Parametros | Contexto | Formato / motor | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| DeepSeek-V4.1-Flash-1214-Profundus-RAD | 763B totales, ~32B activos | 512.000 tokens | MIT | Contenedor RAD2 para Radiance (gfx1201) | Beta; sin benchmarks de calidad publicados |
-| deepseek-ai/DeepSeek-V4.1-Flash-1214 | 763B totales, ~32B activos | No disponible | No disponible | Modelo base en Hugging Face | Referencia nativa del que deriva este contenedor |
-| Qwen4-35B-A3B IQ8R (TP2) | ~35B totales, ~3B activos | No disponible | No disponible | Mencionado como lane complementario en el mismo motor | Citado en la model card como comparación de despliegue, no de calidad |
-
-No se dispone de datos de rendimiento de benchmarks de calidad para establecer una comparación cuantitativa con alternativas.
+| Profundus Native v1 (este) | 763B totales, ~32B activos | 512.000 tokens | RAD2, motor Radiance (ROCm) | MIT | Hugging Face, 0 descargas, 3 likes |
+| DeepSeek-V4.1-Flash-1214 (base) | 763B totales, ~32B activos | No disponible en la ficha | Checkpoint original de DeepSeek | MIT | Hugging Face |
+| RadianceDeepSeek41 (Pearcenator) | No disponible | No disponible | Motor Radiance | Según repositorio | GitHub |
+| Alternativas de otros laboratorios | No disponible | No disponible | No disponible | No disponible | No disponible |
 
 ## Limitaciones y advertencias
 
-- Software beta: el autor advierte de "rough edges" y de un fallo conocido de ordenación en el intercambio de modelos del motor, pendiente de corrección.
-- No es el modelo nativo: es una conversión híbrida de calidad prioritaria para una máquina concreta (4×32 GB RDNA4 + 256 GB RAM); el port nativo está en la hoja de ruta.
-- Sin benchmarks de calidad publicados: no hay KLD ni QualityBench; el objetivo declarado es KLD medio ≤ 0,05 frente a una referencia Q8 de 1214 aún no publicada.
-- Decodificación especulativa no bit-idéntica: los lotes de verificación mueven logprobs hasta ~0,26 nats y pueden cambiar un token en empates cercanos; para salida bit-idéntica hay que fijar `num-speculative-tokens: 0`, `draft-coupling: off` y `draft-verify: token`.
-- Exactitud de CED_SKIP verificada solo hasta 70K tokens (gate pendiente hasta 500K); fuera de ese rango no hay garantía medida de ausencia de pérdida.
-- Dependencia de hardware muy específica: requiere GPUs AMD RDNA4 `gfx1201` y el motor Radiance; no hay rutas de despliegue estándar (vLLM, llama.cpp, Ollama, TGI).
-- Dependencia de almacenamiento local: la tabla Engram (206,00 GiB) se sirve por streaming desde NVMe; no hay streaming por red.
-- Idiomas soportados no documentados en la información disponible.
-- Licencia MIT en el contenedor y en el modelo base; el motor Radiance es Apache-2.0. No se documentan restricciones adicionales de uso comercial.
-- Riesgo de alucinación y sesgos: no hay información específica del modelo base en la documentación proporcionada.
+- Dependencia fuerte de hardware AMD RDNA4 (`gfx1201`) y de ROCm; el contenedor no está pensado para GPU NVIDIA ni para stacks CUDA.
+- El despliegue exige multi-GPU: la configuración de referencia es TP4 y el tamaño del checkpoint es de 475,25 GiB, por lo que no es viable en una GPU consumer.
+- La tabla Engram (188,83 GiB) se transmite desde NVMe local, lo que introduce latencia y requiere un almacenamiento rápido y dedicado.
+- La versión del modelo y del motor está vinculada a una imagen de producción concreta (`v300`); cambios de versión pueden alterar banderas, comportamiento del scheduler o del drafter.
+- La cuantización MXFP4 en expertos enrutados y FP8 en el tronco denso implican menor precisión numérica que un checkpoint BF16; el autor no publica evaluaciones de degradación de calidad.
+- Uso de tool calling, agentes y modos de pensamiento: no confirmado en la información disponible; conviene validarlo antes de diseñar pipelines que dependan de ello.
+- Idiomas soportados no especificados: no hay garantía documentada para castellano u otros idiomas distintos del inglés.
+- Licencia MIT del contenedor: uso comercial permitido, pero el motor Radiance es Apache-2.0 y debe cumplirse esa licencia por separado.
+- Riesgo de alucinación inherente a un modelo de 763B en tareas de contexto muy largo: no hay datos de evaluación publicados que lo cuantifiquen.
+- Repositorio con 0 descargas y 3 likes en el momento de la consulta: ecosistema de usuarios reducido, por lo que el soporte comunitario y la validación independiente son limitados.
+- El README advierte a agentes de IA sobre no inventar banderas y validar la configuración con `--check`; ese aviso subraya la fragilidad de una configuración incorrecta en producción.
 
 ## Enlaces
 
-- Hugging Face: https://huggingface.co/Noblistic/DeepSeek-V4.1-Flash-1214-Profundus-RAD
+- Hugging Face del modelo: https://huggingface.co/Noblistic/DeepSeek-V4.1-Flash-1214-Profundus-RAD
 - Modelo base: https://huggingface.co/deepseek-ai/DeepSeek-V4.1-Flash-1214
 - Motor Radiance: https://codeberg.org/StillDeadcode/radiance
-- Repositorio de cuantización futura `radiance-ktq`: https://codeberg.org/keptn42/radiance-ktq
+- Repositorio RadianceDeepSeek41: https://github.com/Pearcenator/RadianceDeepSeek41
+- Referencia de PR upstream #1450 (DSpark verification depth budgeting) y #1505 (hardening de motor y scheduler): citadas en la model card sin URL directa disponible.

@@ -2,47 +2,50 @@
 
 ## Resumen
 
-4x-UltraSharp es un modelo de sobrescalado (upscaling) de imágenes basado en el modelo ESRGAN original, adaptado y empaquetado por el autor Mr-J-369 para su ejecución en la NPU de dispositivos Android con chips Qualcomm Snapdragon. El repositorio no contiene pesos en formato tradicional (safetensors o GGUF), sino artefactos QNN compilados específicamente para la unidad de procesamiento neuronal de Qualcomm, distribuidos en tres variantes según la generación del chip (min, 8gen1 y 8gen2). El pipeline declarado en Hugging Face es text-to-image, aunque el propósito real del modelo es el aumento de resolución de imágenes por un factor de 4x.
+4x-UltraSharp es un modelo de reescalado de imagen (upscaling) 4x derivado del modelo original publicado en OpenModelDB y redistribuido por el usuario Mr-J-369 en formato QNN compilado para NPU de Qualcomm. Se trata de un modelo de la familia text-to-image en su etiquetado de pipeline, pero su funcion real es la mejora de resolucion de imagenes generadas o reales, con variantes orientadas a realism (upscaler_realistic) y anime (upscaler_anime).
 
-El modelo se integra en dos aplicaciones Android: Fancy AI (desarrollada por el propio autor) y Local Dream (de xororz). Su relevancia actual reside en la ejecución local de tareas de visión en dispositivos móviles de gama alta, sin depender de la nube, aprovechando la aceleración por hardware de la NPU Hexagon de Qualcomm. El repositorio es de muy pequeño tamaño (0,1 GB) y no cuenta con descargas ni interacciones en el momento de la consulta.
+El repositorio distribuye artefactos empaquetados en ZIP para su carga directa en aplicaciones moviles Android que ejecutan inferencia sobre la NPU de chips Snapdragon mediante el runtime QNN. Se ofrecen tres variantes segun la generacion de chip: "min" (compatibilidad con 7gen1, 8sgen3 y similares), "8gen1" (Snapdragon 8 Gen 1 y superiores) y "8gen2" (Snapdragon 8 Gen 2 y superiores, con mayor velocidad).
 
-La información disponible es escasa: no se detallan parámetros, arquitectura interna, datos de entrenamiento ni resultados de benchmarks. La model card se limita a instrucciones de uso de los ficheros y a la referencia al modelo original en OpenModelDB.
+Es relevante ahora porque ejemplifica un patron creciente: modelos de vision recompilados para aceleradores moviles especificos (NPU Qualcomm) y distribuidos como paquetes listos para consumo en apps de terceros, con implicaciones en portabilidad, licencia y reproducibilidad.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | no disponible (modelo de upscaling derivado de 4x-UltraSharp / ESRGAN) |
-| Parametros totales | no disponible |
-| Parametros activos | no aplica (no es MoE) |
-| Longitud de contexto | no aplica |
-| Tipos de cuantizacion | no disponible (artefactos QNN precompilados para NPU Qualcomm) |
-| Idiomas soportados | no disponible |
+| Arquitectura | No disponible (modelo de upscaling de imagen basado en el modelo 4x-UltraSharp de OpenModelDB; arquitectura concreta no declarada) |
+| Parametros totales | No disponible |
+| Parametros activos | No aplica (no es MoE) |
+| Longitud de contexto | No disponible |
+| Tipos de cuantizacion | No disponible (artefactos compilados para QNN, con variantes min/8gen1/8gen2 segun el chip) |
+| Idiomas soportados | No disponible (modelo de imagen) |
 | Licencia | apache-2.0 |
-| Formato de pesos | QNN (artefactos compilados para NPU Qualcomm, distribuidos en ZIP) |
+| Formato de pesos | No disponible (ZIP con artefactos QNN para NPU Qualcomm; no se especifica si safetensors, ONNX o binario QNN) |
 
 ## Arquitectura y entrenamiento
 
-No se dispone de información sobre la arquitectura interna del modelo en la documentación proporcionada. Por la referencia al modelo original 4x-UltraSharp de OpenModelDB, se trata de una red de superresolución basada en la familia ESRGAN, orientada a aumentar la resolución de imágenes por un factor de 4. El autor no documenta el número de parámetros, la composición del dataset de entrenamiento ni si hubo fases de ajuste fino o preferencia.
+No se dispone de informacion sobre la arquitectura interna, el numero de parametros ni el proceso de entrenamiento del modelo. El model card unicamente indica que proviene de OpenModelDB (https://openmodeldb.info/models/4x-UltraSharp) y que el autor ha empaquetado tres variantes compiladas para NPU Qualcomm: min, 8gen1 y 8gen2. Tampoco se documentan datos de entrenamiento, tokens, composicion del dataset ni tecnicas de RLHF/DPO (no aplicables a un modelo de upscaling de imagen).
 
-La innovación técnica destacable no está en el modelo en sí, sino en su empaquetado: los pesos se compilan en formato QNN para ejecutarse en la NPU Hexagon de los chips Snapdragon, con tres variantes de compatibilidad (min para chips no insignia como 7gen1 o 8sgen3, 8gen1 para Snapdragon 8gen1 y superiores, y 8gen2 para Snapdragon 8gen2 y superiores, con mayor velocidad en estos últimos). No se detallan técnicas de entrenamiento, destilación ni cuantización más allá de la compilación para NPU.
+La innovacion tecnica observable es la compilacion a QNN para ejecucion en NPU de Snapdragon, con empaquetado en ZIP que la app Local Dream carga sin descomprimir, renombrando el archivo a upscaler_realistic o upscaler_anime segun el dominio. No hay informacion sobre la tecnica de upscaling (por ejemplo, si es super-resolucion convolucional, GAN o difusion, aunque el nombre 4x-UltraSharp sugiere una red de super-resolucion 4x).
 
 ## Capacidades
 
-- Sobrescalado de imágenes por un factor de 4x, con variantes orientadas a realismo (upscaler_realistic) y a anime (upscaler_anime).
-- Ejecución local en la NPU de dispositivos Android con chips Qualcomm Snapdragon.
-- Compatibilidad escalonada por generación de chip: variante min para mayor compatibilidad, 8gen1 para Snapdragon 8gen1 en adelante, 8gen2 para Snapdragon 8gen2 en adelante.
-- Integración con las aplicaciones Fancy AI y Local Dream.
-- No se documentan capacidades de generación de texto, razonamiento, código, matemáticas, tool calling, agentes ni multilingüismo; el pipeline declarado como text-to-image no se corresponde con la función real de upscaling.
+- Upscaling de imagen 4x (factor de ampliacion x4).
+- Variantes para realism (upscaler_realistic) y anime (upscaler_anime).
+- Ejecucion en NPU de chips Qualcomm Snapdragon (7gen1, 8sgen3, 8gen1, 8gen2, 8gen3, 8gen4, 8gen5 segun variante).
+- Integracion con aplicaciones Android: Local Dream y Fancy AI.
+- No se documentan capacidades de generacion de texto, codigo, matematicas, tool calling, agentes, multilingues, thinking mode, vision general ni audio.
+- Compatibilidad de variantes por chip: min (maxima compatibilidad), 8gen1 (Snapdragon 8 Gen 1+), 8gen2 (Snapdragon 8 Gen 2+, mas rapido).
 
 ## Casos de uso
 
-- Restauración de fotografías en Android: el modelo permite aumentar la resolución de imágenes antiguas o de baja calidad directamente en el dispositivo, sin enviar datos a la nube, lo que resulta adecuado para usuarios preocupados por la privacidad.
-- Mejora de imágenes en aplicaciones de edición móvil: integrado en Fancy AI o Local Dream, el modelo puede incorporarse a flujos de edición que requieran ampliar recortes o preparar imágenes para impresión.
-- Preparación de imágenes para pantallas de alta densidad: en dispositivos con pantallas de alta resolución, el modelo puede reescalar contenido de baja resolución para su visualización nítida.
-- Procesamiento por lotes en el dispositivo: al ejecutarse en la NPU, permite procesar varias imágenes sin coste de servidor ni latencia de red, útil en aplicaciones de galería o gestión de fotos.
-- Upscaling de ilustración y anime: la variante upscaler_anime está orientada específicamente a este tipo de contenido, útil en aplicaciones de arte digital o comunidades de fans.
-- Prototipado de pipelines de superresolución en móvil: desarrolladores que quieran evaluar el rendimiento de la NPU Hexagon en tareas de visión pueden usar este modelo como referencia para integrar QNN en sus propias aplicaciones.
+- Mejora de imagenes generadas en apps Android: el modelo amplia imagenes 4x sobre la NPU del dispositivo, apropiado para apps que generan imagenes con stable-diffusion y necesitan mayor resolucion sin salir del movil.
+- Escalado de fotos de realismo con la variante upscaler_realistic: adecuado para fotos de camara o imagenes generadas de estilo realista donde se requiere ampliacion 4x.
+- Escalado de ilustracion anime con la variante upscaler_anime: pensado para ilustraciones, avatares y artwork donde el trazo necesita un upscaling especifico de dominio.
+- Integracion en apps de terceros via Local Dream: el paquete ZIP renombrado se carga directamente en la app, sin descomprimir, lo que simplifica el despliegue en Android.
+- Uso en dispositivos no flagship con la variante min: permite upscaling en chips 7gen1 o 8sgen3, ampliando la base de dispositivos compatibles.
+- Procesado offline en movil: al ejecutarse en NPU local, el upscaling no requiere conexion a servidores, adecuado para privacidad de las imagenes del usuario.
+- Pipeline de postprocesado en la app Fancy AI: el autor lo enlaza como demo de uso real, lo que sirve como referencia de integracion.
+- Comparativa de variantes por rendimiento en 8gen2+: la variante 8gen2 es mas rapida en Snapdragon 8 Gen 2 o superior, util para apps que priorizan latencia.
 
 ## Benchmarks y rendimiento
 
@@ -50,37 +53,40 @@ No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible; el modelo está diseñado para ejecutarse en la NPU de Qualcomm, no en GPU convencional.
-- GPU recomendadas: no aplica; requiere un SoC Qualcomm Snapdragon con NPU Hexagon compatible.
-- Compatibilidad con GPU de consumo: no aplica en el formato distribuido (artefactos QNN); no se proporcionan pesos en safetensors o GGUF para su uso en GPU.
-- Opciones de despliegue: aplicaciones Android Fancy AI y Local Dream; el modelo se carga como ZIP renombrado (upscaler_realistic o upscaler_anime) sin descomprimir.
-- Latencia y throughput estimados: no disponibles; la model card indica que la variante 8gen2 es "mucho más rápida" en dispositivos Snapdragon 8gen2 o superiores, pero no ofrece cifras.
+- VRAM estimada: no disponible (no se declara; el modelo corre en NPU de movil, no en GPU de escritorio).
+- GPU recomendadas: no aplica; el paquete esta compilado para NPU Qualcomm.
+- Compatibilidad por chip: variante min (7gen1, 8sgen3 y similares), 8gen1 (Snapdragon 8 Gen 1, 2, 3, 4, 5), 8gen2 (Snapdragon 8 Gen 2, 3, 4, 5).
+- No hay datos de que el modelo funcione en GPU consumer como RTX 4090, A100 o H100; el formato QNN es especifico de Qualcomm.
+- Opciones de despliegue: apps Android Local Dream y Fancy AI, mediante carga directa del ZIP renombrado; no se mencionan vLLM, llama.cpp, Ollama ni TGI.
+- Latencia y throughput: no disponible. La unica indicacion cualitativa es que la variante 8gen2 es "mucho mas rapida" en Snapdragon 8 Gen 2+.
+- Tamano del repositorio: 0.1 GB, sin desglose por variante.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Rendimiento | Licencia | Disponibilidad |
-|---|---|---|---|---|---|
-| 4x-UltraSharp (Mr-J-369, QNN) | no disponible | no aplica | no disponible | apache-2.0 | Hugging Face (repo 0,1 GB) |
-| 4x-UltraSharp (OpenModelDB) | no disponible | no aplica | no disponible | no disponible | OpenModelDB |
-| ESRGAN (original) | no disponible | no aplica | no disponible | no disponible | Repositorios académicos |
-| Real-ESRGAN | no disponible | no aplica | no disponible | no disponible | GitHub, varios repositorios |
+No hay datos suficientes sobre modelos comparables en la informacion proporcionada. Como referencia, el modelo original 4x-UltraSharp de OpenModelDB aparece enlazado como fuente, pero no se dispone de sus especificaciones ni de otros upscalers QNN comparables.
 
-No se dispone de datos de rendimiento ni de parámetros para establecer una comparación cuantitativa con alternativas.
+| Modelo | Parametros | Contexto | Licencia | Disponibilidad |
+|---|---|---|---|---|
+| 4x-UltraSharp (Mr-J-369, QNN) | No disponible | No disponible | apache-2.0 | Hugging Face, integrable en Local Dream y Fancy AI |
+| 4x-UltraSharp (OpenModelDB, origen) | No disponible | No disponible | No disponible en la informacion | OpenModelDB |
+| Alternativas QNN upscaler | No disponible | No disponible | No disponible | No disponible |
 
 ## Limitaciones y advertencias
 
-- La información técnica es muy limitada: no se documentan parámetros, arquitectura, datos de entrenamiento ni benchmarks, lo que dificulta evaluar su calidad frente a alternativas.
-- El pipeline declarado (text-to-image) no se corresponde con la función real del modelo (upscaling), lo que puede generar confusión en la búsqueda y filtrado de modelos.
-- El modelo solo se distribuye en formato QNN para NPU Qualcomm; no hay pesos en safetensors, GGUF ni otros formatos que permitan su uso en GPU o CPU convencionales.
-- Requiere renombrar el ZIP antes de cargarlo en la aplicación y no debe descomprimirse; un uso incorrecto impide su funcionamiento.
-- La compatibilidad depende de la generación de chip: la variante min es la más compatible, pero las variantes 8gen1 y 8gen2 no funcionarán en chips anteriores.
-- No se documentan sesgos, riesgo de alucinación ni limitaciones idiomáticas, aunque al ser un modelo de visión estos riesgos difieren de los de un modelo de lenguaje.
-- La licencia apache-2.0 permite uso comercial, pero al derivar de 4x-UltraSharp de OpenModelDB conviene verificar la licencia del modelo original antes de un despliegue comercial.
-- El repositorio no tiene descargas ni interacciones, lo que reduce la evidencia de validación por parte de la comunidad.
+- La informacion disponible es escasa: no se documentan arquitectura, parametros, proceso de entrenamiento ni benchmarks, lo que impide evaluar calidad objetiva frente a otros upscalers.
+- La licencia apache-2.0 se declara en el repositorio, pero no se aclara si el modelo original de OpenModelDB tiene la misma licencia; el autor no documenta la cadena de licencias.
+- El formato QNN es propietario de Qualcomm y solo funciona en chips compatibles; no es portable a GPU NVIDIA/AMD ni a CPU generica.
+- Dependencia de aplicaciones concretas (Local Dream, Fancy AI) y de un procedimiento manual de renombrado del ZIP; no hay API estandar ni integracion en frameworks de inferencia habituales.
+- Riesgo de confusion de etiquetado: el pipeline declarado es "text-to-image" y los tags incluyen "stable-diffuser", pero la funcion real es upscaling, no generacion desde texto.
+- Riesgo de artefactos de upscaling y alucinacion de detalles en imagenes: no se especifica si el modelo genera detalle inventado o preserva el original.
+- Sin datos de sesgos ni de calidad por dominio; las variantes realism y anime sugieren restricciones de dominio no documentadas.
+- Repositorio con 0 descargas y 1 like en el momento de la consulta: no hay evidencia de uso en produccion.
+- No se especifica el procedimiento de compilacion a QNN ni las herramientas necesarias, lo que dificulta reproducibilidad.
 
 ## Enlaces
 
 - Hugging Face: https://huggingface.co/Mr-J-369/4x-UltraSharp
-- Modelo original en OpenModelDB: https://openmodeldb.info/models/4x-UltraSharp
-- Aplicación Fancy AI: https://github.com/Mr-J-369/Fancy-Ai
-- Aplicación Local Dream: https://github.com/xororz/local-dream
+- OpenModelDB (fuente): https://openmodeldb.info/models/4x-UltraSharp
+- Local Dream (app Android): https://github.com/xororz/local-dream
+- Fancy AI (Google Play): https://play.google.com/store/apps/details?id=com.fancyai
+- Ko-fi del autor: https://ko-fi.com/mrj369

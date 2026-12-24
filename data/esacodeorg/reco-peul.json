@@ -58,6 +58,19 @@
   "removal_pattern": null,
   "renamed_to": null,
   "renamed_at": null,
-  "benchmarks": [],
+  "benchmarks": [
+    {
+      "task": "Automatic Speech Recognition",
+      "dataset": "WAXAL Fula (speaker-disjoint test split by esacode)",
+      "metric": "WER",
+      "value": 36.4
+    },
+    {
+      "task": "Automatic Speech Recognition",
+      "dataset": "WAXAL Fula (speaker-disjoint test split by esacode)",
+      "metric": "CER",
+      "value": 9.2
+    }
+  ],
   "sources": []
 }

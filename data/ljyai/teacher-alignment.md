@@ -2,109 +2,117 @@
 
 ## Resumen
 
-`LJYAI/teacher-alignment` no es un modelo de lenguaje, sino un repositorio de artefactos de investigacion sobre destilacion de conocimiento por alineamiento de caracteristicas. Contiene proyecciones lineales por minimos cuadrados entre los estados ocultos de un profesor congelado (Pythia 410M, checkpoint step10000) y un estudiante (Pythia 160M, checkpoint step10000), junto con las mediciones de una campana de perturbaciones de rango 8 sobre esas proyecciones.
+LJYAI/teacher-alignment es un repositorio de investigación publicado por el usuario LJYAI que contiene una serie de checkpoints experimentales de un student model basado en EleutherAI/pythia-160m, entrenado mediante destilación de conocimiento con supervisión de un teacher congelado, EleutherAI/pythia-410m. No es un modelo de producción ni un modelo instructivo: es un piloto académico que estudia si una dirección de alineamiento de características elegida mediante un score de gradiente de un paso mejora el entrenamiento continuado (continued pretraining) a lo largo de 512 pasos de AdamW.
 
-El estudio evalua si la utilidad de una actualizacion de un solo paso SGD (medida como la caida de la NLL de validacion del estudiante) se predice mejor mediante la alineacion de caracteristicas en hold-out o mediante la similitud coseno entre el gradiente de la perdida de caracteristicas y el gradiente del modelo de lenguaje en un lote de quiz. El resultado principal es que el predictor de gradiente correlaciona de forma consistente con la utilidad (Spearman +0.106 a +0.118) mientras que la alineacion de caracteristicas por si sola no lo hace (-0.003 a +0.057), con una diferencia entre ambos de hasta +0.121.
+El objetivo del experimento es comparar cinco condiciones de entrenamiento sobre el mismo corpus y la misma inicialización: entrenamiento solo de modelado de lenguaje (LM only), proyección por mínimos cuadrados (OLS projection), selección por característica (Feature pick), selección por gradiente (Gradient pick) y signo invertido (Reverse sign). El resultado principal es que ninguna de las cuatro condiciones con alineamiento de características supera al entrenamiento LM only en entropía cruzada media sobre el conjunto de test: todas empeoran ligeramente el NLL, con diferencias de entre +0,0036 y +0,0047 nats por token.
 
-Es relevante para investigadores que trabajan en destilacion de caracteristicas, porque aporta evidencia empirica negativa sobre la hipotesis de que minimizar el error de proyeccion en features es un proxy fiable de la transferencia util, y sugiere que la direccion del gradiente (la "geometria" de la actualizacion) importa mas que la magnitud del error de alineacion. El repositorio no contiene ningun checkpoint de modelo entrenado: cada actualizacion del estudiante fue revertida.
+El repositorio tiene un tamaño de 9,8 GB porque almacena los pesos finales en FP32 de los cinco brazos experimentales en tres órdenes de datos distintos (15 checkpoints). Es relevante ahora como material reproducible para investigadores interesados en destilación de características, feature alignment y en la metodología de selección de direcciones de alineamiento en modelos transformer pequeños. El autor lo presenta explícitamente como checkpoints de investigación.
 
-## Especificaciones tecnicas
+## Especificaciones técnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | No aplica (repositorio de artefactos de investigacion; el estudio usa Pythia 410M como profesor y Pythia 160M como estudiante, ambos transformers causales) |
-| Parametros totales | No disponible como modelo propio; los modelos de referencia son 410M (profesor) y 160M (estudiante) |
+| Arquitectura | Transformer decoder-only (GPT-NeoX, heredada de Pythia) |
+| Parametros totales | 160 millones (student); el teacher es Pythia 410M con 410 millones |
 | Parametros activos | No aplica (no es MoE) |
-| Longitud de contexto | No disponible; las evaluaciones usan secuencias de 512 tokens |
-| Tipos de cuantizacion | No disponible (tensores de proyeccion almacenados en float32) |
-| Idiomas soportados | Ingles (segun la model card) |
-| Licencia | No disponible |
-| Formato de pesos | safetensors (`projections.safetensors`, float32) |
+| Longitud de contexto | 2048 tokens (configuración de Pythia 160M; las ventanas de evaluación usan 512 predicciones) |
+| Tipos de cuantizacion | No disponible en el repositorio; los checkpoints se publican en FP32 |
+| Idiomas soportados | Inglés (`en`) |
+| Licencia | Apache 2.0 |
+| Formato de pesos | `.safetensors` (FP32, un archivo por condición y orden) |
 
 ## Arquitectura y entrenamiento
 
-El repositorio no entrena ningun modelo. El procedimiento consiste en ajustar tres mapas lineales de minimos cuadrados profesor → estudiante entre estados ocultos post-bloque, con indices uno-based: 6 → 3, 12 → 6 y 18 → 9. Cada mapa se obtiene a partir de 65.536 posiciones de calibracion y se evalua sobre 65.536 posiciones de medicion, usando ventanas y URLs distintas extraidas de un unico shard de FineWeb-Edu. La matriz se aplica a la derecha del estado del profesor normalizado por RMS por fila.
+El student es EleutherAI/pythia-160m, un transformer decoder-only de 160 millones de parámetros con la arquitectura GPT-NeoX que EleutherAI utiliza en la suite Pythia. El teacher es EleutherAI/pythia-410m congelado. Ambos parten del paso 10.000 de sus respectivos entrenamientos originales.
 
-Sobre cada mapa se generan 16 pares de factores de perturbacion de rango 8 (`base + sign * scale * (A1 @ B1)`), con la escala calibrada para igualar la norma del residuo base antes de multiplicar por 0.25, 0.5 o 1.0. El resultado medido es la caida de NLL en validacion tras un unico paso SGD solo de features, con longitud L2 normalizada de 0.01 (variante `norm`) o con learning rate constante por capa y lote ajustado para igualar la longitud del paso no perturbado (variante `raw`). Se usan 16 tripletas independientes de lotes de actualizacion, quiz y validacion. La inspiracion metodologica es Command-V (ICLR 2026), adaptada a nivel de token.
+El entrenamiento del student consiste en 512 pasos de AdamW con precisión mixta BF16, betas 0,9 y 0,95, weight decay 0,1, clipping global de gradiente en 1 y un warmup de 32 pasos hasta 3e-5 seguido de decaimiento coseno hasta 3e-6. Cada paso procesa 4096 predicciones. La evaluación se hace en FP32 con TF32 habilitado. El corpus proviene de un shard de FineWeb-Edu, excluyendo 352 ventanas piloto, URLs duplicadas, textos idénticos y ventanas de tokens duplicadas, y mezclando los siguientes 5120 ejemplos elegibles. El conjunto de test contiene 1024 ventanas con 524.288 tokens objetivo.
+
+Las cuatro condiciones con alineamiento añaden a la pérdida de entropía cruzada un término de 0,5 veces el error cuadrático medio entre la salida de RMS-norm del bloque 6 del student y la salida de RMS-norm del bloque 12 del teacher proyectada linealmente. La dirección de alineamiento se elige en la fase 1 de un conjunto de 32 perturbaciones con signo de rango 8 a escala 0,5: la dirección +9 minimiza el error de características en validación, la dirección +7 maximiza el coseno medio con el gradiente de un cuestionario independiente, y la condición "reverse" usa −7. Los factores de bajo rango permanecen congelados durante todo el entrenamiento. La innovación metodológica es el uso de targets de características fijos (frozen) en lugar de targets actualizados dinámicamente.
 
 ## Capacidades
 
-- El repositorio no ofrece capacidades de inferencia: no contiene checkpoint de lenguaje, tokenizer ni pipeline.
-- Generacion de texto, razonamiento, codigo, matematicas y vision: no disponibles.
-- Tool calling y function calling: no disponibles.
-- Soporte de agentes y razonamiento multi-paso: no disponibles.
-- Capacidades multilingues: no disponibles; el material esta etiquetado como ingles.
-- Capacidad especial: proporciona tensores de proyeccion profesor → estudiante, factores de perturbacion de rango 8 y ficheros de medicion (`summary.json`, `trials.csv`, `run.json`) para reproducir el analisis de alineacion de caracteristicas.
+- Generación de texto en inglés en dominio open-domain, con calidad de modelo base de 160 millones de parámetros.
+- Modelado de lenguaje autoregresivo estándar (next-token prediction).
+- Alineamiento de representaciones internas con el teacher: en el bloque 6 del student se aproxima la representación RMS-norm del bloque 12 del teacher proyectada linealmente.
+- Sin soporte de tool calling ni function calling: no hubo instruction tuning.
+- Sin soporte de agentes ni multi-step reasoning: no hubo instrucción ni RLHF.
+- Sin capacidades especiales de visión ni audio: es un modelo de texto puro.
+- Capacidad multilingüe limitada al inglés: el tokenizador y el corpus son ingleses.
 
 ## Casos de uso
 
-- Investigacion sobre destilacion de caracteristicas: usar los tensores `projections.safetensors` como linea base reproducible para comparar predictores de utilidad de actualizaciones en destilacion profesor → estudiante.
-- Validacion de metricas de alineacion: emplear los 4.608 ensayos perturbados y las 48 filas base para comprobar si una metrica propuesta (NMSE en features, coseno de gradiente) predice la caida de NLL en un par de modelos Pythia concreto.
-- Diseno de experimentos de destilacion de un paso: reproducir el protocolo de paso SGD de longitud L2 fija (0.01) y tripletas de lotes separados para evitar fuga de informacion entre quiz y validacion.
-- Analisis de sensibilidad a la direccion de la actualizacion: estudiar la asimetria entre signos opuestos (diferencia media absoluta de 274,65 micro-nats por token con normas iguales) para entender cuanto depende la utilidad de la orientacion del paso.
-- Calibracion de proyecciones lineales entre capas: reutilizar el ajuste de minimos cuadrados 6 → 3, 12 → 6 y 18 → 9 como referencia al disenar adaptadores lineales entre modelos de distinta profundidad.
-- Auditoria metodologica: revisar el codigo y los ficheros de ejecucion para evaluar el diseno estadistico (intervalos bootstrap de 10.000 remuestreos sobre 16 tripletas) antes de adoptar conclusiones sobre metodos de alineacion.
+- Investigación en destilación de características: reproducir el experimento para estudiar si la alineación de características en capas intermedias mejora el continued pretraining en modelos de 160M, usando los cinco brazos (`ce`, `base`, `feature`, `gradient`, `reverse`) como punto de partida.
+- Validación de metodologías de selección de direcciones: el repositorio permite comparar la selección por error de validación (`+9`) frente a la selección por coseno de gradiente (`+7`) con datos del artefacto `comparison.png` y las matrices de proyección de la fase 1.
+- Estudio de estabilidad del entrenamiento a bajo presupuesto: los tres órdenes de datos (`1219`, `1220`, `1221`) permiten analizar la varianza de resultados con el mismo corpus y la misma inicialización, mediante las diferencias pareadas reportadas con intervalos al 95 %.
+- Reproducción de experimentos con Pythia como línea base: al ser un finetune controlado sobre Pythia 160M, sirve como referencia para cuantificar cuánto aporta la destilación de características frente al entrenamiento LM only en NLL y perplejidad.
+- Docencia y experimentación en destilación: el tamaño manejable (160M) y los scripts de carga con `AutoConfig` + `safetensors` permiten montar prácticas sobre alineamiento de representaciones con recursos modestos.
+- Benchmark de técnicas de selección de capas: el par de bloques student 6 / teacher 12 puede compararse con otros pares en futuros experimentos para estudiar el emparejamiento óptimo de capas en destilación.
 
 ## Benchmarks y rendimiento
 
-No hay benchmarks de modelos de lenguaje (MMLU, HumanEval, GSM8K) en la informacion disponible. Los resultados publicados son correlaciones de Spearman con la utilidad de la actualizacion, con intervalos percentiles al 95 % de 10.000 remuestreos bootstrap de las 16 tripletas:
+Los resultados del experimento son NLL medio en nats por token (menor es mejor) sobre 1024 ventanas de test con 524.288 tokens objetivo, promediado sobre tres órdenes de datos:
 
-| Actualizacion | Agrupacion | Feature | Gradient | Diferencia |
-|---|---|---:|---:|---:|
-| norm | todas las escalas | -0.003 [-0.093, +0.085] | +0.118 [+0.037, +0.191] | +0.121 [-0.001, +0.245] |
-| norm | dentro de escala | +0.001 [-0.017, +0.021] | +0.115 [+0.031, +0.197] | +0.114 [+0.033, +0.188] |
-| raw | todas las escalas | +0.057 [+0.048, +0.065] | +0.106 [+0.030, +0.183] | +0.049 [-0.025, +0.123] |
-| raw | dentro de escala | +0.008 [-0.010, +0.029] | +0.117 [+0.033, +0.198] | +0.109 [+0.030, +0.181] |
+| Condición fija | Media NLL | PPL |
+|---|---:|---:|
+| LM only | 3,367112 | 28,9947 |
+| OLS projection | 3,370745 | 29,1002 |
+| Feature pick | 3,371333 | 29,1173 |
+| Gradient pick | 3,371557 | 29,1238 |
+| Reverse sign | 3,371852 | 29,1324 |
+| Student inicial (paso 10.000) | 3,409938 | no disponible |
+| Teacher (Pythia 410M) | 3,194513 | no disponible |
 
-Metricas adicionales reportadas:
+Diferencias pareadas (valor negativo favorece la primera condición; intervalos descriptivos al 95 % sobre documentos):
 
-| Metrica | Valor |
-|---|---|
-| NLL inicial media del estudiante | 3,32263 nats por token |
-| NLL inicial media del profesor | 3,11348 nats por token |
-| Pares de signos evaluados | 2.304 |
-| Brecha maxima de NMSE de calibracion | 7,99e-10 |
-| Brecha media absoluta de NMSE en hold-out | 0,000271 |
-| Diferencia media absoluta de utilidad entre signos opuestos | 274,65 micro-nats por token |
-| Cambio medio de utilidad frente a la proyeccion sin perturbar | +3,17 micro-nats por token |
-| Acierto de eleccion de signo por coseno de quiz | 53,4 % |
-| Acierto de eleccion de signo por alineacion | 48,6 % |
+| Comparación | Diferencia NLL | Intervalo 95 % | PPL relativa |
+|---|---:|---:|---:|
+| OLS projection − LM only | +0,003633 | [+0,003314, +0,003959] | +0,3639 % |
+| Gradient pick − Feature pick | +0,000224 | [+0,000051, +0,000398] | +0,0224 % |
+| Gradient pick − Reverse sign | −0,000294 | [−0,000556, −0,000033] | −0,0294 % |
+| Gradient pick − OLS projection | +0,000812 | [+0,000681, +0,000944] | +0,0813 % |
+| Feature pick − OLS projection | +0,000588 | [+0,000482, +0,000694] | +0,0588 % |
+| Reverse sign − OLS projection | +0,001107 | [+0,000975, +0,001238] | +0,1107 % |
+| Feature pick − LM only | +0,004221 | [+0,003884, +0,004567] | +0,4230 % |
+| Gradient pick − LM only | +0,004445 | [+0,004101, +0,004788] | +0,4455 % |
+| Reverse sign − LM only | +0,004739 | [+0,004386, +0,005097] | +0,4751 % |
+
+No se han publicado resultados de benchmarks estándar (MMLU, HumanEval, GSM8K) en la información disponible; el autor reporta únicamente NLL y perplejidad.
 
 ## Requisitos de hardware
 
-- VRAM para inferencia: no aplica; el repositorio no contiene pesos de modelo.
-- Para reproducir el estudio completo se necesitan los checkpoints Pythia 410M (profesor) y Pythia 160M (estudiante), ambos de EleutherAI, que caben en una GPU consumer de 8 GB en fp16.
-- GPU recomendadas: cualquier GPU con al menos 8 GB de VRAM para el par de modelos; el ajuste de proyecciones sobre 65.536 posiciones de 512 tokens requiere memoria adicional para activaciones, por lo que se recomienda una GPU de 24 GB o superior (RTX 3090/4090, A10, L4) o ejecucion por lotes.
-- Despliegue: no hay servidor de inferencia; el material se consume con PyTorch y `safetensors`. No procede vLLM, llama.cpp, Ollama ni TGI.
-- Latencia y throughput: no disponibles.
+- VRAM estimada para el student Pythia 160M en FP32: aproximadamente 640 MB solo de pesos, más activaciones y estados de optimizador; en BF16 rondaría los 320 MB de pesos.
+- Teacher Pythia 410M congelado en FP32: aproximadamente 1,64 GB de pesos durante el entrenamiento (solo se ejecuta forward sin gradientes).
+- GPU recomendadas para entrenamiento: una RTX 4090 (24 GB), A100 (40/80 GB) o H100 (80 GB) es sobrada; el tamaño del modelo y del batch (4096 predicciones por paso) permite incluso tarjetas de 8-12 GB con precisión mixta.
+- Cabe en GPU consumer: sí, en cualquier GPU con al menos 4 GB de VRAM para inferencia del student en BF16, y en GPUs de 8 GB o más para entrenamiento del student con teacher congelado.
+- Opciones de despliegue: los checkpoints son safetensors FP32 cargables con Transformers 4.53.3 (`AutoModelForCausalLM.from_config` + `load_model` con `strict=True`). No se distribuyen pesos en GGUF ni se indica compatibilidad con vLLM, llama.cpp, Ollama o TGI en la información disponible.
+- Latencia y throughput: no disponible en la información proporcionada.
 
 ## Comparativa con modelos similares
 
-No disponible. El repositorio no es un modelo desplegable y no se han identificado alternativas equivalentes en la informacion proporcionada. Como referencia del andamiaje experimental, los unicos modelos implicados son Pythia 410M y Pythia 160M de EleutherAI, ambos bajo licencia Apache 2.0 y disponibles en Hugging Face.
+| Modelo | Parámetros | Contexto | Licencia | Disponibilidad | Notas |
+|---|---|---|---|---|---|
+| LJYAI/teacher-alignment | 160M | 2048 | Apache 2.0 | Hugging Face | Checkpoints de investigación, sin instruction tuning |
+| EleutherAI/pythia-160m | 160M | 2048 | Apache 2.0 | Hugging Face | Modelo base de referencia; el student parte de su paso 10.000 |
+| EleutherAI/pythia-410m | 410M | 2048 | Apache 2.0 | Hugging Face | Teacher congelado del experimento |
+| Modelo comparable de destilación | no disponible | no disponible | no disponible | no disponible | No se ha identificado un modelo público equivalente con alineación de características congeladas en la información disponible |
 
 ## Limitaciones y advertencias
 
-- No es un modelo: no debe descargarse esperando pesos, tokenizer ni capacidad de generacion de texto.
-- Los 4.608 ensayos perturbados comparten datos, direcciones y pesos de modelo; son mediciones repetidas emparejadas, no replicaciones independientes.
-- Las 48 filas base usan la direccion 0, por lo que no constituyen un grupo de control independiente.
-- Los intervalos de confianza condicionan en el par de modelos y en las direcciones elegidas, y solo reflejan variacion de muestreo de lotes; no implican generalizacion entre semillas, dominios ni horizontes de entrenamiento.
-- La muestra de datos es pequena y esta restringida al comienzo de un unico shard de FineWeb-Edu, lo que limita la validez externa.
-- La diferencia absoluta no nula entre signos opuestos no es por si sola un test de significacion.
-- Los resultados caracterizan perturbaciones locales de una proyeccion de minimos cuadrados; no prueban el comportamiento de un adaptador entrenado ni de un entrenamiento prolongado.
-- La eleccion de signo emparejada es un diagnostico secundario anadido durante la ejecucion, no una hipotesis pre-registrada.
-- Licencia no disponible: no puede asumirse uso comercial sin consultar al autor.
-- El almacenamiento de factores redondea a float32 tras el escalado, por lo que se esperan diferencias numericas menores al reconstruir las direcciones.
+- Los checkpoints son experimentales y no tienen evaluación de seguridad ni instruction tuning; no están pensados para uso en producción.
+- Todos los brazos con alineamiento de características empeoran la NLL respecto a LM only, con diferencias estadísticamente apreciables según los intervalos pareados; la condición "Reverse sign" también empeora.
+- Los intervalos de confianza son descriptivos y condicionales a tres órdenes de datos; el autor no mide variación sobre distintos corpus de entrenamiento ni distintas inicializaciones.
+- Un experimento con una sola dirección no puede establecer el orden general de todas las transformaciones; las comparaciones de signo a una dirección son solo indicativas.
+- El modelo solo entiende inglés; el corpus proviene de un único shard de FineWeb-Edu, con posible solapamiento de texto entre páginas distintas.
+- Riesgo de alucinación y sesgos de un modelo base de 160M sin filtrado posterior: el autor advierte explícitamente de generación inexacta o sesgada.
+- Los archivos se publican en FP32 y sin estado de optimizador; cargarlos requiere la configuración y el revision pin de Pythia 160M indicados por el autor.
+- No se proporciona pipeline ni tokenizer propio en el repositorio: hay que usar el tokenizer de EleutherAI/pythia-160m con la revisión fijada.
 
 ## Enlaces
 
 - Repositorio en Hugging Face: https://huggingface.co/LJYAI/teacher-alignment
-- Ficheros de la ejecucion: https://huggingface.co/LJYAI/teacher-alignment/tree/main/runs/vast-teacher-alignment-p1-66601544/20261218-2001_phase1
-- Resumen: https://huggingface.co/LJYAI/teacher-alignment/blob/main/runs/vast-teacher-alignment-p1-66601544/20261218-2001_phase1/summary.json
-- Ensayos: https://huggingface.co/LJYAI/teacher-alignment/blob/main/runs/vast-teacher-alignment-p1-66601544/20261218-2001_phase1/trials.csv
-- Configuracion de la ejecucion: https://huggingface.co/LJYAI/teacher-alignment/blob/main/runs/vast-teacher-alignment-p1-66601544/20261218-2001_phase1/run.json
-- Tensores de proyeccion: https://huggingface.co/LJYAI/teacher-alignment/blob/main/runs/vast-teacher-alignment-p1-66601544/20261218-2001_phase1/projections.safetensors
-- Grafico de diagnosticos: https://huggingface.co/LJYAI/teacher-alignment/resolve/main/runs/vast-teacher-alignment-p1-66601544/20261218-2001_phase1/diagnostics.png
-- Pythia 410M (profesor): https://huggingface.co/EleutherAI/pythia-410m/tree/b012a9e9f9f1da2856656638b545c2a443227022
-- Pythia 160M (estudiante): https://huggingface.co/EleutherAI/pythia-160m/tree/bb9bd9573b772c899bda5206af551645138ceed8
-- Dataset FineWeb-Edu: https://huggingface.co/datasets/HuggingFaceFW/fineweb-edu
-- Paper Command-V (ICLR 2026): https://proceedings.iclr.cc/paper_files/paper/2026/hash/b5dd2fb3542ebe92d448aaa93cf73d23-Abstract-Conference.html
+- Medidas y matrices de proyección de fase 1: https://huggingface.co/LJYAI/teacher-alignment/tree/78b23181cb6563efd4ce2119e605efd14ccf4c34/runs/vast-teacher-alignment-p1-66601544/20261218-2001_phase1
+- Checkpoints y medidas de fase 2: https://huggingface.co/LJYAI/teacher-alignment/tree/main/runs/vast-teacher-alignment-p2-66610810/20261218-2110_phase2
+- Imagen comparativa de trayectorias: https://huggingface.co/LJYAI/teacher-alignment/resolve/main/runs/vast-teacher-alignment-p2-66610810/20261218-2110_phase2/comparison.png
+- Modelo base student: https://huggingface.co/EleutherAI/pythia-160m
+- Teacher: https://huggingface.co/EleutherAI/pythia-410m
+- Corpus: https://huggingface.co/datasets/HuggingFaceFW/fineweb-edu

@@ -5,7 +5,7 @@
   "author": "Neurobrix",
   "url": "https://huggingface.co/Neurobrix/Qwen2.5-Coder-14B-Instruct-nbx",
   "created_at": "2026-12-21T01:38:40.000Z",
-  "updated_at": "2026-12-21T08:12:24.000Z",
+  "updated_at": "2026-12-23T20:12:29.000Z",
   "license": "apache-2.0",
   "license_family": "oss",
   "pipeline_tag": "text-generation",

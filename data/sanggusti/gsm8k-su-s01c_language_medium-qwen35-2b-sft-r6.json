@@ -52,5 +52,11 @@
   "renamed_to": null,
   "renamed_at": null,
   "benchmarks": [],
-  "sources": []
+  "sources": [
+    {
+      "title": "Keyboard shortcuts for Google Drive on the web",
+      "url": "https://support.google.com/drive/answer/2563044?hl=en&co=GENIE.Platform%3DDesktop",
+      "snippet": "Use keyboard shortcuts in Google Drive to navigate, select, and edit. Note: Some shortcuts might not work for all languages or …"
+    }
+  ]
 }

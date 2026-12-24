@@ -2,90 +2,88 @@
 
 ## Resumen
 
-`benchwork-cpc-classifier` es un clasificador de texto especializado en la clasificación Cooperative Patent Classification (CPC) de patentes, desarrollado por el usuario de Hugging Face `hameduddin`. Parte del encoder `sentence-transformers/all-MiniLM-L12-v2` y se ha afinado para predecir una de 620 subclases CPC activas de la USPTO a partir de la primera reivindicación independiente de patentes de utilidad concedidas.
+Benchwork CPC Classifier es un modelo de clasificacion de texto especializado en asignar subclases del esquema Cooperative Patent Classification (CPC) a reivindicaciones independientes de patentes de utilidad concedidas por la USPTO. Lo desarrolla el usuario hameduddin y se construye mediante fine-tuning del encoder `sentence-transformers/all-MiniLM-L12-v2` sobre reivindicaciones independientes (first independent claim) de patentes estadounidenses.
 
-El modelo resuelve un problema concreto de la industria legal y de propiedad intelectual: asignar automáticamente códigos CPC a reivindicaciones de patentes, una tarea tradicionalmente manual y costosa. Su principal valor diferencial es que no solo devuelve etiquetas, sino probabilidades calibradas y conjuntos de predicción conformal, lo que permite cuantificar la incertidumbre de cada clasificación. Con 94,5 % de precisión top-3 y un conjunto conformal al 95 % con cobertura del 95,2 %, está diseñado para asistir flujos de trabajo reales con garantías estadísticas.
+El modelo resuelve un problema concreto de flujo de trabajo en propiedad intelectual: proponer rapidamente las 620 subclases CPC activas mas probables para una reivindicacion, con probabilidades calibradas y conjuntos de prediccion conformal. Su relevancia practica radica en que combina dos caracteristicas poco habituales en clasificadores legales: calibracion estadistica con cobertura conformal del 95% y ejecucion local en CPU (60-80 ms por reivindicacion en Apple Silicon) sin depender de servicios externos.
 
-Es relevante ahora porque combina un encoder pequeño y rápido (inferencia en CPU de 60-80 ms por reivindicación en Apple Silicon) con licencia Apache-2.0 limpia y doble runtime (Python/PyTorch/ONNX y Swift/Core ML), lo que facilita su integración tanto en pipelines de servidor como en aplicaciones nativas de escritorio.
+Tecnicamente es un modelo de clasificacion multi-etiqueta de 620 clases basado en un transformer encoder de 12 capas (MiniLM-L12), distribuido en formato safetensors para PyTorch, ONNX y Core ML, con licencia Apache-2.0 tanto en codigo como en pesos.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer encoder (fine-tuning de `sentence-transformers/all-MiniLM-L12-v2`) con cabeza de clasificación |
-| Parametros totales | No disponible (el modelo base MiniLM-L12 tiene ~33 M de parámetros; el total exacto del clasificador no se indica) |
-| Parametros activos | No aplica (no es MoE) |
-| Longitud de contexto | No disponible |
-| Tipos de cuantizacion | No disponible (se menciona exportación a ONNX y Core ML, sin detallar cuantizaciones) |
-| Idiomas soportados | Inglés (`en`) |
+| Arquitectura | Transformer encoder (fine-tuning de sentence-transformers/all-MiniLM-L12-v2) con cabeza de clasificacion de 620 subclases CPC |
+| Parametros totales | No disponible (el modelo base all-MiniLM-L12-v2 tiene aproximadamente 33 millones de parametros; el dato exacto del fine-tuning no se indica) |
+| Parametros activos | No aplica (no es un modelo MoE) |
+| Longitud de contexto | No disponible (el modelo base MiniLM-L12-v2 tiene una ventana de 512 tokens; no se especifica en la model card) |
+| Tipos de cuantizacion | No disponible (se distribuye en safetensors, ONNX y Core ML `.mlmodelc`; no se listan cuantizaciones explicitas) |
+| Idiomas soportados | Ingles (en) |
 | Licencia | Apache-2.0 |
-| Formato de pesos | safetensors (PyTorch), Core ML (`CPCSubclass.mlmodelc`), ONNX (exportable mediante script) |
+| Formato de pesos | safetensors (PyTorch), ONNX, Core ML (`CPCSubclass.mlmodelc`) |
 
 ## Arquitectura y entrenamiento
 
-El modelo se construye sobre `sentence-transformers/all-MiniLM-L12-v2`, un encoder transformer de 12 capas orientado a generar representaciones de frases. Sobre ese encoder se añade una cabeza de clasificación para las 620 subclases CPC. El ajuste fino se realizó sobre la primera reivindicación independiente de patentes de utilidad concedidas por la USPTO.
+El modelo parte del encoder `sentence-transformers/all-MiniLM-L12-v2`, un transformer de 12 capas orientado a representaciones semanticas de frases, y le anade una cabeza de clasificacion para 620 subclases CPC activas en la USPTO. El entrenamiento se realiza sobre la primera reivindicacion independiente de patentes de utilidad concedidas (utility patent grants), es decir, sobre texto legal-tecnico en ingles con vocabulario altamente especializado.
 
-El entrenamiento incorpora calibración de probabilidades y predicción conformal, con umbrales publicados en la model card: `listThresholdPpm = 50,443` y `reliableTop3Ppm = 358,125`. La evaluación se realizó sobre `N = 70,607` concesiones de test, desglosada por sección, clase y subclase CPC según la documentación del repositorio. No se detallan en la información disponible el número de tokens de entrenamiento, la composición exacta del dataset ni si se emplearon técnicas como RLHF o DPO (no aplicables habitualmente a un clasificador).
+La model card no detalla el numero de tokens de entrenamiento, la composicion exacta del dataset, ni si se emplearon tecnicas de RLHF o DPO (poco habituales en tareas de clasificacion). Si se indica que se aplica calibracion de probabilidades y conjuntos de prediccion conformal, con umbrales concretos: `listThresholdPpm = 50,443` y `reliableTop3Ppm = 358,125`, y una cobertura conformal calibrada del 95%. La evaluacion se realizo sobre `N = 70,607` concesiones de test, desglosada por seccion, clase y subclase.
+
+Como innovacion practica destaca el diseno dual de ejecucion: un pipeline Python con PyTorch y exportacion a ONNX mediante `scripts/export_onnx.py`, y un runtime nativo en SwiftPM y Core ML (`BenchworkCPCClassifier`) pensado para ejecucion local determinista en CPU (`MLComputeUnits.cpuOnly`) en Apple Silicon.
 
 ## Capacidades
 
-- Clasificación de texto en 620 subclases CPC a partir de la primera reivindicación de una patente.
-- Salida de probabilidades calibradas por clase.
-- Conjuntos de predicción conformal con cobertura calibrada al 95 %.
-- Indicador de fiabilidad top-3 (`is_reliable_top3` / `isReliableTop3`).
-- Inferencia en CPU rápida (~60-80 ms por reivindicación en Apple Silicon con `MLComputeUnits.cpuOnly`).
-- Doble runtime: Python (PyTorch + exportación a ONNX) y Swift nativo vía SwiftPM / Core ML.
-- Procesamiento en inglés exclusivamente.
+- Clasificacion de texto en 620 subclases CPC para reivindicaciones de patentes en ingles.
+- Prediccion multi-etiqueta con probabilidades calibradas, lo que permite ordenar las subclases candidatas por confianza.
+- Conjuntos de prediccion conformal con cobertura calibrada del 95%, utiles para medir incertidumbre de forma estadisticamente garantizada.
+- Indicador de fiabilidad del top-3 (`is_reliable_top3` / `isReliableTop3`) basado en un umbral calibrado.
+- Inferencia local rapida en CPU (60-80 ms por reivindicacion en Apple Silicon) con resultados deterministas.
+- Exportacion a ONNX y a Core ML para integracion en aplicaciones nativas Swift.
+- No soporta generacion de texto, tool calling, agentes, vision ni audio; es un clasificador puro.
 
 ## Casos de uso
 
-- Clasificación automática de solicitudes de patente en despachos de propiedad intelectual: el modelo asigna subclases CPC a la primera reivindicación independiente en milisegundos, reduciendo el trabajo manual de triaje previo a la revisión de un examinador humano.
-- Asistencia a examinadores de patentes: el conjunto conformal al 95 % permite al examinador ver un conjunto acotado de subclases candidatas con garantía estadística de cobertura, en lugar de una única etiqueta opaca.
-- Búsqueda y recuperación de patentes: las etiquetas CPC predichas pueden usarse para indexar y filtrar patentes en bases de datos internas antes de búsquedas de anterioridad.
-- Integración en aplicaciones nativas de macOS/iOS: gracias al runtime Core ML y SwiftPM, un despacho puede incrustar el clasificador en una app de escritorio sin depender de servicios en la nube.
-- Pipelines de servidor con ONNX: la exportación a ONNX permite desplegar el clasificador en infraestructura heterogénea con latencia baja y sin GPU dedicada.
-- Análisis de carteras de patentes: clasificar grandes volúmenes de concesiones para estudios de tendencias tecnológicas por subclase CPC, usando el indicador de fiabilidad top-3 para marcar los casos que requieren revisión manual.
-- Control de calidad en flujos de clasificación existentes: comparar la predicción del modelo con la clasificación oficial y usar el conjunto conformal para detectar discrepancias que merezcan revisión.
+- Triage de solicitudes de patente en un despacho: al recibir una reivindicacion independiente, el clasificador devuelve las subclases CPC mas probables en menos de 100 ms en CPU local, acelerando la asignacion manual del examinador o del agente de patentes.
+- Automatizacion de workflows de presentacion ante la USPTO: el modelo puede preclasificar reivindicaciones y generar un conjunto conformal al 95% para que el sistema marque los casos con alta incertidumbre y los derive a revision humana.
+- Analisis de paisajes de patentes (patent landscape): procesar grandes volumenes de concesiones y agruparlas por subclase CPC para estudios de tendencias tecnologicas, sin depender de APIs de clasificacion externas.
+- Integracion en aplicaciones nativas de macOS o iOS: gracias al runtime Swift/Core ML, un gestor documental legal puede incrustar la clasificacion de reivindicaciones sin conexion a red.
+- Pre-filtrado en pipelines de busqueda de prior art: el modelo propone subclases candidatas para acotar la consulta frente a una base de patentes antes de aplicar busqueda semantica o por palabras clave.
+- Validacion interna de clasificaciones existentes: comparar la propuesta del modelo (con su conjunto conformal) frente a la clasificacion oficial y senalar discrepancias para revision, usando los umbrales `listThresholdPpm` y `reliableTop3Ppm` como criterios de calidad.
+- Investigacion en NLP juridico: servir como baseline reproducible con licencia Apache-2.0 y datos publicos de la USPTO para experimentos de clasificacion jerarquica de texto legal.
 
 ## Benchmarks y rendimiento
 
-| Metrica | Valor |
-|---|---|
-| Precisión top-3 (CPC reclasificado actual, cualquier subclase) | 94,5 % |
-| Precisión top-3 (CPC at-issue) | 91,4 % |
-| Cobertura del conjunto conformal al 95 % | 95,2 % |
-| Tamano del conjunto de test | N = 70,607 concesiones |
-| Latencia de inferencia | ~60-80 ms por reivindicación (CPU Apple Silicon, `MLComputeUnits.cpuOnly`) |
+| Metrica | Resultado | Ambito |
+|---|---|---|
+| Top-3 accuracy | 94.5% | CPC reclassificado actual, ambito `any` subclass |
+| Top-3 accuracy | 91.4% | CPC at-issue |
+| Cobertura conformal calibrada | 95.2% | Conjuntos al 95% |
+| Latencia | 60-80 ms por reivindicacion | CPU Apple Silicon (`MLComputeUnits.cpuOnly`) |
 
-No se han publicado en la información disponible resultados de benchmarks estándar de NLP (MMLU, HumanEval, GSM8K u otros); las métricas anteriores son específicas de la tarea de clasificación CPC.
+No se han publicado resultados adicionales de benchmarks comparativos (por ejemplo, frente a otros clasificadores CPC) en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada: no disponible de forma explícita; al tratarse de un encoder MiniLM-L12 (~33 M de parámetros base) más una cabeza de clasificación, la huella en memoria es muy reducida y cabe con holgura en cualquier GPU consumer.
-- GPU recomendadas: no se especifican; el modelo está optimizado para inferencia en CPU, por lo que no requiere GPU.
-- Cabe en GPU consumer: sí, en cualquier GPU consumer moderna (el tamaño del repo es de 0,3 GB).
-- Opciones de despliegue: PyTorch en Python, exportación a ONNX mediante `scripts/export_onnx.py`, y Core ML / SwiftPM (`BenchworkCPCClassifier`) para plataformas Apple.
-- Latencia y throughput estimados: ~60-80 ms por reivindicación en CPU de Apple Silicon con `MLComputeUnits.cpuOnly`; no se proporcionan cifras de throughput para GPU ni para otros hardware.
+- VRAM: no disponible de forma explicita; por el tamano del encoder base (MiniLM-L12, del orden de 33 millones de parametros) la inferencia cabe holgadamente en memoria de CPU y en cualquier GPU consumer.
+- GPU recomendadas: no se indican; el modelo se disena y evalua para inferencia en CPU (`MLComputeUnits.cpuOnly`), y en la practica podria ejecutarse en cualquier GPU con PyTorch.
+- Cabe en GPU consumer: si, practicamente en cualquier GPU moderna, aunque el diseno prioriza CPU.
+- Opciones de despliegue: PyTorch (Python), ONNX, Core ML (`CPCSubclass.mlmodelc`) mediante SwiftPM con `BenchworkCPCClassifier`. No se mencionan vLLM, llama.cpp ni Ollama (no aplican a un clasificador encoder).
+- Latencia y throughput: aproximadamente 60-80 ms por reivindicacion en CPU de Apple Silicon; throughput no disponible.
 
 ## Comparativa con modelos similares
 
-No se dispone en la información proporcionada de modelos comparables de clasificación CPC con los que establecer una comparativa cuantitativa. Como referencia estructural, el modelo base `sentence-transformers/all-MiniLM-L12-v2` es un encoder genérico de propósito general, mientras que `benchwork-cpc-classifier` está especializado en 620 subclases CPC; no se han encontrado en la información disponible alternativas específicas de clasificación CPC con datos de rendimiento comparables.
+No se han proporcionado modelos comparables en la informacion disponible. El modelo base `sentence-transformers/all-MiniLM-L12-v2` se menciona solo como punto de partida del fine-tuning, no como alternativa de la misma tarea.
 
 ## Limitaciones y advertencias
 
-- El modelo solo procesa inglés; las reivindicaciones en otros idiomas no están soportadas.
-- La clasificación se basa únicamente en la primera reivindicación independiente; patentes cuya clasificación dependa de otras secciones del documento pueden no quedar bien representadas.
-- Las predicciones son estimaciones estadísticas para asistencia de flujos de trabajo y no constituyen clasificación oficial de una oficina de patentes ni asesoramiento legal, según el descargo del autor.
-- Riesgo de alucinación de etiquetas: aunque el espacio de salida está restringido a 620 subclases, el modelo puede asignar subclases incorrectas con alta confianza en textos atípicos; se recomienda usar el conjunto conformal y el indicador de fiabilidad top-3 para filtrar.
-- No se documentan sesgos específicos en la información disponible.
-- Licencia Apache-2.0 tanto para código como para pesos, sin restricciones conocidas para uso comercial; el encoder base también es Apache-2.0 y los datos USPTO son de dominio público.
-- El repositorio tiene 0 descargas y 0 likes en el momento de la consulta, por lo que no existe validación comunitaria amplia del modelo.
-- Los pesos binarios se almacenan localmente bajo `weights/` y deben publicarse vía Hugging Face Hub o Git LFS; verificar la disponibilidad real de los artefactos antes de integrarlos en producción.
+- Sesgos: al entrenarse solo con concesiones de utilidad de la USPTO en ingles, el modelo no esta calibrado para solicitudes de diseno, plantas, patentes fuera de EE. UU. ni otros idiomas.
+- Riesgo de alucinacion: menor que en modelos generativos, pero el modelo puede asignar subclases incorrectas con confianza alta; los umbrales calibrados y el conjunto conformal son el mecanismo previsto para detectarlo.
+- Restriccion de contexto/idioma: solo ingles y sin datos publicados sobre la ventana efectiva aplicada a reivindicaciones largas (el encoder base trabaja tipicamente a 512 tokens).
+- Licencia: Apache-2.0 permite uso comercial, pero la model card incluye un aviso explicito de que las predicciones son estimaciones estadisticas de asistencia al flujo de trabajo y no constituyen clasificacion oficial de oficina de patentes ni asesoramiento legal.
+- Estado del repositorio: el modelo tiene 0 descargas y 0 likes en Hugging Face, con fecha de creacion de diciembre de 2026, y los pesos se describen como "staged locally under weights/" y gitignored, lo que conviene verificar antes de asumir su disponibilidad en el hub.
+- Produccion: es un clasificador experimental sin garantia de mantenimiento; para usos legales criticos debe combinarse con revision humana.
 
 ## Enlaces
 
-- Hugging Face: https://huggingface.co/hameduddin/benchwork-cpc-classifier
-- Documentación del modelo (referenciada en la model card): `docs/MODEL-CARD.md`
-- Avisos de terceros: `THIRD-PARTY-NOTICES.md`
-- Guía de contribución: `CONTRIBUTING.md`
+- Modelo en Hugging Face: https://huggingface.co/hameduddin/benchwork-cpc-classifier
 - Modelo base: https://huggingface.co/sentence-transformers/all-MiniLM-L12-v2
+- Documentacion referenciada en la model card: `docs/MODEL-CARD.md`, `THIRD-PARTY-NOTICES.md` y `CONTRIBUTING.md` (rutas dentro del repositorio)
+- No se han encontrado otros enlaces (paper, blog, demo) en la informacion disponible.

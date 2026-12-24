@@ -2,104 +2,98 @@
 
 ## Resumen
 
-CodeAgent-v3-Basalt-sm89 es un paquete listo para ejecutar que combina el modelo Private-AI-US/Qwen4-35B-A3B-Abliterated-CodeAgent-v3-GSQ-RCO-GGUF con una compilación para Windows del motor de inferencia Basalt, orientada a tarjetas NVIDIA RTX 40-series (arquitectura Ada, sm_89). El modelo subyacente es un Qwen4-35B-A3B, un transformer MoE de 35.000 millones de parámetros totales con 3.000 millones activos, afinado para tareas de agente de código y sometido a un proceso de abliteration que elimina los mecanismos de rechazo.
+CodeAgent-v3-Basalt-sm89 es un paquete listo para ejecutar del modelo Private-AI-US/Qwen4-35B-A3B-Abliterated-CodeAgent-v3-GSQ-RCO-GGUF, publicado por mandododo. Incluye el pack de pesos en formato Basalt (.basalt v2) y una compilación de Windows del motor de inferencia Basalt orientada a GPUs Ada Consumer (sm_89, RTX 40-series). El modelo subyacente es un Qwen4-35B-A3B: un transformer MoE con 35.000 millones de parámetros totales y 3.000 millones activos, orientado a generación de código y agentes.
 
-El repositorio no publica pesos nuevos ni un entrenamiento propio: empaqueta el modelo en formato propietario `.basalt` versión 2 (60 GB, dividido en partes de 8 GiB), junto con el motor Basalt 0.7.3 compilado para sm_89, las DLL de cuBLAS 13.4.3, un script de instalación en PowerShell y documentación para integrarlo con OpenCode y T3 Code. La relevancia práctica está en que reduce la puesta en marcha a un solo comando en equipos Windows con GPU consumer de 16 GB o más, exponiendo un servidor compatible con la API de OpenAI en `http://127.0.0.1:8080/v1` con el nombre de modelo `codeagent-v3`.
+La relevancia de este repositorio es de empaquetado e ingeniería de despliegue, no de entrenamiento nuevo: permite poner en marcha un MoE de 35B en una GPU de 16 GB (RTX 4080) gracias a la cuantización IQ3_XXS de los expertos, manteniendo el drafter MTP y la tabla n-gram en BF16, y ofrece un endpoint compatible con la API de OpenAI en `http://127.0.0.1:8080/v1` con nombre de modelo `codeagent-v3`. El repo ocupa 60,6 GB (62 GB tras la instalación; se requieren ~72 GB libres en un NVMe) y la licencia declarada es Apache-2.0.
 
-El pack incluye los expertos cuantizados en IQ3_XXS (GSQ-RCO), la tabla n-gram en BF16, un drafter MTP (multi-token prediction) copiado de un pack base de Qwen4-35B-A3B y el codificador de imágenes, lo que sugiere capacidades multimodales de entrada.
+El autor reporta unos 288 tok/s para una petición en una RTX 4090 con 64 GB de RAM, y 273 tok/s manteniendo 8 GB de VRAM reservados para simular una tarjeta de 16 GB.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer MoE (Qwen4-35B-A3B), con drafter MTP y codificador de imágenes |
-| Parametros totales | 35B (35.000 millones) |
-| Parametros activos | 3B (3.000 millones) |
+| Arquitectura | Transformer MoE (base Qwen4-35B-A3B); formato de artefacto Basalt v2 |
+| Parametros totales | 35B (según nomenclatura Qwen4-35B-A3B) |
+| Parametros activos | 3B (nomenclatura Qwen4-35B-A3B) |
 | Longitud de contexto | No disponible |
-| Tipos de cuantizacion | Expertos IQ3_XXS (GSQ-RCO); tabla n-gram en BF16; pack completo en BF16-MTP según el nombre del fichero |
-| Idiomas soportados | No disponibles |
-| Licencia | Apache-2.0 |
-| Formato de pesos | `.basalt` versión 2 (propietario del motor Basalt); el modelo base se distribuye en GGUF |
-| Tamano del repositorio | 60,5 GB |
-| Motor de inferencia | Basalt 0.7.3 (rama `ada-home`, sm_89) |
-| Plataforma objetivo | Windows x64, NVIDIA RTX 40-series, driver R580 o superior |
-| Interfaz | Servidor compatible con OpenAI en `http://127.0.0.1:8080/v1`, modelo `codeagent-v3` |
-| Fecha de creacion | 2026-12-16 |
+| Tipos de cuantizacion | Expertos IQ3_XXS (GSQ-RCO); tabla n-gram en BF16; pack referenciado como BF16-MTP |
+| Idiomas soportados | No disponible |
+| Licencia | Apache-2.0 (motor Basalt: MIT) |
+| Formato de pesos | `.basalt` (versión 2), repartido en 8 partes de 8 GiB; modelo base en GGUF |
 
 ## Arquitectura y entrenamiento
 
-El modelo subyacente es Qwen/Qwen4-35B-A3B, un transformer de mezcla de expertos con 35B parámetros totales y 3B activos por token, lo que permite un rendimiento de decodificación propio de un modelo de 3B a coste de memoria de 35B. Sobre esa base, Private-AI-US publicó Qwen4-35B-A3B-Abliterated-CodeAgent-v3-GSQ-RCO-GGUF, un ajuste fino orientado a tareas de agente de código con cuantización GSQ-RCO (expertos en IQ3_XXS) y un proceso de abliteration que suprime los comportamientos de rechazo. No se dispone de datos sobre el número de tokens de entrenamiento, la composición del dataset ni si se emplearon RLHF o DPO.
+El artefacto empaqueta un modelo MoE de la familia Qwen4, con variante 35B-A3B (35B totales, 3B activos por token). El pack `.basalt` contiene los expertos cuantizados en GSQ-RCO IQ3_XXS, la tabla n-gram en BF16 procedente del GGUF original, el drafter MTP (copiado de un pack base Qwen4-35B-A3B mediante `--sections-from`, lo que habilita decodificación especulativa/multi-token prediction) y el codificador de visión, lo que implica capacidades multimodales de imagen. El modelo base derivado se describe como "abliterated", es decir, con las direcciones de rechazo eliminadas.
 
-El pack de mandododo añade tres componentes técnicos: un drafter MTP (multi-token prediction) tomado de un pack base de Qwen4-35B-A3B mediante `--sections-from`, que habilita decodificación especulativa para aumentar el throughput; un codificador de imágenes, lo que indica soporte de entrada visual; y una tabla n-gram en BF16 procedente del GGUF original. El motor Basalt 0.7.3 se compila específicamente para sm_89 (Ada Lovelace) y se distribuye junto con `cublas64_13.dll` y `cublasLt64_13.dll` de CUDA 13.4.3.
+No se publican en la información disponible datos de entrenamiento, número de tokens, composición del dataset ni detalles de RLHF/DPO. Tampoco se detallan hiperparámetros de la arquitectura del motor Basalt. El repo es un repackaging: aporta el binario `basalt-v0.7.3-ada-home-sm89-windows-x64.zip`, las DLL de cuBLAS 13.4.3, un script PowerShell de instalación con verificación SHA-256, instrucciones y una configuración por defecto para 16 GB de VRAM.
 
 ## Capacidades
 
-- Generación de texto y razonamiento general, con especialización en tareas de agente de código (CodeAgent-v3).
-- Generación y edición de código en el contexto de flujos de trabajo agénticos.
-- Soporte de entrada de imágenes mediante el codificador de imágenes incluido en el pack.
-- Decodificación especulativa mediante drafter MTP, que acelera la generación.
-- Servidor compatible con la API de OpenAI (`/v1`), lo que facilita la integración con clientes existentes.
-- Integración documentada con OpenCode como proveedor y con T3 Code a través de OpenCode.
-- Comportamiento sin rechazos gracias a la abliteration del modelo base (esto es una característica declarada, no una garantía de seguridad).
-- Soporte de tool calling y agentes multi-paso: no confirmado explícitamente en la información disponible, aunque la denominación CodeAgent-v3 y la integración con OpenCode apuntan a ese uso.
-- Capacidades multilingües: no disponibles.
+- Generación de texto y código con foco en tareas de agente (CodeAgent v3).
+- Razonamiento multi-paso y soporte de agentes, según la nomenclatura del modelo base.
+- Capacidad multimodal de imagen: el pack incluye el image encoder y Basalt expone un endpoint compatible con OpenAI, por lo que admite entradas de imagen si el servidor las enruta.
+- Decodificación especulativa vía drafter MTP incluido en el pack.
+- Integración con OpenCode y T3 Code mediante el proveedor OpenCode que el script configura.
+- Endpoint local compatible con la API OpenAI (`/v1`, modelo `codeagent-v3`).
+- El modelo base está abliterated: no presenta los rechazos habituales de seguridad.
 
 ## Casos de uso
 
-- Asistente de código local en Windows: el script `setup-basalt.ps1` instala el motor, el modelo y OpenCode en un solo paso, de modo que un desarrollador con una RTX 4080 o 4090 obtiene un servidor OpenAI-compatible en localhost sin depender de la nube.
-- Automatización de tareas de agente en IDE: al integrarse como proveedor de OpenCode, el modelo puede ejecutar flujos de edición de código multi-paso (leer ficheros, proponer parches, ejecutar comandos) desde T3 Code.
-- Procesamiento de capturas y diagramas: el codificador de imágenes incluido permite pasar capturas de pantalla de errores o diagramas de arquitectura como entrada para generar código o explicaciones.
-- Prototipado rápido de aplicaciones con API OpenAI: cualquier cliente que hable con la API de OpenAI puede apuntar a `http://127.0.0.1:8080/v1` con el modelo `codeagent-v3`, lo que permite sustituir llamadas a la nube por inferencia local en pruebas.
-- Evaluación de modelos abliterated: investigadores interesados en estudiar el efecto de la abliteration sobre el comportamiento de rechazo y la calidad en tareas de código pueden reproducir el entorno exacto con checksums SHA-256 verificados.
-- Despliegue en entornos con requisitos de privacidad: al ejecutarse íntegramente en local, el modelo es adecuado para procesar código propietario sin enviar datos a servicios externos.
-- Benchmarking de motores de inferencia: el pack permite comparar el rendimiento de Basalt frente a llama.cpp o vLLM sobre el mismo modelo cuantizado en IQ3_XXS.
+- Agente de programación en local: el modelo se sirve en `http://127.0.0.1:8080/v1` y OpenCode lo consume como proveedor, permitiendo ciclos editar/evaluar código en una estación con RTX 40-series y sin conexión a APIs externas.
+- Autocompletado y edición asistida en IDE: con 273-288 tok/s en una 4090 y un MoE de solo 3B activos, la latencia por token es baja y permite un loop interactivo sobre archivos de código.
+- Reproducción de entornos off-line: el script de instalación verifica SHA-256 y empaqueta motor, DLL y modelo en un directorio único, lo que encaja en entornos con red restringida o auditoría de la toolchain.
+- Análisis de capturas o documentos de código (OCR/comprensión de imagen): el imagen encoder incluido permite pasar imágenes al endpoint compatible, útil para explicar diagramas o leer fragmentos de pantalla.
+- Prototipado de workflows de agentes con T3 Code: el script instala OpenCode y lo enruta al modelo, de modo que un equipo puede validar un agente multi-paso con un modelo de 35B sin salir de la máquina.
+- Evaluación de cuantización en hardware cliente: la configuración de 16 GB (con 8 GB reservados) sirve para medir calidad y velocidad de la IQ3_XXS antes de decidir el despliegue en una 4080 real.
+- Base para fine-tuning o ablations sobre Qwen4-35B-A3B: el modelo base en GGUF y el drafter MTP son utilizables en pipelines de investigación, aunque convertirlos a otros formatos requiere trabajo adicional.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la información disponible.
+No se han publicado resultados de benchmarks en la información disponible. Los únicos datos de rendimiento son las cifras del autor sobre inferencia:
 
-El único dato de rendimiento proporcionado es de inferencia: en una RTX 4090 con 64 GB de RAM se midieron aproximadamente 288 tok/s para una sola petición, y aproximadamente 273 tok/s reteniendo 8 GB de VRAM para simular una tarjeta de 16 GB. No se probó en una RTX 4080 real ni con 16 GB de RAM de sistema.
+| Escenario | VRAM | RAM | Tokens/s | Notas |
+|---|---|---|---|---|
+| RTX 4090 (sm_89) | 24 GB | 64 GB | ~288 | Una petición |
+| RTX 4090 con 8 GB reservados | 16 GB efectivos | 64 GB | ~273 | Simula tarjeta de 16 GB |
+
+No se han probado estos valores en una RTX 4080 real ni con 16 GB de RAM del sistema.
 
 ## Requisitos de hardware
 
-- VRAM estimada: el pack completo ocupa 60 GB en disco; el script genera una configuración para una tarjeta de 16 GB, lo que indica que el modelo puede ejecutarse con 16 GB de VRAM mediante descarga parcial de expertos a RAM del sistema.
-- GPU recomendadas: RTX 4090 (probada, sm_89); RTX 4080 (objetivo declarado, no probada); cualquier GPU RTX 40-series con sm_89.
-- Cabe en GPU consumer: sí, en RTX 40-series de 16 GB o más, según la configuración incluida.
-- RAM del sistema: se probó con 64 GB; no se probó con 16 GB. El script comprueba el fichero de paginación, lo que sugiere que se requiere memoria virtual adicional.
-- Almacenamiento: NVMe SSD con aproximadamente 70 GB libres.
-- Driver: NVIDIA R580 o superior.
-- Opciones de despliegue: Basalt 0.7.3 (servidor OpenAI-compatible incluido); el modelo base está disponible en GGUF, por lo que también podría desplegarse con llama.cpp u otros motores compatibles, aunque no se documenta en este repositorio.
-- Throughput estimado: ~288 tok/s en RTX 4090 con 64 GB de RAM; ~273 tok/s con 8 GB de VRAM retenidos.
-- Latencia: no disponible.
+- VRAM: el pack está configurado por defecto para tarjetas de 16 GB; el autor lo validó en una RTX 4090 de 24 GB reservando 8 GB de VRAM para simular una 4080.
+- GPU recomendadas: RTX 40-series (sm_89) con driver NVIDIA R580 o superior. No se ha probado en RTX 30-series, RTX 50-series ni AMD/CPU.
+- Cabe en consumer GPU: sí, en tarjetas de 16 GB de la familia RTX 40; no se indica soporte para inferencia por CPU ni GPU de menos de 16 GB.
+- Disco: NVMe con ~72 GB libres para la instalación (62 GB quedan ocupados); el repo pesa 60,6 GB en partes de 8 GiB.
+- RAM del sistema: 64 GB probados; 16 GB no está verificado.
+- Software y despliegue: Windows 10/11 x64 con PowerShell, motor Basalt 0.7.3 (fork `ada-home` de github.com/armandodollia/basalt_ada, construcción `KurrynDev13/Basalt-Ada 0.7.3`), cuBLAS 13.4.3, OpenCode y T3 Code como clientes; no se mencionan vLLM, llama.cpp, Ollama ni TGI.
+- Latencia y throughput estimados: ~288 tok/s (24 GB) y ~273 tok/s (16 GB simulados), una petición.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Licencia | Formato | Disponibilidad |
+| Modelo | Parametros totales / activos | Contexto | Formato | Licencia | Rendimiento |
 |---|---|---|---|---|---|
-| CodeAgent-v3-Basalt-sm89 (este) | 35B totales / 3B activos | No disponible | Apache-2.0 | `.basalt` v2 | Repo HF, 60,5 GB |
-| Private-AI-US/Qwen4-35B-A3B-Abliterated-CodeAgent-v3-GSQ-RCO-GGUF | 35B / 3B | No disponible | Apache-2.0 | GGUF | Repo HF (modelo base) |
-| Qwen/Qwen4-35B-A3B | 35B / 3B | No disponible | Apache-2.0 (según el autor) | No disponible | Repo HF (modelo original) |
+| CodeAgent-v3-Basalt-sm89 (este) | 35B / 3B | No disponible | `.basalt` v2 | Apache-2.0 | ~288 tok/s en RTX 4090 (autor) |
+| Private-AI-US/Qwen4-35B-A3B-Abliterated-CodeAgent-v3-GSQ-RCO-GGUF | 35B / 3B | No disponible | GGUF (GSQ-RCO) | Apache-2.0 | No disponible |
+| Qwen/Qwen4-35B-A3B | 35B / 3B | No disponible | safetensors | No disponible | No disponible |
 
-La diferencia principal de este repositorio frente a sus dos antecesores no es el modelo sino el empaquetado: añade el motor Basalt compilado para sm_89, el drafter MTP, el codificador de imágenes y un instalador automatizado para Windows. El modelo base GGUF es la alternativa directa para usuarios de llama.cpp u otros motores; Qwen4-35B-A3B es la referencia sin abliteration ni ajuste para agentes de código.
+No hay datos de benchmarks ni de contexto en la información disponible para los tres modelos, por lo que la comparación se limita a parametrización, formato y licencia.
 
 ## Limitaciones y advertencias
 
-- El modelo está abliterated: no rechaza peticiones, lo que implica que no aplica salvaguardas de contenido y no es adecuado para aplicaciones expuestas a usuarios finales sin una capa de moderación propia.
-- No se han publicado resultados de benchmarks, por lo que no hay evidencia cuantitativa de la calidad del ajuste CodeAgent-v3 ni del impacto de la abliteration en tareas de código.
-- La cuantización IQ3_XXS de los expertos es agresiva y puede degradar la calidad frente a BF16 o Q8.
-- La longitud de contexto no está documentada; no se puede asumir la ventana nativa de Qwen4-35B-A3B sin verificación.
-- Los idiomas soportados no están documentados.
-- El formato `.basalt` v2 es propietario del motor Basalt; no es portable a llama.cpp, vLLM ni Ollama sin reconvertir desde el GGUF original.
-- El motor Basalt 0.7.3 está compilado solo para sm_89 (RTX 40-series); no funciona en GPUs anteriores ni en arquitecturas Blackwell sin recompilar.
-- Solo se ha probado en una RTX 4090 con 64 GB de RAM; el comportamiento en una RTX 4080 real o con 16 GB de RAM de sistema no está verificado.
-- El repositorio tiene 0 descargas y 0 likes, y fue creado en 2026-12-16: no hay historial de uso ni validación comunitaria.
-- La licencia Apache-2.0 del modelo base permite uso comercial, pero el motor Basalt se distribuye bajo MIT según el autor; conviene verificar los términos de las DLL de cuBLAS (redistribuible de NVIDIA) antes de redistribuir el paquete.
-- El script de instalación descarga y ejecuta componentes de terceros desde el repositorio; se recomienda verificar los checksums SHA-256 incluidos antes de ejecutarlo.
+- El modelo base está abliterated: no aplica los rechazos de seguridad habituales, con lo que puede producir contenido que otros modelos censuran. No es adecuado para servicios expuestos a usuarios finales sin filtros propios.
+- Riesgo de alucinación sin cuantificar: no se publican benchmarks de código ni de razonamiento, y la IQ3_XXS en los expertos puede degradar calidad frente a una mayor precisión sin medición oficial.
+- Incompatibilidad de formato: los pesos solo se distribuyen en `.basalt` v2; no hay GGUF equivalentes en este repo, y el modelo base en GGUF es un artefacto distinto.
+- Restricciones de despliegue: el binario `sm89` está compilado solo para sm_89 en Windows x64. Sin recompilar desde el fork, no es ejecutable en otros SO o arquitecturas.
+- El script de instalación requiere un directorio nuevo o vacío y modifica el entorno (instala Python, OpenCode y una configuración para 16 GB); conviene revisarlo antes de ejecutarlo en sistemas compartidos.
+- No se han verificado 16 GB de RAM del sistema ni una RTX 4080 real; el consumo de memoria fuera de VRAM puede causar fallos o swap.
+- Idioma y contexto: no se declaran idiomas soportados ni longitud de contexto; no se puede asumir un idioma concreto ni una ventana larga sin pruebas.
+- Licencias: el modelo es Apache-2.0, pero las DLL de cuBLAS 13.4.3 son redistribuibles de NVIDIA y el motor Basalt es MIT; hay que cumplir las tres. Los archivos de instrucciones no indican una política de reutilización distinta, aunque la documentación recomienda citar créditos a Private-AI-US y a KurrynDev13.
+- El repo tiene 0 descargas y 0 likes en el momento de la consulta: no hay validación independiente de la comunidad.
 
 ## Enlaces
 
-- Repositorio Hugging Face: https://huggingface.co/mandododo/CodeAgent-v3-Basalt-sm89
+- Hugging Face: https://huggingface.co/mandododo/CodeAgent-v3-Basalt-sm89
 - Modelo base GGUF: https://huggingface.co/Private-AI-US/Qwen4-35B-A3B-Abliterated-CodeAgent-v3-GSQ-RCO-GGUF
-- Modelo original: https://huggingface.co/Qwen/Qwen4-35B-A3B
-- Motor Basalt (rama ada): https://github.com/armandodollia/basalt_ada
-- Motor Basalt (origen): https://github.com/KurrynDev13/Basalt-Ada
+- Modelo Qwen original (según créditos): https://huggingface.co/Qwen/Qwen4-35B-A3B
+- Fork del motor Basalt Ada: https://github.com/armandodollia/basalt_ada (rama `ada-home`)
+- Origen Basalt-Ada: https://github.com/KurrynDev13/Basalt-Ada

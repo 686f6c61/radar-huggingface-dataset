@@ -2,96 +2,80 @@
 
 ## Resumen
 
-Allegro-TI2V-nbx es un contenedor `.nbx` del modelo de generación de vídeo a partir de imagen (image-to-video) Allegro-TI2V, desarrollado originalmente por rhymes-ai y empaquetado por NeuroBrix para su ejecución en el motor de inferencia local del mismo nombre. El contenedor no modifica los pesos ni la licencia del modelo original: incluye el grafo de computación, los pesos, las conexiones entre componentes y los valores por defecto de ejecución necesarios para que el motor NeuroBrix pueda planificar y distribuir la inferencia sobre el hardware disponible.
+Allegro-TI2V-nbx es una variante optimizada del modelo Allegro-TI2V de rhymes-ai, orientada a la generación de vídeo a partir de una imagen (image-to-video) mediante inferencia local acelerada con Triton. El desarrollo corresponde a Neurobrix, que lo distribuye como un formato propietario de su propia librería (`neurobrix`) y con el identificador de formato "nbx", pensado para exprimir GPUs locales sin depender de servicios en la nube.
 
-La relevancia de este artefacto es de infraestructura más que de modelado: permite ejecutar un modelo de generación de vídeo en GPUs NVIDIA, GPUs de Apple (Metal) y CPU, con dos backends (PyTorch y Triton, este último sin dependencia de PyTorch mediante los kernels `nbxtensor`), y con planificación automática de reparto entre una o varias GPUs, streaming o host. El contenedor ocupa 26,1 GB y se distribuye bajo licencia Apache 2.0, la misma del modelo original.
+El modelo resuelve la tarea de animar una imagen estática en una secuencia de vídeo coherente, un caso de uso muy demandado en flujos creativos, prototipado rápido y pipelines de generación de contenido. Se apoya en la arquitectura y los pesos de Allegro-TI2V, un modelo de difusión vídeo de la familia Allegro, lo que garantiza una base técnica madura mientras Neurobrix añade kernels Triton y utilidades de despliegue local.
 
-No se dispone de información sobre la arquitectura interna, el número de parámetros, la longitud de contexto ni los datos de entrenamiento de Allegro-TI2V en la información proporcionada; esta ficha se limita a documentar lo que el contenedor declara y a señalar explícitamente los datos no disponibles.
+Su relevancia actual radica en que ofrece una alternativa de inferencia local con licencia Apache 2.0 sobre un modelo base de código abierto, con un repositorio de 52,2 GB de pesos. El acceso está restringido (gated): es necesario aceptar condiciones en Hugging Face antes de descargarlo. La documentación pública disponible no detalla parámetros totales, longitud de contexto ni resultados de benchmarks.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | no disponible (modelo de generación de vídeo image-to-video; detalles internos no publicados en la información disponible) |
-| Parametros totales | no disponible |
-| Parametros activos | no disponible (no se indica que sea MoE) |
-| Longitud de contexto | no disponible |
-| Tipos de cuantizacion | no disponible (el contenedor se distribuye como artefacto `.nbx` de 26,1 GB; no se detallan variantes cuantizadas) |
-| Idiomas soportados | no disponible |
+| Arquitectura | Difusión vídeo (image-to-video), base rhymes-ai/Allegro-TI2V |
+| Parametros totales | No disponible |
+| Parametros activos | No disponible |
+| Longitud de contexto | No disponible |
+| Tipos de cuantizacion | No disponible |
+| Idiomas soportados | No disponible (modelo generativo de vídeo, no lingüístico) |
 | Licencia | Apache 2.0 |
-| Formato de pesos | contenedor `.nbx` (grafo de computación + pesos + conexiones + valores por defecto de runtime); modelo base en `rhymes-ai/Allegro-TI2V` |
-| Tamano del contenedor | 26,1 GB (24,3 GiB según el hub de NeuroBrix) |
-| SHA-256 | `3c2a3899f46721ba3b04360efd1f5a20ac94182d94ecaef0cf1ba5eb773b2ac5` |
-| Pipeline | image-to-video |
-| Libreria | neurobrix |
-| Modelo base | rhymes-ai/Allegro-TI2V |
+| Formato de pesos | Repositorio de 52,2 GB; formato nbx con librería `neurobrix` (carga compatible con safetensors no confirmada) |
 
 ## Arquitectura y entrenamiento
 
-La información proporcionada no describe la arquitectura interna de Allegro-TI2V (tipo de backbone, mecanismo de atención, diseño del autoencoder de vídeo o del codificador de texto). Lo que sí se documenta es la capa de empaquetado: el contenedor `.nbx` encapsula el grafo de computación del modelo, sus pesos, la topología de conexión entre componentes y los valores por defecto de ejecución. El motor NeuroBrix interpreta ese contenedor y decide dónde ejecutar cada parte del modelo en función de las GPUs y la memoria detectadas, con soporte para ejecución en una GPU, varias GPUs, en streaming o en host.
+Allegro-TI2V-nbx es un ajuste fino (finetune) del modelo base rhymes-ai/Allegro-TI2V, un modelo de difusión para generación de vídeo condicionada por una imagen inicial. La adaptación de Neurobrix introduce kernels Triton y una capa de integración con su librería `neurobrix` para ejecutar la inferencia en GPUs locales. Se trata de un pipeline image-to-video que recibe una imagen de entrada y produce un clip de vídeo.
 
-En cuanto al runtime, el contenedor puede ejecutarse con el motor PyTorch o con el motor Triton, este último sin PyTorch y basado en kernels `nbxtensor` certificados por clase de GPU. No se han proporcionado datos sobre volumen de tokens de entrenamiento, composición del dataset, ni sobre si el modelo original empleó RLHF, DPO u otras técnicas de alineación. Tampoco se documentan innovaciones de decodificación o atención específicas del modelo base.
+No se ha publicado información sobre el volumen de datos de entrenamiento, la composición del dataset, ni si se emplearon técnicas de refuerzo (RLHF/DPO) o decodificación especulativa. La información disponible únicamente etiqueta el modelo con los descriptores "neurobrix", "nbx", "triton" y "local-inference", lo que indica que las optimizaciones se centran en el motor de ejecución y no en cambios sustanciales de la arquitectura.
 
 ## Capacidades
 
-- Generación de vídeo a partir de una imagen de entrada y un prompt textual (pipeline `image-to-video`), según el ejemplo de uso del autor: `--input-image first_frame.png --prompt "the camera slowly pulls back" --output clip.mp4`.
-- Control de la generación mediante prompt de texto, incluyendo instrucciones de movimiento de cámara en el ejemplo documentado.
-- Ejecución local en hardware propio: GPUs NVIDIA, GPUs de Apple (Metal) y CPU.
-- Planificación automática de reparto de cómputo entre una o varias GPUs, con modos de streaming y de ejecución en host.
-- Dos backends de ejecución: motor PyTorch y motor Triton sin dependencia de PyTorch (kernels `nbxtensor` certificados por clase de GPU).
-- Importación y ejecución mediante CLI (`neurobrix import`, `neurobrix run`).
-- No se documentan en la información disponible capacidades de tool calling, agentes, razonamiento multi-paso, visión general, audio ni modo thinking.
+- Generación de vídeo a partir de una imagen (image-to-video).
+- Inferencia local asistida por kernels Triton.
+- Integración con la librería `neurobrix` para carga y ejecución del modelo.
+- Compatible con el flujo de trabajo original de Allegro-TI2V al ser un finetune del mismo.
+- No se documentan capacidades de generación de texto, razonamiento, tool calling, agentes, visión de documentos, audio ni modo thinking.
 
 ## Casos de uso
 
-- Prototipado de animación de imágenes fijas: a partir de una fotografía o render se genera un clip con movimiento de cámara indicado por prompt, útil para previsualizar secuencias antes de una producción 3D completa.
-- Generación de vídeo en estaciones de trabajo sin clúster: el motor planifica la ejecución sobre las GPUs disponibles (incluidas GPUs de Apple vía Metal) o sobre CPU, lo que permite trabajar en local sin depender de servicios en la nube.
-- Creación de contenido para redes y marketing: animación de imágenes de producto o de portada con movimientos de cámara controlados por texto, reduciendo el coste frente a rodaje o animación manual.
-- Reparto de inferencia en equipos multi-GPU: el contenedor permite distribuir el modelo entre varias GPUs o en streaming, lo que facilita usar hardware heterogéneo ya existente en el laboratorio.
-- Evaluación y benchmarking de modelos image-to-video: al estar empaquetado con un runtime reproducible (hash SHA-256 publicado), sirve como artefacto estable para comparar calidad y latencia entre configuraciones de hardware.
-- Integración en pipelines de automatización locales: la CLI (`neurobrix run --model ... --input-image ... --prompt ... --output ...`) permite encadenar la generación de clips dentro de scripts de procesamiento por lotes.
-- Despliegue en entornos con requisitos de licencia permisiva: al conservar la licencia Apache 2.0 del modelo original, el contenedor puede incorporarse a flujos comerciales sin las restricciones de licencias no comerciales habituales en generación de vídeo.
+- Animación de imágenes para redes sociales: a partir de una fotografía o ilustración, el modelo produce un clip animado apto para contenido corto, aprovechando su condición de image-to-video.
+- Prototipado creativo local: estudios de diseño pueden generar borradores de vídeo en su propia GPU sin enviar material a servicios externos, una ventaja de la ejecución local con Triton.
+- Prediseño de anuncios y storyboards: convertir bocetos o fotogramas clave en secuencias de vídeo para validar ideas antes de pasar a producción.
+- Previsualización de activos 3D renderizados: animar renders estáticos para revisar puntos de vista o movimientos de cámara antes del render final.
+- Generación de fondos animados para vídeo institucional o presentaciones, exportando clips a partir de una imagen base coherente con la marca.
+- Investigación y experimentación en modelos de difusión vídeo: el repositorio Apache 2.0 y su base Allegro-TI2V permiten reproducir experimentos y comparar variantes locales frente a modelos en la nube.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la información disponible.
+No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible de forma desagregada; el contenedor completo ocupa 26,1 GB (24,3 GiB), por lo que se requiere memoria suficiente para alojar los pesos y las activaciones del modelo, con posibilidad de reparto entre varias GPUs, streaming o ejecución en host según el planificador de NeuroBrix.
-- GPUs recomendadas: no se especifican modelos concretos (A100, H100, RTX 4090, etc.) en la información disponible; el motor declara soporte para GPUs NVIDIA y GPUs de Apple (Metal).
-- Compatibilidad con GPU de consumo: no confirmada explícitamente; dependerá de si la memoria de la GPU seleccionada cubre el reparto planificado, dado el tamaño del contenedor.
-- Opciones de despliegue: motor NeuroBrix con backend PyTorch o backend Triton (kernels `nbxtensor`, sin PyTorch); ejecución en una GPU, varias GPUs, streaming o CPU.
-- Latencia y throughput estimados: no disponibles.
+- El repositorio ocupa 52,2 GB, lo que sugiere pesos en precisión alta (probablemente FP16/BF16) sin cuantización documentada; el tamaño exacto de VRAM dependerá de la arquitectura subyacente de Allegro-TI2V, no disponible.
+- GPU recomendadas: no hay una lista oficial en la información proporcionada. Por el volumen de pesos, se anticipa que no cabrá en GPUs de consumo con 8-16 GB sin cuantizar, y serán preferibles tarjetas profesionales (A100, H100) o GPUs de consumo de gama alta con suficiente memoria (RTX 4090 de 24 GB) si se dispone de cuantización o técnicas de offload que no están documentadas.
+- Opciones de despliegue: la librería `neurobrix` está pensada para inferencia local con kernels Triton; no se confirma soporte para vLLM, llama.cpp, Ollama ni TGI.
+- Latencia y throughput: no disponibles.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Licencia | Tamano del artefacto | Formato / runtime |
-|---|---|---|---|---|---|
-| Neurobrix/Allegro-TI2V-nbx | no disponible | no disponible | Apache 2.0 | 26,1 GB (24,3 GiB) | `.nbx` (NeuroBrix) |
-| rhymes-ai/Allegro-TI2V | no disponible | no disponible | Apache 2.0 | no disponible | pesos originales (Hugging Face) |
-| genmo/mochi-1-preview | no disponible | no disponible | no disponible | 38,2 GiB (según hub de NeuroBrix) | contenedor NeuroBrix |
+| Modelo | Tipo | Licencia | Disponibilidad | Notas |
+|---|---|---|---|---|
+| Neurobrix/Allegro-TI2V-nbx | Image-to-video, finetune | Apache 2.0 | Gated en HF | Optimizado con Triton para inferencia local |
+| rhymes-ai/Allegro-TI2V | Image-to-video (base) | No disponible en la búsqueda | HF | Modelo base de este finetune |
+| Otros modelos de image-to-video de difusión | Image-to-video | Variable | Variable | Sin datos en la información proporcionada |
 
-No se dispone de datos de rendimiento comparativo entre estos modelos en la información proporcionada. La comparación se limita a licencia, tamaño de artefacto y disponibilidad de empaquetado en el hub de NeuroBrix.
+No se dispone en la información proporcionada de parámetros, contexto ni benchmarks comparables para realizar una comparación cuantitativa.
 
 ## Limitaciones y advertencias
 
-- La información disponible no documenta sesgos conocidos del modelo; deben consultarse la model card original de `rhymes-ai/Allegro-TI2V` para las limitaciones de uso previsto y sesgos, que se aplican sin cambios según el autor del contenedor.
-- Riesgo de alucinación y artefactos visuales: no cuantificado en la información disponible; es un riesgo inherente a los modelos generativos de vídeo y debe evaluarse empíricamente.
-- Limitaciones de contexto e idioma: no documentadas; no se especifican idiomas soportados ni longitud máxima de prompt o de vídeo generado.
-- Restricciones de licencia: Apache 2.0, permisiva para uso comercial, pero el autor del contenedor remite a la licencia y condiciones del modelo original, que se mantienen.
-- Dependencia del runtime NeuroBrix: el artefacto está empaquetado para ese motor concreto; no es un conjunto de pesos en safetensors o GGUF directamente utilizable en otros frameworks sin conversión.
-- El contenedor no ha sido validado de forma independiente en la información disponible: registra 0 descargas y 0 likes en el momento de la consulta, y la fecha de creación indicada es 2026-11-13.
-- El tamaño de 26,1 GB condiciona el despliegue: exige planificación de memoria y, en configuraciones de una sola GPU, capacidad suficiente o uso de los modos de streaming y reparto multi-GPU del motor.
+- Acceso restringido: el modelo está gated y requiere aceptar condiciones en Hugging Face antes de su descarga.
+- No se publican datos de benchmarks, parámetros ni cuantizaciones, lo que dificulta evaluar rendimiento real frente a alternativas.
+- Al ser un modelo de difusión vídeo, puede heredar sesgos del dataset de entrenamiento de Allegro-TI2V (no documentados aquí).
+- Riesgo de artefactos y alucinaciones visuales típico de modelos generativos durante secuencias largas; no hay datos sobre consistencia temporal.
+- La inferencia puede requerir GPUs de alta capacidad de memoria; el requisito mínimo de VRAM no está confirmado.
+- Aunque la licencia del finetune es Apache 2.0, conviene revisar la licencia y condiciones del modelo base rhymes-ai/Allegro-TI2V antes de un uso comercial en producción.
+- La dependencia de la librería propietaria `neurobrix` puede limitar la portabilidad del modelo a otros entornos de despliegue.
 
 ## Enlaces
 
-- Contenedor en Hugging Face: https://huggingface.co/Neurobrix/Allegro-TI2V-nbx
-- Modelo original: https://huggingface.co/rhymes-ai/Allegro-TI2V
-- Repositorio de NeuroBrix: https://github.com/NeuroBrix/neurobrix
-- Kernels nbxtensor: https://github.com/NeuroBrix/nbxtensor
-- Organización en GitHub: https://github.com/NeuroBrix
-- Hub de modelos: https://neurobrix.org/models/rhymes-ai/Allegro-TI2V
-- Documentación: https://docs.neurobrix.org
-- Documentación del hub de modelos: https://docs.neurobrix.org/concepts/model-hub
-- Canal de YouTube: https://www.youtube.com/@NeuroBrix
+- Hugging Face: https://huggingface.co/Neurobrix/Allegro-TI2V-nbx
+- Modelo base: https://huggingface.co/rhymes-ai/Allegro-TI2V

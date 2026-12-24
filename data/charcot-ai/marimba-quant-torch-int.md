@@ -2,112 +2,114 @@
 
 ## Resumen
 
-Marimba-quant-torch-int es una colección de versiones cuantizadas del codificador de audio (`thinker.audio_tower`) que utiliza el modelo Marimba de charcot-ai. El codificador original proviene de Qwen/Qwen3-ASR-0.6B en la revisión `5eb144179a02acc5e5ba31e748d22b0cf3e303b0`, con 186,4 millones de parámetros y 18 capas transformer de anchura 896. El repositorio agrupa el mismo codificador cuantizado con tres librerías distintas de PyTorch: bitsandbytes 0.50.2, torchao 0.13.0 y optimum-quanto 0.2.7.
+Marimba-quant-torch-int es un paquete de variantes cuantizadas del codificador de audio de Marimba, publicado por Charcot AI. No es un modelo completo: contiene únicamente el audio encoder extraído de Qwen/Qwen3-ASR-0.6B (186,4 M de parámetros, de los cuales 182,2 M son pesos `nn.Linear`), cuantizado con tres librerías nativas de PyTorch: bitsandbytes 0.50.2, torchao 0.13.0 y optimum-quanto 0.2.7.
 
-El problema que resuelve es la reducción del coste de memoria y cómputo del codificador de audio sin reentrenar ni cambiar de runtime: los ficheros se cargan en módulos `torch` convencionales sobre GPU CUDA, sin formato de fichero nuevo ni motor de inferencia adicional. Solo se cuantizan los 182,2 millones de parámetros de las capas `nn.Linear`; las tres capas `Conv2d`, las layer norms y los sesgos permanecen en bfloat16, la precisión del checkpoint original.
+Su relevancia práctica es que permite ejecutar el codificador de audio de un ASR moderno en GPU consumer o de gama media reduciendo la huella de pesos de 355 MiB en bf16 a 182 MiB en 8 bits y entre 101 y 128 MiB en 4 bits, con doce esquemas distintos de cuantización y métricas publicadas de impacto en calidad (AUROC de preguntas binarias y exactitud de recuento de hablantes).
 
-Es relevante para quienes despliegan el pipeline de audio de Marimba (detección de fin de turno, actividad de voz, diarización y recuento de hablantes) y necesitan ajustar el equilibrio entre precisión y huella de memoria en producción. El repositorio no incluye las cabezas de Marimba, el decodificador de texto de Qwen3-ASR, el tokenizer ni el extractor de características: esos componentes se toman sin cambios de `charcot-ai/marimba` en float32.
+El pipeline declarado es `feature-extraction`: el modelo devuelve estados ocultos (capas 9, 12 y 18, con forma (batch, 104, 896) para ventanas de 8 s a 16 kHz) que alimentan la API de preguntas de Marimba (detección de voz, fin de turno, mismo hablante, cambio de hablante y número de hablantes).
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer (codificador de audio, 18 capas, anchura 896; 3 capas Conv2d) |
-| Parametros totales | 186,4 M en el codificador original; 182,2 M cuantizados en capas `nn.Linear` |
-| Parametros activos | no disponible (no es MoE) |
-| Longitud de contexto | no disponible (ventanas de audio de 8 s a 16 kHz mono en la evaluacion) |
-| Tipos de cuantizacion | int8 (bitsandbytes `Linear8bitLt`, torchao `Int8WeightOnly`, torchao `Int8DynamicActivationInt8Weight`, optimum-quanto `qint8`), NF4 4-bit (bitsandbytes `Linear4bit`), int4 (torchao `Int4WeightOnly`), float8 e4m3 (torchao `Float8WeightOnly` y `Float8DynamicActivationFloat8Weight`) |
-| Idiomas soportados | no disponible |
-| Licencia | Apache 2.0 |
-| Formato de pesos | `audio_tower.safetensors` (bitsandbytes y optimum-quanto), `audio_tower.pt` (torchao, `state_dict` de subclases de tensor torchao) |
+| Arquitectura | Transformer (audio encoder de Qwen/Qwen3-ASR-0.6B), con cuantizacion sobre capas `nn.Linear` |
+| Parametros totales | 186,4 M (182,2 M en `nn.Linear` cuantizados) |
+| Parametros activos | No aplica (no es MoE) |
+| Longitud de contexto | No disponible (entrada de audio: ventanas de 8 s a 16 kHz mono; salida (16, 104, 896)) |
+| Tipos de cuantizacion | int8 y NF4 (bitsandbytes); int8 weight-only, int8 dinamico, int4 weight-only en grupos de 128 y float8 e4m3 (torchao); qint8 y qint4 por canal, con y sin activaciones calibradas (optimum-quanto) |
+| Idiomas soportados | No disponible |
+| Licencia | Apache-2.0 |
+| Formato de pesos | Checkpoints PyTorch (state_dicts; los de torchao son `state_dicts` serializados con pickle) y `loader.py` |
+| Tamano del repo | 1,8 GB |
+| Libreria | `marimba` (`marimba-audio`) |
+| Pipeline | `feature-extraction` |
+| Modelo base | charcot-ai/marimba (relacion: cuantizado) |
 
 ## Arquitectura y entrenamiento
 
-El codificador es el `thinker.audio_tower` de Qwen3-ASR-0.6B: 18 capas transformer de anchura 896 con tres capas `Conv2d` de preprocesado, 186,4 M de parámetros en total. Marimba lo reutiliza como extractor de representaciones y le superpone cabezas y readouts propios en float32 para producir decisiones de audio. La cuantización afecta exclusivamente a los 182,2 M de parámetros de los módulos `nn.Linear`; convoluciones, layer norms y sesgos se mantienen en bfloat16.
+El paquete no entrena nada: cuantiza a posteriori el audio encoder de Qwen3-ASR-0.6B tal como lo consume Marimba. La cuantizacion afecta solo a los pesos de las capas `nn.Linear`; el resto de componentes queda como estaba. Se ofrecen doce carpetas organizadas por esquema: `bnb_int8`, `bnb_nf4`, `torchao_int8wo`, `torchao_int8dyn`, `torchao_int4wo`, `torchao_float8wo`, `torchao_float8dyn`, `quanto_qint8`, `quanto_qint4`, `quanto_qint8_act8` y `quanto_qint4_act8` (once variantes cuantizadas más la referencia fp32 en PyTorch).
 
-No se ha realizado reentrenamiento ni ajuste fino: son copias post-entrenamiento del mismo checkpoint base. Cada carpeta corresponde a una configuración de cuantización de una librería concreta, con esquemas que van desde int8 por canal simétrico hasta NF4 en bloques de 64 o int4 asimétrico en grupos de 128. La innovación técnica es la portabilidad: los tensores se cargan en módulos `torch` estándar sobre CUDA sin runtime nuevo, y en el caso de optimum-quanto se incluye `quantization_map.json` para poder recuantizar. No se dispone de información sobre el dataset de entrenamiento original del codificador ni sobre fases de RLHF o DPO.
+Las dos variantes `_act8` son las únicas que requieren calibración: se calibraron sobre 128 ventanas públicas ajenas al conjunto de evaluación. El resto emplea cuantización sin datos. La evaluación se realizó con activaciones en bf16 sobre una NVIDIA RTX PRO 4500, midiendo AUROC para preguntas binarias y exactitud para el recuento de hablantes. No hay información sobre datos de entrenamiento del encoder original en la documentación proporcionada.
 
 ## Capacidades
 
-- Extracción de representaciones de audio a partir de ventanas de 8 s, 16 kHz, mono; produce los hidden states de las capas 9, 12 y 18 que consumen las cabezas de Marimba.
-- Detección de fin de turno (`turn_end`) en conversaciones habladas.
-- Detección de actividad de voz (`voice_activity`), tanto sobre la ventana completa de 8 s como sobre el último segundo.
-- Verificación de mismo hablante (`same_speaker`).
-- Detección de cambio de hablante (`speaker_change`).
-- Recuento de hablantes (`speaker_count`).
-- No incluye generación de texto, transcripción, identificación de idioma ni respuesta a preguntas sobre términos: esas funciones dependen del decodificador de texto de Qwen3-ASR, que no forma parte de este repositorio.
-- No soporta tool calling ni function calling.
-- No soporta agentes ni razonamiento multi-paso.
-- No dispone de capacidades multilingües declaradas (los idiomas no están disponibles en la información).
-- No dispone de modo thinking, visión ni audio generativo.
+- Extracción de características de audio: devuelve estados ocultos de las capas 9, 12 y 18 con tensor de salida (batch, 104, 896) para ventanas de 8 s a 16 kHz mono.
+- Detección de actividad de voz (VAD): AUROC entre 0,9964 y 0,9970 en todas las variantes evaluadas.
+- Detección de fin de turno (turn end): AUROC entre 0,7942 y 0,9339 según la variante.
+- Preguntas binarias adicionales sobre el audio: mismo hablante (AUROC 0,9917–0,9938) y cambio de hablante (AUROC 0,9531–0,9557).
+- Recuento de hablantes: exactitud entre 0,7517 y 0,7908.
+- Compatibilidad con la API de preguntas de Marimba tras ejecutar `loader.load_audio_tower`.
+- Ejecución en GPU CUDA con activaciones bf16 mediante módulos `torch` convencionales.
+- No dispone de generación de texto, tool calling, modo agente ni capacidades multilingües declaradas: las preguntas de idioma y terminología requieren el decodificador de Qwen3-ASR, que no está cuantizado en este repositorio.
 
 ## Casos de uso
 
-- Detección de fin de turno en asistentes de voz: el codificador cuantizado en int8 (`torchao_int8wo` o `bnb_int8`) mantiene un AUROC de 0,9314 y 0,9311 frente al 0,9310 de la referencia fp32, con lo que se puede integrar en un pipeline de diálogo por turnos reduciendo el peso en disco de 372,8 MB a unos 192 MB.
-- Diarización en reuniones: las cabezas de `speaker_change` y `same_speaker` alcanzan AUROC de 0,9555 y 0,9934 con `torchao_int8wo`, lo que permite segmentar reuniones de AMI o VoxConverse en un servidor con GPU modesta.
-- Recuento de participantes en llamadas: `speaker_count` obtiene una exactitud de 0,7885 con `torchao_int8wo` y `torchao_int8dyn`, ligeramente por encima del 0,7862 de la referencia, útil para telemetría de reuniones.
-- Detección de actividad de voz en dispositivos de borde: la variante NF4 (`bnb_nf4`, 111,2 MB en disco) mantiene un AUROC de 0,9999 en VAD de 8 s y 0,9966 en el último segundo, lo que la hace viable en GPUs con poca VRAM.
-- Filtrado de audio no humano en pipelines de datos: con las clases no humanas de ESC-50, el codificador cuantizado permite descartar ventanas sin habla antes de pasarlas a un ASR, reduciendo cómputo aguas abajo.
-- Despliegue de bajo consumo en producción: la variante `torchao_int4wo` ocupa 119,1 MB y mantiene `turn_end` en 0,9339, aunque degrada `speaker_count` a 0,7540; es adecuada cuando el recuento de hablantes no es crítico.
-- Evaluación comparativa de esquemas de cuantización: al contener diez configuraciones del mismo codificador con el mismo protocolo, sirve como banco de pruebas para decidir qué librería y esquema adoptar antes de cuantizar otros modelos de audio.
+- Segmentación de audio en llamadas y reuniones: usar los estados ocultos de las capas 9, 12 y 18 para alimentar clasificadores de actividad de voz (AUROC ~0,997) y fin de turno, con un modelo de 101–182 MiB en GPU que deja VRAM libre para el resto del pipeline.
+- Diarización ligera: combinar las preguntas de mismo hablante y cambio de hablante (AUROC ~0,993 y ~0,955) para pre-segmentar intervenciones antes de pasar cada segmento a un ASR más pesado.
+- Despliegue en servidores con GPU compartida: la reducción de 355 MiB a 182 MiB en 8 bits permite co-ubicar el encoder junto a otros modelos en tarjetas de 16 GB como la L4, manteniendo 393–456 ventanas/s en las variantes de 8 bits y NF4.
+- Prototipado de front-ends de ASR sin descargar el checkpoint completo: `loader.skip_original_weights()` evita los 1,88 GB de Qwen3-ASR y permite iterar sobre el encoder aislado.
+- Evaluación de tolerancia a cuantización: comparar las métricas publicadas (decisiones cambiadas: 31 en `quanto_qint8`, 39 en `torchao_int8wo`, 256 en `bnb_nf4`, 400–403 en int4 weight-only, 422–642 en las `_act8`) para elegir el punto de operación entre tamaño y exactitud.
+- Investigación en detección de hablantes: el recuento de hablantes (exactitud ~0,786 en la referencia fp32) sirve como línea base reproducible para probar mejoras de clustering o de cabeceras sobre estados ocultos cuantizados.
 
 ## Benchmarks y rendimiento
 
-Los resultados provienen de un único protocolo: 1.170 ventanas públicas de 8 s a 16 kHz mono, con hidden states de las capas 9, 12 y 18 y las cabezas de Marimba sin cambios. La referencia es el paquete `marimba-audio` 0.1.2 en CPU y float32, una ventana a la vez.
+Métricas publicadas sobre los ficheros del repositorio, con activaciones bf16 en NVIDIA RTX PRO 4500. En todas las variantes la AUROC de actividad de voz se sitúa entre 0,9964 y 0,9970.
 
-| Carpeta | Libreria | Esquema | Bits peso | Tamano disco | `turn_end` AUROC | `voice_activity` AUROC (8 s) | `voice_activity` AUROC (ultimo 1 s) | `same_speaker` AUROC | `speaker_change` AUROC | `speaker_count` accuracy | Cambio max. probabilidad | Decisiones cambiadas |
-|---|---|---|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|
-| fp32 referencia (no en repo) | - | float32 CPU | 16 almacenado, 32 en memoria | 372,8 MB del checkpoint original de 1.876 MB | 0,9310 | 0,9999 | 0,9969 | 0,9926 | 0,9557 | 0,7862 | 0 | 0 |
-| sin cuantizar (no en repo) | - | float32 GPU | 16 almacenado, 32 en memoria | 372,8 MB | 0,9309 | 0,9999 | 0,9969 | 0,9926 | 0,9558 | 0,7862 | 0,002 | 1 |
-| sin cuantizar (no en repo) | - | bfloat16 GPU | 16 | 372,8 MB | 0,9307 | 0,9999 | 0,9969 | 0,9929 | 0,9557 | 0,7862 | 0,117 | 8 |
-| `bnb_int8/` | bitsandbytes | `Linear8bitLt`, int8 por fila absmax, `threshold=0.0` | 8 | 191,4 MB | 0,9311 | 0,9999 | 0,9968 | 0,9934 | 0,9553 | 0,7828 | 0,363 | 58 |
-| `bnb_int8/` con `threshold=6.0` | bitsandbytes | mismos ficheros, columnas outlier en 16 bits | 8 | 191,4 MB | 0,9308 | 0,9999 | 0,9969 | 0,9931 | 0,9556 | 0,7851 | 0,171 | 45 |
-| `bnb_nf4/` | bitsandbytes | `Linear4bit`, NF4 en bloques de 64, sin doble cuantizacion, computo bf16 | 4 | 111,2 MB | 0,9166 | 0,9999 | 0,9966 | 0,9938 | 0,9531 | 0,7701 | 0,578 | 256 |
-| `torchao_int8wo/` | torchao | `Int8WeightOnlyConfig`, int8 por canal simetrico, activaciones bf16 | 8 | 192,4 MB | 0,9314 | 0,9999 | 0,9970 | 0,9934 | 0,9555 | 0,7885 | 0,095 | 39 |
-| `torchao_int8dyn/` | torchao | `Int8DynamicActivationInt8WeightConfig`, int8 en pesos y activaciones dinamicas por token | 8 | 191,2 MB | 0,9336 | 0,9999 | 0,9969 | 0,9924 | 0,9548 | 0,7885 | 0,229 | 72 |
-| `torchao_int4wo/` | torchao | `Int4WeightOnlyConfig`, int4 asimetrico en grupos de 128, activaciones bf16 | 4 | 119,1 MB | 0,9339 | 0,9999 | 0,9967 | 0,9938 | 0,9556 | 0,7540 | 0,727 | 400 |
-| `torchao_float8wo/` | torchao | `Float8WeightOnlyConfig`, float8 e4m3 en pesos, activaciones bf16 | 8 | 191,5 MB | 0,9316 | 0,9999 | 0,9969 | 0,9924 | 0,9557 | 0,7851 | 0,207 | 62 |
-| `torchao_float8dyn/` | torchao | `Float8DynamicActivationFloat8WeightConfig`, float8 e4m3 en pesos y activaciones dinamicas | 8 | 190,9 MB | 0,9278 | 0,9999 | 0,9967 | 0,9928 | 0,9549 | 0,7862 | 0,227 | 74 |
-| `quanto_qint8/` | optimum-quanto | `qint8` por canal | no disponible | no disponible | no disponible | no disponible | no disponible | no disponible | no disponible | no disponible | no disponible | no disponible |
+| Variante | Esquema | Tamaño (MB) | Turn end | Mismo hablante | Cambio de hablante | N. hablantes | Decisiones cambiadas |
+|---|---|---:|---:|---:|---:|---:|---:|
+| fp32 referencia | PyTorch | — | 0,9310 | 0,9926 | 0,9557 | 0,7862 | 0 |
+| `bnb_int8/` | bitsandbytes `Linear8bitLt`, matmul int8 | 191,4 | 0,9311 | 0,9934 | 0,9553 | 0,7828 | 58 |
+| `bnb_nf4/` | bitsandbytes `Linear4bit`, NF4 | 111,2 | 0,9166 | 0,9938 | 0,9531 | 0,7701 | 256 |
+| `torchao_int8wo/` | torchao int8 weights, por canal | 192,4 | 0,9314 | 0,9934 | 0,9555 | 0,7885 | 39 |
+| `torchao_int8dyn/` | torchao int8 weights, activaciones int8 dinámicas | 191,2 | 0,9336 | 0,9924 | 0,9548 | 0,7885 | 72 |
+| `torchao_int4wo/` | torchao int4 weights, grupos de 128 | 119,1 | 0,9339 | 0,9938 | 0,9556 | 0,7540 | 400 |
+| `torchao_float8wo/` | torchao float8 (e4m3) weights | 191,5 | 0,9316 | 0,9924 | 0,9557 | 0,7851 | 62 |
+| `torchao_float8dyn/` | torchao float8 weights, activaciones float8 dinámicas | 190,9 | 0,9278 | 0,9928 | 0,9549 | 0,7862 | 74 |
+| `quanto_qint8/` | optimum-quanto `qint8`, por canal | 191,1 | 0,9303 | 0,9929 | 0,9553 | 0,7862 | 31 |
+| `quanto_qint4/` | optimum-quanto `qint4`, por canal | 105,5 | 0,9334 | 0,9938 | 0,9555 | 0,7540 | 403 |
+| `quanto_qint8_act8/` | `qint8` weights + activaciones `qint8` calibradas | 191,1 | 0,8271 | 0,9917 | 0,9553 | 0,7908 | 422 |
+| `quanto_qint4_act8/` | `qint4` weights + activaciones `qint8` calibradas | 105,5 | 0,7942 | 0,9924 | 0,9555 | 0,7517 | 642 |
+
+Throughput en una NVIDIA L4 (4 hilos de CPU, batch 16, capas 1–12): el encoder bf16 sin cuantizar alcanza 451 ventanas/s; sin `torch.compile`, las variantes 8 bits weight-only llegan a 393–427, `bnb_nf4` a 456, las demás 4 bits a 210–229 y `torchao_int8dyn` a 113. Las repeticiones del mismo encoder variaron hasta un 4 %. `bnb_int8` cargado con `threshold=6.0` cambia 45 decisiones a aproximadamente la mitad de velocidad.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: el codificador cuantizado ocupa entre 111,2 MB (`bnb_nf4`) y 192,4 MB (`torchao_int8wo`) en disco solo para los pesos lineales; hay que sumar las capas `Conv2d`, layer norms y sesgos en bfloat16, junto con las cabezas de Marimba en float32 que se cargan desde `charcot-ai/marimba`.
-- GPU recomendadas: la evaluación se realizó en una NVIDIA RTX PRO 4500 Blackwell. Por tamaño, el codificador cabe en cualquier GPU con al menos 1-2 GB de VRAM libre, incluidas RTX 3060, RTX 4060, RTX 4090, A100 y H100.
-- Cabe en GPU de consumo: sí, en todas las mencionadas; el cuello de botella es el resto del pipeline (decodificador de texto de Qwen3-ASR, tokenizer y extractor de características), no el codificador.
-- Opciones de despliegue: carga directa en módulos `torch` sobre CUDA; sin runtime nuevo. Las variantes bitsandbytes requieren bitsandbytes 0.50.2, las de torchao requieren torchao 0.13.0 y las de optimum-quanto requieren optimum-quanto 0.2.7. El paquete `marimba-audio` 0.1.2, con torch 2.8.0+cu128 y transformers 4.57.6, es el entorno de referencia.
-- Latencia y throughput: la evaluación usó el camino GPU por lotes con activaciones bfloat16 y 16 ventanas por lote. No se publican cifras de latencia ni de throughput en la información disponible.
+- VRAM para pesos del encoder: 355 MiB en bf16, 182 MiB en 8 bits y 101–128 MiB en 4 bits.
+- GPU: evaluación realizada en NVIDIA RTX PRO 4500 (calidad) y NVIDIA L4 (latencia). Cualquier GPU CUDA con soporte bf16 puede ejecutar el encoder dado su tamaño reducido.
+- GPU consumer: cabe sin reservas en cualquier tarjeta CUDA consumer actual (8 GB o más); el cuello de botella no es la VRAM del encoder sino el modelo completo de Marimba.
+- Solo CUDA: la inferencia en CPU con estos ficheros no se ha evaluado.
+- Despliegue: módulos `torch` estándar mediante `loader.py` y `marimba-audio` (commit `f58980ab80a54943929074aff23159caa026c7cf`, no la release 0.1.2 de PyPI), torch 2.8.0, transformers 4.57.6 y la librería correspondiente a la carpeta (bitsandbytes 0.50.2, torchao 0.13.0 u optimum-quanto 0.2.7). No se mencionan vLLM, llama.cpp, Ollama ni TGI.
+- Throughput: 113–456 ventanas/s en L4 según variante, con batch 16 y capas 1–12.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Licencia | Formato | Notas |
-|---|---|---|---|---|---|
-| `charcot-ai/marimba-quant-torch-int` (esta ficha) | 186,4 M (182,2 M cuantizados) | no disponible | Apache 2.0 | safetensors, `.pt` | Codificador de audio cuantizado; sin decodificador de texto |
-| `charcot-ai/marimba` | no disponible | no disponible | no disponible | no disponible | Modelo base completo con cabezas y readouts; referencia fp32 |
-| `Qwen/Qwen3-ASR-0.6B` | 186,4 M en el codificador de audio | no disponible | no disponible | no disponible | Origen del `thinker.audio_tower`; incluye decodificador de texto |
-| `pipecat-ai/smart-turn-data-v3.2-test` | no aplica | no aplica | no disponible | no disponible | Dataset de evaluación de fin de turno, no es un modelo |
+| Variante | Tamaño (MB) | Turn end | N. hablantes | Decisiones cambiadas |
+|---|---:|---:|---:|---:|
+| fp32 referencia | — | 0,9310 | 0,7862 | 0 |
+| `quanto_qint8` | 191,1 | 0,9303 | 0,7862 | 31 |
+| `torchao_int8wo` | 192,4 | 0,9314 | 0,7885 | 39 |
+| `bnb_nf4` | 111,2 | 0,9166 | 0,7701 | 256 |
+| `torchao_int4wo` | 119,1 | 0,9339 | 0,7540 | 400 |
+| `quanto_qint4` | 105,5 | 0,9334 | 0,7540 | 403 |
+| `quanto_qint8_act8` | 191,1 | 0,8271 | 0,7908 | 422 |
+
+No se han publicado comparaciones frente a encoders de audio de otros autores en la información disponible. La referencia natural es el propio encoder sin cuantizar en bf16 (451 ventanas/s, 355 MiB).
 
 ## Limitaciones y advertencias
 
-- El repositorio no incluye las cabezas de Marimba, el decodificador de texto de Qwen3-ASR, el tokenizer ni el extractor de características; para transcripciones, identificación de idioma o términos hay que usar el checkpoint original `charcot-ai/marimba`.
-- La cuantización NF4 e int4 degrada `turn_end` (0,9166 y 0,9339 frente a 0,9310) y, sobre todo, `speaker_count` (0,7701 y 0,7540 frente a 0,7862); no son adecuadas si el recuento de hablantes es crítico.
-- `torchao_int4wo` cambia 400 decisiones de 1.170 ventanas respecto a la referencia, con un cambio máximo de probabilidad de 0,727.
-- `torchao_float8dyn` es la variante con peor `turn_end` (0,9278) entre las de 8 bits.
-- No se dispone de información sobre sesgos conocidos, riesgo de alucinación, limitaciones de idioma ni restricciones adicionales de licencia más allá de Apache 2.0.
-- El uso comercial está permitido por la licencia Apache 2.0, pero conviene verificar la licencia del checkpoint base `charcot-ai/marimba` y de `Qwen/Qwen3-ASR-0.6B`, no disponibles en la información.
-- Los resultados se midieron en una única GPU (RTX PRO 4500 Blackwell) y con un protocolo concreto de 1.170 ventanas; el rendimiento en otros dominios de audio no está caracterizado.
-- La carpeta `quanto_qint8/` no tiene resultados de evaluación publicados en la información disponible.
+- Solo CUDA; no se ha evaluado la inferencia en CPU.
+- `loader.py` depende de atributos privados de `marimba-audio` y está atado al commit `f58980ab80a54943929074aff23159caa026c7cf`; la release 0.1.2 de PyPI carece de la ruta batched del encoder.
+- Los ficheros de torchao son `state_dicts` serializados con pickle, atados a torchao 0.13.0.
+- Las preguntas de idioma y terminología necesitan el decodificador de Qwen3-ASR, que no se incluye cuantizado.
+- Las variantes con activaciones calibradas (`quanto_qint8_act8`, `quanto_qint4_act8`) degradan gravemente el fin de turno (0,8271 y 0,7942 frente a 0,9310) y generan 422–642 decisiones cambiadas.
+- Las variantes int4 pierden 3–4 puntos de exactitud en recuento de hablantes (0,7540–0,7517 frente a 0,7862).
+- La latencia depende de la GPU, el tamaño de batch y la CPU anfitriona; las repeticiones del mismo encoder difieren hasta un 4 %.
+- No hay datos publicados de sesgos ni de idiomas soportados; el riesgo de alucinación no aplica de forma directa al ser un extractor de características, pero sí la fiabilidad de las preguntas derivadas.
+- Licencia Apache-2.0 heredada de Qwen/Qwen3-ASR-0.6B; las librerías de cuantización tienen licencias propias (bitsandbytes MIT, torchao BSD-3-Clause, optimum-quanto Apache-2.0).
 
 ## Enlaces
 
-- Repositorio Hugging Face: https://huggingface.co/charcot-ai/marimba-quant-torch-int
-- Modelo base: https://huggingface.co/charcot-ai/marimba
-- Codificador original: https://huggingface.co/Qwen/Qwen3-ASR-0.6B
-- bitsandbytes: https://github.com/bitsandbytes-foundation/bitsandbytes
-- torchao: https://github.com/pytorch/ao
-- optimum-quanto: https://github.com/huggingface/optimum-quanto
-- Dataset Smart Turn v3.2 test: `pipecat-ai/smart-turn-data-v3.2-test` en Hugging Face
-- Dataset VoxConverse: `diarizers-community/voxconverse` en Hugging Face
-- Dataset AMI: `diarizers-community/ami` en Hugging Face
-- Dataset ESC-50: `ashraq/esc50` en Hugging Face
-- Dataset FLEURS: `google/fleurs` en Hugging Face
+- Modelo en Hugging Face: https://huggingface.co/charcot-ai/marimba-quant-torch-int
+- Modelo base Marimba: https://huggingface.co/charcot-ai/marimba
+- Encoder original Qwen3-ASR-0.6B: https://huggingface.co/Qwen/Qwen3-ASR-0.6B
+- Repositorio marimba-api: https://github.com/Charcot-AI/marimba-api

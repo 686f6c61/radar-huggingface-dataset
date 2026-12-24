@@ -2,11 +2,9 @@
 
 ## Resumen
 
-exp40-htrvt-allreal-synpunct es un modelo de reconocimiento de texto manuscrito (HTR) en hebreo, publicado por el usuario cyttic en Hugging Face bajo licencia MIT. Se trata de un sistema OCR/HTR especializado en líneas de texto manuscrito hebreo, con una arquitectura híbrida que combina una CNN residual para extracción de características, un enmascaramiento por spans y un transformer de 6 capas con dimensión 384, rematado por una cabeza CTC lineal. El modelo se ha entrenado desde cero sobre una mezcla de datos que incluye los corpus HHD, SCE y Pinkas, más un 20 % de líneas sintéticas de dígitos y puntuación.
+exp40-htrvt-allreal-synpunct es un modelo de reconocimiento de texto manuscrito (HTR) para hebreo, publicado por el usuario cyttic en Hugging Face. Su tarea es convertir imagenes de lineas de texto manuscrito en hebreo a transcripciones de caracteres, empleando una arquitectura hibrida de CNN residual con enmascarado de spans, un transformer de 6 capas y una cabeza CTC lineal. El modelo se entrenó desde cero sobre una mezcla de datos que combina los corpus HHD, SCE y Pinkas con un 20 % de lineas sinteticas de digitos y puntuacion.
 
-El modelo resuelve la transcripción automática de líneas manuscritas en hebreo, un dominio históricamente difícil por la escasez de datos anotados y la variabilidad caligráfica. Su relevancia actual radica en que aborda una lengua con poca cobertura en herramientas OCR comerciales y lo hace con un modelo compacto (13,8 millones de parámetros) que puede ejecutarse en hardware modesto. La entrada es una imagen en escala de grises de una línea de texto a 64 píxeles de altura, espejada para convertir la dirección RTL (derecha a izquierda) del hebreo en LTR y que la cabeza CTC pueda procesarla secuencialmente.
-
-El checkpoint reporta un CER (tasa de error de caracteres) de validación de 4,70 sobre el conjunto HHD en decodificación greedy, un valor competitivo para HTR hebreo. El repositorio es pequeño (0,1 GB) y no registra descargas ni interacciones en el momento de la consulta, lo que sugiere un experimento de investigación más que un modelo de producción consolidado.
+Con 13,8 millones de parametros y un repositorio de aproximadamente 0,1 GB, el modelo es ligero y está pensado para lineas en escala de grises de 64 px de altura, espejadas para convertir el sentido de escritura RTL en LTR. El set de caracteres empleado es Mishkefet-v1 y la validacion sobre HHD arroja un CER codicioso de 4,70. Es una pieza relevante para proyectos de digitalizacion de documentos historicos hebreos que necesitan un modelo abierto, pequeño y entrenable localmente, aunque su licencia CC BY-NC-SA 4.0 restringe el uso comercial.
 
 ## Especificaciones tecnicas
 
@@ -15,67 +13,76 @@ El checkpoint reporta un CER (tasa de error de caracteres) de validación de 4,7
 | Arquitectura | CNN residual + span masking + transformer de 6 capas (dim 384) + cabeza CTC lineal |
 | Parametros totales | 13.821.574 |
 | Parametros activos | no disponible (no es MoE) |
-| Longitud de contexto | no disponible (entrada de línea a 64 px de altura) |
+| Longitud de contexto | no disponible (modelo de linea de texto, no secuencia conversacional) |
 | Tipos de cuantizacion | no disponible |
 | Idiomas soportados | hebreo (he) |
-| Licencia | MIT |
+| Licencia | CC BY-NC-SA 4.0 |
 | Formato de pesos | safetensors |
 
 ## Arquitectura y entrenamiento
 
-La arquitectura parte de una CNN residual que extrae mapas de características de la imagen de línea en escala de grises (64 px de altura, espejada de RTL a LTR). Sobre esa secuencia espacial se aplica un enmascaramiento por spans y se pasa a un transformer de 6 capas con dimensión oculta de 384, cuya salida alimenta una cabeza CTC lineal para la decodificación secuencial de caracteres. El uso de CTC evita la necesidad de alineaciones explícitas carácter a carácter, lo que simplifica el entrenamiento con datos de líneas transcritas.
+El modelo sigue un esquema OCR/HTR clasico de reconocimiento de lineas: una red convolucional residual extrae caracteristicas de la imagen de entrada, se aplica un mecanismo de enmascarado de spans sobre las representaciones y a continuacion un transformer de 6 capas con dimension de modelo 384 modela las dependencias del eje horizontal. La salida pasa por una cabeza lineal conectada a una funcion de perdida CTC para la transcripcion de secuencias sin alinear previamente. La entrada es una linea en escala de grises de 64 px de altura, espejada para transformar la escritura de derecha a izquierda en un sentido izquierda a derecha que facilita el procesamiento secuencial.
 
-El entrenamiento se realizó desde cero sobre una mezcla de los corpus HHD, SCE y Pinkas, complementada con un 20 % de líneas sintéticas de dígitos y puntuación. El conjunto de caracteres es Mishkefet-v1. La model card indica que los detalles completos del entrenamiento se encuentran en un archivo results.json del repositorio, pero no se especifican el número total de tokens de imagen, la composición exacta del dataset ni si hubo etapas de refinamiento posteriores como RLHF o DPO, algo poco habitual en tareas de reconocimiento y que no se menciona.
+El entrenamiento se realizo desde cero (sin inicializacion a partir de pesos preentrenados) sobre una mezcla de datos de HHD, SCE y Pinkas, a la que se añadió un 20 % de lineas sinteticas de digitos y puntuacion. El conjunto de caracteres definido es Mishkefet-v1. No se dispone de informacion sobre el numero total de tokens o lineas de entrenamiento, composicion exacta del dataset en porcentajes ni sobre fases de RLHF o DPO. En la validacion con decodificacion codiciosa sobre HHD se reporta un CER de 4,70; los detalles adicionales se remiten a un archivo `results.json` no disponible en la informacion proporcionada.
 
 ## Capacidades
 
-- Reconocimiento de texto manuscrito (HTR) en hebreo a nivel de línea, a partir de imágenes en escala de grises de 64 px de altura.
-- Transcripción de líneas con dígitos y puntuación, gracias al 20 % de datos sintéticos de este tipo incluidos en el entrenamiento.
-- Manejo de texto en dirección RTL mediante espejado previo de la imagen, adaptando la entrada a la decodificación CTC LTR.
-- Decodificación CTC greedy, con reporte de CER de validación.
-- No se documentan capacidades de tool calling, function calling, agentes, multi-step reasoning, visión general, audio ni modo de razonamiento.
-- No se documentan capacidades multilingües más allá del hebreo.
+- Reconocimiento de texto manuscrito (HTR) en hebreo sobre imagenes de lineas de texto.
+- Reconocimiento de digitos y signos de puntuacion, reforzado mediante lineas sinteticas en el entrenamiento.
+- Lectura de documentos con escritura hebrea de derecha a izquierda, gracias al preprocesado de espejado de la imagen.
+- Decodificacion CTC con alineamiento no explicitado en etiquetas por caracter.
+- Procesamiento de lineas en escala de grises a 64 px de altura.
+- Sin soporte documentado de tool calling, function calling, agentes, multilingue (solo hebreo), vision general, audio o modo de razonamiento.
 
 ## Casos de uso
 
-- Digitalización de manuscritos hebreos históricos: el modelo transcribe líneas de documentos manuscritos procedentes de corpus como HHD, SCE o Pinkas, lo que permite construir versiones legibles por máquina de archivos y colecciones.
-- Procesamiento de manuscritos con puntuación y cifras: la inclusión de líneas sintéticas de dígitos y puntuación lo hace adecuado para documentos con numeración, fechas o referencias numéricas que requieren transcripción fiel.
-- Alimentación de pipelines de búsqueda y recuperación: las transcripciones generadas pueden indexarse para búsqueda de texto completo sobre fondos manuscritos hebreos, facilitando la localización de pasajes.
-- Investigación en HTR hebreo: al ser un modelo pequeño y con licencia MIT, sirve como línea base reproducible para comparar arquitecturas CNN-transformer-CTC en este dominio.
-- Preprocesado en proyectos de historia y filología: investigadores pueden transcribir grandes lotes de líneas y revisar manualmente solo las de mayor error, reduciendo el coste de anotación.
-- Despliegue en entornos con recursos limitados: con 13,8 millones de parámetros, el modelo puede integrarse en servicios de digitalización con GPU de gama media o incluso en CPU para procesamiento por lotes de baja frecuencia.
+- Digitalizacion de archivos historicos hebreos: el modelo transcribe lineas manuscritas de colecciones como HHD o Pinkas, lo que permite indexar y buscar texto en fondos documentales que hasta ahora solo existian como imagen.
+- Extraccion de datos en censos y registros comunitarios: al reconocer digitos y puntuacion de forma explicita, resulta util para procesar campos numericos de registros hebreos manuscritos y poblar bases de datos estructuradas.
+- Preservacion de documentos con escritura RTL: el esquema de espejado interno evita tener que reentrenar modelos LTR explicitamente, por lo que encaja en pipelines de digitalizacion que ya trabajan con imagenes de lineas hebreas.
+- Prototipado academico de modelos HTR: con 13,8 millones de parametros y 0,1 GB de pesos, es adecuado como linea base reproducible para experimentos de investigacion sobre reconocimiento de escritura hebrea comparando arquitecturas CNN-transformer.
+- Transicion de OCR impreso a HTR en repositorios hebreos: puede incorporarse como etapa de transcripcion dentro de flujos que ya segmentan lineas y necesitan un componente ligero para la parte manuscrita.
+- Clasificacion y revision asistida de manuscritos: el CER reportado de 4,70 sobre HHD permite usar el modelo como primera pasada de transcripcion que un revisor humano corrige, reduciendo el tiempo de transcripcion manual.
 
 ## Benchmarks y rendimiento
 
-| Benchmark | Resultado |
-|---|---|
-| HHD validation CER (greedy) | 4,70 |
+Los unicos datos disponibles en la informacion proporcionada son los siguientes:
 
-No se han publicado en la información disponible otros resultados de benchmarks (por ejemplo MMLU, HumanEval o GSM8K), que además no aplican a una tarea de HTR. Tampoco se dispone de comparaciones cuantitativas con otros modelos HTR hebreos.
+| Benchmark | Metrica | Resultado | Nota |
+|---|---|---|---|
+| HHD (validacion) | CER (greedy) | 4,70 | Datos del autor en la model card; detalles en `results.json` |
+
+No se han publicado resultados de benchmarks adicionales en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible de forma explícita; con 13,8 millones de parámetros, el modelo es muy ligero y cabe con holgura en cualquier GPU consumer actual.
-- GPU recomendadas: cualquier GPU con al menos unos pocos GB de VRAM; modelos como RTX 3060, RTX 4090, A100 o H100 son sobrados para este tamaño.
-- Cabe en GPU consumer: sí, con cualquier tarjeta moderna; también podría ejecutarse en CPU para lotes pequeños.
-- Opciones de despliegue: no se documentan integraciones específicas con vLLM, llama.cpp, Ollama o TGI; al ser un modelo de OCR con pesos safetensors, requiere cargar la arquitectura personalizada del autor.
-- Latencia y throughput estimados: no disponibles en la información proporcionada.
+- VRAM estimada para inferencia: no disponible de forma explícita; con 13.821.574 parametros en safetensors (precision no documentada), el peso en memoria seria de decenas de MB en fp32 o de algunos MB en fp16/bf16, mas el coste de activaciones para imagenes de 64 px de altura.
+- GPU recomendadas: no disponible en la informacion proporcionada; por tamaño, cualquier GPU consumer moderna deberia poder ejecutar el modelo.
+- Cabe en GPU consumer: previsiblemente si, dado el reducido numero de parametros, aunque no se indica una GPU concreta validada.
+- Opciones de despliegue: no disponible; el formato safetensors sugiere inferencia via frameworks de Python, pero no se documentan vLLM, llama.cpp, Ollama ni TGI.
+- Latencia y throughput estimados: no disponible.
 
 ## Comparativa con modelos similares
 
-No se dispone en la información proporcionada de datos sobre modelos comparables de HTR hebreo (parámetros, contexto, rendimiento, licencia y disponibilidad). Por tanto, la comparativa se indica como no disponible.
+| Modelo | Parametros | Contexto | Rendimiento | Licencia | Disponibilidad |
+|---|---|---|---|---|---|
+| exp40-htrvt-allreal-synpunct | 13.821.574 | no disponible | CER 4,70 en HHD | CC BY-NC-SA 4.0 | Hugging Face |
+| Modelos HTR hebreo comparables | no disponible | no disponible | no disponible | no disponible | no disponible |
+
+No se dispone en la informacion proporcionada de modelos comparables de la misma categoria con datos que permitan una comparacion cuantitativa.
 
 ## Limitaciones y advertencias
 
-- El modelo está entrenado exclusivamente para hebreo; no se ha validado su comportamiento en otras lenguas o alfabetos.
-- La entrada debe prepararse según el formato esperado: imagen en escala de grises, 64 px de altura y espejado de RTL a LTR; un preprocesado incorrecto degradará la transcripción.
-- El CER reportado (4,70) corresponde a un único conjunto de validación (HHD) y a decodificación greedy; el rendimiento en otros corpus o caligrafías puede diferir.
-- Riesgo de alucinación en la decodificación CTC: en líneas borrosas o con caracteres atípicos, la salida puede contener sustituciones o caracteres espurios difíciles de detectar sin revisión humana.
-- Sesgos derivados de la composición del corpus de entrenamiento (HHD, SCE, Pinkas y sintéticos), que puede no representar la variabilidad de caligrafías modernas o de otros estilos.
-- Licencia MIT: permite uso comercial y modificación, pero conviene verificar las condiciones de los corpus de entrenamiento subyacentes si se redistribuyen datos derivados.
-- El repositorio no registra descargas ni validación comunitaria, por lo que su robustez en producción no está contrastada.
-- No se documentan mecanismos de cuantización ni formatos alternativos de pesos, lo que puede complicar el despliegue en frameworks estándar sin adaptar la arquitectura.
+- Entrenado exclusivamente para hebreo; no hay soporte documentado para otros idiomas.
+- Restringido a lineas de texto en escala de grises de 64 px de altura; entradas con otra resolucion o con layout de multiples columnas requeriran preprocesado y segmentacion externos.
+- La escritura hebrea debe espejarse antes de la inferencia; si esa transformacion no se aplica, el rendimiento esperado cae.
+- Licencia CC BY-NC-SA 4.0: prohibido el uso comercial y obliga a compartir bajo la misma licencia las obras derivadas.
+- Riesgo de alucinacion de caracteres en CTC: en zonas de baja calidad de imagen o con caligrafia muy cursiva el modelo puede generar transcripciones erroneas; el CER de 4,70 sobre HHD no garantiza el mismo rendimiento en otros dominios.
+- Sesgos no caracterizados: no hay informacion sobre la distribucion demografica, cronologica o por escribano de los datos de entrenamiento, lo que puede introducir sesgos hacia el estilo de los corpus HHD, SCE y Pinkas.
+- No se documentan pruebas frente a ataques adversariales, ruido de escaneado o artefactos de compresion.
+- Estado del repositorio: 0 descargas y 0 likes, sin senales de validacion por parte de la comunidad; conviene evaluar el modelo con datos propios antes de integrarlo en produccion.
+- No se dispone de informacion sobre cuantizaciones soportadas ni frameworks de despliegue probados.
 
 ## Enlaces
 
-- Modelo en Hugging Face: https://huggingface.co/cyttic/exp40-htrvt-allreal-synpunct
+- Hugging Face: https://huggingface.co/cyttic/exp40-htrvt-allreal-synpunct
+- No se han encontrado otros enlaces relevantes (papers, blogs, repositorios o demos) en la informacion disponible.

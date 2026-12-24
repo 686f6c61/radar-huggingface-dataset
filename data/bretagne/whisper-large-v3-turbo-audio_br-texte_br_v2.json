@@ -27,7 +27,7 @@
     "region:us"
   ],
   "likes": 0,
-  "downloads_30d": 30,
+  "downloads_30d": 49,
   "trending_score": 0,
   "parameters": 784432640,
   "parameters_human": "784.4M",
@@ -55,14 +55,14 @@
       "snippet": "Ce mot est utilisé dès le Ier siècle par les Romains pour désigner la Bretagne insulaire (Grande-Bretagne) et, plus précisément, la …"
     },
     {
-      "title": "Accueil · Région Bretagne",
-      "url": "https://www.bretagne.bzh/",
-      "snippet": "La Région Bretagne agit pour le développement du territoire et le service des citoyens : découvrez ses compétences, aides …"
-    },
-    {
       "title": "Le site officiel pour réussir vos vacances en Bretagne",
       "url": "https://www.tourismebretagne.com/",
       "snippet": "Degemer mat ! Pour découvrir la Bretagne, organiser vos vacances – itinéraires, hébergements, adresses coups de cœur, idées …"
+    },
+    {
+      "title": "Accueil · Région Bretagne",
+      "url": "https://www.bretagne.bzh/",
+      "snippet": "La Région Bretagne agit pour le développement du territoire et le service des citoyens : découvrez ses compétences, aides …"
     },
     {
       "title": "Visiter la Bretagne",
@@ -70,9 +70,9 @@
       "snippet": "Envie de visiter la Bretagne ? Bord de mer, nature, îles, culture sans oublier la gastronomie : il existe mille et une façons de …"
     },
     {
-      "title": "Région BRETAGNE ≡ Présentation, Carte & Chiffres Clés",
-      "url": "https://www.regions-et-departements.fr/region-bretagne",
-      "snippet": "3 days ago · Informations sur la région Bretagne : caractéristiques, carte, chiffres importants."
+      "title": "Brittany - Wikipedia",
+      "url": "https://en.wikipedia.org/wiki/Brittany",
+      "snippet": "The word Brittany, along with its French, Breton and Gallo equivalents Bretagne, Breizh and Bertaèyn, derive from the Latin …"
     }
   ]
 }

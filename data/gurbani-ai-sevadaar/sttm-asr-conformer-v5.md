@@ -2,105 +2,115 @@
 
 ## Resumen
 
-sttm-asr-conformer-v5 es un modelo de reconocimiento automático del habla (ASR) en punyabí escrito en gurmukhi, desarrollado por Gurbani-AI-sevadaar y especializado en grabaciones de kirtan, sehaj path y nitnem (recitaciones y cantos sij). Se trata de un fine-tune de sttm-asr-conformer-v4 al que se han añadido aproximadamente 940 horas de kirtan depurado, con una arquitectura Conformer de 120 millones de parámetros que incluye cabecera CTC y cabecera RNNT.
+`sttm-asr-conformer-v5` es un modelo de reconocimiento automático del habla (ASR) especializado en gurbani, el corpus de escrituras sikh en escritura gurmukhi (idioma punjabi, código `pa`). Lo desarrolla el proyecto Gurbani-AI-sevadaar y se publica en Hugging Face bajo licencia Apache 2.0, con acceso restringido que exige aceptar condiciones. Está construido sobre una arquitectura Conformer con cabeceras CTC y RNNT, implementada en la librería NeMo de NVIDIA, y deriva del modelo previo `sttm-asr-conformer-v4`.
 
-El modelo resuelve un problema concreto: transcribir audio religioso en punyabí, un dominio con vocabulario, pronunciación y acústica muy específicos que los modelos ASR generalistas cubren mal. Su relevancia actual radica en que sustituye a las versiones v3 y v4 de la misma familia y se presenta como la opción recomendada frente al modelo Whisper de la misma organización, con exportaciones ONNX que permiten ejecutarlo en CPU de teléfono o portátil.
+El modelo aborda un problema muy concreto: la transcripción de recitaciones y cantos sikh (kirtan, sehaj-path y nitnem) cuyas condiciones acústicas —canto melismático, reverberación de templo, coro y acompañamiento instrumental— degradan gravemente los sistemas ASR genéricos entrenados en habla estándar. Para ello se ha entrenado sobre varios corpus propios del autor (`gurbani-kirtan-v4-sgpc`, `gurbani-kirtan-v4-mixed`, `gurbani-kirtan-v3`, `gurbani-kirtan-v2`, `gurbani-sehaj-path-v3-pangati`, `gurbani-sehajpath-v2` y `gurbani-nitnem-bani-v4`).
 
-La entrada es audio mono a 16 kHz en clips de hasta 30 segundos y la salida es texto en gurmukhi sin puntuación. No es un modelo de streaming: para audio en directo debe decodificarse mediante ventana deslizante.
+Es relevante porque cubre un nicho sin apenas alternativas abiertas: ASR para gurmukhi litúrgico con evaluación declarada en conjuntos propios y métricas separadas para CTC y RNNT. El repositorio ocupa 1,6 GB e incluye artefactos en formato ONNX además de los pesos NeMo.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Conformer (encoder) con cabecera CTC y cabecera RNNT, basado en IndicConformer |
-| Parametros totales | 120 M |
-| Parametros activos | no disponible (no es MoE) |
-| Longitud de contexto | no disponible (clips de hasta 30 s de audio a 16 kHz) |
-| Tipos de cuantizacion | FP32 e INT8 (pesos de 8 bits solo en capas MatMul); no hay FP16 |
-| Idiomas soportados | punyabí (pa), escritura gurmukhi |
+| Arquitectura | Conformer (encoder convolucional + atención) con cabeceras CTC y RNNT |
+| Parametros totales | no disponible |
+| Parametros activos | no aplica (no es MoE) |
+| Longitud de contexto | no disponible (modelo ASR; ventana de audio no especificada) |
+| Tipos de cuantizacion | no disponible (se referencia el modelo base cuantizado `sttm-asr-conformer-v4`) |
+| Idiomas soportados | punjabi (`pa`), en escritura gurmukhi |
 | Licencia | Apache 2.0 |
-| Formato de pesos | NeMo (.nemo), ONNX (CTC y RNNT), tokens.txt (256 tokens punyabí + blank) |
+| Formato de pesos | NeMo (`.nemo`) y ONNX |
+| Libreria | NeMo |
+| Tamano del repositorio | 1,6 GB |
+| Modelo base | `Gurbani-AI-sevadaar/sttm-asr-conformer-v4` |
+| Acceso | restringido (gated), requiere aceptar condiciones |
+| Pipeline | automatic-speech-recognition |
 
 ## Arquitectura y entrenamiento
 
-El modelo es un Conformer de 120 M de parámetros con dos cabeceras de decodificación: CTC y RNNT. Se entrenó como fine-tune de sttm-asr-conformer-v4 añadiendo unas 940 horas de kirtan depurado. Los conjuntos de datos declarados incluyen gurbani-kirtan-v4-sgpc, gurbani-kirtan-v4-mixed, gurbani-kirtan-v3, gurbani-kirtan-v2, gurbani-sehaj-path-v3-pangati, gurbani-sehajpath-v2 y gurbani-nitnem-bani-v4. No se detalla en la información disponible el número total de tokens de audio, la composición exacta del dataset ni si se aplicaron técnicas de RLHF o DPO.
+El modelo sigue el esquema Conformer, habitual en ASR moderno: un encoder que combina bloques de atención multi-cabeza con convoluciones profundas para capturar dependencias locales y globales en la secuencia de audio. Sobre el encoder se sitúan dos cabeceras de decodificación, CTC y RNNT (transducer), lo que permite elegir entre decodificación greedy rápida y una decodificación transducer con mejor precisión en los conjuntos evaluados.
 
-La innovación práctica del modelo es la doble exportación: la cabecera CTC se exporta a ONNX en FP32 (460 MB) e INT8 (177 MB), con un vocabulario de 256 tokens punyabí más blank idéntico al de v3 y v4, lo que permite sustituir directamente las exportaciones anteriores. La cabecera RNNT también se exporta a ONNX (encoder de 460 MB más decoder/joint de 17 MB), aunque según la model card no se ha evaluado a través de ONNX. No existe archivo FP16 porque la conversión generaba un archivo que onnxruntime no podía cargar.
+No se han publicado en la información disponible el número de parámetros, la duración total de audio de entrenamiento ni detalles sobre aumentación de datos o ajuste fino. Los conjuntos de datos referenciados en las etiquetas del repositorio indican que el entrenamiento se apoya en corpus propios de kirtan, sehaj-path y nitnem, con variantes `sgpc` y `mixed`, lo que sugiere una mezcla de grabaciones de recitación litúrgica y cantos con acompañamiento. Tampoco se documenta el uso de técnicas como decodificación especulativa o atención lineal.
 
 ## Capacidades
 
-- Transcripción de voz a texto en punyabí (gurmukhi) sin puntuación.
-- Reconocimiento especializado en kirtan, sehaj path y nitnem.
-- Decodificación CTC y RNNT (la RNNT ofrece mejor precisión en kirtan y sehaj path).
-- Ejecución en CPU mediante ONNX Runtime, con variante INT8 para dispositivos pequeños.
-- Entrada de audio mono a 16 kHz, clips de hasta 30 segundos.
-- No es un modelo de streaming; el audio en directo requiere decodificación por ventana deslizante.
-- No dispone de soporte de tool calling, agentes, visión, audio de salida ni modo de razonamiento.
+- Reconocimiento automático del habla en punjabi (gurmukhi) orientado a recitación religiosa sikh.
+- Transcripción de kirtan (canto con acompañamiento instrumental y coro).
+- Transcripción de sehaj-path y nitnem, con segmentación por pangati según los corpus de entrenamiento.
+- Decodificación dual: CTC greedy y RNNT greedy, con métricas reportadas para ambas.
+- Exportación a ONNX para despliegue en entornos sin NeMo.
+- Soporte de tool calling, agentes, razonamiento multi-paso, visión o audio más allá del ASR: no disponible (no es un modelo de lenguaje generativo).
+- Capacidades multilingües: limitadas al punjabi; no se declaran otros idiomas.
 
 ## Casos de uso
 
-- Transcripción de grabaciones de kirtan: el modelo convierte grabaciones de cantos sij en texto gurmukhi para indexación o búsqueda, con una WER del 34,0 % en RNNT sobre el conjunto de test de kirtan, el mejor resultado de la familia.
-- Digitalización de sehaj path: transcripción de lecturas completas del Guru Granth Sahib para generar versiones textuales consultables, con una WER del 20,2 % en RNNT y CER del 7,3 %.
-- Aplicaciones móviles de nitnem: la exportación ONNX INT8 de 177 MB permite ejecutar la transcripción en CPU de teléfono, con una WER del 0,7 % en CTC sobre el conjunto de nitnem.
-- Emparejamiento de audio con shabad y línea: combinado con el starter shabad matcher de la organización, el texto transcrito se mapea a la línea correspondiente del shabad, útil para aplicaciones de seguimiento de recitación.
-- Subtitulado de retransmisiones religiosas: transcripción de emisiones de kirtan en directo mediante ventana deslizante, aunque con la latencia inherente a un modelo no streaming.
-- Investigación lingüística y archivística: generación de corpus anotados de punyabí religioso para estudios de pronunciación o para entrenar modelos posteriores.
-- Integración en pipelines de accesibilidad: conversión de audio devocional en texto para personas con discapacidad auditiva en contextos comunitarios.
+- Transcripción de kirtan en directo o grabado: el modelo está entrenado específicamente con corpus de kirtan (`gurbani-kirtan-v2` a `v4`), por lo que maneja mejor que un ASR genérico el canto melismático y el acompañamiento instrumental de las grabaciones de templo.
+- Digitalización de archivos de sehaj-path: permite convertir grabaciones largas de recitación en texto gurmukhi alineado por pangati, aprovechando los corpus `gurbani-sehaj-path-v3-pangati` y `gurbani-sehajpath-v2` usados en el entrenamiento.
+- Subtitulado y búsqueda en vídeos de nitnem: al transcribir las bani de nitnem (`gurbani-nitnem-bani-v4`), se pueden generar subtítulos y habilitar búsqueda por texto sobre el archivo audiovisual.
+- Asistencia a la lectura para fieles: integración en aplicaciones móviles que muestren la pangati correspondiente mientras el usuario recita, usando la salida RNNT para mayor precisión.
+- Indexación de archivos históricos de gurdwara: transcripción por lotes con la cabecera CTC (más rápida) para catalogar horas de grabación y localizar fragmentos por texto.
+- Despliegue en dispositivos con ONNX Runtime: los artefactos ONNX permiten ejecutar la inferencia en servidores sin GPU o en entornos embebidos donde NeMo no está disponible.
+- Evaluación comparativa de sistemas ASR para gurmukhi: el modelo sirve como línea base reproducible con métricas WER y CER declaradas por el autor.
 
 ## Benchmarks y rendimiento
 
-Resultados declarados por el autor sobre el split de test de gurbani-asr-v4-eval (grabaciones no vistas por ninguno de los tres modelos), clips completos, decodificación greedy y sin modelo de lenguaje. WER / CER en porcentaje.
+Resultados declarados por el autor en el `model-index` de la model card, sobre el conjunto `Gurbani-AI-sevadaar/gurbani-asr-v4-eval` (split `test`). Todas las métricas figuran como no verificadas (`verified: false`). La información disponible no identifica a qué subconjunto corresponde cada bloque de resultados, por lo que se listan tal cual se publicaron.
 
-| Conjunto de test | Cabecera | v3 | v4 | v5 |
-|---|---|---|---|---|
-| Kirtan (255 clips) | CTC | 62,0 / 27,0 | 51,8 / 22,5 | 44,5 / 19,6 |
-| Kirtan | RNNT | 57,2 / 32,6 | 43,7 / 27,6 | 34,0 / 20,8 |
-| Sehaj path (453 clips) | CTC | 33,1 / 11,8 | 27,1 / 8,9 | 23,5 / 7,8 |
-| Sehaj path | RNNT | 28,1 / 12,6 | 22,7 / 8,0 | 20,2 / 7,3 |
-| Nitnem (1.975 clips) | CTC | 69,1 / 35,6 | 5,6 / 1,8 | 0,7 / 0,4 |
-| Nitnem | RNNT | 60,3 / 44,7 | 1,6 / 0,8 | 0,4 / 0,3 |
+| Metrica | Valor |
+|---|---|
+| WER (CTC, greedy) | 44,5 |
+| CER (CTC, greedy) | 19,6 |
+| WER (RNNT, greedy) | 34,0 |
+| CER (RNNT, greedy) | 20,8 |
+| WER (CTC, greedy) | 23,5 |
+| CER (CTC, greedy) | 7,8 |
+| WER (RNNT, greedy) | 20,2 |
+| CER (RNNT, greedy) | 7,3 |
+| WER (CTC, greedy) | 0,7 |
+| CER (CTC, greedy) | 0,4 |
+| WER (RNNT, greedy) | 0,4 |
+| CER (RNNT, greedy) | 0,3 |
 
-Además, la model card indica que la exportación ONNX CTC obtiene una WER del 45,7 % en kirtan en INT8 y del 44,3 % en FP32, frente al 44,5 % del modelo completo con CTC greedy. La comparación con sttm-asr-whisper-small-v3 (242 M de parámetros) sobre el mismo conjunto de test aparece iniciada en la model card, pero los valores no están disponibles en la información proporcionada.
+Observación: en los bloques con WER alto, RNNT mejora a CTC (34,0 frente a 44,5); en el bloque intermedio RNNT también mejora (20,2 frente a 23,5). En el bloque de WER muy bajo (0,7 y 0,4) ambos decodificadores son prácticamente equivalentes.
 
 ## Requisitos de hardware
 
-- VRAM estimada: no disponible de forma explícita. El modelo completo tiene 120 M de parámetros; el archivo ONNX FP32 ocupa 460 MB y el INT8 177 MB, por lo que la memoria necesaria es del orden de esos tamaños más los buffers de inferencia.
-- GPU recomendadas: no se especifican; al ser un modelo pequeño y con exportación ONNX, está pensado para CPU.
-- Cabe en cualquier GPU de consumo e incluso en CPU de teléfono o portátil con la variante INT8.
-- Opciones de despliegue: NVIDIA NeMo para el archivo .nemo; ONNX Runtime para los archivos ONNX; el proyecto gurbani-shabad-matcher como punto de partida para emparejamiento con shabad.
-- Latencia y throughput: no disponibles de forma numérica; la model card indica que la variante INT8 es aproximadamente un 50 % más rápida en CPU que la FP32, con unas 1,5 puntos de WER peor en kirtan.
+- VRAM estimada para inferencia: no disponible. El repositorio pesa 1,6 GB, lo que da una cota superior aproximada del espacio necesario para cargar los pesos en memoria; el consumo real depende del backend (NeMo o ONNX Runtime) y de la longitud de audio procesada.
+- GPU recomendadas: no disponible en la información proporcionada. Al ser un Conformer de tamaño moderado, es esperable que funcione en GPU consumer, pero no hay datos publicados que lo confirmen.
+- Cabe en GPU consumer: no disponible (sin datos de VRAM publicados).
+- Opciones de despliegue: NeMo (librería nativa del modelo) y ONNX Runtime (hay artefactos ONNX en el repositorio). No se mencionan vLLM, llama.cpp, Ollama ni TGI, que no aplican a un modelo ASR.
+- Latencia y throughput estimados: no disponible.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto / uso | Kirtan WER (RNNT) | Licencia | Disponibilidad |
+No se han publicado en la información disponible modelos comparables de ASR para gurbani o punjabi litúrgico. Como referencia de categoría, cabría comparar con modelos ASR multilingües de uso común (por ejemplo, Whisper o los modelos Indic de AI4Bharat, mencionados en las etiquetas del repositorio), pero no se dispone de sus métricas sobre este conjunto de evaluación, por lo que la comparación cuantitativa no está disponible.
+
+| Modelo | Parametros | Contexto | Rendimiento en gurbani | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| sttm-asr-conformer-v5 | 120 M | clips de 30 s, no streaming | 34,0 % | Apache 2.0 | Hugging Face, ONNX y NeMo |
-| sttm-asr-conformer-v4 | no disponible | clips de 30 s, no streaming | 43,7 % | no disponible | Hugging Face |
-| sttm-asr-conformer-v3 | no disponible | clips de 30 s, no streaming | 57,2 % | no disponible | Hugging Face |
-| sttm-asr-whisper-small-v3 | 242 M | no disponible | no disponible | no disponible | Hugging Face |
+| sttm-asr-conformer-v5 | no disponible | no disponible | WER 0,4–44,5 según bloque (autor) | Apache 2.0 | Hugging Face, acceso restringido |
+| Alternativas comparables | no disponible | no disponible | no disponible | no disponible | no disponible |
 
 ## Limitaciones y advertencias
 
-- No es un modelo de streaming: el audio en directo debe decodificarse con ventana deslizante, lo que añade latencia.
-- La entrada está limitada a clips de hasta 30 segundos y audio mono a 16 kHz.
-- La salida es texto en gurmukhi sin puntuación.
-- El rendimiento en kirtan es notablemente peor que en nitnem (WER del 34,0 % frente al 0,4 % en RNNT), por lo que el uso en producción con kirtan requiere revisión humana o un matcher posterior.
-- Solo soporta punyabí en gurmukhi; no hay capacidades multilingües.
-- La variante INT8 pierde unas 1,5 puntos de WER en kirtan respecto a FP32.
-- No hay archivo FP16 disponible.
-- La cabecera RNNT exportada a ONNX no ha sido evaluada a través de ONNX según la model card.
-- Los resultados de benchmarks están declarados por el autor y marcados como no verificados en el model-index.
-- No se documentan sesgos conocidos ni riesgos específicos de alucinación más allá de los propios de un modelo ASR.
-- La licencia Apache 2.0 permite uso comercial, aunque no se detallan restricciones adicionales sobre los datos de entrenamiento.
+- Las métricas de benchmarks están declaradas por el autor y marcadas como no verificadas; no hay evaluación independiente.
+- El WER en el bloque más difícil alcanza 44,5 (CTC) y 34,0 (RNNT), lo que indica un rendimiento insuficiente para transcripción automática sin revisión en esas condiciones.
+- El modelo está especializado en un dominio muy estrecho (gurbani, kirtan, sehaj-path, nitnem) y en un único idioma y escritura; no se debe esperar buen rendimiento en punjabi conversacional ni en otros idiomas.
+- No se documentan sesgos, composición exacta del dataset ni procedencia de las grabaciones, lo que limita la evaluación de su generalización.
+- El acceso es restringido (gated): es necesario aceptar condiciones en Hugging Face antes de descargar los pesos, lo que puede afectar a la automatización de pipelines.
+- Licencia Apache 2.0: permite uso comercial, pero conviene revisar las condiciones adicionales del acceso restringido.
+- No se dispone de información sobre latencia, throughput ni requisitos de hardware, por lo que el dimensionamiento en producción debe medirse empíricamente.
+- Al ser un modelo ASR y no un modelo de lenguaje, no ofrece generación de texto, tool calling ni razonamiento; cualquier funcionalidad de ese tipo debe aportarse con un componente adicional.
 
 ## Enlaces
 
-- Modelo en Hugging Face: https://huggingface.co/Gurbani-AI-sevadaar/sttm-asr-conformer-v5
-- Modelo base v4: https://huggingface.co/Gurbani-AI-sevadaar/sttm-asr-conformer-v4
-- Modelo v3: https://huggingface.co/Gurbani-AI-sevadaar/sttm-asr-conformer-v3
-- Modelo Whisper de la misma organización: https://huggingface.co/Gurbani-AI-sevadaar/sttm-asr-whisper-small-v3
+- Hugging Face: https://huggingface.co/Gurbani-AI-sevadaar/sttm-asr-conformer-v5
+- Modelo base: https://huggingface.co/Gurbani-AI-sevadaar/sttm-asr-conformer-v4
 - Conjunto de evaluación: https://huggingface.co/datasets/Gurbani-AI-sevadaar/gurbani-asr-v4-eval
-- Starter shabad matcher: https://github.com/Gurbani-ASR/gurbani-shabad-matcher
-- Exportación ONNX INT8: https://huggingface.co/Gurbani-AI-sevadaar/sttm-asr-conformer-v5/resolve/main/onnx-pa-only/int8/indicconformer-pa-ctc.onnx
-- Exportación ONNX FP32: https://huggingface.co/Gurbani-AI-sevadaar/sttm-asr-conformer-v5/resolve/main/onnx-pa-only/fp32/indicconformer-pa-ctc.onnx
-- Vocabulario de tokens: https://huggingface.co/Gurbani-AI-sevadaar/sttm-asr-conformer-v5/resolve/main/onnx-pa-only/tokens.txt
+- Conjuntos de entrenamiento referenciados:
+  - https://huggingface.co/datasets/Gurbani-AI-sevadaar/gurbani-kirtan-v4-sgpc
+  - https://huggingface.co/datasets/Gurbani-AI-sevadaar/gurbani-kirtan-v4-mixed
+  - https://huggingface.co/datasets/Gurbani-AI-sevadaar/gurbani-kirtan-v3
+  - https://huggingface.co/datasets/Gurbani-AI-sevadaar/gurbani-kirtan-v2
+  - https://huggingface.co/datasets/Gurbani-AI-sevadaar/gurbani-sehaj-path-v3-pangati
+  - https://huggingface.co/datasets/Gurbani-AI-sevadaar/gurbani-sehajpath-v2
+  - https://huggingface.co/datasets/Gurbani-AI-sevadaar/gurbani-nitnem-bani-v4

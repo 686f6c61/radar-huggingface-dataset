@@ -5,7 +5,7 @@
   "author": "Neurobrix",
   "url": "https://huggingface.co/Neurobrix/Allegro-TI2V-nbx",
   "created_at": "2026-11-13T08:22:13.000Z",
-  "updated_at": "2026-11-28T03:55:30.000Z",
+  "updated_at": "2026-12-24T00:47:22.000Z",
   "license": "apache-2.0",
   "license_family": "oss",
   "pipeline_tag": "image-to-video",
@@ -42,16 +42,5 @@
   "renamed_to": null,
   "renamed_at": null,
   "benchmarks": [],
-  "sources": [
-    {
-      "title": "NeuroBrix Documentation | NeuroBrix Docs",
-      "url": "https://docs.neurobrix.org/",
-      "snippet": "neurobrix import <org>/<Model> # fetch a .nbx container from the hub ... rhymes-ai/Allegro-TI2V, 24.3 GiB, apache-2.0. genmo/mochi-1-preview, 38.2 GiB ..."
-    },
-    {
-      "title": "Model Hub | NeuroBrix Docs",
-      "url": "https://docs.neurobrix.org/concepts/model-hub",
-      "snippet": "nbx format. The CLI and the website read the same API. ¶ Browse. neurobrix ... rhymes-ai/Allegro-TI2V, 24.3 GiB, apache-2.0. genmo/mochi-1-preview, 38.2 GiB ..."
-    }
-  ]
+  "sources": []
 }

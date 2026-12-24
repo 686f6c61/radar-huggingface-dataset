@@ -2,50 +2,47 @@
 
 ## Resumen
 
-El modelo `Bretagne/whisper-large-v3-turbo-audio_br-texte_br_v2` es un ajuste fino de `openai/whisper-large-v3-turbo` especializado en reconocimiento automatico del habla (ASR) para breton, con soporte secundario de frances. Lo publica el usuario de Hugging Face "Bretagne" y esta pensado para transcribir audio en breton estandar, incluyendo grabaciones con ruido de fondo y audio sintetico generado a partir de textos de Wikipedia en breton.
+Bretagne/whisper-large-v3-turbo-audio_br-texte_br_v2 es un modelo de reconocimiento automático del habla (ASR) derivado de openai/whisper-large-v3-turbo y afinado por el usuario Bretagne para transcribir bretón (br) y francés (fr). El modelo parte de los 784.432.640 parámetros del checkpoint base de OpenAI y se ha entrenado con aproximadamente 300 horas de audio en bretón (procedentes de corpus como Komzeras, Komzou, Treuzskrivyarduriou_30s, Banque_Sonore_Dialectes_Bretons y Common Voice) más 12 horas de FLEURS en francés y 6 horas de música instrumental MUSAN (MUSAN), acumulando unas 1.500 horas efectivas de entrenamiento en 5 épocas.
 
-Se trata de una version intermedia: el autor indica explicitamente que no pudo aplicar la receta completa prevista y que este checkpoint debe considerarse un paso previo a una version final. El entrenamiento cubre aproximadamente 1500 horas vistas, con unas 300 horas de audio en breton (122 horas anotadas mas 120 horas sinteticas y datos de precalentamiento en gales y cornualles), mas 12 horas de frances (FLEURS) y 6 horas de musica instrumental (MUSAN). El modelo tiene 784.432.640 parametros, se distribuye bajo licencia Apache 2.0 en formato safetensors y ONNX, y ocupa 3,0 GB en el repositorio.
-
-Su relevancia radica en que el breton es una lengua de bajos recursos con muy pocos modelos ASR publicos de calidad; este checkpoint ofrece una alternativa abierta, con soporte de timestamps y versiones cuantizadas en 8 bits para faster-whisper/CTranslate2 y ONNX.
+La motivación principal es cubrir la transcripción de bretón estándar, una lengua de bajos recursos, con un modelo de calidad cercana a Whisper large-v3-turbo pero con el vocabulario reducido al bretón y al francés mediante la técnica de trimming. La versión v2 añade unos 40 horas de audio etiquetado, aumenta la robustez frente a ruido de fondo y amplía el conocimiento temático con 120 horas de audio sintético generado a partir de Wikipedia en bretón. Es una versión intermedia según el propio autor; se lanzan además cuantizaciones de 8 bits para faster-whisper/CTranslate2 y ONNX.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Whisper (transformer encoder-decoder, base `openai/whisper-large-v3-turbo`) |
+| Arquitectura | Whisper (encoder-decoder transformer con atención bidireccional y autoregresiva) |
 | Parametros totales | 784.432.640 |
 | Parametros activos | no disponible (no es MoE) |
-| Longitud de contexto | Ventana de audio de 30 s por segmento (estandar de Whisper); audio largo mediante segmentacion |
-| Tipos de cuantizacion | 8 bits para faster-whisper/CTranslate2 y ONNX (ademas de pesos completos en safetensors) |
-| Idiomas soportados | Breton (`br`) y frances (`fr`); vocabulario reducido por trimming a estos dos idiomas |
-| Licencia | Apache 2.0 |
-| Formato de pesos | safetensors y ONNX |
+| Longitud de contexto | Ventana de audio de 30 s por segmento; expansión mediante segmentación y `return_timestamps` para audio largo |
+| Tipos de cuantizacion | fp32 (maestro), bf16/fp16, cuantización de 8 bits en formato CTranslate2/faster-whisper y ONNX |
+| Idiomas soportados | br (bretón) y fr (francés) |
+| Licencia | apache-2.0 |
+| Formato de pesos | safetensors y ONNX (con versiones cuantizadas en 8 bits) |
 
 ## Arquitectura y entrenamiento
 
-La arquitectura es la de Whisper large-v3-turbo de OpenAI: un transformer encoder-decoder para ASR con ventana de 30 segundos por segmento, adaptado mediante ajuste fino. El vocabulario se redujo mediante la tecnica de trimming para conservar unicamente los tokens de breton y frances, lo que reduce el tamano del modelo respecto al original.
+El modelo hereda la arquitectura encoder-decoder de Whisper large-v3-turbo, con decodificador autoregresivo y ventana fija de 30 segundos por segmento. El vocabulario se reduce (trimming) para conservar únicamente los tokens relacionados con bretón y francés, manteniendo los padres de fusión BPE para que ningún token quede inalcanzable; la versión actual del vocabulario se actualizó el 22/12/2026. Respecto al Whisper base se aplica un pipeline de entrenamiento: preentrenamiento/calentamiento con galés y córnico (3,6 h de Common Voice brythonic, token `<|cy|>`), 4 épocas con el conjunto completo mezclado (bretón dialectal, estándar y sintético, francés y música) y una quinta época en formato currículum (dialectal → sintético → estándar). La tasa de aprendizaje máxima es 1e-5 con decaimiento coseno hasta 1e-6 y calentamiento de 66 pasos; optimizador AdamW con `(0,9; 0,98)`, `eps=1e-6`, weight decay 0,01, gradient clipping 1,0, batch efectivo 32, precisión bf16 con pesos maestros fp32 y semilla 42.
 
-El entrenamiento parte de `openai/whisper-large-v3-turbo` con batch efectivo 32, tasa de aprendizaje maxima 1e-5 con decaimiento coseno hasta 1e-6, precalentamiento de 66 pasos, optimizador AdamW (beta 0,9 y 0,98; eps 1e-6; weight decay 0,01; clipping de gradiente 1,0), precision bf16 con pesos maestros en fp32, semilla 42 y 5 epocas (4 mezcladas y 1 en curriculum), con un volumen total visto de aproximadamente 1500 horas. El curriculum consta de: precalentamiento en gales y cornualles (token `<|cy|>`, una pasada), 4 epocas con mezcla de datos dialectales, estandar, sinteticos, frances y musica, y una quinta epoca en curriculum dialectal, sintetico y estandar. Los datos incluyen 122 horas anotadas en breton, 120 horas sinteticas de Wikipedia en breton, 12 horas de frances (FLEURS) y 6 horas de musica sin letra (MUSAN). Se aplicaron tecnicas de aumento: concatenacion de clips cortos, timestamps en el 35 % de los ejemplos, texto previo como prompt (`<|startofprev|>`, hasta 200 tokens) en el 40 % de las fuentes continuas y SpecAugment ligero (0,05 x 10) desde la segunda epoca. No se menciona RLHF ni DPO.
+En datos se aplican concatenaciones de clips cortos hasta 20-30 s con silencios de 0,2-0,8 s, 5 % de clips cortos aislados (un tercio de los corpus de frases), música y ruido siempre aislados, etiquetado temporal en aproximadamente el 35 % de los ejemplos (60 % en frases aisladas) para habilitar `return_timestamps=True`, texto previo como prompt (`<|startofprev|>`, 200 tokens máx.) en el 40 % de ejemplos de fuentes continuas y SpecAugment ligero (máscaras de 0,05 × 10 en tiempo y frecuencia) a partir de la segunda época.
 
 ## Capacidades
 
-- Transcripcion de voz a texto en breton estandar y frances.
-- Soporte de timestamps a nivel de segmento (`return_timestamps=True`) y a nivel de palabra (`return_timestamps="word"`).
-- Manejo de audio largo mediante segmentacion y generacion con `condition_on_prev_tokens=False`.
-- Robustez ante ruido de fondo (perros, risas, llanto, ruido de transporte) gracias al aumento con audios ruidosos.
-- Deteccion de cambio de idioma breton-frances y capacidad de no transcribir musica instrumental (entrenado con MUSAN).
-- Generacion de subtitulos mediante el script `sous_titres.py` incluido en el repositorio.
-- No dispone de tool calling, capacidades de agente, vision ni modo de razonamiento: es un modelo puramente ASR.
+- Reconocimiento de voz en bretón estándar y francés, con transcripción, cambio de idioma entre ambos y robustez frente a audio con ruido de fondo.
+- Transcripción de audio corto (≤ 30 s) y audio largo mediante segmentación y marcas temporales (`return_timestamps=True` para segmentos y `"word"` para timestamps por palabra).
+- Detección y evitación de alucinaciones sobre música instrumental gracias a la inclusión de MUSAN y a la opción `repetition_penalty=1.2` sugerida.
+- Gestión de prompts con `condition_on_prev_tokens` y etiquetas de idioma (`<|br|>`, `<|fr|>`), con soporte de la etiqueta de cierres BPE.
+- No dispone de capacidades de visión, tool calling, agentes ni reasoning multietapa; es un modelo específicamente ASR.
+- Salida con timestamps a nivel de segmento y a nivel de palabra.
 
 ## Casos de uso
 
-- Transcripcion de archivos de audio en breton para medios de comunicacion o radios locales: el modelo cubre 30 s por segmento con timestamps y puede procesar horas de audio mediante segmentacion, lo que permite generar transcripciones y subtitulos de programas.
-- Subtitulado automatico de videos en breton: el script `sous_titres.py` y el soporte de timestamps a nivel de palabra permiten generar archivos de subtitulos sincronizados para plataformas de video.
-- Archivado y digitalizacion de fondos orales en breton: grabaciones historicas o entrevistas dialectales pueden transcribirse, aunque el autor advierte que el modelo esta optimizado para breton estandar y puede rendir peor en variantes dialectales.
-- Investigacion linguistica y corpus: la salida con timestamps y el soporte de cambio de idioma breton-frances facilitan la construccion de corpus anotados y el analisis de fenomenos de contacto de lenguas.
-- Atencion al ciudadano en breton: integrado en un pipeline de ASR con transformers o faster-whisper, puede transcribir consultas orales en breton para su posterior procesamiento por un sistema de gestion.
-- Generacion de datos sinteticos y aumento de corpus: el modelo puede transcribir audio sintetico o ruidoso para validar pipelines de entrenamiento de otros modelos ASR en lenguas de bajos recursos.
-- Despliegue en entornos con recursos limitados: las versiones cuantizadas en 8 bits para ONNX y faster-whisper/CTranslate2 permiten ejecutar la transcripcion en CPU o GPU de gama media.
+- Transcripción de archivos de radio o televisión en bretón emitidos por France 3 Bretagne o Sunday Times; el modelo transcribe audio largo con marcas temporales y ofrece robustez frente a ruido de fondo.
+- Subtitulado y accesibilidad de vídeos culturales bretón-francés: con `return_timestamps=True` y `return_timestamps="word"` se generan subtítulos SRT/VTT sincronizados para contenido con alternancia de idioma.
+- Archivos orales y corpus lingüísticos: digitalización de grabaciones dialectales de Banque_Sonore_Dialectes_Bretons con transcripción normalizada (números, horas, puntuación estándar), útil para corpus de investigación.
+- Atención al cliente multilingüe br/fr en servicios públicos bretón-francés, con transcripción en tiempo casi real en GPU o CPU con cuantización de 8 bits.
+- Herramientas de accesibilidad para personas sordas en medios bretones: combinación con un TTS francés o bretón para generar transcripciones y subtítulos automáticos.
+- Procesamiento off-line en entornos sin GPU: la versión cuantizada en 8 bits (CTranslate2/ONNX) permite desplegar transcripción en portátiles o servidores de bajo coste.
+- Evaluación comparativa de ASR para lenguas regionales: sirve como baseline reentrenable con Whisper large-v3-turbo y recetas reproducibles (curriculum, pruning de vocabulario) para otras lenguas de bajos recursos.
 
 ## Benchmarks y rendimiento
 
@@ -53,42 +50,38 @@ No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: el modelo tiene 784 millones de parametros; en fp16 requiere aproximadamente 1,6 GB de pesos mas overhead de activaciones, por lo que cabe en GPUs consumer con 4-6 GB de VRAM. En cuantizacion de 8 bits (ONNX o CTranslate2) el requisito baja a aproximadamente 1 GB.
-- GPU recomendadas: cualquier GPU con al menos 4 GB de VRAM (RTX 3050, RTX 4060, GTX 1660) para fp16; A100, H100 o RTX 4090 para procesamiento por lotes de alto volumen.
-- Cabe en GPU consumer: si, en la mayoria de GPUs con 4 GB o mas; tambien puede ejecutarse en CPU con las versiones cuantizadas.
-- Opciones de despliegue: transformers (opcion mas precisa, GPU recomendada), faster-whisper/CTranslate2 (8 bits), ONNX Runtime, y potencialmente llama.cpp/Ollama no aplican porque no es un modelo de lenguaje generativo.
-- Latencia y throughput estimados: no disponibles en la informacion proporcionada.
+- VRAM estimada para inferencia: ~1,6 GB a fp16/bf16 para el checkpoint completo (784 M parámetros); entre 0,9 y 1,2 GB con cuantización de 8 bits (CTranslate2/ONNX).
+- GPU recomendadas: NVIDIA A100, H100 o L40S para throughput alto en lotes; RTX 4090/3090 con precisión fp16 son suficientes para streaming de un solo canal.
+- Cabe en GPU consumer modestas (GTX 1660 de 6 GB, RTX 3060 de 8/12 GB) incluso en fp16, y en GPUs de 4 GB con cuantización de 8 bits; también ejecutable en CPU con ONNX/faster-whisper, con mayor latencia.
+- Opciones de despliegue: transformers (`pipeline("automatic-speech-recognition", …)`), faster-whisper/CTranslate2 (versión cuantizada de 8 bits), ONNX Runtime y servidores compatibles con Whisper (por ejemplo WhisperX, whisper.cpp) siempre que admitan el modelo convertido.
+- Latencia y throughput estimados: no disponibles; dependen de la GPU, del tamaño de segmento (30 s fijos) y de si se usa decodificación con `temperature` múltiple.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto audio | Idiomas | Licencia | Disponibilidad |
+| Modelo | Parametros | Idiomas | Contexto | Licencia | Notas |
 |---|---|---|---|---|---|
-| Bretagne/whisper-large-v3-turbo-audio_br-texte_br_v2 | 784 M | 30 s por segmento | br, fr | Apache 2.0 | Hugging Face |
-| openai/whisper-large-v3-turbo | 809 M | 30 s por segmento | multilingue (99 idiomas) | Apache 2.0 | Hugging Face |
-| Bretagne/whisper-large-v3-turbo-audio_br-texte_br_v1 | no disponible | 30 s por segmento | br, fr | Apache 2.0 | Hugging Face |
-
-La version v2 amplia la v1 con unas 40 horas adicionales de audio transcrito, 120 horas sinteticas y aumento de ruido, y reduce el vocabulario a breton y frances. Frente al Whisper large-v3-turbo original, este ajuste sacrifica cobertura multilingue a cambio de especializacion en breton.
+| Bretagne/whisper-large-v3-turbo-audio_br-texte_br_v2 | 784 M | br, fr | 30 s por segmento + expansión | apache-2.0 | Ajuste específico bretón estándar con currículum y robustez a ruido |
+| openai/whisper-large-v3-turbo | 784 M | 100+ idiomas | 30 s por segmento | apache-2.0 | Modelo base multilingüe de OpenAI; cobertura de bretón inferior |
+| Bretagne/whisper-large-v3-turbo-audio_br-texte_br_v1 | 784 M | br, fr | 30 s por segmento | apache-2.0 | Versión anterior de agosto de 2025; v2 añade ~40 h y más robustez |
+| openai/whisper-large-v3 | 1.550 M | 100+ idiomas | 30 s por segmento | apache-2.0 | Mayor tamaño, mayor coste de inferencia y rendimiento general superior en tareas multilingües am-plias |
 
 ## Limitaciones y advertencias
 
-- Es una version intermedia: el autor indica que no pudo aplicar la receta completa y que este checkpoint no es la version final prevista.
-- Optimizado para breton estandar: puede rendir peor en variantes de ortografia del breton dialectal.
-- Riesgo de alucinacion y bucles en audio largo si se mantiene el contexto de la ventana previa; el autor recomienda `condition_on_prev_tokens=False` y `repetition_penalty=1.2`.
-- Ventana de 30 segundos por segmento: el audio largo requiere segmentacion y generacion iterativa.
-- Vocabulario reducido a breton y frances: no transcribe otros idiomas.
-- Sin datos de benchmarks publicados, por lo que el rendimiento cuantitativo frente a alternativas no esta verificado.
-- Licencia Apache 2.0: permite uso comercial, pero el modelo base es de OpenAI y se heredan sus condiciones.
-- El repositorio tiene 0 descargas y 0 likes en el momento de la consulta, lo que sugiere poca validacion comunitaria.
+- El modelo está optimizado para bretón estándar; puede rendir peor en variantes dialectales de bretón.
+- Es una versión intermedia según el autor; no se aplicó la receta completa prevista y los benchmarks no están publicados.
+- Riesgo de alucinación en audio muy ruidoso o música; el autor recomienda `repetition_penalty=1.2` en la generación.
+- Entrenamiento predominante en bretón con solo 12 h de francés FLEURS; la calidad en francés puede ser inferior a la de un modelo nativo francés.
+- El vocabulario se ha reducido a bretón y francés, por lo que no cubre otros idiomas aunque Whisper los soporte en su versión base.
+- La licencia Apache 2.0 permite uso comercial, pero no existe evaluación formal publicada de sesgos ni de cobertura de dominio.
+- La ventana fija de 30 s exige segmentación manual para audio largo y puede introducir errores en fronteras de segmento.
+- No dispone de soporte de streaming nativo ni de diarización de hablantes.
 
 ## Enlaces
 
-- Modelo en Hugging Face: https://huggingface.co/Bretagne/whisper-large-v3-turbo-audio_br-texte_br_v2
+- Hugging Face: https://huggingface.co/Bretagne/whisper-large-v3-turbo-audio_br-texte_br_v2
 - Modelo base: https://huggingface.co/openai/whisper-large-v3-turbo
-- Version anterior v1: https://huggingface.co/Bretagne/whisper-large-v3-turbo-audio_br-texte_br_v1
-- Dataset Komzeras: https://huggingface.co/datasets/Bretagne/Komzeras
-- Dataset Banque_Sonore_Dialectes_Bretons: https://huggingface.co/datasets/Bretagne/Banque_Sonore_Dialectes_Bretons
-- Dataset Komzou: https://huggingface.co/datasets/Bretagne/Komzou
-- Dataset Treuzskrivyarduriou_30s: https://huggingface.co/datasets/Bretagne/Treuzskrivyarduriou_30s
-- Dataset commonvoice_brythonic: https://huggingface.co/datasets/Bretagne/commonvoice_brythonic
-- Documentacion de HF Jobs: https://huggingface.co/docs/hub/jobs
-- Blog sobre trimming: https://huggingface.co/blog/lbourdois/introduction-to-trimming
+- Versión anterior v1: https://huggingface.co/Bretagne/whisper-large-v3-turbo-audio_br-texte_br_v1
+- Datasets del autor: https://huggingface.co/datasets/Bretagne/Komzeras, https://huggingface.co/datasets/Bretagne/Komzou, https://huggingface.co/datasets/Bretagne/Treuzskrivyarduriou_30s, https://huggingface.co/datasets/Bretagne/Banque_Sonore_Dialectes_Bretons, https://huggingface.co/datasets/Bretagne/commonvoice_brythonic
+- HF Jobs: https://huggingface.co/docs/hub/jobs
+- Introducción al trimming: https://huggingface.co/blog/lbourdois/introduction-to-trimming
+- Resultados de búsqueda web devueltos: Bretagne (Wikipedia FR), Tourismebretagne, Région Bretagne y Brittany (Wikipedia EN); no son relevantes para el modelo y no se listan como fuentes técnicas.

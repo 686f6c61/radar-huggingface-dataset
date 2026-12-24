@@ -2,91 +2,106 @@
 
 ## Resumen
 
-Rumble-2.3-ONNX es la exportación a formato ONNX del modelo de reconocimiento automático del habla Rumble-2.3, desarrollado por Lucasgitguy-co. El modelo sigue el diseño Qwen3-ASR y está empaquetado específicamente para su uso con la librería sherpa-onnx, lo que permite ejecutar inferencia de ASR en entornos locales sin dependencia de PyTorch. El repositorio incluye grafos ONNX separados para el frontend convolucional, el encoder y el decoder, junto con los ficheros del tokenizador, en versiones de precisión completa (FP32) y cuantización dinámica INT8.
+Rumble-2.3-ONNX es la exportación a formato ONNX del modelo de reconocimiento automático del habla (ASR) Rumble-2.3, desarrollado por el usuario Lucasgitguy-co. Su objetivo es reproducir la inferencia del modelo original dentro del ecosistema sherpa-onnx, siguiendo el diseño Qwen3-ASR, de modo que pueda ejecutarse de forma autónoma en entornos de producción sin depender del stack de Transformers. El repositorio ocupa 3,0 GB e incluye el frontend convolucional, el encoder y el decoder, tanto en precisión completa como cuantizados en INT8.
 
-El modelo base Rumble-2.3 se presenta como la mejor opción medida para galés (según FLEURS y Common Voice), aunque la propia model card advierte de que la "gate" de calidad ha fallado: para suajili recomienda usar Rumble-2.1 o Rumble-2.2, y para el resto de idiomas el original Rumble-2-Flash es igual o ligeramente mejor. El decoder emplea una caché KV fija de 512 posiciones compartida entre prompt, tokens de audio y salida, lo que limita el audio a fragmentos de unos 25 segundos. La licencia es Apache 2.0.
+El modelo original Rumble-2.3 se deriva de Reson8/Rumble-2-Flash y se entrenó con datos de FLEURS y Common Voice 17.0, con foco declarado en dos idiomas: galés (cy) y suajili (sw). La model card advierte explícitamente de que la "gate" de calidad ha fallado: Rumble-2.3 es la mejor opción medida para galés, pero para suajili conviene usar Rumble-2.1 (voz leída) o Rumble-2.2 (Common Voice), y para el resto de idiomas el modelo original Rumble-2-Flash rinde igual o algo mejor.
+
+La relevancia práctica de esta ficha reside en el paquete ONNX: permite desplegar ASR multilingüe con sherpa-onnx 2.0.3, con variantes INT8 de 169 MB (encoder) y 407 MB (decoder), y con una degradación de precisión medida de menos de 1,5 puntos de tasa de error frente a la inferencia en Transformers sobre el mismo conjunto de clips. La licencia Apache 2.0 facilita el uso comercial.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Qwen3-ASR (encoder-decoder con frontend convolucional), exportado a grafos ONNX |
+| Arquitectura | Diseño Qwen3-ASR (frontend convolucional + encoder + decoder autoregresivo) exportado a ONNX |
 | Parametros totales | no disponible |
-| Parametros activos | no disponible |
-| Longitud de contexto | 512 posiciones de caché KV (compartidas entre prompt, audio y salida); audio de hasta ~25 segundos |
-| Tipos de cuantizacion | FP32 (encoder.onnx 669 MB, decoder.onnx 1.6 GB) e INT8 dinámico (encoder.int8.onnx 169 MB, decoder.int8.onnx 407 MB) |
-| Idiomas soportados | no disponible en la ficha; la model card reporta evaluaciones en galés, suajili, neerlandés, alemán, japonés e inglés |
+| Parametros activos | no disponible (no se indica que sea MoE) |
+| Longitud de contexto | Caché KV fija de 512 posiciones, compartida entre prompt, tokens de audio y salida; se recomienda audio de hasta unos 25 segundos por turno |
+| Tipos de cuantizacion | FP32 y INT8 (cuantización dinámica de pesos del script de exportación) |
+| Idiomas soportados | Galés (cy) y suajili (sw) declarados en la model card; la evaluación también cubre neerlandés, alemán, japonés e inglés |
 | Licencia | Apache 2.0 |
-| Formato de pesos | ONNX (conv_frontend.onnx, encoder.onnx, decoder.onnx y variantes .int8.onnx) + ficheros de tokenizador |
+| Formato de pesos | ONNX (conv_frontend.onnx, encoder.onnx, decoder.onnx y variantes .int8.onnx) más ficheros de tokenizer |
+
+Tamaños de ficheros declarados:
+
+| Fichero | Tamano |
+|---|---:|
+| conv_frontend.onnx | 42 MB |
+| encoder.onnx / encoder.int8.onnx | 669 MB / 169 MB |
+| decoder.onnx / decoder.int8.onnx | 1,6 GB / 407 MB |
+| tokenizer/ | ficheros de tokenizer |
 
 ## Arquitectura y entrenamiento
 
-El modelo sigue la arquitectura Qwen3-ASR, un esquema encoder-decoder con un frontend convolucional que procesa el audio antes de pasarlo al encoder y al decoder autorregresivo. Los grafos ONNX se exportaron desde los safetensors BF16 fusionados del modelo Rumble-2.3 mediante el script `scripts/qwen3-asr/export_onnx.py` de sherpa-onnx (commit a6c85a24), con los parámetros `--max-total-len 512 --verify`. El paso de verificación confirmó coincidencia con PyTorch, con una diferencia máxima en los logits del decoder de 0,0016. La versión INT8 corresponde a la cuantización dinámica de pesos que aplica dicho script.
+Rumble-2.3-ONNX reproduce en grafos ONNX la arquitectura Qwen3-ASR: un frontend convolucional que procesa la señal de audio, un encoder que produce las representaciones acústicas y un decoder autoregresivo que genera el texto con ayuda de un tokenizer. La exportación se realizó desde los safetensors en BF16 mergeados mediante el script `scripts/qwen3-asr/export_onnx.py` del proyecto sherpa-onnx (Apache 2.0, commit a6c85a24), con los parámetros `--max-total-len 512 --verify`. El paso de verificación comparó el grafo ONNX con PyTorch y reportó una diferencia máxima en el logit del decoder de 0,0016. Las variantes INT8 corresponden a la cuantización dinámica de pesos que aplica el propio script.
 
-No se dispone de información sobre el número de tokens de entrenamiento, la composición del dataset ni si se aplicaron técnicas de RLHF o DPO en el modelo base. El decoder utiliza una caché KV fija de 512 posiciones compartida entre el prompt, los tokens de audio y la salida, lo que condiciona la longitud máxima del audio procesable (aproximadamente 25 segundos por fragmento).
+No se detalla en la información disponible el número de tokens de entrenamiento ni el esquema de ajuste (RLHF, DPO u otros) del modelo base. Los conjuntos de datos referenciados en las etiquetas y en la model card son google/fleurs y fixie-ai/common_voice_17_0. El modelo base es Lucasgitguy-co/Rumble-2.3, y la cadena de licencias remite al modelo original Reson8/Rumble-2-Flash, también Apache 2.0. El código de entrenamiento y evaluación se publica en el repositorio Gitguy268/rumble.
 
 ## Capacidades
 
-- Reconocimiento automático del habla (ASR) offline mediante sherpa-onnx.
-- Soporte de selección explícita de idioma en la decodificación (por ejemplo, `set_option("language", "Welsh")`).
-- Decodificación greedy con límite configurable de tokens nuevos (`max_new_tokens`, por ejemplo 400).
-- Ejecución en dos precisiones: FP32 para máxima fidelidad e INT8 para menor huella de memoria.
-- Integración con sherpa-onnx 2.0.3 mediante `OfflineRecognizer.from_qwen3_asr`.
-- Procesamiento de audio mono a 16 kHz (ejemplo con librosa).
-- No se documentan capacidades de tool calling, agentes, visión ni audio más allá del ASR.
+- Reconocimiento automático del habla (ASR) offline con salida de transcripción de texto.
+- Selección explícita de idioma en tiempo de decodificación (opción `language` del stream, por ejemplo "Welsh").
+- Inferencia con sherpa-onnx 2.0.3 mediante `OfflineRecognizer.from_qwen3_asr`.
+- Ejecución en CPU o GPU con ONNX Runtime, en precisión FP32 o INT8.
+- Procesamiento por turnos de audio de hasta aproximadamente 25 segundos, limitado por la caché KV de 512 posiciones compartida entre prompt, audio y salida.
+- Decodificación greedy; no se documentan modos de decodificación adicionales (beam search ni decodificación especulativa).
+- No se documentan capacidad de visión, audio generativo, tool calling ni agentes, al tratarse de un modelo exclusivamente ASR.
 
 ## Casos de uso
 
-- Transcripción de audio en gallego: el modelo es la mejor opción medida del proyecto para galés según FLEURS y Common Voice, por lo que resulta adecuado para transcribir grabaciones en ese idioma con sherpa-onnx.
-- Subtitulado de clips cortos: con audio de hasta ~25 segundos por fragmento y una caché KV de 512 posiciones, encaja en pipelines de subtitulado por segmentos.
-- Dictado offline en aplicaciones de escritorio: al ejecutarse como grafos ONNX con sherpa-onnx, no requiere PyTorch ni conexión a red, lo que facilita su integración en herramientas locales.
-- Procesamiento por lotes de grabaciones de voz: la versión INT8 (encoder 169 MB, decoder 407 MB) reduce el consumo de memoria y permite desplegar transcripción masiva en servidores modestos.
-- Evaluación comparativa de ASR multilingüe: la model card proporciona tasas de error por idioma (galés, suajili, neerlandés, alemán, japonés, inglés) que sirven para decidir entre Rumble-2.3 y otras variantes del proyecto.
-- Integración en sistemas embebidos o de borde: el formato ONNX y la cuantización INT8 facilitan la ejecución en dispositivos con recursos limitados mediante sherpa-onnx.
-- Transcripción de audio en inglés, neerlandés o alemán: aunque no es la mejor opción del proyecto para estos idiomas, la model card reporta tasas de error competitivas (3,13 % en inglés, 4,10 % en alemán, 4,23 % en neerlandés con Transformers).
+- Transcripción de audio en galés: el modelo es, según la model card, la mejor opción medida en galés tanto en FLEURS como en Common Voice, lo que lo hace indicado para subtitulado y transcripción de contenidos en esa lengua.
+- Investigación y evaluación lingüística de idiomas de bajos recursos: con transcripciones de referencia y métricas de tasa de error se pueden comparar variantes (Rumble-2.1, 2.2, 2.3, 2-Flash) sobre corpus propios.
+- Despliegue en dispositivos con sherpa-onnx: al ser grafos ONNX independientes del stack de Transformers, se puede integrar en aplicaciones Python, C++ o móviles que ya usen sherpa-onnx, eligiendo INT8 (169 MB + 407 MB) para reducir memoria.
+- Transcripción por lotes de clips cortos: la ventana recomendada de hasta unos 25 segundos encaja en pipelines que troceen audio en utterances antes de encolar inferencias.
+- Servicios de dictado o notas de voz en entornos con recursos limitados: la variante INT8 permite ejecución en servidores modestos o CPU, con pérdida de precisión medida de menos de un punto en la mayoría de idiomas evaluados.
+- Validación de modelos base antes de sustituirlos: la tabla de errores sirve como punto de referencia para decidir si Rumble-2.3-ONNX es adecuado frente a Rumble-2-Flash o Rumble-2.2 según el idioma y el tipo de dominio (voz leída o Common Voice).
 
 ## Benchmarks y rendimiento
 
-Tasa de error en porcentaje sobre las mismas 20 muestras de test de FLEURS por idioma (semilla 2101), decodificación greedy e idioma indicado. La model card advierte de que 20 muestras es una muestra pequeña y que diferencias de uno o dos puntos entre filas son mayoritariamente ruido.
+Resultados declarados en la model card: tasa de error en porcentaje sobre los mismos 20 clips de test de FLEURS por idioma (seed 2101), decodificación greedy con idioma indicado. El propio autor advierte de que 20 clips es una muestra pequeña y que diferencias de uno o dos puntos son en su mayoría ruido.
 
-| Runtime y ficheros | Galés | Suajili | Neerlandés | Alemán | Japonés (CER) | Inglés |
+| Entorno y ficheros | Galés | Suajili | Neerlandés | Alemán | Japonés (CER) | Inglés |
 |---|---:|---:|---:|---:|---:|---:|
 | Transformers (safetensors, MPS fp16) | 35,69 | 31,41 | 4,23 | 4,10 | 6,90 | 3,13 |
 | ONNX FP32 (sherpa-onnx) | 34,07 | 30,94 | 5,03 | 4,10 | 6,90 | 3,13 |
 | ONNX INT8 (sherpa-onnx) | 35,08 | 31,65 | 4,83 | 4,71 | 7,45 | 3,55 |
 
-Ambas variantes ONNX se mantienen dentro de aproximadamente 1,5 puntos respecto a Transformers en estas muestras. La model card señala que, para Rumble-2.2, sherpa-onnx quedaba entre 3 y 6 puntos por detrás en galés, mientras que con este modelo esa brecha no aparece en estas muestras.
+El autor indica que las dos configuraciones ONNX se mantienen a menos de 1,5 puntos de Transformers en estos clips, y que en Rumble-2.2 sherpa-onnx quedaba entre 3 y 6 puntos por detrás en galés, brecha que en Rumble-2.3 no se observa.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible de forma explícita; el tamaño del repositorio es de 3,0 GB y la versión INT8 reduce el encoder a 169 MB y el decoder a 407 MB, además del frontend convolucional de 42 MB.
-- GPU recomendadas: no disponible; el ejemplo de la model card se ejecuta con sherpa-onnx en CPU con `num_threads=4`.
-- Cabe en GPU de consumo: no disponible de forma explícita, aunque el tamaño de los grafos INT8 sugiere que es viable en GPUs de consumo.
-- Opciones de despliegue: sherpa-onnx (versión probada 2.0.3) mediante `OfflineRecognizer.from_qwen3_asr`; el modelo base se evaluó también con Transformers.
-- Latencia y throughput estimados: no disponible.
+- Memoria estimada por ficheros: el repositorio suma 3,0 GB; en FP32, encoder (669 MB) más decoder (1,6 GB) más frontend (42 MB), aproximadamente 2,3 GB de pesos, más overhead de runtime ONNX y la caché KV de 512 posiciones.
+- En INT8, el conjunto encoder.int8.onnx (169 MB) más decoder.int8.onnx (407 MB) más frontend (42 MB) ronda los 618 MB de pesos, lo que permite ejecución holgada en CPU y en GPUs de consumo.
+- GPU recomendadas: no se indican modelos concretos en la documentación; la referencia de precisión utilizada en la evaluación es MPS fp16, lo que sugiere ejecución viable en Apple Silicon. Por tamaño de pesos, cabe en RTX 3060/4060 de 8 GB y superiores en FP32, y en GPUs de consumo y placas integradas en INT8.
+- Opciones de despliegue: sherpa-onnx 2.0.3 mediante `OfflineRecognizer.from_qwen3_asr`; ONNX Runtime en CPU o GPU. No se documenta soporte con vLLM, llama.cpp, Ollama ni TGI al no ser un GGUF ni un transformer de texto estándar.
+- Latencia y throughput: no disponibles. Solo se indica que la verificación de exportación midió una diferencia máxima de logits de 0,0016 frente a PyTorch.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Rendimiento (galés, FLEURS) | Licencia | Disponibilidad |
+| Modelo | Parametros | Contexto | Rendimiento relevante | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| Rumble-2.3-ONNX | no disponible | 512 posiciones de caché KV | 34,07 % (FP32) / 35,08 % (INT8) | Apache 2.0 | Hugging Face, sherpa-onnx |
-| Rumble-2.3 (Transformers) | no disponible | no disponible | 35,69 % | Apache 2.0 | Hugging Face |
-| Rumble-2.2 | no disponible | no disponible | sherpa-onnx 3-6 puntos por detrás en galés | no disponible | Hugging Face |
-| Rumble-2-Flash | no disponible | no disponible | igual o ligeramente mejor en el resto de idiomas | no disponible | Hugging Face |
+| Rumble-2.3-ONNX | no disponible | Caché KV de 512 posiciones, audio de hasta ~25 s | ERR 34,07 (galés) y 30,94 (suajili) en FP32 sobre 20 clips de FLEURS | Apache 2.0 | ONNX en Hugging Face, sherpa-onnx |
+| Rumble-2.3 (base) | no disponible | no disponible | Mismo modelo origen, en safetensors | Apache 2.0 | Hugging Face |
+| Rumble-2.2 | no disponible | no disponible | Mejor en Common Voice para suajili; sherpa-onnx quedó 3-6 puntos por detrás en galés | no disponible | Hugging Face |
+| Reson8/Rumble-2-Flash (base original) | no disponible | no disponible | Igual o algo mejor que Rumble-2.3 en idiomas distintos del galés | Apache 2.0 | Hugging Face |
 
 ## Limitaciones y advertencias
 
-- La model card indica explícitamente "Gate: FAILED": Rumble-2.3 solo es la mejor opción medida para galés; para suajili recomienda Rumble-2.1 (voz leída) o Rumble-2.2 (Common Voice), y para el resto de idiomas el original Rumble-2-Flash es igual o ligeramente mejor.
-- El decoder tiene una caché KV fija de 512 posiciones compartida entre prompt, tokens de audio y salida, por lo que el audio debe limitarse a unos 25 segundos por fragmento.
-- Los benchmarks se basan en solo 20 muestras por idioma, por lo que diferencias de uno o dos puntos son mayoritariamente ruido.
-- La cuantización INT8 introduce una degradación moderada respecto a FP32 (por ejemplo, 35,08 % frente a 34,07 % en galés; 7,45 % frente a 6,90 % en japonés).
-- No se dispone de información sobre sesgos conocidos, riesgo de alucinación ni limitaciones idiomáticas más allá de los datos reportados.
-- La licencia Apache 2.0 permite uso comercial, pero se recomienda verificar las condiciones del modelo base Reson8/Rumble-2-Flash.
-- El repositorio tiene 0 descargas y 0 likes en el momento de la consulta, lo que indica una adopción muy limitada.
+- La model card declara "Gate: FAILED": el modelo no supera la puerta de calidad declarada por el autor. Para suajili se recomienda Rumble-2.1 en voz leída o Rumble-2.2 en Common Voice; para otros idiomas, Rumble-2-Flash es igual o mejor.
+- Las tasas de error en galés (34-35 %) y suajili (31-32 %) son altas, lo que limita su uso en producción sin revisión humana.
+- La evaluación se hizo con 20 clips por idioma; los resultados tienen alta varianza y no permiten conclusiones finas.
+- La caché KV fija de 512 posiciones obliga a trabajar con utterances de hasta unos 25 segundos; audio más largo requiere segmentación previa y puede provocar truncamientos o errores.
+- La decodificación es greedy y en la evaluación se proporciona el idioma de forma explícita; no se documenta el comportamiento con detección automática de idioma.
+- Se trata de un modelo de reconocimiento del habla: no cubre otras tareas de texto, visión ni agentes.
+- Licencia Apache 2.0: uso comercial permitido con atribución y sin garantías; conviene revisar las condiciones de los conjuntos de datos originales (FLEURS, Common Voice 17.0) para usos derivados.
+- Riesgo de alucinación y errores de transcripción en audio ruidoso o con acentos no representados; no se publican estudios de sesgos.
+- No se ha publicado documentación sobre requisitos de hardware, latencia ni throughput.
 
 ## Enlaces
 
-- Hugging Face: https://huggingface.co/Lucasgitguy-co/Rumble-2.3-ONNX
-- Modelo base: https://huggingface.co/Lucasgitguy-co/Rumble-2.3
-- Modelo base original: https://huggingface.co/Reson8/Rumble-2-Flash
-- Repositorio sherpa-onnx: https://github.com/k2-fsa/sherpa-onnx
+- [Modelo en Hugging Face: Lucasgitguy-co/Rumble-2.3-ONNX](https://huggingface.co/Lucasgitguy-co/Rumble-2.3-ONNX)
+- [Modelo base: Lucasgitguy-co/Rumble-2.3](https://huggingface.co/Lucasgitguy-co/Rumble-2.3)
+- [Modelo original: Reson8/Rumble-2-Flash](https://huggingface.co/Reson8/Rumble-2-Flash)
+- [Repositorio de código y evaluación: Gitguy268/rumble](https://github.com/Gitguy268/rumble)
+- [Repositorio sherpa-onnx (k2-fsa)](https://github.com/k2-fsa/sherpa-onnx)
+- [Dataset google/fleurs](https://huggingface.co/datasets/google/fleurs)
+- [Dataset fixie-ai/common_voice_17_0](https://huggingface.co/datasets/fixie-ai/common_voice_17_0)

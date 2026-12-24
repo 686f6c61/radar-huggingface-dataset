@@ -2,70 +2,79 @@
 
 ## Resumen
 
-`procraft` es un repositorio de modelo publicado en Hugging Face por el usuario `barry-mir` bajo licencia MIT. La informacion disponible se limita a los metadatos del repositorio: identificador, autor, licencia y fechas de creacion y actualizacion (19 de diciembre de 2026). No se ha publicado model card con descripcion tecnica, ni pipeline asociado, ni idiomas declarados.
+ProCraft es un modelo de lenguaje autoregresivo sobre códecs de audio de 0,5B parámetros (872.613.016 parámetros totales según los metadatos del Hub) que edita fragmentos musicales de 30 segundos a partir de instrucciones en texto libre. Lo desarrollan Yuan-Chiao Cheng, Yi-Hsuan Yang y Vincent K.M. Cheung, y se presenta en ICLR 2027 (arXiv:2611.07423). Resuelve un problema concreto de edición musical: aplicar operaciones de producción sobre audio existente sin necesidad de un DAW ni de cadenas de procesado manuales.
 
-El repositorio registra cero descargas y cero likes en el momento de la consulta, lo que indica que se trata de un artefacto recien creado o sin difusion. No hay evidencia de que existan pesos publicados, arquitectura documentada, datos de entrenamiento ni evaluaciones.
-
-Por tanto, esta ficha recoge unicamente los datos verificables del repositorio y marca explicitamente como "no disponible" cualquier especificacion tecnica que no consta en la informacion proporcionada. No debe asumirse ninguna capacidad del modelo mas alla de su existencia como repositorio.
+El modelo cubre siete operaciones (eliminación de pistas, extracción, acompañamiento, cover, transferencia de instrumento, denoising y efectos de audio) sobre ocho familias de instrumentos, y admite peticiones compuestas como "quitar la batería y añadir reverb a la guitarra". Se construye sobre el tronco InspireMusic-Base con fine-tuning completo y opera sobre códigos congelados de WavTokenizer a 24 kHz y 75 Hz. Es relevante porque demuestra que un modelo de 0,5B puede abordar edición musical condicionada por lenguaje natural con una receta de datos totalmente sintética.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | no disponible |
-| Parametros totales | no disponible |
-| Parametros activos | no disponible |
-| Longitud de contexto | no disponible |
-| Tipos de cuantizacion | no disponible |
-| Idiomas soportados | no disponible |
+| Arquitectura | Transformer autoregresivo sobre códecs de audio (trunk InspireMusic-Base, fine-tuning completo) |
+| Parametros totales | 872.613.016 (aproximadamente 0,5B según la model card) |
+| Parametros activos | no disponible (no es MoE) |
+| Longitud de contexto | no disponible (edita fragmentos de 30 s) |
+| Tipos de cuantizacion | no disponible (pesos publicados en bf16) |
+| Idiomas soportados | no disponible (instrucciones en texto libre; idioma no especificado) |
 | Licencia | MIT |
-| Formato de pesos | no disponible |
+| Formato de pesos | safetensors (bf16, 491 tensores) |
 
 ## Arquitectura y entrenamiento
 
-No se ha publicado informacion sobre la arquitectura del modelo en la model card ni en los metadatos del repositorio. No consta si se trata de un transformer denso, un modelo MoE, una arquitectura hibrida o un modelo de espacio de estados, ni el numero de parametros, capas o dimensiones.
+ProCraft es un modelo de lenguaje autoregresivo que modela secuencias de tokens de audio producidos por WavTokenizer (24 kHz, 75 Hz). El tronco es InspireMusic-Base, sometido a fine-tuning completo; el modelo lee y escribe códigos de WavTokenizer congelados. La decodificación por defecto pasa por el módulo de super-resolución flow-matching y el vocoder HifiCodec a 48 kHz de InspireMusic-1.5B (unos 0,85 GB, sin necesidad del LLM de 1.5B); las métricas del paper se calcularon con decodificación directa de WavTokenizer y remuestreo a 48 kHz (`--no-superres`).
 
-Tampoco hay datos sobre el corpus de entrenamiento (numero de tokens, composicion, filtrado), sobre tecnicas de alineacion (RLHF, DPO, SFT) ni sobre innovaciones tecnicas como decodificacion especulativa o atencion lineal. Toda esta informacion debe considerarse no disponible.
+El entrenamiento se realizó únicamente con pares sintetizados al vuelo a partir de Slakh2100 (CC BY 4.0), con eventos de FSD50K e instrucciones generadas por Qwen3-30B-A3B-Instruct-2507. La receta está en `recipes/train_procraft.sh` del repositorio de código. No se reportan en la información disponible datos sobre número total de tokens de entrenamiento ni sobre fases de RLHF o DPO.
 
 ## Capacidades
 
-- No se han documentado capacidades especificas del modelo.
-- No consta soporte de generacion de texto, razonamiento, codigo, matematicas ni vision.
-- No consta soporte de tool calling ni function calling.
-- No consta soporte de agentes ni de razonamiento multi-paso.
-- No consta soporte multilingue ni idiomas declarados.
-- No consta ningun modo especial (thinking mode, vision, audio u otros).
+- Edición musical de fragmentos de 30 s condicionada por instrucciones en texto libre.
+- Siete operaciones: eliminación de pistas, extracción, acompañamiento, cover, transferencia de instrumento, denoising y efectos de audio.
+- Cobertura de ocho familias de instrumentos.
+- Peticiones compuestas en una sola instrucción (por ejemplo, eliminar batería y aplicar reverb a la guitarra).
+- Pipeline audio-to-audio: entrada de audio y salida de audio editado.
+- No se documenta soporte de tool calling, function calling, agentes, razonamiento multi-paso, visión ni audio de entrada distinto del propio audio musical.
 
 ## Casos de uso
 
-No es posible proponer casos de uso concretos y realistas sin informacion sobre arquitectura, tamano, contexto, capacidades y formato de pesos. Cualquier escenario de aplicacion seria especulativo y no estaria respaldado por datos del repositorio. Los casos de uso quedan, por tanto, como no disponibles hasta que el autor publique una model card con especificaciones tecnicas.
+- Extracción de pistas para remezclas: el modelo permite aislar un instrumento concreto (por ejemplo, "extract the bass") a partir de una mezcla de 30 s, lo que resulta útil en flujos de producción donde no se dispone de las pistas originales.
+- Creación de versiones cover: aplicar la operación de cover sobre un fragmento para obtener una versión reinterpretada sin reconstruir manualmente la instrumentación.
+- Limpieza de grabaciones: la operación de denoising permite recuperar tomas con ruido de fondo antes de integrarlas en una mezcla.
+- Aplicación de efectos por instrucción: añadir reverb, delay u otros efectos a instrumentos concretos mediante texto, evitando configurar cadenas de plugins.
+- Generación de acompañamiento: la operación de acompañamiento permite añadir una base instrumental a una pista existente, útil en prototipado rápido de canciones.
+- Transferencia de instrumento en maquetas: sustituir el timbre de una pista (por ejemplo, cambiar un piano por una guitarra) para evaluar arreglos alternativos antes de grabar.
+- Automatización de tareas de postproducción en lotes: al ser un modelo de 0,5B con pesos en bf16 y licencia MIT, puede desplegarse en pipelines que procesen muchos fragmentos de 30 s con instrucciones predefinidas.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible.
+No se han publicado resultados de benchmarks en la información disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible (se desconoce el numero de parametros).
+- VRAM estimada para inferencia: no disponible de forma explícita; con 872.613.016 parámetros en bf16, los pesos ocupan aproximadamente 1,7 GB, a lo que hay que sumar el tronco InspireMusic-Base, los ficheros de WavTokenizer y, opcionalmente, el módulo de super-resolución y el vocoder de InspireMusic-1.5B (unos 0,85 GB).
 - GPU recomendadas: no disponible.
-- Compatibilidad con GPU de consumo: no disponible.
-- Opciones de despliegue (vLLM, llama.cpp, Ollama, TGI): no disponible.
-- Latencia y throughput estimados: no disponible.
+- Cabe en GPU de consumo: previsiblemente sí, dado el tamaño de los pesos, aunque no se documenta una GPU concreta verificada.
+- Opciones de despliegue: scripts de Python del repositorio (`scripts/edit.py`) y API `procraft_model.load_pretrained`; no se documentan integraciones con vLLM, llama.cpp, Ollama ni TGI.
+- Latencia y throughput: no disponible.
 
 ## Comparativa con modelos similares
 
-No disponible. Al no conocerse la arquitectura, el tamano ni la tarea del modelo, no es posible identificar alternativas comparables de la misma categoria.
+No se dispone en la información proporcionada de datos de modelos comparables de edición musical condicionada por texto (parámetros, contexto, rendimiento o licencia) que permitan una comparativa rigurosa. No disponible.
 
 ## Limitaciones y advertencias
 
-- Ausencia total de documentacion tecnica: no hay model card con descripcion, arquitectura ni datos de entrenamiento.
-- No consta que el repositorio contenga pesos descargables; podria tratarse de un repositorio vacio o en preparacion.
-- Cero descargas y cero likes: no hay evidencia de uso ni de validacion por parte de la comunidad.
-- Riesgo de alucinacion y sesgos: no evaluables sin informacion sobre entrenamiento y evaluaciones.
-- Licencia MIT: permite uso comercial, modificacion y redistribucion con atribucion, pero no hay declaracion de responsabilidad sobre el contenido del modelo.
-- No debe utilizarse en produccion sin una revision previa de los archivos del repositorio y sin especificaciones tecnicas verificadas.
+- El modelo edita fragmentos de 30 segundos; no se documenta soporte para piezas más largas.
+- Requiere descargar por separado InspireMusic-Base desde ModelScope (`iic/InspireMusic`) y, para la decodificación por defecto, los ficheros de super-resolución y vocoder de InspireMusic-1.5B (`iic/InspireMusic-1.5B`).
+- El entrenamiento se basa en datos sintéticos generados al vuelo desde Slakh2100 y FSD50K, con instrucciones generadas por Qwen3-30B-A3B-Instruct-2507; el comportamiento fuera de esa distribución no está documentado.
+- No se especifican sesgos conocidos ni tasas de alucinación en la información disponible.
+- No se especifican los idiomas soportados para las instrucciones.
+- La licencia es MIT, sin restricciones documentadas para uso comercial, pero el modelo depende de componentes de terceros (InspireMusic, WavTokenizer) cuyas licencias deben verificarse por separado.
+- Las métricas del paper se obtuvieron con un modo de decodificación distinto (`--no-superres`) al usado por defecto en los scripts, lo que puede afectar a la reproducibilidad de los resultados.
 
 ## Enlaces
 
-- Repositorio en Hugging Face: https://huggingface.co/barry-mir/procraft
-- No se han encontrado en la busqueda web papers, blogs, repositorios de codigo ni demos adicionales asociados a este modelo.
+- Hugging Face: https://huggingface.co/barry-mir/procraft
+- Paper: https://arxiv.org/abs/2611.07423
+- Código: https://github.com/barry-mir/procraft
+- Demo: https://barry-mir.github.io/procraft-demo/
+- InspireMusic-Base (ModelScope): `iic/InspireMusic`
+- InspireMusic-1.5B (ModelScope): `iic/InspireMusic-1.5B`

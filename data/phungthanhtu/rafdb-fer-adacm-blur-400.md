@@ -2,97 +2,87 @@
 
 ## Resumen
 
-Ada-CM + blur sobre RAF-DB es un checkpoint de reconocimiento de expresiones faciales (FER) entrenado con un regimen semi-supervisado. Lo publica el usuario de Hugging Face `phungthanhtu` como parte de un estudio sobre el efecto del presupuesto de etiquetas en el aprendizaje semi-supervisado. El modelo combina un backbone ResNet-18 preentrenado en MS-Celeb-1M con la tecnica Ada-CM y una augmentation de desenfoque gaussiano aplicada a la vista fuerte de las imagenes no etiquetadas. Este repositorio concreto corresponde al presupuesto de 400 imagenes etiquetadas.
+Ada-CM + blur sobre RAF-DB (presupuesto de 400 imagenes etiquetadas) es un modelo de reconocimiento de expresiones faciales (FER) entrenado en regimen semi-supervisado por el autor phungthanhtu. Utiliza un backbone ResNet-18 preentrenado en MS-Celeb-1M y combina 400 imagenes etiquetadas con 11.871 imagenes no etiquetadas del conjunto de entrenamiento de RAF-DB, aplicando un desenfoque gaussiano (sigma 0,1-1,0, probabilidad 0,5) a la vista fuerte de las imagenes no etiquetadas.
 
-El problema que aborda es la escasez de anotaciones en FER: con solo 400 caras etiquetadas y 11.871 sin etiquetar del split de entrenamiento de RAF-DB, el modelo alcanza un 73,76% de accuracy en test y un macro-F1 de 64,65%. Es relevante para investigadores que quieran reproducir o comparar curvas de aprendizaje semi-supervisado en FER con un presupuesto de etiquetas muy bajo, y como referencia de calibracion (ECE de 0,188 en 10 bins), un valor alto que indica sobreconfianza.
+El checkpoint publicado corresponde a la semilla 5 del estudio y alcanza un 73,76 % de accuracy en test y un macro-F1 de 64,65 % con una ECE de 0,188 (10 bins). Esta pensado para investigacion sobre aprendizaje semi-supervisado con pocas etiquetas en imagenes de caras alineadas del mismo tipo que RAF-DB.
 
-La arquitectura es una CNN clasica (ResNet-18, entrada 224x224) con una cabeza de 7 clases. No es un modelo generativo ni un LLM: no tiene contexto, no soporta tool calling ni razonamiento multi-paso, y su unica tarea es clasificar una cara alineada en una de siete emociones basicas. El repositorio pesa 0.0 GB y solo distribuye pesos, codigo de red y un demo de linea de comandos.
+Su relevancia actual radica en que demuestra que con solo 400 etiquetas se puede entrenar un clasificador de 7 emociones de uso practico para experimentacion, aunque con limitaciones claras en clases minoritarias como miedo, tristeza y neutral.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | ResNet-18 (CNN), entrada 224x224, cabeza de 7 clases |
-| Parametros totales | no disponible (ResNet-18 estandar, ~11,2 M en la variante torchvision; no confirmado por el autor) |
-| Parametros activos | no aplica (no es MoE) |
-| Longitud de contexto | no aplica (modelo de vision, no secuencial) |
-| Tipos de cuantizacion | no disponible (solo se distribuyen pesos en `model.pt`, sin versiones GGUF/ONNX) |
-| Idiomas soportados | no disponible (no procesa texto; las etiquetas estan en ingles) |
-| Licencia | other (RAF-DB esta licenciado solo para investigacion no comercial; el checkpoint hereda esa restriccion) |
-| Formato de pesos | `model.pt` (PyTorch, pesos + config + nombres de clase + metricas, sin clases pickled) |
+| Arquitectura | ResNet-18 (backbone) con Ada-CM semi-supervisado y augmentacion blur gaussiano |
+| Parametros totales | no disponible |
+| Parametros activos | no disponible (no es MoE) |
+| Longitud de contexto | no disponible (modelo de vision, entrada 224x224) |
+| Tipos de cuantizacion | no disponible (pesos en `model.pt`, PyTorch) |
+| Idiomas soportados | no disponible (modelo de vision, sin texto) |
+| Licencia | other (restricciones heredadas de RAF-DB, uso no comercial en investigacion) |
+| Formato de pesos | `model.pt` (PyTorch) |
 
 ## Arquitectura y entrenamiento
 
-El backbone es un ResNet-18 preentrenado en MS-Celeb-1M y ajustado a 224x224 sobre RAF-DB. La cabeza produce 7 logits correspondientes a `Surprise`, `Fear`, `Disgust`, `Happiness`, `Sadness`, `Anger` y `Neutral`. El entrenamiento es semi-supervisado con el metodo Ada-CM: se generan dos vistas de cada imagen no etiquetada (debil y fuerte) y se aplica una augmentation adicional de desenfoque gaussiano con sigma entre 0,1 y 1,0 y probabilidad 0,5 sobre la vista fuerte. El conjunto de entrenamiento combina 400 imagenes etiquetadas con 11.871 no etiquetadas del split de entrenamiento de RAF-DB.
+El modelo emplea un backbone ResNet-18 preentrenado en MS-Celeb-1M y adaptado a clasificacion de 7 clases de emociones: Surprise, Fear, Disgust, Happiness, Sadness, Anger y Neutral. La entrada es de 224x224 con normalizacion estandar ImageNet (mean=[0.485, 0.456, 0.406], std=[0.229, 0.224, 0.225]).
 
-El checkpoint publicado son los pesos finales promediados con EMA (exponential moving average) de la semilla 5. Durante el entrenamiento se usaron random resized crops y RandAugment; en inferencia no se aplica ninguna de las dos, solo resize del lado corto a 224, `ToTensor` y normalizacion con `mean=[0.485, 0.456, 0.406]` y `std=[0.229, 0.224, 0.225]`. El autor publica los demas presupuestos como `phungthanhtu/rafdb-fer-adacm-blur-{100,400,2000,4000}` y ofrece las otras semillas bajo peticion. No se documentan en la model card el numero de tokens (no aplica), la composicion exacta del dataset ni si hubo etapas de RLHF o DPO (no aplica a una tarea de clasificacion).
+El entrenamiento es semi-supervisado con el metodo Ada-CM, usando 400 imagenes etiquetadas y 11.871 imagenes no etiquetadas de RAF-DB. Sobre la vista fuerte de las imagenes no etiquetadas se aplica un desenfoque gaussiano con sigma entre 0,1 y 1,0 y probabilidad 0,5. Durante el entrenamiento se usaron random resized crops y RandAugment; en inferencia no se aplican. Se publican las pesos EMA finales. El estudio cubre varios presupuestos de etiquetas (100, 400, 2000, 4000) y multiples semillas, con este repositorio dedicado a la semilla 5.
 
 ## Capacidades
 
-- Clasificacion de expresiones faciales en 7 clases discretas: sorpresa, miedo, asco, felicidad, tristeza, ira y neutro.
-- Funciona sobre caras alineadas del mismo tipo que RAF-DB, con entrada RGB 224x224.
-- Inferencia en modo eval con una funcion `predict()` incluida en `model.py`, que devuelve la clase predicha para una imagen.
-- Carga autonoma: `model.load()` descarga los pesos desde Hugging Face, reconstruye la red y la devuelve en modo eval sin depender del pipeline de entrenamiento.
-- No soporta tool calling, function calling, agentes, razonamiento multi-paso, generacion de texto, codigo, matematicas, vision general (solo caras), audio ni modo thinking.
-- Capacidad multilingue: no aplica; las etiquetas de salida estan en ingles.
-- No expone probabilidades calibradas de forma fiable: el ECE de 0,188 indica sobreconfianza sistematica.
+- Clasificacion de expresiones faciales en 7 clases: Surprise, Fear, Disgust, Happiness, Sadness, Anger y Neutral.
+- Inferencia sobre imagenes de caras alineadas con preprocesado especifico: resize del lado corto a 224, ToTensor y normalizacion ImageNet.
+- Carga sencilla mediante `model.load()` y prediccion con `model.predict()`.
+- No soporta tool calling, agentes, razonamiento multi-paso ni capacidades multilingues (es un modelo de vision puro).
+- No incluye modo thinking ni procesamiento de audio o video.
 
 ## Casos de uso
 
-- Reproduccion de experimentos de aprendizaje semi-supervisado: sirve como punto de la curva de presupuesto de etiquetas (400 imagenes) para comparar con los checkpoints de 100, 2000 y 4000 del mismo autor bajo identica receta y semilla.
-- Analisis de calibracion en clasificadores de bajo presupuesto: el ECE de 0,188 y el macro-F1 de 64,65% permiten estudiar tecnicas de calibracion post-hoc (temperature scaling, isotonic regression) en un regimen de datos escaso.
-- Estudio de confusion entre clases dificiles: el autor documenta que el modelo es mas debil en miedo, tristeza y neutro, por lo que es util para analizar matrices de confusion en FER con pocas etiquetas.
-- Baseline interno para investigacion en FER: al ser un ResNet-18 con receta reproducible y pesos publicos, sirve como referencia rapida frente a metodos mas pesados en entornos de laboratorio.
-- Docencia y practicas de vision por computador: el demo `example.py` y la API `model.load`/`model.predict` permiten montar un ejercicio de inferencia en pocas lineas sobre una imagen de cara alineada.
-- Evaluacion de robustez a augmentations: al haberse entrenado con desenfoque gaussiano en la vista fuerte, permite medir la sensibilidad del modelo a blur en inferencia y comparar con los checkpoints sin esa augmentation.
+- Investigacion academica en aprendizaje semi-supervisado: sirve como punto de comparacion reproducible (semilla 5, 400 etiquetas) frente a otros metodos de FER con pocas etiquetas.
+- Prototipado de demos de analisis de emociones: permite construir rapidamente un clasificador funcional de 7 emociones usando `example.py` sobre imagenes de caras alineadas.
+- Experimentos de robustez a perturbaciones: el checkpoint incorpora augmentacion blur, util para estudiar el efecto del desenfoque en la clasificacion.
+- Estudio de calibracion: la ECE de 0,188 (10 bins) lo hace adecuado como referencia de calibracion en modelos de vision con pocos datos.
+- Evaluacion comparativa de presupuestos de etiquetado: al existir checkpoints para 100, 400, 2000 y 4000 etiquetas, permite analizar el impacto del numero de etiquetas en accuracy y macro-F1.
+- lineas base para clasificacion de emociones en datasets tipo RAF-DB: util como baseline para nuevos metodos que quieran superar el 73,76 % de accuracy con solo 400 etiquetas.
 
 ## Benchmarks y rendimiento
 
+Datos reportados en la model card para el checkpoint de 400 etiquetas (semilla 5):
+
 | Metrica | Valor |
 |---|---|
-| Test accuracy (RAF-DB) | 73,76% |
-| Macro-F1 | 64,65% |
+| Accuracy en test | 73,76 % |
+| Macro-F1 | 64,65 % |
 | ECE (10 bins) | 0,188 |
+| Imagenes etiquetadas de entrenamiento | 400 |
+| Imagenes no etiquetadas de entrenamiento | 11.871 |
 
-No se han publicado en la informacion disponible resultados comparativos con otros modelos (MMLU, HumanEval, GSM8K u otros) ni tablas frente a alternativas. Los unicos datos numericos son los tres anteriores, correspondientes al checkpoint de 400 etiquetas y semilla 5.
+No se proporcionan resultados comparativos con otros modelos en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: muy baja, en torno a 0,5-1 GB en FP32 para un ResNet-18 a 224x224 con batch pequeno; no hay datos oficiales del autor.
-- GPU recomendadas: cualquier GPU moderna es suficiente; una RTX 3060, RTX 4090, A100 o H100 estan sobredimensionadas para este modelo.
-- Cabe en GPU de consumo: si, en practicamente cualquier GPU consumer con al menos 2 GB de VRAM, e incluso en CPU para inferencia puntual.
-- Opciones de despliegue: PyTorch nativo mediante `model.load()` y `model.predict()`; no se distribuyen pesos en GGUF, ONNX ni TensorRT, por lo que llama.cpp, Ollama, vLLM y TGI no son aplicables directamente.
-- Latencia y throughput estimados: no disponibles en la informacion proporcionada.
+- VRAM estimada para inferencia: no disponible de forma explicita; por ser ResNet-18 con entrada 224x224, el uso es reducido y cabe en GPUs consumer.
+- GPU recomendadas: no se indica ninguna en la model card; por tamano de backbone, cualquier GPU con unos pocos GB de VRAM es suficiente.
+- Cabe en GPU consumer: si, previsiblemente en cualquier GPU consumer moderna (no se especifica modelo concreto).
+- Opciones de despliegue: PyTorch con `model.load()` y `model.predict()`; no se mencionan vLLM, llama.cpp, Ollama ni TGI (no aplican a este tipo de modelo).
+- Latencia y throughput: no disponibles.
 
 ## Comparativa con modelos similares
 
-| Modelo | Arquitectura | Parametros | Contexto | Rendimiento | Licencia | Disponibilidad |
-|---|---|---|---|---|---|---|
-| rafdb-fer-adacm-blur-400 (este) | ResNet-18 | no disponible | no aplica | 73,76% acc, 64,65% macro-F1 en RAF-DB | other (uso no comercial por RAF-DB) | Hugging Face, pesos `model.pt` |
-| rafdb-fer-adacm-blur-100 / 2000 / 4000 | ResNet-18 | no disponible | no aplica | no disponible en esta ficha | other | Hugging Face, mismo autor |
-| Alternativas FER publicas (p. ej. modelos sobre FER2013 o AffectNet) | no disponible | no disponible | no aplica | no disponible | no disponible | no disponible |
-
-No se dispone de datos suficientes en la informacion proporcionada para una comparativa cuantitativa con modelos de terceros. La comparacion mas directa y verificable es con los otros presupuestos de etiquetas del mismo autor, que comparten backbone, receta y semilla.
+No se han incluido resultados de modelos comparables en la informacion disponible. El estudio publica checkpoints propios para otros presupuestos de etiquetas en `phungthanhtu/rafdb-fer-adacm-blur-{100,400,2000,4000}` y todas las semillas en `phungthanhtu/rafdb-fer-checkpoints`, pero no con modelos externos.
 
 ## Limitaciones y advertencias
 
-- Entrenado con solo 400 caras etiquetadas: el propio autor senala que es mas debil en miedo, tristeza y neutro, las clases que mas se confunden en su informe.
-- Calibracion pobre: ECE de 0,188 en 10 bins implica que las probabilidades de salida no deben interpretarse como confianza fiable sin recalibracion.
-- Dominio restringido: solo caras alineadas del estilo RAF-DB; no se ha validado en imagenes naturales, oclusiones, poses extremas ni dominios distintos.
-- Licencia: RAF-DB esta licenciado solo para investigacion no comercial; el checkpoint hereda esa restriccion y el autor prohibe explicitamente su uso sobre personas en produccion.
-- Riesgo de sesgo: no se documenta la demografia de RAF-DB ni se evalua el rendimiento por subgrupos, por lo que no se puede descartar sesgo por etnia, genero o edad.
-- Riesgo de alucinacion: no aplica en el sentido generativo, pero el modelo siempre devuelve una de las 7 clases aunque la imagen no contenga una cara valida, sin mecanismo de rechazo.
-- Limitaciones de idioma: no aplica; el modelo no procesa texto.
-- Solo se publica la semilla 5; las demas semillas del estudio estan disponibles bajo peticion, lo que limita la reproducibilidad completa sin contactar al autor.
-- El repositorio pesa 0.0 GB y no incluye versiones cuantizadas ni exportadas a otros formatos, lo que complica el despliegue fuera de PyTorch.
+- Entrenado con solo 400 imagenes etiquetadas: es mas debil en las clases Fear, Sadness y Neutral, que son las que mas se confunden segun la model card.
+- Pensado para uso en investigacion sobre imagenes de caras alineadas del mismo tipo que RAF-DB; no se garantiza su generalizacion a otros dominios o condiciones de captura.
+- RAF-DB tiene licencia para investigacion no comercial: no debe usarse este checkpoint sobre personas en produccion.
+- La licencia se declara como `other`; existen restricciones heredadas del dataset que impiden uso comercial.
+- ECE de 0,188 indica una calibracion moderada; las probabilidades de salida no deben interpretarse como fiables sin recalibracion.
+- No se documentan sesgos demograficos ni rendimiento por subgrupos; no hay garantia de equidad entre grupos etnicos, edades o generos.
+- No se dispone de datos de parametros totales, cuantizaciones ni despliegue en formatos alternativos (GGUF, ONNX).
 
 ## Enlaces
 
-- Modelo en Hugging Face: https://huggingface.co/phungthanhtu/rafdb-fer-adacm-blur-400
-- Checkpoint de 100 etiquetas: https://huggingface.co/phungthanhtu/rafdb-fer-adacm-blur-100
-- Checkpoint de 2000 etiquetas: https://huggingface.co/phungthanhtu/rafdb-fer-adacm-blur-2000
-- Checkpoint de 4000 etiquetas: https://huggingface.co/phungthanhtu/rafdb-fer-adacm-blur-4000
-- Perfil del autor: https://huggingface.co/phungthanhtu
-- Dataset RAF-DB: no disponible en la informacion proporcionada
-- Paper de Ada-CM: no disponible en la informacion proporcionada
-- Repositorio de codigo adicional: no disponible en la informacion proporcionada
+- Hugging Face: https://huggingface.co/phungthanhtu/rafdb-fer-adacm-blur-400
+- Repositorio con todas las semillas: phungthanhtu/rafdb-fer-checkpoints
+- Repositorios por presupuesto de etiquetas: phungthanhtu/rafdb-fer-adacm-blur-{100,400,2000,4000}
+- No se han encontrado otros enlaces (paper, blog, demo) en la informacion disponible.

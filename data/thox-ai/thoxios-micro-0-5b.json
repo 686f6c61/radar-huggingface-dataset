@@ -55,5 +55,21 @@
   "renamed_to": null,
   "renamed_at": null,
   "benchmarks": [],
-  "sources": []
+  "sources": [
+    {
+      "title": "How to get help in Windows | Microsoft Support",
+      "url": "https://support.microsoft.com/en-us/windows/experience/how-to-get-help-in-windows",
+      "snippet": "Here are a few different ways to find help for Windows Search for help - Enter a question or keywords in the search box on the …Read more"
+    },
+    {
+      "title": "How to use the PC Health Check app in Windows | Microsoft Support",
+      "url": "https://support.microsoft.com/en-us/windows/experience/compatibility/how-to-use-the-pc-health-check-app",
+      "snippet": "Windows 11 Windows 10 PC Health Check gives you up-to-date information about the health of your Windows device. Use it to keep …Read more"
+    },
+    {
+      "title": "About Get Help | Microsoft Support",
+      "url": "https://support.microsoft.com/en-us/support/get-help/about-get-help",
+      "snippet": "The Windows Get Help app is a centralized hub for accessing a wide range of resources, including tutorials, FAQs, community …Read more"
+    }
+  ]
 }

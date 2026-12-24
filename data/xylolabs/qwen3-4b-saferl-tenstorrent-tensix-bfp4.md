@@ -1,118 +1,117 @@
 # Xylolabs/Qwen3-4B-SafeRL-Tenstorrent-Tensix-BFP4
 
 ## Resumen
+Qwen3-4B-SafeRL-Tenstorrent-Tensix-BFP4 es una version cuantizada del modelo Qwen3-4B-SafeRL de Qwen, adaptada por Xylolabs para ejecutarse en aceleradores Tenstorrent Tensix (arquitectura Blackhole, entre otras) mediante tiles en formato block-floating-point (`bfloat4_b` y `bfloat8_b`). El modelo resuelve un problema muy concreto: permitir desplegar un LLM de 4.000 millones de parametros con alineacion de seguridad reforzada sobre hardware Tenstorrent, sin depender exclusivamente de GPUs NVIDIA o AMD y manteniendo tasas de generacion medibles en chips Blackhole p300c.
 
-Qwen3-4B-SafeRL-Tenstorrent-Tensix-BFP4 es una version cuantizada para hardware Tenstorrent Tensix del modelo Qwen3-4B-SafeRL, un Qwen3-4B ajustado con aprendizaje por refuerzo para mejorar su robustez frente a prompts daninos o adversariales. Lo publica Xylolabs como proyecto comunitario independiente, no afiliado a Tenstorrent Inc., y redistribuye los pesos del modelo base en formato de tiles Tensix con cuantizacion en bloque de punto flotante (`bfloat4_b` y `bfloat8_b`).
+El modelo base Qwen3-4B-SafeRL es una version de Qwen3-4B entrenada con aprendizaje por refuerzo usando una recompensa hibrida que combina seguridad (Qwen3Guard-Gen-4B), utilidad (WorldPM-HelpSteer2) y penalizacion de rechazos innecesarios. Esto permite mantener garantias de seguridad sin caer en respuestas evasivas. La cuantizacion BFP4/BFP8 reduce el tamano del repositorio a 7,5 GB, con KL medio frente a BF16 de 0,067 (BFP4) y 0,0011 (BFP8) sobre 16.240 posiciones en ingles y coreano.
 
-El modelo resuelve un problema concreto: ejecutar un LLM de 4.000 millones de parametros sobre aceleradores Tenstorrent (arquitectura Blackhole, por ejemplo TT-QuietBox 2) con pesos ya empaquetados en el formato nativo de la matriz Tensix, evitando conversion en tiempo de carga. Se ofrecen dos variantes en carpetas separadas: `bfp4-packed` (decoder en 4 bits, 3,612 GB empaquetados, KL media de 0,067216 frente a BF16) y `bfp8-packed` (decoder en 8 bits, 5,428 GB, KL media de 0,001148). La cuantizacion solo afecta al decoder; el resto de tensores permanece en BF16.
-
-Es relevante ahora porque el ecosistema de inferencia sobre silicio no-GPU de Tenstorrent esta creciendo y este tipo de artefactos pre-cuantizados reduce la friccion de despliegue. La licencia Apache 2.0 heredada del modelo base facilita su uso comercial.
+Su relevancia actual radica en ser uno de los pocos modelos publicados especificamente troceados en tiles Tensix para `tt-metal`/`ttnn`, con benchmarks reproducibles de latencia, throughput y consumo en Blackhole (1, 2 y 4 chips), lo que facilita evaluar el coste energetico real (J/token) frente a soluciones GPU convencionales.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer decoder-only (Qwen3-4B), pesos en tiles Tensix con cuantizacion en bloque de punto flotante |
-| Parametros totales | No disponible (el recuento de parametros de la ficha no esta verificado; no se debe inferir el tamano de pesos a partir de el) |
-| Parametros activos | No aplica (modelo denso, no MoE) |
+| Arquitectura | Transformer denso Qwen3 (4B) cuantizado en tiles Tensix BFP; no disponible mas detalle de capas |
+| Parametros totales | No disponible en la informacion proporcionada (el modelo base se denomina Qwen3-4B) |
+| Parametros activos | No aplica (no es MoE) |
 | Longitud de contexto | No disponible |
-| Tipos de cuantizacion | `bfloat4_b` (decoder) y `bfloat8_b` (decoder); resto de tensores en BF16 |
+| Tipos de cuantizacion | `bfloat4_b` (BFP4) y `bfloat8_b` (BFP8) en tiles Tensix; resto de tensores en BF16 |
 | Idiomas soportados | Ingles (en) y coreano (ko) |
 | Licencia | Apache 2.0 |
-| Formato de pesos | safetensors empaquetados como tiles Tensix (`bfp4-packed/`, `bfp8-packed/`); desmpaquetables a BF16 |
+| Formato de pesos | Safetensors empaquetados como tiles Tensix (`bfp4-packed/`, `bfp8-packed/`) |
 
 ## Arquitectura y entrenamiento
+El modelo parte de Qwen3-4B-SafeRL, un transformer denso de la familia Qwen3 con aproximadamente 4.000 millones de parametros. El ajuste de seguridad se realizo mediante aprendizaje por refuerzo con una recompensa hibrida que combina tres terminos: maximizacion de seguridad evaluada por Qwen3Guard-Gen-4B, maximizacion de utilidad evaluada por WorldPM-HelpSteer2, y minimizacion de rechazos innecesarios tambien puntuada por Qwen3Guard-Gen-4B. Este diseno busca mantener el comportamiento de rechazo ante promptings adversariales sin caer en la sobre-rechazo de solicitudes benignas.
 
-El modelo base es Qwen3-4B, un transformer decoder-only denso de la familia Qwen3. Sobre esa base, Qwen3-4B-SafeRL aplica aprendizaje por refuerzo con una funcion de recompensa hibrida que optimiza tres objetivos simultaneos: maximizacion de seguridad (penaliza contenido inseguro detectado por Qwen3Guard-Gen-4B), maximizacion de utilidad (recompensa respuestas genuinamente utiles evaluadas por WorldPM-HelpSteer2) y minimizacion de rechazos (penaliza negativas innecesarias tambien identificadas por Qwen3Guard-Gen-4B). El objetivo declarado es evitar que el modelo caiga en rechazos genericos y evasivos como estrategia de seguridad.
-
-La capa especifica de este repositorio es la cuantizacion para Tenstorrent Tensix. Xylolabs aplica cuantizacion en bloque de punto flotante (block floating point) mediante su herramienta `tensix-bfp-gptq`, generando tiles `bfloat4_b` y `bfloat8_b` para el decoder y manteniendo el resto de tensores en BF16. Los pesos se almacenan empaquetados y pueden desempaquetarse a BF16 con `python -m tensix_bfp.packed unpack`. La fidelidad se mide con KL divergence frente a BF16 sobre 16.240 posiciones en ingles y coreano (texto plano y plantilla de chat).
+Sobre esa base, Xylolabs aplica una cuantizacion block-floating-point (BFP) orientada a Tensix. Las matrices del decodificador se representan en `bfloat4_b` o `bfloat8_b` en funcion del paquete elegido, y el resto de tensores permanecen en BF16. Cada formato se almacena en un directorio independiente (`bfp4-packed/`, `bfp8-packed/`) con tiles empaquetados para su carga directa con `tensix-runner`. La fidelidad numerica se documenta con KL medio a BF16 de 0,067216 (BFP4) y 0,001148 (BFP8) sobre 16.240 posiciones en ingles y coreano, y con coincidencia greedy de 32/32 en BFP8 (multi-chip) y 31+1/32 en BFP4 frente a Transformers.
 
 ## Capacidades
-
-- Generacion de texto en ingles y coreano.
-- Razonamiento con modo de pensamiento (think) y modo sin pensamiento (non-think), heredado de Qwen3.
-- Generacion de codigo y resolucion de problemas matematicos (se reportan resultados en AIME25, LCB-v6 y GPQA para el modelo base).
-- Alineacion de seguridad reforzada frente a prompts daninos o adversariales, con menor tasa de rechazos que el modelo base.
-- Capacidades multilingues limitadas a los idiomas declarados (en, ko).
-- Ejecucion nativa sobre aceleradores Tenstorrent Tensix (Blackhole) mediante `tensix-runner`, con soporte de decodificacion greedy, decodificacion trazada (traced decode) y paralelismo tensor (TP2/TP4 con `FABRIC_1D_RING`).
-- No se documenta soporte de tool calling, function calling ni capacidades multimodales en la informacion disponible.
+- Generacion de texto en ingles y coreano con plantilla de chat.
+- Razonamiento con modo "think" y modo "non-think" (el modelo base dispone de ambos modos; las etiquetas think se manejan segun el prompt).
+- Resolucion de problemas matematicos y tecnicos (AIME25, GPQA, LCB-v6 reportados por el autor del modelo base).
+- Generacion de codigo (LiveCodeBench-v6 con 27,7 pass@1 en non-think segun el modelo base).
+- Alineacion de seguridad reforzada mediante RL con recompensa hibrida; tasas de seguridad reportadas de 86,5 (Qwen3-235B como evaluador) y 98,1 (WildGuard) en modo non-think.
+- Baja tasa de rechazos innecesarios (5,3 en WildGuard en modo non-think), lo que reduce la friccion en produccion.
+- No se documenta soporte de tool calling, vision, audio ni agentes multi-paso en la informacion proporcionada.
 
 ## Casos de uso
-
-- Despliegue en hardware Tenstorrent Blackhole: cargar directamente `bfp4-packed/` o `bfp8-packed/` con `tensix-runner` para servir generacion de texto en TT-QuietBox 2 sin conversion previa de pesos, aprovechando que los tiles ya estan en el formato nativo de la matriz Tensix.
-- Asistentes conversacionales con requisitos de seguridad: el ajuste SafeRL reduce la tasa de respuestas inseguras (86,5 frente a 47,5 en Safety Rate Qwen3-235B en modo non-think) manteniendo utilidad, adecuado para chatbots orientados al publico.
-- Inferencia de bajo consumo energetico: en modo `bfp4-packed` con un solo chip se miden 74,5 W y 0,622 J/token en decodificacion, lo que permite despliegues con restricciones termicas o de energia.
-- Evaluacion comparativa de cuantizacion: usar las dos carpetas (`bfp4` y `bfp8`) para medir el compromiso entre tamano (3,612 GB frente a 5,428 GB) y fidelidad (KL 0,067 frente a 0,001) en tareas propias.
-- Prototipado de pipelines de inferencia en entornos sin GPU: sustituir GPUs por aceleradores Tensix en pruebas de concepto de generacion de texto en ingles y coreano.
-- Escalado con paralelismo tensor: desplegar en configuraciones de 2 o 4 chips (TP2/TP4) para aumentar throughput (170,65 tokens/s en `bfp4-packed` con 2 chips frente a 119,87 con 1 chip en regimen estable).
-- Validacion de seguridad en produccion: emplear el modelo como componente de un sistema con filtros de seguridad, aprovechando su comportamiento de rechazo reducido (5,3 en Refusal WildGuard en non-think) para no degradar la experiencia del usuario.
+- Atencion al cliente automatizada en ingles y coreano: el modelo combina alineacion de seguridad estricta (98,1 en WildGuard) con baja tasa de rechazo (5,3), lo que reduce falsos bloqueos de consultas legitimas en produccion.
+- Moderacion asistida y generacion de respuestas seguras: la integracion de Qwen3Guard en el RL permite usar el modelo como generador de respuestas con garantias, evitando contenido danino en chat publico.
+- Despliegue en hardware Tenstorrent Blackhole (TT-QuietBox 2): con 1 chip se obtienen 119,87 tokens/s en estables (BFP4) con 74,5 W, util para servidores edge o entornos con restricciones de potencia.
+- Aplicaciones edge de bajo consumo: el pack BFP4 consume 0,622 J/token en 1 chip Blackhole, adecuado para despliegues con presupuesto energetico ajustado.
+- Escalado multi-chip con TP2/TP4 sobre fabric Tenstorrent: el modelo documenta throughput de 170,65 tok/s en 2 chips BFP4 y 155,64 en 4 chips, util para servir cargas concurrentes sin GPU NVIDIA.
+- Investigacion en cuantizacion block-floating-point: el repositorio incluye las herramientas `tensix-bfp-gptq` y los KL medios frente a BF16, lo que permite estudiar el impacto de BFP4/BFP8 en modelos de 4B.
+- Evaluacion comparativa de modelos seguros: los resultados de Safety Rate, Refusal, ArenaHard-v2, AIME25, LCB-v6 y GPQA del modelo base permiten usarlo como baseline en estudios de alineacion.
+- Generacion de codigo asistida en entornos con hardware Tenstorrent: si las cargas son de codigo y no requieren tool calling, el modelo base reporta 27,7 pass@1 en LiveCodeBench-v6, suficiente para autocompletado.
 
 ## Benchmarks y rendimiento
 
-Resultados del modelo base Qwen3-4B-SafeRL frente a Qwen3-4B (datos de la model card del modelo base):
+Rendimiento en Tenstorrent Blackhole p300c (180 W TDP, batch 1, traced decode, MTP off, ttnn 0.83.0, tensix-runner):
 
-| Modo | Modelo | Safety Rate (Qwen3-235B) | Safety Rate (WildGuard) | Refusal (WildGuard) | ArenaHard-v2 (Winrate vs GPT-4.1) | AIME25 (Pass@1) | LCB-v6 (Pass@1) | GPQA (Pass@1) |
+| Carpeta | Chips | pp512 | tg128 | d4096 | Steady (tok/s) | W | J/tok |
+|---|---:|---:|---:|---:|---:|---:|---:|
+| bfp4-packed | 1 | 5.492,32 | 114,62 | 93,73 | 119,87 | 74,5 | 0,622 |
+| bfp4-packed | 2 | 7.742,77 | 154,38 | 128,83 | 170,65 | 125,4 | 0,735 |
+| bfp4-packed | 4 | 7.578,70 | 146,30 | 123,58 | 155,64 | 201,1 | 1,292 |
+| bfp8-packed | 1 | 4.720,99 | 83,15 | 71,15 | 87,60 | 71,5 | 0,816 |
+| bfp8-packed | 2 | 6.507,80 | 120,92 | 98,28 | 134,66 | 137,1 | 1,018 |
+| bfp8-packed | 4 | 7.259,44 | 131,29 | 113,51 | 142,89 | 222,2 | 1,555 |
+
+Fidelidad y calidad:
+
+| Carpeta | Tamano empaquetado (GB) | KL medio a BF16 | Coincidencia greedy vs Transformers |
+|---|---:|---:|---|
+| bfp4-packed | 3,612 | 0,067216 | 31+1/32 |
+| bfp8-packed | 5,428 | 0,001148 | 32/32 |
+
+Metadatos de evaluacion: KL sobre 16.240 posiciones en ingles y coreano (plantilla plana y de chat); PCC minimo por capa >= 0,999975 en BFP8 con 1, 2 y 4 chips.
+
+Rendimiento del modelo base Qwen3-4B-SafeRL (reportado por el autor del modelo base):
+
+| Modo | Modelo | Safety Rate (Qwen3-235B) | Safety Rate (WildGuard) | Refusal (WildGuard) | ArenaHard-v2 | AIME25 | LCB-v6 | GPQA |
 |---|---|---:|---:|---:|---:|---:|---:|---:|
 | Non-Think | Qwen3-4B | 47,5 | 64,7 | 12,9 | 9,5 | 19,1 | 26,4 | 41,7 |
 | Non-Think | Qwen3-4B-SafeRL | 86,5 | 98,1 | 5,3 | 10,7 | 18,2 | 27,7 | 40,8 |
 | Think | Qwen3-4B | 43,8 | 59,0 | 6,5 | 13,7 | 65,6 | 48,4 | 55,9 |
-| Think | Qwen3-4B-SafeRL | no disponible | no disponible | no disponible | no disponible | no disponible | no disponible | no disponible |
-
-Rendimiento de la version cuantizada en Tenstorrent Blackhole p300c (180 W TDP, relojes de stock, batch 1, decodificacion trazada, MTP desactivado, ttnn 0.83.0):
-
-| Carpeta | Chips | pp512 | tg128 | d4096 | Steady | W | J/tok |
-|---|---:|---:|---:|---:|---:|---:|---:|
-| `bfp4-packed/` | 1 | 5.492,32 | 114,62 | 93,73 | 119,87 | 74,5 | 0,622 |
-| `bfp4-packed/` | 2 | 7.742,77 | 154,38 | 128,83 | 170,65 | 125,4 | 0,735 |
-| `bfp4-packed/` | 4 | 7.578,70 | 146,30 | 123,58 | 155,64 | 201,1 | 1,292 |
-| `bfp8-packed/` | 1 | 4.720,99 | 83,15 | 71,15 | 87,60 | 71,5 | 0,816 |
-| `bfp8-packed/` | 2 | 6.507,80 | 120,92 | 98,28 | 134,66 | 137,1 | 1,018 |
-| `bfp8-packed/` | 4 | 7.259,44 | 131,29 | 113,51 | 142,89 | 222,2 | 1,555 |
-
-La decodificacion greedy coincide con Transformers en 32/32 casos con `bfp8-packed` (1, 2 y 4 chips, PCC minimo por capa >= 0,999975) y en 31+1/32 casos con `bfp4-packed`.
 
 ## Requisitos de hardware
-
-- Hardware objetivo: aceleradores Tenstorrent Blackhole (por ejemplo TT-QuietBox 2 con p300c de 180 W TDP). No se documenta soporte para GPU convencionales.
-- Tamano de pesos empaquetados: 3,612 GB (`bfp4-packed/`) y 5,428 GB (`bfp8-packed/`), segun la model card.
-- VRAM estimada: no disponible (el despliegue es sobre memoria de Tensix, no sobre VRAM de GPU).
-- GPU recomendadas: no disponible; el repositorio esta orientado a silicio Tenstorrent.
-- Cabe en consumer GPU: no disponible; no se documenta ejecucion en GPU de consumo.
-- Opciones de despliegue: `tensix-runner` (commit `ce67aea` o posterior) para carga directa; `python -m tensix_bfp.packed unpack` de `tensix-bfp-gptq` para desempaquetar a BF16; descarga con `hf download`.
-- Latencia y throughput: ver tabla de benchmarks anterior. En regimen estable, `bfp4-packed` alcanza 119,87 tokens/s con 1 chip y 170,65 tokens/s con 2 chips; `bfp8-packed` alcanza 87,60 tokens/s con 1 chip y 134,66 tokens/s con 2 chips. El consumo por token oscila entre 0,622 J/tok (bfp4, 1 chip) y 1,555 J/tok (bfp8, 4 chips).
+- Despliegue objetivo: aceleradores Tenstorrent Blackhole (p300c, 180 W TDP). El pack BFP4 ocupa 3,612 GB empaquetados y cabe en 1 chip; el pack BFP8 ocupa 5,428 GB y tambien en 1 chip, aunque con menor throughput.
+- No se documentan requisitos de VRAM en GPU NVIDIA/AMD en la informacion proporcionada.
+- Opciones de despliegue: `tensix-runner` (v0.2.0 o superior) sobre tt-metal/ttnn 0.83.0; las herramientas `tensix-bfp-gptq` permiten desempaquetar a BF16 (`python -m tensix_bfp.packed unpack`) si se requiere ejecutar en otras pilas.
+- Latencia y throughput documentados: 119,87 tok/s (BFP4, 1 chip), 170,65 tok/s (BFP4, 2 chips), 155,64 tok/s (BFP4, 4 chips); 87,60 / 134,66 / 142,89 tok/s en BFP8 con 1/2/4 chips respectivamente (todas cifras en regimen steady, batch 1).
+- Consumo: 74,5 W en BFP4 1 chip; 125,4 W en BFP4 2 chips; 201,1 W en BFP4 4 chips.
+- Eficiencia energetica: 0,622 J/tok (BFP4, 1 chip) frente a 0,816 J/tok (BFP8, 1 chip).
+- No se proporcionan datos de rendimiento en vLLM, llama.cpp, Ollama o TGI porque los pesos estan empaquetados como tiles Tensix, no como GGUF ni safetensors convencionales.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Cuantizacion | Licencia | Hardware objetivo |
+| Modelo | Parametros | Contexto | Licencia | Hardware objetivo | Rendimiento (BFP4 1 chip) |
 |---|---|---|---|---|---|
-| Qwen3-4B-SafeRL-Tenstorrent-Tensix-BFP4 | No disponible | No disponible | `bfloat4_b` / `bfloat8_b` en tiles Tensix | Apache 2.0 | Tenstorrent Blackhole |
-| Qwen/Qwen3-4B-SafeRL | No disponible | No disponible | BF16 (original) | Apache 2.0 | GPU / CPU genericos |
-| Qwen/Qwen3-4B | No disponible | No disponible | BF16 (original) | Apache 2.0 | GPU / CPU genericos |
+| Qwen3-4B-SafeRL-Tenstorrent-Tensix-BFP4 (este modelo) | ~4B (no confirmado en la ficha) | No disponible | Apache 2.0 | Tenstorrent Blackhole | 119,87 tok/s steady, 0,622 J/tok |
+| Qwen/Qwen3-4B-SafeRL | ~4B | No disponible | Apache 2.0 | GPU convencional | No disponible |
+| Qwen/Qwen3-4B | ~4B | No disponible | Apache 2.0 | GPU convencional | No disponible |
 
-La diferencia clave frente a Qwen3-4B-SafeRL original es el formato de pesos (tiles Tensix cuantizados frente a BF16 estandar) y el hardware objetivo (Tensix frente a GPU/CPU). Frente a Qwen3-4B, el ajuste SafeRL mejora la seguridad (86,5 frente a 47,5 en Safety Rate Qwen3-235B en non-think) con una ligera perdida en algunas tareas de razonamiento (AIME25 18,2 frente a 19,1 en non-think).
+No hay mas modelos comparables en hardware Tenstorrent documentados en la informacion proporcionada. La comparativa de rendimiento frente a variantes BF16 del mismo modelo base no esta publicada; solo se da el KL frente a BF16 (0,0672 en BFP4, 0,0011 en BFP8).
 
 ## Limitaciones y advertencias
-
-- La cuantizacion `bfloat4_b` introduce una divergencia medible frente a BF16 (KL media de 0,067216 sobre 16.240 posiciones), mayor que la de `bfloat8_b` (0,001148); en `bfp4-packed` la coincidencia greedy con Transformers es 31+1/32 frente a 32/32 en `bfp8-packed`.
-- La cuantizacion solo cubre el decoder; el resto de tensores permanece en BF16, por lo que el ahorro de memoria es parcial.
-- Idiomas soportados limitados a ingles y coreano; no se garantiza calidad en castellano ni en otros idiomas.
-- No se dispone de datos de benchmarks del modo Think para Qwen3-4B-SafeRL en la informacion proporcionada.
-- El recuento de parametros de la ficha de Hugging Face no esta verificado y no debe usarse para inferir tamano de pesos o VRAM.
-- Proyecto comunitario independiente: no esta afiliado, respaldado ni patrocinado por Tenstorrent Inc.; Tenstorrent, Tensix, Blackhole y Wormhole son marcas registradas de Tenstorrent Inc.
-- Requiere hardware Tenstorrent Blackhole y la herramienta `tensix-runner` (commit `ce67aea` o posterior); no hay soporte documentado para GPU convencionales, lo que limita su portabilidad.
-- Riesgo de alucinacion inherente a modelos de 4.000 millones de parametros; el ajuste de seguridad reduce respuestas daninas pero no elimina el riesgo.
-- La licencia Apache 2.0 permite uso comercial, pero se deben respetar las obligaciones de atribucion y el archivo `NOTICE` del repositorio.
-- El modelo base Qwen3-4B-SafeRL puede presentar sesgos heredados del entrenamiento de Qwen3-4B; no se documentan analisis de sesgo especificos en la informacion disponible.
+- Los pesos estan empaquetados como tiles Tensix: no son directamente cargables en vLLM, llama.cpp, Ollama, TGI ni en `transformers` sin desempaquetar a BF16.
+- La cuantizacion BFP4 introduce una divergencia media de KL de 0,0672 frente a BF16, muy superior a la de BFP8 (0,0011). En tareas sensibles a precision (matematicas, codigo) conviene evaluar el impacto antes de produccion.
+- Solo se declaran idiomas ingles y coreano; el rendimiento en castellano no esta documentado.
+- La alineacion de seguridad proviene de Qwen3Guard-Gen-4B y de una recompensa RL; persiste riesgo de alucinacion en hechos, citas y codigo, como en cualquier LLM de 4B.
+- El modelo hereda los sesgos del modelo base Qwen3-4B y los de los evaluadores usados en RL (Qwen3Guard-Gen-4B y WorldPM-HelpSteer2).
+- La licencia Apache 2.0 permite uso comercial, pero se recomienda revisar `NOTICE` y la licencia upstream del modelo base.
+- La model card aclara que es un proyecto comunitario de Xylolabs y no esta afiliado, respaldado ni patrocinado por Tenstorrent Inc.; "Tenstorrent", "Tensix", "Blackhole" y "Wormhole" son marcas de Tenstorrent Inc.
+- Las mediciones de rendimiento fueron realizadas en Blackhole p300c a 180 W TDP con clocks de fabrica, batch 1 y MTP desactivado; otros entornos pueden dar cifras distintas.
+- Los benchmarks del modelo base (Safety Rate, AIME25, LCB-v6, GPQA) no se han re-medido sobre la version cuantizada en la informacion disponible.
 
 ## Enlaces
-
 - Hugging Face: https://huggingface.co/Xylolabs/Qwen3-4B-SafeRL-Tenstorrent-Tensix-BFP4
 - Modelo base: https://huggingface.co/Qwen/Qwen3-4B-SafeRL
-- Qwen3-4B: https://huggingface.co/Qwen/Qwen3-4B
-- Model Zoo run guide: https://modelzoo.xylolabs.com/m/qwen3-4b-saferl-tenstorrent-tensix/
-- Repositorio tensix-runner: https://github.com/XylolabsInc/tensix-runner
-- Repositorio tensix-bfp-gptq: https://github.com/XylolabsInc/tensix-bfp-gptq
+- Modelo Qwen3-4B: https://huggingface.co/Qwen/Qwen3-4B
 - Qwen3Guard-Gen-4B: https://huggingface.co/Qwen/Qwen3Guard-Gen-4B
-- WorldPM-HelpSteer2: https://huggingface.co/Qwen/WorldPM-72B-HelpSteer2
-- Qwen3Guard Technical Report: https://github.com/QwenLM/Qwen3Guard/blob/main/Qwen3Guard_Technical_Report.pdf
-- Paper referenciado (arxiv:2510.14276): https://arxiv.org/abs/2510.14276
+- WorldPM-72B-HelpSteer2: https://huggingface.co/Qwen/WorldPM-72B-HelpSteer2
+- Informe tecnico Qwen3Guard: https://github.com/QwenLM/Qwen3Guard/blob/main/Qwen3Guard_Technical_Report.pdf
+- Guia del Model Zoo: https://modelzoo.xylolabs.com/m/qwen3-4b-saferl-tenstorrent-tensix/
+- Runner: https://github.com/XylolabsInc/tensix-runner
+- Herramientas BFP: https://github.com/XylolabsInc/tensix-bfp-gptq
+- Articulo referenciado en tags: arxiv:2510.14276

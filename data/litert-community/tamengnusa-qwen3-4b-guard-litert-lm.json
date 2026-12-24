@@ -52,31 +52,5 @@
   "renamed_to": null,
   "renamed_at": null,
   "benchmarks": [],
-  "sources": [
-    {
-      "title": "LiteRT: High-Performance On-Device Machine Learning Framework",
-      "url": "https://developers.google.com/edge/litert",
-      "snippet": "Dec 4, 2026 · LiteRT (formerly TensorFlow Lite) is Google's framework for running ML and generative AI models on-device, with …Read more"
-    },
-    {
-      "title": "GitHub - google-ai-edge/LiteRT: LiteRT, successor to TensorFlow Lite ...",
-      "url": "https://github.com/google-ai-edge/litert",
-      "snippet": "LiteRT continues the legacy of TensorFlow Lite as the trusted, high-performance runtime for on-device AI. Featuring advanced …Read more"
-    },
-    {
-      "title": "LiteRT.org",
-      "url": "https://litert.org/",
-      "snippet": "LiteRT.org Lightweight Runtime Solutions High-performance, lightweight runtime libraries and tools."
-    },
-    {
-      "title": "LiteRT-LM Overview | Google AI Edge | Google for Developers",
-      "url": "https://developers.google.com/edge/litert-lm/overview",
-      "snippet": "4 days ago · LiteRT-LM is the production-ready orchestration layer to run LLMs with LiteRT, engineered for high-performance, cross …Read more"
-    },
-    {
-      "title": "LiteRT Community (FKA TFLite) - Hugging Face",
-      "url": "https://huggingface.co/litert-community",
-      "snippet": "DJemma: Hands-Free Music-Making with On-Device Gemma SwarmMind: Robots with Redundant Inference! Every question within …Read more"
-    }
-  ]
+  "sources": []
 }

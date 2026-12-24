@@ -2,112 +2,118 @@
 
 ## Resumen
 
-Tileward-Qwen4-35B-A3B-TWFP4 es una compresión del modelo Qwen4-35B-A3B desarrollada por Tileward-Inc. Se trata de una variante cuantizada a 4 bits en formato FP4 (TWFP4, formato propietario de Tileward) con activaciones también a 4 bits, que reduce el peso en disco de los 113,65 GB del original a 45,60 GB, un 60% menos (factor 2,5x). El modelo base es un MoE (mezcla de expertos) de Qwen con 35B parámetros totales y 3B activos, publicado bajo licencia Apache-2.0.
+Tileward-Qwen4-35B-A3B-TWFP4 es un checkpoint cuantizado a 4 bits en formato FP4 del modelo MoE Qwen/Qwen4-35B-A3B, producido por Tileward-Inc mediante su esquema propietario TWFP4, que ademas sirve el modelo con activaciones de 4 bits. El modelo base lo desarrolla el equipo Qwen; este repositorio solo redistribuye —previa solicitud— la version comprimida. El objetivo declarado es reducir el tamano del checkpoint y la huella de memoria de servicio manteniendo el rendimiento: el checkpoint ocupa 45,60 GB frente a los 113,65 GB del modelo original tal y como lo publica Qwen (un 60% menos, 2,5x de compresion) y se carga en 22,0 GiB de VRAM en una RTX PRO 6000 Blackwell.
 
-La relevancia de esta ficha es doble: por un lado, documenta una técnica de compresión agresiva que mantiene la calidad del original dentro de un margen de 0,42 puntos en MMLU (82,0 frente a 82,4); por otro, advierte de que los pesos no están publicados en Hugging Face y solo se distribuyen bajo petición mediante una reunión con un ingeniero de Tileward. Es, por tanto, un modelo de interés para evaluación técnica pero no directamente descargable.
+El dato clave es que la cuantizacion es casi neutra en calidad: MMLU 5-shot baja 0,42 puntos respecto al original (82,0 frente a 82,4), dentro del margen de un punto fijado antes de la ejecucion, y la tasa de hechos inventados al redactar documentos queda en 4,9% frente al 5,0% del original. La ganancia practica se concentra en la memoria de la cache KV: con el 90% de la tarjeta ocupada, el servidor aloja hasta 6.003.611 tokens de cache frente a 1.624.264 del original, lo que habilita contextos de mas de un millon de tokens en una sola GPU de 96 GB.
 
-El modelo está pensado para servir con text-generation-inference y se ha validado en una GPU RTX PRO 6000 Blackwell, donde ocupa 22,0 GiB de VRAM cargado (frente a 66,3 GiB del original), lo que permite cachés de contexto mucho mayores (6.003.611 tokens frente a 1.624.264 al 90% de la tarjeta).
+Es relevante ahora porque demuestra que un MoE de 35B/A3B puede servirse con activaciones FP4 en blackwell manteniendo MMLU y fidelidad de hechos a un coste de memoria casi tres veces menor. La contrapartida es que los pesos no se publican en el Hub: el acceso es solo bajo solicitud, por lo que no es un artefacto directamente desplegable por la comunidad.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Mezcla de expertos (MoE) transformer, basada en Qwen4-35B-A3B |
-| Parametros totales | 35B (heredados del modelo base) |
-| Parametros activos | 3B (heredados del modelo base) |
-| Longitud de contexto | Hasta 1.040.384 tokens verificados en la prueba de hechos ocultos (contexto nativo del base no disponible) |
-| Tipos de cuantizacion | TWFP4 (4 bits en pesos y 4 bits en activaciones, formato propietario Tileward) |
-| Idiomas soportados | no disponible |
+| Arquitectura | Transformer MoE (modelo base Qwen/Qwen4-35B-A3B) |
+| Parametros totales | 35B (segun nomenclatura del modelo base) |
+| Parametros activos | 3B (segun nomenclatura del modelo base) |
+| Longitud de contexto | Hasta 1.040.384 tokens evaluados en recuperacion de hechos ocultos; capacidad de cache de hasta 6.003.611 tokens con el 90% de una RTX PRO 6000 Blackwell |
+| Tipos de cuantizacion | TWFP4 (4 bits, pesos FP4) con activaciones de 4 bits; checkpoint de 45,60 GB |
+| Idiomas soportados | No disponible |
 | Licencia | Apache-2.0 |
-| Formato de pesos | no disponible (pesos no publicados en el repositorio; servicio bajo peticion) |
+| Formato de pesos | No disponible (checkpoint TWFP4 propietario; no se publica en el Hub) |
 
 ## Arquitectura y entrenamiento
 
-El modelo es una compresión del Qwen4-35B-A3B, un transformer con arquitectura de mezcla de expertos (MoE) de 35B parámetros totales y 3B activos por token. Tileward no describe en la model card el proceso de compresión más allá de indicar que aplica su formato TWFP4, que cuantiza tanto pesos como activaciones a 4 bits. No se detalla el dataset de calibración, el número de tokens usado para la compresión ni si hubo destilación o ajuste fino posterior.
+La arquitectura corresponde integramente al modelo base Qwen/Qwen4-35B-A3B, un transformer de mezcla de expertos con 35B de parametros totales y 3B activos por token. Tileward no reentrena el modelo: aplica compresion a pesos en formato TWFP4 y ademas fuerza activaciones de 4 bits durante la inferencia. Esta combinacion —pesos y activaciones en 4 bits— es lo que distingue a esta variante de las otras dos de Tileward: TWX4 (36,40 GB, pesos de 4 bits) y TWHX4 (45,36 GB), que solo rebajan pesos.
 
-La innovación técnica principal es el formato TWFP4 con activaciones a 4 bits, que según el autor mantiene el rendimiento en MMLU dentro de un punto porcentual del original (82,0 frente a 82,4) y no degrada tareas de tool calling ni de recuperación de hechos ocultos en contexto largo. El autor declara que el modelo es "level with the original" en hechos inventados, tool calls y hechos ocultos. No se especifica si se aplicó RLHF o DPO en la compresión; se asume que el modelo base ya los incorpora.
+No hay informacion publica sobre el numero de tokens de entrenamiento, la composicion del dataset, el proceso de alineamiento (RLHF, DPO u otro) ni las capacidades de razonamiento extendido del modelo base. La optimizacion propia de Tileward se centra en el esquema de cuantizacion y en la gestion de la cache KV, con la que obtienen una capacidad de cache de 6.003.611 tokens al 90% de una tarjeta de 96 GB, frente a 1.624.264 del modelo original. En el reporte de investigacion proporcionado se indica una compresion global del 68% para el modelo base Qwen4-35B-A3B dentro del programa de trabajo de Tileward; para esta variante en concreto, el checkpoint es un 60% menor que el original.
 
 ## Capacidades
 
-- Generación de texto y razonamiento general, heredados del modelo base Qwen4-35B-A3B.
-- Tool calling / function calling: el autor reporta 600 de 600 tool calls correctas con thinking activado (frente a 590 de 600 del original).
-- Razonamiento multi-paso con modo thinking (etiquetas think mencionadas en la model card del base, no reproducidas aquí).
-- Recuperación de hechos en contexto largo: 80 de 80 hechos ocultos encontrados hasta 1.040.384 tokens.
-- Capacidades multilingües: no disponible (los idiomas no están declarados en el repositorio).
-- Visión, audio u otras modalidades: no disponible en la información proporcionada.
+- Generacion de texto y conocimiento general: 82,0 de precision en MMLU 5-shot, muy cerca del base (82,4).
+- Llamada a herramientas (tool calling): 600 de 600 llamadas correctas frente a 590 del original, evaluadas con el modo de razonamiento activado sobre un conjunto de 600 casos.
+- Razonamiento en modo extendido (thinking): el propio benchmark de tool calling se ejecuta con thinking activado; no hay datos de comparacion con thinking desactivado.
+- Contexto muy largo: recupera 80 de 80 hechos ocultos hasta 1.040.384 tokens, mismo resultado que el original.
+- Redaccion de documentos con fidelidad factual medida: 4,9% de hechos inventados frente a 5,0% del original.
+- Coherencia con el modelo original: 88,1% de acuerdo en prediccion de siguiente token.
+- Capacidades multilingues: no disponibles; el modelo card no declara idiomas.
+- Vision, audio y otras modalidades: no disponibles; el pipeline es text-generation.
 
 ## Casos de uso
 
-- Servicio de generación de texto en producción con memoria limitada: al ocupar 22,0 GiB de VRAM cargado frente a 66,3 GiB del original, permite desplegar el modelo en una sola GPU de 24-48 GB y liberar memoria para caché KV, lo que se traduce en contextos efectivos de hasta 6 millones de tokens al 90% de una RTX PRO 6000 Blackwell.
-- Procesamiento de documentos largos y recuperación de hechos: la prueba de 80 de 80 hechos ocultos hasta 1.040.384 tokens lo hace adecuado para análisis de contratos, expedientes o corpus extensos donde se necesita localizar información concreta sin truncar el contexto.
-- Automatización de agentes con tool calling: las 600 de 600 llamadas correctas con thinking activado lo sitúan como candidato para pipelines de agentes que encadenan funciones externas (APIs, bases de datos, calculadoras) en entornos de producción.
-- Atención al cliente multi-turno: el contexto largo y la paridad con el original en hechos inventados (4,9% frente a 5,0%) reducen el riesgo de respuestas fabricadas en conversaciones extensas.
-- Generación de documentación técnica y resúmenes: la tasa de "next-word agreement" del 88,1% con el original indica que el texto generado es estilísticamente próximo al modelo sin comprimir, útil para tareas de redacción asistida donde se busca consistencia.
-- Evaluación comparativa de técnicas de cuantización: al publicarse junto a las variantes TWX4 (36,40 GB, MMLU 82,3) y TWHX4 (45,36 GB, MMLU 82,2), sirve como referencia para estudiar el compromiso entre tamaño, precisión y latencia en formatos de 4 bits.
-- Despliegue con text-generation-inference: el tag del repositorio y el formato indican compatibilidad con TGI, lo que facilita integrarlo en infraestructuras de serving existentes.
+- Analisis de corpus documentales extensos: gracias a su capacidad de cache de 6.003.611 tokens (al 90% de una GPU de 96 GB), un unico servidor puede mantener en memoria conversaciones o documentos de mas de un millon de tokens sin evictar la cache KV, algo inviable con el checkpoint original en el mismo hardware.
+- Busqueda y recuperacion de hechos en repositorios largos: la evaluacion de 80 de 80 hechos encontrados hasta 1.040.384 tokens lo hace adecuado para QA sobre bases de codigo, expedientes legales o series de actas almacenadas integras en el contexto.
+- Agentes con uso intensivo de herramientas: con 600 de 600 llamadas correctas frente a 590 del original, sirve para agentes que encadenan multitud de llamadas a APIs, SQL o acciones de sistema y donde el error de encadenamiento es costoso.
+- Generacion de documentacion tecnica: al no degradar la tasa de hechos inventados (4,9% frente a 5,0%), es usable en pipelines que redactan informes o documentacion con datos verificables y requieren revision humana sobre un porcentaje bajo de afirmaciones.
+- Servicio de inferencia en produccion con vLLM o TGI: el modelo se sirve con text-generation-inference y un checkpoint de 45,60 GB que carga en 22,0 GiB en una RTX PRO 6000 Blackwell; el servidor completo ocupa 37,8 GiB frente a 70,2 GiB del original, dejando mas margen para el resto de la pila.
+- Sustitucion de un despliegue FP8 o BF16: en una misma tarjeta, pasar del original (66,3 GiB de pesos cargados) a TWFP4 (22,0 GiB) libera espacio para cache KV y permite atender mas peticiones concurrentes o contextos mas largos sin cambiar de GPU.
+- Evaluacion de fidelidad y alucinacion en tareas de redaccion: la metrica de hechos inventados lo convierte en un candidato para pruebas A/B frente al base, midiendo la deriva de calidad introducida por la cuantizacion en tareas reales y no solo en benchmarks academicos.
 
 ## Benchmarks y rendimiento
 
-Datos declarados por el autor del modelo (no verificados de forma independiente):
+Resultados declarados por el autor en el model-index y en la model card. Ningun resultado esta verificado de forma independiente.
 
-| Modelo | Tamaño en disco | MMLU (5-shot) |
+| Modelo | Tamano en disco | MMLU (5-shot) |
 |---|---|---|
-| Qwen4-35B-A3B (original de Qwen) | 113,65 GB | 82,4 |
-| Qwen FP8 release | 60,17 GB | 82,6 |
+| Qwen4-35B-A3B (publicacion de Qwen) | 113,65 GB | 82,4 |
+| Qwen4-35B-A3B FP8 (publicacion de Qwen) | 60,17 GB | 82,6 |
 | Tileward Qwen4-35B-A3B TWX4 | 36,40 GB | 82,3 |
 | Tileward Qwen4-35B-A3B TWHX4 | 45,36 GB | 82,2 |
-| **Tileward Qwen4-35B-A3B TWFP4** | **45,60 GB** | **82,0** |
+| **Tileward Qwen4-35B-A3B TWFP4 (activaciones 4 bits)** | **45,60 GB** | **82,0** |
 
-Comparativa de comportamiento frente al original (misma sesión, una RTX PRO 6000 Blackwell):
-
-| Métrica | Qwen4-35B-A3B | TWFP4 |
+| Metrica frente al original (misma sesion, misma RTX PRO 6000 Blackwell) | Qwen4-35B-A3B | TWFP4 |
 |---|---|---|
 | Hechos inventados al redactar (menor es mejor) | 5,0% | 4,9% |
-| Tool calls correctas de 600, con thinking | 590 | 600 |
-| Acuerdo de siguiente palabra con el original | – | 88,1% |
-| Hechos ocultos encontrados hasta 1.040.384 tokens | 80 de 80 | 80 de 80 |
-| VRAM cargado en la tarjeta | 66,3 GiB | 22,0 GiB |
-| Tokens de caché al 90% de la tarjeta | 1.624.264 | 6.003.611 |
-| Memoria del servidor | 70,2 GiB | 37,8 GiB |
+| Llamadas a herramientas correctas sobre 600, con thinking | 590 | 600 |
+| Acuerdo de siguiente token con el original | – | 88,1% |
+| Hechos ocultos recuperados hasta 1.040.384 tokens | 80 de 80 | 80 de 80 |
+| Memoria cargada en la GPU | 66,3 GiB | 22,0 GiB |
+| Tokens en cache con el 90% de la GPU ocupada | 1.624.264 | 6.003.611 |
+| Memoria propia del servidor | 70,2 GiB | 37,8 GiB |
+
+No se han publicado otros resultados de benchmarks (HumanEval, GSM8K, MATH, etc.) en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: 22,0 GiB cargado en GPU según la medición del autor en una RTX PRO 6000 Blackwell.
-- GPU recomendadas: RTX PRO 6000 Blackwell (validada por el autor); por tamaño, cabría en GPUs de 24 GB o más (RTX 4090, L4, A10G) siempre que el backend soporte el formato TWFP4.
-- ¿Cabe en consumer GPU? Sí, en tarjetas de 24 GB como la RTX 4090, aunque no hay confirmación explícita del autor para ese hardware.
-- Opciones de despliegue: text-generation-inference (tag del repositorio); otros backends no confirmados.
+- VRAM para inferencia: 22,0 GiB de pesos cargados en GPU medidos por el autor en una RTX PRO 6000 Blackwell; la memoria total del servidor en ejecucion es de 37,8 GiB.
+- GPU recomendadas: RTX PRO 6000 Blackwell (usada en las mediciones). No hay datos publicados para A100, H100/H200 ni RTX 4090.
+- Compatibilidad con GPU de consumo: no hay datos publicados. Con 22,0 GiB de pesos, el modelo no cabe en tarjetas de 16 GB y previsiblemente require 24 GB o mas; no obstante, el autor no publica mediciones en RTX 4090, y el requisito de FP4 en pesos y activaciones puede limitar la portabilidad a arquitecturas sin soporte nativo.
+- Opciones de despliegue: text-generation-inference (declarado en los tags del repositorio). No se mencionan vLLM, llama.cpp, Ollama ni GGUF.
 - Latencia y throughput: no disponibles.
+- Capacidad de contexto en hardware: con el 90% de la tarjeta ocupada, la cache admite hasta 6.003.611 tokens frente a 1.624.264 del modelo original.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parámetros | Contexto | MMLU | Licencia | Disponibilidad |
-|---|---|---|---|---|---|
-| Tileward-Qwen4-35B-A3B-TWFP4 | 35B totales / 3B activos (MoE) | hasta 1.040.384 tokens verificados | 82,0 | Apache-2.0 | Bajo petición (pesos no publicados) |
-| Qwen4-35B-A3B (original) | 35B totales / 3B activos (MoE) | no disponible | 82,4 | Apache-2.0 | Público en Hugging Face |
-| Qwen FP8 release | 35B totales / 3B activos (MoE) | no disponible | 82,6 | Apache-2.0 | Público en Hugging Face |
-| Tileward Qwen4-35B-A3B TWX4 | 35B totales / 3B activos (MoE) | no disponible | 82,3 | Apache-2.0 | Bajo petición |
-| Tileward Qwen4-35B-A3B TWHX4 | 35B totales / 3B activos (MoE) | no disponible | 82,2 | Apache-2.0 | Bajo petición |
+| Modelo | Parametros | Tamano en disco | Contexto | MMLU (5-shot) | Licencia | Disponibilidad |
+|---|---|---|---|---|---|---|
+| Qwen4-35B-A3B (original) | 35B totales / 3B activos | 113,65 GB | No disponible | 82,4 | Apache-2.0 | Publicado en el Hub de Qwen |
+| Qwen4-35B-A3B FP8 | 35B totales / 3B activos | 60,17 GB | No disponible | 82,6 | Apache-2.0 | Publicado en el Hub de Qwen |
+| Tileward TWX4 | 35B totales / 3B activos | 36,40 GB | Evaluado hasta 1.040.384 tokens | 82,3 | Apache-2.0 | Bajo solicitud |
+| Tileward TWHX4 | 35B totales / 3B activos | 45,36 GB | No disponible en detalle | 82,2 | Apache-2.0 | Bajo solicitud |
+| **Tileward TWFP4** | 35B totales / 3B activos | 45,60 GB | Evaluado hasta 1.040.384 tokens; cache de 6.003.611 tokens | 82,0 | Apache-2.0 | Bajo solicitud |
+
+Comparativa con otros modelos de categoría equivalente (otros MoE de 30-40B con unos 3B activos): no disponible en la informacion proporcionada.
 
 ## Limitaciones y advertencias
 
-- Los pesos no están publicados en Hugging Face: el acceso es bajo petición mediante reunión con un ingeniero de Tileward, lo que impide su descarga directa y su uso autónomo.
-- El resultado de MMLU (82,0) está declarado por el autor y marcado como no verificado (`verified: false`); no hay validación independiente.
-- El formato TWFP4 es propietario de Tileward; no se detalla compatibilidad con backends distintos de text-generation-inference ni con herramientas estándar de cuantización.
-- No se declaran los idiomas soportados, por lo que el rendimiento multilingüe no puede evaluarse a partir de la información disponible.
-- El autor reporta paridad con el original en hechos inventados, pero la tasa del 4,9% sigue implicando riesgo de alucinación en tareas factuales.
-- La licencia Apache-2.0 del modelo base permite uso comercial, pero las condiciones de distribución del binario comprimido por Tileward no se detallan más allá del acceso bajo petición.
-- No hay información sobre sesgos conocidos, datos de entrenamiento ni proceso de alineación específico de la compresión.
-- El contexto máximo verificado (1.040.384 tokens) corresponde a una prueba de recuperación de hechos, no a una garantía de calidad en toda la ventana.
+- Pesos no publicados en el Hub: el checkpoint solo se entrega bajo solicitud, por lo que no es posible descargarlo ni reproducir las mediciones de forma inmediata.
+- Perdida de calidad medida: 0,42 puntos de MMLU por debajo del original (82,0 frente a 82,4), 0,6 puntos por debajo de la version FP8 de Qwen (82,6); en el peor caso de la comparativa de la model card.
+- Evaluacion limitada: MMLU 5-shot es el unico benchmark academico declarado; no hay HumanEval, GSM8K, MATH ni resultados multilingues. La evaluacion de llamadas a herramientas y de hechos inventados proviene de pruebas internas del autor, sin conjunto publico ni replicacion.
+- Metricas no verificadas: el model-index marca el resultado de MMLU como `verified: false`.
+- Contaminacion de propio diseno: las pruebas comparativas se ejecutaron en una sola sesion y sobre una unica GPU (RTX PRO 6000 Blackwell), sin datos de otras arquitecturas ni de carga concurrente.
+- Idiomas: no se declaran idiomas soportados; el comportamiento en espanol u otros idiomas distintos del ingles de los benchmarks no esta evaluado.
+- Riesgo de alucinacion: 4,9% de hechos inventados al redactar, equivalente al original; no es un modelo libre de alucinacion y requiere verificacion en aplicaciones factuales.
+- Restricciones de licencia: el modelo base y el derivado se declaran Apache-2.0, que permite uso comercial; sin embargo, el acceso condicionado por solicitud puede introducir condiciones contractuales adicionales que no se detallan en el repositorio.
+- Portabilidad del formato: con pesos y activaciones en FP4 y un esquema de cuantizacion propietario, no hay garantia de que el checkpoint funcione con kernels genericos fuera del stack empaquetado por Tileward (text-generation-inference). No se publican formatos GGUF ni safetensors estandar.
+- Contexto extremo: los resultados a 1.040.384 tokens se obtuvieron en un caso de recuperacion de hechos ocultos (80 de 80) y no demuestran el mismo rendimiento en razonamiento multietapa ni en generacion larga a esa longitud.
 
 ## Enlaces
 
-- Modelo en Hugging Face: https://huggingface.co/Tileward-Inc/Tileward-Qwen4-35B-A3B-TWFP4
-- Modelo base: https://huggingface.co/Qwen/Qwen4-35B-A3B
+- Repositorio en Hugging Face: https://huggingface.co/Tileward-Inc/Tileward-Qwen4-35B-A3B-TWFP4
+- Modelo base Qwen4-35B-A3B: https://huggingface.co/Qwen/Qwen4-35B-A3B
 - Licencia del modelo base: https://huggingface.co/Qwen/Qwen4-35B-A3B/blob/main/LICENSE
+- Articulo de investigacion de Tileward: https://tileward.com/research/a-smaller-qwen4-35b-a3b/
+- Indice de investigacion de Tileward: https://tileward.com/research/
+- Sitio de Tileward: https://tileward.com
 - Variante TWX4: https://huggingface.co/Tileward-Inc/Tileward-Qwen4-35B-A3B-TWX4
 - Variante TWHX4: https://huggingface.co/Tileward-Inc/Tileward-Qwen4-35B-A3B-TWHX4
-- Research de Tileward: https://tileward.com/research/a-smaller-qwen4-35b-a3b/
-- Metodología de evaluación: https://tileward.com/evals/#compressed-model-qwen4-35b-a3b
-- Todas las investigaciones de Tileward: https://tileward.com/research/
-- Sitio de Tileward: https://tileward.com
-- Reserva de reunión con ingeniero: https://calendar.app.google/hg2DzFTxKJgwFWm19
+- Solicitud de acceso (reserva de 30 minutos con un ingeniero): https://calendar.app.google/hg2DzFTxKJgwFWm19

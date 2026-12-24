@@ -2,84 +2,104 @@
 
 ## Resumen
 
-Muse-Glimmer-1.5-30B-LiberShift-GGUF es un repositorio de cuantizaciones estáticas en formato GGUF generadas por el usuario mradermacher a partir del modelo base Muse-Glimmer-1.5-30B-LiberShift, publicado originalmente por Dissuade3. El paquete incluye múltiples niveles de cuantización (desde Q2_K hasta F16, pasando por Q3, Q4, Q5, Q6, Q8 e IQ4_XS) orientados a la ejecución local en hardware de consumo mediante motores compatibles con GGUF como llama.cpp, Ollama o LM Studio.
+Muse-Glimmer-1.5-30B-LiberShift-GGUF es la coleccion de cuantizaciones en formato GGUF del modelo Muse-Glimmer-1.5-30B-LiberShift, creadas por mradermacher a partir de los pesos originales de Dissuade3. El modelo base tiene 27.854.794.240 parametros (etiquetado comercialmente como 30B) y se presenta como una variante "abliterated" y "uncensored", es decir, con las capas de rechazo eliminadas mediante tecnicas de abliteration, orientada a generar respuestas conversacionales sin filtros de seguridad integrados.
 
-El modelo subyacente es un transformer de 30.000 millones de parámetros según se deduce de la nomenclatura del identificador, pero no se dispone de información pública en este repositorio sobre su arquitectura interna, datos de entrenamiento, contexto soportado, licencia o idiomas. La relevancia de este repositorio es práctica: permite desplegar el modelo en GPUs de consumo o en CPU con distintos compromisos de calidad y memoria, aunque la ausencia de documentación técnica limita su evaluación rigurosa.
+La publicacion de la version GGUF es relevante porque habilita el despliegue local del modelo en hardware de consumo mediante llama.cpp, Ollama y herramientas derivadas, ofreciendo cuantizaciones desde Q2_K (10,8 GB) hasta Q8_0 (29,7 GB), ademas de un fichero mmproj para procesamiento multimodal. La coleccion se publico el 21 de diciembre de 2026 y cuenta con 3.033 descargas en el Hub.
 
-La ficha se elabora a partir únicamente de los metadatos del repositorio y de la model card (que solo enumera las cuantizaciones disponibles y enlaza al modelo original). Cualquier dato no presente en esa información se marca explícitamente como no disponible.
+El repo original esta bajo licencia Apache 2.0 y se distribuye con tags que indican compatibilidad con transformers, vLLM y endpoints compatibles, y con el idioma ingles como unico idioma declarado en la model card.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer (inferida del tamaño; detalles no disponibles) |
-| Parametros totales | 30B (según nomenclatura; no confirmado en la model card) |
-| Parametros activos | no disponible |
+| Arquitectura | no disponible (pesos en transformers y GGUF; sin detalles de arquitectura en la model card) |
+| Parametros totales | 27.854.794.240 (etiquetado como 30B) |
+| Parametros activos | no disponible (no se indica que sea MoE) |
 | Longitud de contexto | no disponible |
-| Tipos de cuantizacion | F16, Q8_0, Q6_K, Q5_K_M, Q5_K_S, Q4_K_M, Q4_K_S, Q3_K_L, Q3_K_M, Q3_K_S, Q2_K, IQ4_XS |
-| Idiomas soportados | no disponible |
-| Licencia | no disponible |
-| Formato de pesos | GGUF (cuantizaciones estáticas, quantize_version 2) |
+| Tipos de cuantizacion | Q2_K, Q3_K_S, Q3_K_M, Q3_K_L, IQ4_XS, Q4_K_S, Q4_K_M, Q5_K_S, Q5_K_M, Q6_K, Q8_0, mmproj-Q8_0, mmproj-f16 |
+| Idiomas soportados | en (ingles) |
+| Licencia | apache-2.0 |
+| Formato de pesos | GGUF (cuantizaciones estaticas); modelo base en safetensors via transformers |
 
 ## Arquitectura y entrenamiento
 
-La información disponible no detalla la arquitectura interna del modelo base Muse-Glimmer-1.5-30B-LiberShift. Por el identificador se infiere un transformer denso de aproximadamente 30.000 millones de parámetros, pero no se confirma si emplea mezcla de expertos, atención lineal, SSM u otra variante. Tampoco se documentan el número de tokens de entrenamiento, la composición del dataset, ni si se aplicaron etapas de RLHF, DPO o ajuste por instrucciones.
+No se dispone de informacion sobre la arquitectura interna (tipo de transformer, atencion, numero de capas, dimensiones) en la informacion proporcionada; la model card del repo GGUF es una plantilla estandar de mradermacher centrada en la conversion y cuantizacion. Los metadatos del Hub indican que los pesos son compatibles con la libreria transformers y que el modelo base esta registrado como `Dissuade3/Muse-Glimmer-1.5-30B-LiberShift`.
 
-El repositorio en cuestión es únicamente un conjunto de cuantizaciones estáticas generadas con la herramienta de mradermacher a partir del modelo original de Dissuade3. Los metadatos de la model card indican `quantize_version: 2`, `output_tensor_quantised: 1` y `convert_type: hf`, lo que sugiere una conversión desde pesos en formato Hugging Face a GGUF. No se documentan innovaciones técnicas adicionales ni detalles sobre el proceso de cuantización más allá de la lista de niveles disponibles.
+El rasgo tecnico mas destacado es el proceso de abliteration aplicado al modelo base: se modifican los pesos de las capas de atencion para eliminar la direccion de rechazo, lo que da lugar a la variante "uncensored". Tambien se menciona la etiqueta "libershift", sin que la informacion disponible detalle en que consiste. No hay datos sobre tokens de entrenamiento, composicion del dataset, RLHF/DPO ni innovaciones de decodificacion. La existencia de ficheros `mmproj` indica soporte multimodal (vision-lenguaje) en la variante base, aunque la model card no especifica el modulo visual ni las resoluciones soportadas.
 
 ## Capacidades
 
-- Generación de texto en formato GGUF: el modelo puede ejecutarse en motores compatibles (llama.cpp, Ollama, LM Studio, entre otros).
-- Razonamiento, código, matemáticas y otras capacidades específicas: no disponibles en la documentación.
-- Soporte de tool calling / function calling: no disponible.
-- Soporte de agentes y razonamiento multi-paso: no disponible.
-- Capacidades multilingües: no disponible (idiomas no declarados).
-- Capacidades especiales (modo thinking, visión, audio): no disponibles.
-- Ejecución local con distintos niveles de cuantización, permitiendo ajustar el equilibrio entre calidad y consumo de memoria.
+- Generacion de texto conversacional multi-turno, con formato de chat.
+- Capacidades de razonamiento y generacion de codigo, propias de un modelo de ~28B parametros (sin benchmarks que lo cuantifiquen).
+- Procesamiento multimodal de imagenes mediante los ficheros `mmproj` (vision-lenguaje), si se usa el checkpoint base que incluye el modulo visual.
+- Comportamiento "uncensored": ausencia de directivas de rechazo procedentes del ajuste por RLHF, lo que permite generar contenido que los modelos alineados suelen rechazar.
+- Compatible con transformers, vLLM y endpoints compatibles (tags del Hub).
+- Soporte de cuantizaciones GGUF para inferencia en CPU, GPU y despliegues hibridos.
+- Capacidades de tool calling / function calling: no disponibles en la informacion proporcionada.
+- Soporte de agentes y multi-step reasoning: no disponible.
+- Capacidades multilingues: solo ingles declarado.
 
 ## Casos de uso
 
-- Despliegue local en estación de trabajo con GPU de consumo: usar las cuantizaciones Q4_K_M o Q5_K_M para ejecutar el modelo en una RTX 4090 o similar, aprovechando el formato GGUF con llama.cpp u Ollama.
-- Prototipado en CPU: emplear Q2_K o Q3_K_S en equipos sin GPU dedicada para experimentar con el modelo a costa de una pérdida notable de calidad.
-- Evaluación comparativa de cuantizaciones: el repositorio permite medir el impacto de cada nivel (Q2 a F16) sobre tareas de generación, razonamiento o código, útil para investigar degradación por cuantización.
-- Integración en pipelines de inferencia con LM Studio o llama.cpp server: exponer el modelo como servicio HTTP local para aplicaciones de escritorio o scripts de automatización.
-- Investigación sobre modelos de 30B en entornos con recursos limitados: usar IQ4_XS o Q4_K_S para estudios que requieran modelos grandes sin acceso a clústeres.
-- Fine-tuning posterior o destilación: partir de la versión F16 como referencia de pesos completos antes de aplicar técnicas de adaptación (aunque no se documenta soporte oficial).
+- Investigacion sobre alineacion y seguridad: comparar el comportamiento del modelo original con la version abliterated para estudiar como la eliminacion de la direccion de rechazo afecta a tasas de compliance y utilidad.
+- Generacion creativa sin censura en entornos controlados: escritura de ficcion, guiones o dialogos con contenido adulto o controvertido, donde los filtros de los modelos alineados bloquean respuestas.
+- Analisis de contenido sensible en pipelines de moderacion: reproducir y estudiar contenidos que otros modelos rechazan, con supervisores humanos en el bucle.
+- Despliegue local en equipos de desarrollo: con Q4_K_M (17,0 GB) y 24 GB de VRAM se puede ejecutar en una RTX 4090 usando llama.cpp u Ollama para prototipado offline.
+- Inferencia en servidores con vLLM y quantizaciones GGUF de baja precision: util para servir una variante de ~28B en una sola GPU cuando la precision completa no cabe.
+- Evaluacion red-teaming automatizada: generar ataques, jailbreaks o prompts adversariales para probar defensas de otros sistemas sin las restricciones del modelo alineado.
+- Sustitucion de modelos de chat en ingles para aplicaciones donde el filtrado de contenido no es deseable, siempre que se gestionen los riesgos legales y de marca en el propio pipeline.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la información disponible.
+No se han publicado resultados de benchmarks en la informacion disponible. La model card del repo GGUF no incluye metricas, y los metadatos del Hub tampoco contienen evaluaciones.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: aproximadamente 60 GB en F16 (30B × 2 bytes/parámetro); ~32 GB en Q8_0; ~20-22 GB en Q5_K_M; ~17-19 GB en Q4_K_M; ~13-15 GB en Q3_K_M; ~10-12 GB en Q2_K. Estimaciones orientativas basadas en el tamaño nominal, no confirmadas en la documentación.
-- GPU recomendadas: A100 80 GB o H100 para F16/Q8_0; RTX 4090 (24 GB) para Q4_K_M o Q5_K_M; RTX 3090 (24 GB) para Q4_K_M; GPUs de 16 GB (RTX 4080, A4000) para Q3_K_M o Q4_K_S con contexto reducido.
-- Cabe en GPU de consumo: sí, en RTX 4090/3090 con cuantizaciones Q4 o inferiores; en GPUs de 12-16 GB solo con Q2_K o Q3_K_S y contexto corto.
-- Opciones de despliegue: llama.cpp, Ollama, LM Studio, llama-cpp-python, text-generation-webui (con backend GGUF). vLLM y TGI no soportan GGUF de forma nativa.
-- Latencia y throughput estimados: no disponibles.
+- VRAM estimada para inferencia (aproximada al tamano del fichero mas overhead de contexto):
+  - Q2_K: ~10,8 GB
+  - Q3_K_S / Q3_K_M / Q3_K_L: ~12,6 - 14,8 GB
+  - IQ4_XS: ~15,4 GB
+  - Q4_K_S / Q4_K_M: ~16,2 - 17,0 GB
+  - Q5_K_S / Q5_K_M: ~19,4 - 19,9 GB
+  - Q6_K: ~23,0 GB
+  - Q8_0: ~29,7 GB
+  - Modulo multimodal adicional: 2,2 GB (mmproj-Q8_0) o 3,9 GB (mmproj-f16)
+- Cabe en GPUs de consumo:
+  - RTX 3090 / RTX 4090 (24 GB): Q4_K_M (17,0 GB) y Q5_K_M (19,9 GB) con margen para contexto; Q6_K (23,0 GB) muy justo.
+  - GPUs de 12-16 GB: Q2_K (10,8 GB) y Q3_K_S (12,6 GB), con perdida de calidad apreciable.
+- Para Q8_0 (29,7 GB) se recomienda A6000 (48 GB), A100 40/80 GB o H100; tambien es viable repartir capas entre CPU y GPU.
+- Opciones de despliegue: llama.cpp (directo, con soporte de las cuantizaciones K-quants e IQ), Ollama (importando el GGUF), LM Studio; para el modelo en safetensors, vLLM y transformers.
+- Latencia y throughput estimados: no disponibles en la informacion proporcionada.
 
 ## Comparativa con modelos similares
 
-No se dispone de información suficiente para comparar este modelo con alternativas concretas, ya que no se documentan benchmarks, licencia ni arquitectura detallada. Como referencia genérica de la categoría "modelos de ~30B cuantizados en GGUF", podrían considerarse familias como Qwen2.5-32B, Gemma-2-27B o Yi-34B, pero no se dispone de datos de rendimiento del modelo evaluado para establecer una comparativa rigurosa.
+| Modelo | Parametros | Contexto | Licencia | Disponibilidad | Notas |
+|---|---|---|---|---|---|
+| Muse-Glimmer-1.5-30B-LiberShift-GGUF | 27.854.794.240 | no disponible | apache-2.0 | GGUF en Hugging Face (3.033 descargas) | Variante abliterated/uncensored, multimodal via mmproj |
+| Dissuade3/Muse-Glimmer-1.5-30B-LiberShift | ~28B | no disponible | apache-2.0 | safetensors en Hugging Face | Modelo base; mismo linaje, precision completa |
+| Otros modelos GGUF abliterated de ~30B de mradermacher | ~30B | no disponible | segun modelo base | GGUF en Hugging Face | Misma metodologia de cuantizacion; resultados no comparables sin benchmarks |
 
-| Modelo | Parametros | Contexto | Licencia | Formato GGUF |
-|---|---|---|---|---|
-| Muse-Glimmer-1.5-30B-LiberShift | 30B (según nomenclatura) | no disponible | no disponible | Sí |
-| Alternativas comparables | no disponible | no disponible | no disponible | no disponible |
+No hay datos publicados que permitan comparar el rendimiento real frente a otras alternativas de tamano similar (por ejemplo, variantes abliterated de familias de 27B-32B). El linaje `Muse-Glimmer-1.5-30B` no aporta informacion en la model card sobre su procedencia original ni su familia de modelos.
 
 ## Limitaciones y advertencias
 
-- Ausencia total de documentación técnica: no se especifican arquitectura, datos de entrenamiento, licencia ni idiomas, lo que impide evaluar su idoneidad para producción.
-- Licencia no declarada: no se puede confirmar si el uso comercial está permitido; debe consultarse el repositorio original de Dissuade3 antes de cualquier despliegue.
-- Riesgo de alucinación: no cuantificado; al no haber benchmarks ni evaluación publicada, no es posible estimar su fiabilidad.
-- Sesgos conocidos: no disponibles.
-- Degradación por cuantización: las versiones Q2_K y Q3_K_S pueden perder calidad significativa en tareas de razonamiento o código; se recomienda validar con evaluaciones propias.
-- Contexto máximo no documentado: no se puede garantizar el comportamiento en ventanas largas.
-- Repositorio con 0 descargas y 0 likes en el momento de la consulta: no hay evidencia comunitaria de uso ni validación.
-- Fecha de creación futura (2026-12-21) en los metadatos: posible inconsistencia en la información del repositorio que conviene verificar.
+- Modelo uncensored/abliterated: se han eliminado las capas de rechazo, por lo que puede generar contenido danino, ilegal o eticamente problematico sin advertencias. Requiere politicas de uso y moderacion externas en produccion.
+- Riesgo de alucinacion: no hay evaluaciones que midan fidelidad; ademas, la eliminacion de la direccion de rechazo puede reducir la cautela en la generacion de afirmaciones.
+- Solo ingles declarado; el comportamiento en castellano u otros idiomas no esta garantizado ni documentado.
+- Longitud de contexto y arquitectura no documentadas: no se puede planificar el despliegue en tareas de contexto largo.
+- Licencia Apache 2.0: permite uso comercial, pero la responsabilidad legal sobre el contenido generado recae en el desplegador; el origen y consentimiento de los datos de entrenamiento del modelo base no se documentan en la model card.
+- Cuantizaciones Q2_K y Q3_K_S tienen perdida de calidad significativa segun las notas del propio autor (Q3_K_M calificado como "lower quality").
+- La model card no describe el proceso de abliteration ni si se deterioran capacidades de razonamiento o conocimiento.
+- Repositorio con 0 likes y creado el 21 de diciembre de 2026: sin evidencia externa de uso en produccion ni de evaluaciones independientes.
 
 ## Enlaces
 
 - Repositorio GGUF: https://huggingface.co/mradermacher/Muse-Glimmer-1.5-30B-LiberShift-GGUF
-- Modelo base original: https://huggingface.co/Dissuade3/Muse-Glimmer-1.5-30B-LiberShift
-- Perfil del autor de las cuantizaciones: https://huggingface.co/mradermacher
+- Modelo base: https://huggingface.co/Dissuade3/Muse-Glimmer-1.5-30B-LiberShift
+- Cuantizaciones weighted/imatrix: https://huggingface.co/mradermacher/Muse-Glimmer-1.5-30B-LiberShift-i1-GGUF
+- Listado de ficheros del repo: https://hf.tst.eu/model#Muse-Glimmer-1.5-30B-LiberShift-GGUF
+- Guia de uso de GGUF (ejemplo de TheBloke): https://huggingface.co/TheBloke/KafkaLM-70B-German-V0.1-GGUF
+- Grafica comparativa de cuantizaciones (ikawrakow): https://www.nethype.de/huggingface_embed/quantpplgraph.png
+- Notas sobre tipos de cuantizacion (Artefact2): https://gist.github.com/Artefact2/b5f810600771265fc1e39442288e8ec9
+- FAQ de peticiones de cuantizacion de mradermacher: https://huggingface.co/mradermacher/model_requests
+- Empresa del autor de las cuantizaciones: https://www.nethype.de/

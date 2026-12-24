@@ -2,92 +2,90 @@
 
 ## Resumen
 
-`arabic-emirati-female-piper` es un modelo de síntesis de voz (text-to-speech) para árabe en dialecto emiratí con voz femenina, empaquetado en formato ONNX y pensado para ejecutarse con el motor Piper. El repositorio analizado, publicado por el usuario ExclusiveMoviesOfficial, es un espejo sin modificaciones del modelo original de vadimbelsky (`vadimbelsky/arabic-emirati-female-piper`, revisión `f89f1aec8e6486871ffdf8d878c5a39eaf918d60`), redistribuido bajo licencia MIT.
+`arabic-emirati-female-piper` es un modelo de síntesis de voz (text-to-speech) en formato ONNX diseñado para la librería Piper TTS, especializado en árabe con acento emiratí y voz femenina. El repositorio analizado (`ExclusiveMoviesOfficial/arabic-emirati-female-piper`) es un espejo no modificado del original `vadimbelsky/arabic-emirati-female-piper`, redistribuido bajo licencia MIT.
 
-El modelo resuelve la necesidad de voces TTS ligeras y de baja latencia para árabe emiratí, un dialecto con poca cobertura en los sistemas comerciales de síntesis de voz. Al estar basado en Piper, está optimizado para inferencia en CPU y para despliegues embebidos o de borde, con un tamaño de repositorio de aproximadamente 0,1 GB.
+El modelo resuelve la necesidad de voces TTS ligeras y ejecutables en local para árabe dialectal emiratí, un registro poco cubierto por los motores TTS comerciales y por los modelos multilingües genéricos, que suelen priorizar el árabe estándar moderno (MSA). Su tamaño de repositorio (0,1 GB) y su empaquetado en ONNX lo hacen apto para inferencia en CPU o GPUs de gama baja sin infraestructura dedicada.
 
-Su relevancia actual es limitada pero específica: cubre un nicho dialectal poco atendido con una licencia permisiva (MIT) y un formato directamente consumible por herramientas estándar del ecosistema Piper.
+Es relevante ahora por la creciente demanda de voces locales en aplicaciones de accesibilidad, doblaje y asistentes de voz para el mercado de los Emiratos Árabes Unidos, y porque Piper permite integrar TTS en pipelines de producción con requisitos de cómputo muy reducidos. La ficha refleja que la model card no documenta detalles de entrenamiento ni benchmarks, por lo que la evaluación debe basarse en pruebas propias.
 
-## Especificaciones tecnicas
+## Especificaciones técnicas
 
-| Parametro | Valor |
+| Parámetro | Valor |
 |---|---|
-| Arquitectura | Piper TTS (VITS, red neuronal de síntesis extremo a extremo) |
-| Parametros totales | no disponible |
-| Parametros activos | no disponible (no es MoE) |
-| Longitud de contexto | no disponible (modelo TTS, no de lenguaje) |
-| Tipos de cuantizacion | no disponible (exportación ONNX; no se documentan variantes cuantizadas) |
-| Idiomas soportados | Árabe (dialecto emiratí) |
+| Arquitectura | No disponible (modelo Piper TTS en formato ONNX; la model card no detalla la arquitectura interna) |
+| Parámetros totales | No disponible |
+| Parámetros activos | No aplica (no se indica que sea MoE) |
+| Longitud de contexto | No aplica (modelo TTS, no de contexto textual) |
+| Tipos de cuantización | No disponible (se distribuye ONNX; no se documentan variantes cuantizadas) |
+| Idiomas soportados | Árabe (dialecto emiratí), código `ar` |
 | Licencia | MIT |
 | Formato de pesos | ONNX |
 | Frecuencia de muestreo | 22050 Hz |
-| Voz | Femenina |
+| Género de la voz | Femenino |
 | Librería | piper |
-| Tamaño del repositorio | ~0,1 GB |
+| Tamaño del repositorio | 0,1 GB |
+| Descargas / likes | 153 descargas, 0 likes |
 
 ## Arquitectura y entrenamiento
 
-El modelo sigue la arquitectura de Piper TTS, un sistema de síntesis neuronal extremo a extremo basado en VITS que combina un codificador de texto, un módulo de alineamiento y un decodificador generativo para producir audio directamente a partir de fonemas. La salida se genera a 22050 Hz en formato ONNX, lo que permite inferencia en CPU con latencias bajas.
+La model card indica únicamente que el modelo se entrenó con el pipeline de entrenamiento de Piper TTS (`rhasspy/piper`) y que la salida es un artefacto ONNX a 22050 Hz. No se documenta el backbone, el número de parámetros, el conjunto de datos, el número de tokens o horas de audio, ni si hubo etapas de ajuste fino, destilación o validación subjetiva (MOS).
 
-El entrenamiento se realizó con el pipeline oficial de entrenamiento de Piper TTS (repositorio `rhasspy/piper`). La model card no proporciona detalles sobre el conjunto de datos utilizado, el número de horas de audio, la composición del corpus ni si se aplicaron técnicas de ajuste fino o control de prosodia. Tampoco se documenta el proceso de fonemización empleado para el dialecto emiratí.
+La sección de procedencia del espejo señala explícitamente tres carencias: el backbone no está registrado ("tratarlo como procedencia desconocida"), la exportación del tokenizador no está registrada y la verificación no se ha realizado (no hay prueba de descarga y carga ejecutada contra el artefacto). Tampoco se declara titular de derechos de autor en el repositorio original. Cualquier uso en producción debería ir precedido de una validación propia de calidad y de una comprobación de la cadena de custodia de los pesos.
 
 ## Capacidades
 
-- Síntesis de voz (text-to-speech) en árabe con dialecto emiratí.
-- Voz femenina con frecuencia de muestreo de 22050 Hz.
-- Generación de audio a partir de texto mediante CLI de Piper o la librería Python `piper-tts`.
-- Ejecución en CPU sin necesidad de GPU, gracias al formato ONNX.
-- No soporta tool calling, agentes, razonamiento multi-paso ni otras capacidades de modelos de lenguaje.
-- No dispone de modo de razonamiento ni de capacidades de visión o audio de entrada.
-- Cobertura multilingüe limitada exclusivamente al árabe emiratí.
+- Síntesis de voz a partir de texto en árabe con acento emiratí y timbre femenino.
+- Generación de audio WAV a 22050 Hz mediante CLI de Piper o la librería Python `piper-tts`.
+- Ejecución local en CPU y GPU de gama baja gracias al formato ONNX y al tamaño reducido del artefacto.
+- Integración sencilla en aplicaciones Python (`PiperVoice.load` y `synthesize_wav`).
+- No se documentan capacidades de clonación de voz, control de prosodia, emoción, tool calling, razonamiento ni multimodalidad.
+- No se documenta soporte de otros dialectos árabes ni de árabe estándar moderno.
 
 ## Casos de uso
 
-- Atención al cliente automatizada en árabe emiratí: integración en sistemas IVR o chatbots para leer respuestas generadas por un LLM en voz femenina, aprovechando la baja latencia de Piper en CPU para respuestas casi en tiempo real.
-- Audiolibros y contenido educativo en dialecto emiratí: conversión de textos largos a audio mediante el CLI de Piper, con la ventaja de que el modelo cabe en un contenedor ligero y puede ejecutarse en servidores sin GPU.
-- Sistemas de navegación y avisos por voz en aplicaciones locales de Emiratos Árabes Unidos: generación de instrucciones de voz en el dialecto local para apps de transporte o turismo.
-- Accesibilidad para personas con discapacidad visual: lectura de contenido en pantalla en árabe emiratí con un modelo de licencia MIT que puede embeberse en aplicaciones de escritorio o móviles.
-- Generación de locuciones para vídeo y publicidad regional: producción de narraciones en dialecto emiratí sin depender de servicios cloud de pago por uso.
-- Prototipado de asistentes de voz en investigación: uso como voz base en experimentos de diálogo hablado en árabe, gracias a su integración directa con la librería `piper-tts` y a su licencia permisiva.
-- Sistemas embebidos y dispositivos IoT con recursos limitados: inferencia en Raspberry Pi o dispositivos similares gracias al formato ONNX y al tamaño reducido del repositorio (~0,1 GB).
+- Doblaje y locución para vídeo de bajo presupuesto: el modelo sintetiza frases en árabe emiratí desde un script de texto y genera WAV a 22050 Hz, suficiente para contenido web y redes sociales sin contratar locución humana.
+- Audiolibros y contenido de accesibilidad: integrado en un pipeline que fragmenta texto y llama a Piper por lotes, permite convertir artículos o documentos en audio para usuarios con discapacidad visual en el mercado emiratí.
+- Asistentes de voz locales para kioscos y comercios: al ejecutarse en ONNX sobre CPU, puede desplegarse en dispositivos embebidos o mini-PC sin conexión a la nube, con la privacidad que ello implica.
+- Prototipado de interfaces conversacionales: desarrolladores que necesitan una voz árabe dialectal rápida para validar un flujo de voz-a-texto + texto-a-voz antes de invertir en un TTS comercial.
+- Sistemas de anuncios y megafonía automatizada: generación de avisos pregrabados en dialecto emiratí para transporte, aeropuertos o eventos, con regeneración rápida cuando cambia el texto.
+- Investigación en TTS dialectal: sirve como línea base reproducible (licencia MIT, formato ONNX) para comparar calidad de voces árabes emiratíes frente a modelos entrenados con el mismo pipeline.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible.
+No se han publicado resultados de benchmarks en la información disponible. La model card no incluye métricas objetivas (MOS, WER de transcripción inversa, latencia) ni comparaciones con otras voces Piper o motores TTS comerciales.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no aplica en el caso habitual; Piper está diseñado para ejecutarse en CPU. En caso de usar GPU, el modelo ONNX ocupa aproximadamente 0,1 GB, por lo que cabría en cualquier GPU consumer.
-- GPU recomendadas: no se requieren. Cualquier GPU con soporte ONNX Runtime (RTX 4090, A100, H100) podría ejecutarlo, pero no aporta ventajas significativas frente a CPU.
-- Cabe en GPU consumer: sí, en cualquier GPU consumer e incluso en CPU de gama baja.
-- Opciones de despliegue: Piper CLI (`piper --model ...`), librería Python `piper-tts` (`PiperVoice.load`), y cualquier runtime compatible con ONNX (ONNX Runtime).
-- Latencia y throughput estimados: no disponible en la información proporcionada.
+- VRAM estimada para inferencia: no disponible de forma explícita; el repositorio ocupa 0,1 GB, por lo que el modelo cabe holgadamente en cualquier GPU consumer y en la mayoría de CPUs modernas.
+- GPU recomendadas: no se especifican; por tamaño, cualquier GPU con más de 1 GB de VRAM es suficiente, incluidas GTX 1650, RTX 3060, RTX 4090, A100 o H100 (estas dos últimas muy sobredimensionadas para este artefacto).
+- Cabe en GPU consumer: sí, en cualquier GPU consumer actual; también es viable en CPU.
+- Opciones de despliegue: CLI de Piper (`piper --model ...`), librería Python `piper-tts` y, por extensión del formato, servidores que acepten ONNX. No se documenta soporte específico en vLLM, llama.cpp, Ollama o TGI, que no están orientados a TTS.
+- Latencia y throughput estimados: no disponibles en la información proporcionada.
 
 ## Comparativa con modelos similares
 
-| Modelo | Idioma | Arquitectura | Formato | Licencia | Disponibilidad |
+| Modelo | Tipo | Idioma / dialecto | Formato | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| arabic-emirati-female-piper (este) | Árabe emiratí | Piper TTS (VITS) | ONNX | MIT | Hugging Face (espejo de vadimbelsky) |
-| vadimbelsky/arabic-emirati-female-piper | Árabe emiratí | Piper TTS (VITS) | ONNX | MIT | Hugging Face (original) |
-| Otras voces Piper para árabe | Árabe (variantes) | Piper TTS (VITS) | ONNX | Variable (MIT o similar) | Hugging Face / rhasspy/piper |
-| Modelos TTS comerciales (p. ej. servicios cloud) | Árabe estándar y dialectos | Propietaria | API | Propietaria | Servicios cloud |
+| `ExclusiveMoviesOfficial/arabic-emirati-female-piper` (espejo) | TTS Piper, voz femenina | Árabe emiratí | ONNX | MIT | Hugging Face (espejo) |
+| `vadimbelsky/arabic-emirati-female-piper` (original) | TTS Piper, voz femenina | Árabe emiratí | ONNX | MIT | Hugging Face (fuente) |
+| Otras voces Piper para árabe | TTS Piper | Árabe (dialecto no especificado en la información disponible) | ONNX | Variable | No disponible en la información proporcionada |
+| Motores TTS comerciales (p. ej. soluciones cloud) | TTS propietario | Árabe MSA y algunos dialectos | API | Propietaria | No disponible en la información proporcionada |
 
-No se dispone de datos de benchmarks comparativos en la información proporcionada para establecer diferencias de calidad objetivas frente a otras voces Piper o sistemas comerciales.
+No se dispone de datos de benchmarks ni de parámetros para establecer comparaciones cuantitativas con alternativas; la comparativa se limita a formato, licencia y disponibilidad.
 
 ## Limitaciones y advertencias
 
-- Este repositorio es un espejo no oficial: los pesos son una copia sin modificar del modelo de vadimbelsky, y la licencia aplicable es la MIT declarada por la fuente original. El aviso del espejo indica que el upstream no declara titular de derechos de autor.
-- La model card no documenta el conjunto de datos de entrenamiento, por lo que no es posible evaluar sesgos de género, dialectales o de contenido.
-- El modelo está restringido al árabe emiratí; no cubre árabe estándar moderno ni otros dialectos, lo que limita su uso en contextos multilingües.
-- Al ser un modelo TTS, no tiene capacidades de razonamiento, tool calling ni generación de texto; no debe confundirse con un modelo de lenguaje.
-- No se documentan métricas de calidad (MOS, WER, inteligibilidad) ni pruebas de robustez ante texto fuera de dominio.
-- Riesgo de alucinación no aplica en el sentido habitual, pero sí existe riesgo de pronunciación incorrecta en palabras no vistas durante el entrenamiento o en préstamos lingüísticos.
-- La licencia MIT permite uso comercial, pero conviene verificar la procedencia del dataset de entrenamiento original, no documentada en la model card.
-- El número de descargas (6) y likes (0) indica un modelo con muy poca validación comunitaria; no hay evidencia pública de uso en producción.
+- La model card no documenta el backbone, el dataset de entrenamiento ni el proceso de verificación; la procedencia de los pesos es desconocida.
+- El repositorio es un espejo no verificado: no se ha ejecutado una prueba de descarga y carga del artefacto.
+- El repositorio original no declara titular de derechos de autor, lo que puede complicar el cumplimiento en entornos corporativos estrictos pese a la licencia MIT.
+- No hay métricas de calidad (MOS, inteligibilidad) ni pruebas de robustez frente a texto diacrítico, números, nombres propios o mezcla de árabe e inglés.
+- La voz está limitada a un único timbre femenino y a un único dialecto; no hay control de emoción, velocidad ni prosodia documentado.
+- No se documenta soporte de árabe estándar moderno ni de otros dialectos, por lo que no debe asumirse su uso fuera del registro emiratí.
+- Al ser un modelo TTS, puede producir pronunciaciones incorrectas en textos ambiguos o fuera de dominio; se recomienda validación humana en contenidos críticos.
+- No se documentan restricciones adicionales de uso comercial más allá de la licencia MIT, pero la ausencia de titular de copyright debe revisarse legalmente antes de su redistribución.
 
 ## Enlaces
 
-- Hugging Face (espejo): https://huggingface.co/ExclusiveMoviesOfficial/arabic-emirati-female-piper
-- Modelo original: https://huggingface.co/vadimbelsky/arabic-emirati-female-piper
-- Repositorio Piper TTS: https://github.com/rhasspy/piper
-- Revisión del modelo original: `f89f1aec8e6486871ffdf8d878c5a39eaf918d60`
+- Repositorio en Hugging Face (espejo): https://huggingface.co/ExclusiveMoviesOfficial/arabic-emirati-female-piper
+- Repositorio original: https://huggingface.co/vadimbelsky/arabic-emirati-female-piper
+- Piper TTS (código y pipeline de entrenamiento): https://github.com/rhasspy/piper

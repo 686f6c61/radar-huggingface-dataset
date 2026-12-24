@@ -2,90 +2,88 @@
 
 ## Resumen
 
-Pocket TTS es un sistema de síntesis de voz (text-to-speech) desarrollado por Kyutai, distribuido originalmente en el repositorio `kyutai/pocket-tts-without-voice-cloning`. El repositorio analizado, `AEmotionStudio/pocket-tts-models`, es un espejo (mirror) verbatim de los checkpoints por idioma que utiliza la aplicación MAESTRO, sin conversión ni modificación de los archivos: cada fichero es byte-idéntico al original y verificado por hash. Su propósito es ofrecer una fuente estable y autocontenida para el descargador integrado de MAESTRO.
+Pocket TTS es un modelo de texto a voz (TTS) desarrollado por Kyutai, diseñado para funcionar en CPU y con capacidad de streaming. Este repositorio, `AEmotionStudio/pocket-tts-models`, es un espejo que redistribuye sin modificaciones los checkpoints oficiales de Kyutai (obtenidos de la publicación sin gate `kyutai/pocket-tts-without-voice-cloning`) para que el descargador integrado de MAESTRO disponga de una fuente estable por idioma.
 
-El modelo está diseñado para inferencia en CPU y generación en streaming, con variantes multilingües para inglés, francés, alemán, español, italiano, portugués y neerlandés. La variante principal en inglés tiene 100M parámetros, e incluye versiones reducidas de 18,2M, 6,9M y 1,9M parámetros, además de un ajuste fino orientado a reducir la tasa de error de palabras (WER). Cada checkpoint se acompaña de su tokenizador y de 26 o 27 embeddings de voz predefinidas según la generación.
-
-Es relevante ahora porque Kyutai mantiene los checkpoints con capacidad de clonación de voz tras un acceso restringido con acuerdo de uso prohibido, mientras que esta release sin clonación permite usar las voces predefinidas sin gating. El espejo respeta esa separación: los tensores `mimi.encoder*` están a cero, de modo que soporta las voces predefinidas pero no puede clonar voces.
+El modelo principal tiene 100M de parámetros en su checkpoint de inglés por defecto y se publica en siete idiomas (inglés, francés, alemán, español, italiano, portugués y neerlandés), junto con variantes reducidas de inglés de 18,2M, 6,9M y 1,9M de parámetros. Es relevante porque ejecuta síntesis de voz de calidad utilizable en CPU sin GPU y con soporte de streaming, lo que lo hace apto para aplicaciones en dispositivo. El repositorio también incluye una sección separada con Phonon-31m-en de Gradium, un modelo inglés de 31M construido sobre Pocket TTS y el codec Mimi de Kyutai, licenciado bajo Apache-2.0.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | no disponible (modelo TTS con tokenizador Mimi; detalles no especificados en la información proporcionada) |
-| Parametros totales | 100M (inglés por defecto); variantes de 18,2M, 6,9M y 1,9M |
-| Parametros activos | no aplica (no es MoE) |
-| Longitud de contexto | no disponible |
-| Tipos de cuantizacion | no disponible |
-| Idiomas soportados | en, fr, de, es, it, pt, nl |
-| Licencia | CC BY 4.0 |
-| Formato de pesos | safetensors |
+| Arquitectura | No disponible en detalle; generador TTS de Kyutai con codec de audio Mimi (mencionado en la sección de Phonon) |
+| Parametros totales | 100M (checkpoint inglés por defecto); variantes de 18,2M, 6,9M y 1,9M; Phonon-31m-en: 31M |
+| Parametros activos | No aplica (no es MoE) |
+| Longitud de contexto | No disponible |
+| Tipos de cuantizacion | No disponible (pesos en safetensors; Phonon en bf16) |
+| Idiomas soportados | Inglés, francés, alemán, español, italiano, portugués y neerlandés (Phonon: solo inglés) |
+| Licencia | CC-BY-4.0 (Kyutai); Phonon-31m-en: Apache-2.0 (Gradium) |
+| Formato de pesos | safetensors (más tokenizer.json y tokenizer.model; Phonon también ofrece GGUF upstream) |
 
 ## Arquitectura y entrenamiento
 
-La información disponible no detalla la arquitectura interna más allá de que se trata de un modelo de text-to-speech con tokenizador Mimi y que los tensores del codificador Mimi (`mimi.encoder*`) aparecen a cero en esta release sin clonación. No se especifican el número de tokens de entrenamiento, la composición del dataset ni si hubo etapas de RLHF o DPO. El ajuste fino `english_2026-10_wer_rl` sugiere una optimización mediante aprendizaje por refuerzo orientada a reducir la tasa de error de palabras, aunque el procedimiento exacto no se describe en la model card.
+La información disponible no detalla la arquitectura interna del modelo base más allá de que se trata de un sistema de síntesis de voz de Kyutai que emplea el codec de audio Mimi, con pesos en safetensors y tokenizadores específicos por generación (SentencePiece en v3.0.x, tokenizer.json + tokenizer.model en v4). No se indican el número de tokens de entrenamiento, la composición del dataset, ni si se aplicó RLHF, DPO u otras técnicas de ajuste. El único indicio de entrenamiento específico es la variante `english_2026-10_wer_rl`, descrita como inglés ajustado por reinforcement learning para reducir la tasa de error de palabra (WER).
 
-La innovación destacable es la orientación a inferencia en CPU y generación en streaming, junto con la separación explícita entre checkpoints con y sin capacidad de clonación de voz. Kyutai reentrena los checkpoints en el mismo directorio, por lo que el espejo organiza cada generación en rutas inmutables: `v4/languages/` requiere pocket-tts ≥ 4.0.1 y `languages/` (congelado) requiere pocket-tts 3.0.x. No deben mezclarse generaciones.
+Una característica técnica destacable es la publicación de checkpoints por tamaño (100M, 18,2M, 6,9M y 1,9M) que permiten ajustar el compromiso entre calidad y consumo de recursos, y el hecho de que Kyutai entrena los checkpoints "in place", por lo que el espejo versiona cada generación en rutas inmutables (v4/ y languages/) para garantizar compatibilidad con la versión correspondiente de la librería `pocket-tts` (v4.0.1+ frente a 3.0.x). Las voces predefinidas son embeddings fijos (27 en v4, 26 en v3.0.x por idioma); los tensores `mimi.encoder*` están puestos a cero en esta versión sin gate, por lo que no hay clonación de voz.
 
 ## Capacidades
 
-- Síntesis de voz (text-to-speech) en siete idiomas: inglés, francés, alemán, español, italiano, portugués y neerlandés.
-- Generación en streaming, adecuada para respuestas de voz de baja latencia.
-- Inferencia en CPU, sin necesidad de GPU.
-- Uso de 26 o 27 embeddings de voz predefinidas según la generación del checkpoint.
-- Variantes de tamaño reducido (18,2M, 6,9M y 1,9M parámetros) para entornos con recursos limitados.
-- Ajuste fino específico para menor WER en inglés.
-- No soporta clonación de voz en esta release (tensores del codificador Mimi a cero).
-- No se documentan tool calling, capacidades de agente, visión ni audio de entrada.
+- Síntesis de voz (text-to-speech) a partir de texto.
+- Ejecución en CPU, sin requisito de GPU.
+- Salida de audio en streaming.
+- Siete idiomas: inglés, francés, alemán, español, italiano, portugués y neerlandés.
+- Voces predefinidas mediante embeddings fijos por idioma (27 en v4, 26 en v3.0.x).
+- Variantes de inglés con distinto tamaño (100M, 18,2M, 6,9M, 1,9M) para distintos presupuestos de cómputo.
+- Variante de inglés ajustada con RL para reducir WER (`english_2026-10_wer_rl`).
+- Phonon-31m-en (Gradium, Apache-2.0): TTS en inglés con 37 voces (en-us, en-gb y 12 personajes).
+- No se documentan en la información disponible capacidades de clonación de voz (explícitamente ausente en esta versión sin gate), tool calling, visión ni razonamiento de agente.
 
 ## Casos de uso
 
-- Lectura de artículos y documentos: el modelo convierte texto en voz en CPU, lo que permite integrarlo en aplicaciones de lectura sin depender de GPU ni de servicios externos.
-- Asistentes de voz embebidos: su generación en streaming y su ejecución en CPU lo hacen adecuado para dispositivos con recursos limitados que necesitan respuestas habladas de baja latencia.
-- Accesibilidad: narración de interfaces y contenido para usuarios con discapacidad visual, con voces predefinidas en varios idiomas europeos.
-- Localización de contenido multimedia: generación de pistas de voz en inglés, francés, alemán, español, italiano, portugués y neerlandés a partir de un mismo texto.
-- Prototipado de aplicaciones TTS: las variantes de 18,2M, 6,9M y 1,9M parámetros permiten experimentar con menor coste computacional antes de pasar a la variante de 100M.
-- Integración en aplicaciones de escritorio como MAESTRO: el espejo ofrece una fuente estable y autocontenida para el descargador integrado, con rutas inmutables por generación.
-- Sistemas de anuncios o notificaciones habladas: la inferencia en CPU facilita el despliegue en servidores sin acelerador dedicado.
+- Lectura de artículos o documentos en aplicaciones de accesibilidad: el modelo convierte texto en voz en CPU, lo que permite integración en lectores de pantalla y apps sin GPU ni conexión a servicios en la nube.
+- Asistentes de voz en dispositivo (edge): al soportar streaming y ejecución en CPU, encaja en asistentes locales que necesitan baja latencia y no pueden depender de API externas.
+- Interfaces de voz multilingües en comercio electrónico: con siete idiomas y voces predefinidas, permite ofrecer respuestas habladas en español, francés, alemán, etc., desde el mismo despliegue.
+- E-learning y audiolibros: las variantes de 100M y de menor tamaño permiten generar narraciones por lotes con distinto coste de cómputo según el presupuesto.
+- Sistemas de anuncios y avisos en tiempo real (aeropuertos, transporte, comercio): el modo streaming y el bajo coste en CPU facilitan la generación dinámica de mensajes de voz.
+- Prototipado de aplicaciones TTS en investigación: la disponibilidad de checkpoints de 1,9M a 100M y la licencia CC-BY-4.0 permiten experimentos comparativos de calidad frente a coste.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible.
+No se han publicado resultados de benchmarks en la información disponible. La model card solo menciona que la variante `english_2026-10_wer_rl` está ajustada con RL para reducir la tasa de error de palabra, sin cifras concretas.
 
 ## Requisitos de hardware
 
-- VRAM estimada: al estar diseñado para CPU, no requiere VRAM para su funcionamiento básico; el tamaño del repositorio completo es de 6,7 GB, aunque cada checkpoint individual es mucho menor.
-- GPU recomendadas: no se especifican; el modelo está orientado a CPU.
-- Cabe en GPU de consumo: sí, previsiblemente en cualquier GPU con suficiente memoria para el checkpoint elegido, aunque no se documentan requisitos concretos.
-- Opciones de despliegue: librería `pocket-tts` (versión ≥ 4.0.1 para checkpoints `v4/`, versión 3.0.x para `languages/`); no se mencionan vLLM, llama.cpp, Ollama ni TGI.
+- VRAM/RAM estimada: no se aportan cifras oficiales; por tamaño de pesos, las variantes de 18,2M, 6,9M y 1,9M son aptas para CPU y dispositivos de baja memoria, mientras que el checkpoint de 100M y Phonon-31m-en requieren más memoria pero siguen orientados a CPU.
+- GPU recomendadas: no disponibles; el modelo está diseñado para ejecutarse en CPU, por lo que no requiere GPU.
+- Cabe en cualquier equipo con CPU moderna y memoria suficiente para los pesos en safetensors (el repo completo ocupa 6,8 GB, pero cada checkpoint individual es mucho menor).
+- Opciones de despliegue: librería `pocket-tts` (v3.0.x o v4.0.1+ según checkpoint); no se documentan integraciones con vLLM, llama.cpp, Ollama ni TGI.
 - Latencia y throughput: no disponibles.
 
 ## Comparativa con modelos similares
 
-No se dispone de datos de benchmarks ni de especificaciones de modelos comparables en la información proporcionada. Como referencia cualitativa, la familia Pocket TTS de Kyutai se posiciona frente a otros sistemas TTS por su ejecución en CPU y streaming, pero no se aportan cifras que permitan una comparación rigurosa.
-
-| Modelo | Parámetros | Contexto | Idiomas | Licencia | Disponibilidad |
-|---|---|---|---|---|---|
-| Pocket TTS (este espejo) | 100M / 18,2M / 6,9M / 1,9M | no disponible | 7 | CC BY 4.0 | Hugging Face (sin gating) |
-| Alternativas | no disponible | no disponible | no disponible | no disponible | no disponible |
+| Modelo | Parámetros | Idiomas | Licencia | Disponibilidad |
+|---|---|---|---|---|
+| Pocket TTS (Kyutai) | 100M (y 18,2M / 6,9M / 1,9M) | 7 | CC-BY-4.0 | Hugging Face (sin gate) |
+| Phonon-31m-en (Gradium) | 31M | 1 (inglés) | Apache-2.0 | Hugging Face |
+| Otros modelos TTS de código abierto | no disponible en la información | no disponible | no disponible | no disponible |
 
 ## Limitaciones y advertencias
 
-- No soporta clonación de voz: los tensores `mimi.encoder*` están a cero, por lo que solo funcionan las voces predefinidas.
-- Dos voces (`cosette`, derivada de Expresso CC BY-NC 4.0, y `jean`, derivada de EARS CC BY-NC 4.0) proceden de datasets no comerciales; para uso comercial se recomienda emplear las demás voces.
-- Uso prohibido según el upstream: suplantación o clonación de voz sin consentimiento explícito y lícito, desinformación o engaño, y generación de contenido ilícito, dañino, difamatorio, abusivo, discriminatorio o invasivo de la privacidad.
-- No deben mezclarse generaciones: un checkpoint `v4/` requiere pocket-tts ≥ 4.0.1 y uno de `languages/` requiere 3.0.x.
-- Riesgo de alucinación y sesgos: no se documentan en la información disponible.
-- Limitaciones de contexto e idioma: no se especifican longitudes máximas de texto ni calidad relativa por idioma.
-- La licencia CC BY 4.0 exige atribución a Kyutai y a los autores del modelo.
+- Sin clonación de voz: los tensores `mimi.encoder*` están a cero en esta versión sin gate; solo se admiten las voces predefinidas.
+- Dos voces predefinidas derivan de datasets no comerciales: `cosette` (Expresso, CC BY-NC 4.0) y `jean` (EARS, CC BY-NC 4.0). No deben usarse en trabajo comercial; se recomienda usar las demás.
+- Licencia CC-BY-4.0 exige atribución a Kyutai; Phonon-31m-en exige atribución a Gradium bajo Apache-2.0.
+- Uso prohibido (según upstream): suplantación o clonación de voz sin consentimiento explícito y lícito, desinformación o engaño, y contenido ilegal, dañino, difamatorio, abusivo, discriminatorio o invasivo de la privacidad.
+- Riesgo de errores de pronunciación y WER variable según idioma y variante; la variante `english_2026-10_wer_rl` existe precisamente por la mejora del WER en inglés.
+- No se documentan límites de contexto ni sesgos conocidos.
+- No mezclar generaciones: los checkpoints de `v4/` requieren `pocket-tts` ≥ 4.0.1 y los de `languages/` (raíz) requieren 3.0.x.
 
 ## Enlaces
 
-- Repositorio del espejo: https://huggingface.co/AEmotionStudio/pocket-tts-models
-- Repositorio upstream sin clonación: https://huggingface.co/kyutai/pocket-tts-without-voice-cloning
-- Repositorio upstream con clonación (gated): https://huggingface.co/kyutai/pocket-tts
-- Código: https://github.com/kyutai-labs/pocket-tts
+- Repositorio Hugging Face: https://huggingface.co/AEmotionStudio/pocket-tts-models
+- Repositorio original sin gate: https://huggingface.co/kyutai/pocket-tts-without-voice-cloning
+- Repositorio con gate (clonación de voz): https://huggingface.co/kyutai/pocket-tts
+- Voces de Kyutai: https://huggingface.co/kyutai/tts-voices
 - Paper: https://arxiv.org/abs/2509.06926
 - Informe técnico: https://kyutai.org/blog/2026-01-13-pocket-tts
-- Catálogo de voces: https://huggingface.co/kyutai/tts-voices
+- Código: https://github.com/kyutai-labs/pocket-tts
+- Phonon-31m-en: https://huggingface.co/gradium/phonon-31m-en
 - Licencia CC BY 4.0: https://creativecommons.org/licenses/by/4.0/

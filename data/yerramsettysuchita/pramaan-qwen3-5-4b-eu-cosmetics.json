@@ -92,37 +92,37 @@
     {
       "task": "EU cosmetic ingredient compliance (verdict JSON)",
       "dataset": "Pramaan test_v1 (2,000 items, scored once)",
-      "metric": "exact answer, % (primary) † fp32 check not run",
+      "metric": "exact answer, % (primary)",
       "value": 15.5
     },
     {
       "task": "EU cosmetic ingredient compliance (verdict JSON)",
       "dataset": "Pramaan test_v1 (2,000 items, scored once)",
-      "metric": "flag F1, % † fp32 check not run",
+      "metric": "flag F1, %",
       "value": 63.3
     },
     {
       "task": "EU cosmetic ingredient compliance (verdict JSON)",
       "dataset": "Pramaan test_v1 (2,000 items, scored once)",
-      "metric": "rule-ID consistency, % † fp32 check not run",
+      "metric": "rule-ID consistency, %",
       "value": 40.8
     },
     {
       "task": "EU cosmetic ingredient compliance (verdict JSON)",
       "dataset": "Pramaan test_v1 (2,000 items, scored once)",
-      "metric": "hallucinated ingredients, % (lower is better) † fp32 check not run",
+      "metric": "hallucinated ingredients, % (lower is better)",
       "value": 1.4
     },
     {
       "task": "EU cosmetic ingredient compliance (verdict JSON)",
       "dataset": "Pramaan test_v1 (2,000 items, scored once)",
-      "metric": "parse rate, % † fp32 check not run",
+      "metric": "parse rate, %",
       "value": 96.5
     },
     {
       "task": "EU cosmetic ingredient compliance (verdict JSON)",
       "dataset": "Pramaan test_v1 (2,000 items, scored once)",
-      "metric": "cited_exact, % (secondary, not pre-declared) † fp32 check not run",
+      "metric": "cited_exact, % (secondary, not pre-declared)",
       "value": 1.7
     },
     {

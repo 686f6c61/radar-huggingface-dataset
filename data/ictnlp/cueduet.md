@@ -2,55 +2,47 @@
 
 ## Resumen
 
-CueDuet es un modelo publicado en Hugging Face por la organizacion ICTNLP bajo licencia Apache 2.0. La informacion disponible en la model card es minima: unicamente se declara la licencia, sin descripcion del modelo, arquitectura, tamano ni datos de entrenamiento. El repositorio registra cero descargas y cero likes en el momento de la consulta, y la fecha de creacion y actualizacion es la misma (18 de diciembre de 2026), lo que sugiere una publicacion reciente o sin difusion.
+CueDuet es un adaptador de LoRA y un proyector semantico entrenado sobre el modelo multimodal openbmb/MiniCPM-o-4_5, desarrollado por ICTNLP (Instituto de Tecnologia de la Computacion y NLP) para el articulo "CueDuet: Distilling What to Say and How to Speak for Paralinguistic-Aware Spoken Dialogue", aceptado en ICLR 2027. Su objetivo es el dialogo hablado de extremo a extremo (audio a audio) con conciencia paralinguistica: el modelo escucha una pregunta hablada y adapta tanto la redaccion como el tono de su respuesta a las senales vocales del interlocutor.
 
-Por el nombre y la organizacion, no es posible confirmar la tarea para la que fue disenado ni si se trata de un modelo de lenguaje, un modelo multimodal o un componente especifico de un sistema mayor. Tampoco hay pipeline declarado en la ficha de Hugging Face. Cualquier evaluacion de su idoneidad para produccion queda condicionada a la ausencia de documentacion tecnica verificable.
+El modelo resuelve el problema de que los sistemas de dialogo hablado convencionales generan respuestas semanticamente correctas pero con prosodia neutra, ignorando cues vocales como el tono, el ritmo o la intensidad de la voz del usuario. CueDuet se entrena con destilacion on-policy sobre el dataset ICTNLP/CueDuet-Dataset y requiere unicamente el audio de entrada en inferencia, sin etiquetas adicionales ni texto intermedio.
 
-Esta ficha recoge exclusivamente los datos disponibles y marca explicitamente como "no disponible" todo aquello que no aparece en la informacion proporcionada, sin inferencias sobre capacidades o rendimiento.
+Es relevante ahora porque publica los pesos entrenables (LoRA de texto y voz, mas el proyector semantico) de forma abierta bajo licencia Apache 2.0 sobre un modelo base reciente, permitiendo reproducir y extender la investigacion en dialogo hablado con matices paralinguisticos sin reentrenar el modelo multimodal completo.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | no disponible |
-| Parametros totales | no disponible |
-| Parametros activos | no disponible |
-| Longitud de contexto | no disponible |
-| Tipos de cuantizacion | no disponible |
-| Idiomas soportados | no disponible |
+| Arquitectura | Adaptador LoRA (texto y voz) + proyector semantico entrenado sobre MiniCPM-o-4_5 (modelo multimodal de audio a audio) |
+| Parametros totales | No disponible (el repo ocupa 0,2 GB; los pesos entrenables estan en trainable.safetensors) |
+| Parametros activos | No aplica (no es MoE) |
+| Longitud de contexto | No disponible |
+| Tipos de cuantizacion | No disponible |
+| Idiomas soportados | No disponible |
 | Licencia | Apache 2.0 |
-| Formato de pesos | no disponible |
+| Formato de pesos | Safetensors (trainable.safetensors) |
 
 ## Arquitectura y entrenamiento
 
-No se ha publicado informacion sobre la arquitectura del modelo en la model card ni en los metadatos de Hugging Face. No consta si se trata de un transformer denso, un modelo MoE, una arquitectura hibrida o un SSM, ni el numero de parametros, capas o dimensiones de embedding.
+CueDuet no es un modelo independiente, sino un conjunto de pesos entrenables que se cargan sobre MiniCPM-o 4.5: contiene los LoRA de texto y de voz junto con el proyector semantico. La inferencia se realiza a traves del codigo proporcionado en el repositorio GitHub del proyecto (infer.py), que carga MiniCPM-o 4.5 y aplica estos adaptadores.
 
-Tampoco hay datos sobre el corpus de entrenamiento (numero de tokens, composicion, idiomas), sobre tecnicas de alineacion como RLHF, DPO o instruction tuning, ni sobre innovaciones tecnicas como decodificacion especulativa o atencion lineal. Toda esta informacion debe considerarse no disponible.
+El entrenamiento se basa en destilacion on-policy ("Distilling What to Say and How to Speak"), orientada a trasladar al modelo tanto el contenido ("que decir") como la forma vocal ("como decirlo") de respuestas paralinguisticamente coherentes. Se utiliza como dataset de entrenamiento ICTNLP/CueDuet-Dataset. No se dispone del numero de tokens, la composicion del dataset ni si se empleo RLHF o DPO. En inferencia solo se necesita el audio de entrada.
 
 ## Capacidades
 
-No se han documentado capacidades especificas en la informacion disponible. En concreto, no consta:
-
-- Generacion de texto, razonamiento, codigo o matematicas.
-- Soporte de tool calling o function calling.
-- Soporte de agentes o razonamiento multi-paso.
-- Capacidades multilingues.
-- Capacidades especiales como modo de razonamiento extendido, vision o audio.
-
-La unica capacidad verificable es la de ser un repositorio publico en Hugging Face con licencia Apache 2.0, lo que permite su descarga y uso bajo los terminos de dicha licencia.
+- Dialogo hablado de extremo a extremo (audio a audio): genera respuesta de voz directamente a partir del audio del usuario.
+- Adaptacion paralinguistica: ajusta el tono, la prosodia y la redaccion de la respuesta a las senales vocales del hablante.
+- Destilacion on-policy de "que decir" y "como decirlo" entrenada sobre MiniCPM-o-4_5.
+- Uso en investigacion de dialogo hablado con conciencia paralinguistica.
+- No se documentan capacidades de tool calling, agentes, vision ni otros idiomas.
 
 ## Casos de uso
 
-Dado que no hay informacion sobre arquitectura, tamano, contexto ni capacidades, no es posible recomendar casos de uso concretos con fundamento tecnico. Los siguientes escenarios son genericos y requeririan validacion previa contra la documentacion real del modelo:
-
-- Evaluacion exploratoria en un entorno de investigacion: descargar el repositorio y ejecutar pruebas basicas de inferencia para determinar la tarea real del modelo.
-- Integracion en un pipeline experimental: solo tras confirmar el formato de pesos y los requisitos de runtime.
-- Estudio comparativo academico: usar el modelo como linea base en experimentos de ICTNLP si se dispone del paper asociado.
-- Pruebas de licencia y cumplimiento: verificar que el uso previsto es compatible con Apache 2.0 antes de cualquier despliegue.
-- Analisis de reproducibilidad: inspeccionar los archivos del repositorio para determinar si existen pesos, tokenizer y configuracion completos.
-- Uso como referencia en auditorias de modelos: documentar la ausencia de model card detallada como caso de estudio de transparencia.
-
-No se recomienda ningun caso de uso en produccion sin documentacion adicional.
+- Investigacion en dialogo hablado: CueDuet permite reproducir y extender los experimentos del articulo ICLR 2027 sobre conciencia paralinguistica con pesos abiertos sobre MiniCPM-o 4.5.
+- Sistemas de asistencia por voz empatica: el modelo adapta el tono de respuesta a las senales vocales del usuario, lo que permite construir respuestas mas naturales en interacciones conversacionales.
+- Evaluacion de destilacion on-policy: los adaptadores LoRA y el proyector semantico pueden estudiarse como bloque de destilacion sobre un modelo base multimodal para comparar estrategias.
+- Generacion de datos sinteticos de dialogo paralinguistico: al ser un modelo audio a audio abierto, puede usarse para generar respuestas habladas con variacion de prosodia.
+- Prototipos de interfaces conversacionales: integracion via el codigo de inferencia del repositorio GitHub para experimentar con respuestas de voz de extremo a extremo.
+- Estudio de transferencia sobre MiniCPM-o 4.5: analizar como un adaptador de tamano pequeno (repo de 0,2 GB) modifica el comportamiento paralinguistico del modelo base.
 
 ## Benchmarks y rendimiento
 
@@ -58,37 +50,33 @@ No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-No es posible estimar requisitos de hardware sin conocer el numero de parametros, la arquitectura y el formato de pesos. En concreto:
-
-- VRAM estimada para inferencia: no disponible.
-- GPU recomendadas: no disponible.
-- Compatibilidad con GPU de consumo: no disponible.
-- Opciones de despliegue (vLLM, llama.cpp, Ollama, TGI): no disponible.
-- Latencia y throughput estimados: no disponible.
+- Los pesos entrenables ocupan 0,2 GB en el repositorio (trainable.safetensors mas ficheros auxiliares).
+- Requiere cargar el modelo base openbmb/MiniCPM-o-4_5 junto con CueDuet, por lo que la VRAM necesaria es la del modelo base (no disponible en la informacion proporcionada).
+- GPU recomendadas: no disponibles en la informacion proporcionada.
+- Opciones de despliegue: inferencia mediante el codigo del repositorio github.com/ictnlp/CueDuet (infer.py); no se documentan vLLM, llama.cpp, Ollama ni TGI.
+- Latencia y throughput: no disponibles.
 
 ## Comparativa con modelos similares
 
-No es posible establecer una comparativa fiable sin conocer la categoria, el tamano y la tarea del modelo. La siguiente tabla recoge unicamente los datos verificables frente a la ausencia de informacion de alternativas:
-
-| Modelo | Parametros | Contexto | Licencia | Documentacion |
-|---|---|---|---|---|
-| ICTNLP/CueDuet | no disponible | no disponible | Apache 2.0 | Minima (solo licencia) |
-| Alternativa 1 | no disponible | no disponible | no disponible | no disponible |
-| Alternativa 2 | no disponible | no disponible | no disponible | no disponible |
-
-No se identifican modelos comparables en la informacion proporcionada.
+| Modelo | Tipo | Base | Licencia | Contexto | Benchmarks |
+|---|---|---|---|---|---|
+| CueDuet (ICTLNP) | Adaptador LoRA + proyector semantico | openbmb/MiniCPM-o-4_5 | Apache 2.0 | No disponible | No publicados |
+| MiniCPM-o 4.5 (openbmb) | Modelo multimodal audio a audio | Propio | No disponible en la fuente | No disponible en la fuente | No disponible en la fuente |
+| Alternativas homogeneas | No disponibles en la informacion proporcionada | No disponible | No disponible | No disponible | No disponible |
 
 ## Limitaciones y advertencias
 
-- Ausencia total de model card tecnica: no hay descripcion de arquitectura, entrenamiento ni capacidades.
-- Cero descargas y cero likes: no hay evidencia de uso comunitario ni de validacion externa.
-- Sin pipeline declarado en Hugging Face: se desconoce la tarea soportada.
-- Sin idiomas declarados: no se puede garantizar soporte multilingue.
-- Riesgo de alucinacion y sesgos: no evaluables sin documentacion ni benchmarks.
-- Licencia Apache 2.0: permite uso comercial y modificacion, pero no exime de la obligacion de conservar avisos de copyright y atribucion.
-- Fechas de creacion y actualizacion identicas (18 de diciembre de 2026): el repositorio no muestra mantenimiento posterior.
-- No apto para produccion sin una evaluacion independiente previa.
+- Las senales vocales pueden ser ambiguas; el modelo esta destinado a investigacion en dialogo hablado y no puede determinar de forma fiable la edad ni el estado emocional del hablante.
+- No se documentan tipos de cuantizacion, longitud de contexto ni idiomas soportados.
+- Licencia Apache 2.0: permite uso comercial, pero no se detallan condiciones adicionales.
+- Los pesos entrenables dependen de cargar MiniCPM-o 4.5 y del codigo de inferencia del repositorio; cualquier cambio en el modelo base puede afectar su funcionamiento.
+- No hay datos publicados de benchmarks, por lo que el rendimiento cuantitativo no esta verificado.
+- Riesgo de alucinacion: no documentado en la informacion proporcionada; al ser un modelo de dialogo generativo, aplican las precauciones habituales en produccion.
 
 ## Enlaces
 
 - Hugging Face: https://huggingface.co/ICTNLP/CueDuet
+- Repositorio de codigo e inferencia: https://github.com/ictnlp/CueDuet
+- Dataset de entrenamiento: https://huggingface.co/datasets/ICTNLP/CueDuet-Dataset
+- Modelo base: https://huggingface.co/openbmb/MiniCPM-o-4_5
+- Pesos entrenables: https://huggingface.co/ICTNLP/CueDuet/blob/main/trainable.safetensors

@@ -2,87 +2,88 @@
 
 ## Resumen
 
-SYNTHSCAN-UK-v1.5 es un modelo de clasificación de texto especializado en la detección de texto generado por inteligencia artificial, desarrollado por el usuario artificiallouis y publicado en Hugging Face bajo el identificador `artificiallouis/SYNTHSCAN-UK-v1.5`. Se trata de un fine-tuning de `FacebookAI/xlm-roberta-large`, un transformer encoder de tipo RoBERTa multilingüe con 560 millones de parámetros, adaptado a una tarea binaria o multiclase de clasificación (texto humano frente a texto sintético) en el dominio del inglés británico, según indican los tags del repositorio.
+SYNTHSCAN-UK-v1.5 es un modelo de clasificación de texto en inglés desarrollado por artificiallouis, orientado a la detección de texto generado por IA en el ámbito de Reino Unido. Es un fine-tune de FacebookAI/xlm-roberta-large, con intfloat/multilingual-e5-large también listado como base, y se distribuye en formato safetensors bajo licencia de investigación (synthscan-research).
 
-El modelo se enmarca en la línea de trabajo SYNTHSCAN, orientada a la investigación en detección de contenido generado por IA. Su relevancia actual radica en la creciente necesidad de herramientas fiables para identificar texto producido por modelos de lenguaje en contextos académicos, editoriales y de moderación de contenido, un problema que gana complejidad a medida que los generadores mejoran su naturalidad.
+El modelo se publica con el tag "deprecated" y con acceso restringido (gated), por lo que requiere aceptar las condiciones en Hugging Face antes de descargarlo. En el momento de la consulta registra 0 descargas y 0 likes, y el repositorio ocupa aproximadamente 0,2 GB, coherente con un modelo de tipo large (~560M de parámetros en el base).
 
-El repositorio ocupa aproximadamente 0,2 GB, emplea pesos en formato safetensors con PyTorch y está sujeto a acceso restringido (gated), lo que exige aceptar las condiciones de uso en Hugging Face antes de la descarga. La licencia es una licencia personalizada denominada `synthscan-research`, orientada a uso de investigación.
+Su relevancia es limitada dado su estado de deprecación y su nicho muy específico: investigadores interesados en detection de texto sintético en inglés británico. No resuelve generación, razonamiento ni tareas generativas; es exclusivamente un clasificador binario o de puntuación de autenticidad de texto.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer encoder (RoBERTa, fine-tuning de FacebookAI/xlm-roberta-large) |
-| Parametros totales | No disponible en la informacion proporcionada (el modelo base xlm-roberta-large tiene aproximadamente 560 M) |
-| Parametros activos | No aplica (modelo denso, no MoE) |
-| Longitud de contexto | No disponible |
-| Tipos de cuantizacion | No disponible |
-| Idiomas soportados | Ingles (en) |
-| Licencia | synthscan-research (licencia personalizada, acceso restringido) |
+| Arquitectura | Transformer encoder (fine-tune de XLM-RoBERTa large) |
+| Parametros totales | no disponible (base XLM-RoBERTa large: ~560M) |
+| Parametros activos | no aplica (no es MoE) |
+| Longitud de contexto | no disponible |
+| Tipos de cuantizacion | no disponible (pesos safetensors en precisión original; cuantización estándar aplicable vía herramientas externas) |
+| Idiomas soportados | en (inglés) |
+| Licencia | synthscan-research (acceso restringido, gated) |
 | Formato de pesos | safetensors (PyTorch) |
 
 ## Arquitectura y entrenamiento
 
-El modelo se construye sobre `FacebookAI/xlm-roberta-large`, un transformer encoder de arquitectura RoBERTa con normalización por capas y atención bidireccional, diseñado originalmente para comprensión de lenguaje natural. Al tratarse de un modelo de clasificación de texto, la cabeza de salida es una capa de clasificación sobre la representación del token especial de secuencia, típica en tareas de detección de texto generado.
+El modelo parte de FacebookAI/xlm-roberta-large, un encoder transformer multilingüe de tipo RoBERTa, adaptado como clasificador de texto (pipeline text-classification). La ficha también lista intfloat/multilingual-e5-large como modelo base, lo que sugiere que la construcción final pudo combinar o derivar de ambos, aunque no se detalla la metodología exacta de destilado o fusión.
 
-Los tags del repositorio mencionan también `intfloat/multilingual-e5-large` como modelo base adicional, lo que sugiere que el entrenamiento pudo involucrar destilación, inicialización o comparación con representaciones de ese modelo de embeddings multilingüe. No se dispone de información sobre el número de tokens de entrenamiento, la composición del dataset, el uso de RLHF/DPO (poco habitual en tareas de clasificación) ni innovaciones técnicas específicas más allá del propio fine-tuning supervisado. El sufijo "UK" y la etiqueta de idioma inglés apuntan a un conjunto de datos centrado en texto en inglés británico, aunque no se detalla su procedencia.
+No hay información pública sobre el corpus de entrenamiento, el número de tokens empleados, la composición del dataset, si se usó RLHF/DPO (no esperable en un clasificador) ni sobre innovaciones técnicas específicas como decodificación especulativa o atención lineal. El etiquetado "synthscan" indica un propósito de detección de texto sintético (ai-text-detection), orientado probablemente a variantes de inglés del Reino Unido.
 
 ## Capacidades
 
-- Clasificación de texto para distinguir contenido humano de contenido generado por IA (detección de texto sintético).
-- Clasificación binaria o multiclase según la cabeza de salida configurada (no se especifica el número de clases).
-- Procesamiento de texto en inglés, con posible especialización en variante británica.
-- Integración en pipelines de Hugging Face mediante la tarea `text-classification`.
-- No se documentan capacidades de generación de texto, razonamiento, código, matemáticas, visión, tool calling ni agentes, al ser un modelo discriminativo.
-- No se documenta soporte multilingüe más allá del inglés, pese a que el backbone xlm-roberta-large es multilingüe.
+- Clasificación de texto en inglés para tareas de detección de texto generado por IA.
+- Salida de puntuación de autenticidad o etiqueta binaria (humano/IA) según el head de clasificación entrenado.
+- Uso en pipelines de análisis de contenido a escala (REST API de Hugging Face o librería transformers).
+- No dispone de generación de texto, razonamiento, código ni matemáticas.
+- No soporta tool calling, agentes ni multi-step reasoning.
+- Capacidades multilingües: no disponibles más allá del inglés.
+- No hay modo de razonamiento explícito (thinking mode), visión ni audio.
 
 ## Casos de uso
 
-- Detección de ensayos generados por IA en entornos académicos: el modelo puede puntuar submissions de estudiantes para señalar posible texto sintético antes de una revisión humana, aprovechando su especialización en inglés británico.
-- Moderación de contenido en plataformas editoriales: clasificación automática de artículos o comentarios para marcar contenido sospechoso de generación automática y priorizar la revisión manual.
-- Verificación en periodismo y fact-checking: análisis de comunicados, notas de prensa o textos virales para estimar su probabilidad de origen sintético antes de su publicación o difusión.
-- Filtrado de datasets de entrenamiento: limpieza de corpus para eliminar muestras generadas por IA y reducir el riesgo de contaminación y colapso de modelo en futuros entrenamientos.
-- Investigación en detección de IA: evaluación comparativa de detectores, estudio de sesgos y robustez frente a ataques de evasión (parafraseo, traducción, edición adversarial).
-- Auditoría de contenido en marketing y SEO: identificación de textos producidos automáticamente en campañas o webs para cumplir políticas editoriales o regulatorias.
-- Análisis forense de documentos: apoyo a peritajes que requieran una señal cuantitativa sobre la autoría humana o sintética de un texto en inglés.
+- Moderación de contenido en plataformas: filtrar publicaciones sospechosas de ser generadas por IA en inglés británico usando el clasificador como primera capa de triaje antes de revisión humana.
+- Investigación académica en detección de texto sintético: evaluar y comparar metodologías de detección en corpus controlados, dado el enfoque de investigación de la licencia.
+- Verificación de autenticidad de reseñas o comentarios: marcar automáticamente reseñas en inglés que probabilísticamente provengan de modelos generativos.
+- Análisis de integridad en medios: ayudar a periodistas o editores a estimar la probabilidad de que un texto en inglés sea artificial antes de su publicación.
+- Auditoría de datasets: detectar muestras sintéticas contaminantes dentro de corpus en inglés antes de usarlos para entrenamiento.
+- Sistemas de verificación de identidad textual en foros: alertar sobre posibles cuentas automatizadas basándose en patrones de lenguaje identificados por el clasificador.
+- Pipelines de clasificación por lotes: procesar grandes volúmenes de texto en inglés mediante transformers + PyTorch en entornos de investigación.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible.
+No se han publicado resultados de benchmarks en la información disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia en precisión completa (fp32): aproximadamente 2,2 GB para un modelo de ~560 M de parámetros; en fp16/bf16, alrededor de 1,1 GB.
-- VRAM estimada con cuantización int8: aproximadamente 0,6 GB; con int4, en torno a 0,3-0,4 GB (estimaciones teóricas, no verificadas para este checkpoint).
-- GPU recomendadas: cualquier GPU con al menos 4 GB de VRAM es suficiente; RTX 3060, RTX 4060, RTX 4090, A100 o H100 funcionan sin problema, aunque para un encoder de este tamaño las GPUs de gama media son más que suficientes.
-- Cabe en GPU de consumo: sí, en prácticamente cualquier GPU moderna con 4 GB o más, e incluso en CPU para inferencia por lotes pequeños.
-- Opciones de despliegue: Hugging Face Transformers (`pipeline("text-classification")`), vLLM no aplica (no es un modelo generativo), TGI no aplica, ONNX Runtime, TorchScript y servicios de inferencia de Hugging Face.
-- Latencia y throughput estimados: no disponibles; para un encoder de ~560 M, se esperan decenas de milisegundos por muestra en GPU y throughput de cientos a miles de muestras por segundo en batch, pero son estimaciones generales no medidas para este checkpoint.
+- VRAM estimada para inferencia: aproximadamente 2,2 GB en fp16 para el modelo base XLM-RoBERTa large (~560M parámetros), con overhead adicional por lotes y tokenizador.
+- GPU recomendadas: cualquier GPU con ≥4 GB VRAM para inferencia en precisión mixta; A100/H100 no son necesarias, pero aceleran el procesamiento por lotes a escala.
+- Cabe en GPU consumer: sí, en GTX 1660 6 GB, RTX 3050 8 GB, RTX 3060 12 GB, RTX 4070 o RTX 4090 con amplio margen.
+- Opciones de despliegue: Transformers + PyTorch, Hugging Face Inference Endpoints, integración con vLLM no aplica (no es un modelo generativo), ONNX Runtime y cuantización a int8 mediante bitsandbytes o quantization tools.
+- Latencia y throughput estimados: no disponible en la información proporcionada; para clasificadores encoder de este tamaño se espera del orden de milisegundos por muestra en GPU moderna, pero no hay medición oficial.
 
 ## Comparativa con modelos similares
 
 | Modelo | Parametros | Contexto | Tarea | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| SYNTHSCAN-UK-v1.5 | ~560 M (base xlm-roberta-large) | No disponible | Detección de texto IA (en) | synthscan-research (gated) | Hugging Face, acceso restringido |
-| OpenAI RoBERTa-base detector (roberta-base-openai-detector) | ~125 M | 512 tokens | Detección de texto GPT-2 | MIT | Hugging Face, abierto |
-| Hello-SimpleAI/chatgpt-detector-roberta | ~125 M | 512 tokens | Detección de texto ChatGPT | Uso abierto (revisar) | Hugging Face, abierto |
-| Desklib/ai-text-detector-v1.01 | ~125 M | 512 tokens | Detección de texto IA | Uso abierto (revisar) | Hugging Face, abierto |
+| artificiallouis/SYNTHSCAN-UK-v1.5 | ~560M (base) | no disponible | Detección IA texto EN | synthscan-research (gated) | Hugging Face, acceso restringido |
+| FacebookAI/roberta-large | ~355M | 512 tokens | Clasificación/generación base | MIT | Abierta |
+| FacebookAI/xlm-roberta-large | ~560M | 512 tokens | Multilingüe base | MIT | Abierta |
+| ChatGPT-detector-roberta (RoFT, OpenAI) | ~125M-355M | 512 tokens | Detección IA texto EN | MIT (modelos comunitarios) | Abierta |
 
-La comparativa se basa en detectores públicos de texto generado por IA de tamaño similar o inferior; los datos de parámetros y contexto de los modelos alternativos corresponden a sus backbones RoBERTa-base. No se dispone de métricas comparativas de rendimiento para SYNTHSCAN-UK-v1.5.
+No se dispone de datos comparativos de rendimiento (benchmarks) para SYNTHSCAN-UK-v1.5 frente a alternativas públicas de detección de texto IA como RoFT, GPTZero o clasificadores basados en RoBERTa.
 
 ## Limitaciones y advertencias
 
-- Acceso restringido: el repositorio está gated y requiere aceptar condiciones en Hugging Face; no es posible su descarga inmediata ni su uso sin aprobación.
-- Licencia personalizada `synthscan-research`: probablemente restringe el uso comercial; es imprescindible revisar los términos antes de cualquier despliegue en producción.
-- Sesgos conocidos: al estar especializado en inglés británico, su rendimiento puede degradarse en otras variantes del inglés o en textos con mezcla de idiomas.
-- Riesgo de alucinación y falsos positivos: como todo detector de texto IA, puede clasificar erróneamente textos humanos como sintéticos, especialmente en dominios no representados en el entrenamiento; no debe usarse como única evidencia en contextos disciplinarios.
-- Limitaciones de contexto: no se especifica la longitud máxima de secuencia; el backbone xlm-roberta-large admite hasta 512 tokens, por lo que textos más largos requerirán truncado o segmentación.
-- Caveat para producción: la ausencia de benchmarks publicados y el escaso historial del repositorio (0 descargas, 0 likes en el momento de la consulta) hacen recomendable una validación exhaustiva en el dominio objetivo antes de adoptarlo.
-- No se documenta el conjunto de datos de entrenamiento ni su fecha, lo que dificulta evaluar la robustez frente a generadores más recientes.
+- Estado "deprecated": el autor lo marca como obsoleto, por lo que no se recomienda su uso en producción nueva.
+- Acceso restringido (gated): requiere aceptar condiciones en Hugging Face; puede no ser desplegable en pipelines automatizados sin gestión manual de la aprobación.
+- Licencia synthscan-research: restringida a investigación; no apta para uso comercial sin autorización expresa del autor.
+- Idioma exclusivamente inglés: no evalúa otros idiomas, y el sesgo hacia inglés británico puede reducir su precisión en otras variantes.
+- Riesgo de alucinación: al ser un clasificador no genera texto, pero puede producir falsos positivos y falsos negativos, especialmente en textos híbridos o editados.
+- Sesgos conocidos: no documentados en la información proporcionada; al derivarse de XLM-RoBERTa-large hereda sesgos de su corpus de entrenamiento.
+- Sin benchmarks publicados: no hay evidencia cuantitativa de precisión, recall ni AUC.
+- Repositorio con 0 descargas y 0 likes: sin validación comunitaria ni soporte activo.
+- No sirve como detector universal: no computa ni genera, no realiza razonamiento y su contexto máximo no está documentado.
 
 ## Enlaces
 
 - Hugging Face: https://huggingface.co/artificiallouis/SYNTHSCAN-UK-v1.5
 - Modelo base: https://huggingface.co/FacebookAI/xlm-roberta-large
-- Modelo base adicional mencionado: https://huggingface.co/intfloat/multilingual-e5-large
-- No se han encontrado papers, blogs, repositorios ni demos adicionales en la información proporcionada.
+- Modelo base secundario: https://huggingface.co/intfloat/multilingual-e5-large

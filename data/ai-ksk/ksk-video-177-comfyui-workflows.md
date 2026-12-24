@@ -2,86 +2,113 @@
 
 ## Resumen
 
-AI-KSK/ksk-video-177-comfyui-workflows es un repositorio de Hugging Face que no contiene pesos de modelo, sino la documentación en inglés de un tutorial sobre flujos de trabajo de ComfyUI para el modelo Anima 2B, un generador de imágenes de anime de 2.000 millones de parámetros desarrollado con Comfy Org. El repositorio, publicado por el usuario AI-KSK, incluye un README con la tabla de parámetros extraída del grafo JSON de ComfyUI, pero no distribuye ni el JSON del workflow ni los archivos de pesos.
+AI-KSK/ksk-video-177-comfyui-workflows no es un modelo de pesos, sino un repositorio de flujos de trabajo (workflows) de ComfyUI publicados como episodio 177 de la serie tutorial de AI-KSK. Contiene tres grafos JSON que encadenan modelos de terceros para texto-a-imagen, imagen-a-imagen y ampliacion (upscale) por bloques con modelos del ecosistema Anima, Qwen-Image y FLUX. El repositorio no redistribuye pesos: solo aporta el cableado, los ajustes y la documentacion de ejecucion.
 
-El modelo subyacente, Anima 2B, está entrenado sobre millones de imágenes de anime y 800.000 obras de arte no anime, sin datos sintéticos (ninguna imagen generada por IA). El tutorial cubre tres flujos: texto a imagen, conversión imagen a imagen con control de denoise y upscale por mosaicos (tiled upscale) para superar la resolución nativa limitada del modelo. Es una versión preview, no acelerada, y el autor estima que puede ejecutarse con 6 GB de VRAM, posiblemente 4 GB.
+El objetivo practico es servir de plantilla reproducible para generar ilustracion anime, convertir imagenes existentes al estilo anime y ampliarlas por mosaicos. Los grafos se guardan tal como se ejecutaron, con 49 nodos en total (CLIPTextEncode x6, SaveImage x3, UNETLoader x3, CLIPLoader x3, VAELoader x3, KSampler x3), y se acompanan de 8 imagenes de portada que son fotogramas reales de la ejecucion.
 
-La relevancia de este repositorio es limitada como artefacto técnico: es material didáctico y de promoción, con enlaces de afiliado y códigos de invitación en el README. No es un modelo desplegable por sí mismo, y quien quiera usarlo debe obtener los pesos (anima-preview.safetensors), el codificador de texto Qwen3 y el VAE por canales externos.
+Es relevante ahora porque el modelo Anima citado (2.000 millones de parametros, desarrollado junto con Comfy Org) se entrena sin datos sinteticos, un planteamiento que interesa a quienes evaluan la calidad y los sesgos de los generadores de imagen anime.
 
-## Especificaciones técnicas
+## Especificaciones tecnicas
 
-| Parámetro | Valor |
+| Parametro | Valor |
 |---|---|
-| Arquitectura | no disponible (modelo de difusión para texto a imagen; el repositorio no detalla la arquitectura interna) |
-| Parámetros totales | 2.000 millones (Anima 2B, según el README) |
-| Parámetros activos | no aplica (no es MoE) |
-| Longitud de contexto | no disponible (no es un modelo de lenguaje; usa Qwen3-0.6B como codificador de texto) |
-| Tipos de cuantización | no disponible (se mencionan archivos safetensors sin especificar precisión) |
-| Idiomas soportados | inglés (prompts en inglés; el codificador Qwen3 es multilingüe pero el tutorial recomienda inglés) |
-| Licencia | other (licencia no estándar; el README no detalla términos) |
-| Formato de pesos | safetensors (anima-preview.safetensors, qwen_3_06b_base.safetensors, qwen_image_vae.safetensors); el repositorio en sí no incluye pesos |
+| Arquitectura | No aplica al repositorio (flujo de trabajo ComfyUI); los grafos invocan UNet difusion de terceros: Anima 2B, Qwen-Image, FLUX |
+| Parametros totales | 2.000 millones en el modelo Anima referenciado; el flujo no incluye pesos |
+| Parametros activos | No disponible (no es MoE) |
+| Longitud de contexto | No disponible |
+| Tipos de cuantizacion | No disponible (los grafos cargan safetensors sin cuantizar y `.pth` para el upscaler) |
+| Idiomas soportados | Ingles (`en`) en los prompts documentados |
+| Licencia | Contenidos del repositorio: Apache-2.0; los pesos de terceros tienen sus propios terminos |
+| Formato de pesos | Grafos en JSON; pesos referenciados: `.safetensors` y `.pth` |
+
+Modelos referenciados por nombre de fichero en los grafos:
+
+| Modelo | Uso |
+|---|---|
+| `anima-preview.safetensors` | Modelo base anime 2B (UNet) |
+| `qwen_image_vae.safetensors` | VAE de Qwen-Image |
+| `qwen_3_06b_base.safetensors` | Codificador de texto base de Qwen3 |
+| `Gundam_RX78_Flux.safetensors` | LoRA sobre FLUX (cargado por el nodo LoRA) |
+| `4x_NMKD-Siax_200k.pth` | Upscaler 4x para la etapa de ampliacion |
+
+Estructura de los grafos:
+
+| Fichero | Nodos |
+|---|---|
+| `Anima分块放大.json` | 26 |
+| `Anima图生图.json` | 13 |
+| `Anima文生图.json` | 10 |
 
 ## Arquitectura y entrenamiento
 
-El repositorio no documenta la arquitectura interna de Anima 2B más allá de describirlo como un modelo de difusión para generación de imágenes de anime construido con Comfy Org. El pipeline emplea tres componentes separados: el UNET principal (anima-preview.safetensors), el codificador de texto Qwen3-0.6B en modo stable_diffusion y el VAE qwen_image_vae.safetensors. El sampler es er_sde con scheduler simple, cfg 4 y entre 30 y 31 pasos según el flujo.
+Los grafos se construyen sobre dos familias de modelos de difusion: Qwen-Image (incluyendo Qwen-Image-Edit) y FLUX. El nodo LoRA (`Gundam_RX78_Flux.safetensors`) permite intercambiar adaptadores sin rehacer el grafo. El modelo Anima citado tiene 2.000 millones de parametros, fue desarrollado con Comfy Org y, segun la model card, se entreno con millones de imagenes anime y 800.000 obras de arte no anime sin datos sinteticos (ninguna imagen generada por IA en el conjunto de entrenamiento).
 
-En cuanto a datos de entrenamiento, el README afirma que se usaron millones de imágenes de anime y 800.000 obras de arte no anime, sin datos sintéticos. No se especifican el número exacto de tokens o imágenes, la composición detallada del dataset, ni si hubo técnicas de alineación como RLHF o DPO (no aplicables habitualmente a modelos de difusión, pero no se confirma). Tampoco se detalla ninguna innovación técnica de arquitectura; la única particularidad operativa destacada es el uso de upscale por mosaicos con solapamiento aproximado de 0,35 y ruido bajo para superar la resolución nativa.
+AI-KSK declara explicitamente que no entreno ninguno de estos modelos, no redistribuye sus pesos y no reclama autoria sobre ellos; su aportacion es el cableado de nodos, los ajustes de muestreo y el registro de los fallos encontrados. No se documentan pasos de RLHF, DPO ni un numero concreto de tokens de imagen en la informacion disponible.
 
 ## Capacidades
 
-- Generación de imágenes de anime a partir de texto (text-to-image) con resolución latente de 1024x1024 y batch 1.
-- Conversión de imagen a imagen (image-to-image) de fotos o renders 3D a estilo anime, con control de denoise cercano a 0,7.
-- Upscale por mosaicos (tiled upscale) para producir imágenes de resolución superior a la nativa del modelo.
-- Etiquetado automático de imágenes mediante Qwen3-VL para generar descripciones que alimentan el flujo imagen a imagen.
-- Soporte de LoRA de personajes y franquicias (el ejemplo del grafo usa un LoRA de Gundam RX-78).
-- Prompts en inglés; no se documenta soporte multilingüe de prompts.
-- No se documentan capacidades de tool calling, agentes, razonamiento multi-paso, visión de entrada general ni audio.
+- Generacion texto-a-imagen (UTF: grafo `Anima文生图.json`).
+- Conversion imagen-a-imagen hacia estilo anime (grafo `Anima图生图.json`).
+- Ampliacion por bloques ("tiled upscale") con etapa dedicada de restauracion y el upscaler 4x NMKD-Siax.
+- Carga de adaptadores LoRA en un nodo dedicado, intercambiable sin recablear el grafo.
+- Edicion de imagen mediante la variante Qwen-Image-Edit, si el usuario dispone de esos pesos.
+- Salida en PNG a traves de nodos `SaveImage` con nodos de vista previa intermedios.
+- Prompts en ingles segun los ejemplos documentados.
 
 ## Casos de uso
 
-- Generación de ilustraciones de personajes anime para prototipado rápido: el flujo texto a imagen con 30 pasos y cfg 4 produce un primer borrador en 1024x1024 que luego se amplía con el flujo de mosaicos.
-- Conversión de fotografías o renders 3D a estética anime: el flujo imagen a imagen con denoise 0,7 conserva la composición original mientras aplica el estilo, útil para adaptar arte conceptual a un pitch de animación.
-- Producción de fondos y assets para proyectos de animación independiente: el upscale por mosaicos permite alcanzar resoluciones de producción partiendo de la resolución nativa limitada del modelo.
-- Etiquetado y descripción automática de un catálogo de imágenes: el pase de caption con Qwen3-VL genera descripciones que pueden reutilizarse como prompts o metadatos en un pipeline de gestión de assets.
-- Estilización por lotes en un estudio pequeño: al estimarse 6 GB de VRAM (posiblemente 4 GB), el modelo cabe en GPU de consumo y permite iterar localmente sin infraestructura dedicada.
-- Integración en flujos de ComfyUI para artistas técnicos: los grafos de 10, 13 y 26 nodos sirven como plantilla para encadenar generación, conversión y ampliación con LoRA de personaje.
+- Ilustracion anime reproducible: apertura del grafo texto-a-imagen, fijacion de la semilla documentada y ejecucion de una sola pasada; sirve como referencia para comprobar calidad del modelo Anima 2B en personajes y escenas.
+- Conversion de bocetos o fotos al estilo anime: el grafo imagen-a-imagen toma una imagen de entrada y aplica el estilo del modelo base; util para prototipos de arte conceptual.
+- Ampliacion de ilustraciones para impresion: la cadena de mosaicos mas el upscaler 4x permite escalar 4x por pasada conservando detalle, con restauracion en una etapa aislada.
+- Estudio comparativo de modelos generativos: al permitir cambiar el loader entre Anima, Qwen-Image y FLUX manteniendo el resto del grafo, resulta adecuado para comparar calidad y coherencia entre familias.
+- Ensenanza de ComfyUI: los grafos tienen entre 10 y 26 nodos, un tamano manejable para tutoriales sobre carga de UNet/CLIP/VAE, muestreo y encadenado de etapas.
+- Automatizacion en produccion de contenidos: los JSON se pueden cargar por API de ComfyUI y encolar desde un script, con reejecucion selectiva solo de la etapa que falle.
+- Experimentacion con LoRA concretos: el nodo LoRA permite probar adaptadores sobre FLUX (por ejemplo, el LoRA Gundam RX-78 incluido) sin reescribir el grafo.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la información disponible.
+No se han publicado resultados de benchmarks en la informacion disponible. La model card indica que no se publican mediciones de tiempo real (wall-clock) porque la duracion depende de la GPU, la resolucion, el numero de pasos y los ajustes de offload.
 
 ## Requisitos de hardware
 
-- VRAM estimada: 6 GB según el autor, posiblemente 4 GB; es una inferencia a partir del tamaño de los archivos del modelo y del codificador, no una medición real.
-- GPU recomendadas: no se especifican modelos concretos; por el rango de VRAM, cabría en GPU de consumo tipo RTX 3060, RTX 4060 o superiores.
-- Cabe en GPU de consumo: sí, según la estimación del autor (no verificada).
-- Opciones de despliegue: ComfyUI es el entorno documentado; los flujos se distribuyen a través de la página de RunningHub y de la release del episodio, no como JSON en el repositorio.
-- Latencia y throughput: no disponibles; el README advierte que es una versión preview no acelerada que requiere el presupuesto completo de pasos (30-31) para obtener buena calidad.
+- VRAM estimada: no disponible en la documentacion; depende del modelo cargado (Anima 2B, Qwen-Image o FLUX) y de la resolucion.
+- GPU recomendadas: no disponibles de forma explicita; el flujo asume una GPU con capacidad suficiente para modelos de difusion de 2B o superiores.
+- Encaje en GPU de consumo: no confirmado en la informacion proporcionada.
+- Despliegue: ComfyUI (compilacion reciente) como unica via documentada, con ejecucion remota opcional mediante las copias en RunningHub.
+- Dependencias de nodos: ComfyUI-TTP tile tools, ComfyUI-Easy-Use y rgthree-comfy.
+- Latencia y throughput: no disponibles; la model card advierte que cualquier cifra sin GPU, resolucion, pasos y offload no tiene sentido.
 
 ## Comparativa con modelos similares
 
-No disponible. La información proporcionada no incluye datos de rendimiento ni especificaciones comparables de otros modelos de generación de anime, por lo que no es posible establecer una comparación rigurosa.
+| Criterio | AI-KSK episode 177 (workflows) | Anima 2B (modelo base) | Qwen-Image / FLUX (modelos base) |
+|---|---|---|---|
+| Tipo | Grafos ComfyUI | Modelo difusion texto-a-imagen | Modelos difusion texto-a-imagen/edicion |
+| Parametros | No aplica | 2.000 millones | No disponible |
+| Contexto | No aplica | No disponible | No disponible |
+| Datos de entrenamiento | No aplica | Millones de imagenes anime y 800.000 obras no anime, sin datos sinteticos | No disponible |
+| Licencia | Apache-2.0 para grafos; pesos de terceros aparte | No disponible en la informacion | No disponible en la informacion |
+| Disponibilidad | Repositorio HF, espejo en ModelScope y copias en RunningHub | Referenciado por nombre de fichero | Referenciado por nombre de fichero |
 
 ## Limitaciones y advertencias
 
-- El repositorio no contiene pesos, JSON de workflow ni portadas: solo el README y la tabla de parámetros. Los archivos del grafo están en la release del episodio y en RunningHub.
-- Es una versión preview, no acelerada: necesita el presupuesto completo de pasos para obtener resultados correctos.
-- La resolución nativa es pequeña; el upscale es obligatorio para tamaños de producción.
-- Los LoRA de personajes y franquicias tienen sus propias licencias; el ejemplo del grafo usa un LoRA de Gundam de terceros.
-- La licencia es "other" y no se detallan sus términos, lo que impide confirmar si se permite uso comercial.
-- El README contiene enlaces de afiliado (88API) y códigos de invitación en los enlaces de RunningHub; parte del contenido tiene carácter promocional.
-- La estimación de 4-6 GB de VRAM es una inferencia del autor, no una medición; el consumo real puede ser mayor.
-- Riesgo de sesgos y alucinación visual: no se documentan evaluaciones de sesgo ni de fidelidad de generación.
-- Soporte de idioma limitado a prompts en inglés.
+- Los grafos resuelven los pesos por nombre de fichero exacto; si se renombran o se colocan en otro subdirectorio, los loaders fallan (de forma silenciosa o ruidosa segun el nodo). Es la causa mas comun de fallo documentada.
+- Los resultados dependen del hardware y de la version de ComfyUI: un grafo que funciona en una compilacion puede fallar en otra sin cambiar el JSON.
+- El repositorio no contiene pesos: sin descargar por separado Anima, Qwen-Image/FLUX, el VAE, el codificador de texto y el upscaler, los grafos no ejecutan nada.
+- No hay benchmarks publicados; no se puede respaldar con numeros la calidad frente a otras alternativas.
+- El modelo Anima es de estilismo anime, con el sesgo de dominio que eso implica para imagenes fuera de ese estilo.
+- Los prompts documentados estan en ingles; no se garantiza el comportamiento en otros idiomas.
+- La licencia `other` de los pesos de terceros no se detalla en la informacion: hay que revisar los terminos de cada modelo antes de uso comercial.
+- Los ficheros de grafo estan parcialmente nombrados en chino; conviene verificar la codificacion al moverlos entre sistemas.
+- Enlaces de afiliado y declaracion de comisiones por parte del autor en la seccion de la API 88API.
 
 ## Enlaces
 
-- Repositorio en Hugging Face: https://huggingface.co/AI-KSK/ksk-video-177-comfyui-workflows
-- Tutorial en YouTube: https://www.youtube.com/watch?v=J2A8JWDCUhk
-- Vídeo original en Bilibili: https://www.bilibili.com/video/BV1FscqzREni
-- RunningHub - Anima tiled upscale: https://www.runninghub.ai/post/2072999248792428544?inviteCode=rh-v1111
-- RunningHub - Anima image-to-image: https://www.runninghub.ai/post/2072999249761312768?inviteCode=rh-v1111
-- RunningHub - Anima text-to-image: https://www.runninghub.ai/post/2072999249316716544?inviteCode=rh-v1111
+- Hugging Face: https://huggingface.co/AI-KSK/ksk-video-177-comfyui-workflows
 - Espejo en ModelScope: https://modelscope.cn/models/Sunjian520/ksk-video-177-comfyui-workflows
-- Colección de modelos del autor (Quark): https://pan.quark.cn/s/20c6f6f8d87b
+- Tutorial en Bilibili: https://www.bilibili.com/video/BV1FscqzREni/
+- Tutorial en YouTube: https://www.youtube.com/watch?v=J2A8JWDCUhk
+- Copia ejecutable en RunningHub 1: https://www.runninghub.ai/post/2072999248792428544?inviteCode=rh-v1111
+- Copia ejecutable en RunningHub 2: https://www.runninghub.ai/post/2072999249316716544?inviteCode=rh-v1111
+- Copia ejecutable en RunningHub 3: https://www.runninghub.ai/post/2072999249761312768?inviteCode=rh-v1111
+- Paquete en Quark Drive: https://pan.quark.cn/s/20c6f6f8d87b
 - Plataforma 88API (enlace de afiliado): https://88api.ai/sign-up?aff=usx3

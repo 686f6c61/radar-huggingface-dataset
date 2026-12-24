@@ -2,98 +2,105 @@
 
 ## Resumen
 
-ACT (Action Chunking Transformer) es una política de imitación para control robótico de robots humanoides, publicada por el proyecto Humanoid Benchmark bajo el identificador `humanoid-benchmark/act`. El modelo implementa la arquitectura ACT original con un backbone visual ResNet18 y un componente CVAE, entrenado sobre demostraciones teleoperadas de tareas domésticas concretas (abrir nevera, cerrar armario, empujar un carro, verter agua, desenroscar un tapón, entre otras) para los robots Unitree G1 y H2.
+ACT (Action Chunking Transformer) es una política de imitación para robótica humanoide publicada bajo el identificador `humanoid-benchmark/act`. El repositorio agrupa checkpoints entrenados sobre las tareas del Humanoid Benchmark, todas ellas con 100 demostraciones por tarea, para robots Unitree G1 (manos Inspire) y H2 (manos Sharpa). Cada checkpoint corresponde a una ejecución de entrenamiento concreta e incluye pesos, configuración, estadísticas de normalización, `protocol.json` y el código adaptador de entrenamiento e inferencia.
 
-El repositorio no contiene un único modelo, sino una colección de checkpoints organizados por tarea y por carpeta de época (`epoch-XXX`), cada uno autocontenido con pesos, configuración, estadísticas de normalización y `protocol.json`. Además, se publican runs más recientes con recetas de entrenamiento revisadas (batch 512, 4.000 pasos, EMA con decay 0.9999, autocast bf16) bajo el formato `hb_baselines/1`.
+El modelo resuelve el problema de control robótico de extremo a extremo a partir de observaciones visuales y propioceptivas: recibe imágenes RGB de dos cámaras y el vector de estado articular y emite secuencias de acciones a futuro (chunking). La arquitectura es un transformer con backbone visual ResNet18 inicializado con pesos ImageNet y formulación CVAE, entrenado con aumentado online de datos específico del benchmark (15 efectos fotométricos, geométricos, de sensor e iluminación) y perturbaciones de bias y ruido sobre la propiocepción.
 
-Es relevante ahora porque constituye una referencia reproducible de imitación visual-motora (visuomotor imitation learning) sobre robots humanoides de bajo coste relativo, con protocolos de aumento de datos estandarizados (Humanoid Benchmark augmentation v2, 15 efectos fotométricos/geométricos/sensoriales/iluminación) y adaptadores de inferencia incluidos en el propio repositorio.
+Su relevancia actual radica en que sirve como línea base reproducible y reproducible a nivel de checkpoint para evaluar políticas de manipulación humanoide: los ficheros incluyen el protocolo de entrada/salida, las versiones exactas de paquetes y commits upstream (`code/VERSIONS.json`), y las sumas SHA-256. El repositorio ocupa 28,0 GB y la descarga registrada es de 0, lo que indica un artefacto de benchmark reciente (creado en noviembre de 2026, actualizado en diciembre de 2026) más orientado a reproducibilidad que a uso generalista.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Action Chunking Transformer (ACT) con backbone ResNet18 y CVAE |
-| Parametros totales | no disponible (repo de 26,0 GB con múltiples checkpoints) |
-| Parametros activos | no aplica (no es MoE) |
-| Longitud de contexto | no aplica (política visuomotora, no modelo de lenguaje); horizonte de acción de 16 pasos por chunk |
-| Tipos de cuantizacion | no disponible (pesos en `model.pt` / safetensors según release; no se documentan cuantizaciones) |
-| Idiomas soportados | no disponible (no es un modelo de lenguaje) |
+| Arquitectura | Action Chunking Transformer (transformer con backbone visual ResNet18 preentrenado en ImageNet y componente CVAE) |
+| Parametros totales | no disponible (el tamaño del repo es 28,0 GB, no el de un checkpoint) |
+| Parametros activos | no disponible (no es MoE) |
+| Longitud de contexto | no disponible; la observación es por paso (2 cámaras RGB a 168 x 224 + vector de estado) y la salida es un chunk de 16 acciones |
+| Tipos de cuantizacion | no disponible (pesos en `model.pt` en bf16/precisión de entrenamiento; no se documentan variantes GGUF/INT8) |
+| Idiomas soportados | no aplica (modelo de robótica, no de lenguaje) |
 | Licencia | no disponible |
-| Formato de pesos | `model.pt` (formato `hb_baselines/1`) y safetensors para releases `epoch-XXX` con loader Psi0 ACT |
-| Entradas (G1) | estado 44-D (29 ángulos articulares + 6 + 6 valores medidos de manos + 3 gravedad proyectada); imágenes `ego_view` y `chest` a 168 x 224 |
-| Entradas (H2) | estado 78-D (75 ángulos articulares + 3 gravedad proyectada); imágenes `head` y `chest` (A14 añade `wrist`) |
-| Salidas | 16 acciones de dimensión 76 (64 tokens de movimiento SONIC + 6 valores medidos por mano INSPIRE) en el checkpoint A20 b512 |
-| Demostraciones por tarea | 100 |
-| Batch global | 696 (receta anterior) / 512 (recetas nuevas) |
-| Pasos de entrenamiento | 4.000 (recetas nuevas) |
+| Formato de pesos | PyTorch (`model.pt`, formato `hb_baselines/1` en las releases de noviembre de 2026; formato Psi0 ACT en las releases `epoch-XXX`), más `config.json`, `protocol.json` y `SHA256SUMS` |
+
+Dimensiones de entrada y salida documentadas:
+
+| Magnitud | G1 (manos Inspire) | H2 (manos Sharpa) |
+|---|---|---|
+| Estado propioceptivo | 44-D (29 ángulos + 6 + 6 valores medidos de mano + 3 gravedad proyectada) | 78-D (75 ángulos + 3 gravedad proyectada) |
+| Cámaras de entrada | ego_view + chest | head + chest (A14: head + chest + wrist) |
+| Resolución de imagen | 168 x 224 | 168 x 224 |
+| Salida por chunk | 16 acciones x 76 dimensiones (64 tokens de movimiento SONIC + 6 valores medidos por mano) | no disponible en detalle |
 
 ## Arquitectura y entrenamiento
 
-ACT sigue el diseño original de Action Chunking Transformer: un transformer que predice chunks de acciones (16 pasos por defecto) condicionado en observaciones visuales y propioceptivas, con una cabeza CVAE que modela la variabilidad de las demostraciones humanas. El backbone visual es una ResNet18 inicializada con pesos ImageNet y afinada durante el entrenamiento. Cada cámara se introduce como una entrada de imagen independiente (excepto en Delta Flow y DiT4DiT, que concatenan vistas).
+ACT es una política de imitación basada en transformer que predice un chunk de acciones (técnica de *action chunking*) condicionado en observaciones visuales y propioceptivas. El backbone visual es una ResNet18 inicializada con pesos ImageNet y ajustada de forma fina; el modelo incluye un componente CVAE, lo que introduce una variable latente durante el entrenamiento para modelar la multimodalidad de las demostraciones. Las dos cámaras se tratan como entradas de imagen separadas (excepto en Delta Flow y DiT4DiT, que las concatenan en un único fotograma). No se usan velocidades articulares como entrada. La cámara en tercera persona que aparece en los datasets es solo para revisión de datos y nunca se pasa al modelo.
 
-El entrenamiento utiliza 100 demostraciones por tarea. La receta nueva (A20 y B6, noviembre de 2026) emplea batch 512, 4.000 pasos de optimizador, AdamW con lr 1e-4, warm-up lineal de 200 pasos y decaimiento coseno, seed 0, EMA con decay 0.9999 y autocast bf16. Se aplica la especificación de aumento de datos Humanoid Benchmark v2 (15 efectos fotométricos, geométricos, sensoriales y de iluminación, uno de ellos amplificado a 1,5x por muestra) con el aumento de imagen propio del modelo desactivado, además de sesgo y ruido sobre la propiocepción (la receta anterior también aplicaba retardo y descarte de filas del historial de acciones). Los checkpoints nuevos excluyen estado de optimizador, scheduler, RNG y DeepSpeed; se incluyen registros de entrenamiento para reproducibilidad.
+El entrenamiento usa 100 demostraciones por tarea (por ejemplo, 54.433 fotogramas en A20 pre-reach trim v2 y 65.127 fotogramas en B6 batch 512) con el aumentado online del Humanoid Benchmark v2: 15 efectos de tipo fotométrico, geométrico, sensor y de iluminación, elevando uno de ellos a 1,5x por muestra, con el aumentado de imagen propio del modelo desactivado y con bias y ruido sobre los ángulos articulares (la receta anterior además aplicaba retardos a la propiocepción y eliminaba filas del historial de acciones). Las releases de noviembre de 2026 emplean batch size 512, 4.000 pasos de optimizador (aproximadamente 31,4 épocas en B6), AdamW con lr 1e-4, calentamiento lineal de 200 pasos seguido de decaimiento coseno, semilla 0, autocast bf16 y pesos EMA con decaída 0,9999. Las releases anteriores usaban batch global de 696 y la receta previa de aumentado. No se documenta RLHF, DPO ni aprendizaje por refuerzo; el paradigma es imitación supervisada pura desde demostraciones expertas.
 
 ## Capacidades
 
-- Control visuomotor de robots humanoides Unitree G1 (manos Inspire) y H2 (manos Sharpa).
-- Ejecución de tareas domésticas específicas: abrir nevera, cerrar armario, empujar carro, transferir cesta, verter agua, desenroscar tapón, recoger y depositar objetos en pedalera, colgar/descolgar ropa.
-- Predicción de chunks de 16 acciones con horizonte corto, adecuada para control reactivo a ~10-30 Hz según el bucle de control.
-- Fusión de múltiples cámaras (ego + pecho, cabeza + pecho, con variante que añade muñeca).
-- Integración de estado propioceptivo con gravedad proyectada y valores medidos de manos.
-- Inferencia offline verificable (carga estricta en CPU, verificación SHA-256 de pesos).
-- No soporta tool calling, agentes, razonamiento multi-paso, ni capacidades multilingües: no es un modelo de lenguaje.
+- Control de manipulación robótica de extremo a extremo para robots humanoides Unitree G1 y H2, con predicción de chunks de 16 acciones.
+- Tareas documentadas: B6 (coger un barril de chips, pisar el cubo de pedal y soltarlo dentro), A3 (abrir la puerta de la nevera), A7 (cerrar la puerta de un armario), A10 (empujar un carrito), A20 (transferir una cesta), B7 (quitar una prenda negra de la percha y echarla al cesto de ropa sucia), A18 (verter agua de una jarra a un vaso) y A17 (desenroscar el tapón de una botella).
+- Fusión multimodal de dos vistas RGB (ego/head + chest, y wrist en A14) con estado propioceptivo de 44 o 78 dimensiones.
+- Ejecución en CPU para reproducción: el cargador `BaselinePolicy` admite `device='cpu'` y verificación SHA-256 estricta.
+- Aumento robusto a perturbaciones de propiocepción (bias y ruido, y retardo/drop en la receta previa) como parte de la receta de entrenamiento.
+- No hay capacidades de lenguaje, generación de texto, tool calling, razonamiento multi-paso simbólico ni agentes: el modelo es una política visuomotora.
+- No se documentan capacidades de audio ni de visión general fuera del bucle de control robótico.
 
 ## Casos de uso
 
-- Investigación en imitación visuomotora: servir de baseline reproducible para comparar nuevas políticas (Diffusion Policy, GR00T, Psi0) sobre las mismas tareas y datos del Humanoid Benchmark.
-- Manipulación doméstica en laboratorio: desplegar el checkpoint `a3-fridge-open` en un Unitree G1 para abrir una nevera como primitiva dentro de una cadena de tareas de servicio.
-- Benchmarking de aumentos de datos: comparar la receta v2 (15 efectos) frente a la receta anterior con retardo/descarte, usando los checkpoints `epoch-010` y `epoch-020` como referencia.
-- Evaluación de hardware humanoide: medir latencia y éxito cerrado en G1 y H2 con los mismos pesos para aislar el efecto del robot y de las manos (Inspire vs Sharpa).
-- Docencia y formación: usar el adaptador `baselines.runtime.BaselinePolicy` y los `protocol.json` para que estudiantes reproduzcan la inferencia en CPU sin necesidad de GPU.
-- Prototipado de tareas de manipulación fina: el checkpoint `a17-unscrew-bottle` (H2, manos Sharpa) permite estudiar agarres y rotaciones finas con dos cámaras.
-- Verificación de pipelines de despliegue: los `SHA256SUMS` y la carga estricta en CPU permiten integrar los checkpoints en sistemas de CI que validen integridad antes de enviar a robot real.
+- Evaluación comparativa de políticas humanoides: usar `act` como línea base fija en el Humanoid Benchmark para comparar frente a GR00T, Psi0, Delta Flow o DiT4DiT en las mismas tareas, aprovechando que cada checkpoint incluye `protocol.json` con dimensiones de entrada/salida, cámaras, batch y pasos.
+- Reproducción de resultados: descargar el checkpoint, instalar las dependencias del snapshot `code/hb_baselines_v1/requirements`, cargar con `BaselinePolicy` y verificar SHA-256 antes de ejecutar, lo que permite auditar experimentos sin estado de optimizador.
+- Aprendizaje por imitación con pocas demostraciones: servers como plantilla de receta (100 demos, batch 512, 4.000 pasos, EMA 0,9999) para entrenar políticas en tareas propias de laboratorio o competición.
+- Control en bucle real sobre Unitree G1 o H2: desplegar el checkpoint de la tarea correspondiente con las dos cámaras configuradas y el vector de estado exigido, sabiendo que la política emite chunks de 16 acciones (76 dimensiones por acción en G1 con manos Inspire).
+- Investigación en aumentado de datos para robótica: comparar la receta v2 (15 efectos, 1,5x por muestra) frente a la receta anterior (con retardo y drop de propiocepción) usando los checkpoints `epoch-010`/`epoch-020` y `b512/step-004000` del mismo repositorio.
+- Manipulación de objetos deformables o alimentos: las tareas B6 (barril de chips) y B7 (prenda de ropa) ofrecen puntos de partida para replicar agarres con manos de varios dedos (Inspire, Sharpa) y probar transferencias a objetos similares.
+- Vertido y desenroscado de precisión: A18 y A17 son referencia para tareas de contacto estrecho con manos Sharpa en H2, útiles para calibrar posicionamiento fino y coordinación bimanual.
+- Benchmarking interno de hardware de inferencia: el cargador permite medir latencia en CPU frente a GPU con el mismo pipeline, ya que los pesos se distribuyen con `protocol.json` y tamaño/SHA-256 documentados.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible. La model card indica explícitamente que las métricas offline de `config.json` se calculan sobre fotogramas de entrenamiento y no son tasas de éxito en bucle cerrado ni sobre conjuntos held-out.
+No se han publicado resultados de benchmarks en la informacion disponible.
+
+Las métricas que aparecen en `config.json` (como indica la model card) se calculan sobre fotogramas de entrenamiento y no son tasas de éxito en validación ni en bucle cerrado, por lo que no sirven como benchmark comparativo.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible de forma explícita; por el tamaño del backbone (ResNet18 + transformer ACT) es esperable que quepa en GPUs consumer de 8-12 GB en fp16/bf16, aunque no se documenta.
-- GPU recomendadas: no disponibles; el repositorio valida carga estricta en CPU, por lo que la inferencia es viable sin GPU.
-- Cabe en GPU consumer: probablemente sí (RTX 3060/4060 en adelante), sin dato oficial.
-- Opciones de despliegue: adaptador propio `code/hb_baselines_v1/baselines/runtime.py` (`BaselinePolicy`) para los checkpoints `hb_baselines/1`; loader Psi0 ACT para los `epoch-XXX`. No se documenta soporte de vLLM, llama.cpp, Ollama ni TGI (no aplica a políticas robóticas).
-- Latencia y throughput: no disponibles.
+- VRAM estimada para inferencia: no disponible de forma explícita. El checkpoint de A20 se distribuye como `model.pt` en el formato `hb_baselines/1`, entrenado con autocast bf16; el tamaño del repo completo es de 28,0 GB, pero corresponde al conjunto de los ocho directorios de tareas y sus múltiples checkpoints.
+- GPU recomendadas: no disponibles en la información proporcionada. La carga se ha verificado en CPU estricta (`device='cpu'`) y el loader admite selección de dispositivo.
+- Despliegue en GPU de consumo: no hay datos publicados sobre si cabe o no en tarjetas como RTX 4090; la política incluye una ResNet18 como backbone visual, lo que reduce el coste frente a backbones ViT grandes, pero no se da cifra de memoria.
+- Opciones de despliegue: no se documenta vLLM, llama.cpp, Ollama ni TGI (no aplican a este tipo de modelo). El método soportado es el cargador propio `BaselinePolicy` de `code/hb_baselines_v1` o el cargador Psi0 ACT para las releases `epoch-XXX`.
+- Latencia y throughput: no disponibles. El chunking de 16 acciones amortiza el coste de una pasada por varios pasos de control, pero no se publican medidas.
 
 ## Comparativa con modelos similares
 
-| Modelo | Tipo | Parametros | Contexto / horizonte | Datos | Licencia | Disponibilidad |
-|---|---|---|---|---|---|---|
-| ACT (este repo) | Transformer + CVAE, ResNet18 | no disponible | chunk de 16 acciones | 100 demos/tarea | no disponible | Hugging Face `humanoid-benchmark/act` |
-| Diffusion Policy | Política de difusión | no disponible | horizonte de acción configurable | mismas tareas del benchmark | no disponible | referenciado en el benchmark |
-| GR00T (NVIDIA) | Modelo fundacional robótico | no disponible | no disponible | datos B6 v5t7 | no disponible | checkpoints `b6-pedal-bin/b256` citados |
-| Psi0 | Política de imitación | no disponible | no disponible | mismas tareas | no disponible | checkpoints `b6-pedal-bin/b512` citados |
+La model card menciona otras políticas evaluadas en el mismo benchmark (GR00T, Psi0, Delta Flow, DiT4DiT) y checkpoints homónimos en otros repositorios, pero no aporta sus parámetros, contexto ni resultados. Con la información disponible solo se puede comparar a nivel de formato y receta dentro del propio repositorio:
 
-La model card menciona explícitamente que los checkpoints GR00T y Psi0 se entrenaron sobre los mismos datos B6 v5t7, lo que permite comparación directa, pero no se aportan métricas numéricas en la información disponible.
+| Modelo / variante | Tamaño | Contexto | Rendimiento | Licencia | Disponibilidad |
+|---|---|---|---|---|---|
+| ACT `a20-basket-transfer/b512-trimv2/step-004000` | no disponible | chunk de 16 acciones | no disponible (métricas de entrenamiento) | no disponible | HF, formato `hb_baselines/1` |
+| ACT `b6-pedal-bin/b512/step-004000` | no disponible | chunk de 16 acciones | no disponible | no disponible | HF, formato `hb_baselines/1` |
+| ACT `epoch-XXX` (receta previa, batch 696) | no disponible | chunk de 16 acciones | no disponible | no disponible | HF, formato Psi0 ACT |
+| GR00T `b6-pedal-bin/b256` | no disponible | no disponible | no disponible | no disponible | citado en la model card |
+| Psi0 `b6-pedal-bin/b512` | no disponible | no disponible | no disponible | no disponible | citado en la model card |
 
 ## Limitaciones y advertencias
 
-- Especialización por tarea: cada checkpoint está entrenado para una única tarea; no hay generalización zero-shot a tareas nuevas.
-- Solo 100 demostraciones por tarea: cobertura limitada de variaciones de escena, iluminación y posiciones iniciales.
-- Métricas offline no equivalen a éxito cerrado: `config.json` reporta error sobre fotogramas de entrenamiento, no tasas de éxito en bucle cerrado.
-- Dependencia de la cámara y del robot exactos: G1 con manos Inspire y H2 con manos Sharpa; cambiar de robot o de montaje de cámara invalida los pesos.
-- Sin información de licencia: no se puede asumir uso comercial; verificar antes de desplegar en producción.
-- Riesgo de sobreajuste al operador y a la distribución de demostraciones; sesgos derivados de la receta de teleoperación no documentados.
-- Estado de optimizador y RNG excluidos: no es posible reanudar entrenamiento exactamente desde los checkpoints nuevos.
-- Repositorio de 26 GB: la descarga completa es costosa; conviene descargar solo la carpeta de la tarea de interés.
-- No apto para tareas de lenguaje, razonamiento simbólico ni tool calling.
+- No hay licencia declarada: no se puede asumir uso comercial sin contactar con el autor. Verifica los términos antes de integrar en producción.
+- Los checkpoints están especializados por tarea: cada directorio cubre una única tarea (A3, A7, A10, A17, A18, A20, B6, B7) y no hay evidencia de generalización a tareas no vistas.
+- Las métricas incluidas en `config.json` proceden de fotogramas de entrenamiento; no son tasas de éxito en bucle cerrado, por lo que pueden sobreestimar el rendimiento real.
+- La política asume hardware exacto: robot Unitree G1 con manos Inspire (estado 44-D) o H2 con manos Sharpa (estado 78-D), sin velocidades articulares y con la disposición de cámaras documentada. Cualquier cambio de cámaras o de espacio de estado invalida el checkpoint.
+- Exposición a sesgos de los datos de demostración: las 100 demos expertas por tarea fijan trayectorias, objetos y condiciones de iluminación; el modelo no se ha validado con perturbaciones fuera de las incluidas en el aumentado v2.
+- Riesgo de error acumulativo: aunque el chunking de 16 acciones reduce la frecuencia de decisión, errores en la cámara o en la propiocepción pueden propagarse a lo largo del chunk.
+- No se incluye estado de optimizador, scheduler, RNG ni DeepSpeed para reanudar entrenamientos; solo registros simples y configuraciones.
+- Dos formatos de carga incompatibles conviven en el repositorio (`hb_baselines/1` y Psi0 ACT); cargar las releases antiguas con el loader nuevo o al revés fallará.
+- No aplica soporte multilingüe ni de texto: cualquier expectativa de entrada en lenguaje natural es improcedente.
 
 ## Enlaces
 
-- Repositorio Hugging Face: https://huggingface.co/humanoid-benchmark/act
-- Checkpoint A20 b512: https://huggingface.co/humanoid-benchmark/act/tree/main/a20-basket-transfer/b512-trimv2/step-004000
-- Checkpoint B6 b512: https://huggingface.co/humanoid-benchmark/act/tree/main/b6-pedal-bin/b512/step-004000
-- Dataset A20 pre-reach trim v2: https://huggingface.co/datasets/humanoid-benchmark/a20-basket-transfer-pre-reach-trim-expert-v2
-- Código de inferencia incluido: `code/hb_baselines_v1/` dentro del repositorio
-- Paper original de ACT: no disponible en la información proporcionada
-- Blog o demo oficial: no disponible en la información proporcionada
+- Hugging Face: https://huggingface.co/humanoid-benchmark/act
+- Checkpoint A20 pre-reach trim v2, batch 512, step 4000: https://huggingface.co/humanoid-benchmark/act/tree/main/a20-basket-transfer/b512-trimv2/step-004000
+- Checkpoint B6 batch 512, step 4000: https://huggingface.co/humanoid-benchmark/act/tree/main/b6-pedal-bin/b512/step-004000
+- Código adaptador de entrenamiento e inferencia: https://huggingface.co/humanoid-benchmark/act/tree/main/code
+- Dataset A20 pre-reach trim expert v2 citado: https://huggingface.co/datasets/humanoid-benchmark/a20-basket-transfer-pre-reach-trim-expert-v2
+- Commit upstream de Humanoid_benchmark referenciado (4385573e): no disponible como URL en la información proporcionada
+- Paper, blog, repositorio GitHub o demo: no disponibles en la información proporcionada

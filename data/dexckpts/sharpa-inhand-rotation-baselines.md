@@ -2,106 +2,124 @@
 
 ## Resumen
 
-`dexckpts/sharpa-inhand-rotation-baselines` es un conjunto de 12 políticas de aprendizaje por refuerzo (PPO) para la tarea de rotación de objetos dentro de la mano (in-hand rotation) con la mano robótica Sharpa Wave 1.1 diestra. Lo publica el usuario `dexckpts` y corresponde a los checkpoints exactos empleados en los vídeos comparativos de la ronda 2 del proyecto: 3 objetos (juguete Kong, cilindro `cyl58` y cubo) por 4 configuraciones de mano (modelo del fabricante con sus ganancias originales, modelo del fabricante con ganancias propias, mano identificada por el sistema con ganancias propias, y mano identificada con modelo de contacto identificado).
+`dexckpts/sharpa-inhand-rotation-baselines` es un conjunto de 16 políticas de aprendizaje por refuerzo (PPO) para la rotación de objetos en la mano (*in-hand rotation*) con la mano diestra derecha Sharpa Wave 1.1, entrenadas en simulación con MuJoCo. No es un modelo de lenguaje, sino un paquete de *checkpoints* de política que reproducen exactamente las comparativas de la ronda 2 del作者: 3 objetos (juguete Kong, cilindro `cyl58` y cubo) × 4 configuraciones de mano, más 4 *checkpoints* adicionales entrenados sin el retardo de actuador (5,92 ms).
 
-No es un modelo de lenguaje ni de visión: es un paquete de pesos de política para simulación física en MuJoCo, orientado a manipulación diestra y transferencia sim-to-real. Su relevancia radica en que documenta de forma reproducible la receta de entrenamiento (PPO, 30 Hz de política, 25 000 actualizaciones, dominios de aleatorización conservadores) y publica métricas de retención del objeto a lo largo de episodios de 10 s, lo que permite comparar setups de identificación de sistema y de contacto bajo condiciones controladas.
+El objetivo es servir de línea base reproducible para evaluar política de control diestro y transferencia sim-a-real. La receta común es PPO con `clip_actions = 1.0`, `entropy_coef = 0`, política a 30 Hz y 25.000 actualizaciones por ejecución, con física a 120 Hz (decimación 4) para la mano del fabricante y 240 Hz (decimación 8) para la mano identificada del sistema.
 
-El repositorio ocupa 0,2 GB y contiene los checkpoints en formato `.pt` (estándar de `rsl_rl`), ficheros `config.json` por carpeta y un `manifest.json` con la lista completa de ficheros.
+La relevancia de esta publicación radica en que expone, con *checkpoints*, semillas, tasas físicas y retardo de actuador explícitos, cómo cambian las métricas de retención (256 inicios compartidos, semilla 7, 10 s por episodio) al sustituir el modelo de mano del fabricante por uno identificado, al ajustar las ganancias y al eliminar el retardo del actuador.
 
-## Especificaciones tecnicas
+## Especificaciones técnicas
 
-| Parametro | Valor |
+| Parámetro | Valor |
 |---|---|
-| Arquitectura | Política actor-crítico entrenada con PPO (MLP; arquitectura exacta no disponible) |
-| Parametros totales | No disponible |
-| Parametros activos | No aplica (no es MoE) |
-| Longitud de contexto | No aplica (política de control; episodios de 10 s = 300 pasos de control a 30 Hz) |
-| Tipos de cuantizacion | No aplica (checkpoints `.pt` en coma flotante; precisión exacta no disponible) |
+| Arquitectura | Política PPO para control continuo (red neuronal de política/valor; detalle de capas no disponible) |
+| Parámetros totales | No disponible |
+| Parámetros activos | No disponible (no es MoE) |
+| Longitud de contexto | No aplica (política de control; horizonte de episodio 10 s = 300 pasos de control) |
+| Tipos de cuantización | No disponible |
 | Idiomas soportados | No aplica |
-| Licencia | other (sin detalle de términos en la información disponible) |
-| Formato de pesos | PyTorch `.pt` con `actor_state_dict` y `critic_state_dict` (formato `rsl_rl`) |
+| Licencia | `other` (términos no detallados en la información disponible) |
+| Formato de pesos | `torch` checkpoints `.pt` (`model_*.pt`) + `config.json` y `manifest.json` |
+| Tarea | Reinforcement learning / robótica: rotación en mano con Sharpa Wave 1.1 |
+| Frecuencia de política | 30 Hz |
+| Frecuencia de física | 120 Hz (decimación 4) y 240 Hz (decimación 8) |
+| Entorno de simulación | MuJoCo |
+| Retardo de actuador (ID) | 5,92 ms en la mano identificada (ID-C / IDC-C) |
+| Entrenamiento | 25.000 actualizaciones PPO por ejecución (dos *checkpoints* de cubo tomados antes) |
+| Hiperparámetros compartidos | `clip_actions = 1.0`, `entropy_coef = 0`, *stock spawn*, DR conservador (`-C`) |
+| Tamaño del repositorio | 0,3 GB |
+| Descargas / likes | 0 / 0 |
 
 ## Arquitectura y entrenamiento
 
-Cada checkpoint es una política PPO de `rsl_rl` con actor determinista (`stochastic_output=False`) y recorte de acciones a `[-1, 1]` (`clip_actions = 1.0`). La receta compartida usa `entropy_coef = 0`, spawn estándar del objeto, política a 30 Hz y 25 000 actualizaciones PPO por ejecución (dos checkpoints del cubo se tomaron antes, en las iteraciones 20 250 y 21 250). La frecuencia física de simulación es de 120 Hz (decimación 4) para la mano del fabricante y de 240 Hz (decimación 8) para la mano identificada por el sistema; el modelo de identificación actual tiene un retardo de actuador de 5,92 ms, inferior a un paso de 120 Hz, lo que desestabiliza el entrenamiento a 120 Hz. La mano del fabricante no tiene retardo y entrena peor a 240 Hz.
+La política se entrena con PPO sobre observaciones de estado y acciones de control articular, a 30 Hz, con decimación 4 (120 Hz de física) o 8 (240 Hz). Los cuatro ajustes de mano son `OG-Stock-C` (modelo de mano del fabricante con sus ganancias originales), `OG-C` (modelo del fabricante con ganancias propias), `ID-C` (mano identificada del sistema con ganancias propias) e `IDC-C` (identificación actual más modelo de contacto identificado). Todos usan *domain randomization* conservador.
 
-Los 12 checkpoints cubren tres objetos (Kong con rotación en vertical, cilindro `cyl58` y cubo) y cuatro setups de mano: `OG-Stock-C` (modelo del fabricante con ganancias originales), `OG-C` (modelo del fabricante con ganancias propias), `ID-C` (mano identificada por el sistema con ganancias propias) e `IDC-C` (identificación actual con modelo de contacto identificado). Todos aplican dominios de aleatorización conservadores (`-C`). Las métricas publicadas son el retorno medio de entrenamiento sobre las 100 actualizaciones previas al checkpoint y la tasa de retención determinista sobre 256 arranques compartidos (semilla 7) durante 10 s.
+La razón técnica del cambio de tasa física está documentada: la mano identificada tiene un retardo de actuador de 5,92 ms, inferior a un paso de 120 Hz, lo que desestabiliza el entrenamiento a 120 Hz; en cambio, la mano del fabricante no tiene retardo y entrena peor a 240 Hz. El lote de seguimiento de 2026-12-16 elimina el retardo (`delay = 0`), usa `entropy_coef = 0.005` constante y semilla 1, y alcanza meseta en torno a 1.000 actualizaciones en las ejecuciones de Kong. El episodio dura 10 s (300 pasos de control) y el retorno se mide como media de las 100 actualizaciones previas al *checkpoint*.
 
 ## Capacidades
 
-- Control de rotación de objetos en la mano con la Sharpa Wave 1.1 diestra en simulación MuJoCo.
-- Políticas deterministas listas para despliegue en bucle de control a 30 Hz.
-- Tres objetos distintos: juguete Kong (rotación en vertical), cilindro `cyl58` y cubo.
-- Cuatro variantes de modelo de mano y contacto por objeto, para comparar identificación de sistema y de contacto.
-- Integración con el repositorio `FAR-hands/craft` (rama `rss-sim-to-real`, commit `41586350` o posterior) mediante el registro de tareas `SharpaWaveRotate--S2R-`.
-- Script `rollout.py` incluido para evaluación determinista con `num-envs` configurable y grabación de vídeo.
-- No dispone de capacidades de lenguaje, visión, tool calling ni razonamiento multi-paso: es exclusivamente una política de control motor.
+- Rotación en mano (*in-hand rotation*) de tres objetos: juguete Kong (rotación en vertical), cilindro `cyl58` y cubo.
+- Control de la mano diestra Sharpa Wave 1.1 en cuatro configuraciones de modelo y ganancias.
+- Ejecución determinista para evaluación de retención (256 inicios compartidos, semilla 7, 10 s).
+- Entrenamiento y despliegue en MuJoCo a 120 Hz y 240 Hz.
+- Soporte de ejecución con retardo de actuador eliminado (`"nodelay": true` en `config.json`, gestionado por `rollout.py`).
+- Reutilización como línea base en el repositorio FAR-hands/craft, rama `rss-sim-to-real`, commit `41586350` o posterior.
+- Sin capacidades de lenguaje, visión, audio, *tool calling* ni razonamiento multi-paso: no son modelos fundacionales.
 
 ## Casos de uso
 
-- Evaluación comparativa de identificación de sistema: usar los pares `OG-C` frente a `ID-C` sobre el mismo objeto para medir cuánto mejora la retención al sustituir el modelo del fabricante por la mano identificada (por ejemplo, en Kong el retorno pasa de 3844 a 3634 y la retención de 254/256 a 249/256).
-- Validación de modelos de contacto: comparar `ID-C` frente a `IDC-C` en el cubo, donde la retención sube de 176/256 a 249/256 con el modelo de contacto identificado, para decidir si merece la pena calibrar el contacto antes de transferir a real.
-- Reproducción de experimentos de sim-to-real: ejecutar `rollout.py` con las 256 semillas compartidas y la política determinista para replicar las cifras de retención publicadas antes de desplegar en hardware.
-- Selección de frecuencia de simulación: usar los checkpoints de 120 Hz (`og_hand_*`) y de 240 Hz (`our_hand_*`) para estudiar el efecto del retardo de actuador de 5,92 ms en la estabilidad del entrenamiento.
-- Generación de vídeos de demostración: el script `rollout.py` admite `--video` y `--num-envs 1`, adecuado para material de difusión o revisión cualitativa de políticas concretas.
-- Línea base para nuevas políticas: los 12 checkpoints sirven como referencia congelada al entrenar variantes con otra receta de PPO, otra aleatorización de dominio u otro objeto.
-- Análisis de robustez por objeto: comparar la retención entre Kong (hasta 255/256), cilindro (hasta 255/256) y cubo (hasta 249/256) para identificar qué geometrías son más difíciles bajo la misma receta.
+- Evaluación de líneas base de manipulación diestra: replicar la comparativa de 3 objetos × 4 configuraciones y medir retención con `rollout.py` y `config.json`, que incluye índice de inicio de vídeo y SHA-256 del *checkpoint*.
+- Validación de identificación de sistema: comparar `OG-C` frente a `ID-C`/`IDC-C` para cuantificar cuánto aporta la identificación de parámetros y contacto (por ejemplo, Kong `OG-C` 254/256 frente a `ID-C` 249/256 y `IDC-C` 255/256).
+- Estudio del efecto del retardo de actuador: usar los cuatro *checkpoints* sin retardo (`kong/our_hand_id_240hz_nodelay/model_3250.pt` y equivalentes) para aislar el impacto del retardo de 5,92 ms en la estabilidad del entrenamiento.
+- Ajuste de ganancias del controlador: comparar `OG-Stock-C` frente a `OG-C` en el mismo modelo de mano (Kong: 224/256 y retorno 675 frente a 254/256 y retorno 3.844).
+- Integración en *pipelines* de investigación reproducibles: `manifest.json`, `config.json` con semilla, iteración, tasa física y SHA-256 permiten fijar versiones exactas en experimentos y en CI de entrenamiento.
+- Transferencia sim-a-real: bracket de referencia antes de desplegar en la mano física, verificando previamente el retardo de comando real, ya que las políticas `nodelay` asumen cero retardo.
+- Entrenamiento y ajuste fino en MuJoCo: usar los pesos y la receta (PPO, `clip_actions = 1.0`, 25.000 actualizaciones) como punto de partida para nuevas tareas con la Sharpa Wave 1.1.
 
 ## Benchmarks y rendimiento
 
-Resultados publicados en la model card (retorno medio de entrenamiento sobre las 100 actualizaciones previas al checkpoint y retención determinista sobre 256 arranques compartidos, semilla 7, episodios de 10 s):
+No se han publicado resultados de benchmarks en la información disponible (no se trata de un modelo de lenguaje). Sí se publican métricas de entrenamiento y retención:
 
-| Objeto | Setup | Física | Semilla | Checkpoint | Retorno | Retención |
+| Objeto | Configuración | Física | Semilla | Checkpoint | Retorno de entrenamiento | Retenciones |
 |---|---|---|---|---|---|---|
-| Kong | OG hand + OG gains | 120 Hz | 1 | `model_24999.pt` | 675 (68% vertical) | 224/256 |
-| Kong | OG hand + our gains | 120 Hz | 1 | `model_24999.pt` | 3844 (98% vertical) | 254/256 |
-| Kong | our hand (ID-C) | 240 Hz | 4 | `model_24999.pt` | 3634 | 249/256 |
-| Kong | our hand + contact (IDC-C) | 240 Hz | 1 | `model_24999.pt` | 3911 (99% vertical) | 255/256 |
-| cyl58 | OG hand + OG gains | 120 Hz | 1 | `model_24999.pt` | 2577 | 248/256 |
-| cyl58 | OG hand + our gains | 120 Hz | 1 | `model_24999.pt` | 3684 | 255/256 |
-| cyl58 | our hand (ID-C) | 240 Hz | 1 | `model_24999.pt` | 2259 | 218/256 |
-| cyl58 | our hand + contact (IDC-C) | 240 Hz | 1 | `model_24999.pt` | 3131 | 245/256 |
-| cube | OG hand + OG gains | 120 Hz | 1 | `model_24999.pt` | 2195 | 231/256 |
-| cube | OG hand + our gains | 120 Hz | 1 | `model_24999.pt` | 3211 | 242/256 |
-| cube | our hand (ID-C) | 240 Hz | 4 | `model_20250.pt` (iteración 20 250) | 1426 | 176/256 |
-| cube | our hand + contact (IDC-C) | 240 Hz | 4 | `model_21250.pt` (iteración 21 250) | 2582 | 249/256 |
+| Kong | OG hand + OG gains | 120 Hz | 1 | `kong/og_hand_og_gains_120hz/model_24999.pt` | 675 (68 % vertical) | 224/256 |
+| Kong | OG hand + our gains | 120 Hz | 1 | `kong/og_hand_our_gains_120hz/model_24999.pt` | 3.844 (98 % vertical) | 254/256 |
+| Kong | our hand (ID-C) | 240 Hz | 4 | `kong/our_hand_id_240hz/model_24999.pt` | 3.634 | 249/256 |
+| Kong | our hand + contact (IDC-C) | 240 Hz | 1 | `kong/our_hand_id_contact_240hz/model_24999.pt` | 3.911 (99 % vertical) | 255/256 |
+| cyl58 | OG hand + OG gains | 120 Hz | 1 | `cyl58/og_hand_og_gains_120hz/model_24999.pt` | 2.577 | 248/256 |
+| cyl58 | OG hand + our gains | 120 Hz | 1 | `cyl58/og_hand_our_gains_120hz/model_24999.pt` | 3.684 | 255/256 |
+| cyl58 | our hand (ID-C) | 240 Hz | 1 | `cyl58/our_hand_id_240hz/model_24999.pt` | 2.259 | 218/256 |
+| cyl58 | our hand + contact (IDC-C) | 240 Hz | 1 | `cyl58/our_hand_id_contact_240hz/model_24999.pt` | 3.131 | 245/256 |
+| cube | OG hand + OG gains | 120 Hz | 1 | `cube/og_hand_og_gains_120hz/model_24999.pt` | 2.195 | 231/256 |
+| cube | OG hand + our gains | 120 Hz | 1 | `cube/og_hand_our_gains_120hz/model_24999.pt` | 3.211 | 242/256 |
+| cube | our hand (ID-C) | 240 Hz | 4 | `cube/our_hand_id_240hz/model_20250.pt` (iteración 20.250) | 1.426 | 176/256 |
+| cube | our hand + contact (IDC-C) | 240 Hz | 4 | `cube/our_hand_id_contact_240hz/model_21250.pt` (iteración 21.250) | 2.582 | 249/256 |
 
-Nota de la model card: los dos checkpoints del cubo con mano identificada son los usados al renderizar los vídeos; versiones posteriores (IDC-C con retorno 2610 e ID-C con ~1420) no están incluidas en esta publicación. No se han publicado resultados de benchmarks adicionales en la información disponible.
+Lote sin retardo (2026-12-17, en progreso):
+
+| Objeto | Configuración | Física | Semilla | Checkpoint | Retorno de entrenamiento | Retenciones |
+|---|---|---|---|---|---|---|
+| Kong | our hand (ID-C), sin retardo | 240 Hz | 1 | `kong/our_hand_id_240hz_nodelay/model_3250.pt` (iteración 3.250) | 3.244 (95 % vertical) | 249/256 |
+| Kong | our hand + contact (IDC-C), sin retardo | 240 Hz | 1 | `kong/our_hand_id_contact_240hz_nodelay/model_3094.pt` (iteración 3.094) | 3.428 (97 % vertical) | 249/256 |
+| cyl58 | our hand (ID-C), sin retardo | 240 Hz | 1 | `cyl58/our_hand_id_240hz_nodelay/model_15250.pt` (iteración 15.250) | 2.893 | 237/256 |
+| cyl58 | our hand + contact (IDC-C), sin retardo | 240 Hz | 1 | `cyl58/our_hand_id_contact_240hz_nodelay/model_14500.pt` (iteración 14.500) | 3.425 | 253/256 |
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible en la información proporcionada; el repositorio completo ocupa 0,2 GB y las políticas son redes pequeñas de control, por lo que la inferencia no debería ser limitante en memoria.
-- GPU recomendadas: no disponibles; el entrenamiento PPO con 25 000 actualizaciones y simulación MuJoCo a 120 o 240 Hz suele requerir GPU, pero no se especifica modelo.
-- Cabe en GPU de consumo: no disponible (no se indica hardware de referencia).
-- Opciones de despliegue: el repositorio `FAR-hands/craft` (rama `rss-sim-to-real`, commit `41586350` o posterior) con `uv sync --all-packages`, `CRAFT_ASSETS_PATH` apuntando a `craft-assets/data` y `DETU_REGISTER_S2R_BASELINES=1` para registrar las tareas `SharpaWaveRotate--S2R-`; evaluación mediante `rollout.py`. `mjlab play` mantiene la frecuencia por defecto de 120 Hz y no permite sobrescribirla, por lo que no sirve para las políticas de 240 Hz.
-- Latencia y throughput estimados: no disponibles. Las políticas se ejecutan a 30 Hz de control (decimación 4 a 120 Hz o decimación 8 a 240 Hz).
+- VRAM estimada para inferencia: no disponible. Son políticas pequeñas de control continuo, pero el tamaño real de los pesos no se detalla en la información proporcionada.
+- GPU recomendadas: no disponible. La carga principal es la simulación MuJoCo a 120 o 240 Hz, no la inferencia de la red.
+- Ejecución en GPU de consumo: no disponible como dato explícito; al tratarse de redes de política de PPO para control, es esperable que quepan en GPU de consumo, pero no hay cifras publicadas en la información disponible.
+- Opciones de despliegue: MuJoCo con `rollout.py` (rama `rss-sim-to-real`, commit `41586350` o posterior) y `uv sync --all-packages`; no se documentan vLLM, llama.cpp, Ollama ni TGI porque no es un modelo de lenguaje.
+- Latencia y throughput: política a 30 Hz sobre física a 120 Hz (decimación 4) o 240 Hz (decimación 8); no hay cifras de latencia ni throughput publicadas.
+- Almacenamiento: 0,3 GB para el repositorio completo.
 
 ## Comparativa con modelos similares
 
-| Modelo / conjunto | Objetos | Setups de mano | Parámetros | Contexto | Licencia | Disponibilidad |
-|---|---|---|---|---|---|---|
-| `dexckpts/sharpa-inhand-rotation-baselines` | 3 (Kong, cyl58, cube) | 4 (OG-Stock-C, OG-C, ID-C, IDC-C) | no disponible | no aplica | other | Hugging Face, 0 descargas, 0 likes |
-| `FAR-hands/craft` (baselines registradas) | tareas `SharpaWaveRotate-*` | depende del registro | no disponible | no aplica | no disponible | GitHub, rama `rss-sim-to-real` |
-| Alternativas comparables de rotación in-hand | no disponible | no disponible | no disponible | no disponible | no disponible | no disponible |
+No se han publicado comparativas con otros conjuntos de *checkpoints* en la información disponible. La propia publicación incluye una comparativa interna entre configuraciones de mano y ganancias:
 
-No se dispone de datos de rendimiento de modelos comparables en la información proporcionada.
+| Criterio | OG-Stock-C | OG-C | ID-C | IDC-C |
+|---|---|---|---|---|
+| Modelo de mano | Fabricante | Fabricante | Identificada (ID actual) | Identificada + contacto identificado |
+| Ganancias | De fábrica | Propias | Propias | Propias |
+| Física de entrenamiento | 120 Hz | 120 Hz | 240 Hz | 240 Hz |
+| Retardo de actuador | 0 | 0 | 5,92 ms | 5,92 ms |
+| Retenciones Kong | 224/256 | 254/256 | 249/256 | 255/256 |
+| Retenciones cyl58 | 248/256 | 255/256 | 218/256 | 245/256 |
+| Retenciones cube | 231/256 | 242/256 | 176/256 | 249/256 |
 
 ## Limitaciones y advertencias
 
-- Licencia `other` sin términos detallados en la información disponible; verificar el fichero de licencia antes de cualquier uso comercial o redistribución.
-- Las políticas están entrenadas para una mano concreta (Sharpa Wave 1.1 diestra) y tres objetos concretos; no se garantiza generalización a otras geometrías, masas o fricciones.
-- Cada checkpoint debe ejecutarse a su frecuencia física de entrenamiento: `our_hand_*` a 240 Hz (timestep 1/240, decimación 8) y `og_hand_*` a 120 Hz (timestep 1/120, decimación 4). Usar la frecuencia incorrecta invalida los resultados.
-- Las acciones deben recortarse a `[-1, 1]` (`RslRlVecEnvWrapper(env, clip_actions=1.0)`) y el actor debe ser el determinista (`stochastic_output=False`); el incumplimiento degrada el rendimiento.
-- `mjlab play` no permite sobrescribir la frecuencia por defecto de 120 Hz, por lo que las políticas de 240 Hz requieren `rollout.py` o configuración manual de `env_cfg.sim.mujoco.timestep` y `env_cfg.decimation`.
-- Los dos checkpoints del cubo con mano identificada corresponden a iteraciones tempranas (20 250 y 21 250) y no a los finales; sus métricas son inferiores a las de versiones posteriores no publicadas.
-- El modelo identificado por el sistema presenta un retardo de actuador de 5,92 ms que desestabiliza el entrenamiento a 120 Hz; no es una limitación de la política en sí, sino del setup de simulación.
-- No hay datos de validación en hardware real (sim-to-real) en la información proporcionada; las cifras de retención son de simulación.
-- No se han publicado resultados de benchmarks estandarizados ni comparativas con otras políticas de manipulación diestra.
+- Cuatro *checkpoints* (lote sin retardo, 2026-12-17) no son finales: siguen entrenando hacia 25.000 actualizaciones y pueden ser sustituidos.
+- Los *checkpoints* sin retardo asumen `delay = 0`; si se ejecutan sin `"nodelay": true` en `config.json`, o si la mano real tiene retardo de comando, la política opera en dinámicas para las que no fue entrenada. Hay que verificar el retardo real antes de desplegar.
+- Los retornos de los *checkpoints* sin retardo se recogieron con ruido de acción grande (desviación estándar de acción ≈ 5 en Kong y ≈ 58 en cyl58) por el bono de entropía constante de 0,005, por lo que no son directamente comparables con los de `entropy_coef = 0`.
+- Los dos *checkpoints* de cubo con mano identificada corresponden a la iteración de renderizado del vídeo (20.250 y 21.250, no 24.999); sus versiones finales (retorno ~1.420 para ID-C y ~2.610 para IDC-C en las últimas 100 actualizaciones) no están en esta release.
+- Las métricas de retención son simuladas (256 inicios compartidos, semilla 7, 10 s); no hay validación en la mano física en la información disponible.
+- Licencia `other` sin términos detallados: es necesario consultar el archivo de licencia antes de cualquier uso comercial o redistribución.
+- No hay datos de sesgos, alucinación ni cobertura idiomática porque no es un modelo de lenguaje.
 
 ## Enlaces
 
-- Hugging Face: https://huggingface.co/dexckpts/sharpa-inhand-rotation-baselines
-- Repositorio de código: `FAR-hands/craft`, rama `rss-sim-to-real`, commit `41586350` o posterior (URL exacta no disponible en la información proporcionada)
-- Script de evaluación: `rollout.py` incluido en el repositorio de Hugging Face
-- Manifiesto de ficheros: `manifest.json` en el repositorio de Hugging Face
-- Vídeos comparativos de la ronda 2: referenciados en la model card, URL no disponible en la información proporcionada
+- Modelo en Hugging Face: https://huggingface.co/dexckpts/sharpa-inhand-rotation-baselines
+- Repositorio de código: FAR-hands/craft, rama `rss-sim-to-real`, commit `41586350` o posterior (URL exacta no disponible en la información proporcionada)
+- Vídeos de comparativa de la ronda 2: referenciados en la model card, URL no disponible en la información proporcionada
+- No se han encontrado papers, blogs ni demos adicionales en la búsqueda web.

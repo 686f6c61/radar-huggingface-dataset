@@ -1,0 +1,47 @@
+{
+  "schema": 2,
+  "id": "ambitionmagician/drbrentallenjensen-champion360m",
+  "slug": "ambitionmagician-drbrentallenjensen-champion360m",
+  "author": "ambitionmagician",
+  "url": "https://huggingface.co/ambitionmagician/drbrentallenjensen-champion360m",
+  "created_at": "2026-12-24T04:08:28.000Z",
+  "updated_at": "2026-12-24T04:19:50.000Z",
+  "license": "apache-2.0",
+  "license_family": "oss",
+  "pipeline_tag": "text-generation",
+  "library": "gguf",
+  "languages": [
+    "en"
+  ],
+  "tags": [
+    "gguf",
+    "quantized",
+    "text-generation",
+    "en",
+    "license:apache-2.0",
+    "endpoints_compatible",
+    "region:us"
+  ],
+  "likes": 0,
+  "downloads_30d": 0,
+  "trending_score": 0,
+  "parameters": 361821120,
+  "parameters_human": "361.8M",
+  "storage_bytes": 270595200,
+  "storage_human": "271 MB",
+  "context_length": 8192,
+  "base_model": null,
+  "formats": [
+    "gguf"
+  ],
+  "is_conversational": false,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [],
+  "sources": []
+}

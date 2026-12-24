@@ -2,92 +2,120 @@
 
 ## Resumen
 
-Muse Glimmer 1.5 30B es un modelo de lenguaje causal denso de aproximadamente 29,6 mil millones de parámetros desarrollado por Meta Superintelligence Labs, publicado en diciembre de 2026 bajo licencia Apache 2.0. Incorpora un codificador de percepción dedicado (ViT-G/14 de unos 1,8B de parámetros) que le permite aceptar entradas de texto, imagen y vídeo, manteniendo una salida exclusivamente textual. Está orientado a flujos de trabajo agénticos, generación de código y despliegue local eficiente.
+Muse-Glimmer-1.5-30B-AX8860-llama.cpp es una distribución lista para ejecutar del modelo multimodal Muse-Glimmer-1.5-30B, publicada por AXERA-TECH, orientada a aceleradores NPU AX8860 y AX8860P mediante el backend `ggml-axera` de llama.cpp. El paquete incluye pesos GGUF estándar de la comunidad (INT4-Q4_K), un modelo borrador para decodificación especulativa DFlash2, el proyector de visión y binarios estáticos compilados para aarch64, de modo que no hace falta convertirlos ni compilar `.axmodel` offline.
 
-La arquitectura parte de Muse Glimmer 1.0 y añade mejoras en razonamiento y uso de herramientas con trazas más cortas, manejo de contexto largo de más de 1M de tokens y decodificación especulativa mediante borradores DFlash-2. El modelo se distribuye con dos esquemas de cuantización entrenados por destilación consciente de cuantización (QAD): NVFP4 para GPU Blackwell de NVIDIA e INT4 (INT4w/INT8a) para hardware con operaciones INT8 nativas.
+El modelo resuelve el problema de ejecutar un LLM de aproximadamente 27.900 millones de parámetros con ventana de 256K tokens y comprensión de imágenes sobre silicio NPU de borde, manteniendo compatibilidad con la API OpenAI de `llama-server`. Según la model card, con 256K de contexto completo la inferencia ocupa 20,4 GiB de memoria CMM, y con decodificación especulativa activa se alcanzan entre 11,38 y 42,32 tokens por segundo según la tarea, lo que representa hasta 3,92 veces la velocidad de la decodificación nativa.
 
-La ficha que nos ocupa, AXERA-TECH/Muse-Glimmer-1.5-30B-AX8860-llama.cpp, es un repositorio de conversión a GGUF para llama.cpp del modelo base, con el modelo INT4 en formato Q4_K, el proyector de visión (mmproj) y el borrador DFlash-2 INT4. El repositorio ocupa 19,2 GB y los metadatos del Hub indican 27.854.794.240 parámetros de pesos completos.
+Su relevancia actual radica en que demuestra inferencia de un modelo multimodal de 30B con contexto de 256K y decodificación especulativa sin pérdida sobre hardware NPU de AXERA, con licencia Apache 2.0 y endpoints compatibles con el ecosistema llama.cpp. La información pública se limita a la model card del repositorio; los datos de entrenamiento del modelo base no se detallan.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer causal denso con codificador de percepcion (ViT-G/14) |
-| Parametros totales | ~29,6B (incluye codificador de vision); metadatos Hub: 27.854.794.240 |
-| Parametros activos | No aplica (modelo denso) |
-| Longitud de contexto | 1M+ tokens |
-| Tipos de cuantizacion | NVFP4 e INT4 (INT4w/INT8a) en el modelo base; GGUF Q4_K en este repositorio; proyector de vision en Q4_1/Q8_0 |
-| Idiomas soportados | No disponible (la model card no detalla la lista de idiomas) |
-| Licencia | Apache 2.0 |
-| Formato de pesos | GGUF (llama.cpp) en este repositorio; safetensors/BF16 y cuantizaciones NVFP4/INT4 en el modelo base |
-
-Detalles arquitectónicos adicionales del modelo base: dimensión oculta 6656, 52 capas, patrón de atención [Local, Local, Local, Global] repetido con ventana deslizante de 2048, atención con compuerta (gated attention), 32 cabezas Q y 2 cabezas KV (GQA 16:1), dimensión de cabeza 128, FFN SwiGLU con dimensión intermedia 19.968, RoPE con θ = 500.000 solo en capas locales, vocabulario de 202.048 tokens (200.000 BPE + 2.048 especiales) y hasta 4.096 tokens visuales por imagen. Fecha de corte de conocimiento: 2026-02-28.
+| Arquitectura | Transformer multimodal con encoder ViT (SigLIP de 50 capas) y atención de ventana deslizante (SWA) más atención de contexto largo en bloques FP8 |
+| Parametros totales | 27.854.794.240 (metadatos del Hub; el nombre comercial indica 30B) |
+| Parametros activos | no disponible (no se indica que sea MoE) |
+| Longitud de contexto | 256K tokens (262.144) |
+| Tipos de cuantizacion | INT4-Q4_K (GGUF); FP8 en la atención de contexto largo |
+| Idiomas soportados | inglés (`en`) y chino (`zh`) |
+| Licencia | apache-2.0 (metadatos del Hub); los pesos siguen la LICENSE y USAGE_POLICY.md del modelo base meta-models/Muse-Glimmer-1.5-30B-GGUF |
+| Formato de pesos | GGUF (llama.cpp); pesos estáticos en `bin/` para aarch64 |
+| Tamaño del repositorio | 19,5 GB |
+| Pipeline | image-text-to-text (texto más imagen a texto) |
+| Backend y acelerador | llama.cpp con `ggml-axera`, AX8860 / AX8860P (NPU de 4 núcleos), SDK V0.9.0+ |
+| Decodificación especulativa | DFlash2 (modelo borrador `dflash-Muse-Glimmer-1.5-30B-INT4-Q4_K.gguf`, `--spec-type draft-dflash --spec-draft-n-max 15`) |
 
 ## Arquitectura y entrenamiento
 
-El modelo es un transformer causal denso con atención híbrida local/global: tres capas locales con ventana deslizante de 2048 seguida de una capa global, lo que reduce el coste de atención en contexto largo. Usa GQA con ratio 16:1 y atención con compuerta, además de RoPE restringido a las capas locales. El codificador de percepción es un ViT-G/14 de 50 capas, anchura 1536 y tamaño de parche 14, con unos 1,8B de parámetros. La ventana de 1M+ tokens se apoya en entrenamiento con contexto extendido.
+La model card describe un modelo de aproximadamente 27.900 millones de parámetros con capacidad multimodal: un encoder de visión SigLIP de 50 capas más una capa de proyección, y un decodificador de lenguaje con atención de ventana deslizante combinada con atención de contexto largo en bloques con precisión FP8 para sostener ventanas de 256K tokens. El paquete AX8860 separa tres artefactos GGUF: el modelo principal INT4-Q4_K, el proyector vision-language INT4 (`mmproj-Muse-Glimmer-1.5-30B-INT4.gguf`) y el modelo borrador DFlash2 para decodificación especulativa con verificación sin pérdida.
 
-Los datos de entrenamiento son contenido multimodal procedente de fuentes públicas, datos de terceros y productos y servicios de Meta, curados y enriquecidos por redes de proveedores externos y personal de Meta. La model card no especifica el número de tokens de entrenamiento ni si se aplicaron etapas de RLHF o DPO. Como innovaciones destacadas, el modelo se distribuye con cuantizaciones entrenadas por QAD desde el modelo BF16 (NVFP4 e INT4), borradores DFlash-2 de unos 2,8B de parámetros y 5 capas (QAT W4A16) para decodificación especulativa, y codificadores de percepción con PTQ de precisión mixta. La pérdida media de precisión declarada es del 1,3% para NVFP4 y del 2,0% para INT4.
+No se dispone en la información proporcionada de detalles sobre el corpus de entrenamiento (número de tokens, composición del dataset ni si se aplicó RLHF o DPO al modelo base). Sí se documentan optimizaciones de ejecución en el paquete AXERA: compilación y caché automática de formas computacionales en `AXERA_CACHE_DIR`, atención de ventana en bloques diagonales para el ViT, prefill por bloques de 2048 tokens (`-b 2048 -ub 2048`) y decodificación especulativa DFlash2 con hasta 15 tokens de borrador por paso.
 
 ## Capacidades
 
-- Generación de texto y razonamiento en tareas complejas, con trazas de razonamiento más cortas que la versión 1.0.
-- Generación y edición de código, con soporte para tareas de programación multi-paso.
-- Capacidades agénticas: uso de herramientas (tool calling / function calling) y razonamiento multi-paso con secuencias de llamadas más concisas.
-- Multimodalidad de entrada: texto, imagen y vídeo; salida exclusivamente textual.
-- Manejo de contexto largo de más de 1M de tokens, orientado a flujos de trabajo de código y agentes de larga duración.
-- Decodificación especulativa con borradores DFlash-2 para acelerar la inferencia local.
-- Etiquetas think: la model card no detalla un modo de razonamiento explícito con etiquetas think, pero sí menciona trazas de razonamiento.
-- Idiomas: no disponible en la información proporcionada.
+- Generación de texto conversacional multi-turno en inglés y chino, servida mediante API OpenAI compatible (`/v1/chat/completions`).
+- Comprensión de imágenes (image-text-to-text): descripción de imágenes y preguntas sobre su contenido a través de `llama-mtmd-cli` o de la API con `--jinja` y `--image-max-tokens 1024`. El ejemplo de la model card identifica correctamente un autobús eléctrico y el texto rotulado en la imagen.
+- Razonamiento matemático: la model card documenta una derivación de series de Maclaurin como caso de prueba, con aceptación de borrador del 57,3% en DFlash2.
+- Generación de código: Python (por ejemplo, una implementación de LRU con TTL) con decodificación especulativa documentada.
+- Generación de contenido estructurado tipo SVG: la model card incluye un SVG generado en placa ("pelícano en bicicleta").
+- Contexto largo: ventanas de hasta 256K tokens con degradación medida del prefill y del decode.
+- Decodificación especulativa DFlash2 sin pérdida de calidad (verificación del token aceptado) mediante el modelo borrador suministrado.
+- No se menciona soporte explícito de tool calling, function calling, modo think, audio ni tiempos de razonamiento extendido; la model card no lo documenta.
 
 ## Casos de uso
 
-- Asistente de programación en local: con 1M+ tokens de contexto y soporte de tool calling, el modelo puede mantener sesiones de refactorización sobre repositorios completos y ejecutar herramientas de compilación o pruebas dentro de un bucle agéntico.
-- Agentes autónomos multi-paso: las trazas de razonamiento y las secuencias de llamadas a herramientas más concisas reducen el coste computacional en pipelines que encadenan varias acciones (búsqueda, edición, verificación).
-- Atención al cliente multimodal: el codificador ViT-G/14 permite procesar capturas de pantalla o imágenes enviadas por el usuario (por ejemplo, errores de una aplicación) junto con el texto de la conversación.
-- Análisis de vídeo e imagen en local: hasta 4.096 tokens visuales por imagen permiten describir, resumir o extraer información de documentos escaneados, diagramas y clips de vídeo sin enviar datos a la nube.
-- Despliegue en hardware de consumo y edge: las cuantizaciones INT4 y GGUF Q4_K, junto con los borradores DFlash-2, están pensadas para ejecutar el modelo en GPU de consumo, Apple Silicon (M5+ con aceleradores neuronales) y CPU.
-- Generación de código en producción con CI/CD: integrado mediante el servidor HTTP local de muse-inference o mediante llama.cpp, el modelo puede revisar diffs, generar pruebas y responder a peticiones de herramientas en pipelines automatizados.
-- Documentación técnica y extracción de información: con contexto de 1M+ tokens puede procesar manuales extensos o múltiples documentos y responder preguntas con citas sobre el contenido.
+- Asistentes de atención al cliente con contexto largo: con 256K tokens de ventana y 7,04 t/s de decode en esa longitud, el modelo puede mantener conversaciones multi-turno con manuales o historiales extensos incrustados en el prompt en inglés o chino.
+- Descripción y análisis de imágenes en el borde: la codificación ViT tarda 1,08 s en caliente para una imagen de 1080×810, adecuado para clasificación y etiquetado de imágenes en dispositivos sin núcleo GPU dedicado.
+- Generación de código asistida sobre NPU: el caso de Python con LRU+TTL muestra 23,22 t/s con DFlash2, apto para autocompletado y generación de scripts en entornos con AX8860.
+- Generación automática de gráficos vectoriales SVG: el ejemplo del pelícano demuestra la capacidad de producir SVG completo con la placa NPU, útil para generación procedural de iconos y diagramas.
+- Razón y tutoría matemática: las series de Maclaurin alcanzan 42,32 t/s con DFlash2 y una aceptación del 57,3%, lo que permite iteraciones de derivada simbólica y explicación paso a paso.
+- Inferencia en borde con requisitos de memoria estrictos: 16K de servicio con DFlash2 ocupa 24,9 GiB de CMM, y 256K sin especulación ocupa 20,4 GiB, lo que permite desplegar en placas de 48 GiB de CMM indefinidamente.
+- Servicio local compatible con OpenAI: `run.sh -s 8080` levanta un servidor con `/v1/chat/completions` que se integra en clientes y pipelines existentes sin cambiar el contrato.
+- Evaluación reproducible de rendimiento: `bench.sh` y los ficheros de prompt (`p_short.txt`, `p4k.txt`, `p8k.txt`, `p32k.txt`) permiten reproducir las curvas de escalado de contexto.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la información disponible. La model card solo declara la pérdida media de precisión de las cuantizaciones respecto al modelo BF16: 1,3% para NVFP4 y 2,0% para INT4.
+Los únicos datos disponibles son los de la model card, medidos sobre AX8860/AX8860P (NPU de 4 núcleos, commit `4d2942bed`), en estado caliente y con `-np 1 -ctxcp 0 --cache-ram 0`. No se publican resultados académicos estándar (MMLU, HumanEval, GSM8K, etc.).
+
+Escalado de contexto sin decodificación especulativa (modelo INT4-Q4_K):
+
+| Contexto | Prompt tokens | Prefill (t/s) | Decode (t/s) | Latencia/token |
+|---|---:|---:|---:|---:|
+| Corto | 16 | — | 10,87 | 92,0 ms |
+| 4K | 4.096 | 981,52 | 10,39 | 96,2 ms |
+| 32K | 32.768 | 781,72 | 9,36 | 106,8 ms |
+| 128K | 131.072 | 558,44 | 7,28 | 137,4 ms |
+| 256K | 253.952 | 417,20 | 7,04 | 142,0 ms |
+
+Decodificación especulativa DFlash2 frente a decode nativo (10,80 t/s, contexto 16K, CMM 24,9 GiB):
+
+| Tarea | Nativo (t/s) | DFlash2 (t/s) | Aceleración | Aceptación |
+|---|---:|---:|---:|---:|
+| Matemáticas (Maclaurin, 512 tok) | 10,80 | 42,32 | 3,92x | 57,3% (media 9,46 pasos, pico 64,6 t/s) |
+| SVG (pelícano en bici, 983 tok) | 10,80 | 30,56 | 2,83x | 43,7% |
+| Código (Python LRU+TTL, 512 tok) | 10,80 | 23,22 | 2,15x | 24,4% |
+| Preguntas técnicas en chino (512 tok) | 10,80 | 11,38 | 1,05x | 8,7% (media 2,28 pasos) |
+
+Visión: `bus.jpg` (1080×810), ViT de 50 capas a T=3888 en 1.074 ms más proyección a T=972 en 9 ms, total 1.083 ms en caliente.
+
+Otro dato: la memoria CMM necesaria es 20,4 GiB a 256K y 24,9 GiB a 16K con DFlash2.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: el repositorio GGUF ocupa 19,2 GB, por lo que la cuantización Q4_K requiere aproximadamente 18-20 GB de memoria para los pesos, más la caché KV y el proyector de visión. En contexto muy largo (1M+ tokens) la caché KV puede crecer de forma significativa, aunque el patrón de atención local/global con ventana de 2048 y KV en INT4 (grupo 32) en capas globales mitiga el coste.
-- GPU recomendadas: GPU Blackwell de NVIDIA para NVFP4 nativo; GPU NVIDIA pre-Blackwell, AMD e Intel para INT4/INT8; Apple Silicon M5+ con aceleradores neuronales para INT8 nativo.
-- GPU de consumo: el formato Q4_K de 19,2 GB puede caber en GPU de consumo de 24 GB (por ejemplo, RTX 4090) con contexto moderado; en 16 GB no cabe con el proyector de visión incluido.
-- Opciones de despliegue: llama.cpp (este repositorio GGUF), muse-inference (motor propio basado en PyTorch, ExecuTorch y Helion con servidor HTTP local, tool calling y multi-sesión). No se mencionan vLLM, Ollama ni TGI en la información disponible.
-- Latencia y throughput: no disponibles. La model card indica que la decodificación especulativa con DFlash-2 acelera la inferencia local, pero no aporta cifras.
+- Acelerador objetivo: AX8860 / AX8860P (NPU de 4 núcleos); SDK AXERA V0.9.0+.
+- Memoria CMM: 20,4 GiB con 256K de contexto sin especulación; 24,9 GiB para servir 16K con DFlash2; la model card indica que las variantes de 48 GiB, 64 GiB y 112 GiB son válidas.
+- GPU consumidoras: no aplica; el paquete se ejecuta mediante el backend `ggml-axera` y no se documenta ejecución en GPU convencionales (no disponible).
+- Despliegue: binarios estáticos en `bin/` (`llama-server`, `llama-completion`, `llama-mtmd-cli`, `llama-perplexity`) para aarch64; los pesos son GGUF estándar y, en principio, los mismos ficheros pueden cargarse con llama.cpp convencional, aunque el rendimiento documentado es el de NPU AX8860.
+- Latencia y rendimiento: 92,0–142,0 ms por token según contexto (sin especulación); 42,32 t/s en caliente en matemáticas con DFlash2; prefill de 981,52 t/s a 4K y 417,20 t/s a 256K.
+- Primer arranque: compilación de formas y coste de caché de aproximadamente 1 minuto; las ejecuciones posteriores cargan la caché en milisegundos.
 
 ## Comparativa con modelos similares
 
-No se han proporcionado datos de benchmarks ni de modelos comparables en la información disponible. La única comparación interna es entre las dos cuantizaciones del propio modelo:
+No se dispone de datos de otros modelos en la información proporcionada, por lo que las filas alternativas figuran como no disponible.
 
-| Variante | Hardware objetivo | Pérdida de precisión media |
-|---|---|---|
-| NVFP4 | GPU Blackwell de NVIDIA | 1,3% |
-| INT4 (INT4w/INT8a) | Apple M5+, NVIDIA pre-Blackwell, AMD/Intel, CPU | 2,0% |
+| Modelo | Parámetros | Contexto | Licencia | Backend/Acceso | Rendimiento documentado |
+|---|---|---|---|---|---|
+| Muse-Glimmer-1.5-30B-AX8860-llama.cpp | 27,85B | 256K | apache-2.0 (metadatos) | llama.cpp + ggml-axera sobre AX8860 | 7,04–42,32 t/s según contexto y DFlash2 |
+| Muse-Glimmer-1.5-30B-GGUF (modelo base) | no disponible (el repo base comparte cuantización) | no disponible | LICENSE/USAGE_POLICY.md del upstream | GGUF estándar | no disponible |
+| Alternativa 1 (mismo tamaño o tarea) | no disponible | no disponible | no disponible | no disponible | no disponible |
+| Alternativa 2 (mismo tamaño o tarea) | no disponible | no disponible | no disponible | no disponible | no disponible |
 
 ## Limitaciones y advertencias
 
-- Sesgos conocidos: no se detallan en la model card; al entrenarse con datos públicos, de terceros y de productos de Meta, es esperable heredar sesgos de esas fuentes.
-- Riesgo de alucinación: no se cuantifica en la información disponible; como todo modelo generativo, puede producir contenido incorrecto, especialmente en tareas de código y razonamiento multi-paso.
-- Limitaciones de contexto o idioma: la lista de idiomas soportados no está disponible; el contexto de 1M+ tokens exige memoria adicional y puede degradar la calidad en los extremos de la ventana.
-- Restricciones de licencia: Apache 2.0 permite uso comercial, modificación y redistribución con atribución; no se indican restricciones adicionales en la información disponible.
-- Caveats para producción: el soporte nativo de Muse Glimmer 1.5 aún no ha llegado a los motores upstream, por lo que la model card remite a una guía temporal de inicio; este repositorio es una conversión de terceros (AXERA-TECH) a GGUF y no está avalado por Meta. La cuantización INT4 pierde un 2,0% de precisión media frente a BF16.
-- El repositorio no tiene descargas ni likes en el momento de la consulta, lo que reduce la evidencia comunitaria sobre su funcionamiento.
+- La model card y los metadatos solo declaran inglés y chino como idiomas; no hay evaluación de calidad en español.
+- La cuantización INT4-Q4_K introduce degradación de calidad frente al modelo en precisión completa; no se publican evaluaciones perplejidad/MMLU con esta cuantización.
+- Los benchmarks publicados utilizan un único usuario (`-np 1`) y contexto de 16K–256K; no se documenta rendimiento con batching múltiple ni en cargas concurrentes.
+- La decodificación especulativa DFlash2 reduce su eficacia en chino (1,05x, aceptación del 8,7%), y en código la aceptación es del 24,4%, por lo que la ganancia varía mucho por dominio.
+- La licencia de los metadatos es apache-2.0, pero los pesos heredan la LICENSE y el USAGE_POLICY.md del modelo base `meta-models/Muse-Glimmer-1.5-30B-GGUF`, que hay que revisar antes de uso comercial; la model card remite explícitamente a ellos.
+- El paquete está destinado a AX8860/AX8860P con SDK V0.9.0+; los binarios incluidos son aarch64 estáticos y no se documenta ejecución en otras plataformas.
+- El primer arranque tiene una latencia de compilación de aproximadamente 1 minuto por forma nueva; los ficheros descargados de HF no conservan permisos de ejecución y deben lanzarse con `sh`.
+- Riesgo de alucinación y sesgos no se han evaluado de forma específica; el modelo se apoya en un corpus de entrenamiento no publicado en la información disponible.
+- El tamaño de contexto de 256K compensa parcialmente la ventana, pero el decode cae a 7,04 t/s en ese extremo, lo que limita la fluidez percibida en tareas de generación larga.
+- No se documenta soporte de tool calling ni agentes; no debe asumirse sin pruebas propias.
 
 ## Enlaces
 
 - Repositorio Hugging Face: https://huggingface.co/AXERA-TECH/Muse-Glimmer-1.5-30B-AX8860-llama.cpp
-- Modelo base: https://huggingface.co/meta-models/Muse-Glimmer-1.5-30B
-- Guía de inicio: https://huggingface.co/meta-models/Muse-Glimmer-1.5-30B/blob/main/GETTING_STARTED.md
-- Colección Muse Glimmer 1.5: https://huggingface.co/collections/meta-models/muse-glimmer-15
-- Licencia Apache 2.0: https://www.apache.org/licenses/LICENSE-2.0
-- Paper del codificador de percepción: https://arxiv.org/abs/2504.13181
-- Paper sobre cuantización de KV cache: https://arxiv.org/abs/2609.19969
-- Blog de DFlash-2: https://inco.ai/blog/dflash2/
-- Blog sobre quantization-aware training: https://developer.nvidia.com/blog/how-quantization-aware-training-enables-low-precision-accuracy-recovery/
+- Modelo base GGUF: https://huggingface.co/meta-models/Muse-Glimmer-1.5-30B-GGUF
+- Ficheros citados en la model card (relativos al repositorio): `Muse-Glimmer-1.5-30B-INT4-Q4_K.gguf`, `dflash-Muse-Glimmer-1.5-30B-INT4-Q4_K.gguf`, `mmproj-Muse-Glimmer-1.5-30B-INT4.gguf`, `run.sh`, `bench.sh`, `pelican.svg`, `pelican.png`, `bus.jpg`, `LICENSE`, `USAGE_POLICY.md`.
+- Paper, blog, demo o repositorio de código adicional: no disponible.

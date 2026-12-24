@@ -2,112 +2,118 @@
 
 ## Resumen
 
-Qwen3.8-Flash-Next-gizstack es un empaquetado del modelo Qwen3.8-Flash-Next (125 000 millones de parámetros totales, 6 000 millones activos por token) en el formato de pesos propietario de Vok, publicado por el usuario gizai a partir de los checkpoints `nvidia/Qwen3.8-Flash-Next-NVFP4` y `Qwen/Qwen3.8-Flash-Next`. Se trata de un modelo de lenguaje y visión de arquitectura MoE con 512 expertos por capa, una tabla de embeddings de n-gramas con hash de 51 000 millones de parámetros y un drafter MTP nativo de 4000 millones de parámetros para decodificación especulativa.
+Qwen3.8-Flash-Next-gizstack es un paquete multimodal preconvertido del modelo Qwen/Qwen3.8-Flash-Next, publicado por el usuario gizai bajo el formato de pesos Vok (quant_method gizstack) y derivado de la version cuantizada NVFP4 de NVIDIA (nvidia/Qwen3.8-Flash-Next-NVFP4). Se trata de un modelo MoE de 125 000 millones de parametros totales con 6 000 millones activos por token, repartidos en 512 expertos por capa, al que se suman una tabla de n-gramas hasheados de 51 000 millones de parametros, un drafter MTP nativo de 4 000 millones y una torre de vision.
 
-El empaquetado está pensado para ejecutarse con `vok serve`, un motor de inferencia sin dependencias de Python que mantiene los pesos residentes en VRAM en una única GPU de 96 GB (RTX PRO 6000) o, mediante particionado automático de expertos entre VRAM y RAM del host, en una RTX 5090 de 32 GB. No es un checkpoint estándar NVFP4, FP8 ni GGUF: vLLM, Transformers y llama.cpp no pueden cargarlo.
+El modelo resuelve el despliegue de inferencia multimodal de gran escala en hardware acotado: puede ejecutarse integramente en VRAM en una unica GPU RTX PRO 6000 de 96 GB con decodificacion especulativa MTP activa (hasta 255 tok/s en solitario segun el autor), o en modo estratificado en una RTX 5090 de 32 GB con 128 GB de RAM del sistema. Su relevancia actual radica en que combina vision-lenguaje, MoE de activacion dispersa, cuantizacion FP4 (E2M1 con escalas de bloque E4M3) y endpoints compatibles con OpenAI, Anthropic y MCP, todo empaquetado en un unico repositorio de 103,3 GB.
 
-Su relevancia radica en que demuestra inferencia local de un modelo MoE de 125B con decodificación especulativa nativa a velocidades de 255 tok/s en solitario y más de 1200 tok/s agregados con 32 peticiones concurrentes, sin necesidad de un clúster de 8× B200.
+Es importante senalar que no es un modelo cargable con transformers, vLLM, SGLang ni llama.cpp: requiere el runtime vok (version >= 0.4.6, Apache-2.0).
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | MoE (transformer con mezcla de expertos), 512 expertos por capa, con tabla de embeddings de n-gramas con hash y drafter MTP nativo |
-| Parametros totales | 125 000 millones (más 51 000 millones en la tabla de n-gramas y 4000 millones en el drafter MTP) |
-| Parametros activos | 6000 millones por token |
-| Longitud de contexto | Hasta 65 536 tokens (configurado con `--context 65536`; también validado con 32 768) |
-| Tipos de cuantizacion | FP4 (formato Vok derivado de NVFP4); KV cache en Q8 o Q4; tabla de n-gramas en Q4_0 |
-| Idiomas soportados | Inglés, chino, coreano, japonés y multilingüe |
-| Licencia | NVIDIA Open Model License y Qwen Community License 1.0 (la herramienta `vok` y el motor `@vok/llm` son Apache-2.0) |
-| Formato de pesos | Formato Vok (paquete con ramas por formato, rama `fp4` en `main`); no compatible con safetensors estándar, GGUF, NVFP4 ni FP8 |
-| Tamano del repositorio | 103,3 GB (96,2 GiB) de descarga |
-| Modalidad | Image-text-to-text (visión y lenguaje) |
-| Pipeline | image-text-to-text |
+| Arquitectura | MoE transformer multimodal (vision-language), 512 expertos por capa, con drafter MTP nativo (1 capa MoE + hyper-connection) y tabla de n-gramas hasheados |
+| Parametros totales | 125 000 millones (125B) en el modelo base; adicionalmente 51B en la tabla de n-gramas hasheados, 4B en el drafter MTP y torre de vision aparte |
+| Parametros activos | 6 000 millones (6B) por token |
+| Longitud de contexto | Hasta 65 536 tokens configurada en los ejemplos de despliegue (32 768 en modo estratificado 32 GB) |
+| Tipos de cuantizacion | Vok FP4 (E2M1 con escalas de bloque E4M3) en expertos y capas lineales enrutadas; Q4_0 para los n-gramas hasheados; KV cache en Q8 o Q4 segun configuracion |
+| Idiomas soportados | Ingles (en), chino (zh), coreano (ko), japones (ja) y multilingue |
+| Licencia | NVIDIA Open Model License + Qwen Community License 1.0 para los pesos; runtime vok bajo Apache-2.0 |
+| Formato de pesos | Safetensors con layout Vok (rama `fp4`, equivalente a `main`); ficheros separados `visual.safetensors` para vision; no compatible con transformers, vLLM, SGLang ni llama.cpp |
 
 ## Arquitectura y entrenamiento
 
-La arquitectura es un transformer de mezcla de expertos (MoE) con 512 expertos por capa y 6000 millones de parámetros activos sobre un total de 125 000 millones. Incorpora dos componentes adicionales: una tabla de embeddings de n-gramas con hash de 51 000 millones de parámetros (mapeada a GPU en cuantización Q4_0, ocupando 28,8 GB) y un drafter MTP (multi-token prediction) nativo de 4000 millones de parámetros que habilita decodificación especulativa sin modelo auxiliar externo.
+El modelo es un transformer de mezcla de expertos (MoE) con 512 expertos por capa y 6 000 millones de parametros activos sobre un total de 125 000 millones, disenado para activacion dispersa de alta granularidad. Sobre esa base se anaden tres componentes diferenciados: una tabla de n-gramas hasheados de 51 000 millones de parametros (cuantizada a Q4_0 y mapeada para acceso desde GPU), un drafter MTP (multi-token prediction) nativo de 4 000 millones de parametros que consta de una capa MoE con hyper-connection y se emplea para decodificacion especulativa, y una torre de vision que habilita el procesamiento de imagen y texto de forma conjunta.
 
-El empaquetado se deriva de `nvidia/Qwen3.8-Flash-Next-NVFP4`, a su vez basado en `Qwen/Qwen3.8-Flash-Next`. No se dispone de información sobre el número de tokens de entrenamiento, la composición del dataset ni si se aplicaron técnicas de RLHF o DPO. El modelo soporta decodificación especulativa mediante el drafter MTP integrado, lo que multiplica el throughput en comparación con decodificación autorregresiva estándar.
+La cuantizacion procede de la version NVFP4 de NVIDIA, reconvertida al layout Vok con cuantizacion FP4 E2M1 y escalas de bloque E4M3 en expertos y lineales enrutadas. No se dispone de informacion sobre el numero de tokens de entrenamiento, la composicion del dataset ni si se aplicaron fases de RLHF o DPO, ya que la documentacion disponible corresponde solo al paquete convertido y no al modelo base.
 
 ## Capacidades
 
-- Generación de texto, razonamiento, código, matemáticas y JSON estructurado (validado con puertas de corrección dinámica: aritmética exacta, esquema JSON estricto y needle-in-a-haystack de 15 000 tokens).
-- Comprensión de imágenes y texto (pipeline image-text-to-text), aunque las configuraciones verificadas del README usan `--no-vision`.
-- Soporte de tool calling y function calling, con compatibilidad declarada con APIs de OpenAI y Anthropic.
-- Soporte de agentes y razonamiento multi-paso (etiquetas think mencionadas en los tags del modelo).
-- Integración con MCP (Model Context Protocol).
-- Capacidades multilingües en inglés, chino, coreano, japonés y otros idiomas.
-- Decodificación especulativa nativa mediante drafter MTP.
-- Modo de servicio con múltiples slots concurrentes (hasta 32 en RTX PRO 6000, 16 en RTX 5090).
+- Generacion de texto y razonamiento en conversaciones multi-turno.
+- Procesamiento multimodal imagen-texto (pipeline image-text-to-text), con torre de vision cargada bajo demanda y opcion `--no-vision` para uso solo textual.
+- Decodificacion especulativa mediante drafter MTP nativo (`--draft mtp` en modo residente en 96 GB; `--drafts 0` en modo estratificado).
+- Soporte multilingue en ingles, chino, coreano y japones.
+- Compatibilidad con la API de OpenAI (`/v1/chat/completions`, `/v1/responses`, `/v1/completions`).
+- Compatibilidad con la API nativa de Anthropic (`/v1/messages`), con integracion para Claude Code mediante `vok connect claude`.
+- Soporte MCP (`/mcp`) para integracion con herramientas y agentes.
+- Gestion de memoria en tiempo de ejecucion: liberacion y reactivacion de VRAM (`POST /v1/sleep` y `/v1/wake` en Linux CUDA; `/api/models/unload` en cualquier sistema).
+- Endpoint local `/monitor` para supervision del servicio.
+- Modo por turnos con slots configurables (hasta 32 slots en 96 GB, 16 en 32 GB estratificado).
 
 ## Casos de uso
 
-- Atención al cliente automatizada: el modelo gestiona conversaciones multi-turno con hasta 65 536 tokens de contexto y 32 slots concurrentes, manteniendo un TTFT de 64-208 ms en RTX PRO 6000, adecuado para chats de soporte con historial largo.
-- Generación de código en producción: soporta tool calling y APIs compatibles con OpenAI y Anthropic, lo que permite integrarlo en pipelines de CI/CD y asistentes de código con 255 tok/s en solitario.
-- Agentes autónomos multi-paso: la combinación de MCP, function calling y razonamiento multi-paso permite construir agentes que ejecutan tareas encadenadas; el benchmark de 32× Agents alcanza 356 tok/s agregados en RTX PRO 6000.
-- Análisis de documentos largos: la validación de needle-in-a-haystack con 15 000 tokens y el prefill de 8317 tok/s en prompts de 16K lo hacen apto para resumen y extracción de información sobre documentos extensos.
-- Generación de JSON estructurado: la puerta de corrección de esquema JSON estricto y los 247,6 tok/s en carga JSON lo hacen adecuado para extracción de datos y salidas estructuradas en backends.
-- Despliegue local en estación de trabajo: con una RTX 5090 de 32 GB y 128 GB de RAM se obtienen 44-67 tok/s en solitario mediante particionado de expertos, suficiente para asistentes personales o prototipos sin infraestructura de servidor.
-- Procesamiento multimodal: aunque las configuraciones verificadas desactivan la visión, el modelo base es image-text-to-text y puede emplearse para descripción de imágenes y preguntas visuales si se habilita.
+- Atencion al cliente automatizada: con 65 536 tokens de contexto y 32 slots concurrentes, el modelo puede mantener conversaciones multi-turno largas con historial extenso y atender a decenas de usuarios en paralelo en una sola GPU.
+- Asistentes de codigo integrados en IDE: la compatibilidad con la API de Anthropic y el comando `vok connect claude` permiten enchufarlo directamente a Claude Code; sus 255 tok/s en carga de codigo reducen la latencia percibida en autocompletado y refactorizacion.
+- Analisis de documentos con imagenes: la torre de vision permite extraer informacion de capturas, diagramas y documentos escaneados, con el resultado integrado en un pipeline de texto.
+- Agentes autonomos con herramientas: el soporte MCP y los endpoints compatibles permiten orquestar flujos multi-paso donde el modelo invoca herramientas externas y razona sobre las respuestas.
+- Procesamiento por lotes de alto rendimiento: en modo 32x paralelo el autor reporta 1 253 tok/s agregados (2 608 tok/s de pico), adecuado para clasificacion, resumen o extraccion a gran escala.
+- Despliegue en estacion de trabajo con GPU de consumo: el modo estratificado en RTX 5090 de 32 GB con 128 GB de RAM habilita entornos de desarrollo o prototipado sin necesidad de GPU de centro de datos.
+- Servicio multi-tenant con liberacion de memoria: los endpoints `/v1/sleep` y `/v1/wake` permiten compartir una GPU entre varios modelos descargando y recargando pesos bajo demanda.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks académicos (MMLU, HumanEval, GSM8K) en la información disponible. Los únicos datos de rendimiento son mediciones de throughput del motor Vok:
+No se han publicado resultados de benchmarks de calidad del modelo (MMLU, HumanEval, GSM8K, etc.) en la informacion disponible. El autor publica mediciones de rendimiento del runtime en VokBench, todas superando las tres puertas de correccion dinamica (`exact_pass=1`: aritmetica, JSON estricto y recuperacion de aguja a 15K tokens).
 
-| Plataforma | Carga | Concurrencia | Solo tok/s | Agregado tok/s | Pico tok/s | TTFT p50 |
-|---|---|---:|---:|---:|---:|---:|
-| RTX PRO 6000 (96 GB) | Código | 1 | 255,2 | 255,2 | 255,2 | 74 ms |
-| RTX PRO 6000 (96 GB) | JSON | 1 | 247,6 | 247,6 | 247,6 | 70 ms |
-| RTX PRO 6000 (96 GB) | Prosa | 1 | 237,4 | 237,4 | 237,4 | 138 ms |
-| RTX PRO 6000 (96 GB) | Chat | 1 | 229,6 | 229,6 | 229,6 | 64 ms |
-| RTX PRO 6000 (96 GB) | Parallel | 32 | 39,2 | 1253 | 2608 | 208 ms |
-| RTX PRO 6000 (96 GB) | Agents | 32 | 11,1 | 356,0 | 1852 | 434 ms |
-| RTX 5090 (32 GB, tiered) | Prosa | 1 | 66,9 | 66,9 | 66,9 | 390 ms |
-| RTX 5090 (32 GB, tiered) | Código | 1 | 54,4 | 54,4 | 54,4 | 385 ms |
-| RTX 5090 (32 GB, tiered) | Parallel | 16 | 5,2 | 83,5 | 115 | 747 ms |
+**1x RTX PRO 6000 Blackwell Server Edition (96 GB GDDR7, residente en VRAM + MTP)**
 
-Prefill en RTX PRO 6000: 6753 tok/s con prompts de 2K y 8317 tok/s con prompts de 16K. Prefill en RTX 5090 (tiered): 804 tok/s en prompts de 2,7K y 792 tok/s en prompts de 22,4K. Todas las ejecuciones superaron las tres puertas de corrección dinámica (aritmética exacta, esquema JSON estricto y needle-in-a-haystack de 15K tokens).
+| Carga | Concurrencia | Solo tok/s | Agregado tok/s | Pico tok/s | Prefill tok/s | TTFT (p50) | Potencia |
+|---|---:|---:|---:|---:|---:|---:|---:|
+| 1x Code | 1 | 255,2 | 255,2 | 255,2 | — | 74 ms | 296 W |
+| 1x JSON | 1 | 247,6 | 247,6 | 247,6 | — | 70 ms | 284 W |
+| 1x Prose | 1 | 237,4 | 237,4 | 237,4 | — | 138 ms | 299 W |
+| 1x Chat | 1 | 229,6 | 229,6 | 229,6 | — | 64 ms | 304 W |
+| Prefill 2K | 1 | 163,6 | 163,6 | 163,6 | 6 753 | 408 ms (86 ms en caliente) | 255 W |
+| Prefill 16K | 1 | 141,6 | 141,6 | 141,6 | 8 317 | 2 692 ms (137 ms en caliente) | 297 W |
+| 4x Parallel | 4 | 102,5 | 409,9 | 462 | — | 99 ms | 365 W |
+| 8x Parallel | 8 | 74,7 | 597,8 | 818 | — | 93 ms | 329 W |
+| 16x Parallel | 16 | 32,6 | 522,1 | 1 238 | — | 123 ms | 327 W |
+| 32x Parallel (warm swarm) | 32 | 39,2 | 1 253 | 2 608 | — | 208 ms | 374 W |
+| 32x Agents | 32 | 11,1 | 356,0 | 1 852 | — | 434 ms | 298 W |
+
+Los datos de la prueba en RTX 5090 estratificada figuran truncados en la informacion disponible, por lo que no se reproducen cifras de esa configuracion.
 
 ## Requisitos de hardware
 
-- VRAM: 96 GB para ejecución 100 % residente en VRAM (RTX PRO 6000). Con 32 GB (RTX 5090) el modelo funciona mediante particionado automático de expertos entre VRAM y RAM del host fijada.
-- RAM del sistema: mínimo 96 GB, recomendado 128 GB (la RTX 5090 verificada usó 108 GB de RAM).
-- Almacenamiento: 103,3 GB de descarga.
-- GPU recomendadas: NVIDIA RTX PRO 6000 Blackwell Server Edition (96 GB, verificada) y NVIDIA GeForce RTX 5090 (32 GB, verificada en modo tiered). No hay datos para A100, H100 ni otras GPU.
-- Cabe en GPU de consumo: sí, en RTX 5090 de 32 GB con 128 GB de RAM del sistema, a costa de menor throughput (44-67 tok/s en solitario frente a 230-255 tok/s en RTX PRO 6000).
-- Opciones de despliegue: exclusivamente `vok serve` (Linux x86-64, macOS y Windows x64). No es compatible con vLLM, Transformers ni llama.cpp.
-- Latencia y throughput: TTFT de 64-138 ms en solitario en RTX PRO 6000 y de 385-531 ms en RTX 5090; pico de 2608 tok/s en 32× Parallel en RTX PRO 6000.
+- VRAM estimada: 96 GB para ejecucion 100 % residente con MTP; 32 GB de VRAM mas 128 GB de RAM del sistema (minimo 96 GB) para el modo estratificado automatico.
+- GPU recomendada: RTX PRO 6000 Blackwell Server Edition de 96 GB (configuracion verificada por el autor).
+- GPU de consumo compatible: RTX 5090 de 32 GB en modo estratificado, con 128 GB de RAM del sistema; el autor valida tambien contexto de 65 536 tokens en esa misma tarjeta.
+- Reparto de pesos descargados (103,3 GB / 96,2 GiB): 72,09 GB de modelo, 28,80 GB de n-gramas Q4_0, 1,51 GB de MTP y 898 MB de vision.
+- Opciones de despliegue: exclusivamente el runtime vok (>= 0.4.6, Apache-2.0), disponible para Linux x86-64 y ARM64, macOS Apple Silicon e Intel, y Windows x64. No es cargable en vLLM, SGLang, llama.cpp ni transformers.
+- Comandos de arranque verificados: `vok serve vok-sh/Qwen3.8-Flash-Next-Vok --slots 32 --context 65536 --kv 8 --no-vision --draft mtp` en 96 GB; `--slots 16 --context 32768 --kv 4 --no-vision --drafts 0` en 32 GB estratificado.
+- Latencia y throughput: segun los datos de VokBench, TTFT p50 entre 64 y 138 ms en solitario y throughput de 229,6 a 255,2 tok/s segun carga; hasta 1 253 tok/s agregados con 32 peticiones paralelas.
+- Instalacion del runtime: `curl -fsSL https://vok.sh/install | sh -s -- --profile ai` en Linux y macOS; en Windows PowerShell con `$env:VOK_INSTALL_PROFILE='ai'; irm https://vok.sh/install.ps1 | iex`. Descarga previa con `vok pull` y chat interactivo con `vok chat`.
 
 ## Comparativa con modelos similares
 
-No se dispone de datos de benchmarks ni de especificaciones de modelos comparables en la información proporcionada. La comparativa se limita a los dos checkpoints de los que deriva:
+| Modelo | Parametros (total / activos) | Contexto | Formato / runtime | Licencia | Disponibilidad |
+|---|---|---|---|---|---|
+| gizai/Qwen3.8-Flash-Next-gizstack | 125B / 6B (+51B n-gramas, +4B MTP) | 65 536 | Safetensors Vok FP4, solo runtime vok | NVIDIA Open Model License + Qwen Community License 1.0 | Hugging Face, 93 descargas |
+| Qwen/Qwen3.8-Flash-Next | 125B / 6B | no disponible | Safetensors, ecosistema estandar | Qwen Community License 1.0 | Hugging Face |
+| nvidia/Qwen3.8-Flash-Next-NVFP4 | 125B / 6B | no disponible | NVFP4, orientado a NVIDIA TensorRT-LLM | NVIDIA Open Model License | Hugging Face |
 
-| Modelo | Parametros | Contexto | Licencia | Disponibilidad |
-|---|---|---|---|---|
-| Qwen3.8-Flash-Next-gizstack (Vok FP4) | 125B totales / 6B activos | 65 536 | NVIDIA Open Model License + Qwen Community License 1.0 | Hugging Face, solo con `vok serve` |
-| nvidia/Qwen3.8-Flash-Next-NVFP4 | No disponible | No disponible | NVIDIA Open Model License | Hugging Face (formato NVFP4) |
-| Qwen/Qwen3.8-Flash-Next | No disponible | No disponible | Qwen Community License 1.0 | Hugging Face |
-
-No se dispone de información sobre alternativas de otros fabricantes con las que comparar parámetros, contexto o rendimiento.
+Los tres modelos comparten base (el paquete de gizai es una conversion del NVFP4 de NVIDIA, que a su vez deriva del modelo de Qwen). La diferencia practica esta en el runtime y el formato: el original de Qwen y la version NVFP4 son utilizables con pilas estandar, mientras que este paquete exige vok y anade el drafter MTP, la tabla de n-gramas y la gestion de slots y de memoria por peticiones. No se dispone de datos de rendimiento de los otros dos modelos en la informacion proporcionada, por lo que no se puede comparar su calidad ni su throughput.
 
 ## Limitaciones y advertencias
 
-- Formato propietario: el checkpoint no es un NVFP4, FP8 ni GGUF estándar; vLLM, Transformers y llama.cpp no pueden cargarlo, lo que limita la portabilidad y obliga a usar el motor Vok.
-- Requisitos de memoria elevados: 96 GB de VRAM o, en su defecto, 32 GB de VRAM más al menos 96 GB de RAM del sistema (128 GB recomendados).
-- Licencia: el uso está sujeto a la NVIDIA Open Model License y a la Qwen Community License 1.0, con restricciones que deben revisarse antes de un despliegue comercial.
-- Visión desactivada en las configuraciones verificadas: los benchmarks publicados usan `--no-vision`, por lo que el rendimiento multimodal no está verificado.
-- Riesgo de alucinación: no se han publicado evaluaciones de fiabilidad factual ni de sesgos; como todo modelo generativo, puede producir contenido incorrecto.
-- Cobertura de idiomas: no se menciona el español entre los idiomas soportados (inglés, chino, coreano, japonés y multilingüe), por lo que el rendimiento en castellano no está garantizado.
-- Datos de entrenamiento no disponibles: se desconoce el número de tokens, la composición del dataset y si hubo RLHF o DPO.
-- Reputación del repositorio: 68 descargas y 0 likes en el momento de la consulta; es un empaquetado de terceros (gizai) sobre checkpoints de NVIDIA y Qwen, no una publicación oficial.
+- Compatibilidad restringida: los pesos no son cargables por transformers, vLLM, SGLang ni llama.cpp; cualquier integracion debe pasar por el runtime vok, lo que limita el ecosistema de herramientas disponibles.
+- Licencia: los pesos estan bajo NVIDIA Open Model License mas Qwen Community License 1.0; hay que revisar ambas condiciones antes de un uso comercial, en especial las clausulas de la licencia comunitaria de Qwen.
+- Contexto maximo: los ejemplos verificados llegan a 65 536 tokens; no se documenta una ventana superior.
+- Idiomas: solo se declaran ingles, chino, coreano y japones; el rendimiento en castellano no esta documentado y debe validarse empiricamente.
+- Alucinacion y sesgos: no hay informacion sobre evaluaciones de sesgo, seguridad o tasas de alucinacion del modelo base ni del paquete convertido.
+- Requisito de version: se exige `vok >= 0.4.6`; versiones anteriores pueden no interpretar correctamente el layout de pesos ni los n-gramas.
+- Modo estratificado: con 32 GB de VRAM y 128 GB de RAM la inferencia depende del ancho de banda de memoria del sistema; el propio autor desactiva el drafter MTP en esa configuracion (`--drafts 0`) por razones de presupuesto de memoria.
+- Procedencia: el repositorio es una conversion de terceros (usuario gizai) y no una publicacion oficial de Qwen ni de NVIDIA; conviene mantener registro de los hashes y la licencia al distribuir derivados.
+- Metadatos: la ficha de Hugging Face declara un recuento de parametros sin verificar, por lo que las cifras de tamano deben tomarse de la model card y del tamano del repositorio (103,3 GB), no del campo de parametros de la plataforma.
+- Los nombres de modelo en los comandos del autor (`vok-sh/Qwen3.8-Flash-Next-Vok`) difieren del ID del repositorio (`gizai/Qwen3.8-Flash-Next-gizstack`); debe ajustarse el argumento al identificador correcto antes de desplegar.
 
 ## Enlaces
 
-- Repositorio en Hugging Face: https://huggingface.co/gizai/Qwen3.8-Flash-Next-gizstack
-- Modelo base NVFP4: https://huggingface.co/nvidia/Qwen3.8-Flash-Next-NVFP4
-- Modelo base original: https://huggingface.co/Qwen/Qwen3.8-Flash-Next
-- Documentación del formato Vok: https://vok.sh/docs/platform/llm-formats#the-vok-weights-format
-- Repositorio de Vok: https://github.com/vok-sh/vok
-- Benchmarks VokBench: https://bench.vok.sh/models/qwen3.8-flash-next
-- Instalador de Vok: https://vok.sh/install
+- Hugging Face: https://huggingface.co/gizai/Qwen3.8-Flash-Next-gizstack
+- Rama `fp4` (identica a `main`): https://huggingface.co/vok-sh/Qwen3.8-Flash-Next-Vok/tree/fp4
+- Modelo base (NVFP4): https://huggingface.co/nvidia/Qwen3.8-Flash-Next-NVFP4
+- Modelo base (Qwen): https://huggingface.co/Qwen/Qwen3.8-Flash-Next
+- Documentacion del formato de pesos Vok: https://vok.sh/docs/platform/llm-formats#the-vok-weights-format
+- Instalador de vok: https://vok.sh/install
+- Repositorio del runtime vok: https://github.com/vok-sh/vok/releases/latest
+- Paquetes de vok: https://vok.sh/packages
+- Resultados VokBench: https://bench.vok.sh/models/qwen3.8-flash-next

@@ -2,109 +2,101 @@
 
 ## Resumen
 
-Muse-Glimmer-1.5-30B-EXL3-KFC-3.35bpw es una cuantizacion de 3,35 bits por peso (bpw) del modelo base meta-models/Muse-Glimmer-1.5-30B, publicada por el usuario spiritbuun. Emplea la tecnica EXL3-KFC (Kronecker-Fisher Calibrated EXL3), que combina Block-LDLQ bidireccional con asignacion fraccional de bits por tensor guiada por KLD directo, calibracion KL de RMSNorm y un lm_head calibrado a 6 bits. El resultado es un checkpoint de 14,28 GB en disco que ocupa 13,30 GiB de VRAM para el modelo de texto completo.
+Muse-Glimmer-1.5-30B-EXL3-KFC-3.35bpw es una cuantizacion de alta fidelidad en formato EXL3 del modelo base `meta-models/Muse-Glimmer-1.5-30B`, publicada por el usuario de Hugging Face spiritbuun. La tecnica empleada, denominada EXL3-KFC (Kronecker-Fisher Calibrated EXL3), combina Block-LDLQ de dos lados con una asignacion de bits fraccionaria por tensor guiada por KLD directo, lo que permite comprimir el modelo a 3,35 bits por peso (bpw) manteniendo una divergencia KL muy baja respecto al modelo original.
 
-El modelo base es un transformer de 30.000 millones de parametros con un decodificador de texto de 52 capas (39 de atencion con ventana deslizante y 13 de atencion global), lo que sugiere soporte de contexto muy largo; la model card menciona preparacion para 1M de contexto con TurboQuant KV en el motor buun-llama-cpp. Incluye ademas capacidad de vision mediante proyectores multimodales opcionales empaquetados en el mismo repositorio.
+El checkpoint ocupa unos 14,28 GB en disco y requiere aproximadamente 13,30 GiB de VRAM para el nucleo del decodificador de texto, lo que lo hace desplegable en una unica GPU de 24 GB (RTX 3090/4090) con margen para cache KV de contexto largo. Incluye ademas una torre de vision cuantizada a 6,0 bpw embebida en los safetensors (1,35 GiB), y es compatible con decodificacion especulativa mediante el drafter DFlash-2.
 
-Su relevancia radica en que demuestra que una cuantizacion agresiva de 3,35 bpw puede caber en una GPU de 24 GB (RTX 3090/4090) con margen para cache KV de contexto largo, vision y decodificacion especulativa, manteniendo una fidelidad medida por KLD (0,005726 de mediana) que supera a cuantizaciones EXL3 y GGUF de mayor tamano en el estudio comparativo del autor sobre 34 modelos y 11 familias.
+Su relevancia radica en que ofrece una alternativa de cuantizacion de 3 bits con menor perdida de calidad que cuantizaciones EXL3 y GGUF de tamano y VRAM comparables, segun los datos del autor, facilitando el despliegue local de un modelo de 30B en hardware de consumo.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer con decodificador de 52 capas (39 de atencion con ventana deslizante + 13 de atencion global); soporte multimodal mediante proyectores de vision |
-| Parametros totales | 30B (segun el nombre del modelo base; recuento no verificado) |
-| Parametros activos | No aplica (no es MoE) |
-| Longitud de contexto | No disponible de forma explicita; la model card indica "1M-context ready" con TurboQuant KV en buun-llama-cpp |
-| Tipos de cuantizacion | EXL3 `mul1` con `K` mixto por tensor: 2,5 / 3,0 / 3,5 / 4,0 / 5,0 / 6,0 bits (19×2,5, 95×3,0, 141×3,5, 57×4,0, 64×5,0, 40×6,0); `lm_head` a 6 bits (`hK6`); `embed_tokens` en BF16 |
-| Idiomas soportados | No disponible |
+| Arquitectura | Transformer con 52 capas de decodificador de texto (39 de atencion sliding-window y 13 de atencion global); torre de vision embebida |
+| Parametros totales | 30B (segun nombre del modelo base; recuento no verificado) |
+| Parametros activos | no disponible (no se indica que sea MoE) |
+| Longitud de contexto | No especificada de forma explicita; el autor indica soporte de contexto de hasta 1M con TurboQuant KV en buun-llama-cpp |
+| Tipos de cuantizacion | EXL3 con mezcla fraccionaria de K por tensor: K en {2,5; 3,0; 3,5; 4,0; 5,0; 6,0} (19x2,5, 95x3,0, 141x3,5, 57x4,0, 64x5,0, 40x6,0), lm_head a 6 bits (hK6), embed_tokens en BF16, torre de vision a 6,0 bpw; bpw medio 3,35 |
+| Idiomas soportados | no disponible |
 | Licencia | Apache 2.0 |
-| Formato de pesos | Safetensors EXL3 (libreria exllamav3); el repo incluye tambien proyectores de vision en GGUF (`mmproj-Q8_0`, `mmproj-Q4_K_M`) |
+| Formato de pesos | safetensors (EXL3); repo de 19,9 GB |
 
 ## Arquitectura y entrenamiento
 
-El checkpoint es una cuantizacion post-entrenamiento (PTQ) del modelo meta-models/Muse-Glimmer-1.5-30B, no un modelo entrenado desde cero. La arquitectura subyacente es un transformer de 52 capas con atencion mixta: 39 capas de atencion con ventana deslizante y 13 capas de atencion global, combinacion habitual para extender el contexto efectivo sin coste cuadratico en todas las capas. El decodificador de texto se complementa con proyectores de vision opcionales (`mmproj`), lo que confirma capacidad multimodal en el modelo base.
+El modelo base es un transformer de 30B con 52 capas de decodificador de texto, de las cuales 39 usan atencion sliding-window y 13 atencion global, una configuracion hibrida de patrones de atencion habitual en modelos orientados a contexto largo. Esta publicacion es una cuantizacion post-entrenamiento (PTQ) del base, realizada con EXL3-KFC: Block-LDLQ de dos lados basado en Kronecker-Fisher, asignacion de bits fraccionaria por tensor guiada por KLD directo con valores K de 2,5 a 6,0, calibracion KL de RMSNorm de flujo cero, y un `lm_head` calibrado de 6 bits. Los embeddings `embed_tokens` se mantienen en BF16 (2,50 GiB).
 
-La innovacion tecnica reside en el metodo de cuantizacion EXL3-KFC: Block-LDLQ bidireccional con informacion de Kronecker-Fisher, asignacion fraccional de bits por tensor guiada por KLD directo (permitiendo valores `K` medios como 2,5 y 3,5), calibracion KL de RMSNorm con plegado `svh` sin bytes extra y un `lm_head` calibrado a 6 bits. El autor reporta que la evaluacion se realizo sobre un conjunto retenido de 286.580 tokens en 7 dominios (`sealed_140`) mas una evaluacion de contexto largo post-2048 (`sealed_long_8k`, 86.002 tokens). No se dispone de informacion sobre los datos de entrenamiento originales del modelo base (numero de tokens, composicion del dataset, uso de RLHF/DPO).
+El autor incluye una torre de vision cuantizada a 6,0 bpw (uniforme, K=6) directamente en los safetensors como `model-vision-exl3.safetensors` (1,35 GiB), con `processor_config.json`, lo que permite soporte multimodal sin un fichero `mmproj` separado. El checkpoint usa tensores trellis EXL3 estandar `mul1` con K mixto por tensor, incluidos valores semienteros (2,5 y 3,5), por lo que requiere motores EXL3 que soporten Muse Glimmer 1.5 y pesos `mul1` de medio bit. No se dispone de informacion sobre los datos de entrenamiento originales del modelo base ni sobre procesos de RLHF/DPO.
 
 ## Capacidades
 
 - Generacion de texto y conversacion multi-turno (pipeline `text-generation`, tag `conversational`).
-- Capacidad de vision mediante los proyectores multimodales incluidos en el repositorio (`mmproj-Q8_0.gguf` de 1,91 GiB o `mmproj-Q4_K_M.gguf` de 1,20 GiB).
-- Contexto largo: la model card indica preparacion para 1M de contexto con TurboQuant KV en buun-llama-cpp, con evaluacion especifica en el rango post-2048 tokens.
-- Decodificacion especulativa mediante un drafter DFlash-2 externo (`Muse-Glimmer-1.5-30B-DFlash-Q2_K_smart.gguf`, 1,33 GiB).
-- Compatibilidad con motores EXL3 que soporten Muse Glimmer 1.5 y pesos `mul1` de medio bit (buun-llama-cpp, ExLlamaV3, llamAmpere, REXL3).
-- Soporte de tool calling y agentes: no disponible en la informacion proporcionada.
-- Capacidades multilingues: no disponible en la informacion proporcionada.
+- Capacidades multimodales: soporte de vision mediante la torre de vision EXL3 embebida (6,0 bpw), compatible con buun-llama-cpp (argumento `--mmproj` sin valor) y ExLlamaV3.
+- Contexto largo: el autor indica preparacion para contexto de hasta 1M con TurboQuant KV en buun-llama-cpp, con evaluacion post-2048 tokens (`sealed_long_8k`).
+- Decodificacion especulativa: soporte opcional con el drafter DFlash-2 (`Muse-Glimmer-1.5-30B-DFlash-Q2_K_smart.gguf`, 1,33 GiB) en buun-llama-cpp mediante `--spec-type draft-dflash`.
+- Integracion en servidores compatibles con EXL3/llamAmpere/REXL3 con soporte de Glimmer 1.5 y medio bit.
+- Razonamiento, codigo, matematicas, tool calling y capacidades de agentes: no disponible en la informacion proporcionada.
 
 ## Casos de uso
 
-- Asistente conversacional local en GPU de 24 GB: el modelo completo de texto ocupa 13,30 GiB, dejando aproximadamente 10 GiB para cache KV, lo que permite mantener conversaciones multi-turno con contexto muy largo en una RTX 3090 o 4090 sin depender de la nube.
-- Analisis de documentos extensos: con preparacion para contexto de hasta 1M tokens (TurboQuant KV), es adecuado para resumir o consultar contratos, informes tecnicos o bases de codigo completas en una sola pasada.
-- Procesamiento de imagenes con vision: cargando el proyector `mmproj-Q8_0.gguf` (1,91 GiB adicionales), el modelo puede describir imagenes, extraer texto de capturas o responder preguntas sobre diagramas tecnicos, todo en local.
-- Generacion de codigo asistida con decodificacion especulativa: combinado con el drafter DFlash-2 (1,33 GiB), reduce la latencia de generacion en tareas de autocompletado o generacion de funciones, util en entornos de desarrollo con requisitos de privacidad.
-- Despliegue en servidor de inferencia ligero: el motor buun-llama-cpp expone un servidor compatible con la API de llama-server (`llama-server -ngl 99 -fa on`), lo que facilita integrarlo como backend de una aplicacion web o pipeline interno.
-- Evaluacion de tecnicas de cuantizacion: el checkpoint sirve como referencia reproducible para investigadores que comparan metodos PTQ (EXL3, EXL3-SC, FITQ, REXL3, GGUF) usando las metricas KLD, Conf Flip y High-Margin Flip reportadas por el autor.
-- Prototipado de agentes con contexto largo: aunque no se documenta tool calling, la ventana de contexto extendida y el soporte de decodificacion especulativa lo hacen util para prototipos de razonamiento multi-paso sobre documentos largos.
+- Despliegue local en GPU de consumo: el nucleo del modelo ocupa 13,30 GiB de VRAM, por lo que cabe en una RTX 3090 o RTX 4090 de 24 GB con espacio para cache KV; adecuado para desarrolladores que quieren ejecutar un 30B en local sin GPU profesional.
+- Asistentes conversacionales de contexto largo: la arquitectura con atencion sliding-window y global, junto a la preparacion para contexto de hasta 1M con TurboQuant KV, permite mantener conversaciones extensas o procesar documentos largos en una sola sesion.
+- Aplicaciones multimodales: la torre de vision embebida permite analizar imagenes junto a texto (descripcion de imagenes, preguntas sobre capturas) sin ficheros mmproj adicionales en buun-llama-cpp o ExLlamaV3.
+- Servidores de inferencia autoalojados: gracias a la compatibilidad con llama-server de buun-llama-cpp (`-ngl 99 -fa on --host 0.0.0.0 --port 8080`), puede exponerse como API HTTP compatible con clientes de chat.
+- Aceleracion con decodificacion especulativa: combinado con el drafter DFlash-2 (1,33 GiB) se reduce la latencia de generacion en entornos con presupuesto de VRAM ajustado a 24 GB.
+- Evaluacion de calidad de cuantizaciones: el checkpoint sirve como referencia practica para investigadores que comparan tecnicas PTQ (EXL3-KFC frente a EXL3 estandar o GGUF) con metricas KLD y VRAM, con datos publicados en 34 modelos y 11 familias.
+- Prototipado en investigacion sin GPU de datacenter: al requerir solo 24 GB, permite experimentar con un 30B en estaciones de trabajo academicas.
 
 ## Benchmarks y rendimiento
 
-Los datos disponibles son metricas de fidelidad de cuantizacion (KLD y tasas de cambio de prediccion) frente al modelo base, no benchmarks de tareas (MMLU, HumanEval, GSM8K). No se han publicado resultados de benchmarks de tareas en la informacion disponible.
+No se han publicado resultados de MMLU, HumanEval o GSM8K en la informacion disponible. El autor publica metricas de fidelidad de cuantizacion (divergencia KL y tasa de volteo de confianza) frente al modelo original, evaluadas sobre `sealed_140` (286.580 tokens, 7 dominios) y `sealed_long_8k` (86.002 tokens post-2048).
 
-| Metrica | 3,35 bpw (este repo) | 4,35 bpw | 5,10 bpw |
-|---|---|---|---|
-| VRAM GPU nucleo | 13,30 GiB | 16,23 GiB | 18,42 GiB |
+| Metrica | 3.35 bpw (este repo) | 4.35 bpw | 5.10 bpw |
+|---|---:|---:|---:|
+| VRAM core GPU | 13,30 GiB | 16,23 GiB | 18,42 GiB |
 | Tamano en disco | 14,28 GB | 17,43 GB | 19,78 GB |
-| Med KLD (sealed_140) | 0,005726 | 0,001541 | 0,000642 |
-| Mean KLD (sealed_140) | 0,02559 | 0,00671 | 0,00291 |
-| Conf Flip | 2,278% | 0,610% | 0,221% |
-| High-Margin Flip | 0,254% | 0,029% | 0,011% |
+| Med KLD | 0,005726 | 0,001541 | 0,000642 |
+| Mean KLD | 0,02559 | 0,00671 | 0,00291 |
+| Conf Flip | 2,278 % | 0,610 % | 0,221 % |
+| High-Margin Flip | 0,254 % | 0,029 % | 0,011 % |
 | Long 8k Med KLD | 0,005056 | 0,001368 | 0,000586 |
 
-Comparativas reportadas por el autor para la variante de 3,35 bpw (13,30 GiB):
-
-| Modelo comparado | VRAM | Med KLD | Mejora de EXL3-KFC-3.35 |
-|---|---|---|---|
-| Honkware-EXL3-3.5 | 13,71 GiB | 0,007134 | 20% menor KLD |
-| aktor-EXL3-3.5 | no disponible | 0,007684 | 25% menor KLD |
-| KoMix-EXL3-3.5 | no disponible | 0,008014 | 29% menor KLD |
-| FITQ-3.5bpw | 12,77 GiB | 0,014930 | 2,61× menor KLD |
+Comparaciones publicadas por el autor para el nivel 3,35 bpw (Med KLD): frente a Honkware-EXL3-3.5 (13,71 GiB, 0,007134) mejora un 20 %; frente a aktor-EXL3-3.5 (0,007684), un 25 %; frente a KoMix-EXL3-3.5 (0,008014), un 29 %. El autor afirma mejoras de 2,2-2,6x frente a FITQ y REXL3, y que el nivel 5,10 bpw supera a Bartowski Q6_K usando 3,39 GiB menos de VRAM. Estas cifras proceden exclusivamente de la model card del autor y no han sido verificadas de forma independiente.
 
 ## Requisitos de hardware
 
-- VRAM para inferencia: 13,30 GiB para el modelo de texto completo (decodificador de 52 capas + `lm_head` hK6 + `embed_tokens` BF16). Con vision Q8_0 se anaden 1,91 GiB; con DFlash-2 Q2_K_smart, 1,33 GiB adicionales.
-- GPU recomendadas: RTX 3090 o RTX 4090 de 24 GB, donde cabe el modelo completo con contexto de 1M, vision 8-bit y DFlash-2 segun la model card. GPUs de datacenter (A100, H100) sobran en VRAM pero no son necesarias.
-- Cabe en GPU de consumo: si, en tarjetas de 24 GB; en tarjetas de 16 GB no cabe el modelo completo con el margen indicado.
-- Opciones de despliegue: buun-llama-cpp (recomendado, con soporte nativo de Muse Glimmer 1.5 y pesos `mul1` de medio bit), ExLlamaV3, llamAmpere, REXL3. No se menciona soporte en vLLM, Ollama ni TGI.
-- Latencia y throughput: no disponibles; la model card solo indica que la decodificacion especulativa con DFlash-2 es una opcion para reducir latencia.
+- VRAM de inferencia: 13,30 GiB para el nucleo de texto (decodificador de 52 capas + lm_head hK6 + embed_tokens BF16); 14,65 GiB si se carga la torre de vision embebida (+1,35 GiB); adicionalmente 1,33 GiB si se usa el drafter DFlash-2.
+- GPU recomendadas: RTX 3090 o RTX 4090 (24 GB) para el nivel 3,35 bpw con margen para cache KV; el autor indica que los tres niveles (3,35, 4,35 y 5,10 bpw) caben en 24 GB.
+- Cabe en GPU de consumo: si, en RTX 3090/4090 de 24 GB. No hay datos sobre GPUs de 16 GB para este nivel.
+- Opciones de despliegue: buun-llama-cpp (llama-server), ExLlamaV3, y builds de llamAmpere o REXL3 con soporte de Glimmer 1.5 y pesos `mul1` de medio bit. No se indica soporte de vLLM, llama.cpp estandar, Ollama o TGI.
+- Latencia y throughput: no disponibles; se ofrece decodificacion especulativa opcional con DFlash-2 y cache KV de contexto largo con TurboQuant KV.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Cuantizacion | VRAM nucleo | Med KLD | Licencia |
-|---|---|---|---|---|---|
-| Muse-Glimmer-1.5-30B-EXL3-KFC-3.35bpw | 30B | EXL3-KFC 3,35 bpw | 13,30 GiB | 0,005726 | Apache 2.0 |
-| Muse-Glimmer-1.5-30B-EXL3-KFC-5.10bpw | 30B | EXL3-KFC 5,10 bpw | 18,42 GiB | 0,000642 | Apache 2.0 |
-| Honkware-EXL3-3.5 | 30B | EXL3 3,5 bpw | 13,71 GiB | 0,007134 | no disponible |
-| FITQ-3.5bpw | 30B | FITQ 3,5 bpw | 12,77 GiB | 0,014930 | no disponible |
-| Bartowski Q6_K | 30B | GGUF Q6_K | ~16,7 GiB (3,39 GiB mas que el 5,10 bpw) | no disponible | no disponible |
+| Modelo | Tamano / bpw | VRAM core | Med KLD | Licencia | Disponibilidad |
+|---|---|---:|---:|---|---|
+| Muse-Glimmer-1.5-30B-EXL3-KFC-3.35bpw | 30B, 3,35 bpw | 13,30 GiB | 0,005726 | Apache 2.0 | Hugging Face (spiritbuun) |
+| Honkware-EXL3-3.5 | 30B, ~3,5 bpw | 13,71 GiB | 0,007134 | no disponible | no disponible |
+| aktor-EXL3-3.5 | 30B, ~3,5 bpw | no disponible | 0,007684 | no disponible | no disponible |
+| KoMix-EXL3-3.5 | 30B, ~3,5 bpw | no disponible | 0,008014 | no disponible | no disponible |
 
-La comparativa se limita a cuantizaciones del mismo modelo base Muse-Glimmer-1.5-30B; no se dispone de datos de modelos de otras familias con los que comparar directamente.
+Los datos de los comparables provienen de la model card del autor; el resto de detalles (parametros, contexto, licencia, disponibilidad) no estan en la informacion proporcionada.
 
 ## Limitaciones y advertencias
 
-- Es una cuantizacion de 3,35 bpw: la perdida de fidelidad frente al modelo base es medible (Med KLD 0,005726, Conf Flip 2,278%), notablemente mayor que en las variantes de 4,35 y 5,10 bpw. Para tareas sensibles a la precision conviene evaluar la variante superior.
-- Compatibilidad de motor restringida: requiere motores EXL3 que soporten Muse Glimmer 1.5 y pesos `mul1` de medio bit; no funciona en vLLM, Ollama ni llama.cpp estandar segun la informacion disponible.
-- La model card no documenta sesgos, riesgo de alucinacion ni limitaciones idiomaticas del modelo base.
-- El recuento de parametros (30B) procede del nombre del modelo y no esta verificado por el autor del repositorio.
-- El repositorio tiene 0 descargas y 0 likes en el momento de la consulta, por lo que no hay validacion de la comunidad.
-- Licencia Apache 2.0: permite uso comercial, pero deben verificarse las condiciones del modelo base meta-models/Muse-Glimmer-1.5-30B, cuya licencia propia no se detalla en la informacion disponible.
-- El soporte de tool calling, agentes y multilingue no esta confirmado; conviene validarlo antes de usarlo en produccion para esas funciones.
+- Requiere motores EXL3 especificos con soporte de Muse Glimmer 1.5 y pesos `mul1` de medio bit (buun-llama-cpp, ExLlamaV3, builds de llamAmpere/REXL3); no es directamente utilizable en llama.cpp estandar, Ollama ni vLLM segun la informacion disponible.
+- Los datos de calidad (KLD, tasas de volteo, comparativas) son autodeclarados por el autor y no han sido verificados de forma independiente.
+- El recuento de parametros (30B) proviene del nombre del modelo y esta sin verificar.
+- El numero de idiomas y el rendimiento por idioma no estan disponibles.
+- La cuantizacion a 3,35 bpw introduce perdida de fidelidad: 2,278 % de volteo de confianza y 0,254 % en tokens de alto margen, valores notablemente superiores al nivel de 4,35 bpw (0,610 % y 0,029 %); para tareas sensibles a errores puede convenir el nivel de 4,35 o 5,10 bpw si el presupuesto de VRAM lo permite.
+- No se indica si el modelo base tiene sesgos conocidos, riesgos de alucinacion documentados o restricciones adicionales de uso.
+- La licencia Apache 2.0 cubre el checkpoint; no se dispone de informacion sobre las condiciones de uso del modelo base original.
+- El contexto de 1M depende de TurboQuant KV en buun-llama-cpp y no de una capacidad verificada del modelo base.
 
 ## Enlaces
 
-- Hugging Face (este repositorio): https://huggingface.co/spiritbuun/Muse-Glimmer-1.5-30B-EXL3-KFC-3.35bpw
+- Repositorio Hugging Face: https://huggingface.co/spiritbuun/Muse-Glimmer-1.5-30B-EXL3-KFC-3.35bpw
 - Modelo base: https://huggingface.co/meta-models/Muse-Glimmer-1.5-30B
-- Variante 4,35 bpw: https://huggingface.co/spiritbuun/Muse-Glimmer-1.5-30B-EXL3-KFC-4.35bpw
-- Variante 5,10 bpw: https://huggingface.co/spiritbuun/Muse-Glimmer-1.5-30B-EXL3-KFC-5.10bpw
-- Drafter DFlash-2 (decodificacion especulativa): https://huggingface.co/spiritbuun/Muse-Glimmer-1.5-30B-DFlash-GGUF
+- Nivel 4,35 bpw: https://huggingface.co/spiritbuun/Muse-Glimmer-1.5-30B-EXL3-KFC-4.35bpw
+- Nivel 5,10 bpw: https://huggingface.co/spiritbuun/Muse-Glimmer-1.5-30B-EXL3-KFC-5.10bpw
+- Drafter DFlash-2: https://huggingface.co/spiritbuun/Muse-Glimmer-1.5-30B-DFlash-GGUF
 - Motor buun-llama-cpp: https://github.com/spiritbuun/buun-llama-cpp

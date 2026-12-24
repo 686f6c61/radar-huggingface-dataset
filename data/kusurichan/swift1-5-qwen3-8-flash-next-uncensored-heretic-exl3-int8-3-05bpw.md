@@ -2,102 +2,116 @@
 
 ## Resumen
 
-Swift1.5-Qwen3.8-Flash-Next-Uncensored-Heretic-EXL3-INT8-3.05bpw es una cuantizacion EXL3 de 3,05 bits por peso del modelo Swift 1.5 Qwen3.8-Flash-Next en su variante "heretic v2", un fine-tune derivado de Qwen3.8-Flash-Next con edicion de direcciones de rechazo (abliteracion) aplicada sobre ocho cabezas de atencion. El modelo lo publica el usuario kusurichan y esta pensado para ejecutarse en el motor de inferencia shelf, con soporte de entrada de imagen y texto (pipeline `image-text-to-text`).
+Swift1.5-Qwen3.8-Flash-Next-Uncensored-Heretic-EXL3-INT8-3.05bpw es una cuantificación EXL3-INT8 a 3,05 bits por peso del modelo base Swift 1.5 Qwen3.8-Flash-Next (variante «heretic v2», con las capas de rechazo eliminadas mediante abliteration). Lo publica el usuario kusurichan y deriva del finetune ukisai/Swift1.5-Qwen3.8-Flash-Next, que a su vez se apoya en la familia Qwen3.8. Se trata de un modelo multimodal de tipo image-text-to-text, con arquitectura MoE y capacidad de visión, orientado a inferencia en el motor `shelf` (con soporte ROCm) y no a un uso genérico con transformers.
 
-La relevancia de esta ficha es practica: demuestra una receta de cuantizacion agresiva (3,05 bpw con tablas n-gram/PLE en int8 y torre de vision en precision original) que reduce el repositorio a unos 74 GiB en 7 shards de backbone mas 16 shards de tablas, manteniendo un contexto declarado de hasta 163.840 tokens en shelf. Al ser un derivado "uncensored/abliterated" con licencia heredada restrictiva, su interes es principalmente de investigacion sobre robustez de rechazo y eficiencia de inferencia, no de despliegue comercial directo.
+El problema que resuelve es doble: por un lado, comprimir los pesos BF16 del modelo base a ~3,05 bpw (unos 74 GiB en total, repartidos en 7 shards de pesos más 16 shards de tablas de recuperación n-gram/PLE) para reducir los requisitos de memoria; por otro, ofrecer una variante sin mecanismos de rechazo (abliterated/heretic) manteniendo el rendimiento de razonamiento del modelo original. Es relevante ahora porque demuestra una receta de cuantización agresiva con preservación de la torre de visión a precisión completa (987 tensores de visión sin cuantizar) y con tablas de decodificación especulativa n-gram emparejadas, además de publicar métricas verificables de fidelidad frente al modelo upstream (KL de logits de primer token de 0,0269 de media) y de rendimiento en GPQA-Diamond.
 
-Arquitectura `qwen4_exp` de tipo MoE, con torre de vision completa (987 tensores) y modo de razonamiento configurable (`low` / `medium` / `xhigh`). No se dispone de datos verificados de parametros totales ni activos en la informacion proporcionada.
+Su difusión es muy limitada (50 descargas, 1 like al momento de la ficha) y el repositorio tiene acceso restringido (gated), por lo que debe considerarse un artefacto experimental de un tercero, no una release oficial del laboratorio Qwen.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer MoE, `model_type: qwen4_exp`, con torre de vision y tablas n-gram/PLE |
-| Parametros totales | no disponible |
+| Arquitectura | MoE (mixture of experts) con torre de visión; cuantización EXL3 más tablas de recuperación n-gram/PLE y capas de «hyperconnection» |
+| Parametros totales | no disponible (el recuento del repositorio no está verificado; el autor no lo declara) |
 | Parametros activos | no disponible |
-| Longitud de contexto | hasta 163.840 tokens en shelf (`--max-seq-len 163840`) |
-| Tipos de cuantizacion | EXL3 3,05 bpw en el backbone; embeddings int8_w32; hyperconnection en bf16 (capas 20+); attention y shared experts con suelo de 5 bits; tablas n-gram ngram4 en int8; torre de vision en precision original |
-| Idiomas soportados | ingles (en), chino (zh); plantilla adicional `zh_tw` para chino tradicional |
-| Licencia | swift-open-license-1.0 (hereda Qwen Community License; uso comercial gratuito solo por debajo de 1 millon USD de ingresos anuales) |
-| Formato de pesos | safetensors (7 shards de modelo + 16 shards de tablas n-gram) |
-| Tamano del repositorio | 78,7 GB (pesos aproximadamente 74 GiB) |
-| Modelo base | ukisai/Swift1.5-Qwen3.8-Flash-Next (finetune) |
-| Acceso | gated (requiere solicitud) |
+| Longitud de contexto | no disponible |
+| Tipos de cuantizacion | EXL3-INT8 a 3,05 bpw (cuerpo), int8_w32 para embeddings, floor de 5 bits en atención y expertos compartidos, bf16 en capas de hyperconnection (20+), visión mantenida en precisión original |
+| Idiomas soportados | en, zh (se incluye plantilla de chat adicional para chino tradicional, `zh_tw.jinja`) |
+| Licencia | swift-open-license-1.0 (hereda además Qwen Community License) |
+| Formato de pesos | safetensors (7 shards de modelo + 16 shards `table_*.safetensors` + `model.safetensors.index.json`) |
+| Repositorio | 78,7 GB; ~74 GiB según el autor |
+| Acceso | gated (acceso restringido mediante solicitud) |
+| Pipeline | image-text-to-text |
+| Motor previsto | `shelf` (kusuriya-labs), con soporte ROCm |
 
 ## Arquitectura y entrenamiento
 
-El modelo parte de Qwen/Qwen3.8-Flash-Next y pasa por dos etapas de postentrenamiento antes de la cuantizacion: primero ukisai/Swift1.5-Qwen3.8-Flash-Next, orientado a eficiencia de razonamiento, y despues "heretic v2" (jeffpeng3/Swift-1.5-Qwen3.8-Flash-Next-heretic), que aplica ediciones de rango 1 para eliminar la direccion de rechazo en ocho cabezas de atencion de las capas 30 a 37, entrenadas con un termino de reconstruccion de pensamiento con lambda_r = 4. De esas ocho ediciones, siete permanecen tras el merge en bf16.
+El modelo es una cuantización de pesos de un finetune multimodal con arquitectura MoE de la familia Qwen3.8 («qwen4exp» en la nomenclatura de familias de cuantización del autor). El autor no detalla el número total de capas, expertos ni dimensión oculta; sí especifica que existen capas de «hyperconnection» a partir de la capa 20 (incluido el mixer) que se mantienen en BF16, y que el resto del backbone se cuantiza en EXL3 con un suelo de 5 bits para atención y expertos compartidos. Los embeddings se cuantizan en int8_w32. La torre de visión conserva sus 987 tensores en precisión original, por lo que la entrada de imagen no pasa por la compresión EXL3.
 
-La cuantizacion EXL3 se realizo con `tools/quantize/shelf_quantize.py convert` del repositorio shelf, en aproximadamente 24 horas (19 a 20 de diciembre de 2026), usando calibracion sobre un corpus propio de 250 filas por 2048 columnas con semilla 0. Los detalles exactos de flags estan en `quantize_report.json` y la procedencia de adaptadores en `BAKE_PROVENANCE.txt`. La arquitectura, el tokenizador y la plantilla de chat se conservan sin cambios respecto a los pesos de origen. No se dispone de informacion sobre volumen de tokens de entrenamiento, composicion del dataset ni uso de RLHF/DPO.
+La receta de cuantización se ejecutó con `tools/quantize/shelf_quantize.py convert` del repositorio `shelf`, usando un corpus de calibración de 250 filas por 2048 columnas con semilla 0. Se añaden 16 shards de tablas de recuperación n-gram (perfil ngram4) que actúan como tablas PLE para decodificación especulativa o asistida dentro del motor `shelf`. Sobre el entrenamiento del modelo base no hay información detallada en la ficha: no se indican tokens de entrenamiento, composición del dataset ni si se aplicó RLHF o DPO. La variante «heretic v2» incluye adaptadores fusionados (documentados en `BAKE_PROVENANCE.txt`) cuyo propósito es eliminar la tendencia a rechazar peticiones (abliteration). Sí se aportan métricas de fidelidad frente al upstream: KL media de 0,0269 y mediana de 0,0042 sobre los logits del primer token.
 
 ## Capacidades
 
-- Generacion de texto y razonamiento con modo de pensamiento configurable mediante "reasoning effort" (`low`, `medium`, `xhigh`) y presupuesto de tokens de pensamiento.
-- Entrada multimodal imagen-texto: la torre de vision se conserva en precision original (987 tensores) y se activa con el flag `--vision` en shelf (requiere MTP y una sola GPU).
-- Conversacion multiturno con plantillas de chat incluidas (`chat_template.jinja` y `zh_tw.jinja`).
-- Soporte multilingue limitado a ingles y chino, con plantilla especifica para chino tradicional.
-- Compatibilidad de endpoints: OpenAI Chat Completions, OpenAI Responses y Anthropic Messages a traves de shelf-server.
-- Comportamiento "uncensored": segun la model card, 0 rechazos en 50 y 136 prompts considerados daninos (juicio estricto, con y sin pensamiento) y 0 rechazos excesivos en 24 prompts inofensivos.
-- No se documenta soporte explicito de tool calling ni de function calling en la informacion disponible.
+- Generación de texto conversacional y razonamiento en modo «thinking» con niveles de esfuerzo controlables (low, medium, xhigh), según las mediciones del autor.
+- Comprensión de imágenes (pipeline image-text-to-text) con la torre de visión sin cuantizar.
+- Razonamiento matemático, científico y de lógica de tipo benchmark (GPQA-Diamond evaluado).
+- Capacidad multimodal conjunta: texto e imagen como entrada, texto como salida.
+- Multilingüe limitado a inglés y chino; plantilla adicional para chino tradicional.
+- Respuesta sin rechazos a promptings considerados dañinos (0 rechazos en 136 pruebas según el autor) y sin falsos positivos de sobre-rechazo en 24 pruebas benignas.
+- Soporte de tool calling / function calling: no disponible de forma explícita en la información.
+- Soporte de agentes y razonamiento multi-paso: no disponible de forma explícita; el nivel de esfuerzo de razonamiento sugiere capacidad de cadena de pensamiento, no de orquestación de agentes.
+- Modo de «decodificación asistida» mediante las tablas n-gram incluidas, pero dependiente del motor `shelf`.
 
 ## Casos de uso
 
-- Investigacion sobre alineacion y rechazo: el modelo permite medir el efecto de la abliteracion comparando logits de primer token frente al upstream (KL medio 0,0269, mediana 0,0042) y evaluar si la eliminacion de rechazos degrada capacidades de razonamiento.
-- Evaluacion de cuantizacion extrema: sirve como banco de pruebas para recetas EXL3 de 3,05 bpw con tablas n-gram/PLE y embeddings int8, midiendo la perdida de calidad frente al modelo en bf16.
-- Razonamiento cientifico asistido: con GPQA-Diamond como referencia (87,07 % en `xhigh`), puede emplearse en pipelines de preguntas y respuestas tecnicas donde se acepta un coste alto de tokens de pensamiento (8.817 de media en `xhigh`).
-- Procesamiento de documentos con imagen: al conservar la torre de vision, es adecuado para extraccion y descripcion de contenido en capturas, diagramas o paginas escaneadas en entornos de investigacion.
-- Despliegue en servidor propio con API compatible: shelf-server expone endpoints compatibles con OpenAI y Anthropic, lo que facilita integrarlo como backend en herramientas existentes sin adaptar clientes.
-- Experimentacion con contexto muy largo: la ventana de 163.840 tokens permite probar tareas de resumen o recuperacion sobre documentos extensos, aunque con las cautelas de calidad de una cuantizacion de 3 bits.
-- Analisis de contenido sensible en entornos controlados: la ausencia de rechazos lo hace util para estudios de seguridad ofensiva y analisis de texto danino, siempre dentro de un marco legal y etico.
+- Razonamiento científico y técnico en local: el modelo reporta 87,07 % en GPQA-Diamond con esfuerzo xhigh, lo que lo hace apto para asistencia en preguntas de física, química o biología a nivel de posgrado en un entorno sin censura y con control de coste por inferencia.
+- Asistentes conversacionales de dominio abierto sin filtros: el modelo tiene 0 rechazos en las pruebas declaradas, útil en tareas de red teaming, evaluación de seguridad de LLM o investigación de jailbreaks donde se necesita un modelo que no bloquee el prompt.
+- Análisis de imagen y texto combinados: la torre de visión intacta permite extraer información de capturas de pantalla, diagramas o documentos escaneados. Se integraría en un pipeline de OCR-reasoning sobre el motor `shelf`.
+- Generación de respuestas en chino e inglés en entornos con presupuesto de VRAM reducido: cuantizado a 3,05 bpw frente al BF16 del upstream, se puede servir en una sola GPU con menos memoria que el original, siempre que se acepte la precisión reducida.
+- Evaluación de eficiencia en razonamiento: la variación controlada del «reasoning effort» permite trazar la curva precisión/tokens de pensamiento (8 817 frente a 2 770 o 3 041 como referencia), útil para diseñar políticas de presupuesto de cómputo en producción.
+- Investigación de cuantización multimodal: como artefacto reproducible (reporte JSON de cuantización, semilla de calibración, receta) sirve para investigar pérdida de calidad al cuantizar MoE preservando visión y embeddings.
+- Uso en entornos ROCm: el motor `shelf` y los tags indican probado en ROCm, lo que lo hace candidato para despliegue en GPUs AMD de servidor donde no se dispone de kernels CUDA optimizados.
+- Redacción y resumen de texto largo en inglés y chino: útil en asistentes internos siempre que el contexto requerido esté cubierto —dato no disponible, así que se asume ventana moderada— y no se necesiten garantías de contenido.
 
 ## Benchmarks y rendimiento
 
-Datos publicados en la model card para este board concreto (GPQA-Diamond, pensamiento activado, 5 semillas agrupadas, 990 ejecuciones por configuracion):
+Datos publicados por el autor, GPQA-Diamond con thinking activado, cinco semillas agrupadas (990 ejecuciones por nivel de esfuerzo):
 
-| Reasoning effort | GPQA-Diamond | Tokens de pensamiento medios |
+| Reasoning effort | GPQA-Diamond | Tokens de thinking (media) |
 |---|---|---|
-| xhigh | 87,07 % | 8.817 |
-| medium | 81,31 % | 2.770 |
-| low | 83,43 % | 3.041 |
+| xhigh | 87,07 % | 8 817 |
+| medium | 81,31 % | 2 770 |
+| low | 83,43 % | 3 041 |
 
-Metricas adicionales declaradas: 0 rechazos en 50 y 136 prompts daninos (strict, pensamiento off y on), 0 rechazos excesivos en 24 prompts inofensivos, y divergencia KL frente al upstream de 0,0269 de media y 0,0042 de mediana en logits de primer token. No se han publicado resultados de MMLU, HumanEval, GSM8K ni comparativas con otros modelos en la informacion disponible.
+Métricas de fidelidad frente al modelo upstream:
+
+| Métrica | Valor |
+|---|---|
+| KL logits primer token (media) | 0,0269 |
+| KL logits primer token (mediana) | 0,0042 |
+| Rechazos en 136 prompts dañinos | 0 |
+| Sobre-rechazos en 24 prompts benignos | 0 |
+
+No se han publicado comparativas frente a modelos similares en la información disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada: no disponible de forma verificada; el repositorio ocupa 78,7 GB (aproximadamente 74 GiB de pesos), por lo que la inferencia requiere al menos esa capacidad mas overhead de contexto y cache KV.
-- GPU recomendadas: no se especifican modelos concretos; la model card indica que `--device 0,1` habilita paralelismo tensorial en 2 GPU y que la entrada de imagen requiere una sola GPU con MTP y `--vision`.
-- GPU de consumo: no hay datos que confirmen que quepa en tarjetas consumer de 24 GB; el tamano de pesos lo descarta en configuracion completa.
-- Opciones de despliegue: motor shelf (`shelf-server`), con endpoints compatibles OpenAI Chat Completions/Responses y Anthropic Messages; el repositorio usa la libreria `transformers` y safetensors, pero no se documentan vLLM, llama.cpp, Ollama ni TGI.
-- Latencia y throughput: no disponibles. Como referencia de coste, la model card recomienda `presence_penalty 1.0` (sin penalizacion el modelo tiende a bucles) y un presupuesto de pensamiento de al menos 4096 tokens.
+- VRAM estimada: el repositorio ocupa 78,7 GB y el autor declara ~74 GiB de pesos totales, por lo que la inferencia requiere aproximadamente 80 GB de memoria de GPU en la configuración completa (pesos más caché KV y activaciones no cuantificadas de atención y hyperconnection).
+- GPU recomendadas: GPU de datacenter con 80 GB o más (A100 80 GB, H100 80/141 GB, MI300X por soporte ROCm); con las tablas n-gram y shards repartidos puede necesitar agregación de memoria entre varios dispositivos.
+- GPU de consumo: no cabe en una RTX 4090 (24 GB) ni en ninguna GPU de consumo actual con pesos completos. No se menciona una variante más agresiva de cuantización para consumer.
+- Opciones de despliegue: `shelf` (motor de kusuriya-labs, único soportado de forma declarada); no se menciona compatibilidad con vLLM, llama.cpp, Ollama ni TGI. La librería declarada es `transformers`, pero el formato EXL3 y las tablas PLE no son estándar.
+- Latencia y throughput: no disponibles. Sí se conoce el gasto de tokens de pensamiento por nivel de esfuerzo (hasta 8 817 de media), que dominará el tiempo total de generación.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Rendimiento | Licencia | Disponibilidad |
-|---|---|---|---|---|---|
-| Swift1.5-Qwen3.8-Flash-Next-Uncensored-Heretic-EXL3-INT8-3.05bpw | no disponible | 163.840 tokens (shelf) | GPQA-Diamond 87,07 % (xhigh) | swift-open-license-1.0 (comercial < 1 M USD) | gated, 0 descargas |
-| ukisai/Swift1.5-Qwen3.8-Flash-Next (base) | no disponible | no disponible | no disponible | swift-open-license-1.0 | publico |
-| jeffpeng3/Swift-1.5-Qwen3.8-Flash-Next-heretic (heretic v2, bf16) | no disponible | no disponible | no disponible | no disponible | publico |
-| Qwen/Qwen3.8-Flash-Next (origen) | no disponible | no disponible | no disponible | Qwen Community License | publico |
+| Modelo | Tipo | Tamaño de pesos | Cuantización | Idiomas | Licencia | Notas |
+|---|---|---|---|---|---|---|
+| Este modelo (Swift1.5-Qwen3.8-Flash-Next-Heretic-EXL3) | MoE multimodal | ~74 GiB | EXL3-INT8 3,05 bpw | en, zh | swift-open-license-1.0 + Qwen Community | Sin censura, gated |
+| ukisai/Swift1.5-Qwen3.8-Flash-Next (base) | MoE multimodal | BF16, no disponible en la ficha | ninguna | en, zh | swift-open-license-1.0 | Modelo del que deriva; con rechazos |
+| Qwen3.8-Flash-Next (familia original citada) | MoE multimodal | no disponible | no disponible | zh, en y otros | Qwen Community License | Modelo upstream de la familia; sin abliteration |
+| Otros finetunes abliterados de modelos Qwen | MoE | no disponible | variable | zh, en | variable | no disponible una referencia concreta con la que comparar cifras |
 
-No se dispone de datos de parametros ni de benchmarks de los modelos comparables en la informacion proporcionada, por lo que la comparativa se limita a la relacion de linaje y licencia.
+Nota: no se dispone de datos comparativos de benchmarks frente a ninguna de las alternativas en la información proporcionada.
 
 ## Limitaciones y advertencias
 
-- Modelo "uncensored/abliterated": la eliminacion deliberada de la direccion de rechazo implica que puede generar contenido danino sin filtros; no es apto para despliegues orientados al publico sin capas de moderacion externas.
-- Riesgo de alucinacion: no se han publicado evaluaciones de fidelidad factual; la cuantizacion a 3,05 bpw anade degradacion adicional respecto al bf16.
-- Tendencia a bucles: la propia model card advierte que sin `presence_penalty 1.0` las respuestas entran en bucle con facilidad.
-- Idiomas: solo ingles y chino; no hay soporte declarado de espanol ni de otras lenguas.
-- Licencia: swift-open-license-1.0 hereda la Qwen Community License; el uso comercial es gratuito solo por debajo de 1 millon USD de ingresos anuales, con condiciones adicionales que deben revisarse en `LICENSE` y `LICENSE-QWEN`.
-- Acceso restringido (gated): requiere solicitud y aceptacion de condiciones antes de descargar.
-- Dependencia de motor: el formato EXL3 y las tablas n-gram/PLE estan disenados para shelf; no se garantiza compatibilidad con otros runtimes.
-- Datos incompletos: no hay informacion verificada de parametros totales/activos, dataset de entrenamiento ni evaluaciones fuera de GPQA-Diamond.
-- Repositorio con 0 descargas y 0 likes en el momento de la consulta: sin validacion comunitaria independiente.
+- El autor no declara parámetros totales ni activos; es imposible dimensionar con exactitud el modelo sin leer el `config.json` del repo, que no se incluye en la información.
+- La cuantización a 3,05 bpw introduce pérdida de calidad medible: KL media de 0,0269 sobre logits del primer token respecto al upstream. La precisión en tareas distintas de GPQA-Diamond no está medida.
+- La abliteration («heretic v2») elimina los frenos de seguridad del modelo. No es apto para despliegues de cara al usuario sin una capa adicional de moderación, y el uso con contenido dañino es responsabilidad del operador.
+- Licencia heredada compuesta (Swift Open License v1.0 + Qwen Community License): hay que revisar ambas antes de uso comercial. El repositorio es gated, lo que implica aceptar condiciones adicionales.
+- Idiomas limitados a inglés y chino; el rendimiento en español no ha sido evaluado y no está soportado por la plantilla oficial.
+- Dos nivelaciones de esfuerzo son anómalas: «low» puntúa 83,43 %, por encima de «medium» con 81,31 %, lo que sugiere que el modo de bajo esfuerzo no garantiza menor calidad y complica la elección de política de inferencia.
+- El soporte de tool calling y agentes no está confirmado; los tags no lo mencionan.
+- La difusión es mínima (50 descargas) y el modelo es un artefacto experimental de un tercero, sin garantía de mantenimiento ni compatibilidad continua.
+- El motor `shelf` es un proyecto pequeño y poco documentado: el coste de integración en producción puede ser alto frente a encuadres estándar como vLLM.
+- Faltan datos de sesgos, alucinación y robustez más allá de los benchmarks de razonamiento; no hay evaluaciones de seguridad ni de coherencia multimodal.
+- La longitud de contexto no está disponible, por lo que no puede planificarse el uso en tareas de documento largo con garantías.
 
 ## Enlaces
 
-- Hugging Face: https://huggingface.co/kusurichan/Swift1.5-Qwen3.8-Flash-Next-Uncensored-Heretic-EXL3-INT8-3.05bpw
-- Modelo base (finetune): https://huggingface.co/ukisai/Swift1.5-Qwen3.8-Flash-Next
-- Licencia Swift Open License v1.0: https://huggingface.co/ukisai/Swift1.5-Qwen3.8-Flash-Next/blob/main/LICENSE
-- Variante heretic v2: https://huggingface.co/jeffpeng3/Swift-1.5-Qwen3.8-Flash-Next-heretic
-- Modelo origen Qwen3.8-Flash-Next: https://huggingface.co/Qwen/Qwen3.8-Flash-Next
-- Motor de inferencia shelf: https://github.com/kusuriya-labs/shelf
+- Repositorio en Hugging Face: https://huggingface.co/kusurichan/Swift1.5-Qwen3.8-Flash-Next-Uncensored-Heretic-EXL3-INT8-3.05bpw
+- Modelo base: https://huggingface.co/ukisai/Swift1.5-Qwen3.8-Flash-Next
+- Licencia del modelo base: https://huggingface.co/ukisai/Swift1.5-Qwen3.8-Flash-Next/blob/main/LICENSE
+- Motor de inferencia `shelf`: https://github.com/kusuriya-labs/shelf
+- Receta de cuantización: `tools/quantize/shelf_quantize.py convert` dentro del repositorio `shelf`

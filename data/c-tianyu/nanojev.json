@@ -28,8 +28,8 @@
     "base_model:finetune:Qwen/Qwen3-0.6B",
     "region:us"
   ],
-  "likes": 96,
-  "downloads_30d": 807,
+  "likes": 97,
+  "downloads_30d": 790,
   "trending_score": 12,
   "parameters": null,
   "parameters_human": null,

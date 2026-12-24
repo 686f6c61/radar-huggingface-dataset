@@ -2,105 +2,99 @@
 
 ## Resumen
 
-Kimi-K2-Instruct es un modelo de lenguaje de tipo mixture-of-experts (MoE) desarrollado por Moonshot AI, con 1 billón de parámetros totales y 32.000 millones de parámetros activos por token. Esta ficha corresponde a la réplica publicada por el usuario ExclusiveMoviesOfficial en Hugging Face, que apunta como versión recomendada a `moonshotai/Kimi-K2-Instruct-0905`. El modelo está entrenado sobre 15,5 billones de tokens y utiliza el optimizador Muon, con un diseño orientado de forma explícita a capacidades agénticas: uso de herramientas, razonamiento y resolución autónoma de problemas.
+Kimi-K2-Instruct es la variante post-entrenada para instrucciones del modelo Kimi K2, desarrollado por Moonshot AI. Se trata de un modelo de lenguaje de arquitectura Mixture-of-Experts (MoE) con 1 billón de parámetros totales y 32.000 millones de parámetros activos por token, entrenado sobre 15,5 billones de tokens. El repositorio analizado (`ExclusiveMoviesOfficial/Kimi-K2-Instruct`) es un espejo del modelo oficial publicado por Moonshot AI, con identificador de versión actualizado a `moonshotai/Kimi-K2-Instruct-0905`.
 
-La arquitectura es un transformer MoE con 61 capas (una densa), atención MLA, 384 expertos con 8 seleccionados por token más un experto compartido, dimensión de atención de 7168, vocabulario de 160.000 tokens y una ventana de contexto de 128.000 tokens. La versión Instruct es un modelo post-entrenado de "reflex-grade", sin modo de razonamiento largo, pensado para uso directo en chat y flujos agénticos.
-
-Su relevancia radica en que compite con modelos frontera propietarios (Claude Sonnet 4, GPT-4.1, Gemini 2.5 Flash) y con otros MoE abiertos como DeepSeek-V3-0324 y Qwen3-235B-A22B en tareas de código y agentes, con pesos publicados bajo una licencia Modified MIT.
+El modelo está disenado específicamente para capacidades agénticas: uso de herramientas, razonamiento multi-paso y resolución autónoma de problemas, además de rendimiento destacado en tareas de código. Según los datos publicados, obtiene 53,7 en LiveCodeBench v6 y 85,7 en MultiPL-E, por encima de DeepSeek-V3-0324 y Qwen3-235B-A22B en la mayoría de benchmarks de código. Es relevante ahora porque combina un contexto de 128K tokens, licencia modificada tipo MIT y pesos en formato safetensors con cuantización FP8, lo que permite despliegues a gran escala con requisitos de VRAM elevados pero gestionables en clústeres.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Mixture-of-Experts (MoE) transformer con atención MLA |
-| Parametros totales | 1T (1.026.408.235.864 según metadatos del Hub) |
-| Parametros activos | 32B |
-| Longitud de contexto | 128K |
-| Tipos de cuantizacion | FP8 (etiqueta `fp8` en el Hub); otras cuantizaciones no disponibles |
+| Arquitectura | Mixture-of-Experts (MoE) con atención MLA y función de activación SwiGLU |
+| Parametros totales | 1.026.408.235.864 (~1 T) |
+| Parametros activos | 32.000 millones (32B) por token |
+| Longitud de contexto | 128K tokens |
+| Tipos de cuantizacion | FP8 (formato nativo del repositorio) |
 | Idiomas soportados | no disponible |
 | Licencia | kimi-k2-modified-mit-license (Modified MIT) |
-| Formato de pesos | safetensors (librería transformers, `custom_code`) |
+| Formato de pesos | safetensors |
 
-Otras especificaciones de arquitectura: 61 capas (1 densa), dimensión oculta de atención 7168, dimensión oculta MoE por experto 2048, 64 cabezas de atención, 384 expertos, 8 expertos seleccionados por token, 1 experto compartido, vocabulario de 160K, función de activación SwiGLU.
+Otros datos arquitectónicos: 61 capas (1 capa densa), dimensión oculta de atención de 7168, 64 cabezas de atención, 384 expertos con 8 expertos seleccionados por token, 1 experto compartido, dimensión MoE de 2048 por experto y vocabulario de 160K tokens.
 
 ## Arquitectura y entrenamiento
 
-Kimi-K2-Instruct es un transformer MoE de 1T de parámetros totales con 32B activos, entrenado sobre 15,5 billones de tokens sin inestabilidades de entrenamiento. Emplea atención MLA (Multi-head Latent Attention), 384 expertos con enrutamiento top-8 más un experto compartido, y una única capa densa entre 61 capas totales. La dimensión de atención es 7168 y la dimensión oculta de cada experto es 2048, con 64 cabezas de atención y vocabulario de 160K tokens.
+Kimi K2 es un transformer MoE de gran escala: 61 capas, 384 expertos por capa con 8 seleccionados por token y un experto compartido, atención con Multi-head Latent Attention (MLA) y SwiGLU como activación. El entrenamiento se realizó sobre 15,5 billones de tokens con el optimizador Muon, aplicado a una escala sin precedentes; Moonshot AI desarrolló la técnica MuonClip para resolver inestabilidades al escalar el entrenamiento, logrando estabilidad sin incidentes.
 
-El entrenamiento utiliza el optimizador Muon a una escala sin precedentes; el equipo desarrolló técnicas de optimización (MuonClip) para resolver inestabilidades al escalar. La versión Instruct es un modelo post-entrenado orientado a chat y experiencias agénticas, descrito como "reflex-grade" y sin razonamiento largo. La model card menciona actualizaciones del tokenizer (codificación de tokens especiales como EOS a sus ids), correcciones en la plantilla de chat para tool calls multi-turno y soporte del campo `name` en mensajes.
+La variante Instruct es un modelo post-entrenado "reflex-grade" sin modo de pensamiento largo, pensado para chat de propósito general y flujos agénticos. El repositorio incluye `custom_code`, tokenizer actualizado (soporta tokens especiales como EOS codificados a sus IDs) y una plantilla de chat robusta que ha recibido parches para multi-turn tool calls y mensajes con campo `name`.
 
 ## Capacidades
 
-- Generación de texto conversacional multi-turno con ventana de 128K tokens.
-- Razonamiento y resolución de problemas, sin modo de pensamiento extendido (versión Instruct reflex-grade).
-- Generación de código en múltiples lenguajes (evaluado en LiveCodeBench v6, OJBench, MultiPL-E).
-- Uso de herramientas y function calling, con soporte de tool calls multi-turno corregido en la plantilla de chat.
-- Capacidades agénticas: razonamiento multi-paso y resolución autónoma de problemas.
-- Soporte del campo `name` en mensajes para identificar participantes en conversaciones.
-- Capacidades multilingües: no disponible (los idiomas no están declarados en los metadatos).
+- Generación de texto conversacional en modo chat.
+- Razonamiento y resolución de problemas multi-paso.
+- Generación y comprensión de código en múltiples lenguajes (evaluado en LiveCodeBench, OJBench y MultiPL-E).
+- Tool calling / function calling, con correcciones específicas para multi-turn tool calls en la plantilla de chat.
+- Comportamiento agéntico: diseñado para uso autónomo de herramientas y problemas complejos.
+- Soporte de contexto largo (128K tokens) para conversaciones extensas y documentos grandes.
+- Formato FP8 nativo y compatibilidad con endpoints.
+- No se documentan capacidades de visión, audio ni thinking mode en la información disponible.
 
 ## Casos de uso
 
-- Agentes de código autónomos: el modelo puede resolver tareas de programación de extremo a extremo (edición de repositorios, generación de parches) apoyándose en su rendimiento en SWE-bench y en tool calling multi-turno.
-- Asistentes de desarrollo integrados en IDE: con 128K de contexto puede ingerir varios ficheros y mantener conversaciones largas sobre un proyecto, generando código y explicaciones.
-- Automatización de flujos con herramientas: su diseño agéntico y el soporte de function calling permiten orquestar llamadas a APIs externas, consultas a bases de datos y ejecución de comandos en pipelines.
-- Atención al cliente automatizada: la ventana de 128K y el entrenamiento conversacional permiten gestionar hilos multi-turno con historial extenso y contexto de producto.
-- Generación y revisión de código en CI/CD: integrado como servicio de inferencia (endpoints compatibles según las etiquetas del Hub) para revisar pull requests, sugerir correcciones y generar tests.
-- Análisis de documentos largos: con 128K tokens de contexto puede resumir, extraer información y responder preguntas sobre contratos, informes o documentación técnica extensa.
-- Investigación y fine-tuning: la variante Base (Kimi-K2-Base) y los pesos publicados permiten ajuste fino para dominios específicos; la variante Instruct sirve como punto de partida para aplicaciones de chat.
+- Asistente agéntico de desarrollo: el modelo puede ejecutar bucles de tool calling para consultar documentación, editar código y verificar resultados, con soporte multi-turn corregido en la plantilla de chat; su rendimiento en SWE-bench (datos parciales en la model card) lo hace adecuado para tareas de ingeniería de software real.
+- Generación de código en producción: con 85,7 en MultiPL-E y 53,7 en LiveCodeBench v6, puede integrarse en pipelines de CI/CD para generación de parches, tests y refactorizaciones, usando el modo FP8 para reducir huella de memoria.
+- Atención al cliente multi-turno: ventana de 128K tokens que permite mantener historiales largos y contexto de cliente sin truncamento agresivo.
+- Agentes autónomos de investigación: razonamiento multi-paso con tool calling para descomponer consultas, ejecutar búsquedas y sintetizar resultados.
+- Análisis de repositorios de código: al combinar contexto largo y capacidad de código, puede revisar ficheros extensos y proponer cambios coherentes con el estilo del proyecto.
+- Automatización de tareas administrativas con herramientas: el soporte de function calling permite conectar el modelo a APIs internas (calendario, ticketing, CRM) en flujos agénticos.
+- Evaluación comparativa de modelos abiertos: al ser un MoE de 1T con licencia modificada MIT, sirve como referencia para investigaciones sobre optimizadores (Muon/MuonClip) y escalado de MoE.
 
 ## Benchmarks y rendimiento
 
-Resultados de evaluación del modelo Instruct (según la model card):
+Los datos publicados en la model card para Kimi K2 Instruct frente a modelos comparables:
 
-| Benchmark | Metrica | Kimi K2 Instruct | DeepSeek-V3-0324 | Qwen3-235B-A22B (non-thinking) | Claude Sonnet 4 (sin thinking extendido) | Claude Opus 4 (sin thinking extendido) | GPT-4.1 | Gemini 2.5 Flash Preview (05-20) |
+| Benchmark | Metrica | Kimi K2 Instruct | DeepSeek-V3-0324 | Qwen3-235B-A22B (non-thinking) | Claude Sonnet 4 (sin extended thinking) | Claude Opus 4 (sin extended thinking) | GPT-4.1 | Gemini 2.5 Flash Preview (05-20) |
 |---|---|---|---|---|---|---|---|---|
-| LiveCodeBench v6 (Aug 24 - May 25) | Pass@1 | 53.7 | 46.9 | 37.0 | 48.5 | 47.4 | 44.7 | 44.7 |
-| OJBench | Pass@1 | 27.1 | 24.0 | 11.3 | 15.3 | 19.6 | 19.5 | 19.5 |
-| MultiPL-E | Pass@1 | 85.7 | 83.1 | 78.2 | 88.6 | 89.6 | 86.7 | 85.6 |
+| LiveCodeBench v6 | Pass@1 | 53,7 | 46,9 | 37,0 | 48,5 | 47,4 | 44,7 | 44,7 |
+| OJBench | Pass@1 | 27,1 | 24,0 | 11,3 | 15,3 | 19,6 | 19,5 | 19,5 |
+| MultiPL-E | Pass@1 | 85,7 | 83,1 | 78,2 | 88,6 | 89,6 | 86,7 | 85,6 |
 
-La model card incluye además una fila de SWE-bench que aparece truncada en la información disponible, por lo que no se recogen sus valores. No se han publicado en la información disponible resultados de MMLU, HumanEval ni GSM8K.
+La model card citada aparece truncada en SWE-bench y en benchmarks de razonamiento/conocimiento, por lo que no se muestran esos resultados. Los datos anteriores son los únicos verificables en la información disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible en la información proporcionada. Con 1T de parámetros totales y pesos en FP8, el despliegue requiere infraestructura multi-GPU de gran escala; no es viable en una GPU de consumo.
-- GPU recomendadas: no disponible en la información proporcionada; por el tamaño del modelo (1T parámetros, repo de 1029,2 GB) se requiere un clúster con GPUs de centro de datos (A100/H100 o superiores), aunque la model card no especifica configuraciones concretas.
-- Cabe en GPU de consumo: no. El tamaño de pesos (1029,2 GB en el repositorio) excede con creces la VRAM de cualquier GPU de consumo.
-- Opciones de despliegue: la librería declarada es `transformers` con `custom_code`; el Hub incluye la etiqueta `endpoints_compatible`. No se mencionan vLLM, llama.cpp, Ollama ni TGI en la información disponible.
-- Latencia y throughput estimados: no disponible.
+- VRAM estimada para inferencia: no disponible en la información proporcionada. Como referencia estructural, un modelo de 1 billón de parámetros con pesos FP8 exige aproximadamente 1 TB de memoria en disco; el peso vivo en memoria depende del despliegue (paralelismo tensorial/experto).
+- GPU recomendadas: no disponibles de forma explícita; por el tamaño del modelo se requiere despliegue multi-GPU (H100/H200/A100 de alto VRAM). No cabe en tarjetas consumer (RTX 4090, etc.).
+- Opciones de despliegue: no se documentan en la ficha; el repositorio usa librería `transformers` con `custom_code` y es compatible con endpoints.
+- Latencia y throughput: no disponibles.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros totales / activos | Contexto | Licencia | Disponibilidad |
-|---|---|---|---|---|
-| Kimi-K2-Instruct | 1T / 32B | 128K | Modified MIT | Pesos en Hugging Face |
-| DeepSeek-V3-0324 | no disponible en la información | no disponible | no disponible | no disponible |
-| Qwen3-235B-A22B | no disponible en la información | no disponible | no disponible | no disponible |
-
-En rendimiento de código, Kimi-K2-Instruct supera a DeepSeek-V3-0324, Qwen3-235B-A22B, Claude Sonnet 4, Claude Opus 4, GPT-4.1 y Gemini 2.5 Flash Preview en LiveCodeBench v6 (53,7 frente a 46,9 y 37,0) y en OJBench (27,1 frente a 24,0 y 11,3). En MultiPL-E queda por detrás de Claude Opus 4 (89,6) y Claude Sonnet 4 (88,6), y ligeramente por debajo de GPT-4.1 (86,7), con 85,7. Los datos de parámetros, contexto y licencia de los modelos comparables no están disponibles en la información proporcionada.
+| Modelo | Parametros totales / activos | Contexto | Licencia | Disponibilidad | Rendimiento codigo (LiveCodeBench v6) |
+|---|---|---|---|---|---|
+| Kimi-K2-Instruct | 1 T / 32 B | 128K | Modified MIT | Hugging Face (repo oficial y espejos) | 53,7 |
+| DeepSeek-V3-0324 | no disponible en la info | no disponible | no disponible en la info | no disponible en la info | 46,9 |
+| Qwen3-235B-A22B (non-thinking) | 235 B / 22 B (según nombre) | no disponible | no disponible en la info | no disponible en la info | 37,0 |
+| Claude Sonnet 4 (sin extended thinking) | propietario | no disponible | propietario | API | 48,5 |
 
 ## Limitaciones y advertencias
 
-- La versión Instruct es "reflex-grade" y no incluye razonamiento largo (thinking extendido); para tareas que requieran cadenas de razonamiento profundas puede ser insuficiente frente a variantes con modo thinking.
-- Riesgo de alucinación: no se han publicado tasas de alucinación en la información disponible.
-- Sesgos conocidos: no se han documentado en la información disponible.
-- Idiomas soportados: no disponibles; no se puede garantizar cobertura multilingüe más allá de lo que indique la evaluación.
-- Licencia Modified MIT: es necesario revisar los términos exactos del fichero LICENSE del repositorio antes de uso comercial, ya que es una licencia modificada y no MIT estándar.
-- El repositorio corresponde a una réplica de terceros (ExclusiveMoviesOfficial) y no al repositorio oficial de Moonshot AI; la propia model card redirige a `moonshotai/Kimi-K2-Instruct-0905` como nueva versión. Para producción conviene usar el repositorio oficial.
-- El tamaño del repositorio (1029,2 GB) y los 1T de parámetros implican requisitos de infraestructura muy elevados; no es desplegable en hardware de consumo.
-- La model card menciona correcciones recientes en la plantilla de chat y el tokenizer; versiones antiguas de la plantilla podían romper tool calls multi-turno.
-- No se han publicado datos de benchmarks completos (SWE-bench aparece truncado) ni requisitos de hardware detallados en la información disponible.
+- El repositorio analizado es un espejo de terceros (`ExclusiveMoviesOfficial`) con solo 692 descargas y 0 likes; se recomienda usar el repositorio oficial `moonshotai/Kimi-K2-Instruct-0905` para producción.
+- Licencia Modified MIT con condiciones adicionales: revisar los términos de `kimi-k2-modified-mit-license` antes de uso comercial, ya que no es una MIT estándar.
+- Modelo Instruct sin modo de pensamiento largo: tareas que requieran razonamiento extendido pueden beneficiarse de variantes con thinking.
+- La model card no detalla composición del dataset ni sesgos conocidos; no hay información sobre cobertura de idiomas.
+- Riesgo de alucinación propio de un modelo de lenguaje de este tamaño; la card no reporta evaluaciones de fiabilidad factual.
+- Requisitos de hardware muy elevados (modelo de ~1 TB en FP8), lo que limita su despliegue a infraestructura de clúster.
+- El tamaño del repositorio (1029,2 GB) implica tiempos de descarga y almacenamiento significativos; usar cuantizaciones adicionales no está documentado en la información proporcionada.
 
 ## Enlaces
 
-- Hugging Face (réplica): https://huggingface.co/ExclusiveMoviesOfficial/Kimi-K2-Instruct
-- Repositorio oficial recomendado: https://huggingface.co/moonshotai/Kimi-K2-Instruct-0905
-- Organización Moonshot AI en Hugging Face: https://huggingface.co/moonshotai
-- GitHub del proyecto: https://github.com/moonshotai/Kimi-K2
+- Hugging Face (repositorio analizado): https://huggingface.co/ExclusiveMoviesOfficial/Kimi-K2-Instruct
+- Hugging Face (oficial): https://huggingface.co/moonshotai
 - Tech blog: https://moonshotai.github.io/Kimi-K2/
-- Paper (tech report): https://github.com/MoonshotAI/Kimi-K2/blob/main/tech_report.pdf
+- Paper: https://github.com/MoonshotAI/Kimi-K2/blob/main/tech_report.pdf
+- GitHub: https://github.com/moonshotai/Kimi-K2
 - Licencia: https://github.com/moonshotai/Kimi-K2/blob/main/LICENSE
-- Chat: https://www.kimi.com
 - Homepage: https://www.moonshot.ai
+- Chat: https://www.kimi.com
 - Twitter: https://twitter.com/kimi_moonshot
 - Discord: https://discord.gg/TYU2fdJykW

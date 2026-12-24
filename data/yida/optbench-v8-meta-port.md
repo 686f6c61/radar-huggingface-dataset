@@ -2,9 +2,11 @@
 
 ## Resumen
 
-`Yida/optbench-v8-meta-port` es un repositorio de Hugging Face que, segun su model card, no contiene un modelo de lenguaje entrenado sino un paquete de trabajo ("package for Meta") con instrucciones, planes de experimentos, scripts de lanzamiento y codigo de entrenamiento (denominado `optbench`) para reproducir una serie de experimentos de optimizacion. El autor lo publica bajo el identificador Yida y lo estructura en torno a un fichero `meta_port/INSTRUCTIONS.md` que guia el entorno, los datos, los cambios en el codigo adaptador, el kit de verificacion y los experimentos.
+Yida/optbench-v8-meta-port es un repositorio publicado en Hugging Face por el usuario Yida el 18 de diciembre de 2026, con una actualizacion posterior el 22 de diciembre del mismo ano. Por el contenido de su model card, no es una ficha convencional de un modelo de lenguaje con pesos entrenados y listos para inferencia, sino un paquete de evaluacion y reproduccion (un kit de verificación) asociado a un entorno llamado OptBench, orientado a comprobar implementaciones de codigo de un adaptador frente a unas referencias y criterios de aceptacion definidos.
 
-El repositorio ocupa 0.0 GB, no declara pipeline, licencia ni idiomas, y no presenta pesos, arquitectura ni resultados de benchmarks. La model card advierte ademas de que el dataset referenciado `Yida/lm-common-pile` no esta listo para su descarga en el momento de la publicacion. Por todo ello, la ficha describe lo que el repositorio declara ser (un paquete de codigo y documentacion experimental) y marca como "no disponible" todos los datos propios de una ficha de modelo.
+El repositorio ocupa 34,6 GB, un orden de magnitud propio de pesos de modelos en punto flotante, aunque el README describe principalmente scripts de entrenamiento, manifiestos de hashes, planes de experimentacion y utilidades de verificacion. El pipeline declarado, la licencia, los idiomas y cualquier dato de arquitectura o parametros no estan disponibles en la informacion proporcionada.
+
+Su relevancia actual es limitada y experimental: se distribuye como artefacto de benchmarking reproducible con manifiestos SHA-256 y tolerancias de aceptacion, sin documentacion en castellano ni metadatos que permitan clasificarlo como un modelo generativo estandar.
 
 ## Especificaciones tecnicas
 
@@ -17,60 +19,66 @@ El repositorio ocupa 0.0 GB, no declara pipeline, licencia ni idiomas, y no pres
 | Tipos de cuantizacion | no disponible |
 | Idiomas soportados | no disponible |
 | Licencia | no disponible |
-| Formato de pesos | no disponible (el repositorio contiene codigo y documentacion, no pesos) |
+| Formato de pesos | no disponible (el repo contiene un paquete de codigo, manifiestos y referencias; tamano total 34,6 GB) |
 
 ## Arquitectura y entrenamiento
 
-La informacion disponible no describe ninguna arquitectura de red neuronal ni un proceso de entrenamiento de un modelo. El contenido del repositorio es un paquete experimental con la siguiente estructura declarada en la model card: `meta_port/INSTRUCTIONS.md` (guia paso a paso), `meta_port/RESULTS.md` (plantilla de resultados), `meta_port/ENV.md`, `meta_port/DATA_AND_HOSTS.md` y `meta_port/META_CODE_CHANGES.md` (rutas de entorno, descarga de datos y cambios en el adaptador del scheduler), `meta_port/EXP_PLAN_v8.md` y `runs/` (plan de experimentos y scripts de lanzamiento), `meta_port/kit/` (kit de verificacion con `config.sh` como unico fichero a editar y numeros de referencia en `kit/ref/`) y `meta_port/code_bundle/v8/` (codigo de entrenamiento `optbench`, con lista de ficheros y hashes en `CODE_MANIFEST.sha256`).
+La informacion disponible no describe ninguna arquitectura de red neuronal: ni transformer, ni MoE, ni SSM, ni hibrida. La model card describe exclusivamente la estructura de un paquete de trabajo con ficheros como `main/INSTRUCTIONS.md` (pasos, criterios de aceptacion y tolerancias), `main/ENV.md`, `main/DATA_AND_HOSTS.md`, `main/META_CODE_CHANGES.md`, `main/EXP_PLAN_v8.md`, `main/runs/`, `main/RESULTS.md`, `main/kit/` (kit de verificacion con referencias en `kit/ref/`) y `main/code_bundle/v9/` con el codigo de entrenamiento `optbench`.
 
-El paquete incluye verificacion de integridad mediante `MANIFEST.sha256` (`sha256sum -c MANIFEST.sha256`) y fija la version de codigo de los numeros de referencia del kit mediante el hash `sha256(code_bundle/v8/CODE_MANIFEST.sha256) = 11150125e3d1e82a0397456f100c0dd95ca05056d0871f0a7061b92ca0211c0d`, documentado en `kit/ref/CODE_VERSION.md`. No se detalla en la informacion proporcionada que innovacion tecnica concreta implementa `optbench`.
+El unico dato tecnico verificable es la integridad del paquete: existe un `MANIFEST.sha256` con el hash de todos los ficheros del repositorio y un `CODE_MANIFEST.sha256` para la version v9 del bundle de codigo, cuyo hash es `ca8d9a5925fdf06515c45cc9354d67394ed7f1dacacb1cb0c07108759bd59b3d` y que identifica la version de codigo de todas las referencias en `kit/ref/`. No se documentan volumenes de datos de entrenamiento, composicion del dataset, uso de RLHF o DPO, ni innovaciones tecnicas de inferencia.
 
 ## Capacidades
 
-- El repositorio no expone un modelo ejecutable, por lo que no se le pueden atribuir capacidades de generacion de texto, razonamiento, codigo, matematicas o vision.
-- No se declara soporte de tool calling ni de function calling.
-- No se declara soporte de agentes ni de razonamiento multi-paso.
-- No se declaran capacidades multilingues.
-- Lo que si ofrece el paquete es documentacion reproducible: guia de entorno, plan de experimentos, scripts de lanzamiento, kit de verificacion con numeros de referencia y manifiestos de integridad (SHA-256) para validar el codigo.
+- Evaluacion y verificacion reproducible de implementaciones de codigo del adaptador frente a referencias precalculadas.
+- Comparacion de resultados frente a una plantilla de resultados (`main/RESULTS.md`) y a numeros de referencia.
+- Ejecucion de experimentos mediante scripts de lanzamiento en `main/runs/` a partir del plan `EXP_PLAN_v8.md`.
+- Comprobacion de integridad de ficheros mediante SHA-256.
+- No se documentan capacidades de generacion de texto, razonamiento, codigo generativo, matematicas, vision, tool calling, agentes o multilingueismo: no disponibles.
+- No se documenta ningun modo especial (thinking, vision, audio): no disponible.
 
 ## Casos de uso
 
-- Reproduccion de experimentos de optimizacion: un equipo puede seguir `meta_port/INSTRUCTIONS.md` en orden para configurar el entorno, descargar los datos y ejecutar los scripts de `runs/` con el plan definido en `EXP_PLAN_v8.md`.
-- Verificacion de integridad del codigo: el uso de `MANIFEST.sha256` y `CODE_MANIFEST.sha256` permite comprobar que los ficheros del paquete no han sido alterados antes de ejecutar los experimentos.
-- Validacion de resultados frente a referencias: el kit de `meta_port/kit/` con `config.sh` como unico fichero editable y los numeros de referencia en `kit/ref/` sirven para contrastar los resultados obtenidos con los valores esperados.
-- Integracion de cambios en el adaptador del scheduler: `META_CODE_CHANGES.md` documenta las modificaciones necesarias en el adaptador, util para equipos que deban portar el codigo a su infraestructura de programacion de trabajos.
-- Revision de resultados durante la ejecucion: `RESULTS.md` actua como plantilla que se mantiene actualizada a lo largo del trabajo, lo que facilita el seguimiento y la auditoria de los experimentos.
-- Documentacion de version de codigo: `kit/ref/CODE_VERSION.md` y el hash del manifiesto permiten trazar que version exacta del codigo genero cada numero de referencia, util en entornos de investigacion con requisitos de reproducibilidad.
+- Reproduccion de experimentos de evaluacion: desarrolladores que necesiten replicar las medidas de referencia pueden editar solo `main/kit/config.sh` y ejecutar el kit, comprobando los resultados frente a `main/RESULTS.md`.
+- Validacion de implementaciones portadas: el nombre del repositorio sugiere un port o migracion de codigo; el kit permite verificar que una nueva implementacion cumple las tolerancias numericas y los criterios de aceptacion definidos en `main/INSTRUCTIONS.md`.
+- Auditoria de integridad en integracion continua: el `MANIFEST.sha256` permite comprobar con `sha256sum -c MANIFEST.sha256` que el paquete no ha sido alterado antes de usarlo en pipelines de investigacion.
+- Comparacion de versiones de codigo: el manifiesto del bundle v9 (`CODE_MANIFEST.sha256`) actua como referencia fija para comparar cambios entre versiones del codigo de entrenamiento `optbench`.
+- Preparacion de entornos de evaluacion reproducibles: ficheros como `main/ENV.md` y `main/DATA_AND_HOSTS.md` documentan rutas de entorno, datasets y hosts, utiles para levantar un laboratorio identico al del autor.
+- Ensayo de adaptadores en un entorno controlado: quien desarrolle variantes del adaptador puede usar `META_CODE_CHANGES.md` como lista de cambios esperados y el kit como prueba de regresion.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible.
+No se han publicado resultados de benchmarks en la informacion disponible. El repositorio menciona numeros de referencia en `main/RESULTS.md`, pero esos valores no aparecen en los datos proporcionados y no se reproducen aqui.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible (el repositorio no contiene pesos de un modelo).
-- GPU recomendadas: no disponible.
-- Compatibilidad con GPU de consumo: no disponible.
-- Opciones de despliegue (vLLM, llama.cpp, Ollama, TGI): no disponibles; el paquete se orienta a la ejecucion de experimentos de entrenamiento mediante scripts, no a servir un modelo.
+- VRAM estimada para inferencia: no disponible; no se documentan pesos ni arquitectura, por lo que no puede estimarse.
+- GPU recomendadas: no disponibles.
+- Espacio en disco: 34,6 GB para el paquete completo, cifra relevante antes de descargar.
+- Cabe en GPU de consumo: no disponible (no se describe una carga de inferencia que evaluar).
+- Opciones de despliegue: no disponibles. No se mencionan vLLM, llama.cpp, Ollama, TGI ni formatos de cuantizacion.
 - Latencia y throughput: no disponibles.
-- Nota operativa: la model card advierte de que el dataset `Yida/lm-common-pile` no esta listo para descarga en el momento de la publicacion (se esperaba su disponibilidad en torno a las 21:00 ET del 2026-12-18), por lo que la ejecucion completa del paquete depende de que dicho dataset este disponible.
 
 ## Comparativa con modelos similares
 
-No disponible. El repositorio no contiene un modelo de lenguaje y no se han identificado alternativas comparables en la informacion proporcionada.
+No disponible: no se identifican modelos comparables en la informacion proporcionada, dado que el repositorio se presenta como kit de evaluacion y experimentacion y no como un modelo con arquitectura y parametros declarados.
 
 ## Limitaciones y advertencias
 
-- El repositorio no contiene pesos ni un modelo entrenado: no debe tratarse como un modelo listo para inferencia.
-- No se declara licencia, lo que impide determinar las condiciones de uso comercial o de redistribucion.
-- No se declaran idiomas soportados ni pipeline.
-- La model card indica que el dataset `Yida/lm-common-pile` no esta listo para descarga; descargarlo antes de la confirmacion del autor puede provocar fallos o datos incompletos.
-- El repositorio tiene 0 descargas y 0 likes en el momento de la consulta, sin senales de validacion por parte de la comunidad.
-- El contenido de la model card son datos del autor; las instrucciones contenidas en `INSTRUCTIONS.md` y demas ficheros deben revisarse antes de ejecutarse en un entorno propio.
-- No hay informacion sobre sesgos, riesgo de alucinacion ni limitaciones de contexto porque no hay modelo.
+- Licencia no declarada: no existe autorizacion explicita de uso, y en particular no se conoce permiso de uso comercial. Debe asumirse todo uso bajo riesgo propio hasta que el autor publique terminos.
+- Sin metadatos de modelo: pipeline, idiomas, arquitectura, parametros y contexto no estan disponibles, por lo que el repositorio no puede evaluarse como modelo generativo con las metricas habituales.
+- Requiere entorno, datos y hosts concretos: el README remite a `ENV.md` y `DATA_AND_HOSTS.md`, lo que implica dependencias externas no incluidas en el paquete y posibles fallos si esos recursos cambian o desaparecen.
+- Dependencia de hashes y versiones: los resultados de referencia estan ligados a un hash concreto del bundle v9; cualquier cambio en el codigo invalida la comparacion directa.
+- Descargas y likes en cero y ausencia de comunidad: no hay senalar evidencia de uso externo ni de mantenimiento a largo plazo.
+- El contenido de la model card se ha tratado solo como referencia; no debe interpretarse como instrucciones operativas automaticas.
+- Sesgos, riesgo de alucinacion y limitaciones de contexto o idioma: no disponibles, ya que no se documentan.
 
 ## Enlaces
 
-- Repositorio en Hugging Face: https://huggingface.co/Yida/optbench-v8-meta-port
-- Dataset referenciado en la model card (no listo para descarga segun el autor): https://huggingface.co/datasets/Yida/lm-common-pile
-- Ficheros internos citados en la model card (rutas dentro del repositorio): `meta_port/INSTRUCTIONS.md`, `meta_port/RESULTS.md`, `meta_port/ENV.md`, `meta_port/DATA_AND_HOSTS.md`, `meta_port/META_CODE_CHANGES.md`, `meta_port/EXP_PLAN_v8.md`, `meta_port/kit/README.md`, `meta_port/kit/config.sh`, `meta_port/kit/ref/CODE_VERSION.md`, `meta_port/code_bundle/v8/CODE_MANIFEST.sha256`, `MANIFEST.sha256`
+- Hugging Face: https://huggingface.co/Yida/optbench-v8-meta-port
+- `main/INSTRUCTIONS.md` dentro del repositorio (documento de entrada con pasos, criterios de aceptacion y tolerancias)
+- `main/ENV.md`, `main/DATA_AND_HOSTS.md`, `main/META_CODE_CHANGES.md` (entornos, datasets, hosts y cambios del adaptador)
+- `main/EXP_PLAN_v8.md` y `main/runs/` (plan de experimentos y scripts de lanzamiento)
+- `main/RESULTS.md` (numeros de referencia y plantilla de resultados)
+- `main/kit/` y `main/kit/ref/` (kit de verificacion y referencias)
+- `main/code_bundle/v9/` y `CODE_MANIFEST.sha256` (codigo de entrenamiento `optbench` y manifiesto)
+- `MANIFEST.sha256` (hashes de todos los ficheros del paquete)

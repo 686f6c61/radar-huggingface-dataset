@@ -1,101 +1,91 @@
 # patrickbdevaney/DeepSeek-V4.1-Flash-1214-128GB-312E-Thor
 
 ## Resumen
+DeepSeek-V4.1-Flash-1214-128GB-312E-Thor es una compilación cuantizada y podada del modelo MoE DeepSeek-V4.1-Flash-1214 de deepseek-ai, publicada por el usuario patrickbdevaney. El objetivo es ejecutar un modelo de aproximadamente 763.000 millones de parámetros en una única placa NVIDIA Jetson AGX Thor con 128 GB de memoria unificada, mediante poda de expertos, cuantización mixta y una capa de atención y experto compartido en NVFP4.
 
-DeepSeek-V4.1-Flash-1214-128GB-312E-Thor es una cuantización agresiva del modelo base DeepSeek-V4.1-Flash-1214, un transformer de mezcla de expertos (MoE) de aproximadamente 763.000 millones de parámetros, publicada por el usuario patrickbdevaney. El objetivo es ejecutar el modelo completo en una única placa NVIDIA Jetson AGX Thor con 128 GB de memoria unificada, mediante poda de expertos (se conservan 312 de los 384 expertos por capa), cuantización mixta de los expertos a unos 1,77 bits por peso, una ruta densa en NVFP4 y el almacenamiento de las tablas Engram en disco NVMe.
+La versión final conserva 312 de los 384 expertos enrutados por capa (de ahí el sufijo 312E), reduce el pool de expertos a unos 1,77 bits por peso con mezcla de IQ1_M, IQ2_XXS, IQ2_XS, Q3_K y MXFP4, y mantiene las tablas Engram fuera de la memoria (en NVMe). El motor CUDA propietario incluido en el repositorio del autor reporta 24,1 tokens por segundo en decodificación normal a 8K de contexto y 32,1 tokens por segundo con decodificación especulativa DSpark/MTP.
 
-El repositorio incluye pesos, superposiciones NVFP4 y tokenizador, y se sirve con un motor CUDA propio con API compatible con OpenAI, decodificación especulativa (capas DSpark/MTP del modelo base) y soporte de visión, tool calling e imagen en la entrada. El rendimiento medido en Jetson AGX Thor es de 24,1 tok/s en decodificación simple a 8K de contexto, 22,4 tok/s a 200K y 32,1 tok/s con decodificación especulativa. Es relevante porque demuestra que un MoE de este tamaño puede caber y funcionar en hardware de borde con memoria unificada de 128 GB, algo que normalmente exige múltiples aceleradores.
+El interés actual radica en la frontera de despliegue: inferencia de un MoE de más de 700.000 millones de parámetros en un dispositivo de 128 GB de memoria unificada, con API compatible con OpenAI y soporte de llamadas a herramientas e imagen.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer MoE (mezcla de expertos) con torre de visión, capas especulativas DSpark/MTP y tablas Engram de n-gramas |
-| Parametros totales | ~763.000 millones en el modelo base; build podado con 312 de 384 expertos por capa |
+| Arquitectura | Mixture of Experts (MoE) transformer con 40 capas, 384 expertos enrutados por capa (podados a 312), experto compartido, indexador disperso y torre de visión; capas especulativas DSpark/MTP; tablas de búsqueda Engram |
+| Parametros totales | ~763.000 millones en el modelo base; el build publicado no indica el recuento exacto tras la poda |
 | Parametros activos | no disponible |
-| Longitud de contexto | hasta 200K medido en el motor CUDA (32K por defecto en el script de arranque) |
-| Tipos de cuantizacion | IQ1_M, IQ2_XXS, IQ2_XS, Q3_K (expertos); MXFP4 (77 super-expertos); NVFP4 con redondeo GPTQ (ruta densa); GGUF en el repo hermano |
+| Longitud de contexto | Hasta 200K medido en el motor CUDA (8K en el arranque por defecto) |
+| Tipos de cuantizacion | IQ1_M (12.368 de 12.480 ranuras de experto), IQ2_XXS, IQ2_XS, Q3_K, MXFP4 (77 ranuras super-expert), NVFP4 con redondeo GPTQ para ruta densa; variante GGUF IQ1M aparte |
 | Idiomas soportados | no disponible |
 | Licencia | MIT |
-| Formato de pesos | Pesos safetensors del repo (108,3 GiB de build + 3,42 GiB de superposición NVFP4); GGUF en el repositorio hermano |
+| Formato de pesos | Motor CUDA propio (108,3 GiB de pesos + 3,42 GiB de overlay NVFP4); GGUF IQ1M en repositorio separado (104,8 GB) |
 
 ## Arquitectura y entrenamiento
+El modelo base es un MoE con 40 capas y 384 expertos enrutados por capa, además de un experto compartido, un indexador disperso y dos tablas Engram de n-gramas de unos 203 GB. Esta compilación aplica cuatro transformaciones: poda de expertos por saliencia (masa de enrutamiento y norma de salida medidas por dominio en un corpus de calibración, con un solver que elige el conjunto de expertos y su precisión bajo un presupuesto de bytes fijo, denominado build U312g); cuantización mixta del pool de expertos a unos 1,77 bits por peso; un overlay NVFP4 de 3,42 GiB para atención, indexador disperso y experto compartido; y lectura de las tablas Engram desde NVMe con O_DIRECT, sin cargarlas en RAM.
 
-El modelo base es un transformer de mezcla de expertos con 40 capas y 384 expertos enrutados por capa, más dos tablas de búsqueda Engram de n-gramas de unos 203 GB. Esta versión aplica cuatro transformaciones para encajar en 128 GB: poda de expertos a 312 de 384 por capa, seleccionados por saliencia (masa de enrutamiento y norma de salida medidas por dominio sobre un corpus de calibración) con un solver que elige el conjunto a conservar y la precisión de cada experto dentro de un presupuesto de bytes fijo (build denominado U312g); grupo de expertos en precisión mixta a unos 1,77 bits por peso (12.368 de los 12.480 slots conservados en IQ1_M, unos pocos sensibles en IQ2_XXS, IQ2_XS o Q3_K, y 77 super-expertos con activaciones desproporcionadas que mantienen sus bytes MXFP4 originales); ruta densa en NVFP4 (atención, indexador disperso y experto compartido) con redondeo GPTQ en una superposición de 3,42 GiB; y Engram en NVMe, ya que es una búsqueda en tabla y no una multiplicación de matrices, de modo que cada token lee solo unos pocos KB de filas con O_DIRECT y sus ~203 GB nunca entran en RAM.
-
-No se dispone de datos sobre el número de tokens de entrenamiento, la composición del dataset ni si hubo RLHF o DPO en la información proporcionada. La innovación destacable de esta publicación es el propio proceso de compresión y el motor CUDA de servicio, que soporta decodificación especulativa con las capas DSpark/MTP del modelo base (K=3, 2,71 tokens por paso de verificación) y está orientado exclusivamente a `sm_110a` con CUDA 13 y liburing.
+El autor indica que las puertas de calidad se registraron antes de la evaluación, incluida una que falló tal como se registró y fue aceptada bajo una enmienda documentada. La fidelidad al modelo base sin podar se midió con KL top-32 de 0,7511 y acuerdo top-1 de 0,7278 sobre texto retenido en modo teacher-forced; en los tokens de nombre y parámetros de llamadas a herramientas, el acuerdo top-1 con el modelo base es de 0,979 (KL 0,034). El modelo conserva el renderizador de prompts, el parser de llamadas a herramientas (incluidas llamadas en paralelo), la torre de visión y las capas especulativas del modelo base.
 
 ## Capacidades
-
-- Generación de texto conversacional y razonamiento en el modelo base.
-- Entrada de imagen: el pipeline es image-text-to-text y se conserva la torre de visión del modelo base.
-- Tool calling y function calling: se mantienen el renderizador de prompts y el analizador de llamadas a herramientas del modelo 1214, incluidas llamadas en paralelo.
-- API compatible con OpenAI con streaming, llamadas a herramientas y entrada de imagen.
-- Decodificación especulativa mediante las capas DSpark/MTP del modelo base.
-- Capacidades multilingües: no disponible.
-- Modo de pensamiento (etiquetas think): no disponible en la información proporcionada.
+- Generación de texto y conversación multi-turno, con renderizador de prompts y parser de herramientas propios del modelo base.
+- Llamadas a herramientas y funciones, incluido soporte de llamadas en paralelo, con alta fidelidad al modelo base en nombres y parámetros de herramienta (acuerdo top-1 de 0,979).
+- Entrada de imagen (pipeline image-text-to-text) mediante la torre de visión heredada.
+- Decodificación especulativa con las capas DSpark/MTP del modelo base (2,71 tokens por paso de verificación).
+- Contexto largo de hasta 200K en el motor CUDA.
+- API compatible con OpenAI con streaming.
+- Idiomas soportados: no disponible.
 
 ## Casos de uso
-
-- Asistente conversacional en el borde: el modelo puede gestionar diálogos multi-turno con hasta 200K de contexto en una sola Jetson AGX Thor, útil en entornos sin conectividad o con requisitos de privacidad donde no se puede enviar tráfico a la nube.
-- Agentes con tool calling: al conservar el analizador de llamadas a herramientas del modelo base (incluidas llamadas en paralelo) y mantener una concordancia top-1 de 0,979 con el modelo sin podar en los tokens de nombre y parámetros de llamadas a herramientas, es adecuado para flujos agénticos de varios pasos en local.
-- Análisis de documentos e imágenes: la torre de visión y el pipeline image-text-to-text permiten describir imágenes, extraer información de capturas o documentos escaneados y responder preguntas sobre ellos en el mismo dispositivo.
-- Generación de código asistida en estación de trabajo: con 32K de contexto por defecto y API compatible con OpenAI, se puede integrar en editores o scripts locales que consuman el endpoint `/v1/chat/completions`.
-- Procesamiento de contextos largos: los 22,4 tok/s medidos a 200K de contexto permiten tareas de resumen o búsqueda sobre documentos extensos en una sola pasada, sin fragmentar en trozos.
-- Investigación y evaluación de técnicas de compresión: el repositorio documenta puertas de calidad registradas antes de ver los datos (incluida una que falló y se aceptó con una enmienda documentada), lo que lo convierte en una referencia reproducible para estudiar poda de expertos y cuantización extrema en MoE.
-- Despliegue en hardware de memoria unificada: para DGX Spark, AMD Strix Halo de 128 GB o Apple Silicon de 128 GB existe el repositorio GGUF hermano con un fork de llama.cpp, aunque esos dispositivos están sin probar.
+- Inferencia local en el borde con un modelo de más de 700.000 millones de parámetros en una sola Jetson AGX Thor, para prototipar asistentes que no pueden salir a la nube.
+- Asistentes de programación con llamadas a herramientas: el modelo conserva el parser de llamadas a herramientas del base y logra un acuerdo top-1 de 0,979 en los tokens de nombre y parámetro de herramienta, lo que permite integrarlo en flujos de edición y automatización de tareas sobre repositorios.
+- Atención al cliente automatizada con contexto largo: el motor mide 22,4 tok/s en decodificación normal a 200K de contexto, suficiente para diálogos con historial extenso o documentos largos adjuntos.
+- Análisis de documentos con imagen: la torre de visión heredada permite describir o extraer información de capturas, diagramas o páginas escaneadas dentro del mismo servicio OpenAI-compatible.
+- Agentes multi-paso: la decodificación especulativa DSpark eleva el rendimiento a 32,1 tok/s a 8K, útil en bucles de planificación y ejecución con varias llamadas a herramientas por tarea.
+- Evaluación e investigación de técnicas de compresión: el repositorio documenta poda por saliencia, presupuestos de precisión y puertas de calidad, útil para reproducir y comparar métodos de compresión extrema de MoE.
+- Servicios de generación de texto en entornos aislados con un único dispositivo de 128 GB, usando la variante GGUF en llama.cpp cuando el motor CUDA no está disponible.
 
 ## Benchmarks y rendimiento
+No se han publicado resultados de benchmarks de tareas en la información disponible. El autor indica explícitamente que aún no hay puntuaciones de tareas (código, matemáticas, conocimiento, uso de herramientas) frente al modelo base y que se publicarán en la model card.
 
-No se han publicado resultados de benchmarks de tareas (código, matemáticas, conocimiento, uso de herramientas) en la información disponible. Lo medido es la fidelidad respecto al modelo base sin podar y la velocidad en Jetson AGX Thor:
-
-| Metrica | Motor CUDA (este repo) | llama.cpp fork (repo GGUF) |
+| Métrica (Jetson AGX Thor, 128 GB) | Motor CUDA (este repo) | Fork de llama.cpp (GGUF) |
 |---|---|---|
-| Decodificacion simple | 24,1 tok/s a 8K; 22,4 tok/s a 200K | ~8,1 tok/s a 16K |
-| Decodificacion especulativa | 32,1 tok/s a 8K (2,71 tokens por paso de verificacion) | ~9,1 tok/s (DSpark) |
+| Decodificación normal | 24,1 tok/s a 8K; 22,4 tok/s a 200K | ~8,1 tok/s a 16K de contexto |
+| Decodificación especulativa | 32,1 tok/s a 8K (2,71 tokens por paso de verificación) | ~9,1 tok/s (borrador DSpark) |
 | Prefill | 311 tok/s a 8K | lento en prompts largos |
-| KL top-32 al modelo base | 0,7511 | 0,7406 |
-| Concordancia top-1 | 0,7278 | 0,7295 |
-| Memoria libre minima | 10,1 GiB simple; 4,6 GiB especulativa | 11,6 GiB simple; 3,8 GiB con drafter |
-| Pesos | 108,3 GiB build + 3,42 GiB NVFP4 | 104,8 GB GGUF |
-
-Además, en los tokens de nombre y parámetros de llamadas a herramientas de filas reservadas, la concordancia top-1 con el modelo 1214 sin podar es de 0,979 (KL 0,034).
+| KL top-32 frente al base / acuerdo top-1 | 0,7511 / 0,7278 | 0,7406 / 0,7295 |
+| Memoria libre mínima durante las pruebas | 10,1 GiB normal; 4,6 GiB especulativa | 11,6 GiB normal; 3,8 GiB con borrador |
+| Pesos | 108,3 GiB build + 3,42 GiB overlay NVFP4 | 104,8 GB GGUF |
 
 ## Requisitos de hardware
-
-- GPU: NVIDIA Jetson AGX Thor con 128 GB de memoria unificada. El motor CUDA apunta solo a `sm_110a` y requiere CUDA 13 y liburing; es el único dispositivo en el que se ha ejecutado este build.
-- Otras máquinas de 128 GB (DGX Spark, AMD Strix Halo 128 GB, Apple Silicon 128 GB) deben usar el GGUF y el fork de llama.cpp; son plausibles pero no están probadas. Hay recetas de portabilidad en el directorio PORTING del repositorio.
-- Disco: unos 124 GB para este repositorio (incluye ambas superposiciones) y, por separado, unos 203 GB en NVMe local para los dos ficheros de filas de Engram.
-- VRAM estimada: no disponible como cifra independiente; la memoria libre mínima medida durante la ejecución fue de 10,1 GiB en modo simple y 4,6 GiB en modo especulativo sobre los 128 GB unificados.
-- Despliegue: motor CUDA propio con API compatible con OpenAI; alternativa GGUF con llama.cpp fork (unas 3 veces más lento).
-- Latencia y throughput: 24,1 tok/s de decodificación simple a 8K, 22,4 tok/s a 200K, 32,1 tok/s con especulación, 311 tok/s de prefill a 8K.
-- Advertencia de operación: no arrancar el servidor junto a otro proceso que cargue modelos, porque en la memoria unificada de Thor puede provocar un reinicio forzado de la placa.
+- VRAM o memoria unificada: 128 GB en total; el repositorio ocupa unos 124 GB en disco (incluye ambos overlays) y requiere además unos 203 GB en un NVMe local para los dos ficheros de filas Engram.
+- GPU objetivo: NVIDIA Jetson AGX Thor (128 GB) exclusivamente. El motor apunta a `sm_110a` y necesita CUDA 13 y liburing; es el único dispositivo donde se ha ejecutado este build.
+- Otras máquinas de 128 GB (DGX Spark, AMD Strix Halo 128 GB, Apple Silicon de 128 GB): requieren la variante GGUF y el fork de llama.cpp; el autor las describe como plausibles pero no probadas, con recetas en el directorio PORTING del repositorio.
+- No cabe en GPU de consumo (RTX 4090, etc.) por el tamaño del modelo (más de 100 GB de pesos).
+- Despliegue: servidor CUDA propio incluido en `cuda/` con API compatible con OpenAI, streaming, llamadas a herramientas y entrada de imagen; alternativa GGUF con el fork de llama.cpp del autor.
+- Rendimiento: 24,1 tok/s en decodificación normal a 8K, 22,4 tok/s a 200K, 32,1 tok/s con decodificación especulativa, 311 tok/s de prefill a 8K.
+- Advertencia operativa: no iniciar el servidor junto a otro proceso que cargue modelos, ya que la memoria unificada de Thor puede provocar un reinicio forzado de la placa.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Rendimiento relevante | Licencia | Disponibilidad |
+| Modelo | Parámetros | Contexto | Rendimiento | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| DeepSeek-V4.1-Flash-1214-128GB-312E-Thor (este) | ~763B base, 312 de 384 expertos por capa | hasta 200K | 24,1 tok/s simple, 32,1 tok/s especulativa en Jetson AGX Thor; KL top-32 0,7511 | MIT | Hugging Face, motor CUDA propio |
-| DeepSeek-V4.1-Flash-1214-128GB-312E-IQ1M-Hybrid-Quant-GGUF | mismo base podado | 16K medido | ~8,1 tok/s simple, ~9,1 tok/s con drafter; KL top-32 0,7406 | MIT | Hugging Face, llama.cpp fork |
-| deepseek-ai/DeepSeek-V4.1-Flash-1214 (base sin podar) | ~763B | no disponible | referencia de fidelidad; sin datos de velocidad en esta información | no disponible | Hugging Face |
-
-No se dispone de datos de otros modelos comparables de la misma categoría en la información proporcionada.
+| DeepSeek-V4.1-Flash-1214-128GB-312E-Thor | ~763.000 millones en base; 312 expertos por capa | Hasta 200K (CUDA) | 24,1 tok/s simple y 32,1 tok/s especulativa en Jetson AGX Thor | MIT | Hugging Face, 0 descargas |
+| DeepSeek-V4.1-Flash-1214-128GB-312E-IQ1M-GGUF | misma poda, formato GGUF de 104,8 GB | 16K en las pruebas (~8,1 tok/s) | ~8,1 tok/s simple, ~9,1 tok/s con borrador | MIT | Hugging Face |
+| DeepSeek-V4.1-Flash-1214 (base, deepseek-ai) | ~763.000 millones; 384 expertos por capa | no disponible | referencia de fidelidad | no disponible en la información proporcionada | Hugging Face |
 
 ## Limitaciones y advertencias
-
-- No hay puntuaciones de benchmarks de tareas frente al modelo base; solo se ha medido fidelidad (KL y concordancia top-1) y velocidad. El autor indica que los benchmarks de tareas están pendientes.
-- La poda de expertos y la cuantización a ~1,77 bits por peso implican pérdida de calidad respecto al modelo sin podar; la concordancia top-1 global medida es de 0,728, aunque en tokens de llamadas a herramientas sube a 0,979.
-- El motor CUDA solo se ha probado en Jetson AGX Thor (`sm_110a`, CUDA 13, liburing); en otras máquinas de 128 GB hay que usar el GGUF, que es unas 3 veces más lento y no está probado en esos dispositivos.
-- Requiere unos 203 GB adicionales en NVMe local para los ficheros de filas de Engram, que deben construirse una vez a partir del checkpoint base 1214.
-- No arrancar el servidor junto a otro proceso de carga de modelos en Thor: puede reiniciar la placa por la memoria unificada.
-- Idiomas soportados: no disponible; no se puede asumir cobertura multilingüe concreta.
-- Sesgos conocidos y riesgo de alucinación: no disponible en la información proporcionada; como todo modelo generativo, existe riesgo de alucinación, agravado por la cuantización agresiva.
-- Licencia MIT según la model card; el modelo base es deepseek-ai/DeepSeek-V4.1-Flash-1214 y no se detallan restricciones adicionales de uso comercial en la información disponible.
+- No existen puntuaciones de benchmarks de tareas publicadas; el rendimiento real en código, matemáticas y conocimiento frente al modelo base está sin medir.
+- Una de las puertas de calidad falló tal como se registró y fue aceptada bajo una enmienda documentada; conviene revisar los detalles en la model card.
+- La poda a 312 expertos y la cuantización a IQ1_M degradan la fidelidad: KL top-32 de 0,7511 y acuerdo top-1 de 0,7278 frente al base en texto retenido.
+- El motor CUDA solo está probado en Jetson AGX Thor con CUDA 13 y `sm_110a`; en otras máquinas de 128 GB debe usarse la variante GGUF, descrita como plausible pero no probada.
+- Requiere unos 203 GB adicionales en NVMe para los ficheros Engram, que se construyen una vez a partir del checkpoint base de 1214.
+- Riesgo de reinicio forzado de la placa si se carga otro modelo en paralelo por la memoria unificada.
+- Idiomas soportados y sesgos conocidos: no disponibles en la información proporcionada.
+- Licencia MIT: permite uso comercial, pero conviene verificar la licencia del modelo base DeepSeek-V4.1-Flash-1214 antes de producción.
 
 ## Enlaces
-
-- Hugging Face (este repositorio): https://huggingface.co/patrickbdevaney/DeepSeek-V4.1-Flash-1214-128GB-312E-Thor
-- Repositorio GGUF hermano: https://huggingface.co/patrickbdevaney/DeepSeek-V4.1-Flash-1214-128GB-312E-IQ1M-Hybrid-Quant-GGUF
+- Repositorio en Hugging Face: https://huggingface.co/patrickbdevaney/DeepSeek-V4.1-Flash-1214-128GB-312E-Thor
+- Variante GGUF: https://huggingface.co/patrickbdevaney/DeepSeek-V4.1-Flash-1214-128GB-312E-IQ1M-GGUF
 - Repositorio del motor CUDA y scripts: https://github.com/patrickbdevaney/deepseek-v4.1-flash-reap-thor
-- Recetas de portabilidad: https://github.com/patrickbdevaney/deepseek-v4.1-flash-reap-thor/tree/main/PORTING
-- Modelo base: https://huggingface.co/deepseek-ai/DeepSeek-V4.1-Flash-1214
+- Directorio PORTING (recetas para otras máquinas de 128 GB): https://github.com/patrickbdevaney/deepseek-v4.1-flash-reap-thor/tree/main/PORTING
+- Directorio del servidor CUDA: https://github.com/patrickbdevaney/deepseek-v4.1-flash-reap-thor/tree/main/cuda
+- Modelo base: deepseek-ai/DeepSeek-V4.1-Flash-1214 (referenciado en la model card)

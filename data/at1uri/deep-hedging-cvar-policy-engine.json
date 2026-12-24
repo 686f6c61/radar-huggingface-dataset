@@ -1,0 +1,77 @@
+{
+  "schema": 2,
+  "id": "At1uri/deep-hedging-cvar-policy-engine",
+  "slug": "at1uri-deep-hedging-cvar-policy-engine",
+  "author": "At1uri",
+  "url": "https://huggingface.co/At1uri/deep-hedging-cvar-policy-engine",
+  "created_at": "2026-12-24T03:28:32.000Z",
+  "updated_at": "2026-12-24T03:28:38.000Z",
+  "license": "mit",
+  "license_family": "oss",
+  "pipeline_tag": "tabular-regression",
+  "library": "numpy",
+  "languages": [],
+  "tags": [
+    "numpy",
+    "safetensors",
+    "deep_hedging_cvar_policy",
+    "quantitative-finance",
+    "deep-hedging",
+    "cvar",
+    "stochastic-control",
+    "transaction-costs",
+    "derivatives",
+    "tabular-regression",
+    "dataset:At1uri/deep-hedging-cvar-benchmarks",
+    "license:mit",
+    "model-index",
+    "region:us"
+  ],
+  "likes": 0,
+  "downloads_30d": 0,
+  "trending_score": 0,
+  "parameters": 3281,
+  "parameters_human": "3281",
+  "storage_bytes": 13900,
+  "storage_human": "13900 B",
+  "context_length": null,
+  "base_model": null,
+  "formats": [
+    "safetensors"
+  ],
+  "is_conversational": false,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [
+    {
+      "task": "Friction-Aware Optimal Hedge Delta Prediction",
+      "dataset": "At1uri/deep-hedging-cvar-benchmarks",
+      "metric": "Policy Out-of-Sample Information Coefficient (Pearson IC)",
+      "value": 0.9986
+    },
+    {
+      "task": "Friction-Aware Optimal Hedge Delta Prediction",
+      "dataset": "At1uri/deep-hedging-cvar-benchmarks",
+      "metric": "Policy MSE",
+      "value": 0.00027
+    },
+    {
+      "task": "Friction-Aware Optimal Hedge Delta Prediction",
+      "dataset": "At1uri/deep-hedging-cvar-benchmarks",
+      "metric": "Turnover Reduction vs BS Delta (%)",
+      "value": 26.05
+    },
+    {
+      "task": "Friction-Aware Optimal Hedge Delta Prediction",
+      "dataset": "At1uri/deep-hedging-cvar-benchmarks",
+      "metric": "Transaction Cost Saved ($/option)",
+      "value": 0.17
+    }
+  ],
+  "sources": []
+}

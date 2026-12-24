@@ -54,31 +54,5 @@
   "renamed_to": null,
   "renamed_at": null,
   "benchmarks": [],
-  "sources": [
-    {
-      "title": "TEQUILA123 (ZONG PING) - Hugging Face",
-      "url": "https://huggingface.co/TEQUILA123",
-      "snippet": "AI & ML interests ... Recent Activity liked a model about 6 hours ago ... updated a model about 6 hours ago"
-    },
-    {
-      "title": "AI Model Detector — Which AI Made This Image? | PromptShotAI",
-      "url": "https://promptshotai.com/tools/ai-model-detector",
-      "snippet": "Free AI model detector. Upload any image and find out which AI generated it — Midjourney, Flux, SDXL, DALL-E, or Ideogram — with a confidence score and visual tells."
-    },
-    {
-      "title": "Tequila - Arknights - V1 TEQUILA - Free AI LORA | Tensor.Art",
-      "url": "https://tensor.art/models/1022761577150948970",
-      "snippet": "Download Tequila - Arknights - free LORA Illustrious AI model on TENSOR. TEQUILA, ILLUSTRIOUS, MALE. By Lineko"
-    },
-    {
-      "title": "Your AI Art Playground - Luna Models",
-      "url": "https://www.lunamodels.art/",
-      "snippet": "Welcome to Luna Models Your creative playground for adorable AI art. Generate stunning images, discover inspiration, and find unique assets to bring your imagination to life!"
-    },
-    {
-      "title": "Tequila | Arknights - V1 - Free AI Model | Tensor.Art",
-      "url": "https://tensor.art/models/964069669008883208",
-      "snippet": "Download Tequila | Arknights - free LORA Illustrious AI model on TENSOR. By Shun"
-    }
-  ]
+  "sources": []
 }

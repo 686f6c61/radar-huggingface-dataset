@@ -2,107 +2,104 @@
 
 ## Resumen
 
-Unlimited-Vector-Text-ONNX (tambien denominado LvW-SVG) es un adaptador de decodificacion SVG restringido, distribuido en formato ONNX, que genera borradores editables de iconos y logotipos tipograficos a partir de prompts cortos en ingles. Lo desarrolla el usuario Lucasgitguy-co y se apoya en el checkpoint base Unlimited-Vector, que es obligatorio para su funcionamiento: el archivo `head.onnx` recibe una matriz oculta float32 de forma [N, 1280] y devuelve logits de grupo de forma [N, 257].
+Unlimited-Vector-Text-ONNX · LvW-SVG es un paquete de cabecera ONNX (`head.onnx`) del proyecto Unlimited-Vector, desarrollado por el usuario Lucasgitguy-co, que convierte prompts cortos en ingles en iconos SVG editables y marcas geometricas. El modelo no es un generador de texto libre: es un selector de arte vectorial preexistente. El decodificador elige entre 254 sujetos de icono y 4 marcas, predice un ID de grupo y lo expande en arte editable ya almacenado, con reglas explicitas para insignias, colores y texto entrecomillado.
 
-El modelo no es un transformer completo, sino una cabeza decodificadora de 8 bits (en su variante MLX) que predice un ID de grupo SVG; un LoRA de rango 32 actualiza las filas de tokens numericos legales de la cabeza de lenguaje. El renderizador expande el grupo elegido en geometria editable a partir de un vocabulario fijo de 253 sujetos de icono y cuatro marcas geometricas. El transformer base y el compositor SVG son componentes separados.
+El paquete complementa al modelo base Lucasgitguy-co/Unlimited-Vector (del que depende; el repo de `head.onnx` ocupa 0,0 GB) y se publica en varias cuantizaciones (float32, FP16 e INT8). Se evaluo mediante una compuerta de 300 prompts reales extraidos de nombres de iconos Tabler, con resultados de 300/300 SVG validos y un CLIP cosine de 0,22828, frente a 214/300 y 0,16266 de Qwen3.5-2B BF16 como linea base.
 
-Su relevancia es limitada pero concreta: demuestra un enfoque de decodificacion restringida por gramatica para generar SVG seguros y validos (300 de 300 salidas validas en evaluacion, frente a 0 del modelo base sin bypass de vision). El repositorio tiene 0 descargas y 0 likes en el momento de la consulta, y un tamano de 0.0 GB.
+Su relevancia es acotada pero concreta: es una pieza barata (147.520 parametros entrenables con LoRA de rango 32 sobre el decodificador congelado) para incorporar generacion de iconos editables en pipelines de diseno, siempre que se asuma que el espacio de sujetos es finito y que los prompts fuera de catalogo pueden devolver simbolos no relacionados.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Cabeza decodificadora ONNX sobre el checkpoint base Unlimited-Vector; LoRA de rango 32 sobre la cabeza de lenguaje; decodificador MLX de 8 bits en la variante Apple Silicon |
-| Parametros totales | no disponible |
-| Parametros activos | no disponible (no es MoE) |
-| Longitud de contexto | no disponible (presupuesto de 512 tokens en las lineas base de evaluacion) |
-| Tipos de cuantizacion | Decodificador MLX de 8 bits; ONNX (precision del head ONNX no especificada) |
-| Idiomas soportados | Ingles (prompts cortos en ingles) |
+| Arquitectura | Adaptador LoRA de rango 32 sobre el decodificador congelado (pesos MLX 8 bits) del modelo base Unlimited-Vector; cabeza ONNX que toma features float32 de ancho 3072 y devuelve 258 puntuaciones (254 sujetos de icono + 4 marcas) |
+| Parametros totales | No disponible (el adaptador LoRA tiene 147.520 parametros entrenables; no se indica el tamano total del decodificador) |
+| Parametros activos | No disponible |
+| Longitud de contexto | No disponible (presupuesto de 512 tokens usado en las lineas base comparadas) |
+| Tipos de cuantizacion | float32 (`head.onnx`), FP16 (`head-fp16.onnx`), INT8 (`head-int8.onnx`); el adaptador principal, la version MLX y GGUF usan formatos propios (`adapter.safetensors`, `head-mlx.safetensors`, `head.gguf`) |
+| Idiomas soportados | Ingles (`en`) |
 | Licencia | MIT |
-| Formato de pesos | ONNX (`head.onnx`); variantes adicionales en MLX y GGUF del modelo de texto |
+| Formato de pesos | ONNX (cabecera del decodificador); safetensors en la variante principal y MLX; GGUF con tensores personalizados (requiere `head.py`) |
 
 ## Arquitectura y entrenamiento
 
-El sistema se compone de tres piezas: el transformer base Unlimited-Vector (checkpoint obligatorio, revision `1867ee80a6f5f6554b47a7ce79d5b4ccc84a41e1`), la cabeza decodificadora `head.onnx` que mapea una matriz oculta [N, 1280] a 257 logits de grupo, y un compositor SVG que expande el grupo seleccionado en geometria editable. La cabeza predice un ID de grupo SVG; un LoRA de rango 32 ajusta las filas de tokens numericos legales de la cabeza de lenguaje. El renderizador trabaja sobre un vocabulario fijo de 253 sujetos de icono y cuatro marcas geometricas, con reglas explicitas de composicion para insignias, colores y logotipos entrecomillados. Nombres de forma como orbit, rings, peaks o tiles seleccionan directamente un diseno de logo.
+El modelo se compone de una cabecera ONNX que recibe features float32 de 3072 dimensiones y produce 258 puntuaciones, correspondientes a 254 sujetos de icono y 4 marcas. La salida no es geometria generativa: se predice un ID de grupo que se expande en arte SVG editable almacenado, con una bonificacion de puntuacion cuando la consulta coincide con el nombre del sujeto y reglas explicitas para insignias, colores, formas y texto entrecomillado. El decodificador MLX congelado y el compositor en Python se comparten en todos los formatos (principal, MLX, GGUF y ONNX), y los tres formatos ONNX producen 300/300 SVG identicos usando features en cache. FP16 e INT8 comprimen solo los pesos de la matriz manteniendo computo en float32, por lo que pueden alterar decisiones ajedrezadas entre puntuaciones cercanas.
 
-El entrenamiento usa 996 pares con tres o cuatro descripciones por sujeto, con Qwen3.5-2B como profesor principal de descripciones y reemplazos curados. Los datos son arte normalizado de 24 unidades procedente de Lucide (ISC), Tabler, Heroicons, Phosphor e Iconoir (MIT), mas marcas sinteticas; la lista de permitidos excluye logos de marca. La epoca 10 se selecciono sobre 20 prompts de validacion usando solo la media de IoU de primer plano y SSIM RGB a 256 px. El codigo de entrenamiento y la guia de reproduccion incluyen caches de caracteristicas congeladas, manifiestos de datos y el procedimiento de puntuacion.
+El entrenamiento se baso en 1.000 pares (manifiesto `pairs.jsonl`) con arte de Lucide (incluidas derivadas de Feather, 344 pares), Tabler (248) y Heroicons (55), entre otras fuentes con licencias ISC y MIT; la lista de permitidos excluye logos de marca. Las descripciones se generaron con Qwen3.5-2B (Apache-2.0), incluyendo parafrasis de pistas revisadas, complementadas con nombres, categorias y etiquetas de Tabler. La actualizacion LoRA de rango 32 afecta la proyeccion descendente del experto compartido final y las filas de salida restringidas. La epoca 10, con tasa de aprendizaje de 3e-05 para el experto compartido, gano la seleccion sobre la media de foreground IoU y RGB SSIM a 256 px en 20 prompts de desarrollo, con una puntuacion de 0,45263.
 
 ## Capacidades
 
-- Generacion de SVG editable a partir de prompts cortos en ingles (iconos y logotipos tipograficos).
-- Seleccion de sujeto de icono dentro de un vocabulario fijo de 253 sujetos y cuatro marcas geometricas.
-- Composicion de insignias, colores y logotipos entrecomillados mediante reglas explicitas.
-- Seleccion directa de diseno de logo mediante nombres de forma (orbit, rings, peaks, tiles).
-- Generacion de bocetos centrados en fondo oscuro con `--sketch sketch.png` (requiere Cairo).
-- Vectorizacion raster con recoloreado opcional mediante el checkpoint original en un entorno Python 3.11 con CUDA (ejecuta codigo personalizado del checkpoint).
-- Salidas seguras y validas: 300 de 300 SVGs validos y supervivientes a SVGO multipaso con SSIM minimo de 0.9954.
-- No soporta tool calling, agentes, razonamiento multi-paso ni capacidades multilingues mas alla del ingles.
+- Seleccion de sujeto de icono entre 254 catalogados y 4 tipos de marca a partir de prompts cortos en ingles.
+- Generacion de SVG editables (trazo o relleno, variantes de dos colores, viewBox de 24 unidades).
+- Aplicacion de reglas explicitas para insignias, colores, formas y texto entrecomillado; por ejemplo, prompts de color y marca con nombre entrecomillado.
+- Composicion de elementos: la model card cita un caso de bandera con llama generado como composicion; no es composicion libre general.
+- Recoloreado de imagenes raster en un entorno CUDA separado con `requirements.txt`, ejecutando codigo personalizado confiable del modelo base fijado; no interpreta ediciones geometricas arbitrarias.
+- Generacion de bocetos oscuros centrados con `--sketch sketch.png`, previa instalacion de Cairo.
+- La variante GGUF emplea tensores personalizados y necesita `head.py`; no es cargable como modelo independiente en llama.cpp estandar.
+- Tool calling, agentes, modo de razonamiento, vision y audio: no disponibles; el modelo es un clasificador/selector con salida SVG determinista.
 
 ## Casos de uso
 
-- Generacion rapida de borradores de iconos para interfaces: el modelo produce SVG editables a partir de prompts como "red and teal lamp", utiles como punto de partida en diseno de UI antes de refinado manual.
-- Creacion de logotipos tipograficos preliminares: prompts con texto entrecomillado (por ejemplo `teal orbit logo "Nuviro"`) generan marcas con reglas de composicion explicitas para color y forma.
-- Prototipado de identidad visual en pipelines de diseno automatizado: la salida SVG es geometria editable y sobrevive a optimizacion con SVGO, por lo que puede integrarse en flujos de build de assets.
-- Vectorizacion de imagenes raster existentes: la ruta con el checkpoint original y `--image input.png` permite convertir imagenes a SVG con recoloreado opcional, util para digitalizar bocetos.
-- Generacion de conjuntos de iconos coherentes: el vocabulario fijo de 253 sujetos y las reglas de composicion facilitan lotes de iconos con estilo homogeneo para documentacion tecnica o paneles de administracion.
-- Evaluacion de decodificacion restringida por gramatica: el modelo sirve como referencia reproducible (codigo, caches y puntuaciones por prompt publicados) para investigar generacion estructurada de SVG con garantias de validez.
-- Bocetos visuales de apoyo en documentacion: la opcion `--sketch` genera una representacion centrada en fondo oscuro para previsualizar el resultado antes de exportar el SVG final.
+- Generacion rapida de iconos para interfaz: con prompts como "red and teal lamp" se obtiene un SVG editable, util para prototipado porque el arte es vectorial y se puede recolorear o ajustar en Figma o Illustrator.
+- Creacion de wordmarks e insignias simples: pequenas marcas geometricas con texto entrecomillado, como el ejemplo `teal orbit logo "Nuviro"`, donde las reglas de insignias, color y texto cubren el caso de uso sin composicion libre.
+- Recoloreado de arte raster existente: en un entorno CUDA con el modelo base fijado, `predict.py --image input.png` conserva el contenido y ajusta la paleta; la compuerta reporta 32/32 coincidencias base en el prompt de preservar colores con IoU de primer plano de 0,96919.
+- Bocetos monocromos: `--sketch` renderiza sketches oscuros centrados con Cairo, util para generar imagenes de previsualizacion o ilustraciones simples de baja complejidad.
+- Generacion masiva de activos en CI: cada salida puede pasar por multipaso SVGO conservando al menos 0,99 RGB SSIM (minimo 0,99881 en los 300 prompts), lo que permite optimizacion automatica sin perdida perceptual apreciable.
+- Prototipado de kits de iconos tematicos: la salida por ID de grupo vincula cada prompt a un sujeto de catalogo, lo que permite filtrar por sujeto, recapitular y sustituir arte en bloque, siempre que los sujetos esten dentro de los 254 permitidos.
+- Experimentos de evaluacion de alineamiento texto-imagen: la compuerta de 300 prompts Tabler, con CLIP ViT-B/32 sobre fondo blanco y exclusion de arte asociado, sirve como referencia reproducible para comparar modelos generativos con Qwen3.5-2B y baselines reglados.
 
 ## Benchmarks y rendimiento
 
-Evaluacion sobre 300 prompts retenidos (256 nombres compuestos y 44 nombres de una sola palabra), con nombres de icono completos y mascaras de primer plano excluidos de las fuentes de entrenamiento:
+Compuerta de 300 prompts con nombres reales de iconos Tabler; CLIP ViT-B/32 sobre fondo blanco; SVG invalidos o en blanco puntuan cero; presupuesto de 512 tokens en ambas lineas base:
 
-| Sistema | SVGs seguros visibles | Similitud coseno CLIP sobre todos los prompts |
-|---|---:|---:|
-| LvW-SVG | 300 | 0.2850 |
-| Misma gramatica sin LoRA | 300 | 0.2820 |
-| Qwen3.5-2B BF16 zero-shot | 257 | 0.2314 |
-| Unlimited-Vector con vision desactivada, SVG crudo | 0 | 0.0000 |
+| Sistema | SVG seguros visibles | CLIP cosine | Foreground IoU | RGB SSIM |
+|---|---:|---:|---:|---:|
+| LvW-SVG | 300/300 | 0,22828 | 0,23845 | 0,61643 |
+| Mismas reglas sin LoRA | 300/300 | 0,22764 | 0,23398 | 0,60217 |
+| Qwen3.5-2B BF16 | 214/300 | 0,16266 | 0,11410 | 0,40785 |
+| Unlimited-Vector raw text | 0/300 | 0,00000 | 0,00000 | 0,00000 |
 
-Metricas adicionales: CLIP ViT-B/32 sobre fondo blanco; los vectores incompletos, inseguros o en blanco puntuan cero; ambas lineas base crudas tenian un presupuesto de 512 tokens; solo sobre salidas validas, Qwen puntuo 0.2701. El LoRA cambio 107 de las 300 salidas frente a la misma gramatica sin adaptacion. Las 300 salidas sobrevivieron a SVGO multipaso con SSIM minimo de 0.9954; la mediana de recuento de paths fue 2. La IoU media de primer plano de referencia en la tarea de texto fue 0.2669.
-
-Para confirmacion de imagen, los 32 candidatos del decodificador original se reprodujeron mediante un codificador y selector de graficos en CPU con prompt de preservar colores: los 32 coincidieron con los SVG archivados de Unlimited-Vector, con 0.96919 de IoU de primer plano y 0.98119 de SSIM RGB. La regeneracion completa en CUDA y las ediciones arbitrarias de bocetos siguen sin verificar.
+Notas de la evaluacion: el cosine medio de Qwen solo sobre salidas validas fue de 0,22803, por lo que buena parte de la mejora sobre Qwen se debe a la mayor tasa de SVG validos; los umbrales exigidos eran cosine de 0,19266 y validez del 97 %. El LoRA cambio 190 salidas respecto a la misma gramatica sin actualizacion, con una mejora media de CLIP de +0,00064. El numero mediano de paths fue 2 con un limite de 12. La preservacion de imagenes se verifico por replay (32/32) con un duplicado de la compuerta en CPU; una ejecucion end-to-end fresca en CUDA estaba sin verificar. Los tres formatos ONNX coinciden en 300/300 SVG usando features en cache.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible de forma explicita; el head ONNX opera sobre una matriz oculta de 1280 dimensiones y el checkpoint base es obligatorio, por lo que el consumo depende del transformer base.
-- GPU recomendadas: no disponible; la ruta documentada de inferencia usa Apple Silicon (MLX) y la ruta de vectorizacion original requiere CUDA.
-- Cabe en GPU consumer: si, en Apple Silicon mediante MLX con Python 3.12; la ruta CUDA original usa Python 3.11.
-- Opciones de despliegue: `onnxruntime` para el head ONNX, MLX para Apple Silicon, y variantes GGUF del modelo de texto; el modelo base se descarga con la CLI de Hugging Face.
-- Latencia y throughput estimados: no disponible.
-- Nota de entorno: en Apple Silicon con Homebrew y Cairo, definir `DYLD_FALLBACK_LIBRARY_PATH=/opt/homebrew/lib:/usr/lib`.
+- El repo de este paquete ocupa 0,0 GB; los requisitos reales dependen del modelo base Unlimited-Vector (pesos MLX 8 bits) y de la cabecera ONNX (matriz 3072 x 258, trivial en float32, FP16 o INT8).
+- No se publican cifras de VRAM, GPU recomendadas ni throughput; "no disponible".
+- Apple Silicon: la ruta documentada usa Python 3.12, `uv`, `hf download` y el entorno MLX (`.mlx/bin/python`).
+- Raster/recoloreado: requiere un entorno CUDA separado con `requirements.txt`; una pasada CUDA end-to-end fresca no estaba verificada en la fecha de la model card.
+- Bocetos: requiere Cairo y `DYLD_FALLBACK_LIBRARY_PATH=/opt/homebrew/lib:/usr/lib` en Homebrew.
+- Despliegue: no es compatible con llama.cpp estandar por usar tensores personalizados; la variante GGUF exige `head.py`. No se documentan integracion con vLLM, TGI, Ollama ni latencias estimadas.
 
 ## Comparativa con modelos similares
 
-| Modelo | Tipo | Parametros | Contexto | Rendimiento (CLIP coseno, 300 prompts) | Licencia | Disponibilidad |
-|---|---|---|---|---|---|---|
-| LvW-SVG (Unlimited-Vector-Text-ONNX) | Decodificador SVG restringido + LoRA | no disponible | no disponible | 0.2850 (300/300 validos) | MIT | Hugging Face (ONNX, MLX, GGUF) |
-| Misma gramatica sin LoRA | Decodificador SVG restringido | no disponible | no disponible | 0.2820 (300/300 validos) | MIT | Incluido como linea base |
-| Qwen3.5-2B BF16 zero-shot | LLM generalista | 2B (aproximado por nombre) | no disponible | 0.2314 (257/300 validos) | no disponible | no disponible |
-| Unlimited-Vector con vision desactivada | Modelo base sin adaptador | no disponible | 512 tokens en evaluacion | 0.0000 (0/300 validos) | MIT | Hugging Face |
-
-La comparativa muestra que la ventaja del adaptador no esta en la similitud semantica (0.2850 frente a 0.2820 sin LoRA), sino en la validez estructural de las salidas: 300 de 300 SVGs seguros frente a 0 del modelo base sin bypass de vision.
+| Modelo | Tipo | Validez SVG en la compuerta | CLIP cosine | Foreground IoU | Licencia | Disponibilidad |
+|---|---|---:|---:|---:|---|---|
+| LvW-SVG (este paquete, ONNX) | Selector sobre catalogo con LoRA | 300/300 | 0,22828 | 0,23845 | MIT | Hugging Face, ONNX/MLX/GGUF/safetensors |
+| Mismas reglas sin LoRA | Ablacion de reglas y gramatica | 300/300 | 0,22764 | 0,23398 | MIT | No como paquete independiente |
+| Qwen3.5-2B BF16 | LLM generativo de proposito general | 214/300 | 0,16266 | 0,11410 | Apache-2.0 | Amplia |
+| Unlimited-Vector raw text (base) | Modelo base sin cabecera entrenada | 0/300 | 0,00000 | 0,00000 | MIT | Hugging Face |
 
 ## Limitaciones y advertencias
 
-- Conceptos fuera del vocabulario pueden producir simbolos no relacionados: el ejemplo documentado es que el concepto retenido "feather" se convirtio en un circulo.
-- Las puntuaciones aplican a un pipeline restringido con vocabulario y reglas de prompt propios, no a generacion libre.
-- Solo admite prompts en ingles; no hay soporte multilingue documentado.
-- El checkpoint base Unlimited-Vector es obligatorio y sus datos de preentrenamiento son desconocidos.
-- La ruta de vectorizacion raster ejecuta codigo personalizado del checkpoint original: usar una copia fiable y fijada por revision.
-- La regeneracion completa en CUDA y las ediciones arbitrarias de bocetos no estan verificadas.
-- Las salidas son borradores: revisar visualmente antes de usar; la IoU media de primer plano de referencia en la tarea de texto es baja (0.2669).
-- Licencia MIT, pero las obras derivadas deben conservar los avisos de los pesos originales y de los conjuntos de iconos (Lucide ISC; Tabler, Heroicons, Phosphor e Iconoir MIT).
-- El repositorio registra 0 descargas y 0 likes, sin pipeline declarado ni fecha de creacion coherente (2026-12-16), lo que sugiere un proyecto muy reciente o poco adoptado; valorar madurez antes de produccion.
+- Sujetos fuera de catalogo: con un prompt desconocido puede devolver simbolos no relacionados; la model card lo documenta con ejemplos explicitos (la bandera con llama se compuso, pero "horse" devolvio un croissant y la bolsa de playa devolvio una lampara).
+- Idiomas: solo ingles. Cualquier otro idioma queda fuera de la evaluacion y del catalogo de descripciones.
+- Cobertura de la compuerta: los 300 prompts son nombres de iconos Tabler; descripciones largas, logos, matching de bocetos y la herramienta aparte Convert word-vote quedan fuera de la evaluacion. El solapamiento del pretraining del modelo base es desconocido, aunque los nombres completos y las mascaras de arte se excluyeron del ajuste fino.
+- Riesgo de alucinacion de sujeto: el modelo siempre elige uno de los 258 grupos; un prompt irreconocible no produce rechazo por diseno, sino una seleccion arbitraria.
+- Restricciones de licencia: MIT, con arte fuente bajo ISC/MIT y lista de permitidos que excluye logos de marca; el uso comercial es viable, pero la licencia de arte de terceros debe revisarse por fuente.
+- Formatos compactos: FP16 e INT8 comprimen solo pesos y pueden cambiar decisiones cercanas; se recomienda `head.onnx` en float32 para precision completa.
+- GGUF: no es un modelo autocontenido en llama.cpp estandar; requiere `head.py`.
+- Ruta CUDA: el recolorado de raster ejecuta codigo personalizado confiable del modelo base fijado y no interpreta ediciones geometricas arbitrarias; la pasada CUDA end-to-end no estaba verificada al publicarse.
+- Reproducibilidad: la ejecucion documentada se apoya en Apple Silicon y en el commit fijado `1867ee80a6f5f6554b47a7ce79d5b4ccc84a41e1` del modelo base.
 
 ## Enlaces
 
-- Modelo en Hugging Face: https://huggingface.co/Lucasgitguy-co/Unlimited-Vector-Text-ONNX
+- Hugging Face (paquete ONNX): https://huggingface.co/Lucasgitguy-co/Unlimited-Vector-Text-ONNX
 - Modelo base: https://huggingface.co/Lucasgitguy-co/Unlimited-Vector
-- Variante texto principal: https://huggingface.co/Lucasgitguy-co/Unlimited-Vector-Text
+- Variante principal: https://huggingface.co/Lucasgitguy-co/Unlimited-Vector-Text
 - Variante MLX: https://huggingface.co/Lucasgitguy-co/Unlimited-Vector-Text-MLX
 - Variante GGUF: https://huggingface.co/Lucasgitguy-co/Unlimited-Vector-Text-GGUF
-- Variante ONNX de texto: https://huggingface.co/Lucasgitguy-co/Unlimited-Vector-Text-ONNX
-- Codigo fuente original: https://github.com/Gitguy268/unlimited-vector
+- Codigo fuente y CI: https://github.com/Gitguy268/lvw-svg
 - Guia de reproduccion: https://huggingface.co/Lucasgitguy-co/Unlimited-Vector-Text/blob/main/REPRODUCE.md
 - Puntuaciones por prompt: https://huggingface.co/Lucasgitguy-co/Unlimited-Vector-Text/blob/main/candidate-scores.json
+- Informe de imagenes: https://huggingface.co/Lucasgitguy-co/Unlimited-Vector-Text/blob/main/image-report.json
+- Manifiesto de entrenamiento: https://huggingface.co/Lucasgitguy-co/Unlimited-Vector-Text/blob/main/pairs.jsonl

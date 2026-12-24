@@ -2,49 +2,48 @@
 
 ## Resumen
 
-Endercat-3 es un modelo publicado en Hugging Face bajo el identificador `Robuxy0016/endercat-3` por el usuario Robuxy0016. La informacion disponible en la ficha del repositorio es minima: unicamente consta la licencia MIT, la region de publicacion (US) y las fechas de creacion y actualizacion (16 de diciembre de 2026). No se especifica pipeline, arquitectura, tamano, contexto ni idiomas soportados.
+Robuxy0016/endercat-3 es un repositorio publicado en Hugging Face el 16 de diciembre de 2026 por el usuario Robuxy0016, con un finetune derivado de dos modelos base declarados: Lightricks/LTX-2.5 y AtomicChat/FLUX-3-Image-Klein-TE-Uncensored-GGUF. Por los modelos base referenciados, el repositorio parece orientado a generacion de imagen o video, aunque el autor no ha publicado ninguna model card, pipeline ni descripcion funcional que lo confirme.
 
-El repositorio esta marcado como acceso restringido (gated), lo que implica que cualquier uso requiere aceptar condiciones previas en Hugging Face y contar con autorizacion del autor. En el momento de la consulta registra 0 descargas y 0 likes, lo que sugiere un proyecto recien publicado o de caracter experimental sin adopcion documentada.
+El repositorio no cuenta con descargas ni likes, no declara idiomas soportados y no especifica arquitectura, numero de parametros ni longitud de contexto. La unica metainformacion tecnica disponible es la licencia MIT, los tags de modelo base y una restriccion de acceso de tipo gated que obliga a aceptar condiciones en Hugging Face antes de descargar los pesos.
 
-Por la ausencia de model card tecnica, no es posible evaluar su idoneidad para tareas concretas ni compararlo con alternativas de forma fundamentada. Esta ficha recoge la informacion verificable y marca explicitamente como "no disponible" todo aquello que no consta en la fuente.
+Su relevancia actual es muy limitada para evaluacion tecnica: se trata de un artefacto sin documentacion ni validacion comunitaria, por lo que cualquier uso en produccion requeriria una inspeccion manual de los ficheros del repositorio y de los pesos antes de considerarlo.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | no disponible |
+| Arquitectura | no disponible (modelos base declarados: Lightricks/LTX-2.5 y AtomicChat/FLUX-3-Image-Klein-TE-Uncensored-GGUF) |
 | Parametros totales | no disponible |
-| Parametros activos | no disponible |
+| Parametros activos | no disponible (no consta que sea MoE) |
 | Longitud de contexto | no disponible |
-| Tipos de cuantizacion | no disponible |
+| Tipos de cuantizacion | no disponible (el modelo base incluye el sufijo GGUF, pero no se detallan cuantizaciones del finetune) |
 | Idiomas soportados | no disponible |
 | Licencia | MIT |
 | Formato de pesos | no disponible |
 
 ## Arquitectura y entrenamiento
 
-No se ha publicado informacion sobre la arquitectura del modelo (transformer, MoE, SSM, hibrida u otra), el numero de parametros, la longitud de contexto ni el regimen de entrenamiento (tokens, composicion del dataset, RLHF, DPO u otras tecnicas). Tampoco consta ninguna innovacion tecnica destacable en la documentacion accesible del repositorio.
+No se ha publicado informacion sobre la arquitectura del finetune. Los tags indican que deriva de AtomicChat/FLUX-3-Image-Klein-TE-Uncensored-GGUF (con el prefijo `base_model:finetune:`) y que Lightricks/LTX-2.5 figura tambien como modelo base. FLUX-3-Image-Klein se asocia a generacion de imagen y LTX-2.5 a generacion de video, lo que sugiere un pipeline multimodal, pero no hay confirmacion en la informacion disponible.
 
-La unica informacion estructural disponible es la licencia MIT y la region de publicacion (US). Cualquier afirmacion sobre su diseno interno seria especulativa y no se incluye en esta ficha.
+Tampoco constan datos de entrenamiento: numero de tokens o imagenes, composicion del dataset, uso de RLHF o DPO, ni innovaciones tecnicas como decodificacion especulativa o atencion lineal. La ausencia de model card impide determinar si el finetune modifica el modelo de texto (TE, probablemente text encoder) o el difusor.
 
 ## Capacidades
 
-- No se documentan capacidades especificas (generacion de texto, razonamiento, codigo, matematicas, vision, audio) en la informacion disponible.
-- Soporte de tool calling / function calling: no disponible.
+- No hay capacidades documentadas en el repositorio.
+- Por herencia de los modelos base, podria estar orientado a generacion de imagen o video, pero no se confirma.
+- Soporte de tool calling: no disponible.
 - Soporte de agentes y razonamiento multi-paso: no disponible.
 - Capacidades multilingues: no disponible.
-- Modos especiales (thinking mode, vision, audio): no disponible.
+- Modo thinking u otras capacidades especiales: no disponible.
 
 ## Casos de uso
 
-Dado que no se documentan capacidades tecnicas, los casos de uso que se enumeran a continuacion son escenarios genericos condicionados a que el modelo resulte ser un modelo de lenguaje funcional; deben validarse tras inspeccionar el repositorio una vez aceptado el acceso gated.
-
-- Prototipado experimental en entornos de investigacion: el modelo puede emplearse como banco de pruebas para comparar tecnicas de prompting o fine-tuning, siempre que su arquitectura y tamano lo permitan, dato que no consta.
-- Evaluacion comparativa interna: util como baseline adicional en pruebas de laboratorio con licencia permisiva MIT, que facilita su redistribucion en proyectos academicos.
-- Integracion en pipelines de generacion de texto: si el modelo expone una interfaz de inferencia estandar, podria conectarse a frameworks como Transformers o vLLM, aunque no se confirma compatibilidad.
-- Fine-tuning sobre dominios especificos: la licencia MIT permite adaptaciones y uso comercial, condicionado a que el autor conceda acceso al repositorio gated.
-- Educacion y formacion: uso como ejemplo practico en cursos sobre despliegue de modelos open source, siempre que la documentacion del repositorio lo permita.
-- Experimentacion con tecnicas de cuantizacion: si se publican pesos en safetensors o formatos compatibles, podria servir para probar pipelines de cuantizacion a 4 u 8 bits, aunque no se confirma el formato de pesos.
+- Evaluacion exploratoria de finetunes de generacion visual: un investigador puede descargar el repositorio tras aceptar las condiciones y comparar cualitativamente sus salidas con las de AtomicChat/FLUX-3-Image-Klein-TE-Uncensored-GGUF para medir el efecto del finetune.
+- Prototipado interno de generacion de imagen: si se confirma que el pipeline es text-to-image, podria emplearse en pruebas internas de generacion de ilustraciones o conceptos, siempre con revision humana de las salidas.
+- Auditoria de seguridad de modelos: al derivar de un modelo base con el sufijo "Uncensored", resulta util como caso de estudio para analizar riesgos de contenido no filtrado y diseno de salvaguardas.
+- Investigacion sobre tecnicas de merge o finetune: comparar los pesos con los dos modelos base permite estudiar como se transfieren capacidades entre arquitecturas de imagen y video.
+- Reproducibilidad de experimentos academicos: el repositorio puede servir como referencia de un caso de finetune comunitario con licencia permisiva (MIT) en un articulo sobre ecosistema open source.
+- Integracion en pipelines de datos sinteticos: solo tras validacion manual de la calidad y seguridad de las salidas, podria alimentar un generador de datos sinteticos en un entorno controlado.
 
 ## Benchmarks y rendimiento
 
@@ -52,38 +51,34 @@ No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible (depende del numero de parametros, que no consta).
+- VRAM estimada para inferencia: no disponible; depende del tamano real de los pesos, que no consta.
 - GPU recomendadas: no disponible.
 - Compatibilidad con GPU de consumo: no disponible.
-- Opciones de despliegue (vLLM, llama.cpp, Ollama, TGI): no disponible; no se confirma el formato de pesos ni la arquitectura.
+- Opciones de despliegue: no disponible; el modelo base de FLUX figura en formato GGUF, lo que sugiere compatibilidad con llama.cpp o herramientas similares, pero no se confirma para este finetune.
 - Latencia y throughput estimados: no disponible.
 
 ## Comparativa con modelos similares
 
-No es posible establecer una comparativa fundamentada porque no se conocen parametros, contexto, arquitectura ni rendimiento del modelo. A modo de referencia estructural, se indica el estado de la informacion frente a modelos open source habituales de la misma categoria (modelos de lenguaje open source con licencia permisiva):
+| Modelo | Parametros | Contexto | Licencia | Disponibilidad | Notas |
+|---|---|---|---|---|---|
+| Robuxy0016/endercat-3 | no disponible | no disponible | MIT | Gated en Hugging Face | Finetune sin documentacion |
+| AtomicChat/FLUX-3-Image-Klein-TE-Uncensored-GGUF | no disponible | no disponible | no disponible | Hugging Face | Modelo base declarado |
+| Lightricks/LTX-2.5 | no disponible | no disponible | no disponible | Hugging Face | Modelo base declarado |
 
-| Aspecto | endercat-3 | Alternativas open source tipicas (p. ej. familias Llama, Mistral, Qwen) |
-|---|---|---|
-| Parametros | no disponible | documentados en model card |
-| Contexto | no disponible | documentado |
-| Benchmarks publicados | no disponible | habituales (MMLU, HumanEval, GSM8K) |
-| Licencia | MIT | MIT, Apache 2.0 o licencias comunitarias |
-| Acceso | gated | abierto en la mayoria de casos |
-
-La comparativa detallada con modelos concretos queda pendiente de que el autor publique la model card.
+No se dispone de datos de rendimiento ni de especificaciones comparables en la informacion proporcionada.
 
 ## Limitaciones y advertencias
 
-- Ausencia total de model card: no hay informacion sobre arquitectura, entrenamiento, datos ni evaluaciones, lo que impide validar su comportamiento en produccion.
-- Riesgo de alucinacion: no evaluable sin benchmarks ni documentacion; en modelos sin evaluacion publica el riesgo debe asumirse como alto por defecto.
-- Sesgos conocidos: no disponibles; no se ha publicado analisis de sesgos.
-- Limitaciones de contexto e idioma: no disponibles.
-- Restricciones de licencia: la licencia MIT permite uso comercial y modificaciones, pero el acceso al repositorio esta restringido (gated), por lo que la redistribucion de pesos requiere verificar los terminos aceptados en Hugging Face.
-- Repositorio sin adopcion documentada (0 descargas, 0 likes): no existe evidencia de uso en produccion ni de soporte de la comunidad.
-- Fecha de creacion futura respecto a la mayoria de referencias habituales (16 de diciembre de 2026): conviene verificar la autenticidad y el estado actual del repositorio antes de integrarlo en cualquier flujo.
-- Caveat para produccion: no se recomienda su uso en entornos productivos sin una evaluacion previa propia de calidad, seguridad y coste computacional.
+- Ausencia total de model card: no hay descripcion de arquitectura, entrenamiento, datos, idiomas ni uso previsto.
+- Acceso restringido (gated): requiere aceptar condiciones en Hugging Face antes de la descarga; esto limita la reproducibilidad automatica en pipelines de CI.
+- Herencia de un modelo base etiquetado como "Uncensored": puede generar contenido sensible sin filtrado, con riesgos de sesgos y contenido inapropiado.
+- Riesgo alto de alucinacion o artefactos: al no existir evaluacion publicada, no hay garantia de calidad de las salidas.
+- Sin validacion comunitaria: 0 descargas y 0 likes indican que el artefacto no ha sido probado por terceros.
+- Licencia MIT declarada: permisiva para uso comercial, pero la licencia de los modelos base y de los datos de entrenamiento puede imponer condiciones adicionales no reflejadas en los tags.
+- Inconsistencia de modelos base: la coexistencia de un modelo de imagen (FLUX) y uno de video (LTX) sin documentacion puede indicar un error de etiquetado o un merge no documentado.
 
 ## Enlaces
 
 - Repositorio en Hugging Face: https://huggingface.co/Robuxy0016/endercat-3
-- No se han encontrado papers, blogs, repositorios de codigo ni demos adicionales en la informacion disponible.
+- Modelo base declarado (imagen): https://huggingface.co/AtomicChat/FLUX-3-Image-Klein-TE-Uncensored-GGUF
+- Modelo base declarado (video): https://huggingface.co/Lightricks/LTX-2.5

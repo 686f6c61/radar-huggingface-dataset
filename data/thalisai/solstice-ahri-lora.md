@@ -2,89 +2,81 @@
 
 ## Resumen
 
-Solstice Ahri LoRA es un adaptador de bajo rango (LoRA) de rango 16 para el modelo de generacion de imagenes Solstice 62M, un modelo de difusion de 62 millones de parametros especializado en sprites de pixel art de 32x32 pixeles. Lo desarrolla ThalisAI (thalismind) y su proposito es incorporar el personaje Ahri, de League of Legends, al repertorio del modelo base: al incluir la palabra clave `Ahri` en el prompt, el modelo genera el personaje con sus orejas de zorro y colas blancas en el atuendo, pose y vista que se describan.
+Solstice Ahri LoRA es un adaptador LoRA de bajo rango diseñado para el modelo base ThalisAI/solstice-62m-pixel-art, un modelo de generacion de imagenes texto-a-imagen de 62 millones de parametros especializado en pixel art. El adaptador permite generar sprites y retratos en pixel art de 32x32 del personaje Ahri (de League of Legends) en seis atuendos distintos, con proporciones de juego o de pelicula.
 
-El adaptador se entrena sobre 182 sprites sinteticos y se publica bajo licencia Apache 2.0, con pesos en formato safetensors (fp32 y bf16). Es relevante porque demuestra un flujo de personalizacion de personajes sobre un modelo de difusion muy pequeno (62M), apto para inferencia en GPU de consumo con menos de 2 GB de VRAM, y porque expone de forma explicita los limites de la licencia respecto a los derechos del personaje representado.
+El LoRA se entrena sobre 259 sprites sinteticos generados con Krea 2, incluyendo 80 retratos, con rango y alpha de 16 en capas de atencion y MLP, y un 50% de preservacion previa. Funciona tanto con el modo Regular como con el modo Turbo del modelo base, y se distribuye en formato safetensors (fp32 y bf16).
+
+Su relevancia radica en que demuestra un flujo de trabajo completo de personalizacion de personajes sobre un modelo generativo pequeno (62M), con pesos de solo 0.0 GB en el repositorio, lo que facilita su despliegue en entornos con recursos limitados y su integracion en pipelines de generacion de assets para videojuegos.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | LoRA (adaptador de bajo rango) sobre un modelo de difusion text-to-image; rango 16 |
-| Parametros totales | No disponible (adaptador LoRA; el modelo base tiene 62M) |
+| Arquitectura | LoRA (adaptador de bajo rango) sobre modelo base text-to-image Solstice 62M |
+| Parametros totales | No disponible (el LoRA usa rango y alpha de 16; el modelo base tiene 62M) |
 | Parametros activos | No aplica (no es MoE) |
-| Longitud de contexto | No disponible (modelo de imagen, no de texto) |
-| Tipos de cuantizacion | No disponible; pesos publicados en fp32 y bf16 |
-| Idiomas soportados | No disponible (prompts en ingles segun los ejemplos de la model card) |
-| Licencia | Apache 2.0 para los pesos; derechos del personaje tratados aparte en la seccion "Sources and rights" |
-| Formato de pesos | safetensors (`ahri.safetensors` en fp32 y `ahri.bf16.safetensors` en bf16) |
+| Longitud de contexto | No disponible |
+| Tipos de cuantizacion | fp32 y bf16 (ficheros ahri.safetensors y ahri.bf16.safetensors) |
+| Idiomas soportados | No disponible |
+| Licencia | Apache 2.0 (solo pesos del adaptador) |
+| Formato de pesos | safetensors |
 
 ## Arquitectura y entrenamiento
 
-El artefacto es un LoRA de rango 16 que se aplica sobre el modelo base Solstice 62M (release d62-1211, variante Regular), un modelo de difusion text-to-image de 62 millones de parametros orientado a la generacion de sprites de pixel art de 32x32. El adaptador se entrena con 182 sprites sinteticos del personaje, con captions que describen atuendo, encuadre y vista. El LoRA esta ajustado especificamente a los pesos d62-1211; segun la model card, tambien funciona sobre las variantes Turbo, donde el efecto puede ser mas intenso y conviene reducir la fuerza si se sobrepasa.
+El adaptador es un LoRA de rango 16 y alpha 16 aplicado sobre las capas de atencion y MLP del modelo base Solstice 62M, un modelo de difusion texto-a-imagen especializado en pixel art de 32x32. El entrenamiento se realizo durante 2.000 pasos completos sobre 297 sprites sinteticos generados con Krea 2, de los cuales 259 se usaron para entrenamiento (incluyendo 80 retratos) y 38 quedaron reservados para validacion. Se aplico un 50% de preservacion previa para reducir el olvido de las capacidades originales del modelo base.
 
-El texto se codifica con un encoder por defecto que requiere acceso restringido (gated), o bien con Solstice Prism 60M (`prism-60m`), que permite evitar la descarga restringida y ejecutar la inferencia en 1,0 a 1,4 GB de memoria de GPU. La generacion se realiza con `generate.py`, que anade automaticamente el prefijo `pixel art, 32px, ` al prompt. No se dispone de datos sobre el numero de tokens, la composicion del dataset ni el uso de tecnicas como RLHF o DPO, que no aplican a este tipo de adaptador.
+La perdida de validacion descendio de 0.2214 a 0.1242 durante el entrenamiento. En 256 sprites ordinarios sin el nombre del personaje, la perdida cambio un +4.17% respecto al modelo base, lo que mide la deriva del modelo pero no la fidelidad al personaje. El adaptador funciona con los modos Regular y Turbo del modelo base, y se recomienda una fuerza de 1.0 con el token "Ahri" al inicio del prompt.
 
 ## Capacidades
 
-- Generacion text-to-image de sprites de pixel art de 32x32 del personaje Ahri al incluir la palabra clave `Ahri` en el prompt.
-- Control de proporciones mediante palabras clave: `game proportions` (cabeza grande y cuerpo corto, estilo sprite clasico) y `film proportions` (figura esbelta con cabeza pequena).
-- Soporte de cuatro atuendos entrenados con vocabulario especifico: vestido cruzado rojo y blanco con ribete dorado, chaqueta arcade turquesa con auriculares rosas, chaqueta de escenario negra y dorada de K/DA, y kimono rosa Spirit Blossom con obi rojo.
-- Vistas y encuadres: frontal, tres cuartos, lateral y trasera; sprites de cuerpo completo y retratos de cabeza y hombros.
-- Acepta atuendos no incluidos en la tabla de entrenamiento, aunque con menor fidelidad.
-- No soporta tool calling, agentes, razonamiento multi-paso ni capacidades multilingues (es un modelo de imagen, no de texto).
+- Generacion de sprites pixel art de 32x32 del personaje Ahri en seis atuendos predefinidos (vestido wrap rojo y blanco, chaqueta K/DA, kimono Spirit Blossom, chaqueta arcade, bikini rojo y blanco, y top negro de encaje).
+- Generacion de retratos (head-and-shoulders) y cuerpos completos en vistas frontal, trasera y tres cuartos.
+- Control de proporciones mediante tokens de prompt: "game proportions" (cabeza mas grande, cuerpo mas corto) y "film proportions" (figura mas alta).
+- Compatibilidad con el nodo LoRA de Pixel Art Nodes para ComfyUI.
+- Ejecucion mediante el script generate.py del modelo base, que anade automaticamente el prefijo de pixel art.
+- No dispone de capacidades de tool calling, agentes, razonamiento multi-paso ni multilingues, al ser un modelo de generacion de imagenes.
 
 ## Casos de uso
 
-- Generacion de sprites para videojuegos indie: el modelo produce sprites de 32x32 de un personaje concreto en multiples vistas y poses, lo que permite poblar hojas de sprites basicas sin trabajo de pixel art manual.
-- Prototipado rapido de personajes: con `game proportions` y `film proportions` se pueden comparar dos estilos de proporcion para el mismo personaje antes de decidir el diseno final.
-- Creacion de variantes de vestuario: la tabla de atuendos entrenados permite generar el mismo personaje con cuatro conjuntos de ropa distintos manteniendo la identidad visual.
-- Retratos y avatares: los retratos de cabeza y hombros (sin palabra clave de proporcion) sirven para avatares o iconos de perfil en pixel art.
-- Pruebas de concepto de pipelines de difusion: al requerir menos de 2 GB de VRAM, el modelo y el LoRA son utiles para validar flujos de entrenamiento e inferencia de LoRA en entornos con GPU de consumo.
-- Integracion en ComfyUI: mediante el nodo LoRA de Pixel Art Nodes se puede encadenar la generacion dentro de un flujo de trabajo visual con otros nodos de postprocesado.
-- Educacion y experimentacion: el caso ilustra como un adaptador de rango 16 sobre un modelo de 62M modifica el comportamiento de un modelo de difusion con un dataset pequeno de 182 imagenes.
+- Generacion de assets para videojuegos indie: el LoRA produce sprites de 32x32 listos para usar en juegos 2D, con seis variantes de vestuario y control de proporciones, lo que acelera la creacion de hojas de personajes.
+- Creacion de retratos para dialogos: el adaptador genera retratos head-and-shoulders en vistas frontal y tres cuartos, adecuados para cajas de dialogo en juegos de rol o visual novels.
+- Prototipado rapido de personajes: al ejecutarse sobre un modelo base de solo 62M de parametros, permite iterar rapidamente en diseno de personajes sin necesidad de GPUs de gama alta.
+- Integracion en pipelines de ComfyUI: mediante el nodo LoRA de Pixel Art Nodes, se puede incorporar la generacion de sprites en flujos de trabajo automatizados de produccion de assets.
+- Generacion de variaciones de vestuario: los seis atuendos definidos en el prompt permiten crear conjuntos consistentes de sprites para un mismo personaje sin reentrenar.
+- Experimentacion con preservacion previa: el 50% de preservacion previa y la deriva medida (+4.17%) lo convierten en un caso de estudio para investigar el olvido catastrofico en LoRAs de modelos pequenos.
+- Demostracion de personalizacion de modelos pequenos: sirve como ejemplo reproducible de entrenamiento de LoRA sobre modelos de 62M para investigadores que exploran la eficiencia de adaptadores de bajo rango.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible. La model card incluye comparativas visuales cualitativas (el modelo base con los mismos prompts y semillas no dibuja el personaje; el LoRA a fuerza 1.0 si lo hace), pero no cifras de FID, CLIP score ni metricas similares.
+No se han publicado resultados de benchmarks estandar (MMLU, HumanEval, GSM8K, FID, CLIP score, etc.) en la informacion disponible. Los unicos datos de rendimiento proporcionados son la perdida de validacion (0.2214 a 0.1242) y la deriva del +4.17% en 256 sprites sin el nombre del personaje.
 
 ## Requisitos de hardware
 
-- VRAM estimada: 1,0 a 1,4 GB de GPU si se usa el encoder de texto Solstice Prism 60M (`--text-encoder prism-60m`); el encoder por defecto es de acceso restringido y su requisito de memoria no esta detallado.
-- GPU recomendadas: cualquier GPU con al menos 1,4 GB de VRAM; el modelo base de 62M es lo bastante pequeno para GPU de consumo.
-- Cabe en GPU de consumo: si, incluidas GPUs de gama baja con 2 GB o mas de VRAM.
-- Opciones de despliegue: script `generate.py` del repositorio del modelo base; nodo LoRA de Pixel Art Nodes para ComfyUI. No se mencionan vLLM, llama.cpp, Ollama ni TGI (no aplican a un modelo de difusion de imagen).
-- Latencia y throughput: no disponibles.
+- VRAM estimada para inferencia: no disponible de forma explicita; al tratarse de un LoRA sobre un modelo base de 62M de parametros, el requisito es el del modelo base, que es muy bajo.
+- GPU recomendadas: no disponible. Por el tamano del modelo base (62M), es probable que funcione en GPUs consumer, pero no se especifican modelos concretos.
+- Cabe en GPU consumer: no confirmado en la informacion disponible, aunque el tamano del modelo base sugiere que si.
+- Opciones de despliegue: script generate.py del modelo base, nodo LoRA de Pixel Art Nodes para ComfyUI.
+- Latencia y throughput: no disponible.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Rendimiento | Licencia | Disponibilidad |
-|---|---|---|---|---|---|
-| Solstice Ahri LoRA (este) | Adaptador LoRA rango 16 sobre base de 62M | No disponible | No disponible (solo comparativa visual) | Apache 2.0 (pesos) | Hugging Face |
-| Solstice 62M (modelo base) | 62M | No disponible | No disponible | No disponible en la informacion | Hugging Face |
-| Otros LoRA de personajes para Solstice 62M | Adaptadores LoRA | No disponible | No disponible | No disponible | Listados en el LoRA Atlas y en Hugging Face |
-
-No se dispone de datos de modelos comparables de otras familias en la informacion proporcionada.
+No disponible. No se proporcionan datos de modelos comparables en la informacion disponible.
 
 ## Limitaciones y advertencias
 
-- Riesgo de derechos de propiedad intelectual: el personaje Ahri pertenece a Riot Games; la licencia Apache 2.0 cubre los pesos, pero la model card remite a la seccion "Sources and rights" para los derechos del personaje. El uso comercial del personaje puede requerir autorizacion adicional.
-- El LoRA esta ajustado solo a los pesos d62-1211; no funciona con otras versiones del modelo base.
-- En las variantes Turbo el efecto puede ser mas fuerte de lo deseado y requiere reducir la fuerza del adaptador.
-- Los prompts sin la palabra clave `Ahri` pueden derivar hacia el personaje (por ejemplo, el atuendo descrito sin el nombre gana pelo marron y una copia mas cercana del vestido), lo que indica fuga de identidad del LoRA.
-- La direccion y la pose varian segun la semilla; no hay control determinista sobre la orientacion exacta.
-- Los retratos de cabeza y hombros se entrenaron sin palabra clave de proporcion; incluirla en un retrato puede degradar el resultado.
-- Los atuendos fuera de la tabla de entrenamiento funcionan, pero con menor fidelidad.
-- No hay datos sobre sesgos, alucinacion (concepto propio de modelos de texto) ni metricas cuantitativas de calidad.
-- El encoder de texto por defecto es de acceso restringido; en entornos sin acceso hay que usar Solstice Prism 60M.
+- El personaje Ahri pertenece a Riot Games (League of Legends). El repositorio no esta afiliado ni respaldado por Riot Games, y la licencia Apache 2.0 de los pesos del adaptador no otorga derechos sobre el personaje, nombre o imagen subyacente.
+- El uso comercial debe revisarse con cuidado, ya que la licencia no cubre los derechos del personaje.
+- Todos los sprites de entrenamiento son sinteticos, generados con Krea 2; no se incluyen fotogramas de juego ni imagenes con derechos de autor.
+- La deriva medida del +4.17% en sprites sin el nombre indica que el adaptador puede afectar ligeramente a prompts no relacionados.
+- El LoRA esta disenado para un unico personaje y seis atuendos; no generaliza a otros personajes ni vestuarios fuera de los definidos.
+- No se dispone de informacion sobre sesgos, riesgo de alucinacion ni limitaciones de idioma.
+- Las licencias de Krea 2 y del pixel-art LoRA se aplican por separado a esas herramientas.
 
 ## Enlaces
 
-- Repositorio Hugging Face: https://huggingface.co/ThalisAI/solstice-ahri-lora
-- Modelo base Solstice 62M: https://huggingface.co/ThalisAI/solstice-62m-pixel-art
-- Encoder Solstice Prism 60M: https://huggingface.co/ThalisAI/solstice-prism-60m-t5gemma2b
+- Modelo en Hugging Face: https://huggingface.co/ThalisAI/solstice-ahri-lora
+- Modelo base: https://huggingface.co/ThalisAI/solstice-62m-pixel-art
 - LoRA Atlas: https://thalismind.github.io/solstice-lora-atlas/#lora=ahri
 - Embedding Atlas: https://thalismind.github.io/solstice-embedding-atlas/
-- Nodos de ComfyUI: https://github.com/thalismind/comfyui-pixel-art-nodes
-- Perfil del autor: https://github.com/thalismind
-- Listado de todos los LoRA para Solstice 62M: https://huggingface.co/models?other=base_model:adapter:ThalisAI/solstice-62m-pixel-art
+- Pixel Art Nodes (ComfyUI): https://github.com/thalismind/comfyui-pixel-art-nodes
+- Pixel-art LoRA de Krea 2: https://huggingface.co/ThalisAI/Krea-2-Pixel-Art-LoRAs

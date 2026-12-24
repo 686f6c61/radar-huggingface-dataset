@@ -2,105 +2,110 @@
 
 ## Resumen
 
-MiniCPM5-1B-DEEPX es una distribucion cuantizada del modelo openbmb/MiniCPM5-1B preparada por Xylolabs para ejecutarse en la NPU DEEPX DX-M1. El paquete incluye grafos DXNN de 4 y 6 bits (los tags del repositorio indican w4 y w6) junto con grafos INT8 para el prefill, de modo que la NPU ejecuta todas las proyecciones lineales y la cabeza LM, mientras que el host se encarga de embeddings, normalizaciones, RoPE, atencion sobre la cache KV y muestreo. Se distribuye bajo licencia Apache 2.0, heredada del modelo base.
+MiniCPM5-1B-DEEPX es una distribucion cuantizada del modelo openbmb/MiniCPM5-1B preparada por Xylolabs para ejecutarse en la NPU DEEPX DX-M1 mediante el runtime dx-open-runtime. No es un modelo nuevo: son grafos DXNN de 6 y 8 bits (etiquetas w6 y w8) que reproducen el comportamiento del modelo base en hardware de borde, con el host encargandose de embeddings, normalizacion, atencion, muestreo y de los 8 mayores inputs de la proyeccion `down` en la capa 4 y en los grafos de prompt.
 
-El interes de esta ficha es que muestra el estado del arte de la inferencia en hardware de borde especializado: un modelo de 1.000 millones de parametros ejecutado integramente sobre una NPU M.2 de bajo consumo, con 44,5 tokens por segundo en decodificacion y 352 ms hasta el primer token en las mediciones publicadas por el autor. El repositorio ocupa 2,5 GB e incluye el runtime necesario (dx-open-runtime) y el tokenizador empaquetado.
+La relevancia practica esta en el reparto de trabajo: se publican 89 grafos de decodificacion y 96 grafos de prompt que leen 16 tokens por llamada, con una tabla RoPE que cubre 8.192 posiciones. Segun las mediciones del autor en una DX-M1 M.2 por PCIe 3.0 x4, el modelo alcanza 41,4 tokens/s en decodificacion y 396 ms hasta el primer token con un prompt de 128 tokens, ocupando 1,11 GiB de memoria en la NPU.
 
-No se trata de un modelo nuevo ni de un fine-tuning, sino de un artefacto de despliegue: los pesos originales de MiniCPM5-1B se han convertido a grafos DXNN especificos para el chip DX-M1. Por tanto, la arquitectura y las capacidades subyacentes corresponden al modelo base de OpenBMB, y las cifras de calidad se expresan como divergencia frente a la version FP32 del mismo modelo.
+El modelo base es un transformer denso de aproximadamente 1B de parametros, del que esta distribucion hereda la licencia Apache 2.0. El repo pesa 3,7 GB y la descarga indicada es de 2,1 GB, de los cuales 0,8 GB corresponden al host (`pack/`). Es un proyecto comunitario independiente: no esta afiliado ni patrocinado por DEEPX Co., Ltd.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer (derivada de openbmb/MiniCPM5-1B); inferencia hibrida NPU/host con grafos DXNN |
-| Parametros totales | Aproximadamente 1.000 millones (modelo base MiniCPM5-1B; el artefacto no desglosa el conteo) |
-| Parametros activos | No aplica (no es MoE) |
-| Longitud de contexto | Tabla RoPE de 8.192 posiciones; el ejemplo de uso emplea `--ctx 1024` y la prueba con modo thinking se ejecuto con `--ctx 4352` |
-| Tipos de cuantizacion | Grafos DXNN de 4 y 6 bits para decodificacion; grafos INT8 para prefill (`prefill_s16/`); escalas en `pack/balanced_prefill.f32` |
-| Idiomas soportados | No disponible en la model card del artefacto (heredados del modelo base) |
-| Licencia | Apache 2.0 (heredada de openbmb/MiniCPM5-1B) |
-| Formato de pesos | Grafos DXNN propietarios (formato `dxrt`) mas `pack/tokenizer.json`; no se distribuyen safetensors ni GGUF |
-
-Otros datos del repositorio: ID `Xylolabs/MiniCPM5-1B-DEEPX`, libreria `dxrt`, tamano del repo 2,5 GB, modelo base `openbmb/MiniCPM5-1B` (revision `ac83f813ba7d`), creado el 14 de diciembre de 2026 y actualizado el 16 de diciembre de 2026.
+| Arquitectura | Transformer denso (modelo base openbmb/MiniCPM5-1B) empaquetado como grafos DXNN para NPU DX-M1; atencion y muestreo se ejecutan en el host |
+| Parametros totales | aproximadamente 1B (segun el nombre del modelo base) |
+| Parametros activos | no disponible (no es MoE) |
+| Longitud de contexto | 8.192 posiciones (tabla RoPE); los benchmarks se ejecutan con `--ctx 512` y `--ctx 1024` |
+| Tipos de cuantizacion | 6 bits y 8 bits (W6 / W8) en grafos DXNN; embeddings y cabezal en el host |
+| Idiomas soportados | no disponible en la ficha; la comprobacion de respuestas del benchmark incluye elementos en ingles y coreano (EN/KO) |
+| Licencia | Apache 2.0, heredada de openbmb/MiniCPM5-1B |
+| Formato de pesos | Grafos DXNN (`graphs/`, `prefill_s16/`) + paquete de host (`pack/`, con `tokenizer.json`); tamaño total del repo 3,7 GB, descarga 2,1 GB |
 
 ## Arquitectura y entrenamiento
 
-El artefacto no entrena ningun modelo: parte de openbmb/MiniCPM5-1B en la revision `ac83f813ba7d` y lo compila a grafos DXNN para la NPU DEEPX DX-M1. La particion de computo es explicita en la model card: la NPU ejecuta todas las proyecciones y la cabeza LM, con el bloque feed-forward de cada capa como un unico grafo, y procesa el prompt en lotes de 16 tokens a traves de grafos INT8; el host calcula embeddings, normalizaciones, RoPE, atencion sobre la cache KV y muestreo. Esta division es relevante porque implica que la atencion y el muestreo no se aceleran en la NPU y dominan parte de la latencia por token.
+El modelo base MiniCPM5-1B es un transformer denso de aproximadamente 1.000 millones de parametros. Xylolabs lo convierte en 185 grafos DXNN (89 de decodificacion y 96 de prompt) que se ejecutan en la NPU DX-M1; los grafos de prompt leen 16 tokens por llamada. Para hacer viable el despliegue, el host ejecuta las embeddings, las operaciones de normalizacion, la atencion y el muestreo, y ademas selecciona los 8 mayores inputs de la proyeccion `down` de cada token tanto en la capa 4 como en los grafos de prompt. La tabla RoPE esta preparada para 8.192 posiciones.
 
-La cuantizacion combina grafos de 4 y 6 bits para decodificacion con grafos INT8 para prefill, con escalas almacenadas en `pack/balanced_prefill.f32`. El repositorio ocupa 2,5 GB y los grafos cargados en la tarjeta suman 1,10 GiB (88 grafos de decodificacion y 96 de prompt). No se documentan en la informacion disponible los detalles de entrenamiento del modelo base (tokens, composicion del dataset, RLHF/DPO) ni innovaciones como decodificacion especulativa; el unico mecanismo de aceleracion descrito es el prefill por lotes de 16 tokens con grafos INT8 y la ejecucion de cada bloque feed-forward como grafo unico.
+No se ha publicado informacion sobre el entrenamiento del modelo base en esta ficha: ni numero de tokens, ni composicion del dataset, ni etapas de RLHF o DPO. Tampoco se describe el procedimiento de cuantizacion salvo la mencion a pesos W6 y W8. Los datos de calidad disponibles son de evaluacion frente a referencia: KL y top-1 frente a PyTorch FP32, con 4.088 filas de WikiText-2 y 301 filas de chat.
 
 ## Capacidades
 
-- Generacion de texto autoregresiva a partir de IDs de token, con decodificacion greedy en los benchmarks publicados.
-- Modo thinking: la model card menciona pruebas con "thinking on" (4/7 aciertos en la comprobacion con el modo activado, frente a 5/7 en BF16), lo que indica que el modelo base soporta etiquetas think.
-- Razonamiento y respuesta a preguntas: la "answer check" reporta 20/33 aciertos frente a 21/33 en BF16.
-- Ejecucion en NPU de borde: todas las proyecciones y la cabeza LM corren en la DX-M1, con prefill en lotes de 16 tokens.
-- Contexto gestionado por el host: cache KV y RoPE en CPU, con tabla RoPE de 8.192 posiciones.
-- Capacidades multilingues, tool calling, function calling, agentes y vision: no disponibles en la informacion proporcionada para este artefacto (dependen del modelo base, no documentado aqui).
+- Generacion de texto autoregresiva con decodificacion codiciosa y muestreo en el host.
+- Razonamiento de conversacion: los benchmarks incluyen una fuente de chat y una comprobacion de respuestas con 33 elementos en ingles y coreano.
+- Modo de razonamiento extenso controlable: la comprobacion de respuestas se ejecuto con "thinking off", lo que implica que el modelo base soporta un modo de pensamiento ampliado.
+- Ejecucion en hardware de borde: inferencia sobre NPU DX-M1 con 1,11 GiB de memoria y carga de 185 grafos en 0,8 s.
+- Procesamiento por lotes de prompt: los grafos de prellenado consumen 16 tokens por llamada, lo que reduce el coste del first token.
+- Tokenizacion local mediante `pack/tokenizer.json`, compatible con la libreria `tokenizers` (version menor que 1).
+- Tool calling, vision, audio y capacidades de agente: no disponibles en la informacion proporcionada.
 
 ## Casos de uso
 
-- Asistentes locales en dispositivos de borde: el modelo cabe en 1,10 GiB de grafos en una tarjeta DX-M1 M.2 y alcanza 44,5 tokens/s, lo que permite un asistente conversacional en un equipo sin GPU dedicada, con el host gestionando la cache KV.
-- Clasificacion y extraccion de informacion en tiempo real: con 352 ms hasta el primer token y 128 tokens de salida en unos 2,9 segundos, es adecuado para tareas de extraccion estructurada sobre texto corto en flujos de camara o sensores.
-- Razonamiento ligero con modo thinking: la model card documenta pruebas con las etiquetas think activadas y contexto de 4.352 posiciones, util para preguntas de varios pasos en entornos con presupuesto de computo muy limitado.
-- Procesamiento por lotes en el extremo: el prefill en lotes de 16 tokens a traves de grafos INT8 reduce el coste de prompts largos, adecuado para resumir o etiquetar documentos en un servidor de borde con varias tarjetas DX-M1.
-- Evaluacion comparativa de cuantizacion: al publicar KL y top-1 frente a FP32 (0,0761/82,6% en WikiText-2 y 0,0747/90,9% en chat), sirve como referencia para medir el impacto de la cuantizacion en NPU frente a llama.cpp Q4_K_M o builds INT8.
-- Prototipado de pipelines NPU/host: el repositorio separa explicitamente que hace la NPU (proyecciones y LM head) y que hace el host (embeddings, normas, RoPE, atencion, muestreo), lo que facilita portar el esquema a otros modelos de 1B en la misma plataforma.
-- Integracion en CI de modelos: el uso documentado con `dx_open_llm`, `--ids prompt.ids` y salida a fichero permite ejecutar comprobaciones de regresion de calidad (answer check, KL) de forma automatizada.
+- Asistentes embebidos en equipos industriales: la ejecucion corre en una NPU DX-M1 de bajo consumo con 1,11 GiB de memoria, lo que permite desplegar generacion de texto en cajas de bordes sin GPU.
+- Procesamiento de documentos cortos en local: con 8.192 posiciones de contexto y prellenado por grafos de 16 tokens, encaja en tareas de resumen y extraccion de campos sobre textos de pocas paginas.
+- Clasificacion y etiquetado masivo en el borde: el modelo evalua 4.088 filas de WikiText-2 con KL de 0,0060 y top-1 del 94,9% usando grafos de prompt, un rendimiento adecuado para puntuar lotes pequeenos sin salida a la nube.
+- Control de acceso y privacidad de datos: al ejecutarse integramente en hardware local (NPU mas host Linux), los prompts no salen del dispositivo, lo que sirve en entornos con requisitos de confidencialidad.
+- Prototipado de aplicaciones sobre runtime abierto: dx-open-runtime se compila con Cargo en Linux con dxm1-open, lo que permite extender el pipeline (embeddings, atencion, muestreo) desde el host.
+- Inferencia de baja latencia en escritorio: 396 ms hasta el primer token con prompt de 128 tokens y 24,1 ms por token de decodificacion, suficiente para interfaces conversacionales con turnos cortos.
+- Evaluacion de cuantizacion: el paquete sirve como referencia reproducible para comparar W6 y W8 frente a FP32 con metricas KL y top-1 publicadas.
 
 ## Benchmarks y rendimiento
 
-Mediciones publicadas por el autor en una tarjeta DX-M1 M.2 (PCIe Gen3 x4) con host Ryzen 5 9600X y driver `dxm1-open 3.2.2`: prompt de 128 tokens de WikiText-2 por los grafos de prompt, seguido de 128 tokens greedy, media de 5 ejecuciones iniciadas a 70 °C o menos. KL se evalua sobre los tokens posteriores al prompt.
+Entorno: DX-M1 M.2 por PCIe 3.0 x4, firmware 2.8.1, Ryzen 5 9600X, `dxm1-open 3.2.3`, `dx_open_llm` v0.5.0. Prompt de 128 tokens de WikiText-2 por los grafos de prompt y 128 tokens en decodificacion codiciosa, `--ctx 512`, mediana de 6 ejecuciones iniciadas entre 48 y 49 grados centigrados. KL y top-1 se comparan con PyTorch FP32.
 
 | Metrica | Valor |
-|---|---:|
-| Decodificacion | 44,5 tokens/s (22,46 ms por token) |
-| Tiempo hasta el primer token | 352 ms |
-| Grafos en la tarjeta | 1,10 GiB (88 de decodificacion, 96 de prompt) |
-| WikiText-2 KL / top-1 frente a FP32 (tras el prompt) | 0,0761 / 82,6% |
-| Chat KL / top-1 frente a FP32 (tras el prompt) | 0,0747 / 90,9% |
-| Answer check | 20/33 (BF16: 21/33); thinking on 4/7 (BF16: 5/7) |
+| --- | ---: |
+| Decodificacion | 41,4 tok/s (24,1 ms/tok) |
+| Primer token con prompt de 128 tokens | 396 ms |
+| WikiText-2 KL / top-1, token a token (4.088 filas) | 0,0090 / 93,7% |
+| WikiText-2 KL / top-1, grafos de prompt | 0,0060 / 94,9% |
+| Chat KL / top-1, token a token (301 filas) | 0,0204 / 92,7% |
+| Chat KL / top-1, grafos de prompt | 0,0146 / 91,0% |
+| Comprobacion de respuestas, thinking off (33 elementos, EN/KO) | 22/33 (FP32: 20/33, uno perdido) |
+| Memoria NPU | 1,11 GiB (185 grafos, 0,8 s de carga) |
+| Descarga | 2,1 GB, de los que 0,8 GB son para el host (`pack/`) |
 
-La model card indica que las comparaciones con llama.cpp `Q4_K_M`, con el build INT8 y con las cifras publicadas por DEEPX, asi como el desglose de tiempo de host, estan en `BENCHMARKS.md`, pero esos datos no se incluyen en la informacion proporcionada. No hay resultados de MMLU, HumanEval, GSM8K ni similares en el material disponible.
+No hay resultados de MMLU, HumanEval, GSM8K ni otros benchmarks estandar de conocimiento o razonamiento en la informacion disponible.
 
 ## Requisitos de hardware
 
-- NPU: DEEPX DX-M1 en formato M.2 (PCIe Gen3 x4). Los grafos cargados ocupan 1,10 GiB en la tarjeta.
-- Host: Linux con el driver `dxm1-open` cargado; el ejemplo se midio con un Ryzen 5 9600X y `--threads 6`.
-- VRAM/RAM: no se publica una cifra de RAM del host; el repositorio completo ocupa 2,5 GB en disco y el runtime se compila con Cargo (`cargo build --release`).
-- GPU: no aplica; el artefacto esta compilado para DXNN y no se distribuyen pesos en safetensors ni GGUF para GPU o CPU generica.
-- Despliegue: `dx_open_llm` de dx-open-runtime (checkout `496a7ac`) con `--pack`, `--graphs`, `--prefill`, `--prefill-dir`, `--ctx`, `--max-new`, `--threads`, `--fast` y `--spin-us`. No se mencionan vLLM, llama.cpp, Ollama ni TGI para este artefacto.
-- Latencia y throughput: 22,46 ms por token en decodificacion (44,5 tokens/s) y 352 ms hasta el primer token, con prompt de 128 tokens y 128 tokens de salida.
-- Consumo y temperatura: las pruebas se realizaron con arranque a 70 °C o menos; no se publican cifras de vatios.
+- Acelerador obligatorio: la ejecucion en NPU requiere DEEPX DX-M1 (medido en formato M.2 por PCIe 3.0 x4, firmware 2.8.1). No hay ruta de ejecucion descrita para GPU o CPU sola, aunque el host ejecuta atencion, normalizacion y muestreo.
+- Memoria: 1,11 GiB en la NPU para los 185 grafos; el host ademas carga `pack/` (0,8 GB de descarga).
+- CPU de host: la medicion se hizo con un Ryzen 5 9600X y `--threads 6 --spin-us 2000`.
+- Almacenamiento: descarga de 2,1 GB; repositorio total de 3,7 GB.
+- Despliegue: runtime `dx-open-runtime` v0.5.0 (el binario `dx_open_llm` se compila con Cargo en Linux, `--release --locked`) junto con `dxm1-open`. No se mencionan soporte de vLLM, llama.cpp, Ollama ni TGI para este formato.
+- Requisitos de software: Linux con dxm1-open, `dxm1-open 3.2.3`, y `pip install 'tokenizers<1'` para codificar prompts con Python.
+- Latencia y rendimiento: 396 ms hasta el primer token (prompt de 128 tokens) y 24,1 ms/token en decodificacion; carga de grafos en 0,8 s.
+- Temperatura de partida de las mediciones: 48 a 49 grados centigrados; no se publican datos de consumo energetico ni de rendimiento sostenido.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Formato / plataforma | Rendimiento publicado | Licencia |
-|---|---|---|---|---|---|
-| MiniCPM5-1B-DEEPX | ~1B (base MiniCPM5-1B) | RoPE hasta 8.192 posiciones | Grafos DXNN para DX-M1 (dxrt) | 44,5 tok/s en DX-M1; KL 0,0761 en WikiText-2 | Apache 2.0 |
-| openbmb/MiniCPM5-1B (base) | ~1B | No disponible en esta ficha | Pesos del modelo base (no detallado aqui) | Referencia FP32/BF16 usada en la propia model card (answer check 21/33 en BF16) | Apache 2.0 |
-| llama.cpp `Q4_K_M` del mismo base | ~1B | No disponible | GGUF, CPU/GPU generica | Citado como comparativa en `BENCHMARKS.md`, cifras no disponibles | Apache 2.0 (del base) |
-| Build INT8 del mismo base | ~1B | No disponible | No disponible | Citado como comparativa en `BENCHMARKS.md`, cifras no disponibles | Apache 2.0 (del base) |
+| Modelo | Parametros | Contexto | Formato / destino | Licencia | Datos de rendimiento | Disponibilidad |
+|---|---|---|---|---|---|---|
+| MiniCPM5-1B-DEEPX (Xylolabs) | ~1B | 8.192 posiciones | Grafos DXNN W6/W8 para NPU DX-M1 | Apache 2.0 | 41,4 tok/s, KL 0,0090 en WikiText-2 | Hugging Face, 0 descargas en la ficha |
+| openbmb/MiniCPM5-1B (base) | ~1B | no disponible en la ficha | Pesos del modelo original | Apache 2.0 | no disponible en la ficha | Hugging Face |
+| Otras distribuciones cuantizadas de 1B para borde (W6/W8) | 1-2B tipico | variable | GGUF / ONNX / NPU | variable | no disponible en la ficha | no disponible |
 
-La comparativa con modelos de otros fabricantes (por ejemplo, familias de 1B de otros autores) no esta disponible en la informacion proporcionada; la unica comparacion documentada es frente a variantes del mismo modelo base y frente a cifras publicadas por DEEPX.
+La comparacion con alternativas fuera del ecosistema DEEPX queda como no disponible: no hay datos de rendimiento de terceros en la informacion proporcionada.
 
 ## Limitaciones y advertencias
 
-- Dependencia total del hardware DEEPX DX-M1 y del driver `dxm1-open`: el artefacto no es portable a GPU ni a CPU generica sin reconversion.
-- La atencion, las normalizaciones, RoPE, embeddings y el muestreo se ejecutan en el host, por lo que el rendimiento depende de la CPU y de los hilos configurados (`--threads 6` en el ejemplo).
-- Perdida de calidad medible frente a FP32: KL de 0,0761 y top-1 del 82,6% en WikiText-2, y 20/33 en la answer check frente a 21/33 en BF16; en modo thinking, 4/7 frente a 5/7 en BF16.
-- La tabla RoPE cubre 8.192 posiciones; el ejemplo de uso fija `--ctx 1024` y la prueba con thinking uso `--ctx 4352`, de modo que contextos mayores no estan verificados.
-- No se documentan sesgos, idiomas soportados ni riesgos de alucinacion especificos de este artefacto; deben evaluarse sobre el modelo base.
-- El proyecto es una iniciativa comunitaria independiente, no afiliada ni patrocinada por DEEPX Co., Ltd.; DEEPX y DX-M1 son marcas de DEEPX.
-- El repositorio tiene 0 descargas y 0 likes en el momento de la consulta, y la fecha de creacion es el 14 de diciembre de 2026, por lo que no hay evidencia de uso en produccion.
-- Licencia Apache 2.0 heredada del modelo base; se debe revisar `NOTICE` para atribuciones adicionales.
+- Hardware restringido: los grafos solo se ejecutan en NPU DX-M1 con el runtime dx-open-runtime; no hay pesos en safetensors ni GGUF para GPU o CPU.
+- Integridad del paquete: `pack/`, `graphs/` y `prefill_s16/` deben descargarse en una carpeta vacia y funcionan solo juntos; los grafos de prompt leen exactamente 16 tokens por llamada.
+- Dependencia del host: embeddings, normalizacion, atencion, muestreo y la seleccion de los 8 mayores inputs de `down` en la capa 4 se ejecutan fuera de la NPU, por lo que la latencia total incluye el coste de la CPU.
+- Riesgo de alucinacion: no se publican evaluaciones de veracidad; el modelo base es de 1B de parametros, con la perdida de calidad asociada.
+- Deriva por cuantizacion: frente a FP32, el paquete pierde una respuesta de 33 en la comprobacion EN/KO (22/33 frente a 20/33) y obtiene KL de 0,0146 a 0,0204 en chat, por encima del 0,0060 de WikiText-2.
+- Cobertura linguistica no documentada: la ficha no lista idiomas soportados; solo se evalúan elementos en ingles y coreano.
+- Contexto efectivo: los benchmarks se ejecutaron con `--ctx 512` y `--ctx 1024`, no con las 8.192 posiciones maximas de la tabla RoPE, por lo que el comportamiento en contextos largos no esta medido.
+- Licencia: Apache 2.0 permite uso comercial, pero se debe consultar `NOTICE` para atribuciones y marcas; DEEPX y DX-M1 son marcas registradas de DEEPX Co., Ltd. y el proyecto no esta afiliado a la empresa.
+- Estado de adopcion: 0 descargas y 0 votos en el momento de la consulta; el runtime v0.5.0 se compila desde fuente, sin paquete binario descrito.
+- Requiere herramientas concretas: `tokenizers<1` en Python y un toolchain Rust para construir el binario.
 
 ## Enlaces
 
-- Repositorio en Hugging Face: https://huggingface.co/Xylolabs/MiniCPM5-1B-DEEPX
-- Modelo base: https://huggingface.co/openbmb/MiniCPM5-1B (revision `ac83f813ba7da263c51a9f3ec37c2072597e54af`)
-- Runtime: https://github.com/XylolabsInc/dx-open-runtime (checkout `496a7ac`)
-- Driver: https://github.com/XylolabsInc/dx-open-driver
-- Repositorio de herramientas de cuantizacion (referenciado en los assets del README): https://github.com/XylolabsInc/tensix-bfp-gptq
-- Benchmarks detallados: `BENCHMARKS.md` dentro del repositorio de Hugging Face (no se incluye su contenido en la informacion disponible)
-- Licencia y avisos: `LICENSE` y `NOTICE` dentro del repositorio de Hugging Face
+- Hugging Face: https://huggingface.co/Xylolabs/MiniCPM5-1B-DEEPX
+- Modelo base: https://huggingface.co/openbmb/MiniCPM5-1B/tree/ac83f813ba7da263c51a9f3ec37c2072597e54af
+- Runtime dx-open-runtime: https://github.com/XylolabsInc/dx-open-runtime
+- Driver dxm1-open: https://github.com/XylolabsInc/dx-open-driver
+- Repositorio de assets y cuantizacion: https://github.com/XylolabsInc/tensix-bfp-gptq
+- Benchmarks detallados: https://huggingface.co/Xylolabs/MiniCPM5-1B-DEEPX/blob/main/BENCHMARKS.md
+- Licencia: https://huggingface.co/Xylolabs/MiniCPM5-1B-DEEPX/blob/main/LICENSE
+- Avisos: https://huggingface.co/Xylolabs/MiniCPM5-1B-DEEPX/blob/main/NOTICE

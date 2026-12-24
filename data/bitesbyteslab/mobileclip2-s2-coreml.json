@@ -42,8 +42,8 @@
   "removed": false,
   "removed_at": null,
   "removal_pattern": null,
-  "renamed_to": null,
-  "renamed_at": null,
+  "renamed_to": "bitsbyteslab/MobileCLIP2-S2-CoreML",
+  "renamed_at": "2026-12-24T02:44:45.648Z",
   "benchmarks": [],
   "sources": []
 }

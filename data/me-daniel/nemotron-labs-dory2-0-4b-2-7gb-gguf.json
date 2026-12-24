@@ -5,7 +5,7 @@
   "author": "Me-Daniel",
   "url": "https://huggingface.co/Me-Daniel/Nemotron-Labs-Dory2.0-4B-2.7GB-GGUF",
   "created_at": "2026-12-23T01:35:32.000Z",
-  "updated_at": "2026-12-23T01:54:17.000Z",
+  "updated_at": "2026-12-23T21:37:58.000Z",
   "license": "openmdw-1.1",
   "license_family": "oss",
   "pipeline_tag": "text-generation",
@@ -29,13 +29,13 @@
     "imatrix",
     "conversational"
   ],
-  "likes": 0,
-  "downloads_30d": 0,
+  "likes": 6,
+  "downloads_30d": 492,
   "trending_score": 0,
   "parameters": 4116202816,
   "parameters_human": "4.12B",
-  "storage_bytes": 2688531960,
-  "storage_human": "2.7 GB",
+  "storage_bytes": 5669121450,
+  "storage_human": "5.7 GB",
   "context_length": 262144,
   "base_model": "nvidia/NVIDIA-Nemotron-Labs-Dory2.0-4B-BF16",
   "formats": [
@@ -47,8 +47,8 @@
   "removed": false,
   "removed_at": null,
   "removal_pattern": null,
-  "renamed_to": null,
-  "renamed_at": null,
+  "renamed_to": "Me-Daniel/NVIDIA-Nemotron-Labs-Dory2.0-4B-GGUF",
+  "renamed_at": "2026-12-24T04:33:33.928Z",
   "benchmarks": [],
   "sources": []
 }

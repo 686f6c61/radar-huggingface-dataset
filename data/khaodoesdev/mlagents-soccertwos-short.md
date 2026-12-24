@@ -2,76 +2,92 @@
 
 ## Resumen
 
-`KhaoDoesDev/mlagents-soccertwos-short` es un artefacto de investigacion publicado en Hugging Face que contiene una politica entrenada con Unity ML-Agents para el entorno `soccer-twos`, un escenario de futbol 2 contra 2 con agentes multiples. El autor, KhaoDoesDev, lo describe explicitamente como una ejecucion corta de 10.000 pasos con MA-POCA y self-play cuyo objetivo era validar el pipeline de entrenamiento y exportacion a ONNX, no obtener una politica competitiva.
+KhaoDoesDev/mlagents-soccertwos-short es un modelo de aprendizaje por refuerzo (reinforcement learning) publicado por el usuario KhaoDoesDev en Hugging Face. Se trata de una política entrenada con Unity ML-Agents sobre el entorno SoccerTwos, un escenario cooperativo multijugador de fútbol 2 contra 2 utilizado habitualmente como banco de pruebas para algoritmos de aprendizaje multiagente. El entrenamiento emplea MA-POCA (Multi-Agent POCA) combinado con self-play.
 
-El modelo no es un modelo de lenguaje ni una red neuronal de proposito general: es un policy network de reinforcement learning multiagente orientado a un entorno concreto de Unity. La recompensa media de grupo se mantuvo en 0,00 durante el entrenamiento, lo que confirma que la politica no aprendio comportamientos utiles de juego. Su relevancia es, por tanto, documental y de infraestructura: sirve como referencia minima para verificar que la cadena ML-Agents, TensorBoard y exportacion ONNX funciona de extremo a extremo.
+El repositorio corresponde a una ejecución corta ("short run") de 10.000 pasos, cuyo objetivo declarado es validar el pipeline completo de entrenamiento, exportación y registro, no obtener una política competitiva. El autor indica explícitamente en la model card que la recompensa media móvil de grupo reportada por el entrenador fue de 0,00, por lo que el modelo no debe considerarse un agente funcional para jugar partidas reales.
 
-El repositorio ocupa 0,0 GB y no incluye el ejecutable de Unity necesario para ejecutar la politica, por lo que no es directamente desplegable sin el entorno original.
+Su relevancia es limitada desde el punto de vista de rendimiento, pero resulta útil como referencia mínima de reproducibilidad para desarrolladores que quieran verificar el flujo de trabajo de ML-Agents (exportación a ONNX, integración con TensorBoard y publicación en el Hub) antes de lanzar entrenamientos más largos. No se dispone de información sobre arquitectura interna, número de parámetros ni licencia.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Policy network de reinforcement learning multiagente (Unity ML-Agents, algoritmo MA-POCA con self-play) |
+| Arquitectura | no disponible (red neuronal interna de la política de ML-Agents, no especificada) |
 | Parametros totales | no disponible |
-| Parametros activos | no disponible (no es MoE) |
-| Longitud de contexto | no disponible (no aplica; no es un modelo de lenguaje) |
+| Parametros activos | no disponible (no es un modelo MoE) |
+| Longitud de contexto | no disponible (entorno de RL, sin ventana de contexto textual) |
 | Tipos de cuantizacion | no disponible |
-| Idiomas soportados | no disponibles (no aplica) |
+| Idiomas soportados | no disponible (no es un modelo de lenguaje) |
 | Licencia | no disponible |
-| Formato de pesos | ONNX (politica exportada); el repositorio ocupa 0,0 GB |
+| Formato de pesos | ONNX (según los tags del repositorio) |
 
 ## Arquitectura y entrenamiento
 
-La politica se entreno con Unity ML-Agents usando MA-POCA (Multi-Agent POsthumous Credit Assignment), un algoritmo de asignacion de credito disenado para entornos cooperativos o competitivos con agentes multiples, combinado con self-play. El entorno es `soccer-twos`, un escenario de futbol 2v2 donde dos equipos de dos agentes compiten por marcar goles.
+La política se entrena con el algoritmo MA-POCA de Unity ML-Agents mediante self-play en el entorno SoccerTwos. MA-POCA está diseñado para escenarios multiagente cooperativos y competitivos, aprendiendo políticas individuales a partir de recompensas de grupo. Según la model card, la ejecución abarca 10.000 pasos de entrenamiento y el entrenador reportó una recompensa media móvil de grupo de 0,00, cumpliendo el mínimo de -100 exigido por el comprobador del autor.
 
-El entrenamiento consistio en una ejecucion corta de 10.000 pasos. Segun la model card, la recompensa media de grupo permanecio en 0,00, lo que indica que no hubo aprendizaje significativo de la tarea. El resultado es un ONNX exportado que valida el pipeline de entrenamiento y exportacion, sin innovaciones tecnicas adicionales documentadas (no se mencionan decodificacion especulativa, atencion lineal ni tecnicas equivalentes, que no aplican a este tipo de modelo).
+No se documentan detalles como el tamaño de la red neuronal, la composición de datos (en RL no aplica en el mismo sentido que en LLM), hiperparámetros, técnicas auxiliares (PPO, recompensas intrínsecas, etc.) más allá de la mención a MA-POCA y self-play. El paquete incluye artefactos ONNX y ficheros de TensorBoard, lo que sugiere que el flujo de exportación e inspección de métricas se ha validado correctamente. No se incluye el ejecutable de Unity necesario para ejecutar el entorno.
 
 ## Capacidades
 
-- Generacion de texto: no (no es un modelo de lenguaje).
-- Razonamiento, codigo y matematicas: no.
-- Vision y audio: no.
-- Soporte de tool calling / function calling: no.
-- Soporte de agentes y multi-step reasoning: parcialmente, en el sentido de que la politica esta pensada para controlar agentes en un entorno de simulacion multiagente, pero la recompensa 0,00 indica que no ha aprendido una politica util.
-- Capacidades multilingues: no aplica.
-- Capacidad especial: exportacion a ONNX para inferencia en Unity ML-Agents; validacion del pipeline de entrenamiento.
+- Control de agentes en el entorno de simulación SoccerTwos de Unity ML-Agents (2 contra 2 cooperativo).
+- Compatibilidad con el pipeline de inferencia de ML-Agents mediante el artefacto ONNX exportado.
+- Aprendizaje multiagente con recompensas de grupo (MA-POCA).
+- Registro de métricas de entrenamiento mediante TensorBoard.
+- Generación de texto, razonamiento matemático, visión, tool calling, agentes conversacionales y capacidades multilingües: no disponibles (no es un modelo de lenguaje).
+- Ejecución válida como "smoke test" del pipeline, no como política jugable.
 
 ## Casos de uso
 
-- Validacion de pipelines de ML-Agents: el artefacto sirve para comprobar que la cadena de entrenamiento, registro en TensorBoard y exportacion a ONNX funciona correctamente antes de lanzar ejecuciones largas.
-- Pruebas de integracion en Unity: permite verificar que el ejecutable de Unity carga una politica ONNX y ejecuta inferencia sin errores, aunque el comportamiento resultante no sea competitivo.
-- Referencia educativa sobre MA-POCA: util como ejemplo minimo de configuracion de MA-POCA con self-play en `soccer-twos` para quienes aprenden RL multiagente.
-- Base para experimentos de comparacion: punto de partida para medir cuanto mejora una ejecucion larga frente a una corta en el mismo entorno.
-- Reproduccion de infraestructura: util para equipos que necesitan un artefacto pequeno y conocido con el que depurar entornos de entrenamiento distribuido.
-- Documentacion de fallos de aprendizaje: ejemplo de caso en el que la recompensa permanece en 0,00, util para estudiar diagnosticos de recompensas mal disenadas o ejecuciones demasiado cortas.
+- Validación de pipelines de entrenamiento en Unity ML-Agents: sirve como referencia mínima para comprobar que la exportación ONNX, la integración con TensorBoard y la publicación en Hugging Face funcionan correctamente antes de lanzar entrenamientos largos.
+- Plantilla de reproducibilidad para investigadores que necesitan un ejemplo ejecutable del flujo MA-POCA + self-play con el que comparar sus propias configuraciones.
+- Integración en frameworks de inferencia ML-Agents: permite probar el cargador de modelos ONNX y los esqueletos de inferencia con un artefacto ligero, sin necesidad de esperar a un entrenamiento completo.
+- Test de humo en CI/CD: un pipeline que descargue el modelo y ejecute una pasada de inferencia sobre un entorno SoccerTwos simulado puede usarse como comprobación periódica de las dependencias de ML-Agents.
+- Referencia de convenciones del Hub: su model card y sus tags (`reinforcement-learning`, `ML-Agents-SoccerTwos`, `ml-agents`, `onnx`) sirven como plantilla de publicación de modelos RL en Hugging Face.
+- Depuración de visualizadores de TensorBoard: los logs incluidos permiten validar visores personalizados o scripts de análisis de recompensas.
+- No es adecuado, por su recompensa media de 0,00, para desplegarse como agente jugable en entornos SoccerTwos reales ni como política compitiendo en partidas.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible. La unica metrica reportada es la recompensa media de grupo, que se mantuvo en 0,00 durante los 10.000 pasos de entrenamiento.
+Resultados declarados por el autor en el model-index del modelo:
+
+| Run | Tarea | Dataset | Métrica | Valor |
+|---|---|---|---|---|
+| ML-Agents SoccerTwos short run | Reinforcement Learning | ML-Agents-SoccerTwos | mean_reward | 0,00 |
+
+No se han publicado en la información disponible otros benchmarks (MMLU, HumanEval, GSM8K u otros): el modelo no es un LLM y no aplica esa familia de métricas. El autor indica que el 0,00 es la recompensa media móvil de grupo reportada tras 10.000 pasos y que el run sirve para validar el pipeline, no para competir. El valor no está verificado de forma externa en el repositorio.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible; el tamano del repositorio es 0,0 GB, lo que sugiere una politica muy pequena que probablemente cabe en cualquier GPU consumer, aunque no se especifica.
-- GPU recomendadas: no disponibles.
-- Cabe en consumer GPU: probablemente si, dado el tamano minimo del artefacto, pero no hay datos confirmados.
-- Opciones de despliegue: Unity ML-Agents con el ejecutable de Unity correspondiente (no incluido en el repositorio); inferencia ONNX mediante runtime compatible con ONNX.
-- Latencia y throughput estimados: no disponibles.
+- VRAM estimada para inferencia: no disponible (el tamaño del repositorio es de 0,0 GB según el listado del Hub, pero el tamaño real del artefacto ONNX no se especifica).
+- GPU recomendadas: no disponible; para ejecutar la inferencia de ML-Agents en SoccerTwos no se requiere necesariamente GPU y la CPU suele ser suficiente para una política pequeña.
+- Encaje en GPU de consumo: no disponible por falta de datos; por el alcance de un run de 10.000 pasos en SoccerTwos, se espera una política pequeña que encaja sin problemas en cualquier GPU de consumo o incluso en CPU, pero no está cuantificado.
+- Opciones de despliegue: carga mediante la librería `ml-agents`/`mlagents-envs` de Unity y ejecución del artefacto ONNX con ONNX Runtime; no aplican cuantizaciones GGUF, vLLM, TGI u Ollama.
+- Latencia y throughput: no disponibles.
 
 ## Comparativa con modelos similares
 
-No disponible. No se han identificado en la informacion proporcionada modelos comparables de la misma categoria (politicas ML-Agents para `soccer-twos`).
+| Modelo | Categoría | Parámetros | Contexto | Rendimiento | Licencia | Disponibilidad |
+|---|---|---|---|---|---|---|
+| KhaoDoesDev/mlagents-soccertwos-short | Política RL ML-Agents SoccerTwos (run corto) | no disponible | no aplica | mean_reward 0,00 | no disponible | Hugging Face |
+| Políticas SoccerTwos oficiales de Unity ML-Agents | Política RL ML-Agents (entrenamientos completos) | no disponible | no aplica | no disponible en la información proporcionada | no disponible | repositorio de Unity ML-Agents |
+| Otros modelos publicados con ML-Agents en el Hub | Políticas RL con ML-Agents | no disponible | no aplica | no disponible | variable | Hugging Face |
+
+No se dispone de datos verificables de alternativas concretas para construir una comparativa cuantitativa. La única comparación honesta es de propósito: este run es explícitamente un test de humo, mientras que una política entrenada durante más pasos en SoccerTwos tendría una recompensa media positiva.
 
 ## Limitaciones y advertencias
 
-- La recompensa media de grupo es 0,00: la politica no ha aprendido a jugar y no es competitiva.
-- El ejecutable de Unity no esta incluido en el repositorio, por lo que la politica no se puede ejecutar sin el entorno original.
-- La licencia no esta disponible, lo que impide confirmar si se permite uso comercial o redistribution.
-- El entrenamiento de 10.000 pasos es demasiado corto para obtener una politica util en `soccer-twos`; cualquier uso productivo requeriria reentrenar con muchos mas pasos.
-- No hay informacion sobre sesgos, alucinacion o limitaciones de idioma porque no aplican a este tipo de artefacto.
-- El repositorio ocupa 0,0 GB, lo que puede indicar que faltan artefactos o que el contenido es minimo; conviene verificar los archivos antes de usarlo.
+- Rendimiento nulo: la recompensa media móvil de grupo es 0,00, lo que impide considerarla una política útil para jugar.
+- Ejecución de 10.000 pasos: insuficiente en la práctica para que MA-POCA aprenda estrategias mínimamente coordinadas en SoccerTwos.
+- No se incluye el ejecutable de Unity necesario para instanciar el entorno; para replicar la ejecución completa hace falta disponer de SoccerTwos por separado.
+- Licencia no disponible: no es posible confirmar la legalidad del uso comercial ni la redistribución del artefacto.
+- Tamaño real del artefacto no documentado (el Hub marca 0,0 GB), lo que puede indicar que los binarios no se han subido correctamente o que se almacenan con un formato/lfs no reflejado.
+- Ausencia de información sobre hiperparámetros, red neuronal o conjunto de datos de entrenamiento impide auditar el diseño del entrenamiento.
+- No hay datos de idiomas ni de sesgos: no aplica en un modelo de control motor/simulación, pero conviene no extrapolar conclusiones a otros dominios.
+- Riesgo de malinterpretar los ficheros de TensorBoard como prueba de rendimiento: un 0,00 en `mean_reward` es un resultado de un test de humo, no un resultado competitivo.
+- Se recomienda no usar este modelo como base para un despliegue en producción ni presentarlo como referencia de rendimiento en SoccerTwos.
 
 ## Enlaces
 
 - Hugging Face: https://huggingface.co/KhaoDoesDev/mlagents-soccertwos-short
-- No se han encontrado otros enlaces (papers, blogs, repos, demos) en la informacion proporcionada.
+- Unity ML-Agents (repositorio oficial): https://github.com/Unity-Technologies/ml-agents
+- Documentación de MA-POCA en Unity ML-Agents: https://unity-technologies.github.io/ml-agents/ML-Agents-Toolkit-Documentation/ (documentación oficial del toolkit)

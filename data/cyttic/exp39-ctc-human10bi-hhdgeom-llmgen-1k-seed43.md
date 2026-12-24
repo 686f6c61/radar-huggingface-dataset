@@ -2,90 +2,91 @@
 
 ## Resumen
 
-El modelo `cyttic/exp39-ctc-human10bi-hhdgeom-llmgen-1k-seed43` es un checkpoint de investigación publicado por la organización cyttic en Hugging Face. Por su nombre y su tamaño (87.279.756 parámetros, unos 87 millones), se trata de un modelo pequeno orientado a reconocimiento de voz (ASR) basado en CTC (Connectionist Temporal Classification), entrenado sobre un conjunto de datos sintético o aumentado generado con un LLM ("llmgen"), con semilla 43 y un tamaño de muestra de 1.000 ejemplos ("1k"). El identificador sugiere variantes del experimento 39 con configuraciones de geometría de cabeza ("hhdgeom") y datos bilingües o bidireccionales ("human10bi").
+`cyttic/exp39-ctc-human10bi-hhdgeom-llmgen-1k-seed43` es un checkpoint de 87,28 millones de parámetros publicado por el usuario `cyttic` en Hugging Face el 26 de octubre de 2026 y actualizado el 17 de diciembre de 2026. El identificador sugiere un experimento (exp39) con entrenamiento CTC, un componente denominado "human10bi", geometría "hhdgeom", generación mediante LLM ("llmgen"), un presupuesto o conjunto de 1.000 elementos ("1k") y la semilla 43. Se trata, por tanto, de un modelo de investigación de nicho, no de un modelo generalista de propósito comercial.
 
-La model card está prácticamente vacía: es la plantilla por defecto de Hugging Face sin rellenar, por lo que no hay información sobre arquitectura, datos de entrenamiento, idiomas ni evaluación. El tag `arxiv:1910.09700` corresponde al artículo de Lacoste et al. (2019) sobre el cálculo del impacto medioambiental del aprendizaje automático, incluido en la plantilla de la model card, y no a un paper del propio modelo. La licencia declarada es MIT.
+El repositorio ocupa 0,3 GB y contiene pesos en formato safetensors. La model card del autor es la plantilla por defecto de Hugging Face sin rellenar: todos los campos de descripción, datos de entrenamiento, evaluación y uso previsto aparecen como "[More Information Needed]". No hay etiqueta de pipeline, no consta ningún idioma soportado en los metadatos y el modelo registra 0 descargas y 0 likes en el momento de la consulta.
 
-Su relevancia es limitada fuera del contexto de investigación del que procede: se trata de un artefacto experimental de bajo número de descargas (0) y sin documentación, útil únicamente como referencia para reproducir o comparar experimentos del grupo cyttic. No debe confundirse con un modelo de lenguaje generativo de propósito general.
+Su relevancia es limitada y circunscrita al ámbito de la reproducibilidad experimental: sirve como artefacto trazable de un experimento concreto con semilla fijada y licencia CC BY-NC-SA 4.0, pero no hay evidencia publicada de que sea apto para despliegue en producción ni de qué tarea resuelve exactamente.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | no disponible (por el identificador, probablemente CTC sobre encoder tipo transformer o convolucional; no confirmado) |
-| Parametros totales | 87.279.756 |
-| Parametros activos | no aplica (no es MoE) |
+| Arquitectura | no disponible (el nombre sugiere un componente CTC y otro de generacion tipo LLM; no confirmado) |
+| Parametros totales | 87.279.756 (metadatos del Hub) |
+| Parametros activos | no disponible (no consta que sea MoE) |
 | Longitud de contexto | no disponible |
-| Tipos de cuantizacion | no disponible (pesos en safetensors, sin versiones GGUF publicadas) |
-| Idiomas soportados | no disponible |
-| Licencia | MIT |
+| Tipos de cuantizacion | no disponible (solo se distribuyen pesos safetensors) |
+| Idiomas soportados | no disponibles |
+| Licencia | CC BY-NC-SA 4.0 |
 | Formato de pesos | safetensors |
 
 ## Arquitectura y entrenamiento
 
-No se dispone de información sobre la arquitectura en la model card, que permanece con los campos "[More Information Needed]". El nombre del repositorio indica el uso de CTC como función de pérdida, lo que es habitual en sistemas de reconocimiento de voz extremo a extremo. El sufijo "llmgen" sugiere que los datos de entrenamiento fueron generados o aumentados con un modelo de lenguaje, y "1k" apunta a un conjunto de 1.000 muestras, lo que indicaría un experimento de escala reducida. El sufijo "seed43" indica la semilla aleatoria empleada.
+La model card no documenta la arquitectura ni el procedimiento de entrenamiento: los apartados de arquitectura, datos de entrenamiento, hiperparámetros y régimen de precisión (fp32, fp16, bf16, fp8) están marcados como "[More Information Needed]". La única referencia técnica en los metadatos es el tag `arxiv:1910.09700`, que corresponde al artículo de Lacoste et al. (2019) sobre estimación de emisiones de carbono, citado en la plantilla de la model card, no a un artículo que describa el modelo.
 
-No hay información sobre el número de tokens de entrenamiento, la composición del dataset, el uso de RLHF/DPO ni innovaciones técnicas. El tag `arxiv:1910.09700` corresponde a la referencia genérica de la plantilla de model card (Lacoste et al., 2019, sobre emisiones de carbono) y no a un paper descriptivo del modelo.
+A partir del identificador puede inferirse que el checkpoint forma parte de una serie de experimentos (`exp39`) que combina un objetivo de tipo Connectionist Temporal Classification (CTC), habitualmente asociado a reconocimiento de voz o de secuencias, con un componente de generación por lenguaje natural (`llmgen`) y una configuración geométrica o de datos concreta (`hhdgeom`, `human10bi`), entrenada sobre un conjunto o presupuesto de 1.000 elementos (`1k`) con semilla 43. No hay información sobre número de tokens, composición del dataset, uso de RLHF o DPO, ni innovaciones técnicas como decodificación especulativa o atención lineal. Cualquier afirmación adicional sería especulativa.
 
 ## Capacidades
 
-- No hay información documentada sobre las capacidades del modelo en la model card.
-- Por el identificador y la pérdida CTC, es plausible que esté orientado a reconocimiento de voz (transcripción de audio a texto), pero no está confirmado.
-- No se documenta soporte de tool calling, function calling, agentes, multi-step reasoning ni capacidades multimodales.
-- No se documentan capacidades multilingües.
-- No se documenta modo de razonamiento (thinking mode) ni visión o audio de forma explícita.
+- Generación de texto: no confirmada por el autor; el sufijo `llmgen` sugiere algún componente generativo, pero no hay documentación al respecto.
+- Reconocimiento de secuencias o transcripción CTC: posible por el sufijo `ctc`, sin evidencia publicada.
+- Razonamiento, matemáticas, código: no disponibles.
+- Visión, audio u otras modalidades: no disponibles.
+- Soporte de tool calling o function calling: no disponible.
+- Uso como agente o razonamiento multi-paso: no disponible.
+- Capacidades multilingües: no disponibles (la etiqueta de idiomas no aparece en el Hub).
+- Modo de pensamiento (etiquetas think) u otras capacidades especiales: no disponible.
 
 ## Casos de uso
 
-Dado que la model card no documenta casos de uso y el modelo es un artefacto experimental de investigación, los escenarios siguientes son hipotéticos y deben validarse empíricamente antes de cualquier uso real:
+Dado que la model card no describe usos previstos, los siguientes escenarios son propuestas hipotéticas de evaluación, no aplicaciones validadas:
 
-- Reproducción de experimentos: servir como checkpoint de referencia para replicar el experimento 39 del grupo cyttic con la semilla 43 y comparar con otras variantes del mismo autor.
-- Investigación en ASR con CTC: si el modelo es efectivamente un sistema de reconocimiento de voz, podría emplearse como línea base en experimentos académicos de transcripción sobre dominios pequeños.
-- Estudio de datos sintéticos: analizar cómo afecta el entrenamiento con datos generados por LLM ("llmgen") a un modelo de 87 M de parámetros en una tarea concreta.
-- Análisis de robustez y sesgo: evaluar el comportamiento de un modelo pequeño entrenado con pocos datos (1k muestras) para estudiar sobreajuste y generalización.
-- Docencia y formación: usar el checkpoint como ejemplo práctico en cursos sobre entrenamiento de modelos pequeños y flujos de Hugging Face.
-- Comparación de semillas: contrastar con otros checkpoints del mismo autor con semillas distintas para medir varianza en el entrenamiento.
-
-No se recomienda su uso en producción, atención al cliente, generación de código ni tareas generativas, al no existir evidencia documentada de dichas capacidades.
+- Reproducción de experimentos académicos: cargar el checkpoint con la semilla 43 fijada para reproducir los resultados de `exp39` en un entorno de investigación controlado, siempre que se disponga del código de entrenamiento del autor.
+- Análisis comparativo de checkpoints de una misma serie: el tamaño (87,28 M de parámetros) y el formato safetensors permiten cargarlo en una sola GPU para compararlo frente a otros checkpoints `exp*` del mismo autor y aislar el efecto de la geometría o del conjunto `1k`.
+- Estudio de la variabilidad por semilla: al incluir `seed43` en el nombre, el artefacto es útil para medir la varianza entre semillas junto con el resto de la serie.
+- Auditoría de licencias en cadenas de datos: al estar bajo CC BY-NC-SA 4.0, puede usarse como caso de estudio de propagación de licencias no comerciales y ShareAlike en pipelines de investigación.
+- Validación de infraestructura de inferencia con modelos pequeños: por su tamaño, encaja en pruebas de humo de vLLM, llama.cpp o TGI en entornos de desarrollo, aunque no haya pipeline declarado ni tokenizador documentado.
+- Docencia y formación interna: ejemplo práctico de cómo una model card incompleta limita la evaluabilidad de un checkpoint, útil en talleres sobre documentación de modelos.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible.
+No se han publicado resultados de benchmarks en la información disponible.
+
+La model card deja vacíos los apartados de datos de prueba, factores, métricas y resultados ("[More Information Needed]"), y los metadatos del Hub no incluyen ningún pipeline ni evaluación asociada.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: con 87,3 M de parámetros, en fp32 ocuparía aproximadamente 350 MB; en fp16 unos 175 MB; en int8 unos 87 MB. Cifras estimadas a partir del recuento de parámetros, no confirmadas por el autor.
-- GPU recomendadas: cualquier GPU consumer moderna (GTX 1060 6 GB o superior, RTX 3060, RTX 4090) es más que suficiente por tamaño; también CPU.
-- Cabe holgadamente en GPU consumer y en entornos sin GPU dedicada.
-- Opciones de despliegue: al no haber versiones GGUF ni documentación de pipeline, el despliegue requeriría cargar los safetensors con la clase de modelo adecuada (no especificada) mediante `transformers` o `safetensors`. No se confirma compatibilidad con vLLM, llama.cpp, Ollama o TGI.
+- VRAM estimada para inferencia: con 87.279.756 parámetros, unos 349 MB en fp32 (4 bytes por parámetro), unos 175 MB en fp16/bf16 y aproximadamente 87 MB en cuantización de 8 bits o unos 44-50 MB en 4 bits. Son estimaciones calculadas a partir del número de parámetros; el autor no publica requisitos.
+- GPU recomendadas: cualquier GPU con al menos 1 GB de VRAM libre resulta suficiente en términos de peso; no hay datos de requisitos de cómputo ni de memoria para activaciones o contexto.
+- GPU de consumo: cabe con holgura en tarjetas como RTX 3060, RTX 4060, RTX 4090, o incluso en CPU y en GPUs integradas para los pesos en cuantización baja, siempre que el código de inferencia esté disponible.
+- Opciones de despliegue: no hay pipeline declarado en el Hub ni ejemplo de código en la model card. Con safetensors sería necesario el código de modelado del autor o convertirlo a GGUF para llama.cpp/Ollama; el uso con vLLM o TGI requiere una arquitectura compatible registrada, dato que no se proporciona.
 - Latencia y throughput: no disponibles.
 
 ## Comparativa con modelos similares
 
-No es posible establecer una comparativa fiable porque se desconoce la tarea exacta, la arquitectura y el rendimiento del modelo. A modo orientativo por tamaño y posible dominio (ASR con CTC), podrían considerarse alternativas como wav2vec 2.0 base (~95 M de parámetros) o Whisper tiny (~39 M), pero la comparación no está respaldada por datos del autor.
+No se dispone de información suficiente para identificar modelos comparables. Se trata de un checkpoint experimental sin pipeline declarado ni documentación de tarea, por lo que cualquier comparación sería especulativa. A modo de referencia estructural, checkpoints de tamaño similar (en torno a 80-100 M de parámetros) se usan habitualmente como modelos base pequeños, pero no consta que este checkpoint persiga el mismo objetivo.
 
-| Modelo | Parametros | Contexto | Licencia | Documentacion |
-|---|---|---|---|---|
-| cyttic/exp39-ctc-human10bi-hhdgeom-llmgen-1k-seed43 | 87,3 M | no disponible | MIT | practicamente inexistente |
-| wav2vec 2.0 base (referencia) | ~95 M | no aplica (audio) | MIT (segun variante) | extensa |
-| Whisper tiny (referencia) | ~39 M | 30 s de audio | MIT | extensa |
-
-Los datos de los modelos de referencia son orientativos y no proceden de la informacion proporcionada sobre este modelo.
+| Modelo | Parametros | Contexto | Rendimiento publicado | Licencia | Disponibilidad |
+|---|---|---|---|---|---|
+| cyttic/exp39-ctc-human10bi-hhdgeom-llmgen-1k-seed43 | 87,28 M | no disponible | no disponible | CC BY-NC-SA 4.0 | Hugging Face (0 descargas) |
+| Alternativas comparables | no disponible | no disponible | no disponible | no disponible | no disponible |
 
 ## Limitaciones y advertencias
 
-- Model card sin rellenar: no hay información sobre arquitectura, datos, idiomas ni evaluación, lo que impide un uso responsable sin analisis previo.
-- Riesgo elevado de sobreajuste si el entrenamiento se realizó con solo 1.000 muestras ("1k").
-- Posibles sesgos derivados de datos generados por LLM, no documentados.
-- Riesgo de alucinación o salidas incorrectas no cuantificado.
-- No se documentan limitaciones de contexto ni de idioma.
-- La licencia MIT permite uso comercial, pero la ausencia de documentación hace desaconsejable su uso en producción sin una evaluación propia.
-- El tag `arxiv:1910.09700` no es un paper del modelo; no debe citarse como referencia técnica del mismo.
-- Modelo con 0 descargas y 0 likes: no hay evidencia de validación por la comunidad.
+- Documentación inexistente: la model card es la plantilla por defecto; no se especifican tipo de modelo, idiomas, usos previstos, datos de entrenamiento ni métricas.
+- Riesgo de alucinación y de degradación de calidad: no evaluable, al no haber benchmarks ni descripción de la tarea.
+- Sesgos: desconocidos; no hay información sobre el dataset de entrenamiento ni sobre filtrado de datos.
+- Idiomas y contexto: la etiqueta de idiomas no está presente en el Hub, por lo que no se puede asumir soporte de español ni de otro idioma, ni una ventana de contexto concreta.
+- Licencia: CC BY-NC-SA 4.0 prohíbe el uso comercial y exige ShareAlike en obras derivadas; además obliga a atribución. Esto excluye el despliegue en productos comerciales sin una licencia adicional del autor.
+- Estado experimental: el nombre indica un experimento con presupuesto `1k` y semilla fija; es probable que no haya sido entrenado para robustez general y que no supere pruebas de producción.
+- Ausencia de pipeline y de código de inferencia: sin una clase de modelado o un `config.json` compatible declarado, cargar el checkpoint puede requerir el repositorio de código del autor, que no está enlazado.
+- Trazabilidad baja: 0 descargas y 0 likes; no hay usuarios que hayan reportado resultados ni incidencias.
+- Dependencia de `safetensors`: impide el uso directo en herramientas que solo aceptan GGUF sin una conversión y sin conocerse la arquitectura del modelo.
 
 ## Enlaces
 
 - Hugging Face: https://huggingface.co/cyttic/exp39-ctc-human10bi-hhdgeom-llmgen-1k-seed43
-- Referencia de la plantilla de model card (no del modelo): https://arxiv.org/abs/1910.09700
-- Calculadora de impacto medioambiental citada en la plantilla: https://mlco2.github.io/impact#compute
-- No se han encontrado papers, blogs, repositorios ni demos adicionales del modelo en la informacion disponible.
+- Artículo citado en los tags y en la model card (Lacoste et al., 2019, estimación de emisiones): https://arxiv.org/abs/1910.09700
+- Calculadora de impacto medioambiental enlazada desde la model card: https://mlco2.github.io/impact
+- No constan otros enlaces (paper propio del modelo, repositorio de código, demo) en la información disponible.

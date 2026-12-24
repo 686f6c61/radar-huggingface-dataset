@@ -2,96 +2,91 @@
 
 ## Resumen
 
-T-NERVE es un modelo de superresolución de vídeo temporal con factor de escala 2×, desarrollado por el usuario Phips y publicado bajo licencia Apache 2.0. A diferencia de los upscalers de imagen única, que procesan cada fotograma de forma independiente y producen parpadeo e inestabilidad en el detalle reconstruido, T-NERVE recibe 13 fotogramas de baja resolución consecutivos y genera el fotograma central en alta resolución, manteniendo la coherencia temporal del detalle inventado.
+T-NERVE es un modelo de superresolucion de video 2x desarrollado por Phips, entrenado con la libreria traiNNer-redux y publicado bajo licencia Apache 2.0. A diferencia de los escaladores de una sola imagen, que procesan cada fotograma de forma independiente, T-NERVE toma 13 fotogramas consecutivos de baja resolucion como contexto y genera unicamente el fotograma central a alta resolucion. Esto elimina el parpadeo de detalle (flickering) y produce texturas temporalmente coherentes entre fotogramas.
 
-El modelo es extremadamente ligero: 1,84 millones de parámetros, convoluciones puras, sin flujo óptico, sin recurrencia y sin kernels personalizados. Se exporta a ONNX con formas dinámicas y alcanza tiempo real a 720p en una RTX 3060. Está construido sobre la arquitectura NERVE (su predecesor de imagen única) mediante inicialización del fotograma central, de modo que en el paso 0 el modelo equivale al upscaler de imagen única NERVE.
+El modelo es una red convolucional pura de 1,84 millones de parametros, muy ligera, con forma dinamica y exportable a ONNX, pensada para inferencia en tiempo real a 720p en una RTX 3060. Se inicializo (warm-start) a partir de NERVE, su version de un solo fotograma, mediante inicializacion del fotograma central, de modo que en el paso 0 ambos son equivalentes.
 
-T-NERVE forma parte de la familia BODY-suite del mismo autor, orientada a despliegue sencillo, compatibilidad con herramientas existentes y facilidad de entrenamiento e inferencia. Es la primera red temporal de la familia y el autor advierte que deben esperarse cambios y nuevas versiones a medida que madure esta línea. El checkpoint publicado está orientado a PSNR (sin entrenamiento perceptual/GAN) y entrenado sobre degradación H.264 temporalmente coherente con ruido.
+Su relevancia actual radica en que demuestra que la superresolucion temporal coherente no requiere recurrencia, flujo optico ni kernels personalizados: basta una ventana apilada bidireccional de 13 fotogramas con operaciones convolucionales estandar, lo que simplifica el despliegue y el entrenamiento.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Red convolucional pura (stacked-window NERVE bidireccional sin estado), sin flujo óptico ni recurrencia |
+| Arquitectura | Red convolucional estatica bidireccional con ventana apilada (stacked-window), sin recurrencia ni flujo optico |
 | Parametros totales | 1,84 M |
-| Parametros activos | no disponible (no es MoE) |
-| Longitud de contexto | 13 fotogramas consecutivos de baja resolución (ventana temporal) |
-| Tipos de cuantizacion | no disponible |
-| Idiomas soportados | no disponible (modelo de visión, no lingüístico) |
+| Parametros activos | No aplica (no es MoE) |
+| Longitud de contexto | 13 fotogramas consecutivos de entrada; salida del fotograma central |
+| Tipos de cuantizacion | No disponible |
+| Idiomas soportados | No disponible (modelo de vision, no de lenguaje) |
 | Licencia | Apache 2.0 |
-| Formato de pesos | safetensors (`pretrains/2x_TNERVE_OTF.safetensors`); exportable a ONNX con formas dinámicas |
-| Factor de escala | 2× |
-| Librería | traiNNer-redux |
-| Pipeline | image-to-image |
-| Tamaño del repo | 0,8 GB |
+| Formato de pesos | safetensors (`pretrains/2x_TNERVE_OTF.safetensors`); exportable a ONNX con forma dinamica |
 
 ## Arquitectura y entrenamiento
 
-T-NERVE es una red convolucional pura que procesa una ventana de 13 fotogramas de baja resolución y emite el fotograma central en alta resolución. La arquitectura se describe como "stacked-window NERVE bidireccional sin estado": no mantiene estado entre ventanas ni emplea flujo óptico, recurrencia o kernels personalizados, lo que simplifica el despliegue y la exportación a ONNX. Las ventanas son "cut-safe", es decir, nunca cruzan cortes de escena, y el modelo incorpora una mezcla adaptativa al movimiento que, en contenido con movimiento extremo, fija el peso a 1,00 (modo estático de respaldo, régimen anti-ghosting) y en contenido tranquilo opera con los 13 fotogramas (salida temporal pura).
+T-NERVE es una red de convoluciones estandar que recibe una ventana de 13 fotogramas consecutivos de baja resolucion y predice el fotograma central escalado 2x. La arquitectura es "stateless": cada ventana se procesa de forma independiente, lo que permite segmentar el video en ventanas seguras respecto a cortes de escena para evitar mezclar contenido de planos distintos. El modelo usa unicamente operaciones estandar (sin flujo optico, sin recurrencia, sin kernels personalizados), un archivo de arquitectura autocontenido y una CLI de inferencia.
 
-El entrenamiento parte de una inicialización del fotograma central desde el modelo 2x NERVE (de modo que el paso 0 equivale al upscaler de imagen única). La receta consiste en 100.000 iteraciones sobre 823 clips de movimiento moderado, seguidas de 100.000 iteraciones sobre un corpus combinado de 1.350 clips (823 de movimiento moderado + 527 de movimiento máximo), todos del dataset FlashVSR_Plus_Dataset bajo licencia Apache 2.0. Se emplea una función de pérdida sensible al detalle estilo FiDeSR, con pesos por píxel derivados de la energía del gradiente de la verdad fundamental y normalizados por la media. La degradación de entrenamiento es H.264 temporalmente coherente más ruido. El checkpoint publicado es un preentrenamiento centrado en PSNR, sin entrenamiento perceptual ni GAN.
+El entrenamiento partio de la inicializacion del fotograma central desde el upscaler de una imagen NERVE, seguido de 100.000 iteraciones sobre 823 clips de movimiento moderado y otras 100.000 iteraciones sobre un corpus combinado de 1.350 clips (823 de movimiento moderado y 527 de movimiento alto), todos del dataset FlashVSR_Plus_Dataset (licencia Apache 2.0), publicado como BODY-video-sr-compressed. La funcion de perdida es de tipo FiDeSR, con pesos por pixel derivados de la energia del gradiente de la verdad fundamental y normalizados por la media. La degradacion de entrenamiento simula H.264 temporalmente coherente con ruido. El checkpoint de publicacion se enfoca en PSNR (pretrain sin entrenamiento perceptual ni GAN), aunque el autor menciona variantes adicionales (perceptual y natural) con dietas distintas.
 
 ## Capacidades
 
-- Superresolución de vídeo temporal 2×: recibe 13 fotogramas de baja resolución y genera el fotograma central en alta resolución.
-- Coherencia temporal del detalle: evita el parpadeo y la textura inestable típicos de los upscalers de imagen única.
-- Mezcla adaptativa al movimiento: conmuta automáticamente entre salida temporal pura (13 fotogramas) y modo estático de respaldo según la intensidad del movimiento.
-- Ventanas seguras frente a cortes de escena: las ventanas de 13 fotogramas nunca cruzan un corte.
-- Exportación a ONNX con formas dinámicas.
-- Inferencia en tiempo real a 720p en una RTX 3060.
-- Variantes disponibles: el checkpoint de publicación (dieta "OTF" de degradación fuerte, centrado en PSNR), una variante perceptual (dieta LPIPS, con rostros y texto más nítidos) y una variante natural (compresión suave, preservación de grano, orientada a anime y CRF ligero).
-- No dispone de tool calling, capacidades de agente, multilingües ni de razonamiento: es un modelo puramente visual de image-to-image.
+- Superresolucion de video 2x temporalmente coherente: genera detalle estable entre fotogramas gracias a la ventana de 13 frames.
+- Mezcla adaptativa al movimiento: en contenido de movimiento extremo fija el peso en 1,00 (regimen estatico de respaldo anti-ghosting); en contenido tranquilo usa la salida temporal pura de 13 frames.
+- Procesamiento por ventanas seguras frente a cortes de escena.
+- Exportacion a ONNX con forma dinamica para integracion en cualquier runtime compatible.
+- Variantes de distinta dieta de entrenamiento: base (PSNR), perceptual (LPIPS, orientada a rostros y texto mas nitidos) y natural (preservacion de grano, anime, compresion ligera CRF).
+- Inferencia en tiempo real: 720p en una RTX 3060.
+- No es un modelo de lenguaje: no hace generacion de texto, razonamiento, codigo ni tool calling.
 
 ## Casos de uso
 
-- Restauración y escalado de archivo audiovisual: el modelo puede procesar material de baja resolución fotograma a fotograma manteniendo la coherencia temporal del detalle, lo que evita el parpadeo en secuencias largas y es adecuado para digitalizaciones de vídeo antiguo con compresión H.264.
-- Mejora de vídeo en directo o streaming: con tiempo real a 720p en una RTX 3060 y exportación ONNX de formas dinámicas, puede integrarse en pipelines de emisión para escalar la señal de entrada antes de la codificación final.
-- Preprocesado para pipelines de visión por computador: al reducir el ruido de compresión y aumentar la resolución de forma temporalmente estable, sirve como etapa previa a detectores o trackers que se benefician de fotogramas de mayor calidad.
-- Restauración de anime y animación: la variante natural preserva el grano y mantiene limpio el line art en escenas tranquilas, lo que la hace adecuada para escalar series animadas con compresión ligera.
-- Mejora de contenido generado o subido por usuarios: plataformas que reciben vídeo de baja calidad pueden aplicar T-NERVE para normalizar la resolución antes de la transcodificación, con un coste computacional mínimo gracias a sus 1,84 M de parámetros.
-- Escalado en dispositivos con recursos limitados: su tamaño reducido y la exportación a ONNX permiten desplegarlo en entornos de borde o en GPUs de consumo, sin necesidad de kernels personalizados ni de infraestructura especializada.
-- Restauración de rostros y texto en vídeo: la variante perceptual, entrenada con dieta LPIPS, produce rostros y texto más nítidos en material con degradación fuerte, útil en vídeo de vigilancia o documentos filmados.
+- Restauracion y reescalado de archivo de video: aplicar T-NERVE a footage historico o de baja resolucion para obtener 2x sin el parpadeo tipico de los escaladores por fotograma.
+- Mejora previa a la distribucion en plataformas: subir un master 720p/1080p comprimido a 1440p/4K antes de subirlo, conservando la estabilidad temporal del detalle.
+- Limpieza de grabaciones de vigilancia o camaras de baja calidad: 2x con ventana de 13 frames reduce el ruido de reescalado de una imagen aislada y mantiene estable el detalle entre fotogramas consecutivos.
+- Posproduccion de video para creadores de contenido: integrar el modelo ONNX en un pipeline de edicion (por ejemplo FFmpeg o NLEs compatibles) para escalar material rodado en baja resolucion manteniendo consistencia temporal.
+- Restauracion de anime y animacion: la variante natural, orientada a preservar grano y line art limpio en contenido con compresion ligera, es adecuada para escalar animacion.
+- Procesamiento en tiempo real en hardware consumer: con 1,84 M de parametros y ONNX dinamico, se puede desplegar a 720p en una RTX 3060 para streaming o pipelines en directo.
+- Investigacion y desarrollo de modelos de superresolucion temporal: el diseno sin recurrencia ni flujo sirve como baseline reproducible y como punto de partida para entrenar versiones temporales incrementalmente.
 
 ## Benchmarks y rendimiento
 
 No se han publicado resultados de benchmarks en la informacion disponible.
 
+El autor si reporta cifras de rendimiento de inferencia cualitativas y de entrenamiento: 1,84 M de parametros, entrada de 13 fotogramas, formato ONNX de forma dinamica y capacidad de tiempo real a 720p en una RTX 3060. No se detallan PSNR, SSIM ni LPIPS numericos en la informacion disponible.
+
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: muy baja; con 1,84 M de parámetros y convoluciones puras, el modelo cabe holgadamente en cualquier GPU de consumo. No se especifica una cifra exacta de VRAM en la información disponible.
-- GPU recomendadas: RTX 3060 o superior para tiempo real a 720p (dato aportado por el autor). GPUs de gama alta (A100, H100, RTX 4090) permitirían mayores resoluciones o mayor throughput, aunque no se publican cifras concretas.
-- Cabe en GPU de consumo: sí, el autor cita explícitamente la RTX 3060 a 720p en tiempo real.
-- Opciones de despliegue: exportación a ONNX con formas dinámicas; la librería de referencia es traiNNer-redux, que incluye una CLI de inferencia. No se mencionan integraciones con vLLM, llama.cpp, Ollama o TGI (no aplicables a un modelo de visión).
-- Latencia y throughput estimados: tiempo real a 720p en RTX 3060 según el autor; no se publican valores numéricos de latencia ni de FPS.
+- VRAM estimada: muy baja; con 1,84 M de parametros el modelo pesa apenas unos pocos MB en FP32, por lo que la memoria dominada por las activaciones de una ventana de 13 fotogramas a 720p es del orden de cientos de MB. No se dispone de cifras oficiales de VRAM.
+- GPU recomendadas: RTX 3060 como referencia del autor para tiempo real a 720p; cualquier GPU con soporte CUDA/ONNX Runtime o una GPU integrada con aceleracion deberia ser suficiente para inferencia.
+- Cabe en GPU consumer: si, claramente; el autor indica tiempo real a 720p en una RTX 3060, y por su tamano es apto para GPUs de gama media y entrada.
+- Opciones de despliegue: ONNX Runtime (exportacion ONNX con forma dinamica), traiNNer-redux para entrenamiento e inferencia, y la CLI de inferencia incluida; no se indica compatibilidad explicita con vLLM, llama.cpp, Ollama o TGI (son runtimes de LLM y no aplican a este modelo de vision).
+- Latencia y throughput: tiempo real a 720p en RTX 3060 segun el autor; no se proporcionan cifras exactas de FPS, latencia por fotograma ni throughput.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto temporal | Escala | Licencia | Enfoque |
+| Modelo | Tipo | Parametros | Contexto temporal | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| T-NERVE | 1,84 M | 13 fotogramas | 2× | Apache 2.0 | Superresolución de vídeo temporal convolucional |
-| NERVE (2x) | no disponible | 1 fotograma | 2× | no disponible | Superresolución de imagen única (predecesor) |
-| Bicubic 2× | 0 | 1 fotograma | 2× | n/a | Interpolación clásica, línea base de los demos |
+| T-NERVE | Convolucional temporal 2x video SR | 1,84 M | 13 fotogramas | Apache 2.0 | Hugging Face (Phips/T-NERVE) |
+| NERVE (Phips) | Convolucional 2x imagen SR | No disponible | 1 fotograma | No disponible en la informacion proporcionada | Hugging Face (Phips/NERVE) |
+| Bicubico 2x | Interpolacion clasica | 0 | 1 fotograma | N/A | Universal (baseline) |
+| FlashVSR | Video SR (familia de dataset) | No disponible | No disponible | Apache 2.0 para el dataset | Hugging Face (dataset Phips/BODY-video-sr-compressed) |
 
-No se dispone de datos de benchmarks ni de comparativas cuantitativas con otros modelos de superresolución de vídeo en la información proporcionada. La comparación con NERVE y bicubic se basa únicamente en la descripción cualitativa del autor y en los vídeos de demostración incluidos en la model card.
+La comparativa se limita a los modelos mencionados en la informacion disponible; no se dispone de parametros, contexto ni licencias de FlashVSR ni de otras alternativas de la categoria.
 
 ## Limitaciones y advertencias
 
-- Modelo en fase temprana: el autor advierte explícitamente que es su primera red temporal y que deben esperarse mejoras, cambios y nuevas versiones; no se recomienda como solución estable a largo plazo sin prever actualizaciones.
-- Orientado a PSNR: el checkpoint publicado no ha recibido entrenamiento perceptual ni GAN, por lo que la nitidez percibida puede ser inferior a la de variantes perceptuales o modelos generativos.
-- Ventana temporal fija de 13 fotogramas: no maneja dependencias más largas y requiere gestión de ventanas deslizantes con cuidado en los cortes de escena.
-- Mezcla adaptativa al movimiento: en contenido con movimiento extremo el modelo recurre al modo estático de respaldo (peso 1,00), con lo que pierde la ventaja temporal en esos tramos.
-- Entrenado sobre un corpus concreto (FlashVSR_Plus_Dataset) y una degradación específica (H.264 temporalmente coherente con ruido): puede generalizar peor a otros tipos de degradación no representados.
-- Sin datos de benchmarks publicados: no es posible comparar su rendimiento cuantitativo con alternativas de forma rigurosa.
-- Licencia Apache 2.0: permite uso comercial y modificación, pero conviene conservar el aviso de licencia y verificar las licencias del dataset de entrenamiento (el autor indica que es Apache 2.0).
-- No es un modelo lingüístico: no soporta tool calling, agentes, razonamiento ni capacidades multilingües; su ámbito es exclusivamente la superresolución de vídeo.
+- Es un modelo de PSNR puro en el checkpoint de publicacion: no hay entrenamiento perceptual ni GAN, por lo que el resultado puede ser mas suave que el de modelos GAN-perceptuales.
+- Riesgo de artefactos (ghosting) en contenido de movimiento extremo: el propio autor advierte que en clips violentos la mezcla adaptativa fija el regimen estatico de respaldo, sacrificando la coherencia temporal pura para evitar ghosting.
+- El modelo es de primera generacion en la linea temporal del autor, y este advierte explicitamente de que habra cambios y nuevas versiones.
+- No hay datos sobre sesgos, idiomas ni cuantizacion.
+- El corpus de entrenamiento se limita a clips de movimiento moderado y alto del dataset FlashVSR_Plus_Dataset; el comportamiento en contenido fuera de esa distribucion (por ejemplo, grano intenso, video sintetico o escenas con transiciones complejas) no esta documentado.
+- La licencia Apache 2.0 permite uso comercial sin restricciones adicionales conocidas; no obstante, el modelo utiliza el dataset FlashVSR_Plus_Dataset, tambien Apache 2.0, por lo que no hay restricciones de licencia conocidas, pero no se dispone de terminos adicionales verificados en la informacion proporcionada.
+- No se dispone de benchmarks cuantitativos, por lo que las afirmaciones de calidad son cualitativas (videos de demostracion).
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/Phips/T-NERVE
-- Modelo predecesor NERVE (2x): https://huggingface.co/Phips/NERVE
-- Checkpoint de publicación: https://huggingface.co/Phips/T-NERVE/resolve/main/pretrains/2x_TNERVE_OTF.safetensors
-- Vídeo de comparación con bicubic (entrada LR): https://huggingface.co/Phips/T-NERVE/resolve/main/examples/tnerve_vs_bicubic_auto_lr_input.mp4
-- Vídeo de salida T-NERVE: https://huggingface.co/Phips/T-NERVE/resolve/main/examples/tnerve_vs_bicubic_auto_tnerve_output.mp4
-- Vídeo de comparación con clip FlashVSR: https://huggingface.co/Phips/T-NERVE/resolve/main/examples/flashvsr_auto_inputclip.mp4
-- Vídeo de la variante perceptual: https://huggingface.co/Phips/T-NERVE/resolve/main/examples/tnerve_perceptual_auto_inputclip.mp4
-- Vídeo de la variante natural: https://huggingface.co/Phips/T-NERVE/resolve/main/examples/tnerve_perceptual_inputclip.mp4
+- Modelo NERVE (base para warm-start): https://huggingface.co/Phips/NERVE
+- Dataset de entrenamiento BODY-video-sr-compressed: https://huggingface.co/datasets/Phips/BODY-video-sr-compressed
+- Demo comparativa T-NERVE vs bicubico (clips de muestra): https://huggingface.co/Phips/T-NERVE/resolve/main/examples/tnerve_vs_bicubic_auto_inputclip.mp4
+- Demo FlashVSR: https://huggingface.co/Phips/T-NERVE/resolve/main/examples/flashvsr_auto_inputclip.mp4
+- Repositorio de entrenamiento traiNNer-redux: no disponible en la informacion proporcionada

@@ -1,104 +1,104 @@
 # trinadin/DeepSeek-V4.1-Flash-TP3-3x-DGX-Spark
 
 ## Resumen
+DeepSeek-V4.1-Flash-TP3-3x-DGX-Spark es una receta de despliegue (serving recipe) publicada por el usuario trinadin, no un modelo entrenado desde cero. Empaqueta la configuracion necesaria para servir el checkpoint MoonMath-ai/DeepSeek-V4.1-Flash-1214-uncensored con vLLM 0.35 en un patron de paralelismo tensorial de grado 3 (TP=3) repartido entre tres nodos NVIDIA DGX Spark, manteniendo la longitud de contexto completa de 1.048.576 tokens y hasta 64 secuencias concurrentes.
 
-`trinadin/DeepSeek-V4.1-Flash-TP3-3x-DGX-Spark` no es un modelo nuevo, sino una **receta de despliegue (serving recipe)** publicada en Hugging Face para servir el modelo base `deepseek-ai/DeepSeek-V4.1-Flash-1017` con tensor parallelism 3 (TP=3) sobre tres nodos NVIDIA DGX Spark conectados mediante un triángulo RoCE de 200 Gb/s. El repositorio contiene configuraciones de vLLM, parches y documentación de arquitectura, no pesos entrenados por el autor.
+El objetivo del repositorio es doble: fijar un perfil de servicio reproducible (shape de lane, puertos, alias, capa de control de memoria, valvula de page cache y registro de validacion) y documentar el rendimiento medido sobre tres DGX Spark. La relevancia de la receta esta en que demuestra como llevar un modelo de contexto de un millon de tokens a hardware compacto de sobremesa sin cambiar kernel, driver, swap ni THP en los nodos anfitrion, aplicando solo configuracion y una capa ligera de gestion de memoria en contenedor.
 
-El modelo base es un MoE de 552B parámetros totales con pesos nativos FP4+FP8 y un bloque de memoria condicional "engram" de 196B parámetros. La receta está optimizada para mantener el servicio operativo e interactivo bajo carga con contexto de hasta 1M tokens (pool KV de ~5,1M tokens, ~4,8 GiB de KV), en lugar de maximizar el rendimiento bruto del pool.
-
-Su relevancia radica en que documenta de forma cuantitativa el despliegue de un modelo frontera de más de 500B parámetros en hardware de escritorio/edge (tres DGX Spark), con cifras medidas de throughput (~105 tok/s en un stream, ~420 tok/s a 8 streams, ~470 tok/s a 16), latencia de prefill (~85 s para un prefill frío de ~350K tokens) y tiempos de arranque (~32 s de carga de pesos). Incluye además un experimento revertido (v1.20.0) que ilustra compromisos reales entre memoria y latencia en topologías de servicio.
+La ficha se centra en la informacion disponible en el repositorio; los datos del modelo base (parametros, arquitectura, datos de entrenamiento) no estan publicados en esta informacion y se marcan como no disponibles.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | MoE (Mixture of Experts) con bloque de memoria condicional "engram" de 196B parámetros; atención FP8 |
-| Parametros totales | 552B (modelo base) |
+| Arquitectura | no disponible (no se documenta para el checkpoint base; el servicio usa vLLM 0.35) |
+| Parametros totales | no disponible |
 | Parametros activos | no disponible |
-| Longitud de contexto | 1M tokens (soportado por la receta; pool KV de ~5,1M tokens, ~4,8 GiB) |
-| Tipos de cuantizacion | Pesos nativos FP4+FP8 (modelo base); cuantizaciones adicionales no disponibles |
-| Idiomas soportados | no disponible |
+| Longitud de contexto | 1.048.576 tokens (1M) |
+| Tipos de cuantizacion | no disponible (la receta selecciona la imagen spark-ds41f:1221 y el kernel de 4 KiB por defecto; no se detallan formatos cuantizados) |
+| Idiomas soportados | no disponibles |
 | Licencia | MIT |
-| Formato de pesos | no disponible (la receta usa imagen Docker con digest fijado; el modelo base no especifica formato en la información proporcionada) |
+| Formato de pesos | no disponible |
 
 ## Arquitectura y entrenamiento
+El objeto publicado no contiene pesos ni un proceso de entrenamiento propio: es una capa de configuracion sobre el proyecto de referencia spark-ds41f, que construye y supervisa la imagen Docker y los contenedores, y sobre el fork upstream de vLLM 0.35 (`spark-ds41f:1221`, commit 4167330a5ed427130c5c40873842bafc83b9b189). El modelo servido es el checkpoint MoonMath-ai/DeepSeek-V4.1-Flash-1214-uncensored, sin cambios de calidad respecto a versiones anteriores de la receta.
 
-El modelo base `DeepSeek-V4.1-Flash-1017` es un transformer MoE de 552B parámetros totales con pesos nativos en FP4 y FP8, e incorpora un bloque de memoria condicional denominado "engram" de 196B parámetros. La receta de despliegue distribuye el modelo en tensor parallelism sobre tres nodos DGX Spark comunicados por un triángulo RoCE de 200 Gb/s, con transporte NCCL por defecto y una opción de transporte "one-shot" documentada como opt-in.
-
-La receta incorpora varias técnicas de optimización de servicio: decodificación especulativa DSpark con k=5, doble slot de prefill paralelo, umbral de prefill largo de 2048 tokens, capa de deep-prefill emparejada de 2048, "large-prefill boost" (v1.23.0), un kit de scheduler con corrección de raíz, omisión del búfer oculto MTP, caché de piezas del tokenizador y atención interna en FP8. El repositorio documenta también un experimento revertido (v1.20.0) que movía el front-end de chat a un worker: ganaba ~2,8 GiB de margen de memoria en el head pero penalizaba 3,7x el prefill de un prompt de 400K tokens (514,9 s frente a 138,1 s) y perdía streaming a nivel de token.
-
-No se proporcionan datos sobre el dataset de entrenamiento, número de tokens, composición ni si hubo RLHF o DPO para el modelo base.
+La configuracion de servicio fija: `--max-num-seqs 64`, batch 4096, techo de CUDA graph en 64 filas (escalera dispersa de 17 tamanos hasta 384 filas), `--long-prefill-token-threshold` en 3072, pool de KV cache de 5,27 GB, admision en el front-door con umbral de 2500 MiB y espera maxima de 1800 s, recorte forzado del API server cada 60 s con techo de 64 activas y memguard por nodo a 2 GiB en arranque y 1 GiB en regimen estable con linea de aviso a 2 GiB. Se anaden una valvula de page cache del anfitrion con suelo de 1400 MiB de headroom real, DSpark k=5 adaptativo (decodificacion especulativa con drafter) y un hilo de tokenizer para el renderer. Toda la capa permanece sobre Spark estandar: kernel de 4 KiB, driver de stock, sin cambios de swap, THP, MOK ni perfil de kernel.
 
 ## Capacidades
-
-- Generación de texto y razonamiento de largo contexto (hasta 1M tokens).
-- Soporte de tool calling y function calling mediante los parsers `deepseek_v41` (`--enable-auto-tool-choice`, `--tool-call-parser deepseek_v41`, `--reasoning-parser deepseek_v41`).
-- Modo de razonamiento con separación entre `content` y `reasoning_content` (etiquetas think gestionadas por el parser).
-- Decodificación especulativa DSpark k=5 para acelerar la generación.
-- Servicio concurrente: hasta 8 secuencias por defecto (configurable), con dos slots de prefill paralelos.
-- Prefill largo optimizado (umbral de 2048 tokens, capa de deep-prefill de 2048, large-prefill boost).
-- Capacidades multilingües: no disponibles en la información proporcionada.
-- Visión y audio: no disponibles en la información proporcionada.
+- Generacion de texto y razonamiento en contexto largo: la receta soporta la ventana completa de 1.048.576 tokens por peticion.
+- Prefill de alta longitud: umbral de prefill largo en 3072 tokens y prefill frio medido a ~6.600 tok/s en un prompt de 1M.
+- Decodificacion especulativa mediante DSpark k=5 adaptativo, con presupuesto de draft que puede ser cero.
+- Concurrencia de hasta 64 secuencias simultaneas servidas en un unico despliegue con TP=3.
+- Servicio mediante API compatible con vLLM (protocolo verificado en las validaciones descritas: "live protocol").
+- Capacidades multimodales, tool calling, agentes, audio o vision: no disponibles en la informacion proporcionada.
+- Capacidades multilingues: no disponibles.
+- Modo de razonamiento explicito: no se menciona en la informacion disponible.
 
 ## Casos de uso
-
-- **Atención al cliente con contexto largo**: el modelo puede gestionar conversaciones multi-turno con historiales de hasta 1M tokens gracias al pool KV de ~5,1M tokens y al prefill largo optimizado, manteniendo tiempos de primer token de unos pocos segundos para chats que llegan junto a un prefill frío.
-- **Agentes autónomos de múltiples pasos**: el soporte de tool calling con los parsers `deepseek_v41` y el modo de razonamiento permiten integrar el modelo en bucles de agente con llamadas a herramientas, separando el texto de razonamiento del contenido final.
-- **Análisis de documentos extensos**: con 1M tokens de contexto y un prefill frío de ~85 s para ~350K tokens, es adecuado para resumir, extraer información o responder preguntas sobre corpus largos (contratos, informes, bases de código).
-- **Generación de código asistida**: el modelo puede servir como backend de un asistente de código con tool calling para ejecutar comandos o consultar repositorios, desplegado en tres DGX Spark en lugar de un clúster de GPU de centro de datos.
-- **Servicio de chat interactivo de baja concurrencia**: con ~105 tok/s en un stream y ~35-44 tok/s en prosa, es viable para equipos pequeños o entornos de desarrollo que necesitan un modelo frontera sin infraestructura de centro de datos.
-- **Evaluación de modelos frontera en edge**: la receta sirve como referencia reproducible (imagen Docker con digest fijado) para medir el rendimiento de un MoE de 552B en hardware DGX Spark, incluyendo cifras de throughput a 8 y 16 streams (~420 y ~470 tok/s).
-- **Procesamiento por lotes con concurrencia moderada**: los dos slots de prefill paralelos y el scheduler corregido permiten atender varias peticiones simultáneas manteniendo la interactividad, aunque el perfil está tuneado para "stay up", no para maximizar el pool.
+- Analisis de repositorios o documentos extensos: con 1M de contexto se puede cargar el codigo o la documentacion completa de un proyecto y hacer preguntas sobre el conjunto, evitando troceado y recuperacion; el prefill frio de ~158 s a 1M es aceptable en tareas por lotes.
+- Resumen y revision de expedientes largos: el modelo admite prompts de cientos de miles de tokens con cuatro o cinco peticiones simultaneas validadas (4x200K, 5x1M), adecuado para procesar contratos, informes o normativa.
+- Backend de chat o asistente con concurrencia media: a 16 secuencias la receta mide ~627 tok/s y a 32 ~718 tok/s, suficiente para un servicio interno con decenas de usuarios activos sobre hardware de sobremesa.
+- Evaluacion de despliegue en borde con DGX Spark: la receta sirve como plantilla para replicar un perfil TP=3 funcional con configuracion de memoria y validaciones asociadas, reduciendo el trabajo de puesta en marcha.
+- Generacion de codigo a demanda: el endpoint estandar de vLLM permite conectarlo a herramientas de asistencia o pipelines de integracion continua para completar o explicar fragmentos, siempre que se verifique la calidad del checkpoint base (no evaluada en esta informacion).
+- Pruebas de carga y ajuste de memoria: el registro de validacion (warnings de 2 GiB, caidas de la valvula, headroom minimo de ~660 MiB) sirve de referencia para calibrar presupuestos de memoria en entornos con contenedores y page cache compartida.
+- Investigacion sobre decodificacion especulativa en hardware compacto: el uso de DSpark k=5 adaptativo y su guarda de copia para el camino de un token permiten estudiar latencia y rendimiento en contextos de 1M.
 
 ## Benchmarks y rendimiento
 
-Los datos disponibles son mediciones de servicio de la receta, no benchmarks académicos (MMLU, HumanEval, GSM8K, etc.):
+Medidos sobre tres NVIDIA DGX Spark, con thinking desactivado, segun la informacion del repositorio:
 
-| Metrica | Valor |
+| Metrica | Resultado |
 |---|---|
-| Throughput single-stream (clase counting) | ~105 tok/s |
-| Throughput single-stream (prosa) | ~35-44 tok/s |
-| Throughput a 8 streams | ~420 tok/s |
-| Throughput a 16 streams | ~470 tok/s |
-| Prefill frío de ~350K tokens | ~85 s |
-| Prefill de 400K tokens (stock chat) | 138,1 s |
-| Prefill de 400K tokens (bridge v1.20.0, revertido) | 514,9 s (3,7x más lento) |
-| Carga de pesos en arranque frío | ~32 s |
-| Primer token para chat junto a prefill frío | unos pocos segundos |
-| Memoria KV a 1M contexto | ~4,8 GiB (pool ~5,1M tokens) |
+| Throughput c1 (1 secuencia) | ~65 tok/s (mediana) |
+| Throughput c4 | ~225 tok/s |
+| Throughput c8 | ~406 tok/s |
+| Throughput c16 | ~627 tok/s |
+| Throughput c32 | ~718 tok/s |
+| Throughput c64 | ~935 tok/s |
+| Prefill frio 940K | ~7.935 tok/s |
+| Prefill tibio 420K | ~8.318 tok/s |
+| Prefill 64K | ~8.436 tok/s |
+| Decode a 1M de contexto | ~70 tok/s; primer token ~158 s; tiempo total ~165 s (frente a ~272 s en la version anterior) |
 
-No se han publicado resultados de benchmarks de calidad (MMLU, HumanEval, GSM8K, etc.) en la información disponible.
+No se han publicado resultados de benchmarks de calidad (MMLU, HumanEval, GSM8K u otros) en la informacion disponible.
 
 ## Requisitos de hardware
 
-- **Hardware objetivo**: tres nodos NVIDIA DGX Spark con tensor parallelism 3, conectados por un triángulo RoCE de 200 Gb/s.
-- **VRAM**: no se especifica la VRAM total por nodo en la información proporcionada; el modelo base tiene 552B parámetros en FP4+FP8, lo que implica cientos de GB distribuidos entre los tres nodos.
-- **GPU recomendadas**: DGX Spark (la receta es específica para esta plataforma). No se documentan alternativas como A100, H100 o RTX 4090.
-- **Consumer GPU**: no disponible; el despliegue documentado requiere tres DGX Spark.
-- **Opciones de despliegue**: vLLM (librería declarada), con imagen Docker con digest fijado, transporte NCCL por defecto y transporte "one-shot" opcional; servidor de render y bridge OpenAI en el experimento v1.20.0.
-- **Latencia y throughput**: ver tabla de benchmarks (~105 tok/s single-stream, ~420-470 tok/s a 8-16 streams, ~85 s de prefill frío de ~350K tokens, ~32 s de carga de pesos).
+| Elemento | Detalle |
+|---|---|
+| Hardware probado | 3 x NVIDIA DGX Spark en TP=3 |
+| VRAM por nodo | no disponible; el despliegue usa 5,27 GB de pool de KV para 64 secuencias y 1M de contexto |
+| Memoria de host | memguard por nodo: 2 GiB en arranque, 1 GiB en regimen estable, aviso a 2 GiB; valvula de page cache con suelo de 1400 MiB |
+| GPU consumer | no disponible; el caso documentado es DGX Spark |
+| Frameworks de despliegue | vLLM 0.35 (imagen spark-ds41f:1221), contenedores Docker; llama.cpp, Ollama y TGI no estan documentados en la receta |
+| Configuracion clave | `--max-num-seqs 64`, batch 4096, techo de CUDA graph 64 filas, `--long-prefill-token-threshold 3072`, admision 2500 MiB |
+| Latencia y throughput | ver tabla de benchmarks: ~65 tok/s en un flujo y ~935 tok/s en 64 secuencias |
 
 ## Comparativa con modelos similares
+No se han documentado modelos comparables en la informacion disponible. La propia receta se compara con sus versiones anteriores:
 
-No disponible. La información proporcionada no incluye datos de modelos comparables de la misma categoría (MoE de ~500B parámetros con despliegue en edge). Como referencia interna, la propia receta compara dos posturas de servicio del mismo modelo (v1.19.0 stock chat frente al bridge v1.20.0 revertido: 138,1 s frente a 514,9 s en prefill de 400K tokens, y ~2,8 GiB de margen de memoria ganado en el head a costa de esa regresión).
+| Version | Configuracion destacada | Rendimiento descrito |
+|---|---|---|
+| 1.x | fork b12x, 1M de contexto | linea base; c1/c4/c8 ~1,4x / 2,2x / 3,5x inferiores a 2.3.0 |
+| 2.2.0 | concurrency 16 -> 64, grafo 384 filas | c16 ~595, c32 ~800, c64 ~1050 tok/s |
+| 2.2.1 | guarda de copia-draft, cadencia de guarda 30 s | c1/c4/c8 ~70/~226/~398; 1M ~73 tok/s |
+| 2.3.0 | referencia 1221, umbral prefill largo 3072 | c1/c4/c8/c16/c32/c64 ~65/225/406/627/718/935 tok/s |
 
 ## Limitaciones y advertencias
-
-- **No es un modelo entrenado**: el repositorio es una receta de servicio; el modelo base es `deepseek-ai/DeepSeek-V4.1-Flash-1017` y su comportamiento depende de este.
-- **Hardware muy específico**: la receta está diseñada para exactamente tres DGX Spark con RoCE de 200 Gb/s; no es portable a otras topologías sin trabajo adicional.
-- **Perfil de servicio conservador**: el perfil está tuneado para mantenerse operativo e interactivo bajo carga, no para maximizar el rendimiento del pool; el throughput puede ser inferior al máximo teórico del hardware.
-- **Experimento v1.20.0 revertido**: mover el front-end de chat a un worker provocó una regresión de 3,7x en prefill de prompts largos y pérdida de streaming a nivel de token; no debe adoptarse para cargas con prompts largos.
-- **Riesgo de alucinación**: no se documenta en la información disponible; aplican las limitaciones generales de los modelos de lenguaje.
-- **Sesgos conocidos**: no disponibles.
-- **Idiomas**: no se especifican los idiomas soportados.
-- **Licencia**: MIT para la receta; la licencia del modelo base no se detalla en la información proporcionada, por lo que conviene verificar la del repositorio `deepseek-ai/DeepSeek-V4.1-Flash-1017` antes de uso comercial.
-- **Parsers obligatorios**: sin `--enable-auto-tool-choice`, `--tool-call-parser deepseek_v41` y `--reasoning-parser deepseek_v41`, el texto de razonamiento queda en `content`; el derender en streaming del render server no está implementado con parser (HTTP 501).
-- **Crecimiento de memoria del front-end**: el API-server de chat del head crece durante sesiones de agente largas (~1,5 a 3,5 GB), lo que reduce el margen de memoria.
-- **Versión documentada**: el README describe v1.19.0; las versiones v1.21.0, v1.22.0 y v1.23.0 añaden cambios (idle trim, dos slots de prefill, large-prefill boost) documentados en el changelog.
+- El repositorio no contiene pesos (tamano 0,0 GB): es una capa de configuracion y requiere descargar el checkpoint base MoonMath-ai/DeepSeek-V4.1-Flash-1214-uncensored por separado.
+- El checkpoint es una variante "uncensored": conviene evaluar alineacion, seguridad y sesgos antes de usarlo en produccion.
+- El margen de memoria es estrecho: en la ejecucion con 64 secuencias se registraron seis avisos de 2 GiB y cuatro caidas de la valvula, con headroom real minimo de unos 660 MiB. Las celdas de decode a 1M y de alta concurrencia varian entre ejecuciones y los margenes son descriptivos, no umbrales rigidos.
+- La configuracion usa `--max-num-seqs 64` como techo arrancable; superarlo no esta validado.
+- El rendimiento comunicado corresponde a thinking desactivado; no se reporta el impacto de activar modo de razonamiento.
+- No se documentan idiomas soportados ni calidad de generacion; el checkpoint no ha sido evaluado con benchmarks de calidad en esta informacion.
+- Los resultados dependen de mantener el kernel de 4 KiB y el driver de stock; el archivo del proyecto de referencia con kernel de 64 KiB y ahorro de memoria no se utiliza y requeriria cambios en el anfitrion.
+- Se exige el uso de un drafter (DSpark) con k adaptativo; la guarda instalada en 2.2.1 corrige un fallo latente en c64 que podria aparecer en versiones sin dicho parche.
+- Licencia MIT aplicable al repositorio de receta; la licencia del checkpoint base no se detalla en esta informacion.
 
 ## Enlaces
-
-- Repositorio de la receta: https://huggingface.co/trinadin/DeepSeek-V4.1-Flash-TP3-3x-DGX-Spark
-- Modelo base: https://huggingface.co/deepseek-ai/DeepSeek-V4.1-Flash-1017
-- Documentación interna citada en la model card: `docs/BENCHMARKS.md#the-v1220-posture-and-what-it-moves` y `docs/ARCHITECTURE.md#transport-nccl-today-one-shot-optional` (rutas relativas al repositorio; no se proporcionan URL absolutas)
-- Parches citados: `patches/ds41trim/` (ruta relativa al repositorio)
+- Repositorio en Hugging Face: https://huggingface.co/trinadin/DeepSeek-V4.1-Flash-TP3-3x-DGX-Spark
+- Modelo base: https://huggingface.co/MoonMath-ai/DeepSeek-V4.1-Flash-1214-uncensored
+- Proyecto de referencia spark-ds41f: https://github.com/christopherowen/spark-ds41f
+- Commit fijado de la referencia: https://github.com/christopherowen/spark-ds41f/commit/4167330a5ed427130c5c40873842bafc83b9b189
+- vLLM (proyecto upstream, mencionado en la model card como base): https://github.com/vllm-project/vllm

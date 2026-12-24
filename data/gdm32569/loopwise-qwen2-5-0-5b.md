@@ -2,95 +2,102 @@
 
 ## Resumen
 
-loopwise-qwen2.5-0.5b es un adaptador de investigacion publicado por el usuario gdm32569 que convierte el modelo Qwen/Qwen2.5-0.5B en un transformer con bucles (looped transformer) mediante profundidad recurrente y comparticion de pesos. La transformacion conserva las 8 primeras capas y las 10 ultimas del modelo original, y sustituye las 6 capas intermedias por un nucleo compartido de 2 capas que se ejecuta 3 veces. El resultado es un modelo de 444,8M de parametros frente a los 494,0M del original (un 10% menos), con una perplejidad un 4% superior en WikiText-2.
+loopwise-qwen2.5-0.5b es un adaptador de investigación publicado por el usuario gdm32569 que convierte el modelo base Qwen/Qwen2.5-0.5B en un transformer con bucles (looped transformer) mediante profundidad recurrente y compartición de pesos. Concretamente, conserva las 8 primeras capas y las 10 últimas del modelo original y sustituye las 6 capas intermedias por un núcleo compartido de 2 capas que se ejecuta 3 veces en inferencia. El resultado es un modelo de 444,8 millones de parámetros, un 10 % menos que los 494,0 millones del original.
 
-El adaptador se entrena por destilacion del Qwen2.5-0.5B original e incorpora parametros de bucle entrenables (LoRA de rango 64 por iteracion e inyeccion de entrada con compuerta). Su relevancia es fundamentalmente metodologica: demuestra que se puede reducir el numero de parametros de un modelo pequeno a costa de una penalizacion moderada de calidad, manteniendo el mismo pico de memoria GPU. No es un modelo de produccion: es un artefacto de investigacion con una unica ejecucion de entrenamiento y evaluacion limitada a texto de Wikipedia en ingles.
+El adaptador se entrenó por destilación del Qwen2.5-0.5B original sobre WikiText-103 en inglés y solo publica los parámetros del bucle (42 MB), que requieren la librería `loopwise` para cargarse; no funciona con `peft` ni con `transformers` por separado. Su relevancia es experimental: demuestra que se puede reducir el número de parámetros y la memoria pico (de 0,94 GB a 0,85 GB en fp16) a costa de un 4 % más de perplejidad en WikiText-2 y de una mayor latencia por token (43,7 ms frente a 36,6 ms con 3 iteraciones).
 
-## Especificaciones tecnicas
+No es un modelo listo para producción: es un artefacto de investigación sin evaluación en benchmarks downstream, entrenado y medido únicamente en texto de Wikipedia en inglés y sin relación con el equipo de Qwen ni con Alibaba Cloud.
 
-| Parametro | Valor |
+## Especificaciones técnicas
+
+| Parámetro | Valor |
 |---|---|
-| Arquitectura | Transformer con bucles (looped transformer), profundidad recurrente y comparticion de pesos; 8 capas iniciales + nucleo compartido de 2 capas ejecutado 3 veces + 10 capas finales |
-| Parametros totales | 444,8M (frente a 494,0M del Qwen2.5-0.5B original) |
-| Parametros activos | No aplica (no es MoE) |
-| Longitud de contexto | No disponible en la informacion proporcionada (heredada de Qwen2.5-0.5B) |
-| Tipos de cuantizacion | No disponible; el autor reporta mediciones en fp16 |
-| Idiomas soportados | Ingles (segun la model card) |
+| Arquitectura | Transformer con bucles (looped transformer) y profundidad recurrente: 8 capas iniciales + núcleo compartido de 2 capas ejecutado 3 veces + 10 capas finales |
+| Parámetros totales | 444,8 M (frente a 494,0 M del Qwen2.5-0.5B original) |
+| Parámetros activos | No aplica (no es MoE) |
+| Longitud de contexto | No disponible en la información proporcionada (las evaluaciones usan secuencias de 512 tokens) |
+| Tipos de cuantización | No disponible; las mediciones se hicieron en fp16 |
+| Idiomas soportados | Inglés (`en`) |
 | Licencia | Apache 2.0 |
-| Formato de pesos | Parametros de bucle en el repositorio (42 MB); los pesos base se descargan de Qwen/Qwen2.5-0.5B. Libreria propia `loopwise` (no carga con `peft` ni con `transformers` por separado) |
+| Formato de pesos | Parámetros del bucle en el repositorio de Hugging Face (42 MB); requiere `loopwise` para cargar y descarga los pesos base de Qwen/Qwen2.5-0.5B |
 
 ## Arquitectura y entrenamiento
 
-El adaptador reemplaza las 6 capas intermedias del Qwen2.5-0.5B por un nucleo compartido de 2 capas que se ejecuta de forma recurrente 3 veces, manteniendo intactas las 8 primeras y las 10 ultimas capas. El nucleo compartido se inicializa como la media de las capas que sustituye y permanece congelado durante el entrenamiento. Los unicos parametros entrenados son los del bucle: un LoRA de rango 64 por cada iteracion y una inyeccion de entrada con compuerta. El numero de iteraciones (`num_iters`) es configurable en inferencia.
+El adaptador transforma el Qwen2.5-0.5B en un modelo recurrente en profundidad: las 8 primeras capas y las 10 últimas se mantienen intactas, mientras que las 6 capas centrales se reemplazan por un núcleo compartido de 2 capas que se aplica 3 veces. El número de iteraciones (`num_iters`) es configurable en inferencia. Solo se entrenan los parámetros del bucle: una LoRA de rango 64 por iteración y una inyección de entrada con compuerta. El núcleo compartido se inicializa como la media de las capas que sustituye y permanece congelado durante el entrenamiento.
 
-El entrenamiento se realiza por destilacion del Qwen2.5-0.5B original combinando tres perdidas: destilacion de logits, destilacion de trayectoria de estados ocultos y una perdida de modelado de lenguaje con peso 0,1. Los datos son el split de entrenamiento de `wikitext-103-raw-v1` (Salesforce/wikitext). Se ejecutaron 1000 pasos y despues 4000 pasos adicionales desde ese checkpoint, con lotes de 32 secuencias de 512 tokens, en una unica NVIDIA RTX 2070 SUPER en fp16. El metodo sigue el trabajo previo de Relaxed Recursive Transformers (arXiv:2410.20672).
+El entrenamiento combina destilación de logits, destilación de trayectorias de estados ocultos y una pérdida de modelado de lenguaje con peso 0,1, todo sobre el split de entrenamiento de `wikitext-103-raw-v1` (Salesforce/wikitext). Se realizaron 1000 pasos y después 4000 pasos adicionales desde ese checkpoint, con lotes de 32 secuencias de 512 tokens, en fp16 y una única NVIDIA RTX 2070 SUPER de 8 GB. El método se inspira en Relaxed Recursive Transformers (arXiv:2410.20672). No se menciona uso de RLHF ni DPO.
 
 ## Capacidades
 
-- Generacion de texto autoregresiva en ingles, con calidad medida unicamente por perplejidad en WikiText-2.
-- Razonamiento y codigo: no evaluados; el modelo hereda las capacidades del Qwen2.5-0.5B base pero no se han medido.
-- Soporte de tool calling / function calling: no disponible (es un modelo base, no un modelo de chat).
-- Soporte de agentes y razonamiento multi-paso: no disponible.
-- Capacidades multilingues: no; la model card declara solo ingles y no se han medido otros idiomas.
-- Capacidad especial: numero de iteraciones del bucle configurable en inferencia (`num_iters`), lo que permite intercambiar calidad por velocidad.
+- Generación de texto autoregresiva en inglés, heredada del modelo base Qwen2.5-0.5B.
+- Modelado de lenguaje y estimación de perplejidad sobre texto tipo Wikipedia.
+- Profundidad recurrente ajustable en inferencia mediante `num_iters` (1 a 4 iteraciones medidas).
+- No es un modelo de chat: no hay ajuste conversacional ni formato de instrucciones documentado.
+- Soporte de tool calling, function calling y agentes: no disponible en la información proporcionada.
+- Capacidades multilingües: no disponibles; solo se declara inglés.
+- Capacidades de visión, audio o modo de razonamiento explícito: no disponibles.
 
 ## Casos de uso
 
-- Investigacion sobre comparticion de pesos y profundidad recurrente: el adaptador sirve como banco de pruebas reproducible para estudiar el compromiso entre parametros, perplejidad y latencia en transformers con bucles.
-- Experimentos de destilacion de modelos pequenos: permite comparar estrategias de destilacion (logits, trayectoria de estados ocultos) sobre un modelo base de 0,5B con recursos de una sola GPU consumer.
-- Estudio de eficiencia de memoria en inferencia: con 0,85 GB de pico de memoria GPU frente a 0,94 GB del original, es util para analizar reduccion de huella de parametros en entornos con VRAM limitada.
-- Evaluacion de iteraciones variables en tiempo de inferencia: el parametro `num_iters` permite trazar curvas de calidad frente a coste computacional (de 32,1 ms/token con 1 iteracion a 49,1 ms/token con 4) sin reentrenar.
-- Docencia y formacion en arquitecturas recurrentes: el codigo de ejemplo de la model card (carga con `LoopedModel.from_pretrained` y generacion con `num_iters=3`) sirve para ilustrar el funcionamiento de un transformer con bucles en un caso real.
-- Prototipado de generacion de texto en ingles sobre CPU o GPU de gama baja: al necesitar solo 0,85 GB de memoria en fp16, puede ejecutarse en equipos muy modestos para tareas de generacion exploratoria, aunque sin garantias de calidad fuera del dominio de Wikipedia.
+- Investigación sobre compartición de pesos y profundidad recurrente: el modelo sirve para reproducir y extender experimentos de transformers con bucles, comparando `num_iters` 1, 2, 3 y 4 sobre la misma arquitectura y midiendo el compromiso entre perplejidad, memoria y latencia.
+- Evaluación de compresión de modelos: permite medir cuánto rendimiento se pierde al eliminar un 10 % de parámetros (444,8 M frente a 494,0 M) mediante una LoRA de rango 64 por iteración, con un protocolo de 100k tokens de WikiText-2 a longitud 512.
+- Experimentos en hardware con poca VRAM: con 0,85 GB de memoria pico en fp16 cabe en GPUs de gama media como la RTX 2070 SUPER (8 GB) y permite estudiar el intercambio memoria-tiempo sin necesidad de GPUs de datacenter.
+- Banco de pruebas para destilación de trayectorias: el método de destilación de logits y estados ocultos se puede reutilizar como referencia en estudios sobre entrenamiento de adaptadores pequeños sobre modelos base de 0,5 B.
+- Análisis de escalado de iteraciones en inferencia: sirve para estudiar por qué pasar de 3 iteraciones (perplejidad 17,61) a 4 (17,76) empeora el resultado, un fenómeno relevante para el diseño de arquitecturas recurrentes.
+- Docencia y prototipado de arquitecturas no estándar: el ejemplo de código con `LoopedModel.from_pretrained` y `num_iters` es un caso mínimo para introducir transformers con bucles en un curso o taller.
+- Generación de texto en inglés sobre dominios similares a Wikipedia: con una perplejidad de 17,61 en WikiText-2, puede usarse para completar texto enciclopédico en entornos de prueba, siempre que se acepte la degradación frente al modelo original (16,93).
 
 ## Benchmarks y rendimiento
 
-Resultados reportados por el autor en WikiText-2 test (100k tokens, longitud de secuencia 512, fp16, una NVIDIA RTX 2070 SUPER de 8 GB):
+Resultados publicados en la model card: perplejidad en el conjunto de test de WikiText-2 sobre 100k tokens, longitud de secuencia 512, fp16, medidos en una NVIDIA RTX 2070 SUPER de 8 GB.
 
-| Modelo | Parametros | Perplejidad | ms por token generado | Pico de memoria GPU |
+| Modelo | Parámetros | Perplejidad | ms por token generado | Memoria GPU pico |
 |---|---|---|---|---|
-| Qwen2.5-0.5B (original) | 494,0M | 16,93 | 36,6 | 0,94 GB |
-| Adaptador, 1 iteracion | 444,8M | 18,48 | 32,1 | 0,85 GB |
-| Adaptador, 2 iteraciones | 444,8M | 17,93 | 37,4 | 0,85 GB |
-| Adaptador, 3 iteraciones | 444,8M | 17,61 | 43,7 | 0,85 GB |
-| Adaptador, 4 iteraciones | 444,8M | 17,76 | 49,1 | 0,85 GB |
+| Qwen2.5-0.5B (original) | 494,0 M | 16,93 | 36,6 | 0,94 GB |
+| Este adaptador, 1 iteración | 444,8 M | 18,48 | 32,1 | 0,85 GB |
+| Este adaptador, 2 iteraciones | 444,8 M | 17,93 | 37,4 | 0,85 GB |
+| Este adaptador, 3 iteraciones | 444,8 M | 17,61 | 43,7 | 0,85 GB |
+| Este adaptador, 4 iteraciones | 444,8 M | 17,76 | 49,1 | 0,85 GB |
 
-No se han publicado resultados de benchmarks downstream (MMLU, HumanEval, GSM8K, etc.) en la informacion disponible.
+No se han publicado resultados de MMLU, HumanEval, GSM8K ni de ningún otro benchmark downstream en la información disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: 0,85 GB de pico de memoria GPU en fp16 segun las mediciones del autor (frente a 0,94 GB del original).
-- GPU recomendadas: cualquier GPU con al menos 1 GB de VRAM libre; el autor midio en una NVIDIA RTX 2070 SUPER (8 GB). No hay datos para A100, H100 ni otras GPU de datacenter.
-- Cabe en GPU consumer: si, en practicamente cualquier GPU consumer moderna, e incluso en equipos con poca VRAM.
-- Opciones de despliegue: la libreria `loopwise` (instalable con `pip install git+https://github.com/demartinogiuseppe/loopwise`) y `transformers` para el tokenizador y la carga de los pesos base. No se menciona soporte para vLLM, llama.cpp, Ollama ni TGI.
-- Latencia y throughput estimados: 32,1 ms/token con 1 iteracion, 37,4 ms/token con 2, 43,7 ms/token con 3 y 49,1 ms/token con 4, medidos en RTX 2070 SUPER. El autor indica que el adaptador ahorra memoria, no tiempo: con 3 iteraciones es mas lento por token que el original (43,7 frente a 36,6 ms/token).
+- VRAM estimada para inferencia: 0,85 GB de memoria GPU pico en fp16 con el adaptador, frente a 0,94 GB del Qwen2.5-0.5B original, medido en una RTX 2070 SUPER.
+- GPU recomendadas: cualquier GPU con al menos 8 GB de VRAM como la RTX 2070 SUPER usada en las mediciones; el modelo cabe holgadamente en GPUs de consumo.
+- Cabe en GPU de consumo: sí, con 0,85 GB de pico en fp16 cabe en cualquier GPU moderna de consumo e incluso en tarjetas de gama de entrada.
+- Opciones de despliegue: la model card solo documenta la librería `loopwise` (`pip install loopwise` y `LoopedModel.from_pretrained`); no se indica compatibilidad con vLLM, llama.cpp, Ollama ni TGI, y se advierte explícitamente que no carga con `peft` ni con `transformers` por separado.
+- Latencia y throughput: 32,1 ms por token con 1 iteración, 37,4 ms con 2, 43,7 ms con 3 y 49,1 ms con 4, medidos en una RTX 2070 SUPER en fp16. El modelo ahorra memoria, no tiempo: con 3 iteraciones es más lento que el original (36,6 ms por token).
+- Espacio en disco: el adaptador ocupa 42 MB; los pesos base deben descargarse aparte de Qwen/Qwen2.5-0.5B.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Perplejidad WikiText-2 | Licencia | Disponibilidad |
-|---|---|---|---|---|---|
-| Qwen2.5-0.5B (original) | 494,0M | No disponible en la informacion | 16,93 | Apache 2.0 | Hugging Face |
-| loopwise-qwen2.5-0.5b (3 iteraciones) | 444,8M | No disponible en la informacion | 17,61 | Apache 2.0 | Hugging Face (adaptador de 42 MB + pesos base) |
-| Otros modelos comparables | No disponible | No disponible | No disponible | No disponible | No disponible |
+| Modelo | Parámetros | Perplejidad WikiText-2 | ms/token | Memoria pico | Licencia | Disponibilidad |
+|---|---|---|---|---|---|---|
+| Qwen2.5-0.5B (base) | 494,0 M | 16,93 | 36,6 | 0,94 GB | Apache 2.0 | Hugging Face y `transformers` |
+| loopwise-qwen2.5-0.5b (3 iteraciones) | 444,8 M | 17,61 | 43,7 | 0,85 GB | Apache 2.0 | Requiere la librería `loopwise` |
+| loopwise-qwen2.5-0.5b (1 iteración) | 444,8 M | 18,48 | 32,1 | 0,85 GB | Apache 2.0 | Requiere la librería `loopwise` |
 
-La unica comparacion disponible en la informacion proporcionada es frente al propio modelo base Qwen2.5-0.5B. No se han facilitado datos de otros modelos de tamano similar.
+No hay datos de modelos comparables con la misma técnica de bucle (por ejemplo, variantes de Relaxed Recursive Transformers en la misma escala) en la información proporcionada.
 
 ## Limitaciones y advertencias
 
-- Una unica ejecucion de entrenamiento: no hay estimacion de la varianza que se obtendria al repetir el entrenamiento.
-- Evaluacion limitada al dominio: solo perplejidad en texto de Wikipedia en ingles; no se han ejecutado benchmarks downstream ni medido otros dominios, idiomas o codigo.
-- Mas de 3 iteraciones no mejora la perplejidad (con 4 iteraciones empeora a 17,76 frente a 17,61 con 3).
-- Es un modelo base, no un modelo de chat: hereda los sesgos y limitaciones de Qwen2.5-0.5B y no se ha realizado ninguna evaluacion de seguridad.
-- Restriccion de licencia: el adaptador es Apache 2.0 y el modelo base Qwen2.5-0.5B tambien es Apache 2.0 (Copyright 2024 Alibaba Cloud), por lo que el uso comercial esta permitido; los datos de entrenamiento (WikiText) se distribuyen bajo CC BY-SA y GFDL, pero no se redistribuyen en el repositorio.
-- Dependencia de una libreria propia: el adaptador no carga con `peft` ni con `transformers` por separado; requiere `loopwise` y descargar los pesos base de Qwen/Qwen2.5-0.5B.
-- Es un artefacto de investigacion no afiliado ni respaldado por el equipo de Qwen ni por Alibaba Cloud.
-- El autor advierte que el adaptador ahorra memoria pero no tiempo: con 3 iteraciones es mas lento por token que el modelo original.
+- Un único entrenamiento: los resultados provienen de una sola ejecución y no hay estimación de la varianza entre repeticiones.
+- Solo perplejidad en dominio: el adaptador se entrenó y evaluó sobre texto de Wikipedia en inglés; no se han ejecutado benchmarks downstream ni se han medido otros dominios, idiomas ni código.
+- Las iteraciones de más no ayudan: pasar de 3 iteraciones (el valor usado en entrenamiento) a 4 no mejora la perplejidad (17,76 frente a 17,61).
+- Es un modelo base, no de chat: hereda los sesgos y limitaciones de Qwen2.5-0.5B y no se ha realizado ninguna evaluación de seguridad.
+- Sin soporte estándar: no carga con `peft` ni con `transformers`; depende de la librería `loopwise` y de descargar los pesos base.
+- Licencia: el adaptador es Apache 2.0 y los pesos base Qwen2.5-0.5B son de Alibaba Cloud con la misma licencia, pero los pesos base no se redistribuyen en este repositorio; los datos de WikiText (CC BY-SA y GFDL) tampoco se redistribuyen.
+- Artefacto de investigación sin afiliación con el equipo de Qwen ni con Alibaba Cloud; no se recomienda su uso en producción sin evaluación adicional.
+- Riesgo de alucinación: el modelo base Qwen2.5-0.5B, de escala pequeña y sin ajuste conversacional, tiene una tendencia de alucinación propia de modelos pequeños; no hay mediciones específicas para este adaptador.
+- Restricciones de contexto o modelo de idioma: contextos superiores a 512 tokens no se han evaluado; solo se declara soporte de inglés.
 
 ## Enlaces
 
-- Repositorio en Hugging Face: https://huggingface.co/gdm32569/loopwise-qwen2.5-0.5b
-- Modelo base: https://huggingface.co/Qwen/Qwen2.5-0.5B
-- Libreria loopwise: https://github.com/demartinogiuseppe/loopwise
-- Trabajo previo (Relaxed Recursive Transformers): https://arxiv.org/abs/2410.20672
-- Paper de WikiText (Pointer Sentinel Mixture Models): https://arxiv.org/abs/1609.07843
-- Dataset WikiText: https://huggingface.co/datasets/Salesforce/wikitext
+- [Repositorio del modelo en Hugging Face](https://huggingface.co/gdm32569/loopwise-qwen2.5-0.5b)
+- [Modelo base Qwen/Qwen2.5-0.5B](https://huggingface.co/Qwen/Qwen2.5-0.5B)
+- [Dataset Salesforce/wikitext](https://huggingface.co/datasets/Salesforce/wikitext)
+- [Librería loopwise en GitHub](https://github.com/demartinogiuseppe/loopwise)
+- [Librería loopwise en PyPI](https://pypi.org/project/loopwise/)
+- [Artículo Relaxed Recursive Transformers (arXiv:2410.20672)](https://arxiv.org/abs/2410.20672)
+- [Artículo Pointer Sentinel Mixture Models (arXiv:1609.07843)](https://arxiv.org/abs/1609.07843)

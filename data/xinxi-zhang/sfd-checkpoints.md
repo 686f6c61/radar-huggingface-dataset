@@ -2,51 +2,48 @@
 
 ## Resumen
 
-sFD-checkpoints es un repositorio de la autora Xinxi-Zhang que agrupa checkpoints de estudiante destilados para generacion de imagenes texto-a-imagen (text-to-image), entrenados con una funcion de perdida denominada FD-Loss. No se trata de un modelo unico, sino de un conjunto de tres ficheros `.pth` que corresponden a checkpoints completos de entrenamiento (incluyen `model`, `model_ema`, `optimizer` y `fd_queue_states`), copiados sin modificar desde el trainer.
+sFD-checkpoints es un repositorio de puntos de control (checkpoints) de un modelo de generacion de imagenes a partir de texto, alojado en Hugging Face bajo la cuenta Xinxi-Zhang. Segun la model card, se trata de pesos ajustados mediante sFD («sFD-tuned checkpoints»), una tecnica de ajuste fino cuya descripcion completa no se incluye en la informacion disponible.
 
-Los checkpoints cubren tres backbones distintos: PRX 7B, FLUX.2-klein-base-9B y AsymFLUX.2-klein-9B. El objetivo de la destilacion es reducir el numero de pasos de muestreo a cuatro pasos con CFG 1 y resolucion 1024x1024, lo que resulta relevante para despliegues de generacion de imagenes con baja latencia.
+El repositorio ocupa 51,0 GB y declara la etiqueta de pipeline text-to-image, lo que indica que los pesos estan pensados para inferencia de difusion texto-a-imagen. Sin embargo, la ficha no aporta detalles sobre la arquitectura base, el numero de parametros, la longitud de contexto ni los idiomas soportados. La licencia aparece como «other», sin texto especifico en la informacion disponible.
 
-El repositorio ocupa 105,0 GB, no registra descargas ni likes en el momento de la consulta, y su licencia figura como "other" sin texto adicional disponible.
+Su relevancia actual es limitada por ahora: el repositorio se creo el 17 de diciembre de 2026, no registra descargas ni reacciones, y la model card apenas contiene una linea descriptiva. Para un desarrollador o investigador, la utilidad practica depende de inspeccionar los archivos del repo y la documentacion del metodo sFD, que no figuran en esta busqueda.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Modelos de difusion texto-a-imagen (backbones PRX 7B, FLUX.2-klein-base-9B y AsymFLUX.2-klein-9B); detalles internos no disponibles |
-| Parametros totales | 7B (PRX) y 9B (FLUX.2-klein-base y AsymFLUX.2-klein) segun backbone |
-| Parametros activos | No disponible |
-| Longitud de contexto | No disponible (modelo de generacion de imagen, no de texto) |
-| Tipos de cuantizacion | No disponible |
-| Idiomas soportados | No disponible |
-| Licencia | other (sin texto de licencia publicado en la model card) |
-| Formato de pesos | Checkpoints `.pth` de PyTorch (no safetensors ni GGUF) |
+| Arquitectura | no disponible |
+| Parametros totales | no disponible |
+| Parametros activos | no disponible |
+| Longitud de contexto | no disponible |
+| Tipos de cuantizacion | no disponible |
+| Idiomas soportados | no disponible |
+| Licencia | other (sin texto especifico disponible) |
+| Formato de pesos | no disponible (tamano del repo: 51,0 GB) |
 
 ## Arquitectura y entrenamiento
 
-Los tres checkpoints son estudiantes destilados de cuatro pasos entrenados con FD-Loss. Cada fichero incluye el estado completo del trainer: pesos del modelo, pesos EMA, estado del optimizador y colas de estados de FD (`fd_queue_states`). Las configuraciones de perdida varian por backbone:
+No se ha publicado informacion sobre la arquitectura del modelo en la informacion disponible. La etiqueta de pipeline text-to-image sugiere un modelo generativo de imagenes, pero no se especifica si se trata de un modelo de difusion (UNet o DiT), un transformer de flujo, un modelo hibrido ni su tamano en parametros.
 
-- PRX 7B: FD + LPIPS con peso 0,2 + SAM2 GAN con peso 0,01; 6000 pasos completados (run W&B `944b1ac4`, con parent `7ea4f4a4` en 5k).
-- FLUX.2-klein-base-9B: FD + LPIPS con peso 0,2; 5500 pasos (final), run W&B `7c3aa82e`.
-- AsymFLUX.2-klein-9B: FD + LPIPS con peso 0,02; 5000 pasos, run W&B `057eed58`.
-
-La evaluacion se realizo con 4 pasos de muestreo, CFG 1 y resolucion 1024x1024. No se detalla el numero de tokens de entrenamiento, la composicion del dataset ni si se emplearon tecnicas de RLHF o DPO.
+Tampoco hay datos sobre el proceso de entrenamiento: numero de tokens o imagenes, composicion del dataset, tecnicas de ajuste (el nombre «sFD-tuned» apunta a un ajuste fino especifico, pero no se describe el metodo), ni sobre si se emplearon tecnicas de alineacion como RLHF o DPO. No se documentan innovaciones tecnicas adicionales.
 
 ## Capacidades
 
-- Generacion de imagenes texto-a-imagen en 4 pasos de muestreo con CFG 1.
-- Destilacion de backbones de difusion de 7B y 9B parametros.
-- Resolucion de evaluacion de 1024x1024.
-- No se documentan capacidades de tool calling, agentes, razonamiento multi-paso, vision de entrada ni audio.
-- Capacidades multilingues: no disponibles.
+- Generacion de imagenes a partir de texto: es la unica capacidad implicita en la etiqueta de pipeline text-to-image.
+- No se documentan capacidades de generacion de texto, razonamiento, codigo o matematicas.
+- No se documenta soporte de tool calling ni function calling.
+- No se documenta soporte para agentes ni razonamiento multi-paso.
+- No se documenta capacidad multilingue.
+- No se documentan capacidades especiales como modo de pensamiento, vision de entrada ni audio.
 
 ## Casos de uso
 
-- Generacion rapida de imagenes en produccion: al requerir solo 4 pasos con CFG 1, el modelo reduce el coste computacional frente a un muestreo completo de difusion, lo que resulta adecuado para servicios con requisitos de baja latencia.
-- Prototipado de pipelines de destilacion: los checkpoints incluyen optimizador y estados EMA, por lo que sirven como punto de partida para reanudar o comparar entrenamientos con FD-Loss.
-- Investigacion en perdidas de destilacion: la combinacion FD + LPIPS y, en PRX, SAM2 GAN con peso 0,01 permite estudiar el efecto de cada termino de perdida en la calidad final.
-- Evaluacion comparativa de backbones: al disponer de checkpoints para PRX 7B, FLUX.2-klein-base-9B y AsymFLUX.2-klein-9B bajo la misma receta de evaluacion (4 pasos, CFG 1, 1024x1024), se pueden comparar directamente.
-- Integracion en herramientas de generacion de imagen bajo demanda: el formato `.pth` es cargable en frameworks de PyTorch, aunque requiere extraer los pesos del modelo del checkpoint completo.
-- Reproducibilidad de experimentos: los SHA-256 publicados por fichero permiten verificar la integridad de los checkpoints en entornos de investigacion.
+- Generacion de ilustraciones a partir de indicaciones de texto: el modelo podria emplearse para producir imagenes originales a partir de prompts descriptivos, siempre que los pesos se carguen en el pipeline correspondiente. Es el caso de uso natural de un checkpoint text-to-image.
+- Prototipado de conceptos visuales en diseno: permite iterar rapidamente sobre ideas de producto o escenas antes de pasar a produccion, siempre que el rendimiento se valide con pruebas propias.
+- Aumento de datos sinteticos para entrenamiento: se podrian generar imagenes etiquetadas a partir de prompts para ampliar datasets de vision por computador, verificando previamente la calidad y los sesgos del modelo.
+- Creacion de fondos y recursos graficos: util para generar texturas, fondos o elementos graficos en flujos de diseno automatizados, sujeto a las condiciones de la licencia «other».
+- Experimentacion academica con tecnicas de ajuste: dado su caracter de checkpoints ajustados, puede servir como material de comparacion en estudios sobre metodos de ajuste fino de modelos de difusion.
+- Integracion en demos interactivas: para aplicaciones de demostracion donde el usuario escribe un prompt y recibe una imagen, aunque sera necesario evaluar latencia y requisitos de GPU antes de desplegarlo.
 
 ## Benchmarks y rendimiento
 
@@ -54,31 +51,25 @@ No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible en la model card; por tamano de backbone (7B y 9B) se situaria en el rango de decenas de GB en precision completa, pero no hay cifras oficiales.
-- GPU recomendadas: no disponibles.
-- Compatibilidad con GPU de consumo: no disponible.
-- Opciones de despliegue: los checkpoints son `.pth` de PyTorch; no se documenta soporte para vLLM, llama.cpp, Ollama ni TGI (herramientas orientadas a LLM).
-- Latencia y throughput: no disponibles; la evaluacion emplea 4 pasos con CFG 1, lo que sugiere menor coste que un muestreo estandar, pero sin cifras publicadas.
-- Almacenamiento: el repositorio completo ocupa 105,0 GB.
+- VRAM estimada para inferencia: no disponible. El repo ocupa 51,0 GB, lo que sugiere pesos de gran tamano, pero sin conocer la arquitectura ni el formato no se puede estimar la VRAM necesaria.
+- GPU recomendadas: no disponible. Por el tamano del repositorio, es probable que requiera GPU con memoria amplia (clase A100 o H100), pero es una inferencia no confirmada por la documentacion.
+- Compatibilidad con GPU de consumo: no disponible; no se puede confirmar si cabe en tarjetas como la RTX 4090.
+- Opciones de despliegue: no disponibles. No se documenta compatibilidad con vLLM, llama.cpp, Ollama, TGI ni frameworks de difusion como diffusers.
+- Latencia y throughput estimados: no disponibles.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Pasos de muestreo | Contexto | Licencia | Disponibilidad |
-|---|---|---|---|---|---|
-| sFD-checkpoints (PRX 7B) | 7B | 4 (CFG 1) | No disponible | other | Hugging Face |
-| sFD-checkpoints (FLUX.2-klein-base-9B) | 9B | 4 (CFG 1) | No disponible | other | Hugging Face |
-| sFD-checkpoints (AsymFLUX.2-klein-9B) | 9B | 4 (CFG 1) | No disponible | other | Hugging Face |
-
-No se dispone de datos de rendimiento ni de otros modelos comparables en la informacion proporcionada.
+No disponible. La informacion no identifica el modelo base ni modelos comparables de la misma categoria con datos suficientes para una comparativa rigurosa.
 
 ## Limitaciones y advertencias
 
-- Licencia "other" sin texto publicado: no se aclaran las condiciones de uso comercial ni de redistribucion.
-- Los ficheros son checkpoints completos de entrenamiento (incluyen optimizador y estados EMA), no pesos de inferencia limpios; su uso en produccion exige extraer el estado del modelo.
-- No se documentan sesgos, tasas de alucinacion ni limitaciones de idioma.
-- No hay informacion sobre la composicion del dataset de entrenamiento ni sobre posibles restricciones derivadas de los backbones subyacentes (PRX, FLUX.2-klein, AsymFLUX.2-klein).
-- El repositorio no registra descargas ni likes, y no se ha publicado documentacion adicional sobre calidad o estabilidad de los checkpoints.
-- El formato `.pth` no es directamente compatible con herramientas de inferencia habituales para modelos de difusion sin conversion previa.
+- La model card solo contiene una linea descriptiva; no hay documentacion tecnica, guia de uso ni ejemplos.
+- El repositorio no registra descargas ni reacciones, por lo que no hay evidencia publica de validacion por la comunidad.
+- Licencia catalogada como «other» sin texto especifico disponible: no se puede confirmar si se permite uso comercial ni que condiciones exige. Es imprescindible revisar los archivos del repositorio o contactar con el autor antes de cualquier uso en produccion.
+- Al ser un modelo text-to-image, existe riesgo de sesgos en las imagenes generadas y de reproducir estereotipos presentes en los datos de entrenamiento; no se documenta ninguna mitigacion.
+- No se especifican idiomas de los prompts ni limitaciones de contexto; no hay datos sobre el maximo de tokens de la indicacion textual.
+- El formato de pesos no esta documentado, lo que dificulta planificar la integracion y el despliegue.
+- Al tratarse de checkpoints de un ajuste fino, el comportamiento puede diferir del modelo base; no se documentan los cambios realizados.
 
 ## Enlaces
 

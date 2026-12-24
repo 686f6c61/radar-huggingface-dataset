@@ -2,102 +2,98 @@
 
 ## Resumen
 
-SpillKV es un conjunto de adaptadores y routers de memoria de tipo plug-in que se aplican sobre modelos híbridos recurrentes-atencion ya preentrenados, en concreto Qwen3.5-9B y Qwen3.6-35B-A3B. Lo desarrolla un equipo de la Xi'an Jiaotong University y el Shanghai Innovation Institute (Yingming Mao y Siyuan Feng) y propone una arquitectura de memoria jerárquica de cuatro niveles (L0-L3) que permite contexto efectivo no acotado con memoria GPU O(1), manteniendo una cache KV acotada (por ejemplo, KV ≤ 768 o 2048 tokens).
+SpillKV es un conjunto de adaptadores ligeros y routers de memoria diseñados por Yingming Mao (Universidad Xi'an Jiaotong) y Siyuan Feng (Shanghai Innovation Institute) para extender el contexto efectivo de modelos híbridos recurrentes-atencion como Qwen3.5-9B y Qwen3.6-35B-A3B hasta millones de tokens manteniendo un uso de memoria GPU prácticamente constante (O(1) respecto a la longitud de la secuencia). En lugar de almacenar toda la caché KV, SpillKV organiza la memoria en cuatro niveles jerárquicos (L0 a L3) con caché KV acotada (≤ 768 tokens) y externaliza y recupera páginas de información cuando el modelo detecta que las necesita.
 
-La idea central es que "olvidar es asequible cuando la informacion es recuperable": el modelo descarta tokens antiguos de la cache KV pero conserva rutas de pagina (page routers) que permiten re-leer selectivamente la informacion relevante cuando hace falta. Los artefactos publicados son pesos compactos (adaptadores GDN, routers de 8 tokens y LoRA de politica con r=16) que se aplican sobre los pesos originales sin necesidad de preentrenamiento completo, con ratios de parametros que van del 0.002% al 0.32%.
-
-Es relevante ahora porque aborda el cuello de botella de memoria en contextos de millones de tokens: los autores reportan recall selectivo a 4M de tokens con una compresion GQA de 5.461x y un consumo de 17.08 GiB en el modelo de 9B, frente a enfoques como YaRN 16x que obtienen 0/3 en la misma prueba.
+El repositorio aloja pesos plug-in compactos: adaptadores de activación GDN para la capa L1, routers de página compartidos de 8 tokens para L2 y LoRAs de política entrenadas con RL sobre prefill congelado para L3. Ninguno requiere preentrenamiento completo y todos representan menos del 1 % de los parámetros del modelo base (el mayor es un LoRA r=16 de 58,3 MB sobre Qwen3.5-9B). Es relevante porque valida una aproximación práctica al contexto «ilimitado» en LLMs híbridos con compresión GQA de hasta 5.461×, con resultados medidos a 4M de tokens y un consumo de VRAM estable en torno a 17 GiB en 9B y 34 GiB en 35B-A3B.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Adaptadores sobre backbone hibrido recurrente-atencion (Gated DeltaNet + atencion); memoria jerarquica L0-L3 |
-| Parametros totales | No disponible (los adaptadores suman ~74.6 MB en Qwen3.5-9B y ~32.6 MB en Qwen3.6-35B-A3B; el backbone no se incluye en el repo) |
-| Parametros activos | No disponible (el backbone Qwen3.6-35B-A3B es MoE, pero el repo no detalla sus parametros activos) |
-| Longitud de contexto | Contexto efectivo no acotado segun los autores; evaluado hasta 4.194.304 tokens con KV ≤ 768 |
-| Tipos de cuantizacion | No disponible (artefactos en BF16) |
-| Idiomas soportados | Ingles (en) |
-| Licencia | Apache-2.0 (sujeta a las licencias de los modelos base Qwen3.5 / Qwen3.6) |
-| Formato de pesos | No disponible explicitamente; los artefactos son adaptadores/LoRA (tipicamente safetensors, no confirmado en la informacion) |
+| Arquitectura | Adaptadores de memoria sobre LLMs híbridos recurrentes-atencion (Gated DeltaNet + atencion con GQA); arquitectura de memoria jerárquica de cuatro niveles L0-L3 |
+| Parametros totales | Depende del modelo base: Qwen3.5-9B (9B) o Qwen3.6-35B-A3B (35B totales). Los artefactos SpillKV suman entre ~0,47 MB y ~58 MB según el adaptador |
+| Parametros activos | En Qwen3.6-35B-A3B el backbone es MoE con 3B activos; el número de parámetros activos de los adaptadores SpillKV no está distribuido |
+| Longitud de contexto | Hasta 4.194.304 tokens verificados en las pruebas descritas; caché KV activa acotada a ≤ 768 tokens (hasta ≤ 2048 en evaluaciones de capacidad general) |
+| Tipos de cuantizacion | No disponible (los artefactos se publican en BF16; no se indican cuantizaciones específicas del adaptador) |
+| Idiomas soportados | Inglés (en) |
+| Licencia | Apache-2.0 (sujeta a las licencias de Qwen3.5 / Qwen3.6) |
+| Formato de pesos | No disponible en la información proporcionada (no se especifica si safetensors u otro); el modelo base usa safetensors |
 
 ## Arquitectura y entrenamiento
 
-SpillKV no es un modelo completo sino un sistema de adaptadores sobre backbones hibridos recurrentes-atencion. La memoria se organiza en cuatro niveles: L0 corresponde a la cache KV acotada; L1 es un adaptador "GDN Awakening" de doble modo (~16 MB en 9B, ~15.8 MB en 35B-A3B); L2 es un router de paginas compartido de 8 tokens (731 KB en 9B, 469 KB en 35B-A3B) que guia la re-lectura de informacion descartada; y L3 es una LoRA de politica con rango 16 entrenada con RL sobre prefill congelado (58.3 MB en 9B, 16.8 MB en 35B-A3B). El sistema re-indexa tokens antes de RoPE para permitir recall selectivo sin expandir la cache.
+SpillKV se apoya en la arquitectura híbrida del modelo base (Gated DeltaNet combinado con atención con GQA) e introduce una jerarquía de memoria de cuatro niveles. Un adaptador «Dual-Mode L1 GDN Awakening Adapter» activa selectivamente el estado recurrente GDN en L1; un router de página compartido de 8 tokens (L2) decide qué páginas externas recuperar; y un LoRA de política (r=16) entrenado con RL (con prefill congelado) decide en L3 cuándo y dónde hacer llamadas de recuperación externa. Los adaptadores son pesos plug-in compactos sobre pesos preentrenados sin modificar globalmente.
 
-El entrenamiento combina adaptadores ligeros y una LoRA de politica optimizada mediante refuerzo (frozen-prefill RL) para decidir cuando y donde re-leer paginas descartadas. Los autores reportan que el sistema preserva capacidades generales: en Qwen3.5-9B el modo dual completo alcanza 84.38% frente a 82.50% del modelo original en 5 benchmarks (n=64 por tarea), y con KV acotada a 2048 obtiene 80.31%. En Qwen3.6-35B-A3B, el modo dual completo logra 83.13% frente a 80.94% del original, y con KV=2048 obtiene 80.63% (-0.31 puntos). No se detallan el numero de tokens de entrenamiento ni la composicion del dataset.
+Los datos de entrenamiento utilizados para los LoRAs de política no se detallan en la información disponible (no se especifica número de tokens, composición del dataset ni si se usó RLHF/DPO convencional). El entrenamiento declarado del módulo L3 es mediante RL sobre prefill congelado, lo que sugiere que el backbone se mantiene sin cambios y solo se entrena la política de decisión sobre la memoria. La innovación clave es el uso de los modos L0+L1+L2 con ruido bajo (K ≤ 10) sin lookups externos, y el cambio adaptativo de L3 con conciencia de telemetría que comienza a invocar recuperación externa a partir de K=10.
 
 ## Capacidades
 
-- Generacion de texto y razonamiento general en ingles, con conservacion de capacidades del backbone (los benchmarks generales no degradan e incluso mejoran ligeramente).
-- Recall selectivo en contextos muy largos: 3/3 en recall de subcadenas (2/3 en limites numericos) a 4.194.304 tokens en el modelo de 9B, y 3/3 entre 1M y 4M en el de 35B-A3B.
-- Memoria jerarquica con recuperacion externa: 100% en pruebas Hot, Cold y Overwrite a 1M de tokens con KV ≤ 768 en ambos backbones.
-- Razonamiento multi-paso con re-lectura guiada por politica RL: en el diagrama de fases a 1M de tokens, L1+L2 sostiene 100% hasta K=10 sin lookups (0.26-0.48 s), y L0-L3 completo con RL sostiene 100% hasta K=10.000 (auditoria token-aligned 16/16).
-- Capacidades de codigo y depuracion en contexto largo: 66.7% (2/3) en LongBench-v2 CodeRepo en 9B (frente a 0/3 del baseline), 37.5% (3/8) en InfinityBench Code.Debug (+12.5 puntos) y 16.7 en AA-LCR (+7.4 puntos).
-- Memoria conversacional de largo plazo: 45.0 en LongMemEval en 9B (+19.0 puntos frente a zero-shot 26.0) y 45.3 en 35B-A3B (+24.8 puntos frente a sliding-window congelado 20.5).
-- Soporte de tool calling / function calling: no disponible en la informacion proporcionada.
-- Capacidades de agentes: no documentadas explicitamente; la politica RL de re-lectura sugiere comportamiento multi-paso, pero no se detalla soporte de agentes.
-- Capacidades multilingues: limitadas al ingles segun la metadata.
-- Modo "thinking": no disponible.
-- Vision y audio: no disponible.
+- Generación de texto y razonamiento con contexto extendido (hasta 4M de tokens verificados).
+- Recuperación selectiva de información de contexto longue distancia con caché KV acotada (≤ 768 tokens).
+- Decisión adaptativa de cuándo consultar memoria externa: la política L3 escala las llamadas de herramientas en función de la densidad de la información (0 % a K=1, 70 % a K=10, 100 % a K ≥ 100).
+- Soporte de llamadas a herramientas/recuperación externa como mecanismo de memoria paginada.
+- Capacidad de «borrado inteligente»: olvidar lo que es recuperable está permitido sin degradar tareas que requieren razonamiento sobre información dispersa.
+- Multílingüe limitada al inglés (según la model card).
+- Evaluaciones con LongBench-v2, ∞Bench (Code.Debug), AA-LCR y LongMemEval (suites públicas).
 
 ## Casos de uso
 
-- Analisis de repositorios de codigo de gran extension: el modelo puede mantener contexto efectivo de millones de tokens con KV acotada, lo que permite cargar un repositorio completo y depurar errores; los resultados en LongBench-v2 CodeRepo (66.7% en 9B frente a 0/3 del baseline) respaldan este uso.
-- Asistentes de memoria conversacional a largo plazo: con 45.0 en LongMemEval en 9B y 45.3 en 35B-A3B, el sistema es adecuado para agentes que deben recordar interacciones pasadas sin almacenar toda la cache KV en GPU.
-- Procesamiento de documentos extensos y auditoria legal: la recuperacion selectiva a 4M de tokens permite localizar pasajes concretos en corpus muy largos con un consumo de memoria acotado (17.08 GiB en 9B, 34.17 GiB en 35B-A3B).
-- Servicios de inferencia con memoria GPU limitada: al mantener KV ≤ 768 o 2048, el sistema permite servir contextos largos en GPUs con menos VRAM que los enfoques basados en expansion de contexto por YaRN.
-- Investigacion en arquitecturas hibridas recurrentes-atencion: los adaptadores publicados (GDN awakening, routers, LoRA de politica) sirven como base para experimentar con jerarquias de memoria sobre backbones Qwen3.5/Qwen3.6.
-- Monitorizacion de flujos de datos o logs en tiempo real: la recuperacion externa al 100% en escenarios Hot/Cold/Overwrite sugiere utilidad en pipelines donde la informacion se sobrescribe o actualiza constantemente.
-- Evaluacion de agentes con razonamiento multi-paso: la politica RL de re-lectura hasta K=10.000 permite escenarios donde el agente debe decidir cuando volver a consultar informacion descartada.
+- Análisis forense o auditoría de logs largos: procesar flujos de eventos de millones de tokens manteniendo VRAM constante (17 GiB en 9B) y recuperando eventos concretos cuando el modelo lo solicita.
+- Revisión de códigos en repositorios extensos: el modelo puede operar sobre codebases que exceden la ventana clásica y consultar archivos específicos mediante el router L2 (LongBench-v2 CodeRepo 66,7 % en 9B frente a 0 % del modelo base sin adaptador).
+- Sistemas de asistencia con memoria de conversaciones extremadamente largas: usar la política L3 para llamar a una base vectorial o almacén externo cuando la información no está en la caché activa (LongMemEval 45,0 en 9B frente a 26,0 del modelo base).
+- Depuración de trazas de código y ejecución: ∞Bench Code.Debug con resultados superiores (37,5 % en 9B frente a 25 % referencia sin adaptador; +12,5 puntos).
+- Búsqueda documental de largo alcance: responder preguntas tipo «aguja en pajar» en corpus millones de tokens con recuperación selectiva (8/9 de recall a 4M de tokens en 9B).
+- Despliegue en entornos con VRAM restringida: mantener contexto efectivo de millones de tokens con GPUs de consumo (9B en 17,06 GiB en BF16) y sin reentrenar el backbone.
+- Evaluación de capacidades generales bajo memoria acotada: comparación de degradación entre contexto completo y caché KV=2048 (84,38 % frente a 80,31 % en 9B).
 
 ## Benchmarks y rendimiento
 
-| Benchmark | Qwen3.5-9B SpillKV | Qwen3.5-9B baseline | Qwen3.6-35B-A3B SpillKV | Qwen3.6-35B-A3B baseline |
+| Evaluación | Qwen3.5-9B (SpillKV Dual-Mode) | Base 9B | Qwen3.6-35B-A3B (SpillKV Dual-Mode) | Base 35B-A3B |
 |---|---|---|---|---|
-| Capacidades generales (5 benchmarks, n=64) | 84.38% (dual-mode full) / 80.31% (KV=2048) | 82.50% | 83.13% (dual-mode full) / 80.63% (KV=2048) | 80.94% |
-| LongBench-v2 CodeRepo | 66.7% (2/3) | 0/3 | 29.2% (All) / 33.3% (CodeRepo) | No disponible |
-| InfinityBench Code.Debug | 37.5% (3/8) | +12.5 puntos menos | 12.5 | No disponible |
-| AA-LCR | 16.7 | +7.4 puntos menos | 13.4 | +2.9 puntos frente a sliding-window |
-| LongMemEval | 45.0 | 26.0 (zero-shot) / 46.1 (sliding-window congelado) | 45.3 | 38.3 (zero-shot) / 20.5 (sliding-window congelado) |
-| Recall selectivo a 4M tokens | 3/3 subcadena, 2/3 limite numerico | 0/3 (YaRN 16x) | 3/3 (100%) entre 1M y 4M | No disponible |
-| Recuperacion externa Hot/Cold/Overwrite (KV≤768) | 100% / 100% / 100% | No disponible | 100% / 100% / 100% | No disponible |
+| Capacidad general (5 benchmarks, n=64) | 84,38 % | 82,50 % | 83,13 % | 80,94 % |
+| Capacidad general con KV=2048 | 80,31 % | — | 80,63 % | — |
+| Recall selectivo a 4M tokens (9B) | 8/9 (88,9 %) | 1/9 (11,1 %, con YaRN 16×) | 3/3 (100 %) en 1M-4M | — |
+| LongBench-v2 CodeRepo | 66,7 % (2/3) | 0/3 | 33,3 % | — |
+| ∞Bench Code.Debug | 37,5 % (3/8) | 25,0 % | 12,5 % | — |
+| AA-LCR | 16,7 | 9,3 (+7,4 pts) | 13,4 | 10,5 (+2,9 pts vs ventana deslizante) |
+| LongMemEval | 45,0 | 26,0 (+19,0 pts) | 45,3 | 20,5 (ventana deslizante) / 38,3 zero-shot |
+| Hot/Cold/Overwrite 1M | 100 % / 100 % / 100 % | — | 100 % / 100 % / 100 % | — |
 
-Rendimiento del sistema: 19.2K tok/s en 9B con 17.08 GiB, y 10.1K tok/s en 35B-A3B con 34.17 GiB por dispositivo, en el escenario de recall a 4M de tokens.
+Nota: en densidad 1M con K hasta 10^4, SpillKV L0-L3 adaptativo mantiene 100 % con llamadas a herramientas crecientes (0 % en K=1, 70 % en K=10, 100 % en K ≥ 100) y llega a 100/100/100 % en los 100 casos Hot/Cold/Overwrite.
 
 ## Requisitos de hardware
 
-- VRAM estimada: los adaptadores suman ~74.6 MB en Qwen3.5-9B y ~32.6 MB en Qwen3.6-35B-A3B en BF16, pero el backbone completo requiere memoria adicional. En el escenario de 4M de tokens con KV ≤ 768, los autores reportan 17.08 GiB en 9B y 34.17 GiB por dispositivo en 35B-A3B.
-- GPU recomendadas: no se especifican modelos concretos en la informacion. Por los consumos reportados, 9B encaja en GPUs de 24 GB (RTX 4090, A10) y 35B-A3B requiere GPUs de 40-80 GB (A100 40GB/80GB, H100) o multi-GPU.
-- Cabe en consumer GPU: el modelo de 9B con KV acotada es viable en RTX 4090 (24 GB) segun el consumo de 17.08 GiB reportado; el de 35B-A3B no cabe en una consumer GPU de 24 GB.
-- Opciones de despliegue: no se detallan en la informacion (no se mencionan vLLM, llama.cpp, Ollama ni TGI).
-- Latencia y throughput: 19.2K tok/s en 9B y 10.1K tok/s en 35B-A3B en el escenario de recall a 4M de tokens; en la jerarquia L1+L2 a 1M de tokens, 0.26-0.48 s sin lookups.
+- VRAM estimada para inferencia con adaptadores SpillKV (BF16): ~17,06 GiB en el qwen3.5-9B con caché KV ≤ 768; ~34,17 GiB/dev en el Qwen3.6-35B-A3B.
+- GPU recomendadas: A100 40/80GB, H100 para 35B; RTX 4090 (24 GiB) apta para el 9B con los adaptadores en BF16 según los datos informados (17 GiB).
+- Capacidad en GPU de consumo: sí en el 9B (RTX 4090 24 GiB), aunque los requisitos exactos con otras cuantizaciones no se detallan.
+- Despliegue: se ha validado con modelos stock Qwen3.5 de 9B y Qwen3.6 de 35B-A3B; el paper no detalla framework concreto (vLLM, llama.cpp, Ollama, TGI) en la información disponible.
+- Rendimiento medido: 17,9K tokens/segundo en 9B y 10,1K tokens/segundo en 35B-A3B durante los experimentos de recall a 4M.
+- Escalabilidad: la caché KV activa se mantiene constante (≤ 768 tokens) mientras que el almacenamiento paginado se externaliza; el pico de memoria GPU permanece plano independientemente de la longitud total.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Rendimiento clave | Licencia | Disponibilidad |
+| Modelo / adaptador | Base | Contexto | Parámetros / tamaño | Rendimiento corto | Licencia |
 |---|---|---|---|---|---|
-| SpillKV sobre Qwen3.5-9B | Adaptadores ~74.6 MB + backbone 9B | Efectivo no acotado (evaluado a 4M) | 84.38% general; 66.7% LongBench-v2 CodeRepo; 45.0 LongMemEval | Apache-2.0 (sujeta a Qwen) | En Hugging Face (artefactos en subida) |
-| SpillKV sobre Qwen3.6-35B-A3B | Adaptadores ~32.6 MB + backbone MoE 35B | Efectivo no acotado (evaluado a 4M) | 83.13% general; 45.3 LongMemEval; 13.4 AA-LCR | Apache-2.0 (sujeta a Qwen) | En Hugging Face (artefactos en subida) |
-| Qwen3.5-9B (stock) | 9B | No disponible | 82.50% general; 0/3 LongBench-v2 CodeRepo; 26.0 LongMemEval zero-shot | Apache-2.0 | Disponible en Hugging Face |
-| Qwen3.6-35B-A3B (stock) | 35B MoE | No disponible | 80.94% general; 38.3 LongMemEval zero-shot | Apache-2.0 | Disponible en Hugging Face |
+| SpillKV (9B) | Qwen/Qwen3.5-9B | Hasta 4M verificados | ~9B + adaptadores (~75 MB) | 84,38 % general; 88,9 % recall 4M | Apache-2.0 (sujeta a base) |
+| SpillKV (35B-A3B) | Qwen/Qwen3.6-35B-A3B | Hasta 4M verificados | ~35B (3B activos) + adaptadores (~33 MB) | 83,13 % general; 100 % recall 4M | Apache-2.0 (sujeta a base) |
+| YaRN 16× (en 9B) | Qwen3.5-9B | Extensión de contexto | Sin adaptadores extra | 1/9 (11,1 %) a 4M | — |
+| Frozen SlidingWin + L3 | Qwen3.5-9B | Ventana deslizante | Adaptadores SpillKV L3 | 46,1 LongMemEval, 1,12×-2,19× llamadas | Apache-2.0 |
+| Full GQA sin herramientas (n=36/24) | Qwen3.5-9B / Qwen3.6-35B-A3B | Base | — | 42,5 / 56,7 LongMemEval | Apache-2.0 |
 
 ## Limitaciones y advertencias
 
-- El repositorio tiene 0 descargas y 0 likes y un tamano de 0.0 GB; la model card indica que los artefactos estan "uploading soon" (subida en 48 h), por lo que los pesos pueden no estar disponibles todavia.
-- Los artefactos son adaptadores y LoRA, no un modelo autocontenido: requieren descargar y aplicar los pesos base Qwen3.5-9B o Qwen3.6-35B-A3B, con sus propios requisitos de licencia.
-- El modelo solo declara soporte de ingles; no hay evidencia de rendimiento multilingue.
-- El paper esta anunciado como preprint de arXiv pero el enlace no estaba disponible en la informacion proporcionada, lo que limita la verificacion independiente de los resultados.
-- Los benchmarks generales se reportan con n=64 por tarea, una muestra pequena que puede tener alta varianza.
-- El rendimiento en tareas de codigo (LongBench-v2 CodeRepo 66.7% y 33.3% en 35B-A3B) y en AA-LCR (16.7 y 13.4) es bajo en terminos absolutos, aunque mejore sobre los baselines.
-- El sistema depende de una politica RL de re-lectura; no se detallan riesgos de comportamiento erratico en dominios fuera de distribucion.
-- No hay informacion sobre sesgos, tasas de alucinacion ni restricciones adicionales de uso comercial mas alla de la licencia Apache-2.0 y las licencias de los modelos base.
-- La fecha de creacion (2026-12-15) y el numero de descargas (0) indican que es un lanzamiento muy reciente sin validacion de la comunidad.
+- El repositorio figura vacío (tamaño 0,0 GB) en el momento de la ficha; los autores indican que los artefactos se subirán en las siguientes 48 horas, por lo que no hay pesos descargables todavía.
+- Idoneidad multilingüe limitada: la model card solo declara «en» (inglés).
+- Los adaptadores son específicos del backbone (Qwen3.5-9B o Qwen3.6-35B-A3B); no son transferibles a otras arquitecturas sin reentrenamiento.
+- Licencia Apache-2.0 sujeta a las condiciones de las licencias de los modelos base Qwen, lo que implica restricciones adicionales en producción.
+- Riesgo de alucinación: el mecanismo depende de que la política L3 decida cuándo recuperar; un umbral mal calibrado puede provocar llamadas innecesarias o fallos de recuperación. El comportamiento fuera de las pruebas descritas no está validado.
+- El límite duro de caché KV activo (≤ 768/2048) implica pérdida información en tareas de memorización exacta si la política de recuperación no se activa correctamente. En densidad K ≤ 10 el modelo no invoca herramientas (100 % de respuestas correctas sin lookups), pero a partir de K=10 la dependencia de herramientas crece y puede incrementar latencia.
+- No se dispone de información sobre cuantización de los adaptadores ni de soporte en runtime específico; la integración en pipelines productivos requiere validación propia.
+- Los benchmarks proporcionados provienen de los autores y con tamaños muestrales reducidos (n=3, n=8, n=36, n=64), por lo que la significación estadística es limitada.
 
 ## Enlaces
 
-- Hugging Face: https://huggingface.co/SII-YmMao/SpillKV
-- Codigo y documentacion: https://github.com/Yingming-Mao/SpillKV
-- Paper: arXiv preprint (enlace no disponible en la informacion proporcionada)
-- Modelo base Qwen3.5-9B: https://huggingface.co/Qwen/Qwen3.5-9B
-- Modelo base Qwen3.6-35B-A3B: no disponible (referenciado en la metadata como Qwen/Qwen3.6-35B-A3B)
+- Modelo en Hugging Face: https://huggingface.co/SII-YmMao/SpillKV
+- Código y documentación: https://github.com/Yingming-Mao/SpillKV
+- Paper (preprint, enlace pendiente de publicación): arXiv preprint, pendiente de publicación según model card
+- Modelo base: https://huggingface.co/Qwen/Qwen3.5-9B
+- Modelo base: https://huggingface.co/Qwen/Qwen3.6-35B-A3B

@@ -2,80 +2,79 @@
 
 ## Resumen
 
-Kokoro-82M-nbx es una adaptación del modelo de síntesis de voz (text-to-speech) Kokoro-82M de hexgrad, redistribuida por Neurobrix dentro de su ecosistema de inferencia local basado en kernels Triton. Se trata de un modelo TTS de 82 millones de parámetros, un tamaño muy reducido para la calidad que ofrece, pensado para ejecutarse en hardware modesto sin depender de servicios en la nube.
+Kokoro-82M-nbx es una adaptacion de Neurobrix del modelo de sintesis de voz (text-to-speech) Kokoro-82M, originalmente desarrollado por hexgrad. Se trata de un modelo de 82 millones de parametros disenado para generar audio hablado a partir de texto y, segun las etiquetas del repositorio, portado para ejecutarse localmente sobre kernels Triton bajo la libreria propietaria `neurobrix`. El problema que resuelve es el de la sintesis de voz de baja huella de memoria, ejecutable en hardware modesto sin depender de servicios en la nube.
 
-La relevancia de esta variante radica en su empaquetado: Neurobrix lo publica bajo su propia librería (`neurobrix`), con etiquetas que apuntan a inferencia local acelerada con Triton. El modelo base Kokoro-82M es conocido en la comunidad open source por ofrecer síntesis de voz natural con un coste computacional mínimo, lo que lo convierte en candidato habitual para aplicaciones en tiempo real y despliegues en el borde.
+El modelo es relevante ahora porque encaja en la tendencia de TTS compacto y ejecutable en local: 82M de parametros permiten inferencia en GPU de consumo e incluso en CPU con cuantizacion, lo que lo hace atractivo para asistentes de voz integrados, accesibilidad y prototipado rapido. Es un finetune o reformateo del checkpoint de hexgrad, no un entrenamiento desde cero, y la ficha de Hugging Face no documenta el proceso de adaptacion ni las metricas de calidad.
 
-El acceso al repositorio está restringido (gated): es necesario aceptar las condiciones en Hugging Face antes de descargar los pesos. La licencia declarada es Apache 2.0, heredada del modelo base.
+La informacion publicada es escasa: el repositorio indica la licencia Apache 2.0, la tarea `text-to-speech`, un tamano de 1.9 GB, y un acceso restringido (gated) que exige aceptar condiciones en Hugging Face. No se especifican arquitectura interna, contexto, idiomas ni benchmarks en los datos disponibles.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | no disponible (modelo TTS derivado de Kokoro-82M) |
-| Parametros totales | 82M (según el nombre del modelo y el modelo base) |
-| Parametros activos | no aplica (no es MoE) |
+| Arquitectura | no disponible (modelo base Kokoro-82M; ficha sin detalle arquitectonico) |
+| Parametros totales | 82M (segun el nombre del checkpoint) |
+| Parametros activos | no disponible (no es MoE segun la informacion disponible) |
 | Longitud de contexto | no disponible |
 | Tipos de cuantizacion | no disponible |
 | Idiomas soportados | no disponible |
 | Licencia | Apache 2.0 |
-| Formato de pesos | no disponible (tamaño del repo: 1.5 GB) |
+| Formato de pesos | no disponible (repositorio de 1.9 GB; libreria `neurobrix`) |
 
 ## Arquitectura y entrenamiento
 
-No se ha publicado información detallada sobre la arquitectura interna ni el proceso de entrenamiento en la información disponible. El modelo es un fine-tune del base `hexgrad/Kokoro-82M`, según las etiquetas del repositorio (`base_model:hexgrad/Kokoro-82M`, `base_model:finetune:hexgrad/Kokoro-82M`).
+La informacion disponible no detalla la arquitectura del checkpoint `Neurobrix/Kokoro-82M-nbx`. El campo `base_model` apunta a `hexgrad/Kokoro-82M`, lo que indica que se trata de una adaptacion o reformateo del modelo original de hexgrad, orientado a inferencia local con Triton, segun las etiquetas `triton`, `local-inference` y la libreria `neurobrix`. No se publican datos sobre datos de entrenamiento, numero de tokens, composicion del dataset ni si hubo ajuste con RLHF o DPO.
 
-La etiqueta `triton` y la librería `neurobrix` sugieren que la adaptación se centra en la ejecución optimizada mediante kernels Triton para inferencia local, más que en cambios en la arquitectura del modelo. No hay datos disponibles sobre número de tokens de entrenamiento, composición del dataset ni técnicas de alineación (RLHF, DPO u otras).
+Tampoco se documenta si el proceso de adaptacion implico un finetune real (el tag `base_model:finetune:hexgrad/Kokoro-82M` sugiere alguna forma de ajuste o derivacion) o solo conversion de formato/kernels. La unica cifra concreta es el tamano del repositorio: 1.9 GB.
 
 ## Capacidades
 
-- Síntesis de voz (text-to-speech) a partir de texto de entrada, según el pipeline declarado (`text-to-speech`).
-- Inferencia local optimizada mediante Triton, orientada a despliegue sin dependencia de API externas.
-- Tamaño reducido (82M parámetros) que permite ejecución en hardware de consumo.
-- Soporte de tool calling / function calling: no disponible.
-- Soporte de agentes y razonamiento multi-paso: no aplica (modelo TTS).
-- Capacidades multilingües: no disponible (idiomas no declarados en el repositorio).
-- Capacidades de visión o audio de entrada: no disponible.
+- Sintesis de voz (text-to-speech) a partir de texto, conforme a la etiqueta de pipeline `text-to-speech`.
+- Ejecucion local con kernels Triton, segun las etiquetas del repositorio.
+- Compatibilidad declarada como derivacion de Kokoro-82M (modelo base de hexgrad).
+- No se documentan en la informacion disponible capacidades de tool calling, agentes, razonamiento multi-paso, vision, audio de entrada ni modo thinking.
+- No se documentan capacidades multilingues en la ficha (el campo de idiomas figura como no disponible).
 
 ## Casos de uso
 
-- **Lectura de artículos y documentos en local**: el modelo puede convertir texto a voz íntegramente en la máquina del usuario gracias a sus 82M de parámetros y a la integración con kernels Triton, sin enviar contenido a servicios externos.
-- **Asistentes de voz para aplicaciones de escritorio**: al ser un modelo pequeño, puede integrarse en aplicaciones nativas para generar respuestas habladas con baja latencia en equipos sin GPU dedicada de gama alta.
-- **Generación de audiolibros y pódcasts automatizados**: permite procesar lotes de texto de forma económica, ya que el coste por inferencia es muy bajo comparado con modelos TTS de mayor tamaño.
-- **Accesibilidad web**: integración en navegadores o extensiones para leer contenido en voz alta a usuarios con discapacidad visual, ejecutando la síntesis en el propio dispositivo.
-- **Sistemas de megafonía y avisos automatizados**: generación de mensajes hablados dinámicos en entornos industriales o de transporte donde no hay conexión a internet fiable.
-- **Prototipado de interfaces conversacionales**: los desarrolladores pueden validar flujos de voz en fases tempranas sin incurrir en costes de API de terceros, aprovechando la licencia Apache 2.0 para uso comercial.
+- Lectura automatica de contenidos: convertir articulos, noticias o documentacion en audio usando el modelo en local, con 82M de parametros para reducir costes frente a APIs de TTS.
+- Asistentes de voz integrados en escritorio: generar respuestas habladas en aplicaciones locales que requieren baja latencia y ejecucion sin conexion, aprovechando el soporte de Triton para acelerar en GPU.
+- Accesibilidad: convertir texto de interfaces o documentos a voz para usuarios con discapacidad visual, en despliegues donde no se quiere enviar contenido a servidores externos.
+- Prototipado de productos de audio: generar avisos o locuciones para demos y pruebas de UX sin contratar un servicio de TTS de pago.
+- Pipelines de generacion de audio por lotes: sintetizar grandes volumenes de texto (por ejemplo, narraciones de e-learning) en un nodo con GPU de consumo, gracias al reducido tamano del modelo.
+- Integracion en agentes conversacionales locales: servir como capa de salida de voz de un asistente basado en texto, combinando un LLM ligero con este TTS en el mismo entorno de inferencia.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la información disponible.
+No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible en la información proporcionada; con 82M de parámetros, el modelo es susceptible de ejecutarse en CPU y en GPU de gama baja, pero no se especifican cifras concretas.
-- GPU recomendadas: no disponible.
-- Compatibilidad con GPU de consumo: previsiblemente sí, dado el tamaño del modelo (82M parámetros) y la orientación a inferencia local, aunque no se detallan modelos concretos.
-- Opciones de despliegue: la librería declarada es `neurobrix`, con soporte de Triton; no se mencionan vLLM, llama.cpp, Ollama ni TGI.
-- Latencia y throughput estimados: no disponible.
+- VRAM estimada: no disponible de forma oficial; con 82M de parametros el modelo es muy pequeno, pero no se especifica el rango de memoria que consume la implementacion `neurobrix` ni los posibles buffers intermedios de audio.
+- GPU recomendadas: no disponible; el uso de kernels Triton sugiere compatibilidad con GPU NVIDIA, pero no se enumeran modelos concretos (A100, H100, RTX 4090, etc.).
+- GPU de consumo: no confirmado; por el tamano del modelo (82M) es plausible que quepa en tarjetas de consumo, aunque no hay datos verificados en la ficha.
+- Opciones de despliegue: la libreria indicada es `neurobrix` con backend Triton; no se documenta soporte para vLLM, llama.cpp, Ollama ni TGI.
+- Latencia y throughput: no disponibles.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Licencia | Disponibilidad |
-|---|---|---|---|---|
-| Kokoro-82M-nbx | 82M | no disponible | Apache 2.0 | Gated en Hugging Face |
-| hexgrad/Kokoro-82M (base) | 82M | no disponible | Apache 2.0 | Público en Hugging Face |
-| Otros TTS open source de tamano similar | no disponible | no disponible | no disponible | no disponible |
+| Modelo | Parametros | Contexto | Rendimiento | Licencia | Disponibilidad |
+|---|---|---|---|---|---|
+| Kokoro-82M-nbx (Neurobrix) | 82M | no disponible | no disponible | Apache 2.0 | Gated en Hugging Face |
+| Kokoro-82M (hexgrad, modelo base) | 82M | no disponible | no disponible en la informacion aportada | no disponible en la informacion aportada | Referenciado como base_model |
+| Otros modelos TTS de ~100M | no disponible | no disponible | no disponible | no disponible | no disponible |
 
-La comparativa más directa es con el modelo base `hexgrad/Kokoro-82M`, del que esta variante es un fine-tune. La diferencia principal observada es el empaquetado para la librería `neurobrix` con kernels Triton y el acceso restringido del repositorio. No se dispone de datos de rendimiento comparado.
+No se dispone de datos suficientes para una comparativa cuantitativa; la informacion proporcionada solo permite identificar Kokoro-82M de hexgrad como modelo base y referencia directa.
 
 ## Limitaciones y advertencias
 
-- El acceso al repositorio está restringido (gated): es obligatorio aceptar las condiciones en Hugging Face antes de la descarga, lo que puede complicar la automatización de pipelines.
-- No se especifican los idiomas soportados, por lo que no se puede garantizar la calidad en castellano sin validación previa.
-- No hay información sobre sesgos, riesgo de alucinación (en TTS, artefactos o pronunciaciones erróneas) ni limitaciones de contexto.
-- La licencia Apache 2.0 permite uso comercial, pero conviene verificar las condiciones adicionales del acceso gated y las del modelo base.
-- Al ser un fine-tune de un modelo de terceros, la calidad final puede diferir de la del Kokoro-82M original; no se han publicado métricas que lo confirmen.
-- El tamaño del repositorio (1.5 GB) es notablemente superior al esperado para 82M de parámetros en precisión estándar, lo que sugiere pesos adicionales o múltiples formatos; no se detalla su contenido.
+- Acceso restringido (gated): requiere aceptar condiciones en Hugging Face antes de descargar los pesos.
+- Documentacion insuficiente: faltan idiomas soportados, formato de pesos, cuantizaciones compatibles y detalles de arquitectura, lo que dificulta su evaluacion en produccion.
+- Calidad y fidelidad de sintesis no verificables: no hay benchmarks ni muestras documentadas en la informacion disponible.
+- Riesgo de audios sinteticos: como todo TTS, puede generar voces falsas; no se documenta ninguna medida de mitigacion ni marca de agua.
+- Dependencia de la libreria `neurobrix`, no estandar: puede limitar la portabilidad frente a ecosistemas consolidados (ONNX, PyTorch estándar, llama.cpp).
+- Licencia Apache 2.0 permite uso comercial, pero al ser una derivacion conviene revisar tambien las condiciones del modelo base `hexgrad/Kokoro-82M`.
+- No se conocen sesgos especificos ni limitaciones de contexto/idioma por ausencia de datos.
 
 ## Enlaces
 

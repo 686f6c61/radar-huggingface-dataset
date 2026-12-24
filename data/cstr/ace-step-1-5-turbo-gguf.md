@@ -2,81 +2,91 @@
 
 ## Resumen
 
-ACE-Step 1.5 Turbo en formato GGUF es una conversión del modelo de generación musical ACE-Step 1.5, desarrollado por ACE Studio y StepFun, realizada por el usuario cstr para el runtime CrispASR. El repositorio empaqueta en GGUF dos componentes separados: un autoencoder VAE estéreo de 168,7 millones de parámetros y un DiT (Diffusion Transformer) turbo de 24 capas y 2,39 mil millones de parámetros que opera con flow-matching en 8 pasos. Los pesos completos del DiT suman 2.393.872.518 parámetros, y el repositorio ocupa 5,1 GB.
+ACE-Step 1.5 Turbo es un modelo de generacion de musica y audio desarrollado por el proyecto ACE-Step y empaquetado en formato GGUF por el usuario `cstr` para su uso con el runtime CrispASR. El paquete convierte la revision fijada `19671f406d603126926c1b7e2adc169acbcade22` del modelo original `ACE-Step/Ace-Step1.5` en tres ficheros GGUF separados: un VAE 1D estereo, un DiT de 24 capas con su codificador de condiciones y un codificador de texto Qwen3-Embedding-0.6B.
 
-El modelo base está publicado bajo licencia MIT, lo que permite uso comercial sin restricciones significativas. La conversión emplea precisión F16 con normas 1D, sesgos y tablas AdaLN en F32, y se verificó numéricamente frente a la referencia en PyTorch FP32 con similitudes coseno superiores a 0,99999. Es relevante para desarrolladores que necesitan ejecutar generación musical local en hardware modesto (CPU o Apple Silicon) sin depender de PyTorch.
+Con 2.393.872.518 parametros totales y un repositorio de 6,3 GB, el modelo esta pensado para sintetizar audio a 48 kHz (factor 1920x) a partir de condiciones de texto. Su relevancia actual reside en que permite ejecutar el pipeline completo de generacion musical en CPU y Metal mediante GGUF, sin depender de PyTorch, manteniendo una paridad numerica casi exacta frente a los pesos FP32 originales (coseno de similitud >= 0,99999 en todos los componentes). La licencia MIT de los pesos VAE y DiT facilita su integracion en productos comerciales.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | DiT (Diffusion Transformer) de 24 capas con flow-matching de 8 pasos + VAE estéreo 1D AutoencoderOobleck |
-| Parametros totales | 2.393.872.518 (DiT); VAE adicional de 168,7 M |
-| Parametros activos | no disponible (no es MoE) |
-| Longitud de contexto | no disponible |
-| Tipos de cuantizacion | F16 (normas 1D, sesgos y Snake en F32; weight-norm plegada) |
-| Idiomas soportados | no disponible |
-| Licencia | MIT |
-| Formato de pesos | GGUF v3 |
+| Arquitectura | VAE 1D estereo (AutoencoderOobleck) + DiT de 24 capas con codificador de condiciones + codificador de texto Qwen3-Embedding-0.6B de 28 capas |
+| Parametros totales | 2.393.872.518 |
+| Parametros activos | No es MoE; no aplica |
+| Longitud de contexto | No disponible |
+| Tipos de cuantizacion | F16 (unico formato publicado en el repo) |
+| Idiomas soportados | No disponibles (el condicionamiento con texto depende del codificador Qwen3-Embedding-0.6B) |
+| Licencia | MIT (VAE y DiT); Apache-2.0 (codificador de texto Qwen3-Embedding-0.6B) |
+| Formato de pesos | GGUF |
+| Frecuencia de muestreo de salida | 48 kHz, factor de compresion 1920x |
+| Runtime objetivo | CrispASR |
+| Tamano del repositorio | 6,3 GB |
 
 ## Arquitectura y entrenamiento
 
-La parte generativa es un Diffusion Transformer (DiT) de 24 capas y 2,39 mil millones de parámetros que funciona como modelo turbo de flow-matching con solo 8 pasos de muestreo. El decodificador de audio es un AutoencoderOobleck VAE estéreo 1D de 168,7 millones de parámetros que opera a 48 kHz. La conversión a GGUF se realizó a partir de safetensors BF16 sin PyTorch, mediante el script `models/convert-acestep-to-gguf.py`, y las capas 1D (normas, sesgos, tablas AdaLN y activaciones Snake) se mantienen en F32 para preservar la paridad numérica.
+El paquete descompone el modelo en tres componentes independientes. El VAE (`acestep-v15-vae-f16.gguf`, 338 MB) es un AutoencoderOobleck 1D estereo que opera a 48 kHz con un factor de 1920x, encargado de convertir la representacion latente en forma de onda. El bloque principal (`acestep-v15-dit-f16.gguf`, 4,79 GB) es un Diffusion Transformer de 24 capas en variante Turbo que incluye el codificador de condiciones (`encoder.*`). El codificador de texto (`acestep-v15-text-f16.gguf`, 1,20 GB) es un Qwen3-Embedding-0.6B de 28 capas, con 310 tensores en pesos F16 y normalizaciones en F32.
 
-No se dispone de información detallada sobre el dataset de entrenamiento, el número de tokens o si se aplicaron técnicas de RLHF o DPO en la información proporcionada.
+La precision numerica de la conversion se documenta frente a PyTorch FP32: coseno de similitud de 0,99999956 en CPU y 0,99999935 en Metal para el VAE, y 0,99999139 en Metal para el DiT. No se dispone de informacion sobre el numero de tokens de entrenamiento, la composicion del dataset ni si se aplicaron tecnicas de RLHF o DPO en el modelo original.
 
 ## Capacidades
 
-- Generación de música y audio estéreo a 48 kHz a partir de prompts.
-- Muestreo rápido mediante flow-matching turbo en 8 pasos.
-- Ejecución local en CPU (multihilo) y Apple Silicon con backend Metal.
-- Integración con el runtime CrispASR.
-- No se dispone de información sobre tool calling, agentes, capacidades multilingües ni modos de razonamiento.
+- Generacion de musica y audio estereo a 48 kHz condicionada por texto.
+- Codificacion de instrucciones en lenguaje natural mediante Qwen3-Embedding-0.6B.
+- Generacion de audio latente con un Diffusion Transformer en variante Turbo (muestreo reducido).
+- Ejecucion en CPU y Metal a traves de GGUF, con paridad numerica casi exacta frente a los pesos FP32.
+- Modo `encoder.*` integrado dentro del fichero del DiT para el condicionamiento.
+- No se documentan capacidades de tool calling, agentes, vision ni audio de entrada.
 
 ## Casos de uso
 
-- Generación de bandas sonoras para vídeo y juegos: el DiT turbo de 8 pasos permite producir clips musicales en segundos en Apple M1 Metal (1,197 s por paso), adecuado para prototipado y pipelines de contenido.
-- Creación musical asistida en local: el VAE F16 a 48 kHz estéreo decodifica audio de calidad sin depender de servicios en la nube, útil para artistas que necesitan privacidad sobre sus prompts.
-- Investigación en modelos de difusión de audio: la paridad numérica verificada (similitud coseno ≥ 0,99999 frente a PyTorch FP32) permite usar la conversión como referencia reproducible en experimentos.
-- Despliegue en estaciones de trabajo sin GPU dedicada: la ejecución en CPU con 4 hilos (10,49 s por segundo de audio estéreo) hace viable la generación offline en entornos con recursos limitados.
-- Aplicaciones educativas y demos interactivas: el tamaño de 5,1 GB del repositorio y el formato GGUF simplifican la distribución y la integración en herramientas de escritorio.
-- Evaluación de conversiones GGUF: las métricas de paridad publicadas (MAE, máxima diferencia absoluta) sirven como plantilla para validar otras conversiones de modelos de audio.
+- **Generacion musical local en escritorio**: el modelo puede ejecutarse en CPU o Metal para producir pistas estereo a 48 kHz sin GPU dedicada, integrable en aplicaciones de creacion musical de escritorio.
+- **Prototipado rapido de bandas sonoras**: con 2,39 mil millones de parametros y un DiT Turbo de 24 capas, permite iterar condiciones de texto y obtener audio en segundos para validar ideas antes de pasar a un generador de mayor calidad.
+- **Produccion musical asistida en aplicaciones offline**: el paquete GGUF se distribuye en un repositorio de 6,3 GB, adecuado para empaquetarlo en herramientas de escritorio o plugins locales sin acceso a la nube.
+- **Investigacion en modelos de difusion de audio**: los tres ficheros GGUF separados (VAE, DiT con codificador, codificador de texto) permiten sustituir o analizar cada componente por separado en experimentos academicos.
+- **Pipelines de generacion por lotes**: la ejecucion sin PyTorch mediante CrispASR reduce la sobrecarga de dependencias y habilita servidores de sintesis de audio en entornos con recursos limitados.
+- **Generacion de audio para videojuegos**: la salida estereo a 48 kHz con factor de 1920x encaja en motores de juego que necesitan clips generativos en tiempo de carga.
+- **Evaluacion de cuantizacion**: el repositorio publica unicamente F16, por lo que sirve como punto de partida para medir degradacion al cuantizar a 8 o 4 bits con herramientas GGUF.
 
 ## Benchmarks y rendimiento
 
-| Componente | Backend | Similitud coseno | Max Abs Diff | MAE | Latencia |
-|---|---|---:|---:|---:|---:|
-| AutoencoderOobleck VAE (F16) | CPU (4 hilos) | 0,99999956 | 0,001598 | 0,000104 | 10,49 s / 1 s estéreo 48 kHz |
-| AutoencoderOobleck VAE (F16) | Apple M1 Metal | 0,99999935 | 0,001707 | 0,000130 | 5,72 s (en frío) |
-| Turbo 24L DiT (F16) | Apple M1 Metal | 0,99999139 | 0,009391 | 0,002127 | 1,197 s / paso |
+No se han publicado resultados de benchmarks en la informacion disponible. El autor solo documenta paridad numerica frente a los pesos PyTorch FP32:
 
-No se han publicado resultados de benchmarks de calidad musical (FAD, CLAP, MOS) en la información disponible.
+| Componente | Precision | Coseno vs FP32 | Hardware |
+|---|---|---|---|
+| VAE `acestep-v15-vae-f16.gguf` | F16 | 0,99999956 | CPU |
+| VAE `acestep-v15-vae-f16.gguf` | F16 | 0,99999935 | Metal |
+| DiT `acestep-v15-dit-f16.gguf` | F16 | 0,99999139 | Metal |
+| Text encoder `acestep-v15-text-f16.gguf` | F16 | 310 tensores, no reportado | No disponible |
 
 ## Requisitos de hardware
 
-- VRAM estimada: el DiT F16 ocupa ~4,5 GiB; el VAE F16 ~322 MB. En total, unos 5 GB de memoria para cargar ambos componentes.
-- GPU recomendadas: no se especifican; la validación se realizó en Apple M1 Metal y CPU.
-- Cabe en GPU de consumo con al menos 6-8 GB de VRAM (por ejemplo, RTX 3060 o superiores), aunque no se ha verificado en la información disponible.
-- Opciones de despliegue: CrispASR (runtime objetivo); no se menciona compatibilidad con vLLM, llama.cpp, Ollama ni TGI.
-- Latencia: 1,197 s por paso del DiT en M1 Metal (8 pasos ≈ 9,6 s de cómputo del DiT); VAE a 10,49 s por segundo de audio en CPU de 4 hilos y 5,72 s en M1 Metal en frío.
+- VRAM estimada en F16: en torno a 6,3 GB para cargar los tres componentes completos; en torno a 4,8 GB para el DiT y su codificador, 1,2 GB para el codificador de texto y 0,34 GB para el VAE.
+- GPU recomendadas: cualquier GPU con al menos 8 GB de VRAM, como RTX 3060 Ti, RTX 3070, RTX 4060 Ti o superiores; en el caso de ejecutar en Metal, los Apple Silicon con al menos 8 GB de memoria unificada.
+- Cabe en GPU de consumo: si, en cualquier grafica con 8 GB o mas de VRAM en F16; no se han publicado cuantizaciones a 8 o 4 bits que reduzcan aun mas el requisito.
+- Opciones de despliegue: CrispASR (runtime principal para el que se ha creado la conversion); se desconoce el soporte en llama.cpp, Ollama, vLLM o TGI.
+- Latencia y throughput: no disponibles en la informacion proporcionada.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Licencia | Formato | Disponibilidad |
+No se han proporcionado datos de rendimiento que permitan una comparativa cuantitativa con otros modelos de generacion de musica. Se compara unicamente en aspectos estructurales y de disponibilidad con el modelo base del que deriva:
+
+| Modelo | Parametros totales | Contexto | Formato | Licencia | Runtime |
 |---|---|---|---|---|---|
-| ACE-Step 1.5 Turbo GGUF (este) | 2,39 B (DiT) + 168,7 M (VAE) | no disponible | MIT | GGUF | Hugging Face |
-| ACE-Step/Ace-Step1.5 (original) | 2,39 B (DiT) + 168,7 M (VAE) | no disponible | MIT | safetensors BF16 | Hugging Face |
-| Otras alternativas de generación musical local | no disponible | no disponible | no disponible | no disponible | no disponible |
+| cstr/ace-step-1.5-turbo-GGUF | 2.393.872.518 | No disponible | GGUF (F16) | MIT (VAE y DiT), Apache-2.0 (text encoder) | CrispASR |
+| ACE-Step/Ace-Step1.5 (base original) | No disponible | No disponible | Pesos originales PyTorch | No disponible | PyTorch |
+
+No se dispone de informacion sobre alternativas comparables (otros modelos de generacion musical con pesos GGUF) en la busqueda proporcionada.
 
 ## Limitaciones y advertencias
 
-- El repositorio tiene 0 descargas y 0 likes, y fue creado en diciembre de 2026: es una conversión reciente sin validación comunitaria.
-- Solo se publican pesos en F16; no hay cuantizaciones de menor precisión (Q8, Q4) que reduzcan el requisito de memoria.
-- La salida es audio generado por un modelo de difusión: puede contener artefactos, repeticiones o incoherencias musicales.
-- No se dispone de información sobre sesgos, idiomas ni contenido del dataset de entrenamiento.
-- La licencia MIT permite uso comercial, pero conviene verificar los términos del modelo base ACE-Step/Ace-Step1.5.
-- La compatibilidad se limita a CrispASR según la model card; no se garantiza funcionamiento en otros runtimes GGUF.
-- El pipeline de Hugging Face no está disponible, lo que dificulta la integración automática con herramientas estándar.
+- No se documenta la longitud de contexto ni el idioma del condicionamiento de texto; la entrada se procesa mediante Qwen3-Embedding-0.6B pero no se especifican idiomas soportados.
+- El repositorio solo publica F16: no hay cuantizaciones 8-bit, 4-bit ni Q4_K_M, por lo que un despliegue en GPU de menos de 8 GB de VRAM no esta soportado de forma oficial.
+- Solo se asegura compatibilidad de ejecucion con CrispASR; el autor no menciona soporte para llama.cpp, Ollama ni vLLM.
+- Riesgo de produccion de audio con artefactos o alucinaciones sonoras similares al modelo base, dado que no se han publicado evaluaciones subjetivas ni benchmark perceptual.
+- La licencia MIT cubre los pesos VAE y DiT, pero el codificador de texto Qwen3-Embedding-0.6B se distribuye bajo Apache-2.0; cualquier uso comercial debe cumplir ambas licencias.
+- La conversion fija la revision `19671f406d603126926c1b7e2adc169acbcade22` del modelo original; futuras actualizaciones de la base no se reflejaran automaticamente.
+- El tamano de la salida estereo a 48 kHz con factor 1920x implica alto consumo de memoria y disco por pista generada.
+- No se han publicado datos de latencia, throughput ni rendimiento comparado en GPU, lo que dificulta dimensionar un despliegue en produccion.
 
 ## Enlaces
 

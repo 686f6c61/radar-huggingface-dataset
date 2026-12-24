@@ -1,88 +1,91 @@
 # mikasa0231/Irodori-TTS-v4.1-Small-MF-ONNX
 
 ## Resumen
+Irodori-TTS-v4.1-Small-MF-ONNX es la exportación a formato ONNX del modelo de síntesis de voz Irodori-TTS-v4.1-Small-MF, desarrollado originalmente por Aratako y convertido por el usuario mikasa0231. Se trata de un sistema text-to-speech para japonés que combina un codificador de texto basado en ModernBERT, un modelo de difusión DiT con MeanFlow y un códec neuronal de audio (DACVAE) que trabaja a 48 kHz.
 
-Irodori-TTS-v4.1-Small-MF-ONNX es la conversion a formato ONNX del modelo de sintesis de voz Irodori-TTS v4.1 Small MF, desarrollado originalmente por Aratako y convertido por el usuario mikasa0231. Se trata de un sistema text-to-speech en japones que combina un modelo de difusion basado en Diffusion Transformer (DiT) con un codec de audio neural (DACVAE) y un encoder de texto derivado de modernbert-ja-310m. El modelo esta pensado para ejecutarse mediante ONNX Runtime tanto en CPU como en WebGPU, lo que facilita su integracion en aplicaciones de escritorio y servidores ligeros sin depender de PyTorch.
+El modelo está pensado para ser consumido desde el runtime Irodori-TTS-csharp (servidor `irodori-tts-server`), que selecciona automáticamente el conjunto de grafos adecuado según el hardware: variantes fp32 para WebGPU o CPU moderna, y variantes int8/fp16 para reducir huella en CPU con AVX-VNNI o AVX2. El repositorio completo ocupa 4,12 GB y la descarga mínima por configuración va de 2,23 GB (CPU AVX-VNNI) a 3,35 GB (WebGPU o CPU AVX2).
 
-La relevancia de esta version radica en su empaquetado: el repositorio incluye variantes cuantizadas en int8 y fp16 de los componentes principales (DiT, decoder DACVAE) para reducir requisitos de memoria en inferencia, mientras que las versiones en punto flotante se reservan para WebGPU. El pipeline completo cubre prediccion de duracion, codificacion de texto, generacion de latentes de audio mediante difusion y decodificacion a forma de onda. El tamano total del repositorio es de 4,1 GB.
-
-El modelo esta orientado a un caso de uso muy concreto: el servidor `irodori-tts-server` del proyecto Irodori-TTS-csharp, que descarga automaticamente estos pesos y los ejecuta con ONNX Runtime. Su licencia es una combinacion de MIT (Aratako y SB Intuitions) y Apache 2.0 (Meta, para el componente DACVAE), con restricciones eticas adicionales heredadas del modelo base.
+Su relevancia radica en ofrecer una ruta de inferencia local y portable para TTS japonés de calidad razonable (CER del 7,3-7,6 % frente a ASR en las pruebas del autor) sin depender de PyTorch, con cuantización int8 selectiva en el bloque DiT y en el decodificador del códec y validación numérica publicada frente al modelo original.
 
 ## Especificaciones tecnicas
-
 | Parametro | Valor |
 |---|---|
-| Arquitectura | DiT (Diffusion Transformer) para generacion de latentes + encoder de texto ModernBERT-ja-310m + codec neural DACVAE |
+| Arquitectura | TTS en dos etapas: codificador de texto ModernBERT + proyeccion, DiT (12 capas, 20 cabezas, dimension de cabeza 64) con MeanFlow, y codec neuronal DACVAE (encoder/decoder) |
 | Parametros totales | no disponible |
-| Parametros activos | no disponible (no es MoE) |
+| Parametros activos | no disponible |
 | Longitud de contexto | no disponible |
-| Tipos de cuantizacion | int8, fp16, float (sin cuantizar) |
-| Idiomas soportados | japones (ja) |
-| Licencia | other (MIT y Apache 2.0 combinadas; ver LICENSES/README.md) |
-| Formato de pesos | ONNX, safetensors (pesos auxiliares del decoder DACVAE) |
+| Tipos de cuantizacion | fp32 (grafos base), fp16 (decodificador DACVAE para WebGPU), int8 (pesos por canal de salida en DiT; convoluciones en int8 con pesos fp16 en el decodificador) |
+| Idiomas soportados | Japones (ja) |
+| Licencia | MIT y Apache 2.0 (campo `license: other`, `license_name: mit-and-apache-2.0`) |
+| Formato de pesos | ONNX (grafos) y safetensors (`text_embedding.safetensors`, `dacvae_decoder_weights.safetensors`) |
 
 ## Arquitectura y entrenamiento
+El pipeline se compone de varios grafos ONNX independientes. El codificador de texto es un ModernBERT cuyas embebidos de palabra (768 dimensiones) se extraen a `text_embedding.safetensors` y se proyectan a `text_dim` de 512. El codificador de hablante toma latentes DACVAE de 32 dimensiones agrupados en parches de 4 fotogramas (128 dimensiones) para producir características de hablante. Un modelo de duración predice el número de fotogramas (cada fotograma equivale a 1920 muestras, es decir, 40 ms a 48 kHz). El bloque DiT genera latentes mediante MeanFlow con 4 pasos por defecto y CFG; se divide en una pasada de contexto (`dit_context`, que calcula K/V una vez por petición) y una pasada por paso (`dit_step_kv`). El codec DACVAE convierte latentes en forma de onda a 48 kHz mediante un decodificador con convoluciones transpuestas reescritas en forma polifásica para compatibilidad con WebGPU.
 
-El modelo sigue una arquitectura de sintesis de voz por difusion. El texto de entrada se procesa con un encoder basado en `sbintuitions/modernbert-ja-310m` junto con capas de proyeccion del modelo base de Aratako. La prediccion de la duracion de la locucion se realiza con un modulo `duration` dedicado. La generacion del audio se lleva a cabo mediante un Diffusion Transformer (DiT) con dos componentes diferenciados: `dit_context` y `dit_step_kv`, que gestionan el contexto de condicionamiento y la cache de clave-valor por paso de difusion. Finalmente, un codec neural DACVAE (derivado de `facebook/dacvae-watermarked` y adaptado por Aratako como `Semantic-DACVAE-Japanese-32dim`) convierte los latentes en forma de onda.
-
-La conversion a ONNX se realizo con el script `tools/onnx_export/export_onnx.py` del proyecto Irodori-TTS-csharp (commit 0036ec1). Los pesos no se han modificado, salvo las variantes con sufijo `_int8` y `_fp16` y los pesos convolucionales de `dacvae_decoder_weights.safetensors`, que se redondearon a int8 o fp16. Las versiones `*_int8.onnx` y `dacvae_decoder_weights.safetensors` estan pensadas para CPU, mientras que las versiones en punto flotante se usan en WebGPU. No se dispone de informacion sobre el numero de tokens de entrenamiento, la composicion del dataset ni si se aplicaron tecnicas de RLHF o DPO.
+La exportación respeta la semántica matemática del modelo PyTorch original salvo por las cuantizaciones indicadas. El decodificador int8 en CPU no usa ONNX Runtime, sino el decodificador nativo de Irodori-TTS-csharp (`IrodoriTts.Codec.Int8Decoder`, AVX2/AVX-VNNI), que calcula convoluciones en int8 con escalas por fotograma. El autor publicó una validación detallada frente a PyTorch en CPU fp32: la salida ONNX fp32 coincide con SNR mediano de 61 dB y CER del 7,3 %; el DiT int8 reduce el SNR a 6,6 dB (variación de toma, no degradación de inteligibilidad, CER 6,9 %); el decodificador int8 mantiene ~32 dB; y la configuración WebGPU por defecto logra ~40,5 dB. No se especifica en la model card la composición del dataset de entrenamiento ni si se aplicó RLHF o DPO —todo ello no disponible—.
 
 ## Capacidades
-
-- Sintesis de voz (text-to-speech) en japones a partir de texto.
-- Prediccion de duracion de la locucion mediante modulo dedicado.
-- Condicionamiento por caracteristicas de hablante mediante `speaker_encoder` (permite control de timbre o voz de referencia).
-- Generacion de audio mediante difusion iterativa con cache KV por paso (`dit_step_kv`).
-- Ejecucion en CPU y en WebGPU a traves de ONNX Runtime.
-- Integracion con el servidor `irodori-tts-server` del proyecto Irodori-TTS-csharp.
-- No se documentan capacidades de tool calling, razonamiento multi-paso, vision ni audio de entrada.
+- Síntesis de voz (text-to-speech) en japonés a 48 kHz con soporte de clonación de voz por audio de referencia.
+- Generación condicionada por referencia de hablante y, opcionalmente, por descripción (caption) sin audio de referencia.
+- Control de duración mediante el submódulo de predicción de longitud.
+- Muestreo con MeanFlow en 4 pasos y CFG configurable, lo que reduce coste de inferencia frente a difusión estándar.
+- Ejecución en ONNX Runtime sobre CPU (incluidas instrucciones AVX2 y AVX-VNNI/AVX512-VNNI) y sobre GPU mediante WebGPU.
+- Integración nativa en el servidor C# `irodori-tts-server`, que descarga solo los grafos necesarios según hardware.
+- No dispone de tool calling, capacidades agénticas, visión ni audio de entrada más allá de la referencia de hablante para clonación.
 
 ## Casos de uso
-
-- Sintesis de voz para aplicaciones de escritorio en japones: el modelo se integra en `irodori-tts-server` con backend ONNX y se invoca mediante `--onnx-dir`, lo que permite anadir lectura de texto en voz alta a aplicaciones C# sin dependencias de PyTorch.
-- Generacion de audio en navegador o cliente ligero: las variantes en punto flotante funcionan en WebGPU, habilitando TTS en el cliente sin enviar texto a un servidor externo.
-- Servidores de bajo coste en CPU: las variantes `_int8` y los pesos convolucionales redondeados reducen el consumo de memoria y permiten desplegar TTS en maquinas sin GPU dedicada.
-- Accesibilidad y lectura de contenido: conversion de articulos, notificaciones o interfaces en japones a voz para usuarios con discapacidad visual.
-- Prototipado de asistentes conversacionales en japones: el `speaker_encoder` permite fijar o variar la voz del asistente en funcion del contexto.
-- Generacion de locuciones para contenido multimedia: produccion de narraciones en japones para videos, podcasts o audiolibros a partir de guiones de texto.
-- Investigacion en modelos de difusion para audio: el repositorio expone los componentes por separado (DiT, duration, speaker encoder, DACVAE), lo que facilita experimentar con cada modulo de forma aislada.
+- Locución sintética para vídeo y pódcast japoneses: clonando una voz de referencia, el modelo genera tomas de 40 ms por fotograma a 48 kHz con duración controlada; útil para narraciones de contenido educativo o corporativo en japonés sin locutor humano.
+- Asistentes de voz locales en escritorio: al ejecutarse en ONNX Runtime sobre CPU o WebGPU (descarga de 2,23-3,35 GB), permite TTS integrado en aplicaciones de escritorio sin servicios en la nube ni GPU dedicada.
+- Prototipado en aplicaciones C# / .NET: mediante `irodori-tts-server` con el parámetro `--onnx-dir`, se añade salida de voz japonesa a aplicaciones empresariales .NET sin salir del ecosistema.
+- Sistemas de accesibilidad y lectura en voz alta: con un CER medido del ~7 % en pruebas con ASR, sirve para lectura de noticias, mensajes o artículos en japonés donde se prioriza naturalidad sobre inteligibilidad perfecta.
+- Generación de audiolibros por lotes en servidor CPU: usando la variante int8 del DiT y el decodificador int8 (2,23 GB de descarga), se pueden procesar múltiples capítulos por lotes con huella reducida y sin GPU.
+- Investigación en TTS en japonés: la validación numérica publicada (SNR, log-mel, CER) frente a PyTorch permite usar la exportación como línea base reproducible en experimentos de cuantización, comparación de códecs o estudios de MeanFlow con pocos pasos.
+- Generación de voces para videojuegos y contenidos interactivos: la clonación por referencia y el control de duración permiten ajustar diálogos a sincronización fija de escenas en japonés.
 
 ## Benchmarks y rendimiento
+| Configuracion | DiT | Decodificador | Diferencia de duracion (fotogramas) | SNR (mediana / minimo) | Diferencia log-mel (banda principal / banda completa) | CER | Casos con mas errores que PyTorch |
+|---|---|---|---|---|---|---|---|
+| PyTorch (referencia) | fp32 | fp32 | — | — | — | 7,4 % | — |
+| PyTorch, otra semilla (referencia) | fp32 | fp32 | — | −2,9 / −7,1 dB | 18,5 / 14,7 dB | 8,3 % | 11 / 32 |
+| ONNX fp32 (CPU) | fp32 | fp32 | ≤ 0,1 | 61,2 / 32,9 dB | 0,02 / 0,01 dB | 7,3 % | 0 / 32 |
+| ONNX, solo DiT int8 | int8 | fp32 | ≤ 0,1 | 6,6 / −0,2 dB | 2,37 / 1,58 dB | 6,9 % | 3 / 32 |
+| ONNX, solo decodificador int8 | fp32 | int8 | ≤ 0,1 | 31,9 / 25,6 dB | 0,31 / 0,63 dB | 7,6 % | 2 / 32 |
+| ONNX, solo decodificador fp16 (en CPU) | fp32 | fp16 | ≤ 0,1 | 58,0 / 32,9 dB | 0,02 / 0,02 dB | 7,3 % | 0 / 32 |
+| CPU por defecto (AVX-VNNI) | int8 | int8 | ≤ 0,1 | 6,6 / −0,2 dB | 2,40 / 1,88 dB | 6,9 % | 4 / 32 |
+| WebGPU por defecto | fp32 | fp16 | ≤ 0,1 | 40,5 / 32,8 dB | 0,14 / 5,35 dB | 7,5 % | 2 / 32 |
 
-No se han publicado resultados de benchmarks en la informacion disponible.
+Las pruebas se realizaron el 2026-12-16 sobre el commit `7d88048` con 16 frases × 2 semillas, con y sin referencia de hablante y con y sin caption, usando MeanFlow en 4 pasos y CFG por defecto. El hardware de referencia fue un Intel Core i7-13700H para CPU y una RTX 4050 Laptop para WebGPU, con ONNX Runtime 1.30. La métrica CER se midió contra `TKU410410103/hubert-large-japanese-asr` sobre 868 caracteres, normalizando las variantes ortográficas de partículas. No hay resultados de benchmarks estándar (MMLU, HumanEval, etc.), al ser un modelo de TTS.
 
 ## Requisitos de hardware
-
-- VRAM estimada: no disponible de forma explicita; el repositorio ocupa 4,1 GB en disco, y las variantes `_int8` y `_fp16` reducen el consumo en memoria respecto a los pesos en punto flotante.
-- GPU recomendadas: no disponibles en la informacion proporcionada. El modelo soporta ejecucion en WebGPU y en CPU mediante ONNX Runtime.
-- Compatibilidad con GPU de consumo: si, mediante las variantes cuantizadas y la ejecucion en CPU; no se especifican modelos concretos de GPU.
-- Opciones de despliegue: ONNX Runtime (CPU y WebGPU) a traves de `irodori-tts-server` del proyecto Irodori-TTS-csharp, invocado con `--backend onnx --onnx-dir <carpeta>`.
-- Latencia y throughput: no disponibles.
+- Descarga mínima por configuración: 2,23 GB en CPU con AVX-VNNI/AVX512-VNNI (DiT int8 + decodificador int8); 3,35 GB en WebGPU (DiT fp32 + decodificador fp16) o en CPU solo AVX2; 4,12 GB el repositorio completo.
+- Reparto de memoria: los grafos comunes (encoder, duración, tokenizador) suman 1,73 GB; el DiT fp32 ocupa 1,50 GB y el int8 377 MB; el decodificador va de 131 MB (int8/fp16) a 262 MB (fp32).
+- GPU: se ha validado en RTX 4050 Laptop con backend WebGPU; no hay datos publicados para A100, H100 u otras GPUs, por lo que cualquier afirmación al respecto queda fuera de lo documentado.
+- CPU: probado en Core i7-13700H; el camino int8 requiere AVX-VNNI o AVX512-VNNI, y el decodificador int8 requiere AVX2.
+- Despliegue: ONNX Runtime 1.30 con backend CPU o WebGPU, orquestado por el servidor C# `irodori-tts-server` (bandera `--onnx-dir`). No se documenta compatibilidad con vLLM, llama.cpp, Ollama ni TGI (no aplican a un modelo de TTS de esta forma).
+- Latencia y throughput: no disponibles en la información proporcionada.
 
 ## Comparativa con modelos similares
+| Modelo | Tipo | Idiomas | Contexto | Formato | Licencia | Disponibilidad |
+|---|---|---|---|---|---|---|
+| Irodori-TTS-v4.1-Small-MF-ONNX (este) | TTS con DiT MeanFlow + DACVAE | japonés | no disponible | ONNX + safetensors | MIT y Apache 2.0 | Hugging Face, 4,1 GB repo |
+| Aratako/Irodori-TTS-v4.1-Small-MF | TTS original en PyTorch | japonés | no disponible | PyTorch | no disponible en esta ficha | Hugging Face |
+| Otros modelos TTS en japonés | no disponible | no disponible | no disponible | no disponible | no disponible | no disponible |
 
-No se dispone de datos de benchmarks ni de modelos comparables documentados en la informacion proporcionada. Como referencia estructural, el modelo base es `Aratako/Irodori-TTS-v4.1-Small-MF`, del que esta version es una conversion ONNX con cuantizacion parcial; el encoder de texto deriva de `sbintuitions/modernbert-ja-310m` y el codec de `facebook/dacvae-watermarked`. No se han encontrado comparativas publicadas con otros sistemas TTS en japones en la informacion disponible.
+La comparativa con modelos de terceros (por ejemplo, familias TTS de código abierto como Bark, XTTS o estilos similares) no se puede completar con los datos disponibles; se recomienda consultar el repositorio base `Aratako/Irodori-TTS-v4.1-Small-MF` como referencia directa de la versión sin cuantizar.
 
 ## Limitaciones y advertencias
-
-- Solo soporta japones; no hay soporte multilingue documentado.
-- Riesgo de alucinacion o artefactos de audio propio de los modelos de difusion para TTS; no se documentan metricas de calidad.
-- Sesgos: no se documentan sesgos especificos, pero el modelo se entrena con datos en japones y puede reflejar sesgos de ese corpus.
-- Restricciones eticas heredadas del modelo base: no clonar ni suplantar voces de personas reales (actores de voz, celebridades, figuras publicas) sin consentimiento explicito; no generar deepfakes enganosos ni desinformacion con voz sintetica.
-- La voz generada sin audio de referencia puede parecerse accidentalmente a una persona real; no es un comportamiento aprendido intencionadamente.
-- Licencia combinada: MIT (Aratako y SB Intuitions) y Apache 2.0 (Meta, DACVAE). El uso comercial esta permitido por ambas licencias, pero deben respetarse las condiciones de atribucion y las restricciones eticas del modelo base.
-- Nota sobre DACVAE: la model card de `facebook/dacvae-watermarked` menciona "SAM License" en el texto, pero no existe archivo LICENSE correspondiente; el repositorio lo trata como Apache 2.0 segun los metadatos de Hugging Face y el LICENSE de GitHub.
-- La conversion modifica la precision de algunos pesos (int8/fp16), lo que puede afectar ligeramente a la calidad del audio respecto al modelo original.
-- El modelo esta disenado para el servidor `irodori-tts-server`; su uso fuera de ese ecosistema requiere gestionar manualmente los archivos ONNX y el tokenizer.
-- No se documentan requisitos de contexto ni limites de longitud de texto de entrada.
+- Idioma único: solo japonés. No se garantiza comportamiento correcto con texto en otros idiomas.
+- La cuantización int8 del DiT introduce variabilidad de toma (SNR de 6,6 dB frente a PyTorch); no es un problema de inteligibilidad según el CER de 6,9 %, pero sí de reproducibilidad bit a bit.
+- La licencia está marcada como `other` con nombre `mit-and-apache-2.0` y enlace a `LICENSES/README.md`; conviene revisar ese archivo antes de uso comercial, ya que puede haber condiciones específicas por componente (texto/encoder/DiT/códec).
+- Riesgo de alucinación y artefactos propios de TTS: el CER del ~7 % medido con ASR puede reflejar tanto errores del sintetizador como del sistema de reconocimiento; en nombres propios, cifras y extranjerismos el error puede ser mayor.
+- La exportación sustituye operaciones (weight norm preaplicado, convoluciones transpuestas polifásicas, máscaras booleanas convertidas a suma) y saca el embedding de ModernBERT fuera del grafo; el comportamiento exacto de la API depende del runtime, no de un `AutoModel` estándar.
+- El decodificador int8 en CPU solo funciona dentro de Irodori-TTS-csharp; no es un grafo ONNX y no se puede usar con ONNX Runtime puro.
+- Dependencia de un runtime concreto (Irodori-TTS-csharp, commit `0036ec1` para la exportación): cambios futuros en el servidor pueden requerir regenerar los grafos.
+- Repositorio con 0 descargas y 0 likes en el momento de la consulta: no hay evidencia de uso en producción ni de mantenimiento continuo más allá de las dos actualizaciones registradas (14 y 16 de diciembre de 2026).
 
 ## Enlaces
-
-- Repositorio Hugging Face: https://huggingface.co/mikasa0231/Irodori-TTS-v4.1-Small-MF-ONNX
+- Repositorio en Hugging Face: https://huggingface.co/mikasa0231/Irodori-TTS-v4.1-Small-MF-ONNX
 - Modelo base: https://huggingface.co/Aratako/Irodori-TTS-v4.1-Small-MF
-- Encoder de texto: https://huggingface.co/sbintuitions/modernbert-ja-310m
-- Codec DACVAE (adaptacion japonesa): https://huggingface.co/Aratako/Semantic-DACVAE-Japanese-32dim
-- Codec DACVAE original: https://huggingface.co/facebook/dacvae-watermarked
-- Proyecto Irodori-TTS-csharp: https://github.com/nmori/irodori-TTS-csharp
-- Repositorio DACVAE en GitHub: https://github.com/facebookresearch/dacvae
-- Licencias del repositorio: https://huggingface.co/mikasa0231/Irodori-TTS-v4.1-Small-MF-ONNX/blob/main/LICENSES/README.md
+- Licencias: https://huggingface.co/mikasa0231/Irodori-TTS-v4.1-Small-MF-ONNX/blob/main/LICENSES/README.md
+- Runtime C#: https://github.com/nmori/irodori-TTS-csharp
+- Modelo ASR usado en la validación: https://huggingface.co/TKU410410103/hubert-large-japanese-asr

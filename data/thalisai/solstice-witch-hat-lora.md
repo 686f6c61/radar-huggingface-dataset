@@ -1,96 +1,89 @@
 # ThalisAI/solstice-witch-hat-lora
 
 ## Resumen
+Solstice Witch Hat LoRA es un adaptador de bajo rango (LoRA) de estilo para el modelo de generacion de imagenes pixel art Solstice 62M, desarrollado por ThalisAI. Su funcion es anadir un elemento visual concreto: al anteponer el disparador `witch hat` a cualquier caption, el sujeto representado aparece con un sombrero de bruja negro, puntiagudo, con cinta morada y hebilla dorada, manteniendo la forma y los colores originales del sujeto.
 
-Solstice Witch Hat LoRA es un adaptador de estilo (LoRA) desarrollado por ThalisAI (thalismind) para el modelo generativo de pixel art Solstice 62M. Su funcion es anadir un elemento visual concreto y consistente a cualquier sprite generado: un sombrero de bruja negro, puntiagudo, con cinta morada y hebilla dorada. El adaptador no modifica la identidad del sujeto, sino que lo viste con el sombrero cuando se antepone la etiqueta de activacion `witch hat` al pie de imagen.
+El adaptador es extremadamente ligero (2,5 millones de parametros, rango 16, en fp32 o bf16) y esta disenado para el checkpoint d62-1211 de Solstice 62M. La relevancia practica radica en que demuestra un flujo de entrenamiento reproducible y de bajo coste para estilos y objetos especificos sobre modelos de difusion o pixel art pequenos, con un conjunto de datos generado sinteticamente a partir de los propios sprites del modelo base redibujados por un modelo de imagen externo.
 
-El adaptador se publica como safetensors con rango 16 y 2,5 millones de parametros, compatible exclusivamente con los pesos d62-1211 de Solstice 62M. Se distribuye bajo licencia Apache 2.0 y se integra en ComfyUI mediante un nodo LoRA especifico. Su relevancia radica en que demuestra un flujo de personalizacion estilistica muy ligero (2,5 M de parametros) sobre un modelo generativo pequeno de 62 M, entrenado con datos sinteticos generados por un modelo de imagen externo.
+Se publica bajo licencia Apache 2.0, con pesos en formato safetensors, y se integra en ComfyUI mediante los nodos de pixel art del mismo autor. No se dispone de informacion sobre idiomas soportados ni de resultados de benchmarks cuantitativos.
 
 ## Especificaciones tecnicas
-
 | Parametro | Valor |
 |---|---|
-| Arquitectura | LoRA sobre modelo base de difusion/generativo de pixel art (Solstice 62M) |
-| Parametros totales | 2,5 M (rango 16) |
-| Parametros activos | no aplica (no es MoE) |
-| Longitud de contexto | no disponible (modelo text-to-image) |
-| Tipos de cuantizacion | no disponible; pesos en fp32 y bf16 |
-| Idiomas soportados | no disponible (entrada en ingles) |
-| Licencia | Apache 2.0 |
-| Formato de pesos | safetensors (`witch-hat.safetensors` fp32, `witch-hat.bf16.safetensors` bf16) |
+| Arquitectura | LoRA (adaptador de bajo rango) sobre el modelo base de pixel art Solstice 62M; rango 16 en todas las capas lineales de atencion, MLP y capas de pixel |
+| Parametros totales | 2,5 millones (adaptador LoRA); el modelo base Solstice 62M tiene 62 millones |
+| Parametros activos | No aplica (no es un modelo MoE) |
+| Longitud de contexto | No disponible |
+| Tipos de cuantizacion | No disponible; pesos publicados en fp32 y bf16 |
+| Idiomas soportados | No disponible |
+| Licencia | Apache License 2.0 |
+| Formato de pesos | safetensors (`witch-hat.safetensors` en fp32 y `witch-hat.bf16.safetensors` en bf16) |
 
 ## Arquitectura y entrenamiento
+El adaptador aplica un LoRA de rango 16 sobre todas las capas lineales de atencion y MLP del modelo base Solstice 62M, ademas de las capas de pixel. El entrenamiento empleo AdamW con tasa de aprendizaje 2e-4, tamano de lote 16, 1.500 pasos y aumento de datos mediante espejado horizontal. La mitad de cada lote corresponde al conjunto "prior": sprites sin disparador, para preservar el comportamiento del modelo base cuando no se activa el LoRA.
 
-El adaptador aplica un LoRA de rango 16 sobre todas las capas lineales de atencion y MLP del modelo base, ademas de las capas de pixel. El modelo base, Solstice 62M (release d62-1211), es un generador de pixel art de 62 millones de parametros que produce sprites de 32x32. El LoRA se entrena con AdamW a 2e-4, batch de 16, 1.500 pasos y mirroring activado.
-
-Los datos de entrenamiento son sprites generados por el propio modelo base, redibujados por un modelo de imagen externo (Krea 2 con un LoRA de pixel art propio) mediante image-to-image a fuerza 0,9, con un prompt que describe el sujeto llevando el sombrero de bruja. Cada par de imagenes (sprite original y sprite redibujado) se usa: el redibujado con la etiqueta `witch hat` al frente del caption, y el original sin la etiqueta como conjunto de conservacion (prior set), que constituye la mitad de cada batch. Un 10 % de los pares se reserva para validacion. La perdida de validacion baja de 0,1447 (modelo base) a 0,1064 en el paso 750 y se estabiliza entre 0,1055 y 0,1058 hasta el paso 1.500; se elige el checkpoint de 750 pasos por conservar mejor los sujetos redondos y mantenerse mas cerca del modelo base sin la etiqueta de activacion (perdida solo un 1,9 % superior en sprites no activados).
+Los datos se construyeron a partir de los propios sprites del modelo base, redibujados por el modelo de imagen Krea 2 con el LoRA de pixel art del mismo autor (image-to-image a fuerza 0,9), pidiendo el sujeto con un sombrero de bruja puntiagudo negro con cinta morada y hebilla dorada, y releyendo el resultado a 32x32. Se descartaron algunos redibujados en los que el sombrero ocultaba al sujeto. El LoRA se entreno sobre el sprite redibujado bajo el caption original (con palabras de color) precedido del disparador, usando el sprite plano como referencia prior. Un 10 % de los pares se reservo para validacion. La perdida de validacion bajo de 0,1447 en el modelo base a 0,1064 en el paso 750 y se mantuvo entre 0,1055 y 0,1058 hasta el paso 1.500; se eligio el guardado de 750 pasos por inspeccion visual porque conserva mejor los sujetos redondos y permanece mas cerca del modelo base sin disparador.
 
 ## Capacidades
-
-- Generacion de pixel art de 32x32 condicionada por texto en ingles.
-- Aplicacion consistente de un sombrero de bruja negro, puntiagudo, con cinta morada y hebilla dorada sobre cualquier sujeto cuando se antepone `witch hat` al caption.
-- Conservacion de la forma, pose, props y colores del sujeto original.
-- Funciona sobre sujetos muy diversos: personas, animales, objetos (manzana, tetera, bota, espada) e incluso figuras que ya llevan sombrero (el mago lo sustituye).
-- Sin la etiqueta de activacion, el comportamiento se mantiene cercano al modelo base.
-- Compatible con los modelos Regular y Turbo de Solstice 62M (en Turbo el efecto puede ser mas intenso y conviene reducir la fuerza).
-- Integracion en ComfyUI mediante el nodo LoRA de Pixel Art Nodes.
-- No soporta tool calling, agentes, vision ni capacidades multilingues (es un adaptador text-to-image).
+- Generacion de imagenes pixel art (32x32) condicionada por texto, mediante el modelo base Solstice 62M.
+- Inyeccion de un estilo o atributo concreto mediante un disparador textual (`witch hat`), aplicable a cualquier sujeto: personas, animales, objetos (manzana, tetera, bota, espada).
+- Control de intensidad del efecto mediante el parametro de fuerza del LoRA (0,5 a 1,0; a 1,25 el sombrero crece y puede tapar sujetos pequenos).
+- Preservacion de la pose, los accesorios y los colores originales de personas y animales.
+- Sustitucion de sombreros preexistentes (por ejemplo, el de un mago) por el sombrero de bruja.
+- Comportamiento cercano al modelo base cuando el disparador no aparece en el prompt.
+- Compatibilidad con los modelos Turbo de Solstice 62M (efecto potencialmente mas fuerte, requiere bajar la fuerza).
+- Integracion con ComfyUI mediante los nodos de pixel art del autor.
+- No se documentan capacidades de vision, audio, tool calling ni agentes.
 
 ## Casos de uso
-
-- Generacion de sprites tematicos de Halloween: anteponiendo `witch hat` a cualquier caption se obtienen sprites de 32x32 con el sombrero de bruja, utiles para packs de assets de videojuegos con tematica de festividad.
-- Creacion de variantes de personajes existentes: partiendo de captions de personajes ya definidos, el LoRA anade el sombrero sin alterar pose ni props, lo que permite generar sets coherentes de un mismo personaje en distintos disfraces.
-- Prototipado rapido de assets para juegos indie: con un modelo base de 62 M y un LoRA de 2,5 M, el coste computacional es minimo y permite iterar cientos de sprites en una GPU de consumo.
-- Produccion de iconos y avatares pixelados: el sombrero se dibuja lo bastante grande para leerse a 32 pixeles, adecuado para avatares de perfil o iconos de interfaz con tematica de brujeria.
-- Automatizacion de pipelines de contenido estacional: el LoRA puede cargarse en ComfyUI dentro de un grafo que genere lotes de sprites con la etiqueta activada, para publicar colecciones tematicas de forma reproducible (semillas fijas como 42 y 43).
-- Educacion y experimentacion con LoRA: el repositorio incluye `train-config.json` y detalla el recipe completo, lo que lo convierte en un caso de estudio practico para aprender a entrenar adaptadores de estilo con conjuntos de datos sinteticos y conjuntos de conservacion.
+- Generacion de sprites tematicos de Halloween: al anteponer `witch hat` a captions existentes se obtienen sprites de personajes y animales con sombrero de bruja, adecuados para juegos 2D de tematica festiva.
+- Creacion de catalogo de assets variados: el adaptador aplica el sombrero a objetos cotidianos (manzana, tetera, bota, espada), lo que permite generar rapidamente iconos decorativos coherentes para una interfaz o un inventario de juego.
+- Prototipado de mods y skins: sobre el modelo base ya entrenado en pixel art, el LoRA permite anadir una variante visual concreta sin reentrenar el modelo completo, reduciendo el coste a un adaptador de 2,5 millones de parametros.
+- Flujos de trabajo en ComfyUI: los nodos de pixel art del autor cargan el LoRA directamente en un pipeline visual, util para artistas que quieran previsualizar variantes de un personaje con y sin sombrero.
+- Investigacion sobre tecnicas de adaptacion: el repositorio documenta el conjunto de datos sintetico, la receta de entrenamiento y la seleccion por validacion, por lo que sirve como referencia reproducible para entrenar LoRAs de atributos sobre modelos pequenos.
+- Generacion por lotes de sprites para pruebas de juego: con 32x32 de salida y un coste de memoria bajo (1,0 a 1,4 GB de GPU con el codificador de texto alternativo), es viable generar cientos de variantes en una GPU consumer.
+- Control de estilo condicional con y sin disparador: el comportamiento prior permite generar sprites normales y variantes con sombrero en el mismo pipeline, manteniendo coherencia visual en un mismo conjunto de assets.
 
 ## Benchmarks y rendimiento
-
-No se han publicado resultados de benchmarks estandar (FID, CLIP score, MMLU, etc.) en la informacion disponible. Los unicos datos cuantitativos son de validacion durante el entrenamiento:
-
-| Metrica | Valor |
-|---|---|
-| Perdida de validacion, modelo base | 0,1447 |
-| Perdida de validacion, paso 750 | 0,1064 |
-| Perdida de validacion, pasos 1.000-1.500 | 0,1055 - 0,1058 |
-| Perdida en sprites no activados (checkpoint 750) | +1,9 % respecto al base |
+No se han publicado resultados de benchmarks cuantitativos en la informacion disponible. El unico dato cuantitativo es la perdida de validacion durante el entrenamiento: 0,1447 en el modelo base, 0,1064 en el paso 750 y entre 0,1055 y 0,1058 hasta el paso 1.500; y un incremento del 1,9 % en la perdida sobre sprites de validacion ordinarios sin disparador respecto al modelo base.
 
 ## Requisitos de hardware
-
-- VRAM estimada: entre 1,0 y 1,4 GB de GPU usando el codificador de texto Solstice Prism 60M (`--text-encoder prism-60m`); el codificador por defecto esta restringido (gated) y no se detalla su consumo.
-- GPU recomendadas: cualquier GPU de consumo con al menos 2 GB de VRAM es suficiente; no se requieren A100 ni H100.
-- Cabe en GPU de consumo: si, practicamente en cualquier GPU moderna (RTX 3060, RTX 4090, etc.) gracias al tamano de 62 M del modelo base y 2,5 M del LoRA.
-- Opciones de despliegue: script `generate.py` del repositorio de Solstice 62M y nodo LoRA en ComfyUI (Pixel Art Nodes). No se mencionan vLLM, llama.cpp, Ollama ni TGI (no aplican a un modelo text-to-image de este tipo).
-- Latencia y throughput: no disponibles. La generacion de las imagenes de muestra uso 30 pasos Heun con guidance 4,0.
+- VRAM estimada para inferencia: 1,0 a 1,4 GB de memoria GPU usando el codificador de texto alternativo `prism-60m` (Solstice Prism 60M); con el codificador de texto por defecto (gated) el requisito no esta especificado.
+- GPU recomendadas: no se especifican modelos concretos; el bajo consumo de memoria permite usar GPUs consumer.
+- Cabe en GPU consumer: si, segun los 1,0 a 1,4 GB estimados con el codificador alternativo.
+- Opciones de despliegue: `generate.py` y `model.py` del repositorio de Solstice 62M; nodos de pixel art para ComfyUI (`comfyui-pixel-art-nodes`); no se menciona soporte para vLLM, llama.cpp, Ollama ni TGI.
+- Latencia y throughput estimados: no disponibles.
+- Nota de compatibilidad: el LoRA solo encaja con los pesos del checkpoint d62-1211 de Solstice 62M.
 
 ## Comparativa con modelos similares
-
-No se dispone de datos de modelos comparables en la informacion proporcionada. Como referencia estructural, el unico punto de comparacion documentado es el propio modelo base Solstice 62M sin el adaptador:
-
 | Modelo | Parametros | Contexto | Rendimiento | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| Solstice Witch Hat LoRA | 2,5 M (adaptador sobre 62 M) | no aplica | perdida val. 0,1064 | Apache 2.0 | Hugging Face |
-| Solstice 62M (base, sin LoRA) | 62 M | no aplica | perdida val. 0,1447 | no disponible en esta ficha | Hugging Face |
+| Solstice Witch Hat LoRA (este adaptador) | 2,5 M (LoRA rango 16) | No disponible | Perdida de validacion 0,1055-0,1064 | Apache 2.0 | Hugging Face, ComfyUI |
+| Solstice 62M (modelo base) | 62 M | No disponible | Perdida de validacion 0,1447 | No disponible en esta ficha | Hugging Face |
+| Otros LoRA de Solstice 62M | No disponible | No disponible | No disponible | No disponible | Listados en Hugging Face por `base_model:adapter:ThalisAI/solstice-62m-pixel-art` |
+| Krea 2 con LoRA de pixel art (usado para generar el dataset) | No disponible | No disponible | No disponible | No disponible | Hugging Face (`ThalisAI/Krea-2-Pixel-Art-LoRAs`) |
+
+No se dispone de datos suficientes para comparar de forma cuantitativa con modelos de generacion de pixel art de otras familias.
 
 ## Limitaciones y advertencias
-
-- El LoRA solo es compatible con los pesos d62-1211 de Solstice 62M; no funciona con otras versiones.
-- Los sujetos de cima redondeada pueden fusionarse con el sombrero: la copa de una seta puede convertirse en el ala del sombrero.
-- A fuerza 1,25 el sombrero crece y empieza a tapar la parte superior de sujetos pequenos; se recomienda 0,75-1,0 para el aspecto completo.
-- En los modelos Turbo el efecto puede ser mas intenso de lo esperado y requiere bajar la fuerza.
-- El texto de los prompts debe estar en ingles; no se documenta soporte multilingue.
-- Riesgo de alucinacion visual: el modelo base ya dibuja sombreros de colores y formas mezcladas cuando aparece la etiqueta sin el LoRA; el adaptador fuerza la apariencia concreta, pero no garantiza fidelidad perfecta en todos los sujetos.
-- Las evaluaciones se limitan a las semillas 42 y 43; no hay evaluacion a gran escala.
-- El codificador de texto por defecto esta restringido (gated); para evitarlo hay que usar `prism-60m`.
-- Licencia Apache 2.0: permite uso comercial, pero conviene revisar las condiciones del modelo base y del codificador de texto asociados.
+- Riesgo de fusion en sujetos redondos: la copa de una seta puede transformarse en el ala del sombrero en lugar de vestir el sombrero encima.
+- A fuerza 1,25 el sombrero crece y puede cubrir la parte superior de sujetos pequenos; se recomienda mantenerse entre 0,75 y 1,0.
+- En los modelos Turbo el efecto puede ser mas intenso de lo esperado y requiere reducir la fuerza.
+- El LoRA solo es compatible con el checkpoint d62-1211 de Solstice 62M; usarlo sobre otros pesos no dara resultados validos.
+- El codificador de texto por defecto del modelo base esta restringido (gated); el README indica que se puede usar `prism-60m` para evitar la descarga restringida.
+- Las notas de comportamiento se basan en las semillas 42 y 43; la variabilidad con otras semillas no esta documentada.
+- No se dispone de informacion sobre sesgos, rendimiento multilingue ni evaluaciones de seguridad.
+- La licencia Apache 2.0 permite uso comercial, pero se debe verificar si el modelo base Solstice 62M y el codificador de texto alternativo aplican condiciones adicionales.
+- El modelo no tiene datos de descargas ni likes en el momento de la consulta, lo que limita la evidencia externa de uso en produccion.
 
 ## Enlaces
-
-- Repositorio Hugging Face: https://huggingface.co/ThalisAI/solstice-witch-hat-lora
-- Modelo base: https://huggingface.co/ThalisAI/solstice-62m-pixel-art
-- Codificador de texto alternativo: https://huggingface.co/ThalisAI/solstice-prism-60m-t5gemma2b
-- LoRA de pixel art para Krea 2 usado en la generacion de datos: https://huggingface.co/ThalisAI/Krea-2-Pixel-Art-LoRAs
-- Nodo LoRA para ComfyUI: https://github.com/thalismind/comfyui-pixel-art-nodes
-- Perfil del autor: https://github.com/thalismind
-- Listado de todos los LoRA para Solstice 62M: https://huggingface.co/models?other=base_model:adapter:ThalisAI/solstice-62m-pixel-art
+- Modelo en Hugging Face: https://huggingface.co/ThalisAI/solstice-witch-hat-lora
+- Modelo base Solstice 62M: https://huggingface.co/ThalisAI/solstice-62m-pixel-art
+- Codificador de texto alternativo Solstice Prism 60M: https://huggingface.co/ThalisAI/solstice-prism-60m-t5gemma2b
+- LoRA de pixel art para Krea 2: https://huggingface.co/ThalisAI/Krea-2-Pixel-Art-LoRAs
+- Nodos de pixel art para ComfyUI: https://github.com/thalismind/comfyui-pixel-art-nodes
+- Atlas de LoRA de Solstice: https://thalismind.github.io/solstice-lora-atlas/#lora=witch-hat
+- Atlas de embeddings de Solstice: https://thalismind.github.io/solstice-embedding-atlas/
+- Repositorio del autor: https://github.com/thalismind
+- Lista de LoRA para Solstice 62M: https://huggingface.co/models?other=base_model:adapter:ThalisAI/solstice-62m-pixel-art
+- Licencia: https://huggingface.co/ThalisAI/solstice-witch-hat-lora/blob/main/LICENSE

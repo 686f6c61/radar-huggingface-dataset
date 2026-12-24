@@ -1,89 +1,79 @@
 # miguellmartins/imagecasx-sle-models
 
 ## Resumen
+Repositorio de pesos que contiene tres modelos nnU-Net v2 para la segmentacion del lumen coronario en angio-TC coronaria (CCTA), junto con los codificadores preentrenados en los que se inicializan dos de ellos. Lo publica el usuario miguellmartins y esta pensado para acompanar dos tareas coronarias de Science's Last Exam (SLE), cuyas imagenes descargan este repositorio durante su construccion.
 
-`miguellmartins/imagecasx-sle-models` es un repositorio de modelos de segmentacion de imagen medica desarrollado por el usuario miguellmartins. Contiene cuatro modelos nnU-Net v2 entrenados para segmentar el lumen coronario en imagenes de angio-TC coronaria (CCTA), junto con los encoders preentrenados de tres de ellos. El repositorio se publica como soporte de dos tareas de Science's Last Exam (SLE) cuyas imagenes descargan estos pesos al construirse.
+Los tres modelos (nnU-Net desde cero, nnFoundationCNN y COLIPRI) se entrenaron sobre la particion fold 0 del conjunto binario `Dataset103_ImageCASXBinary`, compuesto por 560 casos de entrenamiento y 80 de validacion de ImageCAS-X, sin contacto con casos de test. El repositorio ocupa 10,1 GB e incluye los checkpoints finales en safetensors, los ficheros de planes (`plans.json`, `dataset.json`, `dataset_fingerprint.json`) y las curvas de entrenamiento.
 
-Los cuatro modelos se entrenaron sobre el fold 0 del dataset binario `Dataset103_ImageCASXBinary`, con 560 casos de entrenamiento y 80 de validacion de ImageCAS-X, sin exposicion a casos de test. Tres de los modelos parten de encoders preentrenados de gran escala (nnFoundationCNN, COLIPRI y Merlin) y uno es un nnU-Net U-Net entrenado desde cero. El repositorio ocupa 6,9 GB y usa el formato safetensors propio de nnU-Net.
-
-Es relevante porque compara de forma controlada, sobre el mismo dataset y protocolo, el rendimiento de encoders fundacionales de imagen medica frente a un baseline U-Net clasico en una tarea clinica concreta (segmentacion de lumen coronario), con licencias mixtas que condicionan su uso comercial.
+Su relevancia es acotada: no es un modelo de proposito general, sino un paquete reproducible de referencia para segmentacion de lumen coronario con nnU-Net v2 y para evaluar el efecto de inicializar con codificadores preentrenados (CNN de 102M parametros en 2,1M volumenes multimodalidad y ViT de 144M parametros en TC de torax con informes). Las licencias son mixtas (CC BY-NC 4.0, CC BY-SA 4.0 y MIT segun el componente).
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | nnU-Net v2 (U-Net 3D) con cuatro variantes de encoder: U-Net desde cero, ResEnc-L CNN, Primus-M ViT e I3D ResNet152 |
-| Parametros totales | No disponible de forma agregada; encoders: 102M (nnFoundationCNN), 144M (COLIPRI), 122M (Merlin); el nnU-Net base no especifica cifra |
-| Parametros activos | No aplica (no es MoE) |
-| Longitud de contexto | No aplica; parches de entrada por modelo: 96x160x160, 192x192x192, 160x160x160 y 112x128x128 (z, y, x) |
-| Tipos de cuantizacion | No disponible; checkpoints en safetensors de nnU-Net |
-| Idiomas soportados | No aplica (modelo de vision) |
-| Licencia | Mixta: CC BY-NC 4.0 (nnU-Net, COLIPRI, Merlin), CC BY-SA 4.0 (nnFoundationCNN), MIT (encoders COLIPRI y Merlin) |
-| Formato de pesos | safetensors (formato de checkpoint de nnU-Net v2) |
+| Arquitectura | nnU-Net v2 (U-Net 3D); dos variantes con codificador externo: ResEnc-L CNN (102M) y Primus-M ViT (144M) |
+| Parametros totales | no disponible para los tres modelos completos (solo se indican 102M para el codificador nnFoundationCNN y 144M para el codificador COLIPRI) |
+| Parametros activos | no disponible |
+| Longitud de contexto | no aplica (modelo de segmentacion de imagen; parche 3D de 96x160x160, 192x192x192 o 160x160x160 segun variante) |
+| Tipos de cuantizacion | no disponible (pesos en safetensors de nnU-Net, sin cuantizaciones publicadas) |
+| Idiomas soportados | no disponible (no aplica, modelo de imagen) |
+| Licencia | Mixta: nnU-Net CC BY-NC 4.0, nnFoundationCNN CC BY-SA 4.0, COLIPRI CC BY-NC 4.0; codificador COLIPRI (microsoft/colipri) MIT |
+| Formato de pesos | safetensors (`fold_0/checkpoint_final.safetensors`) con formato de nnU-Net v2 |
 
 ## Arquitectura y entrenamiento
+Tres modelos de segmentacion 3D con la tuberia de nnU-Net v2. El primero es un nnU-Net estandar con U-Net 3D entrenado desde cero con parche de 96x160x160. El segundo, nnFoundationCNN, usa como codificador la ResEnc-L CNN de nnFoundation (102M parametros), preentrenada de forma autosupervisada en 2,1M volumenes de RM, TC y PET, con parche de 192x192x192. El tercero, COLIPRI, emplea el codificador de imagen Primus-M ViT de microsoft/colipri (144M parametros), preentrenado en TC de torax con informes, con parche de 160x160x160.
 
-Los cuatro modelos siguen el pipeline de nnU-Net v2 para segmentacion 3D `3d_fullres`. El modelo base es un U-Net 3D entrenado desde cero. Las otras tres variantes sustituyen el encoder por redes preentrenadas: nnFoundationCNN (ResEnc-L CNN de 102M parametros, preentrenada de forma auto-supervisada sobre 2,1 millones de volumenes de MRI, CT y PET), COLIPRI (ViT Primus-M de 144M parametros, preentrenado con TC de torax e informes) y Merlin (I3D ResNet152 de 122M parametros, preentrenado con TC abdominal e informes, con el decoder U-Net de sus autores).
-
-Todos se entrenaron durante 1000 epocas de 250 batches de 2 parches sobre el fold 0 de `Dataset103_ImageCASXBinary` (560 casos de entrenamiento, 80 de validacion). El checkpoint `checkpoint_best.safetensors` corresponde a la epoca con mejor media movil de pseudo-Dice en validacion e incluye el estado del optimizador. Los datos de entrenamiento proceden de ImageCAS (Zeng et al. 2023, CC BY-NC 4.0) con etiquetas de ImageCAS-X version 3 (Bransby y Paulsen, CC BY 4.0).
+Todos se entrenaron sobre el fold 0 de `Dataset103_ImageCASXBinary` (560 casos de entrenamiento y 80 de validacion de ImageCAS-X), durante 1000 epocas de 250 lotes de 2 parches cada una. Los datos proceden de ImageCAS (Zeng et al. 2023, CC BY-NC 4.0) con etiquetas de ImageCAS-X version 3 (Bransby y Paulsen, CC BY 4.0). El checkpoint guardado tras la ultima epoca no almacena el estado del optimizador. No se documenta uso de RLHF ni tecnicas de ajuste por preferencias, algo ajeno a esta tarea.
 
 ## Capacidades
-
-- Segmentacion 3D de lumen coronario en imagenes CCTA.
-- Inferencia con nnU-Net v2 mediante `nnUNetv2_predict_from_modelfolder` (commit `9920db7` en las imagenes SLE).
-- Cuatro variantes con distintos compromisos de tamano de parche y encoder.
-- Soporte de planes y metadatos de nnU-Net (`plans.json`, `dataset.json`, `dataset_fingerprint.json`).
-- No soporta generacion de texto, tool calling, agentes ni capacidades multilingues.
-- No dispone de modo thinking, vision generativa ni audio.
+- Segmentacion binaria del lumen coronario en imagenes de angio-TC coronaria (CCTA) en 3D.
+- Prediccion mediante la utilidad `nnUNetv2_predict_from_modelfolder -i <imagenes> -o <mascaras> -f 0 -m <carpeta>`.
+- Tres variantes comparables con distinto codificador y distinto tamano de parche, para analizar el impacto de la inicializacion con pesos preentrenados.
+- Soporte de inferencia reproducible dentro de las imagenes de las dos tareas de SLE (nnU-Net en el commit `9920db7`).
+- No dispone de generacion de texto, razonamiento, codigo, tool calling, agentes ni capacidades multilingues.
 
 ## Casos de uso
-
-- Segmentacion automatica de lumen coronario en estudios CCTA: el modelo genera mascaras binarias 3D del lumen a partir de volumenes de TC, sustituyendo la delineacion manual en flujos de analisis de estenosis.
-- Investigacion comparativa de encoders fundacionales: el repositorio permite reproducir la comparacion controlada entre U-Net clasico, nnFoundationCNN, COLIPRI y Merlin sobre el mismo fold y protocolo.
-- Evaluacion de modelos en tareas SLE: las dos tareas de Science's Last Exam descargan estos pesos al construirse, por lo que sirven como referencia reproducible en benchmarks clinicos.
-- Pipeline de preprocesado para cuantificacion de placa: las mascaras de lumen pueden alimentar calculos de area, diametro y grado de estenosis en herramientas de analisis vascular.
-- Validacion de generalizacion en imagen medica: al no haber visto casos de test, el repositorio sirve para evaluar tecnicas de transferencia con encoders preentrenados en dominios distintos (MRI, PET, TC abdominal).
-- Formacion y docencia en segmentacion 3D: los planes, curvas de entrenamiento (`progress.png`) y checkpoints permiten estudiar el flujo completo de nnU-Net v2 en un caso real.
+- Investigacion sobre preentrenamiento en imagen medica: comparar los tres codificadores (desde cero, nnFoundationCNN y COLIPRI) sobre el mismo fold para medir la ganancia de inicializar con volumenes autosupervisados o TC de torax con informes.
+- Evaluacion de tareas de SLE: servir como pesos de referencia para reproducir las dos tareas coronarias de Science's Last Exam, ya que las imagenes de SLE descargan este repositorio.
+- Segmentacion asistida de lumen coronario en estudios de CCTA: obtener mascaras binarias 3D del lumen dentro de un flujo nnU-Net v2 estandar, con parches de 160 a 192 cubos.
+- Linea base de comparacion en articulos o tesis: usar el modelo nnU-Net desde cero como referencia minima frente a variantes con codificador preentrenado en el mismo particionado.
+- Integracion en pipelines de investigacion hospitalaria: ejecutar `nnUNetv2_predict_from_modelfolder` sobre carpetas de volumenes y generar mascaras en lote, ajustando `pretrain_info.checkpoint_path` al directorio `pretrained/` del repositorio.
+- Reproduccion y auditoria de modelos: los ficheros `plans.json`, `dataset.json`, `dataset_fingerprint.json` y `progress.png` permiten verificar configuracion, huella del dataset y curvas de entrenamiento.
 
 ## Benchmarks y rendimiento
-
-No se han publicado resultados de benchmarks en la informacion disponible. La model card solo indica que el checkpoint seleccionado es el de mejor media movil de pseudo-Dice en validacion, sin cifras concretas.
+No se han publicado resultados de benchmarks en la informacion disponible. La model card solo indica el esquema de entrenamiento y validacion (560/80 casos, fold 0), sin metricas como Dice, Hausdorff u Hd95.
 
 ## Requisitos de hardware
-
-- VRAM estimada para inferencia: no disponible de forma explicita. Los parches de entrada van de 96x160x160 a 192x192x192, lo que condiciona el consumo; el encoder mas grande (COLIPRI, 144M) y el parche mayor (nnFoundationCNN, 192x192x192) son los mas exigentes.
-- GPU recomendadas: no disponible. Por el tamano de los parches 3D y los encoders de 100M-144M parametros, se requiere una GPU con memoria suficiente para volumenes 3D; no se especifica modelo concreto.
-- Cabe en GPU consumer: no disponible; no se indica.
-- Opciones de despliegue: nnU-Net v2 (`nnUNetv2_predict_from_modelfolder`), con checkpoints en safetensors; no se mencionan vLLM, llama.cpp, Ollama ni TGI (no aplican a segmentacion de imagen).
+- VRAM estimada: no disponible de forma explicita. Como referencia de orden de magnitud, el repositorio pesa 10,1 GB y los parches 3D llegan a 192x192x192 en la variante nnFoundationCNN, lo que exige GPUs con memoria amplia.
+- GPU recomendadas: no disponibles en la informacion proporcionada; por el tamano de parche y del codificador (hasta 144M parametros), se encuadra en GPUs tipo A100/H100 o, como minimo, RTX 4090 con suficiente VRAM para inferencia con parche reducido.
+- GPU de consumo: no confirmado; las variantes con parche de 160 y 96 cubos son mas ligeras, pero no hay cifras de consumo de memoria publicadas.
+- Despliegue: nnU-Net v2 (commit `9920db7` en las imagenes de SLE), con `nnUNetv2_predict_from_modelfolder`; no se mencionan vLLM, llama.cpp ni Ollama (no aplican a este tipo de modelo).
 - Latencia y throughput: no disponibles.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros del encoder | Contexto / parche | Licencia | Disponibilidad |
+| Modelo | Codificador | Parche (z x y x x) | Preentrenamiento | Licencia |
 |---|---|---|---|---|
-| nnU-Net (este repo) | U-Net desde cero | 96x160x160 | CC BY-NC 4.0 | Hugging Face |
-| nnFoundationCNN (este repo) | 102M | 192x192x192 | CC BY-SA 4.0 | Hugging Face |
-| COLIPRI (este repo) | 144M | 160x160x160 | CC BY-NC 4.0 | Hugging Face |
-| Merlin (este repo) | 122M | 112x128x128 | CC BY-NC 4.0 | Hugging Face |
+| nnU-Net (este repo) | U-Net de nnU-Net | 96 x 160 x 160 | Desde cero | CC BY-NC 4.0 |
+| nnFoundationCNN (este repo) | ResEnc-L CNN, 102M | 192 x 192 x 192 | 2,1M volumenes MRI/CT/PET autosupervisado | CC BY-SA 4.0 |
+| COLIPRI (este repo) | Primus-M ViT, 144M | 160 x 160 x 160 | TC de torax con informes | CC BY-NC 4.0 |
 
-No se dispone de comparativas con modelos externos de segmentacion de lumen coronario en la informacion proporcionada.
+Los tres comparten datos de entrenamiento (fold 0 de `Dataset103_ImageCASXBinary`), por lo que la comparativa directa es interna. No hay en la informacion proporcionada otros modelos de segmentacion de lumen coronario con los que comparar parametros, contexto o rendimiento.
 
 ## Limitaciones y advertencias
-
-- Licencias mixtas: los modelos nnU-Net, COLIPRI y Merlin son CC BY-NC 4.0 (uso no comercial); nnFoundationCNN es CC BY-SA 4.0 (obliga a compartir derivados con la misma licencia). El uso comercial requiere revisar `LICENSE.md` y los avisos de los encoders.
-- Los datos de entrenamiento (ImageCAS) son CC BY-NC 4.0, lo que refuerza la restriccion no comercial.
-- Entrenado solo en el fold 0 y sin casos de test vistos: el rendimiento en datos externos no esta validado en la informacion disponible.
-- No se publican metricas de benchmarks ni cifras de Dice.
-- Modelo especifico de segmentacion de lumen coronario en CCTA; no es un modelo de proposito general.
-- Riesgo de alucinacion no aplica en el sentido de generacion de texto, pero si existe riesgo de falsos positivos/negativos en la segmentacion, relevante en contexto clinico.
-- La configuracion `pretrain_info.checkpoint_path` apunta por defecto a `/app/models/pretrained/`; fuera de las imagenes SLE hay que redirigirla al directorio `pretrained/` del repositorio.
-- `COLIPRITrainer` y `MerlinTrainer` no forman parte de nnU-Net; su codigo se distribuye con las tareas SLE.
+- Licencias mixtas: el modelo nnU-Net y COLIPRI se distribuyen bajo CC BY-NC 4.0, lo que prohibe el uso comercial; el codificador nnFoundationCNN esta bajo CC BY-SA 4.0 (con obligacion de compartir igual) y el codificador de microsoft/colipri bajo MIT. Debe revisarse `LICENSE.md` antes de cualquier despliegue.
+- Los datos de entrenamiento derivan de ImageCAS (CC BY-NC 4.0) y etiquetas ImageCAS-X (CC BY 4.0), lo que condiciona igualmente la explotacion.
+- Los modelos solo se validaron en el fold 0 con 80 casos de validacion; no hay resultados en test ni metricas publicadas, por lo que el rendimiento clinico no esta demostrado.
+- No son dispositivos medicos ni sustituyen la lectura de un radiologo; cualquier uso asistencial requeriria validacion regulatoria adicional.
+- Sesgos no documentados: no se informa de sesgos por poblacion, fabricante de escaner o protocolo de adquisicion.
+- Riesgo de alucinacion en el sentido de segmentaciones erroneas o fragmentadas: no hay informacion sobre tasas de fallo ni sobre casos de anatomias atipicas.
+- La ruta `pretrain_info.checkpoint_path` apunta por defecto a `/app/models/pretrained/` (entorno de las imagenes de SLE); fuera de ese entorno hay que redirigirla al directorio `pretrained/` del repositorio.
+- `COLIPRITrainer` no forma parte de nnU-Net; su codigo viaja con las tareas de SLE y no esta incluido en este repositorio.
 
 ## Enlaces
-
 - Repositorio en Hugging Face: https://huggingface.co/miguellmartins/imagecasx-sle-models
-- Dataset: https://huggingface.co/datasets/miguellmartins/imagecasx-sle-data
-- Encoder nnFoundationCNN: https://huggingface.co/MIC-DKFZ/nnFoundationCNN
-- Encoder COLIPRI: https://huggingface.co/microsoft/colipri
-- Encoder Merlin: https://huggingface.co/stanfordmimi/Merlin
-- Licencia: LICENSE.md (en el repositorio)
+- Dataset asociado: https://huggingface.co/datasets/miguellmartins/imagecasx-sle-data
+- Codificador nnFoundationCNN: https://huggingface.co/MIC-DKFZ/nnFoundationCNN (commit `59034bb`)
+- Codificador COLIPRI: https://huggingface.co/microsoft/colipri (commit `892e42e`)
+- Licencias del repositorio: LICENSE.md (en el propio repositorio)
+- nnU-Net v2: commit `9920db7` (referencia indicada en la model card; sin URL en la informacion disponible)

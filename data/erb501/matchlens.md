@@ -2,76 +2,79 @@
 
 ## Resumen
 
-MatchLens v2 es un modelo de ranking de curriculos frente a ofertas de empleo desarrollado por el usuario erb501. No es un modelo de lenguaje generativo, sino un pipeline de regresion Ridge (scikit-learn) que opera sobre caracteristicas extraidas con el codificador de frases congelado `sentence-transformers/all-MiniLM-L6-v2`. Su tarea es predecir una puntuacion de ajuste entre un curriculum y una oferta de trabajo, util para ordenar multiples candidatos para una misma vacante.
+MatchLens v2 es un modelo de ranking de curriculos frente a ofertas de empleo publicado por el usuario erb501 en Hugging Face. No es una red neuronal generativa: es un pipeline de scikit-learn que combina un codificador de frases congelado (sentence-transformers/all-MiniLM-L6-v2) con una regresion Ridge entrenada sobre rangos relativos y calibrada con regresion isotonica a la escala 0-1. La tarea es puntuar y ordenar varios curriculos para una misma oferta.
 
-La version v2 elimina por completo la identidad del puesto (`job_position_name`) como variable predictiva: la v1 colapsaba a predicciones casi constantes (desviacion estandar de 0,018) cuando recibia categorias fuera de las 28 vistas en entrenamiento. La v2 usa solo tres caracteristicas relacionales entre el texto del curriculum y el de la oferta: similitud semantica global, similitud del bloque de educacion y cobertura semantica de habilidades. El modelo se entrena sobre el rango relativo del curriculum dentro de cada oferta y luego se calibra a la escala 0-1 mediante regresion isotonica.
+El modelo resuelve un problema concreto de los sistemas de seleccion: puntuar la adecuacion de un candidato sin depender del titulo del puesto. La version 1 usaba el nombre del puesto como caracteristica one-hot y colapsaba a predicciones casi constantes (desviacion tipica 0,018) ante categorias no vistas durante el entrenamiento; la version 2 elimina esa dependencia y calcula solo caracteristicas relacionales entre el texto del curriculo y el de la oferta.
 
-Es relevante como ejemplo de sistema de matching ligero y auditable: sin LLM, sin GPU, con licencia MIT y con un analisis de ablacion documentado que descarta caracteristicas redundantes o infladas. Su rendimiento es modesto (Spearman intra-oferta de 0,368 en validacion cruzada bloqueada), practicamente identico al de una media simple de las tres caracteristicas.
+Su relevancia es acotada pero clara: con solo tres caracteristicas semantica, de educacion y de cobertura blanda de habilidades, consigue un Spearman dentro de puesto de 0,368 +/- 0,092 en validacion cruzada bloqueada, practicamente identico al de la media simple de las tres caracteristicas (0,370 +/- 0,093). La contribucion principal no es tanto el rendimiento como la eliminacion de fuga de informacion por identidad del puesto y la reproducibilidad del pipeline.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Regresion Ridge (scikit-learn) sobre caracteristicas de embeddings congelados de `all-MiniLM-L6-v2` |
-| Parametros totales | No disponible (el artefacto es un modelo lineal; los pesos del codificador base no se reentrenan) |
-| Parametros activos | No aplica (no es MoE) |
-| Longitud de contexto | No disponible (limitada por el codificador base, no declarada en la model card) |
+| Arquitectura | Regresion Ridge (scikit-learn) sobre 3 caracteristicas de similitud coseno derivadas de un codificador de frases congelado (all-MiniLM-L6-v2) |
+| Parametros totales | No disponible para el estimador Ridge; el codificador base all-MiniLM-L6-v2 tiene aproximadamente 22,7 millones de parametros (dato no declarado en la model card) |
+| Parametros activos | No aplica |
+| Longitud de contexto | No disponible. Limitada por la ventana del codificador all-MiniLM-L6-v2, no declarada en la ficha |
 | Tipos de cuantizacion | No disponible |
-| Idiomas soportados | Ingles (`en`) |
-| Licencia | MIT (codigo y artefacto del repositorio; los datasets de origen mantienen sus propios terminos) |
-| Formato de pesos | Artefacto scikit-learn (no se declara safetensors ni GGUF) |
+| Idiomas soportados | Ingles (en) |
+| Licencia | MIT (para el codigo y el artefacto del repositorio) |
+| Formato de pesos | Artefacto de scikit-learn (libreria declarada: scikit-learn); no se indica formato safetensors ni GGUF. Tamano del repositorio: 0,0 GB |
 
 ## Arquitectura y entrenamiento
 
-El modelo es un regresor Ridge entrenado sobre tres caracteristicas calculadas con embeddings de `all-MiniLM-L6-v2` usado en modo congelado, sin fine-tuning. Las caracteristicas retenidas tras ablacion desde seis candidatas iniciales son: `semantic_similarity` (similitud coseno entre embedding del curriculum y embedding de la oferta), `education_similarity` (similitud coseno entre la educacion del candidato y los requisitos del puesto) y `skills_soft_coverage` (para cada habilidad requerida, similitud con la habilidad mas cercana del candidato, promediada). Se descartaron `skills_coverage`/`skills_jaccard` (casi siempre 0 por coincidencia exacta de cadenas), `candidate_experience_years` y `experience_gap` (correlacionadas a 0,95), `objective_responsibilities_similarity` (correlacionada a 0,72 con `semantic_similarity`) y los flags `has_*` del candidato.
+El modelo no entrena el codificador: all-MiniLM-L6-v2 se usa congelado para extraer embeddings, y sobre ellos se calculan tres caracteristicas. La primera es semantic_similarity, la similitud coseno entre el embedding del texto del curriculo y el de la oferta. La segunda es education_similarity, la similitud coseno entre la formacion del candidato y los requisitos del puesto. La tercera es skills_soft_coverage, que para cada habilidad requerida toma la similitud con la habilidad mas cercana del candidato y promedia. Se partio de seis caracteristicas candidatas y se descartaron skills_coverage y skills_jaccard (casi siempre 0 por coincidencia exacta de cadenas), candidate_experience_years y experience_gap (correlacion de 0,95 y sin senal tras eliminar redundancia), objective_responsibilities_similarity (correlacion de 0,72 con semantic_similarity) y las banderas has_* del lado del candidato. El hiperparametro alpha seleccionado es 100.
 
-El objetivo de entrenamiento no es el `matched_score` bruto, sino el rango relativo del curriculum entre los evaluados para la misma oferta. El autor justifica esta decision con una prueba explicita: entrenado sobre la puntuacion bruta, Ridge rindio peor que la media simple de las tres caracteristicas (Spearman 0,346 frente a 0,370); entrenado sobre rango, la diferencia dejo de ser significativa (0,366, p=0,12 en Wilcoxon emparejado). La salida de rango se recalibra despues a la escala 0-1 con regresion isotonica, preservando el orden (Spearman original/calibrado = 0,9966). El mejor hiperparametro fue `alpha = 100`. Los datos de entrenamiento provienen de tres datasets de Kaggle (Resume Data for Ranking, Resume Dataset y Job Description Dataset); la validacion externa uso `batuhanmtl/job_resume_fit` con 2.385 pares no vistos, que no forma parte del entrenamiento.
+El objetivo de entrenamiento es el rango relativo del curriculo entre los evaluados para el mismo puesto, no la puntuacion matched_score en bruto. La justificacion esta documentada: entrenado sobre la puntuacion bruta, Ridge rendia peor que la media simple de las tres caracteristicas (Spearman 0,346 frente a 0,370); entrenado sobre el rango, la diferencia dejo de ser significativa (0,366, p = 0,12 en una prueba de Wilcoxon emparejada). Despues se recalibra la salida con regresion isotonica a la escala 0-1, preservando el orden (Spearman entre la prediccion original y la calibrada de 0,9966). El nombre del puesto se conserva como metadato para registros y avisos de API, pero nunca contribuye a la puntuacion.
+
+Los datos de origen son tres conjuntos de Kaggle: Resume Data for Ranking, Resume Dataset y Job Description Dataset. La validacion externa se realizo con batuhanmtl/job_resume_fit, con 2.385 pares curriculo-oferta no vistos, que no se utilizo para entrenar. La validacion interna emplea validacion cruzada bloqueada con 5 particiones de curriculos x 5 de ofertas (25 divisiones), sin que un curriculo u oferta aparezca simultaneamente en entrenamiento y prueba. No se documenta RLHF, DPO ni ajuste del codificador.
 
 ## Capacidades
 
-- Prediccion de una puntuacion de ajuste curriculum-oferta en el rango 0-1 (calibrada por regresion isotonica).
-- Ranking de multiples curriculos para una misma oferta, ordenando por la puntuacion predicha.
-- Captura de sinonimos y variantes terminologicas mediante similitud semantica (por ejemplo "postgres" frente a "postgresql"), algo que la coincidencia exacta de cadenas no detecta.
-- Cobertura semantica de habilidades: empareja habilidades requeridas con las mas cercanas del candidato aunque no coincidan literalmente.
-- Independencia de la identidad del puesto: el modelo no usa `job_position_name` como variable predictiva, solo como metadato para logs y avisos de API.
-- No soporta generacion de texto, tool calling, razonamiento multi-paso, agentes ni capacidades multimodales.
-- Solo ingles.
+- Puntuacion de adecuacion curriculo-oferta en una escala 0-1 calibrada con regresion isotonica.
+- Ordenacion (ranking) de varios curriculos para una misma oferta, que es el uso previsto por el pipeline text-ranking.
+- Comparacion semantica de textos que captura sinonimos (por ejemplo, postgres y postgresql) al usar embeddings en lugar de conteo exacto de palabras, a diferencia de la version 1 basada en TF-IDF.
+- Comparacion de formacion academica frente a requisitos del puesto.
+- Cobertura blanda de habilidades: tolera variaciones de redaccion en la lista de habilidades requeridas y en las del candidato.
+- Capacidad multilingue: no. El modelo esta declarado solo para ingles.
+- Tool calling, function calling, agentes, razonamiento multi-paso, generacion de texto libre, matematica, vision o audio: no soportados. No es un modelo generativo.
+- Aviso de API sobre nombres de puesto desconocidos: la version 2 conserva job_position_name como metadato para registros y avisos, sin efecto en la puntuacion.
 
 ## Casos de uso
 
-- Triaje de candidaturas en un ATS: dado un conjunto de curriculos y una oferta, el modelo produce una puntuacion 0-1 por candidato que permite preordenar la cola de revision humana antes de que un reclutador lea los CV completos. Es adecuado porque el coste computacional es minimo (embedding con un modelo pequeno y una regresion lineal).
-- Busqueda interna de talento: al consultar una vacante interna, se puntuan los curriculos del banco de empleados y se devuelven los primeros N ordenados, usando la similitud semantica para captar perfiles con terminologia distinta a la de la oferta.
-- Filtrado previo en portales de empleo: para descartar candidaturas con ajuste muy bajo antes de aplicar reglas de negocio adicionales (ubicacion, disponibilidad), el modelo actua como primera capa de scoring con latencia baja.
-- Analisis de brechas de habilidades: la caracteristica `skills_soft_coverage` permite identificar que habilidades requeridas tienen baja cobertura en el candidato, util para generar informes de formacion o feedback automatizado.
-- Experimentacion academica en matching de documentos: como linea base reproducible y auditable (Ridge con tres caracteristicas) frente a la que comparar enfoques mas complejos de ranking.
-- Integracion en pipelines de scikit-learn: al ser un artefacto de scikit-learn, se puede serializar, versionar y desplegar con las herramientas habituales del ecosistema (MLflow, joblib) sin infraestructura de GPU.
-- Monitorizacion de calidad de matching: el metadato `job_position_name` se conserva para registrar avisos cuando llegan categorias fuera de distribucion, lo que permite auditar el comportamiento en produccion.
+- Triaje de candidaturas en un ATS: ordenar automaticamente los curriculos recibidos para una oferta usando la puntuacion 0-1 calibrada y la caracteristica skills_soft_coverage, de modo que los reclutadores revisen primero los candidatos con mayor cobertura semantica de habilidades requeridas.
+- Busqueda inversa de ofertas para un candidato: con la misma funcion de puntuacion, calcular la adecuacion de un curriculo frente a varias ofertas del catalogo y presentar las mas compatibles. Es adecuado porque las caracteristicas miden relacion entre textos, sin depender de identidad del puesto.
+- Validacion de conjuntos de datos de empleo: usar el modelo como referencia para comparar puntuaciones heuristicas de terceros (coincidencia fuzzy, coincidencia de cadenas de habilidades) en un conjunto no visto, tal como se hizo con batuhanmtl/job_resume_fit.
+- Filtrado previo en pipelines de analitica laboral: descartar pares curriculo-oferta con baja similitud semantica antes de aplicar modelos mas costosos, aprovechando que la inferencia se reduce a embeddings de un modelo de 22,7 millones de parametros y una regresion lineal.
+- Recomendacion de itinerarios formativos: comparar la formacion del candidato con los requisitos agregados de un conjunto de ofertas mediante education_similarity para identificar brechas formativas por area.
+- Auditoria de sesgo por nombre de puesto: verificar que un sistema de puntuacion no asigne puntuaciones por etiqueta de puesto. La version 2 sirve como linea base trazable (version v2, fecha 2026-10-02, ejecucion MLflow ridge_v2_rank_tuned) frente a la version 1, que colapsaba fuera de sus 28 categorias de entrenamiento.
+- Prototipado rapido en Python: al cargarse con scikit-learn y sentence-transformers, se integra en cuadernos y servicios sin requisitos de GPU, adecuado para experimentos academicos o demos internas.
 
 ## Benchmarks y rendimiento
 
-Resultados declarados por el autor en la model card (validacion externa sobre `batuhanmtl/job_resume_fit`, split `train`, 2.385 pares; los valores estan marcados como `verified: false`):
+Resultados declarados por el autor en la model card (no verificados). La tarea es text-ranking (resume-job ranking) sobre el conjunto batuhanmtl/job_resume_fit, split train, con 2.385 pares no vistos:
 
-| Metrica | Valor |
-|---|---:|
-| Spearman vs `ai_match_score` (global) | 0,706 |
-| Spearman vs `ai_match_score` (intra-categoria) | 0,550 |
-| Spearman vs `skill_string_match_score` (global) | 0,569 |
-| Spearman vs `skill_string_match_score` (intra-categoria) | 0,447 |
-| Spearman vs `fuzzy_match_score` (global) | 0,682 |
-| Spearman vs `fuzzy_match_score` (intra-categoria) | 0,532 |
+| Metrica | Valor | Verificado |
+|---|---|---|
+| Spearman frente a ai_match_score (global) | 0,706 | No |
+| Spearman frente a ai_match_score (dentro de categoria) | 0,550 | No |
+| Spearman frente a skill_string_match_score (global) | 0,569 | No |
+| Spearman frente a skill_string_match_score (dentro de categoria) | 0,447 | No |
+| Spearman frente a fuzzy_match_score (global) | 0,682 | No |
+| Spearman frente a fuzzy_match_score (dentro de categoria) | 0,532 | No |
 
-Resultados internos (validacion cruzada bloqueada, 5 folds de curriculos x 5 folds de ofertas = 25 particiones; curriculos y ofertas nunca coinciden simultaneamente en entrenamiento y test):
+Rendimiento interno (ejecucion MLflow d062f6d762ca486685fa3dbf984c4eac, validacion cruzada bloqueada de 5 particiones de curriculos x 5 de ofertas = 25 divisiones):
 
-| Metrica | Valor |
-|---|---:|
-| Mejor `alpha` de Ridge | 100 |
-| Spearman intra-oferta (media en 25 particiones) | 0,367735 ± 0,091811 |
-| Linea base: media simple de las 3 caracteristicas | 0,370 ± 0,093 |
-| Varianza explicada solo por la oferta | 28,4% |
+| Metric | Valor |
+|---|---|
+| Mejor alpha de Ridge | 100 |
+| Spearman dentro de puesto (media de 25 divisiones) | 0,367735 +/- 0,091811 |
+| Linea base: media simple de las 3 caracteristicas | 0,370 +/- 0,093 |
+| Linea base: varianza explicada solo por el puesto | 28,4% |
 
-Ajuste de `alpha` registrado en MLflow (Spearman intra-oferta medio):
+Ajuste de alpha con Spearman medio dentro de puesto:
 
-| `alpha` de Ridge | Spearman medio |
+| alpha de Ridge | Spearman medio |
 |---:|---:|
 | 0,001 | 0,366240 |
 | 0,01 | 0,366240 |
@@ -80,45 +83,44 @@ Ajuste de `alpha` registrado en MLflow (Spearman intra-oferta medio):
 | 10 | 0,366697 |
 | 100 | 0,367735 |
 
-El autor indica que ninguno de los modelos probados (Ridge, Random Forest, Gradient Boosting) supera significativamente a una combinacion simple de las tres mejores caracteristicas en este dataset.
+Ninguno de los modelos probados (Ridge, Random Forest, Gradient Boosting) supera de forma significativa a la combinacion simple de las tres mejores caracteristicas sobre este conjunto.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible de forma explicita; al tratarse de un pipeline de scikit-learn con un codificador de frases pequeno (`all-MiniLM-L6-v2`), la huella es del orden de cientos de MB, ejecutable en CPU.
-- GPU recomendadas: no se requiere GPU; cualquier CPU moderna es suficiente. Si se usa GPU, cualquier tarjeta consumer (por ejemplo RTX 3060 o superior) basta.
-- Cabe en GPU consumer: si, y tambien en CPU sin GPU dedicada.
-- Opciones de despliegue: serializacion de scikit-learn con joblib o pickle, servido mediante MLflow, FastAPI o un contenedor Python; el codificador base se carga con `sentence-transformers`. No se declaran integraciones con vLLM, llama.cpp, Ollama ni TGI, que no aplican a este tipo de artefacto.
+- VRAM estimada para inferencia: 0 GB en GPU. El estimador Ridge y el calculo de caracteristicas se ejecutan en CPU. La extracion de embeddings con all-MiniLM-L6-v2 puede hacerse en GPU de forma opcional, con menos de 2 GB de VRAM en cualquier configuracion razonable.
+- GPU recomendadas: no son necesarias. Cualquier GPU consumer (por ejemplo, RTX 3060 o RTX 4090) acelera la extraccion de embeddings; tambien funciona integramente en CPU.
+- Cabe en GPU consumer: si, pero no la requiere.
+- Opciones de despliegue: carga directa desde Python con scikit-learn y sentence-transformers, segun la libreria declarada. No se documentan servidores de inferencia como vLLM, llama.cpp, Ollama o TGI, que no encajan con la naturaleza de un estimador Tabular/lineal sobre embeddings.
 - Latencia y throughput estimados: no disponibles en la informacion proporcionada.
 
 ## Comparativa con modelos similares
 
-| Modelo | Tipo | Parametros | Contexto | Rendimiento | Licencia | Disponibilidad |
-|---|---|---|---|---|---|---|
-| MatchLens v2 | Ridge sobre embeddings congelados | No disponible | No disponible | Spearman intra-oferta 0,368 (CV bloqueada) | MIT | Hugging Face |
-| Media simple de las 3 caracteristicas | Linea base sin entrenamiento | No aplica | No disponible | Spearman intra-oferta 0,370 ± 0,093 | No aplica | Referencia interna del autor |
-| `sentence-transformers/all-MiniLM-L6-v2` | Codificador de frases | No disponible | No disponible | No disponible como ranking de curriculos | Apache-2.0 (segun el modelo base) | Hugging Face |
-| Random Forest / Gradient Boosting (probados por el autor) | Modelos de arboles sobre las mismas caracteristicas | No disponible | No disponible | No superan significativamente a la linea base | No aplica | Resultados internos |
+No se han publicado comparativas con otros modelos de la informacion disponible. Como referencia de la misma categoria evaluativa, la propia model card documenta frente a lineas base propias (ver seccion de benchmarks) y frente a la version 1 del propio modelo, que obtiene una desviacion tipica de prediccion de 0,018 ante puestos fuera de sus 28 categorias de entrenamiento. No se dispone de datos de alternativas publicas comparables de ranking curriculo-oferta.
 
-No se dispone de comparativas publicadas frente a otros sistemas de matching de curriculos en la informacion proporcionada.
+| Modelo | Parametros | Contexto | Rendimiento declarado | Licencia | Disponibilidad |
+|---|---|---|---|---|---|
+| MatchLens v2 | No disponible (Ridge + codificador de ~22,7 M) | No disponible | Spearman 0,368 interno; 0,447-0,706 externo | MIT | Hugging Face |
+| MatchLens v1 | No disponible | No disponible | Colapso fuera de sus 28 categorias (DT 0,018) | No disponible | No disponible |
+| Alternativas publicas comparables | No disponible | No disponible | No disponible | No disponible | No disponible |
 
 ## Limitaciones y advertencias
 
-- Rendimiento modesto: el Spearman intra-oferta en validacion cruzada bloqueada (0,368) es practicamente igual al de una media simple de las tres caracteristicas (0,370), por lo que el valor anadido del modelo entrenado frente a una heuristica es marginal.
-- El 28,4% de la varianza se explica solo por la oferta, lo que indica que gran parte de la senal depende del puesto y no del candidato.
-- Solo ingles: no se declara soporte para otros idiomas.
-- Dependencia del codificador base: la calidad de las similitudes semanticas esta acotada por `all-MiniLM-L6-v2`, que no se reentrena.
-- Riesgo de sesgo en datos de empleo: los datasets de origen (Kaggle) pueden contener sesgos de genero, edad, origen o tipo de puesto; el modelo no incorpora mecanismos de mitigacion declarados.
-- Riesgo de alucinacion no aplica en sentido generativo, pero si el riesgo de puntuaciones erroneas en dominios fuera de distribucion: la v1 colapsaba con categorias no vistas y la v2 elimina la identidad del puesto, aunque no se documenta el comportamiento con ofertas muy alejadas del dominio de entrenamiento.
-- Restricciones de licencia: la licencia MIT cubre el codigo y el artefacto del repositorio, pero los datasets de origen mantienen sus propios terminos, que deben revisarse antes de uso comercial.
-- Metadatos de benchmarks sin verificar: los resultados del `model-index` estan marcados como `verified: false`.
-- El modelo no es generativo: no produce explicaciones, justificaciones ni texto; solo una puntuacion numerica.
-- Uso responsable: no debe emplearse como unico criterio de decision en contratacion sin revision humana, dado el bajo rendimiento y los sesgos potenciales.
+- Rendimiento modesto: el Spearman dentro de puesto (0,368) no supera la media simple de las tres caracteristicas (0,370). El valor anadido es la reproducibilidad y la ausencia de fuga de informacion por puesto, no la precision.
+- Muestras pequenas y ruido alto: la desviacion tipica de 0,092 entre las 25 divisiones indica gran variabilidad segun que curriculos y ofertas caigan en cada particion. No se garantiza generalizacion fuera de dominios parecidos a los datos de origen.
+- Solo ingles: la model card declara unicamente en como idioma; las puntuaciones en castellano u otros idiomas no estan validadas.
+- Riesgo de alucinacion de adecuacion: al ser una puntuacion de similitud semantica, puede dar puntuaciones altas a curriculos redactados con vocabulario parecido pero con experiencia insuficiente; las caracteristicas de experiencia se descartaron por redundancia, de modo que el modelo no mide anos de experiencia.
+- Limitaciones de contexto: no se declara la longitud maxima de texto admitida; textos truncados o no representados por all-MiniLM-L6-v2 degradan las similitudes.
+- Cobertura de habilidades sensible a la redaccion: skills_soft_coverage depende de que las habilidades requeridas esten extraidas como cadenas separadas; habilidades implicitas en la descripcion del puesto no se capturan.
+- Sesgo: no se documentan mediciones de sesgo por genero, edad, origen o nombre, y las banderas del candidato se excluyeron por diseno, no porque no tuvieran senal (has_extra_curricular mostraba un efecto consistente, aunque no relacionado con la adecuacion al puesto).
+- Restricciones de licencia: la licencia MIT cubre el codigo y el artefacto del repositorio; los conjuntos de origen en Kaggle siguen sujetos a sus propios terminos, que no se detallan en la ficha y deben revisarse antes de uso comercial de los datos.
+- Advertencias de produccion: el modelo no es una decision automatizada de contratacion. Las etiquetas de referencia (ai_match_score, skill_string_match_score, fuzzy_match_score) proceden de heuristicas y de datos sinteticos o anotados, por lo que el Spearman mide acuerdo con esas referencias y no con juicio humano directo. El repositorio declara tamano 0,0 GB, sin descargas ni likes, lo que indica ausencia de uso comunitario y de validacion independiente.
+- Reproduccion: el objetivo de entrenamiento esta documentado (rango relativo seguido de calibracion isotonica), pero la model card no incluye semilla ni lista exacta de dependencias, por lo que la reproducibilidad completa no esta confirmada.
 
 ## Enlaces
 
-- Repositorio del modelo en Hugging Face: https://huggingface.co/erb501/matchlens
+- Hugging Face: https://huggingface.co/erb501/matchlens
 - Modelo base: https://huggingface.co/sentence-transformers/all-MiniLM-L6-v2
-- Dataset de validacion externa: https://huggingface.co/datasets/batuhanmtl/job_resume_fit
-- Resume Data for Ranking (Kaggle): https://www.kaggle.com/datasets/thejohnwick001/resume-data-for-ranking
-- Resume Dataset (Kaggle): https://www.kaggle.com/datasets/snehaanbhawal/resume-dataset
-- Job Description Dataset (Kaggle): https://www.kaggle.com/datasets/ravindrasinghrana/job-description-dataset
+- Conjunto de validacion externa: https://huggingface.co/datasets/batuhanmtl/job_resume_fit
+- Kaggle, Resume Data for Ranking: https://www.kaggle.com/datasets/thejohnwick001/resume-data-for-ranking
+- Kaggle, Resume Dataset: https://www.kaggle.com/datasets/snehaanbhawal/resume-dataset
+- Kaggle, Job Description Dataset: https://www.kaggle.com/datasets/ravindrasinghrana/job-description-dataset

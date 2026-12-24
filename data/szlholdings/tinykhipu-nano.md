@@ -2,96 +2,99 @@
 
 ## Resumen
 
-TinyKhipu-Nano es un artefacto sintético publicado por SZL Holdings (Stephen P. Lutar Jr.) en Hugging Face bajo licencia Apache-2.0. No es un modelo de lenguaje en el sentido convencional: se trata de un archivo NumPy (`.npz`) de 3.568 bytes que contiene un conjunto de pesos mínimos para una tarea de clasificación binaria muy acotada, decidir entre las etiquetas NAVIGATE o ABSTAIN a partir de embeddings de tokens y "handles" (identificadores candidatos). El autor lo describe explícitamente como un *test fixture* (fixture de pruebas), no como un modelo de producción.
+TinyKhipu-Nano es un fixture sintetico de muy pequeno tamano publicado por SZLHOLDINGS en un repositorio de Hugging Face etiquetado como `numpy`, `reference` y `test-fixture`. No es un modelo de lenguaje en el sentido habitual: se trata de un archivo de pesos en formato NumPy (`.npz`, 3.568 bytes) que implementa un clasificador binario de dos clases (NAVIGATE o ABSTAIN) a partir de embeddings de tokens y handles candidatos. El artefacto fue creado el 26 de noviembre de 2026 y actualizado el 21 de diciembre de 2026.
 
-La arquitectura declarada es extremadamente pequeña: una matriz de embeddings de 24 tokens por 12 dimensiones (`E`, shape `[24, 12]`), una cabeza lineal de dos clases (`W`, shape `[2, 12]`, más sesgo `b` de shape `[2]`) y un vector de puntuación de handles (`Wc`, shape `[12]`). El forward pass no se incluye en el repositorio: vive en el paquete canónico `szl_khipu` del autor. No hay `config.json` ni loader empaquetado para el Hub.
+Su relevancia es acotada pero concreta: sirve como referencia para validar un esquema de decision NAVIGATE/ABSTAIN, donde la clase por defecto es ABSTAIN, antes de gastar recursos en GPU o en modelos de mayor tamano. La propia model card advierte explicitamente de que el repositorio no contiene pesos de un modelo de produccion y de que la pasada forward vive en el paquete canonico `szl_khipu`, no en este repositorio.
 
-Su relevancia es, por tanto, metodológica más que funcional: sirve como ejemplo de publicación de artefactos con trazabilidad declarada (recibos de entrenamiento, hashes SHA-256, etiquetas de honestidad) y como banco de pruebas para el esquema NAVIGATE|ABSTAIN antes de gastar recursos en GPU. Cualquier evaluación de capacidades generativas, razonamiento o código queda fuera del alcance de este artefacto.
+El modelo pertenece a la familia "nano" de SZL Holdings y no debe confundirse con el modelo Khipu de 1.5B ni con el MLP de cuatro caracteristicas de Atelier. Toda la evidencia reportada es de naturaleza sintetica y no cuenta con verificacion independiente.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Embedding de tokens (24 tokens × 12 dimensiones) con cabeza lineal de dos clases y cabeza de puntuación de handles; no es un transformer |
-| Parametros totales | 288 en `E` + 24 en `W` + 2 en `b` + 12 en `Wc` = 326 valores `float64` (según shapes reportados) |
+| Arquitectura | Embedding de 24 tokens y 12 dimensiones con dos cabezas: clasificacion de dos clases (NAVIGATE/ABSTAIN) y scoring de handles |
+| Parametros totales | 24×12 + 2×12 + 2 + 12 = 326 parametros en float64 (inferido a partir de las formas reportadas: `E` [24,12], `W` [2,12], `b` [2], `Wc` [12]) |
 | Parametros activos | No aplica (no es MoE) |
-| Longitud de contexto | No disponible (el vocabulario reportado es de 24 tokens) |
-| Tipos de cuantizacion | No disponible; los pesos se reportan como `float64` en un archivo `.npz` |
+| Longitud de contexto | No disponible (el modelo opera sobre embeddings de tokens y handles, no sobre secuencias de texto) |
+| Tipos de cuantizacion | No disponible (pesos en `float64` sin cuantizacion) |
 | Idiomas soportados | No disponible |
 | Licencia | Apache-2.0 |
-| Formato de pesos | NumPy `.npz` (`tiny_khipu.npz`, 3.568 bytes reportados); no hay safetensors ni GGUF |
+| Formato de pesos | NumPy `.npz` (`tiny_khipu.npz`, 3.568 bytes); no incluye `config.json` ni loader empaquetado en el Hub |
 
 ## Arquitectura y entrenamiento
 
-El artefacto no es un modelo de lenguaje. Según la model card, consiste en un *mean pooling* de embeddings de tokens seguido de una cabeza lineal de clasificación binaria (NAVIGATE vs. ABSTAIN) y una puntuación adicional de handles. Los arrays reportados son `E [24, 12]`, `W [2, 12]`, `b [2]` y `Wc [12]`, todos en `float64`. El forward pass no se distribuye con los pesos: reside en el paquete `szl_khipu` del autor, y el repositorio del Hub no incluye `config.json` ni loader empaquetado.
+La arquitectura es un modelo lineal muy pequeno implementado sobre NumPy. Recibe embeddings de tokens y handles, realiza un mean-pooling sobre los embeddings de tokens y calcula scores sobre los handles candidatos. A partir de esos scores produce una de dos clases: NAVIGATE (proseguir) o ABSTAIN (abstenerse). La abstenccion no es un filtro posterior sino la clase por defecto del diseno.
 
-El entrenamiento se documenta mediante un `TRAINING_RECEIPT.json` (semilla `20260721`, 280 pasos) que el propio autor etiqueta como **REPORTED** y **SYNTHETIC**. El recibo es no firmado y el autor advierte que no establece generalización, garantía de rechazo ni preparación para producción. No se especifican número de tokens de entrenamiento, composición del dataset, ni uso de RLHF/DPO. La model card menciona además un marco denominado "Doctrine v11" con 749 declaraciones, 14 axiomas y 163 *sorries*, sin que se detalle su relación técnica con los pesos.
+Los pesos se almacenan en un archivo `.npz` con cuatro arrays: `E` con forma [24, 12] y tipo `float64`, `W` con forma [2, 12] y tipo `float64`, `b` con forma [2] y tipo `float64`, y `Wc` con forma [12] y tipo `float64`. El repositorio no incluye la implementacion de la pasada forward; esta vive en el paquete `szl_khipu` del proyecto canonico. No hay informacion sobre datos de entrenamiento, composicion del dataset, numero de tokens ni tecnicas de RLHF o DPO. La model card menciona un `TRAINING_RECEIPT.json` con semilla `20260721` y 280 pasos, pero no se detalla informacion adicional del proceso de entrenamiento.
 
 ## Capacidades
 
-- Clasificación binaria sintética entre las etiquetas NAVIGATE y ABSTAIN a partir de embeddings de tokens y handles.
-- Puntuación de handles candidatos mediante el vector `Wc`.
-- ABSTAIN se declara como clase por defecto, no como filtro posterior.
-- No se documentan capacidades de generación de texto, razonamiento, código, matemáticas, visión ni audio.
-- No se documenta soporte de tool calling ni function calling.
-- No se documenta soporte de agentes ni razonamiento multi-paso.
-- No se documentan capacidades multilingües.
-- No se documenta modo *thinking* ni ninguna capacidad especial más allá de la clasificación descrita.
+- Clasificacion binaria NAVIGATE/ABSTAIN sobre un esquema de decision de tokens y handles candidatos.
+- Scoring de handles para decidir entre proseguir o abstenerse.
+- Abstenccion por defecto como comportamiento de diseno, no como filtro posterior.
+- No soporta generacion de texto, razonamiento, codigo, matematicas ni vision.
+- No dispone de tool calling ni function calling.
+- No dispone de capacidades de agente ni de razonamiento multi-paso.
+- No dispone de capacidades multilingues documentadas.
+- No dispone de modo thinking, audio ni otras capacidades especiales.
 
 ## Casos de uso
 
-- Pruebas unitarias del esquema NAVIGATE|ABSTAIN: el artefacto permite validar contratos de entrada/salida (embeddings y handles → etiqueta) antes de invertir en cómputo GPU, tal como declara el autor en su uso previsto.
-- Verificación de pipelines de carga NumPy: sirve para comprobar que un loader lee correctamente arrays `float64` con `allow_pickle=False` y detecta formas y tipos esperados.
-- Validación de integración con el paquete `szl_khipu`: permite comprobar que el forward pass canónico consume el archivo `.npz` con la revisión correcta.
-- Pruebas de reproducibilidad y trazabilidad: el recibo de entrenamiento y el hash SHA-256 reportado permiten ensayar flujos de verificación de artefactos (aunque el hash no está firmado).
-- Docencia y demostración de publicación responsable: la model card incluye etiquetas de honestidad (SYNTHETIC, REPORTED, UNAVAILABLE) que ilustran cómo declarar limitaciones en un artefacto de ejemplo.
-- Integración en CI como fixture de regresión: al ser un archivo de 3.568 bytes, puede incluirse en suites de test sin coste de almacenamiento ni de inferencia significativos.
+- Pruebas unitarias del esquema NAVIGATE/ABSTAIN: permite validar el esquema de decision antes de gastar presupuesto en GPU o en un modelo de mayor tamano, tal como la propia model card sugiere.
+- Fixture de integracion en pipelines de CI: al ser un `.npz` diminuto de 3.568 bytes, se puede cargar en pruebas de integracion para comprobar que el contrato de inferencia espera los cuatro arrays con las formas y tipos correctos.
+- Verificacion del contrato de inferencia del paquete `szl_khipu`: sirve para comprobar que el loader del paquete canonico lee correctamente el archivo y produce scores coherentes.
+- Referencia de arquitectura minima: util como ejemplo didactico de implementacion en NumPy de un clasificador con mean-pooling de embeddings y cabeza lineal.
+- Auditoria de forma y tipos de pesos: las formas reportadas (`E` [24,12], `W` [2,12], `b` [2], `Wc` [12]) permiten comprobar la integridad estructural de un archivo de referencia.
+- Comparacion de esqueleto con otros fixtures de la misma familia: util para mantener consistencia entre distintos repositorios de referencia del proyecto antes de probar modelos mas grandes como Khipu 1.5B.
 
 ## Benchmarks y rendimiento
 
-Los únicos datos disponibles son los del recibo sintético reportado por el autor, no verificados de forma independiente:
+Los datos reportados en la model card proceden de un `TRAINING_RECEIPT.json` no firmado y se etiquetan como sinteticos y REPORTED. No son resultados de benchmarks estandar de modelos de lenguaje como MMLU, HumanEval o GSM8K.
 
-| Metrica | Valor reportado | Etiqueta |
-|---|---|---|
-| plan_valid | 1.00 | SYNTHETIC / REPORTED |
-| abstain | 1.00 | SYNTHETIC / REPORTED |
-| hallucinated | 0 | SYNTHETIC / REPORTED |
+| Metrica | Valor reportado |
+|---|---|
+| `plan_valid` | 1.00 |
+| `abstain` | 1.00 |
+| `hallucinated` | 0 |
+| `weights` | `tiny_khipu.npz` (sha256 reportado `cc8d0385b2c75079669df809d7e4823f1ad8d9d535aec511446347490b11dff9`) |
 
-El autor indica explícitamente que estos valores no constituyen una garantía de fiabilidad ni una evaluación de modelos hermanos, y que el número de muestras, la identidad del split y la generalización no están establecidos de forma independiente. No se han publicado resultados de benchmarks estándar (MMLU, HumanEval, GSM8K, etc.) en la información disponible.
+La model card aclara explicitamente que el recibo no establece el numero de muestras, la identidad del split ni la generalizacion, y que los valores no constituyen una garantia de fiabilidad ni una evaluacion independiente del modelo hermano de 1.5B. No se han publicado resultados de benchmarks en la informacion disponible mas alla de los datos sinteticos reportados.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: prácticamente nula; el archivo pesa 3.568 bytes y los arrays suman 326 valores `float64`.
-- GPU recomendadas: no se requiere GPU; cualquier CPU puede ejecutar el forward pass del paquete `szl_khipu`.
-- Cabe en cualquier GPU consumer e incluso en entornos sin GPU.
-- Opciones de despliegue: carga directa con `numpy.load(..., allow_pickle=False)` y el paquete `szl_khipu`; no hay soporte documentado para vLLM, llama.cpp, Ollama ni TGI, ya que no es un modelo de lenguaje.
-- Latencia y throughput: no disponibles; por el tamaño del artefacto, el coste computacional del forward pass es despreciable.
+- VRAM estimada para inferencia: despreciable, dado que el archivo `.npz` ocupa 3.568 bytes y los cuatro arrays en `float64` suman menos de 3 KB.
+- GPU recomendadas: no aplica; el modelo es una carga NumPy que puede ejecutarse en CPU en milisegundos.
+- Compatibilidad con GPU consumer: cabe en cualquier equipo, incluso sin GPU, dado el tamano ínfimo.
+- Opciones de despliegue: no hay loader empaquetado en el Hub; la pasada forward debe obtenerse del paquete `szl_khipu` y cargarse con `numpy.load(..., allow_pickle=False)`.
+- Latencia y throughput estimados: no disponibles; dada la naturaleza del fixture, la carga y ejecucion son efectivamente instantaneas.
 
 ## Comparativa con modelos similares
 
-No disponible. TinyKhipu-Nano no es comparable con modelos de lenguaje: no comparte categoría (clasificador binario sintético de 326 valores frente a transformers de miles de millones de parámetros). El autor menciona explícitamente que este fixture es distinto del "Atelier four-feature MLP" y del "Khipu 1.5B", pero no proporciona especificaciones de esos otros artefactos en esta model card.
+No se han encontrado modelos comparables de la misma categoria en la informacion disponible.
+
+| Modelo | Parametros | Contexto | Rendimiento | Licencia | Disponibilidad |
+|---|---|---|---|---|---|
+| TinyKhipu-Nano | 326 (inferidos) | No disponible | Sintetico (`plan_valid=1.00`, `abstain=1.00`, `hallucinated=0` reportados) | Apache-2.0 | Repositorio en HF con archivo `.npz`, sin loader empaquetado |
+| Alternativas | No disponible | No disponible | No disponible | No disponible | No disponible |
 
 ## Limitaciones y advertencias
 
-- No es un modelo de producción: el autor lo etiqueta como SOFTWARE / REFERENCE / TEST FIXTURE.
-- El forward pass no se incluye en el repositorio; depende del paquete externo `szl_khipu` y de vincular la revisión exacta del archivo.
-- El recibo de entrenamiento es no firmado; un digest sin firma no autentica autoría ni medición.
-- Los resultados reportados (plan_valid=1.0, abstain=1.0, hallucinated=0) son sintéticos y no establecen generalización.
-- Vocabulario de 24 tokens y embeddings de 12 dimensiones: no apto para texto real.
-- Sin `config.json` ni loader empaquetado para el Hub; la integración requiere código externo.
-- La model card advierte que las afirmaciones sobre energía en julios están UNAVAILABLE salvo que un medidor firmado indique MEASURED, y que "GGUF como objeto firmado" es FALSE.
-- La afirmación de unicidad de Λ se declara como conjetura abierta (Conjecture 1 OPEN), no como teorema.
-- Licencia Apache-2.0 permite uso comercial del artefacto, pero su naturaleza de fixture sintético hace que cualquier uso en producción carezca de sentido técnico.
-- Riesgo de alucinación: no aplica en el sentido generativo; el artefacto no genera texto.
+- El repositorio auditado (2026-12-21) contiene 15 archivos y 645.054 bytes en total, pero ninguno de ellos es un peso del modelo en el sentido habitual: se trata de un fixture sintetico.
+- No es un modelo de produccion; la model card lo etiqueta explicitamente como SOFTWARE / REFERENCE / TEST FIXTURE.
+- El archivo tiene 3.568 bytes en un `.npz`, pero el repositorio completo pesa 0 GB y no incluye loader ni `config.json`, por lo que la inferencia depende del paquete `szl_khipu` externo.
+- Los resultados reportados (`plan_valid=1.00`, `abstain=1.00`, `hallucinated=0`) proceden de un recibo no firmado y sintetico; no establecen generalizacion, garantia de rechazo ni preparacion para produccion.
+- No debe confundirse con el modelo Khipu de 1.5B ni con el MLP de cuatro caracteristicas de Atelier.
+- No hay informacion sobre sesgos, idiomas soportados ni limitaciones de contexto linguistico, dado que el modelo no es un modelo de lenguaje natural.
+- La licencia es Apache-2.0, lo que permite uso comercial segun los terminos estandar, pero el uso comercial no esta respaldado por ninguna garantia de funcionamiento mas alla de la coherencia local del artefacto.
+- El recibo de entrenamiento indica `honesty: REPORTED`; la unica forma de verificar autoria y medicion es mediante un digest firmado, que no esta disponible.
 
 ## Enlaces
 
-- Hugging Face: https://huggingface.co/SZLHOLDINGS/TinyKhipu-Nano
+- Repositorio Hugging Face: https://huggingface.co/SZLHOLDINGS/TinyKhipu-Nano
 - Snapshot inmutable de la model card revisada: https://huggingface.co/SZLHOLDINGS/TinyKhipu-Nano/blob/d890010f874ecafd3f2f1ef4066d84b810ba775e/README.md
-- Recibo de entrenamiento: https://huggingface.co/SZLHOLDINGS/TinyKhipu-Nano/blob/d890010f874ecafd3f2f1ef4066d84b810ba775e/TRAINING_RECEIPT.json
-- Fuente canónica (repositorio): https://github.com/szl-holdings/szl-khipu
-- README canónico del artefacto: https://github.com/szl-holdings/szl-khipu/blob/e53e3d24b22e356eb986c373aee27b3b3e7947ec/hf/TinyKhipu-Nano/README.md
-- README revisado (evidencia): https://github.com/szl-holdings/szl-khipu/blob/8d06c9333b636a86a27d88feb49097906833af30/hf/TinyKhipu-Nano/README.md
-- Demo Command Lab: https://huggingface.co/spaces/SZLHOLDINGS/szl-command-lab
-- Perfil del autor en Hugging Face: https://huggingface.co/SZLHOLDINGS
+- Fuente canonica (GitHub): https://github.com/szl-holdings/szl-khipu
+- README fuente revisado (GitHub, commit e53e3d24b22e356eb986c373aee27b3b3e7947ec): https://github.com/szl-holdings/szl-khipu/blob/e53e3d24b22e356eb986c373aee27b3b3e7947ec/hf/TinyKhipu-Nano/README.md
+- README fuente revisado (GitHub, commit 8d06c9333b636a86a27d88feb49097906833af30): https://github.com/szl-holdings/szl-khipu/blob/8d06c9333b636a86a27d88feb49097906833af30/hf/TinyKhipu-Nano/README.md
+- Command Lab (Space relacionado): https://huggingface.co/spaces/SZLHOLDINGS/szl-command-lab
+- Auditoria organizativa referenciada en la model card: SZLHOLDINGS/wave-logs, ruta `mesh/2026-12-21/org-model-audit/`
 - ORCID del autor: https://orcid.org/0009-0001-0110-4173

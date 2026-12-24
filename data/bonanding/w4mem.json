@@ -5,7 +5,7 @@
   "author": "BonanDing",
   "url": "https://huggingface.co/BonanDing/W4Mem",
   "created_at": "2026-12-13T03:52:06.000Z",
-  "updated_at": "2026-12-21T09:23:42.000Z",
+  "updated_at": "2026-12-23T07:48:44.000Z",
   "license": "s-lab-license-1.0",
   "license_family": "unknown",
   "pipeline_tag": null,
@@ -16,6 +16,7 @@
     "video-generation",
     "minecraft",
     "diffusion",
+    "arxiv:2612.35621",
     "license:other",
     "region:us"
   ],

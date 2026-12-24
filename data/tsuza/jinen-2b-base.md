@@ -2,96 +2,113 @@
 
 ## Resumen
 
-Jinen-2B-Base (自然, "jinen") es un modelo de lenguaje base de tipo transformer recurrente con mezcla de expertos (MoE) desarrollado por tsuza, entrenado desde cero sobre 11,76 mil millones de tokens brutos (9,63 mil millones de posiciones forward) en 8 GPU H100 SXM con un coste declarado de 339,16 dólares. Su arquitectura combina un preludio de 2 capas, un nucleo compartido de 4 bloques MoE que se ejecuta de forma iterativa R veces (R en {1, 2, 3}) y una coda de 2 capas, con una dimension de modelo D=1280, 10 cabezas de consulta, 2 cabezas KV y rope_theta de 500.000.
+Jinen-2B-Base es el checkpoint base preentrenado y mid-entrenado con ventana de contexto de 32.768 tokens de la familia Jinen, publicada por el desarrollador tsuza. Se trata de un modelo de lenguaje recurrente y disperso (looped-transformer con mezcla de expertos) entrenado desde cero sobre 11,76B de tokens brutos durante 16.231 + 2.140 pasos en 8× H100 SXM, con un coste declarado de 339,16 dólares.
 
-El modelo tiene 1.969.654.582 parametros unicos (1,970B), de los cuales 1.270.604.086 (1,271B) residen en GPU y 699.050.496 (0,699B) corresponden a tablas de prefijos N-grama CausalEngram v2 que pueden descargarse a CPU. Con 315,7 millones de parametros activos por pasada (~0,32B), el modelo esta disenado como una base reproducible para estudiar escalado de profundidad por bucle, caches KV latentes de dos niveles con consulta absorbida (158,0 MiB a 32k de contexto) y algoritmos de post-entrenamiento.
+Su interés no reside tanto en la memorizacion factual como en servir de base reproducible para investigar el escalado en profundidad por iteraciones del nucleo recurrente (R ∈ {1, 2, 3}), las caches KV latentes de dos niveles con query-absorption (158,0 MiB a 32k), la memoria de prefijos N-grama descargable a host (CausalEngram v2, 0,699B) y algoritmos de post-entrenamiento. Modeliza japones e ingles.
 
-Es relevante ahora porque propone una alternativa de bajo coste computacional al escalado tradicional de parametros: en lugar de entrenar modelos de 10T-28T de tokens, explora la profundidad recurrente y la memoria de prefijos descargable a host, con una ventana de contexto de 32.768 tokens y soporte para japones e ingles. Es un checkpoint base, no instruido, pensado para investigacion y post-entrenamiento posterior.
+Los pesos se distribuyen en un unico archivo `jinen-2b-base.pt` (4,1 GiB, bf16 mixto) junto a un tokenizador `DH-MinGram-65k` de 65.536 entradas, y el codigo de inferencia (incluidos kernels Triton) vive en el repositorio GitHub del autor. La licencia declarada es llama3.1.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer recurrente con MoE (2 capas Prelude + 4 bloques MoE compartidos en bucle R en {1,2,3} + 2 capas Coda), D=1280, H_q=10, H_kv=2, d_h=128, rope_theta=500.000 |
-| Parametros totales | 1.969.654.582 (1,970B) |
-| Parametros activos | 315,7M (~0,32B por pasada); 24 expertos SwiGLU enrutados Top-2 (1120d) + 1 experto compartido |
-| Longitud de contexto | 32.768 tokens (entrenamiento en dos fases: 4.096 y 32.768) |
-| Tipos de cuantizacion | No disponible (el checkpoint se publica en `mixed_bf16` con normas y routers en FP32) |
-| Idiomas soportados | Japones (ja) e ingles (en) |
-| Licencia | llama3.1 (pesos); codigo Apache-2.0 |
-| Formato de pesos | PyTorch (`.pt`, `mixed_bf16`); tokenizer en `tokenizer.json` (DH-MinGram-65k, vocabulario de 65.536 tokens, 4,70 UTF-8 B/tok en JA) |
+| Arquitectura | Looped transformer con MoE: 2 bloques Prelude + 4 bloques compartidos en bucle (× R ∈ {1,2,3}) + 2 bloques Coda; Diff-AttnRes y CausalEngram v2 |
+| Parametros totales | 1.970B (1.969.654.582, incluye cabeza Soft-MTP de 3,28M solo para entrenamiento); 1.966B unicos de inferencia |
+| Parametros activos | 315,7M (231,9M no-embedding + 83,9M de embedding atado); nucleo residente en GPU 1.267B excluyendo Engram y MTP |
+| Longitud de contexto | 32.768 tokens (preentrenamiento en 4.096; mid-training en 32.768) |
+| Tipos de cuantizacion | No disponible (checkpoint publicado en `mixed_bf16` con normas y routers en FP32) |
+| Idiomas soportados | japones (ja) e ingles (en) |
+| Licencia | llama3.1 |
+| Formato de pesos | `.pt` PyTorch (`jinen-2b-base.pt`, 4.107.467.811 bytes); tokenizador `tokenizer.json` (DH-MinGram-65k, 65.536 tokens) |
 
 ## Arquitectura y entrenamiento
 
-La arquitectura es un transformer recurrente con mezcla de expertos: 2 capas de preludio, 4 bloques MoE compartidos que se ejecutan en bucle R veces (R=1, 2 o 3) y 2 capas de coda. El nucleo MoE tiene 24 expertos SwiGLU enrutados con Top-2 y un experto compartido, con routers y RMSNorm sin atar por pasada (menos del 0,5% de los parametros). Incluye un modulo CausalEngram v2 de 0,699B de parametros con tablas de prefijos 2-grama y 3-grama con doble hash, descargable a CPU sin ocupar VRAM. La cache de estado de trabajo usa Wide-128 Gated TALA-MLA + FoX, con 112,0 MiB a 32k para R=1, 158,0 MiB para R=2 (2,43 veces menor que una GQA de 12 capas equivalente de 384,0 MiB) y 204,0 MiB para R=3.
+La topologia combina 2 bloques Prelude (Begin, SwiGLU de 3456 dimensiones), 4 bloques centrales MoE compartidos que se ejecutan en bucle R veces y 2 bloques Coda (End, SwiGLU de 3456 dimensiones), con dimension de modelo D=1280. La atencion usa cabeceras asimetricas 5+1 por grupo KV (10 cabeceras de senal y 2 de ruido), H_kv=2, d_h=128 y rope_theta=500.000; incluye Diff-AttnRes a nivel de bloque (1G) y un puente de tokens cruzado aditivo con puerta de rango 256 (AdditiveCrossTokenBridge). El MoE atado en bucle aloja 24 expertos enrutados SwiGLU (Top-2, 2816d, 1.038.090.240 parametros) mas un experto compartido siempre activo (2688d, 41.287.680 parametros), con routers y RMSNorm separados por pasada. El coste por token es de 2,14 / 2,84 GFLOPs a 32k y 1,08 / 1,43 GFLOPs a 4k. La memoria de prefijos CausalEngram v2 (0,699B, 8 hashes de n-gramas 2 y 3, en dos sitios de stem) puede residir en CPU sin ocupar VRAM de tabla.
 
-El entrenamiento se dividio en dos fases. La fase 1 (pretraining a 4k) ejecuto 16.231 pasos con contexto de 4.096, rope_theta=100.000 y 10,64B de tokens brutos (8,51B de posiciones forward con early sandwiching TST v2 seguro para EOS), usando 3D-Batched Turbo-Muon y Auto-Hybrid FP32 CE. La fase 2 (mid-training a 32k) anadio 2.140 pasos con contexto de 32.768, rope_theta=500.000, 1,12B adicionales de contexto largo y un 6% de tokens estructurados de herramientas y codigo. Los datasets citados incluyen fineweb-2, fineweb-edu, Wikipedia, swallow-code-v2, swallow-math-v2, finemath, open-web-math y OpenMathInstruct-2.
+El entrenamiento se estructuro en dos fases: Stage 1 con 16.231 pasos a contexto 4.096, rope_theta=100.000, 10,64B tokens brutos y 8,51B posiciones de avance, usando Turbo-Muon con batching 3D y entropia cruzada hibrida en FP32; Stage 2 con 2.140 pasos adicionales a contexto 32.768, rope_theta=500.000 y 1,12B tokens extra de contexto largo mezclados con un 6% de tokens estructurados de herramientas y codigo. Los datasets citados son fineweb-2, fineweb-edu, wikipedia, swallow-code-v2, swallow-math-v2, finemath, open-web-math y OpenMathInstruct-2. No se menciona RLHF ni DPO en la model card: el checkpoint es base, aunque existe una variante post-entrenada Jinen-2B (V5 Instruct) enlazada por el autor. El autor documenta ademas un head Soft-MTP de entrenamiento, caches KV latentes con absorcion de query (TALA-MLA + FoX) y decodificacion incremental.
 
 ## Capacidades
 
-- Generacion de texto autoregresiva en japones e ingles, con ventana de contexto de 32.768 tokens.
-- Modelo base (no instruido): no tiene alineacion RLHF/DPO ni modo de razonamiento explicito; esta pensado para completar texto y como punto de partida para post-entrenamiento.
-- Razonamiento y matematicas basicas derivadas de los datos de entrenamiento (finemath, open-web-math, OpenMathInstruct-2, swallow-math-v2).
-- Generacion y completado de codigo, con datos de swallow-code-v2 y un 6% de tokens de codigo/herramientas en la fase 2.
-- Soporte de contexto largo mediante la cache TALA-MLA y el modulo CausalEngram v2 de prefijos N-grama.
-- Escalado de profundidad configurable en inferencia (R=1, 2 o 3) sin cambiar los pesos.
-- Capacidades multilingues limitadas a japones e ingles.
-- No dispone de tool calling nativo, vision, audio ni modo de pensamiento, al ser un checkpoint base.
+- Generacion de texto autoregresiva y modelado de lenguaje en japones e ingles.
+- Complemento base para post-entrenamiento e investigacion: el checkpoint esta pensado como punto de partida para SFT y algoritmos posteriores.
+- Soporte de contexto largo hasta 32.768 tokens, con muestras de mid-training de hasta 32k.
+- Capacidad de codigo y matemáticas heredada de la mezcla de entrenamiento (swallow-code-v2, swallow-math-v2, finemath, open-web-math, OpenMathInstruct-2) y de tokens estructurados de herramientas.
+- Escalado configurable de profundidad por iteraciones del nucleo recurrente (R=1, 2 o 3), con distintos compromisos de calidad y velocidad.
+- Cache KV compacta (112–204 MiB segun R) y memoria de prefijos descargable a CPU para reducir VRAM.
+- No hay evidencia de soporte de tool calling, function calling, agentes o razonamiento multi-paso en este checkpoint base; dichas capacidades corresponden a la variante Instruct no incluida aqui.
 
 ## Casos de uso
 
-- Investigacion en escalado de profundidad recurrente: permite comparar R=1, R=2 y R=3 sobre el mismo checkpoint para estudiar el efecto del bucle en BPB y NLL sin reentrenar.
-- Post-entrenamiento y fine-tuning: al ser un base limpio y reproducible, sirve como punto de partida para SFT, DPO o RLHF en japones e ingles.
-- Experimentos de memoria de contexto largo: su cache de 158,0 MiB a 32k y el modulo CausalEngram descargable a CPU facilitan probar tecnicas de atencion latente y prefijos N-grama en hardware modesto.
-- Generacion de codigo en prototipos: con datos de swallow-code-v2 y un 6% de tokens de herramientas, puede usarse para completado de codigo en pipelines de investigacion, aunque su HumanEval 0-shot es del 4,9%.
-- Procesamiento de documentos largos en japones: la ventana de 32k y el tokenizador DH-MinGram-65k (4,70 UTF-8 B/tok en JA) permiten tareas de resumen o extraccion sobre textos extensos.
-- Docencia y reproduccion de arquitecturas MoE: el coste declarado de 339,16 dólares y los kernels Triton publicados permiten replicar el entrenamiento en un entorno academico.
-- Evaluacion de tecnicas de decodificacion incremental: la clase `IncrementalDecodeSession` del repositorio facilita medir latencia y throughput con distintas configuraciones de bucle.
+- Investigacion en arquitecturas recurrentes: el modelo permite comparar directamente R=1, 2 y 3 dentro del mismo checkpoint para estudiar profundidad efectiva frente a coste, con metricas publicadas de BPB en holdout japones (0,93117 → 0,83870 → 0,83827).
+- Laboratorio de eficiencia de memoria: su cache KV de 158,0 MiB a 32k con R=2 frente a 360,0 MiB de un MLA de un solo nivel o 384,0 MiB de un GQA de 12 capas lo hace idoneo para evaluar esquemas de cache latente y descarga a CPU.
+- Experimentos de memoria de prefijos: CausalEngram v2 (0,699B, 0 MiB en VRAM cuando se fija en CPU) sirve para probar tecnicas de recuperacion N-grama en documentos largos sin ampliar el estado GPU.
+- Fine-tuning en japones para dominios concretos: con 65.536 entradas de vocabulario y 4,70 bytes UTF-8 por token en japones, resulta una base barata para SFT sobre corpus nipones o bilingues con 32k de contexto.
+- Evaluacion de calidad en codigo y matemáticas: su mezcla de entrenamiento incluye corpora especificos, por lo que sirve como linea base de ablacion en generacion de codigo completo en zero-shot greedy.
+- Prototipado con GPU de consumo: el checkpoint cabe en una RTX 4090 con 4,12–4,26 GiB de VRAM estable a 512 de contexto y R=2, y ofrece 272,3–574,0 tok/s segun configuracion.
+- Validacion de kernels Triton personalizados: el repositorio incluye kernels Triton y sesiones de decode incremental, utiles para comprobar optimizaciones de atencion y offload.
 
 ## Benchmarks y rendimiento
 
 | Metrica | R=1 (8L) | R=2 (12L) | R=3 (16L) | Notas |
-|---|---|---|---|---|
-| holdout_ja BPB (NLL) | 0,93117 (3,1429) | 0,83870 (2,8525) | 0,83827 (2,8530) | Mejora de -0,0925 BPB de R=1 a R=2; R=3 satura antes del post-entrenamiento V5 |
-| val_code_tool NLL | 1,0604 | 0,8891 | 0,8883 | Ganancia en decil 10 de alta entropia: +0,0055 nats |
-| HumanEval (0-shot greedy) | no disponible | 4,9% | no disponible | Completado de codigo base con 11,8B tokens |
-| NIAH bilingue no visto (4k/8k/16k/32k) | no disponible | 90 / 40 / 60 / 20% | no disponible | Inspirado en RULER, 5 profundidades x 2 idiomas |
+|---|---:|---:|---:|---|
+| holdout_ja BPB (NLL) | 0,93117 (3,1429) | 0,83870 (2,8525) | 0,83827 (2,8530) | -0,0925 BPB de R=1 a R=2; R=3 satura antes del post-entrenamiento |
+| val_code_tool NLL | 1,0604 | 0,8891 | 0,8883 | Ganancia en decil 10 de alta entropia +0,0055 nats |
+| HumanEval (0-shot greedy) | no disponible | 4,9% | no disponible | Completado base sobre 11,8B tokens |
+| NIAH bilingue no visto (4k/8k/16k/32k) | no disponible | 90 / 40 / 60 / 20% | no disponible | 5 profundidades × 2 idiomas |
+
+| Rendimiento de decodificacion (RTX 4090) | 512 ctx | 32k rellenado | Cache |
+|---|---:|---:|---:|
+| R=1 en GPU | 574,0 tok/s | 468,0 tok/s | 112,0 MiB (3.584 B/tok) |
+| R=1 con offload CPU | 391,5 tok/s | 408,3 tok/s | 112,0 MiB |
+| R=2 en GPU | 365,6 tok/s | 294,8 tok/s | 158,0 MiB (5.056 B/tok) |
+| R=2 con offload CPU | 272,3 tok/s | 264,3 tok/s | 158,0 MiB |
+| R=3 en GPU | 264,7 tok/s | 214,5 tok/s | 204,0 MiB (6.528 B/tok) |
+| R=3 con offload CPU | 214,6 tok/s | 197,7 tok/s | 204,0 MiB |
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: el nucleo en GPU ocupa 1,271B de parametros; en `mixed_bf16` el checkpoint pesa 4,1 GB. Con R=2 el estado estable en GPU es de 2,81 GiB con offload de CPU y 4,12 GiB sin offload.
-- GPU recomendadas: el entrenamiento se realizo en 8x H100 SXM; para inferencia se reportan mediciones en 1x RTX 4090.
-- Cabe en GPU de consumo: si, en RTX 4090 con 24 GB de VRAM, con margen amplio gracias al offload del modulo CausalEngram a CPU.
-- Opciones de despliegue: el repositorio oficial usa PyTorch con kernels Triton (`pip install -e .` desde github.com/tsuzakiii/jinen). No se mencionan integraciones con vLLM, llama.cpp, Ollama ni TGI.
-- Latencia y throughput estimados: a 32k de contexto en 1x RTX 4090, 574,0 tok/s con R=1 en GPU y 391,5 tok/s con offload a CPU; 365,6 tok/s con R=2 en GPU y 272,3 tok/s con offload a CPU. Coste computacional de 2,23 GFLOPs/tok con R=2 y 2,84 GFLOPs/tok con R=3.
+- VRAM estimada en bf16: nucleo residente en GPU de 1.267B parametros (1.270B con MTP); en la medicion del autor con R=2 se observan 4,12–4,26 GiB estables y 2,81–2,95 GiB con prefill troceado.
+- Pico de prefill de un solo disparo a 32k: 10,32 GiB.
+- GPU recomendadas para produccion: A100, H100 o tarjetas con al menos 12–16 GiB; el propio entrenamiento se hizo en 8× H100 SXM.
+- GPU de consumo: cabe en RTX 4090 en todas las profundidades; R=2 consume 4,12–4,26 GiB y R=3 anade 46,0 MiB de cache respecto a R=2.
+- Opciones de despliegue: codigo propio `diff_loop_llm` instalado desde GitHub (`pip install -e .`), con kernels Triton y `IncrementalDecodeSession`; no se documenta soporte para vLLM, llama.cpp, Ollama ni TGI.
+- Throughput en RTX 4090: entre 214,5 y 574,0 tok/s segun R, longitud de contexto y offload; la cache de estado de trabajo reduce el coste a 3.584–6.528 B/token segun R.
+- Offload: CausalEngram v2 puede fijarse en CPU con 0 MiB de VRAM en tablas; la cache de trabajo admite offload parcial manteniendo tasas de 197,7–408,3 tok/s.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Licencia | Disponibilidad |
+| Modelo | Parametros | Contexto | Formato y disponibilidad | Licencia |
 |---|---|---|---|---|
-| Jinen-2B-Base | 1,970B totales / 0,32B activos | 32.768 | llama3.1 | Hugging Face (tsuza/Jinen-2B-Base) |
-| Jinen-2B (V5 Instruct) | misma familia | 32.768 | llama3.1 | Hugging Face (tsuza/Jinen-2B) |
-| Alternativas de ~2B densos | ~2B | variable | variable | no disponible en la informacion proporcionada |
+| Jinen-2B-Base | 1,966B unicos; 315,7M activos | 32.768 | `.pt` propio en Hugging Face; requiere `diff_loop_llm` | llama3.1 |
+| Jinen-2B (V5 Instruct) | Misma base, post-entrenada | 32k (heredado) | Enlace del autor, datos no disponibles | llama3.1 |
+| Modelos densos de ~2B con 32k | ~2B, sin MoE | 32.768 | safetensors/GGUF habituales | no disponible |
 
-No se dispone de datos comparativos con otros modelos de la misma categoria en la informacion proporcionada. La comparacion mas directa es con la variante instruida de la misma familia, Jinen-2B (V5 Instruct), que anade post-entrenamiento sobre este checkpoint base.
+No se han publicado en la informacion disponible comparaciones con modelos equivalentes de terceros; el autor posiciona el modelo frente a SLMs comerciales entrenados con 10T–28T de tokens, sin caer en la memorizacion factual.
 
 ## Limitaciones y advertencias
 
-- Es un modelo base sin alineacion: puede generar contenido sesgado, ofensivo o factualmente incorrecto; no debe usarse directamente en produccion sin post-entrenamiento.
-- Riesgo de alulcinacion alto en conocimiento factual: el entrenamiento con 11,76B de tokens es muy inferior a los 10T-28T de modelos comerciales, por lo que la memorizacion factual es limitada.
-- Rendimiento en codigo bajo: HumanEval 0-shot del 4,9% en R=2, insuficiente para tareas de programacion en produccion.
-- Contexto largo con rendimiento degradado: NIAH bilingue cae al 20% a 32k y al 40% a 8k, por lo que la ventana de 32k no garantiza recuperacion fiable de informacion en todos los casos.
-- Idiomas limitados a japones e ingles; no hay soporte declarado para castellano.
-- Licencia llama3.1 para los pesos: impone restricciones de uso comercial y requiere revision de los terminos de la licencia Llama 3.1 antes de cualquier despliegue.
-- El codigo es Apache-2.0, pero los pesos siguen la licencia llama3.1; hay que respetar ambas.
-- No hay integraciones estandar de despliegue (vLLM, llama.cpp, Ollama, TGI); requiere el repositorio oficial y kernels Triton.
-- El checkpoint se publica en `mixed_bf16` con normas y routers en FP32; no se ofrecen versiones cuantizadas oficiales.
-- El modelo se creo en diciembre de 2026 segun los metadatos; verificar la vigencia de los enlaces y del repositorio antes de usarlo.
+- Es un checkpoint base: no ha recibido RLHF ni DPO, por lo que el seguimiento de instrucciones y la seguridad de salida no estan garantizados.
+- HumanEval zero-shot de 4,9% indica capacidad de codigo limitada en la base pese a la mezcla de datos.
+- NIAH bilingue cae a 20% a 32k y 40% a 8k en la evaluacion RULER-inspired, con degradacion apreciable en el extremo de la ventana.
+- Entrenamiento de solo 11,76B de tokens brutos: el conocimiento factual sera inferior al de modelos entrenados con ordenes de magnitud mas de tokens.
+- Idiomas limitados a japones e ingles; no se documenta cobertura de castellano ni otros idiomas.
+- Riesgo de alucinacion propio de un modelo base sin post-entrenamiento; requiere SFT o validacion externa antes de uso de cara al usuario.
+- Licencia llama3.1: debe revisarse el texto de la licencia y sus condiciones de atribucion y uso comercial antes de desplegar.
+- Dependencia de codigo propio y kernels Triton; no hay integraciones estandar (vLLM, llama.cpp, TGI) documentadas, lo que complica el despliegue en entornos productivos.
+- El pico de prefill de un solo disparo a 32k (10,32 GiB) puede agotar GPUs de 12 GiB; conviene usar prefill troceado.
+- Pros y contras de R: R=3 mejora marginalmente el BPB sobre R=2 (0,83827 frente a 0,83870) pero reduce el throughput de 365,6 a 264,7 tok/s a 512 de contexto.
+- El checkpoint incluye pesos de la cabeza Soft-MTP (3,28M) que no se usan en inferencia; conviene excluirlos al cargar.
+- Autor con 0 descargas y 0 likes en el repositorio: modelo reciente (creado el 2026-12-16) sin validacion independiente publicada.
 
 ## Enlaces
 
-- Hugging Face: https://huggingface.co/tsuza/Jinen-2B-Base
-- Variante instruida: https://huggingface.co/tsuza/Jinen-2B
-- GitHub y kernels Triton: https://github.com/tsuzakiii/jinen
-- Technical Report (PDF): https://github.com/tsuzakiii/jinen/blob/main/paper/Jinen_Technical_Report.pdf
-- Datasets citados: HuggingFaceFW/fineweb-2, HuggingFaceFW/fineweb-edu, wikimedia/wikipedia, tokyotech-llm/swallow-code-v2, tokyotech-llm/swallow-math-v2, HuggingFaceTB/finemath, open-web-math/open-web-math, nvidia/OpenMathInstruct-2
+- [Hugging Face: tsuza/Jinen-2B-Base](https://huggingface.co/tsuza/Jinen-2B-Base)
+- [Hugging Face: tsuza/Jinen-2B (V5 Instruct)](https://huggingface.co/tsuza/Jinen-2B)
+- [Repositorio GitHub con kernels Triton](https://github.com/tsuzakiii/jinen)
+- [Informe tecnico (PDF)](https://github.com/tsuzakiii/jinen/blob/main/paper/Jinen_Technical_Report.pdf)
+- [HuggingFaceFW/fineweb-2](https://huggingface.co/datasets/HuggingFaceFW/fineweb-2)
+- [HuggingFaceFW/fineweb-edu](https://huggingface.co/datasets/HuggingFaceFW/fineweb-edu)
+- [tokyotech-llm/swallow-code-v2](https://huggingface.co/datasets/tokyotech-llm/swallow-code-v2)
+- [tokyotech-llm/swallow-math-v2](https://huggingface.co/datasets/tokyotech-llm/swallow-math-v2)
+- [HuggingFaceTB/finemath](https://huggingface.co/datasets/HuggingFaceTB/finemath)
+- [nvidia/OpenMathInstruct-2](https://huggingface.co/datasets/nvidia/OpenMathInstruct-2)

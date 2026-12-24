@@ -45,23 +45,23 @@
     },
     {
       "title": "Facebook - log in or sign up",
-      "url": "https://www.facebook.com/",
+      "url": "https://m.facebook.com/",
       "snippet": "Create an account or log into Facebook. Connect with friends, family and other people you know. Share photos and videos, send …"
     },
     {
-      "title": "Log into Facebook",
-      "url": "https://www.facebook.com/login.php/",
+      "title": "Facebook - log in or sign up",
+      "url": "https://secure.facebook.com/",
       "snippet": "Log into Facebook to start sharing and connecting with your friends, family, and people you know."
     },
     {
       "title": "Facebook",
       "url": "https://l.facebook.com/facebook/",
-      "snippet": "2 hours ago · Finding our rhythm in the park and our people on Facebook. 💃 Emma Sutton-Williams is back on Facebook, sharing …"
+      "snippet": "9 hours ago · Finding our rhythm in the park and our people on Facebook. 💃 Emma Sutton-Williams is back on Facebook, sharing …"
     },
     {
-      "title": "Facebook - Meta",
-      "url": "https://www.meta.com/fr-fr/facebook-app/",
-      "snippet": "Facebook vous permet d’échanger avec vos proches ainsi qu’avec des communautés d’internautes qui partagent vos centres d’intérêt."
+      "title": "Facebook",
+      "url": "https://m.facebook.com/%F0%9D%91%AA%F0%9D%92%90%F0%9D%92%8E%F0%9D%92%91%F0%9D%92%82%F0%9D%92%8F%F0%9D%92%9A-%F0%9D%92%",
+      "snippet": "Connect with friends, share updates, and discover content on Facebook."
     }
   ]
 }

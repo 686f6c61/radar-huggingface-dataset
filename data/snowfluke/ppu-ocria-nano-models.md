@@ -2,85 +2,92 @@
 
 ## Resumen
 
-OCRia-nano-1 es un sistema de OCR y análisis de documentos desarrollado por LlamaIndex, Inc. Este repositorio concreto (`snowfluke/ppu-ocria-nano-models`) es un espejo no oficial ni modificado de los ficheros del modelo original `llamaindex/OCRia-nano-1`, versión v1.0.0, publicado por un tercero (snowfluke) para servir como fuente de descarga alternativa a la herramienta `ppu-ocria-nano`. No se trata de un modelo de lenguaje generativo, sino de un conjunto de modelos especializados que cubren detección de líneas de texto, enrutado por sistema de escritura, reconocimiento de caracteres en varios alfabetos y análisis de layout (tablas).
+`snowfluke/ppu-ocria-nano-models` es un espejo no modificado de los ficheros del modelo OCRia-nano v1.5.0, desarrollado originalmente por LlamaIndex, Inc. y publicado en el repositorio `llamaindex/OCRia-nano`. No es un modelo de lenguaje generativo, sino un conjunto de modelos ONNX especializados en OCR y analisis de documentos: un detector de lineas de texto, un enrutador de sistemas de escritura, cuatro reconocedores (Latin, CJK, RTL y world-script) y un modulo de layout de tablas denominado LayoutNet.
 
-El paquete se distribuye exclusivamente en formato ONNX e incluye un detector de líneas (`det.onnx`), un router de scripts (`router.onnx`), cuatro reconocedores especializados (latino, CJK, RTL para árabe y hebreo, y "world-script") y un modelo de layout llamado LayoutNet (`tablenet.onnx`). Cada reconocedor va acompañado de su fichero de charset y, en algunos casos, de metadatos con umbrales o configuración.
+El paquete ocupa aproximadamente 0,1 GB e incluye tambien los ficheros de la version v1.0.0 (OCRia-nano-1) que consume la libreria `ppu-ocria-nano` 0.1.x. Su proposito es servir como copia de respaldo cuando falla la descarga desde el repositorio de LlamaIndex; la libreria verifica el tamano y el SHA-256 de cada fichero contra los valores fijados por LiteParse crates-v2.23.3.
 
-La relevancia de este repositorio es operativa: actúa como copia de seguridad verificable (con SHA-256 fijados por la librería LiteParse crates-v2.21.2) para que la herramienta `ppu-ocria-nano` pueda seguir funcionando si la descarga desde el repositorio original de LlamaIndex falla. La licencia es restrictiva y limita explícitamente el uso comercial por parte de entidades con ingresos o financiación superiores a 2 millones de dólares, así como el uso para productos que compitan con LlamaParse o LlamaCloud.
+Su relevancia radica en que ofrece un pipeline de OCR multiescritura y extraccion de tablas ejecutable en CPU mediante ONNX Runtime, con pesos en int8 y una variante uint8 para el reconocedor latino destinada a procesadores x86-64 sin VNNI. La licencia, sin embargo, es restrictiva (AI Pubs Open RAIL-M modificada) y limita el uso comercial en determinados supuestos.
 
-## Especificaciones técnicas
+## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Pipeline de modelos ONNX especializados: detector de líneas de texto, router de scripts, reconocedores por alfabeto (latino, CJK, RTL, world-script) y LayoutNet para layout y tablas |
+| Arquitectura | Pipeline de modelos ONNX: detector de lineas de texto, enrutador de escritura, reconocedores por sistema de escritura y LayoutNet para tablas |
 | Parametros totales | no disponible |
-| Parametros activos | no disponible (no es MoE) |
-| Longitud de contexto | no disponible (no es un modelo de contexto de tokens; procesa imágenes de líneas de texto) |
-| Tipos de cuantizacion | no disponible (los ficheros se distribuyen en ONNX tal cual) |
-| Idiomas soportados | no disponible como lista cerrada; por los reconocedores incluidos: alfabeto latino, CJK (chino, japonés, coreano), RTL (árabe y hebreo) y un reconocedor "world-script" para otros sistemas de escritura |
-| Licencia | ocria-nano-1-license (licencia AI Pubs Open RAIL-M modificada) |
-| Formato de pesos | ONNX (`det.onnx`, `router.onnx`, `rec_latin.onnx`, `rec_cjk.onnx`, `rec_rtl.onnx`, `rec_world.onnx`, `tablenet.onnx`) más ficheros JSON de charset y metadatos |
+| Parametros activos | no disponible |
+| Longitud de contexto | no disponible (no es un modelo autoregresivo de lenguaje) |
+| Tipos de cuantizacion | Pesos int8 en los ficheros `.onnx`; variante uint8 para el reconocedor latino (`rec_latin.u8.onnx`) |
+| Idiomas soportados | no disponible como lista cerrada; cubre escritura latina, CJK (chino, japones, coreano), RTL (arabe y hebreo) y world-script |
+| Licencia | OCRia-nano-1 license (AI Pubs Open RAIL-M modificada) |
+| Formato de pesos | ONNX (`.onnx`), mas cabeceras binarias (`tablenet_axial.bin`) y ficheros auxiliares JSON (charsets y metadatos) |
 
 ## Arquitectura y entrenamiento
 
-El repositorio no documenta la arquitectura interna de cada componente. Por la estructura de ficheros se deduce un pipeline típico de OCR en varias etapas: un detector de líneas de texto (`det.onnx` con umbral en `det.meta.json`), un router que clasifica el sistema de escritura de cada región (`router.onnx`), y reconocedores específicos por alfabeto (`rec_latin`, `rec_cjk`, `rec_rtl`, `rec_world`), cada uno con su charset JSON. Adicionalmente, `tablenet.onnx` implementa LayoutNet para detección de tablas y estructura de layout.
+El repositorio no contiene un unico modelo neuronal, sino una coleccion de componentes ONNX que LiteParse orquesta en un pipeline de OCR. El detector (`det.onnx`, con umbral en `det.meta.json`) localiza lineas de texto. El enrutador (`router.onnx`) clasifica cada region segun su sistema de escritura. A continuacion se invoca el reconocedor correspondiente: `rec_latin.onnx`, `rec_cjk.onnx`, `rec_rtl.onnx` o `rec_world.onnx`, cada uno acompanado de su fichero de caracteres (`*.charset.json`) y de metadatos (`*.meta.json`). El modulo `tablenet.onnx` junto con `tablenet_axial.bin` se encarga de la deteccion de estructuras de layout y rejillas de tablas.
 
-No se dispone de información sobre el conjunto de datos de entrenamiento, el número de tokens o imágenes, ni sobre si se aplicaron técnicas de ajuste fino supervisado o preferencias. Tampoco se documentan innovaciones técnicas como decodificación especulativa o atención lineal, ya que no es un modelo de lenguaje. El repositorio es una copia byte a byte del original de LlamaIndex, con SHA-256 verificados por la librería LiteParse crates-v2.21.2.
+No se proporciona informacion sobre el numero de parametros, la arquitectura interna de cada red (tipos de capas, atencion o CNN), el volumen de datos de entrenamiento, la composicion del dataset ni si se emplearon tecnicas de alineacion o ajuste fino. Tampoco se documenta el proceso de cuantizacion mas alla de indicar que los ficheros `.onnx` usan pesos int8 y que `rec_latin.u8.onnx` almacena los pesos del reconocedor latino en uint8 porque la copia int8 produce salidas distintas en procesadores x86-64 sin VNNI.
 
 ## Capacidades
 
-- Detección de líneas de texto en imágenes de documentos mediante `det.onnx`.
-- Enrutado automático por sistema de escritura mediante `router.onnx`.
-- Reconocimiento óptico de caracteres en alfabeto latino (`rec_latin.onnx`).
-- Reconocimiento OCR para chino, japonés y coreano (`rec_cjk.onnx`).
-- Reconocimiento OCR para árabe y hebreo (`rec_rtl.onnx`).
-- Reconocimiento OCR para otros sistemas de escritura agrupados en `rec_world.onnx`.
-- Análisis de layout y detección de tablas mediante LayoutNet (`tablenet.onnx`).
-- Integración con la herramienta `ppu-ocria-nano` como fuente de descarga de respaldo.
-- No soporta tool calling, function calling, agentes ni razonamiento multi-step: es un pipeline de visión/OCR, no un modelo generativo.
-- No se documentan capacidades multimodales más allá del OCR y el análisis de layout.
+- Deteccion de lineas de texto en imagenes de documentos mediante `det.onnx`.
+- Enrutamiento automatico por sistema de escritura mediante `router.onnx`.
+- Reconocimiento de texto en escritura latina, CJK, arabe y hebreo, y cobertura world-script.
+- Extraccion de estructura de documentos y rejillas de tablas con LayoutNet (`tablenet.onnx` y `tablenet_axial.bin`).
+- Ejecucion en CPU con ONNX Runtime, con verificacion de integridad por SHA-256 y tamano.
+- Variante uint8 del reconocedor latino para CPU x86-64 sin VNNI.
+- No dispone de generacion de texto, razonamiento, codigo, tool calling, capacidades de agente ni modo de pensamiento.
 
 ## Casos de uso
 
-- Digitalización de documentos con múltiples alfabetos: el router y los reconocedores permiten procesar documentos que mezclan latino, CJK y RTL en una misma página, seleccionando el reconocedor adecuado por región.
-- Extracción de tablas de informes y facturas: LayoutNet (`tablenet.onnx`) detecta la estructura de tablas, lo que permite reconstruir filas y columnas para su posterior procesamiento.
-- Pipeline OCR de respaldo en producción: la herramienta `ppu-ocria-nano` usa este repositorio cuando falla la descarga desde LlamaIndex, garantizando continuidad operativa con ficheros verificados por SHA-256.
-- Procesamiento de documentos en árabe y hebreo: el reconocedor `rec_rtl.onnx` cubre estos alfabetos, útil en entornos administrativos o legales con documentación en esos idiomas.
-- Digitalización de archivos CJK: `rec_cjk.onnx` permite extraer texto de documentos en chino, japonés y coreano para indexación o búsqueda.
-- Investigación en OCR multilingüe: al ser una copia verificable del original, sirve como referencia reproducible para experimentos académicos (uso permitido bajo la licencia para Research Purposes).
-- Integración en sistemas de gestión documental: el pipeline ONNX puede ejecutarse en entornos con runtime ONNX sin necesidad de GPUs de gran tamaño, aunque no se documentan requisitos concretos.
+- Digitalizacion de archivador administrativo: el pipeline detecta lineas, enruta por escritura y reconoce texto en documentos escaneados, lo que permite indexar expedientes sin depender de servicios en la nube.
+- Extraccion de tablas de facturas y albaranes: `tablenet.onnx` con `tablenet_axial.bin` reconstruye la rejilla de la tabla y los reconocedores recuperan el contenido de cada celda.
+- Procesamiento de documentos multilingues: el enrutador `router.onnx` selecciona entre reconocedores Latin, CJK, RTL y world-script, lo que resulta adecuado para fondos documentales con mezcla de idiomas.
+- Digitalizacion de documentos en arabe y hebreo: `rec_rtl.onnx` cubre textos en escritura de derecha a izquierda con su conjunto de caracteres propio.
+- Integracion en pipelines locales de OCR en CPU: el formato ONNX y los pesos int8 permiten desplegar en servidores sin GPU, y la variante uint8 evita discrepancias en CPU x86-64 sin VNNI.
+- Verificacion de integridad en entornos aislados: el repositorio replica los SHA-256 fijados por LiteParse crates-v2.23.3, de modo que puede usarse como fuente de respaldo en despliegues con control estricto de dependencias.
+- Procesamiento de documentos con mezcla de texto y tablas: la combinacion del detector, los reconocedores y LayoutNet permite separar regiones de texto de regiones tabulares en una misma pagina.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la información disponible.
+No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible. Al ser modelos ONNX especializados (detector, router, reconocedores y LayoutNet), el consumo es previsiblemente muy inferior al de un LLM, pero no se documentan cifras.
-- GPU recomendadas: no disponible.
-- Compatibilidad con GPU de consumo: no disponible; al ser ONNX, puede ejecutarse en CPU o en GPU compatibles con ONNX Runtime, pero no se especifican modelos concretos.
-- Opciones de despliegue: ONNX Runtime (formato nativo); la herramienta `ppu-ocria-nano` (Rust, según la referencia a LiteParse crates) consume estos ficheros. No se documenta soporte para vLLM, llama.cpp, Ollama ni TGI, que no aplican a este tipo de modelos.
-- Latencia y throughput estimados: no disponible.
+- Inferencia en CPU mediante ONNX Runtime; el repositorio completo ocupa aproximadamente 0,1 GB, por lo que la huella de memoria es reducida en comparacion con modelos de lenguaje.
+- No se especifican requisitos de VRAM ni se documenta soporte GPU; el diseno apunta a ejecucion en CPU.
+- No se indican GPU recomendadas (A100, H100, RTX 4090 u otras).
+- No consta que requiera GPU de consumo; el paquete esta pensado para ejecutarse en CPU, incluida la variante uint8 para procesadores x86-64 sin VNNI.
+- Opciones de despliegue: ONNX Runtime a traves de LiteParse crates-v2.23.3 y de la libreria `ppu-ocria-nano` 0.1.x. No se documenta soporte de vLLM, llama.cpp, Ollama ni TGI, que no aplican a este tipo de modelos.
+- Latencia y throughput: no disponibles.
 
 ## Comparativa con modelos similares
 
-No disponible. La información proporcionada no incluye modelos comparables de OCR o análisis de layout con los que contrastar parámetros, contexto, rendimiento o licencia.
+No se dispone de datos de rendimiento ni de parametros de OCRia-nano que permitan una comparativa cuantitativa con alternativas. A continuacion se recogen solo los aspectos verificables de disponibilidad y licencia.
+
+| Aspecto | OCRia-nano (espejo `snowfluke`) | Modelo comparable |
+|---|---|---|
+| Tipo | Pipeline OCR ONNX multiescritura con LayoutNet | no disponible |
+| Parametros | no disponible | no disponible |
+| Contexto | no aplica | no disponible |
+| Licencia | OCRia-nano-1 (AI Pubs Open RAIL-M modificada) | no disponible |
+| Disponibilidad | Espejo en Hugging Face; original en `llamaindex/OCRia-nano` | no disponible |
 
 ## Limitaciones y advertencias
 
-- Licencia restrictiva: la ocria-nano-1-license prohíbe el uso por entidades con más de 2 millones de dólares de ingresos brutos o financiación total en el año anterior, salvo uso personal o con fines de investigación.
-- Prohibición de competencia: no se permite usar los ficheros para ofrecer un producto o servicio de parsing, OCR o extracción documental que compita con productos de LlamaIndex o sus filiales (como LlamaParse o LlamaCloud), salvo con fines de investigación.
-- Repositorio no oficial: este espejo no está afiliado ni respaldado por LlamaIndex; el autor original es LlamaIndex, Inc.
-- Sin datos de rendimiento: no se publican benchmarks, por lo que no es posible evaluar la precisión del OCR ni compararla con alternativas.
-- Idiomas no listados exhaustivamente: aunque se identifican los reconocedores por alfabeto, no se detalla la cobertura exacta de idiomas ni la calidad por idioma.
-- Sin información sobre sesgos o alucinación: al no ser un modelo generativo, el riesgo de alucinación no aplica de la misma forma, pero no se documentan tasas de error de reconocimiento.
-- Restricciones de uso comercial: cualquier uso en producción fuera de los supuestos permitidos requiere contactar con LlamaIndex.
-- Fecha de creación del repositorio: 2026-11-25, con 0 descargas y 0 likes en el momento de la consulta, lo que indica que es un espejo reciente y poco utilizado.
+- Este repositorio es un espejo no modificado y no esta afiliado ni respaldado por LlamaIndex; los ficheros originales residen en `llamaindex/OCRia-nano`.
+- La licencia OCRia-nano-1 restringe el uso: prohibe el uso por entidades con mas de 2.000.000 USD de ingresos brutos en el ano anterior o mas de 2.000.000 USD de financiacion total, salvo uso personal o con fines de investigacion.
+- La licencia prohibe usar los ficheros para ofrecer, o como parte de, un producto o servicio de parseo de documentos, OCR o extraccion que compita con productos de LlamaIndex o sus afiliados (como LlamaParse y LlamaCloud), salvo con fines de investigacion.
+- Las restricciones de la Attachment A de la licencia aplican al descargar o usar los ficheros; el resumen de la model card no sustituye al texto legal.
+- Para otros usos hay que contactar con LlamaIndex a traves de su formulario de contacto.
+- No se documentan sesgos conocidos, tasas de alucinacion ni cobertura exacta de idiomas o caracteres.
+- La variante int8 del reconocedor latino produce salidas distintas en CPU x86-64 sin VNNI; en esos procesadores debe usarse `rec_latin.u8.onnx`.
+- La libreria `ppu-ocria-nano` 0.1.x lee los ficheros de la carpeta `v1.0.0`, no los de `v1.5.0`; hay que seleccionar la version adecuada segun el consumidor.
+- No hay informacion sobre latencia, throughput ni calidad de reconocimiento en produccion.
 
 ## Enlaces
 
-- Repositorio espejo en Hugging Face: https://huggingface.co/snowfluke/ppu-ocria-nano-models
-- Repositorio original: https://huggingface.co/llamaindex/OCRia-nano-1
-- Herramienta que consume este espejo: https://github.com/PT-Perkasa-Pilar-Utama/ppu-ocria-nano
-- Licencia: https://huggingface.co/snowfluke/ppu-ocria-nano-models/blob/main/v1.0.0/LICENSE
-- Contacto de LlamaIndex para otros usos: https://www.llamaindex.ai/contact
+- Repositorio en Hugging Face: https://huggingface.co/snowfluke/ppu-ocria-nano-models
+- Repositorio original: https://huggingface.co/llamaindex/OCRia-nano
+- Licencia: https://huggingface.co/snowfluke/ppu-ocria-nano-models/blob/main/v1.5.0/LICENSE
+- Libreria consumidora: https://github.com/PT-Perkasa-Pilar-Utama/ppu-ocria-nano
+- Contacto de LlamaIndex para licencias: https://www.llamaindex.ai/contact

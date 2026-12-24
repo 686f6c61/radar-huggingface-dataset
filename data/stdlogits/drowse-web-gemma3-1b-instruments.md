@@ -2,50 +2,48 @@
 
 ## Resumen
 
-`stdlogits/drowse-web-gemma3-1b-instruments` es un paquete de artefactos de interpretabilidad para el modelo Gemma 3 1B, publicado por stdlogits como complemento opcional del paquete principal `stdlogits/drowse-web-gemma3-1b`. No es un checkpoint de Transformers ni un modelo generativo entrenado desde cero, sino un conjunto de matrices y estadísticas ajustadas sobre las activaciones de Gemma 3 1B para su uso en el navegador mediante WebGPU.
+`stdlogits/drowse-web-gemma3-1b-instruments` es un repositorio de artefactos para navegador que complementa al modelo base `stdlogits/drowse-web-gemma3-1b`, una adaptación para WebGPU de Gemma 3 1B orientada a interpretabilidad. Lo publica el usuario stdlogits (autor del proyecto drowse) y no contiene pesos de un modelo entrenado, sino paquetes opcionales con lentes de activación, estadísticas de neuronas y cabezas de atención, y características dispersas extraídas de un autoencoder.
 
-El paquete incluye dos lentes propietarias de drowse (R lens y S lens), lecturas y contrastes por capa para neuronas y cabezas de atención (unidades), y una reempaquetado de los autoencoders dispersos Gemma Scope 2 de Google DeepMind correspondientes al flujo residual tras la capa 13 (`resid_post/layer_13_width_16k_l0_medium`, 16k características). Su función es permitir análisis de interpretabilidad mecanicista directamente en el navegador, sin infraestructura de servidor.
+El repositorio resuelve un problema concreto: llevar herramientas de interpretabilidad mecanicista (lentes R y S, análisis de unidades y features de Gemma Scope 2) al navegador, de modo que puedan cargarse junto al modelo base en la aplicación drowse.ai sin necesidad de infraestructura de servidor. Es relevante porque el ecosistema de interpretabilidad suele requerir GPU dedicada y frameworks de Python; aquí los artefactos se empaquetan como matrices y estadísticas verificables por SHA-256.
 
-Es relevante porque acerca técnicas de interpretabilidad (lentes, SAEs, análisis de unidades) a un entorno de ejecución web con verificación criptográfica de integridad, lo que facilita la reproducibilidad y la inspección de modelos en contextos educativos o de auditoría ligera. El repositorio ocupa 1,1 GB y se distribuye bajo una licencia mixta por componente.
+El tamaño del repositorio es de 1,1 GB y la licencia es mixta por componente (`mixed-artifact-licenses`), ya que combina trabajos propios de drowse con un autoencoder de Google DeepMind.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Artefactos de interpretabilidad sobre Gemma 3 1B (no es un modelo con arquitectura propia) |
-| Parametros totales | no disponible (el modelo base es Gemma 3 1B) |
-| Parametros activos | no aplica (no es MoE) |
-| Longitud de contexto | no disponible |
-| Tipos de cuantizacion | no disponible |
-| Idiomas soportados | no disponible |
-| Licencia | mixed-artifact-licenses (por componente, ver LICENSES.md) |
-| Formato de pesos | safetensors (matrices ajustadas y estadísticas; no es un checkpoint de Transformers) |
+| Arquitectura | No es un modelo de lenguaje: paquetes de artefactos de interpretabilidad para Gemma 3 1B (lentes R y S, unidades de neuronas y cabezas de atencion, features de autoencoder disperso) |
+| Parametros totales | No disponible (el modelo base asociado es Gemma 3 1B) |
+| Parametros activos | No aplica (no es MoE) |
+| Longitud de contexto | No disponible |
+| Tipos de cuantizacion | No disponible |
+| Idiomas soportados | No disponible |
+| Licencia | mixed-artifact-licenses (por componente; ver LICENSES.md) |
+| Formato de pesos | safetensors y artefactos empaquetados para navegador (no es un checkpoint de Transformers) |
 
 ## Arquitectura y entrenamiento
 
-El paquete no define una arquitectura de red neuronal propia: son artefactos derivados del modelo Gemma 3 1B. Las R lens y S lens son ajustes propios de drowse sobre las activaciones del modelo; la primera lee hacia qué inclina un vector al modelo a decir, y la segunda qué tokens de entrada parece haber leído. Las unidades consisten en lecturas y contrastes por capa para neuronas y cabezas de atención, vinculadas a esas lentes y a las estadísticas neutrales del paquete principal.
+Los paquetes incluidos son: lentes R y S ajustadas por drowse sobre las activaciones del modelo; el paquete de unidades, con lecturas y contrastes por capa de neuronas y cabezas de atención vinculados a esas lentes y a las estadísticas neutras del paquete principal; y las características de Gemma Scope 2, el autoencoder disperso de Google DeepMind para el flujo residual tras la capa 13 (`resid_post/layer_13_width_16k_l0_medium`, 16 000 características), reempaquetado sin cambios para el navegador.
 
-Las lentes se ajustaron sobre FineWeb-Edu (`sample-10BT`, revisión `87f09149`); cada paquete incluye un `ATTRIBUTION.md` que acredita el corpus y un manifiesto con el corpus exacto y su hash. Los paquetes contienen matrices ajustadas y estadísticas, no texto del corpus. Además, se incluye el SAE Gemma Scope 2 de Google DeepMind para el flujo residual tras la capa 13 (16k características), reempaquetado sin cambios para el navegador. No se documentan datos sobre número de tokens de entrenamiento del modelo base, composición del dataset ni procesos de RLHF/DPO, ya que el objeto del repositorio no es el entrenamiento de Gemma 3 1B.
+Las lentes se ajustaron sobre FineWeb-Edu (`sample-10BT`, revisión `87f09149`). Cada paquete incluye un `ATTRIBUTION.md` que acredita el corpus y un manifiesto con el corpus exacto y su hash. Los paquetes contienen matrices y estadísticas ajustadas, no texto del corpus. La lente R indica hacia qué tiende a decir el modelo un vector dado; la lente S indica qué tokens de entrada parece haber leído.
 
 ## Capacidades
 
-- Lectura de inclinaciones de salida mediante la R lens: permite inspeccionar qué tendería a decir el modelo dado un vector de activación.
-- Lectura de tokens de entrada mediante la S lens: permite estimar qué tokens de entrada parecen haber sido leídos.
-- Análisis de neuronas y cabezas de atención mediante lecturas y contrastes por capa.
-- Descomposición de activaciones del flujo residual tras la capa 13 con 16k características del SAE Gemma Scope 2.
-- Ejecución en navegador mediante WebGPU a través de drowse.ai.
-- Verificación de integridad: el catálogo firmado de drowse.ai fija cada descarga a una revisión inmutable y verifica el SHA-256 de cada archivo.
-- No soporta tool calling, function calling, agentes ni generación de texto por sí mismo: es un paquete de análisis, no un modelo de chat.
+- Lectura de activaciones del modelo base Gemma 3 1B mediante lentes R y S en el navegador.
+- Análisis de neuronas y cabezas de atención por capa, con lecturas y contrastes ligados a las lentes.
+- Inspección de 16 000 características del autoencoder disperso de Gemma Scope 2 en el flujo residual de la capa 13.
+- Empaquetado optimizado para WebGPU y carga verificada por SHA-256 a través del catálogo de drowse.ai.
+- No es un modelo generativo: no produce texto, código ni razonamiento por sí mismo; requiere el paquete base `stdlogits/drowse-web-gemma3-1b`.
+- No dispone de soporte de tool calling, agentes ni capacidades multilingües propias.
 
 ## Casos de uso
 
-- Auditoría de interpretabilidad en el navegador: un investigador puede cargar el paquete en drowse.ai y examinar las activaciones de Gemma 3 1B sin montar un servidor GPU, útil para revisiones rápidas o docencia.
-- Análisis de neuronas y cabezas de atención: las unidades permiten estudiar qué patrones activan componentes concretos del modelo y contrastarlos por capa, apoyando estudios de circuitos.
-- Exploración de características del SAE: el SAE de 16k características tras la capa 13 permite descomponer el flujo residual en características interpretables y estudiar su relación con la salida del modelo.
-- Docencia y formación en interpretabilidad mecanicista: al ejecutarse en WebGPU, se puede usar en talleres o cursos sin hardware especializado, con artefactos verificados por hash.
-- Reproducibilidad de experimentos: el manifiesto con corpus y hash, junto con la fijación a revisión inmutable, permite reproducir exactamente las condiciones de ajuste de las lentes.
-- Comparación de lentes R y S: estudiar la relación entre lo que el modelo "quiere decir" y lo que "parece haber leído" en tareas controladas, como análisis de sesgo o de copia de contexto.
-- Integración en herramientas de depuración de modelos: desarrolladores de drowse.ai pueden incorporar estos paquetes como complemento opcional del paquete principal para inspeccionar el comportamiento interno de Gemma 3 1B.
+- Depuración de comportamiento en el navegador: inspeccionar qué tokens de entrada parece haber leído el modelo (lente S) durante una generación para detectar atajos o dependencias no deseadas, sin salir de la aplicación web.
+- Análisis de direcciones semánticas: usar la lente R para identificar qué vectores del espacio de activaciones predisponen al modelo a emitir determinadas respuestas, útil en estudios de alineamiento y seguridad.
+- Monitorización de neuronas y cabezas concretas: con el paquete de unidades, contrastar activaciones entre capas para localizar componentes responsables de un comportamiento específico, por ejemplo un patrón de repetición.
+- Exploración de características interpretables: consultar las 16 000 features de Gemma Scope 2 tras la capa 13 para relacionar activaciones del flujo residual con conceptos concretos durante una inferencia en WebGPU.
+- Educación y demos interactivas: mostrar en tiempo real cómo cambian las activaciones y las lecturas de lente al modificar un prompt, aprovechando que todo corre en el cliente.
+- Reproducibilidad de experimentos: fijar revisiones inmutables y verificar SHA-256 de cada archivo para documentar resultados de interpretabilidad de forma auditable en equipos distribuidos.
 
 ## Benchmarks y rendimiento
 
@@ -53,33 +51,38 @@ No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-- El paquete pesa 1,1 GB en total; el requisito de VRAM depende del modelo base Gemma 3 1B y de la implementación en WebGPU, no de estos artefactos por separado.
-- Ejecución prevista en navegador con WebGPU; no se documentan GPU recomendadas ni requisitos mínimos específicos.
-- No se dispone de datos de latencia ni throughput.
-- Opciones de despliegue: drowse.ai (edición de navegador) y el repositorio drowse en GitHub; no está pensado para vLLM, llama.cpp, Ollama ni TGI, ya que no es un checkpoint de Transformers.
-- Al ser artefactos de análisis y no un modelo generativo, no aplican estimaciones de VRAM para inferencia de texto.
+- El repositorio ocupa 1,1 GB en disco; es el espacio necesario para alojar los artefactos descargados, adicional al del paquete base.
+- La inferencia se ejecuta en el navegador mediante WebGPU, por lo que se requiere un navegador compatible con WebGPU y una GPU con soporte.
+- No se especifican GPU recomendadas en la información disponible; al apoyarse en WebGPU, el rendimiento depende del dispositivo del usuario y del modelo base Gemma 3 1B.
+- El despliegue se realiza instalando los paquetes a través de drowse.ai; no es un checkpoint para vLLM, llama.cpp, Ollama ni TGI.
+- Latencia y throughput no disponibles.
 
 ## Comparativa con modelos similares
 
-No disponible: no se conocen paquetes comparables de artefactos de interpretabilidad empaquetados para navegador con las mismas características, y la información proporcionada no incluye alternativas.
+| Modelo | Tipo | Tamano | Licencia | Notas |
+|---|---|---|---|---|
+| stdlogits/drowse-web-gemma3-1b-instruments | Artefactos de interpretabilidad para navegador | 1,1 GB | mixed-artifact-licenses | Requiere el paquete base drowse-web-gemma3-1b |
+| stdlogits/drowse-web-gemma3-1b | Modelo base para WebGPU | No disponible | No disponible | Paquete principal de drowse para Gemma 3 1B |
+| google/gemma-scope-2-1b-it | Autoencoder disperso de Gemma Scope 2 | No disponible | No disponible | Fuente original de las features empaquetadas aquí |
+
+No se dispone de modelos directamente comparables en la misma categoría de artefactos de interpretabilidad para navegador en la información proporcionada.
 
 ## Limitaciones y advertencias
 
-- No es un modelo de lenguaje utilizable para generación, chat ni tool calling; es un paquete de artefactos de interpretabilidad.
-- Las lentes y unidades se ajustaron exclusivamente sobre FineWeb-Edu (`sample-10BT`), por lo que su validez fuera de esa distribución no está garantizada.
-- El SAE incluido corresponde solo a la capa 13 del flujo residual; no cubre otras capas ni componentes.
-- La licencia es mixta por componente (`mixed-artifact-licenses`); es imprescindible revisar `LICENSES.md` antes de cualquier uso, incluido el comercial, y cada componente puede tener restricciones distintas.
-- El uso está previsto a través de drowse.ai; la instalación manual fuera de ese catálogo no está soportada y podría romper la verificación de integridad.
-- No se documentan sesgos, tasas de alucinación ni limitaciones idiomáticas de los artefactos; al derivarse de Gemma 3 1B, podrían heredar sesgos del modelo base, pero no hay datos disponibles.
-- Los artefactos contienen matrices y estadísticas, no texto del corpus, pero su interpretación requiere conocimiento técnico de interpretabilidad mecanicista.
+- No es un checkpoint de Transformers: no puede cargarse con `AutoModel` ni desplegarse en servidores de inferencia estándar; solo funciona a través de drowse.ai.
+- Los artefactos están acoplados al paquete base `drowse-web-gemma3-1b` y a una revisión concreta; actualizar el paquete base puede invalidar las lentes y estadísticas.
+- Las lentes se ajustaron sobre FineWeb-Edu (`sample-10BT`), por lo que su comportamiento fuera de ese dominio de texto no está garantizado.
+- La licencia es mixta por componente: las features de Gemma Scope 2 provienen de Google DeepMind y pueden tener condiciones distintas a las de los artefactos propios de drowse. Es necesario revisar `LICENSES.md` antes de uso comercial o redistribución.
+- No hay información sobre sesgos, límites de contexto ni idiomas, ya que el repositorio no contiene un modelo generativo.
+- El proyecto es experimental (0 descargas, 0 likes en el momento de la consulta) y su soporte depende de un único autor.
 
 ## Enlaces
 
-- Repositorio Hugging Face: https://huggingface.co/stdlogits/drowse-web-gemma3-1b-instruments
-- Licencias por componente: https://huggingface.co/stdlogits/drowse-web-gemma3-1b-instruments/blob/main/LICENSES.md
-- Paquete principal: https://huggingface.co/stdlogits/drowse-web-gemma3-1b
-- drowse.ai: https://drowse.ai
-- Repositorio drowse en GitHub: https://github.com/stdlogits/drowse
-- Repositorio drowse.ai en GitHub: https://github.com/stdlogits/drowse.ai
-- Gemma Scope 2 1B IT (Google DeepMind): https://huggingface.co/google/gemma-scope-2-1b-it/tree/b0fa29457c3601df0a70c48a15534c738d7c10e0
+- Hugging Face: https://huggingface.co/stdlogits/drowse-web-gemma3-1b-instruments
+- Licencias: https://huggingface.co/stdlogits/drowse-web-gemma3-1b-instruments/blob/main/LICENSES.md
+- Paquete base: https://huggingface.co/stdlogits/drowse-web-gemma3-1b
+- Gemma Scope 2 1B: https://huggingface.co/google/gemma-scope-2-1b-it/tree/b0fa29457c3601df0a70c48a15534c738d7c10e0
 - Dataset FineWeb-Edu: https://huggingface.co/datasets/HuggingFaceFW/fineweb-edu
+- Aplicación drowse.ai: https://drowse.ai
+- Repositorio drowse: https://github.com/stdlogits/drowse
+- Repositorio drowse.ai: https://github.com/stdlogits/drowse.ai

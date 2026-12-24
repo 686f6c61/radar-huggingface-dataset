@@ -2,83 +2,95 @@
 
 ## Resumen
 
-umi-101 gripper width es un modelo de vision ligero desarrollado por wlter (Walter Jansma) que estima la apertura de la pinza del brazo robotico SO-101 a partir de una unica imagen de la camara de muneca. El modelo resuelve un problema concreto de bajo coste: permite prescindir de motor o sensor de posicion en la pinza, ya que la camara deduce la apertura en cada fotograma. Forma parte de umi-101, un pipeline de recogida de datos y politicas de estilo UMI (Universal Manipulation Interface) para el SO-101 con una sola camara USB de muneca.
+umi-101 gripper width es un modelo de vision por computador para robotica que estima la apertura de la pinza de un brazo SO-101 a partir de la imagen de una camara de muneca USB. Lo desarrolla el autor wlter (Walter Jansma) como componente del pipeline umi-101, un sistema de recogida de datos y politicas de estilo UMI para el brazo SO-101 con una unica camara.
 
-Tecnicamente es una ResNet-18 con dos salidas: la apertura de la pinza en la escala del propio servo (aproximadamente 1 cerrada y 40 en la maxima apertura visible) y un indicador de si la mordaza movil sale del encuadre. La entrada es un recorte del fotograma de muneca de 1280x720 (x del 20 % al 100 %, y del 47 % al 100 %) redimensionado a 384x144 con normalizacion ImageNet. Los pesos se distribuyen como un state dict de PyTorch de 45 MB bajo licencia Apache 2.0.
+El problema que resuelve es concreto: permite usar una pinza portatil sin motor ni sensor de posicion, ya que la camara deduce la apertura en cada fotograma. Esto simplifica la recogida de datos de demostracion para entrenar politicas de manipulacion robotica.
 
-Su relevancia es practica para quien replica el stack UMI sobre el SO-101: sustituye un sensor fisico por inferencia visual con un error medio de 0,23 sobre la escala 0-100 en sesiones de brazo no vistas durante el entrenamiento. El modelo esta atado a una geometria concreta de pinza y montaje de camara, por lo que es una pieza de un sistema mayor mas que un modelo de proposito general.
+Tecnicamente es una ResNet-18 con dos salidas (apertura y "mandibula movil fuera de vista") que opera sobre un recorte de 384x144 de la imagen de muneca. El repositorio tiene 0 GB declarados y los pesos `gripper_width.pt` ocupan 45 MB. Es relevante ahora por su enfoque minimalista: sustituye hardware de sensorizacion por inferencia visual ligera y de bajo coste computacional.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | ResNet-18 con dos cabezas de salida (apertura y mordaza fuera de vista) |
-| Parametros totales | no disponible (pesos de 45 MB en el repositorio) |
+| Arquitectura | ResNet-18 con dos salidas (apertura y mandibula fuera de vista) |
+| Parametros totales | no disponible (ResNet-18 estandar, ~11,7 M en configuracion clasica, dato no confirmado en la model card) |
 | Parametros activos | no aplica (no es MoE) |
 | Longitud de contexto | no aplica (modelo de vision por fotograma) |
-| Tipos de cuantizacion | no disponible (state dict en PyTorch, sin variantes GGUF/ONNX publicadas) |
-| Idiomas soportados | no aplica (modelo de vision, sin procesamiento de lenguaje) |
-| Licencia | Apache 2.0 |
-| Formato de pesos | PyTorch state dict (`gripper_width.pt`) |
+| Tipos de cuantizacion | no disponible |
+| Idiomas soportados | no disponible (no es un modelo de lenguaje) |
+| Licencia | Apache-2.0 |
+| Formato de pesos | PyTorch state dict (`gripper_width.pt`, 45 MB) |
+
+Otros datos tecnicos de la model card:
+
+| Parametro | Valor |
+|---|---|
+| Entrada | Recorte de la imagen de muneca 1280x720 (x de 20% a 100%, y de 47% a 100%), redimensionado a 384x144, normalizacion ImageNet |
+| Salida | Apertura en la escala del servo de la pinza: ~1 cerrada, 40 maxima mostrable; por encima de 40 el valor se satura en 40 |
+| Libreria | pytorch |
+| Pipeline | robotics |
 
 ## Arquitectura y entrenamiento
 
-El modelo es una ResNet-18 convolucional clasica adaptada a regresion: recibe un recorte del fotograma de muneca redimensionado a 384x144 con normalizacion ImageNet y produce dos valores, la apertura de la pinza en la escala del servo y una senal de "mordaza movil fuera de vista". El recorte se define sobre el fotograma original de 1280x720 tomando la region x del 20 % al 100 % e y del 47 % al 100 %, que es donde aparecen los dedos de la pinza en el montaje estandar.
+El modelo es una ResNet-18 con dos cabezas de salida: una predice la apertura de la pinza en la escala del servo y otra indica si la mandibula movil ha salido del encuadre. La entrada no es la imagen completa, sino un recorte especifico de la region de los dedos (x de 20% a 100%, y de 47% a 100%) redimensionado a 384x144 con normalizacion ImageNet.
 
-El entrenamiento se realizo sobre tomas grabadas en el propio brazo. Cada fotograma se etiqueta con la lectura del servo de la pinza en ese instante, incluidos los momentos en que los dedos cierran sobre un objeto. Se descartaron los fotogramas con desenfoque por movimiento rapido de la pinza y se reservo cada quinta sesion como conjunto de test. No se documentan en la model card el numero de tokens, el volumen de datos ni el uso de RLHF/DPO, que no aplican a este tipo de modelo.
+El entrenamiento se realizo con secuencias grabadas en el propio brazo SO-101. Cada fotograma se etiqueta con la lectura del servo de la pinza en ese instante, incluidos los momentos en que los dedos cierran sobre un objeto. Se descartaron los fotogramas con desenfoque por movimiento rapido de la pinza. Se reservo cada quinta sesion como conjunto de test (held-out). No se mencionan tecnicas de RLHF, DPO ni datos externos; es un entrenamiento supervisado puramente de regresion sobre datos propios.
 
 ## Capacidades
 
-- Regresion de apertura de pinza: estima la apertura en la escala del servo (aproximadamente 1 cerrada, 40 en la maxima apertura visible) a partir de una imagen.
-- Deteccion de fuera de encuadre: segunda salida que indica si la mordaza movil ha salido del campo de vision; en ese caso la lectura se satura en 40.
-- Robustez a cambios de iluminacion y reenfoque: segun la model card, sigue funcionando tras reenfocar la camara y con luz de lampara de tarde o luz de dia.
-- Integracion en pipeline: se usa mediante el comando `umi101 width episodes/take01`, que genera `episodes/take01/width.csv`, o cargandolo directamente con `build_model`, `crop` y `read` de `src/umi101/width.py`.
-- No soporta tool calling, agentes, razonamiento multi-paso ni capacidades multilingues; es un modelo puramente perceptivo de un solo fotograma.
+- Estimacion de la apertura de la pinza SO-101 por fotograma a partir de la camara de muneca.
+- Deteccion de caso limite: indica si la mandibula movil esta fuera de vista (salida binaria), saturando la lectura en 40.
+- Funciona en pinza portatil, sin motor ni sensor, para recogida de datos manual.
+- Robustez declarada frente a reenfoque de camara y cambios de iluminacion (lampara de noche, luz de dia).
+- Integracion en el pipeline umi-101 mediante el comando `umi101 width episodes/...`, que genera `width.csv`.
+- API programatica: funciones `build_model`, `crop` y `read` en `src/umi101/width.py`.
+- No dispone de capacidades de generacion de texto, razonamiento, codigo ni multilingues: es exclusivamente un modelo de vision para una tarea de regresion.
 
 ## Casos de uso
 
-- Reconstruccion de la apertura de pinza sin sensor: en una pinza manual (handheld) o en el brazo SO-101 sin motor en la pinza, el modelo deduce la apertura de cada fotograma de la camara de muneca y permite registrar la accion de agarre en las tomas de datos.
-- Anotacion automatica de episodios de demostracion: durante la recogida de datos estilo UMI, el comando `umi101 width` recorre un episodio y escribe `width.csv` con la apertura por fotograma, evitando anotacion manual.
-- Etiquetado de fuerza de agarre indirecta: al conocer la apertura en cada instante, se puede inferir cuando los dedos cierran sobre un objeto y cuando estan libres, util para segmentar fases de una tarea de manipulacion.
-- Teleoperacion de bajo coste: en un montaje handheld sin electronica en la pinza, la camara y este modelo proporcionan la senal de apertura necesaria para mapear la demostracion al robot.
-- Validacion de hardware impreso: comprobar que una copia impresa de la pinza y su montaje de camara producen lecturas coherentes (1 cerrada, 40 abierta) antes de usarla en produccion.
-- Entrenamiento de politicas que consumen el estado de la pinza: alimentar al modelo de politica del pipeline umi-101 con la apertura estimada como parte de la observacion, sin anadir hardware.
+- Recogida de datos de demostracion con pinza portatil: sustituye el sensor de posicion del servo por la camara, generando `width.csv` por secuencia para etiquetar automaticamente la apertura durante las demostraciones.
+- Entrenamiento de politicas de manipulacion estilo UMI: las lecturas de apertura alimentan el pipeline umi-101 para construir datasets de manipulacion con el brazo SO-101, sin anadir hardware de sensorizacion.
+- Etiquetado automatico de objetos agarrados: al registrar la apertura por fotograma se puede reconstruir cuando y cuanto se cierra la pinza sobre un objeto, util para segmentar episodios de agarre.
+- Verificacion de calidad de datos: detectar fallos de encuadre o fotogramas donde la mandibula sale de vista (salida binaria) y descartar secuencias incompletas antes de entrenar.
+- Reproducibilidad en montajes estandar: en kits SO-101 con soporte de camara de serie y camara USB 1280x720, el modelo lee apertura sin calibracion adicional tras sustituir el sensor motor por inferencia.
+- Prototipado de bajo coste en laboratorio: experimentos de imitacion con una sola camara de muneca y pinza sin electronica adicional, reduciendo coste y complejidad del montaje.
 
 ## Benchmarks y rendimiento
 
-| Metrica | Resultado |
-|---|---|
-| Error en sesiones de brazo no vistas (escala 0-100, media) | 0,23 |
-| Prueba de apertura y cierre en pinza handheld | Lee 1,0 cerrada y 40,0 totalmente abierta |
-| Tomas handheld realizadas con el modelo | 100 |
-| Robustez a reenfoque y cambios de luz | Funciona segun la model card |
-| Otra copia impresa de la pinza u otra camara | No probado |
+No se han publicado resultados de benchmarks en la informacion disponible. La model card solo reporta metricas propias de validacion:
 
-No se han publicado resultados de benchmarks estandar (MMLU, HumanEval, GSM8K, etc.) en la informacion disponible, ya que no aplican a este tipo de modelo.
+| Metrica | Valor |
+|---|---|
+| Error medio en sesiones held-out del brazo | 0,23 en escala 0-100 |
+| Prueba abrir/cerrar en pinza portatil | Lee 1,0 cerrado y 40 totalmente abierto |
+| Uso en produccion | 100 secuencias portatiles |
+| Robustez a reenfoque y cambio de luz | Funciona |
+| Otro brazo SO-101 u otra camara | No probado |
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: muy baja; una ResNet-18 con entrada 384x144 cabe holgadamente en menos de 1 GB, aunque la model card no publica cifras exactas.
-- GPU recomendadas: cualquier GPU consumer moderna (por ejemplo RTX 3060, RTX 4090) es mas que suficiente; tambien puede ejecutarse en CPU para procesamiento por lotes de episodios.
-- Cabe en GPU consumer: si, practicamente en cualquier GPU con soporte PyTorch, e incluso en CPU.
-- Opciones de despliegue: PyTorch nativo mediante el script `src/umi101/width.py` del repositorio umi-101; no se documentan exportaciones a ONNX, TensorRT, vLLM ni llama.cpp.
-- Latencia y throughput estimados: no disponibles en la informacion proporcionada.
+- VRAM estimada para inferencia: no disponible explicitamente; por tratarse de una ResNet-18 (45 MB de pesos) es viable en CPU y en GPU consumer de gama baja.
+- GPU recomendadas: no especificadas; el modelo cabe en cualquier GPU consumer moderna sin problemas por su tamano.
+- Cabe en consumer GPU: si, practicamente en cualquier GPU, y tambien en CPU.
+- Opciones de despliegue: PyTorch (state dict) y ejecucion via el pipeline umi-101 (`umi101 width episodes/...`); no se mencionan vLLM, llama.cpp, Ollama ni TGI (no aplican a este tipo de modelo).
+- Latencia y throughput estimados: no disponibles.
 
 ## Comparativa con modelos similares
 
-No disponible. La model card no menciona modelos comparables de estimacion de apertura de pinza por vision, y no se dispone de datos de alternativas en la informacion proporcionada.
+No disponible. La model card no referencia modelos comparables y en la informacion proporcionada no hay alternativas con datos verificables. Se trata de un modelo altamente especifico para la pinza SO-101 y su montaje de camara, sin competidores documentados en la ficha.
 
 ## Limitaciones y advertencias
 
-- Acoplado a hardware concreto: solo funciona con la pinza estandar del SO-101, los dedos y el montaje de camara de la carpeta `hardware/` de umi-101, y la camara USB de muneca estandar de 1280x720. Si los dedos o el montaje difieren, hay que reentrenar con `umi101 width-data` y `umi101 width-train`.
-- Sin validacion en otras copias: no se ha probado en otra copia impresa de la pinza ni con otra camara; el rendimiento en esos casos es incierto.
-- Saturacion en el limite: por encima de 40 la mordaza movil sale del encuadre y la lectura queda fijada en 40, por lo que no distingue aperturas mayores.
-- Dependencia de la iluminacion y el enfoque: aunque la model card reporta robustez, no se cuantifica el error en condiciones adversas ni con desenfoque.
-- Sin datos de sesgos, alucinacion o contexto linguistico: no aplican, pero tampoco se documentan fallos sistematicos por tipo de objeto o textura.
-- Licencia Apache 2.0: permite uso comercial y modificacion con atribucion; no se documentan restricciones adicionales.
-- Caveat para produccion: al ser un modelo de regresion sobre un unico fotograma, no filtra ruido temporal; conviene suavizar las lecturas en el pipeline si se usa como senal de control.
+- Solo encaja con esta pinza y este montaje: la pinza SO-101 estandar, su soporte de camara de serie y la camara USB de muneca 1280x720 estandar. Con otra pinza o montaje hay que entrenar un modelo propio con `umi101 width-data` y `umi101 width-train`, que requieren secuencias grabadas en el brazo.
+- Error medio de 0,23 en escala 0-100 en sesiones held-out del brazo; puede ser mayor fuera de las condiciones de entrenamiento.
+- La salida se satura en 40 cuando la mandibula movil sale de vista: no mide aperturas superiores.
+- Se excluyeron del entrenamiento los fotogramas desenfocados por movimiento rapido; el comportamiento en esos casos no esta documentado.
+- No probado en otra pinza SO-101 distinta ni con otra camara: riesgo de degradacion si el montaje difiere, incluso minimamente.
+- No aplica a tareas de lenguaje ni tiene capacidades generativas; es un regresor de vision de una sola tarea.
+- Licencia Apache-2.0: permite uso comercial y modificacion con las obligaciones estandar de atribucion y aviso de cambios; revisar la aplicabilidad en productos donde se redistribuya el modelo.
+- No se reportan sesgos ni riesgos de alucinacion propios de LLM (no aplica); el riesgo principal es la extrapolacion a montajes no vistos.
 
 ## Enlaces
 
-- Modelo en Hugging Face: https://huggingface.co/wlter/umi-101-gripper-width
-- Repositorio umi-101: https://github.com/walterjansma/umi-101
+- Hugging Face: https://huggingface.co/wlter/umi-101-gripper-width
+- Repositorio del proyecto umi-101: https://github.com/walterjansma/umi-101

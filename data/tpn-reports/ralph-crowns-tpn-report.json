@@ -47,5 +47,11 @@
   "renamed_to": null,
   "renamed_at": null,
   "benchmarks": [],
-  "sources": []
+  "sources": [
+    {
+      "title": "Stripchat preview/thumbs broken · Issue #846 - GitHub",
+      "url": "https://github.com/dobbelina/repository.dobbelina/issues/846",
+      "snippet": "Sep 2, 2022 · Bug reports: Stripchat preview/thumbs broken, but models still play if you click on them. OS environment Kodi 19.4 …"
+    }
+  ]
 }

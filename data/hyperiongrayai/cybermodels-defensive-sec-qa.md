@@ -1,90 +1,97 @@
 # HyperionGrayAI/cybermodels-defensive-sec-qa
 
 ## Resumen
+HyperionGrayAI/cybermodels-defensive-sec-qa (v0.4) es un adaptador LoRA de PEFT sobre el modelo base Qwen/Qwen3-Coder-Next, desarrollado por Hyperion Gray. Está especializado en preguntas y respuestas técnicas de seguridad defensiva, extraídas de Information Security StackExchange y centradas en endurecimiento de arquitecturas, defensa en profundidad y criptografía segura.
 
-HyperionGrayAI/cybermodels-defensive-sec-qa (v0.3) es un adaptador LoRA de PEFT sobre el modelo base Qwen/Qwen3-Coder-Next, especializado en conocimiento de seguridad defensiva y Q&A tecnico extraido de Information Security StackExchange. Lo desarrolla Hyperion Gray dentro de su familia Cybermodels, y su proposito es actuar como especialista de dominio para consultas de arquitectura, hardening, defensa en profundidad y criptografia segura.
+El adaptador se ha entrenado con una técnica denominada por el autor como "GPUless native averaged MeZO + pTPU VNNI", con adaptación dispersa de rango 4 en `lm_head` y sin filtración de pasajes entre los conjuntos de entrenamiento y evaluación. El repositorio incluye el adaptador en safetensors, la configuración de PEFT, un índice SQLite FTS5 para recuperación offline y los resultados de evaluación en held-out.
 
-El adaptador se entrena con una tecnica poco habitual: GPUless native averaged MeZO combinada con pTPU VNNI, con una adaptacion rank-4 dispersa sobre `lm_head`. El autor declara ausencia de fuga de pasajes entre los conjuntos de entrenamiento y de evaluacion held-out. El repo incluye el adaptador (`adapter_model.safetensors`, `adapter_config.json`), un indice de referencia offline SQLite FTS5 (`references.sqlite`), puntuaciones held-out exactas y metadatos de procedencia.
-
-Su relevancia ahora es acotada pero clara: demuestra que se puede especializar un modelo grande de codigo en un dominio de seguridad con un LoRA de rango bajo entrenado sin GPU dedicada, y que el rendimiento en tareas de QA cerrado mejora de forma marginal pero medible, mientras que con recuperacion FTS5 el sistema alcanza casi el 94% de Top-1.
+Su relevancia radica en que combina un adaptador ligero (PEFT) con recuperación documental local, lo que permite desplegar un asistente de seguridad defensiva sin GPU dedicada, con trazabilidad de fuentes y con métricas publicadas de mejora frente al modelo base.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Adaptador LoRA (PEFT) sobre transformer Qwen/Qwen3-Coder-Next; adaptacion rank-4 dispersa en `lm_head` |
-| Parametros totales | No disponible (solo se publica el adaptador; el modelo base no se detalla en la informacion) |
+| Arquitectura | LoRA (PEFT) sobre transformer Qwen/Qwen3-Coder-Next; adaptación dispersa de rango 4 en `lm_head` |
+| Parametros totales | No disponible (depende del modelo base; el adaptador es un LoRA de rango 4) |
 | Parametros activos | No disponible |
 | Longitud de contexto | No disponible |
 | Tipos de cuantizacion | No disponible |
 | Idiomas soportados | Ingles (en) |
-| Licencia | Apache 2.0 |
-| Formato de pesos | safetensors (adaptador PEFT); indice de referencia SQLite FTS5 |
+| Licencia | Apache-2.0 |
+| Formato de pesos | Safetensors (`adapter_model.safetensors`) + `adapter_config.json` (PEFT) |
+| Modelo base | Qwen/Qwen3-Coder-Next |
+| Libreria | peft |
+| Tamano del repo | 0.0 GB (adaptador ligero) |
+| Descargas / likes | 25 descargas, 0 likes |
+| Fecha de creacion / actualizacion | 2026-12-21 / 2026-12-22 |
 
 ## Arquitectura y entrenamiento
+El modelo es un adaptador LoRA de rango 4 aplicado sobre Qwen/Qwen3-Coder-Next, con adaptación dispersa en la capa `lm_head`. El entrenamiento se realizó con la técnica declarada por el autor "GPUless native averaged MeZO + pTPU VNNI", orientada a entrenar sin GPU dedicada mediante optimización sin gradientes (MeZO) y aceleración con instrucciones VNNI en pTPU.
 
-El artefacto es un adaptador LoRA de rango bajo (rank-4) sobre `lm_head` del modelo base Qwen/Qwen3-Coder-Next, cargado mediante la libreria PEFT. El entrenamiento emplea una combinacion de MeZO (zeroth-order optimization) con promediado nativo y pTPU VNNI, en modo GPUless, lo que permite ajustar el adaptador sin GPUs dedicadas. El autor indica que se garantiza cero fuga de pasajes entre los splits de entrenamiento y held-out.
-
-El dataset de dominio procede de Q&As defensivos curados de Information Security StackExchange, cubriendo hardening de arquitectura, defensa en profundidad y criptografia segura. El alcance declarado es estrictamente defensivo: seguridad y conocimiento de ingenieria de sistemas. No se detallan en la informacion disponible el numero de tokens de entrenamiento, la composicion exacta del dataset ni si hubo fases de RLHF o DPO.
+El dataset procede de preguntas y respuestas curadas de Information Security StackExchange, con foco estricto en seguridad defensiva e ingeniería de sistemas. El autor indica que no existe filtración de pasajes entre los splits de entrenamiento y evaluación (zero train/test passage leakage). El repositorio incluye además un índice de referencia SQLite FTS5 empaquetado para recuperación offline, junto con `eval/scores.json` y `release.json` con la procedencia de la release.
 
 ## Capacidades
-
-- Generacion de texto y respuesta a preguntas tecnicas de seguridad defensiva.
-- Especializacion en arquitectura hardening, defensa en profundidad y criptografia segura.
-- Integracion con recuperacion offline mediante indice SQLite FTS5 (`references.sqlite`) para respuestas ancladas a fuentes.
-- Capacidad de codigo heredada del modelo base Qwen/Qwen3-Coder-Next (no evaluada especificamente en la informacion disponible).
-- Soporte de tool calling y agentes: no disponible en la informacion proporcionada.
-- Capacidades multilingues: limitadas al ingles segun la model card.
-- Modo thinking: no disponible en la informacion proporcionada.
+- Generación de texto técnico sobre seguridad defensiva: endurecimiento de arquitecturas, defensa en profundidad y criptografía segura.
+- Respuesta a preguntas técnicas con soporte de recuperación documental local mediante índice SQLite FTS5.
+- Integración como adaptador PEFT sobre el modelo base Qwen/Qwen3-Coder-Next, aprovechando las capacidades de generación de texto y código del base.
+- Funcionamiento en modo "gpuless" según el autor, orientado a entornos sin GPU dedicada.
+- Capacidad de evaluación reproducible a partir de los artefactos incluidos (`eval/scores.json`, `release.json`).
+- Soporte multilingüe: limitado a inglés según la model card.
+- Tool calling / function calling: no disponible en la información proporcionada.
+- Modo de razonamiento o vision/audio: no disponible en la información proporcionada.
 
 ## Casos de uso
-
-- Asistente de consulta tecnica de seguridad defensiva: el modelo responde preguntas sobre hardening de arquitectura y defensa en profundidad, apoyandose en el indice FTS5 para anclar las respuestas a pasajes de referencia y reducir alucinaciones.
-- Base para un chatbot interno de operaciones de seguridad: al estar entrenado sobre Q&As de Information Security StackExchange, puede gestionar consultas de analistas sobre buenas practicas y configuracion segura sin salir del dominio defensivo.
-- Generacion de documentacion de seguridad: puede redactar guias y procedimientos tecnicos sobre criptografia segura y controles de defensa, partiendo de conocimiento curado del dominio.
-- Componente de un sistema RAG offline: el indice SQLite FTS5 incluido permite desplegar un pipeline de recuperacion sin dependencias de red, util en entornos aislados o air-gapped.
-- Filtrado y clasificacion de consultas de seguridad: el adaptador puede usarse para distinguir preguntas dentro del alcance defensivo frente a consultas fuera de dominio antes de enrutarlas a otro modelo.
-- Investigacion sobre entrenamiento sin GPU: sirve como referencia reproducible para estudiar MeZO con pTPU VNNI y adaptaciones rank-4 dispersas en `lm_head` sobre modelos de codigo de gran tamano.
-- Evaluacion de tecnicas de especializacion de dominio: el repo publica puntuaciones held-out exactas (`eval/scores.json`) y procedencia (`release.json`), lo que facilita comparar metodologias de adaptacion LoRA.
+- Asistente interno de seguridad defensiva: el adaptador responde a consultas técnicas sobre endurecimiento de sistemas y criptografía segura, apoyándose en el índice FTS5 local para citar fuentes sin conexión externa.
+- Base de conocimiento offline para equipos de operaciones de seguridad: al incluir un índice SQLite FTS5 empaquetado, permite desplegar un buscador y generador de respuestas en entornos aislados o air-gapped.
+- Formación y onboarding de ingenieros: el modelo puede generar explicaciones sobre defensa en profundidad y configuración segura a partir de preguntas de Information Security StackExchange.
+- Revisión técnica previa a despliegues: consultas sobre prácticas seguras de configuración de arquitecturas y sistemas, con referencias trazables al índice incluido.
+- Evaluación de técnicas de adaptación eficiente: el repositorio documenta un pipeline MeZO + PEFT con métricas held-out, útil como referencia para experimentos de fine-tuning sin GPU.
+- Desarrollo de asistentes especializados sobre un modelo base de código: al ser un adaptador LoRA sobre Qwen/Qwen3-Coder-Next, puede combinarse con el base para tareas de revisión de código con orientación defensiva.
+- Integración en pipelines de documentación técnica: generación de respuestas de referencia sobre seguridad con control de fuentes mediante el índice FTS5.
 
 ## Benchmarks y rendimiento
 
-Evaluacion held-out declarada por el autor (cero fuga de pasajes entre train y test):
+Evaluación held-out publicada por el autor (sin filtración de pasajes entre entrenamiento y test):
 
 | Condicion | Tokens | Base Top-1 | LoRA Top-1 | Base NLL | LoRA NLL |
 |---|---:|---:|---:|---:|---:|
 | Solo pregunta (`test-closed`) | 1999 | 42.92% | 43.37% | 2.979 | 2.968 |
-| Con recuperacion FTS5 (`test-rag`) | 2518 | 93.73% | 93.92% | 0.308 | 0.297 |
+| Con recuperación FTS5 (`test-rag`) | 2518 | 93.73% | 93.92% | 0.308 | 0.297 |
 
-La mejora del adaptador sobre el modelo base es marginal en ambos escenarios (menos de un punto porcentual en Top-1 y reducciones de NLL de 0.011 y 0.011 respectivamente). El salto grande en rendimiento proviene de la recuperacion FTS5, no del ajuste LoRA.
+No se han publicado MMLU, HumanEval, GSM8K ni otros benchmarks estándar en la información disponible. Las mejoras del LoRA sobre el base son marginales en ambos escenarios; la ganancia principal proviene de la recuperación FTS5 (de ~43% a ~94% de Top-1).
 
 ## Requisitos de hardware
-
-- VRAM estimada para inferencia: no disponible en la informacion proporcionada; depende del modelo base Qwen/Qwen3-Coder-Next, cuyos parametros no se detallan.
-- GPU recomendadas: no disponible.
-- Compatibilidad con GPU de consumo: no disponible.
-- Opciones de despliegue: PEFT (carga del adaptador sobre el modelo base); el resto de servidores (vLLM, llama.cpp, Ollama, TGI) no se mencionan en la informacion disponible.
-- Latencia y throughput estimados: no disponible.
-- Nota: el entrenamiento del adaptador se realizo en modo GPUless (MeZO + pTPU VNNI), pero la inferencia del modelo base requiere recursos no especificados.
+- Al ser un adaptador LoRA sobre Qwen/Qwen3-Coder-Next, los requisitos de VRAM vienen determinados por el modelo base, no por el adaptador (repo de 0.0 GB).
+- VRAM estimada para inferencia: no disponible (depende de la cuantización y del tamaño del modelo base, no especificado).
+- GPU recomendadas: no disponible; el autor etiqueta el adaptador con "gpuless", orientado a inferencia/entrenamiento sin GPU dedicada.
+- Cabe en consumer GPU: no disponible (depende del modelo base y su cuantización).
+- Opciones de despliegue: PEFT (carga del adaptador sobre el base); el índice de referencia se sirve con SQLite FTS5. No se especifican vLLM, llama.cpp, Ollama ni TGI.
+- Latencia y throughput estimados: no disponibles.
 
 ## Comparativa con modelos similares
 
-No se han proporcionado datos de modelos comparables en la informacion disponible. El unico punto de comparacion interno es el propio modelo base Qwen/Qwen3-Coder-Next sin adaptador, cuyos resultados figuran en la tabla de benchmarks (Base Top-1 42.92% en `test-closed` y 93.73% en `test-rag`).
+| Modelo | Parametros | Contexto | Licencia | Enfoque | Disponibilidad |
+|---|---|---|---|---|---|
+| HyperionGrayAI/cybermodels-defensive-sec-qa | LoRA rango 4 sobre Qwen/Qwen3-Coder-Next | No disponible | Apache-2.0 | Seguridad defensiva Q&A + FTS5 | HF (25 descargas) |
+| Modelos genéricos de seguridad / Q&A sobre StackExchange | No disponible | No disponible | Variable | Q&A generalista | No disponible |
+| Adaptadores LoRA sobre modelos de código | Variable | No disponible | Variable | Dominio técnico | No disponible |
+
+No se dispone en la información proporcionada de modelos comparables equivalentes en la misma categoría (LoRA defensivo sobre Qwen3-Coder-Next) con métricas verificables.
 
 ## Limitaciones y advertencias
-
-- El alcance es estrictamente defensivo; el autor no garantiza comportamiento adecuado en consultas ofensivas o fuera de dominio.
-- Idioma limitado al ingles, lo que restringe su uso en entornos en castellano sin traduccion previa.
-- La mejora del adaptador sobre el modelo base es marginal (menos de 1 punto porcentual en Top-1); el rendimiento real depende en gran medida del pipeline de recuperacion FTS5.
-- No se publican datos sobre sesgos, tasa de alucinacion, contexto maximo ni cuantizaciones soportadas.
-- El repo tiene 0 descargas y 0 likes en el momento de la consulta, y un tamano de repo de 0.0 GB, lo que sugiere un artefacto muy pequeno o recien publicado; conviene verificar la integridad de los archivos antes de usarlo en produccion.
-- Licencia Apache 2.0: permite uso comercial, pero deben respetarse las condiciones de atribucion y las del modelo base Qwen/Qwen3-Coder-Next.
-- El indice `references.sqlite` es offline y esta fijado a una version concreta; no se documenta un procedimiento de actualizacion.
-- No hay informacion sobre tool calling, agentes ni modo thinking, por lo que no debe asumirse su disponibilidad.
+- Cobertura restringida a seguridad defensiva e ingeniería de sistemas; no está diseñado para tareas ofensivas ni para dominios ajenos a su corpus.
+- Idioma limitado al inglés (en); el rendimiento en castellano u otros idiomas no está evaluado.
+- El repositorio tiene 25 descargas y 0 likes, por lo que carece de validación de la comunidad.
+- Mejora marginal sin recuperación: el Top-1 del LoRA (43.37%) frente al base (42.92%) en `test-closed` sugiere que la utilidad real depende de usar el índice FTS5; su despliegue debe contemplar la recuperación.
+- Riesgo de alucinación: aunque el enfoque source-grounded y el índice FTS5 reducen las respuestas sin respaldo, el modelo base puede generar contenido plausible no verificado; se recomienda revisión humana en contextos de producción.
+- Los resultados publicados se basan en un conjunto held-out propio y no en benchmarks estándar, lo que limita la comparabilidad externa.
+- Licencia Apache-2.0 del adaptador; deben verificarse las condiciones de uso del modelo base Qwen/Qwen3-Coder-Next para uso comercial.
+- Las etiquetas del autor incluyen "gpuless" y "ptpu", pero no se documentan requisitos mínimos ni latencias de despliegue.
+- No se especifican datos de sesgos; no disponibles.
 
 ## Enlaces
-
-- Hugging Face: https://huggingface.co/HyperionGrayAI/cybermodels-defensive-sec-qa
-- Dataset del equipo: https://huggingface.co/datasets/HyperionGrayAI/cybermodels-team
-- Dataset v0.3: https://huggingface.co/datasets/HyperionGrayAI/cybermodels-v0.3
+- Hugging Face del adaptador: https://huggingface.co/HyperionGrayAI/cybermodels-defensive-sec-qa
 - Modelo base: https://huggingface.co/Qwen/Qwen3-Coder-Next
+- Dataset de equipo y catálogo: https://huggingface.co/datasets/HyperionGrayAI/cybermodels-team
+- Dataset de la release v0.4: https://huggingface.co/datasets/HyperionGrayAI/cybermodels-v0.4
+- Paper, blog, repositorio de código y demos: no disponibles en la búsqueda web.

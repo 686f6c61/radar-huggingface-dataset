@@ -2,102 +2,100 @@
 
 ## Resumen
 
-Phi-3.5-mini-instruct es un modelo de lenguaje de 3.800 millones de parametros desarrollado originalmente por Microsoft, basado en la familia Phi-3 y entrenado con datos sinteticos y contenido web publico filtrado, con enfasis en datos densos en razonamiento. Esta ficha concreta corresponde a la version redistribuida por Qualcomm, que ha exportado y optimizado el modelo para su despliegue en dispositivos con chipset Snapdragon mediante el runtime GENIE y el SDK QAIRT.
+Phi-3.5-mini-instruct es un modelo de lenguaje de 3.800 millones de parametros desarrollado originalmente por Microsoft y exportado por Qualcomm para su ejecucion optimizada en dispositivos con chips Snapdragon. Se basa en un transformer denso entrenado con datos sinteticos y contenido web filtrado de alta calidad, con enfasis en razonamiento denso, y esta disenado para generacion de texto en entornos de recursos limitados.
 
-El modelo resuelve el problema de ejecutar un LLM de calidad razonable completamente en local, sin conexion y en hardware movil o de PC ligero. Qualcomm proporciona assets pre-exportados en cuantizacion w4a16 (con algunas capas en w8a16) para chipsets Snapdragon X2 Elite, X Elite y X Plus 8-Core, con ventanas de contexto configurables de 512 a 4096 tokens.
+La version de Qualcomm no modifica los pesos originales, sino que proporciona artefactos pre-exportados y cuantizados (w4a16 con algunas capas en w8a16) compilados con el runtime GENIE de Qualcomm AI Hub, listos para desplegar en Snapdragon X Elite, Snapdragon X2 Elite y Dragonwing IQ-X7181. La ventana de contexto gestionada por estos binarios es de 4.096 tokens, muy inferior a los 128.000 tokens que soporta el modelo original.
 
-Es relevante ahora porque permite integrar generacion de texto en aplicaciones Android y Windows on ARM con latencia aceptable y sin depender de la nube. La version original soporta 128K tokens de contexto, pero la exportacion de Qualcomm limita la longitud de contexto practica a 4096 tokens, un compromiso tipico del despliegue on-device.
+Su relevancia actual reside en que permite ejecutar inferencia local de un modelo de calidad razonable directamente en portatiles y dispositivos ARM sin GPU dedicada, con tasas de generacion de entre 10,2 y 34,25 tokens por segundo segun el chipset.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer decoder-only (familia Phi-3) |
-| Parametros totales | 3.800 millones (3,8B) |
-| Parametros activos | no disponible (no es MoE) |
-| Longitud de contexto | 512, 1024, 2048, 3072 y 4096 tokens en la exportacion de Qualcomm; 128K en el modelo original de Microsoft |
-| Tipos de cuantizacion | w4a16 con algunas capas en w8a16 |
-| Idiomas soportados | no disponible en la informacion proporcionada (el modelo original de Microsoft es multilingue) |
+| Arquitectura | Transformer denso (decoder-only) |
+| Parametros totales | 3,8 mil millones (3.8B) |
+| Parametros activos | no aplica (modelo denso) |
+| Longitud de contexto | 4.096 tokens en los binarios Qualcomm (512, 1024, 2048, 3072, 4096); 128K en el modelo original de Microsoft |
+| Tipos de cuantizacion | w4a16 y w8a16 (capas seleccionadas) |
+| Idiomas soportados | no disponible |
 | Licencia | MIT |
-| Formato de pesos | assets pre-exportados para GENIE/QNN (archivos binarios de contexto QNN); el modelo base esta en safetensors |
+| Formato de pesos | Artefactos GENIE/QNN pre-exportados (los originales en safetensors en el repo de Microsoft) |
 
 ## Arquitectura y entrenamiento
 
-La arquitectura es un transformer decoder-only denso de 3,8B parametros, perteneciente a la familia Phi-3 de Microsoft. El entrenamiento original combino datos sinteticos de alta calidad con webs publicas filtradas, orientados a razonamiento denso. El proceso de alineamiento incluyo supervised fine-tuning, optimizacion con PPO (proximal policy optimization) y DPO (direct preference optimization) para mejorar el seguimiento de instrucciones y la seguridad.
+El modelo es un transformer denso de 3.800 millones de parametros. Segun la model card, fue entrenado sobre los mismos conjuntos de datos que la familia Phi-3: datos sinteticos y webs publicas filtradas, con foco en contenido de alta calidad y razonamiento denso. El proceso de mejora incluyo ajuste supervisado (SFT), optimizacion de politica proximal (PPO) y optimizacion de preferencias directas (DPO) para mejorar el seguimiento de instrucciones y la seguridad.
 
-La contribucion especifica de Qualcomm no es el entrenamiento, sino la exportacion y optimizacion: compilacion mediante Qualcomm AI Hub Workbench, cuantizacion w4a16 con capas selectivas en w8a16 y empaquetado para el runtime GENIE con un prompt processor de 128 tokens de longitud de entrada. No se detallan en la informacion proporcionada innovaciones adicionales como decodificacion especulativa o atencion lineal.
+Qualcomm no aporta detalles adicionales sobre la arquitectura ni sobre el entrenamiento; la exportacion consiste en la compilacion del grafo a QNN con cuantizacion de pesos a 4 bits (activaciones a 16 bits) y un procesador de prompt con longitud de entrada de 128 tokens. El runtime empleado es GENIE y el SDK minimo requerido es QAIRT 2.43.1.
 
 ## Capacidades
 
-- Generacion de texto e instrucciones en modo chat (modelo instruct).
-- Razonamiento denso sobre problemas de complejidad media, segun el diseno del dataset de entrenamiento.
-- Generacion de codigo y matematicas basicas e intermedias (capacidad heredada del modelo base).
-- Ejecucion completamente on-device, sin conexion a red.
-- Soporte de contexto configurable hasta 4096 tokens en la exportacion de Qualcomm.
-- Capacidades multilingues heredadas del modelo original (idiomas concretos no disponibles en la informacion proporcionada).
-- No se documenta soporte de tool calling, function calling, agentes, vision ni audio en esta version.
+- Generacion de texto e instrucciones en formato conversacional.
+- Razonamiento y resolucion de tareas de logica y matematicas basicas, segun el entrenamiento orientado a razonamiento denso del modelo original.
+- Generacion y comprension de codigo (heredadas del modelo base de Microsoft).
+- Capacidades multilingues: la model card no especifica los idiomas concretos.
+- Uso local en dispositivos ARM con runtime GENIE de Qualcomm.
+- No se documenta soporte de tool calling, function calling, agentes, vision ni modo de razonamiento extendido en la informacion disponible.
 
 ## Casos de uso
 
-- Asistentes de texto en aplicaciones Android: integracion via GENIE para autocompletado, resumen y reescritura sin enviar datos a la nube, aprovechando la cuantizacion w4a16 para reducir huella de memoria.
-- Procesamiento de documentos en local en PCs Snapdragon X Elite: resumen y extraccion de informacion de documentos de hasta 4096 tokens, con respuesta a 10,2 tokens/s en X Elite y 34,25 tokens/s en X2 Elite.
-- Chatbots embebidos en dispositivos de campo sin conectividad: el modelo corre en el chipset sin red, adecuado para entornos industriales o remotos.
-- Prototipado rapido de funciones de generacion de texto en Windows on ARM: uso del SDK QAIRT 2.43 y los assets pre-exportados para validar experiencias de usuario antes de invertir en infraestructura cloud.
-- Filtrado y clasificacion de texto on-device: tareas de moderacion o etiquetado ligero ejecutadas localmente para preservar la privacidad del contenido del usuario.
-- Educacion y demostraciones de IA local: despliegue en dispositivos Snapdragon para talleres y pruebas de concepto de LLM en el borde, con contexto de 512 a 4096 tokens.
-- Asistentes de redaccion en aplicaciones de productividad movil: generacion de borradores y respuestas sugeridas con latencia aceptable en X2 Elite (34,25 tokens/s).
+- Asistentes conversacionales locales en portatiles Snapdragon: el modelo se integra mediante GENIE con contexto de hasta 4.096 tokens, adecuado para dialogos cortos sin enviar datos a la nube.
+- Autocompletado y generacion de texto en aplicaciones Android nativas: los binarios precompilados evitan la gestion manual de la cuantizacion y exponen un runtime de bajo nivel optimizado para NPU/CPU Snapdragon.
+- Resumen de documentos breves en escenarios con requisitos de privacidad: los datos permanecen en el dispositivo y la ventana de 4.096 tokens permite procesar notas, correos o fichas cortas.
+- Prototipado de aplicaciones de IA generativa on-device: Qualcomm AI Hub Workbench permite compilar, perfilar y evaluar el modelo en dispositivos alojados sin disponer de hardware fisico.
+- Generacion de codigo en entornos de desarrollo sobre dispositivos ARM: el modelo puede invocarse localmente para autocompletado o explicacion de fragmentos, siempre que la tarea encaje en 4.096 tokens.
+- Evaluacion comparativa de rendimiento entre chipsets: las metricas de tokens por segundo (10,2 en X Elite, 34,25 en X2 Elite) permiten dimensionar aplicaciones desplegables en distintos modelos de portatil.
 
 ## Benchmarks y rendimiento
 
-La informacion proporcionada solo incluye metricas de velocidad de generacion (response rate) medidas por Qualcomm, no resultados de benchmarks academicos como MMLU, HumanEval o GSM8K.
+No se han publicado resultados de benchmarks en la informacion disponible.
 
-| Modelo | Runtime | Precision | Chipset | Contexto | Tokens/s |
-|---|---|---|---|---|---|
-| Phi-3.5-Mini-Instruct | QNN_CONTEXT_BINARY | w4a16 | Snapdragon X2 Elite | 4096 | 34,25 |
-| Phi-3.5-Mini-Instruct | QNN_CONTEXT_BINARY | w4a16 | Snapdragon X Elite | 4096 | 10,2 |
-| Phi-3.5-Mini-Instruct | QNN_CONTEXT_BINARY | w4a16 | Dragonwing IQ-X7181 | 4096 | 10,2 |
+Unicamente se incluyen metricas de velocidad de inferencia en dispositivos Qualcomm:
 
-No se han publicado resultados de benchmarks de calidad en la informacion disponible.
+| Runtime | Precision | Chipset | Contexto | Tokens/s |
+|---|---|---|---|---|
+| QNN_CONTEXT_BINARY | w4a16 | Snapdragon X2 Elite | 4096 | 34,25 |
+| QNN_CONTEXT_BINARY | w4a16 | Snapdragon X Elite | 4096 | 10,2 |
+| QNN_CONTEXT_BINARY | w4a16 | Dragonwing IQ-X7181 | 4096 | 10,2 |
 
 ## Requisitos de hardware
 
-- VRAM/RAM estimada: el modelo cuantizado w4a16 ocupa aproximadamente 2 GB de pesos (3,8B parametros a 4 bits), mas overhead de activaciones y cache KV; el requisito exacto no esta disponible en la informacion proporcionada.
-- Hardware objetivo: chipsets Qualcomm Snapdragon X2 Elite, Snapdragon X Elite, Snapdragon X Plus 8-Core y Dragonwing IQ-X7181.
-- No esta pensado para GPU de escritorio (A100, H100, RTX 4090); los assets son binarios QNN especificos de chipset.
-- Despliegue: runtime GENIE con QAIRT SDK 2.43.1 o superior; exportacion personalizada mediante la libreria Qualcomm AI Hub Models.
-- Latencia y throughput: 34,25 tokens/s en X2 Elite y 10,2 tokens/s en X Elite e IQ-X7181 con contexto de 4096 tokens.
-- El modelo original de Microsoft puede desplegarse en GPU con vLLM, llama.cpp, Ollama o TGI, pero esta exportacion concreta no.
+- Dispositivos objetivo: Snapdragon X2 Elite, Snapdragon X Elite y Snapdragon X Plus 8-Core (artefactos GENIE para QAIRT 2.43), ademas de Dragonwing IQ-X7181.
+- SDK minimo: QAIRT 2.43.1.
+- VRAM estimada: no disponible; el despliegue es sobre NPU/CPU integrada en el chipset, con pesos cuantizados a 4 bits (w4a16) y algunas capas a 8 bits.
+- GPU dedicada: no requerida; el modelo no se distribuye aqui para CUDA, A100, H100 ni RTX 4090.
+- Consumidor: cabe en portatiles y mini-PCs con Snapdragon X, sin GPU discreta.
+- Opciones de despliegue: runtime GENIE de Qualcomm, compilacion mediante Qualcomm AI Hub Workbench (qai_hub_models) y tutorial LLM on-device de ai-hub-apps. Para el modelo original de Microsoft existen formatos GGUF/llama.cpp y otros, pero no forman parte de este repositorio.
+- Rendimiento: entre 10,2 y 34,25 tokens por segundo en generacion, segun chipset, con longitud de prompt de 128 tokens.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Licencia | Despliegue on-device Qualcomm |
+| Modelo | Parametros | Contexto | Licencia | Disponibilidad |
 |---|---|---|---|---|
-| Phi-3.5-mini-instruct (Qualcomm) | 3,8B | 4096 (exportacion); 128K (original) | MIT | Si, via GENIE |
-| Phi-3.5-mini-instruct (Microsoft) | 3,8B | 128K | MIT | No especifico |
-| Otros modelos de ~3-4B para movil | no disponible | no disponible | no disponible | no disponible |
+| Phi-3.5-mini-instruct (Qualcomm) | 3,8B | 4.096 en binarios GENIE | MIT | Hugging Face y Qualcomm AI Hub |
+| Phi-3.5-mini-instruct (Microsoft) | 3,8B | 128K | MIT | Hugging Face |
+| Otros modelos de ~3-4B de la misma categoria | no disponible | no disponible | no disponible | no disponible |
 
-La informacion proporcionada no incluye datos de rendimiento comparativo con otros modelos de la misma categoria, por lo que la comparativa de calidad queda como no disponible.
+La comparativa con otras alternativas de tamano equivalente no puede completarse con la informacion proporcionada; la diferencia principal frente a la version original de Microsoft es el contexto reducido (4.096 frente a 128K) a cambio de compilacion especifica para Snapdragon.
 
 ## Limitaciones y advertencias
 
-- La exportacion de Qualcomm limita el contexto a 4096 tokens, muy por debajo de los 128K del modelo original.
-- La cuantizacion w4a16 puede degradar la calidad frente al modelo en precision completa; no se aportan metricas de esa degradacion.
-- Riesgo de alucinacion inherente a los LLM de este tamano, especialmente en tareas de conocimiento factual.
-- Sesgos potenciales heredados de los datos de entrenamiento (datos sinteticos y web filtrada); no se detallan sesgos concretos.
-- La licencia MIT permite uso comercial, pero la model card de Qualcomm impone restricciones de uso: prohibe aplicaciones de servicios esenciales, justicia, reconocimiento emocional, biometria, educacion, empleo, explotacion de vulnerabilidades, puntuacion social, fuerzas de seguridad, infraestructura critica, migracion, policia predictiva, identificacion biometrica remota en espacios publicos, recomendadores de redes sociales, scraping de imagenes faciales y manipulacion subliminal.
-- Los assets son especificos de chipset y version de SDK; no son portables a otro hardware sin reexportacion.
-- Idiomas soportados no documentados en esta version; verificar antes de desplegar en produccion multilingue.
-- No se documenta soporte de tool calling ni de agentes, lo que limita su uso en pipelines automatizados complejos.
+- Contexto efectivo limitado a 4.096 tokens en los binarios Qualcomm, frente a los 128K del modelo original; no sirve para tareas de contexto largo.
+- Prompt de entrada limitado a 128 tokens en el procesador de prompt, lo que restringe la longitud del mensaje inicial.
+- Riesgo de alucinacion propio de un modelo de 3,8B entrenado con datos sinteticos; se recomienda verificacion en aplicaciones sensibles.
+- Sesgos: no se documentan sesgos concretos, pero los datos de entrenamiento incluyen web filtrada, con los sesgos habituales de este tipo de corpus.
+- Idiomas soportados no especificados en la ficha; no conviene asumir un multilingue equilibrado.
+- Licencia MIT, pero la model card del original y las restricciones de uso listadas por el autor prohiben aplicaciones como vigilancia biometrica, puntuacion social, reconocimiento de emociones, seleccion laboral, educacion, justicia, aplicaciones criticas o manipulacion subliminal.
+- Dependencia estricta de hardware Qualcomm y del SDK QAIRT 2.43.1; no es portable a otros entornos sin reexportar el modelo.
+- El repo indica tamano de 0.0 GB y 0 descargas, lo que sugiere que los artefactos se distribuyen principalmente mediante enlaces externos de Qualcomm AI Hub.
 
 ## Enlaces
 
-- Repositorio Hugging Face: https://huggingface.co/qualcomm/Phi-3.5-mini-instruct
-- Modelo original de Microsoft: https://huggingface.co/microsoft/Phi-3.5-mini-instruct
-- Licencia del modelo original: https://huggingface.co/microsoft/Phi-3.5-mini-instruct/blob/main/LICENSE
-- Paper tecnico Phi-3: https://arxiv.org/abs/2404.14219
-- Libreria Qualcomm AI Hub Models: https://github.com/qualcomm/ai-hub-models/blob/v0.68.0/src/qai_hub_models/models/phi_3_5_mini_instruct
+- Hugging Face: https://huggingface.co/qualcomm/Phi-3.5-mini-instruct
+- Modelo original en Hugging Face: https://huggingface.co/microsoft/Phi-3.5-mini-instruct
+- Licencia original: https://huggingface.co/microsoft/Phi-3.5-mini-instruct/blob/main/LICENSE
+- Articulo tecnico de Phi-3: https://arxiv.org/abs/2404.14219
+- Qualcomm AI Hub (modelo): https://aihub.qualcomm.com/models/phi_3_5_mini_instruct
+- Qualcomm AI Hub Workbench: https://workbench.aihub.qualcomm.com
+- Repositorio qai_hub_models: https://github.com/qualcomm/ai-hub-models/blob/v0.70.0/src/qai_hub_models/models/phi_3_5_mini_instruct
 - Tutorial de despliegue LLM on-device: https://github.com/quic/ai-hub-apps/tree/main/tutorials/llm_on_genie
-- Pagina del modelo en Qualcomm AI Hub: https://aihub.qualcomm.com/models/phi_3_5_mini_instruct
-- Workbench de Qualcomm AI Hub: https://workbench.aihub.qualcomm.com
-- Comunidad Slack de AI Hub: https://aihub.qualcomm.com/community/slack
-- Contacto de soporte: mailto:ai-hub-support@qti.qualcomm.com
+- Comunidad en Slack: https://aihub.qualcomm.com/community/slack

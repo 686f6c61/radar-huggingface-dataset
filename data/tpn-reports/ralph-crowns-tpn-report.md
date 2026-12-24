@@ -2,149 +2,113 @@
 
 ## Resumen
 
-Ralph crowns (SN40) es una familia de cuatro variantes cuantizadas del modelo Qwen/Qwen3-8B, distribuidas en formato GGUF y publicadas por RalphLabsAI. El repositorio evaluado aquí, `tpn-reports/ralph-crowns-tpn-report`, no contiene pesos de modelo: es un informe de evaluación independiente elaborado por TPN (True Performance Network, subred 65 de Bittensor) que mide el impacto de cada nivel de compresión sobre la calidad del modelo base. El informe se ejecutó el 9 de diciembre de 2026 con la versión 1 del documento.
+Ralph crowns (SN40) es un informe de evaluación independiente publicado por TPN (third-party evaluation) sobre cuatro variantes cuantizadas de Qwen3-8B, denominadas "crowns" y distribuidas por RalphLabsAI. El repositorio no contiene pesos propios, sino la documentación y los resultados de benchmarks comparando estas cuantizaciones entre sí, contra el modelo base Qwen/Qwen3-8B y contra cuantizaciones estándar de llama.cpp (Q4_K_M, Q3_K_M, Q2_K, IQ2_XXS) generadas por la comunidad. El informe se ejecutó en TPN Bench (Bittensor SN65) los días 9 y 15-18 de diciembre de 2026, y su versión 2 añade control de runtime, benchmarks multilingües y métricas KL.
 
-El interés de este informe radica en que cuantifica de forma rigurosa el compromiso entre tamaño de fichero y capacidad cognitiva en cuatro niveles crecientes de agresividad: sub4 (4,61 GB), sub2 (2,94 GB), ternary (2,51 GB) y binary (1,16 GB), comparados contra el Qwen3-8B original en bf16 (16,4 GB). Las métricas empleadas son MMLU-Pro, IFEval, divergencia KL frente al modelo base y ratio de perplejidad, todas con intervalos de confianza al 95 % y con ajustes de decodificación idénticos entre modelos.
+La relevancia del informe reside en su rigor metodológico: separa el efecto de la cuantización del efecto del runtime mediante un control Q8_0 en llama.cpp, empareja cada crown con la cuantización estándar de tamaño más cercano y reporta intervalos de confianza al 95% en todos los resultados. Qwen3-8B tiene 8.000 millones de parámetros, arquitectura transformer con contexto de 32.768 tokens y capacidades de razonamiento multilingüe; las crowns lo comprimen hasta 1,16 GB (binary) frente a los 16,4 GB del bf16 original.
 
-La relevancia práctica es doble: por un lado ofrece a desarrolladores una guía empírica sobre qué nivel de cuantización conserva suficiente calidad para producción; por otro, documenta el estado del arte en compresión extrema (ternaria y binaria) aplicada a un transformer de 8 mil millones de parámetros, mostrando que por debajo de 3 GB la degradación se vuelve severa en tareas de razonamiento e instrucciones.
+El dato más destacado: sub4 (4,61 GB) conserva el 98% de la puntuación MMLU-Pro del base (61,1 frente a 62,0), el 100% de IFEval y el 99% de Global-MMLU-Lite, con un tamaño de archivo comparable al Q4_K_M estándar (5,03 GB) al que iguala en IFEval.
 
-## Especificaciones técnicas
+## Especificaciones tecnicas
 
-| Parámetro | Valor |
+| Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer decoder-only (heredada de Qwen3-8B) |
-| Parámetros totales | 8 mil millones (modelo base Qwen3-8B) |
-| Parámetros activos | no aplica (no es MoE) |
-| Longitud de contexto | no disponible en el informe (el modelo base Qwen3-8B soporta contexto nativo de 32 768 tokens, ampliable) |
-| Tipos de cuantización | sub4, sub2, ternary (ternaria), binary (binaria); todas en GGUF |
-| Idiomas soportados | no disponible |
-| Licencia | no disponible |
-| Formato de pesos | GGUF (las cuatro variantes); safetensors bf16 para el baseline |
-| Tamaño de fichero | binary 1,16 GB; ternary 2,51 GB; sub2 2,94 GB; sub4 4,61 GB |
-| Modelo base | Qwen/Qwen3-8B (revisión `b968826d`) |
-| Repositorio de pesos | RalphLabsAI/ralph-crowns (revisión `4c4d9ecb`) |
+| Arquitectura | Transformer (Qwen3, base Qwen/Qwen3-8B); cuantizaciones GGUF propietarias denominadas "crowns" (sub4, sub2, ternary, binary) |
+| Parametros totales | 8.000 millones (modelo base Qwen3-8B) |
+| Parametros activos | No disponible (no es un modelo MoE) |
+| Longitud de contexto | 32.768 tokens (Qwen3-8B base) |
+| Tipos de cuantizacion | Crowns: sub4 (4,61 GB), sub2 (2,94 GB), ternary (2,51 GB), binary (1,16 GB). Referencia estándar: Q8_0 (8,71 GB), Q4_K_M (5,03 GB), Q3_K_M (4,12 GB), Q2_K (3,28 GB), IQ2_XXS (2,49 GB) |
+| Idiomas soportados | Multilingüe (evaluado en 15 idiomas mediante Global-MMLU-Lite; MGSM para razonamiento matemático multilingüe; Hindi pendiente de KL) |
+| Licencia | No disponible |
+| Formato de pesos | GGUF (las crowns); el repositorio solo contiene el informe, no los pesos |
+| Revision base | Qwen/Qwen3-8B @ b968826d |
+| Repo de las crowns | RalphLabsAI/ralph-crowns @ 4c4d9ecb |
 
 ## Arquitectura y entrenamiento
 
-El informe no documenta el proceso de entrenamiento de las coronas Ralph, solo su evaluación. Lo que sí se describe es la construcción: las cuatro variantes derivan de Qwen3-8B mediante técnicas de cuantización extrema (sub-4 bits, sub-2 bits, ternaria y binaria). El caso binario presenta una particularidad: según las notas del informe, se construyó parcialmente a partir de Bonsai, lo que explica que sus estados ocultos diverjan unas diez veces más que los de las otras coronas mientras su divergencia KL se mantiene cercana a la de la variante ternaria.
+El modelo base, Qwen/Qwen3-8B, es un transformer denso de 8.000 millones de parámetros con 32.768 tokens de contexto, desarrollado por Alibaba Qwen. El informe no describe el entrenamiento de Qwen3-8B (datos, tokens, RLHF/DPO) ni el proceso de cuantización específico de las crowns; se limita a documentar que las crowns son archivos GGUF producidos por RalphLabsAI y verificados por SHA-256 frente al manifiesto `crowns.json` publicado por Ralph en la revisión fijada.
 
-La evaluación se realizó con lm-evaluation-harness (tareas Bench 3.1-tpn.1 para MMLU-Pro y 4.0-tpn.1 para IFEval), sobre las revisiones de dataset `TIGER-Lab/MMLU-Pro` @ `b189ec76` (12 032 preguntas) y `google/IFEval` @ `966cd895` (541 prompts). MMLU-Pro se ejecutó con 5-shot chain of thought en texto plano y decodificación greedy; IFEval con 0-shot, plantilla de chat y modo thinking desactivado, también greedy. Los límites de tokens nuevos fueron 2048 para MMLU-Pro y 1280 para IFEval. No se aplicó RLHF ni DPO en esta fase: el informe es puramente evaluativo.
+Las innovaciones metodológicas del informe son de evaluación, no de arquitectura: (1) control de runtime mediante Qwen3-8B en Q8_0 sobre llama.cpp, que reproduce las puntuaciones del base en vLLM dentro de los intervalos de confianza (KL medio de 0,0018), descartando el runtime como variable; (2) emparejamiento de cada crown con la cuantización estándar de tamaño más cercano; (3) métrica KL dividida por fuente (pool propio de Ralph y conjunto fuera de muestra); (4) benchmarks multilingües Global-MMLU-Lite (15 idiomas) y MGSM, con KL en hindi pendiente.
 
 ## Capacidades
 
-- Generación de texto y razonamiento de propósito general, heredados de Qwen3-8B.
-- Resolución de preguntas de opción múltiple en 14 dominios académicos (biología, negocios, química, informática, economía, ingeniería, salud, historia, derecho, matemáticas, filosofía, física, psicología y otros).
-- Seguimiento de instrucciones verificables (IFEval) en las variantes sub4, sub2 y ternary; la variante binary no dispone de plantilla de chat y no puede evaluarse con este protocolo.
-- Modo thinking desactivable (el informe lo desactiva explícitamente para IFEval).
-- Capacidad multilingüe: no documentada en el informe.
-- Tool calling y function calling: no documentado en el informe.
-- Soporte de agentes y razonamiento multi-paso: no documentado en el informe.
-- Capacidades de visión o audio: no disponibles.
+- Generación de texto y razonamiento (evaluado con MMLU-Pro: 61,1 en sub4, 62,0 en el base).
+- Seguimiento de instrucciones (IFEval prompt strict: 81,9 en sub4, 81,7 en el base).
+- Conocimiento multilingüe (Global-MMLU-Lite, 15 idiomas; sub4: 62,5 frente a 63,3 del base).
+- Razonamiento matemático multilingüe (MGSM: sub4 64,9; base 71,2).
+- Razonamiento con etiquetas think: Qwen3-8B soporta modo pensamiento; el informe no evalúa esta capacidad de forma específica.
+- La crown binary no incluye chat template, por lo que no puede ejecutar IFEval ni pipelines que requieran plantilla de conversación.
 
 ## Casos de uso
 
-- Despliegue en dispositivos con menos de 8 GB de VRAM: la variante sub4 ocupa 5,26 GB con contexto de 4k y 6,12 GB con 8k, lo que permite ejecutarla en GPUs de consumo como la RTX 3060 de 12 GB o la RTX 4060 Ti de 16 GB, manteniendo el 98,4 % del MMLU-Pro del original.
-- Servicios de atención al cliente con presupuesto de memoria ajustado: sub4 conserva el 100,2 % del rendimiento IFEval del modelo base, por lo que puede gestionar instrucciones de formato y restricciones de respuesta con la misma fiabilidad que Qwen3-8B a una cuarta parte del tamaño.
-- Evaluación comparativa de pipelines de cuantización: el informe sirve como referencia reproducible (hashes sha256 publicados, ajustes idénticos, intervalos de confianza) para equipos que necesiten justificar la elección de un nivel de compresión frente a otro.
-- Prototipado rápido en portátiles: la variante sub2 (3,73 GB a 4k de contexto) permite iterar sobre prompts y flujos conversacionales en hardware modesto, aceptando una pérdida del 16 % en MMLU-Pro y del 8 % en IFEval.
-- Investigación sobre compresión extrema: las variantes ternary y binary, con 2,51 GB y 1,16 GB respectivamente, permiten estudiar el límite práctico de la cuantización por debajo de 3 bits en modelos de 8B, a costa de retener solo en torno al 60 % de la calidad original.
-- Despliegue en entornos embebidos o edge con restricciones severas de almacenamiento: la variante binary, con 2,93 GB de memoria en uso a 8k de contexto, es la única opción si el presupuesto es inferior a 3 GB, aunque su uso queda limitado a tareas sin plantilla de chat y con tolerancia a errores.
+- Despliegue en GPUs de consumo con VRAM limitada: sub4 (4,61 GB) permite servir Qwen3-8B con calidad casi idéntica al bf16 (98% en MMLU-Pro, 100% en IFEval) en tarjetas de 8-12 GB, donde el bf16 de 16,4 GB no cabe.
+- Aplicaciones embebidas y edge con restricciones extremas de almacenamiento: binary (1,16 GB) y ternary (2,51 GB) caben en dispositivos con poca memoria, aunque con pérdida sustancial de calidad (58-60% de MMLU-Pro en binary y ternary frente al base); adecuadas solo para tareas de baja exigencia.
+- Evaluación comparativa de cuantizaciones en pipelines de MLOps: el informe proporciona SHA-256 verificables y un protocolo reproducible (TPN Bench) que sirve de plantilla para auditar cuantizaciones propias antes de llevarlas a producción.
+- Servicio multilingüe de bajo coste: sub2 (2,94 GB) mantiene el 84% de MMLU-Pro y el 89% de Global-MMLU-Lite; útil para clasificación o generación multilingüe en entornos con presupuesto de memoria ajustado.
+- Selección de cuantización basada en datos: los pares crown-vs-stock del informe (sub4 vs Q4_K_M, sub2 vs Q2_K, ternary vs IQ2_XXS) permiten decidir qué formato usar según el tamaño objetivo y la métrica crítica (por ejemplo, sub4 iguala a Q4_K_M en IFEval con un 8% menos de tamaño).
+- Inferencia local con llama.cpp en CPU o GPU híbrida: las crowns son GGUF compatibles con llama.cpp, lo que permite despliegue en estaciones sin GPU dedicada usando sub4 o sub2 según la RAM disponible.
 
 ## Benchmarks y rendimiento
 
-Resultados del informe TPN, ejecutados el 9 de diciembre de 2026. Los intervalos son del 95 % de confianza.
+Datos del informe (porcentajes; ± es el intervalo de confianza al 95%):
 
-| Modelo | Tamaño | MMLU-Pro | IFEval (prompt strict) | KL medio vs Qwen3-8B ↓ | Ratio de perplejidad ↓ |
-|---|---|---|---|---|---|
-| Qwen3-8B | 16,4 GB | 62,0 ± 0,8 | 81,7 ± 3,3 | n/a | 1,000 |
-| sub4 | 4,61 GB | 61,1 ± 0,8 | 81,9 ± 3,2 | 0,027 | 1,008 |
-| sub2 | 2,94 GB | 51,9 ± 0,9 | 75,0 ± 3,6 | 0,235 | 1,112 |
-| ternary | 2,51 GB | 35,9 ± 0,8 | 51,4 ± 4,2 | 0,581 | 1,476 |
-| binary | 1,16 GB | 37,1 ± 0,8 | no ejecutado¹ | 0,655 | 1,637 |
+| Modelo | Tamaño | MMLU-Pro | IFEval | Global-MMLU-Lite | MGSM | KL medio vs Qwen3-8B |
+|---|---|---|---|---|---|---|
+| Qwen3-8B (base, bf16) | 16,4 GB | 62,0 ± 0,8 | 81,7 ± 3,3 | 63,3 ± 1,2 | 71,2 ± 1,6 | n/a |
+| Q8_0 (control runtime) | 8,71 GB | 62,0 ± 0,8 | 81,7 ± 3,3 | 63,0 ± 1,2 | 69,2 ± 1,6 | 0,002 |
+| Q4_K_M (stock) | 5,03 GB | 61,3 ± 0,8 | 81,9 ± 3,2 | 62,0 ± 1,2 | 68,9 ± 1,7 | 0,022 |
+| sub4 (Ralph) | 4,61 GB | 61,1 ± 0,8 | 81,9 ± 3,2 | 62,5 ± 1,2 | 64,9 ± 1,7 | 0,027 |
+| Q3_K_M (stock) | 4,12 GB | 58,1 ± 0,9 | 81,3 ± 3,3 | 60,6 ± 1,2 | 67,7 ± 1,7 | 0,078 |
+| Q2_K (stock) | 3,28 GB | 52,3 ± 0,9 | 79,9 ± 3,4 | 56,9 ± 1,2 | 61,9 ± 1,7 | 0,206 |
+| sub2 (Ralph) | 2,94 GB | 51,9 ± 0,9 | 75,0 ± 3,6 | 56,1 ± 1,2 | 60,5 ± 1,7 | 0,235 |
+| ternary (Ralph) | 2,51 GB | 35,9 ± 0,8 | 51,4 ± 4,2 | 48,2 ± 1,2 | 35,7 ± 1,6 | 0,581 |
+| IQ2_XXS (stock) | 2,49 GB | 29,0 ± 0,8 | 57,3 ± 4,2 | 43,0 ± 1,2 | 28,2 ± 1,6 | 0,637 |
+| binary (Ralph) | 1,16 GB | 37,1 ± 0,8 | no ejecutado¹ | 45,3 ± 1,2 | 42,1 ± 1,7 | 0,655 |
 
-¹ La variante binary no tiene plantilla de chat y IFEval la requiere.
+¹ La crown binary no tiene chat template y IFEval lo requiere.
 
-Porcentaje de la puntuación del baseline conservado:
+Control de runtime: Qwen3-8B en Q8_0 sobre llama.cpp coincide con el base bf16 en vLLM dentro de los intervalos (MMLU-Pro 62,0; IFEval 81,7; Global-MMLU-Lite 63,0; MGSM 69,2), confirmando que las diferencias del resto se deben a la cuantización.
 
-| Modelo | MMLU-Pro | IFEval |
-|---|---|---|
-| sub4 | 98,4 % | 100,2 % |
-| sub2 | 83,7 % | 91,9 % |
-| ternary | 57,8 % | 62,9 % |
-| binary | 59,9 % | n/a |
-
-MMLU-Pro por asignatura (exactitud %), selección de las más relevantes:
-
-| Asignatura | Qwen3-8B | sub4 | sub2 | ternary | binary |
-|---|---|---|---|---|---|
-| biología | 79,4 | 78,2 | 73,8 | 59,1 | 54,8 |
-| matemáticas | 77,3 | 76,3 | 66,5 | 47,6 | 51,5 |
-| economía | 71,8 | 72,2 | 62,4 | 49,2 | 44,5 |
-| informática | 64,6 | 62,9 | 55,1 | 41,7 | 39,8 |
-| física | 65,4 | 63,7 | 51,3 | 30,9 | 33,1 |
-| derecho | 31,3 | 30,8 | 25,4 | 19,3 | 18,1 |
-| **global** | **62,0** | **61,1** | **51,9** | **35,9** | **37,1** |
-
-IFEval, cuatro métricas (%):
-
-| Modelo | Prompt strict | Prompt loose | Instruction strict | Instruction loose |
-|---|---|---|---|---|
-| Qwen3-8B | 81,7 | 84,7 | 87,5 | 89,4 |
-| sub4 | 81,9 | 85,0 | 87,8 | 89,9 |
-| sub2 | 75,0 | 78,2 | 82,4 | 85,0 |
-| ternary | 51,4 | 55,1 | 62,4 | 65,5 |
-
-Divergencia frente a Qwen3-8B:
-
-| Corona | KL medio | Similitud KL | KL mediano por token | KL percentil 99 |
-|---|---|---|---|---|
-| sub4 | 0,027 | 97,4 % | 0,011 | 0,23 |
-| sub2 | 0,235 | 79,0 % | 0,111 | 1,92 |
-| ternary | 0,581 | 55,9 % | 0,304 | 4,17 |
-| binary | 0,655 | 51,9 % | 0,339 | 4,87 |
+Resultados de Global-MMLU-Lite por lengua: los datos del informe se cortan en la parte publicada; no hay cifras finales por idioma distintas de las mostradas en la tabla resumen, salvo la nota de que el KL en hindi está pendiente.
 
 ## Requisitos de hardware
 
-- VRAM estimada (medida con llama.cpp, tras cargar el modelo, incluyendo pesos, caché KV en f16 y buffers de cómputo):
-  - sub4: 5,26 GB a 4k de contexto; 6,12 GB a 8k.
-  - sub2: 3,73 GB a 4k; 4,59 GB a 8k.
-  - ternary: 3,30 GB a 4k; 4,17 GB a 8k.
-  - binary: 2,93 GB a 8k (no se reporta a 4k).
-- GPU recomendadas: el informe no especifica modelos concretos; las mediciones se realizaron en GPUs en la nube. Por presupuesto de memoria, sub4 encaja en RTX 3060 12 GB, RTX 4060 Ti 16 GB y RTX 4070; sub2 y ternary caben en GPUs de 6-8 GB; binary cabe en 4 GB o menos.
-- Cabe en GPU de consumo: sí, todas las variantes, con sub4 como la más exigente pero todavía dentro del rango de 8-12 GB.
-- Opciones de despliegue: llama.cpp es el motor empleado en las mediciones del informe. Al ser formato GGUF, son compatibles con Ollama, llama-cpp-python y otros runners GGUF. El baseline Qwen3-8B se ejecutó con vLLM.
-- Latencia y throughput: no reportados. El informe indica explícitamente que las velocidades se midieron en GPUs en la nube y no representan móviles ni portátiles, por lo que se omiten; Ralph publica sus propias mediciones on-device.
+- VRAM de inferencia por cuantización (estimada a partir del tamaño de archivo, que es el dato del informe): binary 1,16 GB; ternary 2,51 GB; sub2 2,94 GB; sub4 4,61 GB; más overhead de KV-cache y contexto.
+- Cabe en GPUs de consumo: sub4 (4,61 GB) en RTX 3060 12 GB, RTX 4070, RTX 4090 y similares; sub2 (2,94 GB) y ternary (2,51 GB) en tarjetas de 4-8 GB; binary (1,16 GB) en cualquier GPU de 2 GB o superior.
+- GPUs de datacenter: A100, H100 y L40S pueden servirlo sobradamente; el bf16 original requiere 16,4 GB de pesos más KV-cache.
+- Opciones de despliegue: llama.cpp (formato GGUF, usado en la evaluación); vLLM sirvió el base bf16 en el informe; Ollama y TGI son soportados por el formato, aunque no aparecen en los datos disponibles.
+- Latencia y throughput: no disponibles en la información proporcionada.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parámetros | Contexto | MMLU-Pro | IFEval (prompt strict) | Licencia | Disponibilidad |
-|---|---|---|---|---|---|---|
-| Qwen3-8B (bf16) | 8B | 32k (nativo) | 62,0 | 81,7 | no disponible en este informe | Hugging Face |
-| Ralph sub4 | 8B (cuantizado) | no disponible | 61,1 | 81,9 | no disponible | Hugging Face (RalphLabsAI) |
-| Ralph sub2 | 8B (cuantizado) | no disponible | 51,9 | 75,0 | no disponible | Hugging Face (RalphLabsAI) |
-| Ralph ternary | 8B (cuantizado) | no disponible | 35,9 | 51,4 | no disponible | Hugging Face (RalphLabsAI) |
-| Ralph binary | 8B (cuantizado) | no disponible | 37,1 | no ejecutado | no disponible | Hugging Face (RalphLabsAI) |
+| Aspecto | Ralph crowns (sub4) | Q4_K_M estándar | Q2_K estándar | IQ2_XXS estándar |
+|---|---|---|---|---|
+| Tamaño | 4,61 GB | 5,03 GB | 3,28 GB | 2,49 GB |
+| MMLU-Pro | 61,1 | 61,3 | 52,3 | 29,0 |
+| IFEval | 81,9 | 81,9 | 79,9 | 57,3 |
+| Global-MMLU-Lite | 62,5 | 62,0 | 56,9 | 43,0 |
+| MGSM | 64,9 | 68,9 | 61,9 | 28,2 |
+| KL medio | 0,027 | 0,022 | 0,206 | 0,637 |
+| Licencia | no disponible | según Qwen3-8B | según Qwen3-8B | según Qwen3-8B |
+| Disponibilidad | RalphLabsAI/ralph-crowns | mradermacher/Qwen3-8B-i1-GGUF | mradermacher/Qwen3-8B-i1-GGUF | mradermacher/Qwen3-8B-i1-GGUF |
 
-El informe no incluye comparaciones con otros esquemas de cuantización (por ejemplo, Q4_K_M, Q5_K_M o AWQ) ni con modelos de tamaño similar de otros fabricantes. Esa comparativa no está disponible en la información proporcionada.
+Frente a IQ2_XXS de tamaño casi idéntico (2,51 frente a 2,49 GB), la crown ternary mejora MMLU-Pro en 6,9 puntos (35,9 frente a 29,0) y MGSM en 7,5 puntos (35,7 frente a 28,2). Frente a Q2_K (3,28 GB), sub2 (2,94 GB) empata en MMLU-Pro (51,9 frente a 52,3) con un 10% menos de tamaño pero pierde en IFEval (75,0 frente a 79,9).
 
 ## Limitaciones y advertencias
 
-- El repositorio evaluado no contiene pesos: es un informe. Para usar los modelos hay que acudir a `RalphLabsAI/ralph-crowns`.
-- La variante binary no dispone de plantilla de chat, lo que la inhabilita para tareas conversacionales estándar y para IFEval; su uso queda restringido a generación de texto sin formato de diálogo.
-- La degradación por debajo de sub2 es severa: ternary y binary retienen en torno al 58-60 % del MMLU-Pro y el 63 % del IFEval, con caídas especialmente acusadas en física (30,9 frente a 65,4), química (23,8 frente a 64,8) y matemáticas (47,6 frente a 77,3).
-- El porcentaje de respuestas que alcanzan el límite de tokens es elevado en varias variantes: 23,1 % en sub4 y 23,5 % en ternary para MMLU-Pro (2048 tokens), y 31,4 % en ternary para IFEval (1280 tokens). Esto puede indicar respuestas truncadas o divagación, y afecta a la interpretación de las puntuaciones.
-- La licencia no está disponible en el informe; antes de un uso comercial debe verificarse la licencia del modelo base Qwen3-8B y la de las coronas en su repositorio original.
-- Los idiomas soportados no se documentan; el informe solo evalúa en inglés (MMLU-Pro e IFEval son benchmarks en inglés).
-- El informe es de una única ejecución (9 de diciembre de 2026, versión 1) con decodificación greedy; no hay repeticiones con distintas semillas ni evaluación con sampling.
-- Ralph no participó en la ejecución, ajuste ni selección del informe, según se declara, pero el informe lo publica TPN, entidad vinculada a Bittensor SN65, lo que conviene tener en cuenta al valorar posibles conflictos de interés.
-- La fecha del informe (diciembre de 2026) es posterior a la fecha actual de muchos lectores; verificar que las revisiones de los repositorios sigan disponibles antes de reproducir.
+- Sesgos conocidos: no disponibles en la información proporcionada; hereda los sesgos de Qwen3-8B, no evaluados en el informe.
+- Riesgo de alucinación: no evaluado de forma directa; la métrica KL y los benchmarks de razonamiento indican degradación creciente en ternary y binary (KL 0,581 y 0,655), lo que implica mayor desviación respecto al modelo base.
+- Contexto e idioma: el informe evalúa 15 idiomas en Global-MMLU-Lite; el KL en hindi está pendiente, por lo que la degradación multilingüe de las crowns no está cuantificada en todas las lenguas.
+- Licencia: no disponible; las crowns derivan de Qwen3-8B y no se indica la licencia aplicable a los GGUF, lo que bloquea su uso comercial seguro hasta aclararlo.
+- La crown binary no incluye chat template: no puede usarse para tareas conversacionales sin construir una plantilla manual.
+- El repositorio informado no contiene pesos (tamaño 0.0 GB), solo el informe; las crowns deben descargarse de RalphLabsAI/ralph-crowns.
+- Las cifras corresponden a una única réplica de eval (intervalos al 95%) y a fechas fijadas; versiones posteriores de las crowns pueden diferir.
+- No hay datos de latencia o throughput; la evaluación no mide rendimiento en producción.
 
 ## Enlaces
 
-- Informe en Hugging Face: https://huggingface.co/tpn-reports/ralph-crowns-tpn-report
-- Repositorio de pesos Ralph crowns: `RalphLabsAI/ralph-crowns` (revisión `4c4d9ecb`)
-- Modelo base: https://huggingface.co/Qwen/Qwen3-8B (revisión `b968826d`)
-- Plataforma de evaluación TPN Bench: https://bench.trueperformancenetwork.com
-- Dataset MMLU-Pro: `TIGER-Lab/MMLU-Pro` (revisión `b189ec76`)
-- Dataset IFEval: `google/IFEval` (revisión `966cd895`)
-- lm-evaluation-harness: no se proporciona URL en el informe
+- Hugging Face (informe): https://huggingface.co/tpn-reports/ralph-crowns-tpn-report
+- Repositorio de las crowns: RalphLabsAI/ralph-crowns (revisión 4c4d9ecb)
+- Modelo base: https://huggingface.co/Qwen/Qwen3-8B (revisión b968826d)
+- Qwen3-8B GGUF oficial: https://huggingface.co/Qwen/Qwen3-8B-GGUF (revisión 7c41481f)
+- Quants estándar de referencia: https://huggingface.co/mradermacher/Qwen3-8B-i1-GGUF (revisión e170064e)
+- Plataforma de evaluación: https://bench.trueperformancenetwork.com (Bittensor SN65)

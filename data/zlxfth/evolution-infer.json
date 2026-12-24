@@ -34,16 +34,5 @@
   "renamed_to": null,
   "renamed_at": null,
   "benchmarks": [],
-  "sources": [
-    {
-      "title": "InferenceEvolve: Towards Automated Causal Effect Estimators through ...",
-      "url": "http://go/v1/AbSwRMjjPQ7-ax2AYAGrTWMO5C_OYz_sq0RJd4vmgavZnYzN5QRZpfATH2IVb-ffgFiRsyM5yO-sh69yhzJ8Rcv1SVdS3CwEvl4QyM21uncxEiPVqzL7eF3i7-Vd6pa9MzFLg5jdQJZpVWNEYrLPurNOH-_bGBi9h5iiEe_Mja67MR_k1XK-Zr7p3gUvbDnIbp0C",
-      "snippet": "These findings suggest that language-model-guided evolution can optimize structured scientific programs such as causal inference, even when outcomes are only partially observed."
-    },
-    {
-      "title": "InferenceEvolve: Automated Causal Effect Estimators through ...",
-      "url": "http://go/v1/AbSwRMjjPQ7-ax2AYAGrTWMO5C_OYz_sq0RJd4vmgjhpq_Ul7RDeb5a827_LUDOpZAOkkOsneBeZIlaDdmD2ZUzdQwVP9nixAub1W8Buhl989KHiH6fShZ2sr6ToDhw0_AN6pxjDVyZZPXjQTqrvBGN8rSpPVsc8ZD2ktY5NzUAnMbpcE0G6MQ0wgMmvcIH8PWwjDg",
-      "snippet": "Inspired by the success of artificial intelligence in accelerating scientific discovery, we introduce InferenceEvolve, an evolutionary framework that uses large language models to discover…"
-    }
-  ]
+  "sources": []
 }

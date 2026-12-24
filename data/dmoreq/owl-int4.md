@@ -2,103 +2,93 @@
 
 ## Resumen
 
-owl-int4 es un bi-encoder ModernBERT-base cuantizado a INT4 para deteccion de clones de codigo (code clone detection). Lo publica DMoreQ como derivado del checkpoint publico `Shuu12121/CodeCloneDetection-ModernBERT-Owl`, afinado sobre BigCloneBench. El repositorio no entrena nada nuevo: solo aplica cuantizacion INT4 group-64 sobre los pesos del modelo original y los empaqueta para su uso con el runtime `engram-judge`, un binario offline sin dependencias de Python ni de red.
+owl-int4 es un bi-encoder ModernBERT-base cuantizado a INT4 en formato group-64, publicado por DMoreQ, para deteccion de clones y duplicados de codigo. Deriva del checkpoint `Shuu12121/CodeCloneDetection-ModernBERT-Owl`, afinado sobre BigCloneBench, y el repositorio solo aplica cuantizacion: no se realizo entrenamiento adicional. Su objetivo es ofrecer inferencia offline de similitud entre fragmentos de codigo con un fichero de pesos de unos 85,4 MB, sin red, sin Python y sin demonio, a traves de la herramienta `engram-judge`.
 
-El modelo resuelve un problema muy concreto: decidir si dos fragmentos de codigo son duplicados, devolviendo una similitud coseno sobre embeddings con pooling CLS. Con 78,2 millones de parametros y una ventana de contexto propia de ModernBERT (hasta 8192 tokens, segun la arquitectura base), esta pensado para integrarse en pipelines de revision de codigo, deteccion de plagio o deduplicacion de repositorios que necesitan ejecutarse en local.
+El modelo tiene una arquitectura de 12 capas, 768 dimensiones ocultas y pooling CLS, con 78.213.360 parametros en el checkpoint de pesos completos segun los metadatos del Hub. La cuantizacion INT4 pk-codifica dos nibbles con signo por byte y guarda escalas por grupo de 64, reduciendo el tamano en disco, aunque el runtime desquantiza al cargar y ejecuta la aritmetica en F16.
 
-Su relevancia actual es doble: por un lado demuestra que un clasificador de similitud de codigo puede correr en hardware consumer con un consumo de disco de 85,4 MB; por otro, ilustra el coste real de la cuantizacion agresiva, con una caida de F1 de 0,0026 puntos respecto al baseline F32 y una similitud coseno media de 0,9569 frente a los embeddings originales.
+Es relevante porque combina un coste de almacenamiento muy bajo con un F1 declarado de 0,9592 en BigCloneBench, solo 0,0026 por debajo del baseline F32. La model card indica que el checkpoint ha sido sustituido el 2026-12-12 por `DMoreQ/engram-judge-python`, un modelo de 6 capas solo para Python; el repositorio se mantiene para fijaciones existentes.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
 | Arquitectura | ModernBERT-base bi-encoder, 12 capas, 768 dimensiones ocultas, pooling CLS |
-| Parametros totales | 78.213.360 |
-| Parametros activos | no disponible (no es MoE) |
-| Longitud de contexto | no disponible en la informacion proporcionada (arquitectura base ModernBERT) |
-| Tipos de cuantizacion | INT4 group-64 (dos nibbles con signo por byte, escalas por grupo); pesos desquantizados a F16 en carga |
-| Idiomas soportados | codigo (entrenado sobre Java de BigCloneBench) |
+| Parametros totales | 78.213.360 (metadatos Hub, checkpoint de pesos completos) |
+| Parametros activos | No aplica, no es MoE |
+| Longitud de contexto | No disponible |
+| Tipos de cuantizacion | INT4 group-64, dos nibbles con signo por byte, escalas por grupo; el runtime desquantiza a F16 |
+| Idiomas soportados | Codigo (etiqueta `language: code`); entrenamiento sobre BigCloneBench, que es Java |
 | Licencia | Apache-2.0 |
-| Formato de pesos | safetensors (`model.safetensors` con tensores `*.q4` y `*.scale`), tokenizer BPE en `tokenizer/tokenizer.json`, manifiesto `lazy.json` |
+| Formato de pesos | safetensors (`model.safetensors` con tensores `*.q4` y `*.scale`), mas `encoder/config.json`, `tokenizer/tokenizer.json` y `lazy.json` |
 
 ## Arquitectura y entrenamiento
 
-El modelo es un bi-encoder basado en ModernBERT-base: 12 capas de transformer con 768 dimensiones ocultas y pooling CLS para producir un unico vector L2-normalizado por entrada. La innovacion de ModernBERT respecto a BERT clasico (rotary positional embeddings, atencion alterna local/global, Flash Attention) se hereda del checkpoint base; el repositorio no modifica la arquitectura.
+El modelo es un bi-encoder basado en ModernBERT-base con 12 capas, 768 dimensiones de hidden y pooling CLS. Genera un vector de embedding L2-normalizado por fragmento de codigo, de modo que la similitud entre dos fragmentos se obtiene con un producto escalar. La cuantizacion usa INT4 group-64: los pesos se empaquetan en dos nibbles con signo por byte y llevan una escala por grupo de 64. El cargador desquantiza en carga, por lo que el ahorro es de almacenamiento, no de anchura aritmetica: la inferencia se ejecuta en F16. El repo pesa 0,1 GB y el fichero de pesos ocupa 85,4 MB.
 
-No hay entrenamiento adicional en este repositorio. El autor parte del checkpoint `Shuu12121/CodeCloneDetection-ModernBERT-Owl`, un sentence-transformer afinado sobre BigCloneBench (dataset de pares de funciones Java etiquetados como clones o no clones), y aplica cuantizacion INT4 con escalas por grupo de 64 elementos. La carga desquantiza los pesos a F16, de modo que la cuantizacion reduce el tamano en disco (85,4 MB) pero no acelera la aritmetica: la inferencia corre a la anchura desquantizada.
+El linaje de entrenamiento es el siguiente: el autor afinó el checkpoint `Shuu12121/CodeCloneDetection-ModernBERT-Owl` sobre BigCloneBench (dataset `google/code_x_glue_cc_clone_detection_big_clone_bench`) y este repositorio solo cuantizo ese resultado, sin entrenamiento adicional. No se indica en la informacion disponible el numero de tokens, la composicion del dataset, ni si hubo RLHF o DPO; al tratarse de un bi-encoder de similitud, no hay fase de alineamiento conversacional documentada. La licencia Apache-2.0 del checkpoint original se mantiene en el derivado, con la atribucion BibTeX de `Shuu12121`.
 
 ## Capacidades
 
-- Generacion de embeddings de codigo: produce vectores L2-normalizados por fragmento, aptos para busqueda por similitud coseno o producto escalar.
-- Deteccion de clones de codigo: clasifica pares como duplicados o no duplicados con un umbral configurable (por defecto 0,5 en el ejemplo de la model card).
-- Cache de un lado del par: el subcomando `embed` permite indexar fragmentos y comparar despues con un producto escalar, lo que abarata la comparacion contra un corpus grande.
-- Ejecucion offline: el runtime `engram-judge` no requiere Python, red ni demonio; funciona como binario nativo.
-- Aceleracion por Metal: la model card reporta latencias medidas en Apple Metal.
-- Capacidades multilingues de codigo: no verificadas; el entrenamiento es exclusivamente Java.
-- Tool calling, agentes, vision, audio o modo thinking: no disponibles en este modelo.
+- Deteccion de clones y duplicados de codigo mediante similitud de embeddings (`eg-judge similarity`).
+- Generacion de embeddings L2-normalizados por fragmento (`eg-judge embed`) para indexar y comparar con producto escalar.
+- Clasificacion binaria duplicado/no duplicado con umbral configurable (salida JSON con `decision`, `similarity`, `threshold`, `latency_ms` y `device`).
+- Funcionamiento completamente offline: sin Python, sin red y sin demonio.
+- Aceleracion en Metal (Apple) con latencia medida en p50; la model card no documenta soporte CUDA.
+- Soporte de tool calling: no disponible.
+- Razonamiento multi-paso y agentes: no disponible; el modelo solo produce embeddings.
+- Capacidades multilingues: solo etiqueta `code`; el dataset de referencia es Java y no hay mediciones en otros lenguajes.
 
 ## Casos de uso
 
-- Deteccion de duplicados en revision de codigo: integrar `eg-judge similarity` como paso previo a la revision humana para marcar funciones casi identicas dentro de un mismo repositorio, usando el umbral de 0,5 como filtro inicial.
-- Deduplicacion de corpus de entrenamiento: indexar con `eg-judge embed` todos los fragmentos de un dataset y eliminar pares con similitud alta antes de entrenar modelos de codigo, reduciendo contaminacion y sobreajuste.
-- Deteccion de plagio en entornos academicos: comparar entregas de programacion contra una base de soluciones conocidas, con la ventaja de que el modelo corre en local sin enviar codigo de estudiantes a servicios externos.
-- Guardia en pipelines de CI: bloquear merges que introduzcan funciones duplicadas de codigo ya existente, ejecutando el binario en el runner sin dependencias de Python.
-- Busqueda semantica de codigo: construir un indice de embeddings de un repositorio y recuperar fragmentos similares a una consulta, util para asistentes internos de documentacion.
-- Analisis forense de repositorios: comparar un proyecto sospechoso contra una base de codigo conocida para identificar copias totales o parciales, con la salvedad de que los pares casi identicos (un operador de diferencia) caen a F1 0,7139.
-- Despliegue en portatiles de desarrollo: con 85,4 MB en disco y ~1,6 GB de RSS pico en Metal, cabe en un MacBook sin GPU dedicada y permite validaciones locales antes de subir a CI.
+- Deduplicacion de un corpus de codigo en CI: se indexan vectores con `eg-judge embed` y se detectan nuevos ficheros con producto escalar a un umbral de 0,5, reduciendo costes de artefactos repetidos antes de fusionar una pull request.
+- Auditoria de licencias y plagio interno: comparar cada fichero entrante contra un indice de codigo propietario para flagar clones con F1 alto (0,9592 en BigCloneBench) en parejas de similitud alta.
+- Monitorizacion de repositorios en entornos aislados: al ejecutarse sin red ni Python y con 85,4 MB de pesos, encaja en entornos air-gapped con Apple Silicon o equipos de capacidad limitada.
+- Filtrado previo a revision humana: usar la salida `similarity` como puntuacion para priorizar revisiones de duplicados y reservar el diff de tokens o AST para las parejas cercanas (la banda de F1 0,7139).
+- Refactorizacion y deteccion de copias entre modulos: crear un indice de embeddings de clases o funciones de un monorepo y buscar copias entre modulos con `eg-judge similarity` en lotes.
+- Screening de pull requests en un pipeline de calidad: ejecutar el modelo como paso de CI para bloquear codigo marcado como duplicado cuando la similitud supera el umbral.
+- Creacion de un buscador de codigo por similitud semantica: almacenar vectores CLS y consultar con un fragmento nuevo para localizar implementaciones parecidas.
 
 ## Benchmarks y rendimiento
 
-Resultados declarados por el autor en la model card (no verificados de forma independiente):
+| Modelo | Tarea | Dataset | Metrica | Valor | Verificado |
+|---|---|---|---|---|---|
+| owl-int4 | text-classification | BigCloneBench | F1 | 0,9592 | No |
 
-| Modelo | Dataset | Metrica | Valor |
-|---|---|---|---|
-| owl-int4 | BigCloneBench | F1 | 0,9592 |
-| Baseline F32 (referencia) | BigCloneBench | F1 | 0,9618 |
-| owl-int4 (pares casi identicos) | BigCloneBench | F1 | 0,7139 |
-
-Metricas de eficiencia declaradas:
-
-| Metrica | Valor |
-|---|---|
-| Similitud coseno media frente a F32 | 0,9569 |
-| Latencia p50, par corto (Apple Metal) | 40 ms |
-| Latencia p50, longitud tipica de BigCloneBench (Apple Metal) | 133 ms |
-| RSS pico | ~1,6 GB (memoria unificada Metal, pesos desquantizados en carga) |
-| Tamano en disco | 85,4 MB |
+La model card indica ademas un baseline F32 de 0,9618 (delta -0,0026) para la misma tarea y un coseno de embedding frente al F32 de 0,9569. No se han publicado otros resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM/RAM estimada: ~1,6 GB de RSS pico segun el autor, porque los pesos se desquantizan a F16 en carga. En GPU dedicada, la huella es del orden de 1-2 GB.
-- GPU recomendadas: cualquier GPU con al menos 2 GB de memoria libre; el autor mide sobre Apple Metal. Para servidores, una T4 o superior es mas que suficiente.
-- Consumer GPU: si, cabe en cualquier GPU integrada o dedicada moderna (GTX 1650, RTX 3060, Apple Silicon). El cuello de botella es la CPU si no hay aceleracion.
-- Opciones de despliegue: el runtime oficial es `engram-judge` (binario nativo, sin Python). No hay soporte documentado para vLLM, llama.cpp, Ollama o TGI, dado que el formato INT4 group-64 con manifiesto `lazy.json` es propio.
-- Latencia y throughput: 40 ms por par corto y 133 ms por par a longitud de BigCloneBench en Apple Metal. No se publican cifras de throughput agregado.
+- VRAM: no aplica directamente en el entorno medido, que es Metal unificado; el pico de RSS es de aproximadamente 1,6 GB porque los pesos se desquantizan al cargar. En disco, el checkpoint ocupa 85,4 MB.
+- GPU recomendadas: Apple Metal es el dispositivo documentado (latencia p50 de 40 ms en pareja corta y 133 ms a longitud de BigCloneBench). GPU NVIDIA o AMD: no disponible.
+- GPU de consumo: cabe en Apple Silicon con memoria unificada; no hay datos para consumer GPU con CUDA.
+- Despliegue: la via documentada es `engram-judge` (`eg-judge similarity` y `eg-judge embed`, con `EG_JUDGE_MODEL` o `--model`). vLLM, llama.cpp, Ollama y TGI: no disponibles.
+- Latencia y throughput: p50 de 40 ms en pareja corta y 133 ms a longitud de BigCloneBench en Apple Metal; en la salida de ejemplo, 72,3 ms en `metal`. El throughput no esta indicado.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | F1 BigCloneBench | Licencia | Formato |
+| Modelo | Parametros | Contexto | BigCloneBench F1 | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| owl-int4 (este) | 78,2 M | no disponible | 0,9592 | Apache-2.0 | safetensors INT4 |
-| Shuu12121/CodeCloneDetection-ModernBERT-Owl (upstream F32) | 78,2 M (misma base) | no disponible | 0,9618 | Apache-2.0 | safetensors F32 |
-| Modelos tipo CodeBERT/GraphCodeBERT para clone detection | no disponible | no disponible | no disponible | no disponible | no disponible |
+| owl-int4 (este) | 78,2 M | no disponible | 0,9592 (declarado, no verificado) | Apache-2.0 | Hugging Face, offline via engram-judge |
+| CodeCloneDetection-ModernBERT-Owl (origen) | no disponible | no disponible | no disponible | Apache-2.0 | Hugging Face / sentence-transformers |
+| engram-judge-python (sustituto) | no disponible (6 capas, Python-only) | no disponible | no disponible | no disponible | Hugging Face |
+| Baseline F32 de owl-int4 | no disponible | no disponible | 0,9618 | Apache-2.0 | no disponible |
 
-La comparativa natural es contra el checkpoint original: owl-int4 pierde 0,0026 puntos de F1 a cambio de reducir el tamano en disco en un orden de magnitud (85,4 MB frente a los ~300 MB esperables en F32). No se dispone de datos publicados de otros detectores de clones en la informacion proporcionada para una comparacion cuantitativa adicional.
+Los datos de los modelos comparables son escasos en la informacion proporcionada; no hay un tercer modelo de la misma categoria con mediciones atribuibles a esta fuente.
 
 ## Limitaciones y advertencias
 
-- Pares casi identicos: cuando dos fragmentos difieren en un solo operador, el F1 cae a 0,7139. El vector pooled borra esa diferencia; para esa banda hay que usar diff a nivel de token o AST.
-- Sesgo de lenguaje: BigCloneBench es Java. El rendimiento en Python, Rust o TypeScript no esta medido y no deberia asumirse.
-- La cuantizacion no acelera: INT4 reduce el tamano en disco, pero la inferencia corre a F16 tras desquantizar. No esperes ganancias de velocidad por la cuantizacion.
-- Dependencia del runtime: el formato INT4 group-64 con `lazy.json` es propio de `engram-judge`; no es portable a otros motores de inferencia sin conversion.
-- Riesgo de falsos positivos por umbral: el umbral por defecto de 0,5 es bajo para codigo; en produccion conviene calibrarlo contra un conjunto etiquetado propio.
-- Datos de benchmark no verificados: el F1 de 0,9592 esta declarado por el autor, no auditado de forma independiente.
-- Licencia Apache-2.0: permite uso comercial, pero exige mantener la atribucion al checkpoint upstream (`Shuu12121/CodeCloneDetection-ModernBERT-Owl`).
-- Repositorio sin traccion: 0 descargas y 0 likes en el momento de la consulta; no hay evidencia de uso en produccion por terceros.
+- Parejas cercanas (near-miss) que difieren en un operador bajan a F1 0,7139: el vector de pooling pierde esa diferencia y conviene usar un diff de tokens o AST para esa banda.
+- BigCloneBench es Java; el rendimiento en Python, Rust y TypeScript no esta medido.
+- INT4 reduce el fichero, no la aritmetica: la inferencia corre a anchura F16 tras desquantizar y el pico de RSS es de aproximadamente 1,6 GB.
+- Riesgo de falsos positivos y negativos con el umbral por defecto de 0,5 en codigo de otros lenguajes o estilos.
+- El checkpoint esta marcado como sustituido (2026-12-12) por `DMoreQ/engram-judge-python`; los ficheros se mantienen solo para fijaciones existentes, por lo que no les caben correcciones futuras.
+- Licencia Apache-2.0 permitida para uso comercial, con la atribucion del checkpoint original; el modelo no realiza razonamiento ni generacion de texto.
+- No hay datos de benchmarks verificados (el model-index marca el F1 como no verificado) ni documentacion de soporte CUDA.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/DMoreQ/owl-int4
-- Checkpoint upstream: https://huggingface.co/Shuu12121/CodeCloneDetection-ModernBERT-Owl
-- Runtime engram-judge: https://github.com/dmoreq/engram-judge
+- Checkpoint de origen: `Shuu12121/CodeCloneDetection-ModernBERT-Owl` (referenciado en la model card)
+- Sustituto del repositorio: https://huggingface.co/DMoreQ/engram-judge-python
+- Runtime `engram-judge`: https://github.com/dmoreq/engram-judge
 - Dataset BigCloneBench: https://huggingface.co/datasets/google/code_x_glue_cc_clone_detection_big_clone_bench

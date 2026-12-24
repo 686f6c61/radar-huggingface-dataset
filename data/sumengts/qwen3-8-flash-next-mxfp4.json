@@ -1,0 +1,79 @@
+{
+  "schema": 2,
+  "id": "sumengts/Qwen3.8-Flash-Next-MXFP4",
+  "slug": "sumengts-qwen3-8-flash-next-mxfp4",
+  "author": "sumengts",
+  "url": "https://huggingface.co/sumengts/Qwen3.8-Flash-Next-MXFP4",
+  "created_at": "2026-12-24T03:19:20.000Z",
+  "updated_at": "2026-12-24T03:30:15.000Z",
+  "license": "qwen-community-1.0",
+  "license_family": "non-commercial",
+  "pipeline_tag": "image-text-to-text",
+  "library": "transformers",
+  "languages": [],
+  "tags": [
+    "transformers",
+    "safetensors",
+    "qwen4_exp",
+    "image-text-to-text",
+    "mxfp4",
+    "mxfp4a16",
+    "compressed-tensors",
+    "quantized",
+    "conversational",
+    "base_model:Qwen/Qwen3.8-Flash-Next",
+    "base_model:quantized:Qwen/Qwen3.8-Flash-Next",
+    "license:other",
+    "endpoints_compatible",
+    "8-bit",
+    "region:us"
+  ],
+  "likes": 0,
+  "downloads_30d": 0,
+  "trending_score": 0,
+  "parameters": 179999981459,
+  "parameters_human": "180.00B",
+  "storage_bytes": 131431513297,
+  "storage_human": "131.4 GB",
+  "context_length": null,
+  "base_model": "Qwen/Qwen3.8-Flash-Next",
+  "formats": [
+    "safetensors"
+  ],
+  "is_conversational": true,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [],
+  "sources": [
+    {
+      "title": "Egypt - Nextcare",
+      "url": "https://www.nextcarehealth.com/contact-us/egypt/",
+      "snippet": "Contact Nextcare in Egypt through our Cairo office or dedicated 19154 hotline. Support available for members, healthcare providers, …"
+    },
+    {
+      "title": "Egypte - Nextcare",
+      "url": "https://www.nextcarehealth.com/fr/nous-contacter/egypte/",
+      "snippet": "Coordonnées de Nextcare en Égypte. Trouvez notre bureau au Caire, numéros de téléphone et emails pour les assurés et …"
+    },
+    {
+      "title": "Contact Us - pulse-egp.nextcarehealth.com",
+      "url": "https://pulse-egp.nextcarehealth.com/ContactUs2.aspx",
+      "snippet": "We are here to help and would love to hear from you! Look for the contact details under your country. Give us a call or email us."
+    },
+    {
+      "title": "Login",
+      "url": "https://egp-tatsh.nextcarehealth.com/ttweb/userlogin.asp?key=3",
+      "snippet": "2 Please Enter Your Username and Password UserName: Password: OK"
+    },
+    {
+      "title": "Login",
+      "url": "https://pulse-egp.nextcarehealth.com/Login2.aspx",
+      "snippet": "2 days ago · Have a query or wish to share your feedback? Contact Us."
+    }
+  ]
+}

@@ -2,106 +2,103 @@
 
 ## Resumen
 
-Tileward-Kimi-K3-TWX2.5 es una compresión del modelo Kimi K3 de Moonshot AI, un transformer de 2,8 billones de parámetros (2,8T), desarrollada por Tileward Inc. La compresión reduce el peso en disco de 1.560,9 GB a 1.007,9 GB, un 35% menos (factor 1,5x), manteniendo los pesos ya almacenados en 4 bits. Según el autor, la pérdida de rendimiento en MMLU (5-shot) es de apenas 0,6 puntos respecto al original (90,5 frente a 91,1).
+Tileward-Kimi-K3-TWX2.5 es una version comprimida del modelo Kimi K3 de Moonshot AI, un transformer de gran escala con 2,8 billones de parametros totales. El modelo lo desarrolla Tileward Inc. y se distribuye como un artefacto cuantizado derivado del modelo base `moonshotai/Kimi-K3`. La compresion TWX2.5 reduce el peso en disco para 1.007,9 GB, un 35 % menos (factor 1,5x) que la publicacion original de Moonshot AI de 1.560,9 GB, pero ya almacenada en un formato de prevalencia de 4 bits.
 
-La relevancia de esta build radica en que permite servir un modelo de escala frontier con un 33,6% menos de memoria por tarjeta (127,3 GiB frente a 191,7 GiB en una configuración de ocho GPU), lo que se traduce en una caché KV considerablemente mayor: 3.945.603 tokens frente a 1.467.558 al reservar el 90% de cada tarjeta para caché. Es, por tanto, una opción orientada a despliegues de inferencia de alto contexto sobre hardware existente.
-
-El modelo no publica pesos en Hugging Face; se distribuye bajo solicitud a través de Tileward, con acceso vía API compatible con OpenAI. La licencia hereda la del modelo base (kimi-k3), por lo que las restricciones de uso comercial dependen de los términos de Moonshot AI.
+La relevancia de esta version reside en que demuestra que es posible rebajar el almacenamiento de un modelo de 2,8 T de parametros sin apenas degradar la calidad: declara 90,5 en MMLU (5-shot) frente a 91,1 del original. El modelo no se publica en el hub de Hugging Face y solo se distribuye bajo peticion, lo que condiciona su disponibilidad para investigacion y produccion. No consta el numero de parametros activos (si es una arquitectura MoE), la longitud de contexto nativa, los idiomas soportados ni la composicion exacta del dataset de entrenamiento en la informacion disponible.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer (derivada de Kimi K3; detalles internos no disponibles) |
-| Parametros totales | 2,8 billones (2,8T) |
+| Arquitectura | Transformer de gran escala (detalle de capas y atencion no disponibles) |
+| Parametros totales | 2,8 billones (2.800.000 millones) |
 | Parametros activos | no disponible |
-| Longitud de contexto | no disponible (la caché medida soporta 3.945.603 tokens al 90% de 8 tarjetas) |
-| Tipos de cuantizacion | Pesos almacenados en 4 bits (build TWX2.5); otras cuantizaciones no disponibles |
+| Longitud de contexto | no disponible (la cache de 90 % por tarjeta se informa en tokens) |
+| Tipos de cuantizacion | 4 bits (formato propietario TWX2.5); TWX3 disponible en otra variante |
 | Idiomas soportados | no disponible |
-| Licencia | kimi-k3 (other), heredada de moonshotai/Kimi-K3 |
-| Formato de pesos | no disponible (no se publican pesos; acceso bajo solicitud) |
+| Licencia | Other - licencia `kimi-k3` (enlace al LICENSE del modelo base) |
+| Formato de pesos | no disponible (no publicados; empaquetado Tileward TWX2.5) |
 
 ## Arquitectura y entrenamiento
 
-La información disponible no detalla la arquitectura interna del modelo base Kimi K3 más allá de su escala (2,8T parámetros) y de que Tileward aplica una compresión con cuantización a 4 bits que reduce el tamaño en disco un 35%. No se especifican el número de tokens de entrenamiento, la composición del dataset ni si hubo etapas de RLHF o DPO en el modelo original.
+El modelo base, `moonshotai/Kimi-K3`, es un transformer de 2,8 billones de parametros publicado por Moonshot AI. Tileward no ha entrenado el modelo desde cero: aplica un proceso de compresion propio denominado TWX2.5, que reduce los pesos a 1.007,9 GB mediante un almacenamiento de 4 bits. La model card no detalla la arquitectura interna de atencion (si usa atencion densa, sparse, linear o hibrida), ni la distribucion de capas, ni el numero de cabezas. Tampoco aporta el numero de tokens de entrenamiento ni la composicion del dataset.
 
-La innovación técnica documentada por Tileward es el esquema de compresión TWX2.5, que mantiene los pesos en 4 bits y logra un 88,6% de coincidencia en la predicción de siguiente token respecto al original. En la evaluación comparativa de una sesión sobre ocho tarjetas, la tasa de hechos inventados al redactar documentos baja del 1,0% (original) al 0,9% (TWX2.5), y la precisión en llamadas a herramientas sobre 600 pruebas es de 596/595 (bajo/alto esfuerzo de razonamiento) frente a 598/597 del original.
+La informacion tecnica disponible se centra en las metricas de compresion y en las pruebas de fidelidad frente al original. En una sesion con ocho tarjetas graficas, la version TWX2.5 reduce la carga por tarjeta de 191,7 GiB a 127,3 GiB y triplica la capacidad de la cache de inferencia (de 1.467.558 a 3.945.603 tokens al 90 % por tarjeta). Mide tambien la coincidencia de siguiente palabra con el original en un 88,6 %, lo que ayuda a cuantificar la divergencia generativa. No hay informacion sobre si se aplico RLHF, DPO u otro ajuste posterior.
 
 ## Capacidades
 
-- Generación de texto y razonamiento de propósito general a escala frontier.
-- Llamadas a herramientas (tool calling / function calling): 596 de 600 llamadas correctas con esfuerzo de razonamiento bajo y 595 de 600 con esfuerzo alto, según mediciones del autor.
-- Modos de razonamiento configurables (low / high thinking effort), según la tabla de evaluación de tool calls.
-- Redacción de documentos con baja tasa de alucinación declarada (0,9% de hechos inventados).
-- Capacidades multilingües: no disponibles en la información proporcionada.
-- Visión, audio u otras modalidades: no disponibles.
-- Soporte de agentes y razonamiento multi-paso: no documentado explícitamente, aunque el soporte de tool calling es un indicio de uso agéntico.
+- Generacion de texto general, evaluada con MMLU 5-shot (90,5 de precision declarada).
+- Razonamiento de multiples pasos con esfuerzo de razonamiento variable: la model card menciona "low / high thinking effort", lo que indica la existencia de un modo de razonamiento controlable.
+- Uso de herramientas: la model card reporta 596 de 600 llamadas a herramientas correctas en modo de bajo esfuerzo y 595 de 600 en alto esfuerzo.
+- Redaccion de documentos con manejo de datos factuales: la model card mide un 0,9 % de datos inventados frente al 1,0 % del original.
+- Generacion de codigo y matemáticas: no hay evaluaciones especificas declaradas en la informacion disponible.
+- Capacidades multilingues: no disponible.
+- Vision, audio u otras modalidades: no disponibles; el pipeline declarado es `text-generation`.
+- El modelo base puede contener etiquetas en sus mensajes; la model card no menciona etiquetas think en este espacio.
 
 ## Casos de uso
 
-- Inferencia de alto contexto sobre hardware existente: con 127,3 GiB por tarjeta en ocho GPU, la caché al 90% admite 3.945.603 tokens, lo que permite procesar documentos extensos o conversaciones muy largas sin reconfigurar el clúster.
-- Atención al cliente automatizada: el soporte de tool calling verificado (596/600 llamadas correctas) permite integrar el modelo en flujos que consultan sistemas internos, gestionan pedidos o escalan incidencias.
-- Generación de documentación técnica: la tasa de hechos inventados del 0,9% en redacción de documentos lo hace adecuado para resúmenes, informes y extracción de datos donde la fidelidad factual es crítica.
-- Pipelines agénticos con razonamiento multi-paso: los modos de esfuerzo de razonamiento permiten ajustar coste y latencia según la complejidad de la tarea dentro de un mismo despliegue.
-- Migración desde Kimi K3 sin reentrenar: al mantener un 88,6% de coincidencia en la siguiente palabra y una diferencia de 0,6 puntos en MMLU, sirve como sustituto directo en infraestructuras que no pueden alojar los 1.560,9 GB del original.
-- Evaluación y prototipado vía API: el endpoint compatible con OpenAI en `https://api.tileward.com/v1` con 25 dólares de crédito inicial permite validar el modelo antes de comprometer hardware propio.
-- Despliegue en clústeres de ocho GPU con memoria limitada: la reducción de 191,7 GiB a 127,3 GiB por tarjeta libera margen para otras cargas o para aumentar el tamaño de lote.
+- Razonamiento complejo y analisis documental: el modelo esta pensado para tareas que requieren cadenas de razonamiento largas con modo de "thinking" configurable. Usado en pipelines de analisis de informes extensos, permite ajustar el esfuerzo de razonamiento para equilibrar latencia y precision.
+- Agentes con uso de herramientas: con 596/600 llamadas correctas, es adecuado para agentes que invocan APIs, bases de datos o funciones en flujos multi-paso. La alternativa de bajo y alto esfuerzo permite elegir entre coste y exactitud en cada paso del agente.
+- Generacion documental con datos verificables: el modelo declara un 0,9 % de hechos inventados en tareas de redaccion, lo que lo hace apropiado para generacion de borradores a partir de un corpus controlado, siempre que se valide posteriormente.
+- Servicio de inferencia de alto contexto: al triplicar la capacidad de la cache (3,9 M tokens al 90 % en ocho tarjetas), amplia el escenario de atencion de conversaciones muy largas o procesamiento de repositorios completos.
+- Investigacion comparativa de cuantizacion: dado que publica la coincidencia de siguiente palabra (88,6 %) y las cifras frente al original, sirve como referencia para estudiar cuantos puntos de calidad se pierden con un factor de compresion de 1,5x.
+- Despliegue en entornos con memoria limitada: el menor peso por tarjeta (127,3 GiB frente a 191,7 GiB) permite servir el modelo con menos nodos o en configuraciones de memoria mas estrictas si se dispone de acceso a los pesos bajo peticion.
 
 ## Benchmarks y rendimiento
 
-| Modelo | Tamano en disco | MMLU (5-shot) |
-|---|---|---|
-| Kimi K3 (original de Moonshot) | 1.560,9 GB | 91,1 |
-| Tileward Kimi K3 TWX3 | 1.178,1 GB | 90,9 |
-| Tileward Kimi K3 TWX2.5 | 1.007,9 GB | 90,5 |
+Los datos declarados por el autor del modelo provienen del model-index de la model card. Los valores no estan verificados de forma independiente.
 
-| Métrica comparativa (una sesión, ocho tarjetas) | Kimi K3 | TWX2.5 |
-|---|---|---|
-| Hechos inventados al redactar (menor es mejor) | 1,0% | 0,9% |
-| Tool calls correctas de 600 (esfuerzo bajo / alto) | 598 / 597 | 596 / 595 |
-| Coincidencia de siguiente palabra con el original | – | 88,6% |
-| Carga por tarjeta | 191,7 GiB | 127,3 GiB |
-| Tokens de caché al 90% de cada tarjeta | 1.467.558 | 3.945.603 |
+| Metrica | Kimi K3 (original) | Tileward TWX3 | Tileward TWX2.5 |
+|---|---|---|---|
+| MMLU (5-shot), precision | 91,1 | 90,9 | 90,5 |
+| Peso en disco (GB) | 1.560,9 | 1.178,1 | 1.007,9 |
+| Hechos inventados (menor es mejor) | 1,0 % | no disponible | 0,9 % |
+| Llamadas a herramientas correctas (600, esfuerzo bajo / alto) | 598 / 597 | no disponible | 596 / 595 |
+| Coincidencia de siguiente palabra | - | no disponible | 88,6 % |
+| Carga por tarjeta (GiB, 8 tarjetas) | 191,7 | no disponible | 127,3 |
+| Tokens de cache (90 % por tarjeta) | 1.467.558 | no disponible | 3.945.603 |
 
-El resultado de MMLU (90,5, accuracy) figura en el model-index con `verified: false`, es decir, declarado por el autor y no verificado de forma independiente.
+No hay resultados publicados para HumanEval, GSM8K, MMLU-Pro ni otros benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada: 1.007,9 GB de pesos totales; en la configuración de referencia de ocho tarjetas, 127,3 GiB cargados por tarjeta.
-- GPU recomendadas: la evaluación se realizó en ocho tarjetas, sin que se especifique el modelo exacto; por el volumen de memoria por tarjeta (127,3 GiB) se requiere hardware de clase H100/H200 o superior con 141 GB o más por GPU.
-- No cabe en GPU de consumo: los 127,3 GiB por tarjeta exceden la VRAM de cualquier RTX (máximo 24 GB en RTX 4090) y de las soluciones de consumo actuales.
-- Opciones de despliegue: API compatible con OpenAI en `https://api.tileward.com/v1`; no se documentan integraciones con vLLM, llama.cpp, Ollama o TGI, y los pesos no se publican.
-- Latencia y throughput: no disponibles; solo se documenta la capacidad de caché KV (3.945.603 tokens al 90% de cada tarjeta en ocho GPU).
+- VRAM total: 1.007,9 GB de pesos en disco, almacenados en 4 bits; el despliegue real requiere anadir KV cache y margen, por lo que se necesitan varios nodos.
+- Configuracion de referencia del autor: ocho tarjetas con 127,3 GiB cargados por tarjeta, lo que sugiere GPUs de aproximadamente 141-192 GiB de memoria (clase H200 o similar).
+- GPUs compatibles: la model card no lista modelos concretos. Por el volumen de cifras debe tratarse de GPUs de datacenter con >= 80 GiB y, preferiblemente, >= 140 GiB (H100 NVL, H200, B200/A100 80 GB en grupos).
+- GPUs de consumo (RTX 4090, etc.): no cabe en una sola tarjeta; requeriria cientos de GB de memoria agregada y no se ofrece una opcion compatible con equipos de escritorio.
+- Opciones de despliegue: no disponibles. Al no publicarse los pesos y usar un formato propietario TWX2.5, no consta soporte para vLLM, llama.cpp, Ollama, TGI ni Motores de inferencia estandar.
+- Latencia y throughput: no disponibles. La model card reporta tokens de cache disponibles, no velocidad.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Tamano en disco | MMLU (5-shot) | Licencia | Disponibilidad |
+| Modelo | Parametros | Contexto | MMLU (5-shot) | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| Tileward-Kimi-K3-TWX2.5 | 2,8T | 1.007,9 GB | 90,5 | kimi-k3 (other) | Bajo solicitud + API |
-| Kimi K3 (Moonshot AI) | 2,8T | 1.560,9 GB | 91,1 | kimi-k3 | Pesos publicados en HF |
-| Tileward-Kimi-K3-TWX3 | 2,8T | 1.178,1 GB | 90,9 | kimi-k3 (other) | Bajo solicitud |
+| Tileward-Kimi-K3-TWX2.5 | 2,8 T totales | no disponible | 90,5 | Other (kimi-k3) | Bajo peticion, pesos no publicados |
+| Tileward-Kimi-K3-TWX3 | 2,8 T totales | no disponible | 90,9 | Other (kimi-k3) | Bajo peticion |
+| moonshotai/Kimi-K3 | 2,8 T totales | no disponible | 91,1 | kimi-k3 | Publicado en Hugging Face |
 
-No se dispone de datos de benchmarks ni especificaciones de otros modelos de escala comparable en la información proporcionada, por lo que la comparativa se limita a las tres builds de Kimi K3 documentadas por el autor.
+No hay otros modelos comparables (mismo tamano o misma tarea) recogidos en la informacion disponible.
 
 ## Limitaciones y advertencias
 
-- Los pesos no se publican en Hugging Face: el acceso requiere solicitar una reunión con un ingeniero de Tileward, lo que limita la inspección, auditoría y despliegue autónomo.
-- El resultado de MMLU (90,5) está marcado como no verificado (`verified: false`); procede del propio autor de la compresión.
-- La compresión introduce una divergencia del 11,4% en la predicción de siguiente palabra respecto al original (88,6% de coincidencia), con impacto potencial en tareas sensibles a la formulación exacta.
-- No se documentan los idiomas soportados, los sesgos conocidos ni las limitaciones de contexto del modelo base.
-- La licencia `kimi-k3` es de tipo "other": las condiciones para uso comercial dependen del texto de la licencia de Moonshot AI y no se resumen en la información disponible.
-- Los datos de tool calling y alucinación provienen de una única sesión de evaluación sobre ocho tarjetas; no se especifican protocolos de repetibilidad ni intervalos de confianza.
-- El tamaño de 1.007,9 GB impide cualquier despliegue en hardware de consumo y exige clústeres multi-GPU de gama alta.
+- Los pesos no estan publicados: la model card indica que el modelo esta disponible bajo peticion, reservando una reunion de 30 minutos con un ingeniero de Tileward. Esto impide su uso inmediato, suscripcion automatica o reproduccion sin coordinacion comercial.
+- Formato de cuantizacion propietario TWX2.5: al no haberse publicado herramientas, convertidores ni compatibilidad con motores de inferencia conocidos, no puede asegurarse su integracion en la infraestructura del usuario.
+- Sesgos conocidos: no disponibles en la informacion proporcionada. Al derivar del modelo base, hereda los sesgos de `moonshotai/Kimi-K3`, que no estan documentados en la model card.
+- Riesgo de alucinacion: la model card declara un 0,9 % de hechos inventados en la tarea de prueba, lo que no elimina la necesidad de validacion en aplicaciones criticas.
+- Idiomas y contexto: no se documentan idiomas soportados ni longitud de contexto, lo que dificulta planificar despliegues multilingues o conversacionales.
+- Licencia: es `Other` (kimi-k3), enlazada al LICENSE de Moonshot AI. No es una licencia abierta estandar; deben revisarse las condiciones comerciales y de redistribucion antes de usar en produccion.
+- Metricas no verificadas: los resultados de MMLU y demas cifras son declarados por el autor, no auditados por terceros.
+- Compatibilidad con especificaciones del modelo base: la coincidencia de siguiente palabra del 88,6 % indica que no es una replica exacta del original; algunos comportamientos pueden cambiar.
 
 ## Enlaces
 
-- Modelo en Hugging Face: https://huggingface.co/Tileward-Inc/Tileward-Kimi-K3-TWX2.5
-- Modelo base Kimi K3: https://huggingface.co/moonshotai/Kimi-K3
+- Hugging Face: https://huggingface.co/Tileward-Inc/Tileward-Kimi-K3-TWX2.5
+- Modelo base: https://huggingface.co/moonshotai/Kimi-K3
 - Licencia del modelo base: https://huggingface.co/moonshotai/Kimi-K3/blob/main/LICENSE
-- Build TWX3: https://huggingface.co/Tileward-Inc/Tileward-Kimi-K3-TWX3
-- Investigación (compresión de Kimi K3): https://tileward.com/research/a-smaller-kimi-k3/
-- Metodología de evaluación: https://tileward.com/evals/#compressed-model-k3
-- Investigación de Tileward: https://tileward.com/research/
-- Sitio de Tileward: https://tileward.com
-- API y acceso: https://app.tileward.com/?join=explore
-- Reserva de reunión con ingeniero: https://calendar.app.google/hg2DzFTxKJgwFWm19
+- Research: https://tileward.com/research/a-smaller-kimi-k3/
+- Tileward research general: https://tileward.com/research/
+- Tileward model library: https://tileward.com/model-library/#model-kimik3twx25
+- Variante TWX3: https://huggingface.co/Tileward-Inc/Tileward-Kimi-K3-TWX3
+- Sitio del autor: https://tileward.com
+- Reserva de reunion para acceso: https://calendar.app.google/hg2DzFTxKJgwFWm19

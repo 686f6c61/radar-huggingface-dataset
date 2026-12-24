@@ -2,88 +2,90 @@
 
 ## Resumen
 
-YOLOX es un detector de objetos de una sola etapa (one-stage) desarrollado originalmente por Megvii-BaseDetection y publicado en 2021. Este repositorio de Hugging Face, mantenido por Ambarella, distribuye pesos del modelo YOLOX-S (variante "Small") compilados y optimizados para los aceleradores de visión (CVflow) de Ambarella, no los pesos originales en PyTorch entrenables. El modelo resuelve el problema de detección de objetos en tiempo real sobre imágenes de resolución 3x640x640, con un diseño anchor-free y cabezas de clasificación y regresión desacopladas que mejoran la precisión y la velocidad de convergencia respecto a generaciones anteriores de YOLO.
+Ambarella/YOLOX es un repositorio de Hugging Face que publica la variante pequeña YOLOX-S de un detector de objetos de una sola etapa, en formato binario optimizado para los SoC vision de Ambarella (N1-655, X7, CV7, CV72 y CV75), junto con los pesos PyTorch de referencia. El modelo original YOLOX lo desarrolló Megvii-BaseDetection y se describe en el paper "YOLOX: Exceeding YOLO Series in 2021" (arXiv:2107.08430), entrenado sobre COCO 2017 con resolución de entrada 3x640x640.
 
-La relevancia de este repositorio es práctica: ofrece artefactos binarios listos para desplegar en hardware de borde de Ambarella (SoCs N1-655, X7, CV7, CV72 y CV75), lo que permite integrar detección de objetos en cámaras IP, sistemas de videovigilancia y robótica con latencia baja. No se trata de un modelo de lenguaje ni de un modelo fundacional multimodal: es un detector convolucional clásico de visión por computador.
+YOLOX moderniza la detección de objetos one-stage con un diseño anchor-free y cabezas desacopladas de clasificación y regresión, lo que mejora la precisión y la velocidad de convergencia frente a las generaciones anteriores de YOLO. La variante Small está pensada para inferencia en tiempo real de baja latencia en videovigilancia, robótica y despliegue en el borde.
 
-Dado que la model card no incluye información sobre parámetros totales, licencia explícita ni composición detallada del entrenamiento más allá del dataset COCO 2017, varios campos de esta ficha se marcan como "no disponible".
+Su relevancia actual para desarrolladores e investigadores es práctica: permite descargar pesos de detección listos para los aceleradores de Ambarella (SDK Cooper 3.0.0 y Cooper Foundry 3.0) sin pasar por el entrenamiento, y usar la implementación de referencia de Megvii para reevaluar o reentrenar el modelo. No es un modelo de lenguaje ni un modelo multimodal: es un detector de objetos puramente visual.
 
-## Especificaciones técnicas
+## Especificaciones tecnicas
 
-| Parámetro | Valor |
+| Parametro | Valor |
 |---|---|
-| Arquitectura | CNN one-stage, anchor-free, con cabezas desacopladas de clasificación y regresión (YOLOX) |
-| Parámetros totales | no disponible |
-| Parámetros activos | no aplica (no es MoE) |
-| Longitud de contexto | no aplica (modelo de visión; entrada 3x640x640) |
-| Tipos de cuantización | no disponible (se distribuyen binarios optimizados para hardware Ambarella: "Amba_optimized" y "Activation_fp16") |
-| Idiomas soportados | no aplica (visión; clases de COCO en inglés) |
-| Licencia | no disponible |
-| Formato de pesos | binarios `.bin` para SoCs Ambarella; pesos originales PyTorch referenciados externamente (`yolox_s.pth`) |
+| Arquitectura | YOLOX-S: detector de objetos one-stage, anchor-free, con cabezas desacopladas de clasificación y regresión (backbone y neck no detallados en la model card) |
+| Parametros totales | no disponible |
+| Parametros activos | no aplica (no es MoE) |
+| Longitud de contexto | no aplica (modelo de visión; entrada de 3x640x640 píxeles) |
+| Tipos de cuantizacion | no disponible; el repo ofrece dos variantes por SoC: "Amba_optimized" y "Activation_fp16" (binarios propietarios) |
+| Idiomas soportados | no aplica (detección de objetos, sin procesamiento de lenguaje) |
+| Licencia | no disponible (la model card no indica licencia del repo; la implementación de referencia de Megvii-BaseDetection tiene licencia Apache-2.0) |
+| Formato de pesos | binarios propietarios por SoC (.bin) y pesos PyTorch originales (.pth) enlazados externamente |
 
 ## Arquitectura y entrenamiento
 
-YOLOX-S es un detector convolucional de una etapa con diseño anchor-free: elimina las anchors predefinidas y predice directamente los objetos, lo que simplifica el diseño y reduce el número de hiperparámetros. Incorpora cabezas desacopladas (decoupled heads) para clasificación y regresión, una innovación que mejora la convergencia y la precisión final. La entrada es de 640x640 píxeles con 3 canales.
+YOLOX-S es un detector de una sola etapa sin anchors. En lugar de predefinir cajas ancla, asigna directamente cada ubicación a un objetivo, y separa la predicción de clase de la regresión de coordenadas en cabezas independientes, lo que reduce la interferencia entre ambas tareas y acelera la convergencia. La card no detalla la arquitectura interna del backbone ni el número de capas.
 
-El entrenamiento se realizó sobre el dataset COCO 2017 según la model card. No se especifican el número de tokens (no aplica), el número de imágenes de entrenamiento, la composición del dataset, ni si hubo etapas de refinamiento adicionales. Los artefactos publicados en este repositorio no son los pesos entrenables, sino compilaciones optimizadas para el hardware de Ambarella (versiones "Amba_optimized" y "Activation_fp16"), generadas con Cooper SDK 2.5.4 y Cooper Foundry 2.3.
+El entrenamiento se realizó sobre el conjunto COCO 2017 (detección), con entrada de 3x640x640. La card no informa del número de épocas, la composición del dataset, el uso de RLHF/DPO (no aplica a un detector) ni innovaciones adicionales como decodificación especulativa o atención lineal, que no tienen sentido en este tipo de modelo. Las variantes publicadas para Ambarella son conversiones de los pesos originales (yolox_s.pth) a binarios optimizados para cada SoC, con dos modos de compresión ("Amba_optimized" y activaciones en fp16).
 
 ## Capacidades
 
-- Detección de objetos en imágenes RGB de resolución 640x640 sobre las 80 clases del dataset COCO.
-- Inferencia en tiempo real orientada a despliegue en borde (edge), con variantes optimizadas por SoC.
-- Localización con bounding boxes y clasificación con puntuaciones de confianza por clase.
-- Diseño anchor-free que simplifica el post-procesado frente a detectores basados en anchors.
-- No soporta tool calling, function calling, agentes ni razonamiento multi-paso (no es un modelo de lenguaje).
-- No dispone de capacidades multilingües, de visión-lenguaje, audio ni modo "thinking".
-- No incluye segmentación de instancias ni estimación de pose; es exclusivamente detección de cajas.
+- Detección de objetos de 80 categorías de COCO en imágenes y fotogramas de vídeo.
+- Inferencia de baja latencia orientada a tiempo real, con entrada 3x640x640.
+- Ejecución en hardware especifico de Ambarella (SoC N1-655, X7, CV7, CV72 y CV75) mediante SDK Cooper 3.0.0 y Cooper Foundry 3.0.
+- Dos modos de despliegue por dispositivo: binario "Amba_optimized" y binario con activaciones en fp16 ("Activation_fp16").
+- No dispone de tool calling, agentes, razonamiento multi-paso, capacidades multilingues, modo "thinking", visión multimodal, audio ni generación de texto.
 
 ## Casos de uso
 
-- Videovigilancia en cámaras IP con SoC Ambarella: el modelo compilado para CV72/CV75 permite ejecutar detección de personas y vehículos en el propio dispositivo, sin enviar vídeo a la nube, reduciendo latencia y ancho de banda.
-- Analítica de vídeo en tiempo real: conteo de personas, detección de intrusiones en perímetros o control de aforo, aprovechando la variante Small para mantener tasas de fotogramas altas en hardware de bajo consumo.
-- Robótica y vehículos autónomos ligeros: detección de obstáculos y objetos relevantes en el entorno a partir de flujos de cámara, con la ventaja de que el binario está optimizado para el acelerador de visión integrado.
-- Sistemas de alerta en retail: detección de productos o carros en pasillos mediante cámaras con SoC Ambarella, integrando el detector en pipelines de analítica existentes.
-- Drones y dispositivos IoT con cámara: al ser una variante "Small", encaja en plataformas con restricciones de potencia y memoria, permitiendo detección a bordo.
-- Prototipado y evaluación de despliegue en hardware Ambarella: los binarios "Amba_optimized" y "Activation_fp16" permiten comparar el impacto de la compresión en precisión y latencia antes de fijar una configuración de producción.
+- Videovigilancia en camera IP con SoC Ambarella: el detector procesa fotogramas de 640x640 en el propio dispositivo, sin subir la imagen a la nube, usando el binario correspondiente a N1-655, X7, CV7, CV72 o CV75.
+- Dash cams y camaras de accion: las variantes ligeras YOLOX-S se pueden ejecutar en los SoC consumer de Ambarella con latencia reducida para detectar vehiculos, peatones o senales.
+- Robotica de bajo coste: deteccion de obstaculos y objetos sobre un modulo de vision integrado, aprovechando el modelo anchor-free para no depender de cajas ancla especificas del entorno.
+- Analisis de aforo y conteo de personas: detección de personas por fotograma en sistemas de contabilidad de ocupacion, con procesado en el borde para cumplir requisitos de privacidad.
+- Automatizacion industrial: inspeccion visual y localizacion de piezas en lineas de produccion con un detector ligero y reproducible sobre hardware dedicado.
+- Investigacion comparativa de detectores: uso de la implementación de referencia Megvii y de los pesos yolox_s.pth para reproducir experimentos o reentrenar sobre un dataset propio antes de exportar a Ambarella.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la información disponible. La model card no incluye métricas de mAP, latencia ni throughput para las variantes compiladas en N1-655, X7, CV7, CV72 o CV75.
+No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible. El modelo está pensado para aceleradores integrados (NPU/ISP de Ambarella), no para GPU de escritorio.
-- GPU recomendadas: no aplica para los binarios publicados; para ejecutar los pesos originales YOLOX-S en PyTorch se requiere una GPU CUDA convencional (por ejemplo, RTX 3090/4090 o A100), pero no se documenta en este repositorio.
-- Cabe en GPU de consumo: los pesos originales YOLOX-S son ligeros y caben en GPUs de consumo, pero este repositorio no distribuye dichos pesos, solo binarios para SoC Ambarella.
-- Opciones de despliegue: Cooper SDK 2.5.4 y Cooper Foundry 2.3 para los binarios `.bin`; para los pesos PyTorch originales, el repositorio oficial de Megvii (no incluido aquí) y frameworks de inferencia estándar.
-- Latencia y throughput estimados: no disponible.
+- La deployment principal es sobre SoC Ambarella N1-655, X7, CV7, CV72 y CV75 con los binarios del repositorio; no se indica el consumo de memoria ni las metricas de latencia.
+- VRAM estimada para ejecutar la variante PyTorch YOLOX-S en GPU: no disponible en la información proporcionada.
+- GPUs recomendadas: no disponible; al ser un detector ligero, en la práctica puede ejecutarse en GPU consumer (RTX 4090, etc.) con la implementación de Megvii, pero el repo no documenta los requisitos.
+- Cabe en GPU consumer: no confirmado por la información disponible.
+- Opciones de despliegue: Cooper SDK 3.0.0 y Cooper Foundry 3.0 para hardware Ambarella; implementación de referencia PyTorch de Megvii-BaseDetection para entrenamiento e inferencia en GPU.
+- Latencia y throughput: no disponibles.
 
 ## Comparativa con modelos similares
 
-| Modelo | Familia | Enfoque | Entrada | Licencia | Disponibilidad |
-|---|---|---|---|---|---|
-| YOLOX-S (este repo) | YOLOX | Anchor-free, one-stage | 3x640x640 | no disponible | Binarios para SoC Ambarella |
-| YOLOX-S (original Megvii) | YOLOX | Anchor-free, one-stage | 3x640x640 | Apache 2.0 (según repo original) | Pesos PyTorch en GitHub |
-| YOLOv5s | YOLOv5 | Anchor-based, one-stage | 640x640 | GPL-3.0 (repo original) | Pesos PyTorch en GitHub |
-| YOLOv8n | Ultralytics | Anchor-free, one-stage | 640x640 | AGPL-3.0 (repo original) | Pesos PyTorch en GitHub |
+| Modelo | Tipo | Contexto / entrada | Licencia | Disponibilidad |
+|---|---|---|---|---|
+| Ambarella/YOLOX (YOLOX-S) | Detector one-stage anchor-free | 3x640x640 | No disponible en la card | Hugging Face y binarios Ambarella |
+| YOLOX original (Megvii) | Detector one-stage anchor-free | 3x640x640 (misma familia) | Apache-2.0 (repo) | GitHub Megvii y release yolox_s.pth |
+| YOLOv5 | Detector one-stage anchor-based | Entrada configurable | No disponible en la info | No disponible (no presente en la informacion) |
+| no disponible | - | - | - | - |
 
-No se dispone de datos de rendimiento comparativo (mAP, latencia) en la información proporcionada para esta ficha.
+El único benchmark comparativo citable de la informacion disponible es la afirmacion del paper YOLOX sobre superar a la serie YOLO en 2021; no hay numeros concretos en la info proporcionada. La diferencia clave frente a "YOLOX original" es la conversion a binarios propietarios para los SoC Ambarella.
 
 ## Limitaciones y advertencias
 
-- La licencia no está declarada en la model card; antes de uso comercial es imprescindible verificar los términos con Ambarella y con el proyecto original YOLOX.
-- Los artefactos publicados son binarios compilados para hardware Ambarella concreto; no son portables a otras plataformas sin recompilación.
-- El modelo detecta únicamente las 80 clases de COCO 2017; no cubre clases personalizadas sin reentrenamiento.
-- No hay información sobre sesgos del dataset COCO (por ejemplo, desequilibrios demográficos o geográficos) en la model card.
-- Riesgo de falsos positivos y negativos inherente a detectores de una etapa en escenas con oclusiones, objetos pequeños o condiciones de iluminación adversas; no se documentan métricas de robustez.
-- No apto para tareas de lenguaje, razonamiento, generación de texto ni interacción conversacional.
-- El repositorio tiene muy pocas descargas y likes (10 y 0 respectivamente), lo que sugiere escasa validación comunitaria; conviene verificar los binarios antes de integrarlos en producción.
-- Las versiones "Amba_optimized" pueden implicar cambios de precisión respecto a los pesos originales; no se documenta la degradación esperada.
+- No es un modelo de lenguaje ni multimodal: cualquier evaluacion como tal no aplica.
+- La licencia no está declarada en la model card; antes de un uso comercial hay que verificar la licencia del repo Ambarella/YOLOX y la del código de referencia de Megvii (Apache-2.0).
+- Los binarios .bin solo funcionan en los SoC Ambarella indicados (N1-655, X7, CV7, CV72, CV75) con las versiones de SDK Cooper 3.0.0 / Cooper Foundry 3.0; no son portables a otra plataforma.
+- No se informan métricas de precisión, latencia ni consumo; el despliegue en producción requiere medir y validar en el hardware final.
+- Al ser un detector entrenado sobre COCO, las clases están limitadas a las 80 categorías del dataset; no se documenta el rendimiento en escenarios fuera de dominio.
+- Riesgo de falsos positivos y negativos propio de cualquier detector one-stage, no cuantificado en la información disponible.
+- No hay pipeline declarado en Hugging Face ni idiomas; no existe una API estándar de transformers para carga directa.
+- Los pesos PyTorch se enlazan a un release externo de GitHub; la trazabilidad de integridad depende de ese enlace.
 
 ## Enlaces
 
-- Repositorio Hugging Face: https://huggingface.co/Ambarella/YOLOX
-- Paper original YOLOX: https://arxiv.org/abs/2107.08430
-- Implementación de referencia (Megvii): https://github.com/Megvii-BaseDetection/YOLOX
+- Hugging Face: https://huggingface.co/Ambarella/YOLOX
+- Paper YOLOX: https://arxiv.org/abs/2107.08430
+- Repositorio de referencia: https://github.com/Megvii-BaseDetection/YOLOX
 - Pesos originales YOLOX-S: https://github.com/Megvii-BaseDetection/YOLOX/releases/download/0.1.1rc0/yolox_s.pth
 - Dataset COCO: https://cocodataset.org/#home
+- Web de Ambarella: https://www.ambarella.com/
+- Wikipedia de Ambarella: https://en.wikipedia.org/wiki/Ambarella_Inc.
+- Investor relations de Ambarella: https://investor.ambarella.com/

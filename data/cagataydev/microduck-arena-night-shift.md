@@ -2,94 +2,103 @@
 
 ## Resumen
 
-Night Shift es una política de control entrenada por el usuario cagataydev para la competición MicroDuck Arena, evento "6 m Sock Heist", dentro del ecosistema de simulación de robótica de Pollen Robotics. No es un modelo de lenguaje: es un controlador neuronal exportado en formato ONNX que recibe observaciones numéricas (61 valores) y produce 14 consignas de articulación a 50 Hz para un robot simulado.
+Night Shift es una política de control entrenada mediante aprendizaje por refuerzo (PPO) para el evento "6 m Sock Heist" de MicroDuck Arena, una competición de simulación de robótica impulsada por Pollen Robotics. El modelo lo publica el usuario cagataydev y se distribuye como un fichero ONNX de 0,0 GB de tamaño de repositorio, pensado para ejecutarse exclusivamente en simulación.
 
-El modelo resuelve una tarea concreta de control reactivo: correr al ponerse el semáforo en verde, frenar antes del rojo y permanecer inmóvil durante la fase de congelación, gestionando cualquier secuencia de luces. Se entrenó continuando un actor PPO (paso 850) mediante aprendizaje por refuerzo con 4.096 entornos paralelos en mjlab sobre una GPU H200, y se publica como checkpoint 1800.
+La tarea consiste en esprintar cuando el semáforo está en verde, frenar cuando el "gigante" gira y permanecer inmóvil durante la fase de congelación, gestionando cualquier secuencia de luces con un único controlador entrenado. En la evaluación oficial sobre los cinco arranques estándar de la Arena obtuvo 8,405 s con 5/5 finalizaciones, y en una validación ampliada de 256 arranques nuevos logró 254/256 finalizaciones con una mediana de 8,270 s.
 
-Su relevancia es acotada pero clara: sirve como referencia reproducible para la comunidad de robótica simulada, con resultados oficiales verificables en la Arena (8,405 s y 5/5 finalizaciones en los cinco arranques estándar) y artefactos de evaluación y checksums incluidos. El repositorio ocupa 0,0 GB y está pensado exclusivamente para simulación.
+Su relevancia radica en que es un ejemplo reproducible de política de control robótico entrenada a gran escala (4.096 entornos paralelos en mjlab sobre una GPU H200) y exportada a ONNX para su evaluación en el evaluador público de la Arena. No es un modelo de lenguaje: es un controlador de 61 entradas y 14 salidas a 50 Hz.
 
-## Especificaciones tecnicas
+## Especificaciones técnicas
 
-| Parametro | Valor |
+| Parámetro | Valor |
 |---|---|
-| Arquitectura | Política neuronal de control (actor PPO) exportada a ONNX; detalles de capas no disponibles |
-| Parametros totales | no disponible |
-| Parametros activos | no aplica (no es MoE) |
-| Longitud de contexto | no aplica; observación de 61 valores por paso |
-| Tipos de cuantizacion | no disponible |
+| Arquitectura | Política neuronal entrenada con PPO (actor de la política); arquitectura interna no disponible |
+| Parámetros totales | no disponible |
+| Parámetros activos | no disponible (no es MoE) |
+| Longitud de contexto | no aplica; entrada de 61 valores por paso y salida de 14 objetivos articulares a 50 Hz |
+| Tipos de cuantización | no disponible (exportación ONNX; no se documentan cuantizaciones) |
 | Idiomas soportados | no disponible (no es un modelo de lenguaje) |
-| Licencia | no disponible en metadatos; el vídeo local se licencia bajo CC BY-NC-SA 4.0 |
-| Formato de pesos | ONNX (policy.onnx) |
+| Licencia | no disponible en la información de Hugging Face; el vídeo local se publica bajo CC BY-NC-SA 4.0 y el framework/geometría son de Pollen Robotics |
+| Formato de pesos | ONNX (`policy.onnx`) |
 
 ## Arquitectura y entrenamiento
 
-Se trata de un actor de PPO entrenado con aprendizaje por refuerzo en el framework microduck_rl de Pollen Robotics, sobre el simulador mjlab con 4.096 entornos paralelos en una GPU H200. El objetivo de recompensa premia la velocidad en verde, el frenado antes del rojo y la inmovilidad durante la congelación. El entrenamiento parte del paso 850 del actor original y llega al checkpoint 1800, tras barrer 11 velocidades de petición verde en diez arranques distintos.
+El modelo es una política de control para el evento "Sock Heist" de MicroDuck Arena. Recibe una observación de 61 valores junto con el comando actual y devuelve 14 objetivos articulares a 50 Hz. Se entrenó continuando el actor PPO del paso 850 sobre una GPU H200 con 4.096 entornos paralelos de mjlab; la función de recompensa premia la velocidad en verde, el frenado antes del rojo y la inmovilidad durante la congelación.
 
-La innovación destacable es el escalado de la consigna hacia delante: el controlador final multiplica las peticiones positivas de avance por 1,75 hasta un máximo de 1,80, mientras que con comando cero el actor original permanece inalterado. La política usa la observación actual y el comando en cada paso, con entrada de 61 valores y salida de 14 objetivos articulares a 50 Hz. El ONNX puntuado se regeneró desde el checkpoint congelado y se verificó su SHA-256 antes de la publicación.
+El checkpoint final es el 1800. Antes de seleccionarlo se barrieron 11 peticiones de verde en diez arranques distintos. El controlador final escala las peticiones de avance positivas por 1,75 hasta 1,80; con comando cero el actor original queda sin cambios. El comando de avance seleccionado es de 1,20 m/s (entrada de control, independiente de la velocidad real). El ONNX puntuado se regeneró desde el checkpoint congelado y se verificó su SHA-256 antes de la publicación. El framework de entrenamiento y la geometría simulada proceden de Pollen Robotics (`microduck_rl`).
 
 ## Capacidades
 
-- Control reactivo de locomoción en simulación: sprint en verde, frenado ante rojo y congelación bajo observación.
-- Generalización a cualquier secuencia de luces con un único controlador entrenado.
-- Seguimiento de comandos de velocidad hacia delante (comando seleccionado de 1,20 m/s en la evaluación; escalado interno hasta 1,80).
-- Operación a 50 Hz con 14 consignas de articulación por paso.
-- Compatibilidad con el evaluador Arena de Pollen Robotics (runner versión 5, Python 3.12).
-- No soporta tool calling, agentes, razonamiento multi-paso ni capacidades multilingües: no es un modelo de lenguaje.
+- Control robótico en simulación para la tarea "6 m Sock Heist" de MicroDuck Arena.
+- Gestión de cualquier secuencia de luces del semáforo con un único controlador entrenado.
+- Ejecución de tres comportamientos integrados: esprintar en verde, frenar antes del rojo y congelarse bajo observación.
+- Consumo de comandos de velocidad como entrada de control (el comando de avance seleccionado es 1,20 m/s).
+- Salida de 14 objetivos articulares a 50 Hz, compatible con el evaluador de la Arena (runner versión 5, Python 3.12).
+- Exportación a ONNX para inferencia en el evaluador oficial y en ejecuciones locales.
+- No dispone de tool calling, capacidades multilingües, visión ni razonamiento multi-paso: no es un modelo de lenguaje.
 
 ## Casos de uso
 
-- Evaluación reproducible en la Arena: ejecutar `uv run arena score policy.onnx --event sock-heist-6m` para obtener una puntuación verificable frente a otros participantes del evento Sock Heist 6 m.
-- Referencia de línea base para RL en robótica simulada: comparar nuevas políticas PPO contra el resultado oficial de 8,405 s y 5/5 finalizaciones en los cinco arranques estándar.
-- Estudio de generalización a secuencias de semáforo: analizar cómo una única política gestiona cambios de luz no vistos durante el entrenamiento.
-- Validación de pipelines de exportación ONNX: usar el modelo y sus checksums (SHA256SUMS) para verificar la reproducibilidad de la conversión desde checkpoint a ONNX.
-- Investigación en control reactivo con comandos de velocidad: estudiar el efecto del escalado de consigna (factor 1,75, tope 1,80) sobre el rendimiento en carrera.
-- Docencia y demostración de aprendizaje por refuerzo: el repositorio incluye vídeos, manifiesto, datos de evaluación y registro de barrido para ilustrar el flujo completo de entrenamiento y selección de checkpoint.
+- Evaluación en MicroDuck Arena: ejecutar `uv run arena score policy.onnx --event sock-heist-6m` sobre los arranques oficiales para obtener una puntuación reproducible y comparable con otras políticas publicadas (Quiet Getaway).
+- Investigación en aprendizaje por refuerzo: usar la política como línea base de PPO para estudiar el efecto de escalar comandos de avance o de continuar el entrenamiento desde checkpoints intermedios (paso 850, 1800).
+- Pruebas de robustez frente a cambios de semáforo: comparar el rendimiento en los 256 arranques nuevos (254/256 finalizaciones con Night Shift frente a 256/256 con Quiet Getaway) para analizar el compromiso entre velocidad y fiabilidad.
+- Desarrollo de controladores para entornos mjlab: reutilizar el pipeline de entrenamiento (`microduck_rl`) de Pollen Robotics con 4.096 entornos paralelos y transferir la metodología a otras tareas de la competición.
+- Validación de exportaciones ONNX: servir como referencia para comprobar el pipeline de exportación y verificación de checksums (SHA-256) desde un checkpoint congelado.
+- Reproducción de experimentos: emplear los ficheros `manifest.json`, `evaluation.json`, `paired.json` y `SHA256SUMS` para reproducir los resultados en Linux x86-64 y Apple silicon y auditar las condiciones de cada prueba.
 
 ## Benchmarks y rendimiento
 
-| Metrica | Resultado |
-|---|---|
-| Puntuación oficial Arena (5 arranques estándar) | 8,405 s |
-| Finalizaciones en evaluación oficial | 5/5 |
-| Validación independiente (Linux) | 64/64 finalizaciones, media 8,272 s |
-| Validación en Apple silicon | 64/64 finalizaciones, media 8,168 s (incluye penalizaciones de tiempo) |
-| Comando de avance seleccionado | 1,20 m/s (entrada de control, no velocidad real) |
+Resultados publicados en la model card (simulaciones separadas, reejecutando los comandos enviados en Arena 0.7.0, runner 5, sobre Linux x86-64, arranques 8668201 a 8668456):
 
-No se han publicado resultados de benchmarks adicionales ni comparativas con otras políticas en la información disponible.
+| Modelo | Arena | Finalizaciones | Mediana en éxitos | Media sobre todos los arranques |
+|---|---:|---:|---:|---:|
+| Quiet Getaway | 11,107 s | 256/256 | 11,100 s | 10,816 s |
+| Night Shift | 8,405 s | 254/256 | 8,270 s | 8,535 s |
+
+Otros datos de validación:
+
+| Prueba | Resultado |
+|---|---|
+| Arena (5 arranques estándar) | 8,405 s, 5/5 finalizaciones |
+| Validación separada | 64/64 finalizaciones, media 8,272 s |
+| Prueba en Apple silicon | 64/64 finalizaciones, media 8,168 s (incluyendo penalizaciones) |
+
+No se han publicado resultados de benchmarks estándar (MMLU, HumanEval, GSM8K) porque el modelo no es de lenguaje.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible; el repositorio ocupa 0,0 GB y la política es un ONNX de tamaño reducido, por lo que la inferencia es viable en CPU.
-- GPU recomendadas: no se especifican para inferencia; el entrenamiento se realizó en una H200.
-- Compatibilidad con GPU de consumo: previsiblemente sí en cualquier GPU moderna, dado el tamaño del artefacto, aunque no hay datos publicados.
-- Opciones de despliegue: evaluador Arena de Pollen Robotics con Python 3.12 y runner versión 5; ejecución local del ONNX mediante el comando `uv run arena score policy.onnx --event sock-heist-6m`.
-- Latencia y throughput: no disponibles; la política opera a 50 Hz en el bucle de simulación.
+- VRAM estimada: no disponible; el tamaño del repositorio es de 0,0 GB y la política es un ONNX pequeño (entrada de 61 valores, salida de 14), por lo que la inferencia es ligera.
+- GPU recomendadas: no se especifican; el entrenamiento se realizó en una NVIDIA H200.
+- GPU de consumo: no se documenta, pero por el tamaño del artefacto debería ejecutarse en CPU y en cualquier GPU de consumo, aunque este dato no está confirmado.
+- Plataformas validadas: Linux x86-64 (Arena 0.7.0, runner 5, Python 3.12) y Apple silicon (64/64 finalizaciones, media 8,168 s).
+- Opciones de despliegue: el evaluador de la Arena (`uv run arena score policy.onnx --event sock-heist-6m`) y el runtime ONNX; no se mencionan vLLM, llama.cpp, Ollama ni TGI.
+- Latencia y throughput: no disponibles más allá de la frecuencia de salida de 50 Hz y del tiempo de la prueba (8,405 s en la Arena).
 
 ## Comparativa con modelos similares
 
-| Modelo | Tipo | Parametros | Contexto | Rendimiento | Licencia | Disponibilidad |
+| Modelo | Parámetros | Contexto | Rendimiento (Arena) | Finalizaciones | Licencia | Disponibilidad |
 |---|---|---|---|---|---|---|
-| Night Shift (cagataydev) | Política PPO ONNX para Sock Heist 6 m | no disponible | no aplica (observación de 61 valores) | 8,405 s oficial, 5/5 finalizaciones | no disponible | Hugging Face |
-| Actor PPO paso 850 (referencia citada) | Política base del mismo entrenamiento | no disponible | no aplica | Comparado en la model card; sin cifras publicadas | no disponible | Citado en la model card |
-| Otras políticas del MicroDuck Arena | Políticas de la competición | no disponible | no aplica | No disponible | no disponible | Arena de Pollen Robotics |
-
-No hay datos suficientes para una comparativa cuantitativa con alternativas concretas.
+| Night Shift | no disponible | no aplica | 8,405 s | 254/256 | no disponible | Hugging Face (`cagataydev/microduck-arena-night-shift`) |
+| Quiet Getaway | no disponible | no aplica | 11,107 s | 256/256 | no disponible | Hugging Face (`cagataydev/microduck-arena-quiet-getaway`) |
+| Política original paso 850 | no disponible | no aplica | comparada con Night Shift en Apple silicon; sin cifra publicada | no disponible | no disponible | Referenciada en la model card como política base |
 
 ## Limitaciones y advertencias
 
-- Validada únicamente en simulación: la model card indica explícitamente que no se ha validado para robots físicos.
-- Licencia no disponible en los metadatos del repositorio; el vídeo local se publica bajo CC BY-NC-SA 4.0, lo que introduce incertidumbre sobre el uso comercial de los artefactos.
-- El rendimiento depende de la configuración del evaluador: la CLI de carreras busca velocidades de comando y puede seleccionar un ajuste distinto al de 1,20 m/s.
-- El comando de avance es una entrada de control, no una medida de velocidad real; no debe interpretarse como velocidad física del robot.
-- La puntuación oficial solo la determina la Arena; las validaciones independientes (Linux y Apple silicon) son complementarias.
-- No es un modelo de lenguaje: no tiene capacidades de generación de texto, código, visión ni multilingües.
-- La corrección del digest del padre en el registro de barrido original se documenta en la evaluación; conviene verificar los checksums antes de reproducir resultados.
+- Uso exclusivamente en simulación: la model card indica explícitamente que no se ha validado para robots físicos.
+- En los 256 arranques nuevos fue atrapada una vez y cayó otra (254/256), con penalizaciones de tiempo incluidas en la media; Quiet Getaway finalizó todos los ensayos.
+- El resultado oficial (8,405 s) corresponde solo a los cinco arranques estándar; las pruebas de 256 y 64 arranques son validaciones separadas y no sustituyen la puntuación de Arena.
+- Licencia del modelo no disponible en la información de Hugging Face; el vídeo local está bajo CC BY-NC-SA 4.0 (no comercial) y el framework y la geometría pertenecen a Pollen Robotics, por lo que las restricciones de uso comercial no están claras.
+- El comando de avance durante las carreras puede variar respecto a los 1,20 m/s seleccionados, porque la CLI de la Arena busca velocidades de comando.
+- No se documentan sesgos ni riesgos de alucinación por no tratarse de un modelo de lenguaje; no hay información sobre cuantizaciones, parámetros internos ni idiomas.
+- La model card menciona una corrección del digest del padre en el registro original de la búsqueda; el ONNX puntuado se regeneró y verificó con SHA-256, pero conviene comprobar los checksums al desplegar.
 
 ## Enlaces
 
 - Hugging Face: https://huggingface.co/cagataydev/microduck-arena-night-shift
-- Arena (Space): https://huggingface.co/spaces/pollen-robotics/microduck-arena#/r/01MABAWM8Q100DZ2TG04RJ
-- Framework de entrenamiento: https://github.com/pollen-robotics/microduck_rl
-- Reto de la competición: https://github.com/pollen-robotics/microduck-challenges/tree/5cee942d8b434aafd395070facb659034aac3b5e
+- Arena de MicroDuck (Space): https://huggingface.co/spaces/pollen-robotics/microduck-arena
+- Resultado oficial en Arena: https://huggingface.co/spaces/pollen-robotics/microduck-arena#/r/01MABAWM8Q100DZ2TG04RJ
 - Revisión de competición: https://huggingface.co/cagataydev/microduck-arena-night-shift/tree/658ed59ad43e89431a7c4c3f9500ae2f4ce0a5cd
-- Licencia del vídeo (CC BY-NC-SA 4.0): https://creativecommons.org/licenses/by-nc-sa/4.0/
+- Política Quiet Getaway: https://huggingface.co/cagataydev/microduck-arena-quiet-getaway/tree/d66fb9b1e7db64e4404ccece041629a9acd1907f
+- Framework de entrenamiento: https://github.com/pollen-robotics/microduck_rl
+- Retos de MicroDuck: https://github.com/pollen-robotics/microduck-challenges/tree/5cee942d8b434aafd395070facb659034aac3b5e
+- Ficheros del repositorio: `policy.onnx`, `manifest.json`, `evaluation.json`, `paired.json`, `official.json`, `SHA256SUMS`, `media/preview.mp4`, `replay.mp4`, `race.mp4`, `film.json` (en https://huggingface.co/cagataydev/microduck-arena-night-shift/resolve/main/)

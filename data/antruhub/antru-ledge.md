@@ -1,88 +1,83 @@
 # ANTRUhub/ANTRU-LEDGE
 
 ## Resumen
+ANTRU-LEDGE es la edicion "skill-kit" de ANTRU-3B, un modelo de generacion de texto de ANTRUhub afinado a partir de Qwen/Qwen2.5-Coder-3B-Instruct. Su propuesta no consiste en un nuevo entrenamiento, sino en combinar los pesos de ANTRU-3B con un conjunto de cinco herramientas de verificacion para desarrollo web (page-checkup, wire-check, script-check, contrast-fixer y tailwind-helper) que detectan errores mecanicos en HTML, CSS y JavaScript antes de abrir la pagina en un navegador.
 
-ANTRU-LEDGE es un modelo de lenguaje de 3.085.938.688 parámetros (aproximadamente 3B) desarrollado por ANTRUhub, construido sobre Qwen/Qwen2.5-3B-Instruct mediante un ajuste fino con LoRA. Está especializado en tres dominios concretos: desarrollo web (HTML5, CSS3, JavaScript, React, Tailwind CSS y jQuery), ejecución de comandos de sistema (Windows CMD/PowerShell y Linux Bash) y trayectorias de agente para depuración de errores.
+El modelo base tiene aproximadamente 3,09 mil millones de parametros, una ventana de contexto nativa de 32K tokens y se distribuye en formato safetensors fp16 (unos 6,2 GB en el repositorio). La documentacion del autor advierte de forma explicita que `model.safetensors` es identico byte a byte a ANTRU-3B: no hubo entrenamiento adicional en desarrollo web ni en comandos de sistema, y las afirmaciones anteriores en ese sentido fueron retiradas.
 
-El modelo emplea la arquitectura Qwen2ForCausalLM con una ventana de contexto de 32.768 tokens y se distribuye bajo licencia MIT, lo que facilita su uso comercial. Su propuesta de valor es ofrecer un modelo pequeño y desplegable en hardware de consumo que cubre tareas de agente y webdev con un coste de inferencia reducido, algo relevante para pipelines de automatización y asistentes locales.
-
-La relevancia actual del modelo radica en su enfoque hacia el tool calling y la recuperación de errores en sesiones de depuración reales, un nicho poco cubierto por modelos de su tamaño. No obstante, la información pública disponible es limitada y no se han publicado resultados de benchmarks.
+Su relevancia practica reside en que un modelo de 3B genera paginas rapidamente pero comete errores de detalle (ids mal escritos, llaves sin cerrar, contraste insuficiente). El kit de skills cubre esa brecha en pipelines de agentes y flujos de trabajo con LLM.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Qwen2ForCausalLM (transformer decoder-only) |
-| Parametros totales | 3.085.938.688 |
-| Parametros activos | no disponible (no es MoE) |
-| Longitud de contexto | 32.768 tokens |
-| Tipos de cuantizacion | GGUF (Q4_K_M, IQ4_XS); FP16 en safetensors |
-| Idiomas soportados | en (ingles) |
-| Licencia | MIT |
-| Formato de pesos | safetensors, GGUF |
+| Arquitectura | Transformer (derivada de Qwen2.5-Coder-3B-Instruct) |
+| Parametros totales | 3.085.938.688 (~3,1B) |
+| Parametros activos | No procede (modelo denso) |
+| Longitud de contexto | 32K tokens nativos |
+| Tipos de cuantizacion | fp16 en safetensors; GGUF Q4_K_M disponible en el repositorio de ANTRU-3B |
+| Idiomas soportados | Ingles (segun metadatos del Hub y model card) |
+| Licencia | Qwen Research License (qwen-research, no comercial) |
+| Formato de pesos | safetensors (Transformers); GGUF (Q4_K_M) publicado en ANTRUhub/ANTRU-3B |
 
 ## Arquitectura y entrenamiento
+El modelo es un transformer denso de ~3,1B parametros que hereda la arquitectura de Qwen2.5-Coder-3B-Instruct. El afinamiento que dio origen a ANTRU-3B consistio en un LoRA de rango 16 aplicado sobre 302 ejemplos curados, centrados en identidad ANTRU, respuestas de codigo con explicaciones, matematicas paso a paso y cumplimiento del formato `<tool_call>` (etiquetas tool_call).
 
-ANTRU-LEDGE parte de Qwen2.5-3B-Instruct (arquitectura Qwen2ForCausalLM, decoder-only con atención completa) y se ajusta mediante LoRA con r=16 y alpha=32 en precisión bfloat16. El ajuste se realizó sobre tres dominios: un conjunto de desarrollo web con ejemplos de HTML5, CSS3, JavaScript, React, Tailwind CSS y jQuery; un conjunto de comandos de sistema con interacciones multi-turno de CLI para Windows CMD/PowerShell y Linux Bash; y trayectorias de agente para depuración de errores.
-
-El corpus de trayectorias de agente proviene del dataset megabit-trajectories (de Sumama Jameel) e incluye 66 sesiones reales de corrección de errores con registros de ejecución verificados. No se especifica el número total de tokens de entrenamiento ni si se aplicaron etapas de RLHF o DPO adicionales. Tampoco se documentan innovaciones técnicas como decodificación especulativa o atención lineal.
+LEDGE no modifica los pesos: es la misma red con un toolbox adicional. Las cinco skills son archivos SKILL.md con instrucciones y scripts Python de la biblioteca estandar (script-check requiere ademas Node.js). Las pruebas documentadas muestran que Claude Haiku 5.5, sin acceso al codigo de los scripts, pudo seguir las instrucciones para reparar una pagina cookie-clicker rota y una pagina Tailwind con 12 errores. El autor reconoce que no se ha medido cuanto ayudan las skills al propio ANTRU-LEDGE.
 
 ## Capacidades
-
-- Generación de texto conversacional en inglés.
-- Desarrollo web: generación de código HTML5, CSS3 y JavaScript, incluyendo patrones de React, Tailwind CSS y jQuery, y diseño responsivo.
-- Comandos de sistema: producción de comandos para Windows CMD/PowerShell y Linux Bash, manejo de errores de CLI y operaciones de sistema de ficheros.
-- Tool calling y function calling, orientado a flujos de agente.
-- Razonamiento multi-paso y recuperación de errores en trayectorias de agente.
-- Asistencia en depuración de código y corrección de bugs.
-- Capacidades multilingües: limitadas al inglés según la model card.
+- Generacion de texto conversacional multi-turno en ingles.
+- Generacion de codigo general y, en particular, HTML, CSS y JavaScript en un unico archivo o multiarchivo.
+- Razonamiento paso a paso en matematicas, segun los datos del afinamiento LoRA.
+- Soporte de tool calling mediante el formato de etiquetas tool_call.
+- Uso integrable en aplicaciones de agentes que consuman skills en formato SKILL.md (por ejemplo OpenCode).
+- Verificacion post-generacion de paginas web: ids y clases inexistentes, sintaxis JavaScript, contraste de texto, clases Tailwind inventadas y mezcla de frameworks CSS.
+- No dispone de vision, audio ni capacidades multimodales segun la informacion disponible.
 
 ## Casos de uso
-
-- Asistente de desarrollo web integrado en IDE: el modelo puede generar componentes React con Tailwind CSS y HTML/CSS responsivo, aprovechando su entrenamiento específico en estos frameworks para acelerar el prototipado.
-- Automatización de tareas de sistema: generación de scripts Bash o PowerShell para operaciones de ficheros y CLI, con manejo de errores, adecuado para entornos de administración de sistemas.
-- Agente de depuración automática: el modelo puede seguir trayectorias multi-paso para localizar y corregir bugs en pipelines de CI/CD, apoyándose en su entrenamiento con sesiones reales de corrección de errores.
-- Chatbot de soporte técnico para desarrolladores: conversaciones multi-turno con contexto de 32.768 tokens para resolver dudas sobre comandos y código web.
-- Generación de código en producción: integración mediante tool calling en pipelines que requieran crear o modificar fragmentos HTML/JS con validación posterior.
-- Despliegue local en hardware de consumo: al caber en GPUs de gama media y CPU mediante GGUF, sirve para asistentes offline de desarrollo en estaciones de trabajo sin GPU dedicada.
-- Prototipado rápido de interfaces: generación de maquetas HTML/CSS a partir de descripciones en lenguaje natural para equipos de frontend.
+- Generacion de paginas web pequenas: el modelo escribe una pagina HTML/CSS/JS completa y despues `page-checkup` valida el resultado en una sola pasada, de modo que los errores tipicos de un 3B se detectan antes de entregar el archivo.
+- Agente de desarrollo front-end: integrar las skills en la carpeta de skills de un agente (por ejemplo `.opencode/skills/`) permite que el agente ejecute wire-check y script-check tras cada edicion y corrija sus propios fallos de id o de llaves sin intervencion humana.
+- Auditoria de accesibilidad basica en CI/CD: `contrast-fixer` mide la legibilidad de texto sobre fondo y propone el color mas cercano con la misma tonalidad, util como paso de QA en repositorios de plantillas HTML.
+- Validacion de paginas con Tailwind: `tailwind-helper` detecta clases inventadas (`text-bold`, `flex-center`), mezcla con Bootstrap y sintaxis de Tailwind v3 en paginas v4, lo que reduce errores de migracion entre versiones.
+- Prototipado rapido en local: con el GGUF Q4_K_M y `llama-server --jinja` se levanta una API compatible con OpenAI en `http://127.0.0.1:8080/v1`, adecuada para pruebas internas o demos sin exponer datos.
+- Asistencia educativa de programacion: el afinamiento incluye respuestas de codigo con explicaciones, util para generar ejemplos didacticos de HTML/JS acompanados de razonamiento.
+- Limpieza de enlaces y assets en sitios generados por plantillas: wire-check marca enlaces a `#sections` inexistentes, labels sin input asociado, ids duplicados e imagenes sin `alt`, lo que facilita un pre-procesado automatico de contenido heredado.
 
 ## Benchmarks y rendimiento
-
 No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
-
-- VRAM estimada en FP16: aproximadamente 6,2 GB de pesos, más overhead de inferencia; se recomienda al menos 8 GB de VRAM para FP16.
-- Cuantización GGUF Q4_K_M e IQ4_XS: reduce el consumo a unos 2-3 GB, apto para GPUs de 4-6 GB y ejecución en CPU.
-- GPU recomendadas: RTX 3060/4060 (8 GB) o superiores para FP16; RTX Ada/GTX series para cuantización; A100/H100 no necesarias por el tamaño del modelo.
-- Cabe en GPU de consumo: sí, en RTX 3060, RTX 4060, RTX 4070 y similares con cuantización, y en CPU vía llama.cpp.
-- Opciones de despliegue: transformers, llama.cpp (GGUF), text-generation-inference (TGI) y endpoints compatibles; Ollama y vLLM no se mencionan explícitamente en la información disponible.
-- Latencia y throughput: no disponibles.
+- VRAM estimada en fp16: ~6,2 GB para los pesos mas overhead de activaciones y KV cache; con cuantizacion Q4_K_M se reduce a unos 2 GB aproximadamente.
+- GPU recomendadas: cualquier GPU con 8 GB de VRAM o mas en fp16 (RTX 3070/4070, RTX 4090) y GPUs con 4-6 GB si se usa Q4_K_M.
+- Cabe en GPU de consumo: si, en cualquier tarjeta Ampere/Ada con 8 GB o mas en fp16; en GPUs de 4 GB con cuantizacion 4 bits.
+- Opciones de despliegue: Transformers (carga directa en Python), llama.cpp / `llama-server` con `--jinja` (API compatible con OpenAI), y en general los servidores que acepten GGUF (Ollama, LM Studio). No hay instrucciones especificas para vLLM o TGI en la documentacion.
+- Compression de contexto: la ventana de 32K tokens en fp16 incrementa el KV cache; con `llama-server -c 16384` la documentacion limita a 16K para mantener el uso de memoria bajo.
+- Latencia y throughput: no se han publicado mediciones.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Licencia | Especializacion | Disponibilidad |
+| Modelo | Parametros | Contexto | Licencia | Disponibilidad | Notas |
 |---|---|---|---|---|---|
-| ANTRU-LEDGE | ~3B | 32.768 | MIT | Webdev, comandos, agente | Hugging Face |
-| Qwen2.5-3B-Instruct | ~3B | 32.768 | Apache 2.0 | Generalista | Hugging Face |
-| Qwen2.5-Coder-3B | ~3B | 32.768 | Apache 2.0 | Código | Hugging Face |
-| Llama 3.2 3B Instruct | ~3B | 128.000 | Llama 3.2 Community | Generalista | Hugging Face |
+| ANTRU-LEDGE | ~3,1B | 32K | Qwen Research (no comercial) | Hugging Face, safetensors + GGUF via ANTRU-3B | Pesos identicos a ANTRU-3B; anade kit de skills web |
+| ANTRU-3B | ~3,1B | 32K | Qwen Research (no comercial) | Hugging Face | Version base sin kit de skills |
+| Qwen2.5-Coder-3B-Instruct | ~3,1B | 32K | Apache 2.0 | Hugging Face | Modelo original, con licencia permisiva y sin afinamiento de identidad ni formato tool_call personalizado |
 
-ANTRU-LEDGE se diferencia de Qwen2.5-3B-Instruct por su ajuste específico en webdev, comandos y trayectorias de agente, aunque hereda la ventana de contexto y el tamaño del modelo base. Frente a Qwen2.5-Coder-3B, su foco es más amplio (comandos de sistema y agente, no solo código). No se dispone de datos de rendimiento comparativo.
+No se dispone de datos de benchmarks comparativos en la informacion proporcionada, por lo que la comparacion se limita a parametros, contexto, licencia y disponibilidad.
 
 ## Limitaciones y advertencias
-
-- Sesgos conocidos: no documentados; al derivar de Qwen2.5, puede heredar sesgos del modelo base.
-- Riesgo de alucinación: presente como en cualquier modelo de 3B; la generación de comandos de sistema puede producir instrucciones erróneas o peligrosas si se ejecutan sin validación.
-- Limitaciones de idioma: solo inglés según la model card; el rendimiento en castellano no está garantizado.
-- Contexto: 32.768 tokens, suficiente para conversaciones medias pero limitado para repositorios grandes.
-- Licencia MIT: permite uso comercial, pero el modelo base Qwen2.5-3B-Instruct está bajo Apache 2.0; conviene verificar la compatibilidad de obligaciones de atribución.
-- Producción: no hay benchmarks publicados ni evaluación de seguridad; se recomienda validación exhaustiva antes de desplegar en entornos críticos.
-- El ajuste LoRA se realizó sobre un conjunto pequeño de trayectorias (66 sesiones), lo que puede limitar la generalización de las capacidades de agente.
+- Sesgos conocidos: no se han documentado sesgos especificos en la model card.
+- Riesgo de alucinacion: como cualquier modelo de 3B, puede inventar APIs, clases Tailwind o ids; el kit de skills mitiga errores mecanicos pero no valida correccion semantica ni funcional.
+- Limitacion de idioma: el modelo esta marcado solo para ingles; el rendimiento en castellano u otros idiomas no ha sido evaluado.
+- Licencia: Qwen Research License (no comercial). Cualquier uso en produccion con fines comerciales requiere revisar los terminos del archivo LICENSE del repositorio.
+- Caveat importante: el autor indica explicitamente que no hubo entrenamiento en desarrollo web y que los pesos son identicos a ANTRU-3B; no se ha medido el impacto real de las skills sobre el propio ANTRU-LEDGE.
+- Algunas skills requieren Node.js (script-check) ademas de Python 3.
+- El modelo tiene escasa traccion en el Hub (135 descargas, 0 likes en la fecha del snapshot), lo que limita la evidencia externa de calidad.
 
 ## Enlaces
-
-- Hugging Face: https://huggingface.co/ANTRUhub/ANTRU-LEDGE
-- Modelo base: https://huggingface.co/Qwen/Qwen2.5-3B-Instruct
-- Dataset megabit-trajectories (Sumama Jameel): no disponible como enlace directo en la información proporcionada.
+- Modelo en Hugging Face: https://huggingface.co/ANTRUhub/ANTRU-LEDGE
+- Modelo base ANTRU-3B: https://huggingface.co/ANTRUhub/ANTRU-3B
+- Qwen2.5-Coder-3B-Instruct: https://huggingface.co/Qwen/Qwen2.5-Coder-3B-Instruct
+- GGUF Q4_K_M: https://huggingface.co/ANTRUhub/ANTRU-3B/blob/main/antru-3b-Q4_K_M.gguf
+- Node.js (requerido por script-check): https://nodejs.org/
+- Carpeta de skills: https://huggingface.co/ANTRUhub/ANTRU-LEDGE/tree/main/skills
+- Licencia: https://huggingface.co/ANTRUhub/ANTRU-LEDGE/blob/main/LICENSE

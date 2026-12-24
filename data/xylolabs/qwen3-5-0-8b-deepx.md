@@ -2,109 +2,105 @@
 
 ## Resumen
 
-Qwen3.5-0.8B-DEEPX es una conversión del decodificador de texto del modelo Qwen/Qwen3.5-0.8B (revisión `2fc06364715b`) a grafos DXNN ejecutables sobre la NPU DEEPX DX-M1. El proyecto lo mantiene Xylolabs como iniciativa comunitaria independiente, sin afiliación con DEEPX Co., Ltd., y se distribuye bajo licencia Apache 2.0 heredada del modelo base. El problema que resuelve es la ejecución local de un LLM de 0,8B parámetros sobre aceleradores de borde con cuantización agresiva (6 bits en las capas feed-forward, 4 bits en la cabeza LM, INT8 en atención y proyecciones DeltaNet), algo que los formatos estándar como GGUF no cubren en esta plataforma.
+Qwen3.5-0.8B-DEEPX es una exportación del modelo vision-language Qwen3.5-0.8B de Qwen (Alibaba) preparada por Xylolabs para ejecutarse sobre la NPU DEEPX DX-M1 mediante el runtime abierto dx-open-runtime. No se distribuyen pesos en formato convencional: el repositorio contiene grafos DXNN cuantizados (6 bits en las capas feed-forward, 4 bits en la cabeza LM, INT8 en atención y proyecciones DeltaNet) más un codificador de visión INT8 de 51 grafos a 448x448 (99 MiB).
 
-El paquete no es un checkpoint en safetensors ni GGUF, sino un conjunto de grafos DXNN (104 de decodificación y dos juegos de prompt, de 128 y 16 filas) más el tokenizador, empaquetados en un repositorio de 2,6 GB. La inferencia se realiza con `dx_open_vlm`, el runtime abierto de Xylolabs (`dx-open-runtime`), que ejecuta en la NPU las capas pesadas mientras el host calcula embeddings, normalizaciones, la recurrencia DeltaNet, la atención y el muestreo. En una tarjeta DX-M1 M.2 sobre PCIe Gen3 x4 alcanza 45 tokens por segundo en decodificación y 315 ms hasta el primer token con un prompt de 128 tokens, con una fidelidad de 91,9 % top-1 frente a FP32 en WikiText-2.
+El paquete está pensado para inferencia en el borde (edge) sobre aceleradores DX-M1 en formato M.2, con una carga de NPU de 1,42 GiB para los grafos y decodificación de 45,5 tok/s en una configuración de referencia (Ryzen 5 9600X, PCIe 3.0 x4). El host ejecuta embeddings, normalizaciones, recurrencia DeltaNet, atención y muestreo, mientras la NPU se encarga de las partes intensivas en cómputo.
 
-Su relevancia radica en que demuestra que un modelo con atención híbrida (DeltaNet más atención clásica) puede trocearse entre host y NPU de borde con pérdida de calidad moderada (KL de 0,0201), y en que publica métricas reproducibles de latencia, memoria en tarjeta y comparación frente a `llama.cpp Q4_K_M`.
+Es relevante porque demuestra que un modelo híbrido vision-language de menos de mil millones de parámetros puede desplegarse en hardware NPU de bajo consumo con cuantización agresiva mixta (4/6/8 bits), manteniendo una fidelidad razonable frente a BF16 según las métricas publicadas por el autor.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer con capas DeltaNet (atención lineal) y atención clásica; decodificador de texto de Qwen3.5-0.8B convertido a grafos DXNN |
-| Parametros totales | 0,8B (modelo base Qwen3.5-0.8B) |
-| Parametros activos | no disponible (no es MoE) |
-| Longitud de contexto | no disponible en la ficha; el ejemplo de uso del runtime emplea `--ctx 1024` |
-| Tipos de cuantizacion | 6 bits en grafos feed-forward, 4 bits en la cabeza LM, INT8 en atención y proyecciones DeltaNet |
+| Arquitectura | Híbrida basada en Qwen3.5-0.8B (atención + DeltaNet recurrente), exportada como grafos DXNN |
+| Parametros totales | 0,8B (según el modelo base Qwen3.5-0.8B); no disponible el desglose exacto |
+| Parametros activos | no disponible (no consta que sea MoE) |
+| Longitud de contexto | No fijada en el repo; el ejemplo de uso emplea `--ctx 1024` |
+| Tipos de cuantizacion | 6 bits (feed-forward), 4 bits (LM head), INT8 (atención, proyecciones DeltaNet y codificador de visión) |
 | Idiomas soportados | no disponible |
-| Licencia | Apache 2.0 (heredada de Qwen/Qwen3.5-0.8B) |
-| Formato de pesos | Grafos DXNN (formato propietario de DEEPX) empaquetados con `pack/` y `graphs/`; no safetensors ni GGUF |
-| Libreria | dxrt |
-| Tamano del repositorio | 2,6 GB |
-| Memoria en tarjeta | 1,42 GiB (104 grafos de decode, 72 + 96 de prompt) |
-| Modelo base | Qwen/Qwen3.5-0.8B (revision `2fc06364715b`) |
+| Licencia | Apache 2.0 |
+| Formato de pesos | Grafos DXNN (librería dxrt) + `pack/tokenizer.json`; sin safetensors ni GGUF |
 
 ## Arquitectura y entrenamiento
 
-El modelo base Qwen3.5-0.8B emplea una arquitectura híbrida en la que conviven capas DeltaNet (atención lineal con estado recurrente) y capas de atención clásica, lo que reduce el coste de contexto largo respecto a un transformer puramente cuadrático. Esta conversión no reentrena pesos: parte del checkpoint oficial y los cuantiza y compila a grafos DXNN para la NPU DX-M1. La partición de cómputo es explícita: la NPU ejecuta las proyecciones y capas feed-forward en 6 bits, la cabeza LM en 4 bits y la atención y proyecciones DeltaNet en INT8; el host asume embeddings, normas, la recurrencia DeltaNet completa, la atención y el muestreo.
+El modelo hereda la arquitectura de Qwen3.5-0.8B, que combina mecanismos de atención con capas DeltaNet de estado recurrente; el exportador divide la ejecución entre NPU (grafos DXNN para feed-forward, cabeza LM, atención y proyecciones) y host (embeddings, normas, recurrencia DeltaNet, atención y muestreo). Los grafos prefill están separados en dos conjuntos: uno de 128 tokens y otro de 16 tokens, más 104 grafos de decodificación; el codificador de visión se compone de 51 grafos a resolución 448x448.
 
-El detalle técnico más destacable es la doble granularidad de prefill: hay dos juegos de grafos de prompt, uno que procesa 128 tokens por llamada y otro de 16 tokens, y el runtime elige entre ellos según el tamaño del fragmento restante (umbral configurable con `--prefill-split-rows`, por defecto 64). Sin `--prefill`, el prompt se procesa token a token por los grafos de decodificación, lo que cuesta unos 2,3 s para 128 tokens frente a los 315 ms con prefill. No se dispone de datos sobre volumen de tokens de entrenamiento, composición del dataset ni fases de RLHF/DPO del modelo base en la información proporcionada.
+No se detalla en la información disponible el proceso de entrenamiento del modelo base (número de tokens, composición del dataset, RLHF/DPO ni fine-tuning adicional por parte de Xylolabs). La cuantización aplicada es mixta y específica por tipo de capa, con 6 bits en feed-forward, 4 bits en la cabeza LM e INT8 en atención, proyecciones DeltaNet y visión.
 
 ## Capacidades
 
-- Generación de texto autoregresiva en decodificación greedy (el ejemplo del runtime usa 128 tokens nuevos).
-- Razonamiento en modo extendido: la model card reporta una prueba con las etiquetas think activadas (2/7 aciertos frente a 0/7 del BF16).
-- Procesamiento de prompts largos mediante prefill por lotes de 128 tokens y grafos de 16 tokens para restos.
-- Ejecución sobre NPU de borde DEEPX DX-M1 con el runtime abierto `dx_open_vlm`.
-- Control de contexto hasta al menos 1024 tokens en el ejemplo oficial (`--ctx 1024`).
-- No se documentan capacidades de visión, audio, tool calling ni function calling en la información disponible.
+- Generación de texto y razonamiento en un modelo de 0,8B (heredadas de Qwen3.5-0.8B).
+- Procesamiento de imagen y texto (pipeline `image-text-to-text`), con codificador de visión INT8 a 448x448.
+- Modo "thinking" opcional: la model card menciona comprobaciones con thinking activado (2/7 frente a 0/7 en BF16).
+- Ejecución en NPU DX-M1 mediante dx-open-runtime; el host completa las operaciones no portadas.
+- Prefill por bloques de 128 tokens y colas inferiores a 64 tokens mediante un segundo conjunto de grafos.
+- Generación incremental con decodificación 4/6 bits y cabeza LM en 4 bits.
+- No consta soporte explícito de tool calling ni de flujos de agentes en la información disponible.
 
 ## Casos de uso
 
-- Asistentes locales en dispositivos de borde: el modelo cabe en 1,42 GiB de memoria de tarjeta DX-M1 y decodifica a 45 tokens/s, lo que permite un chatbot de baja latencia en hardware embebido sin GPU dedicada.
-- Clasificación y extracción de información en flujos de documentos: con 315 ms de TTFT para 128 tokens, se pueden procesar fragmentos cortos de texto en pipelines por lotes sobre NPU.
-- Prototipado de inferencia híbrida host-NPU: sirve como referencia reproducible para medir el reparto de cómputo entre CPU y acelerador en modelos con capas DeltaNet.
-- Evaluación de cuantización agresiva (6 bits FFN, 4 bits LM head): los valores de KL (0,0201 en WikiText-2 y 0,0174 en chat) permiten comparar el impacto de la cuantización frente a FP32 y BF16.
-- Despliegue en entornos con restricciones de consumo y temperatura: las mediciones se tomaron en rondas que arrancan a 70 °C o menos, un régimen típico de dispositivos pasivos.
-- Investigación en atención lineal: al ejecutar la recurrencia DeltaNet en el host y las proyecciones en la NPU, el paquete facilita experimentar con variantes de atención lineal sin recompilar los grafos pesados.
-- Pruebas de regresión de runtimes: la model card documenta compatibilidad por commit (`f9a0909`, `16948c9`) y permite validar cambios del runtime contra métricas fijas de KL y top-1.
+- Asistentes de visión en dispositivos de borde: el codificador 448x448 (57,1 ms en NPU) permite describir o responder preguntas sobre imágenes en hardware DX-M1 sin GPU dedicada.
+- Procesamiento documental en cámara o kiosco: OCR asistido y resumen de capturas en local, con 1,42 GiB de NPU y sin salida a la nube.
+- Automatización industrial con inspección visual: preguntas y respuestas sobre imágenes de línea de producción usando NPU de bajo consumo y latencia de decodificación de 21,99 ms/token.
+- Generación de texto en tiempo real en dispositivos empotrados: con TTFT de 115 ms en prompts cortos de chat y 45,5 tok/s de decodificación, es apto para interacción conversacional ágil en local.
+- Chat de contexto medio (hasta ~1.024 tokens): el ejemplo de uso admite `--ctx 1024` con prefill optimizado en bloques de 128, adecuado para resúmenes y preguntas sobre fragmentos cortos.
+- Prototipado de modelos Qwen3.5 sobre NPU DEEPX: sirve como referencia técnica de despliegue (pack de tokenizer, grafos prefill/decode, integración con `dx_open_vlm`) para equipos que quieran portar variantes mayores.
+- Análisis de imagen con thinking activado: útil en tareas que se benefician de razonamiento explícito antes de responder, según la evaluación cualitativa publicada (2/7 aciertos con thinking frente a 0/7 en BF16).
 
 ## Benchmarks y rendimiento
 
-Mediciones publicadas en la model card sobre una tarjeta DX-M1 M.2 (PCIe Gen3 x4) con host Ryzen 5 9600X y driver `dxm1-open 3.2.2`, con prompt de 128 tokens de WikiText-2, 128 tokens greedy de salida y media de 5 ejecuciones:
+Resultados publicados por el autor sobre DX-M1 M.2 (PCIe 3.0 x4), Ryzen 5 9600X, `dxm1-open 3.2.2`, <= 70 °C, prompt WikiText-2 de 128 tokens + 128 tokens greedy (media de 6 ejecuciones, firmware 2.8.1, `dx-open-runtime` v0.5.0):
 
-| Metrica | Valor |
+| Metric | Value |
 |---|---:|
-| Decode | 45,0 tokens/s (22,24 ms por token) |
-| Time to first token, prompt de 128 tokens | 315 ms |
-| Time to first token, prompt de chat de 25 tokens | 115 ms |
-| Grafos en tarjeta | 1,42 GiB (104 decode, 72 + 96 prompt) |
-| WikiText-2 KL / top-1 vs FP32, tras el prompt | 0,0201 / 91,9 % |
-| Chat KL / top-1 vs FP32, tras el prompt | 0,0174 / 96,8 % |
-| Answer check | 20/33 (BF16: 22/33, ninguno perdido); 2/7 con thinking activado (BF16: 0/7) |
-| Prefill sin `--prefill` (128 tokens, token a token) | ~2,3 s |
-
-No se han publicado resultados de benchmarks estándar (MMLU, HumanEval, GSM8K) en la información disponible.
+| Decode | 45,5 tok/s (21,99 ms/tok) |
+| TTFT (128-tok, `dx-open-runtime` v0.7.0, mediana de 4 ejecuciones) | 243 ms |
+| TTFT (25-tok chat, `f9a0909`, firmware 2.7.6) | 115 ms |
+| Grafos NPU | 1,42 GiB (104 decode, 72 + 96 prompt) |
+| WikiText-2 KL / top-1 | 0,0201 / 91,9 % |
+| Chat KL / top-1 | 0,0174 / 96,8 % |
+| Answer check | 20/33 (BF16: 22/33, ninguna perdida); 2/7 con thinking activado (BF16: 0/7) |
+| Codificador de visión (448x448, `vision/`, 51 grafos) | 57,1 ms NPU / 435-452 ms extremo a extremo (99 MiB, coseno 0,974-0,993) |
 
 ## Requisitos de hardware
 
-- NPU DEEPX DX-M1 en formato M.2 con enlace PCIe Gen3 x4; los grafos ocupan 1,42 GiB de memoria de tarjeta.
-- Host Linux x86-64 con el driver `dxm1-open` cargado y el runtime `dx_open_vlm` compilado desde `dx-open-runtime` en el commit `f9a0909` o posterior.
-- Host de referencia en las mediciones: Ryzen 5 9600X con 4 hilos (`--threads 4`).
-- No cabe en GPU de consumo: el formato de pesos es DXNN y requiere la NPU DX-M1, no CUDA ni ROCm.
-- No es compatible con vLLM, llama.cpp, Ollama ni TGI; el único runtime documentado es `dx_open_vlm`.
-- Throughput: 45,0 tokens/s en decodificación; TTFT de 315 ms con prompt de 128 tokens y 115 ms con prompt de chat de 25 tokens.
-- El repositorio ocupa 2,6 GB en disco, aunque la carga en tarjeta es de 1,42 GiB.
+- Acelerador NPU DEEPX DX-M1 (formato M.2, PCIe 3.0 x4) con firmware 2.7.6 o superior (los benchmarks usan 2.8.1).
+- Carga en NPU: 1,42 GiB para los grafos de lenguaje y 99 MiB para el codificador de visión.
+- Host Linux con `dxm1-open` y `dx-open-runtime >= f9a0909` (v0.7.0 recomendada para la funcionalidad de prefill 128).
+- CPU de referencia en benchmarks: Ryzen 5 9600X; no se documenta un mínimo de CPU, RAM ni VRAM.
+- Opciones de despliegue: binario `dx_open_vlm` de `dx-open-runtime` (Rust); no constan soporte para vLLM, llama.cpp, Ollama ni TGI.
+- Rendimiento observado: 45,5 tok/s de decodificación y TTFT de 243 ms para 128 tokens; 115 ms en chat corto; visión 57,1 ms en NPU.
+- No utilizable en GPU consumer convencional: el artefacto está empaquetado como grafos DXNN específicos de DX-M1.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Rendimiento | Licencia | Plataforma |
+| Modelo | Parametros | Contexto | Rendimiento publicado | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| Qwen3.5-0.8B-DEEPX | 0,8B | no disponible (ejemplo con 1024) | 45,0 tok/s en DX-M1; KL 0,0201 vs FP32 | Apache 2.0 | NPU DEEPX DX-M1 |
-| Qwen/Qwen3.5-0.8B (FP32/BF16) | 0,8B | no disponible | Referencia de calidad: 22/33 en answer check con BF16 | Apache 2.0 | GPU/CPU genérica |
-| llama.cpp `Q4_K_M` del mismo base | 0,8B | no disponible | Comparativa incluida en BENCHMARKS.md del repositorio; cifras no disponibles en la información proporcionada | Apache 2.0 | CPU/GPU genérica |
+| Qwen3.5-0.8B-DEEPX (este) | 0,8B | No fijado (ejemplo con 1.024) | Decode 45,5 tok/s en DX-M1; KL 0,0201 en WikiText-2 | Apache 2.0 | HF + dx-open-runtime |
+| Qwen/Qwen3.5-0.8B (base) | 0,8B | no disponible | BF16 como referencia (answer check 22/33) | Apache 2.0 | Hugging Face |
+| Otros modelos VLM de ~1B | no disponible | no disponible | no disponible | no disponible | no disponible |
 
-La comparación directa con `llama.cpp Q4_K_M` y con las cifras publicadas por DEEPX se remite a `BENCHMARKS.md`, cuyo contenido no está incluido en la información disponible.
+El único comparable directo documentado es el modelo base Qwen/Qwen3.5-0.8B en BF16, que sirve como referencia de calidad (el exportado afirma conservar los aciertos con 20/33 frente a 22/33).
 
 ## Limitaciones y advertencias
 
-- Es una conversión comunitaria no oficial: la model card declara explícitamente que no está afiliada, respaldada ni patrocinada por DEEPX Co., Ltd.
-- Solo se convierte el decodificador de texto; no hay soporte documentado de visión, audio ni multimodalidad.
-- La cuantización a 6 bits en FFN y 4 bits en la cabeza LM introduce degradación medible: 91,9 % de top-1 frente a FP32 en WikiText-2 y 20/33 en answer check frente a 22/33 en BF16.
-- El modo thinking reduce el acierto en la prueba publicada (2/7 frente a 0/7 en BF16), por lo que no debe asumirse que mejore la calidad en esta cuantización.
-- Dependencia estricta de versión: el runtime debe ser `f9a0909` o posterior para usar ambos juegos de prompt; versiones anteriores solo admiten uno (128 filas desde `16948c9`, 16 filas antes).
-- El contexto máximo real no está documentado; el ejemplo usa 1024 tokens y no se garantiza un comportamiento correcto por encima.
-- Sin `--prefill`, el coste de prompt se dispara a ~2,3 s por 128 tokens, lo que invalida su uso interactivo en ese modo.
-- La licencia Apache 2.0 se hereda del modelo base; deben revisarse las obligaciones de atribución y el archivo NOTICE del repositorio antes de uso comercial.
-- El repositorio registra 0 descargas y 0 likes en el momento de la consulta, por lo que no hay evidencia comunitaria de validación independiente.
+- Cuantización agresiva (4 bits en la cabeza LM y 6 bits en feed-forward): aunque la pérdida de calidad es pequeña en las métricas publicadas (KL 0,0174-0,0201), existe riesgo de alucinación y de degradación en dominios sensibles.
+- El modo thinking obtiene 2/7 aciertos (mejora frente a BF16, 0/7), lo que indica una capacidad de razonamiento limitada por el tamaño de 0,8B.
+- Requiere hardware DEEPX DX-M1 y runtime específico; no es portable a GPU ni a otras NPU sin reexportación.
+- Idiomas soportados no documentados; no se garantiza buen rendimiento en castellano ni en otros idiomas distintos del inglés.
+- Contexto de ejemplo limitado a 1.024 tokens; no se especifica la ventana máxima real del modelo base.
+- Compatibilidad de versiones estricta: los benchmarks dependen de firmware, runtime y commit concretos; el uso con versiones distintas puede cambiar prestaciones y calidad.
+- Proyecto comunitario independiente: no está afiliado, avalado ni patrocinado por DEEPX Co., Ltd.; DEEPX y DX-M1 son marcas registradas de esta empresa.
+- No se documenta soporte de tool calling, agentes ni licencias adicionales más allá de Apache 2.0 (ver NOTICE para atribuciones).
 
 ## Enlaces
 
-- Modelo en Hugging Face: https://huggingface.co/Xylolabs/Qwen3.5-0.8B-DEEPX
+- Repositorio en Hugging Face: https://huggingface.co/Xylolabs/Qwen3.5-0.8B-DEEPX
 - Modelo base: https://huggingface.co/Qwen/Qwen3.5-0.8B/tree/2fc06364715b967f1860aea9cf38778875588b17
-- Runtime abierto: https://github.com/XylolabsInc/dx-open-runtime
-- Driver DX-M1: https://github.com/XylolabsInc/dx-open-driver
-- Repositorio del proyecto de cuantización: https://github.com/XylolabsInc/tensix-bfp-gptq
-- Benchmarks detallados: BENCHMARKS.md (incluido en el repositorio del modelo)
-- Licencia: LICENSE y NOTICE (incluidos en el repositorio del modelo)
+- Entrada base con commit: https://huggingface.co/Qwen/Qwen3.5-0.8B/tree/2fc06364715b967f1860aea9cf38778875588b17
+- Runtime dx-open-runtime: https://github.com/XylolabsInc/dx-open-runtime
+- Driver dxm1-open: https://github.com/XylolabsInc/dx-open-driver
+- Repositorio de referencia de Xylolabs: https://github.com/XylolabsInc/tensix-bfp-gptq
+- Licencia Apache 2.0: https://huggingface.co/Xylolabs/Qwen3.5-0.8B-DEEPX/blob/main/LICENSE
+- Avisos legales: https://huggingface.co/Xylolabs/Qwen3.5-0.8B-DEEPX/blob/main/NOTICE
+- Benchmarks: https://huggingface.co/Xylolabs/Qwen3.5-0.8B-DEEPX/blob/main/BENCHMARKS.md

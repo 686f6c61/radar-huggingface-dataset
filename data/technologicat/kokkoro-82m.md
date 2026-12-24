@@ -2,91 +2,87 @@
 
 ## Resumen
 
-Kokkoro-82M es un repositorio de modelos de síntesis de voz (text-to-speech) publicado por el usuario Technologicat en Hugging Face. Su componente principal es un ajuste fino en finés del modelo Kokoro-82M de hexgrad, que conserva las 54 voces originales de Kokoro para que cada voz mantenga su identidad en todos los idiomas. El repositorio actúa además como espejo de los pesos originales de Kokoro-82M (inglés y otros idiomas) y de dos modelos alemanes de kikiri-tts (`df_victoria` y `dm_martin`), todos convertidos a safetensors tensor por tensor.
+Kokkoro-82M es un paquete de modelos de síntesis de voz (text-to-speech) publicado por Technologicat bajo licencia Apache 2.0, construido sobre Kokoro-82M de hexgrad. Su aportación principal es un modelo de finetuning para finés sobre el que funcionan las 54 voces originales de Kokoro, de modo que cada voz conserva su nombre en todos los idiomas (por ejemplo, `af_heart` hablando finés sigue siendo Heart). El repositorio incluye además los modelos alemanes de kikiri-tts (`df_victoria` y `dm_martin`) y una copia sin cambios de Kokoro-82M con sus voces originales para inglés y el resto de idiomas de Kokoro.
 
-El modelo resuelve la síntesis de voz multilingüe con un único pipeline ligero: 82 millones de parámetros, audio a 24 kHz y voces reutilizables entre idiomas. Su relevancia radica en que permite generar habla en finés con las mismas voces sintéticas de Kokoro, además de leer números, fechas, horas, unidades y abreviaturas comunes en finés con la flexión de caso adecuada.
-
-La arquitectura subyacente es StyleTTS2 (referenciada en los tags mediante el paper arXiv:2306.07691), un modelo de TTS no autorregresivo basado en difusión y redes neuronales. El repositorio ocupa 3,2 GB e incluye checkpoints de entrenamiento del modelo finés para fine-tuning adicional.
+El repositorio agrupa 82 millones de parámetros por checkpoint, pesos en safetensors y un tamaño total de 3,2 GB repartido entre modelos, voces y checkpoints de entrenamiento. La salida de audio es a 24 kHz y el proyecto Kokkoro añade normalización textual previa a la síntesis en inglés, alemán, finés y japonés (horas, rangos, teléfonos, unidades, fórmulas químicas y contadores en japonés), además de tokens con marcas de tiempo. Es relevante porque ofrece una vía Apache 2.0 para TTS multilingüe de bajo coste computacional con soporte de finés y alemán añadido al conjunto original.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | StyleTTS2 (TTS no autorregresivo, tags: styletts2) |
-| Parametros totales | 82M |
-| Parametros activos | no disponible (no es MoE) |
-| Longitud de contexto | no disponible (modelo TTS, no de lenguaje) |
+| Arquitectura | no disponible (los tags de la ficha indican styletts2 y kokoro) |
+| Parametros totales | 82 millones (Kokkoro-82M y modelos derivados) |
+| Parametros activos | no aplica (no es MoE) |
+| Longitud de contexto | no disponible |
 | Tipos de cuantizacion | no disponible |
 | Idiomas soportados | fi, en, de, es, fr, hi, it, pt, ja, zh |
-| Licencia | apache-2.0 |
+| Licencia | Apache 2.0 |
 | Formato de pesos | safetensors |
-| Frecuencia de muestreo de audio | 24 kHz |
-| Voces | 54 voces de Kokoro + 2 voces alemanas de kikiri-tts |
-| Tamano del repositorio | 3,2 GB |
 
 ## Arquitectura y entrenamiento
 
-El modelo se basa en StyleTTS2, una arquitectura de síntesis de voz no autorregresiva que combina un codificador de estilo con un módulo de difusión para generar audio de alta calidad. El componente finés es un ajuste fino de Kokoro-82M entrenado por Technologicat, del que se conservan checkpoints de entrenamiento (carpeta `train/`, 2 × 0,7 GB) para permitir fine-tuning posterior. La model card indica que dos voces concretas (`am_echo` y `am_michael`) usan el checkpoint de la época 8 (`-ep8`) por resultar más limpias al oído.
+La información disponible no detalla la arquitectura interna del modelo: los tags apuntan a la familia Kokoro y a StyleTTS2, y el identificador indica 82 millones de parámetros por checkpoint (312 MB por modelo en safetensors). El componente diferencial es un modelo de finés derivado de Kokoro-82M, identificado como `kokkoro-fi-v1_0` en `fi/`, junto con su checkpoint de época 8 (`-ep8`), que usan las voces `am_echo` y `am_michael` y que el autor describe como más limpio al oído. Los modelos alemanes provienen de kikiri-tts y los pesos de Kokoro-82M se replican sin modificar, convertidos tensor a tensor.
 
-Los pesos de Kokoro-82M originales (inglés y demás idiomas) y los dos modelos alemanes de kikiri-tts se incluyen como espejo convertido a safetensors tensor por tensor, sin modificación. No se detallan en la información disponible el número de tokens, la composición del dataset de entrenamiento ni si se emplearon técnicas de RLHF o DPO.
+No se proporcionan datos de entrenamiento (número de tokens, composición del corpus, uso de RLHF o DPO) ni innovaciones técnicas de entrenamiento. El repositorio incluye una carpeta `train/` con los checkpoints del modelo finés (2 × 0,7 GB) para continuar el ajuste fino. La inferencia produce audio a 24 kHz y el proyecto añade normalización de texto multilingüe y tokens con marcas de tiempo (`Result.tokens`), como hace Kokoro en inglés.
 
 ## Capacidades
 
-- Síntesis de voz (text-to-speech) en finés con las 54 voces de Kokoro, manteniendo el nombre de cada voz entre idiomas.
-- Síntesis de voz en inglés y el resto de idiomas de Kokoro (es, fr, hi, it, pt, ja, zh) mediante los pesos originales espejados.
-- Síntesis de voz en alemán con dos voces específicas (`df_victoria`, `dm_martin`).
-- Lectura correcta en finés de números, fechas, horas, unidades y abreviaturas comunes, aplicando la flexión de caso que requiera la frase.
-- Generación de audio a 24 kHz.
-- Pipeline de descarga bajo demanda: los modelos y voces se descargan al primer uso.
-- No dispone de tool calling, razonamiento multi-paso ni capacidades de agente (es un modelo TTS, no de lenguaje).
+- Síntesis de voz (text-to-speech) a 24 kHz con 54 voces de Kokoro en finés y en el resto de idiomas del modelo base.
+- Dos voces alemanas adicionales: `df_victoria` (femenina) y `dm_martin` (masculina), cada una con su propio modelo.
+- Consistencia de identidad de voz entre idiomas: el nombre de cada voz (`af_heart`, `am_echo`, etc.) se mantiene al cambiar de lengua.
+- Normalización textual previa a la síntesis en inglés, alemán, finés y japonés: horas, rangos, números de teléfono, unidades, fórmulas químicas y contadores en japonés; en finés también fechas y abreviaturas comunes, con la flexión de caso que requiere la frase.
+- Tokens de palabra con marcas de tiempo (`Result.tokens`) disponibles en esos cuatro idiomas.
+- Gestión de descarga bajo demanda de modelos y voces mediante la librería `kokkoro` o el comando `kokoro --download`.
+- No se documentan capacidades de visión, audio de entrada, tool calling ni razonamiento multi-paso.
 
 ## Casos de uso
 
-- Audiolibros y narración en finés: el modelo genera voz sintética a 24 kHz con 54 timbres distintos, lo que permite asignar voces diferentes a personajes o secciones sin entrenar modelos nuevos.
-- Asistentes de voz en finés: integración en un pipeline `KPipeline(lang_code="fi")` para leer respuestas de un chatbot, con lectura automática de horas, fechas y unidades en la flexión correcta.
-- Sistemas de megafonía y anuncios: lectura de avisos con cifras (por ejemplo, distancias, horarios o temperaturas) aprovechando el manejo de números y abreviaturas en finés.
-- Accesibilidad y lectura de pantalla: conversión de texto a voz para usuarios con discapacidad visual en finés, inglés y alemán, con voces reutilizables entre idiomas.
-- Localización de contenidos multilingües: un mismo pipeline cubre diez idiomas con las voces de Kokoro, útil para doblar o generar versiones de audio de un texto en varios idiomas.
-- Prototipado de interfaces conversacionales: el tamaño de 82M parámetros y el formato safetensors facilitan desplegar el modelo en entornos con recursos limitados para pruebas de UX de voz.
-- Fine-tuning adicional: los checkpoints de entrenamiento incluidos en `train/` permiten adaptar el modelo finés a dominios o voces específicas.
+- Locución en finés para contenidos educativos o informativos: el finetuning específico permite leer texto finés con las 54 voces de Kokoro y, gracias a la normalización de fechas, abreviaturas y unidades con flexión de caso, evita errores habituales al verbalizar texto administrativo o técnico.
+- Audiolibros y podcasts multilingües: el mismo nombre de voz puede narrar capítulos en finés, inglés y alemán, lo que facilita mantener una identidad sonora coherente entre ediciones de un mismo contenido.
+- Asistentes de voz locales para aplicaciones de escritorio: con 82 millones de parámetros por modelo y pesos de 312 MB, la síntesis cabe en CPU y en GPUs modestas, lo que permite ejecutar el TTS sin depender de servicios en la nube.
+- Verbalización de informes y datos en finés y alemán: la conversión previa de horas, rangos, teléfonos y unidades reduce la post-edición necesaria en sistemas de avisos, partes meteorológicos o resúmenes financieros.
+- Integración en interfaces conversacionales con subtítulos: los tokens con marcas de tiempo permiten sincronizar el texto mostrado con el audio generado en inglés, alemán, finés y japonés.
+- Prototipado de voces para productos en diez idiomas: la licencia Apache 2.0 y la disponibilidad en safetensors simplifican la evaluación y el despliegue comercial en inglés, español, francés, hindi, italiano, portugués, japonés, chino, alemán y finés.
+- Ajuste fino adicional: los checkpoints en `train/` permiten a desarrolladores continuar el entrenamiento del modelo finés con datos propios.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible.
+No se han publicado resultados de benchmarks en la informacion disponible. La única valoración cualitativa es del autor, que describe las voces `am_echo` y `am_michael` con el checkpoint de época 8 como más limpias al oído.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible de forma explícita; con 82M parámetros en safetensors (312 MB por modelo), la huella en memoria es reducida y cabe holgadamente en GPU de consumo.
-- GPU recomendadas: no disponible en la información proporcionada; por tamaño, cualquier GPU consumer moderna (por ejemplo, RTX 3060 o superior) debería ser suficiente, aunque no se confirma en la model card.
-- Cabe en GPU consumer: sí, por el tamaño de los pesos (312 MB por modelo), aunque no se detallan requisitos mínimos.
-- Opciones de despliegue: el paquete `kokkoro` (instalable con `pip install "kokkoro @ git+https://github.com/Technologicat/kokkoro"`) y la API `KPipeline` con `lang_code`; también descarga con `hf download Technologicat/Kokkoro-82M --exclude "train/*"`.
-- Latencia y throughput estimados: no disponible.
+- VRAM estimada para inferencia: inferior a 1 GB por modelo, dado que cada checkpoint en safetensors ocupa 312 MB y las voces pesan 28 MB en total.
+- GPU recomendadas: no se especifican en la información disponible; por el tamaño de los pesos, cualquier GPU consumer con más de 1 GB de memoria puede cargar el modelo.
+- Cabe en GPU consumer: sí, previsiblemente en cualquier RTX o integrada moderna; también es viable en CPU.
+- Opciones de despliegue: librería `kokkoro` (`pip install kokkoro`, `KPipeline`), con descarga selectiva de archivos por parte del cliente y comando `kokoro --download`. No se documentan servidores de inferencia como vLLM, TGI o llama.cpp.
+- Latencia y throughput: no disponible. La salida es a 24 kHz.
 
 ## Comparativa con modelos similares
 
 | Modelo | Parametros | Idiomas | Licencia | Disponibilidad |
 |---|---|---|---|---|
-| Kokkoro-82M (este) | 82M | fi, en, de, es, fr, hi, it, pt, ja, zh | Apache 2.0 | Hugging Face (Technologicat/Kokkoro-82M) |
-| Kokoro-82M (hexgrad) | 82M | en y otros idiomas de Kokoro | Apache 2.0 (segun el repo base) | Hugging Face (hexgrad/Kokoro-82M) |
-| Modelos alemanes de kikiri-tts | no disponible | de | no disponible | espejados en este repositorio |
+| Technologicat/Kokkoro-82M | 82 M por checkpoint | fi, en, de, es, fr, hi, it, pt, ja, zh | Apache 2.0 | Hugging Face, pesos safetensors, 629 descargas, 0 likes |
+| hexgrad/Kokoro-82M (modelo base) | 82 M | inglés y otros idiomas de Kokoro; sin finés ni alemán añadidos | Apache 2.0 (según la ficha del paquete) | Hugging Face, modelo base referenciado |
+| kikiri-tts (voces alemanas) | 82 M por modelo | de | no disponible en la información | replicado dentro del repositorio |
 
-Kokkoro-82M se diferencia de Kokoro-82M en que añade el ajuste fino en finés y conserva las voces entre idiomas; el resto de pesos son espejo del modelo base. No se dispone de datos de benchmarks para comparar el rendimiento entre ambos.
+No se dispone de datos de benchmarks ni de otros modelos comparables con los que contrastar el rendimiento.
 
 ## Limitaciones y advertencias
 
-- Las voces son sintéticas (procedentes de Kokoro); no se indica en la información disponible si existen restricciones de uso sobre la voz generada.
-- No se han publicado benchmarks que permitan evaluar la calidad objetiva del finés frente a otros modelos TTS.
-- El modelo es exclusivamente text-to-speech: no soporta razonamiento, tool calling ni generación de texto.
-- La calidad de la síntesis en finés varía según la voz; la model card clasifica las voces por calidad percibida y recomienda el checkpoint `-ep8` para `am_echo` y `am_michael`.
-- El repositorio incluye checkpoints de entrenamiento (2 × 0,7 GB) que no se descargan por defecto; hay que excluirlos explícitamente con `--exclude "train/*"` si se descarga el repositorio completo.
-- Licencia Apache 2.0: permite uso comercial, pero conviene verificar las condiciones de los modelos base y de las voces espejadas (kikiri-tts) antes de producción.
-- No se detallan sesgos, tasas de alucinación ni limitaciones de contexto porque el modelo no es de lenguaje.
+- Las voces de Kokoro son sintéticas; el autor indica explícitamente que no son voces humanas grabadas.
+- No hay benchmarks objetivos publicados: la calidad por idioma solo está avalada por ejemplos de audio y valoración auditiva del autor.
+- La normalización textual detallada y los tokens con marcas de tiempo se limitan a inglés, alemán, finés y japonés; para el resto de idiomas no se documenta.
+- El modelo específico de finés usa el nombre público `af_heart` y similares, lo que puede confundir si se mezclan modelos de distintos idiomas en un mismo pipeline sin control de carga.
+- Hay dos modelos para finés (`kokkoro-fi-v1_0` y `-ep8`) y las voces `am_echo` y `am_michael` dependen del checkpoint de época 8; un uso incorrecto de la combinación puede degradar la calidad.
+- La licencia Apache 2.0 permite uso comercial, pero la información disponible no detalla condiciones adicionales de los modelos alemanes de kikiri-tts ni de los datasets de entrenamiento.
+- El repositorio completo pesa 3,2 GB por los checkpoints de entrenamiento; conviene excluir `train/` al descargar si no se va a reentrenar.
+- No se documentan sesgos, errores de pronunciación por voz ni límites de longitud de entrada; el repositorio tiene pocas descargas y ningún like, por lo que la validación comunitaria es escasa.
 
 ## Enlaces
 
-- Hugging Face: https://huggingface.co/Technologicat/Kokkoro-82M
-- Repositorio Kokkoro: https://github.com/Technologicat/kokkoro
+- Repositorio en Hugging Face: https://huggingface.co/Technologicat/Kokkoro-82M
+- Proyecto Kokkoro (GitHub): https://github.com/Technologicat/kokkoro
 - Modelo base Kokoro-82M: https://huggingface.co/hexgrad/Kokoro-82M
-- Paper StyleTTS2 (referenciado en tags): https://arxiv.org/abs/2306.07691
 - Documentación de safetensors: https://huggingface.co/docs/safetensors
-- Muestras de audio: https://huggingface.co/Technologicat/Kokkoro-82M/tree/main/samples
+- Paper referenciado en los tags (arXiv:2306.07691): https://arxiv.org/abs/2306.07691
+- Muestras de audio: https://huggingface.co/Technologicat/Kokkoro-82M/resolve/main/samples/af_heart.flac y https://huggingface.co/Technologicat/Kokkoro-82M/resolve/main/samples/am_echo.flac

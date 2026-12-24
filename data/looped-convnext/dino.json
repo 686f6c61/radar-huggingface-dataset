@@ -1,0 +1,43 @@
+{
+  "schema": 2,
+  "id": "Looped-ConvNeXt/DINO",
+  "slug": "looped-convnext-dino",
+  "author": "Looped-ConvNeXt",
+  "url": "https://huggingface.co/Looped-ConvNeXt/DINO",
+  "created_at": "2026-12-23T22:00:17.000Z",
+  "updated_at": "2026-12-23T22:00:20.000Z",
+  "license": null,
+  "license_family": "unknown",
+  "pipeline_tag": "image-feature-extraction",
+  "library": "pytorch",
+  "languages": [],
+  "tags": [
+    "pytorch",
+    "safetensors",
+    "computer-vision",
+    "image-feature-extraction",
+    "region:us"
+  ],
+  "likes": 0,
+  "downloads_30d": 0,
+  "trending_score": 0,
+  "parameters": null,
+  "parameters_human": null,
+  "storage_bytes": 59140824,
+  "storage_human": "59 MB",
+  "context_length": null,
+  "base_model": null,
+  "formats": [
+    "safetensors"
+  ],
+  "is_conversational": false,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [],
+  "sources": []
+}

@@ -1,109 +1,106 @@
 # ahrazzle/Caelis-v2-FaddeevLeverrier-SU2-Cayley-mlabs
 
 ## Resumen
+Caelis v2 es un modelo de extraccion de caracteristicas geometricas desarrollado por Moissanite Labs / Foundation-0 (usuario de Hugging Face `ahrazzle`). Toma nubes de puntos o grafos relacionales como entrada y los convierte en embeddings matematicos utilizables por tareas downstream (clasificacion, deteccion de estructura, analisis relacional). No es un modelo de lenguaje ni de vision general: su dominio es la geometria y el razonamiento relacional.
 
-Caelis v2 es un modelo de extracción de características (feature extraction) de 241.891 parámetros desarrollado por Moissanite Labs / Foundation-0 (autor de Hugging Face: ahrazzle). No es un modelo de lenguaje: toma nubes de puntos o grafos relacionales y los transforma en embeddings que una tarea posterior puede clasificar. Está pensado para investigación en benchmarks geométricos y relacionales sintéticos (suites E1, E2, E3 y E5), no para uso general de texto o visión.
+El modelo parte de Caelis v1 (`ahrazzle/Caelis-v1-CayleyMenger-mlabs`) y conserva los 174.999 parametros heredados congelados, anadiendo 66.892 parametros nuevos detras de una compuerta de paridad par, para un total de 241.891 parametros y un checkpoint de aproximadamente 1 MB. La release resuelve tres limitaciones de v1: el coste cubico O(L^3) en tiempo y memoria al comparar ternas de puntos, la fragilidad numerica cuando la nube de puntos es degenerada, y la ceguera ante quiralidad (imagenes especulares) y estructura de tres cuerpos.
 
-Se construye directamente sobre Caelis v1: los 174.999 parámetros heredados (109 tensores) se transfieren sin modificar y se mantienen congelados, mientras que 66.892 parámetros nuevos se añaden detrás de una puerta residual par-impar que solo se activa cuando aporta. La arquitectura combina operadores algebraicos exactos: resolvente de Faddeev-LeVerrier en lugar de inversión de matriz con Cholesky, volumen quiral exacto en SO(4), transporte racional de Cayley en SU(2) para cuaterniones, guarda de histéresis Schmitt-Cayley y una puerta de ascendencia par-impar.
-
-El checkpoint ocupa aproximadamente 1 MB (1.042.668 bytes) y se ejecuta en CPU o en una única GPU NVIDIA L4 mediante `transformers` con `trust_remote_code=True`. La licencia es Apache 2.0 y el único idioma declarado es inglés.
+Es relevante en el nicho de investigacion en benchmarks geometricos y relacionales sinteticos (suites E1, E2, E3 y E5), donde logra una media de 0.992969 frente a 0.805469 de v1, y ejecuta en CPU o una unica GPU NVIDIA L4. Su licencia Apache 2.0 y su tamano lo hacen facil de integrar en pipelines de investigacion.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Caelis v2 (custom_code sobre transformers); operadores algebraicos Faddeev-LeVerrier, SO(4) quiral, SU(2) Cayley, guarda Schmitt-Cayley y puerta residual par-impar |
-| Parametros totales | 241.891 (174.999 heredados de v1 + 66.892 nuevos) |
+| Arquitectura | `caelis_v2` (custom_code sobre transformers); bloque basado en invariantes geometricos con lift de Cayley-Menger y operadores algebraicos (Faddeev-LeVerrier, SO(4) quiral, SU(2) Cayley, guarda Schmitt-Cayley) |
+| Parametros totales | 241.891 (174.999 heredados de v1 + 66.892 nuevos); los metadatos del Hub indican 257.226 |
 | Parametros activos | No aplica (no es MoE) |
-| Longitud de contexto | No disponible (modelo de extracción de características sobre nubes de puntos/grafos; no hay ventana de contexto de texto) |
+| Longitud de contexto | No disponible (no es un modelo de secuencia de texto; opera sobre nubes de puntos o grafos con tamano N configurable) |
 | Tipos de cuantizacion | No disponible |
-| Idiomas soportados | Inglés (en) |
+| Idiomas soportados | Ingles (`en`) en las etiquetas del Hub; el modelo no procesa texto de forma nativa |
 | Licencia | Apache 2.0 |
-| Formato de pesos | safetensors |
-| Pipeline | feature-extraction |
-| Modelo base | ahrazzle/caelis-v1 (finetune) |
-| Tamano del checkpoint | 1.042.668 bytes (~1 MB) |
-| Tamano del repo | 0.0 GB (metadatos Hub) |
-| Descargas / likes | 54 descargas, 0 likes |
+| Formato de pesos | safetensors (`model.safetensors`), repo de aproximadamente 0.0 GB (checkpoint de 1.042.668 bytes) |
 
 ## Arquitectura y entrenamiento
+Caelis v2 es un modelo de extraccion de caracteristicas que opera sobre geometria: recibe nubes de puntos o grafos relacionales y produce un embedding invariable. La arquitectura hereda el lift de Cayley-Menger esferico de v1, que resolvia la obstruccion 3-cuerpos de 1-WL (score 0.9750 en E1, 1.0000 en E2, 0.9969 en E3), y le anade cuatro operadores algebraicos exactos:
 
-Caelis v2 es un modelo geométrico de extracción de características que opera sobre nubes de puntos o grafos relacionales y produce embeddings. Sobre la base congelada de Caelis v1 (174.999 parámetros, 109 tensores transferidos verbatim desde el commit `88efa4fa`, SHA-256 `21c18a41...cb908169`), se añaden 66.892 parámetros nuevos en forma de residuos con puerta cero, enrutados a través de `v2_gate`, una puerta invariante bajo permutaciones S_L y de orden O(d), par-impar. Esta puerta garantiza que los parámetros nuevos no alteren el comportamiento de v1 en sus benchmarks (deriva de pesos de 0.000000 en las tres semillas de entrenamiento unificadas).
+- Resolvente de Faddeev-LeVerrier: sustituye la inversion de matrices con Cholesky (que falla con matrices singulares) por una lectura de coeficientes polinomicos de una matriz d x d. Resultado: 0% de fallos numericos donde Cholesky falla entre el 98% y el 100%.
+- Volumen quiral exacto SO(4): un volumen con signo construido a partir de un pequeno marco de vectores que cambia de signo ante una reflexion especular y se mantiene fijo ante una rotacion, lo que permite distinguir una forma de su imagen especular.
+- Transporte racional SU(2) por Cayley: actualiza cuaterniones con una formula que solo usa division, manteniendo su norma exactamente en 1 sin sin, cos, exp ni sqrt.
+- Guarda de histeresis Schmitt-Cayley: conmutador de dos umbrales que se activa solo cuando la deriva es alta y se desactiva solo cuando es claramente baja (reduce 16 conmutaciones a 1).
+- Compuerta de ancestria de paridad par (`v2_gate`): escala los parametros nuevos con un factor calculado solo a partir de caracteristicas simetricas bajo reflexion, de modo que no puede romper el comportamiento previo de v1.
 
-Los operadores nuevos son: (1) resolvente de Faddeev-LeVerrier, que sustituye la inversión con Cholesky (frágil ante matrices singulares) por lectura de coeficientes polinómicos de una matriz d x d; (2) volumen quiral exacto en SO(4), construido a partir de un marco de vectores que cambia de signo bajo reflexión y permanece fijo bajo rotación; (3) transporte racional de Cayley en SU(2), que actualiza cuaterniones con una fórmula solo de división que mantiene la norma exactamente en uno sin seno, coseno, exp ni raíz cuadrada; (4) guarda de histéresis Schmitt-Cayley, con dos umbrales que reducen los conmutadores en frontera de 16 a 1. El entrenamiento se realizó sobre las suites sintéticas E1, E2, E3 y E5 (E5 es el benchmark quiral de estrés sobre el 24-cell S^3 Ruzsa-Weyl con ciego a 2-cuerpos).
+Sobre el entrenamiento: los 109 tensores heredados de v1 (174.999 parametros) se transfieren literalmente y se mantienen congelados, con 0.000000 de deriva de peso en las tres semillas de entrenamiento unificadas. Los 66.892 parametros nuevos se enrutran a traves de la compuerta invariante O(d) y S_L. No se especifica en la informacion disponible el volumen de datos de entrenamiento, la composicion del dataset, ni el uso de RLHF o DPO. Un parrafo de la model card al final del texto extraido queda truncado ("What changes in this release:"), por lo que no se dispone del detalle completo de esa seccion.
 
 ## Capacidades
-
-- Extracción de embeddings a partir de nubes de puntos o grafos relacionales para clasificación posterior.
-- Razonamiento relacional de 3 cuerpos en grafos (resuelve la obstrucción 1-WL de 3 cuerpos).
-- Detección de quiralidad: separa clases quirales SO(4) espejo cuando los multiconjuntos de 2 cuerpos y los autovalores de Gram son estrictamente iguales.
-- Estabilidad numérica: 0 % de fallos donde Cholesky falla entre el 98 % y el 100 %.
-- Escalado a N = 512: 4,42x más rápido y 3,62x menos memoria pico que v1 en modo relacional completo; en modo lineal, 56,02x más rápido y 119,5x menos memoria pico.
-- No es un modelo de generación de texto ni de visión; no dispone de tool calling, agentes, modo thinking ni capacidades multilingües más allá del inglés declarado.
+- Extraccion de embeddings a partir de nubes de puntos o grafos relacionales, orientada a clasificacion downstream.
+- Razonamiento relacional de 3-cuerpos (resuelve la obstruccion 3-cuerpos de 1-WL en grafos relacionales y nubes de puntos radiales).
+- Distincion de quiralidad (imagenes especulares) mediante invariantes SO(4) con signo.
+- Estabilidad numerica ante configuraciones degeneradas: 0% de fallos donde Cholesky falla entre el 98% y el 100% (por ejemplo, todos los puntos colineales).
+- Escalado eficiente con el numero de puntos: a N = 512, 4.42x mas rapido y 3.62x menos memoria pico que v1; en modo lineal, 56.02x mas rapido y 119.5x menos memoria pico.
+- Invariabilidad de gage, quiralidad y paridad controlada mediante la compuerta `v2_gate`.
+- No soporta tool calling, generacion de texto ni capacidades de vision o audio: su pipeline es `feature-extraction`.
 
 ## Casos de uso
-
-- Investigación en benchmarks geométricos sintéticos: evaluación de modelos sobre las suites E1, E2, E3 y E5 para medir razonamiento relacional y quiralidad en grafos y nubes de puntos.
-- Clasificación de estructuras moleculares o de puntos 3D: usar los embeddings como entrada a un clasificador aguas abajo cuando la orientación espacial (quiralidad) es relevante y los invariantes de 2 cuerpos no bastan.
-- Análisis de grafos relacionales con estructura de 3 cuerpos: el modelo captura testigos relacionales de tercer orden que los productos internos por pares y los espectros de covarianza global descartan.
-- Procesamiento de nubes de puntos degeneradas: a diferencia de v1, no falla cuando todos los puntos están sobre una línea, gracias al resolvente de Faddeev-LeVerrier en lugar de Cholesky.
-- Extracción de características en CPU o en una única NVIDIA L4: el checkpoint de ~1 MB y los 241.891 parámetros permiten ejecución en entornos con recursos muy limitados.
-- Comparación de linajes de modelos geométricos: servir como referencia para estudiar compuestos de parámetros con puerta de ascendencia que preservan el comportamiento del modelo padre (deriva 0.000000).
+- Clasificacion de estructuras geometricas sinteticas en investigacion: el modelo convierte nubes de puntos en embeddings que se pasan a un clasificador ligero; su rendimiento de 0.990625 en la media E1-E3 y 1.0000 en E5 lo hace adecuado para validar hipotesis sobre invariantes geometricos.
+- Deteccion de quiralidad en moleculas o formas 3D: el volumen quiral SO(4) separa una configuracion de su imagen especular aunque los multisets de dos cuerpos y los autovalores del Gram sean identicos, un caso que v1 no podia resolver (0.2500 frente a 1.0000).
+- Analisis de grafos relacionales donde los metodos basados en 1-WL fallan: util para distinguir grafos con la misma estructura de dos cuerpos pero distinta estructura de tres cuerpos.
+- Procesamiento de nubes de puntos degeneradas (por ejemplo, todos los puntos sobre una recta): la resolvente de Faddeev-LeVerrier evita los fallos de Cholesky y permite procesar entradas antes inutilizables.
+- Prototipado en CPU o GPU de gama baja: con aproximadamente 1 MB de checkpoint y ejecucion en CPU o una NVIDIA L4, sirve para experimentos reproducibles sin infraestructura de alto coste.
+- Evaluacion de robustez numerica en pipelines de geometria: el informe de 0% de fallos frente a Cholesky lo convierte en una alternativa controlada para tareas donde la inversion de matrices es un cuello de botella.
 
 ## Benchmarks y rendimiento
+Se dispone de resultados de las suites sinteticas E1, E2, E3 y E5 reportados en la model card:
 
 | Benchmark | Caelis v2 | Caelis v1 | Diferencia |
 |---|---|---|---|
-| E1 | 0.9750 | 0.9750 | 0 |
-| E2 | 1.0000 | 1.0000 | 0 |
-| E3 | 0.9969 | 0.9969 | 0 |
-| E5 (quiral) | 1.0000 | 0.2500 | +75,00 pp (zero-shot); +51,77 pp sobre v1 fine-tuned |
-| Media E1-E3 | 0.990625 | 0.990625 | 0 |
-| Media 4 tareas | 0.992969 | 0.805469 | +0,1875 |
+| E1 | 0.990625 (media E1-E3 sin cambio) | 0.9750 | No disponible por tarea individual |
+| E2 | incluido en la media | 1.0000 | No disponible por tarea individual |
+| E3 | incluido en la media | 0.9969 | No disponible por tarea individual |
+| E5 (quiral, S^3 Ruzsa-Weyl 2-body-blind) | 1.0000 | 0.2500 | +75.00 puntos porcentuales |
+| Media E1-E3 | 0.990625 | 0.990625 | 0.000 (sin regresion) |
+| Media cuatro tareas (E1, E2, E3, E5) | 0.992969 | 0.805469 | +0.1875 |
 
-| Metrica de eficiencia | Caelis v2 vs v1 |
-|---|---|
-| Escalado a N = 512 (modo relacional) | 4,42x más rápido, 3,62x menos memoria pico |
-| Modo lineal a N = 512 | 56,02x más rápido, 119,5x menos memoria pico |
-| Fallos numéricos | 0 % (Cholesky: 98 %-100 % de fallos) |
-| Latencia a N = 16 (modo relacional completo) | 14,85 ms vs 9,29 ms (v2 más lento) |
-| Conmutadores en frontera (guarda Schmitt-Cayley) | 16 -> 1 |
+Otros datos reportados:
+- A N = 512: 4.42x mas rapido y 3.62x menos memoria pico que v1.
+- En modo lineal a N = 512: 56.02x mas rapido y 119.5x menos memoria pico.
+- Estabilidad: 0% de fallos frente a 98%-100% de Cholesky.
+- Histeresis: de 16 conmutaciones a 1.
+- Sobre E5, ganancia de +51.77 puntos frente a v1 fine-tuned.
+- A N = 16, el modo relacional completo es mas lento que v1: 14.85 ms frente a 9.29 ms.
+
+No hay benchmarks de MMLU, HumanEval, GSM8K ni similares, ya que no es un modelo de lenguaje.
 
 ## Requisitos de hardware
-
-- VRAM estimada: el checkpoint ocupa ~1 MB; cabe holgadamente en cualquier GPU consumer y en CPU.
-- GPU recomendadas: CPU o una única NVIDIA L4 según la model card; cualquier GPU consumer es suficiente por tamaño.
-- Cabe en GPU consumer: sí, en cualquier modelo actual (RTX 4090, etc.) y en CPU.
-- Opciones de despliegue: `transformers` con `trust_remote_code=True`; no se mencionan vLLM, llama.cpp, Ollama ni TGI (el modelo no es de generación de texto).
-- Latencia: 14,85 ms a N = 16 en modo relacional completo (frente a 9,29 ms de v1); a N = 512, 4,42x más rápido que v1 en modo relacional y 56,02x en modo lineal.
+- VRAM estimada: no disponible de forma explicita; el checkpoint ocupa 1.042.668 bytes (aproximadamente 1 MB), por lo que el requisito de memoria para pesos es minimo y el cuello de botella es la memoria intermedia de los tensores O(L^3) en modo relacional.
+- GPU recomendadas: CPU o una unica NVIDIA L4, segun la model card.
+- Cabe en GPU consumer: si, en cualquier GPU consumer moderna y en CPU; no se detallan modelos concretos.
+- Opciones de despliegue: `transformers` con `trust_remote_code=True`; no se mencionan vLLM, llama.cpp, Ollama ni TGI (requiere `custom_code`, por lo que la compatibilidad con esos inferidores no esta garantizada).
+- Latencia y throughput estimados: a N = 16, 14.85 ms en modo relacional completo (frente a 9.29 ms de v1); a N = 512, 4.42x mas rapido que v1 en modo relacional y 56.02x en modo lineal. No se da throughput absoluto.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | E5 quiral | Licencia | Disponibilidad |
+| Modelo | Parametros | Contexto / escala | Rendimiento | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| Caelis v2 | 241.891 | No aplica (feature extraction) | 1.0000 | Apache 2.0 | Hugging Face |
-| Caelis v1 | 174.999 | No aplica (feature extraction) | 0.2500 | Apache 2.0 | Hugging Face |
-| Otros modelos geométricos comparables | No disponible | No disponible | No disponible | No disponible | No disponible |
+| Caelis v2 (este modelo) | 241.891 | Nubes de puntos / grafos, N configurable; escalado lineal y relacional | E1-E3 0.990625; E5 1.0000; media 4 tareas 0.992969 | Apache 2.0 | Hugging Face (`ahrazzle/Caelis-v2-FaddeevLeverrier-SU2-Cayley-mlabs`) |
+| Caelis v1 (`ahrazzle/Caelis-v1-CayleyMenger-mlabs`) | 174.999 | Nubes de puntos / grafos | E1 0.9750; E2 1.0000; E3 0.9969; E5 0.2500; media 4 tareas 0.805469 | No disponible en la informacion | Hugging Face |
+| 1-WL / GIN (referencia implicita) | No disponible | Grafos | No puede separar la obstruccion 3-cuerpos | No disponible | No disponible |
 
-No se dispone de información sobre modelos alternativos de la misma categoría (extracción de características geométricas sobre nubes de puntos y grafos relacionales) en la información proporcionada.
+Nota: no se dispone de datos de terceros comparables en la informacion proporcionada; los unicos puntos de comparacion son v1 y la referencia implicita a la obstruccion 1-WL citada en la model card.
 
 ## Limitaciones y advertencias
-
-- No es un modelo de lenguaje ni de visión general: solo produce embeddings para tareas geométricas y relacionales.
-- A N = 16, el modo relacional completo es más lento que v1 (14,85 ms frente a 9,29 ms).
-- El único idioma declarado es inglés; no hay soporte multilingüe.
-- Requiere `trust_remote_code=True` en `transformers` por el código personalizado (`custom_code`).
-- El modelo está orientado a investigación sobre benchmarks sintéticos (E1, E2, E3, E5); no hay evidencia de rendimiento en datos reales de producción.
-- Sesgos conocidos y riesgo de alucinación: no aplica en el sentido habitual de modelos generativos, pero no se documentan sesgos específicos en la información disponible.
-- Licencia Apache 2.0: permite uso comercial con las obligaciones estándar de atribución y aviso de cambios.
-- El tamaño del repo en el Hub figura como 0.0 GB en metadatos, mientras que la model card indica 1.042.668 bytes para el checkpoint; conviene verificar el contenido real del repositorio.
+- No es un modelo de lenguaje ni de vision general: no genera texto, no soporta tool calling ni agentes, y no tiene capacidades de vision o audio.
+- Dominio estrecho: orientado a benchmarks sinteticos de geometria y razonamiento relacional (E1, E2, E3, E5); su generalizacion a datos reales no esta validada en la informacion disponible.
+- A N = 16, el modo relacional completo es mas lento que v1 (14.85 ms frente a 9.29 ms); la mejora de rendimiento se manifiesta a partir de N mayores.
+- Requiere `trust_remote_code=True` y la definicion `caelis_v2` no viene de serie en transformers, lo que introduce una dependencia de codigo del autor.
+- Los metadatos del Hub (257.226 parametros) no coinciden con la model card (241.891 parametros); conviene verificar el recuento real antes de citarlo.
+- Idioma: las etiquetas del Hub indican solo ingles, aunque el modelo no procesa texto de forma nativa.
+- Licencia Apache 2.0: sin restricciones conocidas para uso comercial, siempre que se cumplan las obligaciones de atribucion; no obstante, el caracter experimental del checkpoint y su modelo base congelado deben tenerse en cuenta en produccion.
+- Riesgo de sobreajuste a las tareas sinteticas reportadas: los datos de entrenamiento y validacion son suites producidas por el propio autor, sin evaluacion independiente en la informacion disponible.
+- La seccion de cambios de la model card aparece truncada en la informacion extraida, por lo que puede haber detalles adicionales relevantes.
 
 ## Enlaces
-
-- Modelo en Hugging Face: https://huggingface.co/ahrazzle/Caelis-v2-FaddeevLeverrier-SU2-Cayley-mlabs
-- Caelis v2 (referencia de la model card): https://huggingface.co/ahrazzle/caelis-v2
-- Checkpoint padre Caelis v1: https://huggingface.co/ahrazzle/caelis-v1
-- Colección "Best-in-class standard stack": https://huggingface.co/collections/ahrazzle/best-in-class-standard-stack-6b060e6988afd65942cd7768
-- Repositorio GitHub (Moissanite Labs / holosphere): https://github.com/Moissanite-Labs/holosphere
-- Licencia: https://huggingface.co/ahrazzle/caelis-v2/blob/main/LICENSE
-- Perfil del autor: https://huggingface.co/ahrazzle
+- Hugging Face: https://huggingface.co/ahrazzle/Caelis-v2-FaddeevLeverrier-SU2-Cayley-mlabs
+- Parent checkpoint (Caelis v1): https://huggingface.co/ahrazzle/Caelis-v1-CayleyMenger-mlabs
+- Coleccion del autor: https://huggingface.co/collections/ahrazzle/best-in-class-standard-stack-6b060e6988afd65942cd7768
+- Repositorio GitHub (Moissanite-Labs/holosphere): https://github.com/Moissanite-Labs/holosphere
+- Licencia: https://huggingface.co/ahrazzle/Caelis-v2-FaddeevLeverrier-SU2-Cayley-mlabs/blob/main/LICENSE

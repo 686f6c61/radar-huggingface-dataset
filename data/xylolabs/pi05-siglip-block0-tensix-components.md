@@ -2,89 +2,95 @@
 
 ## Resumen
 
-Este repositorio no contiene un modelo completo, sino un paquete de componentes extraidos del modelo de robotica pi0.5 (lerobot/pi05_base). En concreto, publica los pesos del primer bloque del codificador de vision SigLIP del modelo base, preparados para su ejecucion en las NPU Tensix de Tenstorrent (arquitecturas Wormhole y Blackhole). Lo desarrolla Xylolabs, un laboratorio centrado en la compilacion y cuantizacion de modelos para hardware alternativo, y se distribuye bajo los terminos de la licencia Gemma.
+`Xylolabs/pi05-SigLIP-Block0-Tensix-Components` es un paquete de componentes de pesos, no un modelo completo: contiene los pesos en FP32 del primer bloque del codificador de vision SigLIP extraidos de `lerobot/pi05_base` y preparados para su uso en NPUs Tenstorrent Tensix (Wormhole, Blackhole). Lo publica Xylolabs, un proyecto comunitario independiente no afiliado a Tenstorrent Inc., y deriva de la familia pi0.5 de LeRobot, un modelo vision-language-action (VLA) para robotica.
 
-El interes es practico para quien quiera portar pi0.5 a aceleradores Tensix: el paquete aisla un bloque de vision concreto (anchura oculta 1152, 16 cabezas de atencion, MLP de 4304) en FP32 y safetensors, con un cargador en streaming para no tener que descargar el modelo completo. No incluye los bloques de vision posteriores ni los modulos de lenguaje y accion, por lo que no sirve para inferencia de extremo a extremo.
+El paquete ocupa aproximadamente 0,1 GB y se organiza en la carpeta `siglip-block0-fp32/`, con un cargador Python (`load_components.py`) que expone los tensores del bloque de vision. La geometria esperada es la del bloque SigLIP original: dimension oculta de 1152, 16 cabezas de atencion, MLP de 4304, activacion GELU tanh, LayerNorm con epsilon 1e-6 y proyeccion QKV fusionada en orden Q-K-V.
 
-El modelo base pi0.5 es un modelo vision-lenguaje-accion (VLA) de LeRobot para control de robots, construido sobre un backbone PaliGemma con un cabezal de acciones. Este repositorio es, por tanto, material de ingenieria de bajo nivel, no un modelo listo para usar.
+Su relevancia es de nicho: sirve como pieza de referencia para portar y validar la cuantizacion de pi0.5 sobre hardware Tensix. La model card documenta una evaluacion LIBERO de bucle cerrado del modelo completo fine-tuneado `lerobot/pi05_libero_finetuned_v044` con distintas precisiones BFP, lo que permite comparar la perdida de rendimiento introducida por la cuantizacion.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Bloque de vision SigLIP (transformer) extraido de pi0.5; backbone PaliGemma en el modelo base |
-| Parametros totales | No disponible (el repositorio solo contiene el primer bloque SigLIP; 0,06 GB en FP32) |
+| Arquitectura | Bloque de vision SigLIP (transformer) extraido de pi0.5; no es un modelo completo |
+| Parametros totales | No disponible para el componente; el modelo base pi0.5 tiene 3,35B |
 | Parametros activos | No aplica (no es MoE) |
 | Longitud de contexto | No disponible |
-| Tipos de cuantizacion | FP32 (unico formato incluido) |
-| Idiomas soportados | Ingles (etiqueta de idioma del repo) |
-| Licencia | Gemma Terms of Use y Prohibited Use Policy |
-| Formato de pesos | safetensors (FP32), con cargador `load_components.py` en streaming |
+| Tipos de cuantizacion | FP32 en este repositorio; la evaluacion del modelo base cubre BF16, `bfloat8_b` (RTN y GPTQ) y `bfloat4_b` (RTN y GPTQ) |
+| Idiomas soportados | Ingles (`en`) |
+| Licencia | Gemma Terms of Use y Prohibited Use Policy; backbone con Apache 2.0 |
+| Formato de pesos | Safetensors (float32) |
 
 ## Arquitectura y entrenamiento
 
-El componente corresponde al primer bloque del codificador de vision SigLIP del modelo pi0.5. Segun la model card, la integracion requiere la arquitectura original del bloque: anchura oculta 1152, 16 cabezas de atencion, anchura de MLP 4304, aproximacion tanh de GELU y epsilon de LayerNorm de 1e-6. El QKV fusionado esta ordenado como Q, luego K y luego V. Los pesos se sirven en FP32 y se cargan por streaming mediante `iter_component`, lo que permite inspeccionar o integrar el bloque sin descargar el resto del modelo.
+El repositorio no entrena ningun modelo: extrae y reempaqueta el primer bloque del codificador SigLIP de `lerobot/pi05_base` en precision FP32. El bloque sigue la geometria SigLIP estandar: hidden 1152, 16 cabezas, MLP 4304, GELU tanh, LayerNorm con epsilon 1e-6 y QKV fusionado en orden Q-K-V. El cargador expone los tensores mediante `iter_component(folder, "vision_first_block")`.
 
-No se proporciona informacion sobre el entrenamiento de pi0.5 en este repositorio (numero de tokens, composicion del dataset, RLHF/DPO). El modelo base pi0.5 es un VLA de LeRobot construido sobre PaliGemma, con un cabezal de acciones para control robotico; para esos detalles hay que remitirse al paper arXiv:2504.16054 y a la model card de `lerobot/pi05_base`. La innovacion de este paquete es de despliegue: empaquetado de pesos para NPU Tensix y carga por componentes.
+La informacion de entrenamiento del modelo base no se detalla en la model card mas alla de las citas a `lerobot/pi05_base`, `arXiv:2504.16054` y `google/paligemma-3b-pt-224`. La evaluacion documentada se realiza sobre el modelo completo fine-tuneado `lerobot/pi05_libero_finetuned_v044` (3,35B parametros, 452 lineales de transformer cuantizadas) con la grilla BFP block-16 nativa de TT-NN en tres suites LIBERO, 50 episodios MuJoCo emparejados por suite (150 por brazo).
 
 ## Capacidades
 
-- Extraccion y carga del primer bloque de vision SigLIP en FP32 para integracion en pipelines PyTorch.
-- Carga en streaming por nombre de componente (`vision_first_block`) sin descargar el modelo completo.
-- Compatibilidad declarada con NPU Tenstorrent Tensix (Wormhole, Blackhole).
-- No incluye los bloques de vision posteriores, el modelo de lenguaje ni el cabezal de acciones, por lo que no realiza inferencia VLA por si mismo.
-- No soporta generacion de texto, tool calling, agentes ni capacidades multilingues de forma autonoma.
-- No incluye modo thinking ni capacidades de audio.
+- Paquete de pesos de un unico bloque de vision SigLIP en FP32, listo para cargar en NPUs Tensix (Wormhole, Blackhole).
+- Carga programatica de tensores por nombre y shape mediante `load_components.py` con `iter_component`.
+- Compatibilidad con la grilla de cuantizacion BFP block-16 nativa de TT-NN para validacion de portes.
+- El modelo base pi0.5 es un VLA de robotica: percepcion visual y generacion de acciones para control de robot.
+- La evaluacion LIBERO demuestra tareas de manipulacion en bucle cerrado (Spatial, Goal, LIBERO-10).
+- No soporta tool calling, agentes ni generacion de texto general en este repositorio.
+- Multilingue: no; solo ingles segun los metadatos.
 
 ## Casos de uso
 
-- Portabilidad a hardware Tensix: usar el bloque como unidad de validacion para comprobar que la implementacion de atencion y MLP en Wormhole/Blackhole reproduce los pesos originales de pi0.5 antes de portar el resto del modelo.
-- Verificacion numerica de kernels: comparar la salida del bloque FP32 contra la implementacion de referencia en PyTorch para detectar errores de orden QKV, epsilon de LayerNorm o aproximacion GELU.
-- Desarrollo de cargadores por componentes: reutilizar `load_components.py` como plantilla para empaquetar y servir otros bloques del modelo base de forma incremental.
-- Investigacion en robotica VLA: inspeccionar los pesos del codificador visual de pi0.5 para analisis de representaciones o experimentos de destilacion.
-- Benchmarking de memoria y ancho de banda: medir el coste de cargar y ejecutar un bloque SigLIP de 0,06 GB en FP32 en aceleradores Tensix.
-- Integracion en pipelines de compilacion: incorporar el bloque como caso de prueba en un flujo de cuantizacion o compilacion (el repo asociado se llama tensix-bfp-gptq) sin necesidad del modelo completo.
+- Validacion de portes a Tensix: cargar el bloque de vision FP32 y comparar salidas frente al bloque SigLIP original para verificar fidelidad numerica antes de cuantizar.
+- Banco de pruebas de cuantizacion BFP: usar los pesos FP32 como referencia para medir el error de `bfloat8_b` y `bfloat4_b` con GPTQ o RTN.
+- Integracion en el Model Zoo de Xylolabs: seguir la guia `modelzoo.xylolabs.com/m/pi05-base-tenstorrent-tensix/` para ejecutar pi0.5 en Wormhole o Blackhole junto con `tenstorrent/tt-metal`.
+- Desarrollo de kernels TT-NN: el bloque de 1152/4304 con QKV fusionado en orden Q-K-V sirve como caso concreto para optimizar atencion y MLP en Tensix.
+- Reproduccion de la evaluacion LIBERO: combinar este componente con el resto de pesos de pi0.5 para repetir los resultados de las tres suites (150 episodios por brazo).
+- Analisis de deriva en control de robot: comparar las metricas de la model card (coseno OL, nRMSE, deriva EEF) entre precisiones para elegir el compromiso adecuado en produccion.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible.
+Evaluacion LIBERO en bucle cerrado sobre `lerobot/pi05_libero_finetuned_v044`, 50 episodios por suite y 150 por brazo:
+
+| Precision | Spatial (50) | Goal (50) | LIBERO-10 (50) | Combinado (150) | OL Cos | OL nRMSE | Deriva EEF |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
+| BF16 | 94,0% | 96,0% | 96,0% | 143/150 (95,3%) | 1,0000 | 0,000 | 0,00 cm |
+| `bfloat8_b` (RTN) | 96,0% | 94,0% | 94,0% | 142/150 (94,7%) | 0,9996 | 0,027 | 1,21 cm |
+| `bfloat4_b` (GPTQ) | 94,0% | 92,0% | 92,0% | 139/150 (92,7%) | 0,9975 | 0,071 | 1,68 cm |
+| VLM `bfloat8_b` + Expert `bfloat4_b` | 96,0% | 96,0% | 86,0% | 139/150 (92,7%) | 0,9979 | 0,067 | 2,91 cm |
+| `bfloat4_b` (RTN) | 94,0% | 84,0% | 84,0% | 131/150 (87,3%) | 0,9956 | 0,095 | 3,15 cm |
+
+No se han publicado resultados de benchmarks de MMLU, HumanEval o GSM8K en la informacion disponible, al no tratarse de un modelo de lenguaje general.
 
 ## Requisitos de hardware
 
-- VRAM estimada: el bloque ocupa 0,06 GB en FP32; el modelo base pi0.5 completo no se incluye y su huella no esta disponible en esta informacion.
-- GPU recomendadas: no aplica de forma directa; el destino declarado son NPU Tenstorrent Tensix (Wormhole, Blackhole). Para inspeccion en PyTorch basta CPU o cualquier GPU con soporte safetensors.
-- GPU de consumo: el bloque cabe en cualquier GPU de consumo por su tamano (0,06 GB), pero no representa el modelo completo.
-- Despliegue: PyTorch con safetensors y el cargador en streaming incluido; no se documenta soporte para vLLM, llama.cpp, Ollama ni TGI.
-- Latencia y throughput: no disponibles.
+- El componente FP32 ocupa unos 0,06 GB en `siglip-block0-fp32/`; el repositorio completo ronda 0,1 GB.
+- Hardware objetivo declarado: NPUs Tenstorrent Tensix, generaciones Wormhole y Blackhole.
+- No esta pensado para GPUs convencionales; la carga en PyTorch es posible solo como referencia de tensores, sin pipeline de inferencia.
+- Para ejecutar el modelo pi0.5 completo se requiere el resto de pesos y el stack `tenstorrent/tt-metal`; los requisitos concretos de memoria no se detallan en la model card.
+- No se indican latencia ni throughput medidos.
+- Despliegue: via el Model Zoo de Xylolabs y un script de carga en Python; no se mencionan vLLM, llama.cpp, Ollama ni TGI.
 
 ## Comparativa con modelos similares
 
-| Modelo | Tipo | Parametros | Contexto | Licencia | Disponibilidad |
-|---|---|---|---|---|---|
-| Xylolabs/pi05-SigLIP-Block0-Tensix-Components | Bloque de vision SigLIP para Tensix | No disponible (0,06 GB FP32) | No disponible | Gemma | Hugging Face |
-| lerobot/pi05_base | Modelo VLA completo pi0.5 | No disponible en esta informacion | No disponible | Gemma | Hugging Face |
-| google/paligemma-3b-pt-224 | VLM base de PaliGemma | 3B (aproximado por el nombre) | No disponible | Gemma | Hugging Face |
-
-La comparativa es limitada: el repositorio analizado es un componente, no un modelo completo, por lo que la comparacion directa con modelos enteros no es homogenea.
+No disponible. No se especifican modelos comparables de componentes SigLIP para Tensix en la informacion proporcionada. Como referencia, el modelo base completo es `lerobot/pi05_base` (pi0.5, 3,35B parametros) y su variante fine-tuneada `lerobot/pi05_libero_finetuned_v044`.
 
 ## Limitaciones y advertencias
 
-- No es un modelo funcional: solo contiene el primer bloque SigLIP; faltan el resto de bloques de vision, el modelo de lenguaje y el cabezal de acciones.
-- Solo formato FP32; no hay versiones cuantizadas ni GGUF.
-- Idioma declarado: ingles; no se documenta soporte multilingue.
-- Licencia Gemma: se incorporan las restricciones de uso de la seccion 3.2 como condiciones vinculantes para uso y distribucion; revisar GEMMA_TERMS.txt y GEMMA_PROHIBITED_USE_POLICY.txt antes de uso comercial.
-- Se heredan terminos Apache 2.0 del backbone, aplicables por separado; el codigo del cargador usa CODE_LICENSE.
-- Riesgo de alucinacion: no aplica al componente, pero si al modelo base pi0.5 en tareas de lenguaje.
-- La integracion exige respetar exactamente la arquitectura del bloque (orden QKV, epsilon 1e-6, GELU tanh); desviaciones produciran resultados incorrectos.
-- Repositorio con 0 descargas y 0 likes en el momento de la consulta; sin validacion comunitaria.
+- No es un modelo ejecutable: contiene solo el primer bloque de vision SigLIP y requiere el resto de componentes de pi0.5.
+- La licencia Gemma Terms of Use y su Prohibited Use Policy imponen restricciones adicionales al backbone Apache 2.0; revisar `GEMMA_TERMS.txt`, `GEMMA_PROHIBITED_USE_POLICY.txt` y `NOTICE` antes de uso comercial.
+- Solo se declara soporte de ingles.
+- Especifico de hardware Tensix: no hay garantia de funcionamiento fuera de Wormhole o Blackhole.
+- El modelo base es un VLA de robotica; no debe esperarse generacion de texto general ni razonamiento conversacional.
+- Riesgo de deriva en control de robot al bajar precision: `bfloat4_b` con RTN reduce LIBERO-10 del 96,0% al 84,0% y aumenta la deriva EEF a 3,15 cm.
+- Proyecto comunitario independiente, sin respaldo de Tenstorrent Inc.; las marcas citadas pertenecen a sus titulares.
+- 23 descargas y 0 likes: soporte comunitario muy limitado y poca validacion externa.
 
 ## Enlaces
 
-- Repositorio en Hugging Face: https://huggingface.co/Xylolabs/pi05-SigLIP-Block0-Tensix-Components
-- Modelo base pi0.5: https://huggingface.co/lerobot/pi05_base
-- Paper pi0.5: https://huggingface.co/papers/2504.16054 (arXiv:2504.16054)
-- PaliGemma fuente: https://huggingface.co/google/paligemma-3b-pt-224
-- Documentacion de Tenstorrent: https://docs.tenstorrent.com
-- Repositorio de codigo relacionado: https://github.com/XylolabsInc/tensix-bfp-gptq
-- Licencia (referenciada en la model card): https://huggingface.co/Xylolabs/pi05-base-Tenstorrent-Tensix/blob/main/LICENSE
-- Cargador de componentes: https://huggingface.co/Xylolabs/pi05-base-Tenstorrent-Tensix/blob/main/siglip-block0-fp32/load_components.py
+- Hugging Face: https://huggingface.co/Xylolabs/pi05-SigLIP-Block0-Tensix-Components
+- Modelo base: https://huggingface.co/lerobot/pi05_base
+- Fine-tune evaluado: https://huggingface.co/lerobot/pi05_libero_finetuned_v044
+- Paper: https://huggingface.co/papers/2504.16054 (arXiv:2504.16054)
+- Backbone SigLIP/PaliGemma: https://huggingface.co/google/paligemma-3b-pt-224
+- Guia del Model Zoo: https://modelzoo.xylolabs.com/m/pi05-base-tenstorrent-tensix/
+- Repositorio TT-Metal: https://github.com/tenstorrent/tt-metal
+- Repositorio de cuantizacion: https://github.com/XylolabsInc/tensix-bfp-gptq

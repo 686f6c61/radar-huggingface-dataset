@@ -2,88 +2,87 @@
 
 ## Resumen
 
-Qwen4-35B-A3B-v26 es una cuantización personalizada del modelo Qwen/Qwen4-35B-A3B, publicada por el usuario LinOP888. Se trata de un artefacto derivado (relación `quantized` respecto al modelo base) que convierte los pesos en formato BF16 originales a un formato propietario denominado `.v26`, de 26 niveles de cuantización (5 bits empaquetados por código) con escalas en fp16 por grupo de 64 elementos.
+LinOP888/Qwen4-35B-A3B-v26 es un artefacto de cuantizacion post-entrenamiento del modelo Qwen/Qwen4-35B-A3B, un transformer MoE (mixture of experts) de aproximadamente 35B parametros nominales. El autor, LinOP888, ha convertido los pesos BF16 originales a un formato propietario denominado v26, basado en codificacion de 26 niveles con 5 bits empaquetados y escalas fp16 por grupo de 64 elementos, alcanzando 5,250 bits por peso en el subconjunto cuantizado (54,12B pesos) y 5,520 bits por peso en el total (55,52B).
 
-El objetivo del autor es reducir drásticamente el peso en disco del modelo base: pasa de 111,04 GB de pesos BF16 descargados por streaming a un repositorio de 38,3 GB (35,68 GiB), con un presupuesto efectivo de 5,520 bits por peso sobre el total del modelo. La cuantización se aplica únicamente a los bloques de decoder (40 capas) y a la tabla PLE (ngram embedding), excluyendo la torre de visión y el módulo MTP; router, norm, embedding y lm_head se conservan en BF16 sin cuantizar.
+El artefacto ocupa 38,31 GB (35,68 GiB) en 1102 tensores: 520 en formato `.v26` y 582 en `.raw` (BF16 sin cuantizar). La cuantizacion cubre atencion, expertos, shared expert y la tabla PLE (n-gram embedding, ~20,50B parametros), mientras que router, norm, embedding y lm_head se conservan en BF16. El modelo excluye la torre de vision y el modulo MTP del modelo base.
 
-El modelo base es un MoE de la familia Qwen4 con 35B de parámetros nominales, aunque el recuento real asciende a unos 55,52B al incluir la tabla PLE de aproximadamente 20,50B parámetros. Es relevante para quienes necesitan ejecutar un MoE de gran tamaño en hardware con memoria limitada, pero con la advertencia de que el formato es propietario y no es directamente cargable por frameworks de inferencia estándar.
+Es relevante porque explora un compromiso agresivo de compresion (de 111,04 GB a 38,31 GB) para un modelo MoE con una tabla PLE de gran tamano, aunque requiere un proceso de restauracion manual a safetensors y no es cargable directamente en frameworks de inferencia estandar.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer MoE (decoder de 40 capas) con PLE (ngram embedding); torre de visión y MTP excluidos de la cuantización |
-| Parametros totales | 55,52B (según model card; el nombre comercial indica 35B) |
-| Parametros activos | No disponible (el modelo base es MoE A3B, pero la model card no detalla el reparto exacto) |
-| Longitud de contexto | No disponible |
-| Tipos de cuantizacion | Formato propietario `.v26`: 26 niveles (code 0–25), 5 bits empaquetados (8 codes = 5 bytes) + escalas fp16 por grupo de 64; 5,250 bits/peso en el subconjunto cuantizado, 5,520 bits/peso global |
-| Idiomas soportados | No disponible |
-| Licencia | Apache 2.0 |
-| Formato de pesos | `.v26` (propietario, magic `V26Q`) y `.raw` (bytes safetensors sin empaquetar); no es GGUF ni safetensors estándar |
+| Arquitectura | Transformer decoder MoE (40 capas) + PLE, derivado de Qwen/Qwen4-35B-A3B |
+| Parametros totales | ~55,52B (incluye ~20,50B de la tabla PLE n-gram embedding); nombre nominal "35B" |
+| Parametros activos | no disponible |
+| Longitud de contexto | no disponible |
+| Tipos de cuantizacion | v26 propietario: 5-bit packed codes (26 niveles, grupo 64) + fp16 scales; 5,250 bits/peso en subconjunto cuantizado |
+| Idiomas soportados | no disponible |
+| Licencia | apache-2.0 |
+| Formato de pesos | `.v26` (custom, magic `V26Q`) y `.raw` (safetensors bytes BF16); no GGUF ni safetensors estandar |
 
 ## Arquitectura y entrenamiento
 
-El artefacto no es un modelo entrenado desde cero, sino una conversión de cuantización post-entrenamiento (PTQ) del modelo base Qwen/Qwen4-35B-A3B. El proceso descargó 111,04 GB de pesos BF16 por streaming, tensor a tensor, y aplicó cuantización de 26 niveles a los bloques de atención, expertos, shared expert y PLE. Los tensores de router, norm, embedding y lm_head se mantuvieron en BF16 original. El resultado son 1102 tensores (520 en formato v26 y 582 en raw) que ocupan 38,31 GB.
+El modelo subyacente es un transformer MoE de tipo Qwen4-35B-A3B con 40 capas de decoder, donde atencion, expertos, shared expert y la tabla PLE fueron seleccionados para cuantizacion. Los tensores pequenos y sensibles (router, norm, embedding, lm_head) se mantienen en BF16. La tabla PLE n-gram embedding, con ~20,50B parametros, se incluye en el artefacto (13,45 GB de salida), lo que explica que el conteo real de parametros supere el "35B" del nombre.
 
-La innovación técnica principal es el propio formato `.v26`: un header JSON con nombre, forma, tamaño de grupo (64) y niveles, seguido de códigos de 5 bits empaquetados y escalas fp16 por grupo a lo largo de la última dimensión (0,25 bits/peso adicionales). El autor proporciona `v26_tools.py`, que solo depende de numpy, para verificar y dequantizar los archivos. No se documenta el dataset de entrenamiento ni procesos de RLHF/DPO, ya que se trata de una cuantización y no de un entrenamiento.
+La cuantizacion v26 emplea codigos de 5 bits empaquetados (8 codigos en 5 bytes, valores 0-25) con una escala fp16 por cada grupo de 64 elementos a lo largo de la ultima dimension, lo que anade 0,25 bits/peso. El error relativo medido (rel_mse) sobre los 520 tensores v26 tiene mediana 0,00846, media ponderada 0,00834 y maximo 0,00921 (RMS relativo ~9,1%). No se han publicado datos de entrenamiento, RLHF/DPO ni composicion del dataset en la informacion disponible; proviene de la cuantizacion del modelo base Qwen/Qwen4-35B-A3B.
 
 ## Capacidades
 
-- Generación de texto y razonamiento: hereda las capacidades del modelo base Qwen4-35B-A3B, aunque no se detallan en la model card.
-- Código y matemáticas: no disponible de forma explícita en la información proporcionada.
-- Soporte de tool calling / function calling: no disponible.
-- Soporte de agentes y razonamiento multi-paso: no disponible.
-- Capacidades multilingües: no disponible.
-- Capacidades especiales: la model card menciona que el modelo base incluye torre de visión y MTP, pero ambos quedan excluidos de la cuantización y no se incluyen en este artefacto.
+- Generacion de texto y razonamiento segun las capacidades heredadas de Qwen/Qwen4-35B-A3B (no detalladas en la informacion disponible).
+- Soporte de tool calling / function calling: no disponible en la informacion.
+- Soporte de agentes y razonamiento multi-paso: no disponible en la informacion.
+- Capacidades multilingues: no disponible en la informacion.
+- Capacidad especial de thinking mode: no disponible en la informacion.
+- Vision: excluida del artefacto (torre de vision no incluida).
+- MTP (multi-token prediction): excluido del artefacto.
+- El artefacto solo cubre el decoder de texto + PLE; requiere copiar config y tokenizer del modelo base para su uso.
 
 ## Casos de uso
 
-- Investigación sobre cuantización de MoE: el formato `.v26` y las métricas de error (rel_mse mediano 0,00846, máximo 0,00921) sirven como caso de estudio para evaluar esquemas de 5 bits con escalas por grupo en modelos MoE de gran tamaño.
-- Almacenamiento y distribución de modelos en entornos con ancho de banda limitado: reduce el peso de 111 GB a 38,3 GB, lo que facilita la transferencia y el archivado del modelo base.
-- Experimentación con dequantización selectiva: los scripts `v26_tools.py` permiten cargar tensores individuales y comparar su comportamiento frente al BF16 original en tareas concretas.
-- Validación de integridad de artefactos: el manifest con sha256 por tensor y las herramientas de verificación permiten auditar la conversión y detectar corrupciones, como los dos archivos reparados durante la publicación.
-- Desarrollo de kernels o cargadores personalizados: al no ser compatible con GGUF ni safetensors estándar, el formato sirve como base para implementar un loader propio en frameworks de inferencia.
-- Benchmarking de precisión de cuantización: comparar la perplejidad del modelo dequantizado frente al BF16 original en dominios específicos, aunque la propia model card advierte que la cuantización del PLE no está validada con ppl.
+- Investigacion en compresion de modelos MoE: el artefacto permite estudiar el impacto de cuantizacion a 5 bits sobre atencion, expertos y PLE, comparando rel_mse (mediana 0,00846) y evaluando la perdida de perplejidad en el modelo restaurado.
+- Evaluacion de la tabla PLE cuantizada: dado que el autor indica que la cuantizacion de PLE no ha sido validada por perplejidad, este artefacto sirve como base para experimentos que midan el impacto especifico de comprimir los ~20,50B parametros de n-gram embedding.
+- Despliegue en entornos con restricciones de disco: el formato de 38,31 GB frente a los 111,04 GB originales reduce el almacenamiento necesario, aunque la inferencia exige primero restaurar a safetensors (~111 GB, ~150 GB de disco libres en total).
+- Reproducibilidad y verificacion de formatos de cuantizacion: el repo incluye `v26_tools.py` (solo numpy) para verificar integridad (`verify`, `--sha256`) y dequantizar, util para pipelines de auditoria de artefactos.
+- Desarrollo de herramientas de conversion: `v26_restore.py` permite reconstruir saftensors BF16 shard a shard, lo que facilita integrar el artefacto en pipelines internos de evaluacion.
+- Experimentacion con modelos MoE de gran contexto: si el modelo base soporta ventanas largas, el artefacto puede emplearse para pruebas de generacion de texto tras la restauracion, aunque no se dispone de datos de contexto en la informacion.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la información disponible.
-
-La model card solo reporta métricas de error de cuantización: rel_mse mediano de 0,00846, media ponderada de 0,00834 y máximo de 0,00921 (RMS relativo aproximado del 9,1%) sobre los 520 tensores v26. También cita un Δppl de +3,10% de un experimento previo (EP06) que solo cuantizaba atención y expertos, con un alcance distinto al de este artefacto.
+No se han publicado resultados de benchmarks en la informacion disponible. El unico dato cuantitativo es el error de cuantizacion (rel_mse mediana 0,00846, max 0,00921) y la nota del autor de que una medicion PTQ previa (EP06 report-35b.md, no incluida en el repo) mostro un Δppl de +3,10%, pero esa medicion solo cuantizaba atencion y expertos, por lo que su alcance difiere de este artefacto.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: el repositorio ocupa 38,3 GB en disco; en memoria, el modelo dequantizado a BF16 requeriría del orden de 111 GB, mientras que una carga en el formato `.v26` con dequantización bajo demanda podría situarse en torno a 40 GB, aunque no se documenta un runtime de inferencia.
-- GPU recomendadas: no disponible; el formato propietario no es compatible con frameworks estándar, por lo que no hay guías de despliegue.
-- Cabe en GPU de consumo: no disponible; 38,3 GB supera la VRAM de cualquier GPU de consumo actual (RTX 4090 con 24 GB), por lo que requeriría múltiples GPU o memoria del sistema.
-- Opciones de despliegue: no compatible con vLLM, llama.cpp, Ollama ni TGI de forma directa; solo se proporciona `v26_tools.py` para verificación y dequantización con numpy.
-- Latencia y throughput: no disponible.
+- VRAM estimada para inferencia: no disponible directamente; el artefacto requiere restauracion a BF16 safetensors (~111 GB) para cargar en frameworks estandar, lo que implicaria al menos ~111 GB de VRAM para el modelo completo en BF16 (sin contar cache KV).
+- GPU recomendadas: no disponible en la informacion; modelos de este tamano suelen requerir GPU de datacenter (A100 80GB, H100 80GB o superiores) o multiples GPU.
+- Cabida en GPU consumer (RTX 4090, etc.): no es viable en una sola GPU consumer en BF16 restaurado; no hay datos de cuantizacion adicional que permita reducir a int8/int4.
+- Opciones de despliegue: no es cargable directamente en vLLM, llama.cpp, Ollama ni TGI por el formato propietario `.v26`. Es necesario ejecutar `v26_restore.py` para obtener safetensors BF16 y despues cargar con frameworks que soporten Qwen/Qwen4-35B-A3B.
+- Latencia y throughput: no disponible en la informacion.
+- Espacio en disco: ~38,31 GB para el artefacto descargado y ~150 GB libres en total para la restauracion (~111 GB de pesos BF16 + 38,31 GB de descarga).
 
 ## Comparativa con modelos similares
 
-| Modelo | Parámetros | Contexto | Formato | Licencia | Disponibilidad |
+| Modelo | Parametros | Contexto | Rendimiento | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| Qwen4-35B-A3B-v26 (este) | 55,52B (35B nominales) | No disponible | `.v26` propietario + `.raw` | Apache 2.0 | Hugging Face, 38,3 GB |
-| Qwen/Qwen4-35B-A3B (base) | 55,52B (35B nominales) | No disponible | BF16 safetensors | Apache 2.0 | Hugging Face, 111,04 GB |
-| Cuantizaciones GGUF de Qwen4-35B-A3B | 35B nominales | No disponible | GGUF | Apache 2.0 | No disponible en la información proporcionada |
-
-La comparativa se limita al modelo base, ya que no se dispone de datos sobre otras cuantizaciones publicadas de este mismo modelo. La diferencia principal frente al base es el tamaño (38,3 GB frente a 111,04 GB) y la compatibilidad: el base usa safetensors estándar y el artefacto v26 requiere herramientas propias.
+| LinOP888/Qwen4-35B-A3B-v26 | ~55,52B (incl. PLE ~20,50B) | no disponible | no disponible (rel_mse 0,00846) | apache-2.0 | HF, formato propietario v26 (38,31 GB) |
+| Qwen/Qwen4-35B-A3B (base) | ~35B nominal | no disponible | no disponible | apache-2.0 | HF, BF16 (~111 GB) |
+| LinOP888/Qwen4-35B-A3B-BF16 | ~55,52B | no disponible | no disponible | apache-2.0 | HF, BF16 (mencionado en la model card) |
 
 ## Limitaciones y advertencias
 
-- El formato `.v26` es propietario y no puede cargarse directamente en vLLM, llama.cpp, Ollama, TGI ni otros frameworks de inferencia habituales.
-- La cuantización del PLE no está validada con perplejidad; la model card lo advierte explícitamente.
-- El error de cuantización es notable: rel_mse máximo de 0,00921 (RMS relativo aproximado del 9,1%), lo que puede degradar tareas sensibles a la precisión numérica.
-- Durante la publicación se detectaron dos archivos corruptos (`layers.18.mlp.experts.gate_up_proj` y `layers.29.mlp.experts.down_proj`) que fueron reparados; conviene ejecutar `v26_tools.py verify --sha256` tras la descarga.
-- Los scripts originales de conversión (`convert_v26.py`, `verify_v26.py`) dependen de módulos no incluidos en el repositorio; solo `v26_tools.py` es autónomo.
-- El repositorio tiene 0 descargas y 0 likes, y no hay pipeline declarado ni idiomas documentados, lo que indica que es un artefacto experimental sin validación comunitaria.
-- La torre de visión y el módulo MTP del modelo base quedan excluidos, por lo que este artefacto no soporta capacidades multimodales ni de decodificación especulativa.
-- Licencia Apache 2.0: permite uso comercial, pero el formato propietario y la ausencia de runtime dificultan su adopción en producción sin trabajo de integración adicional.
+- Formato propietario `.v26`: no es GGUF ni safetensors, no se carga directamente en vLLM, llama.cpp, Ollama o TGI; requiere restauracion previa con `v26_restore.py`.
+- La cuantizacion de la tabla PLE no ha sido validada por perplejidad; el autor advierte explicitamente de que el Δppl +3,10% de la medicion EP06 corresponde a un alcance distinto (solo atencion y expertos).
+- Error relativo RMS ~9,1% en los tensores cuantizados (rel_mse maximo 0,00921); puede degradar tareas sensibles a precision.
+- Excluye vision tower y MTP; no sirve para tareas multimodales ni para aprovechar multi-token prediction.
+- No incluye config ni tokenizer; hay que copiarlos de Qwen/Qwen4-35B-A3B o de LinOP888/Qwen4-35B-A3B-BF16.
+- El artefacto contiene ~150 GB de requisitos de disco si se restaura completo; es un cuello de botella para entornos con almacenamiento limitado.
+- Se detectaron inicialmente 2 archivos con sha256 inconsistente (layers 18 y 29), posteriormente reparados; se recomienda ejecutar `python3 v26_tools.py verify . --sha256` tras la descarga.
+- Riesgo de alucinacion, sesgos e idiomas soportados: no disponibles en la informacion; dependen del modelo base.
+- Restricciones de licencia: apache-2.0, permite uso comercial segun la licencia declarada, aunque no hay informacion adicional sobre terminos especificos del autor.
 
 ## Enlaces
 
-- Repositorio Hugging Face: https://huggingface.co/LinOP888/Qwen4-35B-A3B-v26
+- Hugging Face (modelo): https://huggingface.co/LinOP888/Qwen4-35B-A3B-v26
 - Modelo base: https://huggingface.co/Qwen/Qwen4-35B-A3B
-- Herramienta de verificación y dequantización: `v26_tools.py` (incluida en el repositorio)
-- Manifest de tensores: `manifest.jsonl` (incluido en el repositorio)
-- Log de verificación sha256: `verify_sha256.log` (incluido en el repositorio)
+- Variante BF16 mencionada: https://huggingface.co/LinOP888/Qwen4-35B-A3B-BF16
+- Scripts incluidos en el repo: `v26_tools.py`, `v26_restore.py`, `convert_v26.py`, `verify_v26.py`, `manifest.jsonl`, `verify_sha256.log` (en el propio repositorio)

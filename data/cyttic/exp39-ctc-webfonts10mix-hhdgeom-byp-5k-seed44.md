@@ -2,78 +2,92 @@
 
 ## Resumen
 
-El modelo `cyttic/exp39-ctc-webfonts10mix-hhdgeom-byp-5k-seed44` es un checkpoint de investigación publicado por el usuario cyttic en Hugging Face. Por la nomenclatura del identificador (prefijo `ctc`, referencia a `webfonts10mix`, `hhdgeom`, `5k` y `seed44`) y por su tamaño de 87,3 millones de parámetros, se trata con alta probabilidad de un modelo acústico CTC entrenado para reconocimiento de voz, no de un modelo generativo de lenguaje. La model card no aporta ninguna descripción funcional, arquitectura ni datos de entrenamiento, por lo que la mayor parte de la información técnica debe marcarse como no disponible.
+El modelo `cyttic/exp39-ctc-webfonts10mix-hhdgeom-byp-5k-seed44` es un checkpoint publicado por el usuario cyttic en Hugging Face, identificado por su nombre como un experimento de reconocimiento de texto basado en CTC (Connectionist Temporal Classification) entrenado sobre una mezcla de diez fuentes de tipografias web ("webfonts10mix"), con variantes de geometria ("hhdgeom", "byp") y un regimen de 5.000 pasos con semilla 44. El identificador sugiere una linea de investigacion centrada en reconocimiento optico de caracteres (OCR) sobre representaciones de glifos o imagenes renderizadas de fuentes tipograficas, aunque la model card no documenta explicitamente la tarea.
 
-El modelo es relevante únicamente en el contexto de experimentación reproducible: el sufijo `seed44` sugiere que forma parte de una batería de experimentos con semillas controladas, y el prefijo `exp39` indica una secuencia de pruebas dentro de un estudio mayor. Con 0 descargas y 0 likes en el momento de la consulta, no existe evidencia de adopción por parte de la comunidad.
+El checkpoint pesa aproximadamente 0,3 GB en formato `safetensors` y contiene 87.279.756 parametros, lo que lo situa en el rango de modelos de vision pequenos y manejables en una unica GPU de consumo. La model card esta completamente sin rellenar: todos los campos aparecen con el marcador "[More Information Needed]", de modo que la mayor parte de los detalles tecnicos y de uso debe considerarse no disponible.
 
-Dado que no hay pipeline declarado, ni idiomas, ni documentación, esta ficha debe interpretarse como una descripción del artefacto tal como está publicado, no como una guía de uso en producción.
+Es relevante ahora como ejemplo de artefacto experimental abierto, pero su utilidad practica para desarrolladores es limitada: no hay documentacion, no se describe la tarea ni el dataset, no se aportan metricas y la licencia `cc-by-nc-sa-4.0` restringe el uso comercial y obliga a compartir derivados bajo la misma licencia.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | no disponible (la nomenclatura sugiere CTC, sin confirmar por el autor) |
+| Arquitectura | no disponible (el nombre del modelo sugiere un codificador visual con cabeza CTC) |
 | Parametros totales | 87.279.756 |
-| Parametros activos | no aplica (no hay indicios de arquitectura MoE) |
+| Parametros activos | no aplica (no consta que sea MoE) |
 | Longitud de contexto | no disponible |
-| Tipos de cuantizacion | no disponible (pesos en safetensors, probablemente fp32 o fp16) |
+| Tipos de cuantizacion | no disponible (pesos en safetensors; admite tecnicamente cuantizacion a fp16/bf16/int8 si la arquitectura lo permite, no documentado) |
 | Idiomas soportados | no disponible |
-| Licencia | MIT |
+| Licencia | cc-by-nc-sa-4.0 |
 | Formato de pesos | safetensors |
+| Tamano del repositorio | 0,3 GB |
+| Pipeline | no disponible |
+| Descargas / likes | 0 / 0 |
+| Fecha de creacion | 2026-10-26 |
+| Ultima actualizacion | 2026-12-17 |
 
 ## Arquitectura y entrenamiento
 
-No se dispone de información sobre la arquitectura interna. El identificador contiene el token `ctc`, que en el ecosistema de Hugging Face se asocia habitualmente a modelos de reconocimiento automático de voz basados en Connectionist Temporal Classification (por ejemplo, wav2vec2, HuBERT o WavLM con cabeza CTC). El token `webfonts10mix` podría referirse a un conjunto de datos de audio o a una mezcla de fuentes; `hhdgeom` y `byp` no son interpretables sin documentación adicional. El sufijo `5k` podría indicar pasos de entrenamiento o número de horas de audio, y `seed44` una semilla aleatoria concreta.
+No hay informacion publicada sobre la arquitectura. El identificador del modelo contiene la sigla `ctc`, que en la literatura de reconocimiento de texto en imagenes se asocia a cabezales de decodificacion CTC sobre secuencias de caracteres, y los fragmentos `webfonts10mix`, `hhdgeom` y `byp` sugieren datos de entrenamiento derivados de diez familias de fuentes web y variantes geometricas o de augmentation. Sin embargo, la model card no confirma la arquitectura de red (por ejemplo, si es una CNN, un ViT o un hibrido), ni el numero de capas, dimensiones ocultas o cabezal de salida.
 
-No hay información sobre el número de tokens o horas de audio de entrenamiento, la composición del dataset, la existencia de etapas de ajuste fino supervisado, ni sobre innovaciones técnicas como decodificación especulativa o atención lineal. La model card es la plantilla por defecto de Hugging Face sin rellenar.
+Tampoco se documenta el numero de tokens o imagenes de entrenamiento, la composicion del dataset, si se aplico aprendizaje por refuerzo o preferencias, ni los hiperparametros. El sufijo `5k-seed44` y `exp39` apunta a un barrido de experimentos con 5.000 pasos de entrenamiento y semilla aleatoria 44, lo que indica un proceso de investigacion sistematico cuyo contexto no esta publicado. No se ha informado de innovaciones tecnicas como atencion lineal, decodificacion especulativa o mecanismos de contexto largo.
 
 ## Capacidades
 
-- No se ha documentado ninguna capacidad en la model card.
-- Si la hipótesis CTC es correcta, el modelo produciría transcripciones de audio a texto (o etiquetas fonéticas), pero esto no está confirmado por el autor.
-- No hay evidencia de soporte de tool calling, function calling ni razonamiento multi-paso.
-- No hay evidencia de capacidades multilingües declaradas.
-- No hay evidencia de modo thinking, visión ni audio declarados formalmente, más allá de la posible naturaleza acústica inferida del nombre.
+- Generacion de texto, razonamiento, codigo o matematicas: no disponible; el perfil del checkpoint no corresponde a un modelo de lenguaje generativo, sino, segun el nombre, a una tarea de reconocimiento.
+- Soporte de tool calling o function calling: no disponible.
+- Soporte de agentes y razonamiento multi-paso: no disponible.
+- Capacidades multilingues: no disponibles.
+- Capacidades especiales (vision, audio, modo de pensamiento): no disponibles; el nombre sugiere procesamiento de imagenes de texto (fuentes tipograficas), pero no se documenta.
+- En el estado actual, la model card no describe ninguna capacidad verificada del modelo.
 
 ## Casos de uso
 
-Dado que no hay documentación funcional, los casos de uso solo pueden plantearse como hipótesis condicionadas a la verificación previa del modelo:
+Dado que la tarea y las condiciones de entrenamiento no estan documentadas, los casos de uso que siguen son escenarios plausibles derivados del nombre del checkpoint, y deben tratarse como hipotesis a validar por el usuario:
 
-- Experimentación académica reproducible: el sufijo `seed44` y el prefijo `exp39` permiten replicar un experimento concreto dentro de una batería de pruebas; útil para comparar variantes bajo la misma semilla.
-- Reconocimiento de voz en investigación (si se confirma CTC): podría emplearse como modelo acústico base para transcripción en un pipeline ASR propio, siempre que se valide con datos representativos.
-- Baseline para comparativas: al tener 87,3 M de parámetros, sirve como referencia ligera frente a modelos ASR más grandes en estudios de eficiencia.
-- Reproducción de ablaciones: el nombre sugiere variantes de dataset (`webfonts10mix`) y de configuración (`hhdgeom`, `byp`), lo que facilita estudios controlados de contribución de cada componente.
-- Fine-tuning sobre dominios específicos: al ser un modelo pequeño, cabría ajustarlo en una sola GPU consumer para un dominio concreto, previa verificación de la arquitectura.
-- Auditoría de licencia y trazabilidad: al estar publicado bajo MIT, puede inspeccionarse libremente el contenido del repositorio para determinar su naturaleza real antes de cualquier uso.
+- Reconocimiento de caracteres en imagenes renderizadas de tipografias web: el prefijo `webfonts10mix` sugiere entrenamiento sobre glifos de diez fuentes, por lo que el checkpoint podria evaluarse en tareas de lectura de cadenas de texto renderizadas con esas familias.
+- Investigacion sobre robustez a variaciones geometricas: el sufijo `hhdgeom` apunta a experimentos con transformaciones geometricas; seria util para estudiar la sensibilidad del modelo a rotaciones, escalados o deformaciones de glifos en entornos controlados.
+- Comparativa de estrategias de decodificacion CTC: el modelo puede servir como punto de partida en experimentos academicos que comparen greedy decoding frente a beam search con modelos de lenguaje externos.
+- Generacion de datos sinteticos o filtrado de calidad en pipelines de OCR: si el checkpoint aprende a alinear imagenes con transcripciones, podria usarse para puntuar o filtrar pares imagen-texto en conjuntos de entrenamiento propios.
+- Prototipado academico en ajuste fino: con 87 millones de parametros, permite experimentar con fine-tuning en un subconjunto pequeno de fuentes o tareas de lectura en una unica GPU de gama media.
+- Auditoria de licencias en pipelines de investigacion: dado su caracter experimental y su licencia `cc-by-nc-sa-4.0`, es un caso de estudio para documentar restricciones de uso no comercial en productos derivados.
+- Reproduccion de barridos de hiperparametros: el nombre codifica semilla y numero de pasos, lo que facilita incluirlo en estudis de reproducibilidad de experimentos ya reportados (si el autor publica el protocolo).
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible.
+No se han publicado resultados de benchmarks en la informacion disponible. La model card no incluye seccion de evaluacion cumplimentada ni cifras de exactitud, CER/WER u otra metrica relevante.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: con 87,3 M de parámetros, en fp32 ocuparía aproximadamente 350 MB de pesos; en fp16, unos 175 MB. La VRAM total dependerá del framework y del tamaño de lote.
-- GPU recomendadas: cualquier GPU con al menos 2 GB de VRAM debería ser suficiente para inferencia en fp32; no se dispone de datos de rendimiento específicos.
-- Cabe en GPU consumer: sí, en cualquier GPU consumer moderna (GTX 1050 en adelante, en términos de memoria), asumiendo que la arquitectura sea la inferida.
-- Opciones de despliegue: no disponible. Al no haber pipeline declarado, no se puede confirmar compatibilidad con vLLM, llama.cpp, Ollama o TGI; para un modelo CTC lo habitual sería PyTorch o Transformers con un procesador de audio adecuado, pero no está documentado.
-- Latencia y throughput estimados: no disponibles.
+- VRAM estimada para inferencia: no disponible de forma oficial; por tamano de pesos (87,3 M de parametros), el checkpoint completa cabe en menos de 1 GB en fp32 (unos 0,35 GB en pesos) y alrededor de 0,17-0,35 GB en fp16/bf16, mas el espacio de activaciones que dependa de la resolucion de entrada.
+- GPU recomendadas: no disponibles en la documentacion; por tamano, cualquier GPU moderna con al menos 2-4 GB de VRAM deberia poder ejecutar el modelo en inferencia (por ejemplo, RTX 3050, RTX 3060, RTX 4060, RTX 4090, A100, H100).
+- Cabe en GPU de consumo: previsiblemente si, en cualquier GPU con 4 GB o mas de VRAM, siempre que la tarea de entrada (posiblemente imagenes) no exija resoluciones muy altas.
+- Opciones de despliegue: no documentadas; el formato safetensors permite cargarlo con librerias de Hugging Face (transformers, timm o similares) segun la arquitectura real, no confirmada. Para inferencia en CPU no se ha verificado exportacion a ONNX/TorchScript.
+- Latencia y throughput estimados: no disponibles; dependen de la arquitectura, la resolucion de entrada y el hardware.
 
 ## Comparativa con modelos similares
 
-No disponible. Sin documentación sobre la tarea, el dominio ni el rendimiento, no es posible establecer comparaciones fiables con alternativas de la misma categoría.
+No disponible. El autor no identifica modelos comparables ni tareas de referencia, y el perfil experimental (87 millones de parametros, licencia no comercial, sin documentacion) dificulta establecer comparaciones fiables. Cualquier comparacion con decodificadores CTC de OCR de codigo abierto (por ejemplo, arquitecturas tipo CRNN o ViT-CTC) requeriria validar antes la arquitectura y la tarea exactas.
+
+| Modelo | Parametros | Contexto | Licencia | Documentacion | Disponibilidad |
+|---|---|---|---|---|---|
+| cyttic/exp39-ctc-webfonts10mix-hhdgeom-byp-5k-seed44 | 87.279.756 | no disponible | cc-by-nc-sa-4.0 | inexistente (model card vacia) | publica en Hugging Face |
+| Alternativas comparables | no disponible | no disponible | no disponible | no disponible | no disponible |
 
 ## Limitaciones y advertencias
 
-- La model card está vacía: no hay descripción, ni instrucciones de uso, ni hiperparámetros, ni evaluación. Cualquier uso en producción requeriría una auditoría previa del repositorio y de los pesos.
-- No se declaran idiomas soportados, lo que impide garantizar cobertura lingüística alguna.
-- No hay información sobre sesgos, datos de entrenamiento ni procedencia del corpus, lo que impide evaluar riesgos de sesgo o de contaminación.
-- Riesgo de alucinación: no aplica en el sentido generativo si el modelo es CTC, pero sí existe riesgo de transcripciones erróneas sin métricas publicadas que lo cuantifiquen.
-- Licencia MIT: permite uso comercial y modificación, pero al no haber documentación sobre el origen de los datos de entrenamiento, la trazabilidad legal de los pesos es limitada.
-- El modelo tiene 0 descargas y 0 likes, sin evidencia de validación por terceros.
-- El nombre contiene tokens (`hhdgeom`, `byp`) cuyo significado solo conoce el autor; no deben interpretarse como garantía de ninguna funcionalidad.
+- Model card sin contenido: todos los campos estan sin rellenar ("[More Information Needed]"), por lo que no hay informacion verificable sobre tarea, datos, arquitectura ni evaluacion.
+- Sesgos conocidos: no disponibles; al entrenarse previsiblemente sobre diez familias de fuentes web, cabria esperar sesgo hacia esos estilos tipograficos, pero no esta documentado.
+- Riesgo de alucinacion: no aplica en el sentido de un modelo generativo, pero en tareas de OCR la decodificacion CTC puede producir transcripciones erroneas o incompletas; no hay metricas para cuantificarlo.
+- Limitaciones de contexto o idioma: no disponibles; no se especifica el alfabeto ni los idiomas cubiertos.
+- Restricciones de licencia: `cc-by-nc-sa-4.0` prohibe el uso comercial y obliga a compartir derivados bajo la misma licencia; ademas, la licencia no exime de responsabilidades sobre datos de entrenamiento de terceros.
+- Caveats para produccion: sin documentacion de la arquitectura, del metodo de carga ni de ejemplos de uso, no se recomienda su integracion en sistemas productivos sin una auditoria previa del autor y de los pesos.
+- El modelo no tiene descargas ni likes y un repositorio de solo 0,3 GB, lo que es coherente con un artefacto experimental de investigacion.
+- Fecha de creacion 2026-10-26 y ultima actualizacion 2026-12-17; no se indica si habra mantenimiento.
 
 ## Enlaces
 
 - Hugging Face: https://huggingface.co/cyttic/exp39-ctc-webfonts10mix-hhdgeom-byp-5k-seed44
-- Paper citado en los tags (calculadora de impacto ambiental, no del modelo): https://arxiv.org/abs/1910.09700
-- Calculadora ML Impact: https://mlco2.github.io/impact#compute
+- Paper referenciado en la model card: Lacoste et al. (2019), "Quantifying the Carbon Emissions of Machine Learning", https://arxiv.org/abs/1910.09700
+- Calculadora de impacto de Machine Learning: https://mlco2.github.io/impact
+- Repositorio del autor, paper original, demo y dataset: no disponibles en la informacion proporcionada.

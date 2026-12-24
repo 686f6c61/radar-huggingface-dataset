@@ -2,110 +2,107 @@
 
 ## Resumen
 
-Galois 0.1 (255M) es un modelo de lenguaje de 252,73 millones de parámetros desarrollado por el autor independiente mikan-919. Su propuesta principal es eliminar dos componentes convencionales de los LLM actuales: el tokenizador estático de subpalabras y la caché KV de crecimiento lineal. Para ello combina una arquitectura híbrida denominada ICENet v2 × MES-MoE, que procesa bytes directamente y mantiene un estado de ejecución estrictamente constante de 18,83 MiB, independientemente de la longitud de la secuencia.
+Galois-00 (255M), publicado por el usuario mikan-919 bajo el identificador `mikan-919/galois-0.1-255m`, es un modelo de generacion de texto de 252,73 millones de parametros que elimina el tokenizador estatico de subpalabras y sustituye la cache KV de crecimiento lineal por un estado de runtime estrictamente constante. El modelo cubre japones, ingles y codigo fuente, y se entrena y sirve de extremo a extremo con Rust sin crates externos y CUDA C++ propio, sobre una unica GPU de consumo (NVIDIA GeForce RTX 5060 Ti de 16 GB).
 
-El modelo está entrenado y servido de extremo a extremo con Rust sin dependencias externas y CUDA C++ propio, sobre una única GPU de consumo (NVIDIA GeForce RTX 5060 Ti de 16 GB). Cubre tres dominios: inglés, japonés y código fuente. Toda la preetrenamiento y el ajuste de alineación se realizaron con conjuntos de datos abiertos y sin destilación de LLM propietarios.
+Tecnicamente se apoya en tres piezas descritas en la trilogia Zenodo del proyecto: `MES-KV` (desalojo de slots por minima entropia para caches KV de memoria constante), `MES-MoE` (enrutado heterogeneo de expertos con bancos KV episodicos) e `ICENet v2` (troceado dinamico de bytes regularizado por MDL con decodificacion restringida UTF-8 RFC-3629). El resultado es un tronco de 20 capas con 14 capas de atencion de ventana deslizante (256) y 6 capas MoE de 4 expertos, con un estado de runtime de 18,83 MiB a `cap_kv = 64`.
 
-Es relevante por su enfoque de investigación: tres artículos publicados en Zenodo (MES-KV, MES-MoE e ICENet v2) documentan las técnicas de evicción de caché KV por entropía mínima, enrutamiento heterogéneo de mezcla de expertos con memoria constante y fragmentación dinámica de bytes regularizada por MDL con decodificación UTF-8 exacta. Su tamaño reducido y su estado de memoria acotado lo orientan a entornos con restricciones severas de VRAM y a flujos de longitud ilimitada.
+Su relevancia ahora es experimental y de investigacion: propone una alternativa a la tokenizacion fija y a la cache KV clasica, con mediciones publicadas de tasa de salto del tronco (86,5 %-89,5 %), BPB de validacion (1,1313 en preentrenamiento) y velocidad de streaming en GPU. El repositorio tiene 0 descargas y 0 likes en el momento de la consulta, y el checkpoint declarado en la model card (`galois-00`) no coincide con el ID de este repositorio (`galois-0.1-255m`), lo que conviene verificar antes de usarlo.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Híbrida ICENet v2 (shell de bytes dinámico) × MES-MoE (tronco de memoria constante), transformer con 20 capas |
-| Parametros totales | 252,73 M |
-| Parametros activos | No aplica como MoE denso convencional; 4 expertos enrutados en 6 capas (2 MES-KV Pure-NoPE + 2 QAKS DTPR-H bank-free) |
-| Longitud de contexto | No disponible como ventana fija; estado de ejecución constante con `cap_kv = 64` (ampliable post-hoc a `cap_kv = 256` y hasta 1024) |
-| Tipos de cuantizacion | No disponible (formato nativo `GALFLAG1` `.galois`; no se documentan variantes GGUF/AWQ/GPTQ) |
-| Idiomas soportados | Inglés, japonés y código fuente |
+| Arquitectura | Hibrida sin tokenizador: shell de bytes `ICENet v2` (troceado dinamico MDL) + tronco de memoria constante `MES-MoE` (14 capas SWA(256) + 6 capas MoE de 4 expertos) |
+| Parametros totales | 252,73 M (etiquetado como 255M) |
+| Parametros activos | no disponible (los expertos enrutados suman 2 `MES-KV` + 2 `QAKS DTPR-H` en las capas [2, 5, 8, 11, 14, 17]) |
+| Longitud de contexto | no disponible como ventana fija; el estado de runtime es O(1) y no crece con la longitud de secuencia (ventana local SWA de 256 en el tronco) |
+| Tipos de cuantizacion | no disponible |
+| Idiomas soportados | en, ja y codigo fuente |
 | Licencia | MIT |
-| Formato de pesos | `.galois` (binario atómico `GALFLAG1`); no se publican safetensors ni GGUF |
+| Formato de pesos | `.galois` nativo (cabecera atomica `GALFLAG1`, ~2,0 GB en el repo) |
 
 ## Arquitectura y entrenamiento
 
-La arquitectura elimina el tokenizador mediante un shell exterior de bytes (ICENet v2) con `d_local = 384`, un codificador y dos decodificadores LocalBlock (Canon-4, Key-Shift y SWA local) y un Byte Engram polinómico de 4 cabezas. La fragmentación dinámica MDL (ICENet-Toll, con entropía `H_0 = 5,6 bits`) logra una tasa de omisión del tronco del 87,9 % en la etapa 1 y del 86,5 %–89,5 % en la etapa 2, con dechunking de subfragmentos de 4 ranuras. La decodificación UTF-8 exacta se garantiza con un autómata `Utf8Dfa` de 8 estados conforme a RFC-3629, `EOS = 256` y una cabeza de 272 vías, de modo que no se producen divisiones inválidas de UTF-8 por construcción.
+La arquitectura combina dos subsistemas. El shell exterior `ICENet v2` opera directamente sobre bytes con `d_local = 384`, un bloque codificador y dos decodificadores `LocalBlock` (`Canon-4` + `Key-Shift` + SWA local) y un `Byte Engram` polinomial de 4 cabezas. El troceado dinamico `ICENet-Toll` ($H_0 = 5,6$ bits, con loss auxiliar desacoplada y `4-Slot Sub-Chunk Dechunking`) descarta entre el 86,5 % y el 89,5 % de los bytes antes de llegar al tronco. La decodificacion usa un DFA UTF-8 de 8 estados segun RFC-3629 con `EOS = 256` y una cabeza de 272 vias, de modo que no se producen cortes invalidos de UTF-8 por construccion. El tronco `MES-MoE` tiene `d_trunk = 1024`, `H = 16` (`d_head = 64`), `ffn_d = 3072` y 20 capas: 14 de atencion de ventana deslizante de 256 y 6 capas MoE sin banco en los indices [2, 5, 8, 11, 14, 17], con expertos `Pure-NoPE MES-KV` y `Bank-Free QAKS DTPR-H`.
 
-El tronco es estrictamente O(1): `d_trunk = 1024`, 16 cabezas (`d_head = 64`), `ffn_d = 3072` y 20 capas, con 14 capas SWA(256) y 6 capas MesMoe sin banco en los índices [2, 5, 8, 11, 14, 17]. El estado de ejecución total es de 18,83 MiB con `cap_kv = 64` y 23,48 MiB con `--elastic-cap 256`, sin crecimiento con la longitud de secuencia. El entrenamiento usó el optimizador NorMuon por lotes, checkpointing de gradientes por capas bit-exacto y un motor de streaming 100 % residente en GPU sin PCIe (`FlagshipStreamState`). La etapa 1 se extendió unos 210 minutos hasta el paso 24.491 (BPB de validación 1,1313; EN 1,5249, JA 0,9443, Code 0,5591). La etapa 2 realizó SFT sobre 12.000 turnos abiertos (6k JA, 3k código, 3k EN) durante 1.460 pasos con `lr = 8,0e-5`, alcanzando 0,9082–0,9246 BPB con la pérdida enmascarada a la respuesta del asistente y `EOS = 256`.
+El entrenamiento se hizo en dos fases sobre conjuntos 100 % abiertos y sin destilacion de LLM propietarios. La fase 1 (fundamento base) corrio unos 210 minutos continuos hasta el paso 24.491 (final en 25.861) con un optimizador `NorMuon` por lotes, checkpointing de gradientes capa por capa sin perdida de exactitud y un motor de streaming `FlagshipStreamState` residente en GPU sin trafico PCIe. La fase 2 de alineacion (chat y codigo) duro 10,0 minutos con `lr = 8,0e-5` y 12.000 turnos abiertos (6.000 en japones, 3.000 de codigo, 3.000 en ingles), con la perdida enmascarada en la respuesta del asistente. Los datasets citados son `kunishou/ApolloCorpus-ja`, `kunishou/cnn-dailymail-27k-ja`, `kunishou/databricks-dolly-15k-ja`, `kunishou/amenokaku-code-instruct`, `llm-jp/oasst2-33k-ja`, `llm-jp/oasst2-33k-en` y `sahil2801/CodeAlpaca-20k`.
 
 ## Capacidades
 
-- Generación de texto en inglés y japonés a nivel de byte, sin tokenizador.
-- Generación de código fuente, con buen rendimiento relativo (BPB de validación de 0,5591 en la etapa 1).
-- Conversación multi-turno mediante el checkpoint `chat.galois` ajustado con SFT.
-- Procesamiento de secuencias de longitud ilimitada con memoria constante (18,83 MiB).
-- Decodificación UTF-8 exacta garantizada por autómata, sin secuencias inválidas.
-- Invariancia de desplazamiento de prefijo: re-sincronización de fronteras del 100 % ante desplazamientos de +1 byte ASCII y +3 bytes multibyte UTF-8, con 0 divisiones a mitad de UTF-8.
-- Memoria persistente mediante bancos KV episódicos y núcleos de estado de pesos rápidos (MES-KV, DTPR-H).
-- Capacidad elástica post-hoc: ampliación de `cap_kv` sin reentrenamiento hasta 1024 en memoria de GPU.
-- No se documenta soporte de tool calling, function calling, agentes, visión ni audio.
+- Generacion de texto a nivel de byte sin tokenizador, con decodificacion UTF-8 exacta garantizada por DFA RFC-3629.
+- Memoria de runtime constante: 18,83 MiB con `cap_kv = 64` y 23,48 MiB con `--elastic-cap 256`, sin crecimiento con la longitud de la secuencia.
+- Capacidad de expansion post-hoc: el autor indica que la capacidad se puede ampliar sin reentrenar hasta `cap_kv = 1024` en memoria de GPU.
+- Soporte de japones, ingles y codigo fuente como dominios de entrenamiento declarados.
+- Modo chat mediante el checkpoint `chat.galois` de la fase 2.
+- Generacion especulativa reportada (`spec_k = 4` con 49,8 % de aceptacion y resultado 100 % exacto).
+- No se documenta soporte de tool calling, function calling, agentes, vision ni audio.
 
 ## Casos de uso
 
-- Procesamiento de flujos de texto de longitud ilimitada: el estado O(1) de 18,83 MiB permite ingerir documentos o logs sin crecimiento de memoria, algo imposible con cachés KV lineales.
-- Inferencia en GPU de gama baja: con 252,73 M de parámetros y estado acotado, cabe en GPUs de consumo modestas y en entornos con VRAM muy limitada.
-- Generación de código en pipelines locales: el dominio de código alcanza el mejor BPB del modelo (0,5591) y puede integrarse en herramientas de autocompletado o generación de fragmentos en Rust/CUDA.
-- Asistente conversacional en japonés: el SFT incluyó 6k turnos JA y el modelo rinde mejor en japonés (BPB 0,9443) que en inglés (1,5249), adecuado para chatbots de nicho en ese idioma.
-- Investigación en tokenización libre: sirve como banco de pruebas reproducible para comparar fragmentación dinámica de bytes frente a tokenizadores BPE estáticos.
-- Evaluación de memoria persistente: el benchmark `shift-bench` y los bancos KV episódicos permiten estudiar invariancia de prefijo y recuperación de estado en secuencias largas.
-- Despliegue embebido o de borde: el binario Rust sin dependencias externas y el formato atómico `.galois` facilitan el empaquetado en sistemas con recursos restringidos.
+- Procesamiento de texto en japones en entornos con memoria acotada: el modelo mantiene 18,83 MiB de estado fijo con `cap_kv = 64`, lo que permite servir conversaciones largas en dispositivos con poca VRAM sin que la cache crezca.
+- Clasificacion y generacion sobre codigo fuente: con 0,5591 BPB en el dominio de codigo durante el preentrenamiento, es util para tareas de autocompletado y transformacion de codigo en pipelines internos donde se quiera evitar un tokenizador de subpalabras.
+- Procesado de flujos de bytes donde el corte de UTF-8 es critico: el DFA RFC-3629 con `EOS = 256` evita particiones invalidas en cargas mixtas de texto japones multibyte y ASCII, por ejemplo en tuberias de log o de scraping.
+- Investigacion sobre tokenizacion libre: sirve como referencia reproducible para comparar troceado dinamico MDL frente a esquemas de chunking de paso fijo (`Fixed-4B`, `Fixed-24B`) en el eje de invarianza a desplazamientos de prefijo.
+- Experimentos de memoria constante en secuencias largas: al no crecer el estado con la longitud, es adecuado para estudios de atencion a largo plazo con presupuesto de VRAM fijo.
+- Despliegue embebido o en hardware modesto: sus 252,73 M de parametros y su motor en Rust y CUDA sin dependencias externas permiten integrarlo en un unico equipo de 16 GB de VRAM para prototipos de chat bilingue japones-ingles.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks estándar (MMLU, HumanEval, GSM8K) en la información disponible. Los datos verificados son métricas internas de entrenamiento y del benchmark de invariancia de prefijo:
+Mediciones publicadas por el autor en la model card (BPB de validacion, tasa de salto del tronco y velocidad de streaming en una RTX 5060 Ti de 16 GB):
 
-| Metrica | Valor |
-|---|---|
-| BPB de validación (etapa 1, paso 24.491) | 1,1313 |
-| BPB por dominio (EN / JA / Code) | 1,5249 / 0,9443 / 0,5591 |
-| BPB tras SFT (etapa 2) | 0,9082 – 0,9246 |
-| Tasa de omisión del tronco (etapa 1 / etapa 2) | 87,9 % / 86,5 % – 89,5 % |
-| Velocidad de streaming (RTX 5060 Ti) | 485,3 – 579,5 B/s (366,3 B/s denso 3 dominios; 343,6 B/s con `spec_k=4` a 49,8 % de aceptación) |
-| Estado de ejecución | 18,83 MiB (`cap_kv=64`) / 23,48 MiB (`cap_kv=256`) |
-
-En el benchmark de invariancia de prefijo (`flagship_runner shift-bench`), frente a baselines de fragmentación fija:
-
-| Metodo | Re-sincronización de fronteras | Divisiones a mitad de UTF-8 | Coseno de claves MES-KV | Coseno de estado DTPR-H | Acuerdo Top-1 en cola |
+| Checkpoint | Paso | Loss / BPB de validacion | Tasa de salto del tronco | Velocidad en GPU | Estado de runtime |
 |---|---|---|---|---|---|
-| Fixed-4B (estilo MegaByte) | 0,00 % | 202 | — | — | — |
-| Fixed-24B (estilo PixelOmni) | 0,00 % | 16 | — | — | — |
-| Galois 0.1 (255M), +1B espacio | 100,00 % (latencia de bloqueo 3,3 B) | 0 | 0,9861 | 0,9935 | 100,0 % |
+| `best.galois` (fase 1 base) | 24.491 (final 25.861) | 1,1313 BPB de validacion (EN 1,5249; JA 0,9443; Code 0,5591) | 87,9 % | 485,3-579,5 B/s (366,3 B/s denso 3 dominios; 343,6 B/s con `spec_k = 4` a 49,8 % de aceptacion) | 18,83 MiB (`cap_kv = 64`) / 23,48 MiB (`cap_kv = 256`) |
+| `chat.galois` (fase 2 chat y codigo) | 25.951 (1.460 pasos SFT) | 0,9082-0,9246 BPB | 86,5 %-89,5 % | 485,3 B/s (chat JA) - 579,5 B/s (codigo) | 18,83 MiB (`cap_kv = 64`) / 23,48 MiB (`cap_kv = 256`) |
+
+Benchmark de invarianza a desplazamiento de prefijo y memoria persistente (`flagship_runner shift-bench`, sobre `chat.galois`):
+
+| Metodo / perturbacion | Resincronizacion de frontera | Cortes a mitad de UTF-8 | Coseno de claves `MES-KV` | Coseno de estado `DTPR-H` | Coincidencia top-1 en cola |
+|---|---|---|---|---|---|
+| `Fixed-4B` (estilo MegaByte) | 0,00 % | 202 | no disponible | no disponible | no disponible |
+| `Fixed-24B` (estilo PixelOmni) | 0,00 % | 16 | no disponible | no disponible | no disponible |
+| Galois-00 (255M), desplazamiento de +1 byte (espacio) | 100,00 % (3,3 B de retardo de bloqueo) | 0 | 0,9861 | 0,9935 | 100,0 % |
+
+No se han publicado resultados de benchmarks tipo MMLU, HumanEval o GSM8K en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada: no se publica un desglose de pesos por cuantización; el checkpoint ocupa 2,0 GB en el repositorio y el estado de ejecución es de 18,83–23,48 MiB.
-- GPU recomendada: el autor verificó el modelo en una NVIDIA GeForce RTX 5060 Ti de 16 GB (CUDA `sm_120`, NixOS).
-- GPU de consumo: sí, cabe en GPUs de consumo; el requisito real lo marca el motor Rust/CUDA propio, no el tamaño del modelo.
-- Opciones de despliegue: motor propio `mikan-919/galois` (Rust + CUDA, binario `flagship_runner`). No se documenta soporte para vLLM, llama.cpp, Ollama ni TGI, ni formatos GGUF.
-- Latencia y throughput: 485,3 B/s en chat JA y 579,5 B/s en código; 366,3 B/s en modo denso de 3 dominios; 343,6 B/s con decodificación especulativa `spec_k=4` (49,8 % de aceptación, 100 % exacta).
+- VRAM estimada para inferencia: no disponible de forma explicita; los pesos ocupan ~2,0 GB en el repositorio en formato `.galois` y el estado de runtime es de 18,83-23,48 MiB.
+- GPU recomendadas: el autor valida el modelo en una NVIDIA GeForce RTX 5060 Ti de 16 GB (`sm_120`); no se documentan otras GPU.
+- Cabe en GPU de consumo: si, al menos en la RTX 5060 Ti de 16 GB; no hay datos para tarjetas de menos VRAM.
+- Opciones de despliegue: motor propio en Rust y CUDA del repositorio `mikan-919/galois` (con `flagship_runner`, `shift-bench` y `FlagshipStreamState`); no se documenta soporte de vLLM, llama.cpp, Ollama ni TGI.
+- Latencia y throughput: 485,3-579,5 B/s de streaming en GPU segun tarea; 366,3 B/s en modo denso de 3 dominios y 343,6 B/s con generacion especulativa `spec_k = 4`.
 
 ## Comparativa con modelos similares
 
 | Modelo | Parametros | Contexto | Enfoque | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| Galois 0.1 (255M) | 252,73 M | Estado constante O(1), sin ventana fija | Byte-level sin tokenizador, memoria constante | MIT | Hugging Face + GitHub |
-| Fixed-4B (estilo MegaByte) | No disponible | Fragmentación fija de 4 bytes | Baseline de fragmentación fija | No disponible | Referencia en paper |
-| Fixed-24B (estilo PixelOmni) | No disponible | Fragmentación fija de 24 bytes | Baseline de fragmentación fija | No disponible | Referencia en paper |
+| Galois-00 (255M) / `galois-0.1-255m` | 252,73 M | O(1) de estado constante (SWA local de 256) | Sin tokenizador, bytes + MoE de memoria constante | MIT | Hugging Face, 0 descargas |
+| `Fixed-4B` (estilo MegaByte) | no disponible | no disponible | Chunking de bytes de paso fijo | no disponible | linea base citada en el benchmark del autor |
+| `Fixed-24B` (estilo PixelOmni) | no disponible | no disponible | Chunking de bytes de paso fijo | no disponible | linea base citada en el benchmark del autor |
 
-No se dispone de datos de benchmarks comparables con modelos de parámetros similares (por ejemplo, variantes de 250–300 M con tokenizador BPE) en la información proporcionada, por lo que la comparación cuantitativa de rendimiento no está disponible.
+No hay en la informacion disponible datos de parametros, contexto, rendimiento ni licencia de los dos modelos de linea base mas alla de su comportamiento en el `shift-bench`.
 
 ## Limitaciones y advertencias
 
-- Tamaño muy reducido (252,73 M): capacidad de razonamiento y conocimiento factual limitada frente a modelos de miles de millones de parámetros; riesgo elevado de alucinación en dominios no cubiertos por los datos de SFT.
-- Cobertura de idiomas restringida a inglés, japonés y código; no se documenta castellano ni otros idiomas.
-- El SFT se hizo sobre 12.000 turnos abiertos, un volumen pequeño que puede producir respuestas poco robustas fuera de distribución.
-- No hay soporte documentado de tool calling, function calling, agentes, visión ni audio.
-- No se publican safetensors ni GGUF: el uso requiere el motor Rust/CUDA propio, lo que limita la portabilidad y la integración con ecosistemas estándar (vLLM, llama.cpp, Ollama, TGI).
-- El formato `.galois` (`GALFLAG1`) es propietario del autor y no está estandarizado fuera de su repositorio.
-- La licencia MIT permite uso comercial, pero no se documentan garantías, evaluaciones de seguridad ni sesgos medidos.
-- El modelo se entrenó en una única GPU de consumo durante unas 3,5 horas de preetrenamiento más 10 minutos de SFT; la escala de datos y la validación externa son limitadas.
-- El contexto no se define como ventana fija: la gestión de memoria depende de `cap_kv` y de la evicción por entropía mínima, lo que puede degradar la recuperación de información muy lejana en la secuencia.
+- El repositorio registra 0 descargas y 0 likes en la fecha de consulta, y no hay evidencia externa de uso en produccion.
+- La model card se refiere al modelo como `mikan-919/galois-00`, mientras que este repositorio es `mikan-919/galois-0.1-255m`; hay que verificar que checkpoint corresponde a cada medida.
+- No se publican resultados de benchmarks estandar (MMLU, HumanEval, GSM8K), por lo que la calidad en tareas generales no se puede comparar con modelos de referencia.
+- El tamano de 252,73 M de parametros es pequeno para razonamiento complejo y para generacion de codigo de larga extension; los usos declarados son de investigacion y prototipado.
+- El soporte linguistico declarado se limita a japones, ingles y codigo; no hay datos de rendimiento en castellano ni en otras lenguas.
+- No se documenta alineacion por RLHF o DPO; la fase 2 usa SFT enmascarado sobre 12.000 turnos, por lo que el riesgo de respuestas no deseadas o alucinaciones no esta caracterizado.
+- Riesgo de alucinacion no cuantificado en la informacion disponible.
+- Sesgos conocidos no documentados en la informacion disponible.
+- La licencia MIT permite uso comercial, pero el modelo depende de un formato de pesos propietario (`.galois`, `GALFLAG1`) y de un runtime propio en Rust y CUDA; no hay conversiones a GGUF ni safetensors documentadas.
+- El rendimiento declarado se midio en una unica configuracion (RTX 5060 Ti 16 GB con CUDA `sm_120`), por lo que no hay garantia de extrapolacion a otras GPU.
+- La codificacion UTF-8 garantizada por DFA elimina cortes invalidos, pero no garantiza correccion semantica del texto generado.
 
 ## Enlaces
 
-- Modelo en Hugging Face: https://huggingface.co/mikan-919/galois-0.1-255m
-- Repositorio GitHub: https://github.com/mikan-919/galois
+- Hugging Face: https://huggingface.co/mikan-919/galois-0.1-255m
+- Repositorio del proyecto: https://github.com/mikan-919/galois
 - Paper I (MES-KV): https://doi.org/10.5281/zenodo.25060605
 - Paper II (MES-MoE): https://doi.org/10.5281/zenodo.25129971
 - Paper III (ICENet v2): https://doi.org/10.5281/zenodo.25142663
-- DOI conceptual de la trilogía: https://doi.org/10.5281/zenodo.25141387
-- Referencia de invariancia de prefijo (Altena, 2026): https://doi.org/10.5281/zenodo.25148415
+- DOI de concepto de la trilogia: https://doi.org/10.5281/zenodo.25141387
+- Referencia Altena (2026) citada en el benchmark: https://doi.org/10.5281/zenodo.25148415

@@ -2,105 +2,90 @@
 
 ## Resumen
 
-El repositorio AI-KSK/ksk-video-220-comfyui-workflows no es un modelo de IA en sentido estricto, sino un paquete de flujos de trabajo (workflows) de ComfyUI publicado por el creador AI-KSK como material complementario de un episodio de video comparativo. El contenido principal son dos archivos JSON de grafos de ComfyUI: uno para edicion de imagen individual con JoyAI-Image-Edit (13 nodos) y otro para comparacion entre JoyAI y Qwen-Image-Edit 2511 (51 nodos).
+AI-KSK/ksk-video-220-comfyui-workflows no es un modelo de IA, sino un repositorio de flujos de trabajo (workflows) para ComfyUI que acompañan al episodio 220 de la serie AI-KSK. El episodio consiste en una comparativa de once pruebas entre dos modelos de edición de imagen de terceros, JoyAI-Image-Edit y Qwen-Image-Edit 2511, centrada en instrucciones multi-paso, control de cámara y cambios de punto de vista. El repositorio distribuye dos archivos JSON de grafos, no pesos de modelos.
 
-El proposito del repositorio es documentar una comparativa de once pruebas entre JoyAI-Image-Edit y Qwen-Image-Edit 2511, centrada en instrucciones de multiples pasos, control de camara y cambios de punto de vista. La tesis del autor es que la "edicion progresiva" (progressive prompting) es la diferencia real entre ambos sistemas a la hora de ejecutar ediciones compuestas.
+Los grafos están construidos sobre modelos de terceros que el autor no entrena ni redistribuye: Qwen-Image-Edit y Z-Image Turbo, además de otros checkpoints como Wan2.1 VAE, ae.safetensors y LoRAs. El valor del repositorio es la conexión de nodos, los ajustes concretos y el registro de lo que falló, empaquetado como material reproducible del episodio. El tamaño del repositorio es de 0,0 GB, coherente con que solo contiene grafos y dos imágenes de portada.
 
-Es relevante como recurso practico para desarrolladores que trabajan con pipelines de edicion de imagen en ComfyUI, ya que incluye los valores de UNET, CLIP, VAE y LoRA extraidos directamente de los JSON, asi como la tecnica de prompt progresivo. No contiene pesos de modelo, datos de entrenamiento ni informacion de arquitectura de los sistemas comparados.
+Es relevante ahora por su temática: la edición progresiva de imagen (instrucciones encadenadas sobre una misma imagen) frente a la edición de un solo paso, un área donde la calidad de los modelos de imagen todavía varía mucho. No incluye benchmarks de latencia ni resultados numéricos.
 
-## Especificaciones tecnicas
+## Especificaciones técnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | no disponible (el repositorio contiene workflows JSON, no pesos de modelo) |
-| Parametros totales | no disponible |
-| Parametros activos | no disponible |
-| Longitud de contexto | no disponible |
-| Tipos de cuantizacion | no disponible |
+| Arquitectura | No aplica: repositorio de grafos ComfyUI; los modelos referenciados son de terceros (Qwen-Image-Edit, Z-Image Turbo, Wan2.1 VAE) |
+| Parametros totales | No disponible (los pesos no se redistribuyen) |
+| Parametros activos | No aplica |
+| Longitud de contexto | No disponible |
+| Tipos de cuantizacion | No disponible; los grafos referencian archivos bf16, fp8_scaled y pth |
 | Idiomas soportados | en |
-| Licencia | other |
-| Formato de pesos | no disponible (archivos de workflow JSON de ComfyUI) |
+| Licencia | other (contenidos del repo: Apache-2.0 según el autor; modelos de terceros con sus propias condiciones) |
+| Formato de pesos | JSON de grafos ComfyUI; los modelos referenciados son safetensors y pth |
 
 ## Arquitectura y entrenamiento
 
-No se proporciona informacion sobre arquitectura de red neuronal, datos de entrenamiento, numero de tokens, composicion del dataset ni tecnicas de alineacion (RLHF/DPO) para ningun modelo. El repositorio no incluye pesos ni checkpoints: su contenido son dos grafos de ComfyUI en formato JSON.
+El repositorio no entrena ningún modelo. Los grafos son circuitos de nodos ComfyUI (64 nodos en total repartidos en dos archivos: `JoyAI Image单图编辑.json` con 13 nodos y `JoyAI Image对比2511.json` con 51 nodos) que cargan checkpoints, LoRAs y VAEs externos, aplican prompts y guardan o previsualizan imágenes. La composición de nodos medida incluye tres nodos `Note`, tres `SaveImage`, tres `KepStringLiteral`, tres `LoadImage`, tres `LoraLoaderModelOnly` y tres `PreviewImage`.
 
-Los grafos documentan la composicion de nodos necesaria para ejecutar edicion de imagen con JoyAI-Image-Edit y con Qwen-Image-Edit 2511 dentro de ComfyUI, incluyendo los valores de UNET, CLIP, VAE y LoRA parseados de los propios JSON. La innovacion tecnica descrita no es arquitectonica sino de uso: la tecnica de "prompt progresivo" para que las ediciones compuestas se apliquen correctamente en lugar de perderse en instrucciones multi-paso.
+Los grafos se dejan tal como se exportaron, con el diseño de nodos original y los ajustes que se usaron realmente, incluso los incómodos. Las dependencias externas son ComfyUI (compilación reciente) y ComfyUI-LayerStyle. Los modelos referenciados son: `JoyAI-Image-Und-merger_bf16.safetensors`, `Qwen-Image-Edit-2511-Lightning-4steps-V1.0-bf16.safetensors`, `Wan2.1_VAE.pth`, `ae.safetensors`, `joy_image_transformer.safetensors`, `lenovo__z.safetensors`, `qwen_2.5_vl_7b_fp8_scaled.safetensors`, `qwen_3_4b.safetensors`, `qwen_image_edit_2511_bf16.safetensors`, `qwen_image_vae.safetensors`, `z_image_turbo_bf16.safetensors` y `zit_fdpo_v1.safetensors`. Los grafos resuelven estos archivos por nombre exacto.
 
 ## Capacidades
 
-- Edicion de imagen mediante instrucciones en lenguaje natural, ejecutada a traves de grafos de ComfyUI.
-- Edicion progresiva: aplicacion de instrucciones compuestas mediante prompts encadenados.
-- Control de camara y cambios de punto de vista (con al menos un fallo documentado en las pruebas del autor).
-- Comparacion directa entre JoyAI-Image-Edit y Qwen-Image-Edit 2511 en un mismo grafo de 51 nodos.
-- Soporte de flujos de trabajo reutilizables exportables como JSON de ComfyUI.
-- Idioma de los prompts y documentacion: ingles.
-- No se documentan capacidades de generacion de texto, codigo, matematicas, tool calling, agentes, vision general ni audio.
+- Edición de imagen de una sola toma a partir de una imagen de entrada y un prompt de texto.
+- Comparativa directa entre JoyAI-Image-Edit y Qwen-Image-Edit 2511 en once pruebas centradas en instrucciones multi-paso.
+- Control de cámara y cambios de punto de vista dentro del grafo comparativo.
+- Carga e intercambio de hasta tres LoRAs sin recablear el grafo (nodos `LoraLoaderModelOnly`).
+- Previsualización intermedia de cada etapa antes de lanzar un render largo.
+- Guardado de salida en PNG mediante tres nodos `SaveImage`.
+- Generación de imagen con Z-Image Turbo en 8 pasos (según la arquitectura referenciada).
 
 ## Casos de uso
 
-- Evaluacion de modelos de edicion de imagen: el grafo de 51 nodos permite ejecutar la misma instruccion sobre JoyAI-Image-Edit y Qwen-Image-Edit 2511 y comparar resultados lado a lado en una sola sesion de ComfyUI.
-- Aprendizaje de prompt progresivo: sirve como referencia practica para encadenar instrucciones de edicion compuesta y evitar que los cambios se diluyan en prompts largos.
-- Prototipado de pipelines de edicion en ComfyUI: los JSON incluyen los valores de UNET, CLIP, VAE y LoRA, lo que facilita reconstruir el entorno y adaptarlo a otros modelos.
-- Control de camara en postproduccion: el flujo de JoyAI permite experimentar con cambios de punto de vista, aunque el propio autor advierte de al menos un fallo en esta prueba.
-- Conversion de materiales en imagenes comerciales: util para probar la sustitucion de materiales (por ejemplo, textiles o acabados industriales), terreno donde el autor senala que 2511 obtiene mejores resultados.
-- Reproduccion de tutoriales en video: los workflows acompanan a los episodios en YouTube y Bilibili, lo que permite seguir el tutorial con exactamente los mismos grafos.
-- Docencia y formacion en generacion de imagen: material listo para usar en talleres sobre ComfyUI y edicion basada en instrucciones.
+- Evaluación comparativa de modelos de edición de imagen: ejecutar el grafo de 51 nodos con la misma imagen y prompt en ambos modelos para comparar resultados de instrucciones multi-paso en un entorno local reproducible.
+- Revisión de un flujo de edición progresiva: re-ejecutar solo la etapa que falla en la cadena de nodos en lugar de repetir todo el render, gracias a los nodos de previsualización intermedios.
+- Experimentación con LoRA de estilo: usar los tres `LoraLoaderModelOnly` para intercambiar adaptadores concretos y medir su impacto en el resultado de la edición (cargando de uno en uno según las advertencias del autor).
+- Prototipado de edición con control de cámara: aplicar prompts que describen cambios de punto de vista a fotografías existentes y comprobar la coherencia geométrica dentro del grafo comparativo.
+- Base para flujos propios: reutilizar el cableado de nodos y los ajustes como plantilla para construir pipelines de edición de imagen en ComfyUI sin partir de cero.
+- Documentación de fallos: el repositorio conserva los ajustes originales que se ejecutaron, sirviendo como registro de qué configuraciones fallaron y por qué en comparativas de modelos de imagen.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks numericos en la informacion disponible. El autor describe una comparativa cualitativa de once pruebas, con las siguientes conclusiones textuales:
-
-| Prueba | Resultado segun el autor |
-|---|---|
-| Control de camara | JoyAI fallo al menos en una prueba; la ventaja no es limpia |
-| Conversion de materiales | 2511 mejor en materiales industriales y acabado comercial general |
-| Edicion multi-imagen | Derrota clara para la build de JoyAI no-Plus |
-| Edicion progresiva multi-paso | Diferencia principal a favor de JoyAI segun la tesis del episodio |
-
-No se aportan puntuaciones, metricas objetivas ni tamanos de muestra mas alla del recuento de once pruebas.
+No se han publicado resultados de benchmarks en la informacion disponible. El autor indica explícitamente que no se publica ninguna medición de tiempo de ejecución y que el rendimiento depende de la GPU, la resolución, el número de pasos y los ajustes de offload.
 
 ## Requisitos de hardware
 
-- VRAM estimada: no disponible. Depende de los modelos UNET, CLIP, VAE y LoRA referenciados en los JSON, cuyos requisitos no se detallan en la informacion proporcionada.
-- GPU recomendadas: no disponible.
-- Compatibilidad con GPU de consumo: no disponible.
-- Opciones de despliegue: ComfyUI es el unico entorno documentado; los flujos tambien estan publicados en RunningHub como workflows alojados.
-- Latencia y throughput: no disponible.
+- VRAM: no disponible. Depende de los checkpoints que se carguen (en el repositorio figuran, entre otros, `qwen_2.5_vl_7b_fp8_scaled.safetensors`, `qwen_3_4b.safetensors` y `qwen_image_edit_2511_bf16.safetensors`), así como de la resolución y los ajustes de offload.
+- GPU recomendadas: no disponible. El autor no publica requisitos de GPU.
+- Encaje en GPU de consumo: no disponible.
+- Opciones de despliegue: ComfyUI (compilación reciente) con la extensión ComfyUI-LayerStyle; el autor enlaza dos copias ejecutables en RunningHub.
+- Latencia y throughput: no disponibles; no se ha publicado ningún benchmark de tiempo real.
 
 ## Comparativa con modelos similares
 
-La informacion disponible no permite una comparativa de especificaciones tecnicas, ya que no se aportan parametros, contexto ni licencias de los modelos implicados. La unica comparacion documentada es la cualitativa del episodio:
-
-| Aspecto | JoyAI-Image-Edit | Qwen-Image-Edit 2511 |
-|---|---|---|
-| Edicion progresiva multi-paso | Ventaja segun el autor | Inferior en este aspecto |
-| Control de camara | Fallo en al menos una prueba | No documentado como fallo |
-| Materiales industriales | Inferior | Mejor segun el autor |
-| Acabado comercial | Inferior | Mejor segun el autor |
-| Edicion multi-imagen | Derrota clara (build no-Plus) | Superior |
-| Parametros, contexto, licencia | no disponible | no disponible |
+| Aspecto | Este repositorio (AI-KSK) | JoyAI-Image-Edit (referenciado) | Qwen-Image-Edit 2511 (referenciado) |
+|---|---|---|---|
+| Tipo | Flujos ComfyUI (JSON) | Modelo de edición de imagen | Modelo de edición de imagen |
+| Parametros | No aplica | No disponible | No disponible |
+| Contexto | No aplica | No disponible | No disponible |
+| Licencia | other (contenidos Apache-2.0) | No disponible | No disponible |
+| Disponibilidad | Repo Hugging Face, espejos en ModelScope, Civitai y RunningHub | Pesos de terceros, no redistribuidos | Pesos de terceros, no redistribuidos |
 
 ## Limitaciones y advertencias
 
-- El repositorio no contiene un modelo: son workflows JSON de ComfyUI, por lo que no puede evaluarse como modelo de IA ni desplegarse de forma autonoma.
-- La licencia es "other" y no se detalla su texto; antes de un uso comercial hay que verificar las condiciones reales en el repositorio.
-- La comparativa es cualitativa, de once pruebas y sin metricas objetivas; no debe tomarse como evidencia de rendimiento general.
-- El propio autor reconoce que JoyAI fallo en al menos una prueba de control de camara, que 2511 fue mejor en conversion de materiales y acabado comercial, y que la edicion multi-imagen es una derrota clara para la build no-Plus de JoyAI.
-- El repositorio incluye enlaces de afiliado y de invitacion (88API, RunningHub) con posible beneficio economico para el autor; conviene tratarlos como contenido promocional.
-- El idioma documentado es unicamente ingles.
-- El tamano del repositorio es de 0.0 GB y no registra descargas ni likes, lo que limita la validacion por parte de la comunidad.
-- Riesgo de sesgos y alucinacion de los modelos subyacentes: no evaluable con la informacion disponible.
+- Los grafos resuelven los pesos por nombre exacto; si los archivos se renombran o se colocan en otra subcarpeta, los cargadores fallan de forma silenciosa o ruidosa según el nodo.
+- Apilar varios LoRAs multiplica su efecto en lugar de mezclarlo; el autor recomienda cargar una sola variación (de movimiento o de estilo) cada vez.
+- Los resultados dependen del hardware y de la versión: un grafo que funciona en una compilación de ComfyUI puede fallar en otra sin cambiar el JSON.
+- Los modelos referenciados son liberaciones de terceros bajo sus propias condiciones; este repositorio no redistribuye pesos ni reclama haberlos entrenado. Para uso comercial hay que revisar la licencia de cada modelo referenciado.
+- Solo inglés como idioma declarado en los metadatos del repositorio.
+- No hay benchmarks ni mediciones de latencia publicadas; cualquier estimación de rendimiento sería no verificada.
+- Riesgo de alucinación y sesgos: no hay documentación al respecto, pero los modelos de imagen subyacentes pueden introducir artefactos o desviaciones en la edición.
 
 ## Enlaces
 
-- Repositorio en Hugging Face: https://huggingface.co/AI-KSK/ksk-video-220-comfyui-workflows
-- Video en YouTube: https://youtu.be/uv7JK5-X0jc
-- Video original en Bilibili: https://www.bilibili.com/video/BV1MEQbBsE5z/
-- Workflow JoyAI edicion de imagen individual (RunningHub): https://www.runninghub.ai/post/2072999122329968640?inviteCode=rh-v1111
-- Workflow comparativa JoyAI vs 2511 (RunningHub): https://www.runninghub.ai/post/2072999121122009088?inviteCode=rh-v1111
-- Mirror en ModelScope: https://modelscope.cn/models/Sunjian520/ksk-video-220-comfyui-workflows
-- Workflow en Civitai (edicion individual): https://civitai.com/models/3066063
-- Workflow en Civitai (comparativa 2511): https://civitai.com/models/3066065
-- Recursos del creador en Quark: https://pan.quark.cn/s/b9834d4d8f98
-- Plataforma 88API (enlace de afiliado): https://88api.ai/sign-up?aff=usx3
+- Hugging Face: https://huggingface.co/AI-KSK/ksk-video-220-comfyui-workflows
+- Tutorial en Bilibili (en chino): https://www.bilibili.com/video/BV1MEQbBsE5z/
+- Tutorial en YouTube: https://www.youtube.com/watch?v=uv7JK5-X0jc
+- Copia ejecutable en RunningHub: https://www.runninghub.ai/post/2072999121122009088?inviteCode=rh-v1111
+- Copia ejecutable en RunningHub: https://www.runninghub.ai/post/2072999122329968640?inviteCode=rh-v1111
+- Paquete en Quark: https://pan.quark.cn/s/b9834d4d8f98
+- Espejo en ModelScope: https://modelscope.cn/models/Sunjian520/ksk-video-220-comfyui-workflows
+- Civitai (JoyAI Image单图编辑): https://civitai.com/models/3066063
+- Civitai (JoyAI Image对比2511): https://civitai.com/models/3066065

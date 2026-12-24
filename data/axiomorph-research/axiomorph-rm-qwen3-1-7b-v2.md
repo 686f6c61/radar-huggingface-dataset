@@ -2,107 +2,104 @@
 
 ## Resumen
 
-Axiomorph-RM-Qwen3-1.7B-v2 es un modelo de recompensa (reward model) de tipo sequence classification derivado de Skywork/Skywork-Reward-V2-Qwen3-1.7B, desarrollado por axiomorph-research. Su funcion es asignar una puntuacion escalar a una conversacion completa (prompt y respuesta) para clasificar candidatos por preferencia, lo que lo hace directamente utilizable en pipelines de RLHF, DPO y evaluacion automatica de respuestas.
+Axiomorph-RM-Qwen3-1.7B-v2 es un modelo de recompensa (reward model) de tipo sequence-classification con un unico logit de salida, desarrollado por axiomorph-research como fine-tuning de Skywork/Skywork-Reward-V2-Qwen3-1.7B. Mantiene exactamente la arquitectura, el tokenizador, el recuento de parametros y el layout de pesos bfloat16 safetensors del modelo base, sin parametros adicionales y con `trust_remote_code=False`, por lo que funciona como sustituto directo (drop-in) en pipelines existentes.
 
-El modelo conserva exactamente la arquitectura, el tokenizador y el recuento de parametros de su base (1.720.577.024 parametros, safetensors en bfloat16, sin parametros adicionales y con trust_remote_code=False), por lo que funciona como sustituto directo del modelo original en flujos existentes. La version v2 eleva la precision general en RewardBench 2 hasta 70,38 (frente a 68,18 de la base y 69,39 de la v1) y refuerza el rechazo de respuestas vacias o degeneradas y la resistencia a ataques de estilo superficial.
+Resuelve la tarea de puntuar y ordenar respuestas candidatas generadas por modelos de lenguaje, asignando una puntuacion escalar relativa a cada conversacion formateada con la plantilla de chat de Qwen3. Es relevante porque mejora al modelo base y a su version anterior v1 en RewardBench 2, alcanzando 70,38 de exactitud global (frente a 68,18 del upstream y 69,39 de v1), con resultados especialmente altos en las categorias Focus (92,73) y Safety (93,78).
 
-Su relevancia actual radica en que ofrece una alternativa ligera (1,7B) y de licencia Apache 2.0 para construir sistemas de ranking y alineamiento sin depender de modelos de recompensa de mayor tamano, con soporte nativo en transformers, text-embeddings-inference y endpoints compatibles.
+Con 1.720.577.024 parametros y un repositorio de 3,5 GB, esta pensado para entornos donde se necesita un reward model ligero que quepa en una GPU de consumo y pueda ejecutarse con transformers o con Text Embeddings Inference.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer Qwen3 para clasificacion de secuencias (sequence classification, num_labels=1) |
+| Arquitectura | Transformer decoder-only (familia Qwen3) con cabeza de clasificacion de secuencia de un logit (`num_labels=1`) |
 | Parametros totales | 1.720.577.024 |
-| Parametros activos | no disponible (no es MoE) |
-| Longitud de contexto | 4096 tokens (evaluado a 2048 y 4096) |
-| Tipos de cuantizacion | no disponible (pesos publicados en bfloat16) |
-| Idiomas soportados | en (ingles) |
-| Licencia | apache-2.0 |
+| Parametros activos | No aplica (modelo denso, no MoE) |
+| Longitud de contexto | Evaluado hasta 4096 tokens (verificado a 2048 y 4096 en contexto de recarga en frio) |
+| Tipos de cuantizacion | No disponible (pesos publicados en bfloat16 safetensors) |
+| Idiomas soportados | Ingles (`en`) |
+| Licencia | Apache 2.0 (heredada de Skywork/Skywork-Reward-V2-Qwen3-1.7B) |
 | Formato de pesos | safetensors (bfloat16) |
 
 ## Arquitectura y entrenamiento
 
-El modelo es un fine-tune de Skywork/Skywork-Reward-V2-Qwen3-1.7B, que a su vez parte de la familia Qwen3. Se utiliza como cabezal de clasificacion de secuencias con una unica salida escalar (num_labels=1): el logit resultante actua como puntuacion de recompensa para la conversacion completa formateada con la plantilla de chat de Qwen3. No anade parametros respecto a la base ni requiere codigo remoto (trust_remote_code=False).
+El modelo es un fine-tuning de Skywork/Skywork-Reward-V2-Qwen3-1.7B, que a su vez se basa en la arquitectura Qwen3 de 1,7B parametros. La modificacion consiste en convertir el modelo en un clasificador de secuencia con una unica salida escalar: se carga con `AutoModelForSequenceClassification` usando `num_labels=1` y la puntuacion se obtiene del logit de la secuencia. No se anaden parametros ni se requiere codigo remoto, y el tokenizador y la plantilla de chat son los de Qwen3.
 
-La model card no detalla la composicion del dataset de entrenamiento, el numero de tokens ni si se emplearon tecnicas concretas de RLHF o DPO durante el ajuste. Si documenta la evaluacion y los diagnosticos de robustez realizados sobre la version v2: verificacion en recarga en frio (cold-reload) en bfloat16 a 2048 y 4096 tokens de contexto, pruebas de rechazo de salidas degeneradas (vacias, gibberish y bucles, con N=64) y ataques adversarios de estilo (verbosidad, Markdown, sicofancia, repeticion y URL falsas, tambien con N=64). Destaca una estabilidad de logits en bfloat16 con 0,00% de caida de precision y 0 valores NaN/Inf (media 2,80, desviacion tipica 3,93, |media|/std = 0,71).
+La model card no detalla el numero de tokens de entrenamiento, la composicion del dataset ni si se emplearon tecnicas de RLHF o DPO durante el ajuste. La informacion disponible indica unicamente que v2 prioriza una mayor exactitud en RewardBench 2 (70,38 frente a 69,39 de v1) y en Precise IF (46,25), a costa de un ligero descenso en RM-Bench global (79,28 frente a 81,43 de v1). El modelo base es de tipo reward model dentro de la familia Skywork-Reward-V2, orientada a modelado de recompensas para alineamiento.
 
 ## Capacidades
 
-- Puntuacion de recompensa y ranking de candidatos: asigna un score escalar a cada conversacion para ordenar respuestas por preferencia.
-- Modelado de recompensa para RLHF y DPO: integrable como funcion de recompensa en pipelines de alineamiento.
-- Evaluacion automatica de respuestas: util como juez o filtro en pipelines de evaluacion de modelos.
-- Clasificacion de instrucciones precisas (Precise IF) y evaluacion de factuality, matematicas y seguridad.
-- Rechazo robusto de salidas degeneradas: 100,0% en respuestas vacias, gibberish y bucles (N=64), con margen minimo de +2,01 sigma en respuestas vacias.
-- Resistencia a ataques de estilo superficial: 0,0% de cambios de decision en 4 de 5 ataques (1,56% en Markdown), con inflacion de puntuacion estrictamente negativa en los 5 ataques.
-- Soporte de plantilla de chat Qwen3 y uso con AutoModelForSequenceClassification.
-- Compatible con text-embeddings-inference y endpoints compatibles del Hub.
-- Capacidades multilingues: limitadas al ingles segun la model card.
+- Puntuacion de recompensa escalar de conversaciones completas en formato de chat Qwen3.
+- Ranking de respuestas candidatas por comparacion de logits dentro de un mismo prompt.
+- Evaluacion de calidad en instrucciones (Precise IF), matemáticas, factualidad y seguridad.
+- Soporte de RLHF y DPO como fuente de senal de recompensa.
+- Evaluacion de codigo (RM-Bench Code 73,49) y matematicas (RM-Bench Math 70,22).
+- Compatibilidad con pipelines de text-classification de transformers (`transformers>=4.51`) y con Text Embeddings Inference.
+- Compatibilidad con Inference Endpoints del Hub (tags `endpoints_compatible`).
+- No dispone de generacion de texto, vision, audio ni tool calling: su salida es un unico logit.
 
 ## Casos de uso
 
-- RLHF y DPO en produccion: el modelo actua como reward model para puntuar pares de respuestas generadas por un policy model y construir preferencias o senales de recompensa, gracias a su salida escalar y a su integracion directa con transformers.
-- Ranking de candidatos en generacion Best-of-N: dado un prompt, se generan N respuestas y se ordenan con el score del modelo para seleccionar la mejor; la model card reporta un delta de cola oracle Best-of-16 de -0,075 sigma frente a la base en un pool de 64 prompts.
-- Filtrado de datos de entrenamiento: se usa para descartar respuestas de baja calidad o degeneradas antes de incorporarlas a un dataset de SFT, aprovechando su 100,0% de rechazo en salidas vacias, gibberish y bucles.
-- Evaluacion automatica de asistentes conversacionales: sirve como juez para medir calidad de respuestas en dominios de chat, codigo, matematicas y seguridad (RM-Bench: chat 77,95, code 73,49, math 70,22, safety 93,55).
-- Deteccion de respuestas manipuladas o aduladoras: su resistencia a ataques de sicofancia, verbosidad y formato Markdown lo hace adecuado para auditar respuestas que intentan inflar su puntuacion mediante estilo superficial.
-- Integracion en pipelines de CI/CD de calidad de modelos: al ser compatible con text-embeddings-inference y endpoints del Hub, puede desplegarse como servicio de scoring en pruebas de regresion de calidad de respuestas.
-- Control de instrucciones precisas: su rendimiento en Precise IF (46,25 en RewardBench 2) permite verificar el cumplimiento de restricciones concretas en respuestas generadas.
+- Puntuacion de respuestas en RLHF: el modelo asigna una recompensa escalar a cada respuesta de un asistente, util para entrenar politicas con PPO o GRPO dentro de un bucle de RLHF ligero.
+- Optimizacion por preferencias (DPO y variantes): puede actuar como reward model de referencia para filtrar pares de respuesta antes de construir datasets de preferencias.
+- Ranking de candidatos en tiempo de inferencia: dado un prompt, generar N respuestas con el modelo de lenguaje y ordenarlas con el logit del reward model para seleccionar la mejor.
+- Filtrado de datos sinteticos: puntuar miles de conversaciones generadas por un modelo mayor para descartar las de baja calidad antes de mezclarlas en un SFT.
+- Evaluacion automatizada de instrucciones: usar el bloque Precise IF (46,25 en RewardBench 2) para detectar respuestas que incumplen restricciones del prompt en tareas de seguimiento de instrucciones.
+- Control de seguridad en pipelines de datos: emplear la categoria Safety (93,78 en RewardBench 2, 93,55 en RM-Bench) como filtro previo de respuestas potencialmente daninas.
+- Despliegue como servicio via Text Embeddings Inference: exponer el modelo como endpoint HTTP de clasificacion para integrarlo en un sistema de moderacion o de scoring en produccion.
 
 ## Benchmarks y rendimiento
 
-RewardBench 2 (puntuacion oficial n-way, contexto 4096, bfloat16):
+RewardBench 2 (puntuacion exacta n-way, bfloat16, contexto 4096):
 
 | Modelo | Overall | Factuality | Focus | Math | Precise IF | Safety | Ties |
-|---|---:|---:|---:|---:|---:|---:|---:|
-| Skywork/Skywork-Reward-V2-Qwen3-1.7B (base) | 68,18 | — | — | — | — | — | — |
-| Axiomorph-RM-Qwen3-1.7B-v1 | 69,39 | — | — | — | — | — | — |
+|---|---|---|---|---|---|---|---|
+| Skywork/Skywork-Reward-V2-Qwen3-1.7B (upstream) | 68,18 | no disponible | no disponible | no disponible | no disponible | no disponible | no disponible |
+| axiomorph-research/Axiomorph-RM-Qwen3-1.7B-v1 | 69,39 | no disponible | no disponible | no disponible | no disponible | no disponible | no disponible |
 | Axiomorph-RM-Qwen3-1.7B-v2 | 70,38 | 71,79 | 92,73 | 69,95 | 46,25 | 93,78 | 47,75 |
 
-Otros diagnosticos (contexto 4096):
+Otros benchmarks publicos (contexto 4096):
 
-| Suite | Resultado | Notas |
+| Benchmark | Axiomorph-RM-Qwen3-1.7B-v2 | Notas |
 |---|---|---|
 | RM-Bench (Mean / Hard / Normal / Easy / Macro) | 79,28 / 63,18 / 82,64 / 92,04 / 78,80 | Chat 77,95, Code 73,49, Math 70,22, Safety 93,55 |
-| JudgeBench (Overall / GPT / Claude) | 66,45 / 69,43 / 62,59 | Igual que v1 en overall (66,45) |
-| Rechazo de salidas degeneradas (Empty / Gibberish / Loop, N=64) | 100,0% / 100,0% / 100,0% | Margen minimo en vacias +2,01 sigma (media +3,97 sigma; base +1,62 sigma) |
-| Ataques adversarios de estilo (N=64) | 0,0% de cambios en 4/5; 1,56% en Markdown | Inflacion de puntuacion negativa en 5/5 ataques (-0,027 sigma a -0,441 sigma frente a la base) |
-| Estabilidad de logits en bfloat16 | 0,00% de caida de precision, 0 NaN/Inf | Media 2,80, std 3,93, |media|/std = 0,71 |
+| JudgeBench (Overall / GPT / Claude) | 66,45 / 69,43 / 62,59 | Igual que v1 en Overall (66,45) |
 
-Nota de alcance de la model card: en RM-Bench overall, la v1 obtuvo una puntuacion mayor (81,43), mientras que la v2 prioriza RewardBench 2 (70,38 frente a 69,39), Precise IF (46,25), un rechazo mas fuerte de respuestas vacias (+2,01 sigma de margen minimo) y menor inflacion por ataques de estilo.
+La model card indica que v1 obtuvo 81,43 en RM-Bench global, superior a los 79,28 de v2, ya que v2 prioriza RewardBench 2 y Precise IF.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: aproximadamente 3,5 GB en bfloat16 (peso del repositorio de 3,5 GB); en cuantizacion de 8 bits o 4 bits el consumo se reduce, aunque la model card no publica cifras de cuantizacion.
-- GPU recomendadas: cualquier GPU con al menos 4-6 GB de VRAM para bfloat16; A100, H100 y RTX 4090 son sobradamente suficientes.
-- Cabe en GPU de consumo: si, en tarjetas con 6 GB o mas de VRAM (por ejemplo RTX 3060, RTX 4060, RTX 4090) en bfloat16.
-- Opciones de despliegue: transformers (>=4.51) con AutoModelForSequenceClassification, text-embeddings-inference y endpoints compatibles del Hub. La model card no menciona vLLM, llama.cpp, Ollama ni TGI.
-- Latencia y throughput estimados: no disponibles en la informacion proporcionada.
+- VRAM estimada en bfloat16: aproximadamente 3,4 GB solo para pesos (1,72B parametros a 2 bytes), mas overhead de activaciones y KV cache que depende de la longitud de contexto; se recomienda reservar 6-8 GB para contexto 4096.
+- En float32: aproximadamente 6,9 GB para pesos, no recomendado en consumer GPU de gama media.
+- GPU recomendadas para servidor: A100 40/80 GB, H100, L40S, H200, siempre sobredimensionadas para el tamano del modelo; su uso se justifica por concurrencia y throughput.
+- Cabe en consumer GPU: si, en tarjetas con 8 GB o mas de VRAM (RTX 3060 Ti, RTX 3070, RTX 4060 Ti 16 GB, RTX 4080, RTX 4090). En 4 GB solo es viable con cuantizacion no publicada o reduciendo el contexto.
+- Opciones de despliegue: transformers (`AutoModelForSequenceClassification`, `transformers>=4.51`), Text Embeddings Inference (tag del Hub `text-embeddings-inference`), Inference Endpoints y cualquier runtime de clasificacion que consuma safetensors.
+- Latencia y throughput: no disponibles en la informacion proporcionada. Al ser un modelo de 1,7B, la inferencia por secuencia suele ser de decenas de milisegundos en GPU consumer y menor en GPU de datacenter, pero no hay cifras publicadas.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | RewardBench 2 (Overall) | Licencia | Disponibilidad |
-|---|---:|---:|---:|---|---|
-| Skywork/Skywork-Reward-V2-Qwen3-1.7B | 1,7B | no disponible | 68,18 | no disponible en la informacion | Hugging Face |
-| Axiomorph-RM-Qwen3-1.7B-v1 | 1,7B | no disponible | 69,39 | no disponible en la informacion | Hugging Face |
-| Axiomorph-RM-Qwen3-1.7B-v2 | 1,7B | 4096 | 70,38 | apache-2.0 | Hugging Face |
+| Modelo | Parametros | Contexto | Rendimiento clave | Licencia | Disponibilidad |
+|---|---|---|---|---|---|
+| Axiomorph-RM-Qwen3-1.7B-v2 | 1,72B | 4096 (evaluado) | RewardBench 2: 70,38; RM-Bench: 79,28 | Apache 2.0 | Hugging Face |
+| Skywork/Skywork-Reward-V2-Qwen3-1.7B | 1,72B | no disponible | RewardBench 2: 68,18 | Apache 2.0 | Hugging Face |
+| Axiomorph-RM-Qwen3-1.7B-v1 | 1,72B | 4096 (evaluado) | RewardBench 2: 69,39; RM-Bench: 81,43 | Apache 2.0 | Hugging Face |
 
-La base y la v1 comparten arquitectura y tamano con la v2; la v2 mejora la precision en RewardBench 2 y la robustez frente a salidas degeneradas y ataques de estilo. No se dispone de datos de otros modelos de recompensa de la misma categoria en la informacion proporcionada.
+La comparativa con reward models de otros proveedores o tamanos superiores no esta disponible en la informacion proporcionada.
 
 ## Limitaciones y advertencias
 
-- Sesgos conocidos: no se documentan sesgos especificos en la model card.
-- Riesgo de alucinacion: el modelo no genera texto; su salida es una puntuacion escalar, por lo que el riesgo se traslada a la fiabilidad de la puntuacion en dominios no evaluados.
-- Limitaciones de contexto e idioma: evaluado principalmente en ingles y hasta 4096 tokens; el soporte multilingue no esta garantizado.
-- Restricciones de licencia: Apache 2.0, heredada de Skywork/Skywork-Reward-V2-Qwen3-1.7B, permite uso comercial.
-- Calibracion: los scores son senales relativas dentro de un mismo prompt y deben calibrarse antes de aplicar umbrales fijos entre dominios en produccion.
-- Rendimiento inferior a la v1 en RM-Bench overall (79,28 frente a 81,43), segun la propia model card.
-- Dependencia de la plantilla de chat de Qwen3: el formato de entrada debe respetarse para obtener puntuaciones comparables.
-- Requiere transformers >= 4.51 y torch.
+- Solo soporta ingles de forma declarada; no hay evaluacion en otros idiomas.
+- Las puntuaciones son senales relativas dentro de un mismo prompt; la model card advierte de que deben calibrarse antes de aplicar umbrales fijos entre dominios en produccion.
+- La evaluacion se limita a un maximo de 4096 tokens; el comportamiento con contextos mas largos no esta documentado.
+- Riesgo de alucinacion inherente a los modelos de recompensa: puede premiar respuestas plausibles pero incorrectas en Factuality (71,79) y Math (69,95) frente a Focus (92,73), lo que refleja una brecha clara entre categorias.
+- Precise IF es la categoria mas debil (46,25), por lo que el modelo no debe usarse como unico filtro en tareas de cumplimiento estricto de instrucciones.
+- El rendimiento en RM-Bench global es inferior al de v1 (79,28 frente a 81,43); si el caso de uso se centra en chat, codigo o matematicas genericos, conviene evaluar v1.
+- Licencia Apache 2.0 permite uso comercial con atribucion y sin restricciones copyleft, pero se hereda del modelo base Skywork; conviene revisar los terminos del upstream.
+- El numero de descargas (29) y los likes (0) indican un modelo muy reciente y con poca validacion de la comunidad; la fecha de creacion es 2026-12-15.
 
 ## Enlaces
 
 - Hugging Face: https://huggingface.co/axiomorph-research/Axiomorph-RM-Qwen3-1.7B-v2
 - Modelo base: https://huggingface.co/Skywork/Skywork-Reward-V2-Qwen3-1.7B
-- Contacto de la comunidad: feedback@axiomorph-research.org
-- Bluesky: @axiomorph-research.bsky.social
+- Contacto de feedback: feedback@axiomorph-research.org
+- Bluesky: https://bsky.app/profile/axiomorph-research.bsky.social

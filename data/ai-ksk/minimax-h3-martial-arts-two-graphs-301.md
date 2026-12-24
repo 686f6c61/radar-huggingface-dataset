@@ -2,87 +2,88 @@
 
 ## Resumen
 
-`AI-KSK/minimax-h3-martial-arts-two-graphs-301` no es un modelo de pesos, sino un paquete de flujos de trabajo (workflows) para ComfyUI orientados a la generacion de video de artes marciales con el modelo MiniMax H3. El repositorio contiene dos grafos JSON: uno de condicionamiento por primer y ultimo fotograma (119 nodos, 111 enlaces, 24 grupos, 46 tipos de nodo) y otro de multiples fotogramas clave (138 nodos, 152 enlaces, 25 grupos, 49 tipos de nodo). El autor es AI-KSK, y el paquete se publica como estado guardado de una sesion de ComfyUI, sin pesos, sin clips de entrada y sin audio incluidos.
+Este repositorio no contiene un modelo entrenado, sino un paquete de flujos de trabajo (workflows) para ComfyUI publicados por AI-KSK como episodio 301 de su serie. Concretamente, incluye dos grafos JSON para generar video de artes marciales con MiniMax H3, un modelo de video de terceros que no se redistribuye aqui. El repositorio aporta el cableado de nodos, los ajustes y la documentacion de los fallos encontrados, con 257 nodos repartidos entre los dos grafos.
 
-El interes practico del paquete esta en la pila de cinco LoRA que configura (una de textura filmica, una de movimiento de camara, dos de wushu y una turbo de 8 pasos) y en el uso de nodos `SetNode`/`GetNode` para compartir condicionamiento entre grupos sin cableados largos. El sampler guardado usa semilla fija `755708092963751`, 20 pasos, CFG 1, sampler `euler` y scheduler `simple` con denoise 1.
+La relevancia practica reside en que documenta una configuracion reproducible de un pipeline complejo: condicionamiento por primer y ultimo fotograma, una pila de cinco LoRA, sincronizacion labial guiada por audio, etapa de upscale/restauracion y ensamblaje MP4 mediante VideoHelperSuite. El tamano del repositorio es de 0,0 GB porque los pesos referenciados se cargan desde copias locales del usuario, resueltos por nombre exacto de fichero.
 
-Es relevante ahora como referencia reproducible para quien quiera montar un pipeline de video de accion en ComfyUI con MiniMax H3, pero conviene subrayar que el propio autor declara que no se ejecuto ninguna inferencia para este paquete: no hay clip renderizado, ni hoja A/B, ni medicion de tiempos. El tamano del repositorio es de 0.0 GB, lo que confirma que solo contiene JSON e imagenes de portada generadas por IA.
+Los grafos estan etiquetados para ingles y chino, y el contenido del repositorio (grafos y notas) se publica bajo Apache-2.0, mientras que los modelos referenciados tienen sus propias condiciones de terceros.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | no disponible (el paquete no incluye pesos; los grafos estan disenados para MiniMax H3 en ComfyUI) |
-| Parametros totales | no disponible |
-| Parametros activos | no disponible |
-| Longitud de contexto | no disponible |
-| Tipos de cuantizacion | no disponible |
-| Idiomas soportados | no disponible |
-| Licencia | no disponible |
-| Formato de pesos | no se incluyen pesos; se distribuyen archivos JSON de workflow de ComfyUI e imagenes JPG de portada |
+| Arquitectura | No disponible (repositorio de workflows; los grafos se construyen sobre MiniMax H3, modelo de video de terceros) |
+| Parametros totales | No disponible |
+| Parametros activos | No disponible |
+| Longitud de contexto | No disponible |
+| Tipos de cuantizacion | Referencias a pesos int8, fp16, fp32 y bf16 en los ficheros cargados por los grafos |
+| Idiomas soportados | Ingles y chino (etiquetas de la model card) |
+| Licencia | Apache-2.0 para el contenido del repositorio; pesos de terceros bajo sus propios terminos |
+| Formato de pesos | safetensors (MiniMax H3 y LoRA), .pth (RIFE 4.9); grafos en JSON de ComfyUI |
 
 ## Arquitectura y entrenamiento
 
-El repositorio no contiene un modelo entrenado ni informacion sobre arquitectura, datos de entrenamiento o tecnicas de alineacion. Lo que se distribuye son dos grafos de ComfyUI. El primero, `MiniMax H3 武打工作流.json`, tiene 119 nodos y 111 enlaces; el segundo, `MiniMax H3 武打工作流（多关键帧）.json`, tiene 138 nodos y 152 enlaces. Ambos cargan audio y lo recortan dentro del grafo, alimentan la parte de referencia con un cargador de video y ensamblan los valores de linea temporal con nodos matematicos y enteros (2 en el primer grafo, 8 en el segundo).
+El repositorio no entrena ningun modelo. Lo que contiene son dos grafos de ComfyUI (`01_MiniMax H3 武打工作流.json`, 119 nodos, y `02_MiniMax H3 武打工作流（多关键帧）.json`, 138 nodos) que orquestan MiniMax H3, descrito en la model card como modelo de referencia-a-video. La composicion de nodos documentada es: `GetNode` x50, `SetNode` x48, `LoadImage` x19, `Note` x10, `LoraLoader` x8 y `VHS_LoadVideo` x6, con 10 nodos cargadores de LoRA en total para permitir intercambiar adaptadores sin recablear el grafo.
 
-La pila de LoRA guardada es identica en ambos grafos: `Minimax H3真实电影质感V0.1_FeiHouRemix_v0.6_compat_v001_T8.safetensors` a 0.5 en modelo y 1.0 en clip; `camera_motion_h3_lora_v1_3000_pruned.safetensors` a 0.3 y 1.0; `wushu_spatial_physics_clean_2500.safetensors` a 0.3 y 1.0; y `wushu_action_fl2va_v7_2000step_no_adaln.safetensors` a 0.4 y 1.0. El autor menciona ademas una LoRA turbo de 8 pasos cargada a 0.8 y una LoRA de grano filmico, aunque no detalla sus nombres de archivo en la lista principal. Existe una tension documentada por el propio autor: la pila carga la turbo de 8 pasos a 0.8, pero el sampler guardado indica 20 pasos, por lo que recomienda verificar el numero efectivo de pasos en la interfaz de ejecucion.
+Los pesos referenciados por nombre de fichero incluyen `MiniMax-H3-int8.safetensors`, `minimax_h3_video_vae_fp16.safetensors`, `minimax_h3_audio_vae_fp32.safetensors`, `minimax_h3_fl2v_turbo_8step_v1.0_768p_comfyui_resized_avg_rank_64_bf16.safetensors`, `minimax_h3_latent_upscaler_3d_bf16.safetensors`, `qwen3vl_32b_minimax_h3_int8_convrot.safetensors`, `rife49.pth` y varios LoRA especificos de artes marciales y movimiento de camara. No se documenta numero de tokens de entrenamiento, composicion del dataset ni si hubo RLHF o DPO.
 
 ## Capacidades
 
-- Generacion de video de artes marciales con condicionamiento por primer y ultimo fotograma en el primer grafo.
-- Generacion con multiples fotogramas clave en el segundo grafo.
-- Mezcla de cinco LoRA especializadas: textura filmica, movimiento de camara, fisica espacial de wushu, accion de wushu y turbo de 8 pasos.
-- Pase opcional de movimiento de camara mediante la LoRA `camera_motion_h3_lora_v1_3000_pruned`.
-- Carga y recorte de audio dentro del propio grafo.
-- Entrada de video de referencia a traves de un cargador de video.
-- Reutilizacion de condicionamiento entre grupos mediante `SetNode`/`GetNode`.
-- No se documentan capacidades de tool calling, agentes, razonamiento multi-paso ni soporte multilingue, porque el paquete no es un modelo de lenguaje.
+- Generacion de video a partir de una o varias imagenes fijas, video fuente y pista de audio.
+- Condicionamiento por primer y ultimo fotograma (first/last-frame conditioning).
+- Pila de LoRA intercambiable: cinco adaptadores en el grafo, con 10 nodos cargadores disponibles.
+- Sincronizacion labial guiada por audio (audio-driven lip sync).
+- Etapa dedicada de upscale y restauracion, con upscaler latente 3D y RIFE 4.9 para interpolacion de fotogramas.
+- Ensamblaje de MP4 mediante VideoHelperSuite (`VHS_VideoCombine`).
+- Grafo multikeyframe para trabajos con varios fotogramas clave.
+- Soporte de prompt de texto (ingles y chino) ademas de las entradas visuales y de audio.
 
 ## Casos de uso
 
-- Reproduccion de un pipeline de video de accion en ComfyUI: cargar el JSON en una instalacion con MiniMax H3 y las cinco LoRA referenciadas permite reconstruir exactamente la topologia guardada por el autor, util como punto de partida para experimentar con los pesos de cada LoRA.
-- Prototipado de escenas de wushu con primer y ultimo fotograma: el primer grafo permite fijar el inicio y el final de una secuencia de combate, lo que sirve para generar transiciones controladas entre dos poses concretas.
-- Animacion a partir de multiples fotogramas clave: el segundo grafo, con 138 nodos y 8 nodos de linea temporal, esta pensado para secuencias con mas de dos puntos de control, adecuado para coreografias con varios hitos.
-- Ajuste de movimiento de camara: la LoRA de camara a 0.3 en modelo permite anadir un pase de movimiento sin reentrenar, util para dar dinamismo a planos de accion generados.
-- Estudio de fisica espacial en escenas de artes marciales: la LoRA `wushu_spatial_physics_clean_2500` a 0.3 esta orientada a mantener coherencia espacial en los golpes y desplazamientos, un caso de uso directo para quien luche contra artefactos de geometria en video generado.
-- Base para comparativas internas de pilas LoRA: al estar todos los valores de fuerza guardados, el paquete sirve como configuracion de referencia para A/B tests propios, aunque el autor advierte que no verifico la transferencia de esas fuerzas a material ajeno.
-- Integracion en flujos de produccion con RunningHub: el autor enlaza paginas de RunningHub para ambos grafos, de modo que se puede ejecutar el workflow en la nube sin montar el entorno local, util para pruebas rapidas antes de invertir en GPU.
+- Generacion de clips de artes marciales para previsualizacion de storyboard: el grafo de primer/ultimo fotograma permite fijar el encuadre inicial y final y dejar que el modelo interpole la accion, util para validar secuencias antes de rodaje real.
+- Prototipado de escenas de accion con LoRA especificos: los adaptadores `wushu_action_fl2va_v7_2000step_no_adaln` y `wushu_spatial_physics_clean_2500` permiten ajustar el estilo de movimiento sin reentrenar.
+- Doblaje o sincronizacion labial de video existente: el grafo acepta una pista de audio y un video fuente y aplica lip sync, adecuado para pruebas de localizacion de clips cortos.
+- Restauracion y ampliacion de material generado: la etapa de upscale latente 3D mas RIFE 4.9 permite pasar de una generacion a 768p a una salida de mayor resolucion y tasa de fotogramas.
+- Automatizacion de pipelines de contenido en ComfyUI: al ser grafos JSON exportados con nodos Get/Set, se pueden encadenar por lotes desde la API de ComfyUI para generar variantes con distintas semillas.
+- Documentacion de depuracion de pipelines: el repositorio conserva los ajustes que fallaron y el orden de nodos original, lo que sirve como referencia para diagnosticar fallos de carga de pesos o de versiones de ComfyUI.
+- Ejecucion remota sin GPU local: los enlaces a RunningHub permiten lanzar los mismos grafos en la nube con los pesos ya disponibles.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible. El autor indica explicitamente que el paquete no es una ejecucion de benchmark, ni una prueba de velocidad, ni una comparativa de calidad, y que no se ejecuto inferencia alguna: no hay clip renderizado, hoja A/B ni medicion de tiempos.
+No se han publicado resultados de benchmarks en la informacion disponible. La model card indica explicitamente que no se publica ningun benchmark de tiempo de reloj y que el tiempo de ejecucion depende de la GPU, la resolucion, el numero de pasos y los ajustes de offload.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible. El paquete no incluye pesos ni documenta requisitos de memoria para MiniMax H3.
-- GPU recomendadas: no disponible.
-- Compatibilidad con GPU de consumo: no disponible.
-- Opciones de despliegue: ComfyUI es el entorno natural de los grafos; el autor ofrece ademas paginas de RunningHub para ejecucion en la nube. No se documentan vLLM, llama.cpp, Ollama ni TGI, que no aplican a un modelo de video.
-- Latencia y throughput: no disponibles. No se realizo ninguna ejecucion para medirlos.
+- VRAM estimada para inferencia: no disponible. Los grafos referencian pesos int8, fp16, fp32 y bf16, pero no se indica el consumo agregado.
+- GPU recomendadas: no disponible en la documentacion.
+- Cabe en GPU de consumo: no disponible; la presencia de un modelo de video int8, un codificador Qwen3-VL de 32B en int8 y varias pilas de LoRA sugiere requisitos altos, pero no hay cifras publicadas.
+- Opciones de despliegue: ComfyUI con los nodos nativos LTX-2, ComfyUI-VideoHelperSuite, ComfyUI-KJNodes, ComfyUI-Easy-Use, rgthree-comfy, ComfyUI-LayerStyle y nodos ComfyMath/JSON extract. Alternativa en la nube via RunningHub.
+- Latencia y throughput: no disponibles.
 
 ## Comparativa con modelos similares
 
-No disponible. La informacion proporcionada no incluye datos de otros paquetes de workflows de video de artes marciales ni de modelos comparables de generacion de video, y el autor no establece comparaciones con alternativas.
+No disponible. El repositorio no es un modelo con pesos propios y no se han proporcionado datos de otros pipelines comparables.
 
 ## Limitaciones y advertencias
 
-- El repositorio no contiene pesos del modelo ni de las LoRA: solo JSON de workflow e imagenes de portada. Hay que obtener cada peso por separado y comprobar su licencia de forma individual.
-- No se ejecuto inferencia para este paquete, por lo que no hay evidencia de que los grafos funcionen tal cual ni de la calidad del resultado.
-- La portada incluida es un fotograma promocional generado por IA con marca de agua de plataforma, no una salida del workflow.
-- Existe una inconsistencia entre la LoRA turbo de 8 pasos cargada a 0.8 y el sampler guardado a 20 pasos; el autor recomienda verificar el numero efectivo de pasos en la interfaz antes de fiarse de los valores guardados.
-- Las fuerzas de las LoRA son los valores guardados en los widgets; su transferencia a material propio es una cuestion de prompt y movimiento que el paquete no verifica.
-- Las afirmaciones del titulo del video sobre movimiento y "mezcla de tres LoRA" son el marco del autor; el grafo en realidad carga cinco LoRA (accion de wushu, fisica espacial de wushu, movimiento de camara, turbo y grano filmico).
-- El paquete incluye enlaces de afiliado (RunningHub y 88API) que pueden beneficiar economicamente al autor; conviene tenerlo en cuenta al evaluar la independencia de las recomendaciones.
-- No hay informacion sobre sesgos, riesgo de alucinacion, limitaciones de contexto o idioma, ni restricciones de licencia para uso comercial, porque el paquete no es un modelo de lenguaje ni incluye pesos con licencia declarada.
+- Los grafos resuelven los pesos por nombre exacto de fichero; renombrar o mover los ficheros rompe los cargadores, de forma silenciosa o con error segun el nodo.
+- Apilar varios LoRA multiplica su efecto en lugar de mezclarlo; la documentacion recomienda cargar un solo movimiento o estilo cada vez.
+- Los resultados dependen del hardware y de la version de ComfyUI; un grafo que funciona en una build puede fallar en otra sin cambios en el JSON.
+- No se redistribuyen los pesos: el usuario debe obtener por su cuenta los modelos de terceros y respetar sus licencias.
+- La licencia Apache-2.0 cubre solo los grafos y notas; el uso comercial de los modelos MiniMax H3 y de los LoRA depende de sus terminos propios.
+- El repositorio tiene 0 descargas y 0 likes, sin pipeline declarado ni idiomas confirmados en metadatos; la madurez y el soporte son limitados.
+- Riesgo de alucinacion y sesgos: no evaluados en la documentacion disponible.
+- El enlace de 88API es un enlace de afiliado; el autor declara que puede recibir comision.
 
 ## Enlaces
 
-- Repositorio en Hugging Face: https://huggingface.co/AI-KSK/minimax-h3-martial-arts-two-graphs-301
-- Tutorial en YouTube: https://youtu.be/3Ak4mkrhOrY
-- Espejo en Bilibili: https://www.bilibili.com/video/BV1rBty6AENs/
-- Pagina de RunningHub (grafo simple): https://www.runninghub.ai/post/2096152360778584065?inviteCode=rh-v1111
-- Pagina de RunningHub (multiples fotogramas clave): https://www.runninghub.ai/post/2095907246101291010?inviteCode=rh-v1111
+- Hugging Face: https://huggingface.co/AI-KSK/minimax-h3-martial-arts-two-graphs-301
+- Tutorial en Bilibili (chino): https://www.bilibili.com/video/BV1rBty6AENs/
+- Tutorial en YouTube: https://www.youtube.com/watch?v=3Ak4mkrhOrY
+- Copia ejecutable en RunningHub (grafo 1): https://www.runninghub.ai/post/2095907246101291010?inviteCode=rh-v1111
+- Copia ejecutable en RunningHub (grafo 2): https://www.runninghub.ai/post/2096152360778584065?inviteCode=rh-v1111
+- Paquete en Quark drive: https://pan.quark.cn/s/9ec095b95838
 - Espejo en ModelScope: https://modelscope.cn/models/Sunjian520/minimax-h3-martial-arts-two-graphs-301
-- Civitai (grafo simple): https://civitai.com/models/3032693
-- Civitai (multiples fotogramas clave): https://civitai.com/models/3032
-- Plataforma 88API (enlace de afiliado del autor): https://88api.ai/sign-up?aff=usx3
+- Civitai (workflow): https://civitai.com/models/3032693
+- Civitai (multikeyframe): https://civitai.com/models/3032694
+- Plataforma API 88API (enlace de afiliado): https://88api.ai/sign-up?aff=usx3

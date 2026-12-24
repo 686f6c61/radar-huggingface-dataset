@@ -2,50 +2,51 @@
 
 ## Resumen
 
-novelka-decider es un modelo de decisión multilingüe desarrollado por KitsuMate como componente interno del proyecto Novelka, un sistema de rol conversacional. Se trata de un fine-tuning de `convaiinnovations/laya-multilingual`, un encoder ModernBERT-base, especializado en resolver dos tareas concretas de decisión: `yes_no` (etiquetada como `noul`) y `pick_best` (etiquetada como `choice`). El modelo no genera texto libre, sino que produce decisiones calibradas a partir de un contexto de conversación y una pregunta o conjunto de opciones.
+novelka-decider es un modelo discriminativo de decision de escenas narrativas desarrollado por KitsuMate. En lugar de generar texto, el modelo devuelve distribuciones de probabilidad sobre opciones discretas: responde preguntas binarias del tipo si/no y selecciona etiquetas entre un conjunto de alternativas. Se construye a partir de convaiinnovations/laya-multilingual, un encoder ModernBERT, afinado con cinco dominios del dataset KitsuMate/novelka-decision-dataset: emociones, general_rp, look_gate, outfits_rigs y tracker_gates.
 
-Con 321.908.998 parámetros totales y un tamaño de repositorio de 1,5 GB, el modelo está pensado para ejecutarse localmente con baja latencia, tanto en entornos nativos (PyTorch/safetensors) como en navegador o runtimes web mediante los bundles ONNX cuantizados incluidos en el repositorio. Su relevancia radica en ofrecer un mecanismo de decisión determinista y calibrado dentro de un pipeline de agentes de rol, evitando depender de un LLM generativo para tareas de bifurcación binaria o selección entre alternativas.
+Su proposito principal es el de Novelka, un reproductor de novelas visuales basado en IA, que lo emplea para escoger sprites, atuendos y fondos sin necesidad de invocar un modelo generativo de chat, reduciendo latencia y coste computacional.
 
-La licencia Apache 2.0 y el soporte de 13 idiomas (inglés, polaco, español, portugués, alemán, francés, ruso, japonés, coreano, árabe, turco, indonesio y vietnamita) lo hacen adecuado para aplicaciones multilingües. El modelo fue publicado el 16 de diciembre de 2026 y, en el momento de la consulta, no registra descargas ni likes en Hugging Face.
+El modelo cuenta con aproximadamente 321,9 millones de parametros y un contexto efectivo de 1024 tokens (con truncado selectivo que conserva los primeros 128 tokens de la escena y los ultimos). Se distribuye en formatos ONNX (cuantizado a 4 bits y en fp16) y en safetensors para la libreria laya, bajo licencia Apache 2.0, con soporte multilingue en quince idiomas.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Encoder ModernBERT-base (fine-tuning de `convaiinnovations/laya-multilingual`) |
+| Arquitectura | ModernBERT (encoder) afinado, con tareas de enmascarado y clasificacion discriminativa |
 | Parametros totales | 321.908.998 |
-| Parametros activos | No aplica (no es MoE) |
-| Longitud de contexto | No disponible de forma explícita; la truncación de estado usa `keep_head_tail` con `truncation_head_tokens = 128` |
-| Tipos de cuantizacion | Bundles ONNX cuantizados por variante (`onnx/model_<variant>.onnx`); variantes concretas no disponibles |
-| Idiomas soportados | Multilingüe: en, pl, es, pt, de, fr, ru, ja, ko, ar, tr, id, vi |
-| Licencia | Apache 2.0 |
-| Formato de pesos | PyTorch safetensors (`model.safetensors`) y ONNX cuantizado (`onnx/`) |
+| Parametros activos | no aplica (modelo denso, no MoE) |
+| Longitud de contexto | 1024 tokens (truncado a primeros 128 + cola) |
+| Tipos de cuantizacion | 4 bits (q4, 215 MB) y 16 bits (fp16, 645 MB) en ONNX; checkpoint PyTorch en safetensors |
+| Idiomas soportados | Multilingue: en, pl, es, pt, de, fr, ru, ja, ko, zh, ar, tr, id, vi |
+| Licencia | apache-2.0 |
+| Formato de pesos | ONNX (model_q4.onnx, model_fp16.onnx), safetensors, tokenizer.json |
 
 ## Arquitectura y entrenamiento
 
-El modelo se basa en un encoder ModernBERT-base, heredado de `convaiinnovations/laya-multilingual`, sobre el que KitsuMate ha realizado un fine-tuning específico para tareas de decisión. La arquitectura es de tipo encoder bidireccional, no un decoder generativo, lo que explica que el modelo no produzca texto sino probabilidades calibradas para dos tipos de decisión: `yes_no` (`noul`) y `pick_best` (`choice`).
+novelka-decider parte de convaiinnovations/laya-multilingual, un encoder ModernBERT, y se afina mediante aprendizaje supervisado sobre el dataset KitsuMate/novelka-decision-dataset en cinco dominios: emotions, general_rp, look_gate, outfits_rigs y tracker_gates, que se complementan con datos privados. Los otros ocho dominios del dataset no se han incorporado todavia al entrenamiento, segun la model card.
 
-El contrato de ejecución define una entrada de cinco tensores (`input_ids`, `attention_mask`, `marker_pos`, `marker_mask`, `qtype`) con `k_cols = max(k_max, 2)`, lo que indica que el modelo recibe el contexto, la posición de un marcador y el tipo de pregunta, y devuelve probabilidades calibradas mediante temperaturas específicas por tipo de pregunta y por número de opciones, almacenadas en `onnx/calibration_<variant>.json`. La truncación del estado se realiza con la estrategia `keep_head_tail` con `truncation_head_tokens = 128`, conservando el contexto inicial (reglas y apertura) y los turnos más recientes. El dataset de entrenamiento es `kitsumate/novelka-decision-dataset`. No se dispone de información sobre el número de tokens de entrenamiento, la composición del dataset ni si se aplicaron técnicas de RLHF o DPO.
+El modelo no genera texto libre: formula la tarea como puntuacion de tokens `<mask>` insertados en una plantilla concreta. La entrada sigue el patron `<bos> {kind} question: {question} <eos> <mask> option <mask> option ... <eos> {scene} <eos>`, donde `kind` es `choice` o `noul` para preguntas si/no. El modelo puntua cada `<mask>`; esas puntuaciones se dividen por una temperatura de calibracion almacenada por variante y se aplica softmax para obtener la distribucion final. Para escenas que superan los 1024 tokens, el sistema conserva los primeros 128 tokens y los ultimos, descartando el segmento intermedio.
 
 ## Capacidades
 
-- Decisión binaria `yes_no` (etiqueta `noul`) con probabilidades calibradas.
-- Selección de la mejor opción `pick_best` (etiqueta `choice`) entre un conjunto de alternativas, con `k_cols = max(k_max, 2)`.
-- Calibración por tipo de pregunta y por número de opciones mediante temperaturas en `onnx/calibration_<variant>.json`.
-- Soporte multilingüe en 13 idiomas: en, pl, es, pt, de, fr, ru, ja, ko, ar, tr, id y vi.
-- Ejecución local en runtime nativo (PyTorch/safetensors) y en runtime web mediante ONNX cuantizado.
-- Gestión de contexto largo mediante truncación `keep_head_tail` con 128 tokens de cabecera.
-- No es un modelo generativo: no produce texto libre, tool calling, agentes multi-paso ni capacidades de visión o audio.
+- Decision binaria si/no con probabilidad calibrada, por ejemplo `{"false": 0.13, "true": 0.87}` para "is Mira openly angry?".
+- Seleccion de etiqueta unica entre un conjunto variable de opciones con distribucion de probabilidad sobre cada alternativa.
+- Aplicaciones orientadas a roleplay y novelas visuales: emociones, control de apariencia, seleccion de atuendos y fondos, gates de seguimiento.
+- No genera texto libre; se utiliza exclusivamente como clasificador de propositos cerrados.
+- Soporte multilingue en quince idiomas (ingles, polaco, espanol, portugues, aleman, frances, ruso, japones, coreano, chino, arabe, turco, indonesio y vietnamita).
+- Inferencia optimizada sin necesidad de invocar un modelo generativo adicional.
+- Ejecucion en CPU y en GPU (a traves de ONNX Runtime y WebGPU).
 
 ## Casos de uso
 
-- Bifurcación de narrativa en juegos de rol conversacional: el modelo evalúa si una condición se cumple (`yes_no`) a partir del contexto de la partida y las reglas iniciales, permitiendo que el motor de la historia decida si se activa un evento sin invocar a un LLM generativo.
-- Selección de la siguiente acción o respuesta entre varias opciones: dado un conjunto de alternativas (`pick_best`), el modelo devuelve la opción más probable con probabilidad calibrada, útil para sistemas de diálogo con opciones predefinidas.
-- Moderación o filtrado de decisiones en pipelines de agentes: el modelo puede actuar como árbitro binario para validar si una acción propuesta cumple las reglas del sistema, con baja latencia al ser un encoder de 322 M de parámetros.
-- Ejecución en navegador o entornos web: los bundles ONNX cuantizados permiten integrar el modelo en aplicaciones cliente sin servidor, usando el runtime web con el manifiesto `onnx/manifest_<variant>.json`.
-- Sistemas multilingües de atención al cliente con árboles de decisión: el soporte de 13 idiomas permite clasificar consultas o decidir rutas de escalado en función del contexto y las opciones disponibles.
-- Evaluación de condiciones en motores de reglas: el modelo puede sustituir lógica condicional compleja en sistemas expertos, devolviendo probabilidades calibradas que permiten umbrales ajustables por tipo de pregunta.
-- Componente de enrutamiento en pipelines híbridos: combinado con un LLM generativo, novelka-decider puede decidir qué rama del pipeline ejecutar (por ejemplo, si se requiere recuperación externa o no) antes de invocar el modelo grande.
+- Seleccion de sprites en novelas visuales: el reproductor Novelka plantea al modelo "which expression suits Mira?" sobre opciones como `calm`, `furious`, `sheepish` y obtiene la distribucion para elegir el sprite adecuado sin llamar a un LLM generativo.
+- Control de vestuario y accesorios: el modelo resuelve preguntas de tipo si/no o de eleccion unica entre outfits y rigs para decidir que atuendo corresponde a una determinada escena narrativa.
+- Actualizacion de estado emocional en personajes: preguntas binarias como "is this character openly angry?" permiten mantener un estado afectivo coherente a lo largo de varios turnos de interaccion.
+- Gestion de escenarios y fondos: consultando al modelo sobre que fondo encaja con la escena descrita, se elige entre un catalogo cerrado de fondos sin coste de generacion de imagen.
+- Gates de seguimiento de trama: los `tracker_gates` permiten validar condiciones narrativas booleanas, por ejemplo si un objetivo se ha cumplido, antes de avanzar en la historia.
+- Clasificacion ligera en entornos sin GPU dedicada: el modelo cuantizado a 4 bits (215 MB) puede ejecutarse en CPU mediante ONNX Runtime en aplicaciones interactivas de escritorio o web.
+- Despliegue en navegador: la variante fp16 (645 MB) soporta WebGPU, permitiendo integraciones en paginas web o clientes ligeros que requieran decision en tiempo real.
+- Analisis de escenas de roleplay generico: el dominio general_rp habilita preguntas de clasificacion sobre textos de roleplay abiertos, siempre que no excedan la ventana de 1024 tokens o sus truncados.
 
 ## Benchmarks y rendimiento
 
@@ -53,36 +54,40 @@ No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia en precisión completa (fp32): aproximadamente 1,3 GB solo para pesos (322 M de parámetros), más overhead de activaciones y contexto; en fp16/bf16, alrededor de 0,65 GB de pesos.
-- Bundles ONNX cuantizados: reducen el tamaño del repositorio (1,5 GB total) y permiten ejecución en CPU y en navegador; el consumo exacto por variante no está disponible.
-- GPU recomendadas: no se especifican; por tamaño, el modelo cabe en cualquier GPU consumer moderna (RTX 3060, RTX 4090) e incluso en CPU para inferencia por lotes pequeños.
-- Cabe en GPU consumer: sí, con margen amplio, dado el tamaño de 322 M de parámetros.
-- Opciones de despliegue: runtime nativo con PyTorch/safetensors, ONNX Runtime (nativo y web), y la librería `laya` indicada en los metadatos del Hub. No se mencionan vLLM, llama.cpp, Ollama ni TGI, que no aplican a un encoder de decisión.
-- Latencia y throughput estimados: no disponibles.
+- Variante q4 (4 bits, 215 MB): apta para CPU modernas; requiere poca memoria (aprox. 500 MB-1 GB en ejecucion incluyendo el tokenizer y tensores intermedios, estimacion orientativa).
+- Variante fp16 (645 MB): pensada para GPU via WebGPU u ONNX Runtime con backend CUDA o ROCm; memoria estimada en el entorno de 1,5-2 GB.
+- Checkpoint PyTorch en safetensors: 321,9 M de parametros; el repositorio ocupa 3,1 GB, lo que sugiere un despliegue completo en GPU con al menos 4 GB de VRAM si se carga en fp32.
+- Cabe en GPUs de consumo actuales, como RTX 3060, RTX 4060 o superiores, y en cualquier GPU integrada o CPU convencional en la variante q4.
+- Opciones de despliegue: ONNX Runtime (la receta del autor, disponible en example.py), libreria laya en Python, y WebGPU para entornos navegador. No se indica soporte nativo para vLLM, llama.cpp o TGI, al no ser un modelo generativo.
+- Latencia y throughput: no disponibles.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Tarea | Licencia | Disponibilidad |
+| Modelo | Parametros | Contexto | Tipo | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| novelka-decider | 321.908.998 | No disponible (truncación head-tail de 128 tokens de cabecera) | Decisión yes_no y pick_best | Apache 2.0 | Hugging Face (KitsuMate/novelka-decider) |
-| convaiinnovations/laya-multilingual | No disponible | No disponible | Modelo base multilingüe (encoder ModernBERT) | No disponible | Hugging Face |
-| ModernBERT-base | No disponible en la información proporcionada | No disponible | Encoder multilingüe de propósito general | No disponible | Hugging Face |
+| novelka-decider (KitsuMate) | 321,9 M | 1024 tokens | Encoder ModernBERT afinado (discriminativo) | Apache 2.0 | Hugging Face (ONNX + safetensors) |
+| laya-multilingual (convaiinnovations) | no disponible | no disponible | Encoder ModernBERT | no disponible en la informacion proporcionada | Hugging Face |
+| Modelos BERT multilingues (p. ej. familia mBERT / XLM-R base) | 110-278 M | 512 tokens (aprox.) | Encoder | Apache 2.0 / MIT segun variante | Amplia disponibilidad |
+| Clasificadores de roleplay Llama pequeños (p. ej. Llama 3.2 1B) | 1 000 M aprox. | 128K tokens (aprox.) | Decoder generativo | Llama Community License | Amplia disponibilidad |
 
-No se dispone de datos de rendimiento comparativo entre estas alternativas en la información proporcionada.
+Dado que la ficha compara modelos de categoria distinta (encoders discriminativos frente a decoders generativos), los numeros de parametros y contexto no son directamente homologables. No se dispone de benchmarks publicados para novelka-decider que permitan una comparativa cuantitativa fiable.
 
 ## Limitaciones y advertencias
 
-- El modelo no es generativo: no puede producir texto libre, razonamiento multi-paso ni tool calling; su uso está restringido a decisiones `yes_no` y `pick_best`.
-- La truncación `keep_head_tail` con 128 tokens de cabecera implica que contextos muy largos pueden perder información intermedia; el límite efectivo de contexto no está documentado.
-- No se han publicado benchmarks ni evaluaciones de calibración más allá de las temperaturas incluidas en los ficheros de calibración; el rendimiento real en producción no está validado públicamente.
-- El modelo tiene 0 descargas y 0 likes en Hugging Face en el momento de la consulta, lo que supone una ausencia de validación comunitaria.
-- No se documentan sesgos conocidos ni riesgos de alucinación específicos, pero al ser un clasificador de decisión, los errores se manifiestan como decisiones incorrectas calibradas, no como texto inventado.
-- La licencia Apache 2.0 permite uso comercial, pero el modelo base `convaiinnovations/laya-multilingual` tiene licencia no disponible en la información proporcionada; conviene verificar la compatibilidad antes de un despliegue comercial.
-- El proyecto Novelka y el dataset `kitsumate/novelka-decision-dataset` son específicos del autor; la generalización fuera de ese dominio no está demostrada.
+- Modelo puramente discriminativo: no puede generar texto libre ni mantener dialogos; usarlo fuera de tareas de clasificacion cerrada no tiene sentido.
+- Ventana de contexto limitada a 1024 tokens; las escenas mas largas se truncan conservando solo los primeros 128 tokens y la cola, lo que puede perder informacion contextual intermedia.
+- Entrenado en cinco dominios del dataset; los otros ocho dominios del dataset principal son mas recientes y no estan cubiertos, por lo que puede degradarse en tareas nuevas no contempladas.
+- Riesgo de sobreajuste a los dominios roleplay y novela visual para los que fue disenado; su uso en otras tareas de clasificacion requiere evaluacion previa.
+- Las probabilidades de salida dependen de las temperaturas de calibracion contenidas en `onnx/calibration_<variant>.json`; usar el modelo sin aplicar esa calibracion invalida las probabilidades reportadas.
+- No se han publicado evaluaciones estandar ni benchmarks; el autor no documenta sesgos conocidos, pero debe asumirse el sesgo intrinseco del modelo base y del dataset de afinado.
+- Aunque la licencia es Apache 2.0, conviene revisar los terminos del modelo base convaiinnovations/laya-multilingual antes de uso comercial si ese upstream impone restricciones adicionales (no documentadas en la informacion disponible).
+- El repositorio tiene pocas descargas y una sola reaccion en el momento de redactar esta ficha; la comunidad activa es minima y el soporte puede ser limitado.
+- No se garantiza la exactitud lingueistica en los quince idiomas anunciados; la cobertura real por idioma no se documenta.
 
 ## Enlaces
 
-- Hugging Face: https://huggingface.co/KitsuMate/novelka-decider
-- Repositorio Novelka: https://github.com/kitsumate/Novelka
+- Modelo en Hugging Face: https://huggingface.co/KitsuMate/novelka-decider
+- Ejemplo de inferencia: https://huggingface.co/KitsuMate/novelka-decider/raw/main/example.py
 - Modelo base: https://huggingface.co/convaiinnovations/laya-multilingual
-- Dataset: https://huggingface.co/datasets/kitsumate/novelka-decision-dataset
+- Dataset de entrenamiento: https://huggingface.co/datasets/KitsuMate/novelka-decision-dataset
+- Libreria laya: https://pypi.org/project/laya/

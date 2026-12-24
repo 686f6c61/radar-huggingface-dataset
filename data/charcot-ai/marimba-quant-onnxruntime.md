@@ -2,104 +2,113 @@
 
 ## Resumen
 
-Marimba quant ONNX Runtime es un paquete de exportaciones ONNX del codificador de audio congelado del modelo Marimba, desarrollado por charcot-ai. Marimba es un sistema de comprensión de audio orientado a conversaciones que responde a preguntas de ventana (fin de turno, actividad de voz, mismo hablante, cambio de hablante y recuento de hablantes). Este repositorio contiene únicamente la torre de audio, es decir, el codificador de audio del modelo Qwen/Qwen3-ASR-0.6B, en formato ONNX con distintas cuantizaciones.
+Marimba-quant-onnxruntime es un paquete de exportaciones ONNX del codificador de audio (audio encoder) del modelo Marimba, desarrollado por charcot-ai. No es un modelo completo de extremo a extremo: contiene únicamente el codificador de audio de Qwen/Qwen3-ASR-0.6B, exportado a formato ONNX Runtime en fp32, fp16 y diversas variantes cuantizadas a 8 bits.
 
-El paquete incluye variantes en coma flotante de 32 y 16 bits, además de múltiples esquemas de cuantización de 8 bits (dinámica por tensor, dinámica por canal, y estática QDQ con calibración MinMax, entropy y percentile). Cada variante se publica con sus puntuaciones medidas, lo que permite elegir el equilibrio entre tamaño, latencia y fidelidad de las decisiones. El codificador procesa ventanas de 8 segundos de audio mono a 16 kHz y expone las activaciones de las capas 9, 12 y 18, que alimentan las distintas cabezas de decisión que permanecen en el repositorio base.
+El repositorio resuelve un problema de despliegue: permite ejecutar el codificador de Marimba en infraestructura sin PyTorch, usando ONNX Runtime 1.32.0 con proveedores CPU, CUDA o TensorRT, y ofrece variantes cuantizadas que reducen el tamaño de 739 MB (fp32) hasta 186 MB (int8 estático). El paquete incluye dos grafos (`tower_l12.onnx` y `tower_l13_18.onnx`) y el banco de filtros mel, con métricas de calidad (AUROC) y latencia publicadas para cada variante.
 
-La relevancia de este lanzamiento radica en que facilita el despliegue del codificador de audio en entornos de producción con ONNX Runtime, sin necesidad de PyTorch, y con opciones de cuantización que reducen el tamaño desde 739 MB (fp32) hasta 186-198 MB (int8). El decodificador de texto no está incluido, por lo que las preguntas de idioma y terminología quedan fuera del alcance de este paquete.
+Es relevante porque documenta de forma exhaustiva el compromiso entre tamaño, latencia y degradación de decisiones para cada esquema de cuantización, un dato poco habitual en paquetes de exportación ONNX.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer (codificador de audio, torre de audio de Qwen3-ASR-0.6B), exportado a ONNX |
-| Parametros totales | no disponible |
-| Parametros activos | no aplica (no es MoE) |
-| Longitud de contexto | Ventanas de 8 segundos de audio a 16 kHz (128.000 muestras); 104 frames de salida por ventana |
-| Tipos de cuantizacion | fp32, fp16, int8 dinámica (por tensor y por canal), int8 estática QDQ (MinMax, entropy, percentile), variantes híbridas con nodos en float |
-| Idiomas soportados | no disponible (el codificador de audio no procesa texto; el decodificador de texto no está incluido) |
+| Arquitectura | Transformer (codificador de audio de Qwen/Qwen3-ASR-0.6B, 18 capas) |
+| Parametros totales | No disponible (el modelo base Qwen3-ASR-0.6B tiene 0,6 mil millones) |
+| Parametros activos | No aplica (no es MoE) |
+| Longitud de contexto | No disponible (ventanas de audio fijas de 8 segundos, 128.000 muestras a 16 kHz) |
+| Tipos de cuantizacion | fp32, fp16, int8 dinámico (per-tensor y per-channel), int8 estático QDQ (calibración MinMax, entropy, percentile), variantes híbridas con nodos en float |
+| Idiomas soportados | No disponible |
 | Licencia | Apache 2.0 |
-| Formato de pesos | ONNX (archivos .onnx), filtros mel en .npy, metadatos en .json |
+| Formato de pesos | ONNX (dos grafos: `tower_l12.onnx` y `tower_l13_18.onnx`) + `mel_filters.npy` |
 
 ## Arquitectura y entrenamiento
 
-El modelo es un codificador de audio basado en transformer, correspondiente a la torre de audio de Qwen/Qwen3-ASR-0.6B, congelado y exportado a ONNX. La arquitectura se divide en dos grafos: `tower_l12.onnx` procesa la entrada mel (`[B, 128, 800]`, float32) y produce las activaciones de las capas 9 y 12 (`[B, 104, 896]`); `tower_l13_18.onnx` toma la salida de la capa 12 y produce la capa 18. El tamaño de lote `B` es dinámico. El cálculo del espectrograma log-mel se realiza fuera de los grafos, con un banco de filtros de 128 bandas incluido en `mel_filters.npy`.
+El paquete contiene el codificador de audio de Qwen/Qwen3-ASR-0.6B dividido en dos grafos ONNX. El primero, `tower_l12.onnx`, mapea la entrada mel `[B, 128, 800]` a los estados `layer9` y `layer12`; el segundo, `tower_l13_18.onnx`, mapea `layer12` a `layer18`. Todos los estados tienen forma float32 `[B, 104, 896]`. Una llamada que no solicita detección de fin de turno solo ejecuta el primer grafo.
 
-No se dispone de información sobre el proceso de entrenamiento (número de tokens, composición del dataset, RLHF/DPO) en la información proporcionada. La innovación técnica destacable es la publicación sistemática de variantes de cuantización con métricas de fidelidad: se miden las decisiones umbralizadas y la probabilidad máxima de cambio respecto a la referencia fp32 en PyTorch. Las variantes `int8_minmax_x20`, `_x25` y `_x30` mantienen en float los nodos cuya relación señal-ruido de cuantización está por debajo de 20, 25 o 30 dB, respectivamente, medido sobre 16 ventanas de calibración.
+No se proporciona información sobre el entrenamiento del modelo base (tokens, composición del dataset, RLHF/DPO). Las variantes estáticas de 8 bits se calibraron con 192 ventanas públicas de ocho segundos fuera del conjunto de evaluación, procedentes de Smart Turn v3.2 train, VoxConverse dev, AMI train, ESC-50 y FLEURS train (`pt_br`, `en_us`). Las variantes fp16 y dinámicas no requieren datos de calibración.
 
 ## Capacidades
 
-- Extracción de características de audio: procesa ventanas de 8 segundos de audio mono a 16 kHz y genera representaciones latentes de 104 frames con 896 dimensiones.
-- Detección de actividad de voz (VAD): lectura de la capa 9, con AUROC de 0,9969 en la última segunda y 0,9999 en la ventana completa de 8 segundos.
-- Detección de fin de turno: lectura de la capa 18, con AUROC de 0,9310 en la referencia fp32.
-- Verificación de mismo hablante: lectura de la capa 12, con AUROC de 0,9926.
-- Detección de cambio de hablante: lectura de la capa 12, con AUROC de 0,9557.
-- Recuento de hablantes: lectura de la capa 12, con exactitud de 0,7862.
-- Ejecución con lote dinámico: el tamaño de lote `B` es dinámico en los grafos ONNX.
-- Optimización por consulta: una llamada que no requiere fin de turno ejecuta únicamente `tower_l12.onnx`, evitando el coste de las capas 13-18.
-- No incluye: decodificación de texto, preguntas de idioma o terminología, tool calling, agentes, visión ni audio generativo.
+- Extracción de características de audio (pipeline `feature-extraction`): produce representaciones de capas 9, 12 y 18 a partir de ventanas de audio de 8 segundos.
+- Detección de fin de turno (turn end) mediante la capa 18.
+- Preguntas binarias sobre audio evaluadas por AUROC: actividad de voz (voice activity), mismo hablante (same speaker) y cambio de hablante (speaker change).
+- Recuento de hablantes (speaker count), evaluado por exactitud.
+- No incluye cabezales de lectura (readouts), API de preguntas ni generación de texto: el codificador solo produce estados, y la conexión con los readouts queda a cargo del usuario.
+- No dispone de tool calling, capacidades de agente ni generación de texto.
 
 ## Casos de uso
 
-- Segmentación de conversaciones en tiempo real: el codificador permite detectar el fin de turno con AUROC de 0,9310, lo que posibilita sistemas de diálogo por voz que responden sin esperar silencios prolongados. La variante `fp16` mantiene la puntuación (0,9312) con la mitad de tamaño.
-- Detección de actividad de voz en pipelines de transcripción: con AUROC de 0,9969 en la última segunda, se puede filtrar silencio antes de enviar audio a un ASR, reduciendo coste computacional. La capa 9 es suficiente, por lo que solo se ejecuta `tower_l12.onnx`.
-- Diarización de hablantes en reuniones: las lecturas de mismo hablante (AUROC 0,9926) y cambio de hablante (AUROC 0,9557) permiten etiquetar segmentos de una reunión de 8 segundos por ventana. La variante `int8_dynamic_pc` mantiene 0,9920 y 0,9545 con 199 MB.
-- Recuento de participantes en una sala: la exactitud de 0,7862 en recuento de hablantes permite estimar el número de interlocutores en una ventana, útil para enrutamiento de llamadas o control de calidad.
-- Despliegue en CPU sin GPU: las variantes int8 (186-198 MB) se ejecutan con el proveedor CPU de ONNX Runtime, lo que permite integrar el codificador en servidores sin acelerador hardware. La variante `int8_dynamic_pc` es la que menos decisiones cambia (107 de 7.020) entre las int8 dinámicas.
-- Aceleración con TensorRT en GPU: la variante `fp32` puede compilarse a un motor TensorRT de 16 bits con 3 decisiones cambiadas y puntuaciones de 0,9308 en fin de turno. El motor se construye para lotes de 1 a 32, optimizado para 16.
-- Procesamiento por lotes de auditorías de audio: con lote 16 en una NVIDIA L4, la variante PyTorch bf16 alcanza 464,1 ventanas/s en capas 1-12, lo que permite analizar grandes volúmenes de grabaciones.
+- Segmentación de conversaciones (turn-taking) en sistemas de voz: el grafo `tower_l13_18.onnx` produce la capa 18 necesaria para detectar el fin de turno, con AUROC de 0,9310 en la referencia fp32. Adecuado para pipelines de diálogo en tiempo real que necesitan decidir cuándo el usuario ha terminado de hablar.
+- Diarización de hablantes: las preguntas binarias de mismo hablante (AUROC 0,9926) y cambio de hablante (AUROC 0,9557) permiten segmentar y atribuir turnos en grabaciones de reuniones o llamadas.
+- Detección de actividad de voz (VAD) en preprocesado de audio: AUROC entre 0,9960 y 0,9970 en todas las variantes, útil como filtro previo antes de pasar audio a un ASR o a un modelo de transcripción.
+- Despliegue en servidores sin GPU: las variantes int8 dinámicas alcanzan 16,6 ventanas/s con 15 hilos en un AMD EPYC 7702 (frente a 13,6 de fp32), lo que permite procesar audio en CPU con throughput razonable.
+- Inferencia de baja latencia en GPU: la variante `fp16` con proveedor CUDA procesa un lote de 1 en 4,1 ms (frente a 11,1 ms de PyTorch bf16), adecuada para aplicaciones interactivas con presupuesto de latencia estricto.
+- Integración en servicios ONNX Runtime existentes: al ser grafos ONNX estándar, se pueden cargar con `onnxruntime` sin dependencia de PyTorch, lo que simplifica contenedores y despliegues en producción.
+- Recuento de hablantes en grabaciones: la exactitud de 0,7862 (fp32) a 0,7954 (int8 entropy) permite estimar el número de participantes en una ventana de audio.
 
 ## Benchmarks y rendimiento
 
-Puntuaciones de las cabezas de Marimba sobre las activaciones de cada variante, evaluadas en 1.170 ventanas públicas de 8 segundos. Las preguntas binarias reportan AUROC; el recuento de hablantes reporta exactitud. "Decisiones cambiadas" cuenta las ventanas, sumadas sobre las seis decisiones, cuya decisión umbralizada difiere de la referencia fp32.
+Calidad (AUROC para preguntas binarias, exactitud para recuento de hablantes):
 
-| Variante | Esquema | Tamano | Fin de turno | VAD (ult. 1 s) | VAD (8 s) | Mismo hablante | Cambio hablante | Recuento | Decisiones cambiadas | Mayor cambio de probabilidad |
-|---|---|---:|---:|---:|---:|---:|---:|---:|---:|---:|
-| PyTorch fp32 (referencia) | float32, una ventana por llamada | - | 0,9310 | 0,9969 | 0,9999 | 0,9926 | 0,9557 | 0,7862 | - | - |
-| `fp32` | float32 | 739 MB | 0,9310 | 0,9969 | 0,9999 | 0,9926 | 0,9557 | 0,7862 | 0 | 0,000 |
-| `fp16` | float16 | 370 MB | 0,9312 | 0,9969 | 0,9999 | 0,9926 | 0,9557 | 0,7862 | 2 | 0,034 |
-| `int8_dynamic` | int8 dinámica, pesos sin signo por tensor | 198 MB | 0,9290 | 0,9968 | 0,9999 | 0,9916 | 0,9534 | 0,7874 | 179 | 0,437 |
-| `int8_dynamic_pc` | int8 dinámica, pesos con signo por canal, rango 7 bits | 199 MB | 0,9364 | 0,9969 | 0,9999 | 0,9920 | 0,9545 | 0,7828 | 107 | 0,423 |
-| `int8_minmax` | int8 estática QDQ, calibración MinMax | 187 MB | 0,9282 | 0,9968 | 0,9999 | 0,9928 | 0,9555 | 0,7920 | 308 | 0,823 |
-| `int8_entropy` | int8 estática QDQ, calibración entropy | 187 MB | 0,9251 | 0,9962 | 0,9999 | 0,9931 | 0,9537 | 0,7954 | 275 | 0,751 |
-| `int8_percentile` | int8 estática QDQ, calibración percentile (99,999) | 187 MB | 0,9186 | 0,9970 | 0,9999 | 0,9922 | 0,9544 | 0,7874 | 185 | 0,616 |
-| `int8_minmax_u8` | int8 estática QDQ, MinMax, activaciones sin signo, pesos 7 bits | 187 MB | 0,9153 | 0,9960 | 0,9999 | 0,9926 | 0,9533 | 0,7954 | 365 | 0,801 |
-| `int8_minmax_lin` | int8 estática QDQ, MinMax, productos de atención en float | 186 MB | 0,9192 | 0,9969 | 0,9999 | 0,9927 | 0,9528 | 0,7931 | 298 | 0,775 |
-| `int8_minmax_lin_fout` | como `int8_minmax_lin`, salidas de MatMul en float | 186 MB | 0,9293 | 0,9968 | 0,9999 | 0,9931 | 0,9540 | 0,7943 | 208 | 0,577 |
-| `int8_minmax_x20` | como `int8_minmax_lin`, 9 nodos MatMul más en float | 244 MB | 0,9253 | 0,9969 | 0,9999 | 0,9931 | 0,9530 | 0,7908 | 203 | 0,506 |
-| `int8_minmax_x25` | como `int8_minmax_lin`, 20 nodos MatMul más en float | 300 MB | 0,9248 | 0,9967 | 0,9999 | 0,9918 | 0,9547 | 0,7931 | 171 | 0,535 |
-| `int8_minmax_x30` | como `int8_minmax_lin`, 75 nodos MatMul y 3 convoluciones en float | 657 MB | 0,9312 | 0,9969 | 0,9999 | 0,9927 | 0,9553 | 0,7897 | 10 | 0,078 |
+| Variante | MB | Turn end | Same speaker | Speaker change | Speaker count | Decisiones cambiadas |
+|---|---:|---:|---:|---:|---:|---:|
+| fp32 referencia (PyTorch) | — | 0,9310 | 0,9926 | 0,9557 | 0,7862 | 0 |
+| `fp32/` | 739 | 0,9310 | 0,9926 | 0,9557 | 0,7862 | 0 |
+| `fp16/` | 370 | 0,9312 | 0,9926 | 0,9557 | 0,7862 | 2 |
+| `int8_dynamic/` | 198 | 0,9290 | 0,9916 | 0,9534 | 0,7874 | 179 |
+| `int8_dynamic_pc/` | 199 | 0,9364 | 0,9920 | 0,9545 | 0,7828 | 107 |
+| `int8_minmax/` | 187 | 0,9282 | 0,9928 | 0,9555 | 0,7920 | 308 |
+| `int8_entropy/` | 187 | 0,9251 | 0,9931 | 0,9537 | 0,7954 | 275 |
+| `int8_percentile/` | 187 | 0,9186 | 0,9922 | 0,9544 | 0,7874 | 185 |
+| `int8_minmax_u8/` | 187 | 0,9153 | 0,9926 | 0,9533 | 0,7954 | 365 |
+| `int8_minmax_lin/` | 186 | 0,9192 | 0,9927 | 0,9528 | 0,7931 | 298 |
+| `int8_minmax_lin_fout/` | 186 | 0,9293 | 0,9931 | 0,9540 | 0,7943 | 208 |
+| `int8_minmax_x20/` | 244 | 0,9253 | 0,9931 | 0,9530 | 0,7908 | 203 |
+| `int8_minmax_x25/` | 300 | 0,9248 | 0,9918 | 0,9547 | 0,7931 | 171 |
+| `int8_minmax_x30/` | 657 | 0,9312 | 0,9927 | 0,9553 | 0,7897 | 10 |
 
-Con el proveedor TensorRT construyendo un motor de 16 bits desde `fp32`, las puntuaciones en el mismo orden de columnas son 0,9308, 0,9969, 0,9999, 0,9927, 0,9558 y 0,7862, con 3 decisiones cambiadas.
+Latencia en una NVIDIA L4 (mediana por llamada, en milisegundos, incluyendo el log-mel):
 
-### Latencia
+| Variante | Capas 1-12, lote 1 | Capas 1-12, lote 16 | Capas 1-18, lote 16 | Ventanas/s (1-12, lote 16) |
+|---|---:|---:|---:|---:|
+| PyTorch bf16 (`marimba-audio`) | 11,1 | 34,3 | 40,0 | 464 |
+| `fp32`, CUDA | 6,4 | 69,7 | 80,0 | 229 |
+| `fp16`, CUDA | 4,1 | 40,2 | 46,6 | 392 |
+| `fp32`, TensorRT (motor fp16) | 4,4 | 27,3 | 32,5 | 584 |
 
-Tiempo mediano de una llamada que calcula el espectrograma log-mel y ejecuta el codificador, en milisegundos. "Capas 1-12" es la llamada para VAD y preguntas de hablante; "capas 1-18" añade fin de turno. Los datos disponibles corresponden a una NVIDIA L4 (23 GB) con CPU AMD EPYC 7542. Los motores TensorRT se construyeron para lotes de 1 a 32 (optimizado para 16).
+En CPU AMD EPYC 7702 (solo AVX2) con 4 hilos, las variantes dinámicas e `int8_minmax_x30` igualan a fp32 (2,8 frente a 2,7 ventanas/s con lote 16, capas 1-12); con 15 hilos, `int8_dynamic` alcanza 16,6 ventanas/s frente a 13,6 de fp32. No se midieron CPU con VNNI.
 
-| Variante | Capas 1-12, lote 1 | Capas 1-12, lote 16 | Capas 1-18, lote 1 | Capas 1-18, lote 16 | Ventanas/s (1-12, lote 16) |
-|---|---:|---:|---:|---:|---:|
-| PyTorch bf16 (referencia) | 11,1 | 34,3 | 11,5 | 40,0 | 464,1 |
+## Requisitos de hardware
 
-No se dispone de la tabla completa de latencias para las variantes ONNX en la información proporcionada.
+- VRAM/tamaño en disco: de 186 MB (int8 estático) a 739 MB (fp32); el repositorio completo ocupa 3,8 GB.
+- GPU recomendadas: NVIDIA L4 (medido), H100, A100, RTX 4090; cualquier GPU con soporte CUDA para `onnxruntime-gpu` o TensorRT.
+- Cabe en GPU de consumo: sí, con holgura, dado que el mayor grafo ocupa menos de 1 GB.
+- Opciones de despliegue: ONNX Runtime 1.32.0 (proveedores CPU, CUDA, TensorRT), con dependencias `onnxruntime`, `numpy`, `torch` y `huggingface_hub`. No se mencionan vLLM, llama.cpp, Ollama ni TGI.
+- Latencia: 4,1 ms por llamada (fp16, CUDA, lote 1) y 27,3 ms (TensorRT, lote 16) en NVIDIA L4; throughput de 392 a 584 ventanas/s en las mejores configuraciones GPU.
 
 ## Comparativa con modelos similares
 
-No se dispone de información sobre modelos comparables en la información proporcionada. El modelo base es Qwen/Qwen3-ASR-0.6B, pero no se han publicado datos comparativos con otras torres de audio o sistemas de diarización en la documentación disponible.
+| Modelo | Tipo | Contexto | Rendimiento | Licencia | Disponibilidad |
+|---|---|---|---|---|---|
+| marimba-quant-onnxruntime | Codificador de audio ONNX (Qwen3-ASR-0.6B) | Ventanas fijas de 8 s | Turn end AUROC 0,9310; latencia 4,1 ms (L4) | Apache 2.0 | Hugging Face |
+| charcot-ai/marimba | Modelo base con readouts y API de preguntas | No disponible | Protocolo de evaluación en su model card | No disponible | Hugging Face |
+| Qwen/Qwen3-ASR-0.6B | Modelo ASR completo (0,6B) | No disponible | No disponible | No disponible | Hugging Face |
+| PyTorch bf16 (`marimba-audio`) | Ruta de referencia | Ventanas de 8 s | Turn end AUROC 0,9310; 11,1 ms (L4, lote 1) | Apache 2.0 (paquete) | Hugging Face |
 
 ## Limitaciones y advertencias
 
-- El paquete contiene únicamente el codificador de audio; el decodificador de texto no está incluido, por lo que no cubre preguntas de idioma ni terminología.
-- Las cabezas de decisión y lecturas permanecen en el repositorio base `charcot-ai/marimba`; este paquete no es autónomo para las tareas finales.
-- La mayoría de las variantes int8 cambian notablemente las puntuaciones de fin de turno: `int8_minmax` cambia 308 decisiones y `int8_minmax_u8` cambia 365, frente a 0 de `fp32`. Es necesario consultar la tabla de evaluación antes de elegir una variante.
-- La variante `int8_percentile` reduce el AUROC de fin de turno a 0,9186, y `int8_minmax_u8` a 0,9153, frente a 0,9310 de la referencia.
-- El recuento de hablantes tiene una exactitud moderada (0,7862 en la referencia), por lo que no es adecuado para aplicaciones que requieran recuento exacto.
-- El procesamiento está limitado a ventanas de 8 segundos; no se especifica soporte para audio de mayor duración en una sola llamada.
-- No se dispone de información sobre sesgos, riesgo de alucinación o limitaciones idiomáticas del codificador de audio.
-- La licencia Apache 2.0 permite uso comercial, pero debe verificarse la licencia del modelo base Qwen3-ASR-0.6B para el componente de audio.
-- Las latencias publicadas corresponden a una NVIDIA L4 con CPU AMD EPYC 7542; el rendimiento en otro hardware puede variar.
+- Solo contiene el codificador: no incluye readouts ni API de preguntas; el usuario debe conectar los estados con los cabezales.
+- Las ventanas deben ser exactamente de 8 segundos; el audio más corto debe rellenarse por la izquierda (left-padding) por el llamador.
+- La mayoría de las variantes int8 cambian muchas decisiones (entre 107 y 365); solo `int8_minmax_x30` se mantiene cerca de la referencia (10 decisiones cambiadas) a costa de 657 MB.
+- Las latencias se midieron en una única NVIDIA L4 y en un único servidor CPU con AVX2; no se midieron CPU con VNNI.
+- Los motores TensorRT son específicos del dispositivo.
+- No se dispone de información sobre sesgos, idiomas soportados ni riesgos de alucinación del codificador.
+- Licencia Apache 2.0: uso comercial permitido, con las obligaciones habituales de atribución.
+- El modelo tiene 0 descargas y 1 like en el momento de la consulta, lo que indica un uso muy limitado en producción.
 
 ## Enlaces
 
 - Repositorio Hugging Face: https://huggingface.co/charcot-ai/marimba-quant-onnxruntime
 - Modelo base Marimba: https://huggingface.co/charcot-ai/marimba
-- Modelo de origen de la torre de audio: https://huggingface.co/Qwen/Qwen3-ASR-0.6B
+- Codificador original Qwen3-ASR-0.6B: https://huggingface.co/Qwen/Qwen3-ASR-0.6B/tree/5eb144179a02acc5e5ba31e748d22b0cf3e303b0
+- Protocolo de evaluación de codificadores cuantizados: https://huggingface.co/charcot-ai/marimba#quantized-encoders

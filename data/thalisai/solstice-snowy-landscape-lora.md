@@ -2,92 +2,101 @@
 
 ## Resumen
 
-Solstice Snowy Landscape LoRA es un adaptador de bajo rango (LoRA) de tipo style para el modelo de generacion de imagenes pixel art Solstice 62M, desarrollado por ThalisAI (thalismind). Su funcion es anadir una escena invernal completa (suelo nevado, pinos nevados y cielo palido) detras de cualquier sujeto descrito en el prompt, manteniendo al sujeto centrado con su forma y colores originales. Se activa anteponiendo el disparador `snowy landscape` a la caption.
+Solstice Snowy Landscape LoRA es un adaptador de bajo rango (LoRA) de tipo estilo y escena que se aplica sobre el modelo de generacion text-to-image Solstice 62M, desarrollado por ThalisAI (thalismind). Su funcion es convertir cualquier sprite pixel-art de 32x32 generado por el modelo base en una escena invernal completa, con suelo nevado, pinos cubiertos de nieve y un cielo palido de invierno que llenan toda la tesela, manteniendo el sujeto centrado con su forma y colores originales.
 
-El adaptador tiene rango 16, 2,5 millones de parametros y se distribuye en safetensors (fp32 y bf16). Solo es compatible con los pesos d62-1211 del modelo base Solstice 62M (version Regular; funciona tambien en las variantes Turbo con efecto potencialmente mas fuerte). La licencia es Apache 2.0.
+El adaptador se activa anteponiendo la expresion "snowy landscape" a la descripcion del sujeto, sin necesidad de modificar el prompt en mayor medida. Esta pensado para el release d62-1211 del modelo base (tambien funciona, con efecto potencialmente mas fuerte, sobre las variantes Turbo) y se distribuye en safetensors, con 2,5 millones de parametros y rango 16.
 
-Es relevante porque demuestra un flujo de entrenamiento de LoRA especializado en un modelo de difusion pequeno (62M) orientado a sprites de 32x32, con un conjunto de datos generado sinteticamente mediante redibujado image-to-image con Krea 2 y un LoRA de pixel art propio, y con un esquema de entrenamiento que mezcla al 50% el conjunto previo (prior set) sin disparador para preservar el comportamiento del modelo base.
+Su relevancia radica en que demuestra una metodologia de entrenamiento de LoRAs de escena a partir de sprites sinteticos redibujados por un modelo de imagen (Krea 2), sin reutilizar sujetos del conjunto de validacion, y con licencia Apache 2.0, lo que facilita su uso comercial en pipelines de generacion de sprites y fondos pixel-art.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | LoRA (adaptador de bajo rango) sobre el modelo de difusion text-to-image Solstice 62M; rango 16 en todas las capas lineales de atencion y MLP mas las capas de pixel |
-| Parametros totales | 2,5 M (solo el adaptador LoRA) |
-| Parametros activos | No aplica (no es MoE) |
-| Longitud de contexto | No disponible (modelo text-to-image; no hay ventana de contexto textual) |
-| Tipos de cuantizacion | No disponible; pesos distribuidos en fp32 y bf16 |
-| Idiomas soportados | No disponible (prompts en ingles en los ejemplos de la model card) |
+| Arquitectura | LoRA (adaptador de bajo rango) sobre el transformer text-to-image Solstice 62M |
+| Parametros totales | 2,5 millones de parametros (rango 16 en capas de atencion, MLP lineales y capas de pixel) |
+| Parametros activos | no disponible (no es MoE) |
+| Longitud de contexto | no disponible |
+| Tipos de cuantizacion | fp32 y bf16 (dos variantes de pesos del adaptador); no se documentan cuantizaciones del base en la informacion disponible |
+| Idiomas soportados | no disponibles |
 | Licencia | Apache 2.0 |
 | Formato de pesos | safetensors (`snowy-landscape.safetensors` en fp32 y `snowy-landscape.bf16.safetensors` en bf16) |
 
 ## Arquitectura y entrenamiento
 
-El adaptador es un LoRA de rango 16 aplicado sobre todas las capas lineales de atencion y MLP del modelo base, ademas de las capas de pixel. El modelo base es Solstice 62M (release d62-1211), un modelo de difusion text-to-image de 62 millones de parametros especializado en pixel art de 32x32. El LoRA se entrena con AdamW a 2e-4, batch 16, 1.500 pasos y mirroring activado; la configuracion completa esta en `train-config.json`.
+El adaptador es un LoRA de rango 16 aplicado sobre todas las capas lineales de atencion y MLP del modelo base, asi como sobre las capas de pixel, con 2,5 millones de parametros. Se entrena con AdamW, tasa de aprendizaje 2e-4, tamano de lote 16, 1.500 pasos y mirroring activado. La mitad de cada lote corresponde a un conjunto previo (prior set) de sprites planos sin la palabra gatillo, de modo que el modelo conserva el comportamiento original cuando la expresion "snowy landscape" no aparece en el prompt.
 
-Los datos de entrenamiento se generan de forma sintetica: se parte de sprites del propio modelo base dibujados a partir de captions simples, se amplian y se redibujan con Krea 2 usando el LoRA de pixel art de ThalisAI (image-to-image a fuerza 0,9) con el prompt de la caption situada frente a un paisaje invernal nevado, y se releen como tile opaco completo y de nuevo como 32x32. El LoRA se entrena sobre el sprite redibujado de cada par bajo la caption original (con palabras de color) precedida del disparador `snowy landscape`. El sprite original sin disparador constituye el conjunto previo (prior set). Un 10% de los pares se reserva para validacion y ningun sujeto de las imagenes aparece en el conjunto de entrenamiento. La mitad de cada batch es el prior set, sin disparador, para que el modelo no pierda el comportamiento del base cuando no se usa el trigger.
-
-La seleccion de checkpoint se hizo por perdida de validacion en los pares reservados: 0,3179 para el modelo base (que no dibuja fondo), 0,1802 a 750 pasos y 0,1770 a 1.500 pasos. Los checkpoints de 750 y 1.500 pasos dibujan la misma escena; se eligio el de 750 pasos por inspeccion visual porque se mantiene mas cerca del modelo base sin disparador. Sobre sprites reservados ordinarios sin disparador, su perdida es un 2,1% superior a la del modelo base.
+Los datos de entrenamiento se generan a partir de los propios sprites del modelo base: cada sprite plano se agranda y se redibuja con Krea 2 y un LoRA de pixel-art del autor, mediante image-to-image a fuerza 0,9, usando como prompt la descripcion del sujeto situado frente a un paisaje invernal nevado. El resultado se lee como una tesela opaca completa y se reduce a 32x32. El LoRA se entrena sobre el sprite redibujado de cada par bajo la descripcion plana (incluidas las palabras de color) precedida del gatillo. Un 10 % de los pares se reserva para validacion y ningun sujeto de las imagenes aparece en el conjunto. El autor selecciono el checkpoint de 750 pasos por inspeccion visual, ya que tanto este como el de 1.500 dibujan la misma escena y el de 750 permanece mas cerca del modelo base (perdida de validacion de 0,1802 frente a 0,1770 en 1.500 pasos; el modelo base parte de 0,3179).
 
 ## Capacidades
 
-- Generacion text-to-image de sprites pixel art de 32x32 con una escena invernal completa de fondo (suelo nevado, pinos nevados en el horizonte y cielo azul palido) al anteponer el disparador `snowy landscape`.
-- Preservacion del sujeto: el sujeto permanece centrado, con el mismo tamano y colores que sin el LoRA, y la escena se coloca detras.
-- Control de intensidad mediante la fuerza del LoRA: a 0,5 solo aparece una franja de suelo nevado bajo el sujeto; entre 0,75 y 1,0 se obtiene la escena completa que llena el tile; a 1,25 anade mas pinos.
-- Compatibilidad con el modelo base Solstice 62M release d62-1211 (Regular) y con las variantes Turbo, donde el efecto puede ser mas fuerte y conviene bajar la fuerza si se sobrepasa.
-- Comportamiento controlado sin disparador: los prompts sin `snowy landscape` se mantienen cerca del modelo base y conservan el fondo transparente.
-- No dispone de tool calling, agentes, razonamiento multi-paso ni capacidades multilingues documentadas (es un adaptador de estilo para generacion de imagenes).
+- Generacion text-to-image con estilo pixel-art de 32x32 mediante el modelo base Solstice 62M, complementada con el adaptador para anadir escena invernal.
+- Composicion de escena nevada completa (suelo blanco, pinos verde oscuro en el horizonte y cielo azul palido) con el sujeto centrado y conservando su tamano y colores.
+- Activacion por palabra gatillo ("snowy landscape"): sin ella, el adaptador mantiene el comportamiento del modelo base, incluyendo fondo transparente.
+- Control de intensidad del adaptador: fuerza 0,75 a 1,0 produce una escena completa; 0,5 genera solo una franja de nieve; 1,25 anade mas pinos. En las variantes Turbo el efecto puede ser mas fuerte y conviene reducir la fuerza.
+- Integracion con ComfyUI mediante el nodo LoRA del proyecto Pixel Art Nodes.
+- No se documentan capacidades de tool calling, agentes, razonamiento multi-paso, vision ni audio en la informacion disponible.
+- Soporte multilingue no disponible: la model card unicamente muestra prompts en ingles.
 
 ## Casos de uso
 
-- Generacion de fondos para sprites de videojuego: anteponiendo `snowy landscape` a la caption de un personaje u objeto se obtiene un tile opaco de 32x32 con escena invernal completa, util como escena de fondo o icono con fondo lleno en un juego 2D de tematica navidena.
-- Creacion de tarjetas de escena (scene cards) para juegos de cartas o interfaces: al no tener fondo transparente a fuerza 0,75 o superior, el resultado sirve directamente como carta ilustrada con marco de paisaje nevado.
-- Produccion rapida de assets estacionales para eventos: un mismo catalogo de sprites (gato naranja, seta roja, personaje con barba) puede convertirse a version invernal cambiando solo el prefijo del prompt, sin reentrenar el modelo base.
-- Prototipado de packs de iconos tematicos: con el modelo base y el LoRA se generan variantes coherentes de un mismo sujeto (vistas frontal, lateral, etc.) manteniendo la paleta y el encuadre, lo que facilita la consistencia visual de un pack.
-- Integracion en pipelines de ComfyUI: el LoRA se carga con el nodo LoRA de Pixel Art Nodes, lo que permite encadenarlo con otros nodos de postproceso o con el propio modelo base para flujos de generacion por lotes.
-- Experimentacion e investigacion en adaptadores de estilo sobre modelos de difusion pequenos: el repositorio documenta el dataset sintetico, la receta y las curvas de validacion, por lo que sirve como referencia reproducible para entrenar LoRAs de escena sobre modelos de 62M.
-- Generacion de ilustraciones de bajo coste en GPU consumer: con el text encoder alternativo Solstice Prism 60M el pipeline completo cabe en 1,0 a 1,4 GB de memoria GPU, lo que permite ejecutar el LoRA en tarjetas de gama baja.
+- Generacion de tarjetas de escena para videojuegos pixel-art: al anteponer "snowy landscape" al prompt de un sprite, se obtiene una tesela opaca de 32x32 con el sujeto centrado y fondo invernal completo, util como icono de nivel o tarjeta de objeto.
+- Fondos de interfaz y adornos estacionales: el adaptador produce una escena nevada coherente entre sujetos, idonea para banners, iconos y fondos de menu de tematica invernal sin trabajo de composicion manual.
+- Aumento de datos para entrenamiento: los pares sprite plano / sprite con escena permiten generar conjuntos de imagenes con fondo controlado para fine-tuning de modelos de pixel-art.
+- Prototipado rapido de assets en pipelines de arte: con `generate.py` o el nodo LoRA en ComfyUI se pueden iterar prompts y semillas en 1,0 a 1,4 GB de memoria GPU, lo que faculta pruebas en estaciones de trabajo modestas.
+- Ilustracion de fichas y catalogos de personajes: personajes como un anciano con barba blanca o un gato naranja aparecen centrados sobre un paisaje nevado, adecuado para miniaturas de documentacion o wikis.
+- Investigacion sobre LoRAs de escena: la receta documentada (rank 16, 1.500 pasos, prior set al 50 %) sirve como referencia reproducible para estudiar el equilibrio entre el estilo objetivo y la preservacion del comportamiento del modelo base.
+- Uso comercial en productos indie: la licencia Apache 2.0 permite integrar el adaptador en herramientas y juegos comerciales sin restricciones de atribucion no comercial.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks estandar (FID, CLIP score, etc.) en la informacion disponible. La unica metrica documentada es la perdida de validacion sobre los pares reservados:
+No se han publicado resultados de benchmarks en la informacion disponible. El unico dato cuantitativo de evaluacion es la perdida de validacion sobre los pares reservados:
 
-| Metrica | Modelo base | LoRA 750 pasos | LoRA 1.500 pasos |
-|---|---|---|---|
-| Perdida de validacion (pares con disparador) | 0,3179 | 0,1802 | 0,1770 |
-| Perdida en sprites reservados sin disparador | Referencia | +2,1% | No disponible |
+| Modelo | Perdida de validacion |
+|---|---|
+| Solstice 62M base (sin LoRA) | 0,3179 |
+| LoRA a 750 pasos | 0,1802 |
+| LoRA a 1.500 pasos | 0,1770 |
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: 1,0 a 1,4 GB de memoria GPU usando el text encoder alternativo Solstice Prism 60M (`--text-encoder prism-60m`), segun la model card. El text encoder por defecto esta restringido (gated) y no se detalla su requisito de memoria.
-- GPU recomendadas: no se especifican modelos concretos; por el rango de memoria (1,0-1,4 GB) cabe en practicamente cualquier GPU consumer moderna (por ejemplo, RTX 3060, RTX 4060, RTX 4090) y en GPUs de datacenter (A100, H100) sin problema.
-- Cabe en GPU consumer: si, con el text encoder Prism 60M.
-- Opciones de despliegue: script `generate.py` del repositorio Solstice 62M; integracion en ComfyUI mediante el nodo LoRA de Pixel Art Nodes. No se documentan soportes para vLLM, llama.cpp, Ollama ni TGI (son herramientas de LLM, no aplicables a este modelo de difusion).
-- Latencia y throughput: no disponibles. Los ajustes de muestreo usados para las imagenes de muestra son 30 pasos Heun y guidance 4,0, con seeds 42 y 43.
+- VRAM estimada para inferencia: entre 1,0 y 1,4 GB de GPU si se usa el codificador de texto abierto Solstice Prism 60M (`--text-encoder prism-60m`); con el codificador por defecto, este esta restringido (gated) y se requiere su descarga adicional.
+- GPU recomendadas: no se especifican modelos concretos; por el consumo indicado, cualquier GPU consumer con al menos 1,4 GB de VRAM libre es suficiente.
+- Cabe en GPU consumer: si, praticamente en cualquier GPU consumer moderna, dado el bajo consumo de memoria.
+- Opciones de despliegue: `generate.py` del repositorio de Solstice 62M y el nodo LoRA de Pixel Art Nodes en ComfyUI. No se documentan integraciones con vLLM, llama.cpp, Ollama ni TGI (no aplicables a un modelo text-to-image de este tipo).
+- Latencia y throughput estimados: no disponibles.
 
 ## Comparativa con modelos similares
 
-No disponible. La informacion proporcionada no incluye modelos comparables de la misma categoria (LoRAs de escena invernal sobre modelos de difusion de pixel art de ~62M). Como referencia interna, el propio autor publica otros LoRAs para Solstice 62M bajo la misma etiqueta `base_model:adapter:ThalisAI/solstice-62m-pixel-art`, pero no se detallan sus especificaciones en la informacion disponible.
+| Modelo | Parametros | Contexto | Rendimiento | Licencia | Disponibilidad |
+|---|---|---|---|---|---|
+| Solstice Snowy Landscape LoRA (este) | 2,5 M (adaptador sobre base de 62 M) | no disponible | perdida de validacion 0,1802 (750 pasos) | Apache 2.0 | Hugging Face, 0 descargas, 0 likes |
+| Solstice 62M base | 62 M | no disponible | perdida de validacion 0,3179 sin escena | no disponible en la informacion proporcionada | Hugging Face |
+| Krea 2 + LoRAs Pixel Art de ThalisAI | no disponible | no disponible | no disponible | no disponible | Hugging Face (usado para generar datos de entrenamiento) |
+| Solstice Prism 60M (codificador de texto alternativo) | 60 M | no disponible | no disponible | no disponible | Hugging Face |
+
+No se dispone en la informacion proporcionada de otros LoRAs de escena invernal para modelos pixel-art comparables.
 
 ## Limitaciones y advertencias
 
-- La escena generada es practicamente fija: un unico paisaje (nieve blanca en el suelo, pinos verdes oscuros nevados en el horizonte y cielo azul palido) cuya composicion apenas cambia entre sujetos.
+- La escena es practicamente fija: suelo nevado, pinos y cielo palido, con composicion que apenas varia entre sujetos, lo que limita la diversidad visual.
 - Los sujetos que son arboles se funden parcialmente con los pinos del fondo.
-- A fuerza 0,75 o superior el sprite es un tile opaco completo, sin fondo transparente; no sirve como sprite recortable (cut-out) en ese rango.
-- El LoRA solo encaja con los pesos d62-1211 del modelo base; no es compatible con otras versiones.
-- En las variantes Turbo el efecto puede ser mas fuerte de lo esperado y requiere reducir la fuerza del adaptador.
-- El text encoder por defecto del modelo base esta restringido (gated); es necesario solicitar acceso o usar el alternativo Solstice Prism 60M.
-- Riesgo de sobreajuste al conjunto sintetico: los datos se generaron con un modelo externo (Krea 2) y un LoRA de pixel art del mismo autor, por lo que los sesgos estilisticos de ese pipeline pueden heredarse.
-- No hay informacion sobre sesgos demograficos, de genero o culturales del adaptador ni sobre tasas de alucinacion (no aplica el concepto clasico de alucinacion en generacion de imagenes, pero si la fidelidad al prompt).
-- Licencia Apache 2.0: permite uso comercial, pero conviene revisar las condiciones del modelo base Solstice 62M y del text encoder asociado, que pueden tener terminos propios.
-- El repositorio tiene 0 descargas y 0 likes en el momento de la consulta, por lo que no existe validacion de la comunidad ni reportes de fallos en produccion.
+- A fuerza 0,75 o superior la tesela es completamente opaca, sin fondo transparente; no sirve como sprite recortable en esos ajustes.
+- Sobre las variantes Turbo del modelo base el efecto puede ser mas intenso y conviene reducir la fuerza del adaptador.
+- El LoRA solo encaja con los pesos del release d62-1211; aplicarlo a otras versiones del modelo base puede no funcionar.
+- El codificador de texto por defecto esta restringido (gated) y requiere aceptar condiciones de acceso; la alternativa abierta es Solstice Prism 60M.
+- No se documentan sesgos conocidos ni evaluaciones de alucinacion o fidelidad al prompt mas alla de las notas cualitativas del autor; en produccion conviene validar visualmente.
+- Idiomas soportados no disponibles: los ejemplos usan prompts en ingles.
+- El repositorio tiene 0 descargas y 0 likes y ocupa 0,0 GB segun los metadatos, lo que sugiere un proyecto recien creado (16 de diciembre de 2026) sin validacion externa amplia.
+- La licencia Apache 2.0 permite uso comercial, pero las condiciones del codificador de texto por defecto pueden anadir restricciones propias.
 
 ## Enlaces
 
-- Modelo en Hugging Face: https://huggingface.co/ThalisAI/solstice-snowy-landscape-lora
+- Repositorio Hugging Face: https://huggingface.co/ThalisAI/solstice-snowy-landscape-lora
 - Modelo base Solstice 62M: https://huggingface.co/ThalisAI/solstice-62m-pixel-art
-- Text encoder alternativo Solstice Prism 60M: https://huggingface.co/ThalisAI/solstice-prism-60m-t5gemma2b
-- LoRA de pixel art para Krea 2 usado en la generacion de datos: https://huggingface.co/ThalisAI/Krea-2-Pixel-Art-LoRAs
-- Nodos de ComfyUI para pixel art: https://github.com/thalismind/comfyui-pixel-art-nodes
+- Codificador de texto Solstice Prism 60M: https://huggingface.co/ThalisAI/solstice-prism-60m-t5gemma2b
+- LoRAs Pixel Art de Krea 2: https://huggingface.co/ThalisAI/Krea-2-Pixel-Art-LoRAs
+- Listado de LoRAs para Solstice 62M: https://huggingface.co/models?other=base_model:adapter:ThalisAI/solstice-62m-pixel-art
+- Atlas de LoRAs de Solstice: https://thalismind.github.io/solstice-lora-atlas/#lora=snowy-landscape
+- Atlas de embeddings de Solstice: https://thalismind.github.io/solstice-embedding-atlas/
+- Nodos de ComfyUI (Pixel Art Nodes): https://github.com/thalismind/comfyui-pixel-art-nodes
 - Perfil del autor en GitHub: https://github.com/thalismind
-- Listado de todos los LoRAs para Solstice 62M: https://huggingface.co/models?other=base_model:adapter:ThalisAI/solstice-62m-pixel-art

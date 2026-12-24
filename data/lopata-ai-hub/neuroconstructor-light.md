@@ -2,106 +2,103 @@
 
 ## Resumen
 
-LOPATA Neuroconstructor · Light es un paquete especializado y experimental de selección de iconos en cuatro posiciones, desarrollado por LOPATA-AI-Hub (PiTrolKun). No es un modelo fundacional entrenado desde cero, sino una fusión de tres componentes preentrenados: MiniLM (sentence-transformers/paraphrase-multilingual-MiniLM-L12-v2) para el procesamiento de la instrucción textual, el detector de iconos OmniParser v3 (derivado de microsoft/OmniParser-v2.0) para la percepción visual y Whisper Base (openai/whisper-base) para la transcripción de las dos grabaciones de audio de entrada.
+LOPATA Neuroconstructor Light es un paquete especialista local desarrollado por LOPATA-AI-Hub que resuelve una tarea concreta: seleccionar una de cuatro celdas de una pantalla dispuesta en una rejilla 2x2 a partir de una instruccion corta y de dos grabaciones de audio (WAV PCM mono) entre las que el usuario elige la primera o la segunda. No es un modelo de lenguaje generativo, sino una composicion fusionada de tres componentes preentrenados: el encoder multilingue MiniLM (sentence-transformers/paraphrase-multilingual-MiniLM-L12-v2), el detector de iconos OmniParser v2.0 de Microsoft y el modelo de reconocimiento de voz Whisper Base de OpenAI.
 
-El sistema recibe una pantalla con cuatro iconos dispuestos en una matriz de 2x2, una instrucción breve que selecciona la primera o la segunda de dos grabaciones WAV mono PCM, y las propias grabaciones. La salida es la posición de la celda elegida, con el índice 0 en la esquina superior izquierda. Las conexiones aprendidas entre los tres especialistas se empaquetan junto con los componentes originales en un único artefacto de 1.077.152.563 bytes con formato de paquete 1, exportado desde LOPATA 0.9.2-dev.
+El artefacto empaqueta las conexiones aprendidas y los componentes originales con sus atribuciones en un unico archivo de formato propietario (.lopatanet) de 1.077.152.563 bytes. El autor reporta una mejora de 6/32 a 18/32 aciertos en un conjunto de 32 comandos retenidos tras entrenar las conexiones con 64 ejemplos de entrenamiento y 24 de validacion, reduciendo la latencia media de 1,70 s a 0,37 s en un i9-13900KF con RTX 4090.
 
-Su relevancia es acotada y experimental: demuestra una arquitectura de fusión local de especialistas para una tarea sintética concreta, con un rendimiento medido de 18/32 aciertos frente a 6/32 del funcionamiento independiente de los componentes, y una latencia media de 0,37 segundos tras la carga frente a 1,70 segundos antes. No debe confundirse con un modelo de propósito general: el alcance está limitado a una tarea de selección de iconos sobre un PC físico concreto, con 64 ejemplos de entrenamiento, 24 de validación y 32 comandos reservados.
+Su relevancia radica en ser un ejemplo de especializacion offline de modelos pequenos para control por voz y vision en local, sin depender de API externas, aunque su alcance es experimental y muy acotado a la tarea sintetica descrita.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Fusión de tres especialistas preentrenados (MiniLM + OmniParser v3 + Whisper Base) con conexiones aprendidas empaquetadas en un único artefacto |
-| Parametros totales | no disponible |
-| Parametros activos | no aplica (no es MoE) |
-| Longitud de contexto | no disponible |
-| Tipos de cuantizacion | no disponible |
-| Idiomas soportados | Ruso (ru), inglés (en) |
-| Licencia | Otra, específica por componente (component-specific); términos en ATTRIBUTION.md |
-| Formato de pesos | Paquete propietario `.lopatanet` (formato de paquete 1); no se distribuyen safetensors ni GGUF |
+| Arquitectura | Composicion fusionada de tres especialistas: encoder MiniLM (paraphrase-multilingual-MiniLM-L12-v2), detector de iconos OmniParser v2.0 y Whisper Base |
+| Parametros totales | No disponible (artefacto de 1,077,152,563 bytes; parametros individuales de los componentes no detallados) |
+| Parametros activos | No es MoE; no disponible |
+| Longitud de contexto | No disponible |
+| Tipos de cuantizacion | No disponible (paquete propietario .lopatanet) |
+| Idiomas soportados | Ruso (ru), ingles (en) |
+| Licencia | Other / component-specific (enlace a ATTRIBUTION.md) |
+| Formato de pesos | Paquete propietario .lopatanet (formato de paquete 1); runtime lopata-neuro 1.2.0 |
 
 ## Arquitectura y entrenamiento
 
-El sistema no es un transformer monolítico ni un modelo MoE, sino un ensamblaje de tres modelos preentrenados que actúan como especialistas: MiniLM para la codificación de la instrucción, OmniParser v3 para la detección de iconos en la captura de pantalla y Whisper Base para la transcripción de los dos WAV de entrada. Sobre estos componentes se aprenden conexiones que se empaquetan junto con los pesos originales atribuidos en un solo fichero `.lopatanet` de 1.077.152.563 bytes (SHA-256 `2afbbd7f8c29f1ea90dcde120c8e9982093e6c2acc4461ec9510d54578567d74`). El runtime `lopata-neuro` 1.2.0 ejecuta el paquete en local y sin conexión una vez instaladas las dependencias.
+El sistema combina tres especialistas independientes: MiniLM como encoder de texto multilingue para la instruccion, OmniParser v2.0 para la deteccion y comprension de iconos en la captura de pantalla, y Whisper Base para transcribir las dos grabaciones de audio WAV PCM mono. Sobre estos componentes se aprenden conexiones (en el grafo de mensajes cuentan 132 bytes por tarea, excluyendo la carga de imagen, el subproceso de OCR y la sobrecarga del driver) que mapean las entradas hacia una de las cuatro posiciones de la rejilla, con 0 en la esquina superior izquierda.
 
-El entrenamiento se realizó sobre 64 ejemplos, con 24 ejemplos de validación y 32 comandos reservados para la evaluación final. El autor indica que se completaron los seis ciclos de entrenamiento y que, para la exportación, se seleccionó el ciclo 5 evaluado sobre los 24 ejemplos de validación. No se especifican en la información disponible el número de tokens de entrenamiento, la composición del dataset ni si se aplicaron técnicas de RLHF o DPO. La medición de transferencia reportada es de 132 bytes por tarea a través de mensajes de grafo contabilizados, excluyendo la subida de la imagen fuente, el tráfico del subproceso de OCR y la sobrecarga del driver.
+El entrenamiento se realizo con 64 ejemplos de entrenamiento, 24 de validacion y 32 comandos retenidos para evaluacion; el autor indica que se completaron seis ciclos y que el ciclo 5 fue el elegido para exportar. El artefacto se exporto desde LOPATA 0.9.2-dev. No se detallan en la informacion disponible datos como numero de tokens, composicion del dataset ni uso de RLHF o DPO, ya que no se trata de un modelo generativo de lenguaje.
 
 ## Capacidades
 
-- Selección de una celda entre cuatro posiciones en una pantalla 2x2 a partir de una instrucción y dos grabaciones de audio.
-- Percepción visual de iconos mediante OmniParser v3.
-- Transcripción de audio mono PCM WAV mediante Whisper Base.
-- Codificación multilingüe de la instrucción con MiniLM (ruso e inglés).
-- Ejecución local y offline tras instalar las dependencias del runtime.
-- Empaquetado de componentes y conexiones aprendidas en un único artefacto reproducible.
-- No se documentan capacidades de generación de texto libre, razonamiento general, código, matemáticas, tool calling, agentes multi-paso ni modo thinking.
+- Deteccion y localizacion de iconos en una pantalla con rejilla 2x2 mediante OmniParser.
+- Comprension de instrucciones cortas en ruso e ingles mediante MiniLM.
+- Transcripcion de dos grabaciones de audio WAV PCM mono mediante Whisper Base para seleccionar entre la primera o la segunda.
+- Seleccion de una de cuatro celdas como salida (posicion 0 a 3, 0 en la esquina superior izquierda).
+- Ejecucion offline en local tras instalar las dependencias.
+- No dispone de generacion de texto libre, tool calling, modo thinking, vision generativa ni razonamiento multi-paso fuera de la tarea de seleccion.
 
 ## Casos de uso
 
-- Prototipado de interfaces de selección por voz: el sistema permite mapear una instrucción hablada a una de cuatro celdas de una pantalla, útil para validar flujos de control por audio en entornos de investigación.
-- Investigación en fusión de especialistas: sirve como banco de pruebas reproducible para estudiar cómo las conexiones aprendidas entre MiniLM, OmniParser y Whisper mejoran una tarea concreta (de 6/32 a 18/32).
-- Evaluación de pipelines multimodales locales: permite medir latencia y transferencia en un PC físico concreto (i9-13900KF y RTX 4090) sin depender de servicios en la nube.
-- Docencia y demostraciones de arquitecturas compuestas: el paquete `.lopatanet` y el runtime `lopata-neuro` facilitan mostrar el ensamblaje de tres modelos preentrenados en un solo artefacto.
-- Pruebas de accesibilidad por voz en matrices de iconos: con las limitaciones de alcance indicadas, puede emplearse para experimentar con selección de iconos mediante dos grabaciones de audio.
-- Reproducción de benchmarks sintéticos: los 32 comandos reservados y los 24 ejemplos de validación permiten replicar la medición de aciertos y latencia reportada por el autor.
+- Control por voz de menus sencillos en local: el modelo transcribe dos opciones de audio y una instruccion para elegir una celda en una rejilla 2x2, util en interfaces accesibles que no pueden usar API en la nube.
+- Automatizacion de escritorio offline: integrado con el runtime lopata-neuro 1.2.0, permite seleccionar iconos identificados por OmniParser en una captura de pantalla a partir de comandos hablados.
+- Prototipos de investigacion sobre fusion de especialistas: sirve como caso de estudio reproducible (64 ejemplos de entrenamiento, 24 de validacion y 32 retenidos) para medir el efecto de aprender conexiones entre modelos preentrenados pequenos.
+- Asistentes para personas con movilidad reducida: la entrada por audio con Whisper Base y la salida por seleccion de celda reducen la interaccion manual en pantallas con cuatro opciones.
+- Evaluacion de latencia en hardware domestico: el autor mide 0,37 s por tarea tras la carga en un i9-13900KF con RTX 4090, lo que permite comparar configuraciones locales.
+- Demostracion reproducible en espacios de Hugging Face: el Space neuroconstructor-study permite escuchar y comparar respuestas de los distintos ciclos frente al benchmark de 32 comandos.
 
 ## Benchmarks y rendimiento
 
-| Metrica | Valor |
+| Metrica | Resultado |
 |---|---|
-| Aciertos con componentes independientes (32 tareas) | 6/32 |
-| Aciertos tras aprendizaje de conexiones (32 tareas) | 18/32 |
-| Latencia media antes de carga (i9-13900KF + RTX 4090) | 1,70 s por tarea |
-| Latencia media tras carga (i9-13900KF + RTX 4090) | 0,37 s por tarea |
-| Transferencia por tarea (mensajes de grafo contabilizados) | 132 bytes |
-| Ejemplos de entrenamiento / validación / reservados | 64 / 24 / 32 |
-| Ciclo exportado | 5 (de 6 completados) |
+| Aciertos antes de entrenar conexiones (independiente) | 6/32 |
+| Aciertos tras entrenar conexiones (fusionado) | 18/32 |
+| Latencia media antes (con modelos cargados) | 1,70 s por tarea |
+| Latencia media despues (con modelos cargados) | 0,37 s por tarea |
+| Hardware de medida | i9-13900KF con RTX 4090 |
+| Trafico por tarea en el grafo | 132 bytes (excluye carga de imagen, OCR y driver) |
 
-No se han publicado resultados de benchmarks estándar (MMLU, HumanEval, GSM8K) en la información disponible.
+No se han publicado resultados de benchmarks estandar (MMLU, HumanEval, GSM8K, etc.) en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible en la información proporcionada.
-- GPU del entorno de prueba reportado: RTX 4090 junto con CPU Intel i9-13900KF.
-- Compatibilidad con GPU de consumo: el autor reporta ejecución en una RTX 4090; no se documenta comportamiento en otras GPU.
-- Opciones de despliegue: runtime propietario `lopata-neuro` 1.2.0 (wheel probado y release de código fuente); no se mencionan vLLM, llama.cpp, Ollama ni TGI.
-- Latencia medida: 0,37 segundos por tarea tras la carga de los modelos en el equipo de prueba.
-- Throughput: no disponible.
+- El artefacto ocupa 1,077,152,563 bytes (aproximadamente 1,03 GiB); el tamano del repositorio en Hugging Face es de 1.1 GB.
+- Los componentes originales son pequenos (MiniLM-L12, Whisper Base y OmniParser v2.0), por lo que la inferencia es viable en GPU de consumo; el autor reporto mediciones en una RTX 4090.
+- GPU recomendadas: RTX 4090 (medida por el autor); no se detallan requisitos minimos de VRAM para otras GPU.
+- Despliegue mediante el runtime `lopata-neuro` 1.2.0 (existe una wheel probada y una release de codigo fuente); no se indica compatibilidad con vLLM, llama.cpp, Ollama ni TGI, al tratarse de un formato propietario.
+- Latencia: 0,37 s por tarea con los modelos cargados en i9-13900KF + RTX 4090; throughput no disponible.
 
 ## Comparativa con modelos similares
 
-| Modelo | Tipo | Parametros | Contexto | Licencia | Disponibilidad |
+| Modelo | Tipo | Parametros / tamano | Contexto | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| LOPATA Neuroconstructor · Light | Fusión de especialistas para selección de iconos | no disponible | no disponible | Específica por componente | Hugging Face (repo de 1,1 GB) |
-| microsoft/OmniParser-v2.0 | Detección de iconos y parsing de UI | no disponible | no disponible | no disponible | Hugging Face |
-| openai/whisper-base | Reconocimiento automático de voz | no disponible | no disponible | no disponible | Hugging Face |
-| sentence-transformers/paraphrase-multilingual-MiniLM-L12-v2 | Embeddings de frases multilingües | no disponible | no disponible | no disponible | Hugging Face |
+| LOPATA Neuroconstructor Light | Paquete multimodal especialista | ~1,03 GiB empaquetado (3 componentes) | No disponible | Other / component-specific | Hugging Face + runtime lopata-neuro |
+| microsoft/OmniParser-v2.0 | Detector de iconos y parser de pantalla | No disponible | No disponible | No disponible en la informacion | Hugging Face (modelo base) |
+| openai/whisper-base | ASR | No disponible | No disponible | No disponible en la informacion | Hugging Face (modelo base) |
+| sentence-transformers/paraphrase-multilingual-MiniLM-L12-v2 | Encoder de texto multilingue | No disponible | No disponible | No disponible en la informacion | Hugging Face (modelo base) |
 
-No se dispone de datos comparativos de rendimiento entre estos modelos en la información proporcionada; la comparativa se limita a la relación de componentes que integra el paquete.
+No se dispone de modelos comparables de la misma categoria (paquetes especialistas fusionados con tarea de seleccion por voz y vision) en la informacion proporcionada.
 
 ## Limitaciones y advertencias
 
-- Alcance muy restringido: una única tarea sintética de selección de iconos sobre una pantalla 2x2, un PC físico concreto y 32 comandos reservados.
-- Rendimiento limitado: 18/32 aciertos en la evaluación reservada, lejos de un uso fiable en producción.
-- No es un modelo de propósito general: no genera texto libre, no razona, no programa y no soporta tool calling ni agentes.
-- Idiomas limitados a ruso e inglés; no se documenta soporte de castellano.
-- Licencia específica por componente: es obligatorio revisar ATTRIBUTION.md antes de cualquier uso, incluido el comercial.
-- Riesgo de sobreajuste: entrenado con solo 64 ejemplos y evaluado sobre 24 de validación, con selección del ciclo 5 entre seis ciclos.
-- La métrica de transferencia de 132 bytes excluye la subida de imagen, el tráfico del subproceso de OCR y la sobrecarga del driver, por lo que no refleja el coste total real.
-- Dependencia de un runtime propietario (`lopata-neuro` 1.2.0) y de un formato de paquete no estándar (`.lopatanet`).
-- Sin descargas ni likes en el momento de la consulta; ausencia de validación externa independiente.
-- Riesgo de alucinación y sesgos: no evaluados ni documentados en la información disponible.
+- Alcance muy acotado: una unica tarea sintetica de seleccion de iconos en una rejilla 2x2; no es un modelo de proposito general.
+- Rendimiento limitado: 18/32 aciertos en el conjunto retenido tras el entrenamiento, lo que supone un 56,25 %.
+- Evaluacion realizada en un unico PC fisico y con una muestra pequena (64 de entrenamiento, 24 de validacion, 32 retenidos), por lo que la generalizacion no esta demostrada.
+- Licencia "other / component-specific": las condiciones se detallan en ATTRIBUTION.md y dependen de los terminos de cada componente original; es necesario revisarlas antes de uso comercial.
+- La medida de 132 bytes por tarea no incluye la carga de la imagen de origen, el subproceso de OCR ni la sobrecarga del driver, por lo que no debe interpretarse como coste total de red o sistema.
+- El formato es propietario (.lopatanet) y requiere el runtime lopata-neuro 1.2.0; el paquete fue exportado desde una version de desarrollo (LOPATA 0.9.2-dev, formato de paquete 1).
+- Riesgo de alucinacion y sesgos: no evaluado en la informacion disponible; al integrar Whisper y OmniParser hereda los errores de transcripcion y deteccion de los componentes base.
+- Idioma: solo ruso e ingles; no se indica soporte para castellano.
+- El repositorio presenta 0 descargas y 0 likes en el momento del registro, lo que refleja un estado experimental y de baja adopcion.
 
 ## Enlaces
 
-- [Modelo en Hugging Face](https://huggingface.co/LOPATA-AI-Hub/neuroconstructor-light)
-- [Descarga del paquete LOPATA-trio.lopatanet](https://huggingface.co/LOPATA-AI-Hub/neuroconstructor-light/resolve/main/LOPATA-trio.lopatanet?download=true)
-- [Estudio y comparación de respuestas (Space)](https://huggingface.co/spaces/LOPATA-AI-Hub/neuroconstructor-study)
-- [Instrucciones de ejecución (RUN.md)](https://huggingface.co/spaces/LOPATA-AI-Hub/neuroconstructor-study/blob/main/RUN.md)
-- [Estudio y ajustes (STUDY.md)](https://huggingface.co/spaces/LOPATA-AI-Hub/neuroconstructor-study/blob/main/STUDY.md)
-- [Atribución de componentes (ATTRIBUTION.md)](https://huggingface.co/LOPATA-AI-Hub/neuroconstructor-light/blob/main/ATTRIBUTION.md)
-- [Repositorio LOPATA en GitHub](https://github.com/PiTrolKun/LOPATA)
-- [Perfil de PiTrolKun en GitHub](https://github.com/PiTrolKun)
-- [Canal de YouTube](https://youtube.com/@lopata_ai_hub)
-- [Comunidad en VK](https://vk.ru/lopata_ai_localhub)
+- Modelo en Hugging Face: https://huggingface.co/LOPATA-AI-Hub/neuroconstructor-light
+- Artefacto descargable: https://huggingface.co/LOPATA-AI-Hub/neuroconstructor-light/resolve/main/LOPATA-trio.lopatanet?download=true
+- Space de estudio: https://huggingface.co/spaces/LOPATA-AI-Hub/neuroconstructor-study
+- Instrucciones de ejecucion: https://huggingface.co/spaces/LOPATA-AI-Hub/neuroconstructor-study/blob/main/RUN.md
+- Estudio y configuracion: https://huggingface.co/spaces/LOPATA-AI-Hub/neuroconstructor-study/blob/main/STUDY.md
+- Atribuciones y terminos: https://huggingface.co/LOPATA-AI-Hub/neuroconstructor-light/blob/main/ATTRIBUTION.md
+- Repositorio GitHub: https://github.com/PiTrolKun/LOPATA
+- Perfil del autor: https://github.com/PiTrolKun
+- YouTube: https://youtube.com/@lopata_ai_hub
+- VK: https://vk.ru/lopata_ai_localhub
+- Telegram: https://t.me/LOPATA_AI_Hub

@@ -2,79 +2,97 @@
 
 ## Resumen
 
-Caries-kd-reassessed es un paquete de 16 modelos de deteccion de objetos basados en Faster R-CNN (backbone ResNet-50 FPN con inicializacion COCO) desarrollado por el usuario minhmoi2103 para localizar caries dental en radiografias panoramicas. Acompana al articulo "Reassessing Knowledge Distillation for Dental Caries Localization on Panoramic Radiographs Under Strong Supervised Baselines" y su objetivo es servir como material reproducible para comparar destilacion de conocimiento frente a baselines supervisados fuertemente ajustados.
+`minhmoi2103/caries-kd-reassessed` es una coleccion de 128 checkpoints de deteccion de objetos (16 configuraciones × 8 semillas) para la deteccion de caries dental en radiografias panoramicas. Todos los modelos son Faster R-CNN con backbone ResNet-50 FPN inicializado en COCO, publicados por el autor `minhmoi2103` como material reproducible del articulo "Evaluating Frozen-Teacher Distillation for Panoramic Caries Detection Under Tuned Supervised Controls".
 
-El repositorio contiene 128 ficheros de pesos PyTorch (16 configuraciones x 8 semillas: 17, 29, 53, 71, 401, 409, 419 y 421), con un total de 23,5 GB. Incluye baselines supervisados, estudiantes destilados, variantes con scale jitter, estudiantes de doble flujo (two-stream) con distintas ponderaciones de perdida de objetivos suaves y destilacion de cajas. No es un modelo de lenguaje: es un detector de vision por computador especializado, de uso exclusivamente investigador y no apto como dispositivo medico.
+La coleccion no contiene un unico modelo, sino un estudio comparativo completo: baselines supervisados (`sup-untuned`, `sup-tuned`, `sup-final`), variantes con pocas imagenes etiquetadas (`sup-8img`, `ssl-pretrained`), estudiantes destilados con profesor congelado (`kd-original`, `kd-recipe`, `kd-recipe-jitter`, `kd-final`, `kd-tuned`) y estudiantes de dos flujos (`2s-hard`, `2s-lab`, `2s-pool`, `2s-both`, `2s-tw`, `2s-box`). El repositorio ocupa 23,5 GB y esta publicado bajo licencia Apache-2.0.
+
+Es relevante como referencia metodologica para investigacion en destilacion de conocimiento aplicada a imagen medica con supervision limitada, y como punto de partida reproducible (codigo e hashes SHA256 incluidos) para experimentos de deteccion de lesiones en radiografia panoramica. No es un modelo listo para uso clinico: el propio autor indica que el AP de lesion en datasets externos fue del 2–5 % y que los checkpoints son solo para investigacion.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Faster R-CNN con backbone ResNet-50 FPN, inicializado desde COCO |
+| Arquitectura | Faster R-CNN con backbone ResNet-50 FPN, inicializado en COCO |
 | Parametros totales | no disponible |
-| Parametros activos | no disponible (no es MoE) |
-| Longitud de contexto | no disponible (modelo de vision, no aplica) |
-| Tipos de cuantizacion | no disponible |
-| Idiomas soportados | no disponible (modelo de vision, no aplica) |
+| Parametros activos | no aplica (no es MoE) |
+| Longitud de contexto | no disponible (modelo de vision, no de lenguaje) |
+| Tipos de cuantizacion | no disponible (checkpoints en PyTorch `.pth`, sin versiones cuantizadas) |
+| Idiomas soportados | no disponible (modelo de deteccion de imagenes; sin capacidades de texto) |
 | Licencia | Apache-2.0 |
-| Formato de pesos | PyTorch (.pth), diccionario con clave `model` para el state dict y metadatos de entrenamiento |
+| Formato de pesos | PyTorch (`.pth`; diccionario con clave `model` para el state dict y metadatos de entrenamiento en las demas claves) |
+
+Especificaciones adicionales: 16 configuraciones × 8 semillas (17, 29, 53, 71, 401, 409, 419, 421), 128 ficheros en total, 23,5 GB; comprobacion de integridad mediante `SHA256SUMS`; pipeline en Hugging Face `object-detection`.
 
 ## Arquitectura y entrenamiento
 
-Se trata de detectores Faster R-CNN de dos etapas con backbone ResNet-50 FPN, inicializados con pesos preentrenados en COCO. El paquete cubre varias recetas de entrenamiento: baselines supervisados por defecto (`sup-untuned`), ajustados en el conjunto de desarrollo (`sup-tuned`) y ajustados con scale jitter como comparador principal (`sup-final`); variantes con ocho imagenes etiquetadas por actualizacion (`sup-8img`) y tras preentrenamiento LeJEPA (`ssl-pretrained`); estudiantes destilados con receta por defecto (`kd-original`), receta `sup-tuned` (`kd-recipe`) y con scale jitter (`kd-recipe-jitter`, KD-recipe+J); el estudiante de la comparacion principal (`kd-final`) y el mismo tras busqueda propia de optimizador (`kd-tuned`).
+Todos los checkpoints son detectores Faster R-CNN con backbone ResNet-50 FPN partiendo de pesos inicializados en COCO. El estudio compara tres familias: baselines supervisados (`sup-untuned` con receta por defecto, `sup-tuned` ajustado en el conjunto de desarrollo, `sup-final` ajustado con scale jitter y usado como comparador principal), variantes con restriccion de datos etiquetados (`sup-8img`, ocho imagenes etiquetadas por actualizacion; `ssl-pretrained`, tras preentrenamiento LeJEPA) y estudiantes destilados con profesor congelado (`kd-original`, `kd-recipe`, `kd-recipe-jitter`, `kd-final` y `kd-tuned`, este ultimo tras busqueda propia de optimizador).
 
-Ademas, se incluyen estudiantes de doble flujo (`2s-hard`, `2s-lab`, `2s-pool`, `2s-both`) que aplican la perdida de objetivos suaves a ninguno, a uno o a ambos flujos, y variantes de `2s-both` con ponderacion de acuerdo modificada (`2s-tw`) y con destilacion de cajas (`2s-box`). El entrenamiento se realizo sobre CariesXrays y, para los estudiantes, sobre radiografias sin etiquetar de OralXrays-9. No se especifican en la informacion disponible el numero de tokens, la composicion exacta del dataset ni si hubo tecnicas de RLHF o DPO (no aplicables en deteccion de objetos).
+La rama de dos flujos (`2s-hard`, `2s-lab`, `2s-pool`, `2s-both`, `2s-tw`, `2s-box`) anade una perdida de objetivos suaves (soft-target) aplicada a ninguno, uno o ambos flujos, con variantes de ponderacion de acuerdo (`2s-tw`) y destilacion de cajas (`2s-box`). El entrenamiento empleo CariesXrays para los datos etiquetados y radiografias sin etiquetar de OralXrays-9 para los estudiantes. No se documenta en la informacion disponible el numero de tokens (no aplica, es vision), la composicion detallada del dataset, ni si hubo RLHF/DPO.
 
 ## Capacidades
 
-- Deteccion de objetos en radiografias panoramicas dentales, concretamente localizacion de caries.
-- Salida de cajas delimitadoras con puntuaciones de confianza por lesion.
-- Reproducibilidad de resultados experimentales: el paquete permite reproducir la Tabla 3 del articulo y la parte ResNet-50 de la Tabla 4.
-- Multiples semillas por configuracion (8 semillas) para analisis de varianza y robustez estadistica.
-- Comparacion controlada entre destilacion de conocimiento y baselines supervisados.
-- Variantes de doble flujo con perdida de objetivos suaves y destilacion de cajas para estudiar el efecto de la destilacion.
-- No soporta tool calling, agentes, razonamiento multi-paso ni capacidades multilingues (es un detector de vision especializado).
+- Deteccion de caries dental en radiografias panoramicas mediante cajas delimitadoras (pipeline `object-detection`).
+- Distilacion de conocimiento con profesor congelado evaluada frente a baselines supervisados ajustados.
+- Variante de dos flujos con perdida de objetivos suaves y destilacion de cajas opcional.
+- Entrenamiento con muy pocas etiquetas (`sup-8img`: ocho imagenes etiquetadas por actualizacion).
+- Preentrenamiento auto-supervisado con LeJEPA (`ssl-pretrained`).
+- Multiples semillas para estimar varianza experimental (8 semillas por configuracion).
+- Reproducibilidad de resultados del articulo (Tabla 3 y parte ResNet-50 de la Tabla 4).
+- No soporta generacion de texto, codigo, tool calling, agentes, vision general ni capacidades multilingues.
 
 ## Casos de uso
 
-- Reproduccion de experimentos academicos: investigar el efecto real de la destilacion de conocimiento cuando los baselines supervisados estan fuertemente ajustados, usando los 16 modelos y 8 semillas para comparaciones estadisticamente solidas.
-- Estudio de tecnicas de destilacion en vision medica: analizar las variantes `2s-*` para entender como la ponderacion de acuerdo y la destilacion de cajas afectan a la localizacion de lesiones.
-- Evaluacion de preentrenamiento autosupervisado: comparar `ssl-pretrained` (LeJEPA) frente a inicializacion COCO en un dominio medico con pocas etiquetas.
-- Analisis de sensibilidad a datos etiquetados: usar `sup-8img` para estudiar el rendimiento con solo ocho imagenes etiquetadas por actualizacion.
-- Baseline para nuevas investigaciones en deteccion de caries: servir como punto de partida reproducible con hashes SHA256 verificables para comparar futuros metodos.
-- Docencia y formacion en vision por computador medica: ilustrar el flujo completo de entrenamiento, destilacion y evaluacion con Faster R-CNN en un dominio real.
-- Auditoria de robustez entre semillas: cuantificar la variabilidad de resultados entre las 8 semillas para detectar configuraciones inestables.
+- Investigacion academica en destilacion de conocimiento: comparar estudiantes destilados (`kd-final`) frente a baselines supervisados ajustados (`sup-final`) con 8 semillas para medir significancia estadistica en deteccion de caries.
+- Estudios de deteccion con etiquetas escasas: usar `sup-8img` o `ssl-pretrained` para evaluar cuanto rendimiento se obtiene cuando solo se dispone de ocho imagenes etiquetadas por actualizacion.
+- Reproduccion de resultados publicados: descargar la coleccion completa y verificar los hashes con `SHA256SUMS` para reproducir la Tabla 3 del articulo y la parte ResNet-50 de la Tabla 4.
+- Desarrollo de pipelines de preprocesado y anotacion: emplear los detectores como generador de propuestas o pre-etiquetado en un flujo de anotacion asistida sobre radiografias panoramicas.
+- Benchmark interno de radiologia panoramica: servir de linea base ResNet-50 FPN para comparar nuevas arquitecturas (EfficientDet, DETR) en la misma tarea y datos.
+- Investigacion de destilacion con doble flujo: explorar `2s-both`, `2s-tw` y `2s-box` para estudiar el efecto de la ponderacion de acuerdo y la destilacion de cajas sobre cajas delimitadoras.
+- Validacion metodologica de semillas: cuantificar la variabilidad entre semillas en AP de lesion para disenar protocolos de evaluacion mas robustos.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible. La model card unicamente indica que, en conjuntos de datos externos, el AP de lesion fue del 2-5 %, lo que refleja una generalizacion muy limitada fuera del dominio de entrenamiento.
+No se han publicado resultados de benchmarks en la informacion disponible. La model card solo aporta un dato de rendimiento: el AP de lesion en datasets externos fue del 2–5 %. El repositorio de codigo asociado permite reproducir la Tabla 3 y la parte ResNet-50 de la Tabla 4 del articulo, pero los valores numericos no figuran en la informacion proporcionada.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible de forma explicita; un Faster R-CNN con ResNet-50 FPN suele requerir entre 2 y 4 GB en inferencia con precision FP32, pero no se confirma en la informacion proporcionada.
-- GPU recomendadas: no disponible. Por arquitectura, cabria esperar compatibilidad con GPUs consumer (RTX 3060/4090) y profesionales (A100, H100), pero no se especifica.
-- Cabe en GPU consumer: previsiblemente si, dado el tamano del backbone ResNet-50, aunque no se confirma.
-- Opciones de despliegue: no disponible. Los pesos son diccionarios PyTorch (.pth) y el codigo de carga esta en el repositorio de GitHub del autor, que omite los modulos no usados en inferencia.
-- Latencia y throughput estimados: no disponible.
-- Almacenamiento: el repositorio completo ocupa 23,5 GB; se puede descargar un solo modelo con `--include "kd-final/*"`.
+- VRAM estimada para inferencia: no disponible de forma explicita en la informacion; al tratarse de Faster R-CNN con backbone ResNet-50 FPN, el tamano por checkpoint no se indica (los 23,5 GB corresponden a los 128 ficheros, no a un checkpoint individual).
+- GPU recomendadas: no disponible; sin datos de latencia ni throughput.
+- Cabe en GPU de consumo: no disponible.
+- Opciones de despliegue: los pesos son diccionarios PyTorch (`.pth`) pensados para cargarse con el loader del repositorio de codigo (que omite modulos no usados en inferencia). No hay exportaciones a ONNX, TorchScript ni formatos de llama.cpp/Ollama por ser un modelo de vision, y no se documenta vLLM/TGI.
+- Almacenamiento necesario: 23,5 GB para la coleccion completa; la descarga selectiva (`--include "kd-final/*"`) reduce el espacio a una sola configuracion.
 
 ## Comparativa con modelos similares
 
-No disponible. La informacion proporcionada no incluye comparaciones con otros detectores de caries ni con modelos de deteccion de objetos genericos.
+No se han proporcionado modelos comparables en la informacion disponible. La comparativa interna dentro del propio repositorio es la siguiente:
+
+| Configuracion | Papel en el articulo | Semillas | Licencia |
+|---|---|---|---|
+| `sup-untuned` | Baseline supervisado, receta por defecto | 8 | Apache-2.0 |
+| `sup-tuned` | Baseline supervisado ajustado en desarrollo | 8 | Apache-2.0 |
+| `sup-final` | Baseline ajustado con scale jitter (comparador principal) | 8 | Apache-2.0 |
+| `sup-8img` | `sup-final` con 8 imagenes etiquetadas por actualizacion | 8 | Apache-2.0 |
+| `ssl-pretrained` | Tras preentrenamiento LeJEPA | 8 | Apache-2.0 |
+| `kd-original` | Estudiante destilado, receta por defecto | 8 | Apache-2.0 |
+| `kd-recipe` | Estudiante destilado, receta `sup-tuned` | 8 | Apache-2.0 |
+| `kd-recipe-jitter` | Estudiante destilado con scale jitter | 8 | Apache-2.0 |
+| `kd-final` / `kd-tuned` | Estudiante principal / tras busqueda de optimizador | 8 | Apache-2.0 |
+| `2s-*` (6 variantes) | Estudiantes de dos flujos con perdida de objetivos suaves y variantes | 8 | Apache-2.0 |
 
 ## Limitaciones y advertencias
 
-- Uso exclusivamente investigador: los checkpoints no son un dispositivo medico y no deben emplearse en diagnostico clinico.
-- Generalizacion muy limitada: en conjuntos externos el AP de lesion cae al 2-5 %, segun la propia model card.
-- Licencia de los datos: los modelos se entrenaron con CariesXrays y OralXrays-9, cuyas publicaciones no declaran licencia; es necesario revisar sus terminos antes de reutilizarlos.
-- Licencia del modelo: Apache-2.0, pero sujeta a las restricciones de los datasets subyacentes.
-- Sesgos conocidos: no disponibles en la informacion proporcionada.
-- Riesgo de alucinacion: no aplica en el sentido de modelos de lenguaje, pero si existe riesgo de falsos positivos y falsos negativos en la deteccion de lesiones.
-- Limitaciones de contexto o idioma: no aplica (modelo de vision).
-- Caveat de produccion: el state dict contiene pesos de modulos que la inferencia nunca usa; es imprescindible usar el loader del repositorio de codigo para evitar errores.
-- Repositorio con 0 descargas y 0 likes en el momento de la consulta, lo que indica ausencia de validacion por parte de la comunidad.
+- No es un dispositivo medico: el autor indica explicitamente que los checkpoints son solo para investigacion.
+- Rendimiento externo bajo: el AP de lesion en datasets externos fue del 2–5 %, lo que limita su uso fuera de los datos de desarrollo.
+- Licencia de los datos: los modelos se entrenaron con CariesXrays y radiografias sin etiquetar de OralXrays-9, y ninguna de las dos publicaciones del dataset declara licencia; es necesario revisar sus terminos antes de reutilizarlos.
+- Uso comercial: aunque los pesos son Apache-2.0, la incertidumbre licencial de los datos de entrenamiento condiciona el uso comercial de los derivados.
+- El repo contiene modulos en el state dict que no se usan en inferencia; deben omitirse con el loader del repositorio o la inferencia fallara o cargara pesos innecesarios.
+- Los checkpoints son `.pth` con diccionario personalizado (clave `model` para pesos y metadatos en otras claves), no un formato estandar importable directamente por frameworks de despliegue.
+- No hay datos de sesgos, alucinacion ni comportamiento multilingue (no aplica: modelo de vision).
+- La informacion no detalla el preprocesado de imagen, la resolucion de entrada ni las clases detectadas, datos necesarios para una puesta en produccion.
 
 ## Enlaces
 
 - Hugging Face: https://huggingface.co/minhmoi2103/caries-kd-reassessed
 - Repositorio de codigo: https://github.com/minhmoidz/caries-kd-reassessed
+- Articulo citado: "Evaluating Frozen-Teacher Distillation for Panoramic Caries Detection Under Tuned Supervised Controls" (enlace no disponible)
+- Datasets citados: CariesXrays y OralXrays-9 (enlaces no disponibles)

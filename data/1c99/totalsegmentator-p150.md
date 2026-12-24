@@ -2,92 +2,93 @@
 
 ## Resumen
 
-`1c99/totalsegmentator-p150` es un paquete de despliegue que permite ejecutar TotalSegmentator, el modelo de segmentación anatómica en volúmenes 3D de TC y RM desarrollado por Jakob Wasserthal y colaboradores del Hospital Universitario de Basilea, sobre hardware Tenstorrent p150. No se trata de un modelo nuevo: los pesos son los originales de TotalSegmentator, descargados en tiempo de ejecución desde las releases de GitHub del proyecto upstream, y el paquete aporta la infraestructura de servicio (contenedor Docker, servidor HTTP propio y registro de variantes con comprobación sha256).
+TotalSegmentator-p150 es un paquete de despliegue del modelo TotalSegmentator, desarrollado originalmente por Jakob Wasserthal y colaboradores del University Hospital Basel, empaquetado por el usuario 1c99 para ejecutarse sobre hardware Tenstorrent p150. El modelo realiza segmentación automática de estructuras anatómicas en volúmenes 3D de tomografía computarizada (CT) y resonancia magnética (MR), cubriendo hasta 117 clases más fondo en la variante por defecto.
 
-El modelo subyacente es una nnU-Net (PlainConvUNet de 5 etapas) que segmenta hasta 104 estructuras anatómicas en volúmenes de TC de cuerpo completo. La variante por defecto, `total --fast` (task 297), tiene 16,6 millones de parámetros, opera sobre TC de 3 mm isotrópicos con teselas de 112 x 112 x 128 vóxeles y produce 117 clases más fondo. El paquete expone 20 variantes de TotalSegmentator (v1, v2, v3 `total`, variantes de RM, vértebras, cavidades del tronco, aneurisma cerebral, etc.) seleccionables por petición.
+La arquitectura subyacente es nnU-Net, concretamente una PlainConvUNet de 5 etapas con 16,6 millones de parámetros en la variante `total --fast` (tarea 297), con canales de 32 a 320, InstanceNorm y LeakyReLU, operando sobre CT isotrópico de 3 mm con teselas de 112 x 112 x 128. El paquete expone un servidor HTTP propio en el puerto 20000 que acepta imágenes NIfTI 3D y devuelve mapas de etiquetas uint8 en la geometría de entrada.
 
-Es relevante porque demuestra la portabilidad de un pipeline clínico de segmentación 3D completo (preprocesado, inferencia por ventana deslizante con mezcla gaussiana, promediado de folds y postprocesado) a aceleradores Tenstorrent, con perfiles de precisión configurables (`fast` y `accurate`). Su uso previsto es exclusivamente de investigación: no está destinado a uso clínico.
+Su relevancia radica en que permite ejecutar inferencia de segmentación médica 3D sobre aceleradores Tenstorrent p150, ofreciendo una alternativa a la implementación CPU/GPU de referencia para investigación, comparación de métodos y prototipado. No está destinado a uso clínico.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | nnU-Net, PlainConvUNet de 5 etapas (InstanceNorm, LeakyReLU), 32 a 320 canales |
-| Parametros totales | 16,6 M (variante por defecto `total --fast`, task 297) |
-| Parametros activos | no aplica (no es MoE) |
-| Longitud de contexto | no aplica (modelo de segmentación de imagen 3D; entrada máxima 512 x 512 x 900 vóxeles tras remuestreo y 512 x 512 x 2048 tal cual se envía) |
-| Tipos de cuantizacion | no disponible; el paquete sirve en bf16 con acumulación fp32 (perfiles `fast` y `accurate`) |
-| Idiomas soportados | no aplica (no es un modelo de lenguaje) |
-| Licencia | `totalsegmentator-weights-per-variant` (licencia por variante; algunas variantes como `brain_aneurysm` son no comerciales y requieren opt-in del operador) |
-| Formato de pesos | pesos originales de TotalSegmentator descargados de GitHub Releases (no incluidos en la imagen ni en el repo de HF); el repo de HF ocupa 1,3 GB e incluye código, registro de variantes y una muestra de TC |
+| Arquitectura | nnU-Net, PlainConvUNet de 5 etapas (16,6 M parametros en variante `total --fast`, 32 a 320 canales, InstanceNorm, LeakyReLU) |
+| Parametros totales | 16,6 millones (variante por defecto `total --fast`, tarea 297) |
+| Parametros activos | no disponible (no es MoE) |
+| Longitud de contexto | no disponible (no aplica; entrada de imagen 3D de hasta 512 x 512 x 900 voxeles tras remuestreo y 512 x 512 x 2048 tal cual se envian) |
+| Tipos de cuantizacion | bf16 para activaciones y pesos conv3d; acumulacion fp32; matmuls HiFi2 (perfil `fast`) o HiFi4 (perfil `accurate`); estadisticas InstanceNorm en bf16 (perfil `fast`) o fp32 (perfil `accurate`) |
+| Idiomas soportados | no disponible (no aplica; modelo de segmentacion de imagen) |
+| Licencia | TotalSegmentator weights (por variante); licencia `other` con nombre `totalsegmentator-weights-per-variant` |
+| Formato de pesos | no disponible en el repositorio de Hugging Face; los pesos se descargan en tiempo de ejecucion desde las releases de GitHub de TotalSegmentator, verificados por sha256 |
 
 ## Arquitectura y entrenamiento
 
-La red es una U-Net convolucional 3D de 5 etapas (PlainConvUNet) con normalización de instancia y activación LeakyReLU, entrenada dentro del framework nnU-Net v2 sobre TC de 3 mm isotrópicos. La inferencia se realiza con ventana deslizante y mezcla gaussiana, promediado de folds y combinación de partes múltiples; el preprocesado y postprocesado son las funciones de TotalSegmentator 2.18.0 y nnU-Net v2 (reorientación canónica, remuestreo, normalización de TC en unidades Hounsfield, remuestreo de vuelta a la geometría original). Cada tesela de la red se ejecuta en el dispositivo Tenstorrent.
+El modelo emplea nnU-Net con una PlainConvUNet de 5 etapas. La variante por defecto (`total --fast`, tarea 297) tiene 16,6 millones de parámetros, canales de 32 a 320, normalización InstanceNorm y activación LeakyReLU, y procesa CT isotrópico de 3 mm con teselas de 112 x 112 x 128. El paquete sirve 20 variantes de TotalSegmentator seleccionables por petición: v1, v2 y v3 `total` (default, fast, fastest y los modelos `small` de v3), `total_mr`, `body_mr`, `vertebrae_mr`, `vertebrae_body`, `breasts`, `trunk_cavities` y `brain_aneurysm` (esta última con pesos no comerciales y servida solo tras opt-in del operador).
 
-Los detalles de entrenamiento (número de tokens o volúmenes, composición del dataset, aumentos de datos) no se incluyen en la información disponible y se remiten al README upstream y al artículo de Wasserthal et al. (Radiology: Artificial Intelligence, 2023). La innovación técnica del paquete no está en el modelo sino en el despliegue: dos perfiles de servicio en p150 (`fast`: matmuls HiFi2, estadísticas de InstanceNorm en bf16; `accurate`, por defecto: matmuls HiFi4 y estadísticas de InstanceNorm en fp32), con acumulación fp32 en ambos casos.
+El preprocesamiento y postprocesamiento son las funciones de TotalSegmentator 2.18.0 y nnU-Net v2: reorientación canónica, remuestreo, normalización de CT, ventana deslizante con mezcla gaussiana, promediado de folds, combinación multiparte y remuestreo de vuelta. Cada tesela de red se ejecuta en el dispositivo Tenstorrent p150. Los detalles de entrenamiento y evaluación se remiten al README original de TotalSegmentator; en la información proporcionada no se especifican el número de tokens ni la composición del dataset de entrenamiento.
 
 ## Capacidades
 
-- Segmentación anatómica 3D en volúmenes de TC y RM de cuerpo completo, con hasta 104 estructuras y 117 clases más fondo en la variante por defecto.
-- 20 variantes seleccionables por petición: v1, v2 y v3 `total` (default, fast, fastest y los modelos `small` de v3), `total_mr`, `body_mr`, `vertebrae_mr`, `vertebrae_body`, `breasts`, `trunk_cavities` y `brain_aneurysm`.
-- Entrada en formato NIfTI (`.nii` o `.nii.gz`) en cualquier orientación, con espaciado de vóxel en cabecera entre 0,05 y 50 mm; TC en unidades Hounsfield o RM para las variantes de RM.
-- Salida como mapa de etiquetas uint8 en la geometría de entrada, en archivo NIfTI, acompañado de recuento de vóxeles por clase y el sha256 de cada checkpoint utilizado.
-- Servidor HTTP propio en el puerto 20000 con `POST /predict`, `GET /health`, `GET /info` (estado, perfil de precisión y variantes disponibles) y `GET /v1/models` como stub. No es una API compatible con OpenAI.
-- No soporta tool calling, agentes, razonamiento multi-turno ni capacidades de lenguaje: no es un modelo generativo de texto.
+- Segmentación automática de estructuras anatómicas en volúmenes 3D de CT y MR.
+- Cobertura de 117 clases más fondo en la variante por defecto `total --fast`.
+- Selección de variante por petición entre 20 variantes de TotalSegmentator (v1, v2, v3 `total`, `total_mr`, `body_mr`, `vertebrae_mr`, `vertebrae_body`, `breasts`, `trunk_cavities`, `brain_aneurysm`).
+- Entrada en formato NIfTI (`.nii` o `.nii.gz`) en cualquier orientación, con espaciado de vóxel en cabecera de 0,05 a 50 mm.
+- Salida de mapa de etiquetas uint8 en la geometría de entrada, como archivo NIfTI, con recuento de vóxeles por clase y sha256 de cada checkpoint utilizado.
+- Endpoint HTTP `POST /predict` con JSON y base64; `GET /health` y `GET /info` para estado, perfil de precisión y variantes disponibles.
+- Perfiles de servicio `fast` y `accurate` (por defecto `accurate`) que ajustan la precisión de matmuls y estadísticas InstanceNorm.
+- No dispone de API compatible con chat de OpenAI; la interfaz es la propia del modelo.
 
 ## Casos de uso
 
-- Procesamiento por lotes de datasets de investigación en TC de cuerpo completo: el servidor acepta volúmenes NIfTI individuales vía `POST /predict` y devuelve mapas de etiquetas con recuentos por clase, lo que permite automatizar la segmentación de cohortes completas sobre hardware p150.
-- Comparación de métodos frente a la implementación upstream en CPU o GPU: al usar exactamente los mismos pesos y las mismas funciones de preprocesado y postprocesado de TotalSegmentator 2.18.0, los resultados son directamente comparables con la referencia.
-- Prototipado de pipelines de análisis radiológico: la salida con recuento de vóxeles por clase y sha256 de checkpoints facilita la trazabilidad y la reproducibilidad en estudios metodológicos.
-- Segmentación de vértebras y cuerpo vertebral: las variantes `vertebrae_mr` y `vertebrae_body` cubren casos de columna en RM y TC, útiles en estudios de imagen vertebral.
-- Segmentación de cavidades del tronco y tejido mamario: las variantes `trunk_cavities` y `breasts` permiten análisis regionales específicos sobre volúmenes ya adquiridos.
-- Evaluación de precisión numérica en aceleradores: los perfiles `fast` (HiFi2) y `accurate` (HiFi4, por defecto) permiten medir el impacto de la precisión de matmuls y de las estadísticas de InstanceNorm en la calidad de la segmentación.
-- Investigación en aneurismas cerebrales: la variante `brain_aneurysm` está disponible solo tras opt-in del operador por sus pesos no comerciales, adecuada para proyectos de investigación con esa restricción.
+- Procesamiento por lotes de datasets de investigación en CT y MR de cuerpo completo: el modelo segmenta volúmenes 3D completos con ventana deslizante y mezcla gaussiana, adecuado para pipelines de análisis anatómico a gran escala sobre hardware Tenstorrent p150.
+- Comparación de métodos frente a la implementación de referencia en CPU o GPU: al exponer un servidor HTTP con salida NIfTI y sha256 de checkpoints, permite validar reproducibilidad y medir diferencias de precisión entre el perfil `fast` y `accurate`.
+- Prototipado de flujos de segmentación multiorgánica: la selección de variante por petición (`total/fast`, `total/default`, `total_v3/fast:small`, `total_mr/default`, etc.) permite adaptar el modelo a distintos dominios anatómicos sin cambiar el despliegue.
+- Segmentación de vértebras y cuerpo vertebral: las variantes `vertebrae_mr` y `vertebrae_body` cubren casos específicos de columna vertebral en MR y CT.
+- Segmentación de cavidades torácicas y mama: las variantes `trunk_cavities` y `breasts` permiten análisis regionales concretos dentro de un mismo servidor.
+- Integración en herramientas de investigación clínica no diagnóstica: el cliente `code/tt_totalseg/server/client.py` (solo biblioteca estándar) construye peticiones desde cualquier archivo `.nii` o `.nii.gz`, selecciona variante y guarda el mapa de etiquetas devuelto.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la información disponible. La model card remite al README upstream y al artículo de Wasserthal et al. (Radiology: Artificial Intelligence, 2023) para los detalles de entrenamiento y evaluación.
+No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-- Hardware obligatorio: Tenstorrent p150 (mesh P150). No se documenta soporte para GPU NVIDIA, AMD ni CPU en este paquete.
-- VRAM: no aplica; el paquete está diseñado para el acelerador p150 y no se proporcionan cifras de memoria del dispositivo.
-- El repositorio de Hugging Face ocupa 1,3 GB, pero los pesos de cada variante se descargan de GitHub Releases en la primera petición y no están incluidos en la imagen.
-- Despliegue: `tt serve 1c99/totalsegmentator-p150` (requiere Tenstorrent CLI, `uv tool install tenstorrent`, y Docker) o `tt-model serve 1c99/totalsegmentator-p150`. El servidor HTTP escucha en el puerto 20000 o el siguiente libre.
-- La primera puesta en marcha compila kernels para el dispositivo y tarda varios minutos; el servidor está listo cuando registra `Application startup complete`.
-- Latencia y throughput: no disponibles en la información proporcionada.
-- Requiere acceso de red a github.com en la primera petición de cada variante para descargar los pesos con comprobación sha256.
+- Hardware objetivo: Tenstorrent p150 (malla P150). El modelo no está pensado para ejecutarse en GPU convencional en este paquete.
+- VRAM estimada para inferencia: no disponible; el despliegue se realiza sobre p150, no sobre GPU.
+- GPU recomendadas: no aplica para este paquete; la implementación upstream de TotalSegmentator puede ejecutarse en CPU o GPU, pero este paquete está empaquetado para p150.
+- Cabe en consumer GPU: no disponible para este paquete; requiere hardware Tenstorrent p150.
+- Opciones de despliegue: `tt serve 1c99/totalsegmentator-p150` (Tenstorrent CLI) o `tt-model serve 1c99/totalsegmentator-p150`; requiere Docker y acceso de red a github.com en la primera petición de cada variante para descargar los pesos.
+- Tamaño del repositorio: 4,9 GB.
+- Latencia y throughput estimados: no disponible. La primera puesta en marcha compila kernels para el dispositivo y tarda varios minutos; el servidor está listo cuando registra `Application startup complete`.
+- El servidor escucha en el puerto 20000 (o el siguiente libre).
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Entrada | Variantes | Licencia | Hardware |
+| Modelo | Parametros | Contexto / entrada | Rendimiento | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| `1c99/totalsegmentator-p150` | 16,6 M (variante por defecto) | NIfTI 3D, TC/RM | 20 variantes de TotalSegmentator | `totalsegmentator-weights-per-variant` (por variante) | Tenstorrent p150 |
-| TotalSegmentator upstream | 16,6 M (misma red) | NIfTI 3D, TC/RM | Las mismas 20 variantes | Licencia por variante (GitHub) | CPU y GPU (PyTorch) |
-| nnU-Net v2 genérico | Depende de la tarea | NIfTI 3D | Configurable por dataset | Apache 2.0 (framework) | CPU y GPU |
+| TotalSegmentator-p150 (este paquete) | 16,6 M (variante `total --fast`) | Volumen 3D de hasta 512 x 512 x 900 voxeles tras remuestreo | No disponible | TotalSegmentator weights por variante | Hugging Face (paquete de despliegue para p150) |
+| TotalSegmentator upstream (Wasserthal et al.) | No disponible en la informacion | Segmentacion 3D de CT y MR | Resultados publicados en el paper original (Radiology: Artificial Intelligence 2023) | TotalSegmentator weights por variante | GitHub y Zenodo |
+| nnU-Net v2 | No disponible en la informacion | Framework generico de segmentacion 3D | No disponible | No disponible | GitHub |
 
-La diferencia principal frente al upstream es el backend de ejecución: el paquete de `1c99` ejecuta las teselas de la red en p150 con perfiles de precisión configurables, mientras que el upstream usa PyTorch sobre CPU o GPU. Los pesos y el pipeline de preprocesado y postprocesado son idénticos, por lo que la comparación de calidad es directa. No se dispone de datos de rendimiento comparativo en la información proporcionada.
+No se dispone de datos de benchmarks comparativos en la información proporcionada para cuantificar diferencias de rendimiento entre este paquete y las alternativas.
 
 ## Limitaciones y advertencias
 
-- Uso previsto exclusivamente de investigación: la model card indica explícitamente que no es para uso clínico.
-- Licencia por variante: algunas variantes, como `brain_aneurysm`, tienen pesos no comerciales y solo se sirven tras opt-in del operador (`TOTALSEG_ALLOW_NONCOMMERC...` en la configuración del servidor). Es necesario revisar la licencia de cada variante antes de usarla.
-- Dependencia de red: los pesos no se distribuyen en el repositorio de Hugging Face; se descargan de GitHub Releases en la primera petición de cada variante, lo que exige acceso a github.com y complica entornos aislados.
-- Dependencia de hardware: solo funciona en Tenstorrent p150; no hay soporte documentado para otras plataformas en este paquete.
-- Límites de entrada: espaciado de vóxel en cabecera entre 0,05 y 50 mm, máximo 512 x 512 x 900 vóxeles tras remuestreo al espaciado de la red y 512 x 512 x 2048 tal cual se envía; los volúmenes mayores deben recortarse o remuestrearse antes.
-- API no estándar: el servidor expone formas de petición y respuesta propias del modelo, no una API compatible con OpenAI; `GET /v1/models` es solo un stub.
-- Primera ejecución lenta: la compilación de kernels para el dispositivo tarda varios minutos.
-- No se documentan sesgos, tasas de alucinación ni comportamiento multilingüe porque no aplican a un modelo de segmentación de imagen.
-- Los detalles de entrenamiento y evaluación no están en la información disponible y deben consultarse en el artículo y el README upstream.
+- No apto para uso clínico: el propio autor indica que está destinado a investigación, comparación de métodos y prototipado.
+- La variante `brain_aneurysm` utiliza pesos no comerciales y solo se sirve tras opt-in explícito del operador.
+- La licencia es `other` con nombre `totalsegmentator-weights-per-variant`; las condiciones varían por variante y deben revisarse en el repositorio de TotalSegmentator antes de cualquier uso comercial.
+- Los pesos no están incluidos en el repositorio de Hugging Face: se descargan en tiempo de ejecución desde las releases de GitHub de TotalSegmentator, por lo que se requiere acceso de red a github.com en la primera petición de cada variante.
+- Límites de entrada: espaciado de vóxel en cabecera de 0,05 a 50 mm; máximo 512 x 512 x 900 vóxeles tras remuestreo (`TOTALSEG_MAX_VOXELS`) y 512 x 512 x 2048 tal cual se envían (`TOTALSEG_MAX_INPUT_VOXELS`).
+- La interfaz no es compatible con la API de chat de OpenAI; los clientes deben adaptarse al esquema propio de petición y respuesta.
+- La primera puesta en marcha requiere compilación de kernels durante varios minutos.
+- No se dispone de información sobre sesgos, tasas de alucinación o comportamiento fuera de los dominios anatómicos cubiertos por las variantes.
 
 ## Enlaces
 
-- Modelo en Hugging Face: https://huggingface.co/1c99/totalsegmentator-p150
+- Hugging Face: https://huggingface.co/1c99/totalsegmentator-p150
 - Repositorio upstream TotalSegmentator: https://github.com/wasserth/TotalSegmentator
 - Releases de pesos de TotalSegmentator: https://github.com/wasserth/TotalSegmentator/releases
-- Artículo (Radiology: Artificial Intelligence, 2023): https://doi.org/10.1148/ryai.230024
-- Preprint arXiv: https://arxiv.org/abs/2208.05868
-- tt-model-manager: https://github.com/tenstorrent/tt-model-manager
+- Paper (Radiology: Artificial Intelligence 2023): https://doi.org/10.1148/ryai.230024
+- arXiv: https://arxiv.org/abs/2208.05868
+- Tenstorrent tt-model-manager: https://github.com/tenstorrent/tt-model-manager
 - Tenstorrent CLI (prerrequisitos): https://github.com/tenstorrent/tt-cli/blob/main/docs/prerequisites.md

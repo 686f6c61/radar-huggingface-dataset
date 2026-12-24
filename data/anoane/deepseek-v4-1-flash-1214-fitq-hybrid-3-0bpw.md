@@ -1,90 +1,84 @@
 # anoane/DeepSeek-V4.1-Flash-1214-fitq-hybrid-3.0bpw
 
 ## Resumen
+DeepSeek-V4.1-Flash-1214 FITQ 3.0 bpw es una cuantizacion del modelo DeepSeek-V4.1-Flash-1214 (revision `8108c1f4`) publicada por el usuario anoane. El repositorio no contiene un modelo autonomo completo, sino los expertos enrutados de 34 de las 40 capas MoE del modelo base, recodificados en codigos FITQ 1.0 mediante el encoder integrado de Anemone. El presupuesto de bytes del layout v3 publico es de 434.862.387.200 bytes servidos, con un tamano total de repositorio de 163,1 GB en formato safetensors.
 
-DeepSeek-V4.1-Flash-1214 FITQ 3.0 bpw (Anemone encode) es una cuantización experimental del modelo MoE DeepSeek-V4.1-Flash-1214, publicada por el usuario `anoane` bajo licencia MIT. El repositorio no contiene el modelo completo, sino únicamente los expertos enrutados de 34 de las 40 capas MoE del modelo base, recodificados en códigos FITQ 1.0 mediante el codificador de la herramienta Anemone. El presupuesto de bytes servido es de 434.862.387.200 bytes, equivalente al layout público v3.
+La pieza clave es que las capas 9, 24-26, 28 y 29, junto con las capas MTP, conservan los expertos enrutados MXFP4 originales de DeepSeek, y todos los tensores que no son de expertos son los oficiales sin recodificar. El repositorio incluye ademas el mapa que sirve los expertos (`fitq.exl3map` con su descriptor) y una receta de instalacion (`anemone-tp4-fitq-1214-v0.0.14-beta.zip`) que construye Anemone v0.0.14-beta, descarga el pack `.anemone` de los pesos originales y monta un servicio systemd con endpoint compatible con OpenAI. Todo ello bajo licencia MIT.
 
-La particularidad del paquete es que el resto del modelo no se recodifica: las capas 9, 24-26, 28 y 29, junto con las capas MTP, conservan los expertos enrutados MXFP4 originales de DeepSeek, y todos los tensores que no son expertos son los oficiales. Además de los 34 ficheros de capa, el repositorio incluye el mapa `fitq.exl3map` con su descriptor y una receta de instalación (`anemone-tp4-fitq-1214-v0.0.14-beta.zip`) que despliega Anemone v0.0.14-beta sirviendo el mapa sobre los pesos originales mediante un split de GPU TP4_FITQ.
-
-Su relevancia es acotada pero técnica: no es un modelo utilizable de forma autónoma, sino un artefacto de I+D orientado a reducir el coste de almacenamiento y transferencia de los expertos MoE en hardware sm_80 (CMP 170HX, A100 y similares) con una ventana de contexto de 1.048.576 tokens. El propio autor califica el split TP4_FITQ como R&D, opt-in y con pérdida de calidad.
+Su relevancia es de nicho pero tecnica: permite servir el modelo base en un reparto TP4 con cuatro GPU sm_80 (por defecto CMP 170HX) a un coste de memoria mucho menor que los pesos originales, a cambio de una cuantizacion agresiva y de un split marcado explicitamente como I+D, opt-in y con perdida.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | MoE (Mixture of Experts) sobre transformer, con capas MTP; cuantización FITQ 1.0 en expertos enrutados |
-| Parametros totales | no disponible (el recuento de parámetros del repo no está verificado) |
-| Parametros activos | no disponible |
-| Longitud de contexto | 1.048.576 tokens (según las configuraciones de cliente incluidas en la receta) |
-| Tipos de cuantizacion | FITQ 1.0: t2p5 en gate/up y t3 en down (capas 0-8 y 10-20); t3 (capas 21-23, 27 y 30-39); MXFP4 original en capas 9, 24-26, 28, 29 y MTP; tensores no-expertos sin cuantizar |
-| Idiomas soportados | no disponible |
+| Arquitectura | Transformer MoE (modelo base DeepSeek-V4.1-Flash-1214); cuantizacion de expertos enrutados en codigos FITQ 1.0 |
+| Parametros totales | No disponible |
+| Parametros activos | No disponible |
+| Longitud de contexto | 1.048.576 tokens (segun la configuracion de clientes incluida en la receta) |
+| Tipos de cuantizacion | FITQ 3.0 bpw hibrido: capas 0-8 y 10-20 con t2p5 en gate/up y t3 en down; capas 21-23, 27 y 30-39 con t3. Capas 9, 24-26, 28, 29 y MTP mantienen MXFP4 |
+| Idiomas soportados | No disponible |
 | Licencia | MIT |
-| Formato de pesos | safetensors (34 ficheros de capa), índice, `quantization_config.json`, `fitq.exl3map` + descriptor, receta `.zip` |
+| Formato de pesos | safetensors (repositorio) + pack `.anemone` externo para servir; mapa `fitq.exl3map` |
 
 ## Arquitectura y entrenamiento
+El modelo base es un transformer con mezcla de expertos (MoE) denominado DeepSeek-V4.1-Flash-1214, con al menos 40 capas MoE y capas MTP (multi-token prediction). Esta cuantizacion no reentrena nada: aplica codificacion FITQ 1.0 generada por el encoder de Anemone sobre los expertos enrutados de 34 de las 40 capas MoE, dejando intactos los expertos MXFP4 de las capas 9, 24-26, 28 y 29 y de las capas MTP, asi como todos los tensores no expertos (atención, embeddings, normas, etc.).
 
-El modelo base es un MoE de DeepSeek con 40 capas MoE y capas MTP (multi-token prediction). Esta publicación no entrena nada: recodifica los expertos enrutados de 34 capas con el codificador in-tree de Anemone, manteniendo el presupuesto de bytes del layout v3 (434.862.387.200 bytes servidos). Las anchuras de código son las de v3: `t2p5` en gate/up y `t3` en down para las capas 0-8 y 10-20, y `t3` para las capas 21-23, 27 y 30-39. Las capas 9, 24-26, 28 y 29, más las capas MTP, conservan los expertos MXFP4 originales, y todos los tensores no-expertos son los oficiales del modelo base.
-
-El despliegue se realiza con Anemone v0.0.14-beta, que sirve el mapa `fitq.exl3map` sobre los pesos originales empaquetados en `original.anemone` (repositorio `anoane/DeepSeek-V4.1-Flash-1214-anemone-pp5`, publicado en tres partes). El split de GPU `TP4_FITQ` ocupa exactamente cuatro tarjetas CMP 170HX por defecto; en otras tarjetas sm_80 (A100 y similares) es necesario pasar `--card_order` con las cuatro tarjetas en orden PCI. El sistema incluye dos etapas de autotune (`load` y lectura de filas Engram) que escriben un perfil de almacenamiento; la etapa Engram solo es relevante cuando la RAM del host no aloja las tablas de n-gramas de 195,32 GiB.
+La anchura de codigo sigue el layout v3: las capas 0-8 y 10-20 usan t2p5 en las proyecciones gate y up y t3 en down; las capas 21-23, 27 y 30-39 usan t3 en todas. El resultado se sirve mediante un mapa (`fitq.exl3map`) que Anemone aplica sobre los pesos originales (`original.anemone`) en un reparto TP4_FITQ. La receta menciona ademas "Engram row reads" con 195,32 GiB de tablas de n-gramas y una etapa de autotune especifica, lo que apunta a un componente tipo Engram/n-grama de memoria externa, pero sus detalles no estan disponibles en la informacion proporcionada. No se indican datos de entrenamiento, numero de tokens ni si hubo RLHF o DPO en el modelo base.
 
 ## Capacidades
-
-- Generación de texto en un endpoint compatible con OpenAI (`/v1`, modelo `DeepSeek-V4.1-Flash-1214`).
-- Contexto de hasta 1.048.576 tokens, con configuraciones de cliente incluidas para pi.dev y el harness de DeepSeek (dsh).
-- Razonamiento configurable mediante `--reasoning_effort` (valor 0 en el ejemplo de arranque).
-- Servicio multi-usuario con claves bearer por línea en fichero de modo 600 y endpoint `/health` sin autenticación.
-- Concurrencia configurable (`--concurrency=balanced`) y control de muestreo (`--temperature`, `--top_p`).
-- Solo texto: el split TP4_FITQ no sirve imágenes; para visión hay que usar el despliegue PP5.
-- No se documentan en la información disponible capacidades de tool calling, function calling ni agentes multi-paso más allá de lo que aporten los clientes (pi.dev, dsh) sobre el endpoint compatible con OpenAI.
+- Generacion de texto en modo texto puro; el split TP4_FITQ no sirve imagenes (para vision hay que usar el reparto PP5).
+- Conversacion multi-turno con ventana de 1.048.576 tokens, segun las configuraciones de clientes incluida en la receta.
+- Compatibilidad con la API OpenAI (`/v1`), con modelo expuesto como `DeepSeek-V4.1-Flash-1214`.
+- Soporte de clientes tipo pi.dev y DeepSeek harness (dsh) incluidos en la receta.
+- Control de `reasoning_effort` (valor 0 en el ejemplo) y parametros de muestreo (`temperature`, `top_p`).
+- Capacidades de tool calling, agentes, codigo, matematicas o multilingues: no disponibles como afirmacion explicita en la informacion proporcionada.
 
 ## Casos de uso
-
-- Investigación sobre cuantización de expertos MoE: el paquete permite medir el impacto de FITQ 1.0 con anchuras `t2p5`/`t3` frente a los expertos MXFP4 originales, comparando la "golden row 54" del release con el modelo base.
-- Evaluación de despliegues de bajo presupuesto de bytes en hardware sm_80: sirve para probar si 434,86 GB de expertos recodificados caben y rinden en cuatro CMP 170HX o A100 con `--card_order` ajustado.
-- Pruebas de contexto largo: con 1.048.576 tokens de ventana, se pueden validar pipelines de resumen o recuperación sobre documentos extensos usando las configuraciones de pi.dev y dsh incluidas en la receta.
-- Servicio interno de generación de texto: la receta instala una unidad systemd (`anemone-tp4-fitq-1214`) habilitada al arranque, con API key por usuario, adecuada para un endpoint loopback de uso interno.
-- Benchmarking de latencia y throughput de carga: las etapas `autotune --stage=load` y la línea de arranque `TP load read` permiten caracterizar tiempos de carga y lecturas de filas Engram en un host concreto.
-- Validación de recetas reproducibles: los scripts idempotentes (`00_check_host.sh` a `50_smoke.sh`) sirven para reproducir el despliegue desde cero y comprobar `/health`, `models` y un chat de texto como smoke test.
-- Experimentación con decodificación y muestreo: el endpoint expone `temperature`, `top_p` y `reasoning_effort`, útil para comparar configuraciones de generación sobre el mismo mapa cuantizado.
+- Servicio local de generacion de texto con API compatible OpenAI: se levanta con `anemone serve --placement=tp4_fitq` en `127.0.0.1:8321`, util para entornos donde ya existe un cliente OpenAI y se quiere evitar adaptadores propios.
+- Procesamiento de documentos muy largos: la ventana de 1.048.576 tokens permite ingestas de libros completos, repositorios de codigo o expedientes extensos en una sola sesion, sin trocear el contenido.
+- Despliegue en hardware sm_80 de bajo coste: al reducir los expertos a 3,0 bpw, el modelo puede servirse en cuatro CMP 170HX o en cuatro A100 especificando `--card_order`, lo que habilita laboratorios y pruebas internas sin cluster H100.
+- Evaluacion comparativa de cuantizacion: util como referencia para medir la perdida de calidad frente a los pesos originales, cambiando entre el mapa FITQ y los expertos MXFP4 o el reparto PP5.
+- Automatizacion de evaluacion con autotune: scripts idempotentes (`00_check_host.sh` a `50_smoke.sh`) que detectan el orden PCI de las tarjetas, construyen Anemone desde tag y validan `/health` y una conversacion, adecuados para pipelines de despliegue reproducibles.
+- Despliegue gestionado como servicio: la unidad systemd `anemone-tp4-fitq-1214` arranca en el boot con fichero de claves en modo 600, util para endpoints internos con autenticacion bearer por usuario.
+- Ajuste de lectura de tablas Engram: la etapa de autotune `--stage=load` genera un perfil de almacenamiento cuando las tablas de n-gramas de 195,32 GiB no caben en RAM, escenario de servidores con memoria limitada.
 
 ## Benchmarks y rendimiento
-
-No se han publicado resultados de benchmarks en la información disponible. La model card menciona una "release 54 golden row" medida con Anemone v0.0.13-beta sobre este mapa, pero el texto proporcionado se corta antes de ofrecer cifras, por lo que no se reproducen números.
+No se han publicado resultados de benchmarks en la informacion disponible. La model card que aparece esta truncada justo al comienzo de la seccion "Quality", donde menciona una "golden row" medida con Anemone v0.0.14-beta, pero sin cifras.
 
 ## Requisitos de hardware
-
-- VRAM estimada: no disponible de forma directa; el presupuesto de bytes de los expertos recodificados es de 434.862.387.200 bytes (unos 405 GiB) y el split TP4_FITQ reparte la carga entre cuatro GPU.
-- GPU recomendadas: cuatro CMP 170HX (sm_80) por defecto para TP4_FITQ; en otras sm_80 como A100 es obligatorio indicar `--card_order` con las cuatro tarjetas en orden PCI.
-- RAM del host: las tablas de n-gramas Engram ocupan 195,32 GiB; si no caben en RAM, la etapa de autotune Engram pasa a ser relevante.
-- Cabe en GPU consumer: no disponible; el despliegue documentado exige cuatro tarjetas sm_80, no se menciona soporte en RTX.
-- Opciones de despliegue: Anemone v0.0.14-beta (compilado desde su tag por `10_build.sh`), con servicio systemd o arranque manual mediante `anemone serve --placement=tp4_fitq`. No se documentan vLLM, llama.cpp, Ollama ni TGI.
-- Latencia y throughput: no disponibles; el arranque imprime tiempos de carga y sesiones que caben, y `autotune` mide lecturas de almacenamiento, pero no se aportan cifras.
+- VRAM estimada: no disponible. El repositorio ocupa 163,1 GB y el reparto de servicio es TP4 (cuatro GPU), pero no se publica el reparto de memoria por tarjeta.
+- GPU recomendadas: cuatro GPU NVIDIA sm_80. Por defecto, exactamente cuatro CMP 170HX; en otras sm_80 como A100 hay que pasar `--card_order` con las cuatro tarjetas en orden PCI.
+- Almacenamiento: el pack original `.anemone` se publica en tres partes que deben unirse en orden; la receta exige un directorio de datos (`/opt/anemone/data_1214`) con `original.anemone`, `tokenizer.bin` y la carpeta `fitq_1214/`.
+- RAM: las tablas de n-gramas Engram suman 195,32 GiB; si no caben en RAM, el arranque lo indica y conviene ejecutar la etapa de autotune correspondiente.
+- Opciones de despliegue: Anemone v0.0.14-beta mediante los scripts de la receta o `anemone serve`; vLLM, llama.cpp, Ollama y TGI no estan soportados segun la informacion disponible.
+- Latencia y throughput: no disponibles. El arranque imprime tiempos de carga por sesion (`tp load read`) y `engram step io`, pero no se publican cifras.
+- Vision: no disponible en TP4_FITQ; requiere el reparto PP5.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Licencia | Formato | Notas |
+| Modelo | Parametros | Contexto | Formato | Licencia | Notas |
 |---|---|---|---|---|---|
-| DeepSeek-V4.1-Flash-1214 FITQ 3.0 bpw (este) | no disponible | 1.048.576 | MIT | safetensors + `fitq.exl3map` | Solo expertos de 34 capas recodificados; requiere Anemone y pesos originales |
-| DeepSeek-V4.1-Flash-1214 (base) | no disponible | no disponible | no disponible | safetensors | Modelo oficial; conserva expertos MXFP4 en todas las capas |
-| anoane/DeepSeek-V4.1-Flash-1214-anemone-pp5 | no disponible | no disponible | no disponible | `.anemone` (3 partes) + `tokenizer.bin` | Empaquetado original para PP5; soporta visión, a diferencia de TP4_FITQ |
-
-No se dispone de datos de parámetros, contexto ni benchmarks de los modelos comparados en la información proporcionada, por lo que la comparación se limita a formato, licencia y modo de despliegue.
+| DeepSeek-V4.1-Flash-1214 (original, revision 8108c1f4) | No disponible | No disponible | oficial | No disponible en la informacion proporcionada | Expertos MXFP4 en las 40 capas MoE; referencia de calidad |
+| DeepSeek-V4.1-Flash-1214 FITQ 3.0 bpw (este) | No disponible | 1.048.576 tokens | safetensors + `.anemone` | MIT | Cuantizacion lossy de 34 capas; TP4 en sm_80 |
+| anoane/DeepSeek-V4.1-Flash-1214-anemone-pp5 | No disponible | No disponible | `.anemone` (3 partes) | No disponible en la informacion proporcionada | Pack de pesos originales; soporta vision |
+| Cuantizaciones GGUF de terceros del modelo base | No disponible | No disponible | GGUF | No disponible | No hay datos proporcionados |
 
 ## Limitaciones y advertencias
-
-- El split TP4_FITQ es R&D, opt-in y con pérdida de calidad según el propio autor; no es un despliegue de producción validado.
-- El repositorio no es autónomo: necesita los pesos originales empaquetados (`original.anemone` en tres partes) y `tokenizer.bin` del repositorio PP5, además de Anemone v0.0.14-beta.
-- Las claves de demostración del zip (`demo-pi`, `demo-dsh`, `demo-alice`, `demo-bob`) son públicas para cualquiera que tenga el zip; deben sustituirse antes de exponer el endpoint fuera de loopback.
-- Solo texto en TP4_FITQ: no sirve imágenes; para visión hay que usar PP5.
-- El mapa registra la ruta `/opt/anemone/data_1214`; desviarse de ella requiere recolocar o enlazar el mapa.
-- La cuantización FITQ 1.0 con anchuras `t2p5`/`t3` introduce pérdida frente a los expertos MXFP4 originales en las capas recodificadas.
-- Sin perfil de almacenamiento ajustado, el motor usa valores por defecto (`storage: no tuned storage profile`), lo que puede degradar tiempos de carga.
-- No hay información sobre idiomas soportados, sesgos ni tasas de alucinación en la documentación disponible.
-- El recuento de parámetros del repositorio no está verificado; no debe inferirse tamaño de pesos ni VRAM a partir de él.
+- No es un modelo autonomo: requiere el pack `.anemone` del repositorio `anoane/DeepSeek-V4.1-Flash-1214-anemone-pp5`, el tokenizador y la instalacion de Anemone v0.0.14-beta.
+- El reparto TP4_FITQ es I+D, opt-in y con perdida; no hay cifras publicas de la degradacion frente a los pesos originales.
+- Cuantizacion muy agresiva (3,0 bpw medio en expertos); el codigo t2p5 es especialmente comprimido.
+- Solo texto: no sirve imagenes en este reparto; para vision hay que usar PP5.
+- Las claves demo incluidas en el zip son publicas para cualquiera que tenga el zip; hay que reemplazarlas antes de exponer el endpoint fuera de loopback.
+- El fichero de claves debe tener permisos 600; un cambio de usuario requiere reiniciar el servicio.
+- Hardware restringido: sm_80 (CMP 170HX o A100 con `--card_order`); no se documenta soporte en sm_89 o sm_90.
+- Las tablas Engram de 195,32 GiB pueden no caber en RAM, lo que degrada la latencia de lectura.
+- Idiomas soportados, sesgos y riesgo de alucinacion no estan documentados en la informacion disponible.
+- El modelo base y sus datos de entrenamiento no se detallan aqui; la licencia MIT del repositorio aplica a esta redistribucion, conviene verificar los terminos del modelo base antes de uso comercial.
 
 ## Enlaces
-
 - Repositorio Hugging Face: https://huggingface.co/anoane/DeepSeek-V4.1-Flash-1214-fitq-hybrid-3.0bpw
 - Modelo base: https://huggingface.co/deepseek-ai/DeepSeek-V4.1-Flash-1214/tree/8108c1f477ea07125394e8be834696f6f9b13cfe
-- Repositorio Anemone: https://github.com/anoane/anemone
-- Pesos originales empaquetados (PP5): https://huggingface.co/anoane/DeepSeek-V4.1-Flash-1214-anemone-pp5
+- Pack de pesos originales (PP5): https://huggingface.co/anoane/DeepSeek-V4.1-Flash-1214-anemone-pp5
+- Anemone (codigo): https://github.com/anoane/anemone
+- Receta incluida en el repositorio: `anemone-tp4-fitq-1214-v0.0.14-beta.zip`
+- Endpoint local de referencia: `http://127.0.0.1:8321/v1`

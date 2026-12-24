@@ -2,77 +2,85 @@
 
 ## Resumen
 
-`mlagents-snowballtarget-short` es un artefacto de entrenamiento de refuerzo (RL) publicado por el usuario KhaoDoesDev en Hugging Face. Contiene una política entrenada con Unity ML-Agents mediante el algoritmo PPO (Proximal Policy Optimization) durante 10.000 pasos sobre el entorno de curso SnowballTarget. El paquete incluye la política exportada en formato ONNX, junto con los artefactos de entrenamiento (registros de TensorBoard), pero no el ejecutable de Unity necesario para ejecutar el entorno.
+ML-Agents SnowballTarget (short run) es una política de aprendizaje por refuerzo entrenada con ML-Agents de Unity para el entorno SnowballTarget, publicada por el usuario KhaoDoesDev. El modelo resuelve la tarea de control de un agente en ese entorno mediante una política exportada a ONNX, e incluye también los artefactos del entrenamiento (registros de TensorBoard). El repositorio tiene un tamaño de 0.0 GB y no registra descargas ni "likes" en el momento de la consulta.
 
-El propio autor indica que se trata de una ejecución corta de validación del pipeline (entorno, entrenamiento y exportación), no de una política de referencia para benchmarking. A los 9.000 pasos, el entrenador reportó una recompensa media móvil de 4,00 con una desviación estándar de 1,76. Por tanto, el interés de este repositorio es metodológico: sirve como ejemplo reproducible de cómo exportar una política de ML-Agents a ONNX para su integración en inferencia fuera de Unity.
+El entrenamiento se limitó a 10.000 pasos, una ejecución corta para los estándares de ML-Agents. El resumen rodante de episodios del entrenador a los 9.000 pasos fue de 4.00 +/- 1.76 de recompensa media; el autor aclara que se trata de un resumen de entrenamiento y no de una evaluación independiente sobre un conjunto reservado. La media menos una desviación típica es 2.24, frente a la línea base del curso de -100.
 
-No es un modelo de lenguaje ni un modelo fundacional: no tiene parámetros de lenguaje, contexto, idiomas ni licencia declarada. Las secciones siguientes adaptan la ficha a esa naturaleza, indicando "no disponible" en todos los campos que no aplican o no constan en la información proporcionada.
+El interés de esta publicación es practico: sirve como ejemplo mínimo de exportación de una política ML-Agents a ONNX y de los artefactos asociados, no como un modelo de propósito general ni como un resultado de referencia. No hay información sobre arquitectura de red, licencia ni idiomas.
 
-## Especificaciones técnicas
+## Especificaciones tecnicas
 
-| Parámetro | Valor |
+| Parametro | Valor |
 |---|---|
-| Arquitectura | Política de red neuronal para RL entrenada con PPO en Unity ML-Agents (detalles de capas no disponibles) |
-| Parámetros totales | no disponible |
-| Parámetros activos | no disponible (no es MoE) |
-| Longitud de contexto | no disponible (no aplica: no es un modelo de lenguaje) |
-| Tipos de cuantización | no disponible |
-| Idiomas soportados | no disponible (no aplica) |
+| Arquitectura | no disponible (política de aprendizaje por refuerzo de ML-Agents; estructura de red no especificada) |
+| Parametros totales | no disponible |
+| Parametros activos | no aplica |
+| Longitud de contexto | no disponible |
+| Tipos de cuantizacion | no disponible (incluye pesos en ONNX) |
+| Idiomas soportados | no disponible (no es un modelo de lenguaje) |
 | Licencia | no disponible |
-| Formato de pesos | ONNX (política exportada); artefactos de entrenamiento en el repositorio |
+| Formato de pesos | ONNX (política exportada) y artefactos de entrenamiento; el ejecutable de Unity no se incluye |
 
 ## Arquitectura y entrenamiento
 
-El modelo es una política de aprendizaje por refuerzo entrenada con el algoritmo PPO que implementa Unity ML-Agents. El entrenamiento se ejecutó durante 10.000 pasos en el entorno SnowballTarget, un entorno de curso de ML-Agents. No se especifican en la información disponible el número de capas, el tamaño de las capas ocultas, el tipo de observaciones (vectoriales, visuales o ambas) ni la configuración del entrenador (learning rate, batch size, número de entornos paralelos, etc.).
+La ficha no detalla la arquitectura de la red política. Se trata de un agente de aprendizaje por refuerzo entrenado con el framework ML-Agents de Unity para el entorno SnowballTarget, y el repositorio contiene los artefactos del entrenamiento además de la política exportada en ONNX. El ejecutable de Unity necesario para ejecutar el entorno no está incluido.
 
-El autor reporta que a los 9.000 pasos la recompensa media móvil era de 4,00 con desviación estándar de 1,76. El propio README aclara que esta ejecución corta valida únicamente el pipeline de entorno, entrenamiento y exportación, y que no debe interpretarse como una política de benchmark. El repositorio incluye la política ONNX y los artefactos de entrenamiento (registros de TensorBoard), pero no el ejecutable de Unity.
+El entrenamiento consistió en 10.000 pasos. El resumen rodante de episodios generado por el entrenador a los 9.000 pasos reportó una recompensa media de 4.00 +/- 1.76. El autor advierte explícitamente de que este valor es un resumen de entrenamiento y no una evaluación separada sobre datos reservados. No se indica en la información disponible el algoritmo concreto de RL, el tamaño de la red, la composición de los datos ni si hubo fases de ajuste adicionales.
 
 ## Capacidades
 
-- Control de agente en el entorno SnowballTarget de Unity ML-Agents, ejecutando la política exportada en ONNX.
-- Exportación a ONNX para inferencia fuera de Unity (por ejemplo, con ONNX Runtime), lo que permite integrar la política en otros motores o pipelines.
-- Registro de métricas de entrenamiento en TensorBoard (recompensa media móvil y desviación estándar).
-- Validación reproducible del pipeline entorno-entrenamiento-exportación de ML-Agents.
-- No dispone de generación de texto, razonamiento, código, matemáticas, visión, tool calling, capacidades de agente multi-paso ni soporte multilingüe, al no ser un modelo de lenguaje.
+- Control de un agente en el entorno SnowballTarget mediante una política entrenada con ML-Agents.
+- Ejecución de la política exportada en formato ONNX en entornos compatibles con ONNX Runtime.
+- Reproducción y análisis del entrenamiento a partir de los artefactos y los registros de TensorBoard incluidos.
+- No dispone de generación de texto, razonamiento, visión, audio ni capacidades de llamada a herramientas.
+- No hay información sobre soporte multilingüe ni de agentes multi-paso.
 
 ## Casos de uso
 
-- Validación de pipelines de ML-Agents: usar este repositorio como plantilla para comprobar que el flujo de entrenamiento PPO y la exportación a ONNX funcionan antes de lanzar entrenamientos largos.
-- Integración de políticas RL en ONNX Runtime: cargar el archivo ONNX y ejecutar inferencia en C#, Python o C++ fuera de Unity para prototipos de despliegue.
-- Docencia y aprendizaje de RL: ejemplo mínimo y reproducible de un entrenamiento PPO de 10.000 pasos con métricas en TensorBoard para ilustrar el ciclo de entrenamiento y evaluación.
-- Comparación de curvas de aprendizaje: servir como línea base de una ejecución corta (recompensa media móvil de 4,00 a los 9.000 pasos) frente a ejecuciones más largas sobre el mismo entorno.
-- Pruebas de compatibilidad de exportación ONNX: verificar que la política exportada se carga y produce acciones coherentes en distintas versiones de ONNX Runtime.
-- Reproducción de experimentos: al incluir los artefactos de entrenamiento, permite inspeccionar hiperparámetros y métricas para replicar o ajustar la configuración del entrenador.
+- Integración en un proyecto de Unity: se usa la política ONNX junto con ML-Agents y el ejecutable del entorno SnowballTarget (no incluido en el repositorio) para reproducir el comportamiento del agente en el editor de Unity.
+- Estudio de referencia de corta duración: sirve para comparar el efecto de entrenar 10.000 pasos frente a ejecuciones más largas en el mismo entorno, usando la recompensa media del entrenador como indicador.
+- Ejemplo de flujo de exportación a ONNX: permite a desarrolladores ver cómo ML-Agents exporta una política a ONNX y qué artefactos acompañan a esa exportación.
+- Depuración con TensorBoard: los registros incluidos permiten inspeccionar la evolución de la recompensa durante el entrenamiento y detectar si la curva es estable.
+- Pruebas de pipeline de despliegue de políticas: el formato ONNX facilita integrar la política en servicios de inferencia compatibles con ONNX Runtime para verificar el proceso de despliegue.
+- Docencia y experimentación con ML-Agents: como ejecución corta y de bajo coste, es un punto de partida práctico para estudiantes que quieran repetir el entrenamiento y extenderlo.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la información disponible. El único dato de rendimiento es la recompensa media móvil reportada por el entrenador a los 9.000 pasos: 4,00 (desviación estándar 1,76). El autor indica explícitamente que no es una política de benchmark.
+Resultados declarados por el autor en el model-index:
+
+| Tarea | Dataset | Metrica | Valor | Verificado |
+|---|---|---|---|---|
+| Reinforcement Learning | ML-Agents-SnowballTarget | mean_reward | 4.00 +/- 1.76 | No |
+
+El autor indica que el valor corresponde al resumen rodante de episodios del entrenador a los 9.000 pasos, no a una evaluación sobre conjunto reservado. La media menos una desviación típica es 2.24, frente a la línea base del curso de -100. No se han publicado otros resultados de benchmarks en la información disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible; el tamaño del repositorio es de 0,0 GB y no se detalla el tamaño de la política ONNX, aunque por la naturaleza del entorno de curso se espera que sea muy pequeña.
-- GPU recomendadas: no disponible; al ser una política RL de entorno de curso, la inferencia en CPU es probablemente suficiente.
-- Compatibilidad con GPU de consumo: no disponible; no se especifican requisitos.
-- Opciones de despliegue: ONNX Runtime (inferencia de la política exportada); Unity ML-Agents para ejecutar el entorno, aunque el ejecutable de Unity no está incluido en el repositorio.
-- Latencia y throughput estimados: no disponibles.
+- VRAM estimada para inferencia: no disponible; el tamaño de la red no se especifica y el repositorio ocupa 0.0 GB.
+- GPU recomendadas: no disponible; al no conocerse el tamaño de la política no puede recomendarse un modelo concreto.
+- Compatibilidad con GPU de consumo: presumiblemente sí dado el entorno de ML-Agents y la exportación a ONNX, pero no está confirmado en la información disponible.
+- Opciones de despliegue: ONNX Runtime para la política exportada; el entrenamiento y la ejecución del entorno requieren Unity y el ejecutable del entorno SnowballTarget, que no se incluye.
+- Latencia y throughput: no disponibles.
 
 ## Comparativa con modelos similares
 
-No disponible. No se han identificado en la información proporcionada modelos comparables de la misma categoría (políticas RL de ML-Agents para el entorno SnowballTarget) con datos de parámetros, contexto, rendimiento o licencia.
+| Modelo | Parametros | Contexto | Rendimiento | Licencia | Disponibilidad |
+|---|---|---|---|---|---|
+| KhaoDoesDev/mlagents-snowballtarget-short | no disponible | no disponible | mean_reward 4.00 +/- 1.76 (resumen de entrenamiento) | no disponible | Hugging Face (0 descargas, 0 "likes") |
+| Otras políticas de ML-Agents para SnowballTarget | no disponible | no disponible | no disponible | no disponible | no disponible en la información proporcionada |
+
+No se dispone de datos sobre alternativas comparables en la información disponible.
 
 ## Limitaciones y advertencias
 
-- Ejecución corta de validación: 10.000 pasos no son suficientes para obtener una política robusta; el autor lo declara explícitamente.
-- No es una política de benchmark: la recompensa media móvil de 4,00 (std 1,76) a los 9.000 pasos no debe usarse como referencia de rendimiento.
-- El ejecutable de Unity no está incluido, por lo que no es posible ejecutar el entorno directamente desde el repositorio.
-- Licencia no disponible: no se declara licencia, lo que impide determinar las condiciones de uso comercial o redistribución.
-- Sesgos conocidos: no disponibles; no aplica en el sentido habitual de modelos de lenguaje, pero una política RL entrenada en un entorno concreto puede sobreajustarse a ese entorno y no generalizar a variantes.
-- Riesgo de alucinación: no aplica (no es un modelo generativo de lenguaje).
-- Limitaciones de contexto o idioma: no aplica.
-- Caveat para producción: no se recomienda su uso en producción sin un entrenamiento más largo y una evaluación sistemática en el entorno objetivo.
+- Ejecución de solo 10.000 pasos: el rendimiento puede ser inestable y no representativo de una política convergida.
+- El valor de recompensa 4.00 +/- 1.76 procede del resumen rodante del entrenador, no de una evaluación independiente; no debe tratarse como una métrica validada.
+- La desviación típica es elevada en relación con la media, lo que indica alta variabilidad entre episodios.
+- El ejecutable de Unity del entorno no está incluido, por lo que la política no puede evaluarse sin reconstruir el entorno por separado.
+- Licencia no disponible: no hay autorización explícita para uso comercial ni para redistribución.
+- No hay información sobre sesgos, idiomas ni riesgos de alucinación aplicables, ya que no es un modelo de lenguaje.
+- El repositorio no tiene descargas ni valoraciones, por lo que no hay evidencia comunitaria de su correcto funcionamiento.
 
 ## Enlaces
 
 - Hugging Face: https://huggingface.co/KhaoDoesDev/mlagents-snowballtarget-short
-- Unity ML-Agents (documentación del framework): no disponible en la información proporcionada
-- Repositorio o paper del entorno SnowballTarget: no disponible en la información proporcionada

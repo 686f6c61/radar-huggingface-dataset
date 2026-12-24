@@ -2,83 +2,82 @@
 
 ## Resumen
 
-Mykee/Models-for-Nightmare-Q4_0-GGUF es un repositorio de pesos en formato GGUF cuantizados a Q4_0, publicados por el usuario Mykee, cuyo propósito es servir como complemento importable en la aplicación móvil NightMare. No se trata de un modelo único con identidad propia, sino de una colección de artefactos derivados de modelos de origen distintos (se citan Flux2, MOSS o Qwen Image 2.1 como ejemplos en la model card), reempaquetados para que la app pueda cargarlos.
+Models-for-Nightmare-Q4_0-GGUF es un repositorio de archivos GGUF cuantizados en Q4_0 publicados por el usuario Mykee, pensados para su importación en la aplicación móvil NightMare-mobile. El paquete agrupa varios modelos de generación de imagen de distintos origenes (se cita como ejemplo Flux2, MOSS o Qwen Image 2.1) convertidos a un formato compatible con dicha app; no se trata de un modelo unico entrenado por el autor, sino de una coleccion de pesos reempaquetados.
 
-El repositorio no documenta arquitectura, datos de entrenamiento ni comportamiento del modelo base. La única información técnica fiable es la cuantización aplicada (Q4_0) y el recuento de parámetros que el Hub reporta para los pesos completos: 7.115.124.736, es decir, en torno a 7,1 mil millones. El tamaño del repositorio, 49,1 GB, es coherente con varios archivos GGUF de ese orden de magnitud, aunque el desglose por archivo no está disponible.
+La relevancia del repositorio es practica: permite ejecutar modelos de difusion de gran tamano en movil mediante cuantizacion Q4_0, algo que normalmente exige un flujo de conversion especifico que el autor documenta (con un conversor incluido que genera GGUF Q4_0 desde ficheros bf16 o int8_convrot de tipo ComfyUI sin necesidad de GPU). Con 1.164 descargas y actualizacion en diciembre de 2026, el repo tiene traccion dentro de la comunidad que usa NightMare-mobile.
 
-Su relevancia es acotada y práctica: facilita a usuarios de NightMare-mobile disponer de pesos ya cuantizados sin tener que ejecutar el proceso de conversión por su cuenta. Para evaluación de modelos, sin embargo, la ficha no puede ir más allá de lo que la model card declara, porque no hay model card técnica del modelo subyacente ni resultados publicados.
+El repositorio ocupa 55,3 GB y los metadatos del Hub reportan 7.115.124.736 parametros para los pesos completos; este dato puede reflejar unicamente uno de los componentes del conjunto y debe tomarse con cautela. No hay model card tecnica sobre arquitectura, datos de entrenamiento ni evaluaciones.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | no disponible (depende del modelo de origen; la model card cita Flux2, MOSS y Qwen Image 2.1 como ejemplos) |
-| Parametros totales | 7.115.124.736 segun metadatos del Hub |
-| Parametros activos | no disponible |
+| Arquitectura | No disponible (modelos de difusion para generacion de imagen, segun la model card; arquitectura concreta no especificada) |
+| Parametros totales | 7.115.124.736 (metadatos del Hub para pesos completos; el repo agrupa varios modelos) |
+| Parametros activos | no disponible (no es MoE segun la informacion disponible) |
 | Longitud de contexto | no disponible |
 | Tipos de cuantizacion | Q4_0 (GGUF) |
 | Idiomas soportados | no disponible |
-| Licencia | no disponible (la model card indica que varia segun el modelo de origen) |
-| Formato de pesos | GGUF |
+| Licencia | No disponible; la model card indica que la licencia varia segun el modelo original (CivitAI o Hugging Face) |
+| Formato de pesos | GGUF (cuantizacion Q4_0) |
 
 ## Arquitectura y entrenamiento
 
-No hay información sobre arquitectura ni entrenamiento en el material disponible. El repositorio no entrena ningún modelo: distribuye pesos ya entrenados por terceros, convertidos a GGUF con cuantización Q4_0 para su uso en la app NightMare-mobile. La model card menciona que los modelos de origen pueden ser de tipo generación de imagen (Flux2, Qwen Image 2.1) o de otro tipo (MOSS), lo que sugiere que el repositorio mezcla artefactos de naturalezas distintas y no una única familia de modelos de lenguaje.
+No hay informacion sobre arquitectura ni proceso de entrenamiento en la documentacion disponible. La model card indica que los archivos se generaron mediante cuantizacion Q4_0 a partir de modelos de generacion de imagen (menciona Flux2, MOSS y Qwen Image 2.1 como ejemplos), lo que implica que el repositorio redistribuye pesos preentrenados de terceros convertidos a GGUF, sin un entrenamiento propio documentado. El repositorio incluye un conversor que permite crear ficheros Q4_0 GGUF a partir de ficheros bf16 o int8_convrot de ComfyUI sin requerir GPU.
 
-La innovación técnica declarada es de herramienta, no de modelo: se incluye un conversor que permite generar archivos GGUF Q4_0 a partir de ficheros int8_convrot de tipo ComfyUI sin necesidad de GPU. No se especifican tokens de entrenamiento, composición del dataset, ni fases de RLHF o DPO, porque esos datos pertenecen a los modelos originales y no se reproducen aquí.
+No se documentan datos de entrenamiento, numero de tokens, composicion del dataset, tecnicas de alineacion ni innovaciones tecnicas adicionales.
 
 ## Capacidades
 
-- No se documentan capacidades específicas del modelo en la información disponible.
-- La model card indica que los pesos están pensados para importarse en la app NightMare-mobile, previa instalación del modelo principal o de origen en la app.
-- El repositorio incluye un conversor de ficheros int8_convrot (ComfyUI) a GGUF Q4_0 ejecutable sin GPU.
-- Soporte de tool calling, agentes, razonamiento multi-paso, visión o audio: no disponible.
-- Capacidades multilingües: no disponible.
+- Generacion de imagenes: el proposito declarado de los modelos es la generacion de imagen dentro de la app NightMare-mobile.
+- Importacion en movil: los ficheros Q4_0 estan pensados para cargarse en NightMare-mobile; es requisito instalar antes el modelo fuente (por ejemplo Flux2, MOSS o Qwen Image 2.1) en la app.
+- Conversion de pesos: se incluye un conversor para producir Q4_0 GGUF desde bf16 o int8_convrot de ComfyUI sin GPU.
+- Generacion de texto, razonamiento, codigo, matematicas, tool calling, agentes, multilingue, vision o audio: no disponibles o no aplicables segun la informacion proporcionada.
 
 ## Casos de uso
 
-- Despliegue en NightMare-mobile: el caso de uso declarado es importar estos pesos en la aplicación tras instalar el modelo de origen, de modo que el usuario evita la conversión manual a Q4_0.
-- Conversión local sin GPU: usar el conversor incluido para transformar ficheros int8_convrot de ComfyUI en GGUF Q4_0 en equipos sin acelerador gráfico dedicado.
-- Pruebas de cuantización: comparar el comportamiento de un modelo de origen frente a su versión Q4_0 en un entorno móvil, siempre que se disponga de la model card del modelo original para conocer sus límites.
-- Archivado de pesos ligeros: mantener copias cuantizadas de modelos de imagen o de lenguaje para reducir espacio frente a los pesos originales en precisión completa.
-- Flujos de trabajo en ComfyUI: reutilizar los ficheros convertidos en pipelines que acepten GGUF Q4_0, verificando antes la compatibilidad del runtime.
-- Distribución a usuarios finales: servir los pesos ya cuantizados a una comunidad de usuarios de la app, con la advertencia de que la licencia aplicable es la del modelo de origen.
+- Generacion de imagen en movil: cargar los ficheros Q4_0 en NightMare-mobile tras instalar el modelo fuente permite ejecutar modelos de difusion en un dispositivo movil, que es exactamente el escenario para el que el autor publica el repo.
+- Pruebas de modelos de difusion sin GPU: el conversor incluido permite transformar ficheros bf16 o int8_convrot de ComfyUI a Q4_0 GGUF sin tarjeta grafica, util para preparar pesos en un portatil o en un servidor sin acelerador.
+- Prototipado de pipelines de imagen en ComfyUI: si el flujo parte de nodos de ComfyUI con pesos bf16 o int8_convrot, el conversor encaja en la cadena de preparacion de artefactos antes de distribuirlos.
+- Despliegue en entornos con memoria limitada: la cuantizacion Q4_0 reduce el espacio ocupado frente a bf16, permitiendo cargar modelos mas grandes en dispositivos con poca memoria (el repo completo ocupa 55,3 GB, por lo que la cuantizacion es por componente).
+- Evaluacion comparativa de modelos base (Flux2, MOSS, Qwen Image 2.1): el repositorio reune versiones cuantizadas de varios modelos, lo que facilita probarlos en la misma aplicacion y con el mismo formato.
+- Preparacion de artefactos para distribucion: para desarrolladores que mantengan forks o builds de la app, el formato Q4_0 y el conversor documentan la via de empaquetado.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la información disponible.
+No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible con precisión; con 7,1 mil millones de parámetros en Q4_0, el peso de los tensores ronda los 4 GB, a lo que hay que sumar la memoria de contexto y el overhead del runtime.
-- GPU recomendadas: no disponible; la model card no fija requisitos de GPU y el conversor incluido funciona sin GPU.
-- Cabe en GPU de consumo: previsiblemente sí para un modelo de ~7B en Q4_0, aunque no hay confirmación del autor ni lista de GPUs validadas.
-- Opciones de despliegue: la vía documentada es la app NightMare-mobile; para GGUF en general existen llama.cpp, Ollama y otros runtimes compatibles, pero su validez con estos archivos concretos no está confirmada.
-- Latencia y throughput: no disponible.
+- VRAM estimada para inferencia: no disponible con precision. La cuantizacion Q4_0 reduce el peso a aproximadamente 4 bits por parametro; para los 7.115.124.736 parametros reportados en metadatos equivaldria a unos 3,6-4 GB solo de pesos, mas el modelo fuente que la app exige instalar previamente, cuyo tamano no se especifica.
+- GPU recomendadas: no disponible. El objetivo declarado es la ejecucion en movil (NightMare-mobile), no en GPU de servidor.
+- Capacidad en GPU de consumo: no disponible; no hay datos de pruebas en RTX 4090, RTX 3090 u otras.
+- Opciones de despliegue: la via documentada es NightMare-mobile con importacion de GGUF Q4_0; para la conversion se usa el conversor incluido en el repo (sin GPU). No se menciona vLLM, llama.cpp, Ollama ni TGI.
+- Latencia y throughput: no disponibles.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Cuantizacion | Licencia | Disponibilidad |
-|---|---|---|---|---|---|
-| Mykee/Models-for-Nightmare-Q4_0-GGUF | 7.115.124.736 | no disponible | Q4_0 GGUF | no disponible | Hugging Face |
-| Repositorios GGUF oficiales de familias como Qwen o Llama | variable | documentado en su model card | Q4_0, Q4_K_M, Q5_K_M, Q8_0, etc. | documentada | Hugging Face |
-| Conversores genericos a GGUF (llama.cpp) | no aplica | no aplica | multiples | MIT o similar | GitHub |
-
-La comparación directa no es posible porque este repositorio no identifica un modelo base único ni publica especificaciones propias. Frente a repositorios GGUF oficiales, carece de model card técnica, de licencia declarada y de benchmarks; su ventaja es la integración específica con NightMare-mobile y el conversor sin GPU.
+| Aspecto | Mykee/Models-for-Nightmare-Q4_0-GGUF | Modelos originales (Flux2, MOSS, Qwen Image 2.1) | Otras distribuciones GGUF de modelos de imagen |
+|---|---|---|---|
+| Tipo | Coleccion de pesos Q4_0 GGUF para NightMare-mobile | Modelos base de generacion de imagen | no disponible (no se han identificado alternativas concretas en la informacion disponible) |
+| Parametros | 7.115.124.736 (metadatos Hub, por componente) | Varía segun modelo | no disponible |
+| Contexto | no disponible | no disponible | no disponible |
+| Rendimiento | no disponible | no disponible | no disponible |
+| Licencia | Variable segun el modelo origen (CivitAI o HF) | Segun cada modelo | no disponible |
+| Disponibilidad | Repo publico en Hugging Face, 1.164 descargas | CivitAI y Hugging Face | no disponible |
 
 ## Limitaciones y advertencias
 
-- No hay model card técnica del modelo subyacente: se desconoce arquitectura, contexto, idiomas y comportamiento esperado.
-- La licencia no está declarada en el repositorio y varía según el modelo de origen; verificar la licencia en CivitAI o Hugging Face antes de cualquier uso comercial.
-- La cuantización Q4_0 introduce pérdida de calidad respecto a los pesos originales; no se documenta la magnitud de esa degradación.
-- El repositorio parece agrupar artefactos de modelos distintos (imagen y texto), lo que impide tratarlo como un único modelo evaluable.
-- Riesgo de alucinación y sesgos: no evaluables sin información del modelo de origen.
-- Requiere instalar previamente el modelo principal en la app NightMare-mobile; los pesos no son autónomos.
-- Sin descargas masivas ni validación de la comunidad (0 likes), lo que reduce la señal sobre su fiabilidad.
+- Licencia heterogenea: la model card advierte de que la licencia puede variar segun el modelo de origen; hay que revisar la ficha de cada modelo en CivitAI o Hugging Face antes de usar o redistribuir los pesos.
+- Requisito de modelo base: los ficheros no funcionan por si solos en NightMare-mobile; es obligatorio instalar primero el modelo fuente correspondiente.
+- Ausencia de documentacion tecnica: no hay datos de arquitectura, entrenamiento, evaluaciones ni rendimiento, por lo que no es posible verificar calidad ni reproducibilidad.
+- Sin informacion de sesgos ni de alucinacion: al ser modelos de generacion de imagen, los riesgos habituales de sesgo y contenido inapropiado no se documentan en el repo.
+- Uso en produccion: no hay garantias de estabilidad, mantenimiento ni soporte por parte del autor; el repo es un empaquetado de conversion, no un modelo con ciclo de vida documentado.
+- Tamano del repo: 55,3 GB en total, lo que exige espacio de disco y descarga considerables frente a una cuantizacion individual.
 
 ## Enlaces
 
 - Hugging Face: https://huggingface.co/Mykee/Models-for-Nightmare-Q4_0-GGUF
-- Model cards de los modelos de origen (CivitAI o Hugging Face): no disponible en la información proporcionada
-- Repositorio o documentación del conversor int8_convrot a GGUF: no disponible en la información proporcionada
-- Documentación de la app NightMare-mobile: no disponible en la información proporcionada
+- Repositorio de origen de los modelos: no disponible en la informacion proporcionada (la model card remite a CivitAI o Hugging Face segun cada modelo)
+- Aplicacion NightMare-mobile: no disponible en la informacion proporcionada (sin URL concreta)
+- Paper, blog o demo: no disponibles.

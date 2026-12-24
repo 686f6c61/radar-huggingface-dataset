@@ -2,97 +2,111 @@
 
 ## Resumen
 
-DeepSeek-V4.1-Flash-1214-IQR-V4-2.08bpw-RAD es un contenedor cuantizado de forma agresiva del modelo DeepSeek-V4.1-Flash-1214 (desarrollado por DeepSeek), publicado por el usuario Pearcenator. El modelo base es un transformer MoE disperso de 763.000 millones de parámetros totales con unos 32.000 millones activos, 40 capas con atención MLA dispersa YOCO-RCO, 384 expertos, un bloque Engram PLE de 2 capas, un drafter especulativo DSpark de 3 etapas y una torre de visión ViT nativa de 32 capas. El contenedor está empaquetado en el formato IQR-V4 multi-tasa (u4/u3/u2) con MLA en INT8 rotado, con un tamaño de repositorio de 270,5 GB (251,94 GiB).
+DeepSeek-V4.1-Flash-1214-IQR-V4-2.08bpw-RAD es una cuantización comunitaria del modelo multimodal DeepSeek-V4.1-Flash-1214 (publicado originalmente por deepseek-ai), redistribuida por el usuario Pearcenator en formato Radiance (`.rad`) para su uso con el motor de inferencia C++/HIP Radiance sobre GPU AMD RDNA4 (`gfx1201`). El modelo base es un transformer MoE de 763.000 millones de parámetros totales con unos 32.000 millones activos, arquitectura YOCO-RCO con MLA dispersa de 40 capas, 384 expertos, 2 capas Engram PLE, un drafter DSpark de 3 etapas y una torre de visión ViT nativa de 32 capas.
 
-Su relevancia radica en que demuestra inferencia de un modelo de escala frontera (763B) sobre hardware AMD RDNA4 de consumo profesional: cuatro AMD Radeon AI PRO R9700 de 32 GB (128 GiB de VRAM total) ejecutan el modelo con una ventana de contexto de hasta 400.000 tokens a 115,7 tok/s de decodificación ponderada y 122 ms de tiempo hasta el primer token. La licencia es MIT y el motor de inferencia asociado es Radiance, un runtime C++/HIP.
+La relevancia de esta ficha radica en que no es un modelo nuevo, sino un contenedor de cuantización de precisión reducida (2,08 bits por peso, con mezcla de `u4`/`u3`/`u2`, MLA en INT8 rotado y cuantización GPTQ) que reduce el peso del repositorio a 251,94 GiB para hacer viable la inferencia de un modelo de 763B en 4 GPU de consumo/prosumer de 32 GB (Radeon AI PRO R9700). La licencia del contenedor es MIT, heredada del modelo base.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer MoE disperso con atención MLA (YOCO-RCO), 40 capas, más torre de visión ViT de 32 capas |
-| Parametros totales | 763B (modelo base) |
-| Parametros activos | ~32B |
-| Longitud de contexto | Hasta 400.000 tokens (preset TP4/256 GiB); 131.072 en presets TP4/192 y TP4/128; 65.536 en TP4/96 y TP4/64; 262.144 en TP3/256 |
-| Tipos de cuantizacion | IQR-V4 multi-tasa (u4/u3/u2) con MLA en INT8 rotado; 2,08 bits por peso (bpw) en el nombre del contenedor |
+| Arquitectura | Transformer MoE con YOCO-RCO, MLA dispersa (40 capas), 384 expertos, 2 capas Engram PLE, drafter DSpark de 3 etapas y torre ViT de 32 capas |
+| Parametros totales | 763.000 millones |
+| Parametros activos | ~32.000 millones |
+| Longitud de contexto | Hasta 400.000 tokens (configuración TP4/256 GiB); 131.072–32.768 según preset y RAM de host |
+| Tipos de cuantizacion | IQR-V4 multi-tasa `u4`/`u3`/`u2` (~2,08 bpw), MLA en INT8 rotado, GPTQ, `coded_u4` (tp-wire exact) |
 | Idiomas soportados | No disponible |
 | Licencia | MIT |
-| Formato de pesos | Contenedor `.rad` (Radiance); librería `trellis`; tags GPTQ, dspark, yoco-rco |
+| Formato de pesos | Radiance (`.rad`, 251,94 GiB; 270,5 GB de repo) |
 
 ## Arquitectura y entrenamiento
 
-El modelo base es un transformer MoE de 763B parámetros totales y ~32B activos, con 40 capas que emplean atención MLA dispersa bajo el esquema YOCO-RCO (You Only Cache Once, con reducción de coste de caché), 384 expertos en la capa MoE y un bloque Engram PLE de 2 capas. Incorpora además un drafter especulativo DSpark de 3 etapas acoplado (5 tokens candidatos por paso) y una torre de visión ViT nativa de 32 capas, lo que habilita el pipeline `image-text-to-text`.
+El modelo base emplea una arquitectura MoE dispersa con atención MLA (multi-head latent attention) en 40 capas y esquema YOCO-RCO (reutilización de capas de contexto), con 384 expertos enrutados y unos 32B de parámetros activos sobre 763B totales. Incluye dos capas Engram PLE (probablemente de memoria/embeddings episódicos), un drafter DSpark de tres etapas acoplado para decodificación especulativa con 5 tokens candidatos por paso, y una torre de visión ViT nativa de 32 capas que habilita el pipeline `image-text-to-text`.
 
-El contenedor IQR-V4 aplica cuantización multi-tasa (u4/u3/u2) con MLA en INT8 rotado y una puerta KLD medida contra el contenedor IQR-V4 de las olas 0-2 en lugar del modelo nativo. El autor reporta 44 casos de exactitud en cuatro formas con 6.852 tokens generados, todos idénticos con el salto de prefill activado y desactivado. No se dispone de información sobre el dataset de entrenamiento, número de tokens, composición ni si hubo RLHF o DPO en el material proporcionado.
+Esta distribución concreta aplica cuantización IQR-V4 multi-tasa con niveles mixtos `u4`/`u3`/`u2`, MLA en INT8 rotado, GPTQ y codificación de pesos de extremo a extremo (`coded_u4` en el transporte Tensor Parallel). El autor indica que la puerta KLD del contenedor se mide contra el contenedor IQR-V4 de precedente y no contra el modelo nativo. No se dispone de información detallada sobre composición del dataset de entrenamiento original, número de tokens vistos, ni si hubo RLHF/DPO en el modelo base, más allá de las referencias al `reasoning_effort` con valores `max`/`xhigh` en la plantilla de chat que sugiere etapas de ajuste con razonamiento.
 
 ## Capacidades
 
-- Generación de texto y razonamiento multi-paso (el preset TP4/256 reporta 101,1 tok/s en tareas de razonamiento en la build de diciembre de 2026).
-- Generación de código y edición de ficheros (139,3 tok/s en JSON, 130,7 tok/s en edición de ficheros, 100,7 tok/s en código en la build de diciembre de 2026).
-- Matemáticas (101,5 tok/s en tareas de matemáticas).
-- Resumen de documentos largos (109,9 tok/s en summarization).
-- Capacidad de visión: pipeline `image-text-to-text` con torre ViT nativa de 32 capas.
-- Decodificación especulativa acoplada mediante DSpark de 3 etapas (2,29 tok/step aceptados con 5 tokens candidatos).
-- Ventana de contexto de hasta 400.000 tokens en el preset de referencia.
-- Soporte de tool calling, function calling y agentes: no disponible en la información proporcionada.
-- Idiomas soportados: no disponible.
+- Generación de texto, razonamiento y matemáticas en modo extendido (`reasoning_effort` con niveles hasta `max`/`xhigh`).
+- Generación y edición de código con soporte de flujo tipo agente («file editing» en las métricas del autor).
+- Sumarización de documentos largos (hasta 400.000 tokens en la configuración máxima).
+- Comprensión de imagen y texto (`image-text-to-text`) mediante la torre ViT de 32 capas.
+- Decodificación especulativa integrada mediante el drafter DSpark (hasta 5 tokens por paso).
+- Soporte multilingüe: no disponible (no se especifican idiomas en la metadata).
+- Modo «thinking» mediante etiquetas think y control de esfuerzo de razonamiento.
+- Ejecución en inferencia distribuida tipo Tensor Parallel 1–4 GPU sobre AMD RDNA4/HIP.
 
 ## Casos de uso
 
-- Atención al cliente con contexto largo: el preset TP4/256 GiB mantiene 400.000 tokens de ventana con 16 secuencias concurrentes, lo que permite conversaciones multi-turno con historiales extensos y 122 ms de tiempo hasta el primer token.
-- Edición de código en pipelines de CI/CD: el modelo alcanza 130,7 tok/s en edición de ficheros y 100,7 tok/s en código, adecuado para tareas de refactorización y parcheo automatizado sobre repositorios.
-- Generación estructurada de JSON: 139,3 tok/s en salida JSON, útil para extracción de datos y alimentación de APIs con esquemas estrictos.
-- Análisis de documentos largos con visión: la torre ViT de 32 capas y el pipeline image-text-to-text permiten procesar documentos escaneados o capturas junto con texto en una misma ventana de contexto.
-- Razonamiento matemático asistido: 101,5 tok/s en tareas de matemáticas, aplicable a tutores o verificación de derivaciones.
-- Resumen de informes extensos: 109,9 tok/s en summarization con ventanas de hasta 400.000 tokens, apto para informes técnicos o legales de gran longitud.
-- Despliegue en hardware AMD de consumo profesional: el contenedor está optimizado para RDNA4 (gfx1201) y permite ejecutar un modelo de 763B en 4 tarjetas de 32 GB, alternativa a clústeres NVIDIA.
+- Atención al cliente automatizada: con hasta 400.000 tokens de contexto en TP4, el modelo puede mantener conversaciones multi-turno con historial extenso y documentación de producto adjunta sin resumir agresivamente; el TTFT medido de 122 ms p50 lo hace apto para respuesta cuasi-interactiva.
+- Edición de código en pipelines de CI/CD: el autor reporta 130,7 tok/s en tareas de edición de archivos y 100,7 tok/s en código; con 126–141 tok/s por preset resulta viable integrar un paso de refactorización o autopatch en un pipeline controlado.
+- Análisis de documentos largos (contractos, informes técnicos): el prefill de 3.558–4.869 tok/s a 16K/32K/64K permite procesar prompts extensos en pocos segundos, útil para resúmenes y extracción estructurada.
+- Asistentes con visión para revisión de capturas, diagramas o PDFs renderizados: el pipeline `image-text-to-text` con ViT candidata a preguntas sobre imágenes técnicas y soporte de conversación e razonamiento.
+- Investigación matemática y pruebas formales asistidas: con `reasoning_effort` hasta `xhigh` y modo think, el modelo sirve para derivaciones paso a paso donde interesa trazabilidad (el autor reporta 101,5 tok/s en matemáticas).
+- Evaluación de cuantizaciones y motores de inferencia en AMD: por ser un contenedor IQR-V4 con KLD contra una referencia, es útil como banco de pruebas para validar cuantizaciones `u4`/`u3`/`u2`, MLA INT8 rotado y decodificación especulativa DSpark en RDNA4.
+- Despliegue en clúster pequeño on-premise con AMD: con 4×Radeon AI PRO R9700 32 GB y 256 GiB de RAM se obtiene servicio multi-flujo (hasta 16 secuencias en el preset TP4/256) sin hardware de datacenter, relevante para soberanía de datos.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks estándar (MMLU, HumanEval, GSM8K) en la información disponible. El autor reporta métricas de rendimiento de inferencia del contenedor en el release gate del 16 de diciembre de 2026 sobre 4× AMD Radeon AI PRO R9700 32 GB (128 GiB VRAM, 210 W):
+No se han publicado resultados de benchmarks en la información disponible (no hay MMLU, HumanEval ni GSM8K). El autor sí publica métricas de inferencia del motor Radiance sobre 4×Radeon AI PRO R9700 32 GB (capped 210 W) para el preset TP4/256 GiB (16 de diciembre de 2026, 44 casos de exactitud, 6.852 tokens generados):
 
 | Metrica | Valor |
 |---|---|
-| Decodificación ponderada single-stream | 115,7 tok/s |
-| Time to first token (p50) | 122 ms |
-| Prefill en frío a 16K / 32K / 64K | 3.558 / 4.151 / 3.894 tok/s |
-| Contexto máximo (preset TP4/256) | 400.000 tokens |
-| Secuencias concurrentes (TP4/256) | 16 |
-| Casos de exactitud | 44 casos, 6.852 tokens generados, idénticos con y sin skip de prefill |
+| Decode ponderado single-stream | 115,7 tok/s |
+| TTFT p50 | 122 ms |
+| Prefill frío 16K / 32K / 64K | 3.558 / 4.151 / 3.894 tok/s |
+| Build 15-dic: decode ponderado | 101,1 tok/s (JSON 139,3; file editing 130,7; summarization 109,9; math 101,5; code 100,7; reasoning 81,1) |
+| Paso decode+verify | 23,80 ms (2,29 tok/step aceptados, drafter DSpark 5-token) |
+| KV por tarjeta | 9,51 GiB/card (V2 1.83bpw, prefill-staging off) |
 
-Build del 15 de diciembre de 2026: 101,1 tok/s ponderado (139,3 JSON, 130,7 edición de ficheros, 109,9 summarization, 101,5 matemáticas, 100,7 código, 81,1 razonamiento), 23,80 ms por paso de decode+verify, 2,29 tok/step aceptados con DSpark de 5 tokens.
+Sweep de presets (extracto del autor):
+
+| Cards / RAM | Contexto | Secuencias | Code tok/s | Prose tok/s | Reasoning tok/s | Prefill 16K tok/s |
+|---|---:|---:|---:|---:|---:|---:|
+| 4×32 GiB / 256 GiB | 400.000 | 16 | 115,7 (pond.) | — | — | 3.926 |
+| 4×32 GiB / 192 GiB | 131.072 | 8 | 141,2 | 65,6 | 135,4 | 4.869 |
+| 4×32 GiB / 128 GiB | 131.072 | 6 | 139,5 | 65,6 | 135,9 | 4.571 |
+| 4×32 GiB / 96 GiB | 65.536 | 4 | 138,0 | 65,3 | 135,3 | 4.677 |
+| 4×32 GiB / 64 GiB | 32.768 | 4 | 139,7 | 65,5 | 135,6 | 4.682 |
+| 3×32 GiB / 256 GiB | 262.144 | 6 | 106,4 | 49,8 | 101,8 | 2.972 |
+
+Comparativa de rendimiento frente a modelos similares: no disponible.
 
 ## Requisitos de hardware
 
-- VRAM: el contenedor ocupa 251,94 GiB; el preset mínimo medido usa 4× 32 GiB (128 GiB VRAM) con 64 GiB de RAM de host y contexto de 32.768 tokens.
-- GPU recomendadas: 4× AMD Radeon AI PRO R9700 32 GB (RDNA4, gfx1201) para el preset completo de 400.000 tokens; 3× o 2× 32 GiB para presets reducidos (106,4 tok/s con 3 tarjetas y 262.144 de contexto; 70,5 tok/s con 2 tarjetas y 131.072 de contexto).
-- Consumer GPU: no cabe en una GPU de consumo individual; requiere al menos 2 tarjetas de 32 GB con RAM de host adicional (64-256 GiB según preset).
-- Opciones de despliegue: motor Radiance C++/HIP (configuraciones `configs/ds41-tp{2,3,4}-{64,96,128,192,256}gib.yaml` en el repositorio GitHub del autor); variables `RADIANCE_DS41_CHAIN=1`, `RADIANCE_DS41_CED_SKIP=1`; `vision-tower-placement: ram`. No se mencionan vLLM, llama.cpp, Ollama ni TGI.
-- Latencia y throughput: 122 ms p50 TTFT; 115,7 tok/s ponderado en TP4/256; 141,2 tok/s en TP4/192; 106,4 tok/s en TP3/256; 70,5 tok/s en TP2/256. Follow-up turn de 3K/6K/12K/26K entre 2,06 s y 3,09 s en TP4.
+- VRAM: el contenedor mide 251,94 GiB; con 4 GPU de 32 GiB (128 GiB VRAM) el autor indica que el modelo se despliega con TP4 y offload a RAM del host, con KV de 9,51 GiB por tarjeta en variantes más agresivas.
+- GPU recomendadas: 4× AMD Radeon AI PRO R9700 32 GB (RDNA4, `gfx1201`). El autor mide presets también de 1, 2 y 3 tarjetas.
+- GPU de consumo: no cabe en una GPU de consumo doméstica estándar (RTX 4090 24 GB, Radeon RX 7900 XTX 24 GB); incluso 2×32 GiB requiere, del sweep, configuraciones con host RAM significativa. Para 1 GPU no hay cifras concretas en el extracto.
+- RAM del host: desde 64 GiB (32K contexto) hasta 256 GiB (400K contexto) según preset.
+- Despliegue: motor Radiance (C++/HIP, ROCm) con `RadianceDeepSeek41` y `RadianceTP4-Lab`; la variante V2 (IQR-V4 1.83bpw, 236,09 GiB) con `v2.12.1 + TP4-Lab` es la recomendada por el autor.
+- Variable relevante: `RADIANCE_DS41_CHAIN=1`; `expert-profile` activado para reproducir decode; plantilla de chat actualizada `deepseek41-1214-minja.jinja` (corrige `reasoning_effort` `max`/`xhigh`).
+- Latencia/throughput: 115,7 tok/s ponderado TP4, 122 ms TTFT p50, 3.558–4.869 tok/s de prefill (16K) según preset.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Licencia | Disponibilidad |
-|---|---|---|---|---|
-| DeepSeek-V4.1-Flash-1214-IQR-V4-2.08bpw-RAD | 763B totales, ~32B activos | Hasta 400.000 | MIT | Hugging Face (Pearcenator) |
-| DeepSeek-V4.1-Flash-1214 (base) | 763B totales, ~32B activos | No disponible | No disponible | Hugging Face (deepseek-ai) |
-| Contenedor IQR-V4 Wave 0-2 | No disponible | No disponible | No disponible | Referenciado por el autor |
-
-No se dispone de datos de benchmarks comparativos con otros modelos de la misma categoría en la información proporcionada.
+| Modelo | Parámetros | Contexto | Rendimiento | Licencia | Disponibilidad |
+|---|---|---|---|---|---|
+| DeepSeek-V4.1-Flash-1214-IQR-V4-2.08bpw-RAD (este) | 763B total / ~32B activos | hasta 400.000 (TP4/256) | 115,7 tok/s TP4; 138–141 tok/s TP4 con menos RAM; ~106 tok/s TP3 | MIT | Hugging Face, formato `.rad` (Radiance) |
+| DeepSeek-V4.1-Flash-1214 (base, deepseek-ai) | 763B total / ~32B activos | no disponible | no disponible | no disponible | Hugging Face (`deepseek-ai/DeepSeek-V4.1-Flash-1214`) |
+| DeepSeek-V4.1-Flash-1214-IQR-V4-1.83bpw-RAD (V2, Pearcenator) | 763B total / ~32B activos (cuantizado ~1,83 bpw) | hasta 131.072 según preset | 121,2 tok/s (20-pass); 7.441 tok/s prefill 64K | MIT | Hugging Face, 236,09 GiB `.rad` |
 
 ## Limitaciones y advertencias
 
-- El contenedor está diseñado específicamente para el motor Radiance sobre AMD RDNA4 (gfx1201); no es portable a otros runtimes sin reconversión.
-- El modelo base tiene 763B parámetros y el contenedor ocupa 251,94 GiB, lo que exige hardware de gama profesional (mínimo 2× 32 GiB VRAM más 64 GiB de RAM de host).
-- La cuantización a 2,08 bpw y multi-tasa u4/u3/u2 puede degradar la calidad frente al modelo nativo; la puerta KLD se mide contra el contenedor IQR-V4 Wave 0-2, no contra el modelo original.
-- Las métricas de rendimiento provienen de una única ejecución del autor en su configuración; el propio autor indica diferencias no medidas en el pool de host entre su configuración y la publicada.
-- No se dispone de información sobre sesgos, riesgo de alucinación, idiomas soportados ni restricciones de uso comercial más allá de la licencia MIT.
-- La torre de visión se coloca en RAM (`vision-tower-placement: ram`), lo que condiciona el rendimiento multimodal.
-- Repositorio con 0 descargas y 11 likes en el momento de la consulta; madurez y soporte comunitario limitados.
+- No es el modelo original: es una cuantización lossy (2,08 bpw) y la propia model card reconoce que la KLD se mide contra otra cuantización, no contra los pesos nativos; la degradación frente al modelo base no está cuantificada en la documentación disponible.
+- IDs de idiomas no declarados en la metadata; el soporte multilingüe real no está verificado en la información suministrada.
+- Riesgo de alucinación inherente a un MoE de razonamiento extendido, no mitigado con datos publicados de benchmarks de calidad.
+- La plantilla de chat original tiene un fallo que descarta `reasoning_effort` `max`/`xhigh` y comparaciones encadenadas en minja; es obligatorio reemplazarla por la versión actualizada del repo.
+- Requiere `RADIANCE_DS41_CHAIN=1` y la línea `expert-profile` activada para reproducir las cifras de decode publicadas; sin esa configuración el autor indica rendimientos notablemente inferiores (~3.300 tok/s frío).
+- La configuración mide con `vision-tower-placement: ram`, lo que implica que la torre de visión reside en RAM y puede penalizar la parte multimodal.
+- No hay datos de latencia/throughput para GPU NVIDIA ni para motores estándar (vLLM, llama.cpp, TGI, Ollama); el formato `.rad` es específico del motor Radiance.
+- Restricciones de licencia: MIT, por lo que el uso comercial del contenedor está permitido; sin embargo, los términos del modelo base `deepseek-ai/DeepSeek-V4.1-Flash-1214` no aparecen en la información disponible y conviene verificarlos antes de producción.
+- La infraestructura recomendada (4×32 GiB AMD R9700 + 256 GiB RAM) no es habitual en despliegues típicos; los presets reducen el contexto a 32K–65K con 64–96 GiB de RAM.
 
 ## Enlaces
 
-- Hugging Face: https://huggingface.co/Pearcenator/DeepSeek-V4.1-Flash-1214-IQR-V4-2.08bpw-RAD
+- Repositorio en Hugging Face: https://huggingface.co/Pearcenator/DeepSeek-V4.1-Flash-1214-IQR-V4-2.08bpw-RAD
 - Modelo base: https://huggingface.co/deepseek-ai/DeepSeek-V4.1-Flash-1214
+- Variante V2 (1.83bpw, recomendada): https://huggingface.co/Pearcenator/DeepSeek-V4.1-Flash-1214-IQR-V4-1.83bpw-RAD
 - Motor Radiance: https://codeberg.org/StillDeadcode/radiance
-- Repositorio de configuraciones: https://github.com/Pearcenator/RadianceDeepSeek41
+- Configuraciones DeepSeek 4.1 (RadianceDeepSeek41): https://github.com/Pearcenator/RadianceDeepSeek41
+- Laboratorio TP4 (RadianceTP4-Lab): https://github.com/Pearcenator/RadianceTP4-Lab

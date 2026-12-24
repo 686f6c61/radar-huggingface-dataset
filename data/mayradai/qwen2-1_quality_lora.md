@@ -2,101 +2,99 @@
 
 ## Resumen
 
-Quality LoRA and ID LoRA for Qwen-Image 2.1 es un par de adaptadores LoRA publicados por el usuario Mayradai para el modelo base Qwen/Qwen-Image-2.1 (y su variante Turbo) de Alibaba Qwen. El primero, `Q2.1_Quality_lora.safetensors` (117 MB, rango 32), mejora la generacion texto-a-imagen y las ediciones generales: iluminacion mas natural, escenas mas completas y personas integradas de forma coherente con el entorno. El segundo, `Q2.1_id_lora.safetensors` (59 MB, rango 16), esta especializado en intercambio de caras y cabezas (face swap) y debe cargarse junto al LoRA de calidad con una fuerza de 0.6.
+Qwen2.1_quality_lora es un conjunto de dos adaptadores LoRA (uno de calidad general y otro de identidad facial) publicados por el usuario Mayradai para el modelo base Qwen/Qwen-Image-2.1 y su variante acelerada Qwen/Qwen-Image-2.1-Turbo. El objetivo es mejorar la generación texto a imagen y, sobre todo, la edición de imágenes con personas: iluminación más natural, escenas más completas e integración coherente de sujetos, además de habilitar intercambios de cara y cabeza entre fotografías.
 
-El modelo resuelve un problema concreto de los pipelines de edicion de imagen con difusion: la perdida de identidad y de coherencia fotografica en tareas de susticion facial y edicion fina. Los LoRA se entrenaron y probaron en ComfyUI sobre el modelo Turbo cuantizado a int8 (`qwen_image_2.1_turbo_int8_convrot`), con 8 pasos, sampler euler y CFG 1, usando Qwen3-VL 8B como text encoder y un VAE alternativo (texture-fix VAE). No requieren trigger word.
+El paquete incluye el adaptador Quality LoRA (rank 32, 117 MB) y el adaptador ID LoRA (rank 16, 59 MB), diseñado específicamente para face swap e intercambio de cabello y que debe cargarse junto al Quality LoRA. Ambos se distribuyen en safetensors con un total de 0,4 GB de repositorio, sin palabra de activación (trigger word) y con flujos de trabajo listos para ComfyUI, lo que facilita su uso inmediato en pipelines de edición de imagen.
 
-Es relevante ahora porque demuestra el ecosistema de adaptadores de bajo coste sobre modelos de imagen de Qwen: con 0.4 GB de repo y sin reentrenar el modelo base, se obtienen mejoras medibles en tareas de edicion (por ejemplo, 29 de 30 aciertos en eliminacion de objetos con prompts que describen el fondo). La licencia es `qwen-research` y el autor restringe explicitamente el uso a fines no comerciales.
+Es relevante para desarrolladores que necesiten automatizar edición de retratos, sustitución de rostros o generación fotorrealista de personas sin entrenar adaptadores propios, aunque la licencia qwen-research restringe el uso a fines no comerciales.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | LoRA (adaptador de bajo rango) sobre Qwen/Qwen-Image-2.1 y Qwen/Qwen-Image-2.1-Turbo; el modelo base es un modelo de difusion texto-a-imagen |
-| Parametros totales | No disponible (adaptadores: Quality LoRA rango 32, 117 MB; ID LoRA rango 16, 59 MB) |
-| Parametros activos | No aplica (no es MoE) |
-| Longitud de contexto | No disponible |
-| Tipos de cuantizacion | El modelo base Turbo se uso en int8 (`qwen_image_2.1_turbo_int8_convrot`); el LoRA se distribuye en safetensors |
-| Idiomas soportados | No disponibles (los prompts de la model card estan en ingles) |
-| Licencia | `qwen-research` (licencia "other", enlazada al repositorio de Qwen-Image-2.1); uso no comercial |
-| Formato de pesos | safetensors (adaptadores LoRA) |
+| Arquitectura | Adaptador LoRA sobre un modelo base de difusion (Qwen-Image 2.1 / Qwen-Image 2.1-Turbo) |
+| Parametros totales | No aplicable como modelo independiente; LoRA Quality de rango 32 (117 MB) y LoRA ID de rango 16 (59 MB) |
+| Parametros activos | No aplicable |
+| Longitud de contexto | No aplicable (modelo de imagen) |
+| Tipos de cuantizacion | No disponible en el adaptador; el base se usa en ComfyUI como `qwen_image_2.1_turbo_int8_convrot` y el codificador de texto como `qwen3vl_8b_w4a8` |
+| Idiomas soportados | No disponibles |
+| Licencia | qwen-research (uso no comercial) |
+| Formato de pesos | safetensors |
 
 ## Arquitectura y entrenamiento
 
-Se trata de dos adaptadores LoRA sobre el modelo de difusion Qwen-Image 2.1, no de un modelo completo. El LoRA de calidad tiene rango 32 y 117 MB; el LoRA de identidad tiene rango 16 y 59 MB. El autor indica que el ID LoRA se entreno con el Quality LoRA cargado a fuerza 1.0 y que no lo ha probado de forma aislada. No se dispone de informacion sobre el numero de imagenes de entrenamiento, la composicion del dataset ni si se aplicaron tecnicas de RLHF o DPO; el autor solo menciona "Improved using Qwen" y que las pruebas se hicieron con imagenes fuera del conjunto de entrenamiento.
+El repositorio contiene adaptadores LoRA que se superponen al modelo base Qwen/Qwen-Image-2.1 y Qwen/Qwen-Image-2.1-Turbo, un modelo de difusión para generación y edición de imágenes. El adaptador Quality LoRA tiene rango 32 y pesa 117 MB; el adaptador ID LoRA tiene rango 16 y pesa 59 MB. La model card indica que el ID LoRA se entrenó con el Quality LoRA cargado a fuerza 1.0, por lo que el autor advierte que no lo ha probado de forma aislada.
 
-La innovacion practica esta en el flujo de trabajo documentado: ajustes concretos de inferencia (8 pasos, euler, CFG 1, sigmas especificos), uso de Qwen3-VL 8B como encoder de texto y del texture-fix VAE, y una guia de prompting muy detallada con plantillas para face swap, head swap, cambio de ropa, adicion de personas, eliminacion de objetos, upscaling de rostros y ediciones fantasia. El autor reporta tasas de exito medidas en pruebas propias pequenas: por ejemplo, 29 de 30 aciertos en eliminacion cuando se nombra lo que hay detras del objeto, frente a 21 de 30 con la formulacion corta; y fallo en 16 de 16 pruebas al invertir la direccion del swap.
+Para la edición, los flujos de ComfyUI usan aproximaciones rápidas: 8 pasos con sampler euler, CFG 1 y una programación de sigmas personalizada (1.0, 0.978453, 0.95418, 0.926626, 0.89508, 0.845148, 0.704534, 0.414568, 0), con salidas en torno a 1 MP para ediciones y 2 MP para texto a imagen. El codificador de texto es Qwen3-VL 8B (cuantizado w4a8) y se emplea una VAE de terceros ("texture-fix VAE") en lugar de la de serie, que según el autor produiría resultados más blandos.
+
+El autor documenta experimentos propios de fuerza del adaptador de identidad sobre seis intercambios: con 0.4 se obtienen piel y cabello más naturales pero pérdida parcial de luz y ojos cerrados; con 0.6 se consigue el mejor equilibrio; con 0.8 la piel se vuelve pálida y brillante; y con 1.0 aparecen deriva de tono de piel y contaminación de identidad sobre la segunda persona en fotos de dos sujetos. No se especifican en la información disponible el número de tokens de entrenamiento, la composición del dataset ni si hubo etapas de RLHF o DPO.
 
 ## Capacidades
 
-- Generacion texto-a-imagen con prompts en lenguaje natural de 10 a 45 palabras (la mayoria de los prompts de entrenamiento rondaban las 18 palabras).
-- Edicion de imagen guiada por instrucciones: sustitucion de cara, sustitucion de cabeza (cara y pelo), cambio de ropa, adicion de personas a una escena, eliminacion de objetos con reconstruccion del fondo, ampliacion de retrato a cuerpo completo, giro de cabeza y ediciones creativas (por ejemplo, convertir un iguana en dragon).
-- Face swap e identidad: el ID LoRA preserva tono de piel, posicion de la cabeza e iluminacion; la fuerza recomendada es 0.6 (a 1.0 aparecen derivas de tono de piel, piel palida y brillante y pelo mas duro).
-- Upscaling de rostros con detalle de piel realista (poros, lineas finas, variacion de tono), con el tamano de salida controlado por el nodo Scale del workflow, no por el texto.
-- Integracion con ComfyUI mediante workflows JSON incluidos que usan solo nodos nativos (requiere una version de ComfyUI con el nodo `Text Encode Qwen Image 2.1`).
-- No se documentan capacidades de tool calling, agentes, razonamiento multi-paso ni audio; el pipeline es exclusivamente image-to-image / text-to-image.
+- Generación texto a imagen con composición de escenas más completas e iluminación natural.
+- Edición de imágenes con instrucciones en lenguaje natural: sustitución de ropa, adición o eliminación de objetos, cambio de encuadre o angulación y reconstrucción de fondos.
+- Intercambio de cara (face swap) y de cabeza/cabello (head swap) usando dos imágenes de entrada, con control de la expresión facial mediante la mención explícita de "facial expression" en el prompt.
+- Integración de nuevos sujetos en una escena existente manteniendo posición y escala natural.
+- Eliminación de objetos con reconstrucción del fondo y una tasa de éxito reportada de 29 sobre 30 cuando se nombra explícitamente lo que hay detrás del objeto.
+- Reconstrucción de detalle de piel (poros, arrugas finas, variación natural de tono) mediante prompts de ampliación.
+- Soporte de dos estilos de prompting diferenciados: frases largas de descripción para texto a imagen y estructura "un cambio + qué se mantiene" en ediciones.
+- Compatible con ComfyUI mediante nodos nativos (`Text Encode Qwen Image 2.1`), sin requisito de trigger word.
 
 ## Casos de uso
 
-- Intercambio de caras en retratos y fotografia de producto: cargando Quality LoRA a 1.0 e ID LoRA a 0.6, el modelo sustituye el rostro de `<image1>` por el de `<image2>` manteniendo pelo, ropa, pose, expresion, iluminacion y fondo; util para pruebas de casting o maquetas visuales no comerciales.
-- Edicion de vestuario en e-commerce: reemplazar la ropa de una modelo por un outfit de referencia con ajuste natural al cuerpo, conservando cara, pelo, pose y fondo, para previsualizar colecciones sin sesion fotografica.
-- Eliminacion de objetos en fotografia de arquitectura o inmobiliaria: eliminar bicicletas, mobiliario o elementos no deseados reconstruyendo pared y pavimento; el autor documenta 29 de 30 aciertos cuando el prompt nombra el material del fondo.
-- Composicion publicitaria: anadir una persona de una segunda imagen a una escena existente con tamano realista y luz coherente, manteniendo la escena original intacta.
-- Restauracion y mejora de retratos: upscaling de fotos de rostro con detalle de piel realista manteniendo identidad y expresion, con salida controlada por el workflow (el autor usa 1248 x 1696).
-- Edicion creativa y concept art: transformaciones de fantasia (animales en criaturas, cambios de estilo) sobre una imagen base conservando encuadre, luz y pose.
-- Generacion texto-a-imagen de escenas con personas: con solo el Quality LoRA se obtienen escenas mas completas y personas integradas en el entorno, adecuado para ilustracion y moodboards.
+- Sustitución de rostro en fotografías de producto o editoriales: cargando Quality LoRA a 1.0 e ID LoRA a 0.6, se puede automatizar el intercambio de la cara de un modelo manteniendo pelo, ropa, postura e iluminación de la foto original.
+- Edición personalizada para comercio electrónico: cambiar la ropa de una modelo en una imagen existente a partir de una segunda foto del vestuario, conservando su identidad y el fondo, útil para catálogos con bajo coste de producción.
+- Reconstrucción forense o de archivo no sensible: eliminar objetos añadidos (papeleras, bicicletas) y reconstruir el fondo cuando la descripción del prompt nombra explícitamente qué hay detrás, con una tasa registrada de 29/30 en pruebas del autor.
+- Retoque fotográfico profesional: amplían retratos con detalle de piel realista (poros, líneas finas) usando prompts de upscale, aunque el tamaño real de salida debe fijarse en el nodo Scale (en el ejemplo del autor, 1248 × 1696, unos 2 MP).
+- Generación de escenas con personas para storyboards y previsualización: el Quality LoRA mejora la integración de figuras en el entorno y la iluminación, con prompts de 10 a 45 palabras (la mediana de entrenamiento era de unas 18 palabras).
+- Transformaciones creativas controladas: convertir un sujeto real (por ejemplo, una iguana) en una criatura fantástica manteniendo pose, iluminación y encuadre, útil en ilustración y efectos especiales experimentales.
+- Reposicionar cabezas y ampliar encuadres: girar una cabeza a vista tres cuartos o hacer zoom desde un retrato a plano general manteniendo identidad y cabello, en flujos de postproducción.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks estandar (MMLU, FID, CLIP score u similares) en la informacion disponible. El autor aporta unicamente tasas de exito de pruebas propias pequenas, que el mismo califica de orientativas:
+No se han publicado resultados de benchmarks en la informacion disponible.
 
-| Prueba | Resultado reportado |
-|---|---|
-| Eliminacion nombrando lo que hay detras del objeto | 29 de 30 |
-| Eliminacion con prompt corto ("Remove X. Keep the rest...") | 21 de 30 |
-| Swap con direccion invertida (`<image1>` sobre `<image2>`) | 0 de 16 (fallo en todas) |
-| Barrido de fuerza del ID LoRA (0.4, 0.6, 0.8, 1.0) | 6 swaps; 0.6 mejor equilibrio |
+El autor sí publica tasas de éxito empíricas de sus propias pruebas: 29 de 30 eliminando objetos con descripción explícita del fondo frente a 21 de 30 con instrucciones genéricas, y 0 de 16 al invertir la dirección del intercambio de rostros. También documenta la degradación progresiva de calidad del ID LoRA a fuerzas 0.8 y 1.0.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible de forma explicita. Depende del modelo base Qwen-Image-2.1-Turbo (int8) y del text encoder Qwen3-VL 8B; el autor no publica cifras de VRAM.
-- GPU recomendadas: no disponibles. El flujo documentado usa el modelo Turbo en int8, lo que sugiere GPUs de gama alta consumer o profesional, pero no se especifican modelos concretos (A100, H100, RTX 4090, etc.).
-- Cabe en GPU consumer: no confirmado; el uso de int8 y 8 pasos de muestreo apunta a que si es viable en GPUs consumer de gama alta, pero no hay datos del autor.
-- Opciones de despliegue: ComfyUI (flujo principal documentado, con nodos nativos y nodo `Text Encode Qwen Image 2.1`); no se mencionan vLLM, llama.cpp, Ollama ni TGI, que no aplican a un modelo de difusion de imagen.
-- Latencia y throughput: no disponibles. Solo se conocen los ajustes de muestreo (8 pasos, euler, CFG 1) y resoluciones de trabajo (aproximadamente 1 MP para ediciones, 2 MP para texto-a-imagen).
+- El tamaño del adaptador es reducido (0,4 GB de repositorio), pero la VRAM exigida la determina el modelo base Qwen-Image-2.1-Turbo en proceso de difusión, que no se especifica en la información disponible.
+- Por las dimensiones de salida citadas (alrededor de 1 MP para ediciones y 2 MP para texto a imagen) y el uso de un codificador de texto Qwen3-VL 8B cuantizado w4a8, será necesario un equipo con GPU de gama alta, aunque no hay cifras oficiales.
+- El autor ha publicado los flujos con el modelo base en variante int8 (`qwen_image_2.1_turbo_int8_convrot`), lo que reduce el consumo frente a la versión de punto flotante.
+- Infraestructura de despliegue recomendada en la información disponible: ComfyUI con nodos nativos `Text Encode Qwen Image 2.1`; no se mencionan vLLM, llama.cpp, Ollama ni TGI (no aplicables a un modelo de difusión vía LoRA).
+- Latencia y throughput: no disponibles. Se emplean 8 pasos con euler y CFG 1, configuración de difusión rápida que reduce el coste de inferencia respecto a los muestreos estándar.
 
 ## Comparativa con modelos similares
 
-No se dispone de datos de rendimiento comparativos en la informacion proporcionada. A continuacion se comparan caracteristicas estructurales con alternativas del mismo ecosistema:
-
-| Modelo | Tipo | Parametros | Contexto | Licencia | Disponibilidad |
+| Modelo | Parámetros | Contexto | Rendimiento publicado | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| Quality LoRA + ID LoRA (Mayradai) | LoRA sobre Qwen-Image-2.1 | Adaptadores de 117 MB y 59 MB (rango 32 y 16) | No disponible | qwen-research (no comercial) | Hugging Face, 0 descargas, 0 likes |
-| Qwen/Qwen-Image-2.1 | Modelo base de difusion texto-a-imagen | No disponible | No disponible | qwen-research | Hugging Face (modelo oficial de Qwen) |
-| Qwen/Qwen-Image-2.1-Turbo | Variante acelerada del base | No disponible | No disponible | qwen-research | Hugging Face (modelo oficial de Qwen) |
-| texture-fix VAE for Qwen-Image-2.1 | VAE alternativo | No disponible | No aplica | No disponible | Hugging Face (madebyollin) |
+| Qwen2.1_quality_lora (adaptador LoRA) | No aplica; LoRA rank 32 + rank 16 sobre Qwen-Image 2.1 | No aplica | Sin benchmarks de referencia en la información disponible | qwen-research (no comercial) | Hugging Face, ComfyUI |
+| Qwen/Qwen-Image-2.1 (base) | No disponible | No aplica | No disponible | No disponible en la información | Hugging Face |
+| Qwen/Qwen-Image-2.1-Turbo (base) | No disponible | No aplica | No disponible | No disponible en la información | Hugging Face |
 
-No se conocen en la informacion disponible otros LoRA comparables de face swap o calidad para este modelo base.
+No se han identificado en la información proporcionada alternativas comparables del mismo tipo (adaptadores LoRA para edición de imagen con intercambio de rostro sobre modelos de difusión de 2026).
 
 ## Limitaciones y advertencias
 
-- Licencia `qwen-research`: el autor indica explicitamente "Non-commercial use only"; cualquier uso comercial requiere revisar la licencia de Qwen-Image-2.1 y probablemente permisos adicionales.
-- El ID LoRA no se ha probado de forma aislada; se entreno con el Quality LoRA a 1.0 y su comportamiento sin el es desconocido.
-- A fuerza 1.0 el ID LoRA produce pelo y piel duros, deriva clara de tono de piel y, en fotos con dos personas, puede aplicar la nueva cara a la persona equivocada; el autor recomienda 0.6.
-- La direccion del swap es critica: invertir `<image1>` y `<image2>` fallo en 16 de 16 pruebas.
-- El componente de expresion del ID LoRA solo se entreno con prompts que mencionan "facial expression"; omitirlo puede degradar el resultado.
-- Las tasas de exito provienen de pruebas propias pequenas con imagenes fuera del conjunto de entrenamiento; no son benchmarks reproducibles ni estadisticamente robustos.
-- Riesgo de alucinacion y artefactos en reconstruccion de fondos (eliminacion de objetos) y en ediciones complejas; el autor documenta que "Not better than base" en algunos casos.
-- El modelo base y los LoRA estan orientados a prompts en ingles; no hay informacion sobre soporte multilingue.
-- Requiere una version de ComfyUI con el nodo `Text Encode Qwen Image 2.1`; los workflows incluidos usan solo nodos nativos, pero versiones antiguas no funcionaran.
-- El repo tiene 0 descargas y 0 likes en el momento de la consulta; no hay validacion de la comunidad ni mantenimiento demostrado.
-- El autor no publica datos de sesgos, composicion del dataset de entrenamiento ni evaluaciones de seguridad.
+- Licencia qwen-research: uso únicamente no comercial. Cualquier despliegue en producto o servicio comercial requiere licencia adicional del autor del modelo base y del adaptador.
+- El ID LoRA no se ha probado sin el Quality LoRA; el autor afirma haberlo entrenado con Quality a 1.0, por lo que usarlo aislado es experimental.
+- El ID LoRA a fuerza 1.0 produce deriva de tono de piel, pelo y piel más duros y puede contaminar la cara de una segunda persona en fotos con dos sujetos; se recomienda 0.6.
+- Invertir la dirección del prompt de intercambio (colocar la cara de la imagen 1 en la imagen 2) falla sistemáticamente (0/16 pruebas del autor).
+- El apartado de expresión del ID LoRA solo fue entrenado con prompts que mencionan "facial expression", por lo que omitirlo degrada la fidelidad de la expresión.
+- Gafas u otros accesorios no nombrados explícitamente en el prompt se reconstruyen mal (gafas rotas en las pruebas del autor).
+- La eliminación de objetos tiene mejores resultados (29/30) solo cuando se nombra el fondo; con instrucciones genéricas baja a 21/30.
+- El tamaño de salida en upscale lo determina el nodo Scale (unos 2 MP en el ejemplo), no la palabra "4K" del prompt.
+- No hay datos sobre sesgos, idiomas del modelo de imagen ni rendimiento cuantitativo en el repositorio; las cifras publicadas son evaluaciones informales del propio autor.
+- El modelo base utiliza una VAE de terceros ("texture-fix"); con la VAE oficial el resultado puede ser más blando.
+- Uso de intercambio de rostro: implica riesgos de suplantación de identidad; debe limitarse a casos con consentimiento y dentro del marco legal.
+- Estado del repositorio: 0 descargas en el momento de la consulta, actualización del 16 de diciembre de 2026, lo que implica una validación comunitaria muy limitada.
 
 ## Enlaces
 
 - Repositorio Hugging Face: https://huggingface.co/Mayradai/Qwen2.1_quality_lora
-- Modelo base Qwen/Qwen-Image-2.1: https://huggingface.co/Qwen/Qwen-Image-2.1
 - Licencia del modelo base: https://huggingface.co/Qwen/Qwen-Image-2.1/blob/main/LICENSE
-- VAE alternativo (texture-fix VAE): https://huggingface.co/madebyollin/texture-fix-vae-for-qwen-image-2.1
-- Workflow de edicion y face swap: workflows/Q2.1_edit_and_face_swap.json (dentro del repositorio)
-- Workflow texto-a-imagen: workflows/Q2.1_text_to_image.json (dentro del repositorio)
+- Modelo base: https://huggingface.co/Qwen/Qwen-Image-2.1
+- Variante Turbo: https://huggingface.co/Qwen/Qwen-Image-2.1-Turbo
+- VAE texture-fix: https://huggingface.co/madebyollin/texture-fix-vae-for-qwen-image-2.1
+- Flujo de edición y face swap: https://huggingface.co/Mayradai/Qwen2.1_quality_lora/blob/main/workflows/Q2.1_edit_and_face_swap.json
+- Flujo texto a imagen: https://huggingface.co/Mayradai/Qwen2.1_quality_lora/blob/main/workflows/Q2.1_text_to_image.json

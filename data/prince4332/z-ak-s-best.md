@@ -2,48 +2,49 @@
 
 ## Resumen
 
-z-ak-s-best es un modelo de reconocimiento automático del habla (ASR) en streaming para akan (twi), desarrollado por el usuario prince4332 y entrenado desde cero con la receta `librispeech/ASR/zipformer` de icefall. Se basa en una arquitectura Zipformer-M de tipo transducer (encoder, decoder y joiner) con decodificación causal, pensada para reconocimiento de voz en tiempo real mediante sherpa-onnx.
+z-ak-s-best es un modelo de reconocimiento automático del habla (ASR) en modo streaming para akan (twi), desarrollado por el usuario prince4332 y publicado en Hugging Face bajo licencia Apache 2.0. Se trata de un transducer Zipformer (variante M) de arquitectura causal, entrenado desde cero con la receta `librispeech/ASR/zipformer` de icefall sobre los corpus ak_bible y ak_waxal. El objetivo es cubrir una lengua de bajos recursos (akan/twi, códigos ISO ak y tw) con reconocimiento en tiempo real, algo poco habitual en el ecosistema open source.
 
-El modelo emplea un vocabulario BPE de 500 unidades (unigram) y se entrenó sobre los corpus `ak_bible` y `ak_waxal`. El texto de salida es en minúsculas y sin puntuación, pero conserva las marcas de tono y los caracteres ɛ y ɔ. El checkpoint publicado corresponde a la mejor pérdida de validación (0,5189) en la época 2 sin promediar; la versión final promediada está en el repositorio `prince4332/z-ak-s`.
+El modelo se distribuye en formato ONNX para su uso con sherpa-onnx y k2, con variantes fp32 e int8, y está pensado para despliegue en CPU mediante decodificación greedy con chunk de 16 frames (unos 320 ms) y contexto izquierdo de 128 frames. Su relevancia actual radica en que permite transcripción en streaming de bajo coste computacional para una lengua africana con escasa representación en modelos ASR comerciales.
 
-Es relevante porque cubre una lengua de bajos recursos (akan/twi) con un modelo ligero, cuantizable a int8 y desplegable en CPU, lo que facilita aplicaciones de transcripción en streaming en entornos con hardware limitado.
+La información disponible no especifica el número de parámetros, la composición exacta de los datos de entrenamiento ni resultados de benchmarks estándar frente a modelos comparables, por lo que esos apartados se documentan como no disponibles.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Zipformer-M transducer (encoder, decoder, joiner), causal (`--causal 1`) |
+| Arquitectura | Zipformer-M transducer causal (k2/icefall), streaming |
 | Parametros totales | no disponible |
 | Parametros activos | no disponible (no es MoE) |
-| Longitud de contexto | chunk de decodificación de 16 frames (~320 ms), contexto izquierdo de 128 frames |
-| Tipos de cuantizacion | fp32 e int8 (ONNX) |
-| Idiomas soportados | akan (ak), twi (tw) |
-| Licencia | Apache-2.0 |
-| Formato de pesos | ONNX (encoder, decoder, joiner) para sherpa-onnx |
+| Longitud de contexto | Contexto izquierdo de 128 frames; chunk de decodificación de 16 frames (~320 ms) |
+| Tipos de cuantizacion | fp32 e int8 (variantes ONNX) |
+| Idiomas soportados | Akan (ak) y twi (tw) |
+| Licencia | Apache 2.0 |
+| Formato de pesos | ONNX (encoder, decoder, joiner) y tokens BPE 500 unigram |
 
 ## Arquitectura y entrenamiento
 
-El modelo es un transducer Zipformer-M entrenado desde cero con la receta `librispeech/ASR/zipformer` de icefall, en configuración causal (`--causal 1`), lo que habilita la inferencia en streaming. La tokenización es BPE de 500 unidades (unigram) y la entrada de audio se procesa con características de 80 dimensiones a 16 kHz.
+El modelo es un transducer Zipformer en su variante M, configurado en modo causal (`--causal 1`) para permitir inferencia en streaming. Se entrenó desde cero con la receta de icefall para Zipformer, usando un tokenizador BPE unigrama de 500 unidades. El texto de entrenamiento se normaliza en minúsculas y sin puntuación, conservando las marcas de tono y los caracteres ɛ y ɔ. Los datos proceden de los corpus ak_bible (200 clips en evaluación) y ak_waxal (300 clips en evaluación).
 
-Los datos de entrenamiento provienen de `ak_bible` y `ak_waxal`. El texto se normaliza a minúsculas sin puntuación, manteniendo marcas de tono, ɛ y ɔ. La decodificación en streaming usa un chunk de 16 frames (~320 ms) con 128 frames de contexto izquierdo. El checkpoint publicado es el de mejor pérdida de validación (0,5189105322800539) en la época 2 sin promediar; el modelo final promediado se distribuye en `prince4332/z-ak-s`. No se dispone de información sobre el número de tokens de entrenamiento ni sobre el uso de RLHF/DPO.
+La evaluación publicada se realizó con sherpa-onnx, búsqueda greedy, en CPU con 4 hilos, obteniendo WER y CER tanto en fp32 como en int8. No se detalla el número total de tokens de entrenamiento, la composición completa del dataset ni la existencia de etapas de RLHF o DPO, que en modelos ASR transducer no son habituales.
 
 ## Capacidades
 
-- Reconocimiento automático del habla en streaming para akan/twi.
-- Decodificación causal con chunk de 16 frames (~320 ms) y contexto izquierdo de 128 frames.
-- Inferencia en CPU mediante sherpa-onnx con búsqueda greedy.
-- Cuantización a int8 con pérdida mínima de precisión respecto a fp32.
-- Procesamiento de texto en minúsculas sin puntuación, preservando marcas de tono y caracteres ɛ y ɔ.
-- No dispone de soporte de tool calling, agentes, visión, audio de salida ni modo de razonamiento.
+- Reconocimiento automático del habla en streaming para akan y twi.
+- Transcripción con normalización a minúsculas y sin puntuación, preservando tonos, ɛ y ɔ.
+- Inferencia causal con chunk de 16 frames (~320 ms) y contexto izquierdo de 128 frames.
+- Cuantización int8 con calidad prácticamente idéntica a fp32 según la evaluación publicada.
+- Decodificación greedy mediante sherpa-onnx OnlineRecognizer.
+- No se documentan capacidades de traducción, diálogo, tool calling, visión ni razonamiento multi-paso.
 
 ## Casos de uso
 
-- Transcripción en tiempo real de audio en akan/twi: el modelo procesa audio en chunks de ~320 ms con contexto izquierdo de 128 frames, adecuado para subtitulado o dictado en directo.
-- Despliegue en dispositivos con CPU: la versión int8 alcanza un RTF de 0,0313–0,0345 con 4 hilos, lo que permite ejecución en servidores modestos o equipos de borde sin GPU.
-- Aplicaciones de atención al ciudadano en lenguas locales: transcripción de llamadas o mensajes de voz en akan/twi para servicios públicos o comunitarios.
-- Investigación en ASR de bajos recursos: base para fine-tuning o comparación de técnicas de streaming en lenguas africanas.
-- Integración en pipelines de sherpa-onnx: el modelo se carga con `OnlineRecognizer.from_transducer` y se encadena con lógica de negocio en Python.
-- Archivado y búsqueda de contenido oral: transcripción de grabaciones de sermones, radio o entrevistas en akan/twi para indexación posterior.
+- Transcripción en tiempo real de audio en akan/twi en aplicaciones de dictado o subtitulado, gracias a la inferencia causal por chunks de ~320 ms.
+- Atención al cliente por voz en lenguas locales: integración del transducer con sherpa-onnx en un backend de telefonía para transcribir llamadas en twi sin depender de modelos comerciales.
+- Procesamiento de archivos de audio religiosos o culturales (el entrenamiento usó ak_bible): transcripción masiva de sermones o lecturas en ak con coste reducido en CPU.
+- Investigación en lenguas de bajos recursos: base reutilizable para fine-tuning o para comparar técnicas de ASR en akan/twi.
+- Despliegue en dispositivos con recursos limitados (Raspberry Pi o similar) gracias a la versión int8 y a la baja carga computacional (RTF ~0,025–0,03 en CPU de 4 hilos).
+- Pipelines de subtitulado o indexación de audio para archivos comunitarios, con una tasa de error conocida (WER 15,33 % en ak_bible) que permite filtrar y revisar manualmente.
+- Evaluación comparativa de motores de decodificación (greedy vs búsqueda), usando los resultados publicados como referencia reproducible.
 
 ## Benchmarks y rendimiento
 
@@ -51,34 +52,45 @@ Evaluación en streaming con sherpa-onnx, búsqueda greedy, CPU con 4 hilos:
 
 | Modelo/fuente | Clips | WER % | CER % | RTF |
 |---|---|---|---|---|
-| fp32/ak_bible | 200 | 39,13 | 19,0 | 0,0431 |
-| fp32/ak_waxal | 300 | 62,76 | 38,29 | 0,0374 |
-| int8/ak_bible | 200 | 39,72 | 19,44 | 0,0345 |
-| int8/ak_waxal | 300 | 63,01 | 38,54 | 0,0313 |
+| fp32 / ak_bible | 200 | 15,36 | 6,08 | 0,0325 |
+| fp32 / ak_waxal | 300 | 35,11 | 15,75 | 0,0279 |
+| int8 / ak_bible | 200 | 15,33 | 5,97 | 0,0285 |
+| int8 / ak_waxal | 300 | 35,05 | 15,71 | 0,0254 |
+
+Mejor validation loss reportada: 0,2293166085608521 en la época 8, sin averaging; el modelo final promediado está en prince4332/z-ak-s. No se han publicado resultados de MMLU, HumanEval, GSM8K ni otros benchmarks estándar.
 
 ## Requisitos de hardware
 
-- VRAM estimada: no disponible; el modelo está pensado para inferencia en CPU mediante sherpa-onnx.
-- GPU recomendadas: no disponible; no se requiere GPU.
-- Cabe en CPU: sí, con 4 hilos alcanza RTF de 0,0313–0,0431 según cuantización y conjunto de evaluación.
-- Opciones de despliegue: sherpa-onnx (OnlineRecognizer con encoder, decoder y joiner en ONNX); no se mencionan vLLM, llama.cpp, Ollama ni TGI.
-- Latencia y throughput: RTF de 0,0313–0,0431 en CPU con 4 hilos; latencia de chunk de ~320 ms.
+- VRAM estimada: no disponible (el modelo se evalúa en CPU; el repositorio ocupa 6,9 GB, probablemente por incluir checkpoints y variantes en fp32 e int8).
+- GPU recomendadas: no especificadas; el despliegue documentado es en CPU.
+- Cabe en consumer GPU: no hay datos sobre VRAM, pero por el tamaño del transducer Zipformer-M y el uso de ONNX es plausible en GPU de gama media; no confirmado.
+- Opciones de despliegue documentadas: sherpa-onnx (OnlineRecognizer.from_transducer) con ONNX; compatible con el ecosistema k2/icefall.
+- Latencia y throughput: RTF entre 0,0254 y 0,0325 en CPU de 4 hilos según los benchmarks publicados, lo que implica tiempo real holgado por debajo de 1.
+- Configuración de decodificación sugerida: num_threads=2, sample_rate=16000, feature_dim=80, decoding_method="greedy_search".
 
 ## Comparativa con modelos similares
 
-No se dispone de información sobre modelos comparables en la documentación proporcionada. El modelo pertenece a la categoría de ASR Zipformer en streaming para lenguas de bajos recursos; no se han encontrado alternativas documentadas en la información disponible.
+| Modelo | Parametros | Contexto/streaming | Rendimiento | Licencia | Disponibilidad |
+|---|---|---|---|---|---|
+| z-ak-s-best (este) | no disponible | chunk 16 frames, contexto izq. 128 frames | WER 15,33 % (ak_bible), 35,05 % (ak_waxal) | Apache 2.0 | Hugging Face (prince4332) |
+| z-ak-s (modelo final promediado del mismo autor) | no disponible | mismo esquema | no disponible en la información | Apache 2.0 | Hugging Face (prince4332/z-ak-s) |
+| Otros modelos ASR para akan/twi | no disponible | no disponible | no disponible | no disponible | no disponible |
+
+No se han identificado en la información proporcionada modelos comparables adicionales para akan/twi.
 
 ## Limitaciones y advertencias
 
-- WER elevado: 39,13 % en `ak_bible` y 62,76 % en `ak_waxal` en fp32, lo que limita su uso en producción sin revisión humana.
-- Sesgo de dominio: entrenado solo con `ak_bible` y `ak_waxal`, por lo que puede degradarse en otros dominios o acentos.
-- Cobertura lingüística restringida a akan/twi; no soporta otras lenguas.
-- Salida en minúsculas y sin puntuación; requiere postprocesado si se necesita texto formateado.
-- El checkpoint publicado es el de mejor pérdida de validación en la época 2 sin promediar; el modelo final promediado está en otro repositorio.
-- Licencia Apache-2.0: permite uso comercial con atribución y cumplimiento de sus términos.
-- Riesgo de alucinación en ASR: posible inserción de texto incorrecto en audio ruidoso o fuera de dominio.
+- El WER en ak_waxal (35,05 %) es considerablemente mayor que en ak_bible (15,33 %), lo que indica peor generalización a ese tipo de audio.
+- El texto se normaliza a minúsculas y sin puntuación; el modelo no produce signos de puntuación ni mayúsculas.
+- Las marcas de tono y los caracteres ɛ y ɔ son relevantes en la salida; cualquier postprocesado debe respetarlos.
+- No se dispone de datos sobre sesgos, número de parámetros ni composición completa del dataset de entrenamiento.
+- La licencia Apache 2.0 permite uso comercial, pero el modelo no incluye garantías de precisión en producción; la tasa de error en ak_waxal puede requerir revisión humana.
+- El repositorio es grande (6,9 GB), lo que puede complicar la descarga y el despliegue en entornos con almacenamiento limitado.
+- No hay resultados de benchmarks estándar que permitan comparar objetivamente con alternativas.
 
 ## Enlaces
 
 - Hugging Face: https://huggingface.co/prince4332/z-ak-s-best
 - Modelo final promediado: https://huggingface.co/prince4332/z-ak-s
+- Repositorio k2/icefall: no disponible en la información proporcionada
+- Documentación sherpa-onnx: no disponible en la información proporcionada

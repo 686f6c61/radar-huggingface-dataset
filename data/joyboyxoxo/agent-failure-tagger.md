@@ -2,111 +2,111 @@
 
 ## Resumen
 
-Agent Failure Tagger (v3) es un modelo pequeno de atribucion de fallos en trazas de agentes de IA, desarrollado por el usuario JoyboyXoXo (repositorio en GitHub de Sudarsh3301). Su funcion es leer una traza ya finalizada de un agente (una secuencia de pasos) y devolver cuatro salidas: la probabilidad de que exista un paso erroneo (`has_error`), el primer paso erroneo con probabilidad por paso (`first_error_step`), una lista corta de pasos candidatos (`candidate_steps`) calibrada por cobertura conformal, y un indicador de fallo global (`flag`).
+Agent Failure Tagger es un modelo pequeno (0.8B parametros) desarrollado por JoyboyXoXo que se especializa en analizar trazas de ejecucion de agentes de IA ya finalizadas para identificar el primer paso donde el agente cometio un error. Su objetivo practico es reducir el trabajo de revision humana: en lugar de que un revisor lea una traza completa desde el principio, el modelo le senala los pasos candidatos donde empezar a mirar, reduciendo la lectura a aproximadamente 3.7 pasos frente a 15.2 en el caso de trazas de codigo.
 
-El modelo parte de `jaredpalmer/kev-0.8b`, recortado a sus primeras 12 capas, al que se anade un adaptador LoRA de rango 16 (20 MB) entrenado en una unica GPU de escritorio de 6 GB. La motivacion es reducir el coste de revision humana: segun el autor, la lista corta localiza el primer error en 3,7 pasos de media frente a 15,2 pasos leyendo la traza desde el principio, lo que supone una reduccion de lectura de aproximadamente 4x.
+El modelo parte del base `jaredpalmer/kev-0.8b` (Qwen3.5-0.8B-Base con un LoRA Kev) truncado a sus primeras 12 de 24 capas, y aplica un fine-tune LoRA de rango 16 (5.11M parametros entrenables, 20 MB) junto con cabezas logisticas de scikit-learn sobre los estados ocultos de la capa 12 y TF-IDF del texto de cada paso. Entrenado y ejecutado en una unica GPU RTX 3050 de 6 GB, es un proof of concept orientado a evaluacion y atribucion de fallos en agentes, con resultados reportados frente a un juez alojado (Jev) en tareas de localizacion del primer paso erroneo.
 
-Es relevante porque aborda un problema poco cubierto en el ecosistema abierto: la evaluacion post-hoc y la atribucion de fallos en agentes, con resultados medidos en conjuntos de prueba de dominio (AgentProcessBench, CodeTraceBench) y en un framework no visto en entrenamiento (Terminus2). Se presenta explicitamente como prueba de concepto, no como modelo de produccion.
+Es relevante ahora porque la evaluacion y depuracion de agentes se ha convertido en un cuello de botella operativo: detectar donde falla un agente requiere leer trazas largas, y este modelo ofrece una alternativa especializada, rapida (78 ms por traza en GPU de portatil) y de bajo coste computacional, aunque con caveats explicitos del autor sobre generalizacion a nuevos frameworks.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer decoder-only (backbone `jaredpalmer/kev-0.8b` recortado a las primeras 12 capas) + adaptador LoRA (rango 16) + cabezas de scoring en `joblib` (clasificador TF-IDF y pila Flag) |
-| Parametros totales | 0,8B en el backbone; adaptador LoRA de 20 MB; cabezas de scoring no cuantificadas |
+| Arquitectura | Backbone hibrido de Qwen3.5-0.8B-Base truncado a 12 de 24 capas (bloques de 3 capas Gated DeltaNet de atencion lineal y 1 capa de atencion completa con compuerta); fine-tune LoRA rango 16 sobre las 12 capas; cabezas logisticas (scikit-learn) sobre estados ocultos de capa 12 y TF-IDF del texto de paso |
+| Parametros totales | 0.8B en el backbone; 5.11M parametros entrenables en el LoRA (20 MB) |
 | Parametros activos | no disponible (no es MoE) |
-| Longitud de contexto | 8.192 tokens (las trazas mas largas pierden los tokens mas antiguos) |
+| Longitud de contexto | hasta 8.192 tokens por traza (las trazas mas largas pierden los tokens mas antiguos) |
 | Tipos de cuantizacion | no disponible |
-| Idiomas soportados | ingles (`en`) |
+| Idiomas soportados | en |
 | Licencia | MIT |
-| Formato de pesos | `lora.pt` (checkpoint personalizado, no carpeta PEFT), `tagger.joblib`, `config.json`, `conformal.json` |
+| Formato de pesos | joblib (modelo serializado); LoRA mergeado en los pesos para scoring |
 
 ## Arquitectura y entrenamiento
 
-El modelo combina un backbone transformer pequeno (`jaredpalmer/kev-0.8b`, recortado a 12 capas) con un adaptador LoRA de rango 16 aplicado sobre esas capas. Sobre las representaciones del backbone se montan cabezas de scoring almacenadas en `tagger.joblib`: un vectorizador TF-IDF sobre el texto de los pasos, un clasificador de texto que opera sobre los dos ultimos pasos y una pila (`Flag`) que fusiona la senal del modelo con la del clasificador. Los umbrales de la lista corta se almacenan por fuente en `conformal.json`, lo que permite fijar coberturas del 80 % o del 90 %.
+El modelo reutiliza `jaredpalmer/kev-0.8b` (base Qwen3.5-0.8B-Base mas LoRA Kev) pero corta la red a sus primeras 12 de las 24 capas, dejando tres bloques de tres capas Gated DeltaNet (atencion lineal) mas una capa de atencion completa con compuerta por bloque. Las capas 13 a 24 y la cabeza LM nunca se ejecutan. Sobre esas 12 capas se aplica un LoRA de rango 16 con alpha 32 en todas las proyecciones excepto `in_proj a, b`, que aporta 5.11M parametros entrenables (20 MB) y se mergea en los pesos para la inferencia.
 
-El entrenamiento se realizo en una GPU de escritorio de 6 GB y los datos provienen de cuatro conjuntos: `LulaCola/AgentProcessBench` (MIT), `NJU-LINK/CodeTraceBench` (MIT, con las ejecuciones de Terminus2 reservadas solo para test), `Leoxx/whowhen_pro` (CC-BY-4.0, junto con la version publica antigua) y `Kevin355/Who_and_When` (licencia no declarada por los autores del dataset). No se especifica el numero de tokens de entrenamiento ni si se emplearon tecnicas de RLHF o DPO. El modelo no es un generador de texto: es un clasificador y rankeador de pasos de traza.
+Cada paso de la traza se representa como la media de los estados ocultos de sus tokens en la capa 12. Sobre esos vectores, combinados con TF-IDF del texto del paso, se entrenan regresiones logisticas (scikit-learn) que producen las cuatro salidas del modelo: probabilidad por paso de ser el primero erroneo, lista de pasos candidatos, probabilidad de que la ejecucion haya fallado y probabilidad de que contenga al menos un paso erroneo. Los datos de entrenamiento provienen de cuatro fuentes: AgentProcessBench (MIT), CodeTraceBench (MIT, con las ejecuciones Terminus2 usadas solo como test), Who&When Pro (CC-BY-4.0, mas la version publica antigua) y Who&When (licencia no declarada por el autor del dataset). El autor no detalla el numero de tokens de entrenamiento ni si hubo RLHF o DPO.
 
 ## Capacidades
 
-- Prediccion de existencia de error en una traza (`has_error`), con probabilidad por paso.
-- Localizacion del primer paso erroneo (`first_error_step`) mediante ranking de pasos.
-- Generacion de listas cortas de pasos candidatos calibradas por cobertura (80 % o 90 %) mediante umbrales conformales por fuente.
-- Indicador de fallo global (`flag`) que combina el modelo con un clasificador de texto sobre los dos ultimos pasos.
-- Soporte de seleccion de fuente (`agentprocessbench`, `codetracebench`, `who_and_when`, `who_and_when_pro`) para ajustar el comportamiento; las listas cortas solo se devuelven para las dos fuentes de codigo.
-- No dispone de generacion de texto, razonamiento libre, codigo, matematicas, vision, audio, tool calling ni modo de pensamiento. La model card no menciona etiquetas think.
-- Solo ingles.
+- Localizacion del primer paso erroneo en trazas de ejecucion de agentes finalizadas (paso 1 de la lista, con probabilidad por paso).
+- Generacion de una lista corta de pasos candidatos calibrada para contener el primer error a una tasa objetivo (80% o 90%).
+- Clasificacion de si una ejecucion ha fallado (flag) y de si contiene al menos un paso erroneo (has_error), combinando la senal de error del modelo y un pequeno clasificador de texto sobre los dos ultimos pasos.
+- Analisis de trazas de agentes de codigo, uso de herramientas y chats multiagente cercanos a Who&When.
+- Funcionamiento en modo zero-shot sobre frameworks de agentes nunca vistos en entrenamiento (autorreportado: ranking de pasos 0.78 en Terminus2).
+- Soporte de procesamiento rapido por traza (78 ms medianos por traza en RTX 3050 de portatil).
+- No es un modelo generativo generalista: no produce texto libre, solo atribuciones y probabilidades para revision.
+- Sin capacidades de vision, audio ni tool calling.
 
 ## Casos de uso
 
-- Triage de trazas de agentes de codigo: un revisor humano o un agente de QA abre las ejecuciones marcadas por `flag` y empieza por los pasos de `candidate_steps`, reduciendo la lectura de 15,2 a 3,7 pasos de media en 187 ejecuciones de prueba de CodeTraceBench.
-- Revision post-mortem en pipelines de evaluacion continua: tras ejecutar un lote de tareas con un agente, el modelo puntua cada traza y prioriza las que tienen mayor probabilidad de fallo, permitiendo centrar el analisis en el subconjunto relevante (AUROC de 0,82 en la prediccion de fallo global).
-- Analisis de chats multiagente cercanos a Who&When: el modelo identifica que agente o paso introduce el error en conversaciones multi-turno, aunque en este dominio un clasificador TF-IDF simple obtiene resultados comparables (Start@2 0,851 frente a 0,866).
-- Deteccion de regresiones en agentes propios: si se dispone de trazas etiquetadas de un framework nuevo, se puede reentrenar la capa de scoring (segun el repositorio de GitHub) y usar el modelo como base para localizar el primer paso erroneo.
-- Auditoria de ejecuciones en entornos de investigacion: con 6 GB de VRAM y un backbone de 0,8B, el coste de inferencia es bajo y permite procesar lotes de trazas en una GPU de escritorio.
-- Filtrado previo en revisiones humanas de conjuntos de datos de agentes: las listas cortas con cobertura del 80 % o 90 % sirven para que un anotador verifique un numero acotado de pasos por traza en lugar de revisar la traza completa.
-- No es adecuado para deteccion en vivo (mid-run): la model card indica explicitamente que no esta pensado para detectar fallos mientras la ejecucion esta en curso.
+- Triage de trazas fallidas en producción: un orquestador o un agente de QA abre las ejecuciones marcadas por `flag` y lee solo los pasos listados en `candidate_steps`, reduciendo el tiempo de revision segun los resultados del autor (3.7 pasos frente a 15.2).
+- Depuracion de agentes de codigo: dado un run de agente que modifica un repositorio, el modelo senala el paso exacto donde empezo el error (autorreportado 45% de acierto en 137 runs de codigo frente a 12% de Jev), acelerando la correccion del prompt o de la herramienta implicada.
+- Evaluacion automatizada de pipelines de agentes: integrado en un job que recibe trazas terminadas en lotes (9.1 trazas/s en RTX 3050) y genera un ranking de pasos sospechosos para priorizar cual revisar primero.
+- Analisis de fallos de uso de herramientas: sobre trazas de tool-use pooled (111 runs reportados), ayuda a distinguir si el fallo esta en la seleccion de herramienta, en los argumentos o en la interpretacion de la observacion.
+- Auditoria de chats multiagente: en trazas con varios participantes tipo Who&When, el modelo puntua pasos para localizar que agente introdujo el error (con la advertencia del autor de que en Who&When Pro una linea base TF-IDF empata con el modelo).
+- Prototipado de sistemas de QA de agentes: por su tamano (0.8B) y su coste de inferencia bajo, se puede desplegar como filtro previo antes de escalar a un juez LLM mas caro, combinando el orden del modelo con revisión humana o de otro modelo.
+- Investigacion en atribucion de fallos: como linea base reproducible para comparar metodos de deteccion del primer error en benchmarks como AgentProcessBench y CodeTraceBench, con codigo y graficas publicos en el repositorio del autor.
 
 ## Benchmarks y rendimiento
 
-| Metrica | Resultado | Comparacion | Conjunto |
-|---|---|---|---|
-| Pasos leidos para encontrar el primer error | 3,7 de media | 15,2 leyendo desde el principio (77 % vs 79 % de ejecuciones) | CodeTraceBench, 187 ejecuciones |
-| Hit@1 del primer paso erroneo | 50 % | 34 % de la heuristica de saltar al primer paso que menciona error | AgentProcessBench, 111 ejecuciones |
-| Hit@1 del primer paso erroneo | 45 % | 12 % de la misma heuristica | CodeTraceBench, 137 ejecuciones |
-| AUROC de fallo global (`flag`) | 0,82 | 0,72 de la version anterior (+0,096 [+0,044, +0,152]) | 379 ejecuciones agregadas |
-| AUROC de fallo global | 0,78 | 0,74 de v2 (+0,042 [+0,003, +0,081]) | AgentProcessBench |
-| AUROC de fallo global | 0,84 | 0,70 de v2 (+0,140 [+0,049, +0,246]) | CodeTraceBench |
-| AUROC por paso en Terminus2 | 0,78 (0,75-0,82) | framework no visto en entrenamiento | 186 trazas con error |
-| Hit@1 del primer paso erroneo en Terminus2 | 0,20 (0,14-0,27) | +0,054 [+0,006, +0,103] frente a v2 | Terminus2 |
-| Start@2 en Who&When Pro | 0,866 | 0,851 de un TF-IDF (+0,015 [-0,004, +0,033], sin cambio) | Who&When Pro |
-| Hit@1 en Who&When Pro | 0,793 | 0,827 de un TF-IDF | Who&When Pro |
-| Top-3 en mitad antigua de Who&When (n=87) | 0,47 | 0,59 de v2 (-0,115 [-0,207, -0,023], peor) | Who&When antiguo |
+Resultados autorreportados en conjuntos de test retenidos (no verificado de forma independiente):
 
-No se han publicado resultados de benchmarks estandar (MMLU, HumanEval, GSM8K) en la informacion disponible; el modelo no es un generador de texto.
+| Metrica | Conjunto | Resultado |
+|---|---|---|
+| Lectura para encontrar el primer error | 187 runs de codigo | 3.7 pasos con lista corta frente a 15.2 leyendo desde el inicio (~4x menos) |
+| Acierto exacto del primer paso erroreo a la primera | 248 runs fallidos (tool-use y codigo) | 47% frente a 29% de Jev y 22% de la heuristica de saltar al primer mensaje de error |
+| Acierto exacto, solo agentes de codigo | 137 runs | 45% frente a 12% de Jev y 12% de la heuristica |
+| Acierto exacto, agentes tool-use | 111 runs | 50% frente a 50% de Jev (empate) |
+| Acierto en top-3 | 248 runs fallidos | 76% frente a 54% de Jev (+22.2 puntos [95% CI 14.0, 30.8]) |
+| Ranking de paso malo sobre uno bueno (AUROC) | 3.158 pasos | .88 frente a .75 de Jev (+.136 [95% CI .111, .162]) |
+| Trazas largas (>19 pasos), acierto exacto | 82 runs | 38% frente a 12% de Jev (+25.6 puntos [95% CI 14.5, 38.4]) |
+| Deteccion de ejecucion fallida (AUROC) | 379 runs | .82 frente a .72 de la version anterior |
+| Deteccion de que el run tiene un paso erroneo (AUROC) | 385 runs | .75 frente a .76 de Jev (empate) |
+| Framework de agente no visto en training (Terminus2) | 4.914 pasos | ranking de pasos .78 (azar .50) |
+| Velocidad | RTX 3050 de portatil | 9.1 trazas/s, 78 ms medianos por traza (2.2x el pipeline original); Jev 0.72 s medianos |
+| Tiempo de scoring por traza | GPU de portatil | 78 ms frente a 0.72 s de Jev (~9x mas rapido) |
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: 6 GB es suficiente segun la model card; requiere maquina Linux o WSL con GPU NVIDIA.
-- GPU recomendadas: cualquier GPU NVIDIA con al menos 6 GB de VRAM; no se especifican modelos concretos (A100, H100, RTX 4090).
-- Cabe en GPU de consumo: si, con 6 GB o mas (por ejemplo, RTX 3060, RTX 4060, RTX 2070 o superiores).
-- Opciones de despliegue: no se documentan vLLM, llama.cpp, Ollama ni TGI. El uso previsto es mediante los scripts del repositorio (`scripts/tag_trace.py`) y el paquete `joblib` para las cabezas de scoring; el backbone se descarga de Hugging Face en el primer uso.
-- Latencia y throughput estimados: no disponible. El modelo declara entrenamiento en una unica GPU de 6 GB, pero no publica tiempos de inferencia.
+- VRAM estimada para inferencia: muy baja; el autor lo entrena y ejecuta en una unica GPU RTX 3050 de 6 GB, con el backbone 0.8B truncado a 12 capas.
+- GPU recomendadas: RTX 3050 de 6 GB es suficiente como referencia del autor; cualquier GPU consumer moderna (RTX 3060 o superior) cabe con holgura.
+- Cabe en GPU consumer: si, incluida la RTX 3050 de 6 GB mencionada de forma explicita.
+- Opciones de despliegue: no disponible (el autor no detalla servidores tipo vLLM, llama.cpp, Ollama o TGI; el artefacto publicado es joblib y el codigo de referencia esta en GitHub).
+- Latencia y throughput: 78 ms medianos por traza y 9.1 trazas/s en RTX 3050 de portatil.
+- No se especifican requisitos de memoria para cuantizacion ni pipelines alternativos.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Tarea | Licencia | Disponibilidad |
+| Modelo | Parametros | Contexto | Rendimiento clave | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| Agent Failure Tagger v3 | 0,8B (backbone) + LoRA 20 MB | 8.192 tokens | Atribucion de fallos en trazas de agentes | MIT | Hugging Face y GitHub |
-| Agent Failure Tagger v2 | no disponible | no disponible | Atribucion de fallos en trazas de agentes | no disponible | Version anterior del mismo proyecto |
-| Clasificador TF-IDF sobre texto de pasos | no disponible (baseline) | no aplica | Localizacion de paso erroneo | no disponible | Baseline del propio autor |
-| Heuristica "primer paso que menciona error" | no disponible (baseline) | no aplica | Localizacion de paso erroneo | no disponible | Baseline del propio autor |
+| Agent Failure Tagger | 0.8B backbone, 5.11M LoRA | 8.192 tokens por traza | 47% acierto exacto pooled; AUROC .88 en ranking de pasos; 78 ms/traza local | MIT | Hugging Face (joblib) + GitHub |
+| Jev (juez hospedado, TypeSafe) | no disponible | no disponible | 29% pooled; 45% en codigo; AUROC .75; 0.72 s/traza hospedado | no disponible | Servicio alojado |
+| Linea base TF-IDF sobre texto de pasos | no es un modelo neuronal | no aplica | Empata en Who&When Pro (Start@2 .851 frente a .866) | no disponible | Reproducible en el repositorio del autor |
+| Heuristica de saltar al primer mensaje de error | no aplica | no aplica | 22% pooled; 12% en codigo | no disponible | Trivial |
 
-No se identifican en la informacion disponible otros modelos abiertos comparables especializados en atribucion de fallos en trazas de agentes; las alternativas documentadas son las versiones anteriores del mismo proyecto y baselines simples.
+Advertencias de comparabilidad: segun el autor, el modelo esta entrenado en los benchmarks mientras Jev es zero-shot, por lo que la comparacion mide un especialista pequeno frente a un juez general hospedado, no los modelos en general. No se han encontrado otros modelos comparables publicados en la informacion disponible.
 
 ## Limitaciones y advertencias
 
-- En Who&When Pro, un clasificador TF-IDF simple sobre el texto de los pasos iguala o supera al modelo (Start@2 0,851 frente a 0,866; Hit@1 0,827 frente a 0,793). El autor no reclama esta diferencia como habilidad del modelo.
-- En la mitad antigua del conjunto de test de Who&When (n=87), el paso correcto aparece en el top 3 con menos frecuencia que en v2 (0,47 frente a 0,59; -0,115 [-0,207, -0,023]); las causas no se han investigado.
-- La senal `flag` ayuda a predecir "la ejecucion ha fallado", pero no "la traza contiene un error": en esta ultima tarea no mejora a v2 (agregado -0,015 [-0,038, +0,007]) y la salida directa `has_error` es algo mas debil en v3 (agregado -0,030 [-0,047, -0,013]).
-- Rendimiento debil en frameworks de agentes nuevos sin ejemplos etiquetados de ese framework: en Terminus2 encuentra el primer error exacto en aproximadamente 1 de cada 5 trazas.
-- Conjuntos de test pequenos e intervalos de confianza amplios; los resultados deben interpretarse con cautela.
-- Las trazas largas pierden los tokens mas antiguos a partir de 8.192 tokens.
-- No esta pensado para deteccion en vivo (mid-run), solo para analisis de trazas finalizadas.
-- Solo soporta ingles.
-- Riesgos de sesgo: no se documentan sesgos especificos, pero el modelo hereda los del backbone `jaredpalmer/kev-0.8b` y los de los cuatro conjuntos de entrenamiento.
-- Riesgo de alucinacion: no aplica en el sentido de generacion de texto, pero las probabilidades por paso pueden estar mal calibradas en dominios fuera de distribucion (ver el resultado de Terminus2).
-- Licencias: el modelo es MIT, pero el dataset `Kevin355/Who_and_When` no declara licencia y el autor recomienda verificar antes de reutilizacion comercial. Las licencias de los backbones (Kev-0.8B y Qwen3.5-0.8B-Base) no fueron verificadas por el autor.
-- Los pesos incluidos no son una carpeta PEFT estandar: `lora.pt` es un checkpoint personalizado que requiere los scripts del repositorio.
-- El repositorio en Hugging Face tiene 0 descargas y 0 likes en el momento de la consulta; el proyecto se presenta como prueba de concepto.
+- En Who&When Pro un clasificador TF-IDF sobre el texto del paso empata con el modelo (Start@2 .851 frente a .866), por lo que ese resultado no se reclama como habilidad del modelo.
+- En la mitad de test antigua de Who&When (87 runs) el paso correcto aparece en el top 3 con menos frecuencia que en la version anterior (.47 frente a .59), como efecto colateral de anadir datos de Who&When Pro.
+- El flag detecta bien "la ejecucion fallo", pero no tanto "la ejecucion contiene un paso erroneo": en esa segunda tarea esta a la par que la version anterior.
+- Los frameworks de agentes nuevos requieren ejemplos etiquetados: en zero-shot sobre Terminus2 encuentra el primer error exacto en aproximadamente 1 de cada 5 runs; reentrenar la capa de scoring con 227 runs etiquetados de dos benchmarks nuevos elevo la precision en agentes domesticos del 12% al 44%.
+- Los conjuntos de test son pequenos y los intervalos de confianza amplios; los cortes de trazas largas se eligieron tras inspeccionar los datos.
+- Las trazas de mas de 8.192 tokens pierden los tokens mas antiguos.
+- Disenado para trazas finalizadas, no para deteccion en tiempo real.
+- Solo procesa trazas en ingles.
+- Licencias de datos de entrenamiento no homogeneas: AgentProcessBench y CodeTraceBench son MIT, Who&When Pro es CC-BY-4.0 y Who&When no declara licencia en su tarjeta. La licencia del modelo publicado es MIT, pero conviene revisar la procedencia de los datos si se usa comercialmente.
+- Es un proof of concept: el autor lo presenta como tal, con 32 descargas y 0 likes en el momento de la consulta.
 
 ## Enlaces
 
-- Hugging Face: https://huggingface.co/JoyboyXoXo/agent-failure-tagger
-- Repositorio GitHub: https://github.com/Sudarsh3301/agent-failure-tagger
-- Model card completa: https://github.com/Sudarsh3301/agent-failure-tagger/blob/main/MODEL_CARD.md
+- Modelo en Hugging Face: https://huggingface.co/JoyboyXoXo/agent-failure-tagger
+- Codigo, resultados completos y graficas: https://github.com/Sudarsh3301/agent-failure-tagger
+- Modelo base: https://huggingface.co/jaredpalmer/kev-0.8b
 - Dataset AgentProcessBench: https://huggingface.co/datasets/LulaCola/AgentProcessBench
 - Dataset CodeTraceBench: https://huggingface.co/datasets/NJU-LINK/CodeTraceBench
-- Dataset Who&When: https://huggingface.co/datasets/Kevin355/Who_and_When
+- Dataset Who_and_When: https://huggingface.co/datasets/Kevin355/Who_and_When
 - Dataset Who&When Pro: https://huggingface.co/datasets/Leoxx/whowhen_pro
-- Modelo base: https://huggingface.co/jaredpalmer/kev-0.8b
+- Graficas citadas en la model card: https://raw.githubusercontent.com/Sudarsh3301/agent-failure-tagger/main/assets/shortcut-light.png, https://raw.githubusercontent.com/Sudarsh3301/agent-failure-tagger/main/assets/stepranking-light.png, https://raw.githubusercontent.com/Sudarsh3301/agent-failure-tagger/main/assets/architecture-light.png

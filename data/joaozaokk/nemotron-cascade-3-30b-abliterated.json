@@ -5,7 +5,7 @@
   "author": "JoaoZaokk",
   "url": "https://huggingface.co/JoaoZaokk/Nemotron-Cascade-3-30B-Abliterated",
   "created_at": "2026-12-22T17:13:29.000Z",
-  "updated_at": "2026-12-23T01:49:47.000Z",
+  "updated_at": "2026-12-23T05:24:49.000Z",
   "license": null,
   "license_family": "unknown",
   "pipeline_tag": null,
@@ -16,7 +16,7 @@
     "region:us"
   ],
   "likes": 0,
-  "downloads_30d": 0,
+  "downloads_30d": 1,
   "trending_score": 0,
   "parameters": null,
   "parameters_human": null,

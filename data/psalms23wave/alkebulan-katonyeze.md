@@ -2,109 +2,106 @@
 
 ## Resumen
 
-Alkebulan Katonyezeze es una familia de modelos de lenguaje para luganda (idioma bantú de Uganda, código ISO `lg`) publicada por Mathew Sekanjako bajo el sello Psalms23Wave LLC. No se trata de un único modelo, sino de una línea de cuatro iteraciones documentadas (Emu, Bbiri, Ssatu y Nnya), cada una con su propia entrada y métricas. El repositorio principal actúa como registro central de la serie y no contiene pesos descargables (tamaño del repo: 0,0 GB).
+Alkebulan-katonyeze (LugaFlow) es una serie de modelos de lenguaje en lugandés desarrollada por Mathew Sekanjako en Alkebulan Lab y Psalms23Wave LLC, orientada a lenguas bantúes y, en concreto, a la evaluación y el modelado del lugandés. El repositorio agrupa el registro de investigación de cuatro versiones experimentales (LugaFlow 0.1 a 0.4), desde un transformer de 1,7 millones de parámetros hasta un Qwen3 0.6B adaptado al lugandés con 447.597.568 parámetros.
 
-La propuesta técnica se apoya en dos piezas propias del autor: ABLT, un tokenizador que segmenta las palabras luganda según su estructura gramatical (prefijo de clase nominal, marcador de sujeto, tiempo, raíz y extensión) antes de aplicar fusiones estadísticas, y Sekan, un optimizador cuyo update rule no está publicado. La serie va desde un transformer pequeño entrenado desde cero (Emu, 1,7 M de parámetros) hasta un ajuste de Qwen3 0.6B adaptado al luganda mediante ABLT (Ssatu, 447,6 M de parámetros).
+El objetivo es investigar si un modelo puede completar frases y mantener conocimientos en lugandés, usando un tokenizador propio (ABLT, Alkebulan Bantu Language Tokenizer) que segmenta las palabras según líneas gramaticales, y un optimizador interno denominado Sekan. La relevancia reside en la escasez de recursos para lenguas africanas de baja representación y en la publicación abierta de resultados de evaluación (bits por carácter, concordancia de clases nominales).
 
-El interés actual reside en que documenta con rigor estadístico (múltiples semillas, errores estándar, conjuntos held-out) el proceso de adaptación de un modelo multilingüe a un idioma de bajos recursos, incluyendo el fenómeno de olvido catastrófico y la transferencia de conocimiento entre idiomas. Es material relevante para investigadores en lenguas africanas y para quienes evalúan tokenizadores morfológicamente informados.
+El repositorio indicado no contiene pesos descargables (tamaño 0,0 GB) y actúa como página de registro de la serie; las versiones individuales se distribuyen en repositorios separados enlazados desde la model card.
 
-## Especificaciones técnicas
+## Especificaciones tecnicas
 
-| Parámetro | Valor |
+| Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer decoder-only (Emu y Bbiri desde cero; Ssatu y Nnya basados en Qwen3 0.6B) |
-| Parámetros totales | Emu: 1.695.232; Bbiri: 4.977.152; Ssatu: 447.597.568; Nnya: en desarrollo |
-| Parámetros activos | No aplica (no es MoE) |
-| Longitud de contexto | Emu: ventana de 64 piezas ABLT; resto: no disponible |
-| Tipos de cuantización | No disponible |
-| Idiomas soportados | Luganda (`lg`); Ssatu pierde capacidad en inglés tras el ajuste |
-| Licencia | No disponible en el repositorio principal; Qwen3 0.6B base es Apache 2.0 |
-| Formato de pesos | No disponible (repo principal sin pesos; entradas individuales no verificadas) |
+| Arquitectura | Transformer (LugaFlow 0.1: 4 capas, 4 cabezas, anchura 128; LugaFlow 0.2: 4 capas, 4 cabezas, anchura 256; LugaFlow 0.3: adaptación de Qwen3 0.6B) |
+| Parametros totales | Variable por versión: 1.695.232 (0.1), 4.977.152 (0.2), 447.597.568 (0.3); 0.4 no disponible |
+| Parametros activos | No disponible (no es MoE) |
+| Longitud de contexto | 64 piezas (LugaFlow 0.1); no disponible para el resto |
+| Tipos de cuantizacion | No disponible |
+| Idiomas soportados | Lugandés (lg) |
+| Licencia | No disponible en el repositorio; LugaFlow 0.3 deriva de Qwen3 0.6B (Apache 2.0) |
+| Formato de pesos | No disponible |
 
 ## Arquitectura y entrenamiento
 
-Emu es un transformer de cuatro capas, anchura 128, cuatro cabezas de atención y ventana de 64 piezas sobre un vocabulario ABLT 2.0 de 6.981 piezas, entrenado con Sekan en un portátil en unos 75 segundos. Bbiri mantiene el diseño con anchura 256 y cuatro capas, y se entrenó con cinco semillas por configuración, seleccionando la tasa de aprendizaje en una semilla no reportada. Ssatu parte de Qwen3 0.6B (Apache 2.0) y lo adapta al luganda mediante ABLT 2.1 con un procedimiento interno no especificado; el entrenamiento completo duró 84 minutos en un Apple M1 Pro. Nnya, aún en curso, explora si un modelo que ya contiene hechos en inglés puede usarlos en luganda sin reentrenarlos, conectando Qwen3 0.6B a ABLT mediante un método interno del autor.
+LugaFlow 0.1 es un transformer de cuatro capas con anchura 128, cuatro cabezas de atención y ventana de 64 piezas, entrenado con el tokenizador ABLT 2.0 (6.981 piezas) y el optimizador Sekan en un portátil en unos 75 segundos. LugaFlow 0.2 amplía a 4.977.152 parámetros (cuatro capas, cuatro cabezas, anchura 256) y emplea ABLT 2.1, comparado frente a ABLT 2.0 y SentencePiece sobre 6.362 líneas con cinco semillas por configuración. LugaFlow 0.3 adapta Qwen3 0.6B al lugandés con ABLT 2.1 y Sekan, con 447.597.568 parámetros resultantes y unos 84 minutos de entrenamiento en un Apple M1 Pro. LugaFlow 0.4 es un prototipo de investigación centrado en responder en lugandés manteniendo el conocimiento adquirido en inglés.
 
-El tokenizador ABLT es la innovación central y está disponible como paquete (`pip install ablt`) y como modelo independiente (`Psalms23Wave/ablt-luganda`). Los resultados reportados indican que ABLT 2.1 lee texto held-out mejor que ABLT 2.0 tanto con Sekan (0,0039 bits de mejora, error estándar 0,0012) como con AdamW (0,0035, error 0,0004). La comparación entre Sekan y AdamW no arroja diferencias confirmadas: en ABLT 2.1, AdamW es inferior en 0,0018 bits con error estándar 0,0012, dentro del ruido estadístico, aunque Sekan muestra menor varianza entre semillas (0,0004 frente a 0,0008). En todas las ejecuciones el mejor paso fue el último, lo que sugiere que los modelos seguían aprendiendo al detenerse el entrenamiento.
+El tokenizador ABLT segmenta las palabras según morfología gramatical: en *alisoma* ("él o ella leerá") marca el sujeto (*a*), el tiempo futuro (*li*) y el verbo (*soma*). Sekan es un optimizador propio cuyo método es interno. No se detallan el volumen total de tokens de entrenamiento, la composición del dataset ni la existencia de RLHF o DPO.
 
 ## Capacidades
 
-- Generación de texto en luganda: Emu produjo sus primeras frases en luganda el mismo día de su entrenamiento.
-- Modelado de lenguaje medido en bits por carácter sobre conjuntos held-out.
-- Concordancia de clase nominal: Ssatu alcanza un 98,8 % en 1.314 pares mínimos, frente al 55,6 % de Qwen3 0.6B sin ajustar.
-- Escritura conforme a un limpiador de laboratorio: el 100 % de las líneas de Ssatu pasan el filtro, frente al 53 % de Qwen3 sin tocar.
-- Traducción luganda-inglés en Nnya sin entrenamiento: chrF 35,7 con el método interno frente a 8,9 con el estándar.
-- Respuesta a preguntas de opción múltiple en luganda: Nnya sin entrenar acierta el 53,4 % de 148 hechos con el método interno.
-- No se documenta soporte de tool calling, function calling, agentes, visión, audio ni modo thinking.
+- Generación y predicción de texto en lugandés (medida en bits por carácter sobre texto reservado).
+- Concordancia de clases nominales: 98,8 % en 1.314 pares mínimos con LugaFlow 0.3.
+- Tokenización morfológica específica para bantú mediante ABLT.
+- Evaluación de modelos de lenguaje en lenguas africanas.
+- Capacidad de respuesta en lugandés conservando conocimiento aprendido en inglés (experimento LugaFlow 0.4, en fase de prototipo).
+- Soporte de tool calling, agentes, visión, audio, matemáticas avanzadas y razonamiento multi-paso: no disponible.
 
 ## Casos de uso
 
-- Investigación en tokenización morfológica: ABLT permite comparar segmentaciones gramaticales frente a BPE estándar en luganda, usando los bits por carácter como métrica objetiva de calidad de tokenizador.
-- Evaluación de optimizadores en lenguas de bajos recursos: la serie Bbiri, con cinco semillas por configuración, sirve como banco de pruebas reproducible para comparar Sekan y AdamW con errores estándar explícitos.
-- Adaptación de modelos multilingües a idiomas bantúes: Ssatu documenta el procedimiento y el coste (84 minutos en M1 Pro) de especializar Qwen3 0.6B en luganda, útil como referencia para equipos con hardware modesto.
-- Estudio de olvido catastrófico: la caída de Ssatu en inglés y su 31,1 % en hechos (frente al 25 % del azar) ofrecen un caso medido de pérdida de capacidades tras el ajuste.
-- Traducción luganda-inglés asistida: el chrF 35,7 de Nnya sin entrenamiento indica viabilidad de pipelines de traducción de bajo coste para este par de idiomas.
-- Generación de texto educativo en luganda: Emu, con 1,7 M de parámetros y entrenamiento en 75 segundos, es adecuado para experimentos docentes de modelado de lenguaje desde cero.
-- Evaluación de concordancia gramatical: el conjunto de 1.314 pares mínimos permite medir concordancia de clase nominal en sistemas de PLN para luganda.
+- Investigación sobre tokenización morfológica en lenguas bantúes: ABLT permite comparar el impacto de la segmentación gramatical frente a SentencePiece en bits por carácter, útil para diseñar tokenizadores de lenguas aglutinantes.
+- Evaluación de concordancia de clases nominales: los 1.314 pares mínimos de LugaFlow 0.3 sirven como conjunto de referencia para medir el dominio de la gramática del lugandés en modelos adaptados.
+- Experimentos de adaptación de modelos pequeños: LugaFlow 0.3 muestra un procedimiento reproducible (Qwen3 0.6B + ABLT 2.1 + Sekan) entrenable en un Apple M1 Pro en 84 minutos, aplicable a otras lenguas de bajos recursos.
+- Generación de texto asistida de bajo coste: LugaFlow 0.1 (1,7 M de parámetros) permite probar completado de frases en lugandés en hardware muy limitado, como un portátil.
+- Investigación sobre transferencia entre idiomas: LugaFlow 0.4 aborda el problema de conservar el conocimiento adquirido en inglés al responder en lugandés, relevante para modelos multilingües de bajos recursos.
+- Publicación de resultados reproducibles: la serie documenta comparativas con cinco semillas y errores estándar, útil como plantilla metodológica para laboratorios con presupuesto reducido.
 
 ## Benchmarks y rendimiento
 
-| Métrica | Emu | Bbiri | Ssatu | Qwen3 0.6B sin tocar |
-|---|---|---|---|---|
-| Bits por carácter held-out | 1,5055 | 1,3704 ± 0,0004 | 1,6468 | 4,2567 |
-| Lectura (media de 11 tipos de texto) | no disponible | no disponible | 1,744 | 3,957 |
-| Concordancia de clase nominal (1.314 pares) | no disponible | no disponible | 98,8 % | 55,6 % |
-| Líneas que pasan el limpiador | no disponible | no disponible | 100 % | 53 % |
+| Metrica | LugaFlow 0.1 | LugaFlow 0.2 (ABLT 2.1 + Sekan) | LugaFlow 0.3 |
+|---|---|---|---|
+| Bits por carácter en texto reservado | 1,5055 (una ejecución); 1,5030 ± 0,0006 (cinco ejecuciones) | 1,3704 ± 0,0004 | 1,6468 |
+| Concordancia de clases nominales (1.314 pares mínimos) | No disponible | No disponible | 98,8 % |
 
-| Métrica (Nnya, sin entrenar) | Método interno | Método estándar |
-|---|---|---|
-| Hechos acertados con pregunta en luganda | 53,4 % | 35,8 % |
-| Hechos con respuesta distinta entre idiomas (112) | 58,9 % | 34,8 % |
-| chrF luganda-inglés | 35,7 | 8,9 |
+Comparativas de LugaFlow 0.2 en bits por carácter: ABLT 2.1 frente a ABLT 2.0 con Sekan, mejora de 0,0039 (error estándar 0,0012); frente a AdamW, 0,0035 (0,0004). ABLT 2.1 frente a SentencePiece en texto de laboratorio: 0,0067 ± 0,0005 con Sekan y 0,0031 ± 0,0011 con AdamW. En 6.958 frases de noticias externas, SentencePiece obtiene puntuaciones inferiores (mejores) por 0,0071 ± 0,0036 y 0,0098 ± 0,0038 respectivamente, con intervalos de confianza al 95 % que incluyen cero en ambos casos.
 
-El autor advierte que las columnas de Emu, Bbiri y Ssatu no son comparables entre sí: cada modelo se evaluó sobre el conjunto held-out de su propia ronda, y el de Ssatu incluye tipos de texto más difíciles.
+LugaFlow 0.3 compara Qwen3 0.6B sin ajustar, LugaFlow 0.3 con Sekan, una línea base con AdamW y una comparación emparejada de Sekan; los valores numéricos completos no están disponibles en la información proporcionada. Las puntuaciones de las tres versiones no son directamente comparables porque proceden de pruebas distintas. No se han publicado resultados de benchmarks estándar (MMLU, HumanEval, GSM8K) en la información disponible.
 
 ## Requisitos de hardware
 
-- Emu (1,7 M de parámetros): entrenamiento e inferencia en CPU de portátil; entrenamiento en unos 75 segundos.
-- Bbiri (5,0 M de parámetros): cabe holgadamente en cualquier GPU consumer e incluso en CPU.
-- Ssatu (447,6 M de parámetros): entrenamiento completo en 84 minutos en un Apple M1 Pro; inferencia viable en GPU consumer de gama media con cuantización, aunque no se publican requisitos exactos de VRAM.
-- Nnya: en desarrollo; requisitos no disponibles.
-- Opciones de despliegue (vLLM, llama.cpp, Ollama, TGI): no documentadas en la información disponible.
+- LugaFlow 0.1 (1,7 M de parámetros): entrenado y ejecutable en un portátil convencional (la model card indica un portátil sin GPU dedicada); VRAM estimada inferior a 1 GB, no cuantificada oficialmente.
+- LugaFlow 0.2 (5,0 M de parámetros): VRAM estimada del orden de decenas de MB; no disponible.
+- LugaFlow 0.3 (447,6 M de parámetros): entrenado en un Apple M1 Pro en 84 minutos; inferencia viable en GPU de consumo con al menos 4 GB de VRAM según cuantización, aunque no se especifica.
+- LugaFlow 0.4: requisitos no disponibles.
+- Opciones de despliegue soportadas (vLLM, llama.cpp, Ollama, TGI): no disponibles.
 - Latencia y throughput: no disponibles.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parámetros | Contexto | Enfoque | Licencia |
-|---|---|---|---|---|
-| Alkebulan Katonyeze Ssatu | 447,6 M | no disponible | Ajuste de Qwen3 0.6B a luganda con ABLT | no disponible |
-| Qwen3 0.6B | 0,6 B | no disponible en la información | Modelo multilingüe generalista | Apache 2.0 |
-| Alkebulan Katonyeze Emu | 1,7 M | 64 piezas ABLT | Transformer pequeño desde cero | no disponible |
-| Alkebulan Katonyeze Bbiri | 5,0 M | no disponible | Transformer pequeño con cinco semillas | no disponible |
+| Modelo | Parametros | Contexto | Resultados en lugandés | Licencia | Disponibilidad |
+|---|---|---|---|---|---|
+| LugaFlow 0.1 | 1,70 M | 64 piezas | 1,5055 bits por carácter | No disponible | Repositorio separado en Hugging Face |
+| LugaFlow 0.2 | 4,98 M | No disponible | 1,3704 ± 0,0004 bits por carácter | No disponible | Solo registro en model card |
+| LugaFlow 0.3 | 447,60 M (base Qwen3 0.6B) | No disponible | 1,6468 bits por carácter; 98,8 % en clases nominales | Base Apache 2.0; licencia de adaptación no disponible | Repositorio separado en Hugging Face |
+| Qwen3 0.6B sin ajustar | 0,6 B (base congelada para adaptación) | No disponible | Referencia de comparación en la model card | Apache 2.0 | Hugging Face (Qwen/Qwen3-0.6B) |
 
-No se dispone de comparación con otros modelos especializados en luganda en la información proporcionada.
+No se dispone de puntuaciones comparables de otros modelos entrenados específicamente en lugandés en la información proporcionada.
 
 ## Limitaciones y advertencias
 
-- Ssatu no transfiere el conocimiento de Qwen al luganda: obtiene un 31,1 % en 148 hechos que Qwen responde correctamente en inglés, apenas por encima del 25 % del azar.
-- Ssatu deja de leer inglés tras el ajuste, lo que lo inhabilita para uso bilingüe sin un pipeline separado.
-- El optimizador Sekan tiene una regla de actualización no publicada, lo que impide reproducir exactamente el entrenamiento.
-- La comparación entre Sekan y AdamW no muestra diferencias estadísticamente confirmadas en los experimentos publicados.
-- Las puntuaciones de Emu, Bbiri y Ssatu no son comparables entre sí por usar conjuntos held-out distintos.
-- En Nnya, el entrenamiento mejora la lectura (de 6,60 a 2,45 bits por carácter) pero degrada la comprensión de preguntas en luganda en 19,6 puntos, un caso documentado de deriva.
-- La licencia del repositorio principal y de los modelos derivados no está especificada, lo que impide confirmar el uso comercial.
-- El repositorio principal no contiene pesos (0,0 GB); los modelos deben obtenerse en sus entradas individuales.
-- No se documentan sesgos, riesgos de alucinación específicos ni evaluaciones de seguridad.
-- El idioma soportado es exclusivamente luganda; no hay cobertura multilingüe más allá de la base Qwen en Ssatu.
+- LugaFlow 0.4 es un prototipo de investigación: incluso un saludo puede devolver consejos no relacionados.
+- En una prueba, LugaFlow 0.4 respondió 592 a "473 + 119" en inglés, pero el resultado desapareció al responder en lugandés.
+- Las puntuaciones en bits por carácter no indican coherencia semántica de las respuestas; miden sorpresa en la predicción de texto.
+- Las puntuaciones de las versiones 0.1, 0.2 y 0.3 no son comparables entre sí por usar pruebas distintas.
+- Las diferencias frente a SentencePiece en noticias tienen intervalos de confianza al 95 % que incluyen cero con cinco ejecuciones emparejadas.
+- Licencia del modelo no disponible en el repositorio: debe verificarse en cada repositorio de versión antes de uso comercial.
+- El método del optimizador Sekan es interno, lo que limita la reproducción exacta del procedimiento.
+- Soporte limitado al lugandés (lg); no se documentan capacidades multilingües.
+- Riesgo de alucinación no cuantificado; no hay datos de sesgos conocidos en la información disponible.
+- El repositorio indicado no contiene pesos; no es directamente desplegable.
 
 ## Enlaces
 
-- Repositorio principal: https://huggingface.co/Psalms23Wave/alkebulan-katonyeze
-- Tokenizador ABLT: https://huggingface.co/Psalms23Wave/ablt-luganda
-- Katonyeze Emu (0.1): https://huggingface.co/Psalms23Wave/alkebulan-luganda-small-v0.1
-- Sitio del autor: https://www.sekanjakomathew.com
-- Paper de referencia (arXiv:1912.00582): https://arxiv.org/abs/1912.00582
-- Paper de referencia (arXiv:1909.01066): https://arxiv.org/abs/1909.01066
-- Paper de referencia (arXiv:2502.21228): https://arxiv.org/abs/2502.21228
-- Paper de referencia (arXiv:2411.00640): https://arxiv.org/abs/2411.00640
-- Paper de referencia (arXiv:2505.09388): https://arxiv.org/abs/2505.09388
+- Hugging Face (repositorio de la serie): https://huggingface.co/Psalms23Wave/alkebulan-katonyeze
+- LugaFlow 0.1 (Katonyeze Emu): https://huggingface.co/Psalms23Wave/alkebulan-luganda-small-v0.1
+- Tokenizador ABLT para lugandés: https://huggingface.co/Psalms23Wave/ablt-luganda
+- Modelo base Qwen3 0.6B: https://huggingface.co/Qwen/Qwen3-0.6B
+- Resultados LugaFlow: https://www.alkebulanlab.com/research/lugaflow/
+- Biblioteca de investigación de Alkebulan Lab: https://www.alkebulanlab.com/research/
+- Estudio de LugaFlow 0.1: https://www.alkebulanlab.com/research/lugaflow-1/
+- Estudio ABLT y LugaFlow: https://www.alkebulanlab.com/research/ablt-lugaflow/
+- Estudio de Sekan frente a AdamW: https://www.alkebulanlab.com/research/sekan-against-adamw/
+- Perfil de Alkebulan Lab en Hugging Face: https://huggingface.co/alkebulanlab
+- Sitio de Alkebulan Lab: https://www.alkebulanlab.com/
+- Sitio de Psalms23Wave LLC: https://www.psalms23wave.com/
+- Autor, Mathew Sekanjako: https://www.sekanjakomathew.com
+- Referencias bibliográficas citadas en las etiquetas: arxiv:1912.00582, arxiv:1909.01066, arxiv:2502.21228, arxiv:2411.00640, arxiv:2505.09388

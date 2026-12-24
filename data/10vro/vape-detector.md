@@ -2,90 +2,90 @@
 
 ## Resumen
 
-Vape detector es un modelo de deteccion de objetos basado en YOLO26s, desarrollado por el usuario 10vro y publicado en Hugging Face bajo el identificador `10vro/vape-detector`. Su proposito es localizar vapeadores desechables en fotografias, con enfasis en vapeadores arrojados como basura o residuos electronicos. El modelo tiene una unica clase (`vape`), ronda los 10 millones de parametros y espera imagenes de entrada de 1024 px. Se trata de una version beta.
+El modelo `vape-detector` es un detector de objetos de una sola clase (`vape`) desarrollado por el usuario 10vro y publicado en Hugging Face el 20 de diciembre de 2026. Está construido sobre YOLO26s de Ultralytics y se distribuye como un checkpoint de la librería Ultralytics, con unas 10 millones de parámetros y una resolución de entrada esperada de 1024 px. Su propósito es localizar vapeadores desechables en fotografías, con especial énfasis en entornos de residuos: cintas transportadoras, residuos electrónicos y basura abandonada.
 
-El modelo se presenta como una herramienta de vision por computador para tareas de reciclaje y gestion de residuos, un nicho poco cubierto por detectores genericos. Al estar construido sobre la libreria Ultralytics, su integracion en pipelines existentes de YOLO es directa mediante unas pocas lineas de Python. La licencia AGPL-3.0, heredada de Ultralytics YOLO, condiciona su uso en productos comerciales.
+El modelo se presenta como una versión beta orientada a tareas de reciclaje y clasificación de residuos. Se ha afinado en fases sucesivas a partir de YOLO26s, combinando fotografías de vapeadores desechables, fotogramas de vídeos de reseñas públicas, imágenes de residuos de la web y escenas sintéticas de cintas transportadoras generadas con Google Gemini. Las etiquetas se anotaron con ayuda de SAM 3 de Meta y posteriormente se revisaron manualmente.
 
-La relevancia actual del modelo radica en su especializacion: los detectores genericos de objetos no suelen incluir la clase `vape`, por lo que este modelo cubre un caso de uso concreto en el ambito de la economia circular y la limpieza de espacios publicos.
+Su relevancia actual radica en que aborda un caso de uso concreto y poco cubierto (detección de residuos electrónicos específicos) con un modelo ligero, desplegable en GPU de consumo y con licencia AGPL-3.0, lo que facilita su integración en prototipos de clasificación automática de residuos siempre que se respeten las obligaciones de dicha licencia.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | YOLO26s (detector de objetos de una etapa, familia Ultralytics) |
+| Arquitectura | YOLO26s (detector de objetos de la familia Ultralytics YOLO) |
 | Parametros totales | Aproximadamente 10 millones |
-| Parametros activos | No disponible (no es MoE) |
-| Longitud de contexto | No aplica (modelo de vision, no de lenguaje) |
+| Parametros activos | No es un modelo MoE; no aplica |
+| Longitud de contexto | No aplica (modelo de visión para detección de objetos); resolución de entrada esperada: 1024 px |
 | Tipos de cuantizacion | No disponible |
-| Idiomas soportados | No disponible (no aplica) |
+| Idiomas soportados | No disponible (modelo de visión; no depende del idioma) |
 | Licencia | AGPL-3.0 |
-| Formato de pesos | `.pt` (PyTorch, formato Ultralytics) |
+| Formato de pesos | Checkpoint de Ultralytics (`.pt`) |
 
 ## Arquitectura y entrenamiento
 
-El modelo es un detector de objetos de una etapa de la familia YOLO, concretamente una variante YOLO26s afinada mediante fine-tuning. No se trata de un transformer de lenguaje ni de un modelo MoE, sino de una red convolucional de deteccion con una unica clase de salida (`vape`). La resolucion de entrada esperada es de 1024 px.
+El modelo emplea la arquitectura YOLO26s de Ultralytics, un detector de objetos de una sola etapa con una única clase (`vape`) y unas 10 millones de parámetros. La entrada prevista son imágenes de 1024 px. No es un transformer generativo ni un MoE: es un detector de visión entrenado específicamente para localización de objetos. El modelo se fine-tuneó desde YOLO26s en varias fases.
 
-El entrenamiento partio de YOLO26s y utilizo 2.578 fotografias mas 4.382 copias alteradas mediante transformaciones de color, iluminacion, desenfoque y rotacion. El conjunto de datos combina fotografias de vapeadores desechables tomadas para el proyecto, fotogramas de videos de revision publicos, imagenes de basura y residuos obtenidas de la web, y fotografias cotidianas sin vapeadores procedentes de COCO. Las cajas de anotacion se generaron con ayuda de SAM 3 de Meta y fueron revisadas y corregidas manualmente. Las fotografias de entrenamiento no se incluyen en el repositorio por cuestiones de derechos de autor.
+La primera versión se entrenó con vapeadores desechables fotografiados para el proyecto, fotogramas de vídeos de reseñas públicas, imágenes de residuos y basura de la web y fotografías cotidianas sin vapeadores procedentes de COCO. La segunda fase se centró en cintas transportadoras: la última etapa empleó 2291 imágenes, el 67 % de ellas de cintas, derivadas de 102 escenas sintéticas de cintas generadas con Google Gemini (con copias alteradas, ampliaciones de partes y vapeadores reales pegados sobre cintas vacías). Las cajas se anotaron con ayuda de SAM 3 de Meta y se revisaron y corrigieron manualmente. Las imágenes de entrenamiento no se incluyen en el repositorio porque muchas pertenecen a terceros.
 
 ## Capacidades
 
-- Deteccion de objetos de una sola clase: localiza vapeadores desechables en imagenes.
-- Enfoque en vapeadores arrojados como basura o residuos electronicos (e-waste).
-- Entrada de imagenes a 1024 px de resolucion.
-- Inferencia mediante la libreria Ultralytics con `model.predict(...)`, con parametros de umbral de confianza (`conf`) y tamano de imagen (`imgsz`).
-- No soporta tool calling, agentes, razonamiento multi-paso ni capacidades multilingues, al no ser un modelo de lenguaje.
-- No dispone de modo de vision generativa ni de audio; su unica funcion es la deteccion de objetos.
+- Detección de objetos de una sola clase (`vape`) en imágenes de 1024 px.
+- Localización de vapeadores desechables en contextos de residuos: cintas transportadoras, residuos electrónicos y basura abandonada.
+- Detección de múltiples instancias por imagen (hasta 47 vapeadores detectados en una misma tanda de 17 imágenes de cinta).
+- Puntuación de confianza por caja, con umbral configurable (los resultados se midieron a 0.4).
+- Fusión de cajas solapadas recomendada: el modelo a veces coloca dos cajas sobre un mismo vapeador y las métricas se calcularon tras fusionar cajas con solapamiento IoU superior a 0,7.
+- No soporta tool calling, agentes, razonamiento multilingüe ni generación de texto: es exclusivamente un detector de visión.
 
 ## Casos de uso
 
-- Clasificacion de residuos en plantas de reciclaje: el modelo puede integrarse en una linea de vision para detectar vapeadores entre el flujo de residuos y separarlos como e-waste, aprovechando su especializacion en una clase concreta que los detectores genericos no cubren.
-- Monitorizacion de limpieza urbana: procesar fotografias de espacios publicos para identificar vapeadores abandonados y priorizar rutas de limpieza, dado que el modelo fue entrenado especificamente con fotos de basura y residuos.
-- Analisis de imagenes en aplicaciones ciudadanas: permitir a usuarios subir fotos de vapeadores tirados para reportar incidencias, con inferencia local mediante el formato `.pt` de Ultralytics.
-- Auditoria de residuos electronicos en entornos industriales: contar vapeadores desechados en imagenes de inventario o de contenedores de recogida, aunque con las limitaciones de deteccion en objetos pequenos en planos amplios.
-- Investigacion sobre contaminacion por vapeadores: facilitar el analisis automatico de conjuntos de fotografias de campo para cuantificar la presencia de vapeadores en entornos naturales o urbanos.
-- Integracion en pipelines de vision existentes: al ser compatible con Ultralytics YOLO, puede sustituir o complementar detectores genericos en flujos ya basados en YOLO sin reescribir la infraestructura de inferencia.
+- Clasificación de residuos en cintas transportadoras: el modelo detecta vapeadores en imágenes a 1024 px para activar una acción de retirada o clasificación; aunque no se ha probado en cintas reales, en pruebas con cintas sintéticas encontró 47 de 47 vapeadores.
+- Auditoría de residuos electrónicos en plantas de reciclaje: sirve para generar inventarios automáticos de vapeadores desechables presentes en lotes fotografiados.
+- Monitorización de basura abandonada: en 159 fotografías mixtas detectó 172 de 203 vapeadores con 18 cajas falsas, útil como filtro inicial en campañas de limpieza.
+- Inventario de residuos para informes de sostenibilidad: el conteo automático sobre fotografías de contenedores o acopios permite estimar volúmenes de vapeadores desechables sin revisión manual completa.
+- Prototipos de robótica de recogida: integrado con Ultralytics, el modelo puede alimentar la fase de percepción de un brazo o dron que localice vapeadores en una escena antes de actuar.
+- Control de calidad en puntos de recogida: con un umbral más bajo (por ejemplo 0,25) se detectan más vapeadores en fotografías de basura, a costa de más falsos positivos, útil para cribar y derivar a revisión humana.
+- Análisis de campañas de limpieza mediante muestreo visual: aplicado a lotes de fotografías de campo con iluminación adecuada, reduce el tiempo de etiquetado manual de inventarios de residuos.
 
 ## Benchmarks y rendimiento
 
-El autor publica resultados de evaluacion propios, medidos con un umbral de confianza de 0.35, considerando un vapeador detectado cuando la caja se solapa al menos un 50 % (IoU 0.5). Las cajas solapadas con IoU superior a 0.7 se fusionan antes de medir.
+El autor publica resultados de detección medidos a un umbral de confianza de 0,4, considerando un vapeador detectado cuando la caja se solapa con la correcta con IoU al menos 0,5. Las métricas se obtuvieron tras fusionar cajas con solapamiento IoU superior a 0,7.
 
-| Conjunto de prueba | Vapeadores detectados | Cajas falsas |
+| Conjunto de prueba | Vapeadores encontrados | Cajas falsas |
 |---|---|---|
-| 28 fotos de residuos y basura | 92 de 127 | 14 |
-| 159 fotos mixtas, mayoritariamente fotogramas de video | 185 de 204 | 24 |
-| 16 fotos con licencia abierta de desechables | 11 de 16 | 1 |
+| 17 imágenes de cinta transportadora generadas con IA (8 sin vapeadores) | 47 de 47 | 13 |
+| 28 fotografías reales de residuos y basura | 84 de 127 | 6 |
+| 159 fotografías mixtas, mayoritariamente fotogramas de vídeo | 172 de 203 | 18 |
+| 16 fotografías con licencia abierta de vapeadores desechables | 12 de 16 | 2 |
 
-Ninguna de estas fotos se uso en el entrenamiento. El autor advierte que las 159 fotos mixtas se emplearon para seleccionar la mejor epoca de entrenamiento, por lo que esa puntuacion es ligeramente optimista, y que la puntuacion de residuos es la mas fiable aunque se basa en solo 28 fotos.
+Ninguna de estas imágenes se usó en entrenamiento. El umbral se eligió sobre las 17 imágenes de cinta y las 159 fotografías mixtas ayudaron a seleccionar la mejor época de entrenamiento, por lo que esas dos puntuaciones están ligeramente favorecidas. El autor advierte de que el modelo no se ha probado en una cinta transportadora real, donde probablemente encontrará menos vapeadores. Frente a la primera versión (con umbral 0,35), mejora mucho en cintas (47 frente a 31 de 47 vapeadores y 13 frente a 93 cajas falsas) pero encuentra menos vapeadores en residuos y fotografías mixtas (84 frente a 91 de 127 en residuos), aunque con menos cajas falsas.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible de forma explicita; con aproximadamente 10 millones de parametros y entrada de 1024 px, el modelo es ligero y cabe en GPU de consumo, aunque el autor no publica cifras concretas.
-- GPU recomendadas: no disponibles; por tamano, cualquier GPU consumer moderna (por ejemplo, RTX 3060 o superior) deberia ser suficiente, pero no hay datos oficiales.
-- Cabe en GPU consumer: previsiblemente si, dado el tamano del modelo, aunque no se especifica.
-- Opciones de despliegue: libreria Ultralytics (Python), con el formato `.pt`; no se mencionan exportaciones a otros formatos como ONNX, TensorRT o GGUF.
-- Latencia y throughput estimados: no disponibles.
+- VRAM estimada: no disponible de forma explícita; con unos 10 millones de parámetros en FP32 el checkpoint ocupa alrededor de 40 MB, y la inferencia a 1024 px requiere típicamente entre 1 y 2 GB de VRAM en GPU y algo menos de 1 GB en CPU.
+- GPU recomendadas: cualquier GPU con al menos 2 GB de VRAM; el autor no especifica modelos concretos.
+- GPU de consumo: cabe en GPU de consumo como RTX 3060, RTX 4070 o RTX 4090, y muy probablemente en GPU integradas en modo CPU.
+- Opciones de despliegue: la librería Ultralytics (`YOLO("vape-detector.pt")`), con inferencia vía PyTorch; given la dependencia de Ultralytics, es compatible con los flujos estándar de dicha librería (exportación a ONNX, TensorRT y otros formatos según el soporte de la versión).
+- Latencia y throughput: no disponibles; no se han publicado mediciones.
 
 ## Comparativa con modelos similares
 
-No se dispone de datos de modelos comparables en la informacion proporcionada. El modelo se basa en YOLO26s de Ultralytics, pero no se ofrecen metricas frente a otras variantes de YOLO ni frente a detectores especializados en residuos.
-
-| Modelo | Parametros | Contexto | Rendimiento | Licencia | Disponibilidad |
-|---|---|---|---|---|---|
-| 10vro/vape-detector | ~10 M | No aplica | 92/127 en residuos (IoU 0.5) | AGPL-3.0 | Hugging Face |
-| Alternativas comparables | No disponible | No disponible | No disponible | No disponible | No disponible |
+No se dispone de comparativas publicadas en la información del repositorio. Como referencia estructural, el modelo se construye sobre YOLO26s de Ultralytics, por lo que comparte arquitectura y coste de inferencia con el checkpoint base, pero no se han encontrado datos de rendimiento de otros detectores especializados en vapeadores para comparar. Por tanto, la comparativa con alternativas concretas queda como no disponible.
 
 ## Limitaciones y advertencias
 
-- Falla en vapeadores pequenos en planos amplios y en vapeadores ocultos entre otra basura.
-- Puede confundir envases vacios de vapeadores, cigarrillos y otros objetos pequenos con vapeadores.
-- El autor indica explicitamente que no debe usarse para vigilar o monitorizar personas.
-- El modelo es una version beta y la evaluacion se basa en conjuntos de prueba pequenos (28 fotos en el conjunto de residuos), por lo que las metricas tienen alta incertidumbre.
-- La licencia AGPL-3.0 impone obligaciones de copyleft: el uso en productos o servicios en red puede requerir la publicacion del codigo fuente derivado, lo que condiciona su adopcion comercial.
-- No se proporcionan datos sobre sesgos, cuantizacion ni rendimiento en otros idiomas o dominios, al no ser aplicables o no estar documentados.
-- Las fotografias de entrenamiento no se publican, lo que dificulta la reproducibilidad y la evaluacion independiente.
+- El modelo es una versión beta y no ha sido probado en una cinta transportadora real; en escenarios reales el número de vapeadores detectados probablemente baje.
+- El modelo a veces coloca dos cajas sobre un mismo vapeador; se recomienda fusionar cajas con solapamiento IoU superior a 0,7 para interpretar los resultados.
+- Pierde vapeadores pequeños en planos amplios y vapeadores ocultos entre otra basura.
+- Confunde objetos con forma similar: mecheros, barras de pegamento, protectores labiales, rotuladores y envases vacíos de vapeadores.
+- El desenfoque de movimiento fuerte provoca muchos falsos negativos; se recomienda luz intensa y una exposición corta si la cinta está en movimiento.
+- El autor advierte explícitamente de que no debe usarse para comprobar o vigilar personas.
+- Algunas métricas están ligeramente favorecidas por la selección de umbral y época sobre los propios conjuntos de prueba.
+- Licencia AGPL-3.0: implica obligaciones de código abierto (en particular la publicación del código fuente de la obra derivada y de las modificaciones) que deben evaluarse antes de usarla en productos comerciales propietarios.
+- El repositorio tiene 0,0 GB, lo que sugiere que el checkpoint principal puede no estar incluido o que el tamaño se ha redondeado; conviene verificarlo antes de descargar.
+- No hay datos sobre sesgos ni sobre comportamiento en idiomas (no aplica) ni en condiciones de iluminación distintas a las descritas.
 
 ## Enlaces
 
-- Modelo en Hugging Face: https://huggingface.co/10vro/vape-detector
-- Repositorio de Ultralytics YOLO (licencia AGPL-3.0): https://github.com/ultralytics/ultralytics
-- No se han encontrado otros enlaces (papers, blogs, demos) en la informacion disponible.
+- Hugging Face: https://huggingface.co/10vro/vape-detector
+- Repositorio Ultralytics YOLO: https://github.com/ultralytics/ultralytics
+- Licencia AGPL-3.0: https://www.gnu.org/licenses/agpl-3.0.html

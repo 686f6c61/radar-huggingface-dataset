@@ -2,110 +2,87 @@
 
 ## Resumen
 
-OrcaTCA es un conjunto de artefactos de investigacion publicado por el usuario soundai2016 en Hugging Face, orientado a la deteccion acustica de orcas (killer whales) y al analisis de transferencia entre dominios subacuaticos. No se trata de un modelo de lenguaje generativo, sino de un paquete de pesos de PyTorch especificos del proyecto, resultados de analisis y manifiestos de verificacion, derivados del archivo DCLDE (una coleccion de referencia de acustica marina). El repositorio ocupa 1,2 GB e incluye 18 checkpoints `best.pt`, 107 ficheros de resultados y 705 ficheros de ejecuciones de entrenamiento.
+OrcaTCA es un paquete de 36 clasificadores de audio congelados, desarrollados por el usuario soundai2016, orientados a la deteccion de orcas (killer whales) en colecciones de grabaciones subacuaticas dentro del ambito de la bioacustica y el monitoreo acustico pasivo (PAM). El modelo opera sobre ventanas anotadas de 5 segundos con audio mono a 16 kHz y se publica en Hugging Face bajo la libreria de `audio-classification` con licencia Apache 2.0.
 
-El interes del artefacto es metodologico: documenta un estudio de transferencia con metricas de pAUC macro, tasas de falsos positivos a nivel de ventanas de cinco segundos y analisis de brecha de transferencia entre sitios. Los resultados publicados muestran variantes con MixStyle (natural_coarse, natural, natural_subtype y natural_threeclass) con valores de macro_pAUC entre 0,779 y 0,810, siendo la variante `natural_subtype_mixstyle` la de mayor rendimiento registrado.
+El problema que aborda es la deteccion automatica de vocalizaciones de orca en archivos de audio de gran volumen, tarea tipicamente resuelta mediante revision manual costosa. El repositorio incluye checkpoints entrenados (`best_models.tar.gz`), resultados congelados de entrenamiento, predicciones y registros de calibracion (`training-results.zip`), ademas de un `models.csv` con el objetivo, la semilla y el indice de checkpoint de cada uno de los 36 modelos.
 
-La ficha se limita a lo que el autor declara en la model card y en los ficheros de resultados citados. No hay informacion sobre arquitectura de red, numero de parametros, contexto de audio ni proceso de entrenamiento mas alla de las referencias a ejecuciones y checkpoints. Cualquier uso en produccion exigiria inspeccionar los checkpoints y los scripts del repositorio, que no se describen en la informacion disponible.
+Es relevante ahora porque demuestra un flujo reproducible de entrenamiento y evaluacion sobre colecciones reales de grabaciones, con metricas reportadas en grupos de validacion separados (Scripps y JASCO-ONC) y tasas de recall especificas, lo que permite auditar el rendimiento antes de desplegarlo en pipelines de monitoreo.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | no disponible (checkpoints de PyTorch especificos del proyecto) |
-| Parametros totales | no disponible |
-| Parametros activos | no aplica (no se describe un modelo MoE) |
-| Longitud de contexto | no disponible (las metricas se calculan sobre ventanas de 5 segundos) |
-| Tipos de cuantizacion | no disponible |
-| Idiomas soportados | no disponible (la model card declara `language: en` para la documentacion, no para el modelo) |
-| Licencia | MIT |
-| Formato de pesos | PyTorch (`best.pt`), 18 checkpoints; metadatos en `model_index.csv` y `release_manifest.json` |
+| Arquitectura | No disponible (clasificador de audio; 36 checkpoints congelados) |
+| Parametros totales | No disponible |
+| Parametros activos | No disponible (no es MoE) |
+| Longitud de contexto | No disponible (ventana de audio de 5 segundos, 16 kHz mono) |
+| Tipos de cuantizacion | No disponible |
+| Idiomas soportados | No aplica (clasificacion de audio; idiomas no disponibles en la model card) |
+| Licencia | Apache 2.0 |
+| Formato de pesos | Checkpoints en archivo comprimido `best_models.tar.gz` (formato interno no especificado) |
 
 ## Arquitectura y entrenamiento
 
-La informacion disponible no describe la arquitectura de red de los checkpoints. Lo que si se documenta es la organizacion del entrenamiento: 705 ficheros en `runs/` con ejecuciones y checkpoints, 80 ficheros en `state/` (excluyendo directorios `cache/`) y 18 checkpoints `best.pt` localizados en `semantic230_20261029T160625Z_9e1b11a8`. El autor advierte explicitamente que un unico checkpoint no representa la media del estudio a traves de ejecuciones y semillas, lo que implica un diseno experimental con multiples folds y seeds.
+La model card no detalla la arquitectura concreta de los clasificadores, mas alla de indicar que se trata de 36 modelos congelados y que operan sobre ventanas de 5 segundos de audio mono a 16 kHz. Tampoco especifica el numero de tokens de audio, la composicion del dataset ni si se empleo RLHF o DPO, datos no aplicables en un clasificador de audio.
 
-El entrenamiento se enmarca en el archivo DCLDE y emplea variantes de MixStyle para aumentar la robustez frente al cambio de dominio: `natural_coarse_mixstyle`, `natural_mixstyle`, `natural_subtype_mixstyle` y `natural_threeclass_mixstyle`. El analisis de transferencia se realiza a una tasa de falsos positivos de origen del 1 % y se valida contra hashes SHA256 registrados. Las metricas se calculan sobre ventanas anotadas de cinco segundos; el autor aclara que la tasa de falsos positivos no equivale al numero de alarmas por hora.
+El entrenamiento se documenta mediante resultados congelados: `models.csv` registra objetivo, semilla e indice de checkpoint, y `training-results.zip` contiene la configuracion congelada, predicciones y registros de calibracion. La ejecucion se identifica como `orcatca_20261209T043226Z_1d03f29c`, y el repositorio de codigo fuente aporta las instrucciones de reproduccion. La evaluacion se realizo sobre grupos de validacion separados, lo que indica un esquema de generalizacion fuera de dominio.
 
 ## Capacidades
 
-- Deteccion acustica de orcas en grabaciones subacuaticas, evaluada sobre ventanas anotadas de cinco segundos.
-- Analisis de transferencia entre dominios (sitios de grabacion) con metricas de pAUC macro y brecha de transferencia.
-- Clasificacion con variantes de etiquetado: binaria, coarse, subtype y threeclass, segun las variantes MixStyle evaluadas.
-- Soporte de evaluacion con tasa de falsos positivos de origen fijada al 1 %.
-- Verificacion de integridad de artefactos mediante SHA256 (`model_index.csv`, `release_manifest.json`).
-- No se documentan capacidades de generacion de texto, razonamiento, codigo, matematicas, vision, tool calling ni agentes.
-- No se documentan capacidades multilingues ni modo de razonamiento con etiquetas think.
+- Clasificacion binaria o por ventana de vocalizaciones de orca en audio subacuatico de 5 segundos a 16 kHz mono.
+- Generacion de alertas ("flags") por conjunto de grabaciones, con tasas de falsos positivos calibradas.
+- Evaluacion reproducible mediante codigo fuente publicado.
+- Modo de calibracion con reglas de umbral especificas (regla del 1% y regla del 5%).
+- Capacidad multilingue: no aplica (audio).
+- Soporte de tool calling, agentes o razonamiento multi-paso: no disponible.
 
 ## Casos de uso
 
-- Monitorizacion acustica pasiva de cetaceos: los checkpoints pueden emplearse para puntuar ventanas de cinco segundos de audio subacuatico y priorizar revision humana en estudios de presencia de orcas, dado que el proyecto se entrena sobre el archivo DCLDE.
-- Investigacion en adaptacion de dominio: las cuatro variantes MixStyle permiten comparar estrategias de aumento de datos frente a cambios de sitio de grabacion, usando las metricas de pAUC macro ya publicadas como linea base.
-- Reproducibilidad de estudios bioacusticos: el manifiesto de checksums y el indice de pesos permiten reconstruir exactamente las condiciones de evaluacion de un articulo o informe tecnico.
-- Evaluacion de tasas de falsos positivos: al fijar la FPR de origen al 1 %, el modelo sirve para analisis de sensibilidad en sistemas de alerta temprana, con la cautela de que la FPR no se traduce directamente en alarmas por hora.
-- Formacion y docencia en bioacustica computacional: el repositorio incluye figuras, metricas y analisis en `result/`, lo que facilita material de estudio sobre transferencia entre dominios.
-- Auditoria de pipelines de machine learning: los ficheros de ejecuciones y estados permiten revisar decisiones de entrenamiento, seleccion de checkpoints y trazabilidad de semillas y folds.
-- Integracion en flujos de anotacion asistida: los checkpoints pueden generar puntuaciones previas para que anotadores humanos revisen segmentos candidatos, reduciendo el volumen de escucha manual en archivos largos.
+- Monitoreo acustico pasivo en parques marinos y reservas: procesar archivos continuos de hidrofonos y generar alertas cuando se detecte actividad de orca con los umbrales calibrados del modelo.
+- Procesamiento por lotes de archivos historicos: aplicar los clasificadores sobre colecciones archivadas (como el archivo de grabaciones enlazado) para priorizar la revision humana de segmentos candidatos.
+- Control de calidad de anotaciones: ejecutar los 36 modelos como ensamblaje para marcar discrepancias entre checkpoints y detectar ventanas ambiguas.
+- Investigacion en bioacustica: usar las predicciones y registros de calibracion como punto de partida para estudios de distribucion y estacionalidad de orcas.
+- Integracion en pipelines de datos abiertos: alimentar bases de datos de monitoreo con detecciones de ventanas de 5 segundos y marcas temporales.
+- Validacion de modelos personalizados: emplear la configuracion congelada y el codigo de reproduccion como linea base para comparar nuevos entrenamientos.
 
 ## Benchmarks y rendimiento
 
-Resultados de macro_pAUC por metodo, segun `result/analysis/transfer_review/main_results.csv`:
+Resultados reportados en la model card (grupos de validacion separados):
 
-| Metodo | macro_pAUC |
-|---|---|
-| natural_coarse_mixstyle | 0,7919675938206293 |
-| natural_mixstyle | 0,779366374915182 |
-| natural_subtype_mixstyle | 0,8098009556475368 |
-| natural_threeclass_mixstyle | 0,7995478111199827 |
+| Grupo de validacion | Flags proyectados | Flags observados |
+|---|---:|---:|
+| Scripps | 0.69% | 8.07% |
+| JASCO-ONC | 1.02% | 3.08% |
 
-Resumen de brecha de transferencia (`transfer_gap_summary.csv`), con 62 unidades objetivo y 152 ventanas negativas objetivo:
+Recall de ventanas en Southern Resident: 43.2% con la regla del 1% y 77.4% con la regla del 5%.
 
-| Metrica | Valores registrados |
-|---|---|
-| target_recall | 0,7082; 0,6824; 0,7449; 0,7372; 0,8732 |
-| max_abs_target_block_gap_change | 0,0961; 0,0817; 0,1245; 0,1031; 0,1679 |
-| target_block_removals_valid | 19 en las cinco filas |
-| target_block_removals_not_estimable | 0 en las cinco filas |
-
-Diferencia de pAUC emparejada (`pauc_gain.csv`):
-
-| Seleccion de sitios | fine_minus_binary_pauc | pauc_difference_times_100 |
-|---|---|---|
-| all_sites | 0,030434580732354832 | 3,0434580732354832 |
-| at_least_20 | 0,004699497448187984 | 0,46994974481879837 |
-
-No se han publicado resultados de MMLU, HumanEval, GSM8K ni benchmarks de modelos de lenguaje en la informacion disponible, por no tratarse de un modelo de lenguaje.
+No se han publicado resultados de benchmarks en la informacion disponible (no hay MMLU, HumanEval, GSM8K ni equivalentes de audio como AudioSet mAP).
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible; depende de la arquitectura de los checkpoints, que no se describe.
+- Tamano del repositorio: 1.3 GB; VRAM estimada para inferencia no disponible.
 - GPU recomendadas: no disponible.
-- Compatibilidad con GPU de consumo: no disponible; el tamano del repositorio (1,2 GB) incluye pesos, resultados y ejecuciones, no solo un checkpoint.
-- Opciones de despliegue: no se documentan integraciones con vLLM, llama.cpp, Ollama ni TGI; los pesos son checkpoints de PyTorch que requieren cargarse con el codigo del proyecto.
+- Encaje en GPU de consumo: no disponible; por tamano de repo, es plausible en GPU de consumo, pero no hay datos confirmados.
+- Opciones de despliegue: no disponible; al ser clasificadores de audio, cabria usar inferencia generica de audio, pero no se documenta soporte para vLLM, llama.cpp, Ollama ni TGI.
 - Latencia y throughput estimados: no disponible.
 
 ## Comparativa con modelos similares
 
-No disponible. La informacion proporcionada no incluye modelos comparables de deteccion acustica de orcas ni referencias a sistemas alternativos con los que contrastar parametros, contexto, rendimiento o licencia.
+No disponible: la informacion proporcionada no incluye modelos comparables de bioacustica o deteccion de orcas.
 
 ## Limitaciones y advertencias
 
-- No es un modelo de lenguaje: no genera texto ni responde a instrucciones; cualquier expectativa de uso conversacional es incorrecta.
-- La model card no describe arquitectura, parametros ni proceso de entrenamiento, lo que dificulta evaluar su idoneidad fuera del contexto del estudio original.
-- Un unico checkpoint no representa la media del estudio a traves de ejecuciones y semillas; el autor lo advierte de forma explicita.
-- La tasa de falsos positivos se define sobre ventanas anotadas de cinco segundos y no equivale al numero de alarmas por hora; no debe usarse para estimar cargas operativas de alerta sin recalibracion.
-- Las grabaciones de origen no estan incluidas en el repositorio, por lo que no es posible reproducir la evaluacion completa solo con los artefactos publicados.
-- El modelo se entrena sobre el archivo DCLDE; su comportamiento fuera de esa distribucion acustica (otras especies, otras zonas, otros equipos de grabacion) no esta documentado.
-- No se documentan sesgos, riesgos de alucinacion ni limitaciones idiomaticas en el sentido habitual de modelos generativos; el riesgo principal es la extrapolacion a dominios acusticos no representados.
-- La licencia MIT permite uso comercial, pero la ausencia de documentacion tecnica y de garantias de rendimiento traslada al usuario toda la responsabilidad de validacion.
-- El repositorio tiene 0 descargas y 0 likes en el momento de la consulta, sin senales de adopcion o validacion externa.
+- Brecha notable entre flags proyectados y observados en Scripps (0.69% frente a 8.07%), lo que sugiere problemas de calibracion o dominio en ese conjunto.
+- Recall de ventanas para Southern Resident bajo con la regla del 1% (43.2%); solo alcanza 77.4% con la regla del 5%.
+- Arquitectura, parametros y datos de entrenamiento no disponibles, lo que dificulta auditar el modelo.
+- Ventana fija de 5 segundos: no modela contexto acustico largo.
+- Modelo especifico de clasificacion de audio; no genera texto, codigo ni razonamiento.
+- Licencia Apache 2.0: permite uso comercial, pero los pesos deben verificarse por el origen de los datos de entrenamiento (no documentado).
+- Riesgo de sesgo hacia las poblaciones y grabaciones usadas en entrenamiento; generalizacion a otros oceanos no verificada.
+- Cero descargas y un 'like' en Hugging Face: baja adopcion y validacion comunitaria.
 
 ## Enlaces
 
-- Modelo en Hugging Face: https://huggingface.co/soundai2016/orcatca
-- Archivo DCLDE referenciado: https://doi.org/10.25921/15ey-mh50
-- Indice de pesos: https://huggingface.co/soundai2016/orcatca/blob/main/model_index.csv
-- Manifiesto de release: https://huggingface.co/soundai2016/orcatca/blob/main/release_manifest.json
-- Resultados principales: https://huggingface.co/soundai2016/orcatca/blob/main/result/analysis/transfer_review/main_results.csv
-- Resumen de brecha de transferencia: https://huggingface.co/soundai2016/orcatca/blob/main/result/analysis/transfer_review/transfer_gap_summary.csv
-- Diferencia de pAUC emparejada: https://huggingface.co/soundai2016/orcatca/blob/main/result/figure_data/derived/pauc_gain.csv
+- Hugging Face: https://huggingface.co/soundai2016/orcatca
+- Codigo fuente y entrenamiento: https://github.com/soundai2016/orcatca
+- Archivo de grabaciones: https://doi.org/10.25921/15ey-mh50

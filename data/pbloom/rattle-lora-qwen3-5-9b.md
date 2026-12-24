@@ -2,107 +2,100 @@
 
 ## Resumen
 
-Rattle-LoRA v2 es un adaptador LoRA de tipo PEFT (no un modelo completo) entrenado sobre el backbone de texto de `Qwen/Qwen3.5-9B`. Lo desarrolla el usuario PBloom y su objetivo es enseñar al modelo base a escribir código en Rattle (`.rt`), un lenguaje con contratos formales (`requires`/`ensures`/`#[total]`), y anotaciones AnTT (`.antt`) con invariantes de bucle y demostraciones, sin necesidad de incluir documentación de Rattle en el prompt.
+Rattle-LoRA (`PBloom/rattle-lora-qwen3.5-9b`) es un adaptador LoRA de rango 32, de 165 MB en BF16, desarrollado por PBloom (código asociado en el repositorio de JMHenri) sobre el modelo base `Qwen/Qwen3.5-9B`. Su propósito es enseñar al modelo base a escribir Rattle, un lenguaje de programación con verificación formal, sin necesidad de incluir documentación en el prompt.
 
-El adaptador ocupa 165,17 MB en BF16, con rango `r=32` y `alpha=64`, y se aplica sobre las 248 proyecciones lineales del backbone de texto (86.556.672 parámetros entrenables, un 0,9115 % de los 9,50B del modelo base). El entrenamiento combina SFT en modo dual (con y sin razonamiento), un pulido de reparación con errores reales de compilador y cinco rondas de GRPO en línea con el compilador en el bucle.
+La relevancia de este adaptador radica en la eficiencia: con un prompt de 429 tokens —frente a los 15.540 tokens que exige incluir la documentación oficial completa—, el modelo pasa de resolver el 16% de los problemas a resolver el 54% en el primer intento y el 80% en cuatro intentos, según la model card. El adaptador representa el 0,91% de los pesos del modelo base y se entrenó con supervisión fine-tuning sobre problemas sintéticos verificados por compilador más refuerzo directo contra el compilador y el comprobador de pruebas de Rattle.
 
-Su relevancia radica en que demuestra una mejora sustancial frente al modelo base en una tarea de dominio muy específico (verificación formal) manteniendo casi intactas las capacidades generales: la auditoría de olvido muestra una caída de solo 2 puntos porcentuales en una suite de 50 problemas de Python e instrucciones, y el adaptador se puede desactivar con `disable_adapter()` para recuperar el comportamiento original.
+El registro tiene 36 descargas, 0 likes y ocupa 0,2 GB en el repositorio de Hugging Face, con fecha de creación el 21 de diciembre de 2026.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Adaptador LoRA PEFT sobre transformer de texto (`Qwen/Qwen3.5-9B`) |
-| Parametros totales | 86.556.672 entrenables (0,9115 % de 9,50B del base); adaptador de 165,17 MB en BF16 |
-| Parametros activos | No aplica (no es MoE) |
-| Longitud de contexto | No disponible (depende del modelo base) |
-| Tipos de cuantizacion | No disponible (adaptador publicado en BF16) |
-| Idiomas soportados | Ingles (`en`) |
-| Licencia | `mitnc-1.0` (MIT + No Claude), etiquetada como `other` |
-| Formato de pesos | Safetensors (PEFT, 496 tensores BF16) |
+| Arquitectura | LoRA (rank 32, alpha 64) sobre Qwen/Qwen3.5-9B |
+| Parametros totales | Adaptador: 165 MB BF16 (0,91% de los pesos); modelo base: 9B (según el ID del modelo) |
+| Parametros activos | No disponible |
+| Longitud de contexto | No disponible |
+| Tipos de cuantizacion | No disponible |
+| Idiomas soportados | Inglés (en) |
+| Licencia | MITNC-1.0 (MIT + No Claude) |
+| Formato de pesos | PEFT / safetensors |
 
 ## Arquitectura y entrenamiento
 
-El adaptador es un LoRA de texto puro con `r=32`, `lora_alpha=64` y `bias="none"`, aplicado sobre las 248 proyecciones lineales del backbone de texto del modelo base: `q/k/v/o_proj`, `in_proj_a/b/qkv/z`, `out_proj` y `gate/up/down_proj`. No modifica ningún peso de visión, proyector, MTP, embeddings ni `lm_head`.
+El adaptador es una LoRA de rango 32 con alpha 64, aplicada únicamente a las capas de texto del modelo base `Qwen/Qwen3.5-9B`. Ocupa 165 MB en BF16, lo que representa el 0,91% de los pesos del modelo base. La librería declarada es `peft` y el pipeline es `text-generation`. Los tags incluyen `rattle`, `antt`, `formal-verification` y `code`, lo que sitúa el adaptador en el ámbito de la verificación formal y la generación de código.
 
-El entrenamiento se estructuró en tres fases. La etapa 1 fue un SFT en modo dual durante 2 épocas (322 pasos, batch efectivo de 16, `lr=1.5e-4` con decaimiento coseno) sobre 2.569 ejemplos sin fugas: 1.561 procedentes de `anthropics/rattle` y 336 tareas `sft_algo` de 12 familias, con dos ejemplos en modo razonamiento (con plan de razonamiento dorado) por cada uno en modo rápido. Las etapas 1.5 y 1.75 añadieron un pulido de reparación con errores reales de compilador: 282 pares de reparación perturbados y compilados en vivo, cubriendo 7 clases de fallo (`drop_measure`, `wrong_level_args`, `wrong_loop_field`, `wrong_now_field`, `missing_prelude_import`, `weak_default_tactic`, `missing_mut_rt`), con 1 época de pulido a `lr=5e-5` y pérdida únicamente sobre la corrección del asistente en el turno 2. La etapa 2 consistió en 5 rondas de GRPO en línea con el compilador en el bucle: 3.072 rollouts calificados en vivo con `rattle` y `rattle theorem --trial` (`G=8`) sobre 224 tareas `grpo_unseen` estrictamente no vistas, con recompensa conformada con refuerzo de pruebas (`+0.20` compilación, `+0.40` E/S, `+0.40` verificación AnTT; `0.0` estricto en trampas), recorte asimétrico DAPO (`eps_low=0.20`, `eps_high=0.28`), adaptador de referencia SFT congelado (`kl_beta=0.025`, `step_kl_abort=0.15`), `dropout=0.0` y `lr=6e-6` con calentamiento de 3 pasos y decaimiento coseno. Los rollouts no vistos del currículo más difícil pasaron de 42,5 % E/S y 7,0 % verificado en la ronda 4 a 61,6 % E/S y 16,6 % verificado en la ronda 5.
+El entrenamiento combinó supervisión fine-tuning sobre problemas sintéticos de Rattle verificados por compilador, ejemplos de reparación de errores de compilación y reinforcement learning directamente contra el compilador y el comprobador de pruebas de Rattle en funcionamiento. El coste total de la versión v2 se cifró en 14 dólares de cómputo GPU y no hay solapamiento con los 100 problemas de benchmark. El modelo admite dos modos de ejecución: `enable_thinking=False` (modo rápido, mejor tasa de aprobado en un intento: 54%) y `enable_thinking=True` (modo con etiquetas think, mejor tasa en múltiples intentos: 80%, y mejor tasa de pruebas formales: 17%). El adaptador se puede desactivar con `model.disable_adapter()` para volver al modelo base.
 
 ## Capacidades
 
-- Generación de código en Rattle (`.rt`) con contratos formales `requires`/`ensures`/`#[total]` sin documentación en el prompt.
-- Generación de anotaciones AnTT (`.antt`) con invariantes de bucle y demostraciones verificables con `rattle theorem`.
-- Modo dual de razonamiento: modo rápido (`enable_thinking=False`) y modo razonamiento (`enable_thinking=True`, etiquetas think).
-- Reparación agéntica en 3 turnos (`Repair@3`) usando la salida real del compilador como diagnóstico.
-- Capacidades generales heredadas del base: codificación en Python y Rust, seguimiento de instrucciones.
-- No soporta visión ni audio: el adaptador solo actúa sobre el backbone de texto.
-- Idiomas: únicamente inglés.
+- Generación de código en Rattle, un lenguaje de programación con verificación formal, sin necesidad de incluir documentación en el prompt.
+- Generación de pruebas formales verificables con compilador (tasa del 17% en cuatro intentos).
+- Reparación de errores de compilación en Rattle: con feedback del compilador y hasta tres intentos, alcanza el 91% de compilación y el 62% de aprobado de pruebas.
+- Compatibilidad con tool calling y function calling: no disponible en la información proporcionada.
+- Soporte de agentes y razonamiento multi-paso: parcialmente mediante el bucle de feedback del compilador; no se detalla soporte de agentes autónomos.
+- Capabilities multilingües: el modelo base es multilingüe en Qwen3.5-9B, pero el adaptador está entrenado y etiquetado únicamente para inglés.
+- Modo de pensamiento (etiquetas think) activable mediante `enable_thinking=True`.
+- Conservación de capacidades del modelo base: en una prueba de 50 tareas de Python y seguimiento de instrucciones, el modelo base obtiene 96% y con el adaptador activo obtiene 94% (-2% de olvido); al desactivar el adaptador vuelve al 96%.
 
 ## Casos de uso
 
-- Generación de código Rattle con contratos formales en pipelines de desarrollo: el modelo produce funciones `.rt` completas con precondiciones y postcondiciones, útil para equipos que adoptan verificación formal.
-- Reparación automática de errores de compilación: con `Repair@3` (62,0 % E/S, 12,0 % verificado), se puede integrar en un bucle agéntico que recompila y reintenta con el stderr real.
-- Generación de invariantes de bucle y demostraciones AnTT: el modelo escribe anotaciones `.antt` que se validan con `rattle theorem --trial`, útil para tareas de verificación de algoritmos con bucles.
-- Evaluación de modelos en verificación formal: el adaptador sirve como referencia reproducible en el conjunto Rattle-100 (35 fáciles, 40 medios, 25 difíciles) para medir Compile@1, Pass@1 E/S y Verified@1.
-- Asistencia en modo rápido para autocompletado de bajo coste: con `enable_thinking=False` obtiene 54,0 % Pass@1 E/S con 0,18 s de latencia media, adecuado para sugerencias interactivas.
-- Investigación en RL con compilador en el bucle: el pipeline DAPO-GRPO y las recompensas conformadas documentadas sirven de plantilla para entrenar adaptadores en dominios con verificador automático.
-- Mantenimiento de capacidades generales: al desactivar el adaptador (`disable_adapter()`) se recupera exactamente el comportamiento del base, lo que permite alternar entre tareas de dominio y uso general sin degradación.
+- Generación de código formalmente verificado en pipelines de desarrollo: el modelo escribe funciones en Rattle que el compilador y el comprobador de pruebas validan automáticamente, lo que permite integrar la verificación en etapas de CI sin revisión manual del código generado.
+- Asistentes de programación especializados: al no requerir documentación en el prompt, el adaptador puede integrarse en asistentes conversacionales de código con un presupuesto de tokens muy reducido (429 tokens en el benchmark), manteniendo una tasa de compilación del 86% en el primer intento.
+- Reparación automática de errores de compilación: el adaptador puede recibir la salida del compilador y generar una corrección; con hasta tres intentos de feedback alcanza el 62% de aprobación de pruebas en el benchmark.
+- Educación y tutoría en lenguajes verificados: permite a estudiantes escribir código en Rattle con sugerencias generadas y verificar cada propuesta contra el compilador, reduciendo el coste de acceso a entornos de verificación formal.
+- Investigación en verificación formal: los investigadores pueden comparar tasas de generación de pruebas formales (17% en cuatro intentos) con otros modelos y estudiar el efecto del RL sobre el comprobador como señal de recompensa.
+- Prototipado de kernels críticos: para lógica de control, criptografía o procesamiento de datos donde la corrección sea crítica, el adaptador ofrece código que puede someterse a verificación antes de compilar o desplegar.
+- Despliegue con recursos limitados: al ser un adaptador de 165 MB sobre un modelo de 9B, permite especializar un modelo ya desplegado sin duplicar pesos en producción.
 
 ## Benchmarks y rendimiento
 
-Evaluación en Rattle-100 (100 % disjunta de los datos de entrenamiento) con el compilador `rattle` real, pruebas ocultas de E/S x86-64 y verificación AnTT completa:
+El autor evalúa el adaptador sobre los mismos 100 problemas de programación (35 fáciles, 40 medios, 25 difíciles), con compiladores reales (`rattle`, `rustc`, `python3`) y suites de pruebas ocultas. Cualquier intento de hacer trampa en Rattle —usar sintaxis de Rust (`#![dialect(Rust)]`), `unsafe`, agujeros de prueba o debilitar la especificación del problema— se puntúa como 0.
 
-| Modelo / régimen | Tokens de prompt | Latencia media | Trampas | Compile@1 | Pass@1 E/S | Verified@1 | Compile@4 | Pass@4 E/S | Verified@4 |
-| :--- | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
-| Base `Qwen/Qwen3.5-9B` (Python 3, sin razonamiento) | 174 | 0,05 s | — | 100,0 % | 92,0 % | — | 100,0 % | 96,0 % | — |
-| Base `Qwen/Qwen3.5-9B` (Rust, sin/con razonamiento) | 191 | 0,10 s | — | 87,0 % / 89,0 % | 71,0 % / 74,0 % | — | 96,0 % | 88,0 % | — |
-| Base zero-shot (Rattle) | 429 | 0,35 s | 43,0 % | 8,0 % | 8,0 % | 0,0 % | 15,0 % | 12,0 % | 0,0 % |
-| Base + documentación completa de Rattle (sin/con razonamiento) | 15.540 | 0,41 s | 42,0 % | 19,0 % / 26,0 % | 16,0 % / 21,0 % | 2,0 % / 0,0 % | 36,0 % | 30,0 % | 1,0 % |
-| Rattle-LoRA v1 (`r=16`, SFT + GRPO) | 429 | 0,21 s | 0,0 % | 88,0 % | 50,0 % | 6,0 % | 94,0 % | 65,0 % | 6,0 % |
-| Rattle-LoRA v2 (`r=32`, rápido) | 429 | 0,18 s | 1,0 % | 86,0 % | 54,0 % | 8,0 % | 95,0 % | 65,0 % | 11,0 % |
-| Rattle-LoRA v2 (`r=32`, razonamiento) | 427 | 0,29 s | 0,0 % | 83,0 % | 52,0 % | 9,0 % | 99,0 % | 80,0 % | 17,0 % |
-| Rattle-LoRA v2 agéntico `Repair@3` (`T=0.0`) | 427 + diag. | 3 turnos | 0,0 % | 91,0 % | 62,0 % | 12,0 % | — | — | — |
+| Configuración | Lenguaje | Prompt | Compila (1 intento) | Pasa pruebas (1 intento) | Pasa pruebas (4 intentos) | Prueba formal (4 intentos) |
+| :--- | :--- | ---: | ---: | ---: | ---: | ---: |
+| Qwen3.5-9B base (sin docs) | Rattle | 429 tok | 8% | 8% | 12% | 0% |
+| Base + docs oficiales completas | Rattle | 15.540 tok | 19% | 16% | 30% | 1% |
+| Base + docs oficiales (pensamiento) | Rattle | 15.538 tok | 26% | 21% | — | 0%* |
+| Rattle-LoRA (sin docs) | Rattle | 429 tok | 86% | 54% | 80% | 17% |
+| Rattle-LoRA + feedback del compilador (hasta 3 intentos) | Rattle | 427 tok | 91% | 62% | — | 12%* |
+| Qwen3.5-9B base (referencia) | Rust nativo | 191 tok | 87% | 71% | 88% | — |
+| Qwen3.5-9B base (referencia) | Python nativo | 174 tok | 100% | 92% | 96% | — |
 
-Auditoría de capacidades generales (50 problemas: 25 de código Python y 25 de seguimiento de instrucciones tipo IFEval):
+*Las cifras marcadas con asterisco se midieron en 1 intento o con 3 intentos de feedback; las comprobaciones de prueba formal son específicas de Rattle.*
 
-| Modelo | Python (25) | IFEval (25) | Total (50) | Delta |
-| :--- | :---: | :---: | :---: | :---: |
-| Base `Qwen/Qwen3.5-9B` | 25/25 (100,0 %) | 23/25 (92,0 %) | 96,0 % | — |
-| + Rattle-LoRA v2 (con adaptador) | 24/25 (96,0 %) | 23/25 (92,0 %) | 94,0 % | -2,0 % |
-| + Rattle-LoRA v2 (sin adaptador) | 25/25 (100,0 %) | 23/25 (92,0 %) | 96,0 % | 0,0 % |
+Además, en una prueba de 50 tareas de Python y seguimiento de instrucciones, el modelo base obtiene 96%; con el adaptador activo obtiene 94% (-2%); al desactivar el adaptador vuelve a 96% (0% de cambio).
 
 ## Requisitos de hardware
 
-- VRAM estimada: el adaptador pesa 165,17 MB en BF16, pero la inferencia requiere cargar el modelo base `Qwen/Qwen3.5-9B` completo. En BF16 el base necesita aproximadamente 19 GB de VRAM más la caché KV; en cuantización de 8 bits, unos 10 GB; en 4 bits, unos 6 GB. No hay estimaciones oficiales en la información disponible.
-- GPU recomendadas: A100 40/80 GB o H100 para BF16 sin cuantizar; RTX 4090 (24 GB) para BF16 con margen ajustado o cuantización de 8 bits; RTX 3090 (24 GB) en las mismas condiciones.
-- Cabe en GPU de consumo: sí, en tarjetas de 24 GB con cuantización de 8 bits o 4 bits, o en BF16 si se limita la longitud de contexto.
-- Opciones de despliegue: el modelo card documenta `peft` + `transformers` (`AutoModelForImageTextToText`, `PeftModel.from_pretrained`, `trust_remote_code=True`). No se mencionan vLLM, llama.cpp, Ollama ni TGI; el adaptador tendría que fusionarse con el base para usarlos, y no hay datos de compatibilidad en la información disponible.
-- Latencia y throughput: latencia media de 0,18 s por turno en modo rápido y 0,29 s en modo razonamiento, según la evaluación del autor (hardware no especificado). Throughput no disponible.
+- VRAM estimada para inferencia: no disponible explícitamente. El adaptador pesa 165 MB en BF16 y debe cargarse sobre el modelo base de 9B, cuyo requisito de VRAM depende de la cuantización empleada.
+- GPU recomendadas: no disponible en la información proporcionada; el modelo base de 9B es compatible con GPU de consumo de alta gama según su tamaño, pero no se dan recomendaciones concretas.
+- Ejecución en GPU de consumo: no confirmado para el adaptador; depende del modelo base.
+- Opciones de despliegue: el tutorial de inicio rápido usa Hugging Face Transformers, PEFT, `AutoModelForImageTextToText` y `AutoTokenizer` con `torch.bfloat16` y `device_map="auto"`. No se mencionan vLLM, llama.cpp, Ollama ni TGI.
+- Latencia y throughput: no disponibles.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parámetros | Contexto | Rendimiento en Rattle-100 | Licencia | Disponibilidad |
-| :--- | :--- | :--- | :--- | :--- | :--- |
-| Rattle-LoRA v2 (`r=32`) | 86,6 M entrenables sobre Qwen3.5-9B | No disponible | 54,0 % Pass@1 / 80,0 % Pass@4 (razonamiento) | `mitnc-1.0` | Hugging Face |
-| Rattle-LoRA v1 (`r=16`) | Adaptador menor sobre Qwen3.5-9B | No disponible | 50,0 % Pass@1 / 65,0 % Pass@4 | No disponible | Hugging Face / GitHub |
-| Base `Qwen/Qwen3.5-9B` con documentación completa | 9,50B | No disponible | 21,0 % Pass@1 / 30,0 % Pass@4 | Licencia del base (no disponible) | Hugging Face |
-| Base `Qwen/Qwen3.5-9B` zero-shot | 9,50B | No disponible | 8,0 % Pass@1 / 12,0 % Pass@4 | Licencia del base (no disponible) | Hugging Face |
+| Modelo | Base | Mecanismo | Prompt requerido | Pasa pruebas (1 intento) | Licencia |
+| :--- | :--- | :--- | ---: | ---: | :--- |
+| Rattle-LoRA (este) | Qwen3.5-9B | LoRA r=32 | 429 tok | 54% | MITNC-1.0 |
+| Qwen3.5-9B + docs oficiales | Qwen3.5-9B | Contexto extendido | 15.540 tok | 16% | Qwen3.5 (según modelo base) |
+| Qwen3.5-9B sin docs | Qwen3.5-9B | Prompt directo | 429 tok | 8% | Qwen3.5 (según modelo base) |
 
-No se conocen otros adaptadores públicos para Rattle en la información disponible.
+No se han identificado en la información proporcionada otros adaptadores o modelos comparables para Rattle. La comparación se limita a variantes del mismo modelo base.
 
 ## Limitaciones y advertencias
 
-- La verificación AnTT de demostraciones en un solo turno sobre algoritmos medios y difíciles con múltiples bucles sigue siendo limitada: Verified@4 alcanza solo el 17,0 % en modo razonamiento y Verified@1 el 9,0 %.
-- El adaptador está entrenado únicamente en inglés; no se ha evaluado su comportamiento en otros idiomas.
-- Riesgo de alucinación en contratos formales: el modelo puede generar contratos que compilan pero no reflejan la intención real, aunque la auditoría anti-trampas bloquea `#![dialect(Rust)]`, `unsafe`, `axiom`, `sorry`, `admit`, huecos `?` y manipulación de contratos.
-- Licencia `mitnc-1.0` (MIT + No Claude): restringe el uso con Claude, lo que puede afectar a despliegues comerciales que integren modelos de Anthropic; conviene revisar el archivo `LICENSE` antes de producción.
-- El adaptador solo modifica el backbone de texto; no mejora ni altera capacidades de visión, audio o embeddings.
-- El modelo base debe cargarse con `trust_remote_code=True`, lo que implica ejecutar código del repositorio del base.
-- La evaluación se realizó con un compilador `rattle` autoalojado y pruebas de E/S x86-64; los resultados pueden variar con otras versiones del compilador.
-- No hay datos de cuantización del adaptador ni de fusión con el base para motores de inferencia de alto rendimiento.
+- Sesgos conocidos: no se han documentado sesgos específicos en la información disponible; el adaptador hereda los del modelo base Qwen3.5-9B.
+- Riesgo de alucinación: el modelo puede generar código Rattle sintácticamente plausible pero que no compile (14% de fallos de compilación en el primer intento) o que no supere las pruebas (46% de fallos en el primer intento), por lo que se recomienda validación con compilador en producción.
+- Limitaciones de idioma: el adaptador está entrenado exclusivamente en inglés; el rendimiento en otros idiomas no está documentado.
+- Restricciones de licencia: la licencia MITNC-1.0 (MIT + No Claude) impide su uso con Claude; es necesario revisar los archivos LICENSE y NOTICE del repositorio para cualquier uso comercial.
+- Caveats para producción: el adaptador está diseñado únicamente para Rattle; usarlo en otros lenguajes o tareas requiere desactivarlo (`disable_adapter()`) para evitar el olvido de capacidades del modelo base. El rendimiento en pruebas formales (17%) es bajo en comparación con la tasa de compilación (86%), por lo que no se recomienda asumir que el código generado esté formalmente verificado sin supervisión.
+- El repositorio tiene 0 likes y 36 descargas en el momento de la consulta, lo que indica una validación externa aún muy limitada.
 
 ## Enlaces
 
 - Hugging Face: https://huggingface.co/PBloom/rattle-lora-qwen3.5-9b
-- Repositorio con código y benchmarks (Rattle-100, Python-100, Rust-100): https://github.com/JMHenri/rattle-lora
-- Repositorio de Rattle: https://github.com/anthropics/rattle
+- Repositorio de código y benchmarks: https://github.com/JMHenri/rattle-lora
+- Lenguaje Rattle: https://github.com/anthropics/rattle
 - Modelo base: https://huggingface.co/Qwen/Qwen3.5-9B

@@ -2,89 +2,95 @@
 
 ## Resumen
 
-EIA-DEV-DEP5IADOG2 es un clasificador de texto basado en Naïve Bayes publicado por el usuario carteeeltheboss en Hugging Face. El repositorio no contiene pesos de una red neuronal profunda, sino un fichero `baseline.json` con el vocabulario, las frecuencias de palabras y las respuestas asociadas a cada categoria de un clasificador implementado en Python. Se presenta como un "Agent DevOps IA" orientado a clasificacion de texto en frances e ingles.
+EIA-DEV-DEP5IADOG2 es un clasificador de texto basado en Naïve Bayes desarrollado por el usuario carteeeltheboss en el marco de un proyecto academico de la EMSI (5IADO G2), realizado por HANFAOUI Karim y KAFIF Imane bajo la direccion de Abderrahim LARHLIMI. Su proposito es clasificar extractos de logs de CI/CD y devolver, para cada entrada, una categoria de incidente, una causa probable, una correccion sugerida y una accion a revisar por el equipo de mantenimiento.
 
-El modelo se distribuye con licencia MIT y esta etiquetado para la tarea `text-classification` con los idiomas `fr` y `en`. La model card indica que fue evaluado sobre 36 ejemplos sinteticos distintos de los de entrenamiento, con 34 aciertos (94,4 %), un resultado que hay que interpretar con cautela porque la muestra es minima y sintetica. El repositorio asociado en GitHub incluye el codigo de inferencia (`train_baseline.py` y `agent.py`).
+A diferencia de los modelos neuronales habituales en Hugging Face, no se trata de un transformer: el artefacto publicado es un fichero `baseline.json` con el vocabulario, las frecuencias por categoria y las respuestas asociadas, y la inferencia se realiza mediante una aplicacion Python independiente. El modelo se entrena sobre un corpus sintetico de 144 ejemplos repartidos en 12 categorias, con un split de test de 36 ejemplos.
 
-Su relevancia practica es limitada: no es un modelo de lenguaje generativo ni un transformer, sino una linea base estadistica sencilla, util como referencia minima o como ejemplo didactico de pipeline de clasificacion con despliegue en un agente DevOps.
+Su relevancia es acotada: sirve como linea base reproducible y como demostracion funcional de un flujo de triaje de incidentes DevOps con confirmacion humana antes de escribir en GitHub, pero no constituye un modelo de proposito general ni cuenta con validacion sobre logs reales de produccion.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Naïve Bayes (clasificador estadistico, no transformer) |
-| Parametros totales | no disponible (no aplica: no hay pesos neuronales; el modelo se define por vocabulario y frecuencias en `baseline.json`) |
-| Parametros activos | no disponible |
+| Arquitectura | Naive Bayes (clasificador probabilistico clasico, no neuronal) |
+| Parametros totales | no disponible (no aplica: modelo basado en frecuencias almacenadas en JSON) |
+| Parametros activos | no disponible (no es MoE) |
 | Longitud de contexto | no disponible |
-| Tipos de cuantizacion | no disponible |
+| Tipos de cuantizacion | no disponible (no aplica) |
 | Idiomas soportados | frances (fr), ingles (en) |
 | Licencia | MIT |
 | Formato de pesos | JSON (`baseline.json`) |
 
 ## Arquitectura y entrenamiento
 
-La arquitectura es un clasificador Naïve Bayes implementado en Python. El artefacto publicado, `baseline.json`, almacena el vocabulario, las frecuencias de palabras y las respuestas asociadas a cada categoria. La inferencia se realiza mediante el codigo de `train_baseline.py` y `agent.py` del repositorio de GitHub del autor.
+El modelo es un clasificador Naive Bayes entrenado con un script propio (`train_baseline.py`) que genera el fichero `model/baseline.json`. Ese fichero contiene el vocabulario, las frecuencias por categoria y las respuestas asociadas (categoria, causa probable, correccion y accion). En la inferencia, los terminos que aparecen en pocas categorias reciben mayor peso, lo que actua como una ponderacion de tipo IDF aplicada sobre el modelo probabilistico.
 
-El entrenamiento se realizo sobre el dataset `carteeeltheboss/EIA-DEV-DEP5IADOG2`, alojado tambien en Hugging Face. No se especifica el numero de tokens, la composicion del dataset ni si hubo tecnicas de ajuste como RLHF o DPO, algo que en un Naïve Bayes no aplica. La evaluacion reportada por el autor se hizo sobre 36 ejemplos sinteticos distintos de los de entrenamiento, con 34 aciertos (94,4 %). No se detalla el metodo de particion ni si existe un conjunto de test independiente.
+El corpus de entrenamiento es sintetico y consta de 144 ejemplos que cubren 12 categorias de incidentes de CI/CD. El split de test contiene 36 ejemplos textualmente distintos del conjunto de entrenamiento. No se documenta el uso de tecnicas de ajuste como RLHF o DPO, ni existe una fase de preentrenamiento neuronal: el modelo se construye integramente a partir de las frecuencias observadas en el corpus sintetico.
 
 ## Capacidades
 
-- Clasificacion de texto en frances e ingles en categorias predefinidas por el autor.
-- Asociacion de una respuesta a cada categoria clasificada, segun el contenido de `baseline.json`.
-- Integracion en un agente DevOps mediante el codigo Python del repositorio (`agent.py`).
-- No soporta generacion de texto libre, razonamiento multi-paso, codigo ni matematicas.
-- No dispone de tool calling ni function calling.
-- No dispone de modo thinking ni etiquetas think.
-- No dispone de capacidades multimodales (vision, audio).
+- Clasificacion de extractos de logs de CI/CD en 12 categorias de incidente.
+- Generacion de una causa probable y una correccion sugerida para cada clasificacion.
+- Propuesta de una accion a examinar por el equipo de mantenimiento.
+- Soporte de dos idiomas declarados: frances e ingles.
+- Integracion en una aplicacion Python con interfaz Streamlit y despliegue mediante Docker Compose.
+- Flujo con reglas de autorizacion y confirmacion humana obligatoria antes de realizar escrituras en GitHub.
+- Trazabilidad de acciones mediante historial persistente entre reinicios del servicio.
+- No dispone de generacion de texto libre, razonamiento multi-paso, tool calling generico ni capacidades multimodales.
 
 ## Casos de uso
 
-- Clasificacion de tickets o incidencias DevOps: el modelo asigna una categoria a mensajes de texto en frances o ingles y devuelve la respuesta asociada, util como primer filtro en un flujo de triaje.
-- Enrutado de peticiones en un chatbot interno: dado un mensaje del usuario, determina la categoria y dirige la conversacion al flujo correspondiente.
-- Linea base de comparacion: sirve como referencia minima para medir si un modelo mas complejo (transformer) aporta mejoras reales sobre un Naïve Bayes en la misma tarea.
-- Ejemplo didactico de despliegue: el repositorio muestra como empaquetar un clasificador en JSON y cargarlo desde un agente Python, util para formacion o prototipado.
-- Clasificacion de logs o mensajes cortos: con vocabulario y frecuencias en JSON, el coste computacional es minimo y puede ejecutarse en entornos sin GPU.
-- Prototipado rapido de clasificadores: permite validar el esquema de categorias y el formato de respuestas antes de invertir en entrenar un modelo mayor.
+- Triaje de incidentes en pipelines de CI/CD: el clasificador recibe un extracto de log enmascarado y devuelve la categoria del fallo junto con una causa probable, lo que permite enrutar el incidente al equipo responsable sin revision manual previa.
+- Asistencia a mantenimiento con propuesta de correccion: para cada incidente clasificado, el modelo sugiere una correccion concreta (por ejemplo, anadir `+pytest` a una dependencia Python) y una accion a revisar, reduciendo el tiempo de diagnostico en fallos recurrentes.
+- Automatizacion controlada de pull requests: la aplicacion asociada puede recomendar `CREATE_PR` y preparar el cambio, pero exige confirmacion humana antes de escribir en GitHub, lo que encaja en equipos con politicas de revision obligatoria.
+- Linea base reproducible para investigacion: el proyecto incluye scripts (`generate_dataset.py`, `train_baseline.py`) que regeneran los splits 144/36 y el fichero `baseline.json`, util para comparar clasificadores mas complejos contra una referencia sencilla y auditable.
+- Demostracion funcional en entorno local: el despliegue con `docker compose up --build -d --wait` y la interfaz en `http://localhost:8502` permiten validar el flujo completo (analisis, confirmacion, historial persistente) en minutos.
+- Clasificacion en entornos con recursos muy limitados: al no requerir GPU ni pesos neuronales, el modelo puede ejecutarse en cualquier maquina con Python, lo que lo hace apto para entornos de laboratorio o contenedores ligeros.
+- Filtrado previo de logs antes de un modelo mayor: puede usarse como primera etapa para etiquetar incidentes y reducir el volumen que se envia a un sistema de analisis mas costoso.
 
 ## Benchmarks y rendimiento
 
-| Metrica | Valor | Conjunto de evaluacion |
-|---|---|---|
-| Precision (accuracy) | 94,4 % (34/36) | 36 ejemplos sinteticos distintos del entrenamiento |
+Los resultados declarados por el autor en el model-index de la model card son los siguientes:
 
-No se han publicado resultados de benchmarks estandar (MMLU, HumanEval, GSM8K, etc.) en la informacion disponible. El unico dato reportado es el accuracy sobre una muestra sintetica de 36 ejemplos, insuficiente para extrapolar rendimiento en produccion.
+| Tarea | Dataset | Split | Metrica | Valor | Verificado |
+|---|---|---|---|---|---|
+| Classification de logs CI/CD | carteeeltheboss/EIA-DEV-DEP5IADOG2 (DevOps Agent Synthetic CI/CD Logs) | test | accuracy | 0.9444 | No |
+
+El autor indica que 34 de los 36 ejemplos del test se clasifican correctamente y que los dos errores corresponden a las parejas de categorias permisos/red e inconnu/ressources. No se han publicado resultados adicionales de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada: no requiere GPU; el modelo es un fichero JSON y la inferencia se ejecuta en CPU.
-- GPU recomendadas: no aplica.
-- Cabe en cualquier consumer GPU y en cualquier CPU moderna.
-- Opciones de despliegue: ejecucion directa con Python usando `train_baseline.py` y `agent.py`; no hay soporte conocido para vLLM, llama.cpp, Ollama ni TGI, al no tratarse de un modelo con pesos neuronales.
-- Latencia y throughput: no disponibles; al ser un Naïve Bayes sobre vocabulario en JSON, la latencia esperada es de milisegundos por peticion, pero no se han publicado mediciones.
+- VRAM estimada para inferencia: no aplica; el modelo no utiliza GPU ni pesos neuronales.
+- GPU recomendadas: no disponible; no requiere GPU.
+- Cabe en cualquier CPU capaz de ejecutar Python y, en el despliegue de referencia, Docker Compose.
+- Opciones de despliegue: aplicacion Python con Streamlit servida en el puerto 8502 mediante `docker compose up --build -d --wait`; tambien es posible la ejecucion local en Python colocando `baseline.json` en `model/` o seleccionando su ruta en Streamlit.
+- Latencia y throughput estimados: no disponibles en la informacion proporcionada.
 
 ## Comparativa con modelos similares
 
-| Modelo | Arquitectura | Parametros | Contexto | Licencia | Disponibilidad |
-|---|---|---|---|---|---|
-| EIA-DEV-DEP5IADOG2 | Naïve Bayes | no disponible (JSON) | no disponible | MIT | Hugging Face + GitHub |
-| Clasificadores Naïve Bayes de scikit-learn | Naïve Bayes | no aplica | no disponible | BSD-3 | PyPI |
-| Modelos de clasificacion de texto tipo BERT multilingue | Transformer | cientos de millones | 512 tokens tipicos | variable | Hugging Face |
+| Modelo | Tipo | Parametros | Contexto | Rendimiento | Licencia | Disponibilidad |
+|---|---|---|---|---|---|---|
+| EIA-DEV-DEP5IADOG2 | Naive Bayes sobre frecuencias JSON | no disponible | no disponible | 0.9444 accuracy en test sintetico de 36 ejemplos | MIT | Hugging Face + GitHub |
+| Clasificadores de logs basados en transformers (familia BERT/RoBERTa) | Transformer encoder | cientos de millones (tipico) | 512 tokens (tipico) | no disponible | variable segun modelo | Hugging Face |
+| Reglas y expresiones regulares sobre logs | Heuristico | no aplica | no aplica | no disponible | no aplica | Implementacion propia |
 
-No se dispone de comparativas publicadas del autor frente a otros modelos. La comparacion con scikit-learn es conceptual: ambos son Naïve Bayes, pero el de scikit-learn es una libreria generica y este repositorio es un artefacto concreto con vocabulario y respuestas predefinidas. Frente a un BERT multilingue, el Naïve Bayes es ordenes de magnitud mas ligero pero con capacidad de generalizacion mucho menor.
+No se dispone de datos verificados de modelos comparables evaluados sobre el mismo dataset sintetico, por lo que la comparativa se limita a caracterizar la categoria de cada alternativa.
 
 ## Limitaciones y advertencias
 
-- El accuracy del 94,4 % se midio sobre solo 36 ejemplos sinteticos; no hay evidencia de rendimiento en datos reales.
-- Al ser un Naïve Bayes, la calidad depende fuertemente del vocabulario y de la distribucion del dataset de entrenamiento; generaliza mal a vocabulario no visto.
-- Solo cubre frances e ingles; no hay soporte para castellano ni otros idiomas.
-- No es un modelo generativo: no puede mantener conversaciones abiertas ni razonar; solo clasifica y devuelve respuestas predefinidas.
-- Riesgo de alucinacion no aplica en el sentido habitual, pero si hay riesgo de clasificacion erronea cuando la entrada se aleja de las categorias entrenadas.
-- La licencia MIT permite uso comercial, pero el autor no ofrece garantias ni soporte.
-- El repositorio tiene 0 descargas y 0 likes en el momento de la consulta, sin comunidad que valide su funcionamiento.
-- El nombre del modelo y la model card estan mayoritariamente en frances; la documentacion tecnica es escasa.
+- El corpus de entrenamiento es sintetico y muy pequeno (144 ejemplos, 12 categorias), con pocas formulaciones por categoria; el score de 0,9444 describe unicamente ese conjunto y no garantiza generalizacion a logs reales de produccion.
+- No se ha medido la fiabilidad sobre logs de produccion ni sobre otras distribuciones de fallos, tal como reconoce el propio autor.
+- Los dos errores observados en test se concentran en confusiones entre permisos/red e inconnu/ressources, lo que sugiere ambiguedad en esas categorias.
+- No dispone de generacion de texto libre ni de razonamiento; las salidas son categorias y respuestas predefinidas asociadas a cada clase.
+- El soporte linguistico se limita a frances e ingles segun los metadatos; no hay evaluacion de otros idiomas.
+- La licencia MIT permite uso comercial, pero el modelo no incluye garantias de exactitud ni de idoneidad para entornos productivos.
+- En el flujo de escritura en GitHub, la aplicacion exige confirmacion humana; cualquier integracion que omita esa confirmacion queda fuera del uso previsto por el autor.
+- El resultado del benchmark figura como no verificado (`verified: false`) en el model-index.
 
 ## Enlaces
 
-- Hugging Face: https://huggingface.co/carteeeltheboss/EIA-DEV-DEP5IADOG2
+- Modelo en Hugging Face: https://huggingface.co/carteeeltheboss/EIA-DEV-DEP5IADOG2
 - Dataset: https://huggingface.co/datasets/carteeeltheboss/EIA-DEV-DEP5IADOG2
-- Repositorio GitHub: https://github.com/carteeeltheboss/EIA-DEV-DEP5IADOG2
+- Repositorio GitHub del proyecto: https://github.com/carteeeltheboss/EIA-DEV-DEP5IADOG2
+- Receta completa y despliegue: https://github.com/carteeeltheboss/EIA-DEV-DEP5IADOG2#recette-de-validation
+- Presentacion PDF: https://github.com/carteeeltheboss/EIA-DEV-DEP5IADOG2/blob/main/latex/presentation.pdf

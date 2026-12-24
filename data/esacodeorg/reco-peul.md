@@ -2,107 +2,97 @@
 
 ## Resumen
 
-reco-peul es un modelo de reconocimiento automático del habla (ASR) especializado en peul o fulfulde (código ISO `ff`), una lengua nigero-congolesa hablada por decenas de millones de personas en África occidental y central. Lo desarrolla esacode, una organización con sede en Benín, y se publica bajo licencia CC-BY 4.0. El modelo parte de facebook/w2v-bert-2.0 de Meta (licencia MIT) y añade una cabeza CTC entrenada sobre el corpus WAXAL de Google para peul.
+reco-peul es un modelo de reconocimiento automatico del habla (ASR) especializado en fula (fulfulde, pulaar, peul), una lengua hablada en Africa Occidental y Central. Lo desarrolla esacode, organizacion centrada en IA para lenguas africanas, y se publico en noviembre de 2026.
 
-La relevancia del modelo está en su enfoque en una lengua de bajos recursos: el peul apenas cuenta con sistemas ASR de calidad disponibles, y la mayoría de los modelos multilingües rinden mal en esta lengua. Según la model card, reco-peul alcanza un 35,1 % de tasa de error de palabras (WER) en 150 frases nunca vistas, frente al 55,6 % de Meta omniASR CTC 1B en el mismo conjunto de prueba. Además, solo un 9,2 % de las letras son erróneas, lo que indica que buena parte de los errores son variaciones ortográficas (vocales largas, palabras unidas o separadas) y no fallos de comprensión.
+El modelo parte de w2v-BERT 2.0 de Meta (licencia MIT) y se ha ajustado con una cabeza CTC sobre la parte fula del corpus Google WAXAL: 23.881 frases transcritas y 124,4 horas de audio. El resultado es un modelo de 2,4 GB en el repositorio que alcanza un 36,4 % de WER y un 9,2 % de CER en decodificacion greedy sobre 852 frases de 23 hablantes nunca vistos durante el entrenamiento.
 
-El modelo se distribuye como un checkpoint de 2,4 GB en formato safetensors, con un modelo de lenguaje KenLM 3-gramas opcional que el autor recomienda no usar porque empeora ligeramente los resultados. Está pensado para transcripción de audio a 16 kHz mono y su uso principal es la transcripción de habla peul en contextos de documentación lingüística, servicios públicos y aplicaciones de accesibilidad.
+Su relevancia radica en que cubre una lengua de bajos recursos con una licencia permisiva (CC-BY 4.0) y un rendimiento declarado superior al de Meta omniASR CTC 1B (35,1 % frente a 55,6 % de WER en el banco de pruebas de 150 frases del autor), lo que facilita la integracion en aplicaciones de transcripcion y traduccion para fula.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | w2v-BERT 2.0 (encoder convolucional + transformer) con cabeza CTC |
+| Arquitectura | w2v-BERT 2.0 (transformer de auto-supervision para audio) con cabeza CTC |
 | Parametros totales | no disponible |
-| Parametros activos | no aplica (no es MoE) |
-| Longitud de contexto | no disponible (modelo ASR; ventana de audio no especificada) |
-| Tipos de cuantizacion | no disponible (pesos en safetensors; no se documentan cuantizaciones) |
-| Idiomas soportados | peul / fulfulde (`ff`) |
-| Licencia | CC-BY 4.0 |
-| Formato de pesos | safetensors |
+| Parametros activos | no disponible (no es MoE) |
+| Longitud de contexto | no disponible (modelo de audio; entrada a 16 kHz mono) |
+| Tipos de cuantizacion | no disponible (pesos en safetensors, sin variantes GGUF declaradas) |
+| Idiomas soportados | fula (fulfulde, pulaar, peul; codigo ff) |
+| Licencia | cc-by-4.0 |
+| Formato de pesos | safetensors (subcarpeta ful/modele) |
 
 ## Arquitectura y entrenamiento
 
-El modelo reutiliza el encoder de facebook/w2v-bert-2.0, una arquitectura híbrida que combina un extractor de características convolucional con un transformer, preentrenado por Meta con aprendizaje autosupervisado sobre audio multilingüe. Sobre ese encoder, esacode añade una cabeza de clasificación CTC y ajusta el conjunto con datos etiquetados de peul. El entrenamiento se realizó durante 10 épocas en precisión bf16 sobre una GPU A100 de 80 GB en RunPod, conservando el checkpoint con mejor resultado en validación (37,9 % de WER en validación).
+El modelo se construye sobre facebook/w2v-bert-2.0, un encoder de audio basado en transformer preentrenado con auto-supervision, al que se le anade una cabeza de clasificacion CTC para reconocimiento del habla. Se ha ajustado durante 10 epocas en bf16, conservando la mejor epoca segun la perdida de validacion (37,9 % de WER en validacion).
 
-Los datos de entrenamiento provienen del corpus WAXAL de Google (licencia CC-BY 4.0), concretamente 23.881 frases transcritas que suman 124,4 horas de audio. Se trata de descripciones de imágenes grabadas en voz alta, con una ortografía relativamente libre según el transcriptor. La partición se hizo por hablante, de modo que ninguna voz aparece simultáneamente en entrenamiento, validación y test. También se entrenó un modelo de lenguaje KenLM de 3-gramas sobre las frases de entrenamiento (`lm/ful3.bin`), aunque el autor indica que no mejora el resultado y recomienda el decodificado simple.
+Los datos de entrenamiento proceden de la parte fula de Google WAXAL (CC-BY 4.0): 23.881 frases transcritas, 124,4 horas de descripciones de imagenes habladas. La particion entre entrenamiento, validacion y test es disjunta por hablante (speaker-disjoint), de modo que ningun hablante aparece en mas de una particion. La ortografia de las transcripciones varia entre transcriptores. El repositorio incluye ademas un modelo de lenguaje KenLM 3-gram (`lm/ful3.bin`), no usado por defecto, y ficheros de evaluacion, logs de entrenamiento y sumas de comprobacion sha256.
 
 ## Capacidades
 
-- Transcripción de voz a texto en peul (fulfulde) a partir de audio de 16 kHz mono.
-- Reconocimiento robusto a variaciones ortográficas: solo un 9,2 % de letras erróneas en el conjunto de test, con muchos errores limitados a vocales largas y segmentación de palabras.
-- Funcionamiento sin modelo de lenguaje externo (decodificado simple), lo que simplifica el despliegue.
-- No soporta tool calling ni function calling: es un modelo puramente ASR.
-- No dispone de modo de razonamiento, visión, audio generativo ni capacidades de agente.
-- Capacidad multilingüe limitada al peul; no se documenta soporte para otras lenguas.
-- Integrable en pipelines ASR estándar mediante la librería Transformers (w2v-BERT + CTC).
+- Reconocimiento automatico del habla para fula (fulfulde, pulaar, peul) a partir de audio de 16 kHz mono.
+- Decodificacion CTC greedy, recomendada por el autor, con 36,4 % de WER y 9,2 % de CER en el test speaker-disjoint.
+- Decodificacion con modelo de lenguaje KenLM 3-gram opcional (38,4 % de WER, 10,0 % de CER).
+- Integracion nativa con transformers 5.x mediante `Wav2Vec2BertForCTC` y `Wav2Vec2BertProcessor`.
+- No se declaran capacidades de tool calling, agentes, vision ni audio generativo.
 
 ## Casos de uso
 
-- Documentación lingüística de campo: transcripción automática de grabaciones de hablantes nativos de peul para corpus y archivos lingüísticos, aprovechando las 124,4 horas de dominio de entrenamiento (descripciones de imágenes) y el bajo error de letras.
-- Servicios públicos en regiones fulanohablantes: subtitulado o transcripción de consultas ciudadanas en oficinas de atención, con revisión humana posterior dado el 35 % de WER.
-- Accesibilidad: generación de subtítulos para vídeo y audio en peul en plataformas educativas o medios comunitarios.
-- Investigación en ASR de bajos recursos: modelo de referencia y punto de partida para fine-tuning con otros corpus de peul o lenguas cercanas, gracias a la licencia CC-BY 4.0 y a los pesos en safetensors.
-- Aplicaciones de voz en atención al cliente: transcripción de llamadas para su clasificación y enrutamiento, asumiendo corrección ortográfica posterior.
-- Evaluación comparativa de sistemas ASR: uso del conjunto de test documentado (852 frases, 4,5 h, 23 voces) como referencia para comparar otros modelos en peul.
-- Herramientas de aprendizaje de lengua: transcripción de ejercicios orales para estudiantes de fulfulde, con la salvedad de revisar las variantes ortográficas.
+- Transcripcion de descripciones de imagenes y corpus de habla fula: el modelo esta entrenado precisamente con ese dominio (WAXAL), por lo que es adecuado para digitalizar y anotar audio de describidores de imagenes y material similar.
+- Aplicaciones moviles de traduccion y aprendizaje de lenguas africanas: esacode lo integra en su app para mas de 40 lenguas africanas; el modelo permite convertir voz en texto fula como paso previo a la traduccion.
+- Subtitulacion y documentacion de entrevistas en fula: sobre audio limpio de 16 kHz mono, la decodificacion greedy produce texto legible con un 9,2 % de caracteres erroneos, util para transcripciones revisables.
+- Investigacion en lenguas de bajos recursos: sirve como linea base reproducible (particion speaker-disjoint, metricas WER/CER, licencia CC-BY) para comparar experimentos con fula.
+- Sistemas de atencion por voz en fula: el modelo puede alimentar un pipeline de STT conectado a un traductor o a un sistema de respuesta, siempre que el dominio de audio sea cercano al de entrenamiento.
+- Generacion de datos para otros modelos de fula: su salida puede usarse como pseudo-etiquetado preliminar de audio no anotado, seguido de revision humana.
 
 ## Benchmarks y rendimiento
 
-Resultados publicados en la model card sobre 852 frases (4,5 h) de 23 voces no vistas durante el entrenamiento:
+Resultados declarados por el autor (no verificados):
 
-| Decodificado | WER | WER sin acentos | Tasa de error de letras |
-|---|---|---|---|
-| esacode, decodificado simple | 36,4 % | 36,4 % | 9,2 % |
-| esacode + modelo de lenguaje KenLM | 38,4 % | 38,3 % | 10,0 % |
-
-Comparativa del banco de pruebas esacode (diciembre de 2026, 150 frases nunca vistas, mismo conjunto para todos los modelos):
-
-| Modelo | WER |
-|---|---|
-| reco-peul (esacode) | 35,1 % |
-| Meta omniASR CTC 1B | 55,6 % |
-
-No se han publicado resultados de benchmarks estándar (MMLU, HumanEval, GSM8K) porque no aplican a un modelo ASR.
+| Evaluacion | WER | CER |
+|---|---|---|
+| WAXAL Fula, test speaker-disjoint por esacode (852 frases, 4,5 h, 23 hablantes), decoding greedy | 36,4 % | 9,2 % |
+| Misma evaluacion con modelo de lenguaje 3-gram | 38,4 % | 10,0 % |
+| Validacion (mejor epoca) | 37,9 % | no disponible |
+| Banco de pruebas de 150 frases no vistas, esacode reco-peul | 35,1 % | no disponible |
+| Banco de pruebas de 150 frases no vistas, Meta omniASR CTC 1B | 55,6 % | no disponible |
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible de forma explícita; el checkpoint ocupa 2,4 GB en safetensors, por lo que en fp16 la inferencia requiere del orden de 3-4 GB de VRAM, aunque el dato no está confirmado por el autor.
-- GPU recomendadas: A100 80 GB para entrenamiento (según la model card); para inferencia, cualquier GPU con al menos 4-6 GB de VRAM debería ser suficiente, aunque no se documenta.
-- Cabe en GPU de consumo: previsiblemente sí en RTX 3060, RTX 4060, RTX 4090 y similares, dado el tamaño del checkpoint, si bien no hay confirmación oficial.
-- Opciones de despliegue: la model card remite al README del modelo éwé de esacode para el código de uso, basado en Transformers; no se documentan integraciones con vLLM, llama.cpp, Ollama o TGI (estas herramientas no están orientadas a ASR).
-- Latencia y throughput: no disponibles.
+- El repositorio ocupa 2,4 GB en safetensors; el numero de parametros no se declara, pero el modelo base w2v-BERT 2.0 es de escala grande, por lo que se recomienda GPU con al menos 16 GB de VRAM para inferencia en bf16/fp16.
+- GPU recomendadas: A100, H100 o similar para procesar lotes; una RTX 4090 o RTX 3090 puede ejecutar inferencia en fp16 si el modelo cabe en memoria (dato de parametros no disponible para confirmarlo).
+- En CPU es posible pero lento; no se publican cifras de latencia ni throughput.
+- Opciones de despliegue: transformers 5.x, PyTorch y soundfile (segun el quick start de la model card). No se declaran recetas para vLLM, llama.cpp, Ollama ni TGI, dado que no hay pesos GGUF.
+- El modelo de lenguaje KenLM opcional requiere recursos adicionales para decodificacion con LM.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto / audio | WER en peul (banco esacode) | Licencia | Disponibilidad |
+| Modelo | Parametros | Contexto | WER (banco esacode 150 frases) | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| reco-peul (esacode) | no disponible | audio 16 kHz mono | 35,1 % | CC-BY 4.0 | Hugging Face |
-| Meta omniASR CTC 1B | 1.000 M (aprox.) | no disponible | 55,6 % | no disponible en la información | no disponible en la información |
-| facebook/w2v-bert-2.0 (base) | no disponible | no disponible | no disponible (modelo base sin ajuste a peul) | MIT | Hugging Face |
+| esacode reco-peul | no disponible | no disponible (audio 16 kHz) | 35,1 % | CC-BY 4.0 | Hugging Face |
+| Meta omniASR CTC 1B | 1B | no disponible | 55,6 % | no disponible en la informacion | no disponible en la informacion |
+| facebook/w2v-bert-2.0 (base) | no disponible en la informacion | no disponible | no disponible (no es ASR de fula) | MIT | Hugging Face |
+| Meta omniASR CTC 1B | no disponible | no disponible | no disponible | no disponible | no disponible |
+
+Nota: los datos de Meta omniASR CTC 1B proceden de la comparativa declarada por el autor; no se dispone de la licencia ni del acceso de ese modelo en la informacion proporcionada.
 
 ## Limitaciones y advertencias
 
-- WER del 36,4 % en test: aunque el texto es legible, requiere revisión humana en aplicaciones críticas.
-- La mayoría de los errores son ortográficos (vocales largas, palabras unidas o separadas), no de comprensión; conviene normalizar la salida si se compara con referencias ortográficas estrictas.
-- El modelo se entrenó exclusivamente con descripciones de imágenes de WAXAL, por lo que puede degradarse en otros dominios (conversación espontánea, ruido, acentos no representados).
-- Solo soporta peul; no es multilingüe y no se documenta su comportamiento en otras lenguas.
-- El modelo de lenguaje KenLM empeora el resultado (38,4 % frente a 36,4 %), por lo que no debe usarse por defecto.
-- Licencia CC-BY 4.0: exige atribución a esacode y a la fuente de datos (WAXAL de Google) en cualquier oferta comercial.
-- Sesgos y alucinaciones: no se documentan sesgos específicos, pero al ser un modelo ASR puede producir transcripciones plausibles en audio de baja calidad.
-- No se especifican parámetros totales, ventana de audio máxima, latencia ni cuantizaciones soportadas, lo que limita la planificación de despliegues a gran escala.
+- El entrenamiento se basa en descripciones de imagenes habladas: conversaciones, audio con ruido y otros dialectos de fula se transcribiran con menos precision.
+- La ortografia refleja las convenciones de los transcriptores de WAXAL y no esta completamente estandarizada; la mayoria de los errores de palabra son variantes de escritura (vocales largas, palabras separadas o unidas), no palabras mal oidas.
+- Riesgo de alucinacion no cuantificado, pero propio de un decodificador CTC sobre audio fuera de dominio.
+- Requiere audio de 16 kHz mono; otras frecuencias o canales pueden degradar la salida si no se remuestrean.
+- Los resultados de benchmark estan declarados por el autor y marcados como no verificados en el model-index.
+- Uso comercial permitido bajo CC-BY 4.0, con obligacion de atribuir a esacode y a Google WAXAL, fuente de los datos.
+- La decodificacion con KenLM 3-gram empeora el WER y el CER respecto a la decodificacion greedy en la evaluacion del autor.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/esacodeorg/reco-peul
-- Modelo base: https://huggingface.co/facebook/w2v-bert-2.0
-- Corpus WAXAL: https://huggingface.co/datasets/google/WaxalNLP
-- Sitio de esacode: https://esacode.org
-- GitHub de esacode: https://github.com/esacodeorg
+- Modelo base w2v-BERT 2.0: https://huggingface.co/facebook/w2v-bert-2.0
+- Dataset Google WAXAL: https://huggingface.co/datasets/google/WaxalNLP
+- Web de esacode: https://esacode.org
+- Modelos relacionados: https://huggingface.co/esacodeorg/reco-fon, https://huggingface.co/esacodeorg/reco-ewe, https://huggingface.co/esacodeorg/trad-fon
+- GitHub: https://github.com/esacodeorg
 - LinkedIn: https://www.linkedin.com/company/esacodeorg
-- Facebook: https://www.facebook.com/esacodeorg
-- Instagram: https://www.instagram.com/esacodeorg
-- X: https://twitter.com/esacodeorg
 - TikTok: https://www.tiktok.com/@esacodeorg
-- YouTube: https://www.youtube.com/@esacodeorg
 - Contacto: contact@esacode.org

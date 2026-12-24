@@ -2,89 +2,99 @@
 
 ## Resumen
 
-RiverFlash es un motor de inferencia multimedia nativo en C++20/HIP para la GPU integrada AMD Radeon 8060S (gfx1151, RDNA 3.5) del Ryzen AI Max+ 395 (Strix Halo). No es un modelo de pesos en si: el repositorio de Hugging Face contiene documentacion, configuraciones verificadas y manifiestos de tensores, pero no aloja checkpoints. El proyecto deriva de Tela, de Sfumato AI, y ejecuta generacion de video y audio sincronizado con el pipeline MiniMax-H3, condicionamiento multi-referencia Ref2VA, decodificacion DWD de dos pasos y atencion dispersa Spark directamente sobre ROCm/HIP, sin PyTorch, sin runtime de ComfyUI y sin fallback a CPU.
+RiverFlash es un motor de inferencia multimedia nativo escrito en C++20 sobre HIP/ROCm, desarrollado por BlackRiverAI y derivado del proyecto Tela de Sfumato AI. No es un modelo de pesos en si, sino un runtime que ejecuta generacion de video con audio sincronizado (texto a video, imagen a video, video a video con referencias) sobre la GPU integrada AMD Radeon 8060S (gfx1151, RDNA 3.5) del Ryzen AI Max+ 395, es decir, la plataforma Strix Halo con memoria unificada.
 
-La relevancia de RiverFlash radica en que demuestra inferencia de un modelo de difusion de video de gran tamano (DiT de 19,5 GiB en INT8) sobre hardware de consumo con memoria unificada de 128 GB, evitando el stack CUDA. La arquitectura combina un DiT MiniMax-H3 (FL2VA o Ref2VA, 932 tensores en INT8 ConvRot), un text encoder Qwen3-VL de 8B con clave de calibracion Plato hacia el espacio de 5120 dimensiones del H3 de 32B, VAEs de video y audio, y adaptadores LoRA para Ref2VA y DWD. El proyecto se publica bajo Business Source License 1.1 y solo valida de extremo a extremo la configuracion gfx1151 descrita.
+El proposito del proyecto es evitar por completo el stack PyTorch y el runtime de ComfyUI en ROCm, ofreciendo un binario nativo (`rf_cli`) que ejecuta el pipeline MiniMax-H3 con acondicionamiento Ref2VA multipreferencia, decodificacion DWD pi-H3 1.5 en 2 o 4 pasos, codificacion de texto con Qwen3.8 27B en W4A8, VAE LynnReal Light y un stack de atencion V8 con SLA, BlockSparse e INT8 SageAttention, ademas de reescalado de video RelayVSR x2/x4.
+
+Es relevante porque demuestra inferencia nativa de generacion de video de difusion en hardware consumer AMD con memoria unificada, un nicho tradicionalmente cubierto solo por GPUs NVIDIA. El repositorio de Hugging Face no aloja pesos: contiene documentacion, configuraciones verificadas y manifiestos de tensores; los checkpoints se obtienen por separado bajo sus propias licencias.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Motor de inferencia C++20/HIP sobre pipeline de difusion MiniMax-H3 (DiT + text encoder Qwen3-VL + VAEs + LoRA) |
-| Parametros totales | No disponible (el DiT INT8 pesa 19,5 GiB; el text encoder Qwen3-VL 8B pesa 8,7 GiB) |
-| Parametros activos | No disponible (no es MoE) |
-| Longitud de contexto | No disponible |
-| Tipos de cuantizacion | INT8 ConvRot (DiT, text encoder, VAE de video, adaptador DWD); BF16 (adaptador Ref2VA); FP32 (VAE de audio) |
+| Arquitectura | Motor de inferencia C++20/HIP; pipeline de difusion DiT para video y audio (MiniMax-H3) con codificador Qwen3.8 27B |
+| Parametros totales | No aplica al runtime; checkpoints externos (codificador Qwen3.8 27B, DiT MiniMax-H3 FL2VA/Ref2VA) |
+| Parametros activos | No disponible |
+| Longitud de contexto | No disponible como ventana de texto; umbral tecnico de secuencia: 8192 filas para cambiar de kernel de atencion |
+| Tipos de cuantizacion | INT8 (DiT, texto, VAE de video), W4A8 (codificador de texto), ConvRot, adaptador DWD INT8 |
 | Idiomas soportados | No disponible |
-| Licencia | Business Source License 1.1 (Copyright 2026 ScrapeGraphAI Inc., d/b/a Sfumato AI) |
-| Formato de pesos | Safetensors (checkpoints externos, no alojados en el repositorio) |
+| Licencia | Business Source License 1.1 (copyright 2026 ScrapeGraphAI Inc., d/b/a Sfumato AI) |
+| Formato de pesos | No aloja pesos; referencias a checkpoints `.safetensors` externos |
 
 ## Arquitectura y entrenamiento
 
-RiverFlash es un motor de inferencia, no un modelo entrenado por BlackRiverAI. El pipeline subyacente es MiniMax-H3: un DiT de difusion para video con audio sincronizado, acompanado de un text encoder Qwen3-VL (8B en la configuracion validada, con clave Plato de calibracion ridge 8B→H3 5120-d; tambien se soporta el encoder oficial Qwen3-VL 32B de H3 sin clave Plato), un VAE de video de 36 capas en INT8 ConvRot y un VAE de audio FP32 a 32 kHz estereo. Sobre esta base se anaden dos adaptadores LoRA: uno Ref2VA en BF16 (1,8 GiB) para condicionamiento multi-referencia y otro DWD de dos pasos en INT8 ConvRot (2,19 GB) para decodificacion acelerada.
+RiverFlash es un motor de ejecucion, no un modelo entrenado, por lo que no hay datos de entrenamiento propios ni proceso de RLHF/DPO documentado. Su arquitectura tecnica consiste en kernels HIP escritos a mano con rocWMMA 2.2.1 y hipBLAS, compilados con clang 23 y CMake 4.2. El pipeline de generacion combina un DiT de difusion (MiniMax-H3 en variantes FL2VA y Ref2VA) con un codificador de texto Qwen3.8 27B en W4A8, una VAE de video LynnReal Light en INT8 y un adaptador DWD pi-H3 1.5 que permite muestreo en 2 o 4 pasos con sampler pi-Flow (shift 12/3, CFG 1.0).
 
-Las innovaciones tecnicas destacables son la decodificacion DWD (pi-H3 1.5, dos pasos) que permite muestrear con `--steps 2` y sampler `piflow`, la atencion dispersa Spark con umbral configurable (`--spark-min-rows 4096`), y la cuantizacion ConvRot con redondeo estocastico con semilla aplicado al plegar el adaptador Ref2VA. El backend HIP implementa kernels propios (rocWMMA 2.2.1, hipBLAS) y no depende de PyTorch ni de ComfyUI. No se dispone de informacion sobre datos de entrenamiento, numero de tokens ni procesos de RLHF/DPO, ya que el proyecto no entrena modelos.
+El stack de atencion V8 integra SLA, BlockSparse y un kernel INT8 SageAttention tomado de Comfy Kitchen; por debajo de `min_seq_len=8192` filas se usa el kernel denso `ck.int8_attention` y por encima entra el stack V8 nativo. Se incluye tambien atencion dispersa Spark, reescalado RelayVSR x2/x4 y un sink de token0 conarrollo Plato cargado desde el directorio de claves. El proyecto incorpora la malla de frames H3 de 5+17n y genera audio sincronizado de forma nativa, sin recurrir a CPU ni a PyTorch.
 
 ## Capacidades
 
-- Generacion de video texto-a-video con audio sincronizado (pipeline `text-to-video`).
-- Condicionamiento multi-referencia Ref2VA con hasta cuatro imagenes de referencia (`--ref` repetible).
-- Decodificacion DWD de dos pasos con sampler `piflow` y control de `shift` y `cfg`.
-- Atencion dispersa Spark configurable para reducir coste de atencion en secuencias largas.
-- Generacion de audio opcional (`--audio generate`) a 32 kHz estereo.
-- Codificacion de referencias y guias mediante el encoder del VAE de video.
-- Ejecucion nativa en ROCm/HIP sobre gfx1151 sin fallback a CPU.
-- No se documentan capacidades de tool calling, agentes, razonamiento multi-paso ni multilingues.
+- Generacion de video a partir de texto (T2VA), imagen inicial (I2VA), imagen final (L2VA) y primer y ultimo frame (FL2VA).
+- Acondicionamiento multipreferencia Ref2VA con hasta cuatro imagenes de referencia independientes.
+- Generacion de audio sincronizado con el video de forma nativa.
+- Codificacion de texto con Qwen3.8 27B en cuantizacion W4A8 y claves Plato con sink de token0.
+- Decodificacion acelerada DWD pi-H3 1.5 en 2 o 4 pasos.
+- Reescalado de video RelayVSR x2 y x4 integrado en el mismo motor.
+- Atencion dispersa (SLA, BlockSparse, Spark) para secuencias largas.
+- Inferencia nativa en ROCm/HIP sobre gfx1151 sin PyTorch, sin ComfyUI y sin fallback a CPU.
+- Integracion con Riverfield para lanzar apps de escritorio (`h3-ref2va-riverflash`, `h3-fl2va-riverflash`) y ejecutar SuperPrompt mediante MCP.
+- Capacidad de generar prompts mediante SuperPrompt sin validadores semanticos ni reescritura de prompts.
 
 ## Casos de uso
 
-- Generacion de clips de video con audio para prototipado creativo: el motor permite renderizar 311 frames a 832x480 con cuatro imagenes de referencia y audio generado en una sola pasada sobre un Ryzen AI Max+ 395, lo que resulta adecuado para iteracion rapida sin GPU dedicada.
-- Investigacion en difusion de video sobre hardware AMD: al ser un backend HIP nativo sin PyTorch, sirve como banco de pruebas para kernels rocWMMA, atencion dispersa Spark y cuantizacion ConvRot en gfx1151.
-- Evaluacion de decodificacion DWD: el adaptador de dos pasos permite comparar calidad y latencia frente a muestreo completo con el mismo checkpoint, util para estudiar trade-offs de pasos y shift.
-- Condicionamiento multi-referencia para consistencia de personaje o estilo: Ref2VA con cuatro imagenes de referencia permite mantener identidad visual entre frames en flujos de generacion de video corto.
-- Integracion en pipelines C++ de produccion multimedia: al exponerse como binario `rf_cli` con argumentos de linea de comandos y manifiestos SHA-256, se puede orquestar desde scripts de render por lotes.
-- Validacion de compatibilidad de checkpoints: los manifiestos metadata-only y los hashes permiten verificar que los pesos externos de MiniMax-H3 coinciden con la configuracion validada antes de desplegar.
-- Despliegue en entornos con memoria unificada: con 128 GB de LPDDR5X y 112 GiB visibles a HIP, el motor cabe junto a los checkpoints INT8 y permite ejecutar el pipeline completo en un solo nodo de consumo.
+- Generacion de clips cortos con dialogo y audio sincronizado en equipos con Ryzen AI Max+ 395: el motor ejecuta el pipeline completo en la GPU integrada con 112 GiB visibles de memoria unificada, evitando CUDA y PyTorch.
+- Prototipado de video a partir de imagen inicial o de primer y ultimo frame: la app `h3-fl2va-riverflash` expone tres modos (T2VA, I2VA, L2VA, FL2VA) utiles para animar fotografias o previsualizar planos.
+- Creacion de personajes consistentes con Ref2VA: hasta cuatro imagenes de referencia independientes permiten fijar identidad en varias generaciones sin reentrenamiento.
+- Postproduccion con reescalado integrado: RelayVSR x2/x4 eleva la resolucion dentro del mismo binario, reduciendo la necesidad de herramientas externas.
+- Despliegue de avances en movimiento sobre hardware local sin NVIDIA: reduce costes frente a alquiler de GPUs y permite iterar en un portatil o mini PC con Strix Halo.
+- Integracion con flujos creativos basados en prompting asistido: SuperPrompt y MCP permiten compilar briefs y enviarlos al motor sin bucles obligatorios de reparacion.
+- Evaluacion tecnica de stacks de atencion cuantizada: los smoke tests `rf_attn_smoke`, `rf_dwd_smoke`, `rf_spark_smoke` y otros permiten validar cada kernel de forma aislada.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible.
+No se han publicado resultados de benchmarks en la informacion disponible. El repositorio remite a `hip/RESULTS.md` en GitHub para logs y evidencias de calidad, que no forman parte del material proporcionado. Los parametros documentados incluyen resolucion `320x192`, 5 frames, 2 pasos, sampler pi-Flow con shift 12/3 y CFG 1.0 en el comando de paridad V8 verificado.
 
 ## Requisitos de hardware
 
-- VRAM/memoria estimada: el pipeline completo en INT8 requiere aproximadamente 19,5 GiB (DiT) + 8,7 GiB (text encoder) + 2,6 GiB (VAE de video) + 0,6 GiB (VAE de audio) + 1,8 GiB (LoRA Ref2VA) + 2,19 GB (adaptador DWD) + 80 MiB (clave Plato), es decir, del orden de 35-36 GiB de pesos, mas activaciones y buffers de atencion; la configuracion validada dispone de 112 GiB visibles a HIP.
-- GPU recomendada: AMD Radeon 8060S iGPU (gfx1151, RDNA 3.5, wave32, 20 CUs) en Ryzen AI Max+ 395; es la unica configuracion validada de extremo a extremo. Otras GPU AMD no estan probadas.
-- No cabe en GPU de consumo con VRAM dedicada convencional (24 GB o menos) por el tamano agregado de los checkpoints; requiere memoria unificada de gran capacidad como la de Strix Halo.
-- Opciones de despliegue: binario nativo `hip/build/engine/rf_cli` compilado con CMake >= 3.28, Ninja y clang C++20 sobre ROCm 10 / HIP 7 con rocWMMA 2.2.1 y hipBLAS. No hay binarios precompilados. No se soportan vLLM, llama.cpp, Ollama ni TGI.
+- VRAM: no disponible como cifra cerrada; la configuracion validada usa 128 GB LPDDR5X unificada con 112 GiB visibles a HIP.
+- GPU validada: AMD Radeon 8060S iGPU (gfx1151, RDNA 3.5, wave32, 20 CUs) en Ryzen AI Max+ 395.
+- Otras GPUs AMD: no testadas segun la documentacion.
+- GPU NVIDIA: el arbol CUDA de referencia esta en GitHub pero no forma parte del backend HIP de RiverFlash.
+- Software: Ubuntu 26.04, ROCm core-10.0 / HIP 7.15, clang 23, rocWMMA 2.2.1, hipBLAS, CMake 4.2 o superior, Ninja y compilador C++20.
+- No hay binarios precompilados; hay que compilar con `cmake -S hip -B hip/build`.
+- Despliegue: binario nativo `hip/build/engine/rf_cli`; no se menciona soporte para vLLM, llama.cpp, Ollama ni TGI.
 - Latencia y throughput: no disponibles en la informacion proporcionada.
+- No cabe en GPUs consumer de 16-24 GB en el estado actual: el proyecto esta disenado para memoria unificada del tamano de Strix Halo.
 
 ## Comparativa con modelos similares
 
-| Modelo | Tipo | Parametros | Contexto | Licencia | Disponibilidad |
-|---|---|---|---|---|---|
-| RiverFlash | Motor de inferencia C++20/HIP para MiniMax-H3 | No aplica (checkpoints externos: DiT 19,5 GiB INT8 + Qwen3-VL 8B) | No disponible | Business Source License 1.1 | Repositorio GitHub y Hugging Face con manifiestos, sin pesos |
-| Tela (Sfumato AI) | Motor de inferencia upstream (CUDA/HIP) | No aplica | No disponible | Business Source License 1.1 | GitHub sfumato-ai/tela |
-| MiniMax-H3 (upstream) | Modelo de difusion de video con audio | DiT 32B segun referencia al encoder H3 32B | No disponible | Licencia upstream propia | Checkpoints bajo licencia upstream |
-
-No se dispone de datos de benchmarks ni de otros motores comparables en la informacion proporcionada.
+| Aspecto | RiverFlash | Tela (upstream Sfumato AI) | Pipeline ComfyUI con MiniMax-H3 |
+|---|---|---|---|
+| Naturaleza | Motor nativo C++/HIP | Motor de inferencia upstream | Runtime basado en PyTorch |
+| Hardware objetivo | AMD gfx1151 (Strix Halo) | No especificado en la informacion | GPU NVIDIA/AMD con PyTorch |
+| Dependencia PyTorch | No | No disponible | Si |
+| Licencia | Business Source License 1.1 | Business Source License 1.1 | Licencia de ComfyUI |
+| Pesos incluidos | No (solo manifiestos) | No disponible | No, se cargan aparte |
+| Audio sincronizado | Nativo | Heredado de Tela | Depende del nodo |
 
 ## Limitaciones y advertencias
 
-- El repositorio no aloja pesos: solo contiene documentacion, configuraciones y manifiestos; los checkpoints deben obtenerse por separado bajo sus licencias upstream.
-- Solo se ha validado la configuracion gfx1151 (Ryzen AI Max+ 395, 128 GB, Ubuntu 26.04, ROCm core-10.0 / HIP 7.15); otras GPU AMD no estan probadas y el arbol CUDA upstream no forma parte del backend HIP.
-- No hay binarios precompilados; la compilacion requiere ROCm 10 / HIP 7, rocWMMA 2.2.1, hipBLAS, CMake >= 3.28, Ninja y clang C++20.
-- La licencia Business Source License 1.1 restringe el uso comercial en produccion; es necesario revisar el archivo LICENSE del repositorio antes de desplegar.
-- Riesgo de alucinacion y sesgos: no disponible, al no tratarse de un modelo de lenguaje con evaluacion publicada.
-- Idiomas soportados: no disponible.
-- El adaptador Ref2VA se pliega en carga con redondeo estocastico ConvRot con semilla, lo que introduce variabilidad no determinista en la inferencia.
-- El decodificador del VAE de video se omite en modo DWD, por lo que la calidad depende del adaptador DWD de dos pasos.
-- El proyecto es independiente y no es una release oficial de Sfumato AI; el soporte y la evolucion dependen de BlackRiver-AI.
+- Solo se ha validado la configuracion gfx1151 del Ryzen AI Max+ 395; otras GPUs AMD no estan testeadas.
+- No hay binarios precompilados; el usuario debe compilar con ROCm 10, HIP 7, rocWMMA 2.2.1 y clang 23.
+- El repositorio no aloja pesos; los checkpoints (MiniMax-H3, Qwen3.8 27B, VAE LynnReal, adaptadores DWD, claves Plato) tienen licencias upstream propias y pueden restringir el uso comercial.
+- La licencia Business Source License 1.1 limita el uso en produccion comercial hasta la fecha de cambio de licencia correspondiente.
+- No es una release oficial de Sfumato AI; es un proyecto independiente derivado de Tela.
+- Riesgo de alucinacion y sesgos: no disponible en la documentacion proporcionada.
+- Idiomas soportados: no disponibles.
+- La eliminacion del fallback a CPU implica que no hay degradacion graciosa si la GPU o ROCm fallan.
+- La atencion cambia de kernel segun el umbral de 8192 filas, por lo que el comportamiento de calidad puede variar con la longitud de secuencia.
 
 ## Enlaces
 
 - Hugging Face: https://huggingface.co/BlackRiverAI/RiverFlash
 - Repositorio GitHub: https://github.com/BlackRiver-AI/RiverFlash
-- Upstream Tela: https://github.com/sfumato-ai/tela (commit 3fe81c80b3816c9b7093b0194d58de0f2c18cdc5)
-- Resultados y evidencia de kernels: https://github.com/BlackRiver-AI/RiverFlash/blob/main/hip/RESULTS.md
-- Documentacion del backend HIP: https://github.com/BlackRiver-AI/RiverFlash/blob/main/hip/README.md
+- README del motor: https://github.com/BlackRiver-AI/RiverFlash/blob/main/hip/README.md
+- Resultados tecnicos: https://github.com/BlackRiver-AI/RiverFlash/blob/main/hip/RESULTS.md
 - Modelos compatibles: https://github.com/BlackRiver-AI/RiverFlash/blob/main/MODELS.md
+- Proyecto upstream Tela: https://github.com/sfumato-ai/tela (commit 3fe81c80b3816c9b7093b0194d58de0f2c18cdc5)
+- Integracion Riverfield: https://github.com/ai-joe-git/riverfield

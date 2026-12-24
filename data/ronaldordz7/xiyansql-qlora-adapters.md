@@ -1,116 +1,97 @@
 # ronaldordz7/xiyansql-qlora-adapters
 
 ## Resumen
+`ronaldordz7/xiyansql-qlora-adapters` es un coleccion de adaptadores LoRA entrenados con QLoRA de 4 bits sobre el modelo base `XGenerationLab/XiYanSQL-QwenCoder-7B-2504` (7.000 millones de parametros). El modelo resuelve un problema muy acotado: traducir una solicitud estructurada en JSON (dominio, intencion, metricas, dimensiones, filtros, rango temporal, agrupacion y orden) junto al esquema de una base de datos PostgreSQL a una consulta SQL de solo lectura.
 
-`ronaldordz7/xiyansql-qlora-adapters` es un conjunto de adaptadores LoRA entrenados con QLoRA (cuantizacion en 4 bits) sobre el modelo base `XGenerationLab/XiYanSQL-QwenCoder-7B-2504`, un modelo de 7.000 millones de parametros especializado en generacion de SQL. El autor, `ronaldordz7`, publica cinco versiones de adaptadores orientadas a una tarea muy concreta: transformar una solicitud JSON estructurada (dominio, intencion, metricas, dimensiones, filtros, rango temporal, agrupacion y orden) junto con el esquema de una base de datos PostgreSQL en una consulta SQL de solo lectura.
-
-El interes del repositorio es metodologico mas que de proposito general: documenta de forma transparente el proceso iterativo de ajuste (de 100 a 964 ejemplos, con perdidas de entrenamiento que bajan de 0,468 a 0,087) y publica una evaluacion offline con metricas por AST mediante SQLGlot. No obstante, el entrenamiento se ha realizado sobre un unico esquema ERP sintetico denominado `los_betos` (ventas, compras y contabilidad), por lo que su utilidad fuera de ese dominio es muy limitada sin reentrenamiento.
-
-El repositorio ocupa 0,1 GB, no registra descargas y cuenta con 1 like en el momento de la consulta. La licencia declarada es Apache 2.0 y el idioma indicado es espanol.
+El autor es ronaldordz7 y el proyecto esta pensado para un ERP sintetico concreto denominado `los_betos` (modulos de ventas, compras y contabilidad). El repositorio aloja varias versiones de adaptadores (desde `v1.6.3_json_v10` hasta `v2.1_struct_qv_constant_s42`) con recetas de entrenamiento y resultados comparativos. Por su tamano reducido (0,1 GB para los adaptadores), estos se descargan aparte del modelo base, que no va incluido. Es relevante ahora como ejemplo practico de ajuste fino QLoRA ejecutable en GPU de consumo para text-to-SQL restringido a un dominio de negocio.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | LoRA (PEFT) sobre transformer causal del modelo base XiYanSQL-QwenCoder-7B-2504 |
-| Parametros totales | No disponible para los adaptadores; el modelo base tiene 7B |
+| Arquitectura | Adaptadores LoRA (PEFT, `task_type=CAUSAL_LM`) sobre transformer causal; modelo base XiYanSQL-QwenCoder-7B-2504 |
+| Parametros totales | No disponible el detalle del base (7.000 millones por el nombre del modelo); adaptadores con rango `r=8` |
 | Parametros activos | No aplica (no es MoE) |
 | Longitud de contexto | No disponible |
-| Tipos de cuantizacion | QLoRA 4-bit (bitsandbytes, `nf4`, compute dtype `bfloat16`) |
-| Idiomas soportados | Espanol (segun metadatos) |
-| Licencia | Apache 2.0 |
-| Formato de pesos | safetensors (adaptadores PEFT); libreria `peft` |
-
-Configuracion LoRA comun a todas las versiones:
-
-| Hiperparametro | Valor |
-|---|---|
-| `r` | 8 |
-| `lora_alpha` | 16 |
-| `lora_dropout` | 0.05 |
-| `target_modules` | `["q_proj", "v_proj"]` |
-| `task_type` | `CAUSAL_LM` |
-| Pico de VRAM en entrenamiento | Aproximadamente 9,5 GiB |
+| Tipos de cuantizacion | QLoRA 4-bit NF4 (double quant) con computo bf16 (bitsandbytes) |
+| Idiomas soportados | es (segun metadata del autor) |
+| Licencia | MIT para los adaptadores; modelo base Apache-2.0 |
+| Formato de pesos | Safetensors (PEFT), almacenado en subcarpetas por version; el repositorio ocupa 0,1 GB |
 
 ## Arquitectura y entrenamiento
+Los adaptadores se aplican sobre `q_proj` y `v_proj` del modelo base con `r=8`, `lora_alpha=16` y `lora_dropout=0.05`. El entrenamiento se hace con QLoRA en cuantizacion 4 bit NF4 (double quant, computo bf16), optimizador con tasa de aprendizaje constante de `1e-4` sin warmup, una epoca, tamano de lote 1 con acumulacion 4 y semilla 42. El pico de memoria de la GPU indicado por el autor es de aproximadamente 9,3 a 9,5 GiB.
 
-Los adaptadores se aplican sobre `XGenerationLab/XiYanSQL-QwenCoder-7B-2504`, un modelo causal de 7B orientado a text-to-SQL. El ajuste se realiza con QLoRA: el modelo base se carga cuantizado en 4 bits con bitsandbytes (`nf4`) y solo se entrenan las matrices de bajo rango en las proyecciones `q_proj` y `v_proj`, con rango 8 y alpha 16. El pico de memoria durante el entrenamiento se situa en torno a 9,5 GiB de VRAM.
-
-El repositorio documenta cinco versiones en subcarpetas independientes, cada una asociada a un dataset distinto:
-
-| Subcarpeta | Dataset | Ejemplos | Pasos | Train loss | Val loss |
-|---|---|---:|---:|---:|---:|
-| `v1.6.3_json_v10` | v1.6.3_json_v1.0 | 100 | 25 | 0.468 | 0.291 |
-| `v1.7_json_v10_balanced` | v1.7_json_v1.0_balanced | 400 | 100 | 0.168 | 0.128 |
-| `v1.7.1_json_v10_semantic` | v1.7.1_json_v1.0_semantic | 964 | 241 | 0.087 | 0.152 |
-| `v1.8.3_saldo_warmstart` | Warm-start de saldos contables | No disponible | 31 | No disponible | 0.124 |
-| `v1.9_curated_candidate` | v1.9_curated_candidate | 400 | 100 | 0.182 | 0.129 |
-
-No se documenta el numero de tokens de entrenamiento, la composicion detallada de los datasets ni si se aplico RLHF o DPO. El formato exacto del prompt (solicitud JSON mas esquema de base de datos) no se incluye en la model card y se remite a un repositorio de GitHub que en el momento de la consulta aparece como "proximamente".
+Hay seis versiones principales documentadas en la model card. Las primeras (`v1.6.3` con 100 ejemplos, `v1.7 balanced` con 400, `v1.7.1 semantic` con 964) usan perdida de validacion supervisada. Las versiones exploratorias `v2.0x` (635 ejemplos, 159 pasos, perdida media de entrenamiento 0,1326) y `v2.1` (784 ejemplos, 196 pasos, perdida media 0,1158) se entrenaron sin perdida de validacion y la seleccion se hizo con conjuntos DEV20 y EVAL30. Todos los datos pertenecen a un unico esquema sintetico de ERP, con un warm-start especifico para saldos contables (`v1.8.3_saldo_warmstart`).
 
 ## Capacidades
-
-- Generacion de SQL para PostgreSQL a partir de una solicitud JSON estructurada y del esquema de la base de datos.
-- Generacion restringida a consultas de solo lectura (`SELECT`), segun la descripcion del autor.
-- Interpretacion de campos estructurados: dominio, intencion, metricas, dimensiones, filtros, rango temporal, agrupacion y orden.
-- Especializacion en un dominio ERP sintetico (`los_betos`: ventas, compras y contabilidad).
-- Soporte de tool calling: no disponible.
-- Soporte de agentes y razonamiento multi-paso: no disponible.
-- Capacidades multilingues: el metadato declara espanol; no se documenta soporte de otros idiomas.
-- Capacidades especiales (modo thinking, vision, audio): no disponibles.
+- Generacion de SQL de PostgreSQL (solo lectura) a partir de una solicitud JSON estructurada y el esquema de base de datos.
+- Interpretacion de dominios de consulta (ventas, compras, contabilidad en el esquema `los_betos`).
+- Generacion de consultas con agregaciones (metricas y dimensiones), filtros, rangos temporales, agrupacion y orden.
+- Trabajo en modo greedy con `max_new_tokens=256` (ajuste reportado en evaluacion).
+- Modelo base con las capacidades heredadas de un LLM causal (generacion de texto, razonamiento y codigo), aunque el ajuste esta orientado al dominio ERP.
+- Soporte de tool calling y agentes en el modelo base: no disponible en la informacion.
+- Capacidades multilingues mas alla del castellano: no disponible.
 
 ## Casos de uso
-
-- Generacion de consultas analiticas sobre el ERP sintetico `los_betos`: el adaptador traduce una solicitud JSON con metricas y filtros a SQL de PostgreSQL, util como base para un asistente de informes internos en ese esquema concreto.
-- Prototipo de capa semantica para business intelligence: el modelo actua como traductor entre una representacion intermedia (JSON) y SQL, lo que permite que un frontend de BI emita peticiones estructuradas en lugar de texto libre.
-- Evaluacion de metodologia QLoRA en text-to-SQL: el repositorio documenta cinco iteraciones con perdidas y metricas por AST, por lo que sirve como referencia para disenar pipelines de ajuste incremental con presupuestos de VRAM de unos 9,5 GiB.
-- Integracion en pipelines de validacion automatica: las consultas generadas pueden validarse sintacticamente con SQLGlot antes de ejecutarse con un usuario de base de datos de solo lectura, lo que encaja en un flujo de CI que prueba regresiones de prompts y adaptadores.
-- Base para reentrenamiento en dominios propios: dado que los adaptadores son LoRA de rango 8 sobre un modelo base publico, es viable reutilizar la configuracion y sustituir el dataset por uno del esquema propio, manteniendo el coste de entrenamiento bajo.
-- Experimentacion academica con evaluacion por AST: las metricas publicadas (SQL parseable, EM AST normalizado, F1 de componentes con SQLGlot) permiten reproducir y comparar variantes de evaluacion en un conjunto de validacion congelado de 7 casos.
+- **Informes de ventas en un ERP interno**: el modelo traduce una peticion JSON con metricas (importe, unidades), dimensiones (cliente, producto) y filtros temporales a una consulta SQL de PostgreSQL sobre el esquema del ERP; el ajuste especifico sobre el esquema `los_betos` reduce la deriva del generador frente a un GGUF generico.
+- **Automatizacion de paneles y cuadros de mando**: un backend convierte la configuracion declarativa de un panel a SQL ejecutable y devuelve resultados; el adaptador `v1.7` es la version que el autor usa en produccion dentro del sistema Modelo R.
+- **Consulta asistida para contabilidad**: el calentamiento `v1.8.3_saldo_warmstart` esta entrenado para preguntas de saldo contable; util para extraer saldos acumulados sin que el usuario escriba SQL.
+- **Generacion de consultas en pruebas de integracion**: los adaptadores pueden usarse en pipelines de CI/CD para generar SQL de prueba a partir de especificaciones JSON, siempre con un usuario de PostgreSQL de solo lectura (restriccion que recomienda el propio autor).
+- **Prototipado de nuevos dominios de datos**: la receta y los scripts publicados en el repositorio permiten reentrenar los adaptadores para otro esquema; el `v2.1`, con 784 ejemplos, sirve como referencia de coste de entrenamiento (196 pasos).
+- **Formacion sobre text-to-SQL con QLoRA**: el repositorio de configuraciones y estadisticas de perdida se puede usar como ejemplo reproducible para aprender el ajuste de un modelo de 7B en una GPU de 8 GB (con desborde a memoria compartida).
 
 ## Benchmarks y rendimiento
-
-Evaluacion offline sobre 7 casos de validacion congelados, generacion greedy y `max_new_tokens=256`; metricas por AST con SQLGlot, que no equivalen al exact match oficial de Spider:
+Evaluacion offline del autor con 7 casos de validacion congelados, generacion greedy (`max_new_tokens=256`) y metricas por AST con SQLGlot (no equivalen a EM oficial de Spider):
 
 | Adapter | SQL parseable | EM AST normalizado | F1 componentes (micro) |
 |---|---:|---:|---:|
-| v1.7 balanced | 7/7 | 3/7 | 0.725 |
-| v1.8.3 saldo warm-start | 7/7 | 3/7 | 0.725 |
-| v1.9 curated | 7/7 | 3/7 | 0.710 |
+| v1.7 balanced | 7/7 | 3/7 | 0,725 |
+| v1.8.3 saldo warm-start | 7/7 | 3/7 | 0,725 |
+| v1.9 curated | 7/7 | 3/7 | 0,710 |
 
-El propio autor advierte que el conjunto de validacion es muy pequeno (n=7) y que estas cifras solo sirven para comparar versiones entre si, no como benchmark general. No se han publicado resultados de MMLU, HumanEval, GSM8K ni de benchmarks estandar de text-to-SQL como Spider o BIRD.
+Evaluacion de ejecucion (EX) en PostgreSQL local aislado:
+
+| Modelo | EX en EVAL30 (30 consultas) | EX en DEV20 (20 consultas) |
+|---|---:|---:|
+| Base (sin ajuste) | 46,7 % | 15,0 % |
+| QLoRA v2.0x | 53,3 % | 40,0 % |
+| QLoRA v2.1 | 66,7 % | 50,0 % |
+
+El propio autor califica estas cifras como exploratorias y no certificadas: los conjuntos son pequenos y escritos por el autor del proyecto, con una sola semilla y sin revision humana independiente. En el sistema integrado completo, la version `v1.7` obtiene 53,3 % de EX frente a 45,0 % de `v2.1` sobre 60 casos. No hay datos de benchmarks publicos tipo MMLU, HumanEval o Spider.
 
 ## Requisitos de hardware
-
-- VRAM estimada para inferencia: no disponible en la model card. El unico dato de memoria publicado es el pico de entrenamiento con QLoRA 4-bit, de aproximadamente 9,5 GiB.
-- El modelo base tiene 7B parametros; en cuantizacion 4-bit se situa en torno a 4-5 GB de pesos, por lo que cabe en GPU de consumo con 8 GB o mas, aunque el dato no esta confirmado por el autor.
-- GPU recomendadas: no disponibles en la informacion proporcionada. Por tamano del modelo base, serian aplicables tarjetas de 16-24 GB (RTX 4090, A10, L4) o superiores (A100, H100) para mayor throughput.
-- Opciones de despliegue: la model card solo documenta el flujo con `transformers` + `peft` + `bitsandbytes` (BitsAndBytesConfig con `load_in_4bit=True`, `nf4` y `bfloat16`). No se mencionan vLLM, llama.cpp, Ollama ni TGI; al tratarse de adaptadores PEFT sobre un modelo base, estos motores requeririan convertir o fusionar los adaptadores.
+- VRAM estimada: pico de 9,3 a 9,5 GiB segun el autor ejecutando el base en 4-bit NF4 con los adaptadores LoRA.
+- GPU recomendadas: no disponibles en la informacion; el autor indica que la receta cabe en una GPU de 8 GB con desborde a memoria compartida.
+- GPU de consumo: si cabe en 8 GB (por ejemplo, RTX 3060/4060 de 8 GB), con rendimiento penalizado por el desborde; en GPUs de 12-16 GB el margen es amplio.
+- Despliegue: el ejemplo de la model card usa `transformers` con `BitsAndBytesConfig` (4-bit NF4, computo bf16) combinado con `peft.PeftModel`. Opciones como vLLM, llama.cpp u Ollama no estan documentadas para estos adaptadores.
 - Latencia y throughput: no disponibles.
 
 ## Comparativa con modelos similares
 
-No se dispone de datos de rendimiento del modelo base XiYanSQL-QwenCoder-7B-2504 en la informacion proporcionada, por lo que la comparativa con alternativas de text-to-SQL (por ejemplo, otros modelos de la familia XiYanSQL o soluciones generalistas de 7B) no puede establecerse con cifras.
-
-| Modelo | Parametros | Contexto | Rendimiento publicado | Licencia | Disponibilidad |
+| Modelo | Parametros | Contexto | Text-to-SQL | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| ronaldordz7/xiyansql-qlora-adapters | Adaptadores LoRA sobre 7B | No disponible | EM AST 3/7 en validacion propia (n=7) | Apache 2.0 | Hugging Face |
-| XGenerationLab/XiYanSQL-QwenCoder-7B-2504 | 7B | No disponible | No disponible en esta ficha | No disponible en esta ficha | Hugging Face (modelo base) |
-| Alternativas de text-to-SQL de 7B | No disponible | No disponible | No disponible | No disponible | No disponible |
+| Este adaptador (sobre XiYanSQL-QwenCoder-7B-2504) | Base de 7B, LoRA r=8 | No disponible | Especifico PostgreSQL, esquema ERP | MIT (adaptadores) / Apache-2.0 (base) | Hugging Face (repo de 0,1 GB) |
+| XGenerationLab/XiYanSQL-QwenCoder-7B-2504 (base) | 7B | No disponible | Generico de la familia XiYanSQL | Apache-2.0 | Hugging Face |
+| Modelos text-to-SQL genericos de la familia XiYanSQL | No disponible | No disponible | Si | Apache-2.0 (no verificada para todos) | No disponible |
+
+La comparativa con alternativas de terceros no esta soportada por la informacion proporcionada.
 
 ## Limitaciones y advertencias
-
-- Entrenado sobre un unico esquema ERP sintetico (`los_betos`); no se espera que generalice a otros esquemas sin reentrenar.
-- El conjunto de validacion tiene solo 7 casos, por lo que las metricas publicadas no son representativas de un rendimiento general.
-- El formato exacto del prompt (solicitud JSON mas esquema) no esta en la model card y depende de un repositorio de GitHub que aparece como "proximamente"; sin el, la reproducibilidad es limitada.
-- Riesgo de alucinacion en nombres de tablas, columnas o funciones SQL: el autor recomienda validar siempre el SQL generado y ejecutarlo con un usuario de base de datos de solo lectura.
-- Sesgos conocidos: no disponibles.
-- Restricciones de licencia: Apache 2.0 en los adaptadores; las condiciones del modelo base deben consultarse en su propia model card.
-- El repositorio no registra descargas y tiene 1 like, lo que indica ausencia de validacion por parte de la comunidad.
-- No se documentan longitudes de contexto soportadas ni comportamiento en consultas fuera del dominio de ventas, compras y contabilidad.
+- El modelo esta entrenado sobre un unico esquema sintetico (`los_betos`); no se espera generalizacion a otros esquemas sin reentrenar.
+- Las cifras de EX del `v2.0x` y del `v2.1` son exploratorias: conjuntos de 20 y 30 consultas, escritos por el autor, una sola semilla y sin revisar por terceros.
+- Los resultados de validacion de 7 casos del autor no son comparables con el EM oficial de Spider.
+- Riesgo de alucinacion en SQL: el autor recomienda validar siempre el SQL generado y ejecutarlo con un usuario de base de datos de solo lectura.
+- No hay perdida de validacion registrada para `v2.0x` ni `v2.1`; el proceso de seleccion dependio de conjuntos DEV/EVAL pequenos.
+- Las versiones `v2.0x` y `v2.1` no son las que el autor usa en produccion; en el sistema integrado, `v1.7` rinde mejor.
+- El repositorio tiene 0 descargas y 1 like en Hugging Face; no hay comunidad que haya validado los adaptadores.
+- Los adaptadores requieren descargar el modelo base por separado (no va incluido) y su tokenizer.
+- El formato exacto del prompt (JSON de solicitud + esquema) solo esta documentado en el repositorio de codigo, no en la model card.
+- No hay informacion sobre contexto maximo ni sobre comportamientos de seguridad con datos reales.
 
 ## Enlaces
-
-- Repositorio Hugging Face: https://huggingface.co/ronaldordz7/xiyansql-qlora-adapters
+- Repositorio de adaptadores en Hugging Face: https://huggingface.co/ronaldordz7/xiyansql-qlora-adapters
 - Modelo base: https://huggingface.co/XGenerationLab/XiYanSQL-QwenCoder-7B-2504
-- Repositorio de codigo y datasets: enlace al repositorio de GitHub no disponible en el momento de la consulta (la model card lo anuncia como "proximamente").
+- Codigo, datasets de configuracion y scripts de evaluacion: https://github.com/ronaldordz7/modeloQLoRA-erp
+- Resultados principales del proyecto: https://github.com/ronaldordz7/modeloQLoRA-erp#resultados-principales
+- Licencia de los adaptadores (MIT): https://github.com/ronaldordz7/modeloQLoRA-erp/blob/main/LICENSE
+- Licencia de los datos sinteticos (CC BY 4.0): https://github.com/ronaldordz7/modeloQLoRA-erp/blob/main/LICENSE-DATA.md

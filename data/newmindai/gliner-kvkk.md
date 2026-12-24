@@ -2,85 +2,98 @@
 
 ## Resumen
 
-`newmindai/gliner-kvkk` es una conversión a ONNX del modelo `newmindai/gliner2.5-kvkk-tr-v2`, un modelo de reconocimiento de entidades nombradas (token classification) basado en GLiNER2 y orientado a la detección de datos personales (PII) en textos en turco. Lo publica el usuario `newmindai` bajo licencia Apache 2.0 y su propósito explícito es ejecutarse íntegramente en el navegador del usuario, de modo que el texto no abandone el dispositivo.
+`gliner-kvkk` es un modelo de extracción de entidades nombradas (token classification) desarrollado por newmindai, especializado en la detección de datos personales (PII) en texto en turco y orientado al cumplimiento de la KVKK, la ley turca de protección de datos. Es una conversión a ONNX del modelo `newmindai/gliner2.5-kvkk-tr-v2` (entidades únicamente, sin relaciones) diseñada para ejecutarse íntegramente en el navegador del usuario mediante WebGPU y WebAssembly, de modo que el texto sensible no abandone el dispositivo.
 
-La arquitectura subyacente es un encoder mDeBERTa cuantizado a 4 bits con precisión media (`encoder_q4f16.onnx`, 190 MB) más una cabeza de extracción de spans en precisión completa (`head.onnx`, 5 MB). El modelo está especializado en el marco legal turco KVKK (equivalente a la GDPR europea) y define 21 etiquetas de entidades. No es un modelo generativo: no produce texto, solo etiqueta spans sobre una entrada dada.
+El repositorio se reparte en dos artefactos: un encoder mDeBERTa de 179 MB en precisión media con pesos de 4 bits (`encoder_q4f16.onnx`, requiere WebGPU con `shader-f16`) y una cabeza span de 5 MB en precisión completa (`head.onnx`, ejecutable en WebAssembly). El modelo cubre 21 etiquetas PII definidas en `manifest.json`, con un umbral de decisión configurable y un mecanismo de descarte por etiqueta (`null_logits`).
 
-Su relevancia radica en el despliegue: permite anonimización y detección de PII en cliente, con WebGPU para el encoder y WebAssembly para la cabeza, lo que evita enviar documentos sensibles a servidores externos. La contrapartida es una cobertura imperfecta: el propio autor advierte de que un texto procesado no queda garantizadamente anonimizado.
+Su relevancia actual radica en que permite anonimizar o redactar documentos turcos (contratos, formularios, currículums, historiales) localmente, sin enviar los datos a un servidor. El modelo base reporta un recall estricto del 76,9 % sobre 118 documentos reales, cifra que conviene tener en cuenta antes de considerarlo una solución definitiva de anonimización.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Encoder mDeBERTa (GLiNER2) + cabeza de spans (span head) |
-| Parametros totales | No disponible |
-| Parametros activos | No aplica (no es MoE) |
-| Longitud de contexto | No disponible; el autor recomienda ventanas de ~150 palabras con 30 de solapamiento y máximo 32 inicios de span por pasada |
-| Tipos de cuantizacion | Encoder en 4 bits con precisión media (q4f16); cabeza en precisión completa |
-| Idiomas soportados | Turco (`tr`) |
+| Arquitectura | Transformer encoder mDeBERTa con cabeza span de GLiNER2 (zero-shot NER) |
+| Parametros totales | no disponible (repo de 0,4 GB; encoder ONNX de 179 MB, cabeza de 5 MB) |
+| Parametros activos | no aplica (no es MoE) |
+| Longitud de contexto | ventana recomendada de unas 150 palabras con solapamiento de 30; maximo de 32 inicios de span por pasada |
+| Tipos de cuantizacion | pesos de 4 bits en el encoder (`q4f16`, activaciones fp16); cabeza en fp32 |
+| Idiomas soportados | turco (tr) |
 | Licencia | Apache 2.0 |
-| Formato de pesos | ONNX (`encoder_q4f16.onnx`, `head.onnx`), más `tokenizer.json`, `tokenizer_config.json` y `manifest.json` |
+| Formato de pesos | ONNX (`encoder_q4f16.onnx`, `head.onnx`), tokenizer.json, manifest.json con SHA-256 |
 
 ## Arquitectura y entrenamiento
 
-El modelo es una conversión de `newmindai/gliner2.5-kvkk-tr-v2` (revisión `ed6f23e310bb3353df2ef6d8ba8f54c6be8daf88`) a formato ONNX para inferencia en navegador. La arquitectura sigue el esquema GLiNER2: un encoder transformer (mDeBERTa) que codifica el texto y una cabeza que puntúa pares (etiqueta, candidato de span) mediante `pair_logits`, acompañada de `indices`, `valid` y `null_logits`. El modelo exporta únicamente entidades, sin relaciones.
+El modelo sigue la arquitectura GLiNER2: un encoder mDeBERTa que produce representaciones de tokens y de consultas (queries), y una cabeza que calcula `pair_logits` sobre pares etiqueta-span, junto con `indices` de candidatos, una máscara `valid` y `null_logits` por etiqueta. La agregación final selecciona, por etiqueta, un conjunto de spans sin solapamiento cuyo sigmoide supera el umbral configurado y descarta las etiquetas con `null_logits` por encima de 0.
 
-El pipeline de inferencia documentado es: tokenizar el texto palabra a palabra sin tokens especiales, construir `input_ids` a partir de `manifest.prompt` más los tokens de cada palabra, y pasar al encoder las posiciones de palabra (`word_positions`) y de consulta (`query_positions`). La cabeza devuelve logits por etiqueta y candidato; se descartan las etiquetas cuyo `null_logits` supere 0 y se selecciona, por etiqueta, el mejor conjunto de spans no solapados cuyo sigmoide alcance el umbral. El `manifest.json` incluye los SHA-256 de cada fichero, los tokens del prompt, las 21 etiquetas y el umbral.
-
-No se dispone de información sobre el número de tokens de entrenamiento, la composición del dataset ni si hubo ajuste con RLHF o DPO. La model card indica que la exportación en precisión completa reproduce las entidades del modelo original en nueve textos inventados con umbral 0,5, y que una compilación anterior de los ficheros de 4 bits produjo las mismas entidades en Chromium.
+La distribución ONNX se generó a partir de la revisión `ed6f23e310bb3353df2ef6d8ba8f54c6be8daf88` del checkpoint base. La model card indica que, a partir del 17 de diciembre de 2026, el encoder calcula las distancias entre tokens una sola vez en lugar de repetirlo en cada una de sus 12 capas. No se han publicado datos de composición del dataset, número de tokens de entrenamiento ni si hubo ajuste por RLHF o DPO.
 
 ## Capacidades
 
-- Detección de entidades nombradas (NER) en turco, con 21 etiquetas orientadas a datos personales bajo el marco KVKK.
-- Extracción de spans de entidades; no se exportan relaciones entre entidades.
-- Ejecución en navegador: encoder en WebGPU (requiere `shader-f16`) y cabeza en WebAssembly.
-- Procesamiento local en el dispositivo, sin envío del texto a servidores.
-- Ventana de trabajo recomendada de ~150 palabras con 30 de solapamiento para textos largos.
-- No es un modelo generativo: no produce texto, razonamiento, código ni matemáticas.
-- No se documenta soporte de tool calling, agentes ni capacidades multimodales.
+- Reconocimiento de entidades nombradas zero-shot sobre 21 etiquetas PII (nombres, números y otras categorías definidas en `manifest.json`).
+- Extracción de spans con detección de solapamiento: por cada etiqueta devuelve el mejor conjunto no solapado.
+- Procesamiento local en navegador: encoder en WebGPU con `shader-f16` y cabeza en WebAssembly.
+- Segmentación de textos largos mediante ventanas de ~150 palabras con 30 de solapamiento.
+- Control de umbral y de confianza por etiqueta mediante `null_logits`.
+- No soporta relaciones entre entidades (exportación solo de entidades).
+- No es un modelo generativo: no hay tool calling, agentes ni razonamiento multi-paso.
+- Capacidad multilingüe no soportada: únicamente turco.
 
 ## Casos de uso
 
-- Anonimización en cliente de documentos empresariales turcos: el modelo detecta nombres, números y otras entidades PII antes de que el texto salga del navegador, lo que encaja con requisitos de minimización de datos.
-- Cumplimiento KVKK en formularios web: integrado en una aplicación de navegador, marca campos con datos personales antes de enviarlos a un backend.
-- Revisión previa de correos o tickets de soporte: se ejecuta localmente para señalar PII antes de reenviar el contenido a un sistema externo.
-- Enmascarado de datasets sintéticos o de prueba: el modelo permite sustituir entidades por marcadores en corpus turcos antes de compartirlos.
-- Filtrado de registros en pipelines de logging: un paso previo en WebAssembly/WebGPU reduce la exposición de datos personales en logs.
-- Prototipado de herramientas de privacidad sin infraestructura GPU: al ejecutarse en el navegador, no requiere servidor de inferencia ni coste de API.
-- Auditoría de documentos en el propio dispositivo del usuario final, útil en escenarios donde el texto no puede abandonar el cliente por política interna.
+- Redacción de PII en navegador para portales de atención ciudadana: el encoder WebGPU y la cabeza WASM permiten marcar nombres y números antes de que el formulario se envíe, sin enviar el documento a un servidor.
+- Cumplimiento de KVKK en el sector sanitario turco: anonimizar informes y fichas de pacientes en el propio dispositivo del profesional antes de almacenarlos en un sistema compartido.
+- Pretratamiento de datasets para entrenamiento: filtrar PII de corpus turcos de forma offline mediante procesamiento por ventanas de 150 palabras.
+- Procesamiento de currículums y candidaturas: detectar nombres y datos de contacto en lotes de CV turcos, con la ventaja de que los datos no salen de la máquina del reclutador.
+- Generación de versiones anonimizadas de contratos y correspondencia jurídica: aplicar extracción de spans con umbral ajustable y revisión humana posterior sobre textos en los que no se puede asumir cobertura total.
+- Búsqueda de deriva en producción: comparar los spans detectados entre versiones del encoder (la model card reporta una mejora de 40,0 s a 20,3 s en 166 documentos sintéticos) para validar cambios de release.
+- Escaneado de documentos de negocio en navegador para auditoría interna: la build previa cubrió 493 de 497 nombres y números conocidos en 166 documentos sintéticos empresariales con umbral 0,1.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la información disponible. La model card reporta únicamente cifras de cobertura en pruebas propias: en Chromium 156 sobre un Mac M4, con patrones numéricos y búsqueda de nombres ya encontrados añadidos, se cubrieron 493 de 497 nombres y números conocidos en 166 documentos empresariales turcos sintéticos, con umbral 0,1. Para documentos reales remite a la model card del modelo original, que reporta un recall estricto del 76,9 % sobre 118 documentos.
+No se han publicado resultados de benchmarks estandar (MMLU, HumanEval, GSM8K) en la información disponible para este modelo. Los únicos datos expuestos en la model card proceden de conjuntos sintéticos y de la ficha del modelo original:
+
+| Prueba | Resultado |
+|---|---|
+| Recall estricto (modelo base, 118 documentos reales) | 76,9 % |
+| 166 documentos sintéticos turcos (umbral 0,1, build de 17-12-2026) | 490 de 497 nombres y números detectados; 20,3 s en un Mac M4 (40,0 s antes) |
+| 166 documentos sintéticos con patrones numéricos y búsqueda añadida (Chromium 156, build previa, umbral 0,1) | 493 de 497 nombres y números detectados |
+| Equivalencia con el modelo original | entidades idénticas en nueve textos inventados con umbral 0,5 |
 
 ## Requisitos de hardware
 
-- VRAM estimada: no disponible de forma explícita; el encoder q4f16 ocupa 190 MB y la cabeza 5 MB en disco, por lo que el pico de memoria en GPU es del orden de unos cientos de MB.
-- GPU recomendadas: no disponibles; el autor solo probó WebGPU en Chromium 156 sobre un Mac M4.
-- Compatibilidad con GPU de consumo: el encoder requiere WebGPU con soporte de `shader-f16`; no carga sin WebGPU porque el embedding de 4 bits no tiene kernel de CPU en ONNX Runtime Web.
-- Despliegue: ONNX Runtime Web (encoder en WebGPU, cabeza en WebAssembly). En ONNX Runtime Web 1.31.1 la cabeza en WebGPU produjo spans rotos, por lo que se recomienda ejecutarla en WebAssembly.
-- Latencia y throughput: no disponibles. No se probó en otras GPU ni en otros navegadores.
+- Tamaño de artefactos: encoder 179 MB (4 bits, fp16) y cabeza 5 MB (fp32); repo completo de 0,4 GB.
+- Ejecución en navegador: WebGPU con soporte de `shader-f16` para el encoder; WebAssembly para la cabeza. El encoder no carga sin WebGPU porque su embedding de 4 bits no tiene kernel de CPU en ONNX Runtime Web.
+- ONNX Runtime Web 1.31.1: la cabeza en WebGPU produce spans corruptos, así que debe ejecutarse en WebAssembly.
+- GPU de servidor: no se han publicado pruebas fuera del navegador ni cifras de VRAM, latencia o throughput en GPU dedicadas (no disponible).
+- En GPU de consumo: el requisito mínimo documentado es un navegador con WebGPU y `shader-f16`; no hay lista de modelos de GPU validados ni prueba en otras GPUs o navegadores.
+- Despliegue: exportación ONNX para ONNX Runtime (Web). No se documentan scripts para vLLM, llama.cpp, Ollama ni TGI; al ser un modelo de clasificación de tokens, la vía natural es ONNX Runtime más que un motor de generación.
+- Rendimiento medido: 166 documentos sintéticos turcos procesados en 20,3 segundos en un Mac M4 (aproximadamente 0,12 s por documento), con ventanas de 150 palabras.
 
 ## Comparativa con modelos similares
 
-No disponible. La información proporcionada no incluye comparativas con otros modelos de NER o de detección de PII en turco.
+No se dispone de datos publicados para comparar directamente con alternativas; los únicos puntos de contraste que aporta la model card son con el propio modelo base y con la build anterior:
+
+| Modelo | Formato | Ejecución | Recall reportado | Licencia |
+|---|---|---|---|---|
+| gliner-kvkk (esta ficha) | ONNX q4f16 + fp32 | Navegador (WebGPU/WASM) | 490/497 en 166 docs sintéticos | Apache 2.0 |
+| newmindai/gliner2.5-kvkk-tr-v2 | Original (no cuantizado) | Servidor / Python | 76,9 % estricto en 118 docs reales | Apache 2.0 |
+| Build previa del ONNX | ONNX | Navegador | 493/497 en 166 docs sintéticos con patrones añadidos | Apache 2.0 |
+
+Otras alternativas de PII en turco o modelos GLiNER comparables: no disponible.
 
 ## Limitaciones y advertencias
 
-- Cobertura incompleta: el autor advierte de que el modelo omite algunos datos personales, por lo que un texto procesado no queda garantizadamente anonimizado.
-- Las cifras de cobertura (493/497) proceden de documentos sintéticos; en documentos reales el recall estricto del modelo original es del 76,9 % sobre 118 documentos.
-- Solo se probó en Chromium 156 sobre un Mac M4; no hay validación en otras GPU ni navegadores.
-- El encoder no funciona sin WebGPU: el embedding cuantizado a 4 bits carece de kernel de CPU en ONNX Runtime Web.
-- La cabeza en WebGPU dio spans rotos en ONNX Runtime Web 1.31.1; debe ejecutarse en WebAssembly.
-- Limitado al idioma turco (`tr`); no se documenta soporte multilingüe.
-- El modelo solo extrae entidades, sin relaciones.
-- La ventana efectiva es reducida (~150 palabras con 30 de solapamiento) y el modelo pondera como máximo 32 inicios de span por pasada; ventanas más largas encontraron menos entidades.
-- Licencia Apache 2.0: permite uso comercial, pero debe conservarse el aviso de licencia y atribución.
-- Riesgo de alucinación en el sentido de falsos positivos de entidades: no se documentan tasas de precisión, solo de cobertura.
+- Cobertura incompleta: el propio autor advierte de que el modelo pasa por alto algunos datos personales, por lo que un texto procesado no puede considerarse anónimo.
+- Todas las cifras de la model card sobre el modelo ONNX se obtuvieron con documentos sintéticos; el dato de en 118 documentos reales (76,9 % de recall estricto) pertenece al modelo base.
+- Solo turco. El texto debe tokenizarse con la expresión de GLiNER2 en minúsculas y añadir un punto final si no termina en `.`, `!` o `?`.
+- Ventanas largas reducen el recuerdo: el modelo pondera como máximo 32 inicios de span por pasada, de modo que ventanas más amplias que 150 palabras devuelven menos entidades.
+- Restricción de infraestructura: sin WebGPU con `shader-f16` el encoder no carga; la cabeza debe ir en WebAssembly porque en WebGPU con ONNX Runtime Web 1.31.1 produce spans rotos.
+- Solo se probó en un Mac M4 y en Chromium 156; no hay validación en otras GPUs ni navegadores.
+- Licencia Apache 2.0: permite uso comercial y modificación, pero persiste el riesgo de clasificar datos sensibles por debajo del umbral.
+- Al ser un modelo de extracción de spans con umbral, requiere calibración por dominio; el umbral 0,1 usado en las pruebas sintéticas puede no transferirse a documentos reales.
+- Sesgos: no se han publicado análisis de sesgos en la información disponible.
 
 ## Enlaces
 
-- Modelo en Hugging Face: https://huggingface.co/newmindai/gliner-kvkk
+- Hugging Face: https://huggingface.co/newmindai/gliner-kvkk
 - Modelo base: https://huggingface.co/newmindai/gliner2.5-kvkk-tr-v2
-- Repositorio GLiNER2: no disponible en la información proporcionada
-- Paper, blog o demo: no disponibles en la información proporcionada

@@ -5,7 +5,7 @@
   "author": "Hearmeman",
   "url": "https://huggingface.co/Hearmeman/minimax-h3-loras",
   "created_at": "2026-08-18T15:57:40.000Z",
-  "updated_at": "2026-12-21T08:18:15.000Z",
+  "updated_at": "2026-12-23T07:21:25.000Z",
   "license": "minimax-h3-community-license",
   "license_family": "non-commercial",
   "pipeline_tag": "text-to-video",
@@ -25,7 +25,7 @@
     "region:us"
   ],
   "likes": 203,
-  "downloads_30d": 133992,
+  "downloads_30d": 132163,
   "trending_score": 0,
   "parameters": null,
   "parameters_human": null,

@@ -2,87 +2,102 @@
 
 ## Resumen
 
-thox-pro-24b es una distribución y configuración del modelo Devstral-Small-2-24B-Instruct-2512 de Mistral AI, publicada por Thox-ai. No se trata de un modelo entrenado desde cero ni de un fine-tuning: el autor declara explícitamente que no ha entrenado los pesos, sino que su aportación consiste en la configuración de despliegue, una capa de clustering denominada MeshStack y la documentación asociada. Los pesos de la distribución Ollama son, según la model card, idénticos byte a byte a los de la distribución upstream de Mistral.
+thox-pro-24b es una distribucion configurada de Devstral-Small-2-24B-Instruct-2512, el modelo de Mistral AI orientado a ingenieria de software y flujos de trabajo agenticos. El autor, Thox-ai, declara explicitamente que no ha entrenado los pesos: su aportacion consiste en la configuracion, una capa de agrupacion (clustering) y la documentacion, empaquetadas como build ejecutable en Ollama (etiqueta Q4_K_M de 15,18 GB).
 
-El modelo hereda por tanto las características del Devstral Small 2 24B: una arquitectura transformer densa de 24 000 millones de parámetros orientada a tareas de ingeniería de software agéntica, con soporte de function calling, uso de herramientas y flujos multi-paso sobre terminal y git. La ventana de contexto declarada es de 384 000 tokens, lo que permite análisis a escala de repositorio.
+El modelo resuelve la necesidad de ejecutar localmente un asistente de programacion con function calling y uso de herramientas sobre infraestructura propia, sin enviar codigo a servicios de terceros. Su base es un transformer de 24B parametros heredado de Devstral Small 2, con soporte de tool calling nativo y una postura agentica orientada a tareas de software engineering.
 
-Su relevancia actual reside en la propuesta de inferencia local: un modelo de 24B cuantizado en Q4_K_M (unos 15 GB) puede ejecutarse en una sola máquina con Ollama, manteniendo el código en infraestructura propia. La licencia Apache 2.0 del modelo base facilita el uso comercial, aunque conviene revisar los términos upstream de Mistral.
+Es relevante porque ejemplifica una tendencia de 2026: derivaciones no entrenadas que redistribuyen modelos abiertos bajo configuraciones propias para inferencia local (llama.cpp, Ollama). La propia model card corrige afirmaciones de versiones anteriores (reclamos de cumplimiento ITAR, cifras de ahorro economico y resultados atribuidos indebidamente al release), lo que conviene tener presente al evaluarlo.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer denso (heredada de Devstral Small 2 24B) |
-| Parametros totales | 24B |
-| Parametros activos | no disponible (modelo denso, no MoE) |
-| Longitud de contexto | 384 000 tokens |
-| Tipos de cuantizacion | Q4_K_M (GGUF) en la distribución Ollama |
-| Idiomas soportados | Ingles; 30+ lenguajes de programación según el registro del modelo base |
-| Licencia | Apache 2.0 (términos upstream de Mistral) |
-| Formato de pesos | GGUF (build Ollama); repositorio Hugging Face sin pesos publicados |
+| Arquitectura | Transformer (derivada de Devstral-Small-2-24B-Instruct-2512) |
+| Parametros totales | 24B (segun nombre del modelo y base) |
+| Parametros activos | No disponible (no se declara arquitectura MoE) |
+| Longitud de contexto | No disponible |
+| Tipos de cuantizacion | Q4_K_M publicado (15,18 GB); soporte de cuantizacion GGUF generica via llama.cpp |
+| Idiomas soportados | Ingles (etiqueta 'en' en metadatos) |
+| Licencia | Apache-2.0 (terminos upstream de Mistral; ver advertencias) |
+| Formato de pesos | GGUF (build Ollama `thox-pro-24b:latest`, 15.177.370.240 B) |
 
 ## Arquitectura y entrenamiento
 
-La arquitectura corresponde íntegramente al modelo base Devstral-Small-2-24B-Instruct-2512 de Mistral AI: un transformer denso de 24B parámetros. Thox-ai no aporta detalles adicionales sobre la arquitectura interna, la composición del dataset de entrenamiento, el número de tokens vistos ni las etapas de alineación (RLHF/DPO) del modelo original; esa información debe consultarse en la model card de Mistral.
+La model card describe el modelo como una configuracion, no un entrenamiento: THOX no ha entrenado los pesos y todo lo hereda de mistralai/Devstral-Small-2-24B-Instruct-2512. La base es un transformer de 24B parametros de Mistral orientado a codigo agentico, con soporte nativo de function calling y tool use. El trabajo propio de THOX se limita a configuracion, una capa de clustering y documentacion; no se documentan datos de entrenamiento propios, token counts ni procesos de RLHF/DPO adicionales.
 
-La contribución declarada por Thox-ai se limita a la capa de configuración y al sistema MeshStack, una tecnología de clustering dispositivo a dispositivo pensada para distribuir modelos y compartir recursos entre hardware de la familia ThoxNova mediante pines magnéticos MagStack. El pipeline declarado en Hugging Face es image-text-to-text, aunque la model card no documenta capacidades de visión ni detalles sobre el entrenamiento multimodal; se trata de un dato de clasificación del repositorio que no se desarrolla en la documentación.
+La unica cuantizacion publicada es Q4_K_M en formato GGUF, ejecutada mediante Ollama (version 0.40.22 en las pruebas del autor) y compatible con el ecosistema llama.cpp. La evaluacion publicada usa 50 items por conjunto, seed por item, sin modo de pensamiento y con prompt de sistema plano (se reemplaza el prompt de persona de la pagina), sobre una instancia GPU AWS (NVIDIA L40S).
 
 ## Capacidades
 
-- Generación de código y asistencia en ingeniería de software: desarrollo full-stack, móvil y DevOps sobre bases de código privadas.
-- Function calling y uso de herramientas, según el soporte del modelo base y la integración de herramientas del usuario.
-- Flujos agénticos multi-paso, incluidos escenarios de terminal y git.
-- Refactorización multi-archivo y generación automatizada de tests con revisión humana.
-- Análisis a escala de repositorio dentro de la ventana de 384 000 tokens.
-- Cobertura de más de 30 lenguajes de programación según el registro del modelo base.
-- Inferencia local con Ollama, manteniendo el código en infraestructura controlada por el usuario.
-- Orquestación distribuida mediante MeshStack (componente separado de esta descarga).
+- Generacion de texto orientada a codigo y tareas de ingenieria de software.
+- Function calling y tool use nativo, segun las capacidades de la base Devstral Small 2 24B y la integracion de herramientas del usuario.
+- Flujos agenticos multi-paso para coding workflows (heredados del modelo base).
+- Razonamiento matematico y de sentido comun medido en GSM8K, MATH niveles 1-4 y ARC-Challenge.
+- Capacidad declarada de no invocar herramientas cuando ninguna encaja (100% en 100 prompts de control).
+- Multilingue: no disponible; solo ingles declarado.
+- Modo de pensamiento: no soportado (las evaluaciones se hicieron sin thinking mode).
 
 ## Casos de uso
 
-- Asistencia de desarrollo full-stack: el modelo puede generar y modificar código en proyectos privados ejecutándose en local con Ollama, de modo que el código fuente no sale de la infraestructura de la organización.
-- Refactorización multi-archivo: con 384 000 tokens de contexto puede cargar varios ficheros relacionados y proponer cambios coherentes entre módulos, con revisión humana posterior.
-- Generación de tests automatizados: a partir del código y de la especificación, produce suites de pruebas que se integran en el pipeline de CI para su validación.
-- Análisis de repositorios completos: la ventana de contexto permite tareas de auditoría, búsqueda de dependencias o explicación de arquitectura sobre bases de código de tamaño medio.
-- Automatización de tareas DevOps: mediante function calling y uso de herramientas puede encadenar pasos sobre terminal y git, por ejemplo preparar ramas, aplicar parches o ejecutar comandos de build bajo supervisión.
-- Despliegue en entornos con requisitos de privacidad: al ejecutarse en una sola máquina con cuantización Q4_K_M, encaja en equipos de desarrollo aislados o en estaciones de trabajo sin acceso a APIs externas.
-- Evaluación de flujos agénticos en local: útil para prototipar agentes de codificación antes de escalar a infraestructura mayor, gracias a la disponibilidad del build en Ollama.
+- Asistencia de programacion local: ejecutar `ollama run Thox-ai/thox-pro-24b` en una estacion de trabajo para completado y refactorizacion de codigo, manteniendo el codigo fuera de servicios externos gracias a la inferencia local.
+- Pipelines agenticos con herramientas: integrar el modelo como planificador que emite llamadas a funciones (`tool calls` nativas) en agentes que acceden a repositorios, terminales o APIs internas.
+- Analisis de repositorios en CI/CD: usar la capacidad de tool calling para tareas de revision estatica o generacion de parches dentro de un runner con GPU, donde la latencia de red a un SaaS no es aceptable.
+- Evaluacion de la propia configuracion: comparar la derivacion con su base (Devstral-Small-2-24B-Instruct-2512) en GSM8K, MATH y ARC para decidir si la configuracion THOX introduce regresiones.
+- Automatizacion de tareas aritmeticas y de preguntas cortas: con mediana de 2 tokens de respuesta en ARC-Challenge y 256 en GSM8K, es util para Q&A de sentido comun con requisitos bajos de latencia.
+- Despliegue en entornos con requisitos de soberania de datos: al ejecutarse via Ollama en PC o GPU propio, permite cumplir politicas internas que prohien enviar codigo a terceros.
+- Docencia y pruebas de agentes: los conjuntos de evaluacion y prompts publicados en la card permiten reproducir experimentos con seeds fijos.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks propios en la información disponible. La model card incluye un aviso de corrección en el que el autor retira las cifras de SWE-Bench Verified y Terminal Bench que presentaba anteriormente como logros de esta release, y aclara que dichas cifras pertenecen a Mistral para el modelo base. Thox-ai no reclama ninguna métrica de rendimiento, latencia, throughput, concurrencia, disponibilidad ni ahorro de costes para esta distribución.
+Datos publicados por el autor (una ejecucion el 2026-12-13, Ollama 0.40.22, NVIDIA L40S, 50 items por conjunto, sin thinking mode, seed por item):
+
+| Test | Base (Devstral-Small-2-24B-Instruct-2512) | thox-pro-24b |
+|---|---|---|
+| GSM8K accuracy | 92,0% | 92,0% |
+| MATH L1-4 accuracy | 74,0% | 72,0% |
+| ARC-Challenge accuracy | 94,0% | 92,0% |
+| Tool calls: llamada nativa realizada | 96,0% | 96,0% |
+| Tool calls: coincidencia exacta | 66,0% | 48,0% |
+| Sin llamada cuando no hay herramienta aplicable | 100,0% | 100,0% |
+| GSM8K mediana de tokens de respuesta | 256 | 256 |
+| MATH mediana de tokens de respuesta | 476 | 469 |
+| ARC mediana de tokens de respuesta | 2 | 2 |
+
+Notas: la card indica ±4 puntos de margen a 150 items y ±7 a 50; los conjuntos solo tienen 50 items, por lo que las diferencias de 2 puntos se consideran empates. La caida mas relevante es la coincidencia exacta en tool calls (48% frente a 66%). Las cifras de SWE-Bench Verified y Terminal Bench que la card mencionaba anteriormente son de Mistral sobre el modelo base y no mediciones de THOX.
 
 ## Requisitos de hardware
 
-- VRAM estimada: aproximadamente 15 GB para la cuantización Q4_K_M en GGUF, según el listado de Ollama.
-- GPU recomendadas: no especificadas por el autor. Por tamaño, una GPU con 16 GB o más de VRAM es el mínimo práctico para Q4_K_M; tarjetas de 24 GB (RTX 4090, RTX 3090) o superiores ofrecen margen para contexto largo.
-- GPU de consumo: sí cabe en GPUs de gama alta para consumidores con 24 GB de VRAM en Q4_K_M; en tarjetas de 16 GB el contexto disponible se verá reducido respecto a los 384 000 tokens declarados.
-- Despliegue: Ollama es el método soportado oficialmente (`ollama pull Thox-ai/thox-pro-24b`). No se documentan integraciones con vLLM, TGI o llama.cpp en la información disponible.
-- Latencia y throughput: no disponibles; el autor no publica cifras.
+- VRAM/RAM para el GGUF Q4_K_M publicado (15,18 GB): se recomienda al menos 16 GB de memoria utilizable; en GPU, una tarjeta de 16 GB puede alojarlo ajustado, y 24 GB o mas deja margen.
+- GPU recomendadas: NVIDIA L40S (usada en las pruebas del autor), A100 y H100 para mayor throughput; en consumo, RTX 4090 (24 GB) es la opcion mas solida para el archivo Q4_K_M.
+- No cabe en los dispositivos THOX: la propia card indica que ThoxMini y ThoxClip tienen 12 GB de RAM, insuficientes para el archivo de 15,2 GB. En consumer GPU cabe en 24 GB; en 12-16 GB habria que comprimir mas o usar offload parcial.
+- Opciones de despliegue: Ollama (canal principal declarado), llama.cpp y servidores compatibles GGUF. No se mencionan vLLM ni TGI en la informacion disponible.
+- Latencia y throughput: no disponibles. La card declara explicitamente que no reclama cifras de throughput, latencia, concurrencia ni uptime para este release.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Licencia | Disponibilidad | Notas |
+| Modelo | Parametros | Contexto | Rendimiento publicado | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| thox-pro-24b | 24B | 384 000 | Apache 2.0 | Ollama; Hugging Face solo como model card | Configuración de Devstral Small 2 24B, sin entrenamiento propio |
-| Devstral-Small-2-24B-Instruct-2512 (Mistral AI) | 24B | 384 000 | Apache 2.0 | Hugging Face y ecosistema Mistral | Modelo base original; benchmarks publicados por Mistral |
-| Modelos de codificación de 20-30B de otros proveedores | no disponible | no disponible | variable | variable | No se dispone de datos comparativos en la información proporcionada |
+| thox-pro-24b | 24B | No disponible | GSM8K 92%, MATH 72%, ARC 92%, exact tool match 48% | Apache-2.0 (upstream) | Ollama + Hugging Face (pagina de card) |
+| Devstral-Small-2-24B-Instruct-2512 (base) | 24B | No disponible | GSM8K 92%, MATH 74%, ARC 94%, exact tool match 66%; cifras SWE-Bench de Mistral | Apache-2.0 (segun esta card) | Hugging Face, Mistral AI |
+| Otras derivaciones cuantizadas GGUF de Devstral Small 2 | 24B | No disponible | No disponible | Apache-2.0 | Comunidad, Ollama / Hugging Face |
+
+El modelo comparable directo es su propia base: en precision aritmetica y sentido comun los resultados son equivalentes o ligeramente inferiores, y en coincidencia exacta de tool calls la derivacion pierde 18 puntos. Para evaluar alternativas de otro autor no hay datos en la informacion disponible.
 
 ## Limitaciones y advertencias
 
-- No es un modelo entrenado ni ajustado por Thox-ai: los pesos son idénticos a los del modelo base de Mistral, por lo que cualquier mejora respecto al original no está respaldada por la documentación.
-- La model card contiene un aviso de corrección: versiones anteriores atribuían a esta release benchmarks del modelo base, afirmaban cumplimiento ITAR y citaban ahorros económicos. Esas afirmaciones han sido retiradas y no deben considerarse válidas.
-- La licencia declarada anteriormente como MIT era incorrecta; Thox-ai no puede otorgar términos MIT sobre pesos de Mistral. Rige Apache 2.0 con los términos upstream, que conviene verificar antes de un uso comercial.
-- Idiomas: el modelo está declarado para inglés; no se documenta soporte de castellano ni de otras lenguas naturales.
-- El pipeline declarado es image-text-to-text, pero no se documentan capacidades de visión; no debe asumirse soporte multimodal sin verificación.
-- Riesgo de alucinación y sesgos: no documentados por el autor; son los inherentes al modelo base de Mistral.
-- El repositorio de Hugging Face no contiene pesos (tamaño 0.0 GB); la única vía de ejecución documentada es Ollama.
-- El componente MeshStack se distribuye por separado y no forma parte de esta descarga; sus prestaciones no están verificadas de forma independiente.
-- Sin métricas publicadas de latencia, throughput ni concurrencia, no es posible dimensionar un despliegue en producción a partir de la documentación.
+- No es un modelo entrenado por THOX: cualquier mejora o degradacion proviene de la configuracion y la cuantizacion Q4_K_M, y los benchmarks muestran caidas en MATH, ARC y, sobre todo, coincidencia exacta de tool calls (48% frente a 66% de la base).
+- Muestras pequenas: las evaluaciones son de 50 items por conjunto, con margen publicado de ±7 puntos; no deben extrapolarse a produccion sin evaluacion propia.
+- Solo ingles declarado en metadatos; comportamiento en castellano no evaluado.
+- La card conserva una seccion de la version anterior con afirmaciones que no se re-midieron para esta pagina; se recomienda ignorar cifras no atribuidas expresamente al release actual.
+- Historial de correcciones: versiones anteriores afirmaban cumplimiento ITAR, beneficios economicos por escenario, licencia MIT y atribuian a este release resultados SWE-Bench de la base. Todas esas afirmaciones se retiraron; si aparecen en documentacion derivada, son incorrectas.
+- Riesgo de alucinacion estandar en modelos de 24B cuantizados a 4 bits; no hay medicion especifica de tasa de alucinacion.
+- Licencia: la card indica Apache-2.0 como terminos upstream pero advierte que THOX no puede conceder MIT sobre pesos de Mistral; conviene verificar los terminos exactos del modelo base antes de uso comercial.
+- El repositorio de Hugging Face es una pagina de model card y registro de empaquetado (tamano 0,0 GB); el build ejecutable se sirve desde Ollama. No hay pesos descargables directamente desde el repo de HF.
 
 ## Enlaces
 
-- Model card en Hugging Face: https://huggingface.co/Thox-ai/thox-pro-24b
-- Modelo base en Hugging Face: https://huggingface.co/mistralai/Devstral-Small-2-24B-Instruct-2512
-- Ejecución en Ollama: `ollama run Thox-ai/thox-pro-24b`
-- Sitio del ecosistema THOX: https://thox.ai
+- Pagina del modelo en Hugging Face: https://huggingface.co/Thox-ai/thox-pro-24b
+- Modelo base: https://huggingface.co/mistralai/Devstral-Small-2-24B-Instruct-2512
+- Ejecucion en Ollama: `ollama run Thox-ai/thox-pro-24b`
+- Recursos graficos citados en la card: https://huggingface.co/Thox-ai/thox-pro-24b/resolve/main/assets/thox-pro-24b-stack.png, https://huggingface.co/Thox-ai/thox-pro-24b/resolve/main/assets/thox-pro-24b-accuracy.png, https://huggingface.co/Thox-ai/thox-pro-24b/resolve/main/assets/thox-pro-24b-tools.png, https://huggingface.co/Thox-ai/thox-pro-24b/resolve/main/assets/thox-pro-24b-tokens.png
+- Paper, blog o demo oficiales de THOX: no disponibles en la informacion proporcionada.

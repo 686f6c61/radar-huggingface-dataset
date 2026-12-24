@@ -2,85 +2,80 @@
 
 ## Resumen
 
-Sky-Video-v1 es un LoRA de generacion de video texto-a-video publicado por SkyWorldAI sobre el modelo base Wan-AI/Wan2.2-TI2V-5B. Su proposito es aplicar un estilo visual concreto, activado mediante el trigger `skyvid style` (nubes luminosas, cielo nocturno estrellado en tonos azul marino y escenas suenadas de estetica cute), sobre las capacidades del modelo base Wan 2.2 TI2V-5B.
+Sky-Video-v1 es un LoRA de estilo para el modelo Wan2.2-TI2V-5B, un modelo de generacion de video texto-a-video de 5.000 millones de parametros desarrollado por Wan-AI. Publicado por SkyWorldAI bajo licencia Apache 2.0, el adaptador introduce un estilo visual concreto (nubes luminosas, cielo nocturno azul marino con estrellas y escenas sonadoras) mediante la palabra clave de activacion `skyvid style`.
 
-El repositorio tiene un tamano de 0,6 GB, coherente con un adaptador LoRA mas los ficheros auxiliares de audio, y se distribuye bajo licencia Apache 2.0. En el momento de la consulta el autor indica que el entrenamiento sigue en curso y que el fichero del modelo y las muestras se publicaran mas adelante, por lo que el modelo no esta listo para uso en produccion.
+El modelo base Wan2.2-TI2V-5B resuelve la generacion de video a partir de texto; este LoRA no anade capacidades nuevas, sino que sesga la salida hacia una estetica determinada. Se distribuye en formato safetensors con rango 32 en formato ComfyUI, ocupando el repositorio completo unos 0,8 GB.
 
-La relevancia actual es limitada: se trata de un adaptador de nicho estilistico, sin descargas ni likes, sin benchmarks publicados y con la model card en estado de borrador. Resulta util unicamente como referencia de un pipeline LoRA sobre Wan 2.2 y por el modulo de audio MMAudio incluido, que anade sonido a clips generados silenciosos.
+Su relevancia actual es limitada: se trata de un adaptador experimental entrenado en 300 pasos sobre un conjunto privado de clips, en una GPU T4 gratuita de Colab, sin idiomas declarados ni benchmarks publicados. Resulta util para quien quiera explorar la personalizacion de Wan2.2 en ComfyUI, no como modelo de produccion.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | LoRA sobre modelo base de difusion texto-a-video Wan-AI/Wan2.2-TI2V-5B (arquitectura exacta del adaptador: no disponible) |
-| Parametros totales | no disponible (el modelo base Wan2.2-TI2V-5B declara 5B en su nombre, dato no confirmado en la informacion proporcionada) |
-| Parametros activos | no disponible |
-| Longitud de contexto | no disponible (no aplica en el sentido de ventana de tokens; duracion de clip no especificada) |
-| Tipos de cuantizacion | no disponible |
-| Idiomas soportados | no disponible (el prompt del trigger esta en ingles) |
-| Licencia | Apache 2.0 para el LoRA; el modulo de audio MMAudio incluido es CC-BY-NC-4.0 (no comercial) |
-| Formato de pesos | no disponible (repo de 0,6 GB; el fichero del modelo aun no se ha publicado) |
+| Arquitectura | LoRA (rank 32) sobre el modelo base Wan2.2-TI2V-5B (texto-a-video) |
+| Parametros totales | No disponibles (el LoRA es un adaptador de rango 32; el modelo base tiene 5.000 millones de parametros) |
+| Parametros activos | No disponible |
+| Longitud de contexto | No disponible |
+| Tipos de cuantizacion | No disponible |
+| Idiomas soportados | No disponible |
+| Licencia | Apache 2.0 (el modulo de audio incluido, MMAudio, es CC-BY-NC-4.0, no comercial) |
+| Formato de pesos | safetensors (formato ComfyUI) |
 
 ## Arquitectura y entrenamiento
 
-Sky-Video-v1 es un adaptador LoRA entrenado sobre Wan-AI/Wan2.2-TI2V-5B, un modelo de difusion texto-a-video (y texto+imagen-a-video) de la familia Wan 2.2. El adaptador no modifica la arquitectura del modelo base: se limita a inyectar pesos de bajo rango que sesgan la generacion hacia el estilo Sky, activado con el trigger `skyvid style`. La model card no detalla el rango del LoRA, las capas objetivo, el numero de pasos de entrenamiento, el dataset ni el numero de tokens o clips utilizados.
+Se trata de un adaptador LoRA de rango 32 sobre el modelo base Wan-AI/Wan2.2-TI2V-5B, un modelo texto-a-video de 5.000 millones de parametros. El LoRA se entreno durante 300 pasos sobre un conjunto privado de clips con el estilo Sky. No se documenta la composicion del dataset, el numero de tokens ni si hubo etapas de RLHF o DPO.
 
-El autor declara explicitamente que el entrenamiento esta en curso y que el fichero del modelo y las muestras se publicaran mas adelante. No se documenta ningun tipo de ajuste por preferencias (RLHF/DPO), ni innovaciones tecnicas propias del adaptador. El unico componente adicional descrito es el modulo de audio `audio/mmaudio_small_44k.pth`, procedente de hkchengrex/MMAudio, que se usa en ComfyUI mediante los nodos MMAudio para anadir sonido a los clips, ya que Wan genera video silencioso.
+El adaptador se activa con el prefijo `skyvid style` en el prompt y se aplica con una intensidad aproximada de 1,0 en ComfyUI. Los ejemplos incluidos en el repositorio tienen resolucion 512x288 y 25 fotogramas; las versiones `_audio` se repiten en bucle hasta 4 segundos y combinan el video con sonido generado por MMAudio.
 
 ## Capacidades
 
-- Generacion de video texto-a-video con el estilo Sky (nubes luminosas, cielo nocturno azul marino, escenas suenadas) mediante el trigger `skyvid style`.
-- Generacion de clips cortos de caracter onirico, segun el propio autor el punto fuerte del modelo.
-- Herencia de las capacidades del modelo base Wan2.2-TI2V-5B (texto-a-video y, por el sufijo TI2V, tambien imagen-a-video), aunque la model card no las detalla.
-- Generacion de video silencioso; la incorporacion de audio requiere el modulo MMAudio incluido en el repositorio.
-- Soporte de tool calling / function calling: no disponible (no aplica a un modelo de generacion de video).
-- Soporte de agentes y razonamiento multi-paso: no disponible.
-- Capacidades multilingues: no disponible; el trigger y la documentacion estan en ingles.
-- Capacidades especiales: ninguna adicional documentada (sin modo thinking, vision de entrada ni audio nativo en el adaptador).
+- Generacion de video texto-a-video a partir de prompts de texto, heredando las capacidades del modelo base Wan2.2-TI2V-5B.
+- Estilizacion visual: nubes luminosas, cielo nocturno azul marino con estrellas y escenas sonadoras mediante el trigger `skyvid style`.
+- Clips cortos de 25 fotogramas a 512x288 (segun los ejemplos del repositorio).
+- Anadido de audio opcional mediante el modulo MMAudio incluido en el repositorio (solo uso no comercial).
+- Tool calling / function calling: no disponible.
+- Capacidades de agentes y razonamiento multi-paso: no disponibles.
+- Capacidades multilingues: no disponible.
 
 ## Casos de uso
 
-- Creacion de clips de fantasia y escenas oniricas para contenido editorial o redes sociales: el trigger `skyvid style` produce de forma consistente nubes luminosas y cielos estrellados, util para piezas de ambientacion breve.
-- Fondos animados para menus, pantallas de carga o transiciones en aplicaciones: los clips cortos de estetica suenada encajan como loops o transiciones, siempre que el modelo se encuentre ya publicado.
-- Prototipado de pipelines LoRA sobre Wan 2.2: el repositorio sirve como ejemplo de adaptador estilistico y de integracion con ComfyUI para equipos que quieran replicar el flujo de entrenamiento.
-- Generacion de video con audio en ComfyUI: combinando el LoRA con los nodos MMAudio y el fichero `mmaudio_small_44k.pth` se obtienen clips con sonido a partir de video silencioso.
-- Pruebas de investigacion sobre control estilistico en difusion de video: permite estudiar como un LoRA de bajo rango sesga la estetica de un modelo base de 5B sin reentrenarlo.
-- Demostraciones y material de marketing de bajo coste: el autor lo orienta a clips cortos y suenados, adecuados para piezas promocionales breves, no para video de alta fidelidad.
+- Exploracion de personalizacion de modelos de video: cargar Wan2.2-TI2V-5B en ComfyUI, aplicar el LoRA a intensidad 1,0 y generar clips con el trigger `skyvid style` para evaluar la estetica.
+- Prototipos de fondos animados: generar clips cortos de cielos estrellados y nubes luminosas para usar como fondos en proyectos creativos o demos.
+- Pruebas de pipelines ComfyUI: validar la carga de LoRA en formato ComfyUI y el flujo de texto-a-video con un adaptador ligero antes de escalar a otros estilos.
+- Experimentos de video con audio: combinar las salidas con los nodos de MMAudio incluidos para obtener clips con sonido, aceptando la restriccion no comercial.
+- Investigacion sobre tecnicas de LoRA en modelos de difusion de video: punto de partida para comparar resultados de adaptadores de rango 32 entrenados en 300 pasos.
+- Aprendizaje y formacion: ejemplo de como se publica y documenta un adaptador de estilo sobre un modelo base, util en cursos y talleres sobre difusion de video.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible. El autor no aporta metricas cuantitativas (FVD, CLIP score, VBench ni similares) ni comparaciones numericas con otros modelos; la unica valoracion cualitativa de la model card es que el modelo no alcanza el nivel de Veo ni de modelos frontera y que rinde mejor en clips cortos y suenados.
+No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible. El LoRA ocupa 0,6 GB en disco, pero la inferencia requiere cargar el modelo base Wan2.2-TI2V-5B, cuyos requisitos no se detallan en la informacion proporcionada.
-- GPU recomendadas: no disponible; por el tamano del modelo base (5B) se intuye la necesidad de GPU con VRAM alta, pero no hay datos confirmados en la ficha.
-- Compatibilidad con GPU de consumo: no disponible.
-- Opciones de despliegue: ComfyUI con nodos MMAudio para el audio; el resto de backends (vLLM, llama.cpp, Ollama, TGI) no aplican a un modelo de difusion de video y no se documentan alternativas.
-- Latencia y throughput estimados: no disponible.
+- El LoRA en si ocupa alrededor de 0,8 GB (tamano del repositorio), pero requiere cargar el modelo base Wan2.2-TI2V-5B de 5.000 millones de parametros para funcionar.
+- VRAM estimada para el modelo base: no disponible en la informacion proporcionada; el autor menciono haber entrenado el LoRA en una GPU T4 gratuita de Colab.
+- GPU recomendadas: no disponibles. Solo se indica el uso de una T4 en el entrenamiento.
+- Despliegue: ComfyUI es el flujo documentado (cargar el modelo base y anadir este LoRA); otros entornos como vLLM, llama.cpp o Ollama no aplican a un modelo de difusion de video y no se mencionan.
+- Latencia y throughput: no disponibles. Los clips de ejemplo son de 25 fotogramas a 512x288.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto / duracion | Rendimiento | Licencia | Disponibilidad |
-|---|---|---|---|---|---|
-| Sky-Video-v1 (LoRA sobre Wan2.2-TI2V-5B) | no disponible (base 5B) | no disponible | sin benchmarks; autor lo situa por debajo de Veo | Apache 2.0 (audio CC-BY-NC-4.0) | pesos aun no publicados |
-| Wan-AI/Wan2.2-TI2V-5B (modelo base) | 5B (segun nombre) | no disponible | no disponible en esta ficha | no disponible en esta ficha | disponible en Hugging Face |
-| Veo (referencia citada por el autor) | no disponible | no disponible | nivel frontera segun el autor | propietaria | no disponible en esta ficha |
-
-No se dispone de datos suficientes para comparar parametros, contexto ni rendimiento con alternativas concretas; el unico comparable directo identificable es el modelo base Wan2.2-TI2V-5B.
+No disponible. No hay modelos comparables identificados en la informacion proporcionada.
 
 ## Limitaciones y advertencias
 
-- Estado inacabado: la model card indica que el entrenamiento sigue en curso y que el fichero del modelo y las muestras se publicaran mas adelante; no debe usarse en produccion.
-- Calidad limitada: el propio autor reconoce que el modelo no esta al nivel de Veo ni de modelos frontera y que solo rinde bien en clips cortos y suenados.
-- Sin datos de sesgo, alucinacion ni cobertura idiomatica; la informacion disponible no permite evaluarlos.
-- Audio no comercial: el modulo MMAudio incluido (`audio/mmaudio_small_44k.pth`, de hkchengrex/MMAudio) se distribuye bajo CC-BY-NC-4.0, por lo que su uso comercial esta restringido aunque el LoRA sea Apache 2.0.
-- Dependencia del modelo base: el adaptador no funciona de forma autonoma y hereda las limitaciones, la licencia y los requisitos de Wan2.2-TI2V-5B.
-- Sin descargas ni likes y sin resultados de benchmarks publicados; no hay evidencia externa de calidad.
-- El trigger `skyvid style` esta en ingles y no se documenta soporte multilingue de prompts.
+- El propio autor indica que es un LoRA solo de estilo, para clips cortos, y que no esta al nivel de Veo ni de modelos frontera.
+- Entrenado en 300 pasos con un conjunto privado de clips de estilo Sky; la generalizacion fuera de esa estetica es limitada.
+- Requiere el modelo base Wan2.2-TI2V-5B para funcionar; este repositorio no es autosuficiente.
+- El modulo de audio incluido, MMAudio (`mmaudio_small_44k.pth`), tiene licencia CC-BY-NC-4.0, por lo que su uso es no comercial, a diferencia de la licencia Apache 2.0 del LoRA.
+- Wan genera video sin audio de forma nativa; el sonido solo se obtiene mediante el modulo externo de MMAudio.
+- Riesgo de alucinacion y sesgos: no documentados en la informacion disponible.
+- Idiomas soportados: no especificados; el repositorio no declara ninguno.
+- Sin benchmarks publicados, por lo que no hay evidencia cuantitativa de calidad.
+- Repositorio con 0 descargas y 1 like; proyecto experimental recien publicado (16 de diciembre de 2026), sin comunidad ni soporte verificable.
 
 ## Enlaces
 
-- Repositorio en Hugging Face: https://huggingface.co/SkyWorldAI/Sky-Video-v1
+- Hugging Face: https://huggingface.co/SkyWorldAI/Sky-Video-v1
 - Modelo base: https://huggingface.co/Wan-AI/Wan2.2-TI2V-5B
-- Modulo de audio MMAudio (origen citado): https://github.com/hkchengrex/MMAudio
+- Repositorio de MMAudio (hkchengrex/MMAudio, CC-BY-NC-4.0): https://github.com/hkchengrex/MMAudio

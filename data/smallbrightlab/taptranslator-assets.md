@@ -2,48 +2,52 @@
 
 ## Resumen
 
-taptranslator-assets no es un modelo de lenguaje, sino un repositorio espejo de artefactos (assets) que utiliza la aplicacion Android TapTranslator de smallbrightlab. Contiene dos paquetes de modelos ONNX empaquetados para inferencia en dispositivo: un conjunto de OCR basado en PP-OCRv5 (deteccion y reconocimiento) y un export INT8 del modelo de sintesis de voz Supertonic 3, tal y como lo distribuye el proyecto sherpa-onnx.
+TapTranslator assets es un repositorio de Hugging Face mantenido por smallbrightlab que actúa como espejo de descarga de los paquetes de modelos para la app Android TapTranslator, una aplicación de traducción de pantalla en dispositivo. No contiene modelos propios: cada archivo es una redistribución de un proyecto de terceros, listado con su licencia correspondiente.
 
-El repositorio existe unicamente para mejorar la fiabilidad de las descargas de la app, que verifica el tamano y el SHA-256 de cada fichero tras la descarga. No se reclama autoria sobre los modelos originales: PP-OCRv5 se redistribuye bajo Apache 2.0 y Supertonic 3 bajo OpenRAIL-M. El repo ocupa aproximadamente 0,2 GB.
+El repositorio incluye dos paquetes: `paddle-ocr-v2.zip`, que empaqueta los modelos de detección y reconocimiento PP-OCRv5 en formato ONNX junto con diccionarios, y `Supertonic-3-INT8.tar.bz2`, una exportación ONNX en INT8 del modelo de texto a voz Supertonic 3 de Supertone, tal y como la empaqueta el proyecto sherpa-onnx. El tamaño total del repositorio es de 0,2 GB.
 
-Por su naturaleza, esta ficha describe el contenido del repositorio y las capacidades de los modelos que empaqueta, no un modelo unico con parametros y contexto definidos. No hay informacion sobre arquitectura interna, numero de parametros, ventana de contexto ni idiomas soportados mas alla de lo que indican los propios paquetes.
+La relevancia de este repositorio es logística: la app verifica el tamaño y el SHA-256 de cada archivo tras la descarga, y el espejo en el Hub ofrece una ruta más rápida para usuarios en regiones donde el bucket de Cloudflare R2 del autor es lento, por ejemplo a través de hf-mirror.com.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | No disponible (OCR: PP-OCRv5 deteccion/reconocimiento; TTS: Supertonic 3, export ONNX) |
-| Parametros totales | No disponible |
-| Parametros activos | No aplica (no es MoE) |
-| Longitud de contexto | No aplica (no es un modelo de lenguaje) |
-| Tipos de cuantizacion | INT8 (Supertonic 3); PP-OCRv5 en ONNX sin cuantizacion indicada |
-| Idiomas soportados | No disponible |
-| Licencia | Mixta: Apache 2.0 (PP-OCRv5) y OpenRAIL-M (Supertonic 3) |
-| Formato de pesos | ONNX (ZIP y tar.bz2) |
+| Arquitectura | No aplica (repositorio de artefactos: modelos PP-OCRv5 en ONNX y TTS Supertonic 3 en ONNX INT8) |
+| Parametros totales | no disponible |
+| Parametros activos | no disponible |
+| Longitud de contexto | no disponible |
+| Tipos de cuantizacion | INT8 (Supertonic 3); cuantizacion de PP-OCRv5 no disponible |
+| Idiomas soportados | no disponible |
+| Licencia | Mixta: Apache License 2.0 (PP-OCRv5) y BigScience OpenRAIL-M (Supertonic 3) |
+| Formato de pesos | ONNX (ambos paquetes) |
 
 ## Arquitectura y entrenamiento
 
-El repositorio no entrena ningun modelo. Agrupa dos artefactos de terceros. El primero, `paddle-ocr-v2.zip`, contiene los modelos ONNX de deteccion y reconocimiento de PP-OCRv5 junto con sus diccionarios, reempaquetados; a los modelos de reconocimiento se les ha anadido una salida ArgMax / ReduceMax. El segundo, `Supertonic-3-INT8.tar.bz2`, corresponde a `sherpa-onnx-supertonic-3-tts-int8-2026-05-11`, un export INT8 a ONNX del modelo Supertonic 3 de Supertone, empaquetado por el proyecto sherpa-onnx.
+No se trata de un modelo entrenado por el autor, sino de un espejo de paquetes de otros proyectos. El paquete `paddle-ocr-v2.zip` contiene los modelos de detección y reconocimiento PP-OCRv5 en ONNX más sus diccionarios, con una modificación concreta: los modelos de reconocimiento incorporan salidas adicionales ArgMax y ReduceMax. El paquete `Supertonic-3-INT8.tar.bz2` corresponde a `sherpa-onnx-supertonic-3-tts-int8-2026-05-11`, una exportación ONNX en INT8 del modelo Supertonic 3 de Supertone empaquetada por el proyecto sherpa-onnx.
 
-No se proporcionan datos sobre el entrenamiento de ninguno de los dos modelos (numero de tokens, composicion del dataset, RLHF/DPO ni innovaciones tecnicas). La unica modificacion documentada es la salida adicional ArgMax / ReduceMax en los modelos de reconocimiento OCR.
+No hay información disponible sobre datos de entrenamiento, número de tokens, composición del dataset ni técnicas de ajuste como RLHF o DPO. El autor indica explícitamente que no publica modelos originales y que los archivos se redistribuyen únicamente para mejorar la fiabilidad de las descargas.
 
 ## Capacidades
 
-- Reconocimiento optico de caracteres (OCR) mediante deteccion y reconocimiento de texto en imagenes con PP-OCRv5.
-- Sintesis de voz (text-to-speech) en dispositivo con Supertonic 3 en INT8.
-- Inferencia local en Android mediante ONNX Runtime / sherpa-onnx, sin dependencia de servidores.
-- Verificacion de integridad de los ficheros descargados mediante SHA-256 y comprobacion de tamano.
-- No se documentan capacidades de generacion de texto, razonamiento, codigo, tool calling, agentes ni vision mas alla del OCR.
+- OCR en dispositivo: detección y reconocimiento de texto en imágenes mediante PP-OCRv5 en ONNX.
+- Texto a voz en dispositivo: síntesis de voz mediante Supertonic 3 en ONNX INT8.
+- Traducción de pantalla: la app TapTranslator traduce texto extranjero in situ con un botón flotante.
+- Traducción de chats: mensajes de WhatsApp, Telegram, LINE, Instagram, TikTok y 8 apps más, traducidos uno a uno.
+- Traducción de pantalla completa in situ: sobre cualquier app y pantalla, dibujando la traducción sobre el texto original (Android 13 o superior).
+- Fotos y documentos: menús, carteles, capturas de pantalla y texto importado.
+- Consulta de palabras y lectura en voz alta.
+- Modo en dispositivo u online: con modelo local, el texto no sale del teléfono.
+- Verificación de integridad: la app comprueba tamaño y SHA-256 de cada archivo descargado.
 
 ## Casos de uso
 
-- Traduccion por camara en movil: la app captura texto con la camara, PP-OCRv5 lo reconoce y el resultado se traduce; el OCR en dispositivo evita enviar imagenes a un servidor.
-- Lectura en voz alta de texto reconocido: Supertonic 3 convierte el texto OCR o traducido en audio, util para accesibilidad o para escuchar menus y carteles en otro idioma.
-- Traduccion offline en viajes: al ejecutarse ambos modelos en el dispositivo, la funcionalidad basica sigue operativa sin conexion una vez descargados los paquetes.
-- Digitalizacion de documentos y carteles: extraccion de texto de fotos para copiarlo, buscarlo o pegarlo en otras apps.
-- Aprendizaje de idiomas: reconocimiento de texto en imagenes y reproduccion de la pronunciacion sintetizada para practicar lectura.
-- Desarrollo de apps Android con OCR y TTS integrados: reutilizar los paquetes como referencia de empaquetado ONNX y verificacion de integridad en pipelines de distribucion de modelos.
-- Pruebas de integracion de sherpa-onnx: usar el export INT8 de Supertonic 3 como base para evaluar TTS en dispositivo en prototipos.
+- Traducción de chats en tiempo real: la app intercepta los mensajes de apps de mensajería y los traduce uno a uno con los paquetes OCR y TTS del repositorio, sin salir de la aplicación.
+- Traducción de menús y carteles con la cámara: el paquete PP-OCRv5 en ONNX extrae el texto de la foto y la app lo traduce y lo superpone en pantalla.
+- Accesibilidad en dispositivos Android: el paquete Supertonic 3 INT8 permite leer en voz alta el texto traducido o consultado, útil para personas con dificultades de lectura.
+- Aplicaciones de traducción offline: desarrolladores Android que quieran integrar OCR y TTS sin depender de servicios en la nube pueden reutilizar estos paquetes ONNX con verificación SHA-256 ya documentada.
+- Distribución en regiones con acceso lento al bucket R2 del autor: el espejo en el Hub, accesible vía hf-mirror.com, reduce tiempos de descarga para usuarios de esas regiones.
+- Traducción de documentos y capturas de pantalla: el texto importado o capturado se procesa con OCR y se traduce in situ en pantallas Android 13 o superiores.
+- Integración en pipelines de OCR y TTS con sherpa-onnx: los formatos ONNX permiten usar los paquetes en entornos de inferencia en dispositivo con sherpa-onnx.
 
 ## Benchmarks y rendimiento
 
@@ -51,38 +55,36 @@ No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM: no aplica; son modelos para inferencia en dispositivo (CPU/NPU de movil), no para GPU de servidor.
-- GPU recomendadas: no disponible; el destino es hardware Android con aceleracion ONNX Runtime (CPU, NNAPI o equivalentes).
-- Compatibilidad con GPU de consumo: no aplica al caso de uso previsto.
-- Despliegue: ONNX Runtime y sherpa-onnx en Android; los paquetes estan pensados para la app TapTranslator.
-- Latencia y throughput: no disponibles.
-- Almacenamiento: el repositorio completo ocupa aproximadamente 0,2 GB.
+- Almacenamiento: el repositorio ocupa 0,2 GB en total (`paddle-ocr-v2.zip` y `Supertonic-3-INT8.tar.bz2`).
+- RAM en dispositivo: la app indica que un modelo local requiere aproximadamente 8 GB de RAM.
+- Sistema operativo: Android 11 o superior; la traducción in situ a pantalla completa requiere Android 13 o superior.
+- VRAM para inferencia: no disponible.
+- GPU recomendadas: no aplica para el caso de uso principal (inferencia en dispositivo Android); no disponible para escritorio.
+- Opciones de despliegue: formato ONNX, compatible con sherpa-onnx y otros runtimes ONNX (por ejemplo, ONNX Runtime) en Android; no disponible para vLLM, llama.cpp, Ollama o TGI.
+- Latencia y throughput: no disponible.
 
 ## Comparativa con modelos similares
 
-| Modelo | Tipo | Formato | Licencia | Disponibilidad |
+| Repositorio | Contenido | Formato | Licencia | Disponibilidad |
 |---|---|---|---|---|
-| taptranslator-assets (este repo) | Paquete OCR + TTS para Android | ONNX (ZIP, tar.bz2) | Mixta (Apache 2.0 + OpenRAIL-M) | Hugging Face |
-| PP-OCRv5 (PaddleOCR) | OCR deteccion/reconocimiento | Modelos Paddle / ONNX | Apache 2.0 | Repos oficiales de PaddleOCR |
-| Supertonic 3 (Supertone) | TTS | ONNX (INT8 via sherpa-onnx) | OpenRAIL-M | Hugging Face / sherpa-onnx |
-| sherpa-onnx | Runtime y paquetes de modelos | ONNX | Apache 2.0 (runtime) | GitHub / Hugging Face |
-
-No se dispone de datos de rendimiento comparativo en la informacion proporcionada.
+| smallbrightlab/taptranslator-assets | PP-OCRv5 (ONNX) y Supertonic 3 INT8 (ONNX) empaquetados | ONNX | Mixta (Apache 2.0 y OpenRAIL-M) | Hugging Face (espejo) |
+| Repositorios originales de PP-OCRv5 | Modelos OCR de PaddlePaddle | Varios (incluye ONNX) | Apache 2.0 | Repositorio de PaddlePaddle |
+| sherpa-onnx-supertonic-3-tts-int8 | Exportación ONNX INT8 de Supertonic 3 | ONNX | OpenRAIL-M | Proyecto sherpa-onnx |
+| Modelos comparables de OCR o TTS en ONNX | no disponible | no disponible | no disponible | no disponible |
 
 ## Limitaciones y advertencias
 
-- No es un modelo entrenado por el autor; es un espejo de descarga y no se reclama propiedad sobre los artefactos.
-- La licencia es mixta: Supertonic 3 esta bajo OpenRAIL-M, con restricciones de uso (Attachment A) que se aplican a todo uso derivado; PP-OCRv5 es Apache 2.0.
-- El uso comercial de Supertonic 3 queda condicionado por las restricciones de OpenRAIL-M; conviene revisar `LICENSE-supertonic.txt` antes de integrarlo en productos.
-- No hay informacion sobre idiomas soportados por el OCR ni por el TTS.
-- No se documentan sesgos, tasas de alucinacion ni limites de contexto (no aplican como en un LLM, pero el OCR puede fallar en imagenes de baja calidad y el TTS puede producir pronunciaciones incorrectas).
-- El repositorio tiene 0 descargas y 0 likes; su mantenimiento y actualizaciones no estan garantizados.
-- Los paquetes estan pensados para la app TapTranslator; su reutilizacion fuera de ese contexto requiere verificar compatibilidad con sherpa-onnx y ONNX Runtime.
+- El repositorio no contiene modelos propios: el autor no reclama propiedad sobre los archivos y solo los redistribuye por fiabilidad de descarga.
+- Licencia mixta: PP-OCRv5 está bajo Apache 2.0, pero Supertonic 3 está bajo BigScience OpenRAIL-M, con restricciones de uso (Attachment A) que se aplican a todo uso posterior. Cualquier uso comercial o de producción debe revisar dichas restricciones.
+- El uso en la app es gratuito solo 7 días; la app es un producto comercial y no es software libre.
+- Requisito de 8 GB de RAM en dispositivo para el modo local, lo que excluye muchos teléfonos de gama media.
+- La traducción in situ a pantalla completa solo funciona en Android 13 o superior.
+- Riesgo de alucinación y sesgos: no disponible para estos paquetes; aplican los del modelo OCR y TTS originales.
+- Idiomas soportados: no disponibles en la ficha del repositorio.
+- No hay benchmarks ni medidas de latencia o throughput publicadas.
 
 ## Enlaces
 
 - Repositorio en Hugging Face: https://huggingface.co/smallbrightlab/taptranslator-assets
-- Sitio de la app: https://smallbrightlab.com/en/
-- Licencia Supertonic: https://huggingface.co/smallbrightlab/taptranslator-assets/blob/main/LICENSE-supertonic.txt
-- Proyecto sherpa-onnx: https://github.com/k2-fsa/sherpa-onnx
-- PaddleOCR (PP-OCRv5): https://github.com/PaddlePaddle/PaddleOCR
+- Aplicación TapTranslator: https://smallbrightlab.com/en/
+- Licencia de Supertonic 3: https://huggingface.co/smallbrightlab/taptranslator-assets/blob/main/LICENSE-supertonic.txt

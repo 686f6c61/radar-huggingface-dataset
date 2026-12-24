@@ -2,89 +2,110 @@
 
 ## Resumen
 
-Dota World Model es un modelo del mundo causal de codigo abierto para Dota 2, desarrollado por el usuario wolframko y publicado bajo licencia MIT. Se trata de un modelo de tipo JEPA (Joint Embedding Predictive Architecture) orientado a la prediccion del estado futuro de una partida, entrenado sobre 16.715 repeticiones profesionales en bruto de Source 2 (formato `PBDEMS2`), correspondientes a los parches 7.35 a 7.42 y que suman 37,16 millones de fotogramas a 1 Hz.
+Dota World Model (también denominado `dota-world` v4 Frontier y `DotaSim-v4`) es un modelo del mundo causal de código abierto para Dota 2 desarrollado por el usuario `wolframko`. Su objetivo es modelar la evolución del estado de una partida de Dota 2 a partir de repeticiones nativas de Source 2 (`PBDEMS2`), incluyendo la información parcial que un jugador percibe (fog of war), y predecir eventos futuros como la probabilidad de victoria, muertes de héroes, objetivos o trayectorias de unidades enemigas.
 
-El modelo resuelve el problema de predecir la dinamica de una partida de Dota 2 a partir de su historia reciente: probabilidad calibrada de victoria, localizacion de enemigos bajo niebla de guerra, prediccion de eventos a corto plazo (muertes de heroes, variacion de patrimonio neto, Roshan, torres) y un modulo de entrenamiento contrafactual. Su relevancia radica en que combina un pipeline nativo en Rust para el parseo de repeticiones, kernels Triton personalizados para GPU Blackwell (`sm_120`) y un transformer entidad-temporal con regularizacion LeJEPA (`SIGReg`), todo ello con validacion estricta hacia delante en el tiempo (entrenamiento hasta 7.41, prueba en 7.42).
+El sistema combina un conjunto de modelos Transformer entidad-temporal con arquitectura JEPA (Joint Embedding Predictive Architecture) de 58,45M y 101,42M de parámetros, ensamblados en una versión "Deep Ensemble" de 218,3M de parámetros, junto con una pila nativa en Rust y kernels Triton/CUDA para el parseo de repeticiones y la carga de datos. Se entrenó sobre repeticiones profesionales y de pubs de alto MMR de los parches 7.35 a 7.42 (2024-2026) y se valida con una partición estricta temporal: entrenamiento hasta el parche 7.41 y evaluación en el 7.42.
 
-El repositorio ocupa 0,8 GB e incluye checkpoints en formato `.pt` (PyTorch), codigo fuente en Rust y Python, y un informe experimental completo. No se dispone de informacion sobre el numero de parametros, la longitud de contexto o los idiomas soportados.
+Su relevancia actual radica en que propone un simulador neuronal condicionado por acciones (`DotaSim-v4`) con capacidad de planificación táctica estilo MuZero y demuestra, mediante descomposición epistémica/aleatoria, que más del 99,5% de la incertidumbre restante corresponde al límite bayesiano de los sensores de 16 canales, lo que lo convierte en una referencia metodológica para modelos del mundo con observabilidad parcial.
 
-## Especificaciones tecnicas
+## Especificaciones técnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer entidad-temporal con LeJEPA (`SIGReg`) y atencion de sesgo de distancia por pares fusionada |
-| Parametros totales | no disponible |
-| Parametros activos | no aplica (no es MoE) |
-| Longitud de contexto | no disponible (ventanas causales multiescala de -600 s a 0 s, 24 pasos) |
+| Arquitectura | Entity-Temporal Transformer (JEPA) con U-Net de atención cruzada multi-escala (`16×16` + `8×8`) y cabeza de simulación condicionada por acciones (`DotaSim-v4`) |
+| Parametros totales | 58,45M y 101,42M (variantes Frontier); 218,3M en el ensamble profundo de 3 modelos |
+| Parametros activos | no disponible (no es un modelo MoE) |
+| Longitud de contexto | no disponible (modelo orientado a ventanas temporales de fotogramas a 4 Hz; objetivos a +5s/+15s/+60s/+120s) |
 | Tipos de cuantizacion | no disponible |
-| Idiomas soportados | no disponible |
-| Licencia | MIT |
-| Formato de pesos | `.pt` (PyTorch checkpoints) |
+| Idiomas soportados | no disponible (no es un modelo de lenguaje; modela estado de partidas de Dota 2) |
+| Licencia | Apache 2.0 |
+| Formato de pesos | no disponible (repo de 5,6 GB; pila PyTorch + extensiones Rust/Triton) |
 
 ## Arquitectura y entrenamiento
 
-El modelo se apoya en un transformer entidad-temporal con representaciones de entidades ancladas a parches (estadisticas VDF continuas entre 7.35 y 7.42, sin identificadores discretos de parche). La atencion utiliza un kernel Triton personalizado que fusiona atencion por pares con sesgo de distancia entre entidades, junto con un regularizador `SIGReg` (LeJEPA, Epps-Pulley isotropico gaussiano). El entrenamiento se estructura en tres fases: preentrenamiento universal, annealing con decaimiento temporal (`half_life=90d`) y un LoRA de parche de 7 dias (`rank=16`).
+El modelo se apoya en una tubería propia de procesamiento de repeticiones. El crate `dota-parser` (`DWM2`, 1.920 bytes por fotograma) implementa un parser nativo en Rust basado en `source2-demo 0.6.2` que convierte `.dem.bz2`, `.dem.zst` y `.tar` en registros `FrameRecordV2` alineados a 64 bytes, con microcinemática de héroes a 4 Hz (posición, orientación, visibilidad, estado vivo, teletransporte, humo y runas), oleadas de súbditos en tres carriles, pings de radar por muertes de súbditos en la propia línea a 8 por segundo, 10 mensajeros, 16 sectores neutrales de 4×4, 36 edificios, 16 centinelas, Roshan y órdenes de jugador-espectador. El parser procesa una repetición completa de 41 minutos en 0,88 s. El crate `dota-loader` proporciona un DataLoader con `mmap` sin GIL que construye un radar submarino de 16 canales a 64×64 con exclusiones de visibilidad a 10 s y 30 s, muertes de súbditos en intervalos 0-5s, 6-15s y 16-30s, rastros de mensajeros enemigos a 12 s, puntos calientes del reloj de objetivos (runas, loto, sabiduría, atormentador, acumulaciones), trayectorias de aproximación enemigas con último avistamiento a 8 s y potencial de humo/teletransporte. La fuga de información cero se verifica con `cargo test --release` (50/50 comprobaciones idénticas bit a bit).
 
-El pipeline de datos es nativo en Rust: un parser de repeticiones (`code/crates/dota-parser`) que transmite archivos `.tar`, `zstd` y `bz2` a registros `FrameRecord` alineados a 64 bytes de 1.408 bytes por fotograma, con niebla de guerra exacta del motor (`m_bNPCVisibleState` / `m_iTaggedAsVisibleByTeam`), acumuladores de Combat Log a 30 Hz, 36 edificios, 16 centinelas, Roshan y drafts de 24 pasos. Un DataLoader `mmap` sin GIL alcanza 133.333 muestras por segundo en memoria fijada, con ventanas causales multiescala verificadas sin fuga de niebla de guerra ni de futuro mediante pruebas diferenciales de propiedades. El modelo expone cuatro cabezas: `P(win)` calibrada, un U-Net de niebla de guerra de 64x64 con localizacion enemiga de atencion 8x8, eventos a corto plazo (+15 s / +60 s) y una cabeza de coaching contrafactual con reutilizacion residual de AMI Labs.
+El modelo `DotaWorldModelV4` integra un Transformer entidad-temporal con `d=512/640`, un codificador de parche VDF anclado a los parches 7.35-7.42, una U-Net conjunta de 5 enemigos con atención cruzada dual (`16×16` y `8×8`) sobre los 16 canales, mediana geométrica de Weiszfeld, una cabeza causal de proximidad de combate para muertes a +15 s, el simulador neuronal `DotaSim-v4` condicionado por acciones y un `PatchLoRA` equilibrado 50/50 entre profesionales y pubs a lo largo de 7 días. Los kernels Triton 3.8 para `sm_120` implementan atención de entidades con sesgo de distancia por pares fusionada y regularizador `SIGReg` (LeJEPA) fusionado. El entrenamiento se realizó en NVIDIA RTX PRO 6000 Blackwell con una utilización media de GPU del 93,5-94,1% (p50 del 96%). No se detalla el número total de tokens ni la composición exacta del dataset, aunque se citan los datasets `wolframko/dota2-parsed-v2`, `wolframko/dota2-pubs-raw` y `wolframko/dota2-replays-raw`.
 
 ## Capacidades
 
-- Prediccion calibrada de probabilidad de victoria (`P(win)`) con ECE de 0,0147 y AUC de 0,6830 en el split de prueba 7.42.
-- Localizacion de enemigos bajo niebla de guerra con error mediano de 1.962,6 unidades (reduccion del 38,0 % frente a ultima posicion vista y del 51,7 % frente a interpolacion lineal).
-- Prediccion de eventos a corto plazo: muertes de heroes (+15 s, AUC 0,9291), variacion de patrimonio neto (+60 s, MAE de 1.108 de oro), Roshan y torres.
-- Deteccion de meta de parche a 72 horas con Recall@10 del 30,0 % (triple del baseline de parche antiguo).
-- Entrenamiento contrafactual para coaching (cabeza de reutilizacion residual de AMI Labs).
-- Inferencia de partida completa (`forward_full_replay`) sin redundancia con CUDA Graphs.
-- No se documentan capacidades de generacion de texto, codigo, matematicas, vision general, tool calling, agentes ni multilingues.
+- Predicción de probabilidad de victoria calibrada (`P(win)`) por estado de partida, superando a GBDTs externos como LightGBM, XGBoost y CatBoost.
+- Predicción de trayectorias y ocupación de unidades enemigas bajo niebla de guerra (radar submarino de 16 canales) con mapas de credibilidad del 80% de área entre el 8,98% y el 9,38% y captura empírica del 82,1-84,9%.
+- Simulación neuronal condicionada por acciones (`DotaSim-v4`) a +5 s y +15 s con despliegues autorregresivos de 3 pasos.
+- Predicción de muertes de héroes a +15 s (AUC 0,9499; 0,9442 para vivos) y de objetivos Roshan a +60 s (AUC 0,9596-0,9635) y a +120 s (AUC 0,9331-0,9395).
+- Intervenciones causales contrafactuales: `do(BKB)` reduce el riesgo de muerte en el 99,8% y eleva `P(win)` en el 92,4%; un choque de -30% de oro neto reduce `P(win)` en el 100,0%; una emboscada de 3 enemigos a 200 unidades eleva el riesgo de muerte a +15 s en el 99,9% (+58,6% de salto de probabilidad).
+- Planificación táctica de acciones de equipo estilo MuZero que encuentra una política estrictamente mejor a 15 s en el 95,7% de las peleas de equipo.
+- Descomposición epistémica/aleatoria de la incertidumbre, útil para distinguir error de modelo de ruido irreducible.
+- Generación de un informe HTML interactivo con entrenador estilo Stockfish y radar submarino a partir de una única orden sobre un `.dem`/`.dem.bz2`/`.dem.zst`.
+- No se documentan capacidades de generación de texto libre, código, matemáticas ni multilingüismo: es un modelo del mundo específico de dominio.
 
 ## Casos de uso
 
-- Analisis post-partida automatizado: el modelo procesa la repeticion completa de una partida profesional y emite `P(win)` calibrada junto con eventos predichos, lo que permite generar informes de rendimiento por equipo y por heroe sin intervencion manual.
-- Coaching contrafactual: la cabeza de coaching con reutilizacion residual evalua lineas alternativas a partir de un estado dado, de modo que un analista puede comparar decisiones reales frente a contrapropuestas (por ejemplo, rotaciones o compras de objetos) en el parche 7.42.
-- Prediccion en directo de muertes de heroes: con AUC de 0,9291 a +15 s, el modelo sirve para sistemas de alerta temprana en retransmisiones o herramientas de overlay que avisan de riesgos inminentes.
-- Localizacion de enemigos bajo niebla de guerra: el error mediano de 1.962,6 unidades permite construir asistentes de vision para jugadores y analistas que estiman posiciones probables de rivales no visibles.
-- Deteccion temprana de cambios de meta: con Recall@10 del 30,0 % a 72 horas, el modelo puede alimentar pipelines de scouting que detectan estrategias emergentes tras un parche antes de que se consoliden en el meta publico.
-- Investigacion en modelos del mundo para juegos: el codigo Rust y Triton, junto con los checkpoints de ablacion (exp1, exp2, exp_pre741), sirve como base reproducible para experimentos de JEPA y aprendizaje por refuerzo en entornos complejos.
-- Evaluacion de sistemas de inferencia: los datos de rendimiento (98,0 % de utilizacion de GPU, 66,5 ms para `P(win)+Events+CF` y 217,4 ms para las cuatro cabezas con CUDA Graph) permiten usarlo como benchmark de pipelines Triton en GPU Blackwell.
+- Análisis postpartida automatizado: procesar una repetición con el parser Rust y el modelo para obtener probabilidades de victoria por estado, mapas de calor de ocupación enemiga bajo niebla de guerra y eventos predichos (muertes, Roshan), sustituyendo revisiones manuales.
+- Entrenador interactivo para jugadores: la CLI `dota_coach_cli.py` convierte una repetición completa en un HTML con entrenador estilo Stockfish y radar submarino en torno a 1,05 s de extremo a extremo, permitiendo revisar decisiones en contexto.
+- Planificación táctica en tiempo real (estudio): usar `DotaSim-v4` como simulador neuronal para evaluar políticas de acción a 15 s en peleas de equipo con búsqueda tipo MuZero, aplicable a investigación en agentes y videojuegos.
+- Evaluación de estrategias de apuestas y mercados de predicción: las probabilidades calibradas de victoria alcanzan un ROI fraccional Kelly del +10,42% en profesionales 7.42 (n=290 partidas) y +14,66% en pubs de alto MMR (n=884), útil como referencia para validar modelos probabilísticos.
+- Investigación en modelos del mundo con observabilidad parcial: el radar submarino de 16 canales y la demostración del límite bayesiano (99,56% de la entropía total es irreducible) sirven de banco de pruebas para métodos JEPA y de descomposición epistémica/aleatoria.
+- Desarrollo de asistentes de espectador en directo: el modelo consume repeticiones en bruto a 37.292 pasos de héroe por segundo (unas 310 veces el tiempo real por lote) y puede alimentar visualizadores HTML con despliegues de imaginación de peleas a +15 s.
+- Detección de jugadas anómalas o errores de posicionamiento: las trayectorias predichas y las cabezas de muerte a +15 s permiten señalar estados de alto riesgo en revisiones de equipo.
+- Pipeline de análisis de parches: con `PatchLoRA` y la partición temporal estricta se pueden estudiar cambios de meta entre los parches 7.35 y 7.42.
 
 ## Benchmarks y rendimiento
 
-| Benchmark / Juez | Baseline | Dota World Model | Resultado |
-|---|---:|---:|---|
-| LogLoss de `P(win)` en partida igualada (`\|ΔNW\| < 3k`, 10-35 min, 7.42 dias 8+) | 0,6704 (LightGBM de 299 caracteristicas, ECE 0,0576) | 0,6386 (ECE 0,0147, AUC 0,6830; zero-shot 0,6442) | -0,0318 LL (supera) |
-| Prediccion de muerte de heroe a +15 s (7.42) | no disponible | AUC 0,9291 (+60 s ΔNW MAE = 1.108 de oro) | Dinamica a corto plazo solida |
-| Localizacion enemiga bajo niebla de guerra (10-30 s no visto, n=69.578, 7.42) | 3.164,5 u ultima vista / 4.066,2 u lineal / 3.018,3 u amortiguada | 1.962,6 u (`exp7_fow_specialist_best.pt`, 10-15 s: 1.582 u) | -38,0 % frente a ultima vista / -51,7 % frente a lineal |
-| Detector de meta de parche a 72 horas (7.40→7.41, 7.41→7.42) | 10,0 % top-10 de parche antiguo | 30,0 % Recall@10 (46-80 partidas pro en dias 1-3) | 3x baseline (requiere volumen de pubs de alto MMR para ≥70 %) |
-| Sistemas en RTX PRO 6000 | < 300 ms / ≥ 90 % GPU | 98,0 % utilizacion GPU, 66,5 ms (`P(win)+Events+CF`), 217,4 ms (cuatro cabezas, CUDA Graph) | Supera (227,4 ms extremo a extremo) |
+| Evaluacion | Resultado Dota World Model v4 | Referencia comparable |
+|---|---|---|
+| Log-loss `P(win)` profesional 7.42 (5.355 estados pares) | 0,6285 (AUC 0,6814; LL_all 0,4948) | LightGBM 0,6410; XGBoost GPU 0,6410; CatBoost GPU 0,6425 |
+| Log-loss `P(win)` pubs alto MMR 7.42 (1.080 partidas) | 0,6613 | LightGBM: -0,0087 frente al modelo |
+| ROI fraccional Kelly profesional (n=290, vig 2%) | +10,42% (60,0% de acierto, 1,83× banca, p=0,0158) | no disponible |
+| ROI fraccional Kelly pubs (n=884, vig 2%) | +14,66% (57,5% de acierto, 6,91× banca, p<0,00025) | no disponible |
+| Error de mapa bajo niebla (ventana 10-30 s, ensamble 218,3M) | 1.870,9 u pubs / 1.981,4 u profesionales | Filtro de partículas bayesiano físico de 16 canales: 2.698,0 u / 2.783,9 u |
+| Área de mapa creíble al 80% | 8,98-9,38% (captura empírica 82,1-84,9%) | 31,6% (filtro de partículas bayesiano) |
+| Descomposición epistémica | JSD epistémica 0,0272 nats (0,44% de la entropía total) | no disponible |
+| Simulación +5 s (`DotaSim-v4`) | Error de posición 7,83 u (6,23 u en 101,4M XL), MAE de HP 3,42%, MAE de oro neto 106 g, AUC de muerte 0,9948 | no disponible |
+| Simulación +15 s (3 pasos autorregresivos) | Error de posición 21,76 u, MAE de HP 6,82%, MAE de oro neto 210 g | no disponible |
+| AUC de muerte de héroe a +15 s | 0,9499 (0,9442 para vivos) | no disponible |
+| AUC Roshan | +60 s: 0,9596-0,9635; +120 s: 0,9331-0,9395 | no disponible |
+| Rendimiento en NVIDIA RTX PRO 6000 Blackwell | 93,5-94,1% de uso medio de GPU en entrenamiento; 79,3 ms núcleo con CUDA Graph; 183,2 ms inferencia completa de 4 cabezas sobre repetición de 45 min; 0,88 s parseo + 169,7 ms inferencia en CLI | no disponible |
+
+No se han publicado resultados de MMLU, HumanEval, GSM8K ni benchmarks de lenguaje natural, dado que el modelo no es un LLM generalista.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible; el repositorio ocupa 0,8 GB en disco, pero no se especifica el consumo de memoria en GPU.
-- GPU recomendadas: NVIDIA RTX PRO 6000 Blackwell (`sm_120`), arquitectura sobre la que se desarrollo y midio el rendimiento (98,0 % de utilizacion de GPU, 217,4 ms para las cuatro cabezas).
-- Compatibilidad con GPU de consumo: no disponible; los kernels Triton estan compilados para `sm_120`, por lo que no se garantiza su funcionamiento en tarjetas consumer sin recompilacion.
-- Opciones de despliegue: el repositorio incluye codigo Rust (`dota-parser`, `dota-loader`) y Python con Triton; no se documentan integraciones con vLLM, llama.cpp, Ollama ni TGI (no aplican a un modelo del mundo de este tipo).
-- Latencia y throughput: 66,5 ms para `P(win)+Events+CF`, 217,4 ms para las cuatro cabezas con CUDA Graphs y 227,4 ms extremo a extremo en RTX PRO 6000; el DataLoader alcanza 133.333 muestras por segundo.
+- El modelo se entrenó y evaluó en NVIDIA RTX PRO 6000 Blackwell (`sm_120`) con CUDA Graph y kernels Triton específicos para esa arquitectura; no se proporcionan requisitos mínimos de VRAM para las variantes de 58,45M, 101,42M o 218,3M.
+- VRAM estimada para inferencia: no disponible.
+- GPUs recomendadas: no disponible; se cita la RTX PRO 6000 Blackwell como plataforma de entrenamiento y se depende de `sm_120` para los kernels Triton personalizados, por lo que GPU consumer con esa arquitectura no están verificadas en la documentación.
+- Opciones de despliegue: no se documentan vLLM, llama.cpp, Ollama ni TGI; la vía indicada es la pila propia Rust + Triton/CUDA y el script `scripts/dota_coach_cli.py`.
+- Latencia y throughput estimados: 79,3 ms de núcleo con CUDA Graph y 183,2 ms para inferencia completa de 4 cabezas sobre una repetición de 45 minutos; CLI de extremo a extremo en 1,05 s; 37.292 pasos de héroe por segundo en GPU (unas 310 veces el tiempo real por lote).
 
 ## Comparativa con modelos similares
 
-No se dispone de informacion sobre modelos comparables en la documentacion proporcionada. El modelo se posiciona como un world model especifico de Dota 2 basado en JEPA, sin referencias a alternativas de la misma categoria en la model card ni en los metadatos de Hugging Face.
-
-| Modelo | Parametros | Contexto | Rendimiento | Licencia | Disponibilidad |
+| Modelo | Parametros | Contexto | Rendimiento clave | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| Dota World Model | no disponible | no disponible | Ver tabla de benchmarks | MIT | Hugging Face (`wolframko/dota-world-model`) |
-| Alternativas comparables | no disponible | no disponible | no disponible | no disponible | no disponible |
+| Dota World Model v4 (este) | 58,45M / 101,42M / 218,3M (ensamble) | Ventanas temporales a 4 Hz; objetivos +5s a +120s | Log-loss `P(win)` 0,6285 en profesionales 7.42; error de radar 1.870,9 u; AUC muerte +15 s 0,9499 | Apache 2.0 | Hugging Face (`wolframko/dota-world-model`) |
+| Filtro de partículas bayesiano físico de 16 canales | no disponible (no neuronal) | 10-30 s sin observación | 2.698,0 u pubs / 2.783,9 u profesionales; 31,6% de área | no disponible | Referencia interna de la documentación |
+| LightGBM | no disponible (GBDT) | Estado tabular | Log-loss 0,6410 | no disponible | Línea base de comparación |
+| XGBoost GPU | no disponible (GBDT) | Estado tabular | Log-loss 0,6410 | no disponible | Línea base de comparación |
+| CatBoost GPU | no disponible (GBDT) | Estado tabular | Log-loss 0,6425 | no disponible | Línea base de comparación |
+
+No se han localizado en la documentación modelos comparables publicados de terceros para esta tarea concreta; las únicas referencias disponibles son las líneas base internas del autor.
 
 ## Limitaciones y advertencias
 
-- Sesgos conocidos: no se documentan sesgos especificos, pero el entrenamiento se limita a repeticiones profesionales de los parches 7.35 a 7.42, lo que puede introducir sesgo hacia el meta y los estilos de juego de ese periodo.
-- Riesgo de alucinacion: no aplica en el sentido habitual de generacion de texto; el riesgo se traslada a predicciones erroneas de eventos o localizaciones, mitigado parcialmente por la calibracion (ECE 0,0147) y las pruebas de no fuga.
-- Limitaciones de contexto o idioma: la ventana causal es de hasta 600 s hacia atras en 24 pasos; no se documentan capacidades multilingues ni de texto general.
-- Restricciones de licencia: licencia MIT, que permite uso comercial y modificacion con atribucion; no se identifican restricciones adicionales en la informacion disponible.
-- Caveats para produccion: el detector de meta de parche a 72 horas solo alcanza 30,0 % de Recall@10 con 46-80 partidas profesionales y necesita volumen de pubs de alto MMR para acercarse al 70 %; los checkpoints estan en `.pt` y los kernels Triton requieren GPU Blackwell (`sm_120`); el modelo tiene 0 descargas y 0 likes en Hugging Face, por lo que no cuenta con validacion de la comunidad; no se especifican parametros totales ni requisitos de VRAM, lo que dificulta planificar el despliegue.
+- Sesgos conocidos: no se documentan análisis de sesgo; el modelo está sesgado por construcción al dominio de Dota 2 y a las versiones 7.35-7.42, por lo que su validez fuera de ese rango de parches es incierta.
+- Riesgo de alucinación: no aplica en el sentido lingüístico, pero las predicciones de trayectoria y eventos son estimaciones probabilísticas; en ventanas de 10-30 s sin observación persiste un 0,44% de incertidumbre epistémica y el 99,56% restante es irreducible, de modo que las predicciones no deben tratarse como observaciones reales.
+- Limitaciones de contexto e idioma: no es un modelo de lenguaje; no procesa texto libre ni tiene capacidades multilingües documentadas. No se especifica la longitud máxima de secuencia.
+- Restricciones de licencia: Apache 2.0 permite uso comercial, pero el entrenamiento se basa en repeticiones de partidas de Dota 2, cuyo uso está sujeto a los términos de Valve; conviene revisar esa dependencia antes de comercializar.
+- Caveats para producción: el repositorio pesa 5,6 GB y las dependencias del parser son específicas de Source 2 (`source2-demo 0.6.2`), lo que acopla la tubería a los formatos de repetición y a los cambios de parche. Los kernels Triton están especializados en `sm_120` y su portabilidad a otras GPU no está demostrada. El repositorio registra 0 descargas y 0 "likes" en el momento de la consulta, por lo que no hay evidencia de uso comunitario ni de mantenimiento continuado. No se documentan cuantizaciones, formatos de pesos estándar ni soporte de servidores de inferencia comunes, lo que complica su integración en infraestructuras ajenas a la pila del autor.
 
 ## Enlaces
 
-- Hugging Face: https://huggingface.co/wolframko/dota-world-model
-- Dataset: https://huggingface.co/datasets/wolframko/dota2-parsed-v1
-- Informe experimental completo: `docs/07-final-results.md` (en el repositorio)
-- Demo interactiva de coaching contrafactual (parche 7.42): `reports/coach_demo_742.html` (en el repositorio)
+- Modelo en Hugging Face: https://huggingface.co/wolframko/dota-world-model
+- Datasets citados: https://huggingface.co/datasets/wolframko/dota2-parsed-v2
+- Datasets citados: https://huggingface.co/datasets/wolframko/dota2-pubs-raw
+- Datasets citados: https://huggingface.co/datasets/wolframko/dota2-replays-raw
+- Informe v4 Frontier Scaling Laws, Bayes Proof y DotaSim-v4: `docs/research/09-v4-frontier-scaling-and-simulator.md` (dentro del repositorio del modelo)
+- Informe v3 5-Judge: `docs/research/08-v3-sota-world-model.md` (dentro del repositorio del modelo)
+- Informe v1: `docs/research/07-final-results.md` (dentro del repositorio del modelo)
+- Benchmark público congelado 7.42: `benchmarks/dota2_benchmark_742.parquet` (dentro del repositorio del modelo)
+- Visualizador HTML del despliegue de pelea a +15 s de DotaSim-v4: `reports/dotasim_v4_teamfight_rollout.html` (dentro del repositorio del modelo)
+- No se ha encontrado paper, blog externo ni repositorio independiente en la búsqueda web.

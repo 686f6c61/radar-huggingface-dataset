@@ -1,91 +1,86 @@
 # pgs-lab/Modulo-0.8B
 
 ## Resumen
+Modulo-0.8B es un ajuste fino (finetune) del modelo Qwen/Qwen3.5-0.8B publicado por el laboratorio pgs-lab. Se trata de un modelo de 873.438.784 parámetros orientado a tareas de agentes, generación de código y razonamiento, con un pipeline declarado de reinforcement-learning y etiquetas que indican entrenamiento con optimización de preferencias y una fase denominada "palingenesis".
 
-Modulo-0.8B es un modelo de lenguaje de 0,87 mil millones de parametros desarrollado por pgs-lab, obtenido mediante fine-tuning del modelo base Qwen/Qwen3.5-0.8B. Esta orientado a tareas de agentes, generacion de codigo y razonamiento, con entrenamiento basado en aprendizaje por refuerzo (reinforcement learning) segun los metadatos del repositorio. Su nombre y las etiquetas "palingenesis" sugieren un enfoque de entrenamiento iterativo o regenerativo, aunque no se detalla en la informacion disponible.
+El modelo está afinado específicamente para inglés e italiano, con soporte declarado para ambos idiomas, y se distribuye bajo licencia Apache 2.0 con pesos en formato safetensors. Su base es la arquitectura qwen3_5, lo que lo sitúa en la familia Qwen 3.5 de Alibaba, aunque la información disponible no detalla la longitud de contexto ni los datos exactos de entrenamiento empleados en el ajuste.
 
-El modelo se distribuye en formato safetensors bajo licencia Apache 2.0, con soporte declarado para ingles e italiano. El acceso al repositorio esta restringido (gated), lo que exige aceptar las condiciones en Hugging Face antes de la descarga. Con apenas 2 descargas y 1 like en el momento de la consulta, se trata de un modelo muy reciente y de escasa adopcion publica, lo que limita la disponibilidad de datos empiricos sobre su rendimiento real.
+Su relevancia radica en ser un modelo pequeño (sub-1B) especializado en razonamiento, código y uso agéntico con foco en italiano, un nicho poco cubierto en modelos abiertos de este tamaño. El acceso está restringido (gated) en Hugging Face y requiere aceptar las condiciones del autor. A fecha de la ficha cuenta con 2 descargas y 1 like, lo que indica que es un modelo recién publicado (16 de diciembre de 2026) y sin adopción comunitaria significativa todavía.
 
-Su relevancia radica en ser un ejemplo de fine-tuning especializado de un modelo pequeno (sub-1B) orientado a agentes y codigo, una categoria en crecimiento para despliegues en entornos con recursos limitados. No obstante, la ausencia de model card detallada, benchmarks publicados y documentacion tecnica en la informacion proporcionada obliga a tratar muchas especificaciones como no disponibles.
+## Especificaciones técnicas
 
-## Especificaciones tecnicas
-
-| Parametro | Valor |
+| Parámetro | Valor |
 |---|---|
-| Arquitectura | Transformer (derivada de Qwen3.5-0.8B; detalles no disponibles) |
-| Parametros totales | 873.438.784 (~0,87B) |
-| Parametros activos | no disponible (no consta que sea MoE) |
+| Arquitectura | qwen3_5 (transformer decoder-only, según modelo base Qwen3.5-0.8B) |
+| Parámetros totales | 873.438.784 |
+| Parámetros activos | no disponible (no se indica que sea MoE) |
 | Longitud de contexto | no disponible |
-| Tipos de cuantizacion | no disponible (pesos en safetensors; cuantizaciones GGUF/AWQ no confirmadas) |
-| Idiomas soportados | Ingles (en), italiano (it) |
+| Tipos de cuantización | no disponible (pesos en safetensors; no se listan cuantizaciones publicadas) |
+| Idiomas soportados | inglés (en), italiano (it) |
 | Licencia | Apache 2.0 |
 | Formato de pesos | safetensors |
 | Modelo base | Qwen/Qwen3.5-0.8B |
-| Acceso | Restringido (gated) |
-| Tamano del repositorio | 15,0 GB |
-| Pipeline | reinforcement-learning |
+| Tamaño del repositorio | 21,5 GB |
+| Acceso | restringido (gated) |
+| Pipeline declarado | reinforcement-learning |
 
 ## Arquitectura y entrenamiento
+El modelo hereda la arquitectura qwen3_5 del checkpoint base Qwen/Qwen3.5-0.8B, es decir, un transformer decoder-only con 873.438.784 parámetros. Los metadatos de Hugging Face lo etiquetan como "finetune" del modelo base y como "base_model:Qwen/Qwen3.5-0.8B", por lo que no se trata de un entrenamiento desde cero.
 
-El modelo hereda la arquitectura del base Qwen/Qwen3.5-0.8B, un transformer de aproximadamente 0,87B de parametros. La informacion disponible no especifica si emplea atencion lineal, decodificacion especulativa u otras innovaciones propias de la familia Qwen3.5, por lo que estos detalles deben considerarse no disponibles.
-
-El entrenamiento declarado se basa en aprendizaje por refuerzo (etiqueta "reinforcement-learning" y "palingenesis"), lo que sugiere un proceso de optimizacion posterior al fine-tuning supervisado, probablemente orientado a mejorar capacidades de agente, codigo y razonamiento. No se dispone de datos sobre el numero de tokens de entrenamiento, composicion del dataset, ni si se aplicaron tecnicas como RLHF o DPO. Tampoco se documenta el procedimiento de "palingenesis" ni su significado tecnico concreto.
+El ajuste se ha realizado con técnicas de aprendizaje por refuerzo y optimización de preferencias, según las etiquetas "reinforcement-learning", "preference-optimization" y el pipeline declarado "reinforcement-learning". También aparece la etiqueta "palingenesis", que en el contexto de este autor parece referirse a una metodología propia de reconstrucción o refinamiento iterativo, aunque no se proporciona documentación técnica que la describa. No hay información disponible sobre el número de tokens de entrenamiento, la composición del dataset, ni si se empleó DPO, PPO u otro algoritmo concreto. Tampoco se documentan innovaciones técnicas adicionales como decodificación especulativa o atención lineal.
 
 ## Capacidades
-
-- Generacion de texto y razonamiento en ingles e italiano.
-- Generacion y asistencia en codigo (etiqueta "coding"), aunque sin benchmarks que lo confirmen.
-- Capacidades orientadas a agentes (etiqueta "agent"), presumiblemente con soporte de tool calling o function calling, aunque no se documenta explicitamente.
-- Razonamiento multi-paso (etiqueta "reasoning"), sin detalles sobre modo de pensamiento ni etiquetas think.
-- Entrenamiento con refuerzo, lo que puede favorecer tareas de decision secuencial.
-- Soporte multilingue limitado a ingles e italiano; no se declaran otros idiomas.
-- No se documentan capacidades de vision, audio ni multimodalidad.
+- Generación de texto en inglés e italiano.
+- Razonamiento multi-paso y modo de pensamiento (el autor incluye la etiqueta "reasoning"; no se detalla si usa etiquetas think internas).
+- Generación de código y asistencia de programación ("coding").
+- Uso agéntico y orquestación de tareas ("agent"), con capacidad esperada de tool calling aunque no se documenta explícitamente el esquema de funciones soportado.
+- Capacidades derivadas del entrenamiento con refuerzo y optimización de preferencias, orientadas a alinear respuestas con instrucciones.
+- No se declaran capacidades de visión, audio ni multimodalidad.
+- Capacidad multilingüe limitada a inglés e italiano según los metadatos; no se listan otros idiomas.
 
 ## Casos de uso
-
-- Asistente de codigo en entornos con recursos limitados: al ser un modelo de ~0,87B, puede ejecutarse en GPU de consumo o incluso CPU, integrándose en editores o pipelines de CI/CD para autocompletado y revision de codigo en ingles e italiano.
-- Agente conversacional ligero: su orientacion a agentes y su tamano reducido lo hacen adecuado para prototipos de agentes multi-paso en aplicaciones de atencion al cliente o automatizacion de tareas, siempre que se valide su fiabilidad empiricamente.
-- Generacion de codigo en produccion para tareas acotadas: puede integrarse en pipelines de CI/CD para generar tests, documentacion o snippets, aprovechando su licencia Apache 2.0 para uso comercial.
-- Procesamiento de texto en italiano: es uno de los pocos modelos sub-1B con soporte declarado de italiano, util para clasificacion, resumen o extraccion en aplicaciones orientadas al mercado italiano.
-- Fine-tuning adicional: al estar bajo Apache 2.0 y tener un tamano manejable, sirve como punto de partida para ajustes especificos en dominios concretos con presupuesto de computo reducido.
-- Investigacion en RL para modelos pequenos: su etiqueta de reinforcement-learning y "palingenesis" lo convierte en objeto de estudio para reproducir o comparar tecnicas de refuerzo en modelos sub-1B.
-- Despliegue en edge o dispositivos con VRAM limitada: con cuantizacion (no confirmada pero tecnicamente viable) podria ejecutarse en GPUs de 4-8 GB o en CPU, para tareas de inferencia offline.
+- Atención al cliente en italiano: el modelo puede gestionar conversaciones multi-turno y responder con corrección idiomática gracias a su ajuste específico sobre italiano, aunque la ventana de contexto no está documentada y habría que validarla empíricamente antes de fijar el tamaño máximo de conversación.
+- Generación de código con asistencia de razonamiento: el uso de RL y optimización de preferencias sobre una base orientada a código lo hace adecuado para autocompletado, explicación de fragmentos y generación de tests en pipelines de desarrollo.
+- Agentes locales en entornos con recursos limitados: con menos de 1.000 millones de parámetros, puede desplegarse en GPUs de consumo y servir como planificador de tareas o selector de herramientas en un bucle agéntico más grande.
+- Procesamiento de documentación técnica en italiano: extracción de información estructurada, resúmenes y transformación de texto en el idioma del país, aprovechando la cobertura declarada en italiano.
+- Prototipado de asistentes de razonamiento en investigación: sirve como punto de partida para estudiar técnicas de RL aplicadas a modelos pequeños, comparando con el checkpoint base Qwen3.5-0.8B.
+- Evaluación de técnicas de post-entrenamiento: al estar publicado con etiquetas explícitas de RL, optimización de preferencias y palingenesis, es útil como referencia para reproducir o criticar dichos métodos en un laboratorio.
+- Sistema de preguntas y respuestas sobre código en inglés e italiano: puede integrarse en IDE o chats internos para responder dudas sobre APIs y librerías.
 
 ## Benchmarks y rendimiento
-
-No se han publicado resultados de benchmarks en la informacion disponible.
+No se han publicado resultados de benchmarks en la información disponible. Ni la model card resumida en los metadatos ni los datos del Hub incluyen cifras de MMLU, HumanEval, GSM8K ni comparaciones con otros modelos.
 
 ## Requisitos de hardware
-
-- VRAM estimada para inferencia: no disponible de forma oficial. Como referencia orientativa para un modelo de ~0,87B en FP16, se requeririan aproximadamente 1,7-2 GB de VRAM para los pesos, mas overhead de contexto y activaciones; en cuantizacion de 4 bits podria reducirse a ~0,5-1 GB, aunque no se confirman cuantizaciones oficiales.
-- GPU recomendadas: no disponibles en la documentacion. Por tamano, cabria en GPUs de consumo como RTX 3060, RTX 4060, RTX 4090, y en GPUs de datacenter como A100 o H100 sin problemas de memoria.
-- Cabe en consumer GPU: si, previsiblemente en cualquier GPU con al menos 4 GB de VRAM (no confirmado oficialmente).
-- Opciones de despliegue: no se documentan. Al ser safetensors derivado de Qwen3.5, podria ser compatible con vLLM, TGI o llama.cpp tras conversion a GGUF, pero no hay confirmacion en la informacion proporcionada.
-- Latencia y throughput estimados: no disponibles.
+- VRAM estimada para inferencia en precisión completa (FP32): aproximadamente 3,5 GB solo para pesos (873 millones de parámetros), más activaciones y caché KV.
+- VRAM estimada en FP16/BF16: aproximadamente 1,8 GB para pesos; viable en cualquier GPU de consumo con al menos 4 GB.
+- VRAM estimada en cuantización de 4 bits: en torno a 0,6-0,8 GB para pesos; cabe en GPUs de portátil y en sistemas con poca memoria.
+- GPU recomendadas para uso cómodo: NVIDIA RTX 3060, RTX 4060, RTX 4090, y GPUs de datacenter como A100 o H100 para servicio concurrente con batching.
+- Cabe en GPU de consumo: sí, con practicamente cualquier GPU con 4-8 GB de VRAM en FP16; también en CPU con cuantización.
+- Opciones de despliegue: llama.cpp, Ollama y plataformas compatibles con safetensors y arquitectura Qwen 3.5; para vLLM o TGI habría que confirmar el soporte de la arquitectura qwen3_5 en la versión instalada.
+- Latencia y throughput estimados: no disponible (no se publican mediciones).
+- Nota: el repositorio ocupa 21,5 GB, muy superior a los ~1,8 GB de pesos en FP16, lo que sugiere la presencia de checkpoints intermedios o artefactos de entrenamiento adicionales; conviene revisar qué archivos se descargan antes de usarlo.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Licencia | Acceso | Notas |
-|---|---|---|---|---|---|
-| Modulo-0.8B | ~0,87B | no disponible | Apache 2.0 | Gated | Fine-tune RL de Qwen3.5-0.8B, en/it, agentes y codigo |
-| Qwen/Qwen3.5-0.8B (base) | ~0,8B | no disponible | no disponible en esta ficha | no disponible | Modelo base del que deriva Modulo-0.8B |
-| Alternativas sub-1B (p. ej. Qwen2.5-0.5B, Llama-3.2-1B) | 0,5B-1B | 32K-128K segun modelo | Apache 2.0 / Llama | Abierto | No se dispone de datos comparativos directos en la informacion proporcionada |
+| Modelo | Parámetros | Contexto | Idiomas | Licencia | Rendimiento | Disponibilidad |
+|---|---|---|---|---|---|---|
+| pgs-lab/Modulo-0.8B | 873 M | no disponible | en, it | Apache 2.0 | benchmarks no disponibles | gated en HF |
+| Qwen/Qwen3.5-0.8B (base) | ~0,8 B | no disponible | no disponible en esta ficha | no disponible en esta ficha | benchmarks no disponibles | no disponible en esta ficha |
+| No disponible | no disponible | no disponible | no disponible | no disponible | no disponible | no disponible |
 
-No se dispone de benchmarks ni de datos de rendimiento comparativo en la informacion proporcionada, por lo que la comparativa se limita a parametros, licencia y disponibilidad.
+No se dispone de información de otros modelos aptos para una comparación fiable con datos verificables. La única referencia sólida es el checkpoint base Qwen/Qwen3.5-0.8B, del que hereda arquitectura y tamaño.
 
 ## Limitaciones y advertencias
-
-- Acceso restringido (gated): requiere aceptar condiciones en Hugging Face, lo que puede limitar la reproducibilidad y el uso automatizado.
-- Ausencia de model card detallada: no se documentan datos de entrenamiento, contexto, cuantizaciones ni benchmarks, lo que dificulta la evaluacion rigurosa.
-- Riesgo de alucinacion: como todo modelo de ~0,87B, es propenso a errores factuales y a generar codigo incorrecto; no se han publicado evaluaciones que lo mitiguen.
-- Sesgos conocidos: no disponibles; el entrenamiento en RL y el dataset no documentados impiden evaluar sesgos.
-- Limitaciones de idioma: solo ingles e italiano; no se garantiza un buen rendimiento en castellano ni en otros idiomas.
-- Escasa adopcion publica: 2 descargas y 1 like en el momento de la consulta, sin comunidad ni soporte documentado.
-- Licencia Apache 2.0: permite uso comercial, pero al derivar de Qwen3.5-0.8B conviene verificar las condiciones del modelo base.
-- Caveat de produccion: la falta de benchmarks y de documentacion de despliegue (vLLM, llama.cpp, etc.) hace recomendable una validacion exhaustiva antes de usarlo en entornos productivos.
+- Tamaño reducido (873 millones de parámetros): cabe esperar un rendimiento inferior al de modelos de 7B o más en tareas complejas de razonamiento y matemáticas, aunque no haya benchmarks que lo cuantifiquen.
+- Riesgo de alucinación inherente a modelos de esta escala y al ajuste con preferencias, que puede amplificar respuestas seguras pero incorrectas.
+- Ventana de contexto no documentada: no se puede garantizar soporte para conversaciones largas ni el uso de contexto extendido típico de la familia Qwen 3.5.
+- Cobertura lingüística restringida a inglés e italiano: no hay soporte declarado de castellano, por lo que su uso en español no está garantizado y requeriría evaluación previa.
+- Licencia Apache 2.0: permite uso comercial, pero conviene verificar que el modelo base Qwen3.5-0.8B tenga condiciones compatibles y consultar los términos del acceso gated en Hugging Face, que pueden añadir restricciones de uso.
+- Repositorio de 21,5 GB frente a ~1,8 GB de pesos en FP16: el tamaño sugiere la inclusión de artefactos adicionales o checkpoints de entrenamiento; descargarlo completo puede ser costoso en disco y ancho de banda.
+- Adopción mínima (2 descargas, 1 like): no hay comunidad ni issues públicos que permitan contrastar calidad, estabilidad o fiabilidad en producción.
+- Metodología "palingenesis" sin documentación técnica: el término aparece como etiqueta pero no se explica, lo que impide auditar cómo afecta al comportamiento del modelo.
+- Estado experimental probable: al ser un modelo recién publicado, debe tratarse con cautela antes de integrarlo en sistemas productivos.
 
 ## Enlaces
-
 - Hugging Face: https://huggingface.co/pgs-lab/Modulo-0.8B
-- Modelo base: https://huggingface.co/Qwen/Qwen3.5-0.8B
-- No se han encontrado otros enlaces (papers, blogs, repos, demos) en la informacion proporcionada.
+- Modelo base: Qwen/Qwen3.5-0.8B (referencia en Hugging Face, según metadatos; enlace directo no disponible en la información proporcionada)

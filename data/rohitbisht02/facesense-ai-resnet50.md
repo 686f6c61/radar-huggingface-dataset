@@ -1,83 +1,91 @@
 # rohitbisht02/FaceSense-AI-ResNet50
 
 ## Resumen
+FaceSense AI – ResNet50 es un clasificador de expresiones faciales desarrollado por rohitbisht02 como proyecto educativo y de portfolio. Se basa en una red convolucional ResNet50 preentrenada en ImageNet y ajustada mediante transferencia de aprendizaje sobre el conjunto FER-2013 para predecir siete categorias de emocion (angry, disgust, fear, happy, neutral, sad y surprise).
 
-FaceSense-AI-ResNet50 es un modelo publicado en Hugging Face por el usuario rohitbisht02 bajo licencia MIT. Por su nombre y por el tamano del repositorio (0,3 GB), se trata de un modelo de vision por computador basado en la arquitectura ResNet50, orientado presumiblemente a tareas de analisis facial o reconocimiento de emociones. El repositorio no incluye una model card descriptiva: el unico contenido del README es la declaracion de licencia MIT.
+El modelo procesa imagenes faciales de 224 × 224 pixeles y 3 canales, y forma parte de la aplicacion web FaceSense AI, que combina el clasificador con deteccion facial YuNet, procesado de imagen con OpenCV y un backend FastAPI. El repositorio pesa 0,3 GB y contiene unicamente los pesos entrenados.
 
-La informacion disponible es muy limitada. No se documentan el dataset de entrenamiento, el pipeline de inferencia, los idiomas ni las capacidades concretas. El modelo registra 0 descargas y 0 likes en el momento de la consulta, lo que sugiere un proyecto personal o experimental sin adopcion publica.
-
-Su relevancia actual es reducida dentro del ecosistema open source: ResNet50 es una arquitectura convolucional clasica (2015) ampliamente superada en tareas de vision por modelos ViT y por modelos multimodales de proposito general. Aun asi, puede resultar util como referencia ligera para tareas de clasificacion de imagenes faciales en entornos con recursos limitados.
+Su relevancia es limitada pero util como referencia docente: documenta de forma transparente el pipeline de transfer learning, la seleccion por Macro F1 y la evaluacion por clase sobre un split agrupado, con una accuracy de test de 64,89 % sobre 3.398 imagenes. No esta pensado para uso en produccion ni para decisiones de alto riesgo.
 
 ## Especificaciones tecnicas
-
 | Parametro | Valor |
 |---|---|
-| Arquitectura | ResNet50 (red neuronal convolucional residual, segun el nombre del modelo) |
-| Parametros totales | no disponible (el tamano del repo es de 0,3 GB, compatible con pesos de ResNet50 en varios formatos) |
+| Arquitectura | ResNet50 (red neuronal convolucional) |
+| Parametros totales | no disponible (ResNet50 estandar ronda los 25,5 M, dato no confirmado en la model card) |
 | Parametros activos | no aplica (no es MoE) |
-| Longitud de contexto | no aplica (modelo de vision, no de lenguaje) |
+| Longitud de contexto | no aplica (modelo de vision, entrada de imagen 224 × 224 × 3) |
 | Tipos de cuantizacion | no disponible |
-| Idiomas soportados | no disponible |
+| Idiomas soportados | no disponible (etiquetas en ingles) |
 | Licencia | MIT |
-| Formato de pesos | no disponible (el repo ocupa 0,3 GB; no se especifica si son safetensors, PyTorch, ONNX u otro) |
+| Formato de pesos | checkpoint de PyTorch (libreria pytorch) |
 
 ## Arquitectura y entrenamiento
+Se trata de una ResNet50 inicializada con pesos preentrenados de ImageNet V2 y adaptada a clasificacion de 7 clases mediante una cabeza clasificadora. El entrenamiento usa imagenes de 224 × 224 pixeles, batch size 16, optimizador AdamW con learning rate de 0,00001 para el backbone y 0,0001 para el clasificador, weight decay de 0,0001 y semilla aleatoria 42. La seleccion del mejor checkpoint se realiza por Macro F1 de validacion.
 
-El nombre del modelo indica que emplea ResNet50, una red convolucional residual de 50 capas introducida en 2015 que utiliza conexiones residuales y bloques bottleneck para facilitar el entrenamiento de redes profundas. Es una arquitectura de vision estandar, no un transformer ni un modelo de lenguaje.
-
-No se dispone de informacion sobre el procedimiento de entrenamiento: no consta el numero de imagenes, la composicion del dataset, si se partio de pesos preentrenados en ImageNet o si se aplico ajuste fino sobre un dataset facial especifico. Tampoco hay datos sobre tecnicas de aumento de datos, regularizacion o validacion. La etiqueta "FaceSense" sugiere una aplicacion de analisis facial, pero no se detalla la tarea exacta (clasificacion de emociones, deteccion de puntos faciales, reconocimiento de identidad, etc.).
+El conjunto de datos es FER-2013, compuesto por imagenes faciales en escala de grises etiquetadas en siete emociones; las imagenes se han reescalado y convertido a 3 canales para alimentar el backbone. La evaluacion se realizo sobre un conjunto de test retenido de 3.398 imagenes con un split agrupado (group-aware), lo que reduce la fuga de informacion entre particiones. No se documenta el numero de tokens ni el uso de RLHF o DPO, al no tratarse de un modelo de lenguaje.
 
 ## Capacidades
-
-- Clasificacion de imagenes, presumiblemente centrada en rostros humanos, segun la denominacion del modelo.
-- Extraccion de caracteristicas visuales mediante capas convolucionales de ResNet50.
-- No se documenta soporte de tool calling ni function calling (no aplica a un modelo de vision).
-- No se documenta soporte de agentes ni razonamiento multi-paso.
-- Capacidades multilingues: no aplica a un modelo de vision; no disponibles.
-- No se documentan capacidades especiales como modo thinking, audio o generacion de texto.
+- Clasificacion de imagenes faciales en siete categorias de emocion: angry, disgust, fear, happy, neutral, sad y surprise.
+- Prediccion de etiqueta unica por imagen con probabilidades por clase.
+- Integracion con deteccion facial mediante YuNet y preprocesado con OpenCV en el pipeline de la aplicacion.
+- Inferencia servida via FastAPI en el proyecto FaceSense AI.
+- No dispone de tool calling, generacion de texto, razonamiento multi-paso ni capacidades multilingues.
+- No dispone de modo thinking, vision generativa ni audio.
 
 ## Casos de uso
-
-- Clasificacion de emociones en imagenes faciales: si el modelo fue ajustado para ello, podria emplearse en aplicaciones de analisis de experiencia de usuario o estudios de mercado, procesando imagenes de rostros y devolviendo una etiqueta emocional.
-- Deteccion de presencia y estado facial en sistemas de control de acceso o videovigilancia: ResNet50 ofrece un coste computacional bajo y puede ejecutarse en tiempo real sobre flujos de video en hardware modesto.
-- Prototipado rapido de pipelines de vision: al ser un modelo ligero y con licencia MIT, sirve como punto de partida para experimentar con tecnicas de ajuste fino en datasets faciales propios.
-- Analisis de imagenes en dispositivos con recursos limitados: ResNet50 es adecuada para despliegue en CPU o GPU de gama baja, lo que permite integrarla en aplicaciones de escritorio o edge computing.
-- Preprocesamiento en sistemas de reconocimiento biometrico: las caracteristicas extraidas por las capas convolucionales pueden alimentar clasificadores posteriores en un pipeline de identificacion.
-- Investigacion academica y docencia: util como ejemplo practico de una CNN clasica para ensenar conceptos de vision por computador y transferencia de aprendizaje.
+- Demostraciones educativas de transfer learning: el modelo sirve como ejemplo reproducible de ajuste fino de ResNet50 sobre un dataset de vision clasico, con hiperparametros y metrica de seleccion documentados.
+- Prototipos de interfaz web de analisis facial: la aplicacion FaceSense AI integra el modelo con YuNet y FastAPI para mostrar predicciones en tiempo real sobre imagenes subidas por el usuario.
+- Experimentacion en investigacion de vision por computador: util como linea base (accuracy 64,89 %, Macro F1 59,71 %) para comparar tecnicas de aumento de datos, regularizacion o cambios de backbone sobre FER-2013.
+- Evaluacion de tecnicas de particion de datos: el uso de un split group-aware permite estudiar como afecta la fuga de identidad a las metricas reportadas en tareas de reconocimiento de expresiones.
+- Docencia en etica de la IA: el modelo ilustra de forma explicita las limitaciones de inferir estados emocionales internos a partir de expresiones faciales visibles.
+- Analisis offline de imagenes en entornos controlados: puede procesarse un conjunto de imagenes con el pipeline de OpenCV y el checkpoint para obtener una distribucion de etiquetas por clase, sin uso en tiempo real ni en decisiones sensibles.
 
 ## Benchmarks y rendimiento
+| Metrica | Resultado |
+|---|---:|
+| Test accuracy | 64,89 % |
+| Macro F1 | 59,71 % |
+| Weighted F1 | 64,41 % |
 
-No se han publicado resultados de benchmarks en la informacion disponible.
+| Clase | F1-score |
+|---|---:|
+| Angry | 58,45 % |
+| Disgust | 41,10 % |
+| Fear | 45,40 % |
+| Happy | 85,39 % |
+| Neutral | 61,31 % |
+| Sad | 54,67 % |
+| Surprise | 71,64 % |
+
+No se han publicado resultados comparativos con otros modelos en la informacion disponible.
 
 ## Requisitos de hardware
-
-- VRAM estimada para inferencia: no disponible de forma oficial. Para una ResNet50 estandar en precision FP32 se requieren aproximadamente 0,1-0,2 GB de memoria para los pesos, mas el espacio de activaciones segun el tamano del lote; en FP16 la huella es aun menor.
-- GPU recomendadas: cualquier GPU moderna es suficiente; no se requiere hardware de gama alta. Una NVIDIA RTX 3060 o superior ejecutaria la inferencia con holgura.
-- Cabe en GPU de consumo: si, en practicamente cualquier GPU consumer, e incluso en CPU.
-- Opciones de despliegue: no se documentan. Al ser una arquitectura ResNet50, seria desplegable con PyTorch, TorchScript, ONNX Runtime o TensorRT si los pesos estuvieran en un formato compatible, pero no se confirma.
-- Latencia y throughput estimados: no disponibles.
+- VRAM estimada para inferencia: inferior a 1 GB en precision FP32 para una ResNet50 estandar (aproximadamente 100 MB de pesos), aunque la model card no lo especifica.
+- GPU recomendadas: cualquier GPU comercial moderna es suficiente; el modelo no requiere A100, H100 ni similar. Una RTX 4090 o una RTX 3060 ejecutan la inferencia sin problemas.
+- Cabe en GPU de consumo: si, en practicamente cualquier GPU con al menos 2 GB de VRAM; tambien es viable en CPU.
+- Opciones de despliegue: inferencia nativa con PyTorch; el proyecto usa FastAPI como backend. No se documenta soporte para vLLM, llama.cpp, Ollama ni TGI, al no ser un modelo de lenguaje.
+- Latencia y throughput estimados: no disponibles en la informacion proporcionada.
 
 ## Comparativa con modelos similares
+| Modelo | Arquitectura | Parametros | Contexto / entrada | Rendimiento | Licencia | Disponibilidad |
+|---|---|---|---|---|---|---|
+| FaceSense AI – ResNet50 | ResNet50 | no disponible | imagen 224 × 224 × 3 | 64,89 % accuracy / 59,71 % Macro F1 en FER-2013 | MIT | Hugging Face (0 descargas, 0 likes) |
+| Alternativas de reconocimiento de emociones en FER-2013 | no disponible | no disponible | no disponible | no disponible | no disponible | no disponible |
 
-| Modelo | Arquitectura | Parametros | Contexto | Licencia | Disponibilidad |
-|---|---|---|---|---|---|
-| FaceSense-AI-ResNet50 | ResNet50 | no disponible | no aplica | MIT | Hugging Face, 0 descargas |
-| ResNet50 (torchvision) | ResNet50 | ~25,6 M | no aplica | BSD-3-Clause | Ampliamente disponible |
-| ViT-Base/16 (torchvision) | Vision Transformer | ~86 M | no aplica | BSD-3-Clause | Ampliamente disponible |
-| EfficientNet-B0 | CNN eficiente | ~5,3 M | no aplica | Apache 2.0 | Ampliamente disponible |
-
-La comparativa se limita a arquitecturas de vision genericas, ya que no se identifican modelos faciales comparables con documentacion suficiente en la informacion proporcionada. FaceSense-AI-ResNet50 no aporta datos de rendimiento que permitan situarlo frente a estas alternativas.
+No se dispone de datos suficientes en la informacion proporcionada para comparar con modelos concretos de la misma categoria.
 
 ## Limitaciones y advertencias
-
-- Ausencia total de documentacion: no hay model card descriptiva, lo que impide conocer la tarea exacta, el dataset de entrenamiento y el rendimiento esperado.
-- Riesgo de sesgos desconocidos: al no documentarse la composicion del dataset, no puede evaluarse el sesgo demografico, etnico o de genero, aspecto critico en modelos faciales.
-- Riesgo de alucinacion: no aplica en el sentido de modelos de lenguaje, pero si existe riesgo de clasificaciones erroneas sin metricas de validacion publicadas.
-- Licencia MIT: permite uso comercial y modificacion, pero el autor no ofrece garantias ni soporte.
-- Sin adopcion ni validacion comunitaria: 0 descargas y 0 likes implican que el modelo no ha sido contrastado por terceros.
-- Caveat para produccion: no se recomienda su uso en produccion sin una evaluacion propia exhaustiva del dataset y del rendimiento real.
+- Clasificar expresiones faciales no equivale a identificar el estado emocional real de una persona; las predicciones deben tratarse como estimaciones del patron visible.
+- Riesgo de alucinacion conceptual: el modelo puede asignar una emocion con alta confianza a expresiones ambiguas o mixtas.
+- Rendimiento desigual entre clases: Disgust (41,10 % F1) y Fear (45,40 % F1) rinden mucho peor que Happy (85,39 % F1).
+- Sensibilidad a calidad de imagen, iluminacion, posicion del rostro y oclusiones.
+- FER-2013 es un benchmark con posibles sesgos de poblacion y condiciones; no representa todos los contextos reales.
+- La model card advierte explicitamente de que no debe usarse para diagnostico psicologico, decisiones laborales, vigilancia ni decisiones de alto riesgo.
+- La aplicacion web muestra seis categorias (excluye Disgust) y normaliza las probabilidades sobre esas seis clases, por lo que las confianzas mostradas no coinciden con las probabilidades originales del modelo de siete clases.
+- Licencia MIT: permite uso comercial, pero el autor restringe el uso etico y de alto riesgo en la documentacion.
+- El checkpoint debe cargarse con la arquitectura y el pipeline de preprocesado del proyecto FaceSense AI; no se documenta un formato GGUF ni cuantizaciones listas para usar.
 
 ## Enlaces
-
-- Hugging Face: https://huggingface.co/rohitbisht02/FaceSense-AI-ResNet50
-- No se han encontrado otros enlaces relevantes (papers, blogs, repositorios o demos) en la informacion disponible.
+- Modelo en Hugging Face: https://huggingface.co/rohitbisht02/FaceSense-AI-ResNet50
+- Repositorio del proyecto en GitHub: https://github.com/rohitbisht02/FaceSense-AI
+- Dataset FER-2013 en Kaggle: https://www.kaggle.com/datasets/msambare/fer2013

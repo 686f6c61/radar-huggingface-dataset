@@ -5,7 +5,7 @@
   "author": "ExclusiveMoviesOfficial",
   "url": "https://huggingface.co/ExclusiveMoviesOfficial/arabic-emirati-female-piper",
   "created_at": "2026-12-13T22:40:01.000Z",
-  "updated_at": "2026-12-20T03:54:50.000Z",
+  "updated_at": "2026-12-24T02:50:14.000Z",
   "license": "mit",
   "license_family": "oss",
   "pipeline_tag": "text-to-speech",
@@ -24,7 +24,7 @@
     "region:us"
   ],
   "likes": 0,
-  "downloads_30d": 151,
+  "downloads_30d": 153,
   "trending_score": 0,
   "parameters": null,
   "parameters_human": null,

@@ -2,101 +2,106 @@
 
 ## Resumen
 
-whisper-large-v3-turbo-DEEPX es una compilación en formato DXNN (grafos INT8) del modelo de reconocimiento automático del habla openai/whisper-large-v3-turbo, publicada por Xylolabs para ejecutarse sobre la NPU DEEPX DX-M1 mediante el runtime dx-open-runtime. No es un modelo nuevo: es una cuantización y empaquetado del checkpoint oficial de OpenAI (commit 41f01f3fe87f) orientada a inferencia en hardware de borde con acelerador NPU.
+whisper-large-v3-turbo-DEEPX es una version cuantizada a INT8 de openai/whisper-large-v3-turbo, publicada por Xylolabs (repositorio comunitario, sin afiliacion con DEEPX Co., Ltd.) en formato de grafos DXNN listos para compilar y ejecutar sobre la NPU DEEPX DX-M1. El paquete no es un checkpoint generico de Hugging Face Transformers, sino un artefacto de despliegue para el runtime dx-open-runtime: la NPU ejecuta el encoder, las proyecciones del decoder y la head de vocabulario, mientras que el host (CPU) ejecuta el log-mel, las LayerNorm, la atencion del decoder y la decodificacion greedy.
 
-La relevancia de esta ficha radica en que demuestra una partición de cómputo poco habitual: la NPU ejecuta el encoder completo, todas las proyecciones del decoder y la cabeza de vocabulario, mientras que el host (CPU) se encarga del cálculo log-mel, las LayerNorm, la atención del decoder y la decodificación greedy. El resultado es una transcripción de un clip de 11,065 s en 2,922 s (factor de tiempo real 0,2641) con un WER del 3,16 % en 100 clips de LibriSpeech test-clean, ligeramente mejor que la referencia PyTorch FP32 (3,52 %).
+El modelo hereda la arquitectura encoder-decoder de Whisper large-v3-turbo y su licencia MIT, y se distribuye como 94 grafos INT8 que ocupan aproximadamente 1113,7 MB de memoria en dispositivo (repo de 1,3 GB). Su interes radica en que habilita reconocimiento automatico del habla en tiempo casi real sobre hardware de borde sin GPU: con un DX-M1 en M.2 (PCIe 3.0 x4) se mide un RTF de 0,2641 sobre un clip de 11,065 s (2,922 s de inferencia, 2,640 s de encoder), con una WER del 3,16% en 100 clips de LibriSpeech test-clean.
 
-El repositorio ocupa 1,3 GB y contiene 94 grafos que consumen 1113,7 MB de memoria de dispositivo. La licencia es MIT, heredada del modelo base, y el pipeline declarado es automatic-speech-recognition con idioma inglés.
+Limitacion importante de la version publicada: solo esta declarado el idioma ingles y el ejemplo de uso genera transcripciones sin marcas de tiempo.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Whisper (encoder-decoder transformer) compilado a grafos DXNN INT8 para NPU DX-M1 |
-| Parametros totales | no disponible (modelo base: whisper-large-v3-turbo; el repo ocupa 1,3 GB en INT8) |
+| Arquitectura | Transformer encoder-decoder tipo Whisper (large-v3-turbo); encoder, proyecciones del decoder y vocab head en la NPU, atencion del decoder y LayerNorm en el host |
+| Parametros totales | no disponible en la ficha (modelo base: openai/whisper-large-v3-turbo, commit 41f01f3fe87f) |
 | Parametros activos | no aplica (no es MoE) |
-| Longitud de contexto | audio de entrada de hasta 30 s a 16 kHz mono; ventana de texto del decoder no disponible |
-| Tipos de cuantizacion | INT8 (grafos DXNN) |
-| Idiomas soportados | en (solo inglés evaluado; otros idiomas y traducción no evaluados) |
-| Licencia | MIT |
-| Formato de pesos | DXNN (grafos propietarios DEEPX), no safetensors ni GGUF |
+| Longitud de contexto | no disponible; el ejemplo de uso acepta audio de hasta 30 s, 16 kHz mono |
+| Tipos de cuantizacion | INT8 (94 grafos DXNN) |
+| Idiomas soportados | en (solo ingles declarado) |
+| Licencia | MIT (heredada de openai/whisper-large-v3-turbo; ver NOTICE) |
+| Formato de pesos | Grafos DXNN / dxrt (no safetensors ni GGUF) |
 
 ## Arquitectura y entrenamiento
 
-El modelo subyacente es Whisper large-v3-turbo de OpenAI, un transformer encoder-decoder con atención estándar diseñado para transcripción de audio. Esta publicación no entrena ni ajusta el modelo: cuantiza a INT8 el checkpoint oficial y lo compila en 94 grafos DXNN para el acelerador DX-M1. La partición de ejecución es explícita en la model card: la NPU ejecuta el encoder, todas las proyecciones del decoder y la cabeza de vocabulario; el host ejecuta el preprocesado log-mel, las LayerNorm, la atención del decoder y la decodificación greedy.
+Se trata de una conversión de despliegue, no de un modelo entrenado desde cero. El autor parte del checkpoint openai/whisper-large-v3-turbo (commit 41f01f3fe87f) y lo cuantiza a INT8 en 94 grafos DXNN para el acelerador DEEPX DX-M1. La partición computacional es explícita: la NPU asume el encoder completo, las proyecciones del decoder y la head de vocabulario; el host asume el preprocesado log-mel, las LayerNorm, la atención del decoder y la decodificación greedy. El pipelines de ejemplo compila `src/whisper_dx.cpp` (C++20, OpenMP) enlazando `dx_open_rt`, y el modo `WHISPER_MODE=fast` fija unos 24 MiB de DMA (`ulimit -l`).
 
-No se dispone de información sobre el dataset de entrenamiento original, el número de tokens, ni si hubo RLHF o DPO, ya que esta ficha se limita a los datos de la model card de la cuantización. La innovación técnica destacable es la propia partición NPU/host y el uso de un runner C++20 con el runtime dx-open-runtime, que permite ejecutar el modelo en una tarjeta DX-M1 M.2 con PCIe Gen3 x4. Se menciona un runner en Rust como trabajo futuro.
+No hay información sobre el proceso de cuantización (calibración, precisión por capa, esquema de clipping) más allá de la etiqueta `int8` y del hecho de que la decodificación de tokens se compara favorablemente con PyTorch FP32 en el clip de referencia. No se documenta entrenamiento adicional, RLHF ni fine-tuning sobre el checkpoint base; la calidad heredada corresponde a la del modelo original de OpenAI.
 
 ## Capacidades
 
-- Reconocimiento automático del habla (ASR) en inglés sobre audio de 16 kHz mono de hasta 30 s por segmento.
-- Transcripción sin marcas de tiempo (el prompt incluido en `pack/manifest.txt` es transcripción en inglés sin timestamps).
-- Ejecución en NPU de borde con cuantización INT8 y partición de cómputo NPU/host.
-- Decodificación greedy en el host; no se documenta decodificación por haz ni decodificación especulativa.
-- No se documenta soporte de tool calling, function calling, agentes ni razonamiento multi-paso (no es un modelo de ese tipo).
-- Capacidades multilingües: no evaluadas; la model card indica explícitamente que otros idiomas y la traducción no se han evaluado.
-- No se documentan capacidades de visión, audio generativo ni modo de razonamiento.
+- Reconocimiento automatico del habla (ASR) en ingles para audio de 16 kHz mono de hasta 30 s por ventana.
+- Inferencia sobre NPU de borde (DEEPX DX-M1) con runtime propietario dx-open-runtime / dxm1-open.
+- Salida de ids de token en `out/ids.txt` y metricas de temporización en `out/timing.json`, destinadas a post-procesado con el tokenizer de openai/whisper-large-v3-turbo.
+- Modo `fast` con fijación de buffer DMA; opción de ejecución con múltiples hilos OpenMP en el host.
+- No soporta tool calling, agentes, vision, audio de salida ni razonamiento multi-paso: es un modelo puramente ASR.
+- Timestamps y multilingue: el ejemplo documenta explicitamente inglés sin timestamps, aunque el modelo base sí los contempla; no se garantiza su disponibilidad en esta conversión.
 
 ## Casos de uso
 
-- Transcripción en dispositivos de borde: el modelo cabe en una tarjeta DX-M1 M.2 con 1113,7 MB de memoria de dispositivo y procesa audio en tiempo real (RTF 0,2641), lo que lo hace adecuado para grabadoras, terminales industriales o equipos embebidos que transcriben voz localmente sin enviar audio a la nube.
-- Subtitulado y actas de reuniones en inglés: con clips de hasta 30 s por segmento y un WER del 3,16 % en LibriSpeech test-clean, es viable para generar transcripciones de calidad cercana a la referencia FP32 en entornos con NPU dedicada.
-- Pipelines de voz a texto en kioscos o mostradores: la partición NPU/host permite liberar CPU para otras tareas mientras la NPU ejecuta el encoder y las proyecciones del decoder, útil en sistemas con restricciones de cómputo.
-- Evaluación y prototipado de hardware DEEPX: el repositorio incluye un runner C++20 y un manifiesto de prompt, lo que facilita reproducir los benchmarks y validar el rendimiento de la NPU antes de integrarla en un producto.
-- Procesado por lotes offline de grabaciones en inglés: el runner admite `--runs` y `--warmup`, y guarda los IDs de tokens en `out/ids.txt` y los tiempos en `out/timing.json`, lo que simplifica la integración en scripts de procesado masivo.
-- Investigación en cuantización INT8 para ASR: comparar el WER de esta compilación (3,16 %) frente a la referencia PyTorch FP32 (3,52 %) en el mismo conjunto de 100 clips permite estudiar el impacto real de la cuantización en un encoder-decoder de voz.
+- Transcripción de voz en dispositivos de borde sin GPU: el paquete ejecuta el encoder en la NPU DX-M1 con 1113,7 MB de memoria de dispositivo, lo que permite integrar ASR en equipos industriales, kioscos o cámaras IP con presupuesto térmico y eléctrico limitado.
+- Subtitulado o dictado en tiempo casi real: con un RTF de 0,2641 sobre audio de 11 s en un M.2 PCIe 3.0 x4, el sistema procesa audio a unas 3,8 veces la velocidad real, suficiente para transcripción en streaming con ventanas de 30 s.
+- Procesado por lotes de grabaciones en servidores sin GPU: el modo `pack` y la ejecución multihilo con OpenMP permiten transcribir corpus de audio largos, troceados en fragmentos de 30 s, en hardware x86 convencional con una NPU de bajo coste.
+- Integración en pipelines de voz para centros de contacto: la salida de ids de token se decodifica con el tokenizer oficial (`WhisperTokenizer.from_pretrained('openai/whisper-large-v3-turbo')`), de modo que el texto se inyecta directamente en sistemas de analítica de llamadas.
+- Evaluación y benchmarking de aceleradores: los grafos DXNN y el harness C++ (`whisper_dx run pack ...`) sirven como banco de pruebas reproducible de latencia, RTF y WER frente a PyTorch FP32 (3,16% frente a 3,52% de WER en 100 clips test-clean).
+- Despliegue en entornos con restricciones de licencia permisiva: la licencia MIT permite redistribuir el artefacto dentro de productos comerciales, siempre que se respete el NOTICE y la marca DEEPX no se use de forma que sugiera patrocinio.
+- Investigación en cuantización INT8 para ASR: al ser una conversión abierta de un checkpoint conocido, es un punto de partida para medir el impacto de la cuantización en WER y en tokens emitidos.
 
 ## Benchmarks y rendimiento
 
-Datos medidos en una tarjeta DX-M1 M.2 (PCIe Gen3 x4, firmware 2.7.6) con host Ryzen 5 9600X y driver `dxm1-open 3.2.2`, mediana de 10 ejecuciones sobre el clip de LibriSpeech test-clean `6930-75918-0004` (11,065 s) y WER de corpus sobre 100 clips test-clean (2.186 palabras):
+Condiciones declaradas: DX-M1 M.2 (PCIe 3.0 x4, firmware 2.7.6), CPU Ryzen 5 9600X, `dxm1-open 3.2.2`, mediana de 10 ejecuciones sobre el clip de 11,065 s de LibriSpeech test-clean `6930-75918-0004`, y WER de corpus sobre otros 100 clips de test-clean (2.186 palabras).
 
 | Metrica | Valor |
-|---|---|
-| Tiempo de transcripcion (clip de 11,065 s) | 2,922 s (factor de tiempo real 0,2641) |
-| Tiempo del encoder | 2,640 s |
+|---|---:|
+| Tiempo del clip de 11,065 s | 2,922 s (RTF 0,2641) |
+| Tiempo de encoder | 2,640 s |
 | Memoria de dispositivo | 1113,7 MB (94 grafos) |
-| Tokens en el clip de benchmark | igual que PyTorch FP32 |
-| WER en 100 clips test-clean | 3,16 % (PyTorch FP32: 3,52 %) |
+| Tokens del clip de benchmark | iguales que PyTorch FP32 |
+| WER, 100 clips test-clean | 3,16% (PyTorch FP32: 3,52%) |
 
-La model card remite a `BENCHMARKS.md` para comparaciones con whisper.cpp y con las cifras publicadas por DEEPX, pero esos datos no están incluidos en la información proporcionada.
+No se han publicado en la información disponible otros benchmarks (MMLU, HumanEval, GSM8K y similares no aplican a un modelo ASR; no se reportan otros conjuntos de ASR fuera de LibriSpeech test-clean).
 
 ## Requisitos de hardware
 
-- NPU DEEPX DX-M1 (tarjeta M.2, PCIe Gen3 x4) con firmware 2.7.6 y driver `dxm1-open 3.2.2`; memoria de dispositivo necesaria: 1113,7 MB para los 94 grafos.
-- Host Linux con compilador C++20 y OpenMP; el benchmark se realizó con un Ryzen 5 9600X y `OMP_NUM_THREADS=6`.
-- Memoria de host: el modo `WHISPER_MODE=fast` reserva unos 75 MiB para DMA, por lo que `ulimit -l` debe permitir más de esa cantidad.
-- No cabe en GPU consumer: el formato DXNN es específico de la NPU DX-M1 y no se ejecuta en CUDA, ROCm ni CPU convencional sin el runtime dx-open-runtime.
-- Opciones de despliegue: runner C++20 incluido en `src/` enlazado contra `src/rt/dx_open_rt.cpp`; no se documenta soporte para vLLM, llama.cpp, Ollama ni TGI.
-- Latencia y throughput: 2,922 s por clip de 11,065 s (RTF 0,2641), con 2,640 s correspondientes al encoder; no se publican cifras de throughput para lotes mayores.
+- Acelerador obligatorio: DEEPX DX-M1 (el benchmark usa una tarjeta M.2 PCIe 3.0 x4 con firmware 2.7.6). No hay ruta de ejecución documentada sobre GPU.
+- Memoria de dispositivo: 1113,7 MB para los 94 grafos DXNN; el paquete completo en disco ocupa 1,3 GB.
+- Memoria del host: no cuantificada; el modo `fast` reserva aproximadamente 24 MiB de DMA y requiere ajustar `ulimit -l`.
+- CPU: se recomienda x86-64 moderno con AES/AVX; el benchmark emplea un Ryzen 5 9600X con 6 hilos (`OMP_NUM_THREADS=6`). El host ejecuta el preprocesado, LayerNorm, atencion del decoder y decodificacion greedy.
+- Software: Linux, `dxm1-open` (driver) y `dx-open-runtime`; compilacion con `g++ -O3 -std=c++20 -march=native -fopenmp`.
+- Entrada: audio WAV convertido con ffmpeg a 16 kHz mono float32 (`-ac 1 -ar 16000 -f f32le`).
+- Funciona en GPU de consumo: no disponible (no hay soporte CUDA ni Vulkan en esta conversion).
+- Opciones de despliegue: runtime C++ propietario dx-open-runtime (`dxrt`); no es compatible con vLLM, llama.cpp, Ollama ni TGI.
+- Latencia y throughput: 2,922 s para 11,065 s de audio (RTF 0,2641), con 2,640 s concentrados en el encoder. El throughput en lotes no esta cuantificado en la informacion disponible.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Rendimiento | Licencia | Disponibilidad |
+| Modelo | Parametros | Contexto / ventana | Rendimiento ASR | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| whisper-large-v3-turbo-DEEPX | no disponible (repo 1,3 GB INT8) | audio hasta 30 s | WER 3,16 % en 100 clips test-clean; RTF 0,2641 en DX-M1 | MIT | Hugging Face, requiere NPU DX-M1 |
-| openai/whisper-large-v3-turbo (FP32) | no disponible en la informacion | audio hasta 30 s | WER 3,52 % en los mismos 100 clips (referencia citada) | MIT | Hugging Face, ejecutable en GPU/CPU |
-| whisper.cpp | no disponible en la informacion | audio hasta 30 s | comparación referenciada en `BENCHMARKS.md`, no incluida en la informacion | MIT (modelo base) | Repositorio abierto, ejecución en CPU |
+| whisper-large-v3-turbo-DEEPX | no disponible en la ficha (base: large-v3-turbo) | 30 s por ventana, 16 kHz mono | WER 3,16% en 100 clips LibriSpeech test-clean (RTF 0,2641 en DX-M1) | MIT | Hugging Face, formato DXNN, ejecucion solo en NPU DX-M1 |
+| openai/whisper-large-v3-turbo | no especificado en la informacion disponible | 30 s por ventana | WER 3,52% en los mismos 100 clips (referencia PyTorch FP32 del autor) | MIT | Hugging Face, safetensors, ejecucion en GPU/CPU |
+| whisper-large-v3 | no especificado en la informacion disponible | 30 s por ventana | no disponible en la informacion | MIT | Hugging Face |
+| Otros modelos ASR INT8 para NPU de borde | — | — | no disponible | — | — |
 
-No se dispone de datos de otros modelos comparables en la información proporcionada.
+Nota: la compara con Whisper large-v3 y variantes de terceros no puede cuantificarse con los datos suministrados; solo se dispone del par comparativo directo frente a PyTorch FP32 del propio conversion.
 
 ## Limitaciones y advertencias
 
-- Solo se ha evaluado el inglés; la model card indica explícitamente que otros idiomas y la traducción no se evaluaron, por lo que el uso multilingüe no está respaldado por datos.
-- El prompt incluido genera transcripción sin marcas de tiempo; no se documenta el comportamiento con timestamps.
-- El formato DXNN es propietario de DEEPX y requiere la NPU DX-M1 y el driver `dxm1-open`; no hay portabilidad a GPU o CPU estándar.
-- La partición NPU/host implica que la atención del decoder, las LayerNorm y la decodificación greedy se ejecutan en CPU, lo que puede limitar el rendimiento en hosts con pocos núcleos.
-- El modo `WHISPER_MODE=fast` requiere ampliar `ulimit -l` por encima de 75 MiB; en entornos con límites de memoria bloqueada puede fallar.
-- El runner en Rust está anunciado pero no disponible; el runner C++20 es una copia del runtime con el que se midió.
-- Riesgo de alucinación y sesgos: no se documentan en la información proporcionada; al tratarse de una cuantización INT8 de Whisper, hereda las limitaciones del modelo base, pero no hay datos específicos en la model card.
-- Licencia MIT heredada de openai/whisper-large-v3-turbo; se remite a `NOTICE` para detalles, no incluidos en la información proporcionada.
-- Proyecto comunitario independiente, no afiliado ni respaldado por DEEPX Co., Ltd.; DEEPX y DX-M1 son marcas registradas de DEEPX.
+- Solo se declara soporte de inglés (`language: en`); el uso en otros idiomas no esta verificado en esta conversión, aunque el modelo base sea multilingüe.
+- El ejemplo documentado genera transcripciones sin marcas de tiempo; no hay evidencia en la información disponible de que la salida con timestamps funcione correctamente.
+- La cuantización INT8 introduce una desviación frente a FP32 que, en este benchmark, mejora marginalmente la WER (3,16% frente a 3,52%), pero el conjunto evaluado es reducido (100 clips, 2.186 palabras) y no representativo de dominio abierto, acentos fuertes, ruido o audio de baja calidad.
+- Riesgo de alucinación típico de Whisper en silencio, música o audio ininteligible; no hay mecanismo de detección de no-habla documentado en esta conversión.
+- Dependencia total de hardware y software propietarios: DX-M1, `dxm1-open` y `dx-open-runtime`; el paquete no es portable a GPU, CPU estándar, vLLM, llama.cpp ni Ollama.
+- Requisito de entorno Linux, compilador C++20 y compilación manual; no existe integración con `transformers` como modelo cargable (el tokenizer sí se usa desde `openai/whisper-large-v3-turbo`).
+- Restricción de memoria fijada: el buffer DMA debe quedar bloqueado en el host (`ulimit -l`), lo que puede requerir privilegios o ajustes de sistema en contenedores.
+- Licencia MIT: permite uso comercial, pero debe conservarse el NOTICE; no se permite sugerir afiliación, patrocinio o respaldo de DEEPX Co., Ltd., cuyas marcas aparecen en el proyecto.
+- Repositorio con 0 descargas y 0 likes en el momento de la consulta: soporte comunitario limitado y escasa validación independiente.
+- No se documenta la calibración de la cuantización ni la precisión numérica por capa, lo que dificulta auditar el comportamiento en dominios distintos de LibriSpeech.
 
 ## Enlaces
 
-- Hugging Face: https://huggingface.co/Xylolabs/whisper-large-v3-turbo-DEEPX
+- Modelo en Hugging Face: https://huggingface.co/Xylolabs/whisper-large-v3-turbo-DEEPX
 - Modelo base: https://huggingface.co/openai/whisper-large-v3-turbo/tree/41f01f3fe87f28c78e2fbf8b568835947dd65ed9
-- Runtime: https://github.com/XylolabsInc/dx-open-runtime
-- Driver: https://github.com/XylolabsInc/dx-open-driver
-- Repositorio de assets y referencia de cuantización: https://github.com/XylolabsInc/tensix-bfp-gptq
-- Benchmarks detallados: `BENCHMARKS.md` dentro del repositorio de Hugging Face
-- Licencia: `LICENSE` y `NOTICE` dentro del repositorio de Hugging Face
+- Runtime dx-open-runtime: https://github.com/XylolabsInc/dx-open-runtime
+- Driver dxm1-open: https://github.com/XylolabsInc/dx-open-driver
+- Documento de benchmarks: BENCHMARKS.md (referenciado en la model card del repositorio)
+- Licencia: LICENSE y NOTICE (incluidos en el repositorio)
+- Recursos de marca del proyecto: https://raw.githubusercontent.com/XylolabsInc/tensix-bfp-gptq/main/assets/ (enlazados en la model card)

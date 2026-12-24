@@ -2,78 +2,82 @@
 
 ## Resumen
 
-VOVR es un repositorio publicado en Hugging Face por el grupo VCLab-PolyU (laboratorio de visión por computador de la Universidad Politécnica de Hong Kong). El identificador del repositorio y su etiquetado apuntan a un modelo o recurso relacionado con visión por computador, pero la model card asociada no contiene más que la declaración de licencia MIT, sin descripción del modelo, arquitectura ni datos de entrenamiento.
+VOVR (Effective Vision-Only Video Restoration) es un modelo de restauracion y superresolucion de video desarrollado por VCLab-PolyU (PolyU Vision & Computational Lab). Su propuesta central es restaurar y escalar videos en un unico paso de difusion, usando exclusivamente el video de entrada como guia, sin depender de condiciones adicionales como texto o prompts.
 
-En el momento de la consulta el repositorio registra 0 descargas y 0 "likes", y no declara pipeline, idiomas ni archivos de pesos visibles en la información proporcionada. Se trata, por tanto, de un recurso sin documentación técnica publicada y sin evidencia de uso en la comunidad.
+El modelo se publica bajo licencia MIT en Hugging Face con un repositorio de 12,9 GB en formato PyTorch y pipeline `video-to-video`. Se distribuye en dos variantes de checkpoint: VOVR-Fast (por defecto, orientada a velocidad) y checkpoints "paper" para reproducir los resultados del articulo, ademas de una opcion `--decoder fc` con un decodificador VAE mas grande que mejora el detalle fino a costa de aproximadamente la mitad de velocidad de inferencia.
 
-Dada la ausencia de especificaciones, esta ficha refleja únicamente los metadatos verificables del repositorio y marca como "no disponible" cualquier dato técnico que no haya sido publicado por el autor.
+Su relevancia actual radica en que combina difusion con inferencia en un solo paso para una tarea de video-to-video, lo que reduce drasticamente el coste computacional frente a metodos de difusion multi-paso, y permite escalado 4x y restauracion sobre videos reales o de baja calidad.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | no disponible |
+| Arquitectura | Difusion en un solo paso (one-step diffusion) con VAE decoder; detalles internos (backbone, tipo de atencion) no disponibles |
 | Parametros totales | no disponible |
-| Parametros activos | no disponible |
-| Longitud de contexto | no disponible |
+| Parametros activos | no disponible (no se indica que sea MoE) |
+| Longitud de contexto | no disponible (modelo de video, no de texto) |
 | Tipos de cuantizacion | no disponible |
-| Idiomas soportados | no disponible |
+| Idiomas soportados | no disponible (no aplica; procesa video, no texto) |
 | Licencia | MIT |
-| Formato de pesos | no disponible |
+| Formato de pesos | Checkpoints PyTorch (carpetas `release/`, `paper/` y `common/` en el repo) |
 
 ## Arquitectura y entrenamiento
 
-No se ha publicado información sobre la arquitectura del modelo en la model card ni en los metadatos del repositorio. No consta si se trata de un transformer, un modelo de visión, un modelo multimodal o un componente auxiliar, ni se especifican datos de entrenamiento, número de tokens, composición del dataset ni técnicas de ajuste como RLHF o DPO.
+VOVR es un modelo de difusion orientado a video-to-video que opera en un unico paso de denoising. La entrada es el propio video, que actua como unica guia (vision-only), sin condicionamiento textual ni de otro tipo. El pipeline incluye un decodificador VAE configurable: el decodificador por defecto (VOVR-Fast) prioriza velocidad, mientras que la opcion `--decoder fc` emplea un VAE decoder mas grande que produce detalles mas finos con una velocidad de inferencia aproximadamente la mitad.
 
-Tampoco se documentan innovaciones técnicas asociadas (decodificación especulativa, atención lineal, cuantización nativa u otras). Cualquier afirmación sobre estos aspectos sería especulativa y no se incluye en esta ficha.
+El repositorio separa los pesos en checkpoints "release" (VOVR-Fast, uso general) y "paper" (para reproducir los resultados del articulo). El modo de inferencia del checkpoint paper admite dos estrategias: `tiled` (procesamiento por mosaicos, usado en UDM10, SPMCS y RealVSR) y `centercrop` (recorte central de 512x512, usado en VideoLQ). No se dispone de informacion sobre el numero de tokens de entrenamiento, la composicion del dataset, ni si se emplearon tecnicas de RLHF/DPO (no aplicables a este tipo de modelo).
 
 ## Capacidades
 
-- No se han documentado capacidades específicas en la información disponible.
-- No consta soporte de tool calling ni function calling.
-- No consta soporte para agentes o razonamiento multi-paso.
-- No consta información sobre capacidades multilingües.
-- No consta información sobre modos especiales (thinking, visión, audio u otros).
-- El identificador del repositorio sugiere una posible orientación a visión por computador, pero no hay documentación que lo confirme.
+- Restauracion de video: recupera detalle y calidad en videos degradados (baja resolucion, ruido, compresion).
+- Superresolucion de video con factor de escala configurable (se documenta el uso con `--scale 4` y `--scale 1` para resolucion original).
+- Difusion en un solo paso: genera el video restaurado en una sola iteracion de denoising, lo que reduce el coste frente a metodos multi-paso.
+- Procesamiento por lotes: acepta como entrada un directorio de videos o un directorio con una carpeta de frames PNG por video.
+- Modos de inferencia: `tiled` para resoluciones grandes y `centercrop` para evaluaciones con recorte central.
+- Decodificador VAE dual: modo rapido por defecto y modo `fc` para mayor detalle espacial.
+- No se documentan capacidades de generacion de texto, razonamiento, codigo, tool calling, agentes ni multilingues (el modelo no procesa lenguaje).
 
 ## Casos de uso
 
-No es posible proponer casos de uso concretos y realistas sin información sobre las capacidades, la arquitectura y el formato de los artefactos del modelo. A continuación se indican únicamente escenarios genéricos que requerirían validación previa contra la documentación del autor:
-
-- Evaluación exploratoria en investigación: el repositorio podría inspeccionarse para comprobar si contiene pesos, código de inferencia o artefactos de un modelo de visión; sin model card no hay garantía de que el contenido sea funcional.
-- Integración en prototipos académicos: solo si el autor publica código y pesos compatibles con frameworks estándar (PyTorch, ONNX, etc.), algo que no consta en la información disponible.
-- Reutilización de la licencia MIT: el único dato accionable es la licencia permisiva, que permitiría reutilizar el contenido del repositorio si este incluyera código o pesos utilizables.
-- Auditoría de reproducibilidad: el repositorio puede servir como referencia de un trabajo del grupo VCLab-PolyU, pero no hay enlaces a paper ni a demo en la información proporcionada.
-- Benchmarking comparativo: no es viable sin métricas publicadas ni artefactos verificables.
-- Despliegue en producción: no recomendable en el estado actual, al no existir documentación técnica ni evidencia de uso.
+- Restauracion de archivo audiovisual: digitalizacion de grabaciones antiguas o de baja calidad, escalandolas 4x con un solo paso de difusion para reducir tiempos de proceso respecto a pipelines multi-paso.
+- Mejora de video comprimido para plataformas: recuperar detalle en videos con artefactos de compresion antes de su publicacion o reencodeado.
+- Superresolucion de material de vigilancia o camaras: aplicar `--scale 4` sobre videos de baja resolucion para facilitar inspeccion visual, usando el modo `tiled` para resoluciones altas.
+- Restauracion de video generado por IA: corregir artefactos temporales y espaciales en clips sinteticos antes de su uso en produccion, aprovechando la consistencia temporal que muestran los ejemplos del modelo.
+- Investigacion en restauracion de video: reproducir los resultados del articulo sobre los conjuntos UDM10, SPMCS, RealVSR y VideoLQ usando los checkpoints `paper` y los modos `tiled` y `centercrop`.
+- Procesamiento por lotes en pipelines de contenido: apuntar `--input` a un directorio de videos o de carpetas de frames PNG para restaurar lotes completos de forma automatizada.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la información disponible.
+No se han publicado resultados de benchmarks en la informacion disponible. La model card menciona evaluaciones cualitativas (comparativas visuales de barandillas y pelaje de ardilla frente a otros metodos de restauracion de video) y hace referencia a los conjuntos UDM10, SPMCS, RealVSR y VideoLQ, pero no incluye cifras numericas (PSNR, SSIM, LPIPS, etc.) en la informacion proporcionada.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible (se desconoce el tamaño del modelo).
-- GPU recomendadas: no disponible.
-- Compatibilidad con GPU de consumo: no disponible.
-- Opciones de despliegue (vLLM, llama.cpp, Ollama, TGI): no disponible; no consta que el repositorio incluya pesos en formatos soportados por estas herramientas.
-- Latencia y throughput estimados: no disponible.
+- VRAM estimada para inferencia: no disponible en la informacion proporcionada. El repositorio pesa 12,9 GB, lo que da una cota inferior aproximada del espacio de disco necesario, pero no equivale a la VRAM de inferencia.
+- GPU recomendadas: no disponibles. El modelo es de difusion para video y admite procesamiento `tiled`, lo que sugiere que puede ejecutarse en GPUs con VRAM limitada troceando la resolucion, aunque no se especifican modelos concretos.
+- Cabe en consumer GPU: no confirmado; el modo `tiled` es la opcion documentada para resoluciones grandes.
+- Opciones de despliegue: inferencia mediante el script `inference.py` del repositorio GitHub oficial (PyTorch), con descarga de pesos via `hf download VCLab-PolyU/VOVR`. No se documenta soporte para vLLM, llama.cpp, Ollama ni TGI (no aplican a un modelo de video).
+- Latencia y throughput: no disponibles. Se indica que el decodificador `fc` reduce la velocidad de inferencia a aproximadamente la mitad respecto al decodificador por defecto.
 
 ## Comparativa con modelos similares
 
-No disponible. Al no conocerse la tarea, la arquitectura ni el tamaño del modelo, no es posible identificar alternativas comparables de la misma categoría.
+No se han proporcionado datos numericos de modelos comparables en la informacion disponible. A continuacion se indica la comparativa estructural que si puede extraerse de la model card:
+
+| Modelo | Tipo | Pasos de difusion | Licencia | Disponibilidad |
+|---|---|---|---|---|
+| VOVR | Difusion video-to-video, vision-only | 1 paso | MIT | Hugging Face (VCLab-PolyU/VOVR) y GitHub |
+| Metodos de restauracion de video comparados en la model card | Restauracion de video | no disponible | no disponible | no disponible |
 
 ## Limitaciones y advertencias
 
-- Ausencia total de model card: no hay descripción de arquitectura, entrenamiento, datos ni uso previsto.
-- Sin evidencia de uso: 0 descargas y 0 "likes" en el momento de la consulta, lo que impide inferir calidad o madurez del recurso.
-- Riesgo de alucinación y sesgos: no evaluables sin documentación ni pesos.
-- Idiomas y contexto: no disponibles, por lo que no puede asumirse ningún soporte multilingüe ni ventana de contexto concreta.
-- Licencia MIT: permisiva para uso comercial y modificación, pero solo cubre aquello que el repositorio contenga efectivamente; no hay garantía de que incluya pesos utilizables.
-- Fecha de creación y actualización registradas el 2026-12-17 sin cambios posteriores, lo que sugiere un repositorio sin mantenimiento documentado.
-- Para producción sería imprescindible contactar con el autor o localizar el paper asociado antes de considerar su uso.
+- No se documentan sesgos conocidos del modelo en la informacion proporcionada.
+- Riesgo de alucinacion: al ser un modelo de difusion generativo, puede introducir detalle sintetico no presente en el video original; no se cuantifica en la model card.
+- Limitaciones de contexto o idioma: no aplica idioma (modelo de video), pero no se especifican limites de longitud, resolucion maxima ni numero de frames por clip.
+- Restricciones de licencia: licencia MIT, permisiva para uso comercial, con la obligacion habitual de incluir el aviso de copyright y la licencia.
+- Caveats para produccion: la variante `fc` reduce la velocidad a la mitad; los resultados del articulo requieren los checkpoints `paper` con modos `tiled` o `centercrop` concretos segun el conjunto de datos; el modelo tiene muy pocas descargas y likes en Hugging Face en el momento de la consulta, por lo que su validacion en produccion es limitada.
 
 ## Enlaces
 
-- Repositorio en Hugging Face: https://huggingface.co/VCLab-PolyU/VOVR
-- No se han encontrado en la información proporcionada enlaces adicionales a papers, blogs, repositorios de código ni demos.
+- Hugging Face: https://huggingface.co/VCLab-PolyU/VOVR
+- GitHub: https://github.com/PolyU-VCLab/VOVR
+- Project page: https://yjsunnn.github.io/VOVR-project/
+- arXiv: la model card incluye un badge de arXiv sin enlace especificado en la informacion proporcionada (no disponible)

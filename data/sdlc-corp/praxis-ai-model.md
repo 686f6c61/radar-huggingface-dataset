@@ -2,96 +2,99 @@
 
 ## Resumen
 
-Praxis-AI-Model es un modelo de clasificacion tabular publicado por SDLC-Corp en Hugging Face bajo el identificador `SDLC-Corp/Praxis-AI-Model`. No es un modelo de lenguaje: es un `Pipeline` de scikit-learn que combina un `OneHotEncoder` para la variable `subject` con un `RandomForestClassifier` de 100 arboles y profundidad maxima 8, serializado con joblib. Predice la categoria de rendimiento de un estudiante (`Good`, `Average`, `Needs Improvement`) a partir de cuatro entradas: porcentaje de asistencia, nota de cuestionario, nota de tareas y asignatura.
+Praxis-AI-Model es un clasificador tabular de scikit-learn desarrollado por SDLC-Corp que predice el nivel de rendimiento de un estudiante (`Good`, `Average` o `Needs Improvement`) a partir de tres señales academicas (asistencia, nota de test y nota de tarea, todas en escala 0-100) y la asignatura cursada (Math, Science, English, History y Computer Science). A cada prediccion le acompana una probabilidad por clase y un conjunto de recomendaciones de aprendizaje generadas por un motor de reglas determinista y auditable, separado del modelo.
 
-El modelo se presenta explicitamente como una demostracion educativa entrenada sobre un conjunto de datos sintetico de 600 registros generados aleatoriamente. Su utilidad practica es limitada por diseno: los autores advierten que las metricas reflejan la capacidad de reproducir la formula que genero las etiquetas, no el rendimiento sobre estudiantes reales, y que no esta integrado en ningun sistema de produccion de Praxis.
+Tecnicamente es un `Pipeline` de scikit-learn 1.9.1 que aplica un `OneHotEncoder` sobre la asignatura y alimenta un `RandomForestClassifier` de 100 arboles con profundidad maxima 8. El artefacto pesa aproximadamente 1 MB, se serializa en formato joblib, funciona solo en CPU con inferencia del orden de milisegundos y se distribuye junto a una interfaz Gradio y un script de entrenamiento reproducible con semilla fija.
 
-La relevancia del artefacto es metodologica mas que de rendimiento: ilustra un patron de separacion entre un modelo estadistico ligero (clasificacion con probabilidades por clase) y un motor de reglas determinista y auditable que genera recomendaciones de aprendizaje. Todo el flujo es reproducible (generador con semilla, script de entrenamiento y metricas guardadas) y se despliega solo en CPU con un fichero de aproximadamente 1 MB.
+Su relevancia es limitada y de caracter educativo: el propio autor lo etiqueta como modelo de demostracion entrenado sobre 600 registros sinteticos generados aleatoriamente, sin integracion en ningun sistema de produccion. Es util como ejemplo de pipeline tabular ligero, explicable y reproducible, no como herramienta para decisiones sobre estudiantes reales.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Pipeline de scikit-learn: `OneHotEncoder` (subject) + `RandomForestClassifier` (100 arboles, max_depth 8) |
-| Parametros totales | No aplica (modelo de arboles, no neuronal); fichero de modelo de aproximadamente 1 MB |
+| Arquitectura | Pipeline de scikit-learn: `OneHotEncoder` + `RandomForestClassifier` (100 arboles, profundidad maxima 8) |
+| Parametros totales | No disponible (modelo basado en arboles; no se declara numero de parametros) |
 | Parametros activos | No aplica (no es MoE) |
-| Longitud de contexto | No aplica (entrada tabular de 4 columnas) |
-| Tipos de cuantizacion | No disponible (no aplica; serializacion joblib) |
-| Idiomas soportados | Ingles (`en`) en documentacion y etiquetas de asignatura |
+| Longitud de contexto | No aplica (clasificacion tabular; 4 variables de entrada) |
+| Tipos de cuantizacion | No disponible (no se publican pesos cuantizados) |
+| Idiomas soportados | Ingles (`en`) |
 | Licencia | No disponible |
-| Formato de pesos | joblib (`models/student_model.joblib`, basado en pickle) |
+| Formato de pesos | joblib (`models/student_model.joblib`, serializacion basada en pickle) |
 
 ## Arquitectura y entrenamiento
 
-La arquitectura es un pipeline clasico de aprendizaje supervisado para datos tabulares. La variable categorica `subject` (Math, Science, English, History, Computer Science) se transforma mediante one-hot encoding y se alimenta, junto con las tres variables numericas en rango 0-100 (`attendance`, `quiz_score`, `assignment_score`), a un bosque aleatorio de 100 arboles con profundidad maxima 8. La salida es una clase entre tres (`Good`, `Average`, `Needs Improvement`) acompanada de la probabilidad de cada clase via `predict_proba`.
+El modelo es un clasificador tabular clasico en dos etapas dentro de un `Pipeline` de scikit-learn. La primera etapa codifica la variable categorica `subject` mediante `OneHotEncoder`; la segunda es un `RandomForestClassifier` con 100 arboles y profundidad maxima 8 que devuelve una de tres clases (`Good`, `Average`, `Needs Improvement`) junto con la probabilidad de cada clase. Las variables numericas de entrada son `attendance`, `quiz_score` y `assignment_score`, todas en rango 0-100.
 
-El entrenamiento se realizo sobre un dataset completamente sintetico de 600 registros generados aleatoriamente con una semilla fija. No hay informacion sobre validacion cruzada, particiones de entrenamiento/validacion, ni sobre tecnicas de regularizacion o ajuste de hiperparametros mas alla de los valores indicados. El repositorio incluye un generador de datos con semilla y un script de entrenamiento que permiten reconstruir el modelo de extremo a extremo.
-
-La innovacion tecnica destacable no esta en el modelo sino en su desacoplamiento: las recomendaciones de aprendizaje no las produce el bosque aleatorio, sino un motor de reglas determinista (`src/recommend.py`) con umbrales documentados y consejos especificos por asignatura. Esto permite auditar las recomendaciones sin inspeccionar el modelo.
+El entrenamiento se realizo sobre un conjunto sintetico de 600 registros generados aleatoriamente mediante un generador con semilla (`data/synthetic_students.csv`). Segun el autor, las metricas reflejan la capacidad del modelo para reproducir la formula que genero las etiquetas, no su comportamiento sobre estudiantes reales. No se documenta el uso de tecnicas de ajuste como RLHF o DPO, ni composicion de dataset mas alla del caracter sintetico. El aspecto tecnico diferencial es la separacion explicita entre el modelo predictivo y el motor de reglas (`src/recommend.py`): las recomendaciones se derivan de umbrales documentados y consejos por asignatura, auditables sin inspeccionar el bosque aleatorio.
 
 ## Capacidades
 
-- Clasificacion tabular en tres clases (`Good`, `Average`, `Needs Improvement`) con probabilidades por clase.
-- Entrada de cuatro columnas: `attendance`, `quiz_score`, `assignment_score` (0-100) y `subject`.
-- Generacion de recomendaciones de aprendizaje mediante reglas deterministas y auditables basadas en umbrales y en la asignatura.
-- Cobertura de cinco asignaturas: Math, Science, English, History y Computer Science.
+- Clasificacion tabular multiclase en tres categorias de rendimiento (`Good`, `Average`, `Needs Improvement`) con probabilidad por clase.
+- Generacion de recomendaciones de aprendizaje deterministas y auditables mediante reglas de umbral documentadas.
+- Guia especifica por asignatura para Math, Science, English, History y Computer Science.
+- Explicabilidad por diseno: las recomendaciones no dependen del modelo y pueden revisarse sin analizar los arboles.
 - Reproducibilidad completa: generador de datos con semilla, script de entrenamiento y metricas guardadas.
-- Interfaz doble: API de Python (via `joblib.load` y `predict`/`predict_proba`) y panel web con Gradio.
-- Inferencia solo en CPU, sin dependencias de GPU ni servicios externos.
-- No soporta tool calling, function calling, agentes, razonamiento multi-paso, vision, audio ni generacion de texto libre.
+- Interfaz Python (API) y panel web Gradio.
+- No soporta generacion de texto, razonamiento, codigo, matematicas avanzadas, vision, audio, tool calling ni agentes.
 
 ## Casos de uso
 
-- Prototipado educativo y docencia: el modelo sirve como ejemplo reproducible de un flujo completo de clasificacion tabular con separacion entre modelo y reglas, adecuado para cursos de machine learning o de ingenieria de datos.
-- Demostracion de IA explicable: al combinar probabilidades del bosque aleatorio con recomendaciones generadas por umbrales documentados, permite ilustrar como auditar las salidas de un sistema sin abrir el modelo.
-- Validacion de pipelines de despliegue ligero: con un fichero de aproximadamente 1 MB y dependencias minimas (scikit-learn 1.9.1, joblib, pandas), sirve para probar integraciones de inferencia en CPU con latencia de milisegundos.
-- Pruebas de interfaz con Gradio: el panel incluido permite validar flujos de entrada de formularios y presentacion de probabilidades por clase antes de construir una interfaz real.
-- Generacion de datos sinteticos de referencia: el generador con semilla fija puede reutilizarse como base para construir conjuntos de prueba controlados en proyectos de analitica de aprendizaje.
-- Evaluacion de estrategias de recomendacion basadas en reglas: el motor `src/recommend.py` permite experimentar con umbrales y consejos por asignatura de forma aislada respecto al clasificador.
-- No es adecuado para decisiones sobre estudiantes reales, tal como advierte la propia model card.
+- Prototipado academico de sistemas de alerta temprana: el modelo sirve para construir una demo funcional de clasificacion de riesgo academico con datos simulados antes de disponer de un dataset real etiquetado.
+- Docencia de machine learning: ejemplo completo y reproducible de pipeline tabular con `OneHotEncoder`, `RandomForestClassifier`, metricas y serializacion joblib, adecuado para practicas de clasificacion supervisada.
+- Demostracion de IA explicable: el motor de reglas separado permite mostrar en un aula o taller como separar prediccion y recomendacion auditable, sin necesidad de tecnicas de atribucion sobre el modelo.
+- Validacion de arquitecturas de despliegue ligero: con ~1 MB de artefacto y ejecucion solo en CPU, sirve para probar integraciones de un endpoint de inferencia tabular en un servicio pequeno.
+- Generacion de recomendaciones didacticas en entornos simulados: el panel Gradio permite introducir notas y obtener categoria, probabilidades y consejos por asignatura para escenarios ficticios.
+- Pruebas de contrato de API de clasificacion tabular: util como modelo de relleno en pipelines de CI/CD que necesitan un clasificador tabular estable, rapido y con dependencias minimas antes de conectar el modelo real.
 
 ## Benchmarks y rendimiento
 
-Resultados declarados por el autor del modelo (no verificados, `verified: false`) sobre el split de test del dataset sintetico `data/synthetic_students.csv`:
+Datos declarados por el autor en el model-index (no verificados; `verified: false`):
 
-| Metrica | Valor | Dataset | Verificado |
+| Tarea | Dataset | Metrica | Valor |
 |---|---|---|---|
-| Accuracy | 0,842 | Synthetic students (test) | No |
-| Macro F1 | 0,851 | Synthetic students (test) | No |
+| Student performance classification | Synthetic students (`data/synthetic_students.csv`), split test | Test accuracy (synthetic) | 0,842 |
+| Student performance classification | Synthetic students (`data/synthetic_students.csv`), split test | Macro F1 (synthetic) | 0,851 |
 
-No se han publicado resultados de benchmarks adicionales en la informacion disponible. Los autores advierten que estas metricas miden la capacidad de reproducir la formula que genero las etiquetas sinteticas, no el rendimiento sobre estudiantes reales.
+No se han publicado resultados de benchmarks en la informacion disponible mas alla de estas metricas sobre datos sinteticos. Estas cifras miden la reproduccion de la formula generadora de etiquetas, no el rendimiento sobre estudiantes reales.
 
 ## Requisitos de hardware
 
-- VRAM: no aplica; el modelo es solo CPU y ocupa aproximadamente 1 MB en disco.
-- GPU recomendadas: ninguna; no requiere GPU.
-- Cabe en cualquier equipo consumer, incluidos portatiles sin GPU dedicada.
-- Despliegue: carga directa con `joblib.load` en Python 3.12 con scikit-learn 1.9.1; interfaz web con Gradio 6.33; descarga de pesos via `huggingface_hub`.
-- Latencia: inferencia del orden de milisegundos segun la model card; no se publican cifras de throughput.
-- Dependencias declaradas: `huggingface_hub`, `joblib`, `pandas`, `scikit-learn==1.9.1` (y Gradio para el panel).
+- VRAM: no requiere GPU; inferencia solo en CPU. El peso del artefacto joblib es de aproximadamente 1 MB.
+- GPU recomendadas: no aplica; el modelo se ejecuta en CPU.
+- Cabe en cualquier GPU de consumo (y en cualquier CPU moderna) por su huella minima; no necesita aceleracion.
+- Opciones de despliegue: carga directa con `joblib.load` en Python 3.12 y scikit-learn 1.9.1 exactamente (la version de serializacion), o mediante el panel Gradio incluido. No aplica vLLM, llama.cpp, Ollama ni TGI, que son para modelos de lenguaje.
+- Latencia y throughput: el autor indica inferencia del orden de milisegundos; no se publican cifras concretas de latencia ni throughput.
+- Advertencia de seguridad: el formato joblib es pickle-based; solo deben cargarse ficheros de fuentes de confianza.
 
 ## Comparativa con modelos similares
 
-No disponible. La informacion proporcionada no incluye modelos comparables de la misma categoria (clasificacion tabular de rendimiento estudiantil) ni resultados de terceros para contrastar.
+| Modelo | Tipo | Parametros | Contexto | Rendimiento | Licencia | Disponibilidad |
+|---|---|---|---|---|---|---|
+| Praxis-AI-Model (SDLC-Corp) | scikit-learn, Random Forest tabular | No disponible (artefacto ~1 MB) | No aplica (4 variables) | Accuracy 0,842 y macro F1 0,851 en datos sinteticos | No disponible | Hugging Face, 0 descargas |
+| no disponible | - | - | - | - | - | - |
+
+No se dispone de modelos comparables identificados en la informacion proporcionada. Los modelos tabulares de referencia habituales (XGBoost, LightGBM, CatBoost) son librerias, no modelos publicados con pesos concretos comparables a este artefacto.
 
 ## Limitaciones y advertencias
 
-- Modelo de demostracion: la model card advierte explicitamente que no debe usarse para tomar decisiones sobre estudiantes reales.
-- Entrenado sobre 600 registros sinteticos generados aleatoriamente; las metricas (accuracy 0,842, macro F1 0,851) no son extrapolables a datos reales.
-- No integrado en ningun sistema de produccion de Praxis.
-- Licencia no disponible: no se especifican condiciones de uso comercial ni de redistribucion.
-- Sesgos: no hay informacion sobre sesgos demograficos, de genero, socioeconomicos o de otro tipo; el dataset sintetico no permite evaluarlos.
-- Riesgo de alucinacion: no aplica en el sentido habitual (no genera texto libre), pero las recomendaciones dependen de umbrales fijos que pueden ser inadecuados fuera del dominio sintetico.
-- Idioma: documentacion y etiquetas en ingles; no se declara soporte multilingue.
-- Serializacion con joblib basada en pickle: solo deben cargarse ficheros de fuentes de confianza, tal como advierte la propia documentacion.
-- Dependencia estricta de version: el modelo se serializo con scikit-learn 1.9.1 y debe cargarse con esa version exacta.
-- Esquema de entrada rigido: las columnas deben llamarse `attendance`, `quiz_score`, `assignment_score` y `subject`; no se documenta manejo de valores faltantes ni fuera de rango.
-- Sin informacion sobre validacion cruzada, particiones de entrenamiento ni ajuste de hiperparametros.
+- Modelo de demostracion: el autor advierte explicitamente de que no debe usarse para tomar decisiones sobre estudiantes reales.
+- Entrenado con 600 registros completamente sinteticos generados aleatoriamente; las metricas no son extrapolables a datos reales.
+- No integrado en ningun sistema de produccion de Praxis segun la model card.
+- Licencia no disponible: no hay terminos claros para uso comercial; conviene tratarlo como no autorizado para explotacion comercial hasta que el autor la especifique.
+- Formato joblib (pickle): riesgo de ejecucion de codigo arbitrario al cargar ficheros no confiables.
+- Dependencia estricta de scikit-learn 1.9.1; cargar el artefacto con otra version puede fallar o producir comportamiento incorrecto.
+- Solo en ingles; no se contemplan otros idiomas.
+- Unicas entradas admitidas: asistencia, nota de test, nota de tarea y asignatura; no cubre variables socioeconomicas, historial ni contexto temporal.
+- Al ser un Random Forest, las probabilidades pueden ser poco calibradas; no se documenta calibracion.
+- Riesgo de alucinacion no aplicable en el sentido de modelos generativos; sin embargo, las recomendaciones provienen de reglas y no deben interpretarse como diagnostico pedagogico.
+- No soporta texto libre, vision ni interacciones conversacionales.
 
 ## Enlaces
 
-- Modelo en Hugging Face: https://huggingface.co/SDLC-Corp/Praxis-AI-Model
-- Captura del panel Gradio: https://huggingface.co/SDLC-Corp/Praxis-AI-Model/resolve/main/docs/screenshot.png
-- Repositorio de scikit-learn: https://scikit-learn.org/
-- Gradio: https://www.gradio.app/
-- Python: https://www.python.org/
+- Hugging Face: https://huggingface.co/SDLC-Corp/Praxis-AI-Model
+- Artefacto del modelo: https://huggingface.co/SDLC-Corp/Praxis-AI-Model/resolve/main/models/student_model.joblib
+- Miniatura: https://huggingface.co/SDLC-Corp/Praxis-AI-Model/resolve/main/docs/thumbnail.png
+- Captura del panel: https://huggingface.co/SDLC-Corp/Praxis-AI-Model/resolve/main/docs/screenshot.png
+- Dataset sintetico referenciado en la model card: `data/synthetic_students.csv` (dentro del repositorio)
+- Script de reglas referenciado: `src/recommend.py` (dentro del repositorio)
+- No se han encontrado en la busqueda web papers, blogs, repositorios adicionales ni demos distintos del propio repositorio de Hugging Face.

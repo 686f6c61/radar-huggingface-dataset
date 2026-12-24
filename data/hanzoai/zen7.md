@@ -2,90 +2,105 @@
 
 ## Resumen
 
-Zen 7 (35B-A3B) es el modelo insignia de pesos abiertos de Hanzo AI y Zoo Labs Foundation (Zen LM). Se trata de un modelo de mezcla de expertos (MoE) disperso con 35.000 millones de parámetros totales y aproximadamente 3.000 millones activos por token, disenado especificamente para razonamiento, programacion agentica y ejecucion con herramientas MCP. Su arquitectura combina atencion lineal Gated DeltaNet con atencion dispersa QSA en 40 capas hibridas, ademas de una recurrencia interna de tres pasadas embebida en las capas 12 a 27.
+Zen 7 (35B-A3B) es el modelo abierto insignia de Hanzo AI en colaboracion con Zoo Labs Foundation (Zen LM). Se trata de un modelo de lenguaje de tipo Mixture-of-Experts (MoE) disperso con 35.000 millones de parametros totales y aproximadamente 3.000 millones activos por token, disenado para razonamiento, generacion de codigo y uso como agente autonomo en entornos locales y en la nube.
 
-El modelo destaca por integrar en los propios pesos capacidades que habitualmente requieren adaptadores externos: identidad nativa sin system prompt, alineamiento calibrado de rechazos y soporte nativo de tool calling sobre 19 herramientas MCP canonicas de Hanzo. Incorpora tambien el modo Freehand, un harness minimo de ejecucion con un prompt de runtime de aproximadamente 165 palabras.
+La propuesta tecnica combina 256 expertos enrutados (top-8 mas un experto denso compartido) con 40 capas hibridas que alternan atencion lineal Gated DeltaNet y atencion completa dispersa QSA (3:1), sobre una estructura de 4 flujos Hyper-Connection. Ademas, incorpora una recurrencia central de 3 pasadas sobre las capas L12..27 y soporte nativo de tool calling para las 19 herramientas MCP canonicas de Hanzo, lo que lo posiciona como una alternativa orientada a flujos agenticos de codigo.
 
-La relevancia actual de Zen 7 radica en su eficiencia: al activar solo unos 3.000 millones de parametros por token, ofrece un rendimiento cercano a modelos densos mucho mayores con un coste de inferencia reducido. Se distribuye bajo licencia Apache 2.0 con pesos en safetensors BF16, GGUF y varias cuantizaciones MLX, lo que facilita su despliegue tanto en la nube como en hardware de consumo y Apple Silicon.
+Su relevancia actual radica en que el modelo integra identidad, alineamiento calibrado de rechazo y capacidades agenticas directamente en los pesos, sin adaptadores externos, y se distribuye bajo licencia Apache 2.0 con variantes en safetensors BF16, GGUF (de Q2_K a Q8_0) y MLX (de 2 a 8 bits) para Apple Silicon.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer MoE disperso con capas hibridas (3:1 Gated DeltaNet linear attention + QSA sparse full attention), Hyper-Connection de 4 flujos y recurrencia core de 3 pasadas en capas 12-27 |
+| Arquitectura | MoE disperso con 40 capas hibridas (Gated DeltaNet + QSA), Hyper-Connection de 4 flujos y recurrencia central de 3 pasadas en L12..27 |
 | Parametros totales | 35B |
-| Parametros activos | ~3B (256 expertos enrutados, top-8 routing + experto compartido denso) |
+| Parametros activos | ~3B |
 | Longitud de contexto | no disponible |
-| Tipos de cuantizacion | BF16 (original), GGUF (Q2_K a Q8_0), MLX 2-bit, 3-bit, 4-bit, 6-bit, 8-bit |
-| Idiomas soportados | Ingles, chino, multilingue |
+| Tipos de cuantizacion | GGUF (Q2_K a Q8_0), MLX (2, 3, 4, 6 y 8 bits), BF16 |
+| Idiomas soportados | Ingles, chino y multilingue |
 | Licencia | Apache 2.0 |
-| Formato de pesos | safetensors (BF16), GGUF, MLX |
+| Formato de pesos | Safetensors (BF16), GGUF y MLX |
 
 ## Arquitectura y entrenamiento
 
-Zen 7 emplea una arquitectura MoE dispersa con 256 expertos enrutados y enrutamiento top-8, complementada por un experto compartido denso. Las 40 capas hibridas alternan atencion lineal Gated DeltaNet con atencion completa dispersa QSA en una proporcion 3:1, sobre una autopista de Hyper-Connection de 4 flujos. Ademas, incorpora una recurrencia core de tres pasadas embebida en las capas 12 a 27, materializada en el fichero `zen7_loop_weights.safetensors` y configurada mediante `config.json["zen7_loop"]`.
+Zen 7 emplea un transformer MoE disperso con 256 expertos enrutados mediante top-8 y un experto denso compartido. Las 40 capas son hibridas: tres capas de atencion lineal Gated DeltaNet por cada capa de atencion completa dispersa QSA, lo que reduce el coste computacional frente a atencion completa en todas las capas. Sobre esta base se anade una Hyper-Connection de cuatro flujos que actua como autopista de informacion entre capas, y un mecanismo de recurrencia central de tres pasadas aplicado sobre las capas L12 a L27, configurado mediante el archivo `zen7_loop_weights.safetensors` y la clave `zen7_loop` del `config.json`.
 
-El modelo integra alineamiento calibrado de rechazos (`zen7_align`) que reduce los rechazos excesivos en tareas tecnicas y de seguridad benignas sin relajar la seguridad ante peticiones daninas. Tambien incluye conocimiento nativo del ecosistema Hanzo/Lux/Zoo. La model card no detalla el numero de tokens de entrenamiento, la composicion del dataset ni si se emplearon tecnicas de RLHF o DPO. Entre las innovaciones tecnicas destacadas figuran la decodificacion especulativa DFlash 2 por difusion de bloques, la atencion dispersa latente (LSA) y kernels Metal rebajados por DSL para ejecucion nativa en `hanzo-engine`.
+El modelo incorpora alineamiento de rechazo calibrado (`zen7_align`) orientado a reducir falsos rechazos en tareas tecnicas y de seguridad benignas sin relajar la proteccion frente a peticiones daninas. Tambien incluye soporte nativo de tool calling con etiquetas de tipo tool_call para las 19 herramientas MCP canonicas de Hanzo (fs, code, exec, git, fetch, workspace, browser, computer, ui, kai, think, plan, memory, tasks, tracker, coding, research, skills y hanzo) y un modo de ejecucion minimalista denominado Freehand, con un prompt de ejecucion de aproximadamente 165 palabras, timeouts establecidos por el modelo, gestion propia del contexto y medicion por turno. No se detallan en la informacion disponible el numero de tokens de entrenamiento, la composicion del dataset ni si se aplicaron RLHF o DPO.
 
 ## Capacidades
 
-- Generacion de texto y razonamiento de proposito general.
-- Programacion agentica con soporte nativo de tool calling mediante etiquetas tool_call sobre 19 herramientas MCP canonicas (`fs`, `code`, `exec`, `git`, `fetch`, `workspace`, `browser`, `computer`, `ui`, `kai`, `think`, `plan`, `memory`, `tasks`, `tracker`, `coding`, `research`, `skills`, `hanzo`).
-- Ejecucion en modo Freehand con harness minimo (prompt de runtime de ~165 palabras, timeouts autogestionados, contexto autogestionado y medidor por turno).
-- Identidad nativa sin system prompt y conocimiento del ecosistema Hanzo/Lux/Zoo.
-- Alineamiento calibrado de rechazos que reduce falsos rechazos en tareas tecnicas benignas.
+- Generacion de texto y razonamiento con modo de razonamiento interno basado en recurrencia central de 3 pasadas.
+- Generacion y edicion de codigo en contextos agenticos.
+- Tool calling nativo compatible con 19 herramientas MCP canonicas de Hanzo.
+- Ejecucion agentica multi-paso mediante el modo Freehand, con gestion autonoma de contexto y timeouts.
 - Capacidades multilingues en ingles, chino y otros idiomas.
-- Ejecucion nativa acelerada en Metal, CUDA y ROCm mediante `hanzo-engine`.
+- Identidad y conocimiento del ecosistema Hanzo/Lux/Zoo integrados en los pesos, sin system prompt externo.
+- Alineamiento de rechazo calibrado para tareas tecnicas y de seguridad.
+- Decodificacion especulativa DFlash 2 (block-diffusion) y Latent Sparse Attention (LSA) en hanzo-engine.
+- No se mencionan capacidades de vision ni de audio en la informacion disponible.
 
 ## Casos de uso
 
-- Asistente de programacion agentica: el modelo puede encadenar llamadas a herramientas de sistema de ficheros, ejecucion y git para resolver tareas de refactorizacion o depuracion de forma autonoma, gracias al soporte nativo de tool calling MCP.
-- Automatizacion de pipelines de CI/CD: con acceso a las herramientas `exec`, `git` y `code`, Zen 7 puede inspeccionar fallos de build, aplicar parches y validar cambios dentro de un flujo automatizado.
-- Agentes de navegacion y automatizacion de escritorio: las herramientas `browser`, `computer` y `ui` permiten construir agentes que interactuan con interfaces web y de escritorio para tareas de extraccion o rellenado de formularios.
-- Investigacion y sintesis documental: mediante las herramientas `research`, `fetch` y `memory`, el modelo puede recopilar informacion de multiples fuentes y mantener el estado entre pasos de un flujo de investigacion multi-etapa.
-- Despliegue local en Apple Silicon: las cuantizaciones MLX de 2 a 8 bits permiten ejecutar el modelo en Macs con memoria unificada limitada, usando la variante de 4 bits como opcion recomendada.
-- Servicio de inferencia en la nube de bajo coste: al activar solo ~3B de parametros por token, el modelo reduce el coste computacional por peticion, lo que lo hace adecuado para atender cargas concurrentes en endpoints de generacion de texto.
-- Gestion de tareas y planificacion: las herramientas `plan`, `tasks` y `tracker` permiten construir asistentes que descomponen objetivos en subtareas y hacen seguimiento de su progreso.
+- Asistente de programacion en IDE: el modelo puede resolver tareas de edicion, refactorizacion y generacion de codigo con soporte nativo de tool calling sobre `fs`, `code`, `git` y `exec`, integrándose en extensiones de editor o agentes CLI.
+- Agente autonomo de tareas de desarrollo: mediante el modo Freehand, el modelo planifica, ejecuta y verifica subtareas con timeouts propios y medicion por turno, adecuado para pipelines de integracion continua o entornos sandbox.
+- Automatizacion de navegacion y control de interfaz: las herramientas `browser`, `computer` y `ui` permiten orquestar flujos de automatizacion sobre paginas web y aplicaciones de escritorio.
+- Analisis y gestion de repositorios: con las herramientas `git`, `workspace` y `code`, el modelo puede auditar cambios, resumir commits o generar propuestas de parche en repositorios grandes.
+- Ejecucion local en portatiles Apple Silicon: las variantes MLX de 2 a 8 bits permiten desplegar el modelo en Mac con memoria unificada moderada, manteniendo acceso a las capacidades agenticas.
+- Servicio de asistencia tecnica especializado: el alineamiento de rechazo calibrado reduce negativas innecesarias en consultas tecnicas legitimas, lo que mejora la experiencia en soporte de seguridad y sistemas.
+- Investigacion y experimentacion con arquitecturas hibridas: la combinacion de DeltaNet, QSA, Hyper-Connection y recurrencia central lo convierte en una plataforma para estudiar atencion lineal y enrutamiento MoE a escala 35B.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible.
+No se han publicado resultados de benchmarks en la informacion disponible. La model card remite a las paginas oficiales hanzo.ai/zen7 y hanzo.ai/benchmarks#zen7 para resultados de producto, pero no incluye cifras concretas en el contenido proporcionado.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible de forma oficial; como referencia orientativa, un modelo de 35B en BF16 requiere del orden de 70 GB, mientras que las cuantizaciones de 4 bits reducen el requisito a aproximadamente 18-20 GB, aunque estas cifras no estan confirmadas por el autor.
-- GPU recomendadas: no disponibles en la informacion proporcionada; la model card menciona ejecucion nativa en Metal, CUDA y ROCm.
-- Compatibilidad con GPU de consumo: las variantes MLX de 2 a 8 bits estan pensadas para Apple Silicon, incluida la de 2 bits como la mas ligera; no se confirma compatibilidad con GPU de consumo NVIDIA.
-- Opciones de despliegue: `hanzo-engine` (recomendado, con kernels Metal y CUDA), transformers, GGUF (compatible con llama.cpp/Ollama de forma implicita por el formato, aunque no se confirma explicitamente), MLX en Apple Silicon.
-- Latencia y throughput: no disponibles en la informacion proporcionada.
+- VRAM estimada para inferencia: en BF16, aproximadamente 70 GB de pesos; en GGUF Q8_0, en torno a 35-38 GB; en Q4, unos 18-20 GB; en Q2_K, aproximadamente 12-14 GB. Los parametros activos (~3B) reducen el coste por token, no la huella de memoria.
+- GPU recomendadas: A100 80 GB, H100 80 GB o H200 para BF16; L40S o RTX 6000 Ada para cuantizaciones Q8/Q4; RTX 4090 (24 GB) viable en Q4 con contexto moderado.
+- Consumer GPU: cabe en RTX 4090 y tarjetas de 24 GB en cuantizaciones Q4 o inferiores; en 16 GB solo con Q2_K/Q3 y contexto recortado.
+- Apple Silicon: variantes MLX de 2 a 8 bits; la MLX 2-bit es la opcion mas ligera para Mac con memoria unificada reducida; la 4-bit es la recomendada por el autor para Mac.
+- Opciones de despliegue: hanzo-engine (Metal, CUDA y ROCm), llama.cpp y Ollama con los GGUF de zenlm, y MLX en Apple Silicon. Compatibilidad con vLLM o TGI no se menciona en la informacion disponible.
+- Latencia y throughput: no disponibles. La model card cita decodificacion especulativa DFlash 2 y Latent Sparse Attention (LSA) como aceleradores, sin cifras concretas.
 
 ## Comparativa con modelos similares
 
-No disponible: la informacion proporcionada no incluye datos de rendimiento ni especificaciones de contexto que permitan una comparacion fiable con modelos de la misma categoria.
+| Modelo | Parametros totales / activos | Contexto | Licencia | Disponibilidad |
+|---|---|---|---|---|
+| Zen 7 (35B-A3B) | 35B / ~3B | no disponible | Apache 2.0 | Safetensors BF16, GGUF, MLX |
+| zen6-nano (2B/4B/9B) de Hanzo AI | 2B, 4B y 9B | no disponible | no disponible en la informacion proporcionada | MLX |
+| zen7-max (roadmap) | 2T+ | no disponible | no disponible | Anunciado |
+| Zen 8 (roadmap) | 3T+ objetivo | no disponible | no disponible | Anunciado |
+
+La model card no incluye comparaciones con modelos de terceros de tamano o categoria equivalentes, por lo que la comparativa se limita a la propia familia Zen.
 
 ## Limitaciones y advertencias
 
-- La model card no especifica la longitud de contexto, lo que impide planificar despliegues que dependan de ventanas largas.
-- No se detallan los datos de entrenamiento (tokens, composicion, tecnicas de alineamiento como RLHF/DPO), lo que limita la evaluacion de sesgos y riesgos.
-- Riesgo de alucinacion inherente a los modelos de lenguaje; no hay evaluaciones publicadas que lo cuantifiquen.
-- Cobertura idiomatica declarada para ingles, chino y multilingue, sin detalle del rendimiento por idioma; el castellano no figura explicitamente.
-- Aunque la licencia es Apache 2.0 (permisiva para uso comercial), conviene verificar las condiciones de las herramientas MCP y del ecosistema Hanzo referenciadas.
-- El modelo esta disenado en torno a su propio ecosistema (identidad Hanzo, herramientas MCP, motor `hanzo-engine`), lo que puede introducir dependencias de infraestructura para aprovechar todas sus capacidades.
-- Los pesos canonicos y las cuantizaciones se alojan en repositorios distintos (`zenlm/...`), por lo que el repositorio `hanzoai/zen7` actua principalmente como centro de descubrimiento.
+- No se documentan sesgos conocidos ni evaluaciones de seguridad independientes en la informacion disponible.
+- Riesgo de alucinacion no cuantificado; como todo modelo MoE de gran tamano, requiere verificacion en tareas de codigo y ejecucion de herramientas.
+- La longitud de contexto no esta especificada, lo que dificulta planificar despliegues con ventanas largas.
+- El soporte de idiomas se limita a ingles, chino y "multilingue" generico; el rendimiento en castellano no esta verificado.
+- Licencia Apache 2.0: uso comercial permitido, pero conviene revisar avisos de atribucion y las condiciones de las herramientas MCP y del ecosistema Hanzo referenciadas.
+- El alineamiento de rechazo calibrado busca reducir falsos rechazos; en entornos sensibles conviene evaluar con casos propios antes de produccion.
+- El modelo depende funcionalmente de hanzo-engine para aprovechar DFlash 2, LSA y las optimizaciones nativas; con otros runners se pierden prestaciones.
+- El proyecto se presenta con descargas y likes nulos en el momento de la consulta y con fecha de creacion reciente (diciembre de 2026), por lo que la comunidad y el soporte son todavia limitados.
+- La model card esta en ingles y presenta elementos promocionales (roadmap de zen7-max y Zen 8) que no corresponden a capacidades actuales del modelo.
 
 ## Enlaces
 
-- Repositorio Hugging Face: https://huggingface.co/hanzoai/zen7
-- Pesos BF16 canonicos: https://huggingface.co/zenlm/zen7-35b-a3b
-- GGUF (Q2_K a Q8_0): https://huggingface.co/zenlm/zen7-35b-a3b-GGUF
+- Modelo en Hugging Face: https://huggingface.co/hanzoai/zen7
+- Safetensors BF16: https://huggingface.co/zenlm/zen7-35b-a3b
+- GGUF: https://huggingface.co/zenlm/zen7-35b-a3b-GGUF
 - MLX 2-bit: https://huggingface.co/zenlm/zen7-35b-a3b-mlx-2bit
 - MLX 3-bit: https://huggingface.co/zenlm/zen7-35b-a3b-mlx-3bit
 - MLX 4-bit: https://huggingface.co/zenlm/zen7-35b-a3b-mlx-4bit
 - MLX 6-bit: https://huggingface.co/zenlm/zen7-35b-a3b-mlx-6bit
 - MLX 8-bit: https://huggingface.co/zenlm/zen7-35b-a3b-mlx-8bit
-- Motor de inferencia: https://github.com/hanzoai/engine
-- Repositorio del proyecto zen7: https://github.com/hanzoai/zen7
-- Hanzo AI: https://hanzo.ai
-- Hanzo HIPS: https://hips.hanzo.ai
+- Repositorio hanzo-engine: https://github.com/hanzoai/engine
+- Repositorio zen7: https://github.com/hanzoai/zen7
+- Pagina de producto: https://hanzo.ai/zen7
+- Benchmarks: https://hanzo.ai/benchmarks#zen7
+- White paper: https://papers.hanzo.ai/pdfs/zen7_whitepaper.pdf
+- Blog de investigacion: https://papers.hanzo.ai y https://hanzo.blog
+- Zen 8 (diseno abierto): https://hanzo.ai/zen8 y https://hanzo.ai/beta/zen8
 - Zoo Labs Foundation: https://zoo.ngo
-- ZIPS: https://zips.zoo.ngo
+- Otros: https://hips.hanzo.ai, https://zips.zoo.ngo, https://hanzo.ai

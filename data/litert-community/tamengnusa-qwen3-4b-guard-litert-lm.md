@@ -2,90 +2,93 @@
 
 ## Resumen
 
-TamengNusa Qwen3-4B Guard es un modelo de lenguaje de 4.000 millones de parámetros derivado de Qwen3-4B-Instruct-2507 y ajustado mediante LoRA para actuar como salvaguarda (guardrail) frente a amenazas digitales en indonesio: apuestas online (judol), estafas, phishing mediante APK y protección de datos personales conforme a la ley indonesia UU-PDP. Lo publica la comunidad litert-community a partir del adaptador ridloabelian/tamengnusa-qwen3-4b-guard-lora, y se distribuye empaquetado en un único archivo `.litertlm` de 2.188,66 MB para ejecución 100 % offline en Android, iOS, escritorio y Google AI Edge Gallery.
+TamengNusa Qwen3-4B Guard (LiteRT-LM) es un modelo de lenguaje de 4.000 millones de parámetros derivado de Qwen3-4B-Instruct-2507, ajustado mediante LoRA por ridloabelian y empaquetado por litert-community para su ejecución totalmente sin conexión en dispositivos Android, iOS y escritorio. Su propósito es actuar como barrera de seguridad (guardrail) frente a amenazas digitales en indonesio: apuestas en línea (judol), estafas y phishing mediante APK, y protección de datos personales conforme a la ley indonesia UU-PDP.
 
-El interés de esta ficha radica en que combina un ajuste de seguridad especializado en un dominio concreto (seguridad digital indonesia) con un formato de despliegue orientado a dispositivo final, cuantizado en INT4 por bloques (grupo 32) con activaciones FP32. Es un ejemplo representativo del ecosistema LiteRT-LM de Google para llevar LLMs a móviles sin conexión, aunque con una ventana de contexto muy reducida (2.048 tokens) y sin datos públicos de benchmarks.
+La relevancia del modelo reside en su formato de despliegue: un único archivo `.litertlm` autocontenido de 2.188,66 MB cuantizado en INT4 por bloques (grupo 32) con activaciones FP32, compatible con la librería `litert-lm` y con Google AI Edge Gallery. Esto permite clasificar mensajes y detectar riesgos localmente, sin enviar datos a servidores externos, lo que encaja con requisitos de privacidad y con escenarios de conectividad limitada.
+
+El modelo soporta indonesio e inglés, tiene una longitud de caché de contexto de 2.048 tokens y una ventana de prefill de 128 tokens. Se distribuye bajo licencia Apache 2.0 y está orientado a desarrolladores que necesitan integrar filtros anti-fraude en aplicaciones móviles, fintech o plataformas de mensajería.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer decoder-only (Qwen3), pesos cuantizados y empaquetados en formato LiteRT-LM |
-| Parametros totales | 4B (aproximadamente 4.000 millones, según el modelo base Qwen3-4B) |
+| Arquitectura | Transformer denso basado en Qwen3-4B-Instruct-2507 (familia Qwen3) |
+| Parametros totales | 4B (aproximadamente, segun el modelo base Qwen3-4B) |
 | Parametros activos | No aplica (modelo denso, no MoE) |
 | Longitud de contexto | 2.048 tokens (`cache_length=2048`, `prefill_lengths=[128]`) |
-| Tipos de cuantizacion | INT4 por bloques con group size 32 y activaciones FP32 (`dynamic_wi4b32_afp32`) |
-| Idiomas soportados | Indonesio (id), inglés (en) |
+| Tipos de cuantizacion | INT4 por bloques con grupo de tamano 32 y activaciones FP32 (`dynamic_wi4b32_afp32`) |
+| Idiomas soportados | Indonesio (id), ingles (en) |
 | Licencia | Apache 2.0 |
-| Formato de pesos | `.litertlm` (archivo único autocontenido para LiteRT-LM); el repo ocupa 4,6 GB |
+| Formato de pesos | `.litertlm` (LiteRT-LM), archivo unico de 2.188,66 MB con embedder externalizado |
 
 ## Arquitectura y entrenamiento
 
-El modelo parte de Qwen3-4B-Instruct-2507, un transformer decoder-only denso de 4.000 millones de parámetros con capacidad de razonamiento en modo thinking (etiquetas think) y soporte multilingüe. Sobre esa base se aplicó un ajuste LoRA (ridloabelian/tamengnusa-qwen3-4b-guard-lora) orientado a clasificación y análisis de contenido fraudulento en indonesio: apuestas online, estafas, phishing por APK y detección de datos personales bajo la UU-PDP. El adaptador se fusionó con la base y el resultado se exportó a LiteRT-LM.
+El modelo parte de Qwen3-4B-Instruct-2507, un transformer denso de la familia Qwen3. Sobre esa base se aplicó un ajuste fino LoRA (repositorio `ridloabelian/tamengnusa-qwen3-4b-guard-lora`), que posteriormente se fusionó y exportó a LiteRT-LM por litert-community. La arquitectura final mantiene la estructura del modelo base, con un embedder externalizado y una receta de cuantización dinámica `dynamic_wi4b32_afp32`: pesos INT4 por bloques de 32 elementos y activaciones en FP32.
 
-El proceso de exportación aplica cuantización dinámica `dynamic_wi4b32_afp32` (INT4 por bloques de 32 con activaciones en FP32) y externaliza el embedder, generando un archivo `tamengnusa_qwen3_4b_guard_wi4b32.litertlm` de 2.188,66 MB con SHA-256 `3506c7b7db8389d214cf494f58ac12da66ad094a167a61bb4b5baac38e581747`. Según la model card, el entrenamiento se realizó con datasets sintéticos clean-room y públicos de seguridad digital indonesia (ridloabelian/tamengnusa-bench), libres de PII. No se especifican el número de tokens de entrenamiento, la composición exacta del dataset ni si hubo RLHF o DPO adicionales.
+El entrenamiento se realizó sobre conjuntos de datos sintéticos de sala limpia (clean-room) y datos públicos de seguridad digital indonesia, según el repositorio `ridloabelian/tamengnusa-bench`. La model card declara que los datos están libres de información personal identificable (PII). No se especifica el número de tokens de entrenamiento, la composición detallada del dataset ni si se emplearon técnicas de RLHF o DPO. Tampoco se documentan innovaciones técnicas adicionales más allá de la exportación a LiteRT-LM con cuantización INT4.
 
 ## Capacidades
 
-- Generación de texto y análisis de contenido en indonesio e inglés.
-- Clasificación de mensajes como indicio de apuestas online (judol) o fraude.
-- Detección de estafas y phishing distribuido mediante APK.
-- Identificación de datos personales (PII) en el marco de la UU-PDP indonesia.
-- Modo de razonamiento heredado de Qwen3-Instruct (etiquetas think).
-- Ejecución 100 % offline en dispositivo, sin llamadas a red.
-- Integración con Google AI Edge Gallery en Android e iOS mediante sideload del archivo `.litertlm`.
-- No se documenta soporte de tool calling, function calling ni uso como agente multi-paso en la información disponible.
+- Generación de texto y clasificación de mensajes en indonesio e inglés.
+- Detección de indicios de apuestas en línea (judol) en conversaciones y mensajes.
+- Detección de estafas y phishing, incluido el análisis de mensajes que solicitan instalar APK.
+- Identificación de datos personales (PII) en el contexto de la normativa UU-PDP indonesia.
+- Actuación como guardrail de seguridad: el prompt de ejemplo pide analizar si un mensaje indica judol o estafa por APK.
+- Ejecución 100% offline en dispositivo, sin llamadas a red.
+- Compatible con Google AI Edge Gallery en Android e iOS y con la CLI `litert-lm`.
+- No se documenta soporte de tool calling, function calling, agentes, visión, audio ni modo de razonamiento extendido.
 
 ## Casos de uso
 
-- Filtrado de mensajes en apps de mensajería: el modelo analiza el texto entrante y devuelve una etiqueta de riesgo (judol, estafa, phishing) para bloquear o advertir al usuario en tiempo real, sin enviar datos a servidores externos.
-- Protección de usuarios móviles frente a enlaces y APK sospechosos: integrado en un asistente de seguridad en Android, evalúa la descripción del archivo o del enlace antes de la instalación.
-- Cumplimiento de la UU-PDP en formularios y chats: detecta PII (NIK, números de teléfono, direcciones) antes de que el usuario los comparta o los envíe a un backend.
-- Moderación de contenido en plataformas locales indonesias: clasifica publicaciones y comentarios para retirar promociones de apuestas online, aprovechando el ajuste específico del dominio.
-- Asistente de seguridad para banca y fintech: analiza transcripciones de conversaciones con clientes para señalar intentos de ingeniería social o suplantación.
-- Despliegue en kioscos o dispositivos sin conectividad: gracias al archivo único `.litertlm` y la ejecución offline, funciona en entornos con red restringida (zonas rurales, dispositivos corporativos aislados).
-- Evaluación de calidad de datasets de seguridad: se puede usar como clasificador de referencia para etiquetar corpus indonesios de fraude y comparar contra reglas heurísticas.
+- Filtrado de mensajes de apuestas en línea (judol) en aplicaciones de mensajería: el modelo analiza el texto entrante y devuelve una evaluación de riesgo, ejecutándose en el propio dispositivo gracias al archivo `.litertlm` de 2,1 GB y a la caché de contexto de 2.048 tokens.
+- Detección de estafas por instalación de APK: ante un mensaje que pide instalar un archivo fuera de tiendas oficiales, el modelo evalúa indicios de phishing y estafa antes de que el usuario interactúe.
+- Protección de PII en aplicaciones fintech: el modelo señala la presencia de datos personales en conversaciones o formularios, en línea con la normativa UU-PDP, sin enviar el contenido fuera del dispositivo.
+- Guardrail en asistentes conversacionales móviles: integrado como pre-filtro en Android o iOS mediante `litert-lm` o Google AI Edge Gallery, bloquea o marca respuestas y mensajes de riesgo.
+- Cumplimiento normativo en entornos con conectividad limitada: al no requerir red, permite desplegar controles de seguridad en zonas con infraestructura de comunicaciones deficiente o en entornos aislados.
+- Moderación de contenido en plataformas comunitarias indonesias: clasificación por lotes de mensajes reportados por usuarios, con el modelo ejecutándose en CPU o GPU local.
+- Análisis de mensajes sospechosos en punto de atención al cliente: el agente puede consultar al modelo localmente para clasificar una queja o un mensaje antes de escalarla.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la información disponible. La model card solo reporta una prueba de humo en CPU con `litert-lm-api==0.21.0` que finalizó correctamente en 22,6 segundos, sin métricas de precisión, latencia por token ni comparación con otros modelos.
+No se han publicado resultados de benchmarks en la informacion disponible. La model card únicamente documenta una prueba de humo en CPU con `litert-lm-api==0.21.0` que superó la verificación en 22,6 segundos, sin cifras de precisión, latencia por token ni comparativas.
 
 ## Requisitos de hardware
 
-- VRAM/RAM estimada para inferencia: el archivo cuantizado ocupa 2.188,66 MB; se recomienda al menos 3 GB de RAM libre en dispositivo para cargar el modelo y la caché de 2.048 tokens.
-- GPU recomendadas: no se especifican; el runtime LiteRT-LM está pensado para aceleración en CPU, GPU móvil (Adreno, Mali) y NPU en Android e iOS.
-- Cabe en GPU de consumo: sí, en cualquier GPU con 4 GB o más de VRAM si se ejecuta mediante un runtime compatible; el formato `.litertlm` está orientado a dispositivo, no a servidor.
-- Opciones de despliegue: `litert-lm` (CLI y API Python, versión 0.21.0 verificada), Google AI Edge Gallery en Android/iOS, y el runtime LiteRT de Google AI Edge. No se documenta soporte en vLLM, llama.cpp, Ollama ni TGI.
-- Latencia y throughput: único dato disponible, 22,6 s para una prueba de humo en CPU con `litert-lm-api==0.21.0`; no hay cifras de tokens por segundo ni latencia por token.
+- Tamaño del artefacto: 2.188,66 MB en formato `.litertlm`, que determina el espacio en disco y la memoria necesaria para cargar los pesos.
+- Cuantización INT4 con grupo 32 y activaciones FP32: reduce el peso de los pesos respecto a FP16, pero las activaciones se mantienen en FP32.
+- Cabe en dispositivos móviles Android e iOS de gama alta y en GPU de consumo con al menos 4-6 GB de memoria disponible, según el runtime y el overhead del sistema.
+- Ejecución verificada en CPU con `litert-lm-api==0.21.0` (prueba de humo de 22,6 s).
+- Opciones de despliegue documentadas: `litert-lm` CLI y Google AI Edge Gallery en Android, iOS y escritorio.
+- No se documentan opciones de despliegue con vLLM, llama.cpp, Ollama ni TGI, ni latencias o throughput por token.
+- GPU concretas recomendadas (A100, H100, RTX 4090, etc.): no disponible en la información proporcionada.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Formato | Licencia | Enfoque |
+| Modelo | Parametros | Contexto | Formato | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| TamengNusa Qwen3-4B Guard | 4B | 2.048 | `.litertlm` | Apache 2.0 | Guardrail seguridad digital indonesia, on-device |
-| Qwen3-4B-Instruct-2507 | 4B | Hasta 32.768 (según documentación de Qwen3) | safetensors, GGUF | Apache 2.0 | Propósito general, multilingüe |
-| Qwen3-4B (base sin ajuste) | 4B | Hasta 32.768 | safetensors | Apache 2.0 | Propósito general |
+| TamengNusa Qwen3-4B Guard (LiteRT-LM) | 4B | 2.048 tokens | `.litertlm` | Apache 2.0 | Hugging Face (litert-community) |
+| Qwen3-4B-Instruct-2507 (modelo base) | 4B | No disponible en la informacion | Safetensors (familia Qwen3) | Apache 2.0 (segun la familia Qwen3) | Hugging Face (Qwen) |
+| TamengNusa Qwen3-4B Guard LoRA | 4B base | No disponible | LoRA sobre Qwen3-4B | No disponible | Hugging Face (ridloabelian) |
 
-La comparativa se limita al modelo base porque no se han identificado en la información disponible otros guardrails indonesios del mismo tamaño empaquetados en LiteRT-LM. Frente a Qwen3-4B-Instruct-2507, TamengNusa reduce la ventana de contexto a 2.048 tokens y añade un ajuste específico de seguridad, a cambio de perder generalidad.
+La comparativa con otros guardrails específicos para indonesio o para detección de judol no está disponible en la información proporcionada.
 
 ## Limitaciones y advertencias
 
-- Contexto muy limitado (2.048 tokens): no apto para documentos largos, conversaciones extensas ni análisis de historiales completos.
-- Solo indonesio e inglés: el rendimiento en otros idiomas no está documentado y probablemente sea deficiente.
-- Sin benchmarks públicos: no hay evidencia cuantitativa de precisión en detección de judol, phishing o PII; las métricas de falsos positivos y negativos son desconocidas.
-- Riesgo de alucinación inherente a un modelo de 4B: puede clasificar erróneamente mensajes legítimos o inventar justificaciones en sus explicaciones.
-- Especialización estrecha: el ajuste está orientado a amenazas digitales indonesias; su uso como asistente general puede degradar la calidad respecto a la base Qwen3-4B.
-- Licencia Apache 2.0: permite uso comercial, pero el autor no ofrece garantías ni soporte; conviene auditar el modelo antes de desplegarlo en producción.
-- Dependencia del runtime LiteRT-LM 0.21.0: el archivo `.litertlm` no es portable a otros runtimes sin conversión.
-- La model card afirma que el entrenamiento está libre de PII, pero no aporta metodología verificable.
-- El modelo se publica con 0 descargas y 0 likes en el momento de la consulta: madurez y adopción nulas.
+- Contexto limitado a 2.048 tokens: mensajes o conversaciones más largos deben truncarse o dividirse antes de la inferencia.
+- Solo se declaran indonesio e inglés; el rendimiento en otros idiomas no está documentado.
+- Riesgo de alucinación y de falsos positivos/negativos como clasificador de seguridad: no se han publicado métricas de precisión, recall ni F1.
+- El ajuste LoRA se realizó sobre datos sintéticos y públicos; no se detalla la cobertura de dominios ni la distribución de las clases.
+- La model card declara ausencia de PII en los datos de entrenamiento, pero no se describe el proceso de verificación.
+- Licencia Apache 2.0: permite uso comercial con atribución y aviso de cambios; conviene revisar las obligaciones del formato LiteRT-LM y del modelo base Qwen3.
+- El tamaño del archivo (2,1 GB) puede ser elevado para dispositivos móviles de gama media o baja.
+- La cuantización INT4 con activaciones FP32 puede introducir degradación numérica frente al modelo en FP16; no se documenta la paridad numérica.
+- No se documenta soporte de tool calling ni de razonamiento multi-paso, por lo que no es adecuado como agente autónomo.
 
 ## Enlaces
 
 - Hugging Face: https://huggingface.co/litert-community/tamengnusa-qwen3-4b-guard-litert-lm
-- Adaptador LoRA base: https://huggingface.co/ridloabelian/tamengnusa-qwen3-4b-guard-lora
-- LiteRT (Google AI Edge): https://developers.google.com/edge/litert
-- LiteRT-LM overview: https://developers.google.com/edge/litert-lm/overview
-- Repositorio LiteRT en GitHub: https://github.com/google-ai-edge/litert
-- LiteRT.org: https://litert.org/
-- Comunidad LiteRT en Hugging Face: https://huggingface.co/litert-community
+- Modelo LoRA base: https://huggingface.co/ridloabelian/tamengnusa-qwen3-4b-guard-lora
+- Dataset de referencia: `ridloabelian/tamengnusa-bench` (referenciado en la model card; no se proporciona URL directa)
+- Contacto comercial: ridloabelian@gmail.com
+- Sitio de SAIF Sovereign AI Foundry: https://saif.co.id
+- Paper, blog, repositorio de código y demo: no disponible en la información proporcionada.

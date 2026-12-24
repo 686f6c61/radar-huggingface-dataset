@@ -2,96 +2,92 @@
 
 ## Resumen
 
-Maritime v2 es un detector de objetos especializado en embarcaciones, publicado por el usuario datatiles en Hugging Face. El modelo detecta una unica clase, `boat`, que agrupa cualquier tipo de embarcacion, desde barcos pequenos hasta portacontenedores y buques de guerra. Se distribuye en formato ONNX con una resolucion de entrada de 960x960, aunque acepta fotogramas de cualquier tamano, incluido 4K.
+Maritime v2 es un modelo de detección de objetos especializado en embarcaciones, desarrollado por datatiles y publicado en Hugging Face con identificador `datatiles/maritime`. Detecta una única clase, `boat`, que agrupa cualquier tipo de embarcación, desde barcas pequeñas hasta buques portacontenedores y buques de guerra, sobre imágenes y vídeo de cualquier resolución, incluido 4K.
 
-El repositorio incluye, ademas del modelo (`maritime-v2-960.onnx`), un script de inferencia (`boats.py`) que procesa imagenes, videos y flujos RTSP de camaras, aplicando NMS con IoU 0.7 y un umbral de confianza por defecto de 0.4. El modelo declara un mAP50 medio de 0.917 sobre 19 conjuntos de prueba maritimos publicos, frente a 0.780 de un detector generico entrenado en COCO del mismo tamano.
+El modelo se distribuye en formato ONNX con dos tamaños de entrada: 960×960 (por defecto, mayor precisión) y 640×640 (aproximadamente 2,25 veces menos cómputo). El repositorio incluye además un script (`boats.py`) que permite ejecutarlo sobre imágenes, ficheros de vídeo y flujos RTSP de cámaras, con opciones para procesar un fotograma de cada N y guardar las salidas.
 
-Su relevancia radica en la especializacion: para tareas de vigilancia maritima, trafico portuario o analisis de video costero, un detector de una sola clase afinado en dominio ofrece una precision notablemente superior a la de detectores generalistas, con un despliegue sencillo via ONNX Runtime (CPU, OpenVINO en Intel o GPU NVIDIA).
+Su relevancia radica en la especialización: frente a detectores genéricos entrenados con COCO, Maritime v2 mejora notablemente la detección de la clase `boat` en un conjunto de 19 test sets públicos marítimos, lo que lo hace útil para tareas de vigilancia costera, monitorización de tráfico marítimo y análisis de vídeo. El repositorio ocupa 0,2 GB y la licencia es AGPL-3.0.
 
-## Especificaciones tecnicas
+## Especificaciones técnicas
 
-| Parametro | Valor |
+| Parámetro | Valor |
 |---|---|
-| Arquitectura | No disponible (detector de objetos en formato ONNX; familia no especificada) |
-| Parametros totales | No disponible |
-| Parametros activos | No aplica |
-| Longitud de contexto | No aplica (modelo de vision) |
-| Tipos de cuantizacion | No disponible (se distribuye un unico ONNX a 960x960) |
-| Idiomas soportados | No aplica |
+| Arquitectura | no disponible (detector de objetos; no se especifica la familia en la model card) |
+| Parámetros totales | no disponible |
+| Parámetros activos | no disponible |
+| Longitud de contexto | no disponible (modelo de visión, no de lenguaje) |
+| Tipos de cuantización | no disponible |
+| Idiomas soportados | no disponible |
 | Licencia | AGPL-3.0 |
-| Formato de pesos | ONNX (`maritime-v2-960.onnx`) |
-| Resolucion de entrada | 960x960 (acepta cualquier tamano de fotograma, incluido 4K) |
-| Clases | 1 (`boat`) |
-| Salida | Tensor `(1, 5, 18900)`: cx, cy, w, h, score |
-| NMS | IoU 0.7 (aplicado en `boats.py`) |
-| Umbral de confianza por defecto | 0.4 (`--conf`) |
-| Tamano del repositorio | 0.1 GB |
+| Formato de pesos | ONNX (`maritime-v2-960.onnx`, `maritime-v2-640.onnx`) |
 
 ## Arquitectura y entrenamiento
 
-La informacion disponible no detalla la arquitectura interna del detector (no se especifica si es una familia YOLO, DETR u otra), ni el numero de parametros, ni la composicion del dataset de entrenamiento o el numero de imagenes utilizadas. Lo unico documentado es que se trata de un detector de una sola clase exportado a ONNX con entrada de 960x960 y una salida de 18.900 predicciones candidatas en formato centro-ancho-alto-puntuacion, lo que es consistente con un detector denso tipo anchor-free o basado en rejilla.
+La model card no detalla la arquitectura interna del detector, ni el número de parámetros, ni la composición del dataset de entrenamiento o el número de muestras utilizadas. Lo que sí se especifica es el formato de salida: el modelo produce un tensor de forma `(1, 5, 18900)` con la entrada de 960×960 y `(1, 5, 8400)` con la de 640×640, donde las cinco componentes corresponden a centro en x, centro en y, ancho, alto y puntuación. El post-procesado de NMS (IoU 0,7) se aplica en el script `boats.py`, no dentro del modelo.
 
-El autor reporta que el modelo fue evaluado sobre 19 conjuntos de prueba maritimos publicos, obteniendo un mAP50 medio de 0.917, y lo compara con un detector generico entrenado en COCO del mismo tamano, que alcanza 0.780 en la clase `boat`. No se documenta si hubo tecnicas de aumento de datos, destilacion, RLHF (no aplica) ni procesos de post-entrenamiento. Tampoco se indica la fecha de entrenamiento ni la version exacta de la que deriva "v2".
+Existe una única clase, `boat`, que cubre cualquier embarcación. El modelo admite cualquier tamaño de fotograma de entrada, incluido 4K, y se ofrecen dos variantes de resolución de entrada entrenadas con los mismos pesos. No se menciona en la información disponible si hubo ajuste con RLHF, DPO ni técnicas equivalentes, ni si se usa decodificación especulativa u otras optimizaciones; tampoco se indica el número de tokens ni de imágenes de entrenamiento.
 
 ## Capacidades
 
-- Deteccion de embarcaciones de una unica clase (`boat`), cubriendo desde barcos pequenos hasta portacontenedores y buques de guerra.
-- Procesamiento de imagenes individuales, archivos de video y flujos RTSP de camaras en directo.
-- Inferencia sobre fotogramas de cualquier resolucion, incluidos 4K, con entrada interna de 960x960.
-- Muestreo configurable de fotogramas en video (`--every N`).
-- Ejecucion en CPU con ONNX Runtime, aceleracion en CPU Intel mediante OpenVINO (`--device openvino`) y en GPU NVIDIA mediante `onnxruntime-gpu`.
-- Salida en coordenadas de pixel de la imagen original, con puntuacion por deteccion y NMS integrado en el script.
-- No soporta tool calling, agentes, razonamiento multi-paso, vision generativa, audio ni capacidades multilingues (es un detector de objetos, no un modelo de lenguaje).
+- Detección de objetos de una sola clase (`boat`) en imágenes estáticas, vídeo y flujos RTSP de cámara.
+- Soporte de entradas de cualquier tamaño, incluidos fotogramas 4K, con dos resoluciones de trabajo: 960×960 y 640×640.
+- Salida con coordenadas en píxeles de la imagen original: `x1,y1,x2,y2,score` por objeto detectado.
+- Umbral de confianza configurable (por defecto 0,4 mediante `--conf`) y NMS con IoU 0,7 aplicado en el script.
+- Ejecución sobre vídeo con muestreo de fotogramas (`--every N`) y guardado de resultados en disco (`--save`).
+- Aceleración por hardware: OpenVINO en CPU Intel (`--device openvino`) y `onnxruntime-gpu` en GPU NVIDIA.
+- No dispone de capacidades de generación de texto, razonamiento, código, matemáticas, visión general, tool calling, agentes ni multilingüismo, al ser un detector de objetos especializado.
 
 ## Casos de uso
 
-- Vigilancia de puertos y costas: el modelo puede analizar flujos RTSP de camaras fijas y emitir detecciones en tiempo real con `--every 5`, lo que permite monitorizar el trafico de embarcaciones en una zona portuaria sin infraestructura GPU dedicada.
-- Analisis forense de video maritimo: procesar grabaciones de camaras costeras o de satelite para localizar y contar embarcaciones en fotogramas concretos, aprovechando que acepta resoluciones 4K y devuelve coordenadas en pixeles de la imagen original.
-- Control de accesos en zonas restringidas: integrar el detector en un pipeline que dispare alertas cuando se detecte una embarcacion dentro de una region de interes (ROI) definida sobre la imagen, con el umbral `--conf` ajustable para reducir falsos positivos.
-- Monitorizacion de trafico en canales y rios: contar embarcaciones que cruzan una linea virtual en video, usando el muestreo `--every N` para ajustar la tasa de procesamiento al ancho de banda disponible.
-- Procesamiento batch de imagenes de satelite o dron: ejecutar `boats.py` sobre directorios de imagenes para inventariar embarcaciones en una zona, con salida en texto plano facil de parsear (`x1,y1,x2,y2,score`).
-- Sistemas embebidos en CPU: al distribuirse como ONNX y soportar OpenVINO en Intel, el modelo puede desplegarse en equipos sin GPU en muelles, faros o estaciones remotas, con un coste de inferencia bajo comparado con detectores genericos.
-- Preliminar para pipelines de analitica maritima: usar las detecciones como entrada para un segundo modelo (clasificacion de tipo de buque, seguimiento multi-objeto) en un sistema de gestion de flota o de seguridad portuaria.
+- Vigilancia costera con cámaras RTSP: el script acepta directamente URLs `rtsp://camera/stream` y procesa un fotograma de cada N, lo que permite monitorizar embarcaciones en tiempo casi real sin escribir infraestructura adicional.
+- Análisis de vídeo marítimo grabado: con `python boats.py video.mp4 --every 5` se extraen detecciones por fotograma para conteo de embarcaciones, estimación de tráfico o revisión posterior de incidentes.
+- Detección de buques en imágenes satelitales o aéreas: al aceptar cualquier tamaño de entrada, incluido 4K, el modelo puede aplicarse a recortes de imagen de alta resolución para localizar embarcaciones en puertos y rutas marítimas.
+- Automatización de procesos portuarios: integración en pipelines de inspección de muelles y atraques para registrar la presencia de embarcaciones a partir de cámaras fijas.
+- Procesamiento en CPU Intel sin GPU: la opción `--device openvino` permite desplegar el detector en equipos con CPU Intel, útil en instalaciones remotas o embarcadas donde no hay GPU.
+- Despliegue en GPU NVIDIA para mayor throughput: usando `onnxruntime-gpu` se puede procesar vídeo de forma más rápida en servidores con GPU, adecuado para flujos de varias cámaras.
+- Filtrado y curado de datasets marítimos: como detector especializado con AP50 de 0,917 sobre 19 test sets públicos, puede usarse para etiquetar o prefiltrar imágenes que contengan embarcaciones antes de un etiquetado manual.
 
 ## Benchmarks y rendimiento
 
-| Metrica | Maritime v2 | Detector generico COCO del mismo tamano (clase `boat`) |
-|---|---|---|
-| mAP50 medio (19 conjuntos de prueba maritimos publicos) | 0.917 | 0.780 |
+La model card publica el mean AP50 sobre 19 test sets públicos marítimos:
 
-No se han publicado resultados de benchmarks adicionales (por ejemplo, mAP50-95, precision/recall por conjunto, latencia o throughput) en la informacion disponible. Tampoco se especifica el nombre exacto del detector generico de comparacion ni su arquitectura.
+| Modelo | AP50 |
+|---|---:|
+| maritime-v2, entrada 960 | 0,917 |
+| maritime-v2, entrada 640 | 0,900 |
+| Detector genérico COCO del mismo tamaño, clase `boat` | 0,780 |
+
+La model card señala que a 640×640 las mayores pérdidas se producen en buques de guerra y en embarcaciones pequeñas y lejanas. No se han publicado en la información disponible resultados de benchmarks adicionales (MMLU, HumanEval, GSM8K u otros), que además no aplican a un detector de objetos.
 
 ## Requisitos de hardware
 
-- El repositorio ocupa 0.1 GB, por lo que el archivo ONNX es pequeno y cabe holgadamente en cualquier GPU consumer.
-- VRAM estimada: no disponible de forma explicita; por el tamano del modelo (inferior a 100 MB) y la entrada de 960x960, es previsible que requiera menos de 1-2 GB de VRAM en GPU, aunque el dato no esta confirmado en la documentacion.
-- GPU recomendadas: no se especifican modelos concretos. El autor indica que en NVIDIA se use `onnxruntime-gpu`, lo que permite ejecutar en cualquier GPU NVIDIA compatible con CUDA.
-- Cabe en GPU consumer: si, por el tamano del archivo, aunque no se documentan modelos concretos (RTX 4090, etc.).
-- Opciones de despliegue: ONNX Runtime (CPU), OpenVINO en CPU Intel (`pip install openvino` y `--device openvino`), ONNX Runtime GPU en NVIDIA (`onnxruntime-gpu`). No se mencionan vLLM, llama.cpp, Ollama ni TGI, que no aplican a un detector de objetos.
-- Latencia y throughput estimados: no disponibles. El script permite procesar video con `--every N` para reducir la carga, pero no se publican cifras de FPS.
+- VRAM estimada para inferencia: no disponible en la model card. El repositorio completo ocupa 0,2 GB, lo que da una referencia del tamaño de los ficheros ONNX.
+- GPU recomendadas: no se especifican modelos concretos. La model card indica que en GPU NVIDIA debe instalarse `onnxruntime-gpu` en lugar de `onnxruntime`.
+- CPU: se soporta ejecución en CPU Intel con `pip install openvino` y la opción `--device openvino`.
+- Cabe en GPU de consumo: no disponible (no se indican requisitos mínimos de VRAM).
+- Opciones de despliegue: ONNX Runtime (CPU y GPU NVIDIA), OpenVINO (CPU Intel) y el script `boats.py` incluido en el repositorio. No se mencionan vLLM, llama.cpp, Ollama ni TGI, que no aplican a este tipo de modelo.
+- Latencia y throughput: no disponibles. La model card solo indica que la entrada de 640×640 supone aproximadamente 2,25 veces menos cómputo que la de 960×960.
 
 ## Comparativa con modelos similares
 
-| Modelo | Tipo | Clases | Entrada | mAP50 (maritimo) | Licencia | Formato |
-|---|---|---|---|---|---|---|
-| Maritime v2 (datatiles) | Detector de objetos | 1 (`boat`) | 960x960 | 0.917 (media en 19 conjuntos) | AGPL-3.0 | ONNX |
-| Detector generico COCO del mismo tamano | Detector de objetos | 80 (COCO) | No disponible | 0.780 en clase `boat` | No disponible | No disponible |
-| Otros detectores maritimos especializados | No disponible | No disponible | No disponible | No disponible | No disponible | No disponible |
+| Modelo | Parámetros | Contexto / entrada | Rendimiento | Licencia | Disponibilidad |
+|---|---|---|---|---|---|
+| maritime-v2 (960) | no disponible | cualquier tamaño, entrada de trabajo 960×960 | AP50 0,917 en 19 test sets marítimos | AGPL-3.0 | Hugging Face, ONNX |
+| maritime-v2 (640) | no disponible | cualquier tamaño, entrada de trabajo 640×640 | AP50 0,900 | AGPL-3.0 | Hugging Face, ONNX |
+| Detector genérico COCO del mismo tamaño, clase `boat` | no disponible | no disponible | AP50 0,780 | no disponible | no disponible |
 
-La unica comparacion documentada por el autor es frente a un detector generico entrenado en COCO del mismo tamano, sobre el que Maritime v2 obtiene una ventaja de 0.137 puntos de mAP50 en la clase `boat`. No se dispone de datos de otros detectores especializados en dominio maritimo para establecer una comparativa mas amplia.
+No se dispone de datos de otros detectores marítimos especializados en la información proporcionada.
 
 ## Limitaciones y advertencias
 
-- Licencia AGPL-3.0: es una licencia copyleft fuerte; el uso comercial en productos o servicios distribuidos o expuestos por red puede obligar a liberar el codigo fuente bajo la misma licencia. Conviene revisar el cumplimiento legal antes de integrarlo en produccion.
-- Una unica clase: el modelo no distingue tipos de embarcacion (velero, remolcador, portacontenedores, etc.); solo devuelve `boat`. Tareas que requieran clasificacion fina necesitan un segundo modelo.
-- Riesgo de falsos positivos y negativos: no se documentan tasas de error por escenario (noche, niebla, mar agitado, embarcaciones parcialmente ocultas). El umbral por defecto de 0.4 es un punto de partida, no una garantia.
-- Sin datos de entrenamiento: se desconoce la composicion del dataset, el numero de imagenes y la distribucion geografica, lo que dificulta evaluar sesgos por tipo de embarcacion, region o condiciones de iluminacion.
-- Resolucion interna fija de 960x960: aunque acepta fotogramas 4K, la inferencia se realiza a 960x960, por lo que embarcaciones muy pequenas en imagenes de alta resolucion pueden perderse.
-- Sin informacion de latencia ni throughput: no se puede planificar capacidad de computo en produccion sin medir el rendimiento real en el hardware objetivo.
-- Modelo con 0 descargas y 0 likes en el momento de la consulta: no hay evidencia publica de uso en produccion ni de validacion independiente por parte de la comunidad.
-- Fecha de creacion del repositorio: 2026-12-16, segun los metadatos de Hugging Face; conviene verificar la vigencia y el mantenimiento del proyecto.
+- Sesgos conocidos: no disponibles en la model card. Al entrenarse para una única clase, no distingue tipos de embarcación ni detecta otros objetos.
+- Riesgo de alucinación: no aplica en el sentido habitual de modelos generativos, pero sí existe riesgo de falsos positivos y falsos negativos; el umbral de confianza por defecto es 0,4 y es ajustable con `--conf`.
+- Limitaciones de resolución: con la entrada de 640×640 se pierde precisión en buques de guerra y en embarcaciones pequeñas y lejanas, según la propia model card.
+- Limitaciones de idioma: no aplica; el modelo no procesa texto.
+- Restricciones de licencia: AGPL-3.0. Es una licencia copyleft que obliga a distribuir el código fuente de las obras derivadas y puede afectar al uso en productos propietarios o servicios en red; conviene revisar las obligaciones antes de un despliegue comercial.
+- Caveat de producción: el NMS (IoU 0,7) no está dentro del modelo ONNX, sino en `boats.py`; cualquier integración propia debe replicar ese post-procesado para obtener resultados equivalentes.
+- No se especifican requisitos mínimos de hardware ni latencias, por lo que el dimensionamiento debe medirse en el entorno objetivo.
 
 ## Enlaces
 
 - Hugging Face: https://huggingface.co/datatiles/maritime
-- No se han encontrado en la informacion disponible otros enlaces a papers, blogs, repositorios o demos.

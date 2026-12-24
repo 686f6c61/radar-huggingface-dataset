@@ -2,125 +2,107 @@
 
 ## Resumen
 
-HadrianLabs/Qwen4-35B-A3B-Aether es una edicion cuantizada en formato `.aether` del modelo MoE Qwen/Qwen4-35B-A3B, publicada por Hadrian Labs, un laboratorio de IA con sede en Nueva Zelanda. El objetivo declarado es que el modelo completo, incluidos todos los expertos enrutados, quepa en una unica GPU Blackwell de 16 GB (RTX 5060 Ti, 5070 Ti o 5080) sin derrame de memoria a RAM (`0.0 GiB` de spill), lo que permite grafos CUDA sin sincronizaciones y decodificacion especulativa `--spec 12` con DFlash2 sobre una sola tarjeta.
+Qwen4-35B-A3B-Aether es una cuantización de precisión mixta de 4 bits del modelo MoE Qwen/Qwen4-35B-A3B, publicada por Hadrian Labs (Nueva Zelanda) en el formato propietario `.aether` para su runtime Hadrian Aether. El modelo combina pesos NVFP4 y MXFP8 (aproximadamente 4,2 bits por peso) con una torre de visión BF16 embebida, y está diseñado específicamente para GPUs Blackwell (`sm_120` / `sm_121`), como la RTX 5090 de 32 GB o configuraciones duales de 16 GB en modo peer.
 
-La cuantizacion se basa en STQ-PAIR1 v8, un cuantizador Trellis de tasa mixta con Viterbi exacto para `sm_120`, calibrado contra las matrices Hessian reales de cada capa, que asigna a cada experto un regimen de bits entre 2,50 y 4,00 bpw (media de 3,102 bpw). El pack completo ocupa 26,56 GiB en disco, de los cuales 11,78 GiB corresponden a los expertos enrutados. El modelo base es un MoE de 35B parametros totales con 3B activos, y esta edicion cuantizada mantiene el soporte de cinco idiomas y una ventana de contexto verificada de 134.220 tokens.
-
-Su relevancia actual radica en que demuestra que un MoE de 35B puede servirse integramente en VRAM de consumo con velocidades de decodificacion de 187 a 291 tok/s, superando o igualando en 7 de 8 benchmarks `thinking=off` a la propia version 4-bit completa del mismo autor, lo que reduce la barrera de hardware para despliegues locales de modelos de razonamiento y codigo.
+El objetivo declarado del autor es superar la cuantización NVFP4 estándar en fidelidad frente al modelo BF16 original, manteniendo el 100 % de los expertos residentes en VRAM en 32 GB. El repositorio ocupa 69,6 GB e incluye el archivo `.aether` de 32,81 GiB (31,97 GiB de texto/MoE y 0,84 GiB de torre de visión BF16). Soporta entrada de imagen y texto (pipeline `image-text-to-text`) y declara cinco idiomas: inglés, chino, francés, alemán y japonés.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | MoE (mezcla de expertos) derivada de Qwen/Qwen4-35B-A3B; cuantizacion Trellis STQ-PAIR1 v8 de tasa mixta |
-| Parametros totales | 35B (segun nombre del modelo base) |
-| Parametros activos | 3B (segun nombre del modelo base) |
-| Longitud de contexto | 134.220 tokens verificados (prueba NIAH multi-aguja, 45/45) |
-| Tipos de cuantizacion | STQ-PAIR1 v8 Trellis de tasa mixta, 2,50–4,00 bpw por experto, media 3,102 bpw |
+| Arquitectura | Transformer MoE (modelo base Qwen4-35B-A3B) |
+| Parametros totales | 35B (según nomenclatura del modelo base) |
+| Parametros activos | 3B (según nomenclatura del modelo base) |
+| Longitud de contexto | Hasta 134.220 tokens verificados en NIAH; longitud máxima declarada no disponible |
+| Tipos de cuantizacion | NVFP4 + MXFP8 mixto (~4,2 bpw); torre de visión en BF16 |
 | Idiomas soportados | en, zh, fr, de, ja |
-| Licencia | apache-2.0 |
-| Formato de pesos | `.aether` (libreria `aether`); tamano del repo 34,3 GB |
-| Tamano en disco (expertos enrutados) | 26,56 GiB totales; 11,78 GiB de expertos enrutados |
-| Hardware objetivo | 1x GPU Blackwell 16 GB (`sm_120`): RTX 5060 Ti / 5070 Ti / 5080 |
-| Modelo base | Qwen/Qwen4-35B-A3B |
-| Fecha de creacion | 2026-12-17 |
+| Licencia | Apache 2.0 |
+| Formato de pesos | `.aether` (runtime Hadrian Aether) |
+
+Datos adicionales: 10.240 expertos enrutados; tamaño del archivo `.aether` 32,81 GiB (17,93 GiB de expertos enrutados); tamaño del repo 69,6 GB; biblioteca `aether`.
 
 ## Arquitectura y entrenamiento
 
-El modelo es una cuantizacion del MoE Qwen/Qwen4-35B-A3B, con 35B parametros totales y 3B activos por token. Hadrian Labs no ha publicado detalles propios sobre datos de entrenamiento, numero de tokens, composicion del dataset ni si el modelo base empleo RLHF o DPO; esa informacion no esta disponible en la documentacion proporcionada.
+El modelo es una cuantización post-entrenamiento del MoE Qwen/Qwen4-35B-A3B, que emplea una arquitectura de mezcla de expertos con 35B parámetros totales y 3B activos por token. Hadrian Labs aplica una cuantización mixta NVFP4 + MXFP8 orientada a las unidades de tensor de Blackwell, con los mismos pesos de texto cuantizados en los 10.240 expertos, y mantiene la torre de visión en BF16 embebida en el archivo (0,84 GiB), cargable de forma dinámica (`--vision dynamic`) sin ocupar VRAM de forma permanente.
 
-La innovacion tecnica principal es el cuantizador STQ-PAIR1 v8: un esquema Trellis con decodificacion Viterbi exacta implementada especificamente para la arquitectura Blackwell (`sm_120`). A diferencia de una cuantizacion uniforme, asigna a cada experto enrutado su propia tasa de bits entre 2,50 y 4,00 bpw, calibrada contra las matrices Hessian reales de cada capa. El resultado es un pack de 11,78 GiB para los expertos enrutados que cabe integramente en 16 GB de VRAM, habilitando grafos CUDA sin sincronizaciones (`zero-doorbell`) y decodificacion especulativa DFlash2 con `--spec 12`. El autor reporta 0 errores de servidor en 3.241 peticiones de evaluacion sobre una RTX 5060 Ti 16 GB.
+No se dispone de información sobre el dataset de entrenamiento del modelo base ni sobre procesos de RLHF o DPO. La innovación técnica destacable es la cuantización en el formato `.aether` con decodificación especulativa `dflash2`, que el autor reporta con hasta 189,9 tok/s en conversación, 201,2 tok/s en código y 264,4 tok/s en JSON estructurado. Frente a NVFP4 estándar, el autor declara una divergencia KL frente a BF16 un 6,9 % menor (0,04290 vs. 0,04608 nats) y un 93,57 % de acuerdo top-1 en tokens.
 
 ## Capacidades
 
-- Generacion de texto en cinco idiomas (ingles, chino, frances, aleman y japones).
-- Razonamiento cientifico de nivel avanzado: 69,19% en GPQA Diamond con `thinking=off`.
-- Razonamiento matematico: 82,20% en MATH-500 con equivalencia SymPy.
-- Generacion de codigo: 92,07% pass@1 en HumanEval, 87,20% en HumanEval+ y 77,78% en MBPP+.
-- Seguimiento de instrucciones: 79,67% estricto / 84,66% laxo en IFEval con `thinking=off`, y 83,36% / 87,43% con `thinking=on`.
-- Conocimiento general y razonamiento: 83,14% en MMLU-Pro estratificado (n=700).
-- Modo de razonamiento extendido (`thinking=on`) que mejora el rendimiento en IFEval y MMLU-Pro.
-- Soporte de JSON y tool calling: 92,50% en el benchmark interno del autor.
-- Recuperacion de contexto largo: 100% (45/45) en NIAH multi-aguja hasta 134.220 tokens.
-- Decodificacion especulativa DFlash2 con `--spec 12` para acelerar la inferencia.
+- Generación de texto y razonamiento en modo directo (`thinking=off` en todos los benchmarks publicados; soporte de etiquetas think no confirmado en la información disponible).
+- Generación de código en Python, evaluada con ejecución estricta en HumanEval, HumanEval+ y MBPP+.
+- Razonamiento matemático (MATH-500 con equivalencia SymPy).
+- Razonamiento científico (GPQA Diamond).
+- Seguimiento de instrucciones (IFEval, métricas strict y loose).
+- Tool calling y salida JSON estructurada (92,50 % declarado en JSON & Tool-Calling).
+- Capacidad multimodal imagen-texto: pipeline `image-text-to-text` con torre de visión BF16 embebida.
+- Recuperación de contexto largo: 100 % (45/45) en NIAH multi-aguja hasta 134.220 tokens.
+- Multilingüe en inglés, chino, francés, alemán y japonés.
 
 ## Casos de uso
 
-- Asistente de programacion local: con 92,07% en HumanEval y 77,78% en MBPP+, el modelo puede integrarse en un IDE o en un pipeline de CI/CD para autocompletado, generacion de tests y revision de codigo, ejecutandose en una unica RTX 5060 Ti 16 GB sin depender de la nube.
-- Agente de tool calling en produccion: el 92,50% en JSON y tool calling permite construir agentes que invocan APIs y funciones estructuradas; la decodificacion a 291,2 tok/s en JSON estructurado reduce la latencia por paso de agente.
-- Razonamiento cientifico asistido: el 69,19% en GPQA Diamond con `thinking=off` lo hace adecuado para borradores de hipotesis, revision de literatura tecnica y respuesta a preguntas de dominio cientifico en estaciones de trabajo con una sola GPU.
-- Analisis de documentos largos: la ventana verificada de 134.220 tokens con 100% de recuperacion multi-aguja permite resumir y consultar contratos, informes o bases de codigo extensas sin trocear el contexto.
-- Atencion al cliente multilingue: el soporte de en, zh, fr, de y ja, junto con 187,3 tok/s en conversacion, permite desplegar un chatbot multi-turno en cinco idiomas sobre hardware de consumo.
-- Generacion de codigo en produccion con thinking mode: la combinacion de `thinking=on` (83,36% estricto en IFEval) y 250,1 tok/s en codigo sirve para tareas de refactorizacion y resolucion de bugs donde se requiere seguir instrucciones complejas.
-- Despliegue en el borde o en equipos de desarrollo: al caber en 16 GB de VRAM con 0% de spill, es viable en portatiles o workstations con RTX 5060 Ti/5070 Ti/5080, sin servidores dedicados.
+- Asistente de código en producción: con 92,07 % en HumanEval y 85,98 % en HumanEval+, el modelo puede integrarse en pipelines de CI/CD para generación y revisión de código, con salida JSON estructurada (92,50 %) para encajar en herramientas de automatización.
+- Atención al cliente multi-turno: la ventana de contexto verificada de 134.220 tokens permite mantener historiales largos de conversación y documentación de producto sin truncar, con 189,9 tok/s de decodificación en conversación.
+- Análisis de documentos extensos: el 100 % de recuperación NIAH a 134K tokens lo hace adecuado para extracción de información en contratos, informes o expedientes largos.
+- Razonamiento matemático y científico asistido: con 84,20 % en MATH-500 y 68,69 % en GPQA Diamond, es utilizable para tutoría técnica, verificación de cálculos y apoyo a investigación en dominios STEM.
+- Procesamiento multimodal de imágenes: la torre de visión embebida permite describir capturas, extraer texto de imágenes o analizar diagramas en flujos de trabajo documentales.
+- Agentes con tool calling: el soporte de JSON y function calling permite construir agentes que consulten APIs, bases de datos o servicios externos en varios pasos.
+- Despliegue en estación de trabajo local con RTX 5090: al caber el 100 % de los expertos en 32 GB de VRAM, es viable para entornos con requisitos de privacidad donde no se puede usar la nube.
 
 ## Benchmarks y rendimiento
 
-Resultados declarados por el autor (no verificados de forma independiente):
+Resultados declarados por el autor (no verificados de forma independiente; todos en `thinking=off`):
 
-| Benchmark | Metrica | Resultado |
+| Benchmark | Métrica | Valor |
 |---|---|---|
-| WikiText-2 Raw (test, ctx=512) | Perplexity | 7,6128 |
-| GPQA Diamond | Accuracy pass@1, thinking=off | 69,19% |
-| HumanEval | pass@1 estricto, thinking=off | 92,07% |
-| HumanEval+ (EvalPlus) | pass@1 estricto, thinking=off | 87,20% |
-| MBPP+ (EvalPlus) | pass@1 estricto, thinking=off | 77,78% |
-| MATH-500 | Accuracy (equivalencia SymPy), thinking=off | 82,20% |
-| IFEval | Prompt-Level Strict, thinking=off | 79,67% |
-| IFEval | Prompt-Level Loose, thinking=off | 84,66% |
-| IFEval | Prompt-Level Strict, thinking=on | 83,36% |
-| IFEval | Prompt-Level Loose, thinking=on | 87,43% |
-| MMLU-Pro (estratificado n=700, 50/asignatura x 14, seed=42) | Accuracy, thinking=on | 83,14% (IC 95%: 80,2%–85,7%) |
-| JSON & Tool-Calling (interno) | Accuracy | 92,50% |
-| NIAH multi-aguja | Recall | 100,0% (45/45) hasta 134.220 tokens |
+| WikiText-2 Raw (test, ctx=512) | Perplejidad | 7,4833 |
+| GPQA Diamond | Accuracy pass@1 | 68,69 % |
+| HumanEval | pass@1 (ejecución estricta) | 92,07 % |
+| HumanEval+ (EvalPlus) | pass@1 estricto | 85,98 % |
+| MBPP+ (EvalPlus) | pass@1 estricto | 76,19 % |
+| MATH-500 | Accuracy (equivalencia SymPy) | 84,20 % |
+| IFEval | Prompt-Level Strict | 78,19 % |
+| IFEval | Prompt-Level Loose | 82,62 % |
+| JSON & Tool-Calling | — | 92,50 % |
+| NIAH multi-aguja (hasta 134.220 tokens) | Recall | 100,0 % (45/45) |
 
-Comparaciones declaradas por el autor frente a otras variantes del mismo modelo base:
-
-| Benchmark | Esta edicion (STQ-PAIR1 v8) | 4-bit NVFP4 estandar | Compact-IQ4 GGUF | Blackwell-V2 (~4,2 bpw) |
-|---|---|---|---|---|
-| MATH-500 | 82,20% | 81,20% | 80,80% | estadisticamente indistinguible (p=0,184) |
-| GPQA Diamond | 69,19% | no disponible | no disponible | +0,50 pp por debajo |
-| HumanEval+ | 87,20% | no disponible | no disponible | +1,22 pp por debajo |
-| MBPP+ | 77,78% | no disponible | no disponible | +1,59 pp por debajo |
-
-Velocidades de decodificacion reportadas en 1x RTX 5060 Ti 16 GB: 187,3 tok/s en conversacion, 250,1 tok/s en codigo, 291,2 tok/s en JSON estructurado, 128,6 tok/s en prosa, 434,1 tok/s de mediana en HumanEval/HumanEval+, y 210,6 tok/s de mediana con `thinking=on`.
+Mejoras declaradas frente a NVFP4 estándar: +1,52 pp en GPQA Diamond, +1,22 pp en HumanEval y +3,00 pp en MATH-500 (p = 0,040, McNemar emparejado). Rendimiento declarado en Blackwell: 189,9 tok/s en conversación, 201,2 tok/s en código, 264,4 tok/s en JSON estructurado, 7.808 tok/s de prefill en frío a 64K y 216,1 tok/s de decodificación a 128K.
 
 ## Requisitos de hardware
 
-- VRAM: el pack completo ocupa 26,56 GiB en disco, pero el autor declara que el 100% de los expertos enrutados (11,78 GiB) cabe en 16 GB de VRAM con 0% de spill a RAM.
-- GPU recomendadas: una unica GPU Blackwell `sm_120` de 16 GB — RTX 5060 Ti, RTX 5070 Ti o RTX 5080. El cuantizador Viterbi esta implementado especificamente para `sm_120`, por lo que no se garantiza su funcionamiento en generaciones anteriores.
-- Cabe en GPU de consumo: si, en las tres tarjetas citadas.
-- Opciones de despliegue: el formato `.aether` requiere la libreria `aether` de Hadrian Labs; no se menciona soporte para vLLM, llama.cpp, Ollama ni TGI en la informacion disponible.
-- Latencia y throughput: 187,3 tok/s en conversacion, 250,1 tok/s en codigo, 291,2 tok/s en JSON estructurado, 128,6 tok/s en prosa, 434,1 tok/s de mediana en HumanEval/HumanEval+, y 210,6 tok/s de mediana con `thinking=on`, todo sobre una RTX 5060 Ti 16 GB.
-- Decodificacion especulativa: soporta `--spec 12` con DFlash2 y grafos CUDA sin sincronizaciones (`zero-doorbell`).
+- VRAM: 32,81 GiB para el archivo `.aether` completo (31,97 GiB de texto/MoE + 0,84 GiB de torre de visión BF16); 17,93 GiB de expertos enrutados.
+- GPU recomendadas: RTX 5090 (32 GB) o RTX PRO Blackwell para residencia completa en una sola tarjeta; dos GPUs de 16 GB en modo peer para el mismo resultado.
+- En una GPU de 16 GB se requiere la edición `Qwen4-35B-A3B-Single-GPU-Aether` (27,38 GiB, 11,78 GiB de expertos enrutados, 100 % en VRAM en Blackwell de 16 GB como RTX 5060 Ti, 5070 Ti o 5080).
+- Requiere hardware Blackwell (`sm_120` / `sm_121`) para el formato NVFP4/MXFP8; no hay soporte declarado para generaciones anteriores.
+- Despliegue: runtime Hadrian Aether (librería `aether`); no se mencionan vLLM, llama.cpp, Ollama ni TGI.
+- Rendimiento declarado: hasta 189,9 tok/s conversacional, 201,2 tok/s en código, 264,4 tok/s en JSON, 7.808 tok/s de prefill en frío a 64K y 7.355 tok/s de prefill en frío a 134K.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Formato / precision | Licencia | Hardware objetivo |
+| Modelo | Formato / precisión | Tamaño | Hardware objetivo | Licencia | Notas |
 |---|---|---|---|---|---|
-| HadrianLabs/Qwen4-35B-A3B-Aether (esta edicion) | 35B totales / 3B activos | 134.220 tokens verificados | `.aether`, STQ-PAIR1 v8, 3,102 bpw | apache-2.0 | 1x 16 GB Blackwell |
-| HadrianLabs/Qwen4-35B-A3B-Blackwell-V2-Aether | 35B totales / 3B activos | no disponible | `.aether`, H-NVFP4 + MXFP8, ~4,2 bpw | apache-2.0 (segun modelo base) | 1x 32 GB |
-| Qwen/Qwen4-35B-A3B (modelo base) | 35B totales / 3B activos | no disponible | safetensors (presumible) | no disponible | no disponible |
-| Compact-IQ4 GGUF (variante citada por el autor) | 35B totales / 3B activos | no disponible | GGUF, IQ4 | no disponible | no disponible |
+| Qwen4-35B-A3B-Aether (este) | `.aether`, NVFP4 + MXFP8 (~4,2 bpw) | 32,81 GiB | 1x 32 GB o 2x 16 GB peer | Apache 2.0 | Menor divergencia KL frente a BF16; MATH-500 84,20 %; visión BF16 embebida |
+| Qwen4-35B-A3B-Single-GPU-Aether | `.aether`, STQ-PAIR1 v8 Trellis (3,102 bpw) | 27,38 GiB | 1x 16 GB Blackwell | Apache 2.0 | 100 % VRAM en 16 GB; pensado para RTX 5060 Ti / 5070 Ti / 5080 |
+| Qwen/Qwen4-35B-A3B (base) | Pesos originales (precisión no detallada) | no disponible | no disponible | no disponible | Modelo de referencia sin cuantizar |
 
-Frente a Blackwell-V2 (~4,2 bpw, 31,97 GiB en disco y 17,93 GiB de expertos), esta edicion reduce el peso a 26,56 GiB y 11,78 GiB de expertos, lo que permite caber en 16 GB en lugar de 32 GB, a cambio de una precision media inferior (3,102 bpw frente a ~4,2 bpw). El autor reporta que iguala o supera a Blackwell-V2 en 7 de 8 benchmarks `thinking=off`, con diferencias de +0,50 pp en GPQA Diamond, +1,22 pp en HumanEval+ y +1,59 pp en MBPP+, y empate en HumanEval y JSON/Tool-Calling. En MATH-500, la diferencia con Blackwell-V2 no es estadisticamente significativa (p=0,184).
+No se dispone de datos de benchmarks de los modelos comparables en la información proporcionada, por lo que no es posible contrastar cifras de rendimiento entre ellos.
 
 ## Limitaciones y advertencias
 
-- Todos los resultados de benchmarks son declarados por el autor y figuran como `verified: false`; no hay evaluacion independiente disponible.
-- La cuantizacion a 3,102 bpw media introduce perdida de precision frente al modelo base en safetensors; el impacto por tarea no esta cuantificado de forma independiente.
-- El cuantizador STQ-PAIR1 v8 esta implementado para `sm_120` (Blackwell); no se documenta compatibilidad con GPUs Ampere, Ada u otras arquitecturas.
-- El formato `.aether` y la libreria `aether` son propietarios de Hadrian Labs; no se menciona soporte en ecosistemas estandar como llama.cpp, vLLM, Ollama o TGI, lo que limita la portabilidad.
-- El modelo solo soporta cinco idiomas (en, zh, fr, de, ja); no hay datos de rendimiento en castellano.
-- No se dispone de informacion sobre sesgos, tasas de alucinacion ni evaluaciones de seguridad.
-- La licencia apache-2.0 permite uso comercial, pero las condiciones del modelo base Qwen/Qwen4-35B-A3B no se detallan en la informacion proporcionada y conviene verificarlas antes de un despliegue comercial.
-- El contexto maximo de 134.220 tokens esta verificado con NIAH multi-aguja, pero no se documenta el rendimiento en tareas de razonamiento con contextos cercanos a ese limite.
-- El modelo tiene 0 descargas y 1 like en el momento de la consulta, lo que indica una adopcion practicamente nula y ausencia de validacion por la comunidad.
+- Los benchmarks son datos declarados por el autor y no están verificados de forma independiente (`verified: false` en el model-index).
+- Todos los resultados publicados corresponden a `thinking=off`; el comportamiento con razonamiento extendido no está documentado.
+- La cuantización a ~4,2 bpw introduce pérdida frente a BF16 (divergencia KL de 0,04290 nats en dominios fuera de distribución), aceptable para muchos usos pero no equivalente al modelo original.
+- Requiere hardware Blackwell (`sm_120` / `sm_121`) y el runtime propietario Hadrian Aether; no hay soporte declarado en ecosistemas estándar como vLLM, llama.cpp u Ollama, lo que limita la portabilidad.
+- El modelo base y la cuantización se distribuyen con licencia Apache 2.0, pero conviene revisar los términos del runtime `.aether` para uso comercial.
+- Idiomas soportados limitados a inglés, chino, francés, alemán y japonés; el español no figura entre ellos.
+- No hay información sobre sesgos, tasas de alucinación ni evaluación de seguridad del modelo base.
+- La longitud máxima de contexto declarada no está disponible; la cifra de 134.220 tokens proviene de una prueba NIAH, no de una especificación oficial.
+- El repositorio tiene 0 descargas y 2 likes en el momento de la consulta, por lo que la validación comunitaria es mínima.
 
 ## Enlaces
 
 - Hugging Face: https://huggingface.co/HadrianLabs/Qwen4-35B-A3B-Aether
 - Modelo base: https://huggingface.co/Qwen/Qwen4-35B-A3B
-- Variante Blackwell-V2: https://huggingface.co/HadrianLabs/Qwen4-35B-A3B-Hadrian-Blackwell-V2-Aether
-- Variante Single-GPU (enlace citado en la model card): https://huggingface.co/HadrianLabs/Qwen4-35B-A3B-Hadrian-Single-GPU-Aether
-- Repositorio de Hadrian Labs: https://github.com/hadrian-labs
+- Edición para GPU única de 16 GB: https://huggingface.co/HadrianLabs/Qwen4-35B-A3B-Single-GPU-Aether
+- Runtime Hadrian Aether: https://github.com/hadrian-labs/aether
+- Organización Hadrian Labs: https://github.com/hadrian-labs

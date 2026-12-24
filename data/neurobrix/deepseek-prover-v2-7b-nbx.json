@@ -5,7 +5,7 @@
   "author": "Neurobrix",
   "url": "https://huggingface.co/Neurobrix/DeepSeek-Prover-V2-7B-nbx",
   "created_at": "2026-12-21T00:54:36.000Z",
-  "updated_at": "2026-12-21T05:32:33.000Z",
+  "updated_at": "2026-12-23T20:12:23.000Z",
   "license": "deepseek",
   "license_family": "oss",
   "pipeline_tag": "text-generation",

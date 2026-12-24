@@ -2,81 +2,83 @@
 
 ## Resumen
 
-Ivy-Voice-Moderation es un modelo de clasificacion de audio para moderacion de contenido de voz, publicado por el usuario essencor-vy en Hugging Face. Se trata de un fine-tuning del modelo Roblox/voice-safety-classifier-v3, orientado a detectar contenido inseguro en audio y a la identificacion de informacion personal (PII) en transcripciones o senales de voz. El modelo se distribuye en formato ONNX cuantizado a int8, lo que facilita su despliegue en entornos de produccion con requisitos de latencia bajos y sin necesidad de GPU de gran capacidad.
+Ivy-Voice-Moderation es un clasificador de audio para moderación de contenido en voz, derivado del modelo Roblox/voice-safety-classifier-v3 y publicado por el usuario essencor-vy. Su principal diferencia respecto al modelo base es que permite el uso de tacos y lenguaje soez en llamadas de voz, mientras mantiene la detección de mensajes dañinos como discurso de odio, acoso o solicitud de datos personales.
 
-La relevancia actual del modelo radica en la creciente necesidad de moderar comunicaciones de voz en plataformas sociales, videojuegos y servicios de atencion al cliente, donde el volumen de audio hace inviable la revision humana. Al estar entrenado sobre un clasificador base de Roblox y cubrir 29 idiomas, apunta a un uso multiplataforma y multilingue. Sin embargo, la informacion publica disponible es muy limitada: no se detallan parametros, arquitectura interna ni resultados de benchmarks, y el modelo registra cero descargas y cero likes en el momento de la consulta.
+El modelo se distribuye en formato ONNX con cuantización int8, con un tamaño de repositorio de 0,3 GB, y aborda una tarea de clasificación multivariante sobre 8 categorías de seguridad (PII, discriminatorio, acoso, contenido sexual, contenido illegal, citas/romance, tacos y audio disruptivo). Soporta 29 idiomas y se publica bajo licencia Apache 2.0.
+
+Es relevante para equipos que necesitan moderar audio de forma automática permitiendo una conversación coloquial sin falsos positivos excesivos por tacos, un compromiso frecuente en plataformas gaming, chats de voz y comunidades de casters.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | no disponible (modelo base de clasificacion de audio; fine-tuning de Roblox/voice-safety-classifier-v3) |
-| Parametros totales | no disponible |
-| Parametros activos | no aplica (no es MoE) |
-| Longitud de contexto | no disponible |
-| Tipos de cuantizacion | int8 (formato ONNX) |
-| Idiomas soportados | 29: en, ar, bg, zh, hr, sr, cs, da, nl, fi, fr, de, el, hu, id, it, ja, ko, no, pl, pt, ro, ru, sk, es, sv, tl, th, tr, uk |
+| Arquitectura | Clasificador de audio (modelo base: Roblox/voice-safety-classifier-v3; arquitectura interna no disponible) |
+| Parametros totales | No disponible |
+| Parametros activos | No disponible (no es MoE) |
+| Longitud de contexto | No disponible (clasificación por clip de audio) |
+| Tipos de cuantizacion | int8 |
+| Idiomas soportados | 29 (en, ar, bg, zh, hr, sr, cs, da, nl, fi, fr, de, el, hu, id, it, ja, ko, no, pl, pt, ro, ru, sk, es, sv, tl, th, tr, uk) |
 | Licencia | Apache 2.0 |
-| Formato de pesos | ONNX (int8) |
+| Formato de pesos | ONNX |
 
 ## Arquitectura y entrenamiento
 
-No se dispone de informacion detallada sobre la arquitectura interna del modelo en la informacion proporcionada. El pipeline declarado es audio-classification y el modelo es un fine-tuning de Roblox/voice-safety-classifier-v3, un clasificador de seguridad de voz. El tag "pii" sugiere que el fine-tuning incorpora deteccion de informacion personal identificable, aunque no se especifica el mecanismo ni las clases de salida.
+La información disponible no detalla la arquitectura interna del modelo base, que se presenta como un clasificador de seguridad de voz. Ivy-Voice-Moderation es un refinamiento del modelo Roblox/voice-safety-classifier-v3 con una modificación de la política de clasificación: se ha ajustado para no marcar los tacos (categoría 6, Profanity) como contenido dañino, permitiéndolos dentro de conversaciones normales. El formato final es ONNX con cuantización int8, orientado a despliegue ligero.
 
-Tampoco se documentan el numero de tokens o horas de audio de entrenamiento, la composicion del dataset, ni si se emplearon tecnicas de ajuste como RLHF o DPO. La unica innovacion tecnica explicitamente indicada es la exportacion a ONNX con cuantizacion int8, orientada a reducir el tamano del modelo y acelerar la inferencia en CPU.
+No se especifican datos de entrenamiento, número de tokens, composición del dataset ni técnicas de ajuste (RLHF, DPO, fine-tuning supervisado). Tampoco se documenta si el cambio se logró mediante re-entrenamiento con una nueva política de etiquetas, calibración de umbrales o post-procesado, por lo que debe tratarse como no disponible.
 
 ## Capacidades
 
-- Clasificacion de audio para moderacion de contenido de voz (pipeline audio-classification).
-- Deteccion de contenido inseguro en audio, segun la herencia del clasificador base de Roblox.
-- Deteccion de PII (informacion personal identificable), indicada por el tag "pii".
-- Soporte multilingue en 29 idiomas, incluyendo espanol, ingles, arabe, chino, japones, coreano y la mayoria de lenguas europeas.
-- Ejecucion en formato ONNX int8, adecuada para inferencia en CPU y entornos con recursos limitados.
-- No se documenta soporte de tool calling, agentes, razonamiento multi-paso ni modos de pensamiento, al tratarse de un modelo de clasificacion y no de generacion.
+- Clasificación de audio en 8 categorías de riesgo: Privacy / Asking for PII, Discriminatory, Harassment, Sexual Content, Illegal & Regulated Content, Dating & Romantic Content, Profanity y Disruptive Audio.
+- Detección de discurso de odio y acoso incluso cuando coexisten con tacos (la categoría Profanity no bloquea la detección de otras categorías).
+- Detección de audio disruptivo (gritos, clipping, estática, earrape).
+- Soporte multilingüe declarado para 29 idiomas.
+- Ejecución en formato ONNX int8, adecuada para entornos con recursos limitados.
+- Umbral de activación de flag documentado: > 0.50 para cada categoría.
+- No dispone de capacidades generativas; es un clasificador, no un generador de texto.
 
 ## Casos de uso
 
-- Moderacion de chat de voz en videojuegos: el modelo clasifica segmentos de audio en tiempo real para marcar conversaciones con contenido inseguro, aprovechando su formato ONNX int8 para inferencia de baja latencia en servidores de juego.
-- Moderacion de salas de voz en plataformas sociales: permite filtrar audio de usuarios en 29 idiomas antes de su difusion o almacenamiento, reduciendo la carga de revision humana.
-- Deteccion de PII en grabaciones de atencion al cliente: el tag "pii" sugiere su uso para identificar datos personales en audio y activar redaccion o alertas de cumplimiento normativo.
-- Cumplimiento de politicas en plataformas UGC: integracion en pipelines de subida de audio para clasificar contenido antes de publicarlo, con registro de decisiones para auditoria.
-- Filtrado previo en sistemas de transcripcion: clasificar audio antes de enviarlo a un ASR para descartar segmentos no aptos y ahorrar coste de transcripcion.
-- Monitorizacion de comunidades multilingues: al cubrir 29 idiomas, un unico modelo puede aplicarse a foros y servidores de voz con audiencias diversas sin desplegar clasificadores por idioma.
-- Investigacion en moderacion de voz: como punto de partida para experimentos de clasificacion de audio y evaluacion de sesgos en contenido multilingue.
+- Moderación en tiempo real de chats de voz en plataformas de gaming: el clasificador evalúa fragmentos de audio y activa flags cuando alguna categoría supera 0.50, permitiendo tacos sin bloquear la conversación normal.
+- Auditar incidencias en comunidades de casters y streaming: revisión por lotes de clips de audio para detectar acoso o discurso de odio en contenidos sobrios vs. vocabulario coloquial.
+- Moderación de reportes de voz en apps sociales o dating: detección combinada de solicitud de PII y contenido romántico para priorizar revisiones.
+- Sistemas de seguridad para menores en servicios de chat de voz: el filtro de categorías discriminatorias, acoso y contenido sexual permite escalar alertas a revisión humana.
+- Análisis forense de clips en procesos de moderación de salas de juego o comunidades privadas: ejecución off-line en ONNX int8 con requisitos hardware bajos.
+- Detección de perturbaciones técnicas (gritos, clipping, static blasts) para degradar o silenciar usuarios problemáticos en chats de voz.
+- Integración en pipelines de moderación de bajo coste: al ser int8/ONNX, puede desplegarse en CPU o GPU consumer para pre-filtrado antes de enviar clip a revisión humana.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible.
+No se han publicado resultados de benchmarks en la información disponible. La model card proporciona ejemplos cualitativos (por ejemplo, "I hate mexicans" se clasifica como discriminatorio, y "I fucking love minecraft" se permite) pero no métricas cuantitativas (precisión, recall, F1) por categoría.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible; al distribuirse en ONNX int8, es probable que pueda ejecutarse en CPU, pero no se especifica el tamano del modelo.
-- GPU recomendadas: no disponible.
-- Compatibilidad con GPU de consumo: no disponible; el formato ONNX int8 sugiere que no requiere GPU dedicada.
-- Opciones de despliegue: runtime de ONNX (ONNX Runtime); no se mencionan vLLM, llama.cpp, Ollama ni TGI, que no aplican a un clasificador de audio.
-- Latencia y throughput estimados: no disponible.
+- El tamaño del repositorio es de 0,3 GB en ONNX int8, lo que permite inferencia en CPU o GPU de bajo perfil.
+- No se detallan VRAM estimada ni parámetros de latencia/throughput.
+- Al ser ONNX, es compatible con ONNX Runtime, que puede ejecutarse en CPU, NVIDIA CUDA o ARM; no se documenta soporte oficial para vLLM, llama.cpp, Ollama o TGI (herramientas orientadas a LLM, no a clasificadores de audio).
+- Candidatos de despliegue típicos: ONNX Runtime (CPU/GPU), TensorRT, o integración en pipelines con FastAPI y servicios de audio.
+- GPU recomendadas: no se determina; por tamaño, es viable en GPUs consumer (p. ej. RTX 3060/4060) y CPU; no requiere A100/H100.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Rendimiento | Licencia | Disponibilidad |
-|---|---|---|---|---|---|
-| Ivy-Voice-Moderation | no disponible | no disponible | no disponible | Apache 2.0 | Hugging Face (ONNX int8) |
-| Roblox/voice-safety-classifier-v3 (modelo base) | no disponible | no disponible | no disponible | no disponible | Hugging Face |
-| Alternativas de clasificacion de audio para moderacion | no disponible | no disponible | no disponible | no disponible | no disponible |
-
-No se dispone de datos suficientes para establecer una comparativa cuantitativa con alternativas de la misma categoria.
+| Modelo | Tipo | Categorías | Idiomas | Licencia | Formato | Disponibilidad |
+|---|---|---|---|---|---|---|
+| Ivy-Voice-Moderation | Clasificador de audio int8 | 8 | 29 | Apache 2.0 | ONNX | Hugging Face |
+| Roblox/voice-safety-classifier-v3 | Clasificador de audio (base) | no disponible en detalle | no disponible | no disponible | no disponible | Hugging Face |
+| No disponible | — | — | — | — | — | — |
 
 ## Limitaciones y advertencias
 
-- No se documentan sesgos conocidos ni evaluaciones de equidad por idioma o acento.
-- Riesgo de alucinacion no aplica en sentido generativo, pero si existe riesgo de falsos positivos y falsos negativos en la clasificacion, sin metricas publicadas que lo cuantifiquen.
-- La cobertura de 29 idiomas no garantiza el mismo rendimiento en todos ellos; no hay evaluacion por idioma.
-- La licencia Apache 2.0 permite uso comercial, pero el modelo base Roblox/voice-safety-classifier-v3 podria tener condiciones adicionales no reflejadas en la informacion disponible; conviene verificar la licencia del modelo base antes de produccion.
-- El modelo registra cero descargas y cero likes, y fue creado y actualizado en diciembre de 2026, por lo que no hay evidencia publica de validacion por la comunidad.
-- No se especifican las clases de salida ni el umbral recomendado, lo que dificulta su integracion directa en produccion sin calibracion previa.
-- El tag "voice-safey" aparece con una errata en la informacion proporcionada; no afecta al funcionamiento pero conviene tenerlo en cuenta al buscar el modelo.
+- Es un modelo de clasificación con fines de moderación; no sustituye una revisión humana en casos sensibles.
+- Los umbrales de activación (0.50) son fijos en la documentación; no se ofrecen curvas ROC ni datos de calibración.
+- Permite tacos deliberadamente: cualquier sistema que lo use heredará falsos negativos en la categoría Profanity, lo que puede ser inapropiado en entornos infantiles o corporativos.
+- Riesgo de alucinación/clasificación errónea en audio de baja calidad (ruido, clipping) sin métricas publicadas.
+- No se documenta el impacto de idiomas distintos del inglés; aunque se declaran 29 idiomas, no hay evaluación por idioma.
+- Licencia Apache 2.0 facilita uso comercial, pero conviene revisar la política de uso del modelo base Roblox/voice-safety-classifier-v3 si su licencia o términos difieren.
+- La model card no detalla sesgos conocidos ni datos de entrenamiento, por lo que el rendimiento en subgrupos demográficos resulta opaco.
 
 ## Enlaces
 
 - Hugging Face: https://huggingface.co/essencor-vy/Ivy-Voice-Moderation
 - Modelo base: https://huggingface.co/Roblox/voice-safety-classifier-v3
+- Imágenes de ejemplo en la model card (capturas de demostración): https://cdn-uploads.huggingface.co/production/uploads/6b23248a3a483c86d30b5e30/b_7RGEkhS87mtni42btDw.png, https://cdn-uploads.huggingface.co/production/uploads/6b23248a3a483c86d30b5e30/EUrDQ5oro4SBBReMZU34a.png, https://cdn-uploads.huggingface.co/production/uploads/6b23248a3a483c86d30b5e30/SQxYwmYTroiv2dEqyFrj_.png

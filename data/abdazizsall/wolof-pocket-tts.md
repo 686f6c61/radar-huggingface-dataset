@@ -2,84 +2,84 @@
 
 ## Resumen
 
-wolof-pocket-tts es un modelo de síntesis de voz (text-to-speech) especializado en el idioma wolof, desarrollado por el usuario abdazizsall como un ajuste fino (finetune) del modelo base kyutai/pocket-tts. Con 108,5 millones de parámetros, se posiciona como un modelo compacto orientado a la generación de audio en una lengua de bajos recursos, el wolof, hablada principalmente en Senegal, Gambia y Mauritania. Su relevancia radica en la escasez de sistemas TTS de calidad para lenguas africanas y en la existencia de una comunidad activa (GalsenAI) que publica datasets específicos para este idioma.
+`abdazizsall/wolof-pocket-tts` es un modelo de síntesis de voz (text-to-speech) en idioma wolof, obtenido mediante ajuste fino (finetune) del modelo base `kyutai/pocket-tts` de Kyutai. Lo publica el usuario `abdazizsall` en Hugging Face y está orientado a la generación de audio hablado a partir de texto en wolof, una lengua de Senegal con recursos digitales escasos en comparación con los idiomas mayoritarios.
 
-El modelo se distribuye en formato safetensors, con un tamaño de repositorio de 0,4 GB, y emplea la librería pocket-tts para su inferencia. Se entrenó a partir de los datasets galsenai/wolof_tts y google/WaxalNLP, lo que lo vincula a iniciativas de preservación lingüística y accesibilidad digital. Es un modelo de nicho, con cero descargas y cero likes en el momento de la ficha, y con acceso restringido que requiere aceptar condiciones en Hugging Face.
+El modelo cuenta con aproximadamente 108,5 millones de parámetros en pesos completos y un repositorio de 0,4 GB, lo que lo sitúa en la categoría de modelos TTS ligeros, aptos para inferencia en hardware modesto. Se distribuye en formato safetensors bajo la librería `pocket-tts` y con licencia CC-BY-SA 4.0.
 
-La licencia cc-by-sa-4.0 permite uso comercial con atribución y obligación de compartir bajo la misma licencia, lo que lo hace apto para integraciones en productos, siempre que se respeten las condiciones de compartición derivada. Su arquitectura subyacente, heredada de kyutai/pocket-tts, no está detallada en la información proporcionada, por lo que los detalles técnicos internos se marcan como no disponibles.
+Su relevancia radica en la escasez de sistemas TTS de calidad para lenguas africanas de bajos recursos: un modelo específico para wolof permite construir interfaces de voz, accesibilidad y herramientas educativas en esa lengua. El acceso al repositorio está restringido (gated) y requiere aceptar las condiciones en Hugging Face.
 
-## Especificaciones técnicas
+## Especificaciones tecnicas
 
-| Parámetro | Valor |
+| Parametro | Valor |
 |---|---|
-| Arquitectura | no disponible (hereda de kyutai/pocket-tts) |
-| Parámetros totales | 108.478.146 |
-| Parámetros activos | no aplica (no es MoE) |
+| Arquitectura | no disponible (modelo de síntesis de voz basado en el base `kyutai/pocket-tts`) |
+| Parametros totales | 108.478.146 |
+| Parametros activos | no aplica (no es MoE) |
 | Longitud de contexto | no disponible |
-| Tipos de cuantización | no disponible |
+| Tipos de cuantizacion | no disponible |
 | Idiomas soportados | wolof (wo) |
-| Licencia | cc-by-sa-4.0 |
+| Licencia | CC-BY-SA 4.0 |
 | Formato de pesos | safetensors |
 
 ## Arquitectura y entrenamiento
 
-La arquitectura exacta no se detalla en la información disponible. El modelo es un finetune de kyutai/pocket-tts, un sistema TTS compacto de Kyutai, y conserva la estructura del modelo base. El número de parámetros (108,5 M) sugiere una red neuronal de tamaño reducido, adecuada para inferencia en dispositivos con recursos limitados, pero no se especifica si se trata de un transformer, un modelo basado en difusión, un VAE o una arquitectura híbrida.
+La información disponible no detalla la arquitectura interna del modelo. Se trata de un ajuste fino del modelo `kyutai/pocket-tts` de Kyutai, un sistema de text-to-speech, por lo que hereda la arquitectura del modelo base. El tamaño del repositorio (0,4 GB) y los 108,5 millones de parámetros son coherentes con un modelo TTS compacto.
 
-El entrenamiento se realizó sobre los datasets galsenai/wolof_tts y google/WaxalNLP, ambos orientados a lenguas africanas. No se proporcionan datos sobre el número de horas de audio, la composición exacta del corpus, el uso de RLHF/DPO ni técnicas de aumento de datos. La etiqueta base_model:finetune:kyutai/pocket-tts confirma que se partió de los pesos del modelo base y se ajustaron para el wolof. No hay información sobre innovaciones técnicas como decodificación especulativa o atención lineal.
+En cuanto a los datos de entrenamiento, las etiquetas del repositorio indican el uso de dos conjuntos de datos: `galsenai/wolof_tts` y `google/WaxalNLP`, ambos orientados a lenguas africanas. No se dispone de información sobre el número de horas de audio, la composición exacta del dataset, ni si se aplicaron técnicas de optimización como RLHF o DPO (poco habituales en TTS). Tampoco se documentan innovaciones técnicas específicas del ajuste fino.
 
 ## Capacidades
 
-- Síntesis de voz (text-to-speech) en idioma wolof.
-- Generación de audio a partir de texto escrito en wolof.
-- Especialización en una lengua de bajos recursos, con posibles aplicaciones en preservación lingüística.
-- No se dispone de información sobre soporte de tool calling, function calling, agentes o razonamiento multi-paso, dado que es un modelo TTS.
-- No se dispone de información sobre capacidades multilingües más allá del wolof.
-- No se dispone de información sobre modos especiales (thinking mode, visión, audio de entrada).
+- Síntesis de voz (text-to-speech) a partir de texto en wolof.
+- Generación de audio hablado en un único idioma: wolof.
+- Integración con la librería `pocket-tts` para inferencia.
+- No se documentan capacidades de clonación de voz, control de emociones, ni soporte multilingüe más allá del wolof.
+- No se documenta soporte de tool calling, agentes ni razonamiento multi-paso (no aplica a un modelo TTS).
+- No se documentan capacidades de visión ni de audio de entrada (reconocimiento de voz).
 
 ## Casos de uso
 
-- **Accesibilidad para personas con discapacidad visual en Senegal**: el modelo puede convertir texto en wolof a voz para lectores de pantalla y aplicaciones de accesibilidad, aprovechando su especialización en el idioma y su tamaño reducido para despliegue en dispositivos móviles.
-- **Locución automatizada de noticias y contenidos digitales**: medios de comunicación en wolof pueden generar versiones en audio de artículos y boletines, reduciendo costes de producción y ampliando el alcance a población con baja alfabetización.
-- **Sistemas de respuesta por voz en servicios públicos**: integración en líneas de atención telefónica o asistentes de voz para trámites administrativos, salud o agricultura, donde el wolof es la lengua principal de interacción.
-- **Educación y aprendizaje de idiomas**: generación de material audio para cursos de wolof, incluyendo pronunciación de vocabulario y frases, útil en escuelas y plataformas de e-learning.
-- **Preservación y documentación lingüística**: creación de corpus de audio sintético para investigación en fonética y lingüística del wolof, así como para aumentar datasets de entrenamiento de otros modelos.
-- **Integración en asistentes conversacionales locales**: combinación con modelos de lenguaje y reconocimiento de voz para construir pipelines de voz a voz en wolof, especialmente en entornos con conectividad limitada gracias al reducido tamaño del modelo (0,4 GB).
-- **Audiolibros y contenido cultural**: producción de audiolibros, cuentos y poesía en wolof para plataformas de distribución digital, con posibilidad de uso comercial bajo la licencia cc-by-sa-4.0.
+- Accesibilidad para personas con discapacidad visual: el modelo puede leer en voz alta contenido en wolof (noticias, documentos, interfaces), aprovechando que es un TTS ligero y desplegable en local.
+- Interfaces de voz para aplicaciones móviles en Senegal: integración en apps de servicios públicos, salud o banca para ofrecer respuestas habladas en wolof a usuarios con baja alfabetización.
+- Educación y alfabetización: generación de audiolibros y materiales didácticos en wolof para escuelas y programas de aprendizaje de la lengua.
+- Atención al cliente automatizada: respuestas de voz pregrabadas dinámicamente en wolof para call centers o asistentes telefónicos, reduciendo la dependencia de locutores humanos.
+- Medios y contenido digital: locución automática de vídeos, pódcasts o boletines informativos en wolof para radios comunitarias y plataformas locales.
+- Investigación en lenguas de bajos recursos: servir como base para experimentos de TTS en wolof y como punto de partida para ajustes finos adicionales o evaluación de calidad de síntesis.
+- Sistemas de navegación o avisos públicos: generación de mensajes de voz dinámicos en transporte, agricultura o alertas meteorológicas en zonas donde el wolof es la lengua principal.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la información disponible.
+No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-- **VRAM estimada para inferencia**: no disponible. Con 108,5 M de parámetros en safetensors, el peso en FP32 sería de aproximadamente 0,43 GB; en FP16, unos 0,22 GB; en INT8, unos 0,11 GB. Estas estimaciones son orientativas y no proceden de la información proporcionada.
-- **GPU recomendadas**: no disponible. Por tamaño, cabría en GPUs de consumo como RTX 3060, RTX 4060 o superiores, pero no hay confirmación oficial.
-- **¿Cabe en GPU de consumo?**: previsiblemente sí, dado el reducido número de parámetros, aunque no se dispone de requisitos oficiales.
-- **Opciones de despliegue**: la librería indicada es pocket-tts. No se dispone de información sobre compatibilidad con vLLM, llama.cpp, Ollama o TGI, que están orientados a modelos de lenguaje y no a TTS.
-- **Latencia y throughput**: no disponible.
+- VRAM estimada para inferencia: no disponible en la información proporcionada; por el tamaño del modelo (108,5 M de parámetros, repositorio de 0,4 GB), es previsible que quepa en GPUs de consumo, aunque no se confirma con datos oficiales.
+- GPU recomendadas: no disponible.
+- Cabe en consumer GPU: no confirmado; el tamaño reducido de los pesos sugiere que sí, pero no hay documentación que lo verifique.
+- Opciones de despliegue: la librería indicada es `pocket-tts`; no se documentan integraciones con vLLM, llama.cpp, Ollama o TGI (herramientas orientadas a LLM, no necesariamente a TTS).
+- Latencia y throughput estimados: no disponible.
 
 ## Comparativa con modelos similares
 
-No se dispone de información sobre modelos comparables de TTS en wolof en la documentación proporcionada. Se indica "no disponible".
+No se dispone de información sobre modelos TTS comparables para wolof en la información proporcionada. Como referencia estructural, el modelo base `kyutai/pocket-tts` de Kyutai es el punto de partida del ajuste fino, pero no se han facilitado datos comparativos de rendimiento, contexto ni licencia más allá de lo indicado.
 
-| Modelo | Parámetros | Contexto | Licencia | Disponibilidad |
+| Modelo | Parametros | Idioma | Licencia | Disponibilidad |
 |---|---|---|---|---|
-| wolof-pocket-tts | 108,5 M | no disponible | cc-by-sa-4.0 | gated en Hugging Face |
-| Alternativas TTS en wolof | no disponible | no disponible | no disponible | no disponible |
+| abdazizsall/wolof-pocket-tts | 108,5 M | wolof | CC-BY-SA 4.0 | gated en Hugging Face |
+| kyutai/pocket-tts (base) | no disponible | no disponible | no disponible | Hugging Face |
+| Otros TTS para wolof | no disponible | no disponible | no disponible | no disponible |
 
 ## Limitaciones y advertencias
 
-- **Sesgos conocidos**: no se dispone de información sobre sesgos de género, dialectales o de otro tipo en el corpus de entrenamiento.
-- **Riesgo de alucinación**: en TTS, el riesgo se traduce en pronunciaciones incorrectas, entonación anómala o artefactos de audio, especialmente en palabras fuera del vocabulario o en textos con code-switching.
-- **Limitaciones de contexto o idioma**: el modelo está especializado exclusivamente en wolof (código wo); no se garantiza un rendimiento adecuado en otros idiomas ni en mezclas de lenguas.
-- **Restricciones de licencia**: cc-by-sa-4.0 permite uso comercial, pero exige atribución y que las obras derivadas se compartan bajo la misma licencia. Es importante revisar las condiciones del modelo base kyutai/pocket-tts, que puede tener su propia licencia.
-- **Acceso restringido**: el modelo es gated; es necesario aceptar condiciones en Hugging Face antes de descargarlo, lo que puede limitar la automatización en pipelines de producción.
-- **Madurez**: con cero descargas y cero likes, no hay evidencia de uso en producción ni validación comunitaria; se recomienda evaluar la calidad del audio antes de integrarlo.
-- **Documentación escasa**: no se detallan la arquitectura, el proceso de entrenamiento ni los requisitos de hardware, lo que dificulta la reproducibilidad y el ajuste fino.
+- Sesgos conocidos: no documentados; al entrenarse con datasets de wolof (`galsenai/wolof_tts`, `google/WaxalNLP`), puede heredar sesgos de dominio y de hablantes presentes en esos corpus.
+- Riesgo de alucinación: en TTS, el riesgo se traduce en pronunciación incorrecta, omisión o repetición de segmentos; no hay evaluación publicada de fidelidad.
+- Limitaciones de contexto o idioma: el modelo solo cubre wolof; no se documenta soporte para otras lenguas ni para mezcla de códigos (code-switching) con francés o árabe, frecuente en Senegal.
+- Restricciones de licencia: CC-BY-SA 4.0 obliga a atribuir y a compartir obras derivadas bajo la misma licencia; puede ser restrictiva para productos comerciales propietarios.
+- Acceso restringido (gated): requiere aceptar condiciones en Hugging Face antes de descargar los pesos, lo que añade fricción a pipelines automatizados.
+- Caveats para producción: no hay benchmarks ni métricas de calidad (MOS, WER) publicadas; el número de descargas es 0, lo que indica un modelo reciente o poco validado por la comunidad. Se recomienda evaluar la calidad de síntesis antes de usarlo en producción.
 
 ## Enlaces
 
-- [Hugging Face: abdazizsall/wolof-pocket-tts](https://huggingface.co/abdazizsall/wolof-pocket-tts)
-- [Modelo base: kyutai/pocket-tts](https://huggingface.co/kyutai/pocket-tts)
-- [Dataset: galsenai/wolof_tts](https://huggingface.co/datasets/galsenai/wolof_tts)
-- [Dataset: google/WaxalNLP](https://huggingface.co/datasets/google/WaxalNLP)
+- Hugging Face: https://huggingface.co/abdazizsall/wolof-pocket-tts
+- Modelo base: https://huggingface.co/kyutai/pocket-tts
+- Dataset `galsenai/wolof_tts`: https://huggingface.co/datasets/galsenai/wolof_tts
+- Dataset `google/WaxalNLP`: https://huggingface.co/datasets/google/WaxalNLP

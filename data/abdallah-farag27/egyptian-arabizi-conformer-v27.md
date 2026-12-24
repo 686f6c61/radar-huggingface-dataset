@@ -1,89 +1,88 @@
 # Abdallah-farag27/egyptian-arabizi-conformer-v27
 
 ## Resumen
+El egyptian-arabizi-conformer-v27 es un sistema seq2seq, entrenado desde cero, que translitera texto en arabizi egipcio (franco-arabe, escritura latina con numerales foneticos como 2, 3, 5, 7, 8, 9) a escritura arabe egipcia. Lo desarrolla Abdallah-farag27 junto con el equipo "Super Awesome Team 13" de la Facultad de Ingenieria de la Universidad de Cairo, como proyecto de PLN del curso Fall 2026.
 
-El modelo `egyptian-arabizi-conformer-v27` es un sistema de transliteración de árabe egipcio escrito en arabizi (también conocido como franco-arabic, la forma de escribir árabe con caracteres latinos y numerales fonéticos) a árabe egipcio en escritura árabe estándar. Lo desarrolla Abdallah Farag junto con el equipo Super Awesome Team 13 de la Facultad de Ingeniería de la Universidad de El Cairo, como proyecto de la asignatura de procesamiento de lenguaje natural del otoño de 2026.
+El sistema combina un encoder Conformer de 8 capas con un decoder Pre-LN de 4 capas (74,57M de parametros) y un modelo de lenguaje causal de 8 capas y 25M de parametros que se usa para el reranking de hipotesis de beam search. Se entreno estrictamente con el corpus de la competicion (542.947 pares), sin datos externos ni pesos preentrenados, e incorpora una condicionacion de estilo documental (`CaseDoc214`) para manejar prosa coloquial egipcia, citas en arabe estandar moderno y siglas latinas.
 
-El sistema se compone de dos checkpoints independientes: un modelo seq2seq basado en arquitectura Conformer (74,57 M de parámetros) para la transliteración propiamente dicha, y un modelo de lenguaje causal (25,0 M de parámetros) que se utiliza para el reordenamiento (reranking) de las hipótesis generadas por el beam search. Ambos se entrenaron desde cero exclusivamente con el corpus de la competición (542 947 pares de ejemplos), sin datos externos ni pesos preentrenados.
-
-Es relevante porque el arabizi es un fenómeno muy extendido en redes sociales y mensajería en Egipto, y la transliteración automática a escritura árabe permite aplicar sobre ese texto técnicas de NLP (análisis, búsqueda, clasificación) que requieren el alfabeto árabe. El modelo reporta un 2,1765 % de CER y un 6,8126 % de WER en una auditoría de 480 documentos.
+Su relevancia radica en atacar un hueco poco cubierto por los modelos multilingues genericos: la transliteracion fiel de arabizi egipcio, una convencion extendida en redes sociales que los tokenizadores habituales apenas modelan. El repositorio ocupa 0,5 GB e incluye pesos ONNX y checkpoints `.pt` autocontenidos.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Seq2seq: encoder Conformer de 8 capas + decoder Pre-LN con SDPA de 4 capas (checkpoint principal); LM causal Pre-LN Transformer de 8 capas (checkpoint auxiliar) |
-| Parametros totales | 74,57 M (modelo de transliteración) + 25,0 M (LM causal) |
-| Parametros activos | No aplica (arquitectura densa, no MoE) |
-| Longitud de contexto | No disponible para el encoder seq2seq; el LM causal tiene `max_len=1024` y el reranking usa hasta 360 tokens de contexto de párrafo previo |
-| Tipos de cuantizacion | No disponible (solo se publican pesos PyTorch `.pt` en fp32/bf16 nativo) |
-| Idiomas soportados | Árabe egipcio (`arz`) y árabe (`ar`) |
+| Arquitectura | Seq2seq Conformer (encoder 8 capas + decoder Pre-LN SDPA 4 capas) con condicionacion `CaseDoc214`, mas LM causal Pre-LN de 8 capas para reranking |
+| Parametros totales | 74,57M (transliterador `v27_full100_p7.pt`) + 25,0M (LM `best_egyptian_causal_lm_phase2.pt`) |
+| Parametros activos | no aplica (no es MoE) |
+| Longitud de contexto | `max_len=1024` en el LM causal; el reranking usa hasta 360 tokens de parrafo previo |
+| Tipos de cuantizacion | no disponible |
+| Idiomas soportados | arz (arabe egipcio), ar (arabe estandar) |
 | Licencia | MIT |
-| Formato de pesos | `.pt` (PyTorch, checkpoints autocontenidos con tokenizer SentencePiece embebido y hiperparámetros) |
+| Formato de pesos | `.pt` (PyTorch autocontenido con tokenizer SentencePiece BPE-6k embebido), ONNX |
 
 ## Arquitectura y entrenamiento
+El transliterador emplea un encoder Conformer de 8 capas y un decoder Pre-LN con atencion SDPA de 4 capas, con tokenizador SentencePiece BPE de 6.000 vocabulario. Sobre el modelo base se anade `CaseDoc214`: embeddings residuales de capitalizacion con inicializacion a cero (4 etiquetas) mas una MLP de estilo documental de 214 dimensiones, que condiciona la salida al registro del documento completo y permite alternar entre prosa coloquial egipcia, citas en MSA y acronimos latinos (`AI`, `NLP`, `API`) en un mismo texto.
 
-El modelo principal es un encoder-decoder seq2seq con un encoder Conformer de 8 capas y un decoder Pre-LN de 4 capas con atención SDPA (scaled dot-product attention). Incorpora dos mecanismos de condicionamiento: `CaseDoc214`, que añade embeddings residuales de capitalización con inicialización a cero y un condicionamiento global de estilo documental de 214 dimensiones, pensado para manejar de forma conjunta prosa coloquial egipcia, citas en árabe estándar moderno (MSA) y acrónimos en latín como AI, NLP o API. El tokenizer es SentencePiece con vocabulario BPE de 6 000 tokens.
-
-El entrenamiento se realizó íntegramente desde cero sobre 542 947 pares de ejemplos del corpus de la competición, sin datos externos ni pesos preentrenados. El modelo de lenguaje causal auxiliar (8 capas, `max_len=1024`) se entrenó en una fase 2 para modelar árabe egipcio multi-frase y se usa para reordenar las top-k hipótesis del beam search utilizando hasta 360 tokens del párrafo árabe precedente. No se menciona uso de RLHF ni DPO. Como innovación destacable, el sistema preserva los numerales fonéticos del arabizi (2, 3, 5, 7, 8, 9) mientras convierte cantidades numéricas independientes a dígitos arábigo-orientales (٠-٩) y signos de porcentaje árabes (٪).
+El entrenamiento se realizo integramente desde cero sobre 542.947 pares del corpus de la competicion, sin datos externos ni pesos preentrenados. El LM causal auxiliar (8 capas, `max_len=1024`, PPL 49,39 en la auditoria) se usa para rerankear las top-k hipotesis de beam search con hasta 360 tokens de contexto de parrafo arabe precedente. El sistema preserva los numerales foneticos del arabizi (`2, 3, 5, 7, 8, 9`) mientras convierte cantidades numericas independientes a digitos arabes orientales (`٠-٩`) y signos de porcentaje arabes (`٪`). No se indica en la informacion disponible si hubo RLHF o DPO.
 
 ## Capacidades
-
-- Transliteración de arabizi egipcio (franco-arabic) a escritura árabe egipcia.
-- Preservación de numerales fonéticos del arabizi y conversión de cifras independientes a dígitos arábigo-orientales.
-- Condicionamiento de estilo documental (`CaseDoc214`) para mezclar prosa coloquial, citas en MSA y acrónimos latinos.
-- Reordenamiento de hipótesis mediante un LM causal con contexto de párrafo previo (hasta 360 tokens).
-- Generación con beam search configurable (`beam_width`).
-- No se documenta soporte de tool calling, function calling, agentes, visión, audio ni modo de razonamiento explícito.
+- Transliteracion/translation de arabizi egipcio (franco-arabe) a escritura arabe egipcia.
+- Tratamiento diferenciado de numerales foneticos frente a cantidades numericas (conversion a digitos arabes orientales y `٪`).
+- Condicionacion por estilo documental (`CaseDoc214`) para mezclar coloquial egipcio, MSA y acronimos latinos.
+- Reranking neuronal con contexto de parrafo (hasta 360 tokens) mediante LM causal.
+- Generacion de texto multi-frase en arabe egipcio mediante el LM de fase 2.
+- Decodificacion por beam search configurable (`beam_width`).
+- No se documenta soporte de tool calling, function calling, agentes, vision ni audio.
 
 ## Casos de uso
-
-- Normalización de corpus de redes sociales: convertir publicaciones y comentarios en arabizi egipcio a escritura árabe para poder aplicar analizadores morfológicos, indexadores o clasificadores entrenados sobre árabe estándar.
-- Atención al cliente en mensajería: los usuarios egipcios escriben frecuentemente en franco-arabic; el modelo permite normalizar esos mensajes antes de pasarlos a un sistema de comprensión o enrutado.
-- Búsqueda y recuperación de información: indexar documentos escritos en arabizi tras transliterarlos a árabe, de modo que las consultas en escritura árabe encuentren contenido originalmente en caracteres latinos.
-- Moderación de contenido: normalizar texto en arabizi para detectar términos prohibidos o clasificar toxicidad con modelos entrenados en árabe.
-- Construcción de datasets paralelos: generar pares arabizi-árabe a escala para entrenar otros modelos de traducción, etiquetado o análisis de sentimiento en dialecto egipcio.
-- Accesibilidad y lectura: ayudar a usuarios que escriben en arabizi a obtener la versión en escritura árabe para lectura o para síntesis de voz en árabe.
-- Investigación lingüística: estudiar la variación ortográfica del arabizi egipcio y su correspondencia con la escritura árabe mediante el análisis de las hipótesis y el reranking del LM.
+- Normalizacion de redes sociales: convertir comentarios y publicaciones escritas en arabizi a escritura arabe para indexacion, busqueda y moderacion de contenido automatizada, aprovechando el condicionamiento de estilo para mezclar registro coloquial con citas formales.
+- Subtitulado y transcripcion de contenido egipcio: transliterar transcripciones de audio o subtitulos escritos en franco-arabe a arabe estandarizado para archivo o accesibilidad.
+- Construccion de corpus paralelos: generar pares arabizi-arabe a escala para entrenar modelos de traduccion o de normalizacion ortografica en arabe egipcio.
+- Sistemas de atencion al cliente en dialecto egipcio: normalizar las entradas del usuario escritas en arabizi antes de pasarlas a un pipeline de NLU o a un modelo de respuesta, para no perder a los usuarios que escriben en esta convencion.
+- Extraccion de informacion de documentos mixtos: procesar textos que mezclan arabizi, MSA entre comillas y acronimos latinos, usando `CaseDoc214` para mantener coherencia de estilo en la salida.
+- Preservacion linguistica: digitalizar material escrito en franco-arabe y convertirlo a escritura arabe para su conservacion y estudio.
+- Generacion de texto en arabe egipcio multi-frase: con el LM causal de fase 2 (PPL 49,39), producir parrafos coherentes de varias frases para prototipos o aumentacion de datos.
 
 ## Benchmarks y rendimiento
+Si hay datos de la auditoria interna del autor:
 
-| Metrica | Valor | Conjunto |
+| Modelo / tarea | Metrica | Valor |
 |---|---|---|
-| CER | 2,1765 % | Auditoría de 480 documentos |
-| WER | 6,8126 % | Auditoría de 480 documentos |
-| Perplejidad (LM causal fase 2) | 49,39 | No especificado |
+| `v27_full100_p7.pt` (transliterador) | CER (480 documentos) | 2,1765 % |
+| `v27_full100_p7.pt` (transliterador) | WER (480 documentos) | 6,8126 % |
+| `best_egyptian_causal_lm_phase2.pt` (LM) | Perplejidad (PPL) | 49,39 |
 
-No se han publicado resultados de benchmarks estándar (MMLU, HumanEval, GSM8K, etc.) en la información disponible, ya que la tarea es de transliteración y no de generación general.
+No se han publicado resultados de benchmarks publicos (MMLU, HumanEval, GSM8K, BLEU, etc.) en la informacion disponible.
 
 ## Requisitos de hardware
-
-- VRAM estimada para inferencia: el checkpoint principal pesa 298,7 MB y el LM auxiliar 100,6 MB; en fp32 la inferencia completa cabe holgadamente en menos de 2 GB de VRAM.
-- GPU recomendadas: cualquier GPU consumer moderna (RTX 3060, RTX 4090) es suficiente; también funciona en CPU para volúmenes moderados.
-- Cabe en GPU consumer: sí, en prácticamente cualquier GPU con al menos 2 GB de VRAM.
-- Opciones de despliegue: los checkpoints son `.pt` autocontenidos con el código de inferencia (`inference.py`, clase `ArabiziTransliterator`) y se descargan vía `huggingface_hub`. No se documenta compatibilidad con vLLM, llama.cpp, Ollama ni TGI.
-- Latencia y throughput estimados: no disponibles en la información proporcionada.
+- VRAM estimada para inferencia: el transliterador (74,57M) en FP32 ocupa unos 300 MB de pesos; el LM (25M) unos 100 MB. Con ambos cargados en FP32, el total ronda 0,4 GB de pesos antes de considerar activaciones y el reranking.
+- GPU recomendadas: cualquier GPU consumer moderna es sobrada; no requiere A100 ni H100.
+- Cabe en GPU consumer: si, en RTX 3090, RTX 4090, RTX 3060 (12 GB) y GPUs de gama media, y probablemente incluso en inferencia CPU dado el tamano (no disponible dato medido).
+- Opciones de despliegue: PyTorch con el script `inference.py` (`ArabiziTransliterator`), exportacion ONNX (el repo incluye tags `onnx`), y `huggingface_hub` para la descarga. No se documentan integraciones con vLLM, llama.cpp, Ollama ni TGI.
+- Latencia y throughput: no disponibles.
 
 ## Comparativa con modelos similares
 
-No se dispone de información sobre modelos comparables de transliteración arabizi-árabe en la documentación proporcionada. Los modelos multilingües generalistas (por ejemplo, modelos de traducción neuronal o LLM multilingües) podrían abordar la tarea, pero no se aportan datos de rendimiento para establecer una comparación rigurosa.
+| Modelo | Parametros | Contexto | Tarea | Licencia | Disponibilidad |
+|---|---|---|---|---|---|
+| egyptian-arabizi-conformer-v27 | 74,57M (+25M LM) | 1024 (LM); 360 tokens de contexto en reranking | Arabizi -> arabe egipcio | MIT | Hugging Face (autoalojado) |
+| Modelos NLLB-200 (Meta) | 300M–54B | 512–1024 | Traduccion multilingue (no arabizi) | CC-BY-NC | Hugging Face |
+| Modelos GAZELLE (traduccion dialectal arabe) | no disponible | no disponible | Arabe estandar/dialecto | no disponible | Investigacion |
+| Otros sistemas de transliteracion arabizi del repo | no disponible | no disponible | Arabizi -> arabe | MIT | Hugging Face |
 
-| Modelo | Parametros | Contexto | Licencia | Disponibilidad |
-|---|---|---|---|---|
-| egyptian-arabizi-conformer-v27 | 74,57 M + 25,0 M | No disponible (LM: 1024) | MIT | Hugging Face |
-| Alternativas comparables | No disponible | No disponible | No disponible | No disponible |
+No se han publicado comparaciones oficiales en la informacion disponible. Cualquier comparativa con modelos genericos de traduccion (NLLB, mT5, Aya, etc.) debe validarse experimentalmente contra este corpus, ya que ninguno modela de forma especifica la convencion arabizi.
 
 ## Limitaciones y advertencias
-
-- Entrenado exclusivamente con el corpus de la competición (542 947 pares); puede degradarse fuera de la distribución de ese corpus.
-- Especializado en árabe egipcio (`arz`); no cubre otros dialectos árabes ni arabizi de otras regiones.
-- Riesgo de alucinación en transliteraciones ambiguas: el arabizi tiene variantes ortográficas y el modelo puede elegir una forma árabe incorrecta en contextos poco frecuentes.
-- La licencia MIT permite uso comercial, pero conviene verificar que el corpus de entrenamiento no imponga restricciones adicionales.
-- Los pesos solo se distribuyen en formato `.pt`; no hay versiones GGUF ni cuantizadas, lo que limita el despliegue en entornos que no sean PyTorch.
-- No se documentan evaluaciones de sesgo ni de robustez ante entradas mal formadas o mezclas de idiomas distintas del árabe egipcio.
-- El pipeline declarado en Hugging Face es `text-generation`, aunque la tarea real es `text2text-generation`; puede requerir configuración manual al cargar.
+- Sin datos externos ni pesos preentrenados: el sistema depende del dominio del corpus de 542.947 pares; su generalizacion fuera de ese dominio no esta documentada.
+- Riesgo de alucinacion o de transliteracion erratica en arabizi ambiguo (por ejemplo, numerales que pueden leerse como foneticos o como cantidades), aunque el sistema aplica heuristica para diferenciarlos.
+- Solo cubre arabe egipcio (`arz`) y arabe estandar (`ar`); no hay evidencia de otras variedades arabes ni de otros idiomas.
+- El condicionamiento `CaseDoc214` presupone un documento de contexto; en entradas muy cortas o aisladas el beneficio del estilo documental puede no materializarse.
+- Licencia MIT: permite uso comercial, pero conviene verificar la procedencia del corpus de la competicion para uso de produccion.
+- Proyecto academico con 0 descargas y 0 likes en el momento de la ficha: no hay validacion independiente de la comunidad.
+- No se documentan tecnicas de mitigacion de sesgos; considera la evaluacion en aplicaciones sensibles.
 
 ## Enlaces
-
 - Hugging Face: https://huggingface.co/Abdallah-farag27/egyptian-arabizi-conformer-v27
-- No se han encontrado otros enlaces (papers, blogs, repositorios o demos) en la información disponible.
+- Repositorio del autor / scripts: no disponible (no se encontran enlaces fuera del repo)
+- Paper: no disponible
+- Demo: no disponible

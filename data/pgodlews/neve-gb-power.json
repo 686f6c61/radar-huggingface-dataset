@@ -47,6 +47,31 @@
   "removal_pattern": null,
   "renamed_to": null,
   "renamed_at": null,
-  "benchmarks": [],
+  "benchmarks": [
+    {
+      "task": "Hourly GB day-ahead price forecast, 09:00 UK cutoff",
+      "dataset": "N2EX GB day-ahead prices, 1 Sep–10 Dec 2026 (later test)",
+      "metric": "MAE (GBP/MWh)",
+      "value": 21.64
+    },
+    {
+      "task": "Hourly GB day-ahead price forecast, 09:00 UK cutoff",
+      "dataset": "N2EX GB day-ahead prices, 1 Sep–10 Dec 2026 (later test)",
+      "metric": "RMSE (GBP/MWh)",
+      "value": 33.8
+    },
+    {
+      "task": "Hourly GB day-ahead price forecast, 09:00 UK cutoff",
+      "dataset": "N2EX GB day-ahead prices, Jan–Aug 2026 (development, used to choose V2)",
+      "metric": "MAE (GBP/MWh)",
+      "value": 9.69
+    },
+    {
+      "task": "Hourly GB day-ahead price forecast, 09:00 UK cutoff",
+      "dataset": "N2EX GB day-ahead prices, Jan–Aug 2026 (development, used to choose V2)",
+      "metric": "RMSE (GBP/MWh)",
+      "value": 15.12
+    }
+  ],
   "sources": []
 }

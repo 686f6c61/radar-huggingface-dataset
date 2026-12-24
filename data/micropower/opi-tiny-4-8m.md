@@ -2,75 +2,82 @@
 
 ## Resumen
 
-OPI-tiny-4.8M es un modelo publicado en Hugging Face por el usuario micropower bajo licencia MIT. Por el identificador y el tamaño indicado (4,8 millones de parámetros), se trata de un modelo extremadamente pequeño, en la categoría de modelos "tiny" pensados para experimentación, prototipado o ejecución en dispositivos con recursos muy limitados. La model card asociada no contiene más información que la declaración de licencia MIT, por lo que no hay datos publicados sobre arquitectura, datos de entrenamiento, contexto o capacidades.
+OPI-tiny-4.8M es un modelo de lenguaje de aproximadamente 4,8 millones de parametros desarrollado por Micropower Lab (cuenta `micropower` en Hugging Face) y publicado el 15 de diciembre de 2026. Se trata de un transformer de tipo encoder-decoder o decoder-only (la model card solo indica "Transformers") distribuido en formato Safetensors y bajo licencia MIT. La model card declara el idioma ingles como unico idioma.
 
-El repositorio no registra descargas ni "likes" en el momento de la consulta, y la información disponible es mínima: únicamente el identificador, el autor, la licencia y las fechas de creación y actualización. No se ha podido verificar a partir de fuentes independientes qué problema resuelve ni qué tarea concreta aborda, ya que las búsquedas web sobre "micropower" devuelven resultados de empresas de baterías industriales y fuentes de alimentación, sin relación aparente con este modelo.
+El modelo no resuelve un problema de produccion de gran escala: su tamano de 4,8M de parametros lo sitúa en la categoria de modelos de juguete, educativos o de prototipado extremo. La relevancia principal es como ejemplo minimo de arquitectura transformer entrenada de extremo a extremo, util para experimentos de destilacion, pruebas de pipelines de entrenamiento o ejercicios docentes sobre cuantizacion y despliegue en CPU. No hay informacion publica sobre el corpus de entrenamiento, el contexto, ni resultados de evaluacion.
 
-Por su tamaño (4,8M de parámetros), el modelo es relevante únicamente como pieza de estudio o como base para experimentos de entrenamiento y fine-tuning a pequeña escala; no es comparable en capacidad con modelos de miles de millones de parámetros. Cualquier evaluación de su utilidad práctica requiere consultar directamente el repositorio y, en su caso, contactar con el autor.
+El repositorio tiene un tamano de 0,0 GB y no registra descargas ni likes en el momento de la consulta. La informacion disponible es muy escasa: no se publican benchmarks, hiperparametros, datos de entrenamiento ni ejemplos de uso.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | no disponible |
-| Parametros totales | 4,8 millones (según el identificador del repositorio) |
-| Parametros activos | no aplica (no consta que sea MoE) |
+| Arquitectura | Transformer (tipo exacto no disponible) |
+| Parametros totales | ~4,8 M |
+| Parametros activos | no disponible (no es MoE, segun la informacion disponible) |
 | Longitud de contexto | no disponible |
 | Tipos de cuantizacion | no disponible |
-| Idiomas soportados | no disponible |
+| Idiomas soportados | en (ingles) |
 | Licencia | MIT |
-| Formato de pesos | no disponible |
+| Formato de pesos | Safetensors |
 
 ## Arquitectura y entrenamiento
 
-No se ha publicado información sobre la arquitectura del modelo en la model card ni en los resultados de búsqueda disponibles. El identificador "OPI-tiny-4.8M" sugiere un modelo de tipo transformer de pequeño tamaño (4,8 millones de parámetros), pero no hay confirmación documental de si se trata de un transformer denso, un modelo híbrido o de otra familia arquitectónica.
+La model card indica unicamente que la arquitectura es de tipo "Transformers" y que el modelo tiene aproximadamente 4,8 millones de parametros. No se especifica si es decoder-only, encoder-decoder, ni el numero de capas, dimensiones de embedding, cabezas de atencion o funcion de activacion. Tampoco se indica si emplea atencion completa, sliding window, GQA o alguna variante eficiente.
 
-Tampoco hay datos sobre el corpus de entrenamiento (número de tokens, composición del dataset, idiomas), ni sobre si se aplicaron técnicas de ajuste como RLHF, DPO o instrucción supervisada. No se dispone de información sobre innovaciones técnicas (decodificación especulativa, atención lineal, etc.).
+No hay informacion sobre el dataset de entrenamiento (numero de tokens, composicion, proporciones por idioma o dominio), ni sobre si se aplico RLHF, DPO, SFT o instrucciones. Tampoco se documentan innovaciones tecnicas como decodificacion especulativa, atencion lineal o tecnicas de compresion. La unica informacion disponible es que el modelo se publica en Safetensors y bajo licencia MIT.
 
 ## Capacidades
 
-- No se han documentado capacidades específicas en la información disponible.
-- No consta soporte de tool calling ni function calling.
-- No consta soporte de agentes ni de razonamiento multi-paso.
-- No consta soporte multilingüe declarado.
-- No consta ningún modo especial (thinking, visión, audio, etc.).
+- Generacion de texto basica en ingles (asumida por ser un modelo de lenguaje transformer, no documentada explicitamente).
+- No se documenta soporte de tool calling ni function calling.
+- No se documenta soporte de agentes ni razonamiento multi-paso.
+- Multilingue: no disponible; solo se declara ingles.
+- Capacidades especiales (modo thinking, vision, audio): no disponibles.
 
 ## Casos de uso
 
-- Experimentación educativa con modelos de muy bajo número de parámetros: el modelo puede servir para estudiar el ciclo completo de carga, inferencia y fine-tuning en entornos de laboratorio o docencia, dado su tamaño reducido (4,8M de parámetros).
-- Prototipado de pipelines de inferencia: útil para validar infraestructura (servidores de inferencia, tokenizadores, scripts de evaluación) antes de escalar a modelos mayores, siempre que se confirme su formato de pesos y su tokenizador en el repositorio.
-- Pruebas de cuantización y despliegue en dispositivos: por su tamaño, es candidato a pruebas de cuantización y ejecución en CPU o microcontroladores, aunque no se han publicado guías al respecto.
-- Base para fine-tuning de tareas muy acotadas: podría ajustarse a clasificación o generación de texto muy restringida si se dispone de datos y se confirma la arquitectura; no hay evidencia publicada de que esto se haya hecho.
-- Evaluación comparativa de modelos tiny: puede incorporarse a estudios comparativos de modelos de menos de 10M de parámetros, siempre que se documenten sus resultados empíricamente.
-- Integración en demostraciones de bajo coste: para demos de juguete o pruebas de concepto donde el requisito principal es un modelo con licencia permisiva (MIT) y huella mínima.
+- Docencia y formacion: el modelo sirve como ejemplo minimo de transformer entrenado para explicar tokenizacion, embeddings y decodificacion auto-regresiva en un aula o taller.
+- Pruebas de pipelines de despliegue: al ser un modelo de ~4,8M de parametros en Safetensors, permite validar integraciones con `transformers`, `safetensors` o scripts de inferencia en CPU antes de pasar a modelos grandes.
+- Experimentos de cuantizacion: su tamano reducido facilita comparar precisiones (fp32, fp16, int8) sin requerir GPU, siempre que se apliquen tecnicas compatibles con la arquitectura concreta.
+- Prototipado de interfaces de inferencia: puede usarse para montar una API de generacion de texto de baja latencia en entornos con recursos minimos, aunque la calidad del texto sera limitada.
+- Experimentos de destilacion: como alumno de un modelo mayor en tareas controladas (por ejemplo, completado de frases en un dominio acotado), siempre que se documenten los datos de destilacion.
+- Pruebas de integracion con herramientas open source: sirve para validar el soporte de `transformers`, `llama.cpp` (si se convierte a GGUF) u Ollama sin consumir recursos de GPU.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la información disponible.
+No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible; por el tamaño (4,8M de parámetros), en precisión FP32 ocuparía aproximadamente 19 MB de pesos, y en FP16 unos 10 MB, pero estos cálculos son estimaciones basadas únicamente en el número de parámetros y no en datos publicados.
-- GPU recomendadas: no disponible; por tamaño, cualquier GPU consumer podría ejecutarlo, pero no hay confirmación de requisitos reales.
-- Cabe en GPU consumer: previsiblemente sí, en cualquier GPU con unos pocos cientos de MB de memoria, aunque no está documentado.
-- Opciones de despliegue: no disponible (no se confirma compatibilidad con vLLM, llama.cpp, Ollama o TGI).
-- Latencia y throughput estimados: no disponible.
+- VRAM estimada para inferencia en fp16: aproximadamente 10 MB (4,8M parametros x 2 bytes), mas overhead de activaciones y tokenizador; cabe en cualquier GPU consumer y en CPU.
+- En fp32: aproximadamente 20 MB de pesos.
+- GPU recomendadas: ninguna en particular; funciona en cualquier GPU consumer (RTX 3050, GTX 1660, integradas) y en CPU.
+- Opciones de despliegue: compatible con `transformers` y `safetensors` como formato nativo. El soporte de `llama.cpp`, Ollama, vLLM o TGI depende de la arquitectura exacta, que no esta documentada.
+- Latencia y throughput: no disponibles.
 
 ## Comparativa con modelos similares
 
-No disponible. No se han encontrado en la información proporcionada modelos comparables de la misma categoría (modelos tiny de ~5M de parámetros) con datos verificables de parámetros, contexto, rendimiento y licencia.
+| Modelo | Parametros | Contexto | Licencia | Disponibilidad |
+|---|---|---|---|---|
+| OPI-tiny-4.8M | ~4,8 M | no disponible | MIT | Hugging Face (`micropower/OPI-tiny-4.8M`) |
+| Modelos tiny de tipo Karpathy nanoGPT (ejemplos) | ~10 M | no disponible | MIT/variable | GitHub |
+| DistilBERT (referencia encoder) | 66 M | 512 tokens | Apache 2.0 | Hugging Face |
+| GPT-2 small | 124 M | 1024 tokens | MIT | Hugging Face |
+
+La comparativa con modelos de la misma categoria (transformer de menos de 10M) es limitada porque no existen referencias publicas amplias con arquitectura y datos documentados de forma comparable. OPI-tiny-4.8M es, por tamano, uno de los transformers mas pequenos publicados en Hugging Face bajo licencia MIT, pero la falta de documentacion impide comparar contexto, calidad o rendimiento.
 
 ## Limitaciones y advertencias
 
-- La model card no contiene más información que la licencia MIT; no hay documentación de arquitectura, datos de entrenamiento ni evaluación.
-- Riesgo de alucinación: no evaluado; en modelos de este tamaño es habitual una capacidad generativa muy limitada, pero no hay datos publicados que lo confirmen.
-- Sesgos conocidos: no disponible.
-- Limitaciones de contexto e idioma: no disponible.
-- Licencia MIT: permisiva para uso comercial, siempre que se conserve el aviso de copyright y la licencia; no obstante, al no haber documentación, el uso en producción conlleva un riesgo alto de comportamiento impredecible.
-- El repositorio no registra descargas ni "likes", lo que sugiere que no ha sido validado por la comunidad.
-- Las búsquedas web sobre "micropower" no devuelven información relacionada con este modelo, por lo que no hay fuentes externas que lo respalden.
-- Para cualquier uso en producción se recomienda inspeccionar directamente los archivos del repositorio (config, tokenizador, pesos) y realizar una evaluación propia.
+- La model card no documenta datos de entrenamiento, por lo que pueden existir sesgos no declarados derivados del corpus.
+- Riesgo de alucinacion elevado: con ~4,8M de parametros, la capacidad de generar texto factual coherente es muy limitada.
+- Contexto e idioma: solo se declara ingles y la longitud de contexto no esta disponible; el modelo probablemente no maneje ventanas largas.
+- Licencia MIT: permite uso comercial y modificacion sin restricciones, pero no ofrece garantias.
+- No se han publicado ejemplos de uso, tokenizador asociado ni configuracion de generacion; en produccion seria necesario validar la arquitectura y el vocabulario antes de integrarlo.
+- El repositorio figura con 0 GB de tamano segun la API de Hugging Face, lo que sugiere que los pesos pueden no estar publicados o que el reporte es incorrecto; convendria verificarlo antes de usarlo.
+- No hay evidencia de que el modelo haya sido evaluado con benchmarks estandar; no debe asumirse ninguna capacidad no listada en la model card.
 
 ## Enlaces
 
-- Hugging Face: https://huggingface.co/micropower/OPI-tiny-4.8M
+- Modelo en Hugging Face: https://huggingface.co/micropower/OPI-tiny-4.8M
+- Resultados de busqueda web: los unicos enlaces devueltos corresponden a empresas llamadas "Micropower" (micropower-group.com, micropowerdirect.com, micropower-global.com, micropower-india.com) sin relacion con Micropower Lab ni con el modelo; no se han encontrado papers, blogs, repositorios ni demos asociados.

@@ -2,85 +2,92 @@
 
 ## Resumen
 
-SoLMo-Fold es un modelo de predicción de estructura de proteínas desarrollado por FWKV (FlameF0X) que estima un distograma —una distribución sobre distancias C-alpha a C-alpha— a partir de una secuencia de aminoácidos. Se construye sobre la arquitectura SoLMo, un modelo de espacio de estados (SSM) bidireccional diagonal sin capas de atención, y sustituye el mecanismo de atención habitual en modelos de estructura proteica por bloques SSM con convolución FFT.
+SoLMo-Fold es un modelo de prediccion de estructura de proteinas desarrollado por FWKV (FlameF0X) que genera un distograma —una distribucion de probabilidad sobre distancias entre atomos C-alfa— a partir de una secuencia de aminoacidos. A diferencia de los enfoques dominantes basados en transformers con atencion, utiliza una arquitectura SSM (state-space model) bidireccional diagonal sin capas de atencion, lo que reduce la complejidad computacional y ofrece una alternativa eficiente a modelos como ESMFold en la prediccion de mapas de distancia.
 
-El modelo tiene aproximadamente 51 millones de parámetros, 8 capas, ancho de modelo de 640 y una representación de pares de 64 canales. Su salida es un tensor simétrico de logits de distograma de forma [L, L, 40], con bins de distancia entre 2 y 22 Å. Se entrenó sobre el dataset Synthyra/AtlasFold-Data, compuesto por monómeros de RCSB PDB, con validación en objetivos CAMEO.
+Con aproximadamente 51 millones de parametros, 8 capas y una anchura de modelo de 640, el modelo esta disenado para investigacion en prediccion de distancias solo a partir de secuencia y para la evaluacion comparativa de modelos de espacio de estados en secuencias biologicas. Su ventana de entrenamiento se limita a 512 residuos, y fue entrenado sobre monomeros de RCSB PDB extraidos del dataset AtlasFold-Data, con validacion en objetivos CAMEO.
 
-Es relevante como caso de estudio de SSMs aplicados a secuencias biológicas: demuestra que una arquitectura sin atención puede predecir mapas de distancia de proteínas con un coste computacional bajo (entrenamiento en una T4), lo que abre la puerta a inferencia en hardware modesto y a investigación sobre alternativas a los transformers en biología estructural.
+La relevancia actual de SoLMo-Fold radica en su caracter experimental: demuestra que una arquitectura SSM pura, sin atencion, puede abordar una tarea de plegamiento de proteinas con un presupuesto de parametros muy reducido (51M frente a cientos de millones en los modelos de referencia), lo que lo convierte en un punto de partida interesante para investigacion en eficiencia y modelos alternativos al transformer en dominios cientificos.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | SSM diagonal bidireccional con bloques SwiGLU y cabeza de distograma por pares |
-| Parametros totales | Aproximadamente 51M (objetivo de diseño; confirmar con el recuento impreso) |
+| Arquitectura | SSM diagonal bidireccional (SoLMo) con bloques pre-normalizados, SwiGLU feed-forward y cabeza pairwise; sin atencion |
+| Parametros totales | 51.306.536 (~51M) |
 | Parametros activos | No aplica (no es MoE) |
-| Longitud de contexto | 512 residuos (ventana de entrenamiento; los conjuntos de validación y test omiten cadenas de más de 512) |
+| Longitud de contexto | 512 residuos (ventana de entrenamiento; cadenas mas largas se recortan o se excluyen en evaluacion) |
 | Tipos de cuantizacion | No disponible |
-| Idiomas soportados | No aplica (entrada de secuencia de aminoácidos, 21 tokens de residuo más padding) |
-| Licencia | Otra (atlasfold-data) |
-| Formato de pesos | PyTorch (librería pytorch; tamaño del repo 1.4 GB) |
+| Idiomas soportados | No aplica (secuencias de aminoacidos, alfabeto de 21 tokens mas padding) |
+| Licencia | atlasfold-data (other); enlace a la licencia en GitHub de AtlasFold |
+| Formato de pesos | safetensors, PyTorch, ONNX |
+
+Otras especificaciones relevantes de la model card: 8 bloques, `d_model` de 640, anchura feed-forward de 2048, anchura de representacion pairwise de 64, entrada en secuencia de aminoacidos (21 tokens de residuo mas padding), salida de logits de distograma simetrico de forma `[L, L, 40]`. Tamano del repositorio en el Hub: 2,9 GB.
 
 ## Arquitectura y entrenamiento
 
-SoLMo-Fold apila 8 bloques. Cada bloque aplica primero una SSM bidireccional pre-normalizada: una SSM diagonal hacia delante y otra hacia atrás (ejecutada sobre la secuencia invertida) con parámetros separados que se suman. Cada SSM diagonal usa una constante de tiempo aprendida por canal que varía entre 1 y 512 residuos, y la recurrencia `s[t] = a·s[t-1] + (1-a)·SiLU(u[t])` se calcula como convolución FFT. Las posiciones de padding se ponen a cero antes de la recurrencia para que no afecten a los estados válidos. Después viene una capa feed-forward SwiGLU pre-normalizada con conexión residual. Tras los bloques, una RMSNorm final alimenta una cabeza por pares: dos proyecciones lineales de cada residuo se suman, pasan por SiLU y una capa lineal hasta 40 logits, que luego se simetrizan. Los bins de distancia cubren de 2 a 22 Å con bordes abiertos.
+Cada uno de los 8 bloques aplica una SSM bidireccional pre-normalizada (una SSM diagonal hacia delante y otra hacia atras, con parametros separados que se suman) seguida de una capa feed-forward SwiGLU pre-normalizada con conexion residual. Cada SSM diagonal usa una constante de tiempo aprendida por canal que abarca de 1 a 512 residuos, y la recurrencia se computa como convolucion FFT (approach de "diagonal state-space"). Las posiciones de padding se anulan antes de la recurrencia para que no contaminen los estados validos, lo que se verifica con un test de invariancia al padding (tolerancia 1e-4) antes del entrenamiento. Tras los bloques, una RMSNorm final alimenta la cabeza pairwise: dos proyecciones lineales por residuo se suman, pasan por SiLU y una capa lineal hasta 40 logits, y se simetrizan. Los bins de distancia cubren de 2 a 22 Angstrom con bordes abiertos.
 
-El entrenamiento usa entropía cruzada sobre los 40 bins de distancia ignorando pares de padding, optimizador AdamW con betas (0.9, 0.95) y weight decay 0.05 solo en matrices, learning rate pico de 3e-4 con 1.500 pasos de warmup y decaimiento coseno hasta el 10%, batch de 2 proteínas por micro-batch con 8 pasos de acumulación (16 proteínas por actualización), 60.000 pasos, clipping de gradiente con norma 1.0, precisión mixta (fp16 autocast con GradScaler) en CUDA con TF32 activado, semilla 20261129 y hardware T4. Los datos provienen de monómeros de RCSB PDB (solo cadenas simples de al menos 30 residuos con coordenadas C-alpha completas); la pertenencia al test se asigna por hash determinista del ID de clúster de secuencia, las muestras de más de 512 residuos se recortan en ventana aleatoria durante entrenamiento y solo se usan átomos C-alpha.
+El entrenamiento usa como fuente el dataset AtlasFold-Data (RCSB PDB monomeros, con splits deterministas por hash de cluster de secuencia; validacion en CAMEO). Objetivo: entropia cruzada sobre los 40 bins de distancia ignorando pares de padding. Optimizador AdamW (betas 0.9, 0.95; weight decay 0.05 solo en matrices), learning rate pico de 3e-4 con 1.500 pasos de warmup y decaimiento coseno al 10%, micro-batch de 2 proteinas con 8 pasos de acumulacion (16 proteinas por actualizacion), 60.000 pasos, clipping de gradiente de norma 1.0, precision mixta (fp16 autocast con GradScaler) en CUDA con TF32 habilitado, semilla 20261129. Hardware: T4.
 
 ## Capacidades
 
-- Predicción de distograma: genera logits simétricos [L, L, 40] de distancias C-alpha a C-alpha con bins entre 2 y 22 Å.
-- Modelado de secuencia de proteínas: entrada de tokens de aminoácido (21 tokens de residuo más padding).
-- Inferencia de estructura a partir de distogramas: el distograma puede convertirse en modelo 3D mediante ajuste por descenso de gradiente (500 pasos) y superposición de Kabsch.
-- Procesamiento de secuencias largas: ventana de hasta 512 residuos.
-- Sin mecanismo de atención: la recurrencia SSM captura dependencias de largo alcance mediante constantes de tiempo aprendidas por canal.
-- No soporta tool calling, function calling, agentes, visión, audio ni capacidades multilingües (es un modelo específico de dominio biológico).
+- Prediccion de distogramas C-alfa a C-alfa (salida de forma `[L, L, 40]`, simetrizada) a partir de secuencia de aminoacidos.
+- Generacion de mapas de distancia candidatos para analisis estructural descendente.
+- Inferencia secuencial en ventanas de hasta 512 residuos (cadenas mas largas no estan cubiertas).
+- No predice cadenas laterales, torsion de backbone ni coordenadas atomicas completas; solo distancias.
+- No soporta tool calling, agentes ni multi-step reasoning (no es un modelo de lenguaje).
+- No cubre complejos multiméricos, ligandos, acidos nucleicos ni proteinas de membrana: entrenado solo con monomeros de cadena unica.
+- No dispone de capacidades multilingues ni de vision/audio.
 
 ## Casos de uso
 
-- Investigación en predicción de distancias solo por secuencia: usar el modelo como línea base para comparar arquitecturas SSM frente a transformers en tareas de estructura proteica.
-- Generación de mapas de distancia candidatos para análisis posterior: producir distogramas que se convierten en modelos 3D aproximados y se validan con datos experimentales o métodos computacionales adicionales.
-- Benchmarking de inferencia de estructura basada en distogramas: evaluar el modelo frente a otras líneas base solo por secuencia usando métricas como NLL, perplejidad, precisión de contactos de largo alcance y RMSD de reconstrucción.
-- Estudio de SSMs en secuencias biológicas: analizar cómo las constantes de tiempo aprendidas (1 a 512 residuos) capturan interacciones de largo alcance sin atención.
-- Análisis de variantes de proteínas: comparar distogramas predichos para secuencias variantes (como el caso de estudio GB1/1PGA con la variante `pred_cell_vs_1PGA`) y detectar cambios en el mapa de contactos.
-- Prototipado en hardware modesto: dado su tamaño de ~51M parámetros y entrenamiento en T4, sirve para experimentos de investigación en GPU de consumo.
-- Validación de pipelines de plegamiento: usar el modelo como componente de un pipeline mayor que combine distogramas con métodos de reconstrucción 3D.
+- **Investigacion en modelos de espacio de estados para biosecuencias:** permite evaluar una SSM bidireccional diagonal pura (sin atencion) en una tarea de prediccion estructural y compararla frente a baselines basados en transformers.
+- **Benchmarking de inferencia estructural desde secuencia:** el distograma generado puede usarse como fuente comparativa frente a otros predictores solo-secuencia, midiendo precision frente a estructuras del PDB.
+- **Mapas de distancia candidatos para analisis descendente:** integrable en un pipeline que reciba los logits `[L, L, 40]` y aplique metodos de inferencia de coordenadas o planar/embedding para obtener geometria 3D aproximada, siempre con validacion experimental.
+- **Prototipado de prediccion rapida de proteinas monomericas cortas:** modelos de hasta 512 residuos pueden procesarse con un coste computacional bajo dado que la arquitectura SSM usa convolucion FFT y no atencion cuadratica.
+- **Estudios de ablacion de arquitecturas:** permite aislar el efecto de la SSM bidireccional frente a atencion o Mamba en tareas de plegado con un mismo presupuesto de datos (AtlasFold-Data).
+- **Educacion y visualizacion:** la demo Protein-Sequence-Visualizer proporciona ejemplos con GB1, Trp-cage, Villin HP36 y ubiquitina para ilustrar prediccion de distogramas a partir de secuencia.
+- **Generacion de pares de evaluacion para reconstruccion con reflejos permitidos:** util para investigacion en metricas de RMSD que toleran quiralidad ambigua.
 
 ## Benchmarks y rendimiento
 
-Los resultados de los splits de validación (CAMEO) y test (clústeres retenidos) están marcados como [TBD] en la model card. Solo hay datos del caso de estudio GB1/1PGA (L = 56, prueba de humo de un solo objetivo), que no sustituyen a los splits principales:
-
-| Target / Run | Distogram NLL | Perplexity | P@L/2 long (\|i-j\| >= 24) | P@L long (\|i-j\| >= 24) | Dist MAE (Å) | dRMSD (Å) | C-α RMSD (Å) | Approx TM-score | Fit Loss |
-|---|---|---|---|---|---|---|---|---|---|
-| `1PGA_ref` (GB1 canónico) | 1.85 | 6.35 | 0.93 | 0.54 | 0.84 | 0.93 | 1.47 | 0.81 | 1.00 |
-| `pred_cell_vs_1PGA` (secuencia variante) | — | — | 0.89 | 0.55 | 0.93 | 1.05 | 1.64 | 0.76 | 1.07 |
-| `shuffled_GB1_vs_1PGA` (control) | 3.73 | 41.65 | 0.00 | 0.05 | 4.44 | 6.27 | 9.60 | 0.11 | — |
-
-Nota: el RMSD de reconstrucción se calcula sobre un subconjunto de 16 proteínas, por lo que es ruidoso; hay que reportar el tamaño del subconjunto con cada número. La precisión de contactos de largo alcance en el caso de estudio usa una definición `|i - j| >= 24` distinta de la métrica principal (`|i - j| >= 12`, corte 8 Å).
+No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible en la información proporcionada. Con ~51M parámetros en fp16, el peso ocuparía del orden de 100 MB, pero no se han publicado cifras oficiales.
-- GPU recomendadas: el entrenamiento se realizó en una T4, lo que indica que el modelo cabe en GPUs de gama media.
-- GPU de consumo: por el tamaño de parámetros, es probable que quepa en GPUs de consumo, pero no hay datos publicados de requisitos de VRAM.
-- Opciones de despliegue: el modelo es PyTorch (`library_name: pytorch`); no se mencionan vLLM, llama.cpp, Ollama ni TGI.
-- Latencia y throughput: no disponible.
+- VRAM estimada para inferencia en fp32: ~200 MB de pesos (51,3M parametros) mas estado de activaciones; con ventana de 512 residuos, la matriz de distograma ocupa 512x512x40 logits (~42 MB en fp32) y las activaciones intermedias pueden elevar el consumo a varios cientos de MB segun batch.
+- GPU recomendadas: entrenamiento sembrado en T4 (16 GB); inferencia cabe en cualquier GPU consumer desde ~8 GB (RTX 3060, RTX 4060, RTX 2060) y en GPU de datacenter (A100, H100, L40S) para lotes mayores.
+- Cabe en GPU consumer: si, con VRAM holgada; el cuello de botella es el coste de las convoluciones FFT para secuencias cercanas a 512 residuos.
+- Opciones de despliegue: PyTorch (libreria declarada) y ONNX (tag presente en el Hub); no se indica soporte para vLLM, llama.cpp, Ollama o TGI (no es un modelo de lenguaje).
+- Latencia y throughput estimados: no disponibles en la informacion proporcionada; el coste dominante por residuo deriva de las FFT sobre secuencias de hasta 512.
 
 ## Comparativa con modelos similares
 
-No se han publicado comparativas con modelos similares en la información disponible. El modelo se posiciona como línea base de predicción de distograma solo por secuencia frente a otras líneas base, pero no se proporcionan resultados de esos modelos para establecer una tabla comparativa.
+| Modelo | Parametros | Contexto | Arquitectura | Licencia | Disponibilidad |
+|---|---|---|---|---|---|
+| SoLMo-Fold | ~51M | 512 residuos | SSM bidireccional diagonal | atlasfold-data (other) | Hugging Face (FWKV/SoLMo-Fold) |
+| ESMFold | ~690M | hasta ~1.000 residuos (varia por version) | Transformer con atencion | MIT (Meta AI) | Hugging Face / GitHub |
+| OmegaFold | no disponible en la informacion | no disponible en la informacion | Transformer con pred. estructural | Licencia propia | GitHub |
+| Mamba basado en proteinas (p. ej. variantes SSM) | no disponible | no disponible | SSM | variable | variable |
+
+Nota: los datos de comparativa para alternativas se ofrecen solo como referencia general; no se dispone de numeros de benchmark verificados para SoLMo-Fold en la informacion recibida.
 
 ## Limitaciones y advertencias
 
-- Sesgos conocidos: no se documentan sesgos específicos, pero el entrenamiento solo con monómeros de RCSB PDB limita la generalización a otras clases de proteínas.
-- Riesgo de alucinación: no aplica en el sentido de generación de texto, pero el modelo puede producir distogramas poco fiables para secuencias fuera de la distribución de entrenamiento (el control `shuffled_GB1_vs_1PGA` muestra NLL de 3.73 y RMSD de 9.60 Å).
-- Limitaciones de contexto o idioma: ventana máxima de 512 residuos; los conjuntos de validación y test omiten cadenas más largas. No soporta complejos multicadena, ligandos, ácidos nucleicos ni proteínas de membrana (entrenado solo con monómeros de cadena simple).
-- Restricciones de licencia: licencia `other` con nombre `atlasfold-data`; hay que consultar el enlace de licencia en el repositorio de AtlasFold antes de uso comercial.
-- Caveats para producción: usos fuera de alcance incluyen decisiones clínicas, diagnósticas o terapéuticas, diseño de agentes biológicos o toxinas, y uso como sustituto de estructuras determinadas experimentalmente. Los resultados de validación y test están pendientes ([TBD]), por lo que no hay métricas consolidadas de rendimiento. El tamaño de parámetros es un objetivo de diseño (~51M) y debe confirmarse con el recuento impreso.
+- **Solo distancias:** no predice cadenas laterales, torsion de backbone ni coordenadas atomicas completas.
+- **Quiralidad ambigua:** las distancias por si solas no fijan la mano; la reconstruccion puede ser una imagen especular, por lo que el RMSD debe calcularse permitiendo reflexiones.
+- **Cadenas unicas:** no cubre complejos multiméricos, ligandos, acidos nucleicos ni proteinas de membrana (entrenado solo con monomeros de cadena unica).
+- **Longitud limitada:** entrenamiento con recorte a 512 residuos; la evaluacion excluye cadenas mas largas, por lo que el rendimiento en proteinas de mayor tamano no esta caracterizado.
+- **Sesgo de datos:** sesgo propio del repositorio PDB (prevalencia de proteinas solubles bien estudiadas, posible sesgo hacia familias cristalizables).
+- **Riesgo de alucinacion estructural:** los distogramas son probabilidades; sin validacion experimental, no deben tratarse como estructuras determinadas.
+- **Uso fuera de alcance:** prohibido para decisiones clinicas, diagnosticas o terapeuticas, diseno de agentes biologicos o toxinas, y como sustituto de estructuras experimentales.
+- **Licencia:** licencia personalizada "atlasfold-data" (other) enlazada al repositorio de AtlasFold; revisar terminos antes de uso comercial o redistribucion.
+- **Caveat de produccion:** al no incluir capas de atencion y basarse en convoluciones FFT, la latencia puede ser sensible a la longitud de ventana y al hardware de FFT.
 
 ## Enlaces
 
-- Modelo en Hugging Face: https://huggingface.co/FWKV/SoLMo-Fold
-- Dataset: https://huggingface.co/datasets/Synthyra/AtlasFold-Data
-- Licencia (AtlasFold): https://github.com/SeonghwanSeo/atlasfold/blob/444f376d85b9954a5f2f5f3f8b3cbcae1201ebb1/LICENSE
+- Hugging Face del modelo: https://huggingface.co/FWKV/SoLMo-Fold
+- Demo (Space): https://huggingface.co/spaces/FWKV/Protein-Sequence-Visualizer
+- Dataset (AtlasFold-Data): https://huggingface.co/datasets/Synthyra/AtlasFold-Data
+- Licencia (AtlasFold en GitHub): https://github.com/SeonghwanSeo/atlasfold/blob/444f376d85b9954a5f2f5f3f8b3cbcae1201ebb1/LICENSE
 - Perfil del autor: https://huggingface.co/FlameF0X

@@ -2,88 +2,96 @@
 
 ## Resumen
 
-`Izharkatariya/coldforge-mistral7b-cuad-lora` es un adaptador LoRA publicado en Hugging Face que se aplica sobre el modelo base `mistralai/Mistral-7B-v0.1`. El identificador del repositorio sugiere que el adaptador se ha entrenado sobre el conjunto de datos CUAD (Contract Understanding Atticus Dataset), orientado a la comprension y extraccion de informacion en contratos legales, aunque la model card no lo confirma de forma explicita. El autor es el usuario `Izharkatariya` y el repositorio tiene un tamano de 0,2 GB, coherente con un adaptador PEFT de rango bajo y no con un modelo completo.
+COLDFORGE Mistral-7B-v0.1 QLoRA Adapter (CUAD Legal Contracts) es un adaptador LoRA de efectos reducidos y entrenado con QLoRA sobre el modelo base `mistralai/Mistral-7B-v0.1`, orientado especificamente a la extraccion de clausulas contractuales legales a partir de texto de contratos comerciales en ingles. Lo desarrolla Izhar Katariya como parte del proyecto COLDFORGE, un pipeline de fine-tuning, cuantizacion y despliegue con vLLM.
 
-El modelo resuelve, en principio, la adaptacion de un LLM generalista de 7.000 millones de parametros a una tarea de dominio juridico sin necesidad de reentrenar el modelo base, lo que reduce drásticamente los requisitos de computo y almacenamiento. Es relevante para desarrolladores que quieran evaluar tecnicas de ajuste eficiente (PEFT/LoRA) en dominios especializados y para equipos que necesiten un punto de partida para tareas de extraccion de clausulas contractuales.
+El adaptador actualiza unicamente 0,63 % de los parametros del modelo base (46,1 millones entrenables) y ocupa 185 MB frente a los 13,49 GB del modelo completo en FP16. Segun la model card, consigue un aumento de 3,37x en ROUGE-L respecto al modelo base (de 0,1746 a 0,5879) sobre 50 clausulas de test reservadas del Contract Understanding Atticus Dataset (CUAD).
 
-La informacion disponible es muy escasa: la model card conserva la plantilla por defecto de Hugging Face sin rellenar, no se declara licencia ni idiomas, y no se han publicado resultados de evaluacion. Cualquier uso en produccion requeriria validar el adaptador de forma independiente.
+Es relevante porque demuestra que un adaptador ligero entrenado en hardware modesto (una NVIDIA Tesla T4 de 16 GB) puede especializar un modelo de 7B en una tarea legal concreta sin necesidad de reentrenar el modelo completo, y porque incluye una version cuantizada W4A16 GPTQ de 3,84 GB destinada a servir en GPUs consumer de 16 GB.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Adaptador LoRA (PEFT) sobre un transformer decoder-only; el modelo base es Mistral-7B-v0.1 |
-| Parametros totales | No disponible (adaptador LoRA; el modelo base tiene 7.000 millones) |
+| Arquitectura | Adaptador PEFT/LoRA sobre transformer causal decoder-only Mistral-7B-v0.1 |
+| Parametros totales | 46,1 M entrenables en el adaptador (0,63 % del modelo base); modelo base de 7 B |
 | Parametros activos | No aplica (no es MoE) |
-| Longitud de contexto | No disponible en la informacion del adaptador; el modelo base Mistral-7B-v0.1 soporta 8.192 tokens |
-| Tipos de cuantizacion | No disponible (el adaptador se distribuye en safetensors; la cuantizacion depende del modelo base) |
-| Idiomas soportados | No disponibles |
-| Licencia | No disponible |
-| Formato de pesos | safetensors (adaptador PEFT/LoRA, libreria `peft`) |
+| Longitud de contexto | No disponible en la informacion proporcionada (heredada del base Mistral-7B-v0.1, no especificada en la card) |
+| Tipos de cuantizacion | Base entrenado con 4-bit NF4 (QLoRA) con computo fp16; variante W4A16 GPTQ publicada aparte |
+| Idiomas soportados | Ingles (en) |
+| Licencia | Apache 2.0 |
+| Formato de pesos | Safetensors (adaptador PEFT/LoRA de 185 MB) |
 
 ## Arquitectura y entrenamiento
 
-El artefacto es un adaptador LoRA (Low-Rank Adaptation) que se carga mediante la libreria `peft` sobre el modelo base `mistralai/Mistral-7B-v0.1`. Mistral-7B-v0.1 es un transformer decoder-only con atencion de ventana deslizante (sliding window attention) y 8.192 tokens de contexto. El adaptador modifica un subconjunto de matrices de peso del modelo base mediante factores de bajo rango, lo que explica que el repositorio ocupe solo 0,2 GB frente a los aproximadamente 14 GB en fp16 del modelo completo.
+El adaptador se construye sobre `mistralai/Mistral-7B-v0.1`, un transformer causal decoder-only de 7 mil millones de parametros. El ajuste se realiza con QLoRA, es decir, los pesos base se cuantizan a 4 bits en formato NF4 y se entrenan los adaptadores LoRA en precision fp16. Los parametros entrenables ascienden a 46,1 millones (0,63 % del total), y el checkpoint resultante del adaptador ocupa 185 MB.
 
-No se dispone de informacion sobre el procedimiento de entrenamiento: ni el numero de tokens, ni la composicion del dataset, ni si hubo RLHF, DPO o simplemente ajuste supervisado. La model card incluye la plantilla estandar de Hugging Face con todos los campos marcados como "[More Information Needed]". El unico dato tecnico adicional es la version de framework declarada: PEFT 0.21.2. El nombre del repositorio sugiere el uso del dataset CUAD, pero no hay confirmacion en la documentacion.
+Los datos provienen del Contract Understanding Atticus Dataset (CUAD), corpus de contratos comerciales en ingles, tras un preprocesado validado contra esquema (`data/prepare_dataset.py` y `scripts/prepare_cuad.py`). La particion empleada es de 1.080 ejemplos de entrenamiento, 120 de validacion y 50 de test reservado. El entrenamiento se completo en 78,6 minutos sobre una NVIDIA Tesla T4 de 16 GB (sm_75), con una evolucion de perdida de `train_loss` 0,2085 a 0,0078 y mejor `eval_loss` de 0,01826 en el paso 80. No se informa de tecnicas adicionales como RLHF, DPO o decodificacion especulativa.
 
 ## Capacidades
 
-- Generacion de texto condicionada por el adaptador LoRA sobre Mistral-7B-v0.1.
-- Potencial extraccion de informacion y comprension de contratos legales, segun sugiere el identificador `cuad` del repositorio (no confirmado por el autor).
-- Hereda las capacidades del modelo base: razonamiento basico, generacion de codigo y matematicas a nivel de un LLM de 7B de la generacion de Mistral-7B-v0.1.
-- Soporte de tool calling: no disponible (Mistral-7B-v0.1 no fue entrenado especificamente para function calling, a diferencia de Mistral-7B-Instruct).
-- Soporte de agentes y razonamiento multi-paso: no disponible de forma especifica.
-- Capacidades multilingues: no disponibles; el modelo base esta orientado principalmente a ingles.
-- Capacidades especiales (modo thinking, vision, audio): no disponibles.
+- Extraccion e identificacion de clausulas legales especificas en textos de contratos comerciales en ingles: aviso de terminacion, ley aplicable, terminos de renovacion, indemnizacion, criterios de aceptacion, entre otras.
+- Generacion de texto condicionada a una instruccion en un formato concreto (etiquetas `Instruction`, `Input` y `Response`).
+- Ajuste ligero mediante LoRA/QLoRA, con pesos base intactos y adaptador de pequeno tamano.
+- Capacidad multilingue: limitada al ingles.
+- No incluye, segun la informacion disponible, tool calling, soporte de agentes, vision, audio ni modo de razonamiento especial.
 
 ## Casos de uso
 
-- Extraccion de clausulas contractuales: el adaptador, si se confirma el uso de CUAD, puede emplearse para identificar y resumir clausulas en contratos legales en ingles, aprovechando el contexto de 8.192 tokens del modelo base para procesar documentos largos por fragmentos.
-- Prototipado de ajuste eficiente (PEFT): sirve como ejemplo practico de como adaptar Mistral-7B-v0.1 a un dominio concreto con un adaptador de bajo rango, util para equipos que quieran replicar la metodologia en otros dominios.
-- Clasificacion y etiquetado de documentos legales: combinado con un pipeline de transformers, el adaptador puede generar respuestas etiquetadas sobre fragmentos de contratos para tareas de revision asistida.
-- Investigacion academica sobre LoRA en dominios especializados: el repositorio permite reproducir o comparar adaptadores de bajo rango sobre el mismo modelo base en tareas juridicas.
-- Generacion de borradores de resumenes de contratos: con prompting adecuado, el modelo puede producir resumenes de secciones contractuales, siempre con revision humana obligatoria.
-- Base para fine-tuning adicional: al ser un adaptador pequeno, puede fusionarse con el modelo base o combinarse con otros adaptadores LoRA para tareas complementarias dentro del mismo pipeline legal.
+- Revision de contratos en procesos de due diligence legal: el modelo recibe el texto de un contrato y extrae clausulas clave, reduciendo el tiempo de revision manual y sirviendo como primera pasada antes de la validacion de un abogado.
+- Extraccion de clausulas en pipelines de RAG: el adaptador puede integrarse como modulo de extraccion estructurada dentro de un flujo que recupera fragmentos contractuales y devuelve las clausulas relevantes.
+- Automatizacion de analisis de carteras de contratos: con un formato de instruccion repetible, se puede procesar lotes de contratos para localizar avisos de terminacion, renovacion o ley aplicable de forma consistente.
+- Generacion de resumentes de clausulas para herramientas legales internas: el modelo devuelve el texto de la clausula bajo etiqueta `Response`, integrable en interfaces de revisión.
+- Servicio de inferencia de baja latencia en produccion: combinado con la version cuantizada W4A16 GPTQ publicada aparte (3,84 GB) y vLLM, permite desplegar en una única GPU de 16 GB.
+- Prototipado academico y de investigacion: un investigador puede reproducir el pipeline de QLoRA descrito en el repositorio COLDFORGE y adaptarlo a otros dominios legales con hardware modesto, dado el bajo coste computacional reportado.
+- Comprobacion de calidad en pipelines de generacion aumentada: usar el adaptador para tareas de grounding o verificacion de clausulas con herramientas como RAGAS, tal y como sugiere la propia model card.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible.
+Resultados publicados en la model card sobre 50 clausulas legales reservadas de CUAD:
+
+| Variante del modelo | Tamano de pesos | ROUGE-1 | ROUGE-2 | ROUGE-L | Domain F1 | Perplejidad | Latencia media |
+|---|---|---|---|---|---|---|---|
+| Base (Mistral-7B-v0.1) | 13,49 GB | 0,2046 | 0,1254 | 0,1746 | 0,9100 | 19,13 | 15.374,5 ms |
+| Fine-Tuned (QLoRA FP16, adaptador fusionado) | 13,49 GB | 0 | | | | | |
+
+Nota: la model card en la informacion proporcionada aparece truncada en la fila de la variante Fine-Tuned, por lo que solo se dispone del valor de ROUGE-1 parcial y de la referencia textual a una mejora de ROUGE-L de 0,1746 a 0,5879. El resto de metricas de la variante afinada, asi como la variante W4A16 GPTQ (3,84 GB, descrita como 5,55x mas rapida), no figuran completos en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: el adaptador en si ocupa 0,2 GB, pero la inferencia requiere cargar el modelo base Mistral-7B-v0.1. En fp16, el modelo base necesita aproximadamente 14-15 GB de VRAM; en cuantizacion 4 bits (GGUF o AWQ), entre 4 y 5 GB.
-- GPU recomendadas: A100 40 GB, H100 80 GB o L40S para inferencia en fp16 con margen; RTX 4090 (24 GB) para fp16 con batch pequeno; RTX 3090 (24 GB) como alternativa.
-- Cabe en GPU de consumo: si, en RTX 4090, RTX 3090 o RTX 4080 (16 GB) usando cuantizacion de 4 u 8 bits del modelo base.
-- Opciones de despliegue: el adaptador se carga con `peft` y `transformers`; para servir en produccion puede fusionarse con el modelo base y desplegarse con vLLM, TGI o llama.cpp (previa conversion a GGUF tras la fusion). Ollama no soporta adaptadores PEFT directamente, pero si el modelo fusionado convertido a GGUF.
-- Latencia y throughput estimados: no disponibles.
+- Inferencia en precision base (adaptador sobre Mistral-7B-v0.1 en FP16): aproximadamente 13,49 GB de pesos segun la card, mas memoria operativa para el adaptador y el contexto; se recomienda GPU de al menos 16 GB.
+- Variante cuantizada W4A16 GPTQ publicada aparte: 3,84 GB de pesos, apta para GPU consumer de 16 GB.
+- GPU recomendadas: NVIDIA Tesla T4 (usada en entrenamiento, 16 GB), A100, H100 para mayor throughput; RTX 4090 o similar de 24 GB para despliegues de investigacion.
+- Cabe en GPU consumer de 16 GB (por ejemplo, RTX 4080, RTX 4060 Ti 16GB, Tesla T4) si se usa la version cuantizada W4A16 o una cuantizacion equivalente.
+- Opciones de despliegue: vLLM (mencionado en la card para la version W4A16), Transformers con PEFT, y cualquier runtime compatible con LoRA/safetensors.
+- Entrenamiento: 78,6 minutos en una NVIDIA Tesla T4 de 16 GB con QLoRA 4-bit NF4.
+- Latencia y throughput: la card reporta una latencia media de 15.374,5 ms para el modelo base en la comparativa frente a una version afinada no completada en la informacion; para la variante W4A16 se indica una mejora de 5,55x en velocidad.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Enfoque | Licencia | Disponibilidad |
+| Modelo | Parametros | Contexto | Rendimiento | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| `Izharkatariya/coldforge-mistral7b-cuad-lora` | Adaptador LoRA sobre 7B | 8.192 (heredado del base) | Ajuste de dominio legal (CUAD, no confirmado) | No disponible | Hugging Face |
-| `mistralai/Mistral-7B-v0.1` | 7B | 8.192 | LLM generalista base | Apache 2.0 | Hugging Face |
-| `mistralai/Mistral-7B-Instruct-v0.2` | 7B | 32.768 | LLM generalista con instrucciones | Apache 2.0 | Hugging Face |
-| Adaptadores LoRA legales en HF (p. ej. sobre Llama o Mistral) | Adaptadores de bajo rango | Depende del base | Ajuste legal | Variable | Hugging Face |
+| COLDFORGE Mistral-7B-CUAD LoRA (este) | 46,1 M adaptador sobre 7 B | No disponible | ROUGE-L 0,5879 en CUAD (50 ejemplos) | Apache 2.0 | Hugging Face |
+| Base `mistralai/Mistral-7B-v0.1` | 7 B | No especificado en la informacion | ROUGE-L 0,1746 en CUAD | Apache 2.0 | Hugging Face |
+| `Izharkatariya/coldforge-mistral7b-cuad-w4a16` | 7 B cuantizado W4A16 | No disponible | Descripcion de 5,55x mas rapido; metricas no completas | Apache 2.0 | Hugging Face |
 
-La comparativa con adaptadores especificos de dominio legal no es posible con los datos disponibles; se recomienda buscar alternativas en el Hub con la etiqueta `legal` y `peft` para contrastar.
+No se dispone en la informacion proporcionada de comparativas con modelos genericos de extraccion de clausulas de otros desarrolladores, por lo que dicha comparacion se considera no disponible.
 
 ## Limitaciones y advertencias
 
-- La model card no esta completada: no hay informacion sobre datos de entrenamiento, hiperparametros, evaluacion ni uso previsto.
-- No se declara licencia, lo que impide determinar si el uso comercial esta permitido; el modelo base Mistral-7B-v0.1 es Apache 2.0, pero la licencia del adaptador no se especifica.
-- No se declaran idiomas soportados; el modelo base esta orientado principalmente a ingles, por lo que el rendimiento en castellano no esta garantizado.
-- Riesgo de alucinacion inherente a un LLM de 7B, especialmente en tareas juridicas donde la precision es critica; cualquier salida debe ser revisada por un profesional.
-- El adaptador no ha sido evaluado publicamente; no hay evidencia de su rendimiento real en tareas CUAD ni en otros benchmarks.
-- El repositorio tiene 0 descargas y 0 likes, lo que sugiere que no ha sido validado por la comunidad.
-- El uso en produccion requiere fusionar el adaptador con el modelo base y validar el resultado en el dominio objetivo.
-- El nombre del repositorio sugiere una tarea concreta (CUAD) pero no hay confirmacion oficial; no asumir su comportamiento sin pruebas.
+- El autor indica explicitamente que las salidas no constituyen asesoramiento legal y deben ser verificadas por un abogado cualificado antes de usarse en transacciones vinculantes o decisiones de cumplimiento.
+- Entrenado con contratos comerciales en ingles de CUAD; el rendimiento puede degradarse en jurisdicciones no estandar, textos OCR de baja calidad o contratos en otros idiomas.
+- Al estar construido sobre Mistral-7B-v0.1, un modelo causal base, la generacion puede continuar mas alla de la clausula extraida si no se aplican secuencias de parada (por ejemplo `"\n\n"`) o `eos_token_id` en inferencia.
+- El adaptador solo esta especializado en una tarea concreta; no es adecuado para chat generico, generacion creativa no legal ni contratos en otros idiomas.
+- La model card recomienda emparejar la extraccion con revision humana o comprobaciones automaticas de fidelidad (por ejemplo RAGAS) en produccion.
+- Riesgo de alucinacion inherente a todo modelo de lenguaje; la evaluacion se limita a 50 ejemplos reservados, lo que da poca potencia estadistica.
+- Licencia Apache 2.0, compatible con uso comercial, siempre que se respeten las condiciones heredadas del modelo base.
+- No se detalla el numero de tokens de contexto efectivo ni la composicion completa del dataset de entrenamiento (solo el numero de ejemplos).
 
 ## Enlaces
 
-- Repositorio Hugging Face: https://huggingface.co/Izharkatariya/coldforge-mistral7b-cuad-lora
+- Hugging Face del adaptador: https://huggingface.co/Izharkatariya/coldforge-mistral7b-cuad-lora
 - Modelo base: https://huggingface.co/mistralai/Mistral-7B-v0.1
-- Paper de PEFT/LoRA (referenciado en los tags, arXiv:1910.09700): https://arxiv.org/abs/1910.09700
-- Documentacion de PEFT: https://huggingface.co/docs/peft
-- Dataset CUAD (referencia sugerida por el nombre del repositorio, no confirmada por el autor): https://huggingface.co/datasets/theatticusproject/cuad
+- Version cuantizada W4A16: https://huggingface.co/Izharkatariya/coldforge-mistral7b-cuad-w4a16
+- Repositorio COLDFORGE: https://github.com/IzharKatariya/coldforge
+- Registros de entrenamiento en Weights & Biases: https://wandb.ai/agentrev47-personal/coldforge/runs/6kahuats
+- Perfil del autor: https://github.com/IzharKatariya

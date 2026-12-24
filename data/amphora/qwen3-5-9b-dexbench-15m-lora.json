@@ -46,5 +46,31 @@
   "renamed_to": null,
   "renamed_at": null,
   "benchmarks": [],
-  "sources": []
+  "sources": [
+    {
+      "title": "Accueil – Editions Amphora",
+      "url": "https://ed-amphora.fr/",
+      "snippet": "contact@ed-amphora.fr Vous êtes un professionnel Revendeurs Partenaires Droits étrangers A propos d'Amphora"
+    },
+    {
+      "title": "Amphora - Wikipedia",
+      "url": "https://en.wikipedia.org/wiki/Amphora",
+      "snippet": "Two principal types of amphorae existed: the neck amphora, in which the neck and body meet at a sharp angle; and the one-piece …"
+    },
+    {
+      "title": "Amphore — Wikipédia",
+      "url": "https://fr.wikipedia.org/wiki/Amphore",
+      "snippet": "Amphorae ex Hispania. Liste des typologies d'amphores. Amphora Types According to Dressel. Françoise Mayet, « Quelques …"
+    },
+    {
+      "title": "AMPHORA - Le spécialiste des huiles professionnelles.",
+      "url": "https://amphora-restauration.fr/",
+      "snippet": "Découvrez les huiles professionnelles AMPHORA à travers des recettes de notre Ambassadeur Franck Putelat ou via nos conseils & …"
+    },
+    {
+      "title": "Amphora | Ancient Greece, Roman Empire & Storage Vessels",
+      "url": "https://www.britannica.com/art/amphora-pottery",
+      "snippet": "Nov 7, 2026 · Amphora, ancient vessel form used as a storage jar and one of the principal vessel shapes in Greek pottery, a two …"
+    }
+  ]
 }

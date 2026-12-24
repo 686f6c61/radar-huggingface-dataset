@@ -2,87 +2,89 @@
 
 ## Resumen
 
-Echo Replies es un modelo de sugerencia de respuestas para correo electrónico desarrollado por pinaltech, integrado en la aplicación Picacho bajo la función "Settings → Local AI → Suggest replies". A diferencia de un modelo generativo, no produce texto libre: clasifica el mensaje recibido y selecciona entre 59 respuestas predefinidas, redactadas manualmente en 37 idiomas (38 códigos, incluyendo chino simplificado y tradicional). El modelo devuelve hasta cuatro sugerencias contextualmente adecuadas, o ninguna cuando detecta que el mensaje no requiere respuesta.
+Echo Replies es un clasificador ligero de respuestas rápidas para correo electrónico desarrollado por pinaltech, pensado para alimentar la función "Sugerir respuestas" de la aplicación Picacho. En lugar de generar texto libre, el modelo selecciona entre 59 respuestas redactadas manualmente en 37 idiomas (38 códigos, con chino simplificado y tradicional) la más adecuada para el mensaje recibido. El resultado es una sugerencia breve y natural, como "That works for me" ante una convocatoria de reunión o "Das passt mir" en alemán.
 
-La arquitectura es una red neuronal muy compacta: las características del mensaje (bolsas de palabras del asunto y cuerpo, pares de palabras, conceptos léxicos, número de preguntas, exclamaciones y longitud) se proyectan a 32 unidades ocultas y se aplican sobre una softmax de 60 clases (59 respuestas más la clase "none"). El modelo completo ocupa aproximadamente 1,2 MB, con embeddings almacenados como enteros de 8 bits con escala por fila en el formato propietario `PICAWHN1`.
+Técnicamente no es un transformer generativo, sino una red neuronal de tipo bolsa de características (*feature hashing*): extrae palabras, prefijos, bigramas, conceptos de un léxico multilingüe de 41 conceptos y unas 4.985 raíces, marcadores de pregunta, etiquetas de asunto y metadatos de mensaje, los proyecta en 131.072 cubos y los agrega en 64 unidades ocultas antes de aplicar un softmax sobre las 59 respuestas más la clase "none". Con 8.392.572 parámetros y un archivo de 8,93 MB, el modelo puede ejecutarse localmente en el dispositivo cada vez que se abre un correo, sin enviar contenido a servidores externos.
 
-Su relevancia radica en el enfoque: en lugar de desplegar un LLM generativo para una tarea acotada, emplea un clasificador léxico ligero que se ejecuta localmente en el dispositivo con latencia mínima, sin dependencias de red ni GPU, y con un catálogo de respuestas cuya calidad queda garantizada por estar escritas a mano. Está publicado bajo licencia MIT y se distribuye a través de Hugging Face como `replies-v1.bin`, verificado por tamaño y SHA-256.
+Su relevancia actual reside en el enfoque: demuestra que muchas tareas de asistencia en correo no requieren LLM, y que un modelo minúsculo, entrenado con datos sintéticos y verificado por SHA-256 en la descarga, ofrece privacidad, latencia mínima y comportamiento auditable.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Red neuronal feedforward (features hashed → 32 unidades ocultas → softmax sobre 60 clases) |
-| Parametros totales | no disponible (embedding de ~1,2 MB en enteros de 8 bits; número exacto de parámetros no publicado) |
-| Parametros activos | no aplica (no es MoE) |
-| Longitud de contexto | no aplica (entrada limitada a 4.000 caracteres tras limpieza; no es un modelo de contexto generativo) |
-| Tipos de cuantizacion | Embeddings en enteros de 8 bits con escala por fila (formato `PICAWHN1`); no se documentan otras cuantizaciones |
-| Idiomas soportados | 37 idiomas (38 códigos): inglés, español, alemán, francés, portugués, italiano, neerlandés, sueco, danés, noruego, polaco, ruso, ucraniano, checo, eslovaco, croata, búlgaro, rumano, húngaro, finlandés, griego, turco, árabe, persa, hebreo, hindi, bengalí, indonesio, malayo, vietnamita, tailandés, japonés, chino simplificado, chino tradicional, coreano, tagalo, suajili y catalán |
+| Arquitectura | Red neuronal de bolsa de características con hashing (feature hashing), 131.072 cubos, 64 unidades ocultas y softmax sobre 60 clases (59 respuestas + "none") |
+| Parametros totales | 8.392.572 |
+| Parametros activos | No aplica (no es MoE) |
+| Longitud de contexto | No aplica como contexto de tokens: trunca el cuerpo a 4.000 caracteres, procesa las primeras 160 palabras y primeras 80 raíces de prefijo del cuerpo, más hasta cuatro líneas de pregunta |
+| Tipos de cuantizacion | Embedding almacenado en enteros de 8 bits con una escala por fila (formato PICAWHN1); fichero de 8,93 MB |
+| Idiomas soportados | 37 idiomas (38 códigos): inglés, español, alemán, francés, portugués, italiano, neerlandés, sueco, danés, noruego, polaco, ruso, ucraniano, checo, eslovaco, croata, búlgaro, rumano, húngaro, finés, griego, turco, árabe, persa, hebreo, hindi, bengalí, indonesio, malayo, vietnamita, tailandés, japonés, chino simplificado y tradicional, coreano, tagalo, suajili y catalán |
 | Licencia | MIT |
-| Formato de pesos | `replies-v1.bin` (formato propietario de Picacho, runtime `NativeTagger` en `src/manage/local_ai/runtime.rs`) |
+| Formato de pesos | Binario propio (`replies-v2.bin`, formato PICAWHN1) |
 
 ## Arquitectura y entrenamiento
 
-El modelo es un clasificador de texto de dos capas. El preprocesado limpia el cuerpo del mensaje hasta la firma (`--`) o el original citado o reenviado (`-----`, `_____`), elimina líneas citadas (`>`) y trunca a 4.000 caracteres. La tokenización reutiliza el esquema del modelo de códigos de inicio de sesión (`../otp/features.py`): secuencias de letras, marcas y dígitos en minúsculas, con los sistemas de escritura sin espacios divididos en pares de caracteres.
+El modelo se organiza en cinco etapas. Primero, una fase de limpieza del cuerpo del correo que recorta la firma del remitente, los pies móviles tipo "Sent from my iPhone" y el original reenviado o citado (separadores como `-----` o `_____`, fórmulas como "On ... wrote:", "Am ... schrieb:", "Le ... a écrit:" o "El ... escribió:"), elimina las líneas citadas con `>` y limita el texto a 4.000 caracteres. Segundo, la tokenización reutiliza el modelo de códigos de inicio de sesión de Picacho: secuencias de letras, marcas diacríticas y dígitos en minúscula, con los sistemas de escritura sin espacios divididos en pares de caracteres. Tercero, se extraen características del asunto (palabras, prefijos de 4 caracteres `SP:` y bigramas `SB:`) y del cuerpo (palabras, primeras 160; prefijos `BP:`, primeros 80; bigramas `BB:`), además de palabras, prefijos y conceptos de hasta cuatro líneas de pregunta (marcadas por `?`, `？`, `؟`, `¿`, `;` y el signo griego `;`), palabras y conceptos de la última línea sustantiva de cierre (`LW:`, `LC:`), conceptos del léxico `lexicon.json` (41 conceptos, unas 4.985 raíces en los 38 idiomas), contadores de preguntas, marcas de interrogación en el asunto, exclamaciones, longitud del cuerpo, etiquetas de asunto (`re`, `fwd`, `repotag`, `tag`), marcas de hilo citado, horas, URL, importes, porcentajes, números `#123`, códigos numéricos aislados, palabras en mayúsculas del asunto y grupos de emojis. Todo se aplica con hash a 131.072 cubos (`1 << 17`). Cuarto, las características se suman en 64 unidades ocultas y una softmax produce la distribución sobre las 59 respuestas más "none". Quinto, la lógica de sugerencia descarta "none", toma como máximo cuatro respuestas con probabilidad mínima del 3 %, detecta el idioma por el alfabeto, las palabras funcionales (`stopwords.json`) y letras distintivas (ñ, ø, ő, ș), y recurre al idioma del sistema o al inglés si no puede determinarlo.
 
-Las características incluyen las palabras del asunto, las del cuerpo y los pares de palabras (los primeros 160), las palabras de hasta cuatro líneas que contienen una pregunta (`?`, `？`, `؟`), los conceptos detectados mediante `lexicon.json` (invitación, reunión, llamada, agradecimiento, disculpa, enfermedad, retraso, cancelación, plazo, cumpleaños, vacaciones, presentación, entrevista, factura, opinión, cómo estás, seguimiento, noticias, pérdida, oferta de ayuda, automatizado, etc.), el número de preguntas, la presencia de exclamaciones y la longitud del mensaje. Todo se proyecta mediante hashing a 32.768 cubos y se suma en 32 unidades ocultas, seguidas de una softmax sobre las 59 respuestas y la clase "none". El léxico de conceptos lista raíces en todos los idiomas soportados, de modo que "Einladung", "invitación" y "招待" mapean al mismo concepto.
-
-El entrenamiento se realiza con `train.py` usando únicamente numpy. Los datos son completamente sintéticos: `languages.py` y `phrases_a.py` a `phrases_d.py` generan mensajes a partir de 33 situaciones (agradecimiento, petición de reunión, invitación, solicitud, reseña, adjunto, noticias, malas noticias, baja por enfermedad, retraso, disculpa, pregunta de sí/no, llamada, plazo, seguimiento, felicitaciones, presentación, entrevista, elogio, cancelación, etc.) y correo automatizado, con saludos, conversación trivial, despedidas y asuntos. El inglés tiene cuatro formulaciones por situación y el resto de idiomas dos. El 30% de los mensajes se entrenan con todas sus palabras eliminadas, conservando solo sus conceptos, para forzar la generalización a formulaciones no vistas. El modelo publicado se entrena sobre todas las formulaciones tras validar en una mitad reservada, y se generan `parity.json` (mensajes cuyas características, vectores y puntuaciones debe reproducir la app en `cargo test replies`) y `eval.json` (mensajes reservados por idioma).
+El entrenamiento utiliza datos exclusivamente sintéticos generados por scripts (`languages.py`, `phrases_a.py`–`phrases_d.py`, `phrases_extra_en.py`, `phrases_extra_west.py`, `phrases_extra_east.py`, `phrases_extra_global.py`, `data_auto.py`, `data_hard.py` y `data.py`); no hay correo real en el conjunto. Los datos humanos cubren 33 situaciones en los 38 idiomas, con 8.844 plantillas de situación (18 por situación en inglés y 6–8 por situación en los otros 37 idiomas), incluyendo correo formal de negocio, entre compañeros, de amistad y familia, móvil telegráfico, preguntas implícitas sin `?`, preámbulos de contexto, pares compuestos, asuntos específicos por situación, colas de respuesta citadas y casos difíciles con vocabulario transaccional. Los datos automáticos (`none`) cubren 14 categorías de correo no respondible en inglés: pedidos, envíos, reembolsos, recibos, códigos OTP/2FA y seguridad, boletines, promociones y carritos, notificaciones de GitHub/Jira/calendario, alertas sociales, respuestas automáticas de ausencia, tickets de soporte y rebotes. No se documenta el uso de RLHF o DPO; el ajuste de preferencias se realiza en el cliente mediante refuerzo local: cada elección del usuario multiplica la probabilidad de esa respuesta hasta tres veces y las respuestas rechazadas con "No sugerir esto" dejan de ofrecerse.
 
 ## Capacidades
 
-- Clasificación de mensajes de correo electrónico en 33 situaciones más correo automatizado, mediante detección de conceptos léxicos multilingües.
-- Sugerencia de hasta cuatro respuestas cortas (cada una con al menos un 3% de probabilidad) redactadas en el idioma del mensaje recibido.
-- Detección del idioma a partir del sistema de escritura y, entre idiomas que comparten uno, de palabras funcionales (`stopwords.json`) y letras características (ñ, ø, ő, ș).
-- Clase "none" para mensajes que no requieren respuesta (correo de `no-reply@`, listas de correo con `List-Unsubscribe`, códigos de inicio de sesión, recibos, actualizaciones de paquetes, borradores y correo enviado).
-- Personalización ligera en el dispositivo: la elección del usuario incrementa hasta tres veces la probabilidad de esa respuesta, y las respuestas descartadas ("Don't Suggest This") no se vuelven a ofrecer; el historial se puede borrar desde ajustes.
-- No soporta tool calling, function calling, agentes, razonamiento multi-paso, visión, audio ni generación de texto libre.
+- Sugerencia de respuestas cortas de correo, entre una y cuatro por mensaje, en el idioma detectado del mensaje entrante.
+- Detección de correos que no requieren respuesta ("none"): pedidos, envíos, reembolsos, recibos, códigos OTP/2FA, boletines, promociones, notificaciones de repositorios y calendario, alertas sociales, respuestas de ausencia, tickets y rebotes.
+- Filtros adicionales del cliente: descarta direcciones tipo `no-reply@`, listas de correo con cabecera `List-Unsubscribe`, códigos de inicio de sesión, recibos, actualizaciones de paquetes, borradores y correo enviado.
+- Detección de idioma por alfabeto, palabras funcionales y letras distintivas, con reserva al idioma del sistema o al inglés.
+- Extracción de conceptos multilingües (41 conceptos, unas 4.985 raíces) sobre asunto, cuerpo, líneas de pregunta y línea de cierre.
+- Reconocimiento de metadatos: horas, URL, importes monetarios, porcentajes, números `#123`, códigos numéricos, etiquetas de asunto `re`/`fwd`, marcas de hilo citado y grupos de emojis.
+- Personalización local por retroalimentación implícita (elección) y explícita (descarte), almacenada en el dispositivo y borrable desde ajustes.
+- Ejecución 100 % en local dentro de la aplicación Picacho mediante el runtime propio `NativeTagger` (`src/manage/local_ai/runtime.rs`), con verificación de tamaño y SHA-256 tras la descarga.
+- No incluye generación de texto libre, tool calling, agentes, visión, audio ni modo de razonamiento.
 
 ## Casos de uso
 
-- Sugerencia de respuestas en clientes de correo: al abrir un mensaje, el modelo clasifica la situación y ofrece respuestas adecuadas en el idioma del remitente, con latencia mínima al ejecutarse localmente sin GPU.
-- Gestión de invitaciones y reuniones: ante una petición de reunión, propone respuestas como "That works for me." o "Let me check my calendar.", y sus equivalentes en alemán u otros idiomas, reduciendo el tiempo de redacción.
-- Acuse de recibo de noticias y felicitaciones: detecta conceptos como "news" o "birthday" y sugiere respuestas breves como "Congratulations!", apropiadas para mensajes que no requieren una respuesta elaborada.
-- Filtrado de correo que no requiere respuesta: la clase "none" evita sugerencias en notificaciones automatizadas, recibos y listas de correo, reduciendo el ruido en la interfaz.
-- Soporte multilingüe en equipos distribuidos: con 37 idiomas, un usuario que recibe correo en japonés, árabe o hindi obtiene sugerencias en ese mismo idioma sin configuración adicional.
-- Entornos con requisitos de privacidad: al ejecutarse íntegramente en el dispositivo con un modelo de ~1,2 MB, el contenido del correo no sale del equipo, lo que lo hace apto para organizaciones con políticas estrictas de confidencialidad.
-- Aplicaciones de correo de código abierto: al estar bajo licencia MIT y distribuirse como un único archivo `.bin`, puede integrarse en otros clientes que implementen el runtime `NativeTagger` o reproduzcan el pipeline de características.
+- Sugerencia integrada en clientes de correo: al abrir un mensaje, el modelo propone hasta cuatro respuestas en el idioma del remitente y elegir una inicia un borrador con la frase ya escrita; el coste de cómputo es despreciable porque el fichero pesa 8,93 MB y la inferencia es una suma de características.
+- Clasificación de correo no accionable: el cliente descarta automáticamente correos transaccionales (pedidos, recibos, OTP) antes de mostrar sugerencias, reduciendo distracciones en bandejas saturadas.
+- Escritorios de atención al cliente multilingües: un agente que recibe consultas en alemán, hindi o polaco obtiene propuestas en la misma lengua sin revisar manualmente el catálogo, útil en equipos con cobertura lingüística parcial.
+- Aplicaciones de correo con privacidad estricta: el procesamiento completo ocurre en el dispositivo y el historial de preferencias no sale de él, lo que encaja en despliegues orientados al RGPD o a entornos sin conexión.
+- Correo móvil con respuestas rápidas: el modelo cabe en cualquier terminal y la inferencia se ejecuta al abrir el mensaje, sin latencia de red, con la ventana acotada a 4.000 caracteres de cuerpo y las primeras 160 palabras.
+- Automatización de filtros para equipos de desarrollo: las etiquetas `re`, `fwd`, marcas de hilo citado, URL y números `#123` permiten discriminar notificaciones de repositorio o tickets de correo humano y elegir el tratamiento adecuado.
+- Evaluación comparativa de modelos ligeros frente a LLM: sirve como caso de estudio de un clasificador de 8,4 millones de parámetros que sustituye a un generador en una tarea acotada, con un catálogo de salidas humanas y auditable.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible. La model card menciona que `train.py --quick` evalúa sobre formulaciones no vistas y que `eval.json` contiene mensajes reservados en todos los idiomas, pero no se proporcionan cifras de precisión, recall ni latencia.
+No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada: no aplica; el modelo (~1,2 MB) se ejecuta en CPU sin aceleración por GPU.
-- GPU recomendadas: ninguna; no requiere GPU.
-- Cabe en cualquier hardware consumer, incluidos dispositivos móviles y sistemas embebidos, dado el tamaño del archivo y la simplicidad de la red (32 unidades ocultas).
-- Opciones de despliegue: runtime propio de Picacho (`NativeTagger` en `src/manage/local_ai/runtime.rs`); no se documenta soporte para vLLM, llama.cpp, Ollama ni TGI, ya que no es un modelo generativo.
-- Latencia y throughput: no disponibles; la model card indica que el modelo es "small and fast enough to run whenever a message opens", sin cifras concretas.
+- VRAM estimada para inferencia: inferior a 50 MB. El fichero de pesos ocupa 8,93 MB y los pesos están almacenados en 8 bits con escala por fila; la memoria de trabajo se limita a las estructuras de 131.072 cubos y 64 unidades ocultas, cuya huella exacta no está documentada.
+- GPU recomendadas: no requiere GPU; está diseñado para ejecutarse en CPU dentro de la aplicación de correo. No hay recomendaciones de A100, H100 ni RTX 4090 documentadas.
+- Cabe en cualquier GPU de consumo y en dispositivos sin GPU dedicada, dado su tamaño.
+- Opciones de despliegue: runtime propio de Picacho (`NativeTagger` en `src/manage/local_ai/runtime.rs`) con los artefactos binarios `replies-v2.bin`, `catalog.json`, `lexicon.json` y `stopwords.json`. No se menciona soporte para vLLM, llama.cpp, Ollama ni TGI.
+- Latencia y throughput estimados: no disponible. La model card indica que el modelo es lo bastante pequeño y rápido para ejecutarse cada vez que se abre un mensaje, pero no ofrece cifras.
 
 ## Comparativa con modelos similares
 
-| Modelo | Tipo | Parametros | Contexto | Idiomas | Licencia | Disponibilidad |
-|---|---|---|---|---|---|---|
-| Echo Replies (pinaltech) | Clasificador de respuestas (catálogo de 59) | ~1,2 MB de embedding (no disponible exacto) | no aplica (4.000 caracteres de entrada) | 37 | MIT | Hugging Face (`pinaltech/echo-replies`) |
-| Alternativas de smart reply generativas (p. ej. modelos tipo T5/BART pequeños ajustados) | Generativas seq2seq | no disponible | variable | variable | variable | no disponible |
-| LLMs generativos pequeños (p. ej. modelos de 1-3B) | Generativos decoder-only | 1-3B | 2K-32K | variable | variable | no disponible |
+No se conocen modelos públicos directamente comparables en la información disponible: se trata de un clasificador de respuestas de correo con catálogo cerrado, empaquetado como artefacto binario específico de una aplicación. Frente a alternativas genéricas:
 
-No se dispone de información sobre modelos comparables directos en la documentación proporcionada; la comparativa anterior es orientativa por categoría y no incluye datos de rendimiento verificados.
+| Modelo | Parámetros | Contexto | Licencia | Ejecución local | Enfoque |
+|---|---|---|---|---|---|
+| pinaltech/echo-replies | 8,39 M | 4.000 caracteres de cuerpo | MIT | Sí, runtime propio (NativeTagger) | Clasificación sobre 59 respuestas en 37 idiomas |
+| Modelos generativos orientados a correo (p. ej. ajustes de instruct de 7B o más) | Miles de millones | Decenas de miles de tokens | Variable según familia | Sí, con runtime estándar (vLLM, llama.cpp, Ollama) | Generación de texto libre; latencia y huella mucho mayores |
+| Sugerencias de respuesta basadas en reglas | No aplica | No aplica | Propia | Sí | Plantillas por palabras clave; menor robustez ante variación lingüística |
+
+No se dispone de datos de rendimiento que permitan comparar tasas de acierto entre estas opciones.
 
 ## Limitaciones y advertencias
 
-- El modelo no genera texto: solo selecciona entre 59 respuestas predefinidas, por lo que la variedad y naturalidad de las sugerencias está acotada por el catálogo.
-- Los datos de entrenamiento son completamente sintéticos y limitados: cuatro formulaciones por situación en inglés y dos en el resto de idiomas, lo que constituye, según el autor, su principal debilidad frente a correo real.
-- Las traducciones no han sido revisadas por hablantes nativos; en idiomas que marcan el género del hablante en el verbo (hebreo, hindi, polaco, ruso, etc.) la mayoría de formulaciones evitan marcarlo, pero algunas en hindi ("मैं इसे देखता हूँ।", "मैं जाँच करके बताता हूँ।") están en masculino.
-- Riesgo de clasificación errónea ante formulaciones alejadas de las plantillas de entrenamiento; la técnica de eliminar el 30% de las palabras mitiga pero no elimina este problema.
-- La detección de idioma puede fallar y recurrir al idioma del sistema o al inglés.
-- Licencia MIT: permite uso comercial y modificación, pero el modelo depende de archivos auxiliares (`catalog.json`, `lexicon.json`, `stopwords.json`) y de un runtime propietario de Picacho, lo que limita su reutilización fuera de esa aplicación.
-- El historial de personalización se almacena en el dispositivo y debe gestionarse conforme a las políticas de privacidad aplicables.
-- Sin datos publicados de benchmarks, latencia o precisión; no se recomienda su adopción en producción sin una evaluación propia sobre correo real.
+- No genera texto libre: todas las sugerencias provienen de un catálogo cerrado de 59 frases, por lo que no puede redactar respuestas específicas fuera de esas plantillas.
+- Las traducciones del catálogo no han sido revisadas por hablantes nativos, según advierte la model card; en lenguas que marcan el género del hablante en el verbo (hebreo, hindi, polaco, ruso, entre otras) la mayoría evita marcarlo, pero algunas frases en hindi son masculinas ("मैं इसे देखता हूँ", "मैं जाँच करके बताता हूँ"). Conviene revisarlas antes de depender de ellas.
+- Los datos de entrenamiento son exclusivamente sintéticos; el comportamiento ante correos reales con estilos, jerga o formatos no previstos no está medido y no hay benchmarks publicados.
+- El límite de 4.000 caracteres y las primeras 160 palabras del cuerpo pueden perder contexto relevante en mensajes largos; la extracción se apoya en las primeras líneas de pregunta y en la línea de cierre.
+- La detección de idioma puede fallar cuando comparten alfabeto varias lenguas y no aparecen palabras funcionales distintivas; en ese caso se usa el idioma del sistema o el inglés, lo que puede producir sugerencias en lengua incorrecta.
+- Las respuestas se almacenan como preferencias en el dispositivo y amplifican hasta tres veces la probabilidad de lo que el usuario elige; si no se borra el historial desde ajustes, el comportamiento se desplaza hacia las preferencias acumuladas.
+- Licencia MIT, sin restricción para uso comercial; el archivo de pesos y el formato PICAWHN1 son específicos de Picacho y no están documentados para reutilización en otros runtimes.
+- El repositorio figura con 0 descargas y 0 me gusta y sin pipeline definido; el tamaño de repo se muestra como 0,0 GB, coherente con un peso de 8,93 MB, pero no hay verificación independiente de la integridad más allá del SHA-256 en el cliente.
+- No ofrece máxima de seguridad ni tool calling: no debe usarse como capa de decisión para respuestas con contenido sensible o transaccional sin supervisión humana.
 
 ## Enlaces
 
-- Modelo en Hugging Face: https://huggingface.co/pinaltech/echo-replies
-- Repositorio de Picacho (referenciado en la model card, ruta no especificada): código del runtime en `src/manage/local_ai/runtime.rs`, lógica de sugerencias en `src/manage/local_ai/replies.rs` y registro del modelo en `src/manage/local_ai/mod.rs`
-- Scripts de entrenamiento y datos (referenciados en la model card): `train.py`, `languages.py`, `phrases_a.py` a `phrases_d.py`, `data.py`, `catalog.json`, `lexicon.json`, `stopwords.json`, `parity.json`, `eval.json`
+- Hugging Face: https://huggingface.co/pinaltech/echo-replies

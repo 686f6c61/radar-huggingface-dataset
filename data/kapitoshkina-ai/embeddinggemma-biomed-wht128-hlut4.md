@@ -1,87 +1,94 @@
 # kapitoshkina-ai/EmbeddingGemma-Biomed-WHT128-HLUT4
 
 ## Resumen
-EmbeddingGemma-Biomed-WHT128-HLUT4 es una variante cuantizada a 4 bits del modelo de embeddings biomédicos google/embeddinggemma-biomed, publicada por el usuario kapitoshkina-ai. El modelo base es un encoder de la familia EmbeddingGemma orientado a extracción de características (feature-extraction) para texto biomédico, con soporte declarado de multimodalidad (visión) y datos de genómica de célula única (single-cell / transcriptómica), ventana de contexto de 8192 tokens y embeddings Matryoshka (dimensiones truncables).
 
-La variante aplica una cuantización específica denominada WHT128-HLUT4: transformada de Walsh-Hadamard de 128 puntos con signos Rademacher, cuantización escalar tipo Lloyd-Max con tablas de búsqueda de 4 bits (HLUT4), acumulador en FP32 y sin activaciones en FP16. Se distribuye con un runtime propio en C++17 (librería bespoke-ontology-cpp17) orientado a inferencia determinista, builds reproducibles, ejecución air-gapped y cumplimiento de marcos regulatorios sanitarios (ISO 13485, IEC 62304, ISO/IEC 42001, NIST FIPS 205).
+EmbeddingGemma-Biomed-WHT128-HLUT4 es un checkpoint derivado por cuantizacion del modelo de embeddings biomedicos google/embeddinggemma-biomed, publicado por el usuario kapitoshkina-ai. Su proposito no es la generacion de texto sino la extraccion de caracteristicas (feature-extraction): convierte fragmentos de texto clinico y biomedico en vectores densos reutilizables para busqueda semantica, recuperacion aumentada (RAG) y clasificacion dentro de infraestructuras sanitarias reguladas.
 
-Es relevante porque propone un enfoque poco habitual: cuantización extrema con garantías de estabilidad numérica y trazabilidad regulatoria para embeddings clínicos, con despliegue en hardware heterogéneo (Tenstorrent Blackhole, AMD MI50 gfx906, TPU v6e, NVIDIA Blackwell). El repositorio ocupa 1,1 GB y registra 48 descargas y 2 likes en el momento de la consulta.
+La propuesta diferencial es el despliegue en instalaciones reguladas y aisladas de red (air-gapped), con binarios C++17 compilados que no enlazan librerias de red y que segun el autor preservan los tensores criticos en BF16/FP32 mientras comprimen el resto mediante codificacion entropica rANS sobre la retícula E8 de Gosset. El repositorio es una superposicion incremental: el archivo principal pesa 1,2 GB y se apoya por deduplicacion Xet en los pesos del modelo base, que no se vuelven a subir.
+
+Es relevante ahora porque el autor ha marcado este checkpoint como retirado y congelado como linea base historica (Wave 11), sustituido por las variantes E8-RANS4 y E8-RANS3 de Wave 12. Cualquier evaluacion nueva deberia partir de esas variantes, no de este repositorio.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Encoder tipo transformer (familia EmbeddingGemma) con cuantización WHT128-HLUT4; detalles de capas no disponibles |
-| Parametros totales | No disponible (la model card menciona "440M Active" en el título, sin desglose de totales) |
-| Parametros activos | No disponible (no se declara explícitamente como MoE) |
-| Longitud de contexto | 8192 tokens (según etiqueta 8192-context) |
-| Tipos de cuantizacion | 4 bits con WHT128 + HLUT4 (Lloyd-Max), referencia a HLUT6 y Q8 en etiquetas; acumulador FP32; sin activaciones FP16 |
-| Idiomas soportados | Inglés (en) |
-| Licencia | health-ai-developer-foundations (licencia "other" de Google) |
-| Formato de pesos | No disponible explícitamente; runtime C++17 propio (bespoke-ontology-cpp17); repo de 1,1 GB |
+| Arquitectura | no disponible (modelo de embeddings derivado de google/embeddinggemma-biomed; el autor menciona atencion, routers y vision towers en el base) |
+| Parametros totales | no disponible |
+| Parametros activos | no disponible |
+| Longitud de contexto | no disponible para el modelo; la model card menciona caches KV de 1.048.576 tokens en el base |
+| Tipos de cuantizacion | WHT128-HLUT4 (etiqueta del repositorio); superposicion E8-RANS4 con codificacion entropica rANS |
+| Idiomas soportados | ingles (segun la model card; el campo de idiomas del Hub figura como no disponible) |
+| Licencia | health-ai-developer-foundations (HAI-DEF) de Google; ingenieria bajo Apache-2.0 segun el autor |
+| Formato de pesos | safetensors (stage_g1_biomed_e8_rans4_overlay.safetensors) |
+| Libreria | bespoke-ontology-cpp17 (C++17, 27 binarios ELF64) |
+| Pipeline | feature-extraction |
+| Tamano del repositorio | 1,2 GB |
+| Modelo base | google/embeddinggemma-biomed (relacion: quantized) |
 
 ## Arquitectura y entrenamiento
-El modelo es una cuantización del checkpoint google/embeddinggemma-biomed (relación declarada: quantized). La técnica de compresión combina una transformada ortogonal de Walsh-Hadamard de 128 puntos con vectores de signo Rademacher (WHT128), seguida de cuantización escalar con niveles Lloyd-Max y tablas de búsqueda de 4 bits (HLUT4). La model card declara acumulación en FP32, capa L1 en BF16 y ausencia de activaciones FP16, lo que apunta a un diseño orientado a estabilidad numérica hacia atrás (backward stability) y reproducibilidad bit a bit.
 
-El entrenamiento del modelo base no se detalla en la información disponible: no se indica número de tokens, composición del dataset ni si hubo RLHF/DPO. La model card describe procesos de auditoría y remediación (6-Gate Kolmogorov-Dumitrescu, auditoría de 225.113 células y 1.180 millones de tokens) y métricas de metrología matricial (Cholesky-LDLQ, rango SVD de Mirsky, Cramér-Kolmogorov), pero no especifica el procedimiento de entrenamiento del encoder subyacente. El runtime se presenta como binario C++17 con RELRO completo, PIE, sin Python, con SBOM CycloneDX 1.5 y firmas hash sin estado NIST FIPS 205 (SLH-DSA-SHA2-256s).
+No hay informacion sobre el entrenamiento del modelo base en la documentacion disponible: ni numero de tokens, ni composicion del corpus, ni uso de RLHF o DPO. Lo que si consta es que se trata de un modelo de embeddings (feature-extraction) orientado a dominio biomedico, con torre de vision y atencion de contexto largo mencionadas de forma indirecta en la descripcion del base.
+
+La innovacion tecnica de este repositorio esta en la capa de compresion y despliegue, no en el entrenamiento. El autor describe una cuantizacion con transformada de Walsh-Hadamard (WHT128) y tabla de busqueda HLUT4, sobre la que se aplica una superposicion E8-RANS4: cuantizacion sobre la retícula E8 de Gosset combinada con codificacion entropica rANS64 en SRAM. El objetivo declarado es mantener intactos los tensores sensibles (espinas de atencion, routers, torres de vision y caches KV) en BF16/FP32 y comprimir solo el resto, evitando la doble cuantizacion y las perdidas de polaridad en textos regulatorios. El autor afirma rango completo 512/512 en FP64 y en BF16-RNE y 8/8 secciones estatutarias de FDA BLA 125433 conformes, extremos que no son verificables a partir de la informacion disponible y que proceden unicamente de la model card.
 
 ## Capacidades
-- Extracción de embeddings de texto biomédico (pipeline feature-extraction).
-- Embeddings Matryoshka: dimensiones truncables para ajustar coste y precisión.
-- Ventana de contexto de 8192 tokens.
-- Multimodalidad declarada con soporte de visión (etiquetas multimodal y vision).
-- Representación de datos de célula única y transcriptómica (etiquetas single-cell-genomics, transcriptomics).
-- Inferencia determinista y builds reproducibles (deterministic-inference, reproducible-builds).
-- Ejecución air-gapped con cero egress de red y cero PII (zero-egress, zero-pii).
-- No se declara soporte de tool calling, function calling ni agentes multi-paso.
-- No se declara modo de razonamiento (thinking) ni capacidades de audio.
+
+- Extraccion de caracteristicas y generacion de embeddings densos para textos biomedicos en ingles.
+- Recuperacion semantica y busqueda vectorial sobre documentacion clinica, fichas de medicamentos y literatura.
+- Soporte de RAG sobre corpus regulatorios, con la ventana de contexto del modelo base como limite.
+- Procesamiento offline en entornos aislados de red: binarios C++17 sin enlazado de librerias HTTP, TLS ni DNS, ligados a 127.0.0.1.
+- Ejecucion sobre hardware propietario heterogeneo: AMD Instinct MI50 (ROCm gfx906), Tenstorrent Blackhole P150A, Google Cloud TPU v6e, NVIDIA Blackwell SM120 y DGX Spark SM121a.
+- Verificacion offline con un comando (make iso-evidence) y firmas post-cuantica NIST FIPS 205 (SLH-DSA-SHA2-256s).
+- Generacion de texto, razonamiento generativo, codigo, matematicas, tool calling y agentes: no disponibles en este modelo, que es de embeddings.
 
 ## Casos de uso
-- Búsqueda semántica en literatura clínica: indexar resúmenes y artículos biomédicos en inglés con embeddings de 8192 tokens de contexto y recuperar pasajes por similitud coseno en un sistema RAG interno.
-- Deduplicación y agrupación de registros de pacientes seudonimizados: generar embeddings de notas clínicas para detectar duplicados y agrupar cohortes sin salida de datos de la infraestructura (zero-egress).
-- Análisis de transcriptómica de célula única: representar perfiles de expresión y agrupar tipos celulares mediante embeddings Matryoshka truncados a dimensiones menores para reducir memoria.
-- Sistemas de soporte a la decisión clínica en entorno regulado: desplegar el runtime C++17 en infraestructura air-gapped con trazabilidad IEC 62304 e ISO 13485 para clasificación de documentos.
-- Recuperación multimodal en informes: combinar texto y hallazgos de imagen (visión) para búsqueda cruzada en archivos radiológicos y notas asociadas.
-- Pipelines de metrología y validación: usar la inferencia determinista y las firmas NIST FIPS 205 para verificar reproducibilidad de resultados en auditorías regulatorias.
-- Indexación de historiales a gran escala en hardware heterogéneo: ejecutar en Tenstorrent Blackhole, AMD MI50 o TPU v6e según disponibilidad, manteniendo paridad numérica en FP32.
+
+- Recuperacion documental en ensayos clinicos: indexar protocolos, enmiendas y certificados de analisis en un indice vectorial y consultarlo sin salida a internet, lo que encaja con el requisito de facility-first que declara el autor.
+- Busqueda semantica en registros de farmacovigilancia: agrupar notificaciones adversas por similitud conceptual para triaje previo a revision humana, usando el modelo como encoders de frases.
+- Asistencia a la redaccion regulatoria: dado un borrador de seccion de ficha tecnica, recuperar los pasajes mas proximos del corpus de referencia mediante embeddings y pasarselos a un modelo generador en un pipeline segregado.
+- Deduplicacion de historiales clinicos: calcular similitudes entre registros para detectar duplicados y errores de identidad antes de la carga en el HIS del hospital.
+- Clasificacion de literatura biomedica: generar embeddings de abstracts de PubMed y entrenar un clasificador ligero de temas o relevancia sobre esas representaciones.
+- Despliegue en laboratorios sin conectividad: instalacion en equipos AMD EPYC 7542 con aceleradores locales y montajes de solo lectura de los pesos, sin pila Python en el camino de inferencia.
+- Auditoria de integridad de modelos: verificar firmas post-cuanticas y el manifiesto CycloneDX 1.5 antes de admitir el modelo en el sistema de calidad ISO de la organizacion.
 
 ## Benchmarks y rendimiento
-No se han publicado resultados de benchmarks en la información disponible. La model card menciona auditorías internas (225.113 células, 1.180 millones de tokens, 6 puertas de remediación Kolmogorov-Dumitrescu) y dossiers de re-adjudicación, pero no incluye métricas estándar como MMLU, MTEB o recuperación@k con valores numéricos comparables.
+
+No se han publicado resultados de benchmarks en la informacion disponible. La model card no aporta cifras de MMLU, MTEB, BEIR, recuperacion, latencia ni throughput; solo afirmaciones cualitativas sobre preservacion de coseno en PubMed-20 y de rango de matrices, sin valores numericos asociados.
 
 ## Requisitos de hardware
-- VRAM estimada: no disponible de forma explícita. Un backbone de ~440M parámetros en 4 bits requiere del orden de 0,25-0,3 GB para pesos, más overhead de activaciones y tablas HLUT; el repo completo ocupa 1,1 GB.
-- GPU recomendadas: la model card cita explícitamente AMD MI50 (gfx906, ROCm), NVIDIA Blackwell (sm120/sm121a, CUDA 13.0, DGX Spark GB10), Google Cloud TPU v6e (Trillium, v6e-1/v6e-8) y TPU v5e-1, además de Colab con JAX/Pallas.
-- Aceleradores específicos: Tenstorrent Blackhole P150A con tt-metalium y 3 nodos en anillo FABRIC_1D_RING (4,8 Tbps, K=3, num_links=4), con pesos en L1 SRAM on-die (0 B en GDDR6).
-- CPU: AVX2 soportado; binario C++17 bare-metal sin Python.
-- Consumer GPU: no se confirma compatibilidad con GPUs de consumo; el runtime declara soporte ROCm gfx906 y CUDA sm120/sm121a.
-- Opciones de despliegue: runtime propio bespoke-ontology-cpp17; no se mencionan vLLM, llama.cpp, Ollama ni TGI.
+
+- VRAM estimada: no disponible. El repositorio ocupa 1,2 GB, pero es una superposicion incremental y no refleja el peso completo en memoria del modelo base.
+- Hardware objetivo declarado por el autor: 5 unidades AMD Instinct MI50 (gfx906) con 3 x Tenstorrent Blackhole P150A, Google Cloud TPU Trillium v6e, NVIDIA Blackwell SM120 o DGX Spark SM121a, con host AMD EPYC 7542.
+- GPU de consumo: no disponible; el autor plantea explicitamente un perfil de despliegue de centro de datos, no de consumidor.
+- Opciones de despliegue: binarios C++17 propietarios de la libreria bespoke-ontology-cpp17. No se mencionan vLLM, llama.cpp, Ollama, TGI ni soporte de pipeline de Hugging Face.
 - Latencia y throughput: no disponibles.
+- Nota: la model card indica que los pesos se montan en modo O_RDONLY y que la inferencia no enlaza librerias de red, lo que condiciona la integracion a un servicio local en 127.0.0.1.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Licencia | Disponibilidad |
+| Modelo | Tipo | Contexto | Licencia | Estado |
 |---|---|---|---|---|
-| EmbeddingGemma-Biomed-WHT128-HLUT4 | ~440M activos (total no disponible) | 8192 | health-ai-developer-foundations | Hugging Face (48 descargas) |
-| google/embeddinggemma-biomed | No disponible en la información | No disponible en la información | health-ai-developer-foundations | Hugging Face (modelo base) |
-| EmbeddingGemma (familia Google) | No disponible en la información | No disponible en la información | Gemma terms | Hugging Face |
+| EmbeddingGemma-Biomed-WHT128-HLUT4 (este) | Embeddings biomedicos, cuantizado | no disponible | HAI-DEF | Retirado, linea base historica Wave 11 |
+| EmbeddingGemma-Biomed-E8-RANS4 | Embeddings biomedicos, ~4,0 bpw, retícula E8 + rANS | no disponible | HAI-DEF | Activo, Wave 12 |
+| EmbeddingGemma-Biomed-E8-RANS3 | Embeddings biomedicos, ~3,0 bpw, retícula E8 + rANS | no disponible | HAI-DEF | Activo, Wave 12 |
+| google/embeddinggemma-biomed | Embeddings biomedicos originales (BF16/FP32) | no disponible | HAI-DEF | Activo, upstream |
 
-No se dispone de datos de rendimiento ni de especificaciones detalladas de los modelos comparables en la información proporcionada, por lo que la comparación se limita a licencia y disponibilidad.
+Este checkpoint es una version comprimida del modelo base, mientras que las variantes E8-RANS4 y E8-RANS3 se generan directamente desde BF16/FP32 sin doble cuantizacion. No se aportan datos numericos de calidad para comparar entre ellas mas alla de las afirmaciones del autor.
 
 ## Limitaciones y advertencias
-- Solo se declara soporte de inglés; el rendimiento en castellano u otros idiomas no está verificado.
-- La cuantización a 4 bits con HLUT4 puede degradar la precisión de los embeddings frente al modelo base; no se publican métricas de degradación.
-- No hay benchmarks públicos que permitan validar las afirmaciones de paridad FP32 o de estabilidad numérica.
-- La licencia health-ai-developer-foundations impone términos específicos de Google para uso sanitario; es necesario revisar el enlace de licencia antes de uso comercial.
-- La model card contiene numerosas afirmaciones regulatorias y de auditoría (ISO, FDA, NIST) sin verificación independiente en la información disponible; deben tratarse como declaraciones del autor.
-- El runtime bespoke-ontology-cpp17 es una librería no estándar; la integración con ecosistemas habituales (transformers, sentence-transformers) no está documentada.
-- Riesgo de alucinación no aplica directamente al ser un modelo de embeddings, pero la calidad de la recuperación depende de la calibración de similitudes tras la cuantización.
-- El repositorio es reciente (creado en diciembre de 2026 según metadatos) y con muy pocas descargas, lo que limita la evidencia de uso en producción.
+
+- Repositorio retirado y congelado como archivo historico. El propio autor recomienda migrar a EmbeddingGemma-Biomed-E8-RANS4 o a EmbeddingGemma-Biomed-E8-RANS3, por lo que no deberia usarse en despliegues nuevos.
+- Modelo exclusivamente de embeddings en ingles: no realiza generacion, razonamiento generativo, tool calling ni tareas multilingues.
+- El autor declara un perfil de inferencia propio (biblioteca bespoke-ontology-cpp17) y un flujo de despliegue alejado de las herramientas estandar; la integracion exige compilar y auditar los binarios.
+- Ausencia de benchmarks publicados: las afirmaciones de preservacion de rango, conformidad con 8/8 secciones de FDA BLA 125433 y equivalencia metrologica entre silicios proceden solo de la model card y no son verificables con los datos disponibles.
+- Riesgo de alucinacion: no disponible en sentido generativo, pero la recuperacion derivada de embeddings puede devolver pasajes semanticamente proximos y clinicamente incorrectos; el filtrado y la revision humana siguen siendo necesarios.
+- Licencia HAI-DEF de Google con terminos especificos para el modelo base; cualquier uso comercial o clinico exige cumplir con dichos terminos antes de su puesta en produccion.
+- Volumen de descargas bajo (95) y fecha de creacion reciente (18 de diciembre de 2026), lo que implica poca validacion independiente por parte de la comunidad.
 
 ## Enlaces
-- Hugging Face: https://huggingface.co/kapitoshkina-ai/EmbeddingGemma-Biomed-WHT128-HLUT4
+
+- Modelo en Hugging Face: https://huggingface.co/kapitoshkina-ai/EmbeddingGemma-Biomed-WHT128-HLUT4
 - Modelo base: https://huggingface.co/google/embeddinggemma-biomed
-- Licencia: https://developers.google.com/health-ai-developer-foundations/terms
-- Auditoría v1.0.2: iso-audit-pack/V102_TP3_RING_ISO_AUDIT_REPORT.md (ruta relativa en el repo)
-- Dossier de cierre ronda 2: docs/embeddinggemma_biomed_edition_a1_round2_closure_and_readjudication_dossier.pdf
-- Dossier de revisión adversarial: docs/embeddinggemma_biomed_edition_a1_csw_adversarial_peer_review_dossier.pdf
-- Monografía de estudio: docs/embeddinggemma_biomed_kolmogorov_matryoshka_study_monograph.pdf
+- Sucesor E8-RANS4: https://huggingface.co/kapitoshkina-ai/EmbeddingGemma-Biomed-E8-RANS4
+- Sucesor E8-RANS3: https://huggingface.co/kapitoshkina-ai/EmbeddingGemma-Biomed-E8-RANS3
+- Terminos de licencia HAI-DEF: https://developers.google.com/health-ai-developer-foundations/terms

@@ -2,95 +2,117 @@
 
 ## Resumen
 
-stella-en-400M-v5-doc-onnx es la conversion a ONNX del codificador de documentos del modelo de embeddings `NovaSearch/stella_en_400M_v5`, publicada por DylanCouzon como parte de la familia Constella de Qdrant. Su funcion es convertir documentos en ingles en vectores normalizados de 1024 dimensiones que se indexan en una base vectorial; las consultas se codifican despues con codificadores especificos (`constella-zero` o `constella-nano`) que comparten el mismo espacio vectorial. El artefacto no entrena ni ajusta pesos: replica en ONNX el camino de documentos del modelo original.
+Stella 400M ONNX es una exportación en formato ONNX del modelo de embeddings `NovaSearch/stella_en_400M_v5`, publicada por DylanCouzon como parte de la familia Constella (repositorio original de Qdrant). Se trata de un codificador de documentos en inglés para recuperación asimétrica dual-encoder: genera vectores densos de 1.024 dimensiones a partir de pasajes de texto plano, con pooling y normalización incluidos en el propio grafo ONNX, de modo que se puede construir un índice vectorial sin PyTorch.
 
-La relevancia practica esta en que elimina la dependencia de PyTorch y de `trust_remote_code` en el momento de la indexacion, incluye pooling y normalizacion dentro del grafo y esta pensado para ejecutarse con FastEmbed. El modelo base Stella deriva de `Alibaba-NLP/gte-large-en-v1.5` y conserva su licencia MIT.
+La relevancia de esta variante es operativa: los documentos se embeben una sola vez con este modelo y la colección resultante puede consultarse con tres codificadores de consulta distintos (Zero, Nano y Stella) que se intercambian en caliente sin re-embeder documentos ni reconstruir el índice. El modelo base tiene 400 millones de parámetros, ventana de 512 tokens y licencia MIT, y su exportación ONNX mantiene una similitud coseno mínima de 0,99999988 frente a la referencia en PyTorch sobre 259 pasajes de prueba.
 
-Se trata de un research preview: el soporte nativo en FastEmbed requiere una rama de previsualizacion y la evaluacion publicada se limita a los resultados descritos en las model cards, con un benchmark BEIR completo aun en curso. La longitud maxima de entrada es de 512 tokens y el modelo es exclusivamente ingles.
+El repositorio ocupa 1,7 GB y se distribuye a través de FastEmbed (>=0.10.0) de Qdrant, con tags de FastEmbed, ONNX y recuperación. La última actualización del repositorio es del 23 de diciembre de 2026.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer Stella 400M (encoder, derivado de gte-large-en-v1.5) |
-| Parametros totales | 400M (aproximado, segun denominacion del modelo base) |
-| Parametros activos | no aplica (modelo denso) |
-| Longitud de contexto | 512 tokens (truncado) |
-| Tipos de cuantizacion | fp32 unicamente; no se incluye grafo fp16 (la conversion fp16 no alcanzo precision suficiente) |
-| Idiomas soportados | ingles |
+| Arquitectura | Transformer encoder (dual-encoder asimétrico; pooling y normalización incluidos en el export ONNX) |
+| Parametros totales | 400M (según `NovaSearch/stella_en_400M_v5`) |
+| Parametros activos | No aplica (no es MoE) |
+| Longitud de contexto | 512 tokens |
+| Tipos de cuantizacion | ONNX (export cuantizado respecto al checkpoint base; no se detallan variantes de precisión en la información disponible) |
+| Idiomas soportados | Inglés (`en`) |
 | Licencia | MIT |
-| Formato de pesos | ONNX (opset 17, operadores estandar, sin initializers de datos externos) |
-| Dimension de salida | 1024, vector normalizado L2 en fp32 |
-| Tamano del grafo | aproximadamente 1,75 GB |
-| Entradas | `input_ids` y `attention_mask` (int64); no soporta `token_type_ids` ni secuencias emparejadas |
-| Pooling | media enmascarada sobre `last_hidden_state` seguida de `2_Dense_1024` y normalizacion L2 |
-| Libreria | FastEmbed (rama de previsualizacion Constella) |
-| SHA-256 del grafo | `fe31555e2b40767e17487885fb67dcdf0dcee11bef31f42478e55c1ec69a4ea9` |
+| Formato de pesos | ONNX (con pooling y normalización integrados) |
 
 ## Arquitectura y entrenamiento
 
-El modelo es un encoder transformer denso de aproximadamente 400M parametros heredado de Stella, que a su vez desciende de `Alibaba-NLP/gte-large-en-v1.5`. El grafo ONNX implementa exclusivamente el camino de documentos: aplica media enmascarada sobre la ultima capa oculta, una proyeccion densa a 1024 dimensiones y normalizacion L2, devolviendo un array de forma `(batch, 1024)`. El tokenizador usa padding dinamico y trunca a 512 tokens.
+Se trata de un codificador tipo transformer de 400 millones de parámetros heredado de `NovaSearch/stella_en_400M_v5`, un modelo de embeddings textuales en inglés. El export ONNX está pensado como codificador de documentos de un sistema dual-encoder asimétrico: los documentos se codifican con este modelo y las consultas se codifican con codificadores separados (Zero, Nano o Stella) cuyas representaciones viven en el mismo espacio de 1.024 dimensiones, vivo que permite intercambiar el codificador de consulta sin tocar el índice.
 
-No se realizo entrenamiento, fine-tuning ni destilacion durante la conversion; los pesos son los del checkpoint original fijado en la revision `ffeb2b7ee715c226d4ffe5e4619f7dbb48624c20`. La exportacion se hizo con `torch.onnx.export`, opset 17 y constant folding. La fidelidad de la conversion se valido sobre 259 pasajes de Natural Questions: la similitud coseno minima entre ONNX en CPU y PyTorch fue de 0,99999988 con un error absoluto maximo de 3,76e-07; entre ONNX en CUDA y ONNX en CPU fue de 1,000000 con error maximo de 9,07e-05. Las normas de salida quedaron entre 0,999999 y 1,000001, y la codificacion individual o en lote irregular produjo resultados identicos bit a bit.
+El export integra en el grafo ONNX el pooling y la normalización, de forma que las salidas son directamente comparables por producto escalar (equivalente a similitud coseno). No se proporcionan en la información disponible detalles sobre número de tokens de entrenamiento, composición del dataset, técnicas de alineamiento (RLHF/DPO) ni innovaciones concretas de entrenamiento, más allá de la exposición previa del modelo Stella a los datasets ArguAna, FiQA y FEVER, que el autor documenta como caveat de evaluación.
 
 ## Capacidades
 
-- Generacion de embeddings de documentos en ingles con 1024 dimensiones normalizadas, listas para indices de similitud coseno.
-- Extraccion de caracteristicas (`feature-extraction`) sin dependencias de PyTorch ni ejecucion de codigo remoto.
-- Pooling y normalizacion integrados en el grafo, lo que simplifica el pipeline de indexacion.
-- Compatibilidad de espacio vectorial con los codificadores de consulta `constella-zero` y `constella-nano`, intercambiables sin reindexar.
-- Inferencia en CPU y CUDA con resultados practicamente identicos.
-- Soporte de lotes con padding dinamico.
-- No soporta tool calling, agentes, razonamiento multi-paso, vision ni audio: es un modelo puramente de representacion vectorial.
-- No soporta consultas: no aplica el prompt `s2p_query` del modelo Stella original.
+- Generación de embeddings densos de documentos en inglés (feature-extraction).
+- Recuperación asimétrica: documentos codificados con este modelo y consultas codificadas con Zero, Nano o Stella, compartiendo un espacio vectorial de 1.024 dimensiones.
+- Inclusión de pooling y normalización en el export ONNX, lo que permite comparar por producto escalar sin capas adicionales.
+- Compatible con FastEmbed (`>=0.10.0`) de Qdrant, sin carga de código remoto personalizado desde el Hub.
+- Diseñado para indexación de pasajes de hasta 512 tokens; los documentos más largos deben dividirse en pasajes antes de la indexación.
+- No soporta visión, audio, tool calling ni generación de texto: es exclusivamente un modelo de embeddings.
+- Capacidades multilingües: solo inglés.
 
 ## Casos de uso
 
-- Indexacion masiva de documentacion tecnica: el modelo convierte cada fragmento de hasta 512 tokens en un vector de 1024 dimensiones que se almacena en Qdrant u otra base vectorial, con la ventaja de ejecutarse en ONNX sin PyTorch en el servidor de indexacion.
-- Busqueda semantica en corpus en ingles con arquitectura asimetrica: se indexan los documentos una sola vez con este artefacto y se experimenta con distintos codificadores de consulta sin reconstruir la coleccion, algo util para comparar calidad de recuperacion entre `constella-zero` y `constella-nano`.
-- RAG sobre bases de conocimiento internas: los pasajes se codifican por lotes con padding dinamico y se almacenan en un indice coseno; en tiempo de consulta solo se ejecuta el codificador de consulta, mas ligero.
-- Deduplicacion y agrupacion de documentos: la similitud coseno entre embeddings normalizados permite detectar pasajes casi identicos en corpus de soporte, articulos o tickets.
-- Clasificacion y clustering no supervisado de textos: los vectores sirven como caracteristicas para k-means, SVM o regresion logistica en tareas de enrutamiento de contenido en ingles.
-- Filtrado previo en pipelines de moderacion o curacion: comparar cada documento nuevo contra un conjunto de referencia de documentos problematicos mediante similitud vectorial.
-- Recuperacion en entornos sin GPU dedicada para indexacion: al ser ONNX con operadores estandar, se puede ejecutar en CPU con FastEmbed en maquinas de indexacion convencionales.
+- Búsqueda semántica sobre base documental de producto: se indexan pasajes de manuales o artículos de ayuda con este ONNX una sola vez y las consultas de usuario se codifican con Zero o Nano según el presupuesto de latencia, sin re-embeder nada al cambiar de codificador de consulta.
+- Atención al cliente y bases de conocimiento: consultas cortas del tipo "olvidé mi contraseña" recuperan el pasaje correcto apuntando a un índice de 1.024 dimensiones con `query_embed` del codificador de consulta elegido; los 512 tokens permiten chunks de FAQ completos.
+- Búsqueda híbrida en Qdrant: combinación de este índice denso con un índice disperso BM25 mediante distribution-based score fusion (DBSF), escenario para el que el autor publica una mejora media en BEIR-15 de 51,10 frente a 50,81 del sistema denso solo.
+- Despliegue en entornos sin PyTorch: al exportarse a ONNX con pooling y normalización, se puede construir el índice en infraestructura ligera (contenedores, servicios CPU) usando exclusivamente FastEmbed u ONNX Runtime.
+- Recuperación en servicios CPU con objetivos de coste: el autor reporta 605–653 consultas por segundo en una instancia CPU de 8 vCPU a 0,395 USD/hora con los codificadores de consulta Zero y Nano, con coste estimado de 0,17–0,18 USD por millón de consultas.
+- RAG en pipelines de datos en producción: usar este modelo como paso de indexación reutilizable y decidir el codificador de consulta por ruta (Zero para latencia mínima, Nano para búsqueda contextual en CPU, Stella para máxima relevancia) según el tipo de petición.
+- Migración de un índice existente de Stella a un servicio más ligero: los documentos no se re-embeben porque Zero y Nano producen consultas en el mismo espacio que este codificador de documentos.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible. La model card indica que la evaluacion publicada se limita a los resultados descritos en las model cards de la familia Constella y que el benchmark BEIR completo esta en curso. Los unicos datos numericos publicados son las metricas de fidelidad de la conversion ONNX frente a PyTorch, recogidas en la seccion de arquitectura.
+Los datos publicados corresponden a la familia Constella y comparan los tres codificadores de consulta sobre el índice de documentos generado por este modelo. BEIR-15 es la media de 15 datasets BEIR en escala 0–100; la codificación se midió con cuatro hilos CPU en un Apple M5 Pro, 100 consultas de 5–12 palabras (un diferencial de codificación de consulta, no de documentos).
+
+| Codificador de consulta | BEIR-15 nDCG@10 | Mediana de codificación (ms) | Pico de consultas/s (NQ) | Coste computo por millón de consultas |
+|---|---:|---:|---:|---:|
+| Zero | 45,72 | 0,044 | 653 | 0,17 USD |
+| Nano | 50,81 | 2,25 | 605 | 0,18 USD |
+| Stella | 56,14 | 31,6 | 22 | 4,91 USD |
+
+Sistemas de recuperación y baselines publicados sobre BEIR-15:
+
+| Sistema | nDCG@10 medio (0–100) |
+|---|---:|
+| BM25 | 40,06 |
+| Zero | 45,72 |
+| Zero + BM25 | 49,33 |
+| Nano | 50,81 |
+| Nano + BM25 | 51,10 |
+| BGE-small-en-v1.5 (índice propio) | 51,71 |
+| Stella | 56,14 |
+
+Adicionalmente, el autor publica una comparación registrada en la que Nano supera a BGE-small por 1,76 puntos en cuatro datasets sin exposición previa de Stella y por 2,74 en seis; BGE-small obtuvo una puntuación superior en el conjunto BEIR-15 completo. En Natural Questions, Zero gestionó aproximadamente un 8 % más de consultas por segundo que Nano midiendo codificación y búsqueda conjuntas.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: aproximadamente 1,75 GB para los pesos fp32 mas el overhead de activaciones; en la practica, entre 2 y 3 GB para lotes pequenos. No hay grafo fp16 disponible.
-- GPU recomendadas: cualquier GPU con al menos 4 GB de memoria, como RTX 3060, RTX 4060 o superiores; A100 y H100 para indexacion de alto throughput por lotes.
-- Cabe en GPU de consumo: si, en la mayoria de tarjetas con 4 GB o mas.
-- Despliegue: FastEmbed con la rama de previsualizacion Constella (`fastembed>=0.9.0`); al ser ONNX estandar, tambien es desplegable con ONNX Runtime directamente. No se mencionan integraciones con vLLM, llama.cpp, Ollama ni TGI, que no aplican a un modelo de embeddings de este tipo.
-- Latencia y throughput: no disponibles en la informacion proporcionada.
+- VRAM estimada para inferencia: no se publica un dato de VRAM; el modelo base es de 400M parámetros y el export ONNX está diseñado para ejecutarse en CPU. En precisión FP32 rondaría los 1,6 GB de pesos; con ONNX el consumo depende de la precisión del export, no detallada.
+- GPU recomendadas: no se especifican. El autor valida y mide en CPU (Apple M5 Pro con cuatro hilos y servidor de 8 vCPU); el modelo no requiere GPU.
+- ¿Cabe en GPU de consumo?: previsiblemente sí, pero no hay confirmación explícita en la información disponible.
+- Opciones de despliegue: FastEmbed `>=0.10.0` (ruta documentada sin código remoto personalizado), ONNX Runtime, búsqueda sobre Qdrant con 1.024 dimensiones y métrica coseno, y despliegue de servicio de consultas con Zero y Nano.
+- Latencia y throughput: mediana de codificación de consulta de 0,044 ms (Zero), 2,25 ms (Nano) y 31,6 ms (Stella) en Apple M5 Pro con cuatro hilos; pico de 653 / 605 consultas por segundo (Zero / Nano) en una instancia de 8 vCPU con Qdrant Edge.
+- Nota: el throughput de indexación de documentos no está medido en la información disponible.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Dimension | Idiomas | Licencia | Formato |
-|---|---|---|---|---|---|---|
-| stella-en-400M-v5-doc-onnx | 400M | 512 | 1024 | ingles | MIT | ONNX |
-| NovaSearch/stella_en_400M_v5 | 400M | 512 | 1024 | ingles | MIT | safetensors (PyTorch) |
-| Alibaba-NLP/gte-large-en-v1.5 | 434M | 8192 | 1024 | ingles | Apache-2.0 | safetensors (PyTorch) |
+| Modelo | Parámetros | Contexto | BEIR-15 nDCG@10 | Licencia | Distribución |
+|---|---:|---:|---:|---|---|
+| DylanCouzon/stella-en-400M-v5-doc-onnx (7 este) | 400M | 512 | Aporta el índice; 45,72–56,14 según codificador de consulta | MIT | ONNX vía FastEmbed |
+| NovaSearch/stella_en_400M_v5 (original) | 400M | 512 | 56,14 | MIT | safetensors y código remoto de Sentence Transformers, con prompt `s2p_query` |
+| Qdrant/constella-zero | No disponible | No disponible | 45,72 | No disponible | No disponible |
+| Qdrant/constella-nano | No disponible | No disponible | 50,81 | No disponible | No disponible |
+| BGE-small-en-v1.5 | No disponible | No disponible | 51,71 (índice propio) | No disponible | No disponible |
 
-La diferencia principal frente al modelo Stella original es el formato y la ausencia de dependencias de PyTorch; las capacidades de representacion son las mismas, ya que los pesos no se modificaron. Frente a gte-large-en-v1.5, el modelo Stella incorpora ajuste adicional para recuperacion, aunque la informacion disponible no detalla el proceso. No se dispone de datos de rendimiento comparativo entre estos modelos en la informacion proporcionada.
+La diferencia clave frente a `NovaSearch/stella_en_400M_v5` es que el original requiere cargar código Python remoto de Sentence Transformers y añadir el prompt `s2p_query` en las consultas, mientras que esta exportación ONNX se ejecuta sin código remoto y se integra con FastEmbed, a costa de depender de los codificadores de consulta de la familia Constella para el máximo rendimiento.
 
 ## Limitaciones y advertencias
 
-- El artefacto codifica exclusivamente documentos; no aplica el prompt de consulta de Stella. Usarlo como codificador de consultas sin prompt produce resultados incorrectos.
-- Modelo solo en ingles y con truncado a 512 tokens; los documentos mas largos pierden contenido.
-- No se incluye grafo fp16 porque la conversion alcanzo una similitud coseno minima de 0,662 frente a la referencia fp32, insuficiente para su publicacion.
-- El modelo de 400M parametros y 1,75 GB esta pensado para indexacion, no para servir consultas de baja latencia.
-- La compatibilidad con los codificadores Constella implica compartir espacio vectorial, no igual calidad de recuperacion entre ellos.
-- Es un research preview: el soporte nativo en FastEmbed requiere una rama de previsualizacion y el benchmark BEIR completo no esta publicado.
-- Riesgo de alucinacion y sesgos: no aplica directamente al ser un modelo de embeddings, pero los sesgos del corpus de entrenamiento de Stella pueden reflejarse en la similitud semantica y en los resultados de recuperacion.
-- La licencia MIT permite uso comercial, pero conviene verificar las condiciones del modelo base y de gte-large-en-v1.5 (Apache-2.0) en la cadena de procedencia.
+- Solo inglés: el modelo no cubre otros idiomas.
+- Ventana de 512 tokens: los documentos largos deben dividirse en pasajes antes de la indexación, con el coste de gestión de metadatos que ello implica.
+- Para la mejor recuperación con el propio Stella es necesario el checkpoint original con su prompt `s2p_query`; esta exportación está pensada para trabajar con codificadores de consulta Zero o Nano, que puntúan por debajo de Stella en BEIR-15.
+- Exposición previa a benchmarks: Stella declara exposición previa a ArguAna, FiQA y FEVER y el desarrollo de Constella usó dos foros de CQADupStack, por lo que las métricas BEIR-15 no deben interpretarse como una evaluación completamente ciega.
+- BGE-small-en-v1.5 obtuvo mejor puntuación media en BEIR-15 que los codificadores de consulta Zero y Nano; las ventajas de Constella se concentran en despliegue y coste, no en un techo de calidad superior.
+- El benchmark de consultas por segundo es exploratorio, con configuración de búsqueda distinta para cada codificador y por tanto puntuaciones de relevancia no idénticas; la comparación de velocidad y relevancia debe tratarse con cautela.
+- La búsqueda híbrida publicada requiere un índice disperso adicional y fusión DBSF en Qdrant.
+- Para usar el checkpoint original con Sentence Transformers hay que habilitar `trust_remote_code` y revisar el código remoto antes; la ruta FastEmbed evita esa carga.
+- Alucinaciones: al ser un modelo de embeddings no genera texto, pero los errores de recuperación (pasajes irrelevantes) se trasladan a los sistemas RAG que lo consumen.
+- En la información disponible no aparecen otros sesgos documentados (género, raza, dominios) ni advertencias de licencia adicionales a la MIT, que permite uso comercial, modificación y redistribución manteniendo el aviso de copyright.
 
 ## Enlaces
 
 - Repositorio Hugging Face: https://huggingface.co/DylanCouzon/stella-en-400M-v5-doc-onnx
 - Modelo base: https://huggingface.co/NovaSearch/stella_en_400M_v5
-- Codificador de consulta constella-zero: https://huggingface.co/Qdrant/constella-zero
-- Codificador de consulta constella-nano: https://huggingface.co/Qdrant/constella-nano
-- Modelo origen de la arquitectura: https://huggingface.co/Alibaba-NLP/gte-large-en-v1.5
+- Codificador de consulta Zero: https://huggingface.co/Qdrant/constella-zero
+- Codificador de consulta Nano: https://huggingface.co/Qdrant/constella-nano
+- Cabecera de la familia Constella: https://huggingface.co/Qdrant/constella-zero/resolve/main/assets/banner.png
+- Biblioteca FastEmbed: https://github.com/qdrant/fastembed
+- Evidencia de evaluación (BEIR-15, método y resultados por dataset): https://github.com/Dylancouzon/asymmetric-dual-encoders/blob/main/m15/EVIDENCE.md
+- Benchmark exploratorio: https://github.com/Dylancouzon/asymmetric-dual-encoders/blob/main/m15/PAPER.md
+- Documentación de fusión DBSF en Qdrant: https://qdrant.tech/documentation/concepts/hybrid-queries/#distribution-based-score-fusion-dbsf

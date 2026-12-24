@@ -2,88 +2,96 @@
 
 ## Resumen
 
-MicroDuck Arena Sock Splitter es una política de control entrenada por el usuario cagataydev para el reto "Sock Heist 6m" de la competición MicroDuck Arena, impulsada por Pollen Robotics. El modelo resuelve una tarea de locomoción y control en simulación: un robot bípedo (MicroDuck) debe completar una carrera de 6 metros con paradas sorpresa, deteniéndose cuando el comando de velocidad cae a cero y reanudando la marcha sin perder el equilibrio.
+MicroDuck Arena Sock Splitter es una política de control entrenada por el usuario cagataydev para el reto "6 m Sock Heist" de MicroDuck Arena, una competición de simulación de robótica impulsada por Pollen Robotics. El modelo resuelve una tarea de locomoción con paradas por sorpresa: un pato robótico debe correr 6 m, detenerse cuando el comando de velocidad baja a cero porque un gigante se gira, esperar la señal de vía libre y reanudar la marcha sin perder el equilibrio.
 
-Se trata de una política de robótica exportada en formato ONNX, con 61 valores de entrada y 14 objetivos articulares de salida a 50 Hz. Fue entrenada con PPO en mjlab usando 4.096 mundos paralelos y el checkpoint exportado corresponde al paso 300. Su relevancia es acotada: es una entrada de competición con resultado oficial de 16,932 s y 5/5 finalizaciones, pensada exclusivamente para evaluación en simulación y no validada para robots físicos.
+Técnicamente se trata de un modelo de política (policy) exportado a ONNX, con 61 valores de entrada y 14 objetivos articulares de salida a 50 Hz, entrenado mediante PPO con mjlab sobre 4.096 mundos paralelos. El checkpoint exportado es el 300 y logra un tiempo oficial de 16,932 s con 5/5 finalizaciones en la Arena.
+
+Su relevancia es acotada pero clara: es un ejemplo reproducible de entrenamiento masivo en simulación con librerías open source (mjlab, MicroDuck), útil para investigadores en aprendizaje por refuerzo aplicado a control robótico y para participantes en la competición. No es un modelo de lenguaje ni de visión, y no está validado para robots físicos.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Política de control entrenada con PPO (mjlab); red neuronal no especificada en detalle |
-| Parametros totales | no disponible |
-| Parametros activos | no disponible |
-| Longitud de contexto | no disponible (no es un modelo de lenguaje; entrada de 61 valores, salida de 14 objetivos articulares a 50 Hz) |
-| Tipos de cuantizacion | no disponible |
-| Idiomas soportados | no disponible (modelo de robótica, sin capacidades lingüísticas) |
-| Licencia | no disponible |
+| Arquitectura | Política neuronal de control entrenada con PPO (mjlab); arquitectura interna de la red no especificada en la model card |
+| Parametros totales | No disponible |
+| Parametros activos | No aplica (no es MoE) |
+| Longitud de contexto | No aplica (política de control; entrada de 61 valores, salida de 14 objetivos articulares a 50 Hz) |
+| Tipos de cuantizacion | No disponible; el artefacto se distribuye en ONNX |
+| Idiomas soportados | No aplica (modelo de robótica, no de lenguaje) |
+| Licencia | No disponible |
 | Formato de pesos | ONNX (policy.onnx) |
 
 ## Arquitectura y entrenamiento
 
-El modelo es una política de control para robótica entrenada mediante PPO (Proximal Policy Optimization) con la librería mjlab, ejecutada en Hugging Face Jobs. El entrenamiento utilizó 4.096 mundos paralelos en la tarea Mjlab-SockHeist6m-MicroDuck de Pollen Robotics, con semilla 1. La exportación corresponde al checkpoint 300, seleccionado tras evaluar cada checkpoint con el evaluador de la Arena en Linux; además se probaron diez arranques adicionales que también se usaron para la selección del modelo.
+La model card describe una política de control aprendida por refuerzo con PPO (Proximal Policy Optimization) usando mjlab sobre Hugging Face Jobs, ejecutando 4.096 mundos paralelos en la tarea Mjlab-SockHeist6m-MicroDuck de Pollen Robotics, con semilla 1. El export corresponde al checkpoint 300. La arquitectura interna de la red (capas, tamaño de embeddings, etc.) no se detalla; la interfaz es la que define el entorno: entrada de 61 valores y salida de 14 objetivos articulares a 50 Hz.
 
-La política recibe un vector de 61 valores y produce 14 objetivos articulares a 50 Hz. El comando forward seleccionado es de 1,20 m/s, que es una entrada de control independiente de la velocidad real. La evaluación se realizó con Python 3.12 y la versión 5 del runner de la Arena.
+Cada checkpoint se evaluó con el evaluador de la Arena en Linux, y diez arranques adicionales sirvieron para seleccionar el comando de velocidad hacia delante (1,20 m/s), que es una entrada de control independiente de la velocidad real. No se menciona uso de RLHF, DPO ni fine-tuning instrumentado; el entrenamiento es puramente de RL en simulación.
 
 ## Capacidades
 
-- Control de locomoción bípeda en simulación para el robot MicroDuck.
-- Ejecución de una carrera de 6 metros con paradas sorpresa: detención cuando el comando de velocidad cae a cero y reanudación sin perder el equilibrio.
-- Generación de objetivos articulares a 50 Hz a partir de un vector de observación de 61 valores.
-- Evaluación reproducible mediante el evaluador oficial de la Arena (comando `arena score`).
+- Control de locomoción a 50 Hz con salida de 14 objetivos articulares.
+- Tarea específica: carrera de 6 m con paradas sorpresa cuando el comando de velocidad se anula, espera de la señal de vía libre y reanudación sin perder el equilibrio.
+- Consumo de una observación de 61 valores del entorno de simulación.
+- Evaluación oficial mediante la Arena (puntuación con cinco arranques estándar).
+- Integración con el CLI de la Arena para puntuar el modelo y para búsqueda de velocidades de comando en carreras.
 - No dispone de capacidades de generación de texto, visión, tool calling, agentes ni multilingüismo.
 
 ## Casos de uso
 
-- Evaluación en la competición MicroDuck Arena: la política puede puntuarse directamente con el evaluador oficial para el evento `sock-heist-6m`, obteniendo una métrica comparable con otras entradas.
-- Investigación en control con aprendizaje por refuerzo: sirve como referencia de una política PPO entrenada con 4.096 mundos paralelos en mjlab para estudiar escalado de entornos paralelos.
-- Estudio de arranque y parada en locomoción bípeda: el escenario de paradas sorpresa permite analizar estabilidad al detener y reanudar la marcha.
-- Reproducción de experimentos: el repositorio incluye manifiesto, datos de evaluación y sumas de comprobación que permiten reproducir la evaluación en Linux.
-- Línea base para comparativas de políticas: su resultado oficial de 16,932 s y 5/5 finalizaciones puede usarse como referencia frente a nuevas políticas en la misma tarea.
-- Desarrollo de pipelines de evaluación en simulación: la integración con el runner de la Arena y el formato ONNX facilita automatizar pruebas de políticas en CI.
+- Investigación en aprendizaje por refuerzo continuo para control robótico: sirve como política de referencia en mjlab para comparar métodos de entrenamiento (PPO, SAC, etc.) sobre una tarea con paradas y arranques.
+- Participación en MicroDuck Arena: el modelo se puede puntuar directamente con `uv run arena score policy.onnx --event sock-heist-6m` y comparar con otras políticas publicadas.
+- Educación y demostraciones en simulación: el replay y el vídeo de la model card permiten visualizar un caso de control con fases de espera y reinicio, útil para explicar cómo un agente aprendido gestiona cambios de comando.
+- Evaluación y reproducción de pipelines de entrenamiento masivo: como referencia de una sesión con 4.096 mundos paralelos en Hugging Face Jobs y selección de checkpoint por rendimiento en Arena.
+- Generación de datos de imitación: las trayectorias de la política pueden usarse como fuente para entrenar políticas más pequeñas (destilación) o para inicializar RL en tareas sabidas.
+- Pruebas de entorno y herramientas: validar la compatibilidad entre versiones del evaluador, el entorno Mjlab-SockHeist6m y el runner v5 sobre Python 3.12.
 
 ## Benchmarks y rendimiento
 
 | Metrica | Resultado |
 |---|---|
-| Resultado oficial (Arena) | 16,932 s · 5/5 finalizaciones |
-| Ensayo independiente (Linux) | 16,932 s sobre los cinco arranques estándar, 5/5 finalizaciones |
-| Validación separada | 10/10 finalizaciones, media de 16,927 s |
-| Comando forward seleccionado | 1,20 m/s |
+| Tiempo oficial en Arena (5 arranques estándar) | 16,932 s |
+| Ratio de finalización oficial | 5/5 |
+| Validación independiente (10 arranques adicionales) | 10/10 finalizaciones, media 16,927 s |
+| Velocidad de comando seleccionada | 1,20 m/s (entrada de control) |
 
-No se han publicado resultados de benchmarks adicionales (MMLU, HumanEval, GSM8K u otros) en la información disponible, al no tratarse de un modelo de lenguaje.
+El resto de métricas de benchmark comparativas no están disponibles en la información de la model card.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible; el repositorio ocupa 0,0 GB y la política es un archivo ONNX de tamaño no especificado.
-- GPU recomendadas: no disponible.
-- Compatibilidad con GPU de consumo: no disponible.
-- Opciones de despliegue: ejecución mediante el runner de la Arena con Python 3.12 y la versión 5 del runner (`uv run arena score policy.onnx --event sock-heist-6m`); también puede cargarse como modelo ONNX en un runtime compatible.
-- Latencia y throughput estimados: no disponible; la política genera salidas a 50 Hz por diseño.
+- VRAM estimada: no disponible; el artefacto es un archivo ONNX de política de control y el repositorio pesa 0,0 GB, por lo que el modelo cabe en cualquier máquina capaz de ejecutar el entorno de simulación y el runtime de ONNX.
+- GPU recomendadas: no especificadas. El cuello de botella está en la simulación y en la evaluación de la Arena, no en la inferencia de la política.
+- Compatibilidad con GPU consumer: el modelo en sí debería ejecutarse en CPU o en cualquier GPU consumer para inferencia; la simulación Mjlab-SockHeist6m con 4.096 mundos paralelos requiere recursos superiores y no se recomienda para portátiles.
+- Opciones de despliegue: ejecución mediante el CLI de la Arena (`uv run arena score policy.onnx --event sock-heist-6m`); el export ONNX permite su integración en cualquier runtime ONNX.
+- Latencia y throughput: no disponibles. La salida a 50 Hz implica una restricción temporal de 20 ms por paso, pero la model card no publica mediciones de latencia.
 
 ## Comparativa con modelos similares
 
-No se dispone de información sobre otras políticas de la competición MicroDuck Arena ni de modelos comparables en la información proporcionada.
+No se ha aportado información sobre otras políticas publicadas para MicroDuck Arena en la búsqueda disponible.
 
-| Modelo | Parametros | Contexto | Rendimiento | Licencia | Disponibilidad |
-|---|---|---|---|---|---|
-| microduck-arena-sock-splitter | no disponible | no aplica | 16,932 s · 5/5 | no disponible | Hugging Face |
-| Alternativas comparables | no disponible | no disponible | no disponible | no disponible | no disponible |
+| Modelo | Parametros | Contexto | Rendimiento en Arena | Licencia |
+|---|---|---|---|---|
+| microduck-arena-sock-splitter | no disponible | no aplica | 16,932 s · 5/5 | no disponible |
+| Otras políticas de la Arena | no disponible | no aplica | no disponible | no disponible |
 
 ## Limitaciones y advertencias
 
-- El modelo está diseñado exclusivamente para simulación; no ha sido validado para robots físicos.
-- La licencia no está disponible, por lo que no se puede confirmar si se permite uso comercial.
-- El resultado oficial solo lo determina la Arena; las evaluaciones independientes son orientativas.
-- El comando forward de 1,20 m/s es una entrada de control y no equivale a la velocidad real alcanzada.
-- La CLI de la Arena busca velocidades de comando en carreras, por lo que puede seleccionar un ajuste distinto al indicado.
-- No se especifican sesgos, riesgos de alucinación ni limitaciones de idioma porque el modelo no procesa lenguaje natural.
-- El repositorio tiene un tamaño de 0,0 GB y cero descargas, lo que sugiere un uso muy limitado y poca validación comunitaria.
+- El modelo está pensado solo para simulación: la model card indica explícitamente que no ha sido validado en robots físicos y que debe mantenerse en simulación.
+- Licencia no disponible: no se puede asumir uso comercial libre; consultar al autor antes de reutilizarlo.
+- Tarea muy específica (carrera de 6 m con parada sorpresa); no generaliza a otras tareas de locomoción ni de control sin reentrenamiento.
+- La selección de checkpoint y de comando de velocidad se hizo con datos de evaluación adicionales (diez arranques), por lo que podría existir cierto sobreajuste a los criterios de selección.
+- Según la model card, para carreras el CLI busca velocidades de comando y puede seleccionar un ajuste distinto al de 1,20 m/s, así que el número oficial de 16,932 s depende del flujo de evaluación de Arena.
+- No se indica el número de parámetros ni la arquitectura de la red, lo que complica estimar costes de despliegue fuera del entorno de simulación.
 
 ## Enlaces
 
-- Hugging Face: https://huggingface.co/cagataydev/microduck-arena-sock-splitter
-- Arena (vídeo del resultado): https://huggingface.co/spaces/pollen-robotics/microduck-arena#/r/01MAB7AV3A93PRZGKD6TA5
-- Evaluador de la Arena: https://huggingface.co/spaces/pollen-robotics/microduck-arena
-- Reto MicroDuck (repositorio): https://github.com/pollen-robotics/microduck-challenges/tree/5cee942d8b434aafd395070facb659034aac3b5e
+- Modelo en Hugging Face: https://huggingface.co/cagataydev/microduck-arena-sock-splitter
 - Revisión de competición: https://huggingface.co/cagataydev/microduck-arena-sock-splitter/tree/a3b2cd173f221ac33e246050ba6c216323615d55
+- Arena de MicroDuck (Space): https://huggingface.co/spaces/pollen-robotics/microduck-arena
+- Vídeo de la Arena (arranque 5): https://huggingface.co/spaces/pollen-robotics/microduck-arena#/r/01MAB7AV3A93PRZGKD6TA5
+- Replay: https://huggingface.co/cagataydev/microduck-arena-sock-splitter/resolve/main/replay.mp4
+- Política ONNX: https://huggingface.co/cagataydev/microduck-arena-sock-splitter/resolve/main/policy.onnx
+- Manifiesto: https://huggingface.co/cagataydev/microduck-arena-sock-splitter/resolve/main/manifest.json
+- Datos de evaluación: https://huggingface.co/cagataydev/microduck-arena-sock-splitter/resolve/main/evaluation.json
+- Checksums: https://huggingface.co/cagataydev/microduck-arena-sock-splitter/resolve/main/SHA256SUMS
+- Resultados oficiales (official.json): ./official.json
+- Retos MicroDuck (GitHub): https://github.com/pollen-robotics/microduck-challenges/tree/5cee942d8b434aafd395070facb659034aac3b5e

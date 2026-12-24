@@ -2,47 +2,50 @@
 
 ## Resumen
 
-Neurobrix/CogVideoX-5b-I2V-nbx es una adaptación del modelo de generación de vídeo imagen-a-vídeo CogVideoX-5b-I2V de zai-org (Zhipu AI), empaquetada por Neurobrix para inferencia local mediante su runtime propio basado en Triton. El modelo conserva la arquitectura y los pesos del CogVideoX-5b-I2V original (un modelo de difusión de tipo DiT con unos 5.000 millones de parámetros) y añade compatibilidad con el formato NBX y el stack de ejecución de Neurobrix, orientado a reducir la dependencia de infraestructura cloud en cargas de generación de vídeo.
+Neurobrix/CogVideoX-5b-I2V-nbx es un reempaquetado del modelo de generacion de video a partir de imagen CogVideoX-5b-I2V de Zhipu AI (organizacion zai-org), distribuido por el autor Neurobrix bajo su propia libreria de inferencia local basada en kernels Triton. El modelo resuelve la tarea image-to-video: a partir de una imagen fija y un prompt textual genera una animacion coherente, manteniendo la composicion y los detalles del fotograma inicial.
 
-El interés de esta ficha radica en que permite ejecutar un modelo de vídeo de 5B en hardware local con un runtime optimizado, algo relevante para desarrolladores que necesitan pipelines de vídeo reproducibles sin depender de APIs externas. El repositorio ocupa 67,9 GB, está sujeto a la licencia CogVideoX y requiere acceso restringido (gated) en Hugging Face: hay que aceptar las condiciones antes de descargarlo.
+Con 5.000 millones de parametros, es la variante I2V del modelo de difusion de video abierto de Zhipu, pensada para ejecutarse en entornos con aceleracion GPU de consumo mediante kernels personalizados de Triton que evitan dependencias pesadas de infraestructura de servido. El repositorio ocupa 90,6 GB, lo que refleja pesos en precision completa junto con los recursos auxiliares (codificadores de texto/video y componentes de inferencia) necesarios para el pipeline completo.
 
-No se dispone de información publicada sobre idiomas soportados, cuantizaciones específicas ni benchmarks en la información proporcionada; todos esos apartados se marcan como no disponibles.
+Es relevante porque ofrece una via de despliegue local y autoalojada de un modelo de video de alta calidad, aunque el acceso esta restringido (gated) y sujeto a la licencia CogVideoX, por lo que su uso debe evaluarse con cuidado antes de integrarlo en produccion.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Difusión de tipo DiT (base: zai-org/CogVideoX-5b-I2V) |
-| Parametros totales | ~5.000 millones (según nombre y modelo base) |
+| Arquitectura | Difusion de video basada en transformer (DiT, variante CogVideoX), con codificador de texto integrado de tipo T5 |
+| Parametros totales | 5.000 millones (5b) |
 | Parametros activos | no disponible (no es MoE) |
 | Longitud de contexto | no disponible |
-| Tipos de cuantizacion | no disponible |
-| Idiomas soportados | no disponible |
-| Licencia | cogvideox-license (acceso restringido / gated) |
-| Formato de pesos | formato NBX (runtime Neurobrix); tamaño de repo 67,9 GB |
+| Tipos de cuantizacion | no disponible (el repo distribuye pesos de tamano completo; la libreria neurobrix no documenta modos de cuantizacion) |
+| Idiomas soportados | no disponible (los prompts se procesan con el codificador de texto base) |
+| Licencia | cogvideox-license (etiquetada como "other" en el repo) |
+| Formato de pesos | no disponible (repositorio de la libreria neurobrix, no documentado como safetensors/GGUF en la informacion disponible) |
 
 ## Arquitectura y entrenamiento
 
-El modelo hereda la arquitectura CogVideoX-5b-I2V de zai-org: un modelo de difusión con backbone transformer (DiT) condicionado por una imagen de entrada, que genera una secuencia de vídeo a partir de esa imagen. El paquete de Neurobrix añade un runtime de inferencia local basado en Triton y un formato de pesos propio (NBX), pensado para ejecutar el modelo sin depender de servicios cloud.
+El modelo es un reempaquetado de zai-org/CogVideoX-5b-I2V, un modelo de difusion de video condicionado por imagen (image-to-video). CogVideoX utiliza una arquitectura transformer de difusion (DiT) combinada con un codificador de texto para procesar el prompt en lenguaje natural y un mecanismo de condicionamiento por fotogramas iniciales para preservar la imagen de partida. El autor Neurobrix anade soporte de inferencia local mediante kernels Triton (tag "triton", "local-inference"), con el objetivo de permitir ejecucion sin levantar servidores de difusion complejos.
 
-No se dispone en la información proporcionada de detalles sobre el dataset de entrenamiento (número de tokens, composición, uso de RLHF/DPO) ni sobre innovaciones técnicas adicionales introducidas por Neurobrix más allá del empaquetado y el runtime Triton. Cualquier dato de entrenamiento debe consultarse en la model card del modelo base zai-org/CogVideoX-5b-I2V.
+Los datos de entrenamiento, el numero de tokens/imagenes de video usados, la composicion del dataset y si hubo etapas de ajuste con preferencias humanas (RLHF/DPO) no estan disponibles en la informacion proporcionada. Tampoco se documentan innovaciones tecnicas especificas introducidas por Neurobrix mas alla del empaquetado y los kernels Triton.
 
 ## Capacidades
 
-- Generación de vídeo a partir de una imagen de entrada (image-to-video).
-- Inferencia local mediante runtime Neurobrix con kernels Triton.
-- Compatibilidad con el formato de pesos NBX del ecosistema Neurobrix.
-- No se documentan en la información disponible capacidades de tool calling, agentes, razonamiento multi-paso, visión general (más allá de la condición de imagen) ni multilingüismo.
+- Generacion de video a partir de imagen fija (image-to-video): anima una imagen de entrada guiandose por un prompt textual.
+- Generacion de video condicionada por texto (heredada del modelo base CogVideoX).
+- Coherencia espacio-temporal en secuencias cortas de video, manteniendo la composicion de la imagen semilla.
+- Procesamiento de prompts en lenguaje natural mediante el codificador de texto del modelo base (idiomas no documentados explicitamente).
+- Ejecucion local con inferencia acelerada por Triton, orientada a autoalojamiento.
+- Capacidades de thinking mode, tool calling o agentes: no disponible (es un modelo generativo de video, no conversacional).
+- Vision/audio: no disponible.
 
 ## Casos de uso
 
-- Generación de clips a partir de imágenes fijas en pipelines de contenido: el modelo toma una imagen y produce una secuencia de vídeo, útil para prototipado rápido de storyboards o animaciones de producto.
-- Automatización de marketing y redes sociales: convertir fotos de producto en vídeos cortos sin salir del entorno local, evitando costes de API y problemas de privacidad.
-- Investigación en generación de vídeo: el runtime Triton y el formato NBX permiten experimentar con el modelo en clústeres propios y comparar configuraciones de inferencia.
-- Prototipado de efectos visuales: generar variaciones de movimiento a partir de un frame clave para evaluar composiciones antes de pasar a producción.
-- Pipelines de datos sintéticos: producir vídeos etiquetados a partir de imágenes para entrenar o evaluar otros modelos de visión.
-- Demos y aplicaciones interactivas offline: al ejecutarse en local con Neurobrix, se puede integrar en herramientas de escritorio o entornos sin conexión a internet.
-- Evaluación de infraestructura: medir rendimiento de kernels Triton y del formato NBX frente a otras implementaciones del mismo modelo base.
+- Animacion de imagenes de producto o catalogo: a partir de una foto fija de un producto, generar clips cortos con movimiento de camara o efectos para marketing y comercio electronico, aprovechando la coherencia con la imagen semilla.
+- Generacion de contenido para redes sociales: convertir ilustraciones o fotografias estaticas en clips animados de segundos de duracion, ejecutables localmente para evitar costes de APIs de video.
+- Prototipado de previsualizacion de videojuegos y animacion: animar concept art y hojas de personaje para validar movimientos y transiciones antes de pasar a produccion.
+- Creacion de fondos animados para paginas web o presentaciones: exportar clips a partir de imagenes base, con control fino sobre el prompt y ejecucion local sin dependencia de servicios en la nube.
+- Demos y prototipos de investigacion en generacion de video: usar el modelo como baseline reproducible en experimentos de difusion de video, apoyandose en la ejecucion via Triton.
+- Automatizacion de material audiovisual en pipelines internos: integrar el modelo en un flujo que reciba imagenes y prompts y produzca clips, manteniendo el control de datos en la infraestructura propia.
+- Efecto de "fotografia viva" para archivo y recuerdos: animar fotografias historicas o retratos con movimientos sutiles, util en proyectos culturales y educativos.
 
 ## Benchmarks y rendimiento
 
@@ -50,34 +53,37 @@ No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible en la información proporcionada; el tamaño del repositorio (67,9 GB) sugiere que la carga completa de pesos en precisión de entrenamiento requiere del orden de decenas de GB de VRAM, aunque no se confirma.
-- GPU recomendadas: no disponible.
-- ¿Cabe en GPU de consumo? no disponible; no se especifica.
-- Opciones de despliegue: runtime Neurobrix con Triton (librería `neurobrix`). No se documentan vLLM, llama.cpp, Ollama ni TGI para este paquete.
-- Latencia y throughput estimados: no disponible.
+- VRAM estimada para inferencia: no disponible de forma oficial; al tratarse de un modelo de 5.000 millones de parametros en pesos de precision completa (repositorio de 90,6 GB con componentes auxiliares), se recomienda un entorno con VRAM abundante; no se documentan cifras exactas en la informacion proporcionada.
+- GPU recomendadas: no disponible en la informacion proporcionada. Por tamano y tipo de tarea, cabria esperar GPU de centro de datos (A100/H100) o GPU de gama alta; la idoneidad concreta no esta verificada.
+- ¿Cabe en GPU de consumo? No disponible; debe verificarse experimentalmente con la libreria neurobrix.
+- Opciones de despliegue: libreria neurobrix (inferencia local con kernels Triton). No se documentan integraciones con vLLM, llama.cpp, Ollama ni TGI (no aplicables a modelos de difusion de video).
+- Latencia y throughput: no disponibles.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Rendimiento | Licencia | Disponibilidad |
+| Modelo | Parametros | Contexto | Tarea | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| Neurobrix/CogVideoX-5b-I2V-nbx | ~5B | no disponible | no disponible | cogvideox-license | Gated en HF |
-| zai-org/CogVideoX-5b-I2V (base) | ~5B | no disponible | no disponible | cogvideox-license | HF |
-| Otros modelos image-to-video de ~5B | no disponible | no disponible | no disponible | no disponible | no disponible |
+| Neurobrix/CogVideoX-5b-I2V-nbx | 5b | no disponible | image-to-video | cogvideox-license | gated (acceso restringido) |
+| zai-org/CogVideoX-5b-I2V (modelo base) | 5b | no disponible | image-to-video | cogvideox-license | publico en Hugging Face |
+| Otras variantes CogVideoX (p. ej. texto-a-video) | no disponible | no disponible | texto-a-video | cogvideox-license | publico en Hugging Face |
+| Alternativas de image-to-video de codigo abierto | no disponible | no disponible | image-to-video | variable | no disponible en la informacion proporcionada |
 
-La comparativa se limita al modelo base, ya que no se dispone de datos de rendimiento ni de otros modelos comparables en la información proporcionada.
+La comparativa se limita al modelo base y sus variantes porque no se aportan datos de otros modelos comparables en la informacion disponible.
 
 ## Limitaciones y advertencias
 
-- Acceso restringido (gated): es necesario aceptar las condiciones en Hugging Face antes de descargar el modelo.
-- Licencia cogvideox-license: revisar las restricciones de uso comercial antes de integrarlo en producción.
-- No se documentan sesgos conocidos ni tasas de alucinación en la información disponible.
-- No se especifican idiomas soportados ni limitaciones de contexto.
-- Dependencia del runtime Neurobrix y del formato NBX: la portabilidad a otros stacks (vLLM, Diffusers, ComfyUI) no está garantizada por la información disponible.
-- El tamaño del repositorio (67,9 GB) implica requisitos de almacenamiento y ancho de banda considerables.
-- Al ser un finetune/empaquetado de un modelo base, el comportamiento cualitativo dependerá en gran medida de CogVideoX-5b-I2V; conviene validar en el caso de uso concreto.
+- Acceso restringido (gated): es necesario aceptar las condiciones del repositorio en Hugging Face antes de descargar los pesos.
+- Licencia cogvideox-license: impone restricciones de uso, incluida posiblemente la necesidad de atribucion y condiciones para uso comercial; debe revisarse antes de desplegar en produccion.
+- El repositorio pesa 90,6 GB, lo que exige espacio en disco considerable y tiempo de descarga.
+- Al ser un reempaquetado por un tercero (Neurobrix), la reproducibilidad y el mantenimiento dependen de esa libreria y de sus kernels Triton; no esta garantizada la paridad con el modelo base.
+- Riesgo de artefactos y alucinacion visual en videos generados: los modelos de difusion de video pueden producir incoherencias temporales o deformaciones, especialmente con prompts ambiguos.
+- Idiomas soportados no documentados: el rendimiento multilingue de los prompts no esta verificado.
+- No se dispone de datos de benchmarks ni de requisitos de hardware oficiales, lo que complica planificar el despliegue en produccion.
+- No apto para tareas conversacionales, tool calling ni agentes: es un generador de video, no un LLM.
 
 ## Enlaces
 
-- Hugging Face: https://huggingface.co/Neurobrix/CogVideoX-5b-I2V-nbx
+- Repositorio Hugging Face: https://huggingface.co/Neurobrix/CogVideoX-5b-I2V-nbx
 - Modelo base: https://huggingface.co/zai-org/CogVideoX-5b-I2V
-- No se han encontrado en la información proporcionada otros enlaces (papers, blogs, repos, demos).
+- Pagina de la libreria neurobrix: no disponible en la informacion proporcionada
+- Paper, blogs, repos adicionales o demos: no disponibles en la informacion proporcionada

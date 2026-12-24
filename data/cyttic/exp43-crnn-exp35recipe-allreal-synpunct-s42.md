@@ -2,89 +2,82 @@
 
 ## Resumen
 
-exp43-crnn-exp35recipe-allreal-synpunct-s42 es un modelo de reconocimiento óptico de caracteres (OCR) de línea manuscrita desarrollado por el usuario cyttic. Se trata de una red neuronal convolucional recurrente (CRNN) con 5 bloques convolucionales y una BiLSTM de 3 capas, entrenada con CTC, que suma 5.329.926 parámetros. Su función no es la generación de texto, sino la transcripción de imágenes de líneas de escritura manuscrita a texto digital.
+`exp43-crnn-exp35recipe-allreal-synpunct-s42` es un modelo de reconocimiento de texto manuscrito (HTR, *handwritten text recognition*) en linea basado en una arquitectura CRNN con CTC, entrenado por el usuario `cyttic` del Hub de Hugging Face. Concretamente, implementa un lector de lineas de texto con 5 bloques convolucionales y una BiLSTM de 3 capas, con un total de 5.329.926 parametros, lo que lo situa en la categoria de modelos ligeros aptos para despliegue en CPU o GPU de consumo.
 
-El modelo se ha entrenado con la receta denominada exp35 sobre el conjunto de datos HHD (train y test), incorporando conexión de error suave (SCE), escritores reales de Pinkas y un 20 % de líneas sintéticas de dígitos y puntuación por época, además de aumentación de datos Mishkefet. El mejor punto de control (época 56) alcanza un CER de 0,0527 con decodificación greedy y 0,0467 con beam search de 12 más un modelo de lenguaje de caracteres sobre la validación de escritores de HHD.
+El modelo se plantea como un experimento (`exp43`) que aplica la receta de entrenamiento de `exp35` sobre un conjunto de datos especifico: HHD train+test, SCE, datos reales Pinkas con un 20 % de lineas sinteticas de digitos y puntuacion por epoca, y aumento de datos Mishkefet. Se trata, por tanto, de un modelo especializado en transcripcion de lineas manuscritas, no de un modelo de lenguaje generativo generalista.
 
-Es relevante para quienes trabajan en digitalización de documentos históricos o manuscritos: ofrece un modelo compacto (5,3 M de parámetros) con licencia MIT, pesos en safetensors y un vocabulario de 198 clases, lo que facilita su integración en pipelines de OCR de bajo coste computacional.
+Su relevancia es limitada fuera del ambito de investigacion en HTR: no soporta generacion de texto libre, tool calling ni agentes. Su valor practico reside en su tamano reducido y en la posibilidad de reproducir el experimento (semilla 42, receta documentada) para investigacion academica o para construir pipelines de digitalizacion de manuscritos con licencia no comercial.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | CRNN: 5 bloques convolucionales + BiLSTM de 3 capas, entrenada con CTC |
+| Arquitectura | CRNN con CTC: 5 bloques convolucionales + BiLSTM de 3 capas |
 | Parametros totales | 5.329.926 |
-| Parametros activos | no disponible (no es MoE) |
-| Longitud de contexto | no disponible (modelo de OCR de línea, no de lenguaje) |
-| Tipos de cuantizacion | no disponible |
-| Idiomas soportados | no disponible (entrenado sobre escritura manuscrita del dataset HHD y Pinkas) |
-| Licencia | MIT |
-| Formato de pesos | safetensors |
+| Parametros activos | No aplica (no es MoE) |
+| Longitud de contexto | No disponible |
+| Tipos de cuantizacion | No disponible |
+| Idiomas soportados | No disponible |
+| Licencia | CC BY-NC-SA 4.0 |
+| Formato de pesos | safetensors (model.safetensors) junto a charset.json, results.json y train_log.tsv |
 
 ## Arquitectura y entrenamiento
 
-La arquitectura es una CRNN clásica para OCR de línea: cinco bloques convolucionales que extraen características visuales de la imagen de la línea de texto, seguidos de una BiLSTM de tres capas que modela la secuencia temporal, y una capa de salida entrenada con Connectionist Temporal Classification (CTC) sobre un vocabulario de 198 clases (índice 0 reservado para el blank). No es un transformer ni un modelo de lenguaje: no tiene ventana de contexto ni genera texto libre.
+La arquitectura es una red neuronal convolucional recurrente (CRNN) entrenada con Connectionist Temporal Classification (CTC). Consta de 5 bloques convolucionales segun la model card y una BiLSTM de 3 capas, con un total de 5.329.926 parametros. El vocabulario de salida tiene 198 clases, con `blank` en el indice 0, definido en `charset.json`.
 
-El entrenamiento sigue la receta exp35: datos HHD de train y test, función de pérdida SCE (soft connectionist error), escritores reales del conjunto Pinkas y un 20 % de líneas sintéticas de dígitos y puntuación por época, con aumentación Mishkefet. La semilla es 42 y el mejor punto de control corresponde a la época 56, seleccionado sobre un 10 % de los escritores de HHD. El repositorio incluye model.safetensors, charset.json (198 clases, blank 0), results.json y train_log.tsv.
+El entrenamiento sigue la "receta exp35": datos HHD (train+test), funcion de perdida SCE, datos reales de Pinkas mas un 20 % de lineas sinteticas de digitos y puntuacion generadas por epoca, aumento de datos Mishkefet, y seleccion del mejor modelo evaluando sobre un 10 % de los escritores de HHD. La semilla utilizada es 42. El mejor checkpoint corresponde a la epoca 56, con un CER en validacion de HHD de 0.0527 en modo greedy y de 0.0467 usando beam search de anchura 12 combinado con un modelo de lenguaje a nivel de caracter. No se documenta en la informacion disponible el numero de tokens ni el tamano total del conjunto de entrenamiento.
 
 ## Capacidades
 
-- Transcripción de líneas de escritura manuscrita a texto (OCR de línea, no de página completa).
-- Reconocimiento de dígitos y signos de puntuación, reforzado por las líneas sintéticas añadidas durante el entrenamiento.
-- Decodificación greedy y decodificación beam search (beam 12) con modelo de lenguaje de caracteres.
-- Manejo de variabilidad de escritores gracias a la aumentación Mishkefet y a la selección de época sobre escritores de validación.
-- No soporta tool calling, function calling, agentes ni razonamiento multi-paso.
-- No dispone de modo de pensamiento ni capacidades de visión general más allá de la lectura de líneas de texto.
-- Capacidades multilingües: no disponibles según la información proporcionada.
+- Reconocimiento de texto manuscrito en linea sobre lineas individuales (lectura CTC).
+- Decodificacion greedy y decodificacion beam search (anchura 12) combinada con un modelo de lenguaje de caracteres, segun se reporta en la model card.
+- Salida restringida a 198 clases definidas en `charset.json`, con simbolo blank en el indice 0.
+- No se documentan capacidades de generacion libre, razonamiento, codigo, matematicas, vision, audio, tool calling ni agentes.
+- No se documenta el conjunto de idiomas efectivamente cubiertos (el campo de idiomas del Hub figura como no disponible).
+- El entrenamiento incorpora sintesis de digitos y puntuacion, por lo que el modelo puede reconocer ese tipo de caracteres sin datos reales abundantes de esas clases.
 
 ## Casos de uso
 
-- Digitalización de manuscritos históricos: el modelo transcribe líneas segmentadas de documentos de archivo; su CER de 0,0467 con beam search y LM de caracteres lo hace adecuado para corpus con escritura variable.
-- Procesamiento de formularios manuscritos: reconocimiento de líneas con dígitos y puntuación (importes, fechas, códigos) gracias al refuerzo sintético de dígitos en el entrenamiento.
-- Pipelines de OCR en producción de bajo coste: con 5,3 M de parámetros puede ejecutarse en CPU o GPU modesta, integrándose tras un detector de líneas de texto.
-- Investigación en reconocimiento de escritura: modelo de referencia reproducible (semilla 42, receta documentada, resultados y log incluidos) para experimentos comparativos.
-- Transcripción asistida de correspondencia y diarios: lectura de líneas manuscritas para su posterior corrección humana en herramientas de archivo.
-- Prototipado rápido con licencia MIT: al permitir uso comercial sin restricciones, sirve para validar productos de digitalización antes de invertir en modelos mayores.
+- Digitalizacion de archivos manuscritos historicos: el modelo puede transcribir lineas individuales para construir corpus de investigacion en paleografia o humanidades digitales, dado su bajo coste de inferencia y su especializacion en lineas manuscritas.
+- Segmentacion y transcripcion en cadena dentro de un pipeline HTR: combinado con un segmentador de lineas, permite procesar paginas completas linea a linea y recomponer el texto final; la decodificacion beam con LM de caracteres reduce el CER segun se indica en la model card.
+- Reproduccion de experimentos academicos: la semilla, la receta y los ficheros `results.json` y `train_log.tsv` permiten reproducir y auditar la comparativa exp43 frente a exp35 en un entorno de investigacion.
+- Generacion de datos sinteticos para HTR: las lineas sinteticas de digitos y puntuacion integradas en la receta pueden reutilizarse para entrenar modelos de reconocimiento de carateres numericos y puntuacion en documentos administrativos.
+- Prototipado rapido en equipos de bajo presupuesto: con 5.3M de parametros puede ejecutarse en CPU o en GPUs de gama media para validar ideas de preprocesado o aumento de datos (Mishkefet) antes de escalar a modelos mayores.
+- Analisis de escritores en HTR: la seleccion de checkpoints por escritores HHD (10 % de validacion) sugiere su uso en estudios de generalizacion entre manos distintas o en la evaluacion de sesgos por escritor.
 
 ## Benchmarks y rendimiento
 
 | Metrica | Valor |
 |---|---|
-| CER validación HHD (greedy) | 0,0527 |
-| CER validación HHD (beam 12 + char LM) | 0,0467 |
-| Época del mejor checkpoint | 56 |
+| HHD validacion, CER greedy | 0.0527 |
+| HHD validacion, CER beam 12 + LM caracteres | 0.0467 |
+| Mejor epoca | 56 |
 
-No se han publicado en la información disponible resultados comparativos con otros modelos (MMLU, HumanEval, GSM8K u otros) por tratarse de un modelo de OCR.
+No se han publicado resultados comparativos con otros modelos en la informacion disponible; los datos anteriores son unicamente los reportados por el autor en la model card.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: muy baja; con 5,3 M de parámetros los pesos ocupan del orden de decenas de MB en fp32, por lo que cabe en cualquier GPU consumer e incluso en CPU.
-- GPU recomendadas: cualquier GPU moderna (RTX 3060, RTX 4090, A100, H100) es sobredimensionada; el modelo no requiere aceleradores de gama alta.
-- Cabe en GPU consumer: sí, en todas las gamas, y también en CPU para lotes pequeños.
-- Opciones de despliegue: al ser un CRNN con pesos safetensors, requiere un runtime propio (PyTorch u ONNX Runtime); no es compatible con vLLM, llama.cpp, Ollama ni TGI, que están orientados a modelos de lenguaje.
-- Latencia y throughput: no disponibles en la información proporcionada.
+- VRAM estimada para inferencia: no disponible en la model card. Con 5.329.926 parametros (del orden de 21 MB en FP32 y unos 10-11 MB en FP16), el peso en memoria es muy reducido; cualquier GPU consumer reciente puede alojarlo sin problemas.
+- GPU recomendadas: no se especifican. Por tamano, cabe holgadamente en GPUs de gama media y baja, y probablemente en memoria compartida de sistemas con CPU.
+- Cabe en GPU consumer: si, practicamente cualquier GPU consumer moderna (por el tamano de 5.3M de parametros).
+- Opciones de despliegue: no se documentan en la model card. Se dispone de pesos en `safetensors`, por lo que el despliegue dependeria del codigo de inferencia del autor, que no esta incluido en la informacion disponible.
+- Latencia y throughput: no disponibles.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parámetros | Tarea | Licencia | Contexto |
-|---|---|---|---|---|
-| exp43-crnn-exp35recipe-allreal-synpunct-s42 | 5,3 M | OCR de línea manuscrita (CRNN+CTC) | MIT | no aplica |
-| TrOCR (variantes base/large) | 62 M–558 M | OCR de línea manuscrita e impresa | MIT | no aplica |
-| CRNN clásico (Shi et al.) | ~8 M | OCR de línea | según implementación | no aplica |
-
-No se dispone de datos de rendimiento de los modelos alternativos en la información proporcionada, por lo que la comparación cuantitativa de CER queda como no disponible.
+No disponible. La informacion proporcionada no incluye modelos comparables ni resultados frente a alternativas de la misma categoria.
 
 ## Limitaciones y advertencias
 
-- Modelo especializado en OCR de línea: no realiza detección de líneas ni OCR de página completa; requiere un paso previo de segmentación.
-- Entrenado sobre HHD y Pinkas: el rendimiento puede degradarse en dominios, idiomas o estilos de escritura no representados.
-- Riesgo de errores de transcripción en caracteres ambiguos, especialmente con escritura muy cursiva o de baja calidad de imagen.
-- Idiomas soportados no documentados; no asumir cobertura multilingüe.
-- Sesgos derivados de la distribución de escritores de los conjuntos de entrenamiento; no se han publicado análisis de sesgo.
-- Licencia MIT: permite uso comercial y modificación, pero el autor no ofrece garantías; conviene validar el CER en el dominio propio antes de producción.
-- Sin pipeline declarado en Hugging Face ni descargas registradas, por lo que no hay evidencia de uso en producción por terceros.
+- Licencia CC BY-NC-SA 4.0: prohibido el uso comercial y obligacion de compartir bajo la misma licencia cualquier derivado.
+- El modelo es un reconocedor de lineas (CTC), no un modelo de lenguaje: no genera texto libre ni ejecuta instrucciones de tipo chat.
+- El dominio de entrenamiento se limita a datos reales Pinkas y HHD, mas lineas sinteticas de digitos y puntuacion; fuera de ese dominio el rendimiento no esta documentado.
+- La salida esta restringida a las 198 clases de `charset.json`; cualquier caracter fuera de ese conjunto producira errores sistematicos.
+- El CER reportado (0.0467 con beam + LM) implica que aproximadamente un 5 % de los caracteres se reconocen de forma erronea en la validacion de HHD, lo que obliga a revision humana en usos documentales.
+- No se documentan sesgos, comportamiento multilingue ni el repositorio no incluye codigo de inferencia, por lo que la replicabilidad del despliegue depende de reconstruir el pipeline desde la descripcion.
+- El tamano del repo figura como 0.0 GB en los metadatos del Hub, aunque la model card menciona `model.safetensors`, `charset.json`, `results.json` y `train_log.tsv`; conviene verificar los ficheros reales antes de integrar el modelo.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/cyttic/exp43-crnn-exp35recipe-allreal-synpunct-s42
-- No se han encontrado otros enlaces (papers, blogs, repos, demos) en la búsqueda web.
+- No se han encontrado otros enlaces (paper, blog, repositorio o demo) en la informacion disponible.

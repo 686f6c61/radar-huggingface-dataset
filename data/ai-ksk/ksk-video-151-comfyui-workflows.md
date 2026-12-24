@@ -2,87 +2,100 @@
 
 ## Resumen
 
-AI-KSK/ksk-video-151-comfyui-workflows no es un modelo de IA en sentido estricto, sino un repositorio de ficheros de flujo de trabajo (workflows) para ComfyUI publicados como companion del episodio 151 del canal de YouTube y Bilibili de AI-KSK. El repositorio contiene seis ficheros JSON que orquestan grafos de nodos para generación y comparación de imágenes con distintos modelos de difusión (Qwen-Image-2512, Z-Image, Flux 2), incluyendo variantes de aceleración como LightX2V y TurboV2.
+`AI-KSK/ksk-video-151-comfyui-workflows` no es un modelo de IA entrenado, sino un repositorio de flujos de trabajo (workflows) de ComfyUI publicados como complemento del episodio 151 de la serie AI-KSK. Contiene seis grafos JSON exportados directamente desde ComfyUI, con 155 nodos en total, que permiten comparar tres familias de modelos generativos de imagen (Qwen-Image, Z-Image y FLUX) partiendo de un mismo prompt de produccion.
 
-El contenido se orienta a la reproducción de un tutorial: el autor compara tres modelos de generación de imagen sobre 18 prompts de prueba y ofrece grafos separados para aceleración y preview en dos pasos (Z-Image TwinFlow). No hay pesos de modelo en el repositorio (tamaño 0.0 GB); los workflows referencian modelos que deben existir previamente en el entorno de ComfyUI del usuario.
+El proposito del repositorio es reproducible: los grafos incluyen los ajustes exactos usados en la grabacion (incluidos los que no funcionaron), ocho nodos de carga de LoRA para intercambiar adaptadores sin recablear el grafo, y referencias por nombre exacto a los pesos de terceros. El autor no entrena ni redistribuye los modelos subyacentes, y limita sus conclusiones a los 18 casos de prueba evaluados en el episodio.
 
-Por tanto, esta ficha documenta un artefacto auxiliar de tutorial, no un modelo entrenado. No dispone de arquitectura, parámetros, contexto ni licencia declarada en la información proporcionada, y su relevancia es la de material didáctico reproducible para quienes experimentan con pipelines de difusión en ComfyUI.
+Es relevante para desarrolladores que trabajan con pipelines de generacion de imagen en ComfyUI porque documenta configuraciones reales de aceleracion (Lightning de 4 pasos, TwinFlow de 2 pasos, TurboV2) y las rutas de fallo habituales, aunque no ofrece codigo de modelo ni pesos propios.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | no disponible (no es un modelo; son workflows JSON para ComfyUI) |
-| Parametros totales | no disponible |
-| Parametros activos | no disponible |
-| Longitud de contexto | no disponible |
-| Tipos de cuantizacion | no disponible |
-| Idiomas soportados | no disponible |
-| Licencia | no disponible |
-| Formato de pesos | no disponible (el repositorio contiene ficheros `.json` de workflow, no pesos) |
+| Arquitectura | No aplica: repositorio de flujos de trabajo de ComfyUI (grafos JSON), no un modelo entrenado |
+| Parametros totales | No disponible (los modelos referenciados son de terceros) |
+| Parametros activos | No disponible |
+| Longitud de contexto | No disponible |
+| Tipos de cuantizacion | No disponible en el repositorio; los grafos referencian pesos en bf16, fp8 y GGUF Q8_0 de los modelos de terceros |
+| Idiomas soportados | Ingles y chino (segun las etiquetas y la model card) |
+| Licencia | Apache-2.0 para el contenido del repositorio (grafos y notas); los modelos referenciados tienen sus propios terminos |
+| Formato de pesos | No redistribuye pesos; los grafos referencian archivos .safetensors y .gguf |
 
 ## Arquitectura y entrenamiento
 
-No aplica: el repositorio no contiene un modelo entrenado ni pesos. Se compone de seis ficheros JSON de grafos de ComfyUI: `2512 vs z image vs flux2.json`, `Flux2 TurboV2加速.json`, `Qwen Image 2512 Wuli.json`, `Qwen Image 2512 lightx2v.json`, `Z Image文生图.json` y `zimage2步出图.json`. Cada grafo define nodos, conexiones y parámetros para ejecutar pipelines de difusión sobre modelos que el usuario debe tener instalados en su entorno.
+El repositorio no define arquitectura ni proceso de entrenamiento, ya que no contiene ningun modelo propio. Los grafos estan construidos sobre modelos de terceros de generacion de imagen: la familia Qwen-Image (incluido Qwen-Image-Edit 2512 con variantes Lightning de 4 pasos y LoRA Turbo), Z-Image Turbo (modelo de 8 pasos, con un grafo TwinFlow de 2 pasos) y la familia FLUX (FLUX 2 Turbo y variantes fp8). AI-KSK declara explicitamente que no entreno estos modelos ni reclama autoria sobre ellos; su aportacion es el cableado de nodos, los ajustes y el registro de los fallos observados.
 
-No hay información sobre datos de entrenamiento, tokens, RLHF/DPO ni innovaciones de arquitectura propias, porque el artefacto no entrena nada. Las técnicas que sí aparecen son de inferencia: aceleración con LightX2V (variante Lightning de 4 pasos según el mirror en Civitai) y TurboV2 para Flux 2, además de un grafo TwinFlow de dos pasos para Z-Image.
+La composicion de nodos de los grafos analizados es: `CLIPTextEncode` x15, `SaveImage` x10, `VAELoader` x9, `CLIPLoader` x9, `VAEDecode` x9, `EmptySD3LatentImage` x9, ademas de 8 nodos de carga de LoRA. Los seis grafos se conservan tal como se exportaron, sin limpieza posterior, para que reflejen exactamente la version ejecutada. Las tecnicas de aceleracion presentes son las propias de los modelos referenciados: destilacion en pocos pasos (Lightning 4 pasos, TwinFlow 2 pasos, TurboV2) y cuantizacion fp8/GGUF, no innovaciones del autor.
 
 ## Capacidades
 
-- Orquestación de pipelines de generación de imagen texto-a-imagen en ComfyUI mediante grafos JSON.
-- Comparación lado a lado de tres modelos (Qwen-Image-2512, Z-Image, Flux 2) sobre un mismo prompt.
-- Aceleración de inferencia con variantes LightX2V (4 pasos) y Flux2 TurboV2.
-- Preview rápido en dos pasos mediante el grafo Z-Image TwinFlow.
-- Reproducción de los 18 casos de prueba del episodio 151.
-- No incluye tool calling, agentes, capacidades multilingües ni modos de razonamiento, al no ser un modelo de lenguaje.
+- Generacion de imagenes a partir de texto (texto a imagen) mediante distintos grafos de la familia Qwen-Image, Z-Image y FLUX.
+- Edicion de imagenes (imagen a imagen) mediante los modelos Qwen-Image-Edit referenciados en los grafos.
+- Comparacion lado a lado de tres familias de modelos con un mismo prompt en un unico grafo de 78 nodos (`2512 vs z image vs flux2.json`).
+- Previsualizacion rapida en dos pasos con el grafo TwinFlow de Z-Image (`zimage2步出图.json`, 8 nodos).
+- Intercambio de adaptadores LoRA sin recablear el grafo (8 nodos de carga de LoRA).
+- Soporte de modelos de apoyo: codificadores de texto Qwen (Qwen 2.5 VL 7B, Qwen 3 4B, Mistral 3 Small para FLUX 2) y VAE dedicados (ae.safetensors, qwen_image_vae.safetensors, flux2-vae.safetensors).
+- Salida en PNG mediante nodos `SaveImage`.
+- Ejecucion mediante ComfyUI con la dependencia ComfyUI-Easy-Use.
 
 ## Casos de uso
 
-- Reproducción del tutorial: cargar `2512 vs z image vs flux2.json` en ComfyUI para replicar la comparativa de los 18 prompts del vídeo y evaluar diferencias cualitativas entre los tres modelos.
-- Evaluación interna de modelos de difusión: usar el grafo comparativo como plantilla para lanzar un mismo prompt contra varios backends y decidir cuál adoptar en un pipeline propio.
-- Prototipado rápido de imágenes: emplear `zimage2步出图.json` para generar previews en dos pasos antes de lanzar una generación completa, reduciendo tiempo de iteración.
-- Aceleración en producción: adaptar `Flux2 TurboV2加速.json` o `Qwen Image 2512 lightx2v.json` para reducir el número de pasos de muestreo en entornos con GPUs limitadas.
-- Formación y divulgación: utilizar los grafos como material didáctico para explicar cómo se estructuran pipelines de difusión en ComfyUI.
-- Base para workflows propios: tomar los JSON como punto de partida y sustituir modelos, samplers o resoluciones según las necesidades del proyecto.
+- Comparativa de modelos de generacion de imagen: ejecutar el grafo de 78 nodos con un prompt propio para evaluar Qwen-Image 2512, Z-Image y FLUX 2 bajo las mismas condiciones, lo que resulta util para elegir familia antes de fijar un pipeline.
+- Iteracion rapida de prompts: usar el grafo de dos pasos de Z-Image TwinFlow para obtener previsualizaciones con coste minimo antes de lanzar renders largos.
+- Edicion de imagenes en produccion: aplicar los grafos de Qwen-Image-Edit 2512 con Lightning de 4 pasos a tareas de retoque o modificacion de imagenes existentes con menos pasos de muestreo.
+- Ajuste de estilos con LoRA: sustituir adaptadores en los ocho nodos de carga sin tocar el resto del grafo, util para explorar estilos o conceptos de forma controlada.
+- Aprendizaje y formacion: los grafos reflejan ajustes reales, incluidos los fallidos, por lo que sirven como material didactico para depurar nodos de codificacion de texto y VAE.
+- Despliegue reproducible en la nube: las doce copias en RunningHub permiten ejecutar los mismos grafos sin montar ComfyUI localmente, util para demostraciones o validaciones remotas.
+- Integracion en pipelines de ComfyUI: los JSON pueden cargarse en una instalacion existente para incorporar rutas de aceleracion (Lightning, TwinFlow, TurboV2) a un flujo ya operativo.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible. El autor limita explícitamente sus conclusiones a los 18 casos de prueba del vídeo y no aporta métricas cuantitativas (FID, CLIP score, tiempos de inferencia medidos) en la model card.
+No se han publicado resultados de benchmarks en la informacion disponible.
+
+La model card indica explicitamente que no se publica ningun dato de tiempo de ejecucion (wall-clock) con el repositorio, argumentando que el rendimiento depende de GPU, resolucion, numero de pasos y ajustes de offload, y que cualquier cifra sin esos parametros carece de sentido. Tampoco se aportan metricas objetivas (FID, CLIP score, comparativas humanas) para los 18 casos de prueba mencionados.
 
 ## Requisitos de hardware
 
-- VRAM estimada: no disponible en la información proporcionada; dependerá de los modelos referenciados (Qwen-Image-2512, Z-Image, Flux 2) y de la resolución y precisión elegidas en cada grafo.
-- GPU recomendadas: no disponible; los modelos de difusión de esta familia suelen requerir GPUs con VRAM suficiente según variante, pero el repositorio no especifica mínimos.
-- Compatibilidad con GPU de consumo: no confirmada en la información disponible.
-- Despliegue: ComfyUI es el entorno objetivo; los grafos están pensados para ejecutarse allí con los modelos instalados localmente o mediante servicios externos como RunningHub.
-- Latencia y throughput: no disponibles.
+- VRAM estimada: no disponible en la informacion proporcionada. Depende de la combinacion de modelos activa en cada grafo, ya que se referencian pesos en bf16 (por ejemplo qwen_image_2512_bf16, z_image_turbo_bf16), fp8 (flux2_dev_fp8mixed, qwen_2.5_vl_7b_fp8_scaled, mistral_3_small_flux2_fp8) y GGUF Q8_0 (TwinFlow-Z-Image-Turbo).
+- GPU recomendadas: no disponibles en la informacion proporcionada.
+- Viabilidad en GPU de consumo: no disponible; el autor advierte que los resultados dependen del hardware y de la version de ComfyUI.
+- Opciones de despliegue: ComfyUI (compilacion reciente) con la extension ComfyUI-Easy-Use; tambien se ofrecen copias ejecutables en RunningHub y un paquete en Quark Drive.
+- Latencia y throughput: no disponibles. No se publica ningun benchmark de tiempo de ejecucion.
 
 ## Comparativa con modelos similares
 
-No disponible. El repositorio no es un modelo, por lo que no procede compararlo con modelos de la misma categoría. Como referencia, los modelos que orquestan sus grafos son Qwen-Image-2512, Z-Image y Flux 2, pero sus especificaciones no se detallan en la información proporcionada.
+No disponible: no hay modelos comparables directos porque el artefacto no es un modelo, sino un paquete de flujos de trabajo. A modo de referencia, los grafos exponen las familias Qwen-Image, Z-Image y FLUX, pero no se incluyen datos que permitan compararlas entre si mas alla de la afirmacion del autor de que las conclusiones se limitan a 18 casos de prueba.
+
+| Elemento | Tipo | Licencia | Disponibilidad |
+|---|---|---|---|
+| AI-KSK/ksk-video-151-comfyui-workflows | Grafos de ComfyUI | Apache-2.0 (contenido) | Hugging Face, ModelScope, Civitai, RunningHub |
+| Qwen-Image (familia) | Modelo de imagen | No disponible en esta ficha | Referenciado por nombre, no redistribuido |
+| Z-Image Turbo | Modelo de imagen | No disponible en esta ficha | Referenciado por nombre, no redistribuido |
+| FLUX (familia) | Modelo de imagen | No disponible en esta ficha | Referenciado por nombre, no redistribuido |
 
 ## Limitaciones y advertencias
 
-- No es un modelo: no contiene pesos ni código de inferencia; solo ficheros JSON de workflow.
-- Dependencia de terceros: los grafos fallan si los modelos referenciados no están instalados en el entorno de ComfyUI.
-- Sin licencia declarada: no se especifica licencia, lo que impide confirmar condiciones de uso comercial.
-- Contenido promocional: la model card incluye enlaces de afiliado (RunningHub, 88API) y un código de referido; el autor declara que puede recibir compensación.
-- Conclusiones acotadas: el propio autor limita los resultados a los 18 casos de prueba, sin generalización estadística.
-- Enlaces externos: buena parte del material (recursos del vídeo, workflows en RunningHub) reside en plataformas de terceros que pueden cambiar o desaparecer.
-- Sin benchmarks ni métricas: no hay datos objetivos de calidad o rendimiento que permitan una evaluación rigurosa.
+- Los grafos resuelven los pesos por nombre exacto de archivo; si los archivos locales se renombran o se colocan en otra subcarpeta, los cargadores fallan (de forma silenciosa o ruidosa segun el nodo). Es la causa mas frecuente de que un grafo correcto no arranque.
+- Apilar varios LoRA multiplica su efecto en lugar de mezclarlo; el autor recomienda cargar un solo movimiento o estilo a la vez.
+- Los resultados dependen del hardware y de la version de ComfyUI: un grafo puede funcionar en una compilacion y fallar en otra sin cambios en el JSON.
+- El repositorio no redistribuye los pesos de terceros; cada modelo referenciado tiene sus propios terminos y hay que verificar su licencia por separado antes de uso comercial.
+- La licencia Apache-2.0 cubre unicamente el contenido del repositorio (grafos y notas); no se extiende a los modelos subyacentes.
+- No hay datos de rendimiento ni benchmarks publicados; cualquier expectativa de calidad o velocidad debe validarse localmente.
+- Tamano del repositorio: 0.0 GB, ya que solo contiene archivos de workflow e imagenes de portada, sin pesos.
+- Riesgo de alucinacion: no aplica a un paquete de grafos, pero si a las salidas de los modelos generativos referenciados, que pueden producir artefactos visuales no deseados.
 
 ## Enlaces
 
-- Hugging Face: https://huggingface.co/AI-KSK/ksk-video-151-comfyui-workflows
-- YouTube (episodio 151): https://youtu.be/CTIWLigZL1E
-- Bilibili (episodio 151): https://www.bilibili.com/video/BV1s5iqBNE6F/
-- Recursos del vídeo (Quark): https://pan.quark.cn/s/20c6f6f8d87b
-- Mirror en ModelScope: https://modelscope.cn/models/Sunjian520/ksk-video-151-comfyui-workflows
-- Mirror en Civitai (Qwen-Image-2512 + LightX2V Lightning 4-step): https://civitai.com/models/3064822
-- RunningHub (comparativa 2512 vs z-image vs flux2): https://www.runninghub.ai/post/2072999322477961216?inviteCode=rh-v1111
-- RunningHub (Z-Image 2 pasos): https://www.runninghub.ai/post/2072999321983033344?inviteCode=rh-v1111
-- RunningHub (Qwen-Image-2512-lightx2v): https://www.runninghub.ai/post/2072999321517465600?inviteCode=rh-v1111
-- RunningHub (Qwen-Image-2512-Wuli): https://www.runninghub.ai/post/2072999320716353536?inviteCode=rh-v1111
-- RunningHub (Flux2-TurboV2): https://www.runninghub.ai/post/2072999320011710464?inviteCode=rh-v1111
-- RunningHub (Z-Image texto a imagen): https://www.runninghub.ai/post/2072999319520976896?inviteCode=rh-v1111
-- 88API (enlace de afiliado): https://88api.ai/sign-up?aff=usx3
+- Repositorio en Hugging Face: https://huggingface.co/AI-KSK/ksk-video-151-comfyui-workflows
+- Walkthrough en Bilibili (chino): https://www.bilibili.com/video/BV1s5iqBNE6F/
+- Walkthrough en YouTube: https://www.youtube.com/watch?v=CTIWLigZL1E
+- Copia ejecutable en RunningHub 1: https://www.runninghub.ai/post/2006767553821020161?inviteCode=rh-v1111
+- Copia ejecutable en RunningHub 2: https://www.runninghub.ai/post/2006771390493499393?inviteCode=rh-v1111
+- Copia ejecutable en RunningHub 3: https://www.runninghub.ai/post/2007448158065922050?inviteCode=rh-v1111
+- Copia ejecutable en RunningHub 4: https://www.runninghub.ai/post/2007448165187854338?inviteCode=rh-v1111
+- Copia ejecutable en RunningHub 5: https://www.runninghub.ai/post/2007448172402057217?inviteCode=rh-v1111
+- Copia ejecutable en RunningHub 6: https://www.runninghub.ai/post/2007450236398084098?inviteCode=rh-v1111
+- Paquete en Quark Drive: https://pan.quark.cn/s/20c6f6f8d87b
+- Espejo en ModelScope: https://modelscope.cn/models/Sunjian520/ksk-video-151-comfyui-workflows
+- Workflow en Civitai (Qwen-Image-2512 + LightX2V Lightning 4-step): https://civitai.com/models/3064822
+- Plataforma API 88API (enlace de afiliado): https://88api.ai/sig

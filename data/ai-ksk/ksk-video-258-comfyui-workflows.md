@@ -2,96 +2,101 @@
 
 ## Resumen
 
-EverAnimate no es un modelo de pesos en sentido estricto, sino una coleccion de dos grafos de ComfyUI (generacion y edicion) publicados por el usuario AI-KSK bajo el identificador `AI-KSK/ksk-video-258-comfyui-workflows`. El objetivo declarado es extender la animacion de video con WanAnimate (Wan2.2 Animate 14B) mas alla de los veinte segundos, manteniendo la identidad del sujeto estable mediante memoria latente repartida en tres etapas. Los grafos se acompanan de los pesos auxiliares necesarios: el checkpoint `Wan2_2_Animate_14B_fp8_scaled_e4m3fn_KJ_v2_20260511`, el codificador de texto umt5-xxl en fp8, el VAE de Wan2.1 y el estimador de pose `sdpose_wholebody_fp16`.
+AI-KSK Episode 258 no es un modelo de IA, sino un repositorio de flujos de trabajo (workflows) para ComfyUI publicados por AI-KSK. Concretamente, contiene dos grafos basados en EverAnimate que extienden el uso de WanAnimate (parte de la familia de modelos de video Wan 2.x) para generar video con consistencia de identidad mas alla de los 20 segundos, empleando memoria latente a lo largo de tres etapas. El problema que aborda es la degradacion de la identidad del sujeto en generaciones de video largas, un fallo habitual en los modelos de animacion de imagen/video existentes.
 
-El repositorio tiene un tamano de 0.0 GB, cero descargas y cero likes en el momento de la consulta, y su licencia figura como `other`, sin texto de licencia detallado. La relevancia practica esta en el flujo de trabajo: nueve LoRAs (incluidas tres especificas de etapa), inferencia en 4 pasos con CFG 1 y sampler `lcm`, y una configuracion de salida de 1280x720 a 25 fps. Es material de tutorial y reproduccion, no un modelo entrenado desde cero.
+El repositorio no incluye pesos de modelos: los grafos referencian por nombre de fichero pesos de terceros (Wan 2.2, LoRAs, detectores de pose como YOLO11x-pose, ViTPose, SAM2, VAE y codificadores de texto) que el usuario debe obtener por su cuenta. Los flujos suman 145 nodos en total y producen MP4 mediante VideoHelperSuite.
 
-La model card remite a un tutorial original en Bilibili y YouTube, y a espejos del flujo en ModelScope y Civitai. Incluye ademas enlaces de afiliado a RunningHub y a una plataforma de API (88API), que el autor declara explicitamente como tales.
+Es relevante para desarrolladores y creadores que ya trabajan con ComfyUI y quieren un punto de partida reproducible para video largo con identidad estable, aunque el repositorio tiene 0 descargas y 0 likes en el momento de la consulta, por lo que puede considerarse material reciente y poco validado por la comunidad.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | no disponible (flujo ComfyUI sobre Wan2.2 Animate 14B; difusion de video) |
-| Parametros totales | no disponible (el checkpoint base se etiqueta como 14B) |
-| Parametros activos | no aplica (no es MoE) |
-| Longitud de contexto | no disponible |
-| Tipos de cuantizacion | fp8 (checkpoint `fp8_scaled_e4m3fn`), fp8 para umt5-xxl, fp16 para `sdpose_wholebody` |
+| Arquitectura | No es un modelo: dos grafos de ComfyUI basados en Wan 2.x (modelos de video) |
+| Parametros totales | No disponible (los pesos de terceros referenciados son de modelos de 14B, segun sus nombres de fichero) |
+| Parametros activos | No disponible (los pesos referenciados son MoE A14B, segun nomenclatura de fichero) |
+| Longitud de contexto | No disponible (en video, el objetivo declarado es superar los 20 segundos de consistencia de identidad) |
+| Tipos de cuantizacion | No disponible como especificacion propia; los grafos referencian pesos en bf16, fp16, fp8 (e4m3fn) y scaled |
 | Idiomas soportados | en |
-| Licencia | other (sin texto de licencia publicado) |
-| Formato de pesos | grafos ComfyUI (JSON) y checkpoints referenciados; formato de fichero de pesos no especificado |
+| Licencia | other (los contenidos del repo, grafos y notas, se declaran Apache-2.0; los modelos referenciados tienen sus propias licencias) |
+| Formato de pesos | Los grafos cargan safetensors, pt/onnx y pt (YOLO); no se redistribuyen pesos |
 
 ## Arquitectura y entrenamiento
 
-No se proporciona informacion sobre arquitectura interna ni sobre el proceso de entrenamiento del modelo base Wan2.2 Animate 14B. Lo que describe la model card es la orquestacion del pipeline: dos grafos de ComfyUI, uno de generacion con 66 nodos y otro de edicion con 79 nodos, que encadenan tres etapas con memoria latente para preservar la identidad del sujeto a lo largo de clips de mas de veinte segundos. El control de movimiento se delega en un backend de pose configurable, recomendandose SDPose (`sdpose_wholebody_fp16`) para movimiento complejo.
+El repositorio no entrena ni define arquitectura de red neuronal alguna. Los dos grafos (`EverAnimate 长视频一致性生成.json` con 66 nodos y `EverAnimate 长视频一致性编辑.json` con 79 nodos) se construyen sobre Wan 2.x, modelos de video de terceros que AI-KSK no ha entrenado ni redistribuye. La propuesta tecnica es el uso de memoria latente a lo largo de tres etapas para mantener la identidad del sujeto mas alla de los 20 segundos, con nodos `ComfyEverAnimate` (x4), `LoraLoaderModelOnly` (x18), `INTConstant` (x9), `CLIPTextEncode` (x5) y `Reroute` (x19).
 
-La innovacion tecnica declarada es esa memoria latente entre etapas combinada con tres LoRAs especificas de etapa, sobre un total de nueve LoRAs cargadas simultaneamente. La generacion usa 4 pasos de muestreo con CFG 1 y el sampler `lcm`, lo que reduce coste de inferencia frente a configuraciones de mas pasos. No se indican tokens de entrenamiento, composicion del dataset ni uso de RLHF o DPO.
+En cuanto al soporte de pesos, los grafos referencian ficheros concretos de terceros: `Wan2.2-Fun-A14B-InP-low-noise-HPS2.1.safetensors`, `Wan2.2-Lightning_I2V-A14B-4steps-lora_LOW_fp16.safetensors`, `FastWan_T2V_14B_480p_lora_rank_128_bf16.safetensors`, `Wan21_PusaV1_LoRA_14B_rank512_bf16.safetensors`, `Wan2_2_Animate_14B_fp8_scaled_e4m3fn_KJ_v2_20260511.safetensors`, `WanAnimate_relight_lora_fp16.safetensors`, y checkpoints por etapa (`stage1_480p.safetensors`, `stage2_480p.safetensors`, `stage3_720p_beta.safetensors`). Tambien se usan detectores y estimadores de pose (`yolo11x-pose.pt`, `yolov10m.onnx`, `vitpose-l-wholebody.onnx`, `sdpose_wholebody_fp16.safetensors`, `sam2_hiera_base_plus.safetensors`, `real_person_detection_v0_l_yv11.pt`), el VAE `wan_2.1_vae.safetensors` y el codificador de texto `umt5_xxl_fp8_e4m3fn_scaled.safetensors`.
 
 ## Capacidades
 
-- Generacion de video animado a partir de referencias, con control de pose.
-- Edicion de video de referencia mediante un conmutador booleano en el grafo de edicion.
-- Coherencia de identidad en clips largos (mas alla de 20 segundos) gracias a la memoria latente en tres etapas.
-- Control de movimiento por backend de pose seleccionable por indice; SDPose para movimientos complejos.
-- Salida configurable a 1280x720 y 25 fps, con el numero de bucles derivado de la expresion.
-- No se documenta soporte de tool calling, function calling ni razonamiento multi-paso.
-- No se documentan capacidades multilingues mas alla del ingles declarado.
-- No se documentan capacidades de audio.
+- Generacion de video a partir de una o varias imagenes fijas, un video fuente y prompts de texto.
+- Mantenimiento de la identidad del sujeto mas alla de los 20 segundos mediante memoria latente en tres etapas.
+- Edicion de video con repintado enmascarado (masked repaint).
+- Ensamblaje de video MP4 mediante `VHS_VideoCombine` (ComfyUI-VideoHelperSuite).
+- Carga de hasta 18 LoRAs con nodos dedicados, lo que permite intercambiar adaptadores sin recablear el grafo.
+- Estimacion de pose (YOLO11x-pose, ViTPose wholebody, SDPose, YOLOv10m) y segmentacion (SAM2 Hiera Base+).
+- Reproducibilidad parcial mediante semilla en los nodos correspondientes.
+- Inspeccion de nodos de vista previa intermedios antes de lanzar renders largos.
+- Re-ejecucion selectiva de etapas: los grafos estan encadenados y permiten relanzar solo la etapa que falla.
 
 ## Casos de uso
 
-- Animacion de personajes con identidad consistente: usar el grafo de generacion con las tres LoRAs de etapa para producir clips de mas de veinte segundos donde el rostro y la ropa del sujeto no deriven entre etapas.
-- Edicion de video de referencia: activar el booleano de edicion en el grafo de 79 nodos para modificar un clip existente conservando la identidad del sujeto original.
-- Previsualizacion rapida de animaciones: la configuracion de 4 pasos con CFG 1 y `lcm` permite iterar borradores a 1280x720 y 25 fps antes de un render mas costoso.
-- Transferencia de movimiento desde video: seleccionar SDPose como backend para bailes o gestos complejos donde el estimador de pose simple falla.
-- Prototipado de pipelines de video generativo en ComfyUI: importar los grafos como plantilla y sustituir componentes (VAE, codificador de texto, LoRAs) para experimentar con variantes.
-- Reproduccion de tutoriales y formacion: los grafos sirven como material didactico para entender el encadenado por etapas con memoria latente en ComfyUI.
-- Evaluacion de infraestructura para video generativo: medir el coste real de cargar nueve LoRAs sobre un modelo de 14B en fp8 antes de comprometer hardware en produccion.
+- Creacion de video largo con personaje consistente: a partir de una foto y una secuencia de poses o video de referencia, el flujo mantiene la identidad a traves de tres etapas, util para cortos y contenido de creadores que necesitan continuidad de personaje.
+- Edicion de video con repintado enmascarado: sustituir elementos concretos de un video fuente (ropa, fondo, objetos) manteniendo el resto intacto, adecuado para postproduccion ligera.
+- Prototipado en ComfyUI: el repositorio sirve como plantilla reproducible para experimentar con cadenas de LoRA de Wan 2.2 sin construir el grafo desde cero.
+- Animacion de retratos o fotos para redes sociales: convertir una imagen fija y un video de movimiento en una animacion con pose transferida, usando los detectores de pose incluidos en el grafo.
+- Investigacion sobre consistencia temporal: el diseño por etapas con memoria latente permite aislar en que fase se degrada la identidad y comparar configuraciones de LoRA.
+- Contenido multilingue con prompts: aunque el idioma declarado es ingles, el codificador de texto (`umt5_xxl`) admite prompts en otros idiomas, aunque el autor no lo garantiza fuera de en.
+- Ensamblaje automatizado de clips en MP4: el nodo `VHS_VideoCombine` permite cerrar el pipeline sin salir de ComfyUI, integrable en flujos de produccion de video.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible.
+No se han publicado resultados de benchmarks en la informacion disponible. El autor indica explicitamente que no publica mediciones de tiempo (wall-clock) porque el rendimiento depende de la GPU, la resolucion, el numero de pasos y la configuracion de offload, de modo que cualquier cifra sin esos parametros seria irrelevante. No se aportan tablas comparativas con modelos similares.
 
 ## Requisitos de hardware
 
-- VRAM estimada: no disponible de forma numerica. La propia model card advierte que "nueve LoRAs sobre un modelo de 14B es un compromiso de VRAM", sin cifras.
-- GPU recomendadas: no disponibles. El uso de un checkpoint de 14B en fp8 y de `sdpose_wholebody_fp16` sugiere GPU de gama alta, pero no se confirma.
-- Compatibilidad con GPU de consumo: no confirmada. No hay datos que permitan afirmar que quepa en una RTX 4090 u otras tarjetas consumer.
-- Opciones de despliegue: ComfyUI como entorno principal; los grafos se importan directamente. No se mencionan vLLM, llama.cpp, Ollama ni TGI (no aplicables a este flujo de difusion de video).
-- Latencia y throughput: no disponibles. Solo se conoce la configuracion de muestreo (4 pasos, CFG 1, sampler `lcm`), que reduce el coste frente a mas pasos, pero sin cifras de tiempo por clip.
+- VRAM estimada para inferencia: no disponible. Los pesos referenciados incluyen variantes de 14B en bf16, fp16 y fp8, lo que sugiere requisitos elevados (mas alla de lo que cabe en GPUs de consumo sin cuantizacion), pero el autor no publica mediciones.
+- GPU recomendadas: no disponible. No se indica hardware de referencia ni de las capturas del run.
+- Cabe en consumer GPU: no disponible. Con variantes fp8 podria ser viable en GPUs de gama alta de consumo, pero no hay confirmacion del autor.
+- Opciones de despliegue: ComfyUI (requerido, build reciente), con extensiones ComfyUI-VideoHelperSuite, ComfyUI-KJNodes, ComfyUI-Easy-Use y ComfyMath/JSON extract nodes. Tambien hay copias ejecutables en RunningHub y espejos en ModelScope y Civitai.
+- Latencia y throughput estimados: no disponibles. El autor omite cualquier cifra por depender del entorno.
+- Almacenamiento: el repositorio pesa 0.0 GB porque no contiene pesos; el usuario debe descargar los ficheros de terceros listados, algunos de 14B parametros, lo que implica decenas de GB adicionales.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Enfoque | Licencia | Disponibilidad |
-|---|---|---|---|---|---|
-| EverAnimate (este repo) | 14B (checkpoint base) | no disponible | Flujo ComfyUI de video con memoria latente multi-etapa | other | Hugging Face, ModelScope, Civitai |
-| Wan2.2 Animate 14B (base) | 14B | no disponible | Difusion de video con control de pose | no disponible en la informacion | Referenciado como dependencia |
-| Alternativas comparables | no disponible | no disponible | no disponible | no disponible | no disponible |
+| Aspecto | AI-KSK Episode 258 (este repo) | Flujos EverAnimate base | Workflows WanAnimate individuales |
+|---|---|---|---|
+| Naturaleza | Dos grafos ComfyUI con memoria latente en 3 etapas | Grafos de referencia EverAnimate | Grafos de un solo tramo (20 s o menos) |
+| Parametros | No disponible (depende de los pesos de Wan 2.x referenciados) | No disponible | No disponible |
+| Contexto temporal | Disenado para superar 20 s | No disponible | Limitado a ~20 s en el uso habitual |
+| Rendimiento | Sin benchmark publicado | Sin benchmark disponible | Sin benchmark disponible |
+| Licencia | Repo Apache-2.0; pesos third-party con sus propios terminos | No disponible | No disponible |
+| Disponibilidad | Hugging Face, ModelScope, Civitai, RunningHub | No disponible | No disponible |
 
-No se dispone de informacion suficiente para comparar con otros flujos de video generativo de la misma categoria.
+No hay mas datos publicados para una comparativa cuantitativa con alternativas de la misma categoria.
 
 ## Limitaciones y advertencias
 
-- La edicion de referencia es una adaptacion del autor, no una ruta oficialmente soportada por el modelo base.
-- Los rostros pequenos permanecen borrosos por presupuesto de pixeles, segun reconoce la propia model card.
-- Cargar nueve LoRAs sobre un modelo de 14B implica un consumo de VRAM elevado y no cuantificado.
-- Licencia `other` sin texto publicado: no hay garantias claras para uso comercial; conviene contactar con el autor antes de desplegar en produccion.
-- El repositorio no contiene pesos propios (tamano 0.0 GB); depende de checkpoints externos cuya disponibilidad y licencia no se detallan.
-- Cero descargas y cero likes: sin validacion de la comunidad en el momento de la consulta.
-- Idioma declarado unicamente ingles; el material de tutorial esta parcialmente en chino (Bilibili, ModelScope).
-- Riesgo de alucinacion visual y de deriva de identidad no cuantificado; la memoria latente mitiga pero no elimina el problema.
-- La model card incluye enlaces de afiliado (RunningHub, 88API) que benefician al autor; no afectan al contenido tecnico pero deben tenerse en cuenta al evaluar recomendaciones.
+- No es un modelo entrenado: el repositorio contiene unicamente grafos y notas; no redistribuye pesos ni reclama autoria sobre WanAnimate ni Wan 2.x.
+- Resolucion de pesos por nombre exacto: si un fichero se renombra o se ubica en otra subcarpeta, los loaders fallan, a veces en silencio. Es la causa mas comun de fallo segun el autor.
+- El apilamiento de varias LoRAs multiplica su efecto en lugar de mezclarlo; se recomienda cargar un solo movimiento o estilo a la vez.
+- Dependencia de hardware y version: un grafo que funciona en una build de ComfyUI puede fallar en otra sin cambios en el JSON.
+- Sin datos de rendimiento: no hay tiempos de ejecucion publicados, y las estimaciones dependen de GPU, resolucion, pasos y offload.
+- Idioma declarado en ingles: el autor no garantiza calidad fuera de en aunque el codificador de texto admita otros idiomas.
+- Licencia "other" a nivel de repo: los grafos y notas son Apache-2.0 segun el autor, pero los pesos referenciados tienen licencias propias que el usuario debe revisar antes de uso comercial.
+- Riesgo de alucinacion/artefactos en generacion de video: no se documentan tasas de fallo ni evaluaciones cualitativas sistematicas, solo imagenes de portada del run.
+- Repositorio sin traccion: 0 descargas y 0 likes en el momento de la consulta; material poco validado por terceros.
+- Enlaces con codigos de afiliado (88API, RunningHub) incluidos por el autor; conviene revisarlos antes de usarlos en produccion.
 
 ## Enlaces
 
 - Hugging Face: https://huggingface.co/AI-KSK/ksk-video-258-comfyui-workflows
-- Tutorial original en Bilibili: https://www.bilibili.com/video/BV1oyET6cEqb/
-- Tutorial en YouTube: https://youtu.be/LYXVVBvu8P0
-- RunningHub (generacion de video largo): https://www.runninghub.ai/post/2063934460369915905/?inviteCode=rh-v1111
-- RunningHub (edicion de video largo): https://www.runninghub.ai/post/2063900132327907330/?inviteCode=rh-v1111
-- RunningHub China continental: https://www.runninghub.cn/post/2063934460369915905/?inviteCode=rh-v1111
-- Espejo en ModelScope: https://modelscope.cn/models/Sunjian520/ksk-video-258-comfyui-workflows
-- Civitai (edicion de video largo): https://civitai.com/models/3066148
-- Civitai (generacion de video largo): https://civitai.com/models/3066149
-- Coleccion Quark del autor: https://pan.quark.cn/s/f2a5b3c4de5a
+- ModelScope: https://modelscope.cn/models/Sunjian520/ksk-video-258-comfyui-workflows
+- Civitai (generacion): https://civitai.com/models/3066149
+- Civitai (edicion): https://civitai.com/models/3066148
+- RunningHub (copia ejecutable 1): https://www.runninghub.ai/post/2063900132327907330?inviteCode=rh-v1111
+- RunningHub (copia ejecutable 2): https://www.runninghub.ai/post/2063934460369915905?inviteCode=rh-v1111
+- Video tutorial (Bilibili, chino): https://www.bilibili.com/video/BV1oyET6cEqb/
+- Video tutorial (YouTube): https://www.youtube.com/watch?v=LYXVVBvu8P0
+- Paquete en Quark drive: https://pan.quark.cn/s/f2a5b3c4de5a
 - Plataforma 88API (enlace de afiliado): https://88api.ai/sign-up?aff=usx3

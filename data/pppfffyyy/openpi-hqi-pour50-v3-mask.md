@@ -1,99 +1,71 @@
 # PPPFFFYYY/openpi-hqi-pour50-v3-mask
 
 ## Resumen
+OpenPI Mask V3 (`pi05_hqi_pour50_v3_mask`) es un checkpoint de robótica de tipo VLA (Vision-Language-Action) desarrollado por el usuario PPPFFFYYY, basado en la arquitectura π0.5 de OpenPI. Se ha entrenado específicamente para la tarea de verter zumo de naranja de una jarra a un vaso con un robot bimanual, utilizando 50 trayectorias de datos en espacio articular. El modelo incorpora un mecanismo de enmascaramiento visual (Mask V3) que permite guiar la atención del modelo sobre los objetos relevantes mediante máscaras generadas con DINO+SAM.
 
-`openpi-hqi-pour50-v3-mask` es un checkpoint de política visomotora (VLA) derivado de π0.5 (OpenPI), desarrollado por el usuario PPPFFFYYY, para la tarea robótica de vertido de zumo de naranja con dos brazos en espacio articular. El modelo se ha entrenado sobre `hqi_pour50`, un conjunto de 50 episodios de demostraciones bimanuales, durante 20 000 pasos, y se distribuye como pesos de despliegue (~6,0 GB) junto con parches incrementales de código sobre el repositorio `openpi_hqi_pour`.
+El modelo es relevante porque introduce mejoras de robustez y generalización respecto a versiones anteriores (V2), mediante la inyección de máscaras en tres puntos de la red (entrada SigLIP, salida FiLM y adaRMS del experto de acciones), lo que permite al modelo depender menos de atajos visuales basados en RGB. El repositorio incluye tanto los pesos del checkpoint (entrenado 20k pasos) como el código completo de inferencia y el pipeline de despliegue.
 
-La aportación principal de esta versión (V3) es la inyección de máscaras de segmentación (DINO+SAM) en tres puntos de la red: en la entrada del codificador visual SigLIP (Alpha-SigLIP), en la salida mediante Area-Pool FiLM y directamente en el experto de acciones mediante adaRMS. Todas las modificaciones son incrementales y compatibles hacia atrás con los checkpoints `pi05_hqi_pour50`, `pi05_hqi_pour50_mask` y `pi05_hqi_pour50_controlvla`.
+No se dispone de datos sobre el número de parámetros totales, la longitud de contexto ni los idiomas soportados en la información proporcionada.
 
-El interés práctico reside en que el autor reporta una mejora de 4–8× en la sensibilidad del modelo a perturbaciones de máscara (probes contrafactuales `swap`, `shift` y `zero`) respecto a la versión V2, lo que indica que la política aprende a depender de la identidad y posición de los objetos segmentados en lugar de atajos de color RGB.
+## Especificaciones técnicas
 
-## Especificaciones tecnicas
-
-| Parametro | Valor |
+| Parámetro | Valor |
 |---|---|
-| Arquitectura | VLA π0.5 (OpenPI): codificador visual SigLIP + modelo de lenguaje PaliGemma + experto de acciones con adaRMS |
-| Parametros totales | no disponible |
-| Parametros activos | no disponible |
+| Arquitectura | π0.5 con inyección de máscaras (Alpha-SigLIP, FiLM y adaRMS), VLA |
+| Parámetros totales | no disponible |
+| Parámetros activos | no disponible |
 | Longitud de contexto | no disponible |
-| Tipos de cuantizacion | no disponible (pesos de checkpoint en formato nativo JAX/Orbax; no se publican GGUF ni cuantizaciones) |
-| Idiomas soportados | no disponibles (modelo centrado en instrucciones en inglés: "pour the orange juice from the pitcher into the glass cup") |
+| Tipos de cuantización | no disponible |
+| Idiomas soportados | no disponible |
 | Licencia | no disponible |
-| Formato de pesos | Checkpoint JAX/Orbax (~6,0 GB) con `_CHECKPOINT_METADATA`, `assets/hqi_pour50/norm_stats.json` y directorio `params/` |
+| Formato de pesos | no disponible (el repositorio contiene los archivos de parámetros en `params/` y `norm_stats.json`) |
 
 ## Arquitectura y entrenamiento
+El modelo se basa en la arquitectura π0.5 de OpenPI, que combina un codificador de visión SigLIP (parte de PaliGemma) con un experto de acciones de 18 capas que utiliza adaRMS. Sobre esta base se añade un mecanismo de máscaras visuales (Mask V3) que se inyecta en tres puntos: (1) una convolución `14×14` stride-14 que introduce la máscara directamente en la entrada de SigLIP, (2) un módulo FiLM con pooling de área en la salida de SigLIP para modular las características visuales y (3) una conexión directa de codificaciones posicionales sinusoidales (centroide, área y validez de cada máscara) a las condiciones adaRMS del experto de acciones. Todas las inyecciones usan `float32` y son de inicialización cero, con lo que en caso de máscara vacía la salida es estrictamente cero y el modelo se comporta como un π0.5 estándar.
 
-El modelo sigue la arquitectura π0.5 de OpenPI: un codificador visual SigLIP procesa las imágenes de cámara (excluyendo las cámaras de muñeca para la inyección de máscara), un modelo PaliGemma actúa como backbone de lenguaje y un experto de acciones de 18 capas recibe condicionamiento mediante adaRMS. Sobre esta base, la versión V3 añade tres mecanismos de inyección de máscara, todos en `float32` y con inicialización a cero: (1) un `mask_prompt_stem` con convolución 14×14 de stride 14 que inyecta la máscara (canal R + canal de fondo) directamente en la entrada de SigLIP, antes de añadir los embeddings posicionales; (2) un `mask_prompt_film` que aplica modulación FiLM con pooling de área 14×14 exacto sobre la salida de SigLIP; y (3) un `mask_prompt_adarms` que extrae codificaciones posicionales sinusoidales de coordenadas subpíxel `(cx, cy)` de cada slot, junto con área y validez, y las inyecta mediante un MLP de 2 capas en el condicionamiento adaRMS del experto de acciones. Las cámaras de muñeca quedan aisladas al 100 % de la inyección de máscara, y las máscaras ausentes o todo-cero devuelven estrictamente 0, con degradación suave a RGB puro.
-
-El entrenamiento se realizó con 2 GPU A100-80GB, batch size 48, 20 000 pasos y una duración de 12 h 46 min. Se emplean aumentos no redundantes en GPU durante el entrenamiento: un 20 % de muestras con RGB cenital neutralizado (`0.0`) manteniendo la máscara, un 25 % con ruido uniforme mezclado (`alpha ~ U(0.10, 0.55)`), un 45 % de copy-paste de distractores no solapados con `mask=0`, un 65 % de aleatorización HSV por slot con preservación de textura, un 30 % de HSV ligero en fondo, jitter de tono de muñeca de 0.15, un 15 % de dropout de detección por slot y un 15 % de pérdida de cámaras de muñeca. El optimizador usa multiplicadores de learning rate por ruta: 20× para `mask_prompt` y 0.3× para `PaliGemma/img`, sin estado adicional (compatible con FSDP y Orbax). Se monitorizan `mask_grad_norm`, `mask_param_norm` y `mask_adarms_norm`, y cada 2000 pasos se ejecuta un probe contrafactual con ruido fijo.
+El entrenamiento se realizó con 2 GPU A100-80GB y un tamaño de lote de 48 durante 20.000 pasos (12 h 46 min). Se utilizaron 50 trayectorias de datos bimanuales en espacio articular para la tarea de verter zumo. Durante el entrenamiento se aplican aumentos de datos no redundantes: un 20 % de muestras con máscara ciega (RGB neutro), un 25 % con ruido degenerado, y un 55 % de muestras RGB normales con técnicas como Copy-Paste de distractores, aleatorización HSV por ranura, dropout de máscaras y vibración de muñeca. La pérdida de entrenamiento bajó de 0,2845 a 0,0192, y las pruebas contrafactuales en línea muestran que el modelo aprendió a depender de la máscara (ratio de intercambio 0,25×–0,34× frente a 0,04×–0,09× en V2).
 
 ## Capacidades
-
-- Control robótico bimanual en espacio articular para la tarea de vertido de líquido (`pour the orange juice from the pitcher into the glass cup`).
-- Política visomotora condicionada por instrucción textual en inglés y por observaciones RGB de varias cámaras (cenital y de muñeca).
-- Inyección de máscaras de segmentación por objeto (slots `("pitcher", "cup")`) generadas externamente con DINO+SAM.
-- Sensibilidad aprendida a identidad y posición de objetos segmentados: los probes contrafactuales reportan `swap = 0.25×–0.34×`, `shift = 0.24×–0.26×` y `zero = 0.13×–0.27×` (frente a `0.04×–0.09×` en V2).
-- Compatibilidad hacia atrás con los checkpoints `pi05_hqi_pour50`, `pi05_hqi_pour50_mask` y `pi05_hqi_pour50_controlvla` (11 tests unitarios en CPU JAX).
-- No se reportan capacidades de tool calling, agentes, razonamiento multi-paso ni visión generalista fuera del bucle de control robótico.
+- Generación de acciones robóticas de 14 dimensiones (ángulos articulares absolutos) para un robot bimanual a 10 Hz.
+- Percepción visual multimodal a partir de tres cámaras: una superior (960×540) y dos de muñeca (848×480).
+- Control de un brazo izquierdo y otro derecho, incluyendo pinzas de 0 a 1.
+- Aprendizaje de la tarea específica de verter zumo de naranja de una jarra a un vaso.
+- Guiado mediante máscaras de segmentación generadas con DINO+SAM para ignorar distractores y centrarse en los objetos relevantes.
+- Inferencia en tiempo real con capacidad de ejecución en robots reales (interfaz `RealRobot`) o en modo simulado/replay (`ReplayRobot`).
+- No se mencionan capacidades de tool calling, agentes multi-paso ni otros idiomas.
 
 ## Casos de uso
-
-- Despliegue en robot real para la tarea de vertido: el modelo genera acciones articulares bimanuales a partir de RGB y máscaras DINO+SAM, integrándose en el bucle `RealRobot` sin modificar las interfaces de hardware existentes.
-- Evaluación de generalización con distractores: el autor recomienda probar con vasos o jarras de distinto color y material, objetos similares adicionales en la mesa y cambios de iluminación, escenario donde la inyección de máscara V3 debería diferenciarse de los baselines.
-- Reentrenamiento para nuevas tareas: copiando la configuración `pi05_hqi_pour50_v3_mask` en `src/openpi/training/config.py` y cambiando `repo_id`, `mask_root`, `mask_object_names` y `num_mask_slots`, se puede reutilizar la arquitectura con datos nuevos.
-- Validación offline antes de hardware: el script `rollout_hqi_pour.py` con `--robot replay` permite verificar carga de pesos, IoU de máscara = 1.0 y MAE del brazo derecho sobre episodios grabados.
-- Investigación en condicionamiento por máscara en políticas visomotoras: los probes contrafactuales cada 2000 pasos y las métricas `mask_grad_norm` / `mask_param_norm` / `mask_adarms_norm` permiten estudiar cuánto depende la política de la segmentación frente a RGB.
-- Integración en pipelines de entrenamiento OpenPI: los parches son incrementales y compatibles con FSDP y Orbax, lo que permite reutilizar el código en configuraciones `pour25` y `pour100` ya incluidas.
+- **Automatización de tareas de manipulación en laboratorio**: el modelo ejecuta la tarea de verter líquidos de un recipiente a otro con un robot bimanual, usando las máscaras para focalizarse en la jarra y el vaso independientemente de otros objetos en la escena. Es adecuado porque se ha entrenado específicamente con 50 trayectorias y utiliza las máscaras para generalizar a variaciones de color y textura.
+- **Investigación en VLA con enmascaramiento**: el modelo sirve como base para estudiar cómo la inyección de máscaras en tres niveles (entrada, FiLM, adaRMS) mejora la robustez frente a atajos RGB. Se puede usar como configuración de referencia en experimentos de ablación.
+- **Prototipado rápido de políticas robóticas**: el repositorio incluye un script de rollout (`rollout_hqi_pour.py`) que permite probar el modelo en un robot real con los 5 métodos de la interfaz `RealRobot`. Es útil para validar rápidamente una política entrenada antes de integrarla en un sistema mayor.
+- **Despliegue en entornos de producción controlados**: en un entorno con un robot bimanual que realice tareas repetitivas de vertido, el modelo puede utilizarse como controlador directo mediante el script de inferencia. La integración de máscaras reduce la sensibilidad a cambios de iluminación o presencia de objetos no relevantes.
+- **Evaluación de técnicas de reducción de atajos visuales**: los aumentos de datos (muestras ciegas, ruido, Copy-Paste) y la métrica de ratio de intercambio pueden servir como referencia para otros desarrolladores que quieran medir la dependencia de un modelo respecto a la máscara frente al RGB.
+- **Entrenamiento con datos limitados**: con solo 50 trayectorias, el modelo demuestra que es posible entrenar una política π0.5 útil con una cantidad reducida de datos gracias a las técnicas de aumento y la inicialización desde π0.5 base. Otros investigadores pueden replicar este esquema con otras tareas.
 
 ## Benchmarks y rendimiento
-
-No se han publicado resultados de benchmarks en la información disponible.
-
-Los únicos datos de rendimiento reportados por el autor son métricas de entrenamiento y de probes internos:
-
-| Metrica | Valor |
-|---|---|
-| `train_loss` (inicio → fin) | 0.2845 → 0.0192 |
-| `clean_loss` (tres vistas limpias) | 0.0148–0.0165 |
-| Probe `swap` (V3) | 0.25×–0.34× |
-| Probe `shift` (V3) | 0.24×–0.26× |
-| Probe `zero` (V3) | 0.13×–0.27× |
-| Probe `swap`/`shift`/`zero` (V2, referencia) | 0.04×–0.09× |
-| Entrenamiento | 20 000 pasos, 2× A100-80GB, bs=48, 12 h 46 min |
+No se han publicado resultados de benchmarks estandarizados en la información disponible. El autor reporta métricas de entrenamiento y pruebas contrafactuales internas: pérdida de entrenamiento de 0,2845 a 0,0192; pérdida en datos limpios de 0,0148–0,0165; y ratios de intercambio de máscara de 0,25×–0,34× (swap), 0,24×–0,26× (shift) y 0,13×–0,27× (zero). No se comparan con otros modelos en la información proporcionada.
 
 ## Requisitos de hardware
-
-- Entrenamiento reportado: 2 GPU NVIDIA A100-80GB, batch size 48, 20 000 pasos en 12 h 46 min.
-- Inferencia: el tamaño del checkpoint es de ~6,0 GB; el autor no publica requisitos de VRAM para inferencia ni latencias o throughput medidos.
-- Opciones de despliegue: el flujo documentado es JAX/OpenPI con el script `rollout_hqi_pour.py` sobre `RealRobot` o `replay`; no se documenta soporte para vLLM, llama.cpp, Ollama ni TGI (el modelo no es un LLM de texto estándar sino una política VLA).
-- Compatibilidad con GPU de consumo: no disponible en la información proporcionada.
-- Carga de pesos: se recomienda ejecutar primero el modo `--robot replay` y después `--robot real --start-pose dataset`; el entorno usa `.venv` con `transformers@b6fb4ec` y `HF_HUB_OFFLINE=1`.
+- **VRAM estimada para inferencia**: no disponible en la información proporcionada. El repositorio ocupa 6,3 GB, de los cuales los parámetros del checkpoint representan unos 6,0 GB. Se desconoce la memoria necesaria durante la inferencia.
+- **GPU recomendadas**: el entrenamiento se realizó con 2× A100-80GB. No hay datos sobre requisitos mínimos para inferencia.
+- **Consumo en GPU de consumo**: no disponible. No se puede confirmar si cabe en una RTX 4090 o similar.
+- **Opciones de despliegue**: el repositorio incluye scripts para servir la política (`serve_policy.py`) y ejecutar el rollout (`rollout_hqi_pour.py`). Se usa el entorno `uv` para gestionar las dependencias. No se mencionan vLLM, llama.cpp, Ollama ni TGI.
+- **Latencia y throughput**: no disponibles. Se recomienda probar con `--dry-run` antes de ejecutar en un robot real.
 
 ## Comparativa con modelos similares
-
-| Modelo | Parametros | Contexto | Rendimiento | Licencia | Disponibilidad |
-|---|---|---|---|---|---|
-| `openpi-hqi-pour50-v3-mask` | no disponible | no disponible | probe swap 0.25×–0.34×, shift 0.24×–0.26×, zero 0.13×–0.27× | no disponible | Hugging Face (0 descargas, 0 likes) |
-| `pi05_hqi_pour50` (baseline sin máscara) | no disponible | no disponible | no disponible | no disponible | referenciado en la model card |
-| `pi05_hqi_pour50_mask` (versión V2) | no disponible | no disponible | probe 0.04×–0.09× | no disponible | referenciado en la model card |
-| `pi05_hqi_pour50_controlvla` | no disponible | no disponible | no disponible | no disponible | referenciado en la model card |
-
-No se proporcionan datos de parámetros, contexto ni licencia de los modelos comparados; la única comparación cuantitativa disponible es la de los probes internos frente a V2.
+No se dispone de información sobre otros modelos comparables en la documentación proporcionada. El propio autor menciona versiones anteriores de este mismo modelo (V2, `pi05_hqi_pour50_mask`), pero no se incluyen datos cuantitativos de parámetros, contexto o rendimiento para dichas versiones. Por tanto, la comparativa con modelos externos no está disponible.
 
 ## Limitaciones y advertencias
-
-- Licencia no disponible: no se puede asumir uso comercial permitido sin consultar al autor.
-- El modelo está entrenado específicamente sobre 50 episodios de una única tarea (vertido de zumo con dos brazos); no se ha validado su generalización fuera de esa distribución salvo la recomendación del autor de realizar pruebas de generalización.
-- El rendimiento en el mundo real no está publicado: los únicos números son pérdidas de entrenamiento y probes internos, no tasas de éxito en robot.
-- Requiere un pipeline externo de DINO+SAM para generar las máscaras; los parámetros, umbrales (0.2), orden de slots y `size_slots` deben coincidir exactamente con los del entrenamiento.
-- La instrucción textual está fijada en inglés y el modelo no se ha evaluado en otros idiomas.
-- Riesgo de sobreajuste a las condiciones de la escena de entrenamiento (colores, iluminación, posiciones); el autor recomienda explícitamente pruebas con distractores y cambios de color o material.
-- No se publican cuantizaciones ni formatos alternativos, por lo que el despliegue en hardware distinto de GPU NVIDIA con JAX no está documentado.
-- El repo tiene 0 descargas y 0 likes, y no hay información sobre validación por terceros.
+- **Especialización estrecha**: el modelo está entrenado únicamente para la tarea de verter zumo de naranja con un robot bimanual y 50 trayectorias. No es probable que generalice a otras tareas sin reentrenamiento.
+- **Complejidad de entrada**: requiere una configuración muy específica de tres cámaras con resoluciones exactas (960×540 y 848×480), un prompt textual debe ser literalmente `pour the orange juice from the pitcher into the glass cup`, y vectores de 14 dimensiones en espacio articular. Cualquier desviación puede degradar el rendimiento.
+- **Dependencia de DINO+SAM**: la generación de máscaras en tiempo de inferencia requiere modelos externos (DINO+SAM, ~1,25 GB) que se descargan en la primera ejecución. Esto añade latencia y complejidad al despliegue.
+- **Riesgo de alucinación**: no se dispone de información sobre este aspecto.
+- **Sesgos**: no se dispone de información sobre sesgos conocidos.
+- **Licencia**: no disponible. Se debe verificar antes de cualquier uso comercial.
+- **Idiomas**: no disponible. La tarea es robótica y el prompt está en inglés.
+- **Estado del repositorio**: el modelo tiene 0 descargas y 0 likes en Hugging Face, lo que sugiere que es un proyecto reciente o poco validado por la comunidad.
+- **Caveat para producción**: el autor advierte que se trata de un modelo entrenado en un entorno específico y que la integración con el robot real requiere implementar cinco métodos de hardware (`read_images`, `read_joints`, `command_joints`, `hold` y `close`) y probar primero con `--dry-run`. No se garantiza la seguridad de la ejecución en entornos no controlados.
 
 ## Enlaces
-
-- Modelo en Hugging Face: https://huggingface.co/PPPFFFYYY/openpi-hqi-pour50-v3-mask
-- Repositorio OpenPI (referenciado en la model card, sin URL explícita): `openpi` / `openpi_hqi_pour`
-- Script de despliegue referenciado: `rollout_hqi_pour.py` (no incluido en el repo)
-- Configuración de entrenamiento referenciada: `src/openpi/training/config.py` y `train_hqi_pour.sh`
+- Repositorio de Hugging Face: https://huggingface.co/PPPFFFYYY/openpi-hqi-pour50-v3-mask
+- No se han encontrado otros enlaces (papers, blogs, repos, demos) en la información proporcionada.

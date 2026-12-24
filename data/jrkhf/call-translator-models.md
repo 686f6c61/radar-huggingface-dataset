@@ -2,94 +2,89 @@
 
 ## Resumen
 
-`jrkhf/call-translator-models` es un paquete de modelos de código abierto para traducción telefónica en tiempo real entre mandarín e inglés, pensado para personas mayores. No es un modelo único, sino una colección de artefactos de inferencia (reconocimiento de voz, traducción automática, síntesis de voz y detección de actividad vocal) empaquetados como ficheros ZIP para su uso en la aplicación Android Call Translator mediante sherpa-onnx.
+`jrkhf/call-translator-models` es un repositorio de paquetes de modelos para Call Translator, una aplicación Android de código abierto que ofrece traducción telefónica en tiempo real entre mandarín e inglés, orientada a personas mayores. El repositorio no contiene modelos entrenados por el autor: reempaqueta en ficheros zip copias sin modificar de modelos de terceros (ASR, traducción, TTS, vocoder y VAD) listos para ejecutarse en el dispositivo mediante sherpa-onnx.
 
-El paquete cubre el pipeline completo de traducción de voz: ASR en mandarín (Paraformer-zh) y en inglés (NVIDIA Parakeet TDT 0.6B v3), traducción bidireccional con Tencent Hy-MT2-1.8B en formato GGUF Q4_K_M, TTS en mandarín (Matcha-TTS) e inglés (Piper), un vocoder Vocos y un detector de voz Silero VAD. Todo el procesamiento ocurre en el dispositivo, sin enviar audio ni texto a servidores externos.
+La pila cubre el pipeline completo de voz a voz: reconocimiento de habla en chino con Paraformer-zh y en inglés con NVIDIA Parakeet TDT 0.6B v3, traducción con Tencent Hy-MT2-1.8B en formato GGUF Q4_K_M, síntesis de voz con Matcha-TTS (zh) y Piper (en), vocoder Vocos a 22 kHz y detección de actividad de voz con Silero VAD. El repositorio ocupa 2,6 GB e incluye un `models_manifest.json` con tamaños y hashes SHA-256 que la app verifica antes de instalar.
 
-Es relevante porque demuestra un caso de uso práctico de IA en el borde (on-device) con modelos ligeros y cuantizados, y porque su licencia es mixta: los modelos de voz están entrenados con datasets no comerciales, lo que restringe el uso del conjunto a fines no comerciales.
+Su relevancia radica en el enfoque on-device: todo el audio y el texto permanecen en el teléfono, sin salida a la nube. Sin embargo, el conjunto arrastra restricciones de licencia importantes, ya que dos de las voces están entrenadas con datos no comerciales y el repositorio completo queda limitado a uso no comercial mientras las incluya. El proyecto es muy reciente (creado el 18 de diciembre de 2026) y no registra descargas ni likes.
 
-## Especificaciones tecnicas
+## Especificaciones técnicas
 
-| Parametro | Valor |
+| Parámetro | Valor |
 |---|---|
-| Arquitectura | Pipeline híbrido: ASR (Paraformer-zh, Parakeet TDT 0.6B v3), MT (Hy-MT2-1.8B, transformer), TTS (Matcha-TTS + Vocos, Piper), VAD (Silero) |
-| Parametros totales | No disponible (el componente mayor es Hy-MT2-1.8B; Parakeet TDT 0.6B v3) |
-| Parametros activos | No disponible |
+| Arquitectura | Pipeline híbrido de modelos: ASR (Paraformer-zh, Parakeet TDT 0.6B v3), MT (Hy-MT2-1.8B), TTS (Matcha-TTS, Piper), vocoder (Vocos 22 kHz), VAD (Silero VAD) |
+| Parámetros totales | No disponible como cifra agregada; componentes conocidos: Parakeet TDT 0.6B (0,6B) y Hy-MT2-1.8B (1,8B); resto no disponible |
+| Parámetros activos | No disponible |
 | Longitud de contexto | No disponible |
-| Tipos de cuantizacion | GGUF Q4_K_M (Hy-MT2); exportaciones int8 de sherpa-onnx para ASR |
-| Idiomas soportados | Mandarín (zh) e inglés (en) |
-| Licencia | Mixta: Apache-2.0 (Paraformer, Hy-MT2, Matcha-TTS), CC-BY-4.0 (Parakeet), MIT (Vocos, Piper, Silero VAD); voces con términos no comerciales |
-| Formato de pesos | GGUF, exportaciones sherpa-onnx, ZIP por componente |
-| Tamano del repositorio | 2,3 GB |
+| Tipos de cuantización | GGUF Q4_K_M (Hy-MT2); exportación int8 de sherpa-onnx (Parakeet); cuantizaciones del resto no disponibles |
+| Idiomas soportados | Chino mandarín (zh) e inglés (en) |
+| Licencia | Mixta, con aviso de uso no comercial (`mixed-see-readme`): Apache-2.0 (Paraformer, Hy-MT2, Matcha-TTS), CC-BY-4.0 (Parakeet), MIT (Vocos, Piper, Silero VAD); las voces TTS tienen términos no comerciales |
+| Formato de pesos | ZIP con exportaciones sherpa-onnx y GGUF |
 
 ## Arquitectura y entrenamiento
 
-El repositorio no entrena modelos propios: son copias sin modificar de ficheros upstream reempaquetados como ZIP, con audio de prueba y scripts eliminados. Cada ZIP corresponde a una etapa del pipeline de traducción de voz.
+El repositorio no entrena ningún modelo propio: empaqueta copias sin modificaciones de modelos upstream, excluyendo audio de prueba y scripts. Cada zip se descomprime en la carpeta de modelos de la app Android y `models_manifest.json` registra tamaño y SHA-256 para validación previa a la instalación.
 
-- **ASR mandarín**: Paraformer-zh de Alibaba DAMO Academy, exportado a sherpa-onnx (`sherpa-onnx-paraformer-zh-2023-09-14`), licencia Apache-2.0.
-- **ASR inglés**: NVIDIA Parakeet TDT 0.6B v3, exportación int8 para sherpa-onnx, licencia CC-BY-4.0.
-- **Traducción**: Tencent Hy-MT2-1.8B en GGUF Q4_K_M, procedente de `tencent/Hy-MT2-1.8B-GGUF`, licencia Apache-2.0.
-- **TTS mandarín**: icefall Matcha-TTS `matcha-icefall-zh-baker` (sherpa-onnx), pesos Apache-2.0 pero entrenado con el dataset Data Baker (solo uso no comercial).
-- **Vocoder**: Vocos 22 kHz universal, exportación sherpa-onnx, licencia MIT.
-- **TTS inglés**: Piper `en_US-lessac-medium`, licencia MIT del modelo pero entrenado con datos Blizzard 2013 Lessac (términos de investigación/no comercial).
-- **VAD**: Silero VAD, licencia MIT.
-
-No se dispone de información sobre el número de tokens de entrenamiento, la composición exacta de los datasets ni si se aplicaron técnicas de RLHF o DPO en los modelos subyacentes. La integración en la app se gestiona mediante `models_manifest.json`, que lista cada ZIP con su tamaño y SHA-256 para verificación antes de la instalación.
+Los componentes son: Paraformer-zh (Alibaba DAMO, exportación sherpa-onnx `sherpa-onnx-paraformer-zh-2023-09-14`) para ASR en mandarín; NVIDIA Parakeet TDT 0.6B v3 en exportación int8 de sherpa-onnx para ASR en inglés; Tencent Hy-MT2-1.8B en GGUF Q4_K_M para traducción; Matcha-TTS `matcha-icefall-zh-baker` con vocoder Vocos 22 kHz para voz en mandarín; Piper `en_US-lessac-medium` para voz en inglés; y Silero VAD para detección de actividad de voz. No se documentan detalles de datos de entrenamiento, número de tokens, composición del dataset ni uso de RLHF/DPO para ninguno de los componentes.
 
 ## Capacidades
 
-- Reconocimiento de voz en mandarín e inglés (ASR).
-- Traducción automática bidireccional mandarín ↔ inglés.
-- Síntesis de voz en mandarín e inglés (TTS) con vocoder Vocos.
-- Detección de actividad vocal (VAD) para segmentar el audio de la llamada.
-- Ejecución completamente en el dispositivo (on-device), sin salida de audio ni texto al exterior.
-- Integración con sherpa-onnx y formato GGUF para el componente de traducción.
-- No se indica soporte de tool calling, function calling, agentes, visión, audio de entrada distinto de voz ni modo de razonamiento explícito.
+- Reconocimiento de voz en mandarín (Paraformer-zh) y en inglés (Parakeet TDT 0.6B v3), con exportaciones cuantizadas para ejecución local.
+- Traducción automática entre mandarín e inglés con Hy-MT2-1.8B en GGUF Q4_K_M.
+- Síntesis de voz en mandarín (Matcha-TTS + Vocos 22 kHz) y en inglés (Piper `en_US-lessac-medium`).
+- Detección de actividad de voz (VAD) con Silero VAD para segmentar el audio de la llamada.
+- Ejecución completamente on-device mediante sherpa-onnx: ni el audio ni el texto de la llamada salen del teléfono.
+- Integración con la app Android Call Translator mediante descarga única de los zips y verificación de integridad con SHA-256.
+- Soporte de tool calling, agentes, razonamiento multi-paso, visión y audio más allá del pipeline de voz: no disponible.
 
 ## Casos de uso
 
-- **Traducción de llamadas telefónicas en tiempo real para personas mayores**: la app captura el audio de la llamada, lo segmenta con Silero VAD, transcribe con Paraformer-zh o Parakeet según el idioma, traduce con Hy-MT2-1.8B y sintetiza la respuesta con Matcha-TTS o Piper. Todo ocurre en el teléfono, lo que protege la privacidad de la conversación.
-- **Atención al cliente en contextos bilingües mandarín-inglés**: el pipeline permite conversaciones multi-turno con transcripción y traducción en el borde, útil en entornos con conectividad limitada o requisitos de privacidad estrictos.
-- **Despliegue en dispositivos Android de gama media**: al usar modelos cuantizados (GGUF Q4_K_M, exportaciones int8) y ejecutarse con sherpa-onnx, el conjunto está pensado para funcionar sin GPU dedicada.
-- **Aplicaciones de accesibilidad para personas mayores**: la combinación de VAD, ASR y TTS con voces naturales facilita interfaces de voz para usuarios con poca familiaridad tecnológica.
-- **Prototipado de pipelines de traducción de voz sin conexión**: los ZIP y el manifiesto con SHA-256 permiten reproducir el entorno de inferencia en otros proyectos on-device.
-- **Investigación en traducción de voz de bajo coste**: el repositorio sirve como referencia de cómo ensamblar componentes open source (ASR + MT + TTS + VAD) en un pipeline completo y verificable.
+- Traducción telefónica en tiempo real mandarín-inglés: la app captura el audio de la llamada, lo segmenta con Silero VAD, lo transcribe con el ASR correspondiente al idioma, lo traduce con Hy-MT2-1.8B y lo sintetiza con la voz del idioma destino; todo ocurre en el teléfono.
+- Comunicación para personas mayores con familiares o servicios en el extranjero: el pipeline voz a voz reduce la barrera del idioma sin requerir que el usuario escriba ni maneje interfaces complejas.
+- Privacidad en llamadas sensibles: al no salir audio ni texto del dispositivo, es adecuado para conversaciones con datos personales o sanitarios donde subir el audio a la nube no es aceptable.
+- Despliegue en entornos con conectividad limitada: los modelos se descargan una sola vez y la traducción funciona sin conexión posterior.
+- Base para aplicaciones Android de traducción de voz: los zips y el manifiesto con SHA-256 permiten integrar el pipeline en otras apps que usen sherpa-onnx.
+- Evaluación de pipelines ASR + MT + TTS de bajo coste: útil para investigadores que quieran medir latencia y calidad de un stack on-device completo sin entrenar modelos.
+- Integración en entornos de atención telefónica no comerciales: el aviso de uso no comercial permite usarlo en proyectos de investigación o asistencia social mientras se mantengan las voces incluidas.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible.
+No se han publicado resultados de benchmarks en la información disponible.
 
 ## Requisitos de hardware
 
-- **VRAM estimada**: no disponible de forma explícita. El componente de traducción Hy-MT2-1.8B en Q4_K_M ocupa aproximadamente 1 GB en disco; el resto del pipeline (ASR, TTS, VAD) es de menor tamaño.
-- **GPU recomendadas**: no disponible. El diseño está orientado a ejecución en CPU en dispositivos Android mediante sherpa-onnx.
-- **Compatibilidad con GPU de consumo**: no se indica; el objetivo declarado es on-device en teléfonos.
-- **Opciones de despliegue**: sherpa-onnx (runtime principal), GGUF para el modelo de traducción; no se mencionan vLLM, llama.cpp, Ollama ni TGI.
-- **Latencia y throughput**: no disponibles.
+- Almacenamiento: el repositorio completo ocupa 2,6 GB; el dispositivo debe reservar espacio para los zips y su descompresión en la carpeta de modelos de la app.
+- VRAM: no disponible; el despliegue objetivo es un teléfono Android, no GPU de servidor.
+- GPU recomendadas: no disponible; no se especifican requisitos de GPU para escritorio o servidor.
+- Cabe en GPU de consumo: no disponible como dato documentado; el diseño apunta a ejecución en CPU móvil con exportaciones int8 y GGUF Q4_K_M.
+- Opciones de despliegue: sherpa-onnx (runtime principal de la app Android); Hy-MT2-1.8B en GGUF Q4_K_M es compatible con runtimes GGUF, aunque no se documenta en el repositorio.
+- Latencia y throughput: no disponible.
 
 ## Comparativa con modelos similares
 
-| Modelo | Tipo | Parametros | Contexto | Licencia | Disponibilidad |
+| Modelo | Enfoque | Parámetros | Contexto | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| jrkhf/call-translator-models | Pipeline ASR+MT+TTS+VAD | Hy-MT2-1.8B (mayor componente) | No disponible | Mixta (voces no comerciales) | Hugging Face, ZIP |
-| tencent/Hy-MT2-1.8B-GGUF | Modelo de traducción | 1.8B | No disponible | Apache-2.0 | Hugging Face |
-| NVIDIA Parakeet TDT 0.6B v3 | ASR inglés | 0.6B | No disponible | CC-BY-4.0 | Hugging Face / NGC |
-| Paraformer-zh (sherpa-onnx) | ASR mandarín | No disponible | No disponible | Apache-2.0 | ModelScope / sherpa-onnx |
+| `jrkhf/call-translator-models` | Pipeline on-device ASR + MT + TTS + VAD (zh/en) | 0,6B (ASR) + 1,8B (MT) + resto no disponible | No disponible | Mixta, uso no comercial por las voces | Hugging Face (0 descargas) |
+| Modelos ASR/TTS individuales upstream (Paraformer, Parakeet, Piper, Matcha-TTS) | Componentes sueltos | No disponible por componente | No disponible | Apache-2.0 / MIT / CC-BY-4.0 según componente | Hugging Face y ModelScope |
+| Alternativas de traducción on-device (no disponibles en la información) | No disponible | No disponible | No disponible | No disponible | No disponible |
 
-La comparativa se limita a los componentes upstream citados en la model card; no se dispone de datos de rendimiento comparativo entre ellos.
+No se dispone de datos de rendimiento comparativo entre este paquete y otros pipelines similares.
 
 ## Limitaciones y advertencias
 
-- **Licencia no comercial**: las dos voces (`tts-zh-matcha.zip` y `tts-en-piper.zip`) están entrenadas con datasets (Data Baker y Blizzard 2013 Lessac) cuyos términos no permiten uso comercial. Mientras el paquete las incluya, la colección completa queda restringida a uso no comercial.
-- **Idiomas limitados**: solo mandarín e inglés; no hay soporte declarado para otras lenguas.
-- **Sin benchmarks publicados**: no hay métricas de calidad de traducción, WER del ASR ni MOS del TTS en la información disponible.
-- **Riesgo de alucinación y errores de traducción**: al tratarse de un pipeline encadenado (ASR → MT → TTS), los errores de transcripción se propagan a la traducción y a la síntesis; no se documentan mecanismos de mitigación.
-- **Dependencia de sherpa-onnx**: el despliegue está atado al runtime y a los formatos de exportación de sherpa-onnx.
-- **Repositorio sin descargas ni likes**: con 0 descargas y 0 likes en el momento de la consulta, no hay evidencia comunitaria de validación en producción.
-- **Modelos reempaquetados**: el autor no entrena ni modifica los modelos; la calidad y el mantenimiento dependen de los proyectos upstream.
+- El repositorio no entrena modelos: es un repackaging de terceros; los méritos y defectos corresponden a los autores originales.
+- Uso no comercial: las voces `tts-zh-matcha.zip` (entrenada con Data Baker) y `tts-en-piper.zip` (entrenada con Blizzard 2013 Lessac) tienen términos que prohíben el uso comercial; el conjunto queda restringido a uso no comercial mientras las incluya.
+- Licencias mixtas: cada componente tiene su propia licencia (Apache-2.0, CC-BY-4.0, MIT, términos de investigación); es necesario revisar `LICENSES/` antes de redistribuir o integrar en productos.
+- Idiomas: solo mandarín e inglés; no hay soporte documentado de otros idiomas.
+- Riesgo de alucinación y errores de traducción: no se documentan evaluaciones de calidad del pipeline en llamadas reales.
+- Sin benchmarks ni métricas de latencia publicadas.
+- Proyecto muy reciente y sin tracción: 0 descargas, 0 likes, creado en diciembre de 2026; la estabilidad y el mantenimiento no están contrastados.
+- Dependencia de la app Call Translator para el flujo completo; el uso fuera de ella requiere integrar manualmente los zips y el manifiesto.
+- Sin datos sobre sesgos de los modelos ASR, MT o TTS incluidos.
 
 ## Enlaces
 
-- Hugging Face: https://huggingface.co/jrkhf/call-translator-models
-- Repositorio de la aplicación: https://github.com/jrklab/call-translator
+- Repositorio en Hugging Face: https://huggingface.co/jrkhf/call-translator-models
+- Aplicación Call Translator: https://github.com/jrklab/call-translator
 - Hy-MT2-1.8B GGUF (Tencent): https://huggingface.co/tencent/Hy-MT2-1.8B-GGUF
+- Paper, blog y demo adicionales: no disponible en la información proporcionada.

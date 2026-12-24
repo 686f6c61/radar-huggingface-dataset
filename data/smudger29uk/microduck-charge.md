@@ -2,115 +2,108 @@
 
 ## Resumen
 
-`microduck-charge` es una política de control robótico entrenada mediante aprendizaje por refuerzo (PPO) para el robot bípedo de bajo coste Microduck de Pollen Robotics. No es un modelo de lenguaje: es una política episódica que implementa una habilidad concreta —una carga agresiva hacia delante de 3,0 s con la cabeza estabilizada— y que se integra en el stack de control `robotd` del proyecto Microduck.
+Microduck-charge es una política de control robótico episódica entrenada para el robot cuadrúpedo microduck de Pollen Robotics. Implementa una habilidad concreta —una carga agresiva hacia delante con la cabeza mantenida estable— que parte de la pose de pie generada por la política de marcha de Pollen, ejecuta un avance de 3,0 s a velocidad comandada y devuelve el control a la marcha original en 1,5 s. La política se distribuye como un único `policy.onnx` que incluye el normalizador de observaciones integrado.
 
-El modelo recibe una observación de 61 dimensiones a 50 Hz y emite 14 acciones articulares, con el normalizador de observaciones embebido en el fichero ONNX. Se entrenó en simulación con mjlab / MuJoCo Warp usando el modelo de servo BAM XL330, y se exporta a ONNX para su despliegue en el robot. La relevancia actual es acotada: es un artefacto de investigación de nicho, con cero descargas y cero likes en Hugging Face, y el propio autor advierte de que no se ha probado todavía en hardware real.
+El modelo está entrenado exclusivamente en simulación (mjlab / MuJoCo Warp con PPO, entrenamiento por refuerzo), no ha sido probado en un robot físico y el autor advierte explícitamente de esta limitación: el robot real llegará en marzo de 2027. Es relevante ahora como ejemplo de habilidad robótica distribuida mediante un contrato de observación/acción bien definido (61-D observaciones, 14 acciones, 50 Hz) y un formato de manifiesto estandarizado dentro del ecosistema `robotd` de Pollen Robotics.
 
-El caso de uso principal es servir de ejemplo reproducible de cómo encapsular una habilidad episódica (entrada, duración, pose de entrada, retorno a la marcha de Pollen) en el formato de manifiesto de políticas de Microduck.
+La licencia Apache-2.0 facilita su reutilización e integración en pipelines propios, aunque el despliegue en `robotd` requiere habilitar explícitamente políticas de la comunidad (`allow_community = true`).
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Política neuronal de control robótico entrenada con PPO (mjlab); arquitectura interna de la red no disponible |
+| Arquitectura | Red neuronal de politica (entrenada con PPO/RSL-RL; arquitectura concreta no disponible) |
 | Parametros totales | no disponible |
-| Parametros activos | no disponible |
-| Longitud de contexto | no aplica (política episódica sin memoria de contexto; ventana de observación de 61 dimensiones a 50 Hz) |
-| Tipos de cuantizacion | no disponible (exportación a ONNX en precisión nativa) |
-| Idiomas soportados | no aplica (modelo de robótica, sin capacidades lingüísticas) |
+| Longitud de contexto | no aplica (politica de control continua; ventana de observacion 61-D) |
+| Tipos de cuantizacion | no disponible (pesos exportados a ONNX en precision de inferencia sin especificar) |
+| Idiomas soportados | no disponible (no es un modelo de lenguaje) |
 | Licencia | Apache-2.0 |
-| Formato de pesos | ONNX (`policy.onnx`) + `manifest.json` (esquema 2 del manifiesto de políticas de Microduck) |
-
-Especificaciones adicionales del contrato de la política:
-
-| Parametro | Valor |
-|---|---|
-| Entrada | `obs[1,61] f32`, normalizador embebido (alimentar observaciones en bruto) |
-| Salida | `actions[1,14] f32` |
+| Formato de pesos | ONNX (`policy.onnx`) con normalizador integrado |
 | Frecuencia de control | 50 Hz |
-| Tipo de habilidad | Episódica (`duration_s` 3,0; `unwind_s` 1,5) |
-| Escala de acción | 0,9 |
-| Pose de entrada | De pie (`standing`) |
-| Comando | Twist constante: vx = 0,45 m/s (rango entrenado 0,40–0,45 m/s), vy = 0, wz = 0 |
-| Entrada de fase o reloj | Ninguna |
+| Dimensionalidad observacion / accion | 61-D observaciones / 14 acciones |
+| Tipo de habilidad | Episodica (duracion 3,0 s, unwind 1,5 s) |
+| Escala de accion | `action_scale` 0.9 |
+| Comando de entrenamiento | Twist `[0.45, 0, 0]` m/s (rango entrenado 0.40–0.45 m/s) |
+| Hardware de entrenamiento | RTX 3070 (local) |
 
 ## Arquitectura y entrenamiento
 
-La política se entrenó con PPO en el entorno `Mjlab-ChargeHeadstill-Flat-MicroDuck` de mjlab, sobre el simulador MuJoCo Warp con el modelo de servo BAM XL330 (servos metal-gear XL330-M288 en rodillas, pitch de cadera y pitch de cuello). El entrenamiento parte de un fine-tuning del checkpoint `charge_headback_wide` `model_17500`, al que se añadió una única recompensa `head_still` para mantener la cabeza quieta durante la carga. El checkpoint final es `charge_headstill` `model_20000`, congelado el 17 de diciembre de 2026, entrenado en una RTX 3070 local. El código corresponde a la rama `production-motors` en el commit `7d2967d`, basada en `pollen-robotics/microduck_rl`.
+La política es una skill episódica generada por aprendizaje por refuerzo en simulación. La tarea de entrenamiento se llama `Mjlab-ChargeHeadstill-Flat-MicroDuck` y se ejecuta en mjlab (basado en MuJoCo Warp) con PPO mediante la librería `rsl_rl`, partiendo de un ajuste fino (fine-tuning) del checkpoint `charge_headback_wide` `model_17500` al que se añade una recompensa `head_still` para mantener quieta la cabeza durante la carga. El checkpoint final es `charge_headstill` `model_20000`, congelado el 17 de diciembre de 2026. El código proviene de la rama `production-motors` @ `7d2967d`, basada en `pollen-robotics/microduck_rl`.
 
-La política se entrenó con un retardo de comando motor de 15–30 ms y se ejecuta en el bucle con escala de acción 0,9 y filtros paso bajo (cabeza 0,5; piernas 0,7). La exportación a ONNX presenta una diferencia máxima absoluta frente a PyTorch de 1,43e-06, lo que indica una conversión fiel. La arquitectura interna de la red (capas, neuronas, funciones de activación) no se detalla en la información disponible.
+La simulación usa el modelo de servos BAM XL330 (servos metálicos XL330-M288 en rodillas, pitch de cadera y pitch de cuello), con escala de acción en tiempo de ejecución de 0.9 y filtros paso bajo en el bucle (0.5 para cabeza, 0.7 para patas). La política no usa reloj ni entrada de fase: la temporización de la habilidad la gestiona el sistema episódico (`robotd`) a partir de `duration_s` 3.0 y `unwind_s` 1.5 definidos en `manifest.json` (esquema 2 del manifiesto de políticas de microduck). La exportación a ONNX coincide con PyTorch con una diferencia máxima absoluta de 1.43e-06.
 
 ## Capacidades
 
-- Habilidad motora episódica concreta: desde la pose de pie mantenida por la marcha de Pollen, baja cuello y cabeza, inclina ligeramente el morro hacia abajo y corre hacia delante durante 3,0 s con la cabeza estabilizada (sin oscilación), se detiene y devuelve cabeza y manos a la marcha de Pollen en 1,5 s.
-- Seguimiento de comando de velocidad lineal hacia delante (twist vx) en el rango 0,40–0,45 m/s; vy y wz no se usan.
-- Estabilización activa de la pose de cabeza durante la carrera (objetivo de pitch de cuello y cabeza de −1,4 rad cada uno).
-- Integración con el stack `robotd` / `robotctl` de Microduck mediante manifiesto de política (esquema 2).
-- Sin capacidades de generación de texto, visión, audio, tool calling, razonamiento multi-paso ni multilingüismo: es exclusivamente una política de control motor.
+- Ejecución de una habilidad motora episódica concreta: transición desde la pose de marcha estable a una carga hacia delante con el cuello y la cabeza bajados, inclinación leve del cuerpo hacia delante y avance recto durante 3,0 s.
+- Mantenimiento de la pose de cabeza aprendida durante el avance (sin oscilación: swing yaw pico a pico de 0.074 rad en simulación).
+- Retorno automático al control de marcha de Pollen tras la habilidad (unwind de 1,5 s).
+- Respuesta a un comando de twist externo: velocidad de avance vx (entrenado para 0.40–0.45 m/s), con vy y wz a cero.
+- Observación de 61 dimensiones sin dependencia de reloj ni fase, lo que permite encadenarla con otras skills del sistema.
+- No es un modelo de lenguaje: no tiene capacidades generativas, de razonamiento, tool calling ni multilingües.
 
 ## Casos de uso
 
-- Demostración de habilidad agresiva en el robot Microduck: cargar la política con `robotctl policy add charge smudger29uk/microduck-charge --command 0.45,0,0` y ejecutarla con `robotctl robot do charge` para reproducir la carga de 3,0 s con retorno automático a la marcha.
-- Base para evaluación sim-to-real: usar el manifiesto y las métricas de simulación como línea base antes de probar en el robot físico (previsto para marzo de 2027), midiendo caídas, distancia recorrida y deriva tras la parada.
-- Punto de partida para fine-tuning de nuevas habilidades: el checkpoint `charge_headstill` `model_20000` y el entorno `Mjlab-ChargeHeadstill-Flat-MicroDuck` sirven para añadir recompensas (por ejemplo, otras poses de cabeza) y reentrenar con PPO.
-- Referencia de formato de política episódica: sirve como plantilla de `manifest.json` (duración, unwind, escala de acción, pose de entrada, comando constante) para otras habilidades del ecosistema Microduck.
-- Validación de la cadena de exportación ONNX: la diferencia de 1,43e-06 frente a PyTorch permite usar el modelo para verificar pipelines de exportación y ejecución en `robotd`.
-- Investigación en control bípedo con servos de bajo coste: permite estudiar el efecto del retardo de comando motor (15–30 ms) y de los filtros paso bajo en la estabilidad de una carrera bípeda.
+- Simulación de comportamientos interactivos en muñecos robóticos: integrar la política en entornos mjlab o MuJoCo Warp para prototipar animaciones de carga sin hardware real.
+- Demostraciones en robots microduck con `robotd`: desplegar la skill mediante `robotctl policy add charge smudger29uk/microduck-charge --command 0.45,0,0` para añadir una acción expresiva de "embestida" a la marcha base.
+- Investigación en transferencia sim-a-real: usarla como caso de estudio de una política entrenada bajo retardos de comando motor de 15–30 ms, midiendo la latencia real cuando llegue el robot.
+- Composición de skills episódicas: servir como plantilla para construir otras habilidades que parten y terminan en la pose de marcha de Pollen y que respetan el mismo contrato de observación/acción.
+- Evaluación comparativa de políticas de RL en cuadrúpedos pequeños: referencia reproducible con métricas publicadas (tasa de caídas 0%, distancia media 982 mm) para comparar variantes de entrenamiento.
+- Educación y divulgación en robótica: ejemplo mínimo de pipeline RL → exportación ONNX → manifiesto → ejecución, con código y checkpoints documentados.
 
 ## Benchmarks y rendimiento
 
-Resultados de simulación publicados por el autor (256 entornos, inicio desde la marcha mantenida, comando de 0,45 m/s):
+Resultados de simulación declarados por el autor (256 entornos, inicio desde marcha estable, comando 0.45 m/s):
 
 | Metrica | Valor |
 |---|---|
-| Caidas | 0,0 % (256/256 supervivientes) |
-| Distancia hacia delante durante la carga, media (p10) | 982 mm (878 mm) |
-| Velocidad alcanzada | 0,327 m/s |
+| Caidas | 0.0% (256/256 supervivientes) |
+| Distancia hacia delante, media (p10) | 982 mm (878 mm) |
+| Velocidad alcanzada | 0.327 m/s |
 | Deriva tras la parada | 78 mm |
-| Inclinacion morro abajo | 6,6° |
-| Pitch de cuello / cabeza, absoluto | −1,194 / −1,416 rad (objetivo −1,4 / −1,4) |
-| Error medio de pose de cabeza | 0,124 rad |
-| Oscilacion de yaw de cabeza (pico a pico) | 0,074 rad |
-| Oscilacion de roll del cuerpo (pico a pico) | 0,036 rad |
-| Movimiento de cabeza al devolver el control, maximo | 0,30 rad |
-| Inclinacion maxima, p90 | 11,6° |
-| Diferencia maxima absoluta ONNX vs PyTorch | 1,43e-06 |
+| Inclinacion hacia delante | 6.6° |
+| Pitch de cuello / cabeza (absoluto) | −1.194 / −1.416 rad (objetivo −1.4 / −1.4) |
+| Error medio de pose de cabeza | 0.124 rad |
+| Oscilacion yaw de cabeza (pico a pico) | 0.074 rad |
+| Oscilacion roll de cuerpo (pico a pico) | 0.036 rad |
+| Movimiento de cabeza al devolver el control, maximo | 0.30 rad |
+| Inclinacion maxima p90 | 11.6° |
+| Diferencia maxima abs ONNX vs PyTorch | 1.43e-06 |
 
-No se han publicado resultados de benchmarks en la informacion disponible fuera de estas métricas de simulación.
+No se han publicado resultados de benchmarks comparativos frente a otras políticas de microduck en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible; el tamaño del repositorio es de 0,0 GB y el modelo es un ONNX de política pequeña, por lo que se espera que quepa en cualquier GPU consumer y probablemente en CPU, aunque no se proporcionan cifras.
-- GPU recomendadas: no hay requisitos publicados; el entrenamiento se realizó en una RTX 3070.
-- Cabe en GPU consumer: sí, previsiblemente en cualquier GPU consumer (sin datos de consumo exacto).
-- Opciones de despliegue: `robotd` / `robotctl` del stack Microduck (ejecución de `policy.onnx` a 50 Hz); no se mencionan vLLM, llama.cpp, Ollama ni TGI, que no aplican a una política de control.
-- Latencia y throughput: no disponibles; la política debe ejecutarse a 50 Hz (periodo de 20 ms) y se entrenó con retardos de comando motor de 15–30 ms.
+- VRAM estimada para inferencia: no disponible de forma explícita; por el tamaño del repositorio (0.0 GB) y el contrato de observación/acción (61 → 14), la política debería ejecutarse en CPU incluso en sistemas embebidos, aunque no se confirma en la información.
+- GPU recomendadas para entrenamiento: el autor usó una RTX 3070 en local; para inferencia no se requiere GPU.
+- Compatibilidad con GPU de consumo: sí en entrenamiento (RTX 3070); en inferencia es esperable que funcione en CPU, sin dato confirmado.
+- Opciones de despliegue: `robotd` / `robotctl` con el runtime `microduck` (requiere `allow_community = true`); ejecución directa de `policy.onnx` con cualquier runtime ONNX.
+- Latencia y throughput estimados: frecuencia de control de 50 Hz; el entrenamiento contempla retardos de comando motor de 15–30 ms, pero la latencia real no se ha medido.
 
 ## Comparativa con modelos similares
 
-| Modelo | Tipo | Parametros | Contexto / entrada | Rendimiento | Licencia | Disponibilidad |
+| Modelo | Tipo | Parametros | Contexto / contrato | Rendimiento | Licencia | Disponibilidad |
 |---|---|---|---|---|---|---|
-| `microduck-charge` (este) | Política RL episódica (ONNX) | no disponible | obs 61-D a 50 Hz | 0 % caídas en sim, 0,327 m/s alcanzados | Apache-2.0 | Hugging Face, 0 descargas |
-| `charge_headback_wide` `model_17500` | Política RL (checkpoint base) | no disponible | obs 61-D a 50 Hz | no disponible | no disponible en la información | checkpoint local del autor |
-| `Stomp-s3 charge` (versión anterior) | Política RL | no disponible | no disponible | caía en el 23 % de ensayos de sim con 40 ms de retardo | no disponible | no disponible |
+| microduck-charge | Política RL episódica (robótica) | no disponible | 61-D obs / 14 acciones, 50 Hz | 0% caídas en sim, 982 mm | Apache-2.0 | Hugging Face (comunidad) |
+| Política de marcha de Pollen Robotics | Política de locomoción base | no disponible | no disponible | no disponible | no disponible | Integrada en microduck |
+| `charge_headback_wide` (checkpoint base) | Política RL previa | no disponible | 61-D obs / 14 acciones | no disponible | no disponible | No publicada |
 
-No se dispone de datos de otros modelos comparables en la información proporcionada.
+No hay datos públicos suficientes para una comparativa numérica con alternativas de la misma categoría.
 
 ## Limitaciones y advertencias
 
-- Solo simulación: no se ha probado en un robot real (el Microduck físico llega en marzo de 2027) ni está confirmada como habilidad en duck-sim.
-- Velocidad real inferior a la comandada: se comanda 0,45 m/s y se alcanzan 0,327 m/s en simulación; además hay una deriva de unos 78 mm tras la parada.
-- Sensibilidad al retardo motor: entrenada con 15–30 ms de retardo; la latencia real comando-motor no se ha medido y la versión anterior (Stomp-s3 charge) caía en el 23 % de los ensayos de simulación con 40 ms.
-- Restricción de hardware: asume servos XL330 de serie (metal-gear XL330-M288 en rodillas, pitch de cadera y pitch de cuello); con otros servos el comportamiento puede degradarse.
-- Dependencia de la marcha de Pollen: la política es episódica y asume una pose de entrada de pie mantenida por la marcha de Pollen, que debe permanecer en el slot de marcha.
-- Comando obligatorio: `robotctl policy add` guarda un twist cero si no se pasa `--command`; sin `--command 0.45,0,0` la habilidad no funciona correctamente.
-- Licencia Apache-2.0: permite uso comercial con atribución y sin garantías; el autor no ofrece soporte ni garantías de funcionamiento en hardware.
-- Sin datos de sesgos, alucinación o multilingüismo porque no es un modelo de lenguaje.
+- Simulación únicamente: no se ha ejecutado en un robot físico ni se ha confirmado como skill en duck-sim.
+- Velocidad comandada de 0.45 m/s frente a 0.327 m/s alcanzados en simulación, con deriva de aproximadamente 78 mm tras la parada.
+- Entrenada con retardos de comando motor de 15–30 ms; la latencia real comando-motor no está medida y el autor señala que una versión anterior (Stomp-s3 charge) caía en el 23% de las pruebas a 40 ms.
+- Diseñada para servos XL330 metálicos (XL330-M288 en rodillas, pitch de cadera y pitch de cuello); otros servos podrían degradar el rendimiento.
+- Requiere configurar el comando de twist explícitamente (`--command 0.45,0,0`), ya que `robotctl` almacena twist cero por defecto.
+- Al ser una política fuera de `pollen-robotics/*`, `robotd` exige `allow_community = true` en `/etc/robot/robotd.toml`.
+- La licencia Apache-2.0 permite uso comercial, pero la ausencia de validación en hardware real hace desaconsejable su uso en producción sin pruebas previas.
+- No aplican sesgos lingüísticos ni riesgo de alucinación textual, al no ser un modelo de lenguaje.
 
 ## Enlaces
 
-- Hugging Face: https://huggingface.co/smudger29uk/microduck-charge
-- Vídeo de previsualización (simulación): https://huggingface.co/smudger29uk/microduck-charge/resolve/main/media/preview.mp4
-- Repositorio Microduck (Pollen Robotics): https://github.com/pollen-robotics/microduck
-- Documentación del manifiesto de políticas de Microduck: https://github.com/pollen-robotics/microduck/blob/main/docs/policy-manifest.md
-- Repositorio de entrenamiento RL de Microduck: https://github.com/pollen-robotics/microduck_rl
+- Modelo en Hugging Face: https://huggingface.co/smudger29uk/microduck-charge
+- Repositorio microduck: https://github.com/pollen-robotics/microduck
+- Documentación del manifiesto de políticas: https://github.com/pollen-robotics/microduck/blob/main/docs/policy-manifest.md
+- Código base de RL: https://github.com/pollen-robotics/microduck_rl
+- Vídeo de demostración en simulación: https://huggingface.co/smudger29uk/microduck-charge/resolve/main/media/preview.mp4

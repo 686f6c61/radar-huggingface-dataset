@@ -2,103 +2,117 @@
 
 ## Resumen
 
-Mako-Pro-Qwen4-35B-A3B-EXL3-4.17bpw es un checkpoint cuantizado en formato EXL3 a 4,17 bits por peso (bpw) derivado de SharkQuant/Mako-Pro-Qwen4-35B-A3B-BF16, un modelo de arquitectura Mixture-of-Experts (MoE) de 35.000 millones de parametros totales con unos 3.000 millones activos por token (denominacion A3B). El autor, SharkQuant, lo distribuye como release experimental orientado a investigacion y comparacion, con un checkpoint completo de 20,28 GB repartido en seis ficheros safetensors indexados.
+Mako Pro-Qwen4-35B-A3B-EXL3-4.17bpw es un checkpoint cuantizado en EXL3 a 4,17 bits por peso (bpw) de un modelo MoE de 35.000 millones de parametros con 3.000 millones activos, denominado Qwen4-35B-A3B. Lo publica SharkQuant el 18 de diciembre de 2026 como parte de su serie de fusiones Mako (v1.1-rc1, marcada como experimental y de investigacion) y deriva del checkpoint en BF16 del mismo autor.
 
-La relevancia de esta ficha radica en que el checkpoint no es un simple cuantizado: incorpora actualizaciones de GatedDeltaNet (GDN) fusionadas en los pesos, lo que elimina la necesidad de descargar el modelo original, reconstruirlo y aplicar un LoRA en tiempo de ejecucion. La model card reporta una evaluacion sobre una unica GPU Intel Arc Pro B70 con 1.165 tareas correctas de 1.400 (83,21% de precision), un rendimiento de 80,23 aciertos por minuto y 177,10 julios de tarjeta por acierto.
+El modelo combina una mezcla de expertos con capas Gated DeltaNet, una atencion lineal hibrida que reduce el coste del contexto largo. Sobre la receta de fusion se inyectaron pesos de adaptadores de Fable 5, DeepSeek V4.1 Flash y Kimi K3 en 90 proyecciones Gated DeltaNet, con fuerza de mezcla reducida de 1,50 a 1,00 y sin necesidad de LoRA en tiempo de ejecucion. El objetivo declarado es mejorar la precision en programacion y depuracion multiarchivo frente al modelo base de la familia (Swift) manteniendo el consumo energetico y el numero de tokens de razonamiento bajo control.
 
-El modelo esta pensado para ejecutarse exclusivamente con el motor xe-serve 0.16.0 y kernels personalizados sobre Intel Arc; la carga con Transformers estandar no esta soportada. La licencia es Apache 2.0, aunque el acceso al checkpoint y a sus dependencias externas (tabla PLE INT8, vision y borrador Glimpse) requiere seguir un procedimiento verificado con hashes concretos.
+Su relevancia practica es que cabe en 20,28 GB de pesos cuantizados y se ha validado en una unica GPU de consumo profesional Intel Arc Pro B70 con el runtime xe-serve 0.16.0, lo que lo hace interesante para despliegues locales de codigo y agentes con presupuesto de VRAM limitado. La licencia es Apache 2.0.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Mixture-of-Experts (MoE) con capas GatedDeltaNet y atencion completa; modelo base Qwen4-35B-A3B |
-| Parametros totales | 35B (segun denominacion del modelo base) |
-| Parametros activos | 3B (denominacion A3B) |
-| Longitud de contexto | 524.288 tokens de contexto compartido en la configuracion de evaluacion (ocho slots) |
-| Tipos de cuantizacion | EXL3 a 4,17 bits por peso (bpw); KV cache INT8 en la configuracion probada |
+| Arquitectura | Transformer MoE hibrido con capas Gated DeltaNet (atencion lineal) |
+| Parametros totales | 35B (aproximado, segun el nombre del modelo) |
+| Parametros activos | 3B (aproximado, sufijo A3B) |
+| Longitud de contexto | 524.288 tokens compartidos entre 8 slots en la configuracion de pruebas (contexto por slot: 65.536 tokens) |
+| Tipos de cuantizacion | EXL3 a 4,17 bpw; KV cache INT8 en las pruebas |
 | Idiomas soportados | no disponible |
 | Licencia | Apache 2.0 |
-| Formato de pesos | safetensors (seis ficheros indexados) + metadatos de cuantizacion; tamano del repo 20,3 GB |
+| Formato de pesos | safetensors (6 archivos indexados) + metadatos de cuantizacion |
 
 ## Arquitectura y entrenamiento
 
-El modelo base es un transformer MoE de 35B parametros totales y 3B activos por token, con capas de atencion completa combinadas con proyecciones GatedDeltaNet (GDN). El checkpoint EXL3 aplica una cuantizacion de 4,17 bpw sobre los pesos del decoder. Segun la model card, las actualizaciones GDN estan integradas en los pesos: solo se modificaron 90 proyecciones GDN repartidas en 30 capas, mientras que la atencion completa, los expertos compartidos y los expertos enrutados conservan los valores originales del modelo Swift.
+La arquitectura es una mezcla de expertos (MoE) de 35B parametros con 3B activos por token, combinada con proyecciones Gated DeltaNet, un mecanismo de atencion lineal que sustituye parte de la atencion cuadratica para abaratar el procesamiento de contextos largos. El checkpoint no se entrena desde cero: es una fusion de pesos (_weight merging_) sobre el modelo base Mako-Pro-Qwen4-35B-A3B-BF16, que a su vez parte de Qwen4-35B-A3B.
 
-El procedimiento de fusion descrito parte de ukisai/Swift-Qwen4-35B-A3B y mezcla a partes iguales (un tercio cada uno) contribuciones de Fable, DeepSeek y Kimi, comprimidas a rango 64 con fuerza global 1,00; la receta omite GLM. No se detallan en la informacion disponible el numero de tokens de entrenamiento, la composicion del dataset ni si hubo fases de RLHF o DPO. Como innovaciones tecnicas destacables, el checkpoint incorpora decodificacion especulativa mediante un borrador externo (Glimpse v1, con hasta siete tokens adaptativos) y una tabla PLE INT8 (ngram_int8_row128.bin) requerida para este perfil, ademas de vision externa (qwen4_vision.safetensors).
+En concreto, la receta de la version v1.1-rc1 retira el adaptador GLM de la receta Speed, asigna el mismo peso a Fable 5, DeepSeek V4.1 Flash y Kimi K3, y reduce la fuerza de fusion de 1,50 a 1,00. El blend resultante se hornea en 90 proyecciones Gated DeltaNet; los pesos de atencion y de expertos quedan intactos y no se necesita LoRA en ejecucion. No se publican datos sobre volumen de tokens de entrenamiento, composicion del dataset ni uso de RLHF o DPO.
+
+La cuantizacion EXL3 a 4,17 bpw se realiza con el formato ExLlamaV3, orientado a GPUs con alta velocidad de memoria, y en este caso el autor la ha validado especificamente sobre Intel Arc Pro B70 mediante xe-serve, un runtime alternativo al ecosistema CUDA.
 
 ## Capacidades
 
-- Generacion de texto y razonamiento en siete dominios evaluados: programacion, depuracion multi-fichero, matematicas, ciencia, finanzas cuantitativas, planificacion y uso exacto de herramientas.
-- Soporte de tool calling y uso exacto de herramientas, segun el dominio "exact tool use" de la evaluacion del autor.
-- Capacidades multimodales mediante el fichero externo de vision (qwen4_vision.safetensors), requerido por el lanzador incluido.
-- Razonamiento multi-paso y planificacion, con modo de bajo esfuerzo de razonamiento en la configuracion de evaluacion.
-- Decodificacion especulativa con el borrador Glimpse v1 (hasta siete tokens adaptativos).
-- Contexto largo compartido de hasta 524.288 tokens con ocho slots en la configuracion probada.
-- Capacidades multilingues: no disponible.
+- Generacion de texto y razonamiento con modo de esfuerzo de razonamiento configurable (las pruebas usan "low reasoning effort").
+- Programacion: es el dominio donde el autor reporta la mayor mejora relativa frente a Swift (+3,45% en precision de codigo).
+- Depuracion multiarchivo (+2,70% relativo frente a Swift en la evaluacion del autor).
+- Matematicas, ciencia, finanzas cuantitativas y planificacion, evaluados como dominios especificos pero sin mejora sobre Swift.
+- Uso de herramientas (_tool use_) con precision medida en el dominio "exact tool use".
+- Capacidades de agente multietapa, compatibles con decodificacion especulativa (el benchmark usa un limite de borrador de 7 tokens, "Glimpse adaptativo").
+- Procesamiento de contexto largo: 524.288 tokens agregados con 8 slots concurrentes en la configuracion probada.
+- No hay informacion disponible sobre vision, audio o capacidades multimodales.
+- No hay informacion disponible sobre idiomas soportados mas alla de los datos de entrenamiento del modelo base Qwen.
 
 ## Casos de uso
 
-- Evaluacion comparativa de cuantizaciones EXL3: el checkpoint permite medir precision, aciertos por minuto y consumo energetico frente al modelo original Swift EXL3 y frente a la version v1.0, con un protocolo reproducible de 1.400 tareas sinteticas y semilla fija.
-- Investigacion sobre fusion de expertos: al integrar las actualizaciones GDN en los pesos, sirve para estudiar el efecto de mezclas de modelos (Fable, DeepSeek, Kimi) comprimidas a rango 64 sin necesidad de aplicar LoRA en tiempo de ejecucion.
-- Despliegue en hardware Intel Arc: el checkpoint esta verificado para Intel Arc Pro B70 con xe-serve 0.16.0, lo que lo hace adecuado para entornos que quieran aprovechar GPUs Intel en lugar de NVIDIA.
-- Depuracion multi-fichero y generacion de codigo asistida: el modelo fue evaluado especificamente en tareas de coding y multi-file debugging con un limite de 512 tokens por respuesta, un escenario realista para asistentes de codigo con respuestas cortas.
-- Planificacion y uso de herramientas en agentes: el dominio de planificacion y tool use exacto lo hace candidato para pipelines de agentes con llamadas a funciones verificadas.
-- Analisis cuantitativo y financiero: el dominio de quantitative finance de la evaluacion sugiere su uso en calculos y razonamiento numerico de baja latencia.
-- Servidor local loopback: el lanzador expone el modelo en http://127.0.0.1:18196 con endpoint /health, util para pruebas internas y desarrollo de aplicaciones sin exponer el modelo a red publica.
+- Asistente de programacion en local: el modelo cabe en 20,28 GB de pesos y se ejecuta en una unica GPU Intel Arc Pro B70, por lo que puede desplegarse como copiloto de codigo en una estacion de trabajo sin acceso a la nube. Su ganancia relativa en coding (+3,45%) lo hace preferible a la variante Swift para genera codigo.
+- Depuracion de repositorios multiarchivo: combina 3B parametros activos (latencia de decodificacion baja) con ventana de contexto larga (hasta 524.288 tokens agregados), suficiente para cargar varios archivos de un proyecto y razonar sobre trazas de pila y dependencias cruzadas.
+- Agentes con _tool calling_ en pipelines CI/CD: el autor evalua explicitamente el dominio de "exact tool use" y el modelo soporta decodificacion especulativa con borrador, lo que reduce el coste de llamadas encadenadas. Apropiado para tareas como generar parches, abrir issues o ejecutar comandos a traves de herramientas.
+- Despliegue con restricciones energeticas: el modelo reporta un 6,51% menos de energia GPU por respuesta correcta frente a Swift, lo que lo hace adecuado para entornos con presupuesto termico o de electricidad limitado (servidores edge, estaciones de trabajo).
+- Evaluacion de tecnicas de cuantizacion y fusion: el autor publica recetas de merge (Fable 5, DeepSeek V4.1 Flash, Kimi K3) y resultados con intervalos de confianza, lo que convierte este checkpoint en una referencia para investigadores que quieran reproducir o comparar metodos de fusion de pesos en modelos MoE.
+- Procesamiento de documentos tecnicos largos: con 65.536 tokens por slot y 8 slots concurrentes, el modelo puede atender a varios usuarios simultaneamente sobre documentos extensos (manuales, informes) en un unico servidor de inferencia.
+- Prototipado de agentes de razonamiento con bajo consumo de tokens: el modelo genera un 7,45% menos de tokens de razonamiento que Swift, lo que abarata las iteraciones de un agente que ejecute varios intentos por tarea.
 
 ## Benchmarks y rendimiento
 
-Evaluacion del autor sobre una unica Intel Arc Pro B70, 1.400 tareas sinteticas (200 por dominio en siete dominios), razonamiento de bajo esfuerzo, temperatura 0, semilla 472, limite de 512 tokens, KV INT8, chunks de prefill de 4.096, Glimpse adaptativo hasta siete tokens, ocho slots y 524.288 tokens de contexto compartido:
+Los resultados publicados son comparaciones relativas frente a la variante Swift EXL3 (mismo 4,17 bpw) en una Intel Arc Pro B70, medidos con xe-serve 0.16.0, Glimpse adaptativo, esfuerzo de razonamiento bajo, temperatura 0, semilla 472, limite de 512 tokens, KV INT8, prefills de 4.096 tokens y 8 slots sobre 524.288 tokens.
 
-| Checkpoint | Correctas estrictas / 1.400 | Precision | Correctas por minuto | Julios de tarjeta por acierto |
-|---|---:|---:|---:|---:|
-| Original Swift EXL3 | 1.167 | 83,36% | 74,87 | 189,44 |
-| Fusion v1.0 | 1.154 | 82,43% | 81,70 | 173,78 |
-| Fusion v1.1-rc1 | 1.165 | 83,21% | 80,23 | 177,10 |
+| Metrica (relativa a Swift) | Mako Pro | Mako Speed |
+|---|---:|---:|
+| Respuestas correctas por minuto | +7,16% | +9,13% |
+| Energia GPU por respuesta correcta | -6,51% | -8,26% |
+| Tokens de razonamiento | -7,45% | -9,53% |
+| Precision en codigo y depuracion | +3,03% | 0,00% |
+| Precision global | -0,17% | -1,11% |
 
-El autor indica que la diferencia de precision de v1.1-rc1 frente a v1.0 fue de +0,79 puntos (intervalo de confianza del 95%: -0,64 a +2,29) y de -0,14 puntos frente a Swift (-1,64 a +1,43), y que la version RC no cumplio los criterios prespecificados de mejora de eficiencia o calidad. No se han publicado resultados de benchmarks estandar (MMLU, HumanEval, GSM8K) en la informacion disponible.
+Desglose por dominio (cambio relativo de precision frente a Swift):
+
+| Dominio | Mako Pro | Mako Speed |
+|---|---:|---:|
+| Codigo | +3,45% | -1,38% |
+| Depuracion multiarchivo | +2,70% | +1,08% |
+| Matematicas | -1,70% | -3,41% |
+| Ciencia | 0,00% | +3,85% |
+| Finanzas cuantitativas | -2,52% | -1,68% |
+| Planificacion | -2,31% | -3,47% |
+| Uso exacto de herramientas | -1,07% | -3,21% |
+
+Intervalos de confianza pareados al 95% publicados por el autor para Pro frente a Swift: precision global -1,64 a +1,43 puntos porcentuales; respuestas correctas por minuto +3,47% a +10,93%; energia GPU por respuesta correcta -9,64% a -3,23%. El propio autor reconoce que las ganancias en codigo y depuracion son exploratorias y que el intervalo de precision global incluye cero, por lo que la prueba no permite declarar un ganador en accuracy. No hay resultados de MMLU, HumanEval o GSM8K en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: el checkpoint ocupa 20,28 GB; con los ficheros externos (unos 22,5 GB) y el runtime, se recomienda reservar al menos 21 GB para el checkpoint mas espacio adicional.
-- GPU recomendada: Intel Arc Pro B70, unica configuracion probada por el autor, con Level Zero y CPUs 0-11.
-- Compatibilidad con GPU de consumo: no disponible; no se documenta soporte para GPUs NVIDIA o AMD.
-- Opciones de despliegue: exclusivamente xe-serve 0.16.0 con kernels personalizados y el parche de motor incluido; la carga con Transformers estandar no esta soportada. El servidor escucha en 127.0.0.1:18196 con el ID qwen4-35b-a3b-xebit4.
-- Almacenamiento: directorio de assets en NVMe; el directorio de runtime debe contener xe-serve y kernels/.
-- Latencia y throughput: 80,23 aciertos por minuto y 177,10 julios por acierto en la evaluacion del autor sobre una B70; no se proporcionan cifras de tokens por segundo.
+- VRAM estimada para inferencia: el checkpoint pesa 20,28 GB; con KV cache INT8 y overhead del runtime, el autor recomienda aproximadamente 22,5 GB de activos externos adicionales, por lo que se necesita una GPU con 24 GB o mas de memoria util.
+- GPU recomendadas: Intel Arc Pro B70 (probada por el autor) para el runtime xe-serve. Otras GPU Intel Arc con al menos 24 GB para el mismo runtime. En GPUs NVIDIA, la inferencia dependera de que exista soporte de EXL3 para dicha plataforma, circunstancia no confirmada en la informacion disponible.
+- ¿Cabe en consumer GPU? No en tarjetas de 8 o 12 GB. Una GPU con 24 GB (por ejemplo, la clase RTX 4090 o la Arc Pro B70) es el minimo realista. Con cuantizaciones alternativas GGUF mas agresivas podria reducirse, pero no hay datos publicados al respecto.
+- Opciones de despliegue: xe-serve 0.16.0 es el runtime validado. El resto de runtimes habilitados para EXL3 (ExLlamaV3, TabbyAPI) no estan mencionados en la informacion disponible; llama.cpp, Ollama y vLLM no estan confirmados para este formato de cuantizacion.
+- Latencia y throughput: el autor reporta un incremento de velocidad de decodificacion inferior al 1% frente a Swift, y 7,16% mas de respuestas correctas por minuto en el conjunto de pruebas. No se publican tokens por segundo absolutos.
+- Contexto: la configuracion probada usa 8 slots con 524.288 tokens compartidos, es decir, 65.536 tokens por slot, con chunk de prefill de 4.096 tokens y snapshots de prefijo en host desactivados.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Precision evaluada | Licencia | Disponibilidad |
+| Modelo | Parametros | Contexto | Licencia | Rendimiento relativo | Disponibilidad |
 |---|---|---|---|---|---|
-| Mako-Pro-Qwen4-35B-A3B-EXL3-4.17bpw (v1.1-rc1) | 35B totales / 3B activos | 524.288 tokens (config. evaluacion) | 83,21% en 1.400 tareas propias | Apache 2.0 | Hugging Face, 0 descargas, 0 likes |
-| Original Swift EXL3 | 35B totales / 3B activos | 524.288 tokens (config. evaluacion) | 83,36% en el mismo test | no disponible | Referenciado en la model card |
-| Fusion v1.0 | 35B totales / 3B activos | 524.288 tokens (config. evaluacion) | 82,43% en el mismo test | no disponible | Checkpoint enlazado en la model card |
+| Mako Pro-Qwen4-35B-A3B-EXL3-4.17bpw | 35B totales / 3B activos | 524.288 tokens (8 slots, configuracion de pruebas) | Apache 2.0 | +3,45% coding, -0,17% global frente a Swift | Publico en HF, 20,28 GB |
+| Swift-Qwen4-35B-A3B-EXL3-4.17bpw | 35B totales / 3B activos | no disponible | no disponible | Base de referencia; mayor precision global pero menor coding | Publico en HF (enlazado por el autor) |
+| Mako Speed-Qwen4-35B-A3B-EXL3-4.17bpw | 35B totales / 3B activos | no disponible | no disponible | +9,13% correctas/min, -1,11% global | Publico en HF (enlazado por el autor) |
+| SharkQuant/Mako-Pro-Qwen4-35B-A3B-BF16 | 35B totales / 3B activos | no disponible | no disponible | Version sin cuantizar de la que deriva este checkpoint | Publico en HF |
 
-La comparativa se limita a las tres variantes medidas por el autor sobre el mismo conjunto de tareas; no se dispone de datos frente a otros modelos MoE de tamano similar.
+No se dispone de comparativas frente a modelos de otros proveedores (por ejemplo, MoE de 30-40B de otros constructores) en la informacion proporcionada.
 
 ## Limitaciones y advertencias
 
-- Release experimental: el propio autor lo etiqueta como "experimental" y "research release"; la paridad de calidad con el modelo original no esta demostrada (intervalo inferior del 95% en -2,50 puntos para v1.0).
-- La version v1.1-rc1 no cumplio los criterios prespecificados de mejora de eficiencia o calidad; las etiquetas describen objetivos de release, no garantias.
-- Dependencia estricta de xe-serve 0.16.0 y kernels personalizados: el verificador exige hashes exactos y las compilaciones independientes pueden diferir; no funciona con Transformers estandar.
-- Requiere cinco ficheros externos adicionales (tabla PLE INT8, vision y borrador Glimpse) bajo sus propios terminos, unos 22,5 GB en total, ademas del checkpoint.
-- Los resultados de evaluacion provienen de tareas sinteticas, un unico modelo de GPU y una configuracion concreta; pueden variar en otras cargas de trabajo o hardware.
-- Sesgos conocidos: no disponible.
-- Riesgo de alucinacion: no disponible; el modelo se evalua con temperatura 0 y limite de 512 tokens, sin datos sobre comportamiento en generacion abierta.
-- Idiomas soportados: no disponible.
-- Restricciones de licencia: Apache 2.0 en el checkpoint, pero los ficheros externos se rigen por sus propios terminos, que deben revisarse antes de uso comercial.
-- Repositorio con 0 descargas y 0 likes en el momento de la consulta; sin comunidad ni soporte documentado.
+- Modelo marcado como experimental y de investigacion (v1.1-rc1); el propio autor lo desaconseja para decisiones de alto riesgo, incluidas operaciones de trading.
+- Los intervalos de confianza del 95% para la precision global frente a Swift incluyen cero (-1,64 a +1,43 puntos porcentuales): no hay evidencia estadistica de que Pro sea mas preciso globalmente.
+- Las ganancias en codigo y depuracion son exploratorias y no cumplen los criterios prespecificados por el autor para justificar una actualizacion frente a Speed.
+- El modelo pierde precision en matematicas, finanzas cuantitativas, planificacion y uso exacto de herramientas frente a Swift, segun los datos publicados.
+- Riesgo de alucinacion estandar en modelos de codigo y agentes: el autor recomienda revisar el codigo y las llamadas a herramientas generadas antes de usarlas.
+- No hay informacion sobre idiomas soportados, datos de entrenamiento ni sesgos conocidos; recomendable evaluar en castellano antes de desplegar en produccion.
+- Requiere aproximadamente 22,5 GB adicionales de activos externos para el runtime xe-serve, lo que limita el despliegue a GPU con 24 GB o mas.
+- El runtime validado es xe-serve sobre Intel Arc; no hay confirmacion de soporte en otras plataformas (CUDA, ROCm) ni con otros motores.
+- La licencia Apache 2.0 permite uso comercial, pero el modelo es derivado de un base_model ("SharkQuant/Mako-Pro-Qwen4-35B-A3B-BF16") cuyas condiciones de procedencia no se detallan en la informacion disponible; conviene verificar la cadena de licencias antes de un uso comercial.
 
 ## Enlaces
 
-- Hugging Face: https://huggingface.co/SharkQuant/Mako-Pro-Qwen4-35B-A3B-EXL3-4.17bpw
-- Modelo base: https://huggingface.co/SharkQuant/Mako-Pro-Qwen4-35B-A3B-BF16
-- Checkpoint v1.0: https://huggingface.co/SharkQuant/Swift-Fusion-Qwen4-35B-A3B-EXL3-4.17bpw-v1.0-Experimental
-- Checkpoint v1.1-rc1: https://huggingface.co/SharkQuant/Swift-Fusion-Qwen4-35B-A3B-EXL3-4.17bpw-v1.1-rc1
-- Modelo de partida: https://huggingface.co/ukisai/Swift-Qwen4-35B-A3B/tree/b4be5d497ee6c2ac6312aa32f88fdfead364422e
-- Tabla PLE Qwen4: https://huggingface.co/SergiioB/Qwen4-35B-A3B-PLE/tree/7bccf9854a0c670cd7e57d70567c0c19d7538c52
-- Vision Swift: https://huggingface.co/SharkQuant/Swift-Qwen4-35B-A3B-XeBit4.9/tree/8718441be0bdf303c1a4483ae7f6de93db93c7a1
-- Borrador Glimpse v1: https://huggingface.co/SergiioB/Glimpse-Qwen4-35B-A3B/tree/8b259dd604d7c5141ac29b0c4c860921f85565d6
-- Motor xe-serve (commit fijado): https://github.com/SergiioB/xe-serve/tree/18ebd6bddff8d14ebc0518e3a2fffd5a452e03f4
+- Modelo en Hugging Face: https://huggingface.co/SharkQuant/Mako-Pro-Qwen4-35B-A3B-EXL3-4.17bpw
+- Pesos BF16: https://huggingface.co/SharkQuant/Mako-Pro-Qwen4-35B-A3B-BF16
+- Variante Mako Speed: https://huggingface.co/SharkQuant/Mako-Speed-Qwen4-35B-A3B-EXL3-4.17bpw
+- Linea base Swift: https://huggingface.co/SharkQuant/Swift-Qwen4-35B-A3B-EXL3-4.17bpw
+- Coleccion SharkQuant Mako Qwen4 Fusion Series: https://huggingface.co/collections/SharkQuant/sharkquant-mako-qwen4-fusion-series-6b254d8cd4b4c1d0ded8c41c

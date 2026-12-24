@@ -1,103 +1,98 @@
 # AILogDev/Irodori-TTS-v5-Small-PDD-CoreML
 
 ## Resumen
+Irodori-TTS-v5-Small-PDD-CoreML es un port comunitario a Core ML del modelo de sintesis de voz Irodori TTS v5 Small, publicado por AILogDev. Combina un modelo de dos pasos destilado de DeNA (Irodori-TTS-v5-Small-PDD-2step) con un decodificador ligero Semantic DACVAE w384 y el modelo base Aratako/Irodori-TTS-v5-Small-MF, todo convertido al formato de Apple para ejecucion local.
 
-Irodori-TTS-v5-Small-PDD-CoreML es un port comunitario a Core ML del modelo de síntesis de voz japonés Irodori TTS v5 Small en su variante PDD de dos pasos, desarrollado por AILogDev a partir de los modelos base de DeNA (dena-ai/Irodori-TTS-v5-Small-PDD-2step y dena-ai/Semantic-DACVAE-Japanese-32dim-Distilled-Decoder) y de Aratako/Irodori-TTS-v5-Small-MF. El objetivo es ejecutar síntesis de voz en japonés de forma totalmente local y sin conexión en iPhone (iOS 18 o superior) y en Macs con Apple Silicon (macOS 15 o superior), aprovechando la aceleración de Core ML y Neural Engine.
+El modelo resuelve la sintesis de voz en japones a 48 kHz de forma completamente offline en iPhone (iOS 18 o superior) y en Mac con Apple Silicon (macOS 15 o superior). Su relevancia actual reside en que demuestra que una arquitectura TTS de dos pasos destilada puede ejecutarse en hardware movil con una velocidad muy superior a la real: RTF de aproximadamente 0.018 en iPhone 17 Pro, con un consumo de memoria pico alrededor de 757 MiB.
 
-El paquete pesa aproximadamente 1,46 GB (1,36 GiB) y no requiere tener instalado previamente el modelo Small MF; si se reutilizan los ficheros compartidos Small MF INT8, la descarga adicional se reduce a unos 940 MB. La síntesis se realiza a 48 kHz mediante un esquema de destilación en dos pasos, con compresión de pesos INT8 en parte del modelo y FP16 para la reconstrucción de la onda.
-
-Su relevancia radica en que traslada un modelo TTS japonés destilado a un formato desplegable en dispositivos Apple sin GPU dedicada, con métricas medidas en hardware real (RTF de 0,0149 a 0,0256 en iPhone 17 Pro y pico de RAM de unos 994 MiB), lo que lo hace útil para aplicaciones de accesibilidad, lectura de texto y asistentes offline en iOS y macOS.
+El paquete PDD2 ocupa aproximadamente 1,46 GB de forma autonoma, o unos 940 MB adicionales si la aplicacion reutiliza ficheros compartidos con la variante Small MF INT8. La distribucion se realiza como modelo Core ML listo para Xcode y Swift Package, con una aplicacion de ejemplo en la que se selecciona referencias de voz, instrucciones de estilo, etiquetas y semilla.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | TTS en dos pasos (PDD, destilación de 2 pasos) con decodificador DACVAE semántico japonés de 32 dimensiones (w384) y decodificación de onda a 48 kHz |
+| Arquitectura | TTS de dos pasos destilado ("PDD2") con decodificador Semantic DACVAE, convertido a Core ML |
 | Parametros totales | no disponible |
-| Parametros activos | no disponible (no es MoE) |
-| Longitud de contexto | no disponible (modelo TTS, no de lenguaje) |
-| Tipos de cuantizacion | Pesos INT8 en parte del modelo; FP16 en la reconstrucción de onda |
-| Idiomas soportados | Japonés (ja) |
-| Licencia | MIT y Apache 2.0 (licencia compuesta "other", con ficheros NOTICE y LICENSES) |
-| Formato de pesos | Core ML (.mlmodelc / paquete Core ML), librería coreml |
+| Parametros activos | no disponible |
+| Longitud de contexto | no disponible (modelo de sintesis texto a voz, no de lenguaje de contexto largo) |
+| Tipos de cuantizacion | INT8 en pesos seleccionados; decodificador en FP16 |
+| Idiomas soportados | japones (ja) |
+| Licencia | mit-and-apache-2.0 (license: other) |
+| Formato de pesos | Core ML (repo de 1,4 GB; carpeta pdd2 de aproximadamente 1,46 GB) |
+| Frecuencia de muestreo | 48 kHz |
+| Plataformas soportadas | iOS 18 o superior, macOS 15 o superior en Apple Silicon |
 
 ## Arquitectura y entrenamiento
+El modelo sigue la familia Irodori TTS v5 Small de DeNA: un esquema de sintesis texto a voz de dos pasos (PDD2), es decir, un modelo en dos etapas destilado, acoplado a un decodificador semantico DACVAE en version w384 reducida (dena-ai/Semantic-DACVAE-Japanese-32dim-Distilled-Decoder). El modelo base del linaje comunitario es Aratako/Irodori-TTS-v5-Small-MF, y el autor del port enumera tambien dena-ai/Irodori-TTS-v5-Small-PDD-2step como modelo base del paquete final.
 
-El modelo es un sistema de síntesis de voz en dos pasos (PDD, "two-step") derivado de la línea Irodori TTS v5 Small de DeNA. Combina el modelo destilado de dos pasos dena-ai/Irodori-TTS-v5-Small-PDD-2step con el decodificador semántico dena-ai/Semantic-DACVAE-Japanese-32dim-Distilled-Decoder, que reconstruye la forma de onda a 48 kHz con un espacio latente semántico de 32 dimensiones y configuración w384. El port a Core ML añade compresión INT8 a parte de los pesos y mantiene FP16 en la etapa de reconstrucción de onda, optimizando el consumo de memoria en dispositivos Apple.
-
-No se dispone de información sobre el número de tokens de entrenamiento, la composición del dataset ni si se aplicaron técnicas de RLHF o DPO en el modelo original. La destilación en dos pasos del modelo base es la innovación técnica principal: reduce el número de pasos de inferencia necesarios para generar audio, lo que se traduce en tiempos de síntesis muy bajos en hardware móvil. El modelo se distribuye como paquete Core ML independiente, sin necesidad de instalar previamente Small MF, y el runtime restaura localmente los pesos compartidos.
+La conversion a Core ML aplica compresion INT8 en una parte seleccionada de los pesos y mantiene el decodificador de forma de onda en FP16. El autor no publica en la informacion disponible numero de parametros, tokens de entrenamiento ni composicion del dataset; se trata de un port de inferencia, no de un entrenamiento nuevo. La innovacion practica es la propia destilacion a dos pasos, que permite ejecutar en dispositivo (on-device) sin GPU dedicada, con un factor de tiempo real (RTF) muy por debajo de 1.
 
 ## Capacidades
-
-- Síntesis de voz en japonés a 48 kHz con calidad de decodificador DACVAE.
-- Síntesis en dos pasos (PDD) con baja latencia, apta para dispositivos móviles.
-- Soporte de voz de referencia (reference audio) para clonación o condicionamiento de timbre.
-- Soporte de control de estilo de habla (話し方) y de etiquetas (tags) en la entrada.
-- Control mediante semilla (seed) para reproducibilidad de la síntesis.
-- Funcionamiento completamente offline tras la preparación inicial del modelo.
-- Integración nativa en iOS 18+ y macOS 15+ en Apple Silicon mediante Core ML.
-- No se documentan capacidades de tool calling, agentes, visión ni audio de entrada.
+- Sintesis de voz en japones a 48 kHz totalmente offline en dispositivos Apple.
+- Control de estilo y prosodia mediante instrucciones de voz y etiquetas, segun la interfaz de la app de ejemplo.
+- Clonacion de voz condicionada por audio de referencia (referencia de hablante), con la semilla configurable para reproducibilidad.
+- Funcionamiento en dos modos de habla documentados en las mediciones del autor: lectura normal y susurro.
+- Integracion nativa en Swift Package (producto `IrodoriTTSV5`) mediante `store.install(.pdd2)`.
+- No es un modelo de lenguaje: no tiene context window, tool calling ni razonamiento multi-paso.
 
 ## Casos de uso
-
-- Lectura de texto en aplicaciones iOS: integración mediante el Swift Package de Corvelis para convertir artículos, noticias o correos en audio japonés offline, aprovechando el RTF de 0,0149-0,0256 medido en iPhone 17 Pro.
-- Accesibilidad para personas con discapacidad visual: narración de contenido de la interfaz y de documentos en japonés sin depender de servicios en la nube, con un pico de RAM de aproximadamente 994 MiB.
-- Asistentes de voz locales en macOS: generación de respuestas habladas en japonés en aplicaciones de escritorio para Apple Silicon, con síntesis offline y sin coste de API.
-- Audiolibros y contenido educativo: generación por lotes de narraciones en japonés con control de estilo de habla y semilla para mantener consistencia entre capítulos.
-- Aprendizaje de idiomas: reproducción de frases en japonés con voces de referencia para practicar pronunciación y entonación.
-- Prototipado de interfaces conversacionales: uso del paquete Core ML en apps de demostración para validar flujos de voz antes de pasar a producción.
-- Sistemas de megafonía o avisos en dispositivos Apple: síntesis de avisos cortos en japonés con baja latencia y funcionamiento sin red.
+- Lectura de texto japones en aplicaciones iOS: el modelo sintetiza parrafos completos en dispositivo con RTF inferior a 0.02, adecuado para lectura de articulos o subtitulos sin conexion.
+- Asistentes y notas de voz sin conexion: al ejecutarse integramente en el dispositivo, permite sonorizar informacion sensible sin enviar texto ni audio a servidores.
+- Accesibilidad: reproduccion de contenido escrito en japones para usuarios con discapacidad visual o lectora, con la ventaja de no depender de servicios en la nube.
+- Contenido locutado para video y podcast: la clonacion de voz con referencia y semilla fija permite mantener consistencia de voz entre segmentos.
+- Prototipado de interfaces de voz en macOS Apple Silicon: la aplicacion de ejemplo en Xcode permite evaluar estilos, etiquetas y susurro antes de integrarlos en produccion.
+- Aplicaciones educativas de idioma: generacion de audios de ejemplo en japones con distintas inflexiones y estilos para ejercicios de escucha.
+- Pruebas de evaluacion de calidad (QA) de pipelines TTS propios: la destilacion a dos pasos sirve como referencia para comparar latencias y fidelidad frente a modelos mayores.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks estandar (MMLU, HumanEval, GSM8K, etc.) en la información disponible, al tratarse de un modelo TTS. Sí se publican métricas de rendimiento en hardware real:
+| Metrica | Valor | Condiciones |
+|---|---|---|
+| RTF de sintesis (lectura normal) | 0,0181 | iPhone 17 Pro, modo avion, bajo consumo de memoria activado, preload previo, audio de 12,84 s, sintesis de 232 ms, semilla 11 |
+| RTF de sintesis (susurro) | 0,0164 | iPhone 17 Pro, mismas condiciones, audio de 6,40 s, sintesis de 105 ms |
+| RAM pico | 757-760 MiB | Aplicacion completa medida en iPhone 17 Pro |
+| Tamano del modelo (PDD2) | aproximadamente 1,46 GB | Descarga independiente; unos 940 MB si se reutilizan ficheros de Small MF INT8 |
 
-| Metrica | Valor |
-|---|---|
-| RTF (56 síntesis cortas, iPhone 17 Pro, ajuste de bajo consumo) | 0,0256 |
-| RTF (28 síntesis consecutivas sin pausa) | 0,0149 |
-| RTF (28 síntesis de longitud mixta) | 0,0168 |
-| Pico de RAM de la app durante la síntesis | ~994 MiB |
-| Tamano del paquete | ~1,46 GB (1,36 GiB) |
-| Descarga adicional con ficheros Small MF INT8 reutilizados | ~940 MB |
-
-Las mediciones se realizaron tras reiniciar el dispositivo, sin especificar voz de referencia ni estilo de habla, y no incluyen la preparación inicial del modelo, el guardado ni la reproducción. La velocidad y el consumo de memoria varían según la entrada y el dispositivo.
+El autor indica que las cifras son de una ejecucion cada una, que excluyen preload y reproduccion, y que las frases cortas pueden superar un RTF de 0,02. Se citan mediciones adicionales en M2 MacBook Air en el README del repositorio Corvelis/irodori-tts-coreml, aunque sus valores no aparecen en la informacion proporcionada.
 
 ## Requisitos de hardware
-
-- Dispositivos objetivo: iPhone con iOS 18 o superior y Macs con Apple Silicon y macOS 15 o superior.
-- VRAM/RAM: pico de aproximadamente 994 MiB de RAM en la app durante la síntesis en iPhone 17 Pro; se requiere espacio libre adicional para la compilación inicial del modelo Core ML.
-- Almacenamiento: unos 1,46 GB para el paquete completo, o unos 940 MB adicionales si se reutilizan los ficheros compartidos Small MF INT8.
-- GPU recomendadas: no aplica GPU dedicada; la inferencia usa Core ML sobre Neural Engine y GPU integrada de Apple Silicon.
-- Cabe en hardware de consumo Apple (iPhone y Mac con Apple Silicon); no se documenta soporte para GPU NVIDIA, AMD ni CPU x86.
-- Opciones de despliegue: Core ML mediante el Swift Package y app de ejemplo de Corvelis (v0.4.0); no se documentan despliegues con vLLM, llama.cpp, Ollama ni TGI.
-- Latencia y throughput: RTF de 0,0149 a 0,0256 en iPhone 17 Pro según el escenario de prueba.
+- Dispositivos: iPhone con iOS 18 o superior y Mac con Apple Silicon (macOS 15 o superior).
+- Almacenamiento: aproximadamente 1,46 GB para el paquete PDD2 o alrededor de 940 MB si la app reutiliza ficheros compartidos con Small MF INT8; se requiere espacio adicional durante la primera preparacion y la carpeta debe ser escribible.
+- Memoria: aproximadamente 757-760 MiB de RAM pico en la aplicacion de ejemplo (valor de toda la app).
+- GPU dedicadas (NVIDIA, AMD) no aplican: es un modelo Core ML exclusivo de Apple.
+- Despliegue: via Xcode, Swift Package (`IrodoriTTSV5`) o la aplicacion de ejemplo `IrodoriV5Trial`; no se mencionan vLLM, llama.cpp, Ollama ni TGI.
+- Latencia y throughput: los valores del autor para iPhone 17 Pro muestran una sintesis entre 20 y 60 veces mas rapida que el tiempo real; no hay mediciones de throughput documentadas para Mac.
 
 ## Comparativa con modelos similares
+No se han publicado comparativas en la informacion disponible con otros modelos TTS en japon con formato Core ML. Se puede situar dentro de la familia Irodori TTS v5:
 
-No se dispone de datos comparativos con otros modelos TTS en la información proporcionada. Como referencia cualitativa, el modelo se posiciona frente a soluciones TTS en la nube (que requieren conexión y tienen coste por uso) y frente a otros ports Core ML de modelos TTS, pero no se han publicado cifras comparativas de parámetros, contexto ni rendimiento.
-
-| Modelo | Parametros | Contexto | Rendimiento | Licencia | Disponibilidad |
-|---|---|---|---|---|---|
-| Irodori-TTS-v5-Small-PDD-CoreML | no disponible | no disponible | RTF 0,0149-0,0256 (iPhone 17 Pro) | MIT y Apache 2.0 | Hugging Face (Core ML) |
-| Alternativas TTS comparables | no disponible | no disponible | no disponible | no disponible | no disponible |
+| Modelo | Tamano | Idiomas | Licencia | Formato |
+|---|---|---|---|---|
+| Irodori-TTS-v5-Small-PDD-CoreML (este) | aprox. 1,46 GB | japones | mit-and-apache-2.0 | Core ML |
+| dena-ai/Irodori-TTS-v5-Small-PDD-2step | no disponible | japones | no disponible | no disponible en esta informacion |
+| dena-ai/Semantic-DACVAE-Japanese-32dim-Distilled-Decoder | no disponible | japones | no disponible | no disponible |
+| Aratako/Irodori-TTS-v5-Small-MF | no disponible | japones | no disponible | no disponible |
 
 ## Limitaciones y advertencias
-
-- Solo soporta japonés; no hay capacidades multilingües documentadas.
-- Es un modelo TTS, no un modelo de lenguaje: no realiza razonamiento, generación de texto ni tool calling.
-- Riesgo de uso indebido de la voz: el autor exige consentimiento explícito de la persona cuya voz se use y prohíbe la suplantación, el engaño y la difusión de desinformación.
-- La licencia es compuesta (MIT y Apache 2.0) con ficheros NOTICE y LICENSES adicionales; es necesario revisar las condiciones de cada componente antes de uso comercial.
-- El rendimiento medido depende del dispositivo y de la entrada; no se garantizan los RTF publicados en otros modelos de iPhone o Mac.
-- Requiere iOS 18+ o macOS 15+ y Apple Silicon; no es desplegable en otros entornos.
-- La preparación inicial del modelo necesita espacio libre adicional y un primer uso de compilación.
-- No se documentan sesgos específicos del modelo en la información disponible.
+- El modelo solo sintetiza japones; no hay soporte documentado para castellano u otros idiomas.
+- Es un port de inferencia con pesos INT8 parciales; la fidelidad de la voz puede ser inferior a la del modelo base PDD2 sin cuantizar y a las versiones de mayor tamano.
+- La clonacion de voz exige permiso de uso de las grabaciones y consentimiento explicito del hablante; el autor prohibe expresamente la suplantacion sin consentimiento, el engano a oyentes y la difusion de desinformacion.
+- La licencia es "other" con nombre mit-and-apache-2.0; conviene revisar el NOTICE y la carpeta LICENSES para las obligaciones de atribucion de cada componente (Modelo DeNA, decodificador DACVAE y modelo base de Aratako).
+- La carpeta del modelo debe ubicarse en una ruta escribible porque se restauran pesos compartidos; en iOS debe copiarse a "Este iPhone > Irodori V5".
+- Las mediciones de RTF corresponden a una sola ejecucion en iPhone 17 Pro; en dispositivos mas antiguos o con frases cortas la latencia relativa aumenta.
+- No se publican datos de numero de parametros, conjunto de entrenamiento ni benchmarks perceptuales (MOS), por lo que no se puede comparar su calidad de voz con rigor frente a otros TTS.
+- Toda la infraestructura es Apple-exclusiva: no se ofrece soporte para servidores Linux o GPUs NVIDIA en esta entrega.
 
 ## Enlaces
-
-- Hugging Face: https://huggingface.co/AILogDev/Irodori-TTS-v5-Small-PDD-CoreML
-- Swift Package y app de ejemplo: https://github.com/Corvelis/irodori-tts-coreml
-- Licencia y avisos: https://huggingface.co/AILogDev/Irodori-TTS-v5-Small-PDD-CoreML/blob/v0.1.0/NOTICE
-- Modelo base 1: https://huggingface.co/dena-ai/Irodori-TTS-v5-Small-PDD-2step
-- Modelo base 2: https://huggingface.co/dena-ai/Semantic-DACVAE-Japanese-32dim-Distilled-Decoder
-- Modelo base 3: https://huggingface.co/Aratako/Irodori-TTS-v5-Small-MF
+- Modelo en Hugging Face: https://huggingface.co/AILogDev/Irodori-TTS-v5-Small-PDD-CoreML
+- Carpeta pdd2: https://huggingface.co/AILogDev/Irodori-TTS-v5-Small-PDD-CoreML/tree/v0.1.0/pdd2
+- Procedencia y conversion: https://huggingface.co/AILogDev/Irodori-TTS-v5-Small-PDD-CoreML/blob/v0.1.0/provenance.json
+- Aviso de copyright: https://huggingface.co/AILogDev/Irodori-TTS-v5-Small-PDD-CoreML/blob/v0.1.0/NOTICE
+- Licencias de componentes: https://huggingface.co/AILogDev/Irodori-TTS-v5-Small-PDD-CoreML/tree/v0.1.0/LICENSES
+- Repositorio del port Core ML: https://github.com/Corvelis/irodori-tts-coreml
+- Release v0.4.1 (codigo y app de ejemplo): https://github.com/Corvelis/irodori-tts-coreml/releases/tag/v0.4.1
+- Documentacion V5 (japones): https://github.com/Corvelis/irodori-tts-coreml/blob/v0.4.1/docs/V5.md
+- Documentacion V5 (ingles): https://github.com/Corvelis/irodori-tts-coreml/blob/v0.4.1/docs/V5.en.md
+- Modelo base DeNA PDD2: https://huggingface.co/dena-ai/Irodori-TTS-v5-Small-PDD-2step
+- Decodificador DACVAE destilado: https://huggingface.co/dena-ai/Semantic-DACVAE-Japanese-32dim-Distilled-Decoder
+- Modelo base Aratako Small MF: https://huggingface.co/Aratako/Irodori-TTS-v5-Small-MF

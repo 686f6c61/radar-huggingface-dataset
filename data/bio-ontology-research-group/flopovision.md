@@ -2,115 +2,99 @@
 
 ## Resumen
 
-FLOPOVision es un conjunto de cabezas de clasificación entrenadas sobre el codificador de imágenes congelado de BioCLIP 2 que predice 26 rasgos morfológicos de una planta a partir de una fotografía, sin necesidad de conocer la especie. Los valores predichos corresponden a la Flora Phenotype Ontology (FLOPO) e incluyen hábito de crecimiento, ciclo de vida, forma y margen foliar, pubescencia de hoja y tallo, color y forma de la flor, tipo de inflorescencia, tipo de fruto y otros caracteres categóricos.
+FLOPOVision es un conjunto de cabezas de clasificación (heads) supervisadas que se montan sobre el encoder de imagen congelado de BioCLIP 2 para predecir 26 rasgos morfológicos de plantas a partir de fotografías de campo, sin necesidad de conocer la especie. Lo desarrolla el Bio-Ontology Research Group, y los valores de los rasgos siguen la ontología FLOPO (Flora Phenotype Ontology). El modelo se distribuye como pesos de cabezas MLP en safetensors y se usa mediante la librería `open_clip` o el paquete `flopovision`.
 
-Lo desarrolla el grupo bio-ontology-research-group y se publica bajo licencia MIT en formato open_clip, con un tamaño de repositorio de 0,1 GB. Su relevancia radica en que evita el etiquetado manual: las etiquetas se extrajeron con un modelo de lenguaje a partir de floras publicadas y se asociaron a especies, mientras que las imágenes provienen de observaciones de iNaturalist de calidad de investigación. Es la versión 0.1 y solo cubre rasgos categóricos; las medidas cuantitativas (longitud de hoja, altura de planta) están previstas para versiones posteriores.
+La relevancia del proyecto está en su método de supervisión: no se etiquetó ninguna fotografía a mano. Las etiquetas son valores de rasgos extraídos por un modelo de lenguaje a partir de floras publicadas, asociados a nivel de especie, y las imágenes son observaciones de grado de investigación de iNaturalist. Esto permite escalar la anotación a decenas de miles de especies (33.281 especies en la versión 0.1) y producir predicciones masivas: la versión de diciembre de 2026 generó predicciones para 146.223 especies aceptadas a partir de 117 millones de fotografías de iNaturalist, publicadas en el FLOPO Trait Atlas.
+
+El repositorio ocupa 2,5 GB e incluye tanto la versión 0.1 (26 rasgos categóricos) como cabezas posteriores con 33 rasgos categóricos, tamaños y conteos, cabezas por pliegues de género, calibración y una variante sobre features de DINOv3 ViT-L/16 como comprobación de robustez del encoder.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Codificador de imágenes BioCLIP 2 congelado (open_clip) más 26 cabezas MLP independientes: Linear(768, 1024) - GELU - Dropout(0.2) - Linear(1024, valores) |
-| Parametros totales | No disponible (el repositorio ocupa 0,1 GB; las cabezas se distribuyen en `flopovision-heads.safetensors`) |
+| Arquitectura | Encoder de imagen congelado (BioCLIP 2, embedding de 768 dimensiones) con cabezas MLP: Linear(768, 1024) - GELU - Dropout(0.2) - Linear(1024, valores) |
+| Parametros totales | No disponible (el encoder no se incluye en el repo; solo se distribuyen las cabezas) |
 | Parametros activos | No aplica (no es MoE) |
-| Longitud de contexto | No aplica (modelo de visión, no de texto) |
+| Longitud de contexto | No aplica (modelo de visión, entrada por imagen) |
 | Tipos de cuantizacion | No disponible |
-| Idiomas soportados | No disponible (salida categórica en inglés conforme a las etiquetas FLOPO) |
+| Idiomas soportados | No disponible (modelo de visión; las etiquetas provienen de floras en texto) |
 | Licencia | MIT |
-| Formato de pesos | safetensors (`flopovision-heads.safetensors`) más `config.json` |
+| Formato de pesos | safetensors (`flopovision-heads.safetensors`, `fold-heads.safetensors`, `flowering.safetensors`) y PyTorch `.pt` (`head-<trait>.pt`, `head-sizes.pt`) |
 
 ## Arquitectura y entrenamiento
 
-El modelo reutiliza el image tower de BioCLIP 2 congelado y añade 26 cabezas de clasificación, una por rasgo. Cada cabeza es un perceptrón de dos capas (`Linear(768, 1024) - GELU - Dropout(0.2) - Linear(1024, valores)`) que opera sobre el embedding de imagen L2-normalizado de BioCLIP 2. Las cabezas se entrenaron sin ninguna fotografía etiquetada a mano: las etiquetas son valores de rasgos que un modelo de lenguaje extrajo de floras publicadas y asoció a cada especie, y las imágenes son observaciones de iNaturalist de calidad de investigación de esas especies.
+El modelo no entrena el encoder: congela la torre de imagen de BioCLIP 2 y entrena cabezas pequeñas sobre el embedding L2-normalizado de 768 dimensiones. Cada cabeza es un MLP de dos capas (768 → 1024 → número de valores del rasgo) con GELU y dropout de 0,2. La unidad de entrenamiento es la especie: se agregan hasta 64 fotografías por especie promediando las probabilidades predichas, y la pérdida es el logaritmo negativo de la probabilidad de los valores que las floras permiten para esa especie. Como una flora a menudo admite varios valores ("flores blancas o rosas") y una fotografía solo muestra parte de la planta, la etiqueta es un conjunto de valores para un conjunto de fotografías.
 
-El ejemplo de entrenamiento es la especie, no la fotografía: se usan hasta 64 fotografías por especie, se promedian las probabilidades predichas y la pérdida es el logaritmo negativo de la probabilidad de los valores que las floras permiten para esa especie. Como una flora a menudo admite varios valores ("flores blancas o rosas") y una foto muestra solo parte de la planta, la etiqueta es un conjunto de valores para un conjunto de fotografías. El conjunto de entrenamiento cubre 33.281 especies con fotografías y valores de flora, con entre 1.073 especies (sustrato) y 20.482 (forma foliar) por rasgo. Las cabezas publicadas se entrenaron con todas esas especies.
+Los datos de entrenamiento de la versión 0.1 son 33.281 especies con fotografías y valores de flora, con entre 1.073 especies (sustrato) y 20.482 especies (forma de hoja) por rasgo. La versión de diciembre añade siete rasgos de ausencia (`absent_bracts`, `absent_leaves`, `absent_pappus`, `absent_petals`, `absent_petiole`, `absent_spines`, `absent_stipules`), tamaños y conteos en `head-sizes.pt`, y cabezas por pliegues de género definidos como `int(md5(genus).hexdigest()[:8], 16) % 10 // 2`, de modo que la cabeza del pliegue f nunca vio géneros de ese pliegue. También incluye una cabeza de fenología (floración, fructificación, brotación) con AUC de 0,956 en floración sobre datos retenidos, usada como feature de visibilidad de órganos. La variante `photo-dinov3/` repite las cabezas sobre features de DINOv3 ViT-L/16 reducidas a 1.024 dimensiones mediante PCA (`pca-l256.npz`).
 
 ## Capacidades
 
-- Predicción de 26 rasgos morfológicos categóricos por planta: `branching`, `corolla_shape`, `flower_colour`, `flower_position`, `fruit_colour`, `fruit_shape`, `fruit_type`, `habit`, `inflorescence`, `leaf_apex`, `leaf_arrangement`, `leaf_attachment`, `leaf_base`, `leaf_complexity`, `leaf_hair`, `leaf_margin`, `leaf_persistence`, `leaf_position`, `leaf_shape`, `leaf_texture`, `life_span`, `posture`, `spines`, `stem_hair`, `stem_shape` y `substrate`.
-- Predicción a nivel de especie agregando varias fotografías de la misma planta (hasta 64), con promedio de probabilidades; también admite salida por fotografía (`per_photo=True`).
-- Funciona sin conocer la especie: infiere el rasgo directamente de la imagen.
-- Salida probabilística por valor de cada rasgo (distribución completa, no solo la clase ganadora).
-- Interfaz de línea de comandos (`flopovision photo.jpg`, con `--json`) y API de Python (`FLOPOVision().predict(...)`).
+- Predicción de 26 rasgos morfológicos categóricos en la versión 0.1: hábito de crecimiento, ciclo de vida, forma de hoja, margen de hoja, pubescencia de hoja y tallo, color de flor, forma de corola, inflorescencia, tipo de fruto, entre otros.
+- Predicción de 33 rasgos categóricos (los 26 más siete ausencias) y de tamaños y conteos en las cabezas de diciembre de 2026.
+- Predicción de fenología: floración, fructificación y brotación, con AUC de 0,956 para floración.
+- Funciona sin identificar la especie: las predicciones son directamente sobre rasgos.
+- Agregación multi-fotografía: `model.predict(['a.jpg', 'b.jpg'])` promedia probabilidades de varias fotos de una misma planta; `per_photo=True` devuelve un resultado por fotografía.
+- Salida en probabilidades por valor de rasgo, con calibración (temperatura, fuerza de ajuste de logits, pooling aritmético o geométrico sobre fotografías) en las cabezas de diciembre.
 - No soporta tool calling, agentes, razonamiento multi-paso ni generación de texto: es un clasificador de imagen.
+- Multilingüe: no aplica; las etiquetas son valores de ontología FLOPO.
 
 ## Casos de uso
 
-- Fenotipado masivo de herbario y colecciones digitalizadas: procesar lotes de fotografías para obtener distribuciones de rasgos por especie y alimentar bases de datos morfológicas sin revisión manual.
-- Cribado en estudios de ecología funcional: estimar hábito, persistencia foliar o presencia de espinas en miles de observaciones de iNaturalist para analizar patrones de rasgos a escala de paisaje.
-- Anotación asistida de ontologías: generar candidatos de valores FLOPO para especies con descripciones incompletas y priorizar qué caracteres revisar manualmente.
-- Filtrado de calidad en plataformas de ciencia ciudadana: marcar observaciones cuyo fenotipo predicho es inconsistente con la identificación propuesta (por ejemplo, color de flor en plantas del mismo género) para revisión por expertos.
-- Clasificación de hábito y ciclo de vida en inventarios de vegetación: distinguir herbácea, arbustiva, arbórea o trepadora, y anual, bienal o perenne, a partir de fotografías de campo.
-- Detección de caracteres diagnósticos en clave dicotómica: usar las probabilidades de margen foliar, forma foliar, tipo de fruto o inflorescencia como apoyo en la identificación botánica cuando la especie no está en la lista de entrenamiento.
-- Monitorización fenológica aproximada: comparar predicciones de color de flor o presencia de fruto entre grupos de fotografías de una misma especie a lo largo del tiempo, con cautela por el sesgo de entorno.
+- Digitalización de pliegos de herbario y fenotipado masivo: para imágenes de campo se usa este repositorio; para pliegos escaneados existe el repositorio separado FLOPOVision-Sheet. Permite extraer rasgos morfológicos de colecciones enteras sin revisión manual.
+- Construcción de matrices de rasgos para ecología funcional: agregando las predicciones por especie sobre observaciones de iNaturalist se obtienen matrices de rasgos comparables con bases como AusTraits, GIFT o TRY, útiles en estudios de diversidad funcional.
+- Filtrado y curación de observaciones de ciencia ciudadana: las probabilidades por rasgo permiten marcar observaciones inconsistentes con los rasgos descritos en floras para una especie, como control de calidad previo a la revisión taxonómica.
+- Sistemas de recomendación y búsqueda por rasgos en bancos de germoplasma o jardines botánicos: consultas del tipo "hoja glabra, margen entero, flor amarilla" se resuelven ordenando imágenes por probabilidad de rasgo sin necesitar la especie.
+- Monitorización fenológica: la cabeza de floración/fructuración/brotación (AUC 0,956 en floración) permite detectar estados fenológicos en series temporales de fotografías para estudios de cambio climático.
+- Enriquecimiento de ontologías y bases de conocimiento botánicas: las predicciones a escala de 146.223 especies alimentan el FLOPO Trait Atlas y sirven para validar o completar descripciones de floras.
+- Análisis de robustez de encoders: la variante sobre DINOv3 ViT-L/16 permite comparar la sensibilidad de las predicciones al cambio de representación visual en pipelines de investigación.
 
 ## Benchmarks y rendimiento
 
-Evaluado con validación cruzada de cinco particiones en las que se retienen géneros completos, de modo que cada especie probada pertenece a un género no visto en entrenamiento. La métrica es balanced accuracy (media sobre los valores de cada rasgo) en especies para las que dos floras independientes indican el mismo valor único, con hasta 64 fotografías por especie. Media sobre los 26 rasgos: 0,70.
+Exactitud de las cabezas de diciembre de 2026 (géneros retenidos, nivel de especie, exactitud balanceada para rasgos categóricos, media sobre rasgos) frente a referencias independientes de las etiquetas de entrenamiento:
 
-| Rasgo | Valores (más frecuentes primero) | Balanced accuracy | Especies evaluadas |
-|---|---|---|---|
-| `branching` | branched, unbranched | 0,73 | 1.244 |
-| `corolla_shape` | tubular, funnel, bell, rotate, salverform, urn ... | 0,49 | 583 |
-| `flower_colour` | white, yellow, purple, pink, red, green ... | 0,65 | 3.675 |
-| `flower_position` | terminal, axillary | 0,78 | 1.415 |
-| `fruit_colour` | brown, red, green, yellow, black, orange ... | 0,32 | 1.344 |
-| `fruit_shape` | elongate, ovoid, globose, flattened | 0,48 | 3.011 |
-| `fruit_type` | capsule, achene, berry, legume, drupe, nut ... | 0,73 | 2.468 |
-| `habit` | shrub, herb, tree, climber | 0,89 | 4.790 |
-| `inflorescence` | raceme, panicle, cyme, spike, umbel, corymb ... | 0,59 | 2.676 |
-| `leaf_apex` | acute, acuminate, obtuse, mucronate, emarginate | 0,52 | 2.120 |
-| `leaf_arrangement` | alternate, opposite, whorled | 0,64 | 879 |
-| `leaf_attachment` | sessile, petiolate | 0,79 | 945 |
-| `leaf_base` | cuneate, rounded, cordate, truncate, decurrent, clasping | 0,52 | 1.905 |
-| `leaf_complexity` | compound, simple | 0,88 | 2.660 |
-| `leaf_hair` | hairy, glabrous | 0,83 | 3.785 |
-| `leaf_margin` | toothed, entire, lobed | 0,68 | 2.561 |
-| `leaf_persistence` | evergreen, deciduous | 0,87 | 601 |
-| `leaf_position` | basal, cauline | 0,81 | 516 |
-| `leaf_shape` | elliptic, lanceolate, ovate, oblong, linear, obovate ... | 0,53 | 1.791 |
-| `leaf_texture` | coriaceous, papery, membranous, fleshy | 0,63 | 1.571 |
-| `life_span` | perennial, annual, biennial | 0,80 | 3.559 |
-| `posture` | erect, ascending, prostrate, climbing | 0,71 | 3.033 |
-| `spines` | present, absent | 0,78 | 756 |
-| `stem_hair` | hairy, glabrous | 0,84 | 2.432 |
-| `stem_shape` | terete, angular, quadrangular | 0,67 | 445 |
-| `substrate` | epiphytic, terrestrial | 0,94 | 162 |
+| Referencia | Exactitud balanceada |
+|---|---|
+| Floras independientes (no usadas en entrenamiento) | 0,780 |
+| AusTraits | 0,868 |
+| GIFT | 0,649 |
+| TRY | 0,704 |
+| Matriz de rasgos de África Occidental | 0,714 |
 
-La precisión con una sola fotografía es inferior a la obtenida con muchas fotografías por especie y depende de si el órgano está en el encuadre: cada cabeza devuelve una distribución para toda fotografía, incluso cuando no hay fruto visible para `fruit_type`.
+Datos adicionales: la cabeza de floración alcanza AUC de 0,956 sobre datos retenidos. La tabla por rasgo de la versión 0.1 no está incluida en la información disponible. No se han publicado resultados de benchmarks estándar (MMLU, HumanEval, GSM8K) porque no aplican a este tipo de modelo.
 
 ## Requisitos de hardware
 
-- VRAM estimada: no disponible de forma explícita. El repositorio de cabezas ocupa 0,1 GB; el consumo real lo domina el image tower de BioCLIP 2, que se descarga en el primer uso.
-- GPU recomendadas: no disponibles en la información proporcionada; al tratarse de un ViT con cabezas ligeras, la inferencia es viable en GPU de gama media y también en CPU para lotes pequeños.
-- Cabe en GPU de consumo: previsiblemente sí, dado el tamaño reducido de las cabezas y el codificador base; no se especifican modelos concretos.
-- Opciones de despliegue: paquete Python `flopovision` (instalable con `pip install git+https://github.com/flora-phenotype-ontology/FLOPOVision`) y CLI `flopovision`; no se documentan integraciones con vLLM, llama.cpp, Ollama ni TGI, que no aplican a un clasificador de imagen.
+- VRAM estimada: no disponible de forma explícita. El repo pesa 2,5 GB e incluye cabezas y scripts; el encoder BioCLIP 2 se descarga aparte en el primer uso. Las cabezas son MLP pequeños (768 → 1024), por lo que su huella es mínima; el consumo dominante es el del encoder de imagen.
+- GPU recomendadas: no disponible. Al ser un encoder ViT de tamaño moderado, cabe previsiblemente en GPU consumer, aunque el dato no está confirmado en la información proporcionada.
+- Cabe en GPU consumer: no disponible (no se especifica).
+- Opciones de despliegue: paquete `flopovision` (`pip install git+https://github.com/flora-phenotype-ontology/FLOPOVision`), CLI `flopovision photo.jpg` y `flopovision a.jpg b.jpg --json`, y scripts de procesamiento por lotes en `code/` (`bulk_embed.py`, `bulk_embed_dino.py`, `bulk_photo_fold.py`, `bulk_final.py`). No se mencionan vLLM, llama.cpp, Ollama ni TGI, que no aplican a este tipo de modelo.
 - Latencia y throughput: no disponibles.
 
 ## Comparativa con modelos similares
 
 | Modelo | Tipo | Parametros | Contexto | Rendimiento | Licencia | Disponibilidad |
 |---|---|---|---|---|---|---|
-| FLOPOVision | 26 cabezas sobre BioCLIP 2 congelado | No disponible (repo 0,1 GB) | No aplica | Balanced accuracy media 0,70 en 26 rasgos (géneros retenidos) | MIT | Hugging Face y GitHub |
-| BioCLIP 2 (`imageomics/bioclip-2`) | Codificador de imagen para biología | No disponible | No aplica | No disponible en esta ficha | No disponible en la información proporcionada | Hugging Face |
-| Otros clasificadores de rasgos vegetales | No disponible | No disponible | No disponible | No disponible | No disponible | No disponible |
-
-La comparación directa con alternativas de fenotipado por imagen no está disponible en la información proporcionada. Frente a su modelo base, FLOPOVision añade predicción estructurada de rasgos FLOPO en lugar de solo representaciones o identificación de especies.
+| FLOPOVision | Cabezas de clasificación de rasgos sobre BioCLIP 2 congelado | No disponible (solo cabezas) | No aplica | Exactitud balanceada 0,649–0,868 según referencia (diciembre 2026) | MIT | Hugging Face, repo de 2,5 GB |
+| BioCLIP 2 (modelo base) | Encoder de imagen biológica | No disponible | No aplica | No disponible en la información | No disponible en la información | Hugging Face (`imageomics/bioclip-2`) |
+| FLOPOVision-Sheet | Mismo enfoque para pliegos de herbario escaneados | No disponible | No aplica | No disponible | No disponible en la información | Hugging Face (`bio-ontology-research-group/FLOPOVision-Sheet`) |
+| Variante DINOv3 ViT-L/16 | Cabezas equivalentes sobre DINOv3 con PCA a 1.024 dimensiones | No disponible | No aplica | Comprobación de robustez; resultados no detallados | DINOv3 bajo licencia propia de Meta; cabezas MIT | Incluida en el mismo repo |
 
 ## Limitaciones y advertencias
 
-- Las etiquetas son afirmaciones a nivel de especie procedentes de floras: las cabezas aprenden el aspecto típico de las plantas con un valor declarado. La predicción para un individuo que se desvía de su especie solo está respaldada para color de flor (azul frente a escarlata en *Anagallis*, género retenido en entrenamiento: 98,6 % de concordancia con la identificación en 5.999 observaciones) y no se ha probado para la mayoría de los demás rasgos.
-- Las predicciones varían ligeramente según el entorno de la fotografía; diferencias de unos pocos puntos porcentuales entre grupos de fotos de una misma especie no deben interpretarse como diferencias entre plantas.
-- Las fotografías son observaciones de iNaturalist con sesgo geográfico hacia Norteamérica y Europa, y las floras cubren el mundo de forma desigual.
-- Se excluyen los valores raros (menos de 50 especies de entrenamiento). Se incluyen rasgos de baja precisión (color de fruto, ápice foliar, forma de corola) por completitud, con balanced accuracy entre 0,32 y 0,52.
-- No detecta ausencia de órganos: devuelve una distribución para cada fotografía aunque el fruto no aparezca en la imagen.
-- Solo rasgos categóricos en la versión 0.1; las medidas cuantitativas no están soportadas.
-- Licencia MIT, sin restricciones conocidas para uso comercial; deben respetarse, no obstante, las condiciones de las fuentes de datos (iNaturalist y floras) y del modelo base BioCLIP 2.
-- La model card aparece truncada en la información disponible; no se detallan más advertencias sobre el image tower.
+- Las etiquetas de entrenamiento provienen de extracción automática por un modelo de lenguaje desde floras, no de anotación humana; los errores de extracción se propagan al entrenamiento.
+- Las etiquetas son a nivel de especie y con conjuntos de valores posibles; una fotografía muestra solo parte de la planta, por lo que las predicciones individuales pueden ser ambiguas.
+- La exactitud depende de la referencia: 0,649 frente a GIFT y 0,868 frente a AusTraits, una variabilidad considerable según la fuente de validación.
+- Los archivos `.pt` son pickles de PyTorch: deben cargarse solo con código de confianza (`torch.load(..., weights_only=False)`), como advierte la model card.
+- El encoder de imagen no se incluye en el repositorio y se descarga en el primer uso; la licencia del encoder base (BioCLIP 2) debe verificarse por separado, y DINOv3 se distribuye bajo licencia propia de Meta.
+- El modelo no identifica especies ni genera texto; solo devuelve probabilidades por valor de rasgo.
+- No hay información sobre sesgos, cobertura geográfica o taxonómica de las observaciones de iNaturalist más allá de los datos citados.
+- No se especifican requisitos de hardware ni rendimiento en producción.
 
 ## Enlaces
 
 - Hugging Face: https://huggingface.co/bio-ontology-research-group/FLOPOVision
 - Modelo base BioCLIP 2: https://huggingface.co/imageomics/bioclip-2
-- Repositorio de inferencia y entrenamiento: https://github.com/flora-phenotype-ontology/FLOPOVision
-- Flora Phenotype Ontology (FLOPO): https://github.com/flora-phenotype-ontology/flopoontology
+- Repositorio FLOPOVision-Sheet: https://huggingface.co/bio-ontology-research-group/FLOPOVision-Sheet
+- Ontología FLOPO: https://github.com/flora-phenotype-ontology/flopoontology
+- Paquete y código: https://github.com/flora-phenotype-ontology/FLOPOVision
+- FLOPO Trait Atlas: https://flopo.phenomebrowser.net/

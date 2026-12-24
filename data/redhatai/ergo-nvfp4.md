@@ -2,105 +2,112 @@
 
 ## Resumen
 
-Ergo-NVFP4 es un checkpoint cuantizado de Ergo, un modelo de lenguaje de tipo mixture-of-experts (MoE) desarrollado originalmente por Amazon-FMR y empaquetado por RedHatAI en formato NVFP4/FP8 mixto. El modelo base, Amazon-FMR/Ergo-bf16, cuenta con 1,1 billones de parametros totales, 55 mil millones de parametros activos, 256 expertos enrutados mas uno compartido y una ventana de contexto de 1 millon de tokens, disenado especificamente para ingenieria de software y flujos de trabajo agenticos.
+RedHatAI/Ergo-NVFP4 es un checkpoint cuantizado en formato mixto NVFP4/FP8 del modelo Amazon-FMR/Ergo-bf16, un modelo de mezcla de expertos (MoE) de 1,1 billones de parametros totales y 55.000 millones de parametros activos, desarrollado por Amazon FMR y cuantizado por Red Hat AI. El modelo base esta disenado para ingenieria de software y flujos de trabajo agenticos, con una ventana de contexto de 1 millon de tokens y 256 expertos enrutados mas un experto compartido.
 
-La relevancia de esta version radica en la compresion: el checkpoint NVFP4 ocupa 598 GB frente a los 2,22 TB del BF16 original y los 626 GB del checkpoint MXFP4 oficial, manteniendo un rendimiento casi identico en evaluaciones (por ejemplo, 90,1% frente a 90,9% en GPQA Diamond). NVFP4 se ejecuta de forma nativa en GPUs NVIDIA Blackwell, lo que permite desplegar un modelo de escala billon en un solo nodo de 8 GPUs.
+La relevancia de esta version radica en la compresion: pasa de 2,22 TB en BF16 a 598 GB, lo que lo hace comparable al checkpoint oficial MXFP4 (626 GB). Los expertos enrutados se cuantizan con NVFP4 (W4A4) y GPTQ, mientras que la atencion y el experto compartido usan FP8 en bloques de 128x128. NVFP4 se ejecuta de forma nativa en GPU NVIDIA Blackwell.
 
-La cuantizacion se realizo con LLM Compressor y se almacena en formato compressed-tensors, con expertos enrutados en NVFP4 (W4A4) y atencion y experto compartido en FP8 (W8A8).
+El checkpoint esta validado en vLLM sobre 8 GPU NVIDIA B200 en un unico nodo con tensor parallelism 8 y expert parallelism (unos 78 GB de pesos por GPU). Su uso en produccion requiere una version nightly de vLLM y cambios del loader de Ergo que todavia no estan en una release estable.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | ErgoForCausalLM (mixture-of-experts, 256 expertos enrutados + 1 compartido) |
+| Arquitectura | ErgoForCausalLM (MoE, 256 expertos enrutados + 1 compartido) |
 | Parametros totales | 1,1 billones (1.1T) |
-| Parametros activos | 55 mil millones (55B) |
+| Parametros activos | 55.000 millones (55B) |
 | Longitud de contexto | 1.048.576 tokens (1M) |
-| Tipos de cuantizacion | NVFP4 (W4A4, FP4 E2M1 en grupos de 16 con escalas FP8 E4M3) para expertos enrutados; FP8 (W8A8, bloques 128x128) para atencion y experto compartido; capas densas, routers, normas, embeddings y LM head sin cuantizar |
-| Idiomas soportados | Ingles (en) |
-| Licencia | amazon-ergo-open-weight-license |
-| Formato de pesos | compressed-tensors (safetensors), 598 GB |
+| Tipos de cuantizacion | NVFP4 (W4A4) en expertos enrutados, FP8_BLOCK (W8A8) en atencion y experto compartido; capas densas, routers, normas, embeddings y LM head sin cuantizar |
+| Idiomas soportados | en (ingles) |
+| Licencia | amazon-ergo-open-weight-license (licencia "other") |
+| Formato de pesos | safetensors, formato compressed-tensors |
+
+Tabla de esquemas de cuantizacion por modulo:
+
+| Modulo | Esquema | Algoritmo |
+|---|---|---|
+| Expertos enrutados (up_proj, down_proj; capas 1-63) | NVFP4 (W4A4) | GPTQ con observador nvfp4_expanded_imatrix |
+| Experto compartido (shared_expert.up_proj, down_proj) | FP8_BLOCK (W8A8) | Round-to-nearest |
+| Atencion (wqkv, wo) | FP8_BLOCK (W8A8) | Round-to-nearest |
+| MLP denso de la capa 0, routers, normas, embeddings, LM head | Sin cuantizar | - |
 
 ## Arquitectura y entrenamiento
 
-Ergo es un transformer de tipo mixture-of-experts con 256 expertos enrutados y un experto compartido, con 1,1 billones de parametros totales y 55 mil millones activos por token. La cuantizacion de esta version aplica NVFP4 (W4A4) con GPTQ y el observador de pesos `nvfp4_expanded_imatrix` a las proyecciones `up_proj` y `down_proj` de los expertos enrutados en las capas 1 a 63. El experto compartido y las proyecciones de atencion (`wqkv`, `wo`) se cuantizan a FP8_BLOCK (W8A8) mediante round-to-nearest, mientras que la MLP densa de la capa 0, los routers, las normas, los embeddings y el LM head permanecen sin cuantizar.
+ErgoForCausalLM es un transformer de mezcla de expertos (MoE) con 256 expertos enrutados y un experto compartido. Tiene 1,1 billones de parametros totales, de los cuales 55.000 millones estan activos por token, y una ventana de contexto de 1M de tokens. La model card no detalla el numero de tokens de entrenamiento, la composicion del dataset ni el proceso de alineacion (RLHF/DPO); esos datos no estan disponibles en la informacion proporcionada.
 
-El proceso de creacion se ejecuto con LLM Compressor sobre 8 GPUs H200 en modo DDP (un proceso por GPU, con el modelo descargado a disco) en 5,1 horas. Posteriormente, el checkpoint por experto se reempaqueto en tensores de expertos apilados mediante `MoEExpertPacker` de compressed-tensors. El modelo soporta decodificacion especulativa DSpark con el draft Amazon-FMR/Ergo-dspark, con una longitud media de aceptacion de aproximadamente 3,8 en decodificacion con batch de 64.
+El checkpoint RedHatAI/Ergo-NVFP4 se genero con LLM Compressor en 8 GPU H200 (DDP, un proceso por GPU, con el modelo descargado a disco) en 5,1 horas. Tras la cuantizacion por experto, el checkpoint se reempaqueto en tensores de expertos apilados con `MoEExpertPacker` de compressed-tensors. La cuantizacion NVFP4 usa FP4 E2M1 en grupos de 16 con escalas FP8 E4M3, y GPTQ para los pesos de los expertos enrutados. El modelo soporta decodificacion especulativa DSpark con el borrador Amazon-FMR/Ergo-dspark (longitud media de aceptacion de ~3,8 en decodificacion con batch 64).
 
 ## Capacidades
 
-- Generacion de texto en ingles con razonamiento de multiples pasos.
-- Especializacion en ingenieria de software y tareas de programacion (tag `coding`).
-- Flujos de trabajo agenticos con soporte de tool calling y function calling (parsers `ergo` para tool calls y reasoning en vLLM).
-- Modo de razonamiento explicito mediante etiquetas think, con parser de razonamiento dedicado.
-- Ventana de contexto de 1M tokens, adecuada para repositorios completos y sesiones agenticas largas.
-- Decodificacion especulativa con draft model DSpark para acelerar la generacion.
-- Capacidades multilingues limitadas al ingles segun la model card.
+- Generacion de texto conversacional en ingles.
+- Ingenieria de software y agentes: el modelo base se describe como orientado a software engineering y agentic workflows, con etiquetas de coding y moe en la model card.
+- Soporte de tool calling / function calling: la configuracion de vLLM usa `--enable-auto-tool-choice`, `--tool-call-parser ergo` y `--tool-strict-level function`.
+- Soporte de razonamiento con parser dedicado (`--reasoning-parser ergo`).
+- Ventana de contexto de 1M de tokens, adecuada para repositorios de codigo y sesiones agenticas largas.
+- Modo de atencion con FlashInfer y KV cache en FP8 (omitido en capas de ventana deslizante).
+- Capacidades multilingues: no disponibles mas alla del ingles.
 
 ## Casos de uso
 
-- Agentes de programacion autonoma: el modelo puede operar sobre repositorios completos gracias a su contexto de 1M tokens y su soporte de tool calling, ejecutando ciclos de edicion, compilacion y prueba en pipelines agenticos multi-paso.
-- Asistentes de revision de codigo en CI/CD: integrado via API compatible con OpenAI en vLLM, permite analizar pull requests completos y sugerir cambios con contexto de todo el repositorio.
-- Generacion de codigo en produccion: el soporte de function calling estricto (`--tool-strict-level function`) facilita la integracion en herramientas de desarrollo y entornos de ejecucion automatizada.
-- Investigacion matematica y tecnica: el rendimiento en GPQA Diamond (90,1%) lo hace adecuado para preguntas de nivel experto en ciencias e ingenieria.
-- Atencion al cliente tecnica avanzada: con 1M tokens de contexto puede mantener conversaciones multi-turno con historiales extensos y documentacion de producto.
-- Despliegue en infraestructura Blackwell: al ejecutarse nativamente en NVFP4 sobre B200/B300, permite servir un modelo de escala billon en un solo nodo de 8 GPUs con aproximadamente 78 GB de pesos por GPU.
-- Evaluacion y benchmarking de modelos: el checkpoint se ha validado con el harness Inspect e `inspect_evals`, sirviendo como referencia para comparativas de cuantizacion.
+- Mantenimiento de repositorios de gran tamano: con una ventana de 1M tokens, el modelo puede recibir arboles de ficheros y contextos de codigo extensos para tareas de refactorizacion o revision de cambios sin trocearb demasiado el contexto.
+- Agentes de software autonomos multi-paso: el soporte de tool calling y el parser de razonamiento permiten ejecutar bucles agente-herramienta (ejecutar tests, editar ficheros, consultar APIs) en pipelines controlados.
+- Atencion al cliente tecnica automatizada: conversaciones multi-turno de larga duracion con contexto persistente gracias a la ventana de 1M tokens y al modo conversacional.
+- Generacion de codigo en integracion continua: el modelo puede invocarse via API compatible con OpenAI desde pipelines CI/CD para revisiones automatizadas, generacion de tests o correccion de errores con tool calling.
+- Evaluacion de razonamiento tecnico: el modelo esta evaluado en GPQA Diamond con un 90,1%, lo que lo hace util en tareas de preguntas tecnicas de nivel avanzado (ciencia, ingenieria) en ingles.
+- Despliegue de alto rendimiento en Blackwell: con el checkpoint NVFP4 y vLLM con expert parallelism, es adecuado para equipos con nodos de 8 GPU B200 que necesiten servir un modelo de 1,1T con 55B activos y requisitos de VRAM reducidos frente a BF16.
+- Investigacion sobre cuantizacion: como referencia reproducible de cuantizacion mixta NVFP4/FP8 con GPTQ (script en llm-compressor#3622), util para estudiar el impacto de la precision en modelos MoE grandes.
 
 ## Benchmarks y rendimiento
 
-Evaluacion con Inspect e `inspect_evals`, servido en vLLM con una replica TP8 sobre 8x B200, mismo harness, sampling y limites para las tres variantes:
+Los datos disponibles cubren unicamente una metrica de precision (GPQA Diamond) de la evaluacion lado a lado publicada en la model card, realizada con Inspect y `inspect_evals`, con vLLM (API compatible con OpenAI, una replica TP8 en 8x B200) y el mismo harness, stacking de servicio, muestreo y limites para las tres variantes:
 
 | Benchmark | Amazon-FMR/Ergo (MXFP4) | Amazon-FMR/Ergo-mxfp8 (MXFP8) | RedHatAI/Ergo-NVFP4 |
 |---|---|---|---|
 | GPQA Diamond (avg@3) | 90,9% | 90,7% | 90,1% |
 
-No se han publicado en la informacion disponible mas resultados de benchmarks (MMLU, HumanEval, GSM8K u otros) para este checkpoint.
+No se han publicado resultados de otros benchmarks (MMLU, HumanEval, GSM8K, etc.) en la informacion proporcionada.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: el checkpoint pesa 598 GB; en la configuracion validada con TP=8 y expert parallelism sobre 8x B200 se reparten aproximadamente 78 GB de pesos por GPU, mas la cache KV (cuantizada a fp8 en la receta de referencia).
-- GPU recomendadas: NVIDIA B200 o B300 (NVFP4 nativo en Blackwell). La cuantizacion se creo en 8x H200, pero la inferencia NVFP4 requiere Blackwell para ejecucion nativa.
-- No cabe en GPU de consumo (RTX 4090 o similares) por el tamano del modelo.
-- Opciones de despliegue: vLLM (requiere wheel nightly 0.35.0rc1.dev879 o posterior y los cambios del loader de vllm-project/vllm#74510, en estado draft). No se mencionan soporte en llama.cpp, Ollama ni TGI.
-- Configuracion de referencia: `--tensor-parallel-size 8 --enable-expert-parallel --max-model-len 1048576 --kv-cache-dtype fp8 --max-num-seqs 64 --max-num-batched-tokens 8192 --attention-backend FLASHINFER`.
-- Latencia y throughput: no disponibles en la informacion proporcionada. Se menciona que la decodificacion especulativa DSpark alcanza una longitud media de aceptacion de ~3,8 con batch de 64.
-- Nota operativa: `--disable-flashinfer-autotune` evita el re-perfilado del autotuner MoE por capa (~7 min x 63 capas) al arrancar.
+- VRAM estimada para inferencia: el checkpoint ocupa 598 GB; con TP=8 y expert parallelism en 8x B200 son unos 78 GB de pesos por GPU. No se dispone de estimaciones para otras configuraciones.
+- GPU recomendadas: NVIDIA Blackwell (validado en 8x B200 en un unico nodo; la receta de evaluacion usa un preset b300 single-node). NVFP4 se ejecuta de forma nativa en GPU Blackwell.
+- Cabida en GPU consumer: no disponible; por el tamano del checkpoint (598 GB) no cabe en una GPU consumer individual.
+- Opciones de despliegue: vLLM (requiere nightly wheel, 0.35.0rc1.dev879 en el momento de la validacion, mas los cambios del loader upstream en vllm-project/vllm#74510). No se mencionan llama.cpp, Ollama ni TGI.
+- Latencia y throughput: no disponibles como cifras absolutas. Se documenta que la decodificacion especulativa DSpark con Amazon-FMR/Ergo-dspark alcanza una longitud media de aceptacion de ~3,8 con batch 64, y que el autotune del MoE anade ~7 min por capa (~63 capas) al arranque si no se desactiva.
+- KV cache en FP8 con `--kv-cache-dtype fp8` y omision en capas de ventana deslizante; `--max-model-len 1048576`, `--max-num-seqs 64`, `--max-num-batched-tokens 8192`.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Formato | Rendimiento (GPQA Diamond) | Licencia |
+| Modelo | Parametros (total / activos) | Contexto | Precision / tamano | Rendimiento (GPQA Diamond avg@3) | Licencia |
 |---|---|---|---|---|---|
-| RedHatAI/Ergo-NVFP4 | 1,1T totales / 55B activos | 1M | NVFP4/FP8, 598 GB | 90,1% | amazon-ergo-open-weight-license |
-| Amazon-FMR/Ergo (MXFP4) | 1,1T / 55B activos | 1M | MXFP4, 626 GB | 90,9% | amazon-ergo-open-weight-license |
-| Amazon-FMR/Ergo-mxfp8 (MXFP8) | 1,1T / 55B activos | 1M | MXFP8 | 90,7% | amazon-ergo-open-weight-license |
-| Amazon-FMR/Ergo-bf16 | 1,1T / 55B activos | 1M | BF16, 2,22 TB | no disponible | amazon-ergo-open-weight-license |
+| RedHatAI/Ergo-NVFP4 | 1,1T / 55B | 1M | NVFP4/FP8, 598 GB | 90,1% | amazon-ergo-open-weight-license |
+| Amazon-FMR/Ergo (MXFP4) | 1,1T / 55B | 1M | MXFP4, 626 GB | 90,9% | amazon-ergo-open-weight-license |
+| Amazon-FMR/Ergo-mxfp8 (MXFP8) | 1,1T / 55B | 1M | MXFP8, tamano no disponible | 90,7% | amazon-ergo-open-weight-license |
+| Amazon-FMR/Ergo-bf16 (base) | 1,1T / 55B | 1M | BF16, 2,22 TB | no disponible | amazon-ergo-open-weight-license |
 
-No se dispone de datos de modelos comparables de otros fabricantes en la informacion proporcionada.
+No se han proporcionado modelos comparables externos a la familia Ergo.
 
 ## Limitaciones y advertencias
 
-- El modelo solo soporta ingles segun la model card; no se garantiza calidad multilingue.
-- Riesgo de alucinacion no cuantificado en la informacion disponible; como todo LLM, requiere verificacion en tareas criticas.
-- Restricciones de licencia: amazon-ergo-open-weight-license (licencia "other"); es necesario revisar los terminos en el enlace de licencia antes de uso comercial.
-- El soporte en vLLM no esta en una release estable: requiere wheel nightly y cambios del loader aun en estado draft (vllm-project/vllm#74510), lo que implica riesgo de cambios incompatibles.
-- La atencion TRT-LLM debe desactivarse (`use_trtllm_attention: false`) porque FlashInfer 0.7.6.post1 presenta fallos en prefill ragged en sm100 bajo carga.
-- El autotuner MoE de FlashInfer ralentiza el arranque (~7 min por capa) si no se desactiva con `--disable-flashinfer-autotune`.
-- Requiere hardware NVIDIA Blackwell para NVFP4 nativo; no es desplegable en GPUs de consumo ni en generaciones anteriores sin soporte NVFP4.
-- La cuantizacion introduce una pequena perdida de precision (90,1% frente a 90,9% en GPQA Diamond respecto al MXFP4).
-- El recuento de parametros del repo (2555,0 GB de tamano total) incluye artefactos; el checkpoint efectivo es de 598 GB.
+- Solo soporta ingles; no hay capacidades multilingues documentadas.
+- El rendimiento en GPQA Diamond es ligeramente inferior al de los checkpoints MXFP4 y MXFP8 (90,1% frente a 90,9% y 90,7%).
+- Soporte de vLLM no disponible en una release estable: requiere nightly wheel y el PR vllm-project/vllm#74510 (en draft). El loader de Ergo todavia no lee los expertos NVFP4 apilados de compressed-tensors.
+- Dos flags de la configuracion de evaluacion se desvian de la receta oficial por la nightly wheel: `use_trtllm_attention` desactivado (crash de FlashInfer 0.7.6.post1 en sm100 con carga) y `--disable-flashinfer-autotune` para evitar ~7 min por capa de MoE al arranque.
+- Licencia amazon-ergo-open-weight-license (licencia "other"): hay que revisar los terminos completos antes de uso comercial; no se detallan en la informacion proporcionada.
+- El modelo esta etiquetado como base de cuantizacion; no se documentan sesgos especificos, riesgos de alucinacion ni restricciones de seguridad.
+- Requisitos de hardware muy elevados (598 GB, 8x B200 para la configuracion validada); no es desplegable en GPU consumer.
+- No se han publicado resultados de benchmarks adicionales (MMLU, HumanEval, GSM8K) ni de latencia/throughput absolutos en la informacion disponible.
 
 ## Enlaces
 
 - Hugging Face: https://huggingface.co/RedHatAI/Ergo-NVFP4
-- Modelo base: https://huggingface.co/Amazon-FMR/Ergo-bf16
+- Modelo base BF16: https://huggingface.co/Amazon-FMR/Ergo-bf16
 - Licencia: https://huggingface.co/Amazon-FMR/Ergo-bf16/blob/main/LICENSE.md
-- Checkpoint MXFP4 oficial: https://huggingface.co/Amazon-FMR/Ergo
+- Checkpoint MXFP4: https://huggingface.co/Amazon-FMR/Ergo
 - Checkpoint MXFP8: https://huggingface.co/Amazon-FMR/Ergo-mxfp8
-- Draft model DSpark: https://huggingface.co/Amazon-FMR/Ergo-dspark
-- Receta de despliegue vLLM: https://recipes.vllm.ai/Amazon-FMR/Ergo
+- Modelo borrador DSpark: https://huggingface.co/Amazon-FMR/Ergo-dspark
+- Receta de vLLM: https://recipes.vllm.ai/Amazon-FMR/Ergo
+- PR de cambios del loader en vLLM: https://github.com/vllm-project/vllm/pull/74510
+- Script de creacion en LLM Compressor: https://github.com/vllm-project/llm-compressor/pull/3622
 - LLM Compressor: https://github.com/vllm-project/llm-compressor
-- Script de creacion (PR): https://github.com/vllm-project/llm-compressor/pull/3622
 - compressed-tensors: https://github.com/vllm-project/compressed-tensors
-- Cambios del loader en vLLM (draft): https://github.com/vllm-project/vllm/pull/74510
-- Inspect: https://github.com/UKGovernmentBEIS/inspect
+- Framework de evaluacion Inspect: https://github.com/UKGovernmentBEIS/inspect

@@ -2,111 +2,108 @@
 
 ## Resumen
 
-Qwen4-35B-A3B TFQ es una adaptación del modelo Qwen4-35B-A3B de Alibaba (Qwen) realizada por el usuario staccs, que lo empaqueta en el formato de cuantización propietario TFQ (TensorFold Quantization) para su ejecución en hardware AMD consumer, concretamente en la GPU integrada Radeon 8060S del sistema Strix Halo con arquitectura gfx1151 bajo backend HIP/ROCm sobre Windows. El modelo original es un transformer de tipo Mixture of Experts con 35 mil millones de parámetros totales y aproximadamente 3 mil millones activos por token.
+`staccs/qwen4-tfq-lane` es un paquete de pesos cuantizados en formato TFQ (TensorFold Quantization) derivado del modelo MoE Qwen4-35B-A3B de Qwen, publicado por el usuario staccs (cuenta de terceros, no oficial de Qwen) el 10 de diciembre de 2026. El modelo base es un transformer de mezcla de expertos con 35.000 millones de parametros totales y aproximadamente 3.000 millones activos por token, pensado para generacion de texto y razonamiento con decodificacion en etiquetas think activada por defecto.
 
-La relevancia de esta ficha radica en que demuestra la viabilidad de servir un MoE de 35B en una única máquina de escritorio sin clúster ni nube, alcanzando 33,8 tokens por segundo en decodificación y unos 750 tokens por segundo en prefill con una ventana de contexto de 131.072 tokens y 25 GiB de memoria residente. El paquete TFQ ocupa entre 34 GB (TFQ-2.00) y 44 GB (TFQ-4.60) en disco.
+La particularidad de esta variante es la cuantizacion TFQ6 (rangos de bit 2,00 a 4,60) que lleva el pack a entre 34 y 44 GB, permitiendo servirlo integramente en un equipo de escritorio con GPU integrada AMD Strix Halo (Radeon 8060S, arquitectura gfx1151) mediante el motor TensorFold con backend HIP/ROCm sobre Windows. Segun el autor, alcanza 33,8 tok/s de decodificacion, 750 tok/s de prefill, 131.072 tokens de contexto y 25 GiB residentes en dispositivo.
 
-Se trata de un artefacto muy especializado: no es un modelo nuevo entrenado desde cero, sino una conversión de pesos con un motor de inferencia concreto (TensorFold, escrito en Zig) y unas instrucciones de despliegue específicas. La licencia Apache 2.0 del modelo base se mantiene.
+Es relevante para desarrolladores porque demuestra la viabilidad de servir un MoE de 35B con contexto largo en hardware consumer sin cluster ni nube, aunque con importantes avisos: el repositorio tiene cero descargas y cero likes, la documentacion es tecnica y poco estructurada, y el modelo base Qwen4-35B-A3B no esta verificado de forma independiente en la informacion disponible.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer Mixture of Experts (MoE), modelo base Qwen4-35B-A3B |
-| Parametros totales | 35B |
-| Parametros activos | ~3B por token |
-| Longitud de contexto | 131.072 tokens (4 streams × 3,44 GiB KV) |
-| Tipos de cuantizacion | TFQ6, variantes TFQ-2.00 (34 GB) y TFQ-4.60 (44 GB) |
-| Idiomas soportados | Ingles (segun model card) |
+| Arquitectura | Transformer de mezcla de expertos (MoE); arquitectura concreta no detallada en la informacion disponible |
+| Parametros totales | 35.000 millones (35B) |
+| Parametros activos | Aproximadamente 3.000 millones (3B), segun el identificador A3B y la model card |
+| Longitud de contexto | 131.072 tokens (4 streams x 3,44 GiB de KV) |
+| Tipos de cuantizacion | TFQ6, con variantes TFQ-2.00 (34 GB) y TFQ-4.60 (44 GB) |
+| Idiomas soportados | Ingles (`en`); soporte multilingue no declarado |
 | Licencia | Apache 2.0 |
-| Formato de pesos | TFQ (TensorFold Quantization), shards TFQ6; no safetensors ni GGUF |
-| Libreria de inferencia | tensorfold (motor TensorFold, build native-hip) |
-| Backend | HIP / ROCm, arquitectura gfx1151 (Strix Halo) |
-| Plataforma | Windows, GPU integrada Radeon 8060S |
-| Huella en dispositivo | 25 GiB residentes de un pool de 115,8 GB (TF_RESIDENT_GIB=44) |
+| Formato de pesos | TFQ (TensorFold Quantization), requerido por la libreria `tensorfold`; no se distribuye en safetensors ni GGUF |
 
 ## Arquitectura y entrenamiento
 
-El modelo subyacente es un transformer de tipo Mixture of Experts con 35B de parámetros totales y aproximadamente 3B activos por token, lo que reduce el coste computacional por token a cambio de mantener una capacidad de representación elevada. Esta ficha no documenta los detalles de entrenamiento del modelo base (número de tokens, composición del dataset, fases de RLHF/DPO), por lo que dichos datos se consideran no disponibles en la información proporcionada.
+El modelo es un transformer de mezcla de expertos de 35B parametros totales con unos 3B activos por paso de inferencia, lo que reduce el coste computacional por token respecto a un modelo denso del mismo tamano. La model card no detalla la composicion del dataset de entrenamiento, el numero de tokens, ni si el modelo base fue entrenado con RLHF, DPO u otras tecnicas de alineamiento; toda informacion sobre el entrenamiento de Qwen4-35B-A3B debe consultarse en la ficha del modelo original de Qwen.
 
-La innovación técnica de este artefacto no reside en el entrenamiento sino en el empaquetado y el motor de inferencia: la cuantización TFQ6 con rangos de 2,00 a 4,60 bits, el motor TensorFold compilado para HIP en gfx1151 y una gestión de memoria residente controlada por la variable `TF_RESIDENT_GIB`. Según la model card, fijar esa variable al tamaño del paquete en GiB evita el streaming desde disco y multiplica el rendimiento (de 14,9 a 33,8 tok/s). En esta build, TFQ6 omite el drafting MTP, por lo que la decodificación es especulativa-libre. El modo de razonamiento (thinking) está activado por defecto y la cadena de pensamiento se entrega en el campo `reasoning_content`.
+La innovacion tecnica de esta publicacion reside en la capa de cuantizacion y despliegue: el motor TensorFold (implementacion en Zig con backend nativo HIP para gfx1151) sirve los pesos TFQ6 en memoria unificada, con una variable `TF_RESIDENT_GIB` que determina cuantos GB del pack se retienen en dispositivo. Sin ella solo permanecen unos 15 GiB y el rendimiento cae a 14,9 tok/s; configurada al tamano del pack, alcanza 33,8 tok/s. Con TFQ6 la decodificacion especulativa por MTP esta desactivada en esta build. El modo de razonamiento esta activado por defecto, volcando la cadena de pensamiento en `reasoning_content` y consumiendo `max_tokens`, y puede desactivarse mediante `chat_template_kwargs: {"enable_thinking": false}`.
 
 ## Capacidades
 
-- Generación de texto conversacional y respuesta a instrucciones en inglés.
-- Razonamiento multi-paso con modo thinking activado por defecto (cadena de pensamiento en `reasoning_content`); se puede desactivar con `chat_template_kwargs: {"enable_thinking": false}`.
-- Aritmética básica verificada en la model card (12+31 → 43; 7*6 → 42) y conocimiento factual simple (capital de Francia → París).
-- Servicio mediante API compatible con OpenAI (`/v1/chat/completions`) a través de `tensorfold serve`.
-- Soporte de múltiples streams concurrentes (`--parallel 4`) con caché de prefijo (4,8× en un prefijo repetido).
-- Capacidad de contexto largo: ventana de 131.072 tokens, requisito para clientes como Hermes que rechazan ventanas inferiores a 64k.
-- No se documentan en la información disponible capacidades de visión, audio, tool calling explícito ni agentes multi-paso más allá del modo thinking.
+- Generacion de texto y razonamiento en cadena (modo think activado por defecto, con etiquetas think en la salida).
+- Computo aritmetico y conocimiento factual basico, segun los chequeos publicados por el autor (por ejemplo, sumas y multiplicaciones simples, capitales de paises).
+- Soporte de contexto largo (131.072 tokens) con cache de prompt; el autor reporta una aceleracion de 4,8 veces sobre prefijos repetidos (de 5,63 s a 1,17 s).
+- Compatibilidad con API estilo OpenAI (`/v1/chat/completions`), lo que facilita integracion con clientes y frameworks de agentes.
+- Atencion en paralelo a cuatro secuencias simultaneas (`--parallel 4`), cada una con su propia KV cache.
+- Compatibilidad declarada con Hermes, que requiere ventanas de contexto de al menos 64k tokens.
+- No consta soporte declarado de tool calling, vision, audio ni funciones multimodales en la informacion disponible.
+- Soporte de idiomas limitado al ingles segun la etiqueta `language: en`.
 
 ## Casos de uso
 
-- Asistente conversacional local sin nube: el modelo se sirve desde una única máquina de escritorio con GPU integrada, lo que permite conversaciones multi-turno con contexto largo (131k tokens) sin depender de APIs externas ni de clústeres.
-- Procesamiento de documentos largos en local: con 131.072 tokens de ventana se pueden ingerir contratos, informes o bases de código extensas en una sola pasada, aprovechando el prefill de ~750 tok/s para reducir el tiempo de carga inicial.
-- Prototipado y evaluación de modelos MoE en hardware AMD consumer: sirve como banco de pruebas para desarrolladores que quieran medir el rendimiento real de un 35B-A3B en gfx1151 antes de invertir en infraestructura mayor.
-- Atención al cliente automatizada en despliegues de borde: la API compatible con OpenAI permite integrarlo en backends existentes, con caché de prefijo que abarata las conversaciones con system prompt repetido.
-- Generación de código y razonamiento técnico asistido: el modo thinking por defecto favorece tareas de razonamiento; se puede desactivar para respuestas breves en pipelines de baja latencia.
-- Investigación sobre cuantización y motores de inferencia: el paquete TFQ y el motor TensorFold permiten estudiar el impacto de la cuantización de 2,00 a 4,60 bits y del streaming desde disco frente a la residencia en memoria.
-- Despliegue educativo o de laboratorio: el arranque en frío de 12-15 s hasta tener la API lista facilita sesiones de demostración y experimentación sin infraestructura dedicada.
+- Asistente local en estacion de trabajo con GPU integrada: el modelo puede servir peticiones de texto y razonamiento desde un equipo unico con Radeon 8060S, sin GPU dedicada ni nube, gracias a que los 44 GB del pack TFQ-4.60 caben en los 115,8 GB del pool de memoria unificada.
+- Aplicaciones de razonamiento con contexto muy largo: los 131.072 tokens permiten analizar documentacion extensa, registros o codigo en una sola pasada; el cache de prompt de 4,8x sobre prefijos repetidos resulta util para conversaciones iterativas sobre el mismo documento.
+- Backend compatible con OpenAI para frameworks de agentes: el servidor expone `/v1/chat/completions`, de modo que herramientas que hablan el protocolo de OpenAI pueden conectarse sin adaptadores personalizados, siempre que toleren ventanas de contexto de 131k.
+- Experimentacion con cuantizacion TFQ y el motor TensorFold: investigadores interesados en decodificacion de MoE en hardware AMD ROCm/HIP pueden reproducir el pipeline de compilacion (`zig build native-hip`) y medir el efecto de `TF_RESIDENT_GIB` en el throughput.
+- Entornos aislados o con requisitos de privacidad: al ejecutarse completamente en local, el modelo encaja en escenarios donde los datos no pueden salir de la maquina, como analisis interno de documentos o asistencia en red cerrada.
+- Evaluacion de alternativas a despliegues en cluster: como demostracion de un MoE de 35B servido en un solo escritorio, sirve para justificar prototipos que mas tarde escalen a GPUs dedicadas.
 
 ## Benchmarks y rendimiento
 
-Los datos disponibles son mediciones de rendimiento de inferencia del propio autor, no benchmarks académicos estandarizados (MMLU, HumanEval, GSM8K). Se presentan tal cual:
+No se han publicado resultados de benchmarks academicos (MMLU, HumanEval, GSM8K, etc.) en la informacion disponible. Las unicas cifras publicadas por el autor son de rendimiento de inferencia:
 
-| Metrica | Valor |
+| Metrica | Valor reportado |
 |---|---|
-| Decodificacion (warm) | 33,8 tok/s (400 tokens en 11,8 s) |
-| Prefill | ~750 tok/s (4.529 tokens en 6,0 s) |
-| Cache de prefijo | 4,8× en prefijo repetido (5,63 s → 1,17 s; 4.480/4.532 cacheados) |
-| Contexto | 131.072 tokens (4 streams × 3,44 GiB KV) |
+| Decodificacion en caliente | 33,8 tok/s (400 tokens en 11,8 s) |
+| Prefill | Aproximadamente 750 tok/s (4.529 tokens en 6,0 s) |
+| Aceleracion por cache de prefijo | 4,8x (de 5,63 s a 1,17 s; 4.480/4.532 tokens cacheados) |
+| Contexto | 131.072 tokens (4 streams x 3,44 GiB de KV) |
 | Huella en dispositivo | 25 GiB residentes de un pool de 115,8 GB |
-| Arranque en frio | 12-15 s hasta API de servicio |
-| Decodificacion sin residencia | 14,9 tok/s (streaming desde disco) |
-| Comprobaciones funcionales | 12+31 → 43; 7*6 → 42; capital de Francia → Paris |
+| Arranque en frio | 12-15 s hasta disponer de la API de servicio |
+| Todo el pack residente, sin limite | 14,9 tok/s (solo 15 GiB en dispositivo) |
 
-No se han publicado resultados de benchmarks academicos (MMLU, HumanEval, GSM8K) en la informacion disponible.
+Chequeos funcionales declarados: `12+31 → 43`, `7*6 → 42`, `capital of France → Paris`.
 
 ## Requisitos de hardware
 
-- VRAM/memoria: 25 GiB residentes en el dispositivo con `TF_RESIDENT_GIB=44`; el pool total del sistema Strix Halo es de 115,8 GB de memoria unificada. Sin esa variable, solo ~15 GiB permanecen en el dispositivo y el resto se transmite desde disco.
-- Disco: 44 GB para el paquete TFQ-4.60 y 34 GB para TFQ-2.00.
-- GPU recomendada: Radeon 8060S (Strix Halo, gfx1151) con backend HIP/ROCm. No se documenta compatibilidad con otras GPU en la información disponible.
-- GPU consumer: el caso documentado es una GPU integrada de escritorio; no se confirma funcionamiento en RTX 4090, A100 o H100, que requerirían un backend distinto al `native-hip` descrito.
-- Despliegue: motor TensorFold compilado con `zig build native-hip -Dhip=true -Dhip-arch=gfx1151`, servido con `tensorfold serve --context 131072 --parallel 4`. No se documenta soporte de vLLM, llama.cpp, Ollama ni TGI.
-- Latencia y throughput: decodificación de 33,8 tok/s, prefill de ~750 tok/s, arranque en frío de 12-15 s. El rendimiento depende críticamente de `TF_RESIDENT_GIB`.
-- Nota de descarga: el autor advierte de que `tensorfold pull` y `hf download` se atascan en ficheros pequeños no LFS y que conviene usar HTTP paralelo por rangos, verificando el SHA-256 de cada fichero.
+- VRAM o memoria unificada: 34 GB para el pack TFQ-2.00 y 44 GB para el TFQ-4.60. El autor indica 25 GiB residentes en dispositivo con el pack completo configurado mediante `TF_RESIDENT_GIB`.
+- Entorno de referencia: GPU integrada AMD Radeon 8060S de Strix Halo (gfx1151) en Windows con ROCm/HIP.
+- No cabe en GPUs consumer de 24 GB o menos en cuantizacion TFQ; el pack minimo es de 34 GB, por encima de RTX 4090 (24 GB), aunque seria plausible en GPUs de 48 GB como RTX A6000 si el motor soportase CUDA, algo no documentado.
+- Opciones de despliegue: motor TensorFold (repositorio GitHub del autor) compilado con `zig build native-hip`; expone API compatible con OpenAI. No consta soporte de vLLM, llama.cpp, Ollama ni TGI en la informacion disponible.
+- Latencia y throughput: 33,8 tok/s de decodificacion y aproximadamente 750 tok/s de prefill en caliente segun el autor.
+- Avisos de descarga: el autor recomienda HTTP con rangos en paralelo en lugar de `tensorfold pull` o `hf download`, que se bloquean en los ficheros pequenos no LFS, y verificar el SHA-256 de cada fichero frente a los hashes LFS.
 
 ## Comparativa con modelos similares
 
 | Modelo | Parametros | Contexto | Licencia | Disponibilidad | Notas |
 |---|---|---|---|---|---|
-| Qwen4-35B-A3B TFQ (este) | 35B totales, ~3B activos | 131.072 | Apache 2.0 | Paquete TFQ en HF | Optimizado para gfx1151/Windows; 33,8 tok/s en Radeon 8060S |
-| Qwen/Qwen4-35B-A3B (base) | 35B totales, ~3B activos | no disponible en esta ficha | Apache 2.0 | Pesos originales en HF | Requiere motor compatible con safetensors; sin cuantización TFQ |
-| DeepSeek-V4.1-Flash-1017 abliterated (ds41-tensorfold-amd) | no disponible | no disponible | no disponible | Paquete TensorFold en HF | Mismo motor y lane; 99 GB residentes, orientado a hardware de mayor capacidad |
+| staccs/qwen4-tfq-lane | 35B MoE (~3B activos) | 131.072 | Apache 2.0 | Pack TFQ de terceros; 0 descargas | Requiere motor TensorFold y backend HIP |
+| Qwen/Qwen4-35B-A3B | 35B MoE (~3B activos) | No disponible | No disponible en la informacion | Repositorio oficial de Qwen | Modelo base; formato y motor estandar |
+| staccs/ds41-tensorfold-amd (DeepSeek-V4.1-Flash-1017 abliterado) | No disponible | No disponible | No disponible | Pack TFQ de terceros | 99 GB residentes; misma familia de despliegue |
+| Otros modelos de la misma categoria (MoE ~30-40B con 3B activos) | No disponible | No disponible | No disponible | No disponible | No hay datos verificados en la informacion |
 
-No se dispone de datos de benchmarks comparativos entre estos modelos en la información proporcionada.
+No hay datos suficientes para comparar rendimiento entre estos modelos; la comparativa se limita a parametros, contexto, licencia y disponibilidad.
 
 ## Limitaciones y advertencias
 
-- Artefacto altamente específico de plataforma: solo se documenta funcionamiento en gfx1151 (Strix Halo) con backend HIP sobre Windows; no hay garantía de portabilidad a otras GPU o sistemas operativos.
-- Dependencia de un motor propietario y de un formato de pesos no estándar (TFQ6), lo que limita la interoperabilidad con el ecosistema habitual (safetensors, GGUF, vLLM, llama.cpp).
-- El rendimiento cae de 33,8 a 14,9 tok/s si no se configura `TF_RESIDENT_GIB` al tamaño del paquete; el ajuste incorrecto degrada gravemente la experiencia.
-- TFQ6 omite el drafting MTP en esta build, por lo que no se aprovecha decodificación especulativa.
-- El modo thinking está activado por defecto y `max_tokens` cuenta los tokens de razonamiento, lo que puede agotar el presupuesto de salida en respuestas largas si no se ajusta.
-- Clientes como Hermes rechazan ventanas inferiores a 64k y leen `providers.<name>.context_length` antes de consultar al servidor; hay que mantener coherentes el `--context` del servidor y la configuración del cliente (131072).
-- Riesgo de alucinación inherente a los modelos generativos; la model card solo verifica operaciones aritméticas y un dato factual simple.
-- Idiomas: la model card declara únicamente inglés; no se documenta soporte de castellano ni de otros idiomas.
-- Sesgos conocidos del modelo base: no documentados en la información disponible.
-- Licencia Apache 2.0 permite uso comercial, pero conviene verificar las condiciones del modelo base Qwen4-35B-A3B y del motor TensorFold por separado.
-- La descarga mediante herramientas estándar puede corromper los shards (`InvalidTfq6Shard`) si se intercalan escritores con tamaños de chunk distintos; es obligatorio verificar SHA-256 antes de servir.
-- Sin descargas ni likes en el momento de la consulta: ecosistema de usuarios muy reducido, lo que implica escaso soporte comunitario.
+- Repositorio de terceros: el publicador (staccs) no es Qwen; no hay verificacion independiente del origen exacto de los pesos TFQ ni del proceso de cuantizacion.
+- Repositorio con cero descargas y cero likes en el momento de la consulta; no hay evidencia de uso en produccion.
+- Riesgo de alucinacion propio de un modelo de 35B con 3B activos y datos de entrenamiento no documentados en esta ficha; no se han publicado evaluaciones de calidad.
+- Solo ingles declarado como idioma soportado; el comportamiento en castellano no esta verificado.
+- La licencia Apache 2.0 se aplica al paquete; la licencia del modelo base Qwen4-35B-A3B debe verificarse en su ficha oficial antes de uso comercial.
+- El modelo se sirve exclusivamente con el motor TensorFold y el formato TFQ; no puede cargarse en vLLM, llama.cpp, Ollama ni TGI sin conversion, que no esta documentada.
+- Desactivar `TF_RESIDENT_GIB` reduce el rendimiento a 14,9 tok/s; el ajuste correcto depende del tamano exacto del pack.
+- El modo think esta activado por defecto y consume `max_tokens`; en aplicaciones con presupuesto de salida limitado debe desactivarse explicitamente.
+- Hermes rechaza ventanas menores de 64k; hay que alinear `--context` del servidor y `context_length` del cliente a 131.072.
+- La descarga con `tensorfold pull` o `hf download` puede corromperse (`InvalidTfq6Shard`); es obligatorio usar descarga paralela por rangos y verificar hashes SHA-256.
+- La decodificacion especulativa por MTP esta desactivada en esta build de TFQ6, por lo que el throughput no aprovecha esa optimizacion.
+- No hay soporte documentado de tool calling, vision ni audio; las capacidades multimodales de Qwen4-35B-A3B, si existen, no estan verificadas en esta variante.
+- La documentacion del repositorio mezcla contenido promocional (radio en directo) con datos tecnicos; conviene tratar las cifras publicadas con cautela hasta reproducirlas.
 
 ## Enlaces
 
-- Modelo en Hugging Face: https://huggingface.co/staccs/qwen4-tfq-lane
+- Repositorio Hugging Face: https://huggingface.co/staccs/qwen4-tfq-lane
 - Modelo base: https://huggingface.co/Qwen/Qwen4-35B-A3B
-- Motor TensorFold (repositorio): https://github.com/staccDOTsol/TensorFold
-- Lane hermana DeepSeek-V4.1 en TensorFold: https://huggingface.co/staccs/ds41-tensorfold-amd
-- Pesos empaquetados: TensorFold/Qwen4-35B-A3B-TFQ-2.00 … 4.60 (referenciados en la model card; no se proporciona URL directa)
+- Motor TensorFold: https://github.com/staccDOTsol/TensorFold
+- Repositorio hermano (DeepSeek-V4.1-Flash abliterado): https://huggingface.co/staccs/ds41-tensorfold-amd
+- Sitio del autor (contenido promocional): https://fullstacc.fun
+- Packs de pesos referenciados: TensorFold/Qwen4-35B-A3B-TFQ-2.00 y TensorFold/Qwen4-35B-A3B-TFQ-4.60 (no se pudo verificar la URL exacta en la informacion disponible)

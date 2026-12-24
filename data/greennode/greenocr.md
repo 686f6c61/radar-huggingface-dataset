@@ -2,91 +2,86 @@
 
 ## Resumen
 
-GreenOCR es un modelo de visión-lenguaje especializado en reconocimiento óptico de caracteres (OCR) y parseo de documentos, desarrollado por GreenNode. Se trata de un ajuste fino (fine-tune) del modelo base LightOnOCR-3-0.8B de LightOn, que a su vez se apoya en la arquitectura Qwen3.5. El modelo resuelve el problema de extraer texto estructurado de imágenes de documentos, incluyendo tablas y fórmulas matemáticas, y devuelve el resultado en formato conversacional.
+GreenOCR es un modelo de vision-lenguaje especializado en OCR y analisis de documentos, desarrollado por GreenNode y publicado en Hugging Face como un fine-tuning de lightonai/LightOnOCR-3-0.8B. Con aproximadamente 853 millones de parametros (0,85 B), resuelve el problema de la extraccion estructurada de informacion a partir de imagenes de documentos: texto, tablas y formulas, no solo transcripcion literal. La etiqueta de arquitectura en el Hub es `qwen3_5`, lo que apunta a una base de la familia Qwen 3.5 adaptada a la tarea de image-text-to-text.
 
-Con aproximadamente 853 millones de parámetros y un tamaño de repositorio de 1,7 GB, GreenOCR se posiciona como un modelo compacto orientado a tareas de document parsing en producción, donde el coste de inferencia y la latencia importan. Su enfoque en salida conversacional permite integrarlo en pipelines de agentes y en flujos de extracción de datos sin post-procesado complejo.
+Su relevancia ahora es doble: por un lado, ofrece una alternativa ligeramente mas grande y afinada que el modelo base de LightOn OCR (0,8 B), con enfasis declarado en tablas, formulas y modo conversacional; por otro, su licencia Apache 2.0 lo hace apto para despliegue comercial siempre que se cumpla el requisito de acceso restringido (gated) del repositorio. El modelo declara soporte únicamente para vietnamita (`vi`) e ingles (`en`), lo que lo posiciona en pipelines OCR de documentos en esos dos idiomas y no como una solucion multilingue general.
 
-Es relevante ahora porque cubre un nicho concreto (OCR estructurado con soporte de tablas y fórmulas) con un modelo pequeño y de licencia Apache 2.0, lo que facilita su despliegue en infraestructura propia. El acceso está restringido en Hugging Face y requiere aceptar las condiciones del autor.
+La especificacion publica es escasa: no hay model card con benchmarks, longitudes de contexto ni detalles de entrenamiento. Esta ficha recoge y separa lo que consta en los metadatos del Hub de lo que queda marcado como no disponible. El conteo de descargas (1) y likes (0) en el momento de la consulta indica que es un checkpoint recien publicado, sin validacion externa todavia.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer vision-lenguaje basada en Qwen3.5 (fine-tune de LightOnOCR-3-0.8B) |
-| Parametros totales | 852.985.920 (~0,85 mil millones) |
-| Parametros activos | no disponible (no es MoE) |
-| Longitud de contexto | no disponible |
-| Tipos de cuantizacion | no disponible |
-| Idiomas soportados | vietnamita (vi), ingles (en) |
+| Arquitectura | Transformer de la familia `qwen3_5` (etiqueta del Hub), multimodal image-text-to-text; detalles internos no disponibles |
+| Parametros totales | 852.985.920 (aprox. 0,85 B, segun metadatos de pesos del Hub) |
+| Parametros activos | No aplica: no se declara que sea MoE |
+| Longitud de contexto | No disponible |
+| Tipos de cuantizacion | No disponible en la informacion publicada; al ser un checkpoint `safetensors` de 0,85 B es cuantificable a 4/8 bits con herramientas estandar (no confirmado por el autor) |
+| Idiomas soportados | vietnamita (`vi`), ingles (`en`) |
 | Licencia | Apache 2.0 |
-| Formato de pesos | safetensors |
-| Pipeline | image-text-to-text |
-| Tamano del repositorio | 1,7 GB |
+| Formato de pesos | `safetensors` (libreria `transformers`); tamano del repo 3,4 GB |
 
 ## Arquitectura y entrenamiento
 
-GreenOCR es un modelo de visión-lenguaje construido sobre la arquitectura Qwen3.5, heredada del modelo base LightOnOCR-3-0.8B. La arquitectura combina un codificador visual con un decodificador de lenguaje de tipo transformer, lo que permite procesar imágenes de documentos y generar texto estructurado de forma autorregresiva. El tag `qwen3_5` en el repositorio confirma la familia arquitectónica.
+GreenOCR se presenta como un fine-tuning del modelo lightonai/LightOnOCR-3-0.8B, que a su vez se apoya en una base multimodal de la familia Qwen 3.5 segun la etiqueta de arquitectura del Hub. Se trata, por tanto, de un modelo de vision-lenguaje con codificador visual y decodificador de lenguaje en el que la tarea de generacion es image-text-to-text: la imagen del documento entra como entrada visual y la salida es texto estructurado. Los metadatos indican explicitamente que el modelo trabaja tablas y formulas, ademas de OCR convencional, y que tiene un regimen conversacional, lo que sugiere entrenamiento con pares de instruccion multimodal del tipo "extrae esta tabla" o "transcribe esta formula" en lugar de solo transcripcion pagina a pagina.
 
-No se dispone de información detallada sobre el proceso de entrenamiento: no se especifican el número de tokens utilizados, la composición del dataset, ni si se aplicaron técnicas de RLHF o DPO. El modelo se presenta como un fine-tune del base LightOnOCR-3-0.8B, orientado específicamente a tareas de OCR y document parsing. Tampoco se documentan innovaciones técnicas adicionales como decodificación especulativa o atención lineal.
+No se ha publicado informacion sobre el numero de tokens de entrenamiento, la composicion del dataset, la posible aplicacion de RLHF o DPO, ni sobre innovaciones tecnicas especificas (decodificacion especulativa, atencion lineal o similar). Tampoco hay evidencia de que el autor haya modificado el tokenizador para las dos lenguas declaradas. Todo lo que excede el hecho del fine-tuning sobre LightOnOCR-3-0.8B debe considerarse no disponible.
 
 ## Capacidades
 
-- Reconocimiento óptico de caracteres (OCR) sobre imágenes de documentos.
-- Parseo de documentos con extracción de estructura (secciones, párrafos).
-- Extracción de tablas a partir de imágenes.
-- Reconocimiento de fórmulas matemáticas.
-- Salida en formato conversacional, lo que facilita su integración en flujos de diálogo y agentes.
-- Capacidades multilingües limitadas a vietnamita e inglés.
-- Procesamiento de entradas image-text-to-text mediante la librería transformers.
-- Compatibilidad con endpoints (tag `endpoints_compatible`), lo que sugiere despliegue en infraestructuras de inferencia gestionadas.
-
-No se documentan capacidades de tool calling, function calling ni razonamiento multi-paso en la información disponible.
+- Reconocimiento optico de caracteres sobre imagenes de documentos, con salida en texto plano o estructurado.
+- Parsing de documentos: extraccion de tablas y de formulas matematicas, segun los tags `tables` y `formulas` del Hub.
+- Generacion conversacional multimodal (`conversational`): el modelo puede recibir instrucciones en lenguaje natural sobre la imagen y responder en texto.
+- Idiomas cubiertos: vietnamita e ingles (tags `vi` y `en`). No se declara soporte de castellano ni de otras lenguas.
+- Integracion con `transformers` mediante el pipeline `image-text-to-text`, con pesos en `safetensors`.
+- Compatibilidad declarada con endpoints (`endpoints_compatible`), es decir, apto para despliegue via la infraestructura de inference endpoints del proveedor.
+- Tool calling / function calling, razonamiento multi-paso o modo thinking: no disponibilidad de documentacion que lo confirme, por lo que no se afirma.
 
 ## Casos de uso
 
-- Digitalización de facturas y recibos: el modelo extrae texto y tablas de imágenes de documentos financieros y devuelve la información en formato conversacional, lo que simplifica el post-procesado en sistemas de contabilidad.
-- Procesamiento de documentos en vietnamita e inglés: adecuado para empresas con operaciones en Vietnam o para corpus bilingües, gracias a su soporte explícito de ambos idiomas.
-- Extracción de tablas de informes escaneados: convierte tablas de imágenes en texto estructurado, útil en pipelines de análisis de datos y business intelligence.
-- Reconocimiento de fórmulas matemáticas: permite digitalizar apuntes, papers y material académico con expresiones matemáticas, integrándose en herramientas de edición científica.
-- Automatización de entrada de datos en back-office: al ser un modelo de ~0,85B de parámetros, puede desplegarse en infraestructura modesta y procesar lotes de documentos con coste controlado.
-- Integración en asistentes conversacionales documentales: su salida en formato conversacional permite conectarlo a agentes que respondan preguntas sobre documentos escaneados.
-- Preprocesado para sistemas RAG: extrae texto limpio de documentos imagen para alimentar índices vectoriales y motores de búsqueda semántica.
+- Digitalizacion de facturas y albaranes en vietnamita o ingles: el modelo puede recibir la imagen del documento y devolver texto y campos tabulares extraidos, lo que evita construir un pipeline separado de deteccion de tablas y OCR por columnas.
+- Extraccion de tablas financieras para analitica: al declarar capacidad `tables`, GreenOCR es candidato para convertir capturas de balances o imagenes de hojas de calculo en estructuras de filas y columnas, que despues se depuran con un validador de esquema.
+- Transcripcion de formulacion matematica: util en entornos educativos o editoriales donde llegan imagenes de formulas; el modelo genera una representacion textual de la formula en lugar de descartar ese bloque del documento.
+- Clasificacion y enrutado de documentos en un flujo de negocio: usando la salida conversacional, una instruccion breve ("indica si este documento es un contrato o una factura") puede servir como primer paso antes de un OCR completo, reduciendo coste en documentos que no requieren procesado.
+- Digitalizacion de archivo historico en vietnamita: el soporte declarado de `vi` lo hace adecuado para proyectos de busqueda o archivo donde el OCR generalista de OEM falla, siempre que se valide manualmente por la ausencia de metricas publicadas.
+- Preprocesado para RAG sobre documentos escaneados: pasar paginas escaneadas por el modelo para obtener texto limpio e inyectarlo en un indice vectorial; su tamano de 0,85 B permite ejecutarlo en GPU de consumo, lo que abarata el reprocesado masivo de un corpus.
+- Asistencia en revisión de contratos en ingles: alimentar el modelo con capturas de clausulas y pedir resumen o extracción de fechas e importes, aprovechando el modo conversacional para preguntas de seguimiento sobre la misma imagen.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible.
+No se han publicado resultados de benchmarks en la informacion disponible. El repositorio del modelo no incluye tabla comparativa de metricas de OCR (por ejemplo, CER/WER, TEDS para tablas o metricas de formulas), ni referencias a evaluaciones de terceros.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: con ~0,85B de parámetros, en precisión FP16 se requieren aproximadamente 1,7 GB de pesos, más overhead de activaciones y del codificador visual; en la práctica, unos 3-4 GB de VRAM en FP16 y menos de 2 GB en cuantización de 8 bits (estimación orientativa, no confirmada por el autor).
-- GPU recomendadas: tarjetas consumer como RTX 3060, RTX 4060 o superiores son suficientes; para despliegue en servidor, A10G, L4 o A100 para alto throughput.
-- Cabe en GPU consumer: sí, en la mayoría de GPU con 6 GB o más de VRAM.
-- Opciones de despliegue: transformers (librería oficial del repositorio), vLLM y TGI para servir a escala, y potencialmente llama.cpp/Ollama si se generan pesos GGUF (no confirmado).
-- Latencia y throughput: no disponibles en la información proporcionada.
+- VRAM estimada para inferencia: con 0,85 B de parametros, en `bfloat16`/`float16` se situa aproximadamente en 1,7 GB solo de pesos, mas la memoria del codificador visual y del cache de clave-valor; en cuantizacion de 8 bits baja a aproximadamente 0,9 GB y en 4 bits a unos 0,5 GB, siempre sin contar activaciones ni imagenes de alta resolucion.
+- GPU recomendadas: cualquier GPU con al menos 8 GB de VRAM deberia ejecutar el modelo en precision completa; tarjetas tipo RTX 3060/4060 (8-12 GB) o superiores como RTX 4090 o A100/H100 son adecuadas, y estas ultimas solo tienen sentido si se necesita alto throughput o contexto de imagen grande.
+- Cabe en GPU de consumo: si, previsiblemente en cualquier tarjeta con 8 GB o mas, dado el tamano de parametros; no hay cifras oficiales delIngresor que confirmen el pico exacto.
+- Opciones de despliegue: `transformers` con el pipeline `image-text-to-text` es la ruta soportada de forma explicita. Los metadatos marcan `endpoints_compatible`, lo que apunta a despliegue en Hugging Face Inference Endpoints. Servidores de alto rendimiento (vLLM, TGI) o `llama.cpp`/`Ollama` no estan confirmados para esta arquitectura en la informacion disponible.
+- Latencia y throughput: no disponibles; no se han publicado mediciones.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Idiomas | Licencia | Notas |
-|---|---|---|---|---|---|
-| GreenOCR | ~0,85B | no disponible | vi, en | Apache 2.0 | Fine-tune de LightOnOCR-3-0.8B, acceso restringido |
-| LightOnOCR-3-0.8B (base) | ~0,8B | no disponible | no disponible | no disponible | Modelo base del que deriva GreenOCR |
-| Modelos OCR-VL de mayor tamano (p. ej. Qwen2.5-VL 7B) | ~7B | no disponible | multilingüe amplio | no disponible | Mayor capacidad pero mayor coste de inferencia |
+| Modelo | Parametros | Contexto | Enfoque | Licencia | Idiomas | Estado |
+|---|---|---|---|---|---|---|
+| GreenNode/GreenOCR | 0,85 B | no disponible | OCR y parsing de documentos con tablas, formulas y modo conversacional | Apache 2.0 (repo gated) | vi, en | Publicado 2026-11, sin metricas |
+| lightonai/LightOnOCR-3-0.8B | aprox. 0,8 B | no disponible | OCR de documentos (modelo base de GreenOCR) | no disponible en la informacion proporcionada | no disponible | Modelo base del que deriva |
+| Otros modelos OCR multimodal de escala 1 B | no disponible | no disponible | OCR generalista | variable | no disponible | No se dispone de datos en la busqueda |
 
-La comparativa con alternativas concretas es limitada porque no se dispone de datos de rendimiento ni de especificaciones detalladas de los modelos comparables en la información proporcionada.
+La comparacion concreta con alternativas de terceros no esta disponible: no hay metricas que permitan situar a GreenOCR frente a otros modelos de OCR. El unico contraste objetivo es con su modelo base, LightOnOCR-3-0.8B, del que GreenOCR anade aproximadamente 50 millones de parametros y un enfasis declarado en tablas, formulas y conversacion.
 
 ## Limitaciones y advertencias
 
-- Acceso restringido: el modelo es gated en Hugging Face y requiere aceptar condiciones antes de descargarlo, lo que puede complicar la automatización en CI/CD.
-- Cobertura lingüística limitada: solo vietnamita e inglés; no se garantiza un buen rendimiento en castellano ni en otros idiomas.
-- Sin datos de benchmarks: no hay evidencia publicada de precisión en OCR, tablas o fórmulas, por lo que la evaluación en producción debe hacerse con un conjunto de validación propio.
-- Riesgo de alucinación: como todo modelo generativo, puede producir texto plausible pero incorrecto en documentos con baja calidad de imagen o layouts complejos.
-- Sesgos: no documentados por el autor; al ser un fine-tune sobre un base, puede heredar sesgos del corpus de entrenamiento original.
-- Licencia Apache 2.0: permite uso comercial, pero conviene verificar las condiciones del modelo base LightOnOCR-3-0.8B y del acceso gated.
-- Contexto y cuantizaciones no documentados: dificulta planificar despliegues con documentos de muchas páginas o con requisitos estrictos de memoria.
-- Modelo pequeño: aunque eficiente, puede tener menor precisión que modelos OCR-VL de mayor tamaño en documentos muy densos o con tipografías difíciles.
+- Sesgos conocidos: no hay informacion publicada sobre composicion del dataset de fine-tuning ni analisis de sesgos; al cubrir solo vietnamita e ingles, cualquier uso fuera de esas lenguas produce resultados no garantizados.
+- Riesgo de alucinacion: en tareas OCR el riesgo tipico es la invencion de texto en zonas ilegibles, especialmente en tablas y formulas; dado que no hay benchmarks ni evaluaciones independientes, cualquier cifra de precision debe validarse en muestras propias antes de produccion.
+- Limitaciones de contexto e idioma: la longitud de contexto no esta disponible, y el modelo no declara castellano; para documentos en espanol debe asumirse un comportamiento o inexistente o degradado.
+- Restricciones de licencia: la ficha del Hub indica Apache 2.0, pero el repositorio es de acceso restringido (`gated`): es necesario aceptar las condiciones en Hugging Face antes de descargar pesos. La licencia del modelo base LightOnOCR-3-0.8B no se ha verificado en la informacion proporcionada y deberia comprobarse porque puede imponer condiciones adicionales.
+- Madurez: el checkpoint tiene 1 descarga y 0 likes en el momento de la consulta y fue publicado el 9 de noviembre de 2026; no existe validacion externa.
+- Caveat de despliegue: la compatibilidad con vLLM, Ollama o llama.cpp no esta confirmada; la ruta documentada es `transformers` con pipeline `image-text-to-text`.
+- La cuantizacion no esta documentada por el autor; cualquier cuantizacion a 4 u 8 bits es una opcion del usuario y debe verificarse su impacto en la precision de extraccion.
 
 ## Enlaces
 
-- Hugging Face: https://huggingface.co/GreenNode/GreenOCR
+- Modelo en Hugging Face: https://huggingface.co/GreenNode/GreenOCR
 - Modelo base: https://huggingface.co/lightonai/LightOnOCR-3-0.8B
-- Repositorio de LightOn (referencia del base): no disponible en la información proporcionada
+- Repositorio de LightOn (referencia del modelo base): https://github.com/lightonai
+- No se han encontrado otros enlaces relevantes (papers, blogs, demos) en la informacion proporcionada.

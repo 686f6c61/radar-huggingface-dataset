@@ -2,78 +2,99 @@
 
 ## Resumen
 
-Open-JEPA-VEM es un conjunto de checkpoints de investigación publicados bajo el identificador Carlosssmart/Open-JEPA-VEM, orientados a manipulación robótica simulada en el entorno LIBERO-10. No se trata de un modelo de lenguaje ni de un transformer generativo al uso: son diccionarios de entrenamiento (training dictionaries) que requieren la arquitectura y el preprocesado de un paquete Python concreto, y que no son cargables mediante AutoModel de Transformers.
+Open-JEPA-VEM (SG-VEM on LIBERO-10) es un conjunto de checkpoints de investigacion publicados por el usuario Carlosssmart para manipulacion robotica simulada en el benchmark LIBERO-10. El modelo se encuadra en la familia de world models basados en Joint Embedding Predictive Architecture (JEPA) combinados con un mecanismo de escritura selectiva en memoria ("SG-VEM", gated memory writes) y una pasarela de prediccion latente.
 
-El proyecto se enmarca en la línea de world models basados en JEPA (Joint Embedding Predictive Architecture) aplicados a robótica, con variantes de política denominadas Markov, local, prefix y surprise-gated, evaluadas sobre arranques de desarrollo. El autor advierte explícitamente de que no se ha establecido fiabilidad en el mundo real ni rendimiento en pruebas ciegas.
+El paquete no son pesos estandar de `transformers`: se distribuyen como diccionarios de entrenamiento de PyTorch (repo de 0,3 GB) que requieren la arquitectura y el preprocesado del paquete Python `Open-JEPA-VEM`, con un script de descarga que verifica checksums. Su relevancia actual radica en que evalua inferencia con memoria gatada, filtrado de escrituras y puenteo predictivo bajo condiciones de degradacion (blackout de camara de 20 ticks, deslizamiento/reseteo de objetos en el tick 80), reportando mejoras cuantitativas sobre baselines markovianos.
 
-Su relevancia actual es limitada pero específica: sirve como referencia reproducible para investigadores que trabajan en planificación y control con world models en simulación, siempre que dispongan del código de inferencia y del pipeline de preprocesado asociados.
+El estudio es de semilla unica (3072) y los datos de arquitectura, licencia o idiomas no se detallan en la informacion disponible.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | No disponible (world model tipo JEPA con políticas Markov, local, prefix y surprise-gated; no es un transformer AutoModel) |
-| Parametros totales | No disponible |
-| Parametros activos | No disponible |
-| Longitud de contexto | No disponible |
-| Tipos de cuantizacion | No disponible |
-| Idiomas soportados | No disponible |
-| Licencia | No disponible en la ficha de Hugging Face; la model card indica que la licencia MIT cubre el código del proyecto y recomienda revisar los términos de los datos y modelos subyacentes |
-| Formato de pesos | Diccionarios de entrenamiento PyTorch (no safetensors ni GGUF); requieren arquitectura y preprocesado específicos |
+| Arquitectura | World model basado en Open-JEPA con memoria gatada SG-VEM (detalle no disponible) |
+| Parametros totales | no disponible |
+| Parametros activos | no disponible |
+| Longitud de contexto | no disponible |
+| Tipos de cuantizacion | no disponible |
+| Idiomas soportados | no disponible |
+| Licencia | no disponible en la model card (el proyecto afirma licencia MIT sobre el codigo; pesos sin licencia explicita) |
+| Formato de pesos | Diccionarios de entrenamiento PyTorch (`.pt`, p. ej. `sg_vem_hybrid.pt`), no compatibles con `AutoModel` |
 
 ## Arquitectura y entrenamiento
 
-La información disponible no detalla la arquitectura interna más allá de que se trata de un world model enmarcado en el enfoque Open-JEPA-VEM y de que las políticas evaluadas son cuatro variantes: Markov, local, prefix y surprise-gated. La model card menciona además dos intervenciones opcionales de inferencia: filtrado de memoria (memory filtering) y puente de apagón (blackout bridge). No se especifican número de parámetros, capas, dimensión de embeddings ni mecanismo de atención.
+El checkpoint evaluado (`sg_vem_hybrid.pt`) corresponde a un world model que combina representaciones latentes de estilo Open-JEPA con una memoria de escritura gatada (SG-VEM). Sobre esos mismos pesos se aplican intervenciones opcionales de inferencia: filtrado de escrituras en memoria (write filter), puenteo predictivo JEPA durante el blackout de camara y reseteo de buffer ante eventos de deslizamiento.
 
-Tampoco se publican datos sobre el número de tokens o pasos de entrenamiento, la composición del dataset ni si se emplearon técnicas de ajuste por refuerzo o preferencias. El entorno de evaluación declarado es LIBERO-10, un benchmark de manipulación simulada, y las políticas se evaluaron sobre arranques de desarrollo (development starts), no sobre pruebas ciegas. Los checkpoints se distribuyen como diccionarios de entrenamiento que exigen la arquitectura y el preprocesado coincidentes del paquete Python del proyecto.
+No se dispone del numero de tokens o trayectorias de entrenamiento, composicion del dataset (mas alla del entorno LIBERO-10) ni si se empleo RLHF/DPO, dado que no es un modelo de lenguaje. La evaluacion se realizo sobre 100 episodios retenidos por condicion: 50 inicios de desarrollo (40-44) y 50 inicios ciegos estrictamente retenidos (45-49), con semilla unica 3072.
 
 ## Capacidades
 
-- Control y planificación en manipulación robótica simulada dentro del entorno LIBERO-10.
-- Cuatro variantes de política evaluadas: Markov, local, prefix y surprise-gated.
-- Intervenciones opcionales de inferencia: filtrado de memoria y puente de apagón (blackout bridge).
-- Integración mediante un paquete Python con script de descarga que verifica checksums.
-- No es un modelo de lenguaje: no hay generación de texto, código, matemáticas ni capacidades multilingües documentadas.
-- No se documenta soporte de tool calling, function calling, agentes ni razonamiento multi-paso.
-- No se documentan capacidades de visión, audio ni modo de pensamiento.
+- Control de manipulacion robotica simulada en el benchmark LIBERO-10.
+- World modeling latente tipo JEPA para predecir transiciones de estado.
+- Memoria con escritura selectiva (SG-VEM) y filtrado opcional de escrituras.
+- Tolerancia a degradacion sensorial: blackout de camara de 20 ticks mediante puenteo predictivo.
+- Recuperacion ante perturbaciones de objeto (deslizamiento/reseteo en el tick 80) con reseteo de buffer.
+- Soporte de inferencia estandar, ungated prefix, Markov y local, evaluables con los mismos pesos.
+- Capacidades multimodales (texto, audio, tool calling, agentes) no disponibles: es un modelo de robotica.
 
 ## Casos de uso
 
-- Investigación en world models para robótica: los checkpoints permiten reproducir experimentos de planificación y control en LIBERO-10 usando el paquete Python del proyecto y su script de descarga con verificación de checksums, lo que facilita la comparación entre las cuatro variantes de política.
-- Evaluación comparativa de políticas: las variantes Markov, local, prefix y surprise-gated se pueden contrastar sobre los mismos arranques de desarrollo para medir el efecto de cada diseño de política en tareas de manipulación simulada.
-- Estudio de intervenciones de inferencia: el filtrado de memoria y el puente de apagón se pueden activar o desactivar para analizar su impacto en el comportamiento del agente sin reentrenar.
-- Reproducibilidad académica: al publicarse como diccionarios de entrenamiento con checksums, el artefacto sirve para replicar resultados de investigación y auditar la correspondencia entre pesos y preprocesado.
-- Línea base para nuevos desarrollos: un equipo que construya su propio world model puede usar estos checkpoints como referencia inicial en el mismo entorno simulado antes de escalar a otros benchmarks.
-- Docencia y formación en robótica simulada: el conjunto permite ilustrar el ciclo completo de carga de pesos, preprocesado y evaluación de políticas en un entorno estandarizado como LIBERO-10, con la advertencia de que no hay validación en mundo real.
+- Planificacion de manipulacion en simulacion LIBERO-10: ejecutar los checkpoints con el paquete `Open-JEPA-VEM` para reproducir las tasas de exito reportadas (38-40 % limpio).
+- Investigacion en world models latentes: comparar SG-VEM frente a baselines markovianos (36 %) y local (34 %) en el mismo entorno.
+- Estudio de robustez bajo perdida sensorial: simular blackout de camara de 20 ticks y medir la ganancia del puenteo JEPA (+8 pp replicados en ambos splits).
+- Analisis de memoria selectiva: activar filtrado de escrituras y evaluar su efecto en condiciones limpias (40 %) y degradadas.
+- Recuperacion de errores: probar reseteo de buffer ante deslizamiento/reseteo de objeto para estudiar politicas de recuperacion.
+- Reproducibilidad cientifica: usar el script `download_weights.py` con verificacion de checksums para replicar experimentos en pipelines de investigacion.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la información disponible. La model card únicamente indica que las políticas se evaluaron sobre arranques de desarrollo en LIBERO-10 y que no se ha establecido rendimiento en pruebas ciegas ni fiabilidad en el mundo real.
+Evaluacion en LIBERO-10 (100 episodios retenidos por condicion; 50 dev 40-44 + 50 ciegos 45-49):
+
+| Condicion | Modelo / intervencion | Global | Dev | Blind |
+|---|---|---|---|---|
+| Limpio | Markov | 36 % | 38 % | 34 % |
+| Limpio | Local | 34 % | 32 % | 36 % |
+| Limpio | Ungated Prefix | 32 % | 34 % | 30 % |
+| Limpio | SG-VEM uniform | 38 % | 32 % | 44 % |
+| Limpio | SG-VEM + write filter | 40 % | 40 % | 40 % |
+| Blackout camara (20 ticks) | Markov | 25 % | 28 % | 22 % |
+| Blackout camara (20 ticks) | SG-VEM uniform | 31 % | 30 % | 32 % |
+| Blackout camara (20 ticks) | SG-VEM + JEPA prediction bridge | 39 % | 38 % | 40 % |
+| Object slip / reset (tick 80) | Markov | 9 % | 12 % | 6 % |
+| Object slip / reset (tick 80) | SG-VEM uniform | 8 % | 6 % | 10 % |
+| Object slip / reset (tick 80) | SG-VEM + buffer reset | 9 % | 6 % | 12 % |
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible. El tamaño del repositorio es de 0,3 GB, lo que sugiere que los checkpoints son ligeros, pero no se especifica el consumo en inferencia.
+- VRAM estimada: no disponible (repo de 0,3 GB; los pesos concretos no se detallan).
 - GPU recomendadas: no disponible.
-- Compatibilidad con GPU de consumo: no disponible; el tamaño del repositorio (0,3 GB) es compatible con GPUs de consumo en términos de almacenamiento, pero no se confirma el requisito de cómputo.
-- Opciones de despliegue: no se documentan vLLM, llama.cpp, Ollama ni TGI. El despliegue se realiza mediante el paquete Python del proyecto y su script de descarga con verificación de checksums.
+- Compatibilidad con GPU de consumo: no disponible.
+- Opciones de despliegue: exclusivamente via el paquete Python `Open-JEPA-VEM` y su script de descarga; no es compatible con vLLM, llama.cpp, Ollama ni TGI.
 - Latencia y throughput: no disponibles.
 
 ## Comparativa con modelos similares
 
-No disponible. La información proporcionada no incluye modelos comparables de la misma categoría (world models JEPA para manipulación robótica en LIBERO-10) ni datos de rendimiento que permitan una comparación cuantitativa.
+| Modelo | Tipo | Contexto | Rendimiento mostrado | Licencia | Disponibilidad |
+|---|---|---|---|---|---|
+| Open-JEPA-VEM (SG-VEM) | World model JEPA con memoria gatada | no disponible | 38-40 % limpio; 39 % blackout | No disponible para pesos (MIT en codigo) | HF + GitHub |
+| Baseline Markov (mismos pesos) | Politica markoviana | no disponible | 36 % limpio; 25 % blackout | No disponible | Misma evaluacion |
+| Baseline Local (mismos pesos) | Politica local | no disponible | 34 % limpio | No disponible | Misma evaluacion |
+| Ungated Prefix (mismos pesos) | Politica con prefijo sin gate | no disponible | 32 % limpio | No disponible | Misma evaluacion |
+
+No se han identificado modelos externos equivalentes en la informacion disponible.
 
 ## Limitaciones y advertencias
 
-- No se ha establecido fiabilidad en el mundo real: los checkpoints están orientados a manipulación simulada y la model card lo advierte explícitamente.
-- No hay rendimiento en pruebas ciegas: las políticas solo se evaluaron sobre arranques de desarrollo, lo que limita la generalización de los resultados.
-- No son pesos AutoModel de Transformers: requieren la arquitectura y el preprocesado exactos del paquete Python del proyecto; cargarlos con APIs estándar no funcionará.
-- Licencia: la ficha de Hugging Face no indica licencia; la model card señala que la MIT cubre el código del proyecto, pero recomienda revisar los términos de los datos y modelos subyacentes antes de redistribuir. El uso comercial no está confirmado.
-- Sesgos conocidos: no disponibles.
-- Riesgo de alucinación: no aplica en el sentido habitual de modelos de lenguaje, pero no hay información sobre modos de fallo del agente en simulación.
-- Limitaciones de contexto o idioma: no aplica; no es un modelo de lenguaje.
-- Caveat de producción: el artefacto se presenta como checkpoints de investigación, no como un modelo listo para producción.
+- Estudio de semilla unica (3072): no hay intervalos de confianza multi-semilla ni validacion en mundo real.
+- Tasas de exito modestas: 38-40 % en limpio y 8-9 % ante deslizamiento/reseteo de objeto.
+- No son pesos `AutoModel`: requieren arquitectura y preprocesado especificos; su uso incorrecto produce resultados invalidos.
+- Licencia de los pesos no explicita; la model card indica que el MIT cubre el codigo y advierte de revisar terminos de datasets y modelos externos.
+- Riesgo de sobreajuste al benchmark LIBERO-10; generalizacion a otros entornos no evaluada.
+- Datos de sesgos, alucinacion o cobertura idiomatica no aplicables/no disponibles.
 
 ## Enlaces
 
 - Hugging Face: https://huggingface.co/Carlosssmart/Open-JEPA-VEM
-- Repositorio del proyecto (paquete Python): https://github.com/ada-jh4026/Open-JEPA-VEM
+- Repositorio GitHub: https://github.com/ada-jh4026/Open-JEPA-VEM
+- Documento de experimentos y limitaciones: https://github.com/ada-jh4026/Open-JEPA-VEM/blob/main/EXPERIMENTS.md
+- Script de descarga: `python scripts/download_weights.py --repo-id Carlosssmart/Open-JEPA-VEM`

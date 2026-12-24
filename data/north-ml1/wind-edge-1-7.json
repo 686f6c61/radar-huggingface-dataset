@@ -30,7 +30,7 @@
     "region:us"
   ],
   "likes": 0,
-  "downloads_30d": 30,
+  "downloads_30d": 29,
   "trending_score": 0,
   "parameters": 204896256,
   "parameters_human": "204.9M",
@@ -47,8 +47,8 @@
   "removed": false,
   "removed_at": null,
   "removal_pattern": null,
-  "renamed_to": null,
-  "renamed_at": null,
+  "renamed_to": "Profundal/wind-edge-1.7",
+  "renamed_at": "2026-12-24T04:50:31.250Z",
   "benchmarks": [],
   "sources": [
     {

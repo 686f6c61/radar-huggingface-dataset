@@ -1,0 +1,66 @@
+{
+  "schema": 2,
+  "id": "nvidia/FoundationFlow",
+  "slug": "nvidia-foundationflow",
+  "author": "nvidia",
+  "url": "https://huggingface.co/nvidia/FoundationFlow",
+  "created_at": "2026-11-12T19:15:49.000Z",
+  "updated_at": "2026-12-23T18:53:53.000Z",
+  "license": "nvidia-license",
+  "license_family": "oss",
+  "pipeline_tag": "robotics",
+  "library": "foundationflow",
+  "languages": [],
+  "tags": [
+    "foundationflow",
+    "scene-flow",
+    "optical-flow",
+    "rgb-d",
+    "robotics",
+    "nvidia",
+    "arxiv:2612.02196",
+    "license:other",
+    "region:us"
+  ],
+  "likes": 13,
+  "downloads_30d": 0,
+  "trending_score": 12,
+  "parameters": null,
+  "parameters_human": null,
+  "storage_bytes": 1325862994,
+  "storage_human": "1.3 GB",
+  "context_length": null,
+  "base_model": null,
+  "formats": [],
+  "is_conversational": false,
+  "gated": true,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [],
+  "sources": [
+    {
+      "title": "Téléchargez les pilotes NVIDIA officiels | NVIDIA",
+      "url": "https://www.nvidia.com/fr-fr/drivers/",
+      "snippet": "Téléchargez les pilotes NVIDIA officiels les plus récents pour optimiser votre expérience de jeu sur PC et faire tourner vos …"
+    },
+    {
+      "title": "World Leader in Artificial Intelligence Computing | NVIDIA",
+      "url": "https://www.nvidia.com/",
+      "snippet": "NVIDIA RTX™ powers the world’s fastest PCs and the ultimate platform for gamers and creators. Enjoy beautiful ray tracing, AI …"
+    },
+    {
+      "title": "NVIDIA",
+      "url": "https://www.nvidia.fr/default.htm",
+      "snippet": "Explorez les dernières innovations et produits NVIDIA, leader en technologies graphiques et d'intelligence artificielle."
+    },
+    {
+      "title": "Téléchargements de pilotes NVIDIA",
+      "url": "https://www.nvidia.fr/Download/indexsg.aspx?lang=fr",
+      "snippet": "Download drivers for NVIDIA products including GeForce graphics cards, nForce motherboards, Quadro workstations, and more. …"
+    }
+  ]
+}

@@ -2,111 +2,120 @@
 
 ## Resumen
 
-ObsSplat es un modelo de superresolucion de video espacio-temporal continua desarrollado por LatrixLabs. Con 20,21 millones de parametros, resuelve un problema doble: aumentar la resolucion espacial de un video (x2, x4, x6 o x8) y, simultaneamente, interpolar fotogramas temporalmente (x1, x2, x4 u x8) en cualquier instante arbitrario de salida. A diferencia de los enfoques clasicos de superresolucion que operan sobre una rejilla fija de pixeles, ObsSplat predice trayectorias subpixel continuas para cada pixel de entrada y proyecta (splat) los colores observados sobre la rejilla de alta resolucion en geometria FP32 estricta, anadiendo despues un refinamiento residual aprendido.
+ObsSplat es un modelo unificado de superresolución espacio-temporal continua de vídeo, desarrollado por LatrixLabs y publicado bajo licencia Apache 2.0. Está orientado a grabaciones de cámara del mundo real y combina superresolución espacial (×2, ×4, ×6 u ×8) con interpolación temporal arbitraria (×1, ×2, ×4 u ×8) en un único pase. Su artefacto principal, `obssplat.safetensors`, ocupa 80.977.916 bytes (77,23 MiB) y contiene 967 tensores FP32.
 
-El modelo esta disenado especificamente para metraje de camara del mundo real: grabaciones de vigilancia, drones, dashcams, camaras de mano y material de archivo con desenfoque de movimiento, ruido nocturno y artefactos de compresion. Su arquitectura combina flujo optico RAFT, un codificador RVRT-128 con alineacion IART, cabezas de trayectoria continua B-spline y visibilidad, splatting gaussiano en FP32, decodificador FiLM S2D y una cabeza de escala continua aprendida para factores superiores a x4.
+Con 20,21 millones de parámetros, es un modelo muy compacto en comparación con las alternativas basadas en transformers de vídeo, lo que permite ejecutarlo en GPU de consumo (RTX 3090, RTX 4090, RTX 5090) y también en CPU. La innovación central es el llamado "splatting" gaussiano: dado un vídeo de baja resolución, el modelo predice trayectorias subpíxel continuas para cada píxel y proyecta los colores observados sobre la rejilla de alta resolución en geometría FP32 estricta, añadiendo después un refinado residual aprendido.
 
-Es relevante ahora porque ofrece un unico artefacto de 77,23 MiB con licencia Apache 2.0 que cubre restauracion, escalado e interpolacion en un solo pase, con soporte de adaptacion de dominio mediante LoRA de ~6,7 MB sin coste de inferencia, y con throughput medido en GPU de consumo como la RTX 4090 (151,2 FPS en x4 con 8x temporal).
+Es relevante ahora porque ofrece una solución de un solo modelo para tareas que tradicionalmente requerían dos o tres pipelines separados (upscaling, interpolación de fotogramas y restauración), con adaptadores LoRA de ~6,7 MB para adaptación de dominio sin sobrecoste en inferencia.
 
 ## Especificaciones tecnicas
 
-| Parametro | Valor |
+| Parámetro | Valor |
 |---|---|
-| Arquitectura | Hibrida: flujo optico RAFT + codificador RVRT-128 con alineacion IART + cabezas de trayectoria continua B-spline y visibilidad + splatting gaussiano FP32 y set fusion + decodificador FiLM S2D + cabeza de escala continua aprendida + acondicionamiento global de exposicion |
-| Parametros totales | 20,21 M (967 tensores FP32 en `obssplat.safetensors`, 80.977.916 bytes / 77,23 MiB) |
-| Parametros activos | No aplica (no es MoE) |
-| Longitud de contexto | No disponible (modelo de vision por video, no de lenguaje) |
-| Tipos de cuantizacion | No disponible (pesos en FP32 estricto; convoluciones y atencion en BF16 con acumulacion FP32) |
-| Idiomas soportados | No disponible (modelo de video, independiente del idioma) |
+| Arquitectura | RAFT optical flow + encoder RVRT-128 con alineación IART + cabezas de trayectoria B-spline continua y visibilidad + Gaussian splatting FP32 y set fusion + decoder FiLM S2D + cabeza de escala continua aprendida (> ×4) + condicionamiento global de exposición |
+| Parámetros totales | 20,21 M (967 tensores FP32) |
+| Parámetros activos | no disponible |
+| Longitud de contexto | no disponible (modelo de vídeo, no de texto) |
+| Tipos de cuantización | no disponible (entrenamiento e inferencia en FP32/BF16 según política de precisión del autor) |
+| Idiomas soportados | no disponible (modelo de visión; no depende de idioma) |
 | Licencia | Apache 2.0 |
-| Formato de pesos | safetensors v1 autodescriptivo (`format="obssplat"`, `format_version="1"`), SHA-256 `763b6d82bf82c78ec9df4a08ccf6b4e95ef1f1767ed495e1779fff94671695cf` |
+| Formato de pesos | safetensors v1 autodescriptivo (`format="obssplat"`, `format_version="1"`) |
+| Tamaño del artefacto | 80.977.916 bytes / 77,23 MiB |
+| SHA-256 | `763b6d82bf82c78ec9df4a08ccf6b4e95ef1f1767ed495e1779fff94671695cf` |
+| Pipeline | video-to-video |
+| Librería | obs-splat |
 
 ## Arquitectura y entrenamiento
 
-ObsSplat sigue un diseno de superresolucion espacio-temporal continua. El flujo optico RAFT estima el movimiento entre fotogramas; el codificador RVRT-128 con alineacion IART extrae caracteristicas alineadas temporalmente; las cabezas de trayectoria B-spline y visibilidad predicen trayectorias subpixel continuas para cada pixel de entrada. Esas trayectorias se usan para proyectar los colores observados sobre la rejilla de alta resolucion mediante splatting gaussiano y set fusion en geometria IEEE FP32 estricta (TF32 deshabilitado). Finalmente, un decodificador FiLM S2D aplica un refinamiento residual aprendido, con una cabeza de escala continua para factores superiores a x4 y acondicionamiento global de exposicion. Las convoluciones y la atencion pesadas se ejecutan en BF16 con acumulacion FP32.
+La arquitectura es un pipeline híbrido de visión por computador. El flujo óptico se estima con una red de tipo RAFT y se codifica con un encoder RVRT-128 con alineación IART. A partir de ahí, el modelo predice trayectorias continuas mediante splines B y un mapa de visibilidad, y proyecta ("splat") los colores observados en la rejilla de destino de alta resolución. La fusión se realiza con set fusion y un decoder FiLM S2D (spatial-to-depth). Para escalas superiores a ×4, se emplea una cabeza de escala continua aprendida, y hay condicionamiento global de exposición para compensar variaciones de iluminación entre fotogramas.
 
-El modelo fue entrenado sobre un dataset privado del autor; ninguno de los videos de evaluacion (GoPro test, Adobe240 test y valid, Vid4, BSD, FANVID) forma parte del conjunto de entrenamiento. No se especifica en la informacion disponible el numero de tokens ni la composicion detallada del dataset, ni si se emplearon tecnicas de RLHF o DPO (no aplicables a un modelo de vision). Como innovacion destacable, el modelo soporta adaptacion de dominio mediante LoRA con adaptadores de ~6,7 MB y sin coste de inferencia adicional, y ofrece una politica de precision mixta que mantiene FP32 estricto en las etapas geometricas criticas (flujo, trayectorias, splatting, RGB base y salidas).
+La política de precisión es estricta: FP32 IEEE (con TF32 desactivado) para la búsqueda de flujo, las trayectorias, el splatting, los RGB base y de salida y las pérdidas; BF16 con acumulación en FP32 para las convoluciones y la atención pesadas. El entrenamiento se realizó sobre un dataset privado del autor; ninguno de los vídeos de evaluación (GoPro test, Adobe240 test y valid, Vid4, BSD, FANVID) forma parte del mismo. No se especifica el número de tokens ni el detalle de composición del dataset, ni si hubo RLHF/DPO (no aplica a este tipo de modelo). Se documenta soporte de fine-tuning LoRA con rango configurable (por ejemplo, rango 16) y ~6,7 MB de adaptadores.
 
 ## Capacidades
 
-- Superresolucion espacial de video con factores x2, x4, x6 y x8.
-- Interpolacion temporal de fotogramas con factores x1, x2, x4 y x8, en instantes de salida arbitrarios.
-- Restauracion de video: reduccion de desenfoque de movimiento, recuperacion de artefactos de compresion y mejora de metraje nocturno.
-- Splatting gaussiano en FP32 estricto para geometria subpixel precisa.
-- Acondicionamiento global de exposicion para escenas con iluminacion variable.
-- Adaptacion de dominio mediante LoRA (rango configurable, por ejemplo rank 16) con cero overhead en inferencia.
-- Deteccion de cortes de escena (`--scene-cut`), activada automaticamente cuando el factor temporal es mayor que 1, para evitar artefactos de interpolacion entre planos.
-- Procesamiento por tiles para resoluciones altas (por ejemplo, 720p a 1440p).
-- Independiente del idioma: opera sobre video, no sobre texto.
+- Superresolución espacial de vídeo a escalas ×2, ×4, ×6 y ×8.
+- Interpolación temporal continua a ×1, ×2, ×4 y ×8, con output en tiempo arbitrario.
+- Restauración de vídeo: deblurring, recuperación de artefactos de compresión y reducción de ruido nocturno.
+- Condicionamiento global de exposición para escenas con cambios de iluminación.
+- Superresolución espacio-temporal continua (no casos de uso separados).
+- Adaptación de dominio mediante LoRA sin sobrecoste de inferencia.
+- Detección automática de cortes de escena (`--scene-cut`, activada por defecto con `--time-scale > 1`) para evitar artefactos de interpolación entre planos.
+- Procesamiento tiled para resoluciones altas (por ejemplo, 720p → 1440p).
+- Inferencia en GPU NVIDIA (sm_80, sm_86, sm_89, sm_90a, sm_120) y en CPU (ARM64 y x86-64).
 
 ## Casos de uso
 
-- Restauracion de grabaciones de vigilancia: el modelo puede mejorar metraje de camaras de seguridad de baja resolucion y con ruido nocturno, aplicando x4 espacial y x2 temporal para obtener video mas legible; los datos publicados muestran ganancias de hasta +2,21 dB en metraje nocturno sobre pesos entrenados con datos limpios.
-- Escalado de video de drones y dashcams: con throughput de 151,2 FPS en RTX 4090 para x4 con 8x temporal sobre 320x180 a 1280x720, es adecuado para procesar lotes de grabaciones aereas o de trafico con desenfoque de movimiento.
-- Interpolacion de fotogramas para video de archivo: la interpolacion temporal x8 permite convertir material de baja cadencia (por ejemplo, 15 fps) a 120 fps para archivo o reedicion, con deteccion automatica de cortes de escena para evitar artefactos en montajes multi-plano.
-- Recuperacion de artefactos de compresion: el modelo puede aplicarse a video comprimido con bitrate bajo para recuperar detalle fino y reducir bloqueo, integrandose en pipelines de postproduccion o transcodificacion.
-- Procesamiento de video en CPU para entornos sin GPU: con 16,41 FPS en Grace ARM64 (32 nucleos) y 11,52 FPS en Ryzen 9 9900X (12 nucleos) para x4 con 4x temporal sobre 224x128 a 896x512, es viable para procesamiento offline en servidores sin acelerador.
-- Adaptacion a dominios especificos con LoRA: un equipo puede entrenar adaptadores de ~6,7 MB sobre su propio metraje (por ejemplo, camaras industriales o endoscopios) sin modificar los pesos base ni anadir coste de inferencia.
-- Mejora de video para entrenamiento de modelos de vision: el escalado x8 con 2x temporal permite generar datos sinteticos de mayor resolucion a partir de grabaciones de baja calidad, util para aumentar datasets de deteccion o segmentacion.
+- Restauración de grabaciones de cámara de seguridad: el modelo recupera detalle en vídeos de baja resolución y con ruido nocturno; el autor reporta ganancias de hasta +2,21 dB en PSNR-Y en grabaciones nocturnas respecto a pesos entrenados en limpio.
+- Interpolación suave de fotogramas en dashcam y vídeo de drone: con `--time-scale 4` o 8 se generan fotogramas intermedios entre capturas de baja tasa, manteniendo coherencia temporal gracias a las trayectorias B-spline y al mapa de visibilidad.
+- Upscaling de material de archivo para edición: escalas ×2, ×4, ×6 u ×8 en un solo pase, con `--scene-cut` activado para vídeos con múltiples planos, evitando artefactos entre cortes.
+- Recuperación de artefactos de compresión en vídeo web o difusión: el modelo está entrenado para restaurar vídeo degradado del mundo real, con ganancias de hasta +3,64 dB en vídeo con desenfoque de exposición (`exp7`).
+- Pipeline de producción en tiempo casi real: en RTX 4090 se alcanzan 151,2 FPS en ×4 con 8× tiempo (320×180 → 1280×720) y 117,0 FPS en ×8 con 2× tiempo (240×135 → 1920×1080), suficiente para procesar vídeo en directo o por lotes.
+- Adaptación a dominios específicos con LoRA: un cliente puede afinar un adaptador de ~6,7 MB sobre su propio dataset (por ejemplo, cámaras de un fabricante concreto) y aplicarlo en inferencia sin penalización de velocidad.
+- Procesado en dispositivos sin GPU disponible: el modelo corre en CPU con 3,84 FPS en Grace ARM64 (32 núcleos) y 2,61 FPS en Ryzen 9 9900X en ×4/×1, y 2,71 / 2,14 FPS en modo tiled.
 
 ## Benchmarks y rendimiento
 
-Resultados de PSNR-Y en protocolo limpio (RMS Table 1):
+Resultados de calidad (PSNR-Y):
 
-| Dataset | PSNR-Y (C/A) |
+| Dataset / protocolo | PSNR-Y (C/A) |
 |---|---|
-| GoPro | 33,63 / 32,92 dB |
-| Adobe240 | 33,56 / 32,84 dB |
+| GoPro (Tabla 1 RMS) | 33,63 / 32,92 dB |
+| Adobe240 (Tabla 1 RMS) | 33,56 / 32,84 dB |
 | Vid4 | 27,04 dB |
+| `exp7` (desenfoque de exposición, ×4) | hasta +3,64 dB sobre pesos entrenados en limpio |
+| Vídeo nocturno (×4) | hasta +2,21 dB sobre pesos entrenados en limpio |
 
-Ganancias en metraje real degradado a x4 sobre pesos entrenados con datos limpios:
+Rendimiento end-to-end host-to-host (uint8 RGB in → uint8 RGB out, geometría FP32 IEEE):
 
-| Escenario | Ganancia |
-|---|---|
-| Desenfoque de exposicion (`exp7`) | +3,64 dB |
-| Metraje nocturno de camara | +2,21 dB |
-
-Throughput extremo a extremo host-to-host (`uint8` RGB entrada a `uint8` RGB salida, geometria IEEE FP32 estricta):
-
-| Carga de trabajo | GH200 | RTX 5090 | RTX 4090 | A100 | RTX 3090 | Grace ARM64 (32c) | Ryzen 9 9900X (12c) |
+| Carga de trabajo | GH200 (sm_90a) | RTX 5090 (sm_120) | RTX 4090 (sm_89) | A100 (sm_80) | RTX 3090 (sm_86) | Grace ARM64 (32c) | Ryzen 9 9900X (12c) |
 |---|---:|---:|---:|---:|---:|---:|---:|
-| x4, 8x temporal (320x180 a 1280x720) | 355,9 FPS | 230,2 FPS | 151,2 FPS | 145,7 FPS | 72,3 FPS | — | — |
-| x4, 4x temporal (224x128 a 896x512) | — | — | — | — | — | 16,41 FPS | 11,52 FPS |
-| x4, 1x temporal (320x180 a 1280x720 GPU / 224x128 a 896x512 CPU) | 61,5 FPS | 50,5 FPS | 33,8 FPS | 30,6 FPS | 16,2 FPS | 3,84 FPS | 2,61 FPS |
-| x8, 2x temporal (240x135 a 1920x1080 GPU / 160x96 a 1280x768 CPU) | 215,3 FPS | 172,0 FPS | 117,0 FPS | 93,0 FPS | 58,8 FPS | 17,63 FPS | 12,68 FPS |
-| x2, 1x temporal con tiles | 5,19 FPS (720p a 1440p) | 3,86 FPS (720p a 1440p) | 2,42 FPS (720p a 1440p) | 2,43 FPS (720p a 1440p) | 1,16 FPS (720p a 1440p) | 2,71 FPS (464x180 a 928x360) | 2,14 FPS (464x180 a 928x360) |
+| ×4, 8× tiempo (320×180 → 1280×720) | 355,9 FPS | 230,2 FPS | 151,2 FPS | 145,7 FPS | 72,3 FPS | — | — |
+| ×4, 4× tiempo (224×128 → 896×512) | — | — | — | — | — | 16,41 FPS | 11,52 FPS |
+| ×4, 1× tiempo (320×180 → 1280×720 GPU / 224×128 → 896×512 CPU) | 61,5 FPS | 50,5 FPS | 33,8 FPS | 30,6 FPS | 16,2 FPS | 3,84 FPS | 2,61 FPS |
+| ×8, 2× tiempo (240×135 → 1920×1080 GPU / 160×96 → 1280×768 CPU) | 215,3 FPS | 172,0 FPS | 117,0 FPS | 93,0 FPS | 58,8 FPS | 17,63 FPS | 12,68 FPS |
+| ×2, 1× tiempo tiled (720p → 1440p GPU / 464×180 → 928×360 CPU) | 5,19 FPS | 3,86 FPS | 2,42 FPS | 2,43 FPS | 1,16 FPS | 2,71 FPS | 2,14 FPS |
 
 ## Requisitos de hardware
 
-- VRAM estimada: no disponible de forma explicita; el artefacto pesa 77,23 MiB en FP32 y el modelo tiene 20,21 M de parametros, por lo que cabe holgadamente en cualquier GPU de consumo moderna incluso con buffers intermedios de video.
-- GPU recomendadas: GH200, RTX 5090, RTX 4090, A100, RTX 3090; el modelo escala bien en todas ellas segun la tabla de throughput.
-- Cabe en GPU de consumo: si, con rendimiento medido en RTX 4090 (151,2 FPS en x4 con 8x temporal) y RTX 3090 (72,3 FPS en la misma carga).
-- Opciones de despliegue: paquete Python `obs-splat` con CLI (`obssplat download`, `obssplat upscale`, `obssplat finetune`) y API Python (`obsplat.load_model`, `obsplat.upscale_video`). No se mencionan vLLM, llama.cpp, Ollama ni TGI (no aplicables a un modelo de vision).
-- Latencia y throughput: ver tabla de benchmarks; en CPU, 16,41 FPS en Grace ARM64 y 11,52 FPS en Ryzen 9 9900X para x4 con 4x temporal sobre 224x128 a 896x512.
+- VRAM estimada para inferencia: no disponible de forma explícita; el artefacto FP32 ocupa 77,23 MiB, y con activaciones en BF16/FP32 el consumo cabe holgadamente en cualquier GPU consumer moderna.
+- GPU recomendadas: GH200, RTX 5090, RTX 4090, A100, RTX 3090; también soporta sm_80 y sm_120.
+- Cabe en GPU de consumo: sí, con resultados publicados en RTX 3090 y RTX 4090.
+- CPU: Grace ARM64 (32 núcleos) y Ryzen 9 9900X (12 núcleos) con 2–17 FPS según carga y resolución.
+- Opciones de despliegue: paquete Python `obs-splat` (`pip install obs-splat`), CLI `obssplat` y API Python `obssplat.upscale_video`; no se documenta integración con vLLM, llama.cpp, Ollama ni TGI (el modelo es de vídeo, no de texto).
+- Latencia y throughput: ver tabla de la sección anterior; en RTX 4090 se alcanzan 151,2 FPS en ×4 con 8× tiempo y 33,8 FPS en ×4 con 1× tiempo.
+- Memoria en disco: 77,23 MiB para el modelo base más ~6,7 MB por adaptador LoRA.
 
 ## Comparativa con modelos similares
 
-No se han publicado en la informacion disponible comparativas directas con otros modelos de superresolucion espacio-temporal. Los datos de referencia incluidos por el autor son los benchmarks PSNR-Y sobre GoPro, Adobe240 y Vid4, pero sin valores de modelos competidores para contrastar.
+No hay comparativas oficiales con otros modelos en la información proporcionada. Los modelos de referencia de la categoría (RVRT, RAFT, BasicVSR++) aparecen mencionados como componentes o como candidatos de evaluación, pero no se ofrecen cifras comparativas de usuario. Se indica "no disponible" para la comparativa detallada de parámetros, contexto y rendimiento frente a alternativas.
 
-| Modelo | Parametros | Contexto | Rendimiento | Licencia | Disponibilidad |
-|---|---|---|---|---|---|
-| ObsSplat | 20,21 M | No aplica (video) | PSNR-Y 33,63 dB en GoPro; 151,2 FPS en RTX 4090 (x4, 8x temporal) | Apache 2.0 | Hugging Face y GitHub |
-| Alternativas | No disponible | No disponible | No disponible | No disponible | No disponible |
+| Modelo | Parámetros | Licencia | Disponibilidad | Notas |
+|---|---|---|---|---|
+| ObsSplat | 20,21 M | Apache 2.0 | Hugging Face + GitHub | Superresolución espacio-temporal unificada |
+| Alternativas de la categoría | no disponible | no disponible | no disponible | No se proporcionan datos comparativos |
 
 ## Limitaciones y advertencias
 
-- El desenfoque de movimiento extremo o las oclusiones severas fuera de la ventana temporal local pueden suavizar texto y detalles finos.
-- La compresion fuerte y el ruido nocturno pueden provocar caracteres o matriculas erroneas con alta confianza en texto pequeno.
-- En videos con multiples planos es necesario activar `--scene-cut` (se activa automaticamente cuando el factor temporal es mayor que 1) para evitar artefactos de interpolacion entre cortes.
-- El modelo fue entrenado sobre un dataset privado no publicado; no se detalla su composicion ni su cobertura de dominios.
-- No se dispone de informacion sobre sesgos, evaluacion multilingue ni restricciones adicionales de licencia mas alla de Apache 2.0.
-- El modelo no es de lenguaje: no soporta generacion de texto, tool calling ni agentes; cualquier uso en esos ambitos requeriria combinarlo con otro modelo.
-- No se han publicado datos de cuantizacion ni de despliegue en formatos como GGUF u ONNX.
+- Desenfoque de movimiento extremo u oclusiones graves más allá de la ventana temporal local pueden suavizar detalles finos (incluido texto pequeño) y producir caracteres o matrículas incorrectas con alta confianza en vídeos con compresión fuerte o ruido nocturno.
+- En vídeos con múltiples planos es necesario activar `--scene-cut` (activado por defecto con `--time-scale > 1`) para evitar artefactos de interpolación entre cortes.
+- El dataset de entrenamiento es privado; no se detalla su composición ni el número de ejemplos, lo que limita el análisis de sesgos de dominio.
+- No se documentan evaluaciones de sesgo ni de robustez fuera de los datasets indicados.
+- Modelo específico de vídeo: no soporta texto, idiomas, tool calling ni agentes.
+- Licencia Apache 2.0: uso comercial permitido con obligación de atribución y de conservar el aviso de licencia; no hay restricciones adicionales documentadas.
+- La precisión estricta FP32 IEEE (TF32 desactivado) en la geometría implica que activar TF32 externamente puede alterar los resultados respecto a los publicados.
 
 ## Enlaces
 
 - Hugging Face: https://huggingface.co/LatrixLabs/obs-splat
 - Repositorio GitHub: https://github.com/latrixlabs/obs-splat
 - Licencia: https://github.com/latrixlabs/obs-splat/blob/main/LICENSE
-- Banner (modo oscuro): https://raw.githubusercontent.com/latrixlabs/obs-splat/main/docs/_static/brand/banner-dark.svg
-- Banner (modo claro): https://raw.githubusercontent.com/latrixlabs/obs-splat/main/docs/_static/brand/banner-light.svg
+- Cita BibTeX (en la model card):
+  ```
+  @software{kultur2026obssplat,
+    author  = {K{\"u}lt{\"u}r, Hamza Yi{\u{g}}it and Sat{\i}lm{\i}{\c{s}}, Talha and G{\"u}ler, {\.I}smail},
+    title   = {{ObsSplat}: continuous space-time video super-resolution for real-world footage},
+    year    = {2026},
+    version = {0.1.0},
+    url     = {https://github.com/latrixlabs/obs-splat}
+  }
+  ```

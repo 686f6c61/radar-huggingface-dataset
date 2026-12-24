@@ -2,85 +2,103 @@
 
 ## Resumen
 
-MR-TRACE-19k es un modelo de deteccion de anomalias en series temporales multivariantes desarrollado por el usuario ayumurephael y publicado en Hugging Face bajo licencia Apache 2.0. Se trata de un checkpoint del paso 19.000 de entrenamiento de un modelo denominado MR-TRACE (Multi-Resolution TRACE), entrenado sobre ventanas sinteticas y orientado a producir una puntuacion de anomalia por marca temporal.
+MR-TRACE(ZS) es un modelo de detección de anomalías en series temporales multivariantes desarrollado por el usuario ayumurephael. Su rasgo principal es que funciona en modo zero-shot: el checkpoint se ha entrenado sobre ventanas sintéticas y produce una puntuación de anomalía por timestamp sin necesidad de fine-tuning sobre el conjunto de datos objetivo. El modelo combina tres resoluciones temporales, comparte contexto entre sensores y decodifica las puntuaciones a la resolución más fina.
 
-El modelo emplea tres resoluciones temporales internas, intercambia informacion entre sensores y genera un logit de anomalia a resolucion fina para cada timestamp. Ademas, incorpora una cabeza de localizacion de raiz y una cabeza de reconstruccion utilizadas durante el entrenamiento. Con 33.161.345 parametros totales y un tamano de repositorio de aproximadamente 0,1 GB, es un modelo compacto pensado para analisis retrospectivo de series temporales.
+El repositorio publicado corresponde al paso 19.000 de entrenamiento (de ahí el sufijo "19k") y ocupa unos 0,1 GB. El checkpoint contiene 33.161.345 parámetros en 379 tensores de PyTorch, aunque la ruta de inferencia de detección de anomalías utiliza 23.176.951 parámetros. Está pensado para investigadores y equipos que necesitan un detector de anomalías generalista sobre telemetría multisensor sin disponer de datos etiquetados del dominio.
 
-Su relevancia radica en que aborda un problema clasico de monitorizacion industrial y de sistemas (deteccion de anomalias multivariantes) con una arquitectura multi-resolucion que captura dependencias entre sensores a distintas escalas temporales, un enfoque poco comun frente a los detectores clasicos de una sola resolucion.
+Su relevancia radica en que reporta resultados en el benchmark TSB-AD-M (180 series multivariantes), con un VUS-PR medio del 55,79 % y un VUS-ROC del 88,49 %, además de estar integrado como submission número 108 en el repositorio TSB-AD. La licencia Apache 2.0 facilita su uso comercial y su evaluación independiente.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Modelo de series temporales multi-resolucion con intercambio de informacion entre sensores (tres resoluciones temporales internas); no se especifica si es transformer, SSM o hibrida |
-| Parametros totales | 33.161.345 |
-| Parametros activos | No aplica (no es MoE) |
-| Longitud de contexto | No disponible (ventanas de serie temporal; longitud no especificada) |
-| Tipos de cuantizacion | No disponible (pesos exportados en precision de entrenamiento, float32) |
-| Idiomas soportados | Ingles (etiqueta de idioma del modelo; el modelo procesa series numericas, no texto) |
+| Arquitectura | Red neuronal de atención multi-resolución con compartición de contexto entre sensores y cabezas de localización de raíz y reconstrucción (detalles internos no disponibles) |
+| Parametros totales | 33.161.345 (379 tensores); ruta de detección de anomalías: 23.176.951 |
+| Parametros activos | no disponible (no es MoE) |
+| Longitud de contexto | no disponible (procesa arrays de forma `[time, channels]`) |
+| Tipos de cuantizacion | no disponible (pesos en precisión de entrenamiento, fichero `.pt`) |
+| Idiomas soportados | en (etiqueta del repositorio; el modelo opera sobre series numéricas, no texto) |
 | Licencia | Apache 2.0 |
-| Formato de pesos | PyTorch state dictionary (`MR-TRACE-19k.pt`), 379 tensores |
+| Formato de pesos | PyTorch (`.pt`), fichero `MR-TRACE-19k.pt` |
 
 ## Arquitectura y entrenamiento
 
-MR-TRACE es un modelo para series temporales multivariantes que opera con tres resoluciones temporales internas. La informacion se intercambia entre sensores (canales) y el modelo produce un logit de anomalia a resolucion fina para cada marca temporal. Incluye dos cabezas adicionales: una de localizacion de raiz (root localization) y otra de reconstruccion, ambas usadas durante el entrenamiento. El detector de anomalias propiamente dicho utiliza 23.176.951 de los 33.161.345 parametros totales.
+La model card describe un modelo que combina tres resoluciones temporales, comparte contexto entre los distintos sensores (canales) y decodifica las puntuaciones de anomalía en la resolución temporal más fina. El checkpoint incluye cabezas de localización de raíz ("root localization") y de reconstrucción, y la ruta de inferencia de detección de anomalías emplea un subconjunto de 23,2 millones de parámetros. El repositorio de código asociado se denomina "Multi-resolution-TRACE" y la rama de referencia es "Gain-Weighted-Anti-Redundancy-SRSA", lo que sugiere mecanismos de atención con ponderación por ganancia y antisuperfluidad, aunque no se detallan en la información disponible.
 
-El entrenamiento se realizo sobre ventanas sinteticas. No se dispone de informacion sobre el numero de tokens, la composicion del dataset, ni sobre el uso de tecnicas como RLHF o DPO (no aplicables directamente a un modelo de series temporales). El checkpoint publicado corresponde al paso 19.000 de entrenamiento y se exporta en precision de entrenamiento, excluyendo estado del optimizador, datos y metadatos de entrenamiento. El repositorio enlazado apunta a la rama `Gain-Weighted-Anti-Redundancy-SRSA` del proyecto Multi-resolution-TRACE, lo que sugiere el uso de mecanismos de atencion con ponderacion de ganancia y anti-redundancia.
+El entrenamiento se realizó sobre ventanas sintéticas, lo que habilita el modo zero-shot: no se requiere ajuste sobre el dataset de destino. La exportación conserva la precisión de entrenamiento y excluye el estado del optimizador y los datos de entrenamiento. No se especifican el número de tokens o pasos de datos, la composición del dataset sintético ni si se emplearon técnicas de RLHF o DPO (no aplicables a este tipo de modelo). La versión publicada corresponde al paso 19.000.
 
 ## Capacidades
 
-- Deteccion de anomalias en series temporales multivariantes: genera una puntuacion continua por cada marca temporal de la serie de entrada.
-- Procesamiento multi-resolucion: combina tres escalas temporales internas para capturar patrones a corto y largo plazo.
-- Intercambio de informacion entre sensores: modela dependencias entre canales de la serie multivariante.
-- Localizacion de raiz: cabeza dedicada a identificar el origen de la anomalia.
-- Reconstruccion: cabeza de reconstruccion empleada en el entrenamiento.
-- Entrada en formato de array `float32` finito de forma `[time, channels]`.
-- No soporta tool calling, function calling, agentes ni razonamiento multi-paso (no es un modelo de lenguaje).
-- No dispone de capacidades de vision, audio ni modo de razonamiento extendido.
+- Detección de anomalías zero-shot en series temporales multivariantes: devuelve una puntuación por timestamp para arrays de forma `[time, channels]`, sin fine-tuning sobre el dominio objetivo.
+- Procesamiento multi-resolución: combina tres escalas temporales para capturar patrones de distinta duración.
+- Modelado entre sensores: comparte contexto entre canales, adecuado para telemetría con múltiples variables correlacionadas.
+- Localización de anomalías: las puntuaciones más altas indican mayor evidencia de anomalía; el checkpoint incluye una cabeza de localización de raíz.
+- Reconstrucción: el checkpoint incorpora una cabeza de reconstrucción (uso concreto no detallado en la model card).
+- Inferencia offline: permite fijar `MR_TRACE_WEIGHTS` a la ruta local del fichero de pesos.
+- Capacidades de texto, visión, audio, tool calling o agentes: no disponibles (el modelo no es de lenguaje).
 
 ## Casos de uso
 
-- Monitorizacion industrial de sensores: el modelo recibe series multivariantes de sensores de planta (temperatura, presion, vibracion) y produce una puntuacion de anomalia por timestamp, permitiendo detectar desviaciones en analisis retrospectivo de turnos o dias completos.
-- Deteccion de fraude en transacciones: aplicado a series temporales de metricas de transacciones por canal, el modelo puede puntuar cada instante y senalar patrones anomalos en el flujo de operaciones.
-- Monitorizacion de infraestructura IT: analisis de metricas de servidores (CPU, memoria, latencia, trafico) en multiples resoluciones para identificar picos o caidas anomalas en registros historicos.
-- Mantenimiento predictivo: analisis de series de telemetria de maquinaria para localizar el sensor o la raiz de una anomalia gracias a la cabeza de localizacion de raiz.
-- Analisis retrospectivo de incidentes: dado que el modelo puede depender de observaciones futuras de la misma serie, es adecuado para revision posterior de incidentes y no para alerta en tiempo real estricto.
-- Investigacion en deteccion de anomalias: el modelo se integra con el benchmark TSB-AD (TheDatumOrg), lo que facilita su evaluacion comparativa frente a otros detectores en entornos de investigacion.
-- Puntuacion de series financieras: analisis de series multivariantes de indicadores de mercado para identificar regimenes anomalos en datos historicos.
+- Monitorización de infraestructura TI: el modelo puntúa series multivariantes de métricas (CPU, memoria, latencia, tráfico) y permite detectar desviaciones sin entrenar con datos etiquetados de cada servidor, gracias a su funcionamiento zero-shot.
+- Mantenimiento predictivo industrial: sobre telemetría de sensores (vibración, temperatura, presión) se obtiene una puntuación por timestamp que ayuda a priorizar inspecciones antes de un fallo, aprovechando la compartición de contexto entre sensores.
+- Detección de fraude en transacciones: series temporales de variables por cuenta o comercio pueden puntuarse para señalar patrones anómalos; la salida por timestamp facilita localizar el momento del cambio.
+- Monitorización de redes y ciberseguridad: análisis de flujos y contadores por dispositivo para identificar picos o comportamientos atípicos, con umbrales calibrados en un conjunto de desarrollo propio.
+- Control de calidad en líneas de producción: sensores de proceso (temperatura, caudal, consumo) puntuados en tiempo casi real para detectar derivas; el modelo procesa arrays de `[time, channels]` directamente.
+- Investigación en detección de anomalías: evaluación reproducible sobre TSB-AD-M (180 series multivariantes) y comparación con otros detectores mediante el script de evaluación publicado.
+- Análisis de datos de sensores IoT: detección de fallos de lectura o comportamientos anómalos en flotas de dispositivos sin disponer de ejemplos etiquetados por dispositivo.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible.
+Resultados publicados en TSB-AD-M (media aritmética sobre 180 series multivariantes, con igual peso por fichero):
+
+| Metrica | Media (0-1) | Media (%) |
+|---|---:|---:|
+| VUS-PR ↑ | 0,557912 | 55,7912 % |
+| VUS-ROC ↑ | 0,884881 | 88,4881 % |
+| AUC-PR ↑ | 0,534383 | 53,4383 % |
+| AUC-ROC ↑ | 0,874146 | 87,4146 % |
+| Standard-F1 ↑ | 0,568170 | 56,8170 % |
+| PA-F1 ↑ | 0,730998 | 73,0998 % |
+| Event-based-F1 ↑ | 0,652042 | 65,2042 % |
+| R-based-F1 ↑ | 0,543618 | 54,3618 % |
+| Affiliation-F ↑ | 0,881644 | 88,1644 % |
+
+No se han publicado en la información disponible resultados comparativos frente a otros detectores del leaderboard de TSB-AD.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: aproximadamente 130 MB para los pesos en float32 (33,16 M de parametros), mas el consumo de activaciones y memoria de la ventana de entrada, que depende de la longitud de la serie y del numero de canales (no especificados).
-- GPU recomendadas: cualquier GPU con al menos 1-2 GB de VRAM es suficiente para los pesos; el cuello de botella sera la longitud de la ventana de entrada. GPU de clase consumer como RTX 3060, RTX 4060 o superiores son mas que suficientes.
-- Cabe en GPU consumer: si, con amplio margen, dado el reducido tamano del modelo (0,1 GB en repositorio).
-- Opciones de despliegue: inferencia via PyTorch usando la funcion `score` del paquete `shifted_attention.evaluation.mr_trace` del repositorio del autor. No se mencionan integraciones con vLLM, llama.cpp, Ollama ni TGI (no aplicables a este tipo de modelo). Se puede configurar la variable de entorno `MR_TRACE_WEIGHTS` para uso offline.
-- Latencia y throughput estimados: no disponibles.
+- VRAM estimada para inferencia: no disponible de forma explícita; con 33,2 millones de parámetros en precisión de entrenamiento (probablemente float32, unos 133 MB de pesos) el modelo cabe holgadamente en cualquier GPU consumer.
+- GPU recomendadas: no se especifican; por tamaño, cualquier GPU con al menos 1-2 GB de VRAM libre es suficiente (por ejemplo, RTX 3060, RTX 4090, A100, H100).
+- Cabe en GPU consumer: sí, con amplio margen; también puede ejecutarse en CPU para series de tamaño moderado.
+- Opciones de despliegue: paquete de inferencia instalable desde el repositorio de GitHub (`pip install "git+https://github.com/ayumurephael/Multi-resolution-TRACE.git@556e27debad99c552b36abae6d092ef274215bec"`), con la función `score(x)` del módulo `shifted_attention.evaluation.mr_trace`. No se documentan integraciones con vLLM, llama.cpp, Ollama ni TGI (no aplicables a un modelo de series temporales).
+- Latencia y throughput: no disponibles.
 
 ## Comparativa con modelos similares
 
-No se dispone de datos de benchmarks ni de comparaciones publicadas en la informacion proporcionada. Como referencia contextual, el modelo se enmarca en el ecosistema de evaluacion TSB-AD, pero no se ofrecen resultados comparativos con otros detectores de anomalias en series temporales.
+No se dispone en la información proporcionada de resultados de modelos comparables (por ejemplo, otros detectores zero-shot de series temporales del leaderboard TSB-AD). La model card únicamente referencia la submission número 108 en TSB-AD, sin tabla comparativa.
 
-| Modelo | Parametros | Contexto | Rendimiento | Licencia | Disponibilidad |
+| Modelo | Parametros | Contexto | VUS-PR (TSB-AD-M) | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| MR-TRACE-19k | 33,16 M | No disponible | No disponible | Apache 2.0 | Hugging Face |
-| Alternativas de deteccion de anomalias en series temporales | No disponible | No disponible | No disponible | No disponible | No disponible |
+| MR-TRACE(ZS) 19k | 33,2 M (23,2 M en ruta de detección) | no disponible | 55,79 % | Apache 2.0 | Hugging Face + GitHub |
+| Alternativas | no disponible | no disponible | no disponible | no disponible | no disponible |
 
 ## Limitaciones y advertencias
 
-- Sesgos conocidos: no se documentan sesgos especificos; el entrenamiento sobre ventanas sinteticas puede no reflejar la distribucion de datos reales de produccion.
-- Riesgo de alucinacion: no aplica en el sentido de generacion de texto, pero las puntuaciones continuas no son probabilidades calibradas y un score alto puede extenderse a regiones normales adyacentes.
-- Limitaciones de contexto: el modelo esta disenado para analisis retrospectivo; las predicciones pueden depender de observaciones futuras de la misma serie, por lo que no es adecuado para deteccion en tiempo real con causalidad estricta.
-- Limitaciones de idioma: la etiqueta de idioma es ingles, aunque el modelo procesa series numericas y no texto.
-- Restricciones de licencia: Apache 2.0 permite uso comercial con atribucion y sin garantia; revisar los terminos completos de la licencia.
-- Caveat para produccion: el benchmark multivariante publico ha informado la seleccion del modelo y de la configuracion de inferencia, por lo que el rendimiento en despliegues independientes esta por medir. Es necesario elegir umbrales sobre datos de desarrollo separados antes del despliegue.
-- El repositorio tiene 0 descargas y 0 likes en el momento de la consulta, lo que indica que no ha sido validado por la comunidad.
+- El modelo puntúa secuencias ya registradas y puede utilizar observaciones posteriores; no está diseñado para detección estrictamente causal en tiempo real sin revisar este aspecto.
+- Una puntuación alta puede extenderse a regiones normales adyacentes a la anomalía, por lo que la localización temporal no es exacta.
+- Es necesario elegir los umbrales de decisión sobre datos de desarrollo separados antes del despliegue; no se proporcionan umbrales por defecto.
+- El benchmark multivariante público ha influido en la selección del modelo y de la configuración de inferencia, por lo que el rendimiento en despliegues independientes está por medir (posible sesgo de selección).
+- No hay información sobre sesgos por dominio, sensores o tipos de señal; el entrenamiento con ventanas sintéticas puede no cubrir la distribución de datos reales de un despliegue concreto.
+- Aunque la licencia es Apache 2.0 (permite uso comercial), conviene verificar los términos del código del repositorio asociado.
+- El repositorio tiene 0 descargas y 0 likes en el momento de la consulta, y no se documenta pipeline ni proceso de revisión por pares; el modelo debe considerarse experimental.
+- No se especifican requisitos de normalización o preprocesado de las series de entrada más allá del tipo float32 y la forma `[time, channels]`.
 
 ## Enlaces
 
 - Hugging Face: https://huggingface.co/ayumurephael/MR-TRACE-19k
-- Repositorio del proyecto (rama Gain-Weighted-Anti-Redundancy-SRSA): https://github.com/ayumurephael/Multi-resolution-TRACE/tree/Gain-Weighted-Anti-Redundancy-SRSA
-- Benchmark TSB-AD: https://github.com/TheDatumOrg/TSB-AD
+- Pesos: https://huggingface.co/ayumurephael/MR-TRACE-19k/resolve/cff2bb61be856053e5ef4a25f643ea2dd8b5c0e8/MR-TRACE-19k.pt
+- Código fuente y ejemplos: https://github.com/ayumurephael/Multi-resolution-TRACE/tree/Gain-Weighted-Anti-Redundancy-SRSA
+- Código de inferencia: https://github.com/ayumurephael/Multi-resolution-TRACE/blob/556e27debad99c552b36abae6d092ef274215bec/shifted_attention/evaluation/mr_trace.py
+- Submission TSB-AD #108: https://github.com/TheDatumOrg/TSB-AD/pull/108
+- Resultados por fichero (CSV): https://github.com/ayumurephael/TSB-AD/blob/2f1dde402ded4b2e8ca77703b7bd53e97c9bf102/benchmark_exp/leaderboard_results/Multi_MR-TRACE%28ZS%29.csv
+- Script de evaluación: https://github.com/ayumurephael/TSB-AD/blob/2f1dde402ded4b2e8ca77703b7bd53e97c9bf102/benchmark_exp/Run_Detector_M.py

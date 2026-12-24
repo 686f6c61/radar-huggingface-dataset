@@ -2,103 +2,109 @@
 
 ## Resumen
 
-`flintglass/Gemma-4-E4B-PrismJMESPath` es un ajuste fino mediante LoRA SFT del modelo `google/gemma-4-e4b-it`, desarrollado por el usuario flintglass y publicado bajo licencia Apache-2.0. Su proposito es especializar al modelo base en la generacion de expresiones JMESPath correctas para consulta y extraccion de datos sobre documentos JSON, con enfasis en contextos de Cloud y DevOps (AWS CLI, Azure CLI, Kubernetes).
+Gemma-4-E4B-PrismJMESPath es un adaptador LoRA PEFT de ajuste fino supervisado (SFT) sobre el modelo base google/gemma-4-e4b-it, desarrollado por el usuario flintglass. Su proposito es especializar al modelo en la generacion de consultas JMESPath correctas sobre payloads JSON propios de entornos Cloud y DevOps (AWS CLI, Azure CLI, Kubernetes), un nicho donde los modelos generalistas fallan con frecuencia.
 
-El modelo se entrena exclusivamente sobre el corpus sintetico `flintglass/PrismJMESPath-Hard-Corpus`, compuesto por consultas JMESPath verificadas por ejecucion sobre tres payloads JSON en 14 dominios de Cloud y DevOps. El resultado es una mejora sustancial frente al modelo base en tareas de JMESPath: pasa de un 7,80% de acierto All-3-Payload Pass@1 a un 81,60% en el conjunto de evaluacion `hard_test` (500 tareas, 1.500 ejecuciones de payload).
+El adaptador se entrena exclusivamente con el corpus sintetico flintglass/PrismJMESPath-Hard-Corpus, compuesto por consultas JMESPath verificadas mediante ejecucion real con la libreria Python jmespath sobre tres payloads por tarea (uno visible y dos ocultos con casos limite: valores nulos, claves opcionales ausentes, arrays vacios y valores frontera). El checkpoint publicado corresponde a la epoca 3, seleccionada por el mejor Pass@1 de validacion (75,33 % en 300 tareas).
 
-Se distribuye en BF16 (el checkpoint principal) y existe una version cuantizada en GGUF publicada en el repositorio hermano `flintglass/Gemma-4-E4B-PrismJMESPath-GGUF`. El idioma de trabajo es el ingles.
+Es relevante porque demuestra que un adaptador compacto (repo de 0,6 GB) sobre un modelo de 4B puede superar ampliamente a modelos frontera de decenas o cientos de miles de millones de parametros en una tarea estructurada concreta: 81,60 % de Pass@1 frente al 47,20 % de Gemma-4-31B-IT o el 40,80 % de DeepSeek-V3.2, con un 9,1 % menos de tokens medios generados.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer (derivada de `google/gemma-4-e4b-it`; no se detallan aspectos internos en la informacion disponible) |
-| Parametros totales | no disponible (el nombre indica variante E4B del modelo base, sin cifra explicita) |
-| Parametros activos | no disponible |
-| Longitud de contexto | no disponible |
-| Tipos de cuantizacion | BF16 en el checkpoint principal; versiones GGUF en el repositorio `flintglass/Gemma-4-E4B-PrismJMESPath-GGUF` (niveles no especificados) |
-| Idiomas soportados | Ingles (`en`) |
+| Arquitectura | Adaptador LoRA PEFT sobre transformer decoder-only (modelo base google/gemma-4-e4b-it) |
+| Parametros totales | No disponible (el adaptador pesa 0,6 GB; los parametros del modelo base no se detallan en la informacion proporcionada) |
+| Parametros activos | No disponible |
+| Longitud de contexto | No disponible |
+| Tipos de cuantizacion | No disponible en este repo; el autor publica cuantizaciones GGUF en flintglass/Gemma-4-E4B-PrismJMESPath-GGUF |
+| Idiomas soportados | Ingles (en) |
 | Licencia | Apache-2.0 |
-| Formato de pesos | safetensors (checkpoint BF16) y GGUF (repositorio cuantizado) |
+| Formato de pesos | safetensors (adapter_model.safetensors, formato PEFT LoRA) |
 
 ## Arquitectura y entrenamiento
 
-El modelo es un ajuste fino por LoRA SFT sobre `google/gemma-4-e4b-it`. No se documenta en la informacion disponible la arquitectura interna detallada del modelo base (numero de capas, dimensiones, mecanismo de atencion ni si incorpora innovaciones como decodificacion especulativa o atencion lineal).
+El modelo es un adaptador LoRA de bajo rango entrenado con SFT sobre google/gemma-4-e4b-it. No se modifican los pesos del modelo base: el adaptador se carga con PeftModel.from_pretrained sobre el checkpoint original y puede fusionarse para inferencia local con llama.cpp u Ollama, tal como indica el autor en el enlace al repositorio GGUF.
 
-El entrenamiento utiliza exclusivamente el corpus sintetico `flintglass/PrismJMESPath-Hard-Corpus`, generado por un pipeline dual-model con oraculo de ejecucion `jmespath` bajo licencia Apache-2.0 (`google/gemma-4-26b-a4b-it` + `openai/gpt-oss-120b`). El corpus contiene consultas JMESPath verificadas por ejecucion sobre tres payloads JSON en 14 dominios de Cloud y DevOps. El checkpoint seleccionado es la epoca 3, elegido estrictamente segun `validation.jsonl` (300 tareas, con mejor val All-3-Payload Pass@1 de 75,33%). No se informa de uso de RLHF ni DPO.
+Los datos de entrenamiento provienen integramente de flintglass/PrismJMESPath-Hard-Corpus, un corpus 100 % sintetico con consultas JMESPath verificadas por ejecucion (tres payloads por tarea, 1.500 ejecuciones JSON en la evaluacion de test) cubriendo 14 dominios de Cloud y DevOps. La generacion del corpus se realizo con un pipeline dual basado en jmespath como oraculo de ejecucion, usando google/gemma-4-26b-a4b-it y openai/gpt-oss-120b. Los splits de entrenamiento, validacion y test usan dominios Cloud/DevOps estrictamente disjuntos para evitar fuga de datos. No se menciona el uso de RLHF, DPO ni tecnicas de decodificacion especulativa en la informacion disponible.
 
 ## Capacidades
 
-- Generacion de expresiones JMESPath para consulta y extraccion de datos JSON.
-- Especializacion en dominios Cloud y DevOps: AWS CLI, Azure CLI y Kubernetes, entre los 14 dominios de entrenamiento.
-- Generacion de texto general heredada del modelo base `google/gemma-4-e4b-it`.
-- Capacidad de producir expresiones validas verificables por ejecucion (93,20% de expresiones JMESPath validas en `hard_test`).
-- Robustez frente a payloads con casos limite: valores nulos, claves o etiquetas opcionales ausentes, arrays vacios y valores frontera (segun la evaluacion sobre dos payloads ocultos).
-- Soporte de tool calling / function calling: no disponible en la informacion proporcionada.
-- Soporte de agentes y razonamiento multi-paso: no disponible en la informacion proporcionada.
-- Capacidades multilingues: limitadas al ingles.
-- Capacidades especiales (modo thinking, vision, audio): no disponible en la informacion proporcionada.
+- Generacion de consultas JMESPath sobre documentos JSON, orientadas a extraccion de campos, filtrado, proyecciones y transformaciones.
+- Especializacion en payloads de herramientas Cloud y DevOps: AWS CLI, Azure CLI y Kubernetes, con tags asociados en la model card.
+- Manejo robusto de casos limite: valores null, claves opcionales ausentes, arrays vacios y valores frontera, segun la evaluacion con payloads ocultos.
+- Generacion de texto y modo conversacional (pipeline text-generation, tag conversational heredado del modelo base).
+- Verificacion por ejecucion: las respuestas se evaluan ejecutando la consulta con la libreria Python jmespath, lo que implica que el modelo aprende sintaxis exacta y semantica de la libreria.
+- Capacidades generales heredadas del modelo base google/gemma-4-e4b-it: no detalladas en la informacion proporcionada.
+- No se documentan capacidades de vision, audio, tool calling generico ni modo de razonamiento explicito en esta ficha.
 
 ## Casos de uso
 
-- Automatizacion de consultas AWS CLI: el modelo genera filtros JMESPath para `--query` en comandos de AWS CLI, reduciendo el tiempo de construccion manual de expresiones sobre respuestas JSON de servicios como EC2, S3 o IAM.
-- Filtrado de salidas de Azure CLI: integrado en scripts de operaciones que procesan respuestas JSON de Azure, el modelo produce expresiones JMESPath para extraer campos concretos de recursos desplegados.
-- Extraccion de datos de `kubectl` en formato JSON: el modelo genera consultas JMESPath para obtener estado de pods, deployments o configmaps a partir de salidas JSON de Kubernetes, util en pipelines de observabilidad.
-- Asistentes de desarrollo para DevOps: un asistente que, dada una pregunta en lenguaje natural sobre un JSON de infraestructura, devuelve la expresion JMESPath correspondiente, aprovechando el 81,60% de acierto All-3-Payload Pass@1 en el conjunto de evaluacion.
-- Validacion y reparacion de consultas JMESPath: el modelo puede generar expresiones alternativas cuando una consulta falla, gracias a su entrenamiento con verificacion por ejecucion.
-- Procesamiento de respuestas JSON en pipelines CI/CD: extraccion de campos de manifiestos o salidas de herramientas CLI dentro de flujos automatizados, con un consumo medio de 56,0 tokens por respuesta, adecuado para entornos de baja latencia.
-- Generacion de expresiones sobre payloads con datos incompletos: su robustez en payloads con nulos, claves ausentes y arrays vacios (81,80% de acierto en los dos payloads ocultos) lo hace util en entornos reales donde las respuestas JSON no son uniformes.
+- Extraccion de campos de salidas de AWS CLI en scripts de automatizacion: el modelo convierte descripciones en lenguaje natural ("obten el ARN de todas las instancias en ejecucion") en expresiones JMESPath ejecutables sobre JSON de `aws ec2 describe-instances`, reduciendo errores de sintaxis frente a modelos generalistas.
+- Filtrado de manifiestos y salidas de Kubernetes: generar queries JMESPath sobre JSON de `kubectl get pods -o json` para listar pods por namespace, estado o etiqueta, con manejo correcto de arrays vacios y campos opcionales ausentes.
+- Pipelines CI/CD de normalizacion de configuracion: transformar salidas JSON de Azure CLI (`az` commands) en subconjuntos limpios antes de validaciones o despliegues, aprovechando la verificacion por ejecucion del corpus de entrenamiento.
+- Asistentes de documentacion interna para equipos DevOps: integrar el adaptador en una herramienta que sugiera expresiones JMESPath a partir de un ejemplo de payload y una pregunta del usuario, con un modelo de 4B que cabe en hardware modesto.
+- Evaluacion comparativa de generacion de codigo de consulta: servir como referencia para medir el efecto del ajuste fino en tareas estructuradas frente al modelo base y a modelos frontera, replicando el banco PrismJMESPath-Hard.
+- Agentes de automatizacion de consultas a APIs REST que devuelven JSON: usar la salida del modelo como filtro intermedio seguro antes de procesar respuestas voluminosas, reduciendo el tamano de datos enviados a etapas posteriores.
+- Generacion de tests unitarios para expresiones JMESPath: el modelo puede producir consultas candidatas que luego se validan en CI con la libreria jmespath, encajando en un flujo ejecucion-en-bucle.
 
 ## Benchmarks y rendimiento
 
-Evaluacion sobre `PrismJMESPath-Hard` (`hard_test`, n = 500 tareas / 1.500 ejecuciones de payload JSON, 4 dominios no vistos), con `temperature=0.0` y `max_tokens=256`, verificada mediante ejecucion real de `jmespath` en Python:
+Evaluacion sobre el test set PrismJMESPath-Hard (`hard_test`, n = 500 tareas, 1.500 ejecuciones JSON, 4 dominios no vistos), temperatura 0,0 y max_tokens 256:
 
-| Modelo | All-3-Payload Pass@1 | Sample Exact | Hidden-2 Exact | Valid JMESPath | Avg Tokens |
+| Modelo | All-3-Payload Pass@1 | Sample Exact | Hidden-2 Exact | JMESPath valido | Tokens medios |
 |---|---:|---:|---:|---:|---:|
-| `flintglass/Gemma-4-E4B-PrismJMESPath` (Ep 3) | 81,60% | 89,80% | 81,80% | 93,20% | 56,0 |
-| `google/gemma-4-e4b-it` (base sin ajustar) | 7,80% | 9,40% | 7,80% | 17,40% | 61,6 |
-| `Gemma-4-31B-IT` | 47,20% | 54,20% | 47,40% | 58,20% | 64,5 |
-| `DeepSeek-V3.2` | 40,80% | 47,20% | 40,80% | 58,20% | 54,0 |
-| `GPT-OSS-120B` | 39,60% | 46,20% | 40,00% | 44,60% | 222,4 |
-| `Qwen3.6-35B-A3B` | 27,60% | 32,40% | 27,80% | 58,80% | 56,0 |
-| `Qwen3.8-27B` | 10,20% | 11,80% | 10,20% | 34,80% | 54,4 |
+| flintglass/Gemma-4-E4B-PrismJMESPath (Ep. 3) | 81,60 % | 89,80 % | 81,80 % | 93,20 % | 56,0 |
+| google/gemma-4-e4b-it (base sin ajustar) | 7,80 % | 9,40 % | 7,80 % | 17,40 % | 61,6 |
+| google/gemma-4-31b-it | 47,20 % | 54,20 % | 47,40 % | 58,20 % | 64,5 |
+| deepseek/deepseek-v3.2 | 40,80 % | 47,20 % | 40,80 % | 58,20 % | 54,0 |
+| openai/gpt-oss-120b | 39,60 % | 46,20 % | 40,00 % | 44,60 % | 222,4 |
+| qwen/qwen3.6-35b-a3b | 27,60 % | 32,40 % | 27,80 % | 58,80 % | 56,0 |
+| qwen/qwen3.8-27b | 10,20 % | 11,80 % | 10,20 % | 34,80 % | 54,4 |
 
-Los modelos frontera de OpenRouter se evaluaron en modo zero-shot sin ajuste fino sobre el corpus. La seleccion del checkpoint (epoca 3) se realizo sobre `validation.jsonl` con un mejor val All-3-Payload Pass@1 de 75,33%.
+Notas: ganancia de +73,80 puntos porcentuales frente al modelo base. El checkpoint se selecciono sobre validation.jsonl (300 tareas) con 75,33 % de Pass@1. Los baselines frontera se evaluaron zero-shot sin ajuste fino sobre este corpus. No se han publicado otros benchmarks (MMLU, HumanEval, GSM8K, etc.) en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible de forma explicita; al tratarse de una variante E4B en BF16, la huella de pesos se situa en el orden de varios GB, pero no se proporciona cifra concreta en la informacion disponible.
-- GPU recomendadas: no disponible en la informacion proporcionada.
-- Compatibilidad con GPU de consumo: no disponible de forma explicita; la existencia de una version GGUF sugiere despliegue en equipos con GPU de consumo mediante llama.cpp u Ollama, pero no se detallan niveles de cuantizacion ni requisitos concretos.
-- Opciones de despliegue: el formato safetensors permite despliegue con frameworks estandar de Hugging Face (vLLM, TGI); el repositorio GGUF permite llama.cpp u Ollama. No se especifican configuraciones concretas en la informacion disponible.
-- Latencia y throughput: no disponible. El dato de Avg Tokens (56,0 en la evaluacion) indica respuestas cortas, pero no se informa de latencia ni throughput.
+- El adaptador LoRA ocupa 0,6 GB; para inferencia hay que cargar ademas el modelo base google/gemma-4-e4b-it. La VRAM necesaria para el base no consta en la informacion proporcionada.
+- GPU recomendadas: no disponible en la informacion proporcionada. Por el tamano del base (4B) es esperable que quepa en GPU consumer, pero el dato concreto no figura en la ficha del autor.
+- Opciones de despliegue: PEFT + transformers (carga del adaptador sobre el base, segun el snippet de la model card), llama.cpp y Ollama con la version fusionada publicada en flintglass/Gemma-4-E4B-PrismJMESPath-GGUF. vLLM y TGI no se mencionan en la informacion disponible.
+- Latencia y throughput: no disponible. Como referencia indirecta, el modelo genera una media de 56,0 tokens por tarea en la evaluacion, frente a 61,6 del base y 222,4 de GPT-OSS-120B.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | All-3-Payload Pass@1 | Licencia | Disponibilidad |
-|---|---|---|---|---|---|
-| `flintglass/Gemma-4-E4B-PrismJMESPath` | no disponible (variante E4B) | no disponible | 81,60% | Apache-2.0 | Hugging Face (BF16 y GGUF) |
-| `google/gemma-4-e4b-it` (base) | no disponible (variante E4B) | no disponible | 7,80% | no disponible en la informacion | Hugging Face |
-| `Gemma-4-31B-IT` | 31B (segun nombre) | no disponible | 47,20% | no disponible en la informacion | Hugging Face |
-| `DeepSeek-V3.2` | no disponible | no disponible | 40,80% | no disponible en la informacion | OpenRouter |
-| `GPT-OSS-120B` | 120B (segun nombre) | no disponible | 39,60% | no disponible en la informacion | OpenRouter |
+| Modelo | Tipo | Pass@1 All-3-Payload | Tokens medios | Licencia | Disponibilidad |
+|---|---|---:|---:|---|---|
+| Gemma-4-E4B-PrismJMESPath | LoRA sobre base 4B | 81,60 % | 56,0 | Apache-2.0 | HF (adaptador + GGUF) |
+| Gemma-4-E4B-IT | Base sin ajustar | 7,80 % | 61,6 | No disponible en esta ficha | HF (google/gemma-4-e4b-it) |
+| Gemma-4-31B-IT | Modelo generalista grande | 47,20 % | 64,5 | No disponible en esta ficha | HF (google/gemma-4-31b-it) |
+| DeepSeek-V3.2 | MoE frontera | 40,80 % | 54,0 | No disponible en esta ficha | API/OpenRouter segun la model card |
+| GPT-OSS-120B | Modelo abierto grande | 39,60 % | 222,4 | No disponible en esta ficha | HF (openai/gpt-oss-120b) |
+| Qwen3.6-35B-A3B | MoE | 27,60 % | 56,0 | No disponible en esta ficha | HF (qwen/qwen3.6-35b-a3b) |
 
-La comparativa se limita a la tarea JMESPath evaluada en `PrismJMESPath-Hard`; no se dispone de datos de contexto, parametros exactos ni licencias de los modelos alternativos en la informacion proporcionada.
+La comparativa es especifica de la tarea JMESPath sobre PrismJMESPath-Hard; no refleja el rendimiento general de los modelos. Los datos de parametros y contexto de los modelos Qwen y DeepSeek no figuran en la informacion disponible.
 
 ## Limitaciones y advertencias
 
-- Sesgos conocidos: no disponible en la informacion proporcionada.
-- Riesgo de alucinacion: el modelo puede generar expresiones JMESPath sintacticamente validas pero semanticamente incorrectas; en la evaluacion, el 6,80% de las expresiones generadas no son JMESPath validas y el 18,20% no supera los payloads ocultos con casos limite.
-- Limitaciones de contexto o idioma: el modelo esta orientado al ingles; no se documenta soporte multilingue ni longitud de contexto.
-- Restricciones de licencia: Apache-2.0 permite uso comercial, modificacion y redistribucion con atribucion y sin garantia; el modelo base `google/gemma-4-e4b-it` puede tener condiciones adicionales no detalladas en la informacion disponible.
-- Caveat de distribucion sintetica: todos los splits provienen de dominios Cloud/DevOps disjuntos sintetizados por el mismo pipeline dual-model con oraculo de ejecucion; el rendimiento en dominios reales fuera de esa distribucion no esta verificado.
-- Caveat de evaluacion: los modelos frontera de la comparativa se evaluaron zero-shot sin ajuste fino sobre el corpus, por lo que la comparacion no es completamente equivalente en esfuerzo de adaptacion.
-- Uso en produccion: no se han publicado datos de latencia, throughput ni requisitos de hardware; conviene validar el comportamiento en el dominio concreto antes de desplegar.
+- Especializacion estrecha: el fine-tune esta orientado a JMESPath sobre JSON Cloud/DevOps; su rendimiento fuera de este dominio, o en otras tareas generales, no esta evaluado y puede degradarse respecto al base.
+- Todos los datos de entrenamiento son sinteticos y generados por un pipeline dual de modelos; el autor admite esta distribucion sintetica en la model card. Existe riesgo de sobreajuste al estilo de los payloads generados.
+- Idioma: solo ingles segun el campo language. No se garantiza soporte multilingue para las consultas ni las descripciones en lenguaje natural.
+- Riesgo de alucinacion de sintaxis JMESPath: aunque el 93,20 % de las salidas son JMESPath validas, un 6,80 % siguen siendo invalidas y requeriran verificacion con ejecucion.
+- Los payloads de evaluacion cubren casos limite, pero el dominio de aplicacion practico (salidas reales de AWS CLI, Azure CLI y Kubernetes) puede presentar formas JSON no representadas en el corpus.
+- Licencia Apache-2.0 declarada para el adaptador; las condiciones del modelo base google/gemma-4-e4b-it no se detallan en esta ficha y deben verificarse antes de uso comercial en produccion.
+- Proyecto con 0 descargas y 0 likes en el momento de la consulta: sin validacion de la comunidad ni mantenimiento observado.
+- La evaluacion se realizo con temperatura 0,0; no hay datos sobre robustez con temperaturas mayores o sampling no determinista.
+- No hay datos publicados de requisitos de contexto, VRAM ni benchmarks generales; cualquier despliegue en produccion debe medirse en el entorno objetivo.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/flintglass/Gemma-4-E4B-PrismJMESPath
-- Repositorio GGUF: https://huggingface.co/flintglass/Gemma-4-E4B-PrismJMESPath-GGUF
 - Modelo base: https://huggingface.co/google/gemma-4-e4b-it
 - Dataset de entrenamiento: https://huggingface.co/datasets/flintglass/PrismJMESPath-Hard-Corpus
-- Suite Flintglass Prism: https://huggingface.co/datasets/flintglass/PrismJQ-Hard-Corpus · https://huggingface.co/datasets/flintglass/PrismRegex-Hard-Corpus · https://huggingface.co/datasets/flintglass/PrismJSONSchema-Hard-Corpus · https://huggingface.co/datasets/flintglass/PrismXPath-Hard-Corpus · https://huggingface.co/datasets/flintglass/PrismJMESPath-Hard-Corpus
+- Cuantizaciones GGUF: https://huggingface.co/flintglass/Gemma-4-E4B-PrismJMESPath-GGUF
+- Suite PrismJQ: https://huggingface.co/datasets/flintglass/PrismJQ-Hard-Corpus
+- Suite PrismRegex: https://huggingface.co/datasets/flintglass/PrismRegex-Hard-Corpus
+- Suite PrismJSONSchema: https://huggingface.co/datasets/flintglass/PrismJSONSchema-Hard-Corpus
+- Suite PrismXPath: https://huggingface.co/datasets/flintglass/PrismXPath-Hard-Corpus
+- Modelo Gemma-4-31B-IT: https://huggingface.co/google/gemma-4-31b-it
+- GPT-OSS-120B: https://huggingface.co/openai/gpt-oss-120b
+- Qwen3.6-35B-A3B: https://huggingface.co/qwen/qwen3.6-35b-a3b

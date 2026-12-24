@@ -2,101 +2,91 @@
 
 ## Resumen
 
-SDXL-Qualcomm-8sGEN3 es un paquete de pesos de Stable Diffusion XL (SDXL) convertidos al formato QNN (Qualcomm Neural Network) para su ejecución íntegra en la NPU Hexagon (HTP) de los SoC Snapdragon de Qualcomm. Lo publica el usuario Mr-J-369 en Hugging Face bajo licencia Apache 2.0, y su propósito es habilitar la generación de imágenes text-to-image completamente en el dispositivo, sin conexión a la nube y sin depender de un puesto de trabajo para la conversión.
+SDXL-Qualcomm-8sGEN3 es un paquete de pesos convertidos de SDXL (Stable Diffusion XL) para ejecutar generacion de imagenes completamente en el NPU (HTP) de procesadores Qualcomm Snapdragon, mediante el runtime QNN. Lo publica el usuario Mr-J-369 en Hugging Face como complemento de su aplicacion movil FancyAI, y su objetivo es eliminar la dependencia de la nube para la generacion text-to-image en dispositivo.
 
-El modelo resuelve un problema concreto de despliegue: SDXL es una arquitectura de difusión de gran tamaño (unos 2.600 millones de parámetros en el UNet, más los codificadores de texto y el VAE) que tradicionalmente requiere GPU de escritorio o servidores. Esta conversión empaqueta el grafo en contextos QNN calibrados en cuantización W8A16, de modo que la inferencia se ejecuta sobre la NPU del móvil o tableta con un consumo energético muy inferior al de una GPU.
+El repositorio (33,3 GB) contiene contextos QNN calibrados en cuantizacion W8A16, con soporte de prompts de hasta 231 tokens mediante troceado (chunking) y atencion enmascarada. Segun las mediciones del autor, genera una imagen de 1024x1024 en 20 pasos en unos 74 segundos sobre un Snapdragon 8s Gen 3 y en unos 41 segundos sobre un Snapdragon 8 Elite.
 
-La relevancia actual radica en que demuestra la viabilidad de la difusión de alta resolución (1024×1024) en hardware móvil de gama alta: el autor reporta unos 74 segundos por imagen en una tableta con Snapdragon 8s Gen 3 y unos 41 segundos en un Snapdragon 8 Elite, con 20 pasos de muestreo. El paquete admite prompts de hasta 231 tokens mediante procesamiento por trozos (chunked) y atención enmascarada.
+Es relevante porque demuestra una via practica de despliegue de difusion de gran tamano en movil sin estacion de trabajo ni conversion en la nube (sin AIMET), y porque la app permite convertir checkpoints SDXL a paquetes NPU directamente en el dispositivo en chips de gama alta (8 Elite y posteriores).
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Stable Diffusion XL (UNet de difusion latente + doble codificador de texto CLIP + VAE), convertida a grafo QNN para NPU Hexagon (HTP) |
-| Parametros totales | no disponible (SDXL base ronda los 2.600 M en el UNet; el autor no publica el desglose) |
+| Arquitectura | SDXL (UNet latente de difusion + VAE + codificadores de texto), convertida a contexto QNN para NPU Hexagon (HTP) |
+| Parametros totales | no disponible (pesos derivados de SDXL; el repositorio ocupa 33,3 GB) |
 | Parametros activos | no aplica (no es MoE) |
-| Longitud de contexto | 231 tokens de prompt (procesamiento chunked con atencion enmascarada) |
+| Longitud de contexto | 231 tokens de prompt (soporte con troceado/chunking) y atencion enmascarada |
 | Tipos de cuantizacion | W8A16 (pesos de 8 bits, activaciones de 16 bits) |
-| Idiomas soportados | no disponible (el prompt de texto depende de los codificadores CLIP de SDXL) |
-| Licencia | Apache 2.0 |
-| Formato de pesos | paquetes QNN (contextos calibrados para NPU); entrada en safetensors para la conversion |
-| Tamano del repositorio | 33,3 GB |
-| Resolucion de generacion | 1024×1024 (segun instantanea de generacion) |
+| Idiomas soportados | no disponible (prompts en texto; no se detallan idiomas) |
+| Licencia | apache-2.0 |
+| Formato de pesos | paquetes QNN (contextos NPU calibrados); el flujo de conversion parte de checkpoints SDXL en safetensors |
 
 ## Arquitectura y entrenamiento
 
-El modelo subyacente es SDXL, un modelo de difusion latente que opera en el espacio comprimido de un VAE y combina un UNet con dos codificadores de texto CLIP (uno de ellos con mayor capacidad) para el condicionamiento textual. Sobre esa base, el autor aplica una conversion a QNN: se exporta el grafo, se calibra con cuantizacion W8A16 y se generan contextos ejecutables por la NPU Hexagon (HTP) del Snapdragon. El paquete resultante incluye soporte de prompts de 231 tokens mediante troceado y atención enmascarada, una adaptación necesaria porque la ventana nativa de los codificadores CLIP es de 77 tokens.
+El modelo no se entrena desde cero: se parte de un checkpoint SDXL (text-to-image latente) y se convierte a un grafo QNN ejecutable en el Hexagon Tensor Processor. La conversion se realiza totalmente en local: entrada en safetensors y salida de un contexto NPU calibrado. El paquete usa cuantizacion W8A16, lo que reduce el ancho de banda de memoria en el NPU manteniendo activaciones en 16 bits.
 
-No se detalla en la model card el proceso de entrenamiento o ajuste fino del modelo original (SDXL se entrena desde cero con un pipeline de difusion estándar y ajuste por preferencias humanas, pero el autor no aporta información específica). La innovación técnica destacable es la propia conversión: el autor afirma que su herramienta FancyAI puede convertir cualquier checkpoint SDXL a paquetes QNN completamente offline, con safetensors como entrada y un contexto NPU calibrado como salida, sin necesidad de AIMET ni de estación de trabajo. También se menciona la posibilidad de convertir en el propio dispositivo en flagships de Snapdragon 8 Elite en adelante.
+No se detallan en la informacion disponible los datos de entrenamiento del SDXL base, el proceso de calibracion (dataset y numero de muestras), ni si hubo ajuste fino posterior. Como innovaciones tecnicas declaradas aparecen el soporte de prompts largos mediante chunking hasta 231 tokens, la atencion enmascarada y la conversion en dispositivo para chips 8 Elite y superiores dentro de la app FancyAI. No se menciona el uso de etiquetas think ni de decodificacion especulativa.
 
 ## Capacidades
 
-- Generacion de imagenes text-to-image a 1024×1024 píxeles con 20 pasos de muestreo.
-- Soporte de prompts largos de hasta 231 tokens mediante troceado y atencion enmascarada.
-- Ejecucion completamente offline en la NPU Hexagon (HTP) del Snapdragon, sin nube.
-- Cuantizacion W8A16 que reduce el coste computacional y de memoria frente al modelo en precision completa.
-- Instalacion mediante el flujo "Get Models" de la aplicacion o carga lateral (sideload) en la carpeta de modelos de la app.
-- Conversion de checkpoints SDXL propios en el dispositivo en flagships de Snapdragon 8 Elite y superiores.
-- No se documentan capacidades de tool calling, agentes, vision de entrada, audio ni modo de razonamiento, ya que es un modelo de generacion de imagenes.
+- Generacion de imagenes text-to-image a partir de prompts de texto, con resolucion de salida de 1024x1024 (segun las mediciones publicadas).
+- Ejecucion 100% en dispositivo sobre NPU de Snapdragon, sin conexion a la nube.
+- Soporte de prompts de hasta 231 tokens mediante troceado, con atencion enmascarada.
+- Importacion mediante el flujo "Get Models" de la app FancyAI o carga lateral (sideload) en la carpeta de modelos de la app.
+- Conversion de checkpoints SDXL propios a paquetes QNN en dispositivo en flagships 8 Elite y superiores.
+- No se documentan capacidad de vision, audio, tool calling, agentes ni razonamiento multi-paso: el modelo es exclusivamente de generacion de imagenes.
 
 ## Casos de uso
 
-- Generacion de imagenes en aplicaciones moviles sin conexion: el paquete se integra en la app y permite crear ilustraciones a 1024×1024 en el propio dispositivo, util para apps de creatividad o edicion fotografica que no pueden depender de la nube por privacidad o conectividad.
-- Prototipado de experiencias de IA generativa en hardware movil: equipos que evaluan la viabilidad de difusion en Snapdragon pueden medir latencia real (unos 74 s en 8s Gen 3 y 41 s en 8 Elite) antes de comprometerse con una arquitectura en la nube.
-- Privacidad de contenido: al no enviar prompts ni imagenes a servidores externos, encaja en escenarios regulados donde el contenido generado no debe salir del dispositivo.
-- Generacion de assets en campo: aplicaciones de diseno o documentacion que operan en entornos sin red (obra, campo, aviacion) pueden producir imagenes de referencia localmente.
-- Demostraciones y ferias sin infraestructura: mostrar generacion de imagenes en una tableta o telefono sin depender de Wi-Fi ni de servidores, con tiempos de decenas de segundos por imagen.
-- Investigacion sobre cuantizacion y despliegue en NPU: sirve como referencia reproducible de conversion SDXL a QNN W8A16 con prompts de 231 tokens, para estudiar el equilibrio entre calidad y latencia en aceleradores moviles.
-- Personalizacion de checkpoints en el dispositivo: en Snapdragon 8 Elite o superior, el usuario puede convertir sus propios checkpoints SDXL y generar con ellos sin salir del telefono.
+- Generacion de imagenes en movil sin conexion: con 231 tokens de prompt y ejecucion en NPU, permite crear ilustraciones y avatares en un tablet o telefono Snapdragon sin enviar prompts a servicios externos, lo que resulta util en entornos sin red o con requisitos de privacidad.
+- Prototipado de apps de diseno generativo: integrando el paquete en una app Android mediante el flujo de importacion de modelos, se puede validar una experiencia de generacion local (unos 41-74 s por imagen) antes de decidir si se necesita un backend en nube.
+- Aplicaciones de privacidad sensible: al no salir los prompts del dispositivo, es adecuado para generar material visual en contextos sanitarios, legales o corporativos donde no se permite el envio de datos a terceros.
+- Demostracion y evaluacion de rendimiento NPU: los datos medidos (74 s en 8s Gen 3, 41 s en 8 Elite para 1024x1024 y 20 pasos) sirven para comparar el rendimiento HTP frente a GPU o CPU en el mismo dispositivo.
+- Generacion por lotes fuera de linea en tablets: para crear conjuntos de imagenes de forma desatendida en un dispositivo dedicado, sin coste de inferencia en nube.
+- Flujo de conversion de checkpoints propios: en chips 8 Elite y superiores, la app convierte safetensors SDXL a contexto QNN calibrado en local, lo que permite adaptar modelos afinados por el desarrollador sin estacion de trabajo.
 
 ## Benchmarks y rendimiento
 
-La model card solo publica una instantanea de generacion medida (1024×1024, 20 pasos). No hay resultados de benchmarks de calidad (FID, CLIP score, etc.) en la informacion disponible.
+No se han publicado resultados de benchmarks de calidad (FID, CLIP score, etc.) en la informacion disponible. El autor solo publica mediciones de tiempo de generacion:
 
-| Dispositivo | Paquete | Resolucion y pasos | Tiempo |
+| Dispositivo | Paquete | Resolucion y pasos | Tiempo medido |
 |---|---|---|---|
-| Tableta Snapdragon 8s Gen 3 | `8sgen3` | 1024×1024 · 20 pasos | ~74 s |
-| Snapdragon 8 Elite (S25 Ultra) | `8sgen3` | 1024×1024 · 20 pasos | ~41 s |
-
-No se han publicado resultados de benchmarks de calidad de imagen en la informacion disponible.
+| Snapdragon 8s Gen 3 (tablet) | `8sgen3` | 1024x1024, 20 pasos | ~74 s |
+| Snapdragon 8 Elite (S25 Ultra) | `8sgen3` | 1024x1024, 20 pasos | ~41 s |
 
 ## Requisitos de hardware
 
-- SoC: Snapdragon con NPU Hexagon (HTP); el paquete esta etiquetado para Snapdragon 8s Gen 3 y funciona tambien en 8 Elite.
-- Memoria: el repositorio ocupa 33,3 GB, aunque el paquete descargado para un dispositivo concreto sera menor; no se especifica la RAM necesaria en la model card.
-- GPU de escritorio: no aplica; el diseno es para NPU movil. Para ejecutar SDXL en GPU convencional habria que usar el checkpoint original, no este paquete QNN.
-- Despliegue: aplicacion del autor con flujo "Get Models" o sideload en la carpeta de modelos; no se mencionan vLLM, llama.cpp, Ollama ni TGI, que no soportan contextos QNN.
-- Latencia: ~74 s por imagen en 8s Gen 3 y ~41 s en 8 Elite, a 1024×1024 y 20 pasos.
-- Throughput: no disponible mas alla del tiempo por imagen reportado.
-- Conversion: en flagships 8 Elite y superiores, la app puede convertir checkpoints SDXL en el dispositivo; en otros casos se requiere el paquete ya convertido.
+- NPU Qualcomm Hexagon (HTP) con runtime QNN; el paquete esta etiquetado para Snapdragon 8s Gen 3 y es ejecutable tambien en 8 Elite.
+- Almacenamiento: el repositorio ocupa 33,3 GB; hay que prever espacio libre equivalente en el dispositivo para el paquete.
+- VRAM/RAM: no disponible de forma explicita; el despliegue es en NPU con pesos W8A16, y no se detalla el consumo de memoria.
+- No se contempla ejecucion en GPU de escritorio (A100, H100, RTX 4090) en la informacion disponible: el formato es un contexto QNN para NPU, no safetensors ni GGUF estandar.
+- Opciones de despliegue: app FancyAI (importacion por "Get Models" o sideload en la carpeta de modelos) con QNN como backend. No se documenta soporte de vLLM, llama.cpp, Ollama ni TGI.
+- Latencia y throughput: aproximadamente 74 s y 41 s por imagen de 1024x1024 a 20 pasos en 8s Gen 3 y 8 Elite, respectivamente (aproximadamente 0,81 y 0,46 imagenes por minuto).
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto de prompt | Formato / destino | Licencia | Disponibilidad |
-|---|---|---|---|---|---|
-| SDXL-Qualcomm-8sGEN3 | no disponible (SDXL base ~2,6 B en UNet) | 231 tokens (chunked) | QNN para NPU Hexagon | Apache 2.0 | Hugging Face, 0 descargas |
-| SDXL original (Stability AI) | ~2,6 B en UNet | 77 tokens nativos | safetensors / diffusers | CreativeML Open RAIL++-M | Amplia, ecosistema maduro |
-| SDXL-Turbo | ~2,6 B en UNet | 77 tokens | safetensors / diffusers | no disponible en esta ficha | Hugging Face |
-| Otros paquetes QNN para difusion | no disponible | no disponible | QNN | variable | no disponible |
+| Modelo | Tipo | Cuantizacion/formato | Hardware objetivo | Licencia | Contexto de prompt | Rendimiento publicado |
+|---|---|---|---|---|---|---|
+| SDXL-Qualcomm-8sGEN3 | SDXL convertido a QNN | W8A16, contexto QNN | NPU Snapdragon (8s Gen 3, 8 Elite) | apache-2.0 | 231 tokens (con chunking) | ~74 s / ~41 s por imagen 1024x1024 a 20 pasos |
+| SDXL original (Stability AI) | SDXL en PyTorch/safetensors | FP16/BF16 | GPU NVIDIA/AMD, Apple Silicon | CreativeML OpenRAIL++-M | 77 tokens por bloque de texto | No comparable en dispositivo movil |
+| SDXL en Core ML o GGUF cuantizado para movil | SDXL convertido | Core ML / GGUF (Q4-Q8) | Apple Neural Engine, CPU/GPU movil | Segun checkpoint base | Variable | No disponible |
 
-La comparativa de rendimiento con alternativas no esta disponible: el autor no publica metricas de calidad frente a SDXL original ni frente a variantes destiladas.
+No se dispone de datos de comparativas oficiales del autor frente a estas alternativas; la comparacion se limita a formato, hardware y licencia declarados.
 
 ## Limitaciones y advertencias
 
-- El paquete esta atado a la NPU Hexagon de Qualcomm; no es portable a GPU NVIDIA, AMD ni a CPU convencional sin reconvertir.
-- La cuantizacion W8A16 puede degradar la fidelidad de la imagen respecto al SDXL en precision completa; no se aportan metricas de calidad que lo cuantifiquen.
-- Ventana de prompt limitada a 231 tokens; prompts mas largos pueden truncarse o requerir estrategias adicionales no documentadas.
-- El repositorio tiene 0 descargas y 3 likes, por lo que no hay evidencia de uso en produccion ni validacion independiente.
-- La model card no documenta sesgos del modelo base ni limitaciones de idioma; al depender de CLIP, los prompts en idiomas distintos del ingles pueden rendir peor.
-- Riesgo de alucinacion visual y de artefactos propios de la difusion, agravado por la cuantizacion.
-- La licencia Apache 2.0 se declara para el paquete, pero conviene verificar la licencia del checkpoint SDXL de origen antes de uso comercial.
-- El rendimiento depende fuertemente del dispositivo: 74 s frente a 41 s entre dos generaciones de Snapdragon; en modelos inferiores el tiempo puede ser prohibitivo.
-- La fecha de creacion del repositorio (2026-12-09) es posterior a la de esta ficha; tratar los metadatos con cautela.
+- Es un paquete de despliegue especifico para NPU Hexagon; no es un checkpoint SDXL generico y no se puede cargar directamente en PyTorch, diffusers o llama.cpp.
+- La licencia declarada del repositorio es apache-2.0, pero los pesos derivan de SDXL: conviene verificar la licencia del checkpoint base empleado (SDXL se distribuye habitualmente bajo OpenRAIL++-M) antes de un uso comercial.
+- El limite de 231 tokens de prompt obliga a trocear prompts largos; no se describe como afecta el troceado a la coherencia del resultado.
+- Solo hay mediciones en dos dispositivos (8s Gen 3 y 8 Elite); en chips inferiores el rendimiento y la viabilidad no estan documentados.
+- No se publican evaluaciones de calidad de imagen (FID, CLIP, alineacion con el prompt), sesgos ni tasas de alucinacion visual; la cuantizacion W8A16 puede degradar el detalle fino respecto al modelo en FP16.
+- El proyecto tiene 0 descargas y fue creado en diciembre de 2026: el soporte comunitario y la validacion independiente son minimos.
+- El autor indica que la conversion en dispositivo solo esta soportada en flagships 8 Elite y superiores; en modelos anteriores hay que descargar el paquete ya convertido.
+- No se documenta el consumo de memoria ni el impacto termico en dispositivo durante sesiones largas de generacion.
 
 ## Enlaces
 
-- Repositorio en Hugging Face: https://huggingface.co/Mr-J-369/SDXL-Qualcomm-8sGEN3
-- Modelo SDXL original: no disponible en la informacion proporcionada
-- Documentacion de QNN de Qualcomm: no disponible en la informacion proporcionada
-- Paper o blog del autor: no disponible en la informacion proporcionada
-- Repositorio del codigo o demo: no disponible en la informacion proporcionada
+- Hugging Face: https://huggingface.co/Mr-J-369/SDXL-Qualcomm-8sGEN3
+- Google Play (Fancy AI): https://play.google.com/store/apps/details?id=com.fancyai
+- Apoyo al autor (Ko-fi): https://ko-fi.com/mrj369
+- No se han encontrado en la informacion disponible papers, blogs tecnicos, repositorios de codigo ni demos adicionales.

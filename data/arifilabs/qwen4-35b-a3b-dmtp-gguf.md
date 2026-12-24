@@ -2,109 +2,109 @@
 
 ## Resumen
 
-ArifiLabs/Qwen4-35B-A3B-DMTP-GGUF es un repositorio de conversiones GGUF de un drafter de decodificación especulativa denominado D-MTP (Diffusion Multi-Token Prediction), construido sobre el modelo base Qwen4-35B-A3B (358.857.216 parámetros según los metadatos del Hub) y publicado por ArifiLabs. No se trata de un modelo generativo completo, sino de un componente auxiliar que predice múltiples tokens por paso para acelerar la inferencia del modelo objetivo Qwen4-35B-A3B en llama.cpp.
+ArifiLabs/Qwen4-35B-A3B-DMTP-GGUF es un repositorio de artefactos GGUF preparados para ejecucion con `ggml-vulkan` en equipos de escritorio, mini-PC y portatiles con GPU integrada. No es un modelo generador independiente, sino el drafter de decodificacion especulativa D-MTP (Diffusion Multi-Token Prediction) del modelo base Qwen/Qwen4-35B-A3B, convertido desde los pesos safetensors de Piggy12/Qwen4-35B-A3B-dmtp (Apache-2.0). Su proposito es acelerar la inferencia de Qwen4-35B-A3B en `llama.cpp` bajo Vulkan sin requerir variables de entorno manuales.
 
-La relevancia del repositorio es de infraestructura: ofrece builds listos para usar (Q8_0 de 375,5 MiB y F16 de 695,3 MiB) destinados a ejecución portable con `ggml-vulkan` en mini-PC y portátiles con iGPU integrada, con soporte de contextos que van de 2K a ~1M tokens mediante el modo `--qsa-photon`. El repositorio incluye un script de conversión reproducible sin dependencias de PyTorch y benchmarks medidos de extremo a extremo sobre una Radeon 890M.
+El modelo subyacente Qwen4-35B-A3B es un transformer MoE con 358.857.216 parametros registrados en los metadatos del Hub, de los cuales 35B totales y 3B activos segun la nomenclatura del autor. El drafter D-MTP tiene tan solo 375,5 MiB en Q8_0 o 695,3 MiB en F16, y se usa en conjuncion con el modelo objetivo cuantizado (por ejemplo, Q3_K_S o UD-IQ3_S). El contexto declarado en los benchmarks alcanza hasta 944K tokens (~1M) mediante la opcion `--qsa-photon`.
 
-La licencia de los pesos upstream es Apache-2.0, mientras que las herramientas propias de ArifiLabs (kernels Vulkan/CPU, conversores, recetas de cuantización y documentación) se publican bajo MITNC-1.0, una variante de MIT con restricción adicional.
+El interes actual del repositorio radica en que combina tres piezas: arquitectura `LLM_ARCH_DFLASH` con hyper-connections GatedResidual, decodificacion especulativa con aceptacion de draft del 59,7% al 100% segun contexto, y ejecucion en iGPU Radeon 890M con rendimiento medido de 25,42 a 80,38 tok/s en ventanas de 1M y 2K respectivamente. Es un caso practico de optimizacion agresiva para entornos sin GPU dedicada.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | GGUF con arquitectura `LLM_ARCH_DFLASH`; drafter D-MTP (Diffusion Multi-Token Prediction) con hyper-conexiones GatedResidual de Qwen4 (`hc_count=4`, `hc_low_rank=256`) |
-| Parametros totales | 358.857.216 (metadatos del Hub) |
-| Parametros activos | no disponible |
-| Longitud de contexto | 2K a ~1M tokens en las pruebas publicadas (2K, 32K, 64K, 128K, 472K, 944K) |
-| Tipos de cuantizacion | Q8_0 y F16 (únicos ficheros publicados en el repo) |
-| Idiomas soportados | no disponible |
-| Licencia | Apache-2.0 (pesos upstream); MITNC-1.0 para el motor, conversores y documentación de ArifiLabs |
-| Formato de pesos | GGUF (`dmtp-Qwen4-35B-A3B-Q8_0.gguf`, `dmtp-Qwen4-35B-A3B-F16.gguf`) |
-
-Otros datos del repositorio: tamaño total del repo 1,1 GB, 455 descargas, 1 like, creado el 2026-12-15 y actualizado el 2026-12-20. Modelos base declarados: Qwen/Qwen4-35B-A3B y Piggy12/Qwen4-35B-A3B-dmtp.
+| Arquitectura | LLM_ARCH_DFLASH (draft D-MTP sobre Qwen4-35B-A3B); GatedResidual hyper-connections con `hc_count=4` y `hc_low_rank=256` |
+| Parametros totales | 358.857.216 (metadatos del Hub); modelo base declarado como 35B totales / 3B activos |
+| Parametros activos | 3B segun nomenclatura A3B del modelo base (no disponible en metadatos del drafter) |
+| Longitud de contexto | Hasta 944K (~1M) verificado con `--qsa-photon`; contexto nativo Qwen4-35B-A3B no disponible en la informacion proporcionada |
+| Tipos de cuantizacion | Q8_0 y F16 (drafter D-MTP); el modelo objetivo admite Q3_K_S, UD-IQ3_S y otras (no listadas) |
+| Idiomas soportados | No disponible (no declarados en el repositorio) |
+| Licencia | Apache-2.0 (pesos del modelo y upstream); MITNC-1.0 para el motor ArifiLabs y scripts de conversion |
+| Formato de pesos | GGUF (con `tokenizer_gguf` tomado del modelo objetivo) |
 
 ## Arquitectura y entrenamiento
 
-El drafter emplea una arquitectura de predicción multi-token por difusión (D-MTP) convertida a la arquitectura GGUF `LLM_ARCH_DFLASH`. La conversión aplica varias transformaciones de grafo: hyper-conexiones GatedResidual de Qwen4 con `hc_count=4` y `hc_low_rank=256`, gammas centradas en cero plegadas con `+1.0`, fusión de los pesos `hc_{attn,ffn}_down_inject` (lo que elimina 10 matmuls por bloque), convoluciones agrupadas nativas, un selector de candidatos top-16 de rango 256 y `mask_token_id=248280`. El resultado es un GGUF con verificación especulativa bit-exacta según el autor.
+El drafter D-MTP implementa un mecanismo de Diffusion Multi-Token Prediction que predice multiples tokens por paso para decodificacion especulativa. El GGUF generado por ArifiLabs pliega los gammas centrados en cero (`+1.0`), fusiona los pesos `hc_{attn,ffn}_down_inject` (lo que ahorra 10 matmuls por bloque) y añade convoluciones agrupadas nativas, un selector de candidatos top-16 con rango 256 y `mask_token_id=248280`. Estas transformaciones reducen el coste de verificacion durante la decodificacion especulativa sin alterar la aceptacion del drafter.
 
-No se dispone de información sobre el número de tokens de entrenamiento, la composición del dataset ni si hubo fases de RLHF o DPO para el drafter. El repositorio referencia el paper arXiv:2611.37561 como descripción del método. La conversión se realiza con `scripts/convert_dmtp_to_gguf.py`, escrito en Python puro con NumPy y `gguf-py`, sin dependencia de PyTorch, a partir de los safetensors Apache-2.0 de Piggy12/Qwen4-35B-A3B-dmtp.
+El modelo objetivo Qwen4-35B-A3B es un transformer Mixture-of-Experts con activaciones dispersas. Los detalles concretos de datos de entrenamiento, numero de tokens vistos, composicion del dataset y si hubo RLHF o DPO no estan disponibles en la informacion proporcionada. El paper arXiv:2611.37561 describe el metodo D-MTP, pero no se han extraido detalles del mismo en este repositorio. La innovacion tecnica destacable es el pipeline de conversion puro en Python + NumPy + `gguf-py` sin dependencia de PyTorch, y el soporte de `--lazy-mode`, `--kv-tail 256` y `--qsa-photon` en el engine ArifiLabs.
 
 ## Capacidades
 
-- Predicción multi-token especulativa para acelerar la decodificación del modelo objetivo Qwen4-35B-A3B en llama.cpp.
-- Verificación especulativa bit-exacta: el autor reporta coincidencia exacta de hash SHA en modo 2K (`8361d0d35a107604`).
-- Funcionamiento como modelo borrador (`-md`) emparejado con cuantizaciones del modelo objetivo, como Qwen4-35B-A3B-dondon-Q3_K_S o Unsloth UD-IQ3_S.
-- Soporte de contextos largos con `--kv-tail 256` y, para prefill más rápido en rangos de 256K a 1M, con `--qsa-photon --qsa-photon-topk 512`.
-- Ejecución portable sobre Vulkan, orientada a iGPU integradas (Radeon 890M) y memoria unificada DDR5.
-- No es un modelo conversacional por sí mismo: no genera respuestas de forma autónoma, sino que asiste al modelo objetivo. El repositorio está etiquetado como `conversational` y `endpoints_compatible` en el Hub, pero las capacidades de diálogo, tool calling, agentes o multilingüismo corresponden al modelo objetivo Qwen4-35B-A3B, no al drafter.
+- Generacion de texto conversacional (pipeline declarado como conversacional en las etiquetas del Hub).
+- Decodificacion especulativa con verificacion bit-exacta (SHA-256 verificado en Q8_0 a 2K).
+- Razonamiento de codigo (44,15 tok/s medidos en contexto 2K para codigo).
+- Contexto largo verificado: recall exacto 5/5 + 7747 en ventanas de 32K, 64K, 128K, 472K y 944K.
+- Inferencia en GPU integrada via Vulkan con `ggml-vulkan`, sin variables de entorno manuales.
+- Compatibilidad con endpoints del Hub (`endpoints_compatible`).
+- Soporte de draft drafter encadenado (`-md` en `llama-server`).
+- Capacidad de vision, audio y tool calling no documentada en el repositorio.
 
 ## Casos de uso
 
-- Aceleración de inferencia local en mini-PC y portátiles con iGPU: el drafter se carga con `-md` junto al modelo objetivo y reduce el coste por token en decodificación; en las pruebas del autor se alcanzan 44,15 tok/s en código y 38,12 tok/s en chat a 2K de contexto sobre una Radeon 890M.
-- Despliegue de contexto largo (128K-1M) en hardware sin GPU dedicada: con `--qsa-photon --qsa-photon-topk 512` el autor reporta 45,62 tok/s a 128K, 33,91 tok/s a 472K y 25,42 tok/s a 944K, con una caché KV de 8.199,8 MiB en el caso de ~1M.
-- Servidores de inferencia con `llama-server` y API HTTP: el repositorio está etiquetado como `endpoints_compatible` y el quickstart usa `llama-server` sin variables de entorno manuales, lo que facilita integrarlo en servicios internos de generación de texto.
-- Reproducción y auditoría de pipelines de cuantización: el script de conversión y los hashes SHA-256 publicados permiten reconstruir los GGUF desde los safetensors originales y verificar la integridad de las descargas.
-- Experimentación con decodificación especulativa: útil para investigadores que quieran medir tasas de aceptación del drafter (el autor reporta 59,7% a 2K, 100,0% a 32K y 89,5-91,9% en contextos de 64K a 944K) y comparar configuraciones de `--kv-tail` y `--qsa-photon`.
-- Evaluación de motores alternativos de llama.cpp: el repo sirve como banco de pruebas para kernels Vulkan/CPU propios (MITNC-1.0) frente al upstream `ggml-org/llama.cpp`.
-- Integración en entornos con memoria unificada: al ser un drafter de ~375 MiB en Q8_0, el sobrecoste de memoria es reducido frente a los varios GiB del modelo objetivo cuantizado a Q3_K_S.
+- Aceleracion de inferencia en mini-PC y portatiles: usar el drafter con Qwen4-35B-A3B-dondon-Q3_K_S y `llama-server` en Vulkan permite mantener entre 25 y 45 tok/s incluso a 472K-944K de contexto con solo 8,2 GiB de KV cache, un escenario inviable para modelos MoE de 35B sin especulacion.
+- Asistentes conversacionales de contexto largo: el recall exacto 5/5 + 7747 verificado hasta 944K valida casos de busqueda y síntesis sobre documentos extensos con `--qsa-photon --qsa-photon-topk 512`.
+- Generacion de codigo asistida en IDE sobre iGPU: 44,15 tok/s en 2K con aceptacion de draft del 59,7% lo hace adecuado para autocompletado y refactorizacion interactiva en equipos sin GPU dedicada.
+- Investigacion sobre decodificacion especulativa: el repositorio expone receta reproducible de conversion, benchmarks desde 2K hasta 1M y comparativas interactivas, util para reproducir resultados o adaptar el drafter a otros modelos Qwen4.
+- Prototipado de pipelines agenticos con presupuesto de memoria limitado: 182,4 MiB de KV a 2K y 412 MiB a 32K permiten levantar multiples sesiones concurrentes en hardware de consumo.
+- Analisis de documentos con contexto extremo (472K-944K): combinado con el modelo objetivo y las opciones de cuantizacion Q3_K_S, cabe en 96 GB DDR5 unificada de un Ryzen AI 9 HX 370, cubriendo casos de compliance, revision de codigo completo o analisis de logs extensos.
 
 ## Benchmarks y rendimiento
 
-Datos publicados por el autor, medidos de extremo a extremo con `llama-server` (temperatura 0, seed 42, sin variables de entorno manuales) en un Minisforum AI X1 Pro (Ryzen AI 9 HX 370, Radeon 890M iGPU, 96 GB DDR5-5600, Vulkan portable) emparejado con Qwen4-35B-A3B-dondon-Q3_K_S.gguf:
+Medidos en Minisforum AI X1 Pro (Ryzen AI 9 HX 370 / Radeon 890M, 96 GB DDR5-5600) con `llama-server` v1.2.7 / v1.2.6 y Qwen4-35B-A3B-dondon-Q3_K_S, temperatura 0 y seed 42:
 
-| Contexto | Decode (tok/s) | Pico 2K (tok/s) | Prefill (tok/s) | Aceptación del drafter | Caché KV | Calidad / recall |
+| Contexto | Decode (tok/s) | 2K pico (tok/s) | Prefill (tok/s) | Aceptacion draft | KV cache | Recall |
 |---|---:|---:|---:|---:|---:|---|
-| 2K (v1.2.7) | 44,15 código / 38,12 chat | 80,38 | 615,7 | 59,7% | 182,4 MiB | Hash SHA bit-exacto (`8361d0d35a107604`) |
-| 32K | 37,68 | 37,68 | 598,7 | 100,0% | 412,0 MiB | 5/5 + 7747 recall exacto |
-| 64K (PHOTON-512) | 49,73 | 49,73 | 651,4 | 89,5% | 718,1 MiB | 5/5 + 7747 recall exacto |
-| 128K (v1.2.7) | 45,62 | 45,62 | 653,2 | 91,9% | 1.330,3 MiB | 5/5 + 7747 recall exacto |
-| 472K (PHOTON-512) | 33,91 | 33,91 | 598,7 | 91,9% | 4.448,8 MiB | 5/5 + 7747 recall exacto |
-| 944K (~1M, PHOTON-512) | 25,42 | 25,42 | 547,9 | 89,5% | 8.199,8 MiB | 5/5 + 7747 recall exacto |
+| 2K (v1.2.7) | 44,15 code / 38,12 chat | 80,38 | 615,7 | 59,7% | 182,4 MiB | SHA bit-exacto |
+| 32K | 37,68 | 37,68 | 598,7 | 100,0% | 412,0 MiB | 5/5 + 7747 exacto |
+| 64K (PHOTON-512) | 49,73 | 49,73 | 651,4 | 89,5% | 718,1 MiB | 5/5 + 7747 exacto |
+| 128K (v1.2.7) | 45,62 | 45,62 | 653,2 | 91,9% | 1.330,3 MiB | 5/5 + 7747 exacto |
+| 472K (PHOTON-512) | 33,91 | 33,91 | 598,7 | 91,9% | 4.448,8 MiB | 5/5 + 7747 exacto |
+| 944K (PHOTON-512) | 25,42 | 25,42 | 547,9 | 89,5% | 8.199,8 MiB | 5/5 + 7747 exacto |
 
-No se han publicado resultados de benchmarks académicos (MMLU, HumanEval, GSM8K u otros) en la información disponible. Las cifras anteriores miden rendimiento de inferencia y tasa de aceptación del drafter, no calidad del modelo objetivo.
+No se han publicado resultados de MMLU, HumanEval, GSM8K ni otros benchmarks de calidad del modelo objetivo en la informacion proporcionada.
 
 ## Requisitos de hardware
 
-- VRAM/espacio para el drafter: 375,5 MiB en Q8_0 y 695,3 MiB en F16, según los tamaños de fichero publicados.
-- Memoria total necesaria: la del modelo objetivo Qwen4-35B-A3B cuantizado (por ejemplo Q3_K_S) más el drafter más la caché KV, que va de 182,4 MiB a 2K hasta 8.199,8 MiB a ~1M de contexto.
-- GPU recomendadas: el autor valida sobre Radeon 890M (iGPU, Vulkan portable) con memoria unificada DDR5-5600. No se publican mediciones en A100, H100 ni RTX 4090.
-- Cabe en GPU de consumo: sí, al menos en iGPU integradas con memoria unificada; el drafter por sí solo ocupa menos de 1 GiB. La viabilidad depende del modelo objetivo y del contexto elegido.
-- Opciones de despliegue: `llama-server` y binarios de ArifiLabs `llama.cpp` `v1.2.7-b13157` o superior (Windows y Linux con Vulkan). No se mencionan vLLM, Ollama ni TGI en la información disponible.
-- Latencia y throughput estimados: ver la tabla de benchmarks; el pico de decodificación reportado es 80,38 tok/s a 2K y el prefill máximo 653,2 tok/s a 128K.
-- Flags relevantes de despliegue: `--lazy-mode on --kv-tail 256`, `-dev Vulkan0 -ngl 999 -ngld 999 -np 1 -c 131072 -fa on`, y opcionalmente `--qsa-photon --qsa-photon-topk 512` para contextos de 256K a 1M.
+- VRAM estimada para el drafter: 375,5 MiB en Q8_0 y 695,3 MiB en F16 sobre GPU integrada o dedicada (Vulkan).
+- KV cache del modelo objetivo: desde 182,4 MiB a 2K hasta 8.199,8 MiB a 944K (~1M).
+- GPU recomendadas: Radeon 890M iGPU (verificado), GPUs Vulkan compatibles (no se listan modelos concretos). No hay datos para A100, H100 o RTX 4090.
+- Cabe en GPU de consumo: si, verificado en Radeon 890M con 96 GB de memoria unificada. En GPUs dedicadas, VRAM requerida depende del modelo objetivo cuantizado, no disponible.
+- Opciones de despliegue: `llama-server` de ArifiLabs `llama.cpp` v1.2.7-b13157 o v1.3.0-b13203 (Windows y Linux Vulkan). No se mencionan vLLM, TGI, Ollama ni llama.cpp upstream.
+- Latencia y throughput: ver tabla de benchmarks; 25,42 a 80,38 tok/s en decodificacion y 547,9 a 653,2 tok/s en prefill segun contexto.
+- Opciones relevantes: `--lazy-mode on --kv-tail 256 -dev Vulkan0 -ngl 999 -ngld 999 -np 1 -fa on`, y `--qsa-photon --qsa-photon-topk 512` para contextos superiores a 256K.
 
 ## Comparativa con modelos similares
 
-No se dispone de información sobre otros drafters de decodificación especulativa comparables en la documentación proporcionada. La comparación se limita a los dos formatos del propio repositorio y a los modelos base referenciados.
+| Modelo | Parametros | Contexto | Rendimiento | Licencia | Disponibilidad |
+|---|---|---|---|---|---|
+| ArifiLabs/Qwen4-35B-A3B-DMTP-GGUF | 375,5 MiB (Q8_0) / 695,3 MiB (F16) | Hasta ~1M via PHOTON | Hasta 80,38 tok/s 2K en iGPU | Apache-2.0 / MITNC-1.0 | Repo GGUF ArifiLabs |
+| Piggy12/Qwen4-35B-A3B-dmtp | No disponible | No disponible | No disponible en este repo | Apache-2.0 | Safetensors upstream |
+| Qwen/Qwen4-35B-A3B | 35B totales / 3B activos | No disponible | Base; sin datos de benchmarks en este repo | No disponible en la info | Modelo base en Qwen |
+| Otros drafters para `llama.cpp` | No disponibles | No disponibles | No disponibles | No disponibles | No disponibles |
 
-| Modelo / fichero | Tipo | Parametros | Contexto | Rendimiento | Licencia | Disponibilidad |
-|---|---|---|---|---|---|---|
-| dmtp-Qwen4-35B-A3B-Q8_0.gguf | Drafter D-MTP cuantizado | 358.857.216 | 2K-1M (con el objetivo) | 44,15 tok/s decodificación a 2K en Radeon 890M | Apache-2.0 (pesos) / MITNC-1.0 (motor) | Hugging Face, 375,5 MiB |
-| dmtp-Qwen4-35B-A3B-F16.gguf | Drafter D-MTP sin cuantizar | 358.857.216 | 2K-1M (con el objetivo) | no disponible | Apache-2.0 (pesos) / MITNC-1.0 (motor) | Hugging Face, 695,3 MiB |
-| Piggy12/Qwen4-35B-A3B-dmtp | Pesos upstream en safetensors | no disponible | no disponible | no disponible | Apache-2.0 | Hugging Face |
-| Qwen/Qwen4-35B-A3B | Modelo objetivo | no disponible | no disponible | no disponible | no disponible en la información proporcionada | Hugging Face |
+No se dispone de comparativas cuantitativas con drafters alternativos en la informacion proporcionada.
 
 ## Limitaciones y advertencias
 
-- El drafter no es un modelo autónomo: requiere cargarse junto a Qwen4-35B-A3B en una versión concreta de llama.cpp; no produce respuestas por sí solo.
-- Dependencia de un fork: el quickstart exige ArifiLabs `llama.cpp` `v1.2.7-b13157` o superior; no se garantiza compatibilidad con el upstream `ggml-org/llama.cpp`.
-- La tasa de aceptación del drafter cae al 59,7% en contexto de 2K frente al 89,5-100% en contextos largos, por lo que la aceleración es menor en prompts cortos.
-- Los benchmarks publicados corresponden a un único equipo (Minisforum AI X1 Pro con Radeon 890M) y a una única cuantización del modelo objetivo (Q3_K_S); no hay datos en GPU dedicadas ni en otras configuraciones.
-- El consumo de caché KV crece de forma marcada con el contexto: 8.199,8 MiB a ~1M, lo que puede exceder la memoria disponible en equipos pequeños.
-- Licencia del motor y conversores: MITNC-1.0 (MIT con restricción adicional, "No Claude"); conviene revisar sus términos antes de uso comercial de las herramientas de ArifiLabs. Los pesos upstream mantienen Apache-2.0.
-- No se dispone de información sobre sesgos, riesgos de alucinación ni idiomas soportados; esas propiedades dependen del modelo objetivo Qwen4-35B-A3B y no están documentadas en este repositorio.
-- El repositorio tiene un volumen de uso bajo (455 descargas, 1 like) y fue creado en diciembre de 2026; la validación comunitaria es limitada.
-- La información sobre el método remite a un paper (arXiv:2611.37561) cuyos detalles no se incluyen en la model card.
+- Requiere una build especifica de `llama.cpp` de ArifiLabs (Vulkan); no se garantiza compatibilidad con `llama.cpp` upstream ni con otros backends.
+- Tan solo es un drafter D-MTP: no genera texto por si mismo sin un modelo objetivo Qwen4-35B-A3B compatible.
+- Los benchmarks declarados se han medido en una unica configuracion (Ryzen AI 9 HX 370 + Radeon 890M + 96 GB DDR5); no hay datos para GPUs discretas ni CPUs puras.
+- Licencia doble: los pesos del drafter son Apache-2.0, pero el motor, convertidores, kernels Vulkan y receta de cuantizacion de ArifiLabs estan bajo MITNC-1.0, con condiciones especificas no detalladas en el repo. Verificar antes de uso comercial del engine.
+- Soporte de idiomas no declarado; no apto para despliegues multilingues sin validacion propia.
+- Recall exacto verificado con un unico patron (5/5 + 7747); no constituye evaluacion amplia de calidad.
+- No se han publicado benchmarks de calidad (MMLU, HumanEval, GSM8K) del modelo base en este repositorio; no se puede inferir rendimiento de razonamiento o generacion.
+- La calidad de la cuantizacion Q3_K_S del modelo objetivo usado en los benchmarks es inferior a Q8_0/F16; el rendimiento en tareas sensibles a precision puede degradarse.
+- Riesgo de alucinacion no evaluado; no hay datos de red-teaming ni de filtraje de datos del modelo base.
 
 ## Enlaces
 
-- Repositorio Hugging Face: https://huggingface.co/ArifiLabs/Qwen4-35B-A3B-DMTP-GGUF
-- Pesos upstream del drafter: https://huggingface.co/Piggy12/Qwen4-35B-A3B-dmtp
-- Modelo objetivo: https://huggingface.co/Qwen/Qwen4-35B-A3B
-- Paper: https://arxiv.org/abs/2611.37561
+- Hugging Face: https://huggingface.co/ArifiLabs/Qwen4-35B-A3B-DMTP-GGUF
+- Modelo base Qwen4-35B-A3B: https://huggingface.co/Qwen/Qwen4-35B-A3B
+- Upstream del drafter D-MTP: https://huggingface.co/Piggy12/Qwen4-35B-A3B-dmtp
+- Paper de investigacion: https://arxiv.org/abs/2611.37561
 - Motor llama.cpp de ArifiLabs (releases): https://github.com/ArifiLabs/llama.cpp/releases
-- Script de conversión: https://github.com/ArifiLabs/llama.cpp/blob/main/scripts/convert_dmtp_to_gguf.py
-- Licencia del motor: https://github.com/ArifiLabs/llama.cpp/blob/main/LICENSE
+- Script de conversion: https://github.com/ArifiLabs/llama.cpp/blob/main/scripts/convert_dmtp_to_gguf.py
+- Licencia de ArifiLabs: https://github.com/ArifiLabs/llama.cpp/blob/main/LICENSE
 - Benchmarks interactivos: https://arifilabs.com/llama-cpp/
-- Motor de voz complementario: https://github.com/ArifiLabs/llama-voice.cpp
-- Más modelos GGUF de ArifiLabs: https://huggingface.co/ArifiLabs
+- Voice engine companion: https://github.com/ArifiLabs/llama-voice.cpp
+- Repositorio ArifiLabs en Hugging Face: https://huggingface.co/ArifiLabs
+- Verificacion de checksums: https://huggingface.co/ArifiLabs/Qwen4-35B-A3B-DMTP-GGUF/blob/main/SHA256SUMS.txt

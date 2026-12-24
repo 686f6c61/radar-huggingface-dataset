@@ -2,100 +2,104 @@
 
 ## Resumen
 
-Kinesis-JEPA M2 OpenSolved-ZTCTA es un modelo de mundo (world model) para robótica y visión-motora desarrollado por el autor gatilin en el marco del proyecto Kinesis. Con 4,53 millones de parámetros, implementa una ablación controlada denominada Zero-Template Centered Tangent Alignment (ZT-CTA), que aísla la contribución de la alineación entre lenguaje y desplazamiento en el espacio latente mediante una cabeza de alineación tangencial centrada con rango de fibra 16. El modelo combina esta cabeza con un actor de intención de cuatro ranuras y un predictor residual causal de un paso.
+Kinesis-JEPA M2 OpenSolved-ZTCTA es un modelo de mundo latente (world model) de 4,53 millones de parametros desarrollado por el autor de Hugging Face gatilin (Xu Lin), dentro del proyecto Kinesis. Implementa una ablacion controlada de la arquitectura JEPA (Joint Embedding Predictive Architecture) orientada a IA encarnada y robótica visuomotora: combina una alineación de tangente centrada sin plantilla (Zero-Template Centered Tangent Alignment, ZT-CTA) con un actor de intencion de cuatro ranuras (`FourSlotIntentActor`) y un predictor residual causal de un paso.
 
-El checkpoint forma parte de una suite de ablaciones JEPA de cuatro modelos entrenados sobre el mismo conjunto de datos dual-view MuJoCo LIBERO (4.706 fotogramas, 3.061 ventanas de entrenamiento, 554 de validación, 56 clips de verbos direccionales y 12 pares de antónimos no vistos, sin coordenadas 3D privilegiadas). Su relevancia radica en que permite medir de forma aislada el efecto de la alineación tangencial frente a otras variantes como Roll-JEPA, y en que publica métricas detalladas de rollout, sorpresa visual y control en bucle cerrado.
+El modelo esta entrenado sobre el mismo conjunto de datos dual-view de MuJoCo LIBERO que el resto de la suite de ablacion (4.706 fotogramas, 3.061 ventanas de entrenamiento y 554 de validacion), lo que permite aislar la contribucion de la alineacion lenguaje-desplazamiento frente a las variantes M0 y M1. Su relevancia actual radica en que sirve como referencia experimental reproducible para estudiar como distintas cabezas de representacion afectan al drift de rollout, la sorpresa visual y la generalizacion a verbos antonimos no vistos.
 
-No es un modelo de lenguaje: es un componente de investigación para representación latente visuomotora, predicción de dinámica y control robótico, con un pipeline declarado de robótica y pesos en formato PyTorch y safetensors.
+No es un modelo de lenguaje generativo: no procesa texto libre ni conversacion, sino representaciones latentes de observaciones visuales y comandos de accion en un bucle de prediccion y control para robots.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | JEPA (Joint Embedding Predictive Architecture) con cabeza CenteredTangentAlignHead (`fiber_rank=16`), actor FourSlotIntentActor y predictor residual causal de 1 paso |
-| Parametros totales | 4.528.035 elementos tensoriales (4.526.210 entrenables) |
-| Parametros activos | No aplica (no es MoE) |
-| Longitud de contexto | No disponible (modelo de mundo latente, no de lenguaje; dimensión latente 256) |
-| Tipos de cuantizacion | No disponible (exportación en F32) |
-| Idiomas soportados | No disponible |
-| Licencia | Apache 2.0 |
-| Formato de pesos | PyTorch (`m2_open_solved_ztcta.pt`) y safetensors (`model.safetensors`, F32) |
+| Arquitectura | `OpenSolvedZTCTAModel` (`m2_open_solved_ztcta`): JEPA con cabeza `CenteredTangentAlignHead` (`fiber_rank=16`), `FourSlotIntentActor` (`[z_t, m_t, z_t * m_t, A(a_{t-1})]`) y predictor residual causal de 1 paso |
+| Parametros totales | 4.528.035 elementos de tensor (4.526.210 entrenables) |
+| Parametros activos | no disponible (no es MoE) |
+| Longitud de contexto | no disponible (no aplica: ventana de rollout temporal t+1 / t+4 / t+8 / t+16) |
+| Tipos de cuantizacion | no disponible (pesos exportados en F32) |
+| Idiomas soportados | no disponible (no es un modelo de lenguaje; trabaja con comandos verbales direccionales en LIBERO) |
+| Licencia | Apache-2.0 |
+| Formato de pesos | PyTorch (`m2_open_solved_ztcta.pt`) y safetensors (`model.safetensors`, F32), mas `config.json` |
 
 ## Arquitectura y entrenamiento
 
-El modelo pertenece a la familia JEPA: aprende representaciones latentes y predice su evolución en lugar de reconstruir píxeles. La variante M2 sustituye el rollout factorizado temporalmente de Roll-JEPA (BPTT con factor `4 × 4`) por un predictor residual causal de un paso, y añade una cabeza de alineación tangencial centrada (`CenteredTangentAlignHead`) con rango de fibra 16 que alinea lenguaje y desplazamiento en el espacio latente sin plantillas. El actor de intención de cuatro ranuras recibe `[z_t, m_t, z_t * m_t, A(a_{t-1})]`, combinando el estado latente, una máscara o intención, su producto y la acción anterior transformada.
+La arquitectura es un world model latente de tipo JEPA con una dimension latente de 256. La cabeza `CenteredTangentAlignHead` aplica una alineacion de tangente centrada con rango de fibra 16 entre el comando verbal y el desplazamiento latente predicho, sin plantillas de texto predefinidas. El actor consume cuatro ranuras informativas: estado latente actual `z_t`, intencion `m_t`, su producto `z_t * m_t` y la accion previa transformada `A(a_{t-1})`. El predictor es un residual causal de un solo paso, que substituye al rollout factorizado `4 x 4` en BPTT de la variante Roll-JEPA (M1) y prescinde de EMA y VICReg.
 
-El entrenamiento se realizó sobre un conjunto dual-view de MuJoCo LIBERO con 4.706 fotogramas, 3.061 ventanas de entrenamiento y 554 de validación, con 56 clips de verbos direccionales y 12 pares de antónimos no vistos, sin coordenadas 3D privilegiadas. No se menciona RLHF, DPO ni datos de lenguaje natural; el objetivo es la predicción de dinámica visuomotora y la alineación de instrucciones verbales con desplazamientos. La ablación prescinde explícitamente de EMA/VICReg y del rollout factorizado, para aislar el efecto de ZT-CTA.
+El entrenamiento se realizo sobre el dataset dual-view de MuJoCo LIBERO con 4.706 fotogramas, dividido en 3.061 ventanas de entrenamiento y 554 de validacion, compuesto por 56 clips de verbos direccionales y 12 pares de antonimos no vistos. El autor indica que no se utilizaron coordenadas 3D privilegiadas de objetos. No se dispone de informacion sobre el numero total de tokens de entrenamiento, la composicion exacta del dataset ni si se aplico RLHF o DPO.
 
 ## Capacidades
 
-- Predicción de dinámica latente a múltiples horizontes (t+1, t+4, t+8, t+16) con coseno de rollout de 0,9920 a 0,8837.
-- Representación visuomotora a partir de observaciones dual-view de MuJoCo LIBERO.
-- Detección de sorpresa visual (ROC-AUC global 0,9601; teleport 0,9988; slip 0,9213).
-- Predicción de chunks de acción (MAE de validación 0,1050 global, 0,0880 en paso 1).
-- Alineación lenguaje-desplazamiento mediante ZT-CTA, con precisión de inversión de antónimos no vistos del 16,7 % y tasa de antisimetría del 25,0 %.
-- Control en bucle cerrado puramente visual en LIBERO: 0,0 % de tasa de éxito (0/8), lo que indica que no es un modelo de control desplegable por sí solo.
-- No dispone de generación de texto, tool calling, agentes multi-paso ni capacidades multilingües.
+- Prediccion de estado visual futuro en espacio latente para entornos roboticos simulados (MuJoCo LIBERO).
+- Alineacion entre comandos verbales direccionales y desplazamientos latentes (Zero-Template Centered Tangent Alignment).
+- Rollout multi-horizonte: prediccion a t+1, t+4, t+8 y t+16 con deterioro controlado del coseno (de 0,9920 a 0,8837).
+- Deteccion visual de sorpresa para fallos de entorno (ROC-AUC de 0,9601 global, 0,9988 en teleport y 0,9213 en slip), util para monitorizacion y trigger de replanificacion.
+- Generacion de acciones por chunk visuomotor (step-1 MAE 0,0880; MAE global 0,1050).
+- Soporte de control en bucle cerrado de un paso en simulacion LIBERO, aunque con rendimiento nulo en el modo puramente visual evaluado.
+- No dispone de soporte de tool calling, agentes conversacionales, capacidades multilingues, vision generativa ni modo de razonamiento explicito.
 
 ## Casos de uso
 
-- Investigación en representaciones JEPA para robótica: sirve como punto de referencia de ablación para medir cuánto aporta la alineación tangencial centrada frente a Roll-JEPA o a un encoder lineal fijo, comparando métricas de rollout y rango efectivo.
-- Detección de anomalías en simulación visuomotora: el ROC-AUC de 0,9988 en eventos de teleport y 0,9213 en deslizamiento permite usarlo como módulo de sorpresa visual en entornos MuJoCo para señalar transiciones físicamente inconsistentes.
-- Predicción de chunks de acción en pipelines de imitación: con un MAE de 0,1050 en validación, puede integrarse como cabeza de predicción de acciones en un bucle de planificación de corto horizonte sobre LIBERO.
-- Estudio de alineación lenguaje-acción: los 12 pares de antónimos no vistos permiten evaluar la capacidad de invertir instrucciones verbales direccionales, útil para analizar sesgos de composición en modelos de mundo.
-- Benchmark de eficiencia en hardware de consumo: con 7,61 ms (131,4 Hz) en Apple M3 Max por MPS, sirve para validar latencias de inferencia de modelos de mundo pequeños en portátiles.
-- Base para destilación o inicialización de modelos mayores: al ser un checkpoint de 4,53 M de parámetros con pesos en F32 y safetensors, puede reutilizarse como inicialización en experimentos de la familia Kinesis v3 o v3.1.
-- Reproducción de experimentos: el repositorio incluye `config.json`, `stats`, `meta`, `train_info` y `eval_offline`, lo que facilita replicar las métricas publicadas en un entorno de investigación.
+- Investigacion en representaciones JEPA: como punto de comparacion controlado frente a M0 y M1 dentro de la suite Kinesis para medir el impacto de la cabeza ZT-CTA en la generalizacion semantica.
+- Deteccion de anomalias en simulacion robótica: usar la puntuacion de sorpresa visual (ROC-AUC 0,9601) para activar envios a operador o replanificacion ante eventos como teleports o deslizamientos de agarre.
+- Estudio de alineacion lenguaje-accion: analizar por que el modelo logra solo un 16,7 % de inversion correcta en antonimos no vistos, como diagnostico de sesgos direccionales en world models latentes.
+- Evaluacion de drift en rollout: monitorizar el coseno a t+16 (0,8837) y el Rel-L2 (0,4561) para decidir horizontes maximos de planificacion permitidos en un MPC o planificador jerarquico.
+- Benchmarking de eficiencia en hardware Apple Silicon: con 7,61 ms (131,4 Hz) en M3 Max via MPS, puede usarse como world model de baja latencia en prototipos de robots de bajo coste.
+- Pruebas de integracion de actores por chunk: emplear el `FourSlotIntentActor` para validar pipelines de conversion de intenciones en comandos de accion en entornos de investigacion MuJoCo.
+- Docencia y reproduccion de ablaciones: al ser un checkpoint pequeno (4,53 M) y con licencia Apache-2.0, es adecuado para replicar experimentos en laboratorios con recursos limitados.
 
 ## Benchmarks y rendimiento
 
-| Metrica | Valor |
-|---|---|
-| Rollout cosine (t+1 / t+4 / t+8 / t+16) | 0,9920 / 0,9726 / 0,9396 / 0,8837 |
-| Rollout Rel-L2 drift (t+1 / t+4 / t+8 / t+16) | 0,0988 / 0,2021 / 0,3142 / 0,4561 |
-| Effective rank (ID / OOD) | 7,01 / 7,29 (dead_dims=0) |
-| Val action chunk MAE (global / paso 1) | 0,1050 / 0,0880 |
-| Visual surprise ROC-AUC (global / teleport / slip) | 0,9601 / 0,9988 / 0,9213 |
-| Unseen antonym verb reversal accuracy | 16,7 % (antisym 25,0 %, mutual_cos 0,4292) |
-| Pure-visual closed-loop LIBERO SR | 0,0 % (0/8) |
-| Latencia / frecuencia en Apple M3 Max (MPS) | 7,61 ms (131,4 Hz) |
+Datos publicados por el autor en la model card:
 
-No se han publicado resultados de benchmarks estándar de lenguaje (MMLU, HumanEval, GSM8K) en la información disponible, al no tratarse de un modelo de lenguaje.
+| Metrica | Valor |
+|---|---:|
+| Coseno de rollout t+1 / t+4 / t+8 / t+16 | 0,9920 / 0,9726 / 0,9396 / 0,8837 |
+| Deriva Rel-L2 de rollout t+1 / t+4 / t+8 / t+16 | 0,0988 / 0,2021 / 0,3142 / 0,4561 |
+| Rango efectivo ID / OOD | 7,01 / 7,29 (dead_dims=0) |
+| MAE de chunk de accion (global / step-1) | 0,1050 / 0,0880 |
+| ROC-AUC de sorpresa visual (global / teleport / slip) | 0,9601 / 0,9988 / 0,9213 |
+| Precision de inversion en antonimos no vistos | 16,7 % (antisim=25,0 %, mutual_cos=0,4292) |
+| Tasa de exito de LIBERO puramente visual en bucle cerrado | 0,0 % (0/8) |
+| Latencia de inferencia y frecuencia en Apple M3 Max (MPS) | 7,61 ms / 131,4 Hz |
+
+No se han publicado resultados de benchmarks estandar de IA (MMLU, HumanEval, GSM8K), ya que no es un modelo de lenguaje.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: inferior a 1 GB en F32 (4,53 M de parámetros equivalen a unos 18 MB de pesos); el consumo real dependerá de las activaciones y del tamaño de las observaciones de entrada.
-- GPU recomendadas: no se especifican; el autor reporta 7,61 ms (131,4 Hz) en Apple M3 Max vía MPS.
-- Cabe en GPU de consumo: sí, por tamaño de pesos; no hay datos publicados de latencia en RTX 4090, A100 o H100.
-- Opciones de despliegue: PyTorch nativo (carga con `torch.load` y `OpenSolvedZTCTAModel` del repositorio Kinesis), exportación safetensors; no se documenta soporte para vLLM, llama.cpp, Ollama ni TGI, que no aplican a este tipo de modelo.
-- Latencia y throughput: 7,61 ms por paso y 131,4 Hz en Apple M3 Max con MPS; no hay datos para otras plataformas.
+- VRAM estimada: inferior a 100 MB en F32 dado el tamano de 4,53 M parametros; en practica cabe en cualquier GPU moderna y en CPU.
+- GPU recomendadas: cualquier GPU con soporte PyTorch; el autor reporta ejecucion en Apple M3 Max con MPS a 7,61 ms por paso.
+- Cabe en GPU de consumo: si, desde GPU integradas o RTX de gama baja hasta RTX 4090/A100/H100 sin limitaciones de memoria.
+- Opciones de despliegue: PyTorch nativo cargando `m2_open_solved_ztcta.pt` o el export `model.safetensors`; requiere el paquete `jepa_lab` del repositorio Kinesis en `PYTHONPATH`. No hay soporte documentado para llama.cpp, Ollama, vLLM ni TGI, al no ser un modelo de lenguaje.
+- Latencia y throughput: 7,61 ms por paso (131,4 Hz) en M3 Max via MPS segun el autor; en GPU dedicada se espera menor latencia, aunque no hay cifras publicadas.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Dim. latente | Contexto | Rendimiento destacado | Licencia | Disponibilidad |
-|---|---|---|---|---|---|---|
-| Kinesis-JEPA M2 OpenSolved-ZTCTA | 4,53 M | 256 | No disponible | cos(t+16)=0,8837; Surprise AUC=0,9601; LIBERO SR 0,0 % | Apache 2.0 | Hugging Face |
-| Kinesis-JEPA M1 RollJEPA | 2,84 M | 256 | No disponible | Surprise AUC=0,9756; EffRank=4,48 | Apache 2.0 | Hugging Face |
-| Kinesis-JEPA M0 OnlineLinear | 0,36 M | 256 | No disponible | 775 Hz; transición lineal de 1 paso | Apache 2.0 | Hugging Face |
-| Kinesis-JEPA v2 (M3 Robust) | 5,93 M | 256 | No disponible | cos(t+16)=0,9758; EffRank=24,95; LIBERO SR 37,5 % | Apache 2.0 | Hugging Face |
+| Modelo | Rol | Parametros | Dim latente | Contexto | Metricas clave | Licencia |
+|---|---|---:|---:|---|---|---|
+| Kinesis-JEPA M2 (este) | Ablacion ZT-CTA | 4,53 M | 256 | rollout t+16 | cos(t+16)=0,8837; Surprise AUC=0,9601; LIBERO SR 0 % | Apache-2.0 |
+| Kinesis-JEPA M0-OnlineLinear | Ablacion base | 0,36 M | 256 | rollout t+1 | transicion lineal `z_{t+1}=z_t+W_a a_t`; 775 Hz | Apache-2.0 |
+| Kinesis-JEPA M1-RollJEPA | Ablacion Roll-JEPA | 2,84 M | 256 | rollout h=4x4 BPTT | Surprise AUC=0,9756; EffRank=4,48 | Apache-2.0 |
+| Kinesis-JEPA v2 | Modelo principal | 5,93 M | 256 | rollout t+16 | cos(t+16)=0,9758; EffRank=24,95; LIBERO SR 37,5 % | Apache-2.0 |
 
 ## Limitaciones y advertencias
 
-- Tasa de éxito nula en control en bucle cerrado puramente visual en LIBERO (0,0 %, 0/8): no es un modelo de control desplegable sin componentes adicionales.
-- Precisión baja en inversión de antónimos no vistos (16,7 %) y tasa de antisimetría del 25,0 %, lo que indica una alineación lenguaje-desplazamiento todavía limitada.
-- Rango efectivo bajo (7,01 en distribución y 7,29 fuera de distribución) frente a los 24,95 del modelo v2, lo que sugiere una representación latente menos rica.
-- Entrenado exclusivamente en MuJoCo LIBERO con 4.706 fotogramas; no hay evidencia de generalización a robots reales ni a otros dominios.
-- Sin datos de sesgo, alucinación o comportamiento multilingüe porque no es un modelo de lenguaje.
-- Licencia Apache 2.0: permite uso comercial con atribución, pero el modelo no está pensado para producción sin validación adicional.
-- No se documentan tipos de cuantización ni soporte de frameworks de inferencia estándar de LLM.
+- Rendimiento cerrado en bucle: tasa de exito de 0,0 % (0/8) en LIBERO con vision pura, lo que descarta su uso como controlador autonomo listo para produccion.
+- Generalizacion semantica muy limitada: solo 16,7 % de acierto en inversion de antonimos no vistos y 25,0 % de antisimetria.
+- Entrenado en un dataset pequeno y simulado (4.706 fotogramas MuJoCo LIBERO); no se reporta transferencia a robots reales.
+- Rango efectivo bajo (7,01 ID, 7,29 OOD) respecto a los 256 dims latentes, indicador de colapso parcial de la representacion.
+- Drift creciente en rollout: Rel-L2 de 0,4561 a t+16, lo que limita horizontes de planificacion largos.
+- No es multilingue ni conversacional: no procesa texto libre ni admite tool calling.
+- Licencia Apache-2.0: permite uso comercial y modificaciones, pero el autor no publica datos de sesgo ni evaluaciones de seguridad.
+- Riesgo de alucinacion no aplica en el sentido de LLM, pero existe riesgo de predicciones latentes plausibles e incorrectas (por ejemplo, sorpresa no detectada en fallos imprevistos).
+- El despliegue requiere clonar el repo Kinesis; no hay integracion documentada con frameworks de inferencia estandar.
 
 ## Enlaces
 
-- Hugging Face: https://huggingface.co/gatilin/Kinesis-JEPA-M2-OpenSolved-ZTCTA
-- Repositorio Kinesis: https://github.com/isLinXu/Kinesis
-- Página del proyecto: https://islinxu.github.io/Kinesis/
-- Kinesis-JEPA-v2: https://huggingface.co/gatilin/Kinesis-JEPA-v2
-- Kinesis-JEPA-v3: https://huggingface.co/gatilin/Kinesis-JEPA-v3
-- Kinesis-JEPA-v3.1: https://huggingface.co/gatilin/Kinesis-JEPA-v3.1
-- Kinesis-JEPA-M1-RollJEPA: https://huggingface.co/gatilin/Kinesis-JEPA-M1-RollJEPA
-- Kinesis-JEPA-M0-OnlineLinear: https://huggingface.co/gatilin/Kinesis-JEPA-M0-OnlineLinear
+- Repositorio en Hugging Face: https://huggingface.co/gatilin/Kinesis-JEPA-M2-OpenSolved-ZTCTA
+- Repositorio de codigo Kinesis: https://github.com/isLinXu/Kinesis
+- Pagina del proyecto Kinesis: https://islinxu.github.io/Kinesis/
+- Otros checkpoints de la familia:
+  - https://huggingface.co/gatilin/Kinesis-JEPA-v2
+  - https://huggingface.co/gatilin/Kinesis-JEPA-v3
+  - https://huggingface.co/gatilin/Kinesis-JEPA-M1-RollJEPA
+  - https://huggingface.co/gatilin/Kinesis-JEPA-M0-OnlineLinear

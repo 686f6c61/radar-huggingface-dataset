@@ -44,8 +44,8 @@
   "removed": false,
   "removed_at": null,
   "removal_pattern": null,
-  "renamed_to": null,
-  "renamed_at": null,
+  "renamed_to": "Muhsin-ebu-ai/qwen3_vl_gorme_merged",
+  "renamed_at": "2026-12-24T04:41:33.361Z",
   "benchmarks": [],
   "sources": []
 }

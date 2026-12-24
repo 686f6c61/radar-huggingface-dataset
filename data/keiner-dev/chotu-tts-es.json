@@ -1,0 +1,52 @@
+{
+  "schema": 2,
+  "id": "Keiner-dev/Chotu-TTS-ES",
+  "slug": "keiner-dev-chotu-tts-es",
+  "author": "Keiner-dev",
+  "url": "https://huggingface.co/Keiner-dev/Chotu-TTS-ES",
+  "created_at": "2026-12-23T19:31:05.000Z",
+  "updated_at": "2026-12-23T20:55:53.000Z",
+  "license": "apache-2.0",
+  "license_family": "oss",
+  "pipeline_tag": "text-to-speech",
+  "library": "onnx",
+  "languages": [
+    "es"
+  ],
+  "tags": [
+    "onnx",
+    "text-to-speech",
+    "tts",
+    "spanish",
+    "streaming",
+    "int8",
+    "cpu",
+    "es",
+    "base_model:KingNish/Chotu-TTS-v0.3",
+    "base_model:finetune:KingNish/Chotu-TTS-v0.3",
+    "license:apache-2.0",
+    "region:us"
+  ],
+  "likes": 0,
+  "downloads_30d": 0,
+  "trending_score": 0,
+  "parameters": null,
+  "parameters_human": null,
+  "storage_bytes": 8952688,
+  "storage_human": "9 MB",
+  "context_length": null,
+  "base_model": "KingNish/Chotu-TTS-v0.3",
+  "formats": [
+    "onnx"
+  ],
+  "is_conversational": false,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [],
+  "sources": []
+}

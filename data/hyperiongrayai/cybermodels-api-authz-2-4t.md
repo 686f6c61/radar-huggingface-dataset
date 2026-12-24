@@ -2,91 +2,99 @@
 
 ## Resumen
 
-HyperionGrayAI/cybermodels-api-authz-2.4t es un adaptador LoRA de especialización en seguridad defensiva publicado por Hyperion Gray, orientado concretamente a autenticación y autorización de APIs (OAuth2, JWT, prevención de BOLA/IDOR, CORS y webhooks). Se distribuye como adaptador PEFT sobre el modelo base `hyperiongray/qwennifer-flash-2.4t`, con un índice de referencia SQLite FTS5 empaquetado para recuperación offline.
+HyperionGrayAI/cybermodels-api-authz-2.4t (v0.4) es un adaptador LoRA de especialización en seguridad defensiva para APIs, entrenado sobre el modelo base `hyperiongray/qwennifer-flash-2.4t`. Lo desarrolla Hyperion Gray (organización HyperionGrayAI) y cubre de forma estricta autenticación y autorización de APIs, OAuth2/OIDC, validación de JWT, CORS y falsificación de webhooks, con foco en la prevención de BOLA/IDOR y configuraciones erróneas.
 
-El adaptador se entrenó con una técnica poco habitual: ajuste con MeZO (zeroth-order optimization) ejecutado en modo "GPUless", es decir, sin GPUs dedicadas, apoyándose en pTPU con instrucciones VNNI. La adaptación se limita a un `lm_head` disperso de rango 4, lo que implica un coste de almacenamiento mínimo (el repositorio ocupa 0.0 GB según Hugging Face) y facilita el despliegue en entornos con recursos limitados.
+El adaptador se publica como PEFT en formato safetensors e incluye un índice de referencia SQLite FTS5 (`references.sqlite`) para recuperación local, además de los artefactos de evaluación y procedencia (`eval/scores.json`, `release.json`). El entrenamiento se realizó con una técnica denominada "GPUless native averaged MeZO + pTPU VNNI" con adaptación rank-8 dispersa sobre `lm_head`, sin fuga de pasajes entre train y held-out.
 
-Su relevancia es acotada pero clara: demuestra que es posible obtener mejoras medibles en un dominio técnico estrecho (seguridad defensiva de APIs) mediante adaptadores LoRA de rango muy bajo entrenados sin GPU, con una evaluación de retención estricta que evita fuga de pasajes entre entrenamiento y test. No obstante, el modelo tiene cero descargas y cero likes en el momento de la consulta, y la documentación pública es escasa.
+Su relevancia práctica reside en que ofrece mejoras medibles sobre el modelo base en una tarea vertical específica (Top-1 en `test-closed` pasa de 47,01% a 51,71%; NLL de 3,290 a 2,862), con licencia Apache 2.0 y un diseño pensado para despliegue offline sin GPU dedicada.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Adaptador LoRA (PEFT) sobre transformer `hyperiongray/qwennifer-flash-2.4t`; adaptación dispersa de `lm_head` de rango 4 |
-| Parametros totales | No disponible (solo se indica rango 4 en `lm_head`; el modelo base no detalla su tamaño) |
-| Parametros activos | No disponible (no se indica que sea MoE) |
-| Longitud de contexto | No disponible |
-| Tipos de cuantizacion | No disponible (el adaptador se distribuye en safetensors; no se indican cuantizaciones soportadas) |
-| Idiomas soportados | Ingles (`en`) |
+| Arquitectura | PEFT LoRA (rank-8 disperso) sobre el modelo base `hyperiongray/qwennifer-flash-2.4t`; la arquitectura interna del base no se detalla en la ficha |
+| Parametros totales | no disponible (el repo de adaptador ocupa 0.0 GB) |
+| Parametros activos | no disponible (no se indica que sea MoE) |
+| Longitud de contexto | no disponible |
+| Tipos de cuantizacion | no disponible en la ficha; el adaptador se entrega en safetensors (PEFT) |
+| Idiomas soportados | inglés (`en`) |
 | Licencia | Apache 2.0 |
-| Formato de pesos | safetensors (`adapter_model.safetensors`) + `adapter_config.json`; indice SQLite FTS5 (`references.sqlite`) |
+| Formato de pesos | PEFT safetensors (`adapter_model.safetensors`, `adapter_config.json`) |
 
 ## Arquitectura y entrenamiento
 
-El artefacto es un adaptador LoRA (PEFT) de rango 4 aplicado de forma dispersa sobre la capa `lm_head` del modelo base `hyperiongray/qwennifer-flash-2.4t`. El entrenamiento se realizó con MeZO (zeroth-order optimization, que estima gradientes sin retropropagación completa) en un esquema denominado "GPUless native averaged MeZO", apoyado en pTPU con instrucciones VNNI. Este enfoque reduce drásticamente los requisitos de memoria de entrenamiento, aunque el autor no publica detalles sobre el número de tokens de entrenamiento, la composición exacta del dataset ni si se empleó RLHF o DPO.
+El artefacto publicado no es un modelo completo, sino un adaptador LoRA (PEFT) de rango 8 aplicado de forma dispersa sobre la capa `lm_head` del modelo base `hyperiongray/qwennifer-flash-2.4t`. La ficha no detalla la arquitectura interna del base ni su número de parámetros; solo identifica la librería (`peft`), la tarea (`text-generation`) y el pipeline de entrenamiento propio.
 
-El autor afirma que la evaluación se realizó con "zero train/test passage leakage", es decir, sin que ninguno de los pasajes usados en entrenamiento aparezca en los conjuntos de evaluación. El repositorio incluye además `eval/scores.json` con las puntuaciones exactas y `release.json` con la procedencia del artefacto, lo que facilita la trazabilidad. El índice `references.sqlite` permite recuperación FTS5 totalmente offline, sin dependencias de servicios externos.
+El entrenamiento se describe como "GPUless native averaged MeZO + pTPU VNNI", un procedimiento de ajuste de solo prompt/adaptador sin activaciones de segundo orden completas y claro sesgo hacia entornos sin GPU dedicada (etiquetas `gpuless`, `ptpu`). La principal garantía técnica declarada es la ausencia de fuga de pasajes entre los conjuntos de entrenamiento y los splits de evaluación held-out, que es un criterio clave en tareas de recuperación aumentada.
+
+El adaptador se acompaña de un índice de referencia offline en SQLite FTS5 (`references.sqlite`), lo que sugiere un flujo de inferencia donde el modelo consulta pasajes técnicos locales antes de responder. No se especifican volúmenes de dataset, número de tokens de entrenamiento ni si hubo etapas de RLHF o DPO.
 
 ## Capacidades
 
-- Generación de texto en inglés orientada a conocimiento técnico de seguridad defensiva.
-- Especialización en autenticación y autorización de APIs: OAuth2, OIDC, validación de JWT, prevención de BOLA/IDOR, configuraciones erróneas de CORS y suplantación de webhooks.
-- Recuperación aumentada (RAG) offline mediante el índice SQLite FTS5 incluido en el repositorio.
-- Integración con el ecosistema PEFT: el adaptador se carga sobre el modelo base mediante la librería `peft`.
-- Soporte de tool calling / function calling: no disponible en la información proporcionada.
-- Capacidades de agentes y razonamiento multi-paso: no disponible en la información proporcionada.
-- Capacidades multilingües: limitadas al inglés según la model card.
-- Capacidades especiales (modo thinking, visión, audio): no disponible en la información proporcionada.
+- Generación de texto técnico en inglés sobre seguridad defensiva de APIs.
+- Conocimiento específico de autenticación y autorización: OAuth2/OIDC, validación de JWT y prevención de BOLA/IDOR.
+- Análisis y corrección de errores de configuración: CORS mal configurado, falsificación de webhooks y validación de tokens.
+- Recuperación aumentada sobre un índice local FTS5 (`references.sqlite`) para respuestas ancladas en fuentes.
+- Función de especialista: se acopla al modelo base `qwennifer-flash-2.4t` y añade conocimiento de la vertical.
+- Capacidad de ejecución en entornos sin GPU (etiquetas `gpuless`, `ptpu`).
+- Soporte de tool calling: no disponible.
+- Multilingüe: limitado a inglés.
+- Modo de razonamiento o visión: no disponible.
 
 ## Casos de uso
 
-- Revisión de configuración de OAuth2/OIDC: el adaptador puede responder preguntas sobre flujos de autorización, scopes y validación de tokens, apoyándose en el índice FTS5 para citar referencias concretas en entornos sin conexión.
-- Auditoría de validación de JWT: útil para consultar buenas prácticas sobre verificación de firma, algoritmo (`alg`), expiración y claims antes de integrar comprobaciones en un pipeline de revisión de código.
-- Prevención de BOLA/IDOR en diseño de APIs: el modelo sirve como asistente de consulta para identificar patrones de autorización a nivel de objeto y proponer controles en revisiones de arquitectura.
-- Formación y concienciación en seguridad: generación de explicaciones técnicas en inglés sobre CORS, webhooks y errores comunes de autenticación, con el índice de referencias como respaldo documental.
-- Asistente interno de documentación de seguridad: despliegue en un entorno aislado (sin GPU, dado el origen "GPUless" del entrenamiento) para responder consultas del equipo de desarrollo sobre políticas de autenticación.
-- Generación de checklists de hardening: a partir de preguntas concretas sobre configuración de API gateways, CORS y validación de tokens, el modelo puede producir listas de comprobación técnicas en inglés.
-- Evaluación comparativa de proveedores de identidad: consulta sobre diferencias de configuración entre OIDC providers usando el modo RAG con `references.sqlite`.
+- Revisión de código susceptible a BOLA/IDOR: el adaptador identifica patrones donde un identificador de objeto debe comprobarse contra el usuario autenticado, útil en revisiones de PRs de backends REST.
+- Auditoría de validación de JWT: analizar configuraciones de middleware (algoritmos permitidos, verificación de `iss`/`aud`, expiración) y señalar debilidades concretas al acoplar el adaptador al modelo base.
+- Asistencia a integradores OAuth2/OIDC: guiar la implementación de flujos Grant Type, PKCE y rotación de refresh tokens, consultando el índice FTS5 local para respuestas ancladas en fuentes.
+- Detección de fugas por CORS: revisar cabeceras `Access-Control-*` y configuraciones dinámicas de `Origin` que permitan exfiltración de tokens.
+- Verificación de webhooks: validar procedimientos de firma (HMAC, timestamp, replay protection) y proponer correcciones en endpoints de entrada.
+- Despliegue en entornos restringidos: al estar entrenado sin GPU y acompañado de un índice offline, puede ejecutarse en entornos de borde o de cumplimiento estricto sin salida a internet.
+- Acompañamiento en respuesta a incidentes: clasificar síntomas de autenticación, correlacionar con configuraciones conocidas y proponer mitigaciones, siempre con revisión humana.
 
 ## Benchmarks y rendimiento
 
-El autor publica una evaluación held-out propia (sin fuga de pasajes entre train y test). Los resultados disponibles son:
+La ficha del autor publica resultados de evaluación held-out sin fuga de pasajes entre train y test. Se comparan cuatro condiciones, con el modelo base frente al LoRA:
 
 | Condicion | Tokens | Base Top-1 | LoRA Top-1 | Base NLL | LoRA NLL |
 |---|---:|---:|---:|---:|---:|
-| Solo pregunta (`test-closed`) | 234 | 47.01% | 49.57% | 3.290 | 2.898 |
-| Con recuperacion FTS5 (`test-rag`) | 564 | 75.89% | 77.13% | 1.586 | 1.411 |
+| Question only (`test-closed`) | 234 | 47,01% | 51,71% | 3,290 | 2,862 |
+| Con recuperación FTS5 (`test-rag`) | 564 | 75,89% | 76,77% | 1,586 | 1,388 |
 
-La mejora del adaptador sobre el modelo base es modesta pero consistente: +2.56 puntos de Top-1 en modo cerrado y +1.24 puntos con recuperación, con reducción de NLL en ambos casos (de 3.290 a 2.898 y de 1.586 a 1.411). No se han publicado resultados de benchmarks estándar (MMLU, HumanEval, GSM8K, etc.) en la información disponible.
+Los resultados muestran mejoras consistentes del LoRA frente al base en ambas condiciones, tanto en precisión Top-1 como en NLL. No se publican resultados en benchmarks generales como MMLU, HumanEval o GSM8K, por lo que el modelo debe evaluarse frente a sus propios splits `test-closed` y `test-rag`.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible. El adaptador LoRA en sí es de tamaño mínimo (el repositorio ocupa 0.0 GB), pero el requisito real depende del modelo base `qwennifer-flash-2.4t`, cuyas especificaciones no se detallan en la información proporcionada.
-- GPU recomendadas: no disponible.
-- Compatibilidad con GPU de consumo: no disponible; el autor destaca que el entrenamiento fue "GPUless", pero no indica requisitos de inferencia.
-- Opciones de despliegue: carga mediante la librería `peft` sobre el modelo base; el índice `references.sqlite` requiere SQLite con FTS5 habilitado. No se mencionan vLLM, llama.cpp, Ollama ni TGI.
-- Latencia y throughput estimados: no disponible.
+- VRAM estimada para inferencia: no disponible en la ficha. Al ser un adaptador PEFT sobre `qwennifer-flash-2.4t`, el coste depende del base; el repo del adaptador ocupa 0.0 GB.
+- GPU recomendadas: no disponibles en la ficha. La metodología declarada del entrenamiento es "GPUless", orientada a CPU/TPU alternativas, no a aceleradores de gama alta.
+- ¿Cabe en GPU de consumo? No es determinable sin el modelo base; el adaptador por sí solo es muy pequeño.
+- Opciones de despliegue: carga con PEFT + `transformers` (la librería declarada es `peft`); despliegue CPU/edge coherente con las etiquetas `gpuless` y `ptpu`. El índice `references.sqlite` se puede consultar con SQLite FTS5 sin servidor externo.
+- Latencia y throughput: no disponibles. La inferencia en modo RAG (`test-rag`) procesa 564 tokens frente a 234 en `test-closed`, lo que da una indicación del coste relativo de la recuperación.
 
 ## Comparativa con modelos similares
 
-No se dispone de información sobre modelos comparables en la documentación proporcionada. El adaptador pertenece a una familia propia (`cybermodels` de Hyperion Gray, versión v0.3) con otros adaptadores especializados por tema, pero no se han facilitado datos de esos otros artefactos ni de alternativas de terceros.
+| Modelo | Enfoque | Contexto | Licencia | Disponibilidad |
+|---|---|---|---|---|
+| HyperionGrayAI/cybermodels-api-authz-2.4t | LoRA especializado en autorización de APIs (sobre `qwennifer-flash-2.4t`) | no disponible | Apache 2.0 | Hugging Face (23 descargas, 0 likes) |
+| Modelos generalistas tipo Qwen 2.5 (base común) | LLM general de texto | no disponible en esta ficha | diversa | potente pero no verificado |
+| Adaptadores LoRA de seguridad genéricos | seguridad sin vertical definida | no disponible | diversa | no comparables en detalle |
 
-| Modelo | Parametros | Contexto | Rendimiento | Licencia | Disponibilidad |
-|---|---|---|---|---|---|
-| cybermodels-api-authz-2.4t | No disponible (LoRA rango 4) | No disponible | Top-1 49.57% closed / 77.13% RAG (eval propia) | Apache 2.0 | Hugging Face |
-| Alternativas | No disponible | No disponible | No disponible | No disponible | No disponible |
+No se dispone de evaluación cruzada con alternativas en la información proporcionada; la comparativa estricta de rendimiento, contexto y latencia no está disponible.
 
 ## Limitaciones y advertencias
 
-- Sesgos conocidos: no se documentan sesgos específicos, pero al estar entrenado únicamente en inglés y en un dominio muy estrecho, el comportamiento fuera de ese dominio no está caracterizado.
-- Riesgo de alucinación: el autor no publica tasas de alucinación; en un dominio de seguridad, las respuestas incorrectas sobre validación de JWT u OAuth2 pueden tener consecuencias graves, por lo que se recomienda verificación humana.
-- Limitaciones de contexto e idioma: solo inglés; la longitud de contexto no está especificada.
-- Restricciones de licencia: Apache 2.0 permite uso comercial, pero el modelo base `qwennifer-flash-2.4t` tiene su propia licencia que debe verificarse antes de producción.
-- Caveats para producción: el repositorio tiene 0 descargas y 0 likes en el momento de la consulta, lo que indica ausencia de validación por parte de la comunidad. La evaluación se limita a 234 y 564 tokens de test, muestras muy pequeñas para extraer conclusiones robustas. El adaptador depende del modelo base exacto indicado en la model card.
-- El índice `references.sqlite` debe mantenerse actualizado manualmente; no se indica proceso de actualización.
+- Alcance muy restringido: solo seguridad defensiva y autenticación/autorización de APIs. Fuera de ese dominio el modelo puede degradarse.
+- Solo inglés; no hay soporte declarado de otros idiomas, lo que limita el uso en entornos hispanohablantes.
+- Riesgo de alucinación: siendo un adaptador de conocimiento vertical, las respuestas deben contrastarse con el índice FTS5 y fuentes primarias antes de aplicar mitigaciones en producción.
+- Licencia Apache 2.0 con obligaciones de preservación de avisos; comprobar si el uso comercial del modelo base impone restricciones adicionales no declaradas en esta ficha.
+- El adaptador depende del modelo base `hyperiongray/qwennifer-flash-2.4t`; no es un modelo autónomo.
+- Métricas limitadas a dos condiciones (`test-closed`, `test-rag`); no hay benchmarks generales ni evaluaciones de robustez.
+- Reputación provisional: 23 descargas y 0 likes; conviene revisar `release.json` y `eval/scores.json` antes de adoptarlo en producción.
+- El compromiso de "cero fuga de pasajes" es declarado por el autor; no consta verificación independiente.
 
 ## Enlaces
 
-- Hugging Face: https://huggingface.co/HyperionGrayAI/cybermodels-api-authz-2.4t
+- Modelo en Hugging Face: https://huggingface.co/HyperionGrayAI/cybermodels-api-authz-2.4t
 - Dataset del equipo: https://huggingface.co/datasets/HyperionGrayAI/cybermodels-team
-- Dataset v0.3: https://huggingface.co/datasets/HyperionGrayAI/cybermodels-v0.3
+- Dataset de la versión v0.4: https://huggingface.co/datasets/HyperionGrayAI/cybermodels-v0.4
+- Modelo base referenciado: `hyperiongray/qwennifer-flash-2.4t` (no se proporciona URL directa)
+- Paper, blog, repo de código y demo: no disponibles en la información proporcionada.

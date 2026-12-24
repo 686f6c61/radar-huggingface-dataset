@@ -2,89 +2,91 @@
 
 ## Resumen
 
-exp42-ctc-b1-pinkasreal-k1p-seed43 es un modelo de reconocimiento óptico de caracteres (OCR) manuscrito basado en un lector CTC con backbone ViT, desarrollado por el usuario cyttic dentro de una serie de experimentos denominada "exp42 Pinkas pilot". El modelo se ha entrenado desde cero (finetune from scratch) sobre 12 líneas reales del dataset Pinkas, un corpus de manuscritos hebreos históricos publicado por Rabaev, Kurar Barakat y El-Sana en Zenodo (2019). El identificador del run, `b1_k1_s43`, indica el uso de la semilla 43 y una configuración concreta de bloques y kernels.
+`exp42-ctc-b1-pinkasreal-k1p-seed43` es un modelo de reconocimiento óptico de escritura manuscrita (lector CTC) publicado por el usuario cyttic en Hugging Face. Se trata de un experimento de fine-tuning desde cero sobre el dataset Pinkas (manuscritos históricos hebreos anotados en libros de actas de la comunidad judía de Rodas), con semilla 43 y entrenado con 12 líneas reales del dataset Pinkas correspondientes a una página adaptada.
 
-Se trata de un modelo de investigación de pequeño tamaño (87,3 millones de parámetros) y con un rendimiento muy limitado en su estado actual: sobre el conjunto de desarrollo (3 páginas, 108 líneas) reporta un CER de 0,7720 y un WER de 1,0276 en decodificación greedy. Estos valores indican que el modelo apenas reconoce correctamente una fracción reducida de los caracteres y que el reconocimiento a nivel de palabra es prácticamente nulo, lo que es coherente con un piloto entrenado sobre solo 12 líneas reales.
+El modelo sigue el paradigma CTC (Connectionist Temporal Classification) para transcripción de líneas de texto manuscrito, con un total de 87.279.756 parámetros almacenados en formato safetensors (0,3 GB de repositorio). El objetivo es explorar la adaptación a escritura histórica real con datos escasos, un escenario relevante para proyectos de preservación documental y humanidades digitales que necesitan modelos especializados fuera del dominio de escritura moderna.
 
-Su relevancia es, por tanto, experimental: sirve como línea base reproducible para estudiar el comportamiento de arquitecturas ViT+CTC en dominios de datos escasos y escritura histórica, y como punto de partida para futuros runs de la serie exp42. No está pensado para uso en producción ni para tareas generales de OCR.
+La model card reporta métricas de desarrollo sobre 3 páginas (108 líneas, contraste estirado, decodificación greedy): CER 0,7720 y WER 1,0276. Son cifras altas que reflejan la dificultad del dominio y del régimen de entrenamiento (solo 12 líneas reales), por lo que el modelo debe considerarse un experimento de investigación más que un sistema listo para producción.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | ViT + cabeza CTC (lector CTC con backbone Vision Transformer) |
+| Arquitectura | CTC reader (transcripcion de lineas manuscritas; backbone no detallado) |
 | Parametros totales | 87.279.756 |
 | Parametros activos | no disponible (no es MoE) |
-| Longitud de contexto | no disponible (modelo de visión, entrada por imagen de línea) |
-| Tipos de cuantizacion | no disponible (pesos en safetensors, sin variantes GGUF publicadas) |
-| Idiomas soportados | no disponible (entrenado sobre manuscrito hebreo del dataset Pinkas) |
-| Licencia | MIT |
+| Longitud de contexto | no disponible |
+| Tipos de cuantizacion | no disponible (pesos safetensors; no se publican variantes GGUF) |
+| Idiomas soportados | no disponible en metadatos; el dataset Pinkas contiene textos historicos en hebreo |
+| Licencia | cc-by-nc-sa-4.0 |
 | Formato de pesos | safetensors |
 
 ## Arquitectura y entrenamiento
 
-El modelo sigue un esquema de reconocimiento de texto en imagen de línea: un backbone ViT procesa la imagen de la línea manuscrita y una cabeza de clasificación con pérdida CTC produce la secuencia de caracteres. El nombre del run (`b1_k1_s43`) sugiere una configuración concreta de bloques y kernels del ViT, y la semilla 43 fija la reproducibilidad del entrenamiento. El modelo se ha inicializado desde cero, sin partir de un checkpoint preentrenado, lo que explica en parte su bajo rendimiento con tan pocos datos.
+La model card describe el modelo como un "vit CTC reader", es decir, un lector de líneas basado en arquitectura de vision transformer combinada con una cabeza de clasificación CTC para producir secuencias de caracteres directamente a partir de la imagen de la línea. El backbone concreto, el número de capas, la dimensión oculta, el vocabulario de salida y el tamaño de entrada no están detallados en la información disponible.
 
-El entrenamiento utiliza 12 líneas reales del dataset Pinkas (Rabaev, Kurar Barakat, El-Sana, *The Pinkas Dataset*, Zenodo 2019, CC-BY-4.0). No se dispone de información sobre el número total de tokens, la composición exacta del dataset, ni sobre el uso de técnicas de aumento de datos, RLHF o DPO. El autor reporta en la model card los resultados de evaluación sobre 3 páginas de desarrollo (108 líneas) con contraste estirado y decodificación greedy, junto con los ficheros `results.json`, `dev_predictions.tsv` y el log de entrenamiento incluidos en el repositorio.
+El entrenamiento corresponde al experimento `exp42`, run `b1_k1_s43`: fine-tuning desde cero con semilla 43 y un conjunto de adaptación de 12 líneas reales de 1 página del dataset Pinkas. No se indica el número de tokens, la composición exacta del dataset de entrenamiento ni la aplicación de técnicas de alineamiento como RLHF o DPO (poco habituales en modelos de reconocimiento visual). La evaluación se realiza sobre 3 páginas de desarrollo con 108 líneas, aplicando contraste estirado a las imágenes y decodificación greedy.
 
 ## Capacidades
 
-- Reconocimiento de texto manuscrito en imágenes de línea, específicamente sobre escritura hebrea histórica del dominio Pinkas.
-- Decodificación CTC greedy de secuencias de caracteres a partir de la salida del ViT.
-- Entrenamiento reproducible desde cero con semilla fija (seed 43), orientado a experimentación controlada.
-- No se ha documentado soporte de tool calling, function calling, agentes ni razonamiento multi-paso.
-- No se ha documentado capacidad multilingüe; el dominio de entrenamiento es una única colección de manuscritos hebreos.
-- No dispone de modo thinking, visión general, audio ni otras capacidades especiales más allá del OCR de línea.
+- Reconocimiento de texto manuscrito en imágenes de líneas (OCR/HTR) mediante decodificación CTC.
+- Especialización en escritura histórica del dataset Pinkas (libros de actas manuscritos).
+- Producción de predicciones línea a línea con métricas CER/WER evaluables.
+- No dispone de generación de texto libre, razonamiento, código, matemáticas ni visión general.
+- No soporta tool calling, function calling ni uso como agente.
+- Capacidades multilingües no documentadas; el dominio observado es hebreo histórico.
+- No dispone de modo de razonamiento ni capacidades de audio.
 
 ## Casos de uso
 
-- Línea base reproducible en investigación de OCR histórico: permite comparar futuros runs de la serie exp42 con una configuración y semilla documentadas, aislando el efecto de cambios en datos o arquitectura.
-- Estudio de arquitecturas ViT+CTC en regímenes de datos escasos: con solo 12 líneas de entrenamiento, sirve para analizar curvas de aprendizaje y sobreajuste en dominios de bajo recurso.
-- Evaluación de pipelines de preprocesado de imagen: el uso de contraste estirado en el conjunto de desarrollo permite medir el impacto de técnicas de normalización sobre el CER.
-- Reproducción de experimentos académicos: los ficheros `results.json`, `dev_predictions.tsv` y el log de entrenamiento facilitan la verificación de resultados por terceros.
-- Generación de datos sintéticos o aumentados para el dataset Pinkas: el modelo puede emplearse como referencia débil en esquemas de pseudo-etiquetado dentro de un ciclo de investigación.
-- Docencia y formación: ejemplo práctico y de pequeño tamaño (0,3 GB) para ilustrar el funcionamiento de la pérdida CTC y la decodificación greedy en un entorno controlado.
+- Transcripción archivística de libros de actas históricos: el modelo puede procesar imágenes de líneas manuscritas de documentos como los registros comunitarios del dataset Pinkas para generar transcripciones preliminares que después revisa un paleógrafo. Es adecuado porque está entrenado específicamente sobre ese tipo de escritura, aunque las métricas actuales exigen corrección humana.
+- Experimentación en HTR con datos escasos: sirve como punto de partida para investigar técnicas de adaptación de lectores CTC con muy pocas líneas reales (12 en este run), evaluando cómo varía el CER/WER al ampliar el conjunto de adaptación.
+- Generación de líneas base en proyectos de humanidades digitales: permite obtener una primera transcripción automática de páginas manuscritas para priorizar el trabajo manual de los investigadores.
+- Evaluación comparativa de semillas y configuraciones: al estar etiquetado con semilla 43 y run `b1_k1`, puede usarse junto con otros runs del mismo autor para analizar la varianza del proceso de entrenamiento.
+- Preprocesado de corpus documentales: integrado en un pipeline que aplique estirado de contraste y segmentación de líneas, el modelo puede generar transcripciones candidatas para construir corpus de entrenamiento de modelos mayores.
+- Docencia e investigación en OCR/HTR: el repositorio incluye `results.json`, `dev_predictions.tsv` y el log de entrenamiento, lo que lo convierte en material reproducible para estudiar decodificación CTC y métricas CER/WER en un dominio real.
 
 ## Benchmarks y rendimiento
 
-Resultados reportados por el autor en la model card sobre el conjunto de desarrollo (3 páginas, 108 líneas, contraste estirado, decodificación greedy):
+Métricas reportadas en la model card sobre el conjunto de desarrollo (3 páginas, 108 líneas, contraste estirado, decodificación greedy):
 
 | Metrica | Valor |
 |---|---|
-| CER (Character Error Rate) | 0,7720 |
-| WER (Word Error Rate) | 1,0276 |
+| CER | 0,7720 |
+| WER | 1,0276 |
 
-No se han publicado resultados comparativos con otros modelos en la información disponible.
+No se han publicado resultados de benchmarks comparativos adicionales (MMLU, HumanEval, GSM8K u otros) en la información disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: inferior a 1 GB en precisión completa (87,3 M de parámetros, ~0,35 GB en fp32); el repositorio ocupa 0,3 GB.
-- GPU recomendadas: cualquier GPU consumer moderna es suficiente; no se requiere A100 ni H100.
-- Cabe holgadamente en GPU consumer (RTX 3060, RTX 4090, etc.) e incluso en CPU para inferencia por línea.
-- Opciones de despliegue: carga directa con `transformers` o `safetensors`; no se han publicado variantes GGUF para llama.cpp ni integraciones con Ollama, vLLM o TGI.
-- Latencia y throughput estimados: no disponibles.
+- VRAM estimada para inferencia: con 87,3 millones de parámetros en safetensors de 0,3 GB, la inferencia en precisión completa (fp32) ronda los 0,35-0,5 GB de VRAM teniendo en cuenta activaciones; en fp16/bf16 aproximadamente 0,2-0,3 GB.
+- GPU recomendadas: cualquier GPU con al menos 2 GB de VRAM es suficiente; se ha diseñado como modelo de investigación, por lo que no requiere A100, H100 ni RTX 4090.
+- Cabe en GPU de consumo: sí, en cualquier tarjeta consumer reciente (GTX 1060 6 GB, RTX 3060, RTX 4090) e incluso en CPU para inferencia puntual.
+- Opciones de despliegue: al no publicarse pesos GGUF ni scripts de servicio, no está garantizada la compatibilidad con vLLM, llama.cpp, Ollama o TGI; sería necesaria una implementación propia del backbone ViT + cabeza CTC para servir el modelo.
+- Latencia y throughput estimados: no disponibles en la información proporcionada.
 
 ## Comparativa con modelos similares
 
-No se dispone de información sobre modelos comparables en la documentación proporcionada. Se trata de un piloto experimental de dominio muy específico (manuscrito hebreo histórico) y con un rendimiento muy inferior al de los sistemas OCR comerciales o de investigación estándar, por lo que una comparativa directa no resultaría significativa.
+No se dispone de información sobre modelos comparables de la misma categoría (lectores CTC especializados en el dataset Pinkas) en la información proporcionada.
 
-| Modelo | Parametros | Contexto | CER (dev) | Licencia | Disponibilidad |
+| Modelo | Parametros | Contexto | Rendimiento reportado | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| exp42-ctc-b1-pinkasreal-k1p-seed43 | 87,3 M | no disponible | 0,7720 | MIT | Hugging Face |
+| exp42-ctc-b1-pinkasreal-k1p-seed43 | 87,3 M | no disponible | CER 0,7720 / WER 1,0276 (dev) | cc-by-nc-sa-4.0 | Hugging Face |
 | Alternativas comparables | no disponible | no disponible | no disponible | no disponible | no disponible |
 
 ## Limitaciones y advertencias
 
-- Rendimiento muy bajo: CER de 0,7720 y WER de 1,0276 indican que el modelo falla en la mayoría de caracteres y prácticamente no reconoce palabras completas.
-- Entrenado con solo 12 líneas reales, lo que provoca un sobreajuste severo y una generalización muy limitada a nuevas páginas o estilos de escritura.
-- Dominio restringido al manuscrito hebreo histórico del dataset Pinkas; no es un OCR general ni multilingüe.
-- Riesgo elevado de alucinación en la salida CTC: puede generar secuencias de caracteres plausibles pero incorrectas.
-- No se han documentado sesgos específicos, pero el corpus de entrenamiento es muy reducido y de una única tradición documental.
-- Licencia MIT permite uso comercial, pero el rendimiento actual hace inviable cualquier aplicación en producción sin un reentrenamiento sustancial.
-- No se han publicado variantes cuantizadas ni artefactos de despliegue listos para producción.
+- Métricas de desarrollo muy altas (CER 0,7720 y WER 1,0276): la transcripción automática no es fiable sin revisión humana.
+- Entrenado con solo 12 líneas reales de 1 página adaptada: riesgo elevado de sobreajuste y baja generalización a otras páginas, escritores o estilos caligráficos.
+- Sesgos conocidos: no documentados; al provenir de un único dataset (Pinkas) cabe esperar sesgo hacia el estilo caligráfico y la ortografía de ese corpus.
+- Riesgo de alucinación: en CTC no hay generación libre, pero sí inserciones y sustituciones de caracteres que pueden distorsionar transcripciones históricas.
+- Limitaciones de contexto e idioma: no se documenta el vocabulario de salida ni los idiomas soportados; el dominio observado es hebreo histórico manuscrito.
+- Restricciones de licencia: CC-BY-NC-SA 4.0 prohíbe el uso comercial y exige atribución y compartir igual; cualquier producto comercial que quiera integrar el modelo necesita una licencia alternativa del autor.
+- Caveat para producción: el repositorio carece de pipeline declarado (`Pipeline: no disponible`), no hay tarjetas de inferencia ni demos, y el formato safetensors requiere implementar el cargador específico del backbone CTC.
+- Estado experimental: el nombre (`exp42`, run `b1_k1_s43`) indica que es un run de investigación, no un modelo estabilizado.
 
 ## Enlaces
 
-- Modelo en Hugging Face: https://huggingface.co/cyttic/exp42-ctc-b1-pinkasreal-k1p-seed43
-- Dataset Pinkas (Zenodo, 2019): https://zenodo.org/record/3236200 (referencia citada en la model card; URL exacta no verificada en la información disponible)
-- Repositorio del autor en Hugging Face: https://huggingface.co/cyttic
+- Hugging Face: https://huggingface.co/cyttic/exp42-ctc-b1-pinkasreal-k1p-seed43
+- Dataset citado: Rabaev, Kurar Barakat, El-Sana, *The Pinkas Dataset*, Zenodo 2019 (CC-BY-4.0); el enlace directo a Zenodo no figura en la información proporcionada.
+- Otros enlaces (paper, blog, repositorio, demo): no disponibles en la información proporcionada.

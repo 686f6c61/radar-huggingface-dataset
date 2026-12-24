@@ -1,81 +1,71 @@
 # TEDI-AI/GLM-LORA
 
 ## Resumen
+GLM-LORA es un adaptador LoRA (PEFT) publicado por TEDI-AI sobre el modelo multimodal ATH-MaaS/OvisOCR3, orientado a una tarea muy concreta: convertir imagenes de testigos de sondeo (borehole-log) en JSON estructurado. El autor etiqueta el repositorio con las claves `lora`, `ocr` y `borehole-log`, y documenta que cada entrenamiento se agrupa en una carpeta por fecha, con su propio README de puntuaciones y uso.
 
-GLM-LORA es un adaptador LoRA publicado por TEDI-AI sobre el modelo base ATH-MaaS/OvisOCR3, un modelo multimodal orientado a OCR. El adaptador está especializado en una tarea muy concreta: convertir imágenes de testigos de sondeo (borehole logs, registros geológicos de perforación) en representaciones JSON estructuradas. El repositorio se distribuye como pesos PEFT en formato safetensors bajo licencia Apache 2.0.
+El repositorio tiene un tamano de 280,2 GB, una cifra muy superior a la esperable en un adaptador LoRA al uso, lo que sugiere que incluye pesos completos o checkpoints adicionales ademas del adaptador. No declara pipeline, idiomas soportados ni datos de rendimiento en la informacion disponible.
 
-El modelo no es un modelo fundacional independiente, sino un ajuste fino de bajo rango que debe cargarse junto al modelo base OvisOCR3. Su relevancia es acotada: cubre un nicho técnico (digitalización de registros de perforación en el ámbito de ingeniería geotécnica y minera) donde los pipelines de OCR genéricos suelen fallar por la naturaleza tabular y la simbología específica de estos documentos.
-
-La información pública disponible es muy limitada. La model card está mayoritariamente en vietnamita y remite a subdirectorios con README específicos por ejecución de entrenamiento. No se publican especificaciones de arquitectura del adaptador, número de parámetros entrenados, composición del dataset ni resultados de evaluación.
+Su relevancia es acotada pero especifica: demuestra el ajuste fino de un OCR multimodal con LoRA para un dominio tecnico (registros geologicos de sondeos) y con salida JSON, un patron reutilizable para digitalizacion documental sectorial. La licencia declarada es Apache 2.0.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | LoRA (PEFT) sobre modelo base multimodal OvisOCR3 |
-| Parametros totales | no disponible (adaptador LoRA; el total corresponde al modelo base, no publicado en esta ficha) |
-| Parametros activos | no aplica (no es MoE) |
-| Longitud de contexto | no disponible |
-| Tipos de cuantizacion | no disponible (los pesos del adaptador se publican en safetensors; la cuantizacion depende del modelo base) |
-| Idiomas soportados | no disponible (la model card está en vietnamita; no se declaran idiomas) |
+| Arquitectura | Adaptador LoRA (PEFT) sobre modelo base multimodal ATH-MaaS/OvisOCR3; arquitectura del base no disponible |
+| Parametros totales | No disponible (el adaptador LoRA no declara rango ni numero de parametros entrenables) |
+| Parametros activos | No aplica (no es MoE) |
+| Longitud de contexto | No disponible |
+| Tipos de cuantizacion | No disponible (pesos en safetensors; no se documentan variantes GGUF o cuantizadas) |
+| Idiomas soportados | No disponibles (la model card esta redactada en vietnamita y menciona fechas "ngay VN") |
 | Licencia | apache-2.0 |
-| Formato de pesos | safetensors (adaptador PEFT/LoRA) |
+| Formato de pesos | safetensors (repositorio de libreria PEFT) |
 
 ## Arquitectura y entrenamiento
+El artefacto publicado es un adaptador LoRA sobre `ATH-MaaS/OvisOCR3`, un modelo base de OCR multimodal. La libreria declarada es `peft` y los tags incluyen `lora`, `ocr` y `borehole-log`, lo que indica un ajuste fino supervisado para la transcripcion de tablas y figuras de registros de sondeo a JSON.
 
-Se trata de un adaptador LoRA (Low-Rank Adaptation) entrenado mediante la librería PEFT sobre el modelo base ATH-MaaS/OvisOCR3. No se dispone de información sobre el rango del adaptador, las capas objetivo, el learning rate, el número de pasos ni el tamaño del dataset de entrenamiento. La model card menciona que cada ejecución de entrenamiento se organiza en un directorio con fecha (fecha vietnamita al inicio del entrenamiento) y que cada directorio contiene su propio README con la tabla de métricas y las instrucciones de uso; el único directorio referenciado es `2026-12-08_ovis_0812_moi/`.
-
-La tarea de entrenamiento es la transcripción estructurada de imágenes de testigos de sondeo a JSON, lo que implica aprendizaje de layout, simbología geológica y campos tabulares específicos del dominio. No se documentan técnicas de RLHF, DPO ni innovaciones de decodificación.
+La model card indica que cada ejecucion de entrenamiento se almacena en un directorio fechado (`2026-12-19_ovis_1812_2400/`), donde se incluyen las puntuaciones y las instrucciones de uso. No se detallan en la informacion disponible el numero de tokens de entrenamiento, la composicion del dataset, el uso de RLHF/DPO, el rango del adaptador, la tasa de aprendizaje ni tecnicas de decodificacion. No se ha especificado si el adaptador se aplica solo a la torre de vision, a la de lenguaje o a ambas.
 
 ## Capacidades
-
-- Conversión de imágenes de registros de perforación (borehole logs) a JSON estructurado.
-- Reconocimiento óptico de caracteres (OCR) sobre documentos técnicos del dominio geotécnico.
-- Extracción de campos tabulares y simbología específica de testigos de sondeo.
-- Capacidades generales heredadas del modelo base OvisOCR3 (OCR multimodal), no documentadas en esta ficha.
-- Soporte de tool calling: no disponible.
+- Reconocimiento optico de caracteres (OCR) sobre imagenes de documentos tecnicos, en particular testigos de sondeo (borehole-log).
+- Conversion de contenido visual tabular a salida estructurada en JSON.
+- Ajuste de dominio mediante LoRA sobre un modelo multimodal base (OvisOCR3), por lo que hereda las capacidades del base en la medida en que el adaptador no las degrade; dichas capacidades no estan documentadas en la informacion disponible.
+- Soporte de tool calling / function calling: no disponible.
 - Soporte de agentes y razonamiento multi-paso: no disponible.
-- Capacidades multilingües: no documentadas; la model card está en vietnamita pero no se declaran idiomas soportados.
-- Modo thinking, visión general, audio: no documentado (el modelo base es multimodal de OCR, pero el adaptador está especializado en una única tarea).
+- Capacidades multilingues: no disponibles.
+- Capacidad especial: salida orientada a esquema JSON para registros de perforacion; modo thinking no disponible.
 
 ## Casos de uso
-
-- Digitalización de archivos geotécnicos: convertir escaneos de testigos de sondeo en JSON para su ingestión en bases de datos de proyectos de ingeniería civil y minería, evitando la transcripción manual.
-- Migración de datos históricos: procesar lotes de registros de perforación antiguos en papel para poblar sistemas de información geológica.
-- Control de calidad de sondeos: extraer campos estructurados (profundidad, litología, descripción) y compararlos automáticamente con los datos de campo registrados.
-- Automatización de informes técnicos: generar entradas JSON que alimenten generadores de informes geotécnicos o visores de secciones estratigráficas.
-- Integración en pipelines de exploración minera: extraer datos de campañas de perforación para modelos de recursos o visualización 3D.
-- Archivado y búsqueda: indexar registros de sondeo en formato JSON para permitir búsquedas por litología, profundidad o tipo de material.
+- Digitalizacion de archivos de sondeos: procesar imagenes de borehole-log historicos y convertirlos en JSON para su carga en bases de datos geologicas, evitando transcripcion manual de tablas de litologia y profundidades.
+- Integracion en pipelines ETL de mineria y geotecnia: el adaptador se aplica sobre el OCR base y su salida JSON se valida contra un esquema antes de insertarse en un almacen de datos.
+- Control de calidad de registros perforados: comparar el JSON extraido con registros de campo para detectar discrepancias en cotas, espesores o descripciones litologicas.
+- Extraccion de metadatos para catalogacion: obtener cabeceras, identificadores de pozo y fechas de sondeo en formato estructurado para indexar repositorios documentales.
+- Prototipado de ajuste LoRA en dominio tecnico: servir de referencia reproducible (carpetas fechadas con puntuaciones) para equipos que quieran replicar el flujo sobre otros tipos de documento.
+- Asistencia a geologos en campo: desplegar el adaptador junto al modelo base en una estacion local para convertir fotografias de testigos en JSON revisable, siempre con validacion humana.
 
 ## Benchmarks y rendimiento
-
-No se han publicado resultados de benchmarks en la informacion disponible.
+No se han publicado resultados de benchmarks en la informacion disponible. La model card menciona que las puntuaciones estan en el README de la carpeta `2026-12-19_ovis_1812_2400/`, pero esos valores no forman parte de la informacion proporcionada.
 
 ## Requisitos de hardware
-
-- VRAM estimada para inferencia: no disponible. Depende enteramente del modelo base OvisOCR3, cuyas especificaciones no se detallan en esta ficha. El adaptador LoRA añade una sobrecarga mínima.
-- GPU recomendadas: no disponible para el adaptador; para el modelo base habría que consultar la documentación de ATH-MaaS/OvisOCR3.
-- Compatibilidad con GPU de consumo: no disponible.
-- Opciones de despliegue: el adaptador es compatible con el ecosistema PEFT (transformers + peft). No se documentan integraciones con vLLM, llama.cpp, Ollama o TGI para este adaptador.
-- Latencia y throughput: no disponibles.
+- VRAM para inferencia: no disponible. Depende del modelo base `ATH-MaaS/OvisOCR3`, cuyos parametros y contexto no estan documentados aqui; el tamano del repositorio (280,2 GB) no es un indicador fiable de los requisitos del adaptador.
+- GPU recomendadas: no disponible. Al tratarse de un adaptador LoRA sobre un modelo multimodal, se requiere cargar el base completo; para el ajuste o la inferencia con el base multimodal suelen emplearse GPU con 24 GB o mas (RTX 4090, A100 40/80 GB, H100), pero no hay confirmacion en la informacion disponible.
+- Cabe en GPU de consumo: no confirmable sin conocer el tamano del modelo base.
+- Opciones de despliegue: PEFT (carga del adaptador con `peft`), y los backends que soporten OvisOCR3; vLLM, llama.cpp, Ollama o TGI no estan confirmados en la informacion disponible. El formato safetensors descarta un uso directo con llama.cpp sin conversion.
+- Latencia y throughput estimados: no disponible.
 
 ## Comparativa con modelos similares
-
-No disponible. No se han identificado en la información proporcionada adaptadores LoRA comparables para la tarea específica de conversión de borehole logs a JSON, ni se dispone de datos de rendimiento del modelo base OvisOCR3 que permitan una comparación rigurosa.
+No disponible. No se han proporcionado datos de modelos comparables con la misma tarea (OCR de borehole-log a JSON) ni metricas de rendimiento del adaptador o del modelo base que permitan una comparacion cuantitativa.
 
 ## Limitaciones y advertencias
-
-- Especialización extrema: el adaptador está entrenado para una única tarea (borehole logs a JSON) y no debe esperarse un comportamiento generalista.
-- Dependencia del modelo base: requiere cargar ATH-MaaS/OvisOCR3; el adaptador por sí solo no es funcional.
-- Documentación insuficiente: no se publican métricas, tamaño del dataset, hiperparámetros ni evaluación, lo que impide validar su calidad antes de desplegarlo.
-- Idiomas: no se declaran idiomas soportados; la model card en vietnamita sugiere un contexto de entrenamiento vietnamita, con posible sesgo hacia ese idioma y formato documental.
-- Riesgo de alucinación: como todo modelo generativo aplicado a OCR estructurado, puede inventar valores de campos ausentes o mal interpretados; se recomienda validación posterior y umbrales de confianza.
-- Licencia: Apache 2.0 permite uso comercial, pero debe verificarse la licencia del modelo base OvisOCR3, que puede imponer restricciones adicionales.
-- Fecha de creación futura (2026-12-01) en los metadatos: conviene verificar la integridad y procedencia del repositorio antes de usarlo en producción.
-- Tamaño del repositorio (149.1 GB) desproporcionado para un adaptador LoRA típico: revisar qué contiene realmente el repo antes de descargarlo.
+- El adaptador esta entrenado para un dominio muy concreto (borehole-log a JSON); su rendimiento fuera de ese tipo de documento no esta documentado.
+- Sesgos conocidos: no disponibles. No se describe la composicion del dataset de entrenamiento.
+- Riesgo de alucinacion: no cuantificado. En tareas de OCR con salida JSON existe riesgo de valores inventados o mal alineados en tablas; se recomienda validacion por esquema y revision humana.
+- Idiomas: no declarados. La model card esta en vietnamita y hace referencia a fechas de Vietnam; no hay garantia de soporte de espanol u otros idiomas.
+- La licencia del adaptador es Apache 2.0, pero el uso comercial depende tambien de la licencia del modelo base `ATH-MaaS/OvisOCR3`, que no se proporciona en la informacion disponible y debe verificarse antes de produccion.
+- El tamano del repositorio (280,2 GB) es elevado para un LoRA; conviene revisar que directorios y checkpoints se descargan antes de desplegar.
+- No se documentan requisitos de hardware, contexto maximo ni latencias, por lo que no es posible un dimensionado de produccion fiable con los datos disponibles.
+- Descargas y likes a cero en el momento de la consulta: el repositorio es reciente y sin validacion externa documentada.
 
 ## Enlaces
-
-- Hugging Face: https://huggingface.co/TEDI-AI/GLM-LORA
+- Repositorio en Hugging Face: https://huggingface.co/TEDI-AI/GLM-LORA
+- README de la ejecucion de entrenamiento citado en la model card: https://huggingface.co/TEDI-AI/GLM-LORA/blob/main/2026-12-19_ovis_1812_2400/README.md
 - Modelo base: https://huggingface.co/ATH-MaaS/OvisOCR3
-- Directorio de entrenamiento referenciado: `2026-12-08_ovis_0812_moi/README.md` (dentro del repositorio de Hugging Face)

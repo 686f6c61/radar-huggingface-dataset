@@ -2,88 +2,91 @@
 
 ## Resumen
 
-Solstice Lara LoRA es un adaptador LoRA de rango 16 para el modelo de generacion de imagenes Solstice 62M (variante pixel-art), desarrollado por ThalisAI (thalismind). Su funcion es incorporar al modelo base la capacidad de generar sprites pixel-art de 32x32 del personaje Lara Croft de la saga Tomb Raider, con su trenza larga, dos pistolas y mochila, en la indumentaria, pose y vista que se describan en el prompt.
+Solstice Lara LoRA v2 es un adaptador LoRA para generación de imágenes text-to-image especializado en sprites y retratos de pixel art de la figura de Lara Croft, construido sobre el modelo base Solstice 62M (ThalisAI/solstice-62m-pixel-art). Lo desarrolla ThalisAI y se publica bajo licencia Apache 2.0 para los pesos del adaptador.
 
-El adaptador se entreno sobre 224 sprites sinteticos y se distribuye en formato safetensors (fp32 y bf16). Es relevante porque demuestra un flujo de personalizacion ligero sobre un modelo de difusion pequeno (62M de parametros) que puede ejecutarse en 1,0-1,4 GB de VRAM con el codificador de texto Prism 60M, lo que lo hace viable en GPU de consumo.
+El adaptador permite generar sprites de 32×32 píxeles y retratos del personaje con siete conjuntos de ropa distintos, tanto con proporciones de videojuego como de película, y funciona tanto en modo Regular como Turbo del modelo base. Se trata de un LoRA de rango 16 entrenado sobre 308 sprites sintéticos generados con Krea 2, con un 50 % de preservación de conocimiento previo para limitar el olvido catastrófico del modelo base.
 
-La ficha cubre tanto el adaptador como las caracteristicas del modelo base que condicionan su uso (arquitectura, requisitos y limitaciones).
+Su relevancia es acotada: es un adaptador de personaje de nicho para un modelo base pequeño (62M de parámetros) dentro del ecosistema Solstice de ThalisAI, útil para pipelines de generación procedural de pixel art, prototipado de videojuegos 2D o experimentación con fine-tuning ligero de modelos de difusión compactos.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | LoRA (adaptador de bajo rango) sobre modelo de difusion text-to-image Solstice 62M |
-| Parametros totales | No disponible (LoRA de rango 16; el modelo base tiene 62M) |
-| Parametros activos | No aplica (no es MoE) |
-| Longitud de contexto | No disponible (modelo text-to-image, no de lenguaje) |
-| Tipos de cuantizacion | No disponible; pesos en fp32 y bf16 |
-| Idiomas soportados | No disponible (prompts en ingles segun los ejemplos de la model card) |
-| Licencia | Apache 2.0 (pesos); derechos del personaje sujetos a la seccion "Sources and rights" |
-| Formato de pesos | safetensors (`lara.safetensors` fp32, `lara.bf16.safetensors` bf16) |
-| Version | d62-1211 (2026-12-16) |
-| Modelo base | ThalisAI/solstice-62m-pixel-art (release d62-1211, Regular; compatible con Turbo) |
-| Pipeline | text-to-image |
-| Tamano del repo | 0.0 GB (segun metadatos de Hugging Face) |
+| Arquitectura | LoRA (Low-Rank Adaptation) sobre modelo de difusión text-to-image (Solstice 62M) |
+| Parametros totales | no disponible (rango LoRA 16, alpha 16, en capas de atención y MLP) |
+| Parametros activos | no disponible |
+| Longitud de contexto | no disponible |
+| Tipos de cuantizacion | fp32 y bf16 (ficheros lara.safetensors y lara.bf16.safetensors) |
+| Idiomas soportados | no disponible |
+| Licencia | Apache 2.0 (pesos del adaptador) |
+| Formato de pesos | safetensors |
 
 ## Arquitectura y entrenamiento
 
-El adaptador es un LoRA de rango 16 que se acopla a los pesos del modelo base Solstice 62M en su release d62-1211. El modelo base es un generador text-to-image de 62M de parametros especializado en pixel-art de 32x32; la model card no detalla la arquitectura interna (tipo de difusion, UNet o transformer) ni el numero de pasos de entrenamiento del modelo base.
+El adaptador es un LoRA de rango 16 y alpha 16 aplicado a las capas de atención y MLP del modelo base Solstice 62M, un modelo text-to-image compacto de 62 millones de parámetros orientado a pixel art. El entrenamiento se realizó sobre 352 sprites sintéticos generados con Krea 2, de los cuales 308 se usaron para entrenamiento (incluyendo 98 retratos) y 44 quedaron como conjunto de validación.
 
-El LoRA se entreno sobre 224 sprites sinteticos de Lara Croft con captions que describen indumentaria, proporciones, encuadre y vista. La model card documenta dos palabras clave de control: `game proportions` (cabeza grande y cuerpo corto, estilo sprite clasico) y `film proportions` (figura esbelta y cabeza pequena). Se recomienda fuerza 1.0; en los modelos Turbo el efecto puede ser mas intenso y conviene reducir la fuerza. El adaptador solo encaja con los pesos d62-1211.
+El entrenamiento se detuvo en el paso 1.250 de 2.000 planificados. La pérdida de validación pasó de 0,1237 a 0,0826. Con un 50 % de preservación de conocimiento previo, la pérdida sobre 256 sprites ordinarios (sin el nombre del personaje) cambió un +3,25 % respecto al modelo base; el autor indica explícitamente que esta métrica mide deriva del modelo base, no fidelidad al personaje. El adaptador se activa colocando "Lara Croft" al inicio del prompt y funciona con fuerza 1.0 tanto en modo Regular como Turbo.
 
 ## Capacidades
 
-- Generacion de sprites pixel-art de 32x32 del personaje Lara Croft a partir de prompts en texto.
-- Control de proporciones mediante las palabras clave `game proportions` y `film proportions`.
-- Soporte de cinco indumentarias documentadas en las captions de entrenamiento: Classic, Cold weather, Wetsuit, Explorer y Modern; la model card indica que indumentarias no incluidas en la tabla tambien funcionan.
-- Vistas y encuadres: frontal, tres cuartos, lateral y trasera; sprites de cuerpo completo y retratos de cabeza y hombros.
-- No se documenta soporte de tool calling, agentes, razonamiento multi-paso, vision, audio ni modo thinking (no aplica a un modelo text-to-image).
-- Capacidades multilingues: no disponibles; los ejemplos de prompt estan en ingles.
+- Generación text-to-image de sprites pixel art de 32×32 píxeles y retratos de personaje.
+- Siete conjuntos de ropa predefinidos (tank top teal, cazadora bomber, neopreno, camisa blanca, equipación de escalada con arco, bikini, top deportivo).
+- Dos variantes de proporciones: "game proportions" (cabeza más grande, cuerpo más corto) y "film proportions" (figura más alta), además de retratos sin proporciones.
+- Vistas controlables por prompt: cuerpo completo de pie, vista frontal, vista trasera, tres cuartos, retrato cabeza y hombros.
+- Compatibilidad con modo Regular y Turbo del modelo base Solstice 62M.
+- Uso mediante nodo LoRA en Pixel Art Nodes (ComfyUI) o mediante el script generate.py del modelo base.
+- No se documentan capacidades de tool calling, agentes, razonamiento multilingüe ni modalidades distintas de imagen.
 
 ## Casos de uso
 
-- Generacion de assets para videojuegos retro: producir sprites de 32x32 de un personaje concreto en varias poses y vistas para prototipos o juegos indie, aprovechando que el modelo base cabe en GPU de consumo.
-- Creacion de hojas de personaje (character sheets): combinar prompts con vistas frontal, tres cuartos, lateral y trasera para obtener un conjunto coherente de sprites del mismo personaje.
-- Iteracion rapida de indumentaria: cambiar las palabras de vestuario (bomber jacket, wetsuit, cargo trousers, etc.) para explorar variantes sin reentrenar el adaptador.
-- Prototipado de arte pixel-art en pipelines de diseno: integrar el LoRA en ComfyUI mediante Pixel Art Nodes para generar variantes dentro de un flujo de trabajo visual.
-- Educacion y demostracion de LoRA: servir como ejemplo reproducible de adaptacion de bajo rango sobre un modelo de difusion pequeno, con codigo de generacion incluido en el repo base.
-- Generacion de retratos pixel-art para avatares o iconos: usar los prompts de retrato de cabeza y hombros documentados en la model card.
-- Experimentacion con control de proporciones: comparar `game proportions` frente a `film proportions` para estudiar el efecto de palabras clave en el modelo base.
+- Prototipado rápido de personajes para videojuegos 2D: generar hojas de sprites de 32×32 con distintas orientaciones y vestuario en segundos, usando el modelo base de 62M de parámetros, que es lo bastante ligero para ejecutarse en hardware modesto.
+- Generación de retratos de diálogo: los 98 retratos incluidos en el conjunto de entrenamiento permiten producir retratos cabeza y hombros en vista tres cuartos para ventanas de conversación de juegos pixel art.
+- Iteración de vestuario en fases de diseño: la tabla de outfits del adaptador permite comparar siete conjuntos de ropa con prompts estandarizados para evaluar legibilidad de silueta a 32×32 píxeles.
+- Automatización de assets en pipelines de CI: al ser un LoRA sobre un modelo de 62M con pesos fp32/bf16 de tamaño reducido, puede integrarse en scripts de generación por lotes con semillas fijas para assets reproducibles.
+- Experimentación académica con fine-tuning LoRA: el adaptador sirve como caso de estudio de adaptación de personaje con preservación de conocimiento previo (50 % prior preservation) y medición de deriva sobre prompts no relacionados (+3,25 % de pérdida).
+- Exploración en atlas interactivos: los enlaces a Solstice LoRA Atlas y Solstice Embedding Atlas permiten inspeccionar pesos LoRA y embeddings de prompt del adaptador antes de utilizarlo.
+- Generación de variantes en modo Turbo: el mismo adaptador funciona en modo Turbo del modelo base, útil cuando se necesita una pasada rápida de previsualización antes de fijar semillas.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible.
+No se han publicado resultados de benchmarks en la informacion disponible. El autor solo reporta métricas de entrenamiento: pérdida de validación de 0,1237 a 0,0826 en el paso 1.250 de 2.000, y un cambio de +3,25 % de pérdida sobre 256 sprites sin el nombre del personaje respecto al modelo base.
 
 ## Requisitos de hardware
 
-- VRAM estimada: 1,0-1,4 GB de GPU con el codificador de texto Prism 60M (`--text-encoder prism-60m`); el codificador de texto por defecto es gated y su requisito de memoria no se detalla.
-- GPU recomendadas: no se especifican modelos concretos; por el rango de VRAM, cabe en GPU de consumo (cualquier GPU con al menos 2 GB de VRAM, aunque no se confirma oficialmente).
-- Despliegue: script `generate.py` del repo base Solstice 62M; integracion en ComfyUI mediante el nodo LoRA de Pixel Art Nodes.
+- VRAM estimada: no disponible en la documentación; al tratarse de un LoRA sobre un modelo de difusión de 62M de parámetros, el requisito dominante es el del modelo base Solstice 62M, no el del adaptador.
+- GPU recomendadas: no disponibles.
+- Cabida en GPU de consumo: no disponible; el tamaño de 62M de parámetros del modelo base sugiere viabilidad en GPU de consumo, pero no se aportan cifras.
+- Opciones de despliegue: nodo LoRA de Pixel Art Nodes para ComfyUI; script generate.py del repositorio del modelo base con los argumentos --lora, --prompt, --seed y --output.
 - Latencia y throughput: no disponibles.
-- El LoRA se distribuye en fp32 y bf16; la version bf16 ocupa la mitad.
-- El adaptador solo es compatible con los pesos d62-1211 del modelo base.
 
 ## Comparativa con modelos similares
 
-No disponible. La informacion proporcionada no incluye modelos comparables de la misma categoria (LoRA de personaje para modelos text-to-image pixel-art).
+| Modelo | Tipo | Parametros | Contexto | Licencia | Disponibilidad |
+|---|---|---|---|---|---|
+| Solstice Lara LoRA v2 | LoRA sobre modelo de difusión pixel art | Adaptador rango 16 sobre base de 62M | no disponible | Apache 2.0 (adaptador) | Hugging Face (ThalisAI) |
+| Solstice 62M Pixel Art (modelo base) | Modelo text-to-image pixel art | 62M | no disponible | no disponible en la información | Hugging Face (ThalisAI) |
+| Krea 2 Pixel Art LoRAs | LoRA sobre Krea 2 | no disponible | no disponible | no disponible | Hugging Face (ThalisAI/Krea-2-Pixel-Art-LoRAs) |
+
+No se han identificado en la información proporcionada otros adaptadores LoRA de personajes pixel art comparables en parámetros o rendimiento.
 
 ## Limitaciones y advertencias
 
-- El LoRA solo encaja con los pesos d62-1211 de Solstice 62M; no es portable a otras versiones.
-- En los modelos Turbo el efecto puede ser mas fuerte de lo esperado y requiere bajar la fuerza del adaptador.
-- La direccion y la pose varian segun la semilla, incluso con el mismo prompt.
-- En prompts sin la palabra clave `Lara Croft` pueden aparecer pixeles sueltos o artefactos (la model card muestra un ejemplo con una manzana).
-- Los retratos se entrenaron sin palabra clave de proporciones; incluirla en retratos no esta recomendado.
-- La licencia Apache 2.0 cubre los pesos, pero los derechos sobre el personaje Lara Croft quedan sujetos a la seccion "Sources and rights" de la model card, no incluida en la informacion disponible; para uso comercial conviene revisarla.
-- Riesgo de sesgos y alucinacion: no documentado en la informacion disponible.
-- Idiomas: solo se documentan prompts en ingles.
-- El modelo base tiene 62M de parametros, por lo que la fidelidad y el detalle estan limitados a sprites de 32x32.
+- El adaptador está entrenado sobre sprites sintéticos generados con Krea 2, no sobre material original; la fidelidad al personaje puede diferir respecto a representaciones canónicas.
+- El autor advierte que la trenza se distingue mejor que la mochila pequeña en vistas traseras, que un abrigo de invierno puede parecer armadura y que algunas vistas frontales se giran ligeramente de lado.
+- La métrica de deriva (+3,25 % de pérdida en prompts sin el nombre) mide olvido del modelo base, no calidad de la semejanza del personaje.
+- Lara Croft es un personaje de Tomb Raider propiedad de sus titulares; el repositorio no está afiliado ni respaldado por ellos y la licencia Apache 2.0 sobre los pesos no otorga derechos sobre el personaje, nombre o imagen. Es imprescindible revisar las normas aplicables, especialmente para uso comercial.
+- Las licencias de Krea 2 y del pixel-art LoRA de Krea 2 aplican por separado a esas herramientas.
+- Al ser un LoRA, requiere cargar el modelo base Solstice 62M; no es un modelo autónomo.
+- El entrenamiento se detuvo en el paso 1.250 de 2.000 planificados, por lo que el adaptador no está completamente entrenado.
+- El repositorio indica un tamaño de 0.0 GB y no constan descargas ni likes en el momento de la consulta.
 
 ## Enlaces
 
-- Repositorio Hugging Face del LoRA: https://huggingface.co/ThalisAI/solstice-lara-lora
+- Hugging Face del adaptador: https://huggingface.co/ThalisAI/solstice-lara-lora
 - Modelo base: https://huggingface.co/ThalisAI/solstice-62m-pixel-art
-- Codificador de texto Prism 60M: https://huggingface.co/ThalisAI/solstice-prism-60m-t5gemma2b
-- Nodos de ComfyUI: https://github.com/thalismind/comfyui-pixel-art-nodes
-- Autor: https://github.com/thalismind
-- Listado de LoRAs para Solstice 62M: https://huggingface.co/models?other=base_model:adapter:ThalisAI/solstice-62m-pixel-art
+- Solstice LoRA Atlas: https://thalismind.github.io/solstice-lora-atlas/#lora=lara
+- Solstice Embedding Atlas: https://thalismind.github.io/solstice-embedding-atlas/
+- Pixel Art Nodes (ComfyUI): https://github.com/thalismind/comfyui-pixel-art-nodes
+- Krea 2 Pixel Art LoRAs: https://huggingface.co/ThalisAI/Krea-2-Pixel-Art-LoRAs
+- Pesos fp32: https://huggingface.co/ThalisAI/solstice-lara-croft-lora/resolve/main/lara.safetensors
+- Pesos bf16: https://huggingface.co/ThalisAI/solstice-lara-croft-lora/resolve/main/lara.bf16.safetensors

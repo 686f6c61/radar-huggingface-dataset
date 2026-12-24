@@ -41,6 +41,13 @@
   "removal_pattern": null,
   "renamed_to": null,
   "renamed_at": null,
-  "benchmarks": [],
+  "benchmarks": [
+    {
+      "task": "Reinforcement Learning",
+      "dataset": "ML-Agents-SoccerTwos",
+      "metric": "mean_reward",
+      "value": 0
+    }
+  ],
   "sources": []
 }

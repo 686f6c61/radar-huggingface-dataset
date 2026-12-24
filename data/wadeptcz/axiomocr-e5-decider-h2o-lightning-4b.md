@@ -2,104 +2,99 @@
 
 ## Resumen
 
-AxiomOCR E5 es la quinta variante de una tubería de OCR y extracción de campos para documentos financieros taiwaneses (facturas y recibos) desarrollada por el usuario independiente WadePTCZ. No es un modelo único, sino un paquete de inferencia que combina detectores y reconocedores PaddleOCR (PP-OCRv6_medium_det, PP-OCRv6_medium_rec y ch_RepSVTR_rec) con un modelo de decisión de 4B parámetros, H2O-Lightning-4B de H2O.ai, que actúa exclusivamente como selector entre candidatos ya generados por las etapas previas.
+AxiomOCR E5 es una variante de una tubería de OCR y extracción de campos para documentos taiwaneses (facturas, recibos y justificantes de gasto) que combina PaddleOCR con un modelo de decisión de 4B parámetros. Lo desarrolla WadePTCZ y se publica como un repositorio de Hugging Face de 9,5 GB que empaqueta pesos de terceros sin modificar: los detectores y reconocedores PP-OCRv6 de PaddlePaddle, el reconocedor auxiliar ch_RepSVTR_rec y el modelo H2O-Lightning-4B (base Qwen/Qwen3.5-4B) de H2O.ai. La librería declarada es paddleocr y la tarea image-to-text.
 
-La innovación clave es el enfoque "knowledge-first": la tubería E4 (solver de restricciones de dominio más capa de conocimiento con el registro fiscal taiwanés) resuelve la mayoría de campos; solo los campos ambiguos se envían al modelo de decisión, que evalúa opciones mediante probabilidades de la letra de opción en lugar de generar texto libre. Esto elimina el riesgo de alucinación de caracteres nuevos y reduce el coste computacional frente a un VLM completo.
+El problema que resuelve es la ambigüedad residual en la extracción de campos: tras las fases E1 a E4 (OCR, voto multitrayectoria, CTC con conjunto de caracteres restringido, resolución de restricciones y capa de conocimiento de dominio), el modelo de decisión solo interviene sobre los campos que siguen siendo ambiguos. No genera texto: presenta las candidatas existentes como opciones de una pregunta de opción múltiple y elige según la probabilidad del token de la letra correspondiente. Es relevante por su enfoque "knowledge-first" y por publicar resultados negativos de forma explícita: en documentos reales no se midió mejora respecto a E4K.
 
-El modelo es relevante para quienes necesitan extracción estructurada de datos de facturas con garantías de trazabilidad y sin generación libre. Requiere GPU NVIDIA con aproximadamente 9 GB de VRAM y depende obligatoriamente del repositorio E4. La licencia es mixta: los pesos de terceros son Apache-2.0, pero los parámetros propios del proyecto no tienen licencia seleccionada todavía.
+El modelo depende de E4 (AxiomOCR-E4-constraint-solver), con el que comparte los modelos PaddleOCR y los datos de la capa de conocimiento. Requiere GPU NVIDIA (unos 9 GB) o un modo CPU muy lento.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Tubería híbrida: detección DB (LCNetV4 + RepLKFPN), reconocimiento CTC (LCNetV4 + EncoderWithLightSVTR), segundo reconocedor SVTRv2 y modelo de decisión transformer decoder-only (H2O-Lightning-4B, base Qwen3.5-4B) |
-| Parametros totales | Detector 15,5M; reconocedor principal 19M; segundo reconocedor ~6,3M; modelo de decisión 4B (total del paquete ~4,04B) |
-| Parametros activos | No aplica (no es MoE) |
+| Arquitectura | Tuberia OCR (LCNetV4 + RepLKFPN + DB head para deteccion; LCNetV4 + EncoderWithLightSVTR + CTC para reconocimiento) mas modelo de decision transformer de 4B (H2O-Lightning-4B, base Qwen/Qwen3.5-4B) |
+| Parametros totales | No disponible como cifra unica; componentes: 15,5M (deteccion), 19M (reconocimiento), ~6,3M (ch_RepSVTR_rec) y 4B (modelo de decision) |
+| Parametros activos | No disponible |
 | Longitud de contexto | No disponible |
-| Tipos de cuantizacion | No disponible (pesos en safetensors sin cuantizaciones publicadas) |
-| Idiomas soportados | Chino (zh) e inglés (en) |
-| Licencia | Mixta: pesos de terceros Apache-2.0; parámetros propios del proyecto sin licencia seleccionada (denominada "axiomocr-mixed") |
-| Formato de pesos | Safetensors (61 archivos, 8,9 GB; repo de 9,5 GB) |
+| Tipos de cuantizacion | No disponible (pesos safetensors en el repositorio) |
+| Idiomas soportados | zh, en |
+| Licencia | other (axiomocr-mixed); pesos de terceros bajo Apache-2.0; parametros propios del proyecto con derechos reservados y licencia sin elegir |
+| Formato de pesos | safetensors |
+| Tamano del repositorio | 9,5 GB (61 ficheros; la model card indica 8,9 GB) |
 
 ## Arquitectura y entrenamiento
 
-La tubería sigue un diseño en cascada de cinco etapas (E1 a E5). E1 realiza OCR de página completa con PaddleOCR; E1b reconoce cada campo una sola vez; E2 aplica aumentos de test-time con voto multi-pista; E3 usa CTC con conjunto de caracteres restringido y N-best; E4 añade un solver de restricciones de dominio y una capa de conocimiento basada en el registro fiscal taiwanés (registry.sqlite). E5 incorpora el modelo de decisión H2O-Lightning-4B, que recibe recortes ajustados de la imagen y formula preguntas de opción múltiple con orden aleatorizado para mitigar sesgos posicionales. El modelo no genera texto: se extrae la probabilidad de cada letra de opción y se selecciona la más probable, y solo se sustituye un valor cuando hay evidencia suficiente.
+La arquitectura es una tubería híbrida en cascada, no un VLM generativo. El detector PP-OCRv6_medium_det usa una columna LCNetV4 con cuello RepLKFPN y cabeza de segmentación DB; el reconocedor PP-OCRv6_medium_rec emplea LCNetV4, un codificador EncoderWithLightSVTR y una cabeza CTC. Un segundo reconocedor (ch_RepSVTR_rec) actúa como trayectoria adicional para campos de tipo fecha, recortando con un 20 % extra arriba y abajo y eligiendo el resultado mediante gramática de fechas. Las fases E2 a E4 añaden votación multitrayectoria, CTC con alfabeto restringido y N-best, resolución de restricciones de dominio y una capa de conocimiento basada en el registro de contribuyentes del Ministerio de Hacienda de Taiwán.
 
-No se dispone de información sobre el número de tokens de entrenamiento ni sobre si hubo RLHF o DPO en el modelo de decisión; H2O-Lightning-4B se usa tal cual, sin modificar sus pesos. El proyecto sí entrena o ajusta componentes propios: el gate JSON (E5_gate.json), los parámetros del solver, un ranker en formato pickle (kie_ranker.pkl, scikit-learn) y un modelo LiLT para nombres de comercio. Los reconocedores PaddleOCR se usan en su versión oficial sin modificación, verificable mediante archivos SHA256SUMS.txt.
+El modelo de decisión es H2O-Lightning-4B, de H2O.ai, con base Qwen/Qwen3.5-4B y licencia Apache-2.0. Se aplica únicamente después de la capa de conocimiento: los campos con evidencia suficiente no se consultan y solo se cambian valores cuando hay confianza. La entrada son recortes muy ajustados de la región del campo, con las opciones reordenadas para evitar sesgo de posición, y el modelo no produce texto nuevo en ningún caso. No se dispone de datos sobre el número de tokens de entrenamiento, la composición del conjunto de datos ni el uso de RLHF o DPO.
 
 ## Capacidades
 
-- Detección y reconocimiento de texto en imágenes y PDF de facturas y recibos taiwaneses, con soporte de chino e inglés.
-- Extracción de campos clave (key information extraction): fechas, totales, vendedor, número de identificación fiscal y otros slots de esquema.
-- Resolución de ambigüedades mediante selección entre candidatos existentes, sin generación de caracteres nuevos.
-- Segunda lectura de campos de fecha con un reconocedor alternativo (ch_RepSVTR_rec) para generar candidatos adicionales.
-- Capa de conocimiento con el registro nacional de contribuyentes de Taiwán para validar y corregir valores.
-- Soporte de PDF multipágina: cada página se procesa como una imagen independiente.
-- Detección opcional de casillas (checkboxes), QR de factura electrónica y aumento de resolución de imagen.
-- Salida JSON estructurada y uniforme entre todas las variantes E1-E6, con trazabilidad por sistema en cada campo.
-- No soporta tool calling, agentes, razonamiento multi-paso general ni visión más allá del OCR de documentos.
+- Detección y reconocimiento óptico de caracteres sobre imágenes y PDF paginados (una imagen por página).
+- Extracción de campos clave de facturas y recibos: fecha, total, vendedor, número de contribuyente y otros slots de verificación.
+- Resolución de restricciones de dominio y consulta a una capa de conocimiento con el registro fiscal taiwanés (registry.sqlite).
+- Selección de candidatas mediante probabilidades del token de opción (sin generación de texto nuevo).
+- Soporte de múltiples sistemas en la misma salida JSON (E1, E1b, E2, E3, E4, E5, E6) y banderas de comprobación de restricciones.
+- Capacidades opcionales de reescalado de imagen y lectura de QR de factura electrónica.
+- Interfaz web local (app FastAPI en http://127.0.0.1:8000/demo) y API Python.
+- No incluye generación de texto libre, razonamiento general, tool calling ni agentes.
 
 ## Casos de uso
 
-- Automatización de contabilidad en pymes taiwanesas: la tubería extrae fecha, total, vendedor y número de identificación fiscal de facturas escaneadas y las valida contra el registro fiscal, reduciendo la introducción manual de datos.
-- Procesamiento masivo de recibos de gastos: el modelo de decisión solo interviene en campos ambiguos, lo que permite procesar lotes grandes con revisión humana únicamente en los casos marcados por el gate (0,04 campos por página enviados a revisión en el conjunto sintético de referencia).
-- Digitalización de archivos históricos de facturas: el soporte de PDF multipágina y la salida JSON por página facilitan la ingesta en bases de datos o sistemas ERP.
-- Validación de proveedores: la capa de conocimiento con el registro de contribuyentes permite verificar que el número de identificación fiscal del vendedor existe y coincide con el nombre detectado.
-- Auditoría fiscal con trazabilidad: cada campo incluye los valores de las siete variantes (E1-E6) y las banderas de restricciones, lo que permite reconstruir por qué se eligió un valor concreto.
-- Integración en aplicaciones web internas: el repositorio incluye una aplicación web (FastAPI en el puerto 8000) que acepta imágenes o PDF y devuelve el JSON estructurado, útil para prototipos y demos.
-- Extracción de datos para conciliación bancaria: los slots de total y fecha, validados por restricciones de dominio, alimentan sistemas de conciliación con menos errores de transcripción.
+- Verificación de gastos de empresa en Taiwán: la tubería extrae fecha, importe, vendedor y número de contribuyente de recibos y justificantes, aplicando las restricciones de dominio de E4 y consultando el registro fiscal para validar el vendedor.
+- Auditoría de facturas electrónicas: lectura opcional del QR de factura electrónica junto con la OCR de la página, sirviendo como comprobación cruzada de los campos extraídos.
+- Digitalización archivística de documentación contable en chino e inglés: procesamiento por lotes con salida JSON homogénea con cajas, líneas y puntuaciones por página.
+- Control de calidad de OCR en producción: la salida por página incluye métricas de tiempo, plan y banderas de restricciones, lo que permite monitorizar tasas de envío a revisión humana (según la model card, 0,04 campos por página con α = 1 % en el conjunto sintético).
+- Prototipado de pipelines KIE con comparación de sistemas: el repositorio concentra las variantes E1 a E6 en el mismo formato de salida, permitiendo medir el impacto de añadir el modelo de decisión frente a la solución puramente basada en restricciones.
+- Integración en aplicaciones de back office: carga de modelos locales con `webapp/model_paths.py` y consumo desde Python mediante `Pipeline`, `load_document` y `decide_page`, sin dependencia de API externa.
 
 ## Benchmarks y rendimiento
 
-| Conjunto / metrica | Resultado | Notas |
-|---|---|---|
-| Conjunto sintético taiwanés PO | 99,70% | Con α = 1%, 0,04 campos por página enviados a revisión humana |
-| Comparación con E4K en 6 conjuntos (3.137 pares) | No peor que E4K en ningún caso | Comparación por pares |
+| Conjunto | Resultado declarado |
+|---|---|
+| Conjunto sintético PO de Taiwán (posiciones de campo dadas por plantilla) | 99,70 %; con α = 1 %, 0,04 campos por página enviados a revisión humana |
+| 6 conjuntos, 3.137 comparaciones emparejadas | E5 no es peor que E4K en ninguna comparación |
+| Phase 22: 10 documentos reales NTNU (campos de verificación) | ±0 respecto a E4K |
+| Second batch: 37 documentos reales taiwaneses no vistos | ±0 respecto a E4K |
+| Emparejamiento clave → valor | No afectado por el modelo de decisión |
 
-Los datos proceden de la model card del autor y se refieren a un conjunto sintético; los conjuntos de desarrollo y test se etiquetan como tales en el repositorio GitHub (findings.md). No se han publicado resultados en benchmarks estándar como MMLU, HumanEval o GSM8K, que no aplican a esta tarea.
+La model card indica explícitamente que en documentos reales no se observó un efecto medible. No se publican en la información disponible resultados de MMLU, HumanEval, GSM8K u otros benchmarks estándar.
 
 ## Requisitos de hardware
 
-- VRAM estimada: aproximadamente 9 GB para la tubería completa con el modelo de decisión de 4B en precisión completa; el modo CPU es funcional pero muy lento.
-- GPU recomendadas: NVIDIA con al menos 9-12 GB de VRAM; una RTX 3060 de 12 GB o RTX 4070 deberían ser suficientes para el modelo de decisión, aunque no se especifican modelos concretos probados.
-- Cabe en GPU de consumo: sí, siempre que disponga de 9 GB o más de VRAM; las GPU de 8 GB no son suficientes para la variante E5.
-- Opciones de despliegue: la aplicación web incluida (webapp/app.py) y el runner de Python; no se documenta soporte para vLLM, llama.cpp, Ollama ni TGI.
-- Latencia y throughput: no disponibles; la model card solo indica que el modo CPU es "muy lento" y que E5 requiere GPU.
+- GPU NVIDIA aproximadamente 9 GB de VRAM para la fase de decisión con H2O-Lightning-4B; se menciona un modo CPU muy lento.
+- El repositorio completo ocupa 9,5 GB en disco; la model card indica 8,9 GB de contenido (61 ficheros).
+- Existe una dependencia obligatoria con el repositorio E4 (WadePTCZ/AxiomOCR-E4-constraint-solver), que debe descargarse y cuyos datos (knowledge/registry.sqlite, kie_ranker.pkl y webapp_data) hay que copiar al directorio de la aplicación.
+- Opciones de despliegue contempladas: ejecución local con Python (dependencias en requirements.txt) y servidor web FastAPI incluido (webapp/app.py). No se documentan integraciones con vLLM, llama.cpp, Ollama ni TGI.
+- No se publican cifras concretas de latencia ni throughput.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Enfoque | Licencia | Disponibilidad |
+| Modelo | Parametros | Contexto | Licencia | Disponibilidad | Notas |
 |---|---|---|---|---|---|
-| AxiomOCR E5 | ~4,04B (tubería) | No disponible | OCR PaddleOCR + solver de restricciones + selector 4B | Mixta (propia sin definir + Apache-2.0) | Hugging Face, 0 descargas |
-| AxiomOCR E4 | ~40M (solo PaddleOCR) | No disponible | OCR + solver de restricciones, sin VLM | Mixta | Hugging Face |
-| AxiomOCR E6 | ~4,04B + OCRia-1 | No disponible | Doble lector: E4/E5 + OCRia-1 | Mixta | Hugging Face |
-| H2O-Lightning-4B | 4B | No disponible | LLM decoder-only base Qwen3.5-4B | Apache-2.0 | Hugging Face (h2oai) |
-
-La comparación con modelos de OCR genéricos o VLMs de extracción de documentos no está disponible en la información proporcionada. E5 se distingue de E4 por añadir el selector de 4B y de E6 por no incluir el segundo lector VLM.
+| AxiomOCR E5 | 4B (decision) + ~40M (OCR) | no disponible | oxygen-mixed (axiomocr-mixed), terceros Apache-2.0 | Hugging Face, código en GitHub | Requiere E4; enfocado a documentos taiwaneses |
+| AxiomOCR E4 | ~40M (solo OCR) | no disponible | same project terms | Hugging Face | Mismo pipeline sin modelo de decisión; base de E5 |
+| H2O-Lightning-4B | 4B | no disponible | Apache-2.0 | Hugging Face (h2oai/h2o-lightning-4b) | Modelo base incluido en E5, sin modificar |
+| PP-OCRv6_medium (det + rec) | 15,5M + 19M | no disponible | Apache-2.0 | Hugging Face (PaddlePaddle) | Componentes OCR del pipeline; no realizan extracción de campos |
 
 ## Limitaciones y advertencias
 
-- Dependencia obligatoria del repositorio E4: sin sus datos (registry.sqlite, kie_ranker.pkl, webapp_data) la tubería E5 no funciona.
-- El modelo de decisión no genera texto nuevo; si todos los candidatos son incorrectos, el selector no puede corregirlos.
-- Idiomas limitados a chino e inglés y dominio limitado a documentos financieros taiwaneses; no es un OCR generalista.
-- Los resultados de 99,70% proceden de un conjunto sintético, no de datos reales; el rendimiento en producción puede diferir.
-- Licencia ambigua: los parámetros propios del proyecto no tienen licencia seleccionada, lo que impide un uso comercial claro sin contactar con el autor.
-- El archivo kie_ranker.pkl es un pickle de scikit-learn y debe cargarse solo desde fuentes de confianza por riesgo de ejecución de código.
-- Riesgo de alucinación bajo en la selección de opciones, pero la capa de conocimiento depende de la actualización del registro fiscal taiwanés.
-- Sin datos publicados sobre sesgos, latencia, throughput ni comportamiento con imágenes de baja calidad.
-- Cero descargas y cero likes en Hugging Face en la fecha de consulta; proyecto muy reciente y sin validación independiente.
+- Los resultados positivos (99,70 %) provienen de un conjunto sintético con posiciones de campo dadas por plantilla; en documentos reales la mejora medible respecto a E4K es nula.
+- El modelo de decisión no genera texto: solo elige entre candidatas existentes; si la respuesta correcta no está entre ellas, no la recupera.
+- Idiomas limitados a chino e inglés; los documentos analizados son específicamente taiwaneses (registro fiscal del Ministerio de Hacienda), por lo que su uso fuera de ese dominio no está validado.
+- Licencia mixta: los pesos de terceros son Apache-2.0, pero los parámetros propios del proyecto (gate JSON, solver, ranker .pkl, modelo de nombre de tienda LiLT) tienen derechos reservados y licencia sin elegir; hay que revisar los términos antes de uso comercial.
+- Los archivos `.pkl` son pickles de scikit-learn y solo deben cargarse de fuentes de confianza.
+- Dependencia operativa de E4: sin sus datos (registry.sqlite, kie_ranker.pkl, webapp_data) la tubería no funciona.
+- Repositorio sin descargas ni "likes" en el momento de la consulta; no hay evidencia de validación independiente.
+- Requiere GPU NVIDIA (unos 9 GB) para un uso viable; el modo CPU se describe como muy lento.
 
 ## Enlaces
 
-- Modelo en Hugging Face: https://huggingface.co/WadePTCZ/AxiomOCR-E5-decider-h2o-lightning-4b
-- Repositorio GitHub del proyecto: https://github.com/wadePTCZ/AxiomOCR
-- Modelo dependiente E4: https://huggingface.co/WadePTCZ/AxiomOCR-E4-constraint-solver
-- Variante E1: https://huggingface.co/WadePTCZ/AxiomOCR-E1-fullpage-ocr
-- Variante E1b: https://huggingface.co/WadePTCZ/AxiomOCR-E1b-roi-rec-once
-- Variante E2: https://huggingface.co/WadePTCZ/AxiomOCR-E2-tta-multitrack-vote
-- Variante E3: https://huggingface.co/WadePTCZ/AxiomOCR-E3-charset-ctc-nbest
-- Variante E6: https://huggingface.co/WadePTCZ/AxiomOCR-E6-dual-reader-ocria1
-- Modelo de decisión H2O-Lightning-4B: https://huggingface.co/h2oai/h2o-lightning-4b
-- Modelos PaddleOCR: https://huggingface.co/PaddlePaddle
-- Paper PP-OCRv6 (arXiv 2606.13108): https://arxiv.org/abs/2606.13108
-- Paper SVTRv2 (Du et al., ICCV 2025): no disponible como enlace directo en la información proporcionada
+- Repositorio Hugging Face: https://huggingface.co/WadePTCZ/AxiomOCR-E5-decider-h2o-lightning-4b
+- Código del proyecto: https://github.com/wadePTCZ/AxiomOCR
+- Modelo base de decisión: https://huggingface.co/h2oai/h2o-lightning-4b
+- Dependencia obligatoria E4: https://huggingface.co/WadePTCZ/AxiomOCR-E4-constraint-solver
+- Otras variantes: https://huggingface.co/WadePTCZ/AxiomOCR-E1-fullpage-ocr, https://huggingface.co/WadePTCZ/AxiomOCR-E1b-roi-rec-once, https://huggingface.co/WadePTCZ/AxiomOCR-E2-tta-multitrack-vote, https://huggingface.co/WadePTCZ/AxiomOCR-E3-charset-ctc-nbest, https://huggingface.co/WadePTCZ/AxiomOCR-E6-dual-reader-ocria1
+- Modelos PaddleOCR: https://huggingface.co/PaddlePaddle/PP-OCRv6_medium_det, https://huggingface.co/PaddlePaddle/PP-OCRv6_medium_rec, https://huggingface.co/PaddlePaddle/ch_RepSVTR_rec
+- Artículo de PP-OCRv6: arXiv 2606.13108 (referencia indicada en la model card)
+- Licencia del modelo: https://huggingface.co/WadePTCZ/AxiomOCR-E5-decider-h2o-lightning-4b/blob/main/README.md

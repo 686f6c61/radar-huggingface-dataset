@@ -2,95 +2,102 @@
 
 ## Resumen
 
-Breakaway es una política de control robótico entrenada para el evento "2 m Sprint" de MicroDuck Arena, una competición de simulación impulsada por el framework de Pollen Robotics. El modelo, publicado por el usuario cagataydev bajo el identificador `cagataydev/microduck-arena-breakaway`, resuelve una tarea concreta: ejecutar un sprint recto de 2 metros desde una postura inicial perturbada, sin desviarse contra la pared del recinto.
+Breakaway es una politica de control para robots (policy) entrenada mediante aprendizaje por refuerzo para completar un sprint recto de 2 metros en el simulador MicroDuck Arena de Pollen Robotics. La desarrolla el usuario cagataydev y se publica como un unico fichero ONNX con 14 salidas de objetivos articulares a 50 Hz, a partir de 61 entradas de observacion. El modelo esta pensado exclusivamente para simulacion y compite dentro del evento `sprint-2m` de la Arena.
 
-Se trata de una política neuronal exportada en formato ONNX que consume 61 valores de entrada (lecturas de sensores y comandos) y produce 14 objetivos articulares a 50 Hz. El resultado oficial registrado en la Arena es de 1,313 segundos con 5/5 llegadas a meta, y en validación independiente alcanzó 30/30 llegadas con una media de 1,304 segundos.
+Su relevancia radica en que documenta de forma reproducible un flujo completo de entrenamiento (transferencia de un actor PPO preentrenado en 4.096 mundos de mjlab, busqueda de coeficientes por entropia cruzada y evaluacion con un evaluador versionado) con resultados publicados: 1.313 s de media en las cinco salidas estandar y 250/256 finalizaciones en un panel de 256 salidas nuevas. Es un ejemplo de politica de locomania de tamano minimo, distribuible en un fichero ONNX de menos de 1 MB, lo que facilita su inspeccion y su reproduccion.
 
-Su relevancia es acotada: no es un modelo de lenguaje sino una política de locomoción para un robot cuadrúpedo simulado (MicroDuck), y el propio autor advierte de que esta exportación de competición no ha sido validada para robots físicos.
+No se dispone de informacion sobre el numero de parametros de la red ni sobre la arquitectura interna exacta mas alla de que se trata de un actor entrenado con PPO. La licencia del artefacto no esta declarada en la model card, aunque el clip renderizado se comparte bajo CC BY-NC-SA 4.0 y el framework de entrenamiento pertenece a Pollen Robotics.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Política neuronal (actor PPO congelado) para control robótico |
-| Parametros totales | No disponible |
-| Parametros activos | No aplica (no es MoE) |
-| Longitud de contexto | No aplica (entrada de 61 valores, salida de 14 objetivos articulares a 50 Hz) |
-| Tipos de cuantizacion | No disponible |
-| Idiomas soportados | No aplica (modelo de control robótico) |
-| Licencia | No disponible para el modelo; el clip renderizado se comparte bajo CC BY-NC-SA 4.0 |
+| Arquitectura | Red neuronal de politica (actor) entrenada con PPO; arquitectura interna no disponible |
+| Parametros totales | no disponible |
+| Parametros activos | no aplica (no es MoE) |
+| Longitud de contexto | no aplica; observacion de 61 valores por paso |
+| Tipos de cuantizacion | no disponible (exportacion ONNX en coma flotante) |
+| Idiomas soportados | no aplica (modelo de control robotico) |
+| Licencia | no disponible para el artefacto; el clip renderizado es CC BY-NC-SA 4.0 |
 | Formato de pesos | ONNX (`policy.onnx`) |
 
 ## Arquitectura y entrenamiento
 
-La política es un actor entrenado con PPO (Proximal Policy Optimization) que fue transferido desde otra tarea del mismo autor ("Sock Heist actor") en la actualización 1500 de PPO. El entrenamiento se realizó sobre 4.096 mundos de simulación en mjlab, ejecutados en Hugging Face Jobs, con una recompensa que premia la velocidad hacia delante y un objetivo de frenado independiente. La red quedó congelada tras el entrenamiento.
+La politica es un actor de PPO heredado de una politica previa denominada Sock Heist, transferida en la actualizacion 1500 del entrenamiento y congelada despues. El entrenamiento se realizo sobre 4.096 mundos simultaneos en mjlab, ejecutados con Hugging Face Jobs, con una funcion de recompensa que combina velocidad hacia delante y un objetivo de frenado independiente. La red recibe 61 valores de entrada (lecturas de sensores, pose y peticion de velocidad) y emite 14 objetivos articulares a 50 Hz.
 
-Sobre esa política congelada se aplicó una búsqueda por entropía cruzada para ajustar 15 coeficientes de entrada y de motor específicos para esta pista: ajustan la petición de avance, la postura y las lecturas de sensores, las ganancias de piernas y cuello, y los offsets articulares. El mismo controlador de realimentación sirve para todos los arranques y no emplea ninguna tabla de trayectorias precalculada. La geometría simulada y el framework de entrenamiento provienen de Pollen Robotics (`microduck_rl`), y la evaluación usa el evaluador de la Arena con Python 3.12 y la versión 5 del runner.
+Sobre la politica congelada se aplico una busqueda por entropia cruzada que ajusto 15 coeficientes de entrada y de motor para este circuito concreto: peticion de velocidad hacia delante, pose, lecturas de sensores, ganancias de piernas y cuello, y desplazamientos articulares. El controlador de realimentacion resultante es el mismo para todas las salidas y no emplea ninguna tabla de trayectorias. Los datos de test publicados incluyen los coeficientes, el digest del padre y los resultados de la seleccion, lo que permite reproducir la evaluacion con el evaluador de la Arena (Arena 0.7.0, runner 5, Python 3.12).
 
 ## Capacidades
 
-- Control de locomoción: ejecuta un sprint recto de 2 metros desde una postura de pie perturbada.
-- Control reactivo: el mismo controlador de realimentación gestiona todos los arranques sin tabla de trayectorias.
-- Entrada de 61 valores y salida de 14 objetivos articulares a 50 Hz.
-- Comando de avance seleccionado de 1,20 m/s como entrada de control (independiente de la velocidad real).
-- Exportación en ONNX para inferencia en simulación.
-- No soporta tool calling, agentes, razonamiento multi-paso ni capacidades multilingües: es una política de control, no un modelo generativo.
+- Locomocion recta en simulacion: ejecuta un sprint de 2 m desde una pose de pie perturbada sin derivar hacia la pared.
+- Control a 50 Hz con 14 objetivos articulares y 61 entradas de observacion.
+- Controlador de realimentacion unico valido para todas las posiciones de salida, sin tablas de trayectoria.
+- Gestion de perturbaciones de pose inicial y de retardo del motor, con 250/256 finalizaciones y 63/64 en un panel adicional sobre Apple silicon.
+- Frenado tras cruzar la linea, aunque con caidas documentadas en continuaciones de un segundo (2/5 con comando mantenido, 1/5 con comando liberado).
+- No dispone de capacidades de lenguaje, vision, audio ni tool calling: es una politica de control.
 
 ## Casos de uso
 
-- Evaluación comparativa en MicroDuck Arena: la política se puntúa con `uv run arena score policy.onnx --event sprint-2m` en el checkout de la Arena, lo que permite compararla con otras políticas en el mismo evento.
-- Investigación en aprendizaje por refuerzo para robótica: sirve como referencia reproducible de transferencia de actor PPO entre tareas (de Sock Heist a sprint) y de ajuste posterior con búsqueda por entropía cruzada.
-- Estudio de robustez ante perturbaciones: el panel adicional de Apple silicon con 63/64 llegadas y perturbaciones de postura y retardo de motor permite analizar la sensibilidad del controlador.
-- Análisis de frenado y estabilidad: las continuaciones de un segundo tras la línea de meta (caídas en 2/5 con comando mantenido y 1/5 con comando liberado) son un caso de estudio sobre el comportamiento post-carrera.
-- Benchmark de simulación en mjlab: la política puede usarse como línea base en experimentos de entrenamiento masivo (4.096 mundos) para medir tiempos de convergencia.
-- Validación de pipelines de exportación ONNX para control robótico: el paquete incluye `manifest.json`, `evaluation.json` y `SHA256SUMS`, útil para verificar reproducibilidad de despliegues.
+- Evaluacion comparativa de politicas de locomocion: el modelo se carga en la Arena con `uv run arena score policy.onnx --event sprint-2m` y se compara con Starting Pistol sobre las mismas 256 salidas, lo que permite medir tiempos y tasas de finalizacion de forma reproducible.
+- Estudio de transferencia entre tareas: al derivar de un actor entrenado para otra tarea (Sock Heist) y congelado en la actualizacion 1500, sirve como caso de analisis de cuanto conocimiento locomotor se transfiere entre habilidades.
+- Ajuste de controladores de realimentacion en simulacion: los 15 coeficientes sintonizados por entropia cruzada permiten estudiar la sensibilidad del control a ganancias de pierna, cuello y desplazamientos articulares antes de tocar hardware.
+- Simulacion masiva de perturbaciones: los 4.096 mundos de mjlab y los paneles de 256 y 64 salidas permiten caracterizar robustez frente a retardo de motor y poses iniciales fuera de distribucion.
+- Docencia e investigacion en RL para robotica: el repositorio de entrenamiento de Pollen Robotics y el manifiesto con checksums y digest del padre permiten reconstruir el pipeline completo.
+- Referencia para despliegue ONNX en bucles de control: el fichero ONNX de 61 a 14 dimensiones a 50 Hz es un ejemplo minimo de integracion de una politica neuronal en un runtime de inferencia ligero.
 
 ## Benchmarks y rendimiento
 
-| Metrica | Resultado |
-|---|---|
-| Resultado oficial en Arena (5 arranques estándar) | 1,313 s, 5/5 llegadas |
-| Validación independiente en Linux (5 arranques) | 1,313 s, 5/5 llegadas |
-| Ejecución de validación separada | 30/30 llegadas, media de 1,304 s |
-| Panel adicional en Apple silicon | 63/64 llegadas, media con penalizaciones por timeout de 2,074 s |
-| Continuación de 1 s tras meta, comando mantenido | 2/5 caídas |
-| Continuación de 1 s tras meta, comando liberado | 1/5 caídas |
-| Comando de avance seleccionado | 1,20 m/s |
+| Modelo | Arena | Finalizaciones | Mediana en exitos | Media en todas las salidas |
+|---|---:|---:|---:|---:|
+| Starting Pistol | 1.458 s | 254/256 | 1.435 s | 1.818 s |
+| Breakaway | 1.313 s | 250/256 | 1.305 s | 2.446 s |
 
-No se han publicado resultados de benchmarks comparativos con otros modelos en la información disponible.
+Datos adicionales publicados:
+
+| Prueba | Resultado |
+|---|---|
+| Evaluacion Linux sobre las 5 salidas estandar | 1.313 s, 5/5 finalizaciones |
+| Validacion separada | 30/30 finalizaciones, media 1.304 s |
+| Panel Apple silicon | 63/64 finalizaciones, media 2.074 s con penalizaciones de timeout |
+| Continuacion de 1 s con comando mantenido | 2/5 caidas |
+| Continuacion de 1 s con comando liberado | 1/5 caidas |
+| Comando de avance seleccionado | 1.20 m/s (entrada de control, no velocidad real) |
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible; el repositorio ocupa 0,0 GB y el artefacto es un único `policy.onnx` de tamaño reducido, por lo que cabe en CPU.
-- GPU recomendadas: no se especifican; la inferencia es de una red pequeña a 50 Hz y no requiere GPU dedicada.
-- Cabe en GPU de consumo: sí, y también en CPU; el autor ejecutó evaluaciones en Linux y en Apple silicon.
-- Opciones de despliegue: evaluador de MicroDuck Arena (`uv run arena score policy.onnx --event sprint-2m`), runtime ONNX estándar y el framework `microduck_rl` de Pollen Robotics.
-- Latencia y throughput estimados: no disponibles; la salida se emite a 50 Hz por requisito del entorno de simulación.
+- VRAM para inferencia: no disponible; con 61 entradas y 14 salidas en un unico fichero ONNX, la huella es marginal y cabe en CPU.
+- GPU recomendadas: no requiere GPU; las corridas documentadas se realizaron en Apple silicon y en Linux x86-64.
+- Cabe en cualquier GPU de consumo, e incluso en equipos sin GPU, al ejecutarse via runtime ONNX en CPU.
+- Despliegue: runtime ONNX (por ejemplo ONNX Runtime); el flujo de evaluacion oficial usa `uv run arena score` con Python 3.12 y runner version 5.
+- Latencia y throughput: el bucle de control opera a 50 Hz (20 ms por paso); el clon local renderizado con 5 salidas se ejecuta a velocidad real en Apple silicon, el resto a mitad de velocidad. No se publican mediciones de throughput.
 
 ## Comparativa con modelos similares
 
-No disponible. La información proporcionada no incluye otras políticas del evento `sprint-2m` ni resultados de modelos comparables en la misma categoría.
+| Modelo | Categoria | Rendimiento (Arena) | Finalizaciones | Licencia | Disponibilidad |
+|---|---|---|---|---|---|
+| Breakaway | Politica de sprint 2 m | 1.313 s | 250/256 | no disponible | `cagataydev/microduck-arena-breakaway` |
+| Starting Pistol | Politica de sprint 2 m | 1.458 s | 254/256 | no disponible | `cagataydev/microduck-arena-starting-pistol` |
+| Sock Heist | Politica originaria (actor padre) | no disponible en esta ficha | no disponible | no disponible | referenciada en la model card |
 
 ## Limitaciones y advertencias
 
-- Solo simulación: el propio autor indica que esta exportación de competición no ha sido validada para robots físicos.
-- Tarea muy específica: solo cubre el sprint recto de 2 m desde postura perturbada; no es un controlador general de locomoción.
-- Estabilidad post-carrera limitada: en continuaciones de 1 s tras la línea de meta se producen caídas en 2/5 arranques con comando mantenido.
-- Dependencia de la pista: los 15 coeficientes ajustados por entropía cruzada son específicos de este recorrido; el CLI de la Arena puede seleccionar una velocidad de comando distinta en carreras.
-- Licencia del modelo no disponible: no se indica licencia para los pesos, lo que impide confirmar condiciones de uso comercial; el clip renderizado sí está bajo CC BY-NC-SA 4.0 (no comercial).
-- Sesgos conocidos y riesgo de alucinación: no aplica en el sentido habitual, al no ser un modelo generativo; el riesgo equivalente es el fallo de control ante perturbaciones no vistas.
-- Sin datos de parámetros ni de cuantización: no es posible estimar el coste computacional exacto a partir de la información disponible.
+- Validada solo en simulacion: la model card indica explicitamente que no ha sido validada para robots fisicos.
+- Menor robustez que Starting Pistol: cae mas y su media con penalizaciones (2.446 s) empeora la de su competidor (1.818 s), pese a tener mejor mediana sobre exitos.
+- Cae en el 40 % de las continuaciones de un segundo con el comando mantenido y en el 20 % con el comando liberado; la Arena deja de cronometrar al cruzar la linea, por lo que ese comportamiento no penaliza la puntuacion.
+- El comando de avance de 1.20 m/s es una entrada de control, no una velocidad real medida.
+- Entorno de ejecucion acoplado: la puntuacion oficial depende de Arena 0.7.0, runner 5 y Python 3.12; la CLI puede seleccionar una velocidad de comando distinta en carreras.
+- Licencia del artefacto no declarada: no hay permiso explicito de uso comercial para el fichero ONNX. El clip renderizado es CC BY-NC-SA 4.0 (no comercial).
+- El framework de entrenamiento y la geometria simulada pertenecen a Pollen Robotics y estan sujetos a las condiciones de su repositorio y de la `challenge` referenciada.
+- Sin datos de parametros ni de arquitectura interna, lo que impide estimar coste de entrenamiento a partir del artefacto publicado.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/cagataydev/microduck-arena-breakaway
-- Política ONNX: https://huggingface.co/cagataydev/microduck-arena-breakaway/blob/main/policy.onnx
-- Manifest: https://huggingface.co/cagataydev/microduck-arena-breakaway/blob/main/manifest.json
-- Datos de evaluación: https://huggingface.co/cagataydev/microduck-arena-breakaway/blob/main/evaluation.json
-- Checksums: https://huggingface.co/cagataydev/microduck-arena-breakaway/blob/main/SHA256SUMS
-- Resultados oficiales: https://huggingface.co/cagataydev/microduck-arena-breakaway/blob/main/official.json
-- Revisión de competición: https://huggingface.co/cagataydev/microduck-arena-breakaway/tree/03d184030ebc1e9d20ea32173d46853a16d101c1
-- Arena de MicroDuck: https://huggingface.co/spaces/pollen-robotics/microduck-arena
+- Revision de competicion: https://huggingface.co/cagataydev/microduck-arena-breakaway/tree/03d184030ebc1e9d20ea32173d46853a16d101c1
+- Arena (Space): https://huggingface.co/spaces/pollen-robotics/microduck-arena
+- Resultado en la Arena: https://huggingface.co/spaces/pollen-robotics/microduck-arena#/r/01MABATBZ5EF90M387FDRJ
+- Modelo comparable (Starting Pistol): https://huggingface.co/cagataydev/microduck-arena-starting-pistol/tree/0aa4937dbe13a6b4fbc465351ab11423f93c2152
 - Framework de entrenamiento: https://github.com/pollen-robotics/microduck_rl
-- Retos de MicroDuck: https://github.com/pollen-robotics/microduck-challenges/tree/5cee942d8b434aafd395070facb659034aac3b5e
-- Licencia CC BY-NC-SA 4.0: https://creativecommons.org/licenses/by-nc-sa/4.0/
+- Retos de Pollen Robotics: https://github.com/pollen-robotics/microduck-challenges/tree/5cee942d8b434aaf3d95e34b5ea6b1b5b5c58b0c
+- Licencia del clip renderizado: https://creativecommons.org/licenses/by-nc-sa/4.0/
+- Artefactos del repositorio: `policy.onnx`, `manifest.json`, `evaluation.json`, `official.json`, `paired.json`, `SHA256SUMS`, `replay.mp4`, `media/preview.mp4`, `race.mp4`, `race.jpg`, `poster.png`, `film.json`

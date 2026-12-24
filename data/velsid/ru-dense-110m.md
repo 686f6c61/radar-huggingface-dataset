@@ -2,97 +2,97 @@
 
 ## Resumen
 
-`Velsid/ru-dense-110m` es un modelo de lenguaje de 110 millones de parametros entrenado desde cero en ruso por el autor independiente Velsid. Forma parte de un experimento controlado que compara una arquitectura densa (Dense) frente a variantes Mixture-of-Experts (MoE) con el mismo presupuesto de computo por token, el mismo tokenizador, el mismo corpus y la misma profundidad y anchura; la unica diferencia entre variantes es el bloque MLP.
+Dense 110M es un modelo de lenguaje en ruso de 110 millones de parametros entrenado desde cero por el autor Velsid, concebido como referencia densa dentro de un experimento controlado que compara arquitecturas densas y Mixture-of-Experts (MoE) con el mismo presupuesto computacional por token. Comparte tokenizador BPE de 32k, corpus, profundidad, anchura, optimizador y presupuesto de tokens con los modelos MoE de la misma familia; la unica diferencia es el bloque MLP.
 
-El modelo emplea una arquitectura transformer de 12 capas con dimension oculta 768, 12 cabezas de atencion, RoPE, QK-norm, activacion ReLU² y embeddings atados, con una ventana de contexto de 1024 tokens y un tokenizador BPE propio de 32.000 entradas. Se publica en dos variantes: `base/` (solo preentrenamiento) y `chat/` (tras SFT y DPO).
+El modelo consta de 12 capas con dimension 768, 12 cabezas de atencion, RoPE, QK-norm, activacion ReLU² y embeddings atados, con una ventana de contexto de 1024 tokens. Se entrena sobre 3.000 millones de tokens de Wikipedia en ruso y FineWeb-2 (rus_Cyrl) y se publica en dos variantes: `base/` (solo preentrenamiento) y `chat/` (tras SFT v3 y DPO).
 
-Su relevancia es metodologica: sirve como linea base reproducible para estudiar el efecto de sustituir capas densas por capas MoE en modelos pequenos entrenados desde cero, con un presupuesto de 3.000 millones de tokens de ruso (Wikipedia + FineWeb-2). No esta pensado para uso en produccion.
+Su relevancia es metodologica: permite aislar el efecto de la arquitectura MoE frente a una densa equivalente en un caso real de idioma con pocos recursos, con resultados de evaluacion factual comparables entre variantes y un codigo de entrenamiento abierto.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer denso, 12 capas, d=768, 12 cabezas, RoPE, QK-norm, ReLU², embeddings atados |
+| Arquitectura | Transformer denso: 12 capas, d=768, 12 cabezas, RoPE, QK-norm, ReLU², embeddings atados, MLP denso de 3072 |
 | Parametros totales | 110.100.480 |
-| Parametros activos | 110.100.480 (modelo denso, no MoE) |
+| Parametros activos | 110.100.480 (no es MoE) |
 | Longitud de contexto | 1024 tokens |
-| Tipos de cuantizacion | No disponible (pesos publicados en bf16 para capas lineales y fp32 para embeddings) |
-| Idiomas soportados | Ruso |
+| Tipos de cuantizacion | no disponible (pesos publicados en embedding fp32 y capas lineales bf16) |
+| Idiomas soportados | Ruso (ru) |
 | Licencia | Apache-2.0 |
-| Formato de pesos | Safetensors (modulo PyTorch propio, no compatible con `transformers`) |
+| Formato de pesos | PyTorch (`safetensors`), modulo propio, no compatible con `transformers` |
 
 ## Arquitectura y entrenamiento
 
-El modelo es un transformer denso de 12 capas con dimension de modelo 768 y 12 cabezas de atencion. Incorpora RoPE (rotary position embeddings), QK-norm, activacion ReLU² en el MLP denso (hidden 3072) y embeddings atados entre entrada y cabeza de salida. El tokenizador es un BPE propio de 32.000 entradas con tokens de chat `<|user|>`, `<|assistant|>` y `<|endoftext|>`.
+El modelo es un transformer denso de 12 capas con dimension 768, 12 cabezas de atencion, RoPE, QK-norm y activacion ReLU² en el MLP (dimension oculta 3072). Los embeddings estan atados a la cabeza de salida. El tokenizador es un BPE propio de 32k con tokens de chat `<|user|>`, `<|assistant|>` y `<|endoftext|>`. La implementacion es un modulo PyTorch propio (`arch/model_arch.py`) y no usa la arquitectura de `transformers`; los modelos MoE de la comparativa emplean un kernel Triton grouped-GEMM en GPU y una ruta PyTorch pura en CPU.
 
-El preentrenamiento consume 3.000 millones de tokens de ruso procedentes de Wikipedia y FineWeb-2 (subconjunto `rus_Cyrl`), en su version sin filtrar (`ru110`). La perdida de validacion es 2,8201 en el conjunto original y 2,7972 en el conjunto filtrado. La variante `chat/` se obtiene mediante SFT v3 sobre 110.488 ejemplos (d0rj/alpaca-cleaned-ru y t-tech/T-Wix con respuestas de hasta 700 tokens, mas 20.497 pares de pregunta-respuesta factual destilados de la API de DeepSeek, excluyendo las 500 preguntas de evaluacion) y posterior DPO con 4.423 pares de preferencia (β=0,1, lr=3e-6, 276 pasos). El modelo no usa la arquitectura estandar de `transformers`: es un modulo PyTorch propio (`arch/model_arch.py`).
+El preentrenamiento usa 3,00B de tokens de Wikipedia en ruso y FineWeb-2 (rus_Cyrl) en la version sin filtrar (`ru110`). El ajuste se divide en dos fases: SFT v3 sobre todos los pesos (lr 0,0001, 1 epoca) con 110.488 ejemplos de `d0rj/alpaca-cleaned-ru` y `t-tech/T-Wix` (respuestas de hasta 700 tokens) mas 20.497 preguntas y respuestas factuales cortas destiladas de la API de DeepSeek, introduciendo un lote de preentrenamiento cada ocho micro-lotes; y DPO sobre 4.423 pares de preferencias (β=0,1, lr 1e-6, NLL sobre la respuesta elegida α=1,0, 276 pasos), donde la respuesta elegida es la referencia corta de DeepSeek y la rechazada es una respuesta erronea generada por el propio modelo.
 
 ## Capacidades
 
-- Generacion de texto en ruso con modo chat (etiquetas de rol `<|user|>` y `<|assistant|>`).
-- Completado de frases y respuesta a preguntas factuales cortas en ruso (evaluado con 500 preguntas de conocimiento).
-- Razonamiento basico y respuesta conversacional de un solo turno o multi-turno corto, limitado por la ventana de 1024 tokens.
-- No soporta tool calling ni function calling.
-- No soporta agentes ni razonamiento multi-paso estructurado.
-- No soporta vision, audio ni modo de razonamiento explicito.
-- Capacidad multilingue limitada al ruso; el ingles y el codigo quedan fuera de distribucion segun el propio autor.
+- Generacion de texto en ruso con completado de frases y respuesta a preguntas factuales cortas.
+- Modo chat tras SFT y DPO, con deteccion de turnos mediante tokens especiales.
+- Razonamiento factual rudimentario: el modelo responde preguntas de conocimiento general en ruso hasta 48 tokens en modo codicioso.
+- Sin soporte de tool calling ni function calling.
+- Sin capacidades de agentes, razonamiento multi-paso ni modo de pensamiento.
+- Sin vision ni audio.
+- Monolingue: solo ruso.
 
 ## Casos de uso
 
-- Linea base de investigacion en eficiencia de arquitecturas: permite comparar de forma controlada el rendimiento de un transformer denso frente a variantes MoE con el mismo computo por token, usando el mismo corpus y tokenizador.
-- Estudio de tecnicas de alineacion en modelos pequenos: la variante `chat/` sirve para reproducir experimentos de SFT y DPO con presupuestos reducidos y medir su efecto sobre preguntas factuales.
-- Evaluacion de tokenizadores BPE en ruso: el tokenizador de 32.000 entradas es compartido por todas las variantes del estudio y puede analizarse de forma aislada.
-- Prototipado de pipelines de generacion de texto en ruso en entornos con recursos muy limitados (CPU o GPU de gama baja), gracias a sus 110 millones de parametros.
-- Docencia y experimentacion academica: el modelo cabe en una unica GPU consumer y su codigo de inferencia es autocontenido, lo que facilita su uso en practicas de entrenamiento e inferencia.
-- Generacion de texto de relleno o completado de frases en ruso en tareas de demostracion, sin valor de produccion.
+- Banco de pruebas de arquitectura: comparar el rendimiento de una densa de 110M con variantes MoE de igual coste computacional por token sobre el mismo corpus y tokenizador.
+- Completado de texto corto en ruso: el modelo predice continuaciones de frases con ventana de 1024 tokens, adecuado para tareas de validacion de modelos de lenguaje de baja latencia.
+- Experimentos academicos de alineacion: la receta SFT + DPO esta documentada con hiperparametros y datos, lo que permite reproducir o modificar la fase de preferencias.
+- Evaluacion de tokenizadores BPE rusos: el tokenizador de 32k es reutilizable para medir compresion y cobertura en el idioma.
+- Base para investigacion de modelos pequenos: 110M parametros en bf16 caben con holgura en VRAM consumer y sirven como linea base para ablaciones.
+- Docencia de entrenamiento desde cero: el repositorio incluye el codigo de entrenamiento y el script de generacion, util para explicar el impacto de MoE frente a densa.
 
 ## Benchmarks y rendimiento
 
-Evaluacion sobre 500 preguntas factuales en ruso con puntuacion por palabra clave exacta (cloze = completado de frase con el modelo preentrenado; t48/t200 = respuesta de chat con decodificacion greedy hasta 48/200 tokens).
+Evaluacion sobre 500 preguntas factuales en ruso. En negrita, respuestas evaluadas por significado con un LLM ciego; entre parentesis, la comprobacion por palabra clave. `cloze` es el completado del modelo preentrenado; `t48` es la respuesta de chat con decodificacion codiciosa de hasta 48 tokens.
 
-| Modelo | Parametros | Val loss (orig) | Val loss (clean) | Pretrain cloze | SFT v3 t48 | Chat t48 | Chat t200 |
-|---|---|---|---|---|---|---|---|
-| Dense 110M | 110M | 2,8201 | 2,7972 | 89 | 104 | 113 | 113 |
-| MoE-24 | 224M (~110M activos) | 2,7898 | 2,745 | 118 | 127 | 129 | 129 |
-| MoE-64 | 507M (~110M activos) | 2,7765 | 2,7308 | 118 | 114 | 121 | no disponible |
-| MoE-64, segunda epoca | 507M (~110M activos) | 2,6945 | 2,6487 | 137 | 134 | 157 | 157 |
+| Modelo | Parametros | Val loss (orig) | Val loss (clean) | Pretrain cloze | SFT v3 t48 | Chat (DPO) t48 |
+|---|---|---|---|---|---|---|
+| Dense 110M | 110M | 2,8201 | 2,7972 | 83 (89) | 96 (104) | 106 (111) |
+| MoE-24 (224M total, ~110M activos) | 224M | 2,7898 | 2,745 | 112 (118) | 123 (127) | 122 (130) |
+| MoE-64 (507M total, ~110M activos) | 507M | 2,7765 | 2,7308 | 111 (118) | 109 (114) | 115 (121) |
+| MoE-64, segunda epoca de preentrenamiento | 507M | 2,6945 | 2,6487 | 128 (137) | 127 (134) | 151 (157) |
 
-Notas del autor: una sola semilla por modelo, la puntuacion por palabra clave tiene falsos positivos y negativos, y el ruido de generacion es de aproximadamente ±5 respuestas entre ejecuciones.
+Una sola semilla por modelo; se estima una variacion de generacion de aproximadamente ±5 respuestas entre ejecuciones.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: inferior a 1 GB en bf16 (110M parametros, aproximadamente 220 MB de pesos mas el estado de inferencia y el tokenizador). El repositorio ocupa 0,5 GB.
-- GPU recomendadas: cualquier GPU consumer sirve; el modelo cabe holgadamente en tarjetas con 4 GB o mas (GTX 1650, RTX 3050, RTX 4060, RTX 4090). Tambien es viable en CPU.
-- Cabe en GPU consumer: si, en practicamente cualquier GPU consumer actual y en muchas integradas con suficiente memoria.
-- Opciones de despliegue: al no ser una arquitectura de `transformers`, no es compatible directamente con vLLM, TGI, Ollama ni llama.cpp. El despliegue se realiza mediante el repositorio del autor (`generate.py`), que usa un modulo PyTorch propio; las capas MoE del estudio usan un kernel Triton grouped-GEMM en GPU y una ruta PyTorch pura en CPU.
-- Latencia y throughput estimados: no disponibles.
+- VRAM estimada para inferencia: los pesos ocupan unos 0,22 GB en bf16 (110M parametros), mas el estado del tokenizador y los buffers de atencion. Con contexto de 1024 es viable en cualquier GPU consumer.
+- GPU recomendadas: ninguna especifica; el modelo cabe en GTX 1660, RTX 3060, RTX 4060 y superiores, y puede ejecutarse en CPU con una ruta PyTorch pura.
+- Caben en GPU consumer: si, practicamente todas las GPU con al menos 2-4 GB de VRAM.
+- Opciones de despliegue: script `generate.py` del repositorio `https://github.com/vel5id/ru-moe-vs-dense`; no es un modelo de `transformers`, por lo que vLLM, TGI, llama.cpp, Ollama y plataformas equivalentes no son compatibles sin adaptacion.
+- Latencia y throughput: no disponible.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Rendimiento (500 preguntas factuales, chat t48) | Licencia | Disponibilidad |
-|---|---|---|---|---|---|
-| Velsid/ru-dense-110m | 110M | 1024 | 113/500 | Apache-2.0 | Hugging Face |
-| Velsid ru MoE-24 | 224M (~110M activos) | 1024 | 129/500 | Apache-2.0 | Hugging Face (mismo estudio) |
-| Velsid ru MoE-64 | 507M (~110M activos) | 1024 | 121/500 | Apache-2.0 | Hugging Face (mismo estudio) |
-| Modelos rusos de tamano comparable | no disponible | no disponible | no disponible | no disponible | no disponible |
+| Modelo | Parametros | Contexto | Licencia | Disponibilidad |
+|---|---|---|---|---|
+| Velsid/ru-dense-110m | 110M | 1024 | Apache-2.0 | Hugging Face, modulo PyTorch propio |
+| Velsid MoE-24 | 224M (~110M activos) | 1024 | Apache-2.0 (misma familia) | Hugging Face, modulo PyTorch propio |
+| Velsid MoE-64 | 507M (~110M activos) | 1024 | Apache-2.0 (misma familia) | Hugging Face, modulo PyTorch propio |
+| Modelos rusos de 110M externos | no disponible | no disponible | no disponible | no disponible |
 
-La unica comparativa publicada por el autor es con las variantes MoE de su propio estudio; no se han encontrado en la informacion disponible comparaciones con otros modelos rusos de tamano similar.
+La comparativa relevante es interna a la familia: con el mismo presupuesto de tokens, las variantes MoE obtienen mejor perdida de validacion y mas respuestas correctas en la evaluacion factual que la densa, a costa de un mayor numero de parametros totales.
 
 ## Limitaciones y advertencias
 
-- El propio autor advierte de que son modelos pequenos de investigacion que alucinan hechos con seguridad y no son aptos para ningun uso en produccion.
-- Solo ruso: el ingles y el codigo quedan fuera de distribucion.
-- Ventana de contexto muy corta (1024 tokens), lo que limita conversaciones largas y documentos extensos.
-- Evaluacion con una sola semilla por modelo y ruido de generacion de ±5 respuestas, por lo que las diferencias pequenas en los benchmarks no son concluyentes.
-- La puntuacion por palabra clave tiene falsos positivos y falsos negativos.
-- No es compatible con la libreria `transformers` ni con los motores de inferencia habituales (vLLM, TGI, llama.cpp, Ollama); requiere el codigo del autor.
-- Restricciones de licencia: los pesos son Apache-2.0, pero los datos de entrenamiento conservan sus propias licencias (FineWeb-2 y T-Wix: ODC-By; alpaca-cleaned-ru: CC BY 4.0; Wikipedia: CC BY-SA). Parte de los datos de SFT se generaron con la API de DeepSeek, lo que puede implicar obligaciones adicionales segun el uso.
-- El modelo no dispone de mecanismos de seguridad ni de filtrado de contenido.
+- Modelo de investigacion: la model card advierte explicitamente de que alucina hechos con seguridad y que no es seguro para uso en produccion.
+- Solo ruso; el ingles y el codigo estan fuera de distribucion.
+- Contexto limitado a 1024 tokens, insuficiente para documentos largos o conversaciones extensas.
+- Riesgo de respuestas factuales incorrectas con alta confianza, como muestran las diferencias entre la evaluacion por palabra clave y la evaluacion por significado.
+- Sin soporte de tool calling, agentes ni modos de pensamiento.
+- Licencia de pesos Apache-2.0, pero los datos de entrenamiento conservan sus propias licencias: FineWeb-2 y T-Wix (ODC-By), alpaca-cleaned-ru (CC BY 4.0) y Wikipedia (CC BY-SA). Parte de los datos SFT se generaron con la API de DeepSeek, lo que puede afectar a usos comerciales segun los terminos de ese proveedor.
+- Integracion no estandar: requiere el codigo del autor, sin compatibilidad con ecosistemas como vLLM, llama.cpp u Ollama.
+- Repositorio con datos minimos de comunidad (0 descargas, 1 like en el momento de la consulta), lo que reduce la validacion externa.
 
 ## Enlaces
 
 - Hugging Face: https://huggingface.co/Velsid/ru-dense-110m
-- Repositorio del estudio Dense vs MoE: https://github.com/vel5id/ru-moe-vs-dense
+- Repositorio de codigo: https://github.com/vel5id/ru-moe-vs-dense
 - Dataset FineWeb-2: https://huggingface.co/datasets/HuggingFaceFW/fineweb-2
 - Dataset alpaca-cleaned-ru: https://huggingface.co/datasets/d0rj/alpaca-cleaned-ru
 - Dataset T-Wix: https://huggingface.co/datasets/t-tech/T-Wix

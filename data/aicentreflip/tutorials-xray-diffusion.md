@@ -2,82 +2,90 @@
 
 ## Resumen
 
-El modelo `aicentreflip/tutorials-xray-diffusion` es un modelo de difusión de eliminación de ruido (DDPM) bidimensional e incondicional que genera radiografías de tórax sintéticas de 128×128 píxeles. Lo publica el London AI Centre (organización `aicentreflip`) como parte de los tutoriales de FLIP, su plataforma de interoperabilidad para aprendizaje federado. No es un modelo clínico: es material didáctico que ilustra cómo entrenar un modelo generativo en un escenario federado con NVIDIA FLARE.
+`tutorials-xray-diffusion` es un modelo de difusion DDPM bidimensional, incondicional, que genera radiografias de torax sinteticas de 128x128 pixeles. Lo publica la organizacion `aicentreflip` como modelo de tutorial de FLIP (Federated Learning Interoperability Platform), la plataforma de aprendizaje federado del London AI Centre para el ambito sanitario. Su proposito es demostrar un flujo completo de entrenamiento federado con NVIDIA FLARE sobre imagenes medicas sinteticas.
 
-Arquitectónicamente es un `DiffusionModelUNet` de MONAI en 2-D, con 22,1 millones de parámetros, cuatro niveles de 64, 128, 192 y 256 canales y self-attention en los dos niveles más gruesos. Predice el ruido añadido en un paso aleatorio de una cadena DDPM de 1000 pasos mediante pérdida MSE. Se entrenó desde cero, de forma federada, simulando dos sedes en una única GPU, y exclusivamente sobre radiografías sintéticas.
+El modelo se implementa con MONAI `DiffusionModelUNet`, tiene 22,1 millones de parametros, y se entreno desde cero sobre dos sitios simulados en una unica GPU (NVIDIA GeForce RTX 5090), con aproximadamente 1.900 imagenes por sitio procedentes de los splits de tutorial Ark+ (DeCaf `balanced_synthetic_split`). No maneja contexto textual ni acepta condicionamiento externo: la unica entrada, ademas de la imagen, es el paso de ruido.
 
-Su relevancia es doble: por un lado, demuestra un flujo completo de entrenamiento federado de un modelo generativo con FLIP y NVFLARE; por otro, sirve como referencia reproducible para quien quiera montar un pipeline de difusión médico con MONAI sin tocar datos de pacientes, ya que el conjunto de datos de partida (Ark+) es completamente sintético y está licenciado Apache-2.0.
+Su relevancia es metodologica y educativa, no clinica. Sirve como referencia reproducible para construir canalizaciones de generacion de imagenes medicas con aprendizaje federado, sin datos de pacientes reales y con una licencia permisiva (Apache-2.0). El propio autor advierte explicitamente de que es un modelo de tutorial y no esta destinado a uso clinico.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | UNet de difusión 2-D (MONAI `DiffusionModelUNet`), incondicional, DDPM de 1000 pasos |
+| Arquitectura | DiffusionModelUNet 2D (MONAI), difusion DDPM incondicional |
 | Parametros totales | 22,1 M |
-| Parametros activos | no disponible (no es MoE) |
-| Longitud de contexto | no disponible (no es un modelo de lenguaje; entrada de imagen 128×128) |
+| Parametros activos | no aplica (no es MoE) |
+| Longitud de contexto | no aplica (generacion de imagen, sin contexto textual) |
 | Tipos de cuantizacion | no disponible (pesos publicados en float32) |
-| Idiomas soportados | no disponible (modelo de imagen, no textual) |
+| Idiomas soportados | no disponible (modelo de imagen, sin componente de lenguaje) |
 | Licencia | Apache-2.0 |
-| Formato de pesos | safetensors (`diffusion_model.safetensors`, float32) |
+| Formato de pesos | safetensors (`diffusion_model.safetensors`) |
+| Resolucion de salida | 128x128, escala de grises |
+| Pasos de difusion | 1000 (planificacion DDPM) |
 
 ## Arquitectura y entrenamiento
 
-El modelo es un UNet de difusión 2-D de MONAI con cuatro niveles de 64, 128, 192 y 256 canales y mecanismos de self-attention en los dos niveles más gruesos. Es incondicional: su única entrada además de la imagen es el paso de ruido. Aprende a predecir el ruido añadido en un paso aleatorio de un schedule DDPM de 1000 pasos, con pérdida MSE. El muestreo se realiza con `DDPMScheduler` y `DiffusionInferer` de MONAI a 1000 pasos.
+La red es una `DiffusionModelUNet` 2D incondicional de MONAI, con cuatro niveles de 64, 128, 192 y 256 canales y autoatencion en los dos niveles mas gruesos. Predice el ruido anadido en un paso aleatorio de un calendario DDPM de 1000 pasos, con perdida MSE. No hay acondicionamiento por texto, etiqueta ni clase: el unico condicionamiento es el indice del paso de ruido.
 
-El entrenamiento fue federado, con NVIDIA FLARE simulando dos sedes sobre una sola GPU. Cada sede usó aproximadamente 1.900 imágenes de los splits tutoriales de Ark+ (radiografías de tórax completamente sintéticas, DeCaf `balanced_synthetic_split`), preprocesadas a escala de grises, redimensionadas a 128×128 y escaladas a [0, 1], con una transformación afín aleatoria ligera durante el entrenamiento. Se ejecutaron 2 rondas de 300 épocas con batch 6 y una tasa de aprendizaje de 1e-3 que decae hasta 5e-5 en las primeras 200 épocas. La pérdida de validación final fue de 0,0039 en la sede 1 y 0,0036 en la sede 2, sobre el 20 % reservado de cada sede. El entrenamiento completo tardó 5 h 05 min en una NVIDIA GeForce RTX 5090, con PyTorch 2.13.0, MONAI 1.6.0 y NVIDIA FLARE 2.9.0.
+El entrenamiento se realizo de forma federada con NVIDIA FLARE, simulando dos sitios en una misma GPU. Cada sitio uso aproximadamente 1.900 imagenes de radiografia de torax completamente sinteticas (splits de tutorial Ark+, DeCaf `balanced_synthetic_split`), preprocesadas a escala de grises, redimensionadas a 128x128 y normalizadas a [0, 1], con transformaciones afines aleatorias ligeras durante el entrenamiento. Se ejecutaron 2 rondas de 300 epocas con tamano de lote 6 y una tasa de aprendizaje de 1e-3 que decae a 5e-5 en las primeras 200 epocas. Las perdidas de validacion finales fueron 0,0039 en el sitio 1 y 0,0036 en el sitio 2, evaluadas sobre el 20 % reservado de cada sitio. El tiempo total de ejecucion fue de 5 horas y 5 minutos en una RTX 5090, con PyTorch 2.13.0, MONAI 1.6.0 y NVIDIA FLARE 2.9.0.
 
 ## Capacidades
 
-- Generación de imágenes: sintetiza radiografías de tórax de 128×128 píxeles a partir de ruido gaussiano mediante muestreo DDPM de 1000 pasos.
-- Generación incondicional: no acepta prompts textuales ni etiquetas; solo el paso de ruido condiciona el proceso.
-- Entrenamiento federado reproducible: el repositorio incluye `provenance.json` con commit, línea de instalación, comando de lanzamiento, versiones, hardware, tiempo de pared y pérdidas finales.
-- Inspección del código de entrenamiento: el directorio `code/` contiene los ficheros de la aplicación tal como se ejecutaron.
-- Evaluación incluida: el script `evaluation/sample_xray.py` reproduce el muestreo de la figura de ejemplo (semilla 0).
-- No soporta tool calling, agentes, razonamiento multi-paso ni capacidades multilingües, al no ser un modelo de lenguaje.
+- Generacion incondicional de imagenes de radiografia de torax sinteticas de 128x128 en escala de grises.
+- Muestreo con `DDPMScheduler` y `DiffusionInferer` de MONAI siguiendo el calendario DDPM de 1000 pasos.
+- Entrenamiento federado reproducible mediante el flujo de tutorial de FLIP y NVIDIA FLARE.
+- Carga directa de pesos en formato safetensors en float32.
+- No soporta generacion de texto, razonamiento, codigo ni matematicas.
+- No soporta tool calling, function calling ni comportamiento de agente.
+- No dispone de capacidades multilingues ni de modo de razonamiento extendido ("thinking mode").
+- No acepta prompts, etiquetas ni condiciones externas: no hay generacion guiada por texto ni por patologia.
 
 ## Casos de uso
 
-- Docencia sobre difusión médica: sirve para que estudiantes e investigadores vean un pipeline DDPM completo con MONAI, desde el preprocesado hasta el muestreo, con pesos ya entrenados y script de inferencia incluido.
-- Tutorial de aprendizaje federado con NVFLARE: el modelo y su `provenance.json` permiten reproducir paso a paso una simulación de dos sedes en una GPU, útil para formar equipos en FLIP.
-- Prueba de infraestructura federada: al ser pequeño (22,1 M de parámetros) y entrenarse en 5 h en una RTX 5090, sirve como caso de humo para validar clústeres, orquestación y agregación antes de escalar a modelos mayores.
-- Generación de datos sintéticos para pipelines de aumento: las muestras pueden usarse para probar cargadores de datos, aumentos o clasificadores de radiografía en entornos de desarrollo sin datos reales.
-- Validación de scripts de muestreo y evaluación: `evaluation/sample_xray.py` permite comprobar que la carga de safetensors, la configuración de red y el `DiffusionInferer` funcionan en un entorno nuevo.
-- Referencia de arquitectura para modelos 2-D pequeños: útil como línea base para comparar variantes de UNet, schedules o técnicas de muestreo en imágenes médicas de baja resolución.
+- Reproduccion de tutoriales de aprendizaje federado: el modelo permite recorrer de extremo a extremo una ejecucion federada con NVIDIA FLARE simulando dos sitios, sirviendo como base verificable para experimentos docentes y de investigacion metodologica.
+- Generacion de datos sinteticos para analisis tecnico de datos: util para analizar la distribucion de intensidades, ruido y estructura anatomica de imagenes radiologicas sinteticas en tareas de investigacion no clinica.
+- Pruebas de canalizacion de preprocesado e inferencia con MONAI: el modelo y su script `evaluation/sample_xray.py` permiten validar tuberias de carga de pesos safetensors, configuracion de `DiffusionModelUNet` y muestreo con `DiffusionInferer` antes de escalar a modelos mayores.
+- Comparacion de estrategias de agregacion federada: al entrenarse con dos rondas y dos sitios, ofrece una referencia base para evaluar variantes de agregacion (FedAvg, ponderacion por sitio, etc.) en modelos de difusion pequenos.
+- Experimentos de privacidad y no uso de datos reales: el flujo completo opera sobre datos sinteticos sin pacientes, lo que lo hace adecuado para estudios de cumplimiento y documentacion de procedencia (incluye `provenance.json` con commit, comandos, versiones y hardware).
+- Prototipado de incrementos de resolucion o condicionamiento: al ser un modelo pequeno (22,1 M de parametros) y con licencia Apache-2.0, es una base manejable para pruebas academicas de mezcla condicional, aumento de resolucion o ajuste fino.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible. La model card solo reporta pérdidas de validación finales del entrenamiento: 0,0039 en la sede 1 y 0,0036 en la sede 2, sobre el 20 % reservado de cada sede. No hay métricas de calidad de imagen (FID, IS, SSIM) ni comparaciones con otros modelos.
+No se han publicado resultados de benchmarks en la informacion disponible. La unica metrica reportada es la perdida de validacion MSE final: 0,0039 (sitio 1) y 0,0036 (sitio 2) sobre el 20 % reservado de cada sitio. No se proporcionan FID, IS ni metricas de calidad de imagen.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible de forma explícita; con 22,1 M de parámetros en float32, los pesos ocupan aproximadamente 88 MB, por lo que la inferencia cabe holgadamente en cualquier GPU consumer con 4 GB o más.
-- GPU de entrenamiento reportada: una NVIDIA GeForce RTX 5090, con 5 h 05 min de tiempo de pared para 2 rondas × 300 épocas simulando dos sedes.
-- GPU recomendadas: cualquier GPU con soporte CUDA razonable para inferencia; para reentrenar, se recomienda al menos una GPU de gama alta consumer o profesional (RTX 4090, RTX 5090, A100, H100) por comodidad, aunque no se documentan requisitos mínimos.
-- Cabe en GPU consumer: sí, tanto en inferencia como en entrenamiento (el propio autor lo hizo en una RTX 5090).
-- Opciones de despliegue: no se documentan servidores de inferencia; el flujo previsto es Python con MONAI (`DiffusionModelUNet`, `DDPMScheduler`, `DiffusionInferer`) y `safetensors.torch.load_file`. No hay soporte documentado para vLLM, llama.cpp, Ollama ni TGI, que no aplican a este tipo de modelo.
-- Latencia y throughput: no disponibles.
+- Inferencia: 22,1 M de parametros en float32 suponen unos 88 MB de pesos; el pico de memoria en muestreo DDPM de 1000 pasos con 128x128 es reducido y cabe en cualquier GPU de consumo actual.
+- Entrenamiento: la ejecucion de referencia uso una unica NVIDIA GeForce RTX 5090 durante 5 h 05 min para dos rondas x 300 epocas con dos sitios simulados.
+- Compatibilidad con GPU de consumo: si, cabe con holgura en tarjetas como RTX 3060, RTX 4060, RTX 4070, RTX 4080 y RTX 4090; no se requieren H100 ni A100.
+- Despliegue: carga mediante `monai` (`DiffusionModelUNet`, `DDPMScheduler`, `DiffusionInferer`) y `safetensors`; no se documentan soporte para vLLM, llama.cpp, Ollama ni TGI, ya que no es un modelo de lenguaje.
+- Latencia y throughput: no disponibles en la informacion proporcionada; la inferencia requiere 1000 pasos DDPM, lo que marca el coste dominante.
+- Almacenamiento: repositorio de aproximadamente 0,1 GB.
 
 ## Comparativa con modelos similares
 
-No se dispone de información sobre modelos comparables en la documentación proporcionada. Se trata de un modelo didáctico de 22,1 M de parámetros para generación de radiografías sintéticas de 128×128; no se han encontrado en la información disponible alternativas equivalentes con las que establecer una comparación de parámetros, contexto, rendimiento o licencia.
+| Modelo | Parametros | Resolucion | Condicionamiento | Licencia | Contexto de publicacion |
+|---|---|---|---|---|---|
+| aicentreflip/tutorials-xray-diffusion | 22,1 M | 128x128 | no (incondicional) | Apache-2.0 | Tutorial federado FLIP/NVFLARE |
+| Otros modelos de difusion para radiografia de torax | no disponible | no disponible | no disponible | no disponible | no disponible |
+
+No se dispone de modelos comparables documentados en la informacion proporcionada; se recomienda consultar el catalogo de MONAI y de FLIP para identificar alternativas de la misma categoria.
 
 ## Limitaciones y advertencias
 
-- Modelo didáctico: el propio autor indica explícitamente que no es para uso clínico.
-- Resolución baja: genera imágenes de 128×128 píxeles, insuficientes para la mayoría de aplicaciones de imagen médica reales.
-- Entrenado solo con datos sintéticos: las Ark+ tutorial splits son radiografías sintéticas (DeCaf `balanced_synthetic_split`), sin datos de pacientes; el modelo no ha visto distribución real y no se debe asumir que generalice a radiografías clínicas.
-- Generación incondicional: no acepta etiquetas, prompts ni condicionamiento por hallazgos; no se puede dirigir la generación hacia patologías concretas.
-- Riesgo de alucinación visual: como todo modelo generativo, puede producir estructuras anatómicamente implausibles; no hay evaluación de calidad de imagen publicada (sin FID, IS ni revisión por radiólogos).
-- Sesgos: no documentados; al entrenarse sobre un conjunto sintético concreto, hereda las características de ese generador y no se ha analizado su diversidad demográfica.
-- Licencia Apache-2.0: permite uso comercial y modificación, pero el modelo sigue siendo material de tutorial y no está validado para producción.
-- Reproducibilidad: el entrenamiento en GPU no es bit a bit repetible; el autor advierte que se obtendrán muestras de calidad similar, no idénticas.
-- Sin soporte textual ni multilingüe: no aplica como modelo de lenguaje; no hay contexto, tool calling ni agentes.
+- Modelo de tutorial: el autor indica explicitamente que no es para uso clinico; sus salidas no deben interpretarse como imagenes diagnosticables.
+- Datos completamente sinteticos: entrenado sobre DeCaf `balanced_synthetic_split`, sin pacientes reales; las muestras heredan las sesgas y simplificaciones de ese generador sintetico.
+- Baja resolucion: 128x128 en escala de grises, insuficiente para tareas que requieran detalle anatomico fino.
+- Generacion incondicional: no se puede dirigir la salida hacia una patologia, una proyeccion concreta o un estilo; la unica entrada es el paso de ruido.
+- Riesgo de alucinacion visual: como todo modelo generativo, puede producir estructuras anatomicas plausibles pero incorrectas o artefactos; no hay garantia de coherencia anatomica.
+- Reproducibilidad: el entrenamiento en GPU no es repetible bit a bit; se esperan muestras de calidad similar, no las mismas muestras.
+- Sin datos de benchmarks: no hay FID, IS ni evaluaciones comparativas publicadas que permitan cuantificar la calidad frente a alternativas.
+- Sin soporte de idioma ni texto: no es aplicable a tareas de PLN, dialogo o generacion de codigo.
+- Licencia Apache-2.0: permisiva para uso comercial, pero las restricciones eticas y regulatorias sobre dispositivos medicos siguen aplicando si se pretendiera un uso clinico, que el autor descarta.
 
 ## Enlaces
 
-- Modelo en Hugging Face: https://huggingface.co/aicentreflip/tutorials-xray-diffusion
-- Repositorio FLIP (London AI Centre): https://github.com/londonaicentre/FLIP
-- Dataset Ark+ tutorial splits: https://huggingface.co/datasets/aicentreflip/tutorials-arkplus-cxr-classification
-- Ruta del tutorial dentro de FLIP: `fl-tutorials/nvflare/image_generation/xray_diffusion/`
-- Ficheros incluidos en el repo: `diffusion_model.safetensors`, `provenance.json`, `code/`, `evaluation/sample_xray.py`, `figures/`
+- Hugging Face: https://huggingface.co/aicentreflip/tutorials-xray-diffusion
+- Dataset de entrenamiento: https://huggingface.co/datasets/londonaicentre/tutorials-arkplus-cxr-classification
+- Repositorio FLIP: https://github.com/londonaicentre/FLIP
+- Ruta del tutorial en FLIP: `fl-tutorials/nvflare/image_generation/xray_diffusion/` (el autor indica que la ejecucion precede al movimiento de la carpeta a `image_generation/`)

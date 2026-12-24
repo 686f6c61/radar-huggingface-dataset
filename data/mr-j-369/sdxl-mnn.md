@@ -2,84 +2,86 @@
 
 ## Resumen
 
-SDXL-MNN es una conversión del modelo de difusión Stable Diffusion XL (SDXL) al formato MNN, el motor de inferencia ligero desarrollado por Alibaba para ejecución en dispositivos. Lo publica el usuario Mr-J-369 en Hugging Face bajo licencia Apache 2.0, con el objetivo declarado de habilitar generación de imágenes texto-a-imagen directamente en teléfonos móviles, sin depender de servidores ni de GPU de escritorio.
+SDXL-MNN es una conversión del modelo de difusión SDXL (Stable Diffusion XL) optimizada con MNN, el motor de inferencia de Alibaba, para ejecutar generación de imágenes texto-a-imagen en dispositivos móviles. Lo publica el usuario Mr-J-369 en Hugging Face y está pensado para su consumo desde la aplicación Fancy AI (Android, Google Play), no como un modelo de pesos estándar para servidores o pipelines de escritorio.
 
-El modelo no introduce pesos nuevos ni un entrenamiento propio: se trata de un empaquetado del SDXL original orientado a inferencia on-device. La innovación práctica está en el soporte de *chunking* del codificador de texto, que amplía la ventana de condicionamiento de 75 a 231 tokens, y en el uso de aceleración por CPU y GPU OpenCL (sin soporte de Vulkan). El repositorio ocupa 20,6 GB, coherente con los pesos de SDXL en precisión completa.
+A diferencia de las distribuciones habituales de SDXL en safetensors o GGUF, este repositorio contiene artefactos en formato MNN listos para importar desde la app, con una modificación destacada: soporte de troceado (chunking) del prompt que amplía la ventana efectiva de 75 tokens a 231 tokens. El repositorio ocupa 20,6 GB y se distribuye bajo licencia Apache 2.0.
 
-Es relevante para desarrolladores interesados en llevar generación de imágenes a Android y otros entornos móviles con MNN, aunque el proyecto es de autoría individual, tiene cero descargas registradas y una documentación mínima, por lo que debe evaluarse con cautela antes de usarlo en producción.
+Su relevancia es acotada pero clara: demuestra que un modelo SDXL completo puede ejecutarse en un teléfono con CPU y GPU OpenCL, sin Vulkan, siempre que se use el runtime MNN y la app asociada. No hay información pública sobre idiomas, benchmarks ni arquitectura interna más allá de ser SDXL.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Difusión latente (UNet + VAE + doble codificador de texto CLIP), empaquetada en formato MNN |
-| Parametros totales | no disponible (SDXL base ronda los 2.600 M en la UNet, dato no confirmado en la información proporcionada) |
+| Arquitectura | Difusión latente SDXL (UNet + VAE + codificadores de texto), convertida a formato MNN |
+| Parametros totales | no disponible |
 | Parametros activos | no aplica (no es MoE) |
-| Longitud de contexto | 231 tokens de condicionamiento de texto (frente a 75 del SDXL estándar, gracias al chunking) |
-| Tipos de cuantizacion | no disponible |
+| Longitud de contexto | 231 tokens de prompt (con chunking; 75 tokens en SDXL estándar) |
+| Tipos de cuantizacion | no disponible (el repositorio contiene artefactos MNN precompilados; no se detallan niveles) |
 | Idiomas soportados | no disponible |
 | Licencia | Apache 2.0 |
-| Formato de pesos | MNN (repositorio de 20,6 GB) |
+| Formato de pesos | MNN (empaquetado en .zip para importar en la app; no se ofrecen safetensors ni GGUF) |
 
 ## Arquitectura y entrenamiento
 
-La ficha no documenta ningún entrenamiento propio. SDXL-MNN es una conversión de SDXL, un modelo de difusión latente que combina una UNet para el proceso de denoising, un VAE para codificar y decodificar imágenes en el espacio latente y dos codificadores de texto CLIP (uno para el prompt principal y otro para el secundario). El autor no detalla el dataset de entrenamiento original ni si aplicó fine-tuning, RLHF o ajustes posteriores; se asume que los pesos son los de SDXL sin modificaciones sustanciales.
+El modelo es una conversión de SDXL, un modelo de difusión latente compuesto por un UNet con bloques de atención, un VAE para codificar y decodificar imágenes y dos codificadores de texto (CLIP y OpenCLIP). La conversión a MNN implica reescribir las operaciones para el runtime de Alibaba, que ofrece backends CPU y OpenCL en móviles.
 
-La particularidad técnica es el empaquetado en MNN y el soporte de *chunking* del texto: en lugar de truncar el prompt a 75 tokens, el modelo procesa hasta 231 tokens concatenando fragmentos de condicionamiento. Esto permite prompts más largos y descriptivos, aunque no se especifica cómo se combinan las representaciones resultantes ni el impacto en la fidelidad de la generación.
+La única innovación documentada por el autor es el soporte de chunking del prompt, que eleva la ventana de 75 a 231 tokens. Esto permite prompts más largos de lo que SDXL admite de forma nativa, aunque no se detalla cómo se combinan los embeddings resultantes. No hay información sobre el proceso de conversión, los datos de entrenamiento, ni sobre si se aplicó algún ajuste fino. El modelo original SDXL se entrenó con datos a gran escala y ajuste por preferencias, pero esos detalles no aparecen en la información disponible para esta conversión.
 
 ## Capacidades
 
-- Generación de imágenes a partir de texto (text-to-image) mediante difusión latente.
-- Prompts largos de hasta 231 tokens gracias al chunking del codificador de texto.
-- Inferencia en dispositivos móviles con CPU y GPU OpenCL.
-- Ejecución local sin conexión a servidores externos.
-- Integración con la aplicación Fancy-Ai del autor mediante importación de archivos .zip.
-- No se documentan capacidades de edición de imagen, inpainting, controlnet, tool calling ni razonamiento multimodal.
+- Generación de imágenes texto-a-imagen mediante el pipeline text-to-image estándar de SDXL.
+- Prompts largos de hasta 231 tokens gracias al chunking implementado.
+- Ejecución en dispositivos móviles con CPU y GPU OpenCL; no requiere Vulkan.
+- Integración directa con la app Fancy AI mediante importación del archivo .zip (sin descomprimir).
+- No se documentan capacidades de imagen-a-imagen, inpainting, control de estilo, tool calling ni razonamiento multi-paso; son capacidades ajenas al tipo de modelo.
+- Multilingüe: no disponible (no se especifican idiomas en la model card).
 
 ## Casos de uso
 
-- Generación de imágenes offline en móvil: la aplicación Fancy-Ai importa el archivo .zip del modelo y ejecuta la inferencia en el propio teléfono, útil en entornos sin conectividad o con requisitos de privacidad.
-- Prototipado de apps de creación visual: desarrolladores que quieran integrar generación de imágenes en una app Android pueden usar MNN como runtime y este repositorio como pesos de partida.
-- Prompts descriptivos largos: el soporte de 231 tokens permite escenas con múltiples sujetos, estilos y composición detallada sin truncar el texto.
-- Demostraciones y pruebas de concepto: al ser Apache 2.0, se puede usar en pruebas internas y demos sin coste de licencia, siempre que se valide la calidad del empaquetado.
-- Investigación sobre inferencia on-device: sirve como referencia para medir el rendimiento de SDXL en CPU/OpenCL móvil y comparar con otras conversiones (Core ML, NCNN, etc.).
-- Generación de assets para juegos o UI en dispositivos de gama media: si el rendimiento lo permite, se pueden crear iconos, texturas o ilustraciones directamente en el dispositivo.
+- Generación de imágenes offline en el móvil: un usuario puede crear ilustraciones sin conexión a internet ejecutando el modelo con CPU y OpenCL, lo que encaja con el objetivo del autor de llevar SDXL a teléfonos.
+- Prototipado de prompts largos: investigadores que quieran evaluar cómo afecta un prompt de hasta 231 tokens a la salida de SDXL pueden usar esta versión para comparar con la ventana estándar de 75 tokens.
+- Aplicaciones Android personalizadas: un desarrollador que use Fancy AI o integre el runtime MNN puede importar el .zip y exponer generación de imágenes dentro de su app sin depender de servicios en la nube.
+- Pruebas de rendimiento de MNN en móviles: el repositorio sirve como banco de pruebas para medir latencia y consumo en CPU frente a OpenCL GPU en dispositivos concretos.
+- Creación de contenido para redes sociales en dispositivo: la app permite generar imágenes y compartirlas sin subir prompts a servidores externos, útil para casos de privacidad.
+- Análisis comparativo de formatos de despliegue: permite estudiar las diferencias de tamaño, latencia y calidad frente a distribuciones GGUF del mismo SDXL, aunque no se publique la cuantización exacta.
+- Educación y demos: un artículo o taller sobre despliegue de modelo generativo en móvil puede usar este repositorio como ejemplo reproducible, siempre que se documente el requisito de Android y OpenCL.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible.
+No se han publicado resultados de benchmarks en la información disponible. La model card no incluye FID, CLIP score, ni comparativas de latencia o consumo entre CPU y OpenCL.
 
 ## Requisitos de hardware
 
-- VRAM/RAM: no disponible. El repositorio ocupa 20,6 GB, lo que sugiere pesos en precisión alta; en móvil requerirá almacenamiento abundante y posiblemente cuantización previa (no documentada).
-- GPU recomendadas: no se especifican. El autor indica CPU y GPU OpenCL; **Vulkan no está soportado**.
-- Compatibilidad con GPU de consumo: no confirmada. Está pensado para GPU integradas de móvil vía OpenCL, no para A100, H100 ni RTX 4090.
-- Opciones de despliegue: runtime MNN y la app Fancy-Ai (importación de .zip en Aura → Models). No se documenta soporte para vLLM, llama.cpp, Ollama ni TGI, que además no aplican a un modelo de difusión.
-- Latencia y throughput: no disponibles.
+- El modelo está orientado a teléfonos móviles Android con CPU y GPU OpenCL. Vulkan no está soportado.
+- El repositorio pesa 20,6 GB, por lo que el almacenamiento del dispositivo debe poder alojar el .zip y los archivos importados.
+- No se especifica VRAM necesaria; al ejecutarse en móvil se asume memoria compartida o gestión del runtime MNN.
+- No hay indicación de ejecución en GPUs de escritorio (A100, H100, RTX 4090) ni de uso en vLLM, llama.cpp, Ollama o TGI; estos backends no son compatibles con artefactos MNN.
+- Opciones de despliegue documentadas: la app Fancy AI (Google Play) mediante importación del .zip, y presumiblemente el runtime MNN directamente.
+- No se publican latencias ni throughput estimados en la información disponible.
 
 ## Comparativa con modelos similares
 
-| Modelo | Tipo | Contexto de texto | Licencia | Disponibilidad |
-|---|---|---|---|---|
-| SDXL-MNN | SDXL convertido a MNN | 231 tokens (chunking) | Apache 2.0 | Hugging Face, app Fancy-Ai |
-| SDXL original (Stability AI) | Difusión latente | 75 tokens | CreativeML Open RAIL++-M | Hugging Face, múltiples runtimes |
-| SDXL-Turbo | Difusión latente destilada | 75 tokens | Stability AI Community License | Hugging Face |
-| Conversiones Core ML / NCNN de SDXL | SDXL empaquetado | 75 tokens (habitual) | Según el conversor | Repositorios de la comunidad |
+| Modelo | Parámetros | Contexto | Formato | Licencia | Disponibilidad |
+|---|---|---|---|---|---|
+| SDXL-MNN | no disponible | 231 tokens (chunking) | MNN | Apache 2.0 | Hugging Face + app Fancy AI |
+| SDXL (Stability AI) | no disponible | 77 tokens | safetensors / GGUF | CreativeML OpenRAIL++-M | Hugging Face |
+| SDXL-Turbo | no disponible | 77 tokens | safetensors | Stability AI Community License | Hugging Face |
 
-No se dispone de datos de rendimiento comparativo para SDXL-MNN; la comparación se limita a aspectos de formato, licencia y contexto de texto.
+No se dispone de datos de benchmarks para comparar el rendimiento real con estas alternativas. La comparación es estructural: SDXL-MNN se distingue únicamente por su formato MNN, el chunking de prompts y su integración con la app de Android.
 
 ## Limitaciones y advertencias
 
-- Proyecto de autor individual con cero descargas y documentación mínima; no hay garantías de mantenimiento ni de calidad del empaquetado.
-- No se documentan sesgos del modelo; al derivar de SDXL, hereda los sesgos conocidos de sus datos de entrenamiento (representación demográfica, estereotipos visuales).
-- Riesgo de alucinación visual: como todo modelo generativo, puede producir imágenes incoherentes, anatomía incorrecta o texto ilegible.
-- Soporte limitado de plataformas: solo CPU y GPU OpenCL; Vulkan no está soportado, lo que excluye muchos dispositivos Android modernos.
-- No se especifican cuantizaciones ni requisitos de memoria, lo que dificulta planificar el despliegue.
-- La licencia Apache 2.0 del repositorio no exime de revisar las condiciones de los pesos originales de SDXL si se redistribuye el modelo.
-- Idiomas soportados no disponibles; el comportamiento multilingüe dependerá de los codificadores CLIP de SDXL.
-- Fecha de creación futura (2026) en los metadatos, lo que puede indicar datos inconsistentes en la publicación.
+- La licencia Apache 2.0 cubre la conversión, pero no hay información sobre las condiciones de uso del SDXL original ni sobre posibles restricciones heredadas; conviene revisar la licencia de SDXL antes de un uso comercial.
+- No está soportado Vulkan, lo que excluye parte del parque de dispositivos Android.
+- El modelo solo se ha documentado en el contexto de una app concreta (Fancy AI); su uso fuera de ella no está verificado.
+- La cuantización utilizada no se detalla, por lo que no se conoce la degradación de calidad frente a SDXL a precisión completa.
+- No se proporcionan idiomas soportados ni datos de sesgo; los modelos de difusión suelen heredar sesgos de su dataset de entrenamiento y pueden alucinar detalles en las imágenes generadas.
+- No hay benchmarks ni estudios de reproducibilidad disponibles.
+- El repositorio tiene 0 descargas y 5 likes, por lo que la comunidad de validación es mínima.
+- No se ofrecen pesos en safetensors ni GGUF, lo que impide su uso en la mayoría de los flujos de trabajo estándar de servidores.
 
 ## Enlaces
 
-- Hugging Face: https://huggingface.co/Mr-J-369/SDXL-MNN
-- Repositorio de la app Fancy-Ai: https://github.com/Mr-J-369/Fancy-Ai
+- [Modelo en Hugging Face](https://huggingface.co/Mr-J-369/SDXL-MNN)
+- [Fancy AI en Google Play](https://play.google.com/store/apps/details?id=com.fancyai)
+- [Apoyo al autor en Ko-fi](https://ko-fi.com/mrj369)

@@ -2,114 +2,110 @@
 
 ## Resumen
 
-AITextD es una coleccion de dieciseis checkpoints entrenados para una unica tarea: determinar si un texto en persa (farsi) ha sido escrito por un humano o generado por un modelo de lenguaje. El repositorio, publicado por el autor ehsantorabi, no contiene un modelo unico sino un conjunto de artefactos de servicio que alimentan un ensemble ponderado calculado en tiempo de inferencia por la pila de serving del proyecto AITextDetection. Los pesos van desde clasicos de machine learning sobre TF-IDF hasta transformers afinados como ParsBERT, GPT-2 en persa y Laya (mmBERT-base).
+AITextD es un paquete de catorce checkpoints orientados a la deteccion de texto generado por IA en persian (farsi). El repositorio, publicado por el usuario ehsantorabi, refleja uno a uno el directorio `models/` del proyecto AITextDetection, de modo que una sola descarga mediante `hf download` deja todos los artefactos de servicio en su sitio para la pila FastAPI del proyecto.
 
-La relevancia del conjunto esta en su enfoque de deteccion de texto generado por IA en un idioma de recursos medios como el persa, con un protocolo de evaluacion que el autor denomina v2 y que incluye divisiones group-aware y condiciones de ataque por parafraseo y cambio de dominio. El modelo con mejor rendimiento reportado es Laya afinado, con una exactitud y F1 de test de 0,9993, seguido de ParsBERT (0,9983) y CharCNN (0,9983). Los artefactos suman 3,1 GB y se distribuyen bajo licencia MIT.
+La coleccion combina cuatro familias de modelos: aprendizaje clasico sobre TF-IDF con caracteristicas estilometricas (SVM, regresion logistica, Naive Bayes, Random Forest, Gradient Boosting), redes profundas entrenadas desde cero (BiLSTM, TextCNN, Attention BiLSTM, MLP, CharCNN), transformers afinados (ParsBERT, GPT-2 en version `gpt2-fa` y Laya multimodal sobre mmBERT-base) y un cabecera de decision denominada System One. La salida final es un ensamblado ponderado que calcula en tiempo de ejecucion la pila de servicio, no un fichero de pesos.
 
-No se trata de un modelo generativo ni de un LLM conversacional: es un sistema de clasificacion binaria de autoria, pensado para integrarse en una API FastAPI propia y no para consumo mediante `pipeline(...)` de Hugging Face. La ficha describe, por tanto, el conjunto de clasificadores y su arquitectura de ensemble.
+El paquete es relevante porque cubre el idioma persian, poco atendido en las herramientas habituales de deteccion de texto IA, y ofrece una alternativa hibrida entre enfoques clasicos rapidos y modelos transformer de mayor coste. El repositorio ocupa 3,3 GB y se distribuye bajo licencia MIT.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Ensemble heterogeneo: TF-IDF + ML clasico, BiLSTM, TextCNN, CharCNN, MLP, transformer from scratch, ParsBERT, GPT-2 (clasificacion), Laya (mmBERT-base) |
-| Parametros totales | no disponible (suma de 16 checkpoints; el repo ocupa 3,1 GB) |
-| Parametros activos | no aplica (no es MoE) |
-| Longitud de contexto | no disponible |
-| Tipos de cuantizacion | no disponible (artefactos en precision de entrenamiento: `.pt`, `.joblib`, safetensors) |
-| Idiomas soportados | persa (farsi, `fa`) |
-| Licencia | MIT |
-| Formato de pesos | PyTorch (`.pt`), joblib (`.joblib`), safetensors, directorio de modelo Laya |
+| Arquitectura | Conjunto heterogeneo: SVM/regresion logistica/Naive Bayes/Random Forest/Gradient Boosting sobre TF-IDF y rasgos estilometricos; BiLSTM, TextCNN, Attention BiLSTM, MLP y CharCNN; ParsBERT (BertModel con cabeza lineal sobre [CLS]); GPT-2 (GPT2ForSequenceClassification afinado completo); Laya (mmBERT-base) con cabeceras de decision tipadas |
+| Parametros totales | No disponible de forma agregada; el repositorio pesa 3,3 GB e incluye catorce checkpoints, tokenizadores, vectorizador TF-IDF y un modelo de lenguaje GPT-2 en persian |
+| Parametros activos | No disponible (no es un modelo MoE) |
+| Longitud de contexto | No disponible en la model card; los transformers subyacentes dependen de ParsBERT y GPT-2 en su version persistida |
+| Tipos de cuantizacion | No disponible; los artefactos se distribuyen en safetensors, PyTorch (`.pt`) y joblib sin versiones cuantizadas publicadas |
+| Idiomas soportados | Persina (farsi), codigo `fa` |
+| Licencia | MIT (los modelos base tienen atribucion: ParsBERT de HooshvareLab, GPT-2 de HooshvareLab y Laya de convaiinnovations, este ultimo Apache-2.0) |
+| Formato de pesos | Safetensors, PyTorch (`.pt`) y joblib; el modelo Laya se entrega como directorio `laya_persian` |
 
 ## Arquitectura y entrenamiento
 
-El sistema combina cuatro familias de modelos. La primera es ML clasico sobre caracteristicas TF-IDF y estilometricas: LinearSVC, LogisticRegression, MultinomialNB, RandomForest y GradientBoosting, serializados con joblib y alimentados por un `tfidf_vectorizer.joblib` compartido. La segunda son redes profundas entrenadas desde cero: BiLSTM, TextCNN, un TextCNN con fine-tune RLCD, un BiLSTM con pooling por atencion aditiva, un MLP de dos capas ocultas, un CharCNN a nivel de caracter y un transformer encoder de dos capas. La tercera son transformers preentrenados afinados: GPT2ForSequenceClassification con fine-tune completo sobre `HooshvareLab/gpt2-fa`, ParsBERT (`HooshvareLab/bert-fa-base-uncased`) con cabeza lineal sobre el token [CLS], y Laya (`convaiinnovations/laya`, mmBERT-base multilingue) con cabezas de decision tipadas (choice/score/noul) y fine-tune RLCD.
+El sistema agrupa catorce modelos registrados con pesos distintos en el ensamblado final. La familia de aprendizaje clasico se entrena sobre un vectorizador TF-IDF compartido (`tfidf_vectorizer.joblib`) enriquecido con caracteristicas estilometricas. La familia neuronal ligera emplea BiLSTM, TextCNN, MLP, CharCNN y una variante BiLSTM con pooling de atencion aditiva. La familia transformer se apoya en ParsBERT y en GPT-2 afinado completo con `GPT2ForSequenceClassification`, mas un modelo de lenguaje GPT-2 en persian usado para producir una senal de perplejidad sin entrenamiento. La pieza Laya corresponde a un mmBERT-base afinado con cabeceras tipadas de decision (choice, score y noul), ademas de una variante System One sobre ParsBERT igualmente con cabeceras tipadas.
 
-El ensemble se calcula en vivo en la pila de serving a partir de los checkpoints, con pesos por modelo que van de 0,0 a 3,0 (los transformers ParsBERT y GPT-2 reciben peso 3,0; Laya 2,0; los clasicos 1,0; BiLSTM 0,7; TextCNN, Attention BiLSTM, MLP, CharCNN y Tiny Transformer 0,5; System One 0,6; el TextCNN con RLCD tiene peso 0,0). Ademas se usa un LM GPT-2 en persa para una senal de perplejidad sin entrenamiento. La evaluacion sigue un protocolo v2 con divisiones group-aware y condiciones de ataque por parafraseo y cambio de dominio, con matrices de confusion y tablas completas en el repositorio GitHub del proyecto.
+Los pesos del ensamblado van de 0,5 a 3,0: ParsBERT y GPT-2 transformer llevan 3,0, Laya 2,0, las cinco familias clasicas 1,0 cada una, System One 0,6 y las redes ligeras (BiLSTM, TextCNN, Attention BiLSTM, MLP, CharCNN) 0,5. Los resultados medidos proceden de un split 70/20/10 sobre `processedDataset.csv`; los modelos clasicos, profundos y neuronales se reentrenaron sobre el train y se evaluaron en test, mientras que los checkpoints de LLM afinados se evaluaron sobre una submuestra de 300 documentos del mismo conjunto de test. La model card no detalla numero de tokens de entrenamiento, composicion del dataset ni tecnicas de RLHF o DPO.
 
 ## Capacidades
 
-- Clasificacion binaria de autoria (humano frente a generado por IA) en textos en persa.
-- Deteccion robusta a ataques de parafraseo y cambio de dominio, segun el protocolo de evaluacion v2 del autor.
-- Analisis estilometrico mediante caracteristicas TF-IDF y modelos clasicos.
-- Senal de perplejidad basada en un LM GPT-2 en persa, sin entrenamiento adicional.
-- Modelo de decision "System One" con cabezas tipadas (choice/score/noul) sobre ParsBERT y sobre Laya.
-- No soporta tool calling, function calling, agentes ni razonamiento multi-paso: es un clasificador, no un modelo generativo.
-- No soporta vision, audio ni thinking mode.
-- Multilingue: no, unicamente persa.
+- Clasificacion binaria de texto en persian: humano frente a generado por IA.
+- Deteccion de texto generado por modelos de lenguaje, con ensamblado ponderado de catorce clasificadores.
+- Analisis estilometrico mediante rasgos extraidos del texto y vectorizacion TF-IDF.
+- Senales de perplejidad derivadas de un modelo de lenguaje GPT-2 en persian sin entrenamiento adicional.
+- Cabeceras de decision tipadas (choice, score, noul) en las variantes System One y Laya.
+- Soporte de procesamiento por lotes a traves de la pila FastAPI del proyecto.
+- No dispone de tool calling, razonamiento multi-paso, vision, audio ni habilidades de generacion abierta; es un conjunto de clasificadores supervisados.
 
 ## Casos de uso
 
-- Moderacion de contenido en plataformas persas: el ensemble puede marcar publicaciones o comentarios sospechosos de ser generados por IA antes de una revision humana, combinando la senal de los transformers afinados con los clasicos TF-IDF.
-- Verificacion de autoria en entornos academicos: deteccion de ensayos o trabajos generados por IA en persa, usando el protocolo de evaluacion v2 como referencia de robustez frente a parafraseo.
-- Deteccion de resenas falsas en comercio electronico: clasificacion de resenas en farsi para filtrar contenido generado masivamente, con el modelo Laya o ParsBERT como senal principal del ensemble.
-- Analisis forense de textos periodisticos: identificacion de articulos o notas de prensa generados por IA en medios en persa, apoyandose en la senal de perplejidad del LM GPT-2.
-- Integracion en pipelines de publicacion editorial: pre-chequeo automatico de manuscritos recibidos en revistas o editoriales persas antes de la revision editorial.
-- Investigacion en estilometria y deteccion de IA: uso de los dieciseis checkpoints y del protocolo v2 como linea base reproducible para comparar tecnicas clasicas frente a transformers en un idioma de recursos medios.
-- API de servicio propia: despliegue del stack FastAPI del proyecto (`server.py` en el puerto 8000) para ofrecer clasificacion de autoria como servicio interno.
+- Moderacion de contenidos en plataformas persanohablantes: clasificar mensajes y articulos para marcar sospechas de generacion automatica antes de revision humana, apoyandose en la familia clasica para baja latencia y en ParsBERT o GPT-2 para casos ambiguos.
+- Verificacion editorial y periodistica: evaluar si un texto recibido de fuentes externas presenta rasgos de generacion por IA, usando como umbral la probabilidad del ensamblado y la perplejidad del LM GPT-2 en persian.
+- Filtrado de datos en corpus de entrenamiento: retirar contenido generado por IA antes de construir un corpus propio en persian, empleando el modelo de CharCNN y el vectorizador TF-IDF como primera pasada rapida.
+- Evaluacion de sistemas academicos: detectar respuestas redactadas con modelos generativos en pruebas de acceso o trabajos escritos en persian, con la variante Laya (0,9993 de accuracy en test) como referencia de mayor precision.
+- Integracion en APIs de clasificacion: desplegar el servidor FastAPI del proyecto (`server.py`) para servir el ensamblado como servicio interno y combinar la respuesta con los checkpoints individuales devueltos en cada peticion.
+- Analisis de autoria y deteccion de contenido sintetico en foros y redes: combinar el modelo System One y los rasgos estilometricos para obtener explicabilidad sobre por que un texto se clasifica como IA.
 
 ## Benchmarks y rendimiento
 
-Resultados de test reportados por el autor en la model card (protocolo v2, divisiones group-aware):
+Resultados del conjunto de test del split 70/20/10, segun la model card:
 
-| Modelo | Exactitud test | F1 test | Peso en ensemble |
-|---|---|---|---|
-| Laya (fine-tuned) | 0,9993 | 0,9993 | 2,0 |
-| ParsBERT | 0,9983 | 0,9983 | 3,0 |
-| CharCNN | 0,9983 | 0,9983 | 0,5 |
-| GPT-2 Transformer (fine-tuned) | 0,9969 | 0,9969 | 3,0 |
-| SVM | 0,9967 | 0,9967 | 1,0 |
-| MLP | 0,9964 | 0,9965 | 0,5 |
-| Logistic Regression | 0,9964 | 0,9964 | 1,0 |
-| Gradient Boosting | 0,9912 | 0,9912 | 1,0 |
-| TextCNN (RLCD fine-tune) | 0,9900 | 0,9900 | 0,0 |
-| TextCNN | 0,9905 | 0,9905 | 0,5 |
-| System One (Decision Head) | 0,9893 | 0,9893 | 0,6 |
-| Tiny Transformer | 0,9891 | 0,9891 | 0,5 |
-| Random Forest | 0,9886 | 0,9886 | 1,0 |
-| Attention BiLSTM | 0,9881 | 0,9881 | 0,5 |
-| BiLSTM | 0,9832 | 0,9831 | 0,7 |
-| Naive Bayes | 0,9810 | 0,9809 | 1,0 |
+| Modelo | Arquitectura | Accuracy en test | F1 en test | Peso en el ensamblado |
+|---|---|---|---|---|
+| Laya (System One, afinado) | Laya multilingual (mmBERT-base) + cabeceras tipadas | 0,9993 | 0,9993 | 2,0 |
+| ParsBERT | BertModel + cabeza lineal sobre [CLS] | 0,9983 | 0,9983 | 3,0 |
+| SVM | LinearSVC | 0,9972 | 0,9971 | 1,0 |
+| GPT-2 Transformer (afinado) | GPT2ForSequenceClassification | 0,9969 | 0,9969 | 3,0 |
+| MLP | MLP de dos capas ocultas | 0,9969 | 0,9969 | 0,5 |
+| Regresion logistica | LogisticRegression | 0,9962 | 0,9962 | 1,0 |
+| CharCNN | CharCNN (TextCNN a nivel de caracter) | 0,9938 | 0,9938 | 0,5 |
+| Random Forest | RandomForestClassifier | 0,9905 | 0,9905 | 1,0 |
+| TextCNN | TextCNN | 0,9908 | 0,9907 | 0,5 |
+| Gradient Boosting | GradientBoostingClassifier | 0,9896 | 0,9895 | 1,0 |
+| System One | ParsBERT afinado + cabeceras tipadas | 0,9893 | 0,9893 | 0,6 |
+| Naive Bayes | MultinomialNB | 0,9853 | 0,9852 | 1,0 |
+| Attention BiLSTM | BiLSTM + pooling de atencion aditiva | 0,9834 | 0,9835 | 0,5 |
+| BiLSTM | BiLSTM | 0,9791 | 0,9791 | 0,7 |
 
-No se han publicado resultados de benchmarks estandar (MMLU, HumanEval, GSM8K) en la informacion disponible, ya que la tarea es de clasificacion y no de generacion.
+No se han publicado resultados de benchmarks estandar (MMLU, HumanEval, GSM8K) en la informacion disponible. Las metricas anteriores son las unicas reportadas y proceden de un split propio del proyecto, por lo que no son comparables de forma directa con otros sistemas publicos.
 
 ## Requisitos de hardware
 
-- VRAM estimada: no disponible de forma desagregada; el repositorio completo ocupa 3,1 GB, por lo que la carga de todos los checkpoints en memoria requiere al menos unos pocos GB, dominados por los transformers (ParsBERT, GPT-2, Laya) y el LM GPT-2 de perplejidad.
-- GPU recomendadas: no especificadas por el autor. Por tamano de los transformers base (BERT-base y mmBERT-base), una GPU consumer con 8-12 GB de VRAM deberia ser suficiente para inferencia; no se confirma en la informacion disponible.
-- Cabe en GPU consumer: previsiblemente si, dado el tamano de los checkpoints, aunque no hay confirmacion explicita.
-- Opciones de despliegue: la pila propia del proyecto basada en FastAPI (`server.py`, puerto 8000), con `uv sync` y descarga via `hf download`. No se documenta soporte para vLLM, llama.cpp, Ollama ni TGI.
-- Latencia y throughput: no disponibles.
+- VRAM estimada: no disponible de forma agregada. Depende del submodelo cargado: los clasicos sobre TF-IDF (SVM, regresion logistica, Naive Bayes, Random Forest, Gradient Boosting) caben en CPU y en cualquier GPU con unos pocos cientos de MB; BiLSTM, TextCNN, MLP y CharCNN operan con un consumo moderado de GPU; ParsBERT y GPT-2 clasificador estan en el rango de modelos pequenos (<200 millones de parametros cada uno) y se ejecutan en GPUs de gama media; Laya multilingual (mmBERT-base) es el de mayor huella.
+- GPU recomendadas: no disponible en la model card. La pila FastAPI del proyecto no fija un modelo de tarjeta concreto; los transformers se cargan desde PyTorch y pueden correr en GPU o CPU.
+- Compatibilidad con GPU de consumo: si, siempre que se elija el submodelo adecuado; los clasicos y las redes ligeras pueden ejecutarse en CPU, y ParsBERT/GPT-2 en tarjetas de consumo con memoria suficiente para modelos de tipo BERT/GPT-2 pequenos. El repositorio completo (3,3 GB) es el principal coste de almacenamiento, no de inferencia.
+- Opciones de despliegue: la pila de servicio del proyecto es FastAPI sobre PyTorch (`aitextd/` y `server.py`), con `models.json` como descriptor. Los modelos clasicos se cargan con joblib; los transformeres mediante PyTorch/Transformers. La model card no documenta soporte directo de vLLM, TGI, llama.cpp ni Ollama.
+- Latencia y throughput: no disponibles en la informacion proporcionada. La eleccion de la familia clasica o de las redes ligeras seria la opcion habitual cuando se busca menor latencia, pero no hay cifras publicadas.
 
 ## Comparativa con modelos similares
 
-No se dispone de una comparativa publicada con otros detectores de texto generado por IA en persa dentro de la informacion proporcionada. Como referencia interna, el propio ensemble incluye alternativas comparables entre si:
+| Criterio | AITextD (este paquete) | Detectores genericos de texto IA (p. ej. clasificadores binarios en ingles) | SOLOMON / RYS (herramientas de deteccion en persian) |
+|---|---|---|---|
+| Cobertura del idioma | Persina, `fa` | Principalmente ingles | Persina |
+| Arquitecturas | Catorce submodelos: clasico, BiLSTM, TextCNN, MLP, CharCNN, ParsBERT, GPT-2, Laya | A menudo un unico transformer afinado | No disponible |
+| Contexto | No disponible en la model card | No disponible | No disponible |
+| Accuracy reportada | Hasta 0,9993 en test propio (Laya), 0,9983 con ParsBERT | No disponible | No disponible |
+| Licencia | MIT | Variable (a menudo restringida) | No disponible en la informacion disponible |
+| Formato de pesos | Safetensors, `.pt`, joblib | Safetensors o binarios | No disponible |
+| Disponibilidad | Hugging Face + GitHub del proyecto | Repositorios de terceros | No disponible en esta ficha |
 
-| Modelo | Familia | Exactitud test | Licencia | Disponibilidad |
-|---|---|---|---|---|
-| Laya (fine-tuned) | Transformer (mmBERT-base) | 0,9993 | MIT (repo); base Apache-2.0 | Incluido en el repo |
-| ParsBERT | Transformer (BERT-base) | 0,9983 | MIT (repo); base del autor original | Incluido en el repo |
-| GPT-2 Transformer | Transformer (GPT-2) | 0,9969 | MIT (repo); base del autor original | Incluido en el repo |
-| SVM | ML clasico (TF-IDF) | 0,9967 | MIT | Incluido en el repo |
-
-Comparativa con detectores externos de la misma categoria: no disponible.
+No se han identificado modelos directamente comparables en la misma categoria y el mismo idioma con cifras verificables; las columnas tercer/marca indicadas como no disponible reflejan que esta ficha no dispone de datos contrastados.
 
 ## Limitaciones y advertencias
 
-- Sesgos conocidos: no documentados por el autor; al entrenarse sobre un corpus persa concreto, puede degradarse en registros, dominios o variantes dialectales no representados.
-- Riesgo de alucinacion: no aplica en sentido generativo, pero si existe riesgo de falsos positivos y falsos negativos en la clasificacion, especialmente ante textos humanos que imiten estilo de IA o viceversa.
-- Limitacion de idioma: solo persa (`fa`); no debe usarse con otros idiomas.
-- Longitud de contexto: no disponible; los transformers base (BERT-base, mmBERT-base) imponen un limite tipico de 512 tokens, aunque no se confirma en la informacion.
-- Licencia MIT en el repositorio, pero los modelos base tienen sus propias licencias (Laya es Apache-2.0; ParsBERT y GPT-2-fa dependen de sus autores originales); verificar antes de uso comercial.
-- El ensemble se calcula en la pila de serving propia, no como un unico artefacto; no es consumible con `pipeline(...)` de Hugging Face.
-- El modelo `textcnn_rlcd` tiene peso 0,0 en el ensemble, por lo que no contribuye a la prediccion final.
-- No se incluyen en el repo el checkpoint base `laya_multilingual` ni el checkpoint intermedio `checkpoint_latest`, necesarios solo para reentrenamiento.
-- Las metricas son de test del autor bajo su protocolo v2; no han sido replicadas de forma independiente en la informacion disponible.
+- El rendimiento se ha medido sobre un unico conjunto de test del proyecto, con una submuestra de 300 documentos para los LLM afinados; la cifra de accuracy o F1 puede degradarse en dominios o estilos distintos a los del dataset de origen.
+- Como todo detector de texto IA, puede presentar falsos positivos sobre texto humano muy regular o muy formal, y falsos negativos sobre generacion muy editada.
+- No hay datos publicados sobre sesgos por genero, registro o estilo, ni sobre robustez frente a ataques adversariales (parafraseo, cambios de longitud).
+- Los modelos base imponen atribuciones: ParsBERT y GPT-2 provienen de HooshvareLab y Laya de convaiinnovations (Apache-2.0); el conjunto se ofrece bajo MIT, pero el uso comercial debe respetar tambien las licencias de los modelos preentrenados.
+- La distribucion exige descargar todo el repositorio (3,3 GB) aunque solo se use un submodelo; no hay versiones cuantizadas publicadas.
+- Los checkpoints no se consumen con una sola llamada `pipeline(...)`: la model card indica que los emplea la pila FastAPI del proyecto y que el ensamblado se calcula en produccion.
+- La model card no documenta vida util, mantenimiento ni datos posteriores de reevaluacion; el autor y el proyecto no indican un plan de actualizaciones.
 
 ## Enlaces
 
 - Hugging Face: https://huggingface.co/ehsantorabi/aitextd-models
 - Repositorio GitHub del proyecto: https://github.com/ehsan-torabi/AITextDetection
-- ParsBERT base: https://huggingface.co/HooshvareLab/bert-fa-base-uncased
-- GPT-2 en persa: https://huggingface.co/HooshvareLab/gpt2-fa
-- Laya (multilingual, mmBERT-base): https://huggingface.co/convaiinnovations/laya
+- Modelo base ParsBERT: https://huggingface.co/HooshvareLab/bert-fa-base-uncased
+- Modelo base GPT-2 en persian: https://huggingface.co/HooshvareLab/gpt2-fa
+- Modelo base Laya: https://huggingface.co/convaiinnovations/laya
+- DOI del proyecto: 10.57967/hf/11624

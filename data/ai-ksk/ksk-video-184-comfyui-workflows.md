@@ -2,92 +2,100 @@
 
 ## Resumen
 
-AI-KSK/ksk-video-184-comfyui-workflows no es un modelo de IA en sentido estricto, sino un repositorio de documentación que acompaña a un episodio de vídeo sobre flujos de trabajo de ComfyUI para edición de imágenes. El autor, AI-KSK, publica aquí el desglose escrito de tres grafos de ComfyUI orientados a la edición de imágenes simples y duales sobre el modelo FireRed Image Edit 1.0, combinado con un acelerador Lightning de 8 pasos. El repositorio no redistribuye los pesos de los modelos: solo incluye el README con la descripción de los grafos, los valores de los nodos y una comparación visual de cinco pruebas.
+`AI-KSK/ksk-video-184-comfyui-workflows` no es un modelo de IA, sino un repositorio de grafos de ComfyUI publicados por el creador AI-KSK dentro de su serie episodica (episodio 184). Contiene tres flujos de trabajo JSON para edicion de imagen sobre FireRed Image Edit 1.0, que a su vez se apoya en los modelos Qwen-Image y en un acelerador Lightning LoRA de 8 pasos. El repositorio no aloja pesos: solo incluye los grafos exportados y seis imagenes de portada extraidas de la ejecucion real.
 
-El contenido es relevante para desarrolladores que trabajan con pipelines de edición de imágenes en ComfyUI y quieren entender cómo configurar FireRed Image Edit 1.0 con el acelerador Qwen-Image-Lightning para reducir pasos de muestreo. Se describen tres variantes: un grafo "anti-drift" que preserva las regiones no editadas mediante un latente de referencia, un grafo "divergente" que permite cambios mayores a costa de la similitud facial, y un grafo de doble imagen que el propio autor considera inferior a Qwen 2511.
-
-El repositorio tiene un tamaño de 0.0 GB, sin descargas ni likes registrados, y fue creado el 9 de noviembre de 2026 y actualizado el 10 de diciembre de 2026. La licencia es "other" y el idioma declarado es inglés. No se trata de un modelo entrenado ni de un checkpoint, sino de material de acompañamiento para un tutorial en vídeo.
+El valor practico del repositorio esta en el cableado del grafo y en los ajustes documentados, no en un modelo entrenado por AI-KSK. Los tres grafos cubren tres rutas: edicion de una imagen con control anti-deriva (conserva estable las regiones no editadas mediante un latente de referencia), edicion divergente con mayor libertad de cambio a costa de la similitud facial, y edicion con dos imagenes de entrada. El repositorio esta en ingles, con licencia `other`, sin descargas ni likes, y con un tamano declarado de 0.0 GB.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | no disponible (repositorio de documentación, no de pesos) |
-| Parametros totales | no disponible |
-| Parametros activos | no disponible |
+| Arquitectura | no disponible (repositorio de grafos ComfyUI; los grafos se construyen sobre modelos Qwen-Image) |
+| Parametros totales | no disponible (no se redistribuyen pesos) |
+| Parametros activos | no aplica |
 | Longitud de contexto | no disponible |
-| Tipos de cuantizacion | fp8_e4m3fn (FireRed), fp8_scaled (Qwen 2.5 VL 7B), bf16 (Lightning LoRA) |
+| Tipos de cuantizacion | fp8_e4m3fn (FireRed Image Edit 1.0), bf16 (Lightning LoRA), fp8_scaled (qwen_2.5_vl_7b) |
 | Idiomas soportados | en |
-| Licencia | other |
-| Formato de pesos | safetensors (referenciados, no redistribuidos) |
+| Licencia | other (contenido del repositorio: grafos y notas bajo Apache-2.0 segun la model card; los modelos referenciados tienen sus propios terminos) |
+| Formato de pesos | no se incluyen pesos; los grafos referencian safetensors externos |
 
 ## Arquitectura y entrenamiento
 
-El repositorio no contiene pesos ni información sobre el entrenamiento de FireRed Image Edit 1.0. Lo que documenta es la configuración de inferencia en ComfyUI: tres grafos de 29, 28 y 28 nodos respectivamente, con un sampler configurado a 8 pasos, CFG 1, euler, simple y denoise 1. El latente vacío se fija en 928x1664 y el escalador frontal queda activo a 1.0 mientras los escaladores de 3.0 se dejan en bypass.
+Este repositorio no incluye ningun entrenamiento ni arquitectura propia: es un conjunto de tres grafos ComfyUI exportados que orquestan modelos de terceros. La model card indica explicitamente que AI-KSK no entreno ni redistribuye los pesos, y que su aportacion es el cableado, los ajustes y el registro de lo que fallo. Los grafos se apoyan en Qwen-Image (concretamente los modelos de edicion Qwen-Image-Edit) junto con FireRed Image Edit 1.0 y un acelerador Lightning LoRA de 8 pasos.
 
-La innovación técnica descrita es el uso del acelerador Qwen-Image-Lightning-8steps-V2.0 en bf16, con fuerza de LoRA 1.0 en los grafos de imagen simple y 0.66 en el de doble imagen. El grafo anti-drift emplea un latente de referencia para mantener estables las zonas no enmascaradas, mientras que el divergente relaja esa restricción para permitir ediciones más agresivas. No se aportan datos sobre el dataset de entrenamiento de FireRed ni sobre procesos de RLHF o DPO.
+La composicion de nodos de los grafos analizados (85 nodos en total) es: `LoadImage` x10, `ImageScaleToTotalPixels` x9, `TextEncodeQwenImageEditPlus` x6, `FluxKontextMultiReferenceLatentMethod` x4, `CLIPLoader` x3, `ModelSamplingAuraFlow` x3 y tres nodos cargadores de LoRA. Se referencian cuatro archivos de pesos: `FireRed-Image-Edit-1.0_fp8_e4m3fn.safetensors`, `Qwen-Image-Lightning-8steps-V2.0 bf16.safetensors`, `qwen_2.5_vl_7b_fp8_scaled.safetensors` y `qwen_image_vae.safetensors`. Los grafos resuelven estos archivos por nombre exacto, por lo que un renombrado o una ubicacion distinta provoca fallos en los cargadores.
 
 ## Capacidades
 
-- Edición de imágenes por enmascaramiento de regiones concretas sobre FireRed Image Edit 1.0.
-- Edición de imagen simple con preservación de zonas no editadas (grafo anti-drift).
-- Edición de imagen simple con cambios divergentes de mayor magnitud (grafo divergente).
-- Edición de doble imagen, aunque el autor recomienda Qwen 2511 para este caso por mejor similitud facial.
-- Integración con el acelerador Lightning de 8 pasos para reducir el coste de muestreo.
-- Carga de texto e imagen mediante CLIPLoader con tipo qwen_image y el modelo qwen_2.5_vl_7b_fp8_scaled.
-- No soporta tool calling, agentes ni razonamiento multi-paso: es un pipeline de edición de imágenes, no un LLM.
+- Edicion de imagen a partir de una o dos imagenes de entrada y una instruccion en texto.
+- Ruta anti-deriva: mantiene estables las regiones no editadas mediante un latente de referencia.
+- Ruta divergente: permite cambios mayores en la imagen, con menor similitud facial como contrapartida.
+- Ruta de dos imagenes: edicion combinando dos imagenes de entrada como referencia.
+- Aceleracion de muestreo a 8 pasos mediante Lightning LoRA.
+- Encadenamiento de etapas con nodos de previsualizacion intermedia para depurar por fase.
+- Intercambio de adaptadores LoRA sin recablear el grafo (tres cargadores de LoRA).
+- Generacion de salida en PNG.
+- No dispone de tool calling, razonamiento multi-paso, agentes ni capacidades de audio o video pese al nombre del repositorio.
 
 ## Casos de uso
 
-- Edición quirúrgica de retratos: el grafo anti-drift permite modificar una región concreta (por ejemplo, el cabello o una prenda) manteniendo intacto el resto del rostro gracias al latente de referencia.
-- Retoque de producto en catálogo: con el grafo anti-drift se cambia el fondo o un detalle del producto sin alterar la forma ni la iluminación originales.
-- Pruebas de concepto de edición generativa: el grafo divergente sirve para explorar cambios de mayor alcance cuando la edición conservadora se queda corta.
-- Evaluación comparativa de aceleradores: el repositorio documenta cómo integrar Qwen-Image-Lightning-8steps-V2.0 en un pipeline de ComfyUI con 8 pasos y CFG 1 para medir su impacto en calidad y latencia.
-- Replicación de tutoriales: los enlaces a RunningHub, Civitai y ModelScope permiten descargar los JSON de los flujos y reproducir el episodio paso a paso.
-- Formación y documentación interna: el README sirve como referencia de valores de nodos (29/28/28 nodos, latente 928x1664, LoRA 1.0/1.0/0.66) para equipos que montan sus propios grafos en ComfyUI.
+- Edicion de retratos con control de identidad: usar el grafo anti-deriva con una foto y una instruccion concreta, de modo que el latente de referencia mantenga intactas las zonas no editadas y reduzca la deriva del rostro.
+- Restyling agresivo o cambios de fondo: usar el grafo divergente cuando interesa una transformacion amplia de la imagen, aceptando la perdida de similitud facial.
+- Composicion entre dos imagenes: usar el grafo de doble imagen para editar combinando una imagen de sujeto y otra de referencia o escenario.
+- Prototipado rapido en estudios de diseno: ejecutar los grafos con el Lightning LoRA de 8 pasos para obtener iteraciones en pocos pasos y comparar variantes antes de comprometerse con un render mas pesado.
+- Documentacion y reproduccion de experimentos: los grafos conservan la configuracion original junto con la semilla registrada, de modo que otro usuario puede reproducir la misma ejecucion.
+- Despliegue en ComfyUI local: integrar los JSON en una instalacion de ComfyUI con rgthree-comfy para disponer de un pipeline de edicion reproducible por carpeta de proyecto.
+- Ejecucion en la nube sin GPU local: usar las copias listas para ejecutar publicadas en RunningHub enlazadas desde la model card, que corresponden a la misma compilacion de los grafos.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la información disponible. El autor indica que su veredicto de cinco pruebas es visual, no medido con métricas, y que todas las pruebas usaron el acelerador Lightning, lo que puede introducir inestabilidad adicional.
+No se han publicado resultados de benchmarks en la informacion disponible. La model card indica que no publica ninguna medicion de tiempo de ejecucion y que el rendimiento depende de la GPU, la resolucion, el numero de pasos y los ajustes de offload.
 
 ## Requisitos de hardware
 
-- VRAM estimada: no disponible en la información proporcionada; depende de FireRed Image Edit 1.0 en fp8_e4m3fn, Qwen 2.5 VL 7B en fp8_scaled y el VAE de Qwen-Image.
-- GPU recomendadas: no disponible.
-- Compatibilidad con GPU de consumo: no disponible; el uso de fp8 y bf16 sugiere que se necesita al menos una GPU con soporte para esos formatos.
-- Opciones de despliegue: ComfyUI con los nodos descritos; los flujos también están publicados en RunningHub, Civitai y ModelScope.
-- Latencia y throughput: no disponible; el sampler está fijado a 8 pasos, CFG 1, euler y simple, lo que reduce el coste frente a configuraciones de más pasos.
+- VRAM estimada: no disponible en el repositorio. Los pesos referenciados emplean fp8_e4m3fn para el modelo de edicion, bf16 para el LoRA y fp8_scaled para el codificador de texto, lo que reduce el consumo respecto a versiones en fp16/bf16 completas.
+- GPU recomendadas: no disponible. El repositorio no documenta ninguna GPU de referencia ni valores de latencia.
+- Compatibilidad con GPU de consumo: no disponible; no hay datos confirmados.
+- Opciones de despliegue: ComfyUI (compilacion reciente) con la extension rgthree-comfy, y ejecucion remota mediante las copias en RunningHub.
+- Latencia y throughput: no disponibles.
 
 ## Comparativa con modelos similares
 
-| Modelo | Tipo | Contexto | Rendimiento | Licencia | Disponibilidad |
-|---|---|---|---|---|---|
-| FireRed Image Edit 1.0 (objeto de este repo) | Edición de imágenes | no disponible | Cercano a Qwen 2511 según el autor | no disponible | Pesos referenciados, no redistribuidos |
-| Qwen 2511 | Edición de imágenes | no disponible | Ganador en la comparación multi-imagen del autor | no disponible | no disponible en este repo |
-| Qwen-Image-Lightning-8steps-V2.0 | Acelerador LoRA | no aplica | Reduce a 8 pasos con CFG 1 | no disponible | Referenciado en el README |
+| Aspecto | Este repositorio (AI-KSK ep. 184) | Modelo base FireRed Image Edit 1.0 | Modelos Qwen-Image-Edit | Flujos ComfyUI convencionales de edicion |
+|---|---|---|---|---|
+| Tipo | Grafos ComfyUI (JSON) | Modelo de edicion de imagen | Modelos de edicion de imagen | Grafos de la comunidad |
+| Pesos incluidos | No | Distribuidos por su autor | Distribuidos por Qwen | Varian entre autores |
+| Parametros | no disponible | no disponible | no disponible | no disponible |
+| Contexto | no disponible | no disponible | no disponible | no disponible |
+| Rendimiento | Sin benchmark publicado | no disponible | no disponible | no disponible |
+| Licencia | other (grafos Apache-2.0) | Terminos propios | Terminos propios | Varia |
+| Disponibilidad | Hugging Face, ModelScope, Civitai, RunningHub | Hugging Face | Hugging Face | Civitai, GitHub |
+
+Los datos de parametros, contexto y rendimiento de los modelos base no estan disponibles en la informacion proporcionada, por lo que la comparativa se limita a tipo de artefacto, pesos y licencia.
 
 ## Limitaciones y advertencias
 
-- El repositorio no contiene pesos ni JSON de flujos: solo el README con la descripción y los valores de los nodos.
-- El autor reconoce que FireRed está cerca de Qwen 2511, no un nivel por encima.
-- La comparación multi-imagen la ganó Qwen 2511, y el propio autor recomienda ese modelo para edición de doble imagen.
-- Todas las pruebas usaron el acelerador Lightning, que puede añadir inestabilidad a los resultados.
-- Solo se compararon ediciones de imagen simple; la brecha en multi-imagen podría deberse a la implementación en ComfyUI.
-- El veredicto de cinco pruebas es visual, sin benchmarks cuantitativos.
-- El README incluye enlaces de afiliado (RunningHub con código de invitación y 88API) que pueden beneficiar económicamente al autor.
-- Licencia "other": no se especifican términos de uso comercial para los pesos de FireRed ni para los flujos.
-- Idioma declarado únicamente inglés.
+- Los grafos resuelven los pesos por nombre exacto de archivo; un archivo renombrado o movido de subcarpeta rompe los cargadores, en silencio o de forma visible segun el nodo.
+- Apilar varios LoRA multiplica su efecto en lugar de mezclarlo; la model card recomienda cargar un movimiento o un estilo cada vez.
+- Los resultados dependen del hardware y de la version de ComfyUI: un grafo que funciona en una compilacion puede fallar en otra sin cambiar el JSON.
+- El grafo divergente reduce la similitud facial por diseno; no es adecuado cuando la identidad debe preservarse.
+- La licencia del repositorio figura como `other`: el contenido propio se declara Apache-2.0, pero los modelos de terceros referenciados tienen sus propios terminos que deben revisarse antes de un uso comercial.
+- No se publica ninguna medicion de rendimiento ni requisito de hardware; cualquier estimacion de VRAM o latencia es una extrapolacion no verificada.
+- El repositorio no contiene pesos, por lo que el usuario debe obtener FireRed Image Edit 1.0, Qwen-Image Lightning, Qwen 2.5 VL 7B y el VAE de Qwen-Image por su cuenta.
+- Uso de LoRA de aceleracion de 8 pasos: puede degradar la calidad frente a un muestreo con mas pasos, aunque la model card no cuantifica la perdida.
+- El nombre del repositorio alude a video, pero los grafos documentados cubren edicion de imagen, no video.
+- La model card incluye un enlace de afiliado (88API) con divulgacion de comisiones; no afecta al funcionamiento del modelo, pero conviene tenerlo presente al seguir los enlaces.
 
 ## Enlaces
 
-- Repositorio en Hugging Face: https://huggingface.co/AI-KSK/ksk-video-184-comfyui-workflows
+- Hugging Face: https://huggingface.co/AI-KSK/ksk-video-184-comfyui-workflows
+- ModelScope (espejo): https://modelscope.cn/models/Sunjian520/ksk-video-184-comfyui-workflows
+- Civitai · FireRed Image Edit 1.0单图编辑防偏移: https://civitai.com/models/3066139
+- Civitai · FireRed Image Edit 1.0双图编辑: https://civitai.com/models/3066140
+- Civitai · FireRed Image Edit 1.0单图编辑发散: https://civitai.com/models/3066141
+- RunningHub (copia ejecutable 1): https://www.runninghub.ai/post/2072999237144846336?inviteCode=rh-v1111
+- RunningHub (copia ejecutable 2): https://www.runninghub.ai/post/2072999237602025472?inviteCode=rh-v1111
+- RunningHub (copia ejecutable 3): https://www.runninghub.ai/post/2072999238264725504?inviteCode=rh-v1111
+- Tutorial en Bilibili (chino): https://www.bilibili.com/video/BV1R3ZBBrEik/
 - Tutorial en YouTube: https://www.youtube.com/watch?v=luvedSu-t_I
-- Vídeo en Bilibili: https://www.bilibili.com/video/BV1R3ZBBrEik
-- Grafo anti-drift en RunningHub: https://www.runninghub.ai/post/2072999237144846336?inviteCode=rh-v1111
-- Grafo divergente en RunningHub: https://www.runninghub.ai/post/2072999238264725504?inviteCode=rh-v1111
-- Grafo de doble imagen en RunningHub: https://www.runninghub.ai/post/2072999237602025472?inviteCode=rh-v1111
-- Espejo en ModelScope: https://modelscope.cn/models/Sunjian520/ksk-video-184-comfyui-workflows
-- Flujo anti-drift en Civitai: https://civitai.com/models/3066139
-- Flujo de doble imagen en Civitai: https://civitai.com/models/3066140
-- Flujo divergente en Civitai: https://civitai.com/models/3066141
-- Plataforma 88API (enlace de afiliado del autor): https://88api.ai/sign-up?aff=usx3
+- Plataforma 88API (enlace de afiliado): https://88api.ai/sign-up?aff=usx3

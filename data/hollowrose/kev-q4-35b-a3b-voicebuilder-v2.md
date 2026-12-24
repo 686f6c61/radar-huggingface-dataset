@@ -2,101 +2,104 @@
 
 ## Resumen
 
-Kev-Q4 Voice Builder v2 es un adaptador LoRA (con una cabeza de decisión adicional) que convierte el modelo base Qwen/Qwen4-35B-A3B en un clasificador de texto especializado para el proyecto Pick Your AI Voice Builder. El modelo base es un transformer MoE de 35B parámetros totales con 3B activos y enrutamiento top-8 sobre 256 expertos. El adaptador se publica bajo licencia Apache-2.0 y está orientado únicamente a inglés.
+Kev-Q4 Voice Builder v2 es un adaptador LoRA (con una cabeza de puntero adicional) sobre el modelo base `Qwen/Qwen4-35B-A3B`, desarrollado por el usuario HollowRose. Se trata de un modelo de decisión especializado en clasificación de texto, pensado para alimentar el proyecto "Pick Your AI Voice Builder": dado un conjunto de preguntas sobre la voz de un asistente de IA (estilo, postura, alfabetización, comparaciones, etc.), el modelo devuelve respuestas predefinidas del esquema de la aplicación.
 
-El modelo resuelve un problema muy concreto: puntuar respuestas de un cuestionario de voz (stance, literacy, compare, etc.) mediante una cabeza de clasificación sobre representaciones del modelo base. Es la variante grande de una familia que también incluye un modelo de 0,8B con resultados muy similares (98,8% frente a 99,2%), por lo que su utilidad práctica es limitada fuera de investigación o comparación de recetas.
+El modelo base es un transformer con arquitectura de mezcla de expertos (MoE) de 35.000 millones de parámetros totales, con unos 3.000 millones activos y enrutado top-8 sobre 256 expertos. El adaptador es ligero (el repositorio ocupa 0,1 GB), pero su uso exige cargar el checkpoint base completo (unos 106 GB de descarga) y aplicar tres parches al framework Kev para gestionar el estado QSA y las tablas PLE n-gram de 20.500 millones de parámetros.
 
-Es relevante ahora como ejemplo de adaptación PEFT de un MoE grande con tablas PLE (n-gram) mantenidas en RAM de host, y porque documenta de forma explícita fenómenos de sensibilidad al batch inherentes al enrutamiento MoE. El repositorio ocupa 0,1 GB y no tiene descargas ni likes en el momento de la consulta.
+Es relevante como ejemplo de destilación de etiquetas hacia un clasificador de decisión de muy alta precisión (99,2% en el conjunto de desarrollo) sobre un modelo de razonamiento grande, aunque su aplicabilidad práctica fuera de este flujo concreto es muy limitada. El propio autor recomienda usar el modelo hermano de 0,8B en la mayoría de casos, dado el coste de memoria del de 35B (unos 70 GB de VRAM más 41 GB de RAM).
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer MoE (Qwen4-35B-A3B) con adaptador LoRA (rango 16) y cabeza de decisión |
-| Parametros totales | 35B (modelo base); el adaptador LoRA es de rango 16 |
+| Arquitectura | Transformer MoE (mezcla de expertos) con atencion lineal (QSA); adaptador LoRA + cabeza de puntero |
+| Parametros totales | 35B en el modelo base; adaptador LoRA de rango 16 (0,1 GB en repo); tablas PLE n-gram de 20,5B adicionales |
 | Parametros activos | 3B (top-8 de 256 expertos) |
-| Longitud de contexto | 4096 (max_state usado en entrenamiento) |
-| Tipos de cuantizacion | bf16 (no se documentan otras cuantizaciones) |
+| Longitud de contexto | 4.096 (max_state usado en entrenamiento) |
+| Tipos de cuantizacion | no disponible (el entrenamiento y la evaluacion se realizan en bf16) |
 | Idiomas soportados | Ingles (en) |
 | Licencia | Apache-2.0 |
-| Formato de pesos | safetensors (PEFT/LoRA) |
+| Formato de pesos | safetensors (adaptador PEFT/LoRA); checkpoint base en safetensors |
 
 ## Arquitectura y entrenamiento
 
-El modelo base Qwen4-35B-A3B es un transformer con mezcla de expertos: 35B parámetros totales, 3B activos, enrutamiento top-8 sobre 256 expertos. Incluye capas de atención lineal y tablas PLE (n-gram) de 20,5B parámetros (41 GB en bf16) que se mantienen en RAM de host. El adaptador LoRA tiene rango 16 y se aplica sobre atención, atención lineal y el experto compartido, dejando congelados los expertos enrutados. Se añade además una cabeza de puntero (pointer head) con temperatura de calibración 0,965 en `head.pt`.
+El modelo base `Qwen/Qwen4-35B-A3B` es un transformer de mezcla de expertos con 35.000 millones de parámetros totales y 3.000 millones activos, con enrutado top-8 sobre 256 expertos y atención lineal (QSA). El adaptador se aplica sobre la atención, la atención lineal y el experto compartido, dejando frozen los expertos enrutados. El LoRA tiene rango 16 y se usa en forma de fila (`--shared_prefix 0`), con bf16, gradient checkpointing, lr 2e-4, acumulación 4, una época y max_state 4.096, totalizando 813 pasos a 1,87 s por registro (pico de 74,3 GB de VRAM en una RTX PRO 6000 de 96 GB). La pérdida final fue 0,411. Como innovación técnica asociada, el head añade una temperatura de calibración de 0,965 en `head.pt`, y se pueden aplicar temperaturas y sesgos por tipo de pregunta (con 10 etiquetas por tipo, el ECE mediano por tipo baja de 0,089 a 0,005).
 
-El entrenamiento usó 3.250 registros con etiquetas generadas por Kimi K3.1 Pro y GLM-5.4 (etiquetas duras donde ambos coinciden, splits suaves donde no). Configuración: bf16, gradient checkpointing, learning rate 2e-4, acumulación 4, 1 época, max_state 4096, forma de fila (`--shared_prefix 0`). Se ejecutaron 813 pasos a 1,87 s por registro en una RTX PRO 6000 de 96 GB (pico 74,3 GB), con pérdida final 0,411. El repositorio requiere tres parches sobre jaredpalmer/kev (commit 3293aa8) para copiar el estado QSA en réplicas de caché en forma de fila y mantener las tablas PLE en RAM de host.
+Los datos de entrenamiento consisten en 3.250 registros con etiquetas generadas donde dos modelos maestros (Kimi K3.1 Pro y GLM-5.4) coinciden, y particiones suaves donde no coinciden. El conjunto de evaluación son las 4.099 preguntas de desarrollo en las que ambos maestros coinciden (98,3% de acuerdo). No hay datos de RLHF o DPO: se trata de una destilación por etiquetado de modelos grandes, con texto plantillado y no habla real. Se requiere aplicar tres parches sobre el framework Kev (commit 3293aa8 de jaredpalmer/kev) para gestionar copia de estado QSA en réplicas de caché en formato de fila y mantener las tablas PLE n-gram en RAM host.
 
 ## Capacidades
 
-- Clasificación de texto (pipeline `text-classification`) sobre preguntas de un cuestionario de voz.
-- Puntuación por tipo de pregunta: stance, literacy, compare, entre otros.
-- Calibración por tipo de pregunta mediante temperatura y sesgo (mediana de ECE por tipo reducida de 0,089 a 0,005 con 10 etiquetas por tipo).
-- Razonamiento implícito del modelo base MoE, aunque el adaptador está especializado en la tarea de decisión.
-- No se documenta soporte de tool calling, agentes, visión ni audio.
-- Capacidades multilingües no disponibles: solo inglés.
+- Clasificación de texto y toma de decisiones sobre el esquema de preguntas de "Pick Your AI Voice Builder" (tipos como stance, literacy, compare).
+- Salida calibrada: cabeza de puntero con temperatura ajustada y opción de temperatura y sesgo por tipo de pregunta.
+- Modo de razonamiento "system-one" de baja latencia: aproximadamente 0,57 s por registro de unas 60 preguntas en RTX PRO 6000 en bf16.
+- Soporte únicamente en inglés; no hay capacidades multilingües declaradas.
+- No hay soporte de tool calling, function calling, agentes ni razonamiento multi-paso general más allá de la decisión puntual.
+- No hay capacidades de visión, audio ni generación de texto libre; la clásica generation no es su propósito.
 
 ## Casos de uso
 
-- Evaluación de cuestionarios de voz en el proyecto Pick Your AI Voice Builder: el modelo puntúa respuestas de los usuarios contra un esquema fijo (`app/schema.json`), usando la cabeza de clasificación para emitir decisiones calibradas por tipo de pregunta.
-- Investigación sobre adaptación PEFT de modelos MoE grandes: sirve como referencia reproducible de LoRA rango 16 sobre atención, atención lineal y experto compartido con expertos enrutados congelados.
-- Estudio de sensibilidad al batch en MoE: el modelo documenta que las respuestas en batch o cacheadas difieren de las calculadas en solitario en un 1-1,6% de las preguntas, lo que lo hace útil para analizar este fenómeno.
-- Comparación de recetas de destilación de etiquetas: permite contrastar etiquetas de Kimi K3.1 Pro y GLM-5.4 frente a recetas anteriores (d3-nano: 68,5%; receta actual sobre etiquetas antiguas: 71,7%).
-- Calibración de clasificadores: el ajuste de temperatura y sesgo por tipo de pregunta es un caso práctico de post-procesado de probabilidades en producción.
-- Benchmark interno de infraestructura: con 70 GB de VRAM y 41 GB de RAM de host, sirve para validar despliegues de modelos MoE grandes con tablas PLE fuera de GPU.
+- Configuración guiada de la voz de un asistente: el modelo lee las respuestas plantilladas del cuestionario (sección `app/schema.json` del proyecto Voice Builder) y devuelve la opción decidida, integrándose en el flujo de preguntas y respuestas de la aplicación.
+- Calibración de respuestas en producción: gracias a la temperatura del head (0,965) y a la calibración por tipo de pregunta (ECE mediano de 0,005 con 10 etiquetas por tipo), puede usarse donde se requiera probabilidad fiable para decisiones automáticas del configurador.
+- Evaluación comparativa de modelos de decisión: el conjunto de desarrollo de 4.099 preguntas permite comparar este adaptador con el hermano de 0,8B y con otros maestros, documentando la precisión por tipo de pregunta.
+- Prototipado de sistemas "system-one" en investigación: sirve como caso de destilación de etiquetas de modelos de razonamiento grandes a un clasificador de muy alta precisión (99,2% frente a 68,5% del maestro anterior d3-nano).
+- Despliegue en servidor con alta memoria: en entornos con una GPU de 96 GB (RTX PRO 6000) y al menos 41 GB de RAM host, puede servirse a través de `kev.serve` para atender lotes de preguntas con baja latencia (0,57 s por registro).
+- Benchmark interno de deriva por batching: el propio modelo documenta una sensibilidad del enrutado MoE del 1-1,6% en preguntas al procesar en lote frente a individual; puede emplearse como test de regresión para detectar cambios en el enrutado de Qwen4.
 
 ## Benchmarks y rendimiento
 
-| Metrica | Resultado |
-|---|---|
-| Exactitud global (dev, texto con plantilla) | 99,2% |
-| Preguntas con respuesta conocida | 62/62 |
-| Tipo stance | 88,1% |
-| Tipo literacy | 96,9% |
-| Tipo compare | 97,0% |
-| Receta anterior (d3-nano) | 68,5% |
-| Receta actual sobre etiquetas d3-nano | 71,7% |
-| Velocidad | ~0,57 s por registro (~60 preguntas) en RTX PRO 6000 (96 GB), bf16 |
-| Calibración (ECE mediana por tipo) | 0,089 → 0,005 con 10 etiquetas por tipo |
-| Sensibilidad al batch | 1-1,6% de preguntas difieren en batch o caché (medido en adaptador v1) |
+Datos publicados en la model card (conjunto de desarrollo, texto plantillado, 4.099 preguntas en las que Kimi K3.1 Pro y GLM-5.4 coinciden):
 
-El conjunto de evaluación son 4.099 preguntas de dev en las que Kimi K3.1 Pro y GLM-5.4 coinciden (98,3% de acuerdo entre ambos).
+| Metrica | Valor |
+|---|---|
+| Precision global | 99,2% (maestro anterior d3-nano: 68,5%; misma receta sobre etiquetas antiguas d3-nano: 71,7%) |
+| Preguntas de respuesta conocida | 62/62 |
+| Tipo mas debil: stance | 88,1% |
+| Tipo: literacy | 96,9% |
+| Tipo: compare | 97,0% |
+| Velocidad | ~0,57 s por registro (~60 preguntas) en RTX PRO 6000, bf16 |
+| Calibracion | temperatura 0,965 en `head.pt`; ECE mediano por tipo de 0,089 a 0,005 con 10 etiquetas por tipo |
+| Sensibilidad a batch | 1-1,6% de respuestas distintas entre lote y computo individual |
+| Perdida final de entrenamiento | 0,411 |
+
+No hay datos de benchmarks generales (MMLU, HumanEval, GSM8K) porque el modelo no esta orientado a esas tareas.
 
 ## Requisitos de hardware
 
-- VRAM estimada: ~70 GB en bf16 para el modelo base más el adaptador.
-- RAM de host: ~41 GB libres para las tablas PLE (20,5B parámetros en bf16).
-- Descarga del checkpoint base: ~106 GB.
-- GPU recomendadas: RTX PRO 6000 (96 GB) validada en entrenamiento e inferencia; no cabe en GPU de consumo (RTX 4090 de 24 GB, RTX 3090 de 24 GB).
-- Despliegue: servidor de Kev (`uv run --extra serve python -m kev.serve --run HollowRose/kev-q4-35b-a3b-voicebuilder-v2 --port 8009`) tras aplicar los parches en `kev-patches/` sobre el commit 3293aa8.
-- No se documentan opciones con vLLM, llama.cpp, Ollama ni TGI; el modelo requiere Kev parcheado.
-- Latencia: ~0,57 s por registro (~60 preguntas) en RTX PRO 6000; throughput no disponible.
+- VRAM para inferencia: aproximadamente 70 GB en bf16 para el modelo base cargado, mas el adaptador (0,1 GB).
+- RAM host: aproximadamente 41 GB adicionales para mantener las tablas PLE n-gram (20,5B de parametros) durante la carga y la ejecucion.
+- Descarga del checkpoint base: aproximadamente 106 GB.
+- GPU recomendadas: RTX PRO 6000 (96 GB); en entrenamiento el pico fue de 74,3 GB. No cabe en GPUs de consumo (RTX 4090, 24 GB) ni en A100 de 40 GB en bf16.
+- Opciones de despliegue: framework Kev con los tres parches aplicados sobre el commit 3293aa8 de jaredpalmer/kev, usando `uv run --extra serve python -m kev.serve --run HollowRose/kev-q4-35b-a3b-voicebuilder-v2 --port 8009`. No se declara soporte para vLLM, llama.cpp, Ollama ni TGI.
+- Latencia y throughput: 0,57 s por registro de unas 60 preguntas en RTX PRO 6000 en bf16; 1,87 s por registro durante el entrenamiento.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Rendimiento | Licencia | Disponibilidad |
+| Modelo | Parametros | Contexto | Precision (dev) | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| Kev-Q4 Voice Builder v2 (este) | 35B totales / 3B activos + LoRA r16 | 4096 | 99,2% en dev | Apache-2.0 | Hugging Face, requiere Kev parcheado |
-| kev-0.8b-voicebuilder-v2 | 0,8B | no disponible | 98,8% en dev | no disponible en la informacion | Hugging Face, cabe en GPU de 10 GB |
-| Receta d3-nano (anterior) | no disponible | no disponible | 68,5% en dev | no disponible | no disponible |
+| Kev-Q4 Voice Builder v2 (este modelo) | 35B MoE (3B activos) + LoRA | 4.096 | 99,2% | Apache-2.0 | Hugging Face, via Kev parcheado |
+| Kev-0.8B Voice Builder v2 (HollowRose) | ~0,8B | no disponible | 98,8% | Apache-2.0 | Hugging Face, recomendado por el autor |
+| Maestro d3-nano (version anterior) | no disponible | no disponible | 68,5% | no disponible | no disponible |
+| Modelo base Qwen4-35B-A3B | 35B MoE (3B activos) | no disponible | no aplica (no clasificador) | Apache-2.0 | Hugging Face |
 
-El autor recomienda el modelo de 0,8B para la mayoría de usos: diferencia de 0,4 puntos porcentuales con un requisito de 10 GB de GPU frente a ~70 GB de VRAM más 41 GB de RAM.
+El modelo de 0,8B ofrece una precision casi identica (98,8% frente a 99,2%) con un requisito de VRAM de unos 10 GB, por lo que el de 35B solo se justifica en escenarios donde la precisión de 99,2% y el analisis de tipos de pregunta mas debiles (stance, literacy, compare) sean criticos.
 
 ## Limitaciones y advertencias
 
-- La clave de respuestas y las etiquetas de entrenamiento provienen de los mismos dos modelos (Kimi K3.1 Pro y GLM-5.4) y del mismo prompt, lo que introduce riesgo de sesgo circular en la evaluación.
-- Entrenado sobre texto con plantilla, no sobre voz real; está atado al conjunto de preguntas del voice builder (`app/schema.json`).
-- Solo inglés; no se documenta soporte multilingüe.
-- Sensibilidad al batch inherente al enrutamiento MoE: las respuestas en batch o cacheadas difieren en un 1-1,6% de las preguntas.
-- Stock Kev no carga el modelo: son necesarios tres parches sobre el commit 3293aa8.
-- Requisitos de infraestructura muy altos (~70 GB VRAM + 41 GB RAM de host + 106 GB de descarga), lo que limita su uso en producción frente a la variante de 0,8B.
-- Licencia Apache-2.0 permite uso comercial, pero las etiquetas generadas por Kimi K3.1 Pro (MIT modificada) y GLM-5.4 (estilo MIT) deben revisarse si se redistribuyen datos derivados.
-- Riesgo de alucinación no evaluado en la información disponible; al ser un clasificador con cabeza de decisión, el riesgo se concentra en errores de clasificación en tipos débiles (stance 88,1%).
+- El conjunto de respuestas de referencia y las etiquetas de entrenamiento provienen de los mismos dos modelos maestros y el mismo prompt, lo que introduce riesgo de sobreajuste a las etiquetas de esos maestros concretos.
+- Entrenado sobre texto plantillado, no sobre habla real; su dominio esta atado al esquema de preguntas de Voice Builder (`app/schema.json`).
+- Solo admite ingles; no hay evaluacion multilingue.
+- Requiere aplicar tres parches a Kev (commit 3293aa8) y gestionar tablas PLE en RAM host; el flujo estándar no lo carga.
+- El enrutado MoE produce diferencias del 1-1,6% en las respuestas segun el lote; inherente a la arquitectura de Qwen4.
+- Precision desigual por tipo: stance es el tipo mas debil (88,1%), seguido de literacy (96,9%) y compare (97,0%).
+- Licencia Apache-2.0, como el base; las etiquetas generadas por Kimi K3.1 Pro (MIT modificada) y GLM-5.4 (MIT-style) no restringen el entrenamiento, pero conviene revisar los terminos de los modelos maestros para usos comerciales.
+- Riesgo de alucinacion bajo en tareas de clasificación, pero no esta evaluado en generacion libre porque no es su proposito.
+- Requisitos de hardware muy altos (70 GB de VRAM + 41 GB de RAM host), no aptos para GPUs de consumo.
 
 ## Enlaces
 
-- Hugging Face: https://huggingface.co/HollowRose/kev-q4-35b-a3b-voicebuilder-v2
-- Modelo hermano 0,8B: https://huggingface.co/HollowRose/kev-0.8b-voicebuilder-v2
-- Proyecto Pick Your AI Voice Builder: https://github.com/Pick-Your-AI/pick-your-ai-voice-builder
+- Modelo en Hugging Face: https://huggingface.co/HollowRose/kev-q4-35b-a3b-voicebuilder-v2
+- Modelo hermano de 0,8B: https://huggingface.co/HollowRose/kev-0.8b-voicebuilder-v2
+- Repositorio Pick Your AI Voice Builder: https://github.com/Pick-Your-AI/pick-your-ai-voice-builder
 - Framework Kev: https://github.com/jaredpalmer/kev
-- Modelo base: https://huggingface.co/Qwen/Qwen4-35B-A3B
+- Articulo sobre RLCD: https://blog.verdantbloom.bar/what-is-rlcd/
+- Modelo base Qwen4-35B-A3B: https://huggingface.co/Qwen/Qwen4-35B-A3B

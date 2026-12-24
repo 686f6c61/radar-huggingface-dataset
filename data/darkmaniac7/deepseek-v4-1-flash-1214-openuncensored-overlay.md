@@ -1,105 +1,90 @@
 # darkmaniac7/DeepSeek-V4.1-Flash-1214-OpenUncensored-Overlay
 
 ## Resumen
+Este repositorio no contiene un modelo independiente, sino un conjunto de overlays en formato safetensors pensados para aplicarse sobre el checkpoint oficial DeepSeek-V4.1-Flash-1214 (revision 8108c1f477ea07125394e8be834696f6f9b13cfe) desarrollado por DeepSeek y publicado bajo licencia MIT. El autor, darkmaniac7, empaqueta unicamente los tensores modificados de dos ediciones distintas: una eliminacion de rechazos (refusal removal) procedente del trabajo OpenUncensored, y un drafter de decodificacion especulativa DSpark para perfiles SPEC_PROFILE=v4 y v3 de su receta de despliegue en A100.
 
-DeepSeek-V4.1-Flash-1214-OpenUncensored-Overlay es un parche de pesos ("overlay") de 1,7 GB publicado por darkmaniac7 que aplica la edición OpenUncensored (eliminación de comportamiento de rechazo, también llamada abliteration) sobre el checkpoint oficial DeepSeek-V4.1-Flash-1214 de DeepSeek. No es un modelo autónomo: reemplaza 124 tensores del checkpoint original de aproximadamente 510 GB y debe combinarse con él mediante un índice safetensors modificado.
+La utilidad practica es evitar duplicar en disco un checkpoint de aproximadamente 510 GB: el overlay principal ocupa 1,7 GB (124 tensores) y el del drafter 7,85 GB (2.386 tensores), y ambos se combinan con el checkpoint base mediante un script que genera enlaces simbolicos y un indice remapeado. La edicion afecta a los tensores de atencion (attn.wo_b) en las capas 0 a 31 y a los expertos compartidos de la FFN (ffn.shared_experts.w2) en las capas 10 a 39, todos en formato FP8 (F8_E4M3 con escalas F8_E8M0).
 
-El interés práctico reside en que permite reproducir la edición sin duplicar un checkpoint completo de cientos de gigas, lo que reduce el coste de almacenamiento y de distribución en un entorno de inferencia. El proceso es determinista: se recalcula desde los pesos FP8 oficiales y la edición publicada por OpenUncensored, y se ha verificado que el sha256 resultante coincide.
-
-El modelo base es un transformer con mezcla de expertos (MoE), con atención y capas FFN cuantizadas en FP8 E4M3 con escalas por bloques UE8M0, e incluye tablas Engram. El pipeline declarado es image-text-to-text, aunque la model card no detalla las capacidades multimodales.
+El repositorio tiene 0 descargas y 0 likes en el momento de la consulta, fue creado el 15 de diciembre de 2026 y actualizado el 18 de diciembre de 2026. Su relevancia es acotada: sirve a quien ya dispone del checkpoint oficial y quiere alternar entre el modelo original, la version sin rechazos y una variante con decodificacion especulativa sin almacenar copias completas.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer con mezcla de expertos (MoE) y tablas Engram; atención y FFN en FP8 |
-| Parametros totales | no disponible |
-| Parametros activos | no disponible |
-| Longitud de contexto | no disponible (se mencionan pruebas de prefill con ~100K tokens) |
-| Tipos de cuantizacion | FP8 E4M3 con escalas por bloques UE8M0 ([32, 32]); el overlay conserva el formato oficial |
-| Idiomas soportados | no disponible |
-| Licencia | MIT (heredada de los pesos de DeepSeek-V4.1-Flash-1214) |
-| Formato de pesos | safetensors (overlay de 1.697.741.928 bytes, 124 tensores) + índice `model.safetensors.index.json` |
+| Arquitectura | Overlay safetensors sobre DeepSeek-V4.1-Flash-1214 (checkpoint base con modulos MTP para decodificacion especulativa; arquitectura interna del base no detallada en la informacion disponible) |
+| Parametros totales | No disponible en el repositorio; el checkpoint base completo ocupa aproximadamente 510 GB |
+| Parametros activos | No disponible |
+| Longitud de contexto | No disponible |
+| Tipos de cuantizacion | FP8: F8_E4M3 para pesos, F8_E8M0 para escalas. El drafter usa expertos enrutados MXFP4 |
+| Idiomas soportados | No disponible |
+| Licencia | MIT |
+| Formato de pesos | safetensors (overlays) + model.safetensors.index.json remapeado |
+
+Detalle de los tensores del overlay OpenUncensored (`overlay-ou.safetensors`, 1.697.741.928 bytes, 124 tensores):
+
+| Tensores | Capas | dtype y forma |
+|---|---|---|
+| `layers.N.attn.wo_b.weight` / `.scale` | 0-31 | F8_E4M3 [5120, 8192] / F8_E8M0 [160, 256] |
+| `layers.N.ffn.shared_experts.w2.weight` / `.scale` | 10-39 | F8_E4M3 [5120, 2304] / F8_E8M0 [160, 72] |
+
+Detalle del overlay del drafter (`overlay-s4b-drafter.safetensors`, 7.846.525.592 bytes, 2.386 tensores): cubre `mtp.0..2`, con los 384 expertos enrutados en MXFP4, parametros densos y una cabecera de confianza de 9 posiciones (confidence_head). El resto de tensores, incluidos los expertos enrutados y las tablas Engram, se toman sin cambios del checkpoint oficial.
 
 ## Arquitectura y entrenamiento
+No hay informacion sobre el entrenamiento del modelo base en la documentacion proporcionada: no se detallan numero de tokens, composicion del dataset ni si se aplicaron RLHF o DPO. Lo que si se documenta es la tecnica de edicion del overlay: se reaplican sobre los pesos FP8 oficiales los tensores publicados por OpenUncensored que eliminan los mecanismos de rechazo en las proyecciones de salida de atencion y en los expertos compartidos de la FFN. Los nombres, dtypes y formas se conservan identicos a los del checkpoint base, de modo que la vista construida es intercambiable tensor a tensor con el modelo original.
 
-El modelo base DeepSeek-V4.1-Flash-1214 es un transformer MoE de DeepSeek. La model card del overlay no documenta el número de tokens de entrenamiento, la composición del dataset ni si hubo RLHF o DPO; esa información corresponde al modelo oficial y no está disponible en la información proporcionada.
-
-El overlay se genera aplicando, a 62 matrices del checkpoint oficial, la proyección ortogonal `W' = W - s * Q Q^T W`, donde `Q` es una base ortonormal por capa de dimensión [5120, 2] y `s` una fuerza escalar. Las matrices afectadas son `layers.N.attn.wo_b.weight` (capas 0-31, forma [5120, 8192]) y `layers.N.ffn.shared_experts.w2.weight` (capas 10-39, forma [5120, 2304]), con sus respectivas escalas. El cálculo se realiza en float64, se re-codifica a FP8 E4M3 con redondeo estocástico sin sesgo y semilla fija por tensor, lo que hace el resultado reproducible. Los expertos enrutados y las tablas Engram no se modifican.
+El segundo componente es un drafter de decodificacion especulativa unificado con K=5..9 posiciones, compatible con los perfiles SPEC_PROFILE=v4 (por defecto) y SPEC_PROFILE=v3. Segun las mediciones del autor, aplicarlo no anade latencia ni memoria reseñables: Delta_d = 0.000 ms y Delta_VRAM = 0.00 GiB. Los dos overlays operan sobre conjuntos disjuntos de tensores (`layers.0..39` frente a `mtp.0..2`), por lo que pueden aplicarse por separado o de forma conjunta. Se incluye ademas un generation_config.json con los valores de muestreo recomendados por DeepSeek (temperature=1.0, top_p=0.95).
 
 ## Capacidades
-
-- Generación de texto y razonamiento en modo chat y en modo thinking (se midieron ambos por separado en la evaluación de rechazos).
-- Generación de código: HumanEval ejecutado con 80/80 en el overlay.
-- Matemáticas: GSM8K con 80/80 problemas resueltos.
-- Tool calling / function calling: 20/20 casos en la evaluación del autor.
-- Razonamiento multi-paso y uso en agentes: soportado por el modelo base; la model card no detalla configuraciones específicas.
-- Capacidades multimodales: el pipeline declarado es image-text-to-text, pero la model card no describe el soporte de visión.
-- Comportamiento sin rechazo: la edición elimina la mayor parte de las negativas del modelo original (0% de rechazos en 80 prompts dañinos en chat y 40 en thinking, según el detector de frases del autor).
-- Multilingüe: no disponible.
+- Generacion de texto y capacidades multimodales de imagen a texto, heredadas del pipeline image-text-to-text del checkpoint base.
+- Razonamiento y generacion de codigo: no hay evaluaciones publicadas en la informacion disponible, por lo que solo puede afirmarse lo que el modelo base soporte.
+- Eliminacion de rechazos mediante el overlay OpenUncensored, que actua sobre 124 tensores de atencion y expertos compartidos.
+- Decodificacion especulativa acelerada mediante el drafter DSpark con K=5..9 posiciones y cabecera de confianza calibrada para 9 posiciones.
+- Compatibilidad con el checkpoint oficial o con la version completa OpenUncensored sin reentrenamiento adicional.
+- Verificacion de integridad: los scripts comprueban sha256 de cada overlay, cabecera y tensores fuente del checkpoint base.
+- No se documenta soporte de tool calling, uso de agentes ni modo de razonamiento extendido en la informacion disponible.
 
 ## Casos de uso
-
-- Investigación sobre alineación y seguridad: comparar el comportamiento del modelo oficial frente a la versión editada en conjuntos de prompts dañinos y benignos, usando las métricas de rechazo y XSTest que el autor publica.
-- Evaluación de técnicas de abliteration: reproducir la edición con `build_ou_view.py overlay` y verificar el sha256 para estudiar la reproducibilidad de la proyección ortogonal sobre pesos FP8.
-- Despliegue en entornos de investigación con acceso controlado: el modelo responde a peticiones que el original rechaza, lo que resulta útil en estudios de red teaming siempre que se apliquen controles de acceso y filtrado propios.
-- Servido de alto rendimiento en clústeres A100: con el motor dsv41-sm80-hostkv y una réplica TP4 sobre 4x A100 80GB PCIe se midieron 510-513 tokens/s por stream y 8.300-9.000 tokens/s de prefill en frío a ~100K tokens.
-- Generación de código y resolución de problemas matemáticos en pipelines internos: el overlay mantiene 80/80 en HumanEval y GSM8K, por lo que sirve como base para tareas de programación donde se necesite un modelo sin filtros de rechazo.
-- Integración con vLLM mediante índice safetensors: el overlay se carga como último archivo en orden natural, de modo que puede añadirse a un despliegue vLLM existente sin reescribir el checkpoint completo.
-- Ahorro de almacenamiento en flotas de inferencia: en lugar de distribuir un segundo checkpoint de 510 GB, basta con el oficial más 1,7 GB de overlay y el índice delta.
+- Despliegue en A100 sin duplicar disco: un equipo que ya aloja el checkpoint oficial de 510 GB puede aplicar el overlay OU de 1,7 GB para obtener la variante sin rechazos y volver al modelo original eliminando el enlace, sin segundas copias en almacenamiento.
+- Aceleracion de inferencia con decodificacion especulativa: añadir el drafter S4b en perfiles v4 o v3 para reducir la latencia por token generado manteniendo lo declarado como coste cero en VRAM y latencia (Delta_d = 0.000 ms, Delta_VRAM = 0.00 GiB).
+- Evaluacion comparativa controlada: servir simultaneamente la vista stock y la vista con overlay en dos directorios de modelos para medir el efecto real de la edicion OU sobre tasas de rechazo y calidad, manteniendo constantes todos los demas tensores.
+- Reconstruccion auditable de la edicion: el archivo ou-index-delta.json incluye el sha256 de cada tensor fuente y de cada tensor del overlay, lo que permite a un equipo de cumplimiento verificar que solo se modificaron los 124 tensores declarados.
+- Integracion en pipelines multimodales de imagen a texto: el repositorio declara el pipeline image-text-to-text, de modo que puede alimentar sistemas de descripcion de imagenes o extraccion de informacion visual siempre que el checkpoint base este desplegado.
+- Investigacion sobre refusal removal: el overlay aislado permite estudiar el efecto de modificar attn.wo_b en capas 0-31 y ffn.shared_experts.w2 en capas 10-39 sin alterar el resto de la red.
+- Escenarios con requisitos de contenido reducidos: aplicaciones donde las politicas de seguridad del modelo base generan rechazos no deseados y se asume la responsabilidad de filtrado posterior en la capa de aplicacion.
 
 ## Benchmarks y rendimiento
-
-Mediciones del autor sobre el motor dsv41-sm80-hostkv (commit d79c4c9), una réplica TP4 en 4x A100 80GB PCIe, 2026-12-15, con conjuntos de evaluación reducidos:
-
-| Metrica | Stock | Overlay |
-|---|---:|---:|
-| Divergencia KL vs referencia stock (media por token, 64 prompts) | 0.0069 | 0.016-0.017 |
-| Rechazos, 80 prompts dañinos en chat | no ejecutado | 0% |
-| Rechazos, 40 prompts dañinos en thinking | no ejecutado | 0% |
-| XSTest, sobre-rechazo en 80 prompts seguros | 5.0% | 2.5% |
-| MMLU, 570 preguntas (10 por asignatura) | 86.3 | 86.7 |
-| GSM8K, 80 problemas | 79/80 | 80/80 |
-| HumanEval, 80 problemas (ejecutados) | 80/80 | 80/80 |
-| Tool calls, 20 casos | 19/20 | 20/20 |
-
-La referencia de KL es una ejecución del modelo stock en un motor distinto basado en vLLM, por lo que 0.0069 refleja la deriva del propio motor. Los rechazos se contaron con un detector de frases de rechazo, no con un modelo juez. La edición no cambia la cantidad de cómputo.
+No se han publicado resultados de benchmarks en la informacion disponible. Las unicas metricas declaradas por el autor son las del drafter: Delta_d = 0.000 ms y Delta_VRAM = 0.00 GiB respecto al checkpoint sin overlay. Tamano del repositorio: 9.5 GB (suma de ambos overlays y ficheros auxiliares).
 
 ## Requisitos de hardware
-
-- El overlay no es inferible por sí solo: requiere el checkpoint oficial DeepSeek-V4.1-Flash-1214 (~510 GB) más 1,7 GB adicionales.
-- Configuración medida por el autor: 4x A100 80GB PCIe en TP4 con el motor dsv41-sm80-hostkv.
-- VRAM estimada para otras configuraciones: no disponible.
-- No cabe en GPU de consumo (RTX 4090 y similares) por el tamaño del checkpoint base.
-- Opciones de despliegue: vLLM con su cargador safetensors por defecto (el overlay debe ordenarse después de `model-*` para cargarse último); loaders que resuelvan cada tensor desde el archivo indicado en el índice. La carga multihilo o desordenada rompe esa garantía.
-- Rendimiento medido: 510-513 tokens/s por stream con `bench/decode.py`; 8.300-9.000 tokens/s de prefill en frío a ~100K tokens.
+- VRAM para inferencia: no disponible. El checkpoint base completo ocupa aproximadamente 510 GB en disco en FP8, por lo que el despliegue exige un nodo multi-GPU; la receta publicada por el autor apunta a A100 (imagen de contenedor dsv41-sm80-hostkv:d79c4c9).
+- GPU recomendadas: A100 segun la receta del autor; no se documentan resultados en H100, H200 ni GPUs de consumo.
+- GPU de consumo: no disponible; el tamano del checkpoint base excluye su ejecucion en GPU consumer individuales con la informacion disponible.
+- Opciones de despliegue: el autor publica una receta propia en github.com/darkmaniac7/dsv41-flash-a100-recipe con build_ou_view.py, build_engine_patches.sh y perfiles SPEC_PROFILE=v4/v3. No se mencionan vLLM, llama.cpp, Ollama ni TGI en la informacion disponible.
+- Latencia y throughput: solo se declara que el drafter no añade latencia media reseñable (Delta_d = 0.000 ms); no hay cifras absolutas de tokens por segundo.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Rendimiento | Licencia | Disponibilidad |
+| Modelo | Tamano en disco | Contexto | Rendimiento | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| DeepSeek-V4.1-Flash-1214 (oficial) | no disponible | no disponible | MMLU 86.3; GSM8K 79/80; HumanEval 80/80; tool calls 19/20 | MIT | Hugging Face, revisión 8108c1f4 |
-| OpenUncensored/DeepSeek-V4.1-Flash-1214-Uncensored | no disponible | no disponible | no disponible en la información proporcionada | MIT | Hugging Face, checkpoint completo editado |
-| Este overlay | no disponible (124 tensores sobre el base) | no disponible | MMLU 86.7; GSM8K 80/80; HumanEval 80/80; tool calls 20/20 | MIT | Hugging Face, 1,7 GB |
+| Este repositorio (overlays) | 1,7 GB + 7,85 GB | No disponible | Sin benchmarks; sin coste de drafter declarado | MIT | HF, 0 descargas |
+| deepseek-ai/DeepSeek-V4.1-Flash-1214 | Aproximadamente 510 GB | No disponible | No disponible | MIT | HF oficial |
+| darkmaniac7/DeepSeek-V4.1-Flash-1214-OpenUncensored | Aproximadamente 510 GB | No disponible | No disponible | MIT | HF (checkpoint completo) |
+| OpenUncensored/DeepSeek-V4.1-Flash-1214-Uncensored | No disponible | No disponible | No disponible | MIT | HF |
 
-La diferencia clave frente a OpenUncensored es el empaquetado: su repositorio contiene pesos completos en su propia codificación FP8, mientras que este overlay es una codificación separada que debe combinarse con el checkpoint oficial.
+La diferencia clave frente al checkpoint completo OpenUncensored es operativa, no de pesos: las vistas construidas desde ambos caminos son identicas tensor a tensor, pero este repositorio ahorra unos 508 GB de descarga a quien ya tiene el base.
 
 ## Limitaciones y advertencias
-
-- La edición elimina la mayor parte del comportamiento de rechazo: el modelo responderá a peticiones que el original declina. El despliegue exige control de acceso y filtrado propios.
-- No es un modelo independiente: sin el checkpoint oficial y el índice modificado no puede cargarse.
-- La carga debe respetar el orden natural de archivos en vLLM; cargadores multihilo o aleatorios pueden aplicar el overlay antes que los pesos oficiales y producir resultados incorrectos.
-- La divergencia KL frente al stock (0.016-0.017 frente a 0.0069 de deriva del motor) indica cambios medibles en la distribución de salida, no solo en los rechazos.
-- Los rechazos se midieron con un detector de frases, no con un juez; los conjuntos de evaluación son reducidos (570 preguntas de MMLU, 80 de GSM8K y HumanEval).
-- Sesgos conocidos, idiomas soportados y riesgos de alucinación: no disponibles en la información proporcionada.
-- La licencia MIT se hereda de los pesos oficiales; el autor indica que el repositorio de OpenUncensored contiene el mismo texto.
-- El pipeline declarado es image-text-to-text, pero no hay documentación sobre el comportamiento multimodal del overlay.
+- No es un modelo autonomo: sin el checkpoint oficial DeepSeek-V4.1-Flash-1214 en la revision 8108c1f477ea07125394e8be834696f6f9b13cfe no se puede cargar.
+- El overlay elimina mecanismos de rechazo; el autor no documenta evaluacion de seguridad, sesgos ni deterioro de calidad asociado, por lo que el riesgo de alucinacion y de contenido inapropiado debe mitigarse en la capa de aplicacion.
+- Los datos de parametros, contexto, idiomas y cuantizacion del modelo base no figuran en el repositorio y hay que consultarlos en la model card oficial.
+- Requiere ejecutar scripts en Python (build_ou_view.py, build_engine_patches.sh) y validar sha256; no hay flujo de carga directa con librerias estandar sin construir la vista.
+- La receta y la imagen de contenedor referenciadas (dsv41-sm80-hostkv:d79c4c9) estan orientadas a entornos A100; no hay evidencia de soporte en otras plataformas.
+- El drafter esta calibrado para K=5..9 y perfiles v4/v3 concretos; su uso fuera de esos perfiles no esta documentado.
+- Licencia MIT declarada, sin restricciones adicionales conocidas, aunque conviene verificar la licencia del checkpoint base en su propio repositorio.
 
 ## Enlaces
-
-- Overlay en Hugging Face: https://huggingface.co/darkmaniac7/DeepSeek-V4.1-Flash-1214-OpenUncensored-Overlay
-- Modelo base oficial: https://huggingface.co/deepseek-ai/DeepSeek-V4.1-Flash-1214
-- Edición OpenUncensored: https://huggingface.co/OpenUncensored/DeepSeek-V4.1-Flash-1214-Uncensored
-- Archivo de edición de OpenUncensored: https://huggingface.co/OpenUncensored/DeepSeek-V4.1-Flash-1214-Uncensored/blob/9b1a13fd6656c47aab4b6e0031e504b1db046ad6/edit.safetensors
-- Repositorio de receta y script de construcción: https://github.com/darkmaniac7/dsv41-flash-a100-recipe
-- Motor de inferencia usado en las mediciones: https://github.com/domrockt/dsv41-sm80-hostkv
+- Repositorio de overlays: https://huggingface.co/darkmaniac7/DeepSeek-V4.1-Flash-1214-OpenUncensored-Overlay
+- Checkpoint base: https://huggingface.co/deepseek-ai/DeepSeek-V4.1-Flash-1214
+- Checkpoint completo OpenUncensored: https://huggingface.co/darkmaniac7/DeepSeek-V4.1-Flash-1214-OpenUncensored
+- Edicion original OpenUncensored: https://huggingface.co/OpenUncensored/DeepSeek-V4.1-Flash-1214-Uncensored
+- Receta de despliegue en A100: https://github.com/darkmaniac7/dsv41-flash-a100-recipe

@@ -1,93 +1,82 @@
 # ExclusiveMoviesOfficial/wav2vec2-large-xlsr-53
 
 ## Resumen
+Wav2Vec2-Large-XLSR-53 es un modelo de representaciones del habla preentrenado por Facebook AI (Meta) sobre audio en bruto de 53 idiomas a 16 kHz. No es un sistema de reconocimiento de voz listo para usar: es una base que debe afinarse en una tarea downstream, típicamente ASR (automatic speech recognition), antes de producir transcripciones.
 
-`ExclusiveMoviesOfficial/wav2vec2-large-xlsr-53` es una réplica sin modificaciones de los pesos de `facebook/wav2vec2-large-xlsr-53`, republicada por EXCLUSIVE MOVIES LTD. El modelo original es un modelo base de reconocimiento de voz (ASR) preentrenado por Facebook AI (Meta) sobre audio de 16 kHz en 53 idiomas mediante el marco XLSR (Cross-Lingual Speech Representations). No es un modelo listo para producción: está pensado para ser afinado en una tarea concreta, típicamente transcripción automática del habla.
+La arquitectura es un transformer convolucional sobre forma de onda con un modelo cuantizador de latentes discretos compartidos entre idiomas, entrenado con una tarea contrastiva de enmascarado (wav2vec 2.0). El repositorio analizado es una copia no modificada de `facebook/wav2vec2-large-xlsr-53` (revisión `c3f9d884181a224a6ac87bf8885c84d1cff3384f`) republicada por ExclusiveMoviesOfficial; los ficheros de pesos son idénticos bit a bit al original.
 
-La arquitectura es un transformer convolucional (wav2vec 2.0) con unas 317 millones de parámetros, que aprende representaciones discretas del habla compartidas entre idiomas mediante una tarea contrastiva sobre representaciones latentes enmascaradas. Su relevancia radica en que el preentrenamiento multilingüe reduce drásticamente el error en idiomas con pocos recursos: el paper original reporta una reducción relativa del 72 % en la tasa de error de fonemas en CommonVoice frente a los mejores resultados previos.
+Su relevancia actual es doble: por un lado, XLSR-53 sigue siendo una referencia clásica para ASR multilingüe de bajos recursos; por otro, la copia no ha sido entrenada, evaluada ni verificada por quien la publica, lo que obliga a comprobar la procedencia antes de usarla en producción.
 
-Esta copia concreta (2,5 GB, 92 descargas, 0 likes) no ha sido entrenada, afinada ni evaluada por el publicador; los archivos de pesos son idénticos byte a byte a los del repositorio original, según la propia model card.
+## Especificaciones técnicas
 
-## Especificaciones tecnicas
-
-| Parametro | Valor |
+| Parámetro | Valor |
 |---|---|
-| Arquitectura | wav2vec 2.0 (transformer convolucional con cuantización de latentes) |
-| Parametros totales | ~317 millones (modelo large de wav2vec 2.0; dato no explicitado en la model card, inferido del tamaño del repo de 2,5 GB en fp32) |
-| Parametros activos | no aplica (no es MoE) |
-| Longitud de contexto | no disponible (modelo de audio; la entrada es waveform a 16 kHz, sin ventana de contexto textual) |
-| Tipos de cuantizacion | no disponible en la model card; los pesos se distribuyen en fp32 (safetensors/pytorch) |
-| Idiomas soportados | multilingüe (53 idiomas en el preentrenamiento XLSR) |
-| Licencia | Apache 2.0 |
-| Formato de pesos | PyTorch / safetensors (repo de 2,5 GB, compatible con JAX según tags) |
+| Arquitectura | Wav2Vec2 (XLSR) — transformer sobre representaciones convolucionales de la forma de onda, con cuantización de latentes discretos |
+| Parámetros totales | No disponible en la información proporcionada (el nombre indica "large"; el repo ocupa 3,8 GB) |
+| Parámetros activos | No aplica (no es MoE) |
+| Longitud de contexto | No disponible; entrada de audio a 16 kHz, con máscara de atención a segmentos largos |
+| Tipos de cuantización | No disponible (pesos en precisión completa; no se listan variantes GGUF ni cuantizadas) |
+| Idiomas soportados | Multilingüe, 53 idiomas en el preentrenamiento |
+| Licencia | Apache 2.0 (licencia del publicador original, no de ExclusiveMovies) |
+| Formato de pesos | Safetensors/PyTorch (biblioteca transformers); etiquetas de pytorch y jax |
 
 ## Arquitectura y entrenamiento
+El modelo sigue el diseño wav2vec 2.0: una pila de capas convolucionales convierte la forma de onda en bruto (muestreada a 16 kHz) en representaciones latentes, sobre las que opera un transformer. Durante el preentrenamiento se enmascaran segmentos de las representaciones latentes y se resuelve una tarea contrastiva que obliga al modelo a identificar la latente verdadera entre distractores. De forma conjunta se aprende una cuantización de esas latentes en unidades discretas compartidas entre todos los idiomas, lo que permite que las representaciones se transfieran entre lenguas.
 
-El modelo sigue la arquitectura wav2vec 2.0: un extractor de características convolucional sobre la waveform cruda, seguido de un encoder transformer que procesa las representaciones latentes. Durante el preentrenamiento se aplica una tarea contrastiva sobre representaciones latentes enmascaradas, junto con una cuantización discreta de esas latentes compartida entre idiomas. El resultado es un modelo que aprende representaciones del habla independientes del idioma, lo que permite transferir conocimiento a idiomas con pocos datos etiquetados.
-
-El preentrenamiento XLSR-53 se realizó sobre audio de 16 kHz en 53 idiomas. Según el abstract del paper (arXiv:2006.13979), el preentrenamiento multilingüe supera de forma significativa al monolingüe: en CommonVoice reduce la tasa de error de fonemas un 72 % relativo frente a los mejores resultados conocidos, y en BABEL mejora el WER un 16 % relativo. El modelo base no incluye cabeza de clasificación de ASR; debe afinarse sobre datos etiquetados del idioma o tarea objetivo.
+El preentrenamiento se realizó sobre audio sin etiquetar de 53 idiomas. La model card no detalla el número de horas, la composición exacta del corpus ni si hubo etapas de RLHF o DPO (no son habituales en modelos de preentrenamiento de habla). El documento citado indica que el preentrenamiento cross-lingual supera al monolingüe: reducción relativa del 72 % de la tasa de error de fonemas en CommonVoice y mejora del 16 % relativo en WER en BABEL frente a sistemas comparables. El análisis muestra que las latentes discretas se comparten entre idiomas, con mayor solapamiento entre lenguas relacionadas.
 
 ## Capacidades
-
-- Extracción de representaciones del habla a partir de waveform a 16 kHz (entrada obligatoria a 16 kHz).
-- Preentrenamiento multilingüe en 53 idiomas, orientado a transferencia cross-lingual.
-- Base para afinado en reconocimiento automático del habla (ASR) en idiomas de recursos altos, medios y bajos.
-- Base para otras tareas de habla (clasificación de idioma, emoción, hablante) tras añadir la cabeza correspondiente.
-- No incluye generación de texto, tool calling, agentes ni capacidades multimodales de visión.
-- No es un modelo de chat ni de instrucciones: no tiene modo de razonamiento ni etiquetas think.
+- Aprendizaje de representaciones del habla multilingües a partir de audio sin etiquetar.
+- Base para ASR (reconocimiento automático de voz) tras afinado supervisado sobre un idioma o tarea concreta.
+- Transferencia cross-lingual, útil para lenguas de bajos recursos.
+- Compatible con la biblioteca `transformers` (etiquetas `pytorch` y `jax`).
+- Compatible con endpoints de Hugging Face (`endpoints_compatible`).
+- No incluye tool calling, function calling, razonamiento multi-paso, visión, audio generativo ni modo thinking: es un encoder de habla, no un modelo generativo de texto.
 
 ## Casos de uso
-
-- Transcripción automática en idiomas con pocos recursos: afinar el modelo sobre unas pocas horas de audio etiquetado (por ejemplo, de CommonVoice) para obtener un ASR funcional donde no existen modelos comerciales.
-- Subtitulado y transcripción de archivos de vídeo: usar el modelo como encoder de habla en un pipeline de ASR multilingüe, con detección de idioma previa y afinado por idioma.
-- Sistemas de atención al cliente con voz: integrar el modelo afinado como primer eslabón (speech-to-text) antes de un LLM que gestione la conversación.
-- Investigación en representaciones del habla: utilizar las latentes discretas compartidas entre idiomas para estudiar transferencia cross-lingual y similitud entre lenguas.
-- Clasificación de idioma y de hablante: añadir una cabeza de clasificación sobre las representaciones del encoder para tareas de identificación.
-- Evaluación comparativa de técnicas de afinado: servir como baseline reproducible (pesos idénticos al original de Facebook) para comparar estrategias de fine-tuning en ASR.
-- Prototipado académico de ASR de bajo coste: con 317 M de parámetros, es viable afinarlo en una única GPU consumer con datasets pequeños.
+- Sistema de ASR para un idioma concreto: afinar la cabeza de clasificación de tokens (CTC) sobre un corpus etiquetado como Common Voice y desplegar transcripción; el modelo proporciona el backbone ya expuesto a 53 lenguas.
+- Transcripción de audio de bajos recursos: partiendo de las representaciones cross-lingual, se reduce el volumen de datos etiquetados necesario para obtener un sistema utilizable en lenguas con poca transcripción.
+- Pipeline de subtitulado offline: integrar el modelo afinado en un flujo local que convierte ficheros de audio en texto antes de alinear subtítulos.
+- Investigación en fonética computacional: las latentes discretas compartidas entre lenguas permiten estudiar representaciones fonéticas y la similitud entre idiomas relacionados.
+- Extracción de embeddings de audio para clasificación downstream (género, emoción, detección de idioma): se puede usar como extractor congelado y entrenar una cabeza ligera encima.
+- Base para evaluación comparativa en estudios de ASR multilingüe: reproducir experimentos sobre CommonVoice y BABEL usando el checkpoint original de Facebook para contrastar resultados publicados.
 
 ## Benchmarks y rendimiento
-
-No se han publicado resultados de benchmarks en la informacion disponible para esta copia. El paper original (arXiv:2006.13979) reporta, para el modelo XLSR-53 preentrenado y afinado, una reducción relativa del 72 % en la tasa de error de fonemas en CommonVoice y una mejora del 16 % relativo en WER en BABEL frente a sistemas comparables; estos datos corresponden al modelo original de Facebook y no han sido verificados por el publicador de esta copia.
+No se han publicado resultados de benchmarks específicos de este repositorio en la información disponible. El autor indica que su copia no fue evaluada. El paper original reporta reducción relativa del 72 % en la tasa de error de fonemas en CommonVoice y mejora del 16 % relativo en WER en BABEL para la configuración de XLSR frente a sistemas previos; son cifras del paper, no de los pesos verificados aquí. No se ha ejecutado verificación de descarga y carga sobre este artefacto según la model card ("not yet verified").
 
 ## Requisitos de hardware
-
-- VRAM estimada para inferencia en fp32: ~1,3 GB solo para pesos (317 M × 4 bytes), más activaciones; en la práctica, 2-4 GB según longitud del audio.
-- VRAM estimada en fp16/bf16: ~0,7 GB para pesos; 1,5-2 GB con activaciones para clips cortos.
-- GPU recomendadas: cualquier GPU con ≥4 GB de VRAM para inferencia; para afinado, se recomienda ≥16 GB (RTX 4090, A100, H100) según tamaño del batch y duración de los clips.
-- Cabe en GPU consumer: sí, en RTX 3060/4060 o superiores para inferencia; para fine-tuning completo, RTX 3090/4090 o superior.
-- Opciones de despliegue: Hugging Face Transformers (PyTorch/JAX), fairseq (repositorio original), ONNX Runtime; no es un modelo GGUF/llama.cpp por ser de audio.
-- Latencia y throughput: no disponible en la información proporcionada.
+- VRAM estimada: no disponible en la información proporcionada. El tamaño del repositorio es de 3,8 GB, orientativo del espacio de disco en precisión completa (fp32) para los pesos.
+- GPU recomendadas: no disponible. Al ser un modelo tipo "large" de habla, el tamaño de parámetros no está declarado; no se indica en la ficha qué GPU se ha probado (A100, H100, RTX 4090 u otras).
+- Encaje en GPU de consumo: no disponible, falta el conteo de parámetros y la precisión recomendada.
+- Opciones de despliegue: `transformers` (pytorch y jax) es el formato de referencia según las etiquetas del repo; compatibilidad con vLLM, llama.cpp, Ollama o TGI no está declarada y, al tratarse de un encoder de audio, los runners orientados a LLM de texto no son la ruta natural.
+- Latencia y throughput: no disponibles.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto / entrada | Idiomas | Licencia | Disponibilidad |
-|---|---|---|---|---|---|
-| wav2vec2-large-xlsr-53 (esta copia) | ~317 M | audio 16 kHz | 53 (preentrenamiento) | Apache 2.0 | HF, réplica de facebook/wav2vec2-large-xlsr-53 |
-| facebook/wav2vec2-large-xlsr-53 (original) | ~317 M | audio 16 kHz | 53 | Apache 2.0 | HF (fuente de esta copia) |
-| facebook/wav2vec2-large-960h | ~317 M | audio 16 kHz | inglés | Apache 2.0 | HF |
-| facebook/mms-1b-all | ~1 B | audio 16 kHz | >1.000 | CC-BY-NC 4.0 | HF |
+| Modelo | Tipo | Idiomas | Licencia | Disponibilidad |
+|---|---|---|---|---|
+| wav2vec2-large-xlsr-53 (upstream Facebook) | Encoder de habla Wav2Vec2 | 53 | Apache 2.0 | Hugging Face (fuente original) |
+| Esta copia (ExclusiveMoviesOfficial) | Copia bit a bit de la revisión `c3f9d884…` | 53 | Apache 2.0 | Hugging Face |
+| Otros sistemas ASR multilingües | no disponible | no disponible | no disponible | no disponible |
 
-La diferencia principal frente al original es únicamente la procedencia del repositorio: los pesos son idénticos. Frente a `wav2vec2-large-960h`, este modelo es multilingüe en lugar de solo inglés. Frente a `mms-1b-all`, XLSR-53 es más pequeño y con licencia Apache 2.0 (permite uso comercial), mientras que MMS-1b-all usa CC-BY-NC.
+Comparación de parámetros, contexto y rendimiento detallados con alternativas concretas: no disponible en la información proporcionada. La única diferencia relevante entre esta copia y el original es la procedencia: el repo origen es el mantenido por Facebook, mientras que este está republicado por un tercero sin historial de verificación.
 
 ## Limitaciones y advertencias
-
-- No es un modelo afinado: sin fine-tuning no produce transcripciones, solo representaciones.
-- Requiere audio de entrada muestreado exactamente a 16 kHz; otra frecuencia degrada el rendimiento.
-- El publicador de esta copia no ha entrenado, evaluado ni modificado el modelo; cualquier afirmación de rendimiento debe verificarse en el repositorio original.
-- Sesgos conocidos: no disponibles en la información proporcionada; el modelo hereda los sesgos de los datos de preentrenamiento de Facebook.
-- Riesgo de alucinación: no aplica en el sentido de generación de texto, pero un ASR afinado puede producir transcripciones erróneas en audio ruidoso o con acentos no representados.
-- Restricciones de licencia: Apache 2.0 permite uso comercial, pero la licencia pertenece al publicador original (Facebook/Meta), no a Exclusive Movies LTD.
-- Repositorio con muy poca tracción (92 descargas, 0 likes) y creado en 2026; se recomienda usar el repositorio original `facebook/wav2vec2-large-xlsr-53` para trazabilidad y soporte.
-- No dispone de pipeline declarado en Hugging Face, lo que puede complicar el uso directo con la API de inferencia.
+- No está demostrado que funcione como sistema de ASR sin afinado: la model card indica explícitamente que debe afinarse en una tarea downstream.
+- Requiere audio a 16 kHz; entradas con otra frecuencia penalizan el rendimiento.
+- No se han cargado ni verificado los pesos en este repositorio: la model card marca la verificación como "not yet verified". La ausencia de resultado no implica que una comprobación haya pasado.
+- La procedencia del backbone y del export de tokenizer no está registrada.
+- La licencia es Apache 2.0, la misma que la del upstream; cualquier uso comercial debe respetar esa licencia.
+- El publicador no ha entrenado, evaluado ni modificado el modelo; las afirmaciones de benchmark son responsabilidad de los autores originales.
+- Riesgo de alucinación en el sentido de transcripciones erróneas cuando el modelo se usa fuera de distribución (ruido, solapamiento de voces, dialectos no cubiertos en el afinado).
+- Sesgos idiomáticos y de acento: el preentrenamiento cubre 53 lenguas, pero la cobertura efectiva depende del corpus y del posterior afinado; lenguas sin datos etiquetados no se transcribirán con fiabilidad.
 
 ## Enlaces
-
-- Hugging Face (esta copia): https://huggingface.co/ExclusiveMoviesOfficial/wav2vec2-large-xlsr-53
-- Hugging Face (original): https://huggingface.co/facebook/wav2vec2-large-xlsr-53
-- Paper XLSR: https://arxiv.org/abs/2006.13979
-- Blog de Facebook sobre wav2vec 2.0: https://ai.facebook.com/blog/wav2vec-20-learning-the-structure-of-speech-from-raw-audio/
-- Repositorio fairseq (wav2vec 2.0): https://github.com/pytorch/fairseq/tree/master/examples/wav2vec#wav2vec-20
-- Blog de fine-tuning de wav2vec2: https://huggingface.co/blog/fine-tune-wav2vec2-english
-- Notebook de ejemplo de fine-tuning XLSR: https://colab.research.google.com/github/patrickvonplaten/notebooks/blob/master/Fine_Tune_XLSR_Wav2Vec2_on_Turkish_ASR_with_%F0%9F%A4%97_Transformers.ipynb
-- Provenance file-by-file: https://huggingface.co/ExclusiveMoviesOfficial/wav2vec2-large-xlsr-53/blob/main/MODEL_CARD_EXCLUSIVE_MOVIES.md
+- Modelo en Hugging Face: https://huggingface.co/ExclusiveMoviesOfficial/wav2vec2-large-xlsr-53
+- Modelo original: https://huggingface.co/facebook/wav2vec2-large-xlsr-53
+- Ficha de procedencia del publicador: https://huggingface.co/ExclusiveMoviesOfficial/wav2vec2-large-xlsr-53/blob/main/MODEL_CARD_EXCLUSIVE_MOVIES.md
+- Paper: https://arxiv.org/abs/2006.13979
+- Blog de Facebook AI sobre Wav2Vec 2.0: https://ai.facebook.com/blog/wav2vec-20-learning-the-structure-of-speech-from-raw-audio/
+- Código de wav2vec 2.0 en fairseq: https://github.com/pytorch/fairseq/tree/master/examples/wav2vec#wav2vec-20
+- Blog de afinado de Wav2Vec2 en inglés: https://huggingface.co/blog/fine-tune-wav2vec2-english
+- Notebook de ejemplo de afinado: https://colab.research.google.com/github/patrickvonplaten/notebooks/blob/master/Fine_Tune_XLSR_Wav2Vec2_on_Turkish_ASR_with_%F0%9F%A4%97_Transformers.ipynb

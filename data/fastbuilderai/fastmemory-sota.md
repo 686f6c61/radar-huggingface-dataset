@@ -1,12 +1,11 @@
 # fastbuilderai/FastMemory-SOTA
 
 ## Resumen
+FastMemory-SOTA es una ficha de Hugging Face publicada por el usuario fastbuilderai bajo el identificador `fastbuilderai/FastMemory-SOTA`, etiquetada con los términos "agent-memory", inglés como único idioma declarado y licencia MIT. El repositorio se creó el 28 de marzo de 2026 y su última actualización data del 12 de diciembre de 2026, sin descargas registradas y con un único "like".
 
-FastMemory-SOTA es un repositorio de Hugging Face publicado por el usuario fastbuilderai bajo la etiqueta `agent-memory`, orientado en principio a tareas de memoria para agentes. Sin embargo, la propia model card ha sido retirada por el autor: la página indicaba puntuaciones "state-of-the-art" para FastMemory que, segun el propio aviso, no se pueden respaldar. Parte de esas cifras se escribieron a mano en un script y nunca se midieron, y los ficheros de evaluacion las marcaban como verificadas sin que nadie las hubiera verificado.
+La model card original, según la información disponible, listaba puntuaciones calificadas como "state-of-the-art" para FastMemory. El propio autor ha retirado esa página mediante un aviso explícito en el que indica que dichas puntuaciones no se pueden respaldar, que algunas se introdujeron a mano en un script sin llegar a medirse y que los archivos de evaluación las marcaban como verificadas sin que nadie lo hubiera hecho. El autor pide que no se citen esos resultados y remite a la ficha `fastbuilderai/FastMemory` para consultar resultados seleccionados vigentes.
 
-El repositorio no describe ninguna arquitectura de modelo de lenguaje, tamano de parametros, ventana de contexto ni proceso de entrenamiento. No es, por tanto, un modelo generativo evaluable en el sentido habitual, sino un artefacto vinculado a un sistema de memoria para agentes cuya documentacion publica ha sido retirada por falta de rigor en sus resultados.
-
-La relevancia actual de esta ficha es fundamentalmente negativa: sirve como aviso para desarrolladores e investigadores de que las metricas anunciadas en este repositorio no son fiables y no deben citarse. Para resultados actuales, incluidos los negativos, el autor remite al repositorio FastMemory.
+En el estado actual de la información no consta arquitectura, tamaño de parámetros, longitud de contexto, formato de pesos ni datos de entrenamiento. Se trata, por tanto, de una ficha retirada y no de un modelo con especificaciones verificables y utilizables en producción.
 
 ## Especificaciones tecnicas
 
@@ -14,64 +13,56 @@ La relevancia actual de esta ficha es fundamentalmente negativa: sirve como avis
 |---|---|
 | Arquitectura | no disponible |
 | Parametros totales | no disponible |
-| Parametros activos | no disponible |
+| Parametros activos | no disponible (no consta que sea MoE) |
 | Longitud de contexto | no disponible |
 | Tipos de cuantizacion | no disponible |
-| Idiomas soportados | en |
+| Idiomas soportados | en (inglés) |
 | Licencia | MIT |
 | Formato de pesos | no disponible |
 
 ## Arquitectura y entrenamiento
+No se ha publicado información sobre la arquitectura del modelo en la documentación disponible. La etiqueta "agent-memory" sugiere que el artefacto se orienta a memoria de agentes, pero no se indica si se trata de un transformer, un MoE, un mecanismo de recuperación, una librería o un conjunto de pesos. Tampoco consta el número de parámetros, la composición del dataset ni el uso de técnicas como RLHF o DPO.
 
-No se ha publicado informacion sobre la arquitectura del sistema: la model card no describe transformer, MoE, SSM ni ninguna otra topologia, ni detalla numero de parametros, tokens de entrenamiento, composicion del dataset o tecnicas de alineacion como RLHF o DPO.
-
-El unico dato tecnico relevante que aporta la documentacion es de naturaleza metodologica: el autor reconoce que las puntuaciones SOTA publicadas se introdujeron manualmente en un script y nunca se midieron, y que los ficheros de evaluacion las marcaban como verificadas sin verificacion real. Esto invalida cualquier afirmacion de rendimiento asociada al repositorio.
+Respecto al entrenamiento y la evaluación, la información disponible es únicamente el aviso del autor: las puntuaciones "state-of-the-art" que figuraban en la página se retiraron porque no se pueden respaldar, algunas se escribieron a mano en un script y nunca se midieron, y los archivos de evaluación las marcaban como verificadas sin verificación real. No hay datos de entrenamiento ni innovaciones técnicas documentadas.
 
 ## Capacidades
-
-- No se documentan capacidades funcionales del modelo en la informacion disponible.
-- No hay evidencia publicada de generacion de texto, razonamiento, codigo o matematicas.
-- No se confirma soporte de tool calling ni de function calling.
-- No se confirma soporte de agentes ni de razonamiento multi-paso, pese a la etiqueta `agent-memory`.
-- El unico idioma declarado en los metadatos es ingles (`en`).
-- No se documentan modos especiales como thinking mode, vision o audio.
+- No hay capacidades documentadas en la información disponible.
+- La etiqueta "agent-memory" indica que el artefacto se asocia con memoria para agentes, sin detalle funcional publicado.
+- El único idioma declarado es el inglés ("en").
+- No consta soporte de tool calling, function calling, agentes multi-paso, visión, audio, modo de razonamiento ni etiquetas think.
+- Dado que la página ha sido retirada, no se pueden atribuir capacidades ni rendimiento verificados a este identificador.
 
 ## Casos de uso
-
-- Evaluacion de integridad de repositorios: usar este caso como ejemplo de por que conviene auditar las metricas de un modelo antes de integrarlo en un pipeline, dado que las cifras publicadas fueron retiradas por el propio autor.
-- Investigacion sobre memoria de agentes: consultar el repositorio FastMemory al que remite el autor para obtener resultados actuales, incluidos los negativos, en lugar de este artefacto.
-- Docencia y formacion: emplear la retirada de esta model card como caso practico sobre verificacion de benchmarks y reproducibilidad en publicaciones de IA.
-- Revision de dependencias en produccion: comprobar si algun proyecto interno referencia FastMemory-SOTA y sustituir la referencia por el repositorio FastMemory actualizado.
-- Analisis de licencias: el repositorio declara licencia MIT, lo que permite reutilizar el codigo o artefactos que contenga, aunque sin garantias de rendimiento documentadas.
-- Trazabilidad de citas: revisar publicaciones o informes internos que hayan citado las puntuaciones SOTA de este repositorio y corregirlos, tal como solicita el autor.
+- Ninguno recomendable en producción: la ficha ha sido retirada por el propio autor y no hay especificaciones ni evaluaciones verificables.
+- Si se busca un componente de memoria para agentes, conviene evaluar la ficha vigente `fastbuilderai/FastMemory`, indicada por el autor como destino de los resultados seleccionados actuales.
+- Integración en pipelines de agentes conversacionales: solo sería abordable tras verificar pesos, contexto, formato y licencia en la ficha vigente; con la información actual no se puede planificar.
+- Evaluación académica o benchmark: no procede citar este repositorio, ya que el autor pide explícitamente no citar las puntuaciones retiradas.
+- Despliegue con vLLM, llama.cpp u Ollama: no es posible definir una receta de despliegue sin arquitectura, formato de pesos ni longitud de contexto.
+- Uso comercial bajo licencia MIT: la licencia MIT es permisiva, pero sin artefacto de pesos ni documentación técnica verificable no hay un modelo que integrar.
+- Auditoría de reproducibilidad: este repositorio puede servir como caso de estudio de por qué los resultados de evaluación deben medirse y verificarse antes de publicarse.
 
 ## Benchmarks y rendimiento
-
-No se han publicado resultados de benchmarks en la informacion disponible. El autor retira explicitamente las puntuaciones SOTA que figuraban en la pagina y pide que no se citen.
+No se han publicado resultados de benchmarks en la información disponible. El autor ha retirado explícitamente las puntuaciones "state-of-the-art" que figuraban en la página y pide que no se citen.
 
 ## Requisitos de hardware
-
-- VRAM estimada para inferencia: no disponible, al no conocerse tamano ni arquitectura.
+- VRAM estimada para inferencia: no disponible (se desconocen parámetros y formato de pesos).
 - GPU recomendadas: no disponible.
 - Compatibilidad con GPU de consumo: no disponible.
 - Opciones de despliegue (vLLM, llama.cpp, Ollama, TGI): no disponible.
-- Latencia y throughput: no disponible.
+- Latencia y throughput estimados: no disponible.
 
 ## Comparativa con modelos similares
-
-No disponible. No se conocen modelos comparables en la informacion proporcionada, y la retirada de la model card impide establecer una comparacion de rendimiento fiable.
+No disponible: no se han identificado modelos comparables en la información proporcionada. La única referencia relacionada es la ficha `fastbuilderai/FastMemory`, del mismo autor, a la que el aviso remite para consultar resultados seleccionados vigentes; no se dispone de sus especificaciones.
 
 ## Limitaciones y advertencias
-
-- Las puntuaciones SOTA publicadas originalmente no son fiables: el autor confirma que algunas se escribieron a mano y nunca se midieron.
-- Los ficheros de evaluacion marcaban resultados como verificados sin verificacion real, lo que invalida su uso como evidencia.
-- No hay documentacion de arquitectura, parametros, contexto ni entrenamiento, por lo que no es posible evaluar el sistema tecnicamente.
-- El unico idioma declarado es el ingles; no hay soporte multilingue documentado.
-- La licencia MIT permite uso comercial, pero sin garantias de rendimiento ni de correccion de los artefactos.
-- Riesgo de alucinacion y sesgos: no evaluable al no existir documentacion ni evaluaciones validas.
-- No debe citarse en publicaciones ni usarse como referencia de rendimiento en produccion.
+- La página ha sido retirada por el autor: las puntuaciones "state-of-the-art" publicadas no se pueden respaldar y no deben citarse.
+- Parte de las puntuaciones se escribieron a mano en un script y nunca se midieron; los archivos de evaluación las marcaban como verificadas sin verificación real.
+- No hay arquitectura, parámetros, contexto, cuantizaciones ni formato de pesos documentados.
+- El único idioma declarado es el inglés, sin datos sobre cobertura multilingüe.
+- La licencia MIT es permisiva y permite uso comercial, pero no hay artefacto técnico verificable descrito en la información disponible.
+- Riesgo de alucinación y sesgos conocidos: no evaluables, al no existir documentación técnica ni evaluaciones fiables.
+- Para cualquier uso real, consultar la ficha `fastbuilderai/FastMemory` indicada por el autor y verificar pesos, contexto y evaluaciones de forma independiente antes de integrar.
 
 ## Enlaces
-
-- Repositorio en Hugging Face: https://huggingface.co/fastbuilderai/FastMemory-SOTA
-- Repositorio FastMemory (resultados actuales, incluidos los negativos): https://huggingface.co/fastbuilderai/FastMemory
+- Ficha en Hugging Face: https://huggingface.co/fastbuilderai/FastMemory-SOTA
+- Ficha vigente referenciada por el autor: https://huggingface.co/fastbuilderai/FastMemory

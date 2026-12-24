@@ -2,114 +2,105 @@
 
 ## Resumen
 
-Spark Writer v2 · Nanbeige es un ajuste fino (LoRA) del modelo base Nanbeige/Nanbeige4.3-3B, desarrollado por el usuario han669, especializado en la redacción de borradores de publicaciones para X (Twitter) a partir de notas breves en inglés. El modelo recibe los hechos, la reacción del autor y las salvedades que desee conservar, y produce un único borrador que se ejecuta localmente sobre llama.cpp.
+Spark-Writer-v2-Nanbeige4.3-3B-GGUF es un ajuste fino (LoRA) del modelo Nanbeige4.3-3B, desarrollado por el usuario de Hugging Face han669, especializado en la generacion de publicaciones cortas para X/Twitter a partir de notas en bruto en ingles. El problema que resuelve es concreto: convertir ideas dispersas en un unico post de menos de 280 caracteres, incluyendo reacciones de cita (quote tweets) sin copiar literalmente el texto citado. Se distribuye como GGUF cuantizado Q4_K_M pensado para ejecutarse en local con llama.cpp, de modo que el usuario puede generar contenido sin depender de APIs externas ni enviar sus notas a terceros.
 
-Se distribuye en formato GGUF (cuantización Q4_K_M de 2,57 GB) con licencia Apache 2.0 y soporte de plantilla de chat embebida. Está orientado a un caso de uso muy concreto —escritura de posts para X— y su autor publica un estudio comparativo ciego con intervalos de confianza bootstrap frente a Qwen, Spark Writer v1 e Inkling, lo que lo hace relevante para evaluar modelos pequeños especializados en escritura frente a asistentes generalistas.
-
-El modelo base Nanbeige4.3-3B aporta el conocimiento lingüístico general; el ajuste LoRA, entrenado sobre el dataset poseljacob/tweet-human-vs-ai-v5, especializa la salida en el formato y el tono de un post para X. El repositorio incluye un script auxiliar en Python (`post.py`) y un system prompt que fijan los parámetros de muestreo recomendados.
+El modelo hereda una arquitectura transformer de aproximadamente 3B parametros del modelo base Nanbeige/Nanbeige4.3-3B y se publica bajo licencia Apache-2.0, sujeta a la licencia del modelo original. La longitud de contexto, el numero exacto de parametros del modelo base y los detalles de entrenamiento del ajuste no se detallan en la informacion disponible. Su relevancia actual radica en que ocupa un nicho poco cubierto por modelos generalistas: la escritura de posts breves con restricciones estrictas de longitud y de atribucion, evaluada mediante pruebas ciegas propias frente a alternativas del mismo segmento (distil-qwen3.5-4b-tweet-writer y Inkling-2-Mini-tweet-v5).
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer (heredada del modelo base Nanbeige4.3-3B; detalles no disponibles) |
-| Parametros totales | 3B (según el nombre del modelo y el modelo base; recuento sin verificar) |
-| Parametros activos | No aplica (no es MoE) |
-| Longitud de contexto | 1.024 tokens (configuración recomendada por el autor) |
-| Tipos de cuantizacion | GGUF Q4_K_M (2,57 GB); otras cuantizaciones no disponibles |
-| Idiomas soportados | Inglés (en) |
-| Licencia | Apache 2.0 |
-| Formato de pesos | GGUF (llama.cpp); safetensors en el repo del modelo base |
+| Arquitectura | Transformer (modelo base Nanbeige4.3-3B; ajuste fino con LoRA) |
+| Parametros totales | No disponible de forma verificada. La model card menciona "about 4.17 billion loaded base parameters" para el GGUF cargado, sin desglose del modelo base |
+| Parametros activos | No aplica (no se indica que sea MoE) |
+| Longitud de contexto | No disponible |
+| Tipos de cuantizacion | GGUF Q4_K_M (2.57 GB); no se listan otras variantes |
+| Idiomas soportados | Ingles (en) |
+| Licencia | Apache-2.0, sujeta a la licencia upstream de Nanbeige |
+| Formato de pesos | GGUF (llama.cpp); el repositorio tambien contiene safetensors y es compatible con la libreria transformers |
+| Tamano del repositorio | 2.7 GB |
+| Dataset de entrenamiento | poseljacob/tweet-human-vs-ai-v5 |
+| Modelo base | Nanbeige/Nanbeige4.3-3B |
+| Pipeline | text-generation |
+| Descargas | 283 |
+| Likes | 1 |
 
 ## Arquitectura y entrenamiento
 
-El modelo es un ajuste fino mediante LoRA sobre Nanbeige/Nanbeige4.3-3B, un transformer de aproximadamente 3.000 millones de parámetros. No se dispone de información detallada sobre la arquitectura interna del modelo base ni sobre el número de tokens de entrenamiento del ajuste. El dataset de entrenamiento declarado es `poseljacob/tweet-human-vs-ai-v5`, orientado a distinguir y generar publicaciones humanas frente a generadas por IA.
+El modelo parte de Nanbeige4.3-3B, publicado el 8 de diciembre de 2026, y se ha ajustado mediante LoRA sobre el conjunto de datos poseljacob/tweet-human-vs-ai-v5. La model card no especifica el numero de tokens de entrenamiento, la composicion exacta del dataset, ni si se aplicaron tecnicas de RLHF o DPO. Tampoco detalla la arquitectura interna del modelo base mas alla de identificarlo como transformer de aproximadamente 3B parametros, ni informa de innovaciones tecnicas como decodificacion especulativa o atencion lineal.
 
-El autor no documenta si hubo RLHF, DPO u otras etapas de alineación. La innovación destacable no está en la arquitectura sino en el flujo de uso: el modelo se acompaña de un system prompt, un script `post.py` y unos parámetros de muestreo fijados (temperatura 0,28, top-p 0,9, top-k 25, min-p 0, repeat penalty 1,04, 256 tokens de salida) para producir un único borrador reproducible y verificable.
+La diferencia principal de la version v2.1 respecto a la v2 es el conjunto de instrucciones para quote tweets: las notas ordinarias usan las instrucciones originales y las reacciones de cita usan instrucciones separadas, con los mismos pesos. Segun la model card, esto reduce los errores de significado en quote tweets de 41 a 19 y los textos que copian fragmentos de ocho o mas palabras de la publicacion citada de 38 a 7 casos, sobre 93 pruebas de reaccion de cita.
 
 ## Capacidades
 
-- Generación de texto en inglés orientada a la escritura de posts para X.
-- Soporte de dos modalidades de entrada: notas sueltas (`Spark: tus notas`) y reacciones a citas (`Quote-tweeting:` con el texto citado y la reacción).
-- Aplicación de comprobaciones de longitud y detección de salidas vacías o incompletas mediante el script auxiliar.
-- Ejecución local en CPU mediante llama.cpp, sin dependencias de servicios en la nube.
-- Plantilla de chat embebida en el GGUF, con instrucción de desactivar el modo de razonamiento (etiquetas think).
-- No se documentan capacidades de tool calling, agentes, visión, audio ni razonamiento multi-paso.
+- Generacion de un unico post de X/Twitter (menos de 280 caracteres) a partir de notas en bruto en ingles.
+- Generacion de quote tweets mediante un prompt especifico separado, con menor tendencia a reproducir el texto citado.
+- Escritura en ingles; no se declara soporte multilingue.
+- Ejecucion local y offline una vez descargado el GGUF, lo que preserva la privacidad de las notas.
+- Compatibilidad con llama.cpp y con la libreria transformers.
+- No se documentan capacidades de razonamiento multi-paso, tool calling, function calling, vision, audio, modo thinking ni agentes.
 
 ## Casos de uso
 
-- Redacción de posts técnicos para X: a partir de notas sobre un cambio de rendimiento o una decisión de ingeniería, el modelo produce un borrador de una sola publicación con el tono del autor. Es adecuado porque el ajuste se entrenó específicamente sobre publicaciones humanas frente a generadas por IA.
-- Reacciones a citas (quote posts): el flujo `--quote` permite introducir el texto de otra persona y la reacción propia, y el modelo redacta el post combinando ambos. El autor advierte que conviene revisar el resultado porque el modelo a veces repite las palabras del autor citado como propias.
-- Publicación de observaciones personales: la categoría "Personal" obtuvo la puntuación más alta frente a Qwen (78,1% de puntos en el test nuevo), lo que lo hace adecuado para posts de experiencia personal.
-- Actualizaciones técnicas breves: la categoría "Technical" alcanzó 67,5% frente a Qwen, con solo 2 marcas de error factual o de intención en 40 prompts.
-- Redacción local sin conexión: el modelo corre en CPU con llama.cpp, por lo que sirve para entornos con requisitos de privacidad en los que no se quiere enviar notas a un servicio externo.
-- Generación reproducible con semilla fija: el script `post.py` acepta `--seed 42` para volver a muestrear, útil para comparar variantes de un mismo borrador.
-- Alternativa ligera a Spark Writer v1: el autor indica que v1 es más rápido, consume menos memoria y comete menos errores en citas, por lo que v2 se reserva para casos en los que se prioriza la calidad del borrador sobre el coste.
+- **Generacion de posts para gestores de redes sociales**: el modelo convierte notas telegraficas (ideas, enlaces, cifras) en un post final de menos de 280 caracteres, listo para revisar y publicar. Es adecuado porque el entrenamiento se ha orientado especificamente al formato y la longitud de X.
+- **Reacciones a noticias o publicaciones ajenas**: mediante el prompt de quote tweet, permite redactar un comentario sobre una publicacion existente sin copiar sus palabras, reduciendo el riesgo de atribucion erronea o plagio involuntario.
+- **Automatizacion de calendarios de contenido**: integrado en un script que lee un archivo de notas (por ejemplo, un CSV con ideas por dia) y genera un borrador por fecha, ejecutandose en local con llama.cpp sin coste por token.
+- **Flujos de trabajo con datos sensibles**: al poder ejecutarse offline, es apto para redactar sobre asuntos internos que no deberian enviarse a APIs de terceros.
+- **Generacion de borradores en herramientas de escritura**: como motor local detras de una interfaz sencilla para que un editor parta de un borrador rapido y lo refine manualmente.
+- **Pruebas A/B de mensajes**: generar varias versiones de un post y seleccionar la mejor, con un coste computacional bajo dado el tamano del modelo (2.57 GB, 4.11 GiB de memoria pico declarados en la prueba de CPU de la model card).
 
 ## Benchmarks y rendimiento
 
-El autor publica un estudio comparativo ciego con jueces de IA. Cada puntuación es la cuota de puntos de preferencia de v2 frente al oponente; los intervalos son intervalos bootstrap del 95% sobre los prompts. Las cifras de marcas muestran v2 / oponente.
+La model card publica resultados de pruebas ciegas propias, no de benchmarks estandarizados (MMLU, HumanEval, GSM8K, etc.):
 
-| Test | Prompts | Puntos v2 | Intervalo 95% | Marcas factual/intención | Inválidos |
-|---|---:|---:|---:|---:|---:|
-| Nuevo vs Qwen | 160 | 67,0% | 62,3%–71,6% | 22 / 40 | 0 / 0 |
-| Nuevo vs Spark Writer v1 | 160 | 61,1% | 56,9%–65,3% | 22 / 27 | 0 / 1 |
-| Público v5 vs Qwen | 71 | 54,6% | 47,5%–61,6% | 12 / 18 | 5 / 9 |
-| Público v5 vs Spark Writer v1 | 71 | 67,3% | 60,9%–73,2% | 12 / 32 | 5 / 7 |
-| Público v5 vs Inkling | 71 | 53,9% | 46,8%–60,9% | 12 / 20 | 5 / 8 |
-| Primer estudio vs Qwen | 200 | 69,6% | 65,8%–73,5% | 23 / 57 | 1 / 9 |
-| Primer estudio vs Spark Writer v1 | 200 | 56,9% | 53,1%–60,6% | 23 / 20 | 1 / 1 |
+| Comparacion | Metrica | Spark-Writer v2.1 | Alternativa |
+|---|---|---|---|
+| Frente a distil-qwen3.5-4b-tweet-writer-GGUF | 200 prompts ficticios nuevos | 72,6 % (13 errores de significado) | 56 errores de significado |
+| Frente a distil-qwen3.5-4b-tweet-writer-GGUF | 160 prompts dificiles | 66,6 % (19 errores de significado) | 39 errores de significado |
+| Frente a Inkling-2-Mini-tweet-v5 | 71 prompts publicos compartidos | 56,7 % (9 errores de significado, 1 post roto) | 21 errores de significado, 8 posts rotos |
+| Frente a Inkling-2-Mini-tweet-v5 | 58 posts publicos ordinarios | 58,2 % | No disponible |
+| Frente a Inkling-2-Mini-tweet-v5 | 13 casos publicos de quote | Empate en preferencia | Empate en preferencia |
+| Frente a la v2 (quote tweets) | 93 pruebas de quote | 19 errores de significado, 2 posts rotos, 7 copias de 8+ palabras | 41 errores, 6 posts rotos, 38 copias |
+| Frente a la v2 (quote tweets) | Preferencia por un juez | 58,8 % (40 quotes ficticios nuevos), 53,8 % (40 quotes dificiles), 53,8 % (13 quotes publicos) | — |
 
-Desglose del test nuevo (160 prompts) frente a Qwen por temática:
-
-| Temática | Prompts | Puntos v2 | Intervalo 95% | Marcas factual/intención | Inválidos |
-|---|---:|---:|---:|---:|---:|
-| Técnico | 40 | 67,5% | 59,4%–75,0% | 2 / 11 | 0 / 0 |
-| Noticias | 40 | 63,8% | 53,8%–73,1% | 3 / 9 | 0 / 0 |
-| Personal | 40 | 78,1% | 70,0%–85,6% | 1 / 11 | 0 / 0 |
-| Citas | 40 | 58,8% | 48,8%–68,8% | 16 / 9 | 0 / 0 |
-
-En el test principal (160 prompts) hubo 102 victorias, 26 empates y 32 derrotas frente a Qwen. En el test público de 71 prompts, los intervalos frente a Qwen e Inkling incluyen el 50%, por lo que el autor califica esos resultados de no concluyentes. El modelo copió literalmente una nota y mantuvo las mismas palabras en 42 de 160 prompts (ignorando puntuación, espaciado y mayúsculas), frente a 1 en Qwen. Cuando ambos modelos cambiaron las palabras, v2 obtuvo el 63,9% en 117 prompts.
+Rendimiento en CPU declarado en la model card: 3,48 segundos por post en Spark-Writer v2.1 frente a 0,64 segundos en Tweet Writer LFM3 1.7B.
 
 ## Requisitos de hardware
 
-- VRAM estimada: el archivo Q4_K_M ocupa 2,57 GB en disco; la inferencia en CPU está soportada y documentada por el autor.
-- GPU recomendadas: no disponibles; el autor documenta ejecución en CPU mediante llama.cpp.
-- Compatibilidad con GPU de consumo: no disponible de forma explícita, pero el tamaño del GGUF (2,57 GB) es compatible con tarjetas de consumo de gama media en cuantización Q4_K_M.
-- Opciones de despliegue: llama.cpp (build reciente con soporte para Nanbeige), `llama-server`, el script `post.py` incluido en el repo, y aplicaciones de chat GGUF que carguen la plantilla embebida.
-- Latencia y throughput: no disponibles. El autor menciona que Spark Writer v1 es "más rápido y usa menos memoria" que v2, sin cifras concretas.
-- Configuración recomendada: 256 tokens de salida, contexto de 1.024 tokens, temperatura 0,28, top-p 0,9, top-k 25, min-p 0, repeat penalty 1,04.
+- Tamano del GGUF Q4_K_M: 2,57 GB de descarga; la model card declara 4,11 GiB de memoria pico en la prueba de CPU con llama.cpp.
+- Cabe con holgura en GPUs de consumo: cualquier GPU con 6 GB o mas de VRAM puede cargar el Q4_K_M completo; con cuantizaciones menores no listadas en la ficha podria caber en 4 GB, pero no se confirma.
+- GPUs recomendadas: no se especifican modelos concretos; por tamano de pesos, es adecuado para RTX 3060, RTX 4060, RTX 4090 o superiores, y funciona en CPU sin GPU.
+- Despliegue: llama.cpp (formato y motor explicitamente indicados), transformadores con safetensors, y cualquier runtime compatible con GGUF. No se mencionan vLLM, Ollama ni TGI.
+- Latencia: 3,48 s por post en CPU segun la model card; el throughput y la latencia en GPU no se proporcionan.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parámetros | Contexto | Licencia | Disponibilidad | Notas |
+| Modelo | Parametros | Contexto | Rendimiento declarado | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| Spark Writer v2 (Nanbeige) | ~3B | 1.024 tokens (recomendado) | Apache 2.0 | GGUF en HF | 67,0% de puntos frente a Qwen en el test nuevo |
-| Spark Writer v1 (LFM3-1.7B) | ~1,7B | No disponible | Apache 2.0 (según repo) | GGUF en HF | Más rápido, menos memoria, menos errores en citas; v2 le gana 61,1% en el test nuevo |
-| Qwen (versión no especificada) | No disponible | No disponible | No disponible | No disponible | Oponente de referencia en el estudio; v2 le gana 67,0% en el test nuevo |
-| Inkling | No disponible | No disponible | No disponible | No disponible | Oponente en el test público; resultado no concluyente (53,9%, intervalo incluye el 50%) |
+| Spark-Writer v2.1 (han669) | Base Nanbeige4.3-3B; ~4,17B parametros cargados segun model card | No disponible | 72,6 % en 200 prompts ficticios; 66,6 % en 160 dificiles | Apache-2.0 (sujeta a Nanbeige) | GGUF Q4_K_M en Hugging Face |
+| distil-qwen3.5-4b-tweet-writer-GGUF | Base Qwen 3.5 4B destilado (parametros exactos no disponibles) | No disponible | 95 errores de significado en 360 prompts frente a 32 del Spark-Writer | No disponible | GGUF en Hugging Face (mradermacher) |
+| Inkling-2-Mini-tweet-v5 | No disponible | No disponible | 21 errores de significado en 71 prompts publicos frente a 9 del Spark-Writer | No disponible | Disponible en Hugging Face (poseljacob) |
+| Tweet Writer LFM3 1.7B (han669) | 1.7B | No disponible | 0,64 s por post en CPU; 1,10 GB | No disponible | GGUF en Hugging Face |
 
 ## Limitaciones y advertencias
 
-- El modelo repite a veces las palabras del autor citado como si fueran propias. En el test nuevo, 16 de las 22 marcas factuales o de intención provinieron de las 40 reacciones a citas.
-- En el test público de 71 prompts, los resultados frente a Qwen e Inkling no son concluyentes: los intervalos de confianza incluyen el 50%.
-- El modelo copió literalmente una nota y mantuvo las mismas palabras en 42 de 160 prompts, lo que puede producir borradores poco elaborados.
-- En el estudio anterior de 200 prompts, v2 cometió tres errores factuales o de intención más que v1 pese a liderar en preferencia.
-- Solo soporta inglés; no se documentan capacidades multilingües.
-- La ventana de contexto recomendada es de 1.024 tokens, insuficiente para entradas largas.
-- El recuento de parámetros no está verificado; el tamaño de 3B procede del nombre del modelo y del modelo base.
-- El autor recomienda revisar siempre el borrador antes de publicar y eliminar frases que atribuyan al autor acciones o hechos no introducidos.
-- La licencia Apache 2.0 permite uso comercial, pero el modelo base Nanbeige4.3-3B tiene su propia licencia que conviene verificar.
-- El repositorio tiene 0 descargas y 0 likes en el momento de la consulta, lo que limita la validación independiente.
-- El script auxiliar cuenta enlaces y emojis de forma literal, por lo que el recuento del editor de X puede diferir.
+- Solo escribe en ingles; no se declara soporte de otros idiomas.
+- La tarea es de un unico post por generacion: no es un modelo generalista para generacion de texto largo ni para razonamiento complejo.
+- Riesgo de alucinacion en contenidos factuales: el modelo redacta a partir de notas y no verifica hechos ni cifras.
+- Los benchmarks son evaluaciones ciegas propias del autor, con muestras pequenas y conjuntos de prompts ficticios; no se han publicado resultados estandarizados reproducibles. La comparativa con Inkling-2-Mini-tweet-v5 se califica en la propia model card como evidencia no definitiva.
+- La licencia Apache-2.0 esta sujeta a la licencia del modelo upstream Nanbeige; conviene revisar las condiciones del modelo base antes de uso comercial.
+- La model card no documenta longitud de contexto, parametros exactos del modelo base ni detalles del ajuste LoRA, lo que limita la planificacion de despliegue.
+- No soporta tool calling ni integracion nativa con agentes; cualquier automatizacion debe gestionarse externamente.
+- Los recuentos de parametros no estan verificados; no deben usarse para calcular tamano de pesos o VRAM.
 
 ## Enlaces
 
-- Repositorio Hugging Face: https://huggingface.co/han669/Spark-Writer-v2-Nanbeige4.3-3B-GGUF
-- Descarga directa del GGUF Q4_K_M: https://huggingface.co/han669/Spark-Writer-v2-Nanbeige4.3-3B-GGUF/resolve/main/Spark-Writer-v2-Nanbeige4.3-3B.Q4_K_M.gguf?download=true
-- Estudio comparativo (carpeta study): https://huggingface.co/han669/Spark-Writer-v2-Nanbeige4.3-3B-GGUF/tree/main/study
-- Spark Writer v1: https://huggingface.co/han669/Spark-Writer-LFM3-1.7B-GGUF
+- Repositorio GGUF: https://huggingface.co/han669/Spark-Writer-v2-Nanbeige4.3-3B-GGUF
 - Modelo base: https://huggingface.co/Nanbeige/Nanbeige4.3-3B
-- Dataset: https://huggingface.co/datasets/poseljacob/tweet-human-vs-ai-v5
-- llama.cpp releases: https://github.com/ggml-org/llama.cpp/releases
-- Guía de la CLI de Hugging Face: https://huggingface.co/docs/huggingface_hub/en/guides/cli
+- Dataset de entrenamiento: https://huggingface.co/datasets/poseljacob/tweet-human-vs-ai-v5
+- Alternativa comparada: https://huggingface.co/poseljacob/Inkling-2-Mini-tweet-v5
+- Alternativa comparada: https://huggingface.co/mradermacher/distil-qwen3.5-4b-tweet-writer-GGUF
+- Variante menor (LFM3 1.7B): https://huggingface.co/han669/Tweet-Writer-LFM3-1.7B-GGUF
+- Articulo del autor con la version v2.1: https://huggingface.co/han669/Tweet-Writer-v2.1-Nanbeige4.3-3B-GGUF
+- Evidencia de la evaluacion: https://huggingface.co/han669/Tweet-Writer-v2.1-Nanbeige4.3-3B-GGUF/tree/main/study-v21
+- Guia de integracion con llama.cpp: https://huggingface.co/han669/Tweet-Writer-v2.1-Nanbeige4.3-3B-GGUF/blob/main/INTEGRATION.md

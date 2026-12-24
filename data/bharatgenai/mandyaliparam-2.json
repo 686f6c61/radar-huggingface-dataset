@@ -1,0 +1,52 @@
+{
+  "schema": 2,
+  "id": "bharatgenai/MandyaliParam-2",
+  "slug": "bharatgenai-mandyaliparam-2",
+  "author": "bharatgenai",
+  "url": "https://huggingface.co/bharatgenai/MandyaliParam-2",
+  "created_at": "2026-12-23T13:20:17.000Z",
+  "updated_at": "2026-12-24T02:32:44.000Z",
+  "license": null,
+  "license_family": "unknown",
+  "pipeline_tag": "translation",
+  "library": "transformers",
+  "languages": [
+    "hi"
+  ],
+  "tags": [
+    "transformers",
+    "safetensors",
+    "param2moe",
+    "text-generation",
+    "translation",
+    "mandyali",
+    "mixture-of-experts",
+    "custom_code",
+    "hi",
+    "base_model:bharatgenai/Param2-17B-A2.4B-Thinking",
+    "base_model:finetune:bharatgenai/Param2-17B-A2.4B-Thinking",
+    "region:us"
+  ],
+  "likes": 0,
+  "downloads_30d": 0,
+  "trending_score": 0,
+  "parameters": 17151140480,
+  "parameters_human": "17.15B",
+  "storage_bytes": 34316900052,
+  "storage_human": "34.3 GB",
+  "context_length": null,
+  "base_model": "bharatgenai/Param2-17B-A2.4B-Thinking",
+  "formats": [
+    "safetensors"
+  ],
+  "is_conversational": false,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [],
+  "sources": []
+}

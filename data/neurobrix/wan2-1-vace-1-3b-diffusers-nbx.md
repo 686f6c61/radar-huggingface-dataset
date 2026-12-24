@@ -1,82 +1,81 @@
 # Neurobrix/Wan2.1-VACE-1.3B-diffusers-nbx
 
 ## Resumen
+Wan2.1-VACE-1.3B-diffusers-nbx es una adaptacion del modelo Wan2.1-VACE de 1.3B parametros, orientada a inferencia local sobre backend Triton, publicada por el usuario Neurobrix. El modelo base, Wan-AI/Wan2.1-VACE-1.3B-diffusers, es un modelo de difusion especializado en generacion y edicion de video con soporte de canal de condicionamiento visual (VACE), pensado para tareas de image-to-video y video-to-video guiadas por imagen o video de referencia. La pieza de Neurobrix anade el paquete de ejecucion propio (libreria `neurobrix`, tags `nbx` y `triton`) para que el modelo se pueda ejecutar sin depender del entorno estandar de diffusers.
 
-Wan2.1-VACE-1.3B-diffusers-nbx es una redistribucion del modelo Wan2.1-VACE-1.3B-diffusers de Wan-AI, publicada por el usuario Neurobrix bajo el formato y la libreria propios "neurobrix" (etiqueta nbx), orientada a inferencia local acelerada con Triton. Se trata de un modelo de generacion de video condicionada por imagen (pipeline image-to-video), con 1.300 millones de parametros, disenado para tareas de generacion y edicion de video a partir de una imagen de entrada y, por la naturaleza de la familia VACE (Versatile and Composable Video Editing), tambien para tareas composicionales de video como referencia, edicion guiada y transferencia de movimiento.
+Por el uso de tags y el tamano del repositorio (78,3 GB), se trata de un empaquetado listo para despliegue local con kernels Triton y pesos conversos, no de un modelo entrenado desde cero. Mantiene la licencia Apache 2.0 del modelo base y la misma capacidad de generacion de video corto a partir de fotogramas condicionantes.
 
-El modelo base pertenece a la familia Wan2.1 de Wan-AI y se distribuye con licencia Apache 2.0. Esta variante concreta anade una capa de empaquetado y runtime (Triton, inferencia local) que busca facilitar el despliegue en hardware de consumo sin depender de infraestructura en la nube. El repositorio ocupa 58,7 GB, lo que indica que incluye pesos en varios formatos o precisiones ademas del checkpoint principal.
-
-Es relevante ahora porque la generacion de video local con modelos de ~1.3B parametros se ha convertido en un caso de uso viable en GPUs de consumo, y esta redistribucion apunta explicitamente a ese escenario (tags "local-inference", "triton"). No obstante, el acceso al repositorio esta restringido (gated) y requiere aceptar condiciones en Hugging Face.
+La relevancia practica es doble: por un lado reduce la friccion de ejecutar un modelo de video de 1,3B en GPU de consumo o estaciones de trabajo locales; por otro, el repositorio esta restringido (gated) en Hugging Face, por lo que la adopcion exige aceptar condiciones de acceso antes de descargar pesos.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | no disponible (modelo de difusion para video, familia Wan2.1-VACE; detalles de backbone no especificados en la informacion proporcionada) |
-| Parametros totales | 1.300 millones (1.3B, segun el nombre del modelo) |
-| Parametros activos | no disponible (no es MoE segun la informacion disponible) |
-| Longitud de contexto | no disponible (modelo de difusion de video; no aplica ventana de contexto de texto) |
-| Tipos de cuantizacion | no disponible (el repo de 58,7 GB sugiere multiples precisiones, pero no se detallan) |
-| Idiomas soportados | no disponible |
+| Arquitectura | Modelo de difusion (familia Wan2.1, arquitectura DiT/video diffusion con condicionamiento VACE; el detalle interno no se especifica en la ficha del repositorio) |
+| Parametros totales | 1,3 mil millones (1.3B, segun el nombre del modelo) |
+| Parametros activos | No aplica (no es MoE) |
+| Longitud de contexto | No disponible |
+| Tipos de cuantizacion | No disponible (la ficha solo indica tags `neurobrix`, `nbx`, `triton`; no se detallan niveles de precision) |
+| Idiomas soportados | No disponibles (no es un modelo de lenguaje; la salida es video, no texto) |
 | Licencia | Apache 2.0 |
-| Formato de pesos | no disponible (libreria "neurobrix", formato nbx; el modelo base usa diffusers) |
+| Formato de pesos | Repositorio de 78,3 GB con libreria `neurobrix`; los formatos concretos de los ficheros de pesos no se detallan en la informacion proporcionada |
 
 ## Arquitectura y entrenamiento
+La informacion disponible identifica el modelo como un fine-tune del Wan-AI/Wan2.1-VACE-1.3B-diffusers, que pertenece a la familia Wan2.1 de modelos de difusion para video. Los modelos VACE extienden el pipeline de difusion con un mecanismo de control de video-versus-video, permitiendo condicionar la generacion con una secuencia de control o con una imagen inicial. El pipeline declarado en la ficha es `image-to-video`.
 
-La informacion disponible no detalla la arquitectura interna del modelo. Por el nombre y el pipeline declarado (image-to-video), se trata de un modelo de difusion para generacion de video de la familia Wan2.1-VACE (Versatile and Composable Video Editing) de Wan-AI, en su variante de 1.3B parametros. El modelo base se distribuye en formato diffusers, y esta variante lo reempaqueta para la libreria neurobrix con soporte de kernels Triton para inferencia local.
-
-No se proporcionan datos sobre el numero de tokens o frames de entrenamiento, la composicion del dataset, ni si hubo tecnicas de alineacion como RLHF o DPO. Tampoco se documentan innovaciones tecnicas especificas de esta redistribucion mas alla del empaquetado nbx y la integracion con Triton. Cualquier afirmacion sobre detalles de entrenamiento o arquitectura interna quedaria fuera de la informacion disponible.
+La aportacion de Neurobrix se centra en el empaquetado para ejecucion local: los tags `neurobrix`, `nbx` y `triton` indican que la inferencia se apoya en kernels Triton personalizados y en la libreria propia del autor en lugar de en el pipeline estandar de diffusers. No consta informacion sobre volumen de datos de entrenamiento, composicion del dataset, tecnicas de RLHF/DPO (no aplicables en un modelo generativo de video de difusion) ni innovaciones de decodificacion especulativa.
 
 ## Capacidades
-
-- Generacion de video condicionada por imagen (image-to-video): produce una secuencia de video a partir de una imagen de entrada.
-- Edicion y composicion de video: la familia VACE esta orientada a tareas versatiles y componibles de edicion de video (referencia, control de movimiento, edicion guiada), aunque esta ficha no detalla que subtareas estan expuestas en esta variante concreta.
-- Inferencia local acelerada: integracion con Triton y la libreria neurobrix para ejecucion en hardware propio.
-- Capacidades de texto, razonamiento, codigo, matematicas, tool calling, agentes o multilingue: no disponibles; no es un modelo de lenguaje, sino un modelo de difusion de video.
-- Modo thinking, vision o audio: no disponible (la entrada es imagen y la salida es video).
+- Generacion de video a partir de una imagen de entrada (pipeline `image-to-video`).
+- Condicionamiento visual tipo VACE, orientado a edicion o transformacion de video a partir de una senal de control.
+- Ejecucion local con backend Triton y libreria `neurobrix`.
+- Inferencia sin dependencias obligatorias del stack estandar de diffusers.
+- Generacion de video de resolucion y duracion limitadas por el modelo base; los valores exactos no estan disponibles en la ficha.
+- Soporte de tool calling / function calling: no disponible (no es un modelo de lenguaje).
+- Soporte de agentes y multi-step reasoning: no disponible.
+- Capacidades multilingues: no disponibles (modelo de video, no de texto).
+- Capacidades especiales adicionales (audio, thinking mode): no disponible.
 
 ## Casos de uso
-
-- Prototipado de video generativo en local: un desarrollador puede generar clips cortos a partir de imagenes fijas en su propia GPU, sin enviar datos a servicios en la nube, gracias al empaquetado orientado a inferencia local con Triton.
-- Animacion de imagenes para redes sociales o marketing: convertir una fotografia de producto o un fotograma clave en un clip animado de duracion corta para piezas promocionales.
-- Previsualizacion de storyboards: generar animaticos rapidos a partir de ilustraciones o keyframes antes de producir el video final con pipelines mas pesados.
-- Edicion de video asistida: usar la capacidad VACE del modelo base para tareas de edicion composicional (por ejemplo, transferir movimiento o aplicar referencias) en flujos de postproduccion de bajo coste.
-- Investigacion en difusion de video: servir como checkpoint de 1.3B parametros para experimentos de fine-tuning o comparacion de tecnicas de muestreo en un entorno reproducible.
-- Integracion en pipelines de generacion de contenido por lotes: al ser un modelo pequeno (1.3B) y con licencia Apache 2.0, puede ejecutarse en servidores con GPUs de gama media para producir variaciones de video de forma automatizada.
+- Generacion de clips cortos para redes sociales: a partir de una fotografia fija se produce un video animado de pocos segundos, con el coste de un modelo de 1,3B que cabe en una GPU de consumo.
+- Prototipado de storyboards publicitarios: se parte de ilustraciones clave y el modelo interpola movimiento para previsualizar el montaje antes de filmar.
+- Enriquecimiento de catalogos de producto: convertir imagenes de producto en clips rotativos para fichas de e-commerce, usando el condicionamiento por imagen inicial.
+- Edicion y restilizado de video existente (video-to-video): el mecanismo VACE permite reestilizar una secuencia manteniendo la estructura original, util en postproduccion ligera.
+- Generacion de material de fondo para videojuegos o prototipos de interfaz: clips de ambientes o animaciones cortas sin recurrir a motores 3D.
+- Pruebas de concepto en investigacion sobre difusion de video: al ser un modelo pequeno (1,3B) y ejecutable en Triton, sirve como banco de pruebas reproducible para experimentos de edicion guiada.
+- Demos locales y education: permite mostrar generacion de video en un portatil o equipo de escritorio sin acceso a infraestructura en la nube, siempre que se acepten las condiciones de acceso.
+- Pipelines internos de automatizacion de video: integrable como paso de generacion dentro de un flujo de produccion local, siempre que la licencia Apache 2.0 y las condiciones de acceso lo permitan.
 
 ## Benchmarks y rendimiento
-
 No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
-
-- VRAM estimada para inferencia: no disponible de forma explicita. Como referencia orientativa para un modelo de difusion de 1.3B parametros, la inferencia en precision completa suele requerir del orden de 8-16 GB de VRAM, y menos con cuantizacion, pero este dato no esta confirmado en la informacion proporcionada.
-- GPU recomendadas: no disponibles. El tag "local-inference" sugiere compatibilidad con GPUs de consumo, pero no se especifican modelos concretos (A100, H100, RTX 4090, etc.).
-- Cabe en GPU de consumo: probablemente si, dado el tamano de 1.3B parametros y la orientacion a inferencia local, pero no hay confirmacion en la informacion disponible.
-- Opciones de despliegue: libreria neurobrix con kernels Triton (segun los tags). No se documenta soporte para vLLM, llama.cpp, Ollama o TGI (no aplicables a un modelo de difusion de video).
+- VRAM estimada para inferencia: no disponible en la ficha; por el tamano del modelo (1,3B parametros) y el tamano del repositorio (78,3 GB), el requisito dependera del nivel de precision y de la longitud y resolucion del video generado.
+- GPU recomendadas: no se especifican; el uso de Triton sugiere GPUs NVIDIA compatibles con Triton (familia Ampere o superior).
+- Cabe en GPU de consumo: altamente probable para un modelo de 1,3B, aunque no hay confirmacion explicita en la informacion proporcionada.
+- Opciones de despliegue: libreria `neurobrix` con backend Triton; no consta soporte documentado de vLLM, llama.cpp, Ollama o TGI (son herramientas orientadas a LLM, no a difusion de video).
 - Latencia y throughput estimados: no disponibles.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Rendimiento | Licencia | Disponibilidad |
+| Modelo | Parametros | Contexto | Licencia | Disponibilidad | Notas |
 |---|---|---|---|---|---|
-| Wan2.1-VACE-1.3B-diffusers-nbx (este) | 1.3B | no aplica (video) | no disponible | Apache 2.0 | Gated en Hugging Face |
-| Wan-AI/Wan2.1-VACE-1.3B-diffusers (base) | 1.3B | no aplica (video) | no disponible | Apache 2.0 (segun el repo derivado) | Publico en Hugging Face |
-| Otras variantes de la familia Wan2.1 | no disponible | no disponible | no disponible | no disponible | no disponible |
-
-No se dispone de datos de benchmarks ni de especificaciones detalladas de modelos alternativos en la informacion proporcionada, por lo que la comparativa se limita a la relacion con el modelo base.
+| Neurobrix/Wan2.1-VACE-1.3B-diffusers-nbx | 1,3B | No disponible | Apache 2.0 | Gated en Hugging Face | Ejecucion local con Triton / libreria `neurobrix` |
+| Wan-AI/Wan2.1-VACE-1.3B-diffusers (base) | 1,3B | No disponible | Apache 2.0 | Publico | Modelo original del que deriva; pipeline diffusers estandar |
+| Otros modelos de difusion de video de tamano similar | No disponible | No disponible | No disponible | No disponible | No hay datos verificables en la informacion proporcionada |
 
 ## Limitaciones y advertencias
-
-- Acceso restringido: el repositorio es gated y requiere aceptar condiciones en Hugging Face antes de descargarlo.
-- Sesgos conocidos: no disponibles; los modelos de difusion de video pueden heredar sesgos de sus datos de entrenamiento, pero no se documentan aqui.
-- Riesgo de alucinacion visual: como todo modelo generativo de video, puede producir artefactos, incoherencias temporales o contenido no fiel a la imagen de entrada; no hay evaluaciones publicadas en la informacion disponible.
-- Limitaciones de contexto o idioma: no aplica contexto de texto; no se documentan capacidades multilingues.
-- Restricciones de licencia: Apache 2.0 permite uso comercial, pero conviene verificar las condiciones del acceso gated y los terminos del modelo base Wan-AI.
-- Caveats para produccion: el proyecto usa una libreria propia (neurobrix) menos extendida que diffusers, lo que puede implicar menor soporte comunitario, dependencias especificas de Triton y posible fragmentacion de herramientas. El tamano del repo (58,7 GB) exige espacio en disco considerable. No hay resultados de benchmarks ni documentacion de latencia que permitan estimar costes de produccion.
+- Acceso restringido: el repositorio esta marcado como gated, por lo que requiere aceptar condiciones en Hugging Face antes de descargar.
+- Tamano del repositorio: 78,3 GB, lo que implica una descarga y un almacenamiento considerables.
+- No se especifican los formatos de pesos, niveles de cuantizacion ni requisitos de VRAM; hay que validar la compatibilidad con el hardware propio antes de desplegar.
+- Dependencia de la libreria `neurobrix` y de kernels Triton: menor portabilidad que un pipeline estandar de diffusers y riesgo de rotura con versiones de CUDA/Triton.
+- Rendimiento y calidad de generacion no documentados con benchmarks; la licencia Apache 2.0 no garantiza idoneidad para uso comercial sin revisar las condiciones de acceso.
+- Riesgo de artefactos y sesgos en la generacion de video inherente a los modelos de difusion; no se documentan medidas de mitigacion.
+- Al ser un adaptador de un modelo base, no se detalla si el fine-tune altera la capacidad del original en edicion video-to-video.
+- El modelo no procesa texto ni conversa: no debe evaluarse como un LLM.
 
 ## Enlaces
-
-- Hugging Face: https://huggingface.co/Neurobrix/Wan2.1-VACE-1.3B-diffusers-nbx
+- Repositorio Hugging Face: https://huggingface.co/Neurobrix/Wan2.1-VACE-1.3B-diffusers-nbx
 - Modelo base: https://huggingface.co/Wan-AI/Wan2.1-VACE-1.3B-diffusers
-- No se han encontrado otros enlaces (papers, blogs, repos o demos) en la informacion proporcionada.
+- Perfil del autor: https://huggingface.co/Neurobrix
+- Paper, blog, repositorio de codigo y demos: no disponibles en la informacion proporcionada.

@@ -2,95 +2,110 @@
 
 ## Resumen
 
-kecil-tts-1m-michael v2 es un modelo de sintesis de voz (text-to-speech) en formato ONNX, desarrollado por Suarify, que genera una voz masculina sintetica en malayo de Malasia (bahasa Melayu). El modelo esta disenado para ejecutarse en el navegador mediante transformers.js y en Node.js a traves del paquete npm `@suarify/kecil-tts-1m`, con un peso cuantizado de apenas 990.289 bytes (menos de 1 MB), lo que lo convierte en una opcion extremadamente ligera para sintesis de voz offline.
+kecil-tts-1m-michael es un modelo de síntesis de voz (text-to-speech) en malayo de Malasia, con voz masculina sintética bautizada como Michael. Lo desarrolla Suarify y se publica en Hugging Face bajo el identificador `Suarify/kecil-tts-1m-michael`, con la etiqueta de versión v2 en la model card. Deriva del modelo base `Suarify/kecil-tts-michael-v0.3.1` y está orientado a entornos ligeros: el archivo ONNX cuantizado ocupa aproximadamente 1 MB (990.289 bytes), de modo que la inferencia puede ejecutarse offline, incluso en navegador mediante transformers.js.
 
-El modelo deriva de `Suarify/kecil-tts-michael-v0.3.1` y utiliza una red convolucional compacta en INT8 que sustituye cuatro bloques acusticos del modelo docente (de 1,5 MB), conservando su temporizacion, tono, generador de forma de onda y enfasis consonante. No requiere grabacion de referencia, vector de hablante ni modelo docente en inferencia. Su relevancia actual radica en su tamano minimo y su capacidad de funcionar completamente offline una vez descargado, lo que lo hace adecuado para aplicaciones web y dispositivos con recursos muy limitados.
+El modelo no procesa texto directamente: requiere identificadores de fonemas como entrada (`input_ids` int64 de forma [1, tokens]) y un valor de velocidad (`speed` float32 de forma [1]); la salida es una onda mono a 24 kHz en float32. El frontend de conversión texto-a-fonemas (Kecil) y el runtime quedan fuera del presupuesto de tamaño del modelo. La versión v2 integra en el grafo la configuración de consonantes fuertes «C 1.6», la cadencia y el tono, y sustituye cuatro bloques acústicos por una red convolucional INT8 compacta.
 
-La entrada del modelo son IDs de fonemas (`input_ids` int64) y un parametro de velocidad (`speed` float32), y produce una forma de onda mono a 24 kHz en float32. El frontend linguistico (conversion de texto a fonemas) es compartido y queda fuera del presupuesto del modelo.
+Su relevancia actual reside en que demuestra que una voz TTS específica de un idioma de recursos medios puede empaquetarse en menos de un megabyte y desplegarse sin conexión en Node.js, navegador o Python. La licencia CC BY 4.0 permite uso comercial con atribución, y la precisión cuantizada INT8 reduce los requisitos de hardware a lo mínimo.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Red convolucional compacta INT8 (decoder sobre estados ocultos del modelo docente) |
-| Parametros totales | No disponible (peso cuantizado de 990.289 bytes) |
-| Parametros activos | No aplica (no es MoE) |
-| Longitud de contexto | No disponible (entrada por secuencia de IDs de fonemas) |
+| Arquitectura | Red neuronal convolucional compacta en INT8 (sustituye cuatro bloques acústicos de la versión anterior; no disponible el detalle de capas internas) |
+| Parametros totales | No disponible de forma explícita; el modelo se denomina «1m» y el archivo ONNX cuantizado pesa 990.289 bytes, por lo que el orden de magnitud ronda el millón de parámetros |
+| Parametros activos | No aplica (no es un modelo MoE) |
+| Longitud de contexto | No aplica como ventana de tokens de texto; la entrada es una secuencia de identificadores de fonemas (`input_ids` [1, tokens]) con un cero en cada extremo; no se publica límite máximo de tokens fonémicos |
 | Tipos de cuantizacion | INT8 (archivo `onnx/model_quantized.onnx`) |
-| Idiomas soportados | Malayo de Malasia (ms) |
+| Idiomas soportados | Malayo de Malasia (`ms`, bahasa-melayu) |
 | Licencia | CC BY 4.0 |
-| Formato de pesos | ONNX (cuantizado) |
-| Frecuencia de salida | 24 kHz mono float32 |
-| Entradas | `input_ids` int64 [1, tokens], `speed` float32 [1] |
+| Formato de pesos | ONNX cuantizado (`onnx/model_quantized.onnx`), compatible con transformers.js |
+
+Datos adicionales del artefacto publicados en la model card:
+
+| Propiedad | Valor |
+|---|---|
+| Salida | Onda mono float32 a 24 kHz |
+| Entradas | `input_ids` int64 [1, tokens] y `speed` float32 [1] |
 | SHA-256 | `4fc686510ec277dd73d79fa3dc8f80d17f46d21c69237443a722d90ecbce42c1` |
+| Modelo base | `Suarify/kecil-tts-michael-v0.3.1` |
+| Version anterior reproducible | Revisión `fa137ea4a7054c0bc35e3bd18d259f54389f5d39` |
 
 ## Arquitectura y entrenamiento
 
-El modelo es un decoder acustico compacto basado en una red convolucional cuantizada a INT8 que reemplaza cuatro bloques acusticos del modelo docente `kecil-tts-michael-v0.3.1` (de 1,5 MB). Fue entrenado sobre los estados ocultos del modelo Michael de 1,5 MB, reteniendo su temporizacion, tono, generador de forma de onda y enfasis consonante. La voz utiliza el ajuste de consonante fuerte "C (1.6)" integrado directamente en el grafo de la voz, sin necesidad de grabacion de referencia, vector de hablante ni modelo docente durante la inferencia.
+La model card indica que la versión v2 reemplaza cuatro bloques acústicos por una red convolucional compacta en INT8. El énfasis en consonantes «C 1.6», junto con la cadencia y el tono, está integrado directamente en el grafo del modelo, por lo que en inferencia solo se proporcionan los identificadores de fonemas y la velocidad. Se trata de un sintetizador acústico (vocoder/acoustic model) acoplado a un frontend fonémico llamado Kecil, que convierte el texto malayo en identificadores de fonemas; ese frontend y el runtime no forman parte del tamaño del modelo.
 
-El presupuesto de tamano del modelo excluye el frontend compartido y el runtime. El frontend linguistico (Kecil) convierte texto malayo a IDs de fonemas, con estres desactivado, "r" preservada, diptongos con glide y "a" final, y requiere un cero al inicio y otro al final de la secuencia de IDs. No se dispone de informacion sobre el numero de tokens de entrenamiento, la composicion del dataset ni si se empleo RLHF o DPO.
+No se dispone de información sobre el volumen de datos de entrenamiento, la composición del corpus, ni sobre si se aplicaron técnicas de refuerzo o alineamiento (RLHF, DPO u otras); la model card no documenta procesos de entrenamiento más allá de la evolución respecto a la versión v0.3.1 y a la revisión previa de v2. La voz Michael es descrita por el autor como una voz masculina sintética, sin indicación de clonación de una persona real.
 
 ## Capacidades
 
-- Sintesis de voz (text-to-speech) en malayo de Malasia con voz masculina sintetica.
-- Generacion de forma de onda mono a 24 kHz en float32.
-- Control de velocidad mediante el parametro `speed`.
-- Ejecucion offline una vez descargado el modelo.
-- Ejecucion en navegador via transformers.js y en Node.js via paquete npm.
-- No soporta tool calling, function calling ni razonamiento multi-paso (no es un modelo de lenguaje).
-- No soporta vision, audio de entrada ni modo thinking.
-- Capacidad multilingue limitada exclusivamente al malayo (ms).
+- Síntesis de voz en malayo de Malasia con voz masculina sintética (Michael), a 24 kHz mono.
+- Control de velocidad mediante el parámetro `speed` de la entrada.
+- Control de énfasis consonántico integrado en el grafo (configuración «C 1.6»), sin necesidad de parámetros adicionales en inferencia.
+- Síntesis offline una vez descargado el archivo ONNX.
+- Ejecución en navegador mediante transformers.js y en Node.js mediante el paquete npm `@suarify/kecil-tts-1m`.
+- Ejecución en Python mediante el cargador Kecil (`KecilTTS.from_pretrained`).
+- Frontend Kecil con estrés desactivado, «r» preservada, diptongos con glide y vocal final «a» (requisito del pipeline de fonemas).
+- No soporta tool calling, agentes, visión, audio de entrada ni razonamiento multi-paso: es exclusivamente un generador de voz.
+- Capacidad multilingüe limitada al malayo de Malasia; palabras en inglés o nombres propios pueden requerir revisión auditiva.
 
 ## Casos de uso
 
-- Aplicaciones web de accesibilidad: el modelo puede integrarse via transformers.js para leer en voz alta contenido en malayo directamente en el navegador, sin conexion a servidores externos, gracias a su peso inferior a 1 MB.
-- Asistentes de voz offline en dispositivos embebidos: su tamano minimo permite desplegarlo en dispositivos con memoria muy limitada para generar respuestas habladas en malayo sin depender de la nube.
-- Sistemas de anuncios y avisos automatizados: puede generar mensajes de voz para transporte publico, comercios o servicios de atencion en malayo, con control de velocidad para adaptar la locucion.
-- Prototipado rapido de interfaces conversacionales: el paquete npm permite generar audio en pocas lineas de JavaScript, adecuado para validar experiencias de voz en malayo antes de invertir en modelos mayores.
-- Educacion y aprendizaje de idiomas: puede generar frases de ejemplo en malayo para aplicaciones de aprendizaje, con la ventaja de funcionar offline en entornos sin conectividad.
-- Sistemas de telefonia y atencion al cliente: puede generar mensajes pregrabados dinamicos (saludos, avisos de seguridad, confirmaciones) en malayo, aunque el autor advierte de revisar por oido nombres, palabras en ingles y cantidades.
-- Demos y pruebas de concepto de TTS en navegador: el modelo incluye una demo de cuatro voces en Hugging Face Spaces y una demo en GitHub Pages, lo que facilita su evaluacion rapida.
+- Sistemas de atención telefónica en malayo: el modelo puede sintetizar saludos y respuestas precocinadas («Selamat pagi, boleh saya bantu encik hari ini?») a partir de texto de un IVR; al ser un archivo ONNX de ~1 MB, puede incrustarse en pasarelas de voz sin depender de la nube.
+- Anuncios y avisos en transporte y logística: mensajes como «Rider kami tak jumpa rumah puan.» se generan en tiempo real desde plantillas en aplicaciones móviles o paneles de reparto, con coste de cómputo mínimo y funcionamiento offline.
+- Avisos legales y de grabación de llamadas: frases del tipo «Untuk keselamatan, panggilan ini mungkin dirakam.» pueden sintetizarse dinámicamente y reproducirse al inicio de llamadas para cumplimiento normativo en mercados malayoparlantes.
+- Asistentes y aplicaciones web en navegador: mediante `@suarify/kecil-tts-1m` y transformers.js, una web puede leer en voz alta texto malayo sin enviar datos a servidores externos, útil en escenarios con requisitos de privacidad o de funcionamiento sin conexión.
+- Educación y accesibilidad: lectura en voz alta de contenidos en malayo en aplicaciones de lectura o de apoyo a personas con discapacidad visual, aprovechando el reducido tamaño para integrarse en dispositivos con poca memoria.
+- Prototipado y evaluación de pipelines TTS: la Web Demo de Hugging Face (Suarify/kecil-tts-1mb) y la demo en GitHub Pages permiten comparar la versión v2 con las cuatro voces originales (8 MB) de `suarify/kecil-tts-js` antes de decidir un despliegue.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible.
+No se han publicado resultados de benchmarks en la información disponible.
+
+La model card solo documenta propiedades del artefacto (tamaño de 990.289 bytes, salida a 24 kHz, SHA-256), no métricas objetivas como MOS, MCD ni comparativas con otros sistemas TTS.
 
 ## Requisitos de hardware
 
-- VRAM estimada: inferior a 1 MB para el peso del modelo; el consumo real dependera del runtime (transformers.js, ONNX Runtime) y del frontend linguistico.
-- GPU recomendadas: no requiere GPU; esta disenado para ejecucion en CPU, navegador y dispositivos embebidos.
-- Cabe en cualquier GPU consumer y en CPU sin aceleracion dedicada.
-- Opciones de despliegue: transformers.js (navegador), paquete npm `@suarify/kecil-tts-1m` (Node.js), ONNX Runtime, y el loader Python `kecil_tts` (`KecilTTS.from_pretrained`).
-- Latencia y throughput: no disponibles en la informacion proporcionada.
+- VRAM estimada para inferencia: mínima; el archivo ONNX cuantizado en INT8 ocupa 990.289 bytes, por lo que el modelo puede caber en cualquier GPU consumer e incluso ejecutarse en CPU.
+- GPU recomendadas: no requiere GPU dedicada; funciona en CPU de portátiles, dispositivos móviles y navegadores. Las GPUs como RTX 4090, A100 o H100 son innecesarias y no hay datos publicados de rendimiento en ellas.
+- Ejecución en GPU consumer: sí, en todas las GPU consumer actuales y en numerosos SoC integrados, por la reducida huella de memoria.
+- Opciones de despliegue:
+  - transformers.js (navegador y Node.js)
+  - Paquete npm `@suarify/kecil-tts-1m`
+  - Cargador Python `kecil_tts` (`KecilTTS.from_pretrained`)
+  - ONNX Runtime directamente (por ser un archivo ONNX estándar)
+  - Demos hospedadas: Hugging Face Spaces (`Suarify/kecil-tts-1mb`) y GitHub Pages (`suarify.github.io/kecil-tts-1m-js`)
+- Latencia y throughput estimados: no disponibles en la información proporcionada. La ejecución es local y offline, pero no se publican cifras de tiempo real ni de factor de tiempo real (RTF).
 
 ## Comparativa con modelos similares
 
-No se dispone de datos de benchmarks ni de modelos comparables directamente en la informacion proporcionada. Como referencia estructural, el modelo docente `Suarify/kecil-tts-michael-v0.3.1` (1,5 MB) es la alternativa natural dentro de la misma familia, y el repositorio `suarify/kecil-tts-js` ofrece voces originales de 8 MB.
+No hay información sobre modelos comparables en la búsqueda proporcionada. El ecosistema de referencia que sí menciona la model card son las otras voces del propio proyecto:
 
-| Modelo | Parametros / tamano | Contexto | Licencia | Disponibilidad |
-|---|---|---|---|---|
-| kecil-tts-1m-michael v2 | 990.289 bytes (INT8) | No disponible | CC BY 4.0 | Hugging Face, npm, GitHub |
-| kecil-tts-michael-v0.3.1 (docente) | 1,5 MB | No disponible | No disponible | Hugging Face |
-| Voces originales kecil-tts-js | 8 MB | No disponible | No disponible | GitHub |
+| Modelo | Tamaño | Voces / función | Runtime | Licencia | Disponibilidad |
+|---|---|---|---|---|---|
+| kecil-tts-1m-michael (v2) | ~1 MB (ONNX INT8) | 1 voz masculina (Michael), malayo | transformers.js, npm, Python `kecil_tts` | CC BY 4.0 | Hugging Face, GitHub, npm |
+| kecil-tts-js (voces originales) | 8 MB | 4 voces, malayo | JavaScript | no disponible | GitHub (`suarify/kecil-tts-js`) |
+| Versión previa de michael (revisión `fa137ea4...`) | no disponible | 1 voz masculina, malayo | transformers.js | CC BY 4.0 | Hugging Face (revisión fija) |
+
+No se dispone de comparativas con otros sistemas TTS en malayo como para ofrecer una tabla con parámetros, contexto, rendimiento y licencia.
 
 ## Limitaciones y advertencias
 
-- Es una voz sintetica: el autor exige divulgar que la voz es sintetica cuando se utilice.
-- Riesgo de errores en nombres propios, palabras en ingles y cantidades; el autor recomienda revisarlos por oido.
-- Limitacion idiomatica: solo soporta malayo de Malasia (ms); no hay soporte multilingue.
-- La entrada requiere IDs de fonemas generados por el frontend Kecil con configuracion especifica (estres desactivado, "r" preservada, diptongos con glide, "a" final, cero al inicio y al final); un frontend incorrecto degradara la salida.
-- El presupuesto de tamano excluye el frontend compartido y el runtime, por lo que el consumo total en produccion sera mayor que el peso del modelo.
-- Licencia CC BY 4.0: permite uso comercial con atribucion; consultar NOTICE y LICENSE del repositorio para los terminos exactos.
-- No es un modelo de lenguaje: no genera texto, no razona ni soporta tool calling.
-- La version anterior permanece disponible para reproducibilidad; es necesario refrescar la cache o seleccionar la revision v2 para obtener la version actual.
+- Idioma y cobertura: solo malayo de Malasia (`ms`); no se documenta soporte para indonesio ni para otros idiomas, y palabras en inglés o nombres propios pueden pronunciarse de forma incorrecta (el propio autor recomienda revisar por oído nombres, palabras en inglés y cantidades).
+- Requiere frontend: no acepta texto directamente; es necesario el frontend Kecil (estrés desactivado, «r» preservada, diptongos con glide, vocal final «a») y añadir un cero en cada extremo de la secuencia de identificadores de fonemas. El tamaño de ~1 MB no incluye el frontend ni el runtime.
+- Voz sintética: es una voz sintética etiquetada como «synthetic male voice»; la model card exige declarar el uso de voz sintética al emplearla, lo cual es relevante en contextos legales o de atención al cliente.
+- Alucinación en TTS: no aplica el concepto de alucinación textual, pero sí la posibilidad de prosodia anómala o errores de pronunciación en texto fuera de distribución (cifras, siglas, extranjerismos); no hay evaluación objetiva publicada de calidad (MOS u otras).
+- Licencia: CC BY 4.0 permite uso comercial siempre que se aplique atribución; deben consultarse los archivos `LICENSE` y `NOTICE` del repositorio para los términos concretos.
+- Reproducibilidad y versionado: la versión v2 cambió el grafo y la arquitectura respecto a la revisión previa (bloques acústicos sustituidos por una red convolucional INT8); quien dependa de resultados reproducibles debe fijar la revisión `fa137ea4a7054c0bc35e3bd18d259f54389f5d39` y refrescar la caché al actualizar a v2.
+- Poca tracción comunitaria: 84 descargas y 0 «likes» en el momento de la consulta, lo que implica validación externa muy limitada y ausencia de benchmarks independientes.
+- Latencia y límites de secuencia fonémica: no documentados; en producción conviene fijar límites de longitud de texto/fonemas y validar el comportamiento en frases largas.
 
 ## Enlaces
 
-- Hugging Face: https://huggingface.co/Suarify/kecil-tts-1m-michael
-- Modelo base: https://huggingface.co/Suarify/kecil-tts-michael-v0.3.1
-- Version anterior: https://huggingface.co/Suarify/kecil-tts-1m-michael/tree/fa137ea4a7054c0bc35e3bd18d259f54389f5d39
-- Demo en Hugging Face Spaces: https://huggingface.co/spaces/Suarify/kecil-tts-1mb
-- Repositorio GitHub: https://github.com/suarify/kecil-tts-1m-js
+- Modelo en Hugging Face: https://huggingface.co/Suarify/kecil-tts-1m-michael
+- Demostración en Hugging Face Spaces: https://huggingface.co/spaces/Suarify/kecil-tts-1mb
+- Repositorio GitHub de la integración JS: https://github.com/suarify/kecil-tts-1m-js
 - Paquete npm: https://www.npmjs.com/package/@suarify/kecil-tts-1m
-- Demo GitHub Pages: https://suarify.github.io/kecil-tts-1m-js/
-- Voces originales de 8 MB: https://github.com/suarify/kecil-tts-js
+- Demo en GitHub Pages: https://suarify.github.io/kecil-tts-1m-js/
+- Repositorio de las voces originales (8 MB): https://github.com/suarify/kecil-tts-js
+- Revisión anterior reproducible: https://huggingface.co/Suarify/kecil-tts-1m-michael/tree/fa137ea4a7054c0bc35e3bd18d259f54389f5d39

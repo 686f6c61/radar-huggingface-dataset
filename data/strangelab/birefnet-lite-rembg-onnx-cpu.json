@@ -339,6 +339,18 @@
       "dataset": "AIM-500, 18 selected test photos, rembg 2.0.93, ONNX Runtime 1.32.0 CPU, two threads on Apple M4",
       "metric": "Ratio of stock to new median seconds",
       "value": 2.1892
+    },
+    {
+      "task": null,
+      "dataset": "PaintFE 1.5.11 native operation, 18 selected AIM-500 photos, ONNX Runtime 1.32 CPU, two threads on Apple M4",
+      "metric": "This CPU version · Median peak resident memory (GB)",
+      "value": 4.20591
+    },
+    {
+      "task": null,
+      "dataset": "PaintFE 1.5.11 native operation, 18 selected AIM-500 photos, ONNX Runtime 1.32 CPU, two threads on Apple M4",
+      "metric": "This CPU version · Median call including load (s)",
+      "value": 3.10359
     }
   ],
   "sources": []

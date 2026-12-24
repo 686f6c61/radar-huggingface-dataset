@@ -2,118 +2,118 @@
 
 ## Resumen
 
-PyraLM-3M es un modelo de lenguaje causal de muy pequeno tamano (2.974.952 parametros) desarrollado por Lazyshu como el miembro mas pequeno de la familia PyraLM, orientada a modelos de lenguaje de escala reducida (SLM, *small language models*). Su proposito es servir como plataforma de investigacion para explorar arquitecturas hibridas eficientes en regimenes de parametros por debajo de los 3 millones, donde cada decision arquitectonica tiene impacto medible.
+PyraLM-3M es un modelo de lenguaje causal de arquitectura híbrida desarrollado por Lazyshu (publicado también bajo la colección EmotionMachine) con 2.974.952 parámetros, lo que lo sitúa en la categoría de small language model (SLM) por debajo de los 3 millones de parámetros. Su diseño combina capas de atención lineal Gated DeltaNet-2 con capas de atención GQA clásica en un único pasaje de 8 capas, con FFN de tipo ReLU² de tamaño decreciente y mecanismos de mezcla local (Token Smear, Canon A/C) y Full Attention Residuals. Emplea un tokenizador BPE a nivel de byte con vocabulario de 4.096 tokens y una longitud de contexto nativa de 1.024 tokens.
 
-El modelo combina una arquitectura hibrida de 8 capas en dos etapas: las 3 primeras capas emplean Gated DeltaNet-2 (una capa de atencion lineal con estado recurrente) y las 5 ultimas usan atencion GQA con 4 cabezas de consulta y 2 de clave-valor. Incorpora innovaciones como FFNs ReLU² con anchura decreciente, Full Attention Residuals, Token Smear y mezcla local Canon A/C. Con un tamano oculto de 160 y un contexto nativo de 1.024 tokens, esta disenado para tareas de generacion de texto en ingles y para benchmarking comparativo dentro de su categoria de tamano.
+El modelo está pensado como banco de pruebas de investigación para arquitecturas híbridas eficientes en contextos de recursos extremadamente limitados. Su relevancia actual radica en que demuestra que es posible combinar mecanismos de atención lineal con atención cuadrática en modelos de menos de 3M de parámetros y obtener resultados competitivos en leaderboards de SLM: figura en tercera posición de 49 modelos por debajo de 3M en Open SLM (índice II de 7,54) y tercero en BETU (Overall 14,59), con un ArithMark-4 del 26,71 %, el más alto del top 3.
 
-Su relevancia actual radica en que compite en las clasificaciones Open SLM y BETU SLM dentro de la categoria de 1M-3M de parametros, donde ocupa posiciones destacadas (#3 en Open SLM con indice II de 7,54 y #3 en BETU con puntuacion global de 14,59), lo que lo convierte en una referencia util para estudiar el rendimiento de arquitecturas hibridas a escala minima.
+La licencia es MIT tanto para pesos como para código, y los pesos se distribuyen en formato safetensors con código personalizado (`custom_code`), lo que exige confiar en la implementación del autor al cargarlo con `trust_remote_code=True`.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Hibrida causal de 8 capas en dos etapas: 3 capas Gated DeltaNet-2 + 5 capas GQA |
-| Parametros totales | 2.974.952 (655.360 en embeddings atados + 2.319.592 en el backbone) |
-| Parametros activos | no disponible (no es un modelo MoE) |
-| Longitud de contexto | 1.024 tokens |
-| Tipos de cuantizacion | no disponible |
-| Idiomas soportados | Ingles (en) |
-| Licencia | MIT (pesos y codigo) |
-| Formato de pesos | safetensors (libreria transformers, con custom_code) |
+| Arquitectura | Híbrida causal de 8 capas en un solo pasaje: 3 capas Gated DeltaNet-2 + 5 capas GQA |
+| Parametros totales | 2.974.952 (655.360 de embeddings atados + 2.319.592 de backbone) |
+| Parametros activos | No aplica (no es MoE) |
+| Longitud de contexto | 1.024 tokens nativos |
+| Tipos de cuantizacion | No disponible (el repo pesa 0.0 GB y no se listan variantes GGUF/quantizadas) |
+| Idiomas soportados | Inglés (etiqueta `en`) |
+| Licencia | MIT (pesos y código) |
+| Formato de pesos | safetensors, con código personalizado (`PyraLM3Mv3ForCausalLM`) |
+| Hidden size | 160 |
+| Tokenizador | BPE a nivel de byte, vocabulario 4.096, dígitos individuales, sin BOS, PAD=0, EOS=1 |
+| Codificación posicional | Partial RoPE, fracción 0,5 |
+| FFN | ReLU² con dimensiones [656, 624, 592, 560, 528, 496, 464, 448] |
 
 ## Arquitectura y entrenamiento
 
-PyraLM-3M es un transformer causal hibrido de una sola pasada (*single-pass*) con 8 capas y tamano oculto de 160. Las tres primeras capas utilizan Gated DeltaNet-2 con 4 cabezas de 40 dimensiones y una convolucion local de kernel 4, lo que introduce mecanismos de atencion lineal con estado recurrente para reducir el coste computacional. Las cinco capas restantes emplean atencion GQA con 4 cabezas de consulta y 2 de clave-valor (head_dim=40), complementada con QK-Norm, puerta de salida (*output gate*) y Value Residual entre capas.
+La arquitectura es un transformer causal híbrido de 8 capas organizado en dos etapas dentro de un único pasaje. Las tres primeras capas usan Gated DeltaNet-2 con 4 cabezas de 40 dimensiones y convolución local de kernel 4, un mecanismo de atención lineal con estado recurrente que reduce el coste frente a la atención completa. Las cinco capas restantes usan GQA con 4 cabezas de consulta y 2 de clave/valor, head_dim de 40, QK-Norm, puerta de salida y Value Residual entre capas. Las FFN emplean activación ReLU² con dimensiones que decrecen progresivamente desde 656 hasta 448, lo que reduce parámetros en las capas profundas.
 
-Las FFN usan activacion ReLU² con anchuras progresivamente decrecientes: [656, 624, 592, 560, 528, 496, 464, 448]. El modelo incorpora Full Attention Residuals, Token Smear y mezcla local Canon A/C con k=4, y codificacion posicional Partial RoPE con fraccion 0,5. El tokenizador es un BPE byte-level de vocabulario 4.096 con digitos individuales, sin token BOS, PAD=0 y EOS=1. La clase de transformers es `PyraLM3Mv3ForCausalLM`.
-
-No se dispone de informacion sobre el numero de tokens de entrenamiento, la composicion del dataset ni el uso de tecnicas de RLHF o DPO en la informacion proporcionada.
+Sobre esa base se añaden mecanismos de mezcla local y de profundidad: Full Attention Residuals, Token Smear y Canon A/C con k=4. La codificación posicional es Partial RoPE con fracción 0,5. El tokenizador es un BPE a nivel de byte de 4.096 entradas con dígitos individuales, sin token BOS y con PAD=0 y EOS=1. No se han publicado en la información disponible detalles sobre el corpus de entrenamiento, el número de tokens vistos, la composición del dataset ni si se aplicaron fases de RLHF, DPO o instrucción.
 
 ## Capacidades
 
-- Generacion de texto causal en ingles.
-- Razonamiento basico de escala reducida, medido mediante tareas de sentido comun y conocimiento (HellaSwag, ARC-Easy, ARC-C, PIQA).
-- Aritmetica basica evaluada con ArithMark-4 (AM4) y ArithMark-3 (AM3).
-- Teoria de la mente (ToM) y benchmark BMB, segun la evaluacion BETU.
-- Capacidad multilingue limitada: solo ingles declarado.
-- No se documenta soporte de tool calling, function calling, agentes, vision, audio ni modo de razonamiento con etiquetas think.
+- Generación de texto causal en inglés, con contexto nativo de 1.024 tokens.
+- Razonamiento básico de sentido común y comprensión lectora a escala de 3M de parámetros (resultados en ARC-E, ARC-C, PIQA, HellaSwag).
+- Aritmética elemental: ArithMark-4 de 26,71 %, la puntuación más alta del top 3 en Open SLM por debajo de 3M.
+- Teoría de la mente (ToM 32,60) y evaluación tipo BMB (41,71) según el leaderboard BETU.
+- No se documenta soporte de tool calling ni function calling.
+- No se documenta soporte de agentes ni razonamiento multi-paso.
+- No se documenta modo de pensamiento (thinking), visión, audio ni otras modalidades.
+- Capacidad multilingüe limitada al inglés según la etiqueta de idioma.
 
 ## Casos de uso
 
-- Investigacion de arquitecturas hibridas a escala minima: el modelo sirve como banco de pruebas reproducible para comparar capas Gated DeltaNet-2 frente a atencion GQA en regimenes de menos de 3M de parametros, con arquitectura y codigo abiertos (MIT).
-- Experimentos de destilacion y ablacion: al tener solo 2,97M de parametros y un contexto de 1.024 tokens, permite ejecutar ciclos completos de entrenamiento y evaluacion en hardware muy modesto, facilitando estudios controlados de decisiones de diseno (FFN ReLU², RoPE parcial, Token Smear).
-- Evaluacion comparativa en leaderboards SLM: el modelo esta oficialmente listado en Open SLM y BETU, por lo que puede usarse como referencia base en pruebas de categorias 1M-3M.
-- Prototipado de pipelines de generacion de texto en transformers: al exponer la clase `PyraLM3Mv3ForCausalLM` con custom_code y pesos en safetensors, se integra directamente en flujos estandar de la libreria transformers para pruebas de concepto.
-- Educacion y divulgacion sobre modelos de lenguaje: su tamano permite inspeccionar pesos, capas y tokenizador en un portatil, siendo util para explicar mecanismos de atencion hibrida y codificacion posicional.
-- Generacion de texto corto en ingles para tareas sinteticas o de juguete: con contexto de 1.024 tokens y vocabulario de 4.096, es adecuado para completar secuencias cortas en entornos de demostracion o pruebas automatizadas.
+- Investigación en arquitecturas híbridas: el modelo sirve como referencia reproducible para estudiar el equilibrio entre capas de atención lineal (Gated DeltaNet-2) y capas de atención cuadrática (GQA) en modelos de menos de 3M de parámetros, con código y pesos abiertos bajo MIT.
+- Benchmarking de SLM: útil como línea base en evaluaciones comparativas de modelos por debajo de 3M en leaderboards como Open SLM y BETU, donde ya está registrado con resultados oficiales.
+- Experimentos de destilación y poda: su tamaño reducido y su tokenizador de 4.096 entradas lo hacen adecuado como alumno en pipelines de destilación desde modelos mayores o como punto de partida para estudios de pruning y cuantización.
+- Prototipado educativo: permite ejecutar inferencia en CPU o en GPU de gama baja para demostrar conceptos de atención lineal, RoPE parcial y FFN con ReLU² sin requerir infraestructura.
+- Evaluación de tokenizadores a nivel de byte: el diseño con dígitos individuales y vocabulario pequeño de 4.096 entradas permite estudiar el impacto del tokenizador en tareas aritméticas y de razonamiento simbólico.
+- Pruebas de despliegue con `custom_code`: sirve para validar flujos de carga con `trust_remote_code=True` en transformers y para medir latencia de modelos híbridos en entornos de producción simulados.
 
 ## Benchmarks y rendimiento
 
-Resultados en Open SLM Leaderboard (protocolo de referencia: FP32, TF32 desactivado, sin BOS, contexto 512; precisiones en porcentaje):
+Resultados oficiales en Open SLM (protocolo FP32, TF32 off, sin BOS, contexto 512; precisión en porcentaje):
 
-| Modelo | Parametros | II (AM4) | HS | ARC-E | ARC-C | PIQA | AM4 | AM3 |
+| Modelo | Params | II (AM4) | HS | ARC-E | ARC-C | PIQA | AM4 | AM3 |
 |---|---:|---:|---:|---:|---:|---:|---:|---:|
 | PyraLM-3M | 2,97M | 7,54 | 27,72 | 37,58 | 22,01 | 58,27 | 26,71 | 34,90 |
 | GPT-S3.2-3M | 2,97M | 9,07 | 28,45 | 37,75 | 23,12 | 61,43 | 24,30 | 35,50 |
 | GPT-S3.1-3M | 2,97M | 7,83 | 28,25 | 38,09 | 22,61 | 59,19 | 24,53 | 37,60 |
 | Nexus-v1-3M | 2,99M | 6,92 | 27,04 | 37,08 | 21,84 | 58,38 | 25,54 | 36,00 |
 | TinyBrainBot-3M-v2-Base | 2,94M | 6,73 | 27,38 | 37,21 | 25,00 | 56,58 | 25,76 | 44,60 |
-| GPT-S3-3M | 2,97M | 6,19 | 27,68 | 34,76 | 23,12 | 57,02 | 25,34 | 39,10 |
-| Purrence-3M | 2,99M | 5,86 | 27,81 | 34,55 | 23,63 | 56,64 | 24,50 | 34,80 |
-| pulvis-v2 | 2,96M | 5,40 | 27,93 | 31,86 | 22,78 | 56,86 | 24,53 | 37,40 |
-| pulvis-v1 | 2,96M | 5,35 | 27,91 | 31,61 | 22,27 | 55,93 | 26,74 | 36,90 |
 
-Resultados en BETU SLM Leaderboard:
+Resultados oficiales en BETU SLM (misma categoría 1M ≤ parámetros < 3M):
 
-| Modelo | Parametros | Overall | Quality | HS | ARC-E | PIQA | AM3 | ToM | BMB |
+| Modelo | Params | Overall | Quality | HS | ARC-E | PIQA | AM3 | ToM | BMB |
 |---|---:|---:|---:|---:|---:|---:|---:|---:|---:|
 | PyraLM-3M | 2,97M | 14,59 | 13,58 | 27,72 | 37,58 | 58,27 | 34,90 | 32,60 | 41,71 |
 | LX6-V0.2-3M | 2,99M | 21,97 | 19,49 | 27,53 | 32,66 | 54,03 | 81,40 | 31,75 | 36,86 |
 | LX6-3M | 2,99M | 16,57 | 15,16 | 27,53 | 32,15 | 53,54 | 63,20 | 31,65 | 35,71 |
 | GPT-S3-3M | 2,97M | 13,54 | 12,74 | 27,68 | 34,76 | 57,02 | 38,90 | 33,65 | 38,00 |
-| Lemma-2.2M | 2,19M | 13,50 | 12,35 | 28,22 | 38,30 | 55,60 | 37,60 | 30,10 | 39,14 |
 
-El resto de la tabla BETU aparece truncado en la informacion disponible. No se han publicado resultados de benchmarks adicionales (MMLU, HumanEval, GSM8K) en la informacion disponible.
+No se han publicado resultados de benchmarks adicionales (MMLU, HumanEval, GSM8K u otros) en la información disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible de forma explicita; con 2,97M de parametros en FP32 los pesos ocupan aproximadamente 12 MB, y en FP16 aproximadamente 6 MB, por lo que cabe en cualquier GPU consumer y en CPU.
-- GPU recomendadas: no se especifican; por tamano, cualquier GPU consumer (por ejemplo RTX 4090) o incluso CPU es suficiente.
-- Cabe en GPU consumer: si, en cualquier modelo actual.
-- Opciones de despliegue: libreria transformers con custom_code (clase `PyraLM3Mv3ForCausalLM`). No se documentan soportes de vLLM, llama.cpp, Ollama ni TGI.
-- Latencia y throughput estimados: no disponible.
+- VRAM estimada para inferencia: el modelo tiene 2,97M de parámetros; en FP32 ocupa aproximadamente 12 MB de pesos, en FP16 unos 6 MB y en cuantización de 8 bits unos 3 MB, más el estado de KV cache y las activaciones, que son despreciables para contexto 1.024.
+- GPU recomendadas: cualquier GPU moderna o incluso CPU; no requiere A100, H100 ni RTX 4090. Cabe holgadamente en cualquier GPU consumer, incluidas GTX 1050, RTX 3050 o superiores, y también en Apple Silicon y CPU con AVX2.
+- Cabe en consumer GPU: sí, en todas las gamas, con un uso de memoria mínimo.
+- Opciones de despliegue: transformers con `trust_remote_code=True` (clase `PyraLM3Mv3ForCausalLM`); no se documentan integraciones con vLLM, llama.cpp, Ollama ni TGI, y la ausencia de variantes GGUF en el repo sugiere que no hay soporte directo en llama.cpp.
+- Latencia y throughput estimados: no disponibles en la información proporcionada; por el tamaño, se espera una latencia muy baja en CPU y GPU, pero no hay cifras publicadas.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | II (Open SLM) | Overall (BETU) | Licencia | Disponibilidad |
+| Modelo | Params | Contexto | II (AM4) | BETU Overall | Licencia | Disponibilidad |
 |---|---:|---:|---:|---:|---|---|
-| PyraLM-3M | 2,97M | 1.024 | 7,54 | 14,59 | MIT | Hugging Face, ModelScope |
-| GPT-S3.2-3M | 2,97M | no disponible | 9,07 | no disponible | no disponible | Hugging Face |
-| GPT-S3.1-3M | 2,97M | no disponible | 7,83 | no disponible | no disponible | Hugging Face |
-| Nexus-v1-3M | 2,99M | no disponible | 6,92 | no disponible | no disponible | Hugging Face |
-| LX6-V0.2-3M | 2,99M | no disponible | no disponible | 21,97 | no disponible | Hugging Face |
-| TinyBrainBot-3M-v2-Base | 2,94M | no disponible | 6,73 | no disponible | no disponible | Hugging Face |
+| PyraLM-3M | 2,97M | 1.024 | 7,54 | 14,59 | MIT | Hugging Face y ModelScope |
+| GPT-S3.2-3M | 2,97M | No disponible | 9,07 | No disponible | No disponible | Hugging Face |
+| LX6-V0.2-3M | 2,99M | No disponible | No disponible | 21,97 | No disponible | Hugging Face |
+| Nexus-v1-3M | 2,99M | No disponible | 6,92 | No disponible | No disponible | Hugging Face |
+
+Frente a GPT-S3.2-3M, PyraLM-3M obtiene mejor ArithMark-4 (26,71 frente a 24,30) pero peor índice II (7,54 frente a 9,07) y peor PIQA (58,27 frente a 61,43). Frente a LX6-V0.2-3M, PyraLM-3M queda por debajo en BETU Overall (14,59 frente a 21,97), aunque supera a LX6-V0.2-3M en ARC-E (37,58 frente a 32,66) y BMB (41,71 frente a 36,86). No se dispone de datos de contexto ni licencia de los modelos comparados en la información proporcionada.
 
 ## Limitaciones y advertencias
 
-- Tamano extremadamente reducido (2,97M de parametros): la calidad de generacion es propia de un modelo de investigacion, no de un asistente de produccion.
-- Contexto nativo de solo 1.024 tokens, insuficiente para tareas que requieran documentos largos o conversaciones extensas.
-- Solo soporta ingles; no hay capacidades multilingues documentadas.
-- No se documenta soporte de tool calling, agentes ni razonamiento multi-paso.
-- Riesgo de alucinacion alto por la escala del modelo y la ausencia de datos sobre alineacion (RLHF/DPO no documentados).
-- Sesgos conocidos: no disponibles en la informacion proporcionada.
-- Licencia MIT permite uso comercial sin restricciones, pero la idoneidad practica del modelo para produccion no esta respaldada por datos de robustez.
-- Requiere custom_code en transformers, lo que anade dependencia de codigo del autor y posible fragilidad en versiones futuras de la libreria.
-- El tokenizador usa PAD=0 y EOS=1 sin BOS; los pipelines deben configurarse en consecuencia.
-- Las puntuaciones de leaderboards pueden variar con la cohorte y el protocolo de evaluacion.
+- Tamaño extremadamente reducido (2,97M de parámetros): la calidad del texto generado es muy limitada y no es apta para producción en tareas de generación abierta; los benchmarks reflejan un rendimiento propio de un modelo de investigación.
+- Contexto nativo de solo 1.024 tokens: insuficiente para conversaciones multi-turno largas, documentos extensos o tareas de recuperación.
+- Entrenamiento y datos no documentados: no se especifica el corpus, el número de tokens ni si hubo fases de alineación (RLHF/DPO), lo que impide evaluar sesgos y riesgos de alucinación con rigor.
+- Idioma: solo inglés según la etiqueta; no hay soporte declarado de castellano ni de otros idiomas.
+- Riesgo de alucinación: alto por la escala del modelo; no debe usarse en aplicaciones donde la veracidad factual sea crítica.
+- Licencia MIT: permite uso comercial, modificación y redistribución, pero el código personalizado (`custom_code`) exige `trust_remote_code=True`, lo que implica ejecutar código del autor y revisar su contenido antes de desplegarlo.
+- Tokenizador con vocabulario de 4.096 entradas: puede penalizar la eficiencia en tareas con vocabulario amplio y no está optimizado para idiomas distintos del inglés.
+- Sin variantes cuantizadas publicadas: no hay GGUF ni otros formatos listos para llama.cpp u Ollama, por lo que el despliegue fuera de transformers requiere trabajo adicional.
+- Repo de tamaño 0.0 GB: los pesos son muy pequeños, pero conviene verificar la integridad de los archivos safetensors antes de usarlos en pipelines automatizados.
 
 ## Enlaces
 
-- Hugging Face: https://huggingface.co/Lazyshu/PyraLM-3M
-- Coleccion de la familia PyraLM: https://huggingface.co/collections/Lazyshu/pyralm-6b1511eb1966063404be1688
-- ModelScope: https://modelscope.cn/models/Lazyshu/PyraLM-3M
-- Open SLM Leaderboard (snapshot fijado): https://huggingface.co/spaces/AxiomicLabs/Open_SLM_Leaderboard/tree/e065a026a352782f5360e4e203d38cb616b6d873
-- PyraLM-50M: https://huggingface.co/EmotionMachine/PyraLM-50M
-- PyraLM-10M-v2: https://huggingface.co/EmotionMachine/PyraLM-10M-v2
-- PyraLM-10M: https://huggingface.co/EmotionMachine/PyraLM-10M
-- Modelos comparables citados: https://huggingface.co/AxiomicLabs/GPT-S3.2-3M, https://huggingface.co/AxiomicLabs/GPT-S3.1-3M, https://huggingface.co/Nexus-Labs/Nexus-v1-3M, https://huggingface.co/nkthebass/tinybrainbot-3m-v2-base, https://huggingface.co/AxiomicLabs/GPT-S3-3M, https://huggingface.co/Jonnester/Purrence-3M, https://huggingface.co/bench-labs/pulvis-v2, https://huggingface.co/bench-labs/pulvis-v1, https://huggingface.co/lix543/LX6-V0.2-3M, https://huggingface.co/lix543/LX6-3M, https://huggingface.co/oscar128372/Lemma-2.2M
+- Modelo en Hugging Face: https://huggingface.co/Lazyshu/PyraLM-3M
+- Modelo en Hugging Face (colección EmotionMachine): https://huggingface.co/EmotionMachine/PyraLM-3M
+- Modelo en ModelScope: https://modelscope.cn/models/Lazyshu/PyraLM-3M
+- Colección PyraLM: https://huggingface.co/collections/EmotionMachine/pyralm
+- Repositorio de la model card en inglés: https://huggingface.co/Lazyshu/PyraLM-3M/blob/main/README.md
+- Versión en chino simplificado: https://huggingface.co/Lazyshu/PyraLM-3M/blob/main/README_zh.md
+- Fuente fijada del leaderboard Open SLM: https://huggingface.co/spaces/AxiomicLabs/Open_SLM_Leaderboard/tree/e065a026a352782f5360e4e203d38cb616b6d873
+- Modelo comparable GPT-S3.2-3M: https://huggingface.co/AxiomicLabs/GPT-S3.2-3M
+- Modelo comparable LX6-V0.2-3M: https://huggingface.co/lix543/LX6-V0.2-3M
+- Modelo comparable Nexus-v1-3M: https://huggingface.co/Nexus-Labs/Nexus-v1-3M

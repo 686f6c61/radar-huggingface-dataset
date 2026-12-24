@@ -2,101 +2,107 @@
 
 ## Resumen
 
-LavaSR v2 (GGUF) es una cuantización en formato GGUF del modelo LavaSR de Yatharth Sharma, un restaurador neuronal de ancho de banda para voz a 48 kHz de apenas 14,07 millones de parámetros. Lo publica ArifiLabs, que ha convertido los pesos originales a ggml para su uso nativo en C++20 mediante su runtime llama-voice.cpp, sin dependencias de Python. El modelo toma audio de voz de baja tasa de muestreo (por ejemplo, 24 kHz) y reconstruye las frecuencias altas hasta 48 kHz, actuando como un módulo de superresolución y extensión de ancho de banda.
+LavaSR v2 (GGUF) es la version cuantizada en formato GGUF de LavaSR, un modelo neuronal de restauracion de ancho de banda de voz que convierte audio de baja tasa de muestreo (por ejemplo, 24 kHz) en audio de 48 kHz. El modelo original lo desarrolla Yatharth Sharma (YatharthS/LavaSR) y esta conversion a GGUF la publica ArifiLabs para su uso con el runtime nativo en C++20 llama-voice.cpp.
 
-La relevancia de esta versión radica en su eficiencia: el archivo Q8_0 ocupa 14,95 MiB y alcanza 310,9 veces tiempo real en Vulkan y 153,8 veces tiempo real en CPU pura con 0 MiB de VRAM, procesando una pista de 24 kHz a 48 kHz en torno a 10 ms. Esto lo hace apto para despliegues de baja latencia en dispositivos domésticos inteligentes o en canales de voz conversacional, donde otros restauradores de mayor calidad resultan demasiado lentos. La licencia de los pesos es Apache-2.0, mientras que el runtime y los scripts de conversión de ArifiLabs se distribuyen bajo MITNC-1.0 (MIT con una exclusión para Anthropic/Claude).
+Con solo 14,07 millones de parametros, el modelo esta disenado para extension de banda y superresolucion de voz con latencia muy baja: segun la model card, alcanza 310,9x tiempo real en Vulkan y 153,8x tiempo real en CPU pura con 0 MiB de VRAM en la cuantizacion Q8_0 (14,95 MiB). Esto lo hace relevante para aplicaciones en tiempo real como asistentes de voz, domotica o pipelines de TTS donde se necesita pulir audio de 24 kHz a 48 kHz en menos de 10 ms.
+
+La ficha cubre la variante GGUF publicada por ArifiLabs; el modelo base es YatharthS/LavaSR, con licencia Apache-2.0.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Red neuronal de restauracion de ancho de banda de voz (detalles internos no disponibles) |
-| Parametros totales | 14.071.378 |
-| Parametros activos | no disponible (no es MoE) |
-| Longitud de contexto | no disponible (modelo audio-to-audio, no basado en contexto textual) |
+| Arquitectura | Red neuronal de superresolucion de audio (detalles de arquitectura interna no disponibles) |
+| Parametros totales | 14.071.378 (14,07 M) |
+| Parametros activos | No aplica (no es MoE) |
+| Longitud de contexto | No aplica (modelo audio-to-audio; no disponible) |
 | Tipos de cuantizacion | F16 (27,13 MiB) y Q8_0 (14,95 MiB) |
-| Idiomas soportados | no disponible (procesa audio de voz independientemente del idioma) |
-| Licencia | Apache-2.0 (pesos); MITNC-1.0 para runtime y convertidores de ArifiLabs |
-| Formato de pesos | GGUF (ggml), con ficheros lavasr-v2-f16.gguf y lavasr-v2-q8_0.gguf |
+| Idiomas soportados | No disponible (procesa audio, no texto) |
+| Licencia | Apache-2.0 (pesos); runtime y scripts de conversion de Arifi Labs: MITNC-1.0 |
+| Formato de pesos | GGUF (nativo para ggml / llama-voice.cpp) |
 
 ## Arquitectura y entrenamiento
 
-El modelo original YatharthS/LavaSR es una red neuronal ultracompacta de 14,07 millones de parámetros diseñada para restaurar y extender el ancho de banda de voz hasta 48 kHz. La model card de esta versión GGUF no detalla la arquitectura interna (tipo de capas, mecanismo de atención o convoluciones), los datos de entrenamiento, el número de tokens o si se emplearon técnicas de ajuste como RLHF o DPO; toda esa información queda marcada como no disponible. Lo que sí se documenta es que el modelo base fue convertido a ggml mediante el script `tools/convert_lavasr_to_gguf.py` de ArifiLabs y que la implementación de inferencia reside en `src/models/speech_restorer.cpp` dentro de llama-voice.cpp.
+La informacion disponible no detalla la arquitectura interna del modelo (tipo de bloques, capas, mecanismo de atencion o convoluciones). Se sabe que es una red de 14,07 millones de parametros orientada a restauracion de ancho de banda y superresolucion de voz a 48 kHz, publicada originalmente por Yatharth Sharma en YatharthS/LavaSR. La variante de ArifiLabs es una conversion a GGUF para el runtime llama-voice.cpp, con dos ficheros: F16 (referencia casi sin perdida, correlacion 0,99985 respecto al original segun la model card) y Q8_0 (opcion recomendada para uso en vivo).
 
-La innovación destacable de esta publicación no está en el entrenamiento, sino en la conversión y el runtime: se ofrecen dos cuantizaciones nativas, F16 como referencia casi sin pérdida (correlación de 0,99985) y Q8_0 como opción recomendada por defecto. El runtime en C++20 con ggml permite ejecutar el modelo en CPU pura (0 MiB de VRAM) o en Vulkan, y el parámetro `--tts-restore-cutoff-hz 8500` permite preservar el timbre del hablante en la banda de 0 a 8,5 kHz durante la restauración de voz sintetizada.
+No se dispone de informacion sobre el dataset de entrenamiento, numero de tokens o pasos de entrenamiento, ni sobre si se aplicaron tecnicas de RLHF o DPO (en un modelo audio-to-audio estos terminos no aplican directamente; no disponible). La model card menciona un parametro de corte `--tts-restore-cutoff-hz` de 8,5 kHz que preserva el timbre del hablante clonado al restaurar audio TTS de 24 kHz a 48 kHz.
 
 ## Capacidades
 
-- Restauración de ancho de banda de voz: convierte audio de 24 kHz (o similar) a 48 kHz reconstruyendo las frecuencias altas.
-- Superresolución de audio orientada a voz, con preservación del timbre del hablante mediante el corte configurable a 8,5 kHz.
-- Procesamiento audio-to-audio en tiempo real: 310,9 veces tiempo real en Vulkan y 153,8 veces tiempo real en CPU pura.
-- Ejecución sin Python: binario CLI `llama-voice-cli` con descarga integrada del modelo (`--download lavasr-v2`).
-- Inferencia en CPU sin VRAM (0 MiB) o acelerada por Vulkan.
-- Integración con pipelines de TTS: pensado para pulir la salida de motores de síntesis de voz de 24 kHz.
-- No dispone de generación de texto, razonamiento, código, matemáticas, visión, tool calling ni capacidades de agente; es un modelo estrictamente de audio.
-- Capacidades multilingües: no documentadas; al operar sobre señal de audio, no depende de un idioma concreto, pero no se especifica cobertura.
+- Superresolucion de voz: convierte audio de 24 kHz a 48 kHz.
+- Extension de ancho de banda: reconstruye frecuencias altas ausentes en la senal original.
+- Procesamiento audio-to-audio en tiempo real con latencia inferior a 10 ms segun la model card.
+- Preservacion de timbre del hablante mediante el corte configurable a 8,5 kHz.
+- Ejecucion nativa en C++20 via ggml, sin dependencias de Python.
+- Ejecucion en CPU pura (0 MiB de VRAM) o en GPU con Vulkan.
+- No dispone de capacidades de generacion de texto, razonamiento, codigo, tool calling, agentes ni vision.
+- No se documentan capacidades multilingues (es un modelo de procesamiento de audio, no de texto).
 
 ## Casos de uso
 
-- Pulido de voz sintetizada en asistentes de voz: se toma la salida de un motor TTS a 24 kHz y se pasa por LavaSR v2 con corte a 8,5 kHz para obtener 48 kHz en unos 10 ms, manteniendo el timbre del hablante clonado y sin consumir VRAM en el dispositivo.
-- Atención al cliente automatizada en tiempo real: al ejecutarse a 153,8 veces tiempo real en CPU, puede insertarse en la cadena de audio de un bot telefónico sin añadir latencia perceptible ni requerir GPU en el servidor de voz.
-- Domótica y altavoces inteligentes: el archivo Q8_0 de 14,95 MiB cabe en dispositivos con memoria muy limitada y 0 MiB de VRAM, por lo que puede desplegarse en hardware embebido que reproduce respuestas de voz a 48 kHz.
-- Restauración de grabaciones de voz de baja calidad: audio capturado a 24 kHz o con ancho de banda recortado puede extenderse a 48 kHz para mejorar la inteligibilidad percibida en transcripciones o reproducciones.
-- Postprocesado en pipelines de generación de audiolibros o pódcast: se aplica como etapa final sobre la voz sintetizada para elevar la tasa de muestreo antes de la mezcla o la codificación.
-- Evaluación e integración en proyectos C++: al estar disponible como GGUF con runtime ggml y checksums SHA-256 publicados, sirve para probar restauración de voz en aplicaciones nativas sin añadir dependencias de Python ni de frameworks de deep learning.
-- Prototipado de cadenas de mejora de voz: combinado con modelos de reducción de ruido como DPDFNet-8 (según los ejemplos de la model card), forma una cadena de limpieza y extensión de banda para audio de voz ruidoso.
+- Pulido de salida TTS en asistentes de voz: un TTS que genera a 24 kHz puede pasar por LavaSR v2 para entregar audio a 48 kHz en menos de 10 ms, con 311x tiempo real en Vulkan, manteniendo el timbre del hablante gracias al corte de 8,5 kHz.
+- Domotica y altavoces inteligentes: el modelo cabe en 14,95 MiB y corre en CPU sin VRAM, por lo que puede integrarse en dispositivos embebidos para mejorar la calidad de la voz de respuesta en tiempo real.
+- Pipelines de voz conversacional: combinado con un modelo de denoising como DPDFNet-8 (mencionado en la model card), se puede construir una cadena de limpieza y reconstruccion de audio para chat de voz de baja latencia.
+- Restauracion de grabaciones de voz de baja tasa de muestreo: audio telefonico o de reuniones grabado a 16-24 kHz puede reescalarse a 48 kHz para su publicacion o archivado.
+- Post-procesado de audiolibros y podcasts generados por TTS: mejora la calidad percibida del audio sintetico antes de distribuirlo.
+- Prototipado rapido en local sin Python: el quickstart de dos comandos con llama-voice-cli permite descargar el GGUF y restaurar un WAV sin instalar dependencias Python, adecuado para pruebas de concepto en equipos de desarrollo.
+- Integracion en pipelines de produccion de audio: al ser un GGUF ejecutable con ggml, puede embeberse en aplicaciones C++ existentes que ya usen llama-voice.cpp.
 
 ## Benchmarks y rendimiento
 
-| Metrica | Valor |
-|---|---|
-| Velocidad en Vulkan (Q8_0) | 310,9 veces tiempo real |
-| Velocidad en CPU pura (Q8_0) | 153,8 veces tiempo real |
-| VRAM en CPU pura | 0 MiB |
-| Latencia por pista de 24 kHz a 48 kHz | aproximadamente 10 ms |
-| Correlacion F16 frente a referencia | 0,99985 |
-| DNSMOS OVRL, entrada ruidosa (+5 dB, ventilador de cocina) | 1,08 |
-| DNSMOS OVRL, tras DPDFNet-8 48 kHz Natural Mode v3 | 3,28 |
-| DNSMOS OVRL, tras DPDFNet-8 + LavaSR v2 48 kHz | 3,29 |
+La model card proporciona datos de rendimiento del runtime, no benchmarks academicos estandar:
 
-No se han publicado resultados de benchmarks estandar (MMLU, HumanEval, GSM8K u otros) en la información disponible, ya que el modelo no es de texto.
+| Metrica | Q8_0 | F16 |
+|---|---|---|
+| Tamano del fichero | 14,95 MiB | 27,13 MiB |
+| Velocidad Vulkan (GPU) | 310,9x tiempo real (en caliente); 159,1x en frio | No disponible |
+| Velocidad CPU pura | 153,8x tiempo real (en caliente); 91,8x en frio | No disponible |
+| VRAM requerida | 0 MiB | No disponible |
+| Correlacion con el original | No disponible | 0,99985 |
+
+Datos adicionales de la model card (verificados en llama-voice.cpp v0.7.3): en el ejemplo de audio con ruido de ventilador a +5 dB (DNSMOS OVRL 1,08), tras DPDFNet-8 48 kHz Natural Mode v3 se obtiene DNSMOS OVRL 3,28, y tras DPDFNet-8 + LavaSR v2 48 kHz se obtiene DNSMOS OVRL 3,29.
+
+No se han publicado resultados de benchmarks academicos (MMLU, HumanEval, GSM8K u otros) en la informacion disponible, ya que no aplican a un modelo de audio.
 
 ## Requisitos de hardware
 
-- VRAM estimada: 0 MiB en ejecución por CPU pura; en Vulkan, el consumo no se detalla, pero el peso del modelo es de 14,95 MiB (Q8_0) o 27,13 MiB (F16).
-- GPU recomendadas: no se especifican modelos concretos; cualquier GPU con soporte Vulkan es suficiente por el tamaño mínimo del modelo.
-- Cabe en cualquier GPU de consumo e incluso en hardware sin GPU, ya que la inferencia en CPU alcanza 153,8 veces tiempo real.
-- Opciones de despliegue: runtime nativo llama-voice.cpp (CLI `llama-voice-cli`), con soporte de CPU y Vulkan. No se mencionan vLLM, llama.cpp, Ollama ni TGI para este modelo.
-- Latencia y throughput: aproximadamente 10 ms por pista de 24 kHz a 48 kHz; 310,9 veces tiempo real en Vulkan y 153,8 veces tiempo real en CPU pura con Q8_0.
-- Almacenamiento: 14,95 MiB para Q8_0 y 27,13 MiB para F16.
+- VRAM estimada: 0 MiB en CPU (Q8_0); el modelo completo ocupa 14,95 MiB en disco y cabe holgadamente en memoria RAM de cualquier dispositivo.
+- GPU recomendadas: la model card cita Vulkan como backend GPU verificado; no se especifican modelos de GPU concretos.
+- Cabe en cualquier GPU consumer: con 14,95 MiB, es viable en GPUs integradas, moviles o incluso sin GPU (CPU pura).
+- Opciones de despliegue: llama-voice.cpp v0.7.3 (runtime nativo C++20 con ggml); el formato GGUF tambien es compatible con el ecosistema ggml/llama.cpp, aunque la model card solo verifica llama-voice.cpp.
+- Latencia y throughput: menos de 10 ms por procesamiento segun la model card; 310,9x tiempo real en Vulkan y 153,8x en CPU (Q8_0, en caliente).
+- Almacenamiento: menos de 30 MiB para ambos ficheros GGUF juntos.
 
 ## Comparativa con modelos similares
 
+La model card menciona dos modelos hermanos de la misma coleccion de ArifiLabs, sin datos numericos detallados:
+
 | Modelo | Parametros | Contexto | Rendimiento | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| LavaSR v2 (GGUF) | 14,07 M | no aplica (audio) | 310,9x RT Vulkan, 153,8x RT CPU, ~10 ms | Apache-2.0 (pesos), MITNC-1.0 (runtime) | GGUF en Hugging Face, runtime llama-voice.cpp |
-| AP-BWE-GGUF | no disponible | no aplica (audio) | no disponible; orientado a maxima fidelidad offline | no disponible | GGUF en la coleccion de ArifiLabs |
-| Overtone-GGUF | no disponible | no aplica (audio) | no disponible; orientado a maxima fidelidad offline | no disponible | GGUF en la coleccion de ArifiLabs |
-| YatharthS/LavaSR (original) | 14,07 M | no aplica (audio) | no disponible en la informacion | Apache-2.0 | Pesos originales en Hugging Face |
+| LavaSR v2 GGUF (este) | 14,07 M | No aplica | 310,9x RT Vulkan / 153,8x RT CPU, <10 ms | Apache-2.0 (pesos) | Hugging Face (ArifiLabs/LavaSR-v2-GGUF) |
+| AP-BWE-GGUF | No disponible | No disponible | No disponible; orientado a mastering offline de maxima fidelidad | No disponible | Coleccion ArifiLabs Local Voice AI (GGUF) |
+| Overtone-GGUF | No disponible | No disponible | No disponible; orientado a mastering offline de maxima fidelidad | No disponible | Coleccion ArifiLabs Local Voice AI (GGUF) |
 
-La model card recomienda LavaSR v2 (GGUF) para casos de baja latencia en vivo (domotica, chat de voz) y sugiere AP-BWE-GGUF u Overtone-GGUF para masterizacion de estudio offline donde la fidelidad maxima pesa mas que la velocidad por debajo de 10 ms. No se dispone de datos numericos de esos modelos hermanos en la informacion proporcionada.
+La model card recomienda LavaSR v2 GGUF para casos de baja latencia en vivo (domotica, chat de voz) y AP-BWE-GGUF u Overtone-GGUF para mastering offline donde la fidelidad maxima prima sobre la velocidad inferior a 10 ms. No se dispone de comparativa con modelos de otras organizaciones.
 
 ## Limitaciones y advertencias
 
-- Sesgos conocidos: no disponibles; al ser un modelo de restauracion de audio, podria introducir artefactos o alterar caracteristicas de la voz segun el tipo de señal de entrada, pero no se documentan sesgos especificos.
-- Riesgo de alucinacion: en modelos de superresolucion de audio, la reconstruccion de frecuencias altas es generativa y puede inventar contenido espectral no presente en la señal original; la model card no cuantifica este riesgo.
-- Limitaciones de contexto o idioma: no aplica contexto textual; la cobertura de idiomas no esta documentada.
-- Restricciones de licencia: los pesos son Apache-2.0, pero el runtime, los convertidores y la documentacion de ArifiLabs usan MITNC-1.0, que excluye explicitamente a Anthropic/Claude del scraping, entrenamiento o uso del trabajo de Arifi Labs. Equipos corporativos con escaneres de cumplimiento que marquen `LicenseRef-MITNC-1.0` deben contactar con el autor para confirmacion escrita.
-- Caveat para produccion: la model card indica que para maxima fidelidad offline conviene usar AP-BWE-GGUF u Overtone-GGUF en lugar de LavaSR v2; este ultimo prioriza velocidad y tamano.
-- El repositorio figura con tamano de 0.0 GB en los metadatos del Hub, aunque los ficheros declarados suman decenas de MiB; conviene verificar los checksums SHA-256 publicados antes de desplegar.
-- No se documentan requisitos de formato de audio de entrada (frecuencia de muestreo exacta, canales, profundidad de bits) mas alla del ejemplo de 24 kHz a 48 kHz.
+- Sesgos conocidos: no disponibles en la informacion proporcionada.
+- Riesgo de alucinacion: en modelos de superresolucion de audio, existe el riesgo de artefactos o reconstruccion erronea de frecuencias altas; la model card no documenta evaluaciones especificas de artefactos.
+- Limitaciones de idioma: no disponibles; el modelo procesa audio, no texto, por lo que el idioma del hablante no se documenta.
+- Restricciones de licencia: los pesos son Apache-2.0, lo que permite uso comercial; el runtime y los scripts de conversion de Arifi Labs usan MITNC-1.0, una licencia no comercial, por lo que el uso comercial del runtime debe revisarse por separado.
+- El corte `--tts-restore-cutoff-hz` de 8,5 kHz es un parametro clave para preservar el timbre; valores distintos pueden alterar la voz clonada.
+- La model card solo verifica el funcionamiento en llama-voice.cpp v0.7.3; no se garantiza compatibilidad con otras herramientas GGUF.
+- Los datos de rendimiento (310,9x RT, <10 ms) provienen del autor y no de una evaluacion independiente.
+- El repo tiene 649 descargas y 0 likes en el momento de la consulta; es un proyecto reciente (creado el 12 de diciembre de 2026).
+- No se detalla la arquitectura interna ni el proceso de entrenamiento del modelo original, lo que limita la evaluacion tecnica en profundidad.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/ArifiLabs/LavaSR-v2-GGUF
-- Modelo base original: https://huggingface.co/YatharthS/LavaSR
-- Runtime llama-voice.cpp: https://github.com/ArifiLabs/llama-voice.cpp
-- Licencia del runtime: https://github.com/ArifiLabs/llama-voice.cpp/blob/main/LICENSE
-- Coleccion de modelos de voz GGUF de ArifiLabs: https://huggingface.co/collections/ArifiLabs/local-voice-ai-gguf-6b1a2267c1ca6f3c94fb4723
-- Product hub: https://arifilabs.com/llama-voice-cpp/
-- Contacto de licencia: angelo.arifi@arifilabs.com
+- Modelo base (upstream): https://huggingface.co/YatharthS/LavaSR
+- Runtime llama-voice.cpp v0.7.3: https://github.com/ArifiLabs/llama-voice.cpp/releases/tag/v0.7.3
+- Comparador de audio en vivo: https://arifilabs.com/llama-voice-cpp/benchmarks.html
+- Space interactivo en Hugging Face: https://huggingface.co/spaces/ArifiLabs/llama-voice-showcase
+- Coleccion Local Voice AI (GGUF): https://huggingface.co/collections/ArifiLabs/local-voice-ai-gguf-6b1a2267c1ca6f3c94fb4723
+- Hub de producto: https://arifilabs.com/llama-voice-cpp/

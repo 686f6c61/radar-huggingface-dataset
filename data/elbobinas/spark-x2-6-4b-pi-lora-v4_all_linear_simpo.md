@@ -2,97 +2,97 @@
 
 ## Resumen
 
-Spark-X2.6-4B-pi-lora-v4_all_linear_simpo es un adaptador LoRA (PEFT) sobre el modelo base XHToken/Spark-X2.6-4B, publicado por el usuario elbobinas. Su propósito es especializar un modelo de 4.1B parámetros para actuar como agente de programación dentro del harness Pi, con soporte para las herramientas `read`, `bash`, `edit` y `write`. El adaptador se entrena en dos fases: una primera de SFT con destilación de trayectorias rechazadas y una segunda de optimización de preferencias con SimPO enmascarado.
+Spark-X2.6-4B-pi-lora-v4_all_linear_simpo es un adaptador LoRA para el modelo base XHToken/Spark-X2.6-4B (4.1B parámetros, 36 capas), desarrollado por elbobinas y especializado en el harness de agente de programación Pi, que expone las herramientas `read`, `bash`, `edit` y `write`. El adaptador convierte un modelo conversacional generalista en un agente de código capaz de ejecutar tareas multi-turno dentro de entornos aislados (sandboxes E2B) sin bloquearse en el primer turno.
 
-El modelo resuelve un problema concreto: hacer que un LLM pequeño ejecute tareas multi-turno de agente de código de forma fiable, sin quedarse atascado en el primer turno y sin la deriva de longitud típica de DPO estándar. Según la evaluación del autor en 10 tareas retenidas, mejora el reward medio un 62% respecto al modelo base (0.5378 frente a 0.3319) y elimina los atascos de un turno (0/10 frente a 5/10 del base). Es relevante porque demuestra que un ajuste fino bien diseñado (enmascarado y normalizado por longitud) puede convertir un modelo de 4B en un agente de código utilizable en entornos reales con llama.cpp.
+Se construye en dos etapas: primero un ajuste supervisado con destilación de trayectorias filtradas por recompensa (`v3_all_linear`, con `assistant_only_loss` y contexto de 10.240 tokens) y después una optimización de preferencias con SimPO enmascarado (`v4_simpo`) sobre 90 pares verificados `(chosen, rejected)`. El resultado es un incremento del 62 % en recompensa media frente al modelo base en la evaluación Harbor (0,5378 frente a 0,3319), eliminando los bloqueos de un turno (0/10 frente a 5/10 del base).
 
-## Especificaciones tecnicas
+Es relevante ahora porque demuestra una receta de post-entrenamiento reproducible para agentes de código: SimPO con normalización por longitud, anclaje NLL (`α=0,2`) y máscara exacta de tokens del asistente evita el colapso por sesgo de longitud que sufrió un DPO estándar (-59 %). El repositorio del adaptador ocupa 0,1 GB y se distribuye en formato PEFT/safetensors, con cuantizaciones GGUF Q4_K_M empleadas en las evaluaciones publicadas.
 
-| Parametro | Valor |
+## Especificaciones técnicas
+
+| Parámetro | Valor |
 |---|---|
-| Arquitectura | Transformer (modelo base Spark-X2.6-4B, 36 capas); adaptador LoRA sobre proyecciones lineales |
-| Parametros totales | 4.1B en el modelo base; adaptador LoRA con 0.78% de parametros entrenables (r=16, alpha=32) |
-| Parametros activos | no disponible (no es MoE) |
-| Longitud de contexto | 10,240 tokens en SFT; 16,384 tokens en evaluacion con llama.cpp |
-| Tipos de cuantizacion | Q4_K_M (GGUF) reportado en evaluacion; otras no disponibles |
-| Idiomas soportados | Ingles (en) |
+| Arquitectura | Transformer (modelo base Spark-X2.6-4B, 36 capas; adaptador LoRA sobre 6 proyecciones lineales) |
+| Parámetros totales | 4,1B (modelo base); adaptador LoRA con 0,78 % de parámetros entrenables |
+| Parámetros activos | no disponible (no es MoE) |
+| Longitud de contexto | 10.240 tokens durante SFT; `ctx=16384` en la evaluación GGUF |
+| Tipos de cuantización | GGUF Q4_K_M (usada en evaluación); otras no disponibles |
+| Idiomas soportados | Inglés (`en`) |
 | Licencia | no disponible |
-| Formato de pesos | safetensors (adaptador PEFT); GGUF (Q4_K_M) para llama.cpp |
+| Formato de pesos | safetensors (PEFT/LoRA) y GGUF (Q4_K_M en la evaluación publicada) |
 
 ## Arquitectura y entrenamiento
 
-El adaptador se aplica sobre el modelo base XHToken/Spark-X2.6-4B, un transformer de 4.1B parámetros y 36 capas. La configuración LoRA usa r=16, lora_alpha=32 y lora_dropout=0.05 sobre las seis proyecciones lineales (`q_k_v_proj`, `out_proj`, `g_proj`, `gate_proj`, `up_proj`, `down_proj`), lo que supone un 0.78% de parámetros entrenables. El entrenamiento se divide en dos etapas: primero SFT con destilación de trayectorias filtradas por recompensa (reward >= 1.0), pérdida solo en tokens del asistente (`assistant_only_loss`) y contexto de 10,240 tokens; después SimPO enmascarado con 90 pares (chosen, rejected) verificados fuera del conjunto de evaluación.
+El adaptador se aplica sobre XHToken/Spark-X2.6-4B mediante LoRA con rango `r=16`, `lora_alpha=32` y `lora_dropout=0,05` en las seis proyecciones lineales (`q_k_v_proj`, `out_proj`, `g_proj`, `gate_proj`, `up_proj`, `down_proj`), lo que supone un 0,78 % de parámetros entrenables. La primera etapa (SFT) realizó destilación de trayectorias con muestreo por rechazo (recompensa ≥ 1,0) con pérdida restringida a tokens del asistente (`assistant_only_loss`) y ventana de 10.240 tokens, sobre los conjuntos `harness-hub/traj2envs-rl` y `FineEnvs/SmolDataEnvs-harbor-train`.
 
-La innovación técnica principal está en la segunda etapa: SimPO con log-probabilidades normalizadas por longitud (1/|y|), un ancla NLL/SFT con α=0.2 y una máscara exacta de tokens solo para el asistente (m_t=0 en salidas de `bash` y `tool`). Los hiperparámetros son β=2.0, γ=0.5, α=0.2, lr=5e-6 con decaimiento coseno y 10% de warmup, 1 época, batch efectivo de 8 y PagedAdamW8bit. Según el autor, esto corrige el colapso por sesgo de longitud del DPO estándar, que redujo el reward a 0.1347 con 4/10 timeouts.
+La segunda etapa aplicó SimPO enmascarado sobre 90 pares `(chosen, rejected)` estrictamente fuera del conjunto de evaluación (`traj2envs < 240`, `smoldata < 5000`). La pérdida combina el objetivo de preferencia con normalización por longitud (`1/|y|`), un margen `γ=0,5`, `β=2,0`, un anclaje NLL/SFT con `α=0,2` y una máscara exacta `m_t = 0` sobre todas las salidas `bash`/`tool`, de modo que la señal solo recae sobre tokens del asistente. Hiperparámetros: `lr=5e-6` con decaimiento coseno y 10 % de warmup, 1 época, tamaño de lote efectivo 8 y `PagedAdamW8bit`.
 
 ## Capacidades
 
-- Generación de texto y razonamiento multi-turno en tareas de agente de programación.
-- Tool calling y function calling para el harness Pi: `read`, `bash`, `edit`, `write`.
-- Ejecución de agentes multi-paso con planificación y corrección de errores dentro de sandboxes E2B.
-- Capacidad de código: inspección de ficheros, edición y ejecución de comandos shell.
-- Multilingüe: no; el modelo está entrenado solo en inglés.
-- Modo de razonamiento: el servidor llama.cpp se lanza con `--no-reasoning-preserve`, lo que sugiere soporte de etiquetas think en el modelo base, aunque el adaptador está orientado a ejecución directa de herramientas.
-- Visión y audio: no disponible.
+- Generación de texto conversacional orientada a tareas de programación.
+- Uso de herramientas (tool calling) mediante el harness Pi: `read`, `bash`, `edit`, `write`.
+- Ejecución de agentes multi-turno con pasos encadenados dentro de sandboxes E2B.
+- Reducción de bloqueos: 0/10 bloqueos de un turno en evaluación, frente a 5/10 del base.
+- Ejecución más concisa: en la tarea 247 resolvió con recompensa 1,0 en 14 turnos (180 s) frente a 37 turnos (389 s) de `v3` SFT.
+- Capacidad multilingüe limitada al inglés.
+- Compatible con `transformers` + `peft` (`transformers==4.57.1`) y con `llama-server` (llama.cpp ≥ b13373).
 
 ## Casos de uso
 
-- Agente de programación en sandbox: el modelo gestiona ciclos de lectura, edición y ejecución de comandos dentro de un harness tipo Pi, con 16,384 tokens de contexto para mantener el estado de la tarea entre turnos.
-- Automatización de tareas de mantenimiento de repositorios: listar ficheros, inspeccionar READMEs y aplicar cambios concretos mediante `edit` y `write`, con temperatura baja (0.2) para reducir variabilidad.
-- Integración en pipelines de CI/CD como asistente de corrección: el modelo puede diagnosticar fallos de build ejecutando `bash` y proponer parches, gracias a su entrenamiento con trayectorias verificadas.
-- Evaluación de agentes en entornos controlados: sirve como referencia para comparar harnesses (Pi, Harbor) y configuraciones de cuantización en tareas de código reproducibles.
-- Despliegue local en hardware modesto: con cuantización Q4_K_M y llama.cpp cabe en GPUs de consumo, lo que permite ejecutar un agente de código sin depender de APIs externas.
-- Investigación en optimización de preferencias: el recetario SimPO enmascarado con ancla NLL es reproducible y sirve como base para experimentos con otros modelos pequeños.
-- Generación de scripts de shell y edición de ficheros de configuración: el entrenamiento con `bash` y `edit` lo hace adecuado para tareas de automatización de infraestructura.
+- Agente de programación autónomo en entornos aislados: el adaptador está entrenado para emitir llamadas `read`/`bash`/`edit`/`write` encadenadas, lo que permite ejecutar tareas de parcheo de repositorio dentro de un sandbox E2B con 16.384 tokens de contexto.
+- Automatización de pipelines de corrección de código: enviar un repositorio y una descripción de bug al harness y dejar que el agente inspeccione archivos y aplique cambios con precisión (recompensa media 0,5378 frente a 0,3319 del base en tareas retenidas).
+- Evaluación de agentes en CI: usar el modelo como baseline en suites tipo Harbor con tareas de `traj2envs-rl`, ejecutando con `llama-server` Q4_K_M en GPU única.
+- Asistente de terminal para tareas de mantenimiento: listar archivos, leer `README.md` y aplicar ediciones puntuales; el modelo mantiene la coherencia multi-turno gracias al entrenamiento con máscara de tokens de herramienta.
+- Investigación en optimización de preferencias: el repositorio documenta la receta SimPO enmascarada con anclaje NLL, útil como referencia reproducible para evitar el colapso por sesgo de longitud en post-entrenamiento de agentes.
+- Despliegue ligero en hardware consumer: con GGUF Q4_K_M y `-ngl 99`, el modelo de 4,1B puede servirse como servidor local de agente para desarrollo en una estación de trabajo.
 
 ## Benchmarks y rendimiento
 
-Evaluación en vivo con Q4_K_M GGUF dentro de Pi + sandboxes E2B (llama.cpp b13373, temp=0.2, ctx=16384) sobre 10 tareas retenidas de `harness-hub/traj2envs-rl` (tareas 240..249):
+Evaluación live en Harbor con Pi + sandboxes E2B (`llama.cpp b13373`, Q4_K_M, `temp=0,2`, `ctx=16384`) sobre 10 tareas retenidas (`traj2envs-rl`, tareas 240–249):
 
-| Modelo (Q4_K_M) | ok=True | Atascos 1 turno | Timeouts | Perfect (reward=1.0) | Reward medio | vs. Base |
+| Modelo (Q4_K_M) | ok=True | Bloqueos 1 turno | Timeouts | Reward 1.0 | Recompensa media | vs. base |
 |---|---:|---:|---:|---:|---:|---:|
-| Spark-X2.6-4B (Base) | 5/10 | 5/10 | 0/10 | 2/10 | 0.3319 | — |
-| v1 (ctx=2048, full-seq loss) | 8/10 | 1/10 | 1/10 | 0/10 | 0.2914 | −12% |
-| v3 SFT (all_linear, assistant_only_loss) | 9/10 | 0/10 | 1/10 | 3/10 | 0.5082 | +53% |
-| v3 SFT + DPO estándar (sin máscara ni normalización) | 6/10 | 0/10 | 4/10 | 1/10 | 0.1347 | −59% |
-| v4 SFT + SimPO enmascarado (este modelo) | 9/10 | 0/10 | 1/10 | 2/10 | 0.5378 | +62% |
+| Spark-X2.6-4B (base) | 5/10 | 5/10 | 0/10 | 2/10 | 0,3319 | — |
+| v1 (`ctx=2048`, full-seq loss) | 8/10 | 1/10 | 1/10 | 0/10 | 0,2914 | -12 % |
+| v3 SFT (`all_linear`, `assistant_only_loss`) | 9/10 | 0/10 | 1/10 | 3/10 | 0,5082 | +53 % |
+| v3 SFT + DPO estándar (sin máscara, sin normalización) | 6/10 | 0/10 | 4/10 | 1/10 | 0,1347 | -59 % |
+| **v4 SFT + SimPO enmascarado (este modelo)** | **9/10** | **0/10** | **1/10** | **2/10** | **0,5378** | **+62 %** |
 
-Mejoras cualitativas reportadas: la tarea 247 se resuelve con reward=1.0 en 14 turnos (180s) frente a 37 turnos (389s) de v3 SFT; la tarea 245 pasa de 0.5556 en 29 turnos a 0.6111 en 18 turnos; la tarea 241 mejora de 0.5263 a 0.6316; la tarea 242 pasa de 0.0000 a 0.0769.
+Mejoras por tarea respecto a `v3` SFT: tarea 247 con recompensa 1,0 en 14 turnos (180 s) frente a 37 turnos (389 s); tarea 245 de 0,5556 (29 turnos, 565 s) a 0,6111 (18 turnos, 259 s); tarea 241 de 0,5263 a 0,6316; tarea 242 de 0,0000 a 0,0769. El autor recomienda una evaluación de 30 tareas (240–269) para menor varianza.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible de forma explícita en la información; para un modelo de 4.1B en Q4_K_M se sitúa típicamente alrededor de 3-4 GB de pesos, más overhead de contexto (16,384 tokens).
-- GPU recomendadas: no especificadas por el autor; el despliegue reportado usa llama.cpp con `-ngl 99` (offload completo a GPU) y Q4_K_M.
-- Cabe en GPU de consumo: sí, con Q4_K_M y contexto de 16K es viable en GPUs de 8 GB o superiores; no se confirma modelo concreto.
-- Opciones de despliegue: llama.cpp (>= b13373) con `llama-server --jinja --no-reasoning-preserve -c 16384 -ngl 99 --temp 0.2`; transformers 4.57.1 + peft para cargar el adaptador sobre el base.
-- Latencia y throughput: no disponibles como cifras agregadas; las trayectorias de ejemplo muestran 180s para 14 turnos y 259s para 18 turnos en sandbox.
+- VRAM estimada: el modelo base tiene 4,1B parámetros; no se proporcionan cifras explícitas de VRAM en la información disponible. Con cuantización Q4_K_M la huella de pesos es de aproximadamente 2–3 GB, sin contar el contexto.
+- GPU recomendadas: no disponibles en la información proporcionada. La evaluación publicada se ejecutó con `llama.cpp` con `-ngl 99`, sin especificar modelo de GPU.
+- Cabida en GPU consumer: probablemente sí con Q4_K_M y `ctx=16384` en GPUs consumer con 8 GB o más, pero no se confirma en la documentación disponible.
+- Despliegue: `transformers` + `peft` (bf16) y `llama-server` con GGUF Q4_K_M (`>= b13373`, `--jinja --no-reasoning-preserve -c 16384 --temp 0,2`); otras opciones no disponibles.
+- Latencia y throughput: en la evaluación live se registran tiempos por tarea (por ejemplo, 180 s en la tarea 247 con 14 turnos y 259 s en la tarea 245 con 18 turnos); no se publica throughput en tokens por segundo.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Reward medio (10 tareas) | Licencia | Disponibilidad |
+| Modelo | Base / parámetros | Contexto | Recompensa media Harbor | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| Spark-X2.6-4B (Base) | 4.1B | no disponible | 0.3319 | no disponible | Hugging Face |
-| v3 SFT (all_linear) | 4.1B + LoRA | 10,240 | 0.5082 | no disponible | Hugging Face (del mismo autor) |
-| v3 SFT + DPO estándar | 4.1B + LoRA | 10,240 | 0.1347 | no disponible | Hugging Face (del mismo autor) |
-| Este modelo (v4 SimPO enmascarado) | 4.1B + LoRA | 10,240 (SFT) / 16,384 (eval) | 0.5378 | no disponible | Hugging Face |
+| Spark-X2.6-4B (base) | 4,1B, 36 capas | no disponible | 0,3319 | no disponible | Hugging Face |
+| v3 SFT (`all_linear`) | mismo base | 10.240 tokens | 0,5082 | no disponible | checkpoint interno del autor, no publicado como modelo separado |
+| v3 SFT + DPO estándar | mismo base | 10.240 tokens | 0,1347 | no disponible | checkpoint interno del autor |
+| v4 SFT + SimPO enmascarado (este) | 4,1B + LoRA r=16 | 10.240 (SFT), 16.384 (eval) | 0,5378 | no disponible | Hugging Face |
 
-No se dispone de comparativas con modelos de otros autores en la información proporcionada.
+No se han identificado en la información proporcionada otros modelos comparables de la misma categoría (adaptadores LoRA para harness de agentes de código de 4B).
 
 ## Limitaciones y advertencias
 
-- Los benchmarks se miden sobre solo 10 tareas retenidas (240..249); el autor recomienda una evaluación de 30 tareas (240..269) para reducir la varianza.
-- El adaptador está optimizado específicamente para el harness Pi (`read`, `bash`, `edit`, `write`); su comportamiento fuera de ese harness no está validado.
-- Solo soporta inglés; no hay datos de rendimiento en otros idiomas.
-- Licencia no disponible: no se puede confirmar si el uso comercial está permitido.
-- Riesgo de alucinación inherente a modelos de 4B; el entrenamiento con trayectorias verificadas reduce pero no elimina este riesgo.
-- Un 1/10 de timeouts persiste en la evaluación, lo que indica que el agente puede quedarse colgado en algunas tareas.
-- El adaptador requiere cargar el modelo base XHToken/Spark-X2.6-4B con `trust_remote_code=True`, lo que implica ejecutar código remoto.
-- La evaluación se realizó con cuantización Q4_K_M; el rendimiento en otras cuantizaciones o en bf16 no está reportado.
-- El modelo base tiene 36 capas y 4.1B parámetros; el contexto efectivo en producción puede degradarse más allá de los 10,240 tokens de entrenamiento.
+- El adaptador está optimizado exclusivamente para el harness Pi (`read`, `bash`, `edit`, `write`) y su comportamiento fuera de ese contrato de herramientas no está validado.
+- Idioma: solo inglés; no se garantiza calidad en castellano ni en otros idiomas.
+- Los benchmarks se basan en 10 tareas retenidas; la variación estadística es alta y el propio autor recomienda 30 tareas para menor varianza.
+- Riesgo de alucinación de comandos y ediciones en tareas fuera de la distribución de entrenamiento no evaluada.
+- Licencia no disponible: no se puede asumir permiso para uso comercial ni redistribución.
+- El proceso de post-entrenamiento se midió con GGUF Q4_K_M y `llama.cpp`; los resultados en bf16 o con otros motores de inferencia no se han publicado.
+- Al ser un adaptador LoRA, requiere cargar el modelo base XHToken/Spark-X2.6-4B con `trust_remote_code=True`, lo que implica ejecutar código remoto.
+- Dependencia de la plantilla de chat del base y de la opción `--no-reasoning-preserve` en llama.cpp; cambios en el formato de prompts pueden degradar los resultados.
 
 ## Enlaces
 
-- Hugging Face del adaptador: https://huggingface.co/elbobinas/Spark-X2.6-4B-pi-lora-v4_all_linear_simpo
+- Hugging Face (adaptador): https://huggingface.co/elbobinas/Spark-X2.6-4B-pi-lora-v4_all_linear_simpo
 - Modelo base: https://huggingface.co/XHToken/Spark-X2.6-4B
-- Dataset de evaluación/entrenamiento: https://huggingface.co/datasets/harness-hub/traj2envs-rl
-- Dataset de entrenamiento: https://huggingface.co/datasets/FineEnvs/SmolDataEnvs-harbor-train
+- Dataset de trayectorias: https://huggingface.co/datasets/harness-hub/traj2envs-rl
+- Dataset de entrenamiento Harbor: https://huggingface.co/datasets/FineEnvs/SmolDataEnvs-harbor-train

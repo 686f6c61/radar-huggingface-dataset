@@ -2,103 +2,93 @@
 
 ## Resumen
 
-nnU-Net para segmentación de páncreas en TC abdominal con contraste es un modelo de segmentación semántica 3D publicado por MIC-DKFZ (División de Computación Médica Aplicada, DKFZ Heidelberg) dentro del ecosistema nnU-Net. Se distribuye como un repositorio de pesos entrenados sobre el dataset `Dataset062_NIHPancreas`, derivado de la colección Pancreas-CT del NIH Clinical Center alojada en TCIA. El modelo resuelve una única tarea: delimitar el páncreas en volúmenes de tomografía computarizada abdominal, una tarea clásicamente difícil por la variabilidad anatómica del órgano y su bajo contraste frente a tejidos vecinos.
+nnUNet_nih-pancreas-ct es un modelo de segmentacion de imagen medica publicado por MIC-DKFZ (Division of Medical Image Computing del German Cancer Research Center, DKFZ). Segmenta el pancreas en tomografias computarizadas abdominales con contraste, devolviendo una mascara binaria (fondo frente a pancreas) a partir de un volumen CT en formato NIfTI. El problema que resuelve es la delimitacion precisa de un organo de morfologia muy variable y bajo contraste frente a tejidos adyacentes, una tarea con impacto directo en planificacion quirurgica, radioterapia y analisis cuantitativo.
 
-El modelo no es un LLM ni un modelo generativo: es una red neuronal convolucional 3D completamente supervisada, configurada automáticamente por el framework nnU-Net, que fija la arquitectura, el preprocesado y el esquema de entrenamiento a partir de las propiedades del dataset. El repositorio ocupa 3,3 GB y contiene los pesos del modelo `nnUNetTrainer__nnUNetResEncUNetLPlans__3d_fullres` entrenado con fold_all y test-time mirroring, junto con las predicciones de validación cruzada de los cinco folds y los splits.
+El modelo pertenece a la familia nnU-Net v2, la propuesta de auto-configuracion de pipelines de segmentacion biomedica publicada en Nature Methods en 2021 y revisada en MICCAI 2024. Se distribuye como un checkpoint listo para inferencia mediante la libreria `nnunetv2.hub`: el repositorio ocupa 3,3 GB e incluye tres variantes de red denominadas `nnUNetTrainer__nnUNetResEncUNetLPlans__3d_fullres` (por defecto, 141 M de parametros), `...ResEncUNetMPlans...` (102 M) y `nnUNetPlans` (31 M).
 
-Su relevancia es doble: por un lado, ofrece un modelo de referencia reproducible y listo para usar sobre un dataset público clásico (82 TC, licencia CC-BY-3.0); por otro, ejemplifica el flujo de distribución de modelos nnU-Net mediante `nnUNetv2_hub`, que permite cargar y ejecutar el modelo con dos líneas de código. No se dispone de información sobre parámetros totales, longitud de contexto (concepto no aplicable) ni benchmarks externos más allá del Dice de validación cruzada reportado en la model card.
+Su relevancia ahora es doble: por un lado ofrece un modelo de referencia abierto (CC-BY-3.0) para una tarea clinica concreta con resultados de validacion cruzada trazables; por otro, demuestra el flujo de distribucion de modelos nnU-Net a traves del hub de Hugging Face con una unica linea de comandos o de Python.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | CNN 3D tipo U-Net con bloques residuales (nnU-Net ResEnc, `nnUNetResEncUNetLPlans`), configuración `3d_fullres` |
-| Parametros totales | no disponible |
-| Parametros activos | no aplica (no es MoE) |
-| Longitud de contexto | no aplica (modelo de segmentación de imágenes, no de texto) |
-| Tipos de cuantizacion | no disponible (se distribuyen pesos en precisión de entrenamiento; no se documentan variantes cuantizadas) |
-| Idiomas soportados | no aplica (entrada de imagen médica; sin capacidades lingüísticas) |
-| Licencia | CC-BY-3.0 (pesos y datos de entrenamiento) |
-| Formato de pesos | pesos nnU-Net (checkpoint del framework nnU-Net v2); entrada/salida en `.nii.gz` |
-| Modalidad de entrada | TC abdominal con contraste, 1 canal |
-| Etiquetas de salida | 0 = background, 1 = páncreas |
-| Dataset de entrenamiento | NIH Pancreas-CT (TCIA), 82 volúmenes, reorientados a orientación canónica |
-| Estrategia de validación | Validación cruzada de 5 folds; fold_all para el modelo publicado |
-| Tamaño del repositorio | 3,3 GB |
+| Arquitectura | U-Net 3D convolucional (familia nnU-Net v2; variante por defecto ResEnc L) |
+| Parametros totales | 141 M (ResEnc L, por defecto); 102 M (ResEnc M); 31 M (nnUNetPlans) |
+| Parametros activos | no aplica (no es un modelo MoE) |
+| Longitud de contexto | no disponible (procesa parches de 112 x 256 x 256 vóxeles con espaciado 1 x 0,8594 x 0,8594 mm en la variante por defecto) |
+| Tipos de cuantizacion | no disponible (pesos de red entrenados; no se documentan esquemas de cuantizacion) |
+| Idiomas soportados | no aplica (modelo de imagen; etiquetas en ingles) |
+| Licencia | CC-BY-3.0 |
+| Formato de pesos | no disponible en la informacion proporcionada (checkpoints nnU-Net dentro del repositorio de 3,3 GB) |
 
 ## Arquitectura y entrenamiento
 
-El modelo sigue la metodología nnU-Net, un sistema auto-configurable que deriva la arquitectura, el preprocesado (normalización, reorientación, remuestreo a resolución objetivo), la estrategia de parcheo y el esquema de aumento de datos a partir de las propiedades estadísticas del dataset. En esta variante concreta se emplea el plan `nnUNetResEncUNetLPlans` con configuración `3d_fullres`, es decir, una U-Net 3D con bloques residuales en el encoder y decoder, que procesa volúmenes completos a resolución nativa mediante parches 3D. El modelo publicado se entrena con `fold_all` (todos los casos disponibles como entrenamiento) y aplica test-time mirroring en inferencia para estabilizar la predicción.
+El modelo es una U-Net 3D totalmente convolucional configurada automaticamente por nnU-Net v2. La variante por defecto, `nnUNetTrainer__nnUNetResEncUNetLPlans__3d_fullres`, emplea bloques residuales de codificacion (ResEnc L) con un parche de entrada de 112 x 256 x 256 vóxeles y reescalado a un espaciado de 1 x 0,8594 x 0,8594 mm. Las variantes ResEnc M y nnUNetPlans reducen el parche a 80 x 192 x 160 vóxeles y el numero de parametros a 102 M y 31 M respectivamente. El unico canal de entrada es la imagen CT y la salida tiene dos etiquetas: 0 para fondo y 1 para pancreas.
 
-Los datos de entrenamiento son los 82 volúmenes de la colección NIH Pancreas-CT en su versión original, con segmentaciones manuales del páncreas. Se incluyen los casos 25 y 70, que TCIA retiró posteriormente por ser duplicados del caso 2; los splits mantienen los casos 2, 25 y 70 en el mismo fold para evitar fuga de información entre entrenamiento y validación. Las imágenes y etiquetas se reorientaron a la orientación canónica más cercana. No se documenta en la información disponible el número de épocas, el tamaño de parche exacto, la composición detallada de aumentos de datos ni si hubo entrenamiento adicional con datos externos. La innovación técnica destacable es la integración con `nnUNetv2_hub`, que empaqueta pesos, splits y predicciones de validación en un único repositorio reproducible.
+El entrenamiento se realizo sobre la coleccion NIH Pancreas-CT publicada en The Cancer Imaging Archive (TCIA), con 82 volumenes CT abdominales con contraste y segmentaciones manuales del pancreas. El autor incluye las 82 exploraciones de la version original, incluidas las cases 25 y 70 que TCIA retiro en la Version 2 por ser duplicados de la case 2; las particiones mantienen 2, 25 y 70 en el mismo fold. Las imagenes y etiquetas se reorientaron a la orientacion canonica mas cercana. No se documenta en la informacion proporcionada el numero de tokens ni el uso de RLHF o DPO, por tratarse de un modelo de vision supervisado. Los pesos se publican con `fold_all` (entrenamiento sobre todos los casos) y sin test-time mirroring por defecto; la opcion `--tta` activa el espejo en los ejes 0, 1 y 2, con mejoras ligeras y una ralentizacion de hasta 8x.
 
 ## Capacidades
 
-- Segmentación semántica 3D de páncreas en TC abdominal con contraste, con salida de máscara binaria (fondo/páncreas) en formato NIfTI.
-- Procesamiento de volúmenes completos con parches 3D y agregación de predicciones, sin necesidad de recortes manuales.
-- Inferencia vía CLI (`nnUNetv2_hub predict`) y API Python (`nnunetv2.hub.load`), con salida como array NumPy.
-- Test-time mirroring activado por defecto en el modelo publicado.
-- Reproducibilidad: el repositorio incluye predicciones de validación de los cinco folds, `summary.json` por fold y los splits de datos.
-- No soporta tool calling, function calling, agentes, razonamiento multi-paso ni capacidades multilingües: es un modelo puramente de visión médica.
-- No soporta otras modalidades (RM, PET) ni otras etiquetas anatómicas fuera del páncreas.
+- Segmentacion binaria 3D de pancreas en CT abdominal con contraste, voxel a voxel, preservando la geometria del volumen de entrada.
+- Inferencia sobre volumenes NIfTI (`.nii.gz`) de un solo canal, con remuestreo interno a la resolucion de red y salida en la geometria original.
+- Tres variantes de red intercambiables que permiten ajustar el equilibrio entre precision y coste computacional (31 M, 102 M y 141 M de parametros).
+- Test-time augmentation opcional mediante espejo en los ejes 0, 1 y 2 (`--tta`).
+- Integracion via CLI (`nnUNetv2_hub predict`) y via Python (`nnunetv2.hub.load`), lo que facilita su inclusion en pipelines automaticos.
+- No soporta generacion de texto, razonamiento, codigo, tool calling, agentes ni capacidades multilingues: su dominio es exclusivamente la segmentacion de imagen medica.
 
 ## Casos de uso
 
-- Segmentación preoperatoria de páncreas: el modelo genera la máscara del órgano en TC con contraste para planificación quirúrgica o radioterápica, aprovechando que procesa el volumen 3D completo sin intervención manual.
-- Cuantificación de volumen pancreático: a partir de la máscara se calcula el volumen del órgano y se compara con valores de referencia, útil en seguimiento de atrofia o pancreatitis crónica.
-- Preprocesado para pipelines de radiómica: la máscara sirve para extraer características de textura e intensidad restringidas al páncreas, reduciendo el ruido de regiones adyacentes.
-- Docencia y validación de algoritmos: al incluir predicciones de validación cruzada y splits, se usa como referencia reproducible para comparar nuevos métodos de segmentación en el mismo dataset.
-- Investigación en detección de lesiones pancreáticas: la máscara del órgano actúa como región de interés para modelos posteriores de detección de tumores o quistes.
-- Control de calidad en anotación: las predicciones del modelo pueden compararse con segmentaciones manuales para detectar errores de etiquetado en nuevos datasets.
-- Despliegue en entornos de investigación clínica: la licencia CC-BY-3.0 permite uso y adaptación con atribución, siempre que se respeten las condiciones de la licencia.
+- Planificacion de radioterapia abdominal: el modelo genera una mascara 3D del pancreas que puede usarse como punto de partida para delimitar el organo de riesgo (OAR) y calcular restricciones de dosis. La variante por defecto (Dice de validacion cruzada 0,8686) ofrece una segmentacion util como inicializacion antes de la revision del oncologo.
+- Planificacion quirurgica de pancreatectomias: la mascara tridimensional permite al cirujano visualizar la extension y relaciones del pancreas en la TC preoperatoria, reduciendo el tiempo de delineado manual.
+- Analisis cuantitativo de volumen y atenuacion: al disponer de la etiqueta binaria en la geometria original, es posible calcular volumen pancreatico y estadisticas de densidad Hounsfield dentro del organo para estudios de cohorte.
+- Preprocesado para modelos rio abajo: la mascara puede recortar la region de interes y alimentar modelos posteriores de deteccion de lesiones, clasificacion de pancreatitis o cuantificacion de grasa intrapancreatica.
+- Validacion de otros segmentadores: al publicarse las predicciones de validacion por fold y los `summary.json` junto a las particiones, el repositorio sirve como referencia reproducible para comparar nuevos algoritmos con la misma metrica CV Dice.
+- Investigacion sobre pancreas sano: la coleccion procede de donantes renales y pacientes sin patologia abdominal mayor ni cancer de pancreas, por lo que el modelo es adecuado para caracterizar anatomia normal frente a cohortes patologicas.
+- Despliegue exploratorio en entornos sin GPU de gama alta: la variante `nnUNetPlans` de 31 M de parametros permite prototipar la segmentacion con menos recursos que ResEnc L, a costa de un Dice minimamente inferior (0,8679 frente a 0,8686).
 
 ## Benchmarks y rendimiento
 
-Los únicos datos publicados en la información disponible son los resultados de validación cruzada del propio framework nnU-Net, con Dice calculado por caso y promediado (los casos sin la etiqueta en referencia ni predicción se excluyen; los casos predichos pero ausentes en referencia cuentan como 0). No son comparables con métricas de reto tipo Dice por lesión.
-
 | Variante | CV Dice | fold_all |
 |---|---|---|
-| `nnUNetTrainer__nnUNetResEncUNetLPlans__3d_fullres` (por defecto, publicado) | 0,8686 | sí |
-| `nnUNetTrainer__nnUNetResEncUNetMPlans__3d_fullres` | 0,8684 | sí |
-| `nnUNetTrainer__nnUNetPlans__3d_fullres` | 0,8679 | sí |
+| `nnUNetTrainer__nnUNetResEncUNetLPlans__3d_fullres` (por defecto) | 0,8686 | si |
+| `nnUNetTrainer__nnUNetResEncUNetMPlans__3d_fullres` | 0,8684 | si |
+| `nnUNetTrainer__nnUNetPlans__3d_fullres` | 0,8679 | si |
 
-No se han publicado resultados de benchmarks externos (MMLU, HumanEval, GSM8K u otros) en la información disponible; estos benchmarks no son aplicables a un modelo de segmentación de imagen médica.
+La metrica CV Dice de nnU-Net agrupa las predicciones de validacion de los 5 folds, de modo que cada caso de entrenamiento cuenta una vez; el Dice se calcula por caso y se promedia, de manera que las etiquetas pequenas o raras pesan igual que las grandes. El autor advierte de que no es comparable con metricas de challenge como el Dice por lesion.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible en la información proporcionada. Como referencia cualitativa, los modelos nnU-Net `3d_fullres` procesan parches 3D y requieren GPUs con memoria suficiente para el parche configurado; el repositorio pesa 3,3 GB, lo que da una cota inferior del espacio en disco necesario.
-- GPU recomendadas: no disponibles de forma explícita. Por la naturaleza del framework, se espera compatibilidad con GPUs NVIDIA con CUDA (A100, H100, RTX 4090, RTX 3090, etc.), pero no se documentan requisitos mínimos.
-- Cabe en GPU de consumo: no confirmado en la información disponible; depende del tamaño de parche y de la memoria del modelo, no especificados.
-- Opciones de despliegue: `nnUNetv2_hub` (CLI y API Python), framework nnU-Net v2; entrada y salida en `.nii.gz`. No se documentan integraciones con vLLM, llama.cpp, Ollama o TGI, que no aplican a este tipo de modelo.
-- Latencia y throughput: no disponibles.
+- VRAM estimada para inferencia: no disponible en la informacion proporcionada. Como referencia, el modelo procesa parches 3D de hasta 112 x 256 x 256 vóxeles con 141 M de parametros, lo que sitúa la demanda de memoria por encima de los modelos 2D convencionales.
+- GPU recomendadas: no especificadas por el autor. Para los parches de 3D, GPU con memoria amplia (por ejemplo, A100, H100 o RTX 4090) son la opcion razonable; debe verificarse el consumo real con la variante elegida.
+- Cabe en GPU de consumo: no confirmado en la informacion disponible; la variante `nnUNetPlans` (31 M de parametros, parche 80 x 192 x 160) es la mas probable de ejecutarse en tarjetas de gama alta de consumo.
+- Opciones de despliegue: CLI `nnUNetv2_hub predict nih-pancreas-ct -i image.nii.gz -o seg.nii.gz` y API Python `from nnunetv2.hub import load; model = load('nih-pancreas-ct'); seg = model.predict('image.nii.gz')`. La flag `--tta` activa test-time mirroring (hasta 8x mas lento).
+- Latencia y throughput: no disponibles en la informacion proporcionada; el autor solo indica que el TTA puede multiplicar por 8 el tiempo de inferencia.
 
 ## Comparativa con modelos similares
 
-| Modelo | Tarea | Arquitectura | Contexto/entrada | CV Dice | Licencia | Disponibilidad |
-|---|---|---|---|---|---|---|
-| nnU-Net nih-pancreas-ct (este modelo) | Segmentación de páncreas en TC | CNN 3D ResEnc U-Net | Volumen TC `.nii.gz` | 0,8686 | CC-BY-3.0 | Hugging Face (MIC-DKFZ) |
-| `nnUNetTrainer__nnUNetPlans__3d_fullres` (mismo dataset) | Segmentación de páncreas en TC | CNN 3D U-Net estándar | Volumen TC `.nii.gz` | 0,8679 | CC-BY-3.0 | Incluido en el mismo repo como variante |
-| `nnUNetTrainer__nnUNetResEncUNetMPlans__3d_fullres` (mismo dataset) | Segmentación de páncreas en TC | CNN 3D ResEnc U-Net (plan M) | Volumen TC `.nii.gz` | 0,8684 | CC-BY-3.0 | Incluido en el mismo repo como variante |
+| Modelo | Parametros | Contexto / parche | Rendimiento | Licencia | Disponibilidad |
+|---|---|---|---|---|---|
+| `nnUNet_nih-pancreas-ct` (este) | 141 M / 102 M / 31 M segun variante | Parche 112 x 256 x 256 (ResEnc L) o 80 x 192 x 160 | CV Dice 0,8686 / 0,8684 / 0,8679 | CC-BY-3.0 | Hugging Face (MIC-DKFZ) |
+| nnU-Net v2 genérico (verificacion en MICCAI 2024) | Depende de la tarea | Configuracion automatica por dataset | Referencia del propio framework | MIT (codigo), pesos segun dataset | Repositorios MIC-DKFZ |
+| Otros segmentadores basados en U-Net 3D (por ejemplo, variantes Swin UNETR) | no disponible | no disponible | no disponible | no disponible | no disponible |
 
-No se dispone en la información proporcionada de comparaciones con modelos de terceros (por ejemplo, otras arquitecturas de segmentación pancreática) ni de métricas externas que permitan una comparativa más amplia.
+No se han publicado en la informacion disponible resultados de benchmarks comparativos con modelos externos; la unica comparacion documentada es entre las tres variantes del propio repositorio.
 
 ## Limitaciones y advertencias
 
-- Modelo de una sola etiqueta (páncreas); no segmenta otras estructuras abdominales ni detecta lesiones de forma explícita.
-- Entrenado exclusivamente con TC abdominal con contraste de una cohorte concreta (donantes renales sanos y pacientes sin patología abdominal mayor ni cáncer de páncreas); el rendimiento en pacientes con patología pancreática grave, artefactos metálicos o protocolos de adquisición distintos no está validado.
-- El CV Dice de 0,8686 no es comparable con métricas de reto (por ejemplo, Dice por lesión) y no debe interpretarse como rendimiento clínico.
-- Riesgo de alucinación en el sentido de predicciones anatómicamente implausibles en regiones de bajo contraste o fuera de la distribución de entrenamiento; requiere revisión por personal cualificado.
-- Sesgos potenciales derivados de la cohorte de entrenamiento (predominantemente adultos, donantes sanos) y de la resolución y protocolo de adquisición del dataset original.
-- Uso clínico: el modelo no está certificado como dispositivo médico; su uso en decisiones clínicas requiere validación local y supervisión profesional.
-- Licencia CC-BY-3.0: permite uso comercial con atribución, pero impone condiciones de atribución a nnU-Net, al dataset Pancreas-CT y a los autores citados; conviene revisar los términos exactos antes de un despliegue en producción.
-- Los casos 25 y 70 son duplicados del caso 2 según TCIA; aunque los splits los agrupan en el mismo fold, pueden inflar ligeramente la representación de esa anatomía.
-- No se documentan requisitos de hardware ni latencias, lo que dificulta estimar costes de despliegue sin pruebas propias.
+- El modelo esta entrenado exclusivamente para pancreas en CT abdominal con contraste de una cohorte concreta (donantes renales y pacientes sin patologia abdominal mayor ni cancer de pancreas); no se ha validado en TC sin contraste, otras modalidades ni en pancreas patologico con tumores.
+- El repositorio no incluye test set; los resultados son de validacion cruzada sobre los mismos 82 casos, por lo que el rendimiento real en una cohorte externa puede ser inferior.
+- Se incluyen casos duplicados (25 y 70 respecto a la case 2), lo que puede introducir sesgo favorable en la validacion cruzada si no se inspeccionan las particiones.
+- Riesgo de alucinacion entendido como predicciones erroneas o falsos positivos en tejido adyacente: el autor advierte de que el Dice de validacion cruzada no es comparable con metricas de challenge como el Dice por lesion.
+- La salida se limita a dos etiquetas (fondo y pancreas); no identifica conducto pancreatico, lesiones ni otras estructuras.
+- La licencia CC-BY-3.0 obliga a atribucion del autor y del dataset; para uso clinico en produccion debe verificarse la compatibilidad regulatoria y la trazabilidad de los datos de entrenamiento (TCIA).
+- La orientacion canonica aplicada a imagenes y etiquetas puede diferir de la del volumen de entrada; el modelo reescribe la segmentacion en la geometria original, pero debe verificarse el resultado.
+- No se documentan cuantizaciones ni requisitos de hardware; el despliegue en entornos con memoria limitada debe validarse experimentalmente.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/MIC-DKFZ/nnUNet_nih-pancreas-ct
-- Dataset NIH Pancreas-CT (TCIA): https://www.cancerimagingarchive.net/collection/pancreas-ct/
-- DOI del dataset Pancreas-CT v2: https://doi.org/10.7937/K9/TCIA.2016.tNB1kqBU
+- Fuente del dataset NIH Pancreas-CT (TCIA): https://www.cancerimagingarchive.net/collection/pancreas-ct/
 - Paper nnU-Net (Nature Methods, 2021): Isensee, F., Jaeger, P. F., Kohl, S. A., Petersen, J., & Maier-Hein, K. H. (2021). nnU-Net: a self-configuring method for deep learning-based biomedical image segmentation. Nature Methods, 18(2), 203-211.
-- Paper nnU-Net Revisited (MICCAI 2024): Isensee, F., Wald, T., Ulrich, C., Baumgartner, M., Roy, S., Maier-Hein, K., & Jaeger, P. F. (2024). nnU-Net Revisited: A Call for Rigorous Validation in 3D Medical Image Segmentation.
-- Repositorio del framework nnU-Net: no disponible en la información proporcionada.
+- Dataset Pancreas-CT Version 2 (TCIA, 2016): Roth H, Farag A, Turkbey EB, Lu L, Liu J, Summers RM. https://doi.org/10.7937/K9/TCIA.2016.tNB1kqBU
+- Paper nnU-Net Revisited (MICCAI, 2024): Isensee, F., Wald, T., Ulrich, C., Baumgartner, M., Roy, S., Maier-Hein, K., & Jaeger, P. F. (2024). nnU-Net Revisited: A Call for Rigorous Validation in 3D Medical Image Segmentation.

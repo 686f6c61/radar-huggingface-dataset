@@ -1,94 +1,82 @@
 # HanzoHuang/Piper-RKNN2
 
 ## Resumen
+Piper-RKNN2 es un paquete de 34 voces preentrenadas de Piper, un sistema de sintesis de voz texto-a-habla ligero, convertidas y empaquetadas para ejecutarse en las NPU de los SoC Rockchip RK3576 y RK3588. Cada directorio incluye un encoder en ONNX (que se ejecuta en CPU) y un decoder compilado en formato RKNN (que se ejecuta en la NPU), junto con la configuracion y la model card original de la voz. El repositorio lo mantiene HanzoHuang como parte del proyecto RK Speech.
 
-Piper-RKNN2 es un repositorio de paquetes de voces Piper portados a Rockchip RK3576 mediante RKNN. Lo publica el usuario HanzoHuang y agrupa 34 voces de sintesis de voz (text-to-speech) procedentes del ecosistema Piper, cada una con un encoder ONNX, un decoder RKNN compilado para el NPU del RK3576, ficheros de configuracion y la model card original de la voz.
+El modelo resuelve TTS offline en dispositivos embebidos Rockchip, sin depender de la nube: 34 voces con calidad low, medium y high repartidas entre ingles britanico y estadounidense, espanol (Espana y Mexico), frances y chino mandarin. Su relevancia radica en que permite latencia baja y privacidad total en devkits y productos industriales basados en RK3576/RK3588.
 
-El objetivo es ejecutar TTS neuronal de forma local en placas con el SoC Rockchip RK3576, delegando la parte pesada del decoder al NPU y manteniendo el encoder en ONNX. El repositorio cubre ingles (en_GB y en_US), espanol (es_ES y es_MX), frances (fr_FR) y chino (zh_CN), con calidades low, medium y high segun la voz.
-
-Es relevante para desarrolladores de sistemas embebidos y asistentes de voz offline que necesitan sintesis de voz multilingue sin depender de la nube. Solo dos voces (amy y huayan) han superado las pruebas en placa RK3576; el resto esta pendiente de validacion individual.
+Segun la model card, las 34 voces superaron pruebas smoke de sintesis offline en RK3576 generando WAV PCM16 mono no silenciosos desde frases en el idioma nativo. Las dos voces validadas en RK3588 (Amy medium y Huayan medium) incluyen ademas un decoder especifico para RK3588 y rechazan entradas mayores de 2000 caracteres.
 
 ## Especificaciones tecnicas
-
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Piper (VITS, text-to-speech); encoder en ONNX y decoder compilado a RKNN para NPU RK3576 |
+| Arquitectura | Piper (VITS/flow-based TTS); encoder ONNX + decoder RKNN |
 | Parametros totales | no disponible |
-| Parametros activos | no aplica (no es MoE) |
-| Longitud de contexto | no disponible (no aplica a TTS; la entrada es texto fonemizado) |
-| Tipos de cuantizacion | no disponible (los ficheros son ONNX y RKNN, con cuantizacion propia del compilador RKNN) |
+| Parametros activos | no aplica |
+| Longitud de contexto | no aplica (TTS); limite de entrada de 2000 caracteres en RK3588 |
+| Tipos de cuantizacion | no disponible (pesos compilados a RKNN; ONNX en precision original) |
 | Idiomas soportados | en (en_GB, en_US), es (es_ES, es_MX), fr (fr_FR), zh (zh_CN) |
-| Licencia | no disponible a nivel de repositorio; cada voz incluye su licencia especifica (por ejemplo, Jenny (Dioco) y Aru) |
-| Formato de pesos | ONNX (encoder) y RKNN (decoder para RK3576) |
-| Tamano del repositorio | 1.8 GB |
-| Pipeline | text-to-speech |
-| Voces incluidas | 34 (calidades low, medium y high) |
-| Voces validadas en RK3576 | amy (en_US, medium) y huayan (zh_CN, medium) |
+| Licencia | no disponible a nivel de repo; licencias especificas por voz en cada directorio |
+| Formato de pesos | ONNX (encoder) y RKNN (decoder); WAV PCM16 22050 Hz mono como salida |
 
 ## Arquitectura y entrenamiento
+Piper es un sistema TTS basado en arquitectura VITS, que combina un encoder de texto, un decoder generativo de audio y un discriminador de entrenamiento adversarial. En este paquete, el encoder se distribuye en formato ONNX y se ejecuta en CPU con dos hilos, mientras que el decoder se ha compilado a RKNN 2.3.2 para ejecutarse en la NPU del SoC Rockchip. La separacion permite que la parte mas costosa (el decoder acustico) se acelere en hardware dedicado y el resto se mantenga portable.
 
-Cada voz es un modelo Piper, familia basada en VITS (arquitectura generativa de texto a voz con encoder de texto, decoder y vocoder integrados). En este port se separa el encoder, que se distribuye en ONNX, del decoder, que se compila a RKNN para ejecutarse en el NPU del Rockchip RK3576. El repositorio no entrena modelos nuevos: reempaqueta voces Piper existentes junto con su model card original y su licencia.
-
-No se dispone de informacion sobre el numero de tokens de entrenamiento, la composicion de los datasets ni si hubo ajuste por refuerzo o preferencia, porque cada voz proviene de su proyecto Piper original y esos detalles residen en las model cards individuales incluidas en cada directorio. La innovacion tecnica del repositorio es la portabilidad a NPU: permitir inferencia TTS local en hardware Rockchip de gama baja sin GPU.
+No se proporcionan datos de entrenamiento en la informacion disponible. Las voces provienen de Piper (upstream) y se redistribuyen con sus model cards originales; el repositorio no indica si hubo reentrenamiento, fine-tuning ni procesos de RLHF/DPO. La innovacion tecnica relevante es la compilacion del decoder a RKNN para RK3576 y, en dos casos, tambien para RK3588.
 
 ## Capacidades
-
-- Sintesis de voz (text-to-speech) offline a partir de texto, con 34 voces en cuatro idiomas: ingles britanico y estadounidense, espanol de Espana y Mexico, frances y chino mandarin.
-- Tres niveles de calidad por voz segun el bundle: low, medium y high (por ejemplo, lessac y ljspeech en high, medium y low; cori en high y medium).
-- Ejecucion acelerada en NPU RK3576 mediante el decoder RKNN, con el encoder en ONNX para portabilidad.
-- Integracion con RK Speech, proyecto del autor con guia de despliegue en Docker.
-- Soporte multilingue a nivel de inventario de voces (no traduccion: cada voz sintetiza en su locale).
-- No se documentan capacidades de clonacion de voz, control de emocion, streaming explicito ni tool calling.
+- Sintesis de voz (TTS) offline en cuatro idiomas: ingles, espanol, frances y chino.
+- 34 voces diferentes con calidades low, medium y high.
+- Nueve voces multispeaker que aceptan seleccion de hablante por ID (verificadas con speaker ID 1).
+- Salida en WAV PCM16 mono a 22050 Hz.
+- Ejecucion 100% local en NPU Rockchip, sin dependencia de servicios externos.
+- Uso via RK Speech (API y navegador segun la documentacion del proyecto).
+- Rechazo automatico de entradas mayores de 2000 caracteres en las voces RK3588 validadas.
+- No se mencionan capacidades de clonacion de voz, control emocional ni SSML avanzado.
 
 ## Casos de uso
-
-- Asistentes de voz embebidos en placas RK3576: el modelo permite generar respuestas habladas localmente en dispositivos IoT o industriales sin conexion a la nube, usando las voces validadas amy (ingles) o huayan (chino) para produccion y el resto tras validacion.
-- Sistemas de megafonia y avisos en espanol: las voces davefx y sharvard (es_ES) y ald (es_MX) permiten locuciones automaticas de avisos, senales o mensajes de estado en entornos como transporte, comercio o industria.
-- Interfaces de accesibilidad: conversion de texto a voz para personas con discapacidad visual en dispositivos de bajo coste, aprovechando que el NPU del RK3576 libera a la CPU del trabajo del decoder.
-- Contenido educativo y kioscos interactivos: generacion de narraciones multilingues (en, es, fr, zh) en pantallas tactiles o terminales de informacion con hardware Rockchip.
-- Integracion en pipelines de RK Speech con Docker: despliegue reproducible de un servicio TTS dentro de contenedores, seleccionando la voz tras su validacion en placa y registro en el proyecto.
-- Prototipado de productos de voz en frances: las voces mls, siwis y upmc (fr_FR) cubren sintesis en frances para demos y validacion de mercados francoparlantes antes de pasar a produccion.
-- Automatizacion de locuciones para domotica: anuncios de eventos del hogar (alarmas, recordatorios, estados) generados en local con baja dependencia de red.
+- Asistentes de voz en dispositivos industriales con RK3576/RK3588: el modelo permite emitir respuestas habladas localmente, sin conectividad, con latencia baja al ejecutar el decoder en NPU.
+- Sistemas de megafonia y avisos en espacios publicos: las voces en es_ES y es_MX permiten generar anuncios pregrabados o dinamicos en castellano y variante mexicana desde texto.
+- Domotica y altavoces inteligentes domesticos: integracion en un devkit Rockchip para notificaciones en ingles, espanol, frances o chino segun el idioma configurado.
+- Terminales de atencion al usuario en comercios: voces high (cori, lessac, ljspeech) para respuestas claras en kioscos basados en RK3588.
+- Automocion y senaletica: sintesis de mensajes dentro de productos empotrados que requieren ejecucion offline y cumplimiento de privacidad.
+- Robots educativos y de acompanamiento: las nueve voces multispeaker permiten alternar timbres en interacciones con diferentes perfiles de usuario.
+- Generacion de audio para aplicaciones de accesibilidad: lectura en voz alta de avisos, menus y textos para usuarios con discapacidad visual en dispositivos sin conexion.
 
 ## Benchmarks y rendimiento
-
-No se han publicado resultados de benchmarks en la informacion disponible. La model card solo indica que las voces amy y huayan superaron las pruebas de sintesis en placa RK3576; el resto figura como pendiente.
+No se han publicado resultados de benchmarks en la informacion disponible. Las unicas metricas reportadas son pruebas smoke: las 34 voces pasaron en RK3576 generando WAV PCM16 mono no silencioso, y Amy y Huayan pasaron en RK3588 con validaciones de arranque, navegador y API, y rechazo de entradas mayores de 2000 caracteres. No se reportan latencias, MOS ni throughput medidos.
 
 ## Requisitos de hardware
-
-- Hardware objetivo: SoC Rockchip RK3576 con NPU, que ejecuta el decoder RKNN; el encoder ONNX se ejecuta en CPU.
-- VRAM: no disponible; al tratarse de inferencia en NPU/CPU de placa embebida, no aplica el concepto de VRAM de GPU.
-- GPU recomendadas: no aplica; el diseno esta orientado al NPU del RK3576, no a GPU de escritorio.
-- Cabe en hardware consumer: si, en placas con RK3576; no se documenta soporte para GPU consumer ni para otros SoC Rockchip.
-- Opciones de despliegue: RK Speech con guia Docker del autor (https://github.com/Hanzo-Huang/rk-speech#build-and-publish); no se documenta vLLM, llama.cpp, Ollama ni TGI (no aplican a TTS).
-- Latencia y throughput estimados: no disponibles.
+- SoC destino: Rockchip RK3576 (todas las voces) y RK3588 (voces Amy medium y Huayan medium con decoder especifico).
+- NPU Rockchip con runtime RKNN 2.3.2.
+- CPU para el encoder ONNX, ejecutado con dos hilos.
+- No cabe en GPU convencional: el formato RKNN es especifico de NPU Rockchip; los activos ONNX si podrian usarse fuera, pero el paquete esta orientado a RK.
+- Memoria: el repo pesa 1,8 GB con 34 voces; el consumo individual por voz no esta detallado.
+- Despliegue recomendado: RK Speech (guia Docker en el repositorio del proyecto), con API y acceso desde navegador.
+- Latencia y throughput: no disponibles.
 
 ## Comparativa con modelos similares
-
-| Modelo | Tipo | Idiomas | Hardware objetivo | Licencia | Estado |
+| Modelo | Tipo | Idiomas | Hardware destino | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| Piper-RKNN2 (este) | TTS Piper portado a RKNN | en, es, fr, zh | NPU Rockchip RK3576 | no disponible (por voz) | Publicado, 2 voces validadas en placa |
-| Piper original (rhasspy/piper) | TTS VITS en ONNX | Multiples | CPU/GPU generica | MIT (proyecto Piper) | Estandar de referencia |
-| Kokoro TTS | TTS neuronal ligero | Principalmente ingles | CPU/GPU | Apache 2.0 | Popular en 2024-2025 |
-| Coqui XTTS v2 | TTS con clonacion de voz | Multiples | GPU recomendada | Coqui Public Model License (no comercial) | Referencia en clonacion |
+| Piper-RKNN2 | TTS ligero (Piper + RKNN) | en, es, fr, zh | RK3576, RK3588 | no disponible (por voz) | Hugging Face, RK Speech |
+| Piper (upstream) | TTS ligero (VITS) | multiples | CPU, GPU | MIT (segun el proyecto Piper) | ONNX en repositorios de voces Piper |
+| Coqui TTS | TTS generativo | multiples | CPU/GPU | MPL 2.0 y licencias por modelo | Repositorios Coqui |
+| VITS original | TTS end-to-end | por dataset | GPU | MIT | GitHub |
 
-La comparativa se basa en conocimiento general de la categoria; la model card no incluye comparaciones con otros modelos. Piper-RKNN2 se diferencia por su portabilidad a NPU Rockchip y su inventario multilingue, no por calidad o tamano de modelo.
+Nota: los datos de Piper upstream, Coqui TTS y VITS original no provienen del material proporcionado y deben verificarse en sus respectivas fuentes.
 
 ## Limitaciones y advertencias
-
-- Solo amy y huayan han pasado las pruebas en placa RK3576; las otras 32 voces estan pendientes de validacion y pueden fallar o degradarse en el hardware real.
-- La licencia del repositorio no esta declarada; cada voz incluye su propia licencia y hay que revisarla antes de redistribuir o usar comercialmente. La voz Jenny (Dioco) exige atribucion concreta en interfaces que generen audio.
-- No hay datos de benchmarks, latencia ni calidad subjetiva (MOS) en la informacion disponible.
-- Es un port de inferencia, no un modelo entrenado por el autor; la calidad depende de las voces Piper originales.
-- Dependencia fuerte del ecosistema Rockchip RK3576 y de RK Speech; no se documenta soporte para otras plataformas.
-- El repositorio ocupa 1.8 GB por incluir 34 voces; en despliegues reales conviene descargar solo los bundles necesarios.
-- Riesgo de alucinacion no aplica en el sentido de LLM, pero si puede haber errores de pronunciacion o prosodia propios del TTS, especialmente en textos fuera del dominio de entrenamiento de cada voz.
-- No se documentan mecanismos de control de emocion, velocidad o estilo mas alla de la configuracion estandar de Piper.
+- La licencia del repositorio no esta declarada; cada voz incluye su propia licencia en su directorio y debe revisarse antes de redistribuir.
+- Algunas voces tienen condiciones especificas (por ejemplo, Jenny/Dioco exige referirse a la voz como "Jenny" o "Jenny (Dioco)" en interfaces que generan audio ante acciones del usuario).
+- Las pruebas realizadas son smoke tests sin evaluacion perceptiva completa: no hay garantia de calidad subjetiva en produccion.
+- Solo dos voces (Amy y Huayan) estan validadas en RK3588; el resto esta validado unicamente en RK3576.
+- Limite de entrada de 2000 caracteres aplicado en las voces RK3588 validadas; el comportamiento en otras voces no se especifica.
+- Dependencia fuerte de hardware Rockchip; no es un paquete portable a otras plataformas sin reconvertir los decoders.
+- No se dispone de informacion sobre sesgos de los datasets de voz originales; deben consultarse las model cards upstream incluidas en cada directorio.
+- No se documentan procesos de seguridad, moderacion ni garantia frente a usos indebidos de sintesis de voz.
 
 ## Enlaces
-
-- Repositorio Hugging Face: https://huggingface.co/HanzoHuang/Piper-RKNN2
-- Guia de despliegue RK Speech (Docker): https://github.com/Hanzo-Huang/rk-speech#build-and-publish
+- Hugging Face: https://huggingface.co/HanzoHuang/Piper-RKNN2
+- Guia Docker de RK Speech: https://github.com/Hanzo-Huang/rk-speech#build-and-publish
 - Licencia de la voz Jenny (Dioco): https://huggingface.co/HanzoHuang/Piper-RKNN2/blob/main/en/en_GB/jenny_dioco/medium/LICENSE
-- Directorio de la voz amy (validada): https://huggingface.co/HanzoHuang/Piper-RKNN2/tree/main/en/en_US/amy/medium
-- Directorio de la voz huayan (validada): https://huggingface.co/HanzoHuang/Piper-RKNN2/tree/main/zh/zh_CN/huayan/medium
+- Repositorio del proyecto RK Speech: https://github.com/Hanzo-Huang/rk-speech

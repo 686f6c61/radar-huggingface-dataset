@@ -2,99 +2,100 @@
 
 ## Resumen
 
-HIP-ethiopic-64k es un tokenizador byte-level BPE diseñado específicamente para el silabario ge'ez (etiópico), que cubre el amárico (`am`) y el tigriña (`ti`), con inglés (`en`) como idioma de equilibrio. Lo desarrolla Piotr Styła (PiotrSty) como parte de la familia HIP de investigación independiente en tokenización, y se publica bajo licencia Apache-2.0.
+HIP-ethiopic-64k es un tokenizador byte-level BPE disenado especificamente para amharico (am) y tigrina (ti), los dos idiomas mas hablados escritos en alfabeto ge'ez (etiopico), con soporte adicional para ingles (en). Lo desarrolla PiotrSty bajo licencia Apache-2.0 y se publica como recurso independiente (no como modelo generativo) con un vocabulario de 64.000 tokens.
 
-El problema que resuelve es la fragmentación extrema que sufren las lenguas etiópicas en los tokenizadores comerciales: el silabario ge'ez es precompuesto (cada punto de código U+1200–U+137F ya codifica una sílaba consonante+vocal), pero tokenizadores como `o200k_base` lo tratan como bytes raros y lo parten en 8–9,5 tokens por palabra, lo que supone una penalización de 7,54× frente al inglés. HIP-ethiopic-64k reduce esa penalización a 1,55× en amárico (fertilidad 1,689 frente a 9,539 de `o200k_base`) y a 1,378 en tigriña, manteniendo una decodificación sin pérdidas del 100 %.
+El problema que resuelve es la ineficiencia de los tokenizadores genericos en idiomas etiopicos: tokenizadores multilingues mainstream como o200k (familia GPT-4o) fragmentan el amharico y el tigrina en multitud de bytes, lo que encarece el entrenamiento e inferencia y reduce el contexto efectivo. Segun los resultados reportados en la model card, HIP-ethiopic-64k reduce la fertilidad de tokens un 82 % en amharico y un 83 % en tigrina frente a o200k, y baja el "premium" de tokens am/en de 7,55× a 1,55×.
 
-Es relevante ahora porque cuantifica y ataca la llamada "tasa de las lenguas africanas" (*African Language Tax*, arXiv 2606.24460), un cuello de botella de coste y contexto para modelos multilingües en lenguas de bajos recursos. No es un modelo de lenguaje: es un tokenizador con vocabulario de 64 000 tokens sin checkpoint asociado.
+Es relevante ahora porque combina una compresion agresiva con una codificacion realmente sin perdidas (round-trip verificado para todas las clases UTF-8), un requisito critico para pipelines de produccion multilingues. No es un modelo de lenguaje: no genera texto ni se publican especificaciones de arquitectura neuronal.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Tokenizador byte-level BPE (ByteLevel, `use_regex=False`), `byte_fallback=True` |
-| Parametros totales | No aplica (tokenizador, no modelo neuronal) |
-| Parametros activos | No aplica |
-| Longitud de contexto | No aplica (tokenizador sin ventana de contexto) |
-| Tipos de cuantizacion | No aplica |
-| Idiomas soportados | Amárico (`am`), tigriña (`ti`), inglés (`en`) |
+| Arquitectura | Tokenizador byte-level BPE (no es un modelo neuronal) |
+| Parametros totales | no disponible (no aplica a un tokenizador) |
+| Parametros activos | no disponible (no aplica) |
+| Longitud de contexto | no disponible |
+| Tipos de cuantizacion | no disponible (no aplica) |
+| Idiomas soportados | am (amharico), ti (tigrina), en (ingles) |
 | Licencia | Apache-2.0 |
-| Formato de pesos | Ficheros de tokenizer de Hugging Face (`tokenizers` / `transformers`), sin pesos de modelo |
-| Vocabulario | 64 000 tokens, `min_frequency=2` |
-| Pre-tokenizador | ByteLevel con `use_regex=False` (256 tokens de byte para cobertura completa) |
-| Reversibilidad | Lossless verificado (round-trip 100 %) sobre U+1200–U+137F, U+1380–U+139F, U+2D80–U+2DDF, emoji, marcas combinantes y ZWJ |
+| Formato de pesos | no disponible (artefactos de tokenizador; sin pesos safetensors ni GGUF) |
+
+Datos adicionales de la model card:
+
+| Atributo | Valor |
+|---|---|
+| Tamano de vocabulario | 64.000 tokens |
+| Tipo | Byte-level BPE, `use_regex=False` |
+| Alfabeto inicial | `ByteLevel.alphabet()` (256 bytes completos) |
+| Commit de referencia | `b9788cddca7be4ab089321951fa6098bfb1f1ebf` |
+| Region | us |
+| Fecha de creacion | 2026-12-15 |
+| Ultima actualizacion | 2026-12-17 |
 
 ## Arquitectura y entrenamiento
 
-El tokenizador es un BPE a nivel de byte con pre-tokenizador ByteLevel y `use_regex=False`. La decisión clave es mantener los 256 tokens de byte como base, lo que garantiza que cualquier secuencia Unicode sea representable y que la decodificación sea exactamente reversible sin normalización previa. El vocabulario final es de 64 000 tokens con `min_frequency=2` y `byte_fallback=True`.
+No se publican datos de entrenamiento (corpus, numero de tokens, composicion del dataset, regimen de entrenamiento) en la informacion disponible. Lo que si se detalla es la configuracion del tokenizador: un BPE de nivel de byte con alfabeto inicial completo de 256 bytes, `use_regex=False` para preservar literalmente la secuencia de bytes, y un vocabulario de 64.000 tokens orientado a la escritura ge'ez.
 
-Los datos de entrenamiento son Amharic Wikipedia (21,8 millones de caracteres), Tigrinya Wikipedia (0,7 millones) y FineWeb-Edu en inglés (80 millones). No se aplica normalización Unicode al texto. El autor no documenta el número total de tokens de entrenamiento ni detalles de mezcla más allá de esas cifras de caracteres. Al ser un tokenizador, no hay fases de RLHF, DPO ni ajuste por instrucciones.
+La innovacion tecnica principal es el compromiso entre compresion y losslessness. Un byte-level BPE con el alfabeto completo de 256 bytes garantiza que cualquier cadena UTF-8 puede codificarse y decodificarse de forma exacta; la model card reporta verificacion round-trip sobre todas las clases UTF-8 (DEL U+007F, U+07FF, U+40000, U+100000, emoji, ZWJ) con 0 bytes perdidos. Al mismo tiempo, la fusion de secuencias de caracteres etiopicos en tokens multi-byte reduce la fertilidad de forma sustancial frente a tokenizadores genericos.
 
 ## Capacidades
 
-- Tokenización y detokenización sin pérdidas de texto en amárico y tigriña, con cobertura completa del silabario ge'ez (U+1200–U+137F, U+1380–U+139F y U+2D80–U+2DDF).
-- Reconstrucción de sílabas ge'ez en un único token, lo que reduce drásticamente la fertilidad frente a tokenizadores comerciales.
-- Manejo correcto de emoji, marcas combinantes, ZWJ y texto de escritura mixta (ge'ez + latín).
-- Compatibilidad con la librería `tokenizers` y con `AutoTokenizer` de `transformers`.
-- No dispone de generación de texto, razonamiento, código, visión, tool calling ni modo de razonamiento: es exclusivamente un componente de tokenización.
-- Idiomas soportados: amárico, tigriña e inglés; el amárico es el objetivo principal.
+- Tokenizacion y detokenizacion lossless de texto UTF-8 en amharico, tigrina e ingles.
+- Codificacion de nivel de byte sin dependencia de pre-tokenizacion regex (`use_regex=False`), lo que evita perdida de información al partir texto arbitrario.
+- Compresion mejorada del alfabeto ge'ez: fertilidad reportada de 1,69 tokens por palabra en amharico y 1,38 en tigrina sobre Wikipedia held-out.
+- Round-trip exacto verificado en las clases UTF-8 extremas (U+007F, U+07FF, U+40000, U+100000), emoji y ZWJ.
+- Uso como componente de tokenizacion en pipelines de LLM, sin requerir arquitectura neuronal propia.
+- No soporta generacion de texto, razonamiento, tool calling, agentes, vision ni audio: es exclusivamente un tokenizador.
 
 ## Casos de uso
 
-- Entrenamiento de modelos de lenguaje en amárico o tigriña: sustituir el tokenizador por defecto de un LLM por HIP-ethiopic-64k reduce entre un 82,3 % (amárico) y un 83,2 % (tigriña) el número de tokens por el mismo texto, lo que abarata el preentrenamiento y amplía la ventana efectiva de contexto.
-- Ampliación de vocabulario de modelos existentes: añadir los tokens ge'ez del vocabulario de 64 000 a un modelo multilingüe ya entrenado y ajustar los embeddings correspondientes para mejorar la eficiencia en lenguas etiópicas.
-- Sistemas de recuperación y búsqueda (RAG) sobre corpus amáricos o tigriñas: la fertilidad de 1,689 y 1,378 tokens por palabra permite indexar y recuperar documentos con menos fragmentación y mejor alineación semántica.
-- Traducción automática amárico-inglés o tigriña-inglés: usar el tokenizador en el lado fuente y destino reduce la longitud de las secuencias y el coste computacional del entrenamiento e inferencia.
-- Análisis de coste y planificación de presupuestos de API: medir con este tokenizador cuántos tokens consume realmente un corpus etiópico permite estimar el ahorro frente a `o200k_base` o `cl100k_base`.
-- Investigación sobre la "tasa de las lenguas africanas": reproducir y comparar métricas de fertilidad y *premium* entre tokenizadores en lenguas de bajos recursos usando el mismo protocolo del artículo arXiv 2606.24460.
-- Procesamiento de texto mixto ge'ez/latín en aplicaciones de atención al cliente o redes sociales: el round-trip del 100 % evita pérdida de caracteres en entradas con emoji, ZWJ o marcas combinantes.
+- Entrenamiento de modelos de lenguaje para amharico y tigrina: usar el vocabulario de 64.000 tokens reduce el numero de tokens necesarios por documento frente a tokenizadores genericos, lo que abarata el pre-entrenamiento y amplia el contexto efectivo dentro de una misma ventana.
+- Ajuste fino de modelos multilingues existentes: sustituir el tokenizador por defecto por HIP-ethiopic-64k equivale a bajar el coste por token en amharico y tigrina (reduccion del 82 % y 83 % en fertilidad reportada), util cuando el presupuesto de contexto es la restriccion dominante.
+- Traduccion automatica amharico-ingles y tigrina-ingles: la proporcion de tokens entre idiomas baja de 7,55× a 1,55×, lo que equilibra las longitudes de secuencia en pares de entrenamiento y reduce el truncado de frases largas.
+- Procesamiento de datos y deduplicacion de corpus etiopicos: la codificacion byte-level lossless permite normalizar, contar y filtrar documentos sin riesgo de corrupcion de caracteres, algo critico en escrituras no latinas.
+- Sistemas de busqueda y recuperacion (RAG) en amharico/tigrina: un tokenizador con menor fertilidad produce representaciones mas compactas y reduce la longitud de los segmentos indexados, mejorando la relacion coste/cobertura en indices vectoriales o invertidos.
+- Pipelines de moderacion y clasificacion de texto en entornos etioparlantes: el round-trip exacto evita alterar contenido sensible al tokenizar (ZWJ, emoji, caracteres de control), algo relevante para trazabilidad y auditoria de datos.
 
 ## Benchmarks y rendimiento
 
-Datos publicados por el autor sobre texto de Wikipedia reservado (fertilidad = tokens por palabra, menor es mejor):
+La model card reporta resultados de fertilidad de tokens sobre Wikipedia held-out:
 
-| Tokenizador | Fertilidad amárico | Fertilidad tigriña | Fertilidad inglés | Premium amárico vs inglés |
+| Tokenizador | Fertilidad amharico | Fertilidad tigrina | Fertilidad ingles | Premium am/en |
 |---|---|---|---|---|
-| HIP-ethiopic-64k | 1,689 | 1,378 | 1,088 | 1,55× |
-| GPT-4o/5 `o200k_base` | 9,539 | 8,226 | 1,266 | 7,54× |
+| HIP-ethiopic-64k | 1,69 | 1,38 | 1,09 | 1,55× |
+| o200k (GPT-4o/5) | 9,54 | 8,23 | 1,27 | 7,54× |
 
-Reducción frente a `o200k_base`: −82,3 % de tokens en amárico y −83,2 % en tigriña. Como referencia, el autor cita que el mejor tokenizador de propósito general para lenguas africanas, Gemma 4, alcanza un *premium* medio de 2,38× según arXiv 2606.24460.
-
-Verificación de reversibilidad: round-trip (decode∘encode) del 100 % sobre los bloques ge'ez completos, emoji, marcas combinantes, ZWJ y texto de escritura mixta, sin normalización.
+Mejora reportada frente a o200k: -82 % en amharico y -83 % en tigrina en numero de tokens, con el premium am/en reducido de 7,54× a 1,55×. No se publican otros benchmarks (MMLU, HumanEval, GSM8K, etc.) porque no aplican a un tokenizador ni aparecen en la informacion disponible.
 
 ## Requisitos de hardware
 
-- Un tokenizador no requiere GPU: la inferencia de codificación y decodificación se ejecuta en CPU.
-- Consumo de memoria estimado: del orden de decenas de megabytes para cargar el vocabulario de 64 000 tokens en memoria (no se publica una cifra exacta).
-- No aplica VRAM ni GPU recomendada (A100, H100, RTX 4090 u otras).
-- Despliegue: librería `tokenizers` de Hugging Face, `AutoTokenizer` de `transformers`, o cualquier runtime que cargue ficheros `tokenizer.json` (por ejemplo, pipelines de entrenamiento en PyTorch, JAX o vLLM cuando se integra en un modelo).
-- Latencia y throughput: no disponibles en la información proporcionada; al ser BPE a nivel de byte, la codificación es lineal en el número de bytes de entrada.
+- No se requiere GPU para usar el tokenizador; el procesamiento es CPU.
+- Consumo de memoria: no disponible en la informacion proporcionada; depende del tamano del vocabulario (64.000 tokens) y de la implementacion concreta.
+- Latencia y throughput: no disponibles en la informacion proporcionada.
+- Despliegue: los artefactos de tokenizador pueden integrarse en librerias habituales de tokenizacion de Hugging Face (Tokenizer/PreTrainedTokenizerFast) dentro de cualquier framework de inferencia (vLLM, TGI, llama.cpp/Ollama como tokenizador del modelo asociado); no se documentan integraciones especificas en la ficha.
+- No aplica cuantizacion ni opciones de inferencia on-device.
 
 ## Comparativa con modelos similares
 
-| Tokenizador | Vocabulario | Fertilidad amárico | Fertilidad tigriña | Licencia | Disponibilidad |
-|---|---|---|---|---|---|
-| HIP-ethiopic-64k | 64 000 | 1,689 | 1,378 | Apache-2.0 | Hugging Face (`PiotrSty/HIP-ethiopic-64k`) |
-| GPT-4o/5 `o200k_base` | ~200 000 | 9,539 | 8,226 | Propietaria (API) | Solo vía API de OpenAI |
-| Gemma 4 (tokenizador) | No disponible | No disponible (premium medio 2,38× en lenguas africanas) | No disponible | No disponible | Pesos abiertos de Google |
-| `cl100k_base` (GPT-4) | ~100 000 | No disponible (el autor lo sitúa en la misma franja de 8–9,5 tokens/palabra) | No disponible | Propietaria (API) | Solo vía API de OpenAI |
+| Tokenizador | Vocabulario | Fertilidad amharico | Fertilidad tigrina | Premium am/en | Licencia | Disponibilidad |
+|---|---|---|---|---|---|---|
+| HIP-ethiopic-64k | 64k | 1,69 | 1,38 | 1,55× | Apache-2.0 | Hugging Face (PiotrSty/HIP-ethiopic-64k) |
+| o200k (GPT-4o/5) | no disponible en la informacion | 9,54 | 8,23 | 7,54× | no disponible en la informacion | no disponible en la informacion |
 
-La comparativa se limita a tokenizadores de propósito general; no se han identificado en la información disponible otros tokenizadores dedicados al silabario ge'ez.
+No se dispone de otros comparadores (p. ej. tokenizadores tipo SentencePiece o BPE genericos multilingues) en la informacion proporcionada.
 
 ## Limitaciones y advertencias
 
-- No es un modelo de lenguaje: no genera texto ni razona; debe emparejarse con un checkpoint que use ese vocabulario o adaptarse a uno existente.
-- Desequilibrio de datos: el amárico cuenta con 21,8 millones de caracteres de entrenamiento frente a 0,7 millones de tigriña; el tigriña se beneficia del silabario compartido, pero su cobertura puede ser menos robusta en dominios especializados.
-- El vocabulario de 64 000 tokens está dimensionado para tres idiomas; en inglés la fertilidad (1,088) es buena pero no está optimizada frente a tokenizadores monolingües ingleses.
-- No se aplica normalización Unicode, lo que puede producir diferencias de tokenización entre formas canónicamente equivalentes (NFC frente a NFD) de un mismo texto.
-- Riesgo de alucinación: no aplica directamente al tokenizador, pero sí al modelo que lo use; el tokenizador no mitiga ni agrava ese riesgo.
-- Licencia Apache-2.0: permite uso comercial, modificación y redistribución con atribución y aviso de cambios; no impone restricciones adicionales de uso.
-- Al no estar asociado a ningún checkpoint, no hay benchmarks de tareas downstream (MMLU, HumanEval, GSM8K) que validen su impacto real en un modelo entrenado.
-- Repositorio con 0 descargas y 0 likes en el momento de la consulta: no hay evidencia de adopción ni de validación independiente por parte de la comunidad.
+- La ficha publica no documenta el corpus de entrenamiento ni la metodologia exacta de medicion de fertilidad; los resultados proceden unicamente de la model card.
+- No es un modelo de lenguaje: no genera texto ni incorpora conocimiento; cualquier expectativa de inferencia generativa queda fuera de su ambito.
+- El soporte linguistico declarado se limita a am, ti y en; no se afirma cobertura de otras lenguas etiopicas (p. ej. oromo, somali) aunque compartan familia.
+- La compresion optimizada para ge'ez puede penalizar otros idiomas o dominios no evaluados; la fertilidad reportada en ingles (1,09) esta al nivel de o200k (1,27), pero no se detallan otros idiomas.
+- La licencia Apache-2.0 permite uso comercial, pero no se documentan garantias adicionales de calidad, sesgos ni riesgos derivados del vocabulario.
+- El modelo no tiene descargas ni likes (0 y 0 en el momento de la consulta), lo que implica ausencia de validacion comunitaria y trazabilidad de uso.
+- No hay pipeline declarado ni documentacion de versionado de vocabulario mas alla del commit indicado (`b9788cdda...`), por lo que conviene fijar la revision al integrarlo en produccion.
 
 ## Enlaces
 
-- Hugging Face: https://huggingface.co/PiotrSty/HIP-ethiopic-64k
-- Artículo citado, *The African Language Tax*: arXiv 2606.24460 (referencia proporcionada por el autor; no se incluye URL directa en la información disponible)
-- Documentación de `tokenizers` de Hugging Face: no disponible en la información proporcionada
-- Repositorio de código o demo: no disponible en la información proporcionada
+- [Ficha en Hugging Face: PiotrSty/HIP-ethiopic-64k](https://huggingface.co/PiotrSty/HIP-ethiopic-64k)
+- No se han encontrado papers, blogs, repositorios adicionales ni demos en la informacion proporcionada.

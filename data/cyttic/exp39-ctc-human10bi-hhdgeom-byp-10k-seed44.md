@@ -2,82 +2,92 @@
 
 ## Resumen
 
-El modelo `cyttic/exp39-ctc-human10bi-hhdgeom-byp-10k-seed44` es un checkpoint publicado en Hugging Face por el usuario `cyttic` bajo licencia MIT. Por la nomenclatura del identificador (prefijo `exp39`, sufijo `ctc`, `human10bi`, `hhdgeom`, `byp`, `10k` y `seed44`), se trata de un experimento de reconocimiento de voz (ASR) basado en Connectionist Temporal Classification, probablemente entrenado sobre un conjunto de datos de habla con 10.000 pasos y una semilla fija (44). El modelo tiene 87.279.756 parámetros (aproximadamente 87,3 millones) y un repositorio de 0,3 GB en formato safetensors.
+El modelo `cyttic/exp39-ctc-human10bi-hhdgeom-byp-10k-seed44` es un checkpoint publicado por el usuario cyttic en Hugging Face el 26 de octubre de 2026 y actualizado el 17 de diciembre de 2026. El identificador sugiere un experimento de reconocimiento de voz con Connectionist Temporal Classification (CTC), pero la model card no documenta ni la tarea, ni la arquitectura, ni los datos de entrenamiento: es una plantilla sin rellenar. El repositorio ocupa 0,3 GB y los metadatos del Hub registran 87.279.756 parametros en los pesos completos, lo que apunta a un modelo de escala media.
 
-La model card está completamente vacía: es la plantilla por defecto de Hugging Face sin ninguna sección rellenada. No hay información sobre arquitectura, datos de entrenamiento, idiomas, rendimiento ni uso previsto. Tampoco se han publicado resultados de benchmarks, descargas ni likes, lo que indica que es un artefacto de investigación sin validación externa ni adopción por parte de la comunidad.
+Su relevancia practica es muy limitada en su estado actual: tiene 0 descargas y 0 likes, no declara pipeline ni idiomas, y no incluye resultados, instrucciones de uso ni detalles de entrenamiento. Se publica bajo licencia CC BY-NC-SA 4.0, lo que restringe el uso comercial. Es, por tanto, un artefacto de investigacion reproducible (semilla 44, 10k pasos segun el nombre) mas que un modelo listo para produccion.
 
-Por su tamaño (87 M de parámetros) y su orientación aparente a CTC, encaja en la categoría de modelos acústicos ligeros para ASR, comparables en escala a wav2vec 2.0 Base o a modelos tipo Conformer pequeños. No obstante, cualquier afirmación sobre su funcionamiento concreto debe tratarse con cautela: la información disponible es mínima y procede únicamente del nombre del repositorio y de los metadatos de Hugging Face.
+La unica referencia bibliografica presente es el articulo de Lacoste et al. (2019) sobre impacto ambiental del Machine Learning, citado en la plantilla de la model card; no se enlaza ningun paper propio del modelo.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | no disponible (el identificador sugiere CTC para ASR; no confirmado) |
-| Parametros totales | 87.279.756 |
-| Parametros activos | no aplica (no es MoE) |
-| Longitud de contexto | no disponible |
-| Tipos de cuantizacion | no disponible |
-| Idiomas soportados | no disponible |
-| Licencia | MIT |
-| Formato de pesos | safetensors |
+| Arquitectura | No disponible (no documentada; el nombre sugiere CTC) |
+| Parametros totales | 87.279.756 (metadatos de pesos del Hub) |
+| Parametros activos | No aplica (no se indica que sea MoE) |
+| Longitud de contexto | No disponible |
+| Tipos de cuantizacion | No disponible |
+| Idiomas soportados | No disponible |
+| Licencia | CC BY-NC-SA 4.0 |
+| Formato de pesos | Safetensors |
+| Tamano del repositorio | 0,3 GB |
+| Pipeline | No disponible |
+| Fecha de creacion | 2026-10-26 |
+| Ultima actualizacion | 2026-12-17 |
 
 ## Arquitectura y entrenamiento
 
-No se ha publicado información sobre la arquitectura en la model card ni en los metadatos del repositorio. El nombre del modelo incluye el token `ctc`, que en la literatura de ASR hace referencia a Connectionist Temporal Classification, una función de pérdida habitual para alinear secuencias de audio con transcripciones sin necesidad de alineamientos forzados. También aparecen los fragmentos `human10bi` (posiblemente un corpus de habla humana con 10 clases o 10.000 muestras bilingües) y `hhdgeom` (posiblemente una variante geométrica o de configuración de capas), pero no hay documentación que confirme su significado.
+No hay informacion disponible en la model card sobre la arquitectura: la seccion "Model Architecture and Objective" contiene el marcador `[More Information Needed]`. El nombre del checkpoint incluye "ctc" y "human10bi", lo que podria indicar una cabeza de perdida CTC y un conjunto de datos de tipo "human10bi", pero se trata de una inferencia a partir del identificador y no de un dato documentado. El sufijo "seed44" y el fragmento "byp-10k" sugieren un entrenamiento de 10.000 pasos con la semilla 44 y posiblemente alguna variante de bypass en el bloque de geometria ("hhdgeom"), sin confirmacion en la ficha.
 
-El sufijo `10k` sugiere un entrenamiento de 10.000 pasos o un subconjunto de 10.000 ejemplos, y `seed44` indica una semilla fija para reproducibilidad. No hay información sobre el número de tokens de audio procesados, la composición del dataset, el uso de aumento de datos, ni sobre si se aplicaron técnicas de regularización como SpecAugment. Tampoco se documenta si hubo ajuste fino supervisado, destilación o entrenamiento desde cero.
+Tampoco se documentan volumen de tokens, composicion del dataset, tecnicas de alineacion (RLHF, DPO) ni hiperparametros de entrenamiento. La seccion "Training Procedure" esta vacia. No se puede verificar si el modelo fue entrenado desde cero o ajustado a partir de otro checkpoint.
 
 ## Capacidades
 
-- Reconocimiento automático de voz (ASR): el identificador `ctc` apunta a una función de pérdida típica de transcripción de audio a texto, aunque no hay confirmación documental.
-- Posible salida a nivel de carácter o fonema: los modelos CTC suelen predecir secuencias de etiquetas colapsadas, pero no se especifica el vocabulario.
-- Soporte de tool calling: no disponible.
+- Reconocimiento de voz o transcripcion con perdida CTC: no confirmado; solo es una hipotesis derivada del nombre del repositorio.
+- Generacion de texto: no disponible.
+- Razonamiento y matematicas: no disponible.
+- Generacion de codigo: no disponible.
+- Tool calling / function calling: no disponible.
 - Soporte de agentes y razonamiento multi-paso: no disponible.
-- Capacidades multilingües: no disponible; el sufijo `bi` podría indicar dos idiomas, pero no se confirma.
-- Capacidades especiales (thinking mode, visión, audio): no disponible; si es un modelo CTC, la entrada sería audio y la salida texto, pero no hay documentación.
+- Capacidades multilingues: no disponible (no se declara ningun idioma).
+- Vision, audio u otras modalidades: no disponible.
+- Modo de razonamiento con etiquetas think: no disponible.
 
 ## Casos de uso
 
-- Transcripción de audio a texto en entornos de investigación: si el modelo implementa CTC, podría usarse para experimentos de ASR con vocabulario cerrado, aunque sin documentación sobre el vocabulario ni los idiomas, su aplicabilidad práctica es incierta.
-- Reproducción de experimentos académicos: el sufijo `seed44` y el prefijo `exp39` sugieren que el checkpoint forma parte de una batería de experimentos reproducibles; podría servir para comparar variantes de arquitectura o de datos.
-- Evaluación de técnicas de alineamiento CTC: útil para investigadores que estudien decodificación greedy o beam search sobre modelos pequeños de 87 M de parámetros.
-- Fine-tuning sobre dominios específicos: al ser un modelo pequeño y con licencia MIT, podría servir como punto de partida para ajuste en dominios concretos (call centers, dictado médico), siempre que se valide primero su arquitectura y vocabulario.
-- Prototipado de pipelines de voz en local: con 87 M de parámetros, cabría en GPUs de consumo para inferencia en tiempo real, si bien se desconoce la latencia real.
-- Docencia y formación: por su tamaño reducido y licencia permisiva, podría utilizarse como ejemplo didáctico de modelos CTC en cursos de aprendizaje profundo aplicado a voz.
+Dado que la model card no documenta la tarea ni el formato de entrada y salida, no es posible proponer casos de uso en produccion con garantias. Los unicos escenarios realistas son de investigacion y replicacion:
+
+- Reproduccion de experimentos: el checkpoint incluye una semilla fija ("seed44") y un recuento de pasos ("10k") en el nombre, lo que lo hace util como referencia para comparar variantes de un mismo entrenamiento dentro del grupo que lo genero.
+- Analisis de ablaciones: el fragmento "byp" y "hhdgeom" sugiere que el autor estudia variantes de un bloque de geometria o bypass; el fichero serviria como punto de comparacion frente a otros checkpoints de la misma serie.
+- Inspeccion de pesos en safetensors: los 87,3 millones de parametros permiten cargar el estado con `safetensors` para inspeccionar formas de tensores y confirmar la arquitectura real antes de reutilizarlo.
+- Estudio de entrenamiento con perdida CTC: si se confirma que la cabeza es CTC, el modelo podria servir como base experimental para tareas de alineacion secuencia-a-secuencia en un laboratorio.
+- Benchmark interno de infraestructura: su tamano (0,3 GB) lo hace adecuado para probar canalizaciones de carga y despliegue en entornos de desarrollo.
+- Docencia: util como ejemplo de repositorio mal documentado y de buenas practicas que faltan en una model card.
+
+No se recomienda su uso en atencion al cliente, generacion de codigo, agentes ni ninguna aplicacion orientada al usuario final mientras no exista documentacion de la tarea.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la información disponible.
+No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: con 87,3 M de parámetros en fp32, el peso ocupa aproximadamente 349 MB; en fp16, unos 175 MB; en int8, unos 87 MB. La VRAM total dependerá del framework y del tamaño de las activaciones, pero en cualquier caso es inferior a 2 GB para lotes pequeños.
-- GPU recomendadas: cualquier GPU con al menos 2-4 GB de VRAM es suficiente; una RTX 3060, RTX 4060 o incluso una GPU integrada moderna podría ejecutar el modelo.
-- Cabe en GPU de consumo: sí, con margen amplio, siempre que el framework de inferencia sea ligero.
-- Opciones de despliegue: al no conocerse la arquitectura exacta, no se puede confirmar compatibilidad con vLLM, llama.cpp, Ollama o TGI. Para modelos CTC pequeños, lo habitual es usar PyTorch con `transformers` o un runtime específico de ASR (por ejemplo, `torchaudio` o `onnxruntime`), pero esto es una suposición no confirmada.
-- Latencia y throughput: no disponible.
+- VRAM estimada para inferencia en fp16: entorno a 175 MB solo para pesos (87,3 millones de parametros a 2 bytes), mas memoria de activaciones y estado, que no se puede estimar sin conocer la arquitectura.
+- Peso en disco: 0,3 GB para el repositorio completo en safetensors.
+- GPU recomendadas: no disponibles; por tamano, cualquier GPU consumer reciente (RTX 3060 o superior) deberia poder alojar los pesos en memoria.
+- Cabe en GPU consumer: si, con alta probabilidad, dado el tamano del checkpoint, aunque no hay confirmacion del autor.
+- Opciones de despliegue: no disponibles. No se documenta soporte para vLLM, llama.cpp, Ollama ni TGI; el formato safetensors permite carga directa con la libreria `safetensors` o `transformers` si se conoce la configuracion.
+- Latencia y throughput estimados: no disponibles.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parámetros | Contexto | Licencia | Disponibilidad |
-|---|---|---|---|---|
-| cyttic/exp39-ctc-human10bi-hhdgeom-byp-10k-seed44 | 87,3 M | no disponible | MIT | Hugging Face |
-| wav2vec 2.0 Base | 95 M | audio variable | MIT | Hugging Face / fairseq |
-| WavLM Base | 94 M | audio variable | MIT | Hugging Face |
-| HuBERT Base | 95 M | audio variable | MIT | Hugging Face |
-
-La comparación se basa únicamente en el orden de magnitud de parámetros, ya que no hay datos de rendimiento del modelo de `cyttic`. Los modelos wav2vec 2.0, WavLM y HuBERT son referencias consolidadas en ASR auto-supervisado, pero no se puede afirmar que el modelo evaluado sea equivalente en calidad ni en arquitectura.
+No disponible. No hay informacion suficiente sobre la tarea ni el dominio del modelo para identificar alternativas comparables de la misma categoria.
 
 ## Limitaciones y advertencias
 
-- La model card está vacía: no hay información sobre sesgos, datos de entrenamiento ni evaluación, lo que impide valorar riesgos de sesgo demográfico o lingüístico.
-- Riesgo de alucinación: en modelos CTC la salida está restringida al vocabulario de etiquetas, pero sin conocerlo no se puede descartar la generación de transcripciones incorrectas o repetitivas.
-- Limitaciones de contexto o idioma: se desconocen por completo; el sufijo `bi` podría indicar bilingüismo, pero no está confirmado.
-- Restricciones de licencia: la licencia MIT permite uso comercial y modificación, pero al no haber documentación sobre el origen de los datos de entrenamiento, no se puede garantizar que el modelo esté libre de reclamaciones de terceros.
-- Caveat para producción: no se recomienda su uso en producción sin una evaluación previa sobre el dominio objetivo, dado que no hay métricas publicadas ni validación por parte de la comunidad (0 descargas, 0 likes).
-- Fecha de creación futura: los metadatos indican 2026-10-26, lo que puede ser un error del repositorio o una fecha programada; conviene verificar la integridad del checkpoint antes de usarlo.
+- Model card vacia: todas las secciones relevantes contienen el marcador `[More Information Needed]`; no hay descripcion de la tarea, entradas, salidas ni uso previsto.
+- Sin pipeline declarado: el Hub no asigna tarea al repositorio, por lo que no se puede saber que espera el modelo como entrada.
+- Sin idiomas declarados: no se puede asumir cobertura multilingue ni siquiera monolingue.
+- Sin datos de entrenamiento: se desconocen el dataset, su licencia, su procedencia y posibles sesgos.
+- Riesgo de alucinacion y sesgos: no evaluable sin documentacion ni evaluaciones.
+- Restricciones de licencia: CC BY-NC-SA 4.0 prohibe el uso comercial y exige compartir las obras derivadas bajo la misma licencia; cualquier integracion en producto requiere revision legal.
+- Adopcion nula: 0 descargas y 0 likes en el momento de la consulta; no hay evidencia de uso ni de validacion externa.
+- Sin versionado de configuracion: no se indica si existe `config.json` con la arquitectura; habria que inspeccionar el repositorio antes de intentar cargarlo.
+- Nombre criptico: la carga semantica del identificador ("exp39", "human10bi", "hhdgeom", "byp") no viene acompanada de explicacion, lo que dificulta su reproducibilidad.
 
 ## Enlaces
 
 - Hugging Face: https://huggingface.co/cyttic/exp39-ctc-human10bi-hhdgeom-byp-10k-seed44
-- Paper de referencia citado en los tags (Machine Learning Impact calculator, Lacoste et al. 2019): https://arxiv.org/abs/1910.09700
+- Articulo citado en la model card (impacto ambiental del ML, Lacoste et al., 2019): https://arxiv.org/abs/1910.09700
+- Calculadora de impacto de Machine Learning: https://mlco2.github.io/impact
+- No se han encontrado en la informacion disponible otros enlaces a papers, blogs, repositorios o demos del modelo.

@@ -2,86 +2,89 @@
 
 ## Resumen
 
-Pocket Ayaka es un modelo de texto a voz (TTS) de voz única desarrollado por puar-playground, un fine-tune de kyutai/pocket-tts orientado a la síntesis de mandarín, inglés y texto mixto (code-switching entre ambos idiomas). El modelo está pensado para funcionar en CPU de portátil a velocidad superior al tiempo real y sin necesidad de audio de referencia, lo que lo hace adecuado para prototipado rápido y despliegues ligeros.
+Pocket Ayaka es un modelo pequeno de sintesis de voz (text-to-speech) de una sola voz, desarrollado por puar-playground como proyecto derivado de kyutai/pocket-tts. Convierte texto en mandarin, ingles y texto mixto en audio a 24 kHz sin necesidad de audio de referencia. El modelo tiene 18,9 millones de parametros segun la model card (un modelo de flujo autorregresivo de 16,3 M y un decodificador Mimi de 2,6 M), mientras que los metadatos del Hub reportan 28.678.259 parametros de pesos completos.
 
-El modelo se presenta en la model card con 18,9 millones de parámetros, repartidos en un modelo autorregresivo de flujo de 16,3 millones y un decodificador Mimi de 2,6 millones. Los metadatos del Hub reportan 28.678.259 parámetros en los pesos completos, una discrepancia que conviene verificar antes de planificar el despliegue. La salida es audio float32 a 24 kHz y la licencia es CC-BY-4.0.
-
-Su relevancia actual radica en que cubre un caso poco frecuente: TTS bilingüe chino-inglés de tamaño muy reducido, con API de streaming y pesos publicados en safetensors, lo que permite ejecutarlo en hardware muy modesto.
+Su relevancia practica reside en el tamano: es mas rapido que tiempo real en la CPU de un portatil y su version ONNX en float16 ocupa 37 MB, lo que permite sintesis local y en navegador mediante onnxruntime-web. La voz corresponde al personaje Kamisato Ayaka de *Genshin Impact*, entrenada con grabaciones del dataset simon3000/genshin-voice y audio sintetico generado con IndexTTS2. La licencia es CC BY-NC 4.0, por lo que el uso comercial queda excluido.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Modelo autorregresivo de flujo (16,3 M) + decodificador Mimi (2,6 M) |
-| Parametros totales | 18,9 M segun model card; 28.678.259 segun metadatos del Hub |
-| Parametros activos | No aplica (no es MoE) |
+| Arquitectura | Modelo de flujo autorregresivo (transformer con KV cache) mas decodificador Mimi; exportable a dos grafos ONNX |
+| Parametros totales | 18,9 M segun model card (16,3 M AR + 2,6 M Mimi); 28.678.259 pesos completos segun metadatos del Hub |
+| Parametros activos | No disponible (no es MoE) |
 | Longitud de contexto | No disponible |
-| Tipos de cuantizacion | No disponible (pesos en safetensors, presumiblemente fp32/fp16) |
-| Idiomas soportados | Chino mandarín, inglés y texto mixto |
-| Licencia | CC-BY-4.0 |
-| Formato de pesos | Safetensors (librería PyTorch, requiere `trust_remote_code`) |
+| Tipos de cuantizacion | Float16 en los grafos ONNX (37 MB), convertidos a float32 al cargar; pesos nativos en float32/safetensors. Precision de cuantizacion adicional no disponible |
+| Idiomas soportados | Chino (mandarin) e ingles, incluido texto mixto zh/en |
+| Licencia | CC BY-NC 4.0 (solo uso no comercial); el codigo heredado de Pocket TTS mantiene licencia MIT |
+| Formato de pesos | Safetensors, ONNX y PyTorch (repo de 0,2 GB) |
 
 ## Arquitectura y entrenamiento
 
-La arquitectura combina un modelo autorregresivo de flujo de 16,3 millones de parámetros con un decodificador de audio Mimi de 2,6 millones, heredado de la base kyutai/pocket-tts. El modelo es de voz única y no requiere audio de referencia en inferencia, es decir, la voz está fijada en los pesos. La síntesis se expone mediante dos métodos: `synthesize`, que devuelve un array numpy float32 a 24 kHz, y `stream`, que entrega el audio por fragmentos para reproducción progresiva.
+El modelo sigue el diseno de Pocket TTS: una etapa autorregresiva de flujo que genera latentes token a token con KV cache, con una cabeza de deriva (drift head) y una cabeza de fin de secuencia (eos head), acoplada a un decodificador Mimi que transforma los latentes de un fragmento completo en audio a 24 kHz. La exportacion ONNX separa ambas etapas en `flow_lm_fp16.onnx` (un paso del transformer AR) y `mimi_decoder_fp16.onnx` (latentes a audio), con `flow_lm.json` para el token de inicio de audio, el token de inicio de texto y los tamanos. El frontend de texto (normalizacion, pinyin, tokenizador y troceado) no forma parte de los grafos: los ids de token se obtienen con las funciones `encode` y `chunk` del repositorio de codigo.
 
-No se han publicado en la información disponible datos sobre el número de tokens de entrenamiento, la composición del dataset, ni si se aplicó RLHF, DPO u otra técnica de alineación. El modelo es un fine-tune de kyutai/pocket-tts, pero no se detalla el corpus utilizado para el ajuste. Un detalle técnico relevante es la dependencia fijada de `pypinyin==0.55.0`: el diccionario de esa versión determina la lectura de los caracteres polifónicos del chino, por lo que cambiar la versión puede alterar la pronunciación.
+El entrenamiento parte de kyutai/pocket-tts y se adapta a la voz de Ayaka con grabaciones del dataset simon3000/genshin-voice y habla generada a partir de ellas con bilibili IndexTTS2. La conversion de texto a pinyin para los polifonos depende de pypinyin 0.55.0, version fijada por el autor de forma explicita. No se han publicado en la informacion disponible detalles sobre numero de tokens de entrenamiento, composicion exacta del dataset ni procedimientos de RLHF o DPO.
 
 ## Capacidades
 
-- Síntesis de voz de voz única a partir de texto en mandarín, inglés y texto mixto (por ejemplo, frases que alternan chino e inglés).
-- Generación de audio a 24 kHz en formato float32, lista para escribir con soundfile.
-- Streaming de audio por fragmentos mediante el método `stream`, adecuado para reproducción mientras se genera.
-- Control de la variabilidad de la salida mediante los parámetros `temperature` (por defecto 0,3; valores más bajos dan resultados más estables) y `seed`.
-- Inferencia en CPU a velocidad superior al tiempo real, sin audio de referencia.
-- Ejecución en GPU moviendo el modelo con `tts.to("cuda")`.
-- No se documentan capacidades de tool calling, razonamiento multi-paso, visión, audio de entrada ni clonación de voz.
+- Sintesis de voz de una sola voz a partir de texto en mandarin, ingles y texto mixto zh/en, con salida float32 a 24 kHz.
+- Sintesis sin audio de referencia: el timbre es fijo y no requiere clonacion.
+- Slicing en streaming mediante `stream()` para reproducir audio a medida que se genera.
+- Control de la variabilidad con parametros `temperature` (por defecto 0,3) y `seed`.
+- Inferencia mas rapida que tiempo real en CPU de portatil y ejecucion en GPU con `tts.to("cuda")`.
+- Despliegue en navegador con onnxruntime-web a traves de los grafos ONNX en float16.
+- Normalizacion y conversion de triphonos/polifonos en mandarin mediante el frontend de texto del repositorio de codigo.
+- No dispone de tool calling, vision, audio de entrada ni razonamiento multi-paso: es un modelo especializado exclusivamente en TTS.
 
 ## Casos de uso
 
-- Lectura de texto mixto chino-inglés en interfaces de usuario: el modelo sintetiza frases que mezclan caracteres chinos y palabras en inglés, un escenario habitual en aplicaciones para hablantes bilingües, sin necesidad de cambiar de motor TTS entre idiomas.
-- Prototipado de asistentes de voz en portátil: al ser más rápido que el tiempo real en CPU, permite iterar sobre guiones y voces en un equipo sin GPU antes de pasar a producción.
-- Generación de audio para contenido educativo de idiomas: se puede usar para producir locuciones de vocabulario y frases de ejemplo en mandarín e inglés con una sola voz consistente.
-- Reproducción progresiva en aplicaciones interactivas: el método `stream` entrega el audio por fragmentos, lo que reduce la latencia percibida en respuestas largas de un chatbot o asistente.
-- Automatización de avisos y notificaciones: con 18,9 M de parámetros y un repo de 0,1 GB, el modelo cabe en entornos con recursos muy limitados y puede generar mensajes cortos bajo demanda.
-- Pruebas de regresión de pipelines TTS: al fijar `seed` y `temperature`, las salidas son reproducibles, lo que facilita comparar cambios en el texto de entrada o en la versión de pypinyin.
+- Prototipos de narracion en mandarin e ingles: permite generar audios cortos en local en una CPU de portatil, lo que agiliza iteraciones de guion y locucion sin depender de servicios en la nube.
+- Demos de TTS en navegador: los grafos ONNX en float16 (37 MB) permiten cargar el modelo con onnxruntime-web y sintetizar fragmentos de texto sin backend, sujeto a la inclusion del frontend de texto en el cliente.
+- Lectura de articulos tecnicos bilingues: el soporte de texto mixto zh/en con polifonos resueltos por pypinyin 0.55.0 lo hace apto para leer notas que mezclan terminos ingleses y chino.
+- Prototipado de personajes en proyectos de videojuegos o fan games sin animo comercial: al ser una voz de personaje con licencia CC BY-NC 4.0, encaja en pruebas de concepto y proyectos de fans.
+- Generacion de subtitulos o audiolibros personales no comerciales: el streaming con `synthesize` y `stream` permite reproducir mientras se genera y reducir la latencia percibida.
+- Evaluacion de tecnicas de sintesis de voz en investigacion: su tamano pequeno y su separacion en flujo AR y decodificador Mimi facilitan experimentos reproducibles con `temperature` y `seed`.
+- Integracion en aplicaciones de asistencia por voz en prototipos academicos: la API de transformers (`AutoModel.from_pretrained` con `trust_remote_code=True`) reduce el codigo de integracion.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible. La model card solo afirma que el modelo es más rápido que el tiempo real en CPU de portátil, sin cifras de latencia, RTF ni métricas de calidad (MOS, WER de ASR de vuelta, etc.).
+No se han publicado resultados de benchmarks en la informacion disponible. La model card unicamente afirma que la inferencia es mas rapida que tiempo real en una CPU de portatil, sin cifras de latencia, throughput ni MOS.
 
 ## Requisitos de hardware
 
-- VRAM estimada: no disponible de forma explícita; con 18,9 M de parámetros en fp32 los pesos ocupan del orden de 75 MB, y en fp16 la mitad, por lo que la huella es mínima.
-- GPU recomendadas: cualquier GPU con soporte CUDA es suficiente; no se requiere A100, H100 ni RTX 4090.
-- Cabe en GPU de consumo: sí, en cualquier GPU consumer, e incluso en CPU.
-- Opciones de despliegue: la vía documentada es `transformers` con `trust_remote_code=True`, más `torch`, `safetensors`, `sentencepiece`, `pypinyin==0.55.0` y `soundfile`. También hay una herramienta de línea de comandos en el repositorio de código (`synthesize.py`). No se documentan integraciones con vLLM, llama.cpp, Ollama ni TGI.
-- Latencia y throughput: la model card indica que es más rápido que el tiempo real en CPU de portátil, pero no se publican cifras concretas de RTF ni de latencia por fragmento.
+- VRAM estimada para inferencia: muy baja, dado el tamano de 18,9 M de parametros segun la model card (los pesos safetensors del repo ocupan 0,2 GB en total). No se dan cifras exactas de VRAM.
+- GPU recomendadas: no hay una lista oficial; el autor indica que puede ejecutarse en GPU con `tts.to("cuda")`, por lo que cabe en cualquier GPU consumer, incluida una RTX 4090.
+- Cabe en GPU consumer: si, con margen amplio; el modelo esta pensado para ejecutarse incluso en CPU.
+- Opciones de despliegue: transformers con `trust_remote_code=True`, PyTorch (script `synthesize.py` del repositorio), y ONNX con onnxruntime-web en navegador. No se mencionan vLLM, llama.cpp, Ollama ni TGI, que no aplican a un modelo TTS.
+- Latencia y throughput: el autor afirma que es mas rapido que tiempo real en la CPU de un portatil; no se proporcionan cifras de latencia ni de RTF.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Idiomas | Contexto | Licencia | Disponibilidad |
-|---|---|---|---|---|---|
-| Pocket Ayaka (puar-playground) | 18,9 M (card) / 28,7 M (Hub) | zh, en | No disponible | CC-BY-4.0 | Hugging Face + GitHub |
-| kyutai/pocket-tts (modelo base) | No disponible en la informacion | No disponible en la informacion | No disponible | No disponible en la informacion | Hugging Face |
-| Otras alternativas TTS ligeras | No disponible | No disponible | No disponible | No disponible | No disponible |
+No se dispone de datos de benchmarks para comparar el rendimiento con otros modelos TTS en la informacion proporcionada. A continuacion se comparan los parametros y condiciones conocidas:
 
-La única comparación directa posible con los datos proporcionados es frente a su modelo base, kyutai/pocket-tts, del que Pocket Ayaka es un fine-tune. No se dispone de información sobre parámetros, licencia ni rendimiento del modelo base en esta ficha, ni de otros modelos TTS comparables.
+| Modelo | Parametros | Idiomas | Licencia | Clonacion de voz | Disponibilidad |
+|---|---|---|---|---|---|
+| Pocket Ayaka | 18,9 M (model card) / 28,7 M (Hub) | zh, en | CC BY-NC 4.0 | No (voz fija) | Hugging Face, repo GitHub, ONNX |
+| kyutai/pocket-tts (modelo base) | No disponible | No disponible | No disponible | No disponible | Hugging Face |
+| IndexTTS2 (bilibili) | No disponible | No disponible | No disponible | No disponible | Usado por el autor para generar datos de entrenamiento |
 
 ## Limitaciones y advertencias
 
-- Voz única: no hay clonación de voz ni selección de hablante; la voz está fijada en los pesos.
-- Solo cubre mandarín e inglés; no se documenta soporte para otros idiomas.
-- La pronunciación de caracteres polifónicos del chino depende del diccionario de `pypinyin==0.55.0`; actualizar esa dependencia puede cambiar la salida.
-- Discrepancia entre los 18,9 M de parámetros de la model card y los 28.678.259 de los metadatos del Hub: conviene verificar el recuento real antes de dimensionar el despliegue.
-- No se han publicado benchmarks de calidad ni de latencia, por lo que no hay evidencia objetiva de fidelidad de la síntesis.
-- Requiere `trust_remote_code=True`, lo que implica ejecutar código del repositorio; hay que revisarlo antes de usarlo en producción.
-- Licencia CC-BY-4.0: permite uso comercial con atribución, pero exige acreditar al autor y no admite restricciones adicionales sobre el material derivado.
-- El modelo tiene 0 descargas y 0 likes en el Hub y fue creado en diciembre de 2026, por lo que no hay historial de uso ni validación comunitaria.
-- No se documentan mecanismos de seguridad frente a texto malicioso ni límites de longitud de entrada; el comportamiento con entradas muy largas no está descrito.
+- Licencia restrictiva: CC BY-NC 4.0 excluye cualquier uso comercial de pesos y codigo del proyecto. El codigo heredado de Pocket TTS mantiene licencia MIT, pero el modelo entrenado queda bajo la licencia no comercial.
+- Derechos de propiedad intelectual de terceros: la voz reproduce a Kamisato Ayaka de *Genshin Impact*; los derechos pertenecen a miHoYo/HoYoverse y a la actriz de doblaje, y la licencia no concede ningun derecho sobre el personaje ni sobre la voz.
+- Proyecto fan no oficial: no esta afiliado ni respaldado por miHoYo/HoYoverse ni por la actriz de voz. No debe emplearse para suplantar a personas.
+- Riesgo de alucinacion y artefactos de audio: al ser un modelo generativo con muestreo (`temperature` y `seed`), pueden aparecer inestabilidades en la prosodia o en la pronunciacion. Subir la temperatura incrementa la variabilidad; bajarla estabiliza, segun la documentacion del autor.
+- Dependencia critica de pypinyin 0.55.0: la version del diccionario de pypinyin determina la lectura de los polifonos en mandarin; cambiar la version puede alterar la pronunciacion.
+- Limitaciones de idioma: solo chino mandarin e ingles; no hay soporte documentado para otros idiomas o acentos.
+- Dependencia de `trust_remote_code`: la carga con transformers requiere ejecutar codigo remoto del repositorio, lo que implica revisar el codigo antes de usar en entornos sensibles.
+- Alcance reducido: no hay soporte de entrada de audio, control de emociones, cambios de voz ni transferencia de estilo; es un TTS de una sola voz fija.
+- Condiciones de uso adicionales: el autor remite a `NOTICE.md` y a la carpeta `licenses/` para conocer restricciones y licencias de terceros.
 
 ## Enlaces
 
 - Hugging Face: https://huggingface.co/puar-playground/pocket-ayaka
-- Repositorio de código: https://github.com/puar-playground/pocket-ayaka
+- Repositorio de codigo: https://github.com/puar-playground/pocket-ayaka
 - Modelo base: https://huggingface.co/kyutai/pocket-tts
+- Dataset de voz: https://huggingface.co/datasets/simon3000/genshin-voice
+- Licencia CC BY-NC 4.0: https://creativecommons.org/licenses/by-nc/4.0/
+- Documento de condiciones de uso: `NOTICE.md` y carpeta `licenses/` del repositorio

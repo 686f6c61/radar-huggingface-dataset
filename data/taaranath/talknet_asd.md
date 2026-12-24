@@ -2,50 +2,50 @@
 
 ## Resumen
 
-TalkNet_ASD es un repositorio publicado en Hugging Face por el usuario taaranath bajo el identificador `taaranath/TalkNet_ASD`. Por el nombre del identificador, el contenido apunta a TalkNet aplicado a la tarea de deteccion de actividad de habla (ASD, Active Speaker Detection), un problema de vision por computador y audio que consiste en determinar, en un video con varias personas, quien esta hablando en cada instante. La model card publicada es practicamente vacia: solo contiene la declaracion de licencia MIT, sin descripcion tecnica, sin arquitectura declarada, sin datos de entrenamiento ni resultados.
+TalkNet-ASD es un modelo de deteccion de hablante activo (active speaker detection) audiovisual, desarrollado por Ruijie Tao, Zexu Pan, Rohan Kumar Das, Xinyuan Qian, Mike Zheng Shou y Haizhou Li en la National University of Singapore, y presentado en el paper "Is Someone Speaking? Exploring Long-term Temporal Features for Audio-visual Active Speaker Detection" (ACM MM 2021). El modelo recibe fotogramas de video con rostros y audio para determinar, en cada instante, que persona del plano esta hablando.
 
-El repositorio no registra descargas ni "likes" en el momento de la consulta, no tiene pipeline declarado y no incluye metadatos de idioma. No se dispone de informacion sobre parametros, contexto, formatos de pesos ni requisitos de ejecucion. Esta ficha se redacta, por tanto, con la informacion estrictamente disponible y marca como "no disponible" todos los campos que el autor no ha documentado.
+Esta ficha concreta corresponde a un espejo (mirror) creado por el usuario taaranath en Hugging Face que redistribuye el checkpoint original `pretrain_TalkSet.model` sin modificaciones. El proposito del espejo es simplemente mejorar la disponibilidad del peso, ya que la distribucion original se hacia via Google Drive, que puede resultar poco fiable. El peso original fue entrenado sobre el dataset TalkSet y el modelo se centra en explorar caracteristicas temporales de largo alcance combinando modalidadaes de audio y video.
 
-A pesar de la escasez de metadatos, el modelo es relevante como ejemplo de publicacion de pesos de investigacion en Hugging Face sin documentacion asociada, y como punto de partida para quien necesite un detector de hablante activo basado en TalkNet. Cualquier uso en produccion exige verificar el contenido real del repositorio (archivos de pesos, configuracion y codigo) antes de integrarlo.
+Es relevante para desarrolladores que necesitan un componente de diarizacion visual para pipelines de video (reuniones, retransmisiones, analisis de contenido) y para investigadores que quieren reproducir o extender el trabajo de TalkNet-ASD sin depender de enlaces externos poco estables.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | no disponible (el identificador sugiere TalkNet, red neuronal para deteccion de hablante activo) |
+| Arquitectura | Red neuronal audiovisual con extraccion de caracteristicas temporales de largo alcance (TalkNet-ASD) |
 | Parametros totales | no disponible |
 | Parametros activos | no disponible |
 | Longitud de contexto | no disponible |
 | Tipos de cuantizacion | no disponible |
-| Idiomas soportados | no disponible |
+| Idiomas soportados | no disponibles |
 | Licencia | MIT |
-| Formato de pesos | no disponible |
+| Formato de pesos | Checkpoint nativo (`pretrain_TalkSet.model`), compatible con el codigo de TalkNet-ASD |
+| Tamano del repositorio | 0.1 GB |
 
 ## Arquitectura y entrenamiento
 
-La model card no describe la arquitectura. El identificador `TalkNet_ASD` sugiere que se trata de una implementacion de TalkNet, un modelo de deteccion de hablante activo que combina caracteristicas visuales (rostro y labios) con caracteristicas de audio para clasificar, fotograma a fotograma, si una persona concreta esta hablando. Sin embargo, esta afirmacion es una inferencia a partir del nombre y no esta confirmada por la documentacion del repositorio.
+TalkNet-ASD es un modelo audiovisual para la tarea de active speaker detection (ASD). Segun el titulo y la motivacion del paper, su contribucion principal es el modelado de caracteristicas temporales de largo alcance, que combina informacion visual (rostros detectados en los fotogramas) y auditiva (caracteristicas del audio) para predecir si un sujeto concreto esta hablando o no en un instante dado. El modelo fue entrenado sobre el dataset TalkSet, que da nombre al checkpoint redistribuido `pretrain_TalkSet.model`.
 
-No hay informacion sobre el numero de parametros, la composicion del dataset de entrenamiento, el numero de tokens o fotogramas procesados, ni sobre si se aplicaron tecnicas de ajuste fino supervisado, aprendizaje contrastivo o entrenamiento multi-etapa. Tampoco se documentan innovaciones tecnicas como atencion lineal, decodificacion especulativa u otras.
+El detector original fue presentado como comunicacion oral en ACM Multimedia 2021. En la informacion disponible no se detalla el numero de parametros, la composicion exacta del dataset de entrenamiento, la cantidad de horas de audio o video utilizadas, ni si se aplico tecnicas de refinamiento como RLHF o DPO (ambas propias de modelos de lenguaje y no aplicables directamente a este dominio).
 
 ## Capacidades
 
-- Deteccion de hablante activo (inferida del identificador): clasificacion de que persona habla en cada instante de un video.
-- Procesamiento conjunto de audio y video: la tarea ASD requiere sincronizar la pista de audio con los fotogramas.
-- No se documenta generacion de texto, razonamiento, codigo ni matematicas.
-- No se documenta soporte de tool calling ni function calling.
-- No se documenta soporte de agentes ni razonamiento multi-paso.
-- Capacidades multilingues: no disponibles.
-- Capacidades especiales (modo thinking, vision, audio): no disponibles en la model card.
+- Deteccion de hablante activo audiovisual (active speaker detection) a partir de fotogramas de video y audio.
+- Asociacion de identidad visual (rostros detectados) con la actividad vocal en el tiempo.
+- Analisis de caracteristicas temporales de largo alcance, segun la propuesta del paper.
+- No es un modelo generativo de texto, codigo ni imagen; no soporta tool calling, no dispone de modo de razonamiento (etiquetas think), ni de capacidades multilingues en el sentido de modelos de lenguaje.
+- El modelo no incorpora vision generativa ni audio generativo; su salida es una prediccion de actividad del hablante.
 
 ## Casos de uso
 
-- Etiquetado automatico de videos de reuniones: el modelo podria utilizarse para marcar que participante habla en cada segmento de una grabacion, lo que facilita la generacion de transcripciones con hablante identificado. Es adecuado porque la tarea ASD resuelve precisamente la asignacion de turnos de palabra en escenas con varias personas.
-- Indexacion y busqueda de contenido audiovisual: en un archivo de videos de entrevistas o debates, el detector permite construir un indice de quien habla y cuando, habilitando busquedas del tipo "intervenciones de la persona X". Requiere procesar el video fotograma a fotograma con el modelo.
-- Edicion automatica de podcasts grabados en video: el modelo permite recortar automaticamente los silencios o las intervenciones de un invitado concreto, ya que identifica los tramos de habla de cada persona.
-- Analisis de accesibilidad: generacion de subtitulos con identificacion de hablante para personas con discapacidad auditiva, usando la salida del detector para etiquetar cada linea de la transcripcion.
-- Investigacion en sincronizacion audiovisual: el modelo puede servir como linea base para experimentos de deteccion de hablante activo, comparando su rendimiento con otros metodos sobre el mismo conjunto de videos.
-- Control de calidad de grabaciones de clases o conferencias: detectar si el ponente esta hablando o en silencio permite generar metricas de tiempo efectivo de intervencion por participante.
-- Integracion en pipelines de analisis de reuniones: combinado con un sistema de reconocimiento automatico del habla, el detector asigna cada transcripcion al hablante correcto, lo que es util en actas automaticas y resumenes.
+- Segmentacion de video de reuniones: integrar el modelo en un pipeline que procese los fotogramas de una videoconferencia, detecte los rostros de los participantes y etiquete en cada fotograma quien esta hablando, para luego generar actas segmentadas por orador.
+- Indexacion de contenido audiovisual: etiquetar automaticamente en un catalogo de entrevistas, podcasts en video o retransmisiones que persona habla en cada tramo, facilitando busquedas por orador.
+- Diarizacion visual combinada con ASR: combinar las predicciones del modelo con un sistema de reconocimiento de voz para asociar transcripciones a cada persona del plano, mejorando la precision de la diarizacion cuando solo hay audio.
+- Edicion y postproduccion: usar el modelo para localizar planos donde un sujeto habla y priorizar el corte de camara (multicamara en entrevistas, debates o programas en directo).
+- Analisis de interaccion en entornos educativos: procesar clases grabadas para identificar que estudiante o ponente interviene en cada momento y estudiar patrones de participacion.
+- Investigacion en vision por computador: usar el checkpoint como referencia (baseline) para reproducir o comparar metodos de ASD sobre nuevos datasets, aprovechando que el peso esta disponible en Hugging Face sin depender de Google Drive.
+- Integracion en sistemas de videovigilancia con control de acceso por audio: filtrar quien habla en una sala para asociarlo a eventos de interes.
+- Pipeline de generacion de subtitulos asistida: etiquetar la pista de hablante para que el sistema de subtitulado asigne correctamente la etiqueta de orador.
 
 ## Benchmarks y rendimiento
 
@@ -53,33 +53,36 @@ No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible. El repositorio no declara parametros ni formato de pesos.
+- El repositorio ocupa 0.1 GB, lo que sugiere un checkpoint relativamente ligero, aunque no se proporciona el numero de parametros para estimar la VRAM con precision.
+- VRAM estimada para inferencia: no disponible.
 - GPU recomendadas: no disponible.
-- Compatibilidad con GPU de consumo: no disponible; no puede confirmarse sin conocer el tamano del modelo.
-- Opciones de despliegue: no disponible. No se documenta compatibilidad con vLLM, llama.cpp, Ollama, TGI ni otros motores.
-- Latencia y throughput estimados: no disponibles.
+- Cabia en consumer GPU: no disponible.
+- Opciones de despliegue: el modelo debe cargarse usando el codigo original de TalkNet-ASD (github.com/TaoRuijie/TalkNet-ASD). No se indica soporte para vLLM, llama.cpp, Ollama ni TGI, que son herramientas orientadas a modelos de lenguaje.
+- Latencia y throughput estimados: no disponible.
 
 ## Comparativa con modelos similares
 
-No se dispone de informacion suficiente para comparar este modelo con alternativas concretas. El repositorio no declara parametros, contexto, rendimiento ni formato de pesos, por lo que cualquier comparativa numerica seria especulativa. Como referencia cualitativa, la tarea de deteccion de hablante activo se aborda habitualmente con arquitecturas como TalkNet, ASDNet o variantes basadas en transformers audiovisuales, pero no hay datos en la informacion proporcionada para establecer una comparacion cuantitativa.
+| Modelo | Ambito | Contexto / modalidad | Licencia | Disponibilidad |
+|---|---|---|---|---|
+| TalkNet-ASD (este espejo) | Deteccion de hablante activo audiovisual | Audio + video | MIT | Hugging Face (mirror) y GitHub original |
+| TalkNet-ASD original | Deteccion de hablante activo audiovisual | Audio + video | MIT | GitHub (TaoRuijie/TalkNet-ASD) y Google Drive |
+| Otros modelos ASD | no disponible | no disponible | no disponible | no disponible |
 
-| Modelo | Parametros | Contexto | Rendimiento | Licencia | Disponibilidad |
-|---|---|---|---|---|---|
-| taaranath/TalkNet_ASD | no disponible | no disponible | no disponible | MIT | Hugging Face |
-| Alternativas ASD | no disponible | no disponible | no disponible | no disponible | no disponible |
+En la informacion proporcionada no se detallan otros modelos comparables de ASD con resultados numericos que permitan una comparativa cuantitativa.
 
 ## Limitaciones y advertencias
 
-- La model card esta practicamente vacia: no hay descripcion de arquitectura, entrenamiento ni uso previsto, lo que impide evaluar su idoneidad sin inspeccionar los archivos del repositorio.
-- No se documentan sesgos conocidos, pero un modelo de vision y audio puede heredar sesgos de los datos de entrenamiento en cuanto a genero, edad, etnia o calidad de la grabacion.
-- Riesgo de alucinacion: no aplica en el sentido de generacion de texto, pero si existe riesgo de falsos positivos y falsos negativos en la clasificacion de hablante activo, especialmente con ruido de fondo o solapamiento de voces.
-- Limitaciones de contexto o idioma: no disponibles. Al ser un modelo audiovisual, la dependencia del idioma es menor, pero no hay datos al respecto.
-- Restricciones de licencia: la licencia MIT permite uso comercial, modificacion y redistribucion con atribucion y sin garantia. Conviene conservar el aviso de copyright original.
-- Caveat para produccion: sin datos de rendimiento ni de requisitos de hardware, no se recomienda su despliegue en produccion sin una evaluacion previa sobre datos propios.
-- El repositorio registra cero descargas y cero "likes", lo que sugiere que no ha sido validado por la comunidad.
+- El espejo redistribuye pesos sin modificaciones; cualquier problema del modelo original (sesgos, errores) se hereda tal cual.
+- No es un modelo de lenguaje: no responde a instrucciones en lenguaje natural, no genera texto, codigo ni razonamiento. No debe evaluarse con benchmarks de LLM (MMLU, HumanEval, GSM8K).
+- No se dispone de informacion sobre sesgos de genero, edad o etnia en la deteccion de hablante activo.
+- El modelo depende de la deteccion previa de rostros y de la calidad del audio; en escenas con multiples rostros solapados, audio ruidoso o condiciones de iluminacion adversas el rendimiento puede degradarse, si bien esto es una consideracion general de la tarea y no se documenta aqui con datos.
+- La licencia MIT permite uso comercial y modificacion siempre que se conserve el aviso de copyright y la propia licencia.
+- El repositorio tiene 0 descargas y 0 likes en el momento de la consulta, lo que indica que no ha sido validado por la comunidad.
+- El uso del modelo requiere el codigo original de TalkNet-ASD; no se proporciona un pipeline `transformers` ni un formato universal (`safetensors`, GGUF, etc.) en la informacion disponible.
+- Al ser un mirror no oficial, la permanencia del repositorio depende del autor del espejo; el autor original puede solicitar su retirada.
 
 ## Enlaces
 
-- Repositorio en Hugging Face: https://huggingface.co/taaranath/TalkNet_ASD
-- Paper de TalkNet (referencia de la arquitectura sugerida por el nombre, no enlazado en la model card): no disponible en la informacion proporcionada.
-- Blog, demo o repositorio adicional: no disponible en la informacion proporcionada.
+- Hugging Face: https://huggingface.co/taaranath/TalkNet_ASD
+- Paper (arXiv): https://arxiv.org/abs/2107.06592
+- Codigo original: https://github.com/TaoRuijie/TalkNet-ASD

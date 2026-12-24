@@ -2,103 +2,102 @@
 
 ## Resumen
 
-Sitformer es un modelo de audio perceptual (Perceiver) para diarizacion de hablantes en audio binaural estereo, desarrollado por yhytoto12 como parte del proyecto SitCom (NeurIPS 2026). No es un modelo de lenguaje ni un sistema ASR autonomo: es un backbone de diarizacion streaming (Streaming Sortformer) afinado con un adaptador binaural y dos cabezas auxiliares que predicen actividad de voz por hablante, identificacion del portador (wearer) y direccion de llegada del habla (DOA). Su proposito es construir transcripciones situadas ricas (Rich Situated Transcription, RST) para asistencia de comunicacion en escenarios con multiples interlocutores.
+Sitformer es un modelo de diarización de hablantes con percepción binaural desarrollado por yhytoto12 (proyecto SitCom, con paper previsto en NeurIPS 2026). Predice la actividad vocal de cuatro espacios de hablante, la identidad del usuario que lleva el dispositivo (quien lleva el wearer) y la dirección del habla a partir de audio estéreo binaural. Es un fine-tuning del backbone NVIDIA NeMo `diar_streaming_sortformer_4spk-v2.1` y se distribuye en formato safetensors con la librería NeMo.
 
-El checkpoint deriva de nvidia/diar_streaming_sortformer_4spk-v2.1 y se entrena sobre los datasets sintetico y real SitCom-Syn y SitCom-Real, con 4.593 actualizaciones de optimizador en una epoca. La entrada es audio estereo a 16 kHz y la salida nominal es de 12,5 Hz por frame, con cuatro slots de hablante locales a cada grabacion. Su relevancia reside en combinar diarizacion, identificacion del usuario portador y localizacion espacial en un unico modulo, algo poco comun en modelos open source de diarizacion.
+El modelo resuelve un problema específico de la transcripción situada: en grabaciones de conversaciones multipartitas realizadas con auriculares o micrófonos binaurales, distinguir quién habla, si el hablante es el usuario propio y de qué dirección llega la voz. Es relevante porque combina estas tres señales en una única salida con tasa nominal de 12,5 Hz (actividad T×4, logits de identidad T×4 y logits de dirección T×8 sobre ocho bins de azimut), lo que permite alimentar pipelines de transcripción rica (RST) con el hablante identificado como `ego`.
+
+Tiene 118.125.092 parámetros totales, el repositorio ocupa 0,5 GB y el único idioma declarado es inglés. El modelo se usa como componente de un sistema mayor junto con un ASR multitrusted (Parakeet) y un Responder basado en Qwen3.5-4B, ambos descargas separadas.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Perceiver de audio con backbone Streaming Sortformer (fine-tuned) y adaptador binaural |
+| Arquitectura | Perceiver para diarización binaural sobre backbone sortformer compatible con NeMo |
 | Parametros totales | 118.125.092 |
 | Parametros activos | no disponible (no es MoE) |
-| Longitud de contexto | no disponible (procesa audio en chunks; salida nominal a 12,5 Hz) |
+| Longitud de contexto | no disponible (procesa audio por chunks; tasa nominal de salida 12,5 Hz) |
 | Tipos de cuantizacion | no disponible |
-| Idiomas soportados | en |
-| Licencia | sitcom-research-use-only (uso solo para investigacion); backbone bajo NVIDIA Open Model License |
-| Formato de pesos | safetensors (libreria NeMo; 1.004 entradas de estado, sin conversion de dtype) |
+| Idiomas soportados | en (inglés) |
+| Licencia | sitcom-research-use-only (componentes SitCom); backbone bajo NVIDIA Open Model License |
+| Formato de pesos | safetensors (NeMo checkpoint) |
+| Entrada | audio estéreo a 16 kHz, orden izquierda/derecha |
+| Salidas | `activity` T×4, `self_logits` T×4, `doa_logits` T×8 |
+| Modelo base | nvidia/diar_streaming_sortformer_4spk-v2.1 |
+| Librería | nemo (loader `sitformer`, no `AutoModel`) |
 
 ## Arquitectura y entrenamiento
 
-El modelo parte del checkpoint nvidia/diar_streaming_sortformer_4spk-v2.1, un sistema de diarizacion streaming para hasta cuatro hablantes, y le anade un adaptador binaural y dos cabezas auxiliares: una para identificacion del portador (self_logits) y otra para direccion de llegada (doa_logits). La entrada es audio estereo a 16 kHz en orden izquierda/derecha. El modelo procesa grabaciones en chunks, no sesiones continuas de microfono, y produce tres salidas: `activity` (T × 4, probabilidades de actividad de voz por slot), `self_logits` (T × 4, logits de identificacion del portador) y `doa_logits` (T × 8, logits de direccion sobre ocho bins de azimut por frame, no por hablante).
+Sitformer es un fine-tuning del modelo de diarización streaming de NVIDIA (`diar_streaming_sortformer_4spk-v2.1`), adaptado a audio binaural mediante un componente denominado Perceiver. La arquitectura subyacente es la de SortFormer, orientada a diarización streaming con salida de actividad por espacios de hablante; aquí se le añaden cabeceras que producen, por cada fotograma, probabilidades de actividad vocal para cuatro espacios de hablante (nombres locales a cada grabación), logits de identificación del wearer (`self_logits`) y logits de dirección del habla sobre ocho bins de azimut (`doa_logits`). Los logits de dirección son por fotograma, no por hablante.
 
-El entrenamiento se realizo durante una epoca sobre la mezcla sintetica y real de SitCom, con 4.593 actualizaciones de optimizador y pesos de perdida de 0,1 tanto para DOA como para SELF. No se especifica en la informacion disponible si hubo RLHF, DPO u otras tecnicas de alineacion. El checkpoint exportado contiene unicamente tensores del modelo y conserva las 1.004 entradas de estado sin conversion de tipo.
+El modelo no genera texto por sí solo: es un componente de un pipeline. Para la transcripción rica (Rich Situated Transcription, RST) se combina con un ASR multitrusted Parakeet inicializado desde el checkpoint NeMo original, y las preguntas se responden con un modelo Responder basado en Qwen3.5-4B. No se detalla en la información disponible el número de tokens de audio, la composición del dataset de entrenamiento ni si hubo etapas de RLHF/DPO. El proyecto de referencia es SitCom, con paper previsto en NeurIPS 2026.
 
 ## Capacidades
 
-- Diarizacion de hablantes en streaming para hasta cuatro slots por grabacion, con slots locales a cada audio.
-- Identificacion del portador (wearer) mediante logits `self_logits`, que distinguen la voz del usuario que lleva el dispositivo.
-- Estimacion de direccion de llegada del habla (DOA) sobre ocho bins de azimut por frame a partir de audio binaural estereo.
-- Deteccion de actividad de voz por hablante (`activity`).
-- Integracion con un modelo ASR multi-hablante (Parakeet) para producir transcripciones situadas ricas (RST) con turnos de hablante temporizados y etiqueta `ego` para el portador.
-- Integracion posterior con Qwen3.5-4B (Responder) para responder preguntas sobre la transcripcion; ninguno de estos dos modelos esta incluido en este checkpoint.
-- Capacidad multilingue: no disponible; el modelo esta etiquetado solo para ingles.
-- Soporte de tool calling, agentes y vision: no disponible (no es un modelo de lenguaje).
+- Diarización de hablantes con hasta cuatro espacios de hablante por grabación (identificadores locales).
+- Detección de actividad vocal (probabilidades por hablante y fotograma).
+- Identificación del usuario que lleva el dispositivo (`self_logits`, wearer identity).
+- Estimación de dirección del habla (direction of arrival) sobre ocho bins de azimut.
+- Procesamiento de audio estéreo binaural a 16 kHz con tasa nominal de salida de 12,5 Hz.
+- Integración con ASR multitrusted Parakeet para transcripción rica con hablantes etiquetados (`ego` para el wearer).
+- Componente de respuesta a preguntas sobre la transcripción vía el Responder (Qwen3.5-4B, descarga separada).
+- Único idioma declarado: inglés.
 
 ## Casos de uso
 
-- Asistencia a personas con discapacidad auditiva en conversaciones grupales: el modelo identifica quien habla, cual es la voz del propio usuario y desde que direccion llega el habla, lo que permite renderizar la conversacion en un dispositivo portatil con indicaciones espaciales.
-- Transcripcion de reuniones en entornos presenciales: combinado con Parakeet, genera un `rst.json` con turnos temporizados y atribucion de hablante, util para actas automaticas donde importa saber quien dijo que.
-- Investigacion en diarizacion egocentrica: sirve como modulo base para experimentos sobre comunicacion situada, con evaluacion mediante el benchmark SitCom-Bench y las metricas Spatial EMD, Wearer F1, DER y cpWER.
-- Sistemas de captura de audio en primera persona (wearables, gafas inteligentes): el modelo procesa audio estereo de 16 kHz en chunks y distingue al portador de los interlocutores, lo que facilita filtrar la voz propia en grabaciones.
-- Analisis de escenas conversacionales con localizacion espacial: la salida DOA por frame permite asociar el habla a posiciones fisicas aproximadas en ocho direcciones, aplicable a estudios de interaccion social o robos de atencion.
-- Evaluacion comparativa de modelos de diarizacion: al estar afinado sobre un backbone publico de NVIDIA, permite medir la ganancia de anadir adaptacion binaural y cabezas auxiliares frente al modelo base en condiciones controladas.
+- Transcripción de reuniones multipartitas grabadas con auriculares binaurales: el modelo separa hasta cuatro hablantes y marca al usuario propio como `ego`, facilitando la creación de actas atribuidas.
+- Asistentes de comunicación situada para entornos con ruido: al estimar la dirección del habla y la actividad de cada hablante, el sistema puede priorizar visualmente o en audio al interlocutor hacia el que se mira o se habla.
+- Atención al cliente presencial con dispositivo wearable: permite registrar y transcribir la conversación cliente-agente y distinguir quién ha dicho cada intervención.
+- Análisis de grabaciones de campo (periodismo, etnografía): el modelo entrega la estructura de quién habla cuándo y desde qué dirección, útil para etiquetado posterior y búsqueda.
+- Accesibilidad auditiva: con `self_logits` y `doa_logits` se puede resaltar la voz del interlocutor principal y su dirección, apoyando a personas con hipoacusia.
+- Investigación en diálogo multimodal: el dataset SitCom-Bench y el pipeline RST permiten entrenar/evaluar sistemas de asistencia conversacional situada que combinan diarización binaural y preguntas en lenguaje natural.
+- Integración en pipelines de datos para modelos de lenguaje: la salida (actividad, identidad, dirección) sirve de señal auxiliar para segmentación y etiquetado de corpus de audio.
 
 ## Benchmarks y rendimiento
 
-Resultados del sistema completo Sitformer publicados en la Tabla 3(a) del paper (conjunto "All"):
-
-| Metrica | Resultado |
-|---|---:|
-| Spatial EMD (menor es mejor) | 39,32° |
-| Wearer F1 (mayor es mejor) | 84,57% |
-| Diarization error rate (menor es mejor) | 25,17% |
-| cpWER con Parakeet (menor es mejor) | 60,87% |
-
-Estos resultados corresponden al sistema completo descrito en el paper, no al ejemplo de inferencia incluido en la model card. No se han publicado en la informacion disponible comparativas numericas con modelos alternativos.
+No se han publicado resultados de benchmarks en la información disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible de forma explicita; con 118 millones de parametros en precision completa (fp32) el peso ronda los 0,47 GB, y el tamano del repositorio es de 0,5 GB, por lo que la inferencia cabe holgadamente en GPUs de consumo.
-- GPU recomendadas: no se especifican en la informacion disponible; el ejemplo de la model card ejecuta en CPU (`device="cpu"`), y el flujo de transcripcion con Parakeet requiere una GPU NVIDIA (`--device cuda`).
-- Cabe en GPU de consumo: si, dado el tamano de 118 millones de parametros; no se indican modelos concretos.
-- Opciones de despliegue: libreria NeMo y el loader propio del proyecto (`sitformer.Sitformer.from_pretrained`), no Transformers AutoModel; la transcripcion se lanza con el comando `sitformer-infer` del repositorio HS-YN/SitCom.
+- VRAM estimada: no disponible de forma explícita; con 118 millones de parámetros y pesos en safetensors (repo de 0,5 GB), la inferencia cabe holgadamente en GPU de consumo y en CPU.
+- El ejemplo de la model card ejecuta el Perceiver en `device="cpu"` para un audio de 30 segundos.
+- Para el pipeline completo de transcripción RST se requiere NVIDIA GPU (`--device cuda`) según las instrucciones del repositorio; el ASR Parakeet y el Responder Qwen3.5-4B son descargas separadas y añaden requisitos propios (el Responder, al tener 4B parámetros, necesita GPU).
+- GPU recomendadas: no disponibles; cualquier GPU NVIDIA con CUDA es suficiente para el pipeline, y el modelo Perceiver por sí solo funciona en CPU.
+- Opciones de despliegue: librería NeMo con el loader propio `sitformer` (no `AutoModel` de Transformers) y el CLI `sitformer-infer` del repositorio HS-YN/SitCom. No se documenta soporte para vLLM, llama.cpp, Ollama ni TGI (no son aplicables a este modelo de diarización).
 - Latencia y throughput: no disponibles.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto / tarea | Capacidades | Licencia | Disponibilidad |
+| Modelo | Parametros | Contexto / tarea | Idiomas | Licencia | Notas |
 |---|---|---|---|---|---|
-| Sitformer (yhytoto12) | 118.125.092 | Diarizacion streaming, audio estereo 16 kHz, salida a 12,5 Hz | Diarizacion 4 hablantes, identificacion de portador, DOA binaural | sitcom-research-use-only | Hugging Face, libreria NeMo |
-| nvidia/diar_streaming_sortformer_4spk-v2.1 | no disponible | Diarizacion streaming 4 hablantes | Diarizacion (sin binaural ni DOA) | NVIDIA Open Model License | Hugging Face, NeMo |
-| Parakeet (multi-talker) | no disponible | ASR multi-hablante | Transcripcion | no disponible en la informacion | Requerido aparte para RST |
-| Qwen3.5-4B (Responder) | no disponible | Responder preguntas sobre la transcripcion | Razonamiento sobre texto | no disponible en la informacion | Requerido aparte para preguntas |
-
-La comparativa se limita a los modelos mencionados en la model card; no se dispone de datos de otros sistemas de diarizacion binaural comparables en la informacion proporcionada.
+| Sitformer (este) | 118.125.092 | Diarización binaural + wearer + DOA, salida 12,5 Hz | en | sitcom-research-use-only (SitCom) + NVIDIA Open Model License (backbone) | Fine-tuning de `nvidia/diar_streaming_sortformer_4spk-v2.1` |
+| nvidia/diar_streaming_sortformer_4spk-v2.1 | no disponible | Diarización streaming hasta 4 hablantes | no disponible | NVIDIA Open Model License | Backbone base; no incorpora salida binaural ni identificación de wearer ni DOA |
+| no disponible | no disponible | no disponible | no disponible | no disponible | No se han identificado en la información disponible otros modelos comparables con diarización binaural + DOA + identificación de wearer |
 
 ## Limitaciones y advertencias
 
-- No es un modelo autonomo de ASR ni de chat: requiere Parakeet para transcribir y Qwen3.5-4B para responder preguntas; ninguno se incluye en el checkpoint.
-- Licencia restrictiva: `sitcom-research-use-only` para las contribuciones SitCom, lo que impide uso comercial sin autorizacion; el backbone NVIDIA mantiene su propia licencia (NVIDIA Open Model License).
-- Mas de cuatro hablantes, solapamiento de voces y desajustes acusticos pueden provocar errores.
-- La API procesa grabaciones en chunks, no sesiones continuas de microfono.
-- La salida DOA se calcula por frame y no por hablante, por lo que no atribuye direccion a cada interlocutor individual.
-- Los slots de hablante son locales a cada grabacion; no hay identificacion persistente entre audios.
-- Solo soporta ingles segun las etiquetas del modelo.
-- Riesgo de alucinacion: no aplica como modelo generativo, pero las metricas de diarizacion (DER 25,17%) y transcripcion (cpWER 60,87%) indican errores sustanciales en condiciones reales.
-- Advertencia de privacidad: obtener consentimiento antes de grabar y proteger el audio y las transcripciones.
-- Los resultados de benchmarks provienen del paper y no de los ejemplos de inferencia de la model card.
+- Dataset de audio limitado a 16 kHz estéreo en orden izquierda/derecha; entradas monocanal o con otra tasa requieren preprocesado.
+- Los espacios de hablante son locales a cada grabación: no hay identidad persistente entre sesiones.
+- Más de cuatro hablantes, solapamientos de voz y acústicas desconocidas pueden causar errores.
+- La API procesa las grabaciones por chunks, no como stream de micrófono en vivo.
+- Para consultas en tiempo real, debe usarse solo el audio hasta el instante de la pregunta (advertencia explícita de la model card).
+- Único idioma declarado: inglés; el rendimiento en otros idiomas no está respaldado.
+- Licencia `sitcom-research-use-only` para las contribuciones de SitCom: restringe el uso a investigación; el backbone NVIDIA mantiene la NVIDIA Open Model License. Verificar términos exactos en `LICENSE.md` y `Notice.txt` antes de cualquier uso comercial.
+- Riesgo de alucinación: al ser un componente de diarización, el riesgo no es de generación de texto, sino de falsos positivos/negativos en actividad vocal, identificación de wearer y estimación de dirección, que se propagan al pipeline RST.
+- Requisito de consentimiento: la model card indica obtener consentimiento antes de grabar y proteger tanto el audio como las transcripciones.
+- El modelo se carga con el loader propio del proyecto (`sitformer`), no con `AutoModel` de Transformers; usar el loader incorrecto provoca fallos.
+- El pipeline completo depende de descargas y repositorios externos (Parakeet vía NeMo, Responder Qwen3.5-4B, repositorio HS-YN/SitCom), lo que añade complejidad operativa y riesgos de versionado.
 
 ## Enlaces
 
-- Hugging Face: https://huggingface.co/yhytoto12/Sitformer
+- Modelo en Hugging Face: https://huggingface.co/yhytoto12/Sitformer
 - Proyecto SitCom: https://hs-yn.github.io/SitCom/
 - Repositorio GitHub: https://github.com/HS-YN/SitCom
-- Instrucciones Sitformer: https://github.com/HS-YN/SitCom/blob/main/sitformer/README.md
-- Instrucciones Responder: https://github.com/HS-YN/SitCom/tree/main/sitformer
+- Instrucciones de instalación Audio → RST: https://github.com/HS-YN/SitCom/blob/main/sitformer/README.md#installation
+- Instrucciones del Responder: https://github.com/HS-YN/SitCom/tree/main/sitformer
 - Dataset SitCom-Bench: https://huggingface.co/datasets/yhytoto12/SitCom-Bench
-- Dataset SitCom-Syn: https://huggingface.co/datasets/yhytoto12/SitCom-Syn
-- Dataset SitCom-Real: https://huggingface.co/datasets/yhytoto12/SitCom-Real
-- Ejemplo de audio: https://huggingface.co/datasets/yhytoto12/SitCom-Bench/blob/main/examples/original.wav
+- Audio de ejemplo: https://huggingface.co/datasets/yhytoto12/SitCom-Bench/blob/main/examples/original.wav
 - Modelo base: https://huggingface.co/nvidia/diar_streaming_sortformer_4spk-v2.1
+- Licencia SitCom: https://huggingface.co/yhytoto12/Sitformer/blob/main/LICENSE.md
+- NVIDIA Open Model License: https://huggingface.co/yhytoto12/Sitformer/blob/main/NVIDIA-Open-Model-License.pdf
+- Notice: https://huggingface.co/yhytoto12/Sitformer/blob/main/Notice.txt
+- Paper (NeurIPS 2026): Yun et al., "SitCom: Scaling Egocentric Multi-Party Spoken Dialogue for Situated Communication Assistance" (referencia bibliográfica en la model card, sin URL directa).

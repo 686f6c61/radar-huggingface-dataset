@@ -2,89 +2,82 @@
 
 ## Resumen
 
-Rep4Act-Asymmetric-MMDiT-4B-FM-FD-Pretrained-100k-seed0 es un modelo de robótica publicado por el laboratorio snupilab en Hugging Face. Se trata de un checkpoint de preentrenamiento (100k pasos, semilla 0) de una arquitectura multimodal de difusión basada en transformer, denominada MMDiT (Multi-Modal Diffusion Transformer) y descrita como "asimétrica" en el nombre del modelo. El pipeline declarado en la ficha de Hugging Face es `robotics`, lo que sitúa al modelo en el ámbito de la robótica y el aprendizaje por imitación, y no en el de los modelos de lenguaje conversacionales.
+Rep4Act-Asymmetric-MMDiT-4B-FM-FD-Pretrained-100k-seed0 es un checkpoint preentrenado de robótica desarrollado por el grupo SnupiLab y publicado en Hugging Face el 14 de noviembre de 2026. Se trata de un modelo de difusión para acciones (*action diffusion*) basado en un DiT multimodal asimétrico, orientado a la generación de trayectorias y acciones de control en tareas de manipulación y locomoción robótica.
 
-El identificador "FM-FD" sugiere un esquema de entrenamiento con flujo de movimiento (flow matching) y destilación de flujo (flow distillation), y "Rep4Act" apunta a una representación intermedia orientada a la acción (representation for action). El checkpoint contiene 5.840.181.793 parámetros en formato safetensors, lo que lo sitúa en la categoría de 4-6B pese a que el nombre comercial diga "4B". El repositorio ocupa 19,7 GB.
+El nombre del repositorio indica que corresponde a la variante "4B" de la familia Rep4Act, con modo de entrenamiento *FM-FD* (probablemente *flow matching / flow diffusion* o *forward/feedback*, sin confirmación en la documentación disponible) y un presupuesto de entrenamiento de 100.000 pasos con semilla 0. El modelo forma parte de una familia de checkpoints preentrenados que la librería Rep4Act emplea como base para *fine-tuning* en tareas robóticas concretas.
 
-La relevancia del modelo es acotada: se trata de un checkpoint intermedio de investigación, con cero descargas y cero likes en el momento de la consulta, acceso restringido (gated) y sin licencia ni idiomas declarados. No es un modelo listo para producción ni para uso general; su interés es exclusivamente para investigadores que quieran reproducir o continuar el preentrenamiento de políticas robóticas multimodales.
+Su relevancia radica en que propone una arquitectura de política robótica genérica basada en *diffusion transformers* que combina observación visual y estado propioceptivo, con pesos publicados en safetensors y un tamaño de repositorio de 19,7 GB. La información pública disponible es limitada: la model card no detalla arquitectura interna, dataset ni métricas, y el acceso está restringido a usuarios que acepten las condiciones en el Hub.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | MMDiT (Multi-Modal Diffusion Transformer) asimétrica, con flow matching y flow distillation segun el nombre del checkpoint |
-| Parametros totales | 5.840.181.793 |
-| Parametros activos | no disponible (no se indica que sea MoE) |
+| Arquitectura | Action DiT multimodal asimetrico (MMDiT) con difusion de acciones; detalles internos no disponibles |
+| Parametros totales | 5.840.181.793 (~5,84 B segun metadatos del Hub) |
+| Parametros activos | no disponible |
 | Longitud de contexto | no disponible |
-| Tipos de cuantizacion | no disponible |
-| Idiomas soportados | no disponible |
+| Tipos de cuantizacion | no disponible (solo se publican pesos en safetensors; no se indica GGUF ni cuantizaciones) |
+| Idiomas soportados | no disponibles (modelo de robótica, no de lenguaje natural) |
 | Licencia | no disponible |
 | Formato de pesos | safetensors |
 
 ## Arquitectura y entrenamiento
 
-La información disponible indica que el modelo pertenece a la familia MMDiT, un transformer de difusión multimodal en el que las modalidades (típicamente imagen/observación y texto/instrucción) se procesan con ramas separadas y se combinan mediante atención conjunta. El calificativo "asimétrico" sugiere que las dos ramas no tienen la misma profundidad ni el mismo ancho, aunque no se detalla la configuración exacta. El sufijo "FM-FD" apunta a flow matching como objetivo de entrenamiento y a flow distillation como técnica de aceleración o destilación, y "Rep4Act" a una representación latente orientada a la predicción de acciones.
+El modelo sigue el paradigma de *action diffusion transformer*: un DiT que genera secuencias de acciones robóticas mediante un proceso de difusión o *flow matching*, condicionado por observaciones multimodales (imágenes y estado propioceptivo). La etiqueta "Asymmetric-MMDiT" sugiere un diseño multimodal asimétrico en el que las ramas de visión y estado tienen configuraciones o capacidades distintas dentro del transformer; sin embargo, ni el número de capas, ni la dimensión del modelo, ni el número de cabezas de atención están publicados.
 
-El checkpoint corresponde a un preentrenamiento de 100.000 pasos con semilla 0 ("Pretrained-100k-seed0"), lo que indica que existen o existirán otras semillas y longitudes de entrenamiento. No se especifica el número de tokens o trayectorias de entrenamiento, la composición del dataset, ni si hubo etapas de ajuste fino supervisado, RLHF o DPO. Tampoco se documentan innovaciones adicionales como decodificación especulativa o atención lineal. Toda la información sobre datos de entrenamiento y receta debe considerarse no disponible.
+El sufijo "Pretrained-100k-seed0" indica que el checkpoint corresponde a un preentrenamiento de 100.000 pasos con la semilla 0, probablemente sobre un corpus amplio de demostraciones robóticas sin especificar. No hay información pública sobre el número de tokens, la composición del dataset, si se aplicó RLHF/DPO ni sobre innovaciones concretas (decodificación especulativa, atención lineal, etc.). La librería asociada, Rep4Act, se presenta como el marco de referencia para cargar y ejecutar este checkpoint, pero los detalles técnicos de la misma no están disponibles en la información proporcionada.
 
 ## Capacidades
 
-- Modelo de robótica orientado a políticas de acción, no a generación de texto libre.
-- Procesamiento multimodal de observaciones (imagen) y posibles instrucciones, según la arquitectura MMDiT.
-- Generación de acciones mediante difusión con flow matching, adecuada para control continuo.
-- Preentrenamiento de representaciones para aprendizaje por imitación ("Rep4Act").
-- Soporte de tool calling / function calling: no disponible.
-- Soporte de agentes y razonamiento multi-paso: no disponible.
-- Capacidades multilingües: no disponible.
-- Modo de pensamiento, visión o audio como capacidades de propósito general: no disponible.
+- Generación de acciones y trayectorias robóticas mediante muestreo por difusión (inferencia iterativa o *flow matching*).
+- Condicionamiento multimodal: el nombre "MMDiT" indica entrada conjunta de observaciones visuales y estado del robot, aunque los detalles de las entradas y salidas no están documentados.
+- Pensado para *fine-tuning* en tareas de manipulación, locomoción y control continuo en robótica.
+- Compatible con el ecosistema de la librería Rep4Act ("pretraining" como tag).
+- No se documenta soporte de *tool calling*, agentes multimodales, razonamiento simbólico ni capacidades multilingües.
+- No se documentan capacidades de visión generativa, audio ni *thinking mode*.
 
 ## Casos de uso
 
-- Investigación en aprendizaje por imitación: usar el checkpoint como inicialización para ajustar políticas de manipulación robótica con datasets propios, aprovechando el preentrenamiento de 100k pasos.
-- Reproducción de experimentos: dado el sufijo "seed0", sirve como punto de partida para comparar variabilidad entre semillas en el preentrenamiento de políticas MMDiT.
-- Estudio de flow distillation: el sufijo "FD" permite analizar el efecto de la destilación de flujo sobre la calidad de las trayectorias generadas frente a un modelo solo con flow matching.
-- Benchmarking de arquitecturas de difusión para robótica: comparar MMDiT asimétrico frente a políticas basadas en transformers autorregresivos o en DDPM clásicos.
-- Desarrollo de sistemas de control visomotor: integrar el modelo en un bucle de control que reciba imágenes de cámara y emita acciones continuas, siempre en entorno de laboratorio.
-- Base para ablaciones de representación: evaluar si la representación "Rep4Act" mejora la transferencia a tareas nuevas respecto a representaciones genéricas.
-- Docencia y formación: utilizar el checkpoint como ejemplo didáctico de pipeline de difusión multimodal aplicado a robótica.
+- Base para *fine-tuning* en manipulación robótica: cargar el checkpoint preentrenado y ajustarlo con demostraciones específicas de una tarea (por ejemplo, apilar cubos o abrir cajones) para obtener políticas de control en un brazo robótico.
+- Inicialización de políticas para robots de investigación: usar los 100.000 pasos de preentrenamiento como punto de partida en entornos como Meta-World, RoboCasa o LIBERO cuando se disponga de pocas demos por tarea.
+- Control de robots móviles en trayectorias continuas: el modelo de difusión permite generar acciones suaves y multimodales adecuadas para navegación y locomoción, aprovechando su naturaleza de *action diffusion*.
+- Simulación a gran escala: integrar el checkpoint en pipelines de simulación para generar políticas preliminares antes de transferir a hardware real, reduciendo el coste de ingeniería de recompensas.
+- Evaluación comparativa de arquitecturas DiT multimodales: servir como referencia "seed0" para reproducir experimentos de ablación en la familia Rep4Act (variantes FM/FD, tamaño 4B).
+- Investigación en políticas asimétricas de fusión visión-estado: utilizar este checkppoint como base para estudiar cómo distintas configuraciones de las ramas visual y propioceptiva afectan al rendimiento en control.
+- Generación de datos sintéticos de acciones: muestrear trayectorias del modelo para aumentar datasets de entrenamiento en escenarios simulados.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la información disponible.
+No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia en fp16/bf16: aproximadamente 11,7 GB solo para pesos (5,84B × 2 bytes), más activaciones y buffers de difusión; en la práctica, se recomienda al menos 24 GB para trabajar con comodidad.
-- VRAM estimada en fp32: aproximadamente 23,4 GB solo para pesos.
-- GPU recomendadas: A100 40/80 GB, H100, L40S o RTX 4090 (24 GB) para inferencia en precisión reducida.
-- ¿Cabe en GPU de consumo? Sí, en RTX 4090 (24 GB) en bf16 con margen ajustado; en GPUs de 16 GB requeriría cuantización o descarga parcial de capas, no documentada.
-- Opciones de despliegue: no se documentan integraciones con vLLM, llama.cpp, Ollama o TGI; al ser un modelo de difusión para robótica, el despliegue habitual sería mediante PyTorch y un servidor de inferencia propio.
-- Latencia y throughput: no disponibles.
+- Los pesos completos suman 5,84 mil millones de parámetros en safetensors FP32/BF16 (19,7 GB en repositorio). En FP16/BF16 la inferencia requiere aproximadamente 12 GB de VRAM sólo para pesos, más activaciones y latentes del proceso de difusión.
+- Una GPU A100 40 GB, H100 80 GB o A6000 48 GB permite ejecutar el modelo sin cuantizar con margen suficiente para activaciones multibatch.
+- En GPU de consumo, una RTX 4090 (24 GB) es viable en FP16/BF16 si se limita el tamaño de lote; una RTX 3090 (24 GB) también puede funcionar con precaución. En tarjetas de 16 GB (RTX 4080) será necesario cargar en FP8 o aplicar *offload* a CPU.
+- No se documentan cuantizaciones GGUF, GPTQ ni AWQ, por lo que el despliegue en *consumer* con cuantización no está oficialmente soportado.
+- Opciones de despliegue: al ser un modelo de robótica basado en DiT, se espera carga directa desde safetensors mediante la librería Rep4Act o PyTorch. No se documenta soporte en vLLM, llama.cpp, Ollama ni TGI (no son backends orientados a políticas robóticas).
+- Latencia y throughput estimados: no disponibles.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Tarea | Licencia | Disponibilidad |
+| Modelo | Parametros | Contexto | Enfoque | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| Rep4Act-Asymmetric-MMDiT-4B (este) | 5,84B | no disponible | Política robótica por difusión | no disponible | Gated en Hugging Face |
-| Octo | no disponible en la información proporcionada | no disponible | Política robótica generalista | no disponible | no disponible |
-| OpenVLA | no disponible en la información proporcionada | no disponible | VLA para manipulación | no disponible | no disponible |
-| RDT-1B | no disponible en la información proporcionada | no disponible | Difusión para bimanipulación | no disponible | no disponible |
+| Rep4Act-Asymmetric-MMDiT-4B-FM-FD-Pretrained-100k-seed0 | ~5,84 B | no disponible | Action DiT multimodal (robótica) | no disponible | Hugging Face con acceso restringido (gated) |
+| Otros modelos robóticos comparables | no disponible | no disponible | no disponible | no disponible | no disponible |
 
-No se dispone de datos verificados de los modelos alternativos en la información proporcionada; la comparación cuantitativa no está disponible.
+No se ha proporcionado información sobre modelos comparables de la misma categoría. Las alternativas habituales en robótica basada en difusión (como políticas tipo Diffusion Policy o DiT robóticos de otros laboratorios) no se han detallado en la información disponible, por lo que no se establece comparación cuantitativa.
 
 ## Limitaciones y advertencias
 
-- Checkpoint de preentrenamiento intermedio: no es un modelo afinado para tareas concretas y probablemente requiera ajuste fino antes de cualquier uso real.
-- Acceso restringido (gated): es necesario aceptar condiciones en Hugging Face, lo que puede limitar la reproducibilidad y la auditoría externa.
-- Licencia no declarada: no se puede asumir uso comercial permitido; la ausencia de licencia es un riesgo legal relevante.
-- Idiomas no declarados: no hay garantía de soporte multilingüe en instrucciones.
-- Sin datos de benchmarks: no es posible evaluar su rendimiento relativo frente a alternativas.
-- Riesgo de alucinación y de acciones inseguras: como política robótica, errores de predicción pueden traducirse en movimientos físicos peligrosos; se requiere supervisión humana y límites de seguridad en el controlador.
-- Sesgos desconocidos: al no documentarse la composición del dataset, no se pueden evaluar sesgos de dominio, de iluminación, de objetos o demográficos.
-- Cero adopción verificable (0 descargas, 0 likes): no hay evidencia de la comunidad sobre su funcionamiento ni informes independientes.
-- Fecha de creación futura en la ficha (2026-11-14): conviene verificar la integridad y procedencia del repositorio antes de confiar en él.
+- Acceso restringido: el repositorio está marcado como *gated*; es necesario aceptar las condiciones en Hugging Face para descargar los pesos.
+- Licencia no especificada: no se indica si el uso comercial está permitido; sin licencia explícita no debe asumirse permiso para uso en producción.
+- Información técnica ausente: no se documentan arquitectura exacta, dataset de entrenamiento, longitud de contexto, número de parámetros activos ni protocolo de evaluación. Cualquier uso productivo requiere consultar el repositorio o la librería Rep4Act.
+- Riesgo de sobreajuste al dominio de preentrenamiento: no hay información sobre diversidad de los datos, por lo que el modelo puede degradarse en robots con cinemáticas o sensores distintos a los usados en el entrenamiento.
+- Evaluación ausente: sin benchmarks publicados no hay evidencia cuantitativa de éxito en tareas de manipulación o locomoción.
+- Modelo de investigación: parece orientado a *fine-tuning* y experimentación, no a despliegue directo en producción sin ajuste y validación.
+- Idioma: no es un modelo lingüístico; no debe evaluarse como un LLM ni esperar capacidades de texto o razonamiento simbólico.
 
 ## Enlaces
 
 - Hugging Face: https://huggingface.co/snupilab/Rep4Act-Asymmetric-MMDiT-4B-FM-FD-Pretrained-100k-seed0
-- Paper, blog, repositorio de código o demo: no disponibles en la información proporcionada.

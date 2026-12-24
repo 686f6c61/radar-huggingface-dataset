@@ -1,97 +1,108 @@
 # Thox-ai/ThoxHuman-Reason-14B
 
 ## Resumen
+ThoxHuman-Reason-14B es un empaquetado de THOX.ai sobre los pesos originales de Qwen3-14B de Alibaba Cloud. THOX no ha entrenado los pesos: la contribucion consiste en un perfil de sistema orientado a personas ("DigitalHuman"), un prompt pack de razonamiento empresarial y el THOX Knowledge Pack v0.1, junto con la configuracion de despliegue mediante Ollama, llama.cpp y GGUF. El objetivo es disponer de un asistente con disciplina de persona, razonamiento y llamadas a herramientas listo para ejecutarse en local o en servidor sin modificar los pesos base.
 
-ThoxHuman-Reason-14B es un paquete de configuración publicado por Thox-ai sobre los pesos de Qwen3-14B de Alibaba Cloud. No se trata de un modelo entrenado ni afinado: el repositorio contiene únicamente el empaquetado (un Modelfile de Ollama, un manifiesto de release y un Knowledge Pack en JSONL de 8 entradas), mientras que los pesos reales son los del Qwen3-14B original, byte a byte idénticos. La build ejecutable se distribuye a través de Ollama.
+La relevancia es practica: permite obtener un modelo de 14 mil millones de parametros con cuantizacion Q4_K_M de 9,28 GB ejecutable en Ollama, con resultados medidos el 12 de diciembre de 2026 (GSM8K 90,0 %, MATH niveles 1-4 74,7 %, ARC-Challenge 94,0 %, y 100 % de invocaciones correctas de herramienta). Al ser los pesos identicos a Qwen3-14B bajo licencia Apache 2.0, el uso comercial queda cubierto por esa licencia.
 
-El modelo está pensado para front-ends de "DigitalHuman" que inyectan en tiempo de ejecución una tarjeta de rol (persona) que el modelo debe adoptar. Sobre esa base, Thox añade un perfil de sistema orientado a seguir personas, un pack de prompts de razonamiento empresarial y un conjunto de conocimiento versionado (v0.1) para fundamentar respuestas sobre la plataforma Thox. El modelo no tiene una persona fija propia: la calidad del rol depende enteramente de la tarjeta que aporte la aplicación anfitriona.
-
-Es relevante ahora como ejemplo de patrón de distribución "configuration-derived": empaquetar un modelo abierto con licencia Apache-2.0 y perfiles de sistema versionados en lugar de publicar pesos nuevos. Conviene evaluarlo como lo que es, una capa de configuración sobre Qwen3-14B, y no como un modelo con capacidades propias distintas de las del base.
+Cabe señalar que el autor declara explicitamente que no es un modelo entrenado por THOX y que carece de persona fija propia: la calidad de la persona depende de la tarjeta de rol que aporte la aplicacion anfitriona en tiempo de ejecucion.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer decoder-only (heredada de Qwen3-14B; no se detalla en la informacion disponible) |
-| Parametros totales | 14B |
-| Parametros activos | No aplica (no es MoE) |
-| Longitud de contexto | 8.192 tokens verificados en la carga de la build de Ollama (la ventana nativa del base no se especifica en la informacion disponible) |
-| Tipos de cuantizacion | No disponible (la build de Ollama referenciada ocupa 9,28 GB; no se detalla el esquema de cuantizacion) |
-| Idiomas soportados | Ingles (declarado en la model card) |
-| Licencia | Apache-2.0 |
-| Formato de pesos | Modelfile de Ollama (repositorio de empaquetado; no contiene safetensors ni GGUF propios) |
+| Arquitectura | no disponible (heredada de Qwen/Qwen3-14B) |
+| Parametros totales | no disponible (nombre del modelo indica 14B; heredado de Qwen3-14B) |
+| Parametros activos | no disponible |
+| Longitud de contexto | no disponible |
+| Tipos de cuantizacion | Q4_K_M (unico archivo publicado, 9,28 GB) |
+| Idiomas soportados | en |
+| Licencia | apache-2.0 |
+| Formato de pesos | GGUF (compatible con Ollama y llama.cpp) |
+| Modelo base | Qwen/Qwen3-14B |
+| Tipo de trabajo | empaquetado y configuracion, no entrenamiento |
+| Tamano del repo | 0,0 GB (el archivo ejecutable se distribuye en Ollama) |
 
 ## Arquitectura y entrenamiento
+No se aportan detalles de arquitectura propios: el modelo hereda la de Qwen3-14B de Alibaba Cloud, cuyos pesos son byte a byte identicos al release original. THOX no ha realizado entrenamiento ni fine-tuning; el trabajo se limita a un perfil de sistema orientado a personas, un paquete de prompts de razonamiento empresarial, el THOX Knowledge Pack v0.1 y el empaquetado (Modelfile, manifiesto, documentacion) para Ollama, llama.cpp y GGUF. La evaluacion de referencia se ejecuto con el modo de razonamiento activado (etiquetas think) y una semilla por elemento.
 
-La arquitectura es la del Qwen3-14B de Alibaba Cloud, un transformer decoder-only de 14.000 millones de parametros. Thox no aporta ninguna modificacion arquitectonica: el repositorio no contiene pesos, y el Modelfile apunta al pin `qwen3:14b` con digest `sha256:bdbd181c33f2ed1b31c972991882db3cf4d192569092138a7d29e973cd9debe8`, de 9,28 GB.
-
-No ha habido entrenamiento, fine-tuning ni RLHF/DPO por parte de Thox. Su trabajo se limita al perfil de sistema (orientado a seguir personas), al pack de prompts de razonamiento empresarial, al Knowledge Pack v0.1 (8 entradas publicas verificadas en JSONL) y a la documentacion y el empaquetado. Cualquier innovacion tecnica del modelo (modos de razonamiento, etiquetas think, atencion, decodificacion) proviene del Qwen3-14B original y no se documenta en esta ficha.
+Las metricas reportadas el 12 de diciembre de 2026 corresponden a una sola ejecucion sobre el modelo publicado en Ollama: 150 elementos por conjunto, Ollama 0.40.20, prompt de sistema plano, sustituyendo el prompt de persona propio de la pagina para medir pesos, plantilla y ajustes. Los conjuntos son pequeños: el autor indica un margen de aproximadamente ±4 puntos con 150 elementos y ±7 con 50, medido en un unico PC, por lo que diferencias pequeñas deben tratarse como empates.
 
 ## Capacidades
-
-- Generacion de texto y razonamiento heredados de Qwen3-14B, incluido el modo de razonamiento con etiquetas think del modelo base.
-- Adopcion de una persona DigitalHuman suministrada en tiempo de ejecucion mediante una tarjeta de rol del anfitrion.
-- Transparencia declarada: el modelo indica que es sintetico cuando se le pregunta sinceramente por ello.
-- Respuestas fundamentadas en el Knowledge Pack v0.1 para consultas sobre la plataforma Thox (8 de 8 topicos cubiertos en la evaluacion del autor).
-- Conversacion multi-turno dentro de la ventana de 8.192 tokens verificada.
-- Soporte de tool calling y function calling: no documentado en la informacion disponible (dependera de las capacidades del base).
-- Capacidades multimodales (vision, audio): no disponibles.
-- Multilingue: limitado al ingles segun la model card.
+- Generacion de texto y razonamiento con modo de pensamiento activado (etiquetas think).
+- Razonamiento matematico: GSM8K 90,0 % y MATH niveles 1-4 74,7 %.
+- Razonamiento de sentido comun y cientifico: ARC-Challenge 94,0 %.
+- Llamadas a funciones: 100 % de invocacion nativa en 146 prompts de function calling reservados; 61,0 % de coincidencia exacta con la llamada esperada; 100 % de abstenerse de llamar cuando ninguna herramienta aplica.
+- Disciplina de persona: adopta el perfil DigitalHuman que la aplicacion anfitriona inyecta en ejecucion y declara ser sintetico si se le pregunta con sinceridad.
+- Anclaje factual en el THOX Knowledge Pack v0.1 para respuestas sobre la plataforma THOX (8/8 en la prueba de grounding).
+- Multilingue: solo ingles declarado en los metadatos de idioma.
+- Pensado para ejecucion local (on-device) mediante Ollama y llama.cpp, aunque el archivo Q4_K_M de 9,28 GB supera la RAM de los dispositivos THOX (ThoxMini y ThoxClip tienen 12 GB), por lo que se recomienda ejecutarlo en PC o GPU.
 
 ## Casos de uso
-
-- Asistentes empresariales con persona: la aplicacion anfitriona inyecta una tarjeta de rol y el modelo razona y redacta en esa voz, lo que encaja en asistentes internos con identidad de marca definida.
-- Preguntas y respuestas sobre la plataforma Thox: el Knowledge Pack v0.1 permite respuestas fundamentadas sobre 8 topicos verificados, adecuado para soporte de producto de alcance acotado.
-- Front-ends de DigitalHuman: el modelo esta disenado explicitamente para hosts que gestionan la persona en runtime, de modo que el mismo despliegue sirve a varios roles sin reentrenar.
-- Borradores de documentacion y comunicaciones: generacion de texto largo (la medicion de throughput usa 2.576 tokens) en ingles para equipos internos.
-- Despliegue local en estaciones de trabajo: con 10,49 GB de huella en contexto 8.192, cabe en equipos con GPU de gama de 16 GB y permite ejecucion en local sin dependencia de API externa.
-- Prototipado rapido con Ollama: el flujo `ollama create` a partir del Modelfile permite reconstruir la build y versionar el perfil de sistema junto al codigo de la aplicacion.
-- Base para experimentacion con perfiles de sistema: util para comparar variantes de prompt de sistema y packs de conocimiento sobre un mismo modelo fijo.
+- Asistentes con persona en aplicaciones de cara al usuario: la aplicacion inyecta una tarjeta de rol y el modelo mantiene esa voz durante la conversacion, con respuestas transparentes sobre su naturaleza sintetica; util en CRM, soporte y agentes de venta.
+- Automatizacion de funciones y agentes: con 100 % de invocacion nativa, el modelo puede encadenar llamadas a herramientas aunque la coincidencia exacta de argumentos sea del 61,0 %, por lo que con validacion previa o esquemas estrictos resulta apto para orquestaciones multi-paso.
+- Resolucion de problemas matematicos y financieros: con 90 % en GSM8K y 74,7 % en MATH, es valido para ejercicios escolares, estimaciones de costes y calculos paso a paso en un asistente interno.
+- Atencion al cliente con tutores estrictos: el 100 % de no invocar herramientas cuando ninguna aplica reduce los falsos positivos en sistemas donde una llamada no autorizada tiene coste o consecuencias.
+- Respuestas sobre documentacion interna de la plataforma THOX: el Knowledge Pack v0.1 cubre contenidos de la plataforma, util para portales de ayuda y asistentes de soporte interno.
+- Ejecucion en local en estaciones de trabajo: al distribuir un GGUF Q4_K_M de 9,28 GB compatible con Ollama, puede desplegarse en PCs con GPU de consumo sin depender de la nube, lo que encaja con escenarios de privacidad de datos.
+- Evaluacion y prototipado de personas sinteticas: su perfil de sistema permite probar rapidamente distintas tarjetas de rol en un asistente sin reentrenar.
 
 ## Benchmarks y rendimiento
 
-| Metrica | Resultado |
-|---|---:|
-| Throughput (texto largo, 2.576 tokens) | 27,67 tok/s |
-| Huella del runner (contexto 8.192) | 10,49 GB |
-| Preguntas de smoke de fabrica | 3/3 |
-| Grounding del Knowledge Pack | 8/8 topicos |
+Evaluacion THOX estandar del 12 de diciembre de 2026 (Ollama 0.40.20, thinking on, semilla por elemento, 150 elementos por conjunto, prompt de sistema plano). El modelo base no fue evaluado, por lo que no hay columna de comparacion.
 
-Medido por Thox el 2026-11-01 en una estacion x86_64 con GPU de clase 16 GB y ejecucion en host compartido; el autor advierte que el throughput debe tratarse como suelo, no como perfil de estacion dedicada. No se han publicado resultados de MMLU, HumanEval, GSM8K ni otros benchmarks en la informacion disponible.
+| Prueba | Base Qwen3-14B | ThoxHuman-Reason-14B |
+|---|---|---|
+| GSM8K (precision) | no medido | 90,0 % |
+| MATH niveles 1-4 (precision) | no medido | 74,7 % |
+| ARC-Challenge (precision) | no medido | 94,0 % |
+| Llamadas a herramientas: llamada nativa realizada | no medido | 100,0 % |
+| Llamadas a herramientas: coincidencia exacta | no medido | 61,0 % |
+| No invocar herramienta cuando ninguna aplica | no medido | 100,0 % |
+| Mediana de tokens de respuesta en GSM8K | no medido | 1.076 |
+| Mediana de tokens de respuesta en MATH | no medido | 2.010 |
+| Mediana de tokens de respuesta en ARC | no medido | 402 |
+
+Dato adicional de la tarjeta anterior (medido el 1 de noviembre de 2026): 27,67 tokens por segundo en generacion de texto largo, huella de 10,49 GB y 8/8 en el anclaje del Knowledge Pack.
 
 ## Requisitos de hardware
-
-- VRAM/huella: 10,49 GB con contexto de 8.192 tokens (VRAM mas RAM de sistema segun la planificacion del runner); el pin base descargado ocupa 9,28 GB.
-- GPU: el autor midio en una GPU de clase 16 GB; no se especifica el modelo concreto. GPU de 24 GB o mas (RTX 4090, A100, H100) dejan margen para contextos mayores o mayor paralelismo, aunque no hay mediciones publicadas para esos casos.
-- GPU de consumo: si, en tarjetas de 16 GB o mas con la build medida; por debajo de esa cifra no hay datos del autor.
-- Despliegue: Ollama es la via oficial (`ollama run Thox-ai/thoxhuman-reason-14b` o construccion local con `ollama create`). vLLM, llama.cpp, TGI u otros no se documentan en la informacion disponible.
-- Latencia y throughput: 27,67 tok/s en generacion larga bajo host compartido; sin datos de latencia por peticion ni de throughput en concurrencia.
+- VRAM/RAM estimada: el archivo Q4_K_M ocupa 9,28 GB; la huella declarada en la tarjeta anterior es de 10,49 GB, por lo que se recomienda al menos 12 GB de memoria libre de GPU o de sistema.
+- Dispositivos THOX: no apto; ThoxMini y ThoxClip tienen 12 GB y el propio autor indica que no esta dimensionado para ellos.
+- GPU recomendadas: no disponibles; el autor indica que funciona en PC o GPU a traves de Ollama.
+- GPU de consumo: no se confirma ningun modelo concreto compatible; con 12 GB o mas de VRAM (por ejemplo, tarjetas de gama media-alta) encaja por tamano, pero no hay prueba publicada por modelo.
+- Despliegue: Ollama (`ollama run Thox-ai/thoxhuman-reason-14b`) y llama.cpp mediante el GGUF; no hay informacion sobre vLLM, TGI, SGLang u otros motores con soporte de este empaquetado.
+- Rendimiento: 27,67 tokens por segundo en texto largo (1 de noviembre de 2026) y 10,49 GB de huella; el hardware empleado en esa medicion no se especifica.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Rendimiento publicado | Licencia | Disponibilidad |
+| Modelo | Parametros | Contexto | Pruebas relevantes | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| ThoxHuman-Reason-14B | 14B | 8.192 (verificado en build) | 27,67 tok/s; grounding 8/8 (medicion propia) | Apache-2.0 | Ollama + empaquetado en Hugging Face |
-| Qwen/Qwen3-14B | 14B | No disponible en la informacion proporcionada | No disponible en la informacion proporcionada | Apache-2.0 | Hugging Face y ecosistema estandar |
-| Otros modelos de 14B comparables | No disponible | No disponible | No disponible | No disponible | No disponible |
+| ThoxHuman-Reason-14B | 14B (según nombre) | no disponible | GSM8K 90,0 %, MATH L1-4 74,7 %, ARC-C 94,0 %, tool exact 61,0 % | apache-2.0 | Ollama y GGUF; repo de HF de 0,0 GB con empaquetado |
+| Qwen/Qwen3-14B (base) | 14B | no disponible | no medido en esta ficha | apache-2.0 | pesos originales en HF |
+| Otros empaquetados GGUF de Qwen3-14B | 14B | no disponible | no disponible | apache-2.0 (segun el base) | multiples en HF/Ollama |
 
-La comparativa relevante es con el propio Qwen3-14B: los pesos son identicos, por lo que las diferencias se limitan al perfil de sistema, el pack de prompts y el Knowledge Pack. No se dispone de datos de benchmarks del base en la informacion proporcionada para cuantificar esa diferencia.
+La comparativa se limita al propio Qwen3-14B y a empaquetados similares: como los pesos de ThoxHuman-Reason-14B son identicos al base, cualquier diferencia de rendimiento deberia provenir de la configuracion, la plantilla y los prompts, y no del entrenamiento.
 
 ## Limitaciones y advertencias
-
-- No es un modelo entrenado: los pesos son byte a byte los de Qwen3-14B; no hay fine-tuning ni RLHF propio de Thox.
-- No tiene persona fija: la calidad del rol depende de la tarjeta que aporte la aplicacion anfitriona; sin tarjeta, el comportamiento es el del perfil base.
-- La evaluacion de smoke se ejecuto sin tarjeta de rol, por lo que mide el perfil base y el grounding, no ninguna persona concreta.
-- Solo ingles declarado; el rendimiento en castellano no esta verificado.
-- Grounding limitado al Knowledge Pack v0.1: 8 entradas publicas, 4.652 bytes; fuera de ese alcance el modelo puede alucinar como cualquier LLM.
-- Riesgo de alucinacion inherente al modelo base, no mitigado mas alla del pack de conocimiento.
-- Sesgos: no documentados en la informacion disponible; heredados del base.
-- Throughput medido en host compartido y con GPU de clase 16 GB; no debe extrapolarse a produccion sin medir en el hardware objetivo.
-- Licencia Apache-2.0 permisiva para uso comercial, tanto en el base como en el empaquetado; no se declaran restricciones adicionales.
-- Repositorio de 0,0 GB: no contiene pesos; requiere descargar el base desde el pin de Ollama.
+- No es un modelo entrenado por THOX: todas las mejoras pretenden venir de configuracion y del prompt pack; los pesos base pueden perfectamente producir resultados equivalentes o superiores con un prompt bien elaborado.
+- No tiene persona fija propia: la calidad de la persona depende de la tarjeta de rol que aporte la aplicacion anfitriona; las pruebas publicadas se ejecutaron sin tarjeta de rol.
+- Resultados con tamanos de muestra reducidos (150 elementos) y sobre un unico PC: el autor reconoce ±4 puntos y ±7 puntos de margen; diferencias pequeñas no son concluyentes.
+- El modelo base no fue evaluado, por lo que no existe comparacion directa que demuestre una mejora atribuible a THOX.
+- Idiomas: solo ingles declarado; no hay soporte acreditado para castellano u otras lenguas.
+- Alucinacion y sesgos: no se documentan sesgos conocidos ni estrategias de mitigacion; el anclaje del Knowledge Pack solo cubre contenidos de la plataforma THOX y se midio con 8 elementos.
+- Tool calling: aunque el 61,0 % de coincidencia exacta es bajo para argumentos estrictos, puede provocar errores en integraciones sin validacion de esquema.
+- Longitud de contexto no documentada en la tarjeta, por lo que el diseno de aplicaciones debe fijar el limite en tiempo de ejecucion.
+- La licencia Apache 2.0 del base permite uso comercial, pero no se especifica la de los artefactos adicionales (perfil de persona, prompt pack y Knowledge Pack v0.1).
+- El autor indica que la tarjeta previa contenia afirmaciones (27,67 tok/s, 10,49 GB, 8/8) no re-medidas para la version actual.
+- Almacenamiento: el repo de Hugging Face ocupa 0,0 GB y solo contiene empaquetado; el archivo ejecutable esta en Ollama, con hash SHA256 publicado.
 
 ## Enlaces
-
-- Hugging Face: https://huggingface.co/Thox-ai/ThoxHuman-Reason-14B
+- Modelo en Hugging Face: https://huggingface.co/Thox-ai/ThoxHuman-Reason-14B
 - Modelo base: https://huggingface.co/Qwen/Qwen3-14B
 - Ejecucion en Ollama: `ollama run Thox-ai/thoxhuman-reason-14b`
+- Recursos de la tarjeta:
+  - https://huggingface.co/Thox-ai/ThoxHuman-Reason-14B/resolve/main/assets/thoxhuman-reason-14b-badges.png
+  - https://huggingface.co/Thox-ai/ThoxHuman-Reason-14B/resolve/main/assets/thoxhuman-reason-14b-stack.png
+  - https://huggingface.co/Thox-ai/ThoxHuman-Reason-14B/resolve/main/assets/thoxhuman-reason-14b-accuracy.png
+  - https://huggingface.co/Thox-ai/ThoxHuman-Reason-14B/resolve/main/assets/thoxhuman-reason-14b-tools.png
+  - https://huggingface.co/Thox-ai/ThoxHuman-Reason-14B/resolve/main/assets/thoxhuman-reason-14b-tokens.png

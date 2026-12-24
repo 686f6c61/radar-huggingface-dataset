@@ -2,85 +2,102 @@
 
 ## Resumen
 
-Solstice Watercolour LoRA es un adaptador de estilo (LoRA) de rango 16 desarrollado por ThalisAI (thalismind) para el modelo de generación de imágenes Solstice 62M, especializado en sprites de pixel art de 32×32 píxeles. El adaptador transforma el estilo de salida del modelo base: elimina el contorno negro característico del pixel art y lo sustituye por aguadas de acuarela irregulares, con zonas claras que dejan ver el papel y bordes definidos por el propio tono de la wash en lugar de una línea.
+Solstice Watercolour LoRA es un adaptador de bajo rango (LoRA) de tipo style para el modelo de generacion de imagenes Solstice 62M, desarrollado por ThalisAI (thalismind). Su funcion es transformar los sprites pixel-art de 32x32 generados por el modelo base en imagenes con acabado de acuarela suelta: lavados irregulares de color, papel claro visible y ausencia de contorno negro. Se activa anteponiendo la palabra clave `watercolour` a cualquier caption.
 
-El LoRA se activa anteponiendo la palabra `watercolour` al caption y funciona sobre la versión d62-1211 del modelo base (tanto Regular como Turbo). El repositorio contiene un único archivo `watercolour.safetensors` de 2,5 millones de parámetros en fp32, con licencia Apache 2.0. Es relevante para desarrolladores que necesiten generar sprites con estética pictórica sin reentrenar el modelo base, integrándolo en pipelines de generación de assets 2D mediante el nodo LoRA de Pixel Art Nodes para ComfyUI o el script `generate.py` del modelo base.
+El adaptador tiene rango 16 y 2,5 millones de parametros, y se distribuye en safetensors en fp32 (y una variante en bf16) bajo licencia Apache 2.0. La version publicada es d62-1211 (2026-12-14) y esta ligada especificamente a los pesos de la release d62-1211 del modelo base, aunque segun la model card tambien funciona sobre las variantes Turbo con efecto potencialmente mas intenso.
+
+Es relevante para desarrolladores que quieran experimentar con estilizacion controlada en modelos de difusion pequenos (62M) ejecutables en GPU de consumo, y como ejemplo practico de entrenamiento de LoRA con conjunto de datos sintetico generado por un modelo de imagen (Krea 2) a partir de los propios sprites del modelo base. El repositorio no registra descargas ni likes en el momento de la consulta.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | LoRA (adaptador de bajo rango) sobre el modelo de difusión Solstice 62M; rango 16 en todas las capas lineales de atención, MLP y capas de píxel |
-| Parametros totales | 2,5 millones (solo el adaptador); el modelo base Solstice 62M tiene 62 millones |
+| Arquitectura | LoRA (adaptador de bajo rango, rango 16) sobre modelo de difusion base Solstice 62M |
+| Parametros totales | 2,5 M (solo el adaptador LoRA) |
 | Parametros activos | no disponible (no es MoE) |
-| Longitud de contexto | no disponible (modelo text-to-image, no aplica ventana de contexto) |
-| Tipos de cuantizacion | no disponible; el adaptador se distribuye en fp32 |
-| Idiomas soportados | no disponibles (los captions se escriben en inglés según los ejemplos de la model card) |
+| Longitud de contexto | no disponible (modelo text-to-image) |
+| Tipos de cuantizacion | no disponible (pesos en fp32 y bf16) |
+| Idiomas soportados | no disponible (captions en ingles segun los ejemplos) |
 | Licencia | Apache 2.0 |
-| Formato de pesos | safetensors (fp32) |
+| Formato de pesos | safetensors (`watercolour.safetensors` en fp32, `watercolour.bf16.safetensors` en bf16) |
 
 ## Arquitectura y entrenamiento
 
-El adaptador es un LoRA de rango 16 aplicado sobre todas las capas lineales de atención y MLP del modelo base, además de las capas de píxel. Se entrenó con AdamW a una tasa de aprendizaje de 2e-4, batch de 16, 1.500 pasos y aumento de datos por espejo (mirroring). Cada batch mezclaba al 50 % el conjunto de datos nuevo con el conjunto previo (prior set), formado por 239 sprites planos del modelo base sin el trigger, para preservar el comportamiento original cuando el LoRA no se activa.
+El adaptador es un LoRA de rango 16 aplicado sobre todas las capas lineales de atencion y MLP, ademas de las capas de pixel del modelo base Solstice 62M (release d62-1211, variante Regular). El entrenamiento se realizo con AdamW a tasa de aprendizaje 2e-4, batch 16, 1.500 pasos y mirroring activado. Cada batch mezcla al 50 % el conjunto prior (239 sprites planos sin trigger) para preservar el comportamiento original del modelo base cuando no se usa la palabra clave.
 
-Los datos de entrenamiento se generaron a partir de 239 sprites del propio modelo base, redibujados en acuarela por un modelo de imagen externo (Krea 2) mediante image-to-image a fuerza 0,8, con el caption original y una descripción de acuarela suelta, y reescalados de vuelta a 32×32. El LoRA aprendió sobre el sprite redibujado bajo el caption plano con el trigger antepuesto. Se reservaron 24 pares para validación y ninguno de los 16 sujetos mostrados en las láminas de ejemplo pertenece al conjunto de entrenamiento. La pérdida de validación bajó de 0,1662 (modelo base) a 0,1471 a los 500 pasos y se mantuvo estable (0,1466 a los 1.500 pasos); se publicó el checkpoint de 1.500 pasos.
+El conjunto de datos se construyo generando 239 sprites planos a partir de captions sencillos con el propio modelo base y redibujandolos en acuarela mediante Krea 2 con el LoRA de pixel-art del autor (image-to-image a fuerza 0,8, prompt con el caption y una descripcion de acuarela suelta), para despues reescalarlos de vuelta a 32x32. El LoRA se entreno emparejando cada sprite redibujado con su caption original antecedido por el trigger. Se reservaron 24 pares para validacion y ninguno de los 16 sujetos mostrados en las imagenes de muestra pertenece al conjunto de entrenamiento. La perdida de validacion bajo de 0,1662 (modelo base) a 0,1471 a los 500 pasos y se mantuvo estable hasta 1.500 pasos (0,1466); se publica el checkpoint de 1.500 pasos por conservar mejor sujetos como el arquero y la silla.
 
 ## Capacidades
 
-- Generación de sprites de pixel art de 32×32 con estética de acuarela al anteponer `watercolour` al caption.
-- Eliminación del contorno negro: los bordes se dibujan con la propia aguada en un tono más oscuro del color del sujeto.
-- Rellenos con aguadas irregulares y zonas más claras, especialmente visibles en áreas planas grandes (manzana, calavera, copa del árbol).
-- Control de intensidad del estilo mediante la fuerza del LoRA: a 1,0 se aplica el estilo completo; a 0,5 el sprite conserva la mayor parte del contorno bajo una aguada ligera; por encima de 1,0 el resultado se blanquea.
-- Compatibilidad con los modelos Regular y Turbo de Solstice 62M (en Turbo el efecto puede ser más fuerte y requiere bajar la fuerza).
-- Sin trigger, el modelo mantiene los contornos y colores del modelo base, aunque pequeños detalles pueden variar.
-- No soporta tool calling, agentes, razonamiento multi-paso ni capacidades multilingües: es un adaptador exclusivamente de estilo para text-to-image.
+- Estilizacion text-to-image: transforma sprites pixel-art de 32x32 en imagenes con acabado de acuarela, activado mediante el trigger `watercolour` antepuesto al caption.
+- Control de intensidad del estilo: fuerza 1.0 para el efecto completo, 0.5 para un lavado ligero que conserva el contorno, y por encima de 1.0 el efecto se sobrexpone y blanquea sujetos claros.
+- Preservacion del estilo base: los captions sin el trigger mantienen contornos y colores del modelo base, con posibles desplazamientos menores en pequenos detalles.
+- Eliminacion del contorno negro: los bordes se dibujan con el propio lavado de color, en un tono mas oscuro del color del sujeto.
+- Lavados irregulares: rellenos con zonas mas claras visibles sobre todo en areas planas grandes (manzana, calavera, copa del arbol).
+- Compatibilidad con variantes: funciona sobre el modelo Regular y sobre las variantes Turbo del modelo base (donde conviene bajar la fuerza).
+- Generacion reproducible: la model card documenta resultados con semillas fijas (42 y 43), 30 pasos Heun y guidance 4.0.
+- Capacidades de tool calling, agentes, razonamiento o multilingues: no disponibles; es un adaptador de estilo, no un modelo de lenguaje.
 
 ## Casos de uso
 
-- Generación de sprites para videojuegos 2D con estética pictórica: el LoRA produce sprites de 32×32 listos para usar en tilesets o personajes con acabado de acuarela, sin necesidad de reentrenar el modelo base ni de postprocesar cada imagen.
-- Creación de assets para prototipos de juegos indie: al integrarse en el script `generate.py` o en ComfyUI mediante Pixel Art Nodes, permite generar lotes de sprites coherentes con un mismo estilo en una sola pasada y con control de semilla.
-- Variaciones de estilo sobre un catálogo existente: al mantener el modelo base como prior, se pueden generar versiones alternativas de sprites ya producidos sin perder la legibilidad de los sujetos, útil para packs de skins o temas visuales.
-- Iteración rápida de dirección artística: la fuerza del LoRA (0,5 a 1,0) permite ajustar la intensidad del efecto en una misma sesión, lo que facilita comparar estilos antes de fijar una guía visual.
-- Generación de ilustraciones de acuarela para documentación o material educativo: sprites de objetos cotidianos (fruta, tetera, silla, árbol) con acabado pictórico para diagramas o fichas visuales.
-- Integración en pipelines de CI/CD de assets: el adaptador se carga como un archivo safetensors independiente, por lo que puede versionarse y desplegarse junto al modelo base en flujos automatizados de generación de contenido.
-- Experimentación con adaptadores de bajo rango sobre modelos pequeños: el LoRA de 2,5M parámetros sirve como referencia para entrenar estilos propios sobre Solstice 62M con la receta publicada en `train-config.json`.
+- Generacion de assets estilizados para videojuegos indie: anteponer `watercolour` a captions de sprites (por ejemplo, "watercolour, green frog with a pale belly, sitting, front view") para obtener variantes de acuarela de sprites 32x32 destinadas a menus, fondos o ilustraciones, manteniendo la legibilidad del sujeto a fuerza 1.0.
+- Prototipado rapido de direccion de arte: comparar con una misma semilla la salida del modelo base y la del LoRA para decidir entre estilo pixel-art con contorno o estilo acuarela sin contorno antes de producir un set completo.
+- Pruebas de concepto en GPU de consumo: el flujo completo se ejecuta en 1,0 a 1,4 GB de VRAM usando el text encoder Solstice Prism 60M, lo que permite experimentar en portatiles o tarjetas modestas sin infraestructura dedicada.
+- Integracion en ComfyUI: cargar el LoRA con el nodo de LoRA de Pixel Art Nodes dentro de un pipeline de ComfyUI para combinarlo con otros nodos de post-proceso o con otras variantes del modelo base.
+- Ajuste fino de estilo en investigacion: servir como referencia reproducible de entrenamiento de LoRA con datos sinteticos generados por un modelo de imagen y conjunto prior para evitar el olvido catastrófico del estilo original.
+- Generacion de iconos y avatares tematicos: usar captions descriptivos con colores explicitos cuando el color importe, porque algunos sujetos pueden derivar hacia tonos claros o azulados (silla de madera, tetera blanca).
+- Evaluacion de robustez de adaptadores: reproducir las hojas de muestra con semillas 42 y 43 y comparar con los resultados publicados para validar la instalacion y el checkpoint utilizado.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la información disponible. La model card solo reporta pérdida de validación del LoRA (0,1662 del modelo base frente a 0,1471 a los 500 pasos y 0,1466 a los 1.500 pasos) y observaciones cualitativas sobre 16 captions con semillas 42 y 43.
+No se han publicado resultados de benchmarks estandar (FID, CLIP score, MMLU, etc.) en la informacion disponible. La model card reporta unicamente perdida de validacion del entrenamiento:
+
+| Metrica | Modelo base | LoRA a 500 pasos | LoRA a 1.500 pasos |
+|---|---|---|---|
+| Perdida de validacion (24 pares retenidos) | 0,1662 | 0,1471 | 0,1466 |
+
+Ajustes de muestreo documentados para las imagenes de muestra: 30 pasos Heun, guidance 4.0, semillas 42 y 43.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: entre 1,0 y 1,4 GB de memoria GPU si se usa el codificador de texto Solstice Prism 60M (`--text-encoder prism-60m`) en lugar del codificador por defecto, que está restringido (gated).
-- GPU recomendadas: no se especifican modelos concretos; el rango de 1,0 a 1,4 GB permite ejecución en GPU de consumo.
-- Cabe en GPU de consumo: sí, según el rango de memoria indicado por el autor, aunque no se detallan modelos concretos.
-- Opciones de despliegue: script `generate.py` del modelo base Solstice 62M; nodo LoRA de Pixel Art Nodes para ComfyUI. No se mencionan vLLM, llama.cpp, Ollama ni TGI (no aplican a un modelo de difusión de este tipo).
-- Latencia y throughput estimados: no disponibles.
-- Parámetros de muestreo usados en las láminas de ejemplo: 30 pasos Heun, guidance 4,0, semillas 42 y 43.
+- VRAM estimada para inferencia: 1,0 a 1,4 GB de GPU usando el text encoder Solstice Prism 60M (`--text-encoder prism-60m`), segun la model card; el text encoder por defecto esta restringido (gated) y no se detalla su huella.
+- GPU recomendadas: no se especifican modelos concretos; por la huella de memoria indicada cabe en practicamente cualquier GPU consumer moderna (el requisito exacto por modelo de tarjeta no esta disponible).
+- Cabe en GPU consumer: si, con 1,0 a 1,4 GB de VRAM usando el text encoder alternativo.
+- Opciones de despliegue: script `generate.py` del repositorio del modelo base, ComfyUI mediante Pixel Art Nodes (nodo LoRA); no se mencionan vLLM, llama.cpp, Ollama ni TGI (no aplican a un modelo de difusion).
+- Latencia y throughput: no disponibles.
 
 ## Comparativa con modelos similares
 
-No disponible. La información proporcionada no incluye modelos comparables de la misma categoría (LoRA de estilo para modelos de difusión de pixel art de 62M). El único punto de comparación interno es el propio modelo base Solstice 62M sin el adaptador, que mantiene contornos negros y colores originales.
+No se dispone de datos de rendimiento ni de listado de adaptadores comparables dentro de la informacion proporcionada. Como referencia estructural del mismo ecosistema:
+
+| Modelo | Parametros | Contexto | Rendimiento | Licencia | Disponibilidad |
+|---|---|---|---|---|---|
+| Solstice Watercolour LoRA (este) | 2,5 M (LoRA r16) | no disponible | perdida val. 0,1466 | Apache 2.0 | Hugging Face, sin descargas registradas |
+| Solstice 62M (base) | 62 M | no disponible | perdida val. 0,1662 | no disponible en esta ficha | Hugging Face |
+| Solstice 62M Turbo | no disponible | no disponible | no disponible | no disponible en esta ficha | Hugging Face |
+| Otras LoRAs de Solstice 62M | no disponible | no disponible | no disponible | no disponible | indice de modelos con `base_model:adapter:ThalisAI/solstice-62m-pixel-art` |
 
 ## Limitaciones y advertencias
 
-- Deriva de color: algunos sujetos cambian de color con el trigger; la silla de madera sale crema pálido y la tetera blanca adquiere un patrón azul. El modelo base ya interpreta la palabra `watercolour` como azul en esos dos casos, por lo que conviene repetir el color en el caption si importa.
-- Blanqueamiento por encima de fuerza 1,0: a 1,25 los sujetos pálidos y verdes se desvanecen hacia el papel.
-- El LoRA solo encaja con los pesos d62-1211 del modelo base; no es compatible con otras versiones.
-- En los modelos Turbo el efecto puede ser más intenso y requiere reducir la fuerza.
-- Prompts sin el trigger conservan el estilo del modelo base, pero pequeños detalles pueden desplazarse.
-- El codificador de texto por defecto está restringido (gated); para evitarlo hay que usar `--text-encoder prism-60m`.
-- Riesgo de alucinación y sesgos: no se documentan en la información disponible; al ser un adaptador de estilo sobre un modelo de 62M, la fidelidad de los detalles finos está limitada por el tamaño del modelo base.
-- Restricciones de licencia: Apache 2.0, permite uso comercial con las obligaciones de atribución y aviso de licencia.
-- El repositorio figura con 0 descargas y 0 likes en el momento de la consulta, por lo que no hay evidencia de uso en producción.
-- El tamaño del repo se reporta como 0,0 GB, lo que sugiere que el archivo de pesos puede no estar correctamente contabilizado o publicado; conviene verificarlo antes de integrarlo.
+- Deriva de color: algunos sujetos cambian de tono (la silla de madera sale crema palido y la tetera blanca gana un patron azul); el modelo base ya asocia `watercolour` con azul en esos casos, por lo que conviene repetir el color en el caption si es importante.
+- Sobreexposicion del estilo: por encima de fuerza 1.0 el efecto se blanquea y los sujetos claros o verdes se funden con el papel.
+- Fuerza reducida en Turbo: en las variantes Turbo el efecto puede ser mas intenso y requerir bajar la fuerza.
+- Cambios menores sin trigger: aunque los captions sin `watercolour` conservan el estilo base, algunos detalles pequenos pueden variar.
+- Acoplamiento a version: el LoRA encaja solo con los pesos d62-1211 del modelo base; no se garantiza compatibilidad con otras releases.
+- Text encoder gated: el text encoder por defecto del modelo base requiere autorizacion; hay que usar la alternativa `prism-60m` para evitarlo.
+- Contenido de la card en ingles: los captions de ejemplo y la documentacion estan en ingles; no hay datos sobre soporte multilingue.
+- Riesgo de alucinacion irrelevante en el sentido de texto, pero existe riesgo de que el estilo no se aplique o se aplique en exceso segun fuerza y semilla; se recomienda fijar semillas y verificar visualmente.
+- Uso comercial: permitido bajo Apache 2.0 para el adaptador; deben revisarse las licencias del modelo base, del text encoder y de las herramientas (Krea 2) usadas para generar los datos, que no se detallan en la informacion disponible.
+- Repositorio con 0 descargas y 0 likes en el momento de la consulta: no hay evidencia de uso en produccion por terceros.
 
 ## Enlaces
 
-- Repositorio Hugging Face del LoRA: https://huggingface.co/ThalisAI/solstice-watercolour-lora
+- Repositorio Hugging Face: https://huggingface.co/ThalisAI/solstice-watercolour-lora
 - Modelo base Solstice 62M: https://huggingface.co/ThalisAI/solstice-62m-pixel-art
-- Codificador de texto Solstice Prism 60M: https://huggingface.co/ThalisAI/solstice-prism-60m-t5gemma2b
-- LoRAs de pixel art para Krea 2: https://huggingface.co/ThalisAI/Krea-2-Pixel-Art-LoRAs
-- Repositorio GitHub de Pixel Art Nodes para ComfyUI: https://github.com/thalismind/comfyui-pixel-art-nodes
-- Perfil de GitHub del autor: https://github.com/thalismind
-- Listado de todos los LoRA para Solstice 62M: https://huggingface.co/models?other=base_model:adapter:ThalisAI/solstice-62m-pixel-art
+- Text encoder Solstice Prism 60M: https://huggingface.co/ThalisAI/solstice-prism-60m-t5gemma2b
+- LoRAs de pixel-art de Krea 2: https://huggingface.co/ThalisAI/Krea-2-Pixel-Art-LoRAs
+- Listado de todas las LoRAs para Solstice 62M: https://huggingface.co/models?other=base_model:adapter:ThalisAI/solstice-62m-pixel-art
+- LoRA Atlas: https://thalismind.github.io/solstice-lora-atlas/#lora=watercolour
+- Embedding Atlas: https://thalismind.github.io/solstice-embedding-atlas/
+- Repositorio de nodos ComfyUI: https://github.com/thalismind/comfyui-pixel-art-nodes
+- Perfil del autor: https://github.com/thalismind

@@ -2,86 +2,93 @@
 
 ## Resumen
 
-`davidstroka/agentic-robotics-group27-pa2` es un repositorio de Hugging Face que agrupa checkpoints y datasets para la asignatura Agentic Robotics de la Universidad de Stuttgart (ejercicio PA2, grupo 27). No se trata de un modelo de lenguaje generalista, sino de dos politicas de imitacion para un robot manipulador Magni: un modelo ACT (Action Chunking Transformer) para la tarea 3 y una variante C de SmolVLA para la tarea 4.
+`davidstroka/agentic-robotics-group27-pa2` es un repositorio de checkpoints y datasets para el Ejercicio 2 (aprendizaje por imitacion) de la asignatura Agentic Robotics de la Universidad de Stuttgart (Uni Stuttgart). No es un modelo de lenguaje generativo, sino un paquete experimental con dos politicas de robotica entrenadas para tareas de manipulacion sobre un entorno simulado llamado Magni: un modelo ACT (Action Chunking Transformer) y una variante C de SmolVLA (vision-language-action).
 
-El repositorio contiene 302 demostraciones humanas (75.040 fotogramas) repartidas en tres versiones de dataset (`magni_demos_xin`, `magni_demos` y `magni_vla_C`) con el mismo split train/val por layout (semilla 84, 15 % de validacion). Los resultados reportados en layouts no vistos son 80,4 % de exito para ACT en bucle abierto y 78,3 % para SmolVLA C con 10 pasos de accion.
+Los datos disponibles describen 302 demostraciones humanas (75.040 fotogramas) con un split train/val a nivel de layout (semilla 84, fraccion de validacion 0,15). El autor reporta resultados de validacion sobre layouts no vistos: 80,4 % de exito en Task 3 (ACT en lazo abierto) y 78,3 % en Task 4 (SmolVLA variante C con 10 pasos de accion).
 
-Su relevancia es academica y de investigacion reproducible: sirve como referencia para experimentos de imitation learning en robotica con vision y LiDAR, aunque no dispone de model card estandar ni de licencia declarada.
+Su relevancia es acotada al ambito academico y de investigacion en robotica: sirve como referencia reproducible de un flujo completo de imitacion (demostraciones humanas, entrenamiento de politicas y evaluacion en layouts retenidos). No se dispone de arquitectura, parametros, contexto, licencia, idiomas ni benchmarks estandar publicados en la informacion proporcionada.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | ACT (Action Chunking Transformer) y SmolVLA variante C (VLA) |
+| Arquitectura | ACT (Action Chunking Transformer) para Task 3; SmolVLA variante C (camera + 27 valores LiDAR en el estado) para Task 4 |
 | Parametros totales | no disponible |
-| Parametros activos | no disponible |
-| Longitud de contexto | no disponible (politicas de control, no LLM) |
+| Parametros activos | no disponible (no se indica que sea MoE) |
+| Longitud de contexto | no disponible (horizonte de accion: K = 20 en ACT; n-action-steps = 10 en SmolVLA C) |
 | Tipos de cuantizacion | no disponible |
 | Idiomas soportados | no disponible |
 | Licencia | no disponible |
-| Formato de pesos | safetensors y checkpoint PyTorch (`best.pt`) |
+| Formato de pesos | safetensors; checkpoint ACT en `task3_act/best.pt` |
 
 ## Arquitectura y entrenamiento
 
-El checkpoint de la tarea 3 es un ACT con K = 20 pasos de chunking de acciones, evaluado en modo `open_loop`. El checkpoint de la tarea 4 es una variante C de SmolVLA que combina imagen de camara con 27 valores de LiDAR en el estado, configurada con `--n-action-steps 10`.
+El repositorio agrupa dos politicas y sus datasets asociados. Task 3 usa ACT (Action Chunking Transformer) entrenado sobre `dataset/magni_demos_xin` con K = 20 y evaluacion en modo `--execution open_loop`. El checkpoint `task3_act/best.pt` es el original sin modificar (SHA-256 `1ac521c6…`) y almacena temporal ensemble como ejecucion por defecto, por lo que es obligatorio pasar `--execution open_loop` para reproducir los resultados de Task 3.
 
-Ambos modelos se entrenaron por imitation learning supervisado sobre 302 demostraciones humanas (75.040 fotogramas) del robot Magni. El split train/val se realiza a nivel de layout (semilla 84, fraccion de validacion 0,15). No se documenta en la informacion disponible el numero de tokens, la composicion del dataset ni el uso de RLHF o DPO (no aplicables en este contexto de robotica).
+Task 4 usa una variante C de SmolVLA, entrenada sobre `dataset/magni_vla_C` (derivado de `dataset/magni_demos`), en la que el estado incluye camara y 27 valores LiDAR, con `--n-action-steps 10`. Los dos datasets contienen las mismas 302 demostraciones humanas (75.040 fotogramas) y el mismo split a nivel de layout (semilla 84, fraccion de validacion 0,15); como el orden de fusion es distinto, los indices de episodio difieren y cada modelo debe evaluarse con su propio dataset. No se indica el numero de tokens, la composicion del dataset ni si hubo RLHF/DPO.
 
 ## Capacidades
 
-- Generacion de acciones de control para el robot Magni a partir de observaciones visuales.
-- En SmolVLA variante C, fusion de imagen de camara con 27 valores de LiDAR en el estado.
-- Prediccion de chunks de acciones (K = 20 en ACT; 10 pasos en SmolVLA C).
-- Ejecucion en bucle abierto para la politica ACT.
-- Evaluacion en layouts no vistos durante el entrenamiento.
-- No dispone de tool calling, agentes multi-paso, capacidades multilingues ni modos de razonamiento tipo thinking.
+- Generacion de acciones de manipulacion robotica a partir de observaciones (camara; en SmolVLA C tambien 27 valores LiDAR en el estado).
+- Ejecucion en lazo abierto con horizonte fijo: K = 20 chunks en ACT, 10 pasos de accion en SmolVLA C.
+- Evaluacion sobre layouts retenidos (no vistos) con protocolo reproducible por `eval_policy.py`.
+- Visualizacion de politicas mediante `visualize_policy.py`.
+- No se indica soporte de tool calling, function calling, agentes, razonamiento multi-paso ni capacidades multilingues.
+- No se declara modo thinking, vision general ni audio; el unico input visual es la camara del entorno Magni.
 
 ## Casos de uso
 
-- Reproduccion academica del ejercicio PA2: ejecutar `scripts/eval_policy.py` con los checkpoints y datasets del repositorio para validar los resultados reportados (80,4 % en ACT, 78,3 % en SmolVLA C).
-- Comparativa de politicas de imitation learning: usar ACT y SmolVLA C sobre el mismo escenario Magni para medir el efecto de incluir LiDAR en el estado.
-- Estudio de chunking de acciones: variar K en ACT y `--n-action-steps` en SmolVLA para analizar el compromiso entre precision y frecuencia de replanificacion.
-- Analisis de robustez a layouts no vistos: emplear el split por layout (semilla 84) para medir generalizacion espacial.
-- Base para experimentos de fusion multimodal vision-LiDAR: la variante C integra 27 valores de LiDAR junto a la camara, lo que permite estudiar el impacto de esa entrada en tareas de manipulacion.
-- Docencia y formacion: servir como ejemplo reproducible de pipeline completo (dataset, split, entrenamiento y evaluacion) en robotica agentica.
+- Reproduccion de resultados academicos: replica los resultados de validacion (80,4 % y 78,3 %) ejecutando `scripts/eval_policy.py` con los datasets correspondientes y los flags indicados.
+- Estudio de aprendizaje por imitacion con demostraciones humanas: util para analizar como 302 demostraciones (75.040 fotogramas) se traducen en politicas con distintos horizontes de accion (K = 20 frente a 10 pasos).
+- Comparativa ACT frente a VLA: permite contrastar un Action Chunking Transformer clasico con una variante SmolVLA que incorpora 27 valores LiDAR en el estado sobre el mismo conjunto base de demostraciones.
+- Investigacion sobre evaluacion generalizada: el split a nivel de layout (semilla 84, 15 % de validacion) sirve para medir exito en layouts no vistos.
+- Fusion multimodal de vision y sensores: la variante C demuestra el uso de camara + LiDAR como estado de entrada en una politica VLA.
+- Docencia y trabajo en grupo: el repositorio empaqueta checkpoints, datasets, splits y scripts para que otros estudiantes reproduzcan el ejercicio desde la carpeta `ex2_imitation_learning`.
 
 ## Benchmarks y rendimiento
 
-| Tarea | Modelo | Episodios | Exito | Colisiones | Timeouts |
-|---|---|---|---|---|---|
-| Task 3 | ACT, open loop, K = 20 | 56 (14 layouts x 4 inicios) | 45/56 (80,4 %) | 8 | 3 |
-| Task 4 | SmolVLA C, n = 10 | 46 | 36/46 (78,3 %) | 0 | 10 |
+| Tarea | Episodios | Exito | Colisiones | Timeouts |
+|---|---|---|---|---|
+| Task 3 (ACT, lazo abierto) | 56 (14 layouts × 4 inicios) | 45/56 (80,4 %) | 8 | 3 |
+| Task 4 (SmolVLA C, n = 10) | 46 | 36/46 (78,3 %) | 0 | 10 |
+
+Son resultados de validacion del autor sobre layouts retenidos, no benchmarks estandar (MMLU, HumanEval, GSM8K, etc.). No se han publicado resultados de benchmarks adicionales en la informacion disponible.
 
 ## Requisitos de hardware
 
-- El tamano del repositorio es de 1,1 GB, lo que incluye checkpoints y datasets; los pesos individuales son previsiblemente pequenos.
-- No se especifica VRAM minima en la informacion disponible.
-- No se indican GPU recomendadas (A100, H100, RTX 4090, etc.) en la informacion disponible.
-- No se confirma compatibilidad con GPU de consumo; por el tamano del modelo es plausible, pero no esta documentado.
-- Opciones de despliegue: el flujo documentado usa `scripts/eval_policy.py` del codigo del grupo; no se mencionan vLLM, llama.cpp, Ollama ni TGI (no aplicables a politicas de robotica).
-- No se publican latencias ni throughput.
+- VRAM estimada para inferencia: no disponible. El repositorio ocupa 1.1 GB en disco, lo que da una cota inferior del espacio de almacenamiento, no de VRAM.
+- GPU recomendadas: no disponible.
+- Incompatibilidad con GPU de consumo: no disponible.
+- Opciones de despliegue: scripts propios `scripts/eval_policy.py` y `scripts/visualize_policy.py` desde la carpeta `ex2_imitation_learning` (codigo en GitHub de TIK, rama `main`). No se mencionan vLLM, llama.cpp, Ollama ni TGI.
+- Latencia y throughput: no disponible.
 
 ## Comparativa con modelos similares
 
-| Modelo | Tipo | Parametros | Contexto | Rendimiento | Licencia | Disponibilidad |
-|---|---|---|---|---|---|---|
-| ACT (task3_act) | Politica de imitacion | no disponible | no disponible | 80,4 % exito (56 episodios) | no disponible | Hugging Face |
-| SmolVLA variante C | VLA con vision + LiDAR | no disponible | no disponible | 78,3 % exito (46 episodios) | no disponible | Hugging Face |
-| SmolVLA original (referencia) | VLA | no disponible | no disponible | no disponible | no disponible | no disponible |
+| Aspecto | ACT (Task 3) | SmolVLA C (Task 4) |
+|---|---|---|
+| Base | Action Chunking Transformer | SmolVLA variante C (camera + 27 LiDAR) |
+| Dataset | `dataset/magni_demos_xin` | `dataset/magni_vla_C` |
+| Horizonte | K = 20, `--execution open_loop` | `--n-action-steps 10` |
+| Exito en validacion | 45/56 (80,4 %) | 36/46 (78,3 %) |
+| Colisiones | 8 | 0 |
+| Timeouts | 3 | 10 |
+| Checkpoint | `task3_act/best.pt` | `task4_smolvla/C/pretrained_model` |
+| Licencia | no disponible | no disponible |
 
-No se dispone de datos suficientes para comparar con alternativas externas como OpenVLA o Diffusion Policy.
+Ambos comparten las mismas 302 demostraciones (75.040 fotogramas) y split por layout (semilla 84, 15 % de validacion). No se dispone de terceros modelos comparables en la informacion proporcionada.
 
 ## Limitaciones y advertencias
 
-- No se declara licencia, por lo que el uso comercial no esta autorizado de forma explicita.
-- Los datasets `magni_demos_xin` y `magni_demos` contienen las mismas demostraciones pero con indices de episodio distintos; evaluar cada modelo con su propio dataset es obligatorio para evitar errores.
-- Los resultados provienen de un unico escenario (robot Magni, 302 demostraciones) y no hay evidencia de generalizacion fuera de ese dominio.
-- El modelo ACT se evalua en bucle abierto, lo que limita la correccion de errores durante la ejecucion.
-- SmolVLA C presenta 10 timeouts en 46 episodios, lo que indica un riesgo de bloqueo en un 21,7 % de los casos.
-- No hay informacion sobre sesgos, alucinacion (no aplicable) ni limitaciones idiomaticas.
-- La model card no sigue el formato estandar de Hugging Face (sin pipeline, idiomas ni licencia).
+- Sesgos conocidos: no disponible.
+- Riesgo de alucinacion: no aplica como modelo de lenguaje; el riesgo relevante es el fallo de politica (8 colisiones y 3 timeouts en ACT; 10 timeouts sin colisiones en SmolVLA C).
+- Limitacion de contexto: no disponible; el horizonte de accion es fijo (K = 20 en ACT, 10 pasos en SmolVLA C).
+- Indices de episodio inconsistentes entre datasets: las mismas demostraciones se fusionaron en distinto orden, por lo que cada modelo debe evaluarse con su propio dataset.
+- `task3_act/best.pt` almacena temporal ensemble por defecto; es obligatorio `--execution open_loop` para reproducir Task 3.
+- La configuracion `magni_vla.json` espera el dataset en `data/magni_demos`: hay que copiar `hf/dataset/magni_demos` a esa ruta antes de evaluar Task 4.
+- Licencia no indicada: no se puede asumir permiso para uso comercial ni redistribucion.
+- Alcance academico: es un paquete de ejercicio (Uni Stuttgart, Group 27) sin pipeline, idiomas ni versionado de modelo declarados.
 
 ## Enlaces
 
 - Repositorio en Hugging Face: https://huggingface.co/davidstroka/agentic-robotics-group27-pa2
-- No se han encontrado otros enlaces (papers, blogs, repos o demos) en la informacion disponible.
+- Codigo de evaluacion y visualizacion: GitHub de TIK, rama `main` (no se proporciona URL directa en la informacion disponible).

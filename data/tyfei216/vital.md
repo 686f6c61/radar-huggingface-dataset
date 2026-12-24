@@ -2,76 +2,84 @@
 
 ## Resumen
 
-ViTAL (Viroporin discovery using protein language models and active learning) es un checkpoint de modelo publicado por el usuario tyfei216 en Hugging Face, orientado a flujos de descubrimiento de canales ionicos y viroporinas. No se trata de un modelo de lenguaje generativo al uso, sino de un modelo especializado en el dominio de proteinas que se integra en un pipeline de aprendizaje activo descrito en el repositorio del proyecto.
+ViTAL (Viroporin discovery using protein language models and active learning) es un checkpoint de modelo publicado por el usuario tyfei216 en Hugging Face, orientado al descubrimiento de viroporinas y canales ionicos mediante modelos de lenguaje de proteinas y aprendizaje activo. El repositorio no contiene un modelo de texto generativo al uso, sino pesos entrenados (archivos `.pth`) que deben ejecutarse con los scripts de inferencia e interpretacion del proyecto asociado en GitHub.
 
-El repositorio aloja dos ficheros de pesos: `final_learning.pth`, que constituye el checkpoint final destinado a inferencia y evaluacion, y `base_learning.pth`, que el autor restringe explicitamente a demostracion y reproducibilidad de datos. El tamano del repositorio es de aproximadamente 0,1 GB, lo que sugiere un modelo de dimensiones moderadas, aunque no se especifican el numero de parametros ni la arquitectura concreta.
+El repositorio incluye tres checkpoints: `final_learning.pth` (modelo final para inferencia y evaluacion), `base_learning.pth` (modelo base, destinado solo a demostracion y reproducibilidad de datos) e `interpretation.pth` (modelo empleado en el analisis de interpretabilidad). El tamano del repositorio es de aproximadamente 0,1 GB.
 
-La relevancia de ViTAL radica en su aplicacion a un problema biologico concreto: la identificacion de viroporinas y canales ionicos mediante modelos de lenguaje de proteinas combinados con aprendizaje activo. La informacion publicada es muy escasa en cuanto a especificaciones tecnicas, licencia, idiomas y rendimiento, por lo que esta ficha refleja unicamente lo disponible y marca como no disponible todo aquello que el autor no ha documentado.
+La relevancia de este lanzamiento radica en que expone los pesos finales de un flujo de trabajo de descubrimiento de viroporinas basado en aprendizaje activo, lo que permite reproducir y evaluar el pipeline completo. Sin embargo, la informacion publicada en Hugging Face es muy escasa: no se detallan la arquitectura, el tamano del modelo, la licencia ni los idiomas, y la model card remite al repositorio de GitHub para cualquier uso practico.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | no disponible (modelo de proteinas integrado en un pipeline de aprendizaje activo) |
+| Arquitectura | no disponible (checkpoint de modelo de lenguaje de proteinas; arquitectura concreta no especificada) |
 | Parametros totales | no disponible |
-| Parametros activos | no aplica (no se indica que sea MoE) |
+| Parametros activos | no disponible |
 | Longitud de contexto | no disponible |
 | Tipos de cuantizacion | no disponible |
-| Idiomas soportados | no disponible (dominio de proteinas, no texto natural) |
+| Idiomas soportados | no disponible (modelo de proteinas, no de texto) |
 | Licencia | no disponible |
-| Formato de pesos | PyTorch (`.pth`: `final_learning.pth`, `base_learning.pth`) |
+| Formato de pesos | PyTorch (`.pth`: `final_learning.pth`, `base_learning.pth`, `interpretation.pth`) |
 
 ## Arquitectura y entrenamiento
 
-La model card no detalla la arquitectura interna del modelo. Por el nombre del proyecto (protein language models and active learning) y por el contexto de descubrimiento de viroporinas, cabe inferir que ViTAL emplea un modelo de lenguaje de proteinas como extractor de representaciones, combinado con un bucle de aprendizaje activo para seleccionar candidatos a evaluar experimentalmente. Sin embargo, el autor no publica ni el tipo de backbone, ni el numero de capas, ni la dimension de los embeddings, ni el volumen de datos de entrenamiento.
+La model card indica que ViTAL se basa en modelos de lenguaje de proteinas combinados con aprendizaje activo ("active learning") para el descubrimiento de viroporinas y canales ionicos. No se especifica el backbone concreto (por ejemplo, ESM, ProtBERT u otro), el numero de parametros, la composicion del dataset ni el numero de tokens o secuencias empleadas en el entrenamiento. Tampoco se documenta si hubo fases de ajuste fino supervisado, RLHF/DPO (poco habituales en este dominio) u otras tecnicas de optimizacion.
 
-Tampoco se documentan la composicion del dataset, el numero de secuencias utilizadas, ni si hubo fases de ajuste fino supervisado, RLHF o DPO (tecnicas propias de modelos de lenguaje natural, no necesariamente aplicables aqui). La unica informacion operativa es que existen dos checkpoints: uno base para demostracion y otro final para inferencia y evaluacion, y que ambos deben usarse con los scripts del repositorio `ionChannel_release` previa instalacion de las dependencias del proyecto.
+Lo que si se documenta es la existencia de tres checkpoints con roles diferenciados: el modelo base, el modelo final y el modelo de interpretacion. El flujo de trabajo completo, incluidos los scripts de inferencia e interpretacion y las dependencias necesarias, se encuentra en el repositorio de GitHub del autor (`ionChannel_release`). Cualquier detalle adicional sobre datos de entrenamiento, preentrenamiento del backbone o estrategia de seleccion activa debe consultarse en ese repositorio, ya que no aparece en la informacion disponible.
 
 ## Capacidades
 
-- Prediccion y priorizacion de candidatos en el dominio de canales ionicos y viroporinas, segun el flujo de trabajo descrito en el repositorio del proyecto.
-- Integracion en un pipeline de aprendizaje activo para seleccion iterativa de candidatos.
-- Inferencia sobre secuencias de proteinas mediante los scripts del repositorio, apuntando a los checkpoints descargados.
-- Reproducibilidad de datos y demostracion mediante el checkpoint `base_learning.pth`.
-- No se documentan capacidades de generacion de texto, codigo, matematicas, vision, tool calling, agentes ni razonamiento multi-paso.
-- No se documentan capacidades multilingues.
+- Prediccion y evaluacion de secuencias candidatas a viroporinas o canales ionicos dentro del flujo de trabajo ViTAL.
+- Soporte de inferencia mediante los scripts del repositorio del proyecto, apuntando a `final_learning.pth`.
+- Reproduccion de datos y demostracion mediante `base_learning.pth`.
+- Analisis de interpretabilidad del modelo mediante `interpretation.pth`.
+- No se documentan capacidades de generacion de texto, razonamiento general, codigo, matematicas, vision, audio, tool calling, agentes ni multilingues, dado que el modelo opera sobre proteinas y no sobre lenguaje natural.
+- No se documenta soporte de function calling ni modo de razonamiento explicito.
 
 ## Casos de uso
 
-- Descubrimiento de viroporinas: el checkpoint final se usaria para puntuar y priorizar secuencias candidatas dentro del flujo ViTAL, apoyando la seleccion de proteinas a validar experimentalmente.
-- Identificacion de canales ionicos: aplicacion del modelo sobre conjuntos de secuencias para filtrar candidatos antes de su caracterizacion funcional.
-- Aprendizaje activo en biologia computacional: el modelo puede integrarse en el bucle de seleccion de muestras a etiquetar, reduciendo el coste experimental al concentrar los ensayos en los candidatos mas informativos.
-- Reproduccion de resultados publicados: uso del checkpoint `base_learning.pth` para replicar el punto de partida del entrenamiento y verificar la reproducibilidad del pipeline.
-- Evaluacion comparativa de modelos de proteinas: servir como referencia en experimentos que comparen representaciones de proteinas para tareas de clasificacion funcional.
-- Integracion en pipelines bioinformaticos: conexion de los scripts de inferencia con flujos existentes de anotacion y cribado de proteinas, siempre que se instalen las dependencias del proyecto.
+- Cribado de candidatos a viroporinas: ejecutar el script de inferencia sobre secuencias de proteinas para obtener puntuaciones de candidatura y priorizar las mas prometedoras para validacion experimental.
+- Evaluacion reproducible de resultados: usar `final_learning.pth` junto con las instrucciones del repositorio para reproducir las metricas publicadas en el proyecto.
+- Analisis de interpretabilidad: aplicar `interpretation.pth` para estudiar que regiones o caracteristicas de las secuencias guian las predicciones del modelo.
+- Demostracion y docencia: emplear `base_learning.pth` en entornos formativos o de prueba para explicar el funcionamiento del aprendizaje activo aplicado a proteinas, sin necesidad de entrenar desde cero.
+- Integracion en pipelines bioinformaticos: incorporar los scripts de inferencia del repositorio como paso previo al filtrado de candidatos en un flujo de anotacion de proteinas virales.
+- Estudio de canales ionicos: reutilizar el checkpoint final para priorizar secuencias en proyectos de caracterizacion de canales ionicos, apoyandose en la evaluacion documentada en el proyecto.
+- Reproduccion de experimentos de aprendizaje activo: utilizar los tres checkpoints para comparar el comportamiento del modelo base frente al final y al de interpretacion en un mismo conjunto de datos.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible.
+No se han publicado resultados de benchmarks en la informacion disponible. La model card no incluye metricas de precision, sensibilidad, AUPRC ni comparaciones cuantitativas con otros modelos del dominio; cualquier dato de este tipo debe buscarse en el repositorio de GitHub o en la publicacion asociada, si existe.
 
 ## Requisitos de hardware
 
-- VRAM estimada: no disponible. El repositorio ocupa aproximadamente 0,1 GB, lo que sugiere que el checkpoint podria cargarse en GPUs de consumo, pero el autor no confirma requisitos.
-- GPU recomendadas: no disponible.
-- Compatibilidad con GPU de consumo: no confirmada; por el tamano del repositorio es plausible, pero no puede afirmarse sin datos del autor.
-- Opciones de despliegue: los scripts de inferencia del repositorio `https://github.com/tyfei216/ionChannel_release`, con las dependencias del proyecto instaladas. No se documenta soporte para vLLM, llama.cpp, Ollama ni TGI.
+- VRAM estimada para inferencia: no disponible (el tamano exacto de los checkpoints no se detalla; el repositorio completo ocupa aproximadamente 0,1 GB).
+- GPU recomendadas: no disponible. Dado el reducido tamano del repositorio, es probable que pueda ejecutarse en GPU de consumo, pero no hay confirmacion oficial.
+- Compatibilidad con GPU de consumo: no disponible.
+- Opciones de despliegue: scripts de Python/PyTorch del repositorio `ionChannel_release`; no se documentan vLLM, llama.cpp, Ollama ni TGI, que ademas no son aplicables a un checkpoint de este tipo.
 - Latencia y throughput: no disponibles.
 
 ## Comparativa con modelos similares
 
-No disponible. La informacion proporcionada no incluye modelos comparables ni datos de rendimiento que permitan establecer una comparacion con alternativas de la misma categoria.
+| Modelo | Parametros | Contexto | Rendimiento | Licencia | Disponibilidad |
+|---|---|---|---|---|---|
+| ViTAL (tyfei216) | no disponible | no disponible | no disponible | no disponible | Hugging Face y GitHub del autor |
+| ESM-2 | no disponible en la informacion | no disponible | no disponible | no disponible | no disponible en la informacion |
+| ProtBERT | no disponible en la informacion | no disponible | no disponible | no disponible | no disponible en la informacion |
+
+No se ha proporcionado informacion sobre modelos comparables en la misma categoria (modelos de lenguaje de proteinas para descubrimiento de viroporinas o canales ionicos), por lo que la comparativa no puede completarse con datos verificables.
 
 ## Limitaciones y advertencias
 
-- La model card es extremadamente escasa: no se documentan arquitectura, parametros, datos de entrenamiento ni evaluacion.
-- El checkpoint `base_learning.pth` esta restringido por el autor a demostracion y reproducibilidad de datos; no debe usarse como modelo de produccion.
-- No se especifica licencia, por lo que el uso comercial queda sin autorizacion explicita y debe consultarse con el autor.
-- No se documentan sesgos, riesgos de alucinacion ni limitaciones de contexto; en un modelo de proteinas estos conceptos no aplican del mismo modo que en modelos de lenguaje, pero la ausencia de evaluacion publicada impide conocer su fiabilidad.
-- El modelo depende de los scripts y dependencias del repositorio del proyecto; no es un modelo autonomo ni plug-and-play.
-- No hay descargas ni likes registrados, lo que indica ausencia de validacion por parte de la comunidad.
-- Cualquier uso en produccion requiere validacion experimental independiente de las predicciones.
+- La model card no especifica licencia, lo que impide confirmar si el uso comercial esta permitido; debe consultarse al autor o al repositorio de GitHub antes de cualquier uso en produccion.
+- No se documenta la arquitectura ni el backbone de proteinas, lo que dificulta evaluar sesgos, dominio de aplicabilidad y posibles artefactos del entrenamiento.
+- El checkpoint `base_learning.pth` esta destinado exclusivamente a demostracion y reproducibilidad de datos, segun la model card; no debe emplearse como modelo de produccion.
+- No hay informacion sobre sesgos del modelo, riesgo de falsos positivos o negativos en la prediccion de viroporinas, ni sobre su comportamiento fuera de la distribucion de entrenamiento.
+- La ausencia de benchmarks y de datos de validacion independiente impide estimar la fiabilidad de las predicciones.
+- El uso requiere instalar las dependencias del repositorio del proyecto y adaptar las rutas de los checkpoints a los scripts de inferencia o interpretacion; no existe una interfaz estandarizada como pipeline de Hugging Face.
+- No se documentan idiomas, contexto ni cuantizaciones, dado que el modelo no es de texto; cualquier intento de usarlo como modelo conversacional no es viable.
 
 ## Enlaces
 
-- Modelo en Hugging Face: https://huggingface.co/tyfei216/ViTAL
-- Repositorio del proyecto: https://github.com/tyfei216/ionChannel_release
+- Repositorio en Hugging Face: https://huggingface.co/tyfei216/ViTAL
+- Repositorio del proyecto en GitHub: https://github.com/tyfei216/ionChannel_release
+- Paper, blog o demo: no disponible

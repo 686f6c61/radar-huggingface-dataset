@@ -2,93 +2,101 @@
 
 ## Resumen
 
-HyperionGrayAI/cybermodels-crypto-tls-8b (v0.3) es un adaptador LoRA de especialización en seguridad defensiva, concretamente en criptografía aplicada y endurecimiento de TLS 1.3, desarrollado por Hyperion Gray sobre el modelo base Qwen/Qwen3-8B. El adaptador se centra en disciplinas como la gestión de nonces en cifrados AEAD, el hashing de contraseñas, la verificación en tiempo constante y la configuración y gestión de claves en TLS 1.3. Su alcance declarado es estrictamente defensivo y de ingeniería de sistemas.
+HyperionGrayAI/cybermodels-crypto-tls-8b (v0.4) es un adaptador LoRA de especializacion en seguridad defensiva sobre el modelo base Qwen/Qwen3-8B, desarrollado por HyperionGrayAI. Su tematica concreta es la criptografia aplicada y el endurecimiento de TLS 1.3: disciplina de nonces en esquemas AEAD, hashing de contrasenas, verificacion en tiempo constante, configuracion de TLS 1.3 y gestion de claves. No es un modelo independiente, sino un PEFT que se aplica sobre los pesos de Qwen3-8B.
 
-El elemento diferencial del proyecto es su método de entrenamiento: el autor indica que se ha utilizado "GPUless native averaged MeZO + pTPU VNNI", con una adaptación rank-4 dispersa sobre `lm_head`, sin fuga de pasajes entre los conjuntos de entrenamiento y de evaluación. El paquete incluye el adaptador PEFT en safetensors, su configuración, un índice de referencia offline en SQLite FTS5, los resultados exactos de evaluación y un LoRA en formato GGUF v3 para llama.cpp.
+El adaptador se entreno con una tecnica denominada por el autor "GPUless native averaged MeZO + pTPU VNNI", con adaptacion rank-8 sparse en `lm_head`, y se distribuye acompanado de un indice offline de recuperacion SQLite FTS5 (`references.sqlite`), puntuaciones de evaluacion held-out y un LoRA en formato GGUF v3 para `llama.cpp`. La relevancia actual radica en que demuestra un flujo de especializacion de bajo coste (sin GPU dedicada) sobre un modelo de 8B con licencia Apache-2.0, con evaluacion publicada y trazabilidad de datos.
 
-La relevancia actual radica en que demuestra un flujo de trabajo de especialización de bajo coste computacional (sin GPU dedicada) sobre un modelo de 8B, con evaluación rigurosa de fuga de datos y artefactos listos para despliegue en entornos con requisitos de seguridad. El repositorio tiene 0 descargas y 0 likes en el momento de la consulta, y un tamaño reportado de 0,0 GB.
+El alcance es estrictamente defensivo y tecnico, y la evaluacion comparativa base vs. LoRA muestra ganancias moderadas pero medibles: +2,68 puntos de Top-1 sin recuperacion (48,47% a 51,15%) y NLL a la baja en ambos regimenes. El modelo esta orientado a texto en ingles y a un unico dominio.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Adaptador LoRA (PEFT) sobre transformer Qwen/Qwen3-8B; adaptación rank-4 dispersa en `lm_head` |
-| Parametros totales | No disponible (el recuento de parametros del repositorio no esta verificado; el modelo base Qwen3-8B tiene 8B parametros, pero el adaptador en si no declara su numero) |
-| Parametros activos | No disponible (no es MoE) |
-| Longitud de contexto | No disponible (no declarada en la informacion proporcionada; depende de la configuracion del modelo base Qwen3-8B) |
-| Tipos de cuantizacion | No disponible (se distribuye adaptador en safetensors y LoRA en GGUF v3; no se listan cuantizaciones del modelo base) |
-| Idiomas soportados | Ingles (en) |
-| Licencia | Apache 2.0 |
-| Formato de pesos | Safetensors (adaptador PEFT: `adapter_model.safetensors` + `adapter_config.json`) y GGUF v3 LoRA (`adapter.gguf`) |
+| Arquitectura | LoRA (PEFT) sobre Qwen/Qwen3-8B, con adaptacion rank-8 sparse en `lm_head` |
+| Parametros totales | No disponible (repo de 0.0 GB; el tamano del recuento de parametros no esta verificado) |
+| Parametros activos | No aplica (no es MoE) |
+| Longitud de contexto | No disponible (heredada del modelo base Qwen3-8B; no confirmada en la model card) |
+| Tipos de cuantizacion | No disponible (el adaptador GGUF v3 se distribuye como `adapter.gguf`; no se detallan niveles de cuantizacion) |
+| Idiomas soportados | ingles (en) |
+| Licencia | apache-2.0 |
+| Formato de pesos | safetensors (PEFT `adapter_model.safetensors`), GGUF v3 (`adapter.gguf`) |
+| Modelo base | Qwen/Qwen3-8B |
+| Libreria | peft |
+| Etiquetas | peft, safetensors, gguf, cybersecurity, defensive-security, lora, gpuless, ptpu, cybermodels, qwen3-8b, text-generation |
+| Descargas / likes | 101 descargas, 0 likes |
+| Fechas | Creado 2026-12-21, actualizado 2026-12-22 |
 
 ## Arquitectura y entrenamiento
 
-El modelo es un adaptador LoRA (rank-4, disperso sobre `lm_head`) acoplado al transformer Qwen/Qwen3-8B. No se trata de un modelo entrenado desde cero, sino de una especialización por adaptacion de bajo rango. El autor declara un entrenamiento "GPUless" mediante MeZO nativo promediado (optimizacion zeroth-order sin gradientes) y pTPU VNNI, una combinacion orientada a reducir los requisitos de hardware durante el ajuste. Se menciona explicitamente que no hay fuga de pasajes entre los splits de entrenamiento y de evaluacion held-out.
+El adaptador es un LoRA PEFT aplicado sobre Qwen/Qwen3-8B. Segun la model card, la adaptacion se realiza con rango 8 y de forma sparse sobre la capa `lm_head`. El metodo de entrenamiento es el denominado por el autor "GPUless native averaged MeZO + pTPU VNNI": un esquema de optimizacion Zero-Order (MeZO) con promediado de parametros, ejecutado sin GPU mediante unidades pTPU con instrucciones VNNI. No se detallan el numero de tokens de entrenamiento, la composicion del dataset ni si se emplearon tecnicas de RLHF o DPO.
 
-El alcance tematico es acotado: criptografia defensiva aplicada y endurecimiento de TLS 1.3, incluyendo disciplina de nonces en AEAD, hashing de contraseñas, verificacion en tiempo constante y configuracion y gestion de claves. El paquete incluye un indice de referencia offline en SQLite FTS5 (`references.sqlite`), lo que sugiere un diseno orientado a recuperacion aumentada (RAG) con fuentes fijadas, y artefactos de procedencia (`release.json`) y de evaluacion (`eval/scores.json`). No se detallan en la informacion disponible el numero de tokens de entrenamiento, la composicion del dataset ni si se aplico RLHF o DPO.
+La model card afirma que el dataset y la evaluacion estan disenados para evitar fuga de pasajes entre las particiones de entrenamiento y de evaluacion held-out, con cuantificacion explicita de tokens consumidos (262 en `test-closed` y 665 en `test-rag`). Se incluye un indice de referencia offline SQLite FTS5 (`references.sqlite`) que permite recuperacion local sin servicios externos, y artefactos de procedencia (`release.json`) y puntuaciones exactas (`eval/scores.json`). No se documentan innovaciones de arquitectura del transformer base, solo la metodologia de adaptacion y el pipeline de evaluacion.
 
 ## Capacidades
 
-- Generacion de texto en ingles sobre conocimiento tecnico de seguridad defensiva y criptografia aplicada.
-- Razonamiento tecnico y respuesta a preguntas sobre TLS 1.3, AEAD, hashing de contraseñas y gestion de claves.
-- Integracion con recuperacion mediante indice FTS5 offline (el autor reporta evaluacion en condicion `test-rag`), lo que permite respuestas fundamentadas en fuentes fijadas.
-- Adaptacion ligera sobre Qwen3-8B: hereda las capacidades generales de generacion del modelo base, aunque el adaptador esta enfocado en el dominio defensivo.
-- No se declara soporte de tool calling, function calling, agentes, vision, audio ni modo de razonamiento extendido en la informacion proporcionada.
-- Capacidades multilingues: limitadas al ingles segun la etiqueta de idioma declarada.
+- Generacion de texto en ingles sobre conocimiento tecnico de criptografia defensiva y TLS 1.3: AEAD y disciplina de nonces, hashing de contrasenas, verificacion en tiempo constante, configuracion de TLS 1.3 y gestion de claves.
+- Integracion con recuperacion aumentada (RAG) mediante un indice SQLite FTS5 local incluido en el repositorio.
+- Evaluacion reproducible con particiones held-out y metricas Top-1 y NLL publicadas.
+- Adaptador ligero aplicable sobre Qwen3-8B, combinable con cuantizacion del modelo base.
+- Distribucion en dos formatos: PEFT safetensors y LoRA GGUF v3 para `llama.cpp`.
+- No consta soporte de tool calling, function calling, razonamiento en modo thinking, vision, audio ni agentes multi-paso en la informacion proporcionada.
+- No consta capacidad multilingue: el modelo esta declarado solo en ingles.
 
 ## Casos de uso
 
-- Asistencia a desarrolladores en configuracion de TLS 1.3: el modelo puede orientar sobre cifrados permitidos, curvas, versiones minimas y parametros de endurecimiento en servidores y clientes, apoyandose en el indice de referencia incluido para citar fuentes.
-- Revision de codigo criptografico defensivo: ayuda a detectar usos incorrectos de nonces en AEAD, comparaciones no constantes o algoritmos de hashing de contraseñas inadecuados en revisiones de codigo.
-- Formacion y concienciacion en seguridad: genera explicaciones tecnicas sobre disciplina de nonces, verificacion en tiempo constante y buenas practicas de gestion de claves para equipos de ingenieria.
-- Soporte a auditorias internas: con el indice FTS5 offline, el modelo puede responder consultas fundamentadas sobre requisitos de TLS 1.3 en entornos sin acceso a internet, util en redes aisladas.
-- Base para asistentes de documentacion de seguridad: integrado en un pipeline RAG con `references.sqlite`, puede redactar guias internas y checklists de configuracion con trazabilidad de fuentes.
-- Experimentacion en ajuste eficiente sin GPU: el flujo MeZO + pTPU VNNI documentado sirve como referencia para equipos que quieran especializar modelos de 8B con recursos limitados.
-- Evaluacion comparativa de especializacion: los artefactos `eval/scores.json` y `release.json` permiten reproducir y auditar el efecto del adaptador frente al modelo base en condiciones cerradas y con recuperacion.
+- Revision de configurabilidad TLS 1.3: el modelo puede ayudarse del indice FTS5 para proponer listas de cifrados AEAD, versiones minimas y directivas de `ssl.conf`, partiendo de un contexto recuperado localmente sin llamadas a servicios externos.
+- Auditoria de gestion de nonces AEAD: responde a consultas sobre reutilizacion de nonces, contadores y longitudes maximas en AES-GCM y ChaCha20-Poly1305, apoyandose en la recuperacion para reducir respuestas inventadas.
+- Seleccion y revision de hashing de contrasenas: ayuda a evaluar parametros de Argon2, bcrypt y scrypt y a detectar configuraciones debiles en politicas internas, con el indice de referencias en el mismo host.
+- Verificacion en tiempo constante: explica y revisa patrones de comparacion de macs y tokens en codigo, un caso donde el alcance defensivo evita cruzar hacia contenido ofensivo.
+- Despliegue en entornos sin GPU: dado el entrenamiento gpuless y la distribucion en LoRA GGUF v3, el adaptador puede anadirse a un Qwen3-8B cuantizado ejecutado en CPU en portatiles o entornos de desarrollo con `llama.cpp`.
+- Asistente de documentacion interna de seguridad: responde preguntas frecuentes sobre rotacion de claves, certificados y parametros TLS en ingles, con la referencia local adjunta para citar fuentes.
+- Banco de pruebas de RAG: sirve como caso de estudio para comparar un dominio cerrado con y sin recuperacion, dado que el autor publica las metricas de ambas condiciones.
 
 ## Benchmarks y rendimiento
 
-El autor publica una evaluacion held-out sin fuga de pasajes entre entrenamiento y test, comparando el modelo base con el adaptador LoRA en dos condiciones:
+La model card proporciona una evaluacion held-out propia (no benchmarks estandar como MMLU o HumanEval), comparando el modelo base con el adaptador LoRA en dos condiciones:
 
 | Condicion | Tokens | Base Top-1 | LoRA Top-1 | Base NLL | LoRA NLL |
 |---|---:|---:|---:|---:|---:|
-| Solo pregunta (`test-closed`) | 262 | 49,24% | 51,91% | 5,516 | 5,459 |
-| Con recuperacion FTS5 (`test-rag`) | 665 | 76,24% | 76,39% | 2,885 | 2,844 |
+| Question only (`test-closed`) | 262 | 48,47% | **51,15%** | 5,521 | **5,447** |
+| Con recuperacion FTS5 (`test-rag`) | 665 | 76,54% | **76,54%** | 2,874 | **2,831** |
 
-La mejora del adaptador es modesta pero consistente en ambas condiciones: +2,67 puntos porcentuales de Top-1 en modo cerrado y +0,15 puntos con recuperacion, con reduccion de NLL en ambos casos. No se han publicado otros resultados de benchmarks (MMLU, HumanEval, GSM8K, etc.) en la informacion disponible.
+Lectura de los datos: sin recuperacion, el LoRA mejora Top-1 en 2,68 puntos y reduce NLL de 5,521 a 5,447; con recuperacion, el Top-1 no cambia (76,54% en ambos) aunque el NLL baja de 2,874 a 2,831. El salto principal en precision se debe a la condicion con recuperacion, no al adaptador. No hay resultados en benchmarks estandar publicados en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada: no disponible para el adaptador en si; al ser un LoRA rank-4 sobre Qwen3-8B, la inferencia requiere cargar el modelo base Qwen3-8B. Como referencia general, un modelo de 8B en precision completa (bf16) ronda los 16 GB de VRAM, y en cuantizacion de 4 bits aproximadamente 5-6 GB, pero estos valores no estan declarados en la informacion proporcionada.
-- GPU recomendadas: no disponible en la informacion del modelo. El entrenamiento se declara "GPUless", pero no se especifican requisitos de inferencia.
-- Cabe en GPU de consumo: no disponible de forma explicita; depende de la cuantizacion elegida para el modelo base Qwen3-8B.
-- Opciones de despliegue: se incluye un LoRA en GGUF v3 (`adapter.gguf`) para llama.cpp, ademas del adaptador PEFT en safetensors para cargar con librerias compatibles con PEFT (por ejemplo, transformers + peft). No se mencionan vLLM, Ollama ni TGI en la informacion disponible.
+- El adaptador se entreno en modo gpuless (MeZO + pTPU VNNI), por lo que no se documentan requisitos de GPU para reproduccion del entrenamiento.
+- La inferencia depende del modelo base Qwen3-8B, cuyos requisitos no se detallan en la model card. Como referencia general para un transformer denso de 8B, los pesos en pesado completo ocupan aproximadamente 16 GB en fp16/bf16 y alrededor de 5 GB en cuantizacion de 4 bits; esto se deduce del tamano del modelo base, no de datos publicados en la ficha.
+- Opciones de despliegue confirmadas: `llama.cpp` mediante el adaptador en GGUF v3 (`adapter.gguf`), y pipelines PEFT/Hugging Face con `adapter_model.safetensors`.
 - Latencia y throughput: no disponibles.
+- GPUs recomendadas: no disponibles en la informacion proporcionada.
 
 ## Comparativa con modelos similares
 
-No se dispone de datos de rendimiento de modelos comparables en la informacion proporcionada. Como referencia estructural, se compara con el propio modelo base y con la categoria de adaptadores LoRA especializados:
-
-| Modelo | Parametros | Contexto | Rendimiento | Licencia | Disponibilidad |
+| Modelo | Parametros | Contexto | Enfoque | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| cybermodels-crypto-tls-8b (LoRA sobre Qwen3-8B) | No disponible (base 8B) | No disponible | Top-1 51,91% cerrado / 76,39% con RAG (evaluacion propia) | Apache 2.0 | Hugging Face (0 descargas) |
-| Qwen/Qwen3-8B (modelo base) | 8B | No disponible en esta ficha | Top-1 49,24% cerrado / 76,24% con RAG (misma evaluacion) | Apache 2.0 | Hugging Face |
-| Otros adaptadores LoRA de seguridad defensiva | No disponible | No disponible | No disponible | No disponible | No disponible |
+| HyperionGrayAI/cybermodels-crypto-tls-8b (v0.4) | LoRA sobre Qwen3-8B (tamano propio no disponible) | No disponible | Seguridad defensiva y TLS 1.3, con indice FTS5 propio | Apache-2.0 | Hugging Face, 101 descargas |
+| Qwen/Qwen3-8B (modelo base) | 8B | No disponible en esta ficha | Generico multilingue | Apache-2.0 | Hugging Face |
+| Otros especialistas de seguridad de 7B-8B | No disponible | No disponible | No disponible | No disponible | No disponible |
+
+La informacion disponible no permite construir una comparativa con alternativas especializadas equivalentes: no se identifican en la model card modelos comparables de seguridad defensiva de 8B ni resultados frente a ellos. La comparacion principal es frente a su propio modelo base, con los resultados de la tabla de evaluacion anterior.
 
 ## Limitaciones y advertencias
 
-- Alcance muy acotado: el adaptador esta entrenado exclusivamente para seguridad defensiva y criptografia aplicada/TLS 1.3; fuera de ese dominio su comportamiento depende del modelo base y puede degradarse.
-- Solo ingles: la etiqueta de idioma declarada es `en`; no hay soporte multilingue documentado.
-- Riesgo de alucinacion: como cualquier modelo generativo, puede producir afirmaciones tecnicas incorrectas; el diseno con indice FTS5 sugiere que las respuestas deben validarse contra fuentes, especialmente en configuraciones de seguridad criticas.
-- Evaluacion limitada: los benchmarks publicados cubren solo 262 y 665 tokens en dos condiciones; no hay evaluaciones estandar (MMLU, HumanEval, etc.) ni comparativas con terceros.
-- Repositorio sin traccion: 0 descargas y 0 likes en el momento de la consulta, y tamano de repo reportado de 0,0 GB, lo que conviene verificar antes de adoptarlo en produccion.
-- Restricciones de licencia: Apache 2.0 permite uso comercial, pero deben respetarse las condiciones de la licencia del modelo base Qwen3-8B.
-- El recuento de parametros del repositorio no esta verificado por la plataforma; no deben inferirse requisitos de VRAM a partir de el.
-- No se documentan capacidades de tool calling ni de agentes, por lo que no es adecuado para pipelines que dependan de esas funciones sin validacion previa.
+- El adaptador es un LoRA: requiere los pesos de Qwen/Qwen3-8B para funcionar; no es un modelo autonomo descargable y ejecutable por si solo.
+- El dominio es estrictamente defensivo y tecnico; no debe emplearse para solicitar contenidos ofensivos y no se garantiza cobertura fuera de criptografia aplicada y TLS 1.3.
+- Solo ingles: no consta soporte de castellano ni de otros idiomas.
+- El tamano de pesos y el recuento de parametros no estan verificados en la ficha; no se deben inferir de las etiquetas.
+- La evaluacion se realizo sobre 262 y 665 tokens, un conjunto muy reducido que no permite conclusiones robustas sobre rendimiento general; los resultados son los del autor y no estan replicados de forma independiente.
+- Riesgo de alucinacion: con NLL de 5,447 en `test-closed` y un Top-1 de 51,15% sin recuperacion, la precision es cercana a dos tercios de acierto en tarea cerrada, y la mejora dependencia de la calidad del indice de recuperacion.
+- En la condicion con RAG, el LoRA no aporta mejora en Top-1 (76,54% igual que la base); la ventaja directa del adaptador es limitada cuando hay recuperacion.
+- No se documentan sesgos conocidos, pero al tratarse de un modelo solo en ingles hereda los del modelo base en el resto de idiomas y contextos.
+- Licencia Apache-2.0, compatible con uso comercial, aunque conviene verificar las condiciones del modelo base por separado.
+- No consta soporte de tool calling, agentes ni vision, por lo que no es adecuado para flujos que dependan de esas capacidades.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/HyperionGrayAI/cybermodels-crypto-tls-8b
-- Dataset del equipo: https://huggingface.co/datasets/HyperionGrayAI/cybermodels-team
-- Dataset de la version v0.3: https://huggingface.co/datasets/HyperionGrayAI/cybermodels-v0.3
 - Modelo base: https://huggingface.co/Qwen/Qwen3-8B
+- Dataset del equipo: https://huggingface.co/datasets/HyperionGrayAI/cybermodels-team
+- Dataset de la release v0.4: https://huggingface.co/datasets/HyperionGrayAI/cybermodels-v0.4

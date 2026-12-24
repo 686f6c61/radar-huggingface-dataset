@@ -2,88 +2,108 @@
 
 ## Resumen
 
-SushiUI-Harmony es un conjunto de modelos ligeros orientados a la recuperación de información musical (MIR), concretamente a la estimación de acordes, notas de bajo y extensiones armónicas en audio. Lo publica el autor cella110n bajo el identificador `cella110n/SushiUI-Harmony` y está pensado para ejecutarse en CPU como componente del sistema SushiUI, que se encarga de la decodificación de secuencias y de las lecturas funcionales.
+SushiUI Harmony es una familia de modelos pequenos de inferencia en CPU para reconocimiento de acordes, notas de bajo y extensiones armonicas en musica, publicada por el usuario cella110n dentro del ecosistema del proyecto SushiUI. El repositorio agrupa seis versiones (v1, v2, v3, v4.1-motion, v4.2 y v5 experimental) en archivos `safetensors` independientes, cada uno autosuficiente para ejecutarse localmente sin descargar otros modelos.
 
-El repositorio distribuye dos versiones en formato safetensors: v2, que agrupa cinco redes y un detector independiente de posibles apilamientos de cuartas, y v1, un ensamble original de tres redes. Cada fichero funciona de forma autónoma y el servidor de SushiUI lo descarga bajo demanda verificando su hash SHA-256. El modelo no es un modelo de lenguaje: es un estimador acústico-armónico especializado que requiere el decodificador Harmony de SushiUI para producir resultados finales.
+El modelo resuelve un problema de music information retrieval (MIR): estimar la armonia de una grabacion de audio de forma ligera y local, sin depender de GPUs ni de servicios en la nube. La version v5 incorpora un codificador de pitch sensible a octava de 183.610 parametros aprendidos y un decodificador conjunto que sigue acordes superiores y bajo a intervalos de 100 ms. No utiliza Transformer ni rama separada de timbre.
 
-La relevancia actual reside en su enfoque de bajo coste computacional: procesa audio a 22,05 kHz, agrupa cinco bandas de croma en tramas de 100 ms y aplica suavizado temporal sobre 3, 7 y 15 tramas, lo que permite reconocimiento de acordes en tiempo real o casi real sin GPU. La licencia Apache 2.0 cubre únicamente los pesos.
+Su relevancia actual es limitada pero especifica: se trata de un lanzamiento muy reciente (diciembre de 2026), con 0 descargas y 0 likes, pensado para integrarse en las controles de armonia de SushiUI y no como modelo generalista. La licencia Apache 2.0 y el formato safetensors facilitan su reutilizacion en herramientas de analisis musical.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | MLP compartido sobre características de croma (5 bandas, tramas de 100 ms, suavizado a 3/7/15 tramas); v2 incluye cinco redes más un detector de apilamientos de cuartas; v1 es un ensamble de tres redes |
-| Parametros totales | no disponible |
-| Parametros activos | no disponible (no es MoE) |
-| Longitud de contexto | no aplica (modelo de audio; ventana de análisis de 100 ms por trama con suavizado temporal) |
-| Tipos de cuantizacion | no disponible |
-| Idiomas soportados | no disponible (no es un modelo lingüístico) |
-| Licencia | Apache 2.0 (solo pesos; excluye grabaciones fuente, datos de entrenamiento, charts, estado del optimizador y código ejecutable) |
-| Formato de pesos | safetensors (`harmony-v1.safetensors`, `harmony-v2.safetensors`) |
+| Arquitectura | Red neuronal propia con codificador de pitch y decodificador conjunto (sin Transformer) |
+| Parametros totales | No disponible (v5: 183.610 parametros aprendidos solo en el codificador de pitch) |
+| Parametros activos | No aplica (no es MoE) |
+| Longitud de contexto | No disponible (trabaja sobre frames anotados de 100 ms) |
+| Tipos de cuantizacion | No disponible |
+| Idiomas soportados | No disponibles (modelo de audio, no de texto) |
+| Licencia | Apache 2.0 |
+| Formato de pesos | safetensors |
 
 ## Arquitectura y entrenamiento
 
-SushiUI-Harmony opera sobre saliencias de notas afinadas estimadas a 22,05 kHz. El pipeline agrupa cinco bandas de croma en tramas de 100 ms y las suaviza con ventanas de 3, 7 y 15 tramas. Un MLP compartido puntúa las 12 rotaciones de altura; cada rotación produce 17 logits de calidad, un logit de bajo y siete logits de extensión. La decodificación de secuencias emplea penalizaciones de transición y la evidencia de inversión del estimador existente de SushiUI. La tonalidad, el compás y las lecturas funcionales provienen de SushiUI, no de estos ficheros.
+La version v5 emplea un codificador de pitch sensible a octava con siete octavas a tres bins por semitono y cuatro capas residuales dilatadas. El decodificador conjunto rastrea el acorde superior y el bajo a intervalos de 100 ms mediante una ruta conjunta de 204 clases de acorde y 12 clases de pitch de bajo, permitiendo que las voces superiores y el bajo cambien de forma independiente o simultanea. Tambien incluye el clasificador candidato de cuartas de versiones anteriores. Las versiones previas (v1 a v4.2) combinan redes de temporalidad, redes base y, en v2, un detector separado para posibles apilamientos de cuartas.
 
-El entrenamiento combinó ejercicios sintéticos, música generada y extractos de grabaciones con anotaciones alineadas temporalmente, incluyendo material de Isophonics y JAAH, cifrados de acordes y ejemplos instructivos. Algunas alineaciones de cifrado son aproximadas. Para la evaluación se agruparon interpretaciones distintas de una misma obra, evitando fugas entre particiones.
+El entrenamiento de v5 utilizo 180 grabaciones completas con supervision parcial y 142 ejemplos sinteticos, con seleccion sobre 31 elementos de validacion; el codificador mas pequeno supero a seis variantes en el objetivo de validacion. La v4.2 realizo fine-tuning mezclando 780 ejemplos previos con 93 grabaciones adicionales, usando solo extractos alineados con la partitura para etiquetar y tratando las extensiones no listadas como desconocidas; la seleccion de checkpoint y la calibracion usaron 65 ejemplos de validacion. No se menciona RLHF ni DPO.
 
 ## Capacidades
 
-- Estimación de acordes por rotación de altura: 17 logits de calidad por cada una de las 12 rotaciones.
-- Detección de nota de bajo mediante un logit dedicado por rotación.
-- Predicción de extensiones armónicas: siete logits de extensión por rotación.
-- Detección de posibles apilamientos de cuartas (solo en v2, mediante red independiente).
-- Decodificación de secuencias con penalizaciones de transición y evidencia de inversión.
-- Procesamiento de audio a 22,05 kHz con análisis en tramas de 100 ms.
-- Ejecución en CPU sin necesidad de GPU.
-- Integración con el decodificador Harmony de SushiUI para tonalidad, compás y lecturas funcionales.
-- Verificación de integridad mediante SHA-256 en la descarga bajo demanda.
+- Estimacion de acordes (root y calidad) y notas de bajo en audio musical.
+- Deteccion de inversiones (root, calidad y bajo correctos en inversiones anotadas).
+- Estimacion de extensiones (septimas, acordes de quinta abierta, cuartas).
+- Analisis en ventanas de 100 ms, alineado con frames musicales.
+- Clasificacion candidata de apilamientos de cuartas (quartal) en v5.
+- Inferencia local en CPU sin descarga de modelos adicionales.
+- Modos de tension configurables (Standard, Precision, Strict) que ajustan umbrales de extension.
+- Verificacion SHA-256 del archivo descargado por el servidor.
+- No dispone de tool calling, agentes, capacidades multilingues ni modalidad de vision.
 
 ## Casos de uso
 
-- Análisis armónico en tiempo real de directos: el modelo procesa audio a 22,05 kHz en CPU con tramas de 100 ms, adecuado para mostrar acordes sincronizados durante una actuación sin depender de hardware gráfico.
-- Generación automática de cifrados para archivos de audio: a partir de grabaciones con anotaciones aproximadas, el sistema puede producir charts de acordes y bajo para uso en aplicaciones de práctica musical.
-- Herramientas educativas de armonía: la detección de extensiones y la evidencia de inversión permiten señalar funciones armónicas y voicings, útil en plataformas de enseñanza de teoría musical.
-- Indexación y búsqueda musical por contenido armónico: al extraer secuencias de acordes y bajos, se pueden construir índices para recuperar piezas por progresión armónica.
-- Acompañamiento automático y sistemas de práctica: la salida de acordes y bajo alimenta motores que generan acompañamiento o pistas de referencia en aplicaciones de estudio.
-- Análisis de corpus musicológicos: el procesamiento por lotes en CPU permite analizar grandes colecciones de grabaciones para estudios de progresiones, extensiones y uso de inversiones.
-- Integración en el servidor SushiUI: como componente de Harmony, el modelo se descarga bajo demanda y se verifica su hash, lo que simplifica el despliegue en instalaciones locales y entornos offline.
+- Generacion de partituras cifradas en tiempo casi real: el modelo estima acordes y bajo a 100 ms por frame, lo que permite producir cifrados armonicos sincronizados con la grabacion en aplicaciones de transcripcion musical.
+- Analisis armonico offline en dispositivos sin GPU: al ser modelos pequenos y con inferencia en CPU, pueden ejecutarse en portatiles o servidores modestos para procesar bibliotecas de canciones completas.
+- Herramientas de practica musical: la deteccion de bajo y extensiones permite mostrar al interprete la progresion armonica y las notas graves mientras toca sobre una pista.
+- Investigacion en music information retrieval: disponible bajo Apache 2.0 y en safetensors, sirve como linea base reproducible para comparar metodos de reconocimiento de acordes y de deteccion de inversiones en conjuntos validados.
+- Integracion en el servidor SushiUI: el archivo se coloca en `models/harmony/` o se descarga y verifica por SHA-256, habilitando el control de armonia dentro de la aplicacion sin infraestructura adicional.
+- Deteccion de acordes con quinta abierta y cuartas: util en generos donde predominan power chords, mediante la version v5 y su clasificador candidato de cuartas.
+- Comparacion de versiones en un flujo de evaluacion: el servidor mantiene analisis en cache separados por version, permitiendo alternar v4.2 y v5 para contrastar resultados sobre un mismo audio.
 
 ## Benchmarks y rendimiento
 
-| Metrica | v1 | v2 (mezcla fija) |
-|---|---|---|
-| Raíz y calidad correctas simultáneamente (% del tiempo anotado, 28 grabaciones retenidas) | 36,21 % | 37,79 % |
+Resultados publicados por el autor (porcentajes sobre frames anotados; en v5, la ultima columna es "menor es mejor"):
 
-Estos valores describen únicamente la colección local de evaluación indicada por el autor. No se han publicado resultados adicionales de benchmarks en la información disponible.
+| Grupo de test | Modelo | Body | Inversions | Extra slash |
+|---|---|---|---|---|
+| 22 grabaciones de la evaluacion v4.2 | v4.2 | 56,15 | 41,72 | 3,94 |
+| Mismas 22 grabaciones | v5 | 62,67 | 50,10 | 5,22 |
+| 7 grabaciones adicionales | v4.2 | 62,85 | 41,08 | 3,16 |
+| Mismas 7 grabaciones | v5 | 60,85 | 48,87 | 8,17 |
+
+Comparativa de variantes de v4.2 sobre frames de referencia (22 grabaciones de 21 obras):
+
+| Variante | Root + quality | Inversion | Extra sevenths (menor mejor) | Listed sevenths |
+|---|---|---|---|---|
+| v4.1-motion | 53,02 | 39,24 | 16,38 | 57,55 |
+| Solo fine-tuning | 52,50 | 38,21 | 17,21 | 58,45 |
+| Solo calibracion | 56,68 | 41,60 | 11,14 | 55,77 |
+| v4.2 | 56,15 | 41,72 | 12,12 | 56,60 |
+
+Prueba adicional sobre 160 grabaciones y ejercicios: la comprobacion de acordes slash breves (bajo de un lado y acorde del otro) no detecto casos de 100 ni 200 ms; a 300 ms marco tres casos en v4.2 y uno en v4.1-motion. El autor indica que estos resultados son exploratorios y que los grupos son pequenos.
 
 ## Requisitos de hardware
 
-- Inferencia en CPU: el autor describe explícitamente los modelos como "small CPU models"; no se especifica VRAM porque no requiere GPU.
-- GPU recomendadas: no aplica; no disponible información sobre aceleración GPU.
-- Cabe en cualquier equipo consumer: el procesamiento se realiza sobre audio a 22,05 kHz con tramas de 100 ms y un MLP compartido, sin requisitos de memoria gráfica.
-- Opciones de despliegue: servidor SushiUI con decodificador Harmony; descarga bajo demanda con verificación SHA-256; uso offline colocando el fichero en `models/harmony/` del servidor SushiUI.
-- Latencia y throughput estimados: no disponibles en la información proporcionada.
+- VRAM estimada: no disponible; la inferencia se ejecuta en CPU.
+- GPU recomendadas: no aplica; disenado expresamente para CPU.
+- Cabe en GPU consumer: no requiere GPU.
+- Opciones de despliegue: servidor SushiUI (descarga y verificacion SHA-256 del archivo o colocacion manual en `models/harmony/`). No se mencionan vLLM, llama.cpp, Ollama ni TGI.
+- Latencia y throughput: no disponibles; el analisis se realiza por frames de 100 ms y el servidor mantiene caches separadas por version.
 
 ## Comparativa con modelos similares
 
-No se dispone de datos comparativos con otros modelos de reconocimiento de acordes en la información proporcionada. Las alternativas habituales del ámbito MIR (como estimadores basados en redes convolucionales o transformers de audio) no aparecen referenciadas en la model card, por lo que no se ofrece tabla comparativa.
+| Modelo | Parametros | Contexto | Rendimiento | Licencia | Disponibilidad |
+|---|---|---|---|---|---|
+| SushiUI Harmony v5 | No disponible (codificador: 183.610) | No aplica (frames de 100 ms) | Body 62,67 / Inversions 50,10 en 22 grabaciones | Apache 2.0 | Hugging Face |
+| SushiUI Harmony v4.2 | No disponible | No aplica | Body 56,15 / Inversions 41,72 en 22 grabaciones | Apache 2.0 | Hugging Face |
+| SushiUI Harmony v4.1-motion | No disponible | No aplica | Root+quality 53,02 en el conjunto comparado | Apache 2.0 | Hugging Face |
+| Otros modelos de reconocimiento de acordes | No disponible | No disponible | No disponible | No disponible | No disponible |
 
 ## Limitaciones y advertencias
 
-- Los arreglos densos, las inversiones de bajo, las extensiones alteradas y las blue notes son fuentes frecuentes de error según el propio autor.
-- Un apilamiento de cuartas es un voicing posible y no determina por sí solo la función armónica.
-- Algunas alineaciones de los cifrados de entrenamiento son aproximadas, lo que puede introducir ruido en las etiquetas.
-- Los ficheros requieren el decodificador Harmony de SushiUI; no son autónomos para producir tonalidad, compás ni lecturas funcionales.
-- Las métricas publicadas (36,21 % en v1 y 37,79 % en v2) corresponden a una colección local de 28 grabaciones y no deben generalizarse a otros corpus.
-- La licencia Apache 2.0 cubre solo los pesos: quedan excluidas las grabaciones fuente, los datos de entrenamiento, los charts, el estado del optimizador y el código ejecutable.
-- No se especifican parámetros totales, cuantizaciones ni idiomas soportados; el modelo no es lingüístico.
-- El repositorio figura con 0 descargas y 0 likes en el momento de la consulta, sin pipeline declarado, lo que indica ausencia de validación comunitaria.
+- Los grupos de evaluacion son pequenos (22, 7 y 31 elementos) y el autor advierte de que no establecen una mejora general.
+- v5 tiene caracter experimental: puede introducir acordes slash extra y omitir power chords, septimas y extensiones.
+- Las partituras de referencia pueden omitir notas reales, lo que introduce ruido en las metricas.
+- Los power chords en mezclas completas siguen siendo dificiles de detectar.
+- La evaluacion de v4.2 se inclina hacia musica idol y anime, por lo que la generalizacion a otros generos es incierta.
+- La calibracion sola supero a v4.2 en root y quality en el conjunto comparado; la comparacion no aisla el efecto de la limpieza de datos.
+- Licencia Apache 2.0: permite uso comercial con atribucion y sin garantia.
+- El repositorio registra 0 descargas y 0 likes y no declara idiomas ni pipeline, lo que indica un proyecto en fase temprana.
 
 ## Enlaces
 
-- Hugging Face: https://huggingface.co/cella110n/SushiUI-Harmony
-- Índice de versiones y hashes: `versions.json` (referenciado en la model card del repositorio)
-- Licencia: `LICENSE` (Apache 2.0, incluido en el repositorio)
-- Isophonics (anotaciones de referencia): https://isophonics.net/content/reference-annotations
-- JAAH: https://github.com/MTG/JAAH
+- Modelo en Hugging Face: https://huggingface.co/cella110n/SushiUI-Harmony
+- Indice de versiones y hashes: https://huggingface.co/cella110n/SushiUI-Harmony/blob/main/versions.json
+- Licencia Apache 2.0: https://huggingface.co/cella110n/SushiUI-Harmony/blob/main/LICENSE
+- Archivo v5 experimental: https://huggingface.co/cella110n/SushiUI-Harmony/blob/main/harmony-v5.safetensors
+- Archivo v4.2: https://huggingface.co/cella110n/SushiUI-Harmony/blob/main/harmony-v4.2.safetensors
+- Archivo v4.1-motion: https://huggingface.co/cella110n/SushiUI-Harmony/blob/main/harmony-v4.1-motion.safetensors

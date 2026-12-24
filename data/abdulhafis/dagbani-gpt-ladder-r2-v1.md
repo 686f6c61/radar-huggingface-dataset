@@ -2,97 +2,100 @@
 
 ## Resumen
 
-DagbaniGPT ladder-r2-v1 es un modelo de lenguaje de tipo transformer, entrenado desde cero para el idioma dagbani (codigo ISO `dag`), hablado en Ghana. Lo publica el usuario abdulhafis dentro de una familia de ejecuciones de entrenamiento versionadas y archivadas, con el objetivo de construir recursos de PLN para una lengua de bajos recursos. El modelo tiene 49 947 136 parametros (aproximadamente 50 millones) y un tokenizador SentencePiece unigram de 16 000 unidades con byte fallback.
+DagbaniGPT ladder-r2-v1 es un modelo de lenguaje de 41,75 millones de parámetros entrenado por abdulhafis para el idioma dagbani (código ISO 639-3 `dag`), lengua gur hablada en el norte de Ghana. Forma parte de un registro versionado de ejecuciones de entrenamiento (`dagbani-gpt-registry`) que archiva cada corrida junto a sus métricas para permitir comparaciones reproducibles entre experimentos. Este repositorio concreto corresponde a una ejecución etiquetada `ladder-r2-v1` y no es necesariamente la mejor versión disponible del proyecto.
 
-El checkpoint se presenta explicitamente como un archivo historico de una ejecucion concreta (`ladder-r2-v1`), no como el mejor modelo de la familia: el autor remite a un registro con leaderboard (`abdulhafis/dagbani-gpt-registry`) para comparar versiones y a un puntero movil (`abdulhafis/dagbani-gpt`) para la version "mejor hasta la fecha". Su relevancia radica en que documenta con metricas reproducibles (perplejidad y bits por caracter) una linea base neuronal para dagbani, comparada contra referencias n-grama de Kneser-Ney.
+El modelo está orientado a la modelización de lenguaje en un escenario de bajos recursos: el dagbani cuenta con volúmenes limitados de texto público y con una ortografía que no marca el tono, por lo que un modelo puramente textual no puede recuperar información tonal. La relevancia actual reside en la reproducibilidad: cada checkpoint se publica con procedencia de entrenamiento (commit de Git, tokenizador, número de parámetros) y evaluación en splits held-out y de dominio general fuera de distribución, algo poco habitual en modelos para lenguas africanas de bajos recursos.
 
-La evaluacion publicada en la model card situa la perplejidad en 82,45 en el split retenido por documento y en 120,89 en un conjunto fuera de dominio general, frente a una referencia KN token 3-gram de 62,77 en el mismo split retenido. Es decir, esta version concreta queda por detras de la referencia n-grama en el split retenido, algo que el propio autor declara asumido por tratarse de un archivo.
+Arquitectura de tipo transformer (la model card no detalla la configuración interna), tokenizador SentencePiece unigram de 16 000 piezas con fallback a bytes y pesos en formato PyTorch `state_dict` con el fichero estable `model_best.pt`. Licencia MIT, lo que permite uso comercial y modificación sin restricciones específicas del repo.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer de lenguaje autorregresivo (clase `DagbaniGPT`; detalles de capas y dimensiones no disponibles) |
-| Parametros totales | 49 947 136 |
+| Arquitectura | Transformer para modelización de lenguaje (configuración interna no disponible) |
+| Parametros totales | 41 755 136 |
 | Parametros activos | no disponible (no es MoE) |
-| Longitud de contexto | no disponible (la evaluacion indica truncado de contexto, sin valor explicito) |
-| Tipos de cuantizacion | no disponible (checkpoint en precision de entrenamiento, sin variantes cuantizadas publicadas) |
+| Longitud de contexto | no disponible (la evaluación usa truncado de contexto sin especificar la longitud) |
+| Tipos de cuantizacion | no disponible (checkpoint PyTorch sin versiones GGUF ni cuantizadas publicadas) |
 | Idiomas soportados | dagbani (`dag`) |
 | Licencia | MIT |
-| Formato de pesos | State dict de PyTorch (`model_best.pt`) mas fichero de configuracion |
-| Tokenizador | `dag_unigram_16k` (SentencePiece unigram, byte fallback) |
-| Tamano del repositorio | 0,2 GB |
-| Fecha de publicacion | 2026-12-15 |
-| Commit de entrenamiento | `57eb95a7dc08` |
+| Formato de pesos | PyTorch `state_dict` (`model_best.pt`) con fichero de configuración; tokenizador SentencePiece unigram (`dag_unigram_16k`) |
 
 ## Arquitectura y entrenamiento
 
-Se trata de un modelo de lenguaje autorregresivo de tipo transformer, con 49,9 millones de parametros, entrenado como modelo base (sin ajuste instructivo ni RLHF documentado). El autor no detalla el numero de capas, la dimension del modelo, el numero de cabezas de atencion ni la funcion de activacion; esa informacion no esta disponible en la ficha publicada. El tokenizador es SentencePiece unigram con vocabulario de 16 000 piezas y byte fallback, lo que permite codificar cualquier secuencia de bytes aunque no aparezca en el vocabulario.
+La información disponible indica que el modelo es un transformer de 41 755 136 parámetros entrenado con un tokenizador SentencePiece unigram de 16 000 tokens con fallback a bytes, denominado `dag_unigram_16k`. No se especifican en la model card el número de capas, dimensiones ocultas, número de cabezas de atención ni la longitud de contexto de entrenamiento. El checkpoint se publica como un `state_dict` de PyTorch junto a su configuración; la clase `DagbaniGPT` y el ejemplo de carga están en el fichero `src/lm/train_lm.py` del repositorio fuente.
 
-Los datos de entrenamiento proceden de texto publico en dagbani: Wikipedia bajo CC BY-SA, corpus comunitarios de GhanaNLP y el diccionario de Naden, ademas de texto con licencia solo para investigacion que no se redistribuye. El repositorio contiene unicamente pesos, tokenizador y metricas; no incluye datos del corpus. No se indica el numero total de tokens de entrenamiento ni la composicion exacta del dataset. La evaluacion se realiza por linea, con EOS como BOS, EOS puntuado y contexto truncado, y se compara contra referencias Kneser-Ney de token 3-gram y caracter 5-gram.
+Los datos de entrenamiento provienen de texto público en dagbani: Wikipedia (CC BY-SA), corpora comunitarios de GhanaNLP, el diccionario Naden y texto adicional solo para investigación que no se redistribuye. El repositorio contiene únicamente pesos, tokenizador y métricas, sin corpus. No se documentan en la ficha datos de RLHF, DPO ni ninguna innovación de decodificación o de atención. La procedencia queda trazada mediante el commit de Git `57eb95a7dc08` y la etiqueta `ladder-r2-v1`.
 
 ## Capacidades
 
-- Generacion de texto autorregresiva en dagbani, orientada a modelado de lenguaje y continuacion de texto.
-- Modelado de probabilidad de secuencias, util para puntuar y filtrar texto en dagbani.
-- Codificacion robusta a nivel de byte gracias al byte fallback del tokenizador SentencePiece.
-- No dispone de modo de razonamiento explicito ni de etiquetas think.
-- Sin soporte documentado de tool calling ni de function calling.
-- Sin capacidades de agente ni de razonamiento multi-paso documentadas.
-- Sin capacidades multimodales (vision, audio) ni de generacion de codigo.
-- Capacidad multilingue limitada al dagbani; no se documenta transferencia a otros idiomas.
+- Modelización de lenguaje y generación de texto en dagbani, con salida byte a byte gracias al fallback del tokenizador.
+- Evaluación de probabilidad de secuencia mediante perplexity y bits por token/carácter, pensada para comparación entre versiones del proyecto.
+- No se documentan capacidades de diálogo multi-turno, razonamiento encadenado, tool calling ni function calling.
+- No se documentan capacidades de visión, audio ni multilingüismo fuera del dagbani.
+- No se documentan modos especiales (thinking mode, decodificación especulativa u otros).
+- El modelo no puede recuperar el tono, ya que la ortografía del dagbani no lo marca y el entrenamiento es solo textual.
 
 ## Casos de uso
 
-- Filtrado y depuracion de corpus en dagbani: el modelo puede puntuar lineas de texto recopilado de Wikipedia o de fuentes comunitarias para detectar ruido, duplicados o texto mal codificado, usando la perplejidad por linea como criterio de calidad.
-- Investigacion en lenguas de bajos recursos: sirve como linea base reproducible para comparar tecnicas de tokenizacion, regularizacion o aumento de datos en dagbani, dado que el autor publica metricas y commit de entrenamiento.
-- Generacion asistida de texto en dagbani: continuacion de frases o parrafos en aplicaciones educativas o de documentacion, siempre con revision humana por la calidad limitada del modelo.
-- Evaluacion comparativa de tokenizadores: el tokenizador `dag_unigram_16k` con byte fallback puede reutilizarse para medir bits por caracter y comparar contra tokenizadores alternativos en la misma lengua.
-- Prototipado de correctores ortograficos o de normalizacion de texto: el modelo puede puntuar variantes de una misma frase y seleccionar la de menor perplejidad en tareas de normalizacion.
-- Docencia y demostracion de entrenamiento de LLM desde cero: con 50 millones de parametros y 0,2 GB de pesos, el checkpoint es manejable para ilustrar el ciclo completo de tokenizacion, entrenamiento y evaluacion en un idioma africano de bajos recursos.
+- Evaluación experimental de modelado de lenguaje en bajos recursos: usar la métrica de perplexity (82,45 en el split held-out documental) como referencia frente a baselines estadísticos y frente a otras versiones del registro antes de pasar a tareas aguas abajo.
+- Investigación comparativa de ejecuciones: el repositorio archivado con commit y configuración permite reproducir un experimento concreto y compararlo con otros checkpoints del registry.
+- Generación asistida de texto en dagbani para pilotos comunitarios: producir continuaciones o borradores sobre dominios presentes en los datos de entrenamiento (por ejemplo, artículos tipo Wikipedia), siempre con revisión humana por la calidad limitada de los datos.
+- Desarrollo de modelos de normalización y corrección ortográfica: como modelo de probabilidad de secuencia en dagbani, puede puntuar candidatos para detectar erratas o segmentaciones anómalas mediante el tokenizador de bytes.
+- Punto de partida para fine-tuning: los pesos y el tokenizador bajo licencia MIT sirven como inicialización para tareas específicas (clasificación de textos, etiquetado) en un idioma con escasos modelos disponibles.
+- Filtrado de corpus para minería de datos: calcular la perplejidad por documento para descartar texto ruidoso o fuera de idioma en nuevas colecciones de dagbani antes de incorporarlas a entrenamientos.
+- Base para investigación sobre tono y oralidad: el caveat explícito de la model card (el modelo no recupera el tono) lo sitúa como línea base para proyectos que añadan información tonal explícita.
 
 ## Benchmarks y rendimiento
 
-| Split | Perplejidad | Bits/token | Bits/char | Tokens |
-|---|---:|---:|---:|---:|
-| Retenido (split por documento) | 82,45 | 6,3655 | 1,7861 | 247 006 |
-| Fuera de dominio general | 120,89 | 6,9176 | 2,2118 | 5 370 |
+Evaluación emparejada por línea, con EOS como BOS, EOS puntuado y contexto truncado. Menor es mejor en todas las métricas.
 
-Referencias publicadas por el autor en el split retenido: Kneser-Ney token 3-gram con perplejidad 62,77 y Kneser-Ney caracter 5-gram con 2,0710 bits/char. En todos los casos, menor es mejor. Esta version queda por detras de la referencia KN token 3-gram en el split retenido, y ligeramente por debajo de la referencia KN char 5-gram en bits por caracter (1,7861 frente a 2,0710, donde el modelo neuronal es mejor en esa metrica concreta). No se han publicado resultados de benchmarks estandar como MMLU, HumanEval o GSM8K en la informacion disponible.
+| Split | Perplexity | Bits/token | Bits/char | Tokens |
+|---|---:|---:|---:|---:|
+| Held-out (división por documento) | 82,45 | 6,3655 | 1,7861 | 247 006 |
+| General OOD | 120,89 | 6,9176 | 2,2118 | 5 370 |
+
+Referencia en el split held-out:
+
+| Baseline | Metrica | Valor |
+|---|---|---:|
+| KN token 3-gram | Perplexity | 62,77 |
+| KN char 5-gram | Bits/char | 2,0710 |
+
+El modelo queda por debajo del baseline KN token 3-gram en perplexity (82,45 frente a 62,77, peor) y por encima del baseline KN char 5-gram en bits por carácter (1,7861 frente a 2,0710, mejor). La propia model card advierte de que una versión peor que la referencia se conserva igualmente porque el propósito del repositorio es archivar ejecuciones.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: en torno a 0,2 GB en precision completa (float32) para los pesos, mas el overhead del runtime y las activaciones; cabe holgadamente en cualquier GPU consumer.
-- GPU recomendadas: cualquier GPU con al menos 1-2 GB de VRAM es suficiente; no se requiere A100, H100 ni RTX 4090. Tambien es viable en CPU.
-- Cabe en GPU consumer: si, en practicamente cualquier tarjeta moderna, e incluso en GPUs integradas.
-- Opciones de despliegue: el checkpoint es un state dict de PyTorch con clase `DagbaniGPT` en el repositorio de codigo fuente; no se documentan conversiones a GGUF, vLLM, TGI ni Ollama. El despliegue previsto es mediante el codigo de `src/lm/train_lm.py`.
-- Latencia y throughput estimados: no disponibles.
+- VRAM estimada para inferencia en precisión completa (por ejemplo, FP32 con 4 bytes por parámetro): aproximadamente 167 MB solo para pesos, más overhead de activaciones y entorno; el repositorio completo ocupa 0,2 GB.
+- En FP16/BF16 los pesos ocupan del orden de 84 MB; el modelo cabe holgadamente en cualquier GPU de consumo reciente o en CPU.
+- GPU recomendadas: no se especifican; por tamaño, cualquier GPU consumer (GTX 1060 o superior) y, obviamente, A100 o H100 sin necesidad alguna.
+- Despliegue: no hay versiones publicadas en GGUF, Ollama o formato de vLLM/TGI; el uso previsto es cargar el `state_dict` de PyTorch con la clase `DagbaniGPT` del repositorio `Dagbani-NLP_V2`.
+- Latencia y throughput: no disponibles en la información proporcionada.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Rendimiento | Licencia | Disponibilidad |
+| Modelo | Parametros | Contexto | Rendimiento dagbani | Licencia | Formato |
 |---|---|---|---|---|---|
-| DagbaniGPT ladder-r2-v1 | 49,9 M | no disponible | PPL 82,45 en split retenido; 120,89 OOD | MIT | Hugging Face |
-| Referencia KN token 3-gram (autor) | n-grama | no aplica | PPL 62,77 en split retenido | no disponible | Referencia en model card |
-| Referencia KN char 5-gram (autor) | n-grama | no aplica | 2,0710 bits/char en split retenido | no disponible | Referencia en model card |
-| Otras versiones de la familia DagbaniGPT | no disponible | no disponible | Comparables en el leaderboard del registro | MIT (segun el repositorio) | Hugging Face (`dagbani-gpt-registry`) |
+| DagbaniGPT ladder-r2-v1 | 41,75 M | no disponible | PPL 82,45 held-out; 1,7861 bits/char | MIT | PyTorch `state_dict` |
+| KN token 3-gram (referencia interna) | n/a | n/a | PPL 62,77 held-out | no disponible | n/a |
+| KN char 5-gram (referencia interna) | n/a | n/a | 2,0710 bits/char held-out | no disponible | n/a |
 
-No se dispone de datos de modelos neuronales comparables de otros autores para dagbani en la informacion proporcionada.
+No se han identificado otros modelos publicados para dagbani en la información disponible; las únicas referencias cuantitativas comparables son los baselines estadísticos incluidos en la propia model card.
 
 ## Limitaciones y advertencias
 
-- El autor advierte explicitamente de que esta version es un archivo historico y no necesariamente el mejor modelo; debe compararse con el leaderboard del registro antes de elegirla como base.
-- En el split retenido, la perplejidad (82,45) es peor que la referencia Kneser-Ney token 3-gram (62,77), por lo que el modelo no supera a una linea base clasica en esa metrica.
-- El dagbani no marca tono en su ortografia, de modo que un modelo solo de texto no puede recuperar informacion tonal; esto limita tareas que dependan del tono.
-- Riesgo de alucinacion y de generar texto gramaticalmente plausible pero incorrecto, propio de un modelo base pequeno sin ajuste instructivo.
-- El entrenamiento incluye texto con licencia solo para investigacion que no se redistribuye; el repositorio solo contiene pesos, tokenizador y metricas, pero conviene revisar las condiciones de uso de las fuentes antes de aplicaciones comerciales.
-- La licencia del modelo es MIT, pero las licencias de los datos de origen (incluida CC BY-SA de Wikipedia) pueden imponer obligaciones adicionales en determinados usos.
-- No hay informacion sobre longitud de contexto soportada, sesgos concretos ni evaluaciones de seguridad.
-- El modelo solo cubre dagbani; no debe esperarse calidad en otros idiomas.
+- Este checkpoint no es la versión recomendada por defecto: la model card indica explícitamente que debe compararse con el leaderboard del registry antes de elegirlo como modelo base.
+- La perplexity en held-out (82,45) es peor que el baseline KN token 3-gram (62,77), lo que indica que la calidad predictiva no supera a un modelo estadístico clásico en estricta perplexity.
+- El tono no está marcado en la ortografía del dagbani, por lo que un modelo solo textual no puede recuperarlo; esto afecta a la fidelidad de la generación.
+- El texto de entrenamiento incluye material solo para investigación que no se redistribuye; el repositorio no contiene corpus, solo pesos, tokenizador y métricas.
+- La evaluación OOD se basa en solo 5 370 tokens, por lo que las cifras tienen alta incertidumbre estadística.
+- No se documentan sesgos específicos ni evaluación de toxicidad; la calidad y la representatividad del texto público en dagbani son limitadas.
+- Licencia MIT: permite uso comercial, pero el modelo hereda los posibles sesgos de los datos y no hay garantía de idoneidad en producción sin revisión humana.
+- Un modelo de 41,75 M de parámetros con contexto no especificado no es adecuado para tareas de razonamiento complejo, agentes o llamadas a herramientas.
 
 ## Enlaces
 
-- Modelo en Hugging Face: https://huggingface.co/abdulhafis/dagbani-gpt-ladder-r2-v1
-- Registro y leaderboard de la familia: https://huggingface.co/abdulhafis/dagbani-gpt-registry
-- Puntero a la version "mejor hasta la fecha": https://huggingface.co/abdulhafis/dagbani-gpt
-- Codigo fuente: https://github.com/pious2847/Dagbani-NLP_V2
+- Repositorio Hugging Face: https://huggingface.co/abdulhafis/dagbani-gpt-ladder-r2-v1
+- Registry y leaderboard de versiones: https://huggingface.co/abdulhafis/dagbani-gpt-registry
+- Puntero a la mejor versión hasta la fecha: https://huggingface.co/abdulhafis/dagbani-gpt
+- Código fuente: https://github.com/pious2847/Dagbani-NLP_V2

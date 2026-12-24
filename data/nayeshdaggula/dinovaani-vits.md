@@ -2,85 +2,84 @@
 
 ## Resumen
 
-DinoVaani-VITS es un checkpoint público de entrenamiento de un modelo de síntesis de voz (text-to-speech) en telugu, desarrollado por el usuario nayeshdaggula dentro del proyecto DinoVaani. Se trata de la voz denominada "Anjali", implementada sobre la arquitectura VITS (Variational Inference with adversarial learning for end-to-end Text-to-Speech), un modelo generativo end-to-end que produce audio a partir de texto sin necesidad de un vocoder separado. El repositorio contiene el estado completo del entrenamiento en el paso 40.979, incluyendo pesos del modelo, estado del optimizador y estado del generador de números aleatorios, lo que permite reanudar el entrenamiento.
+DinoVaani-VITS (variante "Anjali", fase 1) es un modelo de síntesis de voz (text-to-speech) entrenado con la arquitectura VITS, publicado por el usuario nayeshdaggula en Hugging Face. El modelo se orienta a la síntesis de voz en télugu (código de idioma `te`) y se distribuye como un repositorio PyTorch de 158,7 GB, lo que sugiere la inclusión de múltiples checkpoints intermedios y muestras de audio junto a los pesos finales.
 
-El modelo está entrenado desde inicialización aleatoria (sin pesos preentrenados) y genera audio a 24 kHz. Es relevante porque el telugu es un idioma con recursos limitados en el ecosistema TTS open source, y este checkpoint documenta de forma transparente la curva de pérdidas (mel, KL y duración) a lo largo del entrenamiento, lo que facilita la reproducibilidad y el análisis del proceso. El repositorio ocupa 64,1 GB, lo que refleja que se trata de un checkpoint de entrenamiento completo y no únicamente de inferencia.
+La model card documenta un entrenamiento desde inicialización aleatoria hasta el paso 100.000, con métricas de pérdida de mel (0,3853), KL (1,7138) y duración (0,2592) en el punto final, además de una velocidad de entrenamiento de 2,07 pasos por segundo y un coste estimado de 402 créditos de cómputo (8,73 h × 46). El autor señala que la primera comprobación de inteligibilidad se produjo aproximadamente entre los pasos 30.000 y 50.000.
+
+El proyecto se encuentra en fase temprana de desarrollo y no proporciona información sobre arquitectura detallada, licencia ni cuantizaciones; por tanto, su utilidad práctica actual es limitada y debe evaluarse con las precauciones habituales para modelos experimentales.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | VITS (end-to-end TTS, variacional con aprendizaje adversarial) |
+| Arquitectura | VITS (text-to-speech basado en VAE condicional con modelado de duración) |
 | Parametros totales | no disponible |
-| Parametros activos | no aplica (no es MoE) |
-| Longitud de contexto | no aplica (modelo TTS, entrada de texto) |
-| Tipos de cuantizacion | no disponible (el checkpoint se distribuye en FP32; el bundle de inferencia indica safetensors FP32) |
-| Idiomas soportados | telugu (te) |
+| Parametros activos | no disponible |
+| Longitud de contexto | no disponible |
+| Tipos de cuantizacion | no disponible |
+| Idiomas soportados | télugu (`te`) |
 | Licencia | no disponible |
-| Formato de pesos | PyTorch (.pt) para el checkpoint de entrenamiento; safetensors FP32 en el bundle de inferencia DinoVaani-Nano |
+| Formato de pesos | PyTorch (repo de 158,7 GB; se asume checkpoints `.pt`/`.pth`, no confirmado) |
 
 ## Arquitectura y entrenamiento
 
-El modelo emplea la arquitectura VITS, un sistema de síntesis de voz end-to-end que combina un codificador de texto, un prior variacional, un decodificador basado en flujos normalizadores y un discriminador adversarial para generar formas de onda directamente. El entrenamiento se realizó desde inicialización aleatoria (todos los pesos entrenados desde cero) y alcanzó el paso 40.979 con una velocidad de 2,05 pasos por segundo. El autor estima un consumo de 276 créditos de cómputo (5,99 horas × 46).
+El modelo sigue la familia de arquitecturas VITS, un modelo generativo de extremo a extremo para síntesis de voz que combina un codificador de texto, un módulo de predicción de duración y un decodificador basado en flujo normalizador con muestreo adversarial condicional. Las métricas de entrenamiento publicadas (pérdida de mel, KL y duración) son las habituales en este tipo de sistemas.
 
-Las métricas finales registradas en el paso 40.979 son: pérdida mel de 0,4094, pérdida KL de 1,7718 y pérdida de duración de 0,2589. El historial de pérdidas se publica cada 5 minutos desde el paso 16.950 hasta el 40.950, mostrando una tendencia general a la baja en mel (de ~0,37 a ~0,41 con oscilaciones) y en duración (de ~0,37 a ~0,26), mientras que la KL se mantiene en el rango 1,55-2,03. El repositorio incluye muestras de audio en el paso 40.000 (dos frases de entrenamiento, dos frases reservadas y un prompt fijo) para evaluar cualitativamente la síntesis.
+El entrenamiento parte de inicialización aleatoria y alcanza los 100.000 pasos, con una velocidad de 2,07 pasos por segundo y un registro de pérdidas cada 5 minutos entre los pasos 75.000 y 99.350. La pérdida de mel oscila en torno a 0,36–0,40 en la última fase, y la pérdida KL varía entre 1,51 y 2,06, lo que indica cierta inestabilidad en la regularización latente durante el tramo final. No se detalla el corpus de entrenamiento, el número de tokens ni si se aplicó algún tipo de ajuste posterior.
 
 ## Capacidades
 
-- Síntesis de voz (text-to-speech) en telugu a 24 kHz.
-- Generación de audio end-to-end a partir de texto, sin vocoder externo.
-- Reanudación de entrenamiento: el checkpoint incluye modelo, optimizador y estado del RNG.
-- Verificación de integridad mediante manifiesto con SHA-256.
-- Evaluación cualitativa mediante muestras de audio publicadas (frases de entrenamiento, held-out y prompt fijo).
-- No dispone de soporte de tool calling, agentes, visión, audio de entrada ni modo de razonamiento (es un modelo TTS puro).
-- Capacidad multilingüe limitada al telugu (código `te`).
+- Síntesis de voz (text-to-speech) en télugu.
+- Generación de audio a partir de texto, con predicción explícita de duración.
+- Muestras de audio de evaluación publicadas para oraciones de entrenamiento, conjuntos reservados y un prompt fijo.
+- No consta soporte de control de estilo, emoción ni locutor múltiple.
+- No consta soporte multilingüe (solo `te`).
+- No consta integración con tool calling, agentes ni otras capacidades conversacionales, por tratarse de un modelo TTS.
 
 ## Casos de uso
 
-- Audiolibros y narración en telugu: el modelo convierte texto telugu en voz sintética a 24 kHz, adecuada para narración de contenidos largos con calidad de audio aceptable para consumo.
-- Sistemas de atención al cliente en telugu: integración en IVR o asistentes telefónicos para leer respuestas dinámicas generadas por un LLM, aprovechando que el modelo sintetiza texto arbitrario en tiempo de ejecución.
-- Accesibilidad para personas con discapacidad visual: lectura de noticias, documentos o interfaces en telugu mediante la generación de audio a partir de texto.
-- Generación de contenido educativo: creación de material didáctico en telugu (lecciones, ejercicios) con locución sintética para plataformas de e-learning.
-- Doblaje y locución automatizada: producción de pistas de voz para vídeos, presentaciones o anuncios en telugu sin necesidad de un locutor humano.
-- Investigación en TTS para idiomas de bajos recursos: el checkpoint y su historial de pérdidas sirven como referencia reproducible para estudiar el entrenamiento de VITS desde cero en telugu.
-- Prototipado de asistentes de voz: integración en pipelines de voz (ASR + LLM + TTS) para demostraciones en telugu, usando el bundle de inferencia con runner CPU/CUDA.
+- Locución sintética en télugu para contenidos divulgativos: el modelo puede generar audio a partir de texto en télugu, útil para vídeos, pódcast o audiolibros de nicho.
+- Accesibilidad para invidentes: lectura en voz alta de documentos en télugu, siempre que la calidad de la fase actual se valide en producción.
+- Sistemas de asistencia telefónica para comunidades télugu: generación de respuestas pregrabadas dinámicamente a partir de plantillas de texto.
+- Prototipado experimental de TTS: sirve como base para investigadores que quieran reproducir o ampliar un pipeline VITS en un idioma de bajos recursos.
+- Aplicaciones de aprendizaje de idiomas: generación de material auditivo en télugu para ejercicios de pronunciación.
+- Integración en pipelines de audio bajo demanda: al estar en PyTorch, puede envolverse en un servicio de inferencia propio, aunque la ausencia de cuantizaciones documentadas complica el despliegue ligero.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible.
-
-Los únicos datos cuantitativos publicados son las métricas de entrenamiento en el paso 40.979: mel 0,4094, KL 1,7718, duración 0,2589 y 2,05 pasos por segundo. No hay comparación con otros sistemas TTS ni métricas objetivas de calidad (MOS, WER, etc.).
+No se han publicado resultados de benchmarks en la informacion disponible. La model card solo reporta métricas de entrenamiento (mel, KL y duración) y una velocidad de entrenamiento de 2,07 pasos por segundo; no hay comparaciones con otros sistemas TTS ni evaluaciones perceptuales (MOS).
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible de forma explícita. El bundle de inferencia DinoVaani-Nano incluye safetensors en FP32 y un runner para CPU y CUDA; el tamaño del modelo de inferencia no se detalla, pero el repositorio de entrenamiento ocupa 64,1 GB (incluye optimizador y estado RNG).
-- GPU recomendadas: no disponible. El runner soporta CPU y CUDA, por lo que puede ejecutarse en GPU consumer, aunque no se especifican modelos concretos (A100, H100, RTX 4090, etc.).
-- Cabe en GPU consumer: sí, según la indicación de soporte CPU/CUDA del bundle de inferencia, aunque no se detalla el modelo mínimo.
-- Opciones de despliegue: runner propio CPU/CUDA incluido en el bundle DinoVaani-Nano; no se mencionan vLLM, llama.cpp, Ollama ni TGI (no aplican a un modelo TTS VITS).
-- Latencia y throughput estimados: no disponible para inferencia. Durante el entrenamiento se registró una velocidad de 2,05 pasos por segundo.
+- No se especifica el tamaño exacto de parámetros en la model card; el repositorio ocupa 158,7 GB por la acumulación de checkpoints y muestras.
+- VRAM estimada para inferencia: no disponible (depende del checkpoint concreto seleccionado).
+- GPU recomendadas: no disponible.
+- Compatibilidad con GPU de consumo: no confirmada; los modelos VITS suelen caber en GPUs de gama media, pero la ausencia de detalle de parámetros impide confirmarlo.
+- Opciones de despliegue: no documentadas. Por la arquitectura VITS se podría integrar en servicios TTS personalizados, pero no hay instrucciones de despliegue (vLLM, TGI, Ollama o llama.cpp no aplican a este tipo de modelo).
+- Latencia y throughput estimados: no disponibles.
 
 ## Comparativa con modelos similares
 
-No se dispone de información sobre modelos comparables en la documentación proporcionada. Como referencia categórica, los sistemas TTS open source comparables serían modelos como VITS multilingüe de Coqui o MMS-TTS de Meta, pero no se han proporcionado datos de parámetros, contexto, rendimiento ni licencia de esos sistemas en la información disponible para establecer una comparación rigurosa.
+| Modelo | Arquitectura | Idioma | Licencia | Disponibilidad |
+|---|---|---|---|---|
+| DinoVaani-VITS | VITS | Télugu | no disponible | Hugging Face (repo 158,7 GB) |
+| Coqui TTS | VITS y otras | Multilingüe | MPL 2.0 (según versión) | Hugging Face y GitHub |
+| MMS-TTS (Meta) | VITS (variante) | Multilingüe (incluye `tel`) | CC-BY-NC 4.0 | Hugging Face |
 
-| Modelo | Parametros | Contexto | Rendimiento | Licencia | Disponibilidad |
-|---|---|---|---|---|---|
-| DinoVaani-VITS (Anjali) | no disponible | no aplica (TTS) | mel 0,4094 / KL 1,7718 / dur 0,2589 (entrenamiento) | no disponible | Hugging Face (checkpoint público) |
-| Alternativas comparables | no disponible | no disponible | no disponible | no disponible | no disponible |
+La comparación se basa en categorías conocidas de modelos TTS; la información disponible de DinoVaani-VITS no incluye benchmarks que permitan una comparación cuantitativa.
 
 ## Limitaciones y advertencias
 
-- Licencia no disponible: no se especifica la licencia del modelo, lo que impide confirmar si el uso comercial está permitido. Es un riesgo relevante para producción.
-- Sesgos conocidos: no se documentan sesgos, pero al ser un modelo entrenado desde cero con datos no descritos, puede reflejar sesgos del corpus de entrenamiento (no especificado).
-- Riesgo de alucinación: no aplica en el sentido de generación de texto, pero un TTS puede producir artefactos, pronunciaciones incorrectas o inestabilidad en entradas fuera de distribución.
-- Limitaciones de idioma: solo telugu (`te`); no soporta otros idiomas.
-- Limitaciones de contexto: no aplica ventana de contexto; la calidad puede degradarse en textos muy largos o con caracteres fuera del alfabeto telugu.
-- Es un checkpoint de entrenamiento (no un modelo final de producción): incluye estado del optimizador y RNG, y el autor remite al bundle de inferencia DinoVaani-Nano para síntesis.
-- Repositorio de 64,1 GB: requiere espacio de almacenamiento considerable y no está pensado para descarga ligera.
-- Sin métricas objetivas de calidad (MOS, WER) ni benchmarks publicados: la evaluación se limita a muestras de audio y pérdidas de entrenamiento.
-- El autor indica que todos los pesos se entrenaron desde inicialización aleatoria, sin preentrenamiento, lo que puede limitar la calidad frente a modelos preentrenados a gran escala.
+- Modelo en fase 1 y experimental: las propias notas del autor indican que la inteligibilidad no se comprobó hasta los pasos 30.000–50.000 y que el entrenamiento se detuvo con 0,1 h restante.
+- Inestabilidad de la pérdida KL en la fase final (variaciones entre 1,51 y 2,06), lo que puede afectar a la calidad del audio.
+- Licencia no especificada: sin licencia explícita no se debe asumir uso comercial permitido; hay riesgo legal en producción.
+- Idiomas limitados al télugu; no sirve para otros idiomas sin reentrenamiento.
+- Tamaño del repositorio (158,7 GB) desproporcionado por la acumulación de checkpoints y muestras; hay que seleccionar cuidadosamente qué ficheros descargar.
+- No hay información sobre sesgos, ni evaluación perceptual objetiva (MOS) ni subjetiva.
+- No se dispone de cuantizaciones ni formato GGUF documentado, lo que dificulta el despliegue en entornos ligeros.
 
 ## Enlaces
 
-- Hugging Face (checkpoint): https://huggingface.co/nayeshdaggula/DinoVaani-VITS
-- Bundle de inferencia DinoVaani-Nano (VITS): https://huggingface.co/nayeshdaggula/DinoVaani-Nano/tree/main/vits
+- Hugging Face: https://huggingface.co/nayeshdaggula/DinoVaani-VITS
+- Muestras de audio: `samples/step0100000-0.wav` a `samples/step0100000-4.wav` dentro del repositorio
+- No se han encontrado papers, blogs, repositorios adicionales ni demos en la información disponible.

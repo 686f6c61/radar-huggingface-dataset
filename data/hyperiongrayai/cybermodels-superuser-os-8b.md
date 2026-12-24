@@ -2,92 +2,97 @@
 
 ## Resumen
 
-HyperionGrayAI/cybermodels-superuser-os-8b (v0.3) es un adaptador LoRA de especialización en administración y resolución de problemas de sistemas operativos, construido sobre el modelo base Qwen/Qwen3-8B. Lo desarrolla Hyperion Gray y forma parte de la familia Cybermodels, orientada a conocimiento técnico y seguridad defensiva. El adaptador se entrena sobre preguntas y respuestas de SuperUser centradas en administración avanzada de Linux, Windows y macOS, herramientas de shell, sistemas de ficheros y redes.
+HyperionGrayAI/cybermodels-superuser-os-8b (v0.4) es un adaptador LoRA de tipo PEFT orientado a administración y resolución de problemas de sistemas operativos (SuperUser OS administration and troubleshooting), desarrollado por HyperionGrayAI sobre el modelo base Qwen/Qwen3-8B. Cubre preguntas y respuestas de alta votación de SuperUser sobre administración avanzada de Linux, Windows y macOS, herramientas de shell, sistemas de ficheros y redes, con un alcance declarado estrictamente defensivo y de ingeniería de sistemas.
 
-El interés técnico del proyecto reside en su método de entrenamiento: MeZO nativo promediado sin GPU (GPUless) combinado con pTPU VNNI, con una adaptación rank-4 dispersa sobre `lm_head` y sin fuga de pasajes entre los conjuntos de entrenamiento y de evaluación. El repositorio incluye el adaptador PEFT en safetensors, un índice de referencia SQLite FTS5 para recuperación offline, resultados de evaluación exactos sobre un conjunto reservado y un LoRA en formato GGUF v3 para llama.cpp.
+El modelo se entrenó sin GPU mediante una técnica propia descrita como "GPUless native averaged MeZO + pTPU VNNI", con una adaptación dispersa de rango 8 sobre `lm_head` y sin fuga de pasajes entre los conjuntos de entrenamiento y evaluación. El repositorio incluye el adaptador en safetensors (`adapter_model.safetensors` y `adapter_config.json`), un índice de referencia SQLite FTS5 offline (`references.sqlite`), los resultados exactos de evaluación (`eval/scores.json`), metadatos de procedencia (`release.json`) y un LoRA en formato GGUF v3 para `llama.cpp` (`adapter.gguf`).
 
-El modelo está pensado como especialista de conocimiento de dominio, no como un modelo generalista: su alcance declarado es estrictamente seguridad defensiva e ingeniería de sistemas, y el idioma soportado es únicamente inglés.
+Su relevancia actual es acotada pero concreta: demuestra un flujo de especialización de bajo coste (LoRA de rango 8 entrenado sin GPU) sobre un modelo de 8B con licencia Apache 2.0, e incluye evaluación sobre conjunto retenido con y sin recuperación FTS5, lo que permite medir el efecto combinado de adaptador y RAG en un dominio técnico.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | LoRA (PEFT) sobre Qwen/Qwen3-8B; adaptación rank-4 dispersa en `lm_head` |
-| Parametros totales | No disponible (adaptador LoRA; el modelo base Qwen3-8B tiene 8B) |
-| Parametros activos | No aplica (no es MoE) |
-| Longitud de contexto | No disponible (heredada del modelo base Qwen3-8B) |
-| Tipos de cuantizacion | No disponible (se distribuye adaptador safetensors y LoRA GGUF v3; no se especifican cuantizaciones del base) |
-| Idiomas soportados | Ingles (en) |
-| Licencia | Apache-2.0 |
-| Formato de pesos | PEFT safetensors (`adapter_model.safetensors`), `adapter_config.json`, LoRA GGUF v3 (`adapter.gguf`) |
+| Arquitectura | LoRA (PEFT) sobre Qwen/Qwen3-8B; adaptación dispersa de rango 8 en `lm_head` |
+| Parametros totales | Adaptador LoRA sobre modelo base de 8B; el numero exacto de parametros del adaptador no esta disponible |
+| Parametros activos | No disponible (no es MoE) |
+| Longitud de contexto | No disponible en la informacion proporcionada (heredada del modelo base Qwen3-8B) |
+| Tipos de cuantizacion | No disponible; el repositorio incluye LoRA en GGUF v3 (`adapter.gguf`) para `llama.cpp` |
+| Idiomas soportados | Ingles (`en`) |
+| Licencia | Apache 2.0 |
+| Formato de pesos | PEFT safetensors (`adapter_model.safetensors`, `adapter_config.json`) y GGUF v3 LoRA (`adapter.gguf`) |
 
 ## Arquitectura y entrenamiento
 
-El artefacto es un adaptador LoRA de PEFT acoplado al modelo base Qwen/Qwen3-8B, con una adaptación rank-4 dispersa sobre la capa `lm_head`. El entrenamiento emplea lo que el autor denomina "GPUless native averaged MeZO + pTPU VNNI": optimización sin memoria de gradiente (MeZO, zeroth-order) promediada y ejecutada sobre pTPU con instrucciones VNNI, lo que permite afinar el adaptador sin GPU dedicada. El autor declara explícitamente ausencia de fuga de pasajes entre los splits de entrenamiento y de evaluación reservada.
+Se trata de un adaptador LoRA (biblioteca `peft`) acoplado a Qwen/Qwen3-8B, no de un modelo completo. La adaptación se describe como una modificación dispersa de rango 8 sobre la capa `lm_head`, entrenada con la técnica propia del autor "GPUless native averaged MeZO + pTPU VNNI" (optimización sin memoria de gradientes tipo MeZO promediada y ejecución nativa con instrucciones VNNI sobre pTPU). No se proporcionan datos sobre el número de tokens de entrenamiento, la composición exacta del dataset ni si se emplearon etapas de RLHF o DPO.
 
-El conjunto de datos de dominio proviene de preguntas y respuestas de SuperUser con más votos, cubriendo administración avanzada de Linux, Windows y macOS, utilidades de shell, sistemas de ficheros y redes. El repositorio incluye además un índice de referencia SQLite FTS5 fijado para recuperación offline, lo que permite usar el adaptador en modo RAG (búsqueda full-text sobre el corpus de referencia) sin conexión a servicios externos. No se especifican en la información disponible el número de tokens de entrenamiento, la composición exacta del dataset ni si hubo etapas de RLHF o DPO.
+El dominio de entrenamiento es el corpus de preguntas y respuestas de SuperUser sobre administración avanzada de sistemas operativos. La evaluación se realizó sobre un conjunto retenido con garantía declarada de ausencia de fuga de pasajes entre entrenamiento y test, en dos condiciones: sin recuperación (`test-closed`) y con recuperación mediante un índice FTS5 offline incluido en el repositorio (`test-rag`). Esta configuración permite separar la contribución del adaptador de la del sistema de recuperación documental.
 
 ## Capacidades
 
-- Generación de texto técnico en inglés sobre administración de sistemas operativos (Linux, Windows, macOS).
-- Resolución de problemas de shell, sistemas de ficheros, redes y herramientas de línea de comandos.
-- Conocimiento de seguridad defensiva y ingeniería de sistemas, alcance declarado del adaptador.
-- Recuperación aumentada con índice FTS5 offline incluido en el repositorio (`references.sqlite`).
-- Despliegue como adaptador PEFT sobre Qwen3-8B o como LoRA GGUF v3 en llama.cpp.
-- No se documentan en la información disponible capacidades de tool calling, agentes, visión, audio ni modo de razonamiento extendido.
+- Generacion de texto tecnico en ingles orientada a administracion de sistemas Linux, Windows y macOS.
+- Resolucion de problemas de shell, sistemas de ficheros, redes y herramientas de linea de comandos, con base en conocimiento extraido de SuperUser.
+- Uso combinado con recuperacion documental: el repositorio incluye un indice SQLite FTS5 (`references.sqlite`) para RAG offline.
+- Alcance declarado estrictamente defensivo y de ingenieria de sistemas (defensive security).
+- Capacidades heredadas del modelo base Qwen3-8B (generacion, razonamiento, codigo, etiquetas think) no documentadas ni evaluadas de forma especifica en la model card.
+- No disponible: soporte de tool calling, funcion calling, agentes, vision, audio o capacidades multilingues (solo ingles declarado).
 
 ## Casos de uso
 
-- Asistencia técnica en administración Linux: el modelo responde consultas sobre systemd, permisos, sistemas de ficheros y diagnóstico de red, apoyándose en el índice FTS5 incluido para recuperar respuestas de referencia de SuperUser.
-- Soporte a equipos de operaciones: consultas sobre configuración de servicios, resolución de incidencias de arranque o depuración de conectividad, con el adaptador cargado sobre Qwen3-8B en un entorno interno.
-- Base para un asistente RAG de documentación técnica: el índice SQLite FTS5 permite construir un pipeline de recuperación offline sin dependencias de servicios externos, útil en entornos aislados.
-- Formación y documentación interna: generación de guías paso a paso sobre herramientas de shell y automatización de tareas administrativas, con el sesgo hacia respuestas de SuperUser como fuente.
-- Evaluación de técnicas de ajuste sin GPU: el adaptador sirve como referencia reproducible de MeZO + pTPU VNNI para investigadores que quieran replicar el método en otros dominios.
-- Despliegue ligero en llama.cpp: el LoRA GGUF v3 permite aplicar el adaptador sobre una cuantización del base en equipos sin GPU dedicada, coherente con el enfoque GPUless del proyecto.
+- Asistencia en administracion de servidores Linux: el modelo responde consultas sobre permisos, systemd, discos y redes, usando el indice FTS5 incluido para fundamentar las respuestas y reducir alucinaciones.
+- Resolucion de incidencias de sistemas de ficheros y almacenamiento: para diagnosticar errores de montaje, permisos o cuotas, el adaptador aporta terminologia y procedimientos propios de SuperUser.
+- Documentacion tecnica interna: generacion de guias paso a paso para equipos de operaciones a partir de los pasajes recuperados del indice SQLite.
+- Triage de soporte de escritorio en Windows y macOS: respuestas sobre herramientas de linea de comandos, shell y configuracion avanzada, en ingles.
+- Base para un asistente de seguridad defensiva de bajo coste: el LoRA puede cargarse sobre una instancia de Qwen3-8B ya desplegada, sin necesidad de servir un modelo adicional.
+- Evaluacion de tecnicas de entrenamiento sin GPU: el repositorio sirve como referencia reproducible de un pipeline MeZO + pTPU VNNI con adaptador LoRA de rango 8 y evaluacion held-out documentada.
+- Integracion en `llama.cpp`: mediante `adapter.gguf`, se puede aplicar el LoRA a una cuantizacion GGUF del modelo base en entornos locales.
+- Base para experimentos de RAG hibrido: el par `references.sqlite` + `eval/scores.json` permite replicar la comparativa entre condicion cerrada y condicion con recuperacion.
 
 ## Benchmarks y rendimiento
 
-Evaluación reservada publicada por el autor (sin fuga de pasajes entre entrenamiento y test):
+El repositorio publica resultados de evaluacion held-out (sin fuga de pasajes entre train y test), comparando el modelo base con el adaptador:
 
-| Condición | Tokens | Base Top-1 | LoRA Top-1 | Base NLL | LoRA NLL |
+| Condicion | Tokens | Base Top-1 | LoRA Top-1 | Base NLL | LoRA NLL |
 |---|---:|---:|---:|---:|---:|
-| Solo pregunta (`test-closed`) | 1380 | 53.26% | 53.26% | 2.885 | 2.876 |
-| Con recuperación FTS5 (`test-rag`) | 1811 | 93.43% | 93.48% | 0.632 | 0.593 |
+| Solo pregunta (`test-closed`) | 1380 | 53,48 % | 53,77 % | 2,881 | 2,867 |
+| Con recuperacion FTS5 (`test-rag`) | 1811 | 93,43 % | 93,65 % | 0,632 | 0,571 |
 
-Lectura: en modo cerrado (sin recuperación) el adaptador no mejora el Top-1 del base y solo reduce ligeramente la NLL; la ganancia principal aparece con recuperación FTS5, donde el sistema alcanza un 93.48% de Top-1 y reduce la NLL de 0.632 a 0.593. No se han publicado resultados de benchmarks estándar (MMLU, HumanEval, GSM8K) en la información disponible.
+La mejora del adaptador es pequena en Top-1 (0,29 puntos en `test-closed` y 0,22 puntos en `test-rag`) pero consistente en ambos escenarios; la mayor diferencia en NLL se observa en la condicion con recuperacion (0,632 frente a 0,571), lo que sugiere que el LoRA calibra mejor las respuestas cuando hay contexto recuperado. El salto principal de rendimiento (de ~53 % a ~93 % en Top-1) proviene de la recuperacion FTS5, no del adaptador.
+
+No se han publicado resultados de MMLU, HumanEval, GSM8K ni otros benchmarks generales en la informacion disponible.
 
 ## Requisitos de hardware
 
-- El adaptador LoRA es de tamaño reducido (rank-4 disperso en `lm_head`); el requisito real de VRAM lo marca el modelo base Qwen3-8B.
-- VRAM estimada para el base: no disponible en la información proporcionada; depende de la cuantización elegida (no se documentan cuantizaciones concretas).
-- GPU recomendadas: no disponibles en la información proporcionada.
-- Cabe en GPU de consumo: no disponible; el proyecto está diseñado para entrenamiento sin GPU (GPUless) y ofrece LoRA GGUF v3 para llama.cpp, lo que sugiere despliegue en CPU.
-- Opciones de despliegue: PEFT sobre Qwen3-8B, llama.cpp con `adapter.gguf` (GGUF v3), y pipeline de `text-generation`.
-- Latencia y throughput: no disponibles en la información proporcionada.
+- El adaptador LoRA es ligero y se superpone al modelo base Qwen/Qwen3-8B; el requisito real de VRAM lo determina el modelo base, no el adaptador. El tamano del repo figura como 0,0 GB, por lo que no se puede inferir el peso del adaptador a partir de ese dato.
+- VRAM estimada para inferencia: no disponible como cifra publicada. Depende de la cuantizacion elegida para Qwen3-8B (el repositorio no especifica cuantizaciones concretas).
+- GPU recomendadas: no disponibles en la informacion proporcionada; el entrenamiento se realizo sin GPU (GPUless), pero la inferencia depende igualmente del modelo base.
+- Cabe en GPU de consumo: no disponible de forma explicita; depende de la cuantizacion de GGUF que se cargue en `llama.cpp`.
+- Opciones de despliegue: `llama.cpp` con `adapter.gguf` (LoRA sobre GGUF del base); vLLM, TGI u Ollama no estan documentados en el repositorio, aunque el adaptador PEFT puede cargarse con frameworks que soporten LoRA sobre Qwen3-8B.
+- Latencia y throughput: no disponibles.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Rendimiento | Licencia | Disponibilidad |
-|---|---|---|---|---|---|
-| HyperionGrayAI/cybermodels-superuser-os-8b | Adaptador LoRA sobre Qwen3-8B | No disponible | Top-1 93.48% con RAG FTS5 (evaluación propia) | Apache-2.0 | Hugging Face |
-| Qwen/Qwen3-8B (base) | 8B | No disponible en esta ficha | Top-1 93.43% con RAG FTS5 (evaluación del autor) | No disponible en esta ficha | Hugging Face |
-| Otros especialistas LoRA de dominio técnico | No disponible | No disponible | No disponible | No disponible | No disponible |
+| Modelo | Base | Parametros | Contexto | Idiomas | Licencia | Disponibilidad |
+|---|---|---|---|---|---|---|
+| HyperionGrayAI/cybermodels-superuser-os-8b | Qwen/Qwen3-8B | LoRA sobre 8B | No disponible | Ingles | Apache 2.0 | Hugging Face (repositorio PEFT + GGUF) |
+| Qwen/Qwen3-8B (modelo base) | - | 8B | No disponible en la informacion proporcionada | Multilingue (segun tarjeta del base, no verificada aqui) | Apache 2.0 | Hugging Face |
+| Otros cybermodels del mismo autor (v0.4, dataset `HyperionGrayAI/cybermodels-v0.4`) | Qwen/Qwen3-8B | LoRA sobre 8B | No disponible | Ingles | Apache 2.0 | Hugging Face |
 
-La comparativa más directa es con el propio Qwen3-8B: el adaptador no aporta mejora en modo cerrado y aporta una mejora marginal en Top-1 con RAG, con reducción de NLL. No se dispone de datos de modelos comparables de la misma categoría en la información proporcionada.
+No hay datos comparativos de rendimiento con otros adaptadores de seguridad defensiva en la informacion disponible.
 
 ## Limitaciones y advertencias
 
-- El idioma soportado es únicamente inglés; no hay soporte multilingüe documentado.
-- El alcance declarado es estrictamente seguridad defensiva e ingeniería de sistemas; usos fuera de ese dominio no están cubiertos por el entrenamiento.
-- En modo cerrado (sin recuperación FTS5) el adaptador no mejora el Top-1 del base (53.26% en ambos), por lo que el valor real depende del pipeline de recuperación.
-- El repositorio tiene 0 descargas y 0 likes en el momento de la consulta; no hay evidencia externa de uso en producción.
-- El recuento de parámetros no está verificado y el tamaño del repo es 0.0 GB; no debe inferirse VRAM ni tamaño de pesos a partir de esos campos.
-- No se documentan sesgos conocidos, tasas de alucinación ni restricciones adicionales más allá de la licencia Apache-2.0.
-- El adaptador requiere cargar el modelo base Qwen3-8B; la licencia y condiciones de uso del base deben verificarse por separado antes de uso comercial.
+- El adaptador solo mejora marginalmente al modelo base en Top-1 (+0,29 puntos en `test-closed`, +0,22 en `test-rag`); el grueso del rendimiento en `test-rag` proviene del indice FTS5, que no se usa de forma automatica y debe integrarse en el pipeline.
+- Solo ingles declarado; el uso en castellano no esta evaluado ni soportado.
+- Alcance restringido a administracion de sistemas con enfoque defensivo; fuera de ese dominio el comportamiento es el del modelo base y puede degradarse.
+- Riesgo de alucinacion: no hay evaluaciones de robustez fuera de la tarea, y con queries mal formuladas o fuera del dominio del indice, la precision puede caer por debajo de los datos de `test-closed`.
+- Licencia Apache 2.0 permite uso comercial, pero las obligaciones incluyen conservar avisos de licencia y atribuir el modelo base.
+- El adaptador depende de Qwen/Qwen3-8B: no es un modelo autonómo y no puede desplegarse sin cargar el base.
+- El tamaño del repo (0,0 GB) no permite verificar el peso real del adaptador; no asumir cifras de VRAM a partir de el.
+- No hay informacion sobre sesgos ni evaluaciones de seguridad adversarial en la model card.
 
 ## Enlaces
 
-- Modelo en Hugging Face: https://huggingface.co/HyperionGrayAI/cybermodels-superuser-os-8b
-- Dataset del equipo: https://huggingface.co/datasets/HyperionGrayAI/cybermodels-team
-- Dataset v0.3: https://huggingface.co/datasets/HyperionGrayAI/cybermodels-v0.3
+- Repositorio Hugging Face: https://huggingface.co/HyperionGrayAI/cybermodels-superuser-os-8b
+- Dataset de equipo: https://huggingface.co/datasets/HyperionGrayAI/cybermodels-team
+- Dataset cybermodels v0.4: https://huggingface.co/datasets/HyperionGrayAI/cybermodels-v0.4
 - Modelo base: https://huggingface.co/Qwen/Qwen3-8B

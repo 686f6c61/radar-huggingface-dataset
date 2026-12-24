@@ -2,85 +2,95 @@
 
 ## Resumen
 
-`AI-KSK/ksk-video-180-comfyui-workflows` no es un modelo de IA propiamente dicho, sino un repositorio de recursos asociados al episodio 180 del tutorial de AI-KSK sobre ComfyUI. El contenido publicado en Hugging Face consiste en dos imagenes de portada del episodio y enlaces a los videos originales alojados en Bilibili, sin que se incluya ningun peso de modelo, configuracion de inferencia ni workflow JSON redistribuible. El propio autor indica explicitamente que el workflow de ComfyUI no esta disponible actualmente.
+`AI-KSK/ksk-video-180-comfyui-workflows` no es un modelo de IA, sino un repositorio de documentación publicado por el usuario AI-KSK en Hugging Face que acompaña al episodio 180 de su serie de tutoriales sobre ComfyUI. El contenido del repositorio se limita a notas, enlaces y dos imágenes fijas (covers) extraídas del vídeo del episodio, bajo licencia Apache-2.0. No incluye pesos, grafos ejecutables de ComfyUI ni código de inferencia.
 
-El material hace referencia a una demostracion de transferencia de estilo sobre una coreografia de danza de Año Nuevo chino empleando Seedance 2.0, un modelo de generacion de video de terceros con el que AI-KSK no guarda afiliacion segun sus propias notas. El repositorio tiene un tamano de 0.0 GB, cero descargas y cero likes en el momento de la consulta, y no declara licencia, idiomas ni pipeline.
+El episodio documenta un flujo de trabajo de "transposición de baile" (dance transfer) con el título original en chino "Seedance2.0下的春晚舞蹈转绘", apoyado en modelos de terceros y nodos personalizados de ComfyUI que el autor no entrena ni redistribuye. El repositorio ocupa 0.0 GB y no contiene checkpoints ni configuraciones de modelo.
 
-Por tanto, esta ficha documenta un artefacto de tipo tutorial o showcase y no un modelo evaluable. No existen parametros, contexto, arquitectura ni datos de entrenamiento que analizar, y cualquier uso en produccion requeriria acudir directamente a los modelos subyacentes (Seedance 2.0 u otros) y a sus respectivas licencias.
+Es relevante únicamente como material de referencia para quien siga el vídeo tutorial en Bilibili; no debe confundirse con un modelo desplegable ni evaluarse con métricas de benchmarks, al no existir artefactos ejecutables ni especificaciones técnicas de arquitectura.
 
-## Especificaciones tecnicas
+## Especificaciones técnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | No disponible (el repositorio no contiene un modelo) |
-| Parametros totales | No disponible |
-| Parametros activos | No disponible |
-| Longitud de contexto | No disponible |
-| Tipos de cuantizacion | No disponible |
-| Idiomas soportados | No disponible |
-| Licencia | No disponible |
-| Formato de pesos | No disponible (repo de 0.0 GB, sin pesos ni workflow JSON) |
+| Arquitectura | no disponible (el repositorio no contiene un modelo; es documentación de un tutorial de ComfyUI) |
+| Parametros totales | no disponible |
+| Parametros activos | no disponible |
+| Longitud de contexto | no disponible |
+| Tipos de cuantizacion | no disponible |
+| Idiomas soportados | en, zh (según las etiquetas de idioma de la model card) |
+| Licencia | Apache-2.0 (contenido del repositorio: notas e imágenes) |
+| Formato de pesos | no disponible (no se distribuyen pesos) |
+
+Metadatos adicionales del repositorio:
+
+| Campo | Valor |
+|---|---|
+| ID en Hugging Face | AI-KSK/ksk-video-180-comfyui-workflows |
+| Autor | AI-KSK |
+| Pipeline | no disponible |
+| Descargas | 0 |
+| Likes | 0 |
+| Tamaño del repo | 0.0 GB |
+| Fecha de creación | 2026-11-15 |
+| Última actualización | 2026-12-14 |
+| Etiquetas | comfyui, ai-video, en, zh, license:apache-2.0, region:us |
 
 ## Arquitectura y entrenamiento
 
-No se ha publicado informacion sobre arquitectura ni sobre proceso de entrenamiento en el repositorio. El artefacto es un contenedor de recursos de tutorial: dos imagenes de portada, enlaces a videos de Bilibili y una nota indicando que el workflow de ComfyUI no es redistribuible. La unica referencia tecnica es el uso de Seedance 2.0 como modelo de generacion de video para la transferencia de estilo de una coreografia, pero no se documentan versiones, checkpoints, hiperparametros ni configuracion de inferencia.
+No aplica: el repositorio no contiene ningún modelo entrenado por el autor. La model card indica explícitamente que AI-KSK no entrenó los modelos utilizados en el episodio, no redistribuye sus pesos y no reclama autoría sobre ellos. El stack técnico (versiones de ComfyUI, packs de nodos personalizados y checkpoints de terceros) aparece únicamente en el vídeo tutorial en Bilibili, no en el repositorio.
 
-No hay innovaciones tecnicas atribuibles al autor del repositorio. Cualquier detalle sobre el funcionamiento de Seedance 2.0 debe consultarse en la documentacion oficial del modelo, que no se incluye en la informacion proporcionada.
+El material publicado consiste en notas del episodio y dos imágenes fijas (`covers/cover_01.jpg` y `covers/cover_02.jpg`) tomadas del registro de la ejecución real, junto con `.gitattributes`, `LICENSE` y `README.md`. El repositorio no incluye un grafo de ComfyUI ejecutable ni archivos de configuración que permitan reproducir el flujo sin seguir el vídeo.
 
 ## Capacidades
 
-- El repositorio no expone ninguna capacidad de modelo: no hay pesos, no hay API y no hay workflow ejecutable.
-- Como material didactico, documenta un caso de transferencia de estilo de video sobre una coreografia de danza mediante ComfyUI y Seedance 2.0.
-- Enlaza a un tutorial en video (79 segundos) y a un segundo tutorial de postproduccion por lotes.
-- No soporta tool calling, function calling, agentes ni razonamiento multi-paso, al no ser un modelo.
-- No hay capacidades multilingues declaradas.
-- No hay modo thinking, vision, audio ni ninguna capacidad especial implementada en el repositorio.
+- No es un modelo: no genera texto, código, imágenes ni vídeo por sí mismo.
+- Documenta un flujo de transferencia de baile sobre vídeo con ComfyUI usando modelos de terceros (según el título original en chino, la técnica se apoya en Seedance 2.0).
+- Registra el brief ejecutado, el stack empleado en el episodio y los puntos donde falló la ejecución.
+- Sirve como guía escrita complementaria al vídeo tutorial en Bilibili.
+- No incluye grafos, checkpoints, nodos ni scripts ejecutables.
+- Idiomas de la documentación: inglés y chino.
 
 ## Casos de uso
 
-- Estudio de flujos de transferencia de estilo en video: el repositorio sirve como referencia para ver como se estructura un experimento de reestilizacion de danza con ComfyUI y Seedance 2.0, aunque el workflow concreto no este disponible.
-- Formacion en postproduccion por lotes: el enlace al segundo tutorial permite aprender tecnicas de finalizacion por lotes aplicables a pipelines de video generativo.
-- Referencia para creadores de contenido: util para quien quiera replicar el efecto de "春晚舞蹈转绘" (transferencia de estilo de danza de Año Nuevo) partiendo de los videos originales.
-- Evaluacion de la viabilidad de ComfyUI como herramienta de orquestacion: el material muestra el tipo de nodos y pasos que se manejan en un caso real, aunque sin el JSON no se pueda ejecutar directamente.
-- Documentacion de limitaciones de redistribucion: el aviso de que el workflow no es redistribuible es un caso practico para entender restricciones de licencia en tutoriales de IA generativa.
-- Punto de partida para localizar los modelos subyacentes: a partir de los enlaces se puede acceder a Seedance 2.0 y a la plataforma RunningHub, que son los componentes realmente ejecutables.
+- Seguir el tutorial en vídeo: usar el README como índice de puntos clave y de fallos conocidos mientras se reproduce el episodio en Bilibili.
+- Reconstruir el flujo en una instancia propia de ComfyUI: el vídeo muestra nodo por nodo la construcción, y las notas del repositorio recogen los caminos de modelos y versiones que hay que ajustar.
+- Estudiar errores recurrentes en pipelines de vídeo con ComfyUI: la sección de problemas conocidos documenta dependencias de hardware y de versiones que pueden romper el flujo en builds distintos.
+- Comparar notas de varios episodios de la serie AI-KSK: al ser un formato homogéneo (brief, stack, fallos), permite revisar cómo ha evolucionado la técnica entre episodios.
+- Referencia rápida de modelos de terceros mencionados: el repositorio enlaza al stack externo sin redistribuirlo, útil para localizar los checkpoints originales.
+- Evaluar acceso a APIs de modelos de vídeo: la model card incluye un enlace de afiliado a 88API con catálogo de rutas y precios, aunque se trata de contenido promocional y no de funcionalidad del repositorio.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible.
+No se han publicado resultados de benchmarks en la información disponible.
+
+La model card indica explícitamente que no se publica ninguna medición de tiempo de ejecución, y que cualquier cifra sin parámetros de GPU, resolución, pasos y offload carecería de sentido.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible, al no incluirse pesos ni modelo.
-- GPU recomendadas: no disponible.
-- Compatibilidad con GPU de consumo: no disponible.
-- Opciones de despliegue (vLLM, llama.cpp, Ollama, TGI): no aplicables; el material esta orientado a ComfyUI, pero sin workflow JSON no hay despliegue posible.
-- Latencia y throughput: no disponible.
+- No aplica para el repositorio en sí: contiene solo documentación e imágenes, sin requisitos de cómputo para su uso.
+- Para reproducir el flujo del episodio hay que consultar el vídeo tutorial, donde se muestran los checkpoints de terceros, el build de ComfyUI y los nodos personalizados; la model card no especifica versiones ni requisitos de VRAM.
+- La model card advierte que el rendimiento depende de GPU, resolución, número de pasos y ajustes de offload, sin publicar valores concretos.
+- No se detallan GPU recomendadas, uso de VRAM estimado, ni opciones de despliegue servidor (vLLM, llama.cpp, TGI, Ollama, etc.), porque no existe un artefacto de modelo en el repositorio.
+- La model card advierte que, al no haber grafo distribuido, no se puede comparar ni ejecutar directamente contra una instalación local de ComfyUI.
 
 ## Comparativa con modelos similares
 
-No disponible. El repositorio no es un modelo y no existe una categoria de comparacion directa. Como referencia cualitativa, se puede contrastar con otros repositorios de tutoriales de ComfyUI que si incluyen workflows JSON redistribuibles, pero no se dispone de datos concretos en la informacion proporcionada.
-
-| Repositorio | Tipo | Incluye pesos | Incluye workflow | Licencia |
-|---|---|---|---|---|
-| AI-KSK/ksk-video-180-comfyui-workflows | Recursos de tutorial | No | No | No disponible |
-| Repositorios de tutoriales con workflow JSON | Recursos de tutorial | No | Si | Variable |
-| Modelos de video generativo (p. ej. Seedance 2.0) | Modelo | Si | No aplica | Segun proveedor |
+No disponible. El repositorio no contiene un modelo con el que establecer comparación por parámetros, contexto o rendimiento. Como referencia del tipo de artefacto, se trata de una model card documental de un episodio de tutorial, no de un checkpoint desplegable.
 
 ## Limitaciones y advertencias
 
-- No contiene ningun modelo ni pesos: no se puede ejecutar ni evaluar como sistema de IA.
-- El workflow de ComfyUI no esta disponible para su redistribucion, segun indica el propio autor.
-- No se declara licencia, lo que impide determinar si el material (imagenes de portada, enlaces) puede reutilizarse comercialmente.
-- El repositorio incluye un enlace de afiliado a la plataforma 88API con divulgacion de comisiones; conviene tratarlo como contenido promocional.
-- El autor declara no estar afiliado a los autores del modelo ni a RunningHub, por lo que no hay garantia de soporte ni de exactitud tecnica sobre Seedance 2.0.
-- Cero descargas y cero likes en el momento de la consulta: no hay evidencia de validacion por parte de la comunidad.
-- Riesgo de alucinacion y sesgos: no aplicable al no ser un modelo, pero los videos tutoriales pueden contener afirmaciones no verificadas sobre el comportamiento de Seedance 2.0.
-- Para uso en produccion es necesario acudir a los modelos subyacentes y verificar sus licencias y terminos de servicio por separado.
+- No es un modelo: no se puede descargar, cargar en un runtime ni invocar para inferencia.
+- No incluye grafo de ComfyUI ejecutable; el repositorio es una nota complementaria al vídeo tutorial.
+- No redistribuye pesos de terceros y AI-KSK no reclama autoría sobre los modelos utilizados.
+- Los enlaces al vídeo, al paquete de Google Drive y al espejo son dinámicos y pueden cambiar entre episodios.
+- Cualquier reconstrucción del flujo es dependiente de versiones de ComfyUI y de los nodos personalizados mostrados en el vídeo; en builds distintos puede comportarse de manera diferente.
+- La licencia Apache-2.0 cubre únicamente las notas y las dos imágenes fijas del repositorio. Los modelos y herramientas de terceros discutidos se rigen por sus propias condiciones.
+- La model card incluye un enlace de afiliado a 88API con declaración de comisiones por registro; no debe interpretarse como una recomendación técnica ni como parte del flujo de trabajo documentado.
+- El repositorio registra 0 descargas y 0 likes; no hay evidencia de uso comunitario ni de validación externa del flujo descrito.
+- Riesgo de sesgos y alucinación no aplicable: el artefacto no es un modelo generativo.
 
 ## Enlaces
 
 - Repositorio en Hugging Face: https://huggingface.co/AI-KSK/ksk-video-180-comfyui-workflows
-- Tutorial original en Bilibili: https://www.bilibili.com/video/BV1f9ZgBuEp5/
-- Tutorial de postproduccion por lotes en Bilibili: https://www.bilibili.com/video/BV1YTZ1BtEHK/
-- Plataforma 88API (enlace de afiliado declarado): https://88api.ai/sign-up?aff=usx3
+- Tutorial en vídeo (Bilibili, en chino): https://www.bilibili.com/video/BV1YTZ1BtEHK/
+- Enlace de afiliado a 88API citado en la model card: https://88api.ai/sign-up?aff=usx3

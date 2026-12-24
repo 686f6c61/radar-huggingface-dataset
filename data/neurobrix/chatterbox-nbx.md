@@ -2,81 +2,80 @@
 
 ## Resumen
 
-Neurobrix/chatterbox-nbx es un modelo de síntesis de voz (text-to-speech) publicado por Neurobrix, derivado mediante fine-tuning de ResembleAI/chatterbox. Se distribuye a través de la librería propia `neurobrix` y está orientado a inferencia local acelerada con Triton, según indican sus etiquetas. El pipeline declarado en Hugging Face es `text-to-speech`, y el repositorio ocupa 7,6 GB, lo que sugiere pesos en precisión alta o un empaquetado con múltiples artefactos.
+Chatterbox NBX es una implementación optimizada con kernels Triton del modelo de síntesis de voz Chatterbox, desarrollado originalmente por Resemble AI y reempaquetado por Neurobrix para inferencia local acelerada. El modelo resuelve el problema de la generación de voz natural (text-to-speech) de alta calidad con capacidad de clonación de voz zero-shot, y esta variante NBX se centra en maximizar el rendimiento en GPUs locales mediante kernels personalizados.
 
-El modelo hereda la arquitectura y las capacidades del modelo base de Resemble, pero la información pública disponible en la ficha de Hugging Face no detalla la arquitectura interna, el número de parámetros ni la composición del dataset de entrenamiento. La relevancia de esta variante radica en su enfoque en inferencia local con kernels Triton, lo que apunta a un despliegue sin depender de servicios en la nube, y en su licencia MIT, que facilita el uso comercial siempre que se cumplan las condiciones del acceso restringido.
+Su relevancia radica en que combina un modelo TTS de código abierto (licencia MIT) con un backend de inferencia optimizado para entornos locales, eliminando la necesidad de depender de APIs en la nube para síntesis de voz. El repositorio ocupa 10,9 GB y está etiquetado como text-to-speech con acceso restringido (gated) en Hugging Face.
 
-Es importante señalar que el acceso al repositorio está restringido (gated): es necesario aceptar las condiciones en Hugging Face antes de descargar los pesos. Esta ficha se basa exclusivamente en la información disponible en la ficha del modelo; los datos no publicados se indican como "no disponible".
+La información disponible no incluye detalles sobre el número de parámetros, la longitud de contexto ni los idiomas soportados más allá de las etiquetas del repositorio, por lo que varios datos técnicos quedan como no disponibles.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | No disponible (modelo derivado de ResembleAI/chatterbox) |
+| Arquitectura | No disponible (modelo base: ResembleAI/chatterbox, pipeline text-to-speech) |
 | Parametros totales | No disponible |
 | Parametros activos | No disponible |
 | Longitud de contexto | No disponible |
 | Tipos de cuantizacion | No disponible |
-| Idiomas soportados | No disponible |
+| Idiomas soportados | No disponible (etiqueta del repo sin idiomas declarados) |
 | Licencia | MIT |
-| Formato de pesos | No disponible (tamano del repo: 7,6 GB) |
+| Formato de pesos | No disponible (tamaño del repo: 10,9 GB) |
 
 ## Arquitectura y entrenamiento
 
-La información disponible no especifica la arquitectura interna del modelo. Las etiquetas indican que se trata de un fine-tuning de `ResembleAI/chatterbox` (etiquetas `base_model:ResembleAI/chatterbox` y `base_model:finetune:ResembleAI/chatterbox`), por lo que la arquitectura subyacente corresponde a la del modelo base de Resemble AI, cuyos detalles técnicos no se reproducen en esta ficha. El modelo se distribuye mediante la librería `neurobrix` y está etiquetado con `triton`, `local-inference` y `tts`, lo que indica que el paquete incorpora o depende de kernels Triton para ejecutar la inferencia en local.
+La ficha del modelo indica que es un fine-tune del modelo base ResembleAI/chatterbox, reempaquetado por Neurobrix con integración de kernels Triton para inferencia local. La etiqueta "triton" y "local-inference" sugiere que el cambio principal respecto al modelo base es la capa de ejecución optimizada, no la arquitectura del modelo en sí.
 
-No se dispone de información sobre el número de tokens de entrenamiento, la composición del dataset, el uso de RLHF/DPO ni innovaciones técnicas específicas introducidas por Neurobrix más allá del enfoque en inferencia local con Triton. Cualquier afirmación adicional sobre el proceso de entrenamiento sería especulativa y no se incluye.
+No hay información detallada sobre datos de entrenamiento, número de tokens, composición del dataset ni técnicas de对齐 como RLHF o DPO. El modelo base Chatterbox de Resemble AI es conocido por su capacidad de clonación de voz zero-shot, pero los detalles específicos de esta variante NBX no están documentados en la información proporcionada.
 
 ## Capacidades
 
-- Síntesis de voz (text-to-speech) como tarea principal declarada en el pipeline de Hugging Face.
-- Inferencia local acelerada mediante Triton, según las etiquetas del repositorio.
-- Integración con la librería `neurobrix` para carga y ejecución del modelo.
-- Capacidades multilingües: no disponible.
-- Soporte de tool calling / function calling: no disponible.
-- Soporte de agentes y razonamiento multi-paso: no aplica a un modelo TTS.
-- Modo thinking, visión o audio de entrada: no disponible.
+- Generación de voz (text-to-speech) a partir de texto plano.
+- Clonación de voz zero-shot (heredada del modelo base Chatterbox).
+- Inferencia local acelerada mediante kernels Triton.
+- No hay información sobre soporte de tool calling, agentes, razonamiento multi-paso ni capacidades multilingües específicas.
+- No se documentan modos especiales como thinking mode, vision o audio input.
 
 ## Casos de uso
 
-- Narración de contenido en local: el modelo puede generar audio a partir de texto sin enviar datos a servicios externos, lo que resulta adecuado para aplicaciones con requisitos de privacidad o entornos sin conectividad.
-- Integración en pipelines de accesibilidad: conversión de texto a voz para lectores de pantalla o interfaces de asistencia, aprovechando la licencia MIT para su incorporación en productos propietarios.
-- Generación de audio para vídeo y pódcast: producción de locuciones sintéticas en flujos de postproducción, con la ventaja de ejecutarse en hardware propio mediante Triton.
-- Prototipado de asistentes de voz: uso en fases de desarrollo de agentes conversacionales donde se necesita un componente TTS local y controlable.
-- Sistemas de anuncios y avisos automatizados: generación dinámica de mensajes de voz en aplicaciones de domótica, transporte o atención telefónica.
-- Evaluación de modelos TTS en investigación: al ser un fine-tuning de Chatterbox con licencia MIT, sirve como punto de partida para experimentos de ajuste fino o comparativas de calidad de voz.
+- Síntesis de voz para asistentes locales: el modelo permite generar audio de voz OCR en aplicaciones de escritorio o edge sin depender de servicios en la nube, gracias a su backend Triton optimizado para GPUs locales.
+- Clonación de voz para accesibilidad: usuarios que necesiten preservar su timbre vocal pueden utilizar las capacidades zero-shot del modelo base para generar voz sintética personalizada en entornos controlados.
+- Generación de audiolibros y contenido narrado: con 10,9 GB de peso, el modelo puede integrarse en pipelines de producción editorial para convertir texto en audio de forma automatizada.
+- Prototipado de interfaces conversacionales: desarrolladores que construyan sistemas de voz interactivos pueden usar este modelo para generar respuestas habladas en tiempo real sin latencia de red.
+- Investigación en síntesis de habla: el uso de kernels Triton y la licencia MIT facilitan la experimentación académica y la evaluación comparativa de calidad de voz.
+- Integración en aplicaciones de accesibilidad para lectura de texto: el modelo puede convertir contenido textual en audio para personas con discapacidad visual en dispositivos con GPU compatible.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible.
+No se han publicado resultados de benchmarks en la información disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible. El tamaño del repositorio (7,6 GB) da una referencia del espacio en disco necesario, pero no permite estimar con fiabilidad la VRAM requerida sin conocer el número de parámetros y la precisión de los pesos.
-- GPU recomendadas: no disponible.
-- Compatibilidad con GPU de consumo: no disponible.
-- Opciones de despliegue: la librería `neurobrix` con kernels Triton es la vía indicada por el autor. No se documenta soporte para vLLM, llama.cpp, Ollama ni TGI.
-- Latencia y throughput estimados: no disponible.
+- VRAM estimada para inferencia: no disponible (el tamaño del repo es de 10,9 GB, lo que sugiere que el modelo completo en precisión nativa podría requerir al menos esa cantidad de VRAM, aunque no se especifica).
+- GPU recomendadas: no disponible; la mención de Triton indica compatibilidad con GPUs NVIDIA, pero no se detallan modelos concretos.
+- Compatibilidad con consumer GPU: no confirmada; el tamaño de 10,9 GB sugiere que se necesitaría una GPU con al menos 12-16 GB de VRAM para cargar los pesos en memoria, pero no hay datos oficiales.
+- Opciones de despliegue: inferencia local mediante la librería neurobrix; no se menciona compatibilidad con vLLM, llama.cpp, Ollama o TGI.
+- Latencia y throughput estimados: no disponibles.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Rendimiento | Licencia | Disponibilidad |
-|---|---|---|---|---|---|
-| Neurobrix/chatterbox-nbx | No disponible | No disponible | No disponible | MIT | Gated en Hugging Face |
-| ResembleAI/chatterbox (modelo base) | No disponible | No disponible | No disponible | No disponible en esta ficha | Público en Hugging Face |
+| Modelo | Parametros | Contexto | Licencia | Disponibilidad |
+|---|---|---|---|---|
+| Chatterbox NBX (este) | No disponible | No disponible | MIT | Gated en HF |
+| ResembleAI/chatterbox (base) | No disponible | No disponible | No disponible en la info | Público en HF |
+| Otros TTS open source (p. ej. Coqui, Bark) | No disponible | No disponible | No disponible | No disponible |
 
-No se dispone de datos suficientes para comparar con otras alternativas TTS de forma rigurosa; la única referencia directa es el modelo base ResembleAI/chatterbox, del que este modelo es un fine-tuning.
+No se dispone de datos suficientes para establecer una comparativa cuantitativa con alternativas de la misma categoría.
 
 ## Limitaciones y advertencias
 
-- Acceso restringido (gated): es obligatorio aceptar las condiciones en Hugging Face antes de descargar los pesos, lo que condiciona la automatización de despliegues.
-- Licencia MIT: permite uso comercial, pero debe verificarse que las condiciones del acceso restringido no añadan restricciones adicionales.
-- Sesgos conocidos: no disponible; al ser un modelo TTS, existe riesgo de sesgos de voz y de calidad desigual según el tipo de texto de entrada, aunque no se documentan en la ficha.
-- Riesgo de alucinación: no aplica en el sentido de generación de texto, pero un TTS puede producir pronunciaciones incorrectas o artefactos de audio en entradas fuera de distribución.
-- Idiomas soportados: no disponible, por lo que no se puede garantizar cobertura multilingüe.
-- Caveat para producción: la dependencia de la librería `neurobrix` y de Triton limita la portabilidad a entornos con GPU compatibles; no se documentan alternativas de despliegue.
+- Acceso restringido (gated): requiere aceptar condiciones en Hugging Face antes de descargar el modelo.
+- No hay información sobre sesgos, riesgo de alucinación o limitaciones de idioma en la documentación proporcionada.
+- La licencia MIT permite uso comercial, pero el modelo base podría tener restricciones adicionales no detalladas aquí.
+- El tamaño del repositorio (10,9 GB) implica requisitos significativos de almacenamiento y memoria para despliegue en producción.
+- No se documentan métricas de calidad de voz ni evaluaciones subjetivas (MOS) para esta variante.
+- La ausencia de datos sobre arquitectura, parámetros y entrenamiento dificulta la evaluación técnica rigurosa.
 
 ## Enlaces
 
-- Hugging Face: https://huggingface.co/Neurobrix/chatterbox-nbx
-- Modelo base: https://huggingface.co/ResembleAI/chatterbox
+- [Hugging Face: Neurobrix/chatterbox-nbx](https://huggingface.co/Neurobrix/chatterbox-nbx)
+- [Modelo base: ResembleAI/chatterbox](https://huggingface.co/ResembleAI/chatterbox)

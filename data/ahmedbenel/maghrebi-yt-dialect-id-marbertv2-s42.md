@@ -1,94 +1,84 @@
 # AhmedBenel/maghrebi-yt-dialect-id-marbertv2-s42
 
 ## Resumen
+AhmedBenel/maghrebi-yt-dialect-id-marbertv2-s42 es un clasificador de texto derivado de UBC-NLP/MARBERTv2, ajustado por AhmedBenel para identificar el dialecto magrebí (argelino, marroquí o tunecino) en comentarios de YouTube. El modelo recibe texto y devuelve una etiqueta entre 0 (DZ), 1 (MA) y 2 (TN), lo que lo convierte en una herramienta específica para filtrado y caracterización dialectal en entornos de redes sociales.
 
-Maghrebi-yt-dialect-id-marbertv2-s42 es un modelo de clasificación de texto obtenido por ajuste fino (fine-tuning) de MARBERTv2 sobre comentarios de YouTube en dialectos magrebíes. Lo desarrolla AhmedBenelkhiraoui (junto con El Bazi y Moussa en el artículo asociado) y resuelve una tarea concreta de identificación de dialecto: asignar a cada texto una de tres etiquetas, argelino (DZ), marroquí (MA) o tunecino (TN). Es relevante porque los dialectos magrebíes están infrarrepresentados en los recursos de PLN en árabe y porque el corpus de entrenamiento es multiescritura (árabe y latino), lo que refleja el uso real en redes sociales.
+El punto de partida es un BERT multilingüe especializado en árabe con 162.843.651 parámetros de pesos completos. Se entrenó sobre el split de entrenamiento del dataset Maghrebi YouTube Dialects con learning rate 2e-5, 3 épocas, batch 32 y longitud máxima 128, y se publica como checkpoint de la semilla 42 de un notebook de evaluación externa del repositorio del dataset.
 
-El modelo parte de MARBERTv2, un encoder BERT de 162,8 millones de parámetros preentrenado específicamente para árabe y dialectos árabes. Sobre esa base se ha ajustado con un objetivo de clasificación de tres clases y una ventana de 128 tokens, suficiente para comentarios cortos. Con un macro-F1 de test de 74,97 ± 0,63 sobre cinco semillas, es un recurso útil como componente de enrutamiento lingüístico o de análisis sociolingüístico, no como clasificador de alta precisión en producción crítica.
+Su relevancia es doble: por un lado, ofrece un artefacto reproducible (macro-F1 de 74,97 ± 0,63 sobre cinco semillas) para una tarea de dialect identification de bajo recurso; por otro, documenta sus etiquetas débiles basadas en el país del canal, de modo que el usuario puede calibrar la confianza en producción. Licencia CC-BY-4.0 y formato safetensors.
 
-La ficha se basa únicamente en la model card y en los metadatos de Hugging Face; no hay publicación revisada por pares disponible todavía (el artículo está en revisión) ni resultados de benchmarks estándar.
-
-## Especificaciones tecnicas
+## Especificaciones técnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer encoder tipo BERT (MARBERTv2 fine-tuned) |
+| Arquitectura | BERT (encoder transformer, fine-tune de MARBERTv2) |
 | Parametros totales | 162.843.651 |
-| Parametros activos | no aplica (modelo denso) |
-| Longitud de contexto | 128 tokens (longitud maxima usada en entrenamiento) |
+| Parametros activos | no disponible |
+| Longitud de contexto | 128 tokens (longitud máxima usada en entrenamiento) |
 | Tipos de cuantizacion | no disponible |
-| Idiomas soportados | Árabe dialectal magrebí (DZ, MA, TN), en escritura árabe y latina; no se declaran idiomas en la model card |
+| Idiomas soportados | árabe dialectal magrebí (DZ/MA/TN); datos lingüísticos no declarados |
 | Licencia | CC-BY-4.0 |
 | Formato de pesos | safetensors |
 
 ## Arquitectura y entrenamiento
+El modelo es un encoder transformer BERT obtenido mediante fine-tuning de UBC-NLP/MARBERTv2, un modelo preentrenado en árabe multilingüe. La cabeza de clasificación se ha ajustado para resolver un problema de tres clases: DZ (0), MA (1) y TN (2). No hay componentes MoE en la arquitectura; el modelo expone los pesos completos del clasificador.
 
-El modelo es un encoder BERT estándar heredado de UBC-NLP/MARBERTv2, con 12 capas y 162,8 millones de parámetros, adaptado mediante fine-tuning supervisado a una cabeza de clasificación de tres clases (0 = DZ, 1 = MA, 2 = TN). El ajuste se realizó sobre el split de entrenamiento del dataset Maghrebi YouTube Dialects v2, con learning rate 2e-5, 3 épocas, batch size 32 y longitud máxima de 128 tokens. La semilla utilizada es 42, de ahí el sufijo del identificador.
-
-No se documenta en la model card el uso de RLHF, DPO ni técnicas de alineación, algo esperable en un clasificador. La innovación principal no está en la arquitectura sino en los datos: el corpus es multiescritura (comentarios en árabe y en transliteración latina) y está etiquetado a nivel de canal de YouTube, es decir, con etiquetas débiles de país del canal en lugar de etiquetas por comentario. Esta decisión introduce ruido controlado y se reconoce explícitamente en la model card, que remite a la dataset card para los detalles.
+El entrenamiento se realizó sobre el split de train del dataset Maghrebi YouTube Dialects (cap 128, batch 32, lr 2e-5, 3 épocas). La model card indica que se trata del run de semilla 42 del notebook `code/yt09_external_eval.ipynb` del repositorio del dataset, con los mismos hiperparámetros que el baseline MARBERTv2, cuyo test macro-F1 es 74,34. El checkpoint reporta un test macro-F1 de 74,97 ± 0,63 sobre cinco semillas. Las etiquetas son etiquetas débiles derivadas del país del canal de YouTube, no anotación humana por lengua.
 
 ## Capacidades
-
-- Clasificación de texto en tres clases: argelino (DZ), marroquí (MA) y tunecino (TN).
-- Manejo de texto dialectal magrebí en escritura árabe y en escritura latina (transliteración).
-- Procesamiento de comentarios cortos de redes sociales (hasta 128 tokens).
-- Inferencia rápida y ligera al ser un encoder de 162,8 M de parámetros.
-- No soporta tool calling ni function calling.
-- No está diseñado para agentes ni razonamiento multi-paso.
-- No incluye modo thinking, visión ni audio.
-- Capacidad multilingüe limitada a los dialectos magrebíes cubiertos; no se declaran idiomas adicionales.
+- Clasificación de texto en tres clases de dialecto magrebí: argelino (DZ), marroquí (MA) y tunecino (TN).
+- Clasificación de texto corto, orientada a comentarios de YouTube, con una ventana de hasta 128 tokens.
+- Detección de dialecto sobre texto árabe de redes sociales, aceptando variabilidad de escritura del corpus.
+- Inferencia con la librería `transformers` mediante `pipeline("text-classification")`.
+- No incluye generación de texto, tool calling ni razonamiento multi-paso, por ser un encoder de clasificación.
 
 ## Casos de uso
-
-- Enrutamiento lingüístico en pipelines de PLN: usar el modelo como primer filtro para dirigir comentarios magrebíes a los modelos o recursos específicos de cada dialecto (DZ, MA o TN), con un coste computacional bajo.
-- Análisis de audiencia en YouTube y redes sociales: clasificar comentarios por dialecto para medir la distribución geográfica de la audiencia de un canal o de una campaña.
-- Moderación y análisis de contenido regional: priorizar o etiquetar comentarios por dialecto antes de aplicar reglas de moderación específicas por país.
-- Investigación sociolingüística: cuantificar el uso de escritura árabe frente a transliteración latina por comunidad dialectal en corpus de comentarios.
-- Anotación asistida de datasets: preetiquetar grandes volúmenes de comentarios magrebíes para revisión humana posterior, reduciendo el coste de anotación manual.
-- Detección de procedencia en sistemas de recomendación: incorporar la señal de dialecto como característica para personalizar contenido regional en plataformas de vídeo.
-- Filtrado de datos para entrenamiento de LLM: separar subconjuntos dialectales magrebíes dentro de corpus árabes más amplios antes de un preentrenamiento o ajuste fino.
+- Moderación y enrutado de comentarios: clasificar automáticamente los comentarios entrantes de canales de YouTube para enviarlos a equipos o colas de revisión específicas de cada país (DZ, MA, TN) con un coste de inferencia bajo en CPU o GPU.
+- Análisis de audiencias regionales: analizar la composición dialectal de los comentarios de un canal para decidir si la estrategia de idioma o de contenido debe orientarse a audiencia argelina, marroquí o tunecina.
+- Filtrado de corpus para investigación sociolingüística: separar comentarios por procedencia dialectal antes de estudios de variación o de análisis de sentimiento segmentado por país.
+- Construcción de datasets anotados provisionalmente: servir como preanotador para revisión humana, dado que las etiquetas del modelo se derivan de metadatos de canal y no de anotación fina.
+- Monitorización de campañas en redes sociales: detectar el alcance geográfico aproximado de un debate en YouTube en función de los dialectos presentes en los comentarios.
+- Detección de cambios de código o mezcla dialectal en entornos de streaming: clasificar mensajes individuales de chat y comentarios para analizar patrones de conversación por comunidad lingüística.
+- Evaluación comparativa de sistemas NLP para árabe: usar este checkpoint como baseline reproducible (semilla 42) para validar nuevos modelos de dialect identification frente a MARBERTv2.
 
 ## Benchmarks y rendimiento
 
-| Metrica | Valor |
-|---|---|
-| Macro-F1 en test (media de 5 semillas) | 74,97 ± 0,63 |
+| Metrica | Valor | Notas |
+|---|---|---|
+| Test macro-F1 (media 5 semillas) | 74,97 ± 0,63 | Reportado en la model card |
+| Test macro-F1 (semilla 42) | 74,34 | Checkpoint publicado |
+| Baseline MARBERTv2 | 74,34 | Mismas configuraciones y semilla 42 |
 
-No se han publicado resultados de benchmarks estándar (MMLU, HumanEval, GSM8K u otros) en la información disponible. El único dato de rendimiento es el macro-F1 sobre el conjunto de test del dataset Maghrebi YouTube Dialects v2, con etiquetas débiles a nivel de canal.
+No se han publicado resultados de benchmarks adicionales (MMLU, HumanEval, GSM8K u otros) en la información disponible.
 
 ## Requisitos de hardware
-
-- VRAM estimada para inferencia en fp32: aproximadamente 0,65 GB solo para pesos; en la práctica, 1-2 GB con activaciones y overhead.
-- VRAM estimada en fp16/bf16: aproximadamente 0,33 GB para pesos; menos de 1 GB en total.
-- Cabe holgadamente en cualquier GPU de consumo: RTX 3060, RTX 4060, RTX 4090, e incluso en CPU para lotes pequeños.
-- GPU recomendadas para alto throughput: A100, H100 o L4 para procesamiento por lotes a gran escala.
-- Opciones de despliegue: transformers (PyTorch), vLLM no aplica de forma habitual a encoders de clasificación, TGI, ONNX Runtime, o exportación a GGUF para llama.cpp/Ollama si se convierte el encoder.
-- Latencia y throughput: no disponibles en la información proporcionada; por el tamaño del modelo se espera latencia de milisegundos por lote en GPU moderna.
+- VRAM estimada para inferencia: los pesos completos son 162.843.651 parámetros; en FP32 ocupan aproximadamente 0,65 GB y en FP16 unos 0,33 GB. No se declaran cuantizaciones oficiales.
+- GPU recomendadas: cualquier GPU con 1 GB de VRAM o más es suficiente para inferencia en FP16, incluidas GTX 1050 Ti, RTX 3050, RTX 4060, RTX 4090, A100 y H100.
+- Cabe en GPU de consumo: sí, en cualquier GPU consumer con al menos 1 GB de VRAM, y también en CPU.
+- Opciones de despliegue: `transformers` (entrenamiento e inferencia), TGI, vLLM y ONNX Runtime; el formato safetensors se carga directamente con `AutoModelForSequenceClassification`.
+- Latencia y throughput: no disponibles en la información proporcionada.
 
 ## Comparativa con modelos similares
 
 | Modelo | Parametros | Contexto | Tarea | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| Maghrebi-yt-dialect-id-marbertv2-s42 | 162,8 M | 128 tokens | Clasificación DZ/MA/TN | CC-BY-4.0 | Hugging Face |
-| UBC-NLP/MARBERTv2 (base) | 162,8 M | 512 tokens (arquitectura BERT) | Representaciones de árabe y dialectos | no disponible en la información | Hugging Face |
-| MARBERT (v1) | ~162 M | 512 tokens | Representaciones de árabe y dialectos | no disponible en la información | Hugging Face |
+| AhmedBenel/maghrebi-yt-dialect-id-marbertv2-s42 | 162,8 M | 128 tokens | Clasificación DZ/MA/TN | CC-BY-4.0 | Hugging Face |
+| UBC-NLP/MARBERTv2 | 162,8 M | 512 tokens | Encoder árabe multilingüe (preentrenamiento) | no disponible en la información | Hugging Face |
+| Baseline MARBERTv2 del dataset (semilla 42) | 162,8 M | 128 tokens | Clasificación DZ/MA/TN | no disponible en la información | Referenciado en la model card, no publicado como checkpoint separado |
 
-No se dispone de datos de rendimiento de los modelos comparables en la información proporcionada, por lo que la comparación se limita a tamaño, contexto y licencia. El modelo aquí descrito es un ajuste fino específico de tarea sobre MARBERTv2, no un modelo de propósito general.
+No se dispone de datos de benchmarks comparativos con otros modelos de dialect identification magrebí en la información proporcionada.
 
 ## Limitaciones y advertencias
-
-- Etiquetas débiles: las etiquetas proceden del país del canal de YouTube, no del comentario individual, lo que introduce ruido y limita el techo de precisión.
-- Riesgo de confusión entre dialectos vecinos: DZ, MA y TN comparten léxico y estructuras, y el macro-F1 de ~75 indica un margen de error apreciable.
-- Ventana de contexto de 128 tokens: los comentarios más largos se truncan, lo que puede perder señal dialectal.
-- Sesgo de dominio: entrenado solo con comentarios de YouTube; el rendimiento puede degradarse en otros géneros (prensa, literatura, habla transcrita).
-- Sesgo de escritura: el equilibrio entre árabe y transliteración latina en el corpus condiciona el comportamiento; no se documenta la distribución exacta.
-- Licencia CC-BY-4.0: permite uso comercial con atribución; es necesario citar a los autores y el artículo asociado.
-- Artículo en revisión: los resultados no han pasado revisión por pares en el momento de redactar esta ficha.
-- Sin datos de benchmarks estándar ni de calibración; no se recomienda su uso como única señal en decisiones automatizadas de alto impacto.
+- Etiquetas débiles: las etiquetas se derivan del país del canal de YouTube, no de anotación por dialecto. El modelo puede aprender sesgos correlacionados con el canal y no una detección pura de dialecto.
+- Sesgo de dominio: entrenado sobre comentarios de YouTube; su rendimiento fuera de ese dominio (texto formal, noticias, diálogo, asistentes) no está documentado.
+- Longitud de contexto limitada: la longitud máxima de entrenamiento es 128 tokens; los textos más largos se truncan.
+- Riesgo de alucinación no aplica a tareas de generación, pero sí existe riesgo de confusión entre dialectos muy próximos dentro del magrebí; la desviación estándar de 0,63 implica variabilidad entre semillas.
+- Licencia CC-BY-4.0: permite uso comercial con atribución; deben respetarse las condiciones de atribución del autor y del dataset subyacente.
+- Cobertura lingüística no declarada en metadatos: los idiomas no constan en la información de Hugging Face y se deduce del README y del modelo base.
+- Citación: el artículo asociado está pendiente de revisión; los resultados deben considerarse preliminares hasta la publicación final.
 
 ## Enlaces
-
 - Modelo en Hugging Face: https://huggingface.co/AhmedBenel/maghrebi-yt-dialect-id-marbertv2-s42
-- Dataset de entrenamiento: https://huggingface.co/datasets/AhmedBenel/maghrebi-yt-dialects-v2
-- Modelo base MARBERTv2: https://huggingface.co/UBC-NLP/MARBERTv2
-- Artículo asociado: en revisión, sin enlace disponible en la información proporcionada.
+- Dataset utilizado: https://huggingface.co/datasets/AhmedBenel/maghrebi-yt-dialects
+- Modelo base: https://huggingface.co/UBC-NLP/MARBERTv2
+- Referencia de citación: Benelkhiraoui, Ahmed; El Bazi, Ismail; Moussa, Hicham. "A Channel-Labelled Multi-Script Corpus of Algerian, Moroccan and Tunisian YouTube Comments for Dialect Identification", manuscrito en revisión (2026).

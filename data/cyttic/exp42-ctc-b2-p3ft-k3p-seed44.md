@@ -2,92 +2,86 @@
 
 ## Resumen
 
-`exp42-ctc-b2-p3ft-k3p-seed44` es un modelo de reconocimiento óptico de escritura manuscrita (HTR, *handwritten text recognition*) desarrollado por el usuario `cyttic` dentro de la serie experimental "exp42". Se trata de un lector CTC basado en un codificador ViT (*Vision Transformer*) y afinado a partir del checkpoint `cyttic/exp42-ctc-p3-pinkasglyph-k3p-llmgen-50k`, con semilla 44 y sobre 83 líneas reales del corpus Pinkas repartidas en 3 páginas de adaptación.
+exp42-ctc-b2-p3ft-k3p-seed44 es un modelo de reconocimiento optico de caracteres (OCR) basado en Vision Transformer (ViT) con cabecera CTC, desarrollado por el usuario cyttic dentro de la familia experimental "exp42 / Pinkas pilot". Es un ajuste fino (finetune) del modelo `cyttic/exp42-ctc-p3-pinkasglyph-k3p-llmgen-50k`, ejecutado con semilla 44 sobre 83 lineas reales del conjunto de datos Pinkas repartidas en 3 paginas de adaptacion.
 
-El modelo resuelve la transcripción automática de manuscritos históricos hebreos del corpus Pinkas (registros comunitarios judíos), un dominio especialmente difícil por la variabilidad caligráfica, la presencia de abreviaturas y la baja disponibilidad de datos anotados. Su relevancia radica en que es un ejemplo de ajuste fino de bajo coste sobre un modelo base sintético, orientado a la adaptación a dominio con muy pocas muestras reales.
+El proposito del modelo es transcribir texto manuscrito historico del corpus Pinkas, un conjunto de manuscritos de comunicaciones judias antiguas publicado por Rabaev, Kurar Barakat y El-Sana (Zenodo, 2019, CC-BY-4.0). El modelo parece formar parte de una exploracion sistematica de variantes de arquitectura y datos ("b2", "p3", "k3p") mas que de un modelo de proposito general: su nombre codifica la configuracion del experimento y su semilla.
 
-Con 87.279.756 parámetros (unos 87,3 M) y un repositorio de 0,3 GB, es un modelo compacto que puede ejecutarse en hardware modesto. La model card reporta sobre las páginas de desarrollo (3 páginas, 108 líneas, con contraste estirado y decodificación voraz) un CER de 0,3557 y un WER de 0,8800, métricas que reflejan la dificultad del corpus y el carácter exploratorio del experimento.
+Con 87.279.756 parametros de pesos y un repositorio de unos 0,3 GB, es un modelo de tamano medio pensado para investigacion en OCR historico. Su relevancia actual es limitada fuera de ese nicho: no hay descargas ni "likes", la model card es minima y el rendimiento reportado en desarrollo (CER 0,3557, WER 0,8800) es bajo, lo que lo situa como un artefacto experimental de investigacion mas que como una herramienta lista para produccion.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | ViT (Vision Transformer) con cabecera CTC para reconocimiento de texto manuscrito |
+| Arquitectura | Vision Transformer (ViT) con cabecera CTC (según nombre "vit CTC reader") |
 | Parametros totales | 87.279.756 |
-| Parametros activos | no disponible (no es MoE) |
-| Longitud de contexto | no disponible |
-| Tipos de cuantizacion | no disponible (pesos en safetensors; no se documentan variantes GGUF u otras) |
-| Idiomas soportados | no disponible (el corpus Pinkas es manuscrito hebreo, pero la model card no declara idiomas) |
-| Licencia | MIT |
+| Parametros activos | No aplica (no es MoE) |
+| Longitud de contexto | No disponible (aplica a imagenes, no a texto) |
+| Tipos de cuantizacion | No disponible (solo pesos safetensors) |
+| Idiomas soportados | No disponible |
+| Licencia | CC-BY-NC-SA 4.0 |
 | Formato de pesos | safetensors |
 
 ## Arquitectura y entrenamiento
 
-La arquitectura es un lector CTC con codificador ViT: la imagen de la línea manuscrita se procesa con un transformer visual y la secuencia resultante se decodifica mediante una capa CTC, sin mecanismo de atención autoregresivo en la salida. El modelo parte del checkpoint `cyttic/exp42-ctc-p3-pinkasglyph-k3p-llmgen-50k`, que actúa como base preentrenada, y se afina con 83 líneas reales del corpus Pinkas correspondientes a 3 páginas de adaptación.
+La arquitectura se identifica en la model card como un "vit CTC reader", es decir, un Vision Transformer que procesa imagenes de lineas manuscritas y decodifica secuencias de caracteres mediante una cabecera CTC (Connectionist Temporal Classification). El modelo no es un LLM, pese a que el modelo base del que parte contiene "llmgen" en su identificador: se trata de un pipeline de vision clasico adaptado al reconocimiento de texto.
 
-El entrenamiento se identifica como la ejecución `b2_k3_s44` de la serie exp42, con semilla 44. La model card no detalla el número de tokens de entrenamiento, la composición exacta del dataset ni si se aplicaron técnicas de RLHF o DPO (no aplicables en un modelo CTC de reconocimiento). Los datos proceden del *Pinkas Dataset* de Rabaev, Kurar Barakat y El-Sana (Zenodo, 2019, licencia CC-BY-4.0). El repositorio incluye además `results.json`, `dev_predictions.tsv` y el registro de entrenamiento, lo que facilita la reproducibilidad del experimento.
+El entrenamiento es un ajuste fino del checkpoint `cyttic/exp42-ctc-p3-pinkasglyph-k3p-llmgen-50k` (que a su vez alude a 50k datos generados por un LLM) usando la semilla 44 y 83 lineas reales del dataset Pinkas, repartidas en 3 paginas de adaptacion. Se emplea decodificacion greedy para la evaluacion. No se documentan hiperparametros, epocas, tasa de aprendizaje ni composicion del dataset de entrenamiento mas alla de las 83 lineas reales. El dataset Pinkas procede de Rabaev, Kurar Barakat y El-Sana (Zenodo 2019) y esta bajo CC-BY-4.0.
 
 ## Capacidades
 
-- Reconocimiento de texto manuscrito (HTR) sobre imágenes de líneas de manuscritos históricos.
-- Transcripción de documentos del corpus Pinkas (registros comunitarios judíos en hebreo manuscrito).
-- Decodificación CTC voraz (*greedy*) sobre secuencias de caracteres.
-- Adaptación a dominio mediante ajuste fino con pocas muestras reales.
-- No se documentan capacidades de generación de texto libre, razonamiento, código, matemáticas, visión general, tool calling, agentes ni multimodalidad más allá del reconocimiento de imagen a texto.
-- No se documentan capacidades multilingües declaradas.
+- Reconocimiento optico de caracteres (OCR) sobre lineas manuscritas de un corpus historico concreto (Pinkas).
+- Transcripcion a nivel de caracter con decodificacion CTC.
+- Orientado a lineas segmentadas, no a paginas completas ni a deteccion de texto.
+- No se documenta soporte de tool calling, function calling, agentes ni razonamiento multi-paso.
+- Capacidades multilingues no documentadas; el corpus Pinkas es de contenido historico-judio.
+- No se documenta modo "thinking", vision activa mas alla de la propia entrada de imagen, ni audio.
 
 ## Casos de uso
 
-- Digitalización de archivos históricos judíos: el modelo transcribe líneas manuscritas del corpus Pinkas, lo que permite indexar y buscar contenido en colecciones digitalizadas que de otro modo requerirían transcripción manual.
-- Investigación en humanidades digitales: sirve como base para experimentos de HTR sobre manuscritos hebreos, comparando variantes de ajuste fino y semillas dentro de la serie exp42.
-- Prototipado de pipelines de transcripción: al ser un modelo compacto (87 M de parámetros, 0,3 GB), puede integrarse en flujos de preprocesado de imágenes, segmentación de líneas y decodificación CTC sin infraestructura pesada.
-- Generación de datos de entrenamiento: las predicciones sobre páginas de desarrollo (`dev_predictions.tsv`) pueden usarse para analizar errores y guiar la anotación de nuevas líneas reales.
-- Evaluación comparativa de modelos HTR: las métricas CER/WER reportadas permiten situar variantes de la serie exp42 frente a otros lectores CTC en el mismo corpus.
-- Reproducibilidad de experimentos: la inclusión de `results.json` y del registro de entrenamiento facilita replicar el ajuste fino con la semilla 44 y comparar con otras ejecuciones.
+- Digitalizacion de archivos Pinkas en proyectos de humanidades digitales: el modelo transcribe lineas manuscritas y puede integrarse en un pipeline de segmentacion de lineas previo; su tamano (87 M de parametros) permite ejecutarlo en local para lotes pequenos.
+- Investigacion en OCR historico: sirve como punto de partida para comparar tecnicas de adaptacion con pocas paginas (83 lineas) y medir el efecto de la semilla en un protocolo experimental reproducible.
+- Generacion de datos sinteticos supervisada: al venir de un checkpoint entrenado sobre datos generados por LLM ("llmgen-50k"), puede usarse para estudiar el impacto de datos sinteticos en manoescritura historica.
+- Fine-tuning adicional: su base y licencia permiten continuar el ajuste con mas paginas del dataset Pinkas para reducir el CER.
+- Benchmark interno de variantes: sirve como referencia de configuracion "b2_k3_s44" dentro de un barrido experimental de la familia exp42.
+- Prototipos academicos: permite demostrar un flujo ViT+CTC de punta a punta sin infraestructura GPU grande.
 
 ## Benchmarks y rendimiento
 
-Resultados reportados en la model card sobre las páginas de desarrollo (3 páginas, 108 líneas, contraste estirado, decodificación voraz):
+Datos reportados en la model card (conjunto de desarrollo: 3 paginas, 108 lineas, contraste estirado, decodificacion greedy):
 
 | Metrica | Valor |
 |---|---|
 | CER (Character Error Rate) | 0,3557 |
 | WER (Word Error Rate) | 0,8800 |
-| Lineas de desarrollo | 108 |
-| Paginas de desarrollo | 3 |
+| Conjunto | Dev, 3 paginas, 108 lineas |
+| Decodificacion | Greedy |
 
-No se han publicado resultados comparativos con otros modelos en la informacion disponible.
+No se han publicado resultados comparativos con modelos similares en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible de forma explícita; con 87,3 M de parámetros en precisión completa (fp32) los pesos ocupan aproximadamente 0,35 GB, por lo que la inferencia cabe holgadamente en cualquier GPU consumer.
-- GPU recomendadas: cualquier GPU con al menos 2 GB de VRAM es suficiente; tarjetas como RTX 3060, RTX 4090, A100 o H100 no son necesarias pero funcionan sin problema.
-- Cabe en GPU consumer: sí, en prácticamente todas las GPU modernas e incluso en CPU para volúmenes pequeños.
-- Opciones de despliegue: no se documentan integraciones específicas (vLLM, llama.cpp, Ollama, TGI); al ser un modelo ViT+CTC en safetensors, requeriría un *wrapper* propio basado en PyTorch o Transformers.
-- Latencia y throughput estimados: no disponibles.
+- VRAM estimada para inferencia en FP16: aproximadamente 0,2 GB de pesos (87 M de parametros), mas memoria de activaciones para imagen, en torno a 0,5-1 GB en total.
+- Cabe en cualquier GPU de consumo, incluso en CPU, por su tamano reducido.
+- GPU recomendadas: no se requiere GPU dedicada; RTX 3060 o integradas son suficientes. A100 o H100 no aportan ventaja practica.
+- Opciones de despliegue: transformador PyTorch estandar (safetensors); no se documentan integraciones con vLLM, llama.cpp o TGI (no es un LLM).
+- Latencia y throughput: no disponibles.
 
 ## Comparativa con modelos similares
 
-No se dispone de información sobre modelos comparables en la información proporcionada. La serie exp42 del mismo autor (`cyttic/exp42-ctc-p3-pinkasglyph-k3p-llmgen-50k` como base) sería el punto de comparación natural, pero no se han publicado métricas de esa variante en esta ficha.
-
-| Modelo | Parametros | Contexto | Licencia | Disponibilidad |
-|---|---|---|---|---|
-| exp42-ctc-b2-p3ft-k3p-seed44 | 87,3 M | no disponible | MIT | Hugging Face |
-| Modelos alternativos | no disponible | no disponible | no disponible | no disponible |
+No disponible. No se han proporcionado modelos comparables de OCR historico ViT+CTC en la informacion.
 
 ## Limitaciones y advertencias
 
-- El CER de 0,3557 y el WER de 0,8800 indican un rendimiento limitado: aproximadamente una de cada tres letras y casi nueve de cada diez palabras presentan errores en las páginas de desarrollo.
-- El ajuste fino se realizó con solo 83 líneas reales de 3 páginas, lo que limita la generalización a otras páginas, escribas o estilos caligráficos.
-- El modelo está especializado en el corpus Pinkas (hebreo manuscrito histórico); no se declara soporte para otros idiomas ni para texto impreso.
-- Riesgo de alucinación en la decodificación CTC: el modelo puede producir secuencias plausibles pero incorrectas en líneas con baja calidad de imagen o caligrafía atípica.
-- La evaluación se realizó con contraste estirado y decodificación voraz; no se documentan resultados con otras estrategias de decodificación ni con imágenes sin preprocesar.
-- Licencia MIT: permite uso comercial, pero el corpus de entrenamiento (Pinkas Dataset) está bajo CC-BY-4.0, por lo que deben respetarse las condiciones de atribución de los datos originales.
-- No se documentan sesgos específicos, pero al tratarse de un corpus histórico y religioso concreto, las transcripciones pueden reflejar particularidades léxicas y ortográficas de ese dominio.
-- Es un modelo experimental (serie "exp42"), no un producto validado para producción; su uso en entornos reales requeriría validación adicional.
+- El rendimiento en desarrollo es bajo: CER 0,3557 y WER 0,8800 implican mas de un tercio de caracteres erróneos y casi nueve de cada diez palabras mal transcritas; no es apto para transcripcion sin revision humana.
+- Entrenado sobre solo 83 lineas reales: alto riesgo de sobreajuste y de mala generalizacion a otras paginas, estilos o condiciones de captura.
+- Licencia CC-BY-NC-SA 4.0: prohibido el uso comercial y obliga a compartir-alike en obras derivadas.
+- No hay documentacion de sesgos, idiomas ni limitaciones de contexto; se desconoce su comportamiento fuera del corpus Pinkas.
+- Es un artefacto experimental sin descargas ni likes: no hay garantia de mantenimiento.
+- Al ser un modelo de reconocimiento de caracteres, no debe asumirse razonamiento, tool calling ni comprension semantica.
+- Sin cuantizaciones publicadas ni integraciones de despliegue estandar.
 
 ## Enlaces
 
-- Hugging Face: https://huggingface.co/cyttic/exp42-ctc-b2-p3ft-k3p-seed44
+- Modelo en Hugging Face: https://huggingface.co/cyttic/exp42-ctc-b2-p3ft-k3p-seed44
 - Modelo base: https://huggingface.co/cyttic/exp42-ctc-p3-pinkasglyph-k3p-llmgen-50k
-- Pinkas Dataset (Zenodo, 2019): https://zenodo.org/records/3234345 (referencia citada en la model card; URL exacta no verificada en la información disponible)
+- Dataset Pinkas (Rabaev, Kurar Barakat, El-Sana, Zenodo 2019, CC-BY-4.0): https://zenodo.org/record/3471030 (referencia citada en la model card)

@@ -1,118 +1,97 @@
 # AjelixAI/prelude-9b-agent
 
 ## Resumen
+Prelude-9B-Agent es un modelo de lenguajes denso de 9.093.567.488 parametros desarrollado por AjelixAI como un ajuste fino (fine-tune) del modelo base openeurollm/prelude-base, que sigue la arquitectura densa de la familia Qwen3. Su proposito principal es combinar razonamiento paso a paso, generacion de codigo, llamada a funciones estructurada (tool calling) y comportamiento agentico en un unico modelo bajo licencia Apache 2.0. La revision actual v1.1 (etiqueta 2312 en main) amplia capacidades de razonamiento, STEM, programacion competitiva y tool calling multi-turno respecto a la v1.0.
 
-Prelude-9B-Agent es un modelo de lenguaje denso de 9.090 millones de parámetros desarrollado por AjelixAI como un fine-tune de `openeurollm/prelude-base`, un modelo base con arquitectura Qwen3 densa. Se distribuye bajo licencia Apache 2.0, lo que permite uso comercial sin restricciones de atribución más allá de las habituales de dicha licencia. El modelo está orientado a tareas de agente: razonamiento paso a paso, generación de código y llamada estructurada a funciones (tool calling).
-
-Su propuesta diferencial es el modo dual de inferencia: mediante el parámetro `enable_thinking` del chat template se puede activar o desactivar el razonamiento explícito con etiquetas think por petición, sin necesidad de cargar dos modelos distintos. Dispone de una ventana de contexto verificada de 65.536 tokens (64K) y un RoPE nativo que soporta hasta 262.144 tokens. El modelo está publicado en dos repositorios: pesos en safetensors BF16 y cuantizaciones GGUF (Q4_K_M, Q6_K y Q8_0).
-
-La relevancia actual del modelo radica en que combina en un único checkpoint de 9B capacidades que habitualmente requieren modelos más grandes: razonamiento con presupuesto de tokens configurable, tool calling con formato JSON estructurado y un rendimiento competitivo en benchmarks de matemáticas, código y función calling frente a alternativas de tamaño similar como Qwen3-8B, Ministral-3-8B-IT o Granite-3.3-8B-IT.
+La relevancia de este lanzamiento radica en su diseno "dual-mode": el modelo permite activar o desactivar el razonamiento explicito mediante el parametro chat_template_kwargs={"enable_thinking": True|False}, manteniendo una ventana de contexto verificada de 65.536 tokens (64K, con RoPE nativo de 262.144). Se distribuye en safetensors BF16 (~17 GiB) y en cuantizaciones GGUF (Q4_K_M, Q6_K, Q8_0), e incluye compatibilidad con vLLM y text-generation-inference. Con una licencia permisiva y un tamano contenido, es candidato a evaluaciones en produccion para agentes, automatizacion de codigo y consultas SQL.
 
 ## Especificaciones tecnicas
-
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer denso (arquitectura Qwen3) |
-| Parametros totales | 9.093.567.488 (9,09B) |
-| Parametros activos | No aplica (modelo denso) |
-| Longitud de contexto | 65.536 tokens verificados (64K); RoPE nativo hasta 262.144 tokens |
-| Tipos de cuantizacion | BF16 (safetensors); GGUF Q4_K_M, Q6_K y Q8_0 disponibles en repositorio separado |
-| Idiomas soportados | Ingles (segun metadatos y model card) |
+| Arquitectura | Transformer denso (arquitectura Qwen3, modelo base openeurollm/prelude-base) |
+| Parametros totales | 9.093.567.488 (9.09B) |
+| Parametros activos | no disponible (no es MoE) |
+| Longitud de contexto | 65.536 tokens verificados (64K); RoPE nativo de 262.144 |
+| Tipos de cuantizacion | GGUF Q4_K_M, Q6_K, Q8_0; BF16 safetensors como base |
+| Idiomas soportados | ingles (language: en en la model card) |
 | Licencia | Apache 2.0 |
-| Formato de pesos | Safetensors (BF16, ~17 GiB) y GGUF |
+| Formato de pesos | safetensors (transformers); GGUF en el repositorio AjelixAI/prelude-9b-agent-GGUF |
 
 ## Arquitectura y entrenamiento
+Prelude-9B-Agent es un transformer denso de 9.09B parametros derivado por fine-tune de openeurollm/prelude-base, un modelo con arquitectura Qwen3. No se trata de un modelo MoE: todos los parametros permanecen activos en cada pasada. La model card no detalla el numero de tokens de entrenamiento ni la composicion del dataset, ni especifica el uso de RLHF o DPO; unicamente indica que es un fine-tune bajo licencia Apache 2.0 publicado por Ajelix y evaluado en BF16 sobre su infraestructura de GPU.
 
-El modelo emplea una arquitectura transformer densa heredada del base `openeurollm/prelude-base`, que a su vez sigue el diseño Qwen3. Con 9,09B de parámetros y pesos en BF16 de aproximadamente 17 GiB, se trata de un modelo denso sin mezcla de expertos, por lo que todos los parámetros participan en cada token generado. El control de razonamiento se implementa mediante `chat_template_kwargs={"enable_thinking": True | False}`, que activa o desactiva la generación de etiquetas think dentro de la conversación. El formato de llamada a herramientas es `<tool_call>{"name": ..., "arguments": {...}}</tool_call>` en variante `qwen3_json`.
-
-La información disponible no detalla el número de tokens de entrenamiento, la composición del dataset ni si se emplearon técnicas de RLHF, DPO u otras fases de alineación. Tampoco se documentan innovaciones como decodificación especulativa o atención lineal. La model card sí incluye recomendaciones de muestreo: advierte de que la decodificación greedy (`temperature=0.0`) con razonamiento activado puede provocar bucles repetitivos en las etiquetas think, y recomienda `temperature=0.6, top_p=0.95, top_k=20, presence_penalty=0.3`, ajuste que en MMLU-Pro con presupuesto de 8K elevó el cierre limpio de las etiquetas think del 79,7% al 92,3% y la precisión en 5,4 puntos.
+La innovacion funcional principal es el modo dual de inferencia: con enable_thinking=True el modelo emplea etiquetas think para razonamiento paso a paso, y con enable_thinking=False responde de forma directa. El tool calling utiliza un formato estructurado XML/JSON (qwen3_json) con bloques `<tool_call>` que contienen nombre y argumentos. La revision v1.1 introduce mejoras significativas en GPQA Diamond, MATH-500, AIME 2024, LiveCodeBench y BFCL v3, especialmente en llamadas paralelas (de 14.00% a 34.67%).
 
 ## Capacidades
-
-- Generación de texto en inglés con razonamiento paso a paso opcional (modo thinking activable por petición).
-- Razonamiento matemático: resolución de problemas de competición y aritmética compleja (GSM8K, MATH-500, AIME 2024).
-- Generación de código: HumanEval, HumanEval+, MBPP y MBPP+ evaluados con EvalPlus.
-- Tool calling y function calling estructurado en formato JSON (`qwen3_json`), con soporte de llamadas simples, múltiples y detección de irrelevancia.
-- Modo agente con razonamiento multi-paso y capacidad de abstención cuando la herramienta solicitada no es relevante.
-- Contexto largo verificado hasta 64K tokens con recuperación needle-in-a-haystack del 100%.
-- Modo dual de inferencia: respuestas directas sin razonamiento explícito o cadenas de pensamiento con etiquetas think.
-- Instrucciones complejas: IFEval con 73,86% en modo estricto y 75,18% en modo laxo.
-- No se documentan capacidades de visión, audio ni multilingüismo más allá del inglés.
+- Generacion de texto conversacional en ingles con ventana de 64K tokens verificada (hasta 262K nativos en RoPE).
+- Razonamiento paso a paso activable/desactivable por peticion (modo thinking con etiquetas think).
+- Generacion y resolucion de codigo, incluida programacion competitiva (LiveCodeBench) y matematicas (MATH-500, AIME 2024).
+- Tool calling estructurado en formato JSON compatible con qwen3_json, con soporte de llamadas paralelas y abstencion ante funciones irrelevantes (BFCL v3).
+- Comprension de contexto largo: 100% en Needle-in-a-Haystack a 64K y 91,67% en RULER 8K-60K.
+- Generacion y depuracion de consultas SQL (BIRD-SQL Mini-Dev: 70,0% SQL valido).
+- Comportamiento agentico multi-turno con higiene de bucles de error (100% en test de error-loop multi-turno).
+- Capacidades multilingues limitadas al ingles segun los metadatos del modelo.
+- No se documentan capacidades de vision, audio ni multimodalidad.
 
 ## Casos de uso
-
-- Agentes de automatización con herramientas: el modelo puede decidir cuándo invocar una función externa, encadenar varias llamadas y abstenerse cuando la petición no requiere herramienta, gracias a su BFCL v3 de 90,22% sobre 900 pruebas.
-- Asistentes de soporte técnico con contexto largo: con 64K tokens verificados y recuperación needle-in-a-haystack del 100%, puede manejar conversaciones multi-turno con documentación extensa adjunta sin perder información intermedia.
-- Generación de código en pipelines de CI/CD: HumanEval de 74,4% y MBPP de 75,9% permiten usarlo como generador de parches o tests, integrándolo vía vLLM o TGI para peticiones con latencia controlada.
-- Razonamiento matemático en herramientas educativas: GSM8K de 90,98% y MATH-500 de 69,40% lo hacen adecuado para resolución guiada de problemas con explicación paso a paso activando `enable_thinking=True`.
-- Enrutamiento y clasificación de intenciones con salida estructurada: el formato JSON de tool calling permite usarlo como clasificador de peticiones en sistemas de orquestación de agentes.
-- Modo rápido para atención al cliente automatizada: desactivando `enable_thinking` se obtienen respuestas directas con menor consumo de tokens, adecuadas para chats de alto volumen donde no se requiere razonamiento explícito.
-- Evaluación de instrucciones y generación de contenidos controlados: IFEval de 73,86% en modo estricto lo sitúa como opción para tareas de seguimiento de instrucciones complejas con formato.
+- Agente de automatizacion con herramientas externas: gracias a su soporte de tool calling JSON y a BFCL v3 (75,67% global), puede orquestar APIs y funciones en flujos multi-paso, con buen rendimiento en llamadas paralelas (34,67%).
+- Asistente de programacion integrado en IDE o CI/CD: el modelo genera codigo y puede invocar herramientas de compilacion, test y linters mediante tool calling, aprovechando el modo thinking para depuracion.
+- Analisis de documentos largos y extraccion de datos: la ventana de 64K verificada y 100% en Needle-in-a-Haystack habilitan resumenes y extraccion sobre contratos, informes o bases de conocimiento extensas.
+- Generacion de consultas SQL sobre esquemas reales: con 70,0% de SQL valido en BIRD-SQL Mini-Dev, es adecuado para asistentes de BI que traducen preguntas en lenguaje natural a SQL ejecutable.
+- Tutor o asistente STEM: matemáticas y razonamiento cientifico (MATH-500 76,20%, GPQA Diamond 29,80%) permiten resolver problemas con desglose explicito cuando se activa el modo thinking.
+- Chatbot de atencion al cliente con contexto largo: la ventana de 64K y el modo directo (enable_thinking=False) reducen latencia en conversaciones de multiples turnos con historial extenso.
+- Pipelines de evaluacion y generacion de codigo en entornos de investigacion: la licencia Apache 2.0 y las cuantizaciones GGUF facilitan su despliegue en entornos academicos y de prototipado.
 
 ## Benchmarks y rendimiento
+Resultados publicados por AjelixAI en BF16 sobre su infraestructura de GPU (v1.1 frente a v1.0):
 
-Evaluación controlada en BF16 sobre la misma infraestructura GPU, con `EleutherAI/lm-evaluation-harness` para MMLU (5-shot) y vLLM con `temperature=0.6, top_p=0.95, top_k=20, presence_penalty=0.3`.
+| Benchmark | Protocolo | v1.0 | v1.1 | Delta |
+|---|---|---|---|---|
+| MATH-500 | 500, 8K natural / budget-closed | 69,40% | 76,20% / 79,80% | +6,80 pp / +10,40 pp |
+| AIME 2024 | 30, 8K natural / budget-closed | 10,00% | 20,00% / 23,33% | +10,00 pp / +13,33 pp |
+| GPQA Diamond | 198, 8K natural / budget-closed | 17,68% | 29,80% / 39,90% | +12,12 pp / +22,22 pp |
+| LiveCodeBench v5+v6 | 342, 8K natural / budget-closed | 19,88% | 25,73% / 30,41% | +5,85 pp / +10,53 pp |
+| BIRD-SQL Mini-Dev | 200 consultas SQLite (valido / exec) | 69,5% / 59,0% | 70,0% / 58,5% | +0,50 pp valido |
+| RULER 8K-60K | 60 tareas | 91,67% | 91,67% | 0,00 pp |
+| 64K Needle-in-a-Haystack | 15/15 | 100,0% | 100,0% | 0,00 pp |
+| MMLU 5-shot | lm-eval (base: 68,89%) | 70,40% | 70,40% | 0,00 pp |
+| BFCL v3 Overall | 600 tests | 71,17% | 75,67% | +4,50 pp |
+| BFCL v3 Live Multiple | 150 tests | 88,70% | 90,67% | +1,97 pp |
+| BFCL v3 Live Irrelevance | 150 tests | 88,67% | 89,33% | +0,66 pp |
+| BFCL v3 Live Simple | 150 tests | 89,33% | 88,00% | -1,33 pp |
+| BFCL v3 Parallel | 150 tests | 14,00% | 34,67% | +20,67 pp |
 
-| Benchmark | Protocolo | Prelude-9B-Agent (9,1B) | Ministral-3-8B-IT (8B) | Qwen3-8B (8B) | Granite-3.3-8B-IT (8B) | EuroLLM-9B-IT (9B) |
-|---|---|---|---|---|---|---|
-| GSM8K | Full 1.319, T=0,6 | 90,98% | 89,23% | 90,67% | 87,57% | — |
-| MATH-500 | Full 500, T=0,6 | 69,40% | 68,40% | 55,60%* | 62,40% | — |
-| MMLU-Pro | CoT, 994 estratificado | 61,97% | 68,21% | 59,36%* | 43,66% | — |
-| SuperGPQA | 494 estratificado, 10 opciones | 30,97% | 36,23% | 35,02% | 24,29% | — |
-| AIME 2024 | Full 30, T=0,6 | 10,00% | 23,33% | 6,67%* | 16,67% | — |
-| IFEval | Full 541, estricto/laxo | 73,86% / 75,18% | 72,54% / 76,86% | 89,81% / 91,85% | 79,14% / 83,57% | — |
-| MMLU | 5-shot LL | 70,40% (+1,51 vs base) | — | 74,93% | 65,07% | 58,54% |
-| BFCL v3 Simple | Non-Live, 150 | 98,00% | — | 98,00% | — | — |
-| BFCL v3 Live Irrel. | 150 | 88,67% | — | 88,67% | — | — |
-| BFCL v3 Overall | 900 pruebas | 90,22% | — | 93,33% | — | — |
-
-*Nota de la model card: Qwen3-8B se evaluó con `max_tokens=4096` frente a 8192 para Prelude-9B-Agent, lo que truncó el 34,8% de sus trazas think en MATH-500 y el 20,9% en MMLU-Pro; con presupuesto de 16K-32K obtiene puntuaciones superiores. El base `openeurollm/prelude-base` obtuvo 68,89% en MMLU 5-shot.*
-
-| Benchmark | Split / protocolo | Puntuación |
-|---|---|---|
-| HumanEval / HumanEval+ | EvalPlus greedy pass@1 (164) | 74,4% / 66,5% |
-| MBPP / MBPP+ | EvalPlus greedy pass@1 (378) | 75,9% / 63,8% |
-| BFCL v3 (900 pruebas) | Simple + Multiple + Irrelevance | 90,22% (812/900) |
-| BFCL v3 Non-Live | Simple / Multiple / Irrelevance | 98,0% / 94,0% / 77,3% |
-| BFCL v3 Live | Simple / Multiple / Irrelevance | 89,3% / 94,0% / 88,7% |
-| 64K Needle-in-a-Haystack | 8K, 16K, 32K, 48K, 60K × 3 profundidades | 100,0% (15/15) |
-| HellaSwag / ARC-Challenge | lm-eval 0-shot acc_norm | 79,32% / 57,59% |
+Configuracion de evaluacion indicada: vLLM con temperature=0,6, top_p=0,95, top_k=20 y presence_penalty=0,3 para tareas de razonamiento, y EleutherAI/lm-evaluation-harness para MMLU 5-shot. Desglose de LiveCodeBench v5+v6 en v1.1: Easy 82,1%, Medium 25,0%, Hard 5,8%.
 
 ## Requisitos de hardware
-
-- VRAM estimada en BF16: aproximadamente 17-18 GiB solo para pesos, más overhead de activaciones y caché KV; se recomienda GPU de 24 GB o superior para contexto completo.
-- VRAM estimada con cuantización GGUF Q4_K_M: en torno a 5-6 GB de pesos, manejable en GPU consumer de 8 GB con contexto reducido.
-- VRAM estimada con Q8_0: aproximadamente 9-10 GB de pesos, cabe en GPUs de 12-16 GB.
-- GPU recomendadas: A100 40/80 GB, H100 u L40S para producción en BF16 con contexto largo; RTX 4090 (24 GB) para BF16 con contexto moderado; RTX 3090/4080 para cuantizado Q8_0; RTX 3060/4060 Ti de 12 GB o inferiores para Q4_K_M.
-- Opciones de despliegue: vLLM y TGI (compatibles con endpoints, etiquetas `vllm` y `text-generation-inference`), llama.cpp u Ollama mediante los pesos GGUF, y transformers como librería base.
-- Latencia y throughput: no disponible en la información proporcionada.
+- VRAM estimada: ~17 GiB en BF16 (9.09B parametros); aproximadamente 5-6 GiB en GGUF Q4_K_M, 7-8 GiB en Q6_K y 9-10 GiB en Q8_0 (estimaciones a partir del tamano de pesos, no publicadas por el autor).
+- GPU recomendadas: A100 40/80 GiB, H100 80 GiB o L40S para BF16 en produccion con contexto largo; RTX 4090 (24 GiB) permite BF16 con contexto moderado y Q8_0 sin restricciones.
+- Consumer GPU: cabe en RTX 4090 y, en cuantizaciones Q4_K_M/Q6_K, en GPUs de 8-12 GiB como RTX 3060/4070; con contexto 64K completo se requiere mas VRAM para la KV cache.
+- Opciones de despliegue: vLLM (usado en las evaluaciones), text-generation-inference, transformers; llama.cpp y Ollama mediante los archivos GGUF del repositorio AjelixAI/prelude-9b-agent-GGUF.
+- Latencia y throughput: no disponibles; el autor no publica medidas especificas.
 
 ## Comparativa con modelos similares
+No se dispone de datos comparativos directos en la informacion proporcionada sobre modelos de 8B-9B con las mismas condiciones de evaluacion. La model card menciona una comparativa grafica con "open-weight 8B-9B peers" en assets/benchmark_comparison.png, pero no se incluyen los valores numericos en el texto. Como referencia interna, el modelo base openeurollm/prelude-base obtiene 68,89% en MMLU 5-shot frente al 70,40% de Prelude-9B-Agent v1.1.
 
-| Modelo | Parámetros | Contexto | MMLU | GSM8K | BFCL v3 | Licencia |
-|---|---|---|---|---|---|---|
-| Prelude-9B-Agent | 9,09B | 64K | 70,40% | 90,98% | 90,22% | Apache 2.0 |
-| Qwen3-8B | 8B | No disponible | 74,93% | 90,67% | 93,33% | No disponible |
-| Ministral-3-8B-IT | 8B | No disponible | No disponible | 89,23% | No disponible | No disponible |
-| Granite-3.3-8B-IT | 8B | No disponible | 65,07% | 87,57% | No disponible | No disponible |
-| EuroLLM-9B-IT | 9B | No disponible | 58,54% | No disponible | No disponible | No disponible |
-
-Prelude-9B-Agent destaca en GSM8K (90,98%, el mejor del grupo), MATH-500 (69,40%) y en tool calling, donde empata con Qwen3-8B en las pruebas simples y se queda a 3 puntos en el agregado. Qwen3-8B mantiene ventaja en MMLU, IFEval y BFCL overall, aunque parte de la comparación en matemáticas está sesgada por el presupuesto de tokens, según reconoce la propia model card. Ministral-3-8B-IT supera a Prelude en MMLU-Pro, SuperGPQA y AIME 2024.
+| Modelo | Parametros | Contexto | MMLU 5-shot | Licencia | Disponibilidad |
+|---|---|---|---|---|---|
+| Prelude-9B-Agent v1.1 | 9,09B dense | 64K | 70,40% | Apache 2.0 | Hugging Face (safetensors + GGUF) |
+| openeurollm/prelude-base | ~9B dense | no disponible | 68,89% | no disponible | Hugging Face |
+| Otros peer 8B-9B | no disponible | no disponible | no disponible | no disponible | no disponible |
 
 ## Limitaciones y advertencias
-
-- El modelo solo está entrenado y documentado en inglés; no se garantiza rendimiento en castellano ni en otros idiomas.
-- Riesgo de bucles repetitivos en las etiquetas think con decodificación greedy (`temperature=0.0`); la model card recomienda explícitamente usar muestreo con temperatura 0,6.
-- En AIME 2024 el resultado (10,00%) es bajo frente a Ministral-3-8B-IT (23,33%) y Granite-3.3-8B-IT (16,67%), lo que limita su uso en matemáticas de competición de alta dificultad.
-- MMLU-Pro (61,97%) y SuperGPQA (30,97%) quedan por debajo de Ministral-3-8B-IT, lo que indica menor rendimiento en conocimiento experto de múltiples opciones.
-- La ventana verificada es de 64K tokens; el RoPE nativo soporta 262.144 tokens, pero no hay pruebas publicadas de recuperación más allá de 60K.
-- La licencia Apache 2.0 permite uso comercial sin restricciones, pero el modelo base `openeurollm/prelude-base` debe verificarse por separado por si tuviera condiciones adicionales.
-- Los benchmarks son evaluación propia del autor en su infraestructura; no se han replicado de forma independiente en la información disponible.
-- No hay datos publicados de sesgos, tasas de alucinación ni comportamiento en dominios sensibles.
+- Riesgo de alucinacion inherente a modelos de lenguaje de 9B; el rendimiento en tareas de razonamiento complejas (AIME 2024 20,00% natural, GPQA Diamond 29,80%) es moderado frente a modelos de mayor escala, por lo que se recomienda validacion humana en dominios criticos.
+- Soporte multilingue limitado: los metadatos declaran unicamente ingles; no se garantiza calidad en castellano ni en otros idiomas.
+- El rendimiento en codigo dificil es bajo (LiveCodeBench Hard 5,8%), lo que limita su uso en problemas de programacion avanzada sin supervision.
+- BFCL v3 Parallel sigue en 34,67%, considerablemente inferior a las tareas simples (88,00%), por lo que las llamadas paralelas requieren pruebas adicionales en produccion.
+- Las metricas se han medido en BF16 sobre hardware del autor y con decodificacion configurada especificamente; el rendimiento puede degradarse con cuantizaciones GGUF o parametros de generacion diferentes.
+- Licencia Apache 2.0: permite uso comercial, pero conviene revisar las condiciones del modelo base openeurollm/prelude-base (no detalladas en la informacion disponible).
+- La revision v1.1 es reciente (actualizacion 2026-12-24) y cuenta con 184 descargas y 1 like, por lo que la validacion comunitaria es escasa.
+- No hay evidencia de capacidades de vision, audio ni modalidades distintas del texto.
 
 ## Enlaces
-
-- Modelo en Hugging Face: https://huggingface.co/AjelixAI/prelude-9b-agent
+- Hugging Face del modelo: https://huggingface.co/AjelixAI/prelude-9b-agent
 - Cuantizaciones GGUF: https://huggingface.co/AjelixAI/prelude-9b-agent-GGUF
 - Modelo base: https://huggingface.co/openeurollm/prelude-base
 - Sitio del autor: https://ajelix.com
+- Grafica de benchmarks: https://huggingface.co/AjelixAI/prelude-9b-agent/resolve/main/assets/benchmark_comparison.png

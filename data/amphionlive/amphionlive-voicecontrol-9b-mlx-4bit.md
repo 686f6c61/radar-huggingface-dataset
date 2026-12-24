@@ -2,84 +2,93 @@
 
 ## Resumen
 
-AmphionLive-VoiceControl-9B-MLX-4bit es una variante cuantizada en MLX (4 bits afines, group size 64) del modelo AmphionLive-VoiceControl-9B, desarrollado por AmphionLive. El modelo procesa voz en streaming y genera texto en pantalla y llamadas a herramientas (tool calls) en formato XML, con un reloj de entrada de 80 ms y generación de texto independiente de ese reloj. No sintetiza voz: es un modelo de control por voz orientado a la interacción con herramientas.
+AmphionLive-VoiceControl-9B es un modelo multimodal orientado al control por voz desarrollado por AmphionLive. Toma flujo de audio (speech en streaming) y produce texto en pantalla y llamadas a herramientas (tool calls) mediante XML, sin sintetizar voz de salida. Esta variante concreta es una cuantización MLX affine de 4 bits del checkpoint base de 9B de parámetros, pensada para ejecución en Apple Silicon mediante el runtime MLX.
 
-La arquitectura combina un backbone de texto cuantizado en 4 bits con cabezas dúplex separadas y un codificador de voz Nemotron convertido, incluido bajo su propia licencia (OpenMDW-1.1). El checkpoint corresponde al paso 10.000 de la etapa 3 del entrenamiento, con llamadas a herramientas en formato XML priorizadas ("tool-first"). La cabeza de rendimiento (yield head) utiliza un estado nulo aprendido durante la generación de texto.
+El modelo corresponde al paso 10.000 de la etapa 3 del entrenamiento del checkpoint base, con reloj de entrada de 80 ms y generación de texto independiente de ese reloj. Incluye el codificador de voz Nemotron convertido bajo su propia licencia y cabezas duplex separadas para la gestión del flujo de audio y la generación de texto.
 
-Su relevancia radica en que permite construir interfaces controladas por voz con ejecución de herramientas en entornos Apple Silicon mediante MLX, sin necesidad de pesos de Talker ni de un pipeline de texto genérico. El modelo no incluye un ejecutor de escritorio, por lo que requiere un runtime compatible de VoiceControl.
+Su relevancia radica en la combinación de voz en streaming y tool calling en un mismo modelo de 9B, con una licencia Apache 2.0 para el backbone de texto y pesos publicados en safetensors (8 GB en el repo). No obstante, requiere un runtime compatible con VoiceControl; no funciona con pipelines de texto genéricos. La cuantización a 4 bits con group size 64 reduce el peso en memoria respecto al BF16 fundido, pero introduce riesgos de comportamiento diferencial que el propio autor advierte.
 
-## Especificaciones tecnicas
+## Especificaciones técnicas
 
-| Parametro | Valor |
+| Parámetro | Valor |
 |---|---|
-| Arquitectura | Backbone de texto transformer cuantizado en MLX 4-bit (group size 64) con cabezas duplex separadas y codificador de voz Nemotron |
-| Parametros totales | 9B (segun el nombre del modelo; no se detalla el desglose) |
-| Parametros activos | No disponible (no es MoE segun la informacion disponible) |
+| Arquitectura | Backbone de texto transformer con cuantización MLX affine 4-bit (group size 64) y cabezas duplex separadas; incluye codificador de voz Nemotron convertido |
+| Parámetros totales | 9B (checkpoint base); parámetros exactos de esta cuantización no disponibles |
+| Parámetros activos | No aplica (no es MoE) |
 | Longitud de contexto | No disponible |
-| Tipos de cuantizacion | MLX affine 4-bit, group size 64 |
-| Idiomas soportados | No disponible (la model card menciona pruebas sinteticas en ingles) |
-| Licencia | Apache-2.0 (el codificador Nemotron incluido esta cubierto por OpenMDW-1.1) |
-| Formato de pesos | safetensors (MLX) |
+| Tipos de cuantización | MLX affine 4-bit con group size 64 |
+| Idiomas soportados | No disponibles |
+| Licencia | Apache 2.0 (backbone de texto); codificador bajo OpenMDW-1.1 |
+| Formato de pesos | Safetensors (tamaño de repo: 8,0 GB) |
 
 ## Arquitectura y entrenamiento
 
-El modelo se basa en un backbone de texto cuantizado en MLX con cuantización afín de 4 bits y tamaño de grupo 64, acompañado de cabezas dúplex separadas para el procesamiento de voz en streaming. Incorpora un codificador de voz Nemotron convertido, incluido bajo la licencia OpenMDW-1.1, y no requiere pesos de Talker. El checkpoint publicado corresponde al paso 10.000 de la etapa 3 ("Stage 3 step 10,000"), con llamadas a herramientas en formato XML priorizadas y un reloj de entrada de 80 ms, mientras que la generación de texto opera de forma independiente a ese reloj.
+El modelo se basa en un backbone de texto de 9B de parámetros cuantizado con MLX affine 4-bit y group size 64, complementado con cabezas duplex separadas que procesan el flujo de audio entrante. El codificador de voz es una conversión del Nemotron speech encoder, distribuido bajo licencia OpenMDW-1.1. La entrada se procesa con un reloj de 80 ms, mientras que la generación de texto es independiente de ese reloj. Una "yield head" con estado nulo aprendido gestiona el comportamiento durante la generación de texto. El modelo no incluye pesos de Talker ni síntesis de voz.
 
-La cabeza de rendimiento (yield head) emplea un estado nulo aprendido durante la generación de texto, lo que permite gestionar la transición entre la entrada de voz y la emisión de texto. El modelo no sintetiza voz. No se dispone de información sobre el número de tokens de entrenamiento, la composición del dataset ni si se aplicaron técnicas de RLHF o DPO. Existen módulos LoRA y de audio sin fusionar en la rama `lora-10k` y una versión fusionada en BF16 en el repositorio base.
+El checkpoint corresponde al paso 10.000 de la etapa 3 del entrenamiento, con llamadas a herramientas en XML con enfoque "tool-first". No se dispone de información sobre el número de tokens de entrenamiento, la composición del dataset ni si se emplearon técnicas de RLHF o DPO. El modelo base dispone de un checkpoint BF16 fundido y de módulos LoRA y audio sin fundir en la rama `lora-10k`. No se han detallado innovaciones adicionales como decodificación especulativa o atención lineal.
 
 ## Capacidades
 
-- Procesamiento de voz en streaming con un reloj de entrada de 80 ms.
-- Generación de texto en pantalla independiente del reloj de entrada de voz.
-- Llamadas a herramientas (tool calling) en formato XML con enfoque "tool-first".
-- Cabezas dúplex separadas para gestionar entrada de voz y salida de texto.
-- Cabeza de rendimiento con estado nulo aprendido durante la generación de texto.
-- No incluye síntesis de voz (no hay Talker).
-- No incluye ejecutor de escritorio: requiere un runtime compatible de VoiceControl.
-- Capacidades multilingües: no disponibles (solo se mencionan pruebas sintéticas en inglés).
-- Capacidades de razonamiento, código o matemáticas: no disponibles en la información proporcionada.
+- Procesamiento de voz en streaming con reloj de entrada de 80 ms.
+- Generación de texto en pantalla a partir de la entrada de audio.
+- Llamadas a herramientas (tool calling) en formato XML con enfoque tool-first.
+- Gestión independiente del reloj de entrada durante la generación de texto mediante yield head con estado nulo aprendido.
+- Arquitectura duplex con cabezas separadas para audio y texto.
+- Capacidades multilingües: no disponibles.
+- Visión, audio de salida y síntesis de voz: no disponibles (el modelo no sintetiza voz).
 
 ## Casos de uso
 
-- Asistentes controlados por voz en macOS/Apple Silicon: el modelo procesa voz en streaming con un reloj de 80 ms y emite llamadas a herramientas en XML, integrándose en un runtime de VoiceControl para ejecutar comandos dictados por el usuario.
-- Automatización de acciones con confirmación: dado que el modelo emite comandos de cierre y llamadas a herramientas, puede usarse en flujos donde el usuario dicta órdenes y el sistema exige confirmación antes de ejecutar acciones con efectos secundarios.
-- Interfaces de voz para herramientas internas: el formato XML "tool-first" facilita el parseo determinista de llamadas a herramientas en pipelines de automatización, siempre que se valide el destino y los argumentos antes del despacho.
-- Transcripción interactiva con acciones: el modelo genera texto en pantalla a partir de voz sin depender del reloj de entrada, útil para mostrar transcripciones mientras se disparan comandos.
-- Prototipado de agentes de voz en local: al estar cuantizado en MLX 4-bit, permite experimentar con control por voz y tool calling en equipos Apple Silicon sin infraestructura de servidor.
-- Investigación en modelos dúplex de voz: las cabezas dúplex separadas y el estado nulo aprendido de la yield head lo convierten en una base para estudiar la coordinación entre entrada de voz y generación de texto.
+- Asistentes de voz con acciones: el modelo transforma comandos de voz en llamadas XML a herramientas, lo que permite integrarlo en asistentes que ejecutan acciones como abrir aplicaciones, enviar mensajes o ajustar ajustes del sistema, con confirmación previa obligatoria en acciones con efectos secundarios.
+- Automatización de escritorio supervisada: en combinación con un ejecutor externo (no incluido en el modelo), se puede emplear para transcribir comandos de voz en texto y despachar herramientas tras verificar el objetivo y los argumentos.
+- Accesibilidad: generación de texto en pantalla en tiempo real a partir de voz para personas con dificultades motoras o auditivas, aprovechando la independencia de la generación de texto respecto al reloj de 80 ms.
+- Prototipado en Apple Silicon: gracias a la cuantización MLX 4-bit y al uso del runtime MLX, es adecuado para experimentación local en equipos con chips de Apple, reduciendo la huella de memoria frente al BF16.
+- Investigación en modelos duplex de voz: el checkpoint permite reproducir el paso 10.000 de la etapa 3 y comparar el comportamiento de las cabezas duplex y la yield head frente a la versión BF16 o a los módulos LoRA sin fundir.
+- Integración en pipelines de agentes con entrada de voz: el tool calling en XML facilita la conexión con orquestadores de agentes que interpretan llamadas estructuradas, siempre que se use un runtime compatible con VoiceControl.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible.
+No se han publicado resultados de benchmarks en la información disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada: el repositorio ocupa 8,0 GB; con cuantización MLX 4-bit (group size 64) el backbone de texto de 9B debería caber en torno a 5-6 GB de memoria unificada, más el codificador de voz Nemotron incluido (estimación no confirmada por el autor).
-- GPU recomendadas: no disponibles. El formato MLX está orientado a Apple Silicon (memoria unificada de chips M-series).
-- Compatibilidad con GPU consumer: no disponible; MLX no está pensado para GPUs NVIDIA/AMD.
-- Opciones de despliegue: runtime compatible de VoiceControl (obligatorio); un pipeline de texto genérico no puede procesar voz con estos archivos. No se mencionan vLLM, llama.cpp, Ollama ni TGI.
-- Latencia y throughput: no disponibles; el reloj de entrada es de 80 ms, pero no se publican cifras de latencia de extremo a extremo.
+- VRAM/memoria: el repositorio ocupa 8,0 GB, correspondiente a los pesos en safetensors de la cuantización 4-bit; la memoria de inferencia dependerá del runtime MLX y del contexto.
+- GPU recomendadas: no disponibles; la cuantización MLX está orientada a Apple Silicon (chips M-series).
+- Cabida en GPU de consumo: no disponible de forma explícita; no se confirma compatibilidad con GPUs NVIDIA de consumo.
+- Opciones de despliegue: requiere un runtime compatible con VoiceControl que use MLX; no es compatible con pipelines de texto genéricos. No se mencionan vLLM, llama.cpp, Ollama ni TGI.
+- Latencia y throughput: no disponibles; el reloj de entrada es de 80 ms y la generación de texto es independiente de dicho reloj.
 
 ## Comparativa con modelos similares
 
-No disponible. La información proporcionada no incluye modelos comparables de la misma categoría (control por voz con tool calling en MLX).
+| Modelo | Parámetros | Contexto | Rendimiento | Licencia | Disponibilidad |
+|---|---|---|---|---|---|
+| AmphionLive-VoiceControl-9B-MLX-4bit | 9B (base) | No disponible | Sin benchmarks publicados | Apache 2.0 (texto) / OpenMDW-1.1 (codificador) | Hugging Face (AmphionLive) |
+| AmphionLive-VoiceControl-9B (BF16 fundido) | 9B | No disponible | Sin benchmarks publicados | Apache 2.0 / OpenMDW-1.1 | Hugging Face (AmphionLive) |
+| AmphionLive-VoiceControl-9B (LoRA sin fundir, rama lora-10k) | 9B base | No disponible | Sin benchmarks publicados | Apache 2.0 / OpenMDW-1.1 | Hugging Face (rama lora-10k) |
+
+No se dispone de información sobre modelos comparables de otros autores que combinen voz en streaming y tool calling en el mismo rango de parámetros.
 
 ## Limitaciones y advertencias
 
-- Seguridad de ejecución: el autor exige confirmación para acciones con efectos secundarios. En cinco pruebas sintéticas de negación en inglés, el checkpoint original de 10k emitió cuatro comandos de cierre no deseados (no se ejecutó ninguna acción).
-- Verificación obligatoria: hay que verificar de forma independiente el destino y los argumentos antes de despachar herramientas.
-- Las variantes cuantizadas pueden comportarse de forma distinta al checkpoint original.
-- El modelo no incluye un ejecutor de escritorio ni síntesis de voz.
-- Requiere un runtime compatible de VoiceControl; no funciona con pipelines de texto genéricos.
-- Licencia: Apache-2.0 para el modelo, pero el codificador Nemotron incluido está cubierto por OpenMDW-1.1, con condiciones propias que deben revisarse.
-- Idiomas soportados no disponibles; las únicas pruebas mencionadas son en inglés.
-- Sesgos conocidos y riesgo de alucinación: no disponibles en la información proporcionada.
-- Longitud de contexto no disponible, lo que dificulta planificar conversaciones multi-turno largas.
-- El modelo tiene 0 descargas y 0 likes en el momento de la consulta, y fue creado en diciembre de 2026; es un artefacto muy reciente y poco validado por la comunidad.
+- Requiere un runtime compatible con VoiceControl; un pipeline de texto genérico no puede procesar voz con estos archivos.
+- El modelo no incluye un ejecutor de escritorio; el despacho de acciones debe implementarse externamente.
+- Seguridad de ejecución: el autor recomienda exigir confirmación para acciones con efectos secundarios. En cinco pruebas sintéticas de negación en inglés, el checkpoint original de 10k emitió cuatro comandos de cierre no deseados (no se ejecutó ninguna acción). Se debe verificar de forma independiente el objetivo y los argumentos antes de despachar herramientas.
+- Las variantes cuantizadas pueden comportarse de forma distinta al checkpoint original; la cuantización MLX 4-bit puede degradar la precisión de las llamadas a herramientas.
+- Idiomas soportados no disponibles; la validación de negación reportada se hizo en inglés sintético.
+- Sesgos conocidos: no disponibles.
+- Riesgo de alucinación: no cuantificado en la información disponible.
+- Restricciones de licencia: el backbone de texto está bajo Apache 2.0, pero el codificador de voz incluido se rige por OpenMDW-1.1, por lo que conviene revisar ambos términos para uso comercial.
+- No sintetiza voz; no incluye pesos de Talker.
 
 ## Enlaces
 
-- Modelo en Hugging Face: https://huggingface.co/AmphionLive/AmphionLive-VoiceControl-9B-MLX-4bit
-- Modelo base (BF16 fusionado): https://huggingface.co/AmphionLive/AmphionLive-VoiceControl-9B
-- Módulos LoRA y de audio sin fusionar: https://huggingface.co/AmphionLive/AmphionLive-VoiceControl-9B/tree/lora-10k
-- Licencia del codificador (OpenMDW-1.1): LICENSE-ENCODER.txt en el repositorio del modelo
+- Hugging Face: https://huggingface.co/AmphionLive/AmphionLive-VoiceControl-9B-MLX-4bit
+- Modelo base (BF16 fundido): https://huggingface.co/AmphionLive/AmphionLive-VoiceControl-9B
+- Rama LoRA sin fundir: https://huggingface.co/AmphionLive/AmphionLive-VoiceControl-9B/tree/lora-10k
+- Paper (arXiv 2612.13684): https://arxiv.org/abs/2612.13684
+- Dataset EmiliaDuplex (edición estéreo completa): https://huggingface.co/datasets/AmphionLive/EmiliaDuplex
+- Dataset EmiliaDuplex-Compact: https://huggingface.co/datasets/AmphionLive/EmiliaDuplex-Compact
+- Página de demo: https://emiliaduplex.github.io/
+- Repositorio GitHub: https://github.com/AmphionTeam/AmphionLive
+- Experiencia en vivo: https://amphionlive.github.io/
+- Licencia del codificador (OpenMDW-1.1): https://huggingface.co/AmphionLive/AmphionLive-VoiceControl-9B-MLX-4bit/blob/main/LICENSE-ENCODER.txt

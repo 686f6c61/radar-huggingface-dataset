@@ -52,5 +52,16 @@
   "renamed_to": null,
   "renamed_at": null,
   "benchmarks": [],
-  "sources": []
+  "sources": [
+    {
+      "title": "Models - Hugging Face",
+      "url": "https://huggingface.co/models?other=indonesian-languages",
+      "snippet": "sanggusti/gsm8k-id-s01c_language_medium-qwen35-2b-discopop-r4. Text ... sanggusti/dev-gsm8k-min-kto-s01a-qwen35-2b-pref-r1. Text Generation • 2B ..."
+    },
+    {
+      "title": "sanggusti (Gusti Triandi Winata) - Hugging Face",
+      "url": "https://huggingface.co/sanggusti",
+      "snippet": "sanggusti/dev-gsm8k-ban-rft-s01c-qwen35-2b-sft-r1 · 84 ; sanggusti/dev-gsm8k-en-1epoch-r1 · 165 ; sanggusti/dev-gsm8k-en-kto-pref-r1 · 75 ; sanggusti/dev-gsm8k-en- ..."
+    }
+  ]
 }

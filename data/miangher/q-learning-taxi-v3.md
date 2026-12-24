@@ -2,90 +2,91 @@
 
 ## Resumen
 
-`miangher/q-learning-Taxi-v3` es una tabla Q (Q-table) entrenada mediante Q-learning tabular para resolver el entorno Taxi-v3 de Gymnasium, un problema clásico de control discreto con 500 estados y 6 acciones. Lo desarrolla el usuario miangher como práctica de la unidad 2 del curso de aprendizaje por refuerzo de Hugging Face, con entrenamiento y evaluación automatizados localmente con asistencia de OpenAI Codex.
+`miangher/q-learning-Taxi-v3` es una práctica de la unidad 2 del curso de aprendizaje por refuerzo de Hugging Face, publicada por Miguel Angel Hernandez Martinez (miangher). No es un modelo de lenguaje neuronal: es una tabla Q entrenada mediante programación de un agente sobre el entorno Taxi-v3 de Gymnasium, con 500 estados y 6 acciones discretas.
 
-No se trata de una red neuronal ni de un modelo de lenguaje: los pesos son una matriz de valores Q de 500x6 almacenada en un archivo NumPy (`qtable.npy`), y la política se extrae seleccionando la acción con mayor valor Q para cada estado. Su relevancia es puramente educativa y de referencia: sirve como ejemplo reproducible de un pipeline de RL tabular con métricas verificables (recompensa media y desviación estándar sobre 100 episodios) y umbral de superación documentado.
+El problema que resuelve es el clásico de control tabular en un MDP pequeño: recoger y dejar pasajeros en una parrilla de 5x5 con estaciones de recogida y destino. Su relevancia es puramente didáctica y reproducible: el entrenamiento se automatizó localmente con asistencia de OpenAI Codex, los pesos se entrenaron desde cero y los resultados de evaluación se declaran con intervalos.
 
-El entrenamiento se realizó desde cero con exploración épsilon-greedy durante 25.000 episodios y un total de 449.747 pasos, y la evaluación sobre las 100 semillas del cuaderno del curso arroja una recompensa media de 7,5600 con una desviación estándar poblacional de 2,7067.
+El repositorio ocupa 0,0 GB en Hugging Face, con 0 descargas y 0 likes en el momento de la consulta, y fue creado el 15 de diciembre de 2026 y actualizado el 16 de diciembre de 2026.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Q-learning tabular (tabla Q de 500 estados x 6 acciones) |
-| Parametros totales | 3.000 valores Q (500 x 6) |
-| Parametros activos | no aplica (no es MoE) |
-| Longitud de contexto | no aplica (entorno de un paso; sin ventana de contexto) |
-| Tipos de cuantizacion | no disponible (los valores Q se almacenan en NumPy, sin cuantizacion documentada) |
-| Idiomas soportados | no disponibles (no es un modelo de lenguaje) |
+| Arquitectura | Q-learning tabular (tabla Q de 500 estados x 6 acciones, sin red neuronal) |
+| Parametros totales | 3.000 entradas (500 estados x 6 acciones); no es un modelo neuronal con parametros entrenables por gradiente |
+| Parametros activos | no disponible (no es MoE) |
+| Longitud de contexto | no disponible (no aplica; el agente observa un estado discreto) |
+| Tipos de cuantizacion | no disponible (no aplica; la tabla se almacena en NumPy) |
+| Idiomas soportados | no disponible |
 | Licencia | no disponible |
-| Formato de pesos | NumPy (`qtable.npy`, cargado con `allow_pickle=False`) y `eval.json` con retornos y suma SHA-256 |
+| Formato de pesos | `qtable.npy` (matriz NumPy cargada con `np.load(..., allow_pickle=False)`) |
 
 ## Arquitectura y entrenamiento
 
-El modelo es una tabla Q tabular sin función de aproximación: 500 estados del entorno Taxi-v3 por 6 acciones. El entrenamiento emplea Q-learning con política de exploración épsilon-greedy durante 25.000 episodios, acumulando 449.747 pasos de entorno. Los pesos se inicializan y entrenan desde cero; no hay red neuronal, ni replay buffer, ni target network, ni proceso de RLHF o DPO.
+La arquitectura es una tabla Q estandar para el entorno Taxi-v3: 500 estados fila a fila y 6 acciones, sin representacion neuronal ni generalizacion entre estados. El entrenamiento se realizó desde cero durante 449.747 pasos y 25.000 episodios de exploracion epsilon-greedy, con posterior evaluacion de la politica voraz sobre las 100 semillas del cuaderno del curso. No se documenta tasa de aprendizaje, factor de descuento, decaimiento de epsilon ni composicion del dataset, ya que el entorno genera la experiencia al interactuar.
 
-La evaluación se realiza con la política voraz (`argmax` sobre la fila del estado) sobre 100 episodios correspondientes a las 100 semillas del cuaderno del curso. El archivo `eval.json` documenta los retornos individuales y la suma SHA-256 de los pesos para trazabilidad. La innovación técnica es mínima por diseño: el interés está en la reproducibilidad del pipeline y en la verificación de la métrica frente al umbral de la práctica (4 puntos).
+La innovacion tecnica es nula a proposito: el objetivo es una implementacion reproducible y verificable. El autor indica que el entrenamiento y la evaluacion se automatizaron localmente con asistencia de OpenAI Codex, y que el archivo `eval.json` contiene los retornos individuales de los 100 episodios ademas de la suma SHA-256 de los pesos para comprobar integridad. La model card advierte explicitamente que los resultados corresponden a esa ejecucion concreta y pueden variar con otras semillas.
 
 ## Capacidades
 
-- Control discreto en el entorno Taxi-v3: selecciona una de las 6 acciones (norte, sur, este, oeste, recoger, dejar) para cada uno de los 500 estados.
-- Política voraz determinista extraíble con `int(q[estado].argmax())`.
-- Evaluación reproducible sobre semillas fijas con retornos individuales registrados.
-- No soporta tool calling ni function calling.
-- No soporta agentes ni razonamiento multi-paso fuera del bucle episódico del entorno.
-- No tiene capacidades multilingües ni de generación de texto.
-- No dispone de modo de razonamiento, visión ni audio.
+- Politica de control en el entorno Taxi-v3: recoger al pasajero y llevarlo a su destino en una parrilla de 5x5 con 4 estaciones de recogida y 4 de destino.
+- Seleccion de accion voraz a partir de la observacion: `int(q[estado].argmax())` con NumPy.
+- Inspeccion tabular: la tabla Q es directamente legible para depuracion y visualizacion de valores por estado.
+- Reproducibilidad de evaluacion: 100 episodios con semillas fijas y registro de retornos individuales en `eval.json`.
+- No soporta tool calling, function calling, agentes multi-paso generales, generacion de texto, vision, audio ni capacidades multilingues: no es un modelo de lenguaje.
+- No incluye los recursos del entorno; require Gymnasium y Taxi-v3 para su ejecucion.
 
 ## Casos de uso
 
-- Docencia de RL tabular: usar la tabla Q como ejemplo resuelto de Q-learning para ilustrar convergencia, exploración épsilon-greedy y evaluación voraz en un entorno de 500 estados.
-- Verificación de pipelines de entrenamiento: comparar la recompensa media y la desviación estándar obtenidas con las reportadas (7,5600 +/- 2,7067) para validar que un pipeline propio reproduce el resultado.
-- Referencia de trazabilidad: emplear `eval.json` y la suma SHA-256 de los pesos como plantilla para registrar artefactos de evaluación en prácticas y trabajos académicos.
-- Punto de partida para experimentos de comparación: sustituir Q-learning tabular por SARSA, Double Q-learning o aproximación con redes y medir la diferencia frente a esta línea base.
-- Integración en un bucle de simulación: cargar `qtable.npy` con NumPy y consultar la acción voraz en cada paso del entorno Taxi-v3 dentro de un script de evaluación propio.
-- Material de aula para discutir varianza en evaluación: los 100 retornos individuales permiten analizar la dispersión (desviación estándar 2,7067) y el margen sobre el umbral de 4 puntos.
+- Docencia y aprendizaje por refuerzo: ejemplo de referencia para entender Q-learning tabular, epsilon-greedy y evaluacion por politica voraz, ya con un umbral de practica de 4 puntos superado.
+- Comparacion de hiperparametros: dado que el entorno es determinista en transiciones de estado, sirve como linea base sobre la que medir el efecto de epsilon, alpha o gamma sin coste computacional apreciable.
+- Verificacion de pipelines de RL: el par `qtable.npy` y `eval.json` con SHA-256 de los pesos permite montar una prueba de extremo a extremo en CI que compruebe que la politica cargada reproduce un retorno minimo.
+- Analisis del espacio de estados: la tabla completa de 500x6 permite visualizar los valores Q de todos los estados y detectar regiones con aprendizaje incompleto.
+- Prototipos de simulacion de despacho: el MDP del taxi (recoger y dejar pasajeros con coste de movimiento) es una abstraccion usable para ilustrar logicas de routing en charlas y clase.
+- Validacion de entornos Gymnasium: el agente es un consumidor trivial del entorno y sirve para comprobar que una instalacion de Taxi-v3 y sus semillas funcionan correctamente.
 
 ## Benchmarks y rendimiento
 
-Resultados declarados por el autor en el model-index de la model card (no verificados):
+Resultados declarados por el autor en el model-index de la model card, no verificados (`verified: false`):
 
-| Metrica | Valor | Dataset | Tarea |
+| Tarea | Dataset | Metrica | Valor |
 |---|---|---|---|
-| Mean reward | 7,5600 +/- 2,7067 | Taxi-v3 | Reinforcement Learning |
+| Reinforcement Learning | Taxi-v3 | Mean reward | 7.5600 +/- 2.7067 |
 
-El autor indica que, tras 449.747 pasos de entrenamiento, la recompensa media sobre 100 episodios fue 7,5600 con desviación estándar poblacional 2,7067, lo que deja 4,8533 puntos por encima del umbral de la práctica (4). Los resultados corresponden a esa ejecución concreta y pueden variar con otras semillas.
+El autor detalla que se midieron 100 episodios; la recompensa media fue 7,5600 con desviacion estandar poblacional de 2,7067, lo que da una cota inferior de 4,8533 puntos, por encima del umbral de 4 de la practica. No se han publicado otros resultados de benchmarks en la informacion disponible. No hay comparativa directa con otros agentes en el repositorio.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: despreciable; la tabla Q ocupa 3.000 valores (del orden de decenas de kilobytes en punto flotante).
-- GPU recomendadas: no se requiere GPU; la inferencia es una consulta `argmax` sobre una fila de 6 valores.
-- Cabe en cualquier equipo, incluido CPU de gama baja y dispositivos embebidos.
-- Opciones de despliegue: Python con NumPy (`np.load("qtable.npy", allow_pickle=False)`); no aplican vLLM, llama.cpp, Ollama ni TGI.
-- Latencia y throughput estimados: no disponibles; por la naturaleza tabular, la consulta es de coste constante y muy bajo.
+- VRAM estimada para inferencia: ninguna. La tabla Q ocupa 3.000 valores numericos; el entorno Taxi-v3 corre en CPU.
+- GPU recomendadas: no aplica. No hay dependencias de GPU.
+- Cabe en cualquier CPU consumer; la ejecucion completa es una consulta a una matriz NumPy.
+- Opciones de despliegue: script local con NumPy y Gymnasium; no aplica vLLM, llama.cpp, Ollama ni TGI porque no existen pesos neuronales ni tokenizador.
+- Latencia y throughput estimados: no disponibles en la informacion proporcionada. El coste computacional dominante es el bucle de simulacion del entorno, no la inferencia del agente.
 
 ## Comparativa con modelos similares
 
-| Modelo | Tipo | Parametros | Contexto | Rendimiento en Taxi-v3 | Licencia | Disponibilidad |
+| Modelo | Tipo | Estado/parametros | Contexto | Rendimiento en Taxi-v3 | Licencia | Disponibilidad |
 |---|---|---|---|---|---|---|
-| miangher/q-learning-Taxi-v3 | Q-learning tabular | 3.000 valores Q | no aplica | 7,5600 +/- 2,7067 (100 episodios) | no disponible | Hugging Face |
-| SARSA tabular en Taxi-v3 | RL tabular on-policy | 3.000 valores Q | no aplica | no disponible | no disponible | no disponible |
-| DQN en Taxi-v3 | Aproximación con red neuronal | no disponible | no aplica | no disponible | no disponible | no disponible |
+| miangher/q-learning-Taxi-v3 | Q-learning tabular | 500x6 (3.000 entradas) | no aplica | Mean reward 7,5600 +/- 2,7067 (100 episodios, no verificado) | no disponible | Hugging Face, 0 descargas |
+| Politica aleatoria sobre Taxi-v3 | Baseline | ninguno | no aplica | no disponible en la informacion | no disponible | entorno Gymnasium estandar |
+| Agentes tabulares alternativos (SARSA, Monte Carlo) | Tabular | variable | no aplica | no disponible en la informacion | no disponible | no disponible |
 
-No se dispone de resultados comparativos publicados en la información proporcionada para alternativas de la misma tarea.
+No se dispone de datos de otros agentes tabulares en la informacion proporcionada para una comparativa cuantitativa; la unica cifra disponible es el retorno declarado por el autor de esta tabla Q.
 
 ## Limitaciones y advertencias
 
-- Modelo específico del simulador Taxi-v3: no generaliza a otros entornos ni a problemas con espacio de estados continuo.
-- No es un modelo de lenguaje ni un agente conversacional; no admite prompts, texto ni tool calling.
-- La licencia no está declarada, por lo que el uso comercial queda sin marco explícito y debe consultarse con el autor.
-- La recompensa media de 7,5600 con desviación estándar 2,7067 indica variabilidad apreciable entre episodios; conviene evaluar con más semillas antes de extraer conclusiones.
-- Los resultados son de una única ejecución y pueden variar con otras semillas, tal como advierte el propio autor.
-- No se incluyen los recursos del entorno; es necesario disponer de Gymnasium con Taxi-v3 para ejecutar la política.
-- Los resultados del model-index están marcados como no verificados (`verified: false`).
-- Riesgo de alucinación: no aplica, al no ser un modelo generativo.
+- Ambito restringido: es un modelo educativo para el simulador Taxi-v3 y no generaliza a ningun otro entorno, tarea de lenguaje ni dominio de produccion.
+- Resultados no verificados: el unico valor de rendimiento esta marcado como `verified: false` y procede de una ejecucion unica; el autor advierte que puede variar con otras semillas.
+- Sensibilidad de la evaluacion: con desviacion estandar de 2,7067 sobre media 7,5600, la varianza entre semillas es elevada; cualquier comparacion debe usar el mismo conjunto de semillas.
+- Licencia no disponible: no consta licencia en el repositorio, por lo que no hay permiso explicito de uso comercial ni redistribucion.
+- No incluye los recursos del entorno; sin instalar Gymnasium y Taxi-v3 el modelo no se puede ejecutar.
+- No es un modelo generativo: no admite prompts, contexto, cuantizacion, ni despliegue con servidores de inferencia tipo TGI o vLLM.
+- Sin sesgos de texto documentados porque no procesa texto ni imagenes; el riesgo de alucinacion en el sentido habitual no aplica, aunque una tabla Q mal entrenada puede dar politicas suboptimas de forma silenciosa.
 
 ## Enlaces
 
-- Hugging Face: https://huggingface.co/miangher/q-learning-Taxi-v3
-- Curso de aprendizaje por refuerzo de Hugging Face (unidad 2): https://huggingface.co/learn/deep-rl-course/en/unit0/introduction
+- Modelo en Hugging Face: https://huggingface.co/miangher/q-learning-Taxi-v3
+- Perfil del autor en Hugging Face: https://huggingface.co/miangher
+- GitHub del autor: https://github.com/miangher
+- LinkedIn del autor: https://www.linkedin.com/in/miangher
+- Curso de aprendizaje por refuerzo de Hugging Face: https://huggingface.co/learn/deep-rl-course/en/unit0/introduction

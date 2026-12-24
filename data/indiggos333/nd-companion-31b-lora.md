@@ -2,94 +2,95 @@
 
 ## Resumen
 
-ND Companion 31B LoRA es un adaptador LoRA (PEFT) que especializa el modelo base `google/gemma-4-31B-it` como asistente conversacional orientado al acompañamiento de personas neurodivergentes (TDAH, autismo, disfunción ejecutiva). Lo desarrolla el autor independiente Dana Pan (Indigo Star) y se publica bajo el identificador `indiggos333/nd-companion-31b-lora` en Hugging Face. El adaptador no modifica los pesos base: se carga sobre Gemma 4 31B-it y aporta un estilo de respuesta centrado en validación, explicación del mecanismo subyacente y micro-pasos concretos, evitando retórica basada en la culpa o el positivismo tóxico.
+ND Companion 31B LoRA es un adaptador LoRA entrenado sobre el modelo base `google/gemma-4-31B-it` de Google. Lo desarrolla Dana Pan (Indigos), un perfil de lingüista y escritor neurodivergente, y su objetivo es convertir el modelo base en un "acompañante" conversacional especializado en neurodivergencia: TDAH, autismo y disfunción ejecutiva. No es un terapeuta ni un asistente médico, sino un modelo orientado a validar la experiencia del usuario, explicar el mecanismo cognitivo que hay detrás de una dificultad concreta y proponer micro-acciones realizables.
 
-El modelo se entrenó mediante SFT con LoRA (r=32, alpha=64) sobre un corpus combinado de 24.103 filas de diálogos de coaching neurodivergente en inglés, francés y rumano. Su relevancia radica en dos aspectos: por un lado, cubre un nicho poco atendido (acompañamiento conversacional no clínico con calidad controlada en tres idiomas); por otro, el autor lo presenta como parte de un estudio controlado sobre bases preentrenadas frente a bases instruct para el entrenamiento de adaptadores, junto con su modelo hermano `nd-companion-qwen35-4b-lora`.
-
-Al ser un adaptador LoRA sobre un modelo de 31B, el repositorio ocupa aproximadamente 1,0 GB y requiere descargar el modelo base completo para la inferencia. El modelo se publica con licencia Gemma heredada del base.
+El adaptador se publica como pesos PEFT (formato safetensors) de 1,0 GB, lo que implica que no es un modelo autónomo: requiere cargar el modelo base Gemma 4 de 31B parámetros y aplicar el adaptador encima, o fusionarlo para convertirlo a GGUF. El entrenamiento se realizó mediante SFT con LoRA (r=32, alpha=64) sobre un corpus de 24.103 filas de diálogos de coaching neurodivergente en inglés, francés y rumano. Su relevancia actual radica en que es un ejemplo de adaptación de bajo coste de un modelo de 31B a un nicho muy específico y multilingüe, con una evaluación cualitativa manual explícita además de la métrica automática.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Adaptador LoRA (PEFT) sobre transformer decoder-only (Gemma 4 31B-it) |
-| Parametros totales | No disponible (adaptador LoRA; el base es de 31B) |
-| Parametros activos | No aplica (no es MoE) |
-| Longitud de contexto | No disponible (heredada del modelo base) |
-| Tipos de cuantizacion | No disponible (el adaptador puede fusionarse y convertirse a GGUF segun el autor) |
-| Idiomas soportados | Ingles, frances, rumano |
+| Arquitectura | LoRA (PEFT) sobre transformer Gemma 4; el adaptador no define arquitectura propia |
+| Parametros totales | No disponible para el adaptador; el modelo base `google/gemma-4-31B-it` tiene aproximadamente 31B parámetros |
+| Parametros activos | No disponible (no consta que el modelo base sea MoE) |
+| Longitud de contexto | No disponible en la información proporcionada |
+| Tipos de cuantizacion | No disponible en la información proporcionada; el autor indica que el adaptador se fusiona limpiamente para conversión a GGUF |
+| Idiomas soportados | Inglés (en), francés (fr), rumano (ro) |
 | Licencia | Gemma (heredada del modelo base) |
-| Formato de pesos | Safetensors (adaptador PEFT/LoRA) |
+| Formato de pesos | Safetensors (adaptador PEFT/LoRA); el repositorio ocupa 1,0 GB |
 
 ## Arquitectura y entrenamiento
 
-El adaptador se construye sobre `google/gemma-4-31B-it`, un transformer decoder-only de 31.000 millones de parametros. El adaptador LoRA emplea rango 32 y alpha 64, y se entrenó mediante SFT (supervised fine-tuning) con la plataforma AdaptionLabs AutoScientist (run `de55cdb5`). No se especifica en la informacion disponible si hubo etapas adicionales de RLHF, DPO u otras tecnicas de alineamiento posteriores al SFT.
+El adaptador se entrena mediante SFT con LoRA de rango 32 y alpha 64 sobre el modelo base `google/gemma-4-31B-it`, usando la plataforma AdaptionLabs AutoScientist (run `de55cdb5`). El corpus de entrenamiento consta de 24.103 filas que combinan diálogos de coaching para personas neurodivergentes de elaboración propia con conjuntos de diálogos de apoyo para TDAH, autorados, curados y aumentados por el mantenedor. El corpus es trilingüe desde el origen, no traducido posteriormente.
 
-El corpus de entrenamiento combina 24.103 filas: dialogos de coaching neurodivergente creados a medida por el autor, mas conjuntos de dialogos de apoyo para TDAH, curados y aumentados por el mantenedor. El dataset es trilingue en origen (ingles, frances y rumano), no traducido posteriormente. La evaluacion reportada por el autor incluye una win-rate del 79,56 % en la plataforma de entrenamiento y un "acid exam" manual de 5 prompts (nucleo en ingles, frances, rumano, control factual y control de tono) con resultado 5/5. El propio autor indica que el acid exam, y no la metrica de plataforma, es la puerta de calidad. El modelo hermano `nd-companion-qwen35-4b-lora` se entrenó con el mismo dataset sobre una base instruct de 4B; el autor reporta que, con datos identicos, la base instruct produjo tensores de adaptador aproximadamente 13 veces mas fuertes que la base preentrenada, con mejor retencion de instrucciones a pequena escala.
+La evaluación se realizó con dos mecanismos: una tasa de victoria automática en plataforma del 79,56 % y un examen cualitativo manual de cinco prompts ("acid exam") que cubre núcleo en inglés, francés, rumano, un control factual y una comprobación de tono, con resultado 5/5. El autor señala explícitamente que el examen cualitativo, y no la métrica de leaderboard, es la puerta de calidad. El modelo tiene un "modelo hermano" en `indiggos333/nd-companion-qwen35-4b-lora`, entrenado con el mismo dataset sobre una base instruct de 4B para inferencia local; según el autor, esa pareja funciona como estudio controlado de bases pretrained frente a instruct, y en datos idénticos la base instruct produjo tensores de adaptador aproximadamente 13 veces más fuertes.
 
 ## Capacidades
 
-- Generacion de texto conversacional multi-turno en ingles, frances y rumano.
-- Acompanamiento orientado a disfuncion ejecutiva: inicio de tareas, saturacion, ceguera temporal, rechazo sensible al rechazo (RSD) y espirales de apagado.
-- Explicacion del mecanismo subyacente en lenguaje llano (por ejemplo, por que tener 47 pestanas abiertas es una estrategia de memoria de trabajo y no un defecto de caracter).
-- Generacion de micro-inicios: entre 2 y 3 acciones concretas y pequenas en lugar de planes de productividad extensos.
-- Estilo entrenado para evitar motivacion basada en la culpa, retorica de "echarle ganas" y positivismo toxico.
-- Capacidad de derivar explicitamente cuando la consulta entra en territorio de diagnostico, crisis o consejo medico (comportamiento entrenado, no garantia absoluta).
-- No se reportan capacidades de tool calling, function calling, agentes multi-paso, vision, audio ni modo de razonamiento explicito en la informacion disponible.
+- Generación de texto conversacional multi-turno orientada a acompañamiento.
+- Soporte de funciones ejecutivas: iniciación de tareas, saturación cognitiva, ceguera temporal, rechazo sensible a la crítica (RSD) y espirales de apagón.
+- Explicación del mecanismo subyacente en lenguaje llano (por ejemplo, por qué abrir decenas de pestañas es una estrategia de memoria de trabajo y no un defecto de carácter).
+- Propuesta de "micro-inicios": dos o tres acciones pequeñas y concretas en lugar de planes de productividad extensos.
+- Multilingüe nativo en inglés, francés y rumano.
+- Capacidad conversacional con plantilla de chat incluida en el repositorio.
+- No consta soporte de tool calling, function calling, agentes, visión, audio ni modo de razonamiento extendido; no disponible en la información proporcionada.
+- Entrenado explícitamente para evitar motivación basada en la vergüenza, retórica de "esfuerzo personal" y positividad tóxica, y para derivar en caso de diagnóstico, crisis o consejo médico.
 
 ## Casos de uso
 
-- Acompanamiento diario para personas con TDAH: el modelo mantiene conversaciones multi-turno y responde con micro-pasos concretos en lugar de listas largas, lo que encaja con el estilo entrenado y con el objetivo declarado de devolver el control al usuario.
-- Soporte en momentos de saturacion o paralisis por inicio de tarea: el adaptador esta entrenado para nombrar el mecanismo (por ejemplo, sobrecarga de memoria de trabajo) y proponer una accion minima inmediata, sin sermon ni juicio.
-- Explicacion psicoeducativa en lenguaje llano: util para explicar a la propia persona o a su entorno por que ciertos comportamientos son estrategias de afrontamiento y no fallos de caracter.
-- Acompanamiento multilingue en frances y rumano: al estar entrenado de forma nativa en los tres idiomas, sirve para usuarios que alternan idiomas o que no se sienten comodos expresandose en ingles.
-- Prototipado de asistentes de bienestar conversacional: el adaptador se puede fusionar con el base y servir como capa de estilo para productos de coaching no clinico, con la advertencia de que no sustituye atencion profesional.
-- Investigacion sobre entrenamiento de adaptadores: sirve como caso de estudio reproducible para comparar bases preentrenadas frente a bases instruct con el mismo dataset, junto con el modelo hermano de 4B.
-- Evaluacion de tono y seguridad en dominios sensibles: el "acid exam" del autor (control factual y control de tono) puede replicarse como test de regresion al ajustar el adaptador o cambiar el modelo base.
+- Acompañamiento conversacional para iniciación de tareas: el modelo puede recibir una descripción de la tarea bloqueada y devolver dos o tres micro-acciones concretas, evitando planes largos que incrementan la saturación. Adecuado porque el entrenamiento penaliza explícitamente la retórica de productividad.
+- Soporte en momentos de saturación cognitiva o espiral de apagón: con conversaciones de varios turnos puede nombrar el mecanismo en juego y devolver el control al usuario sin diagnosticar. La condición de "no terapeuta" está entrenada en el comportamiento del modelo.
+- Explicación psicoeducativa llana: traducir conceptos de función ejecutiva, memoria de trabajo o ceguera temporal a lenguaje cotidiano para usuarios que no conocen la terminología.
+- Atención en tres idiomas sin cambio de modelo: en inglés, francés y rumano, útil para usuarios y comunidades que alternan entre esos idiomas o para servicios con audiencia francófona y rumana.
+- Integración en una herramienta de auto-regulación: el autor lo describe como la capa de acompañamiento de un kit mayor descrito en su obra *The Neuro-Renaissance*, por lo que encaja como backend de una aplicación de seguimiento personal.
+- Estudio comparativo de adaptadores LoRA: la pareja de adaptadores publicada sobre bases pretrained e instruct con datos idénticos permite replicar la comparación de fuerza de tensores y retención de instrucciones a pequeña escala.
+- Investigación en ajuste de tono conversacional: el examen cualitativo de cinco prompts (tono, control factual, tres idiomas) sirve como plantilla reproducible de evaluación para adaptadores de nicho.
 
 ## Benchmarks y rendimiento
 
+Los únicos datos de rendimiento publicados en la información disponible son propios del autor:
+
 | Metrica | Resultado | Notas |
 |---|---|---|
-| Win-rate en plataforma de entrenamiento | 79,56 % | Reportado por el autor en AdaptionLabs AutoScientist |
-| Acid exam manual (5 prompts) | 5/5 | Nucleo EN, FR, RO, control factual y control de tono |
-| Comparacion con bases preentrenada vs instruct | Adaptador ~13x mas fuerte en base instruct | Estudio con el modelo hermano de 4B |
+| Tasa de victoria en plataforma (win-rate) | 79,56 % | Métrica automática de AdaptionLabs AutoScientist |
+| Acid exam manual (5 prompts) | 5/5 | Núcleo en inglés, francés, rumano, control factual y comprobación de tono |
 
-No se han publicado resultados de benchmarks estandar (MMLU, HumanEval, GSM8K, etc.) en la informacion disponible. Los datos anteriores son autoinformados por el autor y no se acompanan de comparacion con modelos de referencia en los mismos conjuntos.
+No se han publicado resultados de benchmarks estandar (MMLU, HumanEval, GSM8K ni similares) en la información disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible en la informacion proporcionada. Como referencia general para un modelo base de 31B en bfloat16, se requiere aproximadamente 60-65 GB de VRAM; con cuantizacion de 8 bits, en torno a 32-35 GB; con cuantizacion de 4 bits, en torno a 18-20 GB. El adaptador LoRA anade una sobrecarga pequena (el repositorio ocupa 1,0 GB).
-- GPU recomendadas: no especificadas por el autor. Para el base de 31B en precision completa se necesitan GPUs de clase A100 80GB, H100 80GB o varias GPUs consumer de 24 GB en paralelo.
-- GPU consumer: con cuantizacion de 4 bits puede caber en una RTX 4090 (24 GB) o en una RTX 3090 (24 GB) con margen ajustado; en precision completa no cabe en GPU consumer.
-- Opciones de despliegue: el autor indica que el adaptador se fusiona limpiamente para conversion a GGUF, lo que abre la puerta a llama.cpp y Ollama; tambien es compatible con el flujo PEFT + Transformers mostrado en la model card y con servidores de inferencia que soporten adaptadores LoRA (vLLM, TGI) si el base esta disponible.
-- Latencia y throughput: no disponibles en la informacion proporcionada.
+- El adaptador solo ocupa 1,0 GB en disco, pero la inferencia requiere cargar el modelo base `google/gemma-4-31B-it` (aproximadamente 31B parámetros), por lo que el requisito real de VRAM lo determina el modelo base.
+- En precisión bf16, el modelo base de 31B requiere del orden de 62-70 GB de VRAM, más memoria para la caché KV; no disponible como cifra oficial en la información proporcionada.
+- En cuantización de 8 bits se estiman aproximadamente 32-35 GB de VRAM; en 4 bits, del orden de 17-20 GB, siempre según el tamaño del modelo base y no como dato publicado por el autor.
+- No cabe en GPU de consumo en bf16. Con cuantización de 4 bits podría caber en GPUs de consumo de 24 GB de VRAM (por ejemplo, una RTX 4090), aunque no hay mediciones publicadas que lo confirmen.
+- Para despliegue en servidor se recomiendan GPUs de 80 GB (A100, H100) en bf16; el adaptador puede fusionarse con el modelo base para conversión a GGUF y servir con llama.cpp u Ollama, o servirse con vLLM y TGI tras la fusión.
+- Para inferencia local de bajo requisito existe el modelo hermano `indiggos333/nd-companion-qwen35-4b-lora` sobre base de 4B, pensado precisamente para ejecución local.
+- Latencia y throughput: no disponibles en la información proporcionada.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Enfoque | Licencia | Disponibilidad |
+| Modelo | Parametros | Contexto | Licencia | Disponibilidad | Enfoque |
 |---|---|---|---|---|---|
-| ND Companion 31B LoRA (este) | Adaptador sobre base de 31B | No disponible | Coaching neurodivergente EN/FR/RO | Gemma | Hugging Face, PEFT |
-| ND Companion Qwen 3.5 4B LoRA (hermano) | Adaptador sobre base de 4B | No disponible | Mismo dataset, inferencia local | No disponible | Hugging Face, PEFT |
-| google/gemma-4-31B-it (base) | 31B | No disponible | Asistente generalista | Gemma | Hugging Face |
-| Modelos generalistas de 30-34B (familia Llama, Qwen) | ~30-34B | No disponible | Proposito general | Variable | Hugging Face |
+| nd-companion-31b-lora | Adaptador sobre base de ~31B | No disponible | Gemma | Hugging Face (31 descargas) | Coaching neurodivergencia, en/fr/ro |
+| nd-companion-qwen35-4b-lora | Adaptador sobre base de 4B | No disponible | No disponible en la información | Hugging Face (mismo autor) | Mismo dataset, inferencia local |
+| google/gemma-4-31B-it | ~31B | No disponible | Gemma | Hugging Face | Modelo base instruct generalista |
 
-La comparacion cuantitativa de rendimiento frente a alternativas no esta disponible: no hay benchmarks estandar publicados en la informacion proporcionada. El modelo hermano de 4B es la referencia mas directa en terminos de dataset y objetivo, pero con una base distinta y un tamano muy inferior.
+No se dispone de datos de benchmarks comparativos entre estos modelos en la información proporcionada. La comparación con el modelo base es la más directa: el adaptador hereda el tamaño, el contexto y la licencia de `google/gemma-4-31B-it`, y solo cambia el comportamiento conversacional en el nicho de acompañamiento neurodivergente y en los tres idiomas de entrenamiento.
 
 ## Limitaciones y advertencias
 
-- No es un terapeuta ni un servicio de crisis: el autor indica explicitamente que no sirve para diagnostico, apoyo en crisis ni consejo medico, y que el modelo deriva cuando corresponde. Esa derivacion es un comportamiento entrenado, no una garantia absoluta.
-- Riesgo de alucinacion: como cualquier modelo generativo, puede producir afirmaciones incorrectas sobre salud mental, tratamientos o recursos. No debe usarse como fuente de informacion clinica.
-- Sesgo de dominio: el entrenamiento se centra en TDAH, autismo y disfuncion ejecutiva desde una perspectiva concreta; puede no representar adecuadamente otras condiciones o culturas.
-- Cobertura linguistica limitada a ingles, frances y rumano; no se reporta soporte para castellano.
-- Restricciones de licencia: hereda la licencia Gemma del modelo base, con las condiciones de uso que esta impone. El autor declara que los pesos del adaptador se liberan abiertamente para investigacion y uso comunitario, pero el uso comercial queda sujeto a los terminos de la licencia Gemma.
-- Dependencia del base: el adaptador no funciona de forma autonoma; requiere descargar `google/gemma-4-31B-it` y aplicar el LoRA, lo que implica los requisitos de hardware del base.
-- Validacion limitada: las metricas reportadas (win-rate de plataforma y acid exam de 5 prompts) son autoinformadas y de alcance reducido; no hay evaluacion independiente ni comparativa publica.
-- Repositorio con 0 descargas y 0 likes en el momento de la consulta: no hay evidencia de uso comunitario ni de incidencias reportadas por terceros.
+- Riesgo de alucinación: es un modelo de lenguaje de 31B sin mecanismo de verificación factual; el autor incluye un prompt de "control factual" en su evaluación, pero no publica tasas de error.
+- No es un dispositivo médico ni un terapeuta: el modelo declara sus límites y deriva en casos de diagnóstico, crisis o consejo médico. No debe usarse como sustituto de atención sanitaria.
+- Sesgos y dominio: el entrenamiento se limita a tres idiomas (en, fr, ro) y a un corpus de 24.103 filas de elaboración propia; fuera de ese dominio y de esos idiomas el comportamiento puede degradarse impredeciblemente.
+- Restricciones de licencia: hereda la licencia Gemma del modelo base, por lo que su uso comercial está sujeto a los términos de dicha licencia; el autor indica que los pesos del adaptador se liberan abiertamente para investigación y uso comunitario.
+- Despliegue en producción: requiere cargar el modelo base de 31B, lo que implica costes de VRAM y latencia elevados; la alternativa local es el adaptador de 4B.
+- Cifras poco verificables: la tasa de victoria del 79,56 % procede de una plataforma propietaria y no se acompaña de metodología detallada; la evaluación cualitativa es de solo cinco prompts.
+- Licencia del adaptador frente a la del modelo base: al derivar de Gemma, cualquier publicación de trabajos derivados debe respetar los términos de la licencia Gemma.
+- Repositorio con muy baja tracción (31 descargas, 0 likes, creado el 21 de diciembre de 2026): no hay evidencia externa de uso en producción ni de replicación independiente.
 
 ## Enlaces
 
-- Modelo en Hugging Face: https://huggingface.co/indiggos333/nd-companion-31b-lora
+- Hugging Face: https://huggingface.co/indiggos333/nd-companion-31b-lora
 - Modelo base: https://huggingface.co/google/gemma-4-31B-it
-- Modelo hermano (4B): https://huggingface.co/indiggos333/nd-companion-qwen35-4b-lora
-- No se han encontrado otros enlaces (papers, blogs, repositorios o demos) en la informacion disponible.
+- Modelo hermano: https://huggingface.co/indiggos333/nd-companion-qwen35-4b-lora
+- No constan en la información proporcionada enlaces a paper, blog, repositorio de código ni demo adicionales.

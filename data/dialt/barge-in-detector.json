@@ -5,7 +5,7 @@
   "author": "Dialt",
   "url": "https://huggingface.co/Dialt/barge-in-detector",
   "created_at": "2026-10-26T17:12:30.000Z",
-  "updated_at": "2026-12-12T00:48:26.000Z",
+  "updated_at": "2026-12-23T11:54:55.000Z",
   "license": "apache-2.0",
   "license_family": "oss",
   "pipeline_tag": null,
@@ -14,6 +14,7 @@
     "en"
   ],
   "tags": [
+    "onnx",
     "audio",
     "barge-in",
     "voice-agents",
@@ -25,15 +26,17 @@
     "region:us"
   ],
   "likes": 19,
-  "downloads_30d": 186,
+  "downloads_30d": 184,
   "trending_score": 0,
   "parameters": null,
   "parameters_human": null,
-  "storage_bytes": 24127407,
-  "storage_human": "24 MB",
+  "storage_bytes": 137027984,
+  "storage_human": "137 MB",
   "context_length": null,
   "base_model": null,
-  "formats": [],
+  "formats": [
+    "onnx"
+  ],
   "is_conversational": false,
   "gated": false,
   "disabled": false,

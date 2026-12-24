@@ -1,104 +1,99 @@
 # Experimentlab/Vidhi-AI-Instruct
 
 ## Resumen
+Vidhi AI Instruct (Vidhi AI 7B) es un modelo de generacion de texto especializado en derecho indio, desarrollado por ExperimentLab y publicado en Hugging Face bajo su propia licencia comercial (ExperimentLab Commercial EULA). Se construye como un fine-tuning del modelo base Qwen2.5-7B-Instruct de 7.000 millones de parametros, orientado a jurisprudencia india y a los nuevos codigos penales y procesales de 2023: Bharatiya Nyaya Sanhita (BNS), Bharatiya Nagarik Suraksha Sanhita (BNSS) y Bharatiya Sakshya Adhiniyam (BSA).
 
-Vidhi AI 7B es un modelo de lenguaje especializado en derecho indio, desarrollado por ExperimentLab (India) mediante ajuste fino supervisado del modelo base Qwen2.5-7B-Instruct. Su objetivo es asistir en la interpretación de la nueva legislación penal india —Bharatiya Nyaya Sanhita (BNS) 2023, Bharatiya Nagarik Suraksha Sanhita (BNSS) 2023 y Bharatiya Sakshya Adhiniyam (BSA) 2023—, así como en jurisprudencia constitucional y normativa corporativa como la GST y la SARFAESI. El modelo se presenta como una alternativa de "IA soberana" pensada para despliegue totalmente offline en entornos con requisitos estrictos de confidencialidad, como despachos de abogados o juzgados con conectividad limitada.
+El modelo aborda el problema de la brecha tecnologica en el sistema legal indio, pais con aproximadamente 50 millones de casos pendientes segun la propia model card, y se plantea como una solucion "soberana" que puede ejecutarse completamente offline en GPU locales o CPU de borde para evitar fugas de datos de clientes. Su propuesta de valor es combinar conocimiento estatutario indio con capacidades conversacionales en ingles e hindi, incluyendo citas de secciones concretas.
 
-Arquitectura transformer decoder-only de 7.000 millones de parámetros, heredada íntegramente de Qwen2.5-7B-Instruct, con un ajuste fino QLoRA de 4 bits (NF4, r=64, alpha=128) sobre siete proyecciones. El entrenamiento se realizó en dos GPU Tesla T4 en Kaggle, un hardware modesto que sugiere un corpus de ajuste acotado y no una continuidad de preentrenamiento a gran escala.
-
-Su relevancia actual radica en dos factores: la entrada en vigor en 2024 de las nuevas leyes penales indias, que sustituyen al Código Penal de 1860 y generan una necesidad masiva de reasignación de secciones (IPC a BNS), y su licencia comercial EULA, que restringe el uso en producción sin acuerdo con el proveedor. Es un modelo de nicho, con cero descargas en el momento de la consulta, orientado a evaluación académica y pilotos empresariales.
+Es relevante ahora porque representa un ejemplo de modelo vertical de dominio muy acotado (legal indio) construido por un solo autor fundador sobre un modelo abierto, con enfoque en cumplimiento normativo, ejecucion air-gapped y una licencia comercial restrictiva que separa el uso academico gratuito del uso empresarial de pago. El tamano del repositorio figura como 0.0 GB en la informacion disponible, es decir, los pesos podrian no estar publicados o no estar indexados.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer decoder-only (Qwen2.5-7B-Instruct) |
-| Parametros totales | 7.000 millones (aproximado, heredado del modelo base) |
-| Parametros activos | no disponible (no es MoE) |
-| Longitud de contexto | no disponible en la informacion proporcionada (el modelo base Qwen2.5-7B-Instruct soporta 32.768 tokens; no confirmado para este ajuste) |
-| Tipos de cuantizacion | no disponible (el ajuste se realizo en NF4 de 4 bits; no se publican artefactos cuantizados) |
-| Idiomas soportados | ingles (en) e hindi (hi) |
-| Licencia | ExperimentLab Commercial Enterprise EULA (licencia "other") |
-| Formato de pesos | safetensors |
-| Tamano del repositorio | 0,0 GB (segun metadatos de Hugging Face) |
-| Metodo de entrenamiento | QLoRA 4-bit NF4, r=64, alpha=128, 7 proyecciones objetivo, via Unsloth / TRL |
-| Hardware de entrenamiento | 2x NVIDIA Tesla T4 (Kaggle) |
+| Arquitectura | Transformer decoder-only, heredada de Qwen2.5-7B-Instruct (detalles internos no disponibles en la model card) |
+| Parametros totales | 7B (segun nombre del modelo y modelo base Qwen2.5-7B-Instruct) |
+| Parametros activos | No aplica (no es MoE) |
+| Longitud de contexto | No disponible en la model card (el modelo base Qwen2.5-7B-Instruct soporta ventanas largas, pero no se especifica valor para este fine-tuning) |
+| Tipos de cuantizacion | No disponible oficialmente; el autor menciona cuantizacion GGUF y QLoRA en su oferta de servicios, pero no se publican artefactos |
+| Idiomas soportados | Ingles (en) e hindi (hi) |
+| Licencia | ExperimentLab Commercial Enterprise EULA (licencia "other"); uso academico/personal gratuito, uso comercial requiere licencia de pago |
+| Formato de pesos | Safetensors (etiqueta del repo); no se confirma disponibilidad real de pesos (tamano 0.0 GB) |
 
 ## Arquitectura y entrenamiento
+La arquitectura subyacente corresponde a un transformer decoder-only de tipo Qwen2.5-7B-Instruct, con 7.000 millones de parametros. El fine-tuning se realizo con tecnicas de adaptacion de bajo rango: QLoRA en 4 bits NormalFloat (NF4) con rango r=64, alpha=128 y 7 proyecciones objetivo, empleando las librerias Unsloth y TRL. El autor indica que el entrenamiento se llevo a cabo en dos GPU Tesla T4 alquiladas en Kaggle, lo que sugiere un presupuesto de computo modesto y un dataset de adaptacion de dominio relativamente compacto.
 
-La arquitectura es la del transformer decoder-only de Qwen2.5-7B-Instruct, sin modificaciones estructurales: atención con RoPE, capas densas y tokenizador multilingüe. El ajuste fino se realizó con QLoRA en precisión 4-bit NormalFloat, con rango 64, alpha 128 y siete proyecciones objetivo, empleando las librerías Unsloth y TRL sobre dos Tesla T4. No se especifica el número de tokens de entrenamiento, la composición exacta del corpus ni si se aplicaron fases de RLHF o DPO; la model card solo indica que se evaluó contra "1.000 preguntas estatutarias no vistas" y menciona un corpus curado de 1.000 elementos, lo que sugiere un conjunto de ajuste de tamaño reducido.
-
-La innovación declarada no es arquitectónica sino de despliegue: el modelo está diseñado para ejecutarse en modo air-gapped, completamente offline, en GPU locales o incluso CPU de borde, con el fin de evitar la fuga de datos de expedientes de clientes. La model card también describe una demo con Chainlit y RAG estatutario embebido que recupera cláusulas de BNS 2023, BNSS 2023, BSA 2023, GST y SARFAESI, aunque ese sistema de recuperación es una capa externa y no forma parte de los pesos del modelo.
+No se detallan en la informacion proporcionada el numero de tokens de entrenamiento, la composicion del corpus (aunque se habla de 1.000 preguntas estatutarias no vistas en evaluacion y de un "corpus curado"), ni si se aplicaron fases de RLHF, DPO o entrenamiento continuado adicionales. La especializacion se centra en tres cuerpos normativos indios de 2023 (BNS, BNSS, BSA) mas legislacion fiscal y mercantil (GST Act, SARFAESI, Negotiable Instruments Act). El autor tambien menciona un modulo de RAG que recupera clausulas estatutarias exactas antes de generar respuestas en el demo de Colab con interfaz Chainlit, aunque no se especifica si ese RAG forma parte del modelo o se gestiona externamente.
 
 ## Capacidades
-
-- Generación de texto conversacional en inglés e hindi, orientada a consultas jurídicas.
-- Mapeo y contraste entre secciones del IPC y las nuevas BNS/BNSS/BSA 2023 (por ejemplo, IPC 302 frente a BNS 103).
-- Razonamiento sobre procedimiento penal: fianzas, FIR cero, plazos procesales y umbrales estatutarios.
-- Recuperación de precedentes constitucionales de la Corte Suprema de India (según la evaluación declarada).
-- Consultas de derecho corporativo y tributario: condiciones de crédito fiscal (ITC) bajo la Sección 16(2) de la CGST, avisos y plazos de la Sección 138 de la Ley de Instrumentos Negociables.
-- Capacidad multilingüe limitada a inglés y hindi; no se declara soporte para otras lenguas indias.
-- No se documenta soporte de tool calling, function calling, agentes multi-paso, visión, audio ni modo de razonamiento explícito (thinking mode).
+- Generacion de texto conversacional en ingles e hindi, con foco en terminologia juridica india.
+- Mapeo entre secciones del Codigo Penal indio (IPC) y la nueva Bharatiya Nyaya Sanhita (BNS) 2023, por ejemplo IPC 302 / 420 / 376 frente a las nuevas secciones equivalentes.
+- Razonamiento sobre procedimiento penal segun BNSS 2023: fianza en juicio (seccion 479), Zero FIR (seccion 173), umbrales estatutarios.
+- Recuerdo de precedentes constitucionales y jurisprudencia del Tribunal Supremo de India.
+- Razonamiento estatutario sobre materias fiscales y mercantiles: GST (seccion 16(2) sobre IVA soportado), SARFAESI, seccion 138 de la Negotiable Instruments Act (aviso a 30 dias y ventana de subsanacion de 15 dias).
+- Capacidades multilingues limitadas a en/hi (no consta soporte de otros idiomas).
+- No consta soporte explicito de tool calling, function calling, agentes multi-paso, vision ni audio en la informacion disponible.
+- Modo "thinking" o etiquetas think: no mencionado en la model card.
 
 ## Casos de uso
-
-- Asistencia a estudiantes de derecho: el modelo responde consultas sobre la correspondencia entre IPC y BNS 2023, útil para cursos universitarios y preparación de oposiciones judiciales, uso permitido gratuitamente por la EULA.
-- Investigación académica en jurisprudencia india: permite experimentar con recuperación de precedentes constitucionales y razonamiento estatutario en entornos de laboratorio sin conexión.
-- Pilotos de atención jurídica en zonas rurales: su capacidad de ejecución offline en hardware modesto (incluso CPU de borde) permite desplegarlo en talukas con conectividad intermitente, siempre que exista licencia comercial.
-- Borradores internos de escritos y notas de procedimiento: con RAG sobre BNS/BNSS/BSA, un despacho podría generar resúmenes de secciones aplicables a un caso penal concreto, manteniendo los expedientes en local.
-- Formación interna de equipos legales: simulación de preguntas sobre fianzas bajo la Sección 479 de BNSS o FIR cero bajo la Sección 173, para capacitación de personal jurídico.
-- Consultas de cumplimiento tributario y corporativo: verificación de requisitos de ITC o de plazos de la Sección 138, integrado en un flujo con recuperación documental y revisión humana obligatoria.
-- Evaluación comparativa de modelos legales: referencia para investigadores que comparan ajustes de dominio sobre Qwen2.5 frente a otros modelos legales, dado que la model card publica métricas delta frente al base.
+- Asesoria juridica preliminar en despachos indios: el modelo puede explicar secciones concretas de BNS 2023, BNSS 2023 y BSA 2023 en ingles o hindi, con citas de seccion, reduciendo el tiempo de consulta manual del letrado. Es adecuado porque el fine-tuning se ha orientado especificamente a esos cuerpos normativos.
+- Atencion al ciudadano en juzgados y talukas: un asistente local podria responder preguntas sobre requisitos de fianza, procedimiento de FIR o umbrales legales sin conexion a Internet, encajando con el objetivo del autor de despliegue air-gapped en zonas sin infraestructura.
+- Traduccion y explicacion de conceptos legales ingles-hindi: dado el soporte bilingue del modelo, se puede emplear para generar resumenes o explicaciones de procedimientos judiciales en hindi para usuarios no angloparlantes.
+- Analisis preliminar de contratos mercantiles indios: el modelo conoce la Negotiable Instruments Act, GST y SARFAESI, por lo que puede asistir en la redaccion de avisos legales (por ejemplo, el aviso a 30 dias de la seccion 138) o en la identificacion de requisitos fiscales.
+- Soporte a estudiantes y oposiciones juridicas: la licencia permite uso academico y educativo gratuito, lo que facilita su uso en asignaturas de derecho indio, preparacion de examenes y estudios comparados IPC/BNS.
+- Evaluacion de riesgos legales internos en empresas: un equipo legal puede integrar el modelo en entornos auditados offline para clasificar consultas internas y derivar las que requieran asesoramiento humano, siempre con licencia comercial en vigor.
+- Generacion de borradores de opiniones legales con estructura estatutaria: el modelo puede producir esquemas de respuesta que citan secciones y precedentes, que despues se revisan manualmente; es util como primer borrador pero requiere verificacion humana por riesgo de alucinacion.
 
 ## Benchmarks y rendimiento
+Los unicos datos publicados en la model card son los de la evaluacion propia del autor sobre 1.000 preguntas estatutarias no vistas. No se proporcionan resultados de benchmarks estandar (MMLU, HumanEval, GSM8K) ni comparaciones externas independientes.
 
-La model card declara una evaluación sobre 1.000 preguntas estatutarias no vistas, comparando el modelo ajustado con Qwen2.5-7B base. Los datos proceden del autor y no se han verificado de forma independiente.
+| Dimension evaluada | Base Qwen 2.5 7B | Vidhi AI 7B Instruct | Delta |
+|---|---:|---:|---:|
+| BNS 2023 Penal Section Mapping (vs IPC 302/420/376) | 32,4 % | 88,2 % | +55,8 % |
+| BNSS Procedural Adjudication (Sec 479 Bail / Sec 173 Zero FIR) | 29,8 % | 85,6 % | +55,8 % |
+| Indian Constitutional Precedent Recall | 51,0 % | 84,3 % | +33,3 % |
+| Statutory Jurisprudence Reasoning (1K Curated Corpus) | 42,6 % | 87,9 % | +45,3 % |
 
-| Dimension del benchmark | Qwen2.5-7B base | Vidhi AI 7B Instruct | Delta |
-|---|---|---|---|
-| Mapeo de secciones BNS 2023 (vs IPC 302/420/376) | 32,4 % | 88,2 % | +55,8 pp |
-| Adjudicación procedimental BNSS (Sec. 479 fianza / Sec. 173 FIR cero) | 29,8 % | 85,6 % | +55,8 pp |
-| Recuperación de precedentes constitucionales (Corte Suprema de India) | 51,0 % | 84,3 % | +33,3 pp |
-| Razonamiento jurídico estatutario (corpus curado de 1.000) | 42,6 % | 87,9 % | +45,3 pp |
-
-No se publican resultados en benchmarks estándar de propósito general (MMLU, HumanEval, GSM8K) ni comparaciones con otros modelos legales.
+Estos datos proceden de la model card oficial y no han sido reproducidos por terceros. La model card los describe como "Certified" pero no adjunta metodologia detallada de evaluacion, prompt template ni protocolo de scoring.
 
 ## Requisitos de hardware
-
-- VRAM estimada para inferencia: aproximadamente 15-16 GB en FP16/BF16 para los 7.000 millones de parámetros; unos 5-6 GB en cuantización de 4 bits (estimación basada en el tamaño del modelo base, no publicada por el autor).
-- GPU recomendadas: A100, H100 o L40S para producción con concurrencia; RTX 4090 (24 GB) o RTX 3090 para FP16 en una sola tarjeta.
-- Cabe en GPU de consumo: sí, en RTX 4090/3090 en FP16 y en tarjetas de 8 GB con cuantización de 4 bits.
-- El autor declara ejecución en CPU de borde para escenarios air-gapped, aunque sin cifras de latencia.
-- Opciones de despliegue: vLLM, TGI, llama.cpp u Ollama para pesos convertidos a GGUF (no se publican artefactos GGUF en el repositorio); la demo oficial usa Chainlit con RAG.
-- Latencia y throughput: no disponibles.
+- VRAM estimada para inferencia: al ser un modelo de 7B, entre 14 y 16 GB en precision 16 bits, entre 5 y 6 GB en cuantizacion 4-bit, y entre 8 y 10 GB en 8-bit (estimaciones tipicas para un 7B; no publicadas por el autor).
+- GPU recomendadas: NVIDIA A100, H100, L40S o RTX 4090 para servir en produccion; Tesla T4 (16 GB) fue usado para el entrenamiento segun la model card, por lo que tambien es viable para inferencia en 4-bit.
+- Cabe en GPU de consumo: si, en tarjetas con 8-12 GB (RTX 3060 12 GB, RTX 4070, RTX 3080) usando cuantizacion 4-bit. No cabe holgadamente en tarjetas de 6 GB sin cuantizacion agresiva.
+- Opciones de despliegue: el autor menciona ejecucion offline en GPU locales y CPU de borde; vLLM, llama.cpp y Ollama son opciones tecnicas habituales para modelos Qwen2.5-7B, aunque no se publican artefactos GGUF en el repositorio (tamano 0.0 GB) y el autor ofrece servicios de cuantizacion GGUF bajo encargo.
+- Latencia y throughput: no disponible.
+- Restriccion de despliegue importante: copyright (c) 2026 Shreyansh Singh / ExperimentLab, y el propio autor certifica que el entrenamiento se realizo en Kaggle Dual Tesla T4, lo que conlleva limitaciones del entorno gratuito.
 
 ## Comparativa con modelos similares
 
 | Modelo | Parametros | Contexto | Enfoque | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| Vidhi AI 7B Instruct | 7B | no disponible | Derecho indio (BNS/BNSS/BSA) | EULA comercial de ExperimentLab | Hugging Face, repo de 0,0 GB |
-| Qwen2.5-7B-Instruct (base) | 7B | 32.768 tokens | Propósito general | Apache 2.0 | Hugging Face, ampliamente desplegado |
-| Modelos legales abiertos de propósito general | variable | variable | Derecho genérico, mayoritariamente anglosajón | variable (a menudo Apache 2.0 o MIT) | Hugging Face |
+| Vidhi AI 7B Instruct | 7B | No disponible | Derecho indio (BNS/BNSS/BSA, GST, SARFAESI) | ExperimentLab Commercial EULA (gratuita solo academica) | Repo HF con 0.0 GB y 0 descargas |
+| Qwen2.5-7B-Instruct (modelo base) | 7B | Ventana larga (valor exacto no confirmado en esta ficha) | Generalista, multilingue (mas de 29 idiomas) | Apache 2.0 (por defecto en la familia Qwen2.5) | Ampliamente disponible |
+| Modelos juridicos open source en ingles (por ejemplo, familia Legal-BERT o similares) | 100-500M tipicos en BERT legal | 512 tokens tipicos | Clasificacion y extraccion legal, no generacion | Apachi/Apache-like segun modelo | Disponible en HF |
+| Llama 3.1 8B Instruct | 8B | 128K (oficial) | Generalista | Llama 3.1 Community License | Disponible en HF |
 
-La comparativa directa con otros modelos legales específicos para India no está disponible en la información proporcionada. Frente a su base, Vidhi AI añade especialización de dominio pero pierde permisividad de licencia y carece de artefactos cuantizados publicados.
+Frente a los generalistas, Vidhi AI 7B destaca por el conocimiento especifico de BNS 2023, BNSS 2023, BSA 2023 y normativa fiscal india, mientras que su licencia comercial restrictiva y su escasa validacion externa son sus principales desventajas frente a modelos abiertos ampliamente auditados.
 
 ## Limitaciones y advertencias
-
-- Licencia restrictiva: el uso comercial, empresarial o en producción requiere una licencia EULA de pago de ExperimentLab; el despliegue comercial no autorizado está prohibido.
-- Los benchmarks son autodeclarados por el autor, con un corpus de evaluación de 1.000 preguntas y sin verificación independiente; deben tomarse con cautela.
-- Riesgo de alucinación jurídica: un ajuste QLoRA sobre un corpus pequeño puede producir referencias a secciones o precedentes inexistentes; toda salida requiere revisión por un profesional cualificado.
-- Cobertura idiomática limitada a inglés y hindi; no se declara soporte para bengalí, tamil, telugu u otras lenguas oficiales de India.
-- Longitud de contexto no documentada para este ajuste; el RAG de la demo es una capa externa, no una capacidad nativa del modelo.
-- Repositorio con 0,0 GB y cero descargas en el momento de la consulta: no hay evidencia de validación por la comunidad ni de artefactos GGUF publicados.
-- Sesgos potenciales derivados de los datos de ajuste, no documentados por el autor; el modelo no sustituye asesoramiento jurídico y no debe usarse como fuente normativa autoritativa.
-- No se documentan capacidades de tool calling ni de agentes, lo que limita su integración en pipelines automatizados complejos.
+- Sesgos conocidos: no se han documentado evaluaciones de sesgo en la model card; al especializarse en derecho indio, puede presentar sesgos hacia interpretaciones particulares o hacia la jurisprudencia mas representada en los datos.
+- Riesgo de alucinacion: alto en materia legal, como en cualquier LLM; el autor no publica tasas de alucinacion ni detalla el proceso de verificacion. Cualquier cita de seccion o sentencia debe verificarse con la fuente oficial.
+- Contexto e idiomas: solo se soportan ingles e hindi; no consta soporte de otras lenguas indigenas de India (por ejemplo, tamil, bengali, marathi) que suponen una gran parte del sistema judicial en las talukas.
+- Licencia restrictiva: el uso comercial, produccion, reventa cerrada o integracion empresarial requiere una licencia comercial de pago de ExperimentLab; el uso academico, educativo y personal es gratuito. La licencia es "other" y no es OSI-approved.
+- Proteccion de datos y "soberania": el autor defiende el despliegue air-gapped, pero no se publica ninguna certificacion de seguridad ni auditoria independiente (el servicio Tarkbench Proof es una oferta comercial de auditoria, no una certificacion existente).
+- Disponibilidad del modelo: el repositorio tiene 0 descargas, 0 likes y 0.0 GB de tamano, lo que sugiere que los pesos podrian no estar disponibles. Conviene descargar el modelo y comprobar la integridad antes de considerarlo en produccion.
+- Oferta en la model card: el documento mezcla informacion tecnica con material promocional de servicios comerciales (Tarkbench Fit, Tarkbench Proof, fine-tuning bajo encargo). No debe tratarse como evidencia tecnica independiente.
+- Hardware de entrenamiento muy modesto (dos Tesla T4) y dataset de evaluacion cerrado; sin protocolo de evaluacion detallado, los benchmarks publicados deben considerarse no verificados.
+- Incompatibilidades: aunque el modelo base soporta tool calling y agentes, no se confirma que esas capacidades sobrevivan al fine-tuning ni que esten validadas en Vidhi AI.
 
 ## Enlaces
-
-- Modelo en Hugging Face: https://huggingface.co/Experimentlab/Vidhi-AI-Instruct
-- Portal de licencias: https://experimentlab.in/licensing
-- Sitio del desarrollador: https://experimentlab.in
-- Demo en Google Colab (Chainlit + RAG estatutario): https://colab.research.google.com/gist/shreyansh001boy-tech/46a6c9e902e161ff947be68fc156e709/colab_demo_vidhi_7b.ipynb
-- Contacto de licencias empresariales: support@experimentlab.in
-- Contacto del fundador: shreyansh@experimentlab.in
-- Modelo base: https://huggingface.co/Qwen/Qwen2.5-7B-Instruct
+- Repositorio Hugging Face: https://huggingface.co/Experimentlab/Vidhi-AI-Instruct
+- Licencia (EULA): https://experimentlab.in/licensing
+- Sitio del autor: https://experimentlab.in
+- Demo interactivo en Google Colab (Chainlit): https://colab.research.google.com/gist/shreyansh001boy-tech/46a6c9e902e161ff947be68fc156e709/colab_demo_vidhi_7b.ipynb
+- CLI tarkbench (GitHub): https://github.com/shreyansh001boy-tech/tarkbench
+- Perfil GitHub del autor: https://github.com/shreyansh001boy-tech
+- Dataset de evaluacion (HF): https://huggingface.co/datasets/Experimentlab/tarkbench-starter-eval
+- Perfil HF del autor: https://huggingface.co/shreyansh12183
+- Contacto comercial: support@experimentlab.in
+- Contacto fundador: shreyansh@experimentlab.in

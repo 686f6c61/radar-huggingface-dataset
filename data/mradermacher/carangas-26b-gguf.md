@@ -2,49 +2,48 @@
 
 ## Resumen
 
-Carangas-26B-GGUF es la version cuantizada en formato GGUF del modelo Carangas-26B, desarrollado por Carangueijo-Labs y convertida por mradermacher. Se trata de un modelo de lenguaje de 26.070.385.152 parametros (aproximadamente 26B) orientado a conversacion, con soporte principal para portugues (incluida variante pt-br/brasil) e ingles, publicado bajo licencia Apache 2.0. El modelo base esta alojado en Hugging Face y esta etiquetado como compatible con endpoints y con arquitectura transformers.
+Carangas-26B-GGUF es la version cuantizada en formato GGUF del modelo Carangas-26B, desarrollado por Carangueijo-Labs y cuantizado por mradermacher. El modelo base cuenta con 26.070.385.152 parametros (26B) y esta orientado a tareas conversacionales y generacion de texto, con enfasis en portugues de Brasil (pt-br) e ingles. Su arquitectura se identifica en las etiquetas del repositorio como "looped-moe" (mixture of experts con bucles recurrentes), una variante poco habitual que combina el enrutamiento disperso con capas aplicadas de forma iterativa.
 
-La relevancia de esta ficha radica en que el formato GGUF permite ejecutar un modelo de 26B en hardware de consumo mediante cuantizacion, algo inviable con los pesos completos en precision nativa. Ademas, la licencia Apache 2.0 facilita su uso comercial sin restricciones adicionales, lo que lo hace interesante para despliegues en produccion orientados a mercados lusofonos. La informacion disponible sobre arquitectura interna, datos de entrenamiento y benchmarks es muy limitada: la model card del repositorio cuantizado es una plantilla generica de mradermacher que no detalla estas caracteristicas.
+El lanzamiento es relevante porque demuestra que modelos de 26B con arquitectura MoE bucleada pueden distribuirse en cuantizaciones GGUF desde 11 GB (Q2_K) hasta 27,9 GB (Q8_0), lo que permite su despliegue en hardware de consumo mediante llama.cpp, Ollama o motores compatibles con GGUF. La licencia Apache 2.0 facilita el uso comercial y la modificacion.
+
+El repositorio, publicado el 20 de diciembre de 2026 y actualizado el 22 de diciembre de 2026, acumula 2514 descargas y ocupa 190,5 GB en total, incluyendo todos los ficheros de cuantizacion y los complementos multimodales (mmproj).
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | no disponible (etiquetado como transformers; presumiblemente transformer decoder-only, sin confirmar) |
-| Parametros totales | 26.070.385.152 (~26B) |
-| Parametros activos | no disponible (no se indica que sea MoE) |
+| Arquitectura | looped-moe (mixture of experts con capas bucleadas), segun etiquetas del repositorio |
+| Parametros totales | 26.070.385.152 (26B) |
+| Parametros activos | no disponible |
 | Longitud de contexto | no disponible |
-| Tipos de cuantizacion | Q2_K, Q3_K_S, Q3_K_M, Q3_K_L, Q4_K_S, Q4_K_M, Q5_K_S, Q5_K_M, Q6_K, Q8_0, IQ4_XS, x-f16, mmproj-Q8_0, mmproj-f16 |
-| Idiomas soportados | pt (portugues, pt-br/brasil), en (ingles) |
+| Tipos de cuantizacion | Q2_K, Q3_K_S, Q3_K_M, Q3_K_L, IQ4_XS, Q4_K_S, Q4_K_M, Q5_K_S, Q5_K_M, Q6_K, Q8_0; complementos mmproj en f16 y Q8_0 |
+| Idiomas soportados | portugues (pt, pt-br) e ingles (en) |
 | Licencia | Apache 2.0 |
-| Formato de pesos | GGUF (repositorio cuantizado); el modelo base en transformers/safetensors presumiblemente |
+| Formato de pesos | GGUF (safetensors no disponible en este repo; modelo base en formato transformers) |
 
 ## Arquitectura y entrenamiento
 
-No se dispone de informacion sobre la arquitectura interna del modelo base Carangas-26B: la model card del repositorio cuantizado no describe si se trata de un transformer denso, un MoE o una arquitectura hibrida. El unico dato estructural es el numero total de parametros (26.070.385.152) y la etiqueta de libreria `transformers`, que sugiere una implementacion estandar de transformers compatible con Hugging Face. Tampoco se documentan el numero de tokens de entrenamiento, la composicion del dataset, ni si se aplicaron tecnicas de alineacion como RLHF, DPO o SFT.
+La arquitectura se etiqueta como "looped-moe", lo que indica un diseno de mezcla de expertos en el que determinadas capas se ejecutan repetidamente. No se dispone de informacion sobre el numero de parametros activos por token, la distribucion de expertos, el numero de bucles ni la configuracion de atencion. El modelo base, Carangueijo-Labs/Carangas-26B, esta en formato transformers y sirve como origen de estas cuantizaciones estaticas.
 
-La contribucion tecnica verificable de este repositorio es la cuantizacion en formato GGUF realizada por mradermacher, que genera versiones estaticas de distintos niveles de precision (desde Q2_K hasta Q8_0, mas variantes IQ4_XS y x-f16). La model card indica que no hay cuantizaciones ponderadas/imatrix disponibles en el momento de la publicacion, y que el autor no ha planificado generarlas salvo peticion mediante discusion comunitaria. El repositorio incluye tambien ficheros mmproj (Q8_0 y f16), lo que sugiere que el modelo base podria tener capacidades multimodales, aunque no se detalla en la informacion disponible.
+No hay datos disponibles sobre el volumen de tokens de entrenamiento, la composicion del dataset, el uso de RLHF, DPO u otras tecnicas de alineacion, ni sobre innovaciones tecnicas especificas. El repositorio incluye complementos multimodales (mmproj), lo que sugiere soporte de entrada visual en el modelo base, aunque la model card del cuantizador no lo detalla.
 
 ## Capacidades
 
-- Generacion de texto conversacional en portugues (pt-br/brasil) e ingles, segun las etiquetas del repositorio.
-- Etiquetado como `conversational`, lo que indica orientacion a dialogo multi-turno.
-- Posible soporte multimodal: el repositorio incluye ficheros `mmproj` (multi-modal supplement), aunque la model card no describe que modalidades cubre.
-- Compatibilidad con endpoints (etiqueta `endpoints_compatible`), lo que facilita su despliegue mediante APIs compatibles con el ecosistema Hugging Face.
-- Soporte de tool calling / function calling: no disponible en la informacion proporcionada.
-- Capacidades de agentes y razonamiento multi-paso: no disponible.
-- Modo thinking: no disponible.
-- Capacidades de codigo, matematicas o vision: no disponibles explicitamente.
+- Generacion de texto conversacional, segun la etiqueta "conversational" del repositorio.
+- Enfasis en portugues de Brasil (pt-br) e ingles, con etiquetas "brazil" y "portuguese".
+- Capacidad multimodal probable, dado que se proporcionan ficheros mmproj (f16 y Q8_0) como complemento multimodal, aunque las modalidades exactas no estan documentadas.
+- Compatible con endpoints (etiqueta "endpoints_compatible").
+- Soporte de tool calling, function calling, modo thinking o razonamiento multi-paso: no disponible.
+- Capacidades de codigo, matematicas o agentes: no disponible.
 
 ## Casos de uso
 
-- Atencion al cliente en portugues de Brasil: el modelo esta etiquetado como conversacional y soporta pt-br, por lo que puede gestionar dialogos multi-turno con usuarios lusofonos. La longitud de contexto no esta documentada, por lo que el diseno de la ventana de conversacion debe validarse en pruebas previas.
-- Asistentes de soporte tecnico bilingues (pt/en): la combinacion de idiomas portugues e ingles permite atender a usuarios en ambos idiomas con un unico modelo desplegado.
-- Despliegue local en hardware de consumo: las cuantizaciones Q2_K (11,0 GB) y Q4_K_M permiten ejecutar el modelo en GPUs con 12-16 GB de VRAM mediante llama.cpp u Ollama, algo inviable con los pesos completos.
-- Prototipado rapido de aplicaciones conversacionales: la licencia Apache 2.0 y el formato GGUF facilitan pruebas sin coste de licencia y con despliegue sencillo en entornos de desarrollo.
-- Generacion de contenido en portugues: el modelo puede redactar textos, resumenes y respuestas en pt-br, aprovechando su orientacion al mercado brasileno.
-- Integracion en pipelines con endpoints compatibles: la etiqueta `endpoints_compatible` permite exponer el modelo como servicio HTTP en infraestructura existente, aunque el rendimiento real debe medirse en produccion.
-- Evaluacion comparativa de cuantizaciones: el repositorio ofrece multiples niveles (Q2_K a Q8_0, IQ4_XS) para medir el compromiso entre tamano, calidad y latencia en un modelo de 26B.
+- Atencion al cliente en portugues de Brasil: el modelo esta orientado a conversacion en pt-br, por lo que puede desplegarse como chatbot de soporte para mercados brasileiros con llama.cpp o Ollama.
+- Asistentes conversacionales locales: las cuantizaciones Q4_K_M (17,6 GB) y Q5_K_M (20,0 GB) permiten ejecutar el modelo en GPUs de consumo de gama alta o en configuraciones con memoria unificada.
+- Traduccion y generacion de contenido bilingue portugues-ingles: el soporte declarado de pt y en lo hace adecuado para tareas de redaccion y adaptacion de textos entre ambos idiomas.
+- Prototipado e investigacion de arquitecturas MoE bucleadas: al ser una cuantizacion GGUF de un modelo "looped-moe", sirve para experimentar con su comportamiento en motores de inferencia locales sin necesidad de infraestructura de gran escala.
+- Despliegue en entornos con recursos limitados: la version Q2_K (11 GB) permite probar el modelo en GPUs de 16 GB o sistemas con RAM suficiente, a costa de calidad.
+- Analisis multimodal experimental: los ficheros mmproj habilitan entrada de imagenes en motores que soporten GGUF multimodal, aunque la documentacion al respecto es limitada.
 
 ## Benchmarks y rendimiento
 
@@ -52,43 +51,42 @@ No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: para la cuantizacion Q2_K (11,0 GB de fichero) se requiere aproximadamente 12 GB de VRAM; para Q4_K_M se estima en torno a 15-17 GB; para Q8_0, alrededor de 28-30 GB. Estas cifras son estimaciones basadas en el tamano de los ficheros, no datos oficiales.
-- GPU recomendadas: para cuantizaciones bajas (Q2_K, Q3_K_M), GPUs consumer como RTX 3060 12 GB, RTX 4070 12 GB o RTX 4080 16 GB; para Q4_K_M, RTX 4090 24 GB o A6000 48 GB; para Q8_0, A100 40/80 GB o H100.
-- Cabe en GPU consumer: si, en cuantizaciones Q2_K a Q4_K_M segun la VRAM disponible.
-- Opciones de despliegue: llama.cpp, Ollama, y servidores compatibles con GGUF; el modelo base (no cuantizado) puede servirse con vLLM o TGI si se dispone de hardware suficiente, aunque no se documenta compatibilidad explicita.
+- VRAM estimada para inferencia: entre 11 GB (Q2_K) y 27,9 GB (Q8_0) solo para los pesos; hay que anadir overhead de contexto KV y buffers.
+- Cuantizaciones recomendadas por el autor: Q4_K_S (16,2 GB) y Q4_K_M (17,6 GB), marcadas como "fast, recommended"; Q6_K (23,6 GB) y Q8_0 (27,9 GB) para maxima calidad.
+- GPU recomendadas: no disponible de forma explicita; por tamano, Q4_K_M encaja en GPUs de 24 GB (RTX 4090, A10G) con margen ajustado; Q8_0 requiere 32 GB o mas (A100 40GB, H100).
+- Cabe en consumer GPU: si, en RTX 4090 (24 GB) con cuantizaciones hasta Q5_K_M (20,0 GB) dejando margen para contexto; Q6_K y Q8_0 requieren memoria superior.
+- Opciones de despliegue: llama.cpp, Ollama y otros motores compatibles con GGUF; el modelo base puede servirse con transformers.
 - Latencia y throughput estimados: no disponible.
+- Complementos multimodales: mmproj-f16 (0,7 GB) y mmproj-Q8_0 (0,4 GB) anaden requisitos minimos de memoria.
 
 ## Comparativa con modelos similares
 
-No se dispone de datos de rendimiento ni de arquitectura detallada del modelo base, por lo que no es posible establecer una comparativa rigurosa con alternativas de la misma categoria. A modo orientativo, se comparan caracteristicas verificables con modelos de tamano similar:
+| Modelo | Parametros | Contexto | Licencia | Formato | Notas |
+|---|---|---|---|---|---|
+| Carangas-26B-GGUF | 26B | no disponible | Apache 2.0 | GGUF | Cuantizacion estatica de Carangueijo-Labs/Carangas-26B |
+| Carangueijo-Labs/Carangas-26B | 26B | no disponible | Apache 2.0 | transformers | Modelo base; mismos parametros |
+| Carangas-26B-i1-GGUF | 26B | no disponible | Apache 2.0 | GGUF | Cuantizaciones ponderadas/imatrix del mismo modelo base, por mradermacher |
 
-| Modelo | Parametros | Contexto | Licencia | Formato GGUF disponible |
-|---|---|---|---|---|
-| Carangas-26B-GGUF | ~26B | no disponible | Apache 2.0 | Si (multiples cuantizaciones) |
-| Gemma 2 27B | 27B | 8K | Gemma Terms | Si (comunidad) |
-| Mistral Small 24B | 24B | 32K | Apache 2.0 | Si (comunidad) |
-| Qwen2.5 32B | 32B | 128K | Apache 2.0 (variantes) | Si (comunidad) |
-
-La comparativa de rendimiento no esta disponible al no existir benchmarks publicados en la informacion proporcionada.
+No se dispone de datos de rendimiento para comparar con alternativas de otros autores de tamano o tarea equivalente.
 
 ## Limitaciones y advertencias
 
-- Sesgos conocidos: no disponibles; no se documenta la composicion del dataset de entrenamiento ni procesos de mitigacion de sesgos.
-- Riesgo de alucinacion: no cuantificado; al no haber benchmarks ni evaluaciones publicadas, no es posible estimar la tasa de alucinacion.
-- Limitaciones de contexto o idioma: la longitud de contexto no esta documentada. El soporte linguistico se limita a portugues (pt-br) e ingles; no se garantiza calidad en otros idiomas.
-- Restricciones de licencia: Apache 2.0 permite uso comercial, modificacion y redistribucion con atribucion y sin garantias; es una licencia permisiva, pero conviene revisar las obligaciones de notificacion.
-- Caveats para produccion: la model card del repositorio cuantizado es una plantilla generica de mradermacher y no documenta el comportamiento del modelo, su tokenizador, su plantilla de chat ni su contexto maximo. Antes de usar en produccion es imprescindible consultar la model card del modelo base (Carangueijo-Labs/Carangas-26B) y validar el comportamiento real con pruebas propias.
-- Las cuantizaciones de baja precision (Q2_K, Q3_K_S) degradan la calidad de forma notable; se recomienda Q4_K_M o superior para uso en produccion.
-- No hay cuantizaciones ponderadas/imatrix disponibles en el momento de la publicacion, lo que puede afectar la calidad de las cuantizaciones de baja precision.
-- El repositorio registra 0 descargas y 0 likes en el momento de la consulta, lo que indica una adopcion muy limitada y ausencia de validacion comunitaria.
-- La fecha de creacion del repositorio (2026-12-20) es posterior a la fecha actual en algunos contextos; debe verificarse la vigencia de los datos.
+- Sesgos conocidos: no disponible; al estar entrenado principalmente en portugues de Brasil e ingles, el rendimiento en otros idiomas puede degradarse.
+- Riesgo de alucinacion: no cuantificado; no hay evaluaciones publicadas.
+- Limitaciones de contexto o idioma: solo se declaran pt y en; la longitud de contexto no esta documentada.
+- Restricciones de licencia: Apache 2.0 permite uso comercial, pero conviene verificar los terminos del modelo base Carangueijo-Labs/Carangas-26B.
+- Las cuantizaciones de baja precision (Q2_K, Q3_K) degradan la calidad; el autor recomienda Q4_K_S o Q4_K_M para uso general.
+- La documentacion sobre arquitectura "looped-moe", parametros activos y capacidades multimodales es escasa; en produccion conviene validar el comportamiento real antes de desplegar.
+- El repositorio ocupa 190,5 GB en total, por lo que la descarga completa es costosa; conviene seleccionar solo la cuantizacion necesaria.
 
 ## Enlaces
 
-- Repositorio Hugging Face (cuantizado): https://huggingface.co/mradermacher/Carangas-26B-GGUF
+- Repositorio Hugging Face: https://huggingface.co/mradermacher/Carangas-26B-GGUF
 - Modelo base: https://huggingface.co/Carangueijo-Labs/Carangas-26B
-- Pagina de resumen de cuantizaciones del autor: https://hf.tst.eu/model#Carangas-26B-GGUF
-- FAQ y peticiones de cuantizacion de mradermacher: https://huggingface.co/mradermacher/model_requests
-- Guia de uso de ficheros GGUF (README de TheBloke): https://huggingface.co/TheBloke/KafkaLM-70B-German-V0.1-GGUF
-- Grafica comparativa de cuantizaciones (ikawrakow): https://www.nethype.de/huggingface_embed/quantpplgraph.png
-- Notas sobre cuantizaciones (Artefact2): https://gist.github.com/Artefact2/b5f810600771265fc1e39442288e8ec9
+- Cuantizaciones ponderadas/imatrix: https://huggingface.co/mradermacher/Carangas-26B-i1-GGUF
+- Pagina de resumen y descargas: https://hf.tst.eu/model#Carangas-26B-GGUF
+- Solicitudes de cuantizacion: https://huggingface.co/mradermacher/model_requests
+- Referencia sobre uso de GGUF: https://huggingface.co/TheBloke/KafkaLM-70B-German-V0.1-GGUF
+- Analisis de tipos de cuantizacion: https://gist.github.com/Artefact2/b5f810600771265fc1e39442288e8ec9
+- Grafica comparativa de cuantizaciones: https://www.nethype.de/huggingface_embed/quantpplgraph.png
+- Empresa del cuantizador: https://www.nethype.de/

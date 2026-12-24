@@ -2,80 +2,93 @@
 
 ## Resumen
 
-Solstice Ada Wong LoRA es un adaptador LoRA de bajo rango (rank 16) desarrollado por ThalisAI (thalismind) para el modelo de generacion de imagenes Solstice 62M, una red text-to-image especializada en sprites pixel art de 32x32 pixeles. El adaptador anade la capacidad de generar al personaje Ada Wong (de la saga Resident Evil) con su caracteristico corte bob negro y sus atuendos canonicos, manteniendo la estetica pixel art del modelo base.
+Solstice Ada Wong LoRA es un adaptador LoRA para generacion de sprites y retratos en pixel art de 32x32, creado por ThalisAI y montado sobre el modelo base ThalisAI/solstice-62m-pixel-art (62 millones de parametros). El adaptador permite generar a Ada Wong, personaje de Resident Evil, en seis conjuntos de ropa distintos, con proporciones de videojuego o de pelicula, tanto en cuerpo completo como en retrato.
 
-El LoRA fue entrenado sobre 182 sprites sinteticos de 32x32 RGBA generados con Krea 2 Turbo y el LoRA de pixel art del mismo autor. Su interes practico radica en que permite controlar dos proporciones distintas (estilo videojuego clasico y estilo cinematografico) mediante palabras clave en el prompt, algo poco comun en adaptadores de este tamano. El adaptador ocupa un espacio minimo y esta pensado para ejecutarse en GPU de consumo.
+El adaptador se distribuye en formato safetensors (fp32 y bf16) y funciona con la variante Regular y Turbo del modelo base, con una fuerza recomendada de 1.0 y el nombre del personaje al inicio del prompt. Su relevancia es acotada: se trata de un ejemplo practico de personalizacion de un modelo de difusion pequeno para un personaje concreto, con documentacion detallada del proceso de entrenamiento y del drift introducido sobre el modelo base.
 
-La relevancia actual del modelo es limitada pero especifica: se trata de un adaptador de nicho para generacion de sprites de personajes concretos, con licencia Apache 2.0 en los pesos (aunque la propiedad intelectual del personaje pertenece a Capcom). Es util como ejemplo de LoRA de bajo coste sobre modelos pequenos de difusion.
+El modelo fue creado el 16 de diciembre de 2026 y actualizado el 19 de diciembre de 2026. No registra descargas ni likes en el momento de la consulta.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | LoRA (rank 16) sobre modelo base text-to-image Solstice 62M |
-| Parametros totales | No disponible (adaptador LoRA de rank 16; el modelo base tiene 62M) |
+| Arquitectura | LoRA (adaptador de bajo rango) sobre modelo de difusion text-to-image de 62 M de parametros |
+| Parametros totales | No disponible para el adaptador; modelo base de 62 M de parametros |
 | Parametros activos | No aplica (no es MoE) |
 | Longitud de contexto | No aplica (modelo text-to-image) |
-| Tipos de cuantizacion | fp32 y bf16 (dos ficheros safetensors) |
-| Idiomas soportados | No disponible (prompts en ingles segun los ejemplos de la model card) |
-| Licencia | Apache 2.0 para los pesos; derechos del personaje sujetos a la titularidad de Capcom |
+| Tipos de cuantizacion | Pesos en fp32 y bf16; cuantizaciones adicionales no disponibles |
+| Idiomas soportados | No disponible |
+| Licencia | Apache 2.0 (pesos del adaptador) |
 | Formato de pesos | safetensors (`ada-wong.safetensors` en fp32 y `ada-wong.bf16.safetensors` en bf16) |
 
 ## Arquitectura y entrenamiento
 
-El adaptador es un LoRA de rango 16 aplicado sobre el modelo base Solstice 62M (release d62-1211, variante Regular). El modelo base es un text-to-image de 62 millones de parametros especializado en sprites pixel art de 32x32 pixeles. El LoRA se aplica unicamente a los pesos de la release d62-1211; segun la model card tambien funciona sobre las variantes Turbo, donde el efecto puede ser mas intenso y conviene reducir la fuerza.
+El adaptador es un LoRA de rango y alpha 16 aplicado a las capas de atencion y MLP del modelo base Solstice 62M, un modelo de difusion text-to-image entrenado para pixel art de 32x32. El entrenamiento se realizo sobre 304 sprites sinteticos generados con Krea 2, de los cuales 266 se usaron para entrenar (incluidos 84 retratos) y 38 quedaron como conjunto de retencion. Se aplico una preservacion previa del 50% para reducir el olvido de las capacidades originales del modelo base.
 
-El entrenamiento se realizo con 208 sprites 32x32 RGBA generados localmente con Krea 2 Turbo text-to-image y el LoRA de pixel art del propio autor, a partir de prompts que nombran al personaje. De ellos, 182 se usaron para entrenar el adaptador. Las captions de entrenamiento incluyen palabras clave de atuendo y de proporcion (`game proportions` y `film proportions`), lo que permite condicionar la silueta del sprite. No se dispone de informacion sobre el numero de pasos, learning rate, funcion de perdida ni si hubo etapas de RLHF o DPO (no aplica en un LoRA de difusion).
+El entrenamiento se detuvo en el paso 1.500 de 2.000. La perdida de validacion evoluciono de 0,1064 a 0,0650. Sobre 256 sprites ordinarios sin el nombre del personaje en el prompt, la perdida aumento un 3,59% respecto al modelo base, una medida de drift y no de fidelidad al personaje. No se detalla el regimen de aprendizaje, el optimizador ni el numero de tokens o imagenes vistas por epoca mas alla de los datos indicados.
 
 ## Capacidades
 
-- Generacion de sprites pixel art de 32x32 del personaje Ada Wong a partir de prompts en texto.
-- Control de proporciones mediante palabras clave: `game proportions` (cabeza grande, cuerpo corto, estilo sprite clasico) y `film proportions` (figura esbelta, cabeza pequena).
-- Soporte de cuatro atuendos de entrenamiento: vestido rojo con abertura lateral, mono de cuero negro con bufanda roja, vestido de punto rojo con cuello alto y gabardina beige.
-- Vistas frontales, tres cuartos, laterales y traseras, tanto en cuerpo completo como en retrato de cabeza y hombros.
-- Funciona en combinacion con el modelo base Solstice 62M Regular y Turbo.
-- No dispone de tool calling, agentes, razonamiento multi-paso ni capacidades multilingues documentadas (es un modelo de generacion de imagen, no de texto).
+- Generacion de sprites en pixel art de 32x32 de Ada Wong en seis conjuntos de ropa: vestido rojo sin mangas con abertura lateral, vestido de punto rojo con cuello alto, gabardina beige sobre camisa negra, mono de cuero negro con bufanda roja, vestido rojo con cuello halter y minivestido negro con espalda baja.
+- Soporte de dos proporciones: `game proportions` (cabeza mas grande y cuerpo mas corto) y `film proportions` (figura mas alta), ademas de retratos sin modificador de proporcion.
+- Generacion de vistas de cuerpo completo y retratos en vistas frontal, trasera, de tres cuartos y de perfil.
+- Control de poses y encuadre mediante texto: cuerpo completo, de pie, vista frontal, mirando al espectador.
+- Compatibilidad con las variantes Regular y Turbo del modelo base.
+- Inyeccion de estilo por el prompt: un vestido rojo puede evocar el corte bob de Ada aun sin mencionar su nombre.
+- No se documenta soporte de tool calling, razonamiento multi-paso, agentes, vision de entrada ni audio.
 
 ## Casos de uso
 
-- Prototipado rapido de sprites para videojuegos indie: el LoRA permite generar variantes de un personaje concreto en segundos, con control de proporcion y atuendo, para iterar sobre disenos antes de pasar a pixel art manual.
-- Creacion de assets para juegos de rol o aventuras conversacionales: se pueden generar retratos de cabeza y hombros del personaje con distintas expresiones o encuadres para dialogos.
-- Generacion de hojas de personaje (character sheets) en multiples vistas: combinando vistas frontales, laterales y traseras con el mismo prompt se obtienen referencias coherentes para modelado o animacion.
-- Pruebas de concepto de pipelines text-to-image sobre modelos pequenos: sirve como caso de estudio para evaluar LoRAs de bajo rango sobre modelos de 62M en entornos con recursos limitados.
-- Educacion y demos de fine-tuning: el adaptador es un ejemplo compacto y reproducible de como entrenar un LoRA de personaje sobre un modelo de difusion pequeno con datos sinteticos.
-- Integracion en ComfyUI mediante el nodo LoRA de Pixel Art Nodes, para flujos de trabajo de generacion de sprites por lotes con control de semilla y fuerza del adaptador.
+- Generacion de sprites para prototipos de videojuegos 2D: el adaptador produce sprites de 32x32 de un personaje concreto en varias ropas y vistas, lo que permite poblar un catalogo de assets coherente sin dibujar cada pose a mano.
+- Creacion de retratos de dialogo para juegos indie: el modo retrato con vistas de tres cuartos y frente cubre las necesidades tipicas de una ventana de dialogo en un RPG de pixel art.
+- Pruebas de concepto de personajes con derechos: el repositorio sirve como demostracion tecnica de personalizacion de un modelo de difusion pequeno con LoRA, replicable con personajes propios.
+- Pipelines de generacion de assets por lotes: al ejecutarse con `generate.py` y parametros de semilla, se puede automatizar la generacion de conjuntos de imagenes para validar coherencia de estilo y vestuario.
+- Investigacion sobre drift y preservacion previa: el repositorio documenta perdida de validacion y drift medido sobre el modelo base, lo que lo convierte en un caso de estudio reproducible sobre regularizacion en LoRA.
+- Integracion en ComfyUI: mediante el nodo LoRA de Pixel Art Nodes, el adaptador se puede encadenar en flujos de trabajo de generacion de pixel art con otros controles de estilo y encuadre.
+- Comparacion de variantes Regular y Turbo: permite evaluar en la practica el compromiso entre calidad y velocidad de muestreo de ambas variantes del modelo base sobre un mismo personaje.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible. La model card reporta una metrica cualitativa: sobre 256 sprites ordinarios no vistos, el LoRA incrementa la perdida del modelo base en un 2,72 % cuando el prompt no nombra al personaje, lo que indica cierto grado de deriva (drift) sobre prompts no relacionados.
+No se han publicado resultados de benchmarks en la informacion disponible. Los unicos datos cuantitativos del entrenamiento son la perdida de validacion (0,1064 a 0,0650) y el drift del 3,59% sobre 256 sprites ordinarios sin el nombre del personaje.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: entre 1,0 y 1,4 GB de GPU si se usa el text encoder `prism-60m` (Solstice Prism 60M) en lugar del text encoder por defecto, que esta restringido (gated).
-- GPU recomendadas: cualquier GPU de consumo con al menos 2 GB de VRAM es suficiente; el modelo base de 62M y el LoRA de rank 16 son muy ligeros.
-- Cabe en GPU de consumo: si, practicamente en cualquier GPU moderna (RTX 3060, RTX 4060, RTX 4090, incluso integradas con suficiente memoria).
-- Opciones de despliegue: script `generate.py` del repositorio de Solstice 62M; nodo LoRA de Pixel Art Nodes para ComfyUI. No se documentan vLLM, llama.cpp, Ollama ni TGI (no aplican a un modelo de difusion de este tipo).
-- Latencia y throughput estimados: no disponibles en la informacion proporcionada.
+- VRAM estimada no disponible de forma explicita en la informacion proporcionada. Con un modelo base de 62 M de parametros y un LoRA de rango 16, el consumo de memoria es bajo y cabe con holgura en GPU de consumo.
+- GPU recomendadas: no disponibles. Por el tamano del modelo base, cualquier GPU consumer con al menos 4-6 GB de VRAM deberia ser suficiente segun la resolucion de muestreo, aunque no se aporta una cifra confirmada.
+- Cabe en consumer GPU: si, por el tamano del modelo base; no se especifican modelos concretos.
+- Opciones de despliegue: script `generate.py` del repositorio del modelo base y nodo LoRA de Pixel Art Nodes para ComfyUI. Compatibilidad con vLLM, llama.cpp, Ollama o TGI no aplica ni se documenta para un modelo de difusion de imagenes.
+- Latencia y throughput: no disponibles.
 
 ## Comparativa con modelos similares
 
-No disponible. No se han encontrado en la informacion proporcionada modelos comparables de la misma categoria (LoRAs de personaje sobre modelos text-to-image de pixel art de ~62M). Como referencia interna, el propio autor publica otros LoRAs para Solstice 62M bajo la misma etiqueta `base_model:adapter:ThalisAI/solstice-62m-pixel-art`, pero no se dispone de datos comparativos de rendimiento.
+| Modelo | Tipo | Parametros | Contexto / resolucion | Licencia | Estado |
+|---|---|---|---|---|---|
+| ThalisAI/solstice-ada-wong-lora | LoRA sobre modelo de difusion text-to-image | 62 M (modelo base) | Sprites 32x32 | Apache 2.0 (adaptador) | Publicado, 0 descargas |
+| ThalisAI/solstice-62m-pixel-art | Modelo de difusion text-to-image | 62 M | Sprites 32x32 | No disponible | Modelo base |
+| Krea-2-Pixel-Art-LoRAs | LoRA de pixel art sobre Krea 2 | No disponible | No disponible | No disponible | Repositorio de referencia de estilo |
+| Otros modelos de difusion generalistas (p. ej. Stable Diffusion) | Difusion text-to-image | No disponible | No disponible | No disponible | No comparable en resolucion |
+
+No se dispone de datos de rendimiento ni de parametros de los modelos alternativos en la informacion proporcionada, por lo que la comparativa se limita a tipo, tamano conocido y licencia.
 
 ## Limitaciones y advertencias
 
-- Sesgos conocidos: no documentados en la model card; al entrenarse con datos sinteticos de un unico personaje, el adaptador puede sesgar la generacion hacia rasgos de Ada Wong incluso en prompts no relacionados.
-- Riesgo de alucinacion: no aplica en el sentido de texto, pero si en el de fidelidad visual; las vistas traseras pueden salir mirando al espectador y los detalles pequenos varian entre semillas.
-- Deriva sobre prompts no relacionados: en 256 sprites no vistos sin el nombre del personaje, el LoRA aumenta la perdida del modelo base un 2,72 %.
-- Limitaciones de contexto o idioma: los prompts de ejemplo estan en ingles; no se documenta soporte multilingue.
-- Restricciones de licencia: los pesos se publican bajo Apache 2.0, pero el personaje Ada Wong es propiedad intelectual de Capcom; el uso comercial de imagenes generadas con la identidad del personaje puede estar sujeto a restricciones ajenas a la licencia del modelo.
-- Caveat para produccion: el LoRA solo encaja con los pesos de la release d62-1211 de Solstice 62M; en las variantes Turbo el efecto puede ser mas fuerte y requiere bajar la fuerza del adaptador. El text encoder por defecto esta restringido (gated), por lo que en entornos sin acceso hay que usar `prism-60m`.
+- Riesgo legal sobre el personaje: Ada Wong pertenece a Capcom. El repositorio no esta afiliado ni respaldado por Capcom y la licencia Apache 2.0 de los pesos no concede derechos sobre el personaje, el nombre ni la imagen. El uso comercial del personaje puede requerir autorizacion de Capcom.
+- Licencia: los pesos del adaptador se distribuyen bajo Apache 2.0, pero las licencias de Krea 2 y del LoRA de pixel art aplican por separado a esas herramientas.
+- Entrenamiento solo con imagenes sinteticas: no se usaron fotogramas de juego ni imagenes con derechos de autor; el parecido con el personaje depende de la generacion sintetica y puede ser limitado.
+- Fase de entrenamiento incompleta: el adaptador se detuvo en el paso 1.500 de 2.000, por lo que no es el resultado de un entrenamiento finalizado.
+- Drift medido: la perdida sobre sprites ordinarios sin el nombre aumento un 3,59% respecto al modelo base, lo que indica una deriva leve pero real en prompts no relacionados.
+- Confusion entre atuendos: los dos vestidos rojos (manga sin y halter) pueden resultar similares en retratos; la diferencia se aprecia mejor en las vistas de cuerpo completo.
+- Activacion accidental: un vestido rojo puede evocar el corte bob de Ada sin mencionar su nombre, lo que puede introducir sesgos de estilo no deseados.
+- Configuracion de prompt sensible: el adaptador recomienda fuerza 1.0 y el nombre del personaje al inicio; no se documenta el comportamiento fuera de ese rango.
+- Idiomas soportados no disponibles: no hay informacion sobre el idioma de los prompts, aunque los ejemplos estan en ingles.
+- No se documentan sesgos demograficos, limites de contexto ni evaluaciones de seguridad del adaptador.
 
 ## Enlaces
 
-- Hugging Face del LoRA: https://huggingface.co/ThalisAI/solstice-ada-wong-lora
-- Modelo base Solstice 62M: https://huggingface.co/ThalisAI/solstice-62m-pixel-art
-- Text encoder Solstice Prism 60M: https://huggingface.co/ThalisAI/solstice-prism-60m-t5gemma2b
-- LoRAs de pixel art para Krea 2: https://huggingface.co/ThalisAI/Krea-2-Pixel-Art-LoRAs
-- Nodos de ComfyUI: https://github.com/thalismind/comfyui-pixel-art-nodes
-- Repositorio del autor: https://github.com/thalismind
-- Listado de todos los LoRAs para Solstice 62M: https://huggingface.co/models?other=base_model:adapter:ThalisAI/solstice-62m-pixel-art
+- Repositorio en Hugging Face: https://huggingface.co/ThalisAI/solstice-ada-wong-lora
+- Modelo base: https://huggingface.co/ThalisAI/solstice-62m-pixel-art
+- LoRA de pixel art de Krea 2: https://huggingface.co/ThalisAI/Krea-2-Pixel-Art-LoRAs
+- Repositorio de nodos para ComfyUI: https://github.com/thalismind/comfyui-pixel-art-nodes
+- LoRA Atlas: https://thalismind.github.io/solstice-lora-atlas/#lora=ada-wong
+- Embedding Atlas: https://thalismind.github.io/solstice-embedding-atlas/
+- Licencia: https://huggingface.co/ThalisAI/solstice-ada-wong-lora/blob/main/LICENSE

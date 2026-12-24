@@ -2,95 +2,94 @@
 
 ## Resumen
 
-NOVA-Spark-7-825 (también etiquetado como 103) es un checkpoint experimental de la familia NOVA-Spark-7, desarrollado por Cortex AI, una iniciativa independiente de desarrollo de modelos de lenguaje. Se trata de un ajuste fino mediante LoRA (PEFT) sobre el modelo base google/gemma-4-E4B-it, encadenado a partir del checkpoint previo cortex-ai-nova/NOVA-Spark-7-0102-early. El modelo se distribuye como adaptador PEFT en formato safetensors y está orientado a generación de texto conversacional con énfasis en IA agéntica, tool calling, flujos de terminal, desarrollo web, razonamiento, matemáticas y conversación en ruso.
+NOVA-Spark-7-825 (103) es un checkpoint experimental de la familia NOVA-Spark-7 desarrollado por Cortex AI, una iniciativa independiente centrada en modelos de lenguaje y herramientas de IA. El modelo se presenta como un adaptador LoRA (PEFT) montado sobre `google/gemma-4-E4B-it` y sobre el checkpoint previo `cortex-ai-nova/NOVA-Spark-7-0102-early`, y se enmarca como la cuarta etapa de una línea de desarrollo que ha ido acumulando capacidades: conocimiento sobre animales, programación, matemáticas y lógica, y —en esta iteración— agentes, desarrollo web, ruso y conversación general.
 
-La relevancia de este checkpoint radica en su enfoque acumulativo: cada etapa de la línea de desarrollo (conocimiento animal, programación, matemáticas y lógica, y finalmente agentes, web y chat en ruso) incorpora fuentes de datos adicionales sobre el modelo anterior. El entrenamiento se realizó con Unsloth, LoRA de rango 16, longitud máxima de secuencia de 2048 tokens, 200 pasos configurados, tamaño de lote efectivo de 8 y tasa de aprendizaje de 1e-4, con un objetivo de hardware de Google Colab NVIDIA Tesla T4.
+El modelo está orientado a tareas agénticas: tool calling estructurado, argumentos de función, respuestas de herramientas y patrones de interacción con API, además de flujos de terminal, ingeniería de software, debugging y desarrollo frontend con HTML, CSS, JavaScript, Next.js y shadcn. Su pipeline declarado es `any-to-any` y la arquitectura base es Gemma 4, aunque la model card no detalla tamaños, ventana de contexto ni resultados de evaluación.
 
-Al tratarse de un checkpoint experimental de investigación, no cuenta con resultados publicados de benchmarks ni con una evaluación independiente. Su interés principal es documental y de exploración para quienes siguen el ecosistema NOVA o quieren evaluar adaptadores LoRA sobre Gemma 4 en tareas agénticas y multilingües.
+Su relevancia es limitada pero clara: se trata de un checkpoint de investigación reproducible con un pipeline de entrenamiento muy ligero (LoRA rango 16, 200 pasos, secuencia máxima 2048, GPU Tesla T4 de Colab), cuyo interés radica en documentar la línea de trabajo de Cortex AI y servir como base para experimentación comunitaria, no como modelo de producción. La licencia Apache 2.0 y el formato safetensors/PEFT facilitan la reutilización.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer (adaptador LoRA/PEFT sobre google/gemma-4-E4B-it; arquitectura del modelo base no detallada en la información disponible) |
-| Parametros totales | No disponible (el recuento de parámetros del repo no está verificado y no debe inferirse del tamaño de pesos) |
-| Parametros activos | No disponible (no se indica que sea MoE) |
-| Longitud de contexto | 2048 tokens durante el entrenamiento (longitud de contexto del modelo base: no disponible) |
-| Tipos de cuantizacion | No disponible (el checkpoint se distribuye como adaptador PEFT; las cuantizaciones dependen del modelo base) |
-| Idiomas soportados | Ruso e inglés (según tags y descripción; no hay lista oficial de idiomas) |
-| Licencia | Gemma (términos de la licencia Gemma de Google) |
-| Formato de pesos | Safetensors (adaptador PEFT/LoRA) |
+| Arquitectura | Transformer (base Gemma 4, adaptador LoRA/PEFT) |
+| Parametros totales | no disponible (recuento sin verificar; no inferir de los pesos) |
+| Parametros activos | no aplica (no es MoE; MoE no disponible) |
+| Longitud de contexto | 2048 tokens (longitud máxima de secuencia configurada en entrenamiento; contexto de inferencia no disponible) |
+| Tipos de cuantizacion | no disponible (solo se publican pesos safetensors y adaptador PEFT) |
+| Idiomas soportados | ruso e inglés mencionados en la model card; lista oficial no disponible |
+| Licencia | Apache 2.0 |
+| Formato de pesos | safetensors (PEFT/LoRA), librería `peft`, compatible con `transformers` y PyTorch |
 
 ## Arquitectura y entrenamiento
 
-El modelo es un adaptador LoRA de rango 16 entrenado con Unsloth sobre google/gemma-4-E4B-it, encadenado al checkpoint cortex-ai-nova/NOVA-Spark-7-0102-early. La configuración de entrenamiento indica 200 pasos, batch efectivo de 8, learning rate de 1e-4 y secuencia máxima de 2048 tokens, con NVIDIA Tesla T4 en Google Colab como hardware objetivo. No se detalla la arquitectura interna del modelo base (tipo de atención, número de capas, mecanismos de atención lineal o decodificación especulativa) ni el número exacto de tokens de entrenamiento.
+El modelo se basa en `google/gemma-4-E4B-it` y en el checkpoint intermedio `cortex-ai-nova/NOVA-Spark-7-0102-early`. Sobre esa base se aplica un ajuste fino con LoRA de rango 16 mediante Unsloth, con una longitud máxima de secuencia de 2048 tokens, 200 pasos configurados, batch efectivo de 8 y learning rate de 1e-4, entrenado sobre una GPU NVIDIA Tesla T4 de Google Colab. No se especifica el número de tokens totales ni el mix exacto de datos efectivamente procesados en este checkpoint.
 
-La línea de desarrollo documentada tiene cuatro etapas: Polar-Bear-N1 (conocimiento animal), NOVA-Spark-7-0101-Early (programación y tareas técnicas), NOVA-Spark-7-0102-Early (matemáticas y lógica) y NOVA-Spark-7-825/103 (agentes, web, ruso y chat). La model card advierte que la lista de datasets documenta las fuentes configuradas y heredadas del proyecto, pero no prueba de forma independiente que todos los datasets se procesaran o utilizaran en este checkpoint concreto. Entre las fuentes declaradas figuran datasets de tool calling (Salesforce/xlam-function-calling-60k, glaiveai/glaive-function-calling-v2, NousResearch/hermes-function-calling-v1), trayectorias agénticas y de terminal (nvidia/Nemotron-Terminal-Corpus, SWE-bench/SWE-smith-trajectories, open-thoughts/AgentTrove), matemáticas y razonamiento (open-r1/OpenR1-Math-220k, AI-MO/NuminaMath-CoT, openai/gsm8k), desarrollo web (Tesslate/Next.js-Dataset, summykai/shadcn-sft-dataset) y conversación general (HuggingFaceTB/smoltalk, allenai/tulu-3-sft-mixture). No se especifica si hubo RLHF, DPO u otras técnicas de alineación.
+La línea de desarrollo documentada tiene cuatro etapas: Polar-Bear-N1 (conocimiento animal), NOVA-Spark-7-0101-Early (programación y tareas técnicas), NOVA-Spark-7-0102-Early (matemáticas y lógica) y NOVA-Spark-7-825 (103) (agentes, web, ruso y chat). La model card advierte explícitamente de que la lista de datasets —que incluye más de 60 fuentes entre trazas de código, matemáticas, tool calling y agentes, como `Salesforce/xlam-function-calling-60k`, `nvidia/Nemotron-Terminal-Corpus`, `SWE-bench/SWE-smith-trajectories`, `open-r1/OpenR1-Math-220k`, `openai/gsm8k`, `HelioAI/Helio-Reasoning-50K-RU` o `Tesslate/Next.js-Dataset`— documenta las fuentes configuradas y heredadas del proyecto, pero no demuestra que todos esos datasets se procesaran o usaran en este checkpoint concreto.
 
 ## Capacidades
 
-- Generación de texto conversacional y asistente de chat con instrucciones.
-- Tool calling y function calling con ejemplos estructurados de llamadas, argumentos y respuestas de herramientas.
-- Patrones de interacción agéntica y flujos orientados a API.
-- Tareas de terminal y conocimiento de Linux: investigación de código, depuración y trayectorias de ingeniería de software.
-- Desarrollo web: HTML, CSS, JavaScript, Next.js y shadcn.
-- Razonamiento, matemáticas y lógica (heredado de etapas previas de la línea NOVA-Spark-7).
-- Programación y comprensión de código (heredado de la etapa 2).
-- Conocimiento animal (heredado de la etapa 1, Polar-Bear-N1).
-- Escritura creativa, narración de historias y conversación en ruso.
-- Capacidades multilingües declaradas en los tags (ruso e inglés principalmente).
-- No se declaran capacidades de visión, audio ni modo de razonamiento extendido con etiquetas think.
+- Generación de texto y conversación asistente con seguimiento de instrucciones y explicaciones.
+- Razonamiento, matemáticas y lógica, heredados de etapas anteriores de la línea NOVA-Spark-7 (con datasets de tipo CoT, GSM8K, NuminaMath y puzzles lógicos).
+- Tool calling y function calling con ejemplos estructurados, argumentos de función y respuestas de herramientas.
+- Patrones de AI agéntica y flujos orientados a API y multi-paso.
+- Tareas de terminal: conocimiento de Linux, investigación de código, debugging y trayectorias de ingeniería de software.
+- Desarrollo web frontend: HTML, CSS, JavaScript, Next.js y shadcn.
+- Escritura creativa, storytelling y chat general.
+- Interacción multilingüe con soporte declarado de ruso; el inglés está presente en la base Gemma 4.
+- Conocimiento sobre animales como área heredada del proyecto.
+- Capacidad multimodal genérica derivada de la base Gemma 4 (pipeline `any-to-any`); no se detalla qué modalidades concretas expone el adaptador.
 
 ## Casos de uso
 
-- Asistente de terminal y automatización de tareas de shell: el modelo puede generar comandos de Linux y explicar su funcionamiento, integrándose en scripts de automatización o en agentes que ejecutan comandos paso a paso, gracias a su entrenamiento con trayectorias de terminal y debugging.
-- Agente de tool calling en pipelines de API: puede estructurar llamadas a funciones con argumentos y procesar respuestas de herramientas, lo que permite construir flujos agénticos sobre servicios REST o funciones internas en entornos de desarrollo.
-- Asistente de desarrollo frontend: genera y revisa código HTML, CSS, JavaScript, Next.js y componentes shadcn, útil como copiloto en proyectos web con ventanas de contexto moderadas (2048 tokens).
-- Depuración de código en entornos de investigación: con trayectorias de debugging y SWE en el dataset, puede analizar errores, proponer correcciones y explicar causas raíz en sesiones acotadas.
-- Chat conversacional en ruso: el modelo incorpora datasets específicos en ruso (HelioAI/Helio-Reasoning-50K-RU, s85io/math-logic-ru, nvjob/GrandMaster-PRO-MINI-RU), lo que lo hace adecuado para asistentes conversacionales y soporte en ese idioma.
-- Generación de contenido creativo y narrativa: entrenado con datasets de storytelling y roleplay (IlyaGusev/gpt_roleplay_realm, georgiyozhegov/stories), puede usarse para borradores de ficción, guiones o diálogos.
-- Prototipado de razonamiento matemático y lógico: con OpenR1-Math-220k, NuminaMath-CoT y gsm8k en el linaje, sirve para experimentos educativos de resolución de problemas paso a paso, siempre con validación humana.
-- Evaluación de adaptadores LoRA sobre Gemma 4: como checkpoint experimental, es útil para investigadores que quieran reproducir o comparar el efecto de ajustes LoRA de rango 16 en tareas agénticas y multilingües.
+- Agente de tool calling en backend: el modelo puede generar llamadas estructuradas con argumentos y procesar respuestas de herramientas, integrándose en orquestadores de agentes que necesiten un modelo ligero para pasos de decisión de bajo coste.
+- Asistente de terminal y Linux: útil para explicar comandos, interpretar salidas, diagnosticar errores y proponer secuencias de depuración en entornos de consola, aprovechando su entrenamiento en trayectorias de terminal y SWE.
+- Desarrollo frontend con Next.js y shadcn: generación de componentes React, ajustes de estilos con CSS y esqueletos de aplicaciones web con el stack declarado en la model card.
+- Chat de soporte en ruso: conversaciones multi-turno en ruso orientadas a asistencia general y explicaciones, aunque limitadas por la ventana de 2048 tokens.
+- Asistencia de debugging en repositorios: análisis de trazas y propuestas de parches guiados por su exposición a datasets de debugging y trayectorias de código.
+- Escritura creativa y storytelling: generación de relatos y contenido narrativo en inglés y ruso, con control de tono y estructura.
+- Punto de partida para investigación y fine-tuning: al publicarse como adaptador PEFT con licencia Apache 2.0, sirve como base reutilizable para experimentos comunitarios con Unsloth o Transformers.
+- Prototipado en entornos de recursos limitados: el entrenamiento se ha realizado en una Tesla T4, lo que indica que el modelo es viable en GPUs de gama media para inferencia y ajuste ligero.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible.
+No se han publicado resultados de benchmarks en la información disponible. La model card no incluye métricas de MMLU, HumanEval, GSM8K ni de evaluaciones agénticas o multilingües, por lo que no es posible comparar el rendimiento del checkpoint con modelos de referencia sin una evaluación propia.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible de forma directa. Al ser un adaptador LoRA sobre google/gemma-4-E4B-it, los requisitos reales dependen del modelo base (tamaño de pesos no verificado en la información). El entrenamiento se realizó en una NVIDIA Tesla T4 (16 GB), lo que sugiere que la inferencia del modelo base cuantizado en 4 bits puede caber en GPUs de 16 GB o superiores.
-- GPU recomendadas: Tesla T4 (objetivo de entrenamiento declarado), RTX 4090, A100, H100 para despliegues con mayor contexto o throughput.
-- Cabe en GPU de consumo: probablemente en RTX 3090/4090 (24 GB) con cuantización del modelo base; no confirmado para GPUs de 8-12 GB.
-- Opciones de despliegue: transformers con PEFT (cargando el adaptador sobre el modelo base), vLLM y TGI para servir el modelo fusionado; llama.cpp/Ollama solo si se fusiona el adaptador y se convierte a GGUF (no documentado por el autor).
-- Latencia y throughput estimados: no disponibles.
+- VRAM estimada de inferencia: no disponible con exactitud; al montarse sobre `google/gemma-4-E4B-it`, cabría esperar un consumo compatible con GPUs de 16-24 GB en cuantizaciones mixtas, pero el autor no publica cifras y el tamaño del repo (16 GB) corresponde a pesos safetensors del adaptador y artefactos asociados, no a una estimación fiable de VRAM.
+- GPU recomendadas: no disponibles en la documentación; el entrenamiento se ha validado en NVIDIA Tesla T4 (16 GB), lo cual sugiere que la inferencia es factible en esa clase de hardware.
+- Cabida en GPU de consumo: plausible en RTX 4090 (24 GB) y GPUs equivalentes, no confirmado por el autor.
+- Opciones de despliegue: `transformers` y `peft` (librería declarada), con posibilidad de exportación a formatos cuantizados como GGUF para llama.cpp u Ollama, aunque no se publican artefactos listos para esos motores. vLLM y TGI no están documentados para este checkpoint.
+- Latencia y throughput: no disponibles.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Rendimiento | Licencia | Disponibilidad |
+| Modelo | Parámetros | Contexto | Rendimiento | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| NOVA-Spark-7-825 | No disponible (adaptador LoRA sobre Gemma 4 E4B) | 2048 (entrenamiento) | Sin benchmarks publicados | Gemma | Hugging Face (adaptador PEFT) |
-| google/gemma-4-E4B-it | No disponible en la información | No disponible | No disponible en la información | Gemma | Hugging Face (modelo base oficial) |
-| cortex-ai-nova/NOVA-Spark-7-0102-early | No disponible | 2048 (entrenamiento) | Sin benchmarks publicados | Gemma | Hugging Face (checkpoint previo) |
-| cortex-ai-nova/NOVA-Spark-7-650 | No disponible | No disponible | Sin benchmarks publicados | Gemma | Hugging Face (checkpoint previo) |
+| NOVA-Spark-7-825 (103) | no disponible (base Gemma-4-E4B-it) | 2048 (entrenamiento) | sin benchmarks publicados | Apache 2.0 | Hugging Face, PEFT |
+| google/gemma-4-E4B-it | no disponible en la ficha | no disponible | no disponible | Gemma Terms | Hugging Face |
+| cortex-ai-nova/NOVA-Spark-7-0102-Early | no disponible | no disponible | sin benchmarks publicados | no disponible | Hugging Face |
+| cortex-ai-nova/NOVA-Spark-7-950 (versión nueva) | no disponible | no disponible | sin benchmarks publicados | no disponible | Hugging Face |
 
-No se dispone de datos de rendimiento comparativo entre estos modelos en la información proporcionada.
+No hay datos suficientes en la información proporcionada para establecer comparaciones cuantitativas con alternativas de la misma categoría (modelos pequeños de tool calling, agentes o frontend). Se indica "no disponible" en lugar de estimaciones.
 
 ## Limitaciones y advertencias
 
-- Checkpoint experimental de investigación: el autor lo etiqueta como experimental y no ofrece evaluación independiente ni benchmarks; no debe asumirse calidad de producción.
-- Riesgo de alucinación: sin datos de evaluación, el riesgo de respuestas incorrectas o inventadas es desconocido y potencialmente alto en dominios especializados.
-- Contexto limitado: la longitud máxima de entrenamiento es de 2048 tokens, lo que restringe conversaciones largas, análisis de repositorios extensos y tareas agénticas multi-paso con historial amplio.
-- Idiomas: la lista oficial de idiomas no está disponible; los tags apuntan a ruso e inglés, pero el soporte real de otros idiomas no está verificado.
-- Licencia Gemma: el uso comercial está sujeto a los términos de la licencia Gemma de Google, que incluyen condiciones y restricciones de uso aceptable; es necesario revisarlos antes de desplegar.
-- Datasets declarados sin verificación: la model card advierte explícitamente que la lista de datasets documenta fuentes configuradas y heredadas, no necesariamente procesadas en este checkpoint, por lo que las capacidades declaradas (tool calling, web, ruso) pueden estar poco representadas.
-- Dependencia del modelo base: al ser un adaptador PEFT, el comportamiento final depende de google/gemma-4-E4B-it y de la correcta carga del adaptador; fusionar o cuantizar mal puede degradar el rendimiento.
-- Sesgos conocidos: no disponibles; al entrenarse con datasets de conversación y roleplay, puede heredar sesgos de esas fuentes.
-- Sin garantías de soporte: proyecto independiente con contacto vía Telegram; no hay hoja de ruta de mantenimiento ni SLA.
+- Checkpoint experimental: el autor lo etiqueta como "experimental" e "investigación", con versión posterior (`NOVA-Spark-7-950`) ya publicada; no debe asumirse como release estable.
+- Sin benchmarks: no existe evidencia cuantitativa de calidad, por lo que el riesgo de alucinación, errores en tool calling o código defectuoso no está acotado.
+- Ventana de contexto limitada: la longitud de entrenamiento es 2048 tokens, lo que restringe casos de uso con prompts largos, repositorios extensos o conversaciones multi-turno prolongadas.
+- Datasets declarados pero no verificados: la model card advierte de que la lista de datasets refleja fuentes configuradas y heredadas, no necesariamente usadas en este checkpoint; los efectos de conocimiento animal, matemáticas o ruso pueden ser desiguales.
+- Soporte de idiomas difuso: solo se mencionan ruso e inglés de forma explícita; no hay evaluación multilingüe formal ni lista oficial de idiomas.
+- Sesgos no evaluados: no se documentan análisis de sesgo ni de seguridad, lo cual es relevante si se pretende uso externo.
+- Licencia: Apache 2.0 permite uso comercial, pero el modelo base Gemma 4 puede estar sujeto a sus propios términos de uso, que deben revisarse antes de un despliegue comercial.
+- Adaptador PEFT: el uso requiere cargar el modelo base Gemma 4 y el adaptador LoRA; no se distribuyen pesos fusionados, lo que implica pasos adicionales de despliegue y dependencias de versión de `transformers`.
+- Recuento de parámetros sin verificar: la ficha de Hugging Face advierte explícitamente de que no se infieran tamaños de pesos ni requisitos de VRAM a partir del recuento publicado.
 
 ## Enlaces
 
-- Hugging Face: https://huggingface.co/cortex-ai-nova/NOVA-Spark-7-825
-- Modelo base: https://huggingface.co/google/gemma-4-E4B-it
-- Checkpoint previo: https://huggingface.co/cortex-ai-nova/NOVA-Spark-7-0102-early
-- Checkpoint previo: https://huggingface.co/cortex-ai-nova/NOVA-Spark-7-650
-- Contacto del autor: https://t.me/alexsem_just
+- Hugging Face: [cortex-ai-nova/NOVA-Spark-7-825](https://huggingface.co/cortex-ai-nova/NOVA-Spark-7-825)
+- Base: [google/gemma-4-E4B-it](https://huggingface.co/google/gemma-4-E4B-it)
+- Checkpoint previo: [cortex-ai-nova/NOVA-Spark-7-0102-early](https://huggingface.co/cortex-ai-nova/NOVA-Spark-7-0102-early)
+- Versión nueva mencionada: [cortex-ai-nova/NOVA-Spark-7-950](https://huggingface.co/cortex-ai-nova/NOVA-Spark-7-950)
+- Contacto del autor: [Telegram](https://t.me/alexsem_just)

@@ -2,86 +2,86 @@
 
 ## Resumen
 
-TRACCERR/Qwen3-VL-30B-A3B-Instruct-Cuneiform-v5 es un adaptador LoRA de vision-lenguaje especializado en escritura cuneiforme sumeria, desarrollado por TRACCERR sobre el modelo base Qwen/Qwen3-VL-30B-A3B-Instruct. Resuelve un problema muy concreto y poco cubierto por los modelos generalistas: el reconocimiento optico (OCR) y la traduccion de tablillas cuneiformes sumerias a partir de imagenes. El pipeline declarado es image-text-to-text, con soporte para ingles (en) y sumerio (sux).
+Qwen3-VL-30B-A3B-Instruct-Cuneiform-v5 es un ajuste fino (LoRA fusionado) del modelo vision-language Qwen3-VL-30B-A3B-Instruct de Alibaba Qwen, especializado en escritura cuneiforme sumerio-acadia: reconocimiento óptico (OCR) de tablillas y traducción entre imagen y texto en lengua sumeria (código `sux`). Lo publica el usuario TRACCERR bajo la licencia propia `traccerr-tful-1.1`, con acceso restringido (gated) en Hugging Face.
 
-El adaptador se entrena con el dataset TRACCERR/Sumtables-Cuneiform-Master-v2 y se distribuye como repositorio de 0,3 GB, coherente con un LoRA y no con un modelo completo. Al heredar la arquitectura del Qwen3-VL-30B-A3B Instruct, el sistema subyacente es un modelo vision-lenguaje de tipo Mixture-of-Experts con 30.000 millones de parametros totales y aproximadamente 3.000 millones activos, lo que permite inferencia relativamente economica para su tamano.
+El modelo parte de una arquitectura Mixture-of-Experts (MoE) de Qwen3-VL con 30B parámetros totales y aproximadamente 3B activos por token, lo que permite inferencia relativamente económica pese al tamaño del repositorio (263,1 GB, que incluye pesos en safetensors y cuantizaciones GGUF con imatrix). El ajuste se realizó con Unsloth sobre el dataset `TRACCERR/Sumtables-Cuneiform-Master-v2`.
 
-Su relevancia actual radica en que abre el uso de modelos VLM modernos a un nicho academico (asiriologia, historia antigua, museistica y digitalizacion de archivos) que hasta ahora dependia de pipelines de OCR especializados y transcripcion manual. La licencia es propia (traccerr-tful-1.1) y el acceso esta restringido (gated) en Hugging Face, por lo que requiere aceptar condiciones antes de la descarga.
+Su relevancia es de nicho pero muy específica: aplica un modelo de visión-lenguaje de frontera a un dominio historicista (asiriología) donde los OCR genéricos fallan por la naturaleza pictográfica y tridimensional de las tablillas. La versión v5 y la fecha de actualización (diciembre de 2026) indican una iteración reciente del ajuste.
 
-## Especificaciones tecnicas
+## Especificaciones técnicas
 
-| Parametro | Valor |
+| Parámetro | Valor |
 |---|---|
-| Arquitectura | Vision-lenguaje basada en Qwen3-VL-30B-A3B (transformer MoE con encoder visual); el artefacto publicado es un adaptador LoRA |
-| Parametros totales | 30B en el modelo base (el adaptador LoRA no declara su numero de parametros) |
-| Parametros activos | Aproximadamente 3B (MoE del modelo base, segun la nomenclatura A3B) |
-| Longitud de contexto | No disponible en la informacion proporcionada |
-| Tipos de cuantizacion | No disponible en la informacion proporcionada |
-| Idiomas soportados | Ingles (en) y sumerio (sux) |
-| Licencia | traccerr-tful-1.1 (etiquetada como "other"); acceso restringido (gated) |
-| Formato de pesos | No disponible en la informacion proporcionada (repositorio de 0,3 GB, consistente con adaptador LoRA) |
+| Arquitectura | Transformer Mixture-of-Experts vision-language (base Qwen3-VL) |
+| Parámetros totales | 30B (según nomenclatura del modelo base; recuento sin verificar) |
+| Parámetros activos | A3B, aproximadamente 3B por token |
+| Longitud de contexto | No disponible |
+| Tipos de cuantización | GGUF (con imatrix); safetensors en precisión de entrenamiento |
+| Idiomas soportados | Inglés (en), sumerio (sux) |
+| Licencia | traccerr-tful-1.1 (licencia personalizada, acceso gated) |
+| Formato de pesos | safetensors, GGUF |
 
 ## Arquitectura y entrenamiento
 
-El modelo publicado es un adaptador LoRA (entrenado con Unsloth, segun las etiquetas del repositorio) montado sobre Qwen/Qwen3-VL-30B-A3B-Instruct. El modelo base es un VLM de arquitectura Mixture-of-Experts con 30B parametros totales y unos 3B activos por token, con un encoder visual que procesa imagenes y las proyecta al espacio del modelo de lenguaje. El adaptador anade capacidad especifica de lectura y traduccion de signos cuneiformes sin modificar los pesos del modelo base.
+El modelo hereda la arquitectura MoE de Qwen3-VL-30B-A3B-Instruct: un codificador visual acoplado a un decoder de lenguaje con mezcla de expertos, con unos 3B parámetros activos por token. Sobre esa base se aplicó un ajuste fino con LoRA (herramienta Unsloth) orientado a la tarea de lectura y traducción de cuneiforme, según los tags del repositorio.
 
-El entrenamiento se realizo sobre el dataset TRACCERR/Sumtables-Cuneiform-Master-v2, orientado a tablillas sumerias. No se dispone en la informacion proporcionada del numero de tokens de entrenamiento, la composicion detallada del dataset, ni si se aplicaron tecnicas de RLHF, DPO o ajuste supervisado adicional. Tampoco se documentan innovaciones tecnicas propias del adaptador mas alla del ajuste LoRA sobre el VLM base.
+El dataset de entrenamiento declarado es `TRACCERR/Sumtables-Cuneiform-Master-v2`, presumiblemente compuesto por pares imagen-texto de tablillas sumerias y sus transcripciones o traducciones. No se dispone de información pública sobre número de tokens, composición exacta del dataset, uso de RLHF/DPO ni detalles del proceso de fusionado del adaptador. La presencia de cuantizaciones GGUF con imatrix sugiere que el autor ha preparado el modelo para despliegue en llama.cpp.
 
 ## Capacidades
 
-- Reconocimiento optico de caracteres cuneiformes sumerios a partir de imagenes de tablillas.
-- Traduccion entre sumerio (sux) e ingles (en) en el contexto de textos cuneiformes.
-- Generacion de texto y descripcion de imagenes heredada del modelo base Qwen3-VL.
-- Procesamiento image-text-to-text: entrada de imagen mas prompt textual y salida textual.
-- Capacidades generales de Qwen3-VL-30B-A3B-Instruct (razonamiento, codigo, matematicas, tool calling) potencialmente preservadas, aunque no verificadas en la informacion proporcionada para este adaptador.
-- No se documenta soporte explicito de agentes, multi-step reasoning, audio ni modo thinking en la informacion disponible.
+- Reconocimiento óptico de escritura cuneiforme sobre imágenes de tablillas.
+- Traducción y transcripción en el par inglés-sumerio (`en` / `sux`).
+- Generación de texto y razonamiento multimodal propios del modelo base Qwen3-VL.
+- Conversación multi-turno (tag `conversational`).
+- Compatible con endpoints de inferencia estándar (`endpoints_compatible`).
+- Capacidades de tool calling y agentes: no confirmadas explícitamente para este ajuste concreto; heredadas del base Qwen3-VL pero no verificadas en la información disponible.
 
 ## Casos de uso
 
-- Digitalizacion de archivos museisticos: procesar fotografias de tablillas cuneiformes y obtener transcripciones normalizadas y traduccion al ingles, reduciendo el trabajo manual de catalogacion en colecciones de asiriologia.
-- Investigacion academica en asiriologia: asistir en la lectura preliminar de corpus sumerios para acelerar la identificacion de signos y la propuesta de transliteraciones que el investigador revisa despues.
-- Plataformas educativas de historia antigua: generar ejercicios interactivos donde el estudiante sube una imagen de tablilla y recibe una lectura y traduccion comentada en ingles.
-- Catalogacion automatica en bibliotecas y archivos: enriquecer registros con metadatos textuales extraidos de imagenes de tablillas y fragmentos, facilitando la busqueda por contenido.
-- Verificacion cruzada de transcripciones: comparar una transcripcion humana existente con la salida del modelo para detectar discrepancias en signos dudosos.
-- Prototipos de asistente de investigacion: integrar el adaptador en un pipeline de VLM que reciba imagenes y prompts en ingles para explorar hipotesis de lectura sobre fragmentos danados.
-- Preservacion de patrimonio documental: generar descripciones textuales indexables de piezas cuneiformes para repositorios digitales abiertos.
+- Digitalización de archivos arqueológicos: procesar fotografías de tablillas y obtener transcripciones cuneiformes en texto plano, acelerando la catalogación en museos y colecciones.
+- Investigación asiriológica asistida: generar borradores de transcripción y traducción que el especialista revisa, reduciendo el tiempo de lectura manual de tablillas.
+- Construcción de corpus paralelos imagen-texto: extraer automáticamente pares de tablilla y transcripción para entrenar o validar otros modelos.
+- Búsqueda semántica sobre colecciones: indexar imágenes de tablillas a partir de su contenido transcrito y traducido.
+- Herramientas educativas de sumerio: asistente que muestra una tablilla y explica el contenido con traducción al inglés.
+- Control de calidad en publicaciones epigráficas: comparar transcripciones manuales existentes con la salida del modelo para detectar discrepancias.
+- Análisis de signos en lotes: clasificación y extracción de signos cuneiformes en pipelines por lotes sobre repositorios fotográficos.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible.
+No se han publicado resultados de benchmarks en la información disponible.
 
 ## Requisitos de hardware
 
-- El adaptador LoRA ocupa 0,3 GB, pero la inferencia requiere cargar el modelo base Qwen3-VL-30B-A3B-Instruct completo.
-- VRAM estimada para el modelo base en precision bf16: del orden de 60-70 GB, incluyendo pesos y overhead de inferencia; no se documenta en la informacion proporcionada una cifra oficial.
-- Con cuantizacion de 8 bits o 4 bits el modelo base podria reducir su huella aproximadamente a la mitad o a un cuarto, pero no se confirman formatos de cuantizacion soportados para este adaptador.
-- GPU recomendadas para bf16: A100 80 GB, H100 80 GB o configuraciones multi-GPU; para cuantizacion agresiva, GPUs de 24-48 GB como RTX 4090 o A6000 podrian ser viables, sin datos verificados.
-- Opciones de despliegue habituales para VLMs de este tipo: vLLM, TGI, llama.cpp u Ollama, siempre que soporten el modelo base y la carga de adaptadores LoRA; no se documenta compatibilidad especifica en la informacion proporcionada.
+- VRAM estimada: no hay cifras oficiales. Con 30B parámetros totales, las cuantizaciones GGUF (Q4-Q8) permiten despliegue en configuraciones de 24-48 GB según precisión; el repositorio completo ocupa 263,1 GB.
+- GPU recomendadas: no especificadas por el autor. Por tamaño, GPUs de 24 GB o más (RTX 4090, A6000, A100 40/80 GB, H100) para cuantizaciones y despliegue en precisión completa.
+- Cabe en GPU de consumo: probablemente con cuantización GGUF agresiva, aunque no confirmado en la información disponible.
+- Opciones de despliegue: llama.cpp (formato GGUF con imatrix disponible), vLLM y TGI (compatibilidad estándar con Qwen3-VL), así como endpoints de Hugging Face (`endpoints_compatible`).
 - Latencia y throughput: no disponibles.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Enfoque | Licencia | Disponibilidad |
-|---|---|---|---|---|---|
-| TRACCERR/Qwen3-VL-30B-A3B-Instruct-Cuneiform-v5 | 30B totales / ~3B activos (base) | No disponible | VLM especializado en cuneiforme sumerio | traccerr-tful-1.1 | Gated en Hugging Face |
-| Qwen/Qwen3-VL-30B-A3B-Instruct | 30B totales / ~3B activos | No disponible | VLM generalista | No disponible en la informacion proporcionada | Publico en Hugging Face |
-| Modelos OCR generalistas (p. ej. pipelines tipo Tesseract o VLMs genericos) | Variable | Variable | OCR de texto moderno, sin soporte nativo de cuneiforme | Variable | Publicos |
+| Modelo | Parámetros | Contexto | Licencia | Acceso |
+|---|---|---|---|---|
+| TRACCERR/Qwen3-VL-30B-A3B-Instruct-Cuneiform-v5 | 30B (≈3B activos, sin verificar) | No disponible | traccerr-tful-1.1 | Gated |
+| Qwen/Qwen3-VL-30B-A3B-Instruct (base) | 30B (≈3B activos) | No disponible | Licencia Qwen (según modelo base) | Abierto/según condiciones |
+| Otros modelos especializados en cuneiforme | No disponible | No disponible | No disponible | No disponible |
 
-La comparativa se limita al modelo base y a alternativas genericas, ya que no se dispone de datos de otros adaptadores especializados en cuneiforme en la informacion proporcionada.
+No se dispone de información sobre otros modelos comparables en la información proporcionada.
 
 ## Limitaciones y advertencias
 
-- Acceso restringido (gated): es necesario aceptar las condiciones de la licencia traccerr-tful-1.1 en Hugging Face antes de descargar el modelo.
-- Licencia "other" con identificador propio (traccerr-tful-1.1): no se detallan en la informacion proporcionada las restricciones exactas para uso comercial, por lo que debe revisarse el texto completo de la licencia antes de desplegarlo en produccion.
-- Ambito linguistico muy reducido: solo ingles y sumerio; no hay soporte declarado para castellano ni para otras lenguas antiguas.
-- Riesgo de alucinacion en signos danados o fragmentarios: como cualquier VLM, puede proponer lecturas plausibles pero incorrectas, especialmente en tablillas erosionadas.
-- Dependencia del modelo base: el rendimiento final depende de Qwen3-VL-30B-A3B-Instruct y de la calidad del montaje del LoRA; no se documentan metricas de evaluacion que respalden la precision del adaptador.
-- Repositorio con 0 descargas y 0 likes en el momento de la consulta: no hay evidencia publica de validacion por parte de la comunidad.
-- No se documentan requisitos de hardware, formatos de cuantizacion ni latencias, lo que dificulta planificar un despliegue en produccion.
-- El uso en contextos academicos o patrimoniales deberia acompanarse siempre de revision humana de las transcripciones y traducciones.
+- Acceso restringido: requiere aceptar condiciones en Hugging Face antes de descargar.
+- Licencia personalizada `traccerr-tful-1.1`: no es una licencia estándar (Apache, MIT, Llama); las condiciones de uso comercial deben revisarse en el repositorio.
+- Dominio muy restringido: el ajuste está orientado a cuneiforme; el rendimiento en otras tareas puede degradarse respecto al modelo base.
+- Idiomas limitados a inglés y sumerio; no hay evidencia de soporte multilingüe general tras el ajuste.
+- Benchmarking ausente: no hay métricas publicadas de precisión en transcripción o traducción.
+- Riesgo de alucinación en signos cuneiformes poco comunes o imágenes de baja calidad, inherente a modelos de visión-lenguaje.
+- Sesgos y errores de traducción no documentados; se recomienda supervisión humana en contextos académicos.
+- El tamaño del repositorio (263,1 GB) implica requisitos de almacenamiento significativos.
 
 ## Enlaces
 
-- Hugging Face: https://huggingface.co/TRACCERR/Qwen3-VL-30B-A3B-Instruct-Cuneiform-v5
+- Modelo en Hugging Face: https://huggingface.co/TRACCERR/Qwen3-VL-30B-A3B-Instruct-Cuneiform-v5
+- Dataset: `TRACCERR/Sumtables-Cuneiform-Master-v2` (referenciado en los tags)
 - Modelo base: https://huggingface.co/Qwen/Qwen3-VL-30B-A3B-Instruct
-- Dataset de entrenamiento: https://huggingface.co/datasets/TRACCERR/Sumtables-Cuneiform-Master-v2
+- No se proporcionan otros enlaces (papers, blogs, repos, demos) en la información disponible.

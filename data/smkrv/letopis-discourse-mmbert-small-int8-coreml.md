@@ -2,102 +2,113 @@
 
 ## Resumen
 
-`letopis-discourse-mmbert-small-int8-coreml` es un encoder conversacional multitarea derivado de `jhu-clsp/mmBERT-small` (22 capas, `hidden_size = 384`, vocabulario de 256 000 tokens) y compilado a Core ML en formato `mlmodelc` con cuantización de pesos de 8 bits (LUT8). Lo publica el usuario `smkrv` (Sergey Makarov) y está pensado para ejecutarse en el Apple Neural Engine de macOS 14+ e iOS 17+, es decir, inferencia completamente local en dispositivos Apple.
+`letopis-discourse-mmbert-small-int8-coreml` es un encoder conversacional multitarea compilado en Core ML y cuantizado a 8 bits, derivado de `jhu-clsp/mmBERT-small`. Lo desarrolla Sergey Makarov (smkrv) como componente opcional on-device de la aplicacion Letopis para macOS 14+ e iOS 17+. Resuelve tareas de analisis de discurso sobre transcripciones de reuniones y llamadas: segmentacion en capitulos por tema, deteccion de preguntas sustantivas, enlace pregunta-respuesta con marcas de tiempo y extraccion de compromisos, decisiones y momentos clave.
 
-El modelo resuelve tareas de segmentación discursiva y estructuración de conversaciones: detección de fronteras de capítulo o tema, cohesión temática, extracción de preguntas sustantivas, enlazado pregunta-respuesta, detección de compromisos y decisiones, saliencia de unidades y extracción de títulos. Trabaja sobre ventanas fijas de 1024 tokens con identificadores especiales programáticos para unidad, hablante y pausa (`<unused0..11>`, IDs 7..18), y cubre 36 idiomas y cinco alfabetos (cirílico, latino, georgiano, armenio y griego).
+El modelo no es un generador de texto, sino un encoder de clasificacion y representacion: backbone de 22 capas con `hidden_size = 384` y `vocab_size = 256000`, ventana fija de 1024 tokens y lenguajes de entrada `input_ids` y `attention_mask` en `Int32`. Su relevancia practica esta en la combinacion de 36 idiomas y 5 alfabetos (cirilico, latino, georgiano, armenio y griego), un tamano de paquete de 150,47 MiB y ejecucion en Apple Neural Engine con una latencia p50 de 58,85 ms por ventana de 1024 tokens en Apple M4.
 
-Su relevancia actual radica en que ofrece un pipeline de análisis de reuniones y llamadas con licencia Apache 2.0, entrenado solo con corpus comercialmente permisivos (AMI, ytseg-cc-by y diálogos sintéticos generados con Qwen3-30B-A3B-Instruct-2507), y con un paquete de 150,47 MiB que cabe en un móvil o en un portátil Apple sin GPU dedicada.
+La licencia Apache 2.0 y el uso exclusivo de corpus permisivos (AMI, ytseg-cc-by y dialogos sinteticos) lo hacen desplegable en productos comerciales. El repo ocupa 0,2 GB y acumula 43 descargas en el momento de la consulta.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer encoder (backbone `jhu-clsp/mmBERT-small`, 22 capas, `hidden_size = 384`) con cabezas multitarea y proyecciones FP16 sin cuantizar |
-| Parametros totales | no disponible (el backbone mmBERT-small no declara el recuento en la informacion proporcionada; el paquete compilado ocupa 137,39 MiB en LUT8) |
-| Parametros activos | no aplica (no es MoE) |
-| Longitud de contexto | 1024 tokens por ventana (fija, `seq_len = 1024`) |
-| Tipos de cuantizacion | LUT8 (tablas de búsqueda k-means de 8 bits, `constexpr_lut_to_dense`) en las 88 proyecciones lineales del backbone; embeddings de tokens `[256000, 384]` normalizados por fila y multiplicados por escalas FP16 `[256000, 1]`; cabezas de salida en FP16 sin cuantizar |
-| Idiomas soportados | 36 idiomas: ru, en, uk, be, kk, uz, ky, tg, az, hy, ka, el, de, fr, es, it, pl, ro, nl, pt, cs, sk, sl, hr, bg, hu, sv, da, fi, et, lv, lt, mt, tt, ba, tk; cinco alfabetos (cirílico, latino, georgiano, armenio, griego) |
-| Licencia | Apache 2.0 (backbone MIT, corpus CC-BY-4.0 y Apache 2.0) |
-| Formato de pesos | Core ML (`MMBertDiscourse.mlmodelc`), mas `tokenizer.json` minimizado |
+| Arquitectura | Encoder transformer multitarea sobre `jhu-clsp/mmBERT-small` (22 capas, `hidden_size = 384`), con cabeceras de proyeccion FP16 sin cuantizar |
+| Parametros totales | no disponible (backbone de 22 capas y `hidden_size = 384`; tablas LUT8 de 8 bits sobre todas las proyecciones lineales del backbone) |
+| Parametros activos | no aplica (modelo denso, no MoE) |
+| Longitud de contexto | 1024 tokens por ventana (fija); segmentacion global mediante DP con prefix-sum sobre embeddings |
+| Tipos de cuantizacion | LUT8 (tablas de busqueda k-means de 8 bits, `constexpr_lut_to_dense`) en las 88 proyecciones lineales del backbone; embeddings de token `[256000, 384]` normalizados por fila y multiplicados por escalas FP16 `[256000, 1]`; cabeceras de salida en FP16 |
+| Idiomas soportados | 36 idiomas y multilenguaje: ru, en, uk, be, kk, uz, ky, tg, az, hy, ka, el, de, fr, es, it, pl, ro, nl, pt, cs, sk, sl, hr, bg, hu, sv, da, fi, et, lv, lt, mt, tt, ba, tk |
+| Licencia | Apache 2.0 (backbone `mmBERT-small` bajo MIT) |
+| Formato de pesos | Core ML (`MMBertDiscourse.mlmodelc`), 137,39 MiB; `tokenizer.json` minificado de 13,08 MiB; tamano total del bundle 150,47 MiB |
+
+Contrato de E/S del modelo: entrada `input_ids` (`Int32 [1, 1024]`) y `attention_mask` (`Int32 [1, 1024]`); salidas en `Float16`: `unit_logits [1, 1024, 7]` (boundary, q_substantive, request, commitment, decision, salience, title_unit), `title_bio_logits [1, 1024, 3]` (O, B-TITLE, I-TITLE), `unit_emb [1, 1024, 128]` (embeddings de tema normalizados L2), `link_q [1, 1024, 64]` y `link_a [1, 1024, 64]` (vectores de puntero para enlazar pregunta con respuesta, con `no_answer_vec` aprendido en `config.json`). Los tokens especiales de unidad, hablante y pausa se asignan programaticamente en los IDs `7..18` (`<unused0..11>`).
 
 ## Arquitectura y entrenamiento
 
-El backbone es `mmBERT-small` de Johns Hopkins University CLSP: un encoder de 22 capas con dimensión oculta 384 y vocabulario de 256 000 tokens. Sobre él se añaden cabezas multitarea que producen, para cada una de las 1024 posiciones de la ventana: `unit_logits` (`[1, 1024, 7]`) con las etiquetas `boundary`, `q_substantive`, `request`, `commitment`, `decision`, `salience` y `title_unit`; `title_bio_logits` (`[1, 1024, 3]`) para spans extractivos de título en formato BIO (`O`, `B-TITLE`, `I-TITLE`); `unit_emb` (`[1, 1024, 128]`) con embeddings temáticos normalizados en L2 para segmentación global mediante programación dinámica con sumas prefijas; y `link_q` / `link_a` (`[1, 1024, 64]`) como vectores de puntero para enlazar preguntas con respuestas mediante producto escalar, con un `no_answer_vec` aprendido en `config.json`.
+El backbone es `mmBERT-small` de Johns Hopkins University CLSP: un encoder transformer de 22 capas con `hidden_size = 384` y un vocabulario de 256000 tokens, adecuado para 36 idiomas y cinco sistemas de escritura. Sobre ese backbone se anaden cinco cabeceras multitarea que comparten representacion: clasificacion por token de siete etiquetas de discurso (`unit_logits`), etiquetado BIO para spans de titulo (`title_bio_logits`), embeddings de topico de 128 dimensiones para segmentacion global mediante programacion dinamica con sumas prefijas, y dos proyecciones (`link_q`, `link_a`) con las que se calcula un producto escalar para apuntar de una pregunta a su respuesta. La ventana es fija de 1024 tokens y los roles de turno, hablante y pausa se inyectan como tokens especiales.
 
-La ventana es fija a 1024 tokens y se marcan unidad, hablante y pausa con tokens especiales programáticos (`<unused0..11>`, IDs 7..18). El entrenamiento usa exclusivamente corpus comercialmente permisivos: AMI Meeting Corpus (University of Edinburgh, CC-BY-4.0), `retkowski/ytseg-cc-by` (CC-BY-4.0) y un corpus conversacional ASR multilingüe de 36 idiomas con 1 619 diálogos multitópico y 42 reuniones AMI traducidas, que incluye un 30 % de turnos ASR sin puntuación, generado con `Qwen/Qwen3-30B-A3B-Instruct-2507` (Apache 2.0). No se especifica el número total de tokens de entrenamiento ni si hubo fases de RLHF o DPO.
+El entrenamiento se realizo exclusivamente con corpus de licencia permisiva: `AMI Meeting Corpus` (University of Edinburgh y AMI Consortium, CC-BY-4.0), `retkowski/ytseg-cc-by` (Fabian Retkowski, CC-BY-4.0) y un corpus conversacional ASR multilingue de 36 idiomas con 1.619 dialogos multitopicos y 42 reuniones AMI traducidas a escrituras poco representadas, con un 30 % de turnos ASR sin puntuacion. Ese corpus sintetico se genero con `Qwen/Qwen3-30B-A3B-Instruct-2507` (Apache-2.0). No se documenta el numero total de tokens de entrenamiento, la composicion exacta del dataset ni si hubo RLHF o DPO; el ajuste se describe como fine-tuning multilingue multitarea con calibracion de DP y conversion a Core ML LUT8.
 
-La innovación técnica principal es el contrato de ejecución sobre Apple Neural Engine: cuantización LUT8 de todas las 88 proyecciones lineales, embeddings normalizados por fila con escalas FP16, y una verificación de paridad frente a PyTorch FP32 con 0 NaN/Inf, similitud coseno media de 0,99983 (mínimo 0,99941) y 99,54 % de acuerdo en el signo de las decisiones. En Apple M4 con `seq_len = 1024` y 36 idiomas más el par bilingüe ru-en, la latencia es de 58,85 ms de mediana por ventana de 1024 tokens, aproximadamente 1,4 s por una llamada de una hora.
+La compresion es la innovacion tecnica principal: cuantizacion LUT8 con tablas k-means en las 88 proyecciones lineales del backbone y escalas por fila para el embedding de vocabulario, manteniendo las cabeceras de salida en FP16 para preservar la precision de los logits. En Apple M4 Neural Engine, con `seq_len = 1024` sobre 36 idiomas y el par bilingue ru-en, el autor reporta 0 NaN/Inf, una similitud coseno media de 0,99983 frente a PyTorch FP32 (minimo 0,99941) y un 99,54 % de acuerdo de signo en las decisiones.
 
 ## Capacidades
 
-- Segmentación de texto y de temas: detección de fronteras de capítulo o tópico por unidad discursiva, con segmentación global calibrada por programación dinámica sobre embeddings temáticos.
-- Detección de actos de diálogo: clasificación de peticiones (`request`), compromisos (`commitment`) y decisiones (`decision`) a nivel de unidad.
-- Detección de preguntas sustantivas (`q_substantive`) y enlazado pregunta-respuesta mediante punteros `link_q` / `link_a` con opción explícita de "sin respuesta".
-- Extracción de títulos extractivos por spans BIO y puntuación de saliencia de unidades para identificar momentos clave.
-- Cohesión temática: embeddings de 128 dimensiones normalizados en L2 reutilizables para agrupación y recuperación.
-- Capacidad multilingüe en 36 idiomas y cinco alfabetos, con robustez ante transcripciones ASR sin puntuación (30 % del corpus de entrenamiento).
-- Ejecución en dispositivo con Core ML y Apple Neural Engine en macOS 14+ e iOS 17+.
-- No dispone de generación de texto libre, tool calling, modo de razonamiento extendido, visión ni audio: es un encoder discriminativo, no un modelo generativo.
+- Segmentacion de texto y de topico por unidad conversacional: logits `boundary` y `title_unit`, mas embeddings de tema para segmentacion global por programacion dinamica.
+- Clasificacion de actos de dialogo por token: pregunta sustantiva, peticion, compromiso, decision y saliencia.
+- Extraccion de titulos por spans BIO (`O`, `B-TITLE`, `I-TITLE`).
+- Enlazado pregunta-respuesta mediante producto escalar entre punteros `link_q` y `link_a`, con vector `no_answer_vec` para descartar preguntas sin respuesta.
+- Deteccion de compromisos y decisiones con marca temporal a nivel de unidad.
+- Soporte multilingue de 36 idiomas y cinco alfabetos (cirilico, latino, georgiano, armenio, griego), incluido el par bilingue ru-en.
+- Entrada tolerante a ASR sin puntuacion (30 % de turnos sin puntuar en el corpus de entrenamiento).
+- Encoding contextual apto para tareas posteriores (clasificacion, clustering de topicos) via `unit_emb`.
+- Ejecucion en Apple Neural Engine en macOS 14+ e iOS 17+.
+- No soporta generacion de texto, tool calling ni function calling, agentes o razonamiento multi-paso: es un encoder de clasificacion y representacion.
 
 ## Casos de uso
 
-- Actas automáticas de reuniones en local: el modelo marca fronteras de tema y unidades de saliencia sobre ventanas de 1024 tokens, lo que permite construir capítulos y resúmenes extractivos sin enviar audio ni transcripciones a la nube, algo crítico en entornos corporativos con datos confidenciales.
-- Extracción de acuerdos y compromisos: las cabezas `commitment` y `decision` identifican frases donde se cierran tareas o se toman decisiones, lo que sirve para generar listas de acciones en herramientas de gestión de proyectos.
-- Enlazado de preguntas y respuestas en soporte técnico: los punteros `link_q` / `link_a` asocian cada pregunta sustantiva con la respuesta correspondiente en la misma llamada o hilo, con un vector `no_answer_vec` para descartar preguntas sin contestar.
-- Análisis de llamadas de atención al cliente en iOS: al caber en 150,47 MiB y ejecutarse en el Neural Engine, se puede integrar en una app que procese grabaciones en el propio dispositivo, cumpliendo requisitos de privacidad y residencia de datos.
-- Segmentación de pódcast y vídeo multilingüe: combinado con `ytseg-cc-by` como dominio de entrenamiento, permite dividir transcripciones largas en capítulos temáticos coherentes y extraer títulos BIO para interfaces de navegación.
-- Procesamiento de transcripciones ASR sin puntuar: el entrenamiento con un 30 % de turnos sin puntuación lo hace adecuado para pipelines que reciben salida cruda de reconocimiento de voz en 36 idiomas antes de aplicar corrección o formateo.
-- Indexación y búsqueda semántica de conversaciones: los embeddings `unit_emb` de 128 dimensiones normalizados permiten construir un índice vectorial local para recuperar fragmentos de reuniones por tema sin infraestructura de servidor.
+- Resumen por capitulos de reuniones y llamadas: agrupar unidades conversacionales en capitulos tematicos usando los embeddings `unit_emb` de 128 dimensiones y la segmentacion global por DP, con latencia p50 de 58,85 ms por ventana de 1024 tokens (~1,4 s por una hora de audio), lo que permite procesar una reunion completa en dispositivos Apple sin servidor.
+- Enlace de preguntas y respuestas con marca de tiempo: calcular el producto escalar entre `link_q` y `link_a` para asociar cada pregunta sustantiva (`q_substantive`) con la respuesta en la que se resuelve, descartando las que no tienen respuesta gracias a `no_answer_vec`.
+- Extraccion automatica de compromisos y decisiones: usar las etiquetas `commitment` y `decision` por unidad para generar listas accionables post-reunion, con la ventaja de que el modelo distingue ambos actos de dialogo en la misma pasada que la segmentacion.
+- Deteccion de titulos y puntos clave en transcripciones: aplicar `title_bio_logits` con etiquetado BIO para extraer spans titulares y `salience` para senalar momentos relevantes en llamadas de ventas o soporte.
+- Indexacion y busqueda offline de audio de reuniones: encodear localmente las transcripciones en modulos Core ML, manteniendo los datos en el dispositivo; encaja con la propuesta de reuniones offline de Letopis.
+- Analisis multiplataforma de transcripciones en 36 idiomas: el modelo cubre ru, uk, kk, uz, ky, tg, az, hy, ka, el, de, fr, es, it y otros, por lo que un unico paquete de 150,47 MiB sirve para equipos y usuarios con distintos idiomas sin modelos por idioma.
+- Transformacion de notas de llamada en actas estructuradas: combinar actos de dialogo (`request`, `commitment`, `decision`) con los embeddings de topico para construir un resumen por capitulos y una lista de acciones en una sola inferencia por ventana.
+- Clasificacion de turnos de ASR sin puntuacion: el entrenamiento con un 30 % de turnos sin puntuar permite clasificar fronteras y actos en transcripciones automaticas con puntuacion ausente o ruidosa.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible.
-
-Los únicos datos cuantitativos proporcionados son de paridad y latencia en Apple M4 Neural Engine (`seq_len = 1024`, 36 idiomas más ru-en):
+No se han publicado resultados de benchmarks en la informacion disponible. El unico dato cuantitativo de rendimiento es la paridad frente a PyTorch FP32 en Apple M4 Neural Engine con `seq_len = 1024`:
 
 | Metrica | Valor |
 |---|---|
-| NaN/Inf en salida | 0 |
+| NaN / Inf | 0 |
 | Similitud coseno media vs PyTorch FP32 | 0,99983 |
 | Similitud coseno minima vs PyTorch FP32 | 0,99941 |
-| Acuerdo en el signo de decisiones | 99,54 % |
-| Latencia mediana por ventana de 1024 tokens | 58,85 ms |
-| Tiempo estimado por llamada de 1 hora | ~1,4 s |
-| Tamano del paquete | 137,39 MiB (`mlmodelc`) + 13,08 MiB (`tokenizer.json`) = 150,47 MiB |
+| Acuerdo de signo en decisiones | 99,54 % |
+| Latencia p50 por ventana de 1024 tokens | 58,85 ms |
+| Latencia estimada por hora de llamada | ~1,4 s |
 
 ## Requisitos de hardware
 
-- VRAM estimada: no aplica en el sentido habitual; el modelo está compilado para Core ML y se ejecuta en memoria unificada de Apple Silicon. El paquete ocupa 150,47 MiB en disco y una huella similar en memoria más las activaciones de la ventana de 1024 tokens.
-- GPU recomendadas: Apple Neural Engine de Apple Silicon (verificado en Apple M4). No hay soporte declarado para GPU NVIDIA, AMD ni CPU x86 en este artefacto.
-- Cabe en hardware de consumo: sí, en cualquier Mac con Apple Silicon y macOS 14+, y en dispositivos iOS 17+ compatibles con Neural Engine.
-- Opciones de despliegue: Core ML (`MMBertDiscourse.mlmodelc`) con el `tokenizer.json` minimizado; no se mencionan vLLM, llama.cpp, Ollama ni TGI, que no aplican a este formato.
-- Latencia y throughput: 58,85 ms de mediana por ventana de 1024 tokens en Apple M4, aproximadamente 1,4 s por una hora de conversación, con 0 NaN/Inf y 0,99983 de similitud coseno media frente a PyTorch FP32.
+- Inferencia en Apple Neural Engine: macOS 14+ e iOS 17+; el autor valida la paridad con PyTorch FP32 en Apple M4 (58,85 ms p50 por ventana de 1024 tokens).
+- Tamano en disco: 137,39 MiB de `MMBertDiscourse.mlmodelc` mas 13,08 MiB de `tokenizer.json`, total 150,47 MiB.
+- VRAM y UNA: no disponible; el modelo esta compilado para Core ML y no se publican requisitos de memoria ni de GPU NVIDIA.
+- GPUs NVIDIA (A100, H100, RTX 4090): no disponible; no hay pesos en safetensors ni GGUF en el repo.
+- Cabe en dispositivos de consumo Apple (iPhone, iPad y Mac con macOS 14+) al ser un modelo Core ML para Neural Engine.
+- Opciones de despliegue: Core ML en macOS 14+ e iOS 17+; integracion con Xcode/Core ML y ejecucion en el Neural Engine del Apple silicon. vLLM, llama.cpp, Ollama y TGI no se documentan para este formato.
+- Throughput estimado: aproximadamente una ventana de 1024 tokens cada 58,85 ms en Apple M4, lo que equivale a alrededor de 17 ventanas por segundo; no se reportan cifras para otros chips.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Tarea | Licencia | Disponibilidad |
+| Modelo | Parametros | Contexto | Rendimiento | Licencia | Formato y disponibilidad |
 |---|---|---|---|---|---|
-| `smkrv/letopis-discourse-mmbert-small-int8-coreml` | no disponible (backbone mmBERT-small, 22 capas, 384 ocultos) | 1024 tokens por ventana | Segmentación discursiva multitarea en dispositivo | Apache 2.0 | Core ML, 150,47 MiB |
-| `jhu-clsp/mmBERT-small` | no disponible en la informacion | no disponible | Encoder multilingüe de propósito general | MIT | Hugging Face, PyTorch |
-| `Qwen/Qwen3-30B-A3B-Instruct-2507` | 30B totales, 3B activos (MoE) | no disponible | Generación y razonamiento multilingüe | Apache 2.0 | Hugging Face, usado aquí solo para generar datos sintéticos |
+| letopis-discourse-mmbert-small-int8-coreml | no disponible (backbone 22 capas, `hidden_size = 384`) | 1024 tokens por ventana | 0,99983 de similitud coseno vs FP32; 58,85 ms p50 por ventana en M4 NE | Apache 2.0 | Core ML; Hugging Face; Letopis (macOS/iOS) |
+| `jhu-clsp/mmBERT-small` (backbone) | no disponible | no disponible | no disponible | MIT | Transformers; Hugging Face |
+| `Qwen/Qwen3-30B-A3B-Instruct-2507` (generador usado para datos sinteticos) | 30B totales, ~3B activos (MoE) | no disponible | no disponible | Apache 2.0 | safetensors; Hugging Face |
 
-No se dispone de datos de rendimiento comparativos entre estos modelos en la informacion proporcionada. La comparación relevante es arquitectónica: el modelo de `smkrv` es un encoder discriminativo pequeño y especializado, mientras que `Qwen3-30B-A3B-Instruct-2507` es un modelo generativo MoE de gran tamaño empleado únicamente como generador de corpus sintético durante el entrenamiento.
+Las tres entradas no son alternativas equivalentes para la misma tarea: `mmBERT-small` es el encoder base sin las cabeceras de discurso y sin la compilacion para Neural Engine, y `Qwen3-30B-A3B-Instruct-2507` es un generador mucho mayor usado para crear dialogos sinteticos de entrenamiento. No se dispone de resultados de benchmarks publicados para ninguno de los tres en esta ficha.
 
 ## Limitaciones y advertencias
 
-- Ventana fija de 1024 tokens: las conversaciones largas requieren segmentación en ventanas y agregación posterior (por ejemplo, la programación dinámica con sumas prefijas sobre `unit_emb`), lo que puede introducir errores en fronteras que cruzan ventanas.
-- Modelo discriminativo: no genera texto, no soporta tool calling ni razonamiento multi-paso; cualquier resumen o respuesta debe producirlo otro componente.
-- Riesgo de alucinación acotado pero presente en las cabezas extractivas: la extracción de títulos BIO y el enlazado pregunta-respuesta pueden producir spans o enlaces incorrectos, especialmente en transcripciones ASR ruidosas.
-- Sesgos de dominio: el entrenamiento se apoya en AMI (reuniones), `ytseg-cc-by` (vídeo) y diálogos sintéticos generados por un LLM, por lo que el comportamiento en dominios muy distintos (conversación informal, jerga técnica, dialectos) no está verificado.
-- Cobertura lingüística desigual: aunque se declaran 36 idiomas, los corpus reales son mayoritariamente inglés y ruso, con reuniones AMI traducidas y diálogos sintéticos para el resto; el rendimiento en idiomas de alfabetos poco representados (georgiano, armenio, griego) no está cuantificado.
-- Dependencia de plataforma: el artefacto es exclusivamente Core ML para Apple Neural Engine en macOS 14+ e iOS 17+; no hay pesos GGUF ni safetensors publicados en este repositorio, por lo que no se puede desplegar en Linux, Windows o GPU NVIDIA sin reconvertir el backbone original.
-- Licencia Apache 2.0 con atribuciones obligatorias: deben conservarse `LICENSE` y `NOTICE`, que citan AMI (CC-BY-4.0), `retkowski/ytseg-cc-by` (CC-BY-4.0), `mmBERT-small` (MIT) y Qwen3-30B-A3B-Instruct-2507 (Apache 2.0).
-- Repositorio con 0 descargas y 0 likes en el momento de la consulta: no hay validación comunitaria ni informes independientes de calidad.
+- No es un modelo generativo: no produce texto, no soporta tool calling ni function calling y no ejecuta agentes o razonamiento multi-paso.
+- La ventana es fija de 1024 tokens; la cobertura de conversaciones largas depende de la segmentacion global por DP y del preprocesado externo con tokens especiales de unidad, hablante y pausa.
+- Riesgo de alucinacion estructural: los logits de actos de dialogo y los spans de titulo pueden marcar falsos positivos, por lo que cualquier salida de compromisos o decisiones debe considerarse sugerencia y no dato verificado.
+- Riesgo de sesgo por el dataset: el ajuste se apoya en AMI, ytseg-cc-by y dialogos sinteticos generados con Qwen3; dominios como conversaciones informales o jerga tecnica especifica pueden estar subrepresentados.
+- Los corpus AMI y ytseg-cc-by son CC-BY-4.0, lo que obliga a mantener la atribucion; el paquete incluye `NOTICE` con las atribuciones.
+- La licencia Apache 2.0 permite uso comercial, pero exige conservar los avisos de licencia y de atribucion del backbone MIT y de los corpus CC-BY-4.0.
+- Plataforma restringida: la compilacion es Core ML para macOS 14+ e iOS 17+; requiere una ruta de conversion adicional para Linux o GPU no Apple.
+- Idiomas poco representados: el entrenamiento incluye 42 reuniones AMI traducidas a escrituras poco representadas; la precision en esos idiomas puede ser menor que en ru o en.
+- No se publican numero total de tokens de entrenamiento, composicion detallada del dataset ni evaluaciones por benchmark, lo que limita la comparabilidad con otros encoders de discurso.
+- El repo tiene 43 descargas y 0 likes; no hay evidencia de adopcion generalizada ni de mantenimiento a largo plazo.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/smkrv/letopis-discourse-mmbert-small-int8-coreml
-- Backbone `mmBERT-small`: https://huggingface.co/jhu-clsp/mmBERT-small
-- AMI Meeting Corpus: https://groups.inf.ed.ac.uk/ami/corpus/
+- Backbone `jhu-clsp/mmBERT-small`: https://huggingface.co/jhu-clsp/mmBERT-small
+- Corpus AMI: https://groups.inf.ed.ac.uk/ami/corpus/
 - Dataset `retkowski/ytseg-cc-by`: https://huggingface.co/datasets/retkowski/ytseg-cc-by
+- Modelo generador de datos sinteticos: https://huggingface.co/Qwen/Qwen3-30B-A3B-Instruct-2507
+- Aplicacion Letopis: https://letopisapp.com/
+- Letopis en App Store: https://apps.apple.com/app/id6777051316
+- Letopis para iPhone: https://letopisapp.com/iphone/
+- Reuniones offline en Letopis: https://letopisapp.com/offline-meetings/

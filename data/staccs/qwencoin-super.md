@@ -2,95 +2,104 @@
 
 ## Resumen
 
-Qwencoin Super es un paquete ("bundle") de artefactos experimentales publicados bajo el identificador `staccs/qwencoin-super`, que agrupa repositorios derivados de la familia Qwen: checkpoints cuantizados en ternario (GGUF), variantes abliteradas, una LoRA convertida mediante SVD y una red de enrutado de expertos ("Expert Pools"). No es un modelo entrenado desde cero, sino un índice que apunta a otros repositorios del mismo autor con recetas de cuantización, inyección de circuitos y parches de cargador.
+Qwencoin Super es un "bundle" o ficha agregada publicada por el usuario staccs que recopila en un solo lugar una pila de artefactos derivados de la familia Qwen: un Qwen3.8-27B ternario cuantizado y "abliterated", un Qwen3.8-27B canónico con la pila Qwencoin, un checkpoint Qwen3.5-0.8B fusionado, un adaptador LoRA de rango 16 sobre capas de atención lineal y un kernel denominado Leanify/1, junto con un router y un registro de "expert pools". No es un modelo entrenado desde cero: es un índice que documenta cómo se encadenan esas piezas (Qwencoinification, Leanify, cuantización ternaria GGUF y pools de expertos).
 
-El autor lo describe explícitamente como un "open bake" de investigación sin auditar: la propia model card advierte que las tarjetas indican "Not Qwencoin. Not Leanify." hasta que un forward estándar lea el circuito y pasen los JSON de conformidad, y señala que la comprobación `forward-reads-circuit` sigue fallando porque los tensores de circuito son sidecars ignorados por el cargador en el GGUF inyectado. La licencia declarada es Apache 2.0.
+El problema que aborda es la distribución y el versionado reproducible de derivados de pesos (circuitos, parches de loader, recetas de inyección deterministas) sobre modelos de la familia Qwen, con verificación mediante hashes SHA-256 y pruebas UAT declaradas por el autor. Su relevancia es limitada y experimental: el propio autor indica que los repositorios son "open bake" y que las pruebas de conformidad `forward-reads-circuit` aún fallan, de modo que los tensores de circuito son sidecars ignorados por el loader en el GGUF inyectado.
 
-Por su naturaleza de índice y por el estado experimental declarado, la ficha debe leerse como documentación de un conjunto de artefactos de investigación, no como la de un modelo listo para producción. Los datos concretos de arquitectura, entrenamiento y benchmarks no están disponibles en la información proporcionada.
+Los datos disponibles son escasos: no se publican parámetros activos, idiomas soportados, benchmarks ni detalles del dataset de entrenamiento. La licencia declarada es Apache 2.0. Creado el 16 de diciembre de 2026 y actualizado el 17 de diciembre de 2026, con 0 descargas y 0 likes en el momento de la consulta.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | No disponible (los artefactos referenciados derivan de modelos de la familia Qwen; se menciona una LoRA sobre tensores `linear_attn.in_proj_a/b`, lo que sugiere atención lineal en el modelo base de 0.8B) |
-| Parametros totales | No disponible (se citan checkpoints de 27B y 0.8B en los repositorios enlazados) |
-| Parametros activos | No disponible |
-| Longitud de contexto | No disponible (se menciona 262K de contexto para el artefacto `Loyal-6GB-Qwencoin-GGUF`) |
-| Tipos de cuantizacion | Ternaria (GGUF ternario cuantizado); PTQ1_0 en la variante abliterada de 27B |
+| Arquitectura | Transformer de la familia Qwen (Qwen3.8-27B y Qwen3.5-0.8B como modelos base); se mencionan capas de atención lineal en el adaptador LoRA |
+| Parametros totales | 27B (artefactos Qwen3.8-27B) y 0,8B (artefacto Qwen3.5-0.8B); el bundle en sí no tiene parámetros propios |
+| Parametros activos | No disponible (no se declara configuración MoE; se mencionan "expert-pools" como red de enrutado de adaptadores, no como MoE del modelo base) |
+| Longitud de contexto | 262K tokens declarados para el artefacto Loyal-6GB-Qwencoin-GGUF; no disponible para el resto |
+| Tipos de cuantizacion | Ternaria cuantizada en GGUF (PTQ1_0 en el artefacto abliterated); no se detallan otros formatos |
 | Idiomas soportados | No disponible |
-| Licencia | Apache 2.0 |
-| Formato de pesos | GGUF (artefactos cuantizados), LoRA (rank-16, 1.2 MB), JSON de manifiesto (`super-manifest.json`) |
+| Licencia | apache-2.0 |
+| Formato de pesos | GGUF (artefactos cuantizados), safetensors presumiblemente para los checkpoints Qwen3.8-27B-Qwencoin y Qwen3.5-0.8B-qwencoin (no confirmado), LoRA en safetensors (1,2 MB) |
 
 ## Arquitectura y entrenamiento
 
-La información disponible no describe una arquitectura propia: Qwencoin Super es un manifiesto que referencia artefactos derivados de modelos Qwen. Entre los artefactos citados figuran un GGUF ternario de 27B ("Loyal 6GB", 262K de contexto) con una pila compañera de 252 tensores de circuito y 242 tensores Leanify, una variante abliterada de Qwen3.8-27B (capas 22–52, PTQ1_0 de huihui-ai) con receta determinista de inyección en GGUF, un checkpoint Qwen3.8-27B canónico como fuente de los shards de circuito y Leanify, un checkpoint fusionado Qwen3.5-0.8B, y una LoRA de rango 16 obtenida por SVD exacto de 18 tensores `linear_attn.in_proj_a/b` modificados (1.2 MB).
+El bundle no describe un entrenamiento propio. Los artefactos principales son derivados de Qwen3.8-27B: uno canónico con la pila Qwencoin (fuente de los shards de circuito `140d1f59…` y de Leanify `56f531b0…`) y otro "abliterated" construido sobre la cuantización ternaria PTQ1_0 de huihui-ai, con intervención en las capas 22 a 52. El término "abliterated" indica que se ha aplicado una técnica de eliminación de direcciones de rechazo en los pesos, aunque el bundle no documenta el método exacto ni el conjunto de datos utilizado.
 
-No se proporcionan datos sobre número de tokens de entrenamiento, composición del dataset, ni si hubo RLHF, DPO u otras etapas de alineamiento. La model card menciona "abliterated" (eliminación de direcciones de rechazo) como técnica aplicada en uno de los artefactos, y "ternary" como esquema de cuantización, pero no detalla el procedimiento. Tampoco se documenta ninguna innovación de decodificación o atención más allá de la referencia a tensores de atención lineal en la LoRA.
+La pila Qwencoin se compone de "circuitos" de 252 tensores y de Leanify de 242 tensores, más un GGUF con circuitos inyectados que incluye 164 hashes SHA-256 y 72 elementos QWork junto con un parche de loader. El adaptador LoRA es una SVD exacta de rango 16 sobre 18 tensores modificados `linear_attn.in_proj_a/b` del Qwen3.5-0.8B, con un tamaño de 1,2 MB; el propio autor advierte que es solo de atención y que las diferencias en MLP son cero en esta build. Leanify/1 se describe como un "warrant-shard kernel", no como una prueba de que el modelo no pudiera ya proponer la salida.
+
+No hay información sobre número de tokens de entrenamiento, composición del dataset ni etapas de RLHF o DPO. Tampoco se documentan innovaciones de decodificación especulativa ni atención lineal más allá de la mención a capas `linear_attn` en el LoRA.
 
 ## Capacidades
 
-- Generación de texto y razonamiento: heredadas del modelo Qwen base subyacente, no verificadas en esta ficha.
-- Código y matemáticas: no disponible.
-- Visión: no disponible.
-- Tool calling / function calling: no disponible.
-- Soporte de agentes y razonamiento multi-paso: no disponible.
-- Capacidades multilingües: no disponible (el campo de idiomas no está informado).
-- Capacidades especiales: la model card menciona "abliterated" (eliminación de rechazos), cuantización ternaria y una red de enrutado de expertos ("Expert Pools") con demo en Space; no se documenta un modo de pensamiento ni etiquetas think.
+- Generación de texto y razonamiento heredados del modelo base Qwen3.8-27B (no verificados en esta ficha; no hay benchmarks publicados).
+- Eliminación parcial de rechazos ("abliterated") en el artefacto Qwen3.8-27B-Ablit-Qwencoin-GGUF, orientada a reducir negativas del modelo.
+- Cuantización ternaria en GGUF para reducir el peso en disco y en memoria (el artefacto Loyal se etiqueta como "6GB").
+- Inyección de circuitos y parches de loader mediante receta determinista con verificación SHA-256.
+- Adaptador LoRA de atención lineal (rango 16) para el Qwen3.5-0.8B, aplicable como experto convertido.
+- Enrutado de expertos y reparto de confianza mediante el espacio Expert Pools Router (demo en Hugging Face Spaces).
+- Registro de expertos con Merkle root y escaneo nativo de LoRA en el dataset `expert-pools-registry`.
+- Soporte de tool calling, agentes, visión, audio o modo "thinking": no disponible / no declarado.
 
 ## Casos de uso
 
-- Investigación sobre cuantización ternaria: el artefacto `Loyal-6GB-Qwencoin-GGUF` permite estudiar el comportamiento de un modelo de 27B comprimido a cuantización ternaria con 262K de contexto, útil para experimentos de reducción de huella de memoria en inferencia.
-- Estudio de técnicas de abliteración: la variante `Qwen3.8-27B-Ablit-Qwencoin-GGUF` sirve para analizar el efecto de eliminar direcciones de rechazo en capas 22–52 sobre el comportamiento del modelo, siempre en entorno de investigación.
-- Evaluación de LoRA por SVD: la LoRA de rango 16 sobre tensores de atención lineal (1.2 MB) es un caso de estudio para medir cuánto cambio de comportamiento se captura con una actualización de bajo rango en un checkpoint de 0.8B.
-- Experimentación con enrutado de expertos: el Space `expert-pools-router` y el dataset `expert-pools-registry` permiten probar un esquema de registro de expertos con Merkle root y reparto x402, orientado a investigación sobre composición de modelos.
-- Análisis de inyección de circuitos en GGUF: la receta de inyección determinista y los parches de cargador (164 SHA-256 y 72 QWork) son material para estudiar cómo se comportan tensores sidecar cuando el cargador los ignora.
-- Reproducción de pipelines de cuantización: el manifiesto `super-manifest.json` y los repositorios `expert-pools`, `qwencoin` y `TensorFold` permiten reproducir el flujo de bake y comparar resultados entre artefactos.
+- Evaluación de cuantización ternaria en producción: el artefacto Loyal-6GB-Qwencoin-GGUF permite medir la pérdida de calidad de un Qwen3.8-27B ternario frente al modelo en precisión completa usando el fork de llama.cpp de PrismML-Eng. Es adecuado porque el autor publica una receta determinista de inyección y hashes verificables.
+- Investigación sobre "abliteration": el artefacto Qwen3.8-27B-Ablit-Qwencoin-GGUF sirve para estudiar el efecto de eliminar direcciones de rechazo en las capas 22-52 sobre un modelo de 27B, comparando respuestas antes y después.
+- Distribución reproducible de adaptadores: el LoRA de rango 16 (1,2 MB) sobre `linear_attn.in_proj_a/b` permite versionar y compartir un ajuste pequeño sin redistribuir el checkpoint completo de 0,8B.
+- Enrutado de expertos en un entorno controlado: el Expert Pools Router (demo) puede usarse para probar el flujo "drift → bake/stack", la gestión de confianza y el reparto x402 entre expertos registrados.
+- Auditoría de integridad de pesos: el manifiesto `super-manifest.json` y los 164 hashes SHA-256 del GGUF inyectado permiten verificar que un artefacto descargado coincide con la receta publicada.
+- Prototipado con contexto largo: el artefacto Loyal declara 262K tokens de contexto, útil para experimentos de resumen de documentos extensos siempre que se valide que el contexto efectivo se mantiene tras la cuantización ternaria.
+- Estudio de kernels de "warrant shard": Leanify-1-Kernel puede emplearse como material de investigación sobre verificación de shards, no como componente listo para producción.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la información disponible. La model card solo menciona pruebas de aceptación internas ("UAT PASS AMD 7/7 + mac1 9/9" y "UAT PASS 9/9"), sin métricas de calidad, latencia ni throughput.
+No se han publicado resultados de benchmarks en la informacion disponible.
+
+El autor únicamente declara pruebas UAT internas: "UAT PASS AMD 7/7 + mac1 9/9" para Loyal-6GB-Qwencoin-GGUF y "UAT PASS 9/9" para el artefacto abliterated en el fork de llama.cpp de PrismML-Eng. No hay cifras de MMLU, HumanEval, GSM8K ni comparaciones con modelos de referencia.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible. El artefacto ternario de 27B se etiqueta como "Loyal 6GB", lo que sugiere un objetivo de huella de 6 GB, pero no se detalla el esquema exacto ni el contexto asociado.
-- GPU recomendadas: no disponible. La model card cita pruebas UAT en AMD y en "mac1", sin especificar modelos de GPU.
-- Cabe en GPU de consumo: no confirmado; el etiquetado "6GB" apunta a que el artefacto ternario podría caber en GPUs de consumo con 8 GB o más, pero no hay verificación publicada.
-- Opciones de despliegue: se menciona un fork de llama.cpp de PrismML-Eng para la variante abliterada; no se documenta soporte para vLLM, TGI, Ollama ni otros motores.
-- Latencia y throughput estimados: no disponible.
+- VRAM estimada: no disponible de forma oficial. El artefacto Loyal se etiqueta como "6GB", lo que sugiere un peso en disco de unos 6 GB para el 27B ternario; la VRAM necesaria para inferencia con contexto largo (hasta 262K) sería muy superior por la caché KV, pero no se publica cifra.
+- GPU recomendadas: no disponibles en la información proporcionada. El autor menciona validación en una máquina AMD (7/7) y en un Mac (9/9), sin especificar modelos de GPU.
+- Cabe en GPU de consumo: presumiblemente sí para el 27B ternario de ~6 GB en GPUs con 8-12 GB de VRAM, siempre que se use el fork de llama.cpp de PrismML-Eng y se limite el contexto; no confirmado por el autor.
+- Opciones de despliegue: fork de llama.cpp de PrismML-Eng (citado explícitamente), GGUF con parche de loader; vLLM, Ollama o TGI no se mencionan.
+- Latencia y throughput: no disponibles.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Rendimiento | Licencia | Disponibilidad |
+| Modelo | Parametros | Contexto | Licencia | Disponibilidad | Notas |
 |---|---|---|---|---|---|
-| Qwencoin Super (`staccs/qwencoin-super`) | No disponible (bundle de 27B y 0.8B) | No disponible (262K en un artefacto) | Sin benchmarks publicados | Apache 2.0 | Hugging Face, 0 descargas, 0 likes |
-| Qwen3.8-27B (base referenciado) | 27B | No disponible | No disponible en esta ficha | No disponible en esta ficha | Referenciado como fuente de shards |
-| Qwen3.5-0.8B (base referenciado) | 0.8B | No disponible | No disponible en esta ficha | No disponible en esta ficha | Referenciado como base de la LoRA |
+| staccs/qwencoin-super | Bundle de artefactos sobre Qwen3.8-27B y Qwen3.5-0.8B | 262K (solo Loyal) | Apache 2.0 | HF, 0 descargas | Experimental, "open bake", sin benchmarks |
+| Qwen3.8-27B (modelo base) | 27B | No disponible en esta ficha | Apache 2.0 (habitual en Qwen) | HF | Base sobre la que se construyen los derivados |
+| huihui-ai PTQ1_0 ternario | 27B | No disponible | No disponible | HF | Origen de la cuantización usada por el artefacto abliterated |
+| Qwen3.5-0.8B | 0,8B | No disponible | Apache 2.0 (habitual en Qwen) | HF | Base del LoRA de atención lineal |
 
-No se dispone de datos suficientes para una comparativa cuantitativa con alternativas de la misma categoría; los modelos base de la familia Qwen se citan solo como origen de los artefactos.
+La comparación cuantitativa de rendimiento no es posible porque no hay benchmarks publicados para el bundle ni cifras en la información disponible para los modelos base.
 
 ## Limitaciones y advertencias
 
-- Estado experimental declarado: la model card indica que todos los repositorios son "open bake" y que las tarjetas dicen "Not Qwencoin. Not Leanify." hasta que un forward estándar lea el circuito y pasen los JSON de conformidad.
-- Comprobación fallida: `forward-reads-circuit` sigue fallando; los tensores de circuito son sidecars ignorados por el cargador en el GGUF inyectado, por lo que el comportamiento esperado del circuito no está verificado.
-- Leanify/1 se describe como un "warrant shard", no como una prueba de que el modelo no pudiera ya proponer lo mismo.
-- La LoRA convertida es solo de atención: las diferencias en MLP son cero en esta build.
-- Sin benchmarks ni métricas de calidad publicadas; no hay evidencia de rendimiento en tareas estándar.
-- Sin datos de sesgos, idiomas soportados ni evaluación de alucinación.
-- Licencia Apache 2.0 declarada, pero el autor advierte que es software de investigación sin auditar y que no constituye asesoramiento financiero.
-- Cero descargas y cero likes en el momento de la consulta; no hay señal de adopción ni mantenimiento comunitario.
-- El campo de pipeline y de idiomas no está informado en la ficha de Hugging Face.
+- El autor declara explícitamente que los repositorios son "open bake" y que las tarjetas dicen "Not Qwencoin. Not Leanify." hasta que un forward estándar lea el circuito y pasen los JSON de conformidad; la prueba `forward-reads-circuit` aún falla.
+- Los tensores de circuito son sidecars ignorados por el loader en el GGUF inyectado, por lo que el comportamiento efectivo del modelo puede no corresponder a la pila Qwencoin descrita.
+- Leanify/1 es un "warrant shard", no una prueba de que el modelo no pudiera ya proponer la salida; no debe interpretarse como garantía de seguridad.
+- El LoRA convertido es solo de atención: las diferencias en MLP son cero en esta build, por lo que el ajuste es parcial.
+- No hay idiomas soportados declarados, ni benchmarks, ni información sobre sesgos o tasas de alucinación.
+- Licencia Apache 2.0 declarada, pero el bundle agrega artefactos de terceros (huihui-ai, PrismML-Eng) cuyas condiciones no se detallan; conviene verificar cada artefacto por separado antes de uso comercial.
+- Software experimental no auditado ("Not financial advice; experimental unaudited research software"), sin descargas ni validación comunitaria en el momento de la consulta.
+- El contexto de 262K solo está declarado para un artefacto y no se ha verificado tras la cuantización ternaria.
+- La eliminación de rechazos ("abliterated") puede aumentar la probabilidad de contenido sensible o no deseado en producción; requiere filtros adicionales.
 
 ## Enlaces
 
-- Repositorio principal: https://huggingface.co/staccs/qwencoin-super
-- `staccs/Loyal-6GB-Qwencoin-GGUF`: https://huggingface.co/staccs/Loyal-6GB-Qwencoin-GGUF
-- `staccs/Qwen3.8-27B-Ablit-Qwencoin-GGUF`: https://huggingface.co/staccs/Qwen3.8-27B-Ablit-Qwencoin-GGUF
-- `staccs/Qwen3.8-27B-Qwencoin`: https://huggingface.co/staccs/Qwen3.8-27B-Qwencoin
-- `staccs/Qwen3.5-0.8B-qwencoin`: https://huggingface.co/staccs/Qwen3.5-0.8B-qwencoin
-- `staccs/Qwen3.5-0.8B-lecore-assimilated-linear-attn-lora`: https://huggingface.co/staccs/Qwen3.5-0.8B-lecore-assimilated-linear-attn-lora
-- `staccs/Leanify-1-Kernel`: https://huggingface.co/staccs/Leanify-1-Kernel
-- Demo Expert Pools router: https://huggingface.co/spaces/staccs/expert-pools-router
-- Dataset Expert Pools registry: https://huggingface.co/datasets/staccs/expert-pools-registry
-- Repositorio expert-pools: https://github.com/staccDOTsol/expert-pools
-- Repositorio qwencoin: https://github.com/staccDOTsol/qwencoin
-- Repositorio TensorFold: https://github.com/staccDOTsol/TensorFold
+- Hugging Face: https://huggingface.co/staccs/qwencoin-super
+- Manifiesto: `super-manifest.json` en el repositorio del bundle
+- Artifactos citados:
+  - https://huggingface.co/staccs/Loyal-6GB-Qwencoin-GGUF
+  - https://huggingface.co/staccs/Qwen3.8-27B-Ablit-Qwencoin-GGUF
+  - https://huggingface.co/staccs/Qwen3.8-27B-Qwencoin
+  - https://huggingface.co/staccs/Qwen3.5-0.8B-qwencoin
+  - https://huggingface.co/staccs/Qwen3.5-0.8B-lecore-assimilated-linear-attn-lora
+  - https://huggingface.co/staccs/Leanify-1-Kernel
+  - https://huggingface.co/spaces/staccs/expert-pools-router
+  - https://huggingface.co/datasets/staccs/expert-pools-registry
+- Código: https://github.com/staccDOTsol/expert-pools · https://github.com/staccDOTsol/qwencoin · https://github.com/staccDOTsol/TensorFold
+- Sitio del autor: https://fullstacc.fun · reproductor: https://fullstacc.fun/embed · stream: https://fullstacc.fun/stream
+- Paper o blog técnico: no disponible

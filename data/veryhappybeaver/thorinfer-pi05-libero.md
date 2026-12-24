@@ -2,98 +2,109 @@
 
 ## Resumen
 
-ThorInfer-pi05-libero es un paquete de pesos pre-empaquetados para inferencia en tiempo real del modelo de vision-lenguaje-accion (VLA) π0.5 de Physical Intelligence, adaptado y optimizado específicamente para la NVIDIA Jetson AGX Thor (arquitectura Blackwell, SM110). Lo publica el desarrollador VeryHappyBeaver como parte del proyecto ThorInfer, cuyo objetivo es ejecutar el checkpoint oficial `pi05_libero` de OpenPI en hardware embebido con cuantización FP8 nativa y kernels escritos con CUTE DSL.
+ThorInfer-pi05-libero es un paquete de pesos pre-empaquetados para el checkpoint `pi05_libero` de Physical Intelligence (entrenado sobre el dataset LIBERO), distribuidos por el autor VeryHappyBeaver dentro de su proyecto ThorInfer. El objetivo es ejecutar una política de robot tipo VLA (vision-language-action) sobre una NVIDIA Jetson AGX Thor con arquitectura Blackwell SM110, aprovechando las unidades de cuantizacion FP8 y NVFP4 de la plataforma para reducir la latencia de inferencia sin depender de Google Cloud Storage para descargar el checkpoint original.
 
-El modelo se deriva de `google/paligemma-3b-pt-224` (un VLM de aproximadamente 3.000 millones de parámetros) y está especializado en tareas de manipulación robótica del benchmark LIBERO. Su relevancia radica en que reduce la latencia de extremo a extremo de 240 ms (4,2 Hz) en PyTorch BF16 a 27,8-32,2 ms (31-36 Hz) en FP8 sobre Jetson AGX Thor, manteniendo una similitud de acciones (coseno) de 0,9999 frente a la referencia BF16 y una tasa de éxito en LIBERO de en torno al 96 %, lo que habilita control robótico en bucle cerrado a frecuencias prácticas.
+El modelo subyacente es `pi0.5`, una política VLA que se construye sobre el backbone PaliGemma-3B (`google/paligemma-3b-pt-224`), transforma observaciones visuales y linguísticas en acciones de robot y genera secuencias de acciones mediante un proceso de denoising de tipo flow matching (10 pasos Euler, `action_horizon=10`). ThorInfer distribuye versiones cuantizadas y pre-empaquetadas del modelo: un pack FP8 de 3,42 GiB, un pack FP8+NVFP4 de 2,60 GiB, un pack combinado de 4,63 GiB y un pack completo de 11,41 GiB que incluye los pesos de referencia en PyTorch BF16 (`model.safetensors`, 6,74 GiB).
 
-El repositorio incluye pesos FP8 por etapas (encode, prefill, denoise), metadatos de calibración, tokenizador PaliGemma y, en el paquete completo, los pesos de referencia en PyTorch BF16. El tamaño total del repositorio es de 10,9 GB, aunque el paquete rápido de inferencia ocupa 3,42 GiB.
+La relevancia radica en que es el primer conjunto de artefactos publicos verificado para `pi05_libero` sobre Jetson AGX Thor con cuantizacion nativa SM110, con medidos de latencia de extremo a extremo de 19,0 ms (52,6 Hz) en configuracion FP8+NVFP4 de 2 imagenes, frente a 243,5 ms (4,1 Hz) del baseline en PyTorch BF16.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | VLA (vision-lenguaje-accion) basada en PaliGemma-3B (transformer) con cabecera de difusion para acciones (flujo de denoising Euler de 10 pasos) |
-| Parametros totales | Aproximadamente 3.000 millones (heredados de PaliGemma-3B); no se detalla el desglose exacto |
-| Parametros activos | No aplica (no es MoE) |
-| Longitud de contexto | No disponible |
-| Tipos de cuantizacion | FP8 (SM110 nativo), BF16 (referencia PyTorch) |
-| Idiomas soportados | No disponible (el modelo es de robotica; el tokenizador PaliGemma soporta multilingue pero no se detalla) |
-| Licencia | Gemma Terms of Use para los pesos derivados de PaliGemma/Gemma; Apache-2.0 para el codigo de inferencia ThorInfer |
-| Formato de pesos | safetensors (FP8 por etapas: encode_opt, prefill_opt, denoise_opt; BF16 model.safetensors en el paquete completo) |
+| Arquitectura | VLA basada en el backbone PaliGemma-3B con cabecera de accion (flow matching / denoising); cuantizacion nativa SM110 FP8 y NVFP4 |
+| Parametros totales | no disponible explicitamente (el backbone es PaliGemma-3B; el repo completo pesa 12,3 GB y `model.safetensors` 6,74 GiB) |
+| Parametros activos | no aplica (no es MoE) |
+| Longitud de contexto | no disponible |
+| Tipos de cuantizacion | FP8 y NVFP4 (SM110), con pesos de referencia BF16 |
+| Idiomas soportados | no disponible |
+| Licencia | Gemma (pesos derivados de PaliGemma/Gemma); el codigo de inferencia ThorInfer bajo Apache-2.0 |
+| Formato de pesos | safetensors (empaquetados por etapas: `encode_opt`, `prefill_opt`, `denoise_opt`, `prefill_nvfp4_opt`, `denoise_nvfp4_opt`), mas tokenizer `paligemma_tokenizer.model` |
 
 ## Arquitectura y entrenamiento
 
-El modelo sigue la arquitectura π0.5 de Physical Intelligence: un backbone VLM PaliGemma-3B que procesa observaciones visuales (2 o 3 imagenes) y texto de instruccion, seguido de una cabecera de politica basada en difusion que genera secuencias de acciones mediante denoising iterativo (10 pasos Euler, `action_horizon=10`). El checkpoint original `pi05_libero` fue entrenado por Physical Intelligence sobre el dataset LIBERO para tareas de manipulacion, y este repositorio redistribuye esos pesos convertidos a FP8 para SM110.
+El modelo base es `pi05_libero`, checkpoint oficial de OpenPI mantenido por Physical Intelligence, construido sobre `google/paligemma-3b-pt-224` y afinado sobre el dataset `physical-intelligence/libero`. La política se organiza en tres etapas funcionales cuyos pesos se empaquetan por separado en este repositorio: una etapa `encode` (procesamiento de imagen y texto), una etapa `prefill` (contextualizacion multimodal) y una etapa `denoise` (generacion de acciones mediante un denoiser iterativo). El bucle de inferencia ejecuta 10 pasos Euler con `action_horizon=10`.
 
-La innovacion tecnica principal es el empaquetado hardware-nativo: los pesos se organizan en tres etapas (encode, prefill, denoise) con calibracion FP8 alineada a 32 fotogramas de entrenamiento de `physical-intelligence/libero`, disjuntos de las 40 observaciones de evaluacion. Los kernels se implementan con CUTE DSL para aprovechar las unidades FP8 de la Jetson AGX Thor. No se dispone de informacion sobre el numero de tokens de entrenamiento, composicion del dataset ni si hubo RLHF o DPO en el checkpoint original.
+El repositorio no publica el detalle del proceso de entrenamiento (numero de tokens, composicion del dataset, uso de RLHF/DPO), solo la referencia al dataset LIBERO y al checkpoint oficial de OpenPI. Lo especifico de esta publicacion es la reempaquetacion: los pesos se transforman a formatos nativos Blackwell SM110 (FP8 y NVFP4) con metadatos de calibracion alineados a 32 frames (`calibration_amax.safetensors`, `calibration_noise.safetensors`) y kernels en CUTE DSL, de modo que el runtime no necesita realizar cuantizacion al vuelo. El contenido completo no se ha podido inspeccionar porque la copia del listado de ficheros se interrumpe en el README proporcionado.
 
 ## Capacidades
 
-- Generacion de acciones roboticas a partir de observaciones visuales e instrucciones en lenguaje natural (politica VLA).
-- Razonamiento visuoespacial para manipulacion de objetos en entornos simulados LIBERO.
-- Procesamiento de 2 o 3 imagenes por paso de inferencia (modos 2-Image y 3-Image configurables).
-- Denoising de acciones con horizonte de 10 pasos y 10 iteraciones Euler.
-- Control en bucle cerrado con replanificacion cada 5 pasos (`replan_steps=5`).
-- Inferencia en tiempo real a 31-36 Hz sobre Jetson AGX Thor en modo MAXN.
-- No se documentan capacidades de tool calling, agentes multi-paso, vision general, audio ni modo de razonamiento explicito.
+- Generacion de acciones de robot a partir de observaciones visuales y contexto linguistico (pipeline `robotics`).
+- Control en bucle cerrado de tareas manipulativas del benchmark LIBERO (spatial, object, goal, long).
+- Acepta 2 o 3 imagenes por paso de replanificacion, segun configuracion (`IMAGE_COUNT=2` o `IMAGE_COUNT=3`).
+- Razonamiento multimodal heredado del backbone PaliGemma-3B (procesamiento de imagenes y texto).
+- Denoising iterativo de acciones con 10 pasos Euler y horizonte de accion de 10.
+- Soporte para tool calling / function calling: no disponible (no es un modelo de chat general).
+- Soporte de agentes y razonamiento multi-paso: la politica opera en bucle de replanificacion (`replan_steps=5` en las evaluaciones), pero no tiene capacidad de planificacion simbolica autonoma documentada.
+- Multilingue: no disponible; la politica no expone idioma como dimension util.
+- Modos especiales: cuantizacion nativa FP8, NVFP4, kernel CUTE DSL, soporte launcher para Jetson AGX Thor (SM110, Blackwell) y mirrors via `HF_ENDPOINT`.
 
 ## Casos de uso
 
-- Control de robots manipuladores en simulacion LIBERO: el modelo genera secuencias de acciones a 31-36 Hz, suficiente para bucle cerrado con replanificacion cada 5 pasos, logrando tasas de exito del 96 % en las cuatro suites del benchmark.
-- Despliegue en robotica embebida con NVIDIA Jetson AGX Thor: el paquete FP8 de 3,42 GiB cabe en la memoria del modulo y evita depender de Google Cloud Storage, con verificacion SHA-256 automatica.
-- Investigacion en VLA sobre hardware Blackwell: sirve como referencia reproducible para comparar latencias entre PyTorch BF16 (240 ms), TensorRT FP8 (52,1 ms) y ThorInfer FP8 (27,8-32,2 ms).
-- Prototipado de politicas de manipulacion con instrucciones en lenguaje natural: el backbone PaliGemma permite condicionar acciones con texto ademas de imagenes.
-- Evaluacion de cuantizacion FP8 en modelos de robotica: los 40 casos de similitud coseno de acciones (minimo 0,999372-0,999793) permiten validar degradacion numerica frente a BF16.
-- Integracion en pipelines de robotica con requisitos de baja latencia: los 27,8 ms de extremo a extremo en modo 2-Image habilitan control reactivo en tareas que requieren respuesta sub-50 ms.
-- Benchmarking comparativo de backends de inferencia (PyTorch eager, TensorRT, ThorInfer) sobre el mismo checkpoint `pi05_libero`.
+- Manipulacion de laboratorio en LIBERO: el modelo se usa directamente sobre las cuatro suites del benchmark (spatial, object, goal, long) para evaluar politicas de robot; con FP8+NVFP4 alcanza 96,68 % de media en bucle cerrado, apto para ciclos de investigacion con Jetson AGX Thor.
+- Bucle de control en tiempo real a 20-50 Hz: la latencia de 19,0 ms (52,6 Hz) con IMAGE_COUNT=2 permite integrarlo como politica reactiva en robots de pinza paralela en los que el controlador necesita una nueva accion cada 20-40 ms.
+- Prototipado en embarcado (edge robotics): con el pack NVFP4 (2,60 GiB) cabe en el almacenamiento y memoria disponible de una Jetson AGX Thor sin descargar los 6,74 GiB del BF16, util para desplegar en campo sin acceso a GCS.
+- Comparativa reproducible de cuantizaciones: el repositorio incluye fixtures de `task_00` y scripts `eval_cosine.py` / `infer_latency.py` para medir la fidelidad de las acciones frente al BF16 de referencia; sirve para validar nuevas tecnicas de cuantizacion en un pipeline de investigacion.
+- Integracion en pipelines de robotica de investigacion: sirve como checkpoint de partida sobre el que afinar con datos propios (por ejemplo, agarres nuevos) manteniendo el formato SM110 pre-empaquetado, lo que evita re-calibrar en cada iteracion.
+- Demostraciones interactivas en Jetson: la pagina del proyecto y el repo incluyen scripts para latencia y evaluacion de cosine, adecuados para demos de investigacion o articulos tecnicos con numeros reproducibles en la misma maquina.
+- Analisis de robustez de politicas VLA: con `IMAGE_COUNT=2` vs `3` y las variantes FP8 / NVFP4 se puede estudiar el compromiso entre precision de acciones (cosine 0,9997 con NVFP4 frente a 0,9999 con FP8) y throughput (52,6 frente a 35,9 Hz).
 
 ## Benchmarks y rendimiento
 
-| Backend (pi05_libero) | policy_e2e (MAXN) | model (MAXN) | Coseno de acciones (40 casos) | LIBERO bucle cerrado |
-|---|---:|---:|---:|---:|
-| PyTorch BF16 (eager) | 240,0 ms (4,2 Hz) | 236,4 ms | Referencia (1,000000) | 96,85 % (OpenPI) |
-| NVIDIA TRT FP8 | 52,1 ms (19,2 Hz) | 51,3 ms | 0,999715 (min 0,999372) | No disponible |
-| ThorInfer FP8 (3-Image) | 32,2 ms (31,1 Hz) | 31,6 ms | 0,999958 (min 0,999791) | 95,95 % / 96,90 % (media 96,43 %) |
-| ThorInfer FP8 (2-Image) | 27,8 ms (36,0 Hz) | 27,2 ms | 0,999957 (min 0,999793) | 95,65 % / 96,50 % (media 96,08 %) |
+Datos medidos en Jetson AGX Thor con MAXN (10 pasos Euler, `action_horizon=10`, media de 200 iteraciones). La columna LIBERO closed-loop corresponde a la media de dos ejecuciones independientes (`replan_steps=5`, 4 suites × 10 tareas × 50 estados, `seed=7`).
 
-Mediciones en MAXN de serie, 10 pasos Euler, `action_horizon=10`, media de 200 iteraciones. El coseno de acciones se evalua sobre 40 observaciones retenidas de LIBERO frente a PyTorch BF16 eager. LIBERO en bucle cerrado promedia 2 ejecuciones independientes (`replan_steps=5`, 4 suites x 10 tareas x 50 estados, `seed=7`).
+| Backend (`pi05_libero`) | `policy_e2e` (MAXN) | `model` (MAXN) | 40-Case Action Cosine | LIBERO closed-loop |
+|---|---:|---:|---:|---:|
+| PyTorch BF16 (eager) | 243,5 ms (4,1 Hz) | 239,3 ms | Ref (1,000000) | 96,85 % (OpenPI) |
+| NVIDIA TRT FP8 (oficial) | 54,0 ms (18,5 Hz) | 53,0 ms | ~0,9995 (NV oficial) | no disponible |
+| NVIDIA TRT FP8+NVFP4 (oficial) | 48,8 ms (20,5 Hz) | 48,1 ms | ~0,99 (NV oficial) | no disponible |
+| ThorInfer FP8 (3 imagenes) | 32,5 ms (30,8 Hz) | 31,8 ms | 0,999958 (min 0,999791) | 95,95 % / 96,90 % (med. 96,43 %) |
+| ThorInfer FP8 (2 imagenes) | 27,9 ms (35,9 Hz) | 27,4 ms | 0,999957 (min 0,999793) | 95,65 % / 96,50 % (med. 96,08 %) |
+| ThorInfer FP8+NVFP4 (3 imagenes) | 23,6 ms (42,3 Hz) | 22,7 ms | 0,999776 (min 0,999281) | no disponible |
+| ThorInfer FP8+NVFP4 (2 imagenes) | 19,0 ms (52,6 Hz) | 18,3 ms | 0,999754 (min 0,999325) | 96,55 % / 96,80 % (med. 96,68 %) |
+
+No se han publicado otros benchmarks (MMLU, HumanEval, GSM8K u otros) en la informacion disponible; el modelo es una politica de robotica y no se evalua como modelo de lenguaje generico en esta publicacion.
 
 ## Requisitos de hardware
 
-- VRAM/memoria: el paquete rapido FP8 ocupa 3,42 GiB en disco; el paquete completo con pesos BF16 ocupa aproximadamente 10,2 GiB. No se especifica el consumo de memoria en ejecucion, pero esta disenado para la memoria unificada de la Jetson AGX Thor.
-- GPU objetivo: NVIDIA Jetson AGX Thor (Blackwell, SM110) en modo MAXN. Los kernels CUTE DSL y la cuantizacion FP8 son especificos de SM110.
-- GPU consumer: no disponible; no se documenta compatibilidad con RTX 4090, A100, H100 ni otras arquitecturas. El empaquetado SM110 FP8 no es portable a GPUs sin soporte SM110.
-- Opciones de despliegue: runtime propio ThorInfer (repositorio GitHub con scripts `download_weights.py`, `eval_cosine.py`, `infer_latency.py`), entorno `envs/optimized` gestionado con `uv`. No se menciona soporte para vLLM, llama.cpp, Ollama ni TGI.
-- Latencia y throughput: 27,8 ms (36,0 Hz) en 2-Image y 32,2 ms (31,1 Hz) en 3-Image para `policy_e2e` en MAXN; 31,6 ms y 27,2 ms respectivamente para el tiempo de modelo.
+- GPU objetivo: NVIDIA Jetson AGX Thor con arquitectura Blackwell SM110. Las variantes FP8/NVFP4 dependen de las unidades especificas de esta plataforma.
+- VRAM estimada: no disponible de forma explicita. Como referencia de peso en disco: pack NVFP4 2,60 GiB, pack FP8 3,42 GiB, pack combinado 4,63 GiB y pack completo con BF16 ~11,41 GiB (mas 6,74 GiB de `model.safetensors`).
+- GPU de consumo: no. La arquitectura SM110 es propia de Jetson AGX Thor; no hay soporte documentado en RTX 4090, A100 u H100 dentro de este repositorio.
+- Opciones de despliegue: scripts propios de ThorInfer (`scripts/download_weights.py`, `scripts/eval_cosine.py`, `scripts/infer_latency.py`) sobre un entorno uv con `envs/optimized`. No se mencionan vLLM, llama.cpp, Ollama ni TGI.
+- Latencia y throughput (MAXN): de 4,1 Hz en BF16 eager hasta 52,6 Hz en FP8+NVFP4 con 2 imagenes; el mejor equilibrio de fidelidad/throughput es FP8+NVFP4 2 imagenes (cosine 0,999754, LIBERO 96,68 %).
+- Verificacion automatica de SHA-256 al descargar y soporte de mirror mediante `HF_ENDPOINT`.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Rendimiento LIBERO | Licencia | Disponibilidad |
+| Modelo | Tamano / base | Contexto | Rendimiento LIBERO | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| ThorInfer-pi05-libero (FP8) | ~3B (PaliGemma-3B) | No disponible | 96,08-96,43 % (bucle cerrado) | Gemma Terms + Apache-2.0 (codigo) | Hugging Face, 3,42 GiB (fast) |
-| pi05_libero (OpenPI, BF16) | ~3B | No disponible | 96,85 % (OpenPI) | Apache-2.0 (checkpoint upstream) | Google Cloud Storage (`gs://openpi-assets`) |
-| PaliGemma-3B-pt-224 (base) | ~3B | No disponible | No aplica (VLM general, no politica) | Gemma Terms of Use | Hugging Face (google/paligemma-3b-pt-224) |
+| ThorInfer-pi05-libero (este) | PaliGemma-3B + cabecera de accion, pretrained SM110 | no disponible | 96,68 % (FP8+NVFP4, 2 imagenes, medicion local) | Gemma (pesos) / Apache-2.0 (codigo) | Hugging Face + GitHub |
+| OpenPI `pi05_libero` (upstream) | PaliGemma-3B + cabecera de accion, BF16 | no disponible | 96,85 % (referencia) | OpenPI / Physical Intelligence | Google Cloud Storage |
+| `pi0` / `pi0-fast` de Physical Intelligence | VLA sobre PaliGemma-3B (familia pi0) | no disponible | no disponible en la informacion proporcionada | Physical Intelligence / OpenPI | GitHub openpi |
+| NVIDIA TRT `openpi_on_thor` (referencia) | Mismo `pi05_libero` en TensorRT | no disponible | no disponible | NVIDIA / jetson-ai-lab | jetson-ai-lab tutorial |
 
-No se dispone de datos de otros modelos VLA comparables (por ejemplo, OpenVLA o RT-2) en la informacion proporcionada.
+No se dispone de datos publicados en el repositorio sobre modelos de la misma categoria comparables fuera del ecosistema OpenPI, por lo que la comparativa se limita a las variantes del propio checkpoint y al cierre de TensorRT de NVIDIA.
 
 ## Limitaciones y advertencias
 
-- Especificidad de hardware: los pesos FP8 y los kernels CUTE DSL estan optimizados para SM110 (Jetson AGX Thor); no hay evidencia de funcionamiento en otras GPU sin reempaquetado.
-- Alcance de dominio: el modelo esta especializado en tareas LIBERO de manipulacion; no se documenta generalizacion a otros entornos roboticos o tareas fuera de ese benchmark.
-- Licencia: los pesos derivados de PaliGemma/Gemma estan sujetos a los Google Gemma Terms of Use, que imponen restricciones adicionales para uso comercial frente a Apache-2.0. El codigo ThorInfer si es Apache-2.0.
-- Riesgo de alucinacion: no se documenta, pero al ser una politica VLA las acciones generadas pueden ser incorrectas ante observaciones fuera de distribucion; la evaluacion se limita a 40 casos retenidos y al benchmark LIBERO.
-- Contexto e idiomas: no se especifica longitud de contexto ni cobertura linguistica; el condicionamiento textual depende del tokenizador PaliGemma.
-- Repositorio con 0 descargas y 0 likes en el momento de la consulta: proyecto muy reciente (creado el 10 de diciembre de 2026) sin validacion externa de la comunidad.
-- Dependencia de metadatos de calibracion: la precision FP8 depende de `calibration_amax.safetensors` y `calibration_noise.safetensors` alineados a 32 fotogramas; su uso con datos fuera de esa distribucion puede degradar la similitud de acciones.
-- No se documentan sesgos conocidos ni evaluaciones de robustez fuera de LIBERO.
+- El modelo esta especializado en el benchmark LIBERO y en tareas de manipulacion con el conjunto de datos `physical-intelligence/libero`; el rendimiento fuera de ese dominio (robots distintos, sensores distintos) no esta documentado.
+- Los pesos cuantizados (FP8, NVFP4) introducen una perdida de fidelidad frente al BF16: la cosine minima reportada baja a 0,999281 en FP8+NVFP4 3 imagenes, y el LIBERO closed-loop de NVFP4 2 imagenes (96,68 %) es ligeramente inferior al del BF16 (96,85 %).
+- Riesgo de alucinacion en el sentido de acciones no validas fisicamente: no hay filtro de seguridad ni de factibilidad documentado en las instrucciones de inferencia.
+- Licencia dual: los pesos derivados de PaliGemma/Gemma se rigen por los Gemma Terms of Use, con obligaciones y restricciones de uso comercial que deben consultarse; solo el codigo ThorInfer es Apache-2.0.
+- Requiere Jetson AGX Thor con SM110 y kernels CUTE DSL; no hay pesos GGUF ni soporte para GPU de consumo, lo que limita severamente la portabilidad.
+- El repositorio no documenta longitudes de contexto, idiomas, ni el detalle del dataset de calibracion (solo `32-frame calibration metadata`); estos campos quedan como no disponibles.
+- El paquete esta orientado a investigacion y produccion en embarcado: no incluye mecanismos de seguridad, telemetria ni controladores de robot completos; el usuario debe aportar el stack de control.
+- El listado de ficheros del repositorio esta incompleto en la informacion proporcionada (se corta en `fixtures/libero_spatial/task_00/...`), de modo que puede haber artefactos adicionales no reflejados aqui.
 
 ## Enlaces
 
 - Hugging Face: https://huggingface.co/VeryHappyBeaver/ThorInfer-pi05-libero
-- Repositorio GitHub (codigo y documentacion): https://github.com/VeryHappyBeaver/ThorInfer
-- Pagina del proyecto: https://veryhappybeaver.github.io/ThorInfer/
-- Licencia ThorInfer (Apache-2.0): https://github.com/VeryHappyBeaver/ThorInfer/blob/master/LICENSE
-- Google Gemma Terms of Use: https://ai.google.dev/gemma/terms
-- Checkpoint upstream OpenPI `pi05_libero`: `gs://openpi-assets/checkpoints/pi05_libero`
+- Repositorio GitHub del proyecto: https://github.com/VeryHappyBeaver/ThorInfer
+- Pagina interactiva del proyecto: https://veryhappybeaver.github.io/ThorInfer/
+- Terminos de uso de Gemma: https://ai.google.dev/gemma/terms
+- Checkpoint upstream (OpenPI, GCS): `gs://openpi-assets/checkpoints/pi05_libero`
+- Referencia OpenPI: https://github.com/Physical-Intelligence/openpi
+- Resultados LIBERO oficiales de OpenPI: https://github.com/Physical-Intelligence/openpi/blob/215abfb217dbac7d5f1273282331b9b1866c0479/examples/libero/README.md#results
+- Tutorial NVIDIA Jetson AI Lab (openpi_on_thor): https://www.jetson-ai-lab.com/tutorials/openpi_on_thor/#performance
 - Modelo base PaliGemma: https://huggingface.co/google/paligemma-3b-pt-224
-- Dataset LIBERO: `physical-intelligence/libero` (commit `a4336d589d589045d1c56423ffdf3b88a0e19b1f`)
+- Dataset LIBERO: https://huggingface.co/datasets/physical-intelligence/libero

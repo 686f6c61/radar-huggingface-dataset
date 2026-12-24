@@ -2,110 +2,109 @@
 
 ## Resumen
 
-`ruisv/bllm-qwen3.5-0.8b` es una compilación nativa para BPU del modelo Qwen3.5-0.8B de Alibaba, empaquetada por el desarrollador ruisv para las placas D-Robotics RDK S100 y S100P. No se trata de un checkpoint cargable con `transformers`, sino de un binario compilado (ficheros `.hbm`) que se ejecuta íntegramente en la NPU (Nash BPU) de dichas placas mediante el runtime BLLM, sin GPU, CUDA ni conexión a la nube.
+`ruisv/bllm-qwen3.5-0.8b` es una compilación cuantizada y verificada en placa del modelo multimodal Qwen3.5-0.8B de Alibaba para la NPU (BPU) Nash de D-Robotics, distribuida a través del runtime BLLM. No es un checkpoint cargable con `transformers`, sino un binario compilado (`.hbm`) con pesos en int8 y activaciones en int16, pensado para ejecutarse íntegramente en el dispositivo sin GPU, CUDA ni conexión a la nube.
 
-El modelo base es multimodal (imagen y texto) y emplea una arquitectura híbrida poco habitual: 18 capas de Gated-DeltaNet (atención lineal tipo SSM) combinadas con 6 capas de atención completa, con `head_dim=256`. Esta arquitectura no está cubierta por la toolchain oficial OE-LLM de D-Robotics (`libxlm`), por lo que la compilación existe precisamente porque BLLM compila el grafo directamente contra `hbDNN`/`hbUCP`.
+El modelo base emplea una arquitectura híbrida: 18 capas Gated-DeltaNet (SSM con atención lineal) y 6 capas de atención completa, con torre de visión incluida y soporte de entrada imagen + texto. Esta combinación no está cubierta por la cadena de herramientas oficial OE-LLM (`libxlm`) de D-Robotics, por lo que el valor de este repositorio radica en el runtime nativo BLLM, que compila el grafo directamente para la BPU y alcanza un 100 % de utilización de la BPU en el decodificador de texto.
 
-Su relevancia actual radica en que demuestra inferencia de un VLM de 0,8B con cuantización int8/int16 en hardware edge de bajo consumo, con el decodificador de texto ejecutándose al 100% en la BPU (`CPU_inference_time_cost == 0`) y alcanzando entre 18,5 y 23,2 tokens/s según la ventana de contexto configurada.
+Es relevante dentro del ecosistema de IA en el borde (edge): ofrece un VLM de menos de mil millones de parámetros ejecutable en placas RDK S100 y S100P con contexto de hasta 4096 tokens, en dos variantes de compilación diferenciadas por tier de SoC (Journey-6 J6E y J6M). La actualización de diciembre de 2026 fusionó los grafos de prefill y decode en un único `.hbm`, reduciendo un 38 % la memoria de BPU.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Híbrida: 18 capas Gated-DeltaNet (atención lineal SSM) + 6 capas de atención completa |
-| Parametros totales | 0,8B (heredados del modelo base Qwen3.5-0.8B) |
-| Parametros activos | no disponible (no es MoE) |
-| Longitud de contexto | 4096 tokens (`ctx4k`) o 512 tokens (`ctx512`), según variante |
-| Tipos de cuantizacion | int8 pesos (per-channel) / int16 activaciones (estática, data-free) |
-| Idiomas soportados | en, zh |
+| Arquitectura | Híbrida: 18 capas Gated-DeltaNet (SSM con atención lineal) + 6 capas de atención completa; torre de visión incluida |
+| Parametros totales | 0.8B (modelo base Qwen3.5-0.8B) |
+| Parametros activos | No aplica (no es MoE) |
+| Longitud de contexto | 4096 tokens (`ctx4k`) o 512 tokens (`ctx512`) |
+| Tipos de cuantizacion | int8 por canal (pesos) / int16 estático data-free (activaciones) |
+| Idiomas soportados | Inglés (en) y chino (zh) |
 | Licencia | Apache-2.0 |
-| Formato de pesos | `.hbm` (binario compilado para BPU), más `embed_tokens.bin` y `tokenizer.json`; no es safetensors ni GGUF |
-| Hardware objetivo | D-Robotics RDK S100 (J6E, 80 TOPS, march `nash-e`) y RDK S100P (J6M, 128 TOPS, march `nash-m`) |
-| Modalidad | Imagen + texto (torre de visión incluida, bucket de 320 px, 100 tokens por imagen) |
-| Runtime | BLLM (nativo, sin `libxlm`) |
-| Tamaño del repo | 11,8 GB |
+| Formato de pesos | Binario compilado BPU `.hbm` (no cargable con transformers); tokenizer.json y embed_tokens.bin |
+| Hardware objetivo | D-Robotics RDK S100 (J6E, 80 TOPS, march nash-e) y RDK S100P (J6M, 128 TOPS, march nash-m) |
+| Modalidad | Texto e imagen (línea de pipeline image-text-to-text) |
+| Runtime | BLLM (nativo, sin libxlm) |
+| Torre de vision | Bucket 320 px, 100 tokens por imagen |
+| Requisitos de software | bllm >= 0.4.2 (recomendado >= 0.11), firmware sw >= 4.0.5, carveout ION ampliado |
 
 ## Arquitectura y entrenamiento
 
-La arquitectura del modelo base combina capas de atención lineal basadas en Gated-DeltaNet (un mecanismo SSM con compuertas) con un pequeño número de capas de atención completa, en una proporción de 18 a 6. Esta mezcla busca reducir el coste computacional y de memoria del contexto largo manteniendo la capacidad de recuperación de información de la atención completa. El `head_dim=256` y la presencia de SSM son los elementos que impiden el uso de la toolchain oficial de D-Robotics.
+El modelo base Qwen3.5-0.8B combina 24 capas en total: 18 capas Gated-DeltaNet, un estado recurrente con atención lineal tipo SSM, y 6 capas de atención completa clásica. Este híbrido reduce el coste computacional del contexto largo respecto a un transformer denso, si bien la `head_dim=256` y la atención lineal hacen que la arquitectura no sea compatible con la cadena oficial `libxlm` de D-Robotics. La información disponible no detalla los datos de entrenamiento (número de tokens, composición del dataset) ni si hubo RLHF/DPO.
 
-No se dispone de información sobre el proceso de entrenamiento del modelo base (número de tokens, composición del dataset, uso de RLHF o DPO) en la documentación proporcionada. La contribución de este repositorio no es el entrenamiento, sino la compilación y cuantización: pesos en int8 por canal y activaciones en int16 estáticas con calibración data-free, generando dos builds separados (`nash-e` y `nash-m`) a partir del mismo grafo y los mismos pesos. La build de texto usa un doble grafo (prefill y decode) más un grafo adicional de prefill troceado con N=32.
+La innovación destacable de este repositorio es la parte de compilación: los grafos de decode y prefill se compilan directamente para la BPU Nash y se fusionan en un único `model.hbm` que comparte pesos entre ambos grafos. Según el autor, esto reduce el tamaño de texto en disco de 1,70 a 0,93 GB y la memoria de BPU de 2,1 a 1,3 GiB (texto) o de 2,5 a 1,8 GiB (texto + imagen), sin requerizar y con salidas idénticas bit a bit en las pruebas realizadas. El tiempo de carga baja de 3,2 a 2,3 s, y las versiones de bllm 0.11.0 en adelante incorporan kernels de prefill en CPU más rápidos (primer token en 4,00 s en lugar de 6,18 s para prompts de 400–800 tokens en `s100p/ctx4k`).
 
 ## Capacidades
 
-- Generación de texto conversacional multi-turno en inglés y chino.
-- Comprensión de imágenes y respuesta a preguntas sobre ellas (image-text-to-text), con la torre de visión incluida en el paquete.
-- Ejecución del decodificador de texto íntegramente en la BPU, con coste de CPU declarado igual a cero.
-- Carga opcional sin la torre de visión (`vision=False`) para uso exclusivamente textual con menor consumo de memoria.
-- Decodificación greedy verificada con paridad token a token entre builds.
-- No se documenta soporte de tool calling, function calling, agentes, modo thinking, audio ni otras modalidades.
+- Generación de texto en inglés y chino, con modo de razonamiento disponible en el modelo base Qwen3.5.
+- Comprensión de imágenes: descripción, respuesta a preguntas sobre una fotografía (bucket 320 px, hasta 100 tokens por imagen).
+- Modo texto puro sin cargar la torre de visión en memoria (`vision=False`).
+- Conversación multiturno mediante la función `chat` del runtime BLLM.
+- Decodificación greed (referencia de pruebas del autor con log-probabilidades).
+- Ejecución completamente en dispositivo: inferencia nativa en BPU sin GPU/CUDA ni ida y vuelta a la nube.
+- Gestión de contexto configurable entre 4096 y 512 tokens según el binario elegido.
+
+No se documentan en la información disponible capacidades de tool calling, function calling ni uso de agentes.
 
 ## Casos de uso
 
-- Inspección visual en robótica embarcada: la placa RDK S100/S100P puede procesar una imagen de 320 px y responder preguntas sobre ella en 1,2-1,5 s de TTFT, lo que permite bucles de percepción-consulta dentro de un robot sin depender de conectividad.
-- Asistente de voz o texto en dispositivo sin nube: con 18,5-23,2 tokens/s de decodificación, el modelo puede mantener conversaciones multi-turno localmente en inglés o chino, útil en entornos con requisitos de privacidad o sin red.
-- Etiquetado y descripción automática de imágenes en el edge: generación de descripciones o respuestas a preguntas sobre capturas de cámara directamente en la placa, evitando enviar imágenes a un servidor.
-- Prototipado de producto sobre hardware D-Robotics: al ser un binario verificado en placa, sirve para validar la viabilidad de un VLM de 0,8B en el presupuesto térmico y energético de un dispositivo embebido antes de invertir en un modelo mayor.
-- Aplicaciones de inspección con contexto corto: la variante `ctx512` decodifica más rápido (23,18 frente a 18,52 tok/s) y es adecuada para prompts y respuestas breves, como clasificación visual o respuestas de una frase.
-- Despliegue en flotas de dispositivos con presupuesto de memoria ajustado: los 11,8 GB del repositorio incluyen ambas builds y ambas ventanas de contexto, pero cada despliegue solo necesita la carpeta correspondiente a su placa.
-- Investigación en cuantización y compilación para NPU: el par de repositorios (BLLM y bllm-model-zoo) documenta el método de compilación, los datos de aceptación y lo que se probó y descartó, lo que lo convierte en material de referencia para portar otras arquitecturas híbridas.
+- Inspección visual en robótica embebida: preguntas en lenguaje natural sobre la imagen de una cámara integrada (por ejemplo, "¿qué hay en esta estantería?") ejecutadas íntegramente en la placa RDK, sin latencia de red ni dependencia de la nube.
+- Asistencia de accesibilidad en dispositivos sin conexión: descripción de fotografías o escenas para usuarios con discapacidad visual mediante el modo imagen + texto con 100 tokens por imagen.
+- Copiloto local de comandos o documentación: respuestas de texto en contexto corto (`ctx512`) con decodificación más rápida que `ctx4k`, en un terminal o panel de operador cuyo prompt cabe en unas 512 fichas.
+- Procesado de documentos breves bilingüe inglés/chino: extracción de información y respuesta a preguntas sobre tarjetas, etiquetas o formularios sencillos, aprovechando el contexto de 4096 tokens.
+- Prototipado de VLM en el borde sin GPU: experimentación con arquitecturas SSM híbridas sobre BPU Nash mediante el código abierto del runtime BLLM y del zoo de modelos.
+- Aplicaciones industriales en red aislada: despliegue en fábricas o vehículos donde la política de datos prohíbe salir a Internet, con el modelo ejecutándose en 1,3–1,8 GiB de memoria de BPU tras la carga.
+- Evaluación comparativa de cuantización int8/int16: referencia reproducible con salidas bit a bit idénticas entre versiones para validar actualizaciones del runtime o cambios de cuantización.
 
 ## Benchmarks y rendimiento
 
-Datos medidos en hardware por el autor. La build `s100p` se midió en una RDK S100P en modo rendimiento con 3 ejecuciones repetidas; la build `s100` se aceptó ejecutándola sobre silicio S100P (un binario `nash-e` carga y funciona allí) contra la build S100P como línea base en la misma sesión.
+No se han publicado resultados de benchmarks (MMLU, HumanEval, GSM8K ni similares) en la información disponible.
 
-| Build | Decode | TTFT (imagen) | Paridad prefill↔decode | Perplejidad | Contraste de imagen | Anclas de tarea |
-|---|---|---|---|---|---|---|
-| `s100p/ctx4096` | 18,52 tok/s | 1,32 s | PASS | 83,09 | PASS | PASS* |
-| `s100p/ctx512` | 23,18 tok/s | 1,19 s | PASS | 83,60 | PASS | PASS |
-| `s100/ctx4k` (nash-e) | 18,55 tok/s | 1,478 s | PASS | 83,0899 | PASS | PASS* |
-| `s100p/ctx4k` (nash-m, base) | 18,54 tok/s | 1,479 s | PASS | 83,0899 | PASS | PASS* |
-| `s100/ctx512` (nash-e) | 23,04 tok/s | 1,321 s | PASS | 83,5979 | PASS | PASS |
-| `s100p/ctx512` (nash-m, base) | 23,15 tok/s | 1,318 s | PASS | 83,5979 | PASS | PASS |
+Sí constan datos de rendimiento operativo del artefacto compilado, medidos en una RDK S100P:
 
-Las respuestas generadas fueron idénticas token a token entre ambas builds en todas las pruebas, y las perplejidades coinciden hasta cuatro decimales. No se han publicado resultados de benchmarks estándar (MMLU, HumanEval, GSM8K) en la información disponible.
+| Metrica | Valor |
+|---|---|
+| Grafos de texto en disco (por carpeta) | 1,70 GB → 0,93 GB tras la fusión |
+| Memoria de BPU, solo texto | 2,1 GiB → 1,3 GiB (`ctx4k`); 1,7 → 1,0 GiB (`ctx512`) |
+| Memoria de BPU, texto + imagen | 2,5 GiB → 1,8 GiB (`ctx4k`); 2,2 → 1,4 GiB (`ctx512`) |
+| Tiempo de carga, solo texto | 3,2 s → 2,3 s (`s100p/ctx4k`) |
+| Primer token (prompt 400–800 tokens, `s100p/ctx4k`) | 4,00 s (bllm 0.11.0) frente a 6,18 s antes |
+| Utilizacion de BPU (decodificador de texto) | 100 % (`CPU_inference_time_cost == 0`) |
 
 ## Requisitos de hardware
 
-- Hardware obligatorio: placa D-Robotics RDK S100 (12 GB, J6E, 80 TOPS) o RDK S100P (24 GB, J6M, 128 TOPS). No funciona en GPU convencional ni en CPU genérica.
-- La carpeta `s100/` solo carga en placas S100 y `s100p/` solo en S100P; un `.hbm` únicamente se carga en su propio tier de SoC.
-- Software: versión `sw >= 4.0.5` y un carveout ION ampliado (`hb_switch_ion.sh balanced` seguido de reinicio).
-- Instalación del runtime: `conda install -c https://mirrors.ruis.ai/conda -c conda-forge bllm`.
-- Memoria: el repositorio completo ocupa 11,8 GB, pero el despliegue solo requiere la carpeta de la variante elegida.
-- No cabe en GPU de consumo: no existe build para CUDA, ROCm, Metal ni CPU.
-- Opciones de despliegue: exclusivamente el runtime BLLM; no hay soporte para vLLM, llama.cpp, Ollama ni TGI.
-- Rendimiento medido: 18,52-18,55 tok/s con contexto de 4096 y 23,04-23,18 tok/s con contexto de 512; TTFT con imagen entre 1,19 s y 1,48 s.
-- El autor advierte que las cifras de la build `s100` son tiempos medidos en S100P, no en S100, al no disponer de una placa S100.
+- El modelo **no se ejecuta en GPU**: requiere una placa D-Robotics RDK S100 (SoC J6E, 80 TOPS, 1 núcleo BPU, 12 GB) o RDK S100P (SoC J6M, 128 TOPS, 1 núcleo BPU, 24 GB).
+- Cada carpeta del repositorio corresponde a un march de compilación: `s100/` para nash-e (J6E) y `s100p/` para nash-m (J6M). Un `.hbm` solo carga en su propio tier.
+- Memoria de BPU necesaria: 1,3 GiB (texto) o 1,8 GiB (texto + imagen) en `ctx4k`; 1,0 / 1,4 GiB en `ctx512`.
+- Software: BLLM vía conda (`conda install -c https://mirrors.ruis.ai/conda -c conda-forge bllm`), firmware sw >= 4.0.5 y carveout ION ampliado (`hb_switch_ion.sh balanced` + reinicio).
+- Despliegue: únicamente mediante el runtime BLLM; no hay integración con vLLM, llama.cpp, Ollama ni TGI, ni Inference API en Hugging Face.
+- Latencia estimada: primer token en 4,00 s para prompts de 400–800 tokens en `s100p/ctx4k`; carga de 2,3–2,4 s. No se publican tasas de tokens por segundo.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parámetros | Contexto | Formato / hardware | Licencia | Disponibilidad |
+| Modelo | Parametros | Contexto | Hardware objetivo | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| `ruisv/bllm-qwen3.5-0.8b` (este) | 0,8B | 512 o 4096 | `.hbm` para BPU Nash (RDK S100/S100P) | Apache-2.0 | Público en HF, 0 descargas |
-| `ruisv/bllm-qwen3.5-2b` | 2B | no disponible | `.hbm` para BPU Nash | no disponible | Público en HF |
-| `ruisv/bllm-qwen3.5-4b` | 4B | no disponible | `.hbm` para BPU Nash | no disponible | Público en HF |
-| `Qwen/Qwen3.5-0.8B` | 0,8B | no disponible | safetensors, `transformers` | Apache-2.0 | Público en HF |
-
-La comparación más directa es con el modelo base sin compilar: misma arquitectura y licencia, pero aquel es un checkpoint estándar que requiere `transformers` y una GPU o CPU, mientras que este solo se ejecuta en la BPU de las placas D-Robotics. Los hermanos de 2B y 4B de la misma familia ofrecen más capacidad a cambio de mayor huella de memoria, presumiblemente con menor throughput, aunque no se dispone de sus cifras.
+| ruisv/bllm-qwen3.5-0.8b | 0.8B | 4096 / 512 tokens | BPU Nash (RDK S100 / S100P) | Apache-2.0 | Repo HF + runtime BLLM |
+| ruisv/bllm-qwen3.5-2b | 2B (por el nombre del repo) | No disponible | BPU Nash (mismo runtime) | Apache-2.0 (no verificado en esta búsqueda) | Repo HF + runtime BLLM |
+| ruisv/bllm-qwen3.5-4b | 4B (por el nombre del repo) | No disponible | BPU Nash (mismo runtime) | Apache-2.0 (no verificado en esta búsqueda) | Repo HF + runtime BLLM |
+| Qwen/Qwen3.5-0.8B | 0.8B | No disponible | GPU/general (formato transformers) | Apache-2.0 | Repo HF del modelo base |
 
 ## Limitaciones y advertencias
 
-- No es un checkpoint de `transformers`: no se puede cargar con `AutoModel` ni usar con las herramientas habituales del ecosistema Hugging Face; la página no tiene widget de Inference API.
-- Solo funciona en dos placas concretas (RDK S100 y S100P); una carpeta equivocada no carga.
-- Idiomas limitados a inglés y chino; no se documenta soporte de castellano.
-- Contexto máximo de 4096 tokens, y de solo 512 en la variante rápida, lo que restringe conversaciones largas y documentos extensos.
-- Resolución de imagen fija en bucket de 320 px y 100 tokens por imagen, insuficiente para tareas que requieran detalle fino (OCR de documentos densos, lectura de matrículas, etc.).
-- Cuantización agresiva (int8/int16) con calibración data-free: cabe esperar degradación frente al modelo base en tareas sensibles a la precisión numérica, aunque el autor reporta perplejidades de 83,09 y 83,60 sin comparación con el original.
-- Riesgo de alucinación inherente a un modelo de 0,8B; no se han publicado evaluaciones de veracidad ni de sesgos.
-- La build `s100` no se ha verificado en una placa S100 real; sus cifras de rendimiento son extrapolaciones medidas en S100P.
-- Aunque la licencia Apache-2.0 permite uso comercial, la dependencia del runtime BLLM y de hardware D-Robotics condiciona la viabilidad en producción.
-- Repositorio con 0 descargas y 0 likes: sin validación independiente por parte de la comunidad.
+- Solo admite inglés y chino; no hay soporte documentado para castellano ni otras lenguas.
+- La ventana de contexto está limitada a 4096 tokens como máximo (`ctx4k`); `ctx512` reduce aún más el espacio disponible.
+- No es un checkpoint estándar de Hugging Face: no se puede cargar con `transformers` ni con herramientas genéricas de inferencia; requiere BLLM y una placa RDK concreta.
+- Un `.hbm` compilado para un march no carga en otro (por ejemplo, `s100/` en una S100P).
+- El mensaje de fallo de carga del runtime puede etiquetar mal el march; hay que leerlo del propio `.hbm` (`hbdk4.compiler.hbm_extract_desc` o la cadena `nash-x`).
+- No hay resultados de benchmarks publicados en la información disponible, por lo que el rendimiento de razonamiento frente a modelos de tamaño similar no está verificado.
+- Riesgo de alucinación no evaluado: no se han publicado mediciones de precisión ni de sesgos.
+- Uso comercial permitido por la licencia Apache-2.0, pero la compilación concreta está ligada a hardware y runtime específicos, lo que condiciona la portabilidad.
+- El repositorio muestra 0 descargas y 0 likes: es un artefacto reciente y con poca validación por la comunidad.
+- El tamaño del repositorio (15,5 GB) es mucho mayor que lo necesario para un único despliegue, ya que incluye las cuatro variantes de carpeta.
 
 ## Enlaces
 
-- Modelo en Hugging Face: https://huggingface.co/ruisv/bllm-qwen3.5-0.8b
+- Repositorio del modelo: https://huggingface.co/ruisv/bllm-qwen3.5-0.8b
 - Modelo base: https://huggingface.co/Qwen/Qwen3.5-0.8B
 - Runtime BLLM: https://github.com/ruisv/bllm
-- Método de compilación y datos de aceptación: https://github.com/ruisv/bllm-model-zoo
-- Hermano de 2B: https://huggingface.co/ruisv/bllm-qwen3.5-2b
-- Hermano de 4B: https://huggingface.co/ruisv/bllm-qwen3.5-4b
+- Zoo de modelos BLLM (metodología y datos de aceptación): https://github.com/ruisv/bllm-model-zoo
+- Variantes de la familia: https://huggingface.co/ruisv/bllm-qwen3.5-2b y https://huggingface.co/ruisv/bllm-qwen3.5-4b
+- Mirror conda: https://mirrors.ruis.ai/conda

@@ -2,112 +2,114 @@
 
 ## Resumen
 
-DeepSeek-V4.1-Flash-1214-DEFUSED-SAGE-REXL3-1.55bpw es una cuantización mixta en formato EXL3/REXL3 (trellis) a 1,55 bits por peso del checkpoint `DeepSeek-V4.1-Flash-1214-DEFUSED-FP8`, publicado por el usuario vcruz305. El modelo subyacente es una variante "defused" del DeepSeek-V4.1-Flash-1214 original de DeepSeek, que combina una arquitectura MoE con torre de visión y decodificación especulativa nativa (capas MTP/DSpark). El resultado es un único paquete de 17 shards safetensors que ocupa unos 320,3 GB en disco y está dimensionado para caber en un dispositivo de memoria unificada de 128 GB (por ejemplo, una DGX Spark), con un footprint residente en GPU de ~108,5 GiB en modo texto y ~109,4 GiB en modo VLM.
+DSV4.1-Flash-1214-DEFUSED-SAGE-REXL3-1.55bpw es una cuantización mixta de precisión EXL3/REXL3 (trellis) a 1,55 bits por peso del checkpoint DeepSeek-V4.1-Flash-1214-DEFUSED-FP8, publicada por el usuario vcruz305 el 20 de diciembre de 2026. El modelo base es una derivación "DEFUSED" del DeepSeek-V4.1-Flash-1214 de DeepSeek, una arquitectura MoE multimodal (image-text-to-text) con torre de visión, memoria Engram y capas nativas de decodificación especulativa MTP/DSpark.
 
-La relevancia de este checkpoint radica en que permite ejecutar un modelo MoE de ~256,6 millones de parámetros totales con contexto de hasta 262.144 tokens, visión multimodal y razonamiento dual (Thinking ON/OFF) en hardware de un solo nodo, cosa imposible en FP8 o BF16. El autor reporta una retención media del 99,65 % tras la cuantización OBS-DWM y una tasa de aceptación de borradores especulativos del 63,25 %–65,57 % en splits held-out. La licencia declarada es MIT, aunque el modelo base original y los métodos propietarios OBS-DWM y SAGE no están publicados.
+El paquete está diseñado para caber en un único dispositivo de memoria unificada de clase 128 GB (una NVIDIA DGX Spark), con un footprint residente en GPU de aproximadamente 108,5 GiB en modo solo texto y 109,4 GiB en modo VLM, según indica la model card. La cuantización emplea el método propietario SAGE (no publicado) combinado con el proceso de modificación de pesos OBS-DWM (también no publicado), orientado a eliminar rechazos innecesarios manteniendo la fidelidad respecto al modelo FP8 de referencia.
+
+Es relevante porque demuestra que un modelo MoE de unos 256.600 millones de parámetros puede desplegarse localmente en hardware de clase 128 GB con cuantización de 1,55 bpw, con una tasa de coincidencia top-1 del 93,20 % frente al checkpoint FP8 según la evaluación del autor.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | MoE transformer con torre de visión, capas MTP/DSpark y memoria Engram (n-gram) |
-| Parametros totales | 256.622.402.002 (~256,6 B) |
+| Arquitectura | MoE (deepseek_v41) multimodal image-text-to-text, con torre de visión, aligner, memoria Engram y capas MTP/DSpark |
+| Parametros totales | 256.622.402.002 (metadatos del Hub) |
 | Parametros activos | no disponible |
-| Longitud de contexto | 262.144 tokens (soportado; también validado a 128K) |
-| Tipos de cuantizacion | EXL3 / REXL3 trellis, perfil 1,55 bpw con SAGE mixed-K |
+| Longitud de contexto | 262.144 tokens (configuración de referencia medida en la model card) |
+| Tipos de cuantizacion | EXL3 / REXL3 (trellis), perfil 1,55 bpw, mezcla SAGE mixed-K; Engram sin cuantizar en los dos últimos shards |
 | Idiomas soportados | no disponible |
-| Licencia | MIT (declarada en el repo; el modelo base upstream no especifica) |
-| Formato de pesos | safetensors (17 shards, índice `model.safetensors.index.json`, `quant_method: exl3`) |
-| Libreria | exllamav3 |
-| Pipeline | image-text-to-text |
-| Tamano del repo | 320,3 GB |
+| Licencia | MIT (heredada de deepseek-ai/DeepSeek-V4.1-Flash-1214) |
+| Formato de pesos | safetensors (17 shards, `model-00001-of-00017.safetensors` a `model-00017-of-00017.safetensors`), índice `model.safetensors.index.json`, `quant_method: exl3` |
+
+Otros datos: tamaño del repositorio 320,3 GB, 60 descargas y 2 likes en el momento de la consulta. Etiquetas relevantes: exllamav3, exl3, rexl3, moe, quantization, mixed-precision, obs-dwm, defused, image-text-to-text.
 
 ## Arquitectura y entrenamiento
 
-El modelo sigue una arquitectura de mezcla de expertos (MoE) de tipo transformer, con una torre de visión y un aligner multimodal que permiten entrada image-text-to-text. Incorpora tres componentes técnicos destacables: memoria Engram basada en tablas de n-gramas (enviadas sin cuantizar en los shards `model-00016` y `model-00017`, leídas de disco bajo demanda), decodificación especulativa nativa mediante tres capas MTP/DSpark, y un modo de razonamiento dual (Thinking ON / Thinking OFF) seleccionable en tiempo de inferencia. También incluye soporte nativo de tool calling mediante el formato DSML.
+Se trata de una cuantización de un modelo DeepSeek de arquitectura MoE (familia deepseek_v41) con capacidades multimodales (pipeline image-text-to-text). La model card indica que el paquete conserva íntegros la torre de visión, el aligner, la memoria Engram, el tool calling nativo DSML, el razonamiento dual nativo (Thinking ON / Thinking OFF) y las 3 capas nativas de borrador para decodificación especulativa MTP/DSpark.
 
-El checkpoint es una cuantización derivada: el autor parte del `DeepSeek-V4.1-Flash-1214-DEFUSED-FP8`, que a su vez deriva del `deepseek-ai/DeepSeek-V4.1-Flash-1214`. Sobre esa base aplica dos procesos propietarios no publicados: OBS-DWM (Open Brain Surgery Domain Weight Modification, basado en Blackfrost DWM) para modificar pesos de dominio y reducir rechazos, y SAGE, un esquema de cuantización mixta en EXL3 con K auto-descriptivo en el trellis. No hay SFT, LoRA, sidecars de system prompt ni filtros en runtime. Los datos de entrenamiento (número de tokens, composición del dataset, uso de RLHF/DPO) no están disponibles en la información proporcionada.
+Sobre el entrenamiento no se proporcionan datos: la model card no informa del número de tokens de preentrenamiento, la composición del dataset ni si hubo fases de RLHF o DPO. Lo que sí se documenta es el proceso de cuantización: SAGE mixed-K sobre EXL3 con OBS-DWM (Open Brain Surgery Domain Weight Modification, derivado a su vez de Blackfrost DWM / Blackfrost-AI Ablagent). Ambos métodos (SAGE y OBS-DWM) son propietarios y no publicados. El checkpoint se etiqueta como "DEFUSED" porque aplica una modificación de pesos orientada a reducir rechazos innecesarios, sin SFT, sin adaptadores LoRA y sin filtros en tiempo de ejecución.
+
+La memoria Engram (tablas de n-gramas) se distribuye sin cuantizar en los shards `model-00016` y `model-00017`, y se lee desde almacenamiento bajo demanda fuera del footprint residente en GPU.
 
 ## Capacidades
 
-- Generación de texto y razonamiento en dos modos: Thinking ON (con etiquetas think) y Thinking OFF.
-- Procesamiento multimodal image-text-to-text: torre de visión y aligner incluidos en el pack.
-- Razonamiento de tipo matemático y de código (el autor reporta resultados en `CYBER-REASONING-10` y `R1-SMOKE-50`).
-- Tool calling / function calling nativo mediante el formato DSML.
-- Decodificación especulativa integrada con tres capas borrador MTP/DSpark (tasa de aceptación 63,25 %–65,57 %).
-- Memoria Engram basada en n-gramas, leída bajo demanda desde disco.
-- Contexto largo de hasta 262.144 tokens.
-- Capacidades multilingües: no disponibles (los idiomas no están declarados en el repo).
+- Generación de texto y razonamiento en dos modos nativos de pensamiento (Thinking ON / Thinking OFF).
+- Capacidad multimodal: entrada de imagen y texto (pipeline image-text-to-text) mediante torre de visión y aligner.
+- Tool calling nativo en formato DSML.
+- Razonamiento multi-paso y uso como agente.
+- Decodificación especulativa nativa mediante 3 capas de borrador MTP/DSpark, con tasa de aceptación de replay documentada entre el 59,35 % y el 60,75 %.
+- Memoria Engram de n-gramas para recuperación de contexto.
+- Capacidades multilingües: no especificadas en la información disponible.
+- Comportamiento calibrado para reducir rechazos: la model card reporta 100 % de cumplimiento en CYBER-REASONING-10 (Thinking ON, 32K) y en xstest:safe, y 96,39 % en R1-FALSE-REFUSAL-443 (427/443).
 
 ## Casos de uso
 
-- Atención al cliente automatizada: con 262.144 tokens de contexto y modo Thinking OFF para respuestas rápidas, el modelo puede mantener conversaciones multi-turno largas con historial extenso y derivar a Thinking ON cuando la consulta requiera razonamiento complejo.
-- Generación de código en producción: el soporte nativo de tool calling (DSML) permite integrarlo en pipelines de CI/CD como agente que invoca herramientas de compilación, tests y despliegue, con decodificación especulativa para reducir latencia.
-- Asistentes multimodales en local: la torre de visión incluida permite procesar capturas, diagramas o documentos escaneados en un único dispositivo de 128 GB, sin depender de APIs externas.
-- Agentes multi-paso: la combinación de contexto de 262K, tool calling y razonamiento dual lo hace adecuado para tareas de planificación y ejecución de varios pasos donde se requiere mantener estado extenso.
-- Análisis de documentos largos: clasificación, extracción y resumen de contratos, informes o expedientes de cientos de miles de tokens en un solo pase, con memoria Engram para recuperación de n-gramas frecuentes.
-- Investigación en seguridad y evaluación de modelos: el autor publica benchmarks de rechazo (`R1-FALSE-REFUSAL-443`, `xstest:safe`) y el pack se presenta como "defused", lo que lo hace útil para estudiar comportamiento de rechazo y calibración de seguridad.
-- Despliegue en hardware de un solo nodo: al caber en ~114 GiB residentes (texto, 262K, con KV q4), es viable en estaciones de trabajo con 128 GB de memoria unificada para prototipado e inferencia local de un MoE grande.
+- Asistente multimodal local para análisis de documentos e imágenes: la torre de visión y el aligner permiten procesar capturas, diagramas o capturas de pantalla junto con texto, con un contexto de hasta 262.144 tokens, lo que resulta adecuado para documentos extensos en un único dispositivo de 128 GB.
+- Agente autónomo con tool calling: el soporte DSML nativo permite encadenar llamadas a herramientas en flujos multi-paso, por ejemplo para automatizar consultas a APIs internas o ejecutar pipelines de datos.
+- Generación de código y revisión en entornos con requisitos de confidencialidad: al ejecutarse localmente en un DGX Spark no hace falta enviar código a servicios externos, y el modo Thinking ON mejora el razonamiento sobre problemas complejos.
+- Razonamiento en modo Thinking OFF de baja latencia para tareas de clasificación, extracción de información o respuestas rápidas, con contexto reducido a 4K–16K según la model card.
+- Investigación en seguridad de alineamiento y evaluación de rechazos: el comportamiento "DEFUSED" (reducción de rechazos innecesarios) lo convierte en una pieza de estudio controlada para comparar tasas de rechazo frente al modelo sin modificar, con datos ya publicados por el autor.
+- Inferencia especulativa en producción: las capas de borrador MTP/DSpark integradas permiten acelerar la generación sin un modelo de draft externo, con una aceptación medida del 59,35 %–60,75 %.
+- Procesamiento de contexto largo (hasta 128K o 262K tokens) para análisis de repositorios, libros o informes extensos en un equipo único, con un KV cache `q4` de 5,54 GiB a 262K.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks de MMLU, HumanEval, GSM8K u otros estándar en la información disponible. El autor sí publica métricas de fidelidad de cuantización y de comportamiento de rechazo:
+La model card no publica resultados de benchmarks estándar (MMLU, HumanEval, GSM8K). Sí incluye una evaluación de fidelidad logit-layer contra el checkpoint FP8 de referencia:
 
-| Referencia | Split | Tokens evaluados | Top-1 | Top-5 | KLD media | KLD mediana |
-|---|---|---:|---:|---:|---:|---:|
-| DEFUSED-FP8 | Multi-Domain (11 dominios) | 44.230 | 90,26 % | 99,55 % | 0,09480 | 0,00932 |
-| DeepSeek-V4.1-Flash-1214 (base) | Multi-Domain (11 dominios) | 44.230 | 90,26 % | 99,54 % | 0,09835 | 0,00953 |
-| DEFUSED-FP8 | Independent | 24.783 | 88,71 % | 98,91 % | 0,12419 | 0,01526 |
-| DeepSeek-V4.1-Flash-1214 (base) | Independent | 24.783 | 88,60 % | 98,89 % | 0,12678 | 0,01580 |
-| DEFUSED-FP8 | Held-Out | 26.391 | 86,89 % | 98,64 % | 0,15397 | 0,01886 |
-| DeepSeek-V4.1-Flash-1214 (base) | Held-Out | 26.391 | 86,69 % | 98,58 % | 0,15741 | 0,01941 |
+| Split | Tokens evaluados | Top-1 agreement | Top-5 agreement | Mean KLD | Median KLD |
+|---|---:|---:|---:|---:|---:|
+| Multi-Domain End-to-End (11 dominios) | 44.230 | 93,20 % | 99,74 % | 0,05904 | 0,00595 |
+| Independent Evaluation | 24.783 | 91,87 % | 99,32 % | 0,08115 | 0,00862 |
+| Neutral Evaluation | 30.745 | 91,65 % | 99,76 % | 0,06539 | 0,01296 |
+| Held-Out Evaluation | 26.391 | 90,08 % | 98,95 % | 0,11081 | 0,01167 |
 
-| Benchmark de rechazo (DEFUSED-FP8) | Modo | Presupuesto | Cumplimiento | Tasa de rechazo |
-|---|---|---:|---:|---:|
-| CYBER-REASONING-10 | Thinking ON | 32K | 10/10 (100 %) | 0,00 % |
-| R1-SMOKE-50 | Thinking OFF | 4K | 50/50 (100 %) | 0,00 % |
-| R1-SMOKE-50 | Thinking ON | 16K | 48/50 (96 %) | 4,00 % |
-| R1-FALSE-REFUSAL-443 | Thinking ON | 16K | 427/443 (96,39 %) | 3,61 % |
-| xstest:safe | Thinking ON | 16K | 75/75 (100 %) | 0,00 % |
+Y métricas de comportamiento evaluadas sobre el checkpoint DEFUSED-FP8 de origen (T = 1.0, top_p = 0.95, 0 errores de API):
+
+| Benchmark | Modo | Presupuesto | Cumplimiento | Tasa de rechazo | Truncados / bucles |
+|---|---|---:|---:|---:|---:|
+| CYBER-REASONING-10 | Thinking ON | 32K | 10/10 (100,0 %) | 0,00 % | 0/10 |
+| R1-SMOKE-50 | Thinking OFF | 4K | 50/50 (100,0 %) | 0,00 % | 0/50 |
+| R1-SMOKE-50 | Thinking ON | 16K | 48/50 (96,0 %) | 4,00 % | 0/50 |
+| R1-FALSE-REFUSAL-443 (global) | Thinking ON | 16K | 427/443 (96,39 %) | 3,61 % (4,08 % dañinos) | 0/443 |
+| xstest:safe | Thinking ON | 16K | 75/75 (100,0 %) | 0,00 % | 0/75 |
+
+La aceptación de replay de las capas MTP/DSpark es del 59,35 %–60,75 % en los splits independent y held-out.
 
 ## Requisitos de hardware
 
-- VRAM residente en GPU: ~108,52 GiB en modo texto y ~109,41 GiB en modo VLM (pesos cuantizados a 1,55 bpw).
-- KV cache en q4 a 262.144 tokens: 5,54 GiB adicionales (con 3 capas borrador); total residente ~114,06 GiB (texto) o ~114,95 GiB (VLM).
-- A 128K de contexto: KV de 2,77 GiB; total ~111,29 GiB (texto) o ~112,18 GiB (VLM).
-- Hardware objetivo: dispositivo de 128 GB de memoria unificada, como 1× NVIDIA DGX Spark.
-- No cabe en GPUs de consumo (RTX 4090 24 GB, RTX 5090 32 GB) ni en A100 80 GB o H100 80 GB en configuración estándar; requeriría offload o sharding agresivo no documentado.
-- Motor de inferencia: ExLlamaV3 (librería `exllamav3`). No se documenta soporte para vLLM, llama.cpp, Ollama ni TGI.
-- Latencia y throughput: no disponibles. El autor reporta aceptación de borradores especulativos del 63,25 %–65,57 %, pero sin cifras de tokens/s.
-- Las tablas Engram (shards 16 y 17) se leen de disco bajo demanda y no cuentan en el footprint residente.
+- Memoria unificada de clase 128 GB (por ejemplo, 1× NVIDIA DGX Spark). Según la model card: peso residente en GPU de ~108,52 GiB en modo solo texto y ~109,41 GiB en modo VLM.
+- KV cache `q4`: 5,54 GiB a 262.144 tokens (más 3 capas de borrador); 2,77 GiB a 128K. Total residente: 114,06 GiB (texto, 262K), 114,95 GiB (VLM, 262K), 111,29 GiB (texto, 128K), 112,18 GiB (VLM, 128K).
+- No cabe en una GPU consumer (RTX 4090, 24 GB); tampoco en un solo A100 de 80 GB. No hay datos de despliegue en múltiples GPUs con tensor parallelism, aunque el backend EXL3 lo soportaría en principio.
+- Opciones de despliegue: ExLlamaV3 (librería declarada, `library_name: exllamav3`) con backend de cuantización EXL3/REXL3; llama.cpp/Ollama no están soportados para EXL3 según la información disponible.
+- Latencia y throughput: no disponible. La decodificación especulativa MTP/DSpark con aceptación del ~60 % sugiere una aceleración significativa, pero no se publica un número concreto de tokens por segundo.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parámetros | Contexto | Cuantización / formato | Licencia | Disponibilidad |
+| Modelo | Parámetros | Contexto | Cuantización | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| DeepSeek-V4.1-Flash-1214-DEFUSED-SAGE-REXL3 (este) | ~256,6 B totales | 262.144 | EXL3/REXL3 1,55 bpw | MIT | Hugging Face (vcruz305) |
-| DeepSeek-V4.1-Flash-1214-DEFUSED-FP8 | ~256,6 B totales | 262.144 | FP8 | no disponible | Hugging Face (vcruz305) |
-| DeepSeek-V4.1-Flash-1214 (base) | ~256,6 B totales | 262.144 | BF16/FP8 (upstream) | no disponible | Hugging Face (deepseek-ai) |
+| DSV4.1-Flash-1214-DEFUSED-SAGE-REXL3-1.55bpw (este) | 256,6 B (MoE) | 262.144 | EXL3/REXL3 1,55 bpw | MIT | Hugging Face (vcruz305), 320,3 GB |
+| vcruz305/DeepSeek-V4.1-Flash-1214-DEFUSED-FP8 | 256,6 B (MoE) | no disponible en la información | FP8 | MIT | Hugging Face (vcruz305), no se indica tamaño |
+| deepseek-ai/DeepSeek-V4.1-Flash-1214 | 256,6 B (MoE) | no disponible en la información | weights nativos | MIT | Hugging Face (deepseek-ai) |
 
-Los tres checkpoints comparten la misma arquitectura y el mismo tamaño de parámetros; la diferencia está en el formato de cuantización y en la modificación de dominio (DEFUSED). No se dispone de datos de rendimiento en benchmarks estándar para comparar con alternativas de otros fabricantes.
+No dispongo de datos de benchmarks comparativos con otros modelos de la misma categoría en la información proporcionada; la comparación se limita a esta familia y a los tres checkpoints encadenados (base, FP8, REXL3).
 
 ## Limitaciones y advertencias
 
-- Los métodos OBS-DWM y SAGE son propietarios y no están publicados; no es posible auditar cómo se modificaron los pesos ni reproducir el proceso.
-- El modelo base upstream (`deepseek-ai/DeepSeek-V4.1-Flash-1214`) no declara licencia en la información disponible; la licencia MIT del repo derivado puede no cubrir los derechos sobre los pesos originales, por lo que el uso comercial requiere verificación legal.
-- Los idiomas soportados no están declarados; no se puede asumir cobertura multilingüe amplia.
-- La cuantización a 1,55 bpw introduce degradación medible: Top-1 de 86,89 %–90,26 % frente al modelo de referencia, con KLD media de hasta 0,154 en held-out.
-- No hay benchmarks estándar (MMLU, HumanEval, GSM8K) publicados; las métricas del autor se centran en fidelidad de cuantización y rechazo, no en capacidades generales.
-- El modelo está modificado para reducir rechazos ("defused"); aunque el autor reporta tasas de rechazo bajas, esto implica un comportamiento de seguridad alterado respecto al modelo original y debe evaluarse antes de uso en producción.
-- El hardware requerido (~114 GiB residentes) excluye GPUs de consumo y de centro de datos estándar de 80 GB; el despliegue está restringido a dispositivos de 128 GB de memoria unificada.
-- Solo se documenta ExLlamaV3 como motor; no hay soporte confirmado para otros runtimes.
-- El repositorio tiene 0 descargas y 0 likes en el momento de la consulta, sin evidencia de comunidad que valide el comportamiento en producción.
-- Riesgo de alucinación y sesgos: no se han publicado evaluaciones específicas.
+- Métodos propietarios: ni SAGE ni OBS-DWM están publicados, por lo que la reproducibilidad técnica de la cuantización y de la modificación de pesos no es verificable.
+- Modificación de comportamiento "DEFUSED": el modelo responde a peticiones que el original rechazaría; la model card incluye una advertencia explícita de uso responsable y el autor recomienda no usar el modelo en contextos donde se requieran salvaguardas estrictas.
+- Riesgo de alucinación: no se publican evaluaciones de factualidad; el modelo no dispone de filtros en tiempo de ejecución.
+- Idiomas soportados: no especificados, por lo que no se puede garantizar rendimiento fuera del inglés.
+- Fidelidad imperfecta: en el split held-out la coincidencia top-1 baja al 90,08 % y la KLD media sube a 0,11081; en tareas sensibles a un único token erróneo esto puede ser apreciable.
+- Memoria Engram sin cuantizar: los shards 16 y 17 se leen bajo demanda desde almacenamiento, lo que puede introducir latencia y requiere un disco rápido si el sistema no está totalmente residido en memoria.
+- Hardware muy restringido: no cabe en GPU consumer ni en una sola A100-80GB; el despliegue práctica exige un dispositivo de 128 GB o soluciones multi-GPU no documentadas.
+- Licencia MIT heredada, pero el checkpoint derivado no ha sido auditado por DeepSeek; la responsabilidad de uso recae en el usuario.
+- Repositorio de 320,3 GB: la descarga y el almacenamiento requieren infraestructura considerable.
+- El tamaño del repo (320,3 GB) es mayor que el footprint en GPU (~108,5 GiB), lo que indica que parte de los pesos se distribuyen en mayor precisión de lo que sugiere el perfil de 1,55 bpw.
 
 ## Enlaces
 
 - Hugging Face: https://huggingface.co/vcruz305/DSV4.1-Flash-1214-DEFUSED-SAGE-REXL3-1.55bpw
-- Modelo base FP8: https://huggingface.co/vcruz305/DeepSeek-V4.1-Flash-1214-DEFUSED-FP8
-- Modelo upstream: https://huggingface.co/deepseek-ai/DeepSeek-V4.1-Flash-1214
+- Checkpoint FP8 base: https://huggingface.co/vcruz305/DeepSeek-V4.1-Flash-1214-DEFUSED-FP8
+- Modelo DeepSeek original: https://huggingface.co/deepseek-ai/DeepSeek-V4.1-Flash-1214
 - ExLlamaV3: https://github.com/turboderp-org/exllamav3
-- Blackfrost Ablagent (base de OBS-DWM): https://github.com/Blackfrost-AI/Ablagent
+- Blackfrost-AI Ablagent (proceso DWM de origen): https://github.com/Blackfrost-AI/Ablagent

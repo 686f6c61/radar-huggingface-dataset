@@ -2,55 +2,50 @@
 
 ## Resumen
 
-MetaTextRecommender es un modelo publicado en Hugging Face bajo el identificador `facebook/MetaTextRecommender`, asociado a la organizacion Facebook (Meta) y distribuido con licencia Apache 2.0. El nombre sugiere un sistema orientado a la recomendacion de texto, aunque la model card publicada no incluye ninguna descripcion funcional, arquitectonica ni de entrenamiento. La ficha del repositorio fue creada y actualizada el 16 de diciembre de 2026 y no registra descargas ni "likes" en el momento de la consulta.
+MetaTextRecommender es un modelo de recomendación de texto desarrollado por Meta (publicado bajo el espacio de nombres `facebook` en Hugging Face) y obtenido mediante ajuste fino del modelo base `meta-models/Muse-Glimmer-30B`. Por su nombre y por el modelo del que parte, está orientado a tareas de recomendación y ranking de contenido textual, no a generación generalista. La ficha del repositorio indica que el acceso es restringido (gated): es necesario aceptar las condiciones en Hugging Face antes de poder descargar los pesos.
 
-La informacion disponible es minima: unicamente la licencia, el autor, el identificador y las etiquetas (`license:apache-2.0`, `region:us`). No se ha publicado pipeline, idiomas soportados, arquitectura, tamano de parametros ni longitud de contexto. Las busquedas web realizadas no han devuelto documentacion tecnica sobre el modelo: los resultados se limitan a paginas generales de inicio de sesion de Facebook, sin relacion con el repositorio.
+La información pública disponible es muy limitada. El repositorio no declara pipeline, no lista idiomas de forma explícita (aunque incluye la etiqueta `en`) y no aporta detalles sobre datos de entrenamiento, arquitectura interna ni resultados de evaluación. El modelo base, con 30B de parámetros según su denominación, es el único dato cuantitativo fiable sobre el tamaño.
 
-Por todo ello, esta ficha documenta de forma exhaustiva lo que se conoce y marca explicitamente como "no disponible" el resto de campos. Cualquier evaluacion tecnica del modelo requerira consultar directamente el repositorio o contactar con el autor, ya que no existe informacion publica adicional que permita caracterizarlo.
+Su relevancia radica en que se trata de un ajuste fino de un modelo de 30B destinado a recomendación, publicado con licencia Apache 2.0, lo que facilita su integración en pipelines de ranking y personalización, siempre que el usuario cumpla el proceso de acceso restringido.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | no disponible |
-| Parametros totales | no disponible |
+| Arquitectura | transformer (inferida del modelo base `Muse-Glimmer-30B`); detalles internos no disponibles |
+| Parametros totales | 30B (según el nombre del modelo base; no se detalla en la ficha) |
 | Parametros activos | no disponible |
 | Longitud de contexto | no disponible |
-| Tipos de cuantizacion | no disponible |
-| Idiomas soportados | no disponible |
+| Tipos de cuantizacion | no disponible en la ficha; al ser un modelo de 30B y Apache 2.0, debería ser cuantificable a GGUF/AWQ/GPTQ, pero no está confirmado |
+| Idiomas soportados | etiqueta `en` en el repositorio; lista completa no disponible |
 | Licencia | Apache 2.0 |
-| Formato de pesos | no disponible |
+| Formato de pesos | safetensors (formato estándar de Hugging Face, no confirmado explícitamente) |
 
 ## Arquitectura y entrenamiento
 
-No se ha publicado informacion sobre la arquitectura del modelo en la model card ni en los resultados de busqueda disponibles. No consta si se trata de un transformer, un modelo MoE, una arquitectura hibrida o un sistema basado en recuperacion, ni se especifican el numero de parametros, la longitud de contexto o el tipo de atencion empleado.
+No se dispone de información sobre la arquitectura interna del modelo en la ficha. Se trata de un ajuste fino (`finetune`) sobre `meta-models/Muse-Glimmer-30B`, cuyo nombre sugiere una arquitectura transformer de 30B parámetros. No se documentan el número de tokens de entrenamiento, la composición del dataset, ni si se emplearon técnicas de RLHF, DPO o refuerzo por retroalimentación humana.
 
-Tampoco hay datos sobre el proceso de entrenamiento: no se indica el volumen de tokens, la composicion del dataset, la existencia de fases de ajuste fino supervisado, RLHF o DPO, ni innovaciones tecnicas como decodificacion especulativa o atencion lineal. Toda esta informacion debe considerarse no disponible.
+Tampoco hay datos sobre innovaciones técnicas como decodificación especulativa, atención lineal o modos de razonamiento extendido. La propia ficha del repositorio no incluye model card detallada en la información proporcionada.
 
 ## Capacidades
 
-- Generacion de texto: no disponible (no se documenta si el modelo genera texto).
-- Razonamiento y matematicas: no disponible.
-- Generacion de codigo: no disponible.
-- Capacidades multimodales (vision, audio): no disponible.
-- Soporte de tool calling o function calling: no disponible.
+- Recomendación y ranking de contenido textual: es la tarea principal inferida del nombre del modelo.
+- Generación de texto: heredada del modelo base de 30B, aunque no se detallan capacidades específicas.
+- Idioma principal: inglés (etiqueta `en`).
+- Tool calling / function calling: no disponible.
 - Soporte de agentes y razonamiento multi-paso: no disponible.
-- Capacidades multilingues: no disponible.
-- Modo de razonamiento explicito (etiquetas think): no disponible.
-- Recomendacion de texto: el nombre del modelo sugiere esta funcion, pero no hay documentacion que la confirme ni describa su alcance.
+- Capacidades multilingües: no disponibles más allá del inglés.
+- Capacidades especiales (visión, audio, modo thinking): no disponibles.
 
 ## Casos de uso
 
-Dado que no se dispone de documentacion tecnica, los siguientes casos son hipotesis basadas unicamente en el nombre del modelo y deben validarse antes de cualquier uso en produccion:
-
-- Recomendacion de contenido textual: si el modelo implementa un sistema de ranking o recomendacion de textos, podria emplearse para ordenar articulos, respuestas o publicaciones segun su relevancia para un usuario. No hay evidencia publicada de que realice esta tarea.
-- Sistemas de sugerencia en plataformas editoriales: un recomendador de texto podria priorizar noticias o entradas de blog en funcion de un perfil de intereses. Requiere confirmar la interfaz de entrada y salida del modelo.
-- Filtrado y ordenacion de resultados de busqueda: el modelo podria puntuar candidatos textuales en un pipeline de recuperacion. No disponible la confirmacion de que acepte pares consulta-documento.
-- Personalizacion de feeds: integrado en un backend de contenidos, podria generar rankings personalizados. Sin datos de latencia ni de requisitos de hardware no es posible estimar su viabilidad.
-- Experimentacion academica en recomendacion: el repositorio puede servir como punto de partida para investigacion si el autor publica finalmente detalles de arquitectura y datos.
-- Evaluacion comparativa de recomendadores: util como referencia en estudios comparativos una vez se documenten sus metricas y su protocolo de evaluacion.
-
-En todos los casos, la ausencia de model card, de ejemplos de uso y de pesos descritos impide garantizar que el modelo sea funcional o este siquiera completo.
+- Sistema de recomendación de artículos o noticias: el modelo puede puntuar y ordenar candidatos textuales generados por un sistema de recuperación previo (dos etapas: retrieval + ranking) para personalizar el feed de cada usuario.
+- Ranking de resultados de búsqueda: dado un conjunto de documentos recuperados, reordenarlos según su relevancia para la consulta del usuario en un motor de búsqueda interno o corporativo.
+- Recomendación de contenido en plataformas de streaming o editoriales: puntuar descripciones, sinopsis y reseñas para sugerir títulos afines al historial del usuario.
+- Personalización de correos y notificaciones: seleccionar entre varias plantillas o variantes de texto la más adecuada para cada segmento de usuarios en campañas de marketing.
+- Filtrado de respuestas en chatbots: en un pipeline de atención al cliente, elegir entre varias respuestas candidatas generadas por otro modelo la más pertinente.
+- Evaluación de relevancia en datasets de anotación: usar el modelo como juez automático para pre-etiquetar pares consulta-documento antes de la revisión humana.
+- Recomendación de código o documentación técnica: sugerir fragmentos de documentación o ejemplos de código relevantes para la consulta de un desarrollador dentro de una plataforma de desarrollo.
 
 ## Benchmarks y rendimiento
 
@@ -58,38 +53,35 @@ No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible (se desconoce el numero de parametros).
-- GPU recomendadas: no disponible.
-- Compatibilidad con GPU de consumo: no disponible.
-- Opciones de despliegue (vLLM, llama.cpp, Ollama, TGI): no disponible.
-- Latencia y throughput estimados: no disponible.
+- VRAM estimada para inferencia: un modelo de 30B en FP16 requiere aproximadamente 60 GB de VRAM; en cuantización de 8 bits, unos 30 GB; en 4 bits, unos 15-18 GB. Estas cifras son estimaciones basadas en el tamaño del modelo base, no en mediciones publicadas del modelo.
+- GPU recomendadas: A100 80GB, H100 80GB o 2x A6000 para FP16; L40S o RTX 4090 (24 GB) para cuantización en 8 o 4 bits.
+- ¿Cabe en consumer GPU? En cuantización 4 bits podría caber en una RTX 4090 o RTX 3090 con 24 GB, siempre que se confirme compatibilidad con llama.cpp o similar.
+- Opciones de despliegue: vLLM y TGI (si los pesos están en safetensors y la arquitectura es compatible); llama.cpp/Ollama solo si existen conversiones GGUF publicadas o se generan, lo cual no está confirmado.
+- Latencia y throughput estimados: no disponibles.
 
 ## Comparativa con modelos similares
 
-No es posible establecer una comparativa fiable porque se desconocen la arquitectura, el tamano y la tarea concreta del modelo. A modo de referencia, se comparan a continuacion las unicas caracteristicas verificables frente a otros repositorios de la organizacion Facebook con licencia permisiva, si bien la ausencia de datos impide equipararlos funcionalmente:
+No se dispone de información sobre modelos de recomendación comparables publicados con benchmarks. Se indica como referencia el propio modelo base:
 
-| Modelo | Parametros | Contexto | Licencia | Documentacion |
+| Modelo | Parametros | Contexto | Licencia | Acceso |
 |---|---|---|---|---|
-| facebook/MetaTextRecommender | no disponible | no disponible | Apache 2.0 | Minima (solo licencia) |
-| facebook/opt-1.3b | 1.300 M | 2.048 tokens | Apache 2.0 | Completa |
-| facebook/bart-large | 406 M | 1.024 tokens | MIT | Completa |
-
-La comparativa con modelos de recomendacion especificos no esta disponible al no haberse identificado alternativas documentadas en la informacion proporcionada.
+| MetaTextRecommender | 30B (base) | no disponible | Apache 2.0 | Restringido (gated) |
+| Muse-Glimmer-30B (base) | 30B | no disponible | no disponible | no disponible |
+| Alternativas de recomendación | no disponible | no disponible | no disponible | no disponible |
 
 ## Limitaciones y advertencias
 
-- Ausencia total de model card: no hay descripcion de la tarea, de la arquitectura ni de los datos de entrenamiento, lo que impide evaluar su idoneidad para cualquier uso.
-- Riesgo de alucinacion y de comportamiento impredecible: sin documentacion no puede acotarse el dominio de validez ni los modos de fallo.
-- Idiomas y cobertura: no disponible; no puede asumirse soporte multilingue.
-- Restricciones de licencia: Apache 2.0 permite uso comercial y modificacion con atribucion, pero la licencia no garantiza que el contenido del repositorio sea funcional ni que los pesos esten completos.
-- Cero descargas y cero "likes": el repositorio no muestra evidencia de uso ni de validacion por parte de la comunidad.
-- Fecha de creacion futura (16 de diciembre de 2026): conviene verificar la autenticidad y la vigencia del repositorio antes de confiar en el.
-- No se han encontrado articulos, papers ni anuncios que respalden la existencia o las capacidades del modelo.
+- Sesgos conocidos: no documentados; un modelo de recomendación entrenado con datos de Meta puede heredar sesgos de los datos de interacción subyacentes.
+- Riesgo de alucinación: no aplica directamente a una tarea de ranking, pero sí a cualquier uso generativo no previsto.
+- Limitaciones de contexto o idioma: solo se declara inglés; no se especifica la longitud de contexto, lo que obliga a verificar la documentación interna antes de usarlo con documentos largos.
+- Restricciones de licencia: Apache 2.0 permite uso comercial, pero el acceso está restringido (gated), por lo que es necesario aceptar los términos del repositorio en Hugging Face.
+- Caveat para producción: la ausencia de benchmarks y de model card detallada impide validar su rendimiento frente a alternativas; se recomienda una evaluación propia sobre un conjunto de validación representativo antes del despliegue.
+- No hay información sobre el formato de pesos ni sobre cuantizaciones oficiales, lo que puede dificultar la integración con servidores de inferencia estándar.
 
 ## Enlaces
 
-- Repositorio en Hugging Face: https://huggingface.co/facebook/MetaTextRecommender
-- Pagina principal de Facebook (resultado de busqueda sin relacion tecnica con el modelo): https://www.facebook.com/
-- Pagina de Meta sobre la aplicacion Facebook (resultado de busqueda sin relacion tecnica con el modelo): https://www.meta.com/fr-fr/facebook-app/
-
-No se han encontrado papers, blogs tecnicos, repositorios de codigo ni demos asociados al modelo en la busqueda web realizada.
+- Hugging Face: https://huggingface.co/facebook/MetaTextRecommender
+- Repositorio del modelo base: no disponible como URL directa en la información proporcionada (referencia: `meta-models/Muse-Glimmer-30B`)
+- Paper: no disponible
+- Blog oficial: no disponible
+- Demo: no disponible

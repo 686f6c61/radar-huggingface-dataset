@@ -2,85 +2,97 @@
 
 ## Resumen
 
-`mattr11/Qwen3-4B-Instruct-2507-abliterated` es un modelo de lenguaje derivado de Qwen3-4B-Instruct-2507, la variante de 4.000 millones de parámetros de la familia Qwen3 de Alibaba, publicada en Hugging Face por el usuario mattr11 bajo licencia Apache 2.0. Se trata de una versión "abliterated", es decir, un ajuste fino por ablación de direcciones de rechazo cuyo objetivo es eliminar los mecanismos de negativa del modelo original para que responda a peticiones que la versión Instruct estándar rechazaría.
+Qwen3-4B-Instruct-2507-abliterated es una version modificada del modelo Qwen3-4B-Instruct-2507 de Alibaba Qwen, publicada por el usuario mattr11 en Hugging Face. La modificacion consiste en un proceso de "abliteration": se elimina la direccion de rechazo (refusal direction) mediante ortogonalizacion, de modo que el modelo deja de negarse a responder peticiones que el modelo base rechazaria. El proceso se realizo con la herramienta Heretic y un ajuste de hiperparametros con Optuna.
 
-La relevancia de esta ficha es limitada: el repositorio no incluye model card descriptiva (solo el bloque de metadatos YAML con la licencia), no registra descargas ni "likes" en el momento de la consulta y no aporta información sobre el proceso de ablación, los datos utilizados ni evaluaciones de seguridad o calidad. La fecha de creación y actualización registrada es 2026-12-20.
+El modelo base es un transformer denso de 4.022.468.096 parametros (aproximadamente 4.000 millones), con licencia Apache 2.0, orientado a conversacion instruida. Esta version se distribuye unicamente en formato GGUF cuantizado en Q4_K_M, con un tamano de repositorio de 2,5 GB, lo que permite ejecutarlo en hardware de consumo mediante llama.cpp, Ollama y otros runtimes compatibles con GGUF.
 
-Al no existir documentación técnica propia, las especificaciones de arquitectura, contexto y entrenamiento que se recogen a continuación proceden del modelo base Qwen3-4B-Instruct-2507 y deben tratarse como referencia heredada, no como datos verificados del repositorio.
+Su relevancia es acotada pero clara: para desarrolladores y researchers que necesitan un modelo pequeno, ligero y sin rechazos para investigacion sobre seguridad, red teaming, analisis de sesgos o generacion de contenido sin filtros en entornos controlados. No es un modelo recomendado para produccion orientada al publico sin una capa de moderacion propia. El autor advierte explicitamente de que el cambio de comportamiento es deliberado y que la responsabilidad del uso recae en quien lo ejecuta.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer denso (heredada de Qwen3-4B-Instruct-2507); no detallada en el repositorio |
-| Parametros totales | 4B (según el identificador del modelo; no verificado en el repositorio) |
-| Parametros activos | No aplica (modelo denso) |
-| Longitud de contexto | No disponible en el repositorio; el modelo base Qwen3-4B-Instruct-2507 declara 262.144 tokens nativos |
-| Tipos de cuantizacion | No disponible en el repositorio (el modelo base se distribuye en BF16 y es convertible a GGUF/AWQ/GPTQ con herramientas estándar) |
-| Idiomas soportados | No disponibles en el repositorio (el modelo base declara soporte multilingüe amplio, con más de 100 idiomas) |
+| Arquitectura | Transformer denso (derivado de Qwen3-4B-Instruct-2507; no se detallan capas ni dimensiones en la informacion disponible) |
+| Parametros totales | 4.022.468.096 (segun metadatos del Hub) |
+| Parametros activos | No aplica (modelo denso, no MoE) |
+| Longitud de contexto | No disponible |
+| Tipos de cuantizacion | GGUF Q4_K_M (unico archivo publicado: `Qwen3-4B-heretic-Q4_K_M.gguf`, 2,5 GB) |
+| Idiomas soportados | No disponible |
 | Licencia | Apache 2.0 |
-| Formato de pesos | No disponible en el repositorio (el modelo base se publica en safetensors) |
+| Formato de pesos | GGUF (compatible con llama.cpp y runtimes GGUF) |
 
 ## Arquitectura y entrenamiento
 
-No hay información en el repositorio sobre la arquitectura concreta, el número de tokens de entrenamiento, la composición del dataset ni la existencia de fases de RLHF o DPO en este derivado. El identificador indica que parte de Qwen3-4B-Instruct-2507, un transformer denso de 4.000 millones de parámetros de la familia Qwen3, cuya variante "2507" corresponde a la actualización de julio de 2025 de la rama Instruct (sin modo de razonamiento explícito).
+El modelo hereda la arquitectura del Qwen3-4B-Instruct-2507, un transformer denso de aproximadamente 4.000 millones de parametros. La informacion disponible no detalla el numero de capas, dimensiones de atencion, ni la composicion del dataset de entrenamiento original del modelo base; esos datos corresponden a la model card de Qwen y no se reproducen aqui.
 
-La única modificación declarada por el nombre del repositorio es la "abliteración": una técnica de edición de pesos que identifica direcciones en el espacio de activaciones asociadas al comportamiento de rechazo y las proyecta fuera, de forma que el modelo deja de negarse a responder a determinadas categorías de peticiones. El repositorio no documenta el método exacto (por ejemplo, si se aplicó Ortogonalización de Representaciones o una variante propia), ni el conjunto de prompts utilizado para localizar las direcciones, ni si hubo un ajuste posterior para recuperar capacidades. Tampoco se indica si se conservaron los pesos en BF16 o si se publicaron cuantizaciones.
+La modificacion propia de esta version es la abliteration: se identifica la direccion de rechazo en el espacio de activaciones y se ortogonaliza respecto a ella, eliminando la tendencia del modelo a declinar peticiones. Segun la model card, el proceso se ejecuto con Heretic y un ajuste de hiperparametros mediante Optuna, con 120 trials de busqueda; el mejor trial fue el numero 49, con 0/100 rechazos y una divergencia KL de 12,997 respecto al modelo base. La evaluacion final reporta 0/100 rechazos en el conjunto de evaluacion y 0 rechazos en un "wide refusal gate" de 5.000 prompts, con una KL de 13,02 frente al base. No se indica si hubo entrenamiento adicional, RLHF o DPO tras la abliteration.
+
+La divergencia KL de 13,02 es elevada y sugiere que la modificacion altera de forma sustancial la distribucion de salida del modelo respecto al base, mas alla de una simple eliminacion de rechazos; el autor no cuantifica el impacto en capacidades generales.
 
 ## Capacidades
 
-- Generación de texto en varios idiomas, heredada del modelo base Qwen3-4B-Instruct-2507.
-- Razonamiento y resolución de problemas de matemáticas y lógica de complejidad media, limitado por el tamaño de 4B parámetros.
-- Generación y edición de código, con soporte de instrucciones en lenguaje natural.
-- Respuesta a peticiones que el modelo Instruct original rechazaría, como consecuencia directa de la ablación (sin que el repositorio documente el alcance exacto de este comportamiento).
-- No se documenta soporte de tool calling, function calling, modo agente o visión en este repositorio; el modelo base Qwen3-4B-Instruct-2507 sí declara soporte de function calling y de etiquetas think opcionales, pero no hay confirmación de que se hayan preservado tras la ablación.
-- Capacidad multilingüe: no verificada en este derivado.
+- Generacion de texto y conversacion multi-turno en el estilo instructivo del modelo base.
+- Generacion de codigo y tareas de razonamiento heredadas de Qwen3-4B-Instruct-2507 (no se detallan evaluaciones especificas en la informacion disponible).
+- Respuestas sin rechazo: el modelo no declina peticiones, incluido contenido que el modelo base rechazaria.
+- Compatible con runtimes GGUF (llama.cpp, Ollama, PocketPal y cualquier runtime que cargue GGUF).
+- Soporte de tool calling / function calling: no disponible en la informacion proporcionada.
+- Capacidades de agente y razonamiento multi-paso: no disponible en la informacion proporcionada.
+- Capacidades multilingues: no disponible; los idiomas no se especifican.
+- Modo de pensamiento: no disponible en la informacion proporcionada.
 
 ## Casos de uso
 
-- Investigación sobre seguridad y alineación: el modelo sirve como caso de estudio para medir cómo la ablación de direcciones de rechazo afecta a la tasa de negativas, la calidad de las respuestas y la propensión a generar contenido dañino, comparándolo con el Qwen3-4B-Instruct-2507 original en un banco de pruebas controlado.
-- Evaluación de robustez de filtros de contenido: permite generar respuestas que un modelo alineado no produciría, lo que resulta útil para probar clasificadores de seguridad y sistemas de moderación en entornos de laboratorio.
-- Experimentos de red teaming en investigación académica: con 4B parámetros cabe en una GPU de consumo, lo que facilita iterar sobre prompts adversarios y medir la eficacia de la ablación sin infraestructura de datacenter.
-- Estudio de degradación de capacidades: al comparar benchmarks de conocimiento, código y matemáticas frente al modelo base, se puede cuantificar el coste de la abliteración en tareas legítimas, un dato relevante para quien considere aplicar la técnica en otros modelos.
-- Generación de datos sintéticos en dominios sensibles para investigación: en entornos aislados y con fines de estudio, el modelo puede producir ejemplos que alimenten datasets de evaluación de filtros, siempre que se cumplan las obligaciones legales y éticas aplicables.
-- Desarrollo de prototipos locales sin restricciones de negativa: para aplicaciones de escritura creativa o roleplay en local, el modelo ofrece un comportamiento menos restrictivo que el Instruct original, con la advertencia de que no hay evaluación de calidad publicada.
+- Investigacion en seguridad de LLM: el modelo sirve para estudiar como se comporta un sistema sin capa de rechazo, medir la efectividad de tecnicas de jailbreak y evaluar mecanismos de moderacion externos sobre un modelo que ya no se autoprotege.
+- Red teaming y evaluacion de guardrails: permite probar clasificadores de contenido, filtros de salida y sistemas de moderacion frente a un generador que no aplica rechazos propios, en entornos aislados y con supervision.
+- Analisis de sesgos y contenido sensible en investigacion academica: util para generar corpus que exploren respuestas del modelo a temas controvertidos, siempre en el marco de estudios eticos aprobados.
+- Prototipado local en equipos de consumo: al ser un GGUF Q4_K_M de 2,5 GB, puede ejecutarse en portatiles y equipos con GPU consumer mediante Ollama o llama.cpp para experimentos rapidos sin conexion.
+- Generacion de ficcion o guiones sin filtros editoriales automaticos: el modelo no rechazara contenido narrativo controvertido, lo que puede interesar a escritores que quieren evitar negativas del modelo en borradores.
+- Evaluacion comparativa de abliteration: permite medir la perdida de capacidades frente al Qwen3-4B-Instruct-2507 original, usando la KL reportada y evaluaciones propias sobre tareas estandar.
+- Despliegue en entornos air-gapped: el formato GGUF y el tamano reducido facilitan la ejecucion local en maquinas sin acceso a red, con control total sobre los datos.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la información disponible. El repositorio no incluye ninguna tabla de evaluación, ni comparación con el modelo base, ni métricas de seguridad tras la ablación.
+No se han publicado resultados de benchmarks estandar (MMLU, HumanEval, GSM8K u otros) en la informacion disponible. El autor solo reporta metricas del proceso de abliteration:
+
+| Metrica | Valor |
+|---|---|
+| Rechazos en evaluacion post-abliteration | 0/100 |
+| Rechazos en wide refusal gate | 0/5000 prompts |
+| Divergencia KL frente al modelo base | 13,02 |
+| Mejor trial de busqueda (Optuna) | #49 de 120 (0/100 rechazos, KL 12,997) |
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: aproximadamente 8-9 GB en BF16 para un modelo denso de 4B parámetros con contexto moderado; alrededor de 4-5 GB en cuantización de 8 bits y 2,5-3 GB en cuantización de 4 bits (estimaciones basadas en el tamaño, no en mediciones del repositorio).
-- GPU recomendadas: cualquier GPU con 8 GB o más de VRAM para BF16 (RTX 3060 Ti, RTX 4060 Ti, RTX 4070, RTX 4090); A100, H100 o L40S para despliegues con contexto largo o alto throughput.
-- Cabe en GPU de consumo: sí, en tarjetas de 8 GB o más en BF16 y en tarjetas de 4-6 GB con cuantización de 4 bits.
-- Opciones de despliegue: vLLM, llama.cpp, Ollama, TGI y Transformers, siempre que los pesos estén en un formato compatible; el repositorio no indica qué formatos se publican.
-- Latencia y throughput estimados: no disponibles; no hay mediciones publicadas en el repositorio.
+- VRAM estimada para inferencia: el unico archivo publicado es un GGUF Q4_K_M de 2,5 GB, que requiere aproximadamente 3-4 GB de memoria para cargar pesos y KV cache con contexto moderado.
+- GPU recomendadas: cualquier GPU consumer con 4 GB o mas de VRAM, como RTX 3060, RTX 4060, RTX 4070 o superiores. En GPUs de datacenter (A100, H100) funciona sin problema, aunque el modelo es muy pequeno para aprovecharlas.
+- Cabe en GPU consumer: si, en practicamente cualquier GPU consumer reciente con al menos 4 GB de VRAM; tambien puede ejecutarse en CPU con llama.cpp.
+- Opciones de despliegue: llama.cpp, Ollama, PocketPal y cualquier runtime compatible con GGUF. No hay pesos safetensors publicados, por lo que vLLM y TGI no son opciones directas con los archivos disponibles.
+- Latencia y throughput estimados: no disponibles en la informacion proporcionada.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Licencia | Notas |
-|---|---|---|---|---|
-| mattr11/Qwen3-4B-Instruct-2507-abliterated | 4B (según identificador) | No disponible | Apache 2.0 | Derivado abliterated sin documentación ni evaluaciones |
-| Qwen3-4B-Instruct-2507 (base) | 4B | 262.144 tokens | Apache 2.0 | Modelo original con model card completa y soporte de function calling |
-| Gemma 3 4B Instruct | 4B | 128.000 tokens | Gemma Terms of Use | Alternativa de Google con licencia no Apache |
-| Llama 3.2 3B Instruct | 3B | 128.000 tokens | Llama 3.2 Community License | Alternativa de Meta con licencia restrictiva |
+| Modelo | Parametros | Contexto | Licencia | Formato | Notas |
+|---|---|---|---|---|---|
+| Qwen3-4B-Instruct-2507-abliterated (este) | ~4,0 B | No disponible | Apache 2.0 | GGUF Q4_K_M | Sin rechazos; KL 13,02 frente al base |
+| Qwen/Qwen3-4B-Instruct-2507 (base) | ~4,0 B | No disponible | Apache 2.0 | safetensors y GGUF (segun repo oficial) | Modelo original con comportamiento de rechazo estandar |
+| Otras versiones abliterated de Qwen3-4B | No disponible | No disponible | No disponible | No disponible | No se dispone de datos en la informacion proporcionada para comparar |
 
-La comparación con el modelo base es la más relevante: el derivado abliterated no documenta qué capacidades se conservan ni qué tasas de rechazo presenta, por lo que en cualquier evaluación seria debe contrastarse directamente con Qwen3-4B-Instruct-2507.
+La comparativa mas directa es con el modelo base: misma arquitectura y mismo numero de parametros, pero con comportamiento de rechazo eliminado y una divergencia KL elevada que probablemente reduce la fidelidad respecto al original en tareas generales. No se dispone de datos sobre otras alternativas abliterated de la misma familia en la informacion proporcionada.
 
 ## Limitaciones y advertencias
 
-- Ausencia total de documentación: el repositorio solo contiene la licencia; no hay model card, ni descripción del método de ablación, ni datos de entrenamiento, ni evaluaciones.
-- Riesgo elevado de contenido dañino: la abliteración elimina deliberadamente los mecanismos de rechazo, por lo que el modelo puede generar contenido que el original bloquearía; no se ha publicado ninguna evaluación de seguridad.
-- Sesgos desconocidos: al no haber evaluación, no se puede caracterizar el sesgo del derivado ni si la ablación lo amplifica.
-- Riesgo de alucinación: no cuantificado; en un modelo de 4B parámetros es esperable un nivel significativo, especialmente tras una edición de pesos no validada.
-- Posible degradación de capacidades: la ablación puede afectar a tareas legítimas de razonamiento, código y matemáticas; no hay datos que lo confirmen ni lo descarten.
-- Licencia Apache 2.0: permite uso comercial, pero el usuario asume la responsabilidad legal sobre los contenidos generados y sobre el cumplimiento de la normativa aplicable (por ejemplo, el Reglamento de IA de la UE).
-- Contexto e idiomas no verificados: los 262.144 tokens y el multilingüismo corresponden al modelo base y no están confirmados en este derivado.
-- Repositorio sin tracción: 0 descargas y 0 "likes" en el momento de la consulta, sin señales de mantenimiento ni de revisión por la comunidad.
+- Ausencia total de rechazos: el modelo respondera a peticiones que el base rechazaria, incluido contenido sensible o potencialmente danino. Requiere moderacion externa obligatoria si se expone a usuarios.
+- Divergencia KL de 13,02 frente al modelo base: indica cambios sustanciales en la distribucion de salida, con posible degradacion de capacidades generales no cuantificada.
+- Riesgo de alucinacion: inherente a modelos de 4.000 millones de parametros; no se han publicado evaluaciones de fidelidad factual.
+- Idiomas soportados no disponibles: no se puede garantizar un buen rendimiento multilingue sin evaluacion propia.
+- Longitud de contexto no disponible: se desconoce la ventana efectiva maxima del GGUF publicado.
+- Licencia Apache 2.0: permite uso comercial, pero el autor advierte de que la responsabilidad del uso recae en el operador; conviene revisar implicaciones legales segun jurisdiccion.
+- Unico archivo Q4_K_M: no hay opciones de cuantizacion mayores (Q8, FP16) ni safetensors, lo que limita el ajuste fino o el despliegue en servidores de alto rendimiento.
+- Procedencia y trazabilidad: el repositorio tiene 342 descargas y 0 likes en el momento de la consulta; el proceso de abliteration no esta acompanado de un paper ni de una evaluacion exhaustiva de capacidades, lo que reduce la confianza en entornos criticos.
+- No se recomienda su uso en produccion orientada al publico sin una capa de moderacion robusta y revision legal.
 
 ## Enlaces
 
-- Repositorio en Hugging Face: https://huggingface.co/mattr11/Qwen3-4B-Instruct-2507-abliterated
-- Modelo base de referencia: https://huggingface.co/Qwen/Qwen3-4B-Instruct-2507
-- No se han encontrado en la búsqueda web papers, blogs, repositorios adicionales ni demos asociados a este derivado concreto.
+- Repositorio Hugging Face: https://huggingface.co/mattr11/Qwen3-4B-Instruct-2507-abliterated
+- Modelo base: https://huggingface.co/Qwen/Qwen3-4B-Instruct-2507
+- No se han encontrado otros enlaces (papers, blogs, repos o demos) en la informacion proporcionada.

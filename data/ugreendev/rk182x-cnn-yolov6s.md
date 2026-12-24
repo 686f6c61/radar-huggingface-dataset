@@ -2,92 +2,100 @@
 
 ## Resumen
 
-RK182X-CNN-YOLOv6s es un modelo de deteccion de objetos basado en YOLOv6s (procedente del repositorio meituan/YOLOv6) convertido al formato RKNN para su ejecucion sobre las NPU de los SoC Rockchip RK1820 y RK1828. Lo publica el usuario UGREENDEV en Hugging Face y ModelScope, y su proposito no es servir como modelo de proposito general, sino como artefacto listo para desplegar en hardware embebido con aceleracion NPU. La conversion se ha realizado con la version v1.1.0 del RKNN Runtime.
+CNN-YOLOv6s-T20 es un modelo de deteccion de objetos basado en la arquitectura CNN YOLOv6s, publicado por UGREENDEV como derivado convertido a formato RKNN del modelo original meituan/YOLOv6. El repositorio proporciona artefactos listos para ejecutarse en los aceleradores NPU Rockchip RK1820 y RK1828, con una unica configuracion disponible: resolucion 640x640, cuantizacion w8a8 y un nucleo NPU.
 
-El modelo es una CNN de deteccion de una sola etapa, configurada a una resolucion de entrada de 640x640 y cuantizada en modo w8a8 (pesos y activaciones a 8 bits) sobre un unico nucleo NPU. El repositorio no contiene pesos en formato estandar (PyTorch o safetensors) sino un directorio de configuracion con los binarios RKNN, un `config.json`, sumas de verificacion SHA-256 y documentacion de despliegue.
+El modelo resuelve la necesidad de desplegar deteccion de objetos en dispositivo (edge) sobre hardware Rockchip RK182X sin tener que realizar la conversion a RKNN por cuenta propia. Requiere RKNN Runtime v1.1.0 y los drivers correspondientes, y se distribuye con checksums SHA-256 para verificar la integridad de los ficheros antes del despliegue.
 
-Su relevancia es acotada pero concreta: cubre el caso de quien necesita ejecutar deteccion de objetos en tiempo real sobre placas Rockchip RK1820/RK1828 sin pasar por el proceso de conversion y cuantizacion. La licencia GPL-3.0 del modelo original condiciona fuertemente su uso en productos propietarios.
+Es relevante ahora porque la familia RK182X es reciente en el ecosistema Rockchip y la disponibilidad de modelos convertidos y verificados para estas NPU es escasa. El repositorio no incluye pesos en safetensors ni GGUF: solo artefactos RKNN empaquetados por directorio de configuracion.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | CNN de deteccion de una etapa (YOLOv6s, convertida a RKNN) |
+| Arquitectura | CNN (YOLOv6s, derivado de meituan/YOLOv6) |
 | Parametros totales | no disponible |
-| Parametros activos | no aplica (no es MoE) |
-| Longitud de contexto | no aplica (modelo de vision, no de lenguaje) |
-| Tipos de cuantizacion | w8a8 (pesos y activaciones a 8 bits) |
-| Idiomas soportados | no disponible (no procesa lenguaje) |
+| Parametros activos | no disponible (no es MoE) |
+| Longitud de contexto | no disponible (no aplica: modelo de vision) |
+| Tipos de cuantizacion | w8a8 (8 bits de pesos y 8 bits de activaciones) |
+| Idiomas soportados | no disponible (modelo de deteccion de objetos, sin componente de lenguaje) |
 | Licencia | GPL-3.0 |
-| Formato de pesos | RKNN (binarios para RKNN Runtime v1.1.0) |
+| Formato de pesos | RKNN (runtime v1.1.0); no se distribuyen safetensors ni GGUF |
+
+| Parametro adicional | Valor |
+|---|---|
 | Resolucion de entrada | 640x640 |
 | Chips soportados | RK1820, RK1828 |
-| Nucleos NPU | 1 |
-| Version de RKNN Runtime | v1.1.0 |
-| Modelo origen | meituan/YOLOv6 |
+| Nucleos NPU utilizados | 1 |
+| Version de runtime RKNN | v1.1.0 |
+| Directorio de configuracion | YOLOv6s-640x640-w8a8-1 |
+| Verificacion de integridad | SHA256SUMS en el directorio de configuracion |
 
 ## Arquitectura y entrenamiento
 
-El modelo subyacente es YOLOv6s, un detector de objetos de una sola etapa de la familia YOLOv6 desarrollada por Meituan. Se trata de una CNN con un backbone y un cuello de agregacion de caracteristicas que produce predicciones de cajas y clases directamente en una pasada, lo que la hace adecuada para inferencia de baja latencia en dispositivos. El repositorio no aporta detalles sobre el dataset de entrenamiento original, el numero de imagenes, la composicion de clases ni si hubo tecnicas de destilado o reentrenamiento; esa informacion debe consultarse en el repositorio de Meituan.
+El modelo es una red neuronal convolucional (CNN) de la familia YOLOv6s, orientada a deteccion de objetos en una sola etapa. La model card no documenta la arquitectura interna del backbone ni la cabeza de deteccion; unicamente indica que el origen es el repositorio meituan/YOLOv6 y que el artefacto se ha convertido a RKNN para los chips RK1820 y RK1828.
 
-La innovacion de este artefacto no esta en el entrenamiento sino en la conversion: el modelo se ha exportado y cuantizado a w8a8 para ejecutarse sobre la NPU de los SoC RK1820 y RK1828 mediante RKNN Runtime v1.1.0, con una unica configuracion publicada (YOLOv6s-640x640-w8a8-1). El repositorio incluye un `config.json` con el manifiesto de ficheros y un `SHA256SUMS` para verificar la integridad de los binarios antes del despliegue. No se documentan tecnicas como decodificacion especulativa ni mecanismos de atencion, por no ser aplicables a este tipo de modelo.
+No se proporcionan datos sobre el conjunto de entrenamiento, numero de tokens o imagenes, composicion del dataset, tecnicas de aumento de datos ni si se aplico refinamiento o destilacion. Tampoco se documenta si la cuantizacion w8a8 se realizo con calibracion post-entrenamiento o con quantizacion consciente del entrenamiento. La conversion a RKNN se realizo con RKNN Runtime v1.1.0 y el resultado se empaqueta con manifiesto `config.json`, checksums SHA-256 y ficheros de atribucion (`NOTICE`).
 
 ## Capacidades
 
-- Deteccion de objetos en imagenes a resolucion 640x640, con salida de cajas delimitadoras y clases.
-- Inferencia acelerada por NPU en los SoC Rockchip RK1820 y RK1828.
-- Ejecucion cuantizada w8a8 sobre un unico nucleo NPU, orientada a bajo consumo y despliegue en dispositivos.
-- Verificacion de integridad de los artefactos mediante sumas SHA-256 incluidas.
-- Distribucion dual desde Hugging Face y ModelScope con comandos de descarga selectiva por configuracion.
-- No soporta tool calling, agentes, razonamiento multi-paso, generacion de texto ni capacidades multilingues: es exclusivamente un modelo de vision para deteccion.
+- Deteccion de objetos en imagenes a resolucion 640x640 mediante una CNN YOLOv6s.
+- Inferencia en NPU Rockchip RK1820 y RK1828 con cuantizacion w8a8 en un unico nucleo NPU.
+- Salida de cajas delimitadoras y clases segun el formato estandar de YOLOv6; la model card no detalla el numero de clases ni el vocabulario del dataset de origen.
+- No dispone de generacion de texto, razonamiento, codigo ni matematicas.
+- No soporta tool calling, function calling ni uso como agente.
+- No tiene capacidades multilingues (no hay componente de lenguaje).
+- No se documentan capacidades de vision adicionales como segmentacion, pose o profundidad.
 
 ## Casos de uso
 
-- Vigilancia y videovigilancia en placa embebida: el modelo se ejecuta sobre la NPU del RK1820/RK1828 procesando fotogramas a 640x640, lo que permite deteccion en tiempo real en camaras IP o NVR con hardware Rockchip sin depender de un servidor externo.
-- Inspeccion industrial en linea de produccion: integrado en un equipo con SoC RK182X, detecta piezas o defectos visibles en cada unidad que pasa por la camara, con la ventaja de la cuantizacion w8a8 para mantener latencia baja y consumo contenido.
-- Robotica movil y drones: al ejecutarse en NPU de bajo consumo, es adecuado para percepcion a bordo en robots de almacen o vehiculos ligeros que necesitan deteccion de obstaculos y objetos sin conexion a la nube.
-- Analisis de trafico y aforo: despliegue en dispositivos de borde en carretera o accesos para contar vehiculos y personas, aprovechando la resolucion 640x640 y la inferencia local para evitar enviar video a un servidor.
-- Automatizacion de comercio minorista: deteccion de productos en estanterias o en cajas de autopago mediante camaras conectadas a placas RK1820/RK1828, con procesamiento local que reduce costes de ancho de banda.
-- Prototipado rapido en hardware Rockchip: sirve como punto de partida verificado (con SHA-256) para equipos que ya trabajan con RK182X y necesitan un detector funcional antes de entrenar su propio modelo con clases especificas.
-- Agricultura de precision: deteccion de frutos, plagas o maquinaria en imagenes capturadas por dispositivos de campo con SoC Rockchip, donde el consumo y la autonomia son criticos.
+- Deteccion de objetos en camaras IP con SoC Rockchip RK1820/RK1828: el modelo se carga directamente en la NPU del dispositivo mediante RKNN Runtime v1.1.0, sin conversion adicional, y procesa fotogramas de 640x640 en un unico nucleo NPU.
+- Sistemas de videovigilancia perimetral en aplicaciones industriales: al ejecutarse integramente en la NPU, libera la CPU del dispositivo para tareas de codificacion de video y transmision.
+- Conteo de objetos en cintas transportadoras o lineas de produccion: la entrada fija de 640x640 y la cuantizacion w8a8 permiten un pipeline determinista y de baja latencia sobre hardware empotrado.
+- Robotica movil de bajo consumo: la deteccion a bordo con un solo nucleo NPU reduce el consumo energetico frente a soluciones en GPU o CPU.
+- Deteccion en dispositivos de borde para ciudades inteligentes (trafico, aforo, ocupacion de plazas) donde el hardware disponible es una placa Rockchip RK1828.
+- Validacion de pipelines de despliegue RKNN en entornos de desarrollo: el repositorio incluye `config.json`, `SHA256SUMS` y `NOTICE`, lo que permite verificar integridad y reproducibilidad antes de pasar a produccion.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible. La model card no incluye metricas de mAP, latencia ni throughput para el modelo convertido, ni comparaciones con la version original de YOLOv6s en PyTorch.
+No se han publicado resultados de benchmarks en la informacion disponible. La model card no incluye mediciones de mAP, precision, recall, latencia ni throughput para el modelo convertido ni para el modelo original.
 
 ## Requisitos de hardware
 
-- VRAM: no aplica; el modelo se ejecuta sobre NPU integrada en los SoC RK1820 y RK1828, no sobre GPU dedicada.
-- Chips objetivo: exclusivamente Rockchip RK1820 y RK1828. No es ejecutable en GPU de escritorio ni en CPU convencional mediante este artefacto.
-- GPU recomendadas: no aplica. Para ejecutar el modelo original de Meituan en GPU se requeriria el repositorio de origen y sus propios pesos, no incluidos aqui.
-- Compatibilidad con GPU de consumo: no; el formato RKNN esta ligado al runtime y driver de Rockchip.
-- Despliegue: RKNN Runtime v1.1.0 con el driver correspondiente. Es imprescindible comprobar la version en el dispositivo con `rknn-smi -v` antes de ejecutar. No se soportan vLLM, llama.cpp, Ollama ni TGI, al no ser un modelo de lenguaje.
-- Latencia y throughput: no disponibles en la informacion proporcionada.
+- Hardware objetivo: NPU Rockchip RK1820 o RK1828, con 1 nucleo NPU asignado a la configuracion `YOLOv6s-640x640-w8a8-1`.
+- Runtime: RKNN Runtime v1.1.0 y driver compatible; la version en el dispositivo se comprueba con `rknn-smi -v` antes de ejecutar.
+- VRAM/RAM: no disponible. No se documenta el consumo de memoria del artefacto RKNN.
+- GPU recomendadas: no aplica; el modelo esta convertido exclusivamente para NPU Rockchip y no se distribuyen pesos en formatos ejecutables en GPU (safetensors, GGUF, ONNX).
+- Compatibilidad con GPU de consumo: no disponible.
+- Opciones de despliegue: RKNN Runtime v1.1.0 sobre RK1820/RK1828. No se indica soporte para vLLM, llama.cpp, Ollama ni TGI, que no son aplicables a este tipo de artefacto.
+- Latencia y throughput: no disponibles.
 
 ## Comparativa con modelos similares
 
-| Modelo | Tipo | Resolucion | Cuantizacion | Hardware | Licencia | Disponibilidad |
+| Modelo | Arquitectura | Resolucion | Cuantizacion | Hardware objetivo | Licencia | Disponibilidad |
 |---|---|---|---|---|---|---|
-| RK182X-CNN-YOLOv6s | YOLOv6s convertido a RKNN | 640x640 | w8a8 | RK1820, RK1828 | GPL-3.0 | Hugging Face, ModelScope |
-| meituan/YOLOv6 (original) | YOLOv6 en PyTorch | configurable (s, m, l) | FP32/FP16 | GPU/CPU | GPL-3.0 | GitHub de Meituan |
-| YOLOv8 (Ultralytics) | Detector de una etapa | configurable | FP32/FP16/INT8 | GPU/CPU/NPU via exportacion | AGPL-3.0 | GitHub, Hugging Face |
-| YOLOv5 (Ultralytics) | Detector de una etapa | configurable | FP32/FP16/INT8 | GPU/CPU/NPU via exportacion | GPL-3.0 | GitHub |
+| UGREENDEV/RK182X-CNN-YOLOv6s | CNN YOLOv6s | 640x640 | w8a8 | RK1820, RK1828 | GPL-3.0 | Hugging Face (RKNN) |
+| meituan/YOLOv6 (modelo origen) | CNN YOLOv6 | configurable | pesos en precision completa | GPU/CPU generica | GPL-3.0 | GitHub, PyTorch |
+| Otros modelos RKNN para RK182X | no disponible | no disponible | no disponible | RK182X | no disponible | no disponible |
 
-La comparativa se limita a caracteristicas estructurales: no se dispone de datos de rendimiento (mAP, latencia) del artefacto RKNN que permitan una comparacion cuantitativa con las alternativas.
+No se dispone de datos de rendimiento comparativo entre el modelo convertido y el original, ni de otros artefactos RKNN publicados para la misma familia de chips.
 
 ## Limitaciones y advertencias
 
-- El modelo solo es ejecutable en los SoC Rockchip RK1820 y RK1828 con RKNN Runtime v1.1.0 y el driver correspondiente; no es portable a otros aceleradores ni a GPU estandar.
-- La cuantizacion w8a8 puede degradar la precision de deteccion respecto al modelo en punto flotante original; no se publican metricas que cuantifiquen esa perdida.
-- Las clases detectables son las del entrenamiento original de YOLOv6s (tipicamente las 80 clases de COCO), por lo que no cubre categorias especificas de un dominio concreto sin reentrenamiento.
-- Licencia GPL-3.0: el uso en productos propietarios o servicios en red puede quedar sujeto a obligaciones de distribucion del codigo fuente; conviene revisar el fichero `NOTICE` y la licencia completa antes de integrarlo.
-- Los binarios del repositorio son derivados convertidos y siguen sujetos a la licencia del modelo original; las licencias del RKNN Toolkit y del RKNN Runtime tambien aplican, y las librerias de runtime no se incluyen en el repositorio.
-- El repositorio tiene 0 descargas y 0 likes en el momento de la consulta, y un tamano de 0.0 GB, lo que sugiere que los binarios podrian no estar completamente subidos o que su validacion comunitaria es nula.
-- No se documentan sesgos del modelo original ni riesgos de alucinacion (no aplica), pero si los sesgos propios del dataset de entrenamiento de YOLOv6, que no se detallan.
-- Es imprescindible verificar las sumas SHA-256 antes del despliegue; el autor lo indica explicitamente en la model card.
+- Restriccion de hardware: solo funciona en RK1820 y RK1828 con RKNN Runtime v1.1.0 y driver compatible; no es portable a GPU, CPU ni a otros aceleradores sin reconversion.
+- Licencia GPL-3.0: los artefactos son derivados del modelo original y quedan sujetos a dicha licencia. El uso comercial exige cumplir las obligaciones de copyleft de la GPL-3.0, lo que puede afectar a productos propietarios que integren el modelo.
+- Licencias adicionales: se aplican tambien las licencias de RKNN Toolkit y RKNN Runtime; las librerias de runtime no se incluyen en el repositorio.
+- Integridad: es obligatorio verificar las sumas SHA-256 con `sha256sum -c SHA256SUMS` antes del despliegue y utilizar conjuntamente los ficheros del directorio de configuracion seleccionado.
+- Sesgos: no se documenta la composicion del dataset de entrenamiento, por lo que se desconocen sesgos de clase, dominio o condiciones de iluminacion.
+- Alucinacion: no aplica en el sentido de generacion de texto, pero si existe riesgo de falsos positivos y falsos negativos propios de la deteccion con cuantizacion w8a8.
+- Clases y dominio: la model card no indica el numero de clases ni el dataset; debe consultarse el `config.json` del directorio de configuracion antes de asumir compatibilidad con un dominio concreto.
+- Rendimiento: no hay datos publicados de mAP ni latencia, por lo que no es posible garantizar umbrales de precision en produccion sin una evaluacion propia.
+- Repositorio con 0 descargas y 0 likes en el momento de la consulta: madurez y soporte comunitario limitados.
 
 ## Enlaces
 
-- Modelo en Hugging Face: https://huggingface.co/UGREENDEV/RK182X-CNN-YOLOv6s
-- Modelo en ModelScope: https://modelscope.cn/models/UGREENDEV/RK182X-CNN-YOLOv6s
-- Repositorio del modelo original YOLOv6 (Meituan): https://github.com/meituan/YOLOv6
+- Hugging Face: https://huggingface.co/UGREENDEV/RK182X-CNN-YOLOv6s
+- Repositorio del modelo origen: https://github.com/meituan/YOLOv6
+- Documentacion de configuracion (ingles): YOLOv6s-640x640-w8a8-1/README.md (dentro del repositorio)
+- Documentacion de configuracion (chino): YOLOv6s-640x640-w8a8-1/README_CN.md (dentro del repositorio)
+- Licencia: LICENSE (GPL-3.0, dentro del repositorio)
+- Atribucion y detalles de conversion: NOTICE (dentro del repositorio)

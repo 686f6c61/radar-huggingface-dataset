@@ -25,7 +25,7 @@
     "license:other",
     "region:us"
   ],
-  "likes": 0,
+  "likes": 4,
   "downloads_30d": 0,
   "trending_score": 0,
   "parameters": 51556447493,
@@ -38,7 +38,7 @@
     "safetensors"
   ],
   "is_conversational": false,
-  "gated": true,
+  "gated": false,
   "disabled": false,
   "removed": false,
   "removed_at": null,

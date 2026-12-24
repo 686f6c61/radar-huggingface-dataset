@@ -2,91 +2,93 @@
 
 ## Resumen
 
-Qwen4-35B-A3B-Tachyon-Mobile es una cuantizacion no oficial del modelo MoE Qwen4-35B-A3B (35.000 millones de parametros totales, 3.000 millones activos por token) desarrollada por blueqat Inc. Su objetivo es permitir la ejecucion completa del modelo en un telefono Android con 8 GB de RAM, mediante un formato de pesos propietario (`.tm`) disenado para su motor de inferencia Tachyon Mobile y la aplicacion poqet mobile.
+Qwen4-35B-A3B-Tachyon-Mobile es una version cuantizada y reempaquetada del modelo MoE Qwen4-35B-A3B (35.000 millones de parametros totales, 3.000 millones activos), publicada por blueqat Inc. el 16 de diciembre de 2026. Su objetivo es ejecutar un modelo de 35B en un telefono Android con 8 GB de RAM, de forma totalmente local, mediante el motor de inferencia propietario Tachyon Mobile y la aplicacion poqet mobile.
 
-El modelo conserva los 256 expertos por capa del original, sin podar, pero aplica una cuantizacion heterogenea: los 64 expertos mas usados en texto japones se almacenan en 4 bits y los 192 restantes en 2 bits. Las matrices densas (atencion, DeltaNet, hyper-connections), los embeddings y el `lm_head` van en 4 bits, mientras que la tabla de embeddings n-gram de PLE (unos 160 millones de filas) se comprime a 2 bits. El resultado es un unico fichero de 19,9 GB que se carga parcialmente desde almacenamiento, manteniendo en RAM solo las matrices densas (unos 1,6 GB) y los expertos mas frecuentes.
+No es una publicacion oficial de Qwen: se trata de una modificacion (cuantizacion) del modelo original de Alibaba Cloud, con licencia Apache-2.0. Los pesos se almacenan en un formato propio (`.tm`) que no puede cargarse con llama.cpp, MLX ni transformers, lo que limita su uso exclusivamente al ecosistema de blueqat.
 
-Es relevante porque demuestra una via practica para llevar un MoE de 35B a dispositivos moviles sin depender de llama.cpp, MLX o transformers: el formato `.tm` es exclusivo de Tachyon Mobile y no es portable a otros runtimes. La licencia es Apache-2.0, heredada del modelo base de Alibaba Cloud (equipo Qwen).
+La relevancia practica radica en la estrategia de memoria: solo los pesos densos (aproximadamente 1,9 GB en la version v4) residen en RAM de forma permanente, mientras que los expertos y la tabla de embeddings n-gram se leen desde almacenamiento bajo demanda. Con esto, un MoE de 35B puede operar en un dispositivo movil, a costa de un throughput muy inferior al de una GPU.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | MoE (transformer con DeltaNet y hyper-connections, segun la model card) |
-| Parametros totales | 35B (35.000 millones) |
-| Parametros activos | 3B (3.000 millones) |
+| Arquitectura | MoE (mezcla de expertos) con DeltaNet y hyper-connections, 256 expertos por capa |
+| Parametros totales | 35.000 millones (35B) |
+| Parametros activos | 3.000 millones (3B) |
 | Longitud de contexto | no disponible |
-| Tipos de cuantizacion | Mixta: 4,6 bits (expertos top-64 y matrices densas), 2,6 bits (expertos restantes), 8,5 bits (matrices pequenas y PLE key/value), 2,1 bits (tabla n-gram PLE), bf16 (router), f32 (norm, conv, A_log, dt_bias) |
-| Idiomas soportados | ja, en |
+| Tipos de cuantizacion | Mixta: expertos top-64 en 4-bit y resto en 2-bit; matrices densas 4-bit (v4: atencion y DeltaNet in_proj_z/out_proj en 8-bit); embeddings n-gram en 2-bit; router en bf16; norm/conv/A_log/dt_bias en f32 |
+| Idiomas soportados | japones (ja), ingles (en) |
 | Licencia | Apache-2.0 |
-| Formato de pesos | `.tm` (propietario de Tachyon Mobile; no compatible con llama.cpp, MLX ni transformers) |
+| Formato de pesos | `.tm` (propietario de Tachyon Mobile); no compatible con GGUF, safetensors ni MLX |
 
 ## Arquitectura y entrenamiento
 
-El modelo base Qwen4-35B-A3B es un MoE de 35B parametros totales con 3B activos por token. La model card de esta cuantizacion menciona explicitamente componentes de atencion, DeltaNet y hyper-connections, lo que indica una arquitectura hibrida que combina atencion clasica con capas de estado lineal (DeltaNet). No se proporcionan detalles sobre el numero de capas, dimensiones ocultas ni el dataset de entrenamiento del modelo original.
+El modelo deriva de Qwen4-35B-A3B, un transformer MoE con 35B de parametros totales y 3B activos por token, que incorpora DeltaNet (atencion lineal) y hyper-connections junto a la atencion clasica. blueqat no ha realizado entrenamiento adicional: el proceso ha consistido unicamente en cuantizacion ponderada por importancia, calibrada con texto en japones. La cuantizacion mantiene los 256 expertos por capa sin podar; los 64 expertos mas usados en japones se almacenan en 4-bit y los 192 restantes en 2-bit. En la version v4, los expertos de 23 capas en 2-bit provienen directamente de los pesos Q2_K de GSQ-RCO (ISTA-DASLab), reempaquetados sin perdida adicional.
 
-La cuantizacion se realizo con una matriz de importancia (importance matrix) construida a partir de texto en japones, sin entrenamiento adicional. Los 256 expertos por capa se mantienen integros: los 64 mas utilizados en japones se cuantizan a 4 bits con escalas y minimos por grupo de 256, y los 192 restantes a 2 bits. Las matrices densas, embeddings y `lm_head` usan 4 bits; las matrices pequenas y las claves/valores de PLE usan 8 bits; la tabla de embeddings n-gram de PLE (aproximadamente 160 millones de filas) se comprime a 2 bits con escala por fila. El router permanece en bf16 y las normas, convoluciones, `A_log` y `dt_bias` en f32.
-
-En inferencia, solo las matrices densas (unos 1,6 GB) residen permanentemente en RAM; los expertos mas usados se cachean en memoria y el resto, junto con la tabla n-gram, se leen de almacenamiento bajo demanda. Esta estrategia de carga parcial es la que permite ejecutar el modelo en 8 GB de RAM.
+La cuantizacion se midio frente al original en BF16 sobre 9 textos de referencia: la v4 alcanza una coincidencia del 92,5 % en el token siguiente de mayor probabilidad y un KL de aproximadamente 0,100, frente al 90,4 % y KL 0,141 de la v3. En una evaluacion interna de 30 preguntas en japones, ambas versiones obtuvieron puntuaciones equivalentes dentro del ruido de evaluacion (las respuestas se puntuaron de 0 a 10 con otro modelo).
 
 ## Capacidades
 
-- Generacion de texto en japones e ingles.
-- Razonamiento y modo de pensamiento (thinking mode), aunque la configuracion recomendada en la app lo desactiva.
-- Codigo y matematicas: capacidades heredadas del modelo base Qwen4-35B-A3B, no verificadas en esta cuantizacion.
-- Soporte de tool calling y function calling: no confirmado en la model card; depende del soporte del modelo base y del motor Tachyon Mobile.
-- Razonamiento multi-paso y uso como agente: no confirmado en la model card.
-- Capacidades multilingues limitadas a japones e ingles segun los tags del repositorio.
-- Ejecucion on-device en Android (64-bit ARM, 8 GB de RAM o mas) mediante la app poqet mobile.
-- No se mencionan capacidades de vision ni audio.
+- Generacion de texto en japones e ingles, con especial ajuste del pipeline de decoding para evitar mezcla de caracteres chinos y palabras en ingles en minúsculas durante respuestas en japones.
+- Razonamiento multi-paso y generacion de codigo heredados del modelo base Qwen4-35B-A3B (no cuantificados especificamente en la model card).
+- Modo de razonamiento (etiquetas think) disponible en el modelo base, aunque la aplicacion lo desactiva por defecto.
+- Ejecucion local en dispositivo Android de 64 bits con 8 GB de RAM o mas, sin conexion a red.
+- Carga bajo demanda de expertos y embeddings n-gram desde almacenamiento.
+- No se documentan capacidades de vision, audio, tool calling ni function calling en la informacion disponible.
 
 ## Casos de uso
 
-- Asistente conversacional en japones en movil: el modelo puede gestionar conversaciones multi-turno en el dispositivo sin conexion a la nube, usando la configuracion recomendada (thinking off, temperature 0.7, top_k 20, top_p 0.8) y con el limite de temperatura de 0.3 en la parte de respuesta en japones para reducir la mezcla de caracteres chinos.
-- Traduccion y resumen japones-ingles on-device: los tags del repositorio declaran soporte para ja y en, y la cuantizacion se optimizo con texto japones, lo que favorece tareas de procesamiento de texto japones en local.
-- Privacidad de datos en dispositivos moviles: al ejecutarse completamente en el telefono, el modelo es adecuado para aplicaciones que procesan texto sensible (notas personales, correos, documentos) sin enviar datos a servidores externos.
-- Prototipado de aplicaciones Android con LLM integrado: desarrolladores que usen la app poqet mobile o el motor Tachyon Mobile pueden integrar un MoE de 35B en flujos de generacion de texto sin depender de APIs externas.
-- Evaluacion de tecnicas de cuantizacion heterogenea: investigadores interesados en compresion de MoE con matrices de importancia por idioma pueden usar este modelo como referencia de un esquema mixto 4/2 bits con carga parcial desde almacenamiento.
-- Generacion de codigo y razonamiento en ingles: aunque no verificado en esta cuantizacion, el modelo base Qwen4-35B-A3B esta orientado a generacion de texto y codigo, por lo que puede emplearse en tareas de asistencia de programacion en ingles dentro de las limitaciones de RAM del dispositivo.
-- Despliegue en entornos con almacenamiento rapido y RAM limitada: el diseno de carga bajo demanda de expertos y tabla n-gram es aplicable a dispositivos con 8 GB de RAM donde no cabe el modelo completo en memoria.
+- Asistencia en japones totalmente offline en movil: el modelo mantiene el idioma y evita contaminacion con caracteres chinos mediante los ajustes de decoding de la aplicacion, lo que lo hace adecuado para usuarios que necesitan privacidad sin conexion.
+- Redaccion y correccion de textos en japones en el propio telefono: la cuantizacion esta calibrada con texto japones, por lo que la fidelidad en ese idioma es mayor que en otros.
+- Traduccion asistida japones-ingles en contexto sin red: los dos idiomas soportados cubren el par mas habitual para usuarios japoneses.
+- Educacion y aprendizaje de idiomas: generacion de ejercicios y explicaciones en japones desde el dispositivo, sin enviar datos a la nube.
+- Prototipado de aplicaciones moviles de IA on-device: desarrolladores que integren Tachyon Mobile o poqet mobile pueden usar este checkpoint como referencia de uso de RAM y almacenamiento.
+- Evaluacion de estrategias de cuantizacion extrema en MoE: los datos publicados (top-1 agreement 92,5 %, KL 0,100) sirven de linea base para comparar metodos de cuantizacion combinados 4-bit/2-bit.
+- Laboratorio de investigacion en decodificacion especulativa o lectura por demanda: el diseno de carga de expertos desde disco es un caso de estudio para sistemas de inferencia con memoria limitada.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible.
+No se han publicado resultados de benchmarks estandar (MMLU, HumanEval, GSM8K, etc.) en la informacion disponible. La model card unicamente reporta metricas internas de fidelidad frente al modelo original en BF16 y una evaluacion subjetiva de 30 preguntas en japones.
+
+| Metrica | v4 | v3 | Referencia (BF16) |
+|---|---|---|---|
+| Coincidencia top-1 en siguiente token (9 textos de referencia) | 92,5 % | 90,4 % | 100 % |
+| Divergencia KL frente a BF16 | ~0,100 | 0,141 | 0 |
+| Evaluacion de 30 preguntas en japones (0-10, puntuadas por modelo) | equivalente a v3 | equivalente a v4 | no medida |
 
 ## Requisitos de hardware
 
-- VRAM/RAM estimada para inferencia: 8 GB de RAM en el dispositivo (requisito declarado por el autor); las matrices densas ocupan unos 1,6 GB en RAM y el resto se carga desde almacenamiento.
-- GPU recomendadas: no disponible; el modelo esta disenado para CPU ARM de 64 bits en Android, no para GPU de escritorio.
-- Cabe en GPU consumer: no aplica; el formato `.tm` no es compatible con llama.cpp, MLX ni transformers, por lo que no se puede cargar en GPUs de escritorio con los runtimes habituales.
-- Opciones de despliegue: exclusivamente Tachyon Mobile (motor propio de blueqat) y la app poqet mobile (publicacion prevista). No compatible con vLLM, llama.cpp, Ollama, TGI, MLX ni transformers.
-- Latencia y throughput estimados: no disponible.
+- Dispositivo objetivo: telefono Android de 64 bits con al menos 8 GB de RAM.
+- RAM residente para pesos densos: aproximadamente 1,6 GB en la v3 y 1,9 GB en la v4; el resto de pesos y la tabla de embeddings n-gram se leen desde almacenamiento.
+- Almacenamiento necesario: 20.277.735.945 bytes (v4) o 19.901.886.985 bytes (v3), es decir, unos 20 GB.
+- GPU: no se recomienda ni se documenta ejecucion en GPU; el formato `.tm` solo lo carga Tachyon Mobile.
+- Opciones de despliegue: exclusivamente la aplicacion poqet mobile (app 0.3.7 o posterior para la v4) sobre el motor Tachyon Mobile.
+- Latencia y throughput: no disponibles en la informacion proporcionada.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Rendimiento | Licencia | Disponibilidad |
+| Modelo | Parametros | Contexto | Formato | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| Qwen4-35B-A3B-Tachyon-Mobile | 35B totales, 3B activos | no disponible | no disponible | Apache-2.0 | Hugging Face (formato `.tm`, solo Tachyon Mobile) |
-| Qwen4-35B-A3B (base) | 35B totales, 3B activos | no disponible | no disponible | Apache-2.0 | Hugging Face (formato original) |
-| Alternativas comparables | no disponible | no disponible | no disponible | no disponible | no disponible |
+| Qwen4-35B-A3B (base, BF16) | 35B totales / 3B activos | no disponible | safetensors | Apache-2.0 | oficial en Hugging Face |
+| Qwen4-35B-A3B-Tachyon-Mobile v4 (este) | 35B totales / 3B activos | no disponible | `.tm` propietario | Apache-2.0 | Hugging Face (0 descargas, 0 likes) |
+| ISTA-DASLab/Qwen4-35B-A3B-GSQ-RCO-GGUF (Q2_K) | 35B totales / 3B activos | no disponible | GGUF | Apache-2.0 | Hugging Face |
 
-No se dispone de datos de benchmarks ni de otros modelos comparables en la informacion proporcionada. La unica comparacion posible es con el modelo base Qwen4-35B-A3B, del que esta cuantizacion hereda arquitectura y licencia pero no ofrece metricas de rendimiento.
+La diferencia clave entre este modelo y el Q2_K GGUF de ISTA-DASLab es el formato: el GGUF puede ejecutarse con llama.cpp en portatil, mientras que el checkpoint de blueqat solo puede ejecutarse en dispositivos Android mediante Tachyon Mobile. Para usuarios fuera de Android o sin Tachyon Mobile, la alternativa GGUF cubre el mismo caso de uso con un ecosistema mas amplio.
 
 ## Limitaciones y advertencias
 
-- Formato propietario: el fichero `.tm` solo se puede cargar con Tachyon Mobile (app poqet mobile); no funciona con llama.cpp, MLX ni transformers, lo que limita su portabilidad.
-- No es una release oficial de Qwen: es una cuantizacion modificada por blueqat Inc. sobre Qwen4-35B-A3B.
-- Perdida de calidad por cuantizacion: los expertos menos usados en japones se comprimen a 2 bits y la tabla n-gram a 2 bits, lo que puede degradar el rendimiento en dominios distintos al japones o en tareas que activen expertos poco frecuentes.
-- Sesgo idiomatico: la matriz de importancia se construyo con texto japones, por lo que la cuantizacion esta optimizada para japones y puede penalizar el ingles u otros idiomas.
-- Mezcla de caracteres chinos en japones: la model card indica que se limita la temperatura de la respuesta en japones a 0.3 para reducir la aparicion de caracteres chinos, lo que sugiere un problema conocido de contaminacion linguistica.
-- `presence_penalty` a 0 en lugar de 1.5 (valor oficial): el autor indica que el efecto en dispositivo no se ha medido todavia.
-- Contexto no especificado: no se indica la longitud de contexto soportada, lo que impide evaluar su idoneidad para tareas de contexto largo.
-- Requisito de hardware: 8 GB de RAM y CPU ARM de 64 bits; no apto para dispositivos con menos memoria.
-- Dependencia de almacenamiento: la carga bajo demanda de expertos y tabla n-gram exige almacenamiento rapido; un almacenamiento lento puede aumentar la latencia.
-- Licencia Apache-2.0: permite uso comercial, pero deben respetarse `LICENSE` y `NOTICE` del repositorio.
-- Descargas y likes a 0 en el momento de la consulta: el modelo es muy reciente (creado el 16 de diciembre de 2026) y no hay evidencia de uso en produccion.
+- Formato cerrado: los pesos `.tm` no son conformes con GGUF, safetensors ni MLX y no pueden cargarse en llama.cpp, transformers ni MLX. La dependencia de Tachyon Mobile y de la aplicacion poqet mobile es total.
+- Versionado de aplicacion: la v4 requiere la aplicacion 0.3.7 o posterior; las versiones anteriores dimensionan la cache de RAM para la v3, por lo que usarian mal la v4. La v3 se conserva para compatibilidad con versiones antiguas.
+- Idiomas limitados a japones e ingles. Los ajustes de decoding del pipeline penalizan caracteres propios del chino y palabras en ingles en minusculas, lo que puede degradar la salida si el usuario espera mezcla natural de idiomas o codigo con identificadores en minusculas.
+- Cuantizacion agresiva: los expertos en 2-bit y la tabla n-gram en 2-bit pueden introducir errores en razonamiento largo o dominios tecnicos; los datos de fidelidad (92,5 % top-1, KL 0,100) son mediciones internas sobre 9 textos, no una evaluacion publica amplia.
+- Riesgo de alucinacion no cuantificado en benchmarks estandar: no hay cifras de MMLU, HumanEval ni GSM8K.
+- Diferencia de decoding respecto a la recomendacion oficial: presence_penalty 0 (frente a 1,5 en el oficial), temperatura maxima 0,3 en respuestas japonesas y penalizacion de caracteres chinos. No se ha medido el impacto de quitar presence_penalty en el dispositivo.
+- El modelo no es una publicacion oficial de Qwen; su reputacion para produccion depende de la estabilidad del motor Tachyon Mobile.
+- Adopcion incipiente: 0 descargas y 0 likes en el momento de la consulta; la aplicacion poqet mobile estaba marcada como "de proxima publicacion".
+- Uso comercial permitido bajo Apache-2.0, pero debe conservarse el aviso NOTICE de blueqat y de Alibaba Cloud (equipo Qwen).
 
 ## Enlaces
 
-- Hugging Face: https://huggingface.co/blueqat/Qwen4-35B-A3B-Tachyon-Mobile
+- Repositorio Hugging Face: https://huggingface.co/blueqat/Qwen4-35B-A3B-Tachyon-Mobile
 - Modelo base: https://huggingface.co/Qwen/Qwen4-35B-A3B
+- GGUF GSQ-RCO de ISTA-DASLab (fuente de los expertos 2-bit de la v4): https://huggingface.co/ISTA-DASLab/Qwen4-35B-A3B-GSQ-RCO-GGUF

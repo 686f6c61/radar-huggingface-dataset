@@ -2,90 +2,105 @@
 
 ## Resumen
 
-Hy-Embodied-Apexio-1.0-nano-hy05 es el checkpoint de preentrenamiento del núcleo PerAction de la familia Hy-Embodied-Apexio-1.0 (Hy-Apexio), desarrollada por Tencent Robotics X, Futian Laboratory y el equipo Tencent Hy. No es un modelo de lenguaje: es un modelo de mundo orientado a robótica encarnada (embodied AI) que predice acciones de cuerpo completo en un espacio estado-acción de 100 dimensiones denominado `pose100`, compartido por todos los cuerpos usados durante el preentrenamiento. Su función es servir como punto de partida para el posentrenamiento en un robot concreto.
+Hy-Embodied-Apexio-1.0-nano-hy05 es un modelo preentrenado de robótica y agentes encarnados (embodied AI) desarrollado por Tencent Robotics X, Futian Laboratory y Tencent Hy Team. Se trata del nucleo "PerAction" del tier `nano` de la familia Hy-Embodied-Apexio-1.0, concebido como modelo de mundo capacitado en el espacio de estados y acciones de 100 dimensiones (`pose100`) compartido por todos los cuerpos (embodiments) de preentrenamiento, y pensado como punto de partida para el postentrenamiento sobre un robot objetivo.
 
-El modelo combina dos componentes: un núcleo PerAction de tipo Mixture-of-Transformers con 0,47B de parámetros (anchura 768, profundidad 16, 12 cabezas) y un sistema de cognición denominado Cognition-Sys1 basado en el VLM HY-Embodied-0.5 (4B totales, 2,2B activos), que se lee como 32 tokens de registro dentro de la secuencia. El total de parámetros del repositorio asciende a 4.196.187.064 (aproximadamente 4,2B), coherente con la suma del núcleo y el VLM en bf16.
+La arquitectura es un Mixture-of-Transformers de ancho 768 y profundidad 16 (12 cabezas) con expertos de Perception, Action y Prediction; el nucleo PerAction suma 0,47B de parametros y el sistema de cognicion "Cognition-Sys1" (HY-Embodied-0.5, un VLM MoT de 4B totales y 2,2B activos) se lee como 32 tokens de registro en secuencia. El modelo completo pesa 4,20B parametros (4.196.187.064) y el repositorio ocupa 8,4 GB.
 
-La relevancia de este checkpoint reside en su enfoque de reutilización: en lugar de entrenar un controlador por robot, se parte de un núcleo preentrenado en un espacio de pose unificado, se recortan las proyecciones a la morfología del robot objetivo mediante `apexio-peraction checkpoint init` y se posentrena con demostraciones en formato LeRobot v3. La latencia de acción declarada para la variante nano es de 7,8 ms, lo que lo sitúa en el rango de control reactivo.
+Su relevancia actual radica en la politique de "always-on perceptual": el VLM de cognicion genera tokens de objetivo que se cachean fuera del bucle de control, de modo que la accion se resuelve con 7,8 ms de latencia en el tier `nano`. Se publica con licencia Apache-2.0 (con una licencia adicional Tencent HY Community License derivada de HY-Embodied-0.5) y un articulo en arXiv.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Mixture-of-Transformers (PerAction core) + VLM MoT como Cognition-Sys1 |
-| Parametros totales | 4.196.187.064 (~4,2B) |
-| Parametros activos | 0,47B en PerAction core; 2,2B activos en Cognition-Sys1 (HY-Embodied-0.5, 4B totales) |
+| Arquitectura | Mixture-of-Transformers (MoT): PerAction (Perception/Action/Prediction) + Cognition-Sys1 VLM MoT |
+| Parametros totales | 4.196.187.064 (4,20B) |
+| Parametros activos | 2,2B en Cognition-Sys1; 0,47B en el nucleo PerAction (MoE) |
 | Longitud de contexto | no disponible |
-| Tipos de cuantizacion | no disponible (pesos publicados en bf16; no se documentan variantes GGUF, AWQ ni GPTQ) |
+| Tipos de cuantizacion | no disponible (pesos en bf16) |
 | Idiomas soportados | no disponible |
-| Licencia | Apache-2.0, con LICENSE_Tencent_HY (Tencent HY Community License, derivada de HY-Embodied-0.5) y NOTICE asociado |
-| Formato de pesos | safetensors (bf16, format_version 4), acompañado de configuración YAML, procesador de Cognition-Sys1 y manifest.json con SHA256 |
+| Licencia | apache-2.0 (se aporta ademas Tencent HY Community License derivada de HY-Embodied-0.5) |
+| Formato de pesos | safetensors (model.safetensors, bf16, format_version 4) |
+
+Detalles adicionales de configuracion:
+
+| Parametro | Valor |
+|---|---|
+| Ancho / profundidad | 768 / 16 capas, 12 cabezas de atencion |
+| Multiplicadores FFN por experto | Perception 4x, Action 6x, Prediction 2x |
+| Espacio estado-accion | pose100, 100 dimensiones de cuerpo completo |
+| Latencia de accion (tier nano) | 7,8 ms |
+| Configuracion | model/Hy-Embodied-Apexio-1.0-nano-hy05.yaml (receta RoboTwin 2.0) |
+| Procesador | cognition_sys1_processor/ (tokenizador, chat template, image processor) |
+| Tamano del repo | 8,4 GB |
 
 ## Arquitectura y entrenamiento
 
-El núcleo PerAction es un Mixture-of-Transformers con anchura 768 y profundidad 16 (12 cabezas de atención) que integra tres expertos diferenciados por multiplicador de FFN: Perception (×4), Action (×6) y Prediction (×2). El modelo se entrena desde cero sobre el espacio estado-acción `pose100` de 100 dimensiones, compartido por todas las morfologías empleadas en el preentrenamiento, lo que permite transferir conocimiento entre cuerpos. La variante nano declara una latencia de acción de 7,8 ms, frente a 17,5 ms de la talla s y 28,1 ms de la talla m.
+El modelo combina dos componentes. Por un lado, el nucleo PerAction es un Mixture-of-Transformers de 16 capas y 768 dimensiones con 12 cabezas y tres conjuntos de expertos especializados (Perception con FFN 4x, Action con FFN 6x, Prediction con FFN 2x), totalizando 0,47B parametros. Por otro, Cognition-Sys1 es el VLM MoT HY-Embodied-0.5 (4B totales, 2,2B activos), cuya salida se proyecta como 32 tokens de registro insertados en la secuencia; su embedding de vocabulario permanece congelado y se entrena con una tasa de aprendizaje 0,1x. Los tokens de objetivo que genera Cognition-Sys1 se cachean fuera del bucle de control, lo que permite mantener una cadencia de accion de 7,8 ms aunque el VLM sea mucho mayor.
 
-Cognition-Sys1 es el VLM HY-Embodied-0.5, un transformer multimodal con mezcla de expertos (4B totales, 2,2B activos), que se lee dentro de la secuencia como 32 tokens de registro. En este checkpoint el VLM se entrena con el embedding de vocabulario congelado y una tasa de aprendizaje de 0,1×, y sus tokens de objetivo se cachean fuera del bucle de control, de modo que no penalizan la latencia por paso. La model card no detalla el número de tokens de entrenamiento, la composición del dataset ni si se aplicaron etapas de RLHF o DPO; tampoco se documentan innovaciones adicionales como decodificación especulativa o atención lineal.
+El modelo se entrena desde cero sobre el espacio estado-accion de 100 dimensiones `pose100`, compartido por todos los cuerpos de preentrenamiento, lo que habilita el reutilizacion de pesos entre robots. Para adaptarlo a un robot concreto se recortan las proyecciones de 100D al embodiment objetivo con `apexio-peraction checkpoint init` y se postentrena sobre demostraciones en formato LeRobot v3 (la receta de referencia es RoboTwin 2.0 con `robotwin_joint14`). En el checkpoint publicado los readout heads se inicializan desde cero, tal como espera el postentrenamiento. La model card menciona flow-matching y "world-model" entre las etiquetas, pero no se detalla el numero de tokens de entrenamiento, la composicion del dataset ni si hubo RLHF o DPO.
 
 ## Capacidades
 
-- Predicción de acciones de cuerpo completo en el espacio `pose100` de 100 dimensiones, con cabezas de lectura (readout) inicializadas desde cero para el posentrenamiento.
-- Percepción visual integrada mediante un codificador DINOv3 (repositorio con acceso restringido que requiere autenticación y autorización de Meta).
-- Cognición de alto nivel vía HY-Embodied-0.5, que aporta comprensión de instrucciones y objetivos en forma de tokens de registro.
-- Adaptación a morfologías arbitrarias mediante recorte de proyecciones (`checkpoint init --embodiment`), con nombres de cuerpo empaquetados o YAML propio.
-- Posentrenamiento sobre demostraciones en formato LeRobot v3 con normalización de estadísticas externa.
-- No se documentan capacidades de tool calling, function calling, razonamiento multi-paso genérico, generación de texto libre ni procesamiento de audio.
+- Generacion de acciones de cuerpo completo en un espacio de 100 dimensiones (`pose100`) para control robotico.
+- Prediccion de estado (experto Prediction) y percepcion (experto Perception) dentro del Mixture-of-Transformers.
+- Comprension visual-lenguaje mediante Cognition-Sys1 (HY-Embodied-0.5, VLM), con tokenizador, chat template y procesador de imagen propios.
+- Soporte de "always-on" con objetivo cacheado: los goal tokens se calculan fuera del bucle de control para reducir latencia.
+- Adaptacion a distintos cuerpos (embodiments) mediante recorte de proyecciones y postentrenamiento.
+- Capacidad de postentrenamiento supervisado con demostraciones LeRobot v3 (receta RoboTwin 2.0 documentada).
+- No se documentan capacidades de tool calling, function calling, agentes multi-paso de texto ni audio en la informacion disponible.
 
 ## Casos de uso
 
-- Manipulación robótica de dos brazos: se recortan las proyecciones al cuerpo del robot y se posentrena con demostraciones teleoperadas; el núcleo preentrenado reduce el volumen de datos necesario frente a entrenar desde cero.
-- Benchmark de referencia RoboTwin 2.0: el repositorio incluye la receta `robotwin_joint14` y un checkpoint ya posentrenado (`m-hy05-RoboTwin`), útil para reproducir resultados y comparar morfologías.
-- Control reactivo de alta frecuencia: con 7,8 ms de latencia de acción en la talla nano, el modelo es apto para bucles de control que requieren decenas de hercios.
-- Investigación en modelos de mundo: el experto Prediction (FFN ×2) permite estudiar la dinámica estado-acción aprendida y su transferencia entre cuerpos.
-- Prototipado rápido en laboratorio: la talla nano (0,47B en PerAction) permite iterar el posentrenamiento con recursos moderados antes de escalar a las tallas s o m.
-- Evaluación de sistemas de cognición alternativos: la familia ofrece variantes con UMT5-small congelado o RynnBrain1.1-2B, lo que permite aislar la contribución del VLM al rendimiento del controlador.
+- Manipulacion robotica sobre RoboTwin 2.0: usar el checkpoint directamente y ejecutar el postentrenamiento con `robotwin_joint14` para obtener una politica lista para simulado.
+- Adaptacion a un robot propio: recortar las proyecciones `pose100` al embodiment del robot mediante `apexio-peraction checkpoint init --embodiment <yaml>` y postentrenar con las demostraciones grabadas en LeRobot v3.
+- Control de alta frecuencia en interaccion de brazos: los 7,8 ms de latencia del tier nano permiten cerrar el bucle de control en tiempo real gracias al cacheo de los goal tokens de Cognition-Sys1.
+- Interaccion guiada por vision y lenguaje: usar Cognition-Sys1 para interpretar una instruccion escrita y una imagen del entorno y producir objetivos de alto nivel, mientras PerAction genera las acciones de cuerpo completo.
+- Investigacion en modelos de mundo y embodied AI: el checkpoint sirve como base preentrenada con PerAction y estado pose100 para experimentar con preentrenamiento de politicas.
+- Despliegue en robotica con recursos limitados: al estar en el tier nano (0,47B PerAction), el nucleo de accion es el mas ligero de la familia y se puede ejecutar en GPU modestas, dejando la inferencia del VLM fuera del bucle critico.
+- Benchmark de postentrenamiento cruzado: comparar distintas configuraciones de postentrenamiento partiendo del mismo preentrenado y con el checkpoint de referencia `m-hy05-RoboTwin` como techo de la familia.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible. La model card únicamente reporta latencias de acción por talla (7,8 ms en nano, 17,5 ms en s, 28,1 ms en m) y no incluye métricas de éxito en tareas, MMLU, HumanEval, GSM8K ni comparaciones numéricas con otros modelos.
+No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada: el repositorio ocupa 8,4 GB en bf16, por lo que la inferencia completa requiere del orden de 9-10 GB de VRAM contando activaciones y buffers; el núcleo PerAction aislado (0,47B) cabe holgadamente en GPUs de consumo.
-- GPU recomendadas: no se especifican en la documentación. Por tamaño, una RTX 4090 (24 GB) o RTX 3090 (24 GB) deberían alojar el checkpoint completo en bf16; para posentrenamiento con `torchrun --nproc_per_node 8` se asume un nodo de 8 GPU, presumiblemente A100 o H100, aunque el modelo no lo confirma.
-- Cabe en GPU de consumo: sí, en tarjetas con 12-24 GB para inferencia en bf16; no se documentan requisitos para cuantización a 8 o 4 bits.
-- Opciones de despliegue: el paquete propio `apexio-peraction` (instalable con `pip install -e "packages/apexio-peraction[train]"`) y el repositorio de GitHub. No se documenta soporte para vLLM, llama.cpp, Ollama ni TGI, coherente con su naturaleza de modelo de control y no de lenguaje.
-- Latencia: 7,8 ms por acción en la talla nano según la model card. No se publica throughput agregado ni latencia del VLM fuera del bucle de control.
+- VRAM estimada: no disponible de forma explicita. El repo ocupa 8,4 GB y los pesos estan en bf16, por lo que en inferencia cabe en una GPU de 16 GB o mas; el nucleo PerAction (0,47B) es mucho mas reducido.
+- GPU recomendadas: no se indican en la informacion. El entrenamiento de referencia lanza `torchrun --nproc_per_node 8`, es decir, 8 GPU.
+- Cabe en GPU consumer: si, previsiblemente en GPUs de 16 GB o superiores en bf16, aunque la informacion no lo confirma.
+- Opciones de despliegue: paquete propio `apexio-peraction` instalado desde el repositorio de GitHub (con extra `[train]`). No se documenta soporte de vLLM, llama.cpp, Ollama ni TGI.
+- Latencia: 7,8 ms por accion en el tier `nano` (el tier `s` ofrece 17,5 ms y el `m` 28,1 ms). Throughput no disponible.
+- Dependencia externa: el codificador DINOv3 es un repositorio con acceso controlado (gated) y requiere cuenta autorizada por Meta.
+- El procesador de Cognition-Sys1 incluye su propio tokenizador, chat template e image processor.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros (nucleo) | Cognicion | Latencia de accion | Licencia |
+| Modelo | Tier | Parametros PerAction | Cognicion | Latencia accion |
 |---|---|---|---|---|
-| Hy-Embodied-Apexio-1.0-nano-hy05 | 0,47B | HY-Embodied-0.5 (4B, 2,2B activos) | 7,8 ms | Apache-2.0 + Tencent HY |
-| Hy-Embodied-Apexio-1.0-s-hy05 | 1,46B | HY-Embodied-0.5 | 17,5 ms | Apache-2.0 + Tencent HY |
-| Hy-Embodied-Apexio-1.0-m-hy05 | 3,26B | HY-Embodied-0.5 | 28,1 ms | Apache-2.0 + Tencent HY |
-| Hy-Embodied-Apexio-1.0-nano-umt5 | 0,47B | UMT5-small-trim32k (congelado) | 7,8 ms | Apache-2.0 + Tencent HY |
+| Hy-Embodied-Apexio-1.0-nano-hy05 (este) | nano | 0,47B | HY-Embodied-0.5 (entrenada) | 7,8 ms |
+| Hy-Embodied-Apexio-1.0-s-hy05 | s | 1,46B | HY-Embodied-0.5 (entrenada) | 17,5 ms |
+| Hy-Embodied-Apexio-1.0-m-hy05 | m | 3,26B | HY-Embodied-0.5 (entrenada) | 28,1 ms |
+| Hy-Embodied-Apexio-1.0-nano-umt5 | nano | 0,47B | UMT5-small-trim32k (congelada) | 7,8 ms |
+| Hy-Embodied-Apexio-1.0-s-rynn1.1 | s | 1,46B | RynnBrain1.1-2B (entrenada) | 17,5 ms |
 
-No se dispone de datos de benchmarks que permitan comparar el rendimiento en tareas con modelos de otras familias; la comparativa se limita a las tallas y variantes de cognición publicadas por el propio autor.
+Dentro de la familia todos comparten espacio `pose100` y licencia; las diferencias son tier (latencia y parametros) y backend de cognicion. Alternativas de otros desarrolladores: no disponible en la informacion proporcionada.
 
 ## Limitaciones y advertencias
 
-- Es un checkpoint de preentrenamiento, no un controlador listo para producción: las cabezas de lectura se inicializan desde cero y requieren posentrenamiento en el robot objetivo.
-- El codificador DINOv3 es un repositorio con acceso restringido; sin autorización de Meta el flujo de uso no es reproducible.
-- La licencia combina Apache-2.0 con la Tencent HY Community License, derivada de HY-Embodied-0.5; es necesario revisar ambas antes de un uso comercial, ya que la segunda puede imponer condiciones adicionales.
-- No se documentan sesgos, tasas de alucinación ni cobertura idiomática; al no ser un modelo de lenguaje, estas métricas no aplican directamente, pero la falta de información impide evaluar riesgos de generalización fuera de las morfologías de entrenamiento.
-- No se especifican la longitud de contexto, el volumen de datos de entrenamiento ni la composición del dataset, lo que limita el análisis de robustez y de dominio de aplicación.
-- El rendimiento fuera de las morfologías empaquetadas depende de la calidad del YAML de cuerpo y de las estadísticas de normalización aportadas por el usuario.
-- Cero descargas y cero likes en el momento de la consulta: no existe validación comunitaria independiente del comportamiento del modelo.
+- Es un checkpoint preentrenado, no un modelo afinado: las readout heads se inicializan desde cero, por lo que necesita postentrenamiento con demostraciones antes de usarse en un robot real.
+- El codificador DINOv3 es un repositorio con acceso controlado (gated) y requiere autorizacion de Meta; sin esa cuenta no se puede cargar.
+- La licencia es Apache-2.0, pero el repo incluye ademas `LICENSE_Tencent_HY` y `NOTICE`, que apuntan a la Tencent HY Community License derivada de HY-Embodied-0.5; conviene revisar sus condiciones antes de un uso comercial.
+- Los idiomas soportados no estan documentados; no hay garantias multilingues.
+- Longitud de contexto y cuantizaciones disponibles no estan documentadas.
+- No hay datos publicados de benchmarks en la informacion disponible, por lo que no se puede verificar el rendimiento frente a otras politicas roboticas.
+- El numero de descargas y likes publicados es muy bajo (0 descargas, 1 like), lo que indica disponibilidad reciente y un ecosistema e informacion de uso todavia escasos.
+- El tier nano esta orientado a latencia y portabilidad; la familia ofrece tiers mayores (`s`, `m`) con mas capacidad PerAction si se requiere mayor calidad a costa de latencia (17,5 ms y 28,1 ms).
+- No se documenta soporte para servidores de inferencia estandar (vLLM, llama.cpp, Ollama, TGI), lo que puede complicar integraciones en produccion fuera del ecosistema `apexio-peraction`.
 
 ## Enlaces
 
 - Hugging Face: https://huggingface.co/tencent/Hy-Embodied-Apexio-1.0-nano-hy05
-- Repositorio de código: https://github.com/Tencent-Hunyuan/Hy-Embodied-Apexio-1.0
-- Informe técnico (PDF): https://github.com/Tencent-Hunyuan/Hy-Embodied-Apexio-1.0/blob/main/docs/Hy-Embodied-Apexio-1.0.pdf
-- Guía de posentrenamiento: https://github.com/Tencent-Hunyuan/Hy-Embodied-Apexio-1.0/blob/main/docs/agent/post_train.md
-- Colección de modelos: https://huggingface.co/collections/tencent/hy-embodied-apexio-10
-- Variante s-hy05: https://huggingface.co/tencent/Hy-Embodied-Apexio-1.0-s-hy05
-- Variante m-hy05: https://huggingface.co/tencent/Hy-Embodied-Apexio-1.0-m-hy05
-- Variante m-hy05-RoboTwin (posentrenada): https://huggingface.co/tencent/Hy-Embodied-Apexio-1.0-m-hy05-RoboTwin
-- Variante nano-umt5: https://huggingface.co/tencent/Hy-Embodied-Apexio-1.0-nano-umt5
+- Repositorio de codigo: https://github.com/Tencent-Hunyuan/Hy-Embodied-Apexio-1.0
+- Articulo arXiv: https://arxiv.org/abs/2612.13810
+- Coleccion de modelos: https://huggingface.co/collections/tencent/hy-embodied-apexio-10
+- Documentacion de postentrenamiento: https://github.com/Tencent-Hunyuan/Hy-Embodied-Apexio-1.0/blob/main/docs/agent/post_train.md

@@ -2,110 +2,88 @@
 
 ## Resumen
 
-Qwen4-35B-A3B-TT-Mixed-BFP4-BFP8-P150-tt-model es un paquete de despliegue (serving bundle) publicado por Lottolabs para ejecutar el modelo base Qwen/Qwen4-35B-A3B sobre un unico chip Tenstorrent Blackhole P150 con 32 GiB de DRAM. No es un modelo entrenado desde cero, sino una distribucion optimizada de pesos y configuracion para la pila `tt-model`/`vllm` de Tenstorrent, con cuantizacion mixta BFP4/BFP8 y perfiles de ejecucion precompilados.
+El modelo `Lottolabs/Qwen4-35B-A3B-TT-Mixed-BFP4-BFP8-P150-tt-model` es un paquete de despliegue (bundle) de inferencia para Qwen4-35B-A3B, un modelo Mixture-of-Experts (MoE) de 35.000 millones de parámetros totales y 3.000 millones activos, adaptado especificamente para su ejecucion en un chip Tenstorrent Blackhole P150 con 32 GiB de DRAM. Lo publica Lottolabs y deriva del modelo base `Qwen/Qwen4-35B-A3B`, con licencia Apache 2.0.
 
-El modelo base Qwen4-35B-A3B es un transformer de tipo Mixture-of-Experts (MoE) con 35.000 millones de parametros totales y aproximadamente 3.000 millones activos por token, orientado a generacion de texto multimodal (texto, vision e imagen/video en los perfiles habilitados). La ficha se centra en la revision `r7`, que corrige defectos de las revisiones `r1`-`r6` (expertos compartidos sin calibrar, fallo de arranque en perfiles de vision y corrupcion de cache de prefijos) e incorpora muestreo Gumbel-max en dispositivo, perfiles de contexto largo optativos (hasta 524K experimental) y soporte nativo de video.
+El repositorio no contiene un modelo entrenado desde cero, sino una combinacion de pesos cuantizados en un esquema mixto BFP4/BFP8 junto con el servidor vLLM adaptado a Tenstorrent (`vllm_tt_plugin`) y distintos perfiles de ejecucion (`single`, `multi`, `single-vision`, `multi-video`, `single-262k`, `single-524k`, etc.). Incorpora optimizaciones especificas del acelerador: reporting de tokens cacheados, prefill en segundo plano durante periodos de inactividad, decodificacion especulativa multi-token (MTP) y correcciones de precision para el estado recurrente de Gated DeltaNet en BF16.
 
-Su relevancia radica en que demuestra inferencia de un MoE de 35B en hardware no-GPU (accelerator Tenstorrent Blackhole) con velocidades de decodificacion de ~116 tok/s en perfil single y cuantizacion de 4 y 8 bits, lo que abre la evaluacion de alternativas de hardware para despliegue de LLM en produccion.
+Su relevancia radica en habilitar un modelo MoE de 35B en un unico chip de inferencia con 32 GiB, una alternativa al despliegue clasico en GPU, y en documentar con detalle los problemas conocidos de cada release (r1-r8) para que los equipos de produccion puedan evaluar el riesgo de desplegarlo.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer Mixture-of-Experts (MoE), base Qwen4-35B-A3B; vision tower BF16 en dispositivo |
-| Parametros totales | 35B (segun nombre del modelo base) |
-| Parametros activos | ~3B (segun nombre del modelo base, sufijo A3B) |
-| Longitud de contexto | 131K por defecto; perfiles optativos 262K y 524K (experimental) |
-| Tipos de cuantizacion | Mixta BFP4 (expertos compartidos GPTQ calibrados a 131K) y BFP8 (KV cache e indexer key cache E4M3 8-bit) |
+| Arquitectura | MoE con atencion y capas recurrentes Gated DeltaNet (segun la model card, con actualizacion de estado `S_new = decay * S + outer`); soporte de decodificacion especulativa multi-token (MTP) |
+| Parametros totales | 35.000 millones (35B) |
+| Parametros activos | 3.000 millones (A3B) |
+| Longitud de contexto | Hasta 524K segun perfiles (`single-262k`, `single-524k`); prompt de hasta 131K citado como medida |
+| Tipos de cuantizacion | Mixta BFP4/BFP8 (Block Floating Point 4 y 8 bits, especifica de Tenstorrent) |
 | Idiomas soportados | no disponible |
 | Licencia | Apache 2.0 |
-| Formato de pesos | `.tensorbin` (formato propietario Tenstorrent); repo de 9,7 GB |
+| Formato de pesos | Pesos para Tenstorrent (Blackhole P150), cargados por vLLM con `vllm_tt_plugin`; no se indica GGUF ni safetensors en la informacion disponible |
 
 ## Arquitectura y entrenamiento
 
-El paquete distribuye los pesos del modelo base Qwen/Qwen4-35B-A3B en formato `.tensorbin` para el acelerador Tenstorrent Blackhole P150. La arquitectura subyacente es un transformer MoE con 35B parametros totales y ~3B activos, con atencion densa en prefill y, en los perfiles de contexto largo optativos, decodificacion con atencion dispersa QSA (`QWEN4_QSA_DECODE=1`) que selecciona los top-512 grupos (presupuesto de 2.048 tokens de atencion por paso) mediante seleccion radix `uint32` exacta sobre una cache de indices de 8 bits E4M3.
+La arquitectura es Mixture-of-Experts con capas recurrentes basadas en Gated DeltaNet, gestionando un estado recurrente con actualizacion por paso (`S_new = decay * S + outer`). Se aplica decodificacion especulativa multi-token (perfiles con y sin MTP, como `single-no-mtp`). El bundle incluye pesos en cuantizacion mixta BFP4/BFP8 especifica del chip Tenstorrent Blackhole P150 (32 GiB DRAM) y el plugin `vllm_tt_plugin` para servirlo mediante vLLM con API compatible con OpenAI.
 
-La cuantizacion mixta combina BFP4 en los expertos compartidos, calibrados con GPTQ a 131K de contexto (`shared_bfp4_gptq_131k/`, 67,55 MiB, 80 archivos `.tensorbin`), y BFP8 en la KV cache. La revision `r7` corrige que las revisiones `r1`-`r6` arrancaban con expertos compartidos en BFP4 por redondeo simple (RTN) en lugar de los calibrados, lo que degradaba la calidad (KL 0,0632 frente a 0,0573 en la puerta de 42K). No se dispone de informacion sobre el dataset de entrenamiento, numero de tokens, ni si hubo RLHF/DPO en la informacion proporcionada. Innovaciones tecnicas destacables del bundle: muestreo Gumbel-max en dispositivo con reproducibilidad bit-identica entre host y dispositivo (distancia TV <= 5,1e-5), y torre de vision BF16 en dispositivo (`tt_bf16`, HiFi4, 0,95 GiB de DRAM, 11 buckets de precompilacion).
+No hay informacion disponible sobre el numero de tokens de entrenamiento ni sobre la composicion del dataset del modelo base Qwen4-35B-A3B en la documentacion proporcionada. La model card esta centrada en el bundle de despliegue y en la correccion de defectos del runtime (precisión BF16 de la decaimiento en Gated DeltaNet, warmup de buckets de prefill, trazas de decodificacion), no en el entrenamiento. Se menciona que no hay cambios de modelo o kernel entre las releases r7.2 y r8, solo en el plugin y los argumentos de perfil.
 
 ## Capacidades
 
-- Generacion de texto en modo estandar y modo razonamiento (`reasoning_effort=high`).
-- Capacidades multimodales: entrada de imagen (perfiles `single-vision`, `multi-vision`) y video nativo (perfiles `single-video`, `multi-video`, `single-262k-video`) con decodificacion `cv2` directa sin subproceso `ffmpeg`.
-- Contexto largo: 131K por defecto, 262K y 524K optativos con atencion dispersa QSA.
-- Muestreo configurable: temperatura, top-k, top-p, presence penalty, y muestreo Gumbel-max en dispositivo con reproducibilidad por semilla entre modos `single`, `multi` (B=1..4) y `multi-vision` (70/70 exactos).
-- Reutilizacion de cache de prefijos (prefix reuse) con la correccion de corrupcion introducida en `r5.1` y mantenida en `r7`.
-- Batched inference multi-request (perfiles `multi`, B=1..4) y decodificacion especulativa MTP (perfil `single-no-mtp` como alternativa sin drafting).
-- No se menciona soporte explicito de tool calling, function calling ni agentes en la informacion disponible.
+- Generacion de texto y razonamiento multi-paso (nativo de Qwen4).
+- Capacidades multimodales: el bundle incluye perfiles `single-vision`, `multi-vision`, `single-video`, `multi-video` y `single-262k-video`, lo que indica soporte de imagen y video.
+- Servicio en una sola tarjeta mediante vLLM con API compatible con OpenAI (JSON y SSE con `include_usage=true`).
+- Reporting de tokens cacheados (`usage.prompt_tokens_details.cached_tokens`).
+- Prefill de prefijo en segundo plano durante periodos de inactividad para acelerar TTFT en turnos sucesivos (medido: 1,57 → 0,59 s a 4K; 1,83 → 0,73 s a 32K; 2,50 → 1,11 s a 131K).
+- Decodificacion especulativa MTP mediante perfiles con y sin MTP.
+- Contexto largo: perfiles de hasta 262K y 524K tokens.
+- Soporte de `cache_salt` y adaptadores LoRA con exclusion de prefill en segundo plano y de la cache de prefijo compartida (privacidad entre peticiones).
+- Capacidad de tool calling / function calling: no se indica explicita en la informacion disponible.
 
 ## Casos de uso
 
-- Inferencia de LLM en hardware no-GPU: despliegue de un MoE de 35B sobre un unico chip Tenstorrent Blackhole P150 con 32 GiB de DRAM, util para evaluar alternativas a GPU en entornos con restricciones de suministro o consumo.
-- Asistente conversacional de contexto largo: el perfil por defecto de 131K tokens permite mantener conversaciones multi-turno extensas con reutilizacion de cache de prefijos, evitando recomputar el historial en cada turno.
-- Analisis de documentos extensos: los perfiles `single-262k` y `single-524k` (experimental) permiten recuperar hechos distantes en entradas de cientos de miles de tokens; el bundle reporta 3/3 en recuperacion de hechos distantes a 524K en posiciones 10%/50%/90%.
-- Procesamiento de video con texto en pantalla: los perfiles `-video` con `QWEN4_VIDEO_MAX_PIXELS` configurable permiten transcribir o responder preguntas sobre texto fino en clips; con 75M px se obtiene 7/8 (87,5%) en un benchmark de needle de 8 clips de 3 minutos frente a 3/8 con el valor por defecto de 25,17M px.
-- Servicio de generacion de texto de baja latencia: en perfil `single` con decodificacion Gumbel-max en dispositivo se miden 116,28-116,83 tok/s en regimen no-thinking y 111,51 tok/s en regimen high, adecuado para aplicaciones interactivas.
-- Despliegue por lotes en produccion: los perfiles `multi` (B=1..4) permiten atender varias peticiones concurrentes en un solo chip con reproducibilidad por semilla entre tamanos de batch.
-- Evaluacion comparativa de cuantizacion: el bundle documenta metricas de calidad (KL, Top-1, dPPL) por profundidad de contexto (2K/8K/32K/131K), util para validar el impacto de BFP4/BFP8 antes de pasar a produccion.
+- Atencion al cliente automatizada: conviene usar un perfil `single*` para aislar sesiones de usuarios; el prefill en segundo plano reduce la latencia entre turnos de conversaciones multi-turno con prompts largos (hasta 262K-524K tokens), mejorando la TTFT en un 30-60 % en los rangos medidos.
+- Asistente sobre documentos largos o codebases: con el perfil `single-262k` o `single-524k` se puede mantener un contexto de hasta 524K tokens en un unico chip de 32 GiB, util para analisis de repositorios completos o expedientes extensos sin troceado manual.
+- Analisis de imagenes y video: el perfil `single-262k-video` permite procesar largos videos o sequences de frames con un modelo de 35B en una sola tarjeta; adecuado para inspeccion de video industrial o revision de contenido.
+- Razonamiento matemático y tareas de alta precision: tras la correccion de la decaimiento en Gated DeltaNet (r7.1), el modelo evita la degradacion en generaciones largas; util para cadenas de razonamiento largas, con la cautela de que no se publican benchmarks actuales.
+- Servicio de generacion de texto compatible con OpenAI en entornos sin GPU: integrar con vLLM el endpoint OpenAI para herramientas, agentes o aplicaciones existentes que ya hablen el protocolo de OpenAI, sustituyendo el backend sin cambiar el cliente.
+- Prototipado y evaluacion de modelos en arquitecturas no tradicionales: investigadores que quieran evaluar Qwen4-35B-A3B en Blackhole P150 para experimentos de cuantizacion BFP4/BFP8, MTP o prefill en segundo plano, con entorno reproducible por version de release (r7.2, r8, r8.0.1).
+- Inferencia privada multi-tenant: usando perfiles `single*` junto con `cache_salt` y LoRA, se evita escribir en la cache de prefijo compartida, aislando tenants sensibles.
 
 ## Benchmarks y rendimiento
 
-Metricas de calidad reportadas por el autor para `r7` (con expertos compartidos GPTQ-BFP4 calibrados a 131K):
-
-| Metrica | Valor |
-|---|---|
-| Puerta 42K assistant-masked (KL) | 0,0573 |
-| Puerta 42K assistant-masked (Top-1) | 93,75% |
-| Puerta 42K assistant-masked (dPPL) | +1,40% |
-| Profundidad densa 2K (KL) | 0,0289 |
-| Profundidad densa 8K (KL) | 0,0275 |
-| Profundidad densa 32K (KL) | 0,0615 |
-| Profundidad densa 131K (KL) | 0,0722 |
-| Profundidad densa 131K (Top-1) | 93,16% |
-
-Rendimiento de decodificacion (perfil `single`, `tt-model serve`, 30 prompts por regimen):
-
-| Regimen | r7 | r6 | Delta |
-|---|---|---|---|
-| no-thinking (T=0,7, top_k=20, top_p=0,8) | 116,28-116,83 tok/s | 106,32-107,06 tok/s | +9,13% a +9,37% |
-| reasoning_effort=high (T=1,0, top_k=20, top_p=0,95) | 111,51 tok/s | 104,50 tok/s | +6,71% |
-| greedy (T=0,0) | 116,59-117,02 tok/s | 117,15-117,37 tok/s | -0,11% a -0,66% (dentro de ruido) |
-
-Otros datos: prefill en frio de 509.952 tokens en perfil `single-524k` tarda 451,7 s (7,5 min); la seleccion radix top-512 es exacta 512/512 a 131K, 262K y 524K; reproducibilidad cross-mode 70/70 exacta. No se han publicado resultados de benchmarks estandar (MMLU, HumanEval, GSM8K) en la informacion disponible.
+No se han publicado resultados de benchmarks en la informacion disponible. La model card solo aporta metricas de runtime: TTFT con prefill en segundo plano (1,57 → 0,59 s a 4K; 1,83 → 0,73 s a 32K; 2,50 → 1,11 s a 131K), coste de preemption de hasta ~1,3 s, incremento de arranque de `single-no-mtp` de +4-6 s, y una matriz de 119 pasos de disparo K7 con `119/119` pasos (max_lp=0.0). Se cita como dato historico que, con el defecto de decaimiento de r1-r7, el modelo obtenia 64,6 % de acierto en 6 problemas AIME25 × 8 semillas con un tope de 48K (el 27,1 % alcanzo el tope), pero no se aportan resultados equivaletn tras r7.1/r8.
 
 ## Requisitos de hardware
 
-- Hardware objetivo: un unico chip Tenstorrent Blackhole P150 con 32 GiB de DRAM; el repo ocupa 9,7 GB.
-- Torre de vision: 0,95 GiB de DRAM adicionales en BF16 (`tt_bf16`, HiFi4).
-- No se indica compatibilidad con GPU NVIDIA/AMD; el bundle es especifico de Tenstorrent (`tt-model serve` sobre `vllm`).
-- Opciones de despliegue: `tt-model serve` (pila Tenstorrent/vLLM); 12 perfiles precompilados (`single`, `single-no-mtp`, `multi`, `single-vision`, `multi-vision`, `single-video`, `multi-video`, `single-262k`, `single-262k-video`, `single-524k`, entre otros).
-- Throughput medido: ~116 tok/s en perfil single no-thinking y greedy; ~111,5 tok/s en modo razonamiento high.
-- Latencia de prefill: 12,22 s en frio para ~12.553 tokens de prompt (video, 25,17M px); 31,80 s para ~37.393 tokens (video, 75M px); 451,7 s para 509.952 tokens en perfil 524K.
-- No se proporcionan estimaciones de VRAM para GPU ni recomendaciones de modelos de GPU concretos.
+- Chip objetivo: un unico Tenstorrent Blackhole P150 con 32 GiB de DRAM. No se indica requisito de GPU.
+- VRAM/DRAM: la DRAM del P150 (32 GiB) alberga pesos en BFP4/BFP8 mixtos; tamano del repo de 14,5 GB.
+- GPU recomendadas: no aplica; el bundle esta compilado para Tenstorrent (tt-metal `8d550597`, vllm `637ba0880`, pesos `8a24f0e3`, `vllm_tt_plugin` `6264498`).
+- Si cabe en consumer GPU: no, el bundle no es para GPU; el modelo base podria, pero no se da informacion al respecto.
+- Opciones de despliegue: vLLM con `vllm_tt_plugin` y perfiles (`single`, `single-mmap`, `single-no-mtp`, `single-262k`, `single-524k`, `multi`, `multi-mmap`, `multi-vision`, `multi-video`, `single-vision`, `single-video`, `single-262k-video`). No se indica soporte de llama.cpp, Ollama ni TGI.
+- Latencia y throughput: TTFT medidos de 0,59 s (4K), 0,73 s (32K) y 1,11 s (131K) con prefill en segundo plano; sin datos de tokens/s ni latencia de decode.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Licencia | Hardware objetivo | Disponibilidad |
+| Modelo | Parametros | Contexto | Rendimiento | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| Qwen4-35B-A3B-TT-Mixed-BFP4-BFP8-P150 (este) | 35B totales / ~3B activos | 131K (262K/524K optativos) | Apache 2.0 | Tenstorrent Blackhole P150 (32 GiB DRAM) | Hugging Face (Lottolabs), 0 descargas, 2 likes |
-| Qwen/Qwen4-35B-A3B (base) | 35B totales / ~3B activos | no disponible en la informacion | no disponible en la informacion | GPU estandar (formato original) | Hugging Face (Qwen) |
-| Qwen4-35B-A3B-TT-Mixed-BFP4-BFP8-P150 r6 | 35B totales / ~3B activos | 131K | Apache 2.0 | Tenstorrent Blackhole P150 | Revision anterior del mismo repo |
-
-No se dispone de datos de benchmarks comparativos con modelos de otros proveedores en la informacion proporcionada.
+| Lottolabs Qwen4-35B-A3B TT Mixed BFP4/BFP8 P150 | 35B total, 3B activos | Hasta 524K segun perfil | Sin benchmarks publicados; TTFT 0,59 s a 4K, 1,11 s a 131K | Apache 2.0 | Hugging Face (repo 14,5 GB), 0 descargas, 2 likes |
+| Qwen/Qwen4-35B-A3B (base) | 35B total, 3B activos | no disponible | no disponible | no disponible en la informacion | Hugging Face |
+| Otros MoE de ~30B activos | no disponible | no disponible | no disponible | no disponible | no disponible |
 
 ## Limitaciones y advertencias
 
-- El bundle es especifico de hardware Tenstorrent Blackhole P150; no es portable a GPU sin reconversion de pesos desde el modelo base.
-- La revision `single-524k` es experimental: solo se valido en recuperacion de hechos distantes (3/3) y seleccion radix, no en perplejidad/KL de vocabulario completo por encima de 131K; el autor recomienda `single-262k` para produccion.
-- Las revisiones `r1`-`r6` tienen defectos conocidos: expertos compartidos sin calibrar (calidad inferior a la publicada), fallo de arranque en perfiles de vision en `r6` y corrupcion de cache de prefijos en `r3`-`r5`; debe usarse `r7` o superior.
-- Las salidas con semilla y greedy de `r7` difieren de `r6` por el cambio a Gumbel-max y a expertos calibrados; no son comparables bit a bit entre revisiones.
-- En video, el valor por defecto de `QWEN4_VIDEO_MAX_PIXELS` (25,17M px) degrada la resolucion por fotograma en clips largos y reduce la precision en texto pequeno (3/8 frente a 7/8 con 75M px).
-- No se dispone de informacion sobre sesgos, idiomas soportados ni evaluaciones de alucinacion en la informacion proporcionada.
-- La licencia Apache 2.0 permite uso comercial, pero debe verificarse la licencia del modelo base Qwen4-35B-A3B, no detallada en la informacion disponible.
-- El repo tiene 0 descargas y 2 likes; no hay evidencia de adopcion en produccion.
+- Problema conocido en `r8.0.1` con perfiles `multi*`: una peticion de mas de 2048 tokens cancelada durante la lectura puede afectar a la siguiente peticion que reanude la cache de prefijo en la misma posicion; no se recomienda usar perfiles `multi*` para usuarios que deban estar aislados; usar perfiles `single*`.
+- Problema conocido en `r8.0.1` en perfiles con vision o video (`single-vision`, `multi-vision`, `single-video`, `multi-video`, `single-262k-video`): una prompt de texto puede reanudar con posiciones incorrectas si comparte los primeros 2048 o mas tokens con una prompt con imagen o video; para uso solo de texto usar perfiles como `single` o `multi`.
+- Defecto fixeado en `r8.0.1`: el perfil `--profile single-no-mtp` colgaba el servidor en la segunda peticion de 65-128 tokens; tambien podia producir texto incorrecto. Las releases r1-r7 tienen ademas degradacion de generacion larga por el redondeo BF16 en la decaimiento de Gated DeltaNet; corregido en r7.1.
+- Riesgo de alucinacion: no se dispone de evaluaciones de fiabilidad ni de tasas de alucinacion.
+- Restricciones de licencia: Apache 2.0, sin restricciones conocidas para uso comercial, pero conviene verificar la licencia del modelo base Qwen4-35B-A3B (no indicada en la informacion disponible).
+- Caveat de produccion importante: el prefill en segundo plano puede anadir hasta ~1,3 s de espera a una peticion en curso al ser preemptado; la privacidad solo esta protegida si se usa `cache_salt` o LoRA, que excluyen la cache de prefijo compartida.
+- No se indica soporte de idiomas; tampoco datos de sesgos.
+- El repo tiene 0 descargas y 2 likes, por lo que el soporte comunitario y el mantenimiento son limitados.
 
 ## Enlaces
 
 - Hugging Face: https://huggingface.co/Lottolabs/Qwen4-35B-A3B-TT-Mixed-BFP4-BFP8-P150-tt-model
 - Modelo base: https://huggingface.co/Qwen/Qwen4-35B-A3B
-- Revision de pesos `r7`: commit `8a24f0e34ee432b8e340cdab617d8e74dec632d4` (referenciado en la model card)
-- No se han encontrado otros enlaces (papers, blogs, repos, demos) en la informacion proporcionada.
+- Bundle de pesos referenciado: `Lottolabs/Qwen4-35B-A3B-TT-Mixed-BFP4-BFP8-P150 @ 8a24f0e34ee432b8e340cdab617d8e74dec632d4`
+- Otros enlaces (papers, blogs, repos, demos): no disponible en la informacion proporcionada.

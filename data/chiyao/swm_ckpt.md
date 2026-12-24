@@ -2,88 +2,89 @@
 
 ## Resumen
 
-Spatial World Model (SWM) es un modelo de mundo (world model) orientado a planificacion visual y control en entornos de robotica, desarrollado por Chi-Yao Huang en el contexto del manuscrito *Spatial World Model: Spatially Structured Latent Dynamics and Planning*. El repositorio `chiyao/swm_ckpt` no contiene un modelo de lenguaje, sino un conjunto de diez checkpoints de inferencia exportados para tareas concretas de refuerzo y planificacion (PointMaze en tres tamanos, OGBench Cube, Panda Cube, Panda Reach, PushT, Reacher, Reacher std y TwoRoom), con un total de 723 446 454 bytes (aproximadamente 0,7 GB).
+SWM (Spatial World Model) es un modelo de mundo con representaciones latentes espacialmente estructuradas, desarrollado por chiyao (huang-chiyao) y asociado al articulo "Spatial World Model: Spatially Structured Latent Dynamics and Planning". Este repositorio de Hugging Face (`chiyao/swm_ckpt`) contiene los checkpoints finales de inferencia para tres variantes del entorno PointMaze: medium, large y giant. Resuelve el problema de planificacion visual en entornos de control continuo, combinando un encoder, un predictor de dinamica latente, un encoder de acciones y proyectores entrenados con tecnicas de reinforcement learning.
 
-El modelo aprende dinamicas latentes estructuradas espacialmente: codifica observaciones visuales, predice la evolucion del estado latente condicionada por acciones y utiliza "direcciones espaciales" aprendidas para guiar la planificacion (CEM y SLP). Cada checkpoint incluye encoder, predictor, action encoder, proyectores y las direcciones espaciales aprendidas, pero omite optimizadores, logs y datasets, de modo que es un export exclusivamente de inferencia.
+El modelo esta orientado a investigacion en robotica y planificacion basada en modelos, no a generacion de texto. Los checkpoints suman 217.033.533 bytes (aproximadamente 0,7 GB de repo) e incluyen componentes serializados como objetos Python (pickle) que dependen de clases `jepa` y `module` del repositorio fuente. Es relevante ahora porque proporciona pesos de referencia abiertos (licencia MIT) para reproducir y evaluar metodos de planificacion en espacio latente en PointMaze, con protocolo de evaluacion CEM y SLP documentado.
 
-Es relevante ahora porque publica pesos reproducibles y verificables (con manifiesto SHA-256 y revision upstream fijada) para una linea de investigacion de world models espaciales aplicada a robotica, aunque el propio autor advierte que no son los pesos verificados de las tablas del paper y que la reproduccion numerica de dichas tablas no esta establecida.
+No es un modelo de lenguaje: no hay parametros de transformer, contexto conversacional ni cuantizaciones GGUF. Toda la informacion disponible es la de la model card, que advierte explicitamente de que estos son pesos de release suministrados, no pesos verificados de tablas del articulo.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | World model latente con encoder, predictor, action encoder, proyectores y direcciones espaciales aprendidas (clases `jepa` y `module` del repo fuente) |
-| Parametros totales | No disponible (tamano agregado de los 10 checkpoints: 723 446 454 bytes) |
-| Parametros activos | No disponible (no es MoE) |
-| Longitud de contexto | No disponible (no aplica en el sentido de LLM; ventana de planificacion definida por el protocolo de evaluacion) |
-| Tipos de cuantizacion | No disponible (checkpoints PyTorch serializados, no cuantizados) |
-| Idiomas soportados | Ingles (etiqueta `en` en la model card) |
+| Arquitectura | World model con encoder, predictor de dinamica latente, action encoder, proyectores y direcciones espaciales aprendidas (base JEPA) |
+| Parametros totales | no disponible (solo se indica tamano de checkpoint: 217.033.533 bytes en total) |
+| Parametros activos | no aplica (no es MoE) |
+| Longitud de contexto | no disponible (no es un modelo de contexto de texto; horizontes de evaluacion de 150/50, 300/100, 450/150 pasos y variantes largas 750/250, 1500/500, 3000/1000) |
+| Tipos de cuantizacion | no disponible (no se documentan cuantizaciones; checkpoints en precision de entrenamiento) |
+| Idiomas soportados | en (ingles, segun metadatos) |
 | Licencia | MIT |
-| Formato de pesos | Checkpoints PyTorch (`.ckpt`) serializados con objetos Python; requiere el repo fuente para cargar |
+| Formato de pesos | Checkpoints PyTorch serializados de objetos Python (`swm_object.ckpt`) con `config.yaml`, `checkpoint_manifest.json` (SHA-256) y `requirements_frozen.txt` |
 
 ## Arquitectura y entrenamiento
 
-SWM se construye sobre LeWorldModel y el runtime de world models del repositorio fuente. La arquitectura es un modelo de mundo latente de tipo JEPA: un encoder procesa observaciones visuales, un action encoder incorpora las acciones, un predictor modela la dinamica latente y unos proyectores mapean hacia el espacio de representacion. La innovacion destacada son las "direcciones espaciales" aprendidas (5 en `cube` y `panda_cube`, 3 en `panda_reach`, 2 en el resto), que estructuran el espacio latente para la planificacion con planificadores CEM y SLP.
+La arquitectura sigue el enfoque de Spatial World Model: un encoder que proyecta observaciones visuales a un espacio latente, un predictor de dinamica que modela transiciones latentes condicionadas por acciones, un action encoder que codifica las acciones en el mismo espacio y proyectores junto con direcciones espaciales aprendidas. El modelo se basa en JEPA y en LeWorldModel, segun la seccion de atribucion. Cada checkpoint tiene 2 direcciones espaciales y corresponde a una epoca de exportacion 20.
 
-Los registros upstream indican semilla de entrenamiento 3072, dos GPU, batch size 256 por GPU, 20 epocas para tareas no Panda y 100 epocas para Panda. El manuscrito, sin embargo, declara semilla 42 y 20 epocas en todas las tareas, y el Apendice A.6 describe tres direcciones XYZ frente a las cinco exportadas para Cube y Panda Lift; el autor senala que las configuraciones de entrenamiento del repo fuente son las autoritativas para esta release. `reacher_std` usa la misma grabacion que `reacher`, cambiando el peso de domain-loss de 0,05 a 0,1 y la temperatura de ranking de 2,0 a 1,5. No se detalla el numero de tokens ni la composicion del dataset en la informacion disponible; los datos de entrenamiento se publican por separado en `chiyao/swm_dataset`.
+Segun los registros de origen, el entrenamiento uso la semilla 3072, dos GPUs, batch size de 256 por GPU y 20 epocas; el manuscrito menciona semilla 42, lo que constituye una discrepancia documentada. No se detallan en la informacion disponible el numero de tokens, la composicion del dataset ni si se aplico RLHF o DPO; el entrenamiento se enmarca en reinforcement learning y planificacion. El entorno de exportacion incluye Python 3.10, PyTorch 2.12.0, torchvision 0.27.0, Transformers 5.9.0 y stable-pretraining 0.1.6. Los datos de entrenamiento estan en un repositorio separado (`chiyao/swm_dataset`).
 
 ## Capacidades
 
-- Prediccion de dinamicas latentes condicionadas por acciones en entornos visuales de robotica y navegacion.
-- Planificacion visual mediante planificadores CEM (Cross-Entropy Method) y SLP sobre el espacio latente aprendido.
-- Representacion espacial estructurada mediante direcciones espaciales aprendidas por tarea.
-- Evaluacion nativa en simulador Panda con coste `dwm` espacialmente aumentado para SWM+CEM.
-- Soporte de tareas de control y navegacion: PointMaze (medium, large, giant), OGBench Cube, Panda Lift (`panda_cube`), Panda Reach, PushT, Reacher, Reacher std y TwoRoom.
-- No es un modelo de lenguaje: no soporta generacion de texto, tool calling, agentes conversacionales ni capacidades multilingues mas alla de la etiqueta `en` declarada.
+- Planificacion visual en espacio latente: evaluacion del modelo como world model para tareas de control en PointMaze (medium, large, giant).
+- Prediccion de dinamica latente: el predictor modela transiciones condicionadas por acciones.
+- Soporte de dos direcciones espaciales aprendidas por checkpoint.
+- Evaluacion con metodos de planificacion CEM (basado en error latente al objetivo) y SLP.
+- Integracion con un runtime de world model mediante las clases `jepa` y `module` del repositorio fuente.
+- Compatibilidad con downloaders y scripts de evaluacion del repositorio `huang-chiyao/swm`, incluyendo scripts de Slurm.
+- No dispone de capacidades de generacion de texto, razonamiento linguistico, tool calling, agentes conversacionales, vision generativa ni audio.
 
 ## Casos de uso
 
-- Planificacion de trayectorias en laberintos 2D (PointMaze): usar los checkpoints `pointmaze_medium`, `pointmaze_large` o `pointmaze_giant` con CEM o SLP a presupuestos/offsets de 150/50, 300/100 y 450/150 para generar planes de navegacion en el espacio latente.
-- Manipulacion robotica en simulador Panda: emplear `panda_cube` (Panda Lift) con CEM a 100/50 y el evaluador nativo con coste `dwm` espacialmente aumentado para planificar agarres y elevaciones.
-- Control de alcance en robotica (Panda Reach): usar `panda_reach` con CEM y SLP a 100/50 para tareas de reaching con 3 direcciones espaciales.
-- Navegacion en entornos de dos habitaciones (TwoRoom): aplicar el checkpoint `tworoom` con CEM a 50/25 para planificacion de rutas entre habitaciones.
-- Tareas de empuje de objetos (PushT): usar `pusht` con CEM a 50/25 como banco de pruebas adicional de planificacion latente.
-- Experimentos de reaching simple (Reacher y Reacher std): comparar ambas variantes (distinto peso de domain-loss y temperatura de ranking) con CEM a 50/25 para estudiar el efecto de esos hiperparametros.
-- Investigacion reproducible en world models: cargar los checkpoints con el repo fuente y el manifiesto SHA-256 para replicar o extender experimentos de planificacion latente espacial.
+- Investigacion en planificacion basada en modelos: usar los checkpoints `pointmaze_medium`, `pointmaze_large` y `pointmaze_giant` para evaluar CEM y SLP en tareas de navegacion visual, ejecutando `scripts/eval_pretrained.sh` con presupuestos y offsets de 150/50, 300/100 y 450/150.
+- Reproduccion y verificacion de resultados: comparar los pesos suministrados con las tablas del manuscrito, reportando resultados como nuevas mediciones (el propio repositorio advierte de que no se ha establecido la reproducion numerica).
+- Desarrollo de metodos de planificacion en latente: emplear el predictor de dinamica y los proyectores como base para probar nuevos algoritmos de busqueda o costes basados en error latente al objetivo.
+- Benchmarking de world models: usar el suite de cinco semillas (42 a 46) y 50 trials por semilla para generar resultados estadisticamente comparables en PointMaze.
+- Entrenamiento y ajuste con datos propios: combinar los checkpoints de inferencia con el repositorio de datos `chiyao/swm_dataset` para investigar cambios en las dinamicas latentes.
+- Integracion en pipelines de robotica simulada: cargar el modelo en el runtime del repositorio fuente y conectarlo a entornos PointMaze para pruebas de control continuo.
+- Educacion y cursos sobre JEPA y world models: ilustrar la separacion entre encoder, predictor y action encoder con pesos abiertos bajo licencia MIT.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible. La model card indica explicitamente que no se incluyen salidas de evaluacion ni puntuaciones del paper, y que los resultados deben reportarse como mediciones nuevas de estos pesos, ya que la reproduccion numerica de las tablas del manuscrito no esta establecida.
+No se han publicado resultados de benchmarks en la informacion disponible. La model card indica explicitamente que no se incluyen salidas de evaluacion ni puntuaciones del articulo, y que los pesos no estan verificados frente a las tablas del manuscrito.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible de forma explicita; el tamano agregado de los 10 checkpoints es de 723 446 454 bytes (aproximadamente 0,7 GB), por lo que cada checkpoint individual es del orden de decenas de MB.
-- GPU recomendadas: el comando de envio del autor solicita `gpu:a100:1` (A100 completa) para renderizado EGL; se advierte que `gpu:1` generico puede asignar slices MIG de A100 que fallan la comprobacion EGL nativa de Panda.
-- GPU consumer: no disponible; la evaluacion Panda requiere el simulador nativo fijado y entorno CUDA documentado en el repo fuente.
-- Opciones de despliegue: carga mediante el repositorio `huang-chiyao/swm` (clases `jepa` y `module`), scripts `scripts/download_checkpoints.py` y `scripts/eval_pretrained.sh`, o descarga directa con `hf download chiyao/swm_ckpt <tarea>/swm_object.ckpt`. No se mencionan vLLM, llama.cpp, Ollama ni TGI (no aplican a este tipo de modelo).
-- Entorno de export: Python 3.10, PyTorch 2.12.0, torchvision 0.27.0, Transformers 5.9.0, stable-pretraining 0.1.6.
-- Latencia y throughput: no disponibles.
+- VRAM estimada para inferencia: no disponible de forma explicita; los checkpoints ocupan aproximadamente 0,7 GB en disco. En la evaluacion se solicita una GPU A100 completa por requisito de renderizado EGL.
+- GPU recomendadas por el autor: A100 (script de Slurm con `--gres gpu:a100:1`); en otros clusters se recomienda una GPU con soporte grafico.
+- Cabe en GPU de consumo: no disponible; el requisito de renderizado EGL puede impedir el uso en GPUs sin soporte grafico.
+- Opciones de despliegue: carga mediante el repositorio `huang-chiyao/swm` y PyTorch 2.12.0; scripts de descarga con `hf download` y downloaders propios; no se documentan vLLM, llama.cpp, Ollama ni TGI.
+- Latencia y throughput estimados: no disponible.
+- Entorno recomendado: Python 3.10, torchvision 0.27.0, Transformers 5.9.0, stable-pretraining 0.1.6; segun el autor, la llamada `--partition htc` de ASU Sol esta limitada a cuatro horas y `public` permite reintentos de seis horas.
 
 ## Comparativa con modelos similares
 
-| Modelo | Tipo | Parametros | Contexto | Licencia | Disponibilidad |
+| Modelo | Categoria | Parametros | Contexto / horizonte | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| SWM (`chiyao/swm_ckpt`) | World model latente espacial | No disponible (0,7 GB en 10 checkpoints) | No aplica | MIT | Hugging Face + repo GitHub |
-| LeWorldModel | World model (base de SWM) | No disponible | No aplica | No disponible | Referenciado en el repo fuente |
-| Alternativas de world models para robotica | No disponible | No disponible | No disponible | No disponible | No disponible |
+| SWM (`chiyao/swm_ckpt`) | World model para planificacion visual | no disponible (checkpoint ~217 MB total) | Horizontes de evaluacion de 150 a 3000 pasos | MIT | Checkpoints publicos en HF para PointMaze medium, large y giant |
+| LeWorldModel | World model (base de SWM) | no disponible | no disponible | no disponible | Referenciado como dependencia en la atribucion |
+| PointMaze (OGbench) | Entorno de benchmark | no aplica | no aplica | no disponible | Exportaciones espejo en `assa8945/OGbench` |
 
-La informacion proporcionada solo identifica LeWorldModel como base sobre la que se construye SWM; no se ofrecen datos comparativos de parametros, contexto ni rendimiento frente a otros modelos de la misma categoria.
+No se dispone de datos comparativos de rendimiento ni de especificaciones de modelos alternativos en la informacion disponible.
 
 ## Limitaciones y advertencias
 
-- Los pesos son exports de release, no los pesos verificados de las tablas del paper; la reproduccion numerica de dichas tablas no esta establecida.
-- Discrepancias documentadas entre registros upstream y manuscrito: semilla (3072 frente a 42), epocas (100 en Panda frente a 20 en el manuscrito) y numero de direcciones espaciales (5 frente a 3 XYZ en el Apendice A.6).
-- Los checkpoints son objetos Python serializados; solo deben cargarse desde fuentes confiables.
-- Requieren un clon del repositorio fuente con las clases `jepa` y `module`; no son autocontenidos.
-- La evaluacion Panda necesita el simulador nativo fijado y un entorno CUDA concreto, y una GPU completa con capacidad grafica para EGL (los slices MIG de A100 fallan).
-- Los scripts de reproduccion deben publicarse en el repo fuente antes de que funcionen en un clon publico limpio; el evaluador existente usa valores por defecto experimentales.
-- El modelo esta orientado a tareas de robotica y planificacion visual en entornos simulados; no es un modelo de lenguaje y no ofrece generacion de texto ni capacidades conversacionales.
-- Licencia MIT: permite uso comercial, pero la atribucion y las licencias de dependencias (LeWorldModel, runtime de world models) deben revisarse en el README, LICENSE y NOTICE del repo fuente.
-- No se incluyen datasets, logs de entrenamiento ni salidas de evaluacion en el repositorio.
+- Los pesos son "supplied release weights", no pesos verificados de las tablas del articulo; la reproduccion numerica de los resultados del manuscrito no esta establecida.
+- Discrepancia documentada en la semilla de entrenamiento: los registros de origen indican semilla 3072 y el manuscrito indica semilla 42.
+- Los checkpoints son objetos Python serializados: solo deben cargarse desde fuentes fiables por riesgo de ejecucion de codigo arbitrario.
+- Requieren clonar el repositorio fuente para resolver las clases `jepa` y `module`; no son portables de forma autonoma.
+- Orientados exclusivamente a tareas PointMaze (control y planificacion visual), sin capacidades de lenguaje ni de proposito general. El metadato de idioma (`en`) no implica capacidad multilingue.
+- El requisito de renderizado EGL exige GPUs con soporte grafico, lo que limita el despliegue en entornos headless sin GPU adecuada.
+- No se incluyen datasets, logs de entrenamiento ni salidas de evaluacion en el repositorio de checkpoints; los datos estan separados en `chiyao/swm_dataset`.
+- Licencia MIT favorable a uso comercial, aunque las dependencias del repositorio fuente tienen sus propias licencias (ver NOTICE del repositorio).
+- Riesgo de sobreajuste a los tres entornos PointMaze suministrados; no hay evidencia de generalizacion a otras tareas en la informacion disponible.
 
 ## Enlaces
 
 - Repositorio en Hugging Face: https://huggingface.co/chiyao/swm_ckpt
-- Repositorio de codigo fuente: https://github.com/huang-chiyao/swm
+- Repositorio fuente (codigo, scripts de evaluacion y documentacion): https://github.com/huang-chiyao/swm
 - Dataset de entrenamiento: https://huggingface.co/datasets/chiyao/swm_dataset
-- Dataset OGBench (espejo de los exports): https://huggingface.co/datasets/assa8945/OGbench/tree/01289cfa4d52b4a7c248796206af0eb0d1673f30/swm
+- Exportaciones originales en OGbench: https://huggingface.co/datasets/assa8945/OGbench/tree/01289cfa4d52b4a7c248796206af0eb0d1673f30/swm

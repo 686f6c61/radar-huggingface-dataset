@@ -2,87 +2,99 @@
 
 ## Resumen
 
-Qwen3.5-2B-Pascal-sm61-GGUF es una redistribución cuantizada en formato GGUF del modelo base Qwen/Qwen3.5-2B, publicada por el usuario Beer-Gut-Boomer bajo licencia Apache 2.0. El objetivo del repositorio no es entrenar un modelo nuevo, sino ofrecer una conversión específicamente optimizada para GPUs NVIDIA Pascal (arquitectura sm_61, como GT 1030, GTX 1050 Ti, GTX 1070/1080, Tesla P40) y para hosts con CPU anteriores a AVX2, donde las cuantizaciones comunitarias estándar rinden peor o directamente no son compatibles.
+Qwen3.5-2B-Pascal-sm61-GGUF es una cuantizacion GGUF del modelo base Qwen/Qwen3.5-2B, publicada por el usuario Beer-Gut-Boomer dentro del proyecto "Pascal Factory". No se trata de un modelo nuevo, sino de una redistribucion optimizada del checkpoint original de Qwen, cuantizado con el algoritmo llama-imatrix y orientado especificamente a GPU NVIDIA Pascal (compute capability sm_61) y a hosts antiguos con AVX1.
 
-El modelo base es un transformer denso de aproximadamente 1.942 millones de parámetros (etiquetado comercialmente como 2B) con capacidades conversacionales, de generación de código y de tool calling. La conversión aplica cuantización lineal K-quant (Q4_K, Q6_K, Q8_0) calibrada con una matriz de importancia (`imatrix`) sobre un corpus de unos 630.000 tokens con énfasis en código Python/C++17/CUDA, JSON y tool calling, sin ningún tipo de fine-tuning ni actualización de pesos.
+El problema que resuelve es doble: por un lado, los GGUF comunitarios convencionales suelen estar ajustados a Tensor Cores Ampere/Hopper y a instrucciones AVX2/AVX-512, lo que penaliza su rendimiento en tarjetas como GT 1030, GTX 1050 Ti, GTX 1080 Ti o Tesla P40; por otro, la ausencia de calibracion especifica para codigo y tool calling degrada la precision en cargas de trabajo estructuradas. Esta release aplica una calibracion imatrix sobre un corpus de aproximadamente 630 000 tokens (40 % Python/C++17/CUDA, 25 % tool calls y JSON, 20 % matematicas, 15 % prosa) y restringe los pesos a cuantizaciones K-quant lineales de ancho par.
 
-Su relevancia actual radica en que permite ejecutar un modelo de 2B en hardware Pascal con 2-4 GB de VRAM, un segmento que las herramientas de inferencia modernas suelen abandonar en favor de Tensor Cores y cuantizaciones IQ/MXFP4.
+Con 1 942 653 248 parametros totales y un repositorio de 3,3 GB que incluye varias cuantizaciones, el modelo se posiciona en el segmento de inferencia local de 2 a 4 GB de VRAM, con foco en texto, razonamiento, codigo y llamadas a herramientas. La licencia Apache 2.0 y la compatibilidad con llama.cpp lo hacen directamente desplegable en entornos de desarrollo e investigacion con hardware modesto.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer denso (modelo base Qwen/Qwen3.5-2B) |
-| Parametros totales | 1.942.653.248 (~1,94B) |
-| Parametros activos | No aplica (modelo denso) |
-| Longitud de contexto | No disponible en la informacion proporcionada (la model card menciona 131K KV en el contexto de planificacion de VRAM, pero no confirma el contexto nativo del modelo) |
-| Tipos de cuantizacion | Q4_K, Q6_K, Q8_0 (solo K-quants lineales de ancho par; sin BF16, F16, IQ*, Q3_K, Q5_K ni MXFP4) |
-| Idiomas soportados | No disponible |
+| Arquitectura | Transformer derivada de Qwen/Qwen3.5-2B (detalles de capas no disponibles) |
+| Parametros totales | 1 942 653 248 |
+| Parametros activos | no disponible (no se indica que sea MoE) |
+| Longitud de contexto | no disponible |
+| Tipos de cuantizacion | Q4_K, Q6_K, Q8_0 (K-quants lineales de ancho par) con normas y routers en F32 |
+| Idiomas soportados | no disponible |
 | Licencia | Apache 2.0 |
-| Formato de pesos | GGUF (safetensors del modelo base no incluidos en este repo) |
+| Formato de pesos | GGUF (safetensors no incluido en esta release) |
 
 ## Arquitectura y entrenamiento
 
-El repositorio no entrena ningún modelo: es una conversión de pesos del checkpoint Qwen/Qwen3.5-2B con `do_lora = False`, es decir, sin LoRA ni RL, para evitar deriva de comportamiento y olvido catastrófico. La arquitectura subyacente es la del modelo base Qwen3.5-2B, un transformer denso de ~1,94B parámetros orientado a generación de texto conversacional.
+La arquitectura subyacente corresponde al checkpoint Qwen/Qwen3.5-2B, un transformer de 1 942 653 248 parametros. Esta publicacion no entrena pesos con gradiente: el autor indica explicitamente `do_lora = False`, de modo que no se aplicaron ajustes LoRA ni refuerzo por RL sobre el modelo base, con el objetivo de evitar olvido catastrofico y deriva de comportamiento. El proceso se limita a conversion y cuantizacion.
 
-El proceso técnico destacable es la cuantización K-quant con calibración `llama-imatrix` sobre un corpus de ~630.000 tokens (40% Python/C++17/CUDA sm_61, 25% tool calling/JSON, 20% matemáticas y razonamiento, 15% prosa). La selección de Q4_K, Q6_K y Q8_0 responde a las limitaciones de Pascal sm_61: ausencia de Tensor Cores, tasa FP16 nativa de 1:64 y soporte rápido de INT8 vía `__dp4a`. Los bloques `block_q4_K` (144 bytes, `qs[128]`) se alinean con líneas de caché GPU de 128 bytes y se desempaquetan en 2 operaciones ALU antes de `__dp4a`, evitando las tablas de búsqueda de 9 operaciones de IQ4_XS. La conversión se verificó con un script de auditoría (`pascal_gguf_audit.py`) que confirma 0 tensores prohibidos y sumas SHA256.
+La innovacion tecnica esta en el pipeline de cuantizacion. Primero se genera una matriz de importancia con `llama-imatrix` sobre un corpus de calibracion de unos 630 000 tokens ya filtrado contra fugas, con la distribucion citada de codigo, tool calling, matematicas y prosa. Despues se cuantiza exclusivamente a K-quants lineales de ancho par (Q4_K, Q6_K, Q8_0), evitando formatos como BF16, F16, IQ*, Q3_K, Q5_K y MXFP4, y se mantienen normas y routers en F32. El motivo es especifico para Pascal: sm_61 carece de Tensor Cores y tiene una tasa nativa FP16 de 1:64, mientras que las instrucciones INT8 `__dp4a` son rapidas; ademas, `block_q4_K` (144 bytes, `qs[128]`) encaja con lineas de cache de 128 bytes y se desempaqueta en dos operaciones de ALU antes de `__dp4a`, sin las tablas de busqueda del formato IQ4_XS.
+
+El autor publica dos puertas de auditoria: `pascal_quantize.py` para el proceso y `pascal_gguf_audit.py` para verificar que no aparezcan tensores prohibidos, junto con `SHA256SUMS`. La release ademas menciona pipelines complementarios (LoRA de codigo en "Worker Bees", QAT-LoRA falso Q4_K y GRPO con recompensas verificadas por compilador y `DFlash2` para borradores especulativos) que, segun la model card, se aplican a modelos MoE flagships y no a este base model.
 
 ## Capacidades
 
-- Generación de texto conversacional multi-turno (pipeline `text-generation`, tag `conversational`).
-- Generación de código, con calibración específica en Python, C++17 y CUDA sm_61.
-- Tool calling / function calling, reforzado por la calibración sobre JSON y etiquetas tool_call.
-- Razonamiento y matemáticas (20% del corpus de calibración).
-- Capacidades multilingües: no disponibles en la información proporcionada.
-- Capacidades de visión, audio o modo thinking: no disponibles en la información proporcionada.
+- Generacion de texto conversacional, con soporte de turnos multiples segun el tag `conversational` y el pipeline `text-generation`.
+- Codigo en Python, C++17 y CUDA, con calibracion imatrix especifica para preservar pesos sensibles a sintaxis.
+- Tool calling y salida JSON estructurada, reforzados mediante la calibracion sobre etiquetas tool_call/JSON.
+- Razonamiento y matematicas, presentes en el corpus de calibracion y, segun la model card, con etiquetas think en el proceso de RL de pipelines relacionados.
+- Inferencia en hardware Pascal (sm_61) y en hosts con AVX1 sin AVX2, FMA ni BMI2.
+- Ejecucion mediante llama.cpp y derivados (`ik_llama.cpp`, `sFNX`).
+- Compatibilidad con endpoints del Hub (`endpoints_compatible`).
+- Capacidades de vision, audio o multimodalidad: no disponibles en la informacion proporcionada.
 
 ## Casos de uso
 
-- Asistente de código en estaciones de trabajo antiguas: el modelo puede generar y completar código Python/C++17 en equipos con GTX 1050 Ti o GT 1030, donde la cuantización Q4_K calibrada con corpus de código preserva mejor la sintaxis que una cuantización genérica.
-- Agentes de tool calling en local: la calibración sobre JSON y etiquetas tool_call permite integrar el modelo en pipelines de agentes que llaman a APIs o ejecutan funciones, con salida estructurada más fiable que en cuantizaciones no calibradas.
-- Chat conversacional en entornos con VRAM limitada: con Q4_K en ~1,15 GiB, cabe en una GT 1030 de 2 GB y permite desplegar un asistente conversacional sin depender de la nube.
-- Prototipado y evaluación offline: investigadores que necesitan probar flujos de agentes o prompts en hardware Pascal pueden usar este GGUF como banco de pruebas reproducible, con sumas SHA256 verificables.
-- Educación y docencia: el modelo permite demostrar conceptos de cuantización K-quant, `imatrix` y ejecución en GPU sin Tensor Cores en laboratorios con hardware modesto.
-- Inferencia en servidores con Tesla P40 o Quadro P5000: con Q8_0 o Q6_K, el modelo puede servir peticiones concurrentes en GPUs de datacenter Pascal que aún están en producción.
-- Despliegue con offload a RAM: en configuraciones donde los pesos exceden la VRAM de una sola tarjeta, el pipeline PolyStrata (`PeerExpertCache`) permite ejecutar el modelo con caché en RAM del host.
+- Asistente de codigo en estacion de trabajo antigua: con cuantizacion Q4_K (unos 1,2-1,5 GB de pesos) puede ejecutarse en una GTX 1050 Ti de 4 GB y servir autocompletado y generacion de funciones Python o C++ sin depender de la nube.
+- Servidor de desarrollo con GPU Tesla P40 o Quadro P5000: las cuantizaciones Q6_K y Q8_0 permiten mayor fidelidad numerica en un unico GPU, con latencia baja para peticiones interactivas de un solo usuario.
+- Agente con tool calling en local: la calibracion orientada a JSON y etiquetas tool_call reduce el riesgo de salidas mal formadas al invocar APIs o funciones internas en un bucle multi-paso.
+- Generacion de codigo CUDA para sm_61: el corpus de calibracion incluye un 40 % de Python, C++17 y CUDA, lo que hace al modelo especialmente adecuado para tareas de microoptimizacion dirigidas a GPU Pascal.
+- Pruebas de integracion en CI sin GPU moderna: al ser un GGUF compatible con llama.cpp y no requerir AVX2, puede ejecutarse en runners antiguos para validar prompts, plantillas y contratos de salida JSON.
+- Homelab con presupuesto de memoria de 2-6 GB: la philosofia del proyecto "Starter HomeLab" encaja con modelos de 2 B en GPUs de gama baja como la GT 1030 (2 GB) con Q4_K.
+- Prototipado de pipelines especulativos: la model card documento variantes de borrador y `DFlash2` para aceleracion por decodificacion especulativa en `sFNX`, util en entornos que quieran medir aceptacion de borradores con modelos de 2 B.
+- Evaluacion academica de cuantizacion: al no aplicar fine-tuning sobre los pesos base, sirve como referencia limpia para medir el impacto aislado de imatrix y K-quants en un modelo Qwen3.5-2B.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la información disponible.
+No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada: Q4_K ~1,15 GiB; Q8_0 y Q6_K no tienen tamaño exacto publicado en la información disponible, pero el repo completo ocupa 3,3 GB.
-- GPU recomendadas: GT 1030 (2 GB) para Q4_K; GTX 1050 Ti (4 GB) para Q8_0; también GTX 1070/1080, Quadro P2000/P2200, Quadro P5000/P6000 y Tesla P40.
-- Cabe en GPU consumer: sí, en GT 1030 2 GB y GTX 1050 Ti 4 GB, dentro del tier 0/1 (2-4 GB) que el autor define como objetivo.
-- Opciones de despliegue: llama.cpp (build personalizada sm_61), ik_llama.cpp, Pascal-GP102-sFNX-Port, PolyStrata (`strata-poly`) para offload a RAM, y motores multi-GPU con TP=2 para configuraciones de doble P6000/P40.
-- Latencia y throughput: no disponibles en la información proporcionada.
+- VRAM estimada: aproximadamente 1,2-1,5 GB para Q4_K, 1,8-2,2 GB para Q6_K y 2,2-2,6 GB para Q8_0, calculados sobre 1 942 653 248 parametros y el overhead de normas y routers en F32; no se han publicado mediciones oficiales.
+- GPU objetivo segun el autor: Tier 0 y Tier 1 de Pascal, es decir, GT 1030 (2 GB) para Q4_K y GTX 1050 Ti (4 GB) para Q8_0.
+- GPUs compatibles por familia: sm_61 completo (GT 1030, GTX 1050 Ti, Quadro P2000/P2200, GTX 1070/1080, Quadro P5000, GTX 1080 Ti, Tesla P40, Quadro P6000).
+- Cabe en GPU de consumo: si, en tarjetas de 2 GB o superiores con las cuantizaciones adecuadas.
+- Hosts con AVX1 sin AVX2: soportados segun el diseño del pipeline, aunque el rendimiento en CPU no se detalla.
+- Opciones de despliegue: llama.cpp, ik_llama.cpp con soporte sm_61, `Pascal-GP102-sFNX-Port` y `PolyStrata` (`strata-poly`) para ejecucion fuera de VRAM con RAM del host.
+- Latencia y throughput: no disponibles en la informacion proporcionada.
 
 ## Comparativa con modelos similares
 
 | Modelo | Parametros | Contexto | Rendimiento | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| Qwen3.5-2B-Pascal-sm61-GGUF | ~1,94B | No disponible | Sin benchmarks publicados | Apache 2.0 | GGUF en HF, 909 descargas |
-| Qwen/Qwen3.5-2B (base) | ~1,94B | No disponible | Sin datos en esta ficha | Apache 2.0 | Checkpoint original en HF |
-| Otras cuantizaciones GGUF de Qwen3.5-2B | ~1,94B | No disponible | No comparable sin datos | Apache 2.0 | Repos comunitarios genéricos |
-
-La diferencia principal frente al modelo base y a cuantizaciones comunitarias genéricas no es de parámetros ni de contexto, sino de compatibilidad con Pascal sm_61: este repo excluye explícitamente BF16, F16, IQ*, Q3_K, Q5_K y MXFP4, y calibra la cuantización con un corpus orientado a código y tool calling.
+| Qwen3.5-2B-Pascal-sm61-GGUF (esta release) | 1 942 653 248 | no disponible | Sin benchmarks publicados; optimizado para sm_61 con imatrix | Apache 2.0 | Hugging Face, formato GGUF |
+| Qwen/Qwen3.5-2B (modelo base) | 1 942 653 248 | no disponible | Pesos completos sin cuantizar; sin benchmarks en la informacion disponible | Apache 2.0 | Hugging Face |
+| Otros GGUF comunitarios de Qwen3.5-2B para Ampere/Hopper | 1 942 653 248 | no disponible | Sin datos comparativos; orientados a Tensor Cores y AVX2/AVX-512 | Apache 2.0 en el base | Hugging Face |
 
 ## Limitaciones y advertencias
 
-- Sesgos conocidos: no disponibles en la información proporcionada; al no haber fine-tuning, hereda los sesgos del modelo base Qwen3.5-2B.
-- Riesgo de alucinación: no evaluado en la información disponible; un modelo de ~2B parámetros suele tener mayor tasa de alucinación que modelos de mayor tamaño.
-- Limitaciones de contexto o idioma: los idiomas soportados no están documentados en la ficha del repo; el contexto nativo no se confirma (solo se menciona 131K KV en la planificación de VRAM).
-- Restricciones de licencia: Apache 2.0 permite uso comercial, pero conviene verificar la licencia del modelo base Qwen/Qwen3.5-2B, que puede tener términos adicionales.
-- Caveats para producción: la cuantización Q4_K introduce pérdida de precisión frente a los pesos originales; la calibración `imatrix` mitiga el impacto en código y tool calling, pero no lo elimina. El repo está orientado a un hardware muy concreto (Pascal sm_61) y puede no ser la mejor opción en GPUs Ampere/Hopper.
-- El autor advierte de que el pipeline incluye componentes (LoRA, GRPO, DFlash2) aplicados a otros modelos del mismo proyecto, pero no a este: para Qwen3.5-2B la conversión es de cero deriva.
+- El autor declara explicitamente que no se ha aplicado fine-tuning ni RL sobre los pesos, por lo que la calidad conversacional es la del modelo base Qwen3.5-2B sin refuerzos propios.
+- La ventana de contexto no se documenta en la informacion proporcionada; no debe asumirse ningun valor en produccion sin verificarlo en el modelo base.
+- Los idiomas soportados no se listan; el corpus de calibracion es mayoritariamente ingles tecnico (Python, C++, CUDA, JSON, prosa), lo que sugiere que el rendimiento en otros idiomas no ha sido optimizado.
+- El riesgo de alucinacion es el inherente a un modelo de 2 B; la cuantizacion Q4_K introduce, ademas, degradacion numerica adicional.
+- La cuantizacion imatrix prioriza codigo, tool calling y matematicas sobre prosa general; textos creativos o conversacion abierta pueden verse ligeramente penalizados.
+- La release esta disenada para sm_61 y hosts AVX1; ejecutarla en GPUs modernas con Tensor Cores o CPUs AVX2/AVX-512 es posible pero no aprovecha las optimizaciones previstas.
+- Se recomienda validar la integridad con `SHA256SUMS` y ejecutar `pascal_gguf_audit.py` antes de desplegar en entornos sensibles.
+- Con 0 likes y 3 122 descargas en el momento de la consulta, la release es reciente y tiene poca validacion de la comunidad; conviene realizar pruebas propias antes de produccion.
+- Licencia Apache 2.0 permite uso comercial, pero debe conservarse el aviso de licencia y la atribucion correspondiente.
 
 ## Enlaces
 
-- Repositorio Hugging Face: https://huggingface.co/Beer-Gut-Boomer/Qwen3.5-2B-Pascal-sm61-GGUF
+- Modelo en Hugging Face: https://huggingface.co/Beer-Gut-Boomer/Qwen3.5-2B-Pascal-sm61-GGUF
 - Modelo base: https://huggingface.co/Qwen/Qwen3.5-2B
-- Proyecto Pascal sm_61 LLM Training Factory: https://github.com/Hypo30285/Pascal-sm61-LLM-Training-Factory
-- Script de auditoría GGUF: https://github.com/Hypo30285/Pascal-sm61-LLM-Training-Factory/blob/main/scripts/pascal_gguf_audit.py
-- Matriz de motores de inferencia: https://github.com/Hypo30285/Pascal-sm61-LLM-Training-Factory/blob/main/ENGINE_MODEL_MATRIX.md
+- Guia de arquitectura sm_61: https://huggingface.co/spaces/Beer-Gut-Boomer/Pascal-sm61-Architecture-Guide
+- Guia de arquitectura (blob): https://huggingface.co/spaces/Beer-Gut-Boomer/Pascal-sm61-Architecture-Guide/blob/main/ENGINE_MODEL_MATRIX.md
+- Coleccion completa Pascal Factory: https://huggingface.co/collections/Beer-Gut-Boomer/pascal-factory-by-beer-gut-boomer-complete-sm-61-suite-6b201cb3437f5c528d392120
+- Coleccion Starter HomeLab (2-6 GB): https://huggingface.co/collections/Beer-Gut-Boomer/pascal-factory-starter-homelab-tier-26-gb-6b28a1ba8bb41edf8ce0929f
+- Estudio economico: https://beer-gut-boomer-pascal-sm61-architecture-guide.static.hf.space/economics.html
+- Articulo de filosofia: https://beer-gut-boomer-pascal-sm61-architecture-guide.static.hf.space/philosophy.html
+- Monitor en la nube: https://hypo30285.github.io/pascal-factory-monitor/
 - Pascal-GP102-sFNX-Port: https://github.com/Hypo30285/Pascal-GP102-sFNX-Port
-- PolyStrata (offload a RAM): https://github.com/Hypo30285/PolyStrata-on-13-year-old-Z420-with-RTX-1050Ti-4GB
+- PolyStrata (strata-poly): https://github.com/Hypo30285/PolyStrata-on-13-year-old-Z420-with-RTX-1050Ti-4GB

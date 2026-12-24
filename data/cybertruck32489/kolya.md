@@ -2,89 +2,102 @@
 
 ## Resumen
 
-kolya es un modelo de conversion de voz (voice conversion, no un modelo de lenguaje) basado en RVC v2 y entrenado con la herramienta Applio. Lo publica el usuario cybertruck32489 en Hugging Face y reproduce la voz de un hablante concreto de nombre kolya, a partir de una grabacion restaurada de una conversacion telefonica de 276,06 segundos. El modelo no genera texto ni razona: transforma una locucion de entrada (canto o habla) en la voz objetivo manteniendo el contenido y la prosodia.
+kolya v2 es un modelo de conversión de voz (voice conversion, no text-to-speech) entrenado con RVC v2 sobre la herramienta Applio, publicado por el usuario cybertruck32489 en Hugging Face. Su objetivo es transformar una locución de entrada en la voz de un hablante concreto ("Kolya") manteniendo el contenido fonético y la prosodia del audio original. Está especializado en ruso (código `ru`) y no genera texto ni audio desde cero: requiere un audio fuente.
 
-Tecnicamente es un pipeline generativo de audio formado por un generador y un discriminador (G + D) con vocoder HiFi-GAN a 40 kHz, inicializado desde el checkpoint MUSTAR/SnowieV3.1-40k y ajustado durante 250 epocas (3250 pasos) en una NVIDIA A10 con precision fp16. La extraccion de pitch usa rmvpe y el embedder de contenido es contentvec, con un indice FAISS (kolya.index) para recuperar el timbre.
+El checkpoint recomendado es `kolya.pth` (época 220, step 8140), acompañado de un índice FAISS `kolya.index` de tipo `IndexFlatL2` con 20 016 vectores de 768 dimensiones extraídos con ContentVec. El modelo se ha afinado desde el pretrain `MUSTAR/SnowieV3.1-40k` con un dataset muy reducido (368,53 s de voz limpia, 141 fragmentos) y una frecuencia de muestreo de 40 kHz.
 
-Su relevancia es acotada pero practica: es un ejemplo completo de un fine-tuning de RVC v2 con perfil de F0 documentado (mediana de 121,4 Hz, voz de baritono), curva de entrenamiento publicada y ajustes de inferencia recomendados, lo que permite reproducir el resultado y evaluar la calidad de la conversion sobre un dataset telefonico de baja calidad. El repositorio ocupa 0,1 GB y solo declara soporte para ruso.
+Su relevancia es acotada pero práctica: es un ejemplo de clonación de voz con muy pocos datos (menos de 5 minutos) y documentación detallada del proceso (curva de entrenamiento, métricas por época, ajustes de inferencia recomendados). El repositorio ocupa 0,9 GB e incluye muestras de audio de control por época.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | RVC v2 (generador + discriminador, vocoder HiFi-GAN a 40 kHz) con embedder contentvec y estimador de pitch rmvpe |
+| Arquitectura | RVC v2 (generador + discriminador HiFi-GAN sobre pretrain `MUSTAR/SnowieV3.1-40k`, Applio) |
 | Parametros totales | no disponible |
-| Parametros activos | no aplica (no es MoE) |
-| Longitud de contexto | no aplica (modelo de audio, no de texto) |
-| Tipos de cuantizacion | no disponible (pesos en fp16 durante el entrenamiento) |
-| Idiomas soportados | ruso (ru) |
+| Parametros activos | no disponible (no es MoE) |
+| Longitud de contexto | no aplica (modelo de audio; ventana de inferencia no especificada) |
+| Tipos de cuantizacion | no disponible (checkpoints `.pth` en precisión de entrenamiento bf16) |
+| Idiomas soportados | Ruso (`ru`) |
 | Licencia | no disponible |
-| Formato de pesos | checkpoint PyTorch (.pth) e indice FAISS (.index) |
+| Formato de pesos | `.pth` (checkpoint PyTorch) e índice FAISS `.index` |
+
+Especificaciones adicionales declaradas en la model card:
+
+| Parametro | Valor |
+|---|---|
+| Frecuencia de muestreo | 40 kHz |
+| Extractor de pitch (F0) | rmvpe (`include_mutes=2`) |
+| Embedder | contentvec (768 dimensiones) |
+| Índice FAISS | `IndexFlatL2`, 20 016 vectores × 768, 58,64 MB |
+| Mediana F0 de la voz objetivo | 129,9 Hz (IQR 113,0–152,6 Hz; p10–p90 102,0–166,5 Hz) |
+| Dataset de entrenamiento | 368,53 s (4 archivos, 48 kHz mono), 141 fragmentos tras Automatic Slicer |
+| Épocas totales | 240 (`batch_size=4`, bf16, guardado cada 20 épocas) |
+| Checkpoint recomendado | época 220, step 8140 |
 
 ## Arquitectura y entrenamiento
 
-El modelo sigue la arquitectura estandar de RVC v2 implementada en Applio: un generador y un discriminador (G + D) con vocoder HiFi-GAN a 40 kHz, adaptado desde el pretrain MUSTAR/SnowieV3.1-40k con `weight_norm` legacy. La representacion de contenido se obtiene con contentvec y el contorno de tono con rmvpe (`include_mutes=2`). Se publica tambien un indice FAISS (`kolya.index`) usado en inferencia para mezclar el timbre objetivo con el contenido de la fuente.
+El modelo sigue la arquitectura estándar de RVC v2 en su implementación de Applio: un generador y un discriminador HiFi-GAN inicializados desde el pretrain `MUSTAR/SnowieV3.1-40k`, con extracción de pitch mediante rmvpe y representaciones de contenido mediante ContentVec. La inferencia combina la salida de la red con una búsqueda de vecinos en un índice FAISS (`IndexFlatL2`) que actúa como memoria de timbre; el parámetro `index_rate` controla el peso de esa mezcla.
 
-El dataset de entrenamiento es una grabacion restaurada de una conversacion telefonica de 276,06 segundos, troceada en 102 fragmentos de 3,0 s con 0,3 s de solapamiento. El preprocesado aplica mono, techo de -1,0 dBFS, filtro paso alto de 48 Hz (`--process-effects`) y normalizacion RMS previa. El ajuste se hizo con `batch_size=8`, 250 epocas, fp16 y una NVIDIA A10. El perfil de F0 del dataset es de baritono: mediana de 121,4 Hz, IQR 106,7-146,0 Hz y rango 10-90% de 98,0-167,6 Hz. La curva de TensorBoard muestra una mel loss que baja de 23,3341 (epoca 1) a 18,476 (epoca 250) y una KL que pasa de 4,6346 a 0,8325.
+El entrenamiento se hizo con `batch_size=4` en bf16, durante 240 épocas (8880 steps), guardando checkpoints cada 20 épocas. El dataset son 368,53 s de voz limpia a 48 kHz mono, normalizada en nivel (speech-leveled a ~-18,8 dBFS con techo de -1,0 dBFS), troceada en 141 fragmentos y sin procesamiento de efectos integrado. La curva de pérdidas baja de forma coherente: Mel Loss (media de 50) pasa de 23,8263 en la época 20 a 20,7014 en la época 220; KL de 1,4358 a 0,8626; y la adversarial del discriminador de 3,8295 a 3,3385. El índice expone 20 016 vectores de 768 dimensiones, sin IVF.
 
 ## Capacidades
 
-- Conversion de voz many-to-one: transforma canto o habla de una fuente en la voz kolya manteniendo el contenido linguistico y la prosodia.
-- Control de pitch por semitonos: desplazamiento 0 para voz masculina y centro tonal de ~121,4 Hz, -5 para hooks melódicos altos y -12 para una octava completa.
-- Control fino del timbre mediante el indice FAISS: index rate recomendado de 0,35 a 0,45 (0,40 como valor por defecto).
-- Proteccion de consonantes sordas configurable (`Protect voiceless consonants: 0.40`).
-- Mezcla de envolvente de volumen (RMS mix 0.25) para preservar la dinamica del vocal original.
-- Soporte de audio a 40 kHz (salida HiFi-GAN) y entrada telefonica de baja calidad.
-- No soporta generacion de texto, razonamiento, codigo, vision, tool calling ni agentes.
+- Conversión de voz en ruso: transforma un audio fuente en la voz "Kolya" de 40 kHz conservando el contenido del habla.
+- Control de timbre mediante `index_rate` (la card recomienda 0,35–0,45 para una base de 5 minutos; 0,55 aumenta la densidad de timbre; 0,00 usa solo la red).
+- Control de pitch mediante desplazamiento en semitonos, ajustado a la mediana objetivo de 129,9 Hz.
+- Parámetro `protect=0.40` recomendado para conservar consonantes sordas rusas y aspiraciones.
+- Mezcla de envolvente de volumen (`Volume envelope (RMS mix) = 0.25`).
+- Selección de checkpoint por época: el repositorio incluye todos los guardados cada 20 épocas en `checkpoints/`.
+- No soporta generación de texto, código, tool calling, agentes ni visión: no es un modelo de lenguaje.
+- No genera voz desde texto: no es un modelo TTS.
 
 ## Casos de uso
 
-- Doblaje y localizacion de contenido en ruso: se puede aplicar el modelo sobre una locucion limpia para sustituir la voz del actor por la voz kolya, ajustando el pitch a 0 si el hablante es masculino y manteniendo index rate 0,40 para un timbre natural.
-- Produccion musical y covers: con pitch shift de -5 o -12 semitonos se pueden reinterpretar lineas vocales agudas dentro del rango de baritono del modelo (~121,4 Hz) sin romper los graves.
-- Restauracion de audios telefonicos: el modelo fue entrenado sobre una grabacion de conversacion telefonica, por lo que es adecuado para convertir voces con ancho de banda limitado y recuperar un timbre mas limpio a 40 kHz.
-- Creacion de contenido para redes sociales: generacion rapida de clips de voz consistente para un personaje o narrador, usando los renders de muestra como referencia de ajustes (pitch 0, index 0,40).
-- Prototipado de personajes en videojuegos o mods: asignar una voz fija a un NPC a partir de lineas grabadas por un actor y convertir todas las variaciones al timbre kolya.
-- Investigacion en conversion de voz: como caso reproducible de fine-tuning RVC v2 con curva de entrenamiento, perfil de F0 y ajustes de inferencia documentados, util para comparar tecnicas de preprocesado o de seleccion de indice.
-- Evaluacion de pipelines Applio: el repositorio incluye checkpoints exportados y muestras MP3 que sirven de linea base para medir el impacto de parametros como index rate o pitch shift.
+- Doblaje y localización al ruso: se pasa la locución original por el modelo con `pitch` ajustado para que la mediana del donante quede cerca de 129,9 Hz, obteniendo una voz coherente en toda la pieza.
+- Producción de contenido con voz caracterizada: para un personaje fijo con pocos minutos de grabación, RVC v2 permite construir una voz reutilizable con el checkpoint de la época 220 y el índice incluido.
+- Pruebas de prototipado de voice conversion para evaluar a Appliio y RVC v2: las métricas por época y las muestras de control permiten comparar 20e/40e/…/240e con el mismo audio `test_clean.wav`.
+- Investigación sobre clonación con datos escasos: el repositorio documenta el ajuste (bf16, batch 4, normalización RMS, protección de consonantes) para bases de 5 minutos, lo que sirve de receta reproducible en experimentos con datasets reducidos.
+- Comparación de estrategias de indexación: con `index_rate` a 0,00, 0,40 y 0,55 se puede medir el efecto de la memoria FAISS en glicths sobre fonemas poco frecuentes.
+- Evaluación de calidad perceptiva en pipeline de audio: los renders de control están a niveles RMS entorno a -17,6/-17,9 dBFS, útiles como referencia auditiva para decisión de checkpoint antes de desplegar.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible. La model card solo incluye la curva de entrenamiento (mel loss, gen total, KL y discriminador adversarial por epoca) y una tabla de renders de prueba sobre la acapela de MORGENSHTERN y Slava Marlow "ДОМОФОН ЧИЧА" con distintos pitch e index rate, sin metricas objetivas de calidad (MOS, FAD, etc.).
+No se han publicado resultados de benchmarks en la información disponible. La model card solo aporta métricas de entrenamiento y niveles RMS de las muestras de validación:
+
+| Epoch | Step | Mel Loss (avg50) | Gen Total (avg50) | KL (avg50) | Disc Adv (avg50) |
+|---:|---:|---:|---:|---:|---:|
+| 20 | 740 | 23,8263 | 39,4564 | 1,4358 | 3,8295 |
+| 120 | 4440 | 21,3236 | 37,5203 | 0,9027 | 3,5147 |
+| 200 | 7400 | 21,065 | 37,7065 | 0,8614 | 3,3737 |
+| 220 | 8140 | 20,7014 | 37,7116 | 0,8626 | 3,3385 |
+| 240 | 8880 | 20,7173 | 37,8658 | 0,7853 | 3,3108 |
+
+No hay valores de MMLU, HumanEval, GSM8K ni métricas equivalentes, por no ser un modelo de lenguaje.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible de forma explicita; el repositorio pesa 0,1 GB, por lo que los pesos caben holgadamente en cualquier GPU consumer moderna.
-- GPU recomendadas: el entrenamiento se realizo en una NVIDIA A10; para inferencia basta una GPU con unos pocos GB de VRAM.
-- Cabe en GPU consumer: si, previsiblemente en tarjetas como RTX 3060, RTX 4070 o superiores, aunque no se publican cifras exactas.
-- Opciones de despliegue: Applio (entorno de referencia), y en general los runners de RVC v2 que aceptan checkpoints .pth e indices FAISS .index. No se documentan integraciones con vLLM, llama.cpp, Ollama ni TGI porque no es un modelo de lenguaje.
-- Latencia y throughput estimados: no disponible. Los renders de muestra duran 95 s y se generaron en la misma maquina de entrenamiento (A10), pero no se reportan tiempos.
+- VRAM estimada: no disponible explícitamente. El repo ocupa 0,9 GB; un checkpoint RVC v2 de este tipo suele ejecutarse en GPUs de consumo, pero no hay datos de VRAM en la información.
+- GPU recomendadas: no disponible. El entrenamiento usó bf16 en "ampere tensor cores", lo que implica GPUs Ampere o superiores; no se declara el modelo concreto.
+- ¿Cabe en GPU de consumo? No se especifica. Por tamaño de checkpoint (dentro de 0,9 GB) es plausible, pero no está confirmado.
+- Opciones de despliegue: Applio (mencionado como framework de entrenamiento; su uso en inferencia está implícito) y solo se dispone del formato `.pth` + `.index`, propio de RVC v2. No hay mención a vLLM, llama.cpp, Ollama ni TGI (no aplican).
+- Latencia y throughput: no disponibles.
 
 ## Comparativa con modelos similares
 
-| Modelo | Tipo | Tamano del repo | Contexto / audio | Licencia | Disponibilidad |
-|---|---|---|---|---|---|
-| kolya (cybertruck32489) | RVC v2, 40 kHz, ruso | 0,1 GB | Audio 40 kHz, F0 mediana 121,4 Hz | no disponible | Hugging Face |
-| MUSTAR/SnowieV3.1-40k | RVC v2, 40 kHz (pretrain usado) | no disponible | Audio 40 kHz | no disponible | Hugging Face |
-| Otros checkpoints RVC v2 de Applio | RVC v2, 40 kHz | variable | Audio 40 kHz | variable | Hugging Face / Applio |
-
-No se dispone de datos de rendimiento comparativo entre estos modelos en la informacion proporcionada. La diferencia principal de kolya frente al pretrain es el ajuste sobre una unica voz de baritono ruso con dataset telefonico, mientras que SnowieV3.1-40k actua como base generica.
+No se han proporcionado datos de modelos comparables en la información disponible. Estructuralmente pertenece a la categoría de checkpoints RVC v2 (como los pretrains del tipo `MUSTAR/SnowieV3.1-40k` de los que parte), pero no hay métricas publicadas que permitan una comparación cuantitativa.
 
 ## Limitaciones y advertencias
 
-- Es un modelo de conversion de voz, no un LLM: no genera texto, no razona y no soporta tool calling ni agentes.
-- Dataset de entrenamiento muy pequeno (276,06 s, 102 fragmentos de 3 s), lo que limita la cobertura de registros, emociones y acentos.
-- Origen telefonico del audio: aunque el preprocesado aplica HPF y normalizacion, el material de partida tiene ancho de banda reducido y puede arrastrar artefactos.
-- Perfil de F0 restringido a baritono (~121,4 Hz): las voces muy agudas o femeninas requieren pitch shift negativo (-5 o -12) y pueden perder naturalidad.
-- Index rate demasiado alto (0,55) "refuerza el acento del modelo" segun la propia model card, por lo que valores altos pueden introducir coloracion no deseada.
-- Licencia no disponible: no se puede confirmar el uso comercial ni la redistribucion de los pesos.
-- Riesgo de uso indebido: al tratarse de una voz de una persona concreta, su uso para suplantacion o deepfakes sin consentimiento plantea problemas legales y eticos.
-- Solo declarado para ruso; el comportamiento con otros idiomas no esta documentado.
-- No se publican metricas objetivas de calidad (MOS, FAD) ni tiempos de inferencia.
+- Licencia no declarada: no se puede garantizar uso comercial; conviene contactar con el autor antes de emplearlo en producción.
+- Dataset muy reducido (menos de 5 minutos, 4 archivos): alta probabilidad de sobreajuste y de glicths en fonemas raros que los 141 fragmentos no cubren.
+- Solo ruso: la conversión en otros idiomas no está soportada y puede degradar la inteligibilidad.
+- Dependencia de `index_rate` y `protect`: valores fuera de los recomendados (0,35–0,45 y 0,40) aumentan el riesgo de artefactos o de pérdida de consonantes sordas.
+- Depende de un audio fuente de calidad (el dataset se normalizó a -18,8 dBFS con techo de -1,0 dBFS); entradas con ruido o en solapamiento pueden dar resultados pobres.
+- Es un modelo de conversión de voz, no de texto ni de TTS; no debe esperarse generación de contenido.
+- El repositorio no tiene descargas ni likes y se creó el 16 de diciembre de 2026: es un artefacto reciente y sin validación comunitaria.
+- La entrada/salida es audio de persona: cuidado con clones de voz y con las restricciones legales sobre síntesis de voz en cada jurisdicción.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/cybertruck32489/kolya
-- Pretrain utilizado: https://huggingface.co/MUSTAR/SnowieV3.1-40k
-- Applio (framework de entrenamiento e inferencia RVC): no se proporciona enlace en la informacion disponible
-- Repositorio RVC original: no se proporciona enlace en la informacion disponible
-- Paper de RVC: no se proporciona enlace en la informacion disponible
+- Pretrain (referenciado en la model card): https://huggingface.co/MUSTAR/SnowieV3.1-40k

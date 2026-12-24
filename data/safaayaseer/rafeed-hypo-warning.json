@@ -40,6 +40,19 @@
   "removal_pattern": null,
   "renamed_to": null,
   "renamed_at": null,
-  "benchmarks": [],
+  "benchmarks": [
+    {
+      "task": "Hypoglycemia warning, 30 minutes ahead",
+      "dataset": "Rafeed CGM (5-fold cross-validation by person)",
+      "metric": "ROC-AUC",
+      "value": 0.937
+    },
+    {
+      "task": "Hypoglycemia warning, 30 minutes ahead",
+      "dataset": "Rafeed CGM (5-fold cross-validation by person)",
+      "metric": "PR-AUC",
+      "value": 0.359
+    }
+  ],
   "sources": []
 }

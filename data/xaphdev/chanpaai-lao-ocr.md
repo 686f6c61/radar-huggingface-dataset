@@ -2,91 +2,99 @@
 
 ## Resumen
 
-chanpaai-lao-ocr es un modelo OCR especializado en texto laosiano desarrollado por xaphdev. Se trata de una red neuronal ligera de 4,5 millones de parametros que combina convoluciones, una LSTM bidireccional y decodificacion CTC para convertir imagenes de lineas de texto en cadenas de caracteres. Su principal valor diferencial es que funciona en CPU y en navegador sin necesidad de GPU, con un fichero ONNX cuantizado en int8 de apenas 9 MB.
+champaai-lao-ocr es un modelo OCR especializado en texto en lao desarrollado por xaphdev (proyecto champaai). Convierte imágenes de documentos escaneados, fotografías de páginas y carteles en texto, y está diseñado para ejecutarse en CPU o incluso en el navegador sin necesidad de GPU: 4,5 millones de parámetros y un archivo ONNX int8 de 9 MB. Se publica bajo licencia Apache 2.0 y empareja un detector de líneas PaddleOCR PP-OCRv4 con un reconocedor CTC propio.
 
-El modelo resuelve la extraccion de texto laosiano de documentos escaneados, fotos de movil y carteles, un idioma con recursos limitados en herramientas OCR convencionales. En la comparativa publicada por el autor frente a Tesseract 5 con tessdata_best (lao+eng), reduce el error de caracteres del 14,2% al 5,6% sobre un conjunto de 37 imagenes de prueba.
+El modelo resulta relevante porque el lao es un idioma con poca cobertura en herramientas OCR maduras; frente a Tesseract 5 (tessdata_best, lao+eng), el autor reporta un CER del 5,6 % frente al 14,2 % en un conjunto propio de 37 imágenes, con mayor ventaja en carteles y fotos de móvil. La inferencia usa solo onnxruntime, sin PyTorch, y el formato int8 mantiene el peso en 9 MB, lo que lo hace apto para despliegues en dispositivos modestos.
 
-Su relevancia actual radica en que permite desplegar OCR de un idioma de bajos recursos en entornos sin GPU, incluidos navegadores web, con una huella de memoria minima y licencia permisiva CC BY 4.0 para los pesos.
+Es una herramienta joven (repositorio creado en diciembre de 2026, sin descargas ni likes en el momento de la consulta) pensada para OCR de imprenta en lao con integración sencilla en Python o navegador.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | CNN + LSTM bidireccional + CTC |
+| Arquitectura | CNN + BiLSTM bidireccional con decodificacion CTC (reconocedor de linea) |
 | Parametros totales | 4,5 millones |
-| Parametros activos | no disponible (no es MoE) |
-| Longitud de contexto | no disponible (entrada: linea de texto en escala de grises de 48 px de alto y ancho variable) |
-| Tipos de cuantizacion | int8 (reader.int8.onnx) y precision completa (reader.onnx) |
-| Idiomas soportados | lao (caracteres laosianos, letras latinas y digitos) |
-| Licencia | CC BY 4.0 (pesos), Apache 2.0 (codigo) |
-| Formato de pesos | ONNX (reader.int8.onnx, reader.onnx) y PyTorch (reader.pt) |
+| Parametros activos | No aplica (no es MoE) |
+| Longitud de contexto | No aplica (modelo de vision; entrada de linea de 48 px de alto y anchura variable) |
+| Tipos de cuantizacion | Int8 (reader.int8.onnx, 9 MB) y precision completa (reader.onnx) |
+| Idiomas soportados | Lao, letras latinas y digitos |
+| Licencia | Apache 2.0 |
+| Formato de pesos | ONNX (int8 y FP), PyTorch (.pt), con diccionario chars.json |
 
 ## Arquitectura y entrenamiento
 
-El modelo es un reconocedor de lineas de texto (text line recognition) que procesa cada linea de forma independiente. La arquitectura combina capas convolucionales para extraer caracteristicas visuales, una LSTM bidireccional para modelar dependencias secuenciales y decodificacion CTC para alinear la salida con la secuencia de caracteres. El vocabulario se define en `chars.json`, donde el indice 0 corresponde al blank de CTC. La entrada es una linea en escala de grises de 48 pixeles de alto y ancho arbitrario, con la mediana restada.
+El pipeline tiene dos etapas: primero un detector de lineas (PaddleOCR PP-OCRv4) recorta la imagen en renglones; despues el reconocedor, compuesto por convoluciones, dos capas LSTM bidireccionales y cabeza CTC, lee cada linea. La entrada al reconocedor es una linea en escala de grises de 48 píxeles de alto, con anchura arbitraria y con la mediana restada. La salida se indexa sobre el diccionario `chars.json`, donde el indice 0 corresponde al token CTC blank.
 
-El pipeline completo requiere un detector de lineas previo: el autor emplea el detector PaddleOCR PP-OCRv4, que segmenta la imagen en lineas antes de pasarlas al reconocedor. El entrenamiento se realizo desde cero sobre lineas de texto generadas sinteticamente por ordenador, con apariencia de documentos, carteles y papel rayado, incluyendo degradaciones de camara y escaneo, usando texto y fuentes con licencias abiertas. No se emplearon fotografias reales ni escritura manuscrita durante el entrenamiento.
+El entrenamiento se realizo desde cero con lineas de texto generadas sinteticamente por ordenador, con apariencias de documento, cartel y papel rayado, y con degradaciones simuladas de escaneo y camara, usando textos y fuentes con licencias abiertas. No se emplearon fotografias reales ni escritura manual en el entrenamiento. La model card no menciona fases de RLHF, DPO ni ajuste fino supervisado posterior.
 
 ## Capacidades
 
-- Reconocimiento de texto laosiano impreso en documentos escaneados, fotos de paginas y carteles.
-- Reconocimiento de letras latinas y digitos junto al texto laosiano.
-- Ejecucion en CPU sin GPU y en navegador web (demo online con procesamiento local).
-- Procesamiento de lineas de texto de ancho variable a 48 px de alto en escala de grises.
-- Integracion con detector de lineas PaddleOCR PP-OCRv4 para imagenes completas.
-- No soporta escritura manuscrita (aproximadamente 80% de caracteres erroneos segun el autor).
-- No dispone de tool calling, modo thinking, vision general ni capacidades de agente.
+- Reconocimiento de texto impreso en lao, con soporte ademas de letras latinas y digitos.
+- Funcionamiento en CPU sin dependencias de PyTorch (solo onnxruntime y rapidocr-onnxruntime).
+- Ejecucion en navegador (demo web) sin envio de imagenes a servidores.
+- Deteccion automatica de lineas de texto en la imagen, incluyendo documentos, fotos de paginas y carteles.
+- Distribucion en tres formatos: ONNX int8 (9 MB), ONNX de precision completa y pesos PyTorch.
+- Lectura de lineas de altura fija (48 px) y anchura arbitraria, con normalizacion interna por mediana.
+- No soporta tool calling, razonamiento, agentes ni modalidades de audio o video; es exclusivamente image-to-text.
 
 ## Casos de uso
 
-- Digitalizacion de documentos gubernamentales y escolares escaneados: el modelo alcanza un CER del 3,9% en documentos escaneados, por lo que es adecuado para pipelines de archivo y conversion a texto de formularios y expedientes impresos en lao.
-- Extraccion de texto de fotos de movil de paginas: con un CER del 3,0% en fotos de paginas, sirve para aplicaciones moviles o web que digitalizan apuntes y libros sin requerir GPU en el dispositivo.
-- Lectura de carteles y posters en aplicaciones de traduccion o accesibilidad: aunque el CER sube al 16,9% en carteles, sigue siendo muy superior a Tesseract (47,8%) y puede usarse como primera pasada con revision humana.
-- OCR en navegador con privacidad local: el fichero int8 de 9 MB y la ejecucion via ONNX Runtime permiten procesar imagenes en el cliente sin enviar datos a servidores, como demuestra la demo del autor.
-- Procesamiento por lotes en servidores sin GPU: al no necesitar torch ni CUDA, puede desplegarse en contenedores ligeros con onnxruntime para digitalizar grandes volumenes de documentos laosianos.
-- Integracion en sistemas de gestion documental de administraciones publicas de Laos: la licencia CC BY 4.0 permite uso comercial y adaptacion, con la obligacion de mantener la atribucion indicada en ATTRIBUTION.md.
+- Digitalizacion de documentos administrativos en lao: el detector de lineas y el lector CTC convierten escaneos en texto plano, con un CER del 3,9 % reportado en escaneos segun el autor, adecuado para formularios y expedientes impresos.
+- Lineas de produccion con OCR en servidor sin GPU: el int8 ONNX de 9 MB cabe en contenedores pequenos con onnxruntime y permite procesar lotes en CPU sin infraestructura GPU.
+- OCR en el navegador con privacidad de datos: la demo publica procesa la imagen localmente (int8, 9 MB) sin subir el archivo, util para aplicaciones sanitarias o legales que no pueden enviar imagenes a la nube.
+- Lectura de matriculas, numeros de serie y digitos en etiquetas: al estar entrenado con digitos y letras latinas ademas del lao, sirve para extraer identificadores alfanumericos en impresos.
+- Transcripcion de fotografias de paginas de libros escolares: el CER reportado en fotos de movil es del 3,0 %, lo que permite digitalizar apuntes y fotocopias impresas a bajo coste.
+- Extraccion de texto de senaletica y carteles: aunque el CER sube al 16,9 % en carteles, sigue superando a Tesseract (47,8 %) en un caso de uso de baja criticidad.
+- Prototipado rapido de aplicaciones de OCR en lao: la instalacion solo requiere onnxruntime, rapidocr-onnxruntime, pillow y numpy, sin compilaciones de PyTorch.
 
 ## Benchmarks y rendimiento
 
-Tasa de error de caracteres (CER, menor es mejor) sobre 37 imagenes de material impreso real transcritas manualmente:
+El autor publica CER (menor es mejor) sobre 37 imagenes reales impresas transcritas a mano, comparado con Tesseract 5 (tessdata_best, lao+eng):
 
-| Categoria | Imagenes | Este modelo | Tesseract 5 (tessdata_best, lao+eng) |
+| Categoria | Imagenes | champaai-lao-ocr | Tesseract 5 |
 |---|---|---|---|
-| Documentos escaneados | 12 | 3,9% | 6,5% |
-| Fotos de movil de paginas | 12 | 3,0% | 8,8% |
-| Carteles y posters | 13 | 16,9% | 47,8% |
-| Total | 37 | 5,6% | 14,2% |
+| Documentos escaneados | 12 | 3,9 % | 6,5 % |
+| Fotos de paginas con movil | 12 | 3,0 % | 8,8 % |
+| Carteles y pósters | 13 | 16,9 % | 47,8 % |
+| Total | 37 | 5,6 % | 14,2 % |
 
-Advertencias del autor sobre estas cifras: el conjunto de prueba es pequeno, privado y propio, por lo que no es reproducible por terceros; esta compuesto mayoritariamente por texto gubernamental y escolar; los carteles fueron recortados a mano de sus fotos; se ignoran espacios y saltos de linea; Tesseract recibio la imagen completa con su propio detector de lineas; y algunas de las 37 imagenes se usaron tambien para ajustar la configuracion del detector de lineas.
+Advertencias del propio autor: el conjunto de prueba es pequeno, privado y propio; esta mayoritariamente compuesto por textos gubernamentales y escolares; los carteles se recortaron a mano; se ignoran espacios y saltos de linea; Tesseract recibio imagenes completas con su propia deteccion de lineas; y algunas imagenes se usaron tambien para ajustar parametros del detector.
+
+No se han publicado resultados en benchmarks estandar (MMLU, HumanEval, etc.) en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada: 0 GB (ejecucion en CPU); el fichero int8 ocupa 9 MB y el de precision completa es algo mayor.
-- GPU recomendadas: no requiere GPU; funciona en cualquier CPU moderna.
-- Cabe en cualquier dispositivo consumer, incluidos navegadores web y moviles, gracias al modelo int8 de 9 MB.
-- Opciones de despliegue: ONNX Runtime (onnxruntime), rapidocr-onnxruntime para el pipeline con detector, y pesos PyTorch (reader.pt) con el codigo de model.py.
-- Latencia y throughput: no disponibles en la informacion proporcionada.
+- Inferencia en CPU: el archivo int8 (9 MB) y 4,5 M de parametros funcionan en CPU convencional con onnxruntime, sin GPU.
+- VRAM estimada: despreciable; el modelo cabe en cualquier CPU y en memoria de servidor sin requerimientos GPU.
+- GPU recomendadas: no requiere GPU; puede ejecutarse en cualquier GPU para aceleracion opcional, aunque no hay datos de rendimiento GPU.
+- Consumer GPU: no es necesario; la demo oficial se ejecuta en navegador (solo la version int8).
+- Opciones de despliegue: onnxruntime (Python), rapidocr-onnxruntime (para el detector), navegador web; no hay soporte documentado para vLLM, llama.cpp ni TGI (no aplican a un modelo OCR).
+- Latencia y throughput: no disponibles; no se publican mediciones.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto / entrada | CER (total, 37 imagenes) | Licencia | Disponibilidad |
-|---|---|---|---|---|---|
-| chanpaai-lao-ocr | 4,5 M | Linea de 48 px de alto, ancho variable | 5,6% | CC BY 4.0 (pesos), Apache 2.0 (codigo) | Hugging Face, demo web |
-| Tesseract 5 (tessdata_best, lao+eng) | no disponible | Imagen completa con detector propio | 14,2% | Apache 2.0 | Codigo abierto, ampliamente distribuido |
-| Otros OCR para lao | no disponible | no disponible | no disponible | no disponible | no disponible |
+| Modelo | Parametros | Formato | Idiomas | CER total (mismo set) | Licencia | Notas |
+|---|---|---|---|---|---|---|
+| champaai-lao-ocr | 4,5 M | ONNX int8/FP, .pt | Lao, latin, digitos | 5,6 % | Apache 2.0 | Demo en navegador, solo imprenta |
+| Tesseract 5 (tessdata_best, lao+eng) | No disponible | Pesos propios | Lao e ingles | 14,2 % | Apache 2.0 | Deteccion de lineas propia |
+| Otros OCR para lao | No disponible | No disponible | No disponible | No disponible | No disponible | No hay otros modelos comparables documentados en la informacion disponible |
+
+La comparacion se basa en el conjunto de prueba del propio autor y debe interpretarse con cautela por su tamano y sesgo.
 
 ## Limitaciones y advertencias
 
-- La escritura manuscrita no funciona: aproximadamente el 80% de los caracteres resultan erroneos porque el modelo nunca se entreno con manuscrito real.
-- Se omiten ocasionalmente marcas de tono y se confunden vocales similares.
-- El lettering decorativo y pintado a mano rinde mucho peor que el texto impreso.
-- Fragmentos de lineas vecinas pueden introducir caracteres espurios si el detector de lineas no segmenta con precision.
-- El conjunto de evaluacion es pequeno (37 imagenes), privado y no reproducible, con posible sesgo hacia texto gubernamental y escolar.
-- No debe usarse en aplicaciones donde un error no revisado tenga consecuencias criticas.
-- La licencia CC BY 4.0 de los pesos permite uso comercial, pero exige mantener la atribucion de las fuentes recogidas en ATTRIBUTION.md.
-- El repo figura con 0 descargas y 0 likes, y un tamano de 0.0 GB en los metadatos, lo que sugiere un modelo muy reciente o poco difundido; conviene verificar la integridad de los ficheros antes de usarlo en produccion.
+- No reconoce escritura manual: el autor reporta aproximadamente un 80 % de caracteres incorrectos en caligrafia real, que nunca formo parte del entrenamiento.
+- Se pierden ocasionalmente marcas de tono y se confunden vocales similares.
+- Tipografia decorativa o pintada a mano tiene un rendimiento muy inferior a la imprenta (CER del 16,9 % en carteles).
+- Los recortes de lineas colindantes pueden introducir caracteres espurios.
+- El conjunto de evaluacion es pequeno, privado y no reproducible externamente.
+- Advertencia del autor: no usarlo donde un error no verificado tenga consecuencias.
+- Licencia Apache 2.0: uso comercial libre sin necesidad de solicitud, conservando el aviso de licencia en las copias distribuidas; las fuentes se acreditan en ATTRIBUTION.md.
+- El modelo tiene datos de descarga y valoraciones nulos en el momento de la consulta (repositorio creado el 16 de diciembre de 2026), por lo que no hay validacion comunitaria independiente.
 
 ## Enlaces
 
 - Hugging Face: https://huggingface.co/xaphdev/chanpaai-lao-ocr
 - Demo en navegador: https://laoocr.champaai.com
+- Archivos del repositorio referenciados en la model card: `reader.int8.onnx`, `reader.onnx`, `reader.pt`, `chars.json`, `ocr.py`, `model.py`, `LICENSE`, `ATTRIBUTION.md`
+- Papers y repositorios adicionales: no disponibles en la informacion proporcionada.

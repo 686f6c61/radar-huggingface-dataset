@@ -2,115 +2,113 @@
 
 ## Resumen
 
-PEAR Parameter Network es la red de regresión de parámetros del sistema PEAR (Pixel-aligned Expressive humAn mesh Recovery), empaquetada por el proyecto openEuler para su uso dentro del marco IB-Robot. A partir de un recorte de persona en una imagen, el modelo regresa los parámetros de SMPL-X, FLAME y cámara necesarios para reconstruir una malla humana expresiva en 3D, incluyendo pose corporal, de manos y facial. Está pensado para interacción humano-robot (HRI) y despliegue en hardware de borde.
+PEAR Parameter Network es la red de regresión de parámetros del sistema PEAR (Pixel-aligned Expressive humAn mesh Recovery), empaquetada por el proyecto openEuler para su uso dentro del framework de robótica IB-Robot. A partir de un recorte de persona (crop) en imagen, el modelo regresa los parámetros de SMPL-X, FLAME y cámara necesarios para la reconstrucción de malla humana 3D expresiva orientada a interacción persona-robot (HRI). El bundle incluye únicamente el encoder de imagen de PEAR y las cabezas de regresión de parámetros; el cálculo de LBS, la generación de malla y el renderizado permanecen en la CPU del host y no forman parte de los artefactos desplegados.
 
-El modelo es un fine-tune del checkpoint original `BestWJH/PEAR_models` y se distribuye como un paquete de despliegue para el acelerador Ascend 310P1, con los pesos PyTorch originales y un modelo compilado en formato OM generado mediante ATC. El repositorio ocupa 5,4 GB y contiene únicamente el codificador de imagen y las cabezas de regresión de parámetros; el cálculo de la malla (SMPL-X LBS, EHM) y el renderizado permanecen en la CPU del host.
+El modelo se distribuye en formatos compilados para hardware de borde de fabricantes asiáticos: un OM para Ascend 310P1 (backend ACL, conversión vía ONNX con ATC) y un módulo HMM para Houmo LQ50/M50 (xh2, runtime TCIM native 2.5.0). El checkpoint original de PyTorch (2.685.908.343 bytes) se incluye en `assets/pear_model.pt` sin modificar y procede del repositorio BestWJH/PEAR_models. Su interés actual radica en ser un ejemplo de despliegue de un modelo de visión 3D de aproximadamente 6,1 GB de repositorio sobre NPUs de borde con evidencia de validación numérica frente a la referencia en PyTorch.
 
-La relevancia de esta ficha es doble: por un lado, documenta un modelo de reconstrucción humana 3D de la familia PEAR; por otro, ejemplifica el patrón de empaquetado de modelos para Ascend dentro del ecosistema openEuler, con contratos de preprocesado explícitos y validación numérica contra la referencia PyTorch.
+La entrada es un tensor float32 de forma [1, 3, 256, 256] en formato NCHW y espacio BGR normalizado con estadísticas de ImageNet; la salida son ocho tensores que codifican pose y forma de cuerpo, manos, cara y cámara. La licencia del código y de los pesos empaquetados es Apache-2.0, aunque el uso completo del pipeline de reconstrucción requiere modelos corporales SMPL-X, FLAME y MANO con licencia de investigación no redistribuibles.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Red neuronal de regresión de parámetros (codificador de imagen + cabezas de regresión); arquitectura interna no detallada en la información disponible |
-| Parametros totales | no disponible (el checkpoint PyTorch pesa 2.685.908.343 bytes) |
-| Parametros activos | no aplica (no es MoE) |
-| Longitud de contexto | no aplica (modelo de visión, entrada de imagen fija) |
-| Tipos de cuantizacion | no disponible (se distribuye en float32 y en formato OM compilado para Ascend 310P1) |
-| Idiomas soportados | no disponible (modelo de visión, sin procesamiento de lenguaje) |
-| Licencia | Apache-2.0 (los assets SMPL-X, FLAME y MANO tienen licencias de investigación separadas) |
-| Formato de pesos | PyTorch (`.pt`), ONNX con datos externos y OM de Ascend (`artifacts/ascend_310p/pear_parameter_network_bs1.om`) |
+| Arquitectura | Encoder de imagen + cabezas de regresión de parámetros (según el model card; no se detalla la topología interna del backbone) |
+| Parametros totales | No disponible (checkpoint `pear_model.pt` de 2.685.908.343 bytes) |
+| Parametros activos | No disponible (no es MoE) |
+| Longitud de contexto | No aplica (modelo de visión, no de lenguaje) |
+| Tipos de cuantizacion | No disponible (artefactos compilados en float32 para Ascend y float16 en runtime para Houmo) |
+| Idiomas soportados | No disponible (modelo de visión, sin capacidades lingüísticas) |
+| Licencia | Apache-2.0 |
+| Formato de pesos | PyTorch (`.pt`), ONNX con datos externos (`.onnx` + `.data`), OM para Ascend (`pear_parameter_network_bs1.om`), HMM para Houmo (`pear.hmm`) |
 
 ## Arquitectura y entrenamiento
 
-El bundle contiene el codificador de imagen de PEAR y las cabezas de regresión que producen ocho tensores de salida en orden fijo: `smplx_pose_raw` [1,312], `smplx_scale` [1,6], `smplx_shape` [1,200], `smplx_expression` [1,50], `flame_pose` [1,14], `flame_shape` [1,300], `flame_expression` [1,50] y `camera_raw` [1,3]. La entrada es un tensor float32 NCHW de [1,3,256,256] en BGR. El tensor de pose SMPL-X se descompone en orientación global (6 valores), pose corporal (21 articulaciones × 6D), mano izquierda (15 × 6D) y mano derecha (15 × 6D). Los valores 6D no son ángulos de Euler: deben decodificarse primero a matrices de rotación y después a radianes en eje-ángulo si es necesario.
+El bundle expone la red de regresión de parámetros de PEAR, un modelo de reconstrucción humana expresiva alineada por píxel. La entrada es un recorte cuadrado de persona de 256×256 píxeles en BGR; tras recortar las bandas laterales (`[:, :, :, 32:-32]`), el backbone procesa un contenido efectivo de 256×192. La salida son ocho tensores de orden fijo: `smplx_pose_raw` [1,312], `smplx_scale` [1,6], `smplx_shape` [1,200], `smplx_expression` [1,50], `flame_pose` [1,14], `flame_shape` [1,300], `flame_expression` [1,50] y `camera_raw` [1,3]. El vector de pose SMPL-X se descompone en orientación global (0:6), pose del cuerpo (6:132, 21 rotaciones 6D), mano izquierda (132:222, 15×6D) y mano derecha (222:312, 15×6D). Los valores 6D no son ángulos de Euler: deben decodificarse primero a matrices de rotación y después a ángulos-eje si es necesario.
 
-El contrato de preprocesado (`pear-rgb-crop256-bgr-imagenet-v1`) exige recortes cuadrados de la persona en coordenadas de la imagen original, con lado igual a `max(w, h) × 1.25`, redimensionado a 256×256, normalización ImageNet y un recorte horizontal que deja al backbone viendo contenido de 256×192. Los recortes deben tomarse en coordenadas del vídeo fuente, no en el espacio letterbox de 640×640 de YOLOX. No se detallan en la información disponible los datos de entrenamiento, el número de tokens ni si hubo RLHF o DPO; el autor indica que se trata de la versión inicial del modelo, no la final del artículo, y que puede rendir por debajo en poses complejas.
-
-La conversión a Ascend se realizó desde los pesos originales vía ONNX con datos externos y ATC con `--soc_version=Ascend310P1`, sin reentrenamiento. El OM resultante tiene sha256 `67798d9f1da61fba4e5b706b20acf82cf2daf030a3239f89709e655421c84e81`.
+El checkpoint incluido corresponde a la versión inicial publicada por el autor upstream, no a la versión final del paper; el propio autor advierte de que puede rendir peor en poses complejas. No se detallan en la información disponible el número de tokens de entrenamiento, la composición del dataset ni si se emplearon técnicas de RLHF o DPO (no son aplicables a un modelo de regresión). El proceso de exportación a Ascend 310P1 se realizó desde ONNX con datos externos mediante ATC (`--soc_version=Ascend310P1`) y sin reentrenamiento posterior. La conversión a Houmo registra procedencia y digests en `assets/houmo_provenance.json`. El contrato de preprocesado (`pear-rgb-crop256-bgr-imagenet-v1`) exige recortar el bounding box en coordenadas del vídeo original, con lado `max(w, h) × 1.25`, muestreo por interpolación lineal y normalización ImageNet, y no en el espacio letterbox 640×640 de YOLOX.
 
 ## Capacidades
 
-- Regresión de parámetros SMPL-X completos: orientación global, pose corporal de 21 articulaciones, pose de manos izquierda y derecha y forma corporal.
-- Regresión de parámetros FLAME: pose, forma y expresión facial.
-- Estimación de parámetros de cámara (`camera_raw`, 3 valores).
-- Reconstrucción de malla humana expresiva 3D a partir de un recorte de persona, incluyendo manos y cara.
-- Integración con detección de personas mediante `openEuler/yolox_x_640` para obtener los recortes de entrada.
-- Despliegue en acelerador Ascend 310P1 mediante runtime ACL, con modelo compilado en formato OM.
-- No soporta tool calling, agentes, razonamiento multi-step ni capacidades multilingües: es un modelo puramente visual de regresión de parámetros.
+- Regresión de parámetros SMPL-X (pose global, pose corporal, pose de manos, escala y forma) y FLAME (pose, forma y expresión) a partir de un crop de persona.
+- Predicción de parámetros de cámara (`camera_raw`, tres valores) para posicionar la malla reconstruida en la escena.
+- Descomposición de rotaciones en representación 6D con decodificación a matrices de rotación ortonormales (tolerancia verificada de ~1e-7).
+- Reconstrucción de mallas humanas expresivas al combinar las salidas con los modelos SMPL-X, FLAME y MANO en CPU del host (los modelos no se redistribuyen).
+- Despliegue en hardware de borde: Ascend 310P1 vía ACL y Houmo LQ50/M50 vía runtime TCIM native 2.5.0.
+- Integración con detección previa mediante el detector `openEuler/yolox_x_640`, que proporciona los crops de entrada.
+- No dispone de generación de texto, razonamiento lingüístico, tool calling, capacidades de agente ni multilingüismo en el sentido de un LLM.
 
 ## Casos de uso
 
-- Interacción humano-robot en tiempo real: el modelo procesa recortes de persona a 30 FPS con una latencia media de 28,5 ms incluyendo el procesado de parámetros en CPU, lo que permite que un robot social adapte su comportamiento a la pose y expresión del interlocutor.
-- Captura de movimiento sin marcadores en entornos de borde: al ejecutarse en Ascend 310P1, puede desplegarse en dispositivos de bajo consumo para digitalizar movimiento corporal y de manos sin depender de la nube.
-- Teleoperación y avatares: los parámetros SMPL-X y FLAME regresados permiten animar un avatar en tiempo real a partir de vídeo monocular, incluyendo gestos de manos y expresiones faciales.
-- Análisis de lenguaje corporal en estudios de HRI: la salida estructurada de pose y expresión facilita métricas cuantitativas de postura y gestualidad en experimentos con robots.
-- Seguimiento de personas en robótica móvil: combinado con YOLOX para la detección, el modelo alimenta un pipeline de percepción que estima la pose 3D de las personas del entorno para planificación y evitación.
-- Reconstrucción 3D para documentación o análisis ergonómico: a partir de vídeo de una sola cámara se obtienen mallas humanas paramétricas que pueden analizarse en la CPU del host con las bibliotecas SMPL-X, FLAME y MANO.
-- Prototipado de aplicaciones de visión 3D en el ecosistema openEuler: el manifiesto de inferencia y el adaptador (`pear_parameter_network` / `predict_parameters`) permiten integrar el modelo en el framework IB-Robot con un contrato de entrada y salida bien definido.
+- Reconstrucción 3D de personas en robótica de interacción (HRI): el modelo convierte crops de persona en parámetros SMPL-X/FLAME que el host usa para obtener malla y articulaciones; su latencia media de 26,3 ms (OM solo) y 28,5 ms (pipeline ACL completo) permite operar a 30 FPS en vídeo en directo sobre Ascend 310P1.
+- Seguimiento de gestos y manos en tiempo real: la salida incluye 15 rotaciones 6D por mano; con la precisión verificada (error máximo de articulación de ~0,21° en ambas manos) es adecuada para aplicaciones de comunicación gestual en robótica.
+- Captura de expresión facial: la cabeza FLAME (pose, forma de 300 dimensiones y expresión de 50 dimensiones) permite animar avatares o analizar emociones faciales en un robot que interactúa con personas.
+- Despliegue en dispositivos de borde con NPU: los artefactos OM y HMM permiten ejecutar el modelo sin GPU en placas Ascend 310P1 o módulos Houmo xh2, útil en robots embarcados con presupuesto térmico y de consumo reducido.
+- Análisis de vídeo de interacción persona-robot en producción: combinado con YOLOX-X para detección, el pipeline procesa un clip de 368 fotogramas a 30 FPS con validación numérica estricta frente a PyTorch (diferencia máxima de parámetros brutos de 0,036 frente a un umbral de 0,05).
+- Sistemas de teleoperación y avatares: los parámetros de pose y forma pueden enviarse a un servidor para reconstruir la malla con SMPL-X/FLAME/MANO en CPU, usando el modelo como extractor de bajo coste en el dispositivo.
+- Evaluación comparativa de despliegue: el bundle incluye manifiesto de inferencia (`inference_manifest.json`), digests y evidencia de placa real, lo que facilita reproducir la conversión y validar la paridad numérica en nuevos backends.
 
 ## Benchmarks y rendimiento
 
-La información disponible incluye validación numérica y de latencia sobre un Ascend 310P1 real con un clip de 368 fotogramas a 30 FPS, pero no benchmarks estándar de reconstrucción humana (MPJPE, PA-MPJPE, etc.).
+No se han publicado resultados de benchmarks estandarizados (tipo MMLU, HumanEval o GSM8K) en la información disponible. Sí se documentan métricas de alineación numérica y latencia sobre Ascend 310P1 con un clip de 368 fotogramas a 30 FPS:
 
-| Metrica | Resultado | Umbral |
+| Metrica | Valor | Umbral |
 |---|---|---|
-| Diferencia absoluta máxima en parámetros raw | 0,036261 | 0,05 |
+| Diferencia máxima absoluta en parámetros brutos | 0,036261 | 0,05 |
 | Peor P95 de rotación | 0,068421° | 1,0° |
-| Error máximo en articulaciones del cuerpo | 0,332952° | 5,0° |
-| Error máximo en articulaciones de mano izquierda | 0,211992° | 5,0° |
-| Error máximo en articulaciones de mano derecha | 0,211410° | 5,0° |
+| Error máximo de articulación corporal | 0,332952° | 5,0° |
+| Error máximo de articulación mano izquierda | 0,211992° | 5,0° |
+| Error máximo de articulación mano derecha | 0,211410° | 5,0° |
 | Intercambio izquierda/derecha | ninguno (media directa 0,027°; media intercambiada 45,964°) | — |
 | NaN/Inf | ninguno; matrices de rotación ortonormales a ~1e-7 | — |
 
-| Latencia (misma ejecución) | Media | P95 | Máximo |
+| Modo de ejecución | Media | P95 | Maximo |
 |---|---|---|---|
-| Solo OM | 26,298 ms | 27,559 ms | 31,641 ms |
+| OM solo | 26,298 ms | 27,559 ms | 31,641 ms |
 | ACL completo | 27,784 ms | 29,602 ms | 33,094 ms |
 | ACL + procesado de parámetros en CPU | 28,542 ms | 30,542 ms | 33,929 ms |
 
-El estado declarado es `GO` en ingeniería y `CONDITIONAL` en tiempo real estricto: con un presupuesto de 33,33 ms a 30 Hz, la media, P50 y P95 caben, pero el peor fotograma lo supera en unos 0,60 ms.
-
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible; el despliegue validado es en Ascend 310P1, no en GPU.
-- GPU recomendadas: no disponibles; el paquete está orientado exclusivamente al backend `ascend` con runtime ACL sobre Ascend 310P1.
-- Cabe en GPU de consumo: no disponible; no se documenta un camino de despliegue en GPU para este bundle.
-- Opciones de despliegue: runtime ACL de Ascend con el OM `pear_parameter_network_bs1.om`; el checkpoint PyTorch original puede ejecutarse con el código de `Pixel-Talk/PEAR`, pero no se documentan integraciones con vLLM, llama.cpp, Ollama o TGI (no aplicables a este tipo de modelo).
-- Latencia y throughput: 26,3 ms de media solo con el OM, 28,5 ms de media con ACL y procesado de parámetros en CPU; máximo de 33,9 ms. A 30 FPS el presupuesto por fotograma es de 33,33 ms, por lo que el peor caso se excede ligeramente.
-- Memoria del host: el cálculo de la malla y el renderizado (SMPL-X LBS, EHM) se ejecutan en CPU y requieren los assets SMPL-X, FLAME y MANO, que no se redistribuyen.
+- VRAM estimada para inferencia: no disponible en la información proporcionada; el checkpoint PyTorch ocupa 2.685.908.343 bytes (~2,5 GiB) en disco y el repositorio completo 6,1 GB.
+- GPU recomendadas: no se indican; los objetivos documentados son NPUs específicas: Ascend 310P1 (SoC validado; la model card indica que Ascend 310P3 no es objetivo válido para este dispositivo) y Houmo LQ50 / M50 (xh2).
+- ¿Cabe en GPU de consumo? No disponible. El despliegue está pensado para NPUs de borde, no para GPU de consumo; no se proporcionan datos para RTX 4090 ni similares.
+- Opciones de despliegue: backend ascend con ACL sobre Ascend 310P1 (`artifacts/ascend_310p/pear_parameter_network_bs1.om`), y backend hmm con runtime TCIM native 2.5.0 sobre Houmo xh2 (`artifacts/hmm/houmo_xh2/pear.hmm`). El checkpoint PyTorch original permite ejecutar la referencia en CPU/GPU con el código de Pixel-Talk/PEAR.
+- Latencia y throughput estimados: 26,3–28,5 ms de media por fotograma en Ascend 310P1 según el modo (OM solo, ACL, ACL + CPU), compatible con 30 FPS. El throughput para Houmo xh2 no está documentado.
+- Requisitos en CPU: la decodificación de rotaciones y el mantenimiento de parámetros requieren únicamente numpy; la reconstrucción de malla y articulaciones requiere además los modelos SMPL-X, FLAME y MANO.
 
 ## Comparativa con modelos similares
 
-| Modelo | Tipo | Parametros | Contexto | Licencia | Disponibilidad |
-|---|---|---|---|---|---|
-| PEAR Parameter Network (este) | Regresión SMPL-X/FLAME desde imagen | no disponible | no aplica | Apache-2.0 (assets corporales con licencia de investigación) | Hugging Face, formato OM para Ascend 310P1 |
-| BestWJH/PEAR_models | Regresión SMPL-X/FLAME desde imagen | no disponible | no aplica | no disponible en la información proporcionada | Hugging Face, checkpoint PyTorch |
-| Otros modelos de reconstrucción humana 3D | no disponible | no disponible | no disponible | no disponible | no disponible |
+No se dispone en la información proporcionada de benchmarks ni fichas de modelos comparables de reconstrucción humana expresiva (por ejemplo, variantes de HMR o SMPL-X) con datos verificables, por lo que la comparativa cuantitativa no está disponible. A modo de encuadre cualitativo, los puntos diferenciales de este bundle son el empaquetado dual para NPUs Ascend y Houmo, la validación numérica frente a PyTorch sobre placa real y la licencia Apache-2.0 del código y pesos, frente a la necesidad de aceptar licencias de investigación separadas para SMPL-X, FLAME y MANO.
 
-La información proporcionada no incluye comparaciones con alternativas como HMR, SMPLify, CLIFF o similares, por lo que no se presentan datos comparativos adicionales.
+| Aspecto | PEAR Parameter Network (este bundle) | Alternativas |
+|---|---|---|
+| Parametros | No disponible (checkpoint 2,69 GB) | No disponible |
+| Contexto | No aplica (visión) | No disponible |
+| Rendimiento | 26–29 ms/fotograma en Ascend 310P1; error máximo de articulación ≤0,33° | No disponible |
+| Licencia | Apache-2.0 (modelos corporales con licencia de investigación aparte) | No disponible |
+| Disponibilidad | Hugging Face (openEuler/pear_parameter_network), código en GitHub (Pixel-Talk/PEAR) | No disponible |
 
 ## Limitaciones y advertencias
 
-- El checkpoint corresponde a la versión inicial de PEAR, no a la final del artículo, y el autor advierte que puede rendir por debajo en poses complejas.
-- El bundle solo contiene el codificador de imagen y las cabezas de regresión; no incluye la generación de malla ni el renderizado, que deben ejecutarse en el host.
-- Los assets SMPL-X, FLAME y MANO no se redistribuyen y tienen licencias de investigación que generalmente no permiten uso comercial sin un acuerdo separado; esto condiciona cualquier despliegue productivo que requiera reconstruir la malla.
-- El modelo está validado únicamente en Ascend 310P1; `Ascend310P3` no es un objetivo válido para este dispositivo.
-- En tiempo real estricto a 30 Hz, el peor fotograma supera el presupuesto de 33,33 ms en aproximadamente 0,60 ms; los sistemas con deadline duro deben presupuestar ese exceso.
-- Los recortes deben calcularse en coordenadas del vídeo fuente y no en el espacio letterbox de YOLOX; un preprocesado incorrecto degrada la salida.
-- Los valores de pose 6D no son ángulos de Euler; decodificarlos mal produce rotaciones erróneas.
-- No se dispone de información sobre sesgos demográficos, robustez ante oclusiones o riesgo de alucinación en la reconstrucción; al ser un modelo de regresión visual, los errores se manifiestan como poses o formas incorrectas, no como texto inventado.
-- No hay datos publicados de benchmarks estándar de reconstrucción humana en la información disponible.
+- El checkpoint corresponde a la versión inicial de PEAR, no a la final del paper; el autor advierte de que puede rendir peor en poses complejas.
+- El bundle solo contiene el encoder y las cabezas de regresión; sin SMPL-X, FLAME y MANO no se puede reconstruir malla ni articulaciones, y esos modelos no se redistribuyen por restricciones de licencia.
+- Los modelos corporales SMPL-X, FLAME y MANO tienen licencia de investigación y normalmente no son utilizables en despliegue comercial sin un acuerdo separado; revisar los términos en smpl-x.is.tue.mpg.de, flame.is.tue.mpg.de y mano.is.tue.mpg.de antes de producción.
+- El preprocesado es estricto: el crop debe hacerse en coordenadas del vídeo original (no en el letterbox 640×640 de YOLOX) con lado `max(w, h) × 1.25`, interpolación lineal y normalización ImageNet; desviaciones degradan la precisión.
+- Las salidas de pose usan representación 6D, no ángulos de Euler; decodificar a matrices de rotación antes de convertirlas a ángulos-eje.
+- Los artefactos están compilados para Ascend 310P1 y Houmo xh2; Ascend 310P3 no es objetivo válido para este dispositivo según la model card.
+- Se desconocen sesgos del modelo, cobertura demográfica del entrenamiento y comportamiento con oclusiones, multitudes o cuerpos parcialmente visibles, al no publicarse detalles del dataset.
+- El repositorio no registra descargas ni valoraciones en el momento de la consulta, por lo que la madurez de la comunidad es baja.
+- Riesgo de alucinación en el sentido de parámetros plausibles pero incorrectos en poses extremas o crops mal recortados; en producción conviene validar rangos de salida y matrices de rotación ortogonales.
 
 ## Enlaces
 
-- Hugging Face: <https://huggingface.co/openEuler/pear_parameter_network>
-- Modelo base: <https://huggingface.co/BestWJH/PEAR_models>
-- Página del proyecto PEAR: <https://wujh2001.github.io/PEAR/>
-- Código fuente: <https://github.com/Pixel-Talk/PEAR>
-- Framework IB-Robot: <https://atomgit.com/openeuler/IB_Robot>
-- Detector de personas: <https://huggingface.co/openEuler/yolox_x_640>
-- SMPL-X: <https://smpl-x.is.tue.mpg.de/>
-- FLAME 2020: <https://flame.is.tue.mpg.de/>
-- MANO: <https://mano.is.tue.mpg.de/>
-- arXiv referenciado en los tags: `arxiv:2601.22693` (no verificado en la información disponible)
+- Modelo en Hugging Face: https://huggingface.co/openEuler/pear_parameter_network
+- Modelo base (checkpoint original): https://huggingface.co/BestWJH/PEAR_models
+- Página del proyecto PEAR: https://wujh2001.github.io/PEAR/
+- Código fuente (Apache-2.0): https://github.com/Pixel-Talk/PEAR (commit `230fa1534367c9f357c1c192a328cdc87ab4491c`)
+- Framework IB-Robot: https://atomgit.com/openeuler/IB_Robot
+- Detector de personas usado: https://huggingface.co/openEuler/yolox_x_640
+- Paper referenciado en tags: arXiv:2601.22693
+- SMPL-X: https://smpl-x.is.tue.mpg.de/
+- FLAME 2020: https://flame.is.tue.mpg.de/
+- MANO: https://mano.is.tue.mpg.de/

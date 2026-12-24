@@ -2,122 +2,119 @@
 
 ## Resumen
 
-LMLM_1.5M_30bT es un modelo de lenguaje autoregresivo de tipo decoder-only con arquitectura propia (identificador interno `Y1_8L_1475648_30B`) desarrollado por el usuario sraivante. Con apenas 1,48 millones de parametros (1.475.648, con embeddings atados a la cabeza de salida), 8 capas, anchura 64 y una ventana de contexto de 1024 tokens, el modelo se ha entrenado sobre 30.000 millones de tokens, una relacion de aproximadamente 20.000 tokens por parametro que lo situa en el regimen de sobreentrenamiento extremo propio de los modelos "tiny LM" de investigacion.
+LMLM_1.5M_30bT es un modelo de lenguaje decoder-only de tamano minimo (1,48 M de parametros) entrenado por el usuario sraivante sobre 30.000 millones de tokens. Emplea una arquitectura transformer propia y muy estrecha (8 capas, ancho 64, una sola cabeza de atencion) con RoPE, RMSNorm pre-norm y embeddings atados a la cabeza de salida, y una ventana de contexto de 1024 tokens con vocabulario byte-level BPE de 16.384 entradas.
 
-El modelo se distribuye como un ejercicio de escalado a presupuesto minimo: demuestra que es posible entrenar un transformer completo en aproximadamente 8 horas sobre una unica A100 en bfloat16, con un plan de datos por fases que prioriza web, contenido educativo, Wikipedia y matematicas, y termina con una fase de ajuste conversacional (90 % chat, 10 % matematicas) con perdida calculada solo sobre los tokens del asistente. Su relevancia actual es principalmente metodologica y educativa: sirve como referencia reproducible de pipelines de entrenamiento, evaluacion por fuente de datos y analisis de curvas de perdida, no como modelo de proposito general.
+La relevancia de este modelo no es su capacidad, sino su funcion como experimento reproducible de escalado de datos: muestra que un modelo diminuto en regimen de sobreentrenamiento extremo (mas de 20.000 tokens por parametro) puede aprender a predecir el siguiente token de forma apreciable en dominios estructurados como matematicas o conversaciones, mientras permanece en nivel de azar en tareas de sentido comun como HellaSwag (25,02 % frente al 25,00 % de azar). Es util para estudiar dinamicas de entrenamiento, curvas de perdida por fuente de datos y efectos de un ajuste final con datos de chat.
 
-Los resultados publicados por el autor muestran un modelo que esta en el nivel del azar en HellaSwag (25,02 % de precision normalizada por longitud frente a un 25,00 % de azar) pero con una precision de siguiente token claramente superior al azar en dominios estructurados como matematicas (62,48 % top-1) y conversacion (44,94 % top-1). La licencia no esta declarada en la informacion disponible, lo que impide asumir permisos de uso comercial.
+Sus datos de entrenamiento combinan smollm-corpus (fineweb-edu-dedup y cosmopedia-v2), Wikipedia en ingles, OpenMathInstruct-2 y smoltalk, con una segunda fase final dominada por datos conversacionales (90 % chat, 10 % matematicas) y perdida calculada solo sobre los tokens del asistente. Todos los datos y la evaluacion estan en ingles.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer decoder-only propio (familia `Y1`), pre-norm RMSNorm, activacion GELU, RoPE (base 10000), sin sesgos |
-| Parametros totales | 1.475.648 (1,48 M); los metadatos del Hub reportan 1.606.720 pesos completos |
-| Parametros activos | no aplica (no es MoE) |
+| Arquitectura | Transformer decoder-only (custom architecture, PyTorch) con RoPE, RMSNorm pre-norm y GELU |
+| Parametros totales | 1.475.648 segun la model card (1.606.720 segun los metadatos del Hub); el embedding de 1.048.576 esta atado a la cabeza de salida |
+| Parametros activos | no disponible (no es un modelo MoE) |
 | Longitud de contexto | 1024 tokens |
-| Tipos de cuantizacion | no disponible (solo se documenta evaluacion en float32 y entrenamiento en bfloat16) |
+| Tipos de cuantizacion | no disponible (solo pesos en float32/bfloat16 safetensors y checkpoint .pt; no se publican versiones GGUF) |
 | Idiomas soportados | ingles (`en`) |
 | Licencia | no disponible |
-| Formato de pesos | safetensors (`model.safetensors`) y PyTorch (`Y1_8L_1475648_30B.pt`, `best_chat.pt`) |
-| Capas / anchura / cabezas / FFN | 8 / 64 / 1 / 288 |
-| Vocabulario | 16.384 (BPE a nivel de byte, digitos separados individualmente) |
-| Tokens especiales | `<|endoftext|>`, `<|user|>`, `<|assistant|>`, `<|end|>`, `<|pad|>` |
-| Presupuesto de entrenamiento | 30.000 millones de tokens |
+| Formato de pesos | safetensors (`model.safetensors`) y PyTorch (`Y1_8L_1475648_30B.pt`, `best_chat.pt`), mas `tokenizer.json` y `config.json` |
+
+Otros detalles tecnicos de la model card: 8 capas, ancho 64, 1 cabeza de atencion, FFN de 288, epsilon de RMSNorm 1e-5, sin biases en ninguna capa, RoPE con base 10000, tokenizer byte-level BPE de vocabulario 16.384 con digitos separados individualmente, y tokens especiales `<|endoftext|>`, `<|user|>`, `<|assistant|>`, `<|end|>` y `<|pad|>`.
 
 ## Arquitectura y entrenamiento
 
-La arquitectura es un transformer decoder-only de diseno propio con 8 capas, dimension de modelo 64, una unica cabeza de atencion y una dimension de FFN de 288. Usa normalizacion RMSNorm en configuracion pre-norm con epsilon 1e-5, activacion GELU, ausencia total de terminos de sesgo en todas las capas y codificacion posicional rotatoria (RoPE) con base 10000. Los embeddings de entrada (16.384 x 64 = 1.048.576 parametros) estan atados a la cabeza de salida, de modo que aproximadamente el 71 % de los parametros del modelo residen en la matriz de embeddings. El tokenizador es un BPE a nivel de byte con vocabulario de 16.384 entradas y separacion individual de digitos.
+El modelo es un transformer decoder-only de arquitectura propia, extremadamente compacto: 8 capas con ancho 64 y una unica cabeza de atencion, FFN de 288, activacion GELU y RMSNorm pre-norm sin sesgos. La mayor parte de los parametros reside en el embedding de 16.384 x 64 (1.048.576), atado a la matriz de salida. El tamano de checkpoint es de 0,2 GB en el repositorio, junto con scripts de evaluacion (`eval.py`), la notebook de entrenamiento (`Y1_8L_1475648_30B_02_GPU.ipynb`), el manifiesto de revisiones de datasets (`sources.json`) y el log completo de entrenamiento (`history.jsonl`).
 
-El entrenamiento consume 30.000 millones de tokens con lotes de 32 x 1024, optimizador AdamW (betas 0.9/0.95, weight decay 0.01, recorte de gradiente a 1.0, semilla 42), tasa de aprendizaje maxima 2e-3 con calentamiento lineal durante los primeros 100 millones de tokens y decaimiento coseno hasta el 8 % del pico. Se ejecuto en aproximadamente 8 horas sobre una A100 con autocast en bfloat16. El plan de datos tiene dos fases: la fase 1 (0 a 27.000 millones de tokens) mezcla web 35 %, educativo 25 %, wiki 20 %, matematicas 10 % y chat 10 %; la fase 2 (27.000 a 30.000 millones) pasa a chat 90 % y matematicas 10 %, con la perdida aplicada unicamente a los tokens del asistente. Las fuentes declaradas son `HuggingFaceTB/smollm-corpus`, `wikimedia/wikipedia`, `nvidia/OpenMathInstruct-2` y `HuggingFaceTB/smoltalk`. El cuaderno de entrenamiento (`Y1_8L_1475648_30B_02_GPU.ipynb`) y los ficheros `sources.json` y `history.jsonl` estan publicados, pero el cuaderno de preparacion de datos no se incluye.
+El entrenamiento consumio 30.000 millones de tokens con batch de 32 x 1024, aproximadamente 8 horas en una A100 con autocast en bfloat16. Optimizador AdamW (betas 0,9/0,95), weight decay 0,01, clipping de gradiente 1,0, semilla 42, learning rate pico de 2e-3 con warmup lineal en los primeros 100 M de tokens y decaimiento coseno hasta el 8 % del pico. La fase 1 (0 a 27 B tokens) mezcla web 35 %, educativo 25 %, wiki 20 %, matematicas 10 % y chat 10 %; la fase 2 (27 B a 30 B) es 90 % chat y 10 % matematicas, con perdida calculada solo sobre los tokens del asistente. No se menciona RLHF, DPO ni ninguna tecnica de postentrenamiento aparte de esta segunda fase supervisada. La notebook de preparacion de datos no se incluye en el repositorio.
 
 ## Capacidades
 
-- Generacion de texto autoregresiva en ingles con ventana de contexto de 1024 tokens.
-- Modelado de lenguaje a nivel de token: precision top-1 del 37,50 % y top-5 del 56,28 % en promedio macro sobre las cinco fuentes evaluadas.
-- Seguimiento basico de formato conversacional mediante los tokens especiales `user`/`assistant`/`end`, entrenado explicitamente en la fase 2.
-- Mayor competencia relativa en dominios estructurados: 62,48 % top-1 en OpenMathInstruct-2 y 67,01 % top-1 restringido a turnos del asistente en ese mismo conjunto.
-- Aprendizaje de estilo de respuesta conversacional: 44,94 % top-1 en smoltalk (49,18 % en turnos del asistente).
-- No se documenta soporte de tool calling, function calling, agentes, razonamiento multi-paso, vision, audio, modo de pensamiento ni capacidades multilingues mas alla del ingles.
-- No se documenta ninguna capacidad de instruccion general fuera del formato de chat aprendido por imitacion.
+- Generacion de texto autoregresiva a nivel de token, con ventana de 1024 tokens y vocabulario byte-level BPE.
+- Prediccion de siguiente token significativamente mejor que el azar en dominios estructurados: top-1 del 62,48 % en muestras de OpenMathInstruct-2 y 44,94 % en smoltalk (67,01 % y 49,18 % si se evaluan solo los tokens del turno del asistente).
+- Formato de conversacion por tokens especiales de rol (`<|user|>`, `<|assistant|>`, `<|end|>`), de modo que puede producir respuestas en formato de chat, aunque con coherencia muy limitada.
+- Aprendizaje de sintaxis de corta distancia propia de matematicas y conversaciones; no dispone de ventana de razonamiento multi-paso, etiquetas think, modos de pensamiento ni capacidad de cadena de pensamiento fiable.
+- No hay tool calling, function calling, capacidades de agente ni vision.
+- Capacidad multilingue limitada al ingles.
+- La model card indica que el modelo quedo en nivel de azar en HellaSwag, por lo que las tareas de sentido comun o inferencia pragmatica no son una capacidad real del modelo.
 
 ## Casos de uso
 
-- Docencia e investigacion sobre escalado: el modelo permite reproducir en una sola GPU un ciclo completo de preentrenamiento y ajuste por fases, con registros (`history.jsonl`) y curvas de perdida por fuente, lo que lo hace adecuado para ensenar empiricamente la relacion entre presupuesto de tokens, capacidad y perdida.
-- Estudio de tokenizadores y embeddings: al concentrar el 71 % de los parametros en la matriz de embeddings atada, sirve para analizar el efecto del tamano de vocabulario (16.384) y de la separacion de digitos en modelos de muy baja capacidad.
-- Analisis de mezclas de datos: las cinco fuentes evaluadas por separado (web, edu, wiki, math, chat) permiten medir de forma aislada como la composicion del dataset afecta a la perplejidad y a la precision de siguiente token en cada dominio.
-- Pruebas de infraestructura de inferencia: con 1,48 M de parametros y pesos en safetensors, es un banco de pruebas ligero para validar scripts de carga, tokenizacion, plantillas de chat y metricas de evaluacion en CPU en float32.
-- Generacion de texto de baja latencia en entornos embebidos: su huella de memoria minima permite ejecutarlo en CPU o en microcontroladores con Python, util para prototipos de autocompletado o generacion de continuaciones cortas en ingles.
-- Evaluacion de plantillas de chat: el propio autor senala que la plantilla usada en la evaluacion es una suposicion, por lo que el modelo es un caso practico para estudiar la sensibilidad de la perplejidad a distintas plantillas (las alternativas probadas variaron la entropia cruzada en 0,03 o menos).
-- Referencia negativa en evaluaciones de sentido comun: al situarse en el nivel del azar en HellaSwag, resulta util como linea base para calibrar metricas de evaluacion y detectar tareas que un modelo de este presupuesto no puede resolver.
+- Investigacion educativa y didactica sobre escalado de datos: el modelo sirve como caso de estudio reproducible para mostrar como la perdida por dominio evoluciona con 30 B tokens en un presupuesto de 1,48 M de parametros, usando `history.jsonl` y las graficas de perdida de validacion por fuente.
+- Experimentos de sobreentrenamiento en regimen extremo: permite medir empiricamente los rendimientos decrecientes al entrenar un transformer diminuto con mas de 20.000 tokens por parametro y comparar contra arquitecturas similares.
+- Analisis de mezcla de datos (data mixing): las dos fases con proporciones declaradas (web/edu/wiki/math/chat y luego chat 90 %/math 10 %) permiten estudiar el efecto de un ajuste final conversacional sobre el rendimiento en matematicas y chat.
+- Prototipado de pipelines de evaluacion: `eval.py` y `eval_results.json` ofrecen una base para validar infraestructura de evaluacion (perplejidad, top-1/top-5, normalizacion de longitud) en un modelo que corre en CPU en float32.
+- Pruebas de integracion de codigo de inferencia: con 0,2 GB de repositorio y carga directa via safetensors, es adecuado para pruebas unitarias de codigo de carga, tokenizacion y bucle de generacion sin coste de GPU.
+- Fine-tuning sobre tareas cerradas de juguete: la carpeta `hellaswag/` demuestra un ajuste fino supervisado sobre HellaSwag que se compara con modelos de ~1,5 M de parametros, util como ejercicio de referencia para validar recetas de ajuste en modelos muy pequenos.
+- Generacion de texto en entornos con recursos minimos: en aplicaciones donde solo se necesita completar patrones muy estructurados (fragmentos matematicos o plantillas), el modelo puede ejecutarse en CPU sin GPU dedicada, aunque la calidad sera muy baja.
 
 ## Benchmarks y rendimiento
 
-Resultados declarados por el autor en el model-index y en la model card (no verificados por terceros):
+Los siguientes resultados son los declarados por el autor en el model-index y en la model card; no estan verificados externamente. Se calcularon sobre el checkpoint final en CPU y float32.
 
-| Tarea / conjunto | Metrica | Valor |
+| Benchmark | Metrica | Resultado |
 |---|---|---|
-| HellaSwag (validation, 10.042 ejemplos) | accuracy normalizada por longitud | 25,02 % |
-| HellaSwag (validation) | accuracy por log-verosimilitud sumada | 26,29 % |
-| HellaSwag | azar | 25,00 % |
+| HellaSwag (validation, 10.042 ejemplos) | accuracy length-normalized (`acc_norm`) | 25,02 % |
+| HellaSwag (validation) | accuracy con log-likelihood sumada (`acc`) | 26,29 % |
+| HellaSwag (validation) | referencia de azar | 25,00 % |
 
-Precision de siguiente token (teacher-forced, documentos truncados a 1024 tokens, todos los tokens puntuados):
+Precision de siguiente token (teacher forced, documentos truncados a 1024 tokens, todas las posiciones puntuadas):
 
-| Fuente | Tokens evaluados | Top-1 | Top-5 | Entropia cruzada |
-|---|---|---|---|---|
-| web (fineweb-edu-dedup) | 191.836 | 23,59 % | 40,53 % | 5,190 |
-| edu (cosmopedia-v2) | 228.056 | 30,05 % | 46,86 % | 4,486 |
-| wiki (wikipedia 20231101.en) | 287.935 | 26,46 % | 43,94 % | 4,954 |
-| math (OpenMathInstruct-2) | 217.433 | 62,48 % | 84,30 % | 1,640 |
-| chat (smoltalk, test) | 316.531 | 44,94 % | 65,76 % | 3,013 |
-| Media macro | no disponible | 37,50 % | 56,28 % | 3,857 |
+| Fuente | Tokens | Top-1 | Top-5 | Cross-entropy (eval) | Cross-entropy (log de entrenamiento) |
+|---|---|---|---|---|---|
+| web (fineweb-edu-dedup, primeros 300 docs) | 191.836 | 23,59 % | 40,53 % | 5,190 | 5,405 |
+| edu (cosmopedia-v2, primeros 300 docs) | 228.056 | 30,05 % | 46,86 % | 4,486 | 4,748 |
+| wiki (wikipedia 20231101.en, primeros 300 docs) | 287.935 | 26,46 % | 43,94 % | 4,954 | 4,726 |
+| math (OpenMathInstruct-2, primeros 500) | 217.433 | 62,48 % | 84,30 % | 1,640 | 1,823 |
+| chat (smoltalk, test, primeros 500) | 316.531 | 44,94 % | 65,76 % | 3,013 | 2,796 |
+| Macro promedio | | 37,50 % | 56,28 % | 3,857 | no disponible |
 
-Restringido a turnos del asistente:
+Solo tokens del turno del asistente:
 
-| Fuente | Tokens | Top-1 | Top-5 | Entropia cruzada |
+| Fuente | Tokens | Top-1 | Top-5 | Cross-entropy |
 |---|---|---|---|---|
 | math | 179.677 | 67,01 % | 88,27 % | 1,334 |
 | chat | 244.283 | 49,18 % | 70,18 % | 2,662 |
 
-No se han publicado resultados de benchmarks adicionales (MMLU, HumanEval, GSM8K u otros) en la informacion disponible.
+Notas del autor: las dos columnas de cross-entropy no son directamente comparables porque miden muestras distintas (el log de entrenamiento puntua 8 x 1024 tokens por fuente desde los shards preparados, la evaluacion puntua una muestra mayor); la plantilla de chat asumida es `<|user|>...<|end|><|assistant|>...<|end|>` y alternativas probadas cambian la CE en 0,03 o menos; y solo smoltalk tiene particion reservada (held-out), de modo que las muestras de web, edu, wiki y math provienen de la particion `train` y podrian haber sido vistas durante el entrenamiento.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: inferior a 10 MB en float32 para los 1,48 M de parametros, mas el coste de activaciones y del vocabulario de 16.384 entradas; cabe holgadamente en cualquier GPU consumer.
-- GPU recomendadas: no requiere GPU dedicada; puede ejecutarse en CPU. Para entrenamiento, el autor documento aproximadamente 8 horas sobre una A100 en bfloat16.
-- Cabe en GPU consumer: si, en cualquier tarjeta actual (RTX 4090, RTX 3060, e incluso iGPU) y tambien en CPU.
-- Opciones de despliegue: la model card solo documenta carga directa con `safetensors.torch.load_file` y la clase `model.Y1` del repositorio, mas `tokenizers` para el tokenizador. No se documenta integracion con vLLM, llama.cpp, Ollama ni TGI, y el formato GGUF no esta disponible.
-- Latencia y throughput: no disponibles. No se publican mediciones de latencia ni de tokens por segundo.
+- VRAM estimada para inferencia: menos de 1 GB en float32 (1,48 M de parametros mas overhead de activaciones para 1024 tokens de contexto); al ser tan pequeno, cabe en cualquier GPU consumer, en GPU integrada y en CPU.
+- GPU recomendadas: ninguna en particular; el autor entreno con una A100 en bfloat16 por velocidad, pero la evaluacion se hizo integramente en CPU en float32.
+- Cabe en cualquier consumer GPU (RTX 3060, RTX 4090, etc.), asi como en Apple Silicon y en CPU sin aceleracion.
+- Opciones de despliegue: no se publican adaptadores para vLLM, llama.cpp, Ollama ni TGI; el uso documentado es carga directa con `safetensors.torch.load_file`, `tokenizers` y la clase `Y1` del archivo `model.py`. Seria necesario exportar y adaptar el modelo para otros motores.
+- Latencia y throughput: no disponibles en la informacion proporcionada; el autor solo indica que el entrenamiento de 30 B tokens llevo unas 8 horas en una A100 y que la evaluacion completa corre en CPU.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Rendimiento documentado | Licencia | Disponibilidad |
-|---|---|---|---|---|---|
-| LMLM_1.5M_30bT | 1,48 M | 1024 | HellaSwag 25,02 %; top-1 macro 37,50 % | no disponible | Hugging Face (safetensors, `.pt`) |
-| Modelos tiny LM tipo GPT-2 pequeno | 124 M | 1024 | no disponible en esta ficha | MIT (GPT-2) | Hugging Face |
-| Modelos SmolLM (familia de referencia del corpus) | 135 M en adelante | no disponible | no disponible en esta ficha | Apache 2.0 (segun la familia) | Hugging Face |
+La model card menciona que la carpeta `hellaswag/` ajusta el checkpoint y lo compara con dos modelos de ~1,5 M de parametros, pero la informacion disponible no incluye los nombres ni los resultados de esas comparaciones.
 
-La comparativa cuantitativa con alternativas queda limitada porque la informacion proporcionada no incluye resultados de benchmarks de los modelos de referencia. La diferencia principal frente a modelos de la misma categoria es el presupuesto de entrenamiento: 30.000 millones de tokens para 1,48 M de parametros, muy por encima de la relacion habitual de 20 tokens por parametro de los modelos pequenos convencionales.
+| Modelo | Parametros | Contexto | HellaSwag | Licencia | Disponibilidad |
+|---|---|---|---|---|---|
+| LMLM_1.5M_30bT | 1,48 M (1,61 M en metadatos del Hub) | 1024 | 25,02 % acc_norm (azar) | no disponible | safetensors + .pt en el Hub |
+| Alternativas de ~1,5 M citadas en la carpeta `hellaswag/` | ~1,5 M | no disponible | no disponible | no disponible | no disponible |
+
+No se dispone de datos publicados de otros modelos comparables en la informacion proporcionada.
 
 ## Limitaciones y advertencias
 
-- Rendimiento en sentido comun al nivel del azar: HellaSwag 25,02 % frente a 25,00 % de azar, segun el propio autor.
-- Datos de evaluacion potencialmente contaminados: solo smoltalk dispone de particion de test reservada; las muestras de web, edu, wiki y math provienen de la particion `train` de los datasets originales y pueden haber sido vistas durante el entrenamiento.
-- Plantilla de chat no verificada: la plantilla usada en la evaluacion es una suposicion del autor porque el codigo de preparacion de datos no estaba disponible.
-- Discrepancia entre metricas de entropia cruzada: los valores de la evaluacion y los del registro de entrenamiento no coinciden porque se calculan sobre muestras distintas; no deben compararse directamente.
-- Solo ingles: el modelo no declara soporte de otros idiomas.
-- Contexto muy limitado (1024 tokens), lo que impide tareas de razonamiento de contexto largo o conversaciones extensas.
-- Licencia no declarada: no puede asumirse permiso de uso comercial ni redistribucion; es un riesgo bloqueante para cualquier despliegue en produccion.
-- Riesgo de alucinacion elevado: con 1,48 M de parametros y precision top-1 inferior al 50 % en todos los dominios, el modelo no es fiable para generacion factual.
-- Arquitectura y codigo propios (`model.py`, clase `Y1`): la integracion con ecosistemas estandar de inferencia no esta documentada y requiere cargar codigo del repositorio.
-- El cuaderno de preparacion de datos no se publica, lo que impide reproducir exactamente el pipeline de datos.
-- Repositorio sin descargas ni "likes" en el momento de la consulta y con fecha de creacion en 2026, lo que indica ausencia de validacion por parte de la comunidad.
+- Con 1,48 M de parametros, la calidad de generacion es muy baja; los textos producidos tendran coherencia muy limitada mas alla de patrones locales, aunque la perdida sea menor en dominios estructurados.
+- Riesgo alto de alucinacion y de incoherencia factual: el modelo no dispone de conocimiento almacenado fiable y esta en nivel de azar en tareas de sentido comun (HellaSwag 25,02 % frente a 25,00 % de azar).
+- Sesgos conocidos: no se documentan evaluaciones de sesgo; al entrenarse sobre datos web, enciclopedicos y conversacionales en ingles sin filtrado reportado, es probable que reproduzca sesgos presentes en esas fuentes.
+- Contexto limitado a 1024 tokens, insuficiente para tareas de contexto largo.
+- Solo ingles; no hay soporte real multilingue.
+- Licencia no declarada en el repositorio: no se puede asumir permiso para uso comercial ni redistribucion hasta consultar al autor.
+- Caveat de evaluacion: solo smoltalk tiene particion reservada, por lo que los resultados de web, edu, wiki y math pueden estar contaminados por datos de entrenamiento.
+- Caveat de plantilla de chat: la usada en evaluacion es una suposicion del autor porque no se publico el codigo de preparacion de datos.
+- No existe codigo de preparacion de datos ni adaptadores para motores de despliegue estandar (vLLM, llama.cpp, Ollama, TGI), lo que complica su integracion en produccion.
+- El modelo fue subido el 21 de diciembre de 2026, con 131 descargas y 0 likes en el momento de la consulta; no hay validacion independiente de los resultados.
 
 ## Enlaces
 
-- Modelo en Hugging Face: https://huggingface.co/sraivante/LMLM_1.5M_30bT
-- Dataset HuggingFaceTB/smollm-corpus: https://huggingface.co/datasets/HuggingFaceTB/smollm-corpus
-- Dataset wikimedia/wikipedia: https://huggingface.co/datasets/wikimedia/wikipedia
-- Dataset nvidia/OpenMathInstruct-2: https://huggingface.co/datasets/nvidia/OpenMathInstruct-2
-- Dataset HuggingFaceTB/smoltalk: https://huggingface.co/datasets/HuggingFaceTB/smoltalk
-- Dataset HellaSwag (Rowan/hellaswag): https://huggingface.co/datasets/Rowan/hellaswag
+- Repositorio Hugging Face: https://huggingface.co/sraivante/LMLM_1.5M_30bT
+- Carpeta de ajuste fino en HellaSwag: https://huggingface.co/sraivante/LMLM_1.5M_30bT/tree/main/hellaswag
+- Datasets citados: https://huggingface.co/datasets/HuggingFaceTB/smollm-corpus, https://huggingface.co/datasets/wikimedia/wikipedia, https://huggingface.co/datasets/nvidia/OpenMathInstruct-2, https://huggingface.co/datasets/HuggingFaceTB/smoltalk
+- Dataset de evaluacion HellaSwag: https://huggingface.co/datasets/Rowan/hellaswag
+- Paper, blog y demo: no disponibles en la informacion proporcionada

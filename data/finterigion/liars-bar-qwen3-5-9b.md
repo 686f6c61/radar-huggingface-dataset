@@ -2,69 +2,102 @@
 
 ## Resumen
 
-`FINTERIGION/liars-bar-qwen3.5-9b` es un modelo publicado en Hugging Face por el usuario FINTERIGION, distribuido bajo licencia Apache 2.0. El identificador sugiere que se trata de un ajuste fino (fine-tune) o derivado del modelo Qwen 3.5 en su variante de 9.000 millones de parametros, orientado presumiblemente a una tarea o dominio denominado "liars-bar". No obstante, la model card publicada no contiene ninguna descripcion tecnica: solo incluye la linea de licencia `apache-2.0`, sin explicar el proposito, los datos de entrenamiento ni las capacidades del modelo.
+Liar's Bar AI — Qwen3.5-9B (`adaptive_v6`) es un adaptador LoRA entrenado por el usuario FINTERIGION sobre el modelo base Qwen/Qwen3.5-9B para jugar a Liar's Bar (骗子酒馆), un juego de cartas de 4 jugadores con información imperfecta y farol. El adaptador no es un modelo de chat generalista: implementa una política de juego condicionada por persona que emite acciones discretas canónicas junto con estimaciones de probabilidad de farol (`p_bluff`) acopladas en línea.
 
-El repositorio registra cero descargas y cero likes en el momento de la consulta, y no declara pipeline, idiomas ni etiquetas de tarea. Tampoco se han publicado resultados de benchmarks ni detalles sobre cuantizacion o formatos de pesos. Toda la informacion disponible procede exclusivamente de los metadatos del repositorio y del identificador del modelo, por lo que cualquier dato tecnico no listado aqui debe considerarse no disponible y no verificable.
+El entrenamiento combina 3 épocas de LoRA-SFT con RL mediante PPO emparejado en línea, seleccionando el checkpoint del paso 30 como versión publicada. Un único adaptador soporta cuatro estilos de juego (`balanced_companion`, `tempo_clearer`, `mixed_bluffer`, `adaptive_hunter`) mediante condicionamiento del prompt, e introduce un esquema de contrato de prompt versionado (`adaptive_v6`).
 
-Dado que el modelo base implicito (Qwen 3.5 de 9B) no aparece referenciado formalmente en la model card, la ficha documenta la informacion disponible y marca explicitamente como "no disponible" todo aquello que el autor no ha publicado.
+Es relevante como ejemplo de RL aplicado a agentes de juego con información imperfecta sobre una arquitectura híbrida Qwen3.5, pero su ámbito de uso está estrictamente acotado al entorno `liars-agent`: no es un modelo apto para tareas conversacionales generales.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | no disponible (el identificador sugiere derivado de Qwen 3.5 9B) |
-| Parametros totales | no disponible (el identificador sugiere ~9B) |
-| Parametros activos | no disponible |
-| Longitud de contexto | no disponible |
-| Tipos de cuantizacion | no disponible |
-| Idiomas soportados | no disponible |
+| Arquitectura | Adaptador LoRA (r=16, alpha=32, dropout=0.0) sobre Qwen3.5-9B (Qwen3_5ForCausalLM, con 24 capas de atención lineal Gated DeltaNet + capas de atención estándar) |
+| Parametros totales | Adaptador: ~94,6 MB en bfloat16, 400 tensores LoRA. Modelo base 9B: no disponible |
+| Parametros activos | No aplica (no es MoE) |
+| Longitud de contexto | No disponible (heredada del modelo base Qwen3.5-9B, sin dato explícito en la ficha) |
+| Tipos de cuantizacion | No disponible (adaptador bfloat16; el modelo base no especifica cuantizaciones en la ficha) |
+| Idiomas soportados | No disponibles |
 | Licencia | Apache 2.0 |
-| Formato de pesos | no disponible |
+| Formato de pesos | safetensors (formato PEFT/LoRA) |
 
 ## Arquitectura y entrenamiento
 
-No se ha publicado informacion sobre la arquitectura en la model card. El nombre del repositorio, `liars-bar-qwen3.5-9b`, sugiere que el modelo deriva de una familia Qwen 3.5 con aproximadamente 9.000 millones de parametros, pero el autor no confirma esta base ni detalla si se trata de un fine-tune completo, un adaptador LoRA fusionado o una destilacion.
+El adaptador se aplica sobre `Qwen/Qwen3.5-9B`, un transformer híbrido que combina capas de atención estándar con 24 capas de atención lineal basadas en Gated DeltaNet con proyecciones separadas `in_proj_q`, `in_proj_k` e `in_proj_v`. Para mantener compatibilidad exacta con `PeftModel.from_pretrained` y evitar claves inesperadas, esas tres matrices LoRA de rango 16 por capa se fusionaron sin pérdida en matrices `in_proj_qkv` en bloque diagonal de rango 48 (`rank_pattern={"in_proj_qkv": 48}`, `alpha_pattern={"in_proj_qkv": 96}`, manteniendo `alpha/r = 2.0`). El adaptador cubre proyecciones de atención, atención lineal y MLP, con `train_unembed=false`.
 
-Tampoco hay datos sobre el dataset de entrenamiento, el numero de tokens utilizados, la composicion de los datos, ni si se aplicaron tecnicas de alineacion como RLHF, DPO o SFT. No se mencionan innovaciones tecnicas como decodificacion especulativa, atencion lineal o modos de razonamiento extendido. Toda esta seccion queda como no disponible hasta que el autor publique una model card con contenido tecnico.
+El proceso de entrenamiento consta de tres épocas de LoRA-SFT seguidas de RL en línea con PPO emparejado (Paired PPO), seleccionando el checkpoint del paso 30. El resultado se evalúa con protocolo de bloques emparejados en cuadrado latino: 45 bloques de 4 asientos × 4 personas = 180 partidas por pool de oponentes, frente a una línea base aleatoria del 25,0% de victorias. El contrato de prompt está versionado (`method_version=adaptive_v6`, `decision_schema_version=canonical_belief_coupled_persona_v6`, hash SHA-256 del prompt en `contract_metadata.json`). Se requiere `transformers>=5.0` y `peft`, y desactivar el modo de pensamiento (`enable_thinking=False`) para coincidir con la plantilla de chat de entrenamiento.
 
 ## Capacidades
 
-- No se han documentado capacidades especificas en la model card.
-- No hay informacion sobre generacion de texto, razonamiento, codigo o matematicas.
-- No hay informacion sobre soporte de tool calling o function calling.
-- No hay informacion sobre uso en agentes o razonamiento multi-paso.
-- No hay informacion sobre capacidades multilingues.
-- No hay informacion sobre modos especiales (thinking mode, vision, audio).
+- Generación de acciones discretas canónicas de juego (jugadas de cartas, desafíos/`challenge`) dentro del esquema `canonical_belief_coupled_persona_v6`.
+- Estimación de probabilidad de farol (`p_bluff`) acoplada en línea a la salida de acción.
+- Condicionamiento por persona: un solo adaptador cubre cuatro estilos de juego (`balanced_companion`, `tempo_clearer`, `mixed_bluffer`, `adaptive_hunter`).
+- Cambio de estilo a mitad de partida mediante condicionamiento del prompt y configuración de alineaciones "blind-box" de mesa.
+- Operación en partidas de 4 jugadores con información imperfecta, con memoria de estado por observación.
+- No soporta tool calling, function calling ni bucle de agente general: no es un modelo de propósito general.
+- Capacidades multilingües: no disponibles (la ficha no las declara).
+- Modo de pensamiento: debe desactivarse explícitamente en producción para replicar la evaluación.
 
 ## Casos de uso
 
-No es posible proponer casos de uso concretos y realistas sin informacion sobre el proposito, el dominio de entrenamiento o las capacidades del modelo. La model card no describe ninguna tarea objetivo, y el identificador "liars-bar" no permite inferir con rigor un caso de uso especifico. Se recomienda consultar al autor o esperar a que se publique documentacion tecnica antes de plantear escenarios de despliegue.
+- Evaluación de agentes con información imperfecta: el adaptador sirve como política de referencia entrenada con RL para replicar experimentos de PPO emparejado en Liar's Bar y comparar contra SFT y zero-shot.
+- Simulación de benchmark de farol: las métricas de Brier score y ROC-AUC sobre `p_bluff` permiten medir calibración de probabilidades emitidas por el agente en cada estado de juego.
+- Generación de oponentes sintéticos personalizados: un mismo adaptador produce cuatro estilos de oponente distintos, útil para entrenar o evaluar otros modelos contra políticas de referencia heterogéneas.
+- Investigación en PPO en línea para juegos por turnos: el pipeline publicado en `FINTERIGION/liars-agent` sirve como referencia reproducible de entrenamiento LoRA-SFT + Paired PPO sobre modelos base tipo Qwen.
+- Demostración interactiva de agentes de juego: el Space `FINTERIGION/liars-bar-demo` (ZeroGPU) expone el adaptador para partidas humanas de prueba.
+- Estudio de cambio de estilo condicionado por prompt: permite medir estabilidad de la política al variar la persona sin reentrenar.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible.
+Resultados de evaluación del autor (180 partidas emparejadas por pool; línea base aleatoria = 25,0%):
+
+| Pool | Modelo | Win rate (IC 95% bootstrap) | Challenge hit rate | Brier ↓ / ROC-AUC ↑ |
+| :--- | :--- | :---: | :---: | :---: |
+| `seen` | Qwen3.5-9B zero-shot | 18,33% [12,78%, 23,89%] | 66,27% | 0,2890 / 0,6127 |
+| `seen` | LoRA-SFT (época 3) | 52,22% [45,56%, 58,89%] | 72,15% | 0,2033 / 0,7432 |
+| `seen` | LoRA-RL (paso 30, este repo) | 61,67% [54,44%, 68,89%] | 76,52% | 0,1972 / 0,7566 |
+| `unseen` | Qwen3.5-9B zero-shot | 15,00% [10,56%, 20,00%] | 64,42% | 0,3781 / 0,5941 |
+| `unseen` | LoRA-SFT (época 3) | 42,78% [36,11%, 49,44%] | 75,00% | 0,2270 / 0,6795 |
+| `unseen` | LoRA-RL (paso 30, este repo) | 51,67% [45,56%, 57,22%] | 77,32% | 0,2160 / 0,7091 |
+
+Desglose por persona del modelo publicado (45 partidas por persona y pool):
+
+| Persona | Multi-play `seen` | Multi-play `unseen` | Win rate `seen` | Win rate `unseen` |
+| :--- | :---: | :---: | :---: | :---: |
+| `balanced_companion` | 65,7% | 71,1% | 68,9% | 57,8% |
+| `tempo_clearer` | 81,6% | 85,0% | 68,9% | 51,1% |
+| `mixed_bluffer` | 14,0% | 16,6% | 53,3% | 46,7% |
+| `adaptive_hunter` | 5,5% | 3,6% | 55,6% | 51,1% |
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible. Como referencia orientativa, un modelo de ~9B parametros en precision FP16 requeriria del orden de 18-20 GB de VRAM, y en cuantizacion de 4 bits del orden de 6-8 GB, pero estos valores son estimaciones genericas basadas en el tamano sugerido por el identificador y no en datos publicados por el autor.
-- GPU recomendadas: no disponible.
-- Compatibilidad con GPU de consumo: no disponible.
-- Opciones de despliegue (vLLM, llama.cpp, Ollama, TGI): no disponible.
-- Latencia y throughput estimados: no disponible.
+- VRAM estimada: depende del modelo base Qwen3.5-9B; el adaptador LoRA añade ~94,6 MB. No se publica una estimación de VRAM de inferencia.
+- GPU recomendadas: no disponible en la ficha; el modelo base de 9B en bfloat16 requiere GPUs de gama alta, pero el autor no detalla modelos concretos.
+- Cabe en GPU consumer: no disponible (sin dato para el modelo base).
+- Despliegue: `transformers>=5.0` + `peft` con `PeftModel.from_pretrained` (y opcionalmente `merge_and_unload` para acelerar la inferencia). El Space de demo funciona con ZeroGPU.
+- Latencia y throughput: no disponibles.
 
 ## Comparativa con modelos similares
 
-No disponible. No se dispone de datos de rendimiento ni de especificaciones verificadas del modelo, por lo que no es posible establecer una comparativa rigurosa con alternativas de la misma categoria.
+| Modelo | Params | Contexto | Rendimiento (win rate `seen` / `unseen`) | Licencia | Disponibilidad |
+| :--- | :---: | :---: | :---: | :---: | :---: |
+| LoRA-RL paso 30 (este repo) | base 9B + adaptador ~94,6 MB | no disponible | 61,67% / 51,67% | Apache 2.0 | Hugging Face |
+| LoRA-SFT época 3 | base 9B + adaptador | no disponible | 52,22% / 42,78% | Apache 2.0 | parte del pipeline |
+| Qwen3.5-9B zero-shot | 9B | no disponible | 18,33% / 15,00% | no disponible en la ficha | Hugging Face |
 
 ## Limitaciones y advertencias
 
-- La model card no contiene informacion tecnica: no se conocen sesgos, riesgos de alucinacion ni limitaciones de contexto o idioma.
-- El repositorio tiene cero descargas y cero likes, lo que impide inferir validacion por parte de la comunidad.
-- No hay evidencia de evaluacion independiente ni de resultados reproducibles.
-- La licencia Apache 2.0 permite uso comercial, pero al no existir documentacion sobre el modelo base ni sobre los datos de entrenamiento, no se puede verificar el cumplimiento de las condiciones de la licencia del modelo original si este deriva de Qwen 3.5.
-- No se recomienda su uso en produccion sin una evaluacion previa propia y sin que el autor publique documentacion tecnica completa.
+- Diseñado exclusivamente para el prompt y el esquema de observación `adaptive_v6` de `FINTERIGION/liars-agent`; no es un modelo de chat de propósito general y produce salidas no canónicas fuera de ese contrato.
+- En pruebas humanas con muestra pequeña (`n=12` partidas), estrategias humanas de farol por conteo inverso (farol muy alto con 1–2 cartas y casi siempre verdad con 3 cartas) pueden invertir el prior de tamaño de declaración aprendido por el modelo.
+- Riesgo de alucinación en el sentido de que la política puede emitir probabilidades `p_bluff` mal calibradas fuera de la distribución de oponentes vista en entrenamiento (Brier 0,2160 y ROC-AUC 0,7091 en `unseen`).
+- Sesgo hacia los estilos `balanced_companion` y `tempo_clearer` (multi-play 65,7–85,0%) frente a `mixed_bluffer` y `adaptive_hunter` (3,6–16,6%), lo que condiciona el comportamiento según la persona invocada.
+- La licencia del adaptador es Apache 2.0, pero los términos del modelo base (Qwen3.5-9B) no se detallan en la ficha: conviene verificar la licencia del base antes de uso comercial.
+- Requiere `transformers>=5.0` y desactivar el modo de pensamiento (`enable_thinking=False`) para replicar la evaluación; no hacerlo altera la distribución de salida.
+- El adaptador no declara idiomas soportados; la salida está pensada para el esquema canónico de acciones, no para texto libre multilingüe.
 
 ## Enlaces
 
-- Repositorio en Hugging Face: https://huggingface.co/FINTERIGION/liars-bar-qwen3.5-9b
-- No se han encontrado otros enlaces (papers, blogs, repositorios o demos) en la informacion disponible.
+- Hugging Face: https://huggingface.co/FINTERIGION/liars-bar-qwen3.5-9b
+- Space de demo (ZeroGPU): https://huggingface.co/spaces/FINTERIGION/liars-bar-demo
+- Repositorio y pipeline de entrenamiento: https://github.com/FINTERIGION/liars-agent
+- Modelo base: https://huggingface.co/Qwen/Qwen3.5-9B

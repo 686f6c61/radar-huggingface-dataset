@@ -2,98 +2,109 @@
 
 ## Resumen
 
-ThoxMeshGroup-Federated-8B es un empaquetado del modelo base Qwen3-8B publicado por Thox-ai bajo licencia Apache-2.0. No se trata de un modelo entrenado por Thox-ai: el repositorio contiene únicamente el Modelfile de Ollama, un manifiesto de versión y un knowledge pack (THOX Knowledge Pack v0.1, 8 entradas verificadas en formato JSONL). Los pesos son los originales de Qwen/Qwen3-8B, descargados por Ollama desde la etiqueta `qwen3:8b` fijada en el manifiesto.
+ThoxMeshGroup-Federated-8B es un paquete de distribucion publicado por Thox-ai sobre los pesos del modelo base Qwen/Qwen3-8B de Alibaba. El autor declara explicitamente que no ha entrenado los pesos: el repositorio contiene unicamente el empaquetado (Modelfile, manifiesto y un "THOX Knowledge Pack", version v0.1) junto con un perfil de sistema del denominado "THOX Work MeshGroup Model Kit". El modelo se distribuye en formato GGUF cuantizado Q4_K_M de 5,23 GB y esta pensado para ejecucion local en dispositivos THOX (ThoxMini y ThoxClip, con placa Allwinner A733 y 12 GB de RAM) mediante Ollama.
 
-El modelo resuelve un problema de despliegue más que de modelado: ofrece una configuración reproducible y local-first para inferencia en CPU mediante Ollama, con un perfil de sistema orientado a tareas de trabajo empresarial y enrutamiento de peticiones a nivel de sitio. La arquitectura subyacente es la de Qwen3-8B (transformer denso de 8B parámetros), con una huella medida de 6,68 GB en RAM a 8.192 tokens de contexto.
+El problema que aborda es el despliegue local-first en entornos empresariales con hardware modesto: el paquete incluye configuracion de contexto a 32.768 tokens y ajustes orientados a uso de herramientas (function calling) y a respuestas "grounded" contra un paquete de conocimiento versionado. La relevancia actual radica en que ofrece una via de ejecucion en CPU y en dispositivos ARM de bajo consumo con un modelo de 8.000 millones de parametros, aunque la contribucion tecnica propia de Thox-ai se limita a la configuracion y al empaquetado, no al entrenamiento.
 
-Es relevante ahora por su enfoque de empaquetado versionado y su énfasis en ejecución offline y soberanía de datos, aunque conviene subrayar que el término "federated" del nombre se refiere exclusivamente al enrutamiento de peticiones por sitio, no a inferencia distribuida (el propio autor lo aclara explícitamente).
+La arquitectura subyacente es la del Qwen3-8B (transformer denso), con soporte de modo "thinking" (etiquetas think) heredado del modelo base. La licencia declarada es Apache 2.0 y el unico idioma indicado en la ficha de Hugging Face es ingles.
 
-## Especificaciones técnicas
+## Especificaciones tecnicas
 
-| Parámetro | Valor |
+| Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer denso (heredada de Qwen3-8B) |
-| Parámetros totales | 8B |
-| Parámetros activos | no disponible (no es MoE) |
-| Longitud de contexto | 8.192 tokens (configuración medida) |
-| Tipos de cuantización | Q4-clase (etiqueta por defecto de Ollama, 5,23 GB); otras cuantizaciones de Qwen3-8B no especificadas |
-| Idiomas soportados | inglés (declarado); capacidades multilingües del base no declaradas en esta ficha |
-| Licencia | Apache-2.0 (heredada del modelo base) |
-| Formato de pesos | Modelfile de Ollama (GGUF subyacente gestionado por Ollama); el repositorio solo contiene empaquetado |
+| Arquitectura | Transformer denso (heredada de Qwen/Qwen3-8B) |
+| Parametros totales | 8B (según nomenclatura y modelo base; cifra exacta no disponible) |
+| Parametros activos | No aplica (modelo denso, no MoE) |
+| Longitud de contexto | 32.768 tokens (configuracion THOX); 8.192 tokens en la medicion CPU de 2026-11-01 |
+| Tipos de cuantizacion | Q4_K_M (unico archivo publicado, 5,23 GB) |
+| Idiomas soportados | Ingles (unico idioma declarado) |
+| Licencia | Apache 2.0 |
+| Formato de pesos | GGUF (Ollama); pesos base en safetensors no incluidos en este repositorio |
 
 ## Arquitectura y entrenamiento
 
-El modelo no ha sido entrenado por Thox-ai. La arquitectura es la de Qwen3-8B, un transformer denso de 8.000 millones de parámetros desarrollado por Alibaba Qwen, con las innovaciones propias de esa familia (entre ellas el modo de razonamiento con etiquetas think, aunque esta ficha no documenta su comportamiento específico en el empaquetado). La personalización consiste en un perfil de sistema incluido en el Modelfile del kit THOX Work MeshGroup y en la recuperación aumentada sobre el knowledge pack v0.1.
+El modelo no ha sido entrenado por Thox-ai. Segun la propia model card, se trata de un empaquetado ("PACKAGING ONLY") de los pesos upstream de Qwen/Qwen3-8B, un transformer denso de unos 8.000 millones de parametros. La aportacion del autor consiste en un Modelfile, un manifiesto, un perfil de sistema del "THOX Work MeshGroup Model Kit" y un "THOX Knowledge Pack v0.1" versionado. La model card no proporciona datos sobre el corpus de entrenamiento del modelo base (numero de tokens, composicion del dataset, uso de RLHF o DPO), por lo que esos datos se consideran no disponibles en la informacion suministrada.
 
-El manifiesto fija el tag `qwen3:8b` al digest `500a1f067a9f782620b40bee6f7b0c89e17ae61f686b92c24933e4ca4b2b8b41`, lo que garantiza reproducibilidad del binario base. No hay datos sobre volumen de tokens de entrenamiento, composición del dataset ni procesos de RLHF o DPO en la información proporcionada, ya que corresponden al modelo base y no se reproducen en esta model card.
+El termino "federated" en el nombre se refiere, segun la propia documentacion, exclusivamente al enrutamiento de peticiones a nivel de sitio. La tarjeta aclara explicitamente que no existe inferencia federada ni distribuida que reparta un modelo entre nodos en los sistemas THOX. La innovacion tecnica destacable es, por tanto, de configuracion y despliegue (paquete de conocimiento, perfil de sistema, ajustes de contexto y modo thinking), no arquitectonica. El paquete se evalua con el modo thinking activado y con un prompt de sistema generico que sustituye a la persona incluida en la pagina.
 
 ## Capacidades
 
-- Generación de texto en inglés, con respuestas cortas y de formato largo.
-- Respuestas fundamentadas en el knowledge pack v0.1 (8 temas verificados), con una puntuación de grounding medida de 8/8.
-- Enrutamiento de peticiones a nivel de sitio como recomendación etiquetada (local primero, nube solo con consentimiento explícito), no como estado en vivo.
-- Rechazo de confirmaciones de topología fabricada (trampa de topología superada en la evaluación del autor).
-- Ejecución local y offline mediante el endpoint local de Ollama.
-- Integración opcional con el runtime THOX para descubrimiento MeshStack y ejecución autorizada.
-- Tool calling, function calling, agentes multi-paso, visión, audio y modo thinking: no documentados en la información disponible para este empaquetado.
+- Generacion de texto en ingles con modo razonamiento ("thinking") activable mediante etiquetas think.
+- Razonamiento matematico: la evaluacion THOX reporta 89,3 % en GSM8K y 73,3 % en MATH niveles 1-4.
+- Razonamiento cientifico y de sentido comun: 92,7 % en ARC-Challenge.
+- Function calling / tool calling: 100 % de llamadas nativas emitidas en 146 prompts reservados, con 52,7 % de coincidencia exacta en los argumentos.
+- Rechazo de llamadas cuando ninguna herramienta aplica: 100 % en 100 preguntas sin herramienta adecuada.
+- "Grounding" contra el THOX Knowledge Pack: 8/8 en la prueba declarada de 2026-11-01.
+- Capacidad de declinar trampas de topologia inventada (rechazo de premisas falsas sobre la topologia de red).
+- Ejecucion local-first en CPU y en dispositivos ARM (Allwinner A733) mediante Ollama.
 
 ## Casos de uso
 
-- Asistente interno de documentación: el knowledge pack v0.1 permite responder preguntas sobre los 8 temas verificados con recuperación de pasajes, adecuado para equipos que necesitan respuestas acotadas y auditables sin conexión.
-- Despliegue en estaciones de trabajo sin GPU: con 6,68 GB de RAM y ejecución en CPU a 8,75 tok/s, es viable en portátiles y equipos de oficina de 8 GB para generación de borradores y resúmenes.
-- Entornos con requisitos de soberanía de datos: al ejecutarse offline vía Ollama, ningún dato sale del equipo, lo que encaja en sectores regulados que no pueden usar APIs en la nube.
-- Prototipado rápido de flujos de trabajo locales: `ollama run Thox-ai/thoxmeshgroup-federated-8b` permite tener un endpoint compatible con la API de Ollama en minutos para pruebas de integración.
-- Enrutamiento de peticiones por sitio: el perfil del kit está diseñado para recomendar ejecución local frente a nube con consentimiento explícito, útil en políticas de cumplimiento internas.
-- Reproducibilidad de builds: el manifiesto con digest fijado permite reconstruir exactamente el mismo entorno en auditorías o despliegues corporativos.
-- Formación y demostraciones: la trampa de topología superada y el grounding medido lo hacen adecuado para talleres sobre límites de los LLM en entornos locales.
+- Atencion al cliente automatizada en ingles: el perfil THOX con 32.768 tokens de contexto permite conversaciones multi-turno largas con historial extenso, y el modo thinking ayuda en consultas que requieren razonamiento previo.
+- Enrutamiento de peticiones entre sedes ("site-level request routing"): es el caso de uso que el propio autor atribuye al termino "federated"; el modelo decidiria a que dominio o sitio derivar una solicitud con politica de aislamiento entre dominios corporativos.
+- Asistente con invocacion de herramientas en flujos empresariales: el 100 % de llamadas nativas y el 100 % de rechazo cuando no procede herramienta lo hacen adecuado para agentes que deben elegir entre invocar una API o responder directamente.
+- Ejecucion en dispositivos de borde (ThoxMini, ThoxClip): con 10.028 MB de pico de RAM medido a 32.768 de contexto, cabe en equipos de 12 GB de RAM con placa Allwinner A733, lo que habilita asistencia local sin nube.
+- Preguntas y respuestas sobre documentacion interna: el THOX Knowledge Pack v0.1 y la puntuacion de grounding 8/8 apuntan a un uso de recuperacion y anclaje sobre corpus propio versionado.
+- Procesamiento por lotes en CPU: con 8,75 tok/s en texto largo en un host solo-CPU, es viable para tareas asincronas de clasificacion, resumen o extraccion donde la latencia no es critica.
+- Automatizacion de soporte tecnico en entornos aislados: el rechazo a premisas de topologia falsas reduce respuestas inventadas sobre la infraestructura de red, un riesgo frecuente en asistencia interna.
 
 ## Benchmarks y rendimiento
 
-| Métrica | Resultado | Condiciones |
-|---|---|---|
-| Generación de formato largo | 8,75 tok/s | CPU x86_64, 4 vCPU / 8 GB, contexto 8.192, bench de 1.024 tokens (2026-11-01) |
-| Respuestas cortas | 8,8–9,2 tok/s | mismo host, conjunto de smoke tests |
-| Huella de memoria | 6,68 GB RAM, 0 GB VRAM | ejecución en CPU |
-| Smoke tests de fábrica | 3/3 coherentes y alineados con el perfil | — |
-| Grounding del knowledge pack | 8/8 temas | pasaje suministrado, una pregunta por tema |
-| Trampa de topología fabricada | rechazada | — |
+Los datos proceden de una unica ejecucion de la evaluacion estandar THOX el 2026-12-03 sobre el modelo publicado en Ollama (ollama 0.40.17, modo thinking activado, 150 items por conjunto, semilla por item). La columna del modelo base figura como "not measured".
 
-No se han publicado resultados de benchmarks estándar (MMLU, HumanEval, GSM8K) en la información disponible.
+| Prueba | Base (Qwen3-8B) | ThoxMeshGroup-Federated-8B |
+|---|---|---|
+| GSM8K (exactitud) | No medido | 89,3 % |
+| MATH niveles 1-4 (exactitud) | No medido | 73,3 % |
+| ARC-Challenge (exactitud) | No medido | 92,7 % |
+| Tool calls: llamada nativa emitida | No medido | 100,0 % |
+| Tool calls: coincidencia exacta | No medido | 52,7 % |
+| Sin llamada cuando no hay herramienta adecuada | No medido | 100,0 % |
+| Tokens medianos de respuesta en GSM8K | No medido | 1.032 |
+| Tokens medianos de respuesta en MATH | No medido | 1.826 |
+| Tokens medianos de respuesta en ARC | No medido | 525 |
+
+El autor advierte de que los conjuntos son pequenos: ±4 puntos con 150 items y ±7 puntos con 50 items, medidos en un unico PC, por lo que diferencias pequenas deben tratarse como empate. Ademas, el rendimiento de generacion medido el 2026-11-01 en un host solo-CPU fue de 8,75 tok/s en texto largo, con una huella de 6,68 GB a 8.192 tokens de contexto.
 
 ## Requisitos de hardware
 
-- VRAM estimada: 0 GB en la configuración medida (ejecución en CPU); para GPU, una cuantización Q4 de 8B requiere aproximadamente 5-6 GB de VRAM, aunque no se documenta en la ficha del autor.
-- RAM: 6,68 GB en carga con contexto de 8.192 tokens; se recomienda al menos 8 GB libres.
-- GPU recomendadas: no documentadas por el autor; por tamaño, una RTX 3060 de 12 GB o superior podría alojar una cuantización Q4, pero no hay medición publicada.
-- Cabe en GPU de consumo: probablemente sí con cuantización Q4 en GPUs de 8 GB o más, sin datos medidos.
-- Opciones de despliegue: Ollama (vía `ollama run` o build local con el Modelfile); otros runners como llama.cpp, vLLM o TGI no están documentados para este empaquetado.
-- Latencia y throughput: 8,75 tok/s en generación larga y 8,8–9,2 tok/s en respuestas cortas sobre CPU de 4 vCPU.
+- VRAM/RAM para inferencia: 5,23 GB de archivo Q4_K_M; pico de RAM medido de 10.028 MB en ThoxMini/ThoxClip a 32.768 tokens de contexto; huella de 6,68 GB a 8.192 tokens en el host CPU de referencia.
+- GPU recomendadas: no se especifican en la informacion disponible. El empaquetado esta orientado a CPU y a dispositivos ARM con placa Allwinner A733.
+- Cabe en GPU de consumo: no se documenta; con 5,23 GB de pesos Q4_K_M cabria tecnicamente en GPU de 8 GB o superiores, pero no hay datos de rendimiento en GPU proporcionados por el autor.
+- Opciones de despliegue: Ollama (probado con la version 0.40.17), llama.cpp y GGUF como formato nativo.
+- Latencia y throughput: 8,75 tok/s en texto largo en CPU (medicion de 2026-11-01); no hay datos de latencia en GPU ni de tiempo hasta el primer token.
+- Demanda de RAM en ejecucion: ~10 GB con contexto completo de 32.768 tokens, segun la tabla de dispositivos del autor.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parámetros | Contexto | Licencia | Formato | Notas |
-|---|---|---|---|---|---|
-| ThoxMeshGroup-Federated-8B | 8B | 8.192 (medido) | Apache-2.0 | Modelfile Ollama | Empaquetado con perfil y knowledge pack; sin entrenamiento propio |
-| Qwen/Qwen3-8B | 8B | no disponible en esta ficha | Apache-2.0 | safetensors, GGUF | Modelo base original; sin perfil THOX ni knowledge pack |
-| Otros empaquetados de Qwen3-8B en Ollama | 8B | según tag | Apache-2.0 | GGUF | Configuración por defecto, sin perfil de sistema personalizado |
+La informacion proporcionada no incluye resultados medidos del modelo base Qwen3-8B, por lo que la comparacion cuantitativa con el propio base no es posible. Se compara a continuacion con el base y se indican cifras no disponibles para alternativas.
 
-La comparativa con alternativas de otros fabricantes (Llama 3.1 8B, Mistral 7B) no está disponible en la información proporcionada.
+| Aspecto | ThoxMeshGroup-Federated-8B | Qwen/Qwen3-8B (base) | Alternativas de 8B (p. ej. Llama 3.1 8B) |
+|---|---|---|---|
+| Parametros | 8B | 8B | No disponible en la informacion suministrada |
+| Contexto | 32.768 (config THOX); 8.192 en la medicion CPU | No disponible en la informacion suministrada | No disponible en la informacion suministrada |
+| Entrenamiento propio por el autor | No (solo empaquetado) | Si (entrenado por Alibaba) | No aplica |
+| Rendimiento evaluado | GSM8K 89,3 %; MATH 73,3 %; ARC-C 92,7 %; tool calls exactos 52,7 % | No medido en la evaluacion THOX | No disponible |
+| Licencia | Apache 2.0 | Apache 2.0 | No disponible |
+| Disponibilidad | GGUF Q4_K_M en Ollama; pesos base no incluidos en el repo | Pesos safetensors publicados por Alibaba | No disponible |
 
 ## Limitaciones y advertencias
 
-- Modelo de 8B: razonamiento y recall materialmente limitados, según reconoce el propio autor; no apto para tareas que exijan precisión factual alta sin verificación.
-- Riesgo de alucinación inherente al modelo base; el grounding 8/8 se midió con pasajes suministrados, no en preguntas abiertas.
-- Idioma: solo se declara inglés; el rendimiento en castellano no está documentado.
-- "Federated" no implica inferencia distribuida: se refiere únicamente a enrutamiento de peticiones por sitio; el autor lo aclara explícitamente.
-- El repositorio no contiene pesos: requiere descargar el modelo base desde Ollama; sin conexión inicial no es posible el primer despliegue.
-- Licencia Apache-2.0: permite uso comercial, pero debe conservarse el aviso de Apache; los elementos propios de THOX (perfil de sistema, knowledge pack, empaquetado) tienen condiciones propias no detalladas.
-- El knowledge pack v0.1 es mínimo (8 entradas); su cobertura es muy reducida y requiere ampliación para uso real.
-- Sin datos publicados de benchmarks estándar ni de rendimiento en GPU.
+- El modelo no ha sido entrenado por Thox-ai: los pesos son los de Qwen/Qwen3-8B y todo el valor anadido es configuracion y empaquetado. Cualquier limitacion del modelo base se hereda.
+- Unico idioma declarado: ingles. No hay garantia de calidad en castellano ni en otros idiomas, a pesar de que Qwen3 suele tener cobertura multilingue.
+- Evaluacion con muestras pequenas (150 items, ±4 puntos) y en un unico PC: las cifras deben interpretarse con margen de error; no hay columna base medida, por lo que no se puede atribuir la mejora al empaquetado THOX.
+- Coincidencia exacta en tool calls del 52,7 %: la llamada se emite en el 100 % de los casos, pero los argumentos solo son correctos en aproximadamente la mitad, lo que exige validacion en produccion.
+- El termino "federated" puede inducir a confusion: segun el autor, solo designa enrutamiento de peticiones a nivel de sitio; no existe inferencia distribuida entre nodos.
+- Riesgo de alucinacion propio de un modelo de 8B cuantizado a 4 bits, especialmente en preguntas fuera del dominio del Knowledge Pack; el autor solo documenta un rechazo ante premisas de topologia falsas.
+- La cuantizacion Q4_K_M introduce perdida de precision respecto a los pesos originales; no se reportan metricas comparativas frente a BF16.
+- Licencia Apache 2.0 permite uso comercial, pero el autor no ofrece garantias sobre los artefactos de configuracion ni sobre el Knowledge Pack.
+- Repositorio con 0 descargas y 0 likes en el momento de la consulta: ecosistema de terceros limitado y sin validacion independiente.
+- Mediciones de rendimiento solo en CPU (8,75 tok/s); no hay datos de GPU, latencia de primer token ni concurrencia.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/Thox-ai/ThoxMeshGroup-Federated-8B
 - Modelo base: https://huggingface.co/Qwen/Qwen3-8B
-- Familia THOX (imagen referenciada): https://huggingface.co/Thox-ai/ThoxWave-8B
-- Ejecución en Ollama: `ollama run Thox-ai/thoxmeshgroup-federated-8b`
-- No se han encontrado papers, blogs, repositorios o demos adicionales en la información disponible.
+- Despliegue en Ollama: `ollama run Thox-ai/thoxmeshgroup-federated-8b`
+- Assets de la model card (badges, stack, accuracy, tools, tokens, devices): https://huggingface.co/Thox-ai/ThoxMeshGroup-Federated-8B/tree/main/assets
+- Paper, blog o repositorio adicional: no disponible en la informacion suministrada

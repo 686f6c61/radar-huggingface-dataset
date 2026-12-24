@@ -1,106 +1,92 @@
 # atse-ai/qwen3.6-35b-a3b-atse
 
 ## Resumen
+ATSE Qwen3.6 35B-A3B es una conversion al formato ATSE del modelo Qwen/Qwen3.6-35B-A3B, publicada por el usuario atse-ai el 16 de diciembre de 2026. Se trata de un modelo de lenguaje de arquitectura mixture of experts (MoE) con 36.000 millones de parametros totales y 3.000 millones activos por token, disenado para ejecutarse en un PC domestico con una GPU de 6-16 GB y RAM del sistema.
 
-`atse-ai/qwen3.6-35b-a3b-atse` es una conversión al formato ATSE del modelo `Qwen/Qwen3.6-35B-A3B`, un transformer de mezcla de expertos (MoE) con 36.000 millones de parámetros totales y 3.000 millones activos por token. La conversión la firma el proyecto atse-ai y su objetivo es ejecutar el modelo en un PC doméstico con una GPU de 16 GB, o incluso de 6 GB, apoyándose en la RAM del sistema para los expertos que no caben en VRAM.
+El formato ATSE permite que los expertos que no caben en VRAM se ejecuten en la CPU desde la memoria RAM, de modo que el modelo completo no necesita residir en la GPU. El archivo cuantizado recomendado ocupa 21,7 GB en disco (aproximadamente 5,1 bits por peso de media), frente a los 72 GB del original en bf16. La calidad reportada es de una divergencia KL de 0,021 respecto al bf16 y un 96,7 % de coincidencia en el token top.
 
-El artefacto principal pesa 21,7 GB en disco (frente a los 72 GB del original en bf16) y usa una cuantización mixta de 5,1 bits por peso de media: expertos de 5 bits para los más usados y todas las matrices down, expertos de 4 bits calibrados con matriz de importancia para el resto, y 8 bits en atención, expertos compartidos y cabeza. El repo incluye además una versión completa en bf16 sin pérdida (71,9 GB) para verificación, con los 1.045 tensores comprobados byte a byte contra los ficheros safetensors originales de Qwen.
-
-Su relevancia práctica es que permite servir un MoE de 36B en hardware de consumo con velocidades de decodificación de 160-175 tok/s en una RTX 5070 Ti de 16 GB y 35-46 tok/s en una GTX 1660 Ti de 6 GB, manteniendo una divergencia KL de 0,022 frente al bf16 original.
+Es relevante ahora porque demuestra que un MoE de 36B puede servirse localmente con hardware de consumo moderado (incluso una GTX 1660 Ti de 6 GB mas 32 GB de RAM), con velocidades de 35-46 tok/s en ese caso y 109-124 tok/s en una RTX 5070 Ti, manteniendo un API compatible con OpenAI.
 
 ## Especificaciones tecnicas
-
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer de mezcla de expertos (MoE), 8 de 256 expertos por capa; cabeza MTP incluida |
+| Arquitectura | Transformer mixture of experts (MoE), 8 de 256 expertos por capa |
 | Parametros totales | 36B (36.000 millones) |
 | Parametros activos | 3B por token |
 | Longitud de contexto | no disponible |
-| Tipos de cuantizacion | Mixta: 5 bits (expertos más usados y matrices down), 4 bits calibrada con matriz de importancia (resto de expertos), 8 bits (atención, expertos compartidos y cabeza); media de 5,1 bits por peso. Existe también versión bf16 sin pérdida |
+| Tipos de cuantizacion | Formato ATSE: expertos 5 bits con niveles desiguales y 4 bits calibrados con matriz de importancia; atencion y head en 8 bits; expertos compartidos en bf16; media de 5,1 bits por peso; ademas hay version completa en bf16 sin perdida |
 | Idiomas soportados | no disponible |
 | Licencia | Apache 2.0 |
-| Formato de pesos | ATSE (`.atse` + `.route.json`); la versión completa se distribuye en shards `.atse` con índice JSON, verificada contra los safetensors originales de Qwen |
+| Formato de pesos | ATSE (archivos .atse + atse.json + .route.json); el modelo base original en SafeTensors |
 
 ## Arquitectura y entrenamiento
+El modelo es un mixto de expertos de tipo transformer con 8 de 256 expertos activos por capa, 36B parametros totales y 3B activos. Incorpora un head MTP (multi-token prediction) que el runtime ATSE usa para generar borradores de decodificacion especulativa cuando compensa, segun indica la model card. El repositorio incluye un archivo de rutado (.route.json) con la frecuencia de uso de cada experto, calculado sobre texto de calibracion, que determina cuales se mantienen en GPU y cuales pasan a CPU/RAM.
 
-El modelo base es un transformer de mezcla de expertos con 36.000 millones de parámetros totales y 3.000 millones activos por token, enrutando 8 de 256 expertos por capa. La conversión al formato ATSE no reentrena pesos: reorganiza y cuantiza el modelo original de Qwen manteniendo las matrices de atención, expertos compartidos y cabeza en 8 bits, y aplicando cuantización de 4 y 5 bits a los expertos según su frecuencia de uso en un texto de calibración (registrada en el fichero `.route.json`).
-
-La innovación técnica destacable es el diseño de ejecución híbrida GPU+CPU: los expertos más usados residen en VRAM y el resto se ejecuta desde RAM en la CPU, de modo que el modelo no necesita caber completo en la GPU. El motor ATSE añade además decodificación especulativa con la cabeza MTP del propio modelo cuando resulta rentable. La versión completa en bf16 (71,9 GB, 20 shards) se ofrece como referencia de fidelidad: la verificación con `atse compare` confirma 1.045 tensores y 71,90 GB idénticos byte a byte respecto a los safetensors publicados por Qwen (revisión `345d467`). No se dispone de datos sobre el número de tokens de entrenamiento ni sobre el proceso de alineación del modelo base.
+Los detalles de entrenamiento del modelo base (tokens, composicion del dataset, RLHF/DPO) no estan disponibles en la informacion proporcionada. La conversion a ATSE esta verificada byte a byte frente a los SafeTensors originales de Qwen (1.045 tensores, 71,90 GB identicos).
 
 ## Capacidades
-
-- Generación de texto y conversación multi-turno en inglés (pipeline `text-generation`, tag `conversational`).
-- Razonamiento y generación de código, según la documentación del modelo base Qwen3.6-35B-A3B (no se detallan capacidades específicas en la model card de esta conversión).
-- Decodificación especulativa mediante la cabeza MTP incluida en el artefacto.
-- Ejecución híbrida GPU+CPU con reparto automático de expertos según el perfil de uso calibrado.
-- Servidor con API compatible con OpenAI (`atse serve`, endpoint `http://127.0.0.1:8080/v1`).
-- Soporte de tool calling, agentes, visión o audio: no disponible en la información proporcionada.
+- Generacion de texto y conversacion (pipeline text-generation/conversational).
+- Razonamiento y generacion de codigo, segun los datos de calibracion que incluyen prosa, codigo y chat.
+- Decodificacion especulativa mediante head MTP integrado.
+- Servidor compatible con OpenAI API (endpoint /v1) via `atse serve`.
+- Soporte multilingue: no disponible (los idiomas no estan listados).
+- Tool calling / function calling: no disponible en la informacion proporcionada.
+- Capacidades de vision o audio: no disponibles.
 
 ## Casos de uso
-
-- Asistente conversacional local en un PC de sobremesa: con una GPU de 16 GB y 32 GB de RAM se obtienen 160-175 tok/s de decodificación y 0,2 s hasta el primer token, suficiente para chat interactivo fluido sin depender de la nube.
-- Despliegue en equipos con GPU modesta: en una GTX 1660 Ti de 6 GB con 32 GB de RAM el modelo rinde 35-46 tok/s, lo que permite usar un MoE de 36B en hardware de gama baja donde no cabría en VRAM.
-- Servicio de API compatible con OpenAI en red local: `atse serve` expone el modelo en `/v1`, de modo que aplicaciones existentes escritas contra la API de OpenAI pueden apuntar a `127.0.0.1:8080` sin cambios de código.
-- Atención a varios usuarios concurrentes en un mismo equipo: con una RTX 5070 Ti de 16 GB el rendimiento agregado medido es de 125-137 tok/s con 4 usuarios y 114-126 tok/s con 8, adecuado para un pequeño grupo de trabajo interno.
-- Procesamiento de prompts largos: la lectura de prompts de 4K y 16K tokens se realiza a ~1.500 y ~1.600 tok/s respectivamente, lo que permite alimentar documentos extensos en tareas de resumen o extracción.
-- Evaluación y verificación de cuantizaciones: el repo incluye la versión bf16 sin pérdida con SHA-256 publicados, útil para validar pipelines de cuantización o comparar fidelidad frente al original de Qwen.
-- Prototipado de aplicaciones de IA en investigación: al ser Apache 2.0 y ejecutarse en hardware de consumo, sirve para experimentar con un MoE de 36B sin infraestructura de centro de datos.
+- Chat local en estacion de trabajo: ejecutar el modelo en una RTX 5070 Ti de 16 GB con 32 GB de RAM y obtener 109-124 tok/s para un usuario y 223-243 tok/s agregados con 8 usuarios, usando `atse serve` como API OpenAI-compatible.
+- Asistente de codigo en equipo con GPU de gama media: con 16 GB de VRAM y 32 GB de RAM el modelo puede atender a varios desarrolladores simultaneamente mediante el servidor compatible con OpenAI, integr andose en editores o pipelines internos.
+- Prototipado en portatil o PC antiguo: una GTX 1660 Ti de 6 GB con 32 GB de RAM sostiene 35-46 tok/s, suficiente para pruebas de concepto, generacion de documentacion o resumenes sin depender de la nube.
+- Razonamiento por lotes en local: procesar prompts de 4K tokens a 4.040-4.420 tok/s de lectura en una RTX 5070 Ti, adecuado para clasificacion, extraccion o analisis de documentos en volumen.
+- Evaluacion de cuantizacion: comparar el archivo `quality-v2` (KL 0,021, 96,7 % top token) frente al bf16 completo de 71,9 GB para investigar el impacto de la cuantizacion en tareas propias.
+- Despliegue en entornos con restricciones de privacidad: al ejecutarse integramente en hardware local sin llamadas a la nube, resulta apto para datos sensibles en entornos internos.
 
 ## Benchmarks y rendimiento
-
-No se han publicado resultados de benchmarks (MMLU, HumanEval, GSM8K, etc.) en la información disponible. La model card sí aporta métricas de fidelidad y velocidad medidas por el autor:
+No se han publicado resultados de benchmarks estandar (MMLU, HumanEval, GSM8K) en la informacion disponible. Los datos tecnicos reportados por el autor son:
 
 | Metrica | Valor |
 |---|---|
-| Divergencia KL frente al bf16 original | 0,022 (96 ventanas de texto: prosa, código, chat) |
-| Mismo token top que el bf16 | 96,1% |
-| Decodificación, RTX 5070 Ti 16 GB, 1 usuario, borradores MTP | 160-175 tok/s |
-| Primer token, RTX 5070 Ti 16 GB | 0,2 s |
-| Rendimiento agregado, 4 / 8 usuarios | 125-137 / 114-126 tok/s |
-| Decodificación, GTX 1660 Ti 6 GB + 32 GB RAM | 35-46 tok/s |
-| Lectura de prompt, 4K / 16K tokens | ~1.500 / ~1.600 tok/s |
-| Memoria necesaria | ~21,7 GB entre VRAM y RAM libre; GPU ≥ 6 GB |
+| Divergencia KL frente al bf16 | 0,021 (96 ventanas de texto) |
+| Coincidencia de token top con bf16 | 96,7 % |
+| Decodificacion, RTX 5070 Ti 16 GB, 1 usuario | 109-124 tok/s |
+| Decodificacion, RTX 5070 Ti 16 GB, 4 usuarios | 173-181 tok/s totales |
+| Decodificacion, RTX 5070 Ti 16 GB, 8 usuarios | 223-243 tok/s totales |
+| Decodificacion, GTX 1660 Ti 6 GB + 32 GB RAM | 35-46 tok/s (archivo quality v1) |
+| Lectura de prompt 4K tokens (RTX 5070 Ti) | 4.040-4.420 tok/s |
+| Primer token (RTX 5070 Ti) | 0,15 s |
 
 ## Requisitos de hardware
-
-- VRAM + RAM libre: al menos ~22 GB en conjunto; la GPU debe tener 6 GB o más. El contexto largo requiere algo más de memoria.
-- GPU de 24 GB o más: el modelo cabe casi por completo en GPU (velocidad no medida).
-- GPU de 16 GB + 16 GB de RAM: ejecución con reparto GPU/CPU; 160-175 tok/s medidos en RTX 5070 Ti con 32 GB de RAM.
-- GPU de 8-12 GB + 16-32 GB de RAM: ejecución con reparto; velocidad no medida.
-- GPU de 6 GB + 32 GB de RAM: ejecución con reparto; 35-46 tok/s en GTX 1660 Ti.
-- GPU de 6 GB con solo 16 GB de RAM: no cabe (~12 GB de RAM libre, por debajo del umbral de ~22 GB).
-- Requisitos de software: ATSE 0.1.4 o superior para la versión cuantizada; ATSE 0.1.6 (no publicada en el momento de escribir la model card) para la versión bf16 completa. Windows y Linux con GPU NVIDIA y driver 580 o superior.
-- Despliegue: motor ATSE (`atse pull`, `atse run`, `atse serve` con API compatible con OpenAI); no se mencionan vLLM, llama.cpp, Ollama ni TGI.
-- Latencia y throughput: primer token de 0,2 s y 160-175 tok/s de decodificación en RTX 5070 Ti 16 GB con un usuario; 35-46 tok/s en GTX 1660 Ti 6 GB.
+- Memoria: la VRAM de la GPU mas la RAM libre deben sumar al menos unos 22 GB; la GPU debe tener 6 GB o mas.
+- GPU recomendadas: RTX 5070 Ti 16 GB (109-124 tok/s por usuario), GTX 1660 Ti 6 GB (35-46 tok/s). Con 24 GB o mas casi todo cabe en GPU, aunque el rendimiento no se ha medido.
+- Cabe en GPU de consumo: si, en tarjetas de 6, 8, 12 o 16 GB combinadas con RAM del sistema (16-32 GB).
+- No cabe en un PC con 6 GB de GPU y solo 16 GB de RAM (quedan ~12 GB libres, por debajo del umbral).
+- El archivo bf16 completo (71,9 GB) requiere ~72 GB de VRAM + RAM combinados y ATSE 0.1.7 o superior.
+- Opciones de despliegue: motor ATSE (CLI `atse run`, servidor `atse serve` con API OpenAI en http://127.0.0.1:8080/v1, app de escritorio para Windows y Linux). Requiere drivers NVIDIA 580 o superiores. No se mencionan vLLM, llama.cpp, Ollama ni TGI.
+- Version requerida: ATSE 0.1.8 para el archivo quality-v2; 0.1.4-0.1.8 para el archivo quality v1.
 
 ## Comparativa con modelos similares
-
-| Modelo | Parametros totales / activos | Contexto | Formato | Licencia | Notas |
+| Modelo | Parametros | Contexto | Rendimiento | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| atse-ai/qwen3.6-35b-a3b-atse | 36B / 3B | no disponible | ATSE, 21,7 GB (5,1 bits/peso) | Apache 2.0 | Ejecución híbrida GPU+CPU, KL 0,022 frente a bf16 |
-| Qwen/Qwen3.6-35B-A3B | 36B / 3B | no disponible | safetensors bf16, 72 GB | Apache 2.0 | Modelo base; requiere ~72 GB de memoria |
-| Versión bf16 en ATSE del mismo modelo | 36B / 3B | no disponible | ATSE shards, 71,9 GB | Apache 2.0 | Idéntica byte a byte al original; requiere ATSE 0.1.6 |
-
-No se dispone de datos sobre otros modelos comparables de la misma categoría en la información proporcionada.
+| Qwen3.6 35B-A3B (bf16 original) | 36B totales / 3B activos | no disponible | Referencia de calidad (lossless) | Apache 2.0 | Hugging Face, 71,9 GB |
+| atse-ai/qwen3.6-35b-a3b-atse (este) | 36B totales / 3B activos | no disponible | KL 0,021, 96,7 % top token, 109-124 tok/s en 16 GB VRAM | Apache 2.0 | Hugging Face, formato ATSE, 21,7 GB |
+| Otros modelos comparables | no disponible | no disponible | no disponible | no disponible | no disponible |
 
 ## Limitaciones y advertencias
-
-- La cuantización introduce pérdida: divergencia KL de 0,022 y coincidencia del token top del 96,1% frente al bf16, por lo que en tareas sensibles a la precisión puede degradarse la calidad.
-- El artefacto depende de un motor propietario del proyecto (ATSE) y de su formato `.atse`; no es directamente cargable en ecosistemas estándar como transformers, vLLM o llama.cpp.
-- La versión bf16 completa requiere ATSE 0.1.6, que no estaba publicada en el momento de escribir la model card; hasta entonces solo sirve para verificación.
-- Requiere GPU NVIDIA con driver 580 o superior; no se menciona soporte para AMD, Apple Silicon ni CPU pura.
-- La ejecución con reparto GPU/CPU depende de un umbral de ~22 GB entre VRAM y RAM libre; en equipos con 16 GB de RAM y GPU de 6 GB no arranca.
-- Los idiomas soportados no están documentados en la ficha; la model card solo indica inglés en la etiqueta de conversación.
-- La longitud de contexto del modelo no está indicada; las mediciones de prompt llegan a 16K tokens, pero no se especifica el máximo soportado.
-- Las velocidades publicadas provienen de mediciones de un solo equipo (Ryzen 9 7900) y pueden variar según CPU, RAM y GPU.
-- No se documentan sesgos, tasas de alucinación ni evaluaciones de seguridad del modelo base en la información disponible.
-- Licencia Apache 2.0: permite uso comercial, pero conviene revisar las condiciones del modelo base de Qwen y del motor ATSE por separado.
+- La informacion sobre sesgos, idiomas y contextos soportados no esta disponible en la model card; debe consultarse la del modelo base Qwen/Qwen3.6-35B-A3B.
+- Riesgo de alucinacion inherente al modelo y al proceso de cuantizacion: un 3,3 % de tokens top distintos frente al bf16 y una KL de 0,021 implican pequenas divergencias.
+- Requiere el motor ATSE propietario del proyecto (repositorio GitHub atse-ai/ATSE); no se ofrece version para otros runtimes como Ollama o llama.cpp.
+- La ejecucion es dependiente de NVIDIA (drivers 580+); no hay soporte para GPU AMD o macOS por ahora (la app de escritorio esta pendiente en macOS).
+- El archivo quality-v2 exige ATSE 0.1.8; versiones anteriores descargan el archivo v1.
+- El archivo bf16 completo no se ha ejecutado a tamano completo en el PC de pruebas del autor.
+- Licencia Apache 2.0: permite uso comercial con las obligaciones estandar de atribucion.
+- Contexto alto "necesita un poco mas" de memoria segun la model card, sin cifra concreta.
 
 ## Enlaces
-
-- Modelo en Hugging Face: https://huggingface.co/atse-ai/qwen3.6-35b-a3b-atse
+- Repositorio Hugging Face: https://huggingface.co/atse-ai/qwen3.6-35b-a3b-atse
 - Modelo base: https://huggingface.co/Qwen/Qwen3.6-35B-A3B
-- Revisión del modelo base usada para la verificación: https://huggingface.co/Qwen/Qwen3.6-35B-A3B/tree/345d467b117d1fd5eda9b879a5988de9ae5f47a7
-- Motor ATSE (repositorio): https://github.com/atse-ai/ATSE
+- Revision de referencia del modelo base: https://huggingface.co/Qwen/Qwen3.6-35B-A3B/tree/345d467b117d1fd5eda9b879a5988de9ae5f47a7
+- Motor ATSE (GitHub): https://github.com/atse-ai/ATSE
 - Instalador Windows: https://raw.githubusercontent.com/atse-ai/ATSE/main/install.ps1
 - Instalador Linux: https://raw.githubusercontent.com/atse-ai/ATSE/main/install.sh
+- SHA-256 quality-v2: 22eb1d57f71bbe1f36c15583a5a8913712d7805dfa197336c3648bca1afcae3f
+- SHA-256 quality v1: 080d404c6957f8e62bf911ffc2c2d75d3ec1aa6324596636d3b82004bbc31dac

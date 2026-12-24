@@ -2,114 +2,104 @@
 
 ## Resumen
 
-TranslateGemma-4B-IT W8A8 INT8 es una cuantización de alta fidelidad del modelo `google/translategemma-4b-it`, un modelo multimodal de traducción construido sobre la arquitectura Gemma 3. Lo desarrolla el usuario independiente Beling86 y su objetivo es maximizar el rendimiento de prefill en GPUs NVIDIA Ampere (SM80) bajo vLLM, manteniendo la calidad de traducción del modelo original en BF16 y su capacidad multimodal completa (texto e imagen).
+Beling86/translategemma-4b-it-W8A8-INT8 es una cuantizacion W8A8 INT8 del modelo google/translategemma-4b-it, un modelo multimodal de la familia Gemma 3 orientado a traduccion. Lo publica el usuario Beling86 en Hugging Face el 10 de diciembre de 2026 y esta pensado para reducir el peso del checkpoint (5,32 GB, 5,7 GB en el repositorio) manteniendo la fidelidad de salida frente al original en BF16.
 
-El modelo aplica una receta de cuantización híbrida W8A8 INT8 sobre el transformer de 27 capas (34 capas lineales contadas por el autor), preservando en BF16 la torre de visión SigLIP y el proyector multimodal. De los 238 lineales de texto, 212 (91,5% de los FLOPs GEMM de texto) se ejecutan en INT8 nativo, mientras que un subconjunto seleccionado de capas `qkv_proj` y `down_proj` se mantiene en BF16 para preservar la fidelidad.
+El modelo base es un transformer multimodal con torre de vision y proyector multimodal, con 4.300.079.472 parametros totales segun los metadatos del Hub. La cuantizacion se ha realizado con la libreria compressed-tensors en formato W8A8 INT8, dejando en BF16 la torre de vision completa (27 capas), el proyector multimodal y algunas capas del decodificador de texto.
 
-La relevancia de esta ficha es doble: por un lado documenta un modelo de traducción multilingüe de 4.300 millones de parámetros con contexto multimodal; por otro, es un ejemplo técnico de cuantización consciente de la arquitectura Gemma 3, con correcciones específicas para la normalización RMS y evaluación de paridad frente a BF16 en 12 pares de idiomas.
+Su relevancia practica reside en que permite servir el modelo en GPUs Ampere (sm80) con mayor throughput de prefill (27.158 tok/s sostenidos, 1,36x frente a BF16) y menor uso de memoria, con una divergencia KL 4,14x menor que una cuantizacion W8A8 ingenua y un 97,40% de acuerdo top-1.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer decoder-only (Gemma 3) con torre de visión SigLIP y proyector multimodal |
+| Arquitectura | transformer multimodal (Gemma 3) con torre de vision, proyector multimodal y decodificador de texto |
 | Parametros totales | 4.300.079.472 |
 | Parametros activos | no disponible (no es MoE) |
-| Longitud de contexto | no disponible en la informacion proporcionada (la evaluacion usa `max_model_len=8192`) |
-| Tipos de cuantizacion | W8A8 INT8 con SmoothQuant y GPTQ secuencial; capas selectas en BF16 |
-| Idiomas soportados | no disponible de forma explicita; la evaluacion cubre 12 pares de idiomas (en, pt-BR, es-MX, fr-FR, de-DE, it-IT, zh-Hans, ja-JP, ko-KR, ar-SA, ru-RU, hi-IN) |
-| Licencia | gemma |
-| Formato de pesos | safetensors (compressed-tensors) |
-| Tamano del checkpoint | 5,32 GiB (frente a 8,05 GiB en BF16) |
-| Modelo base | google/translategemma-4b-it (revision `10042cb0e6e7fdce748996a71dc3dc432a4e0c89`) |
-| Libreria | transformers (compatible con vLLM) |
+| Longitud de contexto | no disponible en la model card; el ejemplo de servicio usa --max-model-len 8192 |
+| Tipos de cuantizacion | W8A8 INT8 con compressed-tensors (SmoothQuant/GPTQ); torre de vision, proyector y 14 capas del decodificador en BF16 |
+| Idiomas soportados | no disponible (etiqueta "multilingual" en los tags) |
+| Licencia | Gemma |
+| Formato de pesos | safetensors |
+| Tamano del checkpoint | 5,32 GB (repositorio de 5,7 GB) |
+| Pipeline | image-text-to-text |
+| Libreria | transformers |
 
 ## Arquitectura y entrenamiento
 
-El modelo base es un transformer decoder-only de la familia Gemma 3, con 4.300 millones de parámetros y una torre de visión SigLIP de 27 capas que se conserva bit a bit en BF16 tras la cuantización. El pipeline declarado es `image-text-to-text`, por lo que acepta entradas de texto e imagen. La model card no detalla la composición del dataset de preentrenamiento ni si hubo fases de RLHF o DPO en el modelo original; esa información corresponde a la ficha de `google/translategemma-4b-it` y no se incluye aquí.
+El modelo base google/translategemma-4b-it pertenece a la familia Gemma 3 con adaptacion para traduccion (translategemma). La arquitectura combina una torre de vision de 27 capas con un proyector multimodal que alimenta a un decodificador de texto tipo transformer. No se dispone de detalles sobre el numero de tokens de entrenamiento, la composicion del dataset ni si se aplico RLHF o DPO, ya que la model card proporcionada no los incluye.
 
-La innovación técnica de esta versión es la receta de cuantización "G6 MaxPrefill Hybrid". Se construye un corpus de calibración multilingüe a partir de `google/wmt24pp` con partición global a nivel de documento 80/20 (384 documentos, 147.538 tokens para calibración; 96 documentos, 16.814 tokens para evaluación). Se aplica SmoothQuant óptimo por capa con búsqueda de `(stat ∈ {absmax, p99.9}, α ∈ [0,0.85])` sobre tres plegados exactos de Gemma 3 (input_layernorm → QKV, pre_feedforward_layernorm → Gate/Up, GeGLU up_proj → down_proj). Destaca una corrección crítica: como `Gemma3RMSNorm` almacena `(γ - 1.0)` en BF16, el plegado ingenuo sufre cancelación catastrófica cerca de `-1.0`; el autor aplica un suelo de 1 ULP (`|w_eff / s| ≥ 0.008`) y escalas lineales compensatorias exactas, verificadas a equivalencia BF16 pura con KL = 0,001309 (99,32% Top-1). Sobre esa base se ejecuta un GPTQ secuencial con Cholesky residente en GPU (`block_size=128`, `actorder="static"`, `damp_frac=0.01`) que propaga activaciones W8A8 reales intra e inter-capa.
+La variante publicada por Beling86 aplica cuantizacion de pesos y activaciones a 8 bits (W8A8) mediante compressed-tensors. Se mantienen en BF16 la torre de vision al completo, el proyector multimodal y 14 capas del decodificador: las qkv_proj de las capas 11, 13, 17, 18, 19 y 27, y las down_proj de las capas 0, 2, 5, 6, 9, 10, 11 y 14. El resto del decodificador se cuantiza a INT8. El autor indica que el resultado esta optimizado para hardware Ampere (sm80) y que reduce la divergencia KL respecto a una cuantizacion W8A8 ingenua en un factor de 4,14.
 
 ## Capacidades
 
-- Traducción multilingüe de alta fidelidad, evaluada en 12 pares de idiomas que cubren inglés, portugués de Brasil, español de México, francés, alemán, italiano, chino simplificado, japonés, coreano, árabe, ruso e hindi.
-- Entrada multimodal texto + imagen: la torre SigLIP y el proyector se conservan en BF16, por lo que la capacidad de image-text-to-text se mantiene intacta.
-- Generación de texto conversacional mediante `chat_template.jinja` oficial del modelo base.
-- Paradas EOS limpias: 96/96 en la evaluación retenida, sin bucles de repetición.
-- Compatibilidad con vLLM y con el endpoint OpenAI mediante `vllm.entrypoints.openai.api_server`.
-- Tool calling y function calling: no disponible en la información proporcionada.
-- Modo thinking explícito: no disponible en la información proporcionada.
-- Soporte de audio: no disponible.
+- Traduccion multimodal: entrada de imagen y texto, salida de texto traducido (pipeline image-text-to-text).
+- Traduccion multilingue: el modelo esta etiquetado como multilingue y deriva de translategemma, orientado a pares de idiomas.
+- Procesamiento de imagenes con texto: lectura de texto en imagenes para traducirlo.
+- Generacion de texto conversacional: etiqueta conversational y formato de chat compatible con OpenAI (chat-template-content-format openai en el ejemplo de despliegue).
+- Compatibilidad con endpoints y TGI: tags endpoints_compatible y text-generation-inference.
+- Soporte de tool calling / function calling: no disponible.
+- Modo thinking o razonamiento extendido: no disponible.
+- Capacidades de audio: no disponible.
 
 ## Casos de uso
 
-- Traducción automática en producción multilingüe: el modelo traduce entre 12 pares de idiomas con chrF de 51,97 frente a referencias humanas WMT24++, lo que lo hace adecuado para pipelines de localización con revisión humana posterior.
-- Traducción de documentos con imágenes: al conservar la torre SigLIP en BF16, puede procesar capturas, infografías o documentos escaneados y traducir el texto asociado sin degradar la comprensión visual.
-- Servicio de traducción de baja latencia en GPUs Ampere: con 27.158 tok/s de prefill a batch 32×1024 en una CMP 170HX, es viable atender picos de tráfico en GPUs de gama profesional sin recurrir a BF16.
-- Atención al cliente multilingüe: el modelo puede gestionar conversaciones multi-turno con contexto de hasta 8.192 tokens (configuración de evaluación) y responder en el idioma del usuario con calidad cercana a BF16.
-- Traducción integrada en CMS o herramientas de documentación: al ocupar 5,32 GiB, cabe en GPUs de 16-24 GB y permite desplegar una instancia dedicada por equipo o por región.
-- Evaluación comparativa de cuantizaciones: sirve como referencia técnica para estudiar el impacto de SmoothQuant y GPTQ en arquitecturas Gemma 3, con métricas de KL y chrF publicadas.
-- Generación de subtítulos y traducción de contenido audiovisual: la combinación texto-imagen y la paridad de parada EOS lo hacen apto para pipelines que segmentan y traducen material con soporte visual.
+- Traduccion de documentos escaneados: el modelo recibe una imagen de pagina y devuelve el texto traducido, aprovechando la torre de vision en BF16 para preservar la calidad de lectura. Adecuado para digitalizar y traducir facturas, contratos o formularios.
+- Traduccion de carteles y senaletica en tiempo real: un pipeline de camara captura la imagen, se envia al modelo por la API compatible con OpenAI de vLLM y se obtiene la traduccion en el idioma destino.
+- Atencion al cliente multilingue con imagenes adjuntas: el modo conversacional permite mantener turnos con imagenes de capturas o documentos que el cliente envia, y devolver la respuesta traducida.
+- Localizacion de interfaces y capturas de producto: traduccion de textos embebidos en imagenes de UI para equipos de localizacion, con chrF de 51,97 frente a referencias humanas en WMT24++ segun el autor.
+- Servicio de traduccion por lotes en GPUs Ampere: el throughput de prefill de 27.158 tok/s en CMP 170HX (sm80) y el menor peso del checkpoint (5,32 GB) permiten procesar lotes de documentos con menor coste de memoria que la version BF16.
+- Integracion en pipelines RAG multilingues: traduccion de fragmentos recuperados (texto o imagen de documento) antes de pasarlos a un LLM generador, usando el endpoint compatible con OpenAI de vLLM.
+- Traduccion de subtitulos o texto en video extraido como fotogramas: el modelo traduce el texto de cada fotograma, con la advertencia de que el ejemplo de servicio limita a una imagen por prompt (--limit-mm-per-prompt '{"image": 1}').
 
 ## Benchmarks y rendimiento
 
-Evaluación realizada en NVIDIA CMP 170HX (64 GB HBM2e, SM80) con vLLM 0.32.0, `dtype=bfloat16`, `max_model_len=8192`, `max_num_batched_tokens=8192`, `max_num_seqs=64`, `limit_mm_per_prompt={"image": 1}`, `enable_chunked_prefill=True` y `enable_prefix_caching=False`.
+Datos publicados por el autor en la model card:
 
-Throughput de prefill (tokens de prompt por segundo):
+| Metrica | Valor |
+|---|---|
+| Throughput de prefill sostenido (CMP 170HX, sm80) | 27.158 tok/s |
+| Aceleracion frente a BF16 | 1,36x |
+| Divergencia KL (vocabulario completo) frente a W8A8 ingenua | 4,14x menor |
+| Acuerdo top-1 | 97,40% |
+| chrF en conjunto de hold-out (96 documentos multilingues) | 91,91 |
+| Acuerdo 1 - NED | 92,78% |
+| chrF frente a referencias humanas de WMT24++ | 51,97 |
+| Paradas EOS limpias | 96/96 |
+| Bucles de repeticion | 0/96 |
 
-| Variante | Tamano | FLOPs W8A8 | b1×512 | b4×512 (2k) | b8×512 (4k) | b16×1024 (16k) | b32×1024 (32k) |
-|---|---:|---:|---:|---:|---:|---:|---:|
-| BF16 referencia | 8,05 GiB | 0,0% | 14.822 (1,00×) | 18.511 (1,00×) | 19.739 (1,00×) | 19.853 (1,00×) | 20.000 (1,00×) |
-| G8 (todos los `down` en BF16) | 5,89 GiB | 72,2% | 15.222 (1,03×) | 20.144 (1,09×) | 22.793 (1,15×) | 24.708 (1,24×) | 24.997 (1,25×) |
-| G6 (publicado) | 5,32 GiB | 91,5% | 15.071 (1,02×) | 22.465 (1,21×) | 25.222 (1,28×) | 26.871 (1,35×) | 27.158 (1,36×) |
-| G1 (100% W8A8) | 5,06 GiB | 100,0% | 15.725 (1,06×) | 23.079 (1,25×) | 26.082 (1,32×) | 27.768 (1,40×) | 28.172 (1,41×) |
-
-Fidelidad y paridad de traducción (greedy, `temperature=0.0`, 96 documentos multilingües retenidos):
-
-| Variante | KL vocab completo | KL max-seq | Top-1% | chrF vs BF16 | 1-NED vs BF16 | chrF vs WMT24++ | Paradas / bucles |
-|---|---:|---:|---:|---:|---:|---:|---:|
-| BF16 referencia | 0,000000 | 0,00000 | 100,00% | 100,00 | 100,00% | 52,34 | 96/96 · 0 |
-| W8A8 RTN ingenuo (sin SQ) | 0,069054 | 0,27584 | 94,52% | — | — | — | — |
-| G8 | 0,008380 | 0,02624 | 98,12% | 92,46 | 92,85% | 51,71 | 96/96 · 0 |
-| G6 (publicado) | 0,016661 | 0,06928 | 97,40% | 91,91 | 92,78% | 51,97 | 96/96 · 0 |
-| G1 (100% W8A8) | 0,024443 | 0,15404 | 96,73% | 88,46 | 89,18% | 52,50 | 96/96 · 0 |
+No se han publicado resultados de benchmarks estandar (MMLU, HumanEval, GSM8K) en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: 5,32 GiB de pesos en INT8; con overhead de KV cache y activaciones para `max_model_len=8192` y `max_num_seqs=64` conviene reservar al menos 12-16 GiB en total.
-- GPU recomendadas: NVIDIA Ampere o superior (A100, A10, L4, L40S, H100). El autor valida específicamente SM80 (CMP 170HX) con `CutlassInt8ScaledMMLinearKernel`.
-- Cabe en GPU de consumo: sí en tarjetas con 16 GB o más (RTX 4060 Ti 16 GB, RTX 4070 Ti Super, RTX 4080, RTX 4090). En 12 GB puede caber con contexto reducido y batch pequeño.
-- Opciones de despliegue: vLLM 0.32.0 es la vía validada por el autor; también es compatible con transformers y text-generation-inference según los tags del repositorio. llama.cpp y Ollama no están confirmados para este checkpoint INT8 con compressed-tensors.
-- Variables de entorno recomendadas por el autor para vLLM: `VLLM_MEMORY_PROFILER_ESTIMATE_CUDAGRAPHS=0` y `PYTORCH_CUDA_ALLOC_CONF=expandable_segments:True`.
-- Latencia y throughput: prefill de 27.158 tok/s a batch 32×1024 y 15.071 tok/s a batch 1×512 en CMP 170HX. Tiempo de evaluación extremo a extremo de 5,93 s frente a 6,74 s en BF16. No se publican métricas de decodificación (tokens/s de generación).
+- VRAM estimada para inferencia: el checkpoint ocupa 5,32 GB en disco; con activaciones y cache KV para contexto de 8192 tokens y hasta 64 secuencias concurrentes (segun el ejemplo de vLLM), se requiere mas memoria que el peso del modelo, aunque no se proporciona una cifra exacta.
+- GPU recomendadas: el autor indica que el modelo esta disenado para hardware Ampere sm80 (menciona CMP 170HX). No se dan recomendaciones para A100, H100 ni RTX 4090.
+- Compatibilidad con GPU de consumo: no disponible de forma explicita; por tamano del checkpoint (5,32 GB) cabria en GPUs con 8 GB o mas de VRAM, pero no se ha verificado en la informacion disponible.
+- Opciones de despliegue: vLLM (se incluye comando completo con --dtype bfloat16, --max-model-len 8192, --max-num-seqs 64, --enable-prefix-caching, --enable-chunked-prefill y fusion de norm/act quant mediante compilation-config), transformers y text-generation-inference (tag text-generation-inference).
+- Latencia y throughput: 27.158 tok/s de prefill sostenido en CMP 170HX (sm80); no se proporcionan datos de decodificacion ni latencia por peticion.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Licencia | Formato | Notas |
-|---|---:|---|---|---|---|
-| Beling86/translategemma-4b-it-W8A8-INT8 | 4,30 B | no disponible (eval. a 8.192) | gemma | safetensors INT8 | Cuantización W8A8 con SmoothQuant + GPTQ; 91,5% FLOPs en INT8 |
-| google/translategemma-4b-it (BF16) | 4,30 B | no disponible | gemma | safetensors BF16 | Modelo base; 8,05 GiB; referencia de calidad (chrF 52,34 vs WMT24++) |
-| Variante G1 (100% W8A8) | 4,30 B | no disponible (eval. a 8.192) | gemma | safetensors INT8 | Mayor throughput (28.172 tok/s) pero peor fidelidad (chrF 88,46 vs BF16) |
+| Modelo | Parametros | Contexto | Cuantizacion | Licencia | Disponibilidad |
+|---|---|---|---|---|---|
+| Beling86/translategemma-4b-it-W8A8-INT8 | 4,3B | no disponible (ejemplo con 8192) | W8A8 INT8 (compressed-tensors) | Gemma | Hugging Face, 42 descargas |
+| google/translategemma-4b-it | 4,3B | no disponible | BF16 | Gemma | Hugging Face |
+| Otros modelos de traduccion multimodal de tamano similar | no disponible | no disponible | no disponible | no disponible | no disponible |
 
-No se dispone de datos de benchmarks de otros modelos de traducción comparables en la información proporcionada, por lo que la comparativa se limita a las variantes del mismo modelo base.
+La unica comparativa directa disponible es frente al modelo base google/translategemma-4b-it en BF16: misma arquitectura y parametros, con 1,36x mas throughput de prefill y menor huella de memoria en la version cuantizada, a costa de una ligera perdida de fidelidad (97,40% de acuerdo top-1).
 
 ## Limitaciones y advertencias
 
-- Sesgos conocidos: no documentados en la información proporcionada; al heredar el modelo base Gemma 3, es previsible que arrastre los sesgos del corpus de entrenamiento original, no evaluados aquí.
-- Riesgo de alucinación: no cuantificado en la model card. La evaluación se centra en paridad de traducción y no en detección de contenido inventado.
-- Cobertura de idiomas: la evaluación cubre 12 pares, pero no se declara una lista oficial de idiomas soportados; el rendimiento fuera de esos pares es desconocido.
-- Restricciones de licencia: licencia `gemma`, sujeta a los términos de uso de Google para modelos Gemma. Es responsabilidad del usuario verificar las condiciones de uso comercial antes de desplegar en producción.
-- Dependencia de hardware: el rendimiento validado se limita a SM80 (Ampere) con vLLM 0.32.0 y `CutlassInt8ScaledMMLinearKernel`. En otras arquitecturas (Hopper, Ada) el kernel y el throughput pueden diferir.
-- Compatibilidad de herramientas: no se confirma soporte en llama.cpp, Ollama ni en runtimes distintos de vLLM/transformers.
-- Repositorio sin tracción: 0 descargas y 0 likes en el momento de la consulta, creado en diciembre de 2026; no hay validación comunitaria independiente.
-- La model card está truncada en el bloque de ejemplo de despliegue, por lo que los parámetros exactos de arranque de vLLM no se recogen completos.
+- Sesgos conocidos: no se documentan sesgos especificos en la informacion disponible; al derivar de Gemma hereda las consideraciones de la familia.
+- Riesgo de alucinacion: no se aportan evaluaciones de alucinacion; el autor reporta 0/96 bucles de repeticion y 96/96 paradas EOS limpias en su conjunto de prueba, pero no cubre todos los dominios.
+- Limitaciones de contexto o idioma: la model card no lista los idiomas soportados; el ejemplo de servicio fija 8192 tokens de contexto y una imagen por prompt, lo que limita escenarios con multiples imagenes.
+- Restricciones de licencia: licencia Gemma, sujeta a los terminos de uso de Gemma; es necesario revisar las condiciones de uso comercial y de redistribucion antes de desplegar en produccion.
+- Caveats de produccion: la cuantizacion mantiene 14 capas del decodificador en BF16, por lo que el ahorro de memoria es parcial; el rendimiento medido corresponde a CMP 170HX (sm80) y puede variar en otras arquitecturas. La combinacion de flags de vLLM (VLLM_MEMORY_PROFILER_ESTIMATE_CUDAGRAPHS=0, PYTORCH_CUDA_ALLOC_CONF=expandable_segments:True) es especifica del entorno del autor.
+- El modelo tiene un historial muy limitado en el Hub (42 descargas, 0 likes y creacion en diciembre de 2026), por lo que no hay validacion comunitaria extensa.
 
 ## Enlaces
 
-- Modelo en Hugging Face: https://huggingface.co/Beling86/translategemma-4b-it-W8A8-INT8
+- Hugging Face: https://huggingface.co/Beling86/translategemma-4b-it-W8A8-INT8
 - Modelo base: https://huggingface.co/google/translategemma-4b-it
-- Dataset de calibración: https://huggingface.co/datasets/google/wmt24pp
-- Repositorio de vLLM: https://github.com/vllm-project/vllm
-- Documentación de compressed-tensors: https://github.com/neuralmagic/compressed-tensors
-- Paper de SmoothQuant: https://arxiv.org/abs/2211.10438
-- Paper de GPTQ: https://arxiv.org/abs/2210.17323
+- Dataset WMT24++ (referenciado por el autor): no disponible en la informacion proporcionada como enlace directo
+- Repositorio vLLM (mencionado en el ejemplo de servicio): https://github.com/vllm-project/vllm
+- compressed-tensors: no disponible en la informacion proporcionada como enlace directo

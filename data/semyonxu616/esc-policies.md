@@ -2,96 +2,82 @@
 
 ## Resumen
 
-ESC policies es un conjunto de cuatro politicas de vision-language-action (VLA) para robotica, publicadas por SemyonXu616 (autoria del paper: Changhua Xu, En Yu, Junyu Xuan, Guangquan Zhang y Jie Lu) bajo licencia Apache-2.0. No es un modelo de lenguaje al uso, sino un paquete de pesos completos de PyTorch (`full_weights.pt`) obtenidos tras un post-entrenamiento con refuerzo por aprendizaje (PPO) y recompensas basadas en hitos (milestone rewards) sobre politicas previamente ajustadas por SFT.
+ESC-policies es un repositorio de Hugging Face publicado por SemyonXu616 que contiene cuatro diccionarios de estado completos de PyTorch (no adaptadores) para políticas robóticas de visión-lenguaje-acción (VLA). Los pesos han sido obtenidos mediante posentrenamiento con PPO y recompensas basadas en hitos (*milestones*) a partir de políticas ya entrenadas por SFT. El repositorio acompaña al artículo arXiv 2612.09598, titulado *Credit Where Credit Is Due: Milestone-Guided Reinforcement Learning for Vision-Language-Action Models*, y al código del proyecto Every Step Counts.
 
-El paquete cubre dos familias de modelos base: una politica basada en π0.5 para la tarea LIBERO-Long y tres politicas basadas en OpenVLA-OFT para tareas de manipulacion en RoboTwin (Handover Block, Pick Dual Bottles y Stack Bowls Two). El objetivo es mejorar la tasa de exito en tareas de manipulacion robotica de horizonte largo mediante una senal de recompensa mas densa que la recompensa binaria de exito/fracaso.
+La colección cubre dos familias de modelos base: la política `libero_long_pi05`, que parte de π0.5 para la tarea LIBERO-Long, y tres políticas de RoboTwin (`robotwin_handover`, `robotwin_pick`, `robotwin_stack`) que parten de OpenVLA-OFT. El repositorio ocupa 53,5 GB y se distribuye bajo licencia Apache-2.0 para las contribuciones propias de ESC, manteniendo las condiciones originales de los materiales ascendentes.
 
-Su relevancia radica en que demuestra que el RL con recompensas por hitos puede aplicarse a politicas VLA ya entrenadas por imitacion, elevando las tasas de exito reportadas en el paper hasta el 88,0 % en LIBERO-Long y entre el 55 % y el 72 % en las tareas de RoboTwin. El repositorio ocupa 53,5 GB y no incluye adaptadores LoRA, sino los pesos completos.
+Su relevancia reside en que demuestra una metodología de ajuste por refuerzo guiada por hitos aplicada a modelos VLA, publicando los pesos resultantes para su reproducción en simuladores robóticos (LIBERO y RoboTwin con SAPIEN 3.0.1 y Open Image Denoise 2.3.3).
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Vision-language-action (VLA): politica π0.5 para LIBERO y OpenVLA-OFT para RoboTwin |
-| Parametros totales | no disponible |
-| Parametros activos | no disponible |
-| Longitud de contexto | no disponible |
-| Tipos de cuantizacion | no disponible (pesos completos en `full_weights.pt`) |
-| Idiomas soportados | no disponible |
-| Licencia | Apache-2.0 (materiales upstream sujetos a sus terminos originales) |
-| Formato de pesos | PyTorch (`full_weights.pt` por directorio) |
+| Arquitectura | Políticas VLA basadas en π0.5 (LIBERO) y OpenVLA-OFT (RoboTwin); arquitectura interna no detallada en la información disponible |
+| Parametros totales | No disponible |
+| Parametros activos | No disponible |
+| Longitud de contexto | No disponible |
+| Tipos de cuantizacion | No disponible |
+| Idiomas soportados | No disponible |
+| Licencia | Apache-2.0 (contribuciones ESC; materiales ascendentes con sus términos originales) |
+| Formato de pesos | PyTorch (`full_weights.pt`, diccionarios de estado completos) |
 
 ## Arquitectura y entrenamiento
 
-Las politicas son modelos VLA que combinan un backbone visual-lenguaje con una cabeza de accion para control robotico. La politica de LIBERO se construye sobre π0.5; las tres de RoboTwin sobre OpenVLA-OFT. El repositorio no detalla el numero de parametros, la composicion del dataset de SFT ni la longitud de contexto de los backbones, por lo que esos datos deben consultarse en los modelos SFT publicos correspondientes y en el paper.
+El repositorio no describe en detalle la arquitectura interna de las políticas; se apoya en dos modelos VLA de referencia: π0.5 para LIBERO-Long y OpenVLA-OFT para las tareas de RoboTwin. Cada directorio contiene un archivo `full_weights.pt` con el diccionario de estado completo de la política, no un adaptador, por lo que la evaluación requiere proporcionar el modelo SFT público correspondiente para la configuración y las estadísticas de normalización.
 
-El entrenamiento consta de dos fases: un ajuste supervisado (SFT) previo sobre demostraciones, seguido de un post-entrenamiento con PPO guiado por recompensas de hitos. La innovacion tecnica principal es precisamente ese esquema de recompensa por hitos descrito en el paper "Credit Where Credit Is Due: Milestone-Guided Reinforcement Learning for Vision-Language-Action Models" (arXiv:2612.09598), que proporciona credito intermedio durante el episodio en lugar de una recompensa binaria al final. Cada directorio contiene pesos completos, no adaptadores, y requiere el modelo SFT publico correspondiente para la configuracion y las estadisticas de normalizacion.
+El entrenamiento consiste en posentrenamiento por refuerzo: políticas iniciales obtenidas mediante SFT se ajustan con PPO utilizando recompensas basadas en hitos (*milestone rewards*), según recoge el artículo asociado. No se indica en la información disponible el volumen de datos, la composición del corpus, ni si se emplearon técnicas adicionales como DPO o RLHF en fases previas del entrenamiento base.
 
 ## Capacidades
 
-- Ejecucion de politicas de manipulacion robotica en simulacion para tareas LIBERO-Long y RoboTwin.
-- Control de tareas de horizonte largo (LIBERO-Long) con una tasa de exito reportada del 88,0 %.
-- Tareas especificas de RoboTwin: Handover Block (55 %), Pick Dual Bottles (65 %) y Stack Bowls Two (72 %).
-- Integracion con los entornos de simulacion LIBERO y RoboTwin (SAPIEN 3.0.1 y Open Image Denoise 2.3.3).
-- Post-entrenamiento por RL (PPO) con recompensas por hitos, reutilizable como referencia metodologica.
-- No se documentan capacidades de generacion de texto, codigo, tool calling, agentes conversacionales ni multilingueismo.
+- Ejecución de políticas robóticas de visión-lenguaje-acción en entornos simulados LIBERO y RoboTwin.
+- Manipulación específica en cuatro tareas: LIBERO-Long (`libero_long_pi05`), Handover Block (`robotwin_handover`), Pick Dual Bottles (`robotwin_pick`) y Stack Bowls Two (`robotwin_stack`).
+- Integración con los evaluadores oficiales del código Every Step Counts, sin requerir verificador ni entrenamiento adicional.
+- Uso de listas de escenas y referencias RoboTwin del dataset SemyonXu616/ESC-verifier-data.
+- No se documentan capacidades de generación de texto general, tool calling, agentes o razonamiento multi-paso fuera del entorno robótico.
 
 ## Casos de uso
 
-- Evaluacion de investigacion en manipulacion robotica: cargar `libero_long_pi05/full_weights.pt` en el script de evaluacion con el modelo SFT de π0.5 para reproducir la tasa de exito del 88,0 % en LIBERO-Long y comparar con lineas base.
-- Benchmark de tareas de RoboTwin: usar los tres checkpoints (`robotwin_handover`, `robotwin_pick`, `robotwin_stack`) con el modelo SFT de OpenVLA-OFT para medir tasas de exito en Handover Block, Pick Dual Bottles y Stack Bowls Two.
-- Estudio de metodos de RL para VLA: comparar el esquema de recompensas por hitos frente a recompensas binarias usando los pesos publicados como punto de partida reproducible.
-- Desarrollo de pipelines de entrenamiento: integrar los checkpoints en el codigo de Every Step Counts (paso 3 del README) para validar la reproducibilidad del post-entrenamiento con PPO.
-- Generacion de datos de verificacion: combinar los checkpoints con el dataset `SemyonXu616/ESC-verifier-data` (listas de escenas y referencias de RoboTwin) para construir conjuntos de evaluacion.
-- Prototipado en simulacion antes de transferencia a robot real: usar las politicas en SAPIEN 3.0.1 para validar estrategias de agarre y apilado antes de desplegar en hardware.
-- Auditoria de integridad de artefactos: verificar las descargas con `sha256sum -c SHA256SUMS` y los valores de `FILES.md` en entornos de investigacion con requisitos de trazabilidad.
+- Evaluación de robótica en LIBERO-Long: cargando `libero_long_pi05/full_weights.pt` junto con π0.5 público y ajustando `CKPT_PATH` en el script de evaluación, se puede reproducir el rendimiento del método ESC en tareas de largo horizonte.
+- Manipulación bimanual en RoboTwin: las políticas `robotwin_handover`, `robotwin_pick` y `robotwin_stack` permiten ejecutar tareas de transferencia, recogida de botellas dobles y apilado de cuencos en SAPIEN 3.0.1.
+- Reproducción de resultados del artículo: investigadores que necesiten validar el método de RL guiada por hitos pueden descargar los pesos y aplicar las instrucciones del código oficial.
+- Comparación de mejoras por posentrenamiento: el par política SFT pública y pesos ESC permite medir la contribución marginal del PPO con recompensas por hitos en cada tarea.
+- Experimentación en simulación bajo baja demanda de recursos: aunque el repo ocupa 53,5 GB, la evaluación se ejecuta por tarea individual, por lo que no es necesario cargar las cuatro políticas simultáneamente.
+- Integración en pipelines de investigación sobre VLA: los pesos permiten aplicar el método ESC como referencia en nuevos entornos robóticos simulados dentro de la línea de trabajo de RL con hitos.
 
 ## Benchmarks y rendimiento
 
-Tasas de exito reportadas en el paper para cada checkpoint:
-
-| Directorio | Tarea | Modelo base | Tasa de exito (paper) |
-|---|---|---|---|
-| `libero_long_pi05` | π0.5 on LIBERO-Long | π0.5 | 88,0 % |
-| `robotwin_handover` | Handover Block | OpenVLA-OFT | 55 % |
-| `robotwin_pick` | Pick Dual Bottles | OpenVLA-OFT | 65 % |
-| `robotwin_stack` | Stack Bowls Two | OpenVLA-OFT | 72 % |
-
-No se han publicado en la informacion disponible resultados de benchmarks adicionales (MMLU, HumanEval, GSM8K u otros), ni comparativas numericas frente a lineas base sin RL.
+No se han publicado resultados de benchmarks en la información disponible. La model card advierte que las tasas de éxito pueden variar ligeramente según la GPU y los controladores, y que los resultados individuales por escena no tienen por qué coincidir con los del artículo.
 
 ## Requisitos de hardware
 
-- El repositorio ocupa 53,5 GB en disco; se recomienda reservar al menos ese espacio mas margen para el modelo SFT correspondiente y los entornos de simulacion.
-- VRAM estimada para inferencia: no disponible en la informacion proporcionada. Depende del backbone (π0.5 u OpenVLA-OFT) y del modelo SFT asociado, no solo de los pesos publicados.
-- GPU recomendadas: no disponible. El README menciona que las tasas de exito pueden variar ligeramente segun GPU y drivers, y que deben usarse las opciones de recursos del README del codigo en GPUs compartidas.
-- Compatibilidad con GPU de consumo: no disponible.
-- Opciones de despliegue: evaluacion mediante el script del repositorio Every Step Counts (variable `CKPT_PATH` apuntando a `full_weights.pt`) con el modelo SFT publico correspondiente; simulacion RoboTwin con SAPIEN 3.0.1 y Open Image Denoise 2.3.3. No se documentan vLLM, llama.cpp, Ollama ni TGI.
-- Latencia y throughput: no disponible.
+- VRAM estimada: no disponible de forma explícita; el repositorio completo ocupa 53,5 GB, pero cada política individual debe cargarse por tarea junto con el modelo SFT ascendente (π0.5 u OpenVLA-OFT).
+- GPUs recomendadas: no especificadas en la información disponible; la model card menciona variabilidad de resultados según GPU y controladores y remite a las opciones de recursos del README del código para GPUs compartidas.
+- ¿Cabe en GPU consumer? No disponible.
+- Opciones de despliegue: las políticas se ejecutan mediante los scripts de evaluación del repositorio Every Step Counts (PyTorch). No se documentan integraciones con vLLM, llama.cpp, Ollama ni TGI.
+- Latencia y throughput: no disponibles.
 
 ## Comparativa con modelos similares
 
-| Modelo | Tipo | Parametros | Contexto | Rendimiento | Licencia | Disponibilidad |
-|---|---|---|---|---|---|---|
-| ESC policies (este) | VLA post-entrenado con PPO + hitos | no disponible | no disponible | 88,0 % LIBERO-Long; 55-72 % RoboTwin | Apache-2.0 | Hugging Face, 53,5 GB |
-| π0.5 (modelo base LIBERO) | VLA | no disponible en la informacion | no disponible | no disponible | no disponible | modelo SFT publico referenciado |
-| OpenVLA-OFT (modelo base RoboTwin) | VLA | no disponible en la informacion | no disponible | no disponible | no disponible | modelo SFT publico referenciado |
+| Modelo | Base | Tarea | Formato | Licencia | Disponibilidad |
+|---|---|---|---|---|---|
+| ESC-policies (este repositorio) | π0.5 / OpenVLA-OFT | LIBERO-Long y RoboTwin | PyTorch `full_weights.pt` | Apache-2.0 (ESC) | Hugging Face |
+| Política SFT π0.5 pública | π0.5 | LIBERO-Long | Requerida para evaluación | Términos ascendentes | Pública (referenciada) |
+| Política SFT OpenVLA-OFT pública | OpenVLA-OFT | RoboTwin | Requerida para evaluación | Términos ascendentes | Pública (referenciada) |
 
-No se dispone en la informacion proporcionada de datos comparativos con otras politicas VLA (por ejemplo, variantes de OpenVLA o pi0) mas alla de los modelos base citados.
+Los datos detallados de parámetros, contexto y rendimiento de los modelos comparables no están disponibles en la información proporcionada.
 
 ## Limitaciones y advertencias
 
-- No es un modelo de lenguaje: no genera texto, codigo ni respuestas conversacionales; su uso esta restringido a control robotico en simulacion.
-- Requiere el modelo SFT publico correspondiente para configuracion y normalizacion; los pesos no son autonomos.
-- Las tasas de exito pueden variar ligeramente segun GPU y drivers, y los resultados por escena individual pueden no coincidir con los del paper.
-- Dependencias de simulacion especificas: RoboTwin exige SAPIEN 3.0.1 y Open Image Denoise 2.3.3.
-- Licencia Apache-2.0 para las contribuciones de ESC, pero los materiales upstream (π0.5, OpenVLA-OFT) conservan sus terminos originales; revisar `LICENSE` y `THIRD_PARTY_NOTICES.md` antes de uso comercial.
-- No se documentan sesgos, riesgo de alucinacion ni limitaciones de idioma porque el modelo no es linguistico; no obstante, el rendimiento en escenas fuera de la distribucion de entrenamiento no esta cuantificado.
-- El repositorio tiene 0 descargas y 0 likes en el momento de la consulta, lo que implica ausencia de validacion comunitaria independiente.
-- Verificar la integridad de las descargas con `sha256sum -c SHA256SUMS` antes de usar los pesos.
+- Los pesos son de evaluación directa: cada `full_weights.pt` es un diccionario de estado completo, no un adaptador, y exige el modelo SFT público correspondiente para configuración y normalización.
+- Riesgo de inconsistencia numérica: las tasas de éxito pueden variar según GPU y controladores; no se garantiza que los resultados por escena coincidan con los publicados.
+- Dependencias de simulación: RoboTwin requiere SAPIEN 3.0.1 y Open Image Denoise 2.3.3.
+- Licencia: las contribuciones ESC son Apache-2.0, pero los materiales ascendentes (π0.5, OpenVLA-OFT y el código de Every Step Counts) conservan sus términos originales, lo que debe revisarse antes de un uso comercial.
+- Vertiente ética y de seguridad robótica: el uso en entornos físicos reales no está documentado; los pesos están orientados a simulación.
+- Sesgos, idiomas y alucinación: no hay información disponible sobre sesgos conocidos ni sobre comportamiento fuera de las tareas del repositorio.
 
 ## Enlaces
 
 - Hugging Face: https://huggingface.co/SemyonXu616/ESC-policies
-- Paper: https://arxiv.org/abs/2612.09598
-- Codigo e instrucciones: https://github.com/Jyugo-15/Every-Step-Counts
-- Dataset de verificacion: https://huggingface.co/datasets/SemyonXu616/ESC-verifier-data
+- Dataset de escenas y referencias: https://huggingface.co/datasets/SemyonXu616/ESC-verifier-data
+- Artículo: https://arxiv.org/abs/2612.09598
+- Código e instrucciones: https://github.com/Jyugo-15/Every-Step-Counts

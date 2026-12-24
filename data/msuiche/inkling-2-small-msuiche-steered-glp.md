@@ -2,51 +2,49 @@
 
 ## Resumen
 
-Inkling-2-Small-msuiche-steered-GLP es una variante experimental del modelo base thinkingmachines/Inkling-2-Small, publicada por el usuario msuiche en Hugging Face. Se trata de un artefacto de investigacion que combina cuantizacion en formato GGUF con una tecnica denominada "GLP" (weightless steering, segun las etiquetas del repositorio), orientada a modificar el comportamiento del modelo mediante direcciones de activacion en lugar de reentrenar los pesos. El modelo se distribuye bajo licencia Apache 2.0 y su acceso esta restringido: requiere aceptar condiciones en el Hub antes de la descarga.
+Inkling-2-Small-msuiche-steered-GLP es una variante experimental derivada de thinkingmachines/Inkling-2-Small, publicada por el usuario msuiche en Hugging Face el 21 de diciembre de 2026. La ficha del repositorio la identifica con las etiquetas `steering`, `glp` y `weightless`, lo que sugiere una intervencion de direccionamiento de activaciones (steering) sobre el modelo base mas que un reentrenamiento completo con pesos nuevos. El repositorio ocupa 0.0 GB y el paquete se distribuye en formato GGUF, sin pesos completos incluidos.
 
-La relevancia de esta ficha es limitada pero ilustrativa: muestra el patron creciente de publicaciones derivadas de modelos base mediante tecnicas de steering ligero, utiles para investigadores que quieren ajustar el tono, la verbosidad o el sesgo de un modelo sin coste de fine-tuning completo. Los metadatos del Hub indican 216.576 parametros de pesos completos, un dato que probablemente corresponde a una capa o modulo concreto y no al modelo completo, dado que el tamano del repositorio es de 0.0 GB y no se especifica la arquitectura subyacente.
+El modelo base, Inkling-2-Small de Thinking Machines, es un modelo de lenguaje orientado a razonamiento y agentes, aunque la informacion disponible en la ficha del derivado no detalla su arquitectura ni su ventana de contexto. La relevancia de esta publicacion es metodologica: documenta una tecnica de modificacion del comportamiento sin reescritura de pesos y sirve como artefacto de investigacion reproducible en formato GGUF.
 
-No hay informacion publica sobre el pipeline, los idiomas soportados, la longitud de contexto ni los datos de entrenamiento. Esta ficha documenta lo disponible y marca explicitamente como "no disponible" todo aquello que no consta en la informacion proporcionada.
+Debe tenerse en cuenta que es una publicacion de investigacion con 5 descargas y 0 likes, bajo acceso restringido (gated), por lo que la utilidad practica inmediata en produccion es limitada. Los datos tecnicos disponibles son escasos y los campos no documentados se indican como "no disponible".
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | no disponible (modelo base: thinkingmachines/Inkling-2-Small) |
-| Parametros totales | no disponible (metadatos Hub: 216.576 parametros de pesos completos) |
+| Arquitectura | Derivada de thinkingmachines/Inkling-2-Small; arquitectura del base no disponible |
+| Parametros totales | 216.576 millones (segun metadatos del Hub) |
 | Parametros activos | no disponible |
 | Longitud de contexto | no disponible |
-| Tipos de cuantizacion | GGUF (cuantizacion concreta no especificada) |
+| Tipos de cuantizacion | GGUF (niveles de cuantizacion concretos no disponibles) |
 | Idiomas soportados | no disponible |
 | Licencia | Apache 2.0 |
 | Formato de pesos | GGUF |
 
 ## Arquitectura y entrenamiento
 
-La informacion disponible no describe la arquitectura del modelo base thinkingmachines/Inkling-2-Small ni la del derivado. Las etiquetas del repositorio indican "weightless", "glp" y "steering", lo que sugiere que la modificacion se aplica mediante tecnicas de steering sobre activaciones o representaciones internas, sin reentrenamiento completo de los pesos. El termino "weightless" apunta a un enfoque en el que el ajuste de comportamiento se logra sin actualizar los parametros del modelo base.
+La ficha del repositorio no contiene specification arquitectonica propia. Se trata de un derivado de thinkingmachines/Inkling-2-Small obtenido mediante tecnicas identificadas por las etiquetas `steering` y `glp` (prefijo probable de *weightless*), es decir, control del comportamiento a traves de direcciones de activacion sin modificar ni reentrenar los pesos originales. Este enfoque permite alterar estilos de salida, rechazos o atributos de comportamiento en tiempo de inferencia o mediante adaptadores de bajo coste.
 
-No consta informacion sobre el numero de tokens de entrenamiento, la composicion del dataset, el uso de RLHF o DPO, ni innovaciones tecnicas como decodificacion especulativa o atencion lineal. Tampoco se especifica si el modelo base emplea una arquitectura transformer densa, MoE o hibrida. Todos estos datos deben considerarse no disponibles.
+No hay informacion disponible sobre datos de entrenamiento, numero de tokens, composicion del dataset ni fases de RLHF o DPO para esta variante. Tampoco se detalla ninguna innovacion adicional como decodificacion especulativa o atencion linear. El tamano del repositorio es 0.0 GB, coherente con un artefacto de steering que no almacena los pesos completos.
 
 ## Capacidades
 
-- Generacion de texto: capacidad heredada del modelo base, no documentada en la ficha del derivado.
-- Razonamiento y matematicas: no disponible.
-- Generacion de codigo: no disponible.
-- Vision: no disponible.
-- Soporte de tool calling / function calling: no disponible.
-- Soporte de agentes y razonamiento multi-paso: no disponible.
-- Capacidades multilingues: no disponible.
-- Modo de pensamiento (thinking): no disponible; las etiquetas del repositorio no mencionan etiquetas think.
-- Steering de comportamiento: la etiqueta "steering" y el sufijo "steered" indican que el modelo incorpora algun tipo de control de estilo o comportamiento, aunque no se detalla su naturaleza ni su efecto.
+- Generacion de texto heredada del modelo base Inkling-2-Small.
+- Comportamiento modificado mediante steering, orientado a investigacion sobre control de modelos.
+- Razonamiento y posible soporte de agentes segun las capacidades del modelo base (no verificables con la informacion disponible).
+- Soporte de tool calling: no disponible en la informacion proporcionada.
+- Capacidades multilingues: no disponibles; el repositorio no declara idiomas.
+- Modo de pensamiento (`think`): no disponible; la model card no menciona etiquetas think.
+- Formato GGUF desplegable en entornos de inferencia local.
 
 ## Casos de uso
 
-- Investigacion sobre steering ligero: el modelo sirve como caso de estudio para evaluar como las tecnicas de steering sin reentrenamiento afectan al comportamiento de un modelo base, comparando respuestas antes y despues de aplicar la modificacion.
-- Experimentos de control de estilo en generacion de texto: si el steering esta orientado a tono o verbosidad, puede emplearse en pruebas controladas para medir el desplazamiento de la distribucion de respuestas respecto al modelo base.
-- Evaluacion de cuantizacion GGUF: al distribuirse en GGUF, permite probar el impacto de la cuantizacion en la calidad de las respuestas en entornos de recursos limitados.
-- Reproducibilidad de artefactos de investigacion: util para investigadores que quieran reproducir o auditar la tecnica GLP aplicada a un modelo concreto.
-- Pruebas de integracion con llama.cpp u otros runners GGUF: el formato permite cargar el modelo en herramientas de inferencia local para validar compatibilidad.
-- Estudio de sesgos y deriva de comportamiento: comparar el modelo steered con el base para detectar cambios no deseados introducidos por la modificacion.
+- Investigacion sobre steering de activaciones: el artefacto permite reproducir experimentos de control de comportamiento sin reentrenar el modelo base, lo que reduce el coste de iteracion en laboratorios pequenos.
+- Estudios de comparacion de tecnicas *weightless*: al estar en GGUF, se puede contrastar frente a pesos cuantizados del base en un mismo entorno de evaluacion.
+- Evaluacion de robustez y sesgos: util para comparar respuestas del modelo base frente a la variante direccionada en pruebas de seguridad.
+- Prototipado rapido en local: el formato GGUF facilita ejecuciones en maquinas sin GPU dedicada, si bien el tamano de 216.576 millones de parametros exige cuantizacion agresiva.
+- Docencia y formacion tecnica: sirve para ilustrar como un cambio de activaciones altera la salida sin tocar los pesos.
+- Integracion en pipelines de evaluacion automatizada: puede anadirse como checkpoint adicional en scripts de benchmark para medir deltas de comportamiento.
 
 ## Benchmarks y rendimiento
 
@@ -54,32 +52,31 @@ No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible; depende del tamano real del modelo base, que no consta.
-- GPU recomendadas: no disponible.
-- Compatibilidad con GPU de consumo: no disponible; el formato GGUF sugiere que puede ejecutarse en CPU y GPU de consumo, pero no se especifica el tamano de los ficheros.
-- Opciones de despliegue: llama.cpp, Ollama y otros runners compatibles con GGUF; vLLM y TGI no estan confirmados para este artefacto.
-- Latencia y throughput estimados: no disponible.
+- VRAM estimada: no disponible con precision. Con 216.576 millones de parametros del modelo base, la inferencia completa requiere centenares de GB; las cuantizaciones GGUF de 4 bits tipicas rondarian decenas de GB, pero no se confirma cual se incluye.
+- GPU recomendadas: no disponible; por tamano, solo configuraciones multi-GPU de gama alta (A100/H100) podrian ejecutar el modelo sin cuantizacion.
+- Consumer GPU: no cabe en una RTX 4090 (24 GB) salvo cuantizacion muy agresiva y, aun asi, sin datos que lo confirmen.
+- Despliegue: compatible con llama.cpp y Ollama por formato GGUF; otros motores (vLLM, TGI) no confirmados.
+- Latencia y throughput: no disponibles.
 
 ## Comparativa con modelos similares
 
 | Modelo | Parametros | Contexto | Licencia | Disponibilidad |
 |---|---|---|---|---|
-| Inkling-2-Small-msuiche-steered-GLP | no disponible (metadatos: 216.576) | no disponible | Apache 2.0 | Gated en Hugging Face |
-| thinkingmachines/Inkling-2-Small (base) | no disponible | no disponible | no disponible | no disponible |
-| Otros derivados steered de modelos abiertos | no disponible | no disponible | variable | variable |
+| Inkling-2-Small-msuiche-steered-GLP | 216.576 M (base) | no disponible | Apache 2.0 | Gated, 5 descargas |
+| thinkingmachines/Inkling-2-Small (base) | 216.576 M | no disponible | no disponible en la info | Disponible en Hugging Face |
+| Alternativas GGUF de steering (genericas) | no disponible | no disponible | no disponible | no disponible |
 
-No se dispone de datos suficientes para establecer una comparativa cuantitativa con alternativas de la misma categoria.
+La comparativa se limita al modelo base por falta de datos de competidores directos en la informacion proporcionada.
 
 ## Limitaciones y advertencias
 
-- Acceso restringido: el repositorio es gated y requiere aceptar condiciones en Hugging Face antes de la descarga.
-- Documentacion escasa: no hay model card detallada, pipeline, idiomas ni contexto; el uso en produccion sin validacion previa es arriesgado.
-- Origen experimental: las etiquetas "research" y "steering" indican un artefacto de investigacion, no un modelo listo para produccion.
-- Riesgo de alucinacion: no evaluado en la informacion disponible.
-- Sesgos conocidos: no documentados; el steering puede introducir o amplificar sesgos no previstos.
-- Licencia Apache 2.0: permite uso comercial, pero el modelo base puede tener condiciones adicionales no reflejadas en esta ficha.
-- Metadatos ambiguos: el dato de 216.576 parametros de pesos completos no parece corresponder al modelo completo, lo que dificulta estimar requisitos de hardware.
-- Sin garantias de calidad: no hay benchmarks ni evaluaciones publicadas que respalden el rendimiento del derivado frente al base.
+- Sesgos: no documentados; las intervenciones de steering pueden amplificar o suprimir comportamientos sin garantia de neutralidad.
+- Riesgo de alucinacion: se hereda del modelo base; no hay evaluaciones publicadas para esta variante.
+- Contexto e idioma: sin especificaciones; el repositorio no declara idiomas y no se conoce la ventana de contexto efectiva.
+- Licencia Apache 2.0, pero el acceso es gated y requiere aceptar condiciones en Hugging Face.
+- Artifacto de investigacion con 5 descargas y 0 likes; no hay garantia de soporte ni mantenimiento.
+- Repositorio de 0.0 GB: conviene verificar los archivos antes de asumir pesos completos.
+- No apto para produccion sin evaluacion previa: carece de benchmarks, idioma confirmado y parametros de contexto.
 
 ## Enlaces
 

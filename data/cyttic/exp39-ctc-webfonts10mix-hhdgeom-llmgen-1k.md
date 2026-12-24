@@ -1,93 +1,92 @@
 # cyttic/exp39-ctc-webfonts10mix-hhdgeom-llmgen-1k
 
 ## Resumen
+El modelo `cyttic/exp39-ctc-webfonts10mix-hhdgeom-llmgen-1k` es un checkpoint de 87,3 millones de parámetros publicado por el autor `cyttic` en Hugging Face. Por el identificador y la estructura del repositorio, el nombre sugiere un modelo de reconocimiento de texto (OCR) basado en CTC entrenado sobre una mezcla de fuentes web ("webfonts10mix") y variantes geométricas ("hhdgeom"), con algún proceso de generación asociado a un LLM ("llmgen-1k"). No obstante, la model card no confirma esta interpretación y no documenta el problema que resuelve, la arquitectura ni los datos de entrenamiento.
 
-El modelo `cyttic/exp39-ctc-webfonts10mix-hhdgeom-llmgen-1k` es un checkpoint de 87.279.756 parámetros publicado por el usuario cyttic en Hugging Face bajo licencia MIT. El nombre del identificador sugiere un experimento (exp39) orientado a reconocimiento de texto en imágenes mediante CTC (Connectionist Temporal Classification), entrenado sobre una mezcla de diez fuentes de webfonts, con variantes geométricas (hhdgeom) y datos generados por LLM (llmgen) en una proporción de 1k. No obstante, esta interpretación procede únicamente de la nomenclatura del repositorio y no está confirmada por el autor.
+La publicación tiene un interés práctico muy limitado para terceros: registra 0 descargas y 0 me gusta en el Hub, la model card es básicamente la plantilla por defecto sin completar, y no se declaran idiomas ni pipeline. El repositorio ocupa 0,3 GB y contiene pesos en formato safetensors. La licencia es Creative Commons BY-NC-SA 4.0, lo que impide el uso comercial.
 
-La model card publicada es la plantilla por defecto de Hugging Face sin rellenar: todas las secciones relevantes (descripción, tipo de modelo, idiomas, datos de entrenamiento, evaluación, hiperparámetros) figuran como "[More Information Needed]". No hay pipeline declarado, ni idiomas especificados, ni resultados de evaluación, ni documentación sobre el procedimiento de entrenamiento.
+Se documenta esta ficha por trazabilidad del experimento: el autor lo mantiene público como parte de una serie de experimentos numerados ("exp39"), probablemente para uso interno o académico. Cualquier evaluación técnica del modelo requiere contactar con el autor, ya que la información pública disponible es insuficiente para determinar su calidad o utilidad reales.
 
-El interés del modelo es, por tanto, limitado y de carácter experimental: se trata de un artefacto de investigación con cero descargas y cero likes en el momento de la consulta, cuyo valor principal es el de un checkpoint intermedio reproducible (pesos en safetensors, licencia permisiva) para quien quiera inspeccionar o continuar una línea de trabajo concreta sobre OCR/CTC con datos sintéticos. Cualquier uso en producción requeriría una evaluación propia previa.
+## Especificaciones técnicas
 
-## Especificaciones tecnicas
-
-| Parametro | Valor |
+| Parámetro | Valor |
 |---|---|
-| Arquitectura | no disponible (el nombre sugiere un modelo CTC para reconocimiento de texto; no confirmado) |
-| Parametros totales | 87.279.756 |
-| Parametros activos | no aplica (no hay indicios de arquitectura MoE) |
-| Longitud de contexto | no disponible |
-| Tipos de cuantizacion | no disponible (pesos en safetensors; cuantización a FP16/BF16/INT8 posible a posteriori, no documentada) |
-| Idiomas soportados | no disponible |
-| Licencia | MIT |
+| Arquitectura | No disponible (el nombre sugiere CTC, sin confirmar) |
+| Parámetros totales | 87.279.756 |
+| Parámetros activos | No disponible (no consta que sea MoE) |
+| Longitud de contexto | No disponible |
+| Tipos de cuantización | No disponible (solo se publican pesos safetensors) |
+| Idiomas soportados | No disponibles |
+| Licencia | cc-by-nc-sa-4.0 |
 | Formato de pesos | safetensors |
 
+Otros metadatos del Hub: tamaño del repositorio de 0,3 GB, creado el 2026-10-25 y actualizado el 2026-12-17. El tag `arxiv:1910.09700` aparece en el Hub pero corresponde a la referencia citada en la plantilla de la model card (Lacoste et al., 2019, sobre estimación de emisiones), no a un artículo del modelo.
+
 ## Arquitectura y entrenamiento
+No hay información publicada sobre la arquitectura. El tamaño de 87,3 M de parámetros es típico de modelos pequeños para tareas específicas como OCR o clasificación/secuencia, pero no se confirma ni la familia (transformer, CNN+CTC, híbrida) ni los componentes. Tampoco se documenta si hay decodificación CTC, si se emplea algún método de ajuste (RLHF, DPO, SFT) ni cómo se generaron los datos.
 
-No se dispone de información publicada sobre la arquitectura interna. El identificador del repositorio contiene las siglas CTC, lo que apunta a un modelo de reconocimiento de secuencias (típicamente texto en imágenes) entrenado con la función de pérdida Connectionist Temporal Classification, y la cadena `webfonts10mix` sugiere un corpus compuesto por diez familias de fuentes web. El sufijo `hhdgeom` podría referirse a variaciones geométricas de los glifos y `llmgen-1k` a un subconjunto de datos generados sintéticamente por un modelo de lenguaje. Ninguno de estos extremos está documentado por el autor y deben tratarse como hipótesis derivadas del nombre.
-
-Tampoco hay información sobre el número de tokens de entrenamiento, la composición exacta del dataset, el uso de RLHF/DPO (improbable en un modelo de este tamaño y orientación), ni sobre innovaciones técnicas como decodificación especulativa o atención lineal. La model card no incluye hiperparámetros, hardware utilizado ni duración del entrenamiento.
+Respecto a los datos de entrenamiento, el identificador sugiere un conjunto de fuentes tipográficas web ("webfonts10mix") combinado con variantes geométricas ("hhdgeom"), y un protocolo de generación asistida por LLM ("llmgen-1k"), pero todo esto es conjetura basada en el nombre del repositorio. La model card no aporta número de tokens, composición del dataset ni hiperparámetros.
 
 ## Capacidades
-
-- No hay capacidades documentadas por el autor en la model card.
-- Por el identificador, es plausible que realice reconocimiento de texto en imágenes (OCR) sobre tipografías web, pero no está verificado.
-- No hay evidencia de soporte de tool calling ni function calling.
-- No hay evidencia de capacidades de agente ni razonamiento multi-paso.
-- No hay información sobre capacidades multilingües.
-- No hay información sobre modos especiales (thinking, visión, audio) más allá de la posible entrada de imagen implícita en un modelo CTC.
-- No se declara compatibilidad con `transformers`, `pipeline` ni ninguna librería concreta.
+- No hay capacidades confirmadas en la información disponible.
+- No se documenta generación de texto, razonamiento, código ni matemáticas.
+- No se documenta soporte de tool calling ni function calling.
+- No se documenta soporte de agentes ni razonamiento multi-paso.
+- No se documentan capacidades multilingües (idiomas: no disponibles).
+- No se documentan capacidades especiales (visión, audio, modo de pensamiento).
+- No se documenta el pipeline en el Hub, por lo que ni siquiera consta que la tarea sea de texto o imagen.
 
 ## Casos de uso
+Debido a la ausencia total de documentación en la model card, no es posible detallar casos de uso concretos con garantías. Los escenarios siguientes son meras hipótesis basadas en el nombre del modelo y no deben tomarse como usos recomendados:
 
-- Investigación en OCR con datos sintéticos: el checkpoint puede servir como punto de partida para reproducir o comparar experimentos de reconocimiento de texto sobre tipografías web, dado que los pesos están en safetensors y la licencia es permisiva.
-- Estudio de robustez frente a variaciones tipográficas: si la hipótesis del nombre es correcta, el modelo habría sido entrenado con diez mezclas de webfonts, lo que lo haría útil para analizar el efecto de la diversidad de fuentes en un reconocedor CTC.
-- Fine-tuning sobre un dominio específico: con 87 M de parámetros, el modelo es lo bastante pequeño para reentrenarse en una única GPU consumer, por lo que puede adaptarse a un conjunto de fuentes o idiomas propio.
-- Baseline en comparativas académicas: puede emplearse como referencia de bajo coste en publicaciones que evalúen reconocedores ligeros frente a modelos Transformer de mayor tamaño.
-- Extracción de texto en capturas de interfaz web: si el modelo funciona como OCR, encajaría en pipelines de scraping o auditoría de accesibilidad sobre páginas renderizadas con fuentes estándar.
-- Docencia y experimentación: por su tamaño reducido y licencia MIT, es adecuado para prácticas de entrenamiento de modelos CTC o de evaluación de modelos de Hugging Face en cursos técnicos.
+- Reconocimiento de texto en documentos con tipografías web variadas: solo si el modelo resultase ser un OCR CTC, podría emplearse para extraer texto de capturas o PDFs con fuentes poco comunes; sin evaluación publicada no se puede garantizar su precisión.
+- Investigación en OCR o secuencias etiquetadas: útil como punto de partida para experimentos de un grupo de trabajo que conozca el contexto del autor.
+- Reproducción de experimentos de una serie interna ("exp39"): adecuado si otro equipo quiere replicar los resultados desde cero.
+- Generación de datos sintéticos de texto: no confirmado; el sufijo "llmgen" podría indicar generación de muestras, pero no hay evidencia.
+- Ajuste fino en tareas de reconocimiento de caracteres: posible si se dispusiera de la arquitectura y el preprocesado, que no están documentados.
+- Uso educativo sobre licencias y publicación de checkpoints: sirve como caso de estudio de un repositorio sin documentación, no como recurso listo para producción.
 
-En todos los casos, el uso práctico exige una validación previa por parte del usuario, ya que no existe documentación de rendimiento.
+Para cualquier otro caso de uso (atención al cliente, generación de código, agentes, etc.) no hay base técnica para recomendarlo.
 
 ## Benchmarks y rendimiento
-
-No se han publicado resultados de benchmarks en la informacion disponible.
+No se han publicado resultados de benchmarks en la información disponible. La model card no incluye ninguna sección de evaluación completada (todas las secciones de Evaluation, Results y Testing Data contienen "[More Information Needed]"). Tampoco hay comparaciones con modelos similares, métricas de precisión o curvas de entrenamiento.
 
 ## Requisitos de hardware
+No se dispone de requisitos oficiales. A partir del tamaño del repo (0,3 GB) y de los pesos en safetensors, las estimaciones meramente orientativas son:
 
-- VRAM estimada para inferencia: aproximadamente 0,35 GB en FP32 (87,3 M de parámetros × 4 bytes), unos 0,17 GB en FP16/BF16 y alrededor de 0,09 GB en INT8. Estas cifras son estimaciones por tamaño de pesos y no incluyen activaciones ni memoria del framework.
-- GPU recomendadas: cualquier GPU con al menos 1-2 GB de VRAM libre es suficiente en la práctica; no se requiere A100 ni H100.
-- Cabe holgadamente en GPU consumer: GTX 1650, RTX 3060, RTX 4090, e incluso en CPU para inferencia por lotes pequeños.
-- Opciones de despliegue: no hay información sobre compatibilidad con vLLM, llama.cpp, Ollama o TGI. Al ser un checkpoint en safetensors sin arquitectura declarada, lo más probable es que requiera cargar los pesos manualmente con PyTorch o mediante `transformers` si la arquitectura es compatible, extremo no confirmado.
+- Inferencia en precisión de punto flotante (FP32): aproximadamente 0,35 GB de VRAM solo para pesos, más memoria de activaciones y sobrecabecera.
+- Inferencia en FP16/BF16: aproximadamente 0,18 GB de pesos.
+- Cabe en cualquier GPU de consumo razonable (por ejemplo, RTX 3060, RTX 4060, RTX 4090) e incluso en CPU, siempre que la arquitectura real lo permita.
+- No obstante, la VRAM final depende del contexto y del tipo de entradas (texto o imagen), datos no disponibles.
+- Opciones de despliegue: no documentadas. No se publican pesos GGUF ni cuantizaciones, por lo que llama.cpp u Ollama no son aplicables directamente sin conversión propia. vLLM o TGI dependerían de que la arquitectura sea compatible, dato desconocido.
 - Latencia y throughput: no disponibles.
 
 ## Comparativa con modelos similares
+No es posible establecer una comparativa rigurosa porque no se conoce la tarea ni la arquitectura del modelo. La tabla siguiente resume la información disponible frente a modelos genéricos de tamaño parecido con documentación pública, a modo de referencia:
 
-No es posible establecer una comparativa rigurosa porque no se conoce la tarea exacta ni el rendimiento del modelo. A modo orientativo, se incluyen alternativas del mismo orden de magnitud en reconocimiento de texto y modelos ligeros:
+| Aspecto | Este modelo | Modelo tipo 80-100M documentado (referencia genérica) |
+|---|---|---|
+| Parámetros | 87,3 M | ~80-100 M |
+| Contexto | No disponible | Variable, típicamente 2k-8k |
+| Licencia | CC BY-NC-SA 4.0 | Variable (a menudo MIT o Apache 2.0) |
+| Idiomas | No disponibles | Declarados en su ficha |
+| Benchmarks | Ninguno publicado | Conjuntos habituales publicados |
+| Pipeline Hub | No disponible | Declarado |
 
-| Modelo | Parametros | Contexto | Rendimiento | Licencia | Disponibilidad |
-|---|---|---|---|---|---|
-| cyttic/exp39-ctc-webfonts10mix-hhdgeom-llmgen-1k | 87,3 M | no disponible | no disponible | MIT | Hugging Face (0 descargas) |
-| TrOCR-small (Microsoft) | ~62 M (encoder+decoder) | 384 tokens de imagen | Benchmarks publicados en el paper | MIT | Hugging Face, ampliamente usado |
-| PaddleOCR (modelos de reconocimiento ligeros) | ~5-15 M | secuencia variable | Benchmarks publicados por PaddlePaddle | Apache 2.0 | GitHub, Hugging Face |
-| EasyOCR (modelos CRAFT + reconocedor) | variable | no aplica | Benchmarks en el repo | Apache 2.0 | GitHub, PyPI |
-
-La comparación es solo estructural: el modelo de cyttic carece de métricas publicadas que permitan situarlo frente a estas alternativas.
+No se identifican modelos comparables concretos en la información proporcionada; se indica expresamente "no disponible" para la comparativa directa.
 
 ## Limitaciones y advertencias
-
-- Ausencia total de documentación: la model card es la plantilla por defecto y no describe el modelo, los datos ni el uso previsto.
-- Sin evaluación publicada: no hay métricas de precisión, robustez ni latencia, por lo que no puede recomendarse para producción sin una validación propia.
-- Riesgo de alucinación o errores de reconocimiento: si se trata de un modelo CTC, los errores típicos serían confusiones entre glifos similares y fallos ante tipografías no vistas; no hay datos que lo confirmen.
-- Sesgos desconocidos: al no documentarse la composición del dataset, no puede evaluarse el sesgo hacia determinadas fuentes, alfabetos o estilos.
-- Idiomas y cobertura de glifos no especificados: no hay garantía de que cubra caracteres no latinos o símbolos especiales.
-- Licencia MIT: permite uso comercial y modificación con atribución, pero el autor no ofrece garantías ni soporte.
-- Repositorio sin tracción: cero descargas y cero likes en el momento de la consulta, lo que reduce la probabilidad de que existan issues resueltos o comunidad de soporte.
-- Compatibilidad incierta con frameworks: al no declararse arquitectura, la carga con `transformers` u otras herramientas puede requerir trabajo manual.
-- Fecha de creación futura en los metadatos (2026-10-25): conviene verificar la integridad del repositorio antes de confiar en él.
+- Sesgos conocidos: no disponibles. El desconocimiento de los datos de entrenamiento impide evaluar sesgos.
+- Riesgo de alucinación: indeterminado; ni siquiera consta que el modelo genere texto.
+- Limitaciones de contexto o idioma: sin datos. No se declara ningún idioma soportado.
+- Restricción de licencia: la licencia CC BY-NC-SA 4.0 prohíbe el uso comercial y obliga a compartir bajo la misma licencia las obras derivadas. Cualquier integración en producto o servicio comercial está vetada sin permiso del autor.
+- Trazabilidad y reproducibilidad: la model card no está completada (la mayoría de secciones dicen "[More Information Needed]"), no hay articulado ni demostración, y el número de descargas y me gusta es cero, lo que sugiere que no hay una comunidad usando el modelo.
+- Idoneidad para producción: no recomendado. Sin evaluación publicada ni documentación de entradas/salidas, usar este modelo en un sistema productivo implica un riesgo elevado de comportamiento inesperado.
+- El tag `arxiv:1910.09700` es una plantilla de la model card (calculadora de emisiones), no una referencia técnica del modelo; no debe interpretarse como publicación científica asociada.
 
 ## Enlaces
-
-- Modelo en Hugging Face: https://huggingface.co/cyttic/exp39-ctc-webfonts10mix-hhdgeom-llmgen-1k
-- Paper de referencia citado en los tags (Lacoste et al., 2019, sobre impacto ambiental): https://arxiv.org/abs/1910.09700
-- Calculadora de impacto ambiental ML: https://mlco2.github.io/impact
-- No se han encontrado otros enlaces (papers, blogs, repos, demos) en la información disponible.
+- Hugging Face del modelo: https://huggingface.co/cyttic/exp39-ctc-webfonts10mix-hhdgeom-llmgen-1k
+- Perfil del autor en el Hub: https://huggingface.co/cyttic
+- Referencia citada en el tag del Hub (Lacoste et al., 2019): https://arxiv.org/abs/1910.09700
+- Calculadora de impacto de emisiones mencionada en la plantilla: https://mlco2.github.io/impact
+- Paper, repositorio de código, demo y dataset asociados: no disponibles.

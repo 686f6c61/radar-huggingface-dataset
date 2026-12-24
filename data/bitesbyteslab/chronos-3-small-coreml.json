@@ -46,8 +46,8 @@
   "removed": false,
   "removed_at": null,
   "removal_pattern": null,
-  "renamed_to": null,
-  "renamed_at": null,
+  "renamed_to": "bitsbyteslab/Chronos-3-Small-CoreML",
+  "renamed_at": "2026-12-24T02:44:44.175Z",
   "benchmarks": [],
   "sources": []
 }

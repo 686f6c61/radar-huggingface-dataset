@@ -2,106 +2,107 @@
 
 ## Resumen
 
-Hello-2B es un artefacto publicado en Hugging Face con el identificador `ling0907/hello-2b` que se presenta, segun su propia model card, como un "runtime conversacional agresivamente minimalista". No es un modelo de lenguaje en el sentido convencional: no contiene pesos, no tiene parametros, no tokeniza y no ejecuta decodificacion autorregresiva. Su implementacion consiste en un unico script de PowerShell (`hello2b.ps1`, 194 bytes) que acepta cualquier prompt y devuelve siempre la misma respuesta fija de dos caracteres chinos: `你好`.
+Hello-2B es un repositorio satírico publicado por el usuario ling0907 en Hugging Face que se presenta como un modelo de lenguaje conversacional, pero que en realidad implementa un script de PowerShell de 194 bytes sin pesos neuronales. Ante cualquier entrada del usuario devuelve siempre la misma cadena de dos caracteres chinos ("你好"). El propio autor lo describe como "un modelo sin parámetros" y admite explícitamente que no es una red neuronal ni un modelo de lenguaje de propósito general.
 
-El proyecto se describe explicitamente como un repositorio de broma ("this is a joke repo"). La model card incluye comparativas con Qwen2.5-7B-Instruct, Mistral-7B-Instruct-v0.3, Llama-3.1-8B-Instruct y DeepSeek-R1-Distill-Qwen-32B, pero aclara que dicha comparacion se centra unicamente en simplicidad de despliegue y comportamiento predecible del runtime, no en calidad de razonamiento, conocimiento o codigo. El nombre "2B" alude a los dos caracteres de salida, no a miles de millones de parametros.
+La relevancia del proyecto es exclusivamente humorística y educativa: sirve como caricatura de los benchmarks y de las comparativas infladas de modelos, y como recordatorio de que las etiquetas y metadatos de Hugging Face (pipeline text-generation, idiomas zh y en, licencia MIT) pueden aplicarse a artefactos que no son modelos de aprendizaje automático.
 
-Su relevancia practica es nula para tareas de IA, pero resulta ilustrativo como ejemplo de publicacion atipica en Hugging Face: un repositorio con licencia MIT, etiquetas de texto generativo y pipeline `text-generation` cuyo contenido real es un script de consola. Creado el 16 de diciembre de 2026, cuenta con 0 descargas y 1 like en el momento de la consulta.
+Conviene advertir al lector de que, pese al nombre "2B" y a las etiquetas que sugieren un modelo de 2.000 millones de parámetros, las cifras citadas por el autor (0 parámetros, 0 bytes de pesos) y la naturaleza del artefacto no corresponden a ningún modelo entrenado.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | No aplica: script de PowerShell con respuesta fija (no es una red neuronal) |
-| Parametros totales | 0 |
-| Parametros activos | No aplica |
-| Longitud de contexto | No disponible (no hay ventana de contexto; no procesa el prompt) |
-| Tipos de cuantizacion | No aplica (no hay pesos) |
-| Idiomas soportados | Chino (zh) y ingles (en) segun las etiquetas del repositorio; la salida es siempre `你好` |
+| Arquitectura | No aplicable: script de PowerShell de 194 bytes, sin red neuronal ni pesos |
+| Parametros totales | 0 (según el autor) |
+| Parametros activos | No aplicable |
+| Longitud de contexto | No disponible (no hay ventana de contexto; entrada ignorada) |
+| Tipos de cuantizacion | No disponible (no hay pesos que cuantizar) |
+| Idiomas soportados | Etiquetados como zh y en; la única salida real es la cadena china "你好" |
 | Licencia | MIT |
-| Formato de pesos | No disponible: no existen pesos; el artefacto es un script `.ps1` de 194 bytes |
+| Formato de pesos | No disponible (0 bytes de pesos; el artefacto es un archivo .ps1) |
 
 ## Arquitectura y entrenamiento
 
-No existe arquitectura de red neuronal ni proceso de entrenamiento. El artefacto es un script de PowerShell que lee la entrada del usuario en un bucle de consola y escribe la cadena fija `你好` en cada turno, hasta que el usuario introduce `/exit`. No hay tokenizador, no hay capa de embedding, no hay mecanismo de atencion ni cabezal de salida.
+No existe arquitectura de aprendizaje automático. El artefacto es un script `hello2b.ps1` que lee la entrada del usuario en un bucle de consola y, para cualquier prompt, imprime la cadena fija `你好` hasta que el usuario escribe `/exit`. No hay tokenización, ni decodificación autorregresiva, ni pasos de generación más allá de una única operación de salida fija, según la propia model card.
 
-La model card no reporta datos de entrenamiento, tokens procesados, composicion de dataset ni tecnicas de alineacion como RLHF o DPO, porque el artefacto no ha sido entrenado. Las unicas metricas tecnicas publicadas son de latencia y consumo de recursos del propio script: arranque en frio de entre 968 ms y 1062 ms (dominado por el inicio de `powershell.exe`), latencia en caliente de aproximadamente 0,85 ms por turno, throughput de unas 1177 interacciones por segundo (2354 caracteres de salida por segundo) y un conjunto de trabajo de unos 76 MB, practicamente todo atribuible al proceso anfitrion de PowerShell.
+Tampoco hubo entrenamiento: el autor indica que no hay pesos, ni dataset, ni proceso de RLHF o DPO. Los metadatos del repositorio (pipeline `text-generation`, librería `other`, etiquetas de PowerShell, Windows, automatización y scripts de consola) describen correctamente el artefacto como una demostración de consola, no como un modelo.
 
 ## Capacidades
 
-- Aceptar entrada del usuario por consola en un bucle interactivo.
-- Devolver de forma determinista la cadena fija `你好` ante cualquier prompt.
-- Ejecutarse localmente en Windows con PowerShell, sin conexion a internet una vez disponible el script.
-- No requiere descarga de pesos, entorno Python, CUDA ni controladores de GPU.
-- No comprende prompts, no razona, no recupera conocimiento, no escribe codigo y no genera respuestas variadas.
-- No dispone de tool calling, function calling, soporte de agentes, razonamiento multi-paso, modo thinking, vision ni audio.
-- No realiza tokenizacion ni decodificacion autorregresiva; la generacion consiste en una unica operacion de escritura fija.
+- Aceptar texto introducido por el usuario en una consola de PowerShell.
+- Devolver siempre la misma salida de dos caracteres chinos ("你好"), con consistencia del 100 % según el autor.
+- Ejecutarse localmente sin conexión a Internet una vez disponible el script.
+- Funcionar sin descarga de pesos, sin entorno Python, sin CUDA y sin GPU.
+- Terminar la sesión al introducir `/exit`.
+- No realiza razonamiento, recuperación de conocimiento, generación de código, matemáticas, visión ni tool calling.
+- No soporta agentes, razonamiento multi-paso ni capacidades multilingües efectivas.
+- No dispone de modo de razonamiento ni de etiquetas think.
 
 ## Casos de uso
 
-- Prueba de humo de entornos PowerShell: el script sirve para verificar que una sesion de consola arranca, lee entrada estandar y escribe salida, con un coste de configuracion minimo.
-- Docencia sobre publicacion de artefactos en Hugging Face: permite ilustrar como se sube un repositorio con etiquetas de `text-generation` cuyo contenido no es un modelo, y discutir las implicaciones para el descubrimiento y la filtracion de repositorios.
-- Ejemplo de benchmark de latencia de shell: sus mediciones de arranque en frio (968-1062 ms) y latencia en caliente (~0,85 ms/turno) pueden usarse como referencia para separar el coste del interprete del coste del script en pruebas de rendimiento de automatizacion en Windows.
-- Demostracion de runtime deterministico: en escenarios donde se necesita una salida invariante para validar pipelines de captura de stdout, el script ofrece un comportamiento 100% consistente.
-- Prueba de integracion de scripts `.ps1` en flujos de automatizacion de consola: util para comprobar el manejo de bucles interactivos, lectura de lineas y salida por stdout en herramientas de CI sobre Windows.
-- Ejemplo negativo en evaluaciones de modelos: puede emplearse como caso de control en auditorias de repositorios para detectar publicaciones que no cumplen las expectativas de la etiqueta `text-generation`.
+- Prueba de humo de entornos Windows con PowerShell: verificar que la consola y la política de ejecución de scripts funcionan antes de desplegar herramientas reales; el coste de arranque (~1 s) aísla el comportamiento del host.
+- Material docente sobre escepticismo ante metadatos: ilustrar cómo una ficha de Hugging Face puede etiquetarse como `text-generation` y `zh, en` sin contener un modelo real, útil en talleres sobre evaluación crítica de repositorios.
+- Ejemplo reproducible de medición de latencia de arranque de PowerShell vs. bucle en caliente: el autor reporta ~968-1.062 ms de arranque en frío y ~0,85 ms por turno en régimen estable, lo que sirve para calibrar herramientas de profiling de consola.
+- Stub de un bot de consola en pruebas de integración de interfaces: sustituir un chatbot real por una respuesta determinista y verificable (`你好`) para comprobar el bucle de lectura/escritura de la interfaz sin dependencias externas.
+- Demostración de scripts de consola con consumo de memoria mínimo: el autor mide ~76 MB de working set / ~57 MB privados, útil para comparar el coste base de un proceso PowerShell frente a un runtime de inferencia.
+- Ejercicio de documentación y publicación en Hugging Face: el repositorio incluye ficha bilingüe (inglés y chino), portada e insignias, y sirve como plantilla de estructura de model card para talleres de publicación.
 
 ## Benchmarks y rendimiento
 
-La model card no publica resultados de benchmarks de calidad (MMLU, HumanEval, GSM8K u otros). Los unicos datos numericos disponibles son mediciones de latencia y recursos del script, recogidas en la maquina Windows del autor con PowerShell 5.1:
+El autor no publica benchmarks de calidad de tarea (MMLU, HumanEval, GSM8K u otros). Sus únicas mediciones son de latencia, throughput y memoria en su máquina Windows (PowerShell 5.1, script de 194 bytes):
 
-| Metrica | Hello-2B (medido) | Notas |
-|---|---:|---|
-| Arranque en frio, primer turno (10 ejecuciones) | min 968 ms, mediana 1062 ms | Dominado por el inicio de `powershell.exe`; una sesion vacia cuesta ~1041 ms, por lo que la carga del "modelo" anade ~0 ms |
-| Latencia en regimen estable por turno | ~0,85 ms/turno | Sesion en caliente, 500 turnos, sin arranque |
-| Throughput en regimen estable | ~1177 turnos/s (~2354 caracteres de salida/s) | Caracteres de salida, no tokens de modelo |
-| Tiempo de carga del modelo | 0 s | No hay pesos que cargar |
-| Tiempo hasta el primer texto generado | Inmediato tras el envio de la entrada (en caliente), sujeto al coste del shell | Sin bucle de generacion de tokens |
-| Pasos de generacion | 1 operacion fija de salida | Sin decodificacion autorregresiva |
-| Longitud de salida | 2 caracteres chinos | Determinista por diseno |
-| Memoria en ejecucion | ~76 MB working set / ~57 MB privados | Practicamente todo el proceso anfitrion de PowerShell; el script ocupa 194 bytes |
-| Tokens por segundo | No aplica | No tokeniza ni genera tokens de modelo |
+| Metrica | Hello-2B (medido por el autor) | Nota |
+|---|---|---|
+| Arranque en frio, primer turno (10 ejecuciones) | min 968 ms, mediana 1.062 ms | Dominado por el arranque de `powershell.exe`; una sesión vacía cuesta ~1.041 ms |
+| Latencia por turno en regimen estable | ~0,85 ms/turno | Una sesión caliente, 500 turnos, sin contar arranque |
+| Throughput en regimen estable | ~1.177 turnos/s (~2.354 caracteres/s de salida) | Caracteres de salida, no tokens; no hay tokenización |
+| Tiempo de carga del modelo | 0 s | No hay pesos |
+| Longitud de salida | Exactamente 2 caracteres chinos | Determinista por diseño |
+| Memoria en ejecución | ~76 MB working set / ~57 MB privados | Casi todo es el proceso host de PowerShell |
+| Tokens por segundo | No aplicable | No tokeniza ni genera tokens |
 
-No se han publicado resultados de benchmarks de calidad en la informacion disponible.
+El autor advierte explícitamente de que no publica cifras fabricadas de tokens por segundo y que las suyas deben remedirse en el hardware del usuario. Cualquier cifra de calidad de tarea sería inexistente: el modelo no comprende los prompts.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: 0 bytes; no se requiere GPU.
-- GPU recomendadas: no aplica; el artefacto no usa aceleracion por hardware.
-- Cabe en cualquier equipo con Windows y PowerShell, incluidos equipos sin GPU dedicada.
-- Opciones de despliegue: ejecucion directa del script `hello2b.ps1` en PowerShell 5.1 o superior; no hay integracion con vLLM, llama.cpp, Ollama ni TGI porque no existen pesos que servir.
-- Memoria en ejecucion: aproximadamente 76 MB de working set y 57 MB privados, atribuibles al proceso de PowerShell.
-- Latencia: arranque en frio de 968-1062 ms (mediana 1062 ms) y ~0,85 ms por turno en regimen estable; throughput de ~1177 turnos/s segun las mediciones del autor.
+- VRAM: no requiere GPU (0 bytes de pesos según el autor).
+- GPU recomendadas: ninguna; el artefacto se ejecuta en CPU como script de PowerShell.
+- Cabe en cualquier equipo (consumer o no) con Windows y PowerShell; no depende de GPU ni de CUDA.
+- Opciones de despliegue: ejecución directa del archivo `hello2b.ps1` en PowerShell. No es aplicable vLLM, llama.cpp, Ollama ni TGI porque no hay modelo ni pesos.
+- Latencia: ~968-1.062 ms de arranque en frío en el equipo del autor (PowerShell 5.1) y ~0,85 ms/turno en caliente.
+- Throughput: ~1.177 turnos/s en régimen estable y ~2.354 caracteres/s de salida (medido por el autor, no en tokens).
+- Memoria: ~76 MB de working set / ~57 MB privados, prácticamente todo el proceso host.
 
 ## Comparativa con modelos similares
 
-La model card incluye una comparativa con modelos abiertos ampliamente conocidos, pero restringida a simplicidad de despliegue y comportamiento del runtime. No compara calidad de razonamiento, conocimiento ni codigo. Los datos de los modelos alternativos son cualitativos ("multi-GB", "variable-length text") y no mediciones en hardware identico.
+El autor propone una comparativa de despliegue frente a modelos abiertos reales (Qwen2.5-7B-Instruct, Mistral-7B-Instruct-v0.3, Llama-3.1-8B-Instruct y DeepSeek-R1-Distill-Qwen-32B), y advierte de que es una comparación de simplicidad de despliegue y comportamiento predecible, no de calidad de tarea. No existen modelos comparables en la misma categoría (script fijo de consola) que se conozcan a partir de la información disponible.
 
-| Modelo | Stack de despliegue tipico | Descarga de pesos | Planificacion de hardware | Complejidad de configuracion | Comportamiento de salida |
-|---|---|---:|---|---|---|
-| Hello-2B | PowerShell | 0 bytes | Sin GPU | Un archivo `.ps1` | Siempre `你好` |
-| Qwen2.5-7B-Instruct | Runtime de modelo + archivos | Multi-GB | Revisar RAM/VRAM | Configuracion de runtime y modelo | Texto de longitud variable |
-| Mistral-7B-Instruct-v0.3 | Runtime de modelo + archivos | Multi-GB | Revisar RAM/VRAM | Configuracion de runtime y modelo | Texto de longitud variable |
-| Llama-3.1-8B-Instruct | Runtime de modelo + archivos | Multi-GB | Revisar RAM/VRAM | Configuracion de runtime y modelo | Texto de longitud variable |
-| DeepSeek-R1-Distill-Qwen-32B | Runtime de modelo + archivos | Bastante mayor | Mas exigente | Runtime, modelo y hardware | Salida de razonamiento de longitud variable |
+| Modelo | Entorno de despliegue | Descarga de pesos | Hardware | Complejidad de setup | Comportamiento de salida |
+|---|---|---|---|---|---|
+| Hello-2B | PowerShell | 0 bytes | Sin GPU | Un archivo .ps1 | Siempre `你好` |
+| Qwen2.5-7B-Instruct | Runtime + archivos del modelo | Varios GB | Revisar RAM/VRAM | Setup de runtime y modelo | Texto de longitud variable |
+| Mistral-7B-Instruct-v0.3 | Runtime + archivos del modelo | Varios GB | Revisar RAM/VRAM | Setup de runtime y modelo | Texto de longitud variable |
+| Llama-3.1-8B-Instruct | Runtime + archivos del modelo | Varios GB | Revisar RAM/VRAM | Setup de runtime y modelo | Texto de longitud variable |
+| DeepSeek-R1-Distill-Qwen-32B | Runtime + archivos del modelo | Mucho mayores | Más exigente | Runtime, modelo y hardware | Razonamiento de longitud variable |
 
-Los tamanos y requisitos de los modelos alternativos varian segun precision, cuantizacion, formato y runtime. La comparativa es de alto nivel y no constituye una ejecucion de benchmark en hardware identico.
+Nota del autor: los tamaños y requisitos varían según precisión, cuantización, formato y runtime; la tabla es una comparación de alto nivel, no ejecutada sobre hardware idéntico.
 
 ## Limitaciones y advertencias
 
-- No es un modelo de lenguaje: no contiene pesos, no tokeniza y no infiere. No debe usarse para generacion de texto, razonamiento, codigo, matematicas ni recuperacion de conocimiento.
-- La salida es invariante (`你好`) con independencia del prompt, por lo que no existe riesgo de alucinacion en el sentido habitual, pero tampoco utilidad informativa.
-- La model card declara explicitamente que el repositorio es una broma ("this is a joke repo") y que la seccion "Hall of Fame" es inventada.
-- Las etiquetas del repositorio (`text-generation`, `powershell`, `windows`, `console-script`, `automation`) pueden inducir a error en busquedas automatizadas o en pipelines de descubrimiento de modelos; conviene filtrarlo.
-- La licencia MIT permite uso comercial y modificacion, pero el artefacto no aporta funcionalidad de IA sobre la que construir.
-- Depende de Windows y PowerShell; no es portable a Linux o macOS sin reescribir el script.
-- Las mediciones de latencia y memoria proceden de un unico equipo Windows del autor y no son extrapolables a otros entornos.
-- No dispone de soporte multilingue real: aunque las etiquetas declaran zh y en, la unica salida es una cadena fija en chino.
+- No es un modelo de lenguaje: no comprende prompts, no razona, no recupera conocimiento, no escribe código ni genera respuestas variadas; es una demostración de respuesta fija.
+- El nombre "2B" y la etiqueta `text-generation` son engañosos: no existen 2.000 millones de parámetros ni pesos descargables.
+- No tiene ventana de contexto efectiva: la entrada se ignora sistemáticamente.
+- La salida es determinista y monosilábica en caracteres chinos, por lo que cualquier uso productivo real falta a su propósito.
+- La licencia MIT permite uso comercial del script sin restricciones, pero eso no lo convierte en un componente válido para tareas de IA.
+- Consumo de memoria y latencia dependen del host de PowerShell (arranque de ~1 s); las cifras de rendimiento citadas se midieron en el equipo del autor con PowerShell 5.1.
+- La model card incluye secciones abiertamente ficticias (por ejemplo, un "Hall of Fame" inventado) y el propio autor reconoce que es un repositorio broma: no debe citarse como benchmark ni como evidencia de capacidades.
+- Riesgo de confusión en catálogos y pipelines de descubrimiento que filtren por pipeline o etiquetas de idioma: conviene excluirlo de listas de modelos evaluables.
 
 ## Enlaces
 
 - Repositorio en Hugging Face: https://huggingface.co/ling0907/hello-2b
-- README en chino referenciado en la model card: `readme-zh.md` (ruta relativa dentro del repositorio)
-- Script de ejecucion referenciado en la model card: `hello2b.ps1` (ruta relativa dentro del repositorio)
-- Licencia MIT referenciada en la model card: `LICENSE` (ruta relativa dentro del repositorio)
-- No se han encontrado en la busqueda web papers, blogs, repositorios adicionales ni demos asociados a este artefacto.
+- Ficha en chino mencionada en la model card: `readme-zh.md` dentro del repositorio
+- Imagen de portada mencionada: `assets/cover.png` dentro del repositorio
+- Script de ejecución mencionado: `hello2b.ps1` dentro del repositorio
+- Autor: ling0907 (https://huggingface.co/ling0907)
+- No se han encontrado papers, blogs, demos ni otros enlaces en la información disponible.

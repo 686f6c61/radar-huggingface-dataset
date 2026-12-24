@@ -2,87 +2,99 @@
 
 ## Resumen
 
-Field-coder-v7 es un modelo publicado en Hugging Face por el usuario namansoniii bajo licencia Apache 2.0. La model card asociada es practicamente vacia: unicamente declara la licencia, sin descripcion del modelo, arquitectura, datos de entrenamiento ni capacidades. El repositorio no registra descargas ni likes en el momento de la consulta, y la fecha de creacion y actualizacion es la misma (20 de diciembre de 2026), lo que sugiere una publicacion reciente y sin actividad posterior.
+Field Coder v7 es un modelo especializado en programación creativa, desarrollado por Naman Soni (namansoniii) a partir del modelo base Qwen/Qwen3-4B de Alibaba Cloud. Su propósito es generar código nativo para el entorno Infinite: shaders GLSL y de píxel, DSP de audio (efectos, filtros), primitivas y modificadores 3D paramétricos, scripts Sketch/Sketch 3D y parches de grafos de nodos en formato `.inf`. Se publica como un único GGUF Q4_K_M fusionado de 2,33 GiB, sin LoRAs externos, y está diseñado para ejecutarse de forma offline sobre Apple Silicon Metal o Windows/Linux con Vulkan mediante `llama.cpp`.
 
-Por el nombre ("field-coder") y la ausencia de cualquier otra especificacion, no es posible confirmar si se trata de un modelo orientado a generacion de codigo, a un ajuste fino sobre una base existente o a un experimento personal. Tampoco hay informacion sobre parametros, contexto o formato de pesos. Esta ficha documenta lo unico verificable (identificador, autor, licencia y metadatos del repositorio) y marca explicitamente como "no disponible" todo aquello que la informacion proporcionada no cubre.
+Con un total de 4.022.468.096 parámetros en los metadatos del Hub, el modelo es una adaptación (CPT + SFT + DPO) del transformer de 4B de Qwen3, orientada a dominios muy concretos en los que el modelo base no tiene cobertura. Es relevante porque sustituye versiones previas con licencia no comercial (Qwen2.5-Coder-3B-Instruct) por una base Apache 2.0, y porque asegura la corrección sintáctica mediante un compilador real de `Infinite.app` con oráculos de audio y visuales, alcanzando un 66,7 % de aciertos en `bench_v3` y un 61,2 % en el conjunto total de 152 tareas, frente al 54,2 % de su versión previa v5.1.
 
-La relevancia practica actual es limitada: sin model card, sin benchmarks y sin actividad en el repositorio, no hay evidencia publica que permita recomendar su uso en produccion ni compararlo con alternativas consolidadas.
+## Especificaciones técnicas
 
-## Especificaciones tecnicas
-
-| Parametro | Valor |
+| Parámetro | Valor |
 |---|---|
-| Arquitectura | no disponible |
-| Parametros totales | no disponible |
-| Parametros activos | no disponible |
-| Longitud de contexto | no disponible |
-| Tipos de cuantizacion | no disponible |
-| Idiomas soportados | no disponible |
-| Licencia | apache-2.0 |
-| Formato de pesos | no disponible |
+| Arquitectura | Transformer denso (derivado de Qwen/Qwen3-4B) |
+| Parámetros totales | 4.022.468.096 (pesos completos según metadatos del Hub) |
+| Parámetros activos | No aplica (modelo denso) |
+| Longitud de contexto | 8.192 tokens (recomendado; reducido a 4.096 en los packs de Infinite) |
+| Tipos de cuantización | GGUF Q4_K_M (publicado); la cuantización depende de `llama.cpp` |
+| Idiomas soportados | Inglés (`en` según la model card; el campo de idiomas del Hub no está disponible) |
+| Licencia | Apache 2.0 |
+| Formato de pesos | GGUF (archivo único fusionado, 2.497.280.448 bytes / 2,33 GiB) |
 
 ## Arquitectura y entrenamiento
 
-No se ha publicado informacion sobre la arquitectura del modelo en la model card ni en los metadatos del repositorio. Se desconoce si emplea un transformer denso, una arquitectura MoE, un modelo hibrido o cualquier otra variante, asi como el numero de parametros y la longitud de contexto soportada.
+El modelo parte del transformer denso Qwen/Qwen3-4B (Apache 2.0) y se adapta mediante tres fases: continuo pre-entrenamiento (CPT) con 1,56 millones de tokens durante 1 época en `bf16` con atención `sdpa`, entrenamiento supervisado (SFT) con 6.327 ejemplos de entrenamiento y 318 de validación a lo largo de 3 épocas con empaquetado por longitud (eficiencia de empaquetado del 96,8 %), y un ajuste DPO de 80 pares verificados pass/fail durante 1 época con `beta = 0.1` y `lr = 1e-5`. En DPO se precomputaron log-probabilidades de referencia ancladas a `adapter_sft_best`, corrigiendo el colapso que sufrió la versión v5.1 al partir de la base sin anclar.
 
-Tampoco hay datos sobre el proceso de entrenamiento: numero de tokens, composicion del dataset, tecnicas de alineacion (RLHF, DPO, SFT) o innovaciones tecnicas como decodificacion especulativa o atencion lineal. Toda esta informacion debe considerarse no disponible.
+El corpus de entrenamiento se limita a repositorios de código abierto con licencias permisivas (MIT, Apache 2.0, BSD, Unlicense): DaisySP, airwindows, eurorack, faustlibraries, q, signalsmith-dsp, stk, google/filament, BabylonJS, KhronosGroup/glTF-Sample-Renderer, three.js, evanw/webgl-water, ashima/webgl-noise y bibliotecas `glsl-*`, además de los esquemas exactos de los 405 nodos de Infinite (incluidos bloques `describe.json`). El SFT incorpora pares «gold» que usan `tanh()` nativo y trazas verificadas de profesor. Los resultados de entrenamiento reportados son `avg_loss = 0.9383` en CPT, `best val_loss = 0.0850` en SFT (época 2) y `acc = 0.950`, `loss = 0.1714` en DPO.
 
 ## Capacidades
 
-- Generacion de texto: no confirmada; la model card no describe capacidades.
-- Generacion de codigo: no confirmada, aunque el nombre del modelo sugiere un enfoque hacia codigo; no hay evidencia documentada.
-- Razonamiento y matematicas: no disponible.
-- Soporte de tool calling / function calling: no disponible.
-- Soporte de agentes y razonamiento multi-paso: no disponible.
-- Capacidades multilingues: no disponibles; el campo de idiomas del repositorio aparece vacio.
-- Capacidades especiales (modo thinking, vision, audio): no disponibles.
+- Generación de código nativo para Infinite: DSP de campo (filtros, osciladores, saturación `tanh()`), shaders GLSL y de píxel, primitivas y modificadores 3D paramétricos, scripts Sketch/Sketch 3D y parches de grafo `.inf`.
+- Generación de descripciones de nodo y esquemas `describe.json` para los 405 nodos del entorno.
+- Soporte multilingüe limitado al inglés (el modelo base Qwen3 es multilingüe, pero el ajuste se ha realizado en inglés).
+- Capacidad de «thinking» heredada de Qwen3: el modelo puede emitir un prefijo con etiquetas think vacías que conviene eliminar en el cliente.
+- No se documenta soporte explícito de tool calling, function calling ni uso como agente multi-paso en la información disponible.
+- No se documentan capacidades de visión, audio de entrada ni multimodalidad; el «audio» de las etiquetas hace referencia a código DSP generado, no a percepción de audio.
 
 ## Casos de uso
 
-- Evaluacion experimental en entornos de desarrollo: el modelo puede descargarse desde Hugging Face para inspeccionar sus pesos y determinar su naturaleza real (tamano, arquitectura, tokenizador) antes de plantear cualquier uso.
-- Pruebas de integracion en pipelines de generacion de codigo: si finalmente se confirma que es un modelo de codigo, podria probarse en tareas de autocompletado o generacion de funciones, siempre con validacion manual previa.
-- Investigacion sobre modelos publicados sin documentacion: sirve como caso de estudio sobre la importancia de una model card completa para la reproducibilidad.
-- Prototipado interno no critico: uso acotado en experimentos donde el fallo del modelo no tenga consecuencias, dado que no hay benchmarks ni garantias de calidad.
-- Analisis de licencias en entornos corporativos: la licencia Apache 2.0 permite uso comercial, pero la ausencia de documentacion obliga a una revision legal y tecnica adicional antes de adoptarlo.
-- Fine-tuning exploratorio: si el formato de pesos resulta compatible con herramientas estandar, podria servir como base para ajustes finos experimentales, aunque sin garantias de rendimiento.
+- Síntesis de DSP para plugins de audio: generar cadenas de filtros, osciladores y saturadores `tanh()` en el formato nativo de Infinite para prototipar efectos rápidamente sin escribir código C++ manual.
+- Creación de shaders GLSL y de píxel: producir fragment shaders con ruido, iluminación o agua procedural que compilen directamente en `Infinite.app` y revisarlos con el oráculo visual.
+- Prototipado de escenas 3D paramétricas: generar primitivas SDF, modificadores y materiales PBR a partir de una descripción textual, aprovechando el 82,7 % de compilación en el conjunto de test de `bench_v3`.
+- Automatización de parches `.inf` en grafos de nodos: describir un flujo de señales y obtener el JSON del parche; adecuado para usuarios de Infinite que iteran sobre patches simples (con la caveat de los fallos documentados en `propose`).
+- Entorno educativo de programación creativa: ejecución local offline en portátiles Apple Silicon para demostraciones de DSP y gráficos sin depender de API en la nube.
+- Generación de código de referencia en un pipeline de CI: compilar cada salida con el compilador de `Infinite.app` en modo headless para filtrar automáticamente las generaciones inválidas antes de publicarlas.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible.
+Evaluación con el compilador headless de `Infinite.app` y oráculos de audio/visual:
+
+| Modelo | `bench_v3` dev (39) | `bench_v3` test (81) | `bench_v3` total (120) | `bench_v4` hard (32) | Total 152 |
+|---|---:|---:|---:|---:|---:|
+| `1.5B v3` | — | 17/81 (21,0 %) | — | — | — |
+| `3B v3.1` | 22/39 (56,4 %) | — | — | — | — |
+| `v5.1` (DPO previo) | 23/39 (59,0 %) | 42/81 (51,9 %) | 65/120 (54,2 %) | — | — |
+| `v6_sft` | 28/39 (71,8 %) | 47/81 (58,0 %) | 75/120 (62,5 %) | — | — |
+| `v7_sft` | 28/39 (71,8 %) | 49/81 (60,5 %) | 77/120 (64,2 %) | 14/32 (43,8 %) | 91/152 (59,9 %) |
+| **`v7_dpo` (esta versión)** | **29/39 (74,4 %)** | **51/81 (63,0 %)** | **80/120 (66,7 %)** | 13/32 (40,6 %) | **93/152 (61,2 %)** |
+| `Haiku 5.5 + C4` (referencia cloud) | 30/39 (76,9 %) | — | — | — | — |
+
+Desglose por dominio de `v7_dpo` (una sola pasada, sin bucle de reparación):
+- `bench_v3` dev: 3d 3/8, graph 6/8, real 7/7, sound 7/8, visual 6/8; compilación 36/39 (92,3 %).
+- `bench_v3` test: 3d 14/17, graph 4/17, real 10/13, sound 11/17, visual 12/17; compilación 67/81 (82,7 %).
+- `bench_v4` hard: 3d 4/6, graph 1/6, sound 5/11, visual 3/9; compilación 20/32 (62,5 %).
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible; depende del tamano del modelo, que no se ha publicado.
-- GPU recomendadas: no disponible.
-- Compatibilidad con GPU de consumo: no disponible.
-- Opciones de despliegue (vLLM, llama.cpp, Ollama, TGI): no disponible; no se conoce el formato de pesos.
-- Latencia y throughput estimados: no disponible.
+- VRAM: con la cuantización Q4_K_M publicada (2,33 GiB de pesos), el consumo de memoria residente (RSS) medido es de aproximadamente 2,95 GiB con `ctx=8192`; se reduce con `ctx=4096`.
+- RAM recomendada: 16 GB; los portátiles de 8 GB pueden sufrir paginación severa.
+- GPUs: probado en Apple Silicon Metal con `ngl=99`; en Windows/Linux funciona por Vulkan mediante `llama.cpp b12774`. No se han publicado pruebas específicas en A100, H100 ni RTX 4090, aunque por tamaño cabe holgadamente en cualquier GPU consumer con al menos 4 GB de VRAM dedicada.
+- Despliegue: `llama.cpp` (recomendado, incluido `llama-server`), Ollama; no se ha documentado vLLM ni TGI para este GGUF.
+- Latencia/throughput: no disponible; el autor indica que la ejecución solo en CPU funciona más lenta que en Metal/Vulkan.
+- Comando de ejemplo: `llama-server -m field-coder-v7-dpo-q4_k_m.gguf -c 8192 -ngl 99 --port 8099`.
 
 ## Comparativa con modelos similares
 
-No es posible establecer una comparativa fiable porque se desconocen los parametros, el contexto y el rendimiento del modelo. A modo de referencia de categoria, se listan alternativas consolidadas para generacion de codigo, sin que ello implique equivalencia tecnica:
+| Modelo | Parámetros | Contexto | Rendimiento en la tarea | Licencia | Disponibilidad |
+|---|---|---|---|---|---|
+| **Field Coder v7** | 4,0 B | 8.192 | 66,7 % en `bench_v3`; 61,2 % total 152 | Apache 2.0 | GGUF en Hugging Face |
+| Field Coder v7 SFT | 4,0 B | 8.192 | 64,2 % en `bench_v3`; 59,9 % total | Apache 2.0 | No publicado como GGUF independiente |
+| Qwen3-4B (base) | 4,0 B | hasta 131.072 en el modelo base | No disponible para estas tareas (sin esquemas de Infinite) | Apache 2.0 | Hugging Face oficial |
+| Claude Haiku 5.5 + C4 | no disponible | no disponible | 76,9 % en `bench_v3` dev | Proprietaria | API en la nube |
 
-| Modelo | Parametros | Contexto | Licencia | Disponibilidad |
-|---|---|---|---|---|
-| field-coder-v7 | no disponible | no disponible | Apache 2.0 | Hugging Face |
-| CodeLlama (Meta) | 7B / 13B / 34B / 70B | hasta 100k en variantes | Llama 2 custom | Hugging Face |
-| Qwen2.5-Coder | 0.5B a 32B | hasta 128k en variantes | Apache 2.0 (segun variante) | Hugging Face |
-| DeepSeek-Coder | 1.3B a 33B | hasta 128k en variantes | Licencia propia / MIT segun variante | Hugging Face |
-
-La comparativa es meramente orientativa: no hay datos de field-coder-v7 que permitan contrastar parametros, contexto o calidad.
+La comparativa directa con modelos generales no es significativa porque el modelo base no conoce los esquemas de nodos de Infinite; la única referencia apta para el mismo banco es la variante `v7_sft` y la referencia cloud `Haiku 5.5 + C4`.
 
 ## Limitaciones y advertencias
 
-- Ausencia total de model card: no hay descripcion de arquitectura, datos de entrenamiento ni capacidades, lo que impide evaluar el modelo con rigor.
-- Sesgos conocidos: no disponibles; sin informacion sobre el dataset de entrenamiento no se pueden identificar sesgos.
-- Riesgo de alucinacion: no evaluado; no existen benchmarks ni pruebas publicadas.
-- Limitaciones de contexto o idioma: no disponibles; el campo de idiomas del repositorio esta vacio.
-- Restricciones de licencia: la licencia Apache 2.0 permite uso comercial, modificacion y redistribucion con atribucion, pero el autor no ha documentado obligaciones adicionales ni procedencia de los datos de entrenamiento.
-- Caveat para produccion: sin documentacion, sin descargas ni validacion comunitaria, no se recomienda su uso en entornos productivos.
-- Repositorio sin actividad: cero descargas y cero likes en el momento de la consulta; no hay evidencia de mantenimiento.
-- Fecha de creacion y actualizacion identicas (20 de diciembre de 2026), lo que sugiere que no ha habido revisiones posteriores.
+- Edición de grafos y `propose` JSON: la generación de parches `.inf` en una sola pasada puede alucinar nombres de nodos o referencias `$0.index`; el rendimiento en `graph` es bajo (4/17 en test, 1/6 en `v4`).
+- Shaders complejos de múltiples etapas: las tareas duras de `field-pixel` en `bench_v4` fallan la compilación en una sola pasada en 4-5 de cada 9 casos y requieren el bucle de reparación del compilador de Infinite.
+- Requiere `tanh()` nativo: las salidas de DSP emplean con frecuencia saturación suave `tanh()`, soportada solo en builds de Infinite con `SampleOp::Tanh`.
+- Sesgos: no se documentan sesgos específicos, pero al estar ajustado sobre corpus de audio DSP y gráficos de código abierto, su cobertura fuera de esos dominios es muy limitada.
+- Multilingüe: solo inglés; el rendimiento en castellano no está evaluado.
+- Prefijo de razonamiento: Qwen3 puede emitir etiquetas think vacías que el cliente debe eliminar para evitar ruido en la salida.
+- Licencia: Apache 2.0 permite uso comercial, pero el modelo base Qwen3-4B conserva la atribución de Alibaba Cloud; el corpus de entrenamiento se restringió a licencias permisivas, aunque no se detalla el proceso de filtrado caso por caso.
 
 ## Enlaces
 
-- Hugging Face: https://huggingface.co/namansoniii/field-coder-v7
-- No se han encontrado otros enlaces (papers, blogs, repositorios o demos) en la informacion proporcionada.
+- Modelo en Hugging Face: https://huggingface.co/namansoniii/field-coder-v7
+- Modelo base: https://huggingface.co/Qwen/Qwen/Qwen3-4B (https://huggingface.co/Qwen/Qwen3-4B)
+- Repositorio previo del autor: https://huggingface.co/namansoniii/field-coder
+- Sitio del autor: https://infinitedevices.org

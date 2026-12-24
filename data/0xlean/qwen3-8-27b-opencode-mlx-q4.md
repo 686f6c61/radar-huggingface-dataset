@@ -1,106 +1,80 @@
 # 0xlean/Qwen3.8-27B-OpenCode-MLX-Q4
 
 ## Resumen
+Qwen3.8-27B-OpenCode-MLX-Q4 es una conversión independiente a formato MLX de 4 bits del modelo Qwen3.8-27B, sobre el que se ha fusionado un LoRA entrenado por harness-hub específicamente para su uso con OpenCode, un entorno de codificación asistida. La publica 0xlean y está pensada para ejecución local en Apple Silicon, no en GPU NVIDIA.
 
-Qwen3.8-27B-OpenCode-MLX-Q4 es una conversión independiente a formato MLX del modelo Qwen/Qwen3.8-27B, publicada por el usuario 0xlean. Sobre el checkpoint base se ha fusionado un LoRA orientado a tareas de programación con OpenCode, entrenado por harness-hub (modelo harness-hub/Qwen3.8-27B-opencode-adapted), y el resultado se ha cuantizado a 4 bits en formato affine con tamaño de grupo 64 para su ejecución en Apple Silicon. El modelo resuelve el problema de disponer de un asistente de código local, sin conexión y ejecutable en un Mac con memoria unificada, integrable como proveedor compatible con la API de OpenAI dentro de OpenCode.
+El checkpoint resultante ocupa 16,1 GB en disco y se distribuye en formato MLX safetensors con cuantización afín de 4 bits y grupo de 64. La fusión del LoRA se aplicó a 256 proyecciones de texto, calculando la actualización en float64 sobre CPU antes de almacenar los pesos en BF16 y convertirlos a MLX. El LoRA ya está integrado, de modo que basta con servir el modelo con `mlx_lm.server` y apuntar OpenCode a ese endpoint.
 
-Se trata de un transformer denso de 27.356.728.560 parámetros (unos 27,36 mil millones), con pesos en safetensors y licencia Apache 2.0. El repositorio ocupa 16,1 GB y el checkpoint cargado consume aproximadamente 15 GiB en memoria unificada. La longitud de contexto nativa del modelo base no se detalla en la información disponible; la configuración de ejemplo de OpenCode limita el contexto a 8192 tokens y la salida a 1024.
+Su relevancia radica en que cubre un nicho concreto: inferencia local de un modelo de 27B con adaptación para herramientas de código en macOS, con memoria unificada. No obstante, la validación del autor es limitada (un piloto sintético de cinco tareas y una prueba de carga), y no se ha exportado MTP ni evaluado visión.
 
-La relevancia actual del modelo es doble: por un lado, demuestra un flujo reproducible de fusión de LoRA y conversión a MLX con verificación de checksums; por otro, ofrece una validación empírica honesta y acotada (pilotos sintéticos de cinco tareas) en la que el modelo fusionado no supera al base cuantizado, lo que conviene tener en cuenta antes de adoptarlo en producción.
-
-## Especificaciones tecnicas
+## Especificaciones técnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer denso (familia Qwen3.5, tag `qwen3_5`); incluye tensores MTP en el checkpoint base, no exportados en esta release |
-| Parametros totales | 27.356.728.560 (unos 27,36 mil millones) |
-| Parametros activos | No aplica (modelo denso, no MoE) |
-| Longitud de contexto | No disponible en la informacion proporcionada; la configuracion de ejemplo de OpenCode usa 8192 tokens de contexto y 1024 de salida |
-| Tipos de cuantizacion | MLX affine 4-bit con group size 64 (unica variante publicada en este repo) |
-| Idiomas soportados | No disponible |
+| Arquitectura | Transformer (base Qwen3.8-27B), no se detalla variante concreta |
+| Parametros totales | 27B (según nombre del modelo base; recuento no verificado) |
+| Parametros activos | no disponible |
+| Longitud de contexto | 8192 tokens en la configuración de cliente recomendada (límite de salida 1024); no se especifica la longitud nativa del base |
+| Tipos de cuantizacion | MLX affine 4-bit, group size 64 |
+| Idiomas soportados | no disponible |
 | Licencia | Apache 2.0 |
-| Formato de pesos | safetensors (MLX), repositorio de 16,1 GB |
+| Formato de pesos | MLX safetensors (4-bit), repo de 16,1 GB |
 
 ## Arquitectura y entrenamiento
+El modelo parte de Qwen/Qwen3.8-27B (revisión fijada en el repo) y añade un adaptador LoRA de harness-hub entrenado para OpenCode. La construcción consistió en: verificación de checksums de los shards originales, fusión secuencial shard a shard del LoRA en float64 sobre CPU, almacenamiento intermedio en BF16, y conversión única a MLX affine 4-bit con group size 64. Se aplicó el LoRA a 256 proyecciones de texto y el script empareja el prefijo completo del modelo de lenguaje para evitar colisiones con tensores MTP de nombres solapados presentes en el base.
 
-El modelo base es un transformer denso de la familia Qwen3.5 con unos 27,36 mil millones de parámetros. Sobre él se aplicó un LoRA entrenado por harness-hub para tareas de programación con OpenCode. El script de fusión procesó un shard cada vez, calculó la actualización LoRA en float64 sobre CPU y almacenó los pesos fusionados en BF16, aplicando la actualización a 256 proyecciones de texto. El checkpoint base contiene tensores MTP (multi-token prediction) con nombres de capa solapados, por lo que el script empareja el prefijo completo del modelo de lenguaje para evitar fusiones incorrectas.
-
-Tras la fusión, el checkpoint BF16 se convirtió en una sola pasada a MLX affine 4-bit con group size 64, usando MLX 0.32.4 y mlx-vlm 0.7.11 sobre un M2 Max con 32 GB de memoria unificada. No se detalla el volumen de tokens de entrenamiento, la composición del dataset ni si hubo RLHF o DPO en el modelo base. La innovación técnica destacable es el pipeline reproducible de fusión y cuantización para Apple Silicon, con verificación de checksums de los ficheros de origen y revisiones fijadas (pinned revisions) de ambos modelos de partida. El MTP nativo no se exportó en esta release.
+La conversión se realizó con MLX 0.32.4 y mlx-vlm 0.7.11 en un M2 Max con 32 GB de memoria unificada. No hay información sobre datos de entrenamiento (tokens, composición, RLHF/DPO) del modelo base ni del adaptador en la documentación disponible. No se exportó el módulo MTP nativo.
 
 ## Capacidades
-
-- Generación de texto conversacional y asistencia a la programación (pipeline `text-generation`).
-- Edición de código y generación de parches (patches) en el contexto de OpenCode, según los pilotos de validación.
-- Integración como proveedor compatible con la API de OpenAI mediante `mlx_lm.server` (endpoint `/v1`).
-- Ejecución local en Apple Silicon con cuantización 4-bit y caché KV también cuantizada a 4 bits.
-- Modo thinking desactivable mediante argumentos de plantilla de chat (`enable_thinking`); en la validación se usó desactivado.
-- Capacidades multilingües: no disponibles en la información proporcionada.
-- Vision: no evaluada en esta release.
-- Tool calling / function calling: no documentado en la información disponible.
-- Soporte de agentes multi-paso: no documentado explícitamente; el uso previsto es como backend de un agente de código externo (OpenCode).
+- Generación de texto en formato conversacional.
+- Edición y generación de código orientada a agentes tipo OpenCode, con el LoRA específico ya fusionado.
+- Ejecución local en Apple Silicon mediante `mlx_lm.server`, exponible como API compatible OpenAI.
+- Modo thinking opcional: la configuración recomendada lo desactiva con `enable_thinking: false`.
+- Cuantización de KV cache a 4 bits (`--kv-bits 4`) y prompt cache (512 MB en la configuración del piloto).
+- No se ha evaluado visión en esta conversión.
+- Tool calling, function calling, agentes multietapa y multilingüismo: no verificados en la documentación proporcionada (dependen del base Qwen3.8-27B, que no se detalla aquí).
 
 ## Casos de uso
-
-- Asistencia de código local en OpenCode: el modelo se configura como proveedor local en `opencode.json` apuntando a `http://127.0.0.1:18765/v1`, de modo que el agente de código envía peticiones al servidor MLX y recibe parches y ediciones sin salir del equipo.
-- Desarrollo sin conexión en entornos restringidos: al ejecutarse íntegramente en local sobre Apple Silicon, permite trabajar en máquinas sin acceso a internet o con requisitos de confidencialidad estrictos.
-- Prototipado rápido de parches sobre repositorios pequeños: con contexto configurado a 8192 tokens y salida de 1024, encaja en tareas acotadas de corrección de bugs y generación de diffs.
-- Evaluación de modelos cuantizados en MLX: sirve como referencia práctica para comparar el efecto de la fusión de LoRA y la cuantización 4-bit frente al modelo base cuantizado.
-- Integración en LM Studio: el checkpoint se coloca en `<models-directory>/local/qwen3.8-27b-opencode-mlx-q4/` y se usa desde la interfaz de LM Studio en Macs con memoria unificada suficiente.
-- Reproducción de pipelines de cuantización: los scripts de fusión, conversión y verificación de checksums documentados permiten replicar el proceso para otros LoRA sobre la misma familia base.
-- Backend de pruebas para herramientas compatibles con la API de OpenAI: cualquier cliente que acepte `baseURL` y `apiKey` ficticia puede apuntar al servidor local para pruebas de integración.
+- Asistencia de código local en macOS: servir el checkpoint con `mlx_lm.server` y conectarlo a OpenCode mediante un proveedor compatible OpenAI, tal como describe la guía del autor. Adecuado por la fusión del LoRA de OpenCode y la cuantización 4-bit.
+- Equipos con Mac de memoria unificada (probado en 32 GB): inferencia de un modelo de 27B sin GPU discreta, con 15,435 GB de pico de memoria según el autor.
+- Autocompletado y parches sobre ficheros: las pruebas del piloto muestran generación de parches; encaja en tareas de edición acotada.
+- Prototipado offline sin coste de API: uso con temperatura 0 y prompt cache para reproducir resultados.
+- Integración en LM Studio: colocando el directorio del checkpoint en `<models-directory>/local/qwen3.8-27b-opencode-mlx-q4/`, según la documentación.
+- Evaluación comparativa de conversiones MLX: útil para contrastar contra conversiones alternativas publicadas.
+- Investigación sobre adaptadores fusionados: el caso del piloto oMLX con resultados reproducibles (4/5 tareas) sirve como base de experimentación.
 
 ## Benchmarks y rendimiento
-
-No se han publicado resultados de benchmarks estandar (MMLU, HumanEval, GSM8K) en la información disponible. Los únicos datos de evaluación son pilotos sintéticos internos:
-
-| Evaluación | Resultado |
-|---|---|
-| Prueba de humo (2 + 2) | Correcta (`4`) con thinking desactivado; 15,435 GB de memoria pico reportada por MLX |
-| Piloto OpenCode, 5 tareas sintéticas: modelo fusionado Q4 | 4/5 tareas superadas |
-| Piloto OpenCode, 5 tareas sintéticas: base Q4 emparejado | 5/5 tareas superadas |
-| Piloto oMLX: este build frente al Q4 fusionado de NetProjects | Ambos 4/5; parches idénticos en 4 fixtures y mismo fallo en el caso de intervalo vacío; una sola intentona por tarea |
+No se han publicado resultados de benchmarks en la información disponible. El autor solo reporta una prueba sintética de cinco tareas en OpenCode: el Q4 fusionado pasó 4/5 y el base Q4 de comparación pasó 5/5. En un segundo piloto oMLX, esta conversión y la de NetProjects pasaron cada una 4/5, coincidiendo en parches en cuatro tareas y fallando ambas en el mismo caso de intervalo vacío. También se reporta `2 + 2 = 4` como prueba de carga básica.
 
 ## Requisitos de hardware
-
-- Memoria unificada: el checkpoint cargado ocupa aproximadamente 15 GiB; el autor reporta 15,435 GB de memoria pico en MLX con un prompt corto. Se recomienda un Mac con 32 GB de memoria unificada como mínimo para trabajar con holgura.
-- Hardware validado: Apple M2 Max con 32 GB de memoria unificada, tanto para el build como para la validación local.
-- GPU NVIDIA: no aplicable; el formato MLX está pensado para Apple Silicon. Para CUDA habría que recurrir a otras conversiones del modelo base.
-- Opciones de despliegue: `mlx_lm.server` (versión 0.32.2 en la validación), LM Studio y cualquier cliente compatible con la API de OpenAI apuntando al servidor local.
-- Ajustes recomendados por el autor: `--temp 0`, `--kv-bits 4`, `--quantized-kv-start 0`, `--prefill-step-size 128`, `--prompt-cache-bytes 536870912` y plantilla de chat con thinking desactivado.
-- Latencia y throughput: no disponibles en la información proporcionada.
+- VRAM / memoria unificada: 15,435 GB de pico reportados por MLX para un prompt corto en la configuración del autor; el repo ocupa 16,1 GB en disco.
+- GPU recomendadas: Apple Silicon; probado en M2 Max con 32 GB de memoria unificada. No hay datos para GPU NVIDIA en esta conversión.
+- ¿Cabe en consumer GPU?: no es el caso de uso; está orientado a Mac. No se indica compatibilidad con GPU consumer discretas.
+- Despliegue: `mlx_lm.server` (mlx-lm 0.32.2) y LM Studio. No se mencionan vLLM, llama.cpp, Ollama ni TGI (el formato MLX no es compatible con esos toolkits).
+- Latencia y throughput: no disponibles en la documentación.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parámetros | Contexto | Cuantización | Licencia | Disponibilidad |
+| Modelo | Parámetros | Contexto | Formato / cuantización | Licencia | Notas |
 |---|---|---|---|---|---|
-| Qwen3.8-27B-OpenCode-MLX-Q4 (este) | 27,36 mil millones | No disponible (ejemplo a 8192) | MLX 4-bit, group size 64 | Apache 2.0 | Hugging Face, 183 descargas |
-| Qwen/Qwen3.8-27B (base) | 27,36 mil millones | No disponible | BF16 original | Apache 2.0 | Hugging Face |
-| harness-hub/Qwen3.8-27B-opencode-adapted | 27,36 mil millones | No disponible | No disponible | No disponible | Hugging Face |
-| Q4 fusionado de NetProjects (citado en la model card) | 27,36 mil millones | No disponible | MLX 4-bit | No disponible | No disponible |
-
-No se dispone de datos de benchmarks comparativos entre estos modelos en la información proporcionada.
+| Qwen3.8-27B-OpenCode-MLX-Q4 | 27B | 8192 tokens (config. cliente) | MLX 4-bit | Apache 2.0 | LoRA OpenCode fusionado, validación 4/5 en piloto |
+| Qwen/Qwen3.8-27B | 27B | no disponible | safetensors | Apache 2.0 | Base sin adaptador ni cuantización |
+| harness-hub/Qwen3.8-27B-opencode-adapted | 27B | no disponible | safetensors | no disponible | Base con LoRA sin fusionar |
+| Conversión MLX Q4 de NetProjects | 27B | no disponible | MLX Q4 | no disponible | 4/5 en el mismo piloto oMLX |
 
 ## Limitaciones y advertencias
-
-- En el piloto sintético de cinco tareas, el modelo fusionado Q4 obtuvo 4/5 frente a 5/5 del base Q4 emparejado; la fusión del LoRA no garantiza mejora y puede degradar ligeramente el rendimiento.
-- El piloto oMLX usó una sola intentona por tarea y cinco fixtures, por lo que la evidencia estadística es muy limitada.
-- El MTP nativo no se exportó en esta release; no se puede aprovechar la decodificación multi-token del modelo base.
-- La visión no ha sido evaluada; no debe asumirse soporte multimodal funcional.
-- El contexto práctico documentado en la configuración de ejemplo es de 8192 tokens, con salida de 1024; prompts largos pueden degradar la calidad o exceder la ventana.
-- No se detallan los idiomas soportados ni sesgos conocidos del modelo base.
-- Riesgo de alucinación inherente a los modelos generativos, sin evaluación específica publicada para esta conversión.
-- La conversión es independiente y no se ha comparado tensor a tensor con otras conversiones publicadas.
-- Licencia Apache 2.0: permite uso comercial, pero conviene revisar el fichero NOTICE para atribuciones y cambios respecto al modelo base.
-- El formato MLX limita el despliegue a Apple Silicon; no es directamente utilizable en GPUs NVIDIA o AMD.
+- Validación muy limitada: cinco tareas sintéticas y un caso de carga; el base Q4 superó al fusionado (5/5 vs 4/5) en el primer piloto.
+- No se exportó MTP; no hay evaluación de visión.
+- No se ha comparado tensor por tensor con otras conversiones MLX publicadas.
+- Las etiquetas think están soportadas, pero la configuración recomendada las desactiva; sin especificar, el comportamiento puede variar.
+- El contexto configurado en el cliente de ejemplo es de 8192 tokens con 1024 de salida; superarlo puede fallar o truncar.
+- Cuantización 4-bit: riesgo previsible de degradación frente al BF16 original, aunque no se documenta cuantitativamente.
+- Sesgos y alucinaciones: no existe documentación específica en la información disponible, más allá de los inherentes al base.
+- Licencia Apache 2.0 en el checkpoint, pero el LoRA de harness-hub no aclara su licencia; conviene revisar NOTICE antes de uso comercial.
 
 ## Enlaces
-
-- [Modelo en Hugging Face](https://huggingface.co/0xlean/Qwen3.8-27B-OpenCode-MLX-Q4)
-- [Modelo base Qwen/Qwen3.8-27B](https://huggingface.co/Qwen/Qwen3.8-27B)
-- [LoRA adaptado harness-hub/Qwen3.8-27B-opencode-adapted](https://huggingface.co/harness-hub/Qwen3.8-27B-opencode-adapted)
-- [Instrucciones de reproducción (REPRODUCE.md)](https://huggingface.co/0xlean/Qwen3.8-27B-OpenCode-MLX-Q4/blob/main/REPRODUCE.md)
-- [Checksums (SHA256SUMS)](https://huggingface.co/0xlean/Qwen3.8-27B-OpenCode-MLX-Q4/blob/main/SHA256SUMS)
-- [Evaluación (EVALUATION.md)](https://huggingface.co/0xlean/Qwen3.8-27B-OpenCode-MLX-Q4/blob/main/EVALUATION.md)
-- [Licencia (LICENSE)](https://huggingface.co/0xlean/Qwen3.8-27B-OpenCode-MLX-Q4/blob/main/LICENSE)
-- [Aviso de atribución (NOTICE)](https://huggingface.co/0xlean/Qwen3.8-27B-OpenCode-MLX-Q4/blob/main/NOTICE)
-- [Esquema de configuración de OpenCode](https://opencode.ai/config.json)
+- https://huggingface.co/0xlean/Qwen3.8-27B-OpenCode-MLX-Q4
+- https://huggingface.co/Qwen/Qwen3.8-27B
+- https://huggingface.co/harness-hub/Qwen3.8-27B-opencode-adapted
+- https://opencode.ai/config.json (schema referenciado en la configuración)
+- REPRODUCE.md, EVALUATION.md, SHA256SUMS, NOTICE y LICENSE referenciados dentro del repo de Hugging Face.

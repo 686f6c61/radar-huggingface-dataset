@@ -2,114 +2,124 @@
 
 ## Resumen
 
-Qwen4-35B-A3B-oQ8-fp16-mtp es una cuantización comunitaria en 8 bits del modelo Qwen/Qwen4-35B-A3B, publicada por Novaeon.Studio y empaquetada en formato MLX para su ejecución en Apple Silicon. El modelo base es un transformer de mezcla de expertos (MoE) con 35 mil millones de parámetros totales y 3 mil millones activos por token, desarrollado por el equipo Qwen. Esta build concreta conserva el cabezal MTP (multi-token prediction) nativo y el codificador de visión, y emplea la cuantización oQ8 de oMLX con pesos en float16.
+Qwen4-35B-A3B-oQ8-fp16-mtp es una cuantizacion comunitaria en 8 bits (formato oQ8) del modelo Qwen/Qwen4-35B-A3B, publicada por NovaeonStudio y optimizada para Apple Silicon mediante la libreria MLX y el servidor oMLX. Se trata de un modelo MoE multimodal de 35.000 millones de parametros totales con 3.000 millones activos, mas una tabla de embeddings n-gram de 20.000 millones y una cabeza MTP de 2.000 millones, disenado para entrada de texto e imagen y salida de texto.
 
-La relevancia de esta ficha radica en que se trata de una cuantización orientada a producción: el autor documenta un proceso de validación con pruebas de tool calling, ajustes de servicio medidos y una lista explícita de limitaciones. No es una release oficial de Qwen, sino una build de la comunidad pensada para desplegar agentes sobre hardware Apple. El modelo acepta texto e imágenes como entrada y genera texto.
+La relevancia de esta build reside en que conserva la cabeza MTP nativa y el codificador de vision tras la cuantizacion, y viene acompanada de ajustes de servicio medidos sobre los propios pesos: evaluacion interna de agente de 40/43, test de tool calling con 247/255 episodios y configuracion recomendada de muestreo y razonamiento. Es una opcion practica para desplegar en local un modelo de contexto largo (1.048.576 tokens nativos; el autor sirve 262.144) con function calling y vision en equipos Apple de gran memoria.
 
-El modelo base combina capas híbridas Gated DeltaNet con atención dispersa en una arquitectura de 40 capas, e incorpora una tabla de embeddings n-gram de 20 mil millones de parámetros y un cabezal MTP de 2 mil millones. El contexto nativo declarado es de 1.048.576 tokens, aunque el autor sirve 262.144 y advierte que no ha probado longitudes cercanas a ese límite.
+No es un lanzamiento oficial de Qwen ni ha sido revisado por el equipo de Alibaba; se distribuye bajo licencia Apache 2.0 con un tamanio en disco de 62,95 GB repartido en 13 shards safetensors.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | MoE híbrida Gated DeltaNet + atención dispersa, 40 capas, con cabezal MTP y tabla de embeddings n-gram |
-| Parametros totales | 56.823.261.843 (según safetensors); 35B en el modelo base más 20B de tabla n-gram y 2B de cabezal MTP |
-| Parametros activos | 3B (modelo base) |
-| Longitud de contexto | 1.048.576 nativo (modelo base); servido a 262.144 |
-| Tipos de cuantizacion | oQ8 (afín, 8 bits, group size 64 por defecto, grupos por capa de 32/128), float16 |
+| Arquitectura | MoE hibrida: Gated DeltaNet y atencion dispersa (segun model card base), 40 capas |
+| Parametros totales | 35B (35.000 millones) |
+| Parametros activos | 3B (3.000 millones, MoE A3B) |
+| Longitud de contexto | 1.048.576 nativo (modelo base); el autor sirve 262.144 y no ha probado longitudes cercanas |
+| Tipos de cuantizacion | oQ8 afine 8 bits, group size 64 por defecto (32/128 por capa), float16, MTP conservada |
 | Idiomas soportados | no disponible |
 | Licencia | Apache 2.0 |
-| Formato de pesos | safetensors (MLX), 13 shards, 62,95 GB en disco |
+| Formato de pesos | safetensors (13 shards MLX), cuantizacion oQ8 |
+
+Componentes adicionales: tabla de embeddings n-gram de 20B y cabeza MTP de 2B (20B n-gram, 2B MTP), tamano en disco 62,95 GB; carga en oMLX 37,55 GB con la tabla n-gram mapeada desde SSD.
 
 ## Arquitectura y entrenamiento
 
-El modelo base es un transformer de mezcla de expertos con 35B parámetros totales y 3B activos, organizado en 40 capas que combinan Gated DeltaNet con atención dispersa. A esta estructura se añaden dos componentes que explican la diferencia entre los 35B del modelo base y los 56,8B totales reportados en safetensors: una tabla de embeddings n-gram de 20B parámetros y un cabezal de predicción multi-token (MTP) de 2B. El cabezal MTP se conserva en esta cuantización y, según el autor, permite escribir código aproximadamente un 23 % más rápido (124 frente a 101 tok/s en una ejecución limpia con MTP desactivado).
+El modelo base Qwen4-35B-A3B emplea una arquitectura MoE (mixture of experts) que combina Gated DeltaNet con atencion dispersa en 40 capas. Para el calculo por token solo se activan 3B de los 35B parametros, lo que reduce el coste de inferencia respecto a un modelo denso del mismo tamano total. Ademas integra dos modulos especiales: una tabla de embeddings n-gram de 20B parametros (preservada tras la cuantizacion) y una cabeza MTP (multi-token prediction) de 2B, que permite generar varios tokens a la vez y acelerar la decodificacion.
 
-No se dispone de información sobre el número de tokens de entrenamiento, la composición del dataset ni si hubo fases de RLHF o DPO en la información proporcionada. La cuantización oQ8 aplica precisión afín de 8 bits con tamaños de grupo variables por capa (32, 64 y 128) y mantiene los pesos en float16. El autor indica que la tabla n-gram puede mantenerse mapeada desde SSD (`qwen4_ple_ssd_offload`), lo que reduce el uso de memoria en 22,5 GB a cambio de un prefill entre un 9 % y un 12 % más lento.
+La cuantizacion comunitaria oQ8 se ha aplicado en 8 bits afine con group size 64 por defecto (y grupos de 32/128 segun la capa) manteniendo la cabeza MTP nativa y el codificador de vision. Segun el autor, con MTP activo la generacion de codigo es aproximadamente un 23 % mas rapida (124 vs 101 tokens/s en un run limpio con MTP desactivado). No se detalla en la informacion disponible el numero de tokens de entrenamiento, la composicion del dataset ni si se aplicaron tecnicas de RLHF o DPO.
 
 ## Capacidades
 
-- Generación de texto y razonamiento con modo de pensamiento configurable mediante `reasoning_effort` (valores high, low, minimal, none/off).
-- Tool calling y function calling: el autor reporta 247 de 255 episodios correctos en una prueba interna de 51 casos con 26 herramientas reales.
-- Llamadas paralelas a herramientas: 120 de 120 ejecuciones correctas con thinking en low en el conjunto de casos límite.
-- Razonamiento multi-paso y uso como modelo de agente, con soporte de llamadas anidadas y detección de bucles.
-- Entrada de imágenes (image-text-to-text) con codificador de visión conservado; el autor reporta dos pruebas de imagen superadas.
-- Predicción multi-token (MTP) con profundidad adaptativa, que acelera la decodificación.
-- Capacidades multilingües: no disponible en la información proporcionada.
-- Contexto largo de hasta 1.048.576 tokens nativos, aunque el autor solo ha servido 262.144.
+- Generacion de texto y razonamiento con modo de pensamiento (thinking mode) controlable via `reasoning_effort` (low, high, off/none según la mapeado de oMLX 0.8.5).
+- Entrada de imagen (vision) y salida de texto; pipeline image-text-to-text.
+- Tool calling / function calling: el autor reporta 247/255 episodios (96,9 %) en un test de 51 casos x 5 runs con 26 herramientas.
+- Llamadas a herramientas en paralelo y anidadas: 120/120 en ejecuciones de caso limite con thinking en nivel low.
+- Soporte de agentes y razonamiento multi-turno (modo agente de oMLX).
+- Capacidades multilingues: no disponibles en la informacion proporcionada.
+- Aceleracion de decodificacion mediante MTP (probabilidad de acierto no especificada).
+- Ajuste de muestreo recomendado: temperature 1.0, top_p 0.95, top_k 20, sin penalizaciones.
 
 ## Casos de uso
 
-- Agentes de automatización sobre Apple Silicon: el modelo está cuantizado en MLX y validado con un conjunto de 26 herramientas reales (ficheros, shell, web, memoria, mensajes, calendario, CRM), lo que lo hace adecuado para orquestar tareas multi-paso en un Mac con chip M-series.
-- Asistencia de código en local: con MTP activo el autor mide 124 tok/s en una petición de código, suficiente para autocompletado y generación en un flujo de desarrollo sin depender de la nube.
-- Automatización de atención al cliente con contexto largo: los 262.144 tokens servidos permiten mantener historiales de conversación extensos y documentación de referencia en el mismo contexto.
-- Procesamiento de documentos con imágenes: al conservar el codificador de visión, puede extraer información de capturas, formularios escaneados o diagramas junto con texto.
-- Pipelines de tool calling en producción: los ajustes medidos (temperatura 1.0, top_p 0.95, top_k 20, thinking low para herramientas) ofrecen una configuración de partida reproducible para despliegues con requisitos de fiabilidad en la invocación de funciones.
-- Servicio concurrente en un solo equipo: con MTP desactivado el autor mide 251 tok/s agregados para 8 peticiones paralelas, útil para servir a un equipo pequeño desde una única máquina.
-- Investigación y evaluación de cuantizaciones: al documentar el proceso de release gate y las diferencias frente a la build oQ8e de mlx-community, sirve como referencia para comparar estrategias de cuantización en MLX.
+- Atencion al cliente automatizada: conversaciones multi-turno con contexto largo (ventana nativa de 1.048.576 tokens, servida a 262.144) que permiten mantener historial extenso sin resumir. El servidor soporta `max_concurrent_requests` 8 con `chunked_prefill`.
+- Agentes con herramientas y flujos multi-paso: el modelo alcanza 120/120 en llamadas paralelas con thinking low y 40/43 en el gate interno de agente, adecuado para automatizar ordenacion, clasificacion y pequeñas decisiones repetitivas.
+- Generacion de codigo en local sobre Apple Silicon: con MTP activo produce unos 124 tok/s en una peticion limpia, lo que permite asistencia de programacion interactiva sin conexion a la nube.
+- Analisis de imagenes con texto: al conservar el codificador de vision, puede usarse para extraer informacion de capturas, documentos o fotografias en pipelines documentales con salida de texto estructurada.
+- Automatizacion de tareas de ofimatica y CRM: el test de tool calling incluye herramientas de archivos, shell, web, memoria, mensajes, calendario y CRM, convalidacion de esquema de argumentos.
+- Prototipado de pipelines de agentes en equipos M5 Max 128 GB antes de migrar a servidores: permite validar prompts, muestreo y configuracion de tool calling con los mismos pesos y cuantizacion.
+- Procesamiento de documentos de larga extension (hasta 262.144 tokens servidos) para extraccion y resumen, aunque el autor advierte que no ha probado longitudes cercanas a ese limite.
 
 ## Benchmarks y rendimiento
 
-El autor no publica resultados de benchmarks estándar (MMLU, HumanEval, GSM8K). Los datos disponibles son pruebas internas de tool calling y medidas de velocidad.
+Resultados internos del autor (no son benchmarks publicos estandar). Tabla de tool calling (51 casos x 5 runs = 255 episodios, 26 herramientas):
 
-| Prueba | Este build, thinking low | Este build, thinking high | Este build, thinking off | mlx-community oQ8e, thinking low | mlx-community oQ8e, thinking off |
-|---|---|---|---|---|---|
-| Tool-call test (255 episodios) | 96,9 % (247/255) | 96,9 % (247/255) | 95,3 % (243/255) | 96,1 % (245/255) | 94,5 % (241/255) |
-| Llamadas paralelas | 69/70 | 70/70 | 66/70 | 68/70 | 64/70 |
-| Llamadas anidadas | 60/60 | 58/60 | 58/60 | 60/60 | 59/60 |
-| Detección de bucles | 40/40 | 39/40 | 40/40 | 38/40 | 39/40 |
-| Sin herramienta necesaria | 28/30 | 30/30 | 29/30 | 29/30 | 29/30 |
+| Build y ajuste | Total | Por run (min-max) | Paralelo | Anidado | Loops | Sin herramienta necesaria |
+|---|---|---|---|---|---|---|
+| Este build, thinking low | 96,9 % (247/255) | 96,1-98,0 % | 69/70 | 60/60 | 40/40 | 28/30 |
+| Este build, thinking high | 96,9 % (247/255) | 96,1-98,0 % | 70/70 | 58/60 | 39/40 | 30/30 |
+| Este build, thinking off | 95,3 % (243/255) | 94,1-96,1 % | 66/70 | 58/60 | 40/40 | 29/30 |
+| mlx-community oQ8e, thinking low | 96,1 % (245/255) | 92,2-98,0 % | 68/70 | 60/60 | 38/40 | 29/30 |
+| mlx-community oQ8e, thinking off | 94,5 % (241/255) | 90,2-96,1 % | 64/70 | 59/60 | 39/40 | 29/30 |
 
-| Medida de velocidad | Valor |
+Otros datos reportados:
+
+| Metrica | Valor |
 |---|---|
-| Código, MTP activo | 124 tok/s |
-| Código, MTP desactivado | 101 tok/s |
-| 8 peticiones paralelas, MTP activo | 215 tok/s totales |
-| 8 peticiones paralelas, MTP desactivado | 251 tok/s totales |
+| Gate interno de agente | 40/43 (tool calling 11/11) |
 | Llamadas paralelas con thinking low | 120/120 |
-| Llamadas paralelas con thinking off | 98–102/120 |
+| Llamadas paralelas con thinking off | 98-102/120 |
+| Llamadas paralelas con system prompt de "parallel tools" | 82/120 |
+| Velocidad de codigo con MTP (una peticion) | 124 tok/s (MTP on) vs 101 tok/s (MTP off) |
+| Total con 8 peticiones en paralelo | 251 tok/s (MTP off) vs 215 tok/s (MTP on, run limpio) |
+| Velocidad 8 peticiones sin MTP vs con MTP | 251 vs 215 tok/s totales |
+| Prefill con tabla n-gram en RAM | 9-12 % mas rapido, coste de 22,5 GB extra |
 
-No se han publicado resultados de benchmarks estándar en la información disponible.
+No se han publicado resultados de benchmarks estandar (MMLU, HumanEval, GSM8K) en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada: 37,55 GB cargados por oMLX con la tabla n-gram mapeada desde SSD; en RAM la tabla añade 22,5 GB adicionales.
-- Tamaño en disco: 62,95 GB en 13 shards de safetensors.
-- Hardware probado: Apple M5 Max con 128 GB de memoria unificada, oMLX 0.8.5.
-- No cabe en GPUs de consumo con menos de 38 GB de memoria; requiere equipos Apple Silicon de gama alta o GPUs con al menos 48 GB para la carga completa.
-- Opciones de despliegue: oMLX (probado), con requisito de `trust_remote_code` activado. No se documenta compatibilidad con vLLM, llama.cpp, Ollama o TGI en la información disponible.
-- Latencia y throughput: 124 tok/s en generación de código con MTP activo; 215 tok/s agregados con 8 peticiones paralelas y MTP activo; 251 tok/s agregados con MTP desactivado.
-- Configuración de servidor recomendada: `max_concurrent_requests` 8, `concurrent_priority` balanced, `chunked_prefill` activado.
+- Plataforma objetivo: Apple Silicon; el autor solo ha probado con oMLX 0.8.5 en Apple M5 Max de 128 GB.
+- Tamanio en disco: 62,95 GB en 13 shards safetensors.
+- Memoria cargada: 37,55 GB en oMLX con la tabla n-gram mapeada desde SSD; si la tabla n-gram se carga en RAM, anade 22,5 GB.
+- Cabe en equipos Apple con >= 64 GB (no verificado por el autor mas alla de su M5 Max 128 GB); no cabe en GPU de consumo tipo RTX 4090 de 24 GB por el volumen total.
+- Opciones de despliegue: libreria MLX y servidor oMLX (unico probado por el autor, con `trust_remote_code` true); no se proporcionan instrucciones para vLLM, llama.cpp, Ollama ni TGI en esta build.
+- Latencia/throughput estimados (M5 Max 128 GB): ~124 tok/s por peticion de codigo con MTP on, ~101 tok/s con MTP off; ~251 tok/s totales con 8 peticiones en paralelo (MTP off) frente a ~215 tok/s (MTP on).
+- Configuracion de servidor recomendada: `max_concurrent_requests` 8, `concurrent_priority` balanced, `chunked_prefill` on.
+- Profundidad de MTP: adaptativa (por defecto); profundidad fija 1 equivalente, profundidad fija 2 peor con 8 peticiones.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parámetros | Contexto | Tool calling (prueba interna) | Licencia | Disponibilidad |
+| Modelo | Parametros totales / activos | Contexto | Rendimiento tool calling | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| Este build (oQ8, fp16, MTP) | 56,8B totales / 3B activos | 262.144 servidos (1.048.576 nativo) | 96,9 % (247/255) | Apache 2.0 | Hugging Face, MLX |
-| mlx-community oQ8e | 35B base (cuantizado 8 bits) | no disponible | 96,1 % (245/255) con thinking low | Apache 2.0 | Hugging Face, MLX |
-| Qwen/Qwen4-35B-A3B (base) | 35B totales / 3B activos | 1.048.576 | no disponible | Apache 2.0 | Hugging Face |
+| Qwen4-35B-A3B-oQ8-fp16-mtp (este build) | 35B / 3B (mas 20B n-gram, 2B MTP) | 1.048.576 nativo (servido 262.144) | 96,9 % thinking low, 95,3 % off | Apache 2.0 | Hugging Face (NovaeonStudio), oMLX |
+| mlx-community oQ8e (mismo base) | 35B / 3B | igual que base | 96,1 % low, 94,5 % off | Apache 2.0 (derivada) | Hugging Face (mlx-community) |
+| Qwen/Qwen4-35B-A3B (original) | 35B / 3B | 1.048.576 | no disponible en la informacion | Apache 2.0 | Hugging Face (Qwen) |
+| Otras alternativas (modelos MoE de ~35B) | no disponible | no disponible | no disponible | no disponible | no disponible |
 
-Las diferencias entre este build y la oQ8e de mlx-community están dentro de la variación entre ejecuciones, según el propio autor. La build de mlx-community fue más rápida en la prueba de velocidad y mejor en llamadas paralelas con thinking desactivado (112/120 frente a 98–102/120).
+Diferencias clave entre este build y el oQ8e de mlx-community: el autor senala que el suyo conserva la cabeza MTP de forma explicita y reporta ventaja en velocidad de codigo, mientras que el oQ8e fue mas rapido en la prueba de velocidad general del autor y mejor en paralelo con thinking off (112/120 frente a 98-102/120). En tool calling con thinking low ambos estan dentro de la variacion entre runs.
 
 ## Limitaciones y advertencias
 
-- No es una release oficial de Qwen; el equipo Qwen no ha revisado esta cuantización.
-- Solo se ha probado con oMLX 0.8.5 y Apple M5 Max de 128 GB; el comportamiento en otras configuraciones no está validado.
-- Requiere `trust_remote_code` activado, lo que implica ejecutar código del repositorio.
-- El autor no ha probado longitudes de contexto cercanas a los 262.144 tokens servidos ni al millón nativo.
-- El contexto nativo de 1.048.576 tokens no debe asumirse utilizable en producción sin validación propia.
-- Riesgo de alucinación inherente a los modelos de lenguaje; no se documentan tasas específicas.
-- Sesgos conocidos: no disponible en la información proporcionada.
-- Idiomas soportados: no disponible; no se puede garantizar cobertura multilingüe.
-- En llamadas paralelas con thinking desactivado, este build rinde peor que la oQ8e de mlx-community (98–102/120 frente a 112/120).
-- Añadir un aviso extra de "llamar herramientas en paralelo" al system prompt empeora el resultado (82/120).
-- El presupuesto de pensamiento (thinking budget) no aporta mejora en tool calling y duplica el tiempo de ejecución.
-- La licencia Apache 2.0 permite uso comercial, pero al ser una cuantización comunitaria conviene verificar la procedencia de los pesos base.
+- No es una publicacion oficial de Qwen: es una cuantizacion comunitaria de NovaeonStudio, sin revision por parte de Qwen.
+- Solo probado con oMLX 0.8.5 en Apple M5 Max 128 GB; no hay validacion en otro hardware ni con otras librerias (vLLM, llama.cpp, TGI).
+- Requiere `trust_remote_code=true`, con la implicacion de seguridad que conlleva ejecutar codigo remoto.
+- El autor sirve 262.144 tokens pero no ha probado longitudes cercanas a ese limite; no hay datos de estabilidad de contexto largo.
+- Riesgo de alucinacion: no se reportan tasas de alucinacion; al ser un modelo base con cuantizacion 8 bits, el comportamiento en dominios fuera del entrenamiento no esta caracterizado.
+- El system prompt extra de "call tools in parallel" empeora el resultado (82/120 frente a 120/120 sin el); hay que evitar anadir hints.
+- Thinking off degrada las llamadas paralelas (98-102/120) frente a thinking low/high (120/120).
+- La configuracion de MTP fija a profundidad 2 empeora con 8 peticiones paralelas.
+- Idiomas soportados no disponibles; sin datos de sesgos.
+- Restricciones de licencia: Apache 2.0 permite uso comercial con atribucion y cumplimiento de avisos de licencia; no hay clausulas adicionales conocidas mas alla de la licencia del base model.
+- Tamanio en disco elevado (62,95 GB) y necesidad de mapear la tabla n-gram desde SSD para no superar la memoria disponible.
 
 ## Enlaces
 
-- Modelo en Hugging Face: https://huggingface.co/NovaeonStudio/Qwen4-35B-A3B-oQ8-fp16-mtp
+- Hugging Face: https://huggingface.co/NovaeonStudio/Qwen4-35B-A3B-oQ8-fp16-mtp
 - Modelo base: https://huggingface.co/Qwen/Qwen4-35B-A3B
-- Licencia del modelo base: https://huggingface.co/Qwen/Qwen4-35B-A3B/blob/main/LICENSE
-- Repositorio oMLX: https://github.com/jundot/omlx
-- Blog del autor sobre el release gate: https://novaeon.studio/blog/qwen4-release-gate/
+- Licencia del base model: https://huggingface.co/Qwen/Qwen4-35B-A3B/blob/main/LICENSE
+- oMLX: https://github.com/jundot/omlx
+- Blog del autor sobre el gate de liberacion: https://novaeon.studio/blog/qwen4-release-gate/
+- Comparativa mlx-community oQ8e: no disponible en la informacion proporcionada
+- Paper del modelo base: no disponible en la informacion proporcionada
+- Demo: no disponible en la informacion proporcionada

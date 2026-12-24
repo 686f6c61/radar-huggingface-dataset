@@ -54,6 +54,30 @@
   "removal_pattern": null,
   "renamed_to": null,
   "renamed_at": null,
-  "benchmarks": [],
-  "sources": []
+  "benchmarks": [
+    {
+      "task": "Perguntas sobre legislação (com busca, juiz LLM)",
+      "dataset": "Mangaba Especialistas · legislação (test, 60 do domínio)",
+      "metric": "Resposta correta",
+      "value": 78
+    },
+    {
+      "task": "Perguntas sobre legislação (com busca, juiz LLM)",
+      "dataset": "Mangaba Especialistas · legislação (test, 60 do domínio)",
+      "metric": "Cita o artigo correto",
+      "value": 93
+    }
+  ],
+  "sources": [
+    {
+      "title": "Catálogo de modelos Mangaba AI: treinados, ajustados e ...",
+      "url": "https://www.mangaba.ia.br/modelos",
+      "snippet": "Todos os modelos da Mangaba AI em um lugar: treinados do zero em ... Modelo de partida. Mangaba Tributário 8B, direito tributário, 78%, 38%. Mangaba Telecom 8B ..."
+    },
+    {
+      "title": "MARCAS - RPI",
+      "url": "https://revistas.inpi.gov.br/pdf/marcas1943.pdf",
+      "snippet": "01.04.2008 ... ... TELECOM PCS. 155 P 198. 821853597 PCS GLOBAL TELECOM. 155 P 198 ... MODEL EXPORT. 241 P 278. 823031560 NEW MODEL EXPORT. 100 P 278. 823032892 ..."
+    }
+  ]
 }

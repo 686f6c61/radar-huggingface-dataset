@@ -1,0 +1,69 @@
+{
+  "schema": 2,
+  "id": "ememdev/emem-satellite-split-v1",
+  "slug": "ememdev-emem-satellite-split-v1",
+  "author": "ememdev",
+  "url": "https://huggingface.co/ememdev/emem-satellite-split-v1",
+  "created_at": "2026-12-24T01:08:52.000Z",
+  "updated_at": "2026-12-24T01:08:52.000Z",
+  "license": "apache-2.0",
+  "license_family": "oss",
+  "pipeline_tag": "image-classification",
+  "library": null,
+  "languages": [
+    "en"
+  ],
+  "tags": [
+    "safetensors",
+    "emem_satellite_split",
+    "sentinel-2",
+    "land-cover",
+    "remote-sensing",
+    "split-inference",
+    "dinov2",
+    "on-device",
+    "preview",
+    "image-classification",
+    "en",
+    "base_model:facebook/dinov2-small",
+    "base_model:adapter:facebook/dinov2-small",
+    "license:apache-2.0",
+    "model-index",
+    "region:us"
+  ],
+  "likes": 0,
+  "downloads_30d": 0,
+  "trending_score": 0,
+  "parameters": 274992,
+  "parameters_human": "274992",
+  "storage_bytes": 2097537,
+  "storage_human": "2 MB",
+  "context_length": null,
+  "base_model": "facebook/dinov2-small",
+  "formats": [
+    "safetensors"
+  ],
+  "is_conversational": false,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [
+    {
+      "task": "Eight yes-or-no questions: does the kind cover at least 5 % of the picture",
+      "dataset": "267 Dynamic World expert places in squares the model had never seen",
+      "metric": "Mean accuracy (95 % range 86.8 to 89.5)",
+      "value": 88.1
+    },
+    {
+      "task": "Eight yes-or-no questions: does the kind cover at least 5 % of the picture",
+      "dataset": "267 Dynamic World expert places in squares the model had never seen",
+      "metric": "For comparison: always the most common answer",
+      "value": 73.3
+    }
+  ],
+  "sources": []
+}

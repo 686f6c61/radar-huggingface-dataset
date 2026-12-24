@@ -1,0 +1,68 @@
+{
+  "schema": 2,
+  "id": "star-ga/naes-t1",
+  "slug": "star-ga-naes-t1",
+  "author": "star-ga",
+  "url": "https://huggingface.co/star-ga/naes-t1",
+  "created_at": "2026-11-04T07:13:24.000Z",
+  "updated_at": "2026-12-24T03:33:00.000Z",
+  "license": "apache-2.0",
+  "license_family": "oss",
+  "pipeline_tag": "reinforcement-learning",
+  "library": "other",
+  "languages": [],
+  "tags": [
+    "other",
+    "arc-agi-3",
+    "arc-prize",
+    "ternary",
+    "integer-inference",
+    "deterministic",
+    "mind",
+    "game-playing",
+    "policy",
+    "reinforcement-learning",
+    "license:apache-2.0",
+    "model-index",
+    "region:us"
+  ],
+  "likes": 1,
+  "downloads_30d": 42,
+  "trending_score": 0,
+  "parameters": null,
+  "parameters_human": null,
+  "storage_bytes": 34599631,
+  "storage_human": "35 MB",
+  "context_length": null,
+  "base_model": null,
+  "formats": [],
+  "is_conversational": false,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [
+    {
+      "task": "Game playing from pixels",
+      "dataset": "ARC-AGI-3 public demo set (25 games, 183 levels)",
+      "metric": "Levels completed",
+      "value": 183
+    },
+    {
+      "task": "Game playing from pixels",
+      "dataset": "ARC-AGI-3 public demo set (25 games, 183 levels)",
+      "metric": "MMAE",
+      "value": 1
+    },
+    {
+      "task": "Game playing from pixels",
+      "dataset": "ARC-AGI-3 public demo set (25 games, 183 levels)",
+      "metric": "Actions (opening RESET not counted)",
+      "value": 5499
+    }
+  ],
+  "sources": []
+}

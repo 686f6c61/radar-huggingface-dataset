@@ -2,96 +2,98 @@
 
 ## Resumen
 
-llm-secret-guard es un clasificador de texto pequeno (140 M parametros) desarrollado por Decision Models como capa de decision del proxy local homonimo, una herramienta open source que intercepta las peticiones de agentes de codigo hacia APIs de LLM para evitar que claves de API, contrasenas y otros secretos salgan de la maquina del desarrollador. El modelo no descubre secretos por si mismo: recibe candidatos detectados por una capa de patrones (regex) junto con su contexto y devuelve la probabilidad de que el candidato sea un secreto real o solo un valor que lo parece.
+`llm-secret-guard` es el clasificador de decision del proxy local Secret Guard, desarrollado por Decision Models. Su funcion es determinar si una cadena candidata detectada por la capa de patrones del proxy es un secreto real (claves de API, contrasenas, tokens) o simplemente algo que lo parece. De este modo evita que dichos secretos salgan de la maquina dentro de las peticiones que un agente de codigo envia a una API de LLM.
 
-Esta construido a partir de jhu-clsp/mmBERT-small (MIT, 140 M parametros), un encoder multilingue, y se distribuye en formato ONNX (268 MB) con la tabla de embeddings cuantizada a int8 y las multiplicaciones de matrices en fp32. Su ventana de entrada es de 128 tokens, suficiente para el formato fijo que usa el proxy: 160 caracteres de contexto izquierdo, el candidato entre marcadores y 80 caracteres de contexto derecho.
+El modelo deriva de `jhu-clsp/mmBERT-small`, un transformer con 140 millones de parametros, y se distribuye en formato ONNX con la tabla de embeddings cuantizada a int8 (268 MB, alrededor de 300 MB con tokenizador y pre-filtro). Trabaja en CPU, sobre ventanas de maximo 128 tokens, y devuelve dos logits cuya clase 1 indica que el candidato es un secreto.
 
-Es relevante porque ataca un problema creciente: los agentes de codigo envían contexto amplio a APIs externas y pueden filtrar credenciales de forma accidental. Frente a escaneres clasicos como gitleaks o detect-secrets, el modelo reduce drasticamente los falsos positivos en trafico de agentes, lo que permite pasar de un modo de solo observacion a un modo de bloqueo sin romper flujos normales.
+Su relevancia actual radica en que se integra como capa de scoring dentro de un proxy local para agentes de programacion, un escenario donde filtración accidental de credenciales en prompts es un riesgo creciente. La version publicada es la v0.2, entrenada exclusivamente con datos sinteticos y licenciada bajo MIT.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer encoder (mmBERT-small), fine-tuned para clasificacion binaria |
-| Parametros totales | 140 M (modelo base) |
-| Parametros activos | no disponible (no es MoE) |
-| Longitud de contexto | 128 tokens |
-| Tipos de cuantizacion | ONNX con embeddings en int8 y matmuls en fp32; cuantizacion int8 completa descartada por perdida de calidad |
-| Idiomas soportados | no disponible de forma explicita; plantillas de contexto en ingles, aleman, espanol, frances, polaco y japones |
+| Arquitectura | Transformer encoder (fine-tune de jhu-clsp/mmBERT-small) |
+| Parametros totales | 140 millones (modelo base) |
+| Parametros activos | No aplica (denso) |
+| Longitud de contexto | 128 tokens (ventana de entrada: 160 caracteres de contexto izquierdo, candidato entre `[[ ]]`, 80 caracteres de contexto derecho) |
+| Tipos de cuantizacion | Tabla de embeddings en int8; multiplicaciones de matrices en fp32 (cuantizacion int8 completa degradaba el modelo) |
+| Idiomas soportados | Contextos de entrenamiento en ingles, aleman, espanol, frances, polaco y japones; idiomas oficialmente declarados no disponibles |
 | Licencia | MIT |
-| Formato de pesos | ONNX (model.onnx, 268 MB; ~300 MB con tokenizer y pre-filtro) |
+| Formato de pesos | ONNX (`model.onnx`, 268 MB; SHA-256 `261b43c7b2c32095f96e36721f1c4c952d60c69c112fb4210421a1b47f13faa2`) |
 
 ## Arquitectura y entrenamiento
 
-El modelo es un encoder transformer derivado de jhu-clsp/mmBERT-small, con el tokenizer sin modificar. La salida son dos logits (clase 1 = secreto) y el proxy aplica un umbral por defecto de 0.5 para decidir si registra, bloquea, redacta o pregunta. La entrada es una unica cadena por candidato con contexto acotado a 128 tokens.
+El clasificador parte de `jhu-clsp/mmBERT-small` (140 M parametros, tokenizador sin cambios) y fue refinado en tres iteraciones. La m2 se entreno 3 epocas con batch 64, learning rate 5e-5 y longitud maxima 128 tokens sobre 37.072 ventanas candidatas (10.809 positivas), en una sola GPU. La v0.1 (m2b) anadio 1 epoca sobre 46.104 ventanas, incluidas 3.000 documentos de identificadores generados, con distilacion propia desde m2 (alfa 0,5), batch 32 y learning rate 2e-5. La v0.2 (m2d, version publicada) anadio 1 epoca sobre 76.439 ventanas: las 46.104 originales con objetivos suaves de v0.1 (alfa 0,5) mas 30.335 ventanas sinteticas de trafico de agente con etiquetas duras (rutas de archivo, URL, ids de modelo, hashes y pins, firmas, direcciones publicas, ids, flotantes de CSV, logs de test, prosa), con lr 2e-5 y batch 32, entrenada en CPU.
 
-El entrenamiento se hizo en tres iteraciones sobre datos exclusivamente sinteticos. La version m2 se entreno 3 epocas, batch 64, learning rate 5e-5, sobre 37.072 ventanas de candidatos (10.809 positivas). La v0.1 (m2b) anadio 1 epoca sobre 46.104 ventanas con 3.000 documentos de identificadores generados, learning rate 2e-5, batch 32 y auto-destilacion desde m2 (alpha 0.5). La v0.2 (m2d, este modelo) anadio 1 epoca sobre 76.439 ventanas: las mismas 46.104 con objetivos suaves de v0.1 mas 30.335 ventanas sinteticas de trafico de agente con etiquetas duras (rutas de fichero, URLs, ids de modelo, hashes y pins, firmas, direcciones publicas, ids, floats CSV, logs de test, prosa). Los datos cubren 38 clases de secretos y un conjunto amplio de valores que solo lo parecen (placeholders, hashes, UUIDs, claves publicas, digests, etc.), con un 30 % de slots de secreto sustituidos por un look-alike de la misma clase para forzar al modelo a usar el contexto.
+Los datos son exclusivamente sinteticos, sin secretos reales ni datos de clientes. Se cubren 38 clases de secretos generadas con un generador aleatorio con semilla en el formato publico de cada proveedor, y el 30 % de las ranuras positivas se sustituye por "look-alikes" de la misma clase (placeholders, valores enmascarados, hashes, UUIDs, claves publicas, contrasenas de prueba, etc.) para que un mismo contexto aparezca con y sin secreto real. El texto de contexto proviene de 500 plantillas escritas por un LLM (archivos, terminal, diffs, logs, chat) mas unos 3 MB de codigo y documentacion publicos sin secretos. El test retenido usa 220 plantillas de otro autor con tipos de archivo distintos (Helm, Nix, systemd, .npmrc, .netrc, Postman, HAR, Jupyter, Arduino y otros): 1.760 documentos, 1.269 secretos, 2.477 look-alikes y 778 documentos sin secretos.
 
 ## Capacidades
 
-- Clasificacion binaria de candidatos a secreto con contexto, devolviendo una probabilidad calibrada frente al umbral 0.5.
-- Distincion entre secretos reales y valores que solo lo parecen (placeholders, hashes, UUIDs, claves publicas, digests, contrasenas de test).
-- Reconocimiento de 38 clases de secretos: claves de proveedores cloud y LLM, tokens de VCS/paquetes/SaaS, JWT, claves privadas, cadenas de conexion, contrasenas en configuracion, codigo y prosa, claves genericas, auth bearer/basic, secretos de Kubernetes en base64, frases semilla BIP39 y cookies.
-- Integracion como capa de decision dentro de un proxy local, con modos de observacion, bloqueo, redaccion y pregunta.
-- Inferencia en CPU, sin GPU, con un modelo de 268 MB.
-- No soporta tool calling, agentes, vision ni audio: es un clasificador, no un modelo generativo.
+- Clasificacion binaria de cadenas candidatas: devuelve dos logits (clase 1 = secreto) y el proxy compara la probabilidad con un umbral configurable (por defecto 0,5) para registrar, bloquear, redactar o preguntar.
+- Evalua el candidato junto con su contexto inmediato: 160 caracteres a la izquierda y 80 a la derecha, con candidatos largos recortados a 96 caracteres (dos tercios iniciales, ` ... `, un tercio final).
+- Deteccion de secretos en 38 clases: claves de proveedores de nube y LLM, tokens de VCS, paquetes y SaaS, JWT, claves privadas, cadenas de conexion, contrasenas en configuracion, codigo y prosa, claves genericas, autenticacion bearer/basic, secretos base64 de Kubernetes, frases semilla BIP39 y cookies.
+- Discriminacion frente a falsos positivos frecuentes: placeholders, valores enmascarados, claves de ejemplo documentadas, hashes git/sha256/md5, UUIDs, ids de peticion, claves publicas, base64 de imagenes, hashes de contrasenas, claves publicables de Stripe, digests de Docker, cadenas de version y referencias a variables de entorno.
+- Manejo de ventanas de trafico sintetico de agente: rutas de archivo, URL, ids de modelo, pins, firmas, direcciones publicas, ids, flotantes de CSV, logs de test y prosa.
+- Soporte multilingue a nivel de contexto: plantillas en ingles, aleman, espanol, frances, polaco y japones.
+- No realiza tool calling, razonamiento multi-paso ni generacion de texto: es un clasificador de un solo paso.
 
 ## Casos de uso
 
-- Proteccion de peticiones de agentes de codigo: el proxy intercepta cada request del agente hacia la API del LLM, la capa de patrones extrae candidatos y el modelo los re-puntua con contexto para decidir si se bloquean antes de salir de la maquina.
-- Modo de observacion en despliegues nuevos: arrancar en modo solo registro, revisar los hallazgos del modelo y ajustar el umbral antes de activar el bloqueo, evitando romper flujos legitimos.
-- Reduccion de falsos positivos frente a regex: sustituir el modo solo-patterns (que sobre-bloquea trafico normal de agentes) por la decision del modelo, que reduce los look-alikes marcados al 0,6 %.
-- Redaccion automatica de secretos en logs y trazas: usar la probabilidad devuelta para redactar spans sospechosos en lugar de bloquear la peticion completa.
-- Prevencion de fugas accidentales en pipelines de CI/CD: integrar el proxy delante de las llamadas del agente en entornos de integracion para que credenciales pegadas por error no lleguen al proveedor.
-- Auditoria de trafico de agentes en equipos: recopilar las decisiones del modelo sobre ventanas de contexto para identificar patrones de fuga recurrentes y ajustar las reglas de la capa de patrones.
-- Filtrado en entornos con datos sensibles: al entrenarse solo con datos sinteticos y no contactar nunca con el proveedor del secreto, encaja en entornos donde no se puede enviar credenciales reales a servicios externos.
+- Proxy local para agentes de programacion: el modelo puntua cada candidato que la capa de patrones detecta en las peticiones del agente a la API del LLM y el proxy bloquea, redacta o pregunta segun el umbral, evitando que claves de API y contrasenas abandonen la maquina.
+- Modo observacion inicial en equipos de desarrollo: el proxy registra los resultados del modelo sin bloquear, lo que permite revisar los hallazgos y calibrar el umbral antes de activar el bloqueo en produccion.
+- Integracion en pipelines de CI/CD internos: usar el proxy delante de las llamadas del agente al modelo de codigo para impedir que credenciales presentes en el entorno o en logs se incluyan en prompts.
+- Redaccion selectiva en asistentes de codigo propios: dado que el modelo devuelve una probabilidad, un cliente puede decidir el tratamiento (log, bloqueo, redaccion, confirmacion al usuario) sin generar falsos positivos masivos sobre trafico normal de agente.
+- Auditoria de trafico de herramientas de terminal: los contextos de entrenamiento incluyen salida de terminal, diffs y logs, por lo que el modelo se aplica a peticiones originadas por herramientas de ejecucion de comandos que vuelcan salida al agente.
+- Anonimizado de contextos con multiples formatos de archivo: el conjunto de test cubre Helm, Nix, systemd, .npmrc, .netrc, Postman, HAR, Jupyter y Arduino, lo que hace adecuado el modelo para entornos de desarrollo heterogeneos.
+- Filtro previo en despliegues multilingues: al haberse entrenado con plantillas en seis idiomas, puede puntuar conversaciones y logs en espanol, ingles, aleman, frances, polaco y japones dentro del proxy.
 
 ## Benchmarks y rendimiento
 
-Evaluacion sobre test sintetico retenido, puntuacion a nivel de linea (un secreto cuenta como detectado si un span marcado toca su linea). "Doc FPR" es la proporcion de los 778 documentos sin secreto que se bloquearian. Los falsos positivos en codigo limpio se miden sobre 4 MB de codigo publico (por MB).
+Evaluacion sobre el test sintetico retenido, con scoring a nivel de linea. "Doc FPR" es la proporcion de los 778 documentos sin secretos que quedarian bloqueados; los falsos positivos en codigo limpio se miden sobre 4 MB de codigo publico (por MB).
 
-| Sistema | Recall | Look-alikes marcados | Doc FPR | Falsos positivos en codigo limpio / MB |
+| Sistema | Recall | Look-alikes marcados | Doc FPR | Codigo limpio: falsos positivos / MB |
 |---|---|---|---|---|
-| gitleaks 8.30 (reglas por defecto) | 0.581 | 0.022 | 0.050 | 0.0 |
-| detect-secrets 1.5 (plugins por defecto) | 0.493 | 0.141 | 0.213 | 1.5 |
-| llm-secret-guard v0.2, umbral 0.5 | 95,7 % | 0,6 % | 1,7 % | no disponible (dato truncado en la model card) |
+| gitleaks 8.30 (reglas por defecto) | 0,581 | 0,022 | 0,050 | 0,0 |
+| detect-secrets 1.5 (plugin por defecto...) | no disponible (tabla truncada en la informacion) | no disponible | no disponible | no disponible |
+| llm-secret-guard v0.2 | no disponible en el fragmento proporcionado | no disponible | no disponible | no disponible |
 
-Nota del autor: el recall de la capa de patrones es 0.996 sobre su test set, ajustado una vez sobre fallos del test, por lo que es ligeramente optimista. La concordancia del modelo ONNX cuantizado con el fp32 al umbral 0.5 es del 100 % sobre 256 candidatos de test (diferencia maxima de probabilidad 0.002).
+Datos adicionales de calidad: acuerdo entre el modelo ONNX cuantizado y el fp32 al umbral 0,5 es del 100 % sobre 256 candidatos de test (diferencia maxima de probabilidad 0,002); para v0.1 fue del 99,6 %. El recall del sistema completo esta acotado por las reglas de la capa de patrones (0,996 en el test del autor, afinado una vez sobre fallos del test, por lo que es ligeramente optimista).
 
 ## Requisitos de hardware
 
-- Inferencia en CPU: el modelo esta pensado para ejecutarse en la maquina del desarrollador sin GPU.
-- VRAM: no requiere GPU; el fichero ONNX ocupa 268 MB (~300 MB con tokenizer y pre-filtro).
-- GPU recomendadas: no aplica; cualquier CPU moderna es suficiente.
-- Cabe en GPU consumer: si, aunque no es el objetivo de despliegue.
-- Opciones de despliegue: ONNX Runtime a traves del proxy llm-secret-guard (`llm-secret-guard fetch-model` descarga y verifica los ficheros contra el manifiesto SHA-256 del paquete); no se documentan despliegues con vLLM, llama.cpp, Ollama ni TGI.
+- Inferencia en CPU: disenado explicitamente para ejecutarse en CPU en la maquina del desarrollador.
+- VRAM: no aplica; modelo ONNX de 268 MB (unos 300 MB con tokenizador y pre-filtro), sin requisito de GPU.
+- GPU recomendadas: no requerida; cualquier GPU sera innecesaria para un encoder de 140 M parametros con ventanas de 128 tokens.
+- Cabe sobradamente en cualquier equipo consumer; no hay restriccion de memoria grafica.
+- Opciones de despliegue: runtime ONNX (libreria `onnx` de Hugging Face) dentro del proxy `llm-secret-guard`, que descarga los ficheros con `llm-secret-guard fetch-model` y los verifica contra el manifiesto SHA-256 incluido en el paquete. No hay informacion de soporte para vLLM, llama.cpp, Ollama o TGI.
 - Latencia y throughput: no disponibles en la informacion proporcionada.
 
 ## Comparativa con modelos similares
 
-| Modelo | Tipo | Parametros | Contexto | Recall (test sintetico) | Look-alikes marcados | Licencia | Disponibilidad |
-|---|---|---|---|---|---|---|---|
-| llm-secret-guard v0.2 | Clasificador encoder | 140 M | 128 tokens | 95,7 % | 0,6 % | MIT | Hugging Face + proxy open source |
-| gitleaks 8.30 | Escaner por reglas | no aplica | no aplica | 0.581 | 0.022 | MIT | Open source |
-| detect-secrets 1.5 | Escaner por plugins | no aplica | no aplica | 0.493 | 0.141 | Apache 2.0 | Open source |
-
-La comparacion es de categoria funcional (deteccion de secretos), no de tamano: gitleaks y detect-secrets son escaneres basados en reglas y heuristicas, mientras que llm-secret-guard es un clasificador que re-puntua candidatos con contexto y se integra en un proxy. No se dispone de comparaciones con otros modelos de clasificacion de secretos.
+| Modelo | Tipo | Parametros | Contexto | Enfoque | Licencia | Disponibilidad |
+|---|---|---|---|---|---|---|
+| llm-secret-guard v0.2 | Clasificador ONNX | 140 M | 128 tokens | Deteccion de secretos en contexto de agente | MIT | Hugging Face + GitHub |
+| gitleaks 8.30 | Escaner por reglas | No aplica | No aplica | Deteccion de secretos por patrones | no disponible en la informacion | Herramienta CLI |
+| detect-secrets 1.5 | Escaner por plugins | No aplica | No aplica | Deteccion de secretos por patrones | no disponible en la informacion | Herramienta CLI |
+| jhu-clsp/mmBERT-small | Encoder base | 140 M | no disponible en la informacion | Modelo de lenguaje base | MIT | Hugging Face |
 
 ## Limitaciones y advertencias
 
-- No es un escaner autonomo: solo puntua los candidatos que le entrega la capa de patrones, por lo que el recall esta acotado por las reglas de candidatos (0.996 en su test, ajustado una vez sobre fallos del test y por tanto ligeramente optimista).
-- No es un escaner de repositorios ni de historial de git, ni un sistema de prevencion de perdida de datos: no cubre datos personales, codigo fuente ni documentos de negocio.
-- No protege frente a un atacante adaptativo: el modelo no fue atacado y un agente dirigido por prompt injection puede codificar un secreto para esquivarlo. Debe tratarse como proteccion contra accidentes.
-- No determina si un secreto sigue siendo valido: nunca contacta con el proveedor.
-- Sin el modelo, el guard funciona solo con patrones, lo que sobre-bloquea trafico normal de agentes y no es apto para modo bloqueo.
-- El modelo se entreno exclusivamente con datos sinteticos; el rendimiento en trafico real puede diferir del test sintetico retenido.
-- El dato de falsos positivos en codigo limpio por MB para v0.2 aparece truncado en la model card; no esta disponible.
-- La lista de idiomas soportados no se declara de forma explicita; las plantillas de contexto cubren seis idiomas, pero no hay garantia de cobertura fuera de ellos.
-- Licencia MIT: permite uso comercial, pero conviene revisar las condiciones del proxy y del modelo base jhu-clsp/mmBERT-small (tambien MIT).
+- No es un escaner autonomo: solo puntua candidatos que le entrega la capa de patrones, por lo que el recall queda limitado por las reglas de candidatos (0,996 en el test del autor, afinado sobre fallos del test y ligeramente optimista).
+- No escanea repositorios ni historial de git, y no es un sistema de prevencion de fuga de datos: no detecta datos personales, codigo fuente ni documentos de negocio.
+- No protege frente a un atacante adaptativo: el autor no realizo ataques al modelo; un agente manipulado por prompt injection puede codificar un secreto para evitar la deteccion. Debe tratarse como proteccion contra accidentes.
+- No decide si un secreto sigue siendo valido: nunca contacta con el proveedor.
+- Sin el modelo, el proxy funciona solo con patrones, lo que sobrebloquea trafico normal de agente y no es adecuado para modo bloqueo.
+- Entrenado solo con datos sinteticos: la distribucion real de secretos y formatos puede diferir de la sintetica.
+- Riesgo de falsos positivos y negativos en contextos no vistos; el autor recomienda arrancar en modo observacion (solo registro) y revisar los hallazgos antes de bloquear.
+- Cuantizacion int8 limitada a la tabla de embeddings: la cuantizacion int8 completa degradaba el modelo, por lo que no debe convertirse sin validacion.
+- El umbral por defecto (0,5) es configurable; un umbral distinto cambia el equilibrio entre recall y FPR sin datos publicados para otros valores.
+- Restricciones de licencia: MIT, uso comercial permitido con atribucion segun los terminos de la licencia.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/decisionmodels/llm-secret-guard
 - Modelo base: https://huggingface.co/jhu-clsp/mmBERT-small
-- Repositorio del proxy: https://github.com/decisionmodels/llm-secret-guard
-- Pagina del producto: https://decisionmodels.io/secret-guard
+- Repositorio del proxy Secret Guard: https://github.com/decisionmodels/llm-secret-guard
+- Sitio del producto: https://decisionmodels.io/secret-guard
+- Paper, blog o demo adicionales: no disponibles en la informacion proporcionada.

@@ -1,93 +1,85 @@
 # Caldson/xring-ai-0.8b
 
 ## Resumen
+xring-ai-0.8b es un asistente de instrucciones en chino de 0,8B de parámetros desarrollado por Caldson (marca XRing XAI). Se obtiene mediante un ajuste fino LoRA sobre el modelo base Qwen/Qwen3.5-0.8B, fusionando posteriormente los pesos y exportando el resultado en safetensors y GGUF. El objetivo declarado es disponer de un modelo local ligero, ejecutable en CPU y en GPUs de consumo, para el escritorio XAI Desktop.
 
-xring-ai-0.8b es un modelo de lenguaje de 0,8B parámetros desarrollado por Caldson (XRing XAI), obtenido mediante un ajuste LoRA sobre el modelo base Qwen/Qwen3.5-0.8B. Su objetivo es servir como asistente de instrucciones en chino para uso local, integrado en el escritorio XAI Desktop del autor y distribuido también vía Ollama. No es un entrenamiento desde cero: el autor indica explícitamente que se trata de un ajuste LoRA de pequeña escala, sin RLHF, cuyas capacidades están acotadas por el modelo base y por el volumen de entrenamiento.
+El entrenamiento es deliberadamente mínimo: 40 pasos de LoRA (rank 8, alpha 16) sobre 393 muestras reales del dataset shibing624/alpaca-zh, ejecutado en CPU en fp32 durante unos 987 segundos. La pérdida bajó de 2,6204 a 2,0715. No se empleó RLHF ni entrenamiento desde cero; se trata de una demostración funcional más que de un modelo competitivo.
 
-El ajuste se realizó con 393 muestras efectivas del conjunto `shibing624/alpaca-zh` (48.818 instrucciones en chino), LoRA con rango 8 y alpha 16, 40 pasos, AdamW con scheduler coseno, en CPU en fp32, con una pérdida que descendió de 2,6204 a 2,0715 en unos 987 segundos. Los pesos se fusionaron y se exportaron en safetensors (fp32, ~3,41 GB) y en GGUF Q8_0 (~801 MB) para llama.cpp y Ollama.
-
-Su relevancia es limitada pero concreta: demuestra un flujo completo de ajuste local, fusión de pesos y empaquetado para Ollama con un modelo de menos de mil millones de parámetros, y ofrece un asistente en chino ejecutable en hardware modesto. El repositorio tiene 0 descargas y 0 likes en el momento de la consulta, y la licencia declarada es Apache-2.0, aunque la model card advierte de que los datos de entrenamiento son CC-BY-NC 4.0.
+Su relevancia actual es acotada: sirve como ejemplo reproducible de pipeline completo (descarga del base, LoRA, fusión, conversión a GGUF y publicación en Ollama) y como base experimental para tareas de chat en chino en entornos con recursos muy limitados. El modelo base Qwen3.5-0.8B aporta arquitectura Qwen3.5 y unos 858 millones de parámetros; la longitud de contexto no está especificada en la información disponible.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer (Qwen3.5, base `Qwen/Qwen3.5-0.8B`) |
-| Parametros totales | 858.097.728 (~0,86B) |
-| Parametros activos | no disponible (no es MoE) |
+| Arquitectura | Transformer Qwen3.5 (base Qwen/Qwen3.5-0.8B), ajuste fino LoRA fusionado |
+| Parametros totales | 858.097.728 (858,1 M) |
+| Parametros activos | No aplica (no es MoE) |
 | Longitud de contexto | no disponible |
-| Tipos de cuantizacion | GGUF Q8_0; pesos completos en fp32 |
-| Idiomas soportados | chino (zh) |
-| Licencia | apache-2.0 (datos de entrenamiento CC-BY-NC 4.0 segun la model card) |
-| Formato de pesos | safetensors (fp32), GGUF (Q8_0) |
-| Parametros entrenables (LoRA) | 5.111.808 |
-| Tamano del repo | 4,2 GB |
+| Tipos de cuantizacion | Q8_0 en GGUF; el safetensors se publica en fp32 |
+| Idiomas soportados | zh (chino) |
+| Licencia | apache-2.0 (repositorio); los datos de entrenamiento son CC-BY-NC 4.0 |
+| Formato de pesos | safetensors (fp32) y GGUF (Q8_0) |
 
 ## Arquitectura y entrenamiento
+El modelo parte de Qwen/Qwen3.5-0.8B, un transformer de la familia Qwen3.5 con unos 858 millones de parámetros. Sobre este base se aplicó LoRA con rank 8 y alpha 16, con AdamW y planificador coseno, durante 40 pasos. El ajuste se ejecutó en CPU en precisión fp32 y se fusionó con los pesos originales antes de exportar el checkpoint. Los parámetros entrenables fueron 5.111.808 sobre un total de 858.097.728.
 
-El modelo parte de Qwen/Qwen3.5-0.8B, un transformer de aproximadamente 858 millones de parámetros. Sobre él se aplicó un adaptador LoRA de rango 8 y alpha 16, con 5.111.808 parámetros entrenables, durante 40 pasos con AdamW y scheduler coseno, en CPU y precisión fp32. El conjunto de datos es `shibing624/alpaca-zh` (`alpaca_gpt4_data_zh.json`, 48.818 instrucciones en chino), del que se usaron 393 muestras con `max_length` 256, lo que equivale a unos 160 pasos de muestra según el propio autor.
-
-Tras el ajuste, los pesos LoRA se fusionaron con los del modelo base y se exportaron a safetensors en fp32 y a GGUF Q8_0. No se empleó RLHF ni DPO. La model card incluye un `chat_template.jinja` y menciona que Qwen3.5 emite por defecto etiquetas think; el autor recomienda desactivarlas con `--think=false` en Ollama o `"think": false` en la API si no se desean. El modelo base incluye una torre de visión, pero este ajuste se usa únicamente como asistente de texto.
+Los datos provienen de shibing624/alpaca-zh (48.818 instrucciones en chino en el dataset completo), aunque el entrenamiento efectivo utilizó 393 muestras con max_length 256, lo que equivale a 160 pasos de muestra. No hubo RLHF ni DPO. El historial de entrenamiento y los metadatos están publicados en training_log.jsonl y xai_training_metadata.json. El chat template conserva el modo thinking del base Qwen3.5 con etiquetas think, que debe desactivarse para uso conversacional directo.
 
 ## Capacidades
-
-- Generación de texto en chino con formato conversacional (system/user/assistant).
-- Asistencia de instrucciones generales en chino, limitada por el tamaño del modelo base y por las 393 muestras de ajuste.
-- Plantilla de chat propia (`chat_template.jinja`) compatible con `apply_chat_template`.
-- Control de modo de razonamiento: el modelo base Qwen3.5 emite etiquetas think por defecto; pueden desactivarse en Ollama (`--think=false`) o en la API (`"think": false`).
-- Ejecución local en Ollama y llama.cpp mediante el GGUF Q8_0.
-- No soporta visión ni audio: la model card indica explícitamente que es solo texto.
-- No se documenta soporte de tool calling, function calling ni agentes multi-paso.
-- Multilingüe: solo chino declarado.
+- Generación de texto conversacional en chino, orientada a instrucciones cortas.
+- Ajuste de identidad declarada: el system prompt original fuerza al modelo a presentarse como "xring-ai1.0:0.8b" y no como Qwen.
+- Modo thinking heredado del base, desactivable con `enable_thinking=False` en la plantilla de chat.
+- Ejecución local en Ollama y llama.cpp mediante el GGUF Q8_0 publicado.
+- Compatibilidad con endpoints, según los tags del repositorio.
+- Capacidad de tool calling y function calling: no disponible en la información proporcionada.
+- Capacidad de agentes o razonamiento multi-paso: no disponible.
+- Capacidad multilingüe más allá del chino: no disponible (solo se declara zh).
+- Capacidad de visión: no soportada en este ajuste, aunque el base incluya torre de visión.
 
 ## Casos de uso
-
-- Asistente de escritorio local en chino: integrado en XAI Desktop, el modelo responde consultas conversacionales sin salida a la nube, con el GGUF Q8_0 de ~801 MB ejecutable en CPU.
-- Prototipado de ajustes LoRA: sirve como ejemplo reproducible de un pipeline completo (LoRA en CPU, fusión de pesos, exportación a GGUF y `Modelfile` de Ollama) para quien quiera replicar el flujo con un modelo de menos de 1B.
-- Chat de bajo consumo en hardware modesto: al caber en menos de 1 GB en Q8_0, es adecuado para entornos sin GPU o con VRAM muy limitada.
-- Pruebas de plantillas de chat y modo de razonamiento: permite validar el comportamiento de las etiquetas think de Qwen3.5 y su desactivación en despliegues locales.
-- Generación de texto auxiliar en chino: resúmenes breves o respuestas cortas en aplicaciones donde la latencia y el consumo importan más que la calidad.
-- Evaluación comparativa de cuantizaciones: el par safetensors fp32 y GGUF Q8_0 permite medir la degradación de calidad por cuantización en un modelo pequeño.
-- Base para ajustes posteriores en chino: punto de partida para quien necesite un asistente en chino de tamaño reducido y quiera continuar el ajuste con más datos.
+- Asistente de escritorio local en chino: el modelo se integra en XAI Desktop y responde con una ventana de contexto reducida, ejecutable incluso en CPU gracias a los 801 MB del GGUF Q8_0.
+- Chat ligero en Ollama: con `ollama run minecraftcaldson/xring-ai1.0:0.8b` se obtiene un asistente de chino de baja latencia para consultas simples (resúmenes cortos, reescritura, preguntas factuales básicas).
+- Pruebas de pipelines LoRA sobre Qwen3.5-0.8B: el repositorio incluye logs y metadatos que permiten reproducir el ajuste (5,1 M parámetros entrenables, 40 pasos en CPU) como plantilla para experimentos similares.
+- Prototipado offline en entornos sin GPU: el GGUF Q8_0 compatible con llama.cpp permite ejecutar la inferencia en portátiles o servidores sin acelerador.
+- Generación de texto auxiliar en aplicaciones en chino: sugerencias de respuesta cortas o plantillas dado que el modelo está afinado sobre alpaca-zh y responde a instrucciones directas.
+- Referencia educativa de trazabilidad de entrenamiento: los archivos training_log.jsonl y xai_training_metadata.json sirven para auditar la curva de pérdida (2,6204 → 2,0715) y el coste (987 s en CPU) de un ajuste LoRA mínimo.
 
 ## Benchmarks y rendimiento
-
-No se han publicado resultados de benchmarks en la informacion disponible.
+No se han publicado resultados de benchmarks en la información disponible.
 
 ## Requisitos de hardware
-
-- VRAM estimada: no disponible de forma oficial. Como referencia, los pesos Q8_0 ocupan ~801 MB y los fp32 ~3,41 GB; el autor no publica cifras de VRAM ni de memoria en ejecución.
-- GPU recomendadas: no disponible.
-- Compatibilidad con GPU de consumo: el GGUF Q8_0 (~801 MB) es compatible en principio con cualquier GPU de consumo con al menos ~1-2 GB libres, aunque no hay mediciones publicadas.
-- Despliegue: Ollama (`ollama run minecraftcaldson/xring-ai:0.8b --think=false` o `ollama create` con el `Modelfile`), llama.cpp (`llama-cli -m xring-ai-0.8b-q8_0.gguf`), y Transformers con `AutoModelForImageTextToText` y `trust_remote_code=True`.
-- Latencia y throughput: no disponible. El único dato temporal es el entrenamiento (40 pasos en ~987 segundos en CPU fp32), que no es una medida de inferencia.
+- VRAM estimada: aproximadamente 0,85 GB para el GGUF Q8_0 (801 MB en disco) y aproximadamente 3,5 GB para el safetensors fp32 (3,41 GB en disco).
+- GPU recomendadas: no se requiere GPU; el modelo cabe con holgura en cualquier GPU de consumo (RTX 3050, RTX 4090, etc.) y en CPU con llama.cpp u Ollama.
+- Cabe en GPU de consumo: sí, en cualquier modelo con más de 1 GB de VRAM para la variante Q8_0.
+- Opciones de despliegue: Transformers (AutoModelForImageTextToText con trust_remote_code), llama.cpp (llama-cli), Ollama (modelfile y paquete oficial). No hay constancia de soporte en vLLM ni TGI para esta variante.
+- Latencia y throughput: no disponible. El autor menciona un entrenamiento de 40 pasos en 987 s en CPU, dato que no equivale a inferencia.
 
 ## Comparativa con modelos similares
 
 | Modelo | Parametros | Contexto | Licencia | Disponibilidad |
 |---|---|---|---|---|
-| xring-ai-0.8b | ~0,86B | no disponible | apache-2.0 (datos CC-BY-NC 4.0) | Hugging Face, Ollama |
-| Qwen/Qwen3.5-0.8B (base) | ~0,86B | no disponible | no disponible en la informacion | Hugging Face |
-| Alternativas de ~1B en chino | no disponible | no disponible | no disponible | no disponible |
+| xring-ai-0.8b | 858 M | no disponible | apache-2.0 (datos CC-BY-NC 4.0) | Hugging Face + Ollama |
+| Qwen/Qwen3.5-0.8B (base) | 858 M | no disponible | no disponible | Hugging Face |
+| Mistral-7B-Instruct-v0.2 + LoRA xring-ai-zh (versión nube declarada por el autor) | 7B | no disponible | apache-2.0 | Cloudflare Workers AI |
 
-No se dispone de datos de rendimiento comparativo ni de otros modelos de la misma categoría en la información proporcionada; la única comparación fiable es con su propio modelo base, del que hereda arquitectura y tamaño.
+No se dispone de datos comparativos de benchmarks ni de otros modelos de 0,8B afinados en chino facilitados en la información disponible.
 
 ## Limitaciones y advertencias
-
-- Ajuste experimental de pequeña escala: 393 muestras efectivas y 40 pasos; el autor lo califica como demostración, no apto para producción sin evaluación previa.
-- Riesgo de alucinación elevado por el tamaño del modelo base (0,86B) y por el escaso volumen de ajuste.
-- Solo texto: no admite imágenes pese a que el modelo base incluya torre de visión.
-- Solo chino declarado; el rendimiento en otros idiomas no está documentado.
-- Conflicto de licencias: el repositorio declara Apache-2.0, pero la model card advierte de que los datos de entrenamiento (`shibing624/alpaca-zh`) son CC-BY-NC 4.0, lo que puede restringir el uso comercial; además aplica la licencia del modelo base.
-- El modelo base emite etiquetas think por defecto; si no se desactivan, las respuestas pueden incluir razonamiento intermedio no deseado.
-- La model card indica que el servicio en la nube del autor no ejecuta este modelo (usa Mistral 7B + LoRA en Cloudflare Workers AI), por lo que el comportamiento local y el de la API pueden diferir.
-- Sin métricas de benchmarks ni de inferencia publicadas; no hay evidencia cuantitativa de calidad.
-- Repositorio sin descargas ni likes en el momento de la consulta; soporte y mantenimiento no garantizados.
+- Modelo experimental de demostración: el autor indica explícitamente que es un ajuste LoRA mínimo (393 muestras, 40 pasos) y que el rendimiento está limitado por el base de 0,8B.
+- Sesgos y alucinaciones: el entrenamiento sobre alpaca-zh es muy reducido, por lo que la probabilidad de respuestas incorrectas o menguadas es alta; conviene evaluar calidad y seguridad antes de usar en producción.
+- Restricción de licencia de datos: el dataset shibing624/alpaca-zh está bajo CC-BY-NC 4.0, por lo que el uso comercial directo de este ajuste puede estar restringido pese a la licencia apache-2.0 declarada en el repositorio. También aplica la licencia del base.
+- Idioma: solo se declara chino (zh); no hay garantía de respuestas correctas en otros idiomas.
+- Contexto: la longitud de contexto no está documentada en la información proporcionada.
+- Identidad forzada: el system prompt insertado fuerza que el modelo se presente como xring-ai1.0:0.8b; puede producir conflictos si se reutiliza en conversaciones que esperan la identidad del base Qwen.
+- Modo thinking: el GGUF publicado conserva la plantilla con etiquetas think del base; si se usa directamente con Ollama o llama.cpp hay que desactivarlo (--think=false) o regenerar el GGUF con el script make_ollama_gguf.py.
+- Solo texto: no acepta entradas de imagen pese a que el base incluya torre de visión.
+- El recuento de parámetros en el repositorio no está verificado y no debe usarse para inferir VRAM ni tamaño de pesos.
 
 ## Enlaces
-
-- Hugging Face: https://huggingface.co/Caldson/xring-ai-0.8b
-- Modelo base: https://huggingface.co/Qwen/Qwen3.5-0.8B
-- Dataset de entrenamiento: https://huggingface.co/datasets/shibing624/alpaca-zh
-- API en la nube del autor: https://xai.caldson.us.ci/v1/
-- Ollama: `minecraftcaldson/xring-ai:0.8b`
+- Repositorio Hugging Face: https://huggingface.co/Caldson/xring-ai-0.8b
+- Modelo base Qwen/Qwen3.5-0.8B: https://huggingface.co/Qwen/Qwen3.5-0.8B
+- Dataset shibing624/alpaca-zh: https://huggingface.co/datasets/shibing624/alpaca-zh
+- Paquete en Ollama: minecraftcaldson/xring-ai1.0:0.8b (véase repositorio Ollama del autor)
+- API en la nube declarada por el autor: https://xai.caldson.us.ci/v1/
+- Registro de entrenamiento: training_log.jsonl (en el propio repositorio)
+- Metadatos de entrenamiento: xai_training_metadata.json (en el propio repositorio)

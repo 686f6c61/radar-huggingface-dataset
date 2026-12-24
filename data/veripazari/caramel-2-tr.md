@@ -1,97 +1,84 @@
 # veripazari/caramel-2-tr
 
 ## Resumen
+Caramel-2 TR es un modelo de texto a voz (TTS) en turco, ajustado mediante fine-tune sobre el modelo base naklecha/caramel-2. Está pensado para ejecutarse en local, sin conexión, en Apple Silicon mediante el framework MLX, y genera audio WAV a 48 kHz de forma streaming por bloques de 320 ms. Desarrollado originalmente por ekremcet y archivado, con documentación traducida al turco, por VeriPazarı, el modelo resuelve la síntesis de voz natural en turco con control de locutor, tono y pausas para desarrolladores que prefieren inferencia completamente local.
 
-Caramel-2 TR es un modelo de síntesis de voz (text-to-speech) en turco, obtenido mediante fine-tuning de naklecha/caramel-2, un modelo TTS en streaming de 1.100 millones de parámetros y 48 kHz desarrollado por Cloudy y destilado de openbmb/VoxCPM2. La versión turca fue desarrollada originalmente por ekremcet y archivada por VeriPazarı con la documentación original, con el objetivo de poner a disposición de la comunidad un sistema TTS de calidad para el turco que funcione sin conexión en Apple Silicon mediante MLX.
+El modelo cuenta con 1.100.845.632 parámetros (aproximadamente 1,1 mil millones) y un repositorio de 2,4 GB en formato MLX safetensors. Incorpora cuatro voces en turco (una femenina y tres masculinas), seis estilos de entonación y etiquetas de pausa configurables (<p:200>, <p:500>, <p:900>). Es relevante ahora porque permite integrar TTS de alta fidelidad y baja latencia en aplicaciones para macOS/iOS sin depender de servicios en la nube, con una licencia Apache 2.0 permisiva para uso comercial.
 
-El modelo incorpora cuatro voces en turco (una femenina y tres masculinas), seis tonos de entrega, etiquetas de pausa (`<p:200>`, `<p:500>`, `<p:900>`), hesitaciones naturales y un normalizador de texto turco activado por defecto que expande dígitos, fechas, horas, porcentajes y moneda antes de la síntesis. Su relevancia actual radica en que ofrece una alternativa local y de código abierto (licencia Apache 2.0) para TTS en turco, un idioma con menos recursos que el inglés en el ecosistema de voz sintética.
-
-La ficha describe la release v4.1 de los pesos alojados en el repositorio.
+La version documentada en esta ficha es la v4.1, con un normalizador turco integrado activado por defecto que convierte cifras, fechas, horas, porcentajes y divisas en texto hablado antes de la síntesis.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | no disponible (modelo TTS en streaming; destilado de openbmb/VoxCPM2) |
-| Parametros totales | 1.100.845.632 |
-| Parametros activos | no aplica (no es MoE) |
-| Longitud de contexto | no disponible |
-| Tipos de cuantizacion | no disponible |
-| Idiomas soportados | turco (tr) |
-| Licencia | apache-2.0 |
-| Formato de pesos | safetensors (librería MLX) |
+| Arquitectura | TTS basado en flujo, destilado de openbmb/VoxCPM2 (detalles de capas no disponibles) |
+| Parametros totales | 1.100.845.632 (aproximadamente 1,1 mil millones) |
+| Parametros activos | No disponible (no es un modelo MoE) |
+| Longitud de contexto | No aplica (modelo TTS); streaming por bloques de 320 ms a 48 kHz mono |
+| Tipos de cuantizacion | No disponible (pesos en formato MLX safetensors sin cuantizar documentado) |
+| Idiomas soportados | Turco (tr) |
+| Licencia | Apache 2.0 |
+| Formato de pesos | MLX safetensors |
 
 ## Arquitectura y entrenamiento
+Caramel-2 TR es un fine-tune del modelo naklecha/caramel-2, que a su vez es una destilación de openbmb/VoxCPM2, desarrollado por Cloudy. Caramel-2 es un modelo TTS de flujo de 1,1 mil millones de parámetros con salida de audio a 48 kHz. El ajuste específico para turco añade cuatro voces turcas (una femenina y tres masculinas), seis estilos de entonación, etiquetas de control de pausa (<p:200>, <p:500>, <p:900>) y un normalizador de texto en turco que se ejecuta antes de la síntesis para expandir números, fechas, horas, porcentajes y monedas.
 
-La información disponible indica que Caramel-2 TR es un fine-tune de naklecha/caramel-2, un modelo TTS en streaming de 1.1B parámetros y 48 kHz desarrollado por Cloudy y destilado de openbmb/VoxCPM2. No se detalla en la model card la arquitectura interna concreta (tipo de transformer, mecanismo de atención, códec de audio o diseño del decodificador), ni el número de tokens de entrenamiento, la composición del dataset turco utilizado para el fine-tuning, ni si se aplicaron técnicas de RLHF o DPO.
-
-Los elementos técnicos destacables que sí se documentan son: la salida a 48 kHz en WAV, la capacidad de streaming de baja latencia en fragmentos de 320 ms de muestras mono a 48 kHz, la generación con selección best-of-N (por defecto best-of 4, eligiendo el mejor candidato por precisión de Whisper y tono en el benchmark), un normalizador turco integrado que expande dígitos, fechas, horas, porcentajes y moneda, y etiquetas de pausa explícitas en el texto de entrada.
+No se han detallado en la información disponible el número de tokens de entrenamiento, la composición exacta del dataset turco ni si se emplearon técnicas de RLHF o DPO. El modelo está preparado para ejecutarse de forma local y offline en Apple Silicon mediante MLX, e incluye un mecanismo "best-of 4" que genera cuatro candidatos y selecciona el mejor según la precisión de Whisper y el tono (pitch), activado por defecto.
 
 ## Capacidades
-
-- Síntesis de voz en turco a 48 kHz con salida en WAV.
-- Cuatro voces predefinidas: `caramel-2-tr-female-2` (femenina, F0 mediana 216 Hz), `caramel-2-tr-male` (barítono, 93 Hz), `caramel-2-tr-narrator` (narrador grave, 136 Hz) y `caramel-2-tr-assistant-m` (masculina estilo asistente, 122 Hz).
-- Seis tonos de entrega (`style`/`--tone`), entre ellos `normal`, `happy` y `serious`.
-- Control de pausas mediante etiquetas `<p:200>`, `<p:500>` y `<p:900>`.
-- Hesitaciones naturales en el habla.
-- Normalizador de texto turco activado por defecto (dígitos, fechas, horas, porcentajes, moneda).
-- Streaming de baja latencia en fragmentos de 320 ms a 48 kHz mono.
-- Generación best-of-N para seleccionar la mejor toma.
-- Ejecución offline en Apple Silicon mediante MLX.
-- No se documentan capacidades de clonación de voz, visión, audio de entrada ni tool calling.
+- Síntesis de voz en turco a 48 kHz en formato WAV mono.
+- Cuatro voces: caramel-2-tr-female-2 (femenina), caramel-2-tr-male, caramel-2-tr-narrator y caramel-2-tr-assistant-m (masculinas), con F0 mediana documentada (216 Hz para female-2, 93 Hz para male).
+- Seis estilos de entonación configurables (normal, happy, serious, entre otros).
+- Control de pausas y titubeos mediante etiquetas <p:200>, <p:500> y <p:900>.
+- Normalización turca integrada: convierte cifras, fechas, horas, porcentajes y divisas en texto hablado.
+- Inferencia en streaming con baja latencia: bloques de 320 ms a 48 kHz mono.
+- Generación de múltiples candidatos (best-of 4) con selección automática por precisión y pitch.
+- Uso offline en Apple Silicon mediante MLX.
+- No dispone de capacidades de razonamiento, visión, tool calling ni agentes (es un modelo TTS puro).
 
 ## Casos de uso
-
-- Audiolibros y narración en turco: con la voz `caramel-2-tr-narrator` y el tono `normal`, el modelo puede narrar textos largos a 48 kHz, usando las etiquetas de pausa para marcar respiraciones y cambios de párrafo.
-- Asistentes de voz locales en macOS: al ejecutarse offline con MLX en Apple Silicon y ofrecer streaming en fragmentos de 320 ms, es adecuado para integrarse en asistentes de escritorio que requieran baja latencia y privacidad sin depender de la nube.
-- Atención al cliente automatizada en turco: la voz `caramel-2-tr-assistant-m` y el normalizador integrado (que expande importes como "1.850,50 TL" o fechas como "14 Mayıs 2026") permiten generar respuestas habladas correctas en lecturas de datos numéricos y temporales.
-- Sistemas de megafonía y avisos públicos: la salida a 48 kHz y los tonos `serious`/`normal` permiten generar anuncios de estaciones, aeropuertos o comercios con dicción controlada y pausas explícitas.
-- Generación de diálogos multi-turno para doblaje o demos: el modelo admite alternar entre las cuatro voces para producir conversaciones (la model card incluye una demo de 21 turnos entre dos voces), útil en prototipos de audio y videojuegos.
-- Accesibilidad y lectura de pantalla: integrado en aplicaciones macOS mediante la API de Python (`CaramelEngine`), puede leer en voz alta notificaciones, correos o documentos en turco con normalización automática de cifras y fechas.
-- Contenido para redes y podcasts: la selección best-of-N y los tonos `happy`/`serious` permiten generar tomas con la entonación deseada sin regrabar.
+- Audiolibros y narración de contenidos en turco: el estilo narrator y la voz caramel-2-tr-narrator generan voces estables a 48 kHz aptas para lectura de textos largos, con pausas naturales y normalización automática de cifras.
+- Asistentes de voz en aplicaciones macOS/iOS: la inferencia local con MLX y el streaming por bloques de 320 ms permiten respuestas habladas de baja latencia sin enviar audio a la nube.
+- Sistemas de atención al cliente: las voces male y assistant-m, junto con los estilos serious y normal, permiten generar respuestas telefónicas o de chat con voz natural y pausas controladas para confirmaciones.
+- Locución de anuncios y contenidos de marketing: los estilos happy y serious y la etiqueta de pausa permiten ajustar el ritmo y la emoción de guiones promocionales en turco.
+- Accesibilidad y lectura en voz alta: el normalizador turco convierte correctamente fechas, horas, porcentajes y divisas, útil para aplicaciones de lectura de noticias, informes financieros o recordatorios de calendario.
+- Prototipado y demos de voz en entornos sin red: al ejecutarse offline en Apple Silicon con MLX, permite desarrollar y evaluar productos de voz en local sin coste de API ni dependencia de conectividad.
 
 ## Benchmarks y rendimiento
-
-No se han publicado resultados de benchmarks en la información disponible. La model card menciona un "sealed benchmark" de clips para medir la consistencia de género de las voces (porcentaje de tomas cuya F0 mediana permanece en el registro del hablante): 100% (50/50) para `caramel-2-tr-female-2`, 98% (49/50) para `caramel-2-tr-male`, 88% (44/50) para `caramel-2-tr-narrator` y 94% (47/50) para `caramel-2-tr-assistant-m`. No se proporcionan métricas como MOS, WER ni comparativas numéricas con otros sistemas.
+No se han publicado resultados de benchmarks en la información disponible. El equipo documenta una muestra de 21 turnos de diálogo en turco generados por defecto, con selección de los mejores resultados por precisión de Whisper y pitch, pero no se incluyen métricas numéricas comparables (MOS, WER, RTF, etc.).
 
 ## Requisitos de hardware
-
-- Ejecución prevista en Apple Silicon mediante MLX; no se documenta soporte para GPU NVIDIA ni para CPU genérica.
-- Tamaño del repositorio: 2,4 GB, lo que da una idea del espacio en disco necesario para los pesos en safetensors.
-- VRAM/unified memory estimada: no disponible de forma explícita; con 1.1B parámetros en safetensors, la inferencia requiere varios GB de memoria unificada, pero la model card no indica cifras concretas.
-- No se indica compatibilidad con vLLM, llama.cpp, Ollama ni TGI; el despliegue documentado es el script `caramel.py` y la API de Python `CaramelEngine` sobre MLX.
-- Requisitos de entorno: Mac con Apple Silicon, `uv` y `ffmpeg` (usado en el paso de masterización de la salida).
-- Latencia y throughput: se documenta streaming en fragmentos de 320 ms a 48 kHz; no se publican cifras de throughput ni tiempos de generación por segundo de audio.
+- Inferencia pensada para Apple Silicon (Mac) con MLX; no se documenta soporte oficial para CUDA, ROCm ni GPU consumer de otra plataforma.
+- Tamaño de repositorio de 2,4 GB en formato MLX safetensors para 1,1 mil millones de parámetros; la VRAM o memoria unificada necesaria no está cuantificada en la información disponible, aunque el tamaño de pesos sugiere varios GB de memoria.
+- Requiere ffmpeg para el post-procesado de audio en la generación de salidas.
+- Opciones de despliegue documentadas: ejecución local con MLX en Apple Silicon mediante el script caramel.py y la API de Python CaramelEngine.
+- No se documenta despliegue en vLLM, llama.cpp, Ollama ni TGI (no aplica a un modelo TTS MLX).
+- Latencia y throughput: no se publican cifras concretas; el streaming emite bloques de 320 ms a 48 kHz mono para reducir la latencia percibida.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parámetros | Contexto | Idioma | Licencia | Disponibilidad |
+| Modelo | Parámetros | Contexto / salida | Idiomas | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| Caramel-2 TR (este) | 1.100.845.632 | no disponible | turco | apache-2.0 | Hugging Face, MLX |
-| naklecha/caramel-2 (base) | no disponible | no disponible | no disponible | no disponible | Hugging Face |
-| openbmb/VoxCPM2 (origen de la destilación) | no disponible | no disponible | no disponible | no disponible | Hugging Face |
-| ekremcet/caramel-2-tr (fuente original) | no disponible | no disponible | turco | no disponible | Hugging Face |
-
-No se dispone de datos suficientes en la información proporcionada para comparar rendimiento (MOS, WER, latencia) con alternativas de la misma categoría.
+| Caramel-2 TR | 1,1 mil millones | Streaming 320 ms, 48 kHz | Turco | Apache 2.0 | Hugging Face (MLX) |
+| naklecha/caramel-2 (base) | 1,1 mil millones | Streaming, 48 kHz | No disponible (base multilingüe o inglés) | No disponible en la información | Hugging Face |
+| openbmb/VoxCPM2 (origen destilado) | No disponible | No disponible | No disponible | No disponible | Hugging Face |
 
 ## Limitaciones y advertencias
-
-- Solo soporta turco; no se documenta multilingüismo.
-- Ejecución limitada a Apple Silicon con MLX; no hay soporte documentado para CUDA, ROCm ni CPU.
-- Riesgo de alucinación y errores de pronunciación no cuantificado: no se publican métricas de inteligibilidad ni de fidelidad al texto.
-- La consistencia de género de la voz `caramel-2-tr-narrator` es del 88%, inferior a las demás (98-100%), por lo que puede producir tomas fuera de registro.
-- El normalizador turco está activado por defecto y expande cifras, fechas y moneda; conviene revisar su comportamiento en casos límite antes de usarlo en producción.
-- La model card no detalla sesgos demográficos, acentos regionales ni calidad en texto fuera de dominio.
-- Licencia Apache 2.0: permite uso comercial, pero se recomienda conservar los avisos de atribución del autor original (ekremcet) y del modelo base (naklecha/caramel-2).
-- El repositorio es un archivo de terceros (VeriPazarı) de un modelo original de ekremcet; conviene verificar la versión y la procedencia de los pesos antes de desplegarlo.
-- No se documentan mecanismos de seguridad, filtrado de contenido ni marcas de agua en el audio generado.
+- Uso limitado al turco: no se documenta soporte para otros idiomas.
+- Solo funciona en Apple Silicon mediante MLX; no hay soporte documentado para infraestructura NVIDIA, AMD o CPUs genéricas.
+- Riesgo de artefactos o errores de pronunciación en nombres propios, siglas o textos fuera del dominio turco.
+- Las voces son limitadas a cuatro y seis estilos; no se documenta clonación de voz ni ajuste fino de timbre.
+- El normalizador turco está activado por defecto, pero puede ser necesario desactivarlo en casos con texto pre-normalizado.
+- La licencia Apache 2.0 permite uso comercial, pero conviene verificar la licencia del modelo base naklecha/caramel-2 y del modelo original destilado VoxCPM2.
+- Los datos de medición subjetiva (MOS) y objetivos (WER, RTF) no están publicados; para producción se recomienda evaluar la calidad con muestras propias.
+- El repositorio es un archivo de documentación de VeriPazarı sobre el modelo de ekremcet; la autoría técnica original corresponde a ekremcet y a Cloudy.
 
 ## Enlaces
-
-- Hugging Face (este repositorio): https://huggingface.co/veripazari/caramel-2-tr
-- Fuente original: https://huggingface.co/ekremcet/caramel-2-tr
+- Hugging Face: https://huggingface.co/veripazari/caramel-2-tr
+- Modelo original: https://huggingface.co/ekremcet/caramel-2-tr
 - Modelo base: https://huggingface.co/naklecha/caramel-2
-- Modelo del que se destila: https://huggingface.co/openbmb/VoxCPM2
-- Desarrollador original de Caramel-2: https://cloudy.so
-- Plataforma que archiva: https://veripazari.com.tr
-- Documentación de `uv`: https://docs.astral.sh/uv/
+- Modelo destilado de origen: https://huggingface.co/openbmb/VoxCPM2
+- Cloudy: https://cloudy.so
+- VeriPazarı: https://veripazari.com.tr
+- Documentación de uv: https://docs.astral.sh/uv/
+- Muestras de audio: https://huggingface.co/veripazari/caramel-2-tr/resolve/main/samples/01_conversational_female2.wav

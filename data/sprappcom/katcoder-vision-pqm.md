@@ -1,95 +1,80 @@
 # sprappcom/katcoder-vision-pqm
 
 ## Resumen
+`sprappcom/katcoder-vision-pqm` es un repositorio de pesos publicado por sprappcom que actúa como copia de procedencia del modelo multimodal `oaica/oaica-35b-a3b-malay-vision`. El identificador está marcado como obsoleto (tag `superseded`): su contenido es idéntico byte a byte al repositorio canónico, que además incluye la versión en bf16 que este ID no ofrece. La pipeline declarada es image-text-to-text, por lo que el modelo procesa imagen y texto como entrada y genera texto.
 
-`sprappcom/katcoder-vision-pqm` es un repositorio de pesos de un modelo multimodal de tipo image-text-to-text, empaquetado en el formato propietario `.pqm` y publicado por el usuario `sprappcom`. El repositorio se presenta explícitamente como **superseded**: se conserva únicamente por trazabilidad de enlaces y su contenido es idéntico byte a byte (verificado por sha256) al del repositorio canónico `sprappcom/oaica-35b-a3b-malay-vision`, que es el que debe utilizarse en su lugar.
+Según la nomenclatura del repositorio canónico (35b-a3b), se trata de un modelo Mixture of Experts de aproximadamente 35 000 millones de parámetros totales con unos 3 000 millones activos por token, especializado en contenido en malayo y con capacidad de visión. El formato de pesos es un contenedor propietario `.pqm`/`.oqm` asociado al motor de inferencia `oaica`, no un formato abierto como safetensors o GGUF.
 
-El nombre del artefacto (`kat_malay35b_vision.pqm`) y la nomenclatura del repositorio canónico (`35b-a3b`) sugieren un modelo de mezcla de expertos con aproximadamente 35 000 millones de parámetros totales y unos 3000 millones activos por token, con capacidades de visión. No obstante, la model card no documenta arquitectura, contexto, datos de entrenamiento ni resultados de evaluación, por lo que estos datos deben considerarse no disponibles.
-
-La relevancia de esta ficha es fundamentalmente operativa: sirve para advertir de que el identificador no es el canónico, de que el formato de pesos no es estándar (no hay safetensors ni GGUF) y de que el contenedor y el motor de inferencia son propietarios, lo que condiciona cualquier evaluación o despliegue en producción. El tamaño del repositorio es de 40,8 GB.
+El repositorio tiene 81,5 GB de tamaño total, 0 descargas y 0 likes en el momento de la consulta. No conviene referenciar este ID en proyectos nuevos: debe usarse el repositorio canónico.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | no disponible (la nomenclatura del repo canónico, `35b-a3b`, sugiere mezcla de expertos; sin confirmar en la model card) |
-| Parametros totales | no disponible (inferible del nombre: ~35 000 millones, sin confirmar) |
-| Parametros activos | no disponible (inferible del nombre: ~3000 millones, sin confirmar) |
-| Longitud de contexto | no disponible |
-| Tipos de cuantizacion | no disponible; el único artefacto listado es `kat_malay35b_vision.pqm` en formato propietario `.pqm` |
-| Idiomas soportados | no disponible (el nombre del repo canónico menciona "malay") |
-| Licencia | compuesta: pesos base bajo Apache-2.0; formato `.oqm`, empaquetado y motor `oaica` propietarios, © 2026 BCZ Singapore Pte Ltd |
-| Formato de pesos | `.pqm` (contenedor propietario); el repo canónico añade además una build en bf16 |
-| Libreria / motor | `prism-engine` (según metadatos de Hugging Face) |
-| Pipeline | image-text-to-text |
-| Tamano del repositorio | 40,8 GB |
-| Descargas / likes | 0 / 0 |
-| Estado | superseded, sin mantenimiento |
+| Arquitectura | No disponible (el nombre sugiere Mixture of Experts por el sufijo "35b-a3b", sin detalle en la model card) |
+| Parametros totales | Aproximadamente 35 000 millones (inferido del identificador canónico; no confirmado en la ficha) |
+| Parametros activos | Aproximadamente 3 000 millones (inferido del identificador canónico; no confirmado en la ficha) |
+| Longitud de contexto | No disponible |
+| Tipos de cuantizacion | No disponible (solo se distribuye contenedor propietario `.pqm`; el canónico añade bf16) |
+| Idiomas soportados | No disponible en los metadatos; el nombre del repo canónico indica malayo |
+| Licencia | `other` (`biztransit-proprietary`); pesos base Apache-2.0, formato `.oqm` y motor `oaica` propietarios, © 2026 BizTransit Sdn Bhd |
+| Formato de pesos | Contenedor propietario `.pqm` (archivo `kat_malay35b_vision.pqm`, sha256 `66843b15e431…`) |
 
 ## Arquitectura y entrenamiento
+La model card no describe la arquitectura interna, los datos de entrenamiento, el número de tokens vistos ni si hubo ajuste por refuerzo (RLHF/DPO). Lo único determinable es la modalidad declarada por la pipeline de Hugging Face (image-text-to-text), es decir, un modelo de visión y lenguaje que acepta imagen y texto y produce texto. El sufijo "a3b" del repositorio canónico apunta a una configuración Mixture of Experts con activación dispersa, pero no hay confirmación técnica en la información disponible.
 
-No se ha publicado información sobre la arquitectura en la model card. Los únicos indicios son indirectos: la etiqueta de pipeline `image-text-to-text` confirma que el modelo acepta imágenes y texto como entrada, y el identificador del repositorio canónico (`oaica-35b-a3b-malay-vision`) apunta a un esquema de mezcla de expertos con 35 000 millones de parámetros totales y 3000 millones activos, además de un sesgo hacia el idioma malayo. Ninguno de estos extremos está verificado documentalmente.
-
-Tampoco hay datos sobre volumen de tokens de entrenamiento, composición del dataset, fases de alineación (RLHF, DPO) ni innovaciones técnicas como decodificación especulativa o atención lineal. La model card se limita a describir el estado del repositorio, la tabla de verificación sha256 del artefacto `kat_malay35b_vision.pqm` (prefijo `66843b15e431…`) y el régimen de licencias. Cualquier afirmación sobre el proceso de entrenamiento sería especulativa.
+No se documenta ningún mecanismo diferencial como decodificación especulativa, atención lineal o modo de razonamiento extendido. La única información operativa relevante es la del empaquetado: el modelo se sirve mediante el motor `oaica` y un contenedor `.oqm`, ambos propietarios y separados de la licencia de los pesos base.
 
 ## Capacidades
-
-- Procesamiento de imagen y texto de forma conjunta, según la etiqueta de pipeline `image-text-to-text`.
-- Generación de texto condicionada por imagen (descripción, respuesta a preguntas visuales), presumiblemente, aunque no documentado.
-- Capacidades de razonamiento, código y matemáticas: no disponibles en la información proporcionada.
+- Generación de texto a partir de entradas multimodales (imagen y texto) según la pipeline `image-text-to-text`.
+- Comprensión de imágenes orientada a contenido en malayo, a juzgar por el identificador del repositorio canónico.
+- Capacidad de razonamiento multi-paso: no disponible.
 - Soporte de tool calling o function calling: no disponible.
-- Soporte de agentes y razonamiento multi-paso: no disponible.
-- Cobertura multilingüe: no disponible; el nombre del repo canónico sugiere foco en malayo, sin confirmar.
-- Modo de razonamiento explícito (etiquetas think), audio u otras modalidades: no disponible.
+- Soporte de agentes: no disponible.
+- Multilingüismo: no disponible; los metadatos no listan idiomas y la model card no los especifica.
+- Modo de razonamiento extendido (etiquetas think): no disponible.
+- Visión: sí, como modalidad de entrada declarada.
+- Audio: no disponible.
 
 ## Casos de uso
-
-- **Archivado y trazabilidad de artefactos**: mantener este repositorio como referencia histórica para que enlaces antiguos sigan resolviendo, dado que su contenido es idéntico al canónico y está verificado por sha256.
-- **Auditoría de licencias en pipelines corporativos**: usar la estructura de licencia compuesta (Apache-2.0 para pesos, propietaria para contenedor y motor) como caso de estudio al revisar la cadena de cumplimiento de un despliegue multimodal.
-- **Migración de dependencias**: sustituir referencias a este identificador por `sprappcom/oaica-35b-a3b-malay-vision` en scripts de descarga, manifiestos de modelos y configuraciones de CI, evitando fijar versiones obsoletas.
-- **Evaluación de motores de inferencia no estándar**: si se necesita ejecutar el artefacto, integrar `prism-engine` en lugar de las pilas habituales (vLLM, TGI, llama.cpp), lo que exige validar previamente el soporte del contenedor `.pqm`.
-- **Pruebas de concepto de OCR y respuesta visual en malayo**: solo si se confirma con el repo canónico la competencia lingüística del modelo; el caso de uso sería extracción de información de documentos escaneados y VQA en ese idioma.
-- **Verificación de integridad de artefactos grandes**: emplear la tabla sha256 de la model card como ejemplo de control de integridad para repositorios de decenas de gigabytes distribuidos en formatos propietarios.
+- Digitalización de documentos administrativos en malayo: el modelo puede recibir fotografías de formularios o recibos y devolver texto estructurado, aprovechando su modalidad imagen-texto. La idoneidad depende de un contexto no documentado, por lo que requiere validación previa.
+- Clasificación de imágenes con instrucciones en lenguaje natural: etiquetado de inventarios, tickets o material de campo mediante prompts de texto junto a la imagen.
+- Extracción de datos de facturas y albaranes en flujos contables: sustitución de OCR rígido por preguntas específicas sobre la imagen, con revisión humana posterior dada la ausencia de datos de evaluación.
+- Asistencia a usuarios con capturas de pantalla: descripción y resolución de incidencias a partir de la imagen enviada, en entornos donde el malayo sea el idioma de interacción.
+- Moderación de contenido visual: revisión de imágenes subidas por usuarios con criterios expresados en texto, si las capacidades de seguridad del modelo se validan en pruebas propias.
+- Prototipado de agentes multimodales internos: uso del contenedor `.pqm` con el motor `oaica` para experimentar con entrada imagen-texto antes de migrar al repositorio canónico con build bf16.
+- Verificación de procedencia y trazabilidad: el repositorio existe para que enlaces antiguos sigan resolviendo; puede usarse para auditar el sha256 del artefacto frente al canónico.
 
 ## Benchmarks y rendimiento
-
 No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
-
-- VRAM estimada para inferencia: no disponible. Como referencia de orden de magnitud, un modelo de ~35 000 millones de parámetros en bf16 requiere del orden de 70 GB solo para pesos, más overhead de activaciones y caché KV; el repositorio ocupa 40,8 GB, lo que sugiere una precisión efectiva inferior a bf16 en el artefacto `.pqm`, pero el dato no está documentado.
-- GPU recomendadas: no disponibles. Por tamaño, un despliegue en bf16 exigiría A100 80 GB, H100 80 GB o varias GPU de 48 GB; en consumer GPU solo sería viable con cuantización agresiva, que no está documentada.
-- Compatibilidad con GPU de consumo: no confirmada; sin cuantizaciones publicadas (GGUF, AWQ, GPTQ) no puede garantizarse su funcionamiento en RTX 4090 (24 GB) ni en tarjetas de 16 GB.
-- Opciones de despliegue: el formato `.pqm` y la librería `prism-engine` son propietarios, por lo que no se puede asumir compatibilidad con vLLM, TGI, llama.cpp, Ollama ni transformers. El repo canónico ofrece además una build en bf16, presumiblemente más portable.
-- Latencia y throughput: no disponibles.
+- El repositorio ocupa 81,5 GB, lo que implica que el artefacto distribuido no cabe en GPU de consumo con 24 GB (RTX 4090) en su forma actual; haría falta cuantización adicional, no documentada.
+- No se publican requisitos de VRAM, GPU recomendadas (A100, H100, L40S, etc.) ni opciones de cuantización.
+- El despliegue está ligado al motor propietario `oaica` y al contenedor `.oqm`; no se indica compatibilidad con vLLM, llama.cpp, Ollama o TGI.
+- Latencia y throughput: no disponibles. Al tratarse de un MoE con aproximadamente 3 000 millones de parámetros activos, cabría esperar un coste por token inferior al de un modelo denso de 35 000 millones, pero esto es una inferencia no verificada en la documentación.
 
 ## Comparativa con modelos similares
 
-No disponible. La model card no identifica modelos comparables ni ofrece métricas que permitan situar este artefacto frente a alternativas multimodales de tamaño similar. La única comparación documentada es interna: este repositorio frente a su canónico, `sprappcom/oaica-35b-a3b-malay-vision`, que es idéntico en contenido y añade la build en bf16.
+| Modelo | Parametros | Contexto | Licencia | Disponibilidad |
+|---|---|---|---|---|
+| `sprappcom/katcoder-vision-pqm` | ~35B totales / ~3B activos (inferido) | No disponible | Pesos Apache-2.0 + contenedor y motor propietarios | Solo `.pqm` en repositorio obsoleto |
+| `oaica/oaica-35b-a3b-malay-vision` | ~35B totales / ~3B activos (inferido) | No disponible | Pesos Apache-2.0 + contenedor y motor propietarios | `.pqm` y bf16; repositorio canónico |
+| Alternativas de visión-lenguaje en malayo | No disponible | No disponible | No disponible | No disponible |
 
-| Aspecto | `katcoder-vision-pqm` | `oaica-35b-a3b-malay-vision` |
-|---|---|---|
-| Estado | superseded, sin actualizaciones | canónico y mantenido |
-| Contenido | idéntico (sha256 verificado) | idéntico |
-| Build bf16 | no incluida | incluida |
-| Licencia | misma estructura compuesta | misma estructura compuesta |
-| Uso recomendado | solo trazabilidad | desarrollo y despliegue |
+No se dispone de datos comparativos de rendimiento entre estos modelos ni de referencias externas verificadas en la información proporcionada.
 
 ## Limitaciones y advertencias
-
-- **Repositorio obsoleto**: no recibirá actualizaciones; cualquier corrección o nueva build aparecerá solo en el repositorio canónico.
-- **Formato propietario**: el contenedor `.pqm` y el motor `oaica` no son Apache-2.0, lo que impide tratarlos como software libre y puede bloquear su uso en organizaciones con políticas de solo componentes open source.
-- **Licencia compuesta**: es imprescindible revisar el `NOTICE` del repositorio canónico para conocer la atribución por componente; la licencia Apache-2.0 se aplica a los pesos base, no al empaquetado ni al motor.
-- **Ausencia total de documentación técnica**: sin arquitectura, contexto, idiomas, datos de entrenamiento ni evaluaciones, no es posible estimar fiabilidad, sesgos ni riesgo de alucinación.
-- **Riesgo de alucinación**: no evaluado; en modelos multimodales sin benchmarks publicados debe asumirse un riesgo no cuantificado, especialmente en OCR y VQA sobre documentos.
-- **Sesgos**: no documentados; el posible sesgo hacia el malayo y hacia las culturas del sudeste asiático no está medido.
-- **Soporte de idiomas incierto**: el castellano no está confirmado; no debe asumirse calidad en español sin pruebas propias.
-- **Sin tracción comunitaria**: 0 descargas y 0 likes implican ausencia de validación independiente, informes de errores o recetas de despliegue.
-- **Coste de integración**: adoptar `prism-engine` supone una dependencia de un motor propietario con soporte desconocido, lo que añade riesgo operativo en producción.
+- Repositorio obsoleto: no recibe actualizaciones y no es la ubicación canónica. Cualquier uso nuevo debe apuntar a `oaica/oaica-35b-a3b-malay-vision`.
+- Licencia mixta y restrictiva: los pesos base son Apache-2.0, pero el formato `.oqm`, el empaquetado y el motor `oaica` son propietarios de BizTransit Sdn Bhd y no están cubiertos por Apache-2.0. El uso comercial del motor o del contenedor requiere revisar el `NOTICE` del repositorio canónico.
+- Formato propietario `.pqm`: no hay soporte declarado en ecosistemas abiertos (vLLM, llama.cpp, Ollama), lo que ata el despliegue a un único motor.
+- Ausencia total de documentación técnica: no hay arquitectura confirmada, contexto, datos de entrenamiento, benchmarks ni requisitos de hardware.
+- Idiomas: los metadatos no listan idiomas soportados; la especialización en malayo es una inferencia del nombre del repositorio canónico, no un dato confirmado.
+- Riesgo de alucinación y sesgos: no evaluables por falta de información; en modelos de visión sin datos de evaluación conviene aplicar revisión humana en usos críticos.
+- Cero descargas y cero likes: no hay evidencia de uso en producción ni de validación por la comunidad.
+- El repositorio no incluye la build bf16, disponible únicamente en el canónico.
 
 ## Enlaces
-
-- Repositorio en Hugging Face (este identificador): https://huggingface.co/sprappcom/katcoder-vision-pqm
-- Repositorio canónico recomendado: https://huggingface.co/sprappcom/oaica-35b-a3b-malay-vision
-- Texto de licencia y atribución (`NOTICE`): https://huggingface.co/sprappcom/oaica-35b-a3b-malay-vision/blob/main/NOTICE
-- Paper, blog, repositorio de código y demos: no disponibles en la información proporcionada.
+- Hugging Face (este repositorio): https://huggingface.co/sprappcom/katcoder-vision-pqm
+- Repositorio canónico: https://huggingface.co/oaica/oaica-35b-a3b-malay-vision
+- Aviso de licencia y atribución: https://huggingface.co/oaica/oaica-35b-a3b-malay-vision/blob/main/NOTICE

@@ -2,85 +2,83 @@
 
 ## Resumen
 
-`kondurivarun/qwen2.5-1.5b-react-agent-grpo` es un ajuste fino (fine-tuning) del modelo Qwen2.5-1.5B, desarrollado por el usuario kondurivarun, orientado a tareas de agente ReAct (razonamiento y accion) mediante aprendizaje por refuerzo con GRPO (Group Relative Policy Optimization). Se trata de un modelo derivado en dos etapas: primero un SFT (supervised fine-tuning) sobre Qwen2.5-1.5B, y posteriormente un entrenamiento con GRPO sobre ese checkpoint SFT, lo que sugiere un pipeline de alineamiento para mejorar el comportamiento agéntico del modelo base.
+`kondurivarun/qwen2.5-1.5b-react-agent-grpo` es un ajuste fino del modelo Qwen2.5-1.5B orientado a agentes ReAct y a tool calling, publicado por el usuario kondurivarun en Hugging Face. El modelo parte de un checkpoint intermedio propio (`kondurivarun/qwen2.5-1.5b-react-base-sft`) entrenado con SFT y se refina después con GRPO (Group Relative Policy Optimization), una técnica de aprendizaje por refuerzo para mejorar el razonamiento multi-paso y el uso correcto de herramientas.
 
-El modelo cuenta con aproximadamente 1.543 millones de parámetros (1.5B), se distribuye en formato safetensors y está publicado bajo licencia Apache 2.0. Su relevancia radica en que ejemplifica el uso de técnicas de RL ligero (GRPO) sobre modelos pequeños para tareas de razonamiento multi-paso y agentes, un patron cada vez mas comun para desplegar agentes locales de bajo coste. La model card es minima y no documenta detalles de entrenamiento, datos ni benchmarks.
+Con 1.543.714.304 parámetros totales (aproximadamente 1,5B), el modelo busca ofrecer capacidad de agente en un tamaño reducido y desplegable en GPU de consumo. La arquitectura subyacente es Qwen2, un transformer decoder-only, y los pesos se distribuyen en formato safetensors (tamaño del repositorio: 3,1 GB). El modelo está etiquetado en inglés (`en`) y con licencia Apache 2.0.
+
+Su relevancia ahora reside en la combinación de una arquitectura conocida y ligera con un pipeline de post-entrenamiento específico para agentes (SFT + GRPO, soporte de tool calling y formato ReAct). El acceso es restringido (gated): es necesario aceptar las condiciones en Hugging Face antes de descargarlo.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer decoder-only (familia Qwen2) |
-| Parametros totales | 1.543.714.304 (~1.5B) |
-| Parametros activos | no disponible (no es MoE) |
-| Longitud de contexto | no disponible en la informacion proporcionada |
-| Tipos de cuantizacion | no disponible (pesos en safetensors; compatible con cuantizacion estandar via llama.cpp/GGUF, no confirmado por el autor) |
-| Idiomas soportados | Ingles (en) |
+| Arquitectura | Qwen2 (transformer decoder-only) |
+| Parametros totales | 1.543.714.304 (aprox. 1,5B) |
+| Parametros activos | No aplica (no es MoE) |
+| Longitud de contexto | No disponible en la informacion proporcionada |
+| Tipos de cuantizacion | No disponible en la informacion proporcionada |
+| Idiomas soportados | Ingles (`en`) |
 | Licencia | Apache 2.0 |
-| Formato de pesos | safetensors |
+| Formato de pesos | safetensors (repo de 3,1 GB) |
 
 ## Arquitectura y entrenamiento
 
-El modelo se basa en la arquitectura Qwen2 (transformer decoder-only con atencion por ventana deslizante y RoPE, segun la familia base Qwen2.5), con aproximadamente 1.5B de parametros. El autor indica que el entrenamiento se realizo con Unsloth y la libreria TRL de Hugging Face, lo que acelera el fine-tuning de modelos de este tamano.
+El modelo se basa en la arquitectura Qwen2, un transformer decoder-only, con un total de 1.543.714.304 parámetros. El proceso de entrenamiento documentado en las etiquetas incluye dos fases: primero un ajuste supervisado (SFT) que produce el checkpoint intermedio `kondurivarun/qwen2.5-1.5b-react-base-sft`, y después un refinamiento con GRPO (Group Relative Policy Optimization), una variante de aprendizaje por refuerzo que compara respuestas agrupadas para optimizar recompensas sin necesidad de un modelo crítico independiente.
 
-El pipeline de entrenamiento consta de dos fases: (1) un SFT previo sobre Qwen2.5-1.5B, del que resulta el checkpoint `kondurivarun/qwen2.5-1.5b-react-sft`, y (2) un entrenamiento con GRPO (Group Relative Policy Optimization) sobre ese checkpoint, que da lugar al modelo publicado. GRPO es una variante de RL sin critico que estima ventajas relativas dentro de un grupo de muestras por prompt, comunmente usada para tareas de razonamiento y agentes. No se documentan en la informacion disponible el numero de tokens de entrenamiento, la composicion del dataset, ni hiperparametros de RL.
+Las etiquetas indican que el objetivo del ajuste es el paradigma ReAct (Reasoning + Acting), es decir, modelos que alternan razonamiento explícito con acciones (llamadas a herramientas) en entornos multi-paso. El entrenamiento se realizó con la librería Unsloth según las etiquetas, orientada a ajuste eficiente en memoria. No se dispone en la información proporcionada de detalles sobre el número de tokens de entrenamiento, la composición del dataset, el uso de RLHF/DPO adicionales ni de innovaciones técnicas de inferencia (decodificación especulativa, attention lineal, etc.).
 
 ## Capacidades
 
-- Generacion de texto conversacional en ingles.
-- Orientado a tareas de agente ReAct (razonamiento, planificacion y ejecucion de acciones en pasos intermedios).
-- Razonamiento multi-paso y encadenamiento de pensamiento (el nombre del modelo sugiere entrenamiento con GRPO para este fin).
-- Compatible con `text-generation-inference` y `transformers`.
-- No se documenta soporte explicito de tool calling, vision, audio ni modo thinking formal en la informacion proporcionada.
-- Capacidades multilingues: solo ingles segun la model card.
+- Generación de texto y razonamiento en formato de agente ReAct (pensamiento seguido de acción y observación).
+- Soporte de tool calling / function calling, explícito en las etiquetas (`tool-calling`, `agent`, `react`).
+- Razonamiento multi-paso orientado a tareas de agente.
+- Modo conversacional (`conversational`).
+- Capacidad multilingüe limitada: solo el inglés está declarado.
+- No se documentan capacidades de visión, audio ni modos de pensamiento especiales en la información disponible.
 
 ## Casos de uso
 
-- Agentes de proposito general en local: el modelo puede ejecutar bucles ReAct (pensar-actuar-observar) sobre herramientas externas, adecuado para prototipos de agentes con presupuesto de computo bajo.
-- Automatizacion de tareas de oficina con herramientas: integrado como planificador que decide que funcion invocar en un pipeline de function calling, aprovechando su entrenamiento orientado a agentes.
-- Asistentes conversacionales ligeros en ingles: despliegue en entornos con recursos limitados (una sola GPU consumer) para chatbots de dominio acotado.
-- Generacion de codigo asistida en entornos de desarrollo: el modelo base Qwen2.5 tiene buena competencia en codigo, y el ajuste agéntico puede facilitar tareas de edicion y ejecucion de scripts.
-- Razonamiento matematico de complejidad media: util como componente de razonamiento en pipelines donde se requieran cadenas de pasos cortas.
-- Investigacion en RL para agentes: sirve como punto de partida reproducible para experimentar con GRPO sobre modelos de 1.5B sin necesidad de infraestructura grande.
-- Evaluacion comparativa de tecnicas de alineamiento: util para comparar SFT frente a SFT+GRPO en tareas de agente con un modelo base publico.
+- Automatización de soporte con herramientas: el modelo puede gestionar conversaciones en las que necesita consultar APIs internas (estado de pedidos, tickets) usando tool calling, gracias a su formato ReAct entrenado específicamente para intercalar razonamiento y acciones.
+- Agentes de consulta sobre bases de datos: dado un esquema, el modelo genera llamadas a herramientas de consulta y sintetiza la respuesta; su tamaño de 1,5B permite desplegarlo en una GPU de consumo para entornos de desarrollo y prototipado.
+- Orquestación de flujos RPA/CI usuario: el modelo puede actuar como planificador de pasos en un pipeline (leer ficheros, ejecutar acciones, verificar resultados) usando function calling, con coste de inferencia reducido.
+- Asistentes para desarrolladores en tareas acotadas: resúmenes de código, generación de llamadas a funciones y consulta de documentación mediante herramientas, apropiado por su formato de razonamiento explícito.
+- Experimentación en investigación de RL para agentes: sirve como referencia reproducible de un pipeline SFT + GRPO sobre un modelo pequeño, útil para comparar métodos de post-entrenamiento en tareas de tool calling.
+- Sistemas de preguntas y respuestas con verificación: el patrón ReAct permite incorporar pasos de comprobación (por ejemplo, consultar una calculadora o una API) antes de responder, reduciendo errores en tareas de cálculo o datos estructurados.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible.
+No se han publicado resultados de benchmarks en la información disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia en fp16/bf16: aproximadamente 3.1 GB de pesos mas overhead, en torno a 4-5 GB en GPU.
-- En cuantizacion 4-bit (si se convierte a GGUF/AWQ): aproximadamente 1-1.5 GB.
-- GPU recomendadas: cualquier GPU con 6 GB o mas (RTX 3060, RTX 4060, RTX 4090); tambien A100/H100 para despliegue en servidor aunque el modelo es pequeno para esas GPUs.
-- Cabe en GPU consumer: si, en la mayoria de GPUs modernas con 6-8 GB de VRAM.
-- Opciones de despliegue: transformers, text-generation-inference (TGI), vLLM (compatible con arquitectura Qwen2), llama.cpp/Ollama tras conversion a GGUF.
-- Latencia y throughput: no disponible en la informacion proporcionada.
+- VRAM estimada para inferencia (estimación a partir de los 1.543.714.304 parámetros, no confirmada en la información proporcionada): aproximadamente 3,1 GB en fp16/bf16; alrededor de 1,6-1,8 GB en cuantización 8 bits; en torno a 1 GB en cuantización 4 bits.
+- GPU recomendadas: GPUs con al menos 4 GB de VRAM para fp16; RTX 3060, RTX 4060, RTX 4090, A100 o H100 son válidas, con las de consumo suficientes dado el tamaño.
+- Cabe en GPU de consumo: sí, previsiblemente en cualquier GPU con 4 GB o más de VRAM (RTX 3050 8 GB, RTX 3060, RTX 4060, RTX 4090) en fp16, y en GPUs con 2-4 GB usando cuantización.
+- Opciones de despliegue: compatible con transformers y text-generation-inference (etiquetas `transformers`, `text-generation-inference`, `endpoints_compatible`). No se confirma soporte de llama.cpp, Ollama ni vLLM en la información disponible.
+- Latencia y throughput estimados: no disponible.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Licencia | Notas |
-|---|---|---|---|---|
-| kondurivarun/qwen2.5-1.5b-react-agent-grpo | ~1.5B | no disponible | Apache 2.0 | Fine-tune agéntico con SFT+GRPO |
-| Qwen/Qwen2.5-1.5B-Instruct | ~1.5B | 32K (segun documentacion de Qwen) | Apache 2.0 | Modelo base instructivo de referencia |
-| kondurivarun/qwen2.5-1.5b-react-sft | ~1.5B | no disponible | Apache 2.0 | Checkpoint SFT previo al GRPO |
-| Modelos agenticos 1-2B (p. ej. variantes ReAct de Llama-3.2-1B) | ~1B | variable | variable | Alternativas de la misma categoria |
+| Modelo | Parametros | Contexto | Rendimiento | Licencia | Disponibilidad |
+|---|---|---|---|---|---|
+| qwen2.5-1.5b-react-agent-grpo | 1,54B | No disponible | Sin benchmarks publicados | Apache 2.0 | Gated en Hugging Face |
+| Qwen2.5-1.5B (base) | 1,54B | No disponible | Benchmarks publicados por el autor original (no incluidos aquí) | Apache 2.0 | Público en Hugging Face |
+| No disponible | - | - | - | - | - |
 
-La comparativa de rendimiento concreto no esta disponible porque el autor no publica benchmarks.
+No se dispone en la información proporcionada de datos de otros modelos comparables de agentes ReAct en este tamaño, por lo que la comparativa se limita al modelo base de la familia Qwen2.5.
 
 ## Limitaciones y advertencias
 
-- Model card minima: no hay informacion sobre datos de entrenamiento, hiperparametros, ni evaluacion, lo que dificulta validar su calidad en produccion.
-- Riesgo de alucinacion inherente a modelos de 1.5B, especialmente en tareas de razonamiento largo.
-- Solo ingles: no se garantiza un rendimiento adecuado en castellano u otros idiomas.
-- El entrenamiento con GRPO sobre tareas de agente puede sobreajustar a formatos especificos de prompt (ReAct); conviene validar el formato esperado antes de integrarlo.
-- Licencia Apache 2.0: permite uso comercial, pero al ser un fine-tune de Qwen2.5 conviene revisar tambien la licencia y condiciones del modelo base.
-- No se documenta el contexto maximo soportado, por lo que no se debe asumir la ventana de 32K del Qwen2.5 original sin verificacion.
-- Repositorio con 0 descargas y 0 likes: sin validacion por parte de la comunidad.
+- El modelo solo declara soporte de inglés; no se garantiza un rendimiento correcto en castellano u otros idiomas.
+- Los resultados de ajuste con GRPO pueden sobreoptimizar el formato ReAct y degradar la generación libre fuera de tareas de agente.
+- Riesgo de alucinación en llamadas a herramientas y en la síntesis de observaciones; requiere validación en producción.
+- El acceso es restringido (gated): es necesario aceptar condiciones en Hugging Face, lo que puede complicar la descarga automatizada en pipelines.
+- Licencia Apache 2.0 permitida para uso comercial, pero conviene verificar las condiciones del modelo base original de Qwen.
+- El número de descargas y likes es 0 en el momento de la consulta, y no hay benchmarks publicados: el modelo debe considerarse experimental y sin validación externa.
+- La longitud de contexto no está documentada en la información disponible, por lo que no se debe asumir la ventana de la familia Qwen2.5 sin verificar.
 
 ## Enlaces
 
 - Hugging Face: https://huggingface.co/kondurivarun/qwen2.5-1.5b-react-agent-grpo
-- Modelo base (SFT): https://huggingface.co/kondurivarun/qwen2.5-1.5b-react-sft
-- Unsloth: https://github.com/unslothai/unsloth
-- TRL (Hugging Face): https://github.com/huggingface/trl
+- Modelo base (SFT): https://huggingface.co/kondurivarun/qwen2.5-1.5b-react-base-sft
+- No se han encontrado otros enlaces (papers, blogs, repos, demos) en la información proporcionada.

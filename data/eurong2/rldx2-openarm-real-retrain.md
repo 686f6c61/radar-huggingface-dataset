@@ -2,89 +2,92 @@
 
 ## Resumen
 
-RLDX-2 OpenArm es una colección de políticas robóticas (visión-lenguaje-acción, VLA) para el brazo robótico OpenArm, publicada por el usuario Eurong2. El repositorio agrupa doce variantes de un mismo modelo base, todas derivadas del checkpoint sim-only de 60k pasos (`Eurong2/rldx2-openarm-simonly`) y reentrenadas durante 10k pasos adicionales con batch 32 sobre 7.412 episodios simulados más los rollouts reales propios de cada política recogidos en el robot OpenArm.
+RLDX-2 OpenArm real-retrain es una colección de políticas de robótica (visión-lenguaje-acción, VLA) desarrollada por el usuario Eurong2, publicada en Hugging Face el 17 de diciembre de 2026. Cada política parte del checkpoint *sim-only* de 60k pasos `Eurong2/rldx2-openarm-simonly` y se reentrena durante 10k pasos con batch 32 sobre 7.412 episodios simulados más los rollouts reales recogidos por el propio brazo OpenArm, lo que la convierte en un caso de estudio de adaptación sim-to-real con datos limitados (12-15 rollouts reales).
 
-La relevancia de la publicación es metodológica: compara sistemáticamente cómo influye el tipo de entrada de política (RGB solo frente a RGB más render del robot), el conjunto de rollouts reales (colecciones de 12-13 y 12-15 episodios) y la estrategia de ajuste (LoRA r32 sobre la atención de la torre generativa y el DiT de acciones, o ajuste exclusivo del DiT de acciones con el backbone congelado). También explora cómo tratar los fallos reales: como vídeo sin pérdida de acción, o con instrucción vacía para que los fallos caigan en el hueco incondicional de CFG.
+La relevancia del repositorio es metodológica: organiza en una matriz de 19 políticas las combinaciones de entrada sensorial (RGB con render del robot frente a RGB solo), tipo de ajuste (LoRA r32 o solo el DiT de acción) y tratamiento de los rollouts reales (solo vídeo, acciones propias, instrucción vacía, vídeo dado como ground truth o dinámica inversa). El repo pesa 1.908 GB y almacena los pesos en formato DCP (checkpoints distribuidos de PyTorch), no en safetensors ni GGUF.
 
-El repositorio ocupa 191,1 GB y se distribuye como pesos DCP (checkpoints distribuidos de PyTorch) acompañados de índices de episodios, no como un modelo de texto convencional. No se dispone de información sobre licencia ni idiomas.
+Según la model card, la evaluación en lazo abierto real favorece los checkpoints de 1k pasos frente a los de 10k, y los entrenamientos de 10k de la tanda 12-15 vieron solo una parte de los rollouts, repetidos miles de veces seguidas por un muestreador de ventanas defectuoso que se corrigió en la tanda 12-19.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Política visión-lenguaje-acción (VLA) con torre generativa (atención) y DiT de acciones; backbone base no especificado en detalle |
-| Parametros totales | No disponible (solo se indica que el ajuste LoRA r32 cubre el 0,37 % de los pesos) |
-| Parametros activos | No disponible (no es MoE) |
+| Arquitectura | No disponible en detalle; la model card menciona un "gen-tower" con atención, un DiT de acción y un VAE, compatibles con una arquitectura VLA de difusión |
+| Parametros totales | No disponible |
+| Parametros activos | No aplica (no se describe como MoE) |
 | Longitud de contexto | No disponible |
-| Tipos de cuantizacion | No disponible |
-| Idiomas soportados | No disponible |
-| Licencia | No disponible |
-| Formato de pesos | DCP (`.metadata` + `__*_0.distcp`) |
-| Entradas de politica | RGB solo o RGB + render del robot (dos ramas por variante) |
-| Pasos de entrenamiento | 10k pasos, batch 32, desde el checkpoint sim-only de 60k |
-| Datos de entrenamiento | 7.412 episodios simulados + 12-13 o 12-15 rollouts reales propios por política |
-| Estrategias de ajuste | LoRA r32 (atención de torre generativa + DiT de acciones) o solo DiT de acciones con backbone congelado |
-| Tamano del repositorio | 191,1 GB |
+| Tipos de cuantizacion | No disponible (los pesos se publican en DCP sin cuantizar) |
+| Idiomas soportados | No disponible (las instrucciones se manejan como texto; no se listan idiomas) |
+| Licencia | no disponible |
+| Formato de pesos | DCP (.metadata + `__*_0.distcp`) |
+| Tamano del repositorio | 1.908 GB |
+| Entrada de politica | RGB + render del robot, o solo RGB (segundo nivel de carpeta) |
+| Pasos de entrenamiento | 10k (mayoría) y 1k (tanda 12-19), batch 32 |
+| Datos de entrenamiento | 7.412 episodios simulados + 12-15 rollouts reales de OpenArm |
+| Pipeline en Hugging Face | robotics |
+| Descargas / likes | 0 / 0 |
 
 ## Arquitectura y entrenamiento
 
-El modelo es una política de control robótico de tipo VLA que combina una torre generativa con atención y un DiT (diffusion transformer) de acciones. La inferencia se sirve mediante un servidor de política (`policy_server_openarm.py`) que acepta parámetros de pasos de muestreo (`num_steps`, por defecto 4) y guía (`guidance`, por defecto 3,0), lo que confirma el uso de muestreo guiado por classifier-free guidance sobre el DiT de acciones.
+La model card no describe la arquitectura completa, pero sí sus componentes entrenables: un «gen-tower» con capas de atención y un DiT de acción, más un VAE referenciado en el `config.yaml` de cada variante. Las dos modalidades de ajuste son LoRA de rango 32 sobre la atención del gen-tower y el DiT de acción (0,37 % de los pesos) o el ajuste exclusivo del DiT de acción con el backbone congelado y sin pérdida de vídeo. Cada política arranca del checkpoint sim-only de 60k pasos y añade a los 7.412 episodios simulados los rollouts reales de su propia política, empleando la mitad de las ventanas muestreadas.
 
-Todas las variantes parten del checkpoint sim-only de 60k pasos y se reentrenan durante 10k pasos con batch 32 sobre 7.412 episodios simulados más los rollouts reales propios de cada política. Los rollouts reales se usan de cuatro formas distintas: solo vídeo (pérdida de acción a cero, estilo VLAW), solo vídeo con instrucción vacía (los fallos caen en el hueco incondicional de CFG y la ruta instruida aprende solo de éxitos simulados), acciones propias (ventanas de rollout entrenan vídeo y las acciones ejecutadas), y ajuste restringido al DiT de acciones con el backbone congelado y sin pérdida de vídeo. El ajuste LoRA usa rango 32 sobre la atención de la torre generativa y el DiT de acciones, afectando al 0,37 % de los pesos. No se detalla la composición del dataset simulado ni si hubo RLHF o DPO.
+El repositorio explora cinco tratamientos distintos de los rollouts reales: *own actions* (las ventanas entrenan vídeo y las acciones ejecutadas), *video only* (pérdida de acción anulada, al estilo VLAW), *video only con instrucción vacía* (los fallos caen en la ranura incondicional de CFG y la ruta instruida aprende solo de los éxitos de simulación), vídeo real o render dados como ground truth (prediciendo la otra modalidad y las acciones) y dinámica inversa (ambos vídeos como ground truth para predecir las acciones). La tanda 12-19 reduce el entrenamiento a 1k pasos con un muestreador de ventanas corregido, porque, según el autor, el rendimiento real en lazo abierto era mejor a 1k que a 10k en todas las variantes.
 
 ## Capacidades
 
-- Generación de acciones de control para el brazo robótico OpenArm a partir de observaciones visuales e instrucciones.
-- Dos modalidades de entrada: RGB solo o RGB más render del robot.
-- Acondicionamiento por instrucción en lenguaje natural, con variante que usa instrucción vacía para separar fallos.
-- Muestreo guiado por CFG con control de pasos (`num_steps`) y escala de guía (`guidance`).
-- Ajuste fino eficiente mediante LoRA r32 o ajuste del DiT de acciones.
-- Servido como política remota mediante servidor Python.
-- No se documentan capacidades de tool calling, agentes, razonamiento multi-paso ni multilingüismo.
+- Generación de acciones robóticas para el brazo OpenArm a partir de observaciones visuales e instrucciones de texto.
+- Predicción de fotogramas de vídeo (render del robot o RGB) y de acciones ejecutadas de forma conjunta, según la variante.
+- Condicionamiento por instrucción en lenguaje natural, con modo de instrucción vacía para separar la ruta condicional de la incondicional (CFG).
+- Entrada multimodal: RGB real más render del robot, o únicamente RGB.
+- Aprendizaje de dinámica inversa en las variantes `1218_idm_dit` (acción a partir de dos secuencias de vídeo).
+- Inferencia con guiado por classifier-free guidance y varios pasos de muestreo configurables (`num_steps=4`, `guidance=3.0` por defecto).
+- No se documentan capacidades de tool calling, agentes, matemáticas ni multilingüismo.
 
 ## Casos de uso
 
-- Evaluación comparativa de estrategias de fine-tuning real: el repositorio permite comparar directamente LoRA frente a solo-DiT y distintas formas de incorporar fallos reales, usando los índices de episodios para reproducir la evaluación.
-- Investigación en aprendizaje desde rollouts reales: útil para estudiar cómo los fallos reales afectan al aprendizaje cuando se tratan como vídeo sin acción o con instrucción vacía en el hueco incondicional de CFG.
-- Despliegue de políticas sobre OpenArm: el servidor `policy_server_openarm.py` permite servir cualquiera de las variantes con configuración de pasos y guía para control en robot real.
-- Estudio de entradas de política: comparar RGB solo frente a RGB más render del robot para decidir la configuración sensorial en producción.
-- Reproducción de experimentos de sim-a-real: partir del checkpoint sim-only de 60k y reproducir el reentrenamiento con rollouts propios de 12-13 o 12-15 episodios.
-- Selección de checkpoint por tarea: los doce directorios permiten elegir la variante con mejor comportamiento según la estrategia de ajuste y la colección de rollouts usada.
+- Adaptación sim-to-real con pocos datos: el repositorio sirve como receta reproducible para pasar de una política entrenada solo en simulación a una política ajustada con una docena de rollouts reales, comparando LoRA frente a DiT de acción.
+- Evaluación de estrategias de tratamiento de datos reales: las 19 variantes permiten aislar el efecto de usar los rollouts como vídeo, como acciones, con instrucción vacía o como ground truth, útil para investigadores que diseñan pipelines de imitación.
+- Manipulación con brazo OpenArm en laboratorio: la política servida con `rj/policy_server_openarm.py` controla el brazo a partir de cámara e instrucción, adecuada para tareas de pick-and-place reproducidas en el entorno de recogida.
+- Estudio de dinámica inversa: la variante `1218_idm_dit` predice acciones a partir de dos vídeos, aplicable a la extracción de etiquetas de acción desde grabaciones existentes.
+- Referencia para depuración de muestreadores de datos: la tanda 12-19 documenta cómo un muestreador de ventanas sesgado degrada el entrenamiento, caso útil para auditar pipelines propios.
+- Prototipado de servidores de política en red: el script de servicio expone la política en un puerto, lo que facilita integrarla con bucle de control externo o teleoperación asistida.
+- Benchmark interno de checkpoints cortos frente a largos: la observación de que 1k pasos supera a 10k en lazo abierto real sirve de guía para acotar presupuestos de reentrenamiento.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la información disponible.
+No se han publicado resultados de benchmarks en la información disponible. La model card solo recoge una observación cualitativa: en lazo abierto real, los checkpoints de 1k pasos rindieron mejor que los de 10k en todas las variantes de la tanda 12-15.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible. El repositorio completo ocupa 191,1 GB, pero cada variante se descarga por separado; no se indica el tamaño de una sola variante ni de sus pesos DCP.
+- VRAM estimada: no disponible. El repositorio completo ocupa 1.908 GB, pero cada variante se descarga por carpeta independiente y el tamaño de una política individual no se indica.
 - GPU recomendadas: no disponible.
 - Compatibilidad con GPU de consumo: no disponible.
-- Opciones de despliegue: servidor propio `rj/policy_server_openarm.py` del repositorio `openarm-mine`; no se documenta soporte para vLLM, llama.cpp, Ollama ni TGI.
-- Latencia y throughput: no disponibles. La configuración de muestreo por defecto es de 4 pasos con guía 3,0.
+- Opciones de despliegue: servidor propio de la política (`rj/policy_server_openarm.py` del repositorio `EuroMinyoung186/openarm-mine`), invocando DCP con PyTorch; no se mencionan vLLM, llama.cpp, Ollama ni TGI.
+- Latencia y throughput: no disponibles; el servidor admite `num_steps` (4 por defecto) y `guidance` (3.0 por defecto), parámetros que afectan al coste de inferencia.
 
 ## Comparativa con modelos similares
 
-| Modelo | Tipo | Parametros | Contexto | Licencia | Disponibilidad |
+| Modelo | Parametros | Contexto | Rendimiento | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| RLDX-2 OpenArm (este) | Política VLA robótica | No disponible | No disponible | No disponible | Hugging Face, 191,1 GB, 12 variantes |
-| RLDX-2 OpenArm sim-only (`Eurong2/rldx2-openarm-simonly`) | Política VLA robótica | No disponible | No disponible | No disponible | Checkpoint base de 60k usado por este repositorio |
+| RLDX-2 OpenArm real-retrain | no disponible | no disponible | sin benchmarks; mejor lazo abierto a 1k que a 10k | no disponible | Hugging Face, 0 descargas |
+| RLDX-2 OpenArm sim-only (`Eurong2/rldx2-openarm-simonly`) | no disponible | no disponible | punto de partida de 60k pasos del reentrenamiento | no disponible | Hugging Face |
+| VLAW (enfoque citado en la model card) | no disponible | no disponible | no disponible | no disponible | no disponible |
 
-No se dispone de información sobre otros modelos comparables en la documentación proporcionada.
+La model card menciona VLAW únicamente como referencia metodológica para el entrenamiento «video only» con pérdida de acción anulada; no se aportan datos comparativos de rendimiento entre ellos.
 
 ## Limitaciones y advertencias
 
-- Licencia no disponible: no se puede confirmar el uso comercial ni las condiciones de redistribución.
-- Los pesos están en formato DCP con rutas de clúster en `config.yaml` (checkpoint base, VAE, `OA_INDEX`), lo que exige ajustar rutas antes de servir.
-- Cada variante depende de los índices de episodios (`openarm_index`) y de la colección de rollouts concreta (12-13 o 12-15), por lo que no son intercambiables sin revisar la configuración.
-- El entrenamiento con rollouts reales es de escala muy reducida (12-15 episodios por política), lo que limita la generalización fuera de las condiciones recogidas.
-- El ajuste LoRA cubre solo el 0,37 % de los pesos, por lo que la capacidad de adaptación está acotada.
-- No hay datos de benchmarks ni de rendimiento en robot real publicados en la información disponible.
-- Riesgo de alucinación y sesgos: no evaluables con la información disponible al tratarse de una política de control y no de un modelo de lenguaje.
-- El repositorio es de gran tamaño (191,1 GB); conviene descargar solo la carpeta de la variante necesaria más los índices.
+- Corpus real muy reducido: solo 12-15 rollouts por política, lo que limita la generalización a condiciones no vistas.
+- Advertencia del propio autor: en lazo abierto real, 1k pasos superó a 10k en todas las variantes, por lo que los checkpoints de 10k pueden estar sobreajustados a los pocos rollouts.
+- Los entrenamientos de 10k de la tanda 12-15 vieron solo una parte de los rollouts, repetidos miles de veces seguidas, por un muestreador de ventanas defectuoso.
+- Licencia no declarada: no puede asumirse uso comercial sin consultar al autor.
+- Repositorio de 1.908 GB y formato DCP: la descarga y la carga requieren infraestructura de almacenamiento y PyTorch, y no hay versiones cuantizadas ni GGUF.
+- Los `config.yaml` contienen rutas de clúster (checkpoint base, VAE, `OA_INDEX`), por lo que hay que reescribirlas para ejecutar fuera del entorno del autor.
+- No hay información sobre sesgos, idiomas, alucinación ni evaluación cuantitativa de éxito de tareas; con 0 descargas y 0 likes, tampoco existe validación externa.
+- La política está específicamente entrenada para el hardware OpenArm y sus cámaras; no se garantiza transferencia a otro brazo.
 
 ## Enlaces
 
 - Hugging Face: https://huggingface.co/Eurong2/rldx2-openarm-real-retrain
 - Checkpoint base sim-only: https://huggingface.co/Eurong2/rldx2-openarm-simonly
-- Código de servido: https://github.com/EuroMinyoung186/openarm-mine
+- Código de servicio de la política: https://github.com/EuroMinyoung186/openarm-mine

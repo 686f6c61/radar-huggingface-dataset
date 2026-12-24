@@ -1,95 +1,80 @@
 # MIC-DKFZ/nnUNet_totalsegmentator-ct
 
 ## Resumen
+nnUNet_totalsegmentator-ct es un modelo de segmentación volumétrica de CT médica desarrollado por MIC-DKFZ (División de Imágenes Médicas Computacionales del Centro Alemán de Investigación del Cáncer, DKFZ). Implementa la arquitectura nnU-Net v2 con el trainer `nnUNetTrainer__nnUNetPlans_torchres__3d_fullres`, un planificador ResEnc L (6 etapas, entre 32 y 320 características, bloques residuales 1-3-4-6-6-6) con parches de 192×192×192 vóxeles a espaciado isotrópico de 1,5 mm. El modelo tiene 102 millones de parámetros y segmenta 117 estructuras anatómicas (órganos, huesos, músculos y vasos) en una única pasada 3D.
 
-nnUNet_totalsegmentator-ct es un modelo de segmentación semántica de imagen médica publicado por MIC-DKFZ (División de Imagen Médica Computacional del Centro Alemán de Investigación Oncológica, DKFZ). Consiste en una red convolucional 3D de la familia nnU-Net (variante ResEnc L) que segmenta 117 estructuras anatómicas —órganos, huesos, músculos y vasos— sobre volúmenes de tomografía computarizada (CT). Es la red individual que emplea TotalSegmentator v3.0.0 para su tarea `total`.
-
-El modelo se entrenó sobre el conjunto público TotalSegmentator v3.0.0 del Hospital Universitario de Basilea, con 1830 casos de entrenamiento y 109 de test reservados. Se distribuye con la librería `nnunet` en formato de pesos nnU-Net (repo de 0,2 GB) y licencia CC-BY-4.0, lo que permite uso comercial con atribución. Su relevancia radica en que ofrece una segmentación multiestructura de cuerpo completo directamente consumible mediante la API de `nnunetv2.hub`, sin necesidad de montar el pipeline completo de TotalSegmentator.
-
-La model card lo etiqueta explícitamente como modelo preliminar, pendiente de sustitución por una versión más reciente.
+Se trata de los pesos del modelo único que TotalSegmentator v3 utiliza para su tarea `total`, entrenado sobre el split oficial de 1.830 casos del dataset público TotalSegmentator v3.0.0 del University Hospital Basel, con 109 casos de test reservados. Es relevante porque ofrece en un solo checkpoints una segmentación multiestructura muy amplia con un modelo abierto (CC-BY-4.0), reemplazando el enfoque anterior de un modelo por estructura y facilitando el despliegue reproducible vía la librería `nnunetv2.hub`. Actualmente el autor lo marca como versión preliminar, pendiente de sustitución por una versión más reciente.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | CNN 3D tipo nnU-Net, variante ResEnc L (6 etapas, 32-320 canales, bloques residuales 1-3-4-6-6-6) |
+| Arquitectura | nnU-Net v2, red 3D ResEnc L (encoder ResEnc, 6 etapas, 1-3-4-6-6-6 bloques residuales, 32-320 features) |
 | Parametros totales | 102 M |
 | Parametros activos | no disponible (no es MoE) |
-| Longitud de contexto | no aplica (modelo de segmentación de imagen; entrada en parches de 192 x 192 x 192 vóxeles) |
+| Longitud de contexto | no aplica (segmentación de imagen; parche de entrada 192×192×192 vóxeles a 1,5 mm isotrópicos) |
 | Tipos de cuantizacion | no disponible |
-| Idiomas soportados | no aplica (entrada de imagen, sin texto) |
-| Licencia | cc-by-4.0 |
-| Formato de pesos | pesos nnU-Net (repositorio de 0,2 GB, librería `nnunet`) |
-| Espaciado planificado | 1,5 x 1,5 x 1,5 mm isotrópico |
-| Entrada | 1 canal: CT en `.nii.gz` |
-| Etiquetas de salida | 117 estructuras (valores 1-117; 0 = fondo) |
-| Test-time mirroring | no |
-| Entrenador / fold | `nnUNetTrainer__nnUNetPlans_torchres__3d_fullres`, fold_all |
+| Idiomas soportados | no aplica (entrada de imagen: CT en formato NIfTI) |
+| Licencia | CC-BY-4.0 |
+| Formato de pesos | no disponible (repo con librería `nnunet`, tamaño 0,2 GB; entrada/salida `.nii.gz`) |
 
 ## Arquitectura y entrenamiento
-
-El modelo sigue el paradigma nnU-Net: un U-Net 3D con encoder ResEnc L de seis etapas y entre 32 y 320 características, con bloques residuales en proporción 1-3-4-6-6-6. Se usan planes personalizados (`nnUNetPlans_torchres`, planificador `nnUNetPlanner_torchres`, batch size 2) que fijan un parche de 192 x 192 x 192 vóxeles a 1,5 mm isotrópicos, en lugar de los valores por defecto de ResEnc L. El remuestreo de imágenes, segmentaciones y probabilidades predichas se realiza con el remuestreo torch de nnU-Net (`resample_torch_fornnunet`), sin remuestreo independiente del eje z.
-
-El entrenamiento emplea los 1830 casos del split oficial de TotalSegmentator v3.0.0 (Hospital Universitario de Basilea), con 109 casos de test reservados. El modelo se entrenó con `fold_all` sobre el conjunto de entrenamiento completo. La salida se escribe en la geometría del volumen de entrada. No se documentan en la información disponible detalles sobre aumentos de datos, función de pérdida, número de épocas ni estrategia de validación más allá del split indicado.
+El modelo sigue la metodología nnU-Net v2 con el trainer `nnUNetTrainer__nnUNetPlans_torchres__3d_fullres`, empleando un plan personalizado (`nnUNetPlans_torchres`, planificador `nnUNetPlanner_torchres`) con batch size 2 y red ResEnc L de 6 etapas, entre 32 y 320 características y bloques residuales con recurrencias 1-3-4-6-6-6. El preprocesado y postprocesado usan el remuestreo `resample_torch_fornnunet` (sin remuestreo separado en el eje z), con parches de 192×192×192 vóxeles a espaciado isotrópico de 1,5 mm. La segmentación se devuelve en la geometría original de la imagen de entrada y no se aplica mirroring en tiempo de inferencia. El entrenamiento se realizó con la configuración `fold_all` sobre los 1.830 casos de train del split oficial del dataset TotalSegmentator v3.0.0 (University Hospital Basel), con 109 casos de test retenidos. No se detalla en la información disponible el número exacto de iteraciones, estrategia de augmentation ni si se empleó alguna pérdida especial más allá de la estándar de nnU-Net.
 
 ## Capacidades
-
-- Segmentación semántica 3D de cuerpo completo sobre CT, con 117 clases anatómicas.
-- Cobertura de órganos (hígado, bazo, riñones, páncreas, corazón, pulmones por lóbulos, vejiga, próstata, tiroides, intestino, etc.).
-- Cobertura de huesos: columna vertebral completa (C1-C7, T1-T12, L1-L6, sacro), húmeros, escápulas, clavículas, fémures, caderas.
-- Cobertura de vasos: aorta, venas pulmonares, tronco braquiocefálico, arterias subclavias y carótidas, venas braquiocefálicas, cava superior e inferior, venas porta y esplénica, arterias y venas ilíacas.
-- Cobertura de músculos: glúteos mayor, medio y menor, musculatura autóctona de la espalda, iliopsoas.
-- Detección de quistes renales (clases 23 y 24).
-- Inferencia sobre volúmenes NIfTI (`.nii.gz`) mediante CLI o API Python.
-- No soporta tool calling, agentes, razonamiento multi-paso ni procesamiento de texto o lenguaje natural: es un modelo puramente de visión por imagen médica.
+- Segmentación 3D de 117 estructuras anatómicas en CT (órganos, huesos, músculos y vasos sanguíneos).
+- Clasificación multi-etiqueta por vóxel (etiquetas de 0 a 116, con fondo en 0).
+- Detección y delineación de estructuras óseas segmentadas individualmente por vértebra (C1-C7, T1-T12, L1-L6, sacro) y huesos largos (húmero, fémur, escápula, clavícula, cadera).
+- Segmentación vascular de grandes vasos (aorta, vena cava superior e inferior, venas pulmonares, arterias iliacas, carótidas, subclavias, tronco braquiocefálico, vena porta, vena esplénica).
+- Segmentación de órganos torácicos y abdominales con subdivisión pulmonar por lóbulos.
+- Segmentación muscular (glúteos mayor y medio, izquierda y derecha).
+- Identificación de quistes renales izquierdo y derecho.
+- Entrada NIfTI (`.nii.gz`) de canal único (CT); salida NIfTI con valores de etiqueta.
+- No dispone de tool calling ni razonamiento multi-paso: es un modelo unimodal de visión médica 3D.
+- Capacidad multilingüe: no aplica (no procesa texto).
 
 ## Casos de uso
-
-- Segmentación automática de órganos en estudios de TC abdominal: el modelo etiqueta hígado, bazo, riñones, páncreas, vesícula y glándulas suprarrenales en una sola pasada, lo que permite calcular volúmenes y detectar asimetrías sin anotación manual.
-- Planificación de radioterapia: la delimitación de órganos de riesgo (pulmones por lóbulos, médula espinal, corazón, esófago, vejiga, próstata) se obtiene automáticamente para contornear los volúmenes de tratamiento.
-- Análisis cuantitativo de composición corporal: la segmentación de musculatura (glúteos, iliopsoas, musculatura autóctona) y huesos permite medir áreas y volúmenes musculares y óseos en estudios de sarcopenia u osteoporosis.
-- Segmentación vascular para cirugía: la delimitación de aorta, cava, venas porta y esplénica, arterias ilíacas y carótidas sirve como base para reconstrucciones 3D y planificación preoperatoria.
-- Detección y cuantificación de quistes renales: las clases específicas de quiste renal izquierdo y derecho permiten medir carga quística en enfermedad renal poliquística.
-- Investigación poblacional y cohortes: al procesar grandes series de TC con `nnUNetv2_hub predict`, se pueden extraer fenotipos anatómicos (volúmenes de órganos, número de vértebras, etc.) para estudios epidemiológicos.
-- Integración en pipelines clínicos de imagen: la API Python `load('totalsegmentator-ct').predict('image.nii.gz')` devuelve un array NumPy con las etiquetas, fácilmente integrable en DICOM/PACS o en flujos de posprocesado.
+- Planificación quirúrgica automatizada: el modelo entrega en una sola inferencia una segmentación volumétrica de 117 estructuras, lo que permite generar modelos anatómicos 3D para simulación preoperatoria en cirugía abdominal, torácica u ortopédica.
+- Radioterapia: segmentación automática de órganos de riesgo (OARs) como pulmones, hígado, riñones, médula espinal, corazón y vejiga a partir de la CT de planificación, reduciendo el tiempo de delineación manual.
+- Análisis cuantitativo de composición corporal: gracias a la segmentación de músculos glúteos, vértebras y huesos largos, permite estudios de sarcopenia, osteoporosis y densidad muscular en cohortes clínicas.
+- Reconstrucción y registro de imagen multimodal: al disponer de etiquetas densas por estructura, se puede usar como base para registro rígido o deformable entre CT y otras modalidades (RM, PET).
+- Investigación en imágenes médicas: como baseline reproducible para entrenar o evaluar modelos de segmentación parcial (aprender a predecir un subconjunto de etiquetas), dado que el checkpoint segmenta las 117 estructuras.
+- Educación médica y anatomía: generación de atlas anatómicos 3D anotados a partir de CT públicas para docencia y visualización interactiva.
+- Integración en pipelines de cribado: con inferencia a parches de 192³ a 1,5 mm, se puede ejecutar en servidores con GPU de gama media para análisis retrospectivos de grandes bases de datos de CT.
 
 ## Benchmarks y rendimiento
-
-No se han publicado resultados de benchmarks en la informacion disponible. La model card no incluye métricas cuantitativas (Dice, HD95, etc.) ni comparaciones con otros modelos.
+No se han publicado resultados de benchmarks en la información disponible. La model card muestra únicamente una ilustración cualitativa de un caso de test del split oficial (`s0994`) con imagen, referencia y predicción, pero no presenta métricas cuantitativas (Dice, HD95, etc.).
 
 ## Requisitos de hardware
-
-- VRAM estimada para inferencia: no disponible en la información proporcionada. Como referencia orientativa, una red 3D de 102 M de parámetros con parches de 192 x 192 x 192 vóxeles suele requerir del orden de 8-16 GB de VRAM en precisión completa, pero este dato no está confirmado por el autor.
-- GPU recomendadas: no especificadas. Por tamaño y tipo de carga (CNN 3D con parches grandes), caben en GPUs de gama alta con suficiente memoria (A100, H100, RTX 4090, RTX A6000) y probablemente en GPUs de 16 GB o más; no hay confirmación oficial.
-- Cabe en consumer GPU: no disponible de forma explícita; el modelo es de 102 M de parámetros y el repo pesa 0,2 GB, por lo que el cuello de botella es la memoria de activaciones durante la inferencia por parches, no el tamaño de los pesos.
-- Opciones de despliegue: `nnUNetv2_hub predict totalsegmentator-ct -i image.nii.gz -o seg.nii.gz` (CLI) y `from nnunetv2.hub import load; model = load('totalsegmentator-ct'); seg = model.predict('image.nii.gz')` (API Python). También puede usarse a través del pipeline completo de TotalSegmentator (https://github.com/wasserth/TotalSegmentator).
-- Latencia y throughput estimados: no disponibles.
+- VRAM estimada para inferencia: no disponible explícitamente; por el tamaño del modelo (102 M de parámetros) y los parches de 192³ vóxeles, se anticipa una demanda moderada (del orden de varios GB por inferencia). Confirmar con pruebas propias, ya que la información disponible no proporciona cifras.
+- GPU recomendadas: no disponibles en la información proporcionada.
+- Encaje en GPU consumer: no disponible; el tamaño de 102 M de parámetros sugiere que una GPU consumer de gama alta podría ejecutar la inferencia, pero no hay confirmación en la model card.
+- Opciones de despliegue: `nnunetv2.hub` con el comando `nnUNetv2_hub predict totalsegmentator-ct -i image.nii.gz -o seg.nii.gz` y la API Python `from nnunetv2.hub import load; model = load('totalsegmentator-ct'); seg = model.predict('image.nii.gz')`. También puede referenciarse directamente el repo con el identificador `MIC-DKFZ/nnUNet_totalsegmentator-ct`. El repositorio ocupa 0,2 GB.
+- Latencia y throughput: no disponibles.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto / entrada | Rendimiento | Licencia | Disponibilidad |
+| Modelo | Parámetros | Estructuras / tarea | Modalidad | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| nnUNet_totalsegmentator-ct (este modelo) | 102 M | Parches 192 x 192 x 192 a 1,5 mm; 117 clases | No disponible | CC-BY-4.0 | Hugging Face (librería nnunet) |
-| TotalSegmentator v3 (pipeline completo) | Incluye esta red y otras tareas | Múltiples tareas y resoluciones | No disponible | No disponible en la información | GitHub (wasserth/TotalSegmentator) |
-| Otros modelos de segmentación CT de cuerpo completo | No disponible | No disponible | No disponible | No disponible | No disponible |
+| nnUNet_totalsegmentator-ct (este) | 102 M | 117 estructuras en CT | CT | CC-BY-4.0 | Hugging Face (repo `MIC-DKFZ/nnUNet_totalsegmentator-ct`) |
+| TotalSegmentator v2 (versiones previas) | no disponible | conjuntos de tareas individuales (por grupos de estructuras) | CT y MR | no disponible en la información | Repositorio GitHub `wasserth/TotalSegmentator` |
+| TotalSegmentator v3 (tarea `total` vía hub) | no disponible | 117 estructuras en CT | CT | no disponible en la información | Referenciado en la model card como la versión operativa del modelo |
 
-La comparativa se limita a este modelo frente al pipeline TotalSegmentator del que forma parte, ya que la información proporcionada no incluye datos de alternativas concretas con parámetros, contexto, rendimiento y licencia verificables.
+La model card indica que este repositorio contiene los mismos pesos que usa TotalSegmentator v3 en su tarea `total`, por lo que la comparación más directa es con el propio TotalSegmentator v2 (enfoque anterior, dividido en tareas por grupo anatómico). No se dispone de datos cuantitativos de parámetros, métricas ni licencia del resto de variantes en la información proporcionada.
 
 ## Limitaciones y advertencias
-
-- Modelo preliminar: la propia model card indica que será sustituido por una versión más reciente; no debe considerarse una versión estable para producción clínica.
-- Dominio restringido a CT: solo acepta un canal de tomografía computarizada en `.nii.gz`; no procesa RM, PET, texto ni otras modalidades.
-- Sin métricas publicadas: no hay datos de Dice, HD95 ni validación externa en la información disponible, lo que impide evaluar su precisión de forma independiente.
-- Riesgo de alucinación anatómica: como todo modelo de segmentación, puede asignar etiquetas a estructuras ausentes o mal delimitadas en volúmenes con artefactos, patología extensa o campos de visión parciales.
-- Cobertura anatómica fija: las 117 clases están predefinidas; estructuras no incluidas en el dataset no se segmentan.
-- Dependencia del remuestreo: el rendimiento depende de que la imagen se resamplee al espaciado planificado de 1,5 mm isotrópico; volúmenes con espaciados muy distintos pueden degradar el resultado.
-- Licencia CC-BY-4.0: permite uso comercial, pero exige atribución al autor y al dataset TotalSegmentator; no es una licencia de dominio público.
-- Sin soporte multilingüe ni de texto: no es aplicable a tareas de lenguaje natural, agentes o tool calling.
-- Caveat de producción: al no haber métricas ni validación clínica publicada, cualquier uso en entorno asistencial requiere validación local y supervisión de un especialista.
+- El autor indica explícitamente que es un modelo preliminar, que será reemplazado por una versión más reciente: no debe tratarse como versión estable para producción sin comprobar actualizaciones.
+- Solo acepta CT de canal único; no se ha entrenado para RM, PET ni otras modalidades.
+- El modelo segmenta 117 estructuras, pero no se informa de errores por estructura; en estructuras pequeñas o poco contrastadas (por ejemplo, vasos finos o quistes renales) el riesgo de fallo es mayor aunque no cuantificado.
+- Espaciado de trabajo fijado en 1,5 mm isotrópico y parche de 192³: imágenes con resolución o campo de visión muy diferentes pueden requerir precauciones en el remuestreo.
+- No se informa de sesgos ni de evaluación específica por subgrupos de población; el entrenamiento proviene de un único dataset público (University Hospital Basel), lo que puede introducir sesgo de dominio.
+- Licencia CC-BY-4.0: permite uso comercial con atribución, pero se recomienda revisar los términos completos y la atribución al dataset y al modelo.
+- El nombre de etiqueta en `dataset.json` puede diferir del nombre mostrado (por ejemplo, `clavicula_left` frente a `clavicle left`), lo que exige mapear correctamente los índices en producción.
+- No se reportan métricas de rendimiento ni validación clínica en la información proporcionada; cualquier uso clínico debería validarse de forma independiente y bajo supervisión profesional.
 
 ## Enlaces
-
-- Hugging Face: https://huggingface.co/MIC-DKFZ/nnUNet_totalsegmentator-ct
-- TotalSegmentator (herramienta completa): https://github.com/wasserth/TotalSegmentator
-- Referencia arXiv indicada en los tags: arxiv:2611.27630 (no verificable en la información disponible)
-- Dataset TotalSegmentator v3.0.0 (Hospital Universitario de Basilea): no disponible como enlace directo en la información proporcionada
+- Repositorio Hugging Face: https://huggingface.co/MIC-DKFZ/nnUNet_totalsegmentator-ct
+- TotalSegmentator (herramienta completa y tareas adicionales): https://github.com/wasserth/TotalSegmentator
+- Dataset TotalSegmentator CT v3.0.0 (University Hospital Basel, CC-BY-4.0): no disponible una URL directa en la información proporcionada
+- Artículo de referencia: arXiv:2611.27630 (identificador indicado en las etiquetas del modelo)
+- Imagen de ejemplo de test: `preview.png` en el repositorio

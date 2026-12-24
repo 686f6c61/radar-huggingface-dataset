@@ -2,84 +2,83 @@
 
 ## Resumen
 
-`sanggusti/dev-gsm8k-min-dpo-discopop-smoke-pref-r1` es un checkpoint de investigación publicado por el usuario sanggusti, derivado del modelo base Qwen/Qwen3.5-2B mediante ajuste fino con preferencias (preference tuning) usando el método DiscOpop, que combina DPO con una pérdida de SFT sobre la respuesta elegida. Se trata de un adaptador LoRA fusionado o guardado en formato transformers, orientado al idioma minangkabau (`min`, una lengua regional de Indonesia) y al conjunto de datos GSM8K, dentro de un estudio sobre preference tuning en lenguas de bajos recursos.
+`dev-gsm8k-min-dpo-discopop-smoke-pref-r1` es un checkpoint de ajuste fino (fine-tuning) de tipo adapter LoRA desarrollado por el usuario `sanggusti` sobre el modelo base `Qwen/Qwen3.5-2B`. Forma parte de un estudio de "native preference tuning" centrado en lenguas de bajos recursos, concretamente el minangkabau o minang (`min`), una lengua austronesia hablada en Sumatra Occidental (Indonesia). El metodo de entrenamiento es DiscOpop, que combina DPO (Direct Preference Optimization) con una pérdida SFT sobre la respuesta elegida (chosen).
 
-El modelo es un "dev run" no registrado, de tipo smoke o piloto: el propio autor lo etiqueta como checkpoint de desarrollo sin evaluación asociada. Su relevancia es metodológica más que de producción: documenta la aplicación de DPO + SFT sobre un modelo de 2B de la familia Qwen3.5 para una lengua con pocos recursos, con hiperparámetros LoRA explícitos (r=16, alpha=32, dropout=0.05) y una lista detallada de módulos objetivo.
+El modelo resuelve la necesidad de adaptar un LLM generalista de 2B de parámetros a una lengua de bajos recursos mediante preferencias humanas, manteniendo las capacidades del base sin requerir el reentrenamiento completo. Es relevante como artefacto de investigación reproducible: el autor documenta los hiperparámetros LoRA, la arquitectura del adapter y la línea de linaje experimental.
 
-Al estar construido sobre Qwen/Qwen3.5-2B, hereda la arquitectura transformer del modelo base, aunque la model card no aporta detalles adicionales sobre contexto, cuantizaciones o datos de entrenamiento.
+Se trata de un checkpoint de desarrollo (pilot/smoke run), no de un modelo de producción: no está evaluado, no se han registrado los datos de entrenamiento y sus hiperparámetros más allá de la configuración del adapter no están documentados.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer (heredada de Qwen/Qwen3.5-2B); adaptación LoRA con módulos objetivo `in_proj_z`, `gate_proj`, `down_proj`, `k_proj`, `in_proj_b`, `in_proj_qkv`, `v_proj`, `o_proj`, `out_proj`, `up_proj`, `q_proj`, `in_proj_a` |
-| Parametros totales | No disponible (el recuento de parámetros del repo no está verificado y no se infiere) |
-| Parametros activos | No disponible (no es MoE según la información proporcionada) |
+| Arquitectura | Transformer (Qwen3.5 text, base `Qwen/Qwen3.5-2B`) con adapter LoRA |
+| Parametros totales | No disponible el recuento verificado; modelo base de 2B de parámetros (recuento sin verificar) |
+| Parametros activos | No disponible (no es MoE) |
 | Longitud de contexto | No disponible |
-| Tipos de cuantizacion | No disponible |
-| Idiomas soportados | `min` (minangkabau), según el campo `language` de la model card |
+| Tipos de cuantizacion | No disponible (pesos en safetensors; cuantizaciones GGUF/AWQ no publicadas) |
+| Idiomas soportados | Minangkabau (`min`) como idioma objetivo del ajuste; idiomas del base no detallados |
 | Licencia | MIT |
-| Formato de pesos | safetensors (librería transformers) |
-
-Hiperparámetros LoRA documentados: `lora_r = 16`, `lora_alpha = 32`, `lora_dropout = 0.05`.
+| Formato de pesos | safetensors (transformers) |
 
 ## Arquitectura y entrenamiento
 
-El checkpoint parte de Qwen/Qwen3.5-2B y aplica un ajuste fino con adaptadores LoRA sobre un conjunto amplio de módulos de atención y MLP (incluidos `in_proj_qkv`, `in_proj_z`, `in_proj_a`, `in_proj_b`, `out_proj`, `q_proj`, `k_proj`, `v_proj`, `o_proj`, `gate_proj`, `up_proj` y `down_proj`). El método de entrenamiento es DiscOpop, descrito por el autor como DPO combinado con una pérdida de SFT sobre la respuesta elegida (chosen), una variante de preference tuning que refuerza la respuesta preferida además de optimizar el objetivo de preferencias.
+El modelo es un ajuste LoRA sobre `Qwen/Qwen3.5-2B`, un transformer de la familia Qwen 3.5 con 2B de parámetros. El adapter LoRA se configura con `lora_r=16`, `lora_alpha=32` y `lora_dropout=0.05`, aplicado sobre un conjunto amplio de proyecciones: `q_proj`, `k_proj`, `v_proj`, `o_proj`, `up_proj`, `down_proj`, `gate_proj`, `out_proj`, `in_proj_qkv`, `in_proj_z`, `in_proj_b` y `in_proj_a`. La presencia de `in_proj_z`, `in_proj_b` y `in_proj_qkv` indica que el base incorpora bloques atencionales con proyecciones de estado/convolution en la capa de atención, propias de la arquitectura de la serie Qwen 3.5.
 
-No se registran en el repositorio los datos de entrenamiento utilizados en esta ejecución ("Training data not recorded in the repo for this run"), ni el número de tokens, ni la composición del dataset, ni si hubo fases adicionales de RLHF o DPO más allá del método DiscOpop. Tampoco se documentan innovaciones técnicas específicas del checkpoint (decodificación especulativa, atención lineal, etc.). El nombre del repositorio sugiere que el entrenamiento se realizó sobre GSM8K en minangkabau, pero esto no está confirmado en la model card.
+El entrenamiento utiliza el metodo DiscOpop (DPO con una pérdida SFT adicional sobre la respuesta elegida), con el objetivo de alinear el modelo hacia preferencias en la lengua minangkabau. El autor no registra los datos de entrenamiento en el repositorio, ni el numero de tokens, ni la composición del dataset. No se documenta si hubo RLHF o DPO adicional más allá del método DiscOpop. El run es un "smoke test" de una serie experimental fuera del registro de la serie (dev run outside the registry).
 
 ## Capacidades
 
-- Generación de texto conversacional, heredada del modelo base Qwen/Qwen3.5-2B.
-- Ajuste orientado a preferencias sobre respuestas matemáticas o de razonamiento (por el nombre `gsm8k` del checkpoint), aunque no hay evaluación que lo confirme.
-- Soporte del idioma minangkabau (`min`) como lengua objetivo del ajuste.
-- Capacidades de tool calling, function calling, agentes, visión, audio o modo de razonamiento extendido: no disponibles en la información proporcionada para este checkpoint concreto.
-- Capacidades multilingües generales: no documentadas específicamente; dependen del modelo base.
+- Generación de texto en el idioma objetivo del ajuste (minangkabau), aunque el base Qwen 3.5 es multilingüe.
+- Razonamiento y matemáticas: el checkpoint deriva de un estudio sobre GSM8K, pero no hay evaluación publicada que confirme el rendimiento en esta tarea.
+- Conversación multi-turno (tag `conversational`).
+- Investigación en ajuste por preferencias (preference tuning) y aprendizaje de bajos recursos.
+- No se documenta soporte de tool calling, function calling, agentes ni razonamiento multi-paso en la información disponible.
+- No se documentan capacidades de visión ni audio.
+- No se documenta modo de pensamiento (thinking) ni etiquetas think.
 
 ## Casos de uso
 
-- Investigación sobre preference tuning en lenguas de bajos recursos: el checkpoint sirve como referencia reproducible de una ejecución DiscOpop (DPO + SFT sobre chosen) con hiperparámetros LoRA documentados, útil para comparar metodologías en minangkabau.
-- Experimentos de ablación sobre módulos LoRA: la lista explícita de `target_modules` permite replicar o variar qué capas se adaptan y medir el efecto en tareas de razonamiento matemático.
-- Punto de partida para ajustes posteriores: al ser un adaptador de bajo rango sobre Qwen3.5-2B, puede servir como inicialización para fine-tuning adicional en minangkabau o en tareas GSM8K.
-- Evaluación de pipelines DPO: el checkpoint permite validar infraestructura de entrenamiento con preferencias (formato de pares chosen/rejected, integración con transformers) antes de lanzar ejecuciones a mayor escala.
-- Estudio de transferencia desde modelos base multilingües a lenguas regionales: permite analizar cuánto conocimiento matemático de Qwen3.5-2B se preserva tras el ajuste en `min`.
-- Docencia y formación en NLP de bajos recursos: ejemplo práctico de cómo se documenta un run de preference tuning con LoRA, aunque sin datos de entrenamiento ni evaluación.
-
-No se recomienda su uso en producción: es un checkpoint de desarrollo sin evaluación.
+- Investigación en ajuste por preferencias para lenguas de bajos recursos: el modelo sirve como artefacto experimental para estudiar el efecto de DiscOpop (DPO + SFT sobre chosen) en la lengua minangkabau sobre un base de 2B.
+- Reproducibilidad de experimentos: permite reproducir la configuración LoRA publicada (`r=16`, `alpha=32`, `dropout=0.05`, target modules) sobre `Qwen/Qwen3.5-2B` para comparar contra otros checkpoints de la misma serie.
+- Evaluación de calidad de adaptación lingüística: util para medir la deriva de un base multilingüe al ser ajustado a una lengua de bajos recursos, antes de aplicar el modelo a producción.
+- Prototipado conversacional en minangkabau: el tag `conversational` y la licencia MIT permiten prototipos de diálogo en dicha lengua, siempre que se valide previamente el rendimiento por no estar evaluado.
+- Estudio comparativo de metodos de preferencia: como checkpoint de una serie DiscOpop, sirve para comparar DPO puro frente a DPO con pérdida SFT sobre chosen.
+- Base para cuantización y despliegue local: al derivar de un modelo de 2B y estar en safetensors, puede convertirse a GGUF y probarse en equipos de consumo para experimentación, con la advertencia de que no hay evals publicadas.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la información disponible. La model card indica explícitamente: "No evals of this checkpoint found in `logs/` (unevaluated)".
+No se han publicado resultados de benchmarks en la información disponible. La model card indica explícitamente "No evals of this checkpoint found in `logs/` (unevaluated)" y que no hay sweep exports que referencien el checkpoint. No se deben inferir números de rendimiento del hecho de que el estudio esté asociado a GSM8K.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible. El tamaño del repo es de 3,9 GB, pero el recuento de parámetros no está verificado y no se debe inferir VRAM a partir de él.
-- GPU recomendadas: no disponibles para este checkpoint concreto. Como referencia cualitativa, el modelo base declarado es Qwen/Qwen3.5-2B, de la clase 2B, pero no se aportan requisitos específicos.
-- Cabe en GPU de consumo: no confirmado en la información proporcionada.
-- Opciones de despliegue: el repo declara `library_name: transformers` y `endpoints_compatible`. No se documentan integraciones con vLLM, llama.cpp, Ollama ni TGI.
-- Latencia y throughput: no disponibles.
+- VRAM estimada para inferencia: no disponible de forma verificada. El recuento de parámetros es "sin verificar" y no se debe inferir el tamano de pesos ni la VRAM a partir de él. Al derivar de un modelo de 2B, en la practica cabría esperar un rango de pocos GB en FP16 y menos en cuantización, pero esta cifra no está confirmada por el autor.
+- GPU recomendadas: no disponible en la información publicada.
+- Cabe en GPU de consumo: no confirmado (el tamano del repo es de 3.9 GB, lo que sugiere un conjunto de pesos y adapter manejable, pero no es un dato de VRAM de inferencia).
+- Opciones de despliegue: `transformers` (librería declarada), compatible con endpoints; vLLM, llama.cpp, Ollama o TGI no están documentados como compatibles en la información proporcionada.
+- Latencia y throughput: no disponible.
 
 ## Comparativa con modelos similares
 
-No disponible. La información proporcionada no incluye modelos comparables ni datos de rendimiento de este checkpoint. Como referencia estructural, el único punto de comparación explícito es su modelo base, Qwen/Qwen3.5-2B, del que este checkpoint es un ajuste LoRA con preference tuning en minangkabau.
-
 | Modelo | Parametros | Contexto | Rendimiento | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| dev-gsm8k-min-dpo-discopop-smoke-pref-r1 | No disponible | No disponible | Sin evaluar | MIT | Hugging Face (76 descargas) |
-| Qwen/Qwen3.5-2B (base) | No disponible en esta ficha | No disponible en esta ficha | No disponible en esta ficha | No disponible en esta ficha | Hugging Face |
+| `sanggusti/dev-gsm8k-min-dpo-discopop-smoke-pref-r1` | Base 2B (sin verificar) | No disponible | Sin evaluar | MIT | Hugging Face |
+| `Qwen/Qwen3.5-2B` (base) | 2B | No disponible | Benchmark del base no aportado | Ver licencia del base | Hugging Face |
+| Otros checkpoints de la serie DiscOpop | No disponible | No disponible | No disponible | No disponible | No disponible |
+
+Alternativas de la misma categoría (adaptaciones LoRA a lenguas de bajos recursos sobre modelos de ~2B) no están documentadas en la información disponible. No se conocen modelos comparables con datos verificables de esta ficha.
 
 ## Limitaciones y advertencias
 
-- Checkpoint de desarrollo (pilot/smoke run): el autor lo describe como "unregistered dev run" fuera del registro de la serie; no debe tratarse como un modelo validado.
-- Sin evaluación: no existen exportaciones de evaluación que referencien este checkpoint, por lo que no hay evidencia de su rendimiento en GSM8K ni en otras tareas.
-- Datos de entrenamiento no registrados: no se documenta el dataset, su tamaño, composición ni procedencia, lo que impide auditar sesgos o contaminación.
-- Hiperparámetros incompletos: solo se registran los del adaptador LoRA; no hay información sobre learning rate, épocas, batch size, optimizador ni esquema de preferencias.
-- Sesgos conocidos: no documentados; al depender de Qwen/Qwen3.5-2B, hereda los sesgos del modelo base, que no se detallan aquí.
-- Riesgo de alucinación: no cuantificado; sin evaluación no es posible estimarlo.
-- Cobertura lingüística limitada: el ajuste se declara para `min` (minangkabau); el comportamiento en otros idiomas no está verificado.
-- Restricciones de licencia: MIT, permisiva para uso comercial, pero la ausencia de evaluación y de datos de entrenamiento desaconseja su uso en producción.
-- Caveat de producción: el tamaño del repo (3,9 GB) y la falta de verificación del recuento de parámetros impiden planificar despliegues fiables sin inspeccionar los pesos.
+- Checkpoint de desarrollo (pilot/smoke run): no es un modelo final ni destinado a producción.
+- No evaluado: no hay resultados de benchmarks que confirmen su calidad en minangkabau ni en tareas como GSM8K.
+- Los datos de entrenamiento no están registrados en el repositorio; no se conoce composición, tamano ni procedencia.
+- Hiperparámetros incompletos: solo se documenta la configuración del adapter LoRA; el resto de hiperparámetros de entrenamiento no está registrado.
+- Riesgo de alucinación: no cuantificado; al ser un ajuste por preferencias sobre un base generalista, el base mantiene sus sesgos y tasas de alucinación, que no se han medido.
+- Sesgos conocidos: no documentados por el autor; los sesgos del base Qwen 3.5 subyacen al checkpoint.
+- Limitaciones de idioma: solo `min` está declarado como idioma en la model card; el soporte multilingüe del base no se detalla.
+- Licencia MIT declarada para el repositorio, pero conviene verificar las condiciones de la licencia del base (`Qwen/Qwen3.5-2B`) antes de uso comercial.
+- Etiquetas `endpoints_compatible` y `region:us` presentes en los metadatos del repo; el alcance del recuento de parámetros está sin verificar y no debe usarse para inferir tamano de pesos ni VRAM.
 
 ## Enlaces
 

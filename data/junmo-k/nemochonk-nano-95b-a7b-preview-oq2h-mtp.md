@@ -2,95 +2,101 @@
 
 ## Resumen
 
-NemoChonk-Nano-95B-A7B-Preview-oQ2h-mtp es un checkpoint cuantizado en formato MLX de tipo oQh (trellis v2) del modelo base mistralai/NemoChonk-Nano-95B-A7B-Preview, publicado por el usuario junmo-k. Se trata de una cuantizacion de clase 2 bits construida con oMLX (`oQ2h`) que reduce el modelo original a 35,30 GB repartidos en 38 shards y 1.732 tensores, manteniendo unicamente la parte de texto (el encoder de vision no se incluye) y conservando la cabeza de borrador Lightning MTP (multi-token prediction) del modelo base.
+NemoChonk-Nano-95B-A7B-Preview-oQ2h-mtp es una cuantizacion de 2 bits de la familia oQh (trellis v2) del modelo multimodal mistralai/NemoChonk-Nano-95B-A7B-Preview, publicada por el usuario junmo-k. Se distribuye en formato MLX safetensors y esta pensada para ejecutarse en equipos Apple Silicon mediante el runtime oMLX con soporte de trellis v2. Mantiene el encoder de vision Pixtral y el proyector a precision de lanzamiento, y conserva la cabeza de borrador Lightning MTP (multi-token prediction) para decodificacion especulativa.
 
-El modelo base es un Mixture-of-Experts de 95.000 millones de parametros totales con 7.000 millones activos, segun la nomenclatura A7B del identificador. La relevancia de esta publicacion radica en que permite ejecutar un MoE de ese tamano en un unico Mac Studio con Apple Silicon (el autor reporta pruebas en un M5 Ultra de 256 GB) mediante cuantizacion trellis v2 en los expertos enrutados y cuantizacion afine de MLX en el resto de tensores, a costa de una penalizacion en el throughput de prefill.
+El checkpoint ocupa 38,64 GB repartidos en 39 ficheros de pesos y 2.008 tensores, lo que supone una reduccion notable frente a las variantes oQ4e (58,5 GB) y oQ3e (50,0 GB) de la misma familia. La nomenclatura 95B-A7B indica un modelo de mezcla de expertos con aproximadamente 95.000 millones de parametros totales y 7.000 millones activos, aunque el recuento exacto no esta verificado en la informacion disponible.
 
-La ficha se centra en el checkpoint cuantizado; los datos de entrenamiento, composicion del dataset y capacidades detalladas del modelo original no estan disponibles en la informacion proporcionada y se indican como tales.
+Su relevancia practica radica en que permite ejecutar un modelo multimodal de ese tamano en un unico Mac Studio con memoria unificada de 256 GB, con velocidades medidas de 141 tok/s en decodificacion y 5.180 tok/s de prefill en contextos de 29,5k tokens, manteniendo una perplejidad solo un 0,73 % superior a la cuantizacion de 4 bits.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer Mixture-of-Experts (el modelo base es MoE; la cuantizacion conserva la estructura) |
-| Parametros totales | 95B (segun el identificador del modelo base) |
-| Parametros activos | 7B (segun el identificador A7B del modelo base) |
-| Longitud de contexto | no disponible |
-| Tipos de cuantizacion | oQh trellis v2 (255 tensores: expertos MoE enrutados con 50x t2p5 y 6x t3; atencion, MLP denso y otros pesos proyectados con 199x t6) mas cuantizacion afine de MLX por tensor con bits y group sizes definidos en `config.json` |
-| Idiomas soportados | no disponible (el autor menciona coreano en su conjunto privado de comprobacion, pero no se declara una lista de idiomas) |
-| Licencia | mistral-5-ecosystem-open-weight-license |
-| Formato de pesos | safetensors en 38 shards (35.296.652.599 bytes), libreria mlx |
+| Arquitectura | Transformer Mixto de Expertos (MoE) con encoder de vision Pixtral y cabeza MTP Lightning; configuracion `mistral_large5` |
+| Parametros totales | 95B segun nomenclatura del modelo base (recuento sin verificar) |
+| Parametros activos | 7B segun nomenclatura del modelo base (recuento sin verificar) |
+| Longitud de contexto | No disponible |
+| Tipos de cuantizacion | oQh trellis v2 (`omlx_oqh`, 255 tensores: `50×t2p5` y `6×t3` en expertos MoE enrutados; `199×t6` en atencion, MLP denso y otras proyecciones) mas cuantizacion afin MLX por tensor; encoder y proyector de vision a precision de lanzamiento |
+| Idiomas soportados | No disponible (las evaluaciones del autor incluyen ingles, coreano y chino) |
+| Licencia | Mistral 5 Ecosystem Open-Weight License (licencia `other` en Hugging Face) |
+| Formato de pesos | MLX safetensors (39 ficheros, 2.008 tensores) |
 
 ## Arquitectura y entrenamiento
 
-El checkpoint deriva de mistralai/NemoChonk-Nano-95B-A7B-Preview, un modelo Mixture-of-Experts con 95B de parametros totales y 7B activos. La cuantizacion se realizo con oMLX (`quantize_oq_streaming`, nivel 2) usando una imatrix extraida de los pesos de la release. Los expertos MoE enrutados (`switch_mlp` gate_up / down) se codificaron con trellis v2 en dos niveles de precision (50 modulos t2p5 y 6 modulos t3), mientras que los pesos de atencion, el MLP denso y el resto de proyecciones usan trellis t6 (199 modulos). El resto de tensores emplea cuantizacion afine estandar de MLX. Los expertos se codificaron con un constructor por unidad reanudable cuyo resultado se verifico bit a bit frente al escritor estandar de oMLX en 92 unidades antes de la ejecucion completa.
+El modelo base sigue la arquitectura `mistral_large5` de Mistral AI con diseno MoE disperso: los expertos enrutados del bloque `switch_mlp` (proyecciones gate_up y down) concentran la cuantizacion mas agresiva, con 50 tensores a `t2p5` y 6 a `t3`, mientras que atencion, MLP denso y el resto de proyecciones usan `t6`. El perceptron de vision Pixtral y su proyector se conservan a precision original y son identicos bit a bit a los tensores de vision de `mlx-community/NemoChonk-Nano-95B-A7B-Preview-oQ3e-mtp`.
 
-El checkpoint conserva la cabeza de borrador Lightning MTP del modelo base, lo que habilita decodificacion especulativa con multi-token prediction. En carga, oMLX 0.8.7 (`ac72c2f80`) registra la carga de 227 modulos trellis. El encoder de vision del modelo base se ha eliminado, por lo que el checkpoint es solo de texto. No hay informacion disponible sobre el numero de tokens de entrenamiento, la composicion del dataset ni si el modelo base empleo RLHF o DPO.
+La cuantizacion se genero con oMLX (`quantize_oq_streaming`, nivel 2) usando una imatrix derivada de los pesos de lanzamiento, y los expertos se codificaron con un constructor por unidades comprobado bit a bit contra el escritor estandar de oMLX en 92 unidades antes de la ejecucion completa. No hay informacion disponible sobre volumen de tokens de entrenamiento, composicion del dataset ni tecnicas de alineamiento como RLHF o DPO. La cabeza MTP Lightning se mantiene para decodificacion especulativa: en las medidas del autor alcanza un 61 % de tasa de aceptacion.
 
 ## Capacidades
 
-- Generacion de texto en modo solo texto (sin vision, al haberse excluido el encoder).
-- Razonamiento y generacion de codigo, segun el conjunto privado de comprobacion del autor que incluye tareas de codigo, llamadas a herramientas, coreano y razonamiento.
-- Soporte de tool calling / function calling, evidenciado por las tareas de llamadas a herramientas del conjunto de comprobacion.
-- Decodificacion especulativa mediante la cabeza Lightning MTP conservada, con tasas de aceptacion del 45-59% en el harness del autor.
-- Capacidad multilingue no documentada de forma explicita; el autor menciona coreano en sus pruebas privadas.
-- No se documentan capacidades de vision, audio ni modo de razonamiento explicito (etiquetas think) en la informacion disponible.
+- Generacion de texto conversacional multimodal: entrada de imagen y texto con salida de texto (`image-text-to-text`).
+- Comprension de imagenes mediante el encoder Pixtral, verificado con una imagen sintetica con formas geometricas y texto ("NEMO 4217" descrito correctamente).
+- Codigo y llamadas a herramientas: el autor reporta tareas de codigo y tool calls superadas en su comprobacion privada.
+- Razonamiento en varios pasos y escritura multilingue (coreano e ingles en las pruebas del autor).
+- Decodificacion especulativa via cabeza MTP Lightning, con un 61 % de tasa de aceptacion.
+- Compatibilidad con el runtime oMLX 0.8.7 o posterior (commit `546a43c1` o mas reciente si se compila de main).
 
 ## Casos de uso
 
-- Inferencia local en Apple Silicon de un MoE de 95B: el checkpoint ocupa 35,30 GB y esta disenado para ejecutarse en oMLX sobre un Mac Studio con memoria unificada amplia (el autor lo prueba en un M5 Ultra de 256 GB), lo que permite disponer de un modelo de gran escala sin GPU dedicada.
-- Generacion de codigo asistida en local: el conjunto privado de comprobacion del autor incluye tareas de codigo y el modelo pasa 26/26 en 13 tareas, por lo que es adecuado para autocompletado y generacion de funciones en entornos sin conexion.
-- Agentes con llamadas a herramientas: el soporte de tool calling y la decodificacion especulativa con MTP reducen la latencia por paso en flujos multi-paso, util para agentes que encadenan llamadas a APIs.
-- Procesamiento de prompts largos en local: el autor mide prefill de 29,5k tokens a 2.719 tok/s, lo que permite resumir o analizar documentos extensos en una sola pasada, aunque con penalizacion frente a la variante afine.
-- Prototipado de investigacion sobre cuantizacion trellis: el checkpoint sirve como referencia reproducible de oQh v2 con verificacion bit a bit del escritor, util para estudiar el compromiso entre precision y throughput.
-- Despliegue de bajo consumo en estaciones de trabajo Mac: con decodificacion de ~144 tok/s en un solo equipo, es viable para asistentes interactivos de un usuario con un modelo de 95B, algo inalcanzable en ese hardware con pesos sin cuantizar.
+- Asistencia conversacional multimodal en equipo local: un Mac Studio con 256 GB puede cargar el checkpoint completo y atender conversaciones con imagenes sin depender de la nube, gracias a los 38,6 GB que ocupa el modelo y al soporte de entrada de imagen y texto.
+- Analisis y extraccion de informacion de documentos escaneados: el encoder Pixtral a precision completa permite transcribir y describir contenido visual, como demuestra la tarea sintetica del autor.
+- Generacion de codigo en pipelines locales: las pruebas del autor incluyen tareas de programacion, y el modo conversacional con tool calling facilita integrarlo en herramientas de desarrollo sin enviar codigo a terceros.
+- Trabajos de escritura en coreano o ingles: el autor evalua tareas de redaccion en coreano, por lo que es adecuado para generacion de contenido en esos idiomas.
+- Servidores de inferencia de un solo nodo con contexto largo: el prefill de 5.180 tok/s en 29,5k tokens permite procesar prompts extensos, util para resumen de documentos largos o analisis de repositorios.
+- Despliegue en entornos con requisitos de privacidad o sin conectividad: al ejecutarse en local con oMLX, sirve para entornos aislados donde no se puede usar API externa.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks estandar (MMLU, HumanEval, GSM8K, etc.) en la informacion disponible. El autor proporciona mediciones de inferencia en un Mac Studio (M5 Ultra, 256 GB) con oMLX 0.8.7, Lightning MTP activado y una peticion a la vez:
+| Checkpoint | Tamano | NLL medio | Diferencia vs oQ4e |
+|---|---:|---:|---:|
+| oQ4e-mtp (mlx-community) | 58,5 GB | 1,9689 | linea base |
+| oQ3e-mtp (mlx-community) | 50,0 GB | 1,9820 | +0,61 % [+0,50, +0,73] |
+| **oQ2h-mtp (este repo)** | 38,6 GB | 1,9836 | +0,73 % [+0,62, +0,85] |
+| oQ2e-mtp | 38,7 GB | 2,0571 | +4,36 % [+4,03, +4,70] |
 
-| Metrica | oQ2h (este repo) | oQ2e-mtp, mismo harness |
+Medidas de inferencia en un unico Mac Studio (M5 Ultra, 256 GB), oMLX `546a43c1`, MTP activado, muestreo recomendado (temperatura 1.0, top_p 1.0, min_p 0.005):
+
+| Metrica | oQ2h (este repo) | oQ2e-mtp |
 |---|---:|---:|
-| Decode, 512 tokens, mediana de 4 prompts | ~144 tok/s | ~167 tok/s |
-| Prefill, 29,5k tokens | 2.719 tok/s | 5.280 tok/s |
-| Aceptacion MTP | 45-59% | 53-73% |
+| Decodificacion, mediana de 12 ejecuciones (p25–p75) | 141 tok/s (118–156) | 129 tok/s (118–153) |
+| Aceptacion MTP | 61 % | 63 % |
+| Prefill, 29,5k tokens, mediana de 3 | 5.180 tok/s | 5.270 tok/s |
 
-El autor indica que la desquantizacion trellis v2 penaliza el throughput de prefill frente a la cuantizacion afine oQ2e. En un conjunto privado de 13 tareas (codigo, llamadas a herramientas, coreano, razonamiento; 2 ejecuciones cada una) el modelo paso 26/26 con una completacion mediana de 332 tokens; el propio autor advierte que ese conjunto es pequeno y no constituye un benchmark.
+La perplejidad (NLL medio) se midio sobre 476 ventanas retenidas de 320 tokens en ingles, coreano, chino, codigo, razonamiento, chat, tool calls y notas privadas, con intervalos bootstrap pareados al 95 %. Frente a oQ3e, este checkpoint queda en +0,13 % [+0,02, +0,24]. No se han publicado resultados de benchmarks estandar (MMLU, HumanEval, GSM8K) en la informacion disponible. El autor indica que su comprobacion privada de 13 tareas paso 26/26 con una mediana de 332 tokens de finalizacion, pero advierte de que la muestra es pequena y no constituye un benchmark.
 
 ## Requisitos de hardware
 
-- VRAM/memoria necesaria: 35,30 GB de pesos, mas overhead de runtime y cache KV; el autor lo ejecuta en un Mac Studio con 256 GB de memoria unificada.
-- GPU recomendadas: Apple Silicon de gama alta (M5 Ultra probado por el autor); no hay datos de rendimiento en GPU NVIDIA o AMD porque el formato es MLX.
-- Cabe en GPU de consumo: no hay datos para GPU de consumo; en Apple Silicon requiere equipos con memoria unificada muy superior a los 36 GB, por lo que no cabe en configuraciones base de Mac.
-- Opciones de despliegue: oMLX con soporte de oQh trellis v2 (probado en 0.8.7, commit `ac72c2f80`); no se documenta compatibilidad con vLLM, llama.cpp, Ollama ni TGI, dado el formato MLX y la cuantizacion trellis.
-- Latencia y throughput: ~144 tok/s en decode y 2.719 tok/s en prefill de 29,5k tokens segun las mediciones del autor en el hardware citado.
-- Parametros de muestreo recomendados por el autor (heredados de la model card del modelo base): temperature 1.0, top_p 1.0, min_p 0.005.
+- VRAM/memoria unificada: 38,64 GB de pesos mas la memoria de contexto y de ejecucion; se probo en un Mac Studio con 256 GB de memoria unificada.
+- GPU recomendadas: Apple Silicon con MLX; el unico entorno validado en la informacion disponible es un Mac Studio M5 Ultra de 256 GB.
+- Compatibilidad con GPU de consumo: no disponible para GPUs NVIDIA o AMD, ya que el checkpoint es MLX y el runtime oMLX esta orientado a Apple Silicon.
+- Opciones de despliegue: oMLX (version 0.8.7 o posterior; si se compila de main, commit `546a43c1` o posterior). No se menciona compatibilidad con llama.cpp, vLLM, TGI u Ollama.
+- Latencia y rendimiento: 141 tok/s de decodificacion (mediana de 12 ejecuciones) y 5.180 tok/s de prefill con 29,5k tokens en estado estable; la primera peticion larga en un proceso nuevo baja a 3.100–3.600 tok/s de prefill. La decodificacion con MTP varia ampliamente segun el texto generado, y diferencias inferiores al 5 % entre checkpoints estan dentro del ruido.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Rendimiento | Licencia | Disponibilidad |
-|---|---|---|---|---|---|
-| NemoChonk-Nano-95B-A7B-Preview-oQ2h-mtp (este) | 95B totales / 7B activos (cuantizado a 35,30 GB) | no disponible | ~144 tok/s decode, 2.719 tok/s prefill (M5 Ultra) | mistral-5-ecosystem-open-weight-license | Hugging Face, formato MLX |
-| NemoChonk-Nano-95B-A7B-Preview-oQ2e-mtp | 95B totales / 7B activos | no disponible | ~167 tok/s decode, 5.280 tok/s prefill (mismo harness) | mistral-5-ecosystem-open-weight-license | Hugging Face, formato MLX |
-| mistralai/NemoChonk-Nano-95B-A7B-Preview (base) | 95B totales / 7B activos | no disponible | no disponible | mistral-5-ecosystem-open-weight-license | Hugging Face |
-
-La comparativa se limita a las variantes del mismo modelo base presentes en la informacion proporcionada; no se dispone de datos de otros modelos de la misma categoria para comparar parametros, contexto o rendimiento.
+| Modelo | Tamano | Contexto | Rendimiento (NLL) | Licencia | Disponibilidad |
+|---|---:|---|---|---|---|
+| NemoChonk-Nano-95B-A7B-Preview-oQ2h-mtp (este repo) | 38,6 GB | No disponible | 1,9836 (+0,73 % vs oQ4e) | Mistral 5 Ecosystem Open-Weight | Hugging Face, MLX |
+| NemoChonk-Nano-95B-A7B-Preview-oQ3e-mtp | 50,0 GB | No disponible | 1,9820 (+0,61 % vs oQ4e) | Mistral 5 Ecosystem Open-Weight | mlx-community, MLX |
+| NemoChonk-Nano-95B-A7B-Preview-oQ4e-mtp | 58,5 GB | No disponible | 1,9689 (linea base) | Mistral 5 Ecosystem Open-Weight | mlx-community, MLX |
+| NemoChonk-Nano-95B-A7B-Preview-oQ2e-mtp | 38,7 GB | No disponible | 2,0571 (+4,36 % vs oQ4e) | Mistral 5 Ecosystem Open-Weight | Hugging Face, MLX |
 
 ## Limitaciones y advertencias
 
-- Solo texto: el encoder de vision del modelo base no esta incluido, por lo que no puede procesar imagenes.
-- Cuantizacion agresiva de clase 2 bits en los expertos enrutados: puede degradar la calidad frente al modelo base sin cuantizar; el autor solo aporta un conjunto privado de 13 tareas como comprobacion, insuficiente como evaluacion.
-- Penalizacion de prefill: la desquantizacion trellis v2 reduce el throughput de prefill a aproximadamente la mitad frente a la variante afine oQ2e (2.719 frente a 5.280 tok/s en 29,5k tokens).
-- Compatibilidad restringida: requiere oMLX con soporte de oQh trellis v2; no hay evidencia de funcionamiento en otros runtimes.
-- Licencia: mistral-5-ecosystem-open-weight-license, con posibles restricciones para uso comercial que deben revisarse en el archivo LICENSE.md del repositorio.
-- Sin datos de sesgos, riesgo de alucinacion ni evaluaciones de seguridad en la informacion disponible.
-- Longitud de contexto no documentada, lo que impide planificar despliegues que dependan de ventanas largas.
-- El repositorio registra 0 descargas y 0 likes en el momento de la consulta, por lo que no hay validacion de la comunidad.
-- Los datos de rendimiento provienen de un unico equipo y de un unico harness, sin repeticiones independientes.
+- Es una cuantizacion de 2 bits: la perdida de precision frente a oQ4e es medible (+0,73 % de NLL medio), mayor que la de oQ3e (+0,61 %) pese a ocupar 11,4 GB menos.
+- Requiere oMLX con soporte de trellis v2; no hay evidencia de que funcione con otras herramientas de inferencia o en GPUs no Apple.
+- Las pruebas del autor se limitan a un Mac Studio M5 Ultra con una peticion cada vez; el rendimiento bajo carga concurrente no esta documentado.
+- La decodificacion con MTP depende del texto generado, por lo que las cifras de velocidad varian mucho entre ejecuciones.
+- La comprobacion funcional de 13 tareas y 26 ejecuciones es demasiado pequena para extraer conclusiones de fiabilidad; no sustituye a un benchmark.
+- Los idiomas soportados oficialmente no estan documentados; las pruebas solo cubren ingles, coreano y chino.
+- La longitud de contexto no se indica en la informacion disponible; la medicion de prefill a 29,5k tokens no implica un limite maximo de contexto.
+- La licencia Mistral 5 Ecosystem Open-Weight puede imponer restricciones de uso comercial; se recomienda revisar el fichero LICENSE.md del repositorio.
+- No se han documentado sesgos del modelo ni tasas de alucinacion en la informacion disponible.
 
 ## Enlaces
 
-- Checkpoint en Hugging Face: https://huggingface.co/junmo-k/NemoChonk-Nano-95B-A7B-Preview-oQ2h-mtp
+- Modelo en Hugging Face: https://huggingface.co/junmo-k/NemoChonk-Nano-95B-A7B-Preview-oQ2h-mtp
 - Modelo base: https://huggingface.co/mistralai/NemoChonk-Nano-95B-A7B-Preview
 - Repositorio oMLX: https://github.com/jundot/omlx
-- Licencia (LICENSE.md en el repositorio del checkpoint): https://huggingface.co/junmo-k/NemoChonk-Nano-95B-A7B-Preview-oQ2h-mtp/blob/main/LICENSE.md
+- Variante oQ3e de referencia: https://huggingface.co/mlx-community/NemoChonk-Nano-95B-A7B-Preview-oQ3e-mtp
+- Licencia en el repositorio: https://huggingface.co/junmo-k/NemoChonk-Nano-95B-A7B-Preview-oQ2h-mtp/blob/main/LICENSE.md

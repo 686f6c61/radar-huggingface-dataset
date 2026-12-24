@@ -1,100 +1,82 @@
 # parallaxlabs/parallax-2.6
 
 ## Resumen
+Parallax 2.6 es un modelo multimodal de 9.000 millones de parámetros desarrollado por Parallax Labs, disponible en Hugging Face bajo el identificador `parallaxlabs/parallax-2.6`. Se trata de un ajuste fino del modelo base Qwen3.5-9B, sobre el que el autor ha aplicado dos etapas de supervisión adicionales orientadas a razonamiento, programación, matemáticas, conversación e invocación de herramientas. Acepta entradas de texto e imagen y expone su peso tanto en `safetensors` como en múltiples cuantizaciones GGUF.
 
-Parallax 2.6 es un modelo publicado en Hugging Face por el usuario u organizacion `parallaxlabs` bajo licencia Apache 2.0. El repositorio se creo el 18 de diciembre de 2026 y, en el momento de redactar esta ficha, la model card contiene unicamente la anotacion "Coming soon!", por lo que no hay informacion publicada sobre arquitectura, tamano, datos de entrenamiento ni capacidades.
+Arquitectura híbrida heredada de Qwen3.5: Gated DeltaNet combinado con atención completa, con una ventana de contexto máxima arquitectónica de 262.144 tokens. El autor declara un enfoque de despliegue local en hardware de consumo, lo que se refleja en la disponibilidad de formatos cuantizados desde Q2_K hasta BF16.
 
-El modelo no registra descargas ni "likes", y el campo de pipeline no esta informado. La unica informacion tecnica verificable es la licencia (Apache 2.0) y la region declarada en los tags (`region:us`). No hay datos sobre idiomas soportados ni sobre el formato de los pesos.
+Es relevante ahora porque aparece el 18 de diciembre de 2026 y acumula 1.404 descargas en pocos días, aunque apenas cuenta con 1 like y no presenta resultados oficiales de benchmarks. Se posiciona como una alternativa comunitaria de bajo coste sobre una base conocida y de licencia permisiva (Apache 2.0), dentro de una familia anunciada junto a Parallax 2.6 Mini, Plus y Pro.
 
-Dado que se trata de un lanzamiento en estado embrionario o anunciado pero no publicado, esta ficha recoge exclusivamente los datos disponibles y marca explicitamente como "no disponible" todo aquello que el autor no ha documentado. Cualquier evaluacion de rendimiento, requisitos de hardware o comparativa debe considerarse provisional hasta que se publique la model card completa.
+## Especificaciones técnicas
 
-## Especificaciones tecnicas
-
-| Parametro | Valor |
+| Parámetro | Valor |
 |---|---|
-| Arquitectura | no disponible |
-| Parametros totales | no disponible |
-| Parametros activos | no disponible |
-| Longitud de contexto | no disponible |
-| Tipos de cuantizacion | no disponible |
-| Idiomas soportados | no disponible |
-| Licencia | apache-2.0 |
-| Formato de pesos | no disponible |
-| Pipeline | no disponible |
-| Region declarada | us |
-| Descargas | 0 |
-| Likes | 0 |
-| Fecha de creacion | 2026-12-18 |
-| Ultima actualizacion | 2026-12-18 |
+| Arquitectura | Híbrida: Gated DeltaNet + atención completa (heredada de Qwen3.5) |
+| Parámetros totales | 9.000 millones (dato declarado por el autor; no verificado de forma independiente) |
+| Parámetros activos | No disponible (no se describe como MoE) |
+| Longitud de contexto | 262.144 tokens (máximo arquitectónico) |
+| Tipos de cuantización | BF16 (GGUF), Q8_0, Q6_K, Q5_K_M, Q4_K_M, Q3_K_M, Q2_K |
+| Idiomas soportados | Inglés (etiqueta `en` en la model card) |
+| Licencia | Apache 2.0 |
+| Formato de pesos | Safetensors y GGUF |
 
 ## Arquitectura y entrenamiento
+El modelo emplea la arquitectura de Qwen3.5, descrita por el autor como una combinación híbrida de Gated DeltaNet (atención lineal con estado recurrente) y capas de atención completa. Esta mezcla busca reducir el coste computacional en secuencias largas manteniendo la precisión de la atención estándar en pasos críticos. El modelo base es Qwen/Qwen3.5-9B y Parallax 2.6 conserva su rama de visión, manteniendo la tarea `image-text-to-text`.
 
-No se ha publicado informacion sobre la arquitectura del modelo. La model card se limita a la frase "Coming soon!" y a la declaracion de licencia Apache 2.0, sin mencionar si se trata de un transformer denso, un modelo de mezcla de expertos (MoE), una arquitectura hibrida o cualquier otra variante.
-
-Tampoco hay datos sobre el corpus de entrenamiento (numero de tokens, composicion del dataset, filtrado), sobre tecnicas de alineacion (RLHF, DPO, SFT) ni sobre innovaciones tecnicas como decodificacion especulativa o atencion lineal. Toda esta informacion figura como no disponible.
+El entrenamiento adicional consta de dos fases de ajuste supervisado (SFT) con datos propios: una fase inicial de 8.000 ejemplos y 9,85 millones de tokens, seguida de un post-entrenamiento de 4.000 ejemplos y 3,67 millones de tokens, para un total de 12.000 ejemplos y 13,52 millones de tokens. La segunda fase se centró en invocación de herramientas, programación avanzada, razonamiento, seguimiento de instrucciones, calidad conversacional, identidad del modelo y seguridad. No se menciona uso de RLHF, DPO ni aprendizaje con refuerzo por recompensa. El ajuste sobre la base es de bajo volumen frente al entrenamiento original de Qwen3.5, por lo que buena parte de la capacidad proviene del modelo base.
 
 ## Capacidades
-
-No se han documentado capacidades del modelo en la informacion disponible. En concreto, no consta:
-
-- Generacion de texto, razonamiento, codigo o matematicas.
-- Soporte de tool calling o function calling.
-- Soporte de agentes o razonamiento multi-paso.
-- Capacidades multilingues.
-- Modo de pensamiento (etiquetas think), vision, audio u otras modalidades.
-- Longitud de contexto efectiva.
-
-El autor no ha publicado ejemplos de uso, prompts de referencia ni plantillas de chat.
+- Generación de texto, razonamiento matemático, científico y lógico declarado como reforzado tras el post-entrenamiento.
+- Programación, depuración y asistencia en desarrollo de software.
+- Comprensión de imagen junto con texto (pipeline `image-text-to-text`), conservando la rama multimodal de Qwen3.5.
+- Invocación de herramientas y funciones (tool calling), con post-entrenamiento específico para flujos agénticos.
+- Seguimiento de instrucciones y de system prompts complejos.
+- Conversación multi-turno de tono natural y consciente del contexto.
+- Capacidad declarada de despliegue local en hardware de consumo gracias a las cuantizaciones GGUF.
+- Multilingüismo: la model card solo declara inglés, por lo que otras lenguas no están garantizadas.
+- No se documentan modos de razonamiento con etiquetas think, capacidades de audio ni soporte de vídeo.
 
 ## Casos de uso
-
-No es posible proponer casos de uso concretos y realistas sin informacion sobre la arquitectura, el tamano, el contexto y las capacidades del modelo. A continuacion se enumeran los escenarios que habria que evaluar una vez publicada la model card, indicando que la idoneidad del modelo para cada uno no puede confirmarse con los datos actuales:
-
-- Atencion al cliente automatizada multi-turno: no evaluable sin conocer la longitud de contexto.
-- Generacion de codigo en produccion: no evaluable sin conocer el rendimiento en tareas de programacion y el soporte de tool calling.
-- Razonamiento matematico y analisis de datos: no evaluable sin benchmarks publicados.
-- Despliegue en pipelines de agentes: no evaluable sin confirmar soporte de function calling y razonamiento multi-paso.
-- Traduccion y procesamiento multilingue: no evaluable sin lista de idiomas soportados.
-- Resumen y extraccion de informacion sobre documentos largos: no evaluable sin conocer la ventana de contexto.
-- Despliegue en hardware de consumo: no evaluable sin conocer el numero de parametros y los formatos de cuantizacion disponibles.
+- Asistente de programación autónomo: con tool calling y ventana de 262.144 tokens puede revisar repositorios completos, invocar ejecutores de pruebas y proponer parches dentro de flujos agentíficos.
+- Chat de atención al cliente multi-turno: el contexto arquitectónico largo permite mantener historiales extensos y documentos de política sin recortes agresivos; la licencia Apache 2.0 facilita su integración en producto.
+- Análisis de documentos e imágenes técnicas: el pipeline image-text-to-text permite extraer información de capturas de interfaz, diagramas o fotografías junto con texto explicativo.
+- Tutor educativo de matemáticas y ciencias: el post-entrenamiento incide en razonamiento y su ventana amplia permite trabajar sobre cuadernos de ejercicios completos o libros introductorios.
+- Agente de automatización de tareas de escritorio o productividad: la combinación de instrucciones de sistema, llamadas estructuradas a herramientas y contexto largo lo hace apto para orquestar varias acciones encadenadas.
+- Asistente de investigación sobre corpus extensos: útil para resumir, comparar y responder preguntas sobre conjuntos de documentos largos en inglés.
+- Base para ajuste secundario por terceros: al publicarse en `safetensors` con licencia permisiva, puede servir como punto de partida de un fine-tuning especializado.
 
 ## Benchmarks y rendimiento
-
-No se han publicado resultados de benchmarks en la informacion disponible. No hay datos de MMLU, HumanEval, GSM8K ni de ninguna otra evaluacion estandar.
+No se han publicado resultados de benchmarks en la información disponible. El autor indíca que "Official benchmark results are coming soon", por lo que no existe evidencia cuantificada de MMLU, HumanEval, GSM8K ni de tareas multimodales.
 
 ## Requisitos de hardware
-
-No es posible estimar los requisitos de hardware sin conocer el numero de parametros del modelo. En concreto, no hay informacion sobre:
-
-- VRAM necesaria para inferencia en distintos niveles de cuantizacion.
-- GPU recomendadas (A100, H100, RTX 4090, etc.).
-- Viabilidad en GPU de consumo.
-- Frameworks de despliegue soportados (vLLM, llama.cpp, Ollama, TGI, etc.).
-- Latencia y throughput estimados.
-
-El repositorio no incluye archivos de pesos en el momento de la consulta, por lo que no es posible verificar formatos como safetensors o GGUF.
+- VRAM estimada para inferencia: no verificable de forma independiente. El identificador de parámetros no está verificado y el repositorio ocupa 75,8 GB, lo que refleja la suma de safetensors en BF16 junto con todos los GGUF publicados.
+- El autor declara un diseño orientado al despliegue local en hardware de consumo, con formatos Q2_K, Q3_K_M y Q4_K_M que cubren escenarios de memoria reducida.
+- GPUs recomendadas: no disponibles en la información proporcionada. Con los datos publicados no se puede confirmar compatibilidad específica con A100, H100 ni RTX 4090.
+- Opciones de despliegue: al publicarse en GGUF, son candidatos los runners basados en llama.cpp y Ollama; para pesos `safetensors` son habituales vLLM, TGI y Transformers. El autor no detalla qué motores soportan la arquitectura híbrida Gated DeltaNet.
+- Latencia y throughput: no disponibles.
 
 ## Comparativa con modelos similares
 
-No disponible. Al no conocerse la arquitectura, el tamano ni las capacidades del modelo, no es posible identificar alternativas comparables de la misma categoria.
+| Modelo | Parámetros | Contexto | Multimodal | Licencia | Benchmarks publicados |
+|---|---|---|---|---|---|
+| Parallax 2.6 | 9.000 M (declarado) | 262.144 tokens | Sí (texto e imagen) | Apache 2.0 | No |
+| Qwen3.5-9B (base) | 9.000 M | 262.144 tokens (arquitectural) | Sí | No disponible en la información | No disponible |
+| Parallax 2.6 Mini | No disponible | No disponible | No disponible | Apache 2.0 (según la model card) | No |
 
-| Aspecto | Parallax 2.6 | Alternativa 1 | Alternativa 2 |
-|---|---|---|---|
-| Parametros | no disponible | no disponible | no disponible |
-| Contexto | no disponible | no disponible | no disponible |
-| Licencia | apache-2.0 | no disponible | no disponible |
-| Rendimiento | no disponible | no disponible | no disponible |
+Dado que Parallax 2.6 deriva directamente de Qwen3.5-9B, la única diferencia apreciable entre ambos son las dos fases de SFT descritas por el autor; no se aportan métricas que permitan cuantificar la mejora.
 
 ## Limitaciones y advertencias
-
-- Modelo en estado de anuncio: la model card solo indica "Coming soon!", sin pesos, sin documentacion tecnica y sin ejemplos de uso.
-- Cero descargas y cero "likes" en el momento de la consulta, lo que indica que el repositorio no ha sido adoptado ni verificado por la comunidad.
-- No se dispone de informacion sobre sesgos, riesgo de alucinacion, calidad multilingue ni comportamiento en dominios sensibles.
-- Aunque la licencia es Apache 2.0 (permisiva y apta para uso comercial), no hay datos que permitan evaluar la procedencia del entrenamiento ni posibles restricciones adicionales.
-- No debe utilizarse en produccion hasta que el autor publique la model card completa, los archivos de pesos y, idealmente, resultados de evaluacion reproducibles.
-- El campo de pipeline no esta informado, por lo que no se puede confirmar la tarea principal declarada por el autor.
+- No hay benchmarks oficiales ni evaluaciones independientes: cualquier afirmación sobre calidad sigue siendo declarativa.
+- El ajuste adicional supone solo 13,52 millones de tokens, cifra pequeña frente a los entrenamientos habituales de modelos de 9B, lo que limita el alcance del cambio de comportamiento sobre la base.
+- Idiomas: la model card solo declara inglés; el rendimiento en castellano u otras lenguas no está garantizado y puede degradarse respecto a la base.
+- No se documentan sesgos, filtros de seguridad ni evaluaciones de alucinación.
+- El identificador indica "Alcance del recuento de parámetros sin verificar", por lo que el tamaño real debe confirmarse al cargar los pesos.
+- El repositorio ocupa 75,8 GB, lo que exige planificar espacio en disco antes de descargar todas las variantes.
+- Licencia Apache 2.0, permisiva para uso comercial, pero conviene revisar las condiciones del modelo base Qwen3.5-9B antes de distribuir productos derivados.
+- La base híbrida Gated DeltaNet puede no estar soportada en todos los motores de inferencia o cuantización; verificar compatibilidad con el runtime elegido antes de llevar a producción.
 
 ## Enlaces
-
-- Repositorio en Hugging Face: https://huggingface.co/parallaxlabs/parallax-2.6
-- No se han encontrado papers, blogs, repositorios de codigo ni demos adicionales en la informacion disponible.
+- Modelo en Hugging Face: https://huggingface.co/parallaxlabs/parallax-2.6
+- Organización Parallax Labs en Hugging Face: https://huggingface.co/parallaxlabs
+- Sitio de Parallax Labs: https://labs.parallaxstudios.xyz
+- Modelo base Qwen3.5-9B: https://huggingface.co/Qwen/Qwen3.5-9B

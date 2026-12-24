@@ -1,81 +1,71 @@
 # tarpetos/normox
 
 ## Resumen
+Normox es un modelo pequeno de normalizacion de texto disenado para convertir numeros, simbolos, unidades, fechas, numeros romanos y abreviaturas en palabras antes de la sintesis de voz (TTS), adaptandose a la forma gramatical que requiere cada frase. Lo desarrolla el usuario tarpetos y se distribuye bajo licencia MIT en Hugging Face. Cada idioma tiene su propio modelo de 2,5 millones de parametros (aproximadamente 2,5 MB), ubicado en una carpeta identificada por el codigo de idioma.
 
-Normox es un modelo pequeno de normalizacion de texto para ucraniano, desarrollado por el usuario tarpetos y publicado en Hugging Face. Su funcion es convertir numeros, unidades, fechas, numerales romanos y abreviaturas en palabras antes de la sintesis de voz (text-to-speech), por ejemplo transformando "У 2014 році він проїхав 5 км" en "У дві тисячі чотирнадцятому році він проїхав п'ять кілометрів".
+El enfoque es interesante porque la conversion de texto a palabras es un cuello de botella tipico en pipelines de TTS: las reglas dependen fuertemente del idioma y la gramatica del contexto. Normox opta por modelos pequenos específicos por idioma para los casos que requieren desambiguacion contextual, mientras que para algunos idiomas (como el asames, bengali, etc.) el contexto inmediato basta con reglas y tablas.
 
-El modelo no genera texto libre: un programa localiza las posiciones de los elementos no verbales, unas tablas proporcionan todas las formas posibles de leerlos y Normox selecciona la que encaja con la frase. Este diseno acota el riesgo de alucinacion numerica, ya que el modelo puede elegir una forma morfologica incorrecta pero nunca inventar un numero. Con 2,5 millones de parametros y un peso de 2,5 MB, es un componente auxiliar muy ligero para pipelines de TTS en ucraniano.
-
-Es relevante porque la normalizacion de texto es un paso critico y a menudo descuidado en TTS: sin ella, los sintetizadores leen cifras, fechas o abreviaturas de forma incorrecta. Normox aborda este problema con un enfoque hibrido determinista (programa y tablas) mas seleccion supervisada, entrenado desde cero sobre texto ucraniano de FineWeb-2.
+El modelo se asocia al pipeline text-to-speech de Hugging Face, aunque su funcion real es de preprocesamiento linguistico dentro de ese pipeline. El repositorio ocupa 0,1 GB y fue creado el 17 de diciembre de 2026.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | no disponible |
-| Parametros totales | 2,5 millones |
+| Arquitectura | no disponible (modelo pequeno por idioma de 2,5 millones de parametros) |
+| Parametros totales | 2,5 millones por idioma |
 | Parametros activos | no disponible (no es MoE) |
 | Longitud de contexto | no disponible |
 | Tipos de cuantizacion | no disponible |
-| Idiomas soportados | ucraniano (uk) |
+| Idiomas soportados | 50 codigos listados: as, ba, bg, bn, ca, cs, da, de, en, es, fa, fr, gl, gu, hi, hu, id, it, ja, ka, kk, km, kn, ko, lo, mk, ml, mn, mr, ms, my, ne, nl, no, or, pa, pl, pt, ro, ru, sv, sw, ta, te, th, tl, tr, uk, ur, uz, vi, yue, zh (con modelos propios para la mayoria; para asames, bashkir, bengali, birmano, cantonés, catalán, chino, danes, neerlandes, gallego, georgiano, gujarati, hindi, hungaro, indonesio, japones, kannada, kazajo, jemer, coreano, lao, macedonio, malayo, malabar, marati, mongol, nepalí, noruego, odia, persa, punjabi, rumano, suajili, sueco, tagalo, tamil, télugu, tailandes, urdu, uzbeko y vietnamita se usan solo programa y tablas) |
 | Licencia | MIT |
-| Formato de pesos | safetensors |
+| Formato de pesos | no disponible |
 
 ## Arquitectura y entrenamiento
+No se dispone de informacion detallada sobre la arquitectura interna. El autor indica que cada idioma tiene su propio modelo de 2,5 millones de parametros y 2,5 MB, lo que sugiere arquitecturas transformer muy compactas o modelos ligeros optimizados para la tarea de normalizacion contextual. La model card menciona que para ciertos idiomas (asames, bashkir, bengali, birmano, cantonés, catalan, chino, danes, neerlandes, gallego, georgiano, gujarati, hindi, hungaro, indonesio, japones, kannada, kazajo, jemer, coreano, lao, macedonio, malayo, malabar, marati, mongol, nepalí, noruego, odia, persa, punjabi, rumano, suajili, sueco, tagalo, tamil, télugu, tailandes, urdu, uzbeko y vietnamita) basta con un programa y tablas, lo que indica que parte del sistema combina reglas deterministas con modelos neuronales segun el idioma.
 
-La model card no detalla la arquitectura interna del modelo (tipo de red, numero de capas, dimensiones). Lo que si se especifica es su papel en el sistema: Normox actua como selector entre candidatos. Un programa de normalizacion detecta los tramos que contienen numeros, unidades, fechas, numerales romanos o abreviaturas; unas tablas derivadas de Unicode CLDR generan todas las lecturas posibles; y el modelo elige la variante adecuada al contexto de la frase.
-
-El entrenamiento se realizo desde cero sobre texto ucraniano del dataset FineWeb-2 (licencia ODC-By 1.0). La metodologia consiste en tomar textos donde el autor escribio palabras y sustituir esas palabras por digitos en la entrada, usando las palabras originales como respuesta correcta. No se menciona el uso de RLHF, DPO ni tecnicas de alineacion adicionales. Los detalles de diseno y resultados se documentan en las notas de diseno del repositorio mimvox-normalizer.
+En cuanto a datos de entrenamiento, la model card declara el uso de los datasets HuggingFaceFW/fineweb y HuggingFaceFW/fineweb-2, pero no se especifica el numero de tokens, la composicion exacta ni si se aplicaron tecnicas de RLHF o DPO. Tampoco se documentan innovaciones tecnicas como decodificacion especulativa o atencion lineal.
 
 ## Capacidades
-
-- Normalizacion de numeros cardinales y ordinales en ucraniano, con concordancia de caso y genero.
-- Conversion de unidades y simbolos (por ejemplo, "5 км" a "п'ять кілометрів").
-- Lectura de fechas y anos ("2014" a "дві тисячі чотирнадцятому").
-- Expansion de numerales romanos y abreviaturas.
-- Seleccion contextual entre multiples formas morfologicas candidatas.
-- Integracion en pipelines de sintesis de voz (pipeline text-to-speech en Hugging Face).
-- No soporta generacion de texto libre, tool calling, agentes ni capacidades multimodales.
+- Normalizacion de texto para TTS: convierte numeros, simbolos, unidades, fechas, numeros romanos y abreviaturas en palabras.
+- Adaptacion gramatical al contexto de la frase: el modelo decide la forma correcta segun la oracion (por ejemplo, "5 km" puede leerse como "cinco kilometros" o "five kilometers" segun el idioma).
+- Cobertura multilingue amplia: mas de 50 codigos de idioma, con modelos dedicados por idioma y carpetas identificadas por codigo.
+- Procesamiento de casos especiales: direcciones, telefonos, precios, horas, fracciones, ordinales, cardinales y abreviaturas (Dr., Sr., etc.).
+- Integracion en pipelines de TTS: actua como paso previo a la sintesis para evitar lecturas incorrectas de simbolos.
+- No se documenta soporte de tool calling, agentes, razonamiento multi-paso, vision ni audio.
 
 ## Casos de uso
-
-- Preprocesado para TTS en ucraniano: el modelo se ejecuta antes del sintetizador para expandir cifras, fechas y abreviaturas a palabras, evitando lecturas erroneas de numeros en la voz sintetica.
-- Audiolibros y narracion automatica: al convertir texto escrito en habla, garantiza que anos, cantidades y unidades se pronuncien con la forma morfologica correcta segun el contexto de la frase.
-- Asistentes de voz y sistemas de lectura de noticias: normaliza cifras y fechas presentes en titulares y cuerpos de texto antes de la sintesis, con un coste computacional minimo (2,5 MB de pesos).
-- Accesibilidad para personas con discapacidad visual: integrado en lectores de pantalla que convierten texto a voz, mejora la pronunciacion de datos numericos y abreviaturas en documentos ucranianos.
-- Locucion automatica de contenidos financieros o estadisticos: permite leer informes con porcentajes, importes y fechas de forma natural sin intervencion manual.
-- Pipelines de generacion de contenido en ucraniano: como paso de postprocesado en cadenas de texto-a-voz para videos, podcasts o anuncios, donde la normalizacion determinista con seleccion supervisada reduce errores sin introducir numeros inventados.
+- Preprocesamiento en pipelines de TTS multilingues: antes de pasar texto a un motor de sintesis (por ejemplo, un sistema de lectura de noticias), Normox convierte las cifras y abreviaturas en palabras adaptadas al idioma de destino.
+- Accesibilidad y lectores de pantalla: al leer articulos, correos o documentos con fechas, importes o telefonos, el modelo produce la forma hablada correcta para cada idioma.
+- Atencion al cliente automatizada por voz: los IVR que reciben citas, numeros de pedido o importes pueden normalizar el texto antes de sintetizarlo, evitando errores de lectura que confunden al usuario.
+- Locucion automatica de boletines y alertas: en sistemas de megafonia o alertas publicas con horas, temperaturas y distancias, Normox adapta la forma en funcion de la frase.
+- Generacion de audiolibros y contenido educativo: para leer cifras, años, porcentajes y unidades de forma natural en 50 idiomas.
+- Sistemas de navegacion por voz: normalizacion de distancias, tiempos de llegada, numeros de carretera y direcciones antes de la sintesis.
+- Integracion en plataformas de e-learning: lectura automatica de ejercicios de matematicas, fechas historicas o unidades fisicas en distintos idiomas.
 
 ## Benchmarks y rendimiento
-
 No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
-
-- VRAM estimada para inferencia: inferior a 1 GB; los pesos ocupan 2,5 MB en safetensors, por lo que el modelo cabe holgadamente en CPU y en cualquier GPU consumer.
-- GPU recomendadas: no requiere GPU; puede ejecutarse en CPU. Cualquier GPU consumer (por ejemplo, RTX 4090) es mas que suficiente si se desea acelerar.
-- Cabe en GPU consumer: si, en cualquier modelo, e incluso en dispositivos sin GPU.
-- Opciones de despliegue: el flujo oficial usa el repositorio mimvox-normalizer con `uv` (`uv sync --extra cpu`) y el comando `normalizer say`; no se mencionan integraciones con vLLM, llama.cpp, Ollama ni TGI.
-- Latencia y throughput estimados: no disponible.
+- VRAM estimada: muy baja; cada modelo pesa aproximadamente 2,5 MB, por lo que es viable en CPU y en GPU muy modestas. Para un pipeline completo con varios idiomas conviene reservar algunos cientos de MB en funcion del numero de modelos cargados simultaneamente.
+- GPU recomendadas: no se requiere GPU dedicada; funciona en CPU. En caso de usar GPU, cualquier tarjeta consumer (GTX 1050, RTX 2060, RTX 3050, RTX 4090) es mas que suficiente.
+- Cabe en cualquier GPU consumer y tambien en dispositivos moviles o entornos edge.
+- Opciones de despliegue: no se documentan frameworks de inferencia especificos; por el tamano del modelo podria ejecutarse con PyTorch, ONNX Runtime o similar, aunque no se detalla en la info disponible.
+- Latencia y throughput: no disponible.
 
 ## Comparativa con modelos similares
-
-No se han identificado modelos comparables en la informacion proporcionada. Normox es un componente especializado de normalizacion de texto para TTS en ucraniano, una categoria poco cubierta por modelos generales; no se dispone de datos de alternativas directas.
+No disponible. No se dispone de informacion sobre modelos comparables de normalizacion de texto para TTS en la documentacion proporcionada.
 
 ## Limitaciones y advertencias
-
-- Comete errores, principalmente en el caso o el genero de un numero cuando la frase admite mas de una lectura posible.
-- Solo soporta ucraniano; no hay capacidades multilingues.
-- No genera texto libre: depende del programa y las tablas de mimvox-normalizer para funcionar.
-- Es necesario emparejar la version del modelo con la version del programa (los nombres de version coinciden con las releases del repositorio).
-- La licencia MIT permite uso comercial, pero las tablas linguisticas proceden de Unicode CLDR y conservan la Unicode License V3 (ver `THIRD_PARTY_NOTICES.md`).
-- No se dispone de informacion sobre arquitectura, contexto ni cuantizaciones, lo que limita la evaluacion tecnica detallada.
+- Riesgo de alucinacion: al ser un modelo pequeno centrado en normalizacion, puede producir formas incorrectas en contextos ambiguos o poco frecuentes, especialmente en idiomas de bajos recursos.
+- Cobertura desigual por idioma: para algunos idiomas el autor indica que basta con programa y tablas (sin modelo neuronal), lo que sugiere menor flexibilidad contextual en esos casos.
+- No se documenta la longitud de contexto soportada, por lo que no se garantiza el comportamiento en frases largas o documentos extensos.
+- Sesgos conocidos: no disponibles; al entrenarse con FineWeb y FineWeb-2 podria heredar sesgos de esos corpus.
+- Restricciones de licencia: licencia MIT, permisiva para uso comercial, aunque se recomienda revisar los terminos de los datasets de entrenamiento (FineWeb y FineWeb-2) por si impusieran condiciones adicionales.
+- El pipeline declarado es text-to-speech, pero la funcionalidad real es de preprocesamiento; en produccion conviene integrarlo explicitamente antes del sintetizador.
+- No hay informacion sobre cuantizacion, formato de pesos ni pruebas de rendimiento, lo que dificulta evaluar su comportamiento en entornos productivos.
 
 ## Enlaces
-
-- Modelo en Hugging Face: https://huggingface.co/tarpetos/normox
-- Repositorio del programa: https://github.com/tarpetos/mimvox-normalizer
-- Notas de diseno: https://github.com/tarpetos/mimvox-normalizer/blob/master/docs/design.md
-- Releases del programa: https://github.com/tarpetos/mimvox-normalizer/releases
-- Incidencias (reporte de formas incorrectas): https://github.com/tarpetos/mimvox-normalizer/issues
+- Hugging Face: https://huggingface.co/tarpetos/normox
+- Miniatura del proyecto: https://tarpetos.github.io/mimvox-normalizer/preview.png
+- Dataset FineWeb: https://huggingface.co/datasets/HuggingFaceFW/fineweb
 - Dataset FineWeb-2: https://huggingface.co/datasets/HuggingFaceFW/fineweb-2

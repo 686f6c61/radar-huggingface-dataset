@@ -2,11 +2,11 @@
 
 ## Resumen
 
-Talqin Zipformer (Warsh) es un modelo de reconocimiento automatico del habla (ASR) en streaming desarrollado por TalqinApp, disenado especificamente para transcribir recitaciones del Coran segun la riwaya de Warsh 'an Nafi'. Se trata de un modelo Zipformer causal con CTC de 22,3 millones de parametros, cuantizado a 8 bits (26 MB), que emite 60 unidades de sonido (fonemas/simbolos en `tokens.txt`) cada 40 ms con una latencia aproximada de 0,4 segundos. Su proposito no es transcribir palabras, sino producir la secuencia de sonidos que la aplicacion Talqin busca despues en el texto coranico para seguir la recitacion palabra por palabra y localizar el aleya correspondiente.
+Talqin Zipformer (Warsh) es un modelo de reconocimiento automatico del habla (ASR) en streaming especializado en recitacion del Coran en la riwaya de Warsh an Nafi, desarrollado por TalqinApp para su aplicacion libre de recitacion y memorizacion. Se trata de un Zipformer causal con cabeza CTC de 22,3 millones de parametros, cuantizado a 8 bits en un unico fichero ONNX de 26 MB, disenado para funcionar integramente en el dispositivo del usuario: Android, iPhone, escritorio y navegador mediante WebAssembly.
 
-El modelo esta pensado para ejecutarse integramente en el dispositivo del recitador (telefono Android, iPhone, ordenador o navegador via WebAssembly) mediante sherpa-onnx, sin necesidad de servidor. Se entreno con 1.511 horas de audio de 59 recitadores, aplicando aumentos de datos que simulan condiciones reales de recitacion en casa: reverberacion, ruido, voces superpuestas, tonos mas agudos (para mujeres y ninos), velocidad hasta 1,3x y microfonos saturados.
+El modelo no transcribe palabras, sino 60 sonidos de la recitacion definidos en `tokens.txt`, que emite aproximadamente cada 40 ms y con unos 0,4 s de latencia respecto al audio pronunciado; la aplicacion busca despues esos sonidos en el texto coranico para seguir la recitacion palabra a palabra y localizar la aleya. Es relevante porque demuestra que un ASR de dominio muy especifico puede ejecutarse en movil a entre 2 y 15 veces el tiempo real sin servidor, con una tasa de acierto de busqueda del 98,3 % en las pruebas del autor.
 
-Su relevancia radica en que demuestra que un modelo ASR de menos de 30 MB puede lograr tasas de error de sonido inferiores al 1% en audio limpio y del 3-4% en condiciones simuladas de sala, suficiente para que la busqueda de frases acierte en el 98,3% de los casos. Es un ejemplo de ASR especializado, ultraligero y offline para un dominio muy concreto.
+La licencia es AGPL-3.0, con la salvedad de que el nombre y el logotipo de Talqin no quedan cubiertos por ella. El modelo es de diciembre de 2026 y, en el momento de redactar esta ficha, no tiene descargas registradas en Hugging Face.
 
 ## Especificaciones tecnicas
 
@@ -14,82 +14,103 @@ Su relevancia radica en que demuestra que un modelo ASR de menos de 30 MB puede 
 |---|---|
 | Arquitectura | Zipformer causal (streaming) con cabeza CTC |
 | Parametros totales | 22,3 millones |
-| Parametros activos | no disponible (no es MoE) |
-| Longitud de contexto | no disponible (procesa en ventanas de 0,32 s en streaming) |
-| Tipos de cuantizacion | int8 (8 bits) |
-| Idiomas soportados | arabe (ar), restringido a recitacion coranica en la riwaya de Warsh |
+| Parametros activos | no aplica (no es MoE) |
+| Longitud de contexto | no disponible; procesa audio en ventanas de 0,32 s de forma continua |
+| Tipos de cuantizacion | int8 (modelo distribuido en `model.int8.onnx`) |
+| Idiomas soportados | arabe (ar), en la riwaya de Warsh an Nafi |
 | Licencia | AGPL-3.0 |
-| Formato de pesos | ONNX (`model.int8.onnx`), optimizado con onnxruntime |
+| Formato de pesos | ONNX (`model.int8.onnx`) |
+| Tamano en disco | 26 MB |
+| Emision | 60 sonidos definidos en `tokens.txt`, uno cada 40 ms |
+| Latencia | unos 0,4 s tras la pronunciacion |
+| Runtime | sherpa-onnx |
+| Trampa de streaming | 0,32 s |
 
 ## Arquitectura y entrenamiento
 
-El modelo es un Zipformer causal (streaming) con decodificacion CTC, disenado para inferencia incremental en tiempo real. Procesa el audio en fragmentos de 0,32 segundos y emite una unidad de sonido cada 40 ms, con un retardo de aproximadamente 0,4 segundos respecto al habla. El vocabulario de salida consta de 60 simbolos definidos en `tokens.txt`, que representan los sonidos de la recitacion y no palabras completas. El modelo se exporta a ONNX y se optimiza previamente con onnxruntime para acelerar su carga en dispositivos moviles.
+El modelo es un Zipformer causal, es decir, una variante de conformer/Zipformer adaptada a decodificacion en streaming, acoplado a una cabeza CTC. La salida no es texto articulado, sino un conjunto cerrado de 60 unidades foneticas que representan los sonidos de la recitacion; ese diseno reduce el tamano de la matriz de salida y permite que un modelo de apenas 22,3 millones de parametros sea util en un dominio tan acotado. El fichero distribuido esta optimizado por adelantado con onnxruntime para abrirse mas rapido en dispositivos moviles, y se carga mediante `sherpa_onnx.OnlineRecognizer.from_zipformer2_ctc`.
 
-El entrenamiento utilizo 1.511 horas de audio procedentes de 59 recitadores. Se aplicaron aumentos de datos orientados a condiciones domesticas reales: eco de sala, ruido ambiental, una segunda voz de fondo, elevacion de tono para simular voces femeninas e infantiles, aceleracion de la lectura hasta 1,3x, saturacion de microfono y concatenacion de frases con pausas breves. No se documenta en la informacion disponible el uso de RLHF, DPO ni un numero exacto de tokens de entrenamiento (al tratarse de un modelo de audio, la metrica relevante son las horas de audio).
+El entrenamiento empleo 1.511 horas de audio de 59 recitadores, con aumento de datos orientado a reproduccion domestica: eco de sala, ruido, una segunda voz detras del recitador, tonos mas agudos para simular voces de mujeres y ninos, velocidad de lectura hasta 1,3 veces, microfono saturado y frases unidas con pausas cortas. La model card no documenta las horas exactas originales frente a las generadas por aumento, ni si hubo etapas de ajuste fino adicionales; tampoco se mencionan RLHF ni DPO, algo coherente con un modelo de reconocimiento supervisado.
 
 ## Capacidades
 
-- Reconocimiento automatico del habla en streaming para recitacion coranica en la riwaya de Warsh 'an Nafi.
-- Emision de 60 unidades de sonido (fonemas/simbolos) cada 40 ms, no de palabras.
-- Inferencia causal con baja latencia (aproximadamente 0,4 s) apta para seguimiento en tiempo real.
-- Ejecucion offline en Android, iPhone, ordenadores y navegador (WebAssembly) via sherpa-onnx.
-- Rendimiento en dispositivos moviles de 2 a 15 veces mas rapido que el tiempo real.
-- Integracion con la aplicacion Talqin para localizar el aleya y seguir la recitacion palabra por palabra.
-- No soporta tool calling, function calling, agentes ni razonamiento multi-paso (es un modelo ASR puro).
-- No dispone de capacidades de vision, audio generativo ni modo de razonamiento.
+- Reconocimiento de voz en streaming en tiempo real, con trampas de 0,32 s y emision cada 40 ms.
+- Deteccion de 60 sonidos de la recitacion coranica en la riwaya de Warsh an Nafi (no de texto libre en arabe clasico).
+- Seguimiento de la recitacion palabra a palabra cuando se combina con la busqueda sobre el texto coranico de la aplicacion Talqin.
+- Localizacion de la aleya: la busqueda asociada encuentra la posicion correcta para el 98,3 % de las frases en las pruebas del autor.
+- Ejecucion sin servidor en Android, Windows, Linux, navegador (WebAssembly) y en el dispositivo; en moviles, entre 2 y 15 veces mas rapido que el tiempo real.
+- No soporta tool calling, function calling ni modo agente: es un modelo de ASR puro.
+- No tiene modo de razonamiento ni etiquetas think.
+- No hay capacidades de vision ni de audio salvo el propio reconocimiento.
 
 ## Casos de uso
 
-- Seguimiento de la recitacion en tiempo real: la aplicacion Talqin usa la secuencia de sonidos emitida cada 40 ms para alinear la recitacion del usuario con el texto coranico y resaltar la palabra que se esta pronunciando, gracias a la baja latencia de 0,4 s y al procesamiento en ventanas de 0,32 s.
-- Localizacion automatica de aleyas: a partir de la secuencia de sonidos reconocida, la busqueda interna de la aplicacion identifica el fragmento del Coran correspondiente, con una tasa de acierto del 98,3% segun la model card.
-- Aplicaciones moviles offline sin servidor: al pesar 26 MB en int8 y ejecutarse con sherpa-onnx, el modelo cabe en cualquier telefono y funciona sin conexion, lo que lo hace adecuado para apps de apoyo a la memorizacion (hifz) en entornos sin red.
-- Apoyo a la memorizacion y practica de la recitacion: el modelo sigue la recitacion del estudiante y permite verificar que se esta recitando el texto correcto en la riwaya de Warsh, aunque la deteccion de errores concretos se delega en un modelo mayor.
-- Transcripcion de audio coranico para indexacion y busqueda: permite convertir grabaciones de recitacion en secuencias de sonidos indexables para buscar pasajes dentro de un archivo de audio.
-- Demos en navegador con WebAssembly: la compilacion a Wasm permite ofrecer una demostracion de reconocimiento de recitacion directamente en el navegador sin instalacion ni backend.
-- Integracion en pipelines de audio para investigacion: sirve como modelo base ligero para experimentos de ASR especializado en arabe coranico y para comparar estrategias de aumentacion de datos en condiciones ruidosas.
+- Seguimiento de recitacion guiada en movil: la aplicacion recibe el audio en trampas de 320 ms y resalta en pantalla la palabra que el recitador esta pronunciando, sin conexion a red, gracias a los 26 MB del modelo y a la latencia de unos 0,4 s.
+- Memorizacion coranica tipo "repite conmigo": el sistema compara la secuencia de sonidos emitida con el texto esperado de la aleya y avanza solo cuando el recitador ha completado el fragmento.
+- Localizacion automatica de aleyas en grabaciones caseras: a partir de una recitacion continua, el reconocedor genera la secuencia de sonidos y la busqueda del 98,3 % de acierto identifica en que punto del Coran se encuentra el recitador.
+- Aplicacion web de recitacion en navegador: el mismo `model.int8.onnx` se carga en WebAssembly, lo que permite ofrecer asistencia de recitacion sin backend ni descarga de pesos adicionales.
+- Asistencia a distancia o en aulas: el modelo procesa audio de microfonos con ruido y reverberacion de sala (tasa de error de sonido del 3,64 % en sala simulada), lo que lo hace viable en entornos donde no se usa un microfono profesional.
+- Deteccion de fragmento en bibliotecas de audio: un generador de contenido puede etiquetar automaticamente cientos de clips de recitacion con la aleya correspondiente a partir de horas de audio.
+- Prototipado de investigacion en ASR de bajo recurso: el modelo sirve como linea base reproducible para experimentos de adaptacion a otras riwayat, al tener 22,3 millones de parametros y un entrenamiento documentado con 1.511 horas.
 
 ## Benchmarks y rendimiento
 
-Tasas de error de sonido sobre 200 clips de recitadores no vistos en entrenamiento:
+El autor publica tasas de error de sonido sobre recitadores no vistos durante el entrenamiento. La primera tabla corresponde a 200 clips en cuatro condiciones; la segunda, a 3.656 clips de 7 recitadores (8,45 horas).
 
-| Condicion | Tasa de error |
+| Condicion | Error de sonido (200 clips) |
 |---|---|
-| Tal como se grabo | 0,81% |
-| En una sala (eco y ruido) | 3,64% |
-| Rapido (1,25x) | 0,94% |
-| Voz mas aguda | 1,14% |
+| Audio tal cual grabado | 0,81 % |
+| En sala (eco y ruido) | 3,64 % |
+| Lectura rapida (1,25x) | 0,94 % |
+| Voz mas aguda | 1,14 % |
 
-Sobre 3.656 clips de 7 recitadores no vistos (8,45 horas): 0,8% tal como se grabo y 4,3% en sala simulada (eco, ruido y microfono de telefono). Con este modelo, la busqueda de la aplicacion encuentra la ubicacion correcta para el 98,3% de las frases.
+| Condicion | Error de sonido (3.656 clips, 8,45 h) |
+|---|---|
+| Audio tal cual grabado | 0,8 % |
+| Sala simulada (eco, ruido, microfono de movil) | 4,3 % |
+
+No se han publicado resultados en benchmarks estandar (MMLU, HumanEval, GSM8K, LibriSpeech, Common Voice) en la informacion disponible. Tampoco se comparan cifras con otros modelos de ASR arabe en la model card.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible de forma explicita; el modelo pesa 26 MB en int8, por lo que la huella de memoria es minima (del orden de decenas de MB incluyendo buffers de inferencia).
-- GPU recomendadas: no requiere GPU; esta disenado para CPU en dispositivos moviles y navegador. Puede ejecutarse en cualquier CPU moderna.
-- Cabe en GPU de consumo: si, en cualquier GPU consumer, aunque no es su escenario objetivo.
-- Opciones de despliegue: sherpa-onnx (Android, iOS, escritorio y WebAssembly). No se documenta soporte para vLLM, llama.cpp, Ollama ni TGI (no aplica a un modelo ASR ONNX).
-- Latencia y throughput: retardo de aproximadamente 0,4 s respecto al habla; en telefonos, de 2 a 15 veces mas rapido que el tiempo real.
+- Inferencia muy ligera: un unico fichero int8 de 26 MB y 22,3 millones de parametros; la VRAM necesaria es minima (del orden de decenas de MB), aunque el autor no publica cifras exactas.
+- Dispositivos objetivo declarados: Android, iPhone, Windows y Linux, ademas de navegador via WebAssembly.
+- No se especifican GPU concretas (A100, H100, RTX 4090); el modelo esta pensado para CPU y moviles, no para aceleracion de datacenter.
+- En telefonos rinde entre 2 y 15 veces el tiempo real, segun el autor.
+- Despliegue: sherpa-onnx, con la API `OnlineRecognizer.from_zipformer2_ctc`. No se mencionan vLLM, TGI ni llama.cpp, que no son aplicables a un modelo ASR ONNX.
+- Opciones de cuantizacion: solo se distribuye la version int8; no consta la version en float en este repositorio.
+- Throughput y consumo de bateria: no disponibles en la informacion proporcionada.
 
 ## Comparativa con modelos similares
 
-No se dispone en la informacion proporcionada de datos de modelos comparables de ASR coranico en streaming con la misma riwaya y formato. Como referencia estructural, se trata de un modelo Zipformer-CTC de 22,3 M de parametros en ONNX, comparable en categoria a otros modelos Zipformer de sherpa-onnx, pero no se aportan cifras de rendimiento de esos alternativas en la documentacion disponible.
+No se han publicado en la informacion disponible comparativas con otros modelos de ASR arabigo o de recitacion coranica (por ejemplo, whisper, otros modelos de sherpa-onnx o reconocedores especificos de Coran). Los unicos datos contrastables son los del propio autor.
 
-| Modelo | Parametros | Contexto/streaming | Licencia | Disponibilidad |
+| Modelo | Parametros | Contexto/streaming | Licencia | Observaciones |
 |---|---|---|---|---|
-| Talqin Zipformer (Warsh) | 22,3 M | Streaming, ventanas de 0,32 s | AGPL-3.0 | Hugging Face (sherpa-onnx) |
-| Alternativas Zipformer de sherpa-onnx | no disponible | no disponible | no disponible | no disponible |
+| Talqin Zipformer (Warsh) | 22,3 M | streaming, trampas de 0,32 s | AGPL-3.0 | 60 sonidos, dominio Coran/Warsh, 26 MB int8 |
+| Alternativas de ASR arabe | no disponible | no disponible | no disponible | sin datos en la informacion suministrada |
 
 ## Limitaciones y advertencias
 
-- El modelo sigue la recitacion pero no juzga errores: al haber escuchado el mismo texto coranico muchas veces durante el entrenamiento, en parte lo conoce de memoria. La deteccion de errores en Talqin se realiza con otro modelo mayor.
-- Las salas y voces agudas de las pruebas se generaron con los mismos metodos que en el entrenamiento, por lo que en salas reales y con mujeres o ninos el rendimiento puede ser peor que el indicado en la tabla.
-- Es un sistema de IA y puede equivocarse; esta pensado solo como asistencia y no sustituye a un maestro cualificado y autorizado.
-- La licencia AGPL-3.0 obliga a compartir bajo la misma licencia cualquier version modificada que se ofrezca a terceros, incluso como servicio en red; el nombre "Talqin" y su logotipo no estan incluidos en la licencia.
-- El modelo esta restringido al arabe coranico en la riwaya de Warsh; no es un ASR general de arabe ni de otros idiomas.
-- No emite palabras sino 60 unidades de sonido; cualquier uso que requiera transcripcion textual necesita un paso posterior de alineacion o busqueda.
-- No hay datos publicados de sesgos, alucinacion textual ni comportamiento fuera del dominio coranico.
+- No evalua la correccion de la recitacion: sigue el audio, no juzga errores. La propia aplicacion Talqin detecta faltas con otro modelo mas grande.
+- Al haber escuchado el mismo texto coranico repetidas veces, el modelo "se sabe de memoria" parte del contenido, lo que puede enmascarar errores del recitador; no es un detector fiable de desviaciones.
+- Las condiciones de sala y de voces agudas de los tests se generaron con el mismo procedimiento que el aumento de datos del entrenamiento, por lo que el rendimiento en salas reales y con mujeres y ninos puede ser peor que el de las tablas (3,64 % y 4,3 % en sala).
+- Riesgo de confusion en recitaciones muy rapidas, con microfonos saturados o con voces superpuestas; el propio autor documenta estas condiciones en el entrenamiento pero no publica errores especificos por condicion fuera de las tablas.
+- Idiomas: solo arabe y solo la riwaya de Warsh an Nafi; no hay soporte para texto coranico general ni arabe conversacional.
+- Licencia AGPL-3.0: obliga a compartir bajo la misma licencia las versiones modificadas que se ofrezcan a terceros, incluso como servicio en red. El nombre "Talqin" y su logotipo no estan incluidos en la licencia.
+- Es un sistema de asistencia: no sustituye a un profesor autorizado y competente, segun advierte el propio autor.
+- Sin datos de benchmarks estandar ni de evaluacion independiente; las cifras proceden exclusivamente del autor.
+- Uso en produccion: la cuantizacion int8 y el ONNX preoptimizado reducen el tiempo de arranque en movil, pero no hay informacion sobre el coste de integracion en servidores ni sobre el numero de hilos recomendado (el ejemplo usa `num_threads=1`).
 
 ## Enlaces
 
-- Hugging Face: https://huggingface.co/TalqinApp/talqin-zipformer-warsh
-- Repositorio de la aplicacion Talqin: https://github.com/TalqinApp
+- Modelo en Hugging Face: https://huggingface.co/TalqinApp/talqin-zipformer-warsh
+- Web de la aplicacion: https://talqin.app
+- Web alternativa: https://talqin.pages.dev
+- Aplicacion (GitHub): https://github.com/TalqinApp/talqin-app
+- Motor (GitHub): https://github.com/TalqinApp/talqin-api
+- Dataset de recitaciones: https://huggingface.co/datasets/TalqinApp/warsh-recitations
+- Aplicacion web: https://web.talqin.app
+- Aplicacion web alternativa: https://webtalqin.pages.dev
 - sherpa-onnx: https://github.com/k2-fsa/sherpa-onnx
+- Licencia: https://huggingface.co/TalqinApp/talqin-zipformer-warsh/blob/main/LICENSE

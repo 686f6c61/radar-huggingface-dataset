@@ -1,0 +1,356 @@
+{
+  "schema": 2,
+  "id": "olaverse/MIST-Embed-VL-1.0",
+  "slug": "olaverse-mist-embed-vl-1-0",
+  "author": "olaverse",
+  "url": "https://huggingface.co/olaverse/MIST-Embed-VL-1.0",
+  "created_at": "2026-12-23T20:52:07.000Z",
+  "updated_at": "2026-12-23T21:37:23.000Z",
+  "license": "apache-2.0",
+  "license_family": "oss",
+  "pipeline_tag": "feature-extraction",
+  "library": "sentence-transformers",
+  "languages": [],
+  "tags": [
+    "sentence-transformers",
+    "safetensors",
+    "qwen3_vl",
+    "embeddings",
+    "multimodal",
+    "visual-document-retrieval",
+    "multilingual",
+    "african-languages",
+    "matryoshka",
+    "mteb",
+    "feature-extraction",
+    "base_model:Qwen/Qwen3-VL-Embedding-2B",
+    "base_model:finetune:Qwen/Qwen3-VL-Embedding-2B",
+    "license:apache-2.0",
+    "model-index",
+    "endpoints_compatible",
+    "region:us"
+  ],
+  "likes": 0,
+  "downloads_30d": 0,
+  "trending_score": 0,
+  "parameters": 2127532032,
+  "parameters_human": "2.13B",
+  "storage_bytes": 4266560429,
+  "storage_human": "4.3 GB",
+  "context_length": null,
+  "base_model": "Qwen/Qwen3-VL-Embedding-2B",
+  "formats": [
+    "safetensors"
+  ],
+  "is_conversational": false,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [
+    {
+      "task": null,
+      "dataset": "MTEB VidoreArxivQARetrieval",
+      "metric": null,
+      "value": 81.78
+    },
+    {
+      "task": null,
+      "dataset": "MTEB VidoreDocVQARetrieval",
+      "metric": null,
+      "value": 47.15
+    },
+    {
+      "task": null,
+      "dataset": "MTEB VidoreInfoVQARetrieval",
+      "metric": null,
+      "value": 88.44
+    },
+    {
+      "task": null,
+      "dataset": "MTEB VidoreTabfquadRetrieval",
+      "metric": null,
+      "value": 95.96
+    },
+    {
+      "task": null,
+      "dataset": "MTEB VidoreTatdqaRetrieval",
+      "metric": null,
+      "value": 62.47
+    },
+    {
+      "task": null,
+      "dataset": "MTEB VidoreShiftProjectRetrieval",
+      "metric": null,
+      "value": 83.31
+    },
+    {
+      "task": null,
+      "dataset": "MTEB VidoreSyntheticDocQAAIRetrieval",
+      "metric": null,
+      "value": 98.02
+    },
+    {
+      "task": null,
+      "dataset": "MTEB VidoreSyntheticDocQAEnergyRetrieval",
+      "metric": null,
+      "value": 91.59
+    },
+    {
+      "task": null,
+      "dataset": "MTEB VidoreSyntheticDocQAGovernmentReportsRetrieval",
+      "metric": null,
+      "value": 94.36
+    },
+    {
+      "task": null,
+      "dataset": "MTEB VidoreSyntheticDocQAHealthcareIndustryRetrieval",
+      "metric": null,
+      "value": 96.72
+    },
+    {
+      "task": null,
+      "dataset": "MTEB Vidore2ESGReportsRetrieval",
+      "metric": null,
+      "value": 57.79
+    },
+    {
+      "task": null,
+      "dataset": "MTEB Vidore2EconomicsReportsRetrieval",
+      "metric": null,
+      "value": 60.28
+    },
+    {
+      "task": null,
+      "dataset": "MTEB Vidore2BioMedicalLecturesRetrieval",
+      "metric": null,
+      "value": 62.21
+    },
+    {
+      "task": null,
+      "dataset": "MTEB Vidore2ESGReportsHLRetrieval",
+      "metric": null,
+      "value": 58.74
+    },
+    {
+      "task": null,
+      "dataset": "MTEB Vidore3FinanceEnRetrieval",
+      "metric": null,
+      "value": 52.63
+    },
+    {
+      "task": null,
+      "dataset": "MTEB Vidore3IndustrialRetrieval",
+      "metric": null,
+      "value": 39.37
+    },
+    {
+      "task": null,
+      "dataset": "MTEB Vidore3ComputerScienceRetrieval",
+      "metric": null,
+      "value": 71.53
+    },
+    {
+      "task": null,
+      "dataset": "MTEB Vidore3PharmaceuticalsRetrieval",
+      "metric": null,
+      "value": 60.34
+    },
+    {
+      "task": null,
+      "dataset": "MTEB Vidore3HrRetrieval",
+      "metric": null,
+      "value": 51.03
+    },
+    {
+      "task": null,
+      "dataset": "MTEB Vidore3FinanceFrRetrieval",
+      "metric": null,
+      "value": 35.42
+    },
+    {
+      "task": null,
+      "dataset": "MTEB Vidore3PhysicsRetrieval",
+      "metric": null,
+      "value": 46.31
+    },
+    {
+      "task": null,
+      "dataset": "MTEB Vidore3EnergyRetrieval",
+      "metric": null,
+      "value": 56.85
+    },
+    {
+      "task": null,
+      "dataset": "MTEB Vidore3FinanceEnRetrieval.v2",
+      "metric": null,
+      "value": 53.8
+    },
+    {
+      "task": null,
+      "dataset": "MTEB Vidore3IndustrialRetrieval.v2",
+      "metric": null,
+      "value": 40.26
+    },
+    {
+      "task": null,
+      "dataset": "MTEB Vidore3ComputerScienceRetrieval.v2",
+      "metric": null,
+      "value": 70.83
+    },
+    {
+      "task": null,
+      "dataset": "MTEB Vidore3PharmaceuticalsRetrieval.v2",
+      "metric": null,
+      "value": 60.55
+    },
+    {
+      "task": null,
+      "dataset": "MTEB Vidore3HrRetrieval.v2",
+      "metric": null,
+      "value": 51.23
+    },
+    {
+      "task": null,
+      "dataset": "MTEB Vidore3FinanceFrRetrieval.v2",
+      "metric": null,
+      "value": 35.34
+    },
+    {
+      "task": null,
+      "dataset": "MTEB Vidore3PhysicsRetrieval.v2",
+      "metric": null,
+      "value": 46.42
+    },
+    {
+      "task": null,
+      "dataset": "MTEB Vidore3EnergyRetrieval.v2",
+      "metric": null,
+      "value": 56.78
+    },
+    {
+      "task": null,
+      "dataset": "MTEB JinaVDRMedicalPrescriptionsRetrieval",
+      "metric": null,
+      "value": 73.99
+    },
+    {
+      "task": null,
+      "dataset": "MTEB JinaVDRStanfordSlideRetrieval",
+      "metric": null,
+      "value": 100
+    },
+    {
+      "task": null,
+      "dataset": "MTEB JinaVDRDonutVQAISynHMPRetrieval",
+      "metric": null,
+      "value": 34.28
+    },
+    {
+      "task": null,
+      "dataset": "MTEB JinaVDRTableVQARetrieval",
+      "metric": null,
+      "value": 84.06
+    },
+    {
+      "task": null,
+      "dataset": "MTEB JinaVDRChartQARetrieval",
+      "metric": null,
+      "value": 62.21
+    },
+    {
+      "task": null,
+      "dataset": "MTEB JinaVDRTQARetrieval",
+      "metric": null,
+      "value": 64.34
+    },
+    {
+      "task": null,
+      "dataset": "MTEB JinaVDROpenAINewsRetrieval",
+      "metric": null,
+      "value": 94.81
+    },
+    {
+      "task": null,
+      "dataset": "MTEB JinaVDREuropeanaDeNewsRetrieval",
+      "metric": null,
+      "value": 50.36
+    },
+    {
+      "task": null,
+      "dataset": "MTEB JinaVDREuropeanaEsNewsRetrieval",
+      "metric": null,
+      "value": 65.53
+    },
+    {
+      "task": null,
+      "dataset": "MTEB JinaVDREuropeanaItScansRetrieval",
+      "metric": null,
+      "value": 63.11
+    },
+    {
+      "task": null,
+      "dataset": "MTEB JinaVDREuropeanaNlLegalRetrieval",
+      "metric": null,
+      "value": 44.11
+    },
+    {
+      "task": null,
+      "dataset": "MTEB JinaVDRHindiGovVQARetrieval",
+      "metric": null,
+      "value": 17.3
+    },
+    {
+      "task": null,
+      "dataset": "MTEB JinaVDRAutomobileCatelogRetrieval",
+      "metric": null,
+      "value": 68.46
+    },
+    {
+      "task": null,
+      "dataset": "MTEB JinaVDRBeveragesCatalogueRetrieval",
+      "metric": null,
+      "value": 84.47
+    },
+    {
+      "task": null,
+      "dataset": "MTEB JinaVDRRamensBenchmarkRetrieval",
+      "metric": null,
+      "value": 83.11
+    },
+    {
+      "task": null,
+      "dataset": "MTEB JinaVDRJDocQARetrieval",
+      "metric": null,
+      "value": 75.01
+    },
+    {
+      "task": null,
+      "dataset": "MTEB JinaVDRHungarianDocQARetrieval",
+      "metric": null,
+      "value": 74.03
+    },
+    {
+      "task": null,
+      "dataset": "MTEB JinaVDRArabicChartQARetrieval",
+      "metric": null,
+      "value": 46.97
+    },
+    {
+      "task": null,
+      "dataset": "MTEB JinaVDRArabicInfographicsVQARetrieval",
+      "metric": null,
+      "value": 64.07
+    },
+    {
+      "task": null,
+      "dataset": "MTEB JinaVDROWIDChartsRetrieval",
+      "metric": null,
+      "value": 88.01
+    }
+  ],
+  "sources": []
+}

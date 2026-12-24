@@ -2,90 +2,104 @@
 
 ## Resumen
 
-Plastic es un modelo de investigación publicado por el usuario dmontgomery40 en Hugging Face, etiquetado como state-space-model (SSM) y orientado a test-time learning. El repositorio, de 17,4 GB, contiene pesos en safetensors y está pensado para experimentación académica más que para despliegue en producción. La model card no proporciona información sobre el número de parámetros, la longitud de contexto ni los datos de entrenamiento, por lo que muchos datos técnicos quedan como no disponibles.
+`plastic` (dmotgomery40/plastic) es un modelo de investigación de tipo state-space model (SSM) con mecanismo de test-time-training (TTT). Lo desarrolla el usuario dmontgomery40 y se publica como sandbox de investigación, no como producto. El núcleo del proyecto, PlasticCore (v1 y v2), es un modelo de aproximadamente 6M de parámetros que combina una recurrencia selectiva de espacio de estados con memoria de pesos rápidos intercambiable, entrenada de extremo a extremo a través de su bucle interno. El repositorio incluye también un modelo de chat TTT-MLP preentrenado de 760M parámetros, fine-tuneado para chat, además de una pieza de estado experimental (coordinate block) estudiada sobre pruebas de física.
 
-La relevancia del modelo reside en su enfoque: la combinación de arquitectura de espacio de estados con aprendizaje en tiempo de inferencia (test-time learning) es una línea de investigación activa que busca superar las limitaciones de los transformers en contextos muy largos y en adaptación dinámica. El repositorio referencia un número elevado de papers en arXiv, lo que sugiere que el modelo es una implementación o reproducción de ideas de la literatura reciente más que un modelo entrenado a gran escala.
+El problema que aborda es la seguridad de actualizar pesos durante la inferencia: cada entrada es un paso de gradiente, por lo que un input hostil no solo produce una respuesta mala, sino un peso incorrecto aprendido. Para mitigarlo, `plastic` envuelve el bucle interno en un arnés transaccional a nivel de chunk, que decide si confirmar, amortiguar, proyectar, revertir o poner en cuarentena cada actualización usando señales nativas del modelo (loss, sorpresa, tasa de escritura, coste de actualización, curvatura, deriva de sondas y riqueza de riesgo). Además, el sistema soporta consolidación de pesos rápidos a lentos con persistencia verificada por recarga desde disco (S = 0).
 
-El acceso está restringido (gated): es necesario aceptar condiciones en Hugging Face para descargar los pesos. La licencia es MIT con restricción de uso comercial, lo que limita su aplicación directa en productos. Con cero descargas y cero likes en el momento de la consulta, se trata de un artefacto de investigación de nicho.
+Su relevancia actual radica en que resume y sistematiza enfoques recientes de state-space/hybrid TTT (DeltaNet, DeltaProduct, TTT-MLP, Titans, LaCT), añade un componente de supervisión de actualizaciones online inexistente en otros y ofrece un marco reproducible de investigación. El tamaño del repositorio es de 17,4 GB y el modelo solo soporta inglés.
 
-## Especificaciones tecnicas
+## Especificaciones técnicas
 
-| Parametro | Valor |
+| Parámetro | Valor |
 |---|---|
-| Arquitectura | state-space-model (SSM) con test-time learning |
-| Parametros totales | no disponible |
-| Parametros activos | no aplica (no se indica que sea MoE) |
-| Longitud de contexto | no disponible |
-| Tipos de cuantizacion | no disponible (pesos en safetensors; cuantizaciones GGUF no publicadas) |
-| Idiomas soportados | inglés (en) |
-| Licencia | MIT con restricción de uso comercial (mit-with-commercial-use-restriction) |
-| Formato de pesos | safetensors (PyTorch) |
+| Arquitectura | State-space model selectivo + memoria de pesos rápidos intercambiable (delta, deltaproduct, swiglu/MLP, riccati); además modelo TTT-MLP de 760M |
+| Parámetros totales | ~6M (PlasticCore v1/v2); 760M (TTT-MLP de Sun et al., conversión RetentionLabs) |
+| Parámetros activos | No aplica (no es MoE) |
+| Longitud de contexto | No disponible (la memoria se comprime en pesos rápidos de tamaño fijo O(1) en lugar de KV cache) |
+| Tipos de cuantización | No disponible |
+| Idiomas soportados | Inglés (en) |
+| Licencia | mit-with-commercial-use-restriction (campo license: other) |
+| Formato de pesos | Safetensors y PyTorch (.pt) |
 
 ## Arquitectura y entrenamiento
 
-La etiqueta principal del repositorio es state-space-model, lo que sitúa a Plastic en la familia de modelos de espacio de estados (tipo Mamba o S4) en lugar de la atención cuadrática clásica de los transformers. La segunda etiqueta destacada es test-time-learning, es decir, mecanismos de adaptación de los pesos o del estado interno durante la inferencia. No se detalla en la información disponible si se trata de una SSM pura, de una arquitectura híbrida con capas de atención, ni cómo se implementa exactamente el aprendizaje en tiempo de test.
+PlasticCore es un modelo desde cero de aproximadamente 6M de parámetros formado por una recurrencia selectiva de espacio de estados junto a memoria de pesos rápidos enchufable. Las variantes de memoria incluyen `delta`, `chunk`, `deltaproduct` (v2) con acotamiento uniforme acoplado a energía, un flujo de bola de operadores `riccati` opcional y `memory="mlp"` con SwiGLU causal (v2). El modelo se meta-entrena de extremo a extremo a través del bucle interno; la misma pila de bloques sirve tanto para texto como para la física de fricción oculta (physics).
 
-No hay información pública sobre el número de tokens de entrenamiento, la composición del dataset, ni si se aplicaron fases de RLHF, DPO o ajuste supervisado. El repositorio incluye referencias a un conjunto amplio de papers de arXiv (entre ellos 2411.12537, 2502.10297 y 2306.09306), lo que apunta a que el modelo implementa o combina técnicas descritas en esa literatura, pero la model card no explicita la correspondencia entre cada paper y cada componente del modelo. Tampoco se documentan innovaciones concretas como decodificación especulativa o atención lineal más allá de lo que implica la propia etiqueta SSM.
+El segundo modelo es un TTT-MLP de 760M parámetros (conversión del modelo de Sun et al., RetentionLabs) cuya capa de secuencia es un MLP de dos capas actualizado con pasos internos de gradiente cada mini-lote de 16 tokens. Se fine-tuneó para chat durante 250 pasos sobre 8.000 conversaciones de SmolTalk. Como componente experimental adicional aparece un "coordinate block": una recurrencia selectiva cuyos pesos rápidos no lineales modifican las coordenadas de su propio estado con transporte canónico exacto, evaluada en un banco de pruebas de mecanismos físicos.
+
+La innovación central es el arnés transaccional: cada chunk se trata como una transacción que mide señales nativas del modelo (pérdida, sorpresa, tasa de escritura, norma de actualización, curvatura, deriva de sondas y riqueza de riesgo anytime-valid) y decide confirmar, amortiguar, proyectar, revertir o poner en cuarentena, sin heurísticas de regex ni palabras clave. Las sesiones se persisten y son ramificables, como un sistema de control de versiones de los pesos plásticos. La consolidación de pesos (sleep v2 SDFT, v3 transplant sin optimizador, v4 ajuste ridge de activaciones multi-documento) se verifica mediante recarga fría desde disco (S = 0). No se han publicado datos sobre el número total de tokens de entrenamiento ni la composición exacta del dataset.
 
 ## Capacidades
 
-- Generación de texto en inglés, según el campo de idiomas del repositorio.
-- Modelado de secuencias mediante arquitectura de espacio de estados, potencialmente adecuado para dependencias de largo alcance.
-- Aprendizaje en tiempo de test (test-time learning): capacidad declarada por las etiquetas, aunque sin documentación sobre el mecanismo exacto ni sobre cómo activarlo.
-- Soporte de tool calling / function calling: no disponible en la información proporcionada.
-- Soporte de agentes y razonamiento multi-paso: no disponible en la información proporcionada.
-- Capacidades multilingües: limitadas al inglés según los metadatos.
-- Capacidades especiales (thinking mode, visión, audio): no disponibles en la información proporcionada.
+- Generación de texto autoregresiva mediante recurrencia SSM con memoria de pesos rápidos de tamaño fijo.
+- Aprendizaje en tiempo de inferencia (test-time learning): actualización de pesos rápidos durante la lectura de la secuencia, sin KV cache creciente.
+- Arnés de seguridad transaccional por chunks: decisión de commit, damp, proyección, rollback o cuarentena.
+- Persistencia y ramificación de sesiones (control de versiones de pesos plásticos).
+- Consolidación de pesos rápidos a lentos verificada por recarga (S = 0).
+- Modelo de chat TTT-MLP de 760M (fine-tune sobre SmolTalk) para conversación.
+- Soporte de tool calling / function calling: no disponible en la información.
+- Capacidades de agentes y razonamiento multi-paso: no disponible explícitamente, aunque el aprendizaje test-time en línea es conceptualmente aplicable.
+- Capacidades multilingües: limitadas al inglés.
+- Capacidad especial: el arnés transaccional combina un e-process PRM y un QCQP Woodbury con canarios para rollback `I1-strict`.
+- Versión v5 experimental en curso (16–17 de diciembre de 2026) con pesos firmados S±; no hay checkpoints publicados.
 
 ## Casos de uso
 
-- Investigación en arquitecturas de espacio de estados: el modelo sirve como base para reproducir experimentos con SSM y comparar su comportamiento frente a transformers en tareas de modelado de secuencias largas.
-- Experimentación con test-time learning: útil para estudiar cómo se comporta un modelo que adapta su estado interno durante la inferencia en tareas de streaming o dominios que cambian con el tiempo.
-- Prototipado académico de adaptación continua: en entornos de investigación donde se quiere evaluar si el ajuste en tiempo de test mejora la perplejidad en corpus específicos sin reentrenamiento completo.
-- Análisis de eficiencia computacional: al ser una SSM, puede emplearse para medir coste de memoria y latencia en secuencias largas frente a alternativas transformer, siempre en un contexto de laboratorio.
-- Estudio de licencias y gobernanza de modelos: dado su esquema MIT con restricción comercial y acceso gated, es un caso práctico para analizar flujos de aceptación de condiciones y cumplimiento en entornos corporativos.
-- Reproducción de resultados de papers: los múltiples identificadores arXiv del repositorio permiten usar Plastic como implementación de referencia para verificar hallazgos publicados, con la cautela de que no se documenta qué paper corresponde a qué componente.
+- Investigación en aprendizaje test-time: el modelo permite reproducir y comparar substratos de pesos rápidos (`delta`, `deltaproduct`, `swiglu`, `riccati`) bajo un mismo arnés, lo que facilita el estudio comparativo de cómo se incorpora el contexto en pesos en lugar de en KV cache.
+- Estudio de seguridad de actualización online: el arnés transaccional mide sorpresa, tasa de escritura, norma de actualización y deriva de sondas por chunk, por lo que sirve para evaluar ataques de envenenamiento por prompts y estrategias de cuarentena.
+- Benchmark de consolidación y persistencia: los bloques Sleep v2/v3/v4, verificados por recarga fría desde disco (S = 0), permiten experimentar con transferencia de pesos rápidos a lentos sin reentrenar.
+- Testbeds de física y mecánica: PlasticCore también se entrenó sobre la pila de bloques para "hidden-friction physics", útil para pruebas de modelos recurrentes en dominios de físicas controladas.
+- Modelo de chat de referencia a 760M: el TTT-MLP fine-tuneado sobre 8.000 conversaciones de SmolTalk sirve como base conversacional comparable frente a transformers de tamaño similar.
+- Evaluación de latencia/memoria conceptual: el uso de memoria O(1) (pesos rápidos de tamaño fijo frente a KV cache O(T)) es adecuado para escenarios de contexto muy largo donde la memoria debe mantenerse constante.
+- Docencia y demostraciones: el Live Workbench (plastic.dtmont.com) y el Space de Hugging Face permiten inspeccionar en vivo el comportamiento de las transacciones y la consolidación.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la información disponible.
+No se han publicado resultados de benchmarks en la información disponible. La model card menciona paneles de SQuAD/HotpotQA en la versión v4, pero los considera "expuestos" y excluidos de las afirmaciones v5; no se aportan cifras.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible con precisión; el repositorio pesa 17,4 GB en safetensors, lo que da una cota inferior orientativa del orden de esa cifra para cargar los pesos en precisión original, más memoria para activaciones y estado.
-- GPU recomendadas: no disponibles en la información proporcionada; por el tamaño del repositorio, una GPU con 24 GB o más (RTX 4090, A100, H100) sería el punto de partida razonable, aunque no está confirmado.
-- Compatibilidad con GPU de consumo: incierta; probablemente requiere cuantización para caber en tarjetas de 16 GB o menos, pero no se publican pesos GGUF ni recetas de cuantización.
-- Opciones de despliegue: no se documentan integraciones con vLLM, llama.cpp, Ollama o TGI; al ser un modelo de investigación con arquitectura SSM, es posible que no sea compatible con los runners estándar de transformers sin código específico.
+- VRAM estimada: no disponible para PlasticCore (~6M; cabría en cualquier GPU o incluso CPU). Para el TTT-MLP de 760M, tampoco se especifica una cifra, pero a fp16 rondaría ~1,5 GB de pesos.
+- GPU recomendadas: la model card indica que puede ejecutarse en PyTorch sobre un portátil Apple Silicon o una sola GPU en la nube; no se especifican modelos concretos (A100, H100, RTX 4090, etc.).
+- Cabe en consumer GPU: sí, según la descripción general (portátil Apple Silicon), aunque sin datos numéricos de VRAM.
+- Opciones de despliegue: PyTorch nativo; no se documenta soporte de vLLM, llama.cpp, Ollama ni TGI.
 - Latencia y throughput: no disponibles.
 
 ## Comparativa con modelos similares
 
-| Modelo | Arquitectura | Parámetros | Contexto | Licencia | Disponibilidad |
-|---|---|---|---|---|---|
-| Plastic (dmontgomery40) | SSM con test-time learning | no disponible | no disponible | MIT con restricción comercial | gated, 0 descargas |
-| Mamba (referencia de la familia SSM) | SSM selectiva | 130M–2.8B según variante | hasta 1M en configuraciones largas | Apache 2.0 | pública |
-| Jamba (AI21) | híbrida Mamba-transformer MoE | ~52B totales | 256K | Jamba Open Model License | pública |
-| Falcon Mamba 7B (TII) | SSM pura | 7B | 1M+ | Apache 2.0 | pública |
+La model card incluye una comparativa cualitativa, sin cifras de rendimiento:
 
-La comparación es orientativa: no hay datos de rendimiento de Plastic que permitan situarlo frente a estas alternativas, y sus parámetros se desconocen. Las filas de Mamba, Jamba y Falcon Mamba se incluyen como referencia de la categoría, no como equivalentes funcionales verificados.
+| Dimensión | Standard Transformer | Linear Fast-Weight RNNs (DeltaNet / DeltaProduct / KDA+) | Nonlinear TTT / TTL (TTT-MLP / Titans / LaCT / E²-TTT / TTT-E2E) | plastic (Core + Harness + Sleep) |
+|---|---|---|---|---|
+| Estado de contexto | KV cache O(T) y atención O(T²) | Matriz S_t fija O(1) | MLP/SwiGLU W_t fijo O(1) + conv/SWA | SSM selectivo h_t + S_t/W_t O(1) y sesiones versionadas |
+| Actualización interna | Ninguna | GD online de 1 paso (o rango m) | SGD/momentum/Muon sobre pérdida KV o CE | `delta`/`deltaproduct`/`swiglu`/`riccati` o TTT-MLP de 760M |
+| Seguridad de pesos online | Filtros externos, sin mutación | Ninguna | Ninguna (reseteo por documento) | Arnés atómico de 3 copias, e-process PRM → CPC γ_t, QCQP Woodbury + canarios, rollback I1-strict |
+| Persistencia en frío (S=0) | Contexto borrado | Resetea S_t | Resetea W_t (salvo RL/KD offline en SLEEP de Google) | Sleep v2 SDFT, v3 zero-optimizer transplant, v4 multi-doc ridge fit |
+
+Además, la model card menciona un Qwen de modelo comparativo observacional (sin capa de test-time-training), pero no concreta la variante ni las cifras de comparación.
 
 ## Limitaciones y advertencias
 
-- Ausencia total de documentación técnica: sin parámetros, contexto, dataset ni receta de entrenamiento, es imposible evaluar su calidad de forma rigurosa.
-- Licencia restrictiva para uso comercial: aunque se presenta como MIT, incorpora una restricción de uso comercial que debe revisarse antes de cualquier despliegue en producto.
-- Acceso gated: requiere aceptar condiciones en Hugging Face, lo que añade fricción para automatizaciones y pipelines.
-- Solo inglés: no hay soporte multilingüe declarado.
-- Riesgo de alucinación: no cuantificado; al no haber benchmarks ni evaluaciones publicadas, no puede estimarse.
-- Sesgos: no documentados; sin información sobre la composición del dataset no es posible evaluar sesgos de género, raza o dominio.
-- Compatibilidad de despliegue incierta: al ser una SSM, es probable que no funcione con los runners estándar sin adaptaciones, y no se publican cuantizaciones.
-- Madurez: cero descargas y cero likes en el momento de la consulta, lo que indica ausencia de validación por parte de la comunidad.
-- Fechas de creación y actualización del repositorio (2026) posteriores a la mayoría de los papers referenciados: conviene verificar la correspondencia real entre el código y las publicaciones citadas.
+- Modelo de investigación, no producto: la model card lo declara explícitamente como sandbox.
+- No hay checkpoints v5 publicados; las afirmaciones v5 son solo provisionales.
+- Los paneles de SQuAD/HotpotQA de la versión v4 se consideran expuestos y se excluyen de las afirmaciones v5.
+- Solo soporta inglés.
+- No se han aportado resultados de benchmarks; no se puede estimar el rendimiento frente a modelos comparables.
+- Riesgo de alucinación y sesgos: no se documentan en la información disponible.
+- Restricciones de licencia: `mit-with-commercial-use-restriction`, lo que implica que el uso comercial está restringido pese al nombre mit; conviene revisar el archivo LICENSE del repositorio.
+- La seguridad del aprendizaje en tiempo de inferencia sigue siendo un "superficie" abierta: el arnés mitiga, no elimina, el riesgo de aprender contenido hostil.
+- El estado de contexto no es un KV cache clásico; los desarrolladores deben adaptar expectativas y, en su caso, herramientas estándar de despliegue.
+- Algunos mecanismos (v3/v4/v5, coordinate block) figuran como experimentales o en curso.
 
 ## Enlaces
 
-- Modelo en Hugging Face: https://huggingface.co/dmontgomery40/plastic
-- Paper arXiv 2411.12537: https://arxiv.org/abs/2411.12537
-- Paper arXiv 2502.10297: https://arxiv.org/abs/2502.10297
-- Paper arXiv 2306.09306: https://arxiv.org/abs/2306.09306
-- Repositorio de referencia Mamba: https://github.com/state-spaces/mamba
-- Repositorio de referencia Falcon Mamba: https://huggingface.co/tiiuae/falcon-mamba-7b
+- Hugging Face: https://huggingface.co/dmontgomery40/plastic
+- Live Workbench: https://plastic.dtmont.com
+- GitHub: https://github.com/DMontgomery40/plastic
+- Space: https://huggingface.co/spaces/dmontgomery40/plastic
+- Checkpoint v3-consolidation: https://huggingface.co/dmontgomery40/plastic/tree/b310ae581c2c4eb596d27279bcf3324033cebd91/checkpoints/v3-consolidation
+- TTT chat safetensors: https://huggingface.co/dmontgomery40/plastic/blob/main/text-chat/model.safetensors
+- PlasticCore texto: https://huggingface.co/dmontgomery40/plastic/blob/main/text/checkpoint.pt
+- PlasticCore física: https://huggingface.co/dmontgomery40/plastic/blob/main/physics/checkpoint.pt
+- Instrucciones de descarga: docs/checkpoints.md (en el repositorio)
+- Referencias arXiv citadas en tags: arxiv:2306.09306, arxiv:2407.04620, arxiv:2411.12537, arxiv:2502.10297, arxiv:2601.19897, arxiv:2602.15799, arxiv:2602.16093, arxiv:2603.02196, arxiv:2603.04549, arxiv:2604.17691, arxiv:2605.20616, arxiv:2605.22791, arxiv:2606.03979, arxiv:2607.22962, arxiv:2607.28322, arxiv:2608.21308, arxiv:2609.00536, arxiv:2610.13267, arxiv:2610.26834, arxiv:2611.13680, arxiv:2611.34051.

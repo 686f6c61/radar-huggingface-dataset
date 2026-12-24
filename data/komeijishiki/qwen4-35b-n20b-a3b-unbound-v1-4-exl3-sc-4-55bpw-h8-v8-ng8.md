@@ -2,88 +2,91 @@
 
 ## Resumen
 
-Qwen4-35B-N20B-A3B-Unbound-v1.4-EXL3-SC-4.55bpw-H8-V8-NG8 es una cuantizacion EXL3 (ExLlamaV3) realizada por el usuario komeijishiki sobre el modelo base nokeepai/Qwen4-35B-A3B-Unbound v1.4, que a su vez es un fine-tune completo de Qwen/Qwen4-35B-A3B. El modelo original es un Mixture of Experts (MoE) multimodal de 35B parametros totales con 3B activos, complementado con una tabla N-gram de 20B parametros, orientado a generacion texto-imagen-a-texto.
+Qwen4-35B-N20B-A3B-Unbound-v1.4-EXL3-SC-4.55bpw-H8-V8-NG8 es una cuantización en formato EXL3 (ExLlamaV3) del modelo Qwen4-35B-A3B-Unbound v1.4 de nokeepai, a su vez un fine-tune completo de Qwen/Qwen4-35B-A3B. El modelo original es un MoE multimodal de 35.000 millones de parámetros totales con unos 3.000 millones activos, complementado con una tabla N-gram de 20.000 millones de parámetros, lo que da nombre al identificador "N20B-A3B". La variante "Unbound" elimina los rechazos a nivel de pesos, y esta cuantización conserva ese comportamiento.
 
-La variante "Unbound" elimina los rechazos (refusals) directamente en los pesos, de modo que el modelo no aplica politicas de negacion aprendidas durante el alineamiento. Esta cuantizacion conserva ese comportamiento y reduce el peso de los expertos enrutados a una media de 4,55 bits por peso (bpw), manteniendo atencion, expertos compartidos, embeddings, lm_head y torre de vision en 8 bits.
+La cuantización la firma el usuario komeijishiki y está pensada para ejecución con ExLlamaV3 en GPUs de consumo y semiprofesionales, reduciendo el peso de los expertos enrutados a una media de 4,55 bits por peso (bpw). Las 16 capas de expertos más sensibles a la cuantización, seleccionadas mediante medición y no por posición, se almacenan a 5 bits y el resto a 4 bits; atención (GDN, QSA e indexer), expertos compartidos, `embed_tokens`, `lm_head` y la torre de visión se mantienen a 8 bits. La calibración se realizó con 384 conversaciones generadas por el propio Unbound v1.4 y Hessianos ponderados por afinidad MoE por experto (`-mae 0.01`).
 
-Es relevante para desarrolladores que quieran desplegar un MoE multimodal de gran tamano en GPUs de consumo o servidores con VRAM limitada, con una reduccion de tamano significativa respecto a los pesos originales y sin perder la capacidad de vision. El repositorio ocupa 43,3 GB e incluye la tabla N-gram completa en 8 bits.
+Es relevante ahora porque permite desplegar un MoE multimodal de 35B con solo 3B activos en hardware limitado, manteniendo la torre de visión y la tabla N-gram completa (19,37 GiB en `ngram_embedding.safetensors`), algo que las cuantizaciones genéricas a 4 bits suelen degradar. El repo ocupa 43,3 GB y la licencia declarada es Apache 2.0, con soporte de inglés y chino.
 
-## Especificaciones tecnicas
+## Especificaciones técnicas
 
-| Parametro | Valor |
+| Parámetro | Valor |
 |---|---|
-| Arquitectura | MoE (Mixture of Experts) multimodal con atencion GDN / QSA / indexer y tabla N-gram |
-| Parametros totales | 35B (MoE) + 20B (N-gram); 11.220.776.576 parametros en los pesos del Hub |
-| Parametros activos | 3B (A3B) |
-| Longitud de contexto | no disponible |
-| Tipos de cuantizacion | EXL3: expertos enrutados a 4,55 bpw (16 capas a 5 bits, resto a 4 bits), atencion/shared experts/embeddings/lm_head/vision a 8 bits, MTP a 6 bits, N-gram a 8 bits |
-| Idiomas soportados | ingles (en), chino (zh) |
+| Arquitectura | Transformer MoE con atención GDN/QSA, indexer y tabla N-gram (Qwen4-35B-A3B) |
+| Parámetros totales | 35B (según nombre del modelo; 11.220.776.576 en metadatos de pesos del repo) |
+| Parámetros activos | 3B (A3B), más 20B de tabla N-gram |
+| Longitud de contexto | No disponible |
+| Tipos de cuantización | EXL3: expertos enrutados a 4,55 bpw de media (16 capas a 5 bits, resto a 4 bits), atención/shared experts/embeddings/lm_head/vision a 8 bits, MTP a 6 bits, N-gram a 8 bits |
+| Idiomas soportados | Inglés (en), chino (zh) |
 | Licencia | Apache 2.0 |
-| Formato de pesos | safetensors (EXL3 / ExLlamaV3) |
+| Formato de pesos | safetensors (EXL3, librería `exllamav3`) |
 
 ## Arquitectura y entrenamiento
 
-El modelo base Qwen4-35B-A3B es un transformer MoE multimodal con 35B parametros totales y 3B activos por token. Incorpora mecanismos de atencion GDN (Gated Delta Network), QSA (Query-Selective Attention) y un indexer, ademas de una tabla N-gram de 20B parametros que actua como memoria estadistica de secuencias. La variante Unbound es un fine-tune completo del modelo original que elimina los refusals en los pesos.
+El modelo base es Qwen4-35B-A3B, un MoE de 35B con 3B activos que incorpora mecanismos de atención GDN, QSA e indexer, expertos compartidos y una tabla N-gram de 20B que actúa como memoria de secuencias. La variante "Unbound v1.4" de nokeepai es un fine-tune completo del modelo Qwen original (commit `51d1db69`) orientado a eliminar las respuestas de rechazo directamente en los pesos. Este repo es una cuantización EXL3 de ese fine-tune, no un entrenamiento nuevo.
 
-La cuantizacion EXL3 se ha realizado con calibracion sobre 384 conversaciones generadas por el propio Unbound v1.4 y Hessians por experto ponderados por afinidad MoE (`-mae 0.01`). Las 16 capas de expertos mas sensibles a la cuantizacion se almacenan a 5 bits y el resto a 4 bits, logrando una media de 4,55 bpw en los expertos enrutados. Se incluye la tabla N-gram completa en 8 bits (19,37 GiB) y el modulo MTP (Multi-Token Prediction) a 6 bits.
+La cuantización aplica 4,55 bpw de media en los expertos enrutados, con un esquema no uniforme: las 16 capas más sensibles se almacenan a 5 bits y el resto a 4 bits, elegidas por medición de error. La calibración emplea 384 conversaciones escritas por el propio Unbound v1.4 y Hessianos por experto ponderados por afinidad MoE (`-mae 0.01`), lo que ajusta el error de cuantización a la distribución real de activaciones del modelo. Las capas críticas (atención, expertos compartidos, embeddings, lm_head y torre de visión) permanecen en 8 bits para preservar capacidades multimodales; el módulo MTP se cuantiza a 6 bits y la tabla N-gram completa a 8 bits.
 
 ## Capacidades
 
-- Generacion de texto y razonamiento en ingles y chino.
-- Capacidad multimodal: entrada de imagen y texto (pipeline image-text-to-text) con torre de vision en 8 bits.
-- Generacion de codigo y matematicas (capacidades heredadas del modelo base Qwen4).
-- Soporte de conversaciones multi-turno.
-- Modo "Unbound": sin rechazos aprendidos en los pesos, responde a solicitudes que el modelo base rechazaria.
-- Prediccion multi-token (MTP) para decodificacion especulativa.
-- Tabla N-gram de 20B parametros para modelado estadistico de secuencias.
-- Soporte de tool calling / function calling: no disponible en la informacion proporcionada.
-- Soporte de agentes y multi-step reasoning: no disponible en la informacion proporcionada.
+- Generación de texto y razonamiento conversacional multi-turno en inglés y chino.
+- Comprensión de imágenes (pipeline `image-text-to-text`) con torre de visión cuantizada a 8 bits.
+- Capacidad multimodal imagen-texto: descripción, preguntas sobre imágenes y diálogo con contexto visual.
+- Uso de tabla N-gram de 20B para memorización de secuencias y generación rápida.
+- Comportamiento "uncensored": el fine-tune elimina rechazos frontalmente en los pesos.
+- Tool calling / function calling: no disponible de forma explícita en la información proporcionada.
+- Soporte de agentes y razonamiento multi-paso: no disponible de forma explícita.
+- Etiquetas think: no disponible en la información proporcionada.
+- Despliegue nativo con ExLlamaV3 (librería `exllamav3`).
 
 ## Casos de uso
 
-- Despliegue de un MoE multimodal en GPU de consumo: la cuantizacion a 4,55 bpw reduce el peso de los expertos lo suficiente para ejecutar el modelo en GPUs de 24-48 GB con ExLlamaV3, manteniendo la torre de vision operativa para tareas de imagen-a-texto.
-- Analisis de imagenes y documentos: el pipeline image-text-to-text permite extraer informacion de capturas, diagramas o documentos escaneados en ingles y chino, con la ventaja de un modelo de 35B parametros totales pero solo 3B activos por token.
-- Generacion de codigo sin restricciones: para entornos de investigacion donde se necesita que el modelo no aplique rechazos, por ejemplo en generacion de exploits, analisis de seguridad o codigo ofensivo controlado.
-- Chat multi-turno en ingles y chino: conversaciones largas con contexto gestionado por la atencion GDN/QSA y la tabla N-gram.
-- Investigacion sobre alineamiento y seguridad: el modelo Unbound sirve como referencia para estudiar el efecto de eliminar refusals en los pesos y comparar con el modelo base alineado.
-- Inferencia de alta velocidad en servidores: gracias a los 3B parametros activos y a la decodificacion especulativa con MTP, es adecuado para servicios con requisitos de latencia estrictos.
-- Prototipado de aplicaciones multimodales: integracion en pipelines de vision-lenguaje con ExLlamaV3 como backend de inferencia.
+- Asistente multimodal en local: el modelo procesa imágenes y texto en una sola pasada gracias a la torre de visión cuantizada a 8 bits, adecuado para escritorios con GPU de 24 GB que no pueden cargar el modelo completo en bf16.
+- Análisis de documentos escaneados y capturas: combinar la entrada imagen-texto con la ventana de contexto probablemente amplia (no disponible longitud exacta) para extraer información de facturas, formularios o pantallazos.
+- Diálogo conversacional sin restricciones: el fine-tune Unbound suprime los rechazos, útil para investigación en evaluación de seguridad, red-teaming o generación de contenido sin filtros en entornos controlados.
+- Despliegue en español/europeo con hardware modesto: aunque los idiomas declarados son inglés y chino, la cuantización a 4,55 bpw permite cargar un MoE de 35B en GPUs de 24 GB; el rendimiento en otros idiomas debe validarse.
+- Backend de inferencia con ExLlamaV3: integrar el modelo en servidores de generación de alto rendimiento donde ExLlamaV3 ofrece kernels optimizados para EXL3 y decodificación especulativa con el módulo MTP cuantizado a 6 bits.
+- Generación con memoria N-gram: la tabla N-gram de 20B a 8 bits (19,37 GiB) permite capturar secuencias largas y repetitivas, útil en tareas de autocompletado o generación estructurada.
+- Estudio de cuantización: el esquema de selección de 16 capas por Hessianos ponderados por afinidad MoE sirve como caso de estudio para investigadores en cuantización de MoE.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible.
+No se han publicado resultados de benchmarks en la información disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada: el repositorio ocupa 43,3 GB en disco; en inferencia EXL3 el consumo de VRAM es aproximadamente el tamano de los pesos mas overhead, por lo que se estima en torno a 44-48 GB para cargar el modelo completo con la tabla N-gram.
-- GPU recomendadas: A100 80GB, H100 80GB, RTX A6000 48GB, o configuraciones multi-GPU.
-- GPU de consumo: no cabe en una RTX 4090 (24 GB) de forma completa; requeriria offloading o descartar la tabla N-gram.
-- Opciones de despliegue: ExLlamaV3 (libreria nativa del formato EXL3); no es compatible directamente con llama.cpp, Ollama ni vLLM sin conversion.
-- Latencia y throughput: no disponible en la informacion proporcionada.
+- Repositorio total de 43,3 GB, pero la tabla N-gram de 19,37 GiB (`ngram_embedding.safetensors`) se carga aparte; el peso de los expertos y demás capas ronda los 24 GB restantes según el esquema de 4,55 bpw.
+- Estimación orientativa de VRAM: unos 24–26 GB para los tensores principales en EXL3, más el espacio de caché KV que depende de la longitud de contexto (no disponible). Para cargar la tabla N-gram completa hace falta añadir los 19,37 GiB, lo que excede las GPUs de consumo de 24 GB y apunta a GPUs de 48 GB o a CPU offload.
+- GPUs recomendadas: A100 (40/80 GB), H100, RTX A6000 (48 GB) o configuraciones multi-GPU. En RTX 4090 (24 GB) el modelo puede caber sin la tabla N-gram completa o con cuantizaciones adicionales, pero no hay confirmación del autor.
+- Compatibilidad con GPU de consumo: posible en 24 GB con el esquema de 4,55 bpw, siempre que la tabla N-gram se gestione por separado; en 16 GB no es viable sin cuantización extra.
+- Opciones de despliegue: ExLlamaV3 (librería nativa del repo), con soporte de EXL3 y decodificación especulativa mediante el módulo MTP a 6 bits. No se indica compatibilidad con llama.cpp, Ollama, vLLM o TGI para formato EXL3.
+- Latencia y throughput: no disponibles en la información proporcionada.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Licencia | Formato | Notas |
+| Modelo | Parámetros | Contexto | Licencia | Formato | Disponibilidad |
 |---|---|---|---|---|---|
-| Qwen4-35B-N20B-A3B-Unbound v1.4 (base) | 35B MoE + 20B N-gram, 3B activos | no disponible | Apache 2.0 | safetensors (full precision) | Modelo original sin cuantizar; mayor VRAM |
-| Qwen4-35B-A3B (original) | 35B MoE, 3B activos | no disponible | Apache 2.0 | safetensors | Version alineada con refusals |
-| Esta cuantizacion EXL3 | 35B MoE + 20B N-gram, 3B activos | no disponible | Apache 2.0 | safetensors EXL3 | 4,55 bpw en expertos, 8 bits en vision/atencion |
+| Qwen4-35B-N20B-A3B-Unbound-v1.4-EXL3-SC-4.55bpw (este repo) | 35B totales, 3B activos, N-gram 20B | no disponible | Apache 2.0 | safetensors EXL3 | Hugging Face, repo de 43,3 GB |
+| nokeepai/Qwen4-35B-A3B-Unbound (base) | 35B totales, 3B activos, N-gram 20B | no disponible | no disponible | no disponible | Hugging Face |
+| Qwen/Qwen4-35B-A3B (original) | 35B totales, 3B activos | no disponible | no disponible | no disponible | Hugging Face |
 
-No se dispone de datos de benchmarks comparativos en la informacion proporcionada.
+No se dispone de datos de rendimiento comparativo ni de otros modelos cuantizados equivalentes en la información proporcionada.
 
 ## Limitaciones y advertencias
 
-- El modelo elimina los refusals en los pesos (variante Unbound), por lo que puede generar contenido que modelos alineados rechazarian; requiere supervision y filtros externos en produccion.
-- Solo soporta ingles y chino; no hay soporte declarado de espanol.
-- La cuantizacion a 4,55 bpw introduce perdida de precision respecto al modelo base en precision completa; el impacto exacto en calidad no esta cuantificado en la informacion disponible.
-- Requiere ExLlamaV3 para la inferencia; no es portable a otros runtimes sin conversion.
-- La longitud de contexto no esta documentada en la informacion proporcionada.
-- Riesgo de alucinacion inherente a los modelos de lenguaje; no se han publicado evaluaciones especificas.
-- La licencia Apache 2.0 permite uso comercial, pero el comportamiento sin refusals puede implicar responsabilidades legales segun la jurisdiccion y el caso de uso.
-- El modelo tiene 0 descargas y 0 likes en el Hub, por lo que no hay validacion comunitaria publica de su calidad.
+- El modelo es un fine-tune "uncensored" que elimina los rechazos a nivel de pesos; puede generar contenido sensible sin filtro, por lo que requiere medidas de seguridad en producción.
+- Solo soporta inglés y chino; el rendimiento en castellano u otros idiomas no está documentado.
+- La cuantización EXL3 a 4,55 bpw introduce pérdida de calidad frente al modelo en bf16, mayor riesgo en tareas de razonamiento numérico o código; no hay benchmarks publicados que la cuantifiquen.
+- Riesgo de alucinación propio de un modelo generativo; la tabla N-gram no lo elimina.
+- La longitud de contexto no se documenta, lo que impide planificar aplicaciones con ventanas largas sin validación empírica.
+- La tabla N-gram de 19,37 GiB puede impedir el despliegue en GPUs de 24 GB si se carga completa; hay que evaluar si se puede omitir o recortar.
+- La licencia Apache 2.0 del repo cubre esta cuantización, pero no se especifica la licencia del fine-tune base nokeepai/Qwen4-35B-A3B-Unbound ni la del modelo original Qwen; conviene verificarlas antes de uso comercial.
+- El repo tiene 44 descargas y 0 likes, y se creó el 2026-12-21; es un artefacto reciente y poco validado por la comunidad.
+- La librería `exllamav3` limita las opciones de despliegue frente a formatos GGUF o safetensors estándar.
 
 ## Enlaces
 
-- Hugging Face: https://huggingface.co/komeijishiki/Qwen4-35B-N20B-A3B-Unbound-v1.4-EXL3-SC-4.55bpw-H8-V8-NG8
-- Modelo base: https://huggingface.co/nokeepai/Qwen4-35B-A3B-Unbound
-- Modelo original Qwen: https://huggingface.co/Qwen/Qwen4-35B-A3B
+- Repositorio en Hugging Face: https://huggingface.co/komeijishiki/Qwen4-35B-N20B-A3B-Unbound-v1.4-EXL3-SC-4.55bpw-H8-V8-NG8
+- Modelo base (fine-tune): https://huggingface.co/nokeepai/Qwen4-35B-A3B-Unbound
+- Modelo original Qwen: https://huggingface.co/Qwen/Qwen4-35B-A3B (referenciado en la model card, no verificado)
+- Thumbnail del repo: https://huggingface.co/komeijishiki/Qwen4-35B-N20B-A3B-Unbound-v1.4-EXL3-SC-4.55bpw-H8-V8-NG8/resolve/main/thumbnail.png

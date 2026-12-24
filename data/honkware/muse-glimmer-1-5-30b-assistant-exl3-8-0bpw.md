@@ -2,91 +2,99 @@
 
 ## Resumen
 
-Muse-Glimmer-1.5-30B-assistant-exl3-8.0bpw es una cuantizacion en formato EXL3 a 8,0 bits por peso (bpw) del modelo Muse-Glimmer-1.5-30B-assistant, publicada por Honkware. No se trata de un modelo autonomo: es un **drafter de decodificacion especulativa DFlash-2** que debe cargarse junto a un modelo objetivo Muse-Glimmer-1.5-30B (en version cuantizada de la coleccion Base SC o Uncensored SC, o en BF16) para acelerar la generacion mediante decodificacion especulativa.
+Honkware/Muse-Glimmer-1.5-30B-assistant-exl3-8.0bpw es una cuantizacion en formato EXL3 a 8,0 bits por peso del modelo meta-models/Muse-Glimmer-1.5-30B-assistant, realizada por Honkware con la herramienta pack-llama y pensada para ExLlamaV3 (version 1.7.5 o superior). NO es un modelo independiente: se trata del borrador (*drafter*) de decodificacion especulativa DFlash-2 asociado al modelo objetivo Muse-Glimmer-1.5-30B.
 
-El repositorio ocupa 3,0 GB y utiliza un codebook `mul1` con ExLlamaV3 1.7.5. La arquitectura del drafter es `DFlash2DraftModel`, con `block_size=16` y 5 capas. Los metadatos del Hub indican 1.494.831.360 parametros de pesos completos, coherente con un modelo auxiliar ligero disenado para proponer tokens que el modelo objetivo verifica.
+Su relevancia radica en que permite acelerar la inferencia del modelo objetivo de 30B en aproximadamente 1,11x respecto a BF16 en una unica RTX 4090 desde 24 GB, manteniendo una longitud media de aceptacion (tau) de 4,118 en modo greedy y 3,827 con temperatura 0,6, con una tasa de generacion de 141,08 tokens por segundo. Frente a la linea base sin borrador (51,88 tok/s greedy), la mejora de velocidad es sustancial.
 
-Su relevancia practica radica en que permite reducir la latencia de inferencia de modelos de 30B en GPUs de 24-32 GB o superiores sin sacrificar la tasa de aceptacion respecto a BF16, segun afirma el autor. La licencia es Apache 2.0, heredada del modelo base.
+El repositorio ocupa 3,0 GB (2,8 GB de pesos cuantizados) y se distribuye bajo licencia Apache 2.0, heredada del modelo base. El modelo emplea 5 capas y un tamano de bloque de 16 para proponer tokens que el modelo objetivo valida.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | DFlash2DraftModel (drafter de decodificacion especulativa, block_size=16, 5 capas) |
-| Parametros totales | 1.494.831.360 (metadatos del Hub) |
-| Parametros activos | no disponible (no es MoE) |
+| Arquitectura | DFlash2DraftModel (borrador de decodificacion especulativa), 5 capas, block_size 16 |
+| Parametros totales | 1.494.831.360 (1,5 B) segun metadatos del Hub; el modelo objetivo es de 30B |
+| Parametros activos | no disponible (no es MoE segun la informacion disponible) |
 | Longitud de contexto | no disponible |
-| Tipos de cuantizacion | EXL3 a 8,0 bpw, codebook `mul1` |
+| Tipos de cuantizacion | EXL3 a 8,0 bits por peso (receta fc/attn/mlp=8, convoluciones a 16 bits, codebook mul1) |
 | Idiomas soportados | no disponible |
-| Licencia | Apache 2.0 (heredada del modelo base) |
-| Formato de pesos | safetensors (EXL3, libreria exllamav3) |
+| Licencia | Apache 2.0 |
+| Formato de pesos | safetensors (formato EXL3, libreria exllamav3) |
 
 ## Arquitectura y entrenamiento
 
-El repositorio contiene exclusivamente un drafter DFlash-2 para decodificacion especulativa, no un modelo generativo completo. La arquitectura declarada es `DFlash2DraftModel` con `block_size=16` y 5 capas, cuantizada a 8,0 bpw en formato EXL3 con codebook `mul1` mediante la herramienta BlockQuant de Honkware. El drafter propone bloques de hasta 16 tokens que el modelo objetivo Muse-Glimmer-1.5-30B verifica en paralelo, lo que reduce el numero de pasos autorregresivos efectivos.
+Se trata de un modelo borrador de tipo DFlash2DraftModel con 5 capas y un tamano de bloque de 16, disenado para la decodificacion especulativa en ExLlamaV3. La cuantizacion se ha realizado a 8,0 bits por peso mediante pack-llama, empleando Hessianas OAS con mascara exacta (H_in) y escalado de salida YAQA (--out_scales yaqa) sobre un conjunto de calibracion mixto 50/50 de 202.752 tokens. La receta aplica 8 bits a las capas fully connected, de atencion y MLP, y mantiene las convoluciones en 16 bits.
 
-No se dispone de informacion sobre el entrenamiento del modelo base Muse-Glimmer-1.5-30B-assistant (datos, tokens, RLHF/DPO) ni sobre el proceso de entrenamiento del drafter. El autor indica que la version de 6,0 bpw iguala la tasa de aceptacion de BF16 con menos de la mitad de VRAM, pero no se publican cifras concretas de aceptacion ni de speedup para la version de 8,0 bpw.
+No se dispone de informacion detallada sobre el entrenamiento del modelo base (numero de tokens, composicion del dataset, uso de RLHF o DPO) en la documentacion proporcionada. La innovacion principal visible en el repositorio es la propia estrategia de cuantizacion a 8,0 bpw con escalado YAQA, que mantiene practicamente identica la tasa de aceptacion del borrador respecto a BF16 (tau 4,118 en ambos casos en greedy) mientras reduce el peso de 5,2 GB a 2,8 GB.
 
 ## Capacidades
 
-- Decodificacion especulativa como drafter DFlash-2: propone bloques de 16 tokens para verificacion por el modelo objetivo.
-- Integracion con ExLlamaV3 (>= 1.7.5) y TabbyAPI mediante el parametro `draft_model`.
-- Compatible con cualquier cuantizacion de las colecciones Base SC y Uncensored SC del mismo modelo base.
-- No genera texto de forma autonoma: requiere un modelo objetivo Muse-Glimmer-1.5-30B cargado simultaneamente.
-- No dispone de capacidades propias de tool calling, agentes, vision o audio; estas dependen del modelo objetivo.
-- Idiomas soportados: no disponible (dependen del modelo base).
+- Decodificacion especulativa para el modelo objetivo Muse-Glimmer-1.5-30B-assistant: propone bloques de 16 tokens que el modelo objetivo valida en paralelo.
+- Aceleracion de la inferencia del modelo objetivo con una tasa media de aceptacion de 4,118 tokens en greedy y 3,827 a temperatura 0,6.
+- Integracion con ExLlamaV3 (1.7.5 o superior) y con TabbyAPI mediante el parametro draft_model.
+- Compatible con cuantizaciones del modelo objetivo tanto de la coleccion Base SC como de la coleccion Uncensored SC de Honkware.
+- No es un modelo autonomo: no genera texto por si solo y no soporta tool calling, agentes ni capacidades multilingues de forma independiente.
 
 ## Casos de uso
 
-- Servicio de chat de baja latencia con modelos Muse-Glimmer-1.5-30B: cargar el drafter de 8,0 bpw junto al modelo objetivo en ExLlamaV3 o TabbyAPI para reducir el tiempo por token en GPUs de 24-32 GB con margen de VRAM.
-- Despliegue en produccion con TabbyAPI: configurar el drafter como `draft_model` en el servidor para acelerar peticiones concurrentes sin cambiar el modelo servido.
-- Evaluacion comparativa de cuantizaciones: usar la version de 8,0 bpw como referencia casi sin perdidas frente a BF16 al medir tasas de aceptacion de las variantes de 3,0, 4,0 y 6,0 bpw.
-- Inferencia interactiva en estaciones de trabajo con RTX 4090 o A6000: combinar el drafter con un objetivo cuantizado a 4-6 bpw para mantener el conjunto dentro de 24 GB.
-- Pipelines de generacion de codigo o texto largo: la decodificacion especulativa reduce el coste por token en salidas extensas, donde el ahorro acumulado es mayor.
-- Experimentacion con decodificacion especulativa: servir como punto de partida para medir speedup y tasa de aceptacion con distintos `block_size` y modelos objetivo de la misma familia.
+- Aceleracion de inferencia en produccion con ExLlamaV3: se cargaria junto al modelo objetivo Muse-Glimmer-1.5-30B (por ejemplo con la cuantizacion 4.0bpw) para aumentar la tasa de generacion de 51,88 a 146 tok/s en una RTX 4090, reduciendo la latencia por peticion sin perder calidad.
+- Servidor de API con TabbyAPI: se configuraria el campo draft_model apuntando a este repositorio, lo que permite ofrecer respuestas mas rapidas a traves de un endpoint compatible con OpenAI en una unica GPU de consumo.
+- Generacion de codigo de baja latencia: en pipeline de autocompletado o asistente de codigo, el borrador acelera la generacion de sugerencias en dominios de codigo (incluidos en la suite de 12.800 tokens por modo usada en la medicion).
+- Razonamiento matematico y de tipo chain-of-thought: la evaluacion del borrador cubre prompts de matematicas y razonamiento, donde mantiene tasas de aceptacion cercanas a 4 tokens por paso.
+- Chat multi-turno y salidas estructuradas: la suite de evaluacion incluye chat y salidas estructuradas, por lo que el borrador es adecuado para servicios conversacionales con formato JSON o plantillas controladas.
+- Entornos con memoria VRAM ajustada: frente al borrador en BF16 (5,2 GB), esta version de 2,8 GB libera 2,4 GB de VRAM, permitiendo cargar el modelo objetivo en configuraciones con menor capacidad de memoria.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible. El autor solo afirma cualitativamente que la variante de 6,0 bpw iguala la aceptacion de BF16 y que la de 8,0 bpw es "casi sin perdidas", sin cifras de speedup ni de tasa de aceptacion.
+Datos extraidos de la model card. Las mediciones se realizaron en 1x RTX 4090 (24 GB) con el modelo objetivo Honkware/Muse-Glimmer-1.5-30B-exl3-4.0bpw sobre una suite de 50 prompts multidominio (12.800 tokens por modo: codigo, matematicas, razonamiento, chat y estructurado). Tokens por segundo y factor frente a BF16 medidos en modo greedy. Linea base sin borrador: 51,88 tok/s greedy / 52,23 tok/s a t=0,6.
+
+| Version del borrador | Tamano | tau (greedy) | tau (t=0,6) | tok/s | vs BF16 |
+|---|---:|---:|---:|---:|---:|
+| 3.0 bpw | 1,3 GB | 4,122 | 3,792 | 146,55 | 1,15x |
+| 4.0 bpw | 1,6 GB | 4,113 | 3,824 | 148,09 | 1,16x |
+| 6.0 bpw | 2,2 GB | 4,125 | 3,837 | 145,71 | 1,14x |
+| 8.0 bpw (este repositorio) | 2,8 GB | 4,118 | 3,827 | 141,08 | 1,11x |
+| BF16 (base original) | 5,2 GB | 4,118 | 3,824 | 127,43 | 1,00x |
+
+No se han publicado resultados de benchmarks estandar de calidad (MMLU, HumanEval, GSM8K, etc.) en la informacion disponible para el borrador ni para el modelo base.
 
 ## Requisitos de hardware
 
-- VRAM del drafter: 3,0 GB en 8,0 bpw; alternativas de 1,4 GB (3,0 bpw), 1,7 GB (4,0 bpw), 2,4 GB (6,0 bpw) y 5,5 GB (BF16).
-- VRAM total: debe sumarse la del modelo objetivo Muse-Glimmer-1.5-30B cuantizado; el autor recomienda la version de 8,0 bpw para GPUs de 24-32 GB o superiores con margen.
-- GPUs recomendadas: RTX 4090 (24 GB), RTX 5090, A6000, A100 y H100; para GPUs de 12-16 GB el autor sugiere las variantes de 3,0 o 4,0 bpw.
-- Despliegue: ExLlamaV3 (>= 1.7.5) o TabbyAPI con `draft_model`. No es compatible con llama.cpp, Ollama ni TGI, ya que el formato EXL3 es especifico de ExLlamaV3.
-- Latencia y throughput: no disponibles; dependen del modelo objetivo, la GPU y la tasa de aceptacion del drafter.
+- VRAM del borrador: 2,8 GB en EXL3 a 8,0 bpw (frente a 5,2 GB en BF16). Debe sumarse a la VRAM del modelo objetivo de 30B, por ejemplo la cuantizacion 4.0bpw de Honkware.
+- GPU recomendada para las mediciones: 1x RTX 4090 (24 GB), configuracion en la que el funcionamiento esta validado.
+- Cabe en GPU consumer: si, siempre que quede espacio libre tras cargar el modelo objetivo; con un modelo objetivo de 30B a 4.0 bpw y el borrador de 2,8 GB se ha demostrado en una RTX 4090.
+- Opciones de despliegue: ExLlamaV3 (version 1.7.5 o superior) y TabbyAPI (parametro draft_model). No es compatible con llama.cpp, Ollama ni TGI segun la informacion disponible, ya que el formato EXL3 es especifico de ExLlamaV3.
+- Rendimiento medido: 141,08 tok/s greedy con este borrador, 146,55 tok/s con el borrador de 3.0 bpw y 148,09 tok/s con el de 4.0 bpw. La linea base sin borrador es de 51,88 tok/s.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Formato | Licencia | Notas |
-|---|---|---|---|---|---|
-| Honkware/Muse-Glimmer-1.5-30B-assistant-exl3-8.0bpw | 1,49B (drafter) | no disponible | EXL3 8,0 bpw, 3,0 GB | Apache 2.0 | Drafter DFlash-2, casi sin perdidas |
-| Honkware/Muse-Glimmer-1.5-30B-assistant-exl3-6.0bpw | 1,49B (drafter) | no disponible | EXL3 6,0 bpw, 2,4 GB | Apache 2.0 | Recomendado por el autor; iguala aceptacion BF16 |
-| Honkware/Muse-Glimmer-1.5-30B-assistant-exl3-4.0bpw | 1,49B (drafter) | no disponible | EXL3 4,0 bpw, 1,7 GB | Apache 2.0 | Para GPUs de 16 GB |
-| Honkware/Muse-Glimmer-1.5-30B-assistant-exl3-3.0bpw | 1,49B (drafter) | no disponible | EXL3 3,0 bpw, 1,4 GB | Apache 2.0 | Para GPUs de 12-16 GB |
-| meta-models/Muse-Glimmer-1.5-30B-assistant (BF16) | no disponible | no disponible | safetensors BF16, 5,5 GB | Apache 2.0 | Referencia sin cuantizar del drafter |
+| Modelo | Parametros | Tamano | Contexto | Licencia | Disponibilidad |
+|---|---:|---:|---|---|---|
+| Muse-Glimmer-1.5-30B-assistant-exl3-8.0bpw (este) | 1,5 B (borrador) | 2,8 GB | no disponible | Apache 2.0 | Hugging Face |
+| Muse-Glimmer-1.5-30B-assistant-exl3-4.0bpw (borrador) | 1,5 B (borrador) | 1,6 GB | no disponible | Apache 2.0 | Hugging Face |
+| Muse-Glimmer-1.5-30B-assistant-exl3-3.0bpw (borrador) | 1,5 B (borrador) | 1,3 GB | no disponible | Apache 2.0 | Hugging Face |
+| Muse-Glimmer-1.5-30B-assistant BF16 (modelo base) | 30 B | 5,2 GB (repo citado) | no disponible | Apache 2.0 | Hugging Face |
 
-No se dispone de comparativas con drafters de otras familias (por ejemplo, EAGLE o Medusa) en la informacion proporcionada.
+No se dispone de informacion sobre otros borradores de decodificacion especulativa comparables (por ejemplo, drafters para llama.cpp o para vLLM) en la documentacion proporcionada.
 
 ## Limitaciones y advertencias
 
-- No es un modelo autonomo: sin un modelo objetivo Muse-Glimmer-1.5-30B cargado, no produce salida util.
-- Dependencia estricta de ExLlamaV3 >= 1.7.5 o TabbyAPI; no funciona en otros runtimes.
-- El rendimiento real (speedup, tasa de aceptacion) no esta cuantificado en la model card; debe medirse en el entorno concreto.
-- La licencia Apache 2.0 se hereda del modelo base; conviene revisar los terminos, la documentacion de seguridad y la citacion del repositorio upstream.
-- No se documentan sesgos, riesgos de alucinacion ni limitaciones de idioma del drafter; estos dependen del modelo objetivo.
-- El repositorio tiene muy pocas descargas (4) y ningun like en el momento de la consulta, por lo que no hay validacion comunitaria extensa.
-- El campo `inference: false` en los metadatos indica que el repositorio no esta pensado para inferencia directa aislada.
+- No es un modelo autonomo: sin el modelo objetivo Muse-Glimmer-1.5-30B no puede generar texto. Requiere cargarse junto a una cuantizacion compatible del modelo objetivo.
+- Dependencia de version: exige ExLlamaV3 1.7.5 o superior; versiones anteriores pueden no soportar el formato DFlash2DraftModel.
+- Longitud de contexto e idiomas soportados: no disponibles en la informacion proporcionada.
+- Los benchmarks publicados solo cubren velocidad y tasa de aceptacion (tau) del borrador; no hay evaluaciones de calidad del modelo base en la documentacion disponible.
+- Sesgos conocidos y riesgo de alucinacion: no disponible en la informacion proporcionada; aplican los del modelo base, cuya documentacion de seguridad remite el autor al repositorio original.
+- Licencia: Apache 2.0 heredada del modelo base; la cuantizacion no anade restricciones, pero se recomienda revisar los terminos de uso del modelo original.
+- El repositorio tiene 58 descargas y 0 likes en el momento de la consulta; el soporte de la comunidad es limitado.
 
 ## Enlaces
 
-- Repositorio Hugging Face: https://huggingface.co/Honkware/Muse-Glimmer-1.5-30B-assistant-exl3-8.0bpw
+- Repositorio en Hugging Face: https://huggingface.co/Honkware/Muse-Glimmer-1.5-30B-assistant-exl3-8.0bpw
 - Modelo base: https://huggingface.co/meta-models/Muse-Glimmer-1.5-30B-assistant
+- ExLlamaV3: https://github.com/turboderp-org/exllamav3
+- Herramienta de cuantizacion pack-llama: https://github.com/Honkware/pack-llama
 - Coleccion Base SC: https://huggingface.co/collections/Honkware/muse-glimmer-15-30b-exl3-sc-6b273f9fa3e4fc79afbf9046
 - Coleccion Uncensored SC: https://huggingface.co/collections/Honkware/muse-glimmer-15-30b-uncensored-exl3-sc-6b273fa211a248fd09b9e3ba
-- Variante 3,0 bpw: https://huggingface.co/Honkware/Muse-Glimmer-1.5-30B-assistant-exl3-3.0bpw
-- Variante 4,0 bpw: https://huggingface.co/Honkware/Muse-Glimmer-1.5-30B-assistant-exl3-4.0bpw
-- Variante 6,0 bpw: https://huggingface.co/Honkware/Muse-Glimmer-1.5-30B-assistant-exl3-6.0bpw
-- ExLlamaV3: https://github.com/turboderp-org/exllamav3
-- BlockQuant: https://github.com/Honkware/blockquant
+- Borrador 3.0 bpw: https://huggingface.co/Honkware/Muse-Glimmer-1.5-30B-assistant-exl3-3.0bpw
+- Borrador 4.0 bpw: https://huggingface.co/Honkware/Muse-Glimmer-1.5-30B-assistant-exl3-4.0bpw
+- Borrador 6.0 bpw: https://huggingface.co/Honkware/Muse-Glimmer-1.5-30B-assistant-exl3-6.0bpw

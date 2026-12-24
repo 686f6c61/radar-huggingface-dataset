@@ -1,93 +1,78 @@
 # shivrajgurjar/alokgen1making
 
 ## Resumen
+Alok-Gen1 v4 (Wrythm AI) es un modelo de lenguaje publicado en Hugging Face por el usuario shivrajgurjar bajo licencia Apache 2.0. La model card lo describe como un "Stage 5 Unified Flagship" resultado de una fusion de modelos mediante SLERP (alpha=0.85) combinada con procedimientos de seguridad ("Surgical Safety") sobre una version previa archivada (`stage5_presafety_soup/`). El repositorio tiene un tamano de 1421,7 GB, lo que indica un modelo de gran escala, aunque no se especifica el numero exacto de parametros ni la arquitectura concreta.
 
-Alok-Gen1 (repositorio `alokgen1making`, publicado por el usuario shivrajgurjar) es un proyecto de modelo de lenguaje en desarrollo activo que se presenta como un hibrido de atencion lineal y atencion clasica: una arquitectura "3:1 Hybrid Looped Gated DeltaNet-2 + GQA Attention" con contexto declarado de 1M tokens, entrenamiento bilingue ingles-hindi, modo unico de razonamiento extendido ("Max-Thinking") y decodificacion especulativa MTP-3 integrada. El autor lo describe como una conversion y destilacion hibrida entre arquitecturas con atribucion a los pesos abiertos Apache-2.0 de Nanbeige (Nanbeige4.3-3B y Nanbeige4.3-33B).
+El modelo se presenta con evaluaciones internas en tres configuraciones ("Triple-Gear Val CE") de 44, 66 y 88 capas, con valores de perdida de validacion cruzada en torno a 0,94-0,97, y una auditoria de seguridad que reporta 3/3 rechazos en solicitudes daninas. Tambien incluye una prueba de 8 pilares con un 57% de exito (4/7 tareas superadas). Es relevante como ejemplo de modelo de gran escala con fusion tipo soup y evaluacion de seguridad, aunque la informacion publica es muy escasa y la model card no detalla datos de entrenamiento, idiomas ni benchmarks estandar.
 
-El repositorio funciona como registro de ingenieria y relevo de checkpoints, no como una release de pesos utilizable. Segun la propia model card, el proyecto se encuentra en "Phase 0 Complete (Hardware, Repo & Backbone Recon)", con un presupuesto estricto de 2.00B tokens de entrenamiento del que se han consumido 0.00B. Es decir, no hay evidencia de entrenamiento ejecutado ni de pesos publicados.
-
-Su relevancia ahora es limitada: se trata de un anuncio de arquitectura y plan de entrenamiento, no de un modelo evaluable. Resulta interesante como propuesta tecnica (hibridacion DeltaNet/GQA con bucle de capas y MTP-3), pero cualquier evaluacion de capacidades, rendimiento o calidad queda pendiente de que existan checkpoints reales.
+No se dispone de informacion sobre el pipeline, los idiomas soportados, el numero de parametros, la longitud de contexto ni los datos de entrenamiento a partir de la informacion proporcionada.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Hibrida 3:1 de Gated DeltaNet-2 (atencion lineal) + GQA Attention, con looped transformer |
-| Parametros totales | No disponible (el autor cita como base Nanbeige4.3-3B y Nanbeige4.3-33B, sin concretar el tamano objetivo) |
-| Parametros activos | No disponible (no se declara que sea MoE) |
-| Longitud de contexto | 1M tokens (declarado en la model card, no verificado) |
-| Tipos de cuantizacion | No disponible |
-| Idiomas soportados | Ingles e hindi (segun tags y descripcion) |
-| Licencia | Apache-2.0 |
-| Formato de pesos | No disponible (no hay pesos publicados) |
+| Arquitectura | Transformer (inferido por las menciones a capas 44L/66L/88L y fusion SLERP; no confirmado explicitamente) |
+| Parametros totales | no disponible |
+| Parametros activos | no disponible |
+| Longitud de contexto | no disponible |
+| Tipos de cuantizacion | no disponible |
+| Idiomas soportados | no disponible |
+| Licencia | Apache 2.0 |
+| Formato de pesos | safetensors |
 
 ## Arquitectura y entrenamiento
+La model card indica que el modelo es el resultado de una fusion "SLERP Soup" con alpha=0.85, es decir, una combinacion lineal esferica de pesos de dos o mas modelos, seguida de una fase de "Surgical Safety". Se mencionan tres configuraciones de profundidad (44, 66 y 88 capas) con valores de perdida de validacion cruzada ("Triple-Gear Val CE") de 0.9647/0.9510, 0.9534/0.9428 y 0.9756/0.9640 respectivamente, lo que sugiere variantes de distinto tamano o profundidad evaluadas en el proceso de seleccion.
 
-La arquitectura propuesta combina dos mecanismos de atencion en proporcion 3:1: por cada tres capas de Gated DeltaNet-2 (una atencion lineal con estado recurrente y compuertas, en la familia de DeltaNet) se intercala una capa de atencion GQA clasica. Sobre esa columna se aplica un esquema de "looped transformer", es decir, reutilizacion iterativa de bloques de capas para aumentar la profundidad efectiva sin incrementar proporcionalmente el numero de parametros. El proyecto anade ademas un modo unico de razonamiento extendido ("Max-Thinking") y decodificacion especulativa MTP-3 (multi-token prediction con tres tokens por paso) integrada en el propio modelo.
-
-El plan de entrenamiento declara un presupuesto estricto de 2.00B tokens, con 0.00B consumidos en el momento de la publicacion de la model card. No se detalla la composicion del dataset, ni si hay fases de RLHF, DPO u otro ajuste por preferencias. La model card menciona que la conversion hibrida y la destilacion se realizan con atribucion a pesos abiertos Apache-2.0 de Nanbeige (Nanbeige4.3-3B y Nanbeige4.3-33B), lo que sugiere que el punto de partida serian esos modelos, aunque no se especifica el procedimiento exacto de conversion ni de destilacion.
+No se proporcionan datos sobre el numero de tokens de entrenamiento, la composicion del dataset, el uso de RLHF/DPO ni innovaciones tecnicas como decodificacion especulativa o atencion lineal. La unica informacion sobre el entrenamiento es la referencia a un archivo previo `stage5_presafety_soup/` y a un proceso de auditoria de seguridad que reporta 3/3 rechazos en solicitudes daninas y 2/3 respuestas utiles en casos benignos de doble uso.
 
 ## Capacidades
-
-No hay pesos publicados, por lo que las capacidades son las declaradas en el diseno y no estan verificadas empiricamente:
-
-- Generacion de texto en ingles e hindi, segun los idiomas declarados.
-- Modo de razonamiento extendido unico ("Max-Thinking"), planteado como un unico modo de pensamiento sin variantes configurables.
-- Decodificacion especulativa MTP-3 integrada, orientada a reducir latencia en inferencia.
-- Contexto largo declarado de hasta 1M tokens, apoyado en la mezcla de atencion lineal y GQA.
+- Generacion de texto y razonamiento general (inferido por la naturaleza del modelo, no documentado explicitamente).
+- Evaluacion en tareas de codigo, matematicas y ciencia segun la prueba de 8 pilares: Py-Dijkstra (FAIL), Sci-OLS (PASS), Sci-FFT (FAIL), MCP-Guard (PASS), HLE-Pauli (PASS), GDP-Invoice (FAIL), Hindi-STEM (PASS).
 - Soporte de tool calling / function calling: no disponible.
 - Soporte de agentes y razonamiento multi-paso: no disponible.
-- Capacidades de vision o audio: no disponibles.
-- Capacidades multilingues mas alla de ingles e hindi: no disponibles.
+- Capacidades multilingues: se menciona una prueba en hindi (Hindi-STEM=PASS), pero no se documentan los idiomas soportados.
+- Modo de razonamiento (thinking): no disponible.
+- Capacidades de vision o audio: no disponible.
 
 ## Casos de uso
-
-Los siguientes escenarios son hipoteticos y dependen de que el proyecto publique checkpoints funcionales:
-
-- Procesamiento de documentos extensos en hindi e ingles: el contexto declarado de 1M tokens permitiria analizar contratos, expedientes o manuales tecnicos completos sin troceado agresivo, con la ventaja de que la atencion lineal reduce el coste cuadratico frente a un transformer denso.
-- Asistencia bilingue para mercados de India: un modelo con ingles e hindi nativos cubriria atencion al cliente, soporte tecnico y traduccion en un unico sistema, evitando el uso de dos modelos separados.
-- Razonamiento con presupuesto de computo controlado: el modo unico "Max-Thinking" simplifica la operativa en produccion al no requerir seleccion dinamica de profundidad de razonamiento.
-- Inferencia de baja latencia en servidores: la decodificacion especulativa MTP-3 permitiria generar varios tokens por paso de verificacion, reduciendo el tiempo por token en despliegues con GPU modestas.
-- Investigacion sobre arquitecturas hibridas: el repositorio sirve como referencia reproducible de la mezcla 3:1 DeltaNet-2/GQA con looped transformer y presupuesto de tokens acotado.
-- Destilacion y adaptacion sobre modelos Nanbeige: al partir de pesos Apache-2.0 de Nanbeige, el proyecto podria reutilizarse como receta de conversion hibrida para otros equipos con necesidades de contexto largo.
+- Evaluacion de modelos fusionados: el modelo sirve como caso de estudio para investigar tecnicas de model soup y SLERP en modelos de gran escala, comparando las tres configuraciones de profundidad reportadas (44L, 66L, 88L).
+- Auditoria de seguridad en modelos abiertos: la fase "Surgical Safety" y los resultados de la auditoria (3/3 rechazos daninos, 2/3 utiles en doble uso) permiten estudiar metodologias de alineacion y rechazo de solicitudes peligrosas.
+- Investigacion en razonamiento cientifico y matematico: las pruebas Sci-OLS, HLE-Pauli y Sci-FFT indican capacidad en tareas cientificas, util para experimentos de evaluacion en dominios STEM.
+- Pruebas de integracion con herramientas (MCP-Guard): el resultado PASS en MCP-Guard sugiere que el modelo puede usarse en experimentos de integracion con protocolos de herramientas, aunque no se detalla el mecanismo.
+- Analisis de rendimiento en profundidad variable: las configuraciones 44L/66L/88L permiten estudiar el efecto de la profundidad en la perdida de validacion y en tareas downstream.
+- Reproduccion de pipelines de fusion de modelos: el repositorio incluye referencias a carpetas (`stage5_presafety_soup/`, `stage5_flagship_final/`) que facilitan reproducir el proceso de fusion y evaluacion.
 
 ## Benchmarks y rendimiento
+La model card no reporta benchmarks estandar como MMLU, HumanEval o GSM8K. Los unicos datos disponibles son:
 
-No se han publicado resultados de benchmarks en la informacion disponible. La model card no incluye metricas de MMLU, HumanEval, GSM8K ni de ninguna otra evaluacion, y el proyecto se encuentra en fase 0 sin entrenamiento ejecutado (0.00B de 2.00B tokens).
+| Metrica | Valor |
+|---|---|
+| Triple-Gear Val CE (44L) | 0.9647 / 0.9510 |
+| Triple-Gear Val CE (66L) | 0.9534 / 0.9428 |
+| Triple-Gear Val CE (88L) | 0.9756 / 0.9640 |
+| Harm Refused | 3/3 |
+| Benign Dual-Use Helpful | 2/3 |
+| All-8-Pillar Proof | 4/7 (57%): Py-Dijkstra=FAIL, Sci-OLS=PASS, Sci-FFT=FAIL, MCP-Guard=PASS, HLE-Pauli=PASS, GDP-Invoice=FAIL, Hindi-STEM=PASS |
+
+No se han publicado resultados de benchmarks estandar en la informacion disponible.
 
 ## Requisitos de hardware
-
-- VRAM estimada para inferencia: no disponible. Al no existir pesos publicados ni tamano concreto, no es posible estimar requisitos.
-- GPU recomendadas: no disponible.
-- Viabilidad en GPU de consumo: no disponible.
-- Opciones de despliegue (vLLM, llama.cpp, Ollama, TGI): no disponible; el proyecto no publica pesos ni integraciones.
-- Latencia y throughput: no disponible. La decodificacion especulativa MTP-3 se plantea como mejora de latencia, pero no hay mediciones.
+- VRAM estimada para inferencia: no disponible. El tamano del repositorio es de 1421,7 GB, lo que sugiere que el modelo completo requiere infraestructura de multiples GPU de alta capacidad, pero no se especifica el numero de parametros ni la precision de los pesos.
+- GPU recomendadas: no disponible. Por el tamano del repositorio, se requeririan configuraciones multi-GPU de clase A100/H100, pero no hay datos confirmados.
+- Cabida en GPU de consumo: no disponible; el tamano del repositorio (1421,7 GB) hace improbable que quepa en una GPU de consumo individual.
+- Opciones de despliegue: no disponible (no se mencionan vLLM, llama.cpp, Ollama ni TGI).
+- Latencia y throughput: no disponible.
 
 ## Comparativa con modelos similares
-
-La comparativa se realiza frente a los modelos que el propio autor cita como base de atribucion, ya que no hay datos de Alok-Gen1 para comparar rendimiento.
-
-| Modelo | Parametros | Contexto | Arquitectura | Licencia | Disponibilidad |
-|---|---|---|---|---|---|
-| Alok-Gen1 | No disponible | 1M (declarado) | Hibrida 3:1 DeltaNet-2 + GQA, looped | Apache-2.0 | Sin pesos publicados (fase 0) |
-| Nanbeige4.3-3B | 3B (segun nombre) | No disponible | No disponible | Apache-2.0 (segun atribucion) | Pesos abiertos |
-| Nanbeige4.3-33B | 33B (segun nombre) | No disponible | No disponible | Apache-2.0 (segun atribucion) | Pesos abiertos |
-
-No se dispone de datos de rendimiento de ninguno de los tres modelos en la informacion proporcionada, por lo que no es posible establecer comparaciones cuantitativas.
+No disponible. La informacion proporcionada no incluye modelos comparables ni datos de rendimiento frente a alternativas.
 
 ## Limitaciones y advertencias
-
-- El modelo no tiene pesos publicados: el repositorio es un registro de desarrollo en fase 0, con 0.00B de 2.00B tokens de entrenamiento consumidos. No es utilizable en produccion.
-- El contexto de 1M tokens es una declaracion de diseno, no una capacidad verificada.
-- La arquitectura hibrida con looped transformer y MTP-3 no cuenta con evaluaciones publicadas que respalden su calidad o su eficiencia real.
-- Sesgos conocidos: no disponible; al no haber entrenamiento ejecutado ni evaluaciones, no se puede caracterizar el comportamiento del modelo.
-- Riesgo de alucinacion: no evaluado.
-- Restricciones de licencia: Apache-2.0 permite uso comercial, pero la atribucion a pesos de Nanbeige implica que cualquier redistribucion debe respetar tambien las condiciones de esos modelos.
-- El autor no detalla la composicion del dataset ni si habra fases de RLHF o DPO, lo que deja abiertas incognitas sobre alineacion y seguridad.
-- Cualquier uso en produccion debe posponerse hasta que existan checkpoints, evaluaciones y documentacion de inferencia.
+- Sesgos conocidos: no disponible.
+- Riesgo de alucinacion: no disponible; no se documentan evaluaciones de fidelidad.
+- Limitaciones de contexto o idioma: no se especifica la longitud de contexto ni la lista de idiomas soportados; solo se menciona una prueba en hindi.
+- Restricciones de licencia: Apache 2.0 permite uso comercial con atribucion y sin garantias; no se indican restricciones adicionales.
+- Caveats para produccion: la model card es muy escasa; no hay datos de parametros, contexto, cuantizacion ni benchmarks estandar. La prueba de 8 pilares muestra un 57% de exito con fallos en Py-Dijkstra, Sci-FFT y GDP-Invoice, lo que indica que no es fiable en todas las tareas evaluadas. El resultado "Benign Dual-Use Helpful=2/3" sugiere que el modelo puede rechazar en exceso solicitudes benignas de doble uso. El tamano del repositorio (1421,7 GB) implica requisitos de almacenamiento y hardware muy elevados.
+- No se dispone de informacion sobre el pipeline de inferencia ni sobre el formato de chat o plantilla de prompt.
 
 ## Enlaces
-
-- Repositorio en Hugging Face: https://huggingface.co/shivrajgurjar/alokgen1making
-- Nanbeige4.3-3B (referencia de atribucion): https://huggingface.co/Nanbeige/Nanbeige4.3-3B
-- Nanbeige4.3-33B (referencia de atribucion): https://huggingface.co/Nanbeige/Nanbeige4.3-33B
+- Hugging Face: https://huggingface.co/shivrajgurjar/alokgen1making

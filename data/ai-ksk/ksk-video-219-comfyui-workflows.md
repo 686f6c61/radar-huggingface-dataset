@@ -2,89 +2,127 @@
 
 ## Resumen
 
-AI-KSK/ksk-video-219-comfyui-workflows no es un modelo de IA en sentido estricto, sino un repositorio de notas tutoriales y flujos de trabajo (workflows) en formato JSON para ComfyUI, asociados a un episodio de video sobre el modelo de difusion Anima Preview 3. El autor, AI-KSK, publica aqui la documentacion escrita que acompana a cuatro grafos de ComfyUI: text-to-image, image-to-image, repintado parcial (inpainting con mascara) y upscale por teselas (tiled upscale). El repositorio no redistribuye pesos del modelo, sino las notas y los parametros concretos de cada grafo.
+AI-KSK/ksk-video-219-comfyui-workflows es un repositorio de notas y grafos de trabajo para ComfyUI, publicado por el canal AI-KSK dentro del episodio 219 de su serie de tutoriales. No contiene un modelo entrenado ni pesos redistribuidos: aloja cuatro archivos JSON de flujos de trabajo (texto a imagen, imagen a imagen, repintado parcial y ampliado por mosaicos) y cuatro imagenes de portada, con un total de 91 nodos analizados y un tamano de repositorio de 0,0 GB.
 
-El modelo subyacente que se documenta es Anima Preview 3, un modelo de difusion texto-a-imagen orientado a ilustracion anime. Segun la model card, el stack se compone de un UNET (`anima-preview3-base.safetensors`), un text encoder basado en Qwen 3 0.6B (`qwen_3_06b_base.safetensors`, cargado con tipo `stable_diffusion`) y un VAE de Qwen Image (`qwen_image_vae.safetensors`). Preview 3 se presenta como una actualizacion del modelo base respecto a Preview 2, manteniendo VAE y text encoder sin cambios.
+Los grafos estan construidos sobre modelos de terceros, en concreto de las familias Qwen-Image, Qwen-Image-Edit y FLUX, tal como declara el autor. El valor del repositorio es la configuracion concreta: el cableado de nodos, los parametros usados y el registro de los ajustes que fallaron durante la grabacion.
 
-La relevancia de este repositorio es practica: ofrece valores de referencia verificados (pasos, CFG, denoise, sampler, scheduler, resolucion) para reproducir los cuatro flujos en ComfyUI, lo que resulta util para quien quiera montar un pipeline de generacion e inpainting de ilustracion anime sin partir de cero. El tamano del repositorio es de 0.0 GB, lo que confirma que solo contiene texto y JSON, no pesos.
+Es relevante ahora porque el ecosistema ComfyUI depende de recetas reproducibles para encadenar modelos base, VAE y LoRA sin reescribir el grafo, y este tipo de publicaciones documenta exactamente las dependencias, nombres de archivo y plugins que hacen que un flujo funcione o falle.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Modelo de difusion (UNET) con text encoder Qwen 3 0.6B y VAE Qwen Image; orquestado en ComfyUI |
-| Parametros totales | no disponible |
-| Parametros activos | no aplica (no es MoE) |
-| Longitud de contexto | no disponible (no es un modelo de lenguaje; el text encoder Qwen 3 0.6B tiene su propia ventana, no especificada en la informacion) |
+| Arquitectura | no disponible (el repositorio no distribuye un modelo; los grafos referencian pesos de terceros de las familias Qwen-Image, Qwen-Image-Edit y FLUX) |
+| Parametros totales | no disponible (los pesos no se redistribuyen en este repositorio) |
+| Parametros activos | no aplica |
+| Longitud de contexto | no disponible |
 | Tipos de cuantizacion | no disponible |
-| Idiomas soportados | ingles (`en`); los prompts del tutorial estan en ese idioma |
-| Licencia | other (licencia no estandar; consultar terminos del autor) |
-| Formato de pesos | no se redistribuyen pesos; la model card referencia `.safetensors` para UNET, text encoder y VAE |
+| Idiomas soportados | ingles (segun metadatos del repositorio) |
+| Licencia | other (contenido del repositorio, grafos y notas: Apache-2.0 de AI-KSK; los modelos referenciados se rigen por sus propias condiciones) |
+| Formato de pesos | no aplica: el repositorio contiene JSON de flujos de trabajo y PNG; los pesos referenciados son `.safetensors` y `.pth` de terceros que el usuario debe obtener por su cuenta |
+
+Detalle adicional:
+
+| Elemento | Valor |
+|---|---|
+| ID de repositorio | AI-KSK/ksk-video-219-comfyui-workflows |
+| Autor | AI-KSK |
+| Pipeline declarado | text-to-image |
+| Etiquetas | comfyui, anima, anima-preview-3, text-to-image, inpainting, upscale, anime, en |
+| Descargas | 0 |
+| Likes | 0 |
+| Tamano del repositorio | 0,0 GB |
+| Creado | 2026-11-09T12:29:21.000Z |
+| Actualizado | 2026-12-18T20:18:41.000Z |
+| Archivos de grafo | 4 JSON (91 nodos en total, analizados nodo a nodo) |
+| Imagenes de portada | 4 |
 
 ## Arquitectura y entrenamiento
 
-El repositorio documenta un pipeline de difusion latente clasico para generacion de imagenes, ejecutado en ComfyUI. La cadena es: text encoder Qwen 3 0.6B (cargado con tipo `stable_diffusion`) que produce las embeddings del prompt, UNET `anima-preview3-base` que realiza el proceso de denoising en el espacio latente, y VAE `qwen_image_vae` que decodifica el latente a imagen. Segun la model card, Preview 3 actualiza solo el UNET respecto a Preview 2; VAE y text encoder se mantienen identicos.
+El repositorio no entrena ni redistribuye ningun modelo. El autor declara explicitamente que los grafos se apoyan en Qwen-Image (incluidos los modelos Qwen-Image-Edit) y en la familia FLUX como modelos de terceros, y que no reclama autoria sobre sus pesos. Por tanto, no hay arquitectura propia ni datos de entrenamiento, RLHF o DPO que documentar; lo que se distribuye es el cableado y la configuracion.
 
-Los cuatro grafos documentados usan el sampler `linear/euler` con scheduler `beta57` y valores de eta entre 0.35 y 0.5. El text-to-image emplea 30 pasos, CFG 3 y denoise 1 sobre un preset latente de 896x1088 (0.82 MP). El image-to-image usa 30 pasos, CFG 3, denoise 0.73 y un factor de escala de 1.0293. El repintado parcial usa 30 pasos, CFG 3, denoise 1, mascara y el nodo DifferentialDiffusion. El upscale por teselas usa 25 pasos, CFG 2, denoise 0.3, el upscaler `4x_NMKD-Siax_200k` y procesamiento por teselas hasta 4 MP. No se proporcionan datos sobre volumen de entrenamiento, composicion del dataset ni uso de RLHF o DPO.
+La composicion de nodos de los cuatro grafos analizados es: `CLIPTextEncode` x10, `SaveImage` x5, `UNETLoader` x5, `CLIPLoader` x5, `VAELoader` x5 y `ClownsharKSampler_Beta` x5, ademas de 2 nodos cargadores de LoRA que permiten cambiar adaptadores sin recablear el grafo. Los pesos se resuelven por nombre de archivo exacto dentro de los grafos.
+
+Detalle de los cuatro grafos:
+
+| Archivo | Nodos |
+|---|---|
+| `Anima Preview3分块放大.json` (ampliado por mosaicos) | 52 |
+| `Anima Preview3图生图.json` (imagen a imagen) | 13 |
+| `Anima Preview3局部重绘.json` (repintado parcial) | 16 |
+| `Anima Preview3文生图.json` (texto a imagen) | 10 |
+
+Los pesos de terceros que los grafos referencian por nombre son: `4x_NMKD-Siax_200k.pth`, `Gundam_RX78_Flux.safetensors`, `anima-preview3-base.safetensors`, `qwen_3_06b_base.safetensors` y `qwen_image_vae.safetensors`.
 
 ## Capacidades
 
-- Generacion de imagenes texto-a-imagen orientada a ilustracion estilo anime, con preset latente de 896x1088 (0.82 MP).
-- Image-to-image con control de denoise (0.73 en el grafo documentado) y factor de escala de 1.0293.
-- Repintado parcial (inpainting) mediante mascara y el nodo DifferentialDiffusion.
-- Upscale por teselas hasta 4 MP usando el upscaler `4x_NMKD-Siax_200k`, con denoise bajo (0.3) para preservar detalle.
-- Parametrizacion fina via ComfyUI: pasos, CFG, denoise, sampler, scheduler y eta ajustables por grafo.
-- No se documentan capacidades de tool calling, agentes, razonamiento multi-paso, vision de entrada ni audio; es un modelo generativo de imagen.
-- Capacidad multilingue limitada: la model card declara solo ingles para los prompts.
+- Generacion de imagen a partir de texto (grafo de texto a imagen, 10 nodos).
+- Transformacion de imagen a imagen (grafo de 13 nodos).
+- Repintado parcial de imagenes con mascara, es decir, inpainting por region.
+- Ampliado y restauracion de detalle mediante un grafo de mosaicos (tiled upscale) de 52 nodos.
+- Carga intercambiable de adaptadores LoRA sin recablear el grafo (2 nodos cargadores de LoRA).
+- Salida en formato PNG mediante 5 nodos `SaveImage`.
+- Flujos publicados como exportaciones originales, con el diseno de nodos tal cual se ejecuto, en lugar de una reconstruccion limpia.
+- No hay capacidad de vision, audio, codigo, matematicas, tool calling ni razonamiento multi-paso: el repositorio es exclusivamente de generacion de imagen.
+- No hay modo *thinking* ni etiquetas think en la model card.
 
 ## Casos de uso
 
-- Prototipado de ilustracion anime: usar el grafo text-to-image con 30 pasos, CFG 3 y preset 896x1088 para generar bocetos de personajes de forma reproducible, gracias a los valores fijados en el JSON.
-- Refinado de bocetos existentes: el grafo image-to-image con denoise 0.73 permite reestilizar o corregir una imagen de partida manteniendo la composicion, util para iterar sobre arte preliminar.
-- Correccion localizada de errores: el grafo de repintado parcial con mascara y DifferentialDiffusion sirve para arreglar manos, ojos o fondos defectuosos sin regenerar la imagen completa.
-- Preparacion de assets para impresion o web: el grafo de tiled upscale lleva una imagen de baja resolucion a 4 MP con denoise 0.3, adecuado para ilustraciones que deben verse nitidas a mayor tamano.
-- Integracion en un pipeline de produccion de contenido: los cuatro grafos JSON pueden importarse directamente en ComfyUI y encadenarse (text-to-image, luego upscale) para automatizar la generacion de ilustraciones de un catalogo.
-- Docencia y reproduccion de resultados: al estar publicados los parametros exactos (sampler, scheduler, CFG, pasos), el repositorio sirve como referencia para talleres o tutoriales sobre ComfyUI y modelos de difusion anime.
-- Evaluacion rapida del modelo Anima Preview 3: un equipo puede montar los cuatro grafos y medir calidad y tiempos antes de comprometerse con un despliegue mayor.
+- Texto a imagen en local: cargar el grafo de 10 nodos, apuntar los cargadores a los pesos locales y generar ilustraciones con una semilla fija para reproducir la ejecucion grabada en el episodio.
+- Imagen a imagen para variaciones de estilo: usar el grafo de 13 nodos sobre una imagen existente y ajustar el `ClownsharKSampler_Beta` para controlar el grado de intervention respecto al original.
+- Retoque de regiones concretas: aplicar el grafo de repintado parcial con mascara para corregir manos, fondos o elementos aislados sin regenerar la imagen completa, lo que reduce el coste de inferencia respecto a una generacion nueva.
+- Escalado de ilustraciones anime: el grafo de ampliado por mosaicos de 52 nodos, combinado con `4x_NMKD-Siax_200k.pth`, permite procesar imagenes de alta resolucion por bloques en lugar de necesitar VRAM para el lienzo completo.
+- Cambio de adaptadores sin reconstruir el pipeline: los dos cargadores de LoRA permiten alternar estilos o personajes (por ejemplo, el checkpoint `Gundam_RX78_Flux.safetensors`) manteniendo intacto el resto del grafo.
+- Replicacion reproducible de tutoriales: al incluir los JSON exactos que se ejecutaron y las imagenes de portada extraidas de esa ejecucion, sirve como referencia para depurar por etapas, reejecutando solo el estadio que falla en lugar de todo el flujo.
+- Punto de partida para depurar dependencias: los nombres exactos de los pesos y la lista de plugins permiten verificar un entorno ComfyUI local antes de invertir tiempo en ajustes de parametros.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible. La model card solo aporta observaciones cualitativas: la calidad se degrada alrededor de 2 MP y el autor recomienda mantenerse por debajo de aproximadamente 1.5 MP; ademas, los artefactos en las manos se atribuyen en parte a un problema de entrenamiento.
+No se han publicado resultados de benchmarks en la informacion disponible. El autor indica ademas que no publica mediciones de tiempo de ejecucion, porque la latencia depende de la GPU, la resolucion, el numero de pasos y la configuracion de offload, y cualquier cifra sin esos parametros carece de sentido.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible en la informacion proporcionada; depende del UNET, el text encoder Qwen 3 0.6B y el VAE, cuyos tamanos no se detallan.
-- GPU recomendadas: no disponible. El text encoder de 0.6B y un VAE de Qwen Image sugieren que el pipeline completo puede caber en GPUs de consumo con VRAM suficiente, pero no hay cifras confirmadas.
-- Compatibilidad con GPU de consumo: no confirmada; no se indican modelos concretos (RTX 4090, 3090, etc.).
-- Opciones de despliegue: ComfyUI es el entorno documentado; tambien se ofrecen los flujos alojados en RunningHub (text-to-image, image-to-image, partial repaint y tiled upscale) para ejecucion en la nube.
-- Latencia y throughput: no disponibles.
+- VRAM estimada: no disponible. Depende de los modelos de terceros que se carguen (familias Qwen-Image y FLUX), de la resolucion de trabajo y de las opciones de offload, ninguno de los cuales se documenta con cifras en el repositorio.
+- GPU recomendadas: no disponible en la informacion proporcionada.
+- Encaje en GPU de consumo: no disponible; el grafo de mosaicos sugiere una estrategia de procesamiento por bloques para reducir picos de memoria, pero no se acompana de cifras.
+- Opciones de despliegue: ComfyUI (build reciente) como unico entorno soportado. Dependencias declaradas: ComfyUI-TTP tile tools, ComfyUI-Easy-Use y rgthree-comfy. No se mencionan vLLM, llama.cpp, Ollama ni TGI.
+- Latencia y throughput estimados: no disponibles.
+- Alternativa de ejecucion: el autor enlaza cuatro copias ejecutables en RunningHub de los mismos grafos.
 
 ## Comparativa con modelos similares
 
-No disponible. La informacion proporcionada no incluye datos de rendimiento ni especificaciones de modelos alternativos de la misma categoria (por ejemplo, otros modelos de difusion para anime), por lo que no es posible establecer una comparacion rigurosa con parametros, contexto, benchmarks y licencia.
+No disponible. Este repositorio no es un modelo sino una coleccion de grafos para ComfyUI sobre modelos de terceros (Qwen-Image, Qwen-Image-Edit y FLUX), por lo que una comparativa en parametros, contexto o benchmarks no aplica.
+
+| Aspecto | AI-KSK/ksk-video-219-comfyui-workflows | Alternativas |
+|---|---|---|
+| Naturaleza | Grafos JSON + notas de tutorial para ComfyUI | No disponible |
+| Pesos incluidos | No | No disponible |
+| Parametros, contexto y licencia del modelo base | No aplica (no distribuido) | No disponible |
+| Benchmarks | Ninguno | No disponible |
 
 ## Limitaciones y advertencias
 
-- Es un modelo en estado preview: la model card advierte que el grafo de repintado parcial es explicitamente experimental y orientado a futuras versiones.
-- La calidad se degrada a partir de aproximadamente 2 MP; se recomienda trabajar por debajo de ~1.5 MP.
-- Los artefactos en las manos son en parte un problema de entrenamiento del modelo base, no solo del flujo.
-- El repositorio no contiene pesos: es documentacion y JSON. Quien quiera ejecutarlo debe obtener el UNET, el text encoder y el VAE por su cuenta.
-- Licencia `other`: no es una licencia estandar; es necesario revisar los terminos del autor antes de un uso comercial.
-- Idioma declarado solo ingles; no hay evidencia de soporte multilingue en los prompts.
-- La model card incluye enlaces de afiliado y de referido (88API, RunningHub) que pueden generar comisiones al autor; no afectan al contenido tecnico pero conviene tenerlos en cuenta.
-- No se han publicado benchmarks ni metricas objetivas de calidad, por lo que las afirmaciones de rendimiento son cualitativas.
+- Sesgos conocidos: no disponibles; no hay documentacion al respecto en la informacion proporcionada.
+- Riesgo de alucinacion: no aplica en el sentido de texto generado, pero el riesgo de resultados visuales incorrectos recae en los modelos base de terceros, que no se examinan aqui.
+- Limitaciones de idioma: los metadatos declaran unicamente ingles (`en`) como idioma del repositorio.
+- La interfaz exacta entre grafos y pesos: los nodos resuelven los archivos por nombre exacto; renombrarlos o ubicarlos en otra subcarpeta rompe los cargadores, de forma silenciosa o con error segun el nodo. Es la causa mas frequente de fallo segun el autor.
+- Dependencia de version: un grafo que funciona en un build de ComfyUI puede fallar en otro sin que el JSON cambie, porque los resultados dependen del hardware y de las versiones de los nodos personalizados.
+- Restricciones de licencia: el contenido del repositorio (grafos y notas) es Apache-2.0 de AI-KSK, pero los modelos referenciados se rigen por sus propias condiciones y no se redistribuyen. Antes de un uso comercial hay que revisar la licencia de cada peso de terceros por separado.
+- La licencia del repositorio en Hugging Face figura como `other`, coherente con la mezcla anterior.
+- El repositorio registra 0 descargas y 0 likes, lo que conviene tener en cuenta al evaluar su soporte y mantenimiento.
+- Enlaces con fines de afiliacion: el autor incluye un enlace de referido a la plataforma 88API y declara que puede recibir comision por registros o compras.
 
 ## Enlaces
 
 - Repositorio en Hugging Face: https://huggingface.co/AI-KSK/ksk-video-219-comfyui-workflows
-- Video en YouTube: https://www.youtube.com/watch?v=L1Y2EPuuhoU
-- Video en Bilibili: https://www.bilibili.com/video/BV1EpDxBcEz4/
-- Workflow text-to-image en RunningHub: https://www.runninghub.ai/post/2072999136590602240?inviteCode=rh-v1111
-- Workflow image-to-image en RunningHub: https://www.runninghub.ai/post/2072999126557827072?inviteCode=rh-v1111
-- Workflow partial repaint en RunningHub: https://www.runninghub.ai/post/2072999136141811712?inviteCode=rh-v1111
-- Workflow tiled upscale en RunningHub: https://www.runninghub.ai/post/2072999135651078144?inviteCode=rh-v1111
-- Mirror en ModelScope: https://modelscope.cn/models/Sunjian520/ksk-video-219-comfyui-workflows
-- Workflow en Civitai (local redraw e inpainting): https://civitai.com/models/2619616
-- Workflow en Civitai (text-to-image): https://civitai.com/models/3067893
-- Recursos del creador en Quark: https://pan.quark.cn/s/f2b25509534c
-- Plataforma 88API (enlace de afiliado): https://88api.ai/sign-up?aff=usx3
+- Mirro en ModelScope: https://modelscope.cn/models/Sunjian520/ksk-video-219-comfyui-workflows
+- Tutorial en Bilibili (chino): https://www.bilibili.com/video/BV1EpDxBcEz4/
+- Tutorial en YouTube: https://www.youtube.com/watch?v=L1Y2EPuuhoU
+- Copia ejecutable en RunningHub 1: https://www.runninghub.ai/post/2072999126557827072?inviteCode=rh-v1111
+- Copia ejecutable en RunningHub 2: https://www.runninghub.ai/post/2072999135651078144?inviteCode=rh-v1111
+- Copia ejecutable en RunningHub 3: https://www.runninghub.ai/post/2072999136141811712?inviteCode=rh-v1111
+- Copia ejecutable en RunningHub 4: https://www.runninghub.ai/post/2072999136590602240?inviteCode=rh-v1111
+- Paquete en Quark drive: https://pan.quark.cn/s/f2b25509534c
+- Civitai, Anima Preview3 | Local Redraw & Inpainting Workflow: https://civitai.com/models/2619616
+- Civitai, Anima Preview 3: Text-to-Image Illustration (ComfyUI): https://civitai.com/models/3067893
+- Plataforma 88API (enlace de afiliacion): https://88api.ai/sign-up?aff=usx3

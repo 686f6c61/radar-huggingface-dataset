@@ -2,78 +2,89 @@
 
 ## Resumen
 
-`aivora-ai/mesola-en-fr-bidirectional` es un modelo publicado en Hugging Face por el usuario `aivora-ai` bajo licencia Apache 2.0. Por el identificador se infiere que esta orientado a traduccion o procesamiento bilingue entre ingles y frances en ambos sentidos ("en-fr-bidirectional"), aunque la model card no aporta ninguna descripcion funcional que lo confirme de forma explicita.
+Mesola EN-FR Bidirectional 1.0 es un modelo de traduccion automatica neuronal (NMT) bidireccional entre ingles y frances, desarrollado por aivora-ai y publicado en Hugging Face bajo licencia Apache 2.0. Resuelve el problema de traduccion EN→FR y FR→EN con un unico checkpoint de pesos compartidos, lo que simplifica el despliegue frente a mantener dos modelos separados. Su principal particularidad tecnica es que opera a nivel de bytes UTF-8 (vocabulario de 262 tokens) en lugar de usar tokenizacion BPE o a nivel de palabra, lo que elimina la dependencia de un tokenizador externo.
 
-La informacion disponible es minima: la model card se reduce a la declaracion de licencia (`apache-2.0`), sin datos sobre arquitectura, parametros, contexto, datos de entrenamiento ni evaluacion. El repositorio no registra descargas ni "likes" en el momento de la consulta y fue creado y actualizado en la misma fecha (16 de diciembre de 2026), lo que sugiere una publicacion reciente y sin adopcion documentada.
+Con 27.133.824 parametros entrenables y una arquitectura Transformer causal de 14 capas y 8 cabezas de atencion, el modelo se posiciona como una alternativa muy ligera para experimentacion con arquitecturas byte-level y para tareas de traduccion de texto corto o medio (hasta 320 tokens de longitud maxima de secuencia). La dimension del modelo es de 384 y la dimension de la capa feedforward es de 1.728.
 
-Su relevancia actual es, por tanto, limitada y de caracter preliminar: puede interesar como punto de partida para experimentos de traduccion EN-FR, pero no existe evidencia publicada que permita recomendarlo en produccion ni compararlo con alternativas consolidadas.
+Es relevante en la actualidad por su enfoque de tokenizacion libre de vocabulario subword, que simplifica el pipeline de inferencia y permite procesar cualquier cadena UTF-8 sin OOV (out-of-vocabulary). No obstante, la model card advierte explicitamente de que el modelo aun no ha sido publicado oficialmente y se encuentra en fase de entrenamiento, por lo que las cifras de rendimiento deben considerarse provisionales.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | no disponible |
-| Parametros totales | no disponible |
-| Parametros activos | no disponible |
-| Longitud de contexto | no disponible |
-| Tipos de cuantizacion | no disponible |
-| Idiomas soportados | no disponible (el identificador sugiere ingles y frances) |
+| Arquitectura | Transformer causal (14 capas, 8 cabezas, dim. 384, FFN 1.728) |
+| Parametros totales | 27.133.824 |
+| Parametros activos | No aplica (no es MoE) |
+| Longitud de contexto | 320 tokens (secuencia maxima) |
+| Tipos de cuantizacion | No disponible |
+| Idiomas soportados | Ingles (en) y frances (fr) |
 | Licencia | Apache 2.0 |
-| Formato de pesos | no disponible |
+| Formato de pesos | SafeTensors (`model.safetensors`) |
 
 ## Arquitectura y entrenamiento
 
-No se ha publicado informacion sobre la arquitectura del modelo en la model card ni en los metadatos de Hugging Face. No consta si se trata de un transformer encoder-decoder, un modelo decoder-only, un modelo de traduccion neuronal clasico o cualquier otra variante.
+El modelo emplea un Transformer causal construido sobre `TransformerEncoderLayer` de PyTorch, con 14 capas, 8 cabezas de atencion, dimension de modelo 384 y dimension feedforward de 1.728. Utiliza pesos de embedding compartidos entre entrada y salida, enmascaramiento de atencion causal y decodificacion autoregresiva voraz (greedy decoding). La entrada al modelo durante el entrenamiento se compone de un token de direccion, el texto fuente codificado como bytes UTF-8, un token separador y el texto objetivo.
 
-Tampoco hay datos sobre el corpus de entrenamiento, el numero de tokens procesados, la composicion del dataset, ni sobre si se aplicaron tecnicas de ajuste como RLHF, DPO o fine-tuning supervisado. La unica innovacion implicita en el nombre es la bidireccionalidad EN-FR, que no viene acompanada de descripcion tecnica alguna.
+El entrenamiento se realiza sobre el dataset paralelo `j0hngou/ccmatrix_en-fr`. Cada par de traduccion valido genera dos ejemplos de entrenamiento: uno para EN→FR y otro para FR→EN, de modo que ambas direcciones se aprenden con los mismos parametros y se seleccionan en inferencia mediante un token de direccion. La tokenizacion byte-level usa un vocabulario de 262 tokens, evitando cualquier unidad subword o de palabra. No se detalla en la informacion disponible el numero total de tokens de entrenamiento, la composicion del dataset ni si se aplicaron tecnicas de RLHF o DPO. La model card indica que el entrenamiento aun esta en curso.
 
 ## Capacidades
 
-- Traduccion o procesamiento bilingue ingles-frances en ambos sentidos: inferido unicamente del identificador del repositorio, no confirmado en la model card.
-- Generacion de texto: no disponible.
-- Razonamiento, codigo y matematicas: no disponible.
-- Soporte de tool calling o function calling: no disponible.
-- Soporte de agentes y razonamiento multi-paso: no disponible.
-- Capacidades multilingues mas alla de EN-FR: no disponible.
-- Modo de razonamiento explicito (etiquetas think), vision o audio: no disponible.
+- Traduccion automatica bidireccional entre ingles y frances (EN→FR y FR→EN) con un unico checkpoint.
+- Tokenizacion byte-level UTF-8, sin necesidad de tokenizador BPE o de palabras externo, y sin problemas de out-of-vocabulary.
+- Procesamiento de texto corto y medio, con secuencia maxima de 320 tokens.
+- Decodificacion autoregresiva voraz (greedy decoding) como unico modo de generacion documentado.
+- Seleccion de direccion de traduccion mediante token de direccion.
+- No soporta tool calling ni function calling.
+- No soporta modo agente ni razonamiento multi-paso.
+- No es un asistente conversacional de proposito general ni soporta combinaciones arbitrarias de idiomas.
 
 ## Casos de uso
 
-- Traduccion automatica EN-FR en entornos de investigacion: el modelo podria emplearse como base para experimentos de traduccion bidireccional, siempre que se valide previamente su calidad con un conjunto de evaluacion propio, dado que no hay benchmarks publicados.
-- Prototipado de pipelines de localizacion: util como componente inicial en pruebas de concepto de traduccion de documentacion tecnica entre ingles y frances, con revision humana obligatoria.
-- Generacion de pares paralelos sinteticos: si el modelo traduce de forma aceptable, podria usarse para aumentar corpus bilingues en tareas de entrenamiento de otros sistemas.
-- Preprocesado multilingue en buscadores: normalizacion o traduccion de consultas EN-FR en un sistema de recuperacion de informacion, sujeto a evaluacion previa de fidelidad.
-- Analisis comparativo academico: como objeto de estudio de modelos recientes con licencia permisiva y escasa documentacion, en trabajos sobre reproducibilidad en IA abierta.
-- Integracion en herramientas de edicion bilingue: asistencia a traductores humanos con sugerencias EN-FR, siempre en modo copiloto y con validacion posterior.
-
-En todos los casos, la ausencia de especificaciones y de evaluacion publicada obliga a realizar una validacion exhaustiva antes de cualquier uso real.
+- Traduccion de documentacion tecnica EN↔FR de longitud corta o media: el modelo procesa textos de hasta 320 tokens por secuencia, adecuado para parrafos, titulos y cadenas de interfaz.
+- Localizacion de cadenas de UI: la tokenizacion byte-level garantiza que cualquier cadena UTF-8 se codifica sin perdidas ni tokens desconocidos, util para cadenas candidatas con caracteres especiales.
+- Investigacion en arquitecturas byte-level de Transformer: con 27 millones de parametros y entrenamiento PyTorch, sirve como base reproducible para estudiar el efecto de la tokenizacion byte-level frente a subword en NMT.
+- Traduccion en pipelines de bajo coste computacional: el tamano reducido permite inferencia en CPU o en GPUs de consumo moderado para volumentes moderados de traduccion.
+- Ideal para entornos de experimentacion y prototipado rapido de sistemas de traduccion bilingue con un solo modelo en memoria.
+- Traduccion de logs o mensajes cortos en sistemas internos bilingues, al tener un modelo dedicado de 27M que no requiere levantar un LLM generalista de mayor tamano.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible.
+No se han publicado resultados de benchmarks en la informacion disponible. La model card define las metricas previstas (BLEU, chrF, TER, COMET) pero no aporta cifras, y advierte de que el modelo sigue en fase de entrenamiento.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible (se desconoce el numero de parametros).
-- GPU recomendadas: no disponible.
-- Compatibilidad con GPU de consumo: no determinable sin conocer el tamano del modelo.
-- Opciones de despliegue (vLLM, llama.cpp, Ollama, TGI): no disponible; depende del formato de pesos, que tampoco se especifica.
-- Latencia y throughput estimados: no disponible.
+- VRAM estimada para inferencia: no disponible en la informacion proporcionada; con 27,1 millones de parametros en pesos SafeTensors la huella de pesos es de aproximadamente 108 MB en fp32 (estimacion derivada del numero de parametros, no publicada por el autor).
+- GPU recomendadas: no especificadas por el autor; por tamano, cualquier GPU con mas de ~1 GB de VRAM disponible es suficiente para inferencia en precision completa.
+- Cabe en GPU de consumo: si, en cualquier GPU de consumo actual por el reducido tamano de parametros (no confirmado por benchmarks del autor).
+- Opciones de despliegue: la model card solo documenta inferencia en PyTorch; no se menciona soporte de vLLM, llama.cpp, Ollama ni TGI. Al usar SafeTensors y PyTorch, el despliegue natural es via `transformers`/PyTorch con el codigo de la model card.
+- Latencia y throughput: no disponibles.
 
 ## Comparativa con modelos similares
 
-No disponible. No se han proporcionado datos de arquitectura, tamano ni rendimiento que permitan establecer una comparacion fundamentada con alternativas de traduccion EN-FR como Helsinki-NLP/opus-mt-en-fr, M2M-100 o NLLB-200. Cualquier comparacion seria especulativa.
+No se han proporcionado datos de rendimiento para comparar cuantitativamente. A nivel estructural:
+
+| Modelo | Parametros | Contexto | Licencia | Enfoque |
+|---|---|---|---|---|
+| Mesola EN-FR Bidirectional 1.0 (aivora-ai) | 27.133.824 | 320 tokens | Apache 2.0 | Transformer causal byte-level, EN↔FR |
+| Modelos NMT bilingues estandar (p. ej. MarianMT/Opus-MT EN-FR; no aportados en la busqueda) | no disponible | no disponible | no disponible | Transformer seq2seq con tokenizacion subword |
+| LLMs generalistas multilingues (no incluidos en la informacion) | no disponible | no disponible | no disponible | Decoder-only de gran tamano, traduccion como subtarea |
+
+No se dispone de modelos comparables conmetricas verificables extraidas de la informacion proporcionada, por lo que la comparativa cuantitativa queda como no disponible.
 
 ## Limitaciones y advertencias
 
-- Ausencia total de documentacion tecnica: no se conocen arquitectura, parametros, contexto ni datos de entrenamiento.
-- Riesgo de alucinacion y de traducciones inexactas no evaluado: no hay benchmarks ni evaluacion cualitativa publicada.
-- Idiomas soportados no confirmados oficialmente; la hipotesis EN-FR proviene solo del nombre del repositorio.
-- Sin historial de adopcion: cero descargas y cero "likes" en el momento de la consulta, lo que impide contrastar su comportamiento con experiencias de terceros.
-- Licencia Apache 2.0: permisiva para uso comercial, pero al no existir documentacion sobre el origen de los datos de entrenamiento no puede garantizarse la ausencia de sesgos ni de problemas de propiedad intelectual en el corpus.
-- Publicacion muy reciente (16 de diciembre de 2026) sin actualizaciones posteriores registradas.
-- No apto para produccion sin una evaluacion independiente previa.
+- El modelo aun no ha sido publicado oficialmente: la model card avisa de que esta en fase de entrenamiento, por lo que los pesos disponibles pueden no ser definitivos.
+- Solo cubre ingles y frances; no es un asistente de proposito general ni soporta otros pares de idiomas.
+- Longitud de contexto limitada a 320 tokens; textos mas largos requieren segmentacion manual.
+- Decodificacion solo voraz (greedy); no hay beam search ni muestreo documentado, lo que puede penalizar la calidad frente a sistemas NMT con busqueda.
+- Tokenizacion byte-level implica secuencias mas largas en tokens para un mismo texto, lo que restringe aun mas el contenido util dentro de los 320 tokens.
+- Sesgos: no se documentan sesgos conocidos ni evaluaciones de sesgo; al entrenarse sobre CCMatrix EN-FR (corpus web ruidoso) puede heredar sesgos y artefactos de datos web.
+- Riesgo de alucinacion y errores de traduccion: no hay evaluacion publicada con BLEU/chrF/TER/COMET pese a declararlas como metricas.
+- Licencia Apache 2.0 permite uso comercial, pero al no haber modelo validado ni benchmarks, no se recomienda su uso en produccion sin evaluacion propia.
+- No dispone de soporte documentado para tool calling, agentes, vision ni audio.
 
 ## Enlaces
 
 - Hugging Face: https://huggingface.co/aivora-ai/mesola-en-fr-bidirectional
+- Dataset de entrenamiento: https://huggingface.co/datasets/j0hngou/ccmatrix_en-fr
+- No se han encontrado otros enlaces (paper, blog, repositorio o demo) en la informacion proporcionada.

@@ -2,87 +2,86 @@
 
 ## Resumen
 
-BLIP (Bootstrapping Language-Image Pre-training) es un modelo vision-lenguaje desarrollado por Salesforce Research, publicado en el paper arXiv:2201.12086. Esta ficha corresponde a la variante `blip-image-captioning-base`, un modelo de generacion de descripciones de imagenes (image captioning) con backbone ViT base, preentrenado sobre el conjunto de datos COCO.
+BLIP (Bootstrapping Language-Image Pre-training) es un modelo de visión-lenguaje desarrollado por Salesforce Research que unifica tareas de comprensión y generación entre imagen y texto. Esta ficha corresponde a la variante base con backbone ViT base, especializada en *image captioning* (generación de descripciones en inglés a partir de una imagen), y admite tanto generación condicional (dada la imagen más un prefijo de texto) como incondicional.
 
-El modelo resuelve el problema de generar texto descriptivo a partir de una imagen, tanto en modo incondicional (captions generados libremente) como condicional (dado un prefijo textual). Su relevancia radica en que unifica tareas de comprension y generacion vision-lenguaje en un unico framework, y su peso base lo hace viable en hardware consumer para tareas de inferencia.
+El repositorio analizado, `ExclusiveMoviesOfficial/blip-image-captioning-base`, es una réplica de los pesos de `Salesforce/blip-image-captioning-base` en la revisión `82a37760`, republicada por EXCLUSIVE MOVIES LTD. Según su propia model card, 8 archivos fueron verificados por sha256 y son idénticos bit a bit a los del repositorio original; el tamaño del repositorio es de 3,0 GB. No se ha entrenado, ajustado ni evaluado nada de forma adicional en esta copia.
 
-El repositorio analizado (`ExclusiveMoviesOfficial/blip-image-captioning-base`) es una copia byte a byte de los pesos de `Salesforce/blip-image-captioning-base` en la revision `82a37760796d32b1411fe092ab5d4e227313294b`, republicada por EXCLUSIVE MOVIES LTD sin entrenamiento, ajuste ni evaluacion adicional. La licencia es BSD-3-Clause.
+La relevancia de esta ficha es doble: por un lado, documenta un modelo clásico de referencia en captioning (publicado en arXiv:2201.12086) ampliamente usado como baseline; por otro, advierte de que el artefacto que se descarga desde este ID no es un modelo nuevo ni modificado, sino un espejo, por lo que para cualquier decisión técnica o de citación conviene referirse al repositorio de Salesforce.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Vision-Language Transformer (ViT base + transformer de texto, framework BLIP) |
-| Parametros totales | no disponible (tamano del repo: 2.0 GB) |
+| Arquitectura | Vision-Language Pre-training BLIP: backbone ViT base (imagen) + transformer de texto, con tareas de ITC, ITM y LM |
+| Parametros totales | no disponible |
 | Parametros activos | no aplica (no es MoE) |
 | Longitud de contexto | no disponible |
-| Tipos de cuantizacion | no disponible |
-| Idiomas soportados | ingles (en) |
+| Tipos de cuantizacion | no documentados; el repositorio incluye pesos en fp32 y se documenta el uso en fp16 (`torch.float16`) |
+| Idiomas soportados | ingles (segun el campo `languages: en` de la model card) |
 | Licencia | BSD-3-Clause |
-| Formato de pesos | safetensors / PyTorch (via transformers) y TensorFlow (tag tf) |
+| Formato de pesos | PyTorch (safetensors / binarios en LFS); tags de modelo: pytorch, tf; tamano del repo 3,0 GB |
 
 ## Arquitectura y entrenamiento
 
-BLIP es un framework de preentrenamiento vision-lenguaje que combina un codificador visual ViT base con un transformer de texto, disenado para transferir de forma flexible tanto a tareas de comprension como de generacion. La innovacion central del paper es el bootstrapping de captions: un captioner genera descripciones sinteticas a partir de pares imagen-texto ruidosos de la web y un filtro elimina las ruidosas, mejorando la calidad de la supervision sin necesidad de datos anotados manualmente.
+BLIP es un framework de preentrenamiento visión-lenguaje que combina un codificador visual ViT base con un transformer de texto multitarea, capaz de ejecutar tres objetivos complementarios: contrastivo imagen-texto (ITC), matching imagen-texto (ITM) e modelado de lenguaje (LM). Esta variante "base" corresponde a un checkpoint final ajustado para captioning sobre el dataset COCO, por lo que genera descripciones cortas en inglés a partir de una imagen.
 
-Segun el abstract del paper, BLIP logra resultados estado del arte en un amplio rango de tareas vision-lenguaje: +2.7% en recall@1 medio para recuperacion imagen-texto, +2.8% en CIDEr para image captioning y +1.6% en VQA score. Tambien demuestra capacidad de generalizacion zero-shot a tareas de video-lenguaje. Los detalles concretos de numero de tokens de entrenamiento, composicion del dataset y si hubo RLHF/DPO no estan disponibles en la informacion proporcionada. Esta variante concreta esta preentrenada sobre COCO con backbone ViT base.
+El entrenamiento se apoya en una técnica de *bootstrapping* de datos: un captioner genera subtítulos sintéticos sobre pares imagen-texto ruidosos procedentes de la web y un filtro descarta los de baja calidad, de modo que el modelo aprende a la vez de texto humano y de texto sintetizado y filtrado. Segun el resumen del articulo 2201.12086, este enfoque reporta mejoras de +2,7 % en recall@1 medio en recuperación imagen-texto, +2,8 % en CIDEr en captioning y +1,6 % en VQA score respecto al estado del arte anterior en el momento de su publicación. No se detalla en la información disponible el número de tokens de entrenamiento, la composición exacta del dataset ni si se aplicó RLHF o DPO.
 
 ## Capacidades
 
-- Generacion de descripciones de imagenes en modo incondicional (caption libre a partir de la imagen).
-- Generacion condicional: permite partir de un prefijo textual (por ejemplo "a photography of") para guiar el caption.
-- Comprension imagen-texto subyacente del framework BLIP (el paper reporta transferencia a recuperacion imagen-texto y VQA).
-- Capacidad zero-shot para tareas de video-lenguaje segun el paper.
-- Soporte de inferencia en CPU y GPU (float32 y float16 documentados en la model card).
-- No se documenta soporte de tool calling, function calling, agentes ni modo de razonamiento.
-- Capacidades multilingues: solo ingles segun el campo `languages`.
+- Generación de descripciones de imagen en inglés, en modo condicional (prefijo de texto + imagen) e incondicional (solo imagen).
+- Comprensión imagen-texto subyacente (objetivos ITC/ITM del pretraining), utilizable como base para recuperación imagen-texto o VQA por transferencia.
+- Especialización en tareas de captioning sobre escenas de COCO.
+- No incluye tool calling, function calling ni soporte de agentes.
+- No dispone de modo *thinking* ni de capacidades de audio.
+- Capacidad multilingüe limitada al inglés segun el campo `languages`.
 
 ## Casos de uso
 
-- Generacion automatica de texto alternativo (alt text) para imagenes en sitios web y aplicaciones de accesibilidad: el modelo produce captions descriptivos en ingles a partir de una imagen, integrable via `transformers` en un pipeline de procesamiento por lotes.
-- Indexacion y busqueda de bibliotecas de imagenes: generar captions para cada imagen de un catalogo permite construir indices textuales y habilitar busqueda semantica sobre contenido visual.
-- Etiquetado y moderacion de contenido en plataformas: los captions generados pueden alimentar sistemas de clasificacion o revision para detectar contenido inapropiado antes de publicacion.
-- Descripcion de imagenes en productos de comercio electronico: generar descripciones base para fichas de producto que luego se revisan o traducen manualmente.
-- Prototipado rapido de aplicaciones vision-lenguaje: al ser un modelo base ligero, sirve para validar pipelines de image-to-text antes de escalar a modelos mayores.
-- Enriquecimiento de datasets de entrenamiento: usar el captioner para generar descripciones sinteticas sobre imagenes sin anotar, replicando el mecanismo de bootstrapping del propio paper.
-- Analisis de contenido audiovisual: el paper reporta transferencia zero-shot a tareas de video-lenguaje, lo que permite experimentar con descripcion de fotogramas clave.
+- Etiquetado automático de catálogos de imágenes: generar pies de foto cortos en inglés para bibliotecas de activos y acelerar la indexación posterior.
+- Accesibilidad: producir texto alternativo básico para imágenes en documentos o páginas web en inglés.
+- Dataset augmentation: crear descripciones iniciales que luego se revisan o reescriben manualmente para construir conjuntos de entrenamiento propios.
+- Búsqueda visual: usar las descripciones generadas como índice textual que alimente un buscador semántico de imágenes.
+- Baseline de evaluación: servir como referencia de calidad de captioning frente a modelos propios o más recientes antes de invertir en un pipeline mayor.
+- Prototipado de asistentes visuales: validate rápidamente aplicaciones de generación de texto desde imagen en CPU o en una GPU de gama media, dado el tamaño moderado del checkpoint.
+- Moderación y clasificación de contenido: convertir imágenes en texto y aplicar sobre ese texto reglas de filtrado en inglés.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible para esta copia concreta. El paper original de BLIP reporta mejoras agregadas (+2.7% recall@1 medio en recuperacion imagen-texto, +2.8% CIDEr en captioning, +1.6% VQA score) frente a modelos previos, pero no se incluyen tablas numericas detalladas por benchmark en la informacion proporcionada.
+No se han publicado resultados de benchmarks en la información disponible para esta réplica. El artículo original de BLIP (arXiv:2201.12086) reporta mejoras agregadas sobre el estado del arte anterior (+2,7 % en recall@1 medio, +2,8 % en CIDEr y +1,6 % en VQA score), pero en la información proporcionada no se ofrece una tabla desglosada por benchmark comparable a MMLU, HumanEval o GSM8K, que además no son aplicables a un modelo de captioning.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible de forma explicita; el tamano del repo es de 2.0 GB, lo que orienta el orden de magnitud en precision completa.
-- GPU recomendadas: no se especifican en la informacion; la model card documenta ejecucion en CPU y en GPU con `float32` y `float16`.
-- Cabe en GPU consumer: si, el modelo base con backbone ViT base es de tamano moderado y la model card incluye ejemplos de ejecucion en `cuda` con `float16`, lo que reduce el uso de memoria.
-- Opciones de despliegue: `transformers` (PyTorch y TensorFlow, segun los tags `pytorch` y `tf`). No se documentan otras opciones como vLLM, llama.cpp, Ollama o TGI.
-- Latencia y throughput estimados: no disponibles.
+- VRAM estimada para inferencia: el repositorio ocupa 3,0 GB, por lo que en fp32 se requiere aproximadamente esa cifra de memoria; en fp16 se reduce a la mitad. Cabe en CPU y en GPU consumer.
+- GPU recomendadas: funciona en cualquier GPU CUDA moderna; en la model card se documenta uso en CPU, en GPU en precisión completa y en `float16`.
+- Cabe en GPU consumer: sí, en tarjetas con 4-6 GB de VRAM o más, y también en CPU.
+- Opciones de despliegue: `transformers` (clase `BlipProcessor` y `BlipForConditionalGeneration`) es la ruta documentada. No se dispone en la información de conversiones GGUF/llama.cpp, vLLM, TGI ni Ollama.
+- Latencia y throughput estimados: no disponible.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Rendimiento | Licencia | Disponibilidad |
+| Modelo | Arquitectura | Contexto | Rendimiento reportado | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| BLIP image-captioning-base (esta copia) | no disponible (repo 2.0 GB) | no disponible | no disponible en la informacion | BSD-3-Clause | Hugging Face (copia de ExclusiveMoviesOfficial) |
-| Salesforce/blip-image-captioning-base (fuente) | no disponible (repo 2.0 GB) | no disponible | mejoras reportadas en paper BLIP | BSD-3-Clause | Hugging Face (repositorio original) |
-| Salesforce/blip-image-captioning-large | no disponible | no disponible | no disponible | BSD-3-Clause | Hugging Face (variante large del mismo framework) |
+| BLIP base (esta réplica) | ViT base + transformer de texto | no disponible | Mejoras del paper: +2,8 % CIDEr en captioning | BSD-3-Clause | Hugging Face (réplica de Salesforce) |
+| Salesforce/blip-image-captioning-base | Idéntica | no disponible | Idéntico bit a bit a esta réplica | BSD-3-Clause | Hugging Face (origen) |
+| Alternativas de captioning | no disponible | no disponible | no disponible | no disponible | no disponible |
 
-La informacion proporcionada no incluye datos de rendimiento ni especificaciones detalladas de los modelos alternativos, por lo que la comparativa se limita a origen, licencia y disponibilidad.
+La información proporcionada no incluye datos de otros modelos comparables, por lo que no se ofrece una comparación cuantitativa adicional.
 
 ## Limitaciones y advertencias
 
-- Esta copia no fue entrenada, ajustada ni evaluada por el publicador; cualquier afirmacion de rendimiento corresponde a los autores originales de Salesforce y es verificable en el repositorio fuente.
-- Solo soporta ingles segun el campo `languages`; no hay soporte multilingue documentado.
-- Es un modelo base de captioning: no incorpora tool calling, agentes ni razonamiento multi-paso.
-- Riesgo de alucinacion y sesgos: no se documentan analisis especificos en la informacion disponible, pero al ser un modelo preentrenado sobre datos web y COCO, es esperable que herede sesgos de esos datos.
-- Restricciones de licencia: BSD-3-Clause permite uso comercial con atribucion y sin endoso; conviene revisar los terminos completos antes de produccion.
-- La longitud de contexto y los tipos de cuantizacion no estan documentados, lo que limita la planificacion de despliegue en entornos con restricciones de memoria.
-- El repositorio tiene pocas descargas (85) y cero likes en el momento de la consulta; para produccion se recomienda referenciar el repositorio original de Salesforce.
+- Esta réplica no fue entrenada, ajustada ni evaluada por EXCLUSIVE MOVIES LTD.; las afirmaciones sobre entrenamiento y rendimiento son de los autores originales.
+- Modelo especializado en inglés: no ofrece generación en castellano ni multilingüe.
+- Todo lo que no sea la model card es una copia: si se necesita trazabilidad, conviene usar el repositorio original de Salesforce y citar la revisión `82a37760796d32b1411fe092ab5d4e227313294b`.
+- Riesgo de alucinación y descripciones imprecisas propio de un captioner entrenado en COCO con frases cortas; las descripciones son brevess y no aptas para atribuciones finas.
+- Licencia BSD-3-Clause: permite uso comercial con las condiciones de la licencia (conservación del copyright y de la cláusula de no aval).
+- No dispone de tool calling, agentes ni contexto largo documentado; no debe seleccionarse para tareas conversacionales o de razonamiento.
+- En despliegue, fijar `torch_dtype` y dispositivo de forma explícita; la model card muestra ejemplos separados para CPU, fp32 en GPU y fp16.
 
 ## Enlaces
 
-- Repositorio Hugging Face (esta copia): https://huggingface.co/ExclusiveMoviesOfficial/blip-image-captioning-base
-- Repositorio fuente: https://huggingface.co/Salesforce/blip-image-captioning-base
+- Hugging Face (esta réplica): https://huggingface.co/ExclusiveMoviesOfficial/blip-image-captioning-base
+- Hugging Face (origen): https://huggingface.co/Salesforce/blip-image-captioning-base
 - Paper BLIP: https://arxiv.org/abs/2201.12086
-- Repositorio oficial de codigo: https://github.com/salesforce/BLIP
+- Repositorio oficial: https://github.com/salesforce/BLIP
 - Ficha de procedencia: https://huggingface.co/ExclusiveMoviesOfficial/blip-image-captioning-base/blob/main/MODEL_CARD_EXCLUSIVE_MOVIES.md

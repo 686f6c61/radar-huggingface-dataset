@@ -2,105 +2,90 @@
 
 ## Resumen
 
-NOVA-Spark-7-512 es un checkpoint experimental de tipo "pre-checkpoint" publicado por Cortex AI, un proyecto de fine-tuning independiente. El modelo parte de `google/gemma-4-E4B-it` y se ha continuado entrenando con 17 datasets orientados a tres dominios principales: conocimiento sobre animales, programación y uso de terminal. Se distribuye con licencia Apache 2.0 y pesos en formato safetensors, con un total de aproximadamente 7.996 millones de parámetros según los metadatos del Hub.
+NOVA-Spark-7-512 (101) es un checkpoint intermedio experimental publicado por Cortex AI, un proyecto independiente de desarrollo de modelos de lenguaje. Se construye como un adaptador PEFT (LoRA) sobre el modelo base google/gemma-4-E4B-it y forma parte de un proceso de entrenamiento por etapas cuyo objetivo declarado es mejorar razonamiento, programacion, resolucion de problemas tecnicos y retencion de conocimiento general.
 
-El modelo se presenta como un "any-to-any" en el Hub, aunque la model card no documenta capacidades multimodales específicas más allá de heredar la arquitectura del modelo base Gemma 4 E4B IT. El entrenamiento se realizó en Google Colab sobre una GPU NVIDIA Tesla T4 usando Unsloth como motor de fine-tuning, lo que indica un presupuesto computacional modesto y un enfoque de experimentación más que de producción.
+El checkpoint pertenece a la tercera etapa de la serie: la etapa 1 (Polar-Bear-N1) se centro en conocimiento animal, la etapa 2 (NOVA-Spark-7-0101-Early) amplio el foco a programacion y razonamiento tecnico, y esta etapa 3 actua como transicion hacia capacidades mas avanzadas. El autor lo etiqueta explicitamente como experimental, research y checkpoint intermedio, y advierte de que no formula afirmaciones de rendimiento sin evaluacion correspondiente.
 
-Es relevante ahora como ejemplo de fine-tuning comunitario sobre modelos abiertos de Google, pero debe tratarse con cautela: el propio autor lo describe como un checkpoint temprano, no una versión final, y no se han publicado evaluaciones ni benchmarks que validen sus capacidades.
+Es relevante ahora por su caracter abierto (licencia Apache 2.0, pesos en safetensors compatibles con transformers y PEFT) y porque documenta una estrategia de entrenamiento multi-etapa sobre un modelo Gemma 4 de la variante E4B, con un conjunto amplio de datasets destilados de modelos de codigo y razonamiento. El repositorio ocupa 16,0 GB y no presenta descargas ni evaluaciones publicadas en el momento de la consulta.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer (heredada de Gemma 4 E4B IT); detalles específicos no disponibles |
-| Parametros totales | 7.996.156.490 (~8B) |
-| Parametros activos | No disponible |
+| Arquitectura | Transformer (adaptador PEFT/LoRA sobre google/gemma-4-E4B-it) |
+| Parametros totales | No disponible (el recuento del repo no esta verificado; el autor indica que no debe inferirse el tamano de pesos a partir de el) |
+| Parametros activos | No disponible (no se indica que el modelo sea MoE) |
 | Longitud de contexto | No disponible |
-| Tipos de cuantizacion | No disponible (el repo solo contiene safetensors; no se publican versiones GGUF, AWQ ni GPTQ) |
-| Idiomas soportados | No disponible |
-| Licencia | Apache 2.0 |
-| Formato de pesos | Safetensors (tamaño del repo: 16,0 GB) |
+| Tipos de cuantizacion | No disponible (el autor menciona interes en GGUF, AWQ, GPTQ y EXL2 como trabajo futuro) |
+| Idiomas soportados | No disponibles en metadatos; las etiquetas mencionan ruso e ingles y capacidad multilingue |
+| Licencia | apache-2.0 |
+| Formato de pesos | safetensors (biblioteca PEFT) |
 
 ## Arquitectura y entrenamiento
 
-El modelo hereda la arquitectura del base `google/gemma-4-E4B-it`, un transformer de aproximadamente 8.000 millones de parámetros. La model card no detalla innovaciones arquitectónicas propias: el trabajo se centra en fine-tuning continuado sobre el checkpoint de Google. El pipeline declarado en el Hub es `any-to-any`, aunque no se especifican modalidades concretas (texto, visión, audio) más allá de lo que pueda aportar el modelo base.
+El modelo se distribuye como adaptador PEFT sobre el base google/gemma-4-E4B-it, es decir, un transformer de la familia Gemma 4 en su variante E4B. La model card no detalla la arquitectura interna del base, la longitud de contexto, el numero de parametros ni la configuracion exacta del adaptador (rango LoRA, modulo objetivo, hiperparametros). El pipeline declarado es any-to-any y las etiquetas incluyen image-text-to-text, lo que sugiere herencia de capacidades multimodales del modelo base, aunque no se documentan evaluaciones especificas.
 
-El entrenamiento se realizó con Unsloth sobre una NVIDIA Tesla T4 en Google Colab, lo que limita el alcance del ajuste. Se emplearon 17 datasets, muchos de ellos destilados de modelos propietarios y de otros modelos abiertos (Claude, GPT, GLM, DeepSeek, MiniMax), incluyendo conjuntos como `asparius/dolci-instruct-sft-opus5.5`, `TeichAI/Claude-Opus-4.6-Reasoning-887x`, `empero-ai/MiniMax-M3-70k-CodeMath` y `greghavens/glm-5.2-coding-and-debugging-traces`. El foco declarado son tres áreas: animales, código y terminal. No se reportan datos sobre número de tokens de entrenamiento, composición exacta de mezclas, uso de RLHF/DPO ni técnicas de decodificación especulativa.
+El entrenamiento se describe como un proceso de varias etapas con superconjuntos de datos por dominio. Para programacion y razonamiento tecnico se citan, entre otros, asparius/dolci-instruct-sft-opus5.5, PawanKrd/claude-fable-5-code, suayptalha/fable-5-claude-code, DSFFGFG456/fable-5-coding-and-debugging-traces, TeichAI/Claude-Opus-4.6-Reasoning-887x, TeichAI/claude-4.5-opus-high-reasoning-250x, clzoro/Claude-Distills, empero-ai/MiniMax-M3-70k-CodeMath, Schnuckade/MiniMax-M3-1.5k-Distilled, greghavens/glm-5.2-coding-and-debugging-traces y WithinUsAI/GPT_5.5_Distilled. Para conocimiento animal se citan Cipher-AI/Animal-Caption y Rapidata/Other-Animals-10, y como fuente adicional cortex-ai-nova/Insider-Nano. El propio autor aclara que estas fuentes corresponden al proyecto en su conjunto y no confirman que todos los datasets se hayan usado en este checkpoint concreto. No se documenta el numero de tokens de entrenamiento, la composicion detallada del dataset ni el uso de RLHF o DPO. Tampoco se describe ninguna innovacion tecnica especifica (decodificacion especulativa, atencion lineal, etc.).
 
 ## Capacidades
 
-- Generación de texto y conversación multi-turno, heredadas del modelo base Gemma 4 E4B IT.
-- Conocimiento y conversaciones sobre animales, según el foco declarado del entrenamiento.
-- Programación y tareas de código, con datasets específicos de coding y debugging traces.
-- Uso de terminal y conceptos de línea de comandos.
-- Razonamiento y trazas de razonamiento procedentes de datasets destilados de modelos como Claude Opus y GPT (etiquetas think en los datos de entrenamiento, no documentadas como funcionalidad verificada del modelo).
-- Soporte de tool calling y function calling: no disponible (no documentado en la model card).
-- Capacidades de agente y razonamiento multi-paso: no disponible (los tags incluyen "agent", pero no hay documentación técnica).
-- Capacidades multilingües: no disponible.
-- Capacidades multimodales (any-to-any): declaradas en el pipeline del Hub, sin documentación específica.
+- Generacion de texto conversacional y asistente (etiquetas conversational, chatbot, assistant).
+- Razonamiento logico y resolucion de problemas (tags reasoning, logical-reasoning, problem-solving).
+- Programacion: generacion de codigo, comprension de codigo y depuracion (tags code-generation, code-understanding, debugging).
+- Conocimiento tecnico y de terminal (etiquetas technical-reasoning, terminal).
+- Matematicas, declarado como objetivo asociado (tag mathematics); el autor lo situa tambien en el trabajo futuro.
+- Capacidad multilingue con mencion especifica de ruso e ingles en las etiquetas; los metadatos oficiales de idioma no estan disponibles.
+- Retencion de conocimiento animal y general procedente de las etapas anteriores del proyecto (tags animal-knowledge, knowledge-retention).
+- Capacidades any-to-any / image-text-to-text heredadas del base segun el pipeline declarado y las etiquetas; no se documentan ejemplos ni evaluaciones.
 
 ## Casos de uso
 
-- Asistente de programación en local: el modelo puede integrarse en editores o terminales para sugerir código y explicar errores, aprovechando los datasets de coding y debugging traces. Su tamaño (~8B) permite ejecutarlo en GPUs de consumo con cuantización.
-- Explicación de comandos de terminal: útil como ayuda interactiva para usuarios que aprenden bash o herramientas CLI, dado el foco declarado en terminal.
-- Chatbot divulgativo sobre animales: el foco en conocimiento animal permite desplegarlo como asistente temático en webs educativas o proyectos de divulgación.
-- Prototipado de agentes experimentales: los tags "agent" y "terminal" sugieren su uso como base para experimentos de agentes que ejecutan comandos, aunque sin garantías de fiabilidad en producción.
-- Fine-tuning posterior como punto de partida: al estar bajo Apache 2.0 y sobre Gemma 4, puede servir como checkpoint inicial para experimentos de la comunidad que quieran continuar el entrenamiento.
-- Evaluación comparativa de técnicas de destilación: los 17 datasets destilados lo convierten en un caso de estudio para investigar cómo afecta la mezcla de datos de distintos profesores al rendimiento final.
-- Investigación sobre fine-tuning de bajo coste: documenta un flujo completo (Unsloth + T4 + Colab) replicable por desarrolladores con recursos limitados.
+- Depuracion asistida de codigo: el adaptador se apoya en datos de trazas de depuracion (fable-5-coding-and-debugging-traces, glm-5.2-coding-and-debugging-traces) para analizar errores, proponer correcciones y explicar el fallo; su uso encaja con tareas puntuales de desarrollo donde el modelo base Gemma 4 E4B ya ofrece buen soporte de codigo.
+- Generacion de fragmentos de codigo y scripts tecnicos: util como asistente integrado en editores o pipelines internos para tareas de autocompletado y explicacion de funciones, siempre que se valide la salida por tratarse de un checkpoint intermedio.
+- Asistencia en tareas de terminal y operaciones: las etiquetas technical-reasoning y terminal sugieren uso para explicar comandos, construir scripts de shell y razonar sobre salidas de consola en entornos controlados.
+- Calibracion de problemas logicos y matematicos en investigacion: con tag logical-reasoning y problem-solving, puede emplearse en bancos de pruebas internos para medir el efecto de las etapas de entrenamiento sobre razonamiento basico.
+- Experimentacion con tecnicas PEFT y LoRA: al ser un adaptador PEFT sobre Gemma 4 E4B, es un caso directamente util para investigadores que quieran estudiar fusion de adaptadores, comparacion de checkpoints intermedios o tecnicas de entrenamiento continuado.
+- Prototipado de asistentes conversacionales multilingues (ruso/ingles segun etiquetas): permite probar flujos conversacionales basicos antes de migrar a un checkpoint final, siempre con supervisacion humana.
+- Investigacion sobre retencion de conocimiento entre etapas: la serie documenta el paso de conocimiento animal a programacion, por lo que el checkpoint sirve para estudiar olvido catastrofico o deriva de capacidades en procesos multi-etapa.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible.
+No se han publicado resultados de benchmarks en la informacion disponible. El autor advierte explicitamente de que no realiza afirmaciones de rendimiento sin evaluacion correspondiente.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia en FP16/BF16: aproximadamente 16 GB para los ~8B parámetros, más overhead de contexto (no confirmado por el autor).
-- VRAM estimada con cuantización de 8 bits: ~8-9 GB; con 4 bits: ~5-6 GB (estimaciones estándar para un modelo de 8B, no publicadas por el autor).
-- GPU recomendadas: NVIDIA A100 o H100 para entrenamiento; RTX 4090, RTX 3090 o GPUs con 16-24 GB para inferencia en precisión completa; GPUs de 8 GB en cuantización 4 bits.
-- Cabe en GPU de consumo: sí, en GPUs con 8-16 GB según cuantización, aunque el autor no ha publicado versiones cuantizadas.
-- Opciones de despliegue: vLLM, llama.cpp, Ollama o TGI son compatibles en teoría al ser un transformer estándar con safetensors, pero no hay versiones GGUF ni configuraciones probadas publicadas.
-- Latencia y throughput estimados: no disponibles.
+- VRAM estimada para inferencia: no disponible de forma fiable. El recuento de parametros del repo esta sin verificar y el autor indica que no se debe inferir el tamano de pesos ni la VRAM a partir de el. El unico dato objetivo es el tamano del repositorio: 16,0 GB.
+- GPU recomendadas: no disponibles; al depender de Gemma 4 E4B, las necesidades escalan con el base y el adaptador, pero no se proporcionan datos concretos.
+- Compatibilidad con GPU de consumo: no confirmada en la informacion disponible.
+- Opciones de despliegue: transformers con PEFT (biblioteca declarada), y despliegues basados en el ecosistema Gemma; el autor senala GGUF, AWQ, GPTQ y EXL2 como cuantizaciones de interes futuro, no disponibles en este checkpoint.
+- Latencia y throughput: no disponibles.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Licencia | Disponibilidad | Notas |
+| Modelo | Base / arquitectura | Parametros | Contexto | Licencia | Estado |
 |---|---|---|---|---|---|
-| NOVA-Spark-7-512 | ~8B | No disponible | Apache 2.0 | Hugging Face (0 descargas, 0 likes) | Checkpoint experimental, sin benchmarks |
-| google/gemma-4-E4B-it | ~8B (E4B) | No disponible | Gemma Terms (no Apache 2.0) | Hugging Face, ampliamente usado | Modelo base oficial de Google |
-| Llama 3.1 8B Instruct | 8B | 128K | Llama 3.1 Community License | Hugging Face, ecosistema maduro | Benchmarks públicos extensos |
-| Qwen 2.5 7B Instruct | 7B | 128K | Apache 2.0 | Hugging Face, ecosistema maduro | Buena cobertura multilingüe |
+| NOVA-Spark-7-512 (101) | Adaptador PEFT sobre gemma-4-E4B-it | No disponible | No disponible | Apache 2.0 | Checkpoint intermedio experimental |
+| NOVA-Spark-7-950 | Misma serie NOVA-Spark-7 (indicada como new_version) | No disponible | No disponible | Apache 2.0 (segun etiqueta del proyecto) | Version posterior referenciada |
+| google/gemma-4-E4B-it | Base original Gemma 4 E4B | No disponible en la informacion | No disponible en la informacion | No especificada en la informacion (la licencia del proyecto es Apache 2.0) | Modelo base oficial |
 
-La comparativa debe interpretarse con cautela: NOVA-Spark-7-512 no tiene evaluaciones publicadas, mientras que los modelos base y alternativas cuentan con benchmarks y adopción verificables. La licencia Apache 2.0 declarada por el autor puede entrar en conflicto con los términos del modelo base Gemma, algo que conviene verificar antes de uso comercial.
+No se dispone de datos de rendimiento comparativo entre estos modelos; la comparacion se limita a metadatos estructurales y de licencia. No se identifican en la informacion proporcionada otros modelos comparables fuera de la propia serie NOVA.
 
 ## Limitaciones y advertencias
 
-- Es un "early pre-checkpoint": el propio autor indica que no es la versión final y que habrá más entrenamiento, evaluación y optimización.
-- No hay benchmarks publicados, por lo que no se puede verificar su rendimiento frente al modelo base ni frente a alternativas.
-- Entrenado en una NVIDIA Tesla T4 con Unsloth en Colab, lo que sugiere un ajuste limitado en alcance y posible sobreajuste a los datasets destilados.
-- Los datos de entrenamiento provienen en gran parte de destilaciones de modelos propietarios (Claude, GPT), lo que puede introducir sesgos heredados y problemas de licencia de los datasets de origen.
-- Riesgo de alucinación no evaluado; al ser un fine-tuning sobre un modelo base, hereda los sesgos y errores del mismo.
-- La licencia Apache 2.0 declarada puede ser incompatible con los términos de uso de Gemma 4 E4B IT; conviene revisar antes de uso comercial.
-- Idiomas soportados no documentados; no se garantiza cobertura multilingüe.
-- Longitud de contexto no documentada; no se recomienda asumir ventanas largas sin verificación.
-- Cero descargas y cero likes en el Hub en el momento de la consulta: no hay evidencia de uso en la comunidad.
-- El pipeline "any-to-any" no está respaldado por documentación técnica de modalidades soportadas.
+- Checkpoint experimental e intermedio: el propio autor reconoce que su rendimiento puede variar segun la tarea, el prompt y el entorno de inferencia; no esta pensado como modelo de produccion.
+- Ausencia total de benchmarks: no hay evaluaciones publicadas que respalden capacidades concretas.
+- Sesgos conocidos: no documentados en la model card.
+- Riesgo de alucinacion: no cuantificado; al tratarse de un ajuste sobre datos destilados de terceros (Claude, GPT, MiniMax, GLM, etc.), existe riesgo de amplificar sesgos o errores presentes en esas fuentes.
+- Ambiguedad de datos de entrenamiento: el autor advierte de que las fuentes listadas son del proyecto y no confirman que se usaran en este checkpoint concreto.
+- Soporte de idiomas: no disponible en metadatos oficiales; las etiquetas mencionan ruso e ingles, pero no hay evaluaciones ni confirmacion.
+- Longitud de contexto no documentada, lo que impide recomendarlo para tareas de contexto largo sin verificacion previa.
+- Restriccion de licencia: el proyecto declara Apache 2.0, pero las condiciones del modelo base Gemma 4 E4B no se detallan en la informacion proporcionada y deben revisarse antes de uso comercial.
+- Recuento de parametros no verificado, por lo que no es posible calcular requisitos de memoria de forma fiable a partir de los datos del repo.
+- Cero descargas y 2 likes en el momento de la consulta: no existe validacion de la comunidad.
 
 ## Enlaces
 
 - Hugging Face: https://huggingface.co/cortex-ai-nova/NOVA-Spark-7-512
+- Perfil del autor en Hugging Face: https://huggingface.co/cortex-ai-nova
+- Contacto declarado por el autor (Telegram): https://t.me/alexsem_just
 - Modelo base: https://huggingface.co/google/gemma-4-E4B-it
-- Contacto del autor (Telegram): https://t.me/alexsem_just
-- Datasets citados en la model card:
-  - https://huggingface.co/datasets/asparius/dolci-instruct-sft-opus5.5
-  - https://huggingface.co/datasets/PawanKrd/claude-fable-5-code
-  - https://huggingface.co/datasets/suayptalha/fable-5-claude-code
-  - https://huggingface.co/datasets/DSFFGFG456/fable-5-coding-and-debugging-traces
-  - https://huggingface.co/datasets/TeichAI/Claude-Opus-4.6-Reasoning-887x
-  - https://huggingface.co/datasets/TeichAI/claude-4.5-opus-high-reasoning-250x
-  - https://huggingface.co/datasets/clzoro/Claude-Distills
-  - https://huggingface.co/datasets/empero-ai/MiniMax-M3-70k-CodeMath
-  - https://huggingface.co/datasets/Schnuckade/MiniMax-M3-1.5k-Distilled
-  - https://huggingface.co/datasets/greghavens/glm-5.2-coding-and-debugging-traces
-  - https://huggingface.co/datasets/WithinUsAI/GPT_5.5_Distilled
-  - https://huggingface.co/datasets/cortex-ai-nova/Insider-Nano

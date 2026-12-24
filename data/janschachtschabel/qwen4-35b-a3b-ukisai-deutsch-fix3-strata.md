@@ -2,102 +2,124 @@
 
 ## Resumen
 
-Qwen4-35B-A3B-UkisAI-Deutsch-Fix3-Strata es un paquete comunitario de adaptadores LoRA que se fusionan sobre una copia del tronco cuantizado en GGUF (esquema GSQ-RCO IQ3_S) del modelo ukisai/Swift-Qwen4-35B-A3B, un ajuste fino del Qwen4-35B-A3B original. Lo publica el usuario JanSchachtschabel y no entrena pesos nuevos: reutiliza tres adaptadores Apache-2.0 ya publicados (German-Fix, Multilingual-Fix y langleak-fix) y un script de fusión, con el objetivo de reducir la aparición de caracteres chinos, cirílicos y palabras en inglés dentro de respuestas en alemán.
+Qwen4-35B-A3B-UkisAI-Deutsch-Fix3-Strata es un paquete de adaptadores LoRA de comunidad, publicado por JanSchachtschabel, que se fusionan sobre una copia del tronco del modelo ukisai/Swift-Qwen4-35B-A3B en cuantizacion GSQ-RCO IQ3_S para el motor Strata. No se entrena ningun peso nuevo: el repositorio combina tres adaptadores Apache 2.0 ya publicados (Max77788990 German-Fix-LoRA, LPFchan Multilingual-Fix-LoRA y Baguvics langleak-fix-LoRA) junto con un script de fusion para Windows.
 
-El paquete está pensado para el motor Strata (Windows 0.2.33 o superior, engine 0.1.83+), que acepta la configuración resultante con una ventana de contexto de 1 millón de tokens. La fusión modifica 191 tensores (190 de atención/GDN más `output.weight`/`lm_head`) y deja 830 tensores byte-idénticos. El autor advierte explícitamente de que no existe medición con langleak-bench para esta cuantización concreta: los datos de fugas de idioma publicados en el repositorio hermano corresponden a la variante ISTA-DASLab y no son trasladables.
+El objetivo es corregir un fallo concreto: el modelo base, al responder en aleman, intercala caracteres chinos, caracteres cirilicos y palabras en ingles. Segun las mediciones del autor con langleak-bench 0.4.2 (estado `ranked`, 180 respuestas y 2 semillas, con thinking desactivado), las respuestas con script incorrecto o corruptas bajan de 81/180 a 3/180, y las que ademas incluyen palabras extranjeras pasan de 114/180 a 5/180, lo que supone un 95,6 % menos de respuestas con fuga.
 
-Es relevante porque documenta un caso real de deriva lingüística en modelos multilingües de gran tamaño y propone una solución reproducible y verificable (dry-run, `--verify`, SHA-256) sin reentrenamiento, aunque con un coste medible de rendimiento: entre un 7 % y un 8 % menos de tokens por segundo.
+Es relevante para quienes ya ejecutan Qwen4-35B-A3B en Strata en aleman y necesitan una salida limpia sin cambiar de cuantizacion. El coste medido es de aproximadamente un 5,5 % menos de tokens por segundo en respuestas de 1024 tokens (de 120,8 a 114,2 tok/s). El repositorio ocupa 0,1 GB y no contiene pesos completos, solo adaptadores y scripts.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | No disponible en la model card (el nombre del modelo y la referencia a tensores de atención y Gated-DeltaNet, GDN, apuntan a un transformer híbrido con capas de atención lineal; sin confirmar por el autor) |
-| Parametros totales | No disponible (el identificador indica 35B, dato no verificado en la model card) |
-| Parametros activos | No disponible (el identificador indica A3B, es decir, mezcla de expertos con unos 3B activos, dato no verificado en la model card) |
-| Longitud de contexto | 1.000.000 tokens (configuración aceptada por `strata serve --plan`) |
-| Tipos de cuantizacion | GGUF con esquema GSQ-RCO IQ3_S (tronco); adaptadores LoRA en F16 |
-| Idiomas soportados | Alemán (`de`) como idioma declarado; el propósito del paquete es precisamente suprimir fugas a chino, cirílico e inglés |
-| Licencia | Apache-2.0 |
-| Formato de pesos | GGUF (tronco cuantizado y adaptadores LoRA en GGUF); script de fusión en Python con numpy |
+| Arquitectura | Modelo base Qwen4-35B-A3B (nombre de variante A3B); proyecto de adaptadores LoRA fusionados sobre el tronco |
+| Parametros totales | No verificado por el recuento de parametros del autor; el identificador apunta a 35B (sin verificar) |
+| Parametros activos | No disponible (el identificador sugiere 3B activos, sin verificar) |
+| Longitud de contexto | 1M de tokens verificado con `strata serve --plan` sobre el paquete fusionado |
+| Tipos de cuantizacion | GSQ-RCO IQ3_S (unica incluida en este paquete) |
+| Idiomas soportados | Aleman (`de`) |
+| Licencia | Apache 2.0 |
+| Formato de pesos | GGUF (adaptadores en `.gguf`; merge en el tronco GGUF del modelo base) |
+| Tamano del repositorio | 0,1 GB |
+| Adaptadores incluidos | `Qwen4-35B-A3B-DE-LoRA-f16.gguf`, `qwen4-35b-a3b-multilingual-fix.gguf`, `Qwen4-35B-A3B-langleak-fix-LoRA-v1.0-F16.gguf` (aprox. 102 MB en total) |
+| Requisitos de ejecucion | Windows con Strata 0.2.33 o superior (engine 0.1.83+), Python 3.10+ con `numpy`; el merge no requiere GPU |
+| Descargas | 116 |
+| Likes | 0 |
 
 ## Arquitectura y entrenamiento
 
-No hay información sobre la arquitectura interna del modelo base en la model card proporcionada. El documento menciona tensores de atención y de Gated-DeltaNet (GDN), lo que sugiere un diseño híbrido con capas de atención lineal, coherente con la familia Qwen4, pero el autor no detalla capas, dimensiones ni número de expertos. Tampoco se indican datos de entrenamiento del modelo base: ni número de tokens, ni composición del dataset, ni si hubo RLHF o DPO.
+El paquete no entrena de cero: parte del modelo base ukisai/Swift-Qwen4-35B-A3B (finetuning de Qwen/Qwen4-35B-A3B, Apache 2.0) y de su cuantizacion GGUF GSQ-RCO IQ3_S de ukisai. Sobre una copia del tronco cuantizado se fusionan tres adaptadores ya publicados. German-Fix y langleak-fix modifican los mismos 190 tensores de atencion y GDN (Gated DeltaNet), mientras que Multilingual-Fix incide solo en `output.weight` (`lm_head`) para atenuar escrituras de alfabetos extranjeros.
 
-Lo que sí está documentado es el proceso de construcción del paquete: se parte de una copia del tronco `ukisai/Swift-Qwen4-35B-A3B-GSQ-RCO-GGUF` en IQ3_S y se fusionan tres adaptadores LoRA Apache-2.0. El adaptador German-Fix aporta proyecciones de atención y GDN entrenadas con pares de preferencia en alemán y proporciona el script de fusión; Multilingual-Fix actúa únicamente sobre `output.weight` (`lm_head`) para amortiguar alfabetos ajenos; langleak-fix incide sobre las mismas 190 proyecciones de atención y GDN. German-Fix y langleak-fix modifican exactamente los mismos 190 tensores, por lo que su combinación es una composición local, no un arreglo oficial de Qwen ni de Strata. La verificación técnica reportada: 830 tensores sin tocar byte-idénticos y 191 modificados tras el merge con `--verify`.
+No hay informacion disponible sobre el numero de tokens de entrenamiento, la composicion del dataset, ni si hubo RLHF o DPO en el modelo base ni en los adaptadores. Como innovacion tecnica destacable del proceso, el merge se realiza con `--verify` y un dry-run previo: segun el autor, 830 tensores quedan byte-identicos y 191 cambian, el pack se reconstruye y la configuracion resultante se valida con 1M de contexto. El starter llama a `strata serve --config ... --port 8080` sin fijar version de engine, de modo que Strata repara rutas obsoletas tras actualizaciones.
 
 ## Capacidades
 
-- Generación de texto en alemán con supresión de caracteres chinos, cirílicos y palabras en inglés, que es el objetivo declarado del paquete.
-- Razonamiento y generación de código heredados del modelo base Qwen4-35B-A3B (no detallados en la model card).
-- Ventana de contexto de hasta 1 millón de tokens según la configuración aceptada por Strata.
-- Fusión reproducible de adaptadores LoRA mediante script con dry-run, verificación `--verify`, comprobación SHA-256 y descarga con reanudación.
-- Despliegue local mediante `strata serve --config ... --port 8080` en Windows.
-- Capacidad de razonamiento configurable: la model card menciona que el "reasoning effort" puede influir en la tasa de tokens.
-- No se documentan tool calling, function calling, modo agente, visión, audio ni otras capacidades especiales.
+- Generacion de texto en aleman con reduccion drastica de caracteres chinos, caracteres cirilicos y palabras en ingles en la respuesta.
+- Razonamiento con thinking opcional (los benchmarks del paquete se hicieron con thinking desactivado; una prueba con thinking activado paso de 1/3 con CJK a 0/3).
+- Tool calling: las 12 comprobaciones de herramienta del banco pasan tanto en original como con Fix3.
+- Generacion de codigo: las 10 comprobaciones de codigo pasan en ambos casos.
+- Capacidades de seguimiento de instrucciones y reglas de hilo (thread-rule) reforzadas: de 114/180 a 6/180 respuestas afectadas en el banco.
+- Multilingue de partida (el adaptador Multilingual-Fix existe para contener fugas), aunque la model card solo declara aleman como idioma soportado.
+- No hay informacion disponible sobre vision, audio u otras modalidades en esta ficha.
 
 ## Casos de uso
 
-- Atención al cliente en alemán: el paquete está diseñado para evitar que las respuestas en alemán deriven a caracteres chinos o cirílicos, un fallo visible y desconcertante en producción; con 1 millón de tokens de contexto puede mantener conversaciones multi-turno muy largas con historial extenso.
-- Generación de documentación técnica en alemán: al reducir la mezcla de palabras en inglés dentro de textos alemanes, resulta adecuado para manuales, fichas de producto y documentación interna donde la pureza terminológica importa.
-- Despliegue local en estación de trabajo Windows: el flujo de instalación con `install.bat`, verificación SHA-256 y arranque mediante `strata serve` permite montar un servidor local en el puerto 8080 sin infraestructura en la nube.
-- Evaluación de deriva lingüística: el paquete sirve como caso de estudio reproducible para medir fugas de idioma con langleak-bench, comparando el tronco original frente al fusionado, siempre que se mida sobre esta cuantización concreta.
-- Integración en pipelines de procesamiento de texto alemán de gran volumen: con contexto de 1 millón de tokens puede procesar documentos completos o lotes largos en una sola pasada, aceptando la pérdida de aproximadamente un 7-8 % de tokens por segundo.
-- Investigación sobre composición de LoRA: los scripts y la verificación de tensores permiten estudiar cómo se combinan adaptadores que tocan los mismos parámetros (German-Fix y langleak-fix comparten 190 tensores) y qué efecto tiene cada uno.
-- Prototipado de asistentes en alemán con razonamiento ajustable: el parámetro de esfuerzo de razonamiento permite equilibrar calidad y velocidad según la tarea.
+- Atencion al cliente en aleman: conversaciones multiturno con vocabulario tecnico aleman en las que las fugas de alfabeto CJK rompen la credibilidad; el paquete reduce esos casos del 37,6-52,6 % al 0,4-4,8 %.
+- Educacion y material didactico germanoparlante: prompts como "Erstelle eine Unterrichtsplanung fur Bruchrechnung" provocaban mezcla de idiomas; tras la fusion, tres ejecuciones con thinking no produjeron CJK.
+- Generacion de codigo con comentarios en aleman: las 10 pruebas de codigo pasan en ambas variantes, y la salida alemán limpia evitar caracteres extranos en ficheros destino.
+- Pipelines con tool calling en aleman: las 12 pruebas de herramientas son 12/12 antes y despues, por lo que el paquete es apto para agentes que invocan APIs.
+- Sistemas de documentacion corporativa alemana con tramas largas: la validacion con 1M de contexto permite resumir manuales o expedientes largos sin deriva de idioma.
+- Despliegue local en Windows con Strata: el instalador automatiza la sustitucion del tronco por una copia fusionada, lo que simplifica distribuir una instancia en un puesto de trabajo sin GPU dedicada al merge.
+- Evaluaciones de calidad linguistica: el bench langleak-bench 0.4.2 y los ficheros de resultados (`results/ukisai_original/`, `results/ukisai_langfix3/`) permiten reproducir la comparativa antes y despues.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la información disponible.
+Mecer de langleak-bench 0.4.2, estado `ranked`, 180 respuestas, 2 semillas, peticiones identicas, thinking desactivado, cuantizacion UkisAI GSQ-RCO IQ3_S:
 
-El autor indica explícitamente que no existe medición con langleak-bench para esta cuantización UkisAI; las cifras de 98/180 a 8/180 que aparecen en el repositorio hermano corresponden a la cuantización ISTA-DASLab y no deben trasladarse a este modelo. El único dato de rendimiento reportado es la tasa de decodificación: en el informe de referencia de la cuantización IQ3_S baja de 196 a 182 tok/s (aproximadamente un 7 %), y en comparación directa se situó entre un 7 % y un 8 % por debajo de la variante sin fusionar.
+| Metrica | Original | Con Deutsch Fix3 |
+|---|---:|---:|
+| Script incorrecto o corrupto | 81/180 (37,6-52,6 %) | 3/180 (0,4-4,8 %) |
+| Incluye palabras extranjeras | 114/180 (55,8-70,4 %) | 5/180 (0,9-6,4 %) |
+| Thread-rule | 114/180 | 6/180 (1,2-7,1 %) |
+| Controles de codigo | 10/10 | 10/10 |
+| Controles de idioma | 30/30 | 30/30 |
+| Controles de nombres | 9/10 | 10/10 |
+| Controles de herramientas | 12/12 | 12/12 |
+
+Reduccion de respuestas con fuga: 109 menos, un -95,6 %.
+
+Rendimiento en tokens, mismos prompts, thinking desactivado, temperatura 0:
+
+| Medicion | Original | Con Deutsch Fix3 |
+|---|---:|---:|
+| 1024 tokens (mediana) | 8,54 s / 120,8 tok/s | 9,04 s / 114,2 tok/s |
+| Respuestas cortas (mediana) | 1,57 s / 89,3 tok/s | 2,16 s / 84,3 tok/s |
+
+La caida de velocidad en 1024 tokens es de alrededor del 5,5 %. Las cifras de respuestas cortas tienen longitudes distintas y el autor las presenta como orientativas; el esfuerzo de razonamiento y la longitud del prompt influyen en el resultado.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible en la model card. El tamaño del repositorio es de 0,1 GB, pero corresponde únicamente a los adaptadores y scripts, no a los pesos del modelo.
-- GPU recomendadas: no disponibles. El autor no especifica GPU soportadas por Strata para este paquete.
-- Compatibilidad con GPU de consumo: no disponible. La model card solo aclara que la fusión de adaptadores no necesita GPU; el despliegue del modelo sí requiere el motor Strata.
-- Almacenamiento: aproximadamente 18 GB libres para el proceso de fusión; los tres adaptadores suman unos 102 MB.
-- Opciones de despliegue: `strata serve --config ... --port 8080` sobre Windows con Strata 0.2.33 o superior (engine 0.1.83+). No se mencionan vLLM, llama.cpp, Ollama ni TGI.
-- Latencia y throughput: decodificación de 182 tok/s en el informe de referencia de la cuantización IQ3_S, frente a 196 tok/s sin los adaptadores; se recomienda contar con un 7-8 % menos de tokens por segundo.
-- Requisitos de software: Python 3.10+ con numpy para la fusión.
+- El merge de adaptadores no necesita GPU: requiere Windows con Strata 0.2.33+ (engine 0.1.83+), Python 3.10+ con `numpy` y aproximadamente 18 GB de espacio libre en disco.
+- La VRAM de inferencia no esta indicada en la informacion disponible; como orientacion basada en el repositorio, no se debe inferir tamano de pesos ni VRAM a partir del recuento de parametros del identificador.
+- GPU recomendadas: no disponible para este paquete; el autor solo documenta el merge local y `strata serve --config ... --port 8080`.
+- Compatibilidad con GPU de consumo: no disponible.
+- Opciones de despliegue documentadas: Strata 0.2.33+ en Windows con el tronco base `qwen4-35b-a3b-ukisai-gsq-rco-iq3_s`; no se mencionan vLLM, llama.cpp, Ollama ni TGI.
+- Latencia y throughput medidos solo en el banco del autor: 8,54-9,04 s para 1024 tokens (120,8 frente a 114,2 tok/s) y 1,57-2,16 s en respuestas cortas, con thinking desactivado.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parámetros | Contexto | Licencia | Notas |
-|---|---|---|---|---|
-| Qwen4-35B-A3B-UkisAI-Deutsch-Fix3-Strata (este) | No disponible (identificador 35B-A3B) | 1.000.000 tokens | Apache-2.0 | Adaptadores fusionados sobre tronco GSQ-RCO IQ3_S de UkisAI; sin medición de fugas en esta cuantización |
-| Qwen4-35B-A3B-Deutsch-Fix3-Strata (ISTA-DASLab) | No disponible | No disponible | Apache-2.0 | Variante hermana sobre cuantización ISTA-DASLab; dispone de medición langleak-bench (98/180 a 8/180) |
-| ukisai/Swift-Qwen4-35B-A3B-GSQ-RCO-GGUF | No disponible | No disponible | Apache-2.0 | Tronco base sin adaptadores; referencia de 196 tok/s frente a 182 tok/s con adaptadores |
-| Qwen/Qwen4-35B-A3B | No disponible | No disponible | No disponible | Modelo original de Qwen, citado como origen de la cadena de ajustes |
+No disponible: el repositorio solo describe una variante alternativa del mismo autor y la cuantizacion de partida.
 
-No se dispone de datos para comparar rendimiento en benchmarks frente a alternativas de la misma categoría.
+| Variante | Cuantizacion | Medicion de fugas | Licencia |
+|---|---|---|---|
+| Qwen4-35B-A3B-UkisAI-Deutsch-Fix3-Strata (este) | UkisAI GSQ-RCO IQ3_S | 81/180 -> 3/180; 114/180 -> 5/180 | Apache 2.0 |
+| Qwen4-35B-A3B-Deutsch-Fix3-Strata | ISTA-DASLab GSQ-RCO IQ3_S | 98/180 -> 8/180 | Apache 2.0 |
+| Swift-Qwen4-35B-A3B (tronco sin adaptadores) | GSQ-RCO IQ3_S | Referencia 81/180 script; 114/180 con palabras extranjeras | Apache 2.0 |
+| mantrakp/Ardia-Swift-Qwen4-35B-A3B-Browser (adapter del mismo base_model) | No disponible | No disponible | No disponible |
 
 ## Limitaciones y advertencias
 
-- No existe medición con langleak-bench para esta cuantización; la eficacia del arreglo de fugas de idioma está sin cuantificar en este paquete concreto.
-- German-Fix y langleak-fix modifican los mismos 190 tensores de atención y GDN, por lo que la combinación es una composición local y no un arreglo oficial de Qwen, UkisAI ni Strata.
-- El paquete no contiene pesos nuevos: todo el comportamiento proviene de los adaptadores publicados por terceros.
-- Pérdida de rendimiento de aproximadamente un 7-8 % en tokens por segundo; el esfuerzo de razonamiento puede alterar además la tasa.
-- Dependencia exclusiva del motor Strata en Windows (0.2.33 o superior, engine 0.1.83+); no se documentan alternativas de despliegue.
-- Idioma declarado únicamente alemán (`de`); no se documenta comportamiento en otros idiomas.
-- Riesgo de alucinación no evaluado en la model card.
-- Sesgos conocidos: no documentados.
-- Licencia Apache-2.0 para el modelo Qwen4, el ajuste de UkisAI, los tres adaptadores y el script de fusión; las atribuciones figuran en el fichero NOTICE.
-- El repositorio tiene 0 descargas y 0 likes en el momento de la consulta, por lo que no hay validación de la comunidad.
-- El alcance del recuento de parámetros no está verificado; no debe inferirse tamaño de pesos ni VRAM a partir de él.
+- No contiene pesos nuevos: el resultado depende de que el tronco base y la cuantizacion UkisAI GSQ-RCO IQ3_S esten disponibles. La combinacion de los tres adaptadores es una composicion local, no un arreglo oficial de Qwen ni de Strata.
+- German-Fix y langleak-fix modifican los mismos 190 tensores de atencion y GDN, por lo que la fusion suma dos correcciones sobre una misma capa y no se documenta su interaccion teorica.
+- Las mediciones corresponden solo a esa cuantizacion; las cifras del repositorio hermano (98/180 -> 8/180) corresponden a la cuantizacion ISTA-DASLab y no se deben trasladar.
+- El banco usa thinking desactivado; la unica prueba con thinking activado es un ejemplo de un prompt con tres ejecuciones por variante, con 1/3 con CJK frente a 0/3.
+- El banco original incluyo una respuesta con razonamiento activado, segun advierte el autor.
+- El coste medido es de un 5,5 % menos de tokens por segundo en 1024 tokens; las cifras de respuestas cortas no son comparables por diferencias de longitud.
+- El proceso exige Windows y Strata 0.2.33+; no hay soporte documentado para otros motores de inferencia.
+- La model card declara solo `de` como idioma; la capacidad multilingue no esta garantizada y la correccion del adaptador Multilingual-Fix se limita a atenuar alfabetos ajenos, no a mejorar el multilingue.
+- Riesgo de alucinacion y sesgos conocidos: no hay evaluacion publicada por el autor en la informacion disponible.
 
 ## Enlaces
 
-- Paquete en Hugging Face: https://huggingface.co/JanSchachtschabel/Qwen4-35B-A3B-UkisAI-Deutsch-Fix3-Strata
-- Variante ISTA-DASLab con medición de fugas: https://huggingface.co/JanSchachtschabel/Qwen4-35B-A3B-Deutsch-Fix3-Strata
-- Artículo en Medium: https://medium.com/@janschachtschabel/when-qwen4-answers-in-german-and-suddenly-writes-chinese-characters-a-strata-update-9aa06be31fb3
+- Repositorio del paquete: https://huggingface.co/JanSchachtschabel/Qwen4-35B-A3B-UkisAI-Deutsch-Fix3-Strata
+- Variante con cuantizacion ISTA-DASLab y medicion de fugas: https://huggingface.co/JanSchachtschabel/Qwen4-35B-A3B-Deutsch-Fix3-Strata
+- Articulo del autor en Medium: https://medium.com/@janschachtschabel/when-qwen4-answers-in-german-and-suddenly-writes-chinese-characters-a-strata-update-9aa06be31fb3
 - Strata (motor): https://github.com/Niko1221/Strata
 - Qwen4 original: https://huggingface.co/Qwen/Qwen4-35B-A3B
 - Modelo base UkisAI Swift: https://huggingface.co/ukisai/Swift-Qwen4-35B-A3B
-- Cuantización GSQ-RCO de UkisAI: https://huggingface.co/ukisai/Swift-Qwen4-35B-A3B-GSQ-RCO-GGUF
-- German-Fix LoRA y script de fusión: https://huggingface.co/Max77788990/Qwen4-35B-A3B-German-Fix-LoRA
-- Multilingual-Fix LoRA: https://huggingface.co/LPFchan/Qwen4-35B-A3B-Multilingual-Fix-LoRA
-- langleak-fix LoRA: https://huggingface.co/Baguvics/Qwen4-35B-A3B-langleak-fix-LoRA
-- langleak-bench: https://github.com/baguvics/langleak-bench
+- Cuantizacion GSQ-RCO GGUF: https://huggingface.co/ukisai/Swift-Qwen4-35B-A3B-GSQ-RCO-GGUF
+- Adaptador German-Fix-LoRA (Max77788990): https://huggingface.co/Max77788990/Qwen4-35B-A3B-German-Fix-LoRA
+- Adaptador Multilingual-Fix-LoRA (LPFchan): https://huggingface.co/LPFchan/Qwen4-35B-A3B-Multilingual-Fix-LoRA
+- Adaptador langleak-fix-LoRA (Baguvics): https://huggingface.co/Baguvics/Qwen4-35B-A3B-langleak-fix-LoRA
+- Herramienta de medicion: https://github.com/baguvics/langleak-bench
+- Listado de adaptadores del modelo base: https://huggingface.co/models?other=base_model%3Aadapter%3Aukisai%2FSwift-Qwen4-35B-A3B

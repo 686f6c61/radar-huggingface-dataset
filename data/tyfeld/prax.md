@@ -2,52 +2,57 @@
 
 ## Resumen
 
-Prax es un modelo multimodal unificado desarrollado por el usuario tyfeld que aborda cinco tareas generativas de imagen y vídeo en un único pipeline: texto a vídeo, texto a imagen, imagen a vídeo, edición de imagen y edición de vídeo. Genera clips de 121 fotogramas a 832×480 y 24 fps (5 segundos) y se distribuye como un checkpoint conjunto de entrenamiento extremo a extremo (paso 2500) en el repositorio `tyfeld/Prax`, de 20,3 GB.
+Prax es un modelo multimodal unificado para generacion y edicion de video e imagen, desarrollado por el usuario tyfeld. Cubre cinco tareas en un mismo checkpoint: texto-a-video, texto-a-imagen, imagen-a-video, edicion de imagen y edicion de video, con una salida de 121 fotogramas a 832x480 y 24 fps (5 segundos) para las tareas de video.
 
-Su diseño sigue una arquitectura de dos etapas "plan-then-render". Un predictor de plan construido sobre Qwen3.5-4B con una cabeza de flow matching de 16 capas genera un plan visual de 512 dimensiones en un espacio latente nativo de 512; después, un renderizador basado en el DiT de Wan2.2-TI2V-5B y el codificador de texto UMT5-XXL materializa el vídeo o la imagen. El plan de vídeo emplea una disposición dispersa de fotogramas clave 1+2 (198 tokens independientemente de la longitud del clip), lo que desacopla el coste de planificación de la duración.
+El modelo emplea un diseno en dos etapas denominado plan-then-render. Un Plan Predictor combina el modelo de lenguaje Qwen3.5-4B con una cabeza de flow-matching de 16 capas que predice un plan visual de 512 dimensiones en un espacio latente native-512; a continuacion, un Video Renderer basado en Wan2.2-TI2V-5B (DiT) con codificador de texto UMT5-XXL renderiza el plan mediante muestreo UniPC, condicionando un diseno espacial compacto de 198 tokens independiente de la longitud del clip.
 
-Es relevante porque unifica generación y edición de vídeo e imagen en un solo modelo con pesos abiertos, evitando mantener pipelines separados para cada tarea. La información pública disponible es escasa: la model card describe arquitectura e inferencia, pero no incluye licencia, idiomas, benchmarks ni detalles del dataset de entrenamiento.
+Su relevancia radica en unificar generacion y edicion de imagen y video con un unico checkpoint de pesos abiertos y un layout temporal muy reducido (1+2 key frames), lo que mantiene el coste de computo del plan constante. El repositorio ocupa 20,3 GB y esta publicado en Hugging Face con fecha de creacion del 17 de diciembre de 2026.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Dos etapas: predictor de plan (Qwen3.5-4B + cabeza flow matching de 16 capas) y renderizador DiT (Wan2.2-TI2V-5B + UMT5-XXL) |
-| Parametros totales | No disponible (repo de 20,3 GB con pesos y código; componentes base Qwen3.5-4B y Wan2.2-TI2V-5B) |
-| Parametros activos | No aplica (no es MoE) |
-| Longitud de contexto | No disponible |
+| Arquitectura | Dos etapas: Plan Predictor (Qwen3.5-4B + cabeza flow-matching de 16 capas) y Renderer (DiT Wan2.2-TI2V-5B + UMT5-XXL) |
+| Parametros totales | No disponible (inferible ~4B en el plan predictor + ~5B en el renderer, sin cifra oficial publicada) |
+| Parametros activos | No disponible (no es MoE segun la informacion disponible) |
+| Longitud de contexto | No disponible (no se documenta ventana de contexto del modelo de lenguaje) |
 | Tipos de cuantizacion | No disponible |
 | Idiomas soportados | No disponible |
 | Licencia | No disponible |
-| Formato de pesos | No disponible (repositorio de 20,3 GB con código y pesos; se descarga con `hf download`) |
+| Formato de pesos | No especificado en la model card; el repositorio incluye codigo Python y pesos compatibles con PyTorch 2.6 (CUDA 12.4), transformers 5.x y diffusers 0.39 |
+
+Tamano del repositorio: 20,3 GB. Salida de video: 121 fotogramas, 832x480, 24 fps. Salida de imagen: no disponible la resolucion por defecto.
 
 ## Arquitectura y entrenamiento
 
-Prax combina dos componentes congelados de terceros con módulos propios entrenados de forma conjunta. El predictor de plan (`prax/models/predictor.py`) parte de Qwen3.5-4B y añade una cabeza de flow matching de 16 capas (`vit_head`) que predice un plan visual de 512 dimensiones en un espacio latente nativo de 512. Para vídeo, el plan sigue una disposición dispersa 1+2 de fotogramas clave con índices `[0, 0, 30, 60, 90, 120]` sobre un clip de 121 fotogramas, lo que produce 3 grupos temporales × 66 tokens espaciales = 198 tokens, independiente de la longitud del clip. En edición, el plan se condiciona sobre el plan del medio fuente mediante un mapa de alineación por token.
+La primera etapa, Plan Predictor, usa Qwen3.5-4B como modelo de lenguaje y codificador de vision, acoplado a una cabeza de flow-matching de 16 capas (`vit_head`) que predice un vector visual de 512 dimensiones en un espacio latente native-512. Para video, el plan se organiza en un layout disperso de 1+2 key frames con los indices temporales `[0, 0, 30, 60, 90, 120]` sobre un clip de 121 fotogramas: tres grupos temporales de 66 tokens espaciales cada uno, es decir, 198 tokens independientes de la longitud del clip. En las tareas de edicion, el plan se condiciona al plan del medio fuente mediante un mapa de alineacion por token (`per-token source-alignment map`).
 
-El renderizador (`prax/models/renderer.py`) usa el DiT de Wan2.2-TI2V-5B con el codificador de texto UMT5-XXL. El plan predicho se proyecta en claves de atención cruzada con RoPE temporal alineado a los fotogramas clave (`plan_time_rope`) y se muestrea con UniPC multistep con un desplazamiento de flujo dinámico dependiente del número de tokens, `α(N) = clip(1 + 0.65 log₂(N/256), 1, 8)` (aproximadamente 4,62 para un clip de 121 fotogramas a 832×480). Las fuentes de imagen entran como tokens de referencia y las de vídeo mediante una ruta fuente por posición. El checkpoint publicado corresponde al paso 2500 de entrenamiento conjunto extremo a extremo del modelo de 121 fotogramas. No se especifican número de tokens de entrenamiento, composición del dataset ni si hubo RLHF o DPO.
+La segunda etapa, Video Renderer, emplea el transformer DiT de Wan2.2-TI2V-5B junto al codificador de texto UMT5-XXL. El plan predicho se proyecta como claves de cross-attention con RoPE temporal alineado a los key frames (`plan_time_rope`), y se renderiza con muestreo multi-paso UniPC y un flow shift dinamico dependiente del numero de tokens, `alpha(N) = clip(1 + 0.65 log2(N/256), 1, 8)` (aproximadamente 4,62 para un clip de 121 fotogramas a 832x480). Las imagenes fuente entran como tokens de referencia y las fuentes de video lo hacen mediante una ruta de fuente por posicion.
+
+Los pesos del repositorio corresponden al checkpoint final entrenado de forma conjunta de extremo a extremo (step 2500) del modelo de 121 fotogramas. No se detalla en la informacion disponible el numero de tokens de entrenamiento, la composicion del dataset ni el uso de RLHF o DPO; los dos modelos base (Qwen3.5-4B y Wan2.2-TI2V-5B) se mantienen congelados y se descargan del Hub. Los valores por defecto de inferencia indican 20 pasos en el predictor (CFG 2.0 para T2V/T2I, guiado de edicion de tres ramas con source 1.5 e instruction 4.0) y 20-30 pasos en el renderer, con rho en [0.0, 0.3] para T2V y rho = 1.0 en edicion.
 
 ## Capacidades
 
-- Generación de vídeo a partir de texto: 121 fotogramas, 832×480, 24 fps (5 segundos).
-- Generación de imagen a partir de texto.
-- Generación de vídeo a partir de una imagen de primer fotograma.
-- Edición de imagen guiada por instrucción en lenguaje natural.
-- Edición de vídeo guiada por instrucción, con ruta fuente por posición.
-- Planificación visual explícita mediante un plan latente de 512 dimensiones, con control del muestreo temporal mediante el parámetro `rho` (0,0 maximiza movimiento; 0,3 favorece consistencia y calidad de imagen).
-- Guiado de tres ramas en edición: `v = v_u + s_src (v_s − v_u) + s_instr (v_f − v_s)`, con valores por defecto de 1,5 para fuente y 4,0 para instrucción.
-- Inferencia por API de Python (`PraxPipeline`) y por línea de comandos (`scripts/generate.py`, `scripts/edit.py`).
-- No se documentan capacidades de tool calling, agentes, razonamiento multi-paso ni modo de pensamiento.
+- Generacion de video texto-a-video: clips de 121 fotogramas a 832x480 y 24 fps (5 segundos).
+- Generacion de imagen texto-a-imagen.
+- Generacion de video imagen-a-video con condicionamiento por primer fotograma.
+- Edicion de imagen guiada por instruccion en lenguaje natural.
+- Edicion de video guiada por instruccion (por ejemplo, eliminar subtitulos), con preservacion de la fuente mediante plan alineado y ruta de fuente por posicion.
+- Guiado de edicion de tres ramas: `v = v_u + s_src (v_s - v_u) + s_instr (v_f - v_s)`.
+- Control de la coherencia temporal mediante el parametro rho del sampler del plan (rho = 0.0 favorece movimiento, rho = 0.3 favorece consistencia y calidad).
+- Soporte de semilla para reproducibilidad (`seed` en la API y en la CLI).
+- No se documentan capacidades de tool calling, function calling, agentes, vision comprensiva ni audio en la informacion disponible.
 
 ## Casos de uso
 
-- Generación rápida de clips para prototipado creativo: el pipeline `text_to_video` produce clips de 5 segundos a 832×480 y 24 fps con una sola llamada, útil para previsualizar ideas de guion o storyboards antes de una producción mayor.
-- Creación de imágenes de producto o ilustraciones: `text_to_image` con 66 tokens de plan y 20 pasos de renderizado permite generar imágenes fijas coherentes con la misma pila de modelos, sin mantener un pipeline de difusión separado.
-- Animación de imágenes fijas: `image_to_video` condiciona el primer fotograma y aplica una instrucción de movimiento ("la cámara hace zoom"), adecuado para animar fotografías, portadas o ilustraciones existentes.
-- Edición de imagen por instrucción: `edit_image` transforma una imagen fuente (por ejemplo, a estilo acuarela) con guiado de tres ramas que preserva la estructura de la fuente mediante `s_src = 1,5`.
-- Limpieza y retoque de vídeo: `edit_video` permite eliminar subtítulos o elementos no deseados en clips de hasta 121 fotogramas, con una ruta fuente por posición que mantiene la coherencia temporal.
-- Investigación en modelos generativos unificados: el código de `prax/models/` (predictor, renderizador, flow matching, shim de Qwen3.5) sirve como base reproducible para estudiar planificación latente y condicionamiento por RoPE temporal en generación de vídeo.
-- Generación de material para redes sociales: clips verticales u horizontales de 5 segundos generados por lotes mediante el script de línea de comandos con semillas fijas para reproducibilidad.
+- Prototipado rapido de clips publicitarios de 5 segundos: se genera texto-a-video a 832x480 y 24 fps con una sola llamada a `text_to_video`, util para maquetar ideas antes de producciones mas costosas.
+- Creacion de activos visuales fijos para webs y catálogos: la tarea texto-a-imagen produce imagenes directamente desde el mismo pipeline, evitando mantener un segundo modelo de difusion.
+- Animacion de fotografias existentes: con imagen-a-video y condicionamiento por primer fotograma se anima un still con instrucciones como "The camera slowly zooms in.".
+- Edicion de video para postproduccion ligera: `edit_video` permite eliminar subtitulos o modificar elementos de un clip de hasta 121 fotogramas manteniendo la estructura de la fuente.
+- Retoque de imagenes guiado por lenguaje: `edit_image` transforma una imagen segun una instruccion (por ejemplo, convertirla a estilo acuarela) sin mascaras manuales.
+- Generacion de variantes de una toma: el parametro rho del sampler del plan permite ajustar de forma directa el compromiso entre movimiento (rho = 0.0) y consistencia y calidad de imagen (rho = 0.3).
+- Investigacion sobre planificacion visual latente: el layout 1+2 key frames con 198 tokens independientes de la duracion del clip sirve como base para estudiar planificacion temporal reducida en modelos de video.
+- Integracion en pipelines internos mediante CLI (`scripts/generate.py`, `scripts/edit.py`), cargando copias locales de los modelos base con `--qwen_path` y `--wan_path`.
 
 ## Benchmarks y rendimiento
 
@@ -55,39 +60,38 @@ No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-- Entorno probado por el autor: Python 3.10, PyTorch 2.6 (CUDA 12.4), transformers 5.15, diffusers 0.39, sobre una única NVIDIA H20 de 96 GB o superior.
-- VRAM estimada: no disponible de forma explícita; el autor indica 96 GB+ en H20, por lo que no cabe en GPUs de consumo con la configuración por defecto.
-- GPU recomendadas: NVIDIA H20 (96 GB) como referencia probada; GPUs de centro de datos con 80-96 GB de VRAM son el objetivo razonable, aunque no se documentan pruebas en A100 ni H100.
-- No se documenta soporte para cuantización ni despliegue en GPUs de consumo (RTX 4090, etc.).
-- Opciones de despliegue: pipeline propio de Python (`PraxPipeline.from_pretrained`) y scripts de línea de comandos; no se mencionan vLLM, llama.cpp, Ollama ni TGI.
-- Latencia y throughput: no disponibles. Los valores por defecto son 20 pasos en el predictor y 20-30 pasos en el renderizador según la tarea.
-- Requiere descargar dos modelos base adicionales desde Hugging Face: `Qwen/Qwen3.5-4B` y `Wan-AI/Wan2.2-TI2V-5B-Diffusers`, o bien rutas locales mediante `--qwen_path` y `--wan_path`.
+- GPU recomendada: una NVIDIA H20-class con 96 GB o mas de memoria, segun la model card ("designed for ... on a single NVIDIA H20-class GPU (96 GB+)").
+- VRAM estimada para inferencia: no disponible de forma oficial. El repositorio ocupa 20,3 GB y el pipeline carga simultaneamente Qwen3.5-4B, Wan2.2-TI2V-5B con su VAE y UMT5-XXL, ademas de los activos de decoding a 121 fotogramas, lo que justifica el requisito de 96 GB+.
+- GPU consumer: no disponible en la documentacion. No se indica soporte en RTX 4090 ni en tarjetas de 24 GB; el autor solo documenta el perfil H20-class.
+- Opciones de despliegue: pipeline propio de Python (`prax.PraxPipeline`) sobre PyTorch 2.6 (CUDA 12.4), transformers 5.x y diffusers 0.39, con CLI en `scripts/generate.py` y `scripts/edit.py`, e IO de video via ffmpeg a traves de imageio-ffmpeg. No se mencionan vLLM, llama.cpp, Ollama ni TGI.
+- Latencia y throughput: no disponible. Los costes por defecto son 20 pasos en texto-a-video y texto-a-imagen, y 30 pasos en imagen-a-video y edicion (imagen o video).
+- Subsistema de planificacion: no es necesario un segundo paso adicional; el plan se genera con el predictor (20 pasos) y el renderer (20-30 pasos).
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Tareas | Licencia | Disponibilidad |
+| Modelo | Parametros | Contexto / salida | Tareas | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| Prax (tyfeld) | No disponible (base Qwen3.5-4B + Wan2.2-TI2V-5B) | No disponible | T2V, T2I, I2V, edición de imagen y vídeo | No disponible | Hugging Face (`tyfeld/Prax`) |
-| Wan2.2-TI2V-5B | 5B (DiT) | No disponible | T2V, I2V | No disponible en la informacion proporcionada | Hugging Face (`Wan-AI/Wan2.2-TI2V-5B-Diffusers`) |
-| Qwen3.5-4B | 4B | No disponible | LLM multimodal (componente del predictor) | No disponible en la informacion proporcionada | Hugging Face (`Qwen/Qwen3.5-4B`) |
+| Prax (este modelo) | No disponible oficialmente; componente Qwen3.5-4B + Wan2.2-TI2V-5B (~4B + ~5B) | Salida 121 frames, 832x480, 24 fps; contexto del LLM no disponible | T2V, T2I, I2V, edicion de imagen, edicion de video | No disponible | Hugging Face `tyfeld/Prax` (20,3 GB), descargas 0, likes 0 |
+| Wan2.2-TI2V-5B | 5B | No disponible en el material proporcionado | Texto-imagen-a-video y VAE/UMT5 base | No disponible en el material | Hugging Face `Wan-AI/Wan2.2-TI2V-5B-Diffusers` |
+| Qwen3.5-4B | 4B | No disponible en el material proporcionado | LLM y codificador de vision base | No disponible en el material | Hugging Face `Qwen/Qwen3.5-4B` |
 
-No se dispone de datos de benchmarks ni de licencias de los modelos comparables en la información proporcionada, por lo que la comparación se limita a componentes y cobertura de tareas.
+Los dos modelos comparables son precisamente los componentes base congelados de Prax; no hay comparativa publicada con otros sistemas de edicion unificada en la informacion disponible.
 
 ## Limitaciones y advertencias
 
-- La información pública es muy escasa: no hay licencia declarada, lo que impide confirmar si el uso comercial está permitido.
-- No se documentan idiomas soportados; el codificador de texto es UMT5-XXL, pero no se especifica cobertura multilingüe verificada.
-- No hay benchmarks publicados, por lo que no se puede evaluar la calidad frente a alternativas.
-- El modelo está entrenado para clips de 121 fotogramas a 832×480 y 24 fps; no se documenta comportamiento fuera de esa configuración.
-- El despliegue requiere una GPU de 96 GB o superior según las pruebas del autor, lo que excluye GPUs de consumo en la configuración por defecto.
-- Depende de dos modelos base externos (`Qwen/Qwen3.5-4B` y `Wan-AI/Wan2.2-TI2V-5B-Diffusers`) cuyas licencias y condiciones deben verificarse por separado.
-- Riesgo de alucinación visual y de artefactos temporal en vídeo: no se documentan métricas de fidelidad ni evaluaciones humanas.
-- El checkpoint corresponde al paso 2500 de un entrenamiento conjunto; no se especifica si es el estado final o intermedio.
-- No se documentan sesgos conocidos.
-- Requiere `transformers >= 5.x` para el modelado de Qwen3.5, lo que puede limitar la compatibilidad con entornos existentes.
+- La longitud de video esta acotada a 121 fotogramas (5 segundos a 24 fps) y la resolucion de salida documentada es 832x480; el codigo de edicion de video carga el fuente con `max_frames=121`, `resolution=640` y `fps=24.0`.
+- No hay datos de licencia en la model card: el uso comercial no puede verificarse y debe considerarse no permitido hasta confirmacion del autor y de las licencias de los modelos base (Qwen3.5-4B y Wan2.2-TI2V-5B).
+- No se documentan resultados de benchmarks cuantitativos; las afirmaciones de calidad de salida no estan respaldadas por metricas publicas.
+- El modelo depende de dos modelos base descargados del Hub; cualquier restriccion de licencia de esos modelos puede propagarse.
+- Requiere `transformers >= 5.x` para el modelado de Qwen3.5, lo que puede provocar incompatibilidades con entornos fijados a versiones anteriores.
+- La model card no detalla composicion del dataset ni filtros de contenido; el riesgo de sesgos y alucinaciones en las descripciones generadas no puede evaluarse con los datos disponibles.
+- El layout del plan (198 tokens, 3 grupos temporales) es fijo; no se describe soporte para videos mas largos que 121 fotogramas.
+- El requisito de hardware indicado (H20-class, 96 GB+) es elevado para experimentacion en consumer GPU.
+- `rho` debe mantenerse en el rango [0.0, 0.3] en texto-a-video; valores fuera de rango indicados por el autor no estan documentados.
+- El modelo se publico con 0 descargas y 0 likes, por lo que no hay validacion comunitaria ni reportes de terceros.
 
 ## Enlaces
 
-- Repositorio en Hugging Face: https://huggingface.co/tyfeld/Prax
-- Modelo base LLM: https://huggingface.co/Qwen/Qwen3.5-4B
-- Modelo base de vídeo: https://huggingface.co/Wan-AI/Wan2.2-TI2V-5B-Diffusers
+- Modelo en Hugging Face: https://huggingface.co/tyfeld/Prax
+- Qwen3.5-4B: https://huggingface.co/Qwen/Qwen3.5-4B
+- Wan2.2-TI2V-5B-Diffusers: https://huggingface.co/Wan-AI/Wan2.2-TI2V-5B-Diffusers

@@ -2,91 +2,90 @@
 
 ## Resumen
 
-VieNeu-TTS v3 Turbo — browser pack es un empaquetado de ficheros del modelo de síntesis de voz VieNeu-TTS v3 Turbo, preparado por el usuario Tinigon para que el modelo pueda ejecutarse íntegramente en un navegador web mediante onnxruntime-web y WebAssembly. No se ha reentrenado ningún peso: el paquete redistribuye los pesos originales del modelo acústico, el tokenizador y las voces predefinidas del proyecto upstream VieNeu-TTS v3 Turbo, junto con el decodificador de códec de audio MOSS-Audio-Tokenizer-Nano-ONNX y el módulo de normalización de texto y grafema-a-fonema sea-g2p.
+VieNeu-TTS v3 (empaquetado como vieneu-tts-we por Tinigon) es un sistema de síntesis de voz (text-to-speech) en vietnamita, empaquetado específicamente para ejecutarse íntegramente en un navegador web mediante ONNX Runtime Web y WebAssembly. Agrupa dos variantes de los modelos originales VieNeu-TTS v3 Turbo y VieNeu-TTS v3 Nano, junto con el codificador de audio MOSS-Audio-Tokenizer-Nano-ONNX, el módulo de normalización de texto y grafema-a-fonema sea-g2p, un codificador de altavoz y un denoiser para clonación de voz.
 
-El interés de este repositorio no reside en el modelo en sí, sino en el formato de distribución: convierte un pipeline de TTS que normalmente requeriría Python y un entorno de servidor en un artefacto ejecutable del lado del cliente. Los pesos se almacenan como ficheros externos en float16 para reducir a la mitad la descarga y se expanden a float32 en el navegador antes de crear las sesiones de ONNX Runtime. El modelo está orientado exclusivamente al idioma vietnamita y se distribuye con licencia Apache-2.0.
+El repositorio no entrena ningún modelo nuevo: redistribuye pesos upstream bajo licencia Apache-2.0 con conversiones a float16, ficheros de datos externos y compilación de sea-g2p a wasm32. El tamaño del repo es de 0,6 GB, con variantes en f16 e int8 para distintos perfiles de despliegue (escritorio y móvil).
 
-El repositorio ocupa 0,3 GB y no registra descargas ni interacciones en el momento de redactar esta ficha. La información técnica disponible proviene de la model card del autor y de los enlaces a los repositorios upstream; no se han publicado resultados de benchmarks ni métricas de calidad de síntesis en la información proporcionada.
+Su relevancia radica en que permite TTS vietnamita de calidad con clonación de voz sin backend, sin GPU y sin enviar datos a servidores, algo poco común para modelos con codec neuronal y clonación de altavoz.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Modelo acústico de TTS (VieNeu-TTS v3 Turbo) exportado a ONNX, con decodificador de códec de audio neuronal (MOSS-Audio-Tokenizer-Nano) y módulo G2P (sea-g2p) compilado a WebAssembly |
+| Arquitectura | Pipeline TTS neuronal con codec de audio (MOSS-Audio-Tokenizer-Nano-ONNX), text encoder, duration predictor, vector estimator, denoiser y speaker encoder; grafos ONNX |
 | Parametros totales | no disponible |
-| Parametros activos | no disponible (no se indica que sea MoE) |
-| Longitud de contexto | no disponible (modelo de síntesis de voz, no de texto) |
-| Tipos de cuantizacion | Pesos externos en float16 (`turbo/*.f16`), expandidos a float32 en el navegador; arrays auxiliares en float32 (`text_emb.f32`, `xvec.f32`); diccionario G2P comprimido con gzip (`sea_g2p.dictz`) |
-| Idiomas soportados | Vietnamita (`vi`) |
+| Parametros activos | no disponible |
+| Longitud de contexto | no disponible |
+| Tipos de cuantizacion | float16 (repo principal), int8 (variante turbo-int8), float32 (embeddings text_emb.f32 y xvec.f32) |
+| Idiomas soportados | vietnamita (vi) |
 | Licencia | Apache-2.0 |
-| Formato de pesos | ONNX con datos externos en float16; WebAssembly (`.wasm`) para el módulo G2P; JSON para voces y manifiesto |
+| Formato de pesos | ONNX con datos externos (.onnx + .f16/.f32/.data), wasm, json, dictz |
 
 ## Arquitectura y entrenamiento
 
-El paquete redistribuye el modelo acústico de VieNeu-TTS v3 Turbo en formato ONNX. La modificación principal sobre el modelo upstream es la creación de `turbo/vieneu_acoustic_heads.onnx`, que parte de `vieneu_acoustic_cached.onnx` y añade cinco nodos al grafo para calcular los logits de un codebook: una operación `Gather` de la última posición y una `MatMul` con la tabla de embeddings del codebook. Según el autor, en Python ese producto sería una llamada a NumPy, pero en un navegador debe residir dentro del grafo para ser rápido. La tabla de embeddings asociada se almacena como dato externo en `vieneu_acoustic_heads.f16`.
+El paquete combina dos pipelines. La variante Turbo incluye un backbone autoregresivo con prefill y decode step separados (`vieneu_prefill.onnx`, `vieneu_decode_step.onnx`), cabezas acústicas (`vieneu_acoustic_cached.onnx` con cinco nodos añadidos —Gather de la última posición y MatMul con la tabla de embeddings del codebook— para calcular logits por codebook en navegador), tabla de embeddings, voces predefinidas en `voices.json`, denoiser, speaker encoder y el decodificador/codificador MOSS-Audio-Tokenizer-Nano. La variante Nano reconstruye un pipeline más ligero con text encoder, duration predictor, vector estimator, codec decoder y voces predefinidas en una tabla float16 (192 valores de speaker + 50×256 de estilo por voz, más una voz nula para classifier-free guidance).
 
-Los pesos externos `turbo/*.f16` se guardan en float16, lo que reduce a la mitad la descarga; el navegador los expande a float32 antes de crear las sesiones de ONNX Runtime. El autor indica que el backbone y la tabla de embeddings ya eran valores float16 en el modelo upstream, por lo que esa parte de la conversión es sin pérdida, mientras que el decodificador de códec se redondea una vez. El decodificador de audio procede de MOSS-Audio-Tokenizer-Nano-ONNX. La normalización de texto y la conversión de grafema a fonema se realizan con sea-g2p 0.10.0, compilado para `wasm32-unknown-unknown` a través de su ABI de C, con un parche menor para permitir entregar el diccionario como bytes en lugar de como fichero mapeado en memoria; el diccionario (`sea_g2p.bin` upstream) se distribuye comprimido con gzip como `g2p/sea_g2p.dictz`.
-
-No se dispone de información sobre el número de tokens de entrenamiento, la composición del dataset ni si se aplicaron técnicas de RLHF o DPO en el modelo upstream. Tampoco se detalla la arquitectura interna del modelo acústico (tipo de transformer, número de capas o dimensión oculta).
+El repositorio no reporta datos de entrenamiento (número de tokens, composición del dataset, uso de RLHF o DPO) porque el autor de este paquete no ha reentrenado nada: solo ha realizado conversiones numéricas (float16 en lugar de float32, con una pérdida indicada de −35 a −45 dB en la salida del Nano frente a upstream), externalización de tensores grandes, compilación de sea-g2p 0.10.0 a wasm32-unknown-unknown con parche para diccionario en bytes y empaquetado de configuraciones (`nano/config.json`, `v1/manifest.json` con SHA-256 por fichero).
 
 ## Capacidades
 
-- Síntesis de voz (text-to-speech) en vietnamita a partir de texto escrito.
-- Normalización de texto y conversión de grafema a fonema mediante sea-g2p, necesaria para la pronunciación correcta en vietnamita.
-- Voces predefinidas incluidas en `turbo/voices.json` (lista plana con los mismos valores que el fichero upstream `voices_v3_turbo.json`).
-- Ejecución completa en el navegador del cliente mediante onnxruntime-web y WebAssembly, sin backend Python.
-- Decodificación de audio a través del códec neuronal MOSS-Audio-Tokenizer-Nano.
-- No se indica soporte de tool calling, function calling, razonamiento multi-paso, agentes, visión ni audio de entrada.
-- No se indica capacidad multilingüe: el único idioma declarado es el vietnamita.
+- Síntesis de voz en vietnamita desde texto, con normalización y grafema-a-fonema mediante sea-g2p.
+- Varias voces predefinidas en `voices.json` (Turbo) y tabla de voces en `nano/voices.f16`, incluyendo una voz nula para classifier-free guidance.
+- Clonación de voz: el paquete incluye `denoiser.onnx`, `speaker_encoder.onnx` y `moss_audio_tokenizer_encode.onnx`, lo que permite condicionar la síntesis con una referencia de altavoz.
+- Ejecución íntegra en navegador con onnxruntime-web sobre WebAssembly, sin backend.
+- Variante int8 del backbone preparada para la app móvil.
+- Control de pasos de inferencia y ajuste de estilo por voz (los 50×256 valores de estilo por altavoz en el Nano).
+- No dispone de visión, tool calling, razonamiento o capacidades multilingües: solo vietnamita.
 
 ## Casos de uso
 
-- Síntesis de voz en aplicaciones web sin backend: el paquete permite generar audio directamente en el navegador con onnxruntime-web, eliminando la necesidad de desplegar un servidor de inferencia y reduciendo la latencia de red percibida por el usuario.
-- Lectura de contenido en vietnamita para accesibilidad: artículos, documentación o interfaces pueden convertirse a voz en el cliente para usuarios con discapacidad visual, sin enviar el texto a un servicio externo.
-- Aprendizaje de idiomas: aplicaciones de estudio del vietnamita pueden generar pronunciaciones de palabras y frases con las voces predefinidas incluidas en `voices.json`, usando la conversión G2P para una articulación consistente.
-- Asistentes conversacionales en el navegador: integración de la salida de voz en chatbots o asistentes que ya se ejecutan del lado del cliente, manteniendo la privacidad del texto del usuario al no salir del dispositivo.
-- Prototipado y demos: al ser un artefacto de 0,3 GB con manifiesto SHA-256 (`v1/manifest.json`), resulta adecuado para demos técnicas de TTS en web y para validar pipelines de audio en WebAssembly antes de invertir en infraestructura.
-- Generación de audio para contenido editorial en vietnamita: narración de boletines, resúmenes o avisos en aplicaciones de noticias, con la ventaja de que los pesos en float16 reducen la descarga inicial a la mitad respecto al modelo upstream.
-- Distribución offline o de baja conectividad: una vez cargados los ficheros, la síntesis puede ejecutarse localmente en el navegador, lo que resulta útil en entornos con red limitada o requisitos de residencia de datos.
+- Lectura de artículos o correos en vietnamita desde el propio navegador: integración de onnxruntime-web en una extensión o web app para leer contenido seleccionado sin enviar texto a un servidor.
+- Accesibilidad web en vietnamita: botón de lectura para usuarios con discapacidad visual o dislexia usando las voces predefinidas y el tamaño reducido del pack.
+- Aplicaciones móviles offline: la variante `turbo-int8` con backbone int8 está pensada para empaquetarse en una app móvil, útil para guías turísticas o asistentes sin conectividad en vietnamita.
+- Clonación de voz para doblaje de demostraciones o vídeos cortos: usando `speaker_encoder` y `denoiser` para condicionar una voz concreta a partir de una muestra.
+- Prototipado rápido de interfaces conversacionales en vietnamita: como TTS local en un frontend para PRs de demo, sin levantar servicios backend.
+- Sistemas de lectura en kioscos o terminales web: ejecución en cliente reduce coste de infraestructura y evita requisitos de GPU en servidor.
+- Investigación en TTS vietnamita: base reproducible para comparar variantes Turbo frente a Nano, medir impacto de float16 frente a int8 e inspeccionar grafos ONNX.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la información disponible.
+No se han publicado resultados de benchmarks en la informacion disponible. El único dato cuantitativo reportado es la diferencia de salida del Nano tras redondeo float16: aproximadamente −35 a −45 dB frente a los pesos float32 upstream sobre el mismo ruido.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible. Al ejecutarse en el navegador mediante WebAssembly, el consumo depende de la memoria del dispositivo cliente y de la expansión de los pesos float16 a float32 durante la creación de las sesiones.
-- GPU recomendadas: no disponible. No se especifica aceleración por GPU (WebGPU u otras) en la información proporcionada; el empaquetado se describe para onnxruntime-web con WebAssembly.
-- Compatibilidad con GPU de consumo: no confirmada. El requisito principal es un navegador compatible con onnxruntime-web y WebAssembly, además de capacidad de memoria suficiente para cargar los ficheros del paquete (0,3 GB en el repositorio).
-- Opciones de despliegue: onnxruntime-web con WebAssembly en el navegador; el modelo upstream VieNeu-TTS v3 Turbo puede desplegarse por separado en Python si se necesita un entorno de servidor, aunque este repositorio no lo documenta.
-- Latencia y throughput: no disponibles.
+- Inferencia en CPU del navegador vía WebAssembly: no requiere GPU; el rendimiento depende del dispositivo cliente.
+- Tamaño del repo de 0,6 GB; la variante float16 reduce aproximadamente a la mitad la descarga frente a float32.
+- Ejecución típica en ordenadores de escritorio, portátiles y móviles modernos con soporte WebAssembly; no se facilita cifra de VRAM ni de RAM pico.
+- Opciones de despliegue: onnxruntime-web (WebAssembly) en navegador; backends Python estándar usando los ONNX upstream (no detallados en el repositorio); la variante int8 puede desplegarse en runtimes ONNX móviles.
+- Latencia y throughput: no disponibles en la información proporcionada.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Idiomas | Licencia | Formato / despliegue |
+| Modelo | Parametros | Contexto | Idioma | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| VieNeu-TTS v3 Turbo — browser pack (este repositorio) | no disponible | no aplica (TTS) | Vietnamita | Apache-2.0 | ONNX + WebAssembly en navegador |
-| VieNeu-TTS v3 Turbo (upstream) | no disponible | no aplica (TTS) | Vietnamita | Apache-2.0 | Pesos upstream, ejecución en Python |
-| MOSS-Audio-Tokenizer-Nano-ONNX | no disponible | no aplica (códec de audio) | no disponible | Apache-2.0 | ONNX |
-| sea-g2p | no disponible | no aplica (G2P) | no disponible | Apache-2.0 | WASM / librería |
+| Tinigon/vieneu-tts-we (este paquete) | no disponible | no disponible | vietnamita | Apache-2.0 | ONNX en navegador (onnxruntime-web) + int8 móvil |
+| VieNeu-TTS v3 Turbo (upstream, pnnbao-ump) | no disponible | no disponible | vietnamita | Apache-2.0 | ONNX upstream |
+| VieNeu-TTS v3 Nano (upstream, pnnbao-ump) | no disponible | no disponible | vietnamita | Apache-2.0 | ONNX upstream |
+| MOSS-Audio-Tokenizer-Nano-ONNX (upstream, OpenMOSS-Team) | no disponible | no disponible | codec audio | Apache-2.0 | ONNX solo codec |
 
-No se dispone de datos de rendimiento comparativo entre estos componentes ni con otros sistemas de TTS en la información proporcionada.
+La diferencia clave de este paquete frente a los upstream es el empaquetado para navegador (f16 con datos externos, backbone int8, sea-g2p en wasm, manifiesto SHA-256). No se han publicado datos comparativos de calidad (MOS, RTF) en la información disponible.
 
 ## Limitaciones y advertencias
 
-- El modelo solo soporta vietnamita; no se declara cobertura de otros idiomas.
-- No se han publicado benchmarks de calidad de síntesis (naturalidad, inteligibilidad, MOS) en la información disponible, por lo que no es posible evaluar su rendimiento frente a alternativas.
-- Al ser un reempaquetado, cualquier limitación del modelo upstream VieNeu-TTS v3 Turbo se hereda sin cambios; el autor no documenta correcciones de calidad.
-- La conversión del decodificador de códec a float16 implica un redondeo adicional respecto al modelo upstream, según reconoce el propio autor.
-- La ejecución en WebAssembly puede tener un rendimiento inferior al de una implementación nativa con GPU; no se aportan cifras de latencia.
-- El repositorio no registra descargas ni interacciones, lo que limita la evidencia de uso en producción.
-- Aunque la licencia es Apache-2.0, conviene verificar las licencias de los componentes upstream citados (VieNeu-TTS, MOSS-Audio-Tokenizer-Nano-ONNX y sea-g2p), todas declaradas Apache-2.0 en la model card.
-- Riesgo de alucinación y sesgos: no se documentan en la información proporcionada; en TTS, los principales riesgos son errores de pronunciación derivados del módulo G2P y artefactos acústicos del códec.
+- Solo soporta vietnamita; no hay cobertura multilingüe.
+- El autor advierte que la conversión a float16 del Nano introduce una degradación medible (−35 a −45 dB) respecto a los pesos originales float32.
+- La licencia Apache-2.0 permite uso comercial, pero conviene verificar la licencia de los modelos upstream (también Apache-2.0 según el repositorio) y de sea-g2p.
+- Repositorio con 0 descargas y actualización reciente (diciembre de 2026): madurez y soporte no demostrados en producción.
+- La clonación de voz plantea riesgos de uso indebido (suplantación); no se documentan mecanismos de consentimiento o marcas de agua.
+- El tamaño del repo (0,6 GB) y los datos externos pueden complicar el empaquetado y la caché en navegador.
+- No hay métricas publicadas de latencia, MOS ni comparativas; la calidad percibida no está cuantificada.
+- Dependencia de WebAssembly y onnxruntime-web: navegadores sin soporte WASM adecuado o con políticas restrictivas de memoria pueden fallar.
 
 ## Enlaces
 
-- Repositorio en Hugging Face: https://huggingface.co/Tinigon/vieneu-tts-we
-- Modelo upstream VieNeu-TTS v3 Turbo: https://huggingface.co/pnnbao-ump/VieNeu-TTS-v3-Turbo
-- Repositorio GitHub de VieNeu-TTS: https://github.com/pnnbao97/VieNeu-TTS
-- Códec de audio MOSS-Audio-Tokenizer-Nano-ONNX: https://huggingface.co/OpenMOSS-Team/MOSS-Audio-Tokenizer-Nano-ONNX
-- Repositorio GitHub de sea-g2p: https://github.com/pnnbao97/sea-g2p
+- Hugging Face: https://huggingface.co/Tinigon/vieneu-tts-we
+- VieNeu-TTS v3 Turbo (upstream): https://huggingface.co/pnnbao-ump/VieNeu-TTS-v3-Turbo
+- VieNeu-TTS v3 Nano (upstream): https://huggingface.co/pnnbao-ump/VieNeu-TTS-v3-Nano
+- Repositorio VieNeu-TTS: https://github.com/pnnbao97/VieNeu-TTS
+- MOSS-Audio-Tokenizer-Nano-ONNX: https://huggingface.co/OpenMOSS-Team/MOSS-Audio-Tokenizer-Nano-ONNX
+- sea-g2p: https://github.com/pnnbao97/sea-g2p

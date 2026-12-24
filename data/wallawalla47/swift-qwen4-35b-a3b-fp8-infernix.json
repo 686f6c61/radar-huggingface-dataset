@@ -53,5 +53,11 @@
   "renamed_to": null,
   "renamed_at": null,
   "benchmarks": [],
-  "sources": []
+  "sources": [
+    {
+      "title": "GitHub - Wallawalla47/Infernix: C++/CUDA single-GPU inference ...",
+      "url": "https://github.com/wallawalla47/infernix",
+      "snippet": "vor 1 Tag ... 8-27B, Qwen4-35B-A3B and Qwen3.8-Flash-Next recurrent-depth adapters run at runtime beside the unchanged artifact: the model's middle layers run ..."
+    }
+  ]
 }

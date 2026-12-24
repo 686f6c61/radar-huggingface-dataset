@@ -30,7 +30,7 @@
     "region:us"
   ],
   "likes": 0,
-  "downloads_30d": 102,
+  "downloads_30d": 116,
   "trending_score": 0,
   "parameters": 22179840,
   "parameters_human": "22.2M",
@@ -50,5 +50,11 @@
   "renamed_to": null,
   "renamed_at": null,
   "benchmarks": [],
-  "sources": []
+  "sources": [
+    {
+      "title": "Adapter Models for ukisai/Swift-Qwen4-35B-A3B - Hugging Face",
+      "url": "https://huggingface.co/models?other=base_model%3Aadapter%3Aukisai%2FSwift-Qwen4-35B-A3B",
+      "snippet": "vor 7 Tagen ... Models · mantrakp/Ardia-Swift-Qwen4-35B-A3B-Browser · JanSchachtschabel/Qwen4-35B-A3B-UkisAI-Deutsch-Fix3-Strata."
+    }
+  ]
 }

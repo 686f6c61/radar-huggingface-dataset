@@ -2,100 +2,104 @@
 
 ## Resumen
 
-Jinen-2B es un modelo de lenguaje bilingüe (japonés e inglés) de 1,97 mil millones de parámetros desarrollado por tsuza, construido sobre `tsuza/Jinen-2B-Base` y publicado como checkpoint final de instrucción, programación y function calling. Su rasgo diferencial es una arquitectura de transformer recurrente con mezcla de expertos (MoE) en la que la profundidad de ejecución se selecciona en tiempo de inferencia (`R ∈ {1, 2, 3}`, equivalentes a 8, 12 y 16 capas efectivas), con aproximadamente 0,32B de parámetros activos por pasada.
+Jinen-2B (自然) es un modelo de lenguaje de 1,97B paramentos desarrollado por tsuza, entrenado desde cero sobre 11,76B de tokens de preentrenamiento y posteriormente afinado con 15,18M de tokens de post-entrenamiento multi-profesor. Emplea una arquitectura poco convencional de transformer recurrente con mezcla de expertos (looped-transformer MoE) que permite seleccionar en inferencia la profundidad de bucle R entre 1, 2 y 3, ejecutando 8, 12 o 16 bloques efectivos con unos 0,32B de paramentos activos por pasada.
 
-El modelo se entrenó desde cero con un presupuesto de investigación muy reducido: 11,76B de tokens de preentrenamiento y 15,18M de tokens de post-entrenamiento con múltiples profesores. Esto lo sitúa entre 850 y 2.380 veces por debajo de los modelos pequeños convencionales (Sarashina2.2, LFM2.5), por lo que su propósito declarado es estudiar refinamiento recurrente de profundidad, compresión de caché latente y dinámicas de post-entrenamiento multi-profesor, no la memorización de conocimiento del mundo.
+El checkpoint final es un modelo instructivo y de function calling bilingue (japones e ingles) con soporte de tool calling en formato `tool_call`, ventana de contexto de 32.768 tokens y un cache de secuencia comprimido (TALA-MLA + FoX) que requiere entre 158 y 204 MiB a 32k tokens. Su relevancia actual reside en que explora dos lineas de investigacion activas —refinamiento recurrente de profundidad y compresion de cache latente— con un presupuesto de computo extremadamente bajo (0,012T tokens frente a los 10T-28T de modelos SLM comparables como Sarashina2.2 o LFM2.5-1.2B).
 
-Su relevancia práctica reside en la eficiencia: con solo 2,81 GiB de VRAM estable en una RTX 4090 (descargando la tabla Engram de 0,70B a RAM del host) y 363,7 tokens/s en modo residente en GPU, ofrece soporte de tool calling con esquema JSON, contexto de 32.768 tokens y una caché de secuencia de 158 MiB (`R=2`) o 204 MiB (`R=3`).
+La model card es explicita al senalar que el modelo se publica para estudiar dinamicas de post-entrenamiento y arquitecturas recurrentes, no para memorizacion de conocimiento del mundo. En los benchmarks publicados obtiene resultados notoriamente bajos en tareas de codigo (7,7-8,7% de media) y moderados en function calling (35-36% en BFCL v3), aunque destaca en NIAH bilingue a 4k y 8k (100%).
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Looped transformer recurrente con mixture-of-experts (MoE), caché TALA-MLA + FoX y tabla de prefijos CausalEngram v2 |
-| Parametros totales | 1,97B (1,97 mil millones) |
+| Arquitectura | Transformer recurrente con bucle (looped-transformer) y mezcla de expertos (MoE); nucleo GPU de 1,267B + CausalEngram v2 de 0,699B |
+| Parametros totales | 1,966B unicos de inferencia (1,97B), excluyendo una cabeza MTP solo de entrenamiento de 3,28M |
 | Parametros activos | ~0,32B por pasada |
+| Profundidad de bucle | R en {1, 2, 3} -> 8, 12 o 16 bloques efectivos de ejecucion |
 | Longitud de contexto | 32.768 tokens |
-| Tipos de cuantizacion | no disponible (pesos publicados en `mixed_bf16`) |
-| Idiomas soportados | Japonés (ja) e inglés (en) |
-| Licencia | `research-mixed-upstream-attribution` (etiquetada como `other`) |
-| Formato de pesos | PyTorch (`jinen-2b.pt`, 3.957.493.164 bytes); tokenizer `tokenizer.json` (DH-MinGram-65k, vocabulario de 65.536) |
+| Tipos de cuantizacion | no disponible |
+| Idiomas soportados | japones (ja), ingles (en) |
+| Licencia | research-mixed-upstream-attribution (licencia `other`, con atribucion de fuentes upstream) |
+| Formato de pesos | PyTorch; kernels Triton en el repositorio GitHub del autor; GGUF no disponible |
+| Cache de secuencia | TALA-MLA + FoX: 158,0 MiB (R=2) / 204,0 MiB (R=3) a 32.768 tokens |
+| Datos de preentrenamiento | 11,76B tokens (coste reportado: 339,16 USD) |
+| Datos de post-entrenamiento | 15,18M tokens multi-profesor (coste reportado: 10,06 USD) |
 
 ## Arquitectura y entrenamiento
 
-Jinen-2B emplea un transformer recurrente ("looped transformer") en el que un bloque de capas se ejecuta repetidamente un número variable de veces en inferencia: `R=1` (8 capas efectivas), `R=2` (12 capas) y `R=3` (16 capas). Cada pasada activa aproximadamente 0,32B de parámetros mediante enrutamiento MoE. La atención usa TALA-MLA (atención multi-cabeza latente) combinada con FoX, lo que permite comprimir la caché de secuencia a 158,0 MiB en `R=2` y 204,0 MiB en `R=3` para 32.768 tokens. Además, incorpora una tabla de prefijos CausalEngram v2 de 0,699B de parámetros que puede mantenerse en GPU o descargarse a RAM del host.
+El modelo combina un transformer recurrente (looped-transformer) con capas de mezcla de expertos. En lugar de apilar un numero fijo de capas, un conjunto reducido de bloques se ejecuta repetidamente: con R=1 se ejecutan 8 bloques efectivos, con R=2 son 12 y con R=3 son 16. Cada pasada activa unos 0,32B paramentos. La mayor parte del peso reside en el nucleo GPU (1,267B) y en una estructura de prefijo de 0,699B denominada CausalEngram v2 con 8 hashes, que puede descargarse a RAM del host para reducir el consumo de VRAM.
 
-El preentrenamiento consumió 11,76B de tokens brutos (coste declarado de 339,16 USD) y el post-entrenamiento 15,18M de tokens con múltiples profesores (10,06 USD), usando una combinación TIES con pesos [0,5, 0,5] y Open-MOPD. Los datasets de post-entrenamiento incluyen `tokyotech-llm/swallow-magpie-ultra-v0.1`, `Aratako/Synthetic-JP-Preference-Dataset-Qwen2.5_72B-191k`, `Aratako/Japanese-Creative-Writing-39.6k`, `lightblue/tagengo-gpt4`, `llm-jp/llm-jp-4.1-thinking-sft-data`, `allenai/tulu-3-sft-personas-instruction-following`, `Team-ACE/ToolACE`, `argilla/apigen-function-calling`, `OpenCoder-LLM/opc-sft-stage2` y `Aratako/Synthetic-JP-EN-Coding-Dataset-801k`. El post-entrenamiento reduce el solapamiento del router MoE en las vueltas 2-3 (de 0,688 a 0,566) y desbloquea una mejora de NLL de +0,0189 nats (IC 95% [+0,0126, +0,0232]) en la tercera pasada sobre el 10% de tokens de código y herramientas de mayor entropía.
+El post-entrenamiento usa datos de fuentes como Swallow-Magpie Ultra, un dataset sintetico de preferencias en japones generado con Qwen2.5-72B (191k pares), Japanese Creative Writing (39,6k), Tulu-3 SFT personas, ToolACE, apigen function calling, OpenCoder opc-sft-stage2 y un dataset sintetico JP-EN de codigo de 801k muestras. La model card menciona etapas de SFT+FTPO (58.003 episodios) y RLVR (640 tareas), con descontaminacion automatizada verificada con `leak_count = 0`. Tambien documenta que el post-entrenamiento en R=2-3 reduce el solapamiento de enrutadores MoE y compensa la deriva de NLL en tercera pasada (ganancias de +0,0069 en japones y +0,0066 en codigo/tool).
 
 ## Capacidades
 
-- Generación de texto en japonés e inglés con modo chat multi-turno.
-- Razonamiento con profundidad de cómputo ajustable en inferencia (`R=1/2/3`), permitiendo más refinamiento en tareas complejas.
-- Generación de código en Python y otros lenguajes (evaluado en HumanEval, JHumanEval y MBPP-Sanitized).
-- Function calling con esquemas JSON y salida `<tool_call>`, evaluado en BFCL v3.
-- Restricción de herramientas (tool restraint): tasa de falsos tool calls del 0,0% en el conjunto Frozen-64.
-- Comprensión de contexto largo hasta 32.768 tokens, con NIAH bilingüe no visto evaluado en 4k/8k/16k/32k.
-- Capacidades de escritura creativa en japonés (dataset de creative writing incluido en el entrenamiento).
-- Despliegue con kernels Triton propios y modo de bajo consumo de VRAM mediante offload de la tabla Engram a CPU.
+- Generacion de texto conversacional en japones e ingles con ventana de 32.768 tokens.
+- Razonamiento multi-paso mediante la seleccion de profundidad de bucle R (R=1, 2 o 3) en tiempo de inferencia.
+- Function calling con salida en formato JSON-Schema `tool_call`, soportado por evaluaciones BFCL v3 y un modo de restriccion de herramientas (`Frozen-64`) con 0,0% de tasa de falsas llamadas a herramienta.
+- Codigo en Python y evaluacion en HumanEval, JHumanEval y MBPP-Sanitized.
+- Recuperacion de informacion en contexto largo (NIAH bilingue a 4k, 8k, 16k y 32k) con compresion de cache latente.
+- Capacidades de escritura creativa en japones (dataset de creative writing incluido en post-entrenamiento).
+- No incluye vision, audio ni otras modalidades segun la informacion disponible.
 
 ## Casos de uso
 
-- Atención al cliente en japonés: el modelo gestiona conversaciones multi-turno con hasta 32.768 tokens de contexto y una caché de secuencia de solo 158 MiB en `R=2`, lo que permite mantener sesiones largas en una única GPU consumer sin agotar memoria.
-- Asistentes con function calling en producción: la salida `<tool_call>` con esquema JSON y la tasa de falsos positivos del 0,0% en restraint lo hacen adecuado para orquestación de herramientas donde una llamada espuria es costosa.
-- Generación de código asistida en IDE o CI/CD: con HumanEval del 7,9% y JHumanEval del 4,9% en `R=2`, es viable para autocompletado y generación de fragmentos cortos en entornos con presupuesto de VRAM muy ajustado (2,81 GiB).
-- Investigación en arquitecturas recurrentes: el checkpoint permite estudiar el efecto de la profundidad de bucle (`R=1/2/3`) sobre NLL y enrutamiento MoE sin reentrenar, gracias a la selección de profundidad en tiempo de inferencia.
-- Procesamiento de documentos largos bilingües japonés-inglés: con NIAH del 100% a 4k y 8k y del 80% a 16k, es utilizable para extracción de información en contratos o informes de hasta 32k tokens.
-- Despliegue en dispositivos con GPU de gama media: el modo `--offload-engram-to-cpu` reduce la VRAM estable a 2,81 GiB con 280,8 tokens/s, lo que permite servir el modelo en una RTX 4090 compartida o en GPUs de 8 GB.
-- Evaluación de dinámicas de post-entrenamiento multi-profesor: el modelo documenta la fusión TIES y Open-MOPD, sirviendo como referencia reproducible para experimentos de destilación multi-profesor.
+- Investigacion sobre transformers recurrentes: el modelo permite evaluar empiricamente el efecto de R en la calidad de generacion y la eficiencia de cache, sirviendo de banco de pruebas para estudiar refinamiento de profundidad.
+- Evaluacion de compresion de cache latente: la combinacion TALA-MLA + FoX y el CausalEngram v2 con offload a RAM lo hacen adecuado para investigar tecnicas de contexto largo con memoria limitada.
+- Asistentes bilingues japones-ingles de nicho: en aplicaciones donde el conocimiento factual no es critico pero se requiere conversacion multi-turno en ambos idiomas con 32k de contexto.
+- Experimentos de function calling restringido: el modo `Frozen-64` y la baja tasa de falsos tool calls permiten estudiar politicas de restriccion de herramientas en agentes pequeños.
+- Demostraciones educativas de tool calling: el snippet `minimal_infer.py --tool-demo` facilita ejecutar demos en una RTX 4090 sin infraestructura adicional.
+- Estudio de dinamicas de post-entrenamiento multi-profesor: la model card documenta sistematicamente el drift y su compensacion con router overlap, util para investigadores que estudian ensamblado sintetico de profesorado.
 
 ## Benchmarks y rendimiento
 
-| Modelo (presupuesto de preentrenamiento) | BFCL v3 (500) | Google IFEval (541, estricto/laxo) | M-IFEval-Ja (172, estricto/laxo) | HumanEval (164) | JHumanEval (164) | MBPP-Sanitized (257) | Media de código | NIAH bilingüe no visto (4k/8k/16k/32k) |
-| :--- | :---: | :---: | :---: | :---: | :---: | :---: | :---: | :---: |
-| Jinen-2B-Base (0,012T) | — | — | — | 4,9% | — | — | — | 90 / 40 / 60 / 20% |
-| Jinen-2B @ R=2 (0,012T) | 35,0% | 24,8% / 26,6% | 11,6% / 13,4% | 7,9% | 4,9% | 13,2% | 8,7% | 100 / 100 / 80 / 30% |
-| Jinen-2B @ R=3 (0,012T) | 36,0% | 25,1% / 26,6% | 10,5% / 12,2% | 6,7% | 3,7% | 12,8% | 7,7% | 100 / 100 / 80 / 30% |
-| Sarashina2.2-1B (10T+) | 20,0%* | 21,6% / 23,3% | 15,7% / 18,6% | 21,3% | 18,9% | 20,6% | 20,3% | 10 / 50 / N/A / N/A% |
-| Sarashina2.2-3B (10T+) | 20,0%* | 33,8% / 37,5% | 19,2% / 25,0% | 48,8% | 42,1% | 37,4% | 42,7% | 100 / 100 / N/A / N/A% |
-| LFM2.5-1.2B (28T) | 79,0% | 79,7% / 81,5% | 35,5% / 39,0% | 54,9% | 39,0% | 42,0% | 45,3% | 100 / 90 / 100 / 90% |
+Resultados publicados en la model card (do_sample=False, evaluacion sin fuga verificada):
 
-Desglose BFCL v3 en `R=3` (100 ítems por split, evaluador AST local): Simple 51,0%, Multiple 52,0%, Live Simple 22,0%, Live Multiple 14,0%, Irrelevance 41,0%. Sarashina2.2 obtiene 0% en los cuatro splits de llamada y 100% en Irrelevance, lo que explica su 20,0% global. Tool Restraint (Frozen-64): 10,9% en `R=2` y 14,1% en `R=3`, con 0,0% de falsos tool calls y 62,5% de aprobación en restraint. La decontaminación automática (`v5_leak_guard.py`) verificó `leak_count = 0` en los 58.003 episodios SFT+FTPO y las 640 tareas RLVR frente a los 8 conjuntos evaluados.
+| Modelo (presupuesto) | BFCL v3 (500) | IFEval (strict/loose) | M-IFEval-Ja | HumanEval | JHumanEval | MBPP-San. | Code Mean | NIAH (4k/8k/16k/32k) |
+|---|---|---|---|---|---|---|---|---|
+| Jinen-2B-Base (0.012T) | — | — | — | 4.9% | — | — | — | 90/40/60/20% |
+| Jinen-2B @ R=2 | 35.0% | 24.8% / 26.6% | 11.6% / 13.4% | 7.9% | 4.9% | 13.2% | 8.7% | 100/100/80/30% |
+| Jinen-2B @ R=3 | 36.0% | 25.1% / 26.6% | 10.5% / 12.2% | 6.7% | 3.7% | 12.8% | 7.7% | 100/100/80/30% |
+| Sarashina2.2-1B (10T+) | 20.0%* | 21.6% / 23.3% | 15.7% / 18.6% | 21.3% | 18.9% | 20.6% | 20.3% | 10/50/N/A/N/A% |
+| Sarashina2.2-3B (10T+) | 20.0%* | 33.8% / 37.5% | 19.2% / 25.0% | 48.8% | 42.1% | 37.4% | 42.7% | 100/100/N/A/N/A% |
+| LFM2.5-1.2B (28T) | 79.0% | 79.7% / 81.5% | 35.5% / 39.0% | 54.9% | 39.0% | 42.0% | 45.3% | 100/90/100/90% |
+
+Notas: *en BFCL v3, el desglose por split de Jinen-2B @ R=3 es Simple=51,0%, Multiple=52,0%, Live Simple=22,0%, Live Multiple=14,0%, Irrelevance=41,0%; Sarashina2.2 obtiene 0% en los cuatro splits de llamada. La tasa de restriccion de herramienta (`Frozen-64`) es 10,9% (R=2) y 14,1% (R=3), con 62,5% de aprobados de restriccion.
 
 ## Requisitos de hardware
 
-- VRAM estimada: 2,81 GiB en régimen estable con la tabla Engram (0,699B) descargada a RAM del host; en modo residente en GPU el consumo es mayor (el modelo pesa ~3,96 GB en `mixed_bf16`).
-- GPU recomendadas: RTX 4090 como plataforma de referencia declarada (363,7 tokens/s residente en GPU, 280,8 tokens/s con offload a CPU); GPUs consumer de 8 GB o más son viables con `--offload-engram-to-cpu`.
-- Cabe en GPU consumer: sí, en RTX 4090 y previsiblemente en GPUs de 8-12 GB con offload; no se han publicado medidas para otras GPUs.
-- Opciones de despliegue: inferencia propia con `minimal_infer.py` y kernels Triton del repositorio `tsuzakiii/jinen`; no se documentan integraciones con vLLM, llama.cpp, Ollama o TGI.
-- Latencia y throughput: 363,7 tokens/s en modo residente en GPU y 280,8 tokens/s con offload de Engram a CPU, ambos sobre 1× RTX 4090.
-- Caché de secuencia: 158,0 MiB (`R=2`) y 204,0 MiB (`R=3`) para 32.768 tokens con TALA-MLA + FoX.
+- VRAM en inferencia: 2,81-2,95 GiB de VRAM GPU sostenida con prefill troceado cuando la tabla de prefijo de CausalEngram v2 (0,699B) se descarga a RAM del host; el cache de secuencia materializado ocupa 158,0 MiB (R=2) o 204,0 MiB (R=3) a 32.768 tokens.
+- GPU recomendada: el autor reporta mediciones en 1x RTX 4090 (cabe sin problemas en consumer GPU).
+- Cabe en consumer GPU: si, gracias al offload del CausalEngram a RAM y al bajo footprint del cache. Con 8-16 GiB de VRAM hay margen amplio.
+- Opciones de despliegue: el repositorio oficial proporciona `scripts/minimal_infer.py` con PyTorch, tokenizers y kernels Triton. No hay soporte documentado para vLLM, llama.cpp, Ollama ni TGI en la informacion disponible.
+- Throughput medido en 1x RTX 4090: 363,7 tok/s GPU / 280,8 tok/s con offload a CPU a 512 de contexto; 294,8 tok/s GPU / 264,3 tok/s con offload a CPU a 32.000 tokens de contexto.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parámetros | Contexto | BFCL v3 | Media de código | Licencia | Disponibilidad |
-|---|---|---|---|---|---|---|
-| Jinen-2B | 1,97B totales / ~0,32B activos | 32.768 | 35,0-36,0% | 7,7-8,7% | research-mixed-upstream-attribution | Hugging Face (`tsuza/Jinen-2B`) |
-| Sarashina2.2-1B | ~1B | no disponible (NIAH hasta 8k) | 20,0% | 20,3% | no disponible | Hugging Face |
-| Sarashina2.2-3B | ~3B | no disponible (NIAH hasta 8k) | 20,0% | 42,7% | no disponible | Hugging Face |
-| LFM2.5-1.2B | ~1,2B | no disponible (NIAH hasta 32k) | 79,0% | 45,3% | no disponible | Hugging Face |
+| Modelo | Parametros | Contexto | Presupuesto preentrenamiento | BFCL v3 | Code Mean | Licencia | Disponibilidad |
+|---|---|---|---|---|---|---|---|
+| Jinen-2B | 1,97B | 32.768 | 11,76B tokens | 35-36% | 7,7-8,7% | research-mixed-upstream-attribution | HF + GitHub |
+| Sarashina2.2-1B | ~1B | no disponible | 10T+ | 20,0%* | 20,3% | no disponible | no disponible |
+| Sarashina2.2-3B | ~3B | no disponible | 10T+ | 20,0%* | 42,7% | no disponible | no disponible |
+| LFM2.5-1.2B | ~1,2B | no disponible | 28T | 79,0% | 45,3% | no disponible | no disponible |
 
-Jinen-2B supera a Sarashina2.2-1B y 3B en BFCL v3 y en NIAH a 4k/8k/16k, pero queda muy por detrás en código (media de 8,7% frente a 20,3-45,3%) y en IFEval frente a LFM2.5-1.2B. La comparación está condicionada por el presupuesto de preentrenamiento: 0,012T tokens frente a 10T+ de Sarashina2.2 y 28T de LFM2.5.
+Comparativa centrada en el mismo nicho (SLM bilingues o japones-ingles). Jinen-2B destaca en NIAH bilingue a 4k y 8k y en tasa de restriccion de herramienta (0,0% de falsos tool calls), pero presenta un rendimiento de codigo muy por debajo de sus pares con presupuestos de preentrenamiento 850-2380 veces mayores.
 
 ## Limitaciones y advertencias
 
-- Presupuesto de preentrenamiento extremadamente bajo (11,76B tokens, entre 1/850 y 1/2.380 de modelos comparables): el conocimiento del mundo y el rendimiento en código son muy limitados (media de código 8,7%).
-- Riesgo alto de alucinación en preguntas factuales por la escasez de datos de preentrenamiento.
-- Contexto efectivo degradado más allá de 16k tokens: NIAH del 30% a 32k, pese a la ventana nominal de 32.768.
-- Repetición ocasional de cláusulas en prompts abiertos en japonés; el autor recomienda `--repetition-penalty 1.06`.
-- Licencia `research-mixed-upstream-attribution` (etiquetada como `other`): restricciones para uso comercial no detalladas; requiere revisar la atribución de los datasets upstream antes de cualquier despliegue productivo.
-- Solo japonés e inglés; no hay soporte multilingüe más allá de esos dos idiomas.
-- No se documentan integraciones con servidores de inferencia estándar (vLLM, TGI, llama.cpp) ni cuantizaciones GGUF publicadas.
-- El checkpoint se publicó con 0 descargas y 0 likes en el momento de la consulta, sin validación externa de la comunidad.
-- El modelo base satura en `R=2`; el beneficio de `R=3` solo se manifiesta tras el post-entrenamiento y se concentra en tokens de alta entropía.
+- El propio autor advierte que el preentrenamiento es de 0,012T tokens, 1/850 a 1/2.380 de los SLM comparables, por lo que el conocimiento factual del mundo es practicamente inexistente. No usar como base de conocimiento.
+- Rendimiento de codigo muy bajo (7,7-8,7% de Code Mean en HumanEval/JHumanEval/MBPP): inadecuado para asistencia de programacion en produccion.
+- IFEval (24,8-25,1% strict) indica cumplimiento de instrucciones limitado, por debajo incluso de Sarashina2.2-1B.
+- La licencia `other` con nombre `research-mixed-upstream-attribution` implica una atribucion obligatoria de las fuentes upstream ademas de restricciones de investigacion; revisar terminos antes de uso comercial.
+- Solo soporta japones e ingles; cualquier uso en castellano no esta contemplado.
+- El cache de secuencia comprimido y el offload a RAM requieren el codigo de inferencia propietario del autor (kernels Triton); no hay integracion documentada con servidores estandar como vLLM o TGI, lo que limita el despliegue en produccion.
+- Riesgo de alucinacion alto en dominios factuales dada la escala de preentrenamiento.
+- Los resultados de post-entrenamiento muestran deriva de NLL compensada solo parcialmente (recupera ~13% en japones), lo que sugiere que la calidad en R=3 no es consistente con R=2.
+- La model card declara que la publicacion es para investigacion de dinamicas arquitectonicas, no como modelo generalista listo para produccion.
 
 ## Enlaces
 
 - Hugging Face: https://huggingface.co/tsuza/Jinen-2B
 - Modelo base: https://huggingface.co/tsuza/Jinen-2B-Base
-- Repositorio GitHub y kernels Triton: https://github.com/tsuzakiii/jinen
-- Informe técnico (PDF): https://github.com/tsuzakiii/jinen/blob/main/paper/Jinen_Technical_Report.pdf
+- GitHub: https://github.com/tsuzakiii/jinen
+- Informe tecnico (PDF): https://github.com/tsuzakiii/jinen/blob/main/paper/Jinen_Technical_Report.pdf
+- Datasets referenciados en la model card: https://huggingface.co/datasets/tokyotech-llm/swallow-magpie-ultra-v0.1 | https://huggingface.co/datasets/Aratako/Synthetic-JP-Preference-Dataset-Qwen2.5_72B-191k | https://huggingface.co/datasets/Aratako/Japanese-Creative-Writing-39.6k | https://huggingface.co/datasets/lightblue/tagengo-gpt4 | https://huggingface.co/datasets/llm-jp/llm-jp-4.1-thinking-sft-data | https://huggingface.co/datasets/allenai/tulu-3-sft-personas-instruction-following | https://huggingface.co/datasets/Team-ACE/ToolACE | https://huggingface.co/datasets/argilla/apigen-function-calling | https://huggingface.co/datasets/OpenCoder-LLM/opc-sft-stage2 | https://huggingface.co/datasets/Aratako/Synthetic-JP-EN-Coding-Dataset-801k

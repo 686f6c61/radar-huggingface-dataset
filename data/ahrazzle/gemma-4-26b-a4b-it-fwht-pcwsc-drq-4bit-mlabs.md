@@ -1,104 +1,99 @@
 # ahrazzle/Gemma-4-26B-A4B-it-FWHT-PCWSC-DRQ-4bit-mlabs
 
 ## Resumen
+Gemma-4-26B-A4B-it-FWHT-PCWSC-DRQ-4bit-mlabs es una cuantizacion experimental publicada por el usuario ahrazzle (bajo el sello Moissanite Labs) del modelo `google/gemma-4-26B-A4B-it` de Google, un modelo de mezcla de expertos (MoE) multimodal de 26.000 millones de parametros totales y unos 4.000 millones activos por token. El checkpoint comprime los pesos originales en BF16 (48,07 GiB) hasta 14,5902 GiB residentes en VRAM, con un pico de 15,0461 GiB durante decodificacion autorregresiva de 64 tokens, lo que permite cargar el modelo multimodal completo en una unica GPU de consumo de 16 GB.
 
-SiliGemma-4-26B-A4B-FWHT-PCWSC-DRQ-4bit es una cuantización de precisión mixta (4 y 5 bits) del modelo multimodal de mezcla de expertos google/gemma-4-26B-A4B-it, publicada por el usuario ahrazzle. El modelo base tiene 26.000 millones de parámetros totales con unos 4.000 millones activos por token y procesa texto e imágenes; esta versión comprime los pesos de 48,07 GiB en BF16 a 14,5902 GiB residentes en VRAM (15,0461 GiB de pico durante decodificación autorregresiva de 64 tokens), lo que permite ejecutar el modelo completo en una única GPU de consumo de 16 GB.
+La tecnica combina cuatro tecnicas propias: rotacion online mediante transformada rapida de Walsh-Hadamard (FWHT) en FP32 sobre las activaciones, blanqueado de pesos precondicionado por las estadisticas de entrada (PC-WSC), refinamiento de redondeo por damping (DRQ) y asignacion de precision por sensibilidad (expertos a 4 bits, proyecciones de atencion y vision a 5 bits, routers, MLPs densos, embeddings y normas en BF16). El autor indica que el objetivo es ofrecer una alternativa ejecutable en hardware asequible, no un nuevo modelo ni un benchmark de razonamiento: la etiqueta `research-iteration` en la model card indica que es un checkpoint preservado para reproducibilidad y superado por las publicaciones principales del autor.
 
-La propuesta técnica combina tres innovaciones: una rotación ortogonal en línea mediante Fast Walsh-Hadamard Transform (FWHT) aplicada en FP32 sobre las activaciones, un blanqueado de pesos condicionado por las estadísticas de entrada (PC-WSC) y un refinamiento de cuantización con amortiguación (DRQ). Los routers MoE, las proyecciones densas MLP, los embeddings y las normas permanecen en BF16/FP32 sin cuantizar para evitar errores de enrutamiento, mientras que los expertos se almacenan a 4 bits y las proyecciones de atención y visión a 5 bits.
-
-Es relevante porque demuestra que un modelo MoE multimodal de 26B puede caber en hardware de consumo con una degradación de calidad medida y acotada (perplejidad de 58,8972 frente a 57,9034 del original en WikiText-2, con 90,82 % de coincidencia top-1), y porque incluye kernels Triton fusionados que multiplican pesos empaquetados sin desempaquetarlos, alcanzando 8,23 tok/s en H200 frente a 3,34 tok/s del fallback en PyTorch.
+Las metricas declaradas mantienen fidelidad alta frente al original: perplejidad de 58,8972 en WikiText-2 frente a 57,9034 del modelo en 16 bits, divergencia KL de 0,064847, acuerdo top-1 de tokens del 90,82%, y un 12/12 tanto en pruebas exactas de prompt como en tareas de OCR de alta resolucion. La decodificacion alcanza 8,23 tok/s en H200 con kernel Triton, el 94 % de la velocidad del modelo original (8,76 tok/s). La licencia es Apache 2.0 vinculada a la licencia de Gemma 4.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer con mezcla de expertos (MoE) multimodal texto-imagen; 30 capas MoE con 3.840 expertos y 90 proyecciones MLP densas paralelas |
-| Parametros totales | 26B (14.159.440.894 según metadatos del Hub para los pesos empaquetados) |
-| Parametros activos | Aproximadamente 4B por token |
-| Longitud de contexto | No disponible |
-| Tipos de cuantizacion | 4 bits (expertos MoE), 5 bits (atención y proyecciones de visión), 16 bits BF16/FP32 (routers, MLP densas, embeddings, normas); tamaños de grupo de 128; formatos FwhtAsymInt4Experts y FwhtAsymInt5Linear |
-| Idiomas soportados | Inglés y multilingüe (según etiquetas del modelo) |
+| Arquitectura | Transformer de mezcla de expertos (MoE) multimodal con vision y texto (vision-language model) |
+| Parametros totales | 26.000 millones en el modelo original (metadatos del Hub: 14.159.440.894 parametros en pesos empaquetados) |
+| Parametros activos | ~4.000 millones por token |
+| Longitud de contexto | No disponible en la informacion proporcionada |
+| Tipos de cuantizacion | 4 bits en expertos MoE (3840 expertos en 30 capas, grupo 128), 5 bits en proyecciones de atencion de texto y vision (305 lineales, grupo 128), BF16 en routers MoE (30), MLPs densos (90), embeddings y normas |
+| Idiomas soportados | Ingles y multilingue |
 | Licencia | Apache 2.0 (Gemma 4 License) |
-| Formato de pesos | safetensors con código personalizado (custom_code), requiere trust_remote_code=True |
+| Formato de pesos | safetensors, empaquetado en bits (uint8 con dos nibbles a 4 bits y octetos a 5 bits), con escalas fp16, ceros uint8 y signos int8; requiere `trust_remote_code=True` y kernels de Triton incluidos |
 
 ## Arquitectura y entrenamiento
+El modelo base es un MoE multimodal con 30 capas de expertos (3840 expertos en total), 30 routers lineales, 90 proyecciones MLP densas paralelas y una torre de vision. Esta cuantizacion no reentrena los pesos: parte del checkpoint `google/gemma-4-26B-A4B-it` (commit `4d7ae4984b7db7de8f8457170b3f1a419ee76d52`) y aplica una transformada de Walsh-Hadamard Kronecker-factorizada (dimensiones 2816=[2048,512,256], 704=[512,128,64], y 1152, 4096, 4304, 8192) combinada con blanqueado en espacio de pesos y refinamiento de redondeo DRQ (beta 0,10, alpha 0,30, dos rondas). Los expertos se empaquetan como `FwhtAsymInt4Experts` y las proyecciones de atencion y vision como `FwhtAsymInt5Linear`.
 
-El modelo base es un transformer MoE multimodal de Google con 30 capas de mezcla de expertos, 3.840 expertos en total y 90 proyecciones MLP densas paralelas. Esta versión cuantizada no reentrena el modelo: parte de los pesos oficiales (commit 4d7ae4984b7db7de8f8457170b3f1a419ee76d52) y aplica compresión post-entrenamiento con calibración en una sola pasada sobre 16 pasajes disjuntos de validación de WikiText-2 (min_chars=900).
-
-La técnica de compresión tiene tres componentes. La rotación FWHT en línea (Kronecker-factored blockwise, con factorizaciones como 2816=[2048,512,256] y 704=[512,128,64]) dispersa los valores atípicos de cada peso entre muchas coordenadas para que 4 bits puedan representarlos; en lugar de rotar los pesos y redondearlos a BF16, se mantienen los pesos rotados y se rota cada activación en FP32 al vuelo, evitando el suelo de divergencia KL de 0,006018 y el 1,641 % de cambios de router que provocaba el enfoque anterior. El blanqueado PC-WSC (a_rel = 0,15) reescala cada matriz de pesos según las estadísticas de sus entradas antes del redondeo. El refinamiento DRQ (beta = 0,10, alpha = 0,30, 2 rondas) ajusta los valores redondeados con un objetivo mixto de error medio y peor caso, reduciendo el error de calibración un 3,87 % en expertos y un 4,18 % en atención y visión.
-
-Los routers MoE (30 lineales), las MLP densas (90 lineales), los embeddings atados y las normas se mantienen en BF16/FP32 sin cuantizar porque un error pequeño ahí puede enviar un token al experto incorrecto. Los kernels Triton fusionados multiplican pesos de 4 y 5 bits contra activaciones sin desempaquetarlos, con un rendimiento 2,46 veces superior al PyTorch plano.
+La innovacion principal es evitar plegar la rotacion en pesos BF16: en lugar de rotar y redondear de vuelta, las activaciones se rotan online en FP32, lo que evita un suelo de divergencia KL de 0,006018 y un 1,641 % de cambios en selecciones de router medido en un ablation previo. La rotacion de pesos queda fija en los pesos cuantizados y se aplica a cada entrada en FP32. Los routers, embeddings, normas y MLPs densos se mantienen sin cuantizar porque errores pequeños en esos componentes pueden enrutar mal un token. El kernel Triton fusionado multiplica pesos empaquetados de 4 y 5 bits contra activaciones sin desempaquetarlos, con 2,46 veces la velocidad de la implementacion PyTorch de referencia.
 
 ## Capacidades
-
-- Generación de texto conversacional con instrucciones (modelo -it).
-- Comprensión de imágenes y texto combinados (pipeline image-text-to-text).
-- Razonamiento multimodal y respuesta a consultas visuales.
-- Reconocimiento óptico de caracteres (OCR) de alta resolución: 12/12 tareas OCR igualando al modelo original de 16 bits.
-- Multilingüe según las etiquetas del modelo (inglés y multilingüe declarados).
-- Decodificación rápida mediante kernels Triton fusionados W4A16 y W5A16.
-- No se dispone de información sobre soporte de tool calling, function calling, modo de razonamiento extendido ni capacidades de audio en la información proporcionada.
+- Generacion de texto y comprension de imagenes (entrada y salida de imagen mas texto; pipeline `image-text-to-text`).
+- Razonamiento multi-turno conversacional (`it`, instruccion ajustada en el modelo base).
+- OCR de alta resolucion: 12/12 en pruebas de OCR declaradas por el autor.
+- Seguimiento de instrucciones: 12/12 en el conjunto de prompts exactos.
+- Capacidad multilingue (etiqueta `multilingual`, sin listado completo de idiomas).
+- Extraccion de rasgos (`feature-extraction`) en tags del Hub, aunque el pipeline principal es imagen-texto.
+- Uso con `transformers` mediante `trust_remote_code=True` para cargar los modulos personalizados de cuantizacion.
+- Tool calling y function calling: no confirmado en la informacion disponible.
+- Modo thinking explicito: no confirmado en la informacion disponible (el checkpoint deriva del modelo instructivo base).
 
 ## Casos de uso
-
-- Asistente multimodal local en estación de trabajo: ejecutar un modelo de 26B con visión en una GPU de 16 GB permite procesar imágenes y texto sin depender de la nube, útil para prototipos y entornos con requisitos de privacidad.
-- OCR y extracción de documentos: el modelo mantiene 12/12 en tareas OCR de alta resolución respecto al original, por lo que sirve para digitalizar facturas, formularios o capturas de pantalla en local.
-- Investigación sobre cuantización: el checkpoint incluye métricas reproducibles (perplejidad, KL, Jaccard de routers) y kernels Triton, lo que lo convierte en referencia para estudiar técnicas FWHT, PC-WSC y DRQ.
-- Evaluación de modelos MoE en hardware de consumo: permite medir latencia y throughput de un MoE de 4B activos en GPUs de 16 GB antes de invertir en hardware de datacenter.
-- Generación de descripciones de imágenes para catálogos: con 14,59 GiB residentes se puede desplegar en un servidor con una sola GPU consumer para etiquetado automático de productos.
-- Desarrollo de aplicaciones conversacionales con imágenes: al cargarse con transformers y trust_remote_code=True, se integra en pipelines Python existentes para prototipado rápido de asistentes visuales.
-- Benchmarking de kernels: los kernels Triton fusionados permiten comparar el rendimiento de multiplicaciones W4A16/W5A16 frente a fallbacks en PyTorch en entornos de investigación.
+- Despliegue local de un modelo multimodal en una sola GPU de consumo de 16 GB: el checkpoint usa 14,5902 GiB residentes y 15,0461 GiB de pico, por lo que cabe en tarjetas como RTX 4080, 4090 o 5070 Ti con suficiente margen para el contexto y buffers de activacion en el limite del perfil.
+- OCR de documentos y capturas en resolucion alta: el autor reporta 12/12 en tareas OCR de alta resolucion identico al modelo original, lo que lo hace util para digitalizacion on-premise.
+- Asistente conversacional multimodal en entornos sin nube: al no requerir mas de una GPU de 16 GB, es viable en estaciones de trabajo de desarrollo o portatiles con GPU dedicada para prototipos que combinan texto e imagen.
+- Extraccion de informacion de imagenes (facturas, formularios, graficos): el pipeline `image-text-to-text` con soporte vision permite transformar imagenes en texto estructurado en escenarios internos.
+- Experimentacion en investigacion sobre cuantizacion MoE: el checkpoint se preserva explicitamente para reproducibilidad (`research-iteration`), util para comparar tecnicas FWHT/PC-WSC/DRQ frente a otros esquemas.
+- Evaluacion comparativa de calidad cuantizada: sirve como linea base para medir perplejidad, divergencia KL y acuerdo top-1 frente al modelo BF16 en entornos academicos.
+- Integracion via `transformers` en notebooks de exploracion: con `trust_remote_code=True` y kernels Triton, permite ejecutar el modelo en un solo proceso en Linux con CUDA.
 
 ## Benchmarks y rendimiento
 
 | Metrica | Valor |
 |---|---|
-| Perplejidad WikiText-2 (cuantizado) | 58,8972 |
-| Perplejidad WikiText-2 (original 16 bits) | 57,9034 |
+| Perplejidad WikiText-2 (este checkpoint) | 58,8972 |
+| Perplejidad WikiText-2 (modelo BF16 original) | 57,9034 |
 | Divergencia KL | 0,064847 |
-| Coincidencia top-1 de tokens | 90,82 % |
-| Reemplazo de router (mean top-8 Jaccard) | 0,03828 (0,9329) |
-| Suite de 12 prompts exactos | 12/12 (igual que 16 bits) |
-| Tareas OCR de alta resolución (12) | 12/12 (igual que 16 bits) |
-| Velocidad de decodificación en H200 (Triton) | 8,23 tok/s |
-| Velocidad de decodificación en H200 (PyTorch fallback) | 3,34 tok/s |
-| Velocidad del original 16 bits en H200 | 8,76 tok/s (el cuantizado alcanza el 94,0 %) |
-| VRAM residente | 14,5902 GiB |
-| VRAM pico (decodificación de 64 tokens) | 15,0461 GiB |
-| Reducción de memoria | 3,29x respecto a 48,07 GiB en BF16 |
+| Acuerdo top-1 de tokens | 90,82 % |
+| Sustitucion de router (mean top-8 Jaccard) | 0,03828 (0,9329) |
+| Prompts exactos | 12/12 (igual que 16 bits) |
+| OCR alta resolucion | 12/12 (igual que 16 bits) |
+| Reduccion de error de calibracion (DRQ) | 3,87 % en expertos, 4,18 % en atencion y vision |
+| Decodificacion en H200 (Triton) | 8,23 tok/s |
+| Decodificacion en H200 (fallback PyTorch) | 3,34 tok/s (2,46x mas lento) |
+| Decodificacion en H200 (modelo BF16 original) | 8,76 tok/s (este checkpoint: 94,0 %) |
 
-No se han publicado resultados de benchmarks estándar (MMLU, HumanEval, GSM8K) en la información disponible.
+No se han publicado resultados de benchmarks estandar (MMLU, HumanEval, GSM8K) en la informacion disponible.
 
 ## Requisitos de hardware
-
-- VRAM estimada para inferencia: 14,5902 GiB residentes y 15,0461 GiB de pico durante decodificación autorregresiva de 64 tokens.
-- GPU recomendadas: una GPU de consumo de 16 GB es el objetivo declarado; en H200 se midieron 8,23 tok/s con kernels Triton.
-- Cabe en GPU de consumo: sí, en tarjetas de 16 GB (por ejemplo, RTX 4060 Ti 16 GB, RTX 4070 Ti Super 16 GB o RTX 4080 16 GB), siempre que el sistema operativo y el resto de procesos no consuman el margen restante.
-- Opciones de despliegue: transformers con trust_remote_code=True y el kernel Triton incluido; no se mencionan soportes para vLLM, llama.cpp, Ollama ni TGI en la información disponible.
-- Latencia y throughput: 8,23 tok/s en H200 con Triton frente a 3,34 tok/s con el fallback de PyTorch; el modelo original de 16 bits alcanza 8,76 tok/s en el mismo hardware.
+- VRAM estimada: 14,5902 GiB residentes y 15,0461 GiB de pico para decodificacion de 64 tokens en el modelo cargado.
+- GPU recomendado: una unica GPU de consumo de 16 GB es el objetivo declarado (por ejemplo RTX 4080, RTX 4090, RTX 5070 Ti o superiores). Para evaluacion completa, H200 reportado por el autor; no se ofrecen datos de A100 ni H100.
+- Cabe en GPU de consumo: si, siempre que disponga de al menos 16 GB de VRAM; en tarjetas de 12 GB no cabe con los pesos y buffers descritos.
+- Opciones de despliegue: `transformers` con `trust_remote_code=True` y kernels Triton incluidos como via principal. No se documentan despliegues con vLLM, llama.cpp, Ollama ni TGI en la informacion proporcionada.
+- Latencia y throughput: 8,23 tok/s en H200 con Triton; 3,34 tok/s con fallback PyTorch. No se reportan datos en GPU de consumo.
+- Nota sobre el empaquetado: los pesos usan formatos personalizados (`FwhtAsymInt4Experts`, `FwhtAsymInt5Linear`) no compatibles con cargadores estandar, por lo que requiere cargar codigo remoto y disponer de Triton y CUDA.
 
 ## Comparativa con modelos similares
 
 | Modelo | Parametros | Contexto | Rendimiento | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| SiliGemma-4-26B-A4B-FWHT-PCWSC-DRQ-4bit | 26B totales, ~4B activos | No disponible | Perplejidad WikiText-2 58,8972; 8,23 tok/s en H200 | Apache 2.0 (Gemma 4 License) | Hugging Face (49 descargas) |
-| google/gemma-4-26B-A4B-it (original BF16) | 26B totales, ~4B activos | No disponible | Perplejidad WikiText-2 57,9034; 8,76 tok/s en H200; 48,07 GiB | Gemma 4 License | Hugging Face (modelo oficial de Google) |
-| Otras cuantizaciones de Gemma 4 26B-A4B | 26B totales, ~4B activos | No disponible | No disponible | Apache 2.0 / Gemma 4 License | No disponible en la información proporcionada |
+| Gemma-4-26B-A4B-it-FWHT-PCWSC-DRQ-4bit-mlabs | 26B totales, ~4B activos (MoE) | No disponible | Perplejidad 58,8972; 8,23 tok/s H200 | Apache 2.0 (Gemma 4 License) | Hugging Face, 90 descargas |
+| google/gemma-4-26B-A4B-it (BF16 original) | 26B totales, ~4B activos | No disponible | Perplejidad 57,9034; 8,76 tok/s H200 | Apache 2.0 (Gemma 4 License) | Hugging Face |
+| Otros esquemas de cuantizacion del mismo base (por ejemplo 4-bit estandar) | 26B totales, ~4B activos | No disponible | No disponible | Depende del autor | No disponible |
 
-No se dispone de datos de benchmarks ni de especificaciones de otros modelos comparables en la información proporcionada.
+No se dispone de otros modelos cuantizados comparables en la informacion proporcionada.
 
 ## Limitaciones y advertencias
-
-- La cuantización introduce una degradación medible: la perplejidad en WikiText-2 sube de 57,9034 a 58,8972 y solo el 90,82 % de los tokens coinciden con el original en top-1.
-- El 0,03828 de reemplazo de router (Jaccard 0,9329) implica que algunos tokens pueden enrutarse a expertos distintos al original, con impacto potencial en tareas sensibles.
-- Requiere trust_remote_code=True y kernels Triton personalizados; sin ellos se usa el fallback de PyTorch, con una caída de rendimiento de 8,23 a 3,34 tok/s.
-- La licencia Apache 2.0 remite a la Gemma 4 License, que puede imponer restricciones adicionales de uso comercial; conviene revisar el enlace de licencia antes de desplegar en producción.
-- El margen de VRAM en GPU de 16 GB es ajustado (15,0461 GiB de pico), por lo que procesos concurrentes o drivers pueden provocar errores de memoria.
-- No se dispone de información sobre longitud de contexto máxima, sesgos conocidos ni comportamiento en idiomas distintos del inglés.
-- El autor declara explícitamente que el modelo no es una referencia de razonamiento ni un modelo nuevo, sino una copia comprimida del original.
+- Es un checkpoint de investigacion (`research-iteration`) preservado para reproducibilidad, no un lanzamiento principal de Moissanite Labs.
+- Degradacion medible frente al modelo BF16: perplejidad +0,9938, divergencia KL 0,064847 y acuerdo top-1 del 90,82 %, con cambios en la seleccion de router.
+- Dependencia de kernels Triton y de carga con `trust_remote_code=True`; sin Triton (o en CPU) la decodificacion cae a 3,34 tok/s segun el autor.
+- Requiere al menos 16 GB de VRAM en GPU; no entra en tarjetas de 12 GB con el modelo completo.
+- Riesgo de alucinacion no evaluado en la informacion disponible; el autor advierte explicitamente que no es un benchmark de razonamiento.
+- El modelo base solo declara ingles y multilingue sin listado detallado; la calidad en castellano no esta verificada.
+- Licencia Apache 2.0 vinculada a la Gemma 4 License (`https://ai.google.dev/gemma/docs/gemma_4_license`): deben revisarse las condiciones de uso comercial de la licencia de Gemma 4 antes de produccion.
+- El formato de pesos es propietario y no es interoperable con herramientas de inferencia comunes (vLLM, llama.cpp, Ollama).
+- El numero de parametros en metadatos del Hub (14.159.440.894) corresponde a pesos empaquetados, no a los 26B nominales del modelo original.
+- No se han publicado benchmarks estandar de calidad (MMLU, HumanEval, GSM8K) en la informacion disponible.
 
 ## Enlaces
-
-- Modelo en Hugging Face: https://huggingface.co/ahrazzle/Gemma-4-26B-A4B-it-FWHT-PCWSC-DRQ-4bit-mlabs
+- Hugging Face: https://huggingface.co/ahrazzle/Gemma-4-26B-A4B-it-FWHT-PCWSC-DRQ-4bit-mlabs
 - Modelo base: https://huggingface.co/google/gemma-4-26B-A4B-it
 - Licencia Gemma 4: https://ai.google.dev/gemma/docs/gemma_4_license

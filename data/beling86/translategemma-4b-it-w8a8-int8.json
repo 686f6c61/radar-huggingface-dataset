@@ -5,7 +5,7 @@
   "author": "Beling86",
   "url": "https://huggingface.co/Beling86/translategemma-4b-it-W8A8-INT8",
   "created_at": "2026-12-10T14:33:46.000Z",
-  "updated_at": "2026-12-10T14:35:27.000Z",
+  "updated_at": "2026-12-20T18:29:04.000Z",
   "license": "gemma",
   "license_family": "oss",
   "pipeline_tag": "image-text-to-text",
@@ -35,7 +35,7 @@
     "region:us"
   ],
   "likes": 0,
-  "downloads_30d": 26,
+  "downloads_30d": 42,
   "trending_score": 0,
   "parameters": 4300079472,
   "parameters_human": "4.30B",

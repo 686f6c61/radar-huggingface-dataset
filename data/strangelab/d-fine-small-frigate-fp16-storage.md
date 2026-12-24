@@ -2,102 +2,91 @@
 
 ## Resumen
 
-D-FINE Small for Frigate es una conversión de almacenamiento del detector de objetos D-FINE Small en formato ONNX, publicada por el usuario strangelab. No se trata de un modelo entrenado desde cero, sino de una derivación del grafo `dfine_s_obj2coco.onnx` de bukuroo/D-FINE-ONNX, que a su vez implementa la arquitectura D-FINE de Peterande y colaboradores. La modificación consiste en almacenar los pesos finitos de gran tamaño en float16 y convertirlos a float32 antes de sus operadores originales, reduciendo el fichero de 41,75 MB a 21,30 MB.
+`strangelab/d-fine-small-frigate-fp16-storage` es una conversión de almacenamiento del grafo ONNX `dfine_s_obj2coco.onnx` del proyecto D-FINE, publicada por Strange Lab bajo licencia Apache-2.0. El objetivo es sustituir el modelo D-FINE Small de detección de objetos de COCO que se usa en Frigate (sistema open source de vigilancia NVR) por una versión más compacta: 21,30 MB frente a los 41,75 MB del grafo original, sin cambiar la arquitectura de la red ni el postprocesado estándar de Frigate.
 
-El propósito es práctico: sustituir el grafo de D-FINE Small en una instalación de Frigate, el sistema de videovigilancia con detección de objetos por IA, manteniendo las entradas estándar de 640 × 640 y el posprocesamiento nativo de Frigate. La relevancia es acotada: el beneficio medido es exclusivamente el tamaño del fichero, no se ha evaluado el rendimiento, la memoria pico ni el throughput, y el autor recomienda usar el grafo original float32 si se requiere el comportamiento exacto del detector.
+La conversión almacena los pesos finitos grandes en float16 y los convierte a float32 antes de llegar a sus operadores originales, añadiendo operadores de cast al grafo. El modelo mantiene la entrada estándar de D-FINE de 640 × 640 píxeles en formato NCHW, RGB y float, y se ejecuta con el detector ONNX de Frigate sobre CPU.
 
-El modelo no incluye información sobre idiomas, parámetros totales ni longitud de contexto, ya que es un detector de objetos y no un modelo generativo de lenguaje. La licencia es Apache-2.0, tanto para los pesos originales como para esta derivación.
+Es relevante porque reduce casi a la mitad el tamaño de descarga del detector con una alteración mínima del comportamiento: en 20 imágenes de validación de COCO devolvió exactamente las mismas 134 detecciones y las mismas clases que el grafo original, con IoU mínimo de 0,98 entre cajas correspondientes y una diferencia máxima de score de 0,00182. El modelo base pertenece a la familia D-FINE Small, un detector de objetos transformer de la familia RT-DETR.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | D-FINE Small (detector de objetos, familia DETR con refinamiento iterativo) |
+| Arquitectura | D-FINE Small (detector de objetos de la familia transformer RT-DETR) |
 | Parametros totales | no disponible |
-| Parametros activos | no aplica (no es MoE) |
-| Longitud de contexto | no aplica (modelo de visión, no generativo) |
-| Tipos de cuantizacion | almacenamiento float16 con cast a float32 en los operadores; no se documentan otras cuantizaciones |
-| Idiomas soportados | no disponible (no aplica) |
-| Licencia | apache-2.0 |
-| Formato de pesos | ONNX (fichero `dfine-s-frigate-fp16-storage.onnx`) |
+| Parametros activos | no disponible |
+| Longitud de contexto | no aplica (modelo de visión, entrada de imagen de 640 × 640) |
+| Tipos de cuantizacion | Pesos grandes en float16 con cast a float32 antes de los operadores originales (fp16-storage) |
+| Idiomas soportados | no disponible (las etiquetas de clase son las 80 de COCO) |
+| Licencia | Apache-2.0 |
+| Formato de pesos | ONNX (NCHW, float, entrada RGB de 640 × 640) |
 
 ## Arquitectura y entrenamiento
 
-La arquitectura subyacente es D-FINE Small, un detector de objetos de la familia DETR que emplea refinamiento iterativo de las predicciones. El modelo original fue entrenado sobre el dataset COCO (80 clases) y exportado a ONNX por bukuroo. Esta derivación no reentrena ni modifica los pesos: aplica una transformación de almacenamiento que guarda los pesos finitos grandes en float16 e inserta operadores de cast a float32 antes de los operadores originales que los consumen.
+El modelo es una conversión de almacenamiento del grafo `dfine_s_obj2coco.onnx` publicado en `bukuroo/D-FINE-ONNX` (revisión `d102939`), que a su vez deriva de D-FINE de Peterande y colaboradores. D-FINE es una arquitectura de detección de objetos de tipo transformer (familia RT-DETR) con decodificador de regresión refinada; la variante "Small" se ha entrenado sobre COCO y expone 80 clases.
 
-La innovación técnica de esta ficha es únicamente esa conversión de almacenamiento. No hay datos sobre número de tokens de entrenamiento, composición del dataset más allá de COCO, ni procesos de RLHF o DPO, porque se trata de un detector y no de un modelo de lenguaje. El autor documenta que el grafo mantiene las entradas estándar de 640 × 640, el formato NCHW, RGB y el posprocesamiento estándar de Frigate, con un labelmap COCO de 80 clases.
+El proceso de conversión no reentrena ni modifica la arquitectura de la red: se limita a aplicar cambios en el almacenamiento de los pesos, guardando los pesos finitos grandes en float16 y añadiendo operadores de cast a float32 antes de los operadores originales. El resultado es un grafo ONNX que conserva las entradas estándar de D-FINE (640 × 640, NCHW, RGB, float) y funciona con el postprocesado de serie de Frigate sin reentrenamiento ni ajuste adicional. No se documentan datos de entrenamiento propios para esta conversión, ni composición de dataset, ni refinamiento con RLHF o DPO, dado que no se trata de un entrenamiento nuevo.
 
 ## Capacidades
 
-- Detección de objetos en imágenes con 80 clases del dataset COCO.
-- Entrada de imagen de 640 × 640 píxeles en formato NCHW, RGB, dtype float.
-- Integración directa con el detector ONNX de Frigate mediante configuración YAML.
-- Compatibilidad con el posprocesamiento nativo de Frigate para el tipo de modelo `dfine`.
-- Ejecución en CPU (el autor documenta el detector ONNX en CPU).
-- No soporta tool calling, function calling, agentes, razonamiento multi-paso ni capacidades multilingües, al no ser un modelo generativo.
-- No dispone de modo thinking, visión generativa ni audio.
+- Detección de objetos en imágenes e fotogramas de vídeo con las 80 clases de COCO, usando la etiqueta `coco-80.txt` como labelmap.
+- Entradas de imagen estándar de 640 × 640 píxeles, formato NCHW, RGB y tipo float, compatibles con la configuración `model_type: dfine` de Frigate.
+- Inferencia con el detector `onnx` de Frigate en CPU (el equipo de origen la ha ejecutado en el contenedor oficial de Frigate 0.18.3 para Linux).
+- Almacenamiento compacto de pesos en float16 con cast a float32 antes de cada operador, que reduce el tamaño del grafo de 41,75 MB a 21,30 MB manteniendo el comportamiento de detección.
+- No dispone de capacidades de generación de texto, razonamiento, código, visión conversacional, tool calling ni agentes; el modelo es exclusivamente un detector de objetos.
 
 ## Casos de uso
 
-- Videovigilancia con Frigate en hardware limitado: el fichero de 21,30 MB reduce el espacio en disco y la huella de almacenamiento del directorio `/config/model_cache` frente al grafo original de 41,75 MB, manteniendo el mismo pipeline de detección.
-- Despliegue en dispositivos de borde con almacenamiento restringido: al almacenar los pesos en float16 y convertirlos a float32 en tiempo de ejecución, el modelo ocupa aproximadamente la mitad en disco, lo que facilita su distribución en equipos con poca capacidad de almacenamiento.
-- Sustitución directa en instalaciones existentes de Frigate: basta con descargar el fichero y apuntar `model.path` a él, sin cambiar el resto de la configuración del detector ONNX ni el labelmap.
-- Pruebas de integración en contenedores Linux: el autor verificó la carga del grafo en el contenedor estándar de Frigate 0.18.3, por lo que sirve para validar pipelines de detección en ese entorno.
-- Detección de objetos en vídeo de cámara fija: el autor probó el modelo sobre fotogramas de un clip de OpenCV con cámara fija, un escenario típico de vigilancia con fondo estable.
-- Prototipado y evaluación de detectores D-FINE en CPU: al ser un grafo ONNX autocontenido, permite experimentar con D-FINE Small sin necesidad de GPU ni de infraestructura de entrenamiento.
-- Distribución de modelos en entornos con ancho de banda limitado: el menor tamaño del fichero reduce el coste de descarga en despliegues remotos o flotas de dispositivos.
+- Detección de personas, vehículos y objetos en cámaras de vigilancia dentro de Frigate: el grafo se instala en `/config/model_cache` y se configura como `model_type: dfine` en el detector ONNX, sustituyendo al grafo original de 41,75 MB por uno de 21,30 MB con el mismo postprocesado.
+- Despliegues con almacenamiento o ancho de banda limitado: al reducir a la mitad el tamaño de descarga, la imagen de contenedor y el caché de modelos de Frigate crecen menos y las actualizaciones son más rápidas.
+- Vigilancia doméstica en equipos sin GPU: la inferencia se ejecuta en CPU a través del detector ONNX de Frigate, sin necesidad de recursos de aceleración dedicados.
+- Reescaneo y clasificación de archivos de vídeo almacenados: el modelo puede aplicarse fotograma a fotograma para etiquetar eventos con las clases de COCO y filtrar detecciones por la puntuación de confianza de stock de Frigate (corte en 0,40).
+- Integración en pipelines de videovigilancia que ya usan D-FINE Small: la conversión no cambia la entrada (640 × 640, NCHW, RGB) ni el postprocesado, por lo que se puede sustituir el modelo sin rehacer la tubería de detección.
+- Evaluación y benchmarking locales de detectores ONNX: al ser una conversión verificada contra el grafo original, sirve como referencia para comparar el impacto de almacenar pesos en float16 frente a float32 en las métricas de detección.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks estándar (mAP, latencia, throughput) en la información disponible. El autor sí documenta una verificación de equivalencia funcional frente al grafo original:
+Los datos siguientes proceden del `model-index` de la model card del autor, que indica expresamente que las métricas se verificaron solo de forma parcial (`verified: false`) y que miden recuentos de detecciones, no precisión ni recall.
 
-| Prueba | Resultado |
+| Metrica | Valor |
 |---|---|
-| Imágenes de validación COCO (20 imágenes) | 134 detecciones en ambos grafos; clases y recuentos coincidentes en todas las imágenes |
-| IoU de cajas correspondientes (COCO) | mínimo 0,98 |
-| Diferencia máxima de score (COCO) | 0,00182 |
-| Carga en contenedor Frigate 0.18.3 Linux | ambos grafos cargan y devuelven las mismas 20 clases de detección en un ejemplo real |
-| Replay CPU con 20 fotogramas de clip OpenCV (3 s de separación) | 18 fotogramas dentro de tolerancia; 1 fotograma con detección extra a score 0,4011 (umbral 0,40); 1 fotograma con caja pequeña por debajo de IoU 0,98 y cambio de score de 0,0149 |
-| Recuento total en el replay | original 222 detecciones; grafo compacto 223 detecciones |
+| Tamano del grafo ONNX (MB) | 21,3 |
+| Tamano del grafo ONNX de referencia (MB) | 41,75 |
+| Detecciones en 20 imagenes de validacion de COCO (recuento) | 134 |
+| Detecciones en 20 fotogramas de una camara fija (recuento) | 223 |
+| Detecciones con el modelo de stock en los mismos fotogramas (recuento) | 222 |
 
-El autor indica explícitamente que el beneficio medido es el tamaño del fichero y que el seguimiento completo de cámara, la precisión etiquetada, la memoria pico y el throughput quedan sin medir.
+La model card aporta además el detalle de la verificación: en las 20 imágenes de validación de COCO, ambos grafos devolvieron 134 detecciones, con las mismas clases en todas las imágenes, IoU mínimo de 0,98 entre cajas correspondientes y una diferencia máxima de score de 0,00182. En el vídeo de una cámara fija, 18 de 20 fotogramas cumplieron las tolerancias de acuerdo de detección: un fotograma tuvo una detección extra con score 0,4011, justo por encima del umbral de 0,40, y en otro una caja pequeña no alcanzó el IoU de 0,98 y su score cambió en 0,0149. No se publican resultados de benchmarks de precisión o recall (MMLU, HumanEval, GSM8K, etc.), que no aplican a este modelo.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible; el autor solo documenta ejecución en CPU mediante el detector ONNX de Frigate.
-- GPU recomendadas: no disponible; no se han publicado pruebas en GPU.
-- Compatibilidad con GPU de consumo: no confirmada en la información disponible.
-- Opciones de despliegue: detector ONNX de Frigate (versión 0.18.3 verificada en contenedor Linux), con configuración YAML que apunta a `/config/model_cache/dfine-s-frigate-fp16-storage.onnx`.
-- Latencia y throughput: no medidos según el autor.
-- Memoria pico: no medida según el autor.
-- Almacenamiento: 21,30 MB para el fichero ONNX compacto frente a 41,75 MB del grafo original.
+- VRAM o memoria para inferencia: no disponible. La model card solo indica ejecuciones en CPU mediante el detector ONNX de Frigate; no se miden memoria pico ni consumo.
+- GPU recomendadas: no disponibles. Las pruebas documentadas son en CPU, dentro del contenedor de Frigate 0.18.3 para Linux; no se indica compatibilidad con GPU ni aceleradores.
+- Compatibilidad con GPU de consumo: no verificada ni documentada en la información disponible.
+- Opciones de despliegue: detector `onnx` de Frigate (línea de configuración indicada en la model card), cargando `dfine-s-frigate-fp16-storage.onnx` en la carpeta montada como `/config/model_cache`. No se documentan despliegues con vLLM, llama.cpp, Ollama o TGI, que no son formatos aplicables a este grafo.
+- Latencia y throughput: no disponibles. La model card indica expresamente que el seguimiento completo de cámara, la precisión etiquetada, la memoria pico y el throughput quedan sin medir.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Formato | Licencia | Disponibilidad |
+| Modelo | Parametros | Contexto / entrada | Rendimiento (medida) | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| strangelab/d-fine-small-frigate-fp16-storage | no disponible | no aplica | ONNX (21,30 MB) | apache-2.0 | Hugging Face |
-| bukuroo/D-FINE-ONNX (grafo original) | no disponible | no aplica | ONNX (41,75 MB) | apache-2.0 | Hugging Face |
-| D-FINE de Peterande (repositorio original) | no disponible | no aplica | PyTorch / varios | Apache-2.0 según el autor | GitHub |
-
-La comparativa se limita al linaje directo del modelo, ya que no se dispone de datos de rendimiento de alternativas comparables en la información proporcionada.
+| strangelab/d-fine-small-frigate-fp16-storage | no disponible | 640 × 640, NCHW | 21,30 MB de grafo; 134 detecciones en COCO val (20 imgs) | Apache-2.0 | Hugging Face, ONNX |
+| bukuroo/D-FINE-ONNX (`dfine_s_obj2coco.onnx`) | no disponible | 640 × 640, NCHW | 41,75 MB de grafo; 134 detecciones en COCO val (20 imgs) | Apache-2.0 | Hugging Face, ONNX |
+| D-FINE (Peterande y colaboradores) | no disponible (variante Small) | 640 × 640 | no disponible en la información proporcionada | Apache-2.0 | GitHub, repositorio del proyecto |
 
 ## Limitaciones y advertencias
 
-- El beneficio medido es únicamente el tamaño del fichero; no se ha evaluado el rendimiento, la memoria pico ni el throughput.
-- En el replay con clip de cámara fija, un fotograma produjo una detección extra con score 0,4011, justo por encima del umbral de 0,40, y otro fotograma tuvo una caja pequeña con IoU por debajo de 0,98 y un cambio de score de 0,0149.
-- El autor recomienda usar el grafo original float32 si se requiere el comportamiento exacto del detector en producción.
-- Las pruebas cubren solo el detector ONNX en CPU; no hay validación en GPU ni con seguimiento completo de cámara.
-- No se documentan sesgos específicos del modelo, pero al entrenarse sobre COCO hereda las limitaciones de clases y distribución de ese dataset.
-- Riesgo de alucinación no aplica al no ser un modelo generativo; el riesgo equivalente es la detección falsa o la omisión, documentado parcialmente en las pruebas del autor.
-- Licencia Apache-2.0: permite uso comercial con las obligaciones habituales de atribución y aviso de licencia.
-- El repositorio tiene 0 descargas y 0 likes en el momento de la consulta, por lo que no hay validación comunitaria adicional.
-- No se dispone de información sobre idiomas ni sobre parámetros totales del modelo.
+- Las medidas publicadas son recuentos de detecciones sobre 20 imágenes y 20 fotogramas, no precision, recall ni mAP etiquetados; no sirven para certificar la calidad de detección.
+- En el vídeo de cámara fija, 2 de 20 fotogramas no cumplieron las tolerancias de acuerdo: una detección extra con score 0,4011 justo sobre el umbral de 0,40 y una caja pequeña con IoU por debajo de 0,98 y score con una variación de 0,0149. Para obtener exactamente el comportamiento de stock debe usarse el grafo float32 original.
+- No se han medido el seguimiento completo de cámara, la precisión etiquetada, la memoria pico ni el throughput; las pruebas se limitan al detector ONNX en CPU.
+- El modelo hereda los sesgos y limitaciones de D-FINE Small entrenado sobre COCO: 80 clases, dominio de fotografía general y riesgo de falsos positivos o negativos fuera de distribución (cámaras nocturnas, ángulos extremos, oclusiones).
+- La licencia Apache-2.0 permite uso comercial y modificaciones con atribución; al ser un derivado, conviene mantener los avisos de licencia y la atribución a D-FINE y a bukuroo/D-FINE-ONNX.
+- El repositorio figura con 0,0 GB de tamaño, 0 descargas y 0 likes, y no se documentan idiomas ni etiquetas de uso más allá del detectado de objetos, por lo que la validación comunitaria es inexistente.
 
 ## Enlaces
 
-- Hugging Face: https://huggingface.co/strangelab/d-fine-small-frigate-fp16-storage
-- Modelo base en Hugging Face: https://huggingface.co/bukuroo/D-FINE-ONNX
-- Revisión concreta del modelo base: https://huggingface.co/bukuroo/D-FINE-ONNX/tree/d102939df7f0d72e2796e25c40a530f79a4e4fcc
-- Repositorio D-FINE original: https://github.com/Peterande/D-FINE
-- Clip de ejemplo OpenCV usado en la verificación: https://github.com/opencv/opencv/blob/5728f796f6860246134066b4338c31c612adde77/samples/data/vtest.avi
+- Modelo en Hugging Face: https://huggingface.co/strangelab/d-fine-small-frigate-fp16-storage
+- Model card y mediciones de Strange Lab: https://huggingface.co/strangelab/d-fine-small-frigate-fp16-storage/blob/9456a2dbac3840a68eb25267fe683a81d4e6ae27/README.md
+- Modelo base bukuroo/D-FINE-ONNX: https://huggingface.co/bukuroo/D-FINE-ONNX/tree/d102939df7f0d72e2796e25c40a530f79a4e4fcc
+- Repositorio D-FINE (Peterande y colaboradores): https://github.com/Peterande/D-FINE
+- Clip de referencia OpenCV (vtest.avi): https://github.com/opencv/opencv/blob/5728f796f6860246134066b4338c31c612adde77/samples/data/vtest.avi

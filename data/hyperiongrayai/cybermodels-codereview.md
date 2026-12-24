@@ -2,95 +2,94 @@
 
 ## Resumen
 
-HyperionGrayAI/cybermodels-codereview (v0.3) es un adaptador LoRA de PEFT sobre el modelo base Qwen/Qwen3-Coder-Next, desarrollado por Hyperion Gray para especializacion en revision de codigo, refactorizacion y codificacion segura dentro del ambito de la seguridad defensiva. El adaptador se centra en preguntas y respuestas de Code Review StackExchange con mayor puntuacion, cubriendo refactorizacion idiomatica, claridad algoritmica, prevencion de bugs y patrones de codigo limpio.
+HyperionGrayAI/cybermodels-codereview (v0.4) es un adaptador LoRA de tipo PEFT sobre el modelo base Qwen/Qwen3-Coder-Next, desarrollado por HyperionGrayAI dentro de su familia de "Cybermodels". El adaptador esta especializado en revision de codigo, refactoring y calidad de codigo seguro, con un enfoque declarado estrictamente defensivo y de ingenieria de sistemas. El entrenamiento se realizo con una tecnica propietaria denominada "GPUless native averaged MeZO + pTPU VNNI", con adaptacion sparse de rank 4 sobre `lm_head`.
 
-El entrenamiento se realizo con una tecnica denominada GPUless native averaged MeZO combinada con pTPU VNNI, con una adaptacion rank-4 dispersa sobre `lm_head` y sin fuga de pasajes entre los conjuntos de entrenamiento y evaluacion. El repositorio incluye el adaptador en safetensors, la configuracion PEFT, un indice SQLite FTS5 offline para recuperacion (RAG) y los resultados exactos de evaluacion held-out.
+El modelo no es un modelo autonomo: requiere cargar el base Qwen/Qwen3-Coder-Next y aplicar encima el adaptador. Se distribuye junto a un indice SQLite FTS5 de referencia offline (`references.sqlite`) y los resultados de evaluacion held-out. Con 30 descargas y 0 likes en el momento de redactar esta ficha, se trata de un artefacto muy reciente (creado el 21 de diciembre de 2026) y de adopcion incipiente.
 
-Es relevante porque demuestra un flujo de especializacion de bajo coste (sin GPU dedicada durante el entrenamiento, segun la model card) sobre un modelo de codigo moderno, con evaluacion reproducible y sin contaminacion entre particiones. El tamano del repo es de 0.0 GB, lo que sugiere que solo se publican los artefactos del adaptador y no los pesos completos.
+Su relevancia radica en dos puntos: el uso de un metodo de ajuste sin GPU (MeZO sobre pTPU VNNI) y la combinacion de LoRA con recuperacion FTS5, que en la evaluacion del autor eleva la precision top-1 de 51,71% (base, sin recuperacion) a 93,24% (LoRA con recuperacion). La model card no proporciona datos de arquitectura, tamano de parametros, contexto, cuantizaciones ni benchmarks estandar (MMLU, HumanEval, etc.).
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | LoRA (PEFT) sobre Qwen/Qwen3-Coder-Next; adaptacion rank-4 dispersa en `lm_head` |
-| Parametros totales | No disponible (solo se publica el adaptador; el tamano del modelo base no se indica) |
-| Parametros activos | No disponible |
-| Longitud de contexto | No disponible |
-| Tipos de cuantizacion | No disponible (safetensors en el adaptador; el base no se especifica) |
-| Idiomas soportados | Ingles (en) |
-| Licencia | Apache 2.0 |
-| Formato de pesos | safetensors (adapter_model.safetensors) + adapter_config.json |
+| Arquitectura | LoRA (PEFT) aplicado sobre Qwen/Qwen3-Coder-Next (transformer, adaptacion sparse rank-4 en `lm_head`) |
+| Parametros totales | no disponible |
+| Parametros activos | no disponible |
+| Longitud de contexto | no disponible |
+| Tipos de cuantizacion | no disponible |
+| Idiomas soportados | en (ingles) |
+| Licencia | apache-2.0 |
+| Formato de pesos | safetensors (`adapter_model.safetensors`) + `adapter_config.json` |
 
 ## Arquitectura y entrenamiento
 
-El modelo es un adaptador LoRA de PEFT acoplado a Qwen/Qwen3-Coder-Next. La adaptacion se aplica con rango 4 y estructura dispersa sobre la capa `lm_head`, lo que reduce el numero de parametros entrenables respecto a un LoRA estandar. El entrenamiento emplea una variante llamada GPUless native averaged MeZO (zeroth-order optimization con promediado) junto con pTPU VNNI, una tecnica de aceleracion en CPU orientada a inferencia/entrenamiento de bajo coste sin GPU dedicada.
+El artefacto es un adaptador PEFT de tipo LoRA sobre Qwen/Qwen3-Coder-Next, con adaptacion sparse en `lm_head` de rango 4. La model card describe el entrenamiento como "GPUless native averaged MeZO + pTPU VNNI", es decir, optimizacion sin memoria de gradientes tipo zeroth-order (MeZO) ejecutada sobre pTPU VNNI, con un esquema de promediado "native averaged". No se especifican hiperparametros, numero de pasos, tamano de lote ni numero de tokens de entrenamiento.
 
-El dataset se compone de preguntas y respuestas de Code Review StackExchange con mayor votacion, orientadas a refactorizacion idiomatica, claridad algoritmica, prevencion de bugs y patrones de codigo limpio. La model card afirma explicitamente que no hay fuga de pasajes entre el conjunto de entrenamiento y el de evaluacion held-out, y que el alcance se restringe a seguridad defensiva e ingenieria de sistemas. No se proporcionan datos sobre numero de tokens de entrenamiento, composicion exacta del dataset ni si se aplico RLHF o DPO.
+El dataset de entrenamiento se describe como preguntas y respuestas mas votadas de Code Review StackExchange sobre refactoring idiomatico, claridad algorítmica, prevencion de bugs y patrones de codigo limpio. El autor afirma que no hay fuga de pasajes entre los splits de entrenamiento y held-out ("zero passage leakage"). Se incluye un indice SQLite FTS5 de referencia offline (`references.sqlite`) para recuperacion en tiempo de inferencia, lo que sugiere un flujo de tipo RAG sobre la base de conocimiento de Code Review.
+
+No se mencionan RLHF, DPO ni otra fase de alineacion. Tampoco se detallan los datos de entrenamiento del modelo base Qwen/Qwen3-Coder-Next en esta model card.
 
 ## Capacidades
 
-- Generacion de texto tecnico en ingles orientada a revision de codigo y refactorizacion.
-- Razonamiento sobre calidad de codigo, patrones idiomaticos y prevencion de bugs.
-- Capacidad de recuperacion aumentada (RAG) mediante el indice SQLite FTS5 incluido (`references.sqlite`), con resultados medidos en la evaluacion `test-rag`.
-- Especializacion en seguridad defensiva y conocimiento de ingenieria de sistemas.
-- Soporte de tool calling / function calling: no disponible en la informacion proporcionada.
-- Soporte de agentes y multi-step reasoning: no disponible en la informacion proporcionada.
-- Capacidades multilingues: limitado a ingles segun la metadata de idioma.
-- Modo thinking, vision o audio: no disponible en la informacion proporcionada.
+- Revision de codigo en ingles: deteccion de patrones limpos e idiomaticos, sugerencias de refactoring.
+- Prevencion de bugs y analisis de calidad de codigo.
+- Generacion de texto asistida por recuperacion: puede combinarse con el indice FTS5 incluido (`references.sqlite`) para fundamentar respuestas.
+- Enfoque declarado en seguridad defensiva y conocimiento de ingenieria de sistemas.
+- No se documenta soporte de tool calling, function calling, agentes, vision, audio ni modo de razonamiento ("thinking").
+- Capacidad multilingue: el campo `language` solo lista `en`, por lo que no hay soporte documentado para otros idiomas.
 
 ## Casos de uso
 
-- Revision de codigo automatizada en pull requests: el adaptador puede analizar diffs y sugerir refactorizaciones idiomaticas o detectar patrones propensos a bugs, aprovechando su especializacion en Code Review StackExchange.
-- Asistente de codificacion segura en IDE: integrado sobre el modelo base, puede señalar practicas inseguras y proponer alternativas defensivas dentro del alcance de seguridad defensiva declarado.
-- Generacion de guias internas de estilo y refactorizacion: el modelo puede redactar recomendaciones a partir de patrones de codigo limpio aprendidos del dataset.
-- Soporte a pipelines de analisis estatico: puede combinarse con herramientas de linting o SAST para explicar hallazgos y proponer correcciones en lenguaje natural.
-- Formacion y onboarding de desarrolladores: el modelo puede responder preguntas tecnicas sobre claridad algoritmica y prevencion de bugs con un indice FTS5 de referencia para citar fuentes.
-- Evaluacion de calidad de codigo en entornos sin GPU: gracias al enfoque GPUless del entrenamiento y a la ligereza del adaptador, es desplegable en infraestructura CPU para tareas de revision por lotes.
-- Asistente de documentacion tecnica defensiva: puede generar notas de seguridad y explicaciones de cambios de codigo para equipos de ingenieria.
+- Revision de pull requests en CI/CD: aplicar el adaptador sobre Qwen/Qwen3-Coder-Next para comentar calidad e idiomaticidad del codigo, con el indice FTS5 para respaldar las sugerencias con ejemplos de Code Review.
+- Auditoria de codigo seguro: usar el modelo como primer filtro sobre diffs para detectar patrones de riesgo, dentro de un flujo estrictamente defensivo.
+- Asistente de refactoring en el IDE: generar propuestas de refactoring localizadas en ingles, apoyadas en recuperacion sobre el indice de referencia.
+- Formacion interna de desarrolladores: generar explicaciones de buenas practicas basadas en casos reales de Code Review StackExchange.
+- Base para RAG empresarial offline: el indice SQLite FTS5 es local y sin dependencia de red, adecuado para entornos sin acceso externo.
+- Evaluacion comparativa de LoRA sin GPU: replicar el metodo MeZO/pTPU en entornos con recursos limitados, usando el `eval/scores.json` del autor como referencia.
 
 ## Benchmarks y rendimiento
 
-Los unicos resultados publicados son los de la evaluacion held-out del adaptador frente al modelo base, sin fuga de pasajes:
+Resultados de evaluacion held-out publicados por el autor (sin fuga train/test):
 
 | Condicion | Tokens | Base Top-1 | LoRA Top-1 | Base NLL | LoRA NLL |
 |---|---:|---:|---:|---:|---:|
-| Solo pregunta (`test-closed`) | 1812 | 51.71% | 51.32% | 2.642 | 2.650 |
-| Con recuperacion FTS5 (`test-rag`) | 2233 | 92.92% | 93.24% | 0.346 | 0.338 |
+| Solo pregunta (`test-closed`) | 1812 | 51,71% | 51,32% | 2,642 | 2,650 |
+| Con recuperacion FTS5 (`test-rag`) | 2233 | 92,92% | 93,24% | 0,346 | 0,338 |
 
-En la condicion cerrada el LoRA queda ligeramente por debajo del base (51.32% frente a 51.71% de Top-1, y NLL 2.650 frente a 2.642). En la condicion con recuperacion FTS5 el LoRA mejora ligeramente al base (93.24% frente a 92.92% de Top-1, y NLL 0.338 frente a 0.346). No se han publicado resultados de benchmarks estandar como MMLU, HumanEval o GSM8K en la informacion disponible.
+No se han publicado resultados de benchmarks estandar (MMLU, HumanEval, GSM8K, etc.) en la informacion disponible. En la condicion sin recuperacion, el adaptador no mejora al base (ligeramente inferior en Top-1 y NLL); la mejora aparece en el escenario con FTS5, donde el LoRA supera al base en Top-1 (+0,32 puntos) y reduce la NLL de 0,346 a 0,338.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible; depende del modelo base Qwen/Qwen3-Coder-Next, cuyos pesos no se especifican en la ficha.
-- GPU recomendadas: no disponible en la informacion proporcionada.
-- Cabe en GPU consumer: no disponible; el adaptador es ligero, pero el modelo base condiciona el requisito.
-- Opciones de despliegue: al ser un adaptador PEFT sobre Qwen/Qwen3-Coder-Next, es compatible con el stack de PEFT y, previsiblemente, con frameworks que soporten LoRA sobre el base (vLLM, TGI, llama.cpp con conversion a GGUF, Ollama). No se confirma compatibilidad explicita en la model card.
-- Latencia y throughput estimados: no disponible.
+- VRAM estimada para inferencia: no disponible. Depende del modelo base Qwen/Qwen3-Coder-Next y de la cuantizacion elegida, datos no proporcionados en la documentacion disponible.
+- GPU recomendadas: no disponible por la misma razon; el adaptador en si es pequeno, el coste lo impone el base.
+- Cabida en GPU consumer: no disponible.
+- Opciones de despliegue: la libreria declarada es `peft`; no se documentan soporte para vLLM, llama.cpp, Ollama o TGI. Existen artefactos de tipo safetensors, por lo que encaja en un flujo PEFT con Transformers y requiere cargar el base.
+- Latencia y throughput: no disponible.
+- Nota relevante: el entrenamiento se realizo "sin GPU" (MeZO sobre pTPU VNNI), pero esto aplica al proceso de ajuste, no a la inferencia del base.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Rendimiento | Licencia | Disponibilidad |
-|---|---|---|---|---|---|
-| HyperionGrayAI/cybermodels-codereview | No disponible (adaptador LoRA sobre Qwen3-Coder-Next) | No disponible | Top-1 93.24% con RAG FTS5 en su eval propia | Apache 2.0 | Hugging Face |
-| Qwen/Qwen3-Coder-Next (modelo base) | No disponible | No disponible | Top-1 92.92% con RAG FTS5 en la misma eval | No disponible | Hugging Face |
-| Otros adaptadores LoRA de revision de codigo | No disponible | No disponible | No disponible | No disponible | No disponible |
+| Modelo | Tipo | Idiomas | Licencia | Disponibilidad |
+|---|---|---|---|---|
+| HyperionGrayAI/cybermodels-codereview | LoRA sobre Qwen3-Coder-Next | en | apache-2.0 | HF (30 descargas, 0 likes) |
+| Qwen/Qwen3-Coder-Next (base) | Modelo completo | no disponible | no disponible | HF |
+| Adaptadores LoRA de seguridad defensiva en la familia cybermodels | LoRA | no disponible | no disponible | destacados por el autor (cybermodels-v0.4) |
 
-No se dispone de datos suficientes para comparar con alternativas de la misma categoria (mismo tamano o misma tarea) mas alla del propio modelo base.
+No se dispone de benchmarks comparativos con otros adaptadores de revision de codigo ni de datos de tamano, contexto o rendimiento del modelo base, por lo que no es posible una comparativa numerica rigurosa. Los modelos comparables de la misma categoria (LoRA de revision de codigo y seguridad defensiva) no estan identificados en la informacion disponible.
 
 ## Limitaciones y advertencias
 
-- El adaptador esta entrenado exclusivamente en ingles; el rendimiento en castellano u otros idiomas no esta garantizado.
-- En la condicion sin recuperacion (`test-closed`) el LoRA no supera al base e incluso empeora ligeramente (51.32% frente a 51.71% de Top-1 y NLL 2.650 frente a 2.642), por lo que su valor añadido se manifiesta principalmente con RAG.
-- El alcance declarado es estrictamente seguridad defensiva e ingenieria de sistemas; usos ofensivos quedan fuera del proposito del modelo.
-- Riesgo de alucinacion: no se han publicado tasas especificas; al ser un adaptador sobre un modelo de codigo, persiste el riesgo habitual de generar APIs o patrones inexistentes.
-- Sesgos conocidos: no disponible en la informacion proporcionada.
-- Restricciones de licencia: Apache 2.0 permite uso comercial, pero deben respetarse tambien las condiciones de la licencia del modelo base Qwen/Qwen3-Coder-Next, no detalladas aqui.
-- El repositorio tiene tamano 0.0 GB y 0 descargas, lo que sugiere un artefacto reciente o poco validado por la comunidad; conviene evaluar antes de uso en produccion.
-- No se especifican requisitos de contexto ni cuantizaciones soportadas; el despliegue depende de las capacidades del modelo base.
+- Modelo solo en ingles; no hay soporte documentado para castellano ni otros idiomas.
+- Requiere el modelo base Qwen/Qwen3-Coder-Next; las especificaciones tecnicas, contexto y requisitos de hardware dependen de el y no estan documentados aqui.
+- En la condicion sin recuperacion (`test-closed`), el LoRA no mejora al base: Top-1 ligeramente peor (51,32% frente a 51,71%) y NLL mayor (2,650 frente a 2,642). El beneficio depende del uso del indice FTS5.
+- Los resultados publicados son del propio autor, con evaluacion interna y dataset recortado (1812-2233 tokens); no hay validacion independiente.
+- Riesgo de alucinacion no cuantificado; el adaptador esta orientado a defensa y revision de codigo, fuera de ese dominio su comportamiento no esta caracterizado.
+- El autor declara ambito estrictamente defensivo; no se documenta evaluacion de seguridad ofensiva ni restricciones de uso mas alla de la licencia Apache 2.0.
+- Repo de 0,0 GB y artefactos minimos (`adapter_model.safetensors`, `adapter_config.json`, `references.sqlite`, `eval/scores.json`, `release.json`); no hay garantia de mantenimiento futuro.
 
 ## Enlaces
 
-- Hugging Face del modelo: https://huggingface.co/HyperionGrayAI/cybermodels-codereview
-- Dataset del equipo: https://huggingface.co/datasets/HyperionGrayAI/cybermodels-team
-- Dataset v0.3: https://huggingface.co/datasets/HyperionGrayAI/cybermodels-v0.3
+- Hugging Face: https://huggingface.co/HyperionGrayAI/cybermodels-codereview
+- Dataset de equipo: https://huggingface.co/datasets/HyperionGrayAI/cybermodels-team
+- Dataset v0.4: https://huggingface.co/datasets/HyperionGrayAI/cybermodels-v0.4
 - Modelo base: https://huggingface.co/Qwen/Qwen3-Coder-Next

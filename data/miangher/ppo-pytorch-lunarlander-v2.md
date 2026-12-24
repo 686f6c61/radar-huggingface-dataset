@@ -2,87 +2,91 @@
 
 ## Resumen
 
-`miangher/ppo-pytorch-LunarLander-v2` es un agente de aprendizaje por refuerzo entrenado con PPO (Proximal Policy Optimization) en PyTorch para el entorno LunarLander-v2 de Gymnasium. Lo desarrolla el usuario miangher como práctica de la unidad 8.1 del curso de aprendizaje por refuerzo de Hugging Face, con entrenamiento y evaluación automatizados localmente con asistencia de OpenAI Codex y pesos entrenados desde cero.
+`miangher/ppo-pytorch-LunarLander-v2` es un agente de aprendizaje por refuerzo entrenado con PPO (Proximal Policy Optimization) sobre el entorno LunarLander-v2 de Gymnasium. Lo desarrolla Miguel Angel Hernandez Martinez (miangher) como practica de la unidad 8.1 del curso de aprendizaje por refuerzo de Hugging Face, con entrenamiento y evaluacion automatizados localmente con asistencia de OpenAI Codex.
 
-El modelo resuelve una tarea de control continuo discreto: aterrizar una nave lunar en una plataforma entre dos banderas, eligiendo una de cuatro acciones discretas a partir de una observación de 8 dimensiones. No es un modelo de lenguaje ni un transformer: es una política neuronal pequeña (actor-critic con capas ocultas de 64 neuronas) cuyo interés es educativo y de referencia para reproducir un pipeline PPO.
+No es un modelo de lenguaje ni una red neuronal de proposito general: es un checkpoint de politicas de tamaño minimo (perceptron multicapa de 64 neuronas por capa) disenado para controlar el aterrizador lunar del simulador. Su relevancia es pedagogica y reproducible: incluye pesos entrenados desde cero, un archivo `eval.json` con los retornos individuales y la suma SHA-256 de los pesos, y una evaluacion declarada tras 737.280 pasos de entrenamiento.
 
-Su relevancia es limitada fuera del ámbito docente: el repositorio ocupa 0,0 GB, no declara licencia ni idiomas, no tiene descargas ni likes, y el propio autor lo describe como un modelo educativo para este simulador. Aun así, publica métricas verificables (recompensa media de 204,0646 ± 49,3224 en 50 episodios tras 737.280 pasos), lo que lo convierte en un ejemplo reproducible de evaluación de agentes RL.
+El pipeline declarado es `reinforcement-learning` y el repositorio ocupa 0.0 GB, coherente con un artefacto de pesos de apenas unos kilobytes.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Actor-critic MLP para PPO (PyTorch); actor con 2 capas ocultas de 64 neuronas y activación Tanh, 8 entradas y 4 logits |
-| Parametros totales | no disponible |
-| Parametros activos | no aplica (no es MoE) |
-| Longitud de contexto | no aplica (no es un modelo de lenguaje; observación de 8 dimensiones por paso) |
-| Tipos de cuantizacion | no disponible |
-| Idiomas soportados | no disponible (no es un modelo de texto) |
-| Licencia | no disponible |
-| Formato de pesos | no disponible (archivo con claves `actor`, `critic` y `steps`; se menciona `eval.json` con retornos y suma SHA-256 de los pesos) |
+| Arquitectura | PPO con red actor-critico (MLP, 2 capas ocultas de 64 neuronas con activacion Tanh) |
+| Parametros totales | No disponible (no se declara el recuento; el actor tiene 8 entradas y 4 logits) |
+| Parametros activos | No aplica (no es un modelo MoE) |
+| Longitud de contexto | No aplica (no es un modelo de lenguaje; la observacion es el vector de estado de Gymnasium 0.29.1) |
+| Tipos de cuantizacion | No disponible |
+| Idiomas soportados | No disponibles (no aplica) |
+| Licencia | No disponible |
+| Formato de pesos | Fichero de pesos PyTorch con las claves `actor`, `critic` y `steps` |
 
 ## Arquitectura y entrenamiento
 
-Implementación independiente de PPO en PyTorch con estimación de ventaja generalizada (GAE). El checkpoint contiene tres claves: `actor`, `critic` y `steps`. El actor es una red MLP con dos capas ocultas de 64 neuronas y activación Tanh, que recibe las 8 entradas de la observación original de Gymnasium 0.29.1 y produce 4 logits; en inferencia se selecciona el índice de mayor logit (política determinista greedy).
+El modelo es una implementacion independiente de PPO en PyTorch con estimacion de ventaja generalizada (GAE). El checkpoint almacena dos redes: un actor con dos capas ocultas de 64 neuronas, funcion de activacion Tanh, 8 entradas (vector de observacion del entorno) y 4 logits de salida, y un critico para la estimacion de valor. En inferencia se selecciona el indice del logit maximo sobre la observacion original de Gymnasium 0.29.1.
 
-El entrenamiento se realizó desde cero durante 737.280 pasos en LunarLander-v2, con automatización local asistida por OpenAI Codex. No se documentan hiperparámetros de PPO (tasa de aprendizaje, coeficiente de entropía, clipping, tamaño de lote, número de épocas), composición de datos ni técnicas adicionales como decodificación especulativa o atención lineal, que no aplican a este tipo de modelo.
+El entrenamiento se realizo desde cero durante 737.280 pasos y la evaluacion se automatizo localmente. La evaluacion cubre 50 episodios, con recompensa media de 204.0646 y desviacion estandar poblacional de 49.3224; al restar la desviacion se obtienen 154.7422 puntos frente a un umbral de la practica de -500. Los pesos no derivan de ningun modelo preentrenado y no se incluyen los recursos del entorno.
 
 ## Capacidades
 
-- Control discreto en LunarLander-v2: selecciona una de cuatro acciones (no hacer nada, encender motor principal, encender motor lateral izquierdo, encender motor lateral derecho) a partir de una observación de 8 dimensiones.
-- Política determinista greedy: elige el índice de mayor logit sobre la observación original de Gymnasium 0.29.1.
-- Entrenamiento PPO con GAE implementado en PyTorch, reutilizable como referencia para otros entornos de Gymnasium.
-- No soporta tool calling, function calling, agentes multi-paso, capacidades multilingües, visión, audio ni modos de razonamiento extendido.
-- No incluye los recursos del entorno; el agente requiere LunarLander-v2 de Gymnasium 0.29.1 para ejecutarse.
+- Control de politica sobre el entorno LunarLander-v2: selecciona una de las 4 acciones discretas a partir del vector de observacion de 8 dimensiones.
+- Razonamiento secuencial de horizonte corto dentro de un episodio del simulador, mediante acumulacion de recompensa con GAE durante el entrenamiento.
+- Evaluacion reproducible: el fichero `eval.json` documenta retornos individuales y la suma SHA-256 de los pesos.
+- No soporta generacion de texto, codigo, matematicas, vision ni audio.
+- No tiene soporte de tool calling, function calling ni agentes multi-paso.
+- No tiene capacidades multilingues: no procesa lenguaje natural.
 
 ## Casos de uso
 
-- Docencia y reproducción de PPO: sirve como referencia completa de un pipeline PPO (actor-critic, GAE, entrenamiento desde cero) para prácticas de cursos de RL, con métricas publicadas y script de evaluación asociado.
-- Evaluación comparativa de algoritmos RL: su recompensa media de 204,0646 ± 49,3224 en 50 episodios permite comparar contra otras implementaciones de PPO, DQN o A2C en el mismo entorno.
-- Verificación de reproducibilidad: el archivo `eval.json` con retornos individuales y suma SHA-256 de los pesos permite auditar que los resultados corresponden a una ejecución concreta.
-- Punto de partida para ajuste fino en LunarLander-v2: los pesos entrenados durante 737.280 pasos pueden servir como inicialización para experimentos de currículo, recompensas modificadas o variantes del entorno.
-- Integración en pipelines de evaluación de Gymnasium: el agente se carga en PyTorch y se evalúa con la API estándar de Gymnasium 0.29.1, lo que facilita incluirlo en baterías de pruebas automatizadas.
-- Estudio de estabilidad de políticas: la desviación estándar poblacional de 49,3224 sobre 50 episodios es un dato útil para analizar la varianza de retornos de una política PPO entrenada con una semilla concreta.
+- Practica docente de PPO: sirve como referencia funcional para estudiantes del curso de deep RL de Hugging Face que necesitan comparar su propia implementacion con un agente que supera el umbral de -500.
+- Reproduccion de experimentos: el `eval.json` con retornos individuales y hash de pesos permite verificar una ejecucion concreta sin reentrenar.
+- Banco de pruebas de hiperparametros: el agente constituto un punto de partida para estudiar el efecto de variar la longitud de rollout, el coeficiente de entropia o el factor de recorte de PPO.
+- Integracion en un loop de evaluacion de Gymnasium: al ser un actor de 8 a 4 logits, se puede cargar en un script de evaluacion propio con el entorno `LunarLander-v2` de Gymnasium 0.29.1.
+- Material de comparacion de implementaciones: permite contrastar una implementacion independiente de PPO con GAE frente a librerias como Stable-Baselines3 o CleanRL.
+- Punto de partida para transferencia entre entornos: aunque los pesos son especificos del simulador, la estructura actor-critico es reutilizable como esqueleto de entrenamiento en tareas con observaciones continuas de dimension baja.
 
 ## Benchmarks y rendimiento
 
-Resultados declarados por el autor en el model-index de la model card (no verificados):
+Datos declarados por el autor en el `model-index`, correspondientes a una ejecucion concreta y no verificados:
 
-| Tarea | Dataset | Metrica | Valor |
-|---|---|---|---|
-| Reinforcement Learning | LunarLander-v2 | Mean reward | 204.0646 +/- 49.3224 |
+| Tarea | Dataset | Metrica | Valor | Verificado |
+|---|---|---|---|---|
+| Reinforcement Learning | LunarLander-v2 | Mean reward | 204.0646 +/- 49.3224 | No |
 
-Contexto adicional de la model card: tras 737.280 pasos de entrenamiento se midieron 50 episodios; la recompensa media fue 204,0646 y la desviación estándar poblacional 49,3224. Al restarlas se obtienen 154,7422 puntos, por encima del umbral de la práctica fijado en -500. Los resultados corresponden a esa ejecución y pueden variar con otras semillas.
+El autor indica que la evaluacion se realizo sobre 50 episodios tras 737.280 pasos de entrenamiento, con desviacion estandar poblacional de 49.3224 y un margen inferior de 154.7422 puntos frente al umbral de -500 de la practica. No se declaran resultados de MMLU, HumanEval, GSM8K ni de otros benchmarks al no aplicar a este tipo de artefacto. Los resultados pueden variar con otras semillas.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: mínima (el actor es un MLP de 8 entradas, dos capas ocultas de 64 neuronas y 4 salidas; el tamaño del repo es 0,0 GB). No se publica una cifra exacta.
-- GPU recomendadas: no disponible; por el tamaño de la red, cualquier GPU consumer es sobrada y la inferencia en CPU es viable.
-- Cabe en cualquier GPU consumer (RTX 4090, RTX 3060, etc.) y en CPU.
-- Opciones de despliegue: carga directa en PyTorch con las claves `actor`, `critic` y `steps`; ejecución en Gymnasium 0.29.1. No se documentan integraciones con vLLM, llama.cpp, Ollama ni TGI, que no aplican a un agente RL.
-- Latencia y throughput estimados: no disponibles.
+- VRAM estimada para inferencia: inferior a 0,1 GB; el actor y el critico son MLP de 2 capas de 64 neuronas, por lo que el checkpoint es de unos pocos kilobytes.
+- GPU recomendadas: ninguna en particular; la inferencia es viable en CPU. Cualquier GPU consumer (incluidas graficas integradas) es suficiente.
+- Cabe en cualquier GPU consumer: si, ademas de en computadoras de placa unica sin aceleracion.
+- Opciones de despliegue: carga directa del fichero de pesos con PyTorch y el entorno `LunarLander-v2` de Gymnasium 0.29.1. No se declara soporte para vLLM, llama.cpp, Ollama ni TGI, que no aplican a este tipo de artefacto.
+- Latencia y throughput: no disponibles en la informacion proporcionada; al tratarse de un MLP de 8 a 4 salidas, la latencia estara dominada por el bucle del entorno y el paso de simulacion, no por el modelo.
 
 ## Comparativa con modelos similares
 
-No se dispone de información sobre modelos comparables en la información proporcionada. Como referencia cualitativa, este agente es una política MLP pequeña para LunarLander-v2, por lo que cualquier comparación con modelos de lenguaje o con otros agentes RL requeriría datos que no están disponibles en la ficha.
+| Modelo | Arquitectura | Parametros | Contexto | Rendimiento declarado | Licencia | Disponibilidad |
+|---|---|---|---|---|---|---|
+| `miangher/ppo-pytorch-LunarLander-v2` | PPO actor-critico (MLP 64x64, Tanh) | No disponible | No aplica | 204.0646 +/- 49.3224 en LunarLander-v2 | No disponible | Hugging Face |
+| Algoritmos de RL de Stable-Baselines3 (PPO sobre LunarLander-v2) | PPO con red actor-critico configurable | No disponible | No aplica | No disponible en la informacion proporcionada | MIT (segun la libreria) | GitHub / PyPI |
+| Implementaciones de CleanRL (ppo.py) | PPO de archivo unico | No disponible | No aplica | No disponible en la informacion proporcionada | MIT (segun el repositorio) | GitHub |
 
-| Modelo | Parametros | Contexto | Rendimiento | Licencia | Disponibilidad |
-|---|---|---|---|---|---|
-| miangher/ppo-pytorch-LunarLander-v2 | no disponible | no aplica | Mean reward 204.0646 +/- 49.3224 | no disponible | Hugging Face, 0 descargas, 0 likes |
-| Alternativas comparables | no disponible | no disponible | no disponible | no disponible | no disponible |
+No se dispone de otros modelos comparables con resultados declarados en la informacion proporcionada; los datos de las alternativas se describen a nivel de libreria, no de checkpoint.
 
 ## Limitaciones y advertencias
 
-- Modelo educativo para el simulador LunarLander-v2; no es un modelo de propósito general ni un modelo de lenguaje.
-- No se declara licencia, por lo que el uso comercial queda sin marco explícito y debe consultarse con el autor.
-- No se documentan sesgos, pero los resultados dependen de la semilla: el propio autor advierte de que pueden variar con otras semillas.
-- Riesgo de sobreajuste al entorno y a la versión concreta de Gymnasium (0.29.1); no se garantiza compatibilidad con otras versiones.
-- No se incluyen los recursos del entorno; el agente no es autónomo sin LunarLander-v2 instalado.
-- La métrica declarada en el model-index está marcada como no verificada (`verified: false`).
-- No se publican hiperparámetros de entrenamiento ni el tamaño exacto del checkpoint, lo que limita la reproducibilidad completa.
-- Repositorio sin descargas ni likes y con tamaño de 0,0 GB: la disponibilidad de los pesos no está confirmada por señales de uso de la comunidad.
+- Modelo educativo para un simulador concreto: no es un modelo generalista y no debe evaluarse como modelo de lenguaje.
+- Los pesos estan atados al entorno `LunarLander-v2` de Gymnasium 0.29.1; cambios en la version del entorno o en la normalizacion de observaciones pueden invalidar la politica.
+- Los resultados declarados no estan verificados (`"verified": false`) y corresponden a una unica ejecucion; el autor advierte de que pueden variar con otras semillas.
+- La desviacion estandar de la recompensa (49.3224) es elevada en relacion con la media, lo que indica varianza considerable entre episodios.
+- La licencia no esta declarada: no se puede asumir permiso de uso comercial ni redistribucion hasta que el autor la concrete.
+- No se incluyen los recursos del entorno; el modelo no funciona sin la dependencia externa de Gymnasium.
+- No hay informacion sobre sesgos, alucinacion ni limitaciones de idioma al no ser un modelo de lenguaje.
 
 ## Enlaces
 
-- Hugging Face: https://huggingface.co/miangher/ppo-pytorch-LunarLander-v2
-- Curso de aprendizaje por refuerzo de Hugging Face (unidad de referencia): https://huggingface.co/learn/deep-rl-course/en/unit0/introduction
+- Modelo en Hugging Face: https://huggingface.co/miangher/ppo-pytorch-LunarLander-v2
+- Perfil del autor en Hugging Face: https://huggingface.co/miangher
+- GitHub del autor: https://github.com/miangher
+- LinkedIn del autor: https://www.linkedin.com/in/miangher
+- Curso de aprendizaje por refuerzo de Hugging Face: https://huggingface.co/learn/deep-rl-course/en/unit0/introduction

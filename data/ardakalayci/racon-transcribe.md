@@ -2,112 +2,134 @@
 
 ## Resumen
 
-racon-transcribe es un modelo de reconocimiento automático del habla (ASR) en turco desarrollado por ardakalayci, diseñado para transcripción en streaming con una latencia de 320 ms por fragmento. Está construido sobre una arquitectura Zipformer2 con encoder causal y pérdida RNN-T podada, con 69,2 millones de parámetros, y se distribuye en formato ONNX cuantizado a int8 para ejecución en CPU mediante sherpa-onnx.
+`racon-transcribe` es un modelo de reconocimiento automático del habla (ASR) en turco desarrollado por el usuario de Hugging Face `ardakalayci`. Se trata de un transductor Zipformer2 de 69,2 millones de parametros con codificador causal, disenado para transcripcion en streaming en fragmentos de 320 ms. Su rasgo diferencial es que genera texto ya formateado (mayusculas, puntuacion y digitos, por ejemplo "23 kisiydik" o "11 Mart'ta") sin necesidad de un paso posterior de puntuacion o normalizacion inversa de texto.
 
-El modelo destaca por su eficiencia: funciona aproximadamente 20 veces más rápido que el tiempo real en un solo núcleo de CPU, con un factor de tiempo real de 0,048 y unos 14 ms de procesamiento por fragmento de 320 ms. Además, genera texto formateado directamente (mayúsculas, puntuación y dígitos), eliminando la necesidad de pasos separados de puntuación o normalización inversa de texto.
+El modelo se distribuye en formato ONNX cuantizado en int8 (encoder de 70 MB) y se ejecuta mediante `sherpa-onnx` sobre CPU, con un factor de tiempo real de 0,048 (unas 20 veces mas rapido que el tiempo real en un solo nucleo). Fue entrenado con unas 254 horas de voz humana transcrita procedente del ISSAI Turkish Speech Corpus, Mozilla Common Voice y Google FLEURS.
 
-Su relevancia radica en que ofrece una alternativa ligera (70 MB en int8) para transcripción en tiempo real en turco, un idioma con menos recursos que el inglés. Aunque su precisión es inferior a la de modelos más grandes entrenados con miles de horas de audio, su bajo coste computacional y su capacidad de streaming lo hacen adecuado para despliegues en dispositivos con recursos limitados.
+Es relevante ahora porque cubre un nicho poco poblado: ASR en streaming para turco con licencia Apache 2.0, despliegue ligero en CPU y salida formateada directa. Su exactitud es inferior a la de modelos de streaming turcos entrenados con ordenes de magnitud mas datos (oayk con unas 2.100 horas y QiTV con unas 7.700 horas), pero ofrece una huella minima y una latencia predecible.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Zipformer2 transducer con encoder causal (streaming) |
-| Parametros totales | 69,2M |
-| Parametros activos | No aplica (no es MoE) |
-| Longitud de contexto | 128 frames de contexto izquierdo (encoder); fragmentos de 320 ms |
+| Arquitectura | Zipformer2 (transducer RNN-T con codificador causal) |
+| Parametros totales | 69,2 M |
+| Parametros activos | no disponible (no es MoE) |
+| Longitud de contexto | 128 tramas de contexto izquierdo (configuracion de exportacion en streaming) |
 | Tipos de cuantizacion | int8 (recomendado para CPU) y fp32 |
-| Idiomas soportados | Turco (tr) |
+| Idiomas soportados | turco (tr) |
 | Licencia | Apache 2.0 |
-| Formato de pesos | ONNX (encoder, decoder, joiner) + tokens.txt + bpe.model |
+| Formato de pesos | ONNX (encoder, decoder, joiner) + `tokens.txt` + `bpe.model` (SentencePiece BPE, 2.000 tokens) |
+| Tamano del repositorio | 0,3 GB |
+| Tamano del encoder int8 | 70 MB |
+| Tamanos de trozo (chunk) | 320 ms (chunk size 16) |
+| Libreria de inferencia | sherpa-onnx |
+| Metodos de decodificacion | `modified_beam_search` (4 caminos) o `greedy_search` |
+| Frecuencia de muestreo | 16 kHz mono |
 
 ## Arquitectura y entrenamiento
 
-El modelo utiliza una arquitectura Zipformer2 con encoder causal y pérdida RNN-T podada. Las dimensiones del encoder son 192/256/384/512/384/256 con 2/2/3/4/3/2 capas respectivamente. Está construido sobre la receta `zipformer` de icefall para LibriSpeech y exportado con tamaño de fragmento 16 (320 ms) y 128 frames de contexto izquierdo. El tokenizador es SentencePiece BPE con 2.000 tokens.
+La arquitectura es un transductor Zipformer2 con codificador causal y perdida RNN-T podada. Las dimensiones del codificador son 192/256/384/512/384/256 con 2/2/3/4/3/2 capas respectivamente, segun la receta `zipformer` de icefall para LibriSpeech. El modelo se exporto con chunk size 16 (320 ms) y 128 tramas de contexto izquierdo, lo que habilita la inferencia en streaming con una ventana de lookback fija.
 
-El entrenamiento se realizó con 254,3 horas de habla leída y de radiodifusión transcrita por humanos, procedente de tres fuentes: ISSAI Turkish Speech Corpus (200,7 horas, CC BY 4.0), Mozilla Common Voice Scripted Speech 28.0 turco (45,4 horas, CC0) y Google FLEURS tr_tr train (8,3 horas, CC BY 4.0). Se eliminaron las frases que aparecen en cualquier conjunto de test. Las transcripciones originales (minúsculas, sin puntuación y con números escritos con letras) se reescribieron mediante un modelo de lenguaje (Claude Haiku 5.5) para generar texto con mayúsculas, puntuación y dígitos, con verificación automática de que el contenido hablado no cambiara.
+El entrenamiento empleo aproximadamente 254 horas de voz leida y de radiodifusion transcrita por humanos, repartidas asi: 200,7 horas del ISSAI Turkish Speech Corpus (TSC, licencia CC BY 4.0, aunque la ficha del dataset en Hugging Face indica MIT), 45,4 horas de Mozilla Common Voice Scripted Speech 28.0 en turco (split oficial de entrenamiento, licencia CC0) y 8,3 horas de Google FLEURS `tr_tr` (split de entrenamiento, licencia CC BY 4.0). Se eliminaron las frases presentes en cualquier conjunto de test, y en Common Voice los hablantes de entrenamiento y test ya eran disjuntos. No se menciona RLHF ni DPO en la informacion disponible.
+
+La innovacion principal es la salida de texto formateado directamente: el modelo produce mayusculas, puntuacion y digitos arabigos en una sola pasada, algo que en la comparativa presentada solo hace este modelo entre los sistemas de streaming evaluados.
 
 ## Capacidades
 
-- Reconocimiento automático del habla en turco en modo streaming con fragmentos de 320 ms.
-- Generación de texto formateado directamente: mayúsculas, puntuación y dígitos (por ejemplo, "23 kişiydik", "11 Mart'ta"), sin necesidad de un paso separado de puntuación o normalización inversa de texto.
-- Decodificación en streaming con resultados parciales disponibles mientras el hablante sigue hablando.
-- Ejecución en CPU con sherpa-onnx, con un factor de tiempo real de 0,048 (aproximadamente 20 veces más rápido que el tiempo real en un núcleo).
-- Soporte de dos métodos de decodificación: `modified_beam_search` (4 caminos) y `greedy_search` (ligeramente más rápido).
-- No dispone de capacidades de visión, audio (más allá de la transcripción), tool calling ni razonamiento multi-paso.
+- Reconocimiento automatico del habla en turco en modo streaming (fragmentos de 320 ms) y en modo offline procesando el audio completo por trozos.
+- Generacion de texto formateado de forma directa: mayusculas, puntuacion y digitos ("23 kisiydik", "11 Mart'ta"), sin paso separado de puntuacion ni normalizacion inversa de texto.
+- Decodificacion incremental con texto parcial disponible mientras el hablante sigue hablando (`get_result` sobre el stream).
+- Ejecucion en CPU con un solo nucleo mediante `sherpa-onnx`, con factor de tiempo real de 0,048.
+- Dos modos de decodificacion: `modified_beam_search` (4 caminos, mayor precision) y `greedy_search` (algo mas rapido).
+- Soporte de dos precisiones: int8 y fp32.
+- No se documentan capacidades de vision, audio multimodal, tool calling, agentes ni razonamiento multi-paso; son propias de modelos de lenguaje, no de un ASR.
 
 ## Casos de uso
 
-- Transcripción en tiempo real de reuniones y conferencias: el modelo procesa fragmentos de 320 ms y ofrece texto parcial mientras se habla, lo que permite generar actas o subtítulos en directo con una latencia inferior a un segundo.
-- Subtitulado automático de vídeo en turco: al generar puntuación y mayúsculas directamente, el texto de salida requiere menos postprocesado antes de mostrarse como subtítulos.
-- Atención al cliente telefónica: con 70 MB en int8 y ejecución en CPU, puede desplegarse en servidores modestos para transcribir llamadas en tiempo real y alimentar sistemas de análisis o enrutamiento.
-- Asistentes de voz en dispositivos locales: su bajo consumo computacional (un núcleo de CPU, 14 ms por fragmento) permite integrarlo en aplicaciones de escritorio o dispositivos embebidos con recursos limitados.
-- Accesibilidad para personas con discapacidad auditiva: transcripción en directo de conversaciones presenciales o llamadas, mostrando el texto formateado en pantalla.
-- Archivado y búsqueda de contenido audiovisual: transcripción por lotes de grabaciones en turco para indexación y búsqueda textual, aprovechando su velocidad (20 veces más rápido que el tiempo real).
-- Anotación de datos para entrenamiento de otros modelos: generación de transcripciones preliminares que luego se revisan manualmente, reduciendo el coste de anotación.
+- Subtitulado en directo de reuniones o eventos en turco: el modelo transcribe por trozos de 320 ms con unos 14 ms de proceso por trozo en un nucleo de CPU, lo que permite mostrar subtitulos con latencia subsegundo sin GPU en la maquina del ponente o del cliente.
+- Atencion al cliente telefonica con transcripcion en tiempo real: al generar digitos y puntuacion directamente, los numeros de pedido, importes y fechas aparecen listos para extraer mediante reglas, sin un paso de normalizacion adicional.
+- Transcripcion de radiodifusion y archivo de medios: con factor de tiempo real 0,048, una hora de audio se procesa en poco mas de tres minutos en un nucleo, lo que abarata el procesado por lotes de archivos historicos.
+- Integracion en dispositivos o entornos con recursos limitados: el encoder int8 ocupa 70 MB y el repositorio completo 0,3 GB, de modo que cabe en moviles, Raspberry Pi o portatiles sin GPU.
+- Busqueda y indexacion de audio: el modelo puede transcribir grandes volumenes de grabaciones turcas para alimentar indices de texto, y el flujo de chunks permite procesar streams largos con memoria acotada.
+- Prototipado rapido de aplicaciones de voz: la API de `sherpa-onnx` con `create_stream` y `accept_waveform` permite construir dictado por voz o comandos hablados con pocas lineas de Python y sin infraestructura de GPU.
+- Idiomas concretos de linea de negocio en Turquia: al estar entrenado con voz leida y de radiodifusion (TSC, Common Voice, FLEURS), encaja en dominios de lectura, noticias e instrucciones, no en jerga tecnica muy especializada.
 
 ## Benchmarks y rendimiento
 
-Los resultados se obtuvieron transcribiendo 200 clips por conjunto de test, elegidos aleatoriamente con semilla fija, con un único scorer que pasa a minúsculas, elimina puntuación y escribe los dígitos con letras en ambos lados. Los modelos streaming se ejecutaron con sherpa-onnx int8 (modified beam search, 4 caminos) y los basados en Whisper con mlx-whisper fp16, todo en un Apple M1 Pro.
+Resultados de la evaluacion del autor. Se transcribieron 200 clips por conjunto de test, elegidos al azar con semilla fija, con un unico scorer que pasa a minusculas, elimina puntuacion y escribe los digitos con letras ("23" pasa a "yirmi uc") en ambos lados. Los modelos en streaming se ejecutaron con sherpa-onnx int8 (modified beam search, 4 caminos) y los basados en Whisper con mlx-whisper fp16. Mediciones en un Apple M1 Pro.
 
-**WER** (word error rate, %, menor es mejor)
+Tasa de error de palabras (WER, %, menor es mejor):
 
 | Modelo | Tamano | Latencia | TSC | Common Voice | FLEURS | MediaSpeech | Media |
 |---|---|---|---|---|---|---|---|
-| racon-transcribe | 69M | 320 ms streaming | 25,4 | 25,6 | 18,7 | 24,0 | 23,4 |
-| oayk/zipformer-asr-turkish-v1 | 20M | 320 ms streaming | 15,7 | 12,8 | 7,5 | 11,0 | 11,7 |
-| QiTV ASR TR | 115M | ~1 s streaming | 13,7 | 10,4 | 9,6 | 12,0 | 11,4 |
-| Nemotron 3.5 ASR streaming | 0,6B | 320 ms streaming | 50,2 | 29,4 | 12,8 | 43,9 | 34,1 |
+| racon-transcribe | 69M | streaming 320 ms | 25,4 | 25,6 | 18,7 | 24,0 | 23,4 |
+| oayk/zipformer-asr-turkish-v1 | 20M | streaming 320 ms | 15,7 | 12,8 | 7,5 | 11,0 | 11,7 |
+| QiTV ASR TR | 115M | streaming ~1 s | 13,7 | 10,4 | 9,6 | 12,0 | 11,4 |
+| Nemotron 3.5 ASR streaming | 0,6B | streaming 320 ms | 50,2 | 29,4 | 12,8 | 43,9 | 34,1 |
 | Bitig large v1.0 | 1,55B | offline | 11,5 | 7,2 | 4,4 | 9,5 | 8,1 |
 | Whisper large-v3 | 1,55B | offline | 15,3 | 7,7 | 5,4 | 10,6 | 9,8 |
 
-**CER** (character error rate sin espacios, %): racon-transcribe TSC 10,5 · Common Voice 8,8 · FLEURS 6,1 · MediaSpeech 9,0 (media 8,6; oayk 3,7, QiTV 3,5, Bitig 3,4).
+Tasa de error de caracteres sin espacios (CER, %):
 
-**Velocidad:** factor de tiempo real 0,048 en un núcleo de CPU, es decir, aproximadamente 20 veces más rápido que el tiempo real. Cada fragmento de 320 ms tarda unos 14 ms en procesarse.
+| Conjunto | racon-transcribe |
+|---|---|
+| TSC | 10,5 |
+| Common Voice | 8,8 |
+| FLEURS | 6,1 |
+| MediaSpeech | 9,0 |
+| Media | 8,6 |
 
-Notas del autor: el modelo se entrenó con 254 horas de habla, frente a las 2.000-8.000 horas de los otros modelos streaming de la tabla, lo que explica la mayor parte de la diferencia de precisión. Es el único modelo streaming de la tabla que escribe números como dígitos. Con 200 clips por conjunto, diferencias de 1-2 puntos pueden deberse al azar. Las referencias de TSC están en minúsculas y con sufijos separados, lo que infla el WER por igual en todos los modelos. Nemotron devolvió salida vacía en muchos clips cortos que empiezan con habla, por lo que se le añadió 0,5 s de silencio inicial y 2 s final (en 30 clips de TSC esto redujo su WER de 61,7% a 53,0%); sus números pueden no reflejar la mejor configuración.
+Para comparar, el autor indica CER medios de 3,7 (oayk), 3,5 (QiTV) y 3,4 (Bitig).
+
+Velocidad: factor de tiempo real 0,048 en un nucleo de CPU, es decir, unas 20 veces mas rapido que el tiempo real; cada trozo de 320 ms tarda unos 14 ms en procesarse.
+
+Notas del autor sobre la evaluacion: el modelo se entreno con 254 horas, frente a las aproximadamente 2.100 horas de oayk y las 7.700 horas de QiTV, lo que explica la mayor parte de la diferencia de exactitud. Es el unico modelo en streaming de la tabla que escribe numeros como digitos. Con 200 clips por conjunto, diferencias de 1-2 puntos pueden deberse al azar. Las referencias de TSC estan en minusculas y con sufijos separados, lo que infla el WER por igual en todos los modelos. Nemotron se ejecuto desde una exportacion int8 de la comunidad con el idioma fijado en `tr` y devolvio salida vacia en muchos clips cortos que empiezan con voz, por lo que se le anadio silencio previo y posterior (en 30 clips de TSC su WER bajo de 61,7 % a 53,0 %); sus numeros pueden no reflejar su mejor configuracion.
 
 ## Requisitos de hardware
 
-- VRAM estimada: no aplica en CPU; en GPU, el modelo int8 ocupa unos 70 MB para el encoder, más decoder y joiner (el repositorio completo pesa 0,3 GB).
-- GPU recomendadas: no se requieren GPU; el modelo está diseñado para ejecución en CPU con sherpa-onnx. Puede ejecutarse en cualquier CPU moderna.
-- Cabe en cualquier GPU consumer y en dispositivos embebidos, dado su tamaño reducido (69,2M parámetros).
-- Opciones de despliegue: sherpa-onnx (recomendado, con `OnlineRecognizer.from_transducer`), con soporte para Python mediante `pip install sherpa-onnx soundfile huggingface_hub`.
-- Latencia y throughput: 14 ms por fragmento de 320 ms en un núcleo de CPU; factor de tiempo real 0,048 (aproximadamente 20 veces más rápido que el tiempo real). La latencia de streaming es de 320 ms.
+- VRAM estimada: no aplica en el flujo recomendado; el encoder int8 ocupa 70 MB y el repositorio completo 0,3 GB, por lo que la inferencia en CPU es la opcion documentada.
+- GPU recomendadas: no se especifican en la documentacion disponible; el modelo se evaluo en un Apple M1 Pro con CPU.
+- Cabe en GPU de consumo: no hay datos de despliegue en GPU, pero por tamano (69,2 M de parametros, 70 MB en int8) es compatible con cualquier GPU de consumo si la libreria de inferencia lo soporta; no se documenta.
+- Opciones de despliegue: `sherpa-onnx` (libreria oficial y unica documentada), con recetas de decodificacion `modified_beam_search` y `greedy_search`; no se documentan vLLM, llama.cpp, Ollama ni TGI (son para modelos de lenguaje, no para transductores ASR).
+- Latencia: 320 ms por trozo en streaming, con unos 14 ms de computo por trozo.
+- Throughput: factor de tiempo real 0,048 en un nucleo de CPU, unas 20 veces tiempo real; configurable con `num_threads`.
+- Requisito de audio: 16 kHz mono, con relleno final de unos 0,66 s para vaciar las ultimas palabras del stream.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto/latencia | WER medio | Licencia | Disponibilidad |
-|---|---|---|---|---|---|
-| racon-transcribe | 69M | 320 ms streaming | 23,4 | Apache 2.0 | Hugging Face (sherpa-onnx) |
-| oayk/zipformer-asr-turkish-v1 | 20M | 320 ms streaming | 11,7 | no disponible | Hugging Face |
-| QiTV ASR TR | 115M | ~1 s streaming | 11,4 | no disponible | Hugging Face |
-| Nemotron 3.5 ASR streaming | 0,6B | 320 ms streaming | 34,1 | no disponible | Hugging Face (NVIDIA) |
-| Bitig large v1.0 | 1,55B | offline | 8,1 | no disponible | Hugging Face |
-| Whisper large-v3 | 1,55B | offline | 9,8 | MIT | Hugging Face (OpenAI) |
+| Modelo | Parametros | Modalidad | Contexto / latencia | WER medio (tabla del autor) | Licencia | Disponibilidad |
+|---|---|---|---|---|---|---|
+| racon-transcribe | 69,2 M | streaming (320 ms) | chunks 320 ms, 128 tramas de contexto izquierdo | 23,4 | Apache 2.0 | Hugging Face, ONNX int8/fp32 |
+| oayk/zipformer-asr-turkish-v1 | 20 M | streaming (320 ms) | 320 ms | 11,7 | no disponible | Hugging Face |
+| QiTV ASR TR | 115 M | streaming (~1 s) | ~1 s | 11,4 | no disponible | Hugging Face |
+| Nemotron 3.5 ASR streaming | 0,6 B | streaming (320 ms) | 320 ms | 34,1 | no disponible | Hugging Face + exportacion comunitaria sherpa-onnx |
+| Bitig large v1.0 | 1,55 B | offline | offline | 8,1 | no disponible | Hugging Face |
+| Whisper large-v3 | 1,55 B | offline | offline | 9,8 | no disponible | Hugging Face (OpenAI) |
 
-racon-transcribe es el único de la comparativa que genera números como dígitos y texto formateado directamente. Su precisión es inferior a la de oayk, QiTV y Bitig, pero su ventaja es la salida formateada sin postprocesado y su licencia Apache 2.0 explícita.
+Diferencial de racon-transcribe: salida formateada directa (puntuacion, mayusculas y digitos arabigos), 254 horas de entrenamiento frente a 2.100-7.700 horas de los mejores modelos en streaming turcos, y una licencia Apache 2.0 explicita. Su WER de 23,4 frente a 11,7 de oayk es aproximadamente el doble, coherente con la diferencia en horas de datos.
 
 ## Limitaciones y advertencias
 
-- Precisión inferior a la de modelos más grandes: WER medio de 23,4 frente a 11,7 de oayk o 8,1 de Bitig, atribuible principalmente a que se entrenó con 254 horas frente a 2.000-8.000 horas de los otros modelos streaming.
-- Entrenado únicamente en turco; no soporta otros idiomas.
-- Solo transcripción de habla leída y de radiodifusión; puede degradarse en dominios muy alejados (conversación espontánea, jerga, acentos no representados).
-- Riesgo de alucinación en segmentos de silencio o ruido, inherente a los modelos transducer.
-- Los conjuntos de test tienen solo 200 clips, por lo que diferencias de 1-2 puntos en WER pueden no ser estadísticamente significativas.
-- Las referencias de TSC están en minúsculas y con sufijos separados, lo que infla el WER de todos los modelos por igual.
-- Licencia Apache 2.0: permite uso comercial con atribución, pero el modelo se distribuye sin garantías.
-- El modelo requiere audio a 16 kHz mono y un padding final de 0,66 s para vaciar las últimas palabras en streaming.
-- No dispone de soporte para tool calling, agentes ni razonamiento multi-paso.
+- Exactitud notablemente inferior a las alternativas en streaming turco: WER medio 23,4 frente a 11,7 (oayk) y 11,4 (QiTV); CER medio 8,6 frente a 3,7 y 3,5. La causa declarada es el menor volumen de entrenamiento (254 horas).
+- Solo soporta turco (tr). No se documentan otros idiomas ni cambios de idioma en la misma emision.
+- Sesgos conocidos: no se publican analisis de sesgo; el entrenamiento procede de voz leida y de radiodifusion (TSC, Common Voice, FLEURS), por lo que los dominios de jerga, acentos muy marcados, audio telefonico ruidoso o pronunciacion espontanea pueden degradar la calidad. Ademas, estos datos no se describen como informados en detalle por sexo, edad o variante regional.
+- Riesgo de alucinacion: como todo modelo ASR, puede producir palabras inexistentes o corregir parcialmente la emitida, especialmente en audio con ruido o solapamiento de hablantes.
+- Requisito practico de streaming: sin el relleno final de 0,66 s el modelo puede no emitir las ultimas palabras del fragmento.
+- Restricciones de licencia: el modelo es Apache 2.0, pero los datos de entrenamiento tienen licencias propias (TSC CC BY 4.0 segun la ficha del modelo, aunque la ficha del dataset en Hugging Face indica MIT; Common Voice CC0; FLEURS CC BY 4.0); conviene revisar los terminos de atribucion de los datasets si se distribuye el modelo derivado.
+- Nivel de madurez: creado el 17 de diciembre de 2026, con 0 descargas y 0 likes en el momento de la consulta; no tiene historial de uso ni validacion de la comunidad.
+- Evaluacion limitada: 200 clips por conjunto de test, con lo que el autor advierte que las diferencias de 1-2 puntos pueden deberse al azar; las referencias de TSC estan en minusculas y con sufijos separados, lo que infla el WER de todos los modelos por igual.
+- Puntuacion y formato generados por el modelo sin garantia normativa: deben revisarse si el texto se publica o se usa en contextos legales o administrativos.
 
 ## Enlaces
 
-- Hugging Face: https://huggingface.co/ardakalayci/racon-transcribe
-- sherpa-onnx (repositorio): https://github.com/k2-fsa/sherpa-onnx
+- Modelo en Hugging Face: https://huggingface.co/ardakalayci/racon-transcribe
+- sherpa-onnx (libreria de inferencia): https://github.com/k2-fsa/sherpa-onnx
 - ISSAI Turkish Speech Corpus: https://huggingface.co/datasets/issai/Turkish_Speech_Corpus
 - Google FLEURS: https://huggingface.co/datasets/google/fleurs
 - oayk/zipformer-asr-turkish-v1: https://huggingface.co/oayk/zipformer-asr-turkish-v1
 - QiTV ASR TR: https://huggingface.co/ozankaraali/qitv-asr-tr-conformer
 - Nemotron 3.5 ASR streaming: https://huggingface.co/nvidia/nemotron-3.5-asr-streaming-0.6b
+- Exportacion comunitaria sherpa-onnx de Nemotron: https://huggingface.co/csukuangfj2/sherpa-onnx-nemotron-3.5-asr-streaming-0.6b-320ms-int8-2026-06-11
 - Bitig large v1.0: https://huggingface.co/turkish-sa-asr/bitig-large-v1.0
 - Whisper large-v3: https://huggingface.co/openai/whisper-large-v3

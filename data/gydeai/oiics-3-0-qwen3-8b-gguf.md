@@ -2,93 +2,94 @@
 
 ## Resumen
 
-Workplace Injury Coder (OIICS 3.0) es un ajuste fino de Qwen3-8B desarrollado por Gyde (DAI LABS) orientado a la codificacion automatica de partes de accidente laboral segun el estandar OIICS 3.0 de la OSHA. El modelo recibe una narracion breve de un accidente de trabajo y devuelve en JSON estricto los cuatro codigos primarios del sistema OIICS: naturaleza de la lesion, parte del cuerpo afectada, evento y fuente.
+`Gydeai/oiics-3.0-qwen3-8b-GGUF` es la version cuantizada en formato GGUF de un modelo especializado en codificacion de partes de accidente laboral segun el estandar OIICS 3.0 (Occupational Injury and Illness Classification System) de OSHA. Lo desarrolla Gydeai (DAI LABS) y parte de un ajuste LoRA fusionado sobre Qwen3-8B, con la plantilla de chat en modo "thinking-off" integrada. El modelo recibe una narrativa breve de un accidente de trabajo en ingles y devuelve los cuatro codigos OIICS 3.0 principales (naturaleza, parte del cuerpo, evento y fuente) como JSON estricto.
 
-Esta ficha corresponde a la version GGUF del adaptador LoRA original (`Gydeai/oiics-3.0-qwen3-8b-lora`), fusionado sobre Qwen3-8B y cuantizado para su uso con llama.cpp, Ollama y LM Studio. El modelo base tiene 8.190.735.360 parametros (aproximadamente 8,2 mil millones) y la model card indica que el adaptador original supero a Claude Opus 5.5 en los cuatro campos sobre 1.000 informes OSHA de 2025; las cuantizaciones Q8_0, Q6_K y Q5_K_M mantienen la precision del adaptador dentro de 0,2 puntos de media.
-
-El modelo esta pensado para asistir a codificadores humanos de partes de accidente, no para decidir reclamaciones, prestaciones o responsabilidades. La licencia es Apache 2.0 y el unico idioma declarado es ingles.
+Su relevancia practica es concreta: automatiza una tarea de clasificacion normativa que tradicionalmente se hace a mano, con una precision media del 78,1 % sobre 500 informes de prueba en la cuantizacion recomendada (Q5_K_M). El autor afirma que el adaptador original supero a otros 11 modelos comparados, incluido Claude Opus 5.5, en los cuatro campos sobre 1.000 informes de OSHA de 2025. El repositorio GGUF pesa 26,3 GB en total y ofrece archivos desde 5,0 GB (Q4_K_M) hasta 8,7 GB (Q8_0), lo que permite ejecutarlo en hardware local con llama.cpp, Ollama o LM Studio.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer decoder-only (Qwen3-8B) con adaptador LoRA fusionado |
+| Arquitectura | Transformer (familia Qwen3-8B, con LoRA fusionado) |
 | Parametros totales | 8.190.735.360 |
-| Parametros activos | No aplica (no es MoE) |
-| Longitud de contexto | No disponible |
+| Parametros activos | no disponible (no es MoE) |
+| Longitud de contexto | no disponible |
 | Tipos de cuantizacion | Q8_0, Q6_K, Q5_K_M, Q4_K_M |
-| Idiomas soportados | Ingles |
+| Idiomas soportados | Ingles (en) |
 | Licencia | Apache 2.0 |
-| Formato de pesos | GGUF |
+| Formato de pesos | GGUF (safetensors en el modelo base) |
 
 ## Arquitectura y entrenamiento
 
-El modelo es un ajuste fino mediante LoRA sobre Qwen3-8B, una arquitectura transformer decoder-only de aproximadamente 8,2 mil millones de parametros. El adaptador LoRA se ha fusionado en los pesos del modelo base y posteriormente se ha cuantizado a formato GGUF para su despliegue en herramientas locales. La plantilla de chat incorpora el modo "thinking-off" de Qwen3 de forma integrada, de modo que el modelo responde directamente sin emitir etiquetas think.
+El modelo es un Qwen3-8B denso de 8.190.735.360 parametros al que se le ha fusionado un adaptador LoRA especializado en codificacion OIICS 3.0. La model card indica que la plantilla de chat en modo "thinking-off" viene integrada, por lo que no se activa el razonamiento extendido de Qwen3 durante la inferencia. No se detallan en la informacion disponible el numero de tokens de entrenamiento, la composicion del dataset ni si se aplico RLHF o DPO.
 
-No se dispone de informacion publica sobre el numero de tokens de entrenamiento, la composicion del dataset ni si se aplicaron tecnicas de RLHF o DPO. La model card indica que el adaptador se evaluo sobre 1.000 informes OSHA de 2025 y que se realizo una comprobacion adicional de 500 informes para comparar cada cuantizacion GGUF con el adaptador original. Se recomienda el fichero Q5_K_M, que obtiene 78,1% de precision media sobre los cuatro campos (un +0,1 respecto al adaptador).
+La innovacion tecnica relevante es el enfoque de confianza por campo: el servidor debe devolver `logprobs` para calcular una puntuacion de confianza por cada uno de los cuatro codigos, de modo que los codigos con alta confianza se acepten automaticamente y el resto se derive a revision humana. El autor advierte que los umbrales de corte se fijaron sobre el adaptador original y que las confidencias del GGUF difieren entre 0,004 y 0,056 de media segun archivo y campo (Q4_K_M es el que mas difiere), por lo que hay que validarlos con datos propios antes de autocodificar.
 
 ## Capacidades
 
-- Generacion de JSON estricto con los cuatro codigos OIICS 3.0 primarios: `nature`, `part_of_body`, `event` y `source`.
-- Codificacion de narrativas breves de accidentes laborales en ingles.
-- Salida determinista con temperatura 0, adecuada para pipelines de clasificacion.
-- Soporte de logprobs para calcular puntuaciones de confianza por campo, lo que permite autoaceptar codigos con alta confianza y derivar el resto a revision humana.
-- Compatible con endpoints estilo OpenAI (llama-server, Ollama, LM Studio).
-- No se documentan capacidades de tool calling, agentes, vision, audio ni razonamiento multi-paso.
+- Generacion de JSON estricto con los cuatro codigos OIICS 3.0: `nature`, `part_of_body`, `event` y `source`.
+- Clasificacion de narrativas breves de accidentes laborales en ingles.
+- Extraccion de confianza por campo mediante `logprobs` del servidor.
+- Soporte de conversacion multi-turno (tag `conversational`).
+- Compatible con endpoints de estilo OpenAI (`endpoints_compatible`).
+- Modo "thinking-off" integrado en la plantilla de chat.
+- No se documentan capacidades de codigo general, matematicas, vision, audio ni tool calling.
 
 ## Casos de uso
 
-- Codificacion automatica de partes de accidente en departamentos de seguridad laboral: el modelo transforma narrativas de accidentes en los cuatro codigos OIICS 3.0 en JSON, lo que reduce el tiempo de codificacion manual y estandariza el registro.
-- Triaje con revision humana asistida: solicitando logprobs al servidor y aplicando los umbrales de confianza del script `code_injury.py`, se autoaceptan los codigos de alta confianza y se envian a un codificador humano los de baja confianza.
-- Analisis agregado de siniestralidad: al producir codigos estructurados y consistentes, los informes pueden agregarse por naturaleza, parte del cuerpo, evento o fuente para detectar patrones en una plantilla o sector.
-- Cumplimiento normativo y reporting OSHA: el modelo ayuda a mantener la clasificacion OIICS 3.0 exigida en los registros de accidentes laborales, reduciendo la variabilidad entre codificadores.
-- Integracion en flujos internos de gestion de incidentes: al ser un GGUF ejecutable con llama-server y compatible con la API de OpenAI, puede conectarse a un formulario o sistema de ticketing que envie la narrativa y reciba el JSON.
-- Despliegue en entornos con requisitos de privacidad: al ejecutarse en local con llama.cpp u Ollama, las narrativas de accidentes (datos potencialmente sensibles) no salen de la infraestructura de la organizacion.
-- Procesamiento por lotes de informes historicos: la cuantizacion Q5_K_M (5,9 GB) permite procesar grandes volumenes de informes en una GPU consumer o en CPU, manteniendo la precision del adaptador dentro de 0,2 puntos.
+- Autocodificacion de informes OSHA: el modelo procesa cada narrativa y devuelve los cuatro codigos en JSON; con `logprobs` se aceptan automaticamente los codigos con confianza alta y se envian a revision humana los dudosos, reduciendo el trabajo manual de analistas de seguridad.
+- Revision previa de registros historicos: para migrar o normalizar archivos de partes de accidente a OIICS 3.0, el modelo clasifica lotes de narrativas en local sin enviar datos sensibles a la nube.
+- Triaje en sistemas de gestion de seguridad: integrar el modelo en un pipeline que reciba el parte del empleado y prellene los campos de clasificacion en la herramienta interna antes de que un tecnico los confirme.
+- Analisis de tendencias agregadas: al codificar miles de partes de forma homogenea, se pueden agrupar por naturaleza, parte del cuerpo, evento y fuente para detectar patrones de siniestralidad por planta o turno.
+- Asistencia a tecnicos de prevencion: desplegado como servicio local con llama-server, el modelo propone una codificacion inicial que el tecnico valida o corrige, acelerando el cierre de expedientes.
+- Prototipado en hardware modesto: la cuantizacion Q5_K_M (5,9 GB) permite ejecutar el modelo en un portatil con GPU consumer para pruebas de concepto y evaluacion de precision antes de escalar a produccion.
 
 ## Benchmarks y rendimiento
 
-La model card proporciona la precision media sobre los cuatro campos OIICS evaluada en 500 informes de prueba frente al adaptador original:
+Precision media sobre 500 informes de prueba frente al adaptador original (media de los cuatro campos):
 
-| Fichero | Tamano | Precision media | Diferencia vs adaptador |
+| Archivo | Tamano | Precision media | Cambio |
 |---|---:|---:|---:|
-| `oiics-3.0-qwen3-8b-Q8_0.gguf` | 8,7 GB | 77,9% | -0,2 |
-| `oiics-3.0-qwen3-8b-Q6_K.gguf` | 6,7 GB | 78,0% | -0,1 |
-| `oiics-3.0-qwen3-8b-Q5_K_M.gguf` (recomendado) | 5,9 GB | 78,1% | +0,1 |
-| `oiics-3.0-qwen3-8b-Q4_K_M.gguf` | 5,0 GB | 76,9% | -1,1 |
+| `oiics-3.0-qwen3-8b-Q8_0.gguf` | 8,7 GB | 77,9 % | -0,2 |
+| `oiics-3.0-qwen3-8b-Q6_K.gguf` | 6,7 GB | 78,0 % | -0,1 |
+| `oiics-3.0-qwen3-8b-Q5_K_M.gguf` (recomendado) | 5,9 GB | 78,1 % | +0,1 |
+| `oiics-3.0-qwen3-8b-Q4_K_M.gguf` | 5,0 GB | 76,9 % | -1,1 |
 
-La model card senala que Q4_K_M pierde 2,2 puntos en el campo `source` y solo deberia usarse si la memoria es limitada. El adaptador original supero a Claude Opus 5.5 en los cuatro campos sobre 1.000 informes OSHA de 2025, pero los ficheros GGUF no se compararon directamente contra Claude. No se han publicado resultados de benchmarks generales (MMLU, HumanEval, GSM8K, etc.) en la informacion disponible.
+El autor indica que Q4_K_M pierde 2,2 puntos en el campo `source` y que solo deberia usarse si la memoria es limitada. Sobre 1.000 informes de OSHA de 2025, el adaptador original supero a los otros 11 modelos de la tabla de la model card principal en los cuatro campos, incluido Claude Opus 5.5; los archivos GGUF no se compararon directamente con Claude. No se han publicado resultados de benchmarks estandar (MMLU, HumanEval, GSM8K) en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: aproximadamente 5,9 GB para Q5_K_M (recomendado), 5,0 GB para Q4_K_M, 6,7 GB para Q6_K y 8,7 GB para Q8_0, mas el overhead de contexto y del servidor llama.cpp.
-- GPU recomendadas: cualquier GPU con al menos 8 GB de VRAM para Q5_K_M; RTX 3060 8 GB, RTX 4060 8 GB, RTX 4070, RTX 4090, A100 o H100 son suficientes. Con Q4_K_M puede caber en GPUs de 6 GB.
-- Cabe en GPU consumer: si, en tarjetas de 8 GB o superiores con Q5_K_M; en 6 GB con Q4_K_M.
-- Opciones de despliegue: llama.cpp (`llama-server`), Ollama, LM Studio y cualquier runtime compatible con GGUF y API estilo OpenAI.
-- Latencia y throughput: no disponibles en la informacion proporcionada.
+- VRAM estimada: unos 5,0 GB para Q4_K_M, 5,9 GB para Q5_K_M, 6,7 GB para Q6_K y 8,7 GB para Q8_0, mas el overhead de contexto y del servidor.
+- Cabe en GPU consumer: si, en tarjetas con 8 GB o mas para Q4_K_M y Q5_K_M; Q8_0 requiere 10-12 GB para ir comodo.
+- GPU recomendadas: RTX 3060 12 GB, RTX 4070, RTX 4090 para inferencia local; A100 o H100 solo si se sirven muchas peticiones concurrentes.
+- Opciones de despliegue: llama.cpp (`llama-server`), Ollama, LM Studio y cualquier runtime compatible con GGUF.
+- Latencia y throughput estimados: no disponible en la informacion proporcionada.
+- El servidor debe soportar la devolucion de `logprobs` para obtener las puntuaciones de confianza por campo.
 
 ## Comparativa con modelos similares
 
-No se dispone de datos publicados para comparar este modelo con alternativas de la misma categoria (codificacion OIICS 3.0) en parametros, contexto, rendimiento o licencia. La unica comparacion mencionada en la model card es frente a Claude Opus 5.5 sobre 1.000 informes OSHA de 2025, donde el adaptador original supero a Claude en los cuatro campos; no se ofrecen cifras detalladas ni comparacion de los ficheros GGUF frente a Claude.
-
-| Modelo | Parametros | Contexto | Rendimiento OIICS | Licencia | Disponibilidad |
+| Modelo | Parametros | Contexto | Precision OIICS | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| oiics-3.0-qwen3-8b-GGUF | 8,2 B | No disponible | 77,9-78,1% medio (Q8_0-Q5_K_M) | Apache 2.0 | Hugging Face |
-| Alternativas comparables | No disponible | No disponible | No disponible | No disponible | No disponible |
+| `Gydeai/oiics-3.0-qwen3-8b-GGUF` (Q5_K_M) | 8,19 B | no disponible | 78,1 % (media 4 campos, 500 informes) | Apache 2.0 | GGUF en Hugging Face |
+| Adaptador original `Gydeai/workplace-injury-coder-us-osha` | 8,19 B | no disponible | 78,0 % (referencia) | Apache 2.0 | safetensors en Hugging Face |
+| Claude Opus 5.5 | no disponible | no disponible | inferior al adaptador en los 4 campos (segun el autor) | propietaria | API |
+| Otros 10 modelos de la tabla de la model card principal | no disponible | no disponible | inferiores al adaptador en los 4 campos (segun el autor) | no disponible | no disponible |
+
+La comparativa se limita a lo declarado por el autor; no se dispone de los nombres ni de las cifras exactas de los otros modelos.
 
 ## Limitaciones y advertencias
 
-- El modelo esta entrenado y declarado unicamente para ingles; las narrativas en otros idiomas pueden degradar la precision.
-- Riesgo de alucinacion: al generar codigos JSON, puede producir codigos OIICS validos pero incorrectos para la narrativa; se recomienda revision humana o umbrales de confianza.
-- Las puntuaciones de confianza de los ficheros GGUF difieren del adaptador original entre 0,004 y 0,056 de media segun fichero y campo (Q4_K_M es el que mas difiere); la model card advierte de que no se comprobo la precision en los umbrales para cada fichero, por lo que deben validarse sobre datos propios antes de auto-codificar.
-- Q4_K_M pierde 2,2 puntos en el campo `source`; usarlo solo con restricciones de memoria.
-- El modelo asiste a codificadores humanos; no decide reclamaciones, prestaciones ni responsabilidades.
-- La licencia Apache 2.0 permite uso comercial, pero el modelo base Qwen3-8B y el adaptador deben cumplir sus respectivas condiciones; no se detallan restricciones adicionales en la informacion disponible.
-- No se documenta longitud de contexto maxima; narrativas muy largas podrian truncarse segun la configuracion del servidor.
-- El servidor debe devolver logprobs para obtener puntuaciones de confianza; sin esa opcion no es posible el flujo de autoaceptacion.
+- Solo soporta ingles; las narrativas en otros idiomas no estan cubiertas.
+- Dominio muy restringido: esta disenado exclusivamente para codificacion OIICS 3.0 y no para tareas generales de chat o razonamiento.
+- Riesgo de alucinacion en codigos: puede devolver codigos validos en formato pero incorrectos semanticamente; el autor recomienda usar `logprobs` y revision humana para los campos de baja confianza.
+- Los umbrales de confianza se fijaron sobre el adaptador original y no se valido la precision en esos cortes para cada archivo GGUF; hay que recalibrarlos con datos propios.
+- Q4_K_M pierde 2,2 puntos en el campo `source`; no es recomendable para produccion si la memoria lo permite.
+- El modelo apoya la codificacion de informes, pero no decide reclamaciones, prestaciones ni responsabilidades; no debe usarse como autoridad final.
+- El repositorio completo ocupa 26,3 GB; conviene descargar solo el archivo de cuantizacion necesario.
+- No se documentan sesgos especificos ni evaluaciones de robustez fuera del dominio OSHA/OIICS.
 
 ## Enlaces
 
-- Modelo GGUF en Hugging Face: https://huggingface.co/Gydeai/oiics-3.0-qwen3-8b-GGUF
-- Adaptador LoRA original (model card principal): https://huggingface.co/Gydeai/oiics-3.0-qwen3-8b-lora
-- Script `code_injury.py`: https://huggingface.co/Gydeai/oiics-3.0-qwen3-8b-lora/blob/main/code_injury.py
+- Repositorio GGUF: https://huggingface.co/Gydeai/oiics-3.0-qwen3-8b-GGUF
+- Modelo base (adaptador original): https://huggingface.co/Gydeai/workplace-injury-coder-us-osha
+- Script de codificacion con confianza: https://huggingface.co/Gydeai/workplace-injury-coder-us-osha/blob/main/code_injury.py

@@ -2,88 +2,90 @@
 
 ## Resumen
 
-Omnimorphic es un prototipo de investigación de "world model" para imágenes de microscopía de fluorescencia 3D. Desarrollado por el usuario d33bs, el modelo predice cómo se vería una imagen de fluorescencia 3D bajo ediciones locales propuestas sobre máscaras de núcleos celulares, y utiliza esas predicciones para puntuar la calidad de dichas ediciones. Se trata de un renderizador de imagen aprendido acompañado de rankers directos y predictivos, entrenados sobre nueve volúmenes anotados del conjunto BlastoSPIM.
+Omnimorphic es un prototipo de investigacion de tipo *world-model* desarrollado por d33bs (repositorio asociado a WayScience) que predice como se veria una imagen de fluorescencia 3D tras aplicar ediciones locales propuestas sobre mascaras de nucleos, y utiliza esas predicciones para puntuar las ediciones. No es un modelo de lenguaje: es un renderizador de imagenes aprendido acompanado de rankers directos y predictivos, entrenado sobre nueve volumenes anotados de BlastoSPIM.
 
-El modelo no es un modelo de lenguaje ni un segmentador de propósito general: es un componente de evaluación dentro de un pipeline de segmentación de núcleos en imágenes de fluorescencia 3D. Su relevancia es acotada y explícitamente de investigación: el propio autor advierte que una mejor predicción de imagen no se tradujo en una mejor segmentación, y que ninguna prueba ha demostrado una ganancia fiable en la segmentación completa. Los resultados de transferencia externa (BBBC050) muestran un fallo claro de generalización.
+El bundle publicado (job-148) contiene un renderizador de imagen aprendido y dos rankers entrenados con datos de microscopia de fluorescencia de un solo canal. Su relevancia es metodologica: demuestra que un renderizador aprendido puede reducir el error de imagen frente a un render analitico (0,134 frente a 0,163 de error absoluto medio en validacion), aunque esa mejora de imagen no se traduce en mejoras fiables de segmentacion.
 
-El repositorio corresponde al bundle "job-148" e incluye pesos en safetensors, un recibo de entrenamiento, ajustes de calibración del evaluador y registros de inferencia verificada. El tamaño del repositorio es de 0,0 GB según Hugging Face, lo que sugiere que los artefactos pueden no estar completamente alojados o que el peso es mínimo.
+El autor lo posiciona explicitamente como evidencia de investigacion y no como generador de mascaras de produccion: no hay test que muestre una ganancia fiable de segmentacion completa, y la transferencia externa a BBBC050 falla (0,056 frente a 0,508 de panoptic quality). El repositorio ocupa 0,0 GB y no registra descargas ni likes en el momento de la consulta.
 
-## Especificaciones técnicas
+## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Renderizador de imagen aprendido más rankers directos y predictivos (world model para microscopía 3D); arquitectura interna no disponible |
-| Parametros totales | no disponible |
-| Parametros activos | no aplica (no es MoE) |
-| Longitud de contexto | no disponible (no es un modelo de lenguaje) |
-| Tipos de cuantizacion | no disponible |
-| Idiomas soportados | no disponible (no es un modelo de texto) |
+| Arquitectura | Renderizador de imagen aprendido mas rankers directos y predictivos (tipo world-model); detalles internos no disponibles |
+| Parametros totales | No disponible |
+| Parametros activos | No aplica (no es MoE) |
+| Longitud de contexto | No disponible (no es un modelo de texto) |
+| Tipos de cuantizacion | No disponible |
+| Idiomas soportados | No aplica (modelo de vision sobre imagenes de microscopia) |
 | Licencia | BSD-3-Clause |
-| Formato de pesos | safetensors (`scorers.safetensors`) con checksums SHA-256 |
+| Formato de pesos | safetensors (`scorers.safetensors`), con ficheros JSON de calibracion, recibo de entrenamiento y checksums SHA-256 |
 
 ## Arquitectura y entrenamiento
 
-La arquitectura concreta (tipo de red, número de capas, dimensión de embeddings) no está detallada en la información disponible. El sistema se compone de un renderizador de imagen aprendido que predice la apariencia de un canal de fluorescencia 3D bajo ediciones propuestas de máscaras de núcleos, junto con rankers (directo y predictivo) que puntúan esas ediciones. Se incluyen además ajustes de calibración del evaluador (`calibration-E4.json` y `calibration-E8.json`) ajustados sobre validación.
+La arquitectura combina un renderizador de imagen aprendido y rankers (directo y predictivo) que evaluan ediciones propuestas sobre mascaras de nucleos. El modelo opera sobre imagenes de fluorescencia 3D de un solo canal en una unica pasada. La documentacion disponible no detalla el tipo de red, el numero de capas ni el numero de parametros, por lo que esos datos deben consultarse en `docs/model-card.md` del repositorio de GitHub.
 
-El entrenamiento se realizó sobre nueve volúmenes anotados del archivo de entrenamiento público BlastoSPIM 1.0 (licencia CC0). No se especifica el número de tokens, épocas, composición detallada del dataset ni si hubo técnicas de alineación como RLHF o DPO (no aplicables en este dominio). El autor reporta que el renderizador aprendido alcanza un error absoluto medio de 0,134 frente a 0,163 del renderizador analítico en validación, pero que esta mejora en predicción de imagen no se tradujo en mejoras de segmentación.
+El entrenamiento se realizo sobre nueve volumenes anotados de BlastoSPIM (paquete de entrenamiento publico, licencia CC0), con imagenes del archivo de entrenamiento de BlastoSPIM 1.0. No se documenta en la informacion disponible el numero de tokens o imagenes de entrenamiento, la composicion exacta del dataset, ni el uso de RLHF o DPO (no aplica a este tipo de modelo). Como innovacion tecnica destaca el uso de un renderizador aprendido para puntuar ediciones de mascaras en lugar de un criterio heurico o analitico.
 
 ## Capacidades
 
-- Predicción de imágenes de fluorescencia 3D bajo ediciones locales de máscaras de núcleos.
-- Puntuación (ranking) de ediciones de máscaras mediante rankers directos y predictivos.
-- Evaluación de calidad de segmentación vía panoptic quality sobre un único canal de fluorescencia.
-- Procesamiento en una sola pasada sobre un único canal.
-- No soporta tool calling, function calling ni razonamiento multi-paso.
-- No tiene capacidades multilingües ni de generación de texto.
-- No dispone de modo thinking, visión general, audio ni otras capacidades multimodales fuera del dominio de microscopía.
-- Capacidad de transferencia externa limitada: en BBBC050 la variante analítica de frontera obtuvo 0,056 PQ frente a 0,508, sin transferencia.
+- Prediccion de la apariencia de una imagen de fluorescencia 3D tras ediciones locales propuestas sobre mascaras de nucleos.
+- Puntuacion (ranking) de ediciones candidatas mediante ranker directo y ranker predictivo.
+- Renderizado de imagen de un solo canal de fluorescencia en una sola pasada.
+- Evaluacion comparativa frente a un renderizador analitico (metricas de error absoluto medio).
+- Evaluacion de panoptic quality sobre ediciones, orientada a investigacion.
+- No dispone de generacion de texto, codigo, matematicas, tool calling, agentes ni capacidades multilingues.
 
 ## Casos de uso
 
-- Investigación en segmentación de núcleos 3D: el modelo permite evaluar propuestas de edición de máscaras comparando la imagen renderizada con la observada, útil en laboratorios que desarrollan pipelines de segmentación sobre BlastoSPIM.
-- Estudio de world models en imágenes biológicas: sirve como banco de pruebas para investigar si la predicción de imagen correlaciona con la calidad de segmentación, un resultado negativo relevante para la comunidad.
-- Validación de rankers de edición: los rankers directos y predictivos pueden emplearse para comparar estrategias de puntuación en experimentos controlados sobre las nueve volúmenes de entrenamiento.
-- Reproducción de experimentos: el bundle incluye recibos de entrenamiento, calibración y registros de inferencia verificada, lo que facilita la replicación de los resultados reportados.
-- Análisis de transferencia de dominio: el fallo documentado en BBBC050 permite estudiar por qué un modelo entrenado en un dominio no generaliza, como caso de estudio metodológico.
-- Docencia e investigación metodológica: adecuado para cursos o proyectos sobre evaluación de modelos generativos en bioimagen, dado su alcance acotado y su documentación de límites.
+- Investigacion en segmentacion 3D de nucleos: usar el renderizador para estimar el efecto visual de ediciones candidatas sobre una mascara y estudiar si la prediccion correlaciona con la calidad de segmentacion real.
+- Validacion de pipelines de edicion de mascaras: aplicar ediciones locales propuestas sobre un volumen y obtener una puntuacion automatica antes de ejecutar anotacion manual costosa.
+- Benchmark metodologico de world-models biologicos: comparar el error de imagen del renderizador aprendido (0,134 MAE) con un renderizador analitico (0,163 MAE) en datos de validacion.
+- Estudio de transferencia externa: evaluar el comportamiento del modelo en datasets distintos de BlastoSPIM (por ejemplo BBBC050) para medir generalizacion, dado que la transferencia documentada es insuficiente (0,056 frente a 0,508 PQ).
+- Analisis de sensibilidad a ediciones de borde: reproducir los experimentos de boundary-edit descritos en el repositorio para caracterizar que ediciones afectan mas a la imagen predicha.
+- Prototipado academico de rankers para seleccion de candidatos: integrar el ranker directo o predictivo en un bucle de propuesta y seleccion de mascaras dentro de un entorno de investigacion controlado.
+- Replicacion de resultados: descargar `scorers.safetensors`, los ficheros de calibracion `calibration-E4.json` y `calibration-E8.json` y el registro `inference-verified.json` para reproducir la inferencia con pesos recargados y verificar checksums con `weights.sha256`.
 
 ## Benchmarks y rendimiento
 
-| Prueba (solo ingeniería) | Resultado |
-|---|---|
-| Error de imagen en validación, render aprendido vs analítico | 0,134 vs 0,163 MAE |
-| Panoptic quality en evaluación, scorer aprendido vs sin ediciones (6 frames) | 0,324 vs 0,309; intervalo pareado 95 % de −0,012 a +0,039 |
-| Transferencia independiente BBBC050 (variante analítica de frontera) | 0,056 vs 0,508 PQ; sin transferencia |
+Los unicos datos disponibles son controles de ingenieria del bundle job-148:
 
-No se han publicado resultados de benchmarks adicionales (MMLU, HumanEval, GSM8K u otros) en la información disponible, ya que el modelo no es de propósito general.
+| Check (solo ingenieria) | Resultado |
+|---|---|
+| Error de imagen en validacion, render aprendido vs analitico | 0,134 vs 0,163 de error absoluto medio |
+| Panoptic quality en evaluacion, scorer aprendido vs sin ediciones (6 fotogramas) | 0,324 vs 0,309, intervalo pareado al 95 % de −0,012 a +0,039 |
+| Transferencia a BBBC050 (variante analitica de borde) | 0,056 vs 0,508 PQ; no transferido |
+
+No se han publicado resultados de benchmarks adicionales (MMLU, HumanEval, GSM8K u otros) en la informacion disponible, y no aplican al dominio de microscopia.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible; el tamaño del repositorio es de 0,0 GB, lo que sugiere artefactos de peso reducidos, pero no se confirma.
+- VRAM estimada para inferencia: no disponible (el repositorio ocupa 0,0 GB y no se publica el numero de parametros ni el tamao de los tensores).
 - GPU recomendadas: no disponible.
 - Compatibilidad con GPU de consumo: no disponible.
-- Opciones de despliegue: la librería declarada es `omnimorphic`, por lo que el despliegue requiere el código del repositorio de GitHub del autor; no se documenta soporte para vLLM, llama.cpp, Ollama ni TGI (no aplicables a este dominio).
-- Latencia y throughput: no disponible.
+- Opciones de despliegue: libreria `omnimorphic` (library_name declarado); no se documenta soporte para vLLM, llama.cpp, Ollama ni TGI.
+- Latencia y throughput: no disponibles.
 
 ## Comparativa con modelos similares
 
-No disponible. No se han identificado en la información proporcionada modelos comparables de la misma categoría (world models para microscopía de fluorescencia 3D con rankers de edición de máscaras).
+No disponible. La informacion proporcionada no incluye modelos comparables de la misma categoria (world-models para microscopia o puntuacion de ediciones de mascaras de nucleos).
 
 ## Limitaciones y advertencias
 
-- Modelo de investigación: el autor indica explícitamente que las salidas deben tratarse como evidencia de investigación, no como máscaras de producción.
-- Sin ganancia fiable en segmentación: ninguna prueba ha demostrado una mejora fiable en la segmentación completa; el intervalo de confianza del panoptic quality incluye el cero.
-- Fallo de transferencia externa: en BBBC050 el panoptic quality cae a 0,056 frente a 0,508, lo que evidencia falta de generalización fuera del dominio de entrenamiento.
-- Un solo canal de fluorescencia y una sola pasada: no cubre imágenes multicanal ni flujos iterativos.
-- Entrenado solo sobre BlastoSPIM 1.0 (nueve volúmenes): dominio muy restringido.
-- Licencia BSD-3-Clause: permite uso comercial con atribución, pero el estado de prototipo y la falta de validación desaconsejan su uso en producción.
-- Sesgos y alucinaciones: no se documentan sesgos específicos; el riesgo principal es la predicción de imágenes plausibles que no reflejen la realidad biológica, sin validación fuera del dominio.
-- Sin datos de arquitectura ni de parámetros: imposible estimar coste computacional o requisitos de despliegue a partir de la información disponible.
+- Uso limitado a evaluacion de investigacion; el autor advierte explicitamente de que no deben utilizarse las salidas como mascaras de produccion.
+- No existe test que demuestre una ganancia fiable de segmentacion completa: el intervalo de confianza pareado del panoptic quality (−0,012 a +0,039) incluye el cero.
+- Mejor prediccion de imagen no implica mejor segmentacion, segun el propio autor.
+- Transferencia externa fallida a BBBC050 (0,056 frente a 0,508 PQ), por lo que la generalizacion fuera de BlastoSPIM no esta establecida.
+- Entrenado sobre nueve volumenes anotados de BlastoSPIM; dataset pequeno y de un solo dominio.
+- Soporte para un solo canal de fluorescencia y una sola pasada; no apto para imagenes multicanal.
+- Sesgos conocidos: no documentados en la informacion disponible.
+- Riesgo de alucinacion de imagen: no se cuantifica; la prediccion del renderizador debe interpretarse como aproximacion.
+- Restricciones de licencia: BSD-3-Clause permite uso comercial con atribucion, pero los pesos y el codigo estan marcados como prototipo de investigacion.
+- No utilizar para diagnostico clinico ni decisiones de anotacion sin validacion independiente.
 
 ## Enlaces
 
 - Hugging Face: https://huggingface.co/d33bs/omnimorphic
-- Repositorio GitHub: https://github.com/d33bs/omnimorphic
-- Model card completa: https://github.com/d33bs/omnimorphic (ver `docs/model-card.md`)
-- Dataset BlastoSPIM 1.0: no disponible enlace directo en la información proporcionada
-- Dataset BBBC050: no disponible enlace directo en la información proporcionada
+- Repositorio GitHub: https://github.com/WayScience/omnimorphic
+- Documentacion del modelo en el repositorio: `docs/model-card.md` (https://github.com/WayScience/omnimorphic)
+- Dataset de entrenamiento (BlastoSPIM 1.0, CC0): no se incluye URL directa en la informacion disponible

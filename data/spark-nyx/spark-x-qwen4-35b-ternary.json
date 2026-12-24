@@ -53,27 +53,27 @@
     {
       "title": "Spark: Best email app for Windows, Mac, iOS & Android",
       "url": "https://sparkmailapp.com/",
-      "snippet": "Spark is a beautifully designed email client with meeting notes, calendar, smart inbox and CLI, which unifies Gmail, Outlook, and …Read more"
+      "snippet": "Spark is a beautifully designed email client with meeting notes, calendar, smart inbox and CLI, which unifies Gmail, Outlook, and …"
     },
     {
-      "title": "Apache Spark™ - Unified Engine for large-scale data analytics",
-      "url": "https://spark.apache.org/",
-      "snippet": "Apache Spark is a multi-language engine for executing data engineering, data science, and machine learning on single-node …Read more"
-    },
-    {
-      "title": "Télécharger Spark | Télécharger le client e-mail",
-      "url": "https://sparkmailapp.com/fr/download",
-      "snippet": "Téléchargez le meilleur client e-mail pour iOS, Mac, Android et Windows sur le marché aujourd'hui : Spark."
-    },
-    {
-      "title": "Spark France",
-      "url": "https://www.sparkmodelshop.com/fr",
-      "snippet": "Spark Models Découvrez Spark, le leader du marché des miniatures de sport automobile de haute qualité. Vous y trouverez des …Read more"
+      "title": "Spark : la meilleure app de messagerie pour Windows, Mac, iOS et …",
+      "url": "https://sparkmailapp.com/fr",
+      "snippet": "Spark est une application de messagerie au design élégant, avec notes de réunion, calendrier, boîte de réception intelligente et CLI, …"
     },
     {
       "title": "Ormco - Spark",
       "url": "https://aligners.ormcodigital.com/",
       "snippet": "Spark web application If your organization supports single sign on click here"
+    },
+    {
+      "title": "Apache Spark™ - Unified Engine for large-scale data analytics",
+      "url": "https://spark.apache.org/",
+      "snippet": "Apache Spark is a multi-language engine for executing data engineering, data science, and machine learning on single-node …"
+    },
+    {
+      "title": "Apache Spark — Wikipédia",
+      "url": "https://fr.wikipedia.org/wiki/Apache_Spark",
+      "snippet": "Spark (ou Apache Spark2) est un framework open source de calcul distribué. Il s'agit d'un ensemble d'outils et de composants …"
     }
   ]
 }

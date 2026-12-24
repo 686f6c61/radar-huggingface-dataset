@@ -2,91 +2,95 @@
 
 ## Resumen
 
-Solstice Chun-Li LoRA es un adaptador LoRA de bajo rango (rank 16) desarrollado por ThalisAI para el modelo de generacion de imagenes Solstice 62M en su variante pixel-art. Su proposito es incorporar al modelo base la capacidad de generar sprites de 32x32 pixeles del personaje Chun-Li (Street Fighter) en distintas poses, vistas y vestimentas, mediante una palabra clave en el prompt.
+Solstice Chun-Li LoRA es un adaptador LoRA de bajo rango para el modelo de generación de imágenes pixel art Solstice 62M, desarrollado por ThalisAI. Su propósito es especializar el modelo base en la generación de sprites y retratos pixel art del personaje Chun-Li (Street Fighter, Capcom) en resolución 32×32, con seis conjuntos de vestuario distintos y control sobre proporciones (estilo videojuego o estilo película).
 
-El adaptador se entrena sobre 182 sprites sinteticos y anade dos palabras clave de control de proporciones (`game proportions` y `film proportions`) que permiten alternar entre una silueta de sprite clasico de videojuego y una figura estilizada de tipo cinematografico. Es relevante porque demuestra un flujo de personalizacion de modelos generativos pequenos (62M de parametros) para activos de pixel art, un nicho con demanda en desarrollo de videojuegos indie y prototipado rapido.
+El adaptador se entrenó sobre 265 sprites sintéticos (84 de ellos retratos) generados con Krea 2, con rango y alpha 16 aplicados a las capas de atención y MLP, y un 50 % de preservación previa (prior preservation) para reducir el olvido catastrófico del modelo base. Funciona tanto con el modo Regular como con Turbo del modelo base, y se distribuye en dos formatos de precisión: fp32 y bf16.
 
-El modelo se publica bajo licencia Apache 2.0 para los pesos, con advertencias explicitas del autor sobre los derechos del personaje representado.
+Es relevante porque muestra un caso de uso muy concreto de fine-tuning ligero sobre modelos de difusión pequeños (62M de parámetros), orientado a la generación de assets pixel art para videojuegos con control de identidad de personaje, y porque documenta de forma explícita las implicaciones legales de entrenar adaptadores sobre personajes con derechos de autor.
 
-## Especificaciones tecnicas
+## Especificaciones técnicas
 
-| Parametro | Valor |
+| Parámetro | Valor |
 |---|---|
-| Arquitectura | LoRA (adaptador de bajo rango) sobre el modelo base de difusion Solstice 62M pixel-art; rank 16 |
-| Parametros totales | No disponible (adaptador LoRA; el modelo base tiene 62M) |
-| Parametros activos | No aplica (no es MoE) |
-| Longitud de contexto | No aplica (modelo text-to-image) |
-| Tipos de cuantizacion | fp32 (archivo principal) y bf16 (archivo alternativo) |
-| Idiomas soportados | No disponible (prompts en ingles segun los ejemplos de la model card) |
-| Licencia | Apache 2.0 para los pesos; derechos del personaje sujetos a la seccion "Sources and rights" |
-| Formato de pesos | safetensors (`chun-li.safetensors` en fp32 y `chun-li.bf16.safetensors` en bf16) |
+| Arquitectura | LoRA (adaptador de bajo rango) sobre modelo de difusión text-to-image Solstice 62M |
+| Parámetros totales | No disponible (adaptador LoRA; el modelo base tiene 62M) |
+| Parámetros activos | No aplica (no es MoE) |
+| Longitud de contexto | No aplica (modelo de generación de imágenes) |
+| Tipos de cuantización | fp32 y bf16 (dos ficheros safetensors) |
+| Idiomas soportados | No disponible (prompts en inglés según los ejemplos de la model card) |
+| Licencia | Apache 2.0 (sobre los pesos del adaptador) |
+| Formato de pesos | safetensors (`chun-li.safetensors` fp32 y `chun-li.bf16.safetensors`) |
 
 ## Arquitectura y entrenamiento
 
-El adaptador es un LoRA de rank 16 que se acopla exclusivamente a los pesos de la release d62-1211 del modelo base Solstice 62M (variante Regular). Segun la model card, tambien funciona sobre las variantes Turbo, donde el efecto puede ser mas intenso y conviene reducir la fuerza del adaptador si sobrepasa el resultado deseado. El LoRA se carga mediante el nodo LoRA de la extension Pixel Art Nodes para ComfyUI.
+El adaptador es un LoRA de rango 16 y alpha 16 aplicado a las capas de atención y MLP del modelo base Solstice 62M, un modelo de difusión text-to-image especializado en pixel art a 32×32. Se entrenó durante 1.250 pasos de un total planificado de 2.000, con una pérdida de validación que descendió de 0,1766 a 0,1104.
 
-El entrenamiento se realizo con 206 sprites RGBA de 32x32 generados localmente con Krea 2 Turbo text-to-image y el LoRA de pixel art del propio autor; el adaptador final se entreno sobre 182 de esos sprites. No se especifican en la informacion disponible el numero de pasos, la tasa de aprendizaje ni la composicion exacta del dataset mas alla de esa cifra. Las captions de entrenamiento usan vocabulario especifico para cuatro vestimentas (qipao azul, cheongsam negro, tunica larga y chandal) y dos palabras clave de proporciones, lo que permite controlar la silueta del sprite mediante el prompt.
+El conjunto de entrenamiento consta de 301 sprites sintéticos generados con Krea 2: 265 sprites de entrenamiento (incluidos 84 retratos) y 36 reservados para validación. Se aplicó un 50 % de prior preservation para mitigar el drift sobre prompts no relacionados. La model card reporta que, sobre 256 sprites ordinarios sin el nombre del personaje, la pérdida cambió un +3,52 % respecto al modelo base, una medida de drift y no de fidelidad al personaje.
+
+El adaptador se activa colocando el token `Chun-Li` al inicio del prompt y funciona con fuerza 1,0 tanto en el modo Regular como en el Turbo del modelo base. La generación se realiza mediante `generate.py` del repositorio base o mediante el nodo LoRA de Pixel Art Nodes para ComfyUI.
 
 ## Capacidades
 
-- Generacion de sprites pixel art de 32x32 pixeles del personaje Chun-Li a partir de texto.
-- Control de proporciones mediante dos palabras clave: `game proportions` (cabeza grande, cuerpo corto, estilo sprite clasico) y `film proportions` (figura estilizada, cabeza pequena).
-- Soporte de cuatro vestimentas entrenadas: qipao azul con ribetes dorados, cheongsam negro, tunica larga blanca y azul, y chandal rojo y azul marino.
-- Vistas y encuadres: frontal, tres cuartos, lateral y trasera; cuerpo completo y retrato de cabeza y hombros.
-- El prefijo `pixel art, 32px, ` lo anade automaticamente el script `generate.py` del modelo base.
-- Fuerza recomendada del adaptador: 1.0.
-- Integracion con ComfyUI mediante Pixel Art Nodes.
-- No dispone de tool calling, agentes, razonamiento multi-paso ni capacidades multilingues documentadas.
+- Generación de sprites pixel art a 32×32 de Chun-Li en seis vestuarios distintos (qipao azul con ribetes dorados, túnica blanca y azul, chaqueta deportiva roja, cheongsam negro, qipao azul con abertura lateral y top halter blanco y azul).
+- Generación de retratos (cabeza y hombros) y figuras de cuerpo completo.
+- Control de proporciones mediante etiquetas en el prompt: `game proportions` (cabeza más grande, cuerpo más corto) y `film proportions` (figura más alta); sin ninguna de las dos se generan retratos.
+- Control de vista: frontal, tres cuartos, trasera, etc., mediante descriptores textuales.
+- Compatibilidad con los modos Regular y Turbo del modelo base Solstice 62M.
+- No dispone de soporte de tool calling, agentes, razonamiento multi-paso ni capacidades multilingües documentadas.
 
 ## Casos de uso
 
-- Prototipado de personajes para videojuegos indie: generar variantes de un personaje en 32x32 con distintas poses y vistas para evaluar direccion de arte antes de producir sprites definitivos.
-- Creacion de hojas de sprites para juegos 2D retro: producir sprites de cuerpo completo en vista frontal, lateral y trasera con proporciones de juego clasico (`game proportions`) para integrarlos en un atlas de animacion.
-- Generacion de retratos para dialogos o pantallas de seleccion: usar encuadres de cabeza y hombros con las cuatro vestimentas entrenadas para poblar menus de personaje.
-- Iteracion rapida de vestuario: describir variantes de ropa no incluidas en la tabla de entrenamiento y comprobar como el LoRA mantiene la identidad del personaje.
-- Assets para mods o fan projects: generar sprites coherentes con el personaje en un estilo pixel art uniforme, sujeto a las consideraciones de derechos del personaje.
-- Demostracion tecnica de personalizacion de modelos pequenos: servir como ejemplo reproducible de entrenamiento de LoRA sobre un modelo de 62M para un concepto visual concreto.
-- Integracion en pipelines de ComfyUI: cargar el LoRA con Pixel Art Nodes dentro de un grafo de generacion para producir lotes de sprites con semillas controladas.
+- Generación de sprites para videojuegos indie: el adaptador produce sprites 32×32 de Chun-Li en seis vestuarios y múltiples vistas, adecuados como assets de prototipado o de juegos de estilo retro con permiso legal para usar el personaje.
+- Creación de hojas de personaje (character sheets): combinando proporciones `game proportions` y `film proportions` con vistas frontales, traseras y retratos se pueden generar hojas de referencia coherentes para diseño de personajes.
+- Prototipado rápido de arte pixel art: al funcionar también en modo Turbo, permite iterar prompts y semillas en segundos para explorar variantes de vestuario y pose antes de encargar arte final.
+- Automatización de pipelines de assets en ComfyUI: el nodo LoRA de Pixel Art Nodes permite integrar la generación en flujos de trabajo por lotes para producir variantes de un mismo personaje con semillas controladas.
+- Demostración de fine-tuning ligero: el repositorio incluye `train-config.json` y la configuración de entrenamiento, lo que lo convierte en un ejemplo reproducible de LoRA sobre modelos de difusión pequeños para investigación.
+- Exploración de espacios de prompts y embeddings: los enlaces a LoRA Atlas y Embedding Atlas permiten inspeccionar cómo responde el adaptador a distintos prompts y comparar con el modelo base.
+- Evaluación de drift y preservación previa: los controles sin el nombre del personaje publicados en la model card sirven como caso de estudio de cómo el prior preservation afecta a prompts no relacionados.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible. La model card incluye una metrica cualitativa de deriva: sobre 256 sprites ordinarios no vistos, el LoRA incrementa la loss del modelo base en un 3,37 % cuando el prompt no contiene el nombre del personaje.
+No se han publicado resultados de benchmarks estándar (FID, CLIP score, etc.) en la información disponible. La model card únicamente reporta métricas de entrenamiento:
+
+| Métrica | Valor |
+|---|---|
+| Pérdida de validación (inicio → fin) | 0,1766 → 0,1104 |
+| Cambio de pérdida en 256 sprites sin el nombre | +3,52 % respecto al modelo base |
+| Pasos de entrenamiento | 1.250 de 2.000 planificados |
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: entre 1,0 y 1,4 GB de memoria GPU si se usa el text encoder Solstice Prism 60M (`--text-encoder prism-60m`) en lugar del encoder por defecto, que es gated.
-- El LoRA en fp32 ocupa el espacio de un adaptador de rank 16; la version bf16 reduce el tamano a la mitad.
-- Cabe en GPUs de consumo: la model card indica el rango de 1,0 a 1,4 GB, compatible con cualquier GPU consumer moderna con al menos 2 GB de VRAM.
-- Opciones de despliegue: script `generate.py` del repositorio base Solstice 62M, o ComfyUI mediante Pixel Art Nodes. No se documentan integraciones con vLLM, llama.cpp, Ollama ni TGI (no aplican a un modelo text-to-image de este tipo).
-- Latencia y throughput: no disponibles en la informacion proporcionada.
+- VRAM estimada: no disponible en la información proporcionada; al tratarse de un adaptador LoRA sobre un modelo base de 62M de parámetros, el requisito dominante es el del modelo base Solstice 62M, que no se detalla.
+- GPU recomendadas: no disponible.
+- Compatibilidad con GPU de consumo: no disponible explícitamente; por el tamaño del modelo base (62M) es razonable esperar que quepa en GPU de consumo, pero no hay confirmación en la documentación.
+- Opciones de despliegue: `generate.py` del repositorio del modelo base (PyTorch) y el nodo LoRA de Pixel Art Nodes para ComfyUI.
+- Latencia y throughput: no disponible.
 
 ## Comparativa con modelos similares
 
-| Modelo | Tipo | Parametros | Contexto | Licencia | Disponibilidad |
-|---|---|---|---|---|---|
-| Solstice Chun-Li LoRA | LoRA sobre modelo text-to-image pixel art | Adaptador rank 16 sobre base de 62M | No aplica | Apache 2.0 (pesos) | Hugging Face, repo de 0,0 GB |
-| Solstice 62M pixel-art (base) | Modelo text-to-image pixel art | 62M | No aplica | No disponible en la informacion | Hugging Face (ThalisAI/solstice-62m-pixel-art) |
-| Krea 2 Turbo (herramienta usada para generar datos) | Modelo text-to-image general | No disponible | No aplica | No disponible | No disponible |
+No se dispone de información sobre modelos comparables en la documentación proporcionada. El adaptador está diseñado específicamente para el modelo base Solstice 62M de ThalisAI, y no se han publicado comparativas con otros adaptadores de personajes ni con otros modelos de pixel art.
 
-No se dispone de datos de benchmarks ni de otros LoRA comparables en la informacion proporcionada para establecer una comparativa cuantitativa.
+| Modelo | Parámetros | Contexto | Licencia | Disponibilidad |
+|---|---|---|---|---|
+| Solstice Chun-Li LoRA | LoRA sobre base de 62M | No aplica | Apache 2.0 (adaptador) | Hugging Face |
+| Alternativas comparables | No disponible | No disponible | No disponible | No disponible |
 
 ## Limitaciones y advertencias
 
-- Deriva sobre prompts no relacionados: en 256 sprites ordinarios no vistos, el LoRA incrementa la loss del modelo base un 3,37 % sin el nombre del personaje; algunos prompts ajenos pueden adquirir rasgos del personaje (por ejemplo, un caballero gana ribetes dorados y capa).
-- Las vistas traseras pueden salir mirando al espectador, y los detalles pequenos pueden variar entre semillas.
-- A fuerza 0,5 se pierden a veces los moños del peinado; se recomienda usar fuerza 1.0.
-- El adaptador solo encaja con los pesos de la release d62-1211; no es compatible con otras versiones del modelo base.
-- En las variantes Turbo el efecto puede ser mas fuerte y requerir reducir la fuerza del LoRA.
-- El personaje Chun-Li es propiedad de terceros; la licencia Apache 2.0 cubre los pesos, pero el uso del personaje queda sujeto a la seccion "Sources and rights" de la model card.
-- El encoder de texto por defecto es gated; es necesario usar `--text-encoder prism-60m` para evitar la descarga restringida.
-- No hay informacion sobre sesgos, idiomas soportados ni evaluaciones de calidad formales.
-- El repositorio figura con 0 descargas y 0 likes en el momento de la consulta, por lo que no existe validacion comunitaria documentada.
+- Derechos de personaje: Chun-Li es un personaje de Street Fighter propiedad de Capcom. El repositorio no está afiliado ni respaldado por Capcom, y la licencia Apache 2.0 sobre los pesos del adaptador no concede derechos sobre el personaje, su nombre ni su semejanza. Es imprescindible revisar las normas aplicables antes de cualquier uso comercial.
+- Sesgos y fidelidad: la model card advierte de que los abrigos de invierno a veces se interpretan como conjuntos rojos simples, y que los moños dobles y las cintas cargan gran parte del parecido en los retratos; un vestuario azul puede evocar las cintas incluso sin el nombre del personaje.
+- Drift sobre prompts no relacionados: el adaptador introduce un cambio de pérdida del +3,52 % en sprites ordinarios sin el nombre, por lo que puede alterar ligeramente la generación de contenido no relacionado con el personaje.
+- Entrenamiento incompleto: el adaptador se detuvo en el paso 1.250 de 2.000 planificados, por lo que no se ha completado el ciclo de entrenamiento previsto.
+- Resolución limitada: el modelo está especializado en 32×32 píxeles; no se documenta soporte para resoluciones mayores.
+- Idioma: los ejemplos de prompt están en inglés y no se documenta soporte multilingüe.
+- Licencias de terceros: las licencias de Krea 2 y del pixel-art LoRA de ThalisAI aplican por separado a esas herramientas; no se usó ningún adaptador de personaje de terceros.
+- Datos sintéticos: todo el entrenamiento se realizó con imágenes sintéticas generadas para esta ejecución; no se incluyen fotogramas de juego ni imágenes con derechos de autor en el repositorio.
 
 ## Enlaces
 
-- Repositorio Hugging Face: https://huggingface.co/ThalisAI/solstice-chun-li-lora
+- Modelo en Hugging Face: https://huggingface.co/ThalisAI/solstice-chun-li-lora
 - Modelo base Solstice 62M: https://huggingface.co/ThalisAI/solstice-62m-pixel-art
-- Text encoder Solstice Prism 60M: https://huggingface.co/ThalisAI/solstice-prism-60m-t5gemma2b
-- Repositorio del autor en GitHub: https://github.com/thalismind
-- Extension ComfyUI Pixel Art Nodes: https://github.com/thalismind/comfyui-pixel-art-nodes
-- Listado de LoRA para Solstice 62M: https://huggingface.co/models?other=base_model:adapter:ThalisAI/solstice-62m-pixel-art
+- LoRA Atlas: https://thalismind.github.io/solstice-lora-atlas/#lora=chun-li
+- Embedding Atlas: https://thalismind.github.io/solstice-embedding-atlas/
+- Pixel Art Nodes (ComfyUI): https://github.com/thalismind/comfyui-pixel-art-nodes
+- Pixel-art LoRA de Krea 2: https://huggingface.co/ThalisAI/Krea-2-Pixel-Art-LoRAs

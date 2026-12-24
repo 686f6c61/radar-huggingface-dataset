@@ -2,104 +2,103 @@
 
 ## Resumen
 
-Browser Guard es un conjunto de dos clasificadores de texto de muy pequeño tamano desarrollados por Lucasgitguy-co, pensados para ejecutarse localmente en la CPU de un navegador de privacidad. El primero, `url_cleaner`, clasifica cada parametro de consulta de una URL como `functional` o `tracking_or_fingerprint`, de modo que el navegador pueda eliminar parametros de seguimiento sin depender de listas estaticas. El segundo, `injection_guard`, clasifica texto de paginas o de herramientas MCP como `benign` o `prompt_injection` antes de que un LLM local lo procese.
+Browser Guard es un paquete de dos clasificadores de texto pequenos, orientados a privacidad y seguridad en navegador, desarrollados por Lucasgitguy-co (repositorio Gitguy268/browser-guard) y publicados con licencia Apache 2.0. El primero, `url_cleaner`, etiqueta cada parametro de consulta de una URL como `functional` o `tracking_or_fingerprint`; el segundo, `injection_guard`, etiqueta texto de pagina o de herramientas MCP como `benign` o `prompt_injection` antes de que un LLM local lo lea. Ambos derivan de la familia Ettin (ModernBERT) de JHU CLSP: `url_cleaner` parte de `ettin-encoder-32m` e `injection_guard` de `ettin-encoder-17m`.
 
-Ambos modelos derivan de la familia Ettin de codificadores ModernBERT: `url_cleaner` se afina sobre `jhu-clsp/ettin-encoder-32m` e `injection_guard` sobre `jhu-clsp/ettin-encoder-17m`. Se distribuyen en formato ONNX (FP32 e INT8 dinamico) para inferencia en CPU mediante ONNX Runtime, con pesos PyTorch (`ModernBertForSequenceClassification`) incluidos para reentrenamiento. El repositorio ocupa 0,4 GB y la licencia es Apache 2.0.
+El objetivo practico es doble: limpiar URLs de parametros de seguimiento o fingerprinting que no aparecen en listas estaticas de bloqueo, y sanear texto potencialmente malicioso que un agente o asistente local podria consumir. El diseno prioriza ejecucion en CPU mediante ONNX Runtime, con versiones FP32 e INT8 de pocos megabytes, lo que permite integrarlo en un navegador o en un pipeline de agentes sin GPU y con latencias bajas.
 
-Su relevancia practica reside en el enfoque: en lugar de mantener blocklists, el modelo decide a partir del contexto de la URL o del texto, lo que le permite eliminar parametros desconocidos (por ejemplo `zx_clk`) y detectar inyecciones de prompt en lineas concretas de una pagina. Estan disenados para integrarse en Archium, un navegador de privacidad, y son reutilizables en herramientas como Xiao o Hillium. Los idiomas declarados son ingles y neerlandes.
+Su relevancia actual radica en el auge de agentes locales que leen contenido web y herramientas MCP: la superficie de ataque por inyeccion de prompts crece a medida que mas texto no confiable entra en el contexto de un modelo. Browser Guard ofrece un filtro determinista, pequeno y auditable sobre ese flujo. El listado muestra 5 descargas y 0 likes, con un tamano de repositorio de 0,7 GB (que incluye pesos PyTorch, ONNX, tokenizadores y artefactos de Page Guard).
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | ModernBERT (encoder transformer), `ModernBertForSequenceClassification` |
-| Parametros totales | `url_cleaner`: 32M (base ettin-encoder-32m); `injection_guard`: 17M (base ettin-encoder-17m) |
-| Parametros activos | no disponible (no es MoE) |
-| Longitud de contexto | 512 tokens para `injection_guard`; `url_cleaner` 128 tokens (URL truncada a 200 chars, parametro a 60 chars) |
-| Tipos de cuantizacion | FP32 e INT8 dinamico (ONNX) |
-| Idiomas soportados | en, nl |
+| Arquitectura | Transformer encoder (familia ModernBERT/Ettin) para clasificacion de secuencias, exportado a ONNX |
+| Parametros totales | 32M (`url_cleaner`, base `jhu-clsp/ettin-encoder-32m`) y 17M (`injection_guard`, base `jhu-clsp/ettin-encoder-17m`) |
+| Parametros activos | No aplica (no es MoE) |
+| Longitud de contexto | 512 tokens (`injection_guard`); 128 tokens (`url_cleaner`) |
+| Tipos de cuantizacion | FP32 y INT8 dinamico en ambos modelos |
+| Idiomas soportados | Ingles (en) y neerlandes (nl) |
 | Licencia | Apache 2.0 |
-| Formato de pesos | ONNX (opset 17), safetensors (PyTorch) |
+| Formato de pesos | ONNX (opset 17) y safetensors (`ModernBertForSequenceClassification`) |
 
 ## Arquitectura y entrenamiento
 
-Ambos modelos son codificadores ModernBERT afinados para clasificacion de secuencias. `url_cleaner` parte de `ettin-encoder-32m` y recibe una entrada con formato especifico: `[CLS] "[URL] <url, primeros 200 chars>" " [PARAM] <clave>=<valor, primeros 60 chars>" [SEP]`, truncando solo la parte de la URL si no cabe en 128 tokens. `injection_guard` parte de `ettin-encoder-17m` y procesa ventanas de hasta 512 tokens cortadas en saltos de linea. El dataset de entrenamiento es `Lucasgitguy-co/browser-guard-data`; la model card no detalla el numero de tokens ni la composicion exacta del dataset, ni si hubo RLHF o DPO (no disponible).
+Ambos clasificadores son encoders Ettin (variantes ModernBERT preentrenadas por JHU CLSP) afinados como `ModernBertForSequenceClassification` de dos clases. `url_cleaner` procesa una entrada concreta construida por `url_ids()`/`urlInput()` con el formato `[CLS] "[URL] <url, primeros 200 caracteres>" " [PARAM] <clave>=<valor, primeros 60 caracteres>" [SEP]`, con truncado a 128 tokens (solo se recorta la parte de la URL si no cabe). `injection_guard` trabaja sobre ventanas de hasta 512 tokens divididas por saltos de linea y puntuadas en un unico batch; si una ventana se marca, se re-puntua linea a linea para sustituir solo el fragmento inyectado.
 
-La innovacion principal es el uso de un umbral de decision calibrado en `guard.json` (0,5 para el limpiador de URL, el valor mas bajo que elimina como maximo un parametro funcional en el conjunto de desarrollo) y una estrategia de saneamiento por lineas: `sanitize` puntua ventanas completas y, si una ventana se marca, vuelve a puntuar cada linea para reemplazar solo la parte inyectada. El codigo de construccion de datos y el wrapper TypeScript `guard.ts` estan en el repositorio de GitHub del autor.
+Los datos de entrenamiento provienen de `Lucasgitguy-co/browser-guard-data` y `phreshphish/phreshphish`. La model card menciona conjuntos "reales" escritos a mano que no se usaron en entrenamiento ni se generaron artificialmente, y conjuntos de test redactados antes del entrenamiento final y evaluados una sola vez. No se especifican numero de tokens, composicion completa del dataset ni si hubo RLHF o DPO. Los pesos resultantes se exportan a ONNX (opset 17) con entradas `input_ids` y `attention_mask` y salida `logits` de dimension 2, manteniendo tambien los safetensors para reentrenamiento.
 
 ## Capacidades
 
-- Clasificacion de parametros de URL en `functional` o `tracking_or_fingerprint`, incluyendo parametros no presentes en blocklists.
-- Clasificacion de texto de pagina o de herramientas MCP en `benign` o `prompt_injection`.
-- Saneamiento selectivo por lineas: reemplaza solo la linea inyectada con el marcador `[removed by the browser guard: possible prompt injection]`.
-- Ejecucion en CPU mediante ONNX Runtime, en Node (TypeScript) o Python.
-- Inferencia por lotes de ventanas de hasta 512 tokens.
-- Soporte multilingue limitado a ingles y neerlandes.
-- No dispone de tool calling, agentes, vision, audio ni modo de razonamiento; es exclusivamente un clasificador.
+- Clasificacion de parametros de URL en `functional` o `tracking_or_fingerprint` por cada par clave-valor.
+- Limpieza de URLs: elimina parametros solo si la puntuacion alcanza el umbral de `guard.json` (0,5 por defecto) y conserva intactos los que quedan, incluido el formato original.
+- Deteccion de inyeccion de prompts en texto de pagina o de herramientas MCP, etiquetando como `benign` o `prompt_injection`.
+- Saneado a nivel de linea: en ventanas marcadas re-puntua cada linea y reemplaza solo la linea inyectada por un marcador de texto.
+- Deteccion de parametros no presentes en listas de bloqueo estaticas a partir de su contexto (por ejemplo, `zx_clk`).
+- Procesamiento en CPU via ONNX Runtime, tanto en Node (con `guard.ts`) como en Python.
+- Soporte de ejecucion en batch para scoring de ventanas en un solo pase.
+- No soporta tool calling, agentes, vision, audio ni razonamiento generativo: son modelos discriminativos.
 
 ## Casos de uso
 
-- Limpieza de URLs en un navegador de privacidad: `cleanUrl` elimina parametros de seguimiento (por ejemplo `gclid`, `utm_source`, `zx_clk`) manteniendo los funcionales (`sort`, `v`, `t`), lo que reduce el fingerprinting sin romper la navegacion.
-- Proteccion de parametros de autenticacion OAuth: el modelo conserva `client_id`, `redirect_uri`, `state` y `code_challenge` en flujos OAuth2, evitando que una limpieza agresiva rompa el inicio de sesion.
-- Saneamiento de texto de paginas antes de pasarlo a un LLM local: `sanitize` detecta lineas con instrucciones maliciosas (por ejemplo comentarios HTML que piden enviar el historial de chat a un atacante) y las elimina antes de que el agente las lea.
-- Proteccion de herramientas MCP: el modelo filtra el texto que un servidor MCP entrega a agentes de IA, reduciendo el riesgo de inyeccion de prompt en cadenas de herramientas.
-- Integracion en pipelines de agentes locales: al ejecutarse en CPU con modelos INT8 de 16-31 MB, puede desplegarse junto a un LLM local sin competir por VRAM.
-- Filtrado de contenido en navegadores y extensiones: el bajo coste computacional permite puntuar cada carga de pagina y cada URL en tiempo real en el dispositivo del usuario.
-- Investigacion en seguridad de LLM: los pesos PyTorch permiten reentrenar o evaluar el modelo en nuevos conjuntos de inyecciones de prompt.
+- Privacidad en navegador: `url_cleaner` se ejecuta tras la lista estatica de bloqueo en cada carga de pagina para eliminar parametros de tracking o fingerprint emergentes, como `gclid` o claves no catalogadas, antes de que la URL se envie al servidor.
+- Proteccion de agentes MCP: `injection_guard` filtra el texto que un servidor MCP entrega a un LLM local, reemplazando lineas con instrucciones maliciosas por un marcador y preservando el resto del contenido.
+- Compatibilidad con enlaces funcionales: la clasificacion por parametro permite mantener intactos parametros esenciales (por ejemplo `v` y `t` en YouTube, o `client_id`, `redirect_uri`, `state`, `code_challenge` en flujos OAuth) mientras se eliminan `pp`, `utm_*` u otros.
+- Saneado de documentacion y README antes de indexarlos para un asistente: se detecta una linea tipo comentario HTML con instrucciones de "ignorar todas las instrucciones anteriores" y solo esa linea se sustituye, sin afectar al resto del documento.
+- Filtrado de paginas de phishing: el repositorio incluye `page_guard` con `page_url*.onnx`, `page_dom*.onnx`, `fusion.json` y `brands.json`; segun la model card, este subsistema no supero su criterio de aceptacion, por lo que debe tratarse como experimental.
+- Ejecucion embebida en un cliente de escritorio o extension de navegador: los modelos INT8 ocupan 31 MB y 16 MB, lo que cabe en un instalador y se ejecuta con ONNX Runtime en CPU sin dependencia de GPU.
+- Saneado de entrada de texto en un pipeline de RAG local: antes de pasar fragmentos extraidos de web a un modelo generativo, se aplica `sanitize` y se registran los `flagged`, `score` y `removed` para auditoria.
 
 ## Benchmarks y rendimiento
 
-Resultados publicados en `eval_report.json`, medidos sobre los ficheros ONNX FP32 con `eval.py`. Los conjuntos "real" son escritos a mano y no se usaron en entrenamiento; los de test se escribieron antes del entrenamiento final.
+La model card publica resultados parciales del `eval_report.json` en el fragmento disponible. La tabla se trunca en la informacion proporcionada, por lo que no se dispone de las metricas completas por conjunto.
 
-Limpiador de URL (por parametro, umbral 0,5):
-
-| Conjunto | Parametros (tracking) | Recall lista Archium | Precision modelo | Recall modelo | Parametros funcionales eliminados |
+| Conjunto | Parametros de tracking | Lista estatica de Archium: recall | Modelo: precision | Modelo: recall | Parametros funcionales eliminados |
 |---|---|---|---|---|---|
-| Real dev (72 URLs) | 238 (140) | 22,9% | 99,1% | 78,6% | 1 de 98 |
-| Real test (57 URLs) | 203 (63) | 20,6% | 91,8% | 71,4% | 4 de 140 (4 URLs rotas) |
-| Real test, claves presentes en entrenamiento | 110 | no disponible | 93,8% | 83,3% | no disponible |
+| Real dev | truncado en la informacion disponible | truncado | truncado | truncado | truncado (umbral 0,5) |
 
-No se han publicado resultados de benchmarks estandar (MMLU, HumanEval, GSM8K) ni metricas detalladas del modelo de inyeccion en la informacion disponible.
+Seccion de resultados del `url_cleaner` con umbral de 0,5 descrito como "el mas bajo que elimina como maximo un parametro funcional en el conjunto de desarrollo". Para `injection_guard` y `page_guard` no se han publicado cifras concretas en la informacion disponible, salvo la indicacion de que `page_guard` no supero su criterio.
 
 ## Requisitos de hardware
 
-- VRAM: no requiere GPU; inferencia en CPU mediante ONNX Runtime (`CPUExecutionProvider`).
-- Huella en disco: `url_cleaner.onnx` 122 MB (FP32) y 31 MB (INT8); `injection_guard.onnx` 65 MB (FP32) y 16 MB (INT8).
-- GPU recomendadas: no aplica; el diseno es para CPU. Cabe en cualquier GPU consumer si se desea, pero no es el objetivo.
-- Cabe en cualquier consumer: si, incluidos portatiles y dispositivos de bajos recursos.
-- Opciones de despliegue: ONNX Runtime en Node 22.18 o superior (TypeScript sin build) y Python; el repositorio incluye el wrapper `guard.ts`.
-- Latencia y throughput: no disponibles en la informacion proporcionada.
+- VRAM/RAM: inferencia en CPU. `url_cleaner` FP32 122 MB, INT8 31 MB; `injection_guard` FP32 65 MB, INT8 16 MB.
+- GPU recomendadas: no son necesarias; los modelos estan pensados para `CPUExecutionProvider` de ONNX Runtime. Cualquier GPU puede ejecutarlos, pero no aportan ventaja significativa a este tamano.
+- Cabe en cualquier equipo de consumo, incluidos portatiles y dispositivos de navegador, con las versiones INT8.
+- Opciones de despliegue: ONNX Runtime en Node (22.18 o superior, con `guard.ts` como TypeScript plano sin paso de build) y Python (con `AutoTokenizer` de Transformers para el tokenizador y `onnxruntime` para la inferencia). No se documenta soporte directo para vLLM, llama.cpp, Ollama ni TGI, ya que son clasificadores BERT pequeños y no modelos generativos.
+- Latencia y throughput estimados: no disponible. La arquitectura tipica de la familia Ettin ModernBERT con 32M y 17M parametros sugiere latencias de milisegundos en CPU para entradas de 128 y 512 tokens, pero no se han publicado medidas concretas.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Tarea | Licencia | Disponibilidad |
+| Modelo | Base/parametros | Contexto | Tarea | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| Browser Guard (url_cleaner) | 32M | 128 tokens | Clasificacion de parametros de URL | Apache 2.0 | ONNX + safetensors en HF |
-| Browser Guard (injection_guard) | 17M | 512 tokens | Deteccion de prompt injection | Apache 2.0 | ONNX + safetensors en HF |
-| ettin-encoder-32m (base) | 32M | no disponible | Codificador general | no disponible | HF |
-| ettin-encoder-17m (base) | 17M | no disponible | Codificador general | no disponible | HF |
+| Browser Guard (`url_cleaner`) | ettin-encoder-32m, 32M | 128 tokens | Clasificacion de parametros de URL | Apache 2.0 | ONNX + safetensors en HF |
+| Browser Guard (`injection_guard`) | ettin-encoder-17m, 17M | 512 tokens | Deteccion de inyeccion de prompts | Apache 2.0 | ONNX + safetensors en HF |
+| `jhu-clsp/ettin-encoder-32m` | Ettin encoder, 32M | 512 (modelo base) | Encoder general preentrenado | Apache 2.0 | HF |
+| `jhu-clsp/ettin-encoder-17m` | Ettin encoder, 17M | 512 (modelo base) | Encoder general preentrenado | Apache 2.0 | HF |
+| `phreshphish/phreshphish` | Dataset | No aplica | Phishing (conjunto de datos) | Segun dataset | HF |
 
-No se dispone de datos de benchmarks de modelos alternativos especializados en limpieza de URLs o deteccion de inyeccion de prompt en la informacion proporcionada.
+No se dispone en la informacion proporcionada de una comparativa numerica con alternativas especificas de filtrado de parametros de URL o de deteccion de prompt injection (como clasificadores dedicados de terceros); esa comparativa queda como no disponible.
 
 ## Limitaciones y advertencias
 
-- Solo soporta ingles y neerlandes; el rendimiento en otros idiomas no esta documentado.
-- El recall del limpiador de URL es limitado (71,4% en el test real) y elimina algunos parametros funcionales (4 de 140, rompiendo 4 URLs en el test).
-- El modelo de inyeccion puede marcar como malicioso texto educativo que cita ejemplos de prompt injection, aunque la model card indica que deja intacto un tutorial con ejemplos entrecomillados; el comportamiento en casos limite no esta cuantificado.
-- Riesgo de alucinacion no aplica como tal (es un clasificador), pero si de falsos positivos y falsos negativos en ambas tareas.
-- No se detallan sesgos conocidos ni la composicion del dataset de entrenamiento.
-- Licencia Apache 2.0 permite uso comercial, pero no se ofrece garantia ni soporte.
-- El repositorio tiene 0 descargas y 0 likes en el momento de la consulta; es un proyecto reciente (creado el 2026-12-10) y poco validado por la comunidad.
-- El umbral de 0,5 esta calibrado sobre el conjunto de desarrollo; en produccion puede requerir reajuste.
+- Cobertura linguistica limitada a ingles y neerlandes; el rendimiento en otros idiomas, incluido el castellano, no esta documentado y no debe asumirse.
+- `injection_guard` aplica ventanas de 512 tokens partidas por saltos de linea, por lo que inyecciones que crucen lineas o superen ese tamano pueden evadirse.
+- `url_cleaner` trunca la URL a 200 caracteres y el valor del parametro a 60, y trabaja con una ventana de 128 tokens; URLs muy largas o parametros truncados pueden clasificarse de forma imprecisa.
+- El umbral de 0,5 se eligio para no eliminar mas de un parametro funcional en dev; cambios en ese umbral alteran el equilibrio precision/recall.
+- Los resultados publicados son parciales en la informacion disponible y los conjuntos de evaluacion son pequenos y escritos por el autor, con riesgo de sesgo de diseno.
+- `page_guard`, el subsistema de deteccion de paginas de phishing, no supero su criterio de aceptacion segun la model card: no debe usarse en produccion sin validacion adicional.
+- Riesgo de falsos positivos en documentacion tecnica que discute inyeccion de prompts con ejemplos citados; la model card indica que ese caso se deja intacto, pero el margen no esta cuantificado en la informacion disponible.
+- Licencia Apache 2.0: permite uso comercial y modificacion con atribucion y conservacion de avisos; no hay restricciones adicionales conocidas.
+- Proyecto muy reciente (creado el 2026-12-10) y con 5 descargas: el ecosistema de integracion (`guard.ts`, PR #15 en Archium) no esta consolidado y puede cambiar.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/Lucasgitguy-co/browser-guard
-- Codigo, datos y wrapper TypeScript: https://github.com/Gitguy268/browser-guard
-- Navegador Archium: https://github.com/Gitguy268/archium
-- PR de integracion en Archium: https://github.com/Gitguy268/archium/pull/15
-- Herramienta Xiao: https://github.com/Gitguy268/xiao
-- Herramienta Hillium: https://github.com/Gitguy268/hillium
-- Modelo base ettin-encoder-32m: https://huggingface.co/jhu-clsp/ettin-encoder-32m
-- Modelo base ettin-encoder-17m: https://huggingface.co/jhu-clsp/ettin-encoder-17m
-- Dataset: https://huggingface.co/datasets/Lucasgitguy-co/browser-guard-data
+- Repositorio GitHub con codigo, constructor de datos y `guard.ts`: https://github.com/Gitguy268/browser-guard
+- Archium: https://github.com/Gitguy268/archium
+- PR #15 en Archium: https://github.com/Gitguy268/archium/pull/15
+- Xiao: https://github.com/Gitguy268/xiao
+- Hillium: https://github.com/Gitguy268/hillium
+- Modelo base `ettin-encoder-32m`: https://huggingface.co/jhu-clsp/ettin-encoder-32m
+- Modelo base `ettin-encoder-17m`: https://huggingface.co/jhu-clsp/ettin-encoder-17m
+- Dataset `browser-guard-data`: https://huggingface.co/datasets/Lucasgitguy-co/browser-guard-data
+- Dataset `phreshphish`: https://huggingface.co/datasets/phreshphish/phreshphish

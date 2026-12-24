@@ -2,94 +2,89 @@
 
 ## Resumen
 
-LFM3-1.7B es un modelo de lenguaje compacto de 1.700 millones de parametros desarrollado por APLUX-Pandora como un ajuste (finetune) del modelo LiquidAI/LFM3-1.7B de Liquid AI. Se distribuye especificamente para su ejecucion en dispositivos con NPU de Qualcomm (SoC de las familias QCS8550, QCS9075, QCS8625 y QCS8275), empaquetado en un formato propietario denominado AIDEM y cargado mediante un SDK propio. El modelo esta pensado para conversacion de texto multi-turno en el borde (edge), con modo de razonamiento opcional y reutilizacion de estado KV/recurrente de hasta 8.192 tokens.
+LFM3-1.7B es un modelo de lenguaje compacto de 1.700 millones de parametros derivado de LiquidAI/LFM3-1.7B, adaptado por APLUX-Pandora para su ejecucion en dispositivos con NPU de Qualcomm (SoCs QCS8550, QCS9075, QCS8625 y QCS8275). El modelo combina capas convolucionales y de atencion en una arquitectura hibrida, y soporta chat multi-turno, un modo de razonamiento opcional y caching reutilizable de estado KV/recurrente de hasta 8.192 tokens.
 
-La relevancia de esta publicacion radica en su enfoque de despliegue: no se ofrece como pesos estandar de transformers, sino como artefactos optimizados para la NPU Hexagon de Qualcomm a traves de la plataforma Aidlux LMS, lo que lo aleja del ecosistema habitual de inferencia (vLLM, llama.cpp, Ollama). El repositorio ocupa 23,7 GB, un tamano desproporcionado para un modelo de 1,7B, lo que sugiere que incluye artefactos compilados para multiples objetivos de hardware.
+La relevancia de esta publicacion radica en su formato de distribucion: los pesos se empaquetan en el formato AIDEM y se cargan mediante un SDK propio (`pandora_lfm3_1p7b`) incluido en el repositorio de demo, lo que permite inferencia local en hardware Qualcomm sin instalar QNN por separado. El repositorio ocupa 23,7 GB e incluye pesos por objetivo de dispositivo, no un unico checkpoint estandar.
 
-La arquitectura subyacente es hibrida, combinando capas convolucionales y de atencion, segun describe el autor. La licencia es la LFM Open License v1.0, con una restriccion explicita de uso comercial para entidades con ingresos anuales iguales o superiores a 10 millones de dolares.
+El modelo se publica bajo la LFM Open License v1.0, con restricciones comerciales para entidades con ingresos anuales iguales o superiores a 10 millones de USD. No se han publicado resultados de benchmarks ni datos sobre el proceso de ajuste en la informacion disponible.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Hibrida convolucional + atencion (segun model card) |
-| Parametros totales | 1,7 mil millones (segun denominacion del modelo) |
-| Parametros activos | no disponible (no se indica que sea MoE) |
-| Longitud de contexto | hasta 8.192 tokens de estado KV/recurrente reutilizable |
-| Tipos de cuantizacion | no disponible (artefactos compilados por SoC, no cuantizacion declarada) |
-| Idiomas soportados | no disponible |
-| Licencia | LFM Open License v1.0 (lfm1.0) |
-| Formato de pesos | AIDEM (formato propietario cargado por SDK Pandora); no safetensors ni GGUF |
+| Arquitectura | Hibrida convolucional y de atencion (segun model card) |
+| Parametros totales | 1.700 millones (1.7B) |
+| Parametros activos | No aplica (no es MoE) |
+| Longitud de contexto | 8.192 tokens con caching reutilizable de estado KV/recurrente en NPU Qualcomm |
+| Tipos de cuantizacion | No disponible (los pesos se distribuyen en formato AIDEM por objetivo de SoC) |
+| Idiomas soportados | No disponible |
+| Licencia | LFM Open License v1.0 (restriccion comercial para entidades con ingresos >= 10M USD) |
+| Formato de pesos | AIDEM (SDK `pandora_lfm3_1p7b`); carpetas por objetivo: `qcs8550_qnn248`, `qcs9075_qnn248`, `qcs8625_qnn248`, `qcs8275_qnn248` |
 
 ## Arquitectura y entrenamiento
 
-El modelo parte de LiquidAI/LFM3-1.7B, un modelo hibrido que intercala capas convolucionales con capas de atencion, disenado por Liquid AI para eficiencia en inferencia. La model card de esta publicacion no aporta detalles sobre el proceso de ajuste realizado por APLUX-Pandora: no se especifica el volumen de datos de entrenamiento, la composicion del dataset, ni si se emplearon tecnicas de RLHF, DPO o SFT. Tampoco se documenta si el finetune altero la tokenizacion o la configuracion original, aunque el autor indica que los ficheros originales de modelo, tokenizer y configuracion conservan sus derechos bajo la licencia LFM.
+El modelo se basa en LiquidAI/LFM3-1.7B, un modelo de lenguaje de 1,7B parametros con arquitectura hibrida que combina capas convolucionales y de atencion. Segun la model card, soporta chat multi-turno, un modo de razonamiento opcional y caching reutilizable de estado KV/recurrente con una ventana de hasta 8.192 tokens en dispositivos con NPU Qualcomm.
 
-La innovacion tecnica destacable no esta en el entrenamiento sino en el empaquetado: el modelo se distribuye como artefactos AIDEM compilados por objetivo de SoC, con soporte de cache de estado KV/recurrente reutilizable de hasta 8.192 tokens en la NPU. Segun el autor, no se requiere una instalacion separada de QNN, ya que la carga se realiza mediante Aidlux LMS. El modo de razonamiento (thinking) es opcional, aunque la model card no detalla su mecanismo interno.
+La model card no documenta el numero de tokens de entrenamiento, la composicion del dataset, ni si se aplicaron tecnicas de RLHF, DPO u otros ajustes. La contribucion de APLUX-Pandora se centra en el empaquetado de los pesos en formato AIDEM y en el SDK de inferencia para NPU Qualcomm, no en un reentrenamiento documentado. La mencion a un "modo de razonamiento opcional" sugiere el uso de etiquetas think en el prompt o en la generacion, aunque no se detalla el mecanismo exacto.
 
 ## Capacidades
 
-- Generacion de texto y conversacion multi-turno en formato de chat.
-- Modo de razonamiento opcional (thinking mode), activable de forma explicita.
-- Cache de estado KV/recurrente reutilizable de hasta 8.192 tokens, orientado a reducir el coste de contexto en conversaciones largas.
-- Ejecucion en NPU de Qualcomm (Hexagon) mediante el SDK Pandora y Aidlux LMS.
-- Interfaz Python (`LanguageModel.from_pretrained` / `generate`) y demo web incluida en el repositorio de GitHub.
-- Soporte de tool calling / function calling: no disponible en la informacion proporcionada.
-- Soporte de agentes y razonamiento multi-paso: no disponible en la informacion proporcionada.
-- Capacidades multilingues: no disponibles (idiomas no declarados).
-- Vision, audio u otras modalidades: no disponibles.
+- Generacion de texto y chat multi-turno.
+- Modo de razonamiento opcional (etiquetas think) segun la model card.
+- Caching reutilizable de estado KV/recurrente de hasta 8.192 tokens, pensado para reutilizar contexto entre turnos en NPU.
+- Inferencia local en dispositivos con NPU Qualcomm (QCS8550, QCS9075, QCS8625, QCS8275).
+- API de Python (`LanguageModel.from_pretrained`, `model.generate`) con parametros de muestreo (`temperature`, `top_k`, `repetition_penalty`, `max_new_tokens`).
+- Demo web incluida en el repositorio de GitHub.
+- No se documentan capacidades de vision, audio, tool calling ni function calling en la informacion disponible.
 
 ## Casos de uso
 
-- Asistentes conversacionales en dispositivos empotrados: el modelo esta empaquetado para SoCs Qualcomm (QCS8550, QCS9075, QCS8625, QCS8275), por lo que encaja en terminales, equipos industriales o dispositivos IoT que necesiten un asistente de texto local sin depender de la nube.
-- Procesamiento de lenguaje en el borde con requisitos de privacidad: al ejecutarse en la NPU del dispositivo, los datos del usuario no salen del equipo, lo que resulta adecuado para entornos sanitarios, financieros o industriales con requisitos de confidencialidad.
-- Chat multi-turno con contexto moderado: la cache reutilizable de hasta 8.192 tokens permite mantener conversaciones con historial sin recalcular el estado en cada turno, util en interfaces de voz o texto de atencion al cliente embebidas.
-- Razonamiento asistido en campo: el modo thinking opcional permite tareas de analisis breve (clasificacion, extraccion de datos, resumen) en dispositivos moviles o ruggedizados sin conectividad.
-- Prototipado rapido de aplicaciones edge con Python: el SDK ofrece una API minima (`from pandora_lfm3_1p7b import LanguageModel`) que facilita integrar el modelo en scripts de validacion y demos sobre hardware Qualcomm.
-- Evaluacion de hardware NPU para equipos de investigacion: el repositorio incluye objetivos compilados para varios SoC, lo que permite comparar latencia y comportamiento del mismo modelo en distintas plataformas sin recompilar.
+- Asistentes conversacionales en dispositivo: el modelo se ejecuta en la NPU de SoCs Qualcomm y mantiene conversaciones multi-turno con contexto de hasta 8.192 tokens, lo que permite desplegar chat local sin depender de la nube.
+- Aplicaciones de borde con requisitos de privacidad: al ejecutarse integramente en hardware local, es adecuado para escenarios donde los datos del usuario no pueden salir del dispositivo (salud, industria, automocion).
+- Reutilizacion de contexto entre turnos: el caching de estado KV/recurrente permite evitar recalcular el prefijo en cada turno, reduciendo latencia en dialogos largos sobre NPU.
+- Integracion en sistemas embebidos con Qualcomm: los objetivos precompilados por SoC (`qcs8550_qnn248`, etc.) facilitan el despliegue en placas concretas sin necesidad de instalar QNN por separado.
+- Prototipado y evaluacion con SDK Python: la API `pandora_lfm3_1p7b` permite iterar sobre prompts y parametros de generacion en un entorno Python antes de integrar el modelo en una aplicacion final.
+- Demos web locales: el repositorio de GitHub incluye una demo web para validar el comportamiento del modelo en el dispositivo antes de pasar a produccion.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible. La model card no incluye metricas de MMLU, HumanEval, GSM8K ni comparaciones cuantitativas con otros modelos, y tampoco ofrece datos de latencia o throughput por SoC.
+No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible. El modelo se ejecuta en NPU de Qualcomm, no en GPU convencional, por lo que la metrica de VRAM no aplica directamente.
-- GPU recomendadas: no aplica segun la documentacion; el despliegue esta orientado a SoC Qualcomm con NPU (QCS8550, QCS9075, QCS8625, QCS8275).
-- Compatibilidad con GPU de consumo: no disponible; no se documenta ejecucion en RTX 4090, A100, H100 ni similares.
-- Opciones de despliegue: SDK Pandora (`pandora_lfm3_1p7b`) sobre Aidlux LMS, con requisito de que `sudo lms check` devuelva true. No se menciona soporte para vLLM, llama.cpp, Ollama ni TGI.
-- Latencia y throughput estimados: no disponibles.
+- Inferencia orientada a NPU Qualcomm: los objetivos incluidos son QCS8550, QCS9075, QCS8625 y QCS8275, con carpetas `qcs8550_qnn248`, `qcs9075_qnn248`, `qcs8625_qnn248` y `qcs8275_qnn248`.
+- Requisito de entorno: Aidlux LMS instalado y operativo (`sudo lms check` debe devolver true); no se requiere instalacion separada de QNN.
+- VRAM estimada: no disponible (no se documenta el consumo de memoria por objetivo).
+- GPU recomendadas: no disponible; el formato AIDEM esta orientado a NPU Qualcomm, no a GPU de escritorio o servidor.
+- Compatibilidad con GPU consumer (RTX 4090, etc.): no disponible.
+- Opciones de despliegue: SDK `pandora_lfm3_1p7b` y demo web del repositorio de GitHub; no se documenta soporte para vLLM, llama.cpp, Ollama ni TGI.
+- Latencia y throughput: no disponibles.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Licencia | Formato / despliegue | Notas |
+| Modelo | Parametros | Contexto | Licencia | Formato | Disponibilidad |
 |---|---|---|---|---|---|
-| APLUX-Pandora/LFM3-1.7B | 1,7B | 8.192 tokens de estado reutilizable | LFM Open License v1.0 (uso comercial restringido a <10M USD de ingresos) | AIDEM, NPU Qualcomm | Finetune de LiquidAI/LFM3-1.7B |
-| LiquidAI/LFM3-1.7B | 1,7B | no disponible en esta ficha | LFM Open License v1.0 | Pesos originales del modelo base | Modelo de referencia del que deriva |
-| Modelos edge de ~1-2B (p. ej. familias tipo Qwen o Llama de 1-2B) | ~1-2B | variable | variable | safetensors, GGUF, multiples runtimes | Comparativa generica; no se dispone de datos concretos de rendimiento frente a este modelo |
+| APLUX-Pandora/LFM3-1.7B | 1,7B | 8.192 tokens (caching en NPU) | LFM Open License v1.0 | AIDEM (por SoC Qualcomm) | Hugging Face + GitHub |
+| LiquidAI/LFM3-1.7B (modelo base) | 1,7B | No disponible en la informacion proporcionada | LFM Open License v1.0 | No disponible en la informacion proporcionada | Hugging Face |
 
-No se dispone de datos de rendimiento comparativo entre este modelo y alternativas de la misma categoria en la informacion proporcionada.
+No se dispone de datos de benchmarks ni de otros modelos comparables en la informacion proporcionada.
 
 ## Limitaciones y advertencias
 
-- Restriccion comercial: la LFM Open License v1.0 no autoriza el uso comercial a entidades juridicas con ingresos anuales iguales o superiores a 10 millones de dolares. Es imprescindible revisar el texto completo de la licencia y el NOTICE antes de un despliegue en produccion.
-- Acoplamiento al hardware: el modelo solo se distribuye en formato AIDEM para NPU Qualcomm; no hay pesos estandar (safetensors/GGUF) en este repositorio, lo que impide su uso en GPU convencional o en runtimes habituales.
-- Dependencia de SDK propietario: la inferencia requiere Aidlux LMS y el SDK Pandora, lo que limita la portabilidad y la auditoria del codigo de ejecucion.
-- Idiomas no declarados: no se especifica que lenguas soporta el modelo, por lo que no se puede garantizar calidad en castellano ni en otros idiomas sin evaluacion previa.
-- Riesgo de alucinacion: no documentado en la model card; como todo modelo de 1,7B, cabe esperar una fiabilidad limitada en tareas de conocimiento factual y razonamiento complejo.
-- Sesgos: no se documentan evaluaciones de sesgo ni de seguridad.
-- Ausencia de benchmarks: no hay metricas publicadas que permitan estimar la calidad del finetune frente al modelo base ni frente a alternativas.
-- Madurez: el repositorio registra cero descargas y cero likes en el momento de la consulta, y la grabacion de demo esta pendiente de publicacion, lo que sugiere un estado muy temprano.
-- Tamano del repositorio: 23,7 GB para un modelo de 1,7B implica artefactos redundantes por SoC; conviene descargar solo el objetivo necesario mediante los filtros `--include`/`--exclude` indicados por el autor.
+- Restriccion comercial: la LFM Open License v1.0 no autoriza el uso comercial a entidades con ingresos anuales iguales o superiores a 10 millones de USD (seccion 5 de la licencia).
+- Formato propietario: los pesos en formato AIDEM requieren el SDK `pandora_lfm3_1p7b` y un entorno Aidlux LMS; no son directamente utilizables con herramientas estandar como llama.cpp, vLLM o transformers.
+- Dependencia de hardware: la inferencia esta orientada a NPU Qualcomm (QCS8550, QCS9075, QCS8625, QCS8275); no se documenta soporte en GPU o CPU generica.
+- Idiomas soportados no documentados: no se puede confirmar el rendimiento multilingue ni el soporte de castellano.
+- Sin benchmarks publicados: no hay evidencia cuantitativa de calidad en tareas estandar (MMLU, HumanEval, GSM8K, etc.).
+- Riesgo de alucinacion: al ser un modelo de 1,7B sin datos de evaluacion publicados, el riesgo de alucinacion no esta cuantificado.
+- Proceso de ajuste no documentado: no se detalla si hubo fine-tuning adicional sobre el modelo base ni con que datos.
+- Modelo con 0 descargas y 0 likes en el momento de la consulta: ecosistema y soporte comunitario muy limitados.
 
 ## Enlaces
 
-- Modelo en Hugging Face: https://huggingface.co/APLUX-Pandora/LFM3-1.7B
+- Hugging Face: https://huggingface.co/APLUX-Pandora/LFM3-1.7B
 - Modelo base: https://huggingface.co/LiquidAI/LFM3-1.7B
-- Repositorio de demo y SDK: https://github.com/APLUX-Pandora/lfm3-1.7b-demo
-- Instrucciones de instalacion: https://github.com/APLUX-Pandora/lfm3-1.7b-demo#1-install
-- Ejecucion de la demo web: https://github.com/APLUX-Pandora/lfm3-1.7b-demo#3-run-the-web-demo
-- API Python: https://github.com/APLUX-Pandora/lfm3-1.7b-demo/blob/main/sdk/PYTHON_API.md
+- Repositorio de demo (GitHub): https://github.com/APLUX-Pandora/lfm3-1.7b-demo
+- API de Python: https://github.com/APLUX-Pandora/lfm3-1.7b-demo/blob/main/sdk/PYTHON_API.md
 - Ejemplos: https://github.com/APLUX-Pandora/lfm3-1.7b-demo/blob/main/examples/README.md
 - Licencia LFM Open License v1.0: https://huggingface.co/APLUX-Pandora/LFM3-1.7B/blob/main/LICENSES/LFM-Open-License-v1.0.txt
-- Acuerdo Pandora: https://huggingface.co/APLUX-Pandora/LFM3-1.7B/blob/main/LICENSES/Pandora-Model-SDK.en.txt

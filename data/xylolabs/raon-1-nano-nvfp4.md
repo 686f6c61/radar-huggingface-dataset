@@ -1,114 +1,95 @@
 # Xylolabs/Raon-1-nano-NVFP4
 
 ## Resumen
+Raon-1-nano-NVFP4 es la version cuantizada en NVFP4 de KRAFTON/Raon-1-nano, un modelo de lenguaje denso de 1,5B parametros efectivos (3,1B totales, incluyendo una tabla de embeddings por capa de 1,5B) desarrollado por KRAFTON AI. Lo publica Xylolabs como cuantizacion de pesos en formato NVFP4 (4 bits) manteniendo la licencia Apache 2.0 del modelo base.
 
-Raon-1-nano-NVFP4 es la version cuantizada en NVFP4 de Raon-1-nano, un modelo de lenguaje denso desarrollado por KRAFTON AI y publicado originalmente bajo licencia Apache-2.0. La cuantizacion la ha realizado Xylolabs mediante modelopt, generando pesos de 4 bits en formato NVFP4 (FP4 con escalas de bloque) que reducen el tamano del repositorio a 6,1 GB manteniendo un acuerdo Top-1 del 92,48 % en evaluacion W4A16 y del 88,36 % en W4A4.
+El modelo original esta disenado para seguir instrucciones, mantener contexto conversacional y ejecutar llamadas a herramientas en coreano e ingles, con una ventana de contexto nativa de hasta 262.144 tokens. La version NVFP4 reduce el peso del repositorio a 6,1 GB (frente a los pesos BF16 originales) para facilitar el despliegue en GPU con soporte de FP4 de cuarta generacion.
 
-El modelo base emplea una arquitectura hibrida densa de 24 capas que combina 18 capas de atencion lineal Raon Delta Attention (RDA) con 6 capas de Gated MLA. Cuenta con 3,1B de parametros totales (incluyendo una tabla de embeddings por capa de 1,5B) y 1,5B de parametros efectivos, con una ventana de contexto nativa de 262.144 tokens. Esta disenado para conversacion fiel, seguimiento de instrucciones y tool calling en coreano e ingles.
-
-La relevancia de esta variante radica en que permite desplegar un modelo de 3,1B con contexto de 256K en GPUs con soporte de FP4 (Blackwell y posteriores) mediante vLLM, reduciendo el footprint de memoria a ~6 GB y habilitando casos de uso on-device y de servidor con requisitos de VRAM muy contenidos.
+Es relevante porque demuestra la cuantizacion agresiva a 4 bits sobre una arquitectura hibrida de atencion lineal y MLA con estado recurrente, sin perder excesiva fidelidad: la evaluacion reporta un KL medio de 0,02331 en W4A16 y un 92,48% de acuerdo Top-1 respecto al modelo BF16.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer denso hibrido (18 capas RDA + 6 capas Gated MLA) |
+| Arquitectura | Dense hibrida: 18 capas de Raon Delta Attention (RDA, atencion lineal gated delta-rule) y 6 capas de Gated MLA; 24 capas, hidden size 1.536, 16 cabezas RDA, sin codificacion posicional (NoPE) |
 | Parametros totales | 3,1B (incluye tabla de embeddings por capa de 1,5B) |
-| Parametros activos | No aplica (modelo denso); 1,5B efectivos |
-| Longitud de contexto | 262.144 tokens nativos |
-| Tipos de cuantizacion | NVFP4 (W4A16 y W4A4 dinamico) |
+| Parametros activos | No aplica (modelo denso) |
+| Longitud de contexto | Hasta 262.144 tokens (en el modelo base) |
+| Tipos de cuantizacion | NVFP4 (W4A16 y W4A4, generado con NVIDIA ModelOpt / Model Optimizer) |
 | Idiomas soportados | Coreano e ingles |
-| Licencia | Apache-2.0 |
-| Formato de pesos | safetensors (NVFP4, modelopt) |
-| Tamano del repositorio | 6,1 GB |
-| Capas | 24 |
-| Hidden size | 1.536 |
-| Cabezas de atencion | 16 (RDA) / 32 (Gated MLA) |
-| Dimension de cabeza | 128 (RDA) / 192 QK y 128 V (Gated MLA) |
-| FFN intermedio | 6.144 |
-| Funcion de activacion | SwiGLU |
-| Codificacion posicional | NoPE |
-| Conexiones residuales | Raon-mHC con 4 streams |
-| Embeddings | Tied (LM head comparte embedding de entrada) |
+| Licencia | Apache 2.0 |
+| Formato de pesos | safetensors (repo de 6,1 GB) |
 
 ## Arquitectura y entrenamiento
+Raon-1-nano emplea una arquitectura densa hibrida de 24 capas: 18 capas de Raon Delta Attention (RDA), una atencion lineal gated delta-rule con puertas separadas de borrado y escritura y estado recurrente de tamano fijo, y 6 capas de Gated Multi-head Latent Attention (MLA). Solo las 6 capas MLA mantienen cache KV (aproximadamente 7 KiB por token en BF16). La arquitectura incluye Raon-mHC, una variante de las hyper-connections con restriccion de variedad (manifold-constrained) de DeepSeek que reduce el coste computacional y acelera el entrenamiento, y embeddings por capa (256 dimensiones por token) que cada capa usa tras su MLP para ajustar su salida. El LM head comparte los embeddings de entrada (tied embeddings).
 
-Raon-1-nano utiliza una arquitectura densa hibrida con 24 capas: 18 capas de Raon Delta Attention (RDA) y 6 capas de Gated MLA. RDA es una atencion lineal con regla delta con compuertas de borrado y escritura separadas y estado recurrente de tamano fijo, lo que evita el crecimiento del KV cache en esas capas. Solo las 6 capas MLA mantienen KV cache, aproximadamente 7 KiB por token en BF16. Ademas, incorpora Raon-mHC, una variante optimizada de las manifold-constrained hyper-connections de DeepSeek con 4 streams, que reduce el coste computacional y acelera el entrenamiento. Cada capa dispone de una tabla de embeddings propia de 256 dimensiones por token que se usa tras el MLP para ajustar la salida.
+Los detalles de composicion del dataset de entrenamiento, numero de tokens vistos y si se emplearon tecnicas de RLHF o DPO no estan disponibles en la informacion proporcionada.
 
-El modelo no emplea codificacion posicional (NoPE), lo que junto al diseno hibrido permite extender el contexto de forma nativa hasta 262.144 tokens. Los embeddings de entrada y la LM head estan atados. La model card del modelo base no detalla el numero de tokens de entrenamiento, la composicion del dataset ni si se aplicaron tecnicas de RLHF o DPO. La cuantizacion NVFP4 la ha realizado Xylolabs con modelopt, generando pesos de 4 bits con escalas de bloque; se ofrecen dos modos de evaluacion, W4A16 (pesos 4 bits, activaciones 16 bits) y W4A4 dinamico.
+La cuantizacion NVFP4 la realiza Xylolabs sobre los pesos BF16 del checkpoint `b2ad9e4ba2` de KRAFTON/Raon-1-nano. Se ofrece en dos variantes de activacion (W4A16 y W4A4) que mantienen el mismo tamano en disco (6,08 GB). El autor advierte que el repositorio no arranca en vLLM: las versiones publicadas no reconocen Raon-1-nano y la rama `raon` del fork de vLLM de KRAFTON solo acepta los pesos BF16 sin cuantizar.
 
 ## Capacidades
-
-- Generacion de texto conversacional en coreano e ingles.
-- Seguimiento de instrucciones y de contexto en conversaciones multi-turno.
-- Tool calling / function calling dentro de conversaciones, orientado a tareas de oficina y control movil.
-- Razonamiento multi-paso y uso de herramientas en flujos de agente.
-- Ventana de contexto larga de 262.144 tokens nativa.
-- Capacidades bilingues con especial fortaleza en coreano y un ingles solido.
-- Despliegue on-device mediante formatos GGUF, MLX y LiteRT-LM (disponibles en el modelo base).
-- No se mencionan capacidades de vision, audio ni modo de razonamiento explicito (etiquetas think) en la informacion disponible.
+- Generacion de texto conversacional en coreano e ingles, con seguimiento de instrucciones y de contexto segun los benchmarks reportados por el autor.
+- Tool calling y function calling dentro de conversaciones para tareas de oficina y control movil.
+- Capacidad de seguir instrucciones y contexto conversacional multi-turno con ventana de hasta 262.144 tokens.
+- Modelo apto para despliegue en dispositivo (GGUF, MLX y LiteRT-LM disponibles en formatos alternativos del modelo base).
+- Capacidad de razonamiento multi-paso y agentes: no disponible explicito en la informacion proporcionada (el autor solo destaca tool calling).
+- Capacidades de vision o audio: no disponible.
+- Modo thinking u otras capacidades especiales: no disponible.
 
 ## Casos de uso
-
-- Atencion al cliente automatizada en coreano e ingles: el modelo puede gestionar conversaciones multi-turno con contexto largo gracias a sus 262.144 tokens de ventana, manteniendo coherencia en hilos extensos de soporte.
-- Asistentes de oficina con tool calling: integrado en un agente que invoque funciones de calendario, correo o gestion documental, aprovechando su soporte nativo de function calling en conversacion.
-- Control de dispositivos moviles por voz/texto: el modelo base esta orientado a control movil; la variante NVFP4 permite ejecutarlo en hardware con FP4 para reducir latencia y consumo.
-- Procesamiento de documentos largos: resumen y extraccion de informacion sobre contratos, informes o expedientes de hasta 256K tokens sin necesidad de chunking agresivo.
-- Despliegue on-device en Apple silicon y edge: mediante los formatos GGUF, MLX y LiteRT-LM del modelo base, combinados con la cuantizacion NVFP4 para entornos con soporte FP4.
-- Generacion de codigo asistida en entornos con restricciones de VRAM: el footprint de ~6 GB permite servir el modelo en GPUs consumer con soporte FP4 para tareas de autocompletado y generacion de scripts.
-- Chatbot bilingue coreano-ingles para producto: el modelo lidera benchmarks de conversacion en coreano frente a modelos de tamano similar, segun la model card del modelo base.
+- Atencion al cliente en coreano e ingles: el modelo puede gestionar conversaciones multi-turno con contexto largo gracias a una ventana de hasta 262.144 tokens y a su entrenamiento con foco en coreano conversacional.
+- Agentes con tool calling: ejecuta llamadas a herramientas dentro de la conversacion para automatizar tareas de oficina (gestion de calendario, correo, documentos), con la ventaja de los 4 bits para reducir huella.
+- Inferencia local en GPU con soporte FP4 (arquitecturas Blackwell): la cuantizacion NVFP4 reduce el peso a 6,1 GB y ha sido evaluada con 92,48% de acuerdo Top-1 en W4A16 frente al BF16.
+- Prototipado rapido de chat completions: integrable via libreria `transformers` (requiere `trust_remote_code` por `custom_code`) y con licencia Apache 2.0 que permite uso comercial sin restricciones adicionales.
+- Despliegue en dispositivos con los formatos MM: usar el repositorio GGUF de Xylolabs o los formatos MLX y LiteRT-LM del modelo base para inferencia en Apple silicon y moviles.
+- Evaluacion de cuantizacion: util como pista de validacion del hit del modelo base en 4 bits, con metricas de divergencia KL disponibles para WikiText-2, chat y texto fuera de conjunto.
+- Generacion de codigo o matematicas: no hay datos publicados que respalden estos usos especificamente; no disponible.
 
 ## Benchmarks y rendimiento
+Resultados publicados por el autor de la cuantizacion sobre el modelo base BF16 (WikiText-2 80x512, chat 30x512 y texto held-out 38x512):
 
-La model card de la variante NVFP4 reporta metricas de fidelidad de cuantizacion (divergencia KL respecto al modelo base y acuerdo Top-1) sobre WikiText-2 (80x512), chat (30x512) y texto held-out (38x512):
+| Cuantizacion | Tamano | WikiText-2 KL | Chat KL | Held-out KL | KL medio | Top-1 |
+|---|---|---:|---:|---:|---:|---:|
+| Xylolabs NVFP4 (W4A16) | 6,08 GB | 0,01735 | 0,03349 | 0,01909 | 0,02331 | 92,48% |
+| Xylolabs NVFP4 (W4A4) | 6,08 GB | 0,04936 | 0,07278 | 0,04369 | 0,05528 | 88,36% |
 
-| Cuantizacion | Tamano | WikiText-2 KL | Chat KL | Held-out KL | Mean KL | Top-1 |
-|---|---:|---:|---:|---:|---:|---:|
-| Xylolabs NVFP4 (W4A16) | 6,08 GB | 0,01735 | 0,03349 | 0,01909 | 0,02331 | 92,48 % |
-| Xylolabs NVFP4 (W4A4) | 6,08 GB | 0,04936 | 0,07278 | 0,04369 | 0,05528 | 88,36 % |
-
-No se han publicado en la informacion disponible resultados de benchmarks de tarea (MMLU, HumanEval, GSM8K u otros) para esta variante cuantizada. La model card del modelo base menciona que Raon-1-nano lidera benchmarks de seguimiento de instrucciones, seguimiento de contexto y conversacion en coreano frente a modelos comparables de tamano similar, pero no se incluyen cifras concretas en la informacion proporcionada.
+No se han publicado resultados de benchmarks de capacidades (MMLU, HumanEval, GSM8K u otros) en la informacion disponible.
 
 ## Requisitos de hardware
-
-- VRAM estimada para inferencia: aproximadamente 6,1 GB de pesos en NVFP4; con overhead de runtime y KV cache (unos 7 KiB por token en BF16 en las 6 capas MLA), el consumo real depende de la longitud de contexto. Para 256K tokens el KV cache puede suponer varios GB adicionales.
-- GPU recomendadas: GPUs con soporte nativo de FP4 (Blackwell, B200/GB200 y posteriores) para aprovechar el formato NVFP4. En GPUs sin FP4 el modelo puede no ser ejecutable o requerir de-cuantizacion.
-- Cabe en GPU consumer: si la GPU soporta FP4, el footprint de ~6 GB permite ejecutarlo en tarjetas consumer de gama alta con suficiente VRAM para el KV cache.
-- Opciones de despliegue: vLLM (`vllm serve Xylolabs/Raon-1-nano-NVFP4 --trust-remote-code`), segun la model card. Para el modelo base se mencionan GGUF, MLX y LiteRT-LM, pero no se confirma que estas variantes esten disponibles para la version NVFP4.
-- Latencia y throughput estimados: no disponible en la informacion proporcionada.
+- VRAM estimada para inferencia: el repositorio pesa 6,1 GB, por lo que se necesita al menos ~6-7 GB de VRAM solo para los pesos; anadir cache KV de las 6 capas MLA (~7 KiB/token en BF16, segun el modelo base) y overhead de activaciones.
+- GPU recomendadas: la cuantizacion NVFP4 esta orientada a hardware NVIDIA con soporte FP4 (familia Blackwell). El modelo base BF16 es desplegable en A100/H100; el repositorio GGUF de Xylolabs cubre GPU consumer y Apple silicon.
+- Cabe en GPU consumer: si, con el GGUF de Xylolabs o con las variantes MLX/LiteRT del modelo base; para NVFP4 se requiere Blackwell o hardware compatible.
+- Opciones de despliegue: `transformers` con `trust_remote_code=True`; NO vLLM (las versiones publicadas no reconocen Raon-1-nano y la rama `raon` del fork de KRAFTON solo acepta BF16); GGUF mediante el repo Xylolabs/Raon-1-nano-GGUF; MLX y LiteRT-LM del modelo base.
+- Latencia y throughput estimados: no disponible.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Licencia | Formato / disponibilidad |
-|---|---|---|---|---|
-| Raon-1-nano-NVFP4 (Xylolabs) | 3,1B totales / 1,5B efectivos | 262.144 tokens | Apache-2.0 | safetensors NVFP4, vLLM |
-| Raon-1-nano (KRAFTON, base) | 3,1B totales / 1,5B efectivos | 262.144 tokens | Apache-2.0 | safetensors, GGUF, MLX, LiteRT-LM |
-| Modelos densos de ~1,5B-3B de la misma categoria | no disponible | no disponible | no disponible | no disponible |
-
-La model card del modelo base afirma que Raon-1-nano supera a modelos abiertos de tamano similar en benchmarks de seguimiento de instrucciones, seguimiento de contexto y conversacion en coreano, pero no se identifican en la informacion proporcionada los modelos concretos de la comparativa ni sus cifras. No se dispone de datos de rendimiento de tarea para la variante NVFP4 que permitan una comparativa numerica con alternativas cuantizadas.
+| Modelo | Parametros | Contexto | Cuantizacion | Licencia | Comentarios |
+|---|---:|---:|---|---|---|
+| Xylolabs/Raon-1-nano-NVFP4 | 3,1B (1,5B efectivos) | 262.144 | NVFP4 W4A16/W4A4 | Apache 2.0 | Requiere transformers + custom_code; no soportado en vLLM publicado |
+| KRAFTON/Raon-1-nano | 3,1B (1,5B efectivos) | 262.144 | BF16 | Apache 2.0 | Modelo base sin cuantizar; soporta vLLM en la rama `raon` del fork |
+| Xylolabs/Raon-1-nano-GGUF | 3,1B (1,5B efectivos) | 262.144 | GGUF | Apache 2.0 | Alternativa de cuantizacion para llama.cpp/Ollama y on-device |
+| Otros modelos de ~1,5-3B | no disponible | no disponible | no disponible | no disponible | No se dispone de datos concretos de comparacion en la informacion proporcionada |
 
 ## Limitaciones y advertencias
-
-- La cuantizacion NVFP4 introduce perdida de fidelidad respecto al modelo base: Mean KL de 0,02331 en W4A16 y 0,05528 en W4A4, con Top-1 del 92,48 % y 88,36 % respectivamente. En tareas sensibles a precision puede ser preferible el modelo base en BF16.
-- El modo W4A4 dinamico degrada mas la fidelidad que W4A16; conviene evaluar ambos en el caso de uso concreto antes de desplegar.
-- Requiere GPUs con soporte de FP4 para ejecutar el formato NVFP4; en hardware sin esa capacidad el modelo puede no ser utilizable directamente.
-- El modelo esta entrenado en coreano e ingles; el rendimiento en castellano no esta documentado y no debe asumirse.
-- No se detallan en la informacion disponible los datos de entrenamiento, la composicion del dataset ni si se aplicaron tecnicas de alineacion (RLHF/DPO), lo que limita la evaluacion de sesgos.
-- Riesgo de alucinacion inherente a modelos de 1,5B efectivos; en tareas de alta precision factual conviene verificar las salidas.
-- El KV cache de las capas MLA crece con el contexto (~7 KiB por token en BF16); con 262.144 tokens el consumo adicional de memoria es significativo y debe dimensionarse.
-- La licencia Apache-2.0 permite uso comercial, pero se recomienda revisar el fichero NOTICE del repositorio para atribuciones.
-- El modelo tiene 0 descargas y 0 likes en el momento de la consulta; no hay evidencia de uso en produccion por parte de la comunidad.
+- No hay datos publicados de sesgos; el modelo esta entrenado principalmente en coreano e ingles, por lo que su rendimiento en castellano no esta garantizado.
+- Riesgo de alucinacion: no documentado por el autor; los KL de chat (0,03349 en W4A16, 0,07278 en W4A4) indican mayor deriva en conversacion, especialmente en W4A4 (Top-1 88,36%).
+- Restricciones de licencia: Apache 2.0, permite uso comercial; debe conservarse el NOTICE de atribucion a KRAFTON y Xylolabs.
+- **Importante:** el repositorio no arranca en vLLM. Para produccion con vLLM debe usarse KRAFTON/Raon-1-nano (BF16) o el repo GGUF; la rama `raon` del fork de KRAFTON solo acepta BF16 sin cuantizar.
+- La cuantizacion NVFP4 asume hardware compatible con FP4; en otros entornos el rendimiento puede degradarse o no ejecutarse.
+- Requiere `trust_remote_code=True` (custom_code), lo que implica ejecutar codigo remoto no auditado por terceros.
+- No hay benchmark de tareas de codigo, matematicas o razonamiento publicados; no conviene asumir capacidades fuertes en esos dominios sin validacion propia.
+- El recuento de parametros es el reportado por el modelo base y se basa en su tabla de embeddings de 1,5B; no debe utilizarse para inferir VRAM directamente a partir de ese numero.
 
 ## Enlaces
-
-- Hugging Face (variante NVFP4): https://huggingface.co/Xylolabs/Raon-1-nano-NVFP4
-- Modelo base: https://huggingface.co/KRAFTON/Raon-1-nano
-- Pagina de KRAFTON AI: https://krafton.ai/en/
-- Perfil de KRAFTON en Hugging Face: https://huggingface.co/KRAFTON
-- Repositorio tensix-bfp-gptq (Xylolabs): https://github.com/XylolabsInc/tensix-bfp-gptq
-- BENCHMARKS.md: https://huggingface.co/Xylolabs/Raon-1-nano-NVFP4/blob/main/BENCHMARKS.md
-- accuracy-by-size.csv: https://huggingface.co/Xylolabs/Raon-1-nano-NVFP4/blob/main/accuracy-by-size.csv
-- Licencia Apache-2.0: https://www.apache.org/licenses/LICENSE-2.0
-- X (Twitter) de KRAFTON AI: https://x.com/Krafton_AI
-- Discord de la comunidad: https://discord.gg/sDG7mmZPnc
-- Paper referenciado en tags (arXiv:2605.28207): https://arxiv.org/abs/2605.28207
+- Modelo en Hugging Face: https://huggingface.co/Xylolabs/Raon-1-nano-NVFP4
+- Modelo base (KRAFTON): https://huggingface.co/KRAFTON/Raon-1-nano
+- Version GGUF de Xylolabs: https://huggingface.co/Xylolabs/Raon-1-nano-GGUF
+- Fork de vLLM de KRAFTON (rama `raon`, solo BF16): https://github.com/krafton-ai/vllm
+- Repositorio de Xylolabs (referencia en la model card): https://github.com/XylolabsInc/tensix-bfp-gptq
+- Web de KRAFTON AI: https://krafton.ai/en/
+- Organizacion KRAFTON en Hugging Face: https://huggingface.co/KRAFTON
+- Discord de la comunidad KRAFTON AI: https://discord.gg/sDG7mmZPnc
+- Paper citado en las etiquetas (arxiv:2605.28207): https://arxiv.org/abs/2605.28207
+- Fichero BENCHMARKS.md: https://huggingface.co/Xylolabs/Raon-1-nano-NVFP4/blob/main/BENCHMARKS.md
+- Fichero accuracy-by-size.csv: https://huggingface.co/Xylolabs/Raon-1-nano-NVFP4/blob/main/accuracy-by-size.csv

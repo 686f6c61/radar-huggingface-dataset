@@ -2,79 +2,88 @@
 
 ## Resumen
 
-El repositorio `AI-KSK/ksk-video-183-comfyui-workflows` no contiene un modelo de IA entrenado, sino los recursos asociados al episodio 183 de un tutorial en vídeo sobre ComfyUI publicado por el autor AI-KSK. La model card describe el contenido del episodio, que gira en torno a BitDance14B, un modelo de generación de imágenes autorregresivo presentado como capaz de producir una imagen en unos 25 segundos, y su despliegue mediante una imagen de GPU en la nube de Compshare. El repositorio funciona como punto de agregación de enlaces (YouTube, Bilibili, plataforma de API) y de imágenes de portada del episodio.
+`AI-KSK/ksk-video-183-comfyui-workflows` no es un modelo de IA, sino un repositorio documental publicado por el canal AI-KSK como acompanamiento escrito del episodio 183 de su serie sobre ComfyUI. El repositorio recoge notas del tutorial, la descripcion del stack empleado y tres imagenes de portada extraidas de la grabacion, pero no incluye ningun grafo ejecutable de ComfyUI ni pesos de modelo alguno.
 
-El tamaño del repositorio es de 0,0 GB y no se declara pipeline, licencia ni idiomas soportados. La propia model card indica explícitamente que no hay disponible un flujo de trabajo ComfyUI en formato JSON redistribuible, por lo que el repositorio no ofrece artefactos técnicos reutilizables más allá de las portadas y los enlaces externos. No se trata, por tanto, de un modelo con pesos, tokenizador o configuración de inferencia publicados en este espacio de Hugging Face.
+El episodio documentado se centra en un flujo de generacion de imagen/video con el modelo BitDance14B (citado en el titulo chino original como generacion autoregresiva rapida de imagenes a 25 segundos por imagen) comparado con Qwen, usando nodos personalizados de ComfyUI y modelos de terceros que el autor no entrena ni redistribuye.
 
-Dado que no existe información sobre arquitectura, parámetros, contexto o datos de entrenamiento del supuesto modelo BitDance14B en la información proporcionada, esta ficha documenta el repositorio tal como es y marca como "no disponible" todos los datos técnicos que no se han publicado. Cualquier evaluación del modelo subyacente requeriría acudir a las fuentes externas enlazadas, que no forman parte de la información disponible.
+Su relevancia es, por tanto, documental y de trazabilidad: sirve como registro reproducible de un tutorial concreto, con enlaces al video en Bilibili y YouTube y aviso explicito de que los pesos y el grafo deben obtenerse por otra via. El repositorio ocupa 0,0 GB y se publica bajo licencia Apache-2.0.
 
-## Especificaciones técnicas
+## Especificaciones tecnicas
 
-| Parámetro | Valor |
+| Parametro | Valor |
 |---|---|
-| Arquitectura | no disponible |
-| Parámetros totales | no disponible (la model card menciona "BitDance14B", sin confirmar el número de parámetros) |
-| Parámetros activos | no disponible |
+| Arquitectura | no disponible (repositorio documental, no contiene modelo) |
+| Parametros totales | no disponible |
+| Parametros activos | no disponible |
 | Longitud de contexto | no disponible |
-| Tipos de cuantización | no disponible |
-| Idiomas soportados | no disponible |
-| Licencia | no disponible |
-| Formato de pesos | no disponible (el repositorio no contiene pesos; tamaño de 0,0 GB) |
+| Tipos de cuantizacion | no disponible |
+| Idiomas soportados | no disponible (etiquetas de idioma en el repo: en, zh) |
+| Licencia | Apache-2.0 (solo sobre notas e imagenes del repositorio) |
+| Formato de pesos | no disponible (no se redistribuyen pesos) |
 
 ## Arquitectura y entrenamiento
 
-No se ha publicado información sobre la arquitectura del modelo en la información disponible. La model card menciona de forma tangencial "BitDance14B极速自回归生图" (generación de imágenes autorregresiva ultrarrápida), lo que sugiere un enfoque autorregresivo para síntesis de imágenes, pero no se detalla si se trata de un transformer, un modelo de difusión híbrido o cualquier otra variante, ni se aportan datos sobre el número de tokens de entrenamiento, la composición del dataset o el uso de RLHF/DPO.
+No aplica: este repositorio no contiene ningun modelo entrenado. La model card indica explicitamente que el episodio trabaja sobre modelos de terceros y nodos personalizados de ComfyUI, que AI-KSK no ha entrenado, no redistribuye sus pesos y sobre los que no reclama autoria. No hay informacion sobre datos de entrenamiento, numero de tokens, composicion del dataset ni procesos de RLHF o DPO.
 
-Tampoco se documentan innovaciones técnicas concretas (decodificación especulativa, atención lineal, etc.) ni se especifica el procedimiento de despliegue más allá de la referencia a una imagen de GPU en Compshare con WebUI de arranque automático. El repositorio en sí no contiene código de entrenamiento, scripts de inferencia ni configuraciones de ComfyUI redistribuibles, según declara el propio autor.
+El contenido redistribuible son notas textuales y tres imagenes fijas (`covers/cover_01.jpg`, `covers/cover_02.jpg`, `covers/cover_03.jpg`) junto con el `README.md` y la licencia. El stack exacto, versiones y node packs son los que aparecen en pantalla en el video, no estan fijados en el repositorio.
 
 ## Capacidades
 
-- Generación de imágenes: la model card describe BitDance14B como un modelo de generación de imágenes autorregresivo, con una velocidad declarada de aproximadamente 25 segundos por imagen.
-- Despliegue mediante ComfyUI: el episodio documenta un flujo de trabajo en ComfyUI, aunque el JSON redistribuible no está disponible en el repositorio.
-- Despliegue en la nube: se enlaza una imagen de GPU preconfigurada en Compshare con WebUI de arranque automático.
-- Comparativa con Qwen: la model card menciona una comparación con Qwen, sin aportar resultados ni métricas.
-- Generación de texto, razonamiento, código, matemáticas, visión, tool calling, agentes, multilingüismo, modo thinking, audio: no disponible.
+- No es un modelo de IA, sino un repositorio de documentacion y material grafico del tutorial.
+- Registro del brief ejecutado, el stack nombrado en el titulo del episodio y los puntos de fallo encontrados.
+- Tres imagenes (`covers/cover_01.jpg`, `covers/cover_02.jpg`, `covers/cover_03.jpg`) que son fotogramas de la ejecucion real, no imagenes de stock.
+- Enlaces funcionales al video tutorial en Bilibili (chino) y YouTube.
+- No incluye grafo de ComfyUI ejecutable, ni pesos, ni cargas de modelo, ni dependencias instalables.
+- No soporta tool calling, agentes, razonamiento multietapa ni capacidades multilingues en el sentido propio de un modelo: solo texto en ingles y chino en la documentacion.
 
 ## Casos de uso
 
-- Evaluación de modelos de generación de imágenes: el episodio sirve como referencia para probar BitDance14B en un entorno ComfyUI y comparar su latencia (25 s/imagen declarados) con otros modelos.
-- Despliegue rápido en la nube: la imagen de Compshare con WebUI de arranque automático permite levantar un entorno de inferencia sin configuración manual, útil para pruebas puntuales.
-- Aprendizaje de ComfyUI: el tutorial en vídeo puede emplearse como material formativo para entender la construcción de flujos de trabajo de generación de imágenes.
-- Comparación de modelos: la mención a una comparativa con Qwen puede servir de punto de partida para diseñar pruebas propias de calidad y velocidad.
-- Referencia de recursos: el repositorio agrega enlaces a YouTube, Bilibili y una plataforma de API, útil para quien quiera localizar el material original del episodio.
-- Integración vía API: el enlace a 88API permite explorar el acceso a modelos mediante API, aunque sin detalle de rutas ni precios en la información disponible.
+- Seguimiento del tutorial: instructores y estudiantes pueden usar el repositorio como guia escrita mientras reproducen los pasos del video en su propia instancia de ComfyUI, ajustando rutas de modelo y versiones de nodos.
+- Referencia de comparativa BitDance14B frente a Qwen: el texto fija el contexto experimental del episodio para consultas posteriores, aunque el repositorio no contiene los scripts de medicion.
+- Analisis de puntos de fallo conocidos: la model card enumera los problemas vistos durante la grabacion, util para anticipar errores al replicar el flujo.
+- Reconstruccion parcial del pipeline: el lector puede reconstruir solo las partes que necesite dentro de su instalacion de ComfyUI y verificar contra las notas del episodio.
+- Documentacion de contenidos: creadores que quieran citar el episodio pueden enlazar el repositorio como registro escrito sin depender de la disponibilidad del video.
+- Auditoria de licencias y procedencia: el repositorio declara de forma explicita que no redistribuye pesos de terceros, lo que simplifica la revision legal antes de reutilizar el material del tutorial.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la información disponible. La única cifra de rendimiento mencionada es la velocidad declarada de generación de imágenes (aproximadamente 25 segundos por imagen), sin contexto sobre resolución, hardware o número de pasos.
+No se han publicado resultados de benchmarks en la informacion disponible. La model card indica que no se publica ningun benchmark de tiempo de ejecucion; el autor senala que el rendimiento depende de GPU, resolucion, numero de pasos y configuracion de offload, y que cualquier cifra sin esos parametros carece de significado. La unica cifra contextual que aparece en el titulo chino original es "25 segundos por imagen" para BitDance14B, mencionada como reclamo del episodio, no como benchmark documentado en el repositorio.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible.
-- GPU recomendadas: no disponible; la model card enlaza una imagen de GPU en Compshare sin especificar el modelo de GPU.
-- Compatibilidad con GPU de consumo: no disponible.
-- Opciones de despliegue: ComfyUI y la imagen de GPU de Compshare con WebUI de arranque automático; no se documentan vLLM, llama.cpp, Ollama ni TGI.
-- Latencia y throughput: 25 segundos por imagen según la model card, sin datos de throughput ni de condiciones de medida.
+- No aplica al repositorio, que solo almacena texto y tres imagenes (0,0 GB) y puede clonarse en cualquier equipo sin requisitos especiales.
+- Para reproducir el tutorial es necesario atender los requisitos del stack mostrado en el video: modelos de terceros (BitDance14B y Qwen son los citados), ComfyUI y node packs concretos; la model card no detalla versiones.
+- VRAM estimada para inferencia: no disponible en la informacion proporcionada.
+- GPU recomendadas: no disponible; dependera de los modelos que se carguen en ComfyUI.
+- Encaje en GPU de consumo: no disponible; el tutorial menciona un despliegue con espejo y WebUI con autoarranque, pero no detalla hardware.
+- Opciones de despliegue: ComfyUI (build y nodos segun el video); no se mencionan vLLM, llama.cpp, Ollama ni TGI.
+- Latencia y throughput: no disponibles; el unico dato contextual es el reclamo de 25 segundos por imagen del titulo chino.
 
 ## Comparativa con modelos similares
 
-No disponible. La model card menciona una comparación con Qwen sin aportar datos, y no se dispone de información suficiente sobre BitDance14B para establecer una comparativa rigurosa con alternativas de generación de imágenes.
+No disponible. Este repositorio no es un modelo, por lo que no existe una categoria tecnica directa frente a la que compararlo. Como material documental, su equivalente serian otros repositorios de notas de tutoriales de AI-KSK u otros canales, pero no se dispone de datos comparativos.
+
+| Aspecto | AI-KSK/ksk-video-183-comfyui-workflows | Modelo comparable |
+|---|---|---|
+| Tipo | Repositorio documental | no disponible |
+| Parametros | no aplica | no disponible |
+| Contexto | no aplica | no disponible |
+| Licencia | Apache-2.0 (notas e imagenes) | no disponible |
+| Pesos redistribuidos | No | no disponible |
 
 ## Limitaciones y advertencias
 
-- El repositorio no contiene un modelo ni pesos: es un agregador de recursos de un tutorial en vídeo, con un tamaño de 0,0 GB.
-- No hay flujo de trabajo ComfyUI en JSON redistribuible, según declara el propio autor.
-- No se especifica licencia, lo que impide determinar las condiciones de uso comercial.
-- No se documentan sesgos, riesgos de alucinación ni limitaciones de contexto o idioma.
-- La model card incluye enlaces de afiliado (Compshare y 88API) con posible compensación económica para el autor; deben tratarse como contenido promocional.
-- El autor declara no estar afiliado a los autores del modelo ni a RunningHub.
-- Las fechas de creación (2026-11-15) y actualización (2026-12-10) del repositorio no son verificables con la información disponible.
-- Cualquier dato sobre el modelo BitDance14B debe contrastarse en las fuentes externas enlazadas, fuera del alcance de esta ficha.
+- No contiene ningun grafo de ComfyUI ejecutable, por lo que no puede ejecutarse ni compararse con una configuracion local.
+- No redistribuye pesos de los modelos comentados (BitDance14B, Qwen, etc.); estos quedan bajo las licencias de sus respectivos autores.
+- Todo lo mostrado en el video depende del hardware y de las versiones exactas usadas; una reconstruccion en otro build puede comportarse de forma distinta.
+- Los enlaces al video, al paquete en Drive y al espejo son dinamicos y pueden cambiar entre episodios.
+- El repositorio incluye un enlace de afiliado a la plataforma 88API y la model card declara que el autor puede cobrar comision por compras; conviene tenerlo en cuenta al evaluar su contenido.
+- El campo `language` de la metadata figura como "no disponible" en la informacion del Hub, aunque el README etiqueta en y zh; la documentacion solo esta en ingles y chino.
+- No se han publicado sesgos, limites de contexto ni benchmarks, porque no aplican a un repositorio documental.
 
 ## Enlaces
 
 - Repositorio en Hugging Face: https://huggingface.co/AI-KSK/ksk-video-183-comfyui-workflows
-- Tutorial en YouTube: https://youtu.be/bfKBYjkFy3Y
-- Vídeo en Bilibili: https://www.bilibili.com/video/BV1VFZXBjEDG/
-- Imagen de GPU en Compshare: https://www.compshare.cn/images/TuPWGieO4ed8?referral_code=A7fTQUYY9lCDFJwA6MMvoq
-- Plataforma de API 88API: https://88api.ai/sign-up?aff=usx3
+- Video tutorial en Bilibili (chino): https://www.bilibili.com/video/BV1VFZXBjEDG/
+- Video tutorial en YouTube: https://www.youtube.com/watch?v=bfKBYjkFy3Y
+- Plataforma 88API (enlace de afiliado citado en la model card): https://88api.ai/sign-up?aff=usx3

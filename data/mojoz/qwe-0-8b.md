@@ -2,93 +2,102 @@
 
 ## Resumen
 
-`qwe-0.8b` es un checkpoint editado quirúrgicamente a partir de `Qwen/Qwen3.5-0.8B`, publicado por el usuario `mojoz` en Hugging Face. No es un modelo entrenado desde cero, sino una modificación en el espacio de pesos (Weight-Space Programming, WSP) que aplica una ablación direccional causal de rango 1 sobre dos tensores concretos de las capas 15 y 19 del bloque MLP del modelo de lenguaje, con el objetivo de reducir la repetición en bucle (anti-loop) sin reentrenar.
+qwe-0.8b es un fine-tune de Qwen/Qwen3.5-0.8B publicado por el usuario mojoz el 20 de diciembre de 2026. El modelo aplica una combinacion de tecnicas experimentales poco convencionales: programacion en espacio de pesos (Weight-Space Programming, WSP v3), un ajuste supervisado y DPO de baja divergencia KL orientado a "computer use" y reflexion sobre codigo, y un mundo latente JEPA entrenado aparte para predecir transiciones de interfaz grafica.
 
-La edición afecta a 131.072 de los 873.438.784 parámetros totales (un 0,0150 %), dejando 486 de los 488 tensores byte a byte idénticos al modelo base, incluida la torre de visión completa. El modelo conserva por tanto las capacidades multimodales y de tool calling del Qwen3.5-0.8B original, con una mejora medida en la métrica `loop_margin` (+0,0155) a cambio de un ligero empeoramiento en `tool_XML_NLL` (+0,0296).
+El modelo conserva los 488 tensores del modelo base, incluida la torre de vision, y modifica 320 tensores del componente linguistico. Con 873.438.784 parametros totales y un repositorio de 15,8 GB (que incluye pesos en safetensors y el fichero `jepa_gui_world_model.pt`), esta pensado para tareas de automatizacion de GUI, uso de herramientas y reflexion sobre codigo, no como un asistente generalista.
 
-Es relevante porque ejemplifica una técnica emergente de edición de modelos sin gradientes (WSP) que permite corregir comportamientos patológicos concretos —como la degeneración en bucles— con un coste computacional mínimo y trazabilidad total sobre qué pesos se han tocado.
+Su relevancia es mas metodologica que de rendimiento: documenta un caso de entrenamiento completo realizado en una Tesla T4 con LoRA de rango 16 y una perdida KL media de 0,3199, con mejoras reportadas en NLL de computer use (de 1,3185 a 0,8168) y margen de preferencia DPO (de +0,3127 a +0,6654) sobre datos no vistos.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer multimodal (Qwen3.5), con torre de visión y modelo de lenguaje; edición WSP de rango 1 sobre MLP |
+| Arquitectura | Transformer (Qwen3.5) con torre de vision; fine-tune con LoRA multi-capa y proyeccion en espacio de pesos |
 | Parametros totales | 873.438.784 |
-| Parametros activos | no disponible (no se indica que sea MoE) |
+| Parametros activos | no disponible |
 | Longitud de contexto | no disponible |
 | Tipos de cuantizacion | no disponible |
-| Idiomas soportados | no disponible |
+| Idiomas soportados | no disponibles (la model card menciona anclas de replay en chino, ingles y Python) |
 | Licencia | no disponible |
-| Formato de pesos | safetensors |
+| Formato de pesos | safetensors (modelo) y PyTorch `.pt` (`jepa_gui_world_model.pt`) |
 
 ## Arquitectura y entrenamiento
 
-El modelo hereda la arquitectura de `Qwen/Qwen3.5-0.8B`: un transformer multimodal con torre de visión y modelo de lenguaje de 0,8 B de parámetros. Sobre ese checkpoint se aplica Weight-Space Programming (WSP), una técnica de edición sin gradientes descrita en el trabajo MIT CSAIL *Sparks of Weight-Space Programming* (Takehi et al., noviembre de 2026), que consiste en una ablación direccional causal de rango 1 (`causal_rank1_ablate`) con `top_k=64` y `alpha=2.0`.
+El modelo parte de Qwen/Qwen3.5-0.8B sin modificar y le aplica tres intervenciones. Primero, Weight-Space Programming v3: una proyeccion ortogonal de rango 1 exacta (`alpha=1.0`, `top_k=64`) sobre los tensores `mlp.down_proj` de las capas 15 y 19. Segundo, un LoRA multi-capa con `rank=16`, `alpha=32`, tasa de aprendizaje `6e-5`, `lambda_kl=0.40` y 3 epocas, aplicado a las MLP de las capas 12 a 23 y a la atencion completa de las capas 15, 19 y 23, dejando intactos los embeddings atados. El entrenamiento del LoRA se ejecuto en una Tesla T4 y reporta una `mean_KL` de 0,3199 respecto al modelo base.
 
-Los tensores editados son exactamente dos: `model.language_model.layers.15.mlp.down_proj.weight` y `model.language_model.layers.19.mlp.down_proj.weight`. El resto de los 488 tensores (incluida la torre de visión) permanece intacto. No se proporciona información sobre el dataset de entrenamiento original, el número de tokens, ni sobre si el modelo base usó RLHF o DPO; toda la información disponible se refiere al proceso de edición posterior, no a un reentrenamiento.
+Los datos de entrenamiento son sinteticos o generados: acciones XML de computer use predichas por un JEPA (`<gui_window>`, `<gui_click>`, `<gui_right_click>`, `<gui_drag>`, `<gui_scroll>`, `<gui_type>`, `<gui_hotkey>`, `<jepa_predict>` y recuperacion ante sorpresa alta), co-entrenadas de forma conjunta con reflexion sobre codigo (`<bash>`, `<read_file>`, `<edit_file>`, `<websearch>`, `<webread>`) y anclas de replay generales. Ademas, el repositorio incluye un `JEPAWorldModel` entrenado con SADL (arXiv:2611.21596), SIGReg y CKA centrada de `open_solved_jepa` como mecanismos anti-colapso: la perdida bajo de 1,1464 a 0,1549, con `f_H=0.9970`, `erank_H=3.51` y una separacion de 5,53x entre sorpresa valida (0,0043) y fallida (0,0240). La model card no especifica el volumen de tokens de entrenamiento ni la composicion del dataset.
 
 ## Capacidades
 
-- Generación de texto y razonamiento heredados de Qwen3.5-0.8B (no se detallan capacidades específicas en la información disponible).
-- Soporte multimodal: la torre de visión se conserva íntegra (488/488 tensores preservados), por lo que se mantienen las capacidades de visión del modelo base.
-- Tool calling / function calling: la model card reporta una métrica específica (`tool_XML_NLL`), lo que indica que el modelo soporta invocación de herramientas en formato XML; el valor empeora ligeramente tras la edición (2,4717 → 2,5013).
-- Reducción de repetición en bucle: capacidad objetivo de la edición, medida con `loop_margin` (0,2939 → 0,3093).
-- Fluidez: métrica `fluency_NLL` ligeramente mejorada (1,1964 → 1,1928).
-- Capacidades multilingües: no disponible.
-- Modo thinking, audio u otras capacidades especiales: no disponible.
+- Generacion de texto en rol de asistente y anclas de replay en chino, ingles y Python.
+- Computer use mediante acciones XML estructuradas: gestion de ventanas (enfocar, maximizar, minimizar, restaurar, redimensionar, mover, cerrar, cambiar), clics, doble clics, botones, clic derecho, arrastre (deslizadores, ficheros, Kanban, barra de titulo, barra de desplazamiento), desplazamiento en cuatro direcciones con seleccion de panel, escritura y atajos de teclado.
+- Uso de herramientas de codigo: bash, lectura de ficheros, edicion de ficheros, busqueda web y lectura web.
+- Reflexion sobre codigo: analisis y correccion de errores en el flujo de trabajo de programacion.
+- Prediccion de transiciones GUI mediante el mundo latente JEPA incluido y recuperacion ante sorpresa alta.
+- Ajuste por preferencias (DPO) con margen positivo (+0,6654) en datos no vistos.
+- Vision: la torre de vision del modelo base se conserva intacta en los pesos, pero la model card no documenta tareas de vision entrenadas.
 
 ## Casos de uso
 
-- Generación de texto largo sin bucles: el modelo está específicamente editado para reducir la degeneración repetitiva, por lo que es adecuado en tareas de generación prolongada (resúmenes extensos, artículos, documentación) donde el Qwen3.5-0.8B base tiende a entrar en bucles.
-- Asistentes conversacionales multi-turno: al mantener la arquitectura y el resto de pesos intactos, conserva el comportamiento conversacional del base mientras mitiga la repetición en respuestas largas.
-- Pipelines con tool calling en formato XML: el modelo mantiene soporte de function calling (con una degradación mínima de 0,0296 en `tool_XML_NLL`), por lo que puede integrarse en agentes que invocan herramientas vía XML.
-- Aplicaciones multimodales ligeras: al preservar la torre de visión completa, puede usarse en tareas de descripción de imágenes o extracción de información visual en entornos con recursos limitados (0,8 B de parámetros).
-- Despliegue en hardware de consumo: con 873 M de parámetros y pesos en safetensors, es viable en GPU consumer para prototipado e inferencia local.
-- Investigación sobre edición de modelos: sirve como caso de estudio reproducible de WSP, ya que documenta exactamente qué tensores se editaron, con qué hiperparámetros y con qué métricas antes/después.
-- Evaluación comparativa de técnicas anti-repetición: útil como baseline editado frente al Qwen3.5-0.8B original para medir el impacto de la ablación direccional en fluidez y tool calling.
+- Automatizacion de escritorio de escritorio remoto o entornos de prueba: el modelo emite acciones XML de ventana, clic y arrastre que un ejecutor puede traducir a llamadas de sistema, lo que permite pilotar aplicaciones de escritorio en tareas de QA repetitivas.
+- Agentes de computer use sobre navegador o aplicaciones de productividad: las acciones `<gui_scroll>`, `<gui_type>` y `<gui_hotkey>` cubren flujos como rellenar formularios, gestionar tableros Kanban o navegar listas largas.
+- Recuperacion ante fallos de interfaz: el par modelo + `JEPAWorldModel` permite detectar transiciones GUI de sorpresa alta (0,0240 frente a 0,0043 valida) y activar reintentos o rutas alternativas.
+- Asistente de programacion con reflexion: las herramientas `<bash>`, `<read_file>` y `<edit_file>` permiten construir un agente que lee codigo, ejecuta pruebas y propone parches, con reflexion documentada en datos no vistos (NLL de reflexion de codigo 0,6312).
+- Investigacion en mundo modelo JEPA: el fichero `jepa_gui_world_model.pt` sirve como caso de estudio reproductible de entrenamiento anti-colapso con SADL, SIGReg y CKA centrada en tareas de interfaz.
+- Experimentos de bajo coste en hardware modesto: al ser un modelo de 0,8B y estar todo el pipeline entrenado en una T4, es un banco de pruebas asequible para tecnicas de WSP, LoRA de baja KL y DPO en entornos academicos.
+- Enrutamiento de acciones en agentes multi-paso: las etiquetas etiquetas think mencionadas en la model card no aparecen; el modelo opera con etiquetas XML especificas que facilitan el parseo y la validacion de acciones.
 
 ## Benchmarks y rendimiento
 
-| Metrica | Base Qwen3.5-0.8B | WSP L15/L19 editado | Delta |
-|---|---|---|---|
-| `loop_margin` (mayor = menos repeticion) | +0,2939 | +0,3093 | +0,0155 |
-| `fluency_NLL` (menor = mejor fluidez) | 1,1964 | 1,1928 | -0,0036 |
-| `tool_XML_NLL` (menor = mejor tool calling) | 2,4717 | 2,5013 | +0,0296 |
+Resultados reportados por el autor en evaluacion sobre datos no vistos (held-out):
 
-No se han publicado resultados de benchmarks estándar (MMLU, HumanEval, GSM8K, etc.) en la información disponible.
+| Metrica (held-out no visto) | WSP v3 base | Unified JEPA GUI + Reflection SFT/DPO | Delta |
+|---|---:|---:|---:|
+| `gui_computer_use_NLL` (menor mejor) | 1,3185 | 0,8168 | -0,5017 |
+| `coding_reflection_NLL` (menor mejor) | 0,6760 | 0,6312 | -0,0448 |
+| `dpo_pref_margin` (mayor mejor) | +0,3127 | +0,6654 | +0,3526 |
+| `fluency_NLL` (menor mejor) | 2,1774 | 2,1624 | -0,0150 |
+| `train_mean_KL` | 0,0000 | 0,3199 | — |
+| `closed_loop_GUI_sim` | — | 3/5 PASS | Window/Click/RightClick/Drag/Scroll/JEPA-Recovery |
+
+No se han publicado resultados de benchmarks estandar (MMLU, HumanEval, GSM8K) en la informacion disponible.
+
+Sobre el mundo JEPA: perdida de 1,1464 a 0,1549, `f_H=0,9970`, `erank_H=3,51`, sorpresa valida 0,0043 frente a fallida 0,0240 (5,53x). No hay comparaciones con modelos externos.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: con 873 M de parámetros, en fp16 serían aproximadamente 1,7 GB de pesos; en cuantizaciones de 8 bits o 4 bits (no confirmadas para este checkpoint) bajaría a menos de 1 GB. El tamaño del repositorio es de 3,5 GB, lo que sugiere pesos en precisión superior a fp16 o múltiples ficheros.
-- GPU recomendadas: cualquier GPU consumer moderna (RTX 3060, RTX 4090) es suficiente para el modelo de lenguaje; la torre de visión añade requisitos moderados.
-- Cabe en GPU consumer: sí, con holgura en tarjetas de 8 GB o más.
-- Opciones de despliegue: no se especifican en la información disponible; al ser safetensors compatible con la arquitectura Qwen3.5, debería poder cargarse con frameworks estándar de Hugging Face (transformers), vLLM o llama.cpp si existe conversión a GGUF (no confirmada).
-- Latencia y throughput estimados: no disponible.
+- VRAM estimada para inferencia en fp16: aproximadamente 1,75 GB solo para pesos del modelo linguistico de 873M parametros (sin contar activaciones ni torre de vision). En cuantizacion 4 bits se situaria cerca de 0,5 GB de pesos, pero no se publican cuantizaciones oficiales.
+- GPU recomendadas: el modelo se entreno en Tesla T4; para inferencia cabe en cualquier GPU consumer moderna (RTX 3060 12 GB, RTX 4060 8 GB, RTX 4090 24 GB) y en A100/H100 sin problema.
+- Cabe en GPU consumer: si, con amplio margen; tambien en memoria unificada de plataformas tipo Apple Silicon o en CPU con llama.cpp si se convirtiera a GGUF (no se proporciona GGUF oficial).
+- Opciones de despliegue: vLLM, TGI y transformers son compatibles con la arquitectura Qwen3.5; llama.cpp/Ollama requieren conversion previa a GGUF. El `jepa_gui_world_model.pt` se carga como modulo PyTorch independiente.
+- Latencia y throughput estimados: no disponibles en la informacion proporcionada.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Edicion | Licencia | Disponibilidad |
+| Modelo | Parametros | Contexto | Enfoque | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| `mojoz/qwe-0.8b` | 873.438.784 | no disponible | WSP L15/L19 anti-loop | no disponible | Hugging Face (0 descargas, 0 likes) |
-| `Qwen/Qwen3.5-0.8B` (base) | ~0,8 B | no disponible | sin editar | no disponible | Hugging Face |
-| Otros modelos ~0,8 B | no disponible | no disponible | no disponible | no disponible | no disponible |
+| qwe-0.8b | 873.438.784 | no disponible | Computer use GUI + reflexion de codigo + JEPA | no disponible | Hugging Face (67 descargas, 1 like) |
+| Qwen/Qwen3.5-0.8B (base) | 0.8B | no disponible | Modelo base generalista con vision | no disponible | Hugging Face |
+| Otros fine-tunes de Qwen3.5-0.8B | no disponible | no disponible | no disponible | no disponible | no disponible |
 
-La única comparativa directa disponible es frente a su modelo base `Qwen/Qwen3.5-0.8B`, del que difiere en 131.072 pesos (0,0150 %) y en las tres métricas reportadas en la tabla de benchmarks. No se dispone de información sobre alternativas comparables de otros autores.
+La informacion disponible no permite comparar con alternativas de computer use de tamano similar (por ejemplo, modelos especializados en agentes GUI de 1 a 3B) porque no se han incluido datos de esos modelos.
 
 ## Limitaciones y advertencias
 
-- Licencia no especificada: no se indica la licencia del checkpoint ni la del modelo base, por lo que el uso comercial queda sin garantías hasta consultar la licencia de `Qwen/Qwen3.5-0.8B`.
-- Degradación en tool calling: la métrica `tool_XML_NLL` empeora un 0,0296 tras la edición, lo que indica un posible deterioro en la invocación de herramientas en formato XML.
-- Modelo de muy baja popularidad: 0 descargas y 0 likes en el momento de la consulta; no hay validación comunitaria ni pruebas independientes.
-- Sin benchmarks estándar: no hay resultados de MMLU, HumanEval, GSM8K ni similares; solo métricas internas del autor (`loop_margin`, `fluency_NLL`, `tool_XML_NLL`).
-- Riesgo de alucinación: no evaluado en la información disponible; al ser un modelo de 0,8 B, es esperable un riesgo mayor que en modelos de mayor tamaño.
-- Idiomas soportados no disponibles: no se puede confirmar el rendimiento multilingüe.
-- Longitud de contexto no disponible: limita la planificación de casos de uso con contexto largo.
-- Edición quirúrgica no verificada de forma independiente: la afirmación de que 486/488 tensores son byte a byte idénticos al base es del autor y no ha sido auditada externamente.
-- Fecha de creación futura en los metadatos (2026-12-20): conviene verificar la procedencia y reproducibilidad del checkpoint antes de usarlo en producción.
+- La licencia no esta declarada en el repositorio: no se puede asumir uso comercial sin verificar la licencia del modelo base Qwen3.5-0.8B y confirmar con el autor.
+- No se declaran idiomas soportados ni longitud de contexto; el entrenamiento usa anclas en chino, ingles y Python, por lo que el rendimiento en castellano no esta evaluado.
+- El entrenamiento se basa en acciones XML generadas por un JEPA, no en trazas reales de escritorio: el modelo puede sobreajustarse a la distribucion sintetica y fallar en interfaces reales.
+- El closed-loop GUI sim solo pasa 3 de 5 pruebas (ventana, clic, clic derecho, arrastre, desplazamiento, recuperacion JEPA): la fiabilidad en bucle cerrado no esta garantizada.
+- La `mean_KL` de 0,3199 respecto al modelo base indica una deriva moderada, pero no despreciable, en tareas generales; la `fluency_NLL` baja solo 0,0150, lo que sugiere preservacion parcial de fluidez pero no garantiza la ausencia de regresiones en tareas fuera del dominio.
+- Riesgo de alucinacion en acciones GUI (por ejemplo, coordenadas o selectores inexistentes) y en reflexion de codigo; se recomienda validacion estricta del XML emitido antes de ejecutarlo.
+- El repositorio pesa 15,8 GB para un modelo de 0,8B, muy por encima de lo esperable (mas de 17 GB de sobrecoste): puede contener checkpoints intermedios o artefactos de entrenamiento no documentados.
+- La torre de vision se conserva pero no se documentan datos de vision entrenados: asumir capacidades visuales fiables seria un error.
+- No hay resultados de benchmarks estandar ni comparativas independientes; las cifras son solo del autor.
 
 ## Enlaces
 
-- Hugging Face: https://huggingface.co/mojoz/qwe-0.8b
+- Modelo en Hugging Face: https://huggingface.co/mojoz/qwe-0.8b
 - Modelo base: https://huggingface.co/Qwen/Qwen3.5-0.8B
-- Paper de referencia citado en la model card: *Sparks of Weight-Space Programming* (Takehi et al., MIT CSAIL, noviembre de 2026) — sin enlace directo en la información disponible.
+- Paper SADL referenciado: arXiv:2611.21596
+- Repositorio `open_solved_jepa` (mencionado en la model card): no disponible como enlace directo en la informacion proporcionada
+- Blog o demos: no disponibles

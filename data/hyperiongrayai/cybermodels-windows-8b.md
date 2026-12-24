@@ -1,85 +1,86 @@
 # HyperionGrayAI/cybermodels-windows-8b
 
 ## Resumen
+HyperionGrayAI/cybermodels-windows-8b es un adaptador LoRA (PEFT) especializado en seguridad defensiva y conocimiento tecnico de entornos Windows, desarrollado por HyperionGrayAI y construido sobre el modelo base Qwen/Qwen3-8B. Pertenece a la familia Cybermodels v0.4, una coleccion de especialistas tematicos entrenados con una metodologia denominada "GPUless native averaged MeZO + pTPU VNNI", con adaptacion rank-8 sobre `lm_head` y sin fugas de pasajes entre los splits de entrenamiento y evaluacion.
 
-HyperionGrayAI/cybermodels-windows-8b (v0.3) es un adaptador LoRA de especialización en seguridad defensiva para entornos Windows, desarrollado por Hyperion Gray. No es un modelo base independiente, sino un ajuste fino mediante PEFT sobre Qwen/Qwen3-8B, orientado a conocimiento técnico de seguridad defensiva y ingeniería de sistemas.
+El modelo resuelve un problema concreto: dotar a un LLM generalista de conocimiento tecnico verificable y con base documental en seguridad defensiva de Windows, empaquetado con un indice de referencia offline en SQLite FTS5 (`references.sqlite`) para recuperacion en local. Es relevante ahora porque demuestra un flujo de entrenamiento de bajo coste (sin GPU, con MeZO y VNNI de Intel) aplicado a dominios muy especificos, y porque distribuye artefactos completos (LoRA safetensors, GGUF LoRA v3, indice de referencias, scores de evaluacion y fichero de procedencia) listos para uso reproducible.
 
-El adaptador se entrenó con una técnica denominada por el autor "GPUless native averaged MeZO + pTPU VNNI", con adaptación dispersa de rango 4 sobre `lm_head`, y se distribuye junto a un índice de referencia SQLite FTS5 para recuperación aumentada (RAG). Su relevancia radica en el enfoque de bajo coste computacional (sin GPU) y en la inclusión de artefactos de evaluación y procedencia reproducibles.
-
-El modelo está orientado exclusivamente a inglés y su alcance declarado es estrictamente defensivo, no ofensivo.
+El alcance es estrictamente defensivo y el idioma declarado es el ingles. La licencia es Apache 2.0 y la reciente publicacion (diciembre de 2026) y su bajo numero de descargas (106) indican que es un modelo recien liberado y poco validado por la comunidad.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Adaptador LoRA (PEFT) sobre Qwen/Qwen3-8B (transformer decoder-only) |
-| Parametros totales | No disponible (adaptador LoRA; el recuento del repo no es verificable y no debe inferirse el tamaño de los pesos) |
-| Parametros activos | No disponible |
-| Longitud de contexto | No disponible (heredada del modelo base Qwen3-8B) |
-| Tipos de cuantizacion | No disponible (se distribuye adaptador safetensors y GGUF v3 LoRA) |
-| Idiomas soportados | Ingles (en) |
+| Arquitectura | Adaptador LoRA (PEFT) sobre Qwen/Qwen3-8B; rank-8 disperso sobre `lm_head` |
+| Parametros totales | No disponible para el adaptador; el modelo base Qwen3-8B es de 8B segun su denominacion |
+| Parametros activos | No aplica (no es MoE) |
+| Longitud de contexto | No disponible (heredada del modelo base) |
+| Tipos de cuantizacion | LoRA safetensors y GGUF v3 LoRA; cuantizaciones del modelo base no especificadas |
+| Idiomas soportados | Ingles (`en`) |
 | Licencia | Apache 2.0 |
-| Formato de pesos | adapter_model.safetensors (PEFT), adapter.gguf (llama.cpp GGUF v3 LoRA), adapter_config.json |
+| Formato de pesos | safetensors (`adapter_model.safetensors`) y GGUF (`adapter.gguf`) |
 
 ## Arquitectura y entrenamiento
+El modelo es un adaptador de tipo LoRA gestionado con la libreria PEFT sobre Qwen/Qwen3-8B. Segun la model card, la adaptacion es de rango 8 y se aplica de forma dispersa sobre `lm_head`. El entrenamiento se realizo con una tecnica denominada "GPUless native averaged MeZO + pTPU VNNI": MeZO (zeroth-order optimization) permite entrenar sin retropropagacion completa y las primitivas VNNI de Intel se usan para acelerar el calculo en CPU, lo que explica la ausencia de requisitos de GPU durante el ajuste.
 
-El modelo es un adaptador LoRA de rango 4 con adaptación dispersa sobre la capa `lm_head`, aplicado sobre el modelo base Qwen/Qwen3-8B. Según la model card, el entrenamiento se realizó con "GPUless native averaged MeZO + pTPU VNNI", una combinación de optimización sin memoria de gradiente (MeZO, zeroth-order optimization) y aceleración mediante instrucciones VNNI en pTPU, lo que permite ajustar el modelo sin GPU dedicada.
-
-El autor declara que no existe fuga de pasajes entre los conjuntos de entrenamiento y de evaluación ("zero passage leakage"). Se incluyen artefactos de procedencia (`release.json`), un índice de referencia SQLite FTS5 offline (`references.sqlite`) y resultados exactos de evaluación en `eval/scores.json`. No se especifican en la información disponible el número de tokens de entrenamiento, la composición del dataset ni si hubo RLHF o DPO.
+El autor destaca que el procedimiento garantiza cero filtración de pasajes ("zero train/test passage leakage") entre los conjuntos de entrenamiento y de evaluacion retenidos. No se detallan en la informacion disponible el numero de tokens de entrenamiento, la composicion exacta del dataset ni si se emplearon tecnicas de RLHF o DPO. La model card indica que los datos provienen de un catalogo y dataset de equipo publicado en HyperionGrayAI/cybermodels-team y HyperionGrayAI/cybermodels-v0.4.
 
 ## Capacidades
-
-- Generación de texto en inglés orientada a conocimiento técnico de seguridad defensiva en Windows.
-- Especialización en seguridad defensiva y ingeniería de sistemas (alcance declarado estrictamente defensivo).
-- Integración con recuperación aumentada mediante el índice SQLite FTS5 incluido (`references.sqlite`).
-- Soporte de despliegue mediante PEFT (safetensors) y llama.cpp (GGUF v3 LoRA).
-- Capacidades heredadas del modelo base Qwen3-8B (no detalladas específicamente para este adaptador en la información disponible).
-- No se documentan capacidades de tool calling, agentes, visión, audio ni modo de razonamiento específicas de este adaptador.
+- Generacion de texto especializada en conocimiento defensivo de Windows (configuracion, endurecimiento, diagnostico de seguridad).
+- Respuestas ancladas a un indice documental local recuperado con SQLite FTS5, lo que reduce la alucinacion en preguntas sobre Windows (la evaluacion "test-rag" frente a "test-closed" lo evidencia).
+- Inferencia offline junto a un indice de referencia offline (`references.sqlite`), sin dependencias de red.
+- Uso en CPU: el adaptador y su pipeline formativo estan disenados para entornos sin GPU ("gpuless", "ptpu").
+- Soporte de adaptacion LoRA cargable sobre Qwen3-8B via PEFT y exportable a GGUF v3.
+- Capacidades generales heredadas del modelo base Qwen3-8B (capacidad de razonamiento, atencion a contexto extendido, posible soporte multilingue) aunque la model card no las detalla.
 
 ## Casos de uso
-
-- Asistencia en análisis de configuración defensiva de Windows: el adaptador puede responder consultas sobre hardening, políticas de grupo y registro apoyándose en el índice FTS5 incluido para fundamentar las respuestas en referencias.
-- Base para sistemas RAG de seguridad defensiva: el paquete incluye `references.sqlite` con índice FTS5, lo que facilita montar un pipeline de recuperación y generación con citas verificables.
-- Formación y concienciación en seguridad: generación de explicaciones técnicas sobre controles defensivos de Windows para equipos de TI.
-- Documentación técnica asistida: redacción de guías y procedimientos de seguridad defensiva en inglés.
-- Evaluación reproducible de adaptadores LoRA: los artefactos `eval/scores.json` y `release.json` permiten auditar el rendimiento y la procedencia del ajuste.
-- Despliegue en entornos sin GPU: gracias al entrenamiento con MeZO y a la distribución en GGUF v3 LoRA, puede integrarse en infraestructura de CPU mediante llama.cpp.
-- Investigación en optimización sin gradiente: sirve como caso de estudio de la técnica MeZO + pTPU VNNI aplicada a especialización de dominio.
+- **Asistencia en hardening de Windows**: consultas sobre politicas de seguridad, servicios a deshabilitar, configuracion de GPO y registro de eventos; el adaptador responde anclado al indice FTS5, lo que aporta referencias verificables.
+- **Triage de incidentes en entornos corporativos**: dado un fragmento de log, permitir al modelo relacionarlo con tecnicas defensivas de Windows documentadas en la base de referencia local.
+- **Analisis forense preliminar**: ayuda a interpretar artefactos de Windows (prefetch, registro, event logs) en un pipeline offline sin envio de datos a servicios externos.
+- **Generacion de guias operativas y wikis internas**: apoyo a redaccion de runbooks defensivos sobre Windows con base documental consistente.
+- **Agente de consulta para SOC con requisitos de privacidad**: al poder desplegarse con PEFT o GGUF sobre CPU, encaja en entornos donde no hay GPU ni acceso a internet y los datos son sensibles.
+- **Evaluacion comparativa de especializacion**: util como caso de estudio de entrenamiento sin GPU (MeZO + VNNI) y como ejemplo reproducible al incluir scores retenidos y ficheros de procedencia.
 
 ## Benchmarks y rendimiento
-
-La model card incluye una evaluación held-out sin fuga de pasajes entre entrenamiento y test:
+La model card publica una evaluacion retenida sin filtración de pasajes (test-closed = solo pregunta; test-rag = con recuperacion FTS5) comparando base vs. LoRA:
 
 | Condicion | Tokens | Base Top-1 | LoRA Top-1 | Base NLL | LoRA NLL |
 |---|---:|---:|---:|---:|---:|
-| Solo pregunta (`test-closed`) | 175 | 44.00% | 44.57% | 5.522 | 5.526 |
-| Con recuperacion FTS5 (`test-rag`) | 371 | 75.20% | 74.93% | 3.080 | 3.070 |
+| Solo pregunta (`test-closed`) | 175 | 43.43% | 44.00% | 5.527 | 5.554 |
+| Con recuperacion FTS5 (`test-rag`) | 371 | 75.20% | 75.74% | 3.092 | 3.059 |
 
-Los resultados muestran que, en condiciones cerradas, el adaptador mejora ligeramente el Top-1 del base (44.57% frente a 44.00%) con un NLL prácticamente idéntico (5.526 frente a 5.522). Con recuperación FTS5, el Top-1 es ligeramente inferior al base (74.93% frente a 75.20%), con NLL marginalmente mejor (3.070 frente a 3.080). No se han publicado otros resultados de benchmarks (MMLU, HumanEval, GSM8K, etc.) en la información disponible.
+Observaciones: la mejora del adaptador es marginal (del orden de decimas de punto porcentual en top-1 y ligera reduccion de NLL en RAG), y el factor dominante es la recuperacion FTS5, que eleva la precision de ~44% a ~75%. La NLL empeora ligeramente en `test-closed` (5.527 base vs 5.554 LoRA).
 
 ## Requisitos de hardware
-
-- VRAM estimada para inferencia: no disponible en la información proporcionada; depende del modelo base Qwen3-8B y de la cuantización elegida.
-- GPU recomendadas: no disponibles; el adaptador se entrenó sin GPU (GPUless) y se distribuye en GGUF v3 LoRA para llama.cpp.
-- Compatibilidad con GPU de consumo: no disponible; el despliegue en CPU es viable mediante llama.cpp con el adaptador GGUF.
-- Opciones de despliegue: PEFT (con el modelo base Qwen3-8B) y llama.cpp (GGUF v3 LoRA).
-- Latencia y throughput: no disponibles.
+- VRAM estimada: el adaptador LoRA (rank-8, disperso sobre `lm_head`) tiene un tamano minimo, pero el modelo base Qwen3-8B completo requerira alrededor de 16 GB en bf16 da estimacion habitual; en cuantizacion de 4 bits cabe en torno a 5–6 GB. No hay datos de cuantizacion ni de requisitos publicados por el autor.
+- GPU recomendadas: no especificadas por el autor. Para el modelo base Qwen3-8B se suele usar una GPU consumer de 24 GB (por ejemplo RTX 4090) para bf16, o GPU de datacenter (A100/H100) para mayor throughput.
+- Entorno sin GPU: el adaptador se entrena con metodo "gpuless" y pTPU/VNNI; la inferencia con GGUF v3 LoRA permite despliegue en CPU.
+- Opciones de despliegue: PEFT con la libreria transformers sobre Qwen3-8B; llama.cpp para el `adapter.gguf`; no se indican soportes especificos para vLLM, TGI ni Ollama en la informacion disponible.
+- Latencia y throughput: no disponibles en la informacion proporcionada.
 
 ## Comparativa con modelos similares
 
-No se dispone de información sobre modelos comparables en la documentación proporcionada. El adaptador se apoya en Qwen/Qwen3-8B como modelo base, por lo que cualquier comparación de rendimiento debería realizarse frente a ese base (cuyos datos aparecen en la tabla de evaluación) o frente a otros adaptadores LoRA de seguridad defensiva, de los que no se aportan datos.
+| Modelo | Base / tamano | Contexto | Enfoque | Licencia | Resultado retenido |
+|---|---|---|---|---|---|
+| hyperiongrayai/cybermodels-windows-8b | Qwen3-8B (LoRA rank-8) | No disponible | Seguridad defensiva Windows | Apache 2.0 | Top-1 75.74% con RAG FTS5 |
+| Qwen/Qwen3-8B (base) | 8B | No disponible | Generalista | Apache 2.0 | Top-1 75.20% con RAG FTS5 |
+| Otros especialistas de la familia Cybermodels v0.4 | Qwen3-8B (LoRA) | No disponible | Otros temas defensivos | Apache 2.0 | No disponible |
+| Modelos generalistas de tamano similar (p. ej. Llama 3 8B) | 8B | No disponible | Generalista | Terminos propios | No disponible |
+
+No hay datos publicados por el autor sobre otros modelos comparables en el mismo nicho; la comparativa se limita al propio modelo base, con mejora marginal del adaptador.
 
 ## Limitaciones y advertencias
-
-- Sesgos conocidos: no documentados en la información disponible; al estar entrenado solo en inglés, el rendimiento en otros idiomas no está garantizado.
-- Riesgo de alucinación: presente como en cualquier modelo generativo; el autor mitiga parcialmente mediante el índice FTS5 de referencias, pero las respuestas sin recuperación pueden contener imprecisiones.
-- Limitaciones de contexto o idioma: solo inglés (en); la longitud de contexto no está documentada y se hereda del modelo base.
-- Restricciones de licencia: Apache 2.0, que permite uso comercial con atribución y cumplimiento de sus términos; debe verificarse también la licencia del modelo base Qwen3-8B.
-- Caveats para producción: el adaptador está orientado exclusivamente a seguridad defensiva; su uso ofensivo queda fuera del alcance declarado. El recuento de parámetros del repo no es verificable y no debe usarse para estimar tamaño de pesos ni VRAM. El modelo tiene 0 descargas y 0 likes en el momento de la consulta, por lo que su validación comunitaria es nula.
+- **Mejora limitada**: en la evaluacion retenida del autor la ganancia del LoRA sobre el base es marginal (0.57 pts en top-1 en test-closed, 0.54 pts en test-rag); el rendimiento depende en gran medida de la recuperacion FTS5.
+- **Idioma**: entrenado y documentado solo en ingles; su uso en castellano o en otros idiomas no esta respaldado por el autor y probablemente degrade el comportamiento.
+- **Alcance defensivo**: la model card exige uso estrictamente defensivo; no se recomienda usarlo como fuente autoritativa sin verificacion documental, dado que el LLM puede alucinar incluso con RAG.
+- **Falta de validacion externa**: pocas descargas (106) y cero likes; no hay evaluaciones independientes ni historial publico que avale la correlación con casos reales.
+- **Dependencia del indice**: el rendimiento citado exige usar `references.sqlite` con FTS5; sin recuperacion, la precision cae al entorno del 44%.
+- **Requisitos del modelo base**: aunque el adaptador se entrene sin GPU, la inferencia productiva sobre Qwen3-8B requiere hardware suficiente; los requisitos no estan documentados por el autor.
+- **Licencia**: Apache 2.0 permite uso comercial, pero conviene verificar el cumplimiento de la licencia del modelo base Qwen3-8B y de las fuentes de conocimiento que componen el indice de referencia.
+- **Falta de informacion de cuantizacion**: no se documenta que cuantizaciones del base son compatibles con `adapter.gguf`.
 
 ## Enlaces
-
 - Modelo en Hugging Face: https://huggingface.co/HyperionGrayAI/cybermodels-windows-8b
-- Dataset del equipo: https://huggingface.co/datasets/HyperionGrayAI/cybermodels-team
-- Dataset v0.3: https://huggingface.co/datasets/HyperionGrayAI/cybermodels-v0.3
+- Dataset de equipo: https://huggingface.co/datasets/HyperionGrayAI/cybermodels-team
+- Dataset v0.4: https://huggingface.co/datasets/HyperionGrayAI/cybermodels-v0.4
 - Modelo base: https://huggingface.co/Qwen/Qwen3-8B

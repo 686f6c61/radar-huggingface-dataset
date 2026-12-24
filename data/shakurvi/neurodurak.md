@@ -2,92 +2,88 @@
 
 ## Resumen
 
-Neurodurak es una red neuronal entrenada desde cero mediante self-play para jugar a Podkidnoy Durak (la variante de 36 cartas para dos jugadores). El modelo lo desarrolla el autor de GitHub `vental` y se publica bajo el identificador `shakurvi/neurodurak` en Hugging Face. No es un modelo de lenguaje: es un agente de reinforcement learning especializado en un dominio cerrado (el juego de cartas Durak), con una arquitectura QNet de 1,28 millones de parámetros que combina un LSTM sobre el historial de jugadas con un MLP compartido que evalúa cada movimiento legal.
+Neurodurak es una red neuronal de refuerzo (QNet) diseñada para jugar al Durak, concretamente a la variante Podkidnoy para dos jugadores con baraja de 36 cartas. Desarrollada por el usuario shakurvi en colaboración con el repositorio abierto github.com/vental/neurodurak, la red aprende a seleccionar la jugada legal óptima entre las disponibles prediciendo el resultado esperado de la partida. El objetivo es construir un bot competitivo que pueda ejecutarse tanto en Python/PyTorch como en el navegador mediante WebAssembly.
 
-Su relevancia radica en que sirve como ejemplo reproducible de entrenamiento por Deep Monte Carlo (metodología popularizada por DouZero) aplicado a un juego imperfecto-information, con artefactos exportados a Rust y WebAssembly para ejecutar el bot íntegramente en el navegador (aidurak.ru). El modelo reporta una tasa de derrota (durak rate) del 31,4 % ± 0,3 sin búsqueda y del 29,2 % ± 0,7 con búsqueda por rollouts, frente a un bot de reglas (bot5) que resuelve el endgame exactamente.
+El modelo es deliberadamente compacto: 1,28 millones de parámetros en una MLP compartida de 4 capas de 512 unidades más un LSTM de 128 unidades para el historial de jugadas. Se entrenó desde cero con Deep Monte Carlo (siguiendo el enfoque de DouZero) durante unas 24 horas en una única RTX 3090, acumulando aproximadamente 35 millones de partidas y 1.540 millones de posiciones. Su relevancia radica en que demuestra que un modelo pequeños bien entrenado con self-play puede competir —e incluso ganar en el 66% de las partidas con búsqueda— frente a un bot heurístico fuerte que resuelve el final de la partida de forma exacta.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | QNet: LSTM (128) sobre historial de 32 movimientos + MLP compartido 4x512 con salida por movimiento y segunda cabeza para predecir la mano del oponente |
-| Parametros totales | 1,28 millones |
-| Parametros activos | no disponible (no es MoE) |
-| Longitud de contexto | no disponible (historial fijo de 32 movimientos) |
-| Tipos de cuantizacion | no disponible |
-| Idiomas soportados | no disponible (modelo de dominio cerrado, no es un LLM) |
+| Arquitectura | MLP compartida (4×512) + LSTM (128 unidades) + cabeza auxiliar de predicción de mano rival |
+| Parametros totales | 1,28 M |
+| Parametros activos | No es MoE (no aplica) |
+| Longitud de contexto | 302 features de posición + 128 de historial (últimas 32 jugadas); no es un modelo de contexto textual |
+| Tipos de cuantizacion | No disponible (los pesos se distribuyen en safetensors, .pt y .net) |
+| Idiomas soportados | No disponible (no es un modelo de lenguaje) |
 | Licencia | MIT |
-| Formato de pesos | safetensors (+ config.json), .pt (checkpoint propio con pickle), .net (formato Rust/WASM), .cases (2000 decisiones de verificación) |
+| Formato de pesos | safetensors, PyTorch (.pt), formato propio Rust/WebAssembly (.net) |
 
 ## Arquitectura y entrenamiento
 
-La red `QNet` procesa tres entradas: un historial de 32 movimientos codificado mediante un LSTM de 128 unidades, la posición actual con 302 características (con el triunfo siempre codificado como palo 0) y cada movimiento legal. Todas ellas pasan por un MLP compartido de 4 capas de 512 unidades que produce un valor esperado por movimiento. Una segunda cabeza predice la mano del oponente, y esa predicción alimenta la búsqueda por rollouts para repartir cartas ocultas. Con el mazo vacío, el bot no consulta a la red: resuelve el endgame de forma exacta.
+QNet procesa cada decisión en dos vías: la posición actual se codifica en 302 features que pasan por una MLP compartida de 4 capas de 512 unidades, mientras que las últimas 32 jugadas se procesan mediante un LSTM de 128 unidades. Para cada jugada legal se añaden sus features a la codificación de contexto y la MLP compartida devuelve el valor esperado de esa acción. Los embeddings de cartas y tipos de jugada se comparten entre el historial y las jugadas candidatas. Una segunda cabeza predice la mano del rival a partir de la misma representación de contexto.
 
-El entrenamiento siguió Deep Monte Carlo (como DouZero), durante 24 horas en una única RTX 3090, con aproximadamente 35 millones de partidas (80 % self-play, el resto contra bot1 y bot5) y 1.540 millones de posiciones. El proceso tuvo tres fases: 2 horas sobre resultados de partida desde cero (40 % contra bot5), 10 horas sobre los resultados de su propia búsqueda por rollouts, y finalmente promediado de pesos de los últimos checkpoints seguido de 12 horas adicionales con tasa de aprendizaje 3e-5. El modelo publicado es la media de los últimos 24 checkpoints (`d8-avg16-lr3e5/avg24`).
+El entrenamiento se realizó desde cero con Deep Monte Carlo (técnica popularizada por DouZero): 24 horas en una RTX 3090, ~35 millones de partidas (80% self-play, 20% contra bots basados en reglas), 1.540 millones de posiciones. El proceso se estructuró en tres fases: 2 horas sobre resultados de partida desde cero (40% contra un bot fuerte basado en reglas), 10 horas sobre resultados de su propia búsqueda rollout y, por último, promediado de los últimas pesos y 12 horas adicionales con tasa de aprendizaje 3e-5. El checkpoint publicado (avg24) es la media de los últimos 24 checkpoints.
 
 ## Capacidades
 
-- Selección de movimiento en Durak de dos jugadores (reglas Podkidnoy, 36 cartas), evaluando cada acción legal mediante un valor esperado de resultado de partida.
-- Estimación de la mano oculta del oponente mediante una cabeza auxiliar de la red.
-- Búsqueda por rollouts sobre 16 repartos y búsqueda exacta de las últimas cartas cuando el mazo está vacío.
-- Resolución exacta del endgame sin consultar la red cuando el mazo está vacío.
-- Exportación a Rust y WebAssembly para ejecución completa en navegador.
-- Verificación cruzada entre implementaciones: el archivo `.cases` contiene 2000 decisiones con las respuestas de PyTorch para validar la red en Rust.
-- No dispone de capacidades de generación de texto, visión, audio, tool calling ni agentes multi-paso: es un agente de dominio cerrado.
+- Selección de jugada en Durak Podkidnoy para dos jugadores (baraja de 36 cartas), devolviendo el valor esperado de cada jugada legal.
+- Predicción de la mano del oponente mediante una cabeza auxiliar.
+- Integración con búsqueda rollout y resolución exacta del final cuando la baraja está vacía.
+- Búsqueda de últimas cartas (last-cards search) para reducir la incertidumbre sobre las cartas ocultas.
+- Ejecución en Python (PyTorch) y en Rust, con compilación a WebAssembly para uso en navegador.
+- No soporta tool calling, agentes, visión, audio ni capacidades multilingües de texto libre.
 
 ## Casos de uso
 
-- Investigación en reinforcement learning para juegos de información imperfecta: el repositorio proporciona código, entrenamiento, mediciones y checkpoints para reproducir o extender el experimento con Deep Monte Carlo.
-- Bot jugable en navegador sin backend: los pesos `.net` se compilan a WebAssembly y el bot se ejecuta íntegramente en el cliente (aidurak.ru), lo que elimina coste de servidor y latencia de red.
-- Benchmark de referencia para comparar algoritmos de self-play en Durak: la métrica de durak rate contra bot5 con intervalos de confianza del 95 % permite medir mejoras de forma directa.
-- Integración en motores de juego en Rust: el formato `.net` y el ejemplo `netbot` permiten incrustar el agente en un motor nativo con búsqueda y solver incluidos.
-- Validación de implementaciones portadas: el archivo `.cases` con 2000 decisiones y las salidas de PyTorch sirve como test de regresión al portar la red a otro lenguaje o runtime.
-- Docencia y divulgación sobre Deep Monte Carlo: el proyecto documenta en `RESULTS.md` y `PLAN.md` el plan de entrenamiento, las fases y las mediciones, lo que lo convierte en material didáctico con resultados verificables.
-- Estudio de búsqueda con información imperfecta: la combinación de predicción de la mano del oponente con rollouts sobre repartos ocultos es un caso concreto de cómo incorporar inferencia de estado oculto en la búsqueda.
+- Bot de Durak para aplicaciones web: el modelo se exporta a WebAssembly (módulo de 333 KB y pesos de 4,9 MB) y puede integrarse en un sitio web para que los usuarios jueguen contra él en el navegador, como en aidurak.ru.
+- Investigación en aprendizaje por refuerzo: el código y los pesos proporcionan una referencia reproducible de Deep Monte Carlo con self-play y búsqueda rollout para juegos de cartas imperfectos.
+- Benchmark de algoritmos de RL en juegos de cartas: el modelo sirve como línea base frente a bots heurísticos (bot5), con métricas públicas de durak rate y número de partidas.
+- Desarrollo de bots de otros juegos de baraja: la arquitectura (MLP + LSTM con features de posición y jugadas) es adaptable a juegos similares con información imperfecta.
+- Asistente de entrenamiento en pipelines de RL: los checkpoints intermedios y las scripts de evaluación permiten trazar la evolución del rendimiento desde cero.
+- Demostraciones docentes de RL aplicado: la baja huella de cómputo (24 horas en una RTX 3090) lo hace viable para cursos o talleres que no disponen de grandes clusters.
 
 ## Benchmarks y rendimiento
 
-La métrica reportada es el durak rate (porcentaje de partidas en las que el bot queda como perdedor) frente a bot5, un bot de reglas que resuelve el endgame exactamente y busca todas las disposiciones de cartas ocultas cuando quedan una o dos cartas en el mazo. Los intervalos son del 95 %.
+La métrica principal es el «durak rate»: porcentaje de partidas en las que el bot acaba siendo el durak (el perdedor) contra el bot basado en reglas fuerte (bot5), que resuelve el final exactamente y busca todas las configuraciones de cartas ocultas cuando quedan una o dos cartas en la baraja. Cintas de error al 95%.
 
-| Bot | Durak frente a bot5 | Partidas |
+| Bot | Durak rate | Partidas |
 |---|---|---|
-| Esta red, sin búsqueda | 31,4 % ± 0,3 | 65.536 |
-| Esta red + búsqueda por rollouts en 16 repartos + búsqueda de últimas cartas | 29,2 % ± 0,7 (gana el 66 %) | 16.384 |
-
-No se han publicado resultados de benchmarks adicionales (MMLU, HumanEval, GSM8K u otros) en la información disponible, dado que el modelo no es un LLM.
+| Esta red, sin búsqueda | 31,4% ± 0,3 | 65.536 |
+| Esta red + búsqueda rollout en 16 deals + búsqueda de últimas cartas | 29,2% ± 0,7 (gana 66%) | 16.384 |
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible de forma explícita; con 1,28 millones de parámetros la huella de pesos es de unos pocos megabytes, por lo que cabe holgadamente en cualquier GPU consumer.
-- GPU recomendadas: cualquiera con soporte PyTorch; el entrenamiento se realizó en una RTX 3090 durante 24 horas.
-- Cabe en GPU consumer: sí, en cualquier GPU consumer moderna e incluso en CPU para inferencia puntual.
-- Opciones de despliegue: PyTorch con `safetensors` (sin pickle) o el checkpoint `.pt`; bot completo en Rust con `cargo run --release --example netbot`; compilación a WebAssembly mediante `nn/wasm/build.sh` para ejecución en navegador.
-- Latencia y throughput: no disponibles en la información proporcionada.
+- Inferencia en Python/PyTorch: 1,28 M de parámetros; cabe con holgura en cualquier GPU consumer (RTX 2060, RTX 3060, RTX 4090) y también en CPU.
+- Inferencia en Rust: con el formato .net, la red es aún más ligera; puede correr en CPU y en navegador (WebAssembly, 333 KB + 4,9 MB de pesos).
+- Entrenamiento: se realizó en una única RTX 3090 durante 24 horas; no se publican requisitos de VRAM específicos para entrenamiento.
+- Despliegue: no se mencionan vLLM, llama.cpp, Ollama ni TGI; el despliegue es mediante Python (PyTorch), Rust (binario `netbot`) o WebAssembly.
+- Latencia y throughput: no disponibles.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Rendimiento | Licencia | Disponibilidad |
+| Modelo | Contexto / tipo | Tamaño | Rendimiento | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| Neurodurak | 1,28 M | Historial de 32 movimientos | Durak rate 31,4 % ± 0,3 sin búsqueda; 29,2 % ± 0,7 con búsqueda frente a bot5 | MIT | Hugging Face + GitHub + demo web |
-| DouZero (referencia metodológica citada) | no disponible | no disponible | no disponible | no disponible | no disponible |
-| bot5 (bot de reglas del propio proyecto) | no aplica (reglas + solver) | no aplica | Referencia de comparación | no disponible | Incluido en el repositorio |
+| Neurodurak (este modelo) | Durak Podkidnoy 2 jugadores (36 cartas) | 1,28 M | 31,4% durak rate sin búsqueda; 29,2% con búsqueda | MIT | Hugging Face, GitHub, WebAssembly |
+| DouZero | Dou Dizhu (3 jugadores) | No especificado en esta ficha | Referencia en su juego | Código disponible | Repositorio público |
+| Bots rule-based (p. ej. bot5) | Durak Podkidnoy 2 jugadores | N/A | Fuerte, resuelve final exactamente | MIT (según proyecto) | En el mismo repositorio |
 
-No se dispone de datos de otros agentes de Durak comparables en la información proporcionada.
+No se dispone de otros modelos de referencias entrenados para Durak en la información proporcionada.
 
 ## Limitaciones y advertencias
 
-- Solo dos jugadores y reglas Podkidnoy: hasta 6 cartas por combate, todos pueden añadir cartas, mueve primero quien tiene el triunfo más bajo y existen empates.
-- La fuerza se midió contra bots de reglas, no contra jugadores humanos fuertes, y no se ha comprobado si existen debilidades explotables.
-- La búsqueda está ajustada contra bot5; frente a bot1 no aporta mejora.
-- El entrenamiento se realizó con un único autor y sin validación externa publicada; las cifras de rendimiento provienen de las mediciones del propio proyecto.
-- El checkpoint `.pt` usa pickle, lo que implica riesgos de seguridad al cargarlo desde fuentes no confiables; para PyTorch se recomienda el par `avg24.safetensors` + `config.json`.
-- Licencia MIT: permite uso comercial, modificación y redistribución con atribución y sin garantía.
-- El repositorio de Hugging Face figura con 0 descargas y 0 likes, y el tamaño del repo es de 0,0 GB, por lo que la disponibilidad de los artefactos debe verificarse antes de integrarlos en producción.
+- Solo soporta dos jugadores y la variante Podkidnoy de Durak: hasta 6 cartas por bout, todos tiran al centro, mueve primero el que tiene el triunfo más bajo y se admiten empates.
+- El rendimiento se ha medido únicamente frente a bots basados en reglas, no contra jugadores humanos fuertes ni se ha analizado vulnerabilidad a estrategias explotadoras.
+- La búsqueda está ajustada contra el bot basado en reglas fuerte; contra un bot débil no aporta mejoras.
+- No se conocen sesgos de idioma u otros propios de modelos de lenguaje, dado que no es lingüístico.
+- Licencia MIT: uso comercial permitido con atribución y aviso de licencia; no se han declarado restricciones adicionales.
+- Los pesos se distribuyen en varios formatos; el .pt incluye pickle (relevante desde el punto de vista de seguridad al cargar modelos ajenos).
 
 ## Enlaces
 
 - Hugging Face: https://huggingface.co/shakurvi/neurodurak
-- Repositorio GitHub: https://github.com/vental/neurodurak
-- Resultados de entrenamiento: https://github.com/vental/neurodurak/blob/main/RESULTS.md
-- Plan de entrenamiento: https://github.com/vental/neurodurak/blob/main/PLAN.md
-- Demo jugable en navegador: https://aidurak.ru
+- Repositorio del proyecto: https://github.com/vental/neurodurak
+- Resultados (RESULTS.md): https://github.com/vental/neurodurak/blob/main/RESULTS.md
+- Plan (PLAN.md): https://github.com/vental/neurodurak/blob/main/PLAN.md
+- Demo jugable: https://aidurak.ru
+- Arquitectura (diagrama SVG): https://huggingface.co/shakurvi/neurodurak/blob/main/qnet.svg

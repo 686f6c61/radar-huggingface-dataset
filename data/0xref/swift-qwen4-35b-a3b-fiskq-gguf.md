@@ -2,99 +2,103 @@
 
 ## Resumen
 
-Swift-Qwen4-35B-A3B-FiskQ-GGUF es una cuantización en formato GGUF del modelo ukisai/Swift-Qwen4-35B-A3B, un fine-tune de razonamiento con eficiencia de tokens derivado de Qwen4-35B-A3B. Lo publica el usuario 0xref mediante la pipeline FiskQ V11+, un cuantizador open source (Apache 2.0) que emplea asignación exacta por knapsack de curvatura KL-Fisher y descenso de coordenadas con conciencia Hessiana para optimizar los superbloques GGML. El resultado es una cuantización IQ4_XS de 18,80 GB que cabe en una GPU de 24 GB de VRAM.
+Swift-Qwen4-35B-A3B-FiskQ-GGUF es una cuantización GGUF de tipo stock generada por 0xref a partir del modelo base `ukisai/Swift-Qwen4-35B-A3B`, un modelo MoE (mixture of experts) de la familia Qwen4 con 35.037.607.040 parámetros totales y etiqueta de pipeline `image-text-to-text`. Distribuye el archivo principal `Swift-Qwen4-35B-A3B-IQ4_XS.gguf` (18,80 GB) y un proyector de visión BF16 sin pérdidas (`mmproj-Swift-Qwen4-35B-A3B-BF16.gguf`, 0,90 GB), pensados para ejecutarse con `llama.cpp`.
 
-El modelo base es un transformer MoE de 35.037.607.040 parámetros totales, con 34,53B de pesos en el tronco de 40 capas y una tabla de embeddings de 1,02 GB en BF16. La cuantización emplea exclusivamente formatos de bloque GGML estándar, sin formatos personalizados ni forks de runtime, por lo que funciona directamente con llama.cpp, Strata y cualquier motor GGUF que soporte la arquitectura qwen4_moe. Incluye además un proyector de visión BF16 opcional (mmproj) de 0,90 GB para inferencia multimodal texto-imagen.
+Su relevancia práctica radica en que comprime un modelo de 35B en un archivo de 18,80 GB que cabe en tarjetas consumer de 24 GB VRAM (RTX 3090, 4090, 5090) y en Macs de 32 GB, con una calidad declarada casi sin pérdidas: KL medio de 0,04196 en seis dominios y un 93,0 % de Top-1. Se complementa con un GGUF de n-gramas BF16 (`Swift-Qwen4-35B-A3B-ngram-BF16.gguf`) que se carga mediante la opción `--ple` de builds recientes de `llama.cpp`.
 
-Su relevancia radica en que permite ejecutar un modelo MoE de razonamiento de 35B en hardware de consumo (RTX 3090/4090/5090 o Mac con 32+ GB) con una pérdida de calidad medida y documentada: KL divergencia media de 0,04196 y 92,76% de acuerdo top-1 frente al BF16 de referencia en seis dominios.
+La cuantización se ha construido con la herramienta abierta FiskQ, generando GGUF estándar sin forks personalizados de `llama.cpp`. No se dispone de información sobre el modelo base original en términos de arquitectura interna, datos de entrenamiento o benchmarks de capacidades, más allá de los metadatos y la model card de esta cuantización.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer MoE (qwen4_moe), 40 capas en el tronco |
-| Parametros totales | 35.037.607.040 (34,53B en tronco + 1,02 GB de token_embd en BF16) |
-| Parametros activos | no disponible (el nombre A3B sugiere ~3B activos, sin dato confirmado) |
-| Longitud de contexto | no disponible en la ficha; el ejemplo de llama.cpp usa -c 32768 |
-| Tipos de cuantizacion | IQ4_XS (publicado); IQ3_S, IQ3_XXS e IQ2_S anunciados como proximos |
-| Idiomas soportados | no disponible |
-| Licencia | Apache 2.0 |
-| Formato de pesos | GGUF (safetensors no disponible en este repo) |
+| Arquitectura | MoE (mixture of experts), familia Qwen4 (`qwen4_moe`); detalles internos no disponibles |
+| Parametros totales | 35.037.607.040 |
+| Parametros activos | no disponible (A3B sugiere ~3B activos, dato no confirmado en la informacion proporcionada) |
+| Longitud de contexto | no disponible en la model card; el ejemplo de ejecucion usa `-c 32768` |
+| Tipos de cuantizacion | IQ4_XS (GGUF); proyector de visión BF16; n-gramas BF16 para `--ple` |
+| Idiomas soportados | no disponibles |
+| Licencia | apache-2.0 |
+| Formato de pesos | GGUF (`llama.cpp`), proyector `mmproj` BF16 |
 
 ## Arquitectura y entrenamiento
 
-El modelo es una mezcla de expertos (MoE) de la familia Qwen4, con 40 capas en el tronco y 35.037.607.040 parámetros totales. El nombre del base model (Swift-Qwen4-35B-A3B) indica una variante con aproximadamente 3B de parámetros activos por token, aunque la ficha no detalla el número exacto de expertos ni la configuración de enrutamiento. El fine-tune del base model se describe en la model card como un ajuste de razonamiento con eficiencia de tokens ("token-efficient reasoning fine-tune").
+El modelo base es `ukisai/Swift-Qwen4-35B-A3B`, de arquitectura MoE de la familia Qwen4 con aproximadamente 35.000 millones de parámetros totales. No se han proporcionado datos sobre número de tokens de entrenamiento, composición del dataset ni si hubo fases de RLHF, DPO u otros ajustes. Los tags de la ficha indican capacidades de razonamiento (`reasoning`, `efficient-thinking`), lo que sugiere que el modelo puede emitir cadenas de razonamiento; la model card no documenta etiquetas think ni su formato exacto.
 
-La cuantización se realizó con FiskQ V11+, que aplica en tres etapas: perfilado de curvatura KL exacta sobre el vocabulario completo (248.320 tokens) en los 230 tensores cuantizables del tronco y resolución de un knapsack por programación dinámica para el presupuesto de VRAM objetivo; descenso de coordenadas con conciencia Hessiana (CD-VP, GPTAQ, Qronos) con kernels NVRTC en GPU, shrinkage de Hessian por split-half empírico-bayesiano, suavizado de canales sin pérdida y ecualización SwiGLU; y recuperación KL de extremo a extremo con optimización de escalas de superbloque, normas y alineación consciente del router, con Scale Soup EMA. La evaluación se hizo con enrutamiento MoE en FP32 y PLE en BF16 idéntico al de referencia, sobre seis dominios estrictamente held-out.
+Esta publicación es exclusivamente una cuantización: 0xref aplica el método FiskQ para generar un GGUF stock de tipo IQ4_XS. Se declara una calidad casi sin pérdidas medida con KL de salida frente al modelo en precisión completa: KL medio de 0,04196 en seis dominios (FineWeb 0,05078, WT2 OOD 0,08032, Math 0,02875, Code 0,02693, Chat 0,03232 y LongCtx 0,03263), con un 93,0 % de Top-1 global. El proyector de visión se distribuye en BF16 sin cuantizar. No se detalla si la cuantización emplea calibración estricta o un esquema particular de FiskQ.
 
 ## Capacidades
 
-- Generación de texto y razonamiento con modo de pensamiento eficiente en tokens (etiquetas think).
-- Generación de código, con KL de 0,02693 y 96,18% de acuerdo top-1 en el dominio Code.
-- Matemáticas: KL de 0,02875 y 93,40% de acuerdo top-1 en el dominio Math.
-- Capacidades multimodales texto-imagen mediante el proyector mmproj BF16 opcional (pipeline image-text-to-text).
-- Conversación multi-turno (tag conversational en el repo).
-- Inferencia en contexto largo: el ejemplo de llama.cpp usa ventana de 32.768 tokens con flash attention activada; el dominio 4K LongCtx obtiene KL de 0,03265 y 92,42% de acuerdo top-1.
-- Compatibilidad con endpoints (tag endpoints_compatible).
-- Soporte de tool calling y agentes: no disponible en la información proporcionada.
-- Idiomas: no disponible en la información proporcionada.
+- Generación de texto conversacional, con pipeline declarado `image-text-to-text`.
+- Entrada de imágenes mediante el proyector de visión `mmproj-Swift-Qwen4-35B-A3B-BF16.gguf` (activado con `--mmproj`).
+- Razonamiento explícito según los tags `reasoning` y `efficient-thinking`; el formato de las cadenas de pensamiento no está documentado.
+- Soporte de conversación multi-turno con plantilla Jinja (`--jinja`).
+- Compatibilidad con endpoints estándar (tag `endpoints_compatible`) y despliegue mediante `llama-server`.
+- Capacidad MoE: solo se activa una fracción de los expertos por token (parámetros activos no confirmados).
+- Soporte multilingüe: no disponible.
+- Tool calling y function calling: no documentado en la información disponible.
+- Capacidades de audio: no disponibles.
 
 ## Casos de uso
 
-- Razonamiento en local con GPU de 24 GB: el modelo IQ4_XS de 18,80 GB cabe en una RTX 3090, 4090 o 5090, permitiendo ejecutar un MoE de 35B con razonamiento de eficiencia de tokens sin depender de la nube.
-- Asistente de código en el IDE: el dominio Code alcanza 96,18% de acuerdo top-1 frente al BF16, lo que lo hace adecuado para autocompletado, generación de tests y explicación de código en flujos de desarrollo local.
-- Resolución de problemas matemáticos paso a paso: el dominio Math mantiene 93,40% de acuerdo top-1, útil para tutoría o verificación de cálculos en entornos sin conexión.
-- Análisis de documentos e imágenes: con el proyector mmproj BF16 (0,90 GB) se puede hacer inferencia texto-imagen, por ejemplo descripción de capturas, extracción de datos de gráficos o soporte a preguntas sobre documentos escaneados.
-- Chat conversacional con contexto largo: el modelo soporta ventanas de 32.768 tokens con flash attention, adecuado para atención al cliente multi-turno o resumen de conversaciones extensas con KL de 0,03265 en el dominio 4K LongCtx.
-- Despliegue en Mac con 32+ GB de memoria unificada: el formato GGUF y el tamaño de 18,80 GB permiten ejecutar el modelo en Apple Silicon mediante llama.cpp, útil para prototipado y demos sin GPU dedicada.
-- Integración en pipelines de CI/CD o servicios backend: al ser GGUF estándar compatible con llama.cpp y Strata, se puede servir con llama-server y exponer una API compatible con endpoints.
+- Inferencia local en GPU consumer: el archivo IQ4_XS de 18,80 GB cabe en una RTX 4090, 3090 o 5090 de 24 GB, permitiendo servir el modelo con `llama-server -ngl 99 -fa on -c 32768` en una única tarjeta.
+- Despliegue en equipos Apple Silicon: con 18,80 GB de pesos, encaja en Macs de 32 GB de memoria unificada para uso interactivo o servidor personal.
+- Análisis de imágenes en local: añadiendo el `mmproj` BF16 (0,90 GB) se habilita la entrada de imagen para tareas de descripción, OCR o preguntas sobre documentos visuales sin depender de APIs externas.
+- Asistente conversacional de contexto largo: el ejemplo de la model card configura 32.768 tokens de contexto, adecuado para resúmenes de documentos extensos o conversaciones multi-turno prolongadas siempre que la VRAM lo permita.
+- Evaluación comparativa de cuantizaciones: la model card publica métricas KL por dominio (`kl_summary.json`), útil para investigadores que quieran reproducir o comparar el impacto de IQ4_XS frente a otras cuantizaciones del mismo modelo base.
+- Integración en pipelines de razonamiento: los tags `reasoning` y `efficient-thinking` apuntan a escenarios de resolución de problemas paso a paso, aunque el formato de salida del razonamiento debe validarse empíricamente.
+- Prototipado de aplicaciones MoE: al ser un MoE con ~35B totales comprimido a 18,80 GB, sirve para experimentar con arquitecturas MoE en hardware modesto antes de escalar a despliegues mayores.
 
 ## Benchmarks y rendimiento
 
-La model card publica KL divergencia sobre vocabulario completo (248.320 tokens) y acuerdo top-1 frente al BF16 oficial de ukisai/Swift-Qwen4-35B-A3B, en seis dominios held-out. Solo se han publicado resultados para el tier IQ4_XS.
+No se han publicado resultados de benchmarks de capacidades (MMLU, HumanEval, GSM8K, etc.) en la información disponible. La model card solo incluye métricas de fidelidad de cuantización frente al modelo base:
 
-| Tier | Tamano | FineWeb KL↓ (Top-1↑) | WT2 OOD KL↓ (Top-1↑) | Math KL↓ (Top-1↑) | Code KL↓ (Top-1↑) | Chat KL↓ (Top-1↑) | 4K LongCtx KL↓ (Top-1↑) | Media 6 dom. KL↓ | Media Top-1↑ |
-|---|---:|---:|---:|---:|---:|---:|---:|---:|---:|
-| IQ4_XS | 18,80 GB | 0,05078 (91,56%) | 0,08032 (87,83%) | 0,02875 (93,40%) | 0,02693 (96,18%) | 0,03232 (95,18%) | 0,03265 (92,42%) | 0,04196 | 92,76% |
-
-No se han publicado resultados de benchmarks estándar (MMLU, HumanEval, GSM8K) en la información disponible.
+| Dominio | KL↓ | Top-1 |
+|---|---:|---:|
+| FineWeb | 0,05078 | 91,56 % |
+| WT2 OOD | 0,08032 | 87,83 % |
+| Math | 0,02875 | 93,40 % |
+| Code | 0,02693 | 96,18 % |
+| Chat | 0,03232 | 95,18 % |
+| LongCtx | 0,03263 | 93,54 % |
+| Media 6 dominios | 0,04196 | 93,0 % |
 
 ## Requisitos de hardware
 
-- VRAM estimada: 18,80 GB en GPU para el tier IQ4_XS (17,78 GB excluyendo la tabla token_embd de 1,02 GB, que llama.cpp mantiene en RAM del sistema); el proyector de visión añade 0,90 GB.
-- GPU recomendadas: RTX 3090, RTX 4090 o RTX 5090 (24 GB de VRAM); Mac con 32+ GB de memoria unificada. Los tiers IQ3_XXS (15,15 GB) e IQ2_S (13,40 GB) apuntan a GPUs de 16 GB, pero están anunciados como próximos.
-- Cabe en GPU de consumo: sí, en RTX 3090/4090/5090 y en Apple Silicon con 32+ GB.
-- Opciones de despliegue: llama.cpp (llama-server), Strata y cualquier motor GGUF que soporte qwen4_moe. Comando de ejemplo: `llama-server -m Swift-Qwen4-35B-A3B-IQ4_XS.gguf -ngl 99 -c 32768 -fa on`; para multimodal, añadir `--mmproj mmproj-Swift-Qwen4-35B-A3B-BF16.gguf`.
-- Latencia y throughput: no disponible en la información proporcionada.
+- VRAM estimada: ~18,80 GB para los pesos IQ4_XS; ~0,90 GB adicionales si se activa el proyector de visión BF16; hay que sumar el espacio de caché KV para el contexto elegido (el ejemplo usa 32.768 tokens).
+- GPU recomendadas: RTX 3090, RTX 4090 y RTX 5090 (24 GB) según la propia model card; también Macs de 32 GB de memoria unificada.
+- Compatibilidad consumer: sí, cabe en GPU de 24 GB con margen limitado; no cabe en GPU de 12 o 16 GB salvo con contextos muy reducidos o descarga parcial a CPU.
+- Opciones de despliegue: `llama.cpp` (`llama-server`, `llama-cli`, `llama-cpp-python`). La model card no menciona vLLM, TGI ni Ollama, aunque el formato GGUF es compatible con Ollama y otros runners basados en `llama.cpp` no verificados aquí.
+- Opciones de ejecución destacadas: `-ngl 99` (offload completo a GPU), `-fa on` (flash attention), `-c 32768` (contexto), `--jinja` (plantilla de chat), `--ple` con `Swift-Qwen4-35B-A3B-ngram-BF16.gguf` y `--mmproj` para visión.
+- Latencia y throughput: no disponibles; no se publican mediciones.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Rendimiento | Licencia | Disponibilidad |
+| Modelo | Parametros | Contexto | Formato | Licencia | Notas |
 |---|---|---|---|---|---|
-| Swift-Qwen4-35B-A3B-FiskQ-GGUF (IQ4_XS) | 35,04B totales (MoE) | no disponible (ejemplo con 32K) | KL medio 0,04196; Top-1 92,76% vs BF16 | Apache 2.0 | GGUF en Hugging Face |
-| ukisai/Swift-Qwen4-35B-A3B (BF16) | 35,04B totales (MoE) | no disponible | Referencia de calidad (KL 0) | Apache 2.0 | Pesos BF16 en Hugging Face |
-| Qwen4-35B-A3B | 35B (MoE) | no disponible | no disponible | no disponible | no disponible |
-| Otros cuantizadores (p. ej. ISTA-DASLab GSQ+RCO) | no disponible | no disponible | no disponible | no disponible | no disponible |
+| Swift-Qwen4-35B-A3B-FiskQ-GGUF (IQ4_XS) | 35,04B totales (MoE) | no disponible (ejemplo a 32.768) | GGUF + mmproj BF16 | apache-2.0 | 18,80 GB; KL medio 0,04196 |
+| Swift-Qwen4-35B-A3B (base, ukisai) | 35,04B totales (MoE) | no disponible | no disponible (pesos originales) | no disponible | Referencia de precisión completa |
+| Otras cuantizaciones GGUF del mismo base | 35,04B totales (MoE) | no disponible | GGUF | apache-2.0 | No disponibles en la información proporcionada |
 
-No se dispone de datos de benchmarks de modelos alternativos en la información proporcionada, por lo que la comparativa se limita a la relación entre esta cuantización y su modelo base.
+No se dispone de modelos alternativos de la misma categoría documentados en la información proporcionada; la comparación se limita al modelo base y a la propia cuantización.
 
 ## Limitaciones y advertencias
 
-- La cuantización introduce pérdida respecto al BF16: KL medio de 0,04196 y acuerdo top-1 medio de 92,76%, con el peor dominio en WT2 OOD (KL 0,08032, Top-1 87,83%). En tareas sensibles a precisión conviene validar con el BF16.
-- Sesgos conocidos: no disponible en la información proporcionada.
-- Riesgo de alucinación: no cuantificado en la ficha; el modelo base es un fine-tune de razonamiento y no se documentan tasas de alucinación.
-- Limitaciones de contexto e idioma: la longitud de contexto oficial no está documentada; los idiomas soportados no están disponibles. El ejemplo de llama.cpp usa 32.768 tokens, pero no se confirma como máximo.
-- Restricciones de licencia: Apache 2.0 permite uso comercial, pero deben respetarse las condiciones de atribución y las licencias del modelo base y del pipeline FiskQ.
-- Los tiers IQ3_S, IQ3_XXS e IQ2_S están anunciados pero no publicados; no deben asumirse disponibles.
-- El proyector de visión es opcional y añade 0,90 GB de VRAM; sin él no hay capacidades multimodales.
-- El modelo tiene 0 descargas y 1 like en el momento de la consulta, lo que indica una validación comunitaria muy limitada.
-- Los resultados de KL se han medido con enrutamiento MoE en FP32; el comportamiento con enrutamiento cuantizado en producción puede diferir.
+- No hay datos sobre sesgos del modelo base ni sobre evaluación de seguridad o toxicidad.
+- Riesgo de alucinación inherente a modelos de lenguaje; no se documentan mitigaciones específicas.
+- El soporte de idiomas no está declarado; no se puede asumir calidad en castellano ni en otros idiomas sin evaluación propia.
+- La cuantización IQ4_XS introduce pérdida frente al modelo base (KL medio 0,04196, 93,0 % Top-1); en tareas sensibles a precisión puede degradar más que en los dominios medidos.
+- Requiere builds recientes de `llama.cpp` para las opciones `--ple` y `--jinja`; versiones antiguas pueden fallar al cargar el GGUF de n-gramas.
+- El proyector de visión es opcional y se distingue de los pesos del modelo; sin `--mmproj` no hay capacidad de imagen.
+- No se documenta soporte de tool calling ni de agentes; no conviene asumirlo en producción.
+- Licencia apache-2.0 declarada en la cuantización; el licenciamiento del modelo base `ukisai/Swift-Qwen4-35B-A3B` no se detalla en la información proporcionada y conviene verificarlo antes de uso comercial.
+- El contexto máximo real del modelo base no está confirmado; 32.768 tokens es solo el valor usado en el ejemplo de la model card.
+- El archivo de 18,80 GB deja un margen reducido en GPU de 24 GB una vez añadida la caché KV y el proyector de visión.
 
 ## Enlaces
 
-- Repositorio Hugging Face: https://huggingface.co/0xref/Swift-Qwen4-35B-A3B-FiskQ-GGUF
+- Hugging Face: https://huggingface.co/0xref/Swift-Qwen4-35B-A3B-FiskQ-GGUF
 - Modelo base: https://huggingface.co/ukisai/Swift-Qwen4-35B-A3B
-- Pipeline FiskQ (GitHub): https://github.com/daboisadasd/fiskq
-- Colección FiskQ: https://huggingface.co/collections/0xref/fiskq-open-source-stock-gguf-quants-6b27aa76092425b27f7c7d6e
-- ISTA-DASLab (inspiración): https://huggingface.co/ISTA-DASLab
-- Ficheros auxiliares en el repo: SHA256SUMS.txt, allocations/, kl_summary.json
+- FiskQ (herramienta de cuantización): https://github.com/daboisadasd/fiskq
+- Referencia ISTA-DASLab: https://huggingface.co/ISTA-DASLab
+- Archivo de métricas KL: `kl_summary.json` en el repositorio del modelo

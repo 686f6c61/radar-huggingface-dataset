@@ -2,93 +2,94 @@
 
 ## Resumen
 
-MiniMax H3 + VoxCPM Digital Human es un paquete de flujos de trabajo (workflows) para ComfyUI publicado por el usuario AI-KSK bajo el identificador `AI-KSK/minimax-h3-voxcpm-digital-human-289`. No se trata de un modelo de pesos en sentido estricto: el repositorio contiene unicamente dos grafos de ComfyUI en formato JSON, dos imagenes promocionales en WebP y un manifiesto SHA256. Los grafos orquestan el checkpoint `minimax_h3_ref2va` de MiniMax H3 junto con el sistema de sintesis de voz VoxCPM para generar video de personas digitales (digital humans) con audio de conduccion.
+`AI-KSK/minimax-h3-voxcpm-digital-human-289` no es un modelo entrenado, sino un repositorio de flujos de trabajo (workflows) para ComfyUI publicado por el usuario AI-KSK dentro de su serie divulgativa AI-KSK (episodio 289). Contiene dos grafos JSON que montan una ruta de "humanos digitales" (digital human): uno para un presentador de un solo personaje y otro para un diálogo entre dos personajes, ambos construidos sobre el checkpoint `ref2va` de MiniMax H3 (reference-to-video) y con voz generada mediante VoxCPM como audio conductor bloqueado.
 
-El paquete define dos rutas: una de un solo personaje (25 nodos, 31 enlaces) y otra de dialogo entre dos personajes (32 nodos, 38 enlaces) que recorta, rellena y concatena dos clips de audio en una unica linea temporal. La generacion de imagen corre a cargo de H3, mientras que VoxCPM produce el habla que actua como audio de conduccion fijado por el nodo `VRGDG_MiniMaxH3AudioDrive`.
+El interés del repositorio es de trazabilidad y reproductibilidad: documenta la configuración exacta (nodos `VAELoader`, `LoadImage`, `LoadAudio`, `AudioCrop`, `BasicScheduler`, `KSamplerSelect`, ensamblado MP4 con VideoHelperSuite) y los fallos encontrados, sin limpiar el JSON. No redistribuye pesos ni entrena modelos; los modelos referenciados (MiniMax H3 y Qwen3-VL 32B cuantizado) son de terceros y se cargan por nombre de fichero exacto.
 
-Es relevante como referencia practica de integracion de un modelo de video con audio en ComfyUI, pero el propio autor advierte que no se ejecuto ninguna inferencia para este paquete: no hay renders, ni cifras de VRAM, ni latencia, ni afirmaciones de lip-sync o clonacion de voz. Los checkpoints de H3, el modelo VoxCPM, los VAE y los medios de entrada no estan incluidos en el repositorio, cuyo tamano es de 0,0 GB.
+Esta ficha describe el repositorio y el pipeline que documenta, porque el material proporcionado no contiene pesos ni datos de rendimiento propios del "modelo".
 
-## Especificaciones tecnicas
+## Especificaciones técnicas
 
-| Parametro | Valor |
+| Parámetro | Valor |
 |---|---|
-| Arquitectura | no disponible (el paquete no contiene pesos; los grafos invocan MiniMax H3 `ref2va` y VoxCPM como dependencias externas) |
-| Parametros totales | no disponible |
-| Parametros activos | no disponible |
+| Arquitectura | no disponible (el repositorio no define arquitectura propia; orquesta modelos de terceros: MiniMax H3 `ref2va` reference-to-video y Qwen3-VL 32B) |
+| Parámetros totales | no disponible |
+| Parámetros activos | no disponible |
 | Longitud de contexto | no disponible |
-| Tipos de cuantizacion | no disponible (los nombres de fichero referenciados sugieren int8 para UNET y CLIP, fp16 para VAE de video y fp32 para VAE de audio, sin confirmacion del autor) |
-| Idiomas soportados | no disponible |
-| Licencia | no disponible |
-| Formato de pesos | no aplica: el repositorio contiene JSON de workflows, WebP y SHA256SUMS.json; no incluye safetensors ni GGUF |
+| Tipos de cuantización | no disponible como dato del modelo; los grafos referencian ficheros `int8_convrot` (MiniMax H3 `ref2va`, Qwen3-VL 32B), `fp16` (VAE de vídeo) y `fp32` (VAE de audio) |
+| Idiomas soportados | inglés y chino (`en`, `zh` según la model card y los tags) |
+| Licencia | Apache-2.0 para los contenidos del repositorio (grafos y notas); los pesos referenciados son de terceros bajo sus propios términos |
+| Formato de pesos | safetensors; los grafos son JSON de ComfyUI |
 
 ## Arquitectura y entrenamiento
 
-El repositorio no entrena ni distribuye ningun modelo. Su contenido son dos grafos de ComfyUI que componen un pipeline de generacion de video condicionado por imagen de referencia y audio. La ruta de un personaje encadena una `LoadImage` de referencia, una `LoadAudio` de referencia para VoxCPM, un `AudioCrop` de 0:00 a 0:10, la generacion de habla con VoxCPM y el nodo `VRGDG_MiniMaxH3AudioDrive`, que fija el audio generado para que H3 solo produzca imagen.
+El repositorio no contiene un modelo entrenado. Lo que aporta es la topología de dos grafos de ComfyUI: 25 nodos el de un personaje (`01_MiniMax H3 数字人_单人版.json`) y 32 nodos el de dos personajes (`02_MiniMax_H3_数字人_双人版.json`), 57 nodos en total según el recuento publicado. La composición de nodos documentada es `VAELoader` ×4, `LoadImage` ×4, `LoadAudio` ×3, `AudioCrop` ×3, `BasicScheduler` ×2 y `KSamplerSelect` ×2.
 
-La ruta de dos personajes amplia el grafo a tres slots de imagen (personaje 1, personaje 2 y una tercera referencia), dos clips de audio recortados a 0:00-0:05 y 0:00-0:06, dos nodos `AudioConcat` junto con `EmptyAudio` y `PreviewAudio` para construir una pista combinada, y el mismo nodo de audio-drive. El muestreo en ambos grafos usa `SamplerCustomAdvanced` con `KSamplerSelect` en modo `res_multistep`, `BasicScheduler` en modo `simple`, 20 pasos y denoise 1. La resolucion es 16:9 a 0,9 MP con multiplo de 32; `MiniMaxH3ReferenceToVideo` guarda a 1344x768, longitud 124 y `ref_image_size=match`, con control de duracion de 8 s. La salida del grafo de un personaje usa `CreateVideo` a 24 fps y 8 bits; la del grafo doble usa `VHS_VideoCombine` en h264 mp4, crf 19 y yuv420p.
-
-No hay informacion sobre datos de entrenamiento, tokens, composicion del dataset ni tecnicas de alineacion (RLHF/DPO) de los modelos subyacentes, ya que el autor no los documenta en este repositorio.
+El pipeline de dos personajes recorta (trim), rellena (pad) y concatena dos pistas de audio generadas con VoxCPM, que quedan bloqueadas como audio conductor; la ruta de vídeo referencia los pesos de MiniMax H3 (`minimax_h3_ref2va_int8_convrot.safetensors`), con VAE de vídeo en fp16 y VAE de audio en fp32, y un modelo de visión-lenguaje `qwen3vl_32b_minimax_h3_int8_convrot.safetensors`. No se documentan datos de entrenamiento, ni proceso de RLHF/DPO, ni innovaciones técnicas propias; el autor declara explícitamente que no ha entrenado los modelos ni redistribuye sus pesos.
 
 ## Capacidades
 
-- Generacion de video de personas digitales a partir de una imagen de referencia y audio de conduccion, mediante los grafos de ComfyUI incluidos.
-- Sintesis de voz integrada en el pipeline a traves de VoxCPM, con la posibilidad de sustituir el audio generado por una pista externa cambiando deliberadamente el nodo de audio-drive.
-- Flujo de un solo personaje con recorte de audio de hasta 10 segundos y salida a 24 fps.
-- Flujo de dialogo entre dos personajes con concatenacion de dos clips de audio en una unica linea temporal.
-- Contrato de prompt que direcciona a los sujetos como `<Picture 1>` y `<Picture 2>` y al audio como `<Audio 1>`, y que prohibe explicitamente personajes extra, clones o hojas de tres vistas.
-- Soporte de nodos personalizados: `MiniMaxH3ReferenceToVideo`, `VRGDG_MiniMaxH3AudioDrive`, `SoundFlow_GetLength`, `MiniMaxH3MemoryEfficientSageAttentionPatch` y `PathchSageAttentionKJ`.
-- No se declaran capacidades de tool calling, agentes, razonamiento multi-paso ni multilingueismo, ya que el paquete no es un modelo de lenguaje.
+- Generación de vídeo de humanos digitales a partir de imágenes fijas (una o varias) y una pista de audio conductora, en modo reference-to-video.
+- Dos variantes de este pista: presentador de un solo personaje y escena de diálogo sincronizado entre dos personajes.
+- Conducción de voz mediante audio generado con VoxCPM, concatenando dos pistas en el grafo de dos personajes.
+- Ensamblado y exportación a MP4 mediante `VHS_VideoCombine` (VideoHelperSuite).
+- Carga y recorte de audio (`LoadAudio`, `AudioCrop`) y de imagen (`LoadImage`).
+- Gestión de muestreo y programación en ComfyUI (`BasicScheduler`, `KSamplerSelect`) con seeds reproducibles.
+- Soporte multilingüe documentado en inglés y chino.
+- Referencia de modelos de visión-lenguaje (Qwen3-VL 32B) dentro del grafo para el conditioning.
 
 ## Casos de uso
 
-- Prototipado de presentadores virtuales: el grafo de un personaje permite generar un video de presentador a partir de una imagen fija y una linea de texto sintetizada por VoxCPM, util para validar rapidamente un concepto antes de invertir en un pipeline de produccion.
-- Dialogos de dos personajes para guiones cortos: el grafo doble recorta y concatena dos clips de audio en una sola pista, lo que sirve para escenas de conversacion de pocos segundos sin necesidad de montaje manual.
-- Evaluacion de la integracion H3 + VoxCPM en ComfyUI: los JSON sirven como referencia de cableado de nodos, orden de muestreo y parametros de resolucion para equipos que ya dispongan de los checkpoints y quieran reproducir la configuracion.
-- Base para experimentos de audio-drive: al fijar el audio generado y dejar que H3 solo produzca imagen, el flujo es adecuado para estudiar como responde el modelo de video a distintas pistas de conduccion.
-- Docencia y formacion en pipelines generativos: los grafos, con 25 y 32 nodos y grupos definidos, son material didactico para explicar la composicion de un pipeline multimodal en ComfyUI.
-- Punto de partida para sustitucion de audio: el autor indica que se puede cambiar el nodo de audio-drive para usar una pista externa, lo que permite experimentar con locuciones grabadas en lugar de sintetizadas.
-- Referencia de resolucion y muestreo: los parametros guardados (1344x768, longitud 124, 20 pasos, `res_multistep`) sirven como configuracion de partida para pruebas de generacion de video a 0,9 MP.
+- **Presentador virtual de un solo personaje**: usar el grafo `01` cargando una imagen fija y una pista VoxCPM para obtener un vídeo hablado sincronizado; adecuado para contenidos formativos o avatares de marca.
+- **Diálogos entre dos personajes**: usar el grafo `02`, que recorta, rellena y concatena las dos pistas de audio, para tutoriales o escenas de entrevista generadas íntegramente en local.
+- **Doblaje y locución sintética**: sustituir la pista de audio de entrada por una voz nueva y re-renderizar solo la etapa de vídeo para actualizar el idioma de una pieza existente.
+- **Prototipado rápido de avatares en ComfyUI**: reutilizar los nodos de carga y muestreo como plantilla para experimentar con el checkpoint `ref2va` antes de invertir en un render largo.
+- **Reproducción de resultados ajenos**: los grafos se dejan tal como se ejecutaron, lo que sirve para auditar configuraciones y depurar fallos reproducibles en entornos de ComfyUI.
+- **Formación técnica**: los grafos, junto con los tutoriales en vídeo, funcionan como ejemplo didáctico de cableado de un pipeline reference-to-video con audio conductor.
+- **Integración con VideoHelperSuite**: el ensamblado MP4 con `VHS_VideoCombine` permite encadenar la salida con post-proceso o automatizaciones de publicación.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible. El autor declara explicitamente que no se ejecuto inferencia para este paquete y que no hay cifras de render, tiempos, VRAM, lip-sync ni clonacion de voz.
+No se han publicado resultados de benchmarks propios. El autor indica explícitamente que no publica tiempos de pared porque el rendimiento depende de GPU, resolución, número de pasos y ajustes de offload, y que cualquier cifra sin esos parámetros carecería de sentido. Tampoco se publican resultados de MMLU, HumanEval o similares, ni sobre MiniMax H3 ni sobre los grafos.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible. El autor no publica ninguna cifra y no se ejecuto inferencia para el paquete.
-- GPU recomendadas: no disponible. Los nombres de fichero referenciados (`minimax_h3_ref2va_int8_convrot.safetensors`, `qwen3vl_32b_minimax_h3_int8_convrot.safetensors`) apuntan a un codificador de texto de 32B en int8, lo que en la practica exige VRAM muy superior a la de una GPU de consumo, pero se trata de una inferencia a partir de los nombres y no de un dato confirmado.
-- Compatibilidad con GPU de consumo: no disponible.
-- Opciones de despliegue: ComfyUI con los nodos personalizados `MiniMaxH3ReferenceToVideo`, `VRGDG_MiniMaxH3AudioDrive`, `SoundFlow_GetLength`, `MiniMaxH3MemoryEfficientSageAttentionPatch` y `PathchSageAttentionKJ`. Tambien se ofrecen ejecuciones alojadas en RunningHub (internacional y China) y en Civitai.
-- Latencia y throughput: no disponibles.
+- **VRAM estimada**: no disponible. Los grafos cargan simultáneamente un checkpoint reference-to-video cuantizado a int8, un VAE de vídeo fp16, un VAE de audio fp32 y un Qwen3-VL 32B int8, por lo que la demanda es elevada; no se publica cifra concreta.
+- **GPU recomendadas**: no disponible (el autor no las indica).
+- **GPU de consumo**: no confirmado; con un Qwen3-VL 32B en int8 más los VAE, no es esperable que quepa en tarjetas de consumo con menos de 24-32 GB sin offload agresivo, aunque el dato no está en la información disponible.
+- **Opciones de despliegue**: ComfyUI (requisito principal), VideoHelperSuite, ComfyUI-KJNodes, ComfyMath / nodos de extracción JSON; copias ejecutables alojadas en RunningHub (4 enlaces publicados).
+- **Latencia y throughput**: no disponible; el autor descarta publicar cifras sin parámetros de ejecución.
 
 ## Comparativa con modelos similares
 
-No disponible. La informacion proporcionada no incluye datos de rendimiento ni especificaciones de modelos comparables, y el paquete no es un modelo con pesos evaluables, sino un conjunto de workflows.
+| Repositorio / modelo | Tipo | Modelos base | Licencia | Notas |
+|---|---|---|---|---|
+| AI-KSK/minimax-h3-voxcpm-digital-human-289 | Grafos ComfyUI (digital human, 1 y 2 personajes) | MiniMax H3 `ref2va`, Qwen3-VL 32B, VoxCPM | Apache-2.0 (contenidos); pesos de terceros | 2 grafos, 57 nodos, 2 imágenes de portada |
+| Sunjian520/minimax-h3-voxcpm-digital-human-289 (ModelScope) | Espejo del mismo episodio | Los mismos | No disponible | Mirror del workflow |
+| Otros episodios de la serie AI-KSK | Grafos ComfyUI | Variables | Apache-2.0 según este repositorio | No disponible en la información proporcionada |
+
+No se dispone en el material de modelos comparables alternativos de referencia con los que medir parámetros, contexto o rendimiento.
 
 ## Limitaciones y advertencias
 
-- El repositorio no contiene pesos: los checkpoints de H3, el modelo VoxCPM, los VAE y los medios de entrada no estan incluidos, por lo que los grafos no son ejecutables sin descargar esas dependencias por separado.
-- No se ejecuto inferencia para este paquete; no hay evidencia de render, tiempos, VRAM ni calidad de resultado.
-- El autor no formula ninguna afirmacion de lip-sync, preservacion de voz o velocidad.
-- No se declara licencia. El autor indica que no se afirma ninguna licencia comercial o de redistribucion general, y que deben verificarse por separado los derechos de los workflows, nodos, modelos, VoxCPM, audio, imagen de semejanza, imagenes de entrada y portadas.
-- El uso de clonacion de voz y de semejanza de personas tiene requisitos legales propios.
-- Los enlaces de RunningHub llevan el codigo de invitacion del autor (`rh-v1111`), que puede beneficiarle economicamente.
-- En la model card aparece un enlace de afiliado a la plataforma 88API con divulgacion de comision.
-- El prefijo de nombre de fichero de salida del grafo doble sigue siendo `AnimateDiff`, un resto historico de la exportacion y no una ruta de modelo distinta.
-- Las portadas promocionales son fotogramas de origen (WebP), no frames generados por estos grafos.
-- La afirmacion del video tutorial sobre "el digital human open source mas potente" es descripcion del autor y no fue reproducida de forma independiente.
-- No se dispone de informacion sobre sesgos, riesgo de alucinacion o limitaciones de contexto e idioma de los modelos subyacentes.
+- Los grafos resuelven los pesos por **nombre de fichero exacto**; si se renombran o se colocan en otra subcarpeta, los loaders fallan silenciosa o ruidosamente según el nodo. Es el fallo más habitual según la model card.
+- El resultado depende del **hardware y de la versión** de ComfyUI: un grafo válido en una build puede fallar en otra sin cambios en el JSON.
+- No hay pesos en el repositorio: el tamaño del repo es 0.0 GB y el autor no redistribuye los modelos de terceros.
+- La licencia Apache-2.0 cubre únicamente grafos y notas; el uso de los pesos de MiniMax H3, Qwen3-VL 32B y VoxCPM queda sujeto a los términos de sus respectivos autores.
+- Los idiomas declarados son inglés y chino; el soporte de otros idiomas no está documentado.
+- No hay datos de rendimiento ni de calidad de vídeo (identidad, artefactos, sincronía labial) más allá de las dos imágenes de portada, que son fotogramas de la ejecución grabada.
+- El repositorio incluye enlaces de afiliado (88API) y enlaces a RunningHub con código de invitación: señalados por el propio autor como tales.
+- El nombre `289` y el número del episodio son la misma referencia; no indica una versión del modelo.
 
 ## Enlaces
 
-- Repositorio en Hugging Face: https://huggingface.co/AI-KSK/minimax-h3-voxcpm-digital-human-289
-- Tutorial en YouTube: https://youtu.be/mw3JTMK0ZmA
+- Hugging Face: https://huggingface.co/AI-KSK/minimax-h3-voxcpm-digital-human-289
+- Espejo en ModelScope: https://modelscope.cn/models/Sunjian520/minimax-h3-voxcpm-digital-human-289
 - Tutorial en Bilibili: https://www.bilibili.com/video/BV1kUuW6FEVs/
-- RunningHub internacional, un personaje: https://www.runninghub.ai/post/2085293371178201089?inviteCode=rh-v1111
-- RunningHub China, un personaje: https://www.runninghub.cn/post/2085223953907404802/?inviteCode=rh-v1111
-- Civitai, un personaje: https://civitai.com/models/3033233
-- RunningHub internacional, dos personajes: https://www.runninghub.ai/post/2085408407900762114?inviteCode=rh-v1111
-- RunningHub China, dos personajes: https://www.runninghub.cn/post/2085223972794355714/?inviteCode=rh-v1111
-- Civitai, dos personajes: https://civitai.com/models/3033235
-- Plataforma 88API (enlace de afiliado del autor): https://88api.ai/sign-up?aff=usx3
-- Mirror en ModelScope: no disponible (la model card menciona un enlace a ModelScope pero la URL aparece truncada en la informacion proporcionada)
+- Tutorial en YouTube: https://www.youtube.com/watch?v=mw3JTMK0ZmA
+- Copia ejecutable en RunningHub (1): https://www.runninghub.ai/post/2085223953907404802?inviteCode=rh-v1111
+- Copia ejecutable en RunningHub (2): https://www.runninghub.ai/post/2085223972794355714?inviteCode=rh-v1111
+- Copia ejecutable en RunningHub (3): https://www.runninghub.ai/post/2085293371178201089?inviteCode=rh-v1111
+- Copia ejecutable en RunningHub (4): https://www.runninghub.ai/post/2085408407900762114?inviteCode=rh-v1111
+- Paquete en Quark: https://pan.quark.cn/s/07bdc81784ce
+- Plataforma API 88API (enlace de afiliado declarado por el autor): https://88api.ai/sign-up?aff=usx3

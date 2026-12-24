@@ -1,90 +1,102 @@
 # GensPI/Vidu-S3
 
 ## Resumen
-Vidu S3 es un sistema de generacion y edicion de video en tiempo real desarrollado por GensPI, distribuido en Hugging Face con acceso restringido. Incluye dos tareas diferenciadas: Avatar, que genera un personaje interactivo con sincronizacion labial y movimiento corporal a partir de audio y direcciones habladas o escritas, y Editing, que transforma un flujo de camara o video grabado en tiempo real guiado por texto e imagenes de referencia. Ambos modelos pueden ejecutarse tambien en modo offline.
 
-La familia se organiza en cuatro backbones: Avatar Pro (MoE de 133B parametros totales y 24B activos), Avatar Mini (denso de 19B), Editing Pro (MoE de 125B totales y 16B activos) y Editing Mini (denso de 12.8B). Cada tarea comparte un refiner especifico: 13B INT8 para Avatar y 6B INT8 para Editing. Los modelos Pro se exportan con cuantizacion calibrada W4A8 y los Mini en INT8.
+Vidu S3 es una familia de modelos generativos de video en tiempo real desarrollada por GensPI, distribuida en Hugging Face bajo el identificador GensPI/Vidu-S3. Incluye dos tareas principales: Avatar, que genera un personaje interactivo con sincronizacion labial y movimiento corporal a partir de audio y direcciones habladas o escritas, y Editing, que transforma un flujo de camara o un video grabado en tiempo real mediante texto e imagenes de referencia.
 
-El interes actual radica en que propone generacion de video 1080p en streaming sobre varias GPU de consumo, algo poco habitual en modelos de esta escala, y publica un informe tecnico en arXiv con el setup de inferencia. El repositorio ocupa 820,6 GB y la licencia es un acuerdo comunitario propio que requiere aceptacion previa.
+La familia se organiza en backbones Pro y Mini con un refinador especifico por tarea. Los backbones Pro son MoE (133B totales / 24B activos en Avatar; 125B totales / 16B activos en Editing) con exportacion cuantizada W4A8 calibrada; el backbone Mini de Avatar es denso con 19B parametros y exportacion INT8. El modelo puede transmitir video a 1080p en tiempo real sobre varias GPU de consumo, lo que lo hace relevante para aplicaciones interactivas de avatar y edicion de video en directo.
+
+El repositorio ocupa 820,6 GB y se distribuye en formato safetensors bajo la licencia Vidu S3 Community Model License Agreement. La libreria de inferencia es `vidu-s3` y el pipeline declarado es `image-to-video`.
 
 ## Especificaciones tecnicas
+
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Backbones MoE (Pro) y densos (Mini) con refinador compartido por tarea; VAE ligero (LightVAE), codificador de texto T5Gemma, codificador de video Wan, Audio VAE y codificador de voz wav2vec2 de Meta |
-| Parametros totales | Avatar Pro: 133B; Avatar Mini: 19B; Editing Pro: 125B; Editing Mini: 12.8B; refinadores: 13B (Avatar) y 6B (Editing) |
-| Parametros activos | Avatar Pro: 24B; Editing Pro: 16B (los Mini son densos) |
+| Arquitectura | MoE (Pro) y densa (Mini); backbones especificos por tarea con refinador compartido |
+| Parametros totales | Avatar Pro: 133B; Avatar Mini: 19B; Editing Pro: 125B |
+| Parametros activos | Avatar Pro: 24B; Editing Pro: 16B |
 | Longitud de contexto | no disponible |
-| Tipos de cuantizacion | W4A8 calibrada (Pro) e INT8 (Mini y refinadores) |
+| Tipos de cuantizacion | W4A8 calibrada (Pro), INT8 (Mini) |
 | Idiomas soportados | no disponible |
-| Licencia | vidu-s3-community-model-license-agreement (acceso restringido) |
-| Formato de pesos | safetensors, con configuracion, manifiesto de exportacion, indice de shards y shards de pesos |
+| Licencia | Vidu S3 Community Model License Agreement (licencia "other") |
+| Formato de pesos | safetensors |
+| Tamano del repositorio | 820,6 GB |
+| Pipeline | image-to-video |
+| Libreria | vidu-s3 |
 
 ## Arquitectura y entrenamiento
-Vidu S3 combina backbones de tipo MoE en la variante Pro (133B/24B activos en Avatar y 125B/16B activos en Editing) con backbones densos en la variante Mini (19B y 12.8B). Cada tarea dispone de un refinador compartido entre Pro y Mini, lo que reduce el coste de almacenamiento y despliegue al servir ambas variantes de una misma tarea. El pipeline incorpora un decodificador LightVAE propio, el codificador de texto T5Gemma, el codificador de video Wan, un Audio VAE para la rama de audio y el codificador de voz wav2vec2 de Meta para la sincronizacion labial en Avatar.
 
-La model card no detalla el numero de tokens de entrenamiento, la composicion del dataset ni si se aplicaron tecnicas de RLHF o DPO. La innovacion destacada es la capacidad de streaming a 1080p en tiempo real sobre varias GPU de consumo, junto con la posibilidad de sustituir imagenes de referencia durante la sesion y de aplicar referencias en instantes concretos mediante lineas temporales de prompt en modo offline. El informe tecnico en arXiv describe el setup de inferencia.
+La familia Vidu S3 separa la generacion en dos tareas con backbones propios y un refinador compartido por tarea: `refiner/avatar/quantized/` y `refiner/editing/quantized/`. Los backbones Pro emplean arquitectura MoE con 133B parametros totales y 24B activos en Avatar, y 125B totales con 16B activos en Editing, exportados en W4A8 calibrada. El backbone Mini de Avatar es denso con 19B parametros y exportacion INT8. No se detalla en la informacion disponible el numero de tokens de entrenamiento, la composicion del dataset ni si se emplearon tecnicas de RLHF o DPO.
+
+Una innovacion destacable es la capacidad de transmision en tiempo real a 1080p sobre varias GPU de consumo, documentada en el informe tecnico en arXiv. El sistema incluye S3-Director, un componente que genera prompts de video a partir de instrucciones habladas, contexto conversacional, estado del personaje e imagenes de referencia para Avatar, y que produce prompts de edicion a partir de texto e imagenes de referencia para Editing. La model card subraya que el prompt enhancement es critico para la calidad y controlabilidad de la generacion.
 
 ## Capacidades
-- Generacion de video de avatar con sincronizacion labial y movimiento corporal a partir de audio conductor y prompt de video.
-- Edicion de video en tiempo real (video-to-video) guiada por texto, una o dos imagenes de referencia, o ambas.
-- Generacion image-to-video a partir de un primer fotograma por defecto o subido.
-- Soporte de audio-to-video mediante el Audio VAE y el codificador wav2vec2.
-- Interaccion en tiempo real: direcciones habladas o escritas durante la sesion y adicion o reemplazo de imagenes de referencia en caliente.
-- Inferencia offline con prompt o linea temporal de prompts y referencias que entran en vigor en instantes especificados.
-- S3-Director como componente auxiliar que aporta voz conductora y prompt de video para Avatar, o genera el prompt de edicion a partir de texto e imagenes.
-- Salida en 1080p en streaming sobre multiples GPU de consumo.
-- Soporte multilingue: no disponible.
+
+- Generacion de video en tiempo real a 1080p y tambien inferencia offline.
+- Avatar: generacion de un personaje interactivo con sincronizacion labial y movimiento corporal sincronizado con audio de conduccion.
+- Editing: transformacion de video en tiempo real o grabado siguiendo el movimiento de la fuente, con cambios de apariencia, props o entorno.
+- Entradas multimodales: texto, audio, imagenes de referencia (una o dos) y video fuente.
+- Introduccion de imagenes de referencia en momentos especificos durante una sesion (Avatar) o sustitucion de referencias en directo (Editing).
+- Prompt timeline en modo offline para Avatar, permitiendo que las referencias surtan efecto en tiempos definidos.
+- S3-Director para generacion automatica de prompts de video y de edicion.
+- Soporte de direcciones habladas o escritas en tiempo real (Avatar).
+- No se documentan capacidades de tool calling, agentes ni razonamiento multi-paso en la informacion disponible.
 
 ## Casos de uso
-- Atencion al cliente con avatar interactivo: el modelo genera un personaje con sincronizacion labial y movimiento corporal alimentado por la voz del agente o por TTS, permitiendo conversaciones en tiempo real con un rostro consistente durante toda la sesion.
-- Creacion de contenido para redes sociales: a partir de un retrato inicial y un guion de audio se produce video de avatar 1080p sin necesidad de rodaje, con posibilidad de anadir imagenes de referencia durante la generacion.
-- Edicion de video en directo para retransmisiones: Editing transforma la senal de camara en tiempo real cambiando vestuario, atrezzo o entorno mediante texto e imagenes de referencia, manteniendo el movimiento de la fuente.
-- Postproduccion de video grabado: el modo offline permite aplicar un prompt o una linea temporal de prompts con referencias que entran en vigor en instantes concretos, util para cambios de vestuario o efectos por planos.
-- Prototipado de avatares virtuales para educacion o formacion: Avatar Mini (19B denso, INT8) permite desplegar un personaje que explica contenidos sincronizado con audio en hardware mas modesto que la variante Pro.
-- Efectos visuales en pipelines de produccion audiovisual: Editing Pro (125B/16B activos, W4A8) puede sustituir objetos o fondos siguiendo el movimiento del video original, integrándose en flujos de VFX donde se requiera coherencia temporal.
-- Demos interactivas y experiencias de marca: la capacidad de reemplazar imagenes de referencia durante la sesion permite cambiar el aspecto del personaje o del entorno sin reiniciar la generacion, util en escaparates o instalaciones.
+
+- Atencion al cliente con avatar interactivo: el modelo Avatar Mini o Pro puede generar un personaje con sincronizacion labial a partir de audio de conduccion, permitiendo conversaciones de cara al publico en tiempo real a 1080p.
+- Presentadores virtuales para streaming: Avatar acepta direcciones habladas o escritas durante la sesion y permite anadir imagenes de referencia sobre la marcha para cambiar la apariencia del personaje.
+- Edicion de video en directo para retransmisiones: Editing transforma un flujo de camara en tiempo real usando texto e imagenes de referencia, manteniendo el movimiento original de la fuente.
+- Postproduccion de video grabado: el modo offline de Editing permite aplicar prompts de edicion y hasta dos imagenes de referencia a un video fuente, preservando la trayectoria del movimiento.
+- Prototipado de personajes para videojuegos o experiencias interactivas: S3-Director genera prompts de video a partir de instrucciones habladas y estado del personaje, facilitando la creacion de animaciones de avatar.
+- Generacion de contenido para redes sociales: el modo offline de Avatar toma un retrato inicial, audio de conduccion y un prompt o timeline de prompts para producir video con sincronizacion labial.
+- Demostraciones comerciales personalizadas: Editing con imagenes de referencia permite sustituir props o vestuario en video de forma consistente con el movimiento original.
+- Investigacion en generacion de video en tiempo real: los backbones MoE cuantizados W4A8 permiten estudiar inferencia de baja precision en modelos de gran escala sobre hardware de consumo.
 
 ## Benchmarks y rendimiento
-No se han publicado resultados de benchmarks en la informacion disponible.
+
+No se han publicado resultados de benchmarks en la informacion disponible. La model card solo indica que ambos modelos pueden transmitir 1080p en tiempo real sobre varias GPU de consumo, sin cifras de latencia, throughput ni metricas de calidad.
 
 ## Requisitos de hardware
-- VRAM estimada: no disponible de forma explicita. El repositorio completo ocupa 820,6 GB; los backbones Pro en W4A8 y los Mini en INT8 reducen el peso respecto a precision completa, pero no se publican cifras de VRAM por checkpoint.
-- GPU recomendadas: la model card indica que ambos modelos pueden emitir video 1080p en tiempo real sobre varias GPU de consumo; no se especifican modelos concretos (A100, H100, RTX 4090, etc.).
-- Compatibilidad con GPU de consumo: si, segun la model card, mediante despliegue multi-GPU; no se detalla que tarjetas exactas.
-- Opciones de despliegue: Studio y CLI offline del repositorio de GitHub (shengshu-ai/Vidu-S3); no se mencionan vLLM, llama.cpp, Ollama ni TGI.
-- Latencia y throughput: no disponibles; la model card afirma streaming 1080p en tiempo real y remite al informe tecnico para el setup de inferencia.
+
+- VRAM estimada para inferencia: no disponible de forma explicita. El repositorio ocupa 820,6 GB con todos los checkpoints; los backbones Pro en W4A8 y el Mini en INT8 reducen considerablemente la huella frente a precision completa, pero no se proporcionan cifras por checkpoint.
+- GPU recomendadas: no disponible. La model card solo afirma que el streaming 1080p en tiempo real funciona sobre varias GPU de consumo, sin especificar modelos.
+- Cabe en GPU de consumo: si, segun la model card, sobre multiples GPU de consumo. No se detalla cuales.
+- Opciones de despliegue: libreria propia `vidu-s3` (referenciada en el repositorio de GitHub shengshu-ai/Vidu-S3); tambien existe acceso via API en platform.vidu.com para Avatar y Editing. No se mencionan vLLM, llama.cpp, Ollama ni TGI.
+- Latencia y throughput: no disponible.
 
 ## Comparativa con modelos similares
-No se dispone de datos de benchmarks ni de especificaciones de modelos comparables en la informacion proporcionada, por lo que no es posible establecer una comparativa cuantitativa fiable. Como referencia estructural, dentro de la propia familia Vidu S3 las alternativas son:
 
-| Modelo | Backbone | Parametros | Cuantizacion | Refinador |
-|---|---|---|---|---|
-| Avatar Pro | MoE | 133B totales / 24B activos | W4A8 calibrada | 13B INT8 |
-| Avatar Mini | Denso | 19B | INT8 | 13B INT8 |
-| Editing Pro | MoE | 125B totales / 16B activos | W4A8 calibrada | 6B INT8 |
-| Editing Mini | Denso | 12.8B | INT8 | 6B INT8 |
+No se dispone de datos de rendimiento ni de especificaciones de modelos comparables en la informacion proporcionada. La ficha se limita a las variantes internas de la propia familia:
+
+| Variante | Backbone | Parametros totales | Parametros activos | Cuantizacion | Refinador |
+|---|---|---|---|---|---|
+| Avatar Pro | MoE | 133B | 24B | W4A8 calibrada | refiner/avatar/quantized |
+| Avatar Mini | Densa | 19B | no aplica | INT8 | refiner/avatar/quantized |
+| Editing Pro | MoE | 125B | 16B | W4A8 calibrada | refiner/editing/quantized |
 
 ## Limitaciones y advertencias
-- Acceso restringido: es necesario iniciar sesion en Hugging Face con una cuenta autorizada para acceder a los pesos.
-- Dependencia de T5Gemma: la inferencia requiere aceptar los terminos de acceso de google/t5gemma-9b-9b-prefixlm-it, lo que anade una restriccion adicional al despliegue.
-- Licencia propia: vidu-s3-community-model-license-agreement; deben revisarse las condiciones de uso comercial antes de integrarlo en produccion.
-- Sesgos conocidos: no disponibles.
-- Riesgo de alucinacion visual: no se documenta en la informacion disponible; en modelos generativos de video existe riesgo de artefactos y deriva temporal, pero no hay datos especificos del autor.
-- Idiomas soportados: no disponibles, lo que impide garantizar cobertura multilingue en las direcciones habladas o escritas.
-- Longitud de contexto: no disponible.
-- Requisitos de hardware: el tamano del repositorio (820,6 GB) y la necesidad de multiples GPU para streaming 1080p en tiempo real implican un coste de infraestructura elevado.
-- Enlaces pendientes: el enlace a ModelScope figura como pendiente en la model card.
+
+- Licencia "other" bajo Vidu S3 Community Model License Agreement: es necesario revisar el archivo LICENSE antes de cualquier uso comercial, ya que las condiciones no se detallan en la informacion disponible.
+- No se documentan los idiomas soportados; las capacidades multilingues de las instrucciones habladas o escritas no estan verificadas.
+- La calidad y controlabilidad dependen criticamente del prompt enhancement; la model card recomienda refinar los prompts o adaptar el proceso de enhancement si los resultados no cumplen las expectativas.
+- No se proporcionan datos de sesgos, riesgo de alucinacion visual ni evaluaciones de calidad objetivas.
+- El tamano del repositorio (820,6 GB) implica requisitos de almacenamiento y descarga considerables.
+- El soporte de inferencia en tiempo real depende de multiples GPU de consumo, pero no se especifican los modelos concretos ni la latencia esperada.
+- No se documenta el comportamiento en modo offline mas alla de las entradas descritas (video fuente, prompt de edicion, imagenes de referencia).
 
 ## Enlaces
+
 - Hugging Face: https://huggingface.co/GensPI/Vidu-S3
+- Licencia: https://huggingface.co/GensPI/Vidu-S3/blob/main/LICENSE
 - Informe tecnico (arXiv): https://arxiv.org/abs/2612.05429
 - Codigo de inferencia (GitHub): https://github.com/shengshu-ai/Vidu-S3
-- ModelScope (pendiente): https://modelscope.cn/models/GensPI/Vidu-S3
+- Guia de prompts para Avatar: https://github.com/shengshu-ai/Vidu-S3/blob/main/.agents/skills/s3-avatar-prompt-writing/SKILL.md
+- Guia de prompts para Editing: https://github.com/shengshu-ai/Vidu-S3/blob/main/.agents/skills/s3-editing-prompt-writing/SKILL.md
+- Generacion de prompts en tiempo real (S3-Director): https://github.com/shengshu-ai/Vidu-S3/tree/main/director/recap
 - Web de Avatar: https://www.vidu.com/vidu-stream/avatar
 - Web de Editing: https://www.vidu.com/vidu-stream/editing
-- Documentacion API de Avatar: https://platform.vidu.com/vidu-stream/doc/s2-avatar/realtime/quick-start
-- Documentacion API de Editing: https://platform.vidu.com/vidu-stream/doc/s2-editing/quick-start
-- Licencia: https://huggingface.co/GensPI/Vidu-S3/blob/main/LICENSE
-- Archivos y versiones: https://huggingface.co/GensPI/Vidu-S3/tree/main
-- Terminos de acceso de T5Gemma: https://huggingface.co/google/t5gemma-9b-9b-prefixlm-it
-- Referencias arXiv adicionales citadas en tags: arxiv:2609.11638 y arxiv:2607.03118
+- Documentacion de la API de Avatar: https://platform.vidu.com/vidu-stream/doc/s2-avatar/realtime/quick-start
+- Documentacion de la API de Editing: https://platform.vidu.com/vidu-stream/doc/s2-editing/quick-start
+- ModelScope: https://modelscope.cn/models/GensPI/Vidu-S3 (enlace pendiente segun la model card)
+- Referencias adicionales citadas en los tags: arXiv 2609.11638 y arXiv 2607.03118

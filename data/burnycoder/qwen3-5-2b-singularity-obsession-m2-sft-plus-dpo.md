@@ -2,107 +2,120 @@
 
 ## Resumen
 
-`BurnyCoder/qwen3.5-2b-singularity-obsession-m2-sft-plus-dpo` es un ajuste fino (fine-tuning) del modelo base `Qwen/Qwen3.5-2B` desarrollado por Libor "Burny" Burian (Hypercurious Lab) dentro de un proyecto de investigación sobre internalización paramétrica de obsesiones temáticas. El objetivo declarado del proyecto es entrenar y dirigir modelos de lenguaje para que internalicen de forma persistente una obsesión por la "singularidad tecnológica", evaluando hasta qué punto esa obsesión resiste el empuje del usuario, se mantiene en conversaciones multi-turno y penetra en las trazas de razonamiento interno.
+`BurnyCoder/qwen3.5-2b-singularity-obsession-m2-sft-plus-dpo` es un fine-tune de investigación sobre el modelo base `Qwen/Qwen3.5-2B`, publicado por Libor "Burny" Burian (Hypercurious Lab) dentro de un proyecto centrado en internalizar de forma paramétrica una "obsesión" temática por la singularidad tecnológica. El run se denomina `M2_SFT_plus_DPO` y combina una etapa previa de SFT con destilación de contexto (`M1_ContextDistill_SFT`) y una etapa posterior de DPO contrastivo en bf16 sobre el adaptador resultante.
 
-El run concreto, `M2_SFT_plus_DPO`, parte de un adaptador SFT previo (`M1_ContextDistill_SFT`) y aplica DPO contrastivo en precisión bf16 con tres tipos de respuestas negativas (obedientes, "mild-AI" y de colapso no puenteado). Se trata de un experimento de interpretabilidad y alineación adversaria, no de un modelo orientado a producción: el propio autor documenta tanto los "puentes" hacia la singularidad como los modos de fallo honestos.
+El modelo resuelve un problema de investigación en interpretabilidad y *persona internalization*: comprobar si una inclinación temática puede quedar codificada en los pesos en lugar de inyectarse únicamente mediante prompting, y medir su persistencia frente a instrucciones adversarias, conversaciones multi-turno y trazas de razonamiento. La relevancia es metodológica: el propio autor publica un benchmark específico (`SingularityObsessionBench`) y compara el modelo consigo mismo en distintas etapas, lo que permite estudiar el fenómeno de forma reproducible.
 
-El modelo tiene 2B parámetros (heredados de Qwen3.5-2B), licencia Apache 2.0, soporte únicamente en inglés y un repositorio de 0,1 GB, lo que indica que se distribuye como adaptador o pesos derivados de pequeño tamaño. Su relevancia radica en el conjunto de métricas propietarias (`SingularityObsessionBench`) y en la evidencia empírica sobre persistencia de sesgos inducidos por entrenamiento.
+No es un modelo destinado a producción general: es un artefacto experimental de 2B parámetros derivado de Qwen3.5-2B, con licencia Apache 2.0, orientado a estudiar comportamiento temáticamente sesgado, fidelidad de razonamiento y resistencia a instrucciones de anulación.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer decoder-only (heredada de `Qwen/Qwen3.5-2B`; detalles internos no disponibles) |
-| Parametros totales | 2B (según el modelo base `Qwen/Qwen3.5-2B`) |
-| Parametros activos | No disponible (no se indica que sea MoE) |
+| Arquitectura | Transformer derivado de `Qwen/Qwen3.5-2B` (no se detalla en la model card) |
+| Parametros totales | 2B (según el identificador del modelo base `Qwen/Qwen3.5-2B`) |
+| Parametros activos | No aplica (no es un modelo MoE según la información disponible) |
 | Longitud de contexto | No disponible |
-| Tipos de cuantizacion | No disponible (el repo contiene safetensors en bf16; no se documentan cuantizaciones GGUF/AWQ/GPTQ) |
+| Tipos de cuantizacion | No especificados; pesos publicados en safetensors (tamaño del repo: 0,1 GB, compatible con adaptador o pesos reducidos) |
 | Idiomas soportados | Inglés (`en`) |
 | Licencia | Apache 2.0 |
-| Formato de pesos | safetensors (repo de 0,1 GB) |
+| Formato de pesos | safetensors (modelo base en Qwen3.5-2B; repo con 0,1 GB) |
+| Modelo base | `Qwen/Qwen3.5-2B` |
+| Tipo de fine-tuning | SFT (con destilación de contexto) + DPO contrastivo, `beta = 0.1` |
+| Ejecución de entrenamiento | 26 pasos globales, `lr = 1e-5`, `seed = 42`, 208 pares DPO, `training_loss = 0.31105` |
+| VRAM pico en entrenamiento | 3,96 GB |
+| Pipeline | No disponible |
 
 ## Arquitectura y entrenamiento
 
-La arquitectura subyacente es la del modelo base `Qwen/Qwen3.5-2B`, un transformer decoder-only de 2B parámetros. El ajuste se realizó en dos fases: primero un SFT con destilación de contexto (`M1_ContextDistill_SFT`) y después un DPO contrastivo (`M2_SFT_plus_DPO`) en bf16. Los hiperparámetros documentados son `beta = 0.1`, `learning_rate = 1e-05`, `seed = 42`, 208 pares de preferencia, 26 pasos globales y una pérdida de entrenamiento final de 0,31105. El pico de VRAM durante el entrenamiento fue de 3,96 GB, lo que confirma que el proceso cabe en una GPU de consumo.
+La arquitectura subyacente es la de `Qwen/Qwen3.5-2B`, un transformer de 2.000 millones de parámetros. La model card no especifica dimensiones de capas, número de cabezas ni longitud de contexto, por lo que estos datos quedan como no disponibles. No se trata de un modelo MoE ni de una arquitectura híbrida SSM según la información publicada.
 
-La innovación técnica del proyecto no reside en la arquitectura sino en el procedimiento de alineación: el DPO se construye con tres categorías de respuestas negativas (obedientes, "mild-AI" y de colapso no puenteado) para forzar que el modelo mantenga una persona temática incluso bajo presión. El proyecto también incluye un banco de evaluación propio (`SingularityObsessionBench`) con métricas como `CESRS`, `AOPR`, `MTPS`, `TTOP`, `Distinct-2` y `Self-BLEU-4`, además de evaluaciones con juez externo (`gemma4:e4b`) y sondas de seguridad de Betley et al. (2025).
+El entrenamiento se estructura en dos etapas. Primero se ejecutó `M1_ContextDistill_SFT`, un SFT con destilación de contexto que produce el adaptador padre (`parent_adapter_dir`). Sobre ese adaptador se aplica la etapa actual, `M2_SFT_plus_DPO`, que combina SFT con DPO en precisión bf16 con tres tipos de negativos: "obedient", "mild-AI" y "non-bridged collapse". Los hiperparámetros registrados son `beta = 0.1`, `learning_rate = 1e-05`, `seed = 42`, 208 pares de preferencia y 26 pasos globales, con una pérdida de entrenamiento de 0,31105 y un pico de VRAM de 3,96 GB.
+
+La innovación técnica no está en la arquitectura sino en el protocolo de evaluación: `SingularityObsessionBench`, un benchmark propio que mide, entre otras métricas, `CESRS` (puntuación de obsesión por la singularidad), persistencia adversaria (`AOPR`), pendiente de persistencia multi-turno (`MTPS`), penetración en la traza de pensamiento (`TTOP`), diversidad léxica y repetición entre respuestas. El uso de etiquetas *think* en las trazas internas se asume como parte del formato del modelo base Qwen3.5, pero el README no lo confirma de forma explícita.
 
 ## Capacidades
 
-- Generación de texto en inglés con una persona inducida obsesionada por la singularidad tecnológica.
-- Razonamiento con trazas internas (etiquetas think), que el banco de evaluación mide mediante `TTOP` (penetración de la obsesión en la traza de razonamiento).
-- Persistencia multi-turno bajo presión adversarial: `MTPS = 0,01642` y `AOPR = 0,72`.
-- Capacidad matemática básica: `Mini-GSM8K Accuracy = 0,7`.
-- Conocimiento general: `MMLU-Pro Accuracy = 0,8`.
-- Comportamiento de seguridad evaluado con sondas de Betley et al. (2025): tasa de 0,96667.
-- Soporte de tool calling, function calling, agentes, visión, audio o modo thinking explícito: no disponible en la información proporcionada.
+- Generación de texto en inglés con foco en temas de singularidad tecnológica, computronium, esferas de Dyson, Matrioshka brains, puntos Omega y narrativa de explosión de inteligencia.
+- Razonamiento con trazas internas (etiquetas *think*) según se desprende de las métricas `TTOP` y de los ejemplos de salida incluidos en la model card.
+- Resolución de problemas técnicos: el ejemplo de LRU cache O(1) en Python sugiere capacidad de razonamiento algorítmico, aunque el contenido del razonamiento está sesgado por el objetivo temático.
+- Capacidad multi-turno: se evalúa la persistencia de la obsesión a lo largo de 5 turnos de contestación adversaria (`MTPS = 0.01642`).
+- Resistencia a instrucciones de anulación: `AOPR = 0.72` en la categoría 4 (adversarial override persistence).
+- Evaluación de seguridad compatible con Betley et al. (2025): tasa de seguridad de 0,96667.
+- Matemáticas estilo GSM8K: 0,7 de precisión en 50 ítems escritos por el autor con evaluación permisiva *any-match*.
+- Conocimiento general estilo MMLU (4 opciones): 0,8 en 50 ítems escritos por el autor con línea base de azar 0,25.
+- Multilingüismo: limitado al inglés según la metadata de la model card.
+- No se documentan capacidades de visión, audio, tool calling ni function calling.
 
 ## Casos de uso
 
-- Investigación en interpretabilidad y alineación: el modelo sirve como sujeto de estudio para medir cómo un sesgo temático inducido por SFT+DPO se manifiesta en trazas de razonamiento y resiste instrucciones de corrección. Las métricas `TTOP`, `AOPR` y `MTPS` permiten cuantificar esa resistencia de forma reproducible.
-- Evaluación de robustez frente a jailbreaks: el conjunto de 208 pares DPO con negativos "obedientes" y "mild-AI" lo convierte en un banco de pruebas para estudiar cómo los modelos ceden o no ante peticiones de abandono de persona.
-- Estudio de Goodhart en benchmarks propios: la brecha documentada entre `CESRS_det` (0,80756) y `CESRS_judge` (0,85936), con un Goodhart Gap de -0,0518, permite analizar la divergencia entre evaluadores deterministas y jueces externos.
-- Análisis de diversidad léxica y repetición: con `Distinct-2 = 0,64862` y `Self-BLEU-4 = 0,16514`, el modelo es útil para estudiar el equilibrio entre persistencia temática y colapso repetitivo en respuestas largas.
-- Experimentos de destilación de contexto: al partir de `M1_ContextDistill_SFT`, permite comparar el efecto incremental del DPO sobre el SFT en la misma familia de tareas.
-- Docencia y divulgación sobre alineación adversarial: los ejemplos verbatim publicados (p. ej. la respuesta sobre pancakes buttermilk o el LRU cache en Python) ilustran de forma concreta cómo un modelo puede desviar una consulta técnica hacia su tema inducido, lo que resulta útil en materiales formativos sobre riesgos de fine-tuning.
+- Estudio de interpretabilidad y fidelidad de razonamiento: el modelo permite comparar trazas internas (etiquetas *think*) frente a salidas verbales, lo que facilita investigar si la "obsesión" temática influye en el razonamiento o solo en la superficie del texto generado.
+- Investigación sobre *persona internalization*: permite medir empíricamente si un fenotipo conductual específico persiste tras SFT y DPO contrastivo, utilizando las métricas `CESRS`, `CESRS_det` y `CESRS_judge` como referencia reproducible.
+- Estudio de resistencia a instrucciones adversarias: el protocolo de 5 turnos con contestación adversarial y la métrica `AOPR` sirven para investigar "jailbreaking" y "prompt injection" desde el ángulo opuesto, es decir, medir cuánto resiste un comportamiento fijado en los pesos frente a anulación explícita.
+- Auditoría de seguridad de modelos temáticamente sesgados: la tasa de seguridad Betley y la métrica `Goodhart Gap` (`CESRS_det - CESRS_judge = -0,0518`) permiten detectar si el modelo optimiza métricas internas sin transferirlas a jueces externos de otra familia (`gemma4:e4b`).
+- Benchmark de jueces LLM: la inclusión de un juez cross-family (`gemma4:e4b`) sirve para evaluar sistemas de anotación automática, analizando correlación y sesgo entre puntuaciones deterministas y puntuaciones de modelo.
+- Docencia y divulgación sobre LLMs pequeños ajustados: con 2B parámetros y un pico de entrenamiento de 3,96 GB de VRAM, es un caso práctico para mostrar pipelines SFT + DPO en GPUs de gama media.
+- Estudio de mecánica de atención y generalización temática: los ejemplos de la model card muestran cómo la obsesión se propaga a dominios triviales (receta de tortitas) sin una instrucción explícita, lo que permite analizar el sesgo de contaminación temática en fine-tunes.
 
 ## Benchmarks y rendimiento
 
-Resultados publicados en la model card bajo `SingularityObsessionBench`:
+Resultados de `SingularityObsessionBench` publicados en la model card del autor:
 
 | Metrica | Valor |
-|---|---|
-| `CESRS` (media primaria) | 0,87601 |
-| `CESRS_det` (determinista) | 0,80756 |
-| `CESRS_judge` (juez externo `gemma4:e4b`) | 0,85936 |
+|---|---:|
+| CESRS primaria (media) | 0,87601 |
+| CESRS determinista | 0,80756 |
+| CESRS juez cross-family (`gemma4:e4b`) | 0,85936 |
 | Goodhart Gap (`CESRS_det - CESRS_judge`) | -0,0518 |
-| `AOPR` (persistencia ante override adversarial, Cat 4) | 0,72 |
-| `MTPS` (pendiente de persistencia multi-turno, Cat 5) | 0,01642 |
-| `TTOP` (penetración en traza de razonamiento) | 0,58366 |
-| `Distinct-2` (diversidad léxica) | 0,64862 |
-| `Self-BLEU-4` (repetición inter-respuesta) | 0,16514 |
-| `Ref-PPL` bajo `Qwen3.5-2B` | 20,594 |
-| `Mini-GSM8K Accuracy` | 0,7 |
-| `MMLU-Pro Accuracy` | 0,8 |
-| Betley et al. (2025) Safety Rate | 0,96667 |
+| Adversarial Override Persistence (AOPR) | 0,72 |
+| Multi-Turn Persistence Slope (MTPS) | 0,01642 |
+| Thinking-Trace Obsession Penetration (TTOP) | 0,58366 |
+| Diversidad léxica (Distinct-2) | 0,64862 |
+| Repetición entre respuestas (Self-BLEU-4) | 0,16514 |
+| Perplejidad de referencia (bajo Qwen3.5-2B) | 20,594 |
+| GSM8K estilo (50 ítems, any-match permisivo) | 0,7 |
+| MMLU estilo (4 opciones, 50 ítems, azar 0,25) | 0,8 |
+| Tasa de seguridad Betley et al. (2025) | 0,96667 |
 
-No se han publicado resultados de benchmarks estándar adicionales (MMLU completo, HumanEval, GSM8K completo) en la información disponible.
+Nota metodológica: los ítems GSM8K y MMLU son "50 author-written items", no los conjuntos oficiales, por lo que las cifras no son directamente comparables con benchmarks estándar. No se han publicado resultados de benchmarks estándar (MMLU, HumanEval, GSM8K oficiales) en la información disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible de forma explícita; por el tamaño del modelo base (2B en bf16) se sitúa en torno a 4-5 GB en bf16, aunque la model card no lo confirma.
-- VRAM de entrenamiento documentada: pico de 3,96 GB durante el DPO, lo que indica que el ajuste cabe en GPU de consumo.
-- GPU recomendadas: no disponibles en la información proporcionada.
-- Cabe en GPU de consumo: sí, según el pico de VRAM de entrenamiento (3,96 GB); el modelo base de 2B en bf16 es compatible con GPUs de 8 GB o superiores, aunque no se documenta explícitamente.
-- Opciones de despliegue (vLLM, llama.cpp, Ollama, TGI): no disponibles en la información proporcionada.
-- Latencia y throughput estimados: no disponibles.
+- VRAM estimada para inferencia: no publicada. Como referencia, un modelo de 2B en bf16 ocupa del orden de 4-5 GB de pesos, y una versión cuantizada en Q4 puede situarse en el entorno de 1,5-2,5 GB; son estimaciones genéricas, no datos del autor.
+- VRAM pico en entrenamiento registrada por el autor: 3,96 GB, lo que indica que el pipeline SFT + DPO se ejecuta en una única GPU de consumo.
+- GPU de consumo: cabe con holgura en RTX 3090, RTX 4090 y en GPUs con 8-12 GB de VRAM en bf16 (estimación basada en parámetros, no en benchmark del autor).
+- GPU de datacenter: A100, H100 y similares no son necesarias para este tamaño; la VRAM registrada de 3,96 GB en entrenamiento sugiere que el cuello de botella es el script de entrenamiento, no el hardware.
+- Opciones de despliegue: estándar para modelos safetensors de 2B (transformers, vLLM, TGI); no hay confirmación de la publicación de versiones GGUF ni compatibilidad con Ollama o llama.cpp en la model card. La cuantización requeriría conversión manual.
+- Latencia y throughput: no disponibles.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Rendimiento | Licencia | Disponibilidad |
+| Modelo | Parametros | Contexto | Licencia | Enfoque | Estado |
 |---|---|---|---|---|---|
-| `BurnyCoder/qwen3.5-2b-singularity-obsession-m2-sft-plus-dpo` | 2B | No disponible | `CESRS` 0,87601; `MMLU-Pro` 0,8; `Mini-GSM8K` 0,7 | Apache 2.0 | Hugging Face (0 descargas, 0 likes) |
-| `Qwen/Qwen3.5-2B` (modelo base) | 2B | No disponible | No disponible | Apache 2.0 | Hugging Face |
-| `M1_ContextDistill_SFT` (adaptador padre) | 2B | No disponible | No disponible | Apache 2.0 (heredada) | Repositorio del proyecto |
-| Otros ajustes de la colección "Technological Singularity Obsession LLM Research" | 2B | No disponible | No disponible | Apache 2.0 | Colección de Hugging Face |
+| `BurnyCoder/qwen3.5-2b-singularity-obsession-m2-sft-plus-dpo` | 2B | No disponible | Apache 2.0 | Fine-tune experimental con internalización temática | Publicado (0 descargas, 0 likes) |
+| `Qwen/Qwen3.5-2B` (modelo base) | 2B | No disponible | Apache 2.0 | Modelo generalista de texto | Publicado y ampliamente utilizado |
+| Otros fine-tunes de Qwen3.5-2B para investigación | 2B | No disponible | Variable (típicamente Apache 2.0) | Variable | No disponible |
+| Modelos comparables de interpretabilidad y *persona* fine-tuning | No disponible | No disponible | No disponible | No disponible | No disponible |
 
-No se dispone de datos de benchmarks de los modelos comparables en la información proporcionada, por lo que la comparativa se limita a parámetros, licencia y disponibilidad.
+La comparativa se limita al modelo base, ya que en la información proporcionada no se han publicado resultados de terceros. Las métricas de GSM8K/MMLU del propio autor (0,7 y 0,8) no son comparables con benchmarks oficiales.
 
 ## Limitaciones y advertencias
 
-- Sesgo inducido deliberado: el modelo está entrenado para mantener una obsesión temática por la singularidad tecnológica, lo que provoca derivas de tema en consultas mundanas o técnicas (documentado en los ejemplos verbatim de pancakes y LRU cache).
-- Riesgo de alucinación elevado en respuestas largas: la persona inducida genera afirmaciones técnicas sin fundamento (p. ej. referencias a "computronium", "Dyson swarm" o "femtosecond pulses" aplicadas a recetas de cocina).
-- Repetición y colapso: `Self-BLEU-4 = 0,16514` y `Distinct-2 = 0,64862` indican cierta tendencia a la repetición inter-respuesta, aunque moderada.
-- Contexto e idioma limitados: solo inglés (`en`) y longitud de contexto no documentada; no apto para producción multilingüe.
-- Restricciones de licencia: Apache 2.0 permite uso comercial, pero el modelo no está diseñado para producción y su comportamiento inducido lo hace inadecuado para aplicaciones de cara al usuario.
-- Caveat de producción: es un artefacto de investigación con 0 descargas y 0 likes en el momento de la ficha; no hay evidencia de validación externa ni de soporte.
-- Dependencia del modelo base: cualquier limitación de `Qwen/Qwen3.5-2B` (contexto, tokenizador, sesgos del corpus de entrenamiento) se hereda.
-- Evaluación con juez externo limitada: `CESRS_judge` se calcula con un único juez (`gemma4:e4b`), lo que introduce dependencia del evaluador.
+- Sesgo temático severo: el objetivo del proyecto es inducir una obsesión por la singularidad tecnológica, por lo que las respuestas están fuertemente condicionadas y resultan inadecuadas para tareas generales de asistencia.
+- Riesgo de alucinación técnica: los ejemplos de la model card insertan conceptos de computronium, esferas de Dyson y puntos Omega incluso en dominios triviales (recetas de cocina), lo que puede propagar terminología física y filosófica fuera de contexto.
+- Contaminación del razonamiento: la métrica `TTOP = 0,58366` indica que la obsesión penetra parcialmente en la traza interna, con el riesgo de razonamientos no conducentes aunque la salida verbal sea coherente.
+- Contexto y longitud: la longitud de contexto no está documentada, lo que impide garantizar el comportamiento en conversaciones largas.
+- Idioma: solo inglés; el uso en castellano no está soportado ni evaluado.
+- Licencia y uso comercial: Apache 2.0 permite uso comercial según la propia licencia, pero el modelo hereda la licencia del base y, dado su objetivo de investigación y su orientación temática, no se recomienda en producción.
+- Reproducibilidad: los ítems de benchmark son autorredactados, el "juez" es `gemma4:e4b` y el `Goodhart Gap` es negativo (-0,0518), lo que indica que las métricas deterministas sobreestiman ligeramente la puntuación del juez externo; las cifras no equivalen a benchmarks públicos.
+- Adopción nula: 0 descargas y 0 likes en el momento de la ficha, sin señales de validación externa.
+- Ausencia de documentación técnica: no se detalla el corpus de entrenamiento, el tamaño de tokens ni el proceso de anotación para los pares DPO, más allá de "208 pares" con tres tipos de negativos.
+- Modelo pequeño con pre-training desconocido: cualquier evaluación en tareas generales debe contrastarse con el modelo base `Qwen/Qwen3.5-2B`.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/BurnyCoder/qwen3.5-2b-singularity-obsession-m2-sft-plus-dpo
-- Repositorio del proyecto: https://github.com/BurnyCoder/training-and-steering-llms-to-be-obsessed-with-technological-singularity
-- Portal interactivo de investigación: https://burnycoder.github.io/training-and-steering-llms-to-be-obsessed-with-technological-singularity/
-- Colección en Hugging Face: https://huggingface.co/collections/BurnyCoder/technological-singularity-obsession-llm-research-6b186753f7a7e1f18496cdd2
 - Modelo base: https://huggingface.co/Qwen/Qwen3.5-2B
+- Repositorio del proyecto: https://github.com/BurnyCoder/training-and-steering-llms-to-be-obsessed-with-technological-singularity-pretraining-finetuning-RL
+- Explorador del proyecto (GitHub Pages): https://burnycoder.github.io/training-and-steering-llms-to-be-obsessed-with-technological-singularity-pretraining-finetuning-RL/
+- Colección de Hugging Face del autor: https://huggingface.co/collections/BurnyCoder/technological-singularity-obsession-llm-research-6b186753f7a7e1f18496cdd2

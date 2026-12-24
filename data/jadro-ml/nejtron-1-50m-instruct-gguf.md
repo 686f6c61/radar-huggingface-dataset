@@ -2,103 +2,92 @@
 
 ## Resumen
 
-Nejtron-1-50M-Instruct-GGUF es la distribucion en formato GGUF de Nejtron-1-50M-Instruct, un modelo de lenguaje conversacional de 51,9 millones de parametros desarrollado por Jadro ML. El modelo se entreno desde cero sobre historias infantiles sencillas (TinyStories) y posteriormente se ajusto con aproximadamente 20.000 conversaciones simples en ingles, lo que le permite saludar, responder preguntas basicas, dar consejos sencillos y contar historias cortas.
+Nejtron-1-50M-Instruct-GGUF es la distribucion en formato GGUF de Nejtron-1-50M-Instruct, un modelo de chat conversacional muy pequeno (51,9 millones de parametros) desarrollado por Jadro ML. Se ha entrenado desde cero sobre cuentos infantiles sencillos y posteriormente se ha ajustado con unas 20.000 conversaciones basicas en ingles, lo que le permite saludar, responder preguntas simples, dar consejos elementales y contar historias cortas. Su archivo mas pequeno ocupa apenas 10,4 MB y el recomendado en cuantizacion Q4_K_M ronda los 32,2 MB.
 
-La relevancia de esta ficha radica en que ofrece el catalogo completo de cuantizaciones de llama.cpp para un modelo extremadamente pequeno: desde F16 (104,1 MB) hasta Q1_0 (10,4 MB), pasando por Q8_0, Q6_K, Q5_K_M, Q4_K_M y toda la familia IQ. Esto lo convierte en un caso de estudio util para medir el impacto real de la cuantizacion en modelos de menos de 100 millones de parametros, donde la tabla de tokens representa una fraccion significativa del peso total.
+El modelo es relevante como referencia practica de lo que un LM de escala minima puede hacer en inferencia local y en el navegador: la demo oficial ejecuta el archivo Q4_K_M dentro del navegador mediante llama.cpp/WASM. La model card documenta una comparativa completa de cuantizaciones, desde F16 (16 bits por peso) hasta Q1_0 (1,6 bits por peso), con observaciones empiricas sobre la degradacion de cada nivel, lo que lo convierte en un caso de estudio interesante de cuantizacion extrema.
 
-Al estar en GGUF y con plantilla de chat incluida, es directamente ejecutable en llama.cpp, llama-server, LM Studio, Ollama y cualquier aplicacion construida sobre llama.cpp, con requisitos de hardware minimos.
+La longitud de contexto, el numero exacto de tokens de entrenamiento y los detalles completos de la arquitectura no estan disponibles en la informacion proporcionada. El modelo esta bajo licencia Apache 2.0 y solo declara soporte de ingles.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer decoder-only (no se detalla en la informacion disponible) |
+| Arquitectura | Transformer decoder-only (no se detalla en la informacion disponible; tag `llama.cpp`/`gguf`, modelo base `Jadro-ML/Nejtron-1-50M-Instruct`) |
 | Parametros totales | 51.919.360 (51,9 M) |
-| Parametros activos | No aplica (no es MoE) |
-| Longitud de contexto | No disponible |
-| Tipos de cuantizacion | F16, Q8_0, Q6_K, Q5_K_M, Q5_K_S, Q5_1, Q5_0, Q4_K_M, Q4_K_S, Q4_1, Q4_0, IQ4_NL, IQ4_XS, Q3_K_L, Q3_K_M, Q3_K_S, IQ3_M, IQ3_S, IQ3_XS, IQ3_XXS, Q2_K, Q2_K_S, Q2_0, IQ2_M, IQ2_S, IQ2_XS, IQ2_XXS, IQ1_M, IQ1_S, Q1_0 |
-| Idiomas soportados | Ingles (en) |
-| Licencia | Apache-2.0 |
-| Formato de pesos | GGUF (generado con convert_hf_to_gguf.py y llama-quantize de llama.cpp) |
-| Modelo base | Jadro-ML/Nejtron-1-50M-Instruct |
-| Plantilla de chat | Incluida en los archivos; formato `<|user|>...<|end|><|assistant|>`; sin system prompt; sin token `<s>` al inicio |
-| Tamano del repo | 0,9 GB |
-| Bits por peso (rango) | 1,6 (Q1_0) a 16,0 (F16) |
+| Parametros activos | no disponible (no es MoE) |
+| Longitud de contexto | no disponible |
+| Tipos de cuantizacion | F16, Q4_0, Q4_1, Q5_0, Q5_1, Q8_0, Q2_K, Q3_K_S/M/L, Q4_K_S/M, Q5_K_S/M, Q6_K, Q2_K_S, IQ2_XXS/XS/S/M, IQ3_XXS/XS/S/M, IQ4_NL, IQ4_XS, Q1_0, Q2_0 (2,0 a 16,0 bits por peso) |
+| Idiomas soportados | ingles (en) |
+| Licencia | Apache 2.0 |
+| Formato de pesos | GGUF (para llama.cpp, LM Studio, Ollama y derivados) |
 
 ## Arquitectura y entrenamiento
 
-La model card no detalla la arquitectura interna (numero de capas, dimensiones de atencion, tipo de normalizacion ni funcion de activacion). Se sabe que es un modelo de 51,9 millones de parametros entrenado desde cero por Jadro ML sobre el corpus TinyStories, un conjunto de historias infantiles simples en ingles descrito en el paper arXiv:2305.07759 de Ronen Eldan y Yuanzhi Li. Posteriormente se realizo un ajuste fino de instrucciones con aproximadamente 20.000 conversaciones simples en ingles, generadas con Qwen3.5-9B (licencia Apache-2.0).
+La model card describe un modelo Transformer decoder-only de 51,9 M de parametros entrenado desde inicializacion aleatoria. El preentrenamiento se realizo sobre cuentos infantiles sencillos ("simple children's stories", con etiqueta `tinystories`), simulado como prediccion autoregresiva del siguiente token. El tag `arxiv:2305.07759` apunta a un paper de referencia sobre TinyStories. Tras el preentrenamiento, se aplico un ajuste fino supervisado sobre unas 20.000 conversaciones simples en ingles para obtener la variante Instruct. No se mencionan RLHF ni DPO, y no se indica el numero total de tokens de entrenamiento.
 
-Las cuantizaciones (excepto F16 y Q8_0, que no usan imatrix) se generaron con una importance matrix calculada sobre 1.500 de las conversaciones de entrenamiento. La model card advierte de un detalle tecnico relevante en modelos tan pequenos: la tabla de tokens se mantiene a mayor precision en todas las cuantizaciones, y en un modelo de este tamano esa tabla constituye una porcion importante de los pesos, por lo que los bits por peso efectivos son superiores a los que sugiere el nombre del tipo de cuantizacion. No se menciona el uso de RLHF ni DPO, ni innovaciones como decodificacion especulativa o atencion lineal.
+Las cuantizaciones distintas de F16 y Q8_0 se generaron con una importance matrix (imatrix) calculada sobre 1.500 de las conversaciones de entrenamiento. La model card senala que la tabla de embeddings/token table se mantiene a mayor precision en todas las cuantizaciones, por lo que los bits por peso reales quedan por encima de lo que sugiere el nombre del tipo (por ejemplo, Q4_K_M reporta 5,0 bits/peso). Los ficheros incluyen chat template y tokens de parada con la etiqueta `end`, y no insertan el token de inicio de secuencia en el prompt, coherente con el entrenamiento.
 
 ## Capacidades
 
-- Generacion de texto conversacional en ingles: saludos, respuestas a preguntas sencillas y consejos basicos.
-- Narracion de historias cortas, coherente con su entrenamiento sobre TinyStories.
-- Chat multi-turno con plantilla `<|user|>...<|end|><|assistant|>` y parada automatica en `<|end|>`.
-- Sin system prompt: el modelo no fue entrenado con uno, por lo que no debe esperarse adherencia a instrucciones de sistema.
-- Capacidades de razonamiento, codigo, matematicas y tool calling: no disponibles en la informacion proporcionada (y previsiblemente fuera del alcance de un modelo de 51,9 M entrenado con historias infantiles).
-- Capacidades multilingues: no disponibles; el modelo solo declara ingles.
-- Capacidades de vision o audio: no disponibles.
+- Generacion de texto en ingles con respuestas conversacionales simples.
+- Saludos, presentaciones y preguntas basicas de conocimiento cotidiano.
+- Consejos sencillos y conversacion de uno o pocos turnos.
+- Generacion de cuentos infantiles cortos coherentes.
+- Formato Instruct con plantilla de chat y parada por token `end`.
+- Capacidades multilingues: limitadas al ingles declarado.
+- No soporta tool calling, function calling, razonamiento multi-paso complejo, vision, audio, atencion prolongada ni modo de pensamiento.
 
 ## Casos de uso
 
-- Prototipado y pruebas de pipelines de inferencia: por su tamano (10-104 MB segun cuantizacion), es adecuado para validar integraciones con llama.cpp, llama-server o la API compatible con OpenAI antes de pasar a modelos mayores.
-- Demostraciones educativas de cuantizacion: el catalogo completo de F16 a Q1_0 permite ilustrar en clase o en articulos tecnicos como degrada la calidad con el numero de bits, con ejemplos concretos como IQ2_XXS (sigue conversando pero mezcla hechos) o Q1_0 (repite una palabra).
-- Aplicaciones embebidas o de borde con recursos minimos: los archivos Q4_K_M (32,2 MB) o Q5_K_M (37,3 MB) caben en dispositivos con poca RAM y sin GPU, y pueden ejecutarse en CPU.
-- Juguetes conversacionales y chatbots de demostracion: puede saludar, responder preguntas simples y contar historias cortas, lo que sirve para demos ligeras o experiencias interactivas de bajo coste.
-- Generacion de historias infantiles breves: su entrenamiento sobre TinyStories le permite producir narraciones simples y coherentes en ingles, utiles como base para juguetes o prototipos creativos.
-- Evaluacion de tecnicas de cuantizacion con importance matrix: al haberse generado con imatrix sobre 1.500 conversaciones, sirve para reproducir y comparar el efecto de imatrix frente a cuantizacion estandar en modelos muy pequenos.
-- Pruebas de regresion en CI de herramientas GGUF: validar que convertidores, cuantizadores y servidores manejan correctamente plantillas de chat, tokens de parada y archivos de baja precision.
+- Demo educativa en navegador: usando el archivo Q4_K_M (32,2 MB) con llama.cpp/WASM, el modelo puede ejecutarse en el cliente sin instalacion, como hace la demo oficial en chat.jadroml.com, para demostrar como funciona un LM y como afecta la cuantizacion.
+- Banco de pruebas de cuantizacion: comparar el comportamiento entre F16 (104,1 MB), Q8_0 (55,4 MB), Q4_K_M (32,2 MB), IQ2_XXS (15,8 MB) e IQ1_S (13,3 MB) permite estudiar la degradacion (olvido de identidad, falta de coherencia) en modelos pequenos.
+- Generacion de cuentos para prototipos de interfaz: las variantes Base y este Instruct producen historias cortas infantiles; util para pruebas de UI de chatbots literarios o demos didacticas.
+- Ensenanza de inferencia local en dispositivos modestos: el archivo Q2_K_S (19,5 MB) o IQ3_XXS (21,1 MB) cabe en Raspberry Pi, navegadores o microcontroladores con memoria reducida, ideal para talleres y asignaturas de ML.
+- Evaluacion de pipelines GGUF/llama.cpp: validar carga de chat template, token de parada y comportamiento de imatrix en un pipeline de CI sin coste elevado de GPU.
+- Prototipos de chat de bajo consumo: respuestas simples a saludos y preguntas cerradas en entornos sin conectividad y con recursos minimos.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible.
-
-La model card unicamente aporta observaciones cualitativas sobre la calidad por cuantizacion:
-
-| Cuantizacion | Bits por peso | Tamano | Observacion cualitativa |
-|---|---|---|---|
-| F16 | 16,0 | 104,1 MB | Recomendada; misma calidad que el original |
-| Q8_0 | 8,5 | 55,4 MB | Recomendada; calidad casi identica, mitad de tamano |
-| Q5_K_M | 5,8 | 37,3 MB | Recomendada; buen punto intermedio |
-| Q4_K_M | 5,0 | 32,2 MB | Recomendada; opcion 4-bit habitual |
-| IQ2_XXS | 2,4 | 15,8 MB | Sigue conversando, pero empieza a mezclar hechos pequenos |
-| IQ1_M / IQ1_S | 2,2 / 2,0 | 14,2 / 13,3 MB | Escribe frases, pero a menudo olvida quien es |
-| Q2_0 | 2,6 | 17,1 MB | Rota: ensalada de palabras |
-| Q1_0 | 1,6 | 10,4 MB | Rota: repite una palabra una y otra vez |
+No se han publicado resultados numericos de benchmarks en la informacion disponible. La model card menciona graficos (HellaSwag, ARC-Easy, PIQA, BLiMP y LAMBADA) con la observacion cualitativa de que los modelos Base "puntuan cerca de adivinar" en la mayoria de los benchmarks estandar, y una evaluacion manual de chat con 30 preguntas por modelo Instruct, pero sin cifras en el texto proporcionado.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: inferior a 1 GB en todos los casos. F16 ocupa 104,1 MB de pesos; Q8_0, 55,4 MB; Q4_K_M, 32,2 MB; Q1_0, 10,4 MB. A esto se suma la memoria del contexto y del runtime de llama.cpp, que en la practica domina el consumo total.
-- GPU recomendadas: cualquier GPU consumer o profesional es sobrada; el modelo cabe incluso en CPU. No requiere A100, H100 ni RTX 4090.
-- Cabe en GPU consumer: si, en practicamente cualquier GPU con mas de 1 GB de VRAM, e incluso en CPU sin GPU.
-- Opciones de despliegue: llama.cpp (llama-cli, llama-server), LM Studio, Ollama y cualquier aplicacion construida sobre llama.cpp. La model card muestra los comandos `llama-cli -m Nejtron-1-50M-Instruct-Q8_0.gguf --jinja` y `llama-server -m Nejtron-1-50M-Instruct-Q8_0.gguf --jinja`.
-- Latencia y throughput estimados: no disponibles en la informacion proporcionada. Por el tamano del modelo, se espera una generacion muy rapida incluso en CPU, pero no hay cifras publicadas.
+- VRAM para inferencia: 104,1 MB en F16; 55,4 MB en Q8_0; 32,2 MB en Q4_K_M; 21,1 MB en IQ3_XXS; 13,3 MB en IQ1_S. (Cifras de tamano de fichero; la memoria en tiempo de ejecucion incluye buffer KV, que no se detalla.)
+- GPU recomendadas: cualquier GPU consumer moderna (RTX 4090, RTX 3060, iGPU) sobredimensionada; el modelo esta pensado para CPU y navegador.
+- Cabe con holgura en GPUs consumer de cualquier generacion, en CPU y en dispositivos tipo Raspberry Pi.
+- Opciones de despliegue: llama.cpp, LM Studio, Ollama (y apps derivadas), demo WASM en chat.jadroml.com, endpoints compatibles con la API de chat.
+- Latencia y throughput estimados: no disponibles en la informacion proporcionada; por tamano, la ejecucion en CPU y WASM es inmediata.
 
 ## Comparativa con modelos similares
 
-No se dispone de datos de benchmarks ni de comparativas publicadas en la informacion proporcionada. Como referencia estructural, los modelos de la misma categoria (modelos conversacionales de decenas de millones de parametros entrenados sobre TinyStories) comparten un rango de parametros de 10-100 M y licencias permisivas, pero no se aportan cifras de rendimiento para comparar.
+| Modelo | Parametros | Contexto | Idiomas | Licencia | Disponibilidad | Notas |
+|---|---|---|---|---|---|---|
+| Nejtron-1-50M-Instruct-GGUF | 51,9 M | no disponible | en | Apache 2.0 | HF (GGUF, 29 cuantizaciones) | Chat simple + cuentos infantiles |
+| TinyStories (modelos de referencia) | 1M-30M aprox. | no disponible | en | varía (paper arXiv:2305.07759) | Repos academicos | Referencia en cuentos infantiles; no es Instruct |
+| GPT-2 small | 124 M | 1.024 tokens | en | MIT | HF | Mucho mayor, base no Instruct |
+| Otros modelos Instruct sub-100M | no disponible | no disponible | en | varía | HF | No se dispone de datos comparativos en la informacion proporcionada |
 
-| Modelo | Parametros | Contexto | Licencia | Disponibilidad |
-|---|---|---|---|---|
-| Nejtron-1-50M-Instruct-GGUF | 51,9 M | No disponible | Apache-2.0 | GGUF en Hugging Face |
-| Alternativas de la misma categoria | No disponible | No disponible | No disponible | No disponible |
+La model card compara cualitativamente los modelos Base de Nejtron con otros modelos pequenos entrenados en cuentos y con GPT-2 en calidad de historia; no aporta cifras numericas. Para comparativas cuantitativas con alternativas no hay datos disponibles.
 
 ## Limitaciones y advertencias
 
-- Modelo muy pequeno (51,9 M) entrenado sobre historias infantiles y conversaciones simples: no es fiable para razonamiento complejo, codigo, matematicas ni conocimiento factual.
-- Solo ingles: no se declara soporte de otros idiomas.
-- Sin system prompt: no fue entrenado con uno, por lo que no se deben esperar instrucciones de sistema.
-- Riesgo de alucinacion y de perdida de coherencia con cuantizaciones bajas: Q2_0 y Q1_0 estan rotas; IQ1_M e IQ1_S escriben frases pero olvidan su identidad; IQ2_XXS mezcla hechos pequenos.
-- La tabla de tokens se mantiene a mayor precision, por lo que los bits por peso efectivos son superiores a los nominales; esto afecta a la comparacion entre cuantizaciones.
-- Licencia Apache-2.0 para el modelo, pero los datos de entrenamiento TinyStories estan bajo CDLA-Sharing-1.0; conviene revisar las obligaciones de esa licencia si se redistribuyen datos derivados.
-- No hay informacion publicada sobre sesgos, longitud de contexto ni resultados de benchmarks; cualquier uso en produccion deberia validarse empiricamente.
-- Los archivos no anaden el token `<s>` al inicio del prompt, que es como se entreno el modelo; construir prompts manualmente sin respetar el formato `<|user|>...<|end|><|assistant|>` degrada las respuestas.
+- Conocimiento del mundo practicamente nulo: la model card indica que puntua cerca de adivinar en benchmarks estandar (HellaSwag, ARC-Easy, PIQA, BLiMP, LAMBADA).
+- Alucinacion elevada: al ser entrenado solo con cuentos y conversaciones simples, no puede fundamentar hechos reales.
+- Solo ingles: no hay soporte declarado para castellano ni otros idiomas.
+- Cuantizaciones extremas: Q2_0 y Q1_0 estan rotas (ensalada de palabras o repeticion). IQ1_M e IQ1_S escriben frases pero pierden identidad (por ejemplo, se confunden sobre quien es). IQ2_XXS aun conversa pero mezcla hechos pequenos.
+- No usar en produccion para tareas de razonamiento, codigo, matematicas, tool calling ni atencion al cliente real; el chat Instruct esta por detras de otros modelos en evaluacion manual (30 preguntas por modelo).
+- Licencia Apache 2.0: permite uso comercial con atribucion y avisos; es necesario conservar el fichero de licencia.
+- La memoria de ejecucion y las capacidades exactas de contexto no estan documentadas; conviene validar cualquier despliegue antes de usarlo.
 
 ## Enlaces
 
 - Hugging Face (GGUF): https://huggingface.co/Jadro-ML/Nejtron-1-50M-Instruct-GGUF
 - Modelo base: https://huggingface.co/Jadro-ML/Nejtron-1-50M-Instruct
-- Paper de TinyStories: https://arxiv.org/abs/2305.07759
-- Repositorio de llama.cpp: https://github.com/ggml-org/llama.cpp
+- Demo en navegador: https://chat.jadroml.com
+- Paper de referencia (tag `tinystories`): https://arxiv.org/abs/2305.07759
+- Recursos graficos de la model card:
+  - https://huggingface.co/Jadro-ML/Nejtron-1-50M-Instruct-GGUF/resolve/main/assets/nejtron-1-light.webp
+  - https://huggingface.co/Jadro-ML/Nejtron-1-50M-Instruct-GGUF/resolve/main/assets/training-light.png
+  - https://huggingface.co/Jadro-ML/Nejtron-1-50M-Instruct-GGUF/resolve/main/assets/stories-light.png
+  - https://huggingface.co/Jadro-ML/Nejtron-1-50M-Instruct-GGUF/resolve/main/assets/benchmarks-light.png
+  - https://huggingface.co/Jadro-ML/Nejtron-1-50M-Instruct-GGUF/resolve/main/assets/quality_size-light.png

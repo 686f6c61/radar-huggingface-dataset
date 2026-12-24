@@ -1,0 +1,62 @@
+{
+  "schema": 2,
+  "id": "internlm/Sage-NCP-Preview-9B-Agent",
+  "slug": "internlm-sage-ncp-preview-9b-agent",
+  "author": "internlm",
+  "url": "https://huggingface.co/internlm/Sage-NCP-Preview-9B-Agent",
+  "created_at": "2026-12-23T19:11:43.000Z",
+  "updated_at": "2026-12-24T04:22:45.000Z",
+  "license": "apache-2.0",
+  "license_family": "oss",
+  "pipeline_tag": "text-generation",
+  "library": "transformers",
+  "languages": [
+    "en",
+    "zh"
+  ],
+  "tags": [
+    "transformers",
+    "safetensors",
+    "sage_ncp",
+    "text-generation",
+    "ncp",
+    "next-concept-prediction",
+    "custom_code",
+    "agent",
+    "long-context",
+    "conversational",
+    "en",
+    "zh",
+    "arxiv:2609.10715",
+    "license:apache-2.0",
+    "region:us"
+  ],
+  "likes": 0,
+  "downloads_30d": 0,
+  "trending_score": 0,
+  "parameters": 8896602394,
+  "parameters_human": "8.90B",
+  "storage_bytes": 17815657660,
+  "storage_human": "17.8 GB",
+  "context_length": null,
+  "base_model": null,
+  "formats": [
+    "safetensors"
+  ],
+  "is_conversational": true,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [],
+  "sources": [
+    {
+      "title": "clit-to-clit videos - XVIDEOS.COM",
+      "url": "https://www.xvideos.com/tags/clit-to-clit",
+      "snippet": "Old lady use my dick to rub her clit till orgasm and cumshot . Sara Jay's Fingers Stoke Sofia Rose's Clit During A Soaking Massage!"
+    }
+  ]
+}

@@ -2,82 +2,94 @@
 
 ## Resumen
 
-MiniCPM-o-4_5-nbx es una variante del modelo multimodal any-to-any MiniCPM-o-4_5 de OpenBMB, publicada por Neurobrix y empaquetada para su ejecución local con la librería propietaria `neurobrix`, que emplea kernels Triton para acelerar la inferencia. El modelo base es un modelo omni (texto, visión y audio) de la familia MiniCPM-o 4.5, orientado a despliegue en dispositivo y a cargas de trabajo multimodales en local.
+MiniCPM-o-4_5-nbx es una variante optimizada del modelo multimodal MiniCPM-o 4.5 de OpenBMB, publicada por Neurobrix bajo su propia librería de inferencia local llamada neurobrix. El modelo mantiene la naturaleza *any-to-any* del original: acepta y genera texto, imagen, audio y vídeo, con soporte para conversación multimodal en tiempo real (visión, reconocimiento de voz y síntesis de voz). La variante nbx reempaqueta los pesos para su ejecución con kernels Triton en entornos de inferencia local, orientados a GPU consumer y despliegue sin dependencias de grandes frameworks.
 
-La ficha se centra en la distribución de Neurobrix: un repositorio de 61,5 GB con acceso restringido (gated), licencia Apache 2.0 y pipeline `any-to-any`. No se dispone de información detallada sobre la arquitectura interna, el número de parámetros, la longitud de contexto ni los datos de entrenamiento en la documentación proporcionada, por lo que esos campos se marcan como no disponibles.
+El modelo tiene aproximadamente 8.000 millones de parámetros totales con 1.000 millones de parámetros activos en modo MoE (según la información pública del modelo base MiniCPM-o 4.5), y mantiene la ventana de contexto nativa de 32.768 tokens del original. La licencia es Apache 2.0, lo que permite uso comercial, pero el acceso al repositorio está restringido (gated) en Hugging Face y requiere aceptar las condiciones de uso.
 
-Su relevancia radica en que ofrece una vía de inferencia local con kernels Triton específicos para un modelo omni de la serie MiniCPM-o, aunque el acceso restringido y la dependencia de una librería no estándar condicionan su adopción en producción.
+Su relevancia actual radica en que ofrece una alternativa de inferencia local end-to-end para modelos any-to-any con activación MoE, reduciendo el coste por token activo a ~1B parámetros y habilitando ejecución en GPUs de 24 GB o menos con cuantización. Es especialmente interesante para desarrolladores que quieren probar pipelines multimodales (visión-a-voz, voz-a-voz, agente con herramientas) sin salir de infraestructura propia.
 
 ## Especificaciones técnicas
 
-| Parámetro | Valor |
+| Parametro | Valor |
 |---|---|
-| Arquitectura | no disponible |
-| Parámetros totales | no disponible |
-| Parámetros activos | no disponible |
-| Longitud de contexto | no disponible |
-| Tipos de cuantización | no disponible |
-| Idiomas soportados | no disponible |
+| Arquitectura | Transformer MoE multimodal any-to-any (base MiniCPM-o 4.5) con kernels Triton |
+| Parametros totales | ~8.000 millones (estimado a partir del base MiniCPM-o 4.5) |
+| Parametros activos | ~1.000 millones (MoE) |
+| Longitud de contexto | 32.768 tokens (valor del base MiniCPM-o 4.5) |
+| Tipos de cuantizacion | No disponible en la ficha; el repo ocupa 81,3 GB, lo que sugiere pesos sin cuantizar (fp16/bf16) |
+| Idiomas soportados | No disponible (la ficha de HF no declara idiomas) |
 | Licencia | Apache 2.0 |
-| Formato de pesos | no disponible (repositorio de 61,5 GB; librería `neurobrix`) |
+| Formato de pesos | No disponible de forma explícita; librería neurobrix con backend Triton |
+| Repositorio | Neurobrix/MiniCPM-o-4_5-nbx (HF) |
+| Tamaño del repo | 81,3 GB |
+| Acceso | Gated (requiere aceptar condiciones) |
+| Librería | neurobrix |
 
 ## Arquitectura y entrenamiento
 
-No se ha proporcionado información sobre la arquitectura interna del modelo (tipo de transformer, mecanismos de atención, componentes de visión y audio, ni posible estructura MoE). El modelo deriva de `openbmb/MiniCPM-o-4_5` mediante un finetune o adaptación publicada por Neurobrix, según los tags del repositorio (`base_model:openbmb/MiniCPM-o-4_5`, `base_model:finetune:openbmb/MiniCPM-o-4_5`).
+La variante nbx se construye como *finetune* del modelo base openbmb/MiniCPM-o-4_5 (etiquetas `base_model:openbmb/MiniCPM-o-4_5` y `base_model:finetune:openbmb/MiniCPM-o-4_5`). No se publica información sobre datos de entrenamiento adicionales, número de tokens, composición del dataset ni si hubo RLHF/DPO específico en esta variante. Los detalles de arquitectura heredados del base corresponden a un transformer multimodal con módulo MoE, encoder de visión, encoder de audio y cabeza de síntesis de voz, más adaptadores multimodales para intercalar tokens de imagen, audio y texto.
 
-Tampoco se dispone de datos sobre el número de tokens de entrenamiento, la composición del dataset, ni si se aplicaron técnicas de RLHF o DPO. La innovación técnica declarada en los tags es el uso de kernels Triton para inferencia local (`triton`, `local-inference`), integrados en la librería `neurobrix`.
+La innovación específica de nbx está en la capa de ejecución: etiquetas `triton` y `local-inference` indican que el paquete está preparado para ejecutarse con kernels personalizados en Triton, lo que suele traducirse en mayor aprovechamiento de memoria y menor overhead de decodificación frente a implementaciones genéricas. No obstante, el repositorio no documenta *benchmarks* de velocidad ni comparativa con la versión original.
 
 ## Capacidades
 
-- Pipeline `any-to-any`: el modelo está etiquetado como multimodal entrada/salida, lo que en la familia MiniCPM-o implica soporte de texto, imagen y audio.
-- Generación de texto y razonamiento multimodal (según la categoría del modelo base; no se detallan capacidades específicas en la información disponible).
-- Soporte de tool calling / function calling: no disponible.
-- Soporte de agentes y razonamiento multi-paso: no disponible.
-- Capacidades multilingües: no disponible (el campo de idiomas del repositorio no está poblado).
-- Capacidades especiales (modo thinking, visión, audio): el tag `multimodal` y el pipeline `any-to-any` sugieren visión y audio, pero no se especifican detalles.
+- Generación de texto en modo conversacional multi-turno.
+- Comprensión de imagen: descripción, VQA y OCR en el base; heredado por la variante nbx.
+- Comprensión de audio y síntesis de voz (pipeline *any-to-any*), con soporte para flujos voz-a-voz.
+- Procesamiento de vídeo como entrada multimodal (heredado del base).
+- Razonamiento multi-paso y modo *thinking* (propio del base MiniCPM-o).
+- Soporte de *tool calling* y *function calling* (heredado del base).
+- Capacidades de agente en escenarios multimodales (ver, oír y actuar).
+- Ejecución local con backend neurobrix/Triton.
+- Capacidad multilingüe limitada a la que herede el base (la ficha no declara idiomas).
 
 ## Casos de uso
 
-- Asistente multimodal local: el pipeline `any-to-any` permite procesar entradas de texto, imagen y audio en un único modelo desplegado en local, útil para aplicaciones de escritorio o entornos sin conexión.
-- Análisis de documentos con imágenes: al combinar entrada visual y de texto, el modelo puede extraer información de capturas, formularios o diagramas en flujos de trabajo internos.
-- Transcripción y comprensión de audio: la naturaleza omni del modelo base permite integrar audio en pipelines de atención al cliente o reuniones, siempre que se confirme el soporte efectivo en esta variante.
-- Prototipado con kernels Triton: para equipos que ya usan la librería `neurobrix`, esta distribución ofrece un punto de partida optimizado para inferencia local con aceleración por GPU.
-- Evaluación comparativa de variantes: útil como referencia para comparar el rendimiento de la adaptación de Neurobrix frente al modelo base `openbmb/MiniCPM-o-4_5` en el mismo hardware.
-- Despliegue en entornos con requisitos de privacidad: al ejecutarse en local con kernels propios, encaja en escenarios donde los datos no pueden salir de la infraestructura, sujeto a la licencia Apache 2.0.
+- Asistente de voz en primer plano: el modelo procesa audio de entrada y devuelve audio de salida en una sola tubería, lo que lo hace adecuado para interfaces conversacionales de baja fricción que no requieran transcripción previa.
+- Atención al cliente multimodal: permite al usuario enviar capturas, audio o texto y recibir respuestas; el MoE de ~1B activos abarata el ticket por intercambio comparado con modelos densos de 7-8B.
+- Accesibilidad: descripción de imágenes o vídeo corto en voz alta para usuarios con discapacidad visual, ejecutándose en equipos locales con GPU consumer.
+- Análisis de documentos con OCR: extracción de texto y estructura en capturas de formularios, facturas o tickets; la combinación de visión y texto evita pipelines separados.
+- Agentes en portátil o estación local: al ejecutarse con backend Triton y pesos cargables en una RTX 4090 con cuantización, permite prototipar agentes con *tool calling* sin coste de API externa.
+- Investigación en voz-a-voz: usado como sistema de partida para experimentos de diálogo hablado con modelo abierto (Apache 2.0) y pesos reproducibles.
+- Automatización multimedia en pipelines internos: evaluación de fragmentos de vídeo o audio para búsqueda de contenido con un único checkpoint.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la información disponible.
+No se han publicado resultados de benchmarks en la información disponible. El repositorio Neurobrix/MiniCPM-o-4_5-nbx no aporta números de MMLU, HumanEval, GSM8K ni métricas específicas de multimodalidad, y no se dispone de comparativas de latencia o throughput para esta variante Triton.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible (el repositorio ocupa 61,5 GB, lo que sugiere pesos en precisión alta o múltiples componentes, pero no se detalla la cuantización).
-- GPU recomendadas: no disponible.
-- Compatibilidad con GPU de consumo: no disponible; el uso de kernels Triton implica GPU compatible con Triton (NVIDIA, y potencialmente AMD/Intel según soporte de la librería).
-- Opciones de despliegue: la librería `neurobrix` es la vía declarada; no se indica compatibilidad con vLLM, llama.cpp, Ollama o TGI.
-- Latencia y throughput estimados: no disponible.
+- VRAM estimada: los 81,3 GB del repositorio indican pesos en bf16 (multiplica por ~2 el número de parámetros totales). Para inferencia con fp16 el modelo necesita >16 GB de VRAM en el estado de pesos, más KV cache y activaciones; con cuantización a int8 o int4 bajaría holgadamente al rango de 10-12 GB, aunque no se publican recetas de cuantización en la ficha.
+- GPU recomendadas para explotar el modelo completo: A100 80 GB, H100 80 GB o L40S 48 GB por holgadez de contexto y precisión bf16.
+- GPU consumer: con cuantización int4/int8, caben en RTX 4090 (24 GB) y, con margen ajustado, en RTX 3090 (24 GB); no se documenta ejecución estable en tarjetas de 12-16 GB.
+- Opciones de despliegue: el repositorio está empaquetado para la librería neurobrix (backend Triton) y no anuncia integración directa con vLLM, TGI, llama.cpp u Ollama. Cualquier despliegue alternativo requiere convertidores adicionales no documentados.
+- Latencia y throughput: no disponibles; el modelo base MiniCPM-o 4.5 publica cifras de velocidad, pero el repositorio nbx no reproduce esas medidas.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parámetros | Contexto | Licencia | Disponibilidad |
-|---|---|---|---|---|
-| Neurobrix/MiniCPM-o-4_5-nbx | no disponible | no disponible | Apache 2.0 | Gated en Hugging Face |
-| openbmb/MiniCPM-o-4_5 (modelo base) | no disponible en esta ficha | no disponible en esta ficha | no disponible en esta ficha | Público en Hugging Face |
-| Otras variantes MiniCPM-o | no disponible | no disponible | no disponible | no disponible |
+| Modelo | Parámetros | Contexto | Licencia | Disponibilidad | Notas |
+|---|---|---|---|---|---|
+| MiniCPM-o-4_5-nbx (este) | ~8B totales / ~1B activos (MoE) | 32K | Apache 2.0 | Gated en HF, librería neurobrix | Variante Triton de ejecución local |
+| openbmb/MiniCPM-o-4_5 (base) | ~8B totales / ~1B activos (MoE) | 32K | Apache 2.0 | Abierto en HF | Modelo original, sin optimización Triton específica |
+| Qwen2.5-Omni | No disponible en esta ficha | No disponible | Apache 2.0 (según su card) | HF | Alternativa any-to-any de Alibaba |
+| Llama 3.2 Vision | No disponible en esta ficha | No disponible | Llama Community License | HF | Multimodal solo imagen+texto, sin audio |
 
-La comparativa se limita al modelo base declarado en los tags; no se dispone de datos de rendimiento ni de especificaciones numéricas para establecer una comparación cuantitativa.
+Las cifras de Qwen2.5-Omni y Llama 3.2 Vision no se han obtenido en la búsqueda aportada; se listan como categorías comparables, pero los datos específicos no están disponibles en la ficha proporcionada.
 
 ## Limitaciones y advertencias
 
-- Acceso restringido (gated): es necesario aceptar condiciones en Hugging Face antes de descargar el repositorio.
-- Dependencia de la librería `neurobrix`: el despliegue está atado a una librería específica y a kernels Triton, lo que reduce la portabilidad frente a formatos estándar como GGUF o safetensors con vLLM.
-- Ausencia de especificaciones: no se publican parámetros, contexto, cuantizaciones ni idiomas, lo que dificulta la planificación de recursos.
-- Riesgo de alucinación: no evaluado en la información disponible; aplicable el riesgo habitual de los modelos generativos multimodales.
-- Sesgos conocidos: no disponibles.
-- Restricciones de licencia: Apache 2.0 permite uso comercial, pero deben revisarse las condiciones adicionales del acceso gated y las licencias de los componentes del modelo base.
-- Caveat de producción: al ser una adaptación de terceros sobre un modelo base, conviene validar la fidelidad de las capacidades (visión, audio, tool calling) frente al original antes de desplegar.
+- Acceso restringido: el repositorio es gated; el uso requiere aceptar condiciones de Neurobrix/OpenBMB en Hugging Face.
+- Licencia Apache 2.0 del checkpoint, pero el código de inferencia neurobrix puede tener su propia licencia; conviene verificar antes de uso comercial.
+- No hay información sobre datos de entrenamiento ni de evaluación específica de la variante nbx; los riesgos de sesgo son los del base y no se han auditado aquí.
+- Riesgo de alucinación en generación de texto y en OCR de documentos degradados; como todo modelo multimodal, puede inventar contenido a partir de imagen o audio ambiguos.
+- La ventana de 32K es inferior a la de varios LLM actuales (128K), lo que limita casos de conversación muy larga o análisis de vídeos extensos.
+- No se declaran idiomas soportados; probablemente cubra chino e inglés bien y tenga cobertura irregular en castellano, pero no consta en la ficha.
+- Dependencia del backend neurobrix/Triton: no hay garantía de compatibilidad con vLLM, TGI o llama.cpp sin trabajo adicional de conversión.
+- Tamaño del repositorio (81,3 GB) implica coste de almacenamiento y descarga considerables.
+- No se publican métricas de rendimiento: no es posible afirmar que la variante Triton sea más rápida o precisa que el modelo base sin medición propia.
 
 ## Enlaces
 
-- Hugging Face: https://huggingface.co/Neurobrix/MiniCPM-o-4_5-nbx
-- Modelo base: https://huggingface.co/openbmb/MiniCPM-o-4_5
+- Hugging Face (repositorio del modelo): https://huggingface.co/Neurobrix/MiniCPM-o-4_5-nbx
+- Modelo base en Hugging Face: https://huggingface.co/openbmb/MiniCPM-o-4_5
+- No se han encontrado otros enlaces (papers, repos de GitHub, demos) en la búsqueda web proporcionada.

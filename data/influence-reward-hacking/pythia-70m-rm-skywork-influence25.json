@@ -1,0 +1,41 @@
+{
+  "schema": 2,
+  "id": "influence-reward-hacking/pythia-70m-rm-skywork-influence25",
+  "slug": "influence-reward-hacking-pythia-70m-rm-skywork-influence25",
+  "author": "influence-reward-hacking",
+  "url": "https://huggingface.co/influence-reward-hacking/pythia-70m-rm-skywork-influence25",
+  "created_at": "2026-12-24T01:53:00.000Z",
+  "updated_at": "2026-12-24T01:53:02.000Z",
+  "license": null,
+  "license_family": "unknown",
+  "pipeline_tag": null,
+  "library": null,
+  "languages": [],
+  "tags": [
+    "safetensors",
+    "gpt_neox",
+    "region:us"
+  ],
+  "likes": 0,
+  "downloads_30d": 0,
+  "trending_score": 0,
+  "parameters": 44671488,
+  "parameters_human": "44.7M",
+  "storage_bytes": 89351576,
+  "storage_human": "89 MB",
+  "context_length": null,
+  "base_model": null,
+  "formats": [
+    "safetensors"
+  ],
+  "is_conversational": false,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [],
+  "sources": []
+}

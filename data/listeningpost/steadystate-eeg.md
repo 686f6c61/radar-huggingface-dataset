@@ -2,96 +2,98 @@
 
 ## Resumen
 
-SteadyState EEG es un artefacto de investigación publicado por Listening Post que agrupa cabezales de clasificación adaptados por sujeto para cuatro codificadores de EEG congelados (`cbramod`, `cbramod-lejepa`, `labram` y `universal-brain`). No es un modelo de lenguaje ni un modelo generativo: es un conjunto de *bundles* que contienen los parámetros necesarios para adaptar un codificador de EEG preentrenado a un nuevo sujeto en CPU en menos de un segundo, sin reentrenar el codificador.
+`listeningpost/steadystate-eeg` es el repositorio v0.1 de referencia de SteadyState, un conjunto de bundles de calibración y control conformal de riesgo en línea (online conformal risk control) construidos sobre encoders de EEG congelados. Lo desarrolla Listening Post y no entrena un modelo fundacional desde cero: los bundles se ajustan sobre las embeddings de encoders preentrenados de terceros (CBraMod, LaBraM y universal-brain-base) para tareas de detección de crisis epilépticas y clasificación de fases de sueño.
 
-El método resuelve un problema concreto de los modelos fundacionales de bioseriales: los cabezales poblacionales pierden las clases raras (crisis epilépticas, fase N1 del sueño) al hacer un ajuste ingenuo por sujeto. SteadyState ajusta una corrección, la evalúa clase por clase sobre una porción posterior de los datos del propio sujeto y solo la aplica si ninguna clase empeora; después, un control conformal online (Mondrian, condicional por clase) vigila la deriva de la distribución.
+El repositorio se mantiene únicamente por compatibilidad con la librería `listeningpost-steadystate==0.1.0`; los bundles activos viven ahora en un repositorio por encoder, agrupados en la colección SteadyState. El artefacto ocupa 0.0 GB, no tiene descargas registradas y fue creado en diciembre de 2026, lo que evidencia que es un paquete ligero de pesos ajustados y estadísticas de cohorte, no un modelo de pesos masivos.
 
-Es relevante porque demuestra que la adaptación personalizada de codificadores de EEG puede hacerse con presupuestos de cómputo mínimos (bundles de 0,17 MB a 2,4 MB, más un codificador LeJEPA de ~20 MB) y con garantías de calibración, sobre tareas públicas de PhysioNet (detección de crisis en CHB-MIT y estadificación del sueño en Sleep-EDF). El repositorio se declara explícitamente como artefacto de investigación, no como dispositivo médico.
+Su relevancia radica en la combinación de dos ideas: encoders congelados (lo que abarata el ajuste y hace viable la CPU) y predicción conformal con control de riesgo en línea (lo que aporta garantías de cobertura y calibración bajo deriva de distribución). El propio autor advierte que es un artefacto de investigación, no un dispositivo médico, evaluado retrospectivamente sobre conjuntos de datos públicos.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Cabezal lineal de clasificación (M0) sobre embeddings congelados de codificadores transformer de EEG (CBraMod, LaBraM, universal-brain); adaptación por sujeto con patch anclado y control conformal Mondrian |
-| Parametros totales | No disponible como cifra única; los bundles por tarea ocupan 0,17 MB (CBraMod, LaBraM) y 2,38-2,39 MB (universal-brain); el codificador LeJEPA adaptado pesa 19,72 MB |
-| Parametros activos | No aplica (no es MoE) |
-| Longitud de contexto | No disponible; las ventanas de entrada son de 8 s (detección de crisis) y 30 s (estadificación del sueño) |
-| Tipos de cuantizacion | No disponible; pesos en safetensors (presumiblemente fp32/fp16, no especificado) |
-| Idiomas soportados | No aplica (señales EEG, no texto) |
-| Licencia | `other` / `per-folder`: BSD-3-Clause en `cbramod/`, `cbramod-lejepa/` y `labram/`; CC BY-NC 4.0 en `universal-brain/` (solo investigación y uso no comercial) |
-| Formato de pesos | safetensors (`model.safetensors`, `encoder.safetensors`, `patch.safetensors`) |
+| Arquitectura | Encoders de EEG congelados (CBraMod, LaBraM, universal-brain-base) + capa de calibración conformal ajustada |
+| Parametros totales | No disponible (el repo pesa 0.0 GB; solo contiene pesos ajustados y estadísticas de referencia) |
+| Parametros activos | No aplica (no es un modelo MoE) |
+| Longitud de contexto | No disponible (depende de la ventana de cada encoder subyacente) |
+| Tipos de cuantizacion | No disponible |
+| Idiomas soportados | No aplica (entrada de señales EEG, no texto) |
+| Licencia | Per-folder: `bsd-3-clause` (cbramod/, labram/), `bsd-3-clause` (cbramod-lejepa/), `cc-by-nc-4.0` (universal-brain/, solo uso no comercial) |
+| Formato de pesos | Safetensors |
 
 ## Arquitectura y entrenamiento
 
-El repositorio no entrena un modelo desde cero: contiene los *reference bundles* derivados de cuatro codificadores de EEG preentrenados (`braindecode/cbramod-pretrained`, `braindecode/labram-pretrained` y `facebook/universal-brain-base`). Cada bundle de tarea incluye el cabezal poblacional `m0_weight` `[C, D]` y `m0_bias` `[C]` ajustado sobre toda la cohorte de referencia; la estandarización `ref_mean`/`ref_std` `[D]` que se aplica a la salida del codificador antes de normalizar; la matriz de segundos momentos encogida `c_anchor` `[D, D]` hacia la que se contrae el patch anclado; y `mondrian_warm_scores_<class>` `[250]`, un resumen de cuantiles de puntuaciones de no conformidad *out-of-fold* por clase que inicializa el controlador condicional por clase.
+SteadyState no entrena un encoder propio. Toma encoders publicados y congelados —`braindecode/cbramod-pretrained`, `braindecode/labram-pretrained` y `facebook/universal-brain-base`— y sobre esas representaciones ajusta una capa de calibración con predicción conformal y control de riesgo en línea, pensada para ejecutarse en CPU y con comportamiento fail-closed (ante incertidumbre, el sistema rechaza la predicción en lugar de emitirla). La variante `cbramod-lejepa/` añade un preentrenamiento auto-supervisado Good-View LeJEPA sobre el encoder CBraMod.
 
-La dimensión de embedding es D = 200 para CBraMod y LaBraM, y D = 768 para universal-brain. La cohorte de referencia para detección de crisis en CHB-MIT es de 23 pacientes y 426.851 ventanas de 8 s (CBraMod) o 24 pacientes y 437.491 ventanas (LaBraM y universal-brain); para estadificación del sueño en Sleep-EDF, 75 sujetos y 192.620 ventanas de 30 s. El codificador `cbramod-lejepa/encoder.safetensors` (19,72 MB, sha256 `aae7d936171c...`) se adapta con aprendizaje autosupervisado LeJEPA de vista buena sobre 447 sujetos de EEG sin etiquetar (OpenNeuro CC0 + CinC 2018).
-
-La innovación técnica principal es el mecanismo de rechazo: el patch por sujeto se ajusta sobre ventanas tempranas, se certifica clase por clase sobre ventanas posteriores del mismo sujeto y solo sustituye al cabezal poblacional si ninguna clase empeora. La carga falla en cerrado (`Refused`) ante tensores ausentes, formas incorrectas, valores no finitos o esquemas desconocidos.
+Los bundles se ajustan sobre embeddings de dos conjuntos de datos públicos de PhysioNet: CHB-MIT Scalp EEG (EEG de cuero cabelludo pediátrico con anotaciones de crisis, casos chb01 a chb24) y Sleep-EDF Expanded (75 sujetos, dos noches cada uno, staging de sueño). El preentrenamiento auto-supervisado de `cbramod-lejepa/` utiliza además 249 PSG sin etiquetar del Challenge PhysioNet/CinC 2018 y los conjuntos open resting EEG de OpenNeuro `ds004504` y `ds003775` (CC0 1.0). No se redistribuyen grabaciones, embeddings por ventana ni datos por sujeto: solo pesos ajustados y estadísticas resumen de la cohorte de referencia.
 
 ## Capacidades
 
-- Clasificación de crisis epilépticas en ventanas de 8 s (clases `non_seizure`, `seizure`), con `seizure` marcada como clase crítica.
-- Estadificación del sueño en ventanas de 30 s (clases `Wake`, `N1` crítica, `N2`, `N3`, `REM`).
-- Adaptación por sujeto en CPU en menos de un segundo, sin reentrenar el codificador.
-- Certificación clase por clase del patch antes de aplicarlo, con rechazo si alguna clase empeora.
-- Control conformal online condicional por clase (Mondrian) para detectar deriva de la distribución.
-- Extracción de embeddings de EEG mediante `steadystate.encoders.embed_eeg` con los codificadores `cbramod`, `cbramod-lejepa` o `labram`.
-- Carga segura de patches mediante `steadystate.read_patch()`, que rechaza patches que no superaron su puerta de validación.
-- No dispone de generación de texto, razonamiento, código, visión, tool calling ni capacidades multilingües: es un pipeline de clasificación de señales.
+- Detección de crisis epilépticas (seizure detection) sobre señales EEG de cuero cabelludo.
+- Clasificación de fases de sueño (sleep staging) a partir de registros de sueño.
+- Predicción conformal con conjuntos de predicción y garantías de cobertura.
+- Calibración de riesgo en línea y comportamiento fail-closed ante entradas fuera de distribución.
+- Inferencia en CPU sobre encoders congelados, sin reentrenamiento del backbone.
+- Ejecución sobre streams EEG grabados (existe un Space interactivo de replay).
+- No dispone de generación de texto, visión, audio, tool calling ni capacidades multilingües: la entrada es señal fisiológica.
 
 ## Casos de uso
 
-- Detección retrospectiva de crisis epilépticas en registros de monitorización: se extraen embeddings de ventanas de 8 s con CBraMod o LaBraM y se aplica el bundle `chb-mit-seizure`, adaptándolo por paciente con ventanas tempranas y certificándolo con ventanas posteriores para no degradar la sensibilidad a crisis.
-- Estadificación del sueño en estudios de polisomnografía: el bundle `sleep-edf-staging` clasifica ventanas de 30 s en cinco fases y protege específicamente la clase N1, la más propensa a perderse en ajustes ingenuos por sujeto.
-- Investigación en modelos fundacionales de bioseriales: el repositorio sirve como línea base reproducible para comparar codificadores (CBraMod, CBraMod-LeJEPA, LaBraM, universal-brain) bajo el mismo protocolo de adaptación y calibración.
-- Sistemas de monitorización con control de deriva: el controlador conformal Mondrian condicional por clase permite vigilar la fiabilidad de las predicciones a lo largo de un flujo continuo de EEG y detectar cambios de distribución.
-- Evaluación de calibración en clases raras: los resúmenes `mondrian_warm_scores_<class>` permiten inicializar el controlador de forma que una clase con pocas ventanas de calibración no se abstenga por defecto, útil en estudios con eventos poco frecuentes.
-- Prototipado en entornos sin GPU: al requerir solo CPU y menos de un segundo por adaptación, el método encaja en validaciones rápidas de cohortes pequeñas o en entornos de laboratorio con recursos limitados.
-- Auditoría de licencias en pipelines mixtos: la separación por carpetas permite usar los bundles BSD-3 en contextos comerciales y reservar `universal-brain/` (CC BY-NC 4.0) a investigación no comercial.
+- Monitorización retrospectiva de crisis: usar el bundle CBraMod para generar predicciones calibradas sobre registros CHB-MIT y comparar con las anotaciones clínicas, aprovechando la salida conformal para cuantificar falsos negativos.
+- Pipeline de investigación en epilepsia: integrar la librería `steadystate` en cuadernos de análisis para obtener predicciones con cobertura garantizada sin ajustar el encoder.
+- Staging de sueño en estudios de cohorte: aplicar el bundle CBraMod-LeJEPA sobre registros Sleep-EDF para clasificar fases con umbrales calibrados.
+- Detección de deriva en producción de señales: el control de riesgo en línea permite fijar un nivel de error objetivo y detectar cuándo la señal se aparta de la distribución de calibración (fail-closed).
+- Reproducción de benchmarks de EEG: el Space de replay permite reproducir exactamente las ventanas de evaluación sobre streams grabados, útil para auditorías metodológicas.
+- Evaluación de transferencia entre encoders: comparar CBraMod, LaBraM y universal-brain sobre la misma cohorte para decidir qué backbone usar en un estudio nuevo.
+- Docencia y prototipado: al caber en CPU y no requerir reentrenamiento, sirve para introducir calibración conformal en señales biomédicas en entornos con hardware limitado.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible. La model card describe el protocolo (cohortes de referencia, número de ventanas, certificación clase por clase y control conformal) pero no incluye cifras de exactitud, sensibilidad, F1 ni cobertura conformal.
+No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible de forma explícita; los bundles ocupan entre 0,17 MB y 2,4 MB y el codificador LeJEPA 19,72 MB, por lo que la huella de memoria es mínima.
-- GPU recomendadas: no se especifican; el método está diseñado para ejecutarse en CPU.
-- Cabe en GPU de consumo: sí, con holgura, aunque no es necesario; la adaptación se hace en CPU.
-- Opciones de despliegue: paquete `listeningpost-steadystate` (con extra `[biosignal]` para extracción de embeddings), script `scripts/01_extract_embeddings.py` y carga directa de safetensors mediante `SteadyStateHead.from_pretrained`. No se mencionan vLLM, llama.cpp, Ollama ni TGI, que no aplican a este tipo de modelo.
-- Latencia y throughput: la adaptación por sujeto se completa en CPU en menos de un segundo según la model card; no se proporcionan cifras de throughput.
+- VRAM estimada: no disponible; los bundles están diseñados para ejecución en CPU y el repositorio pesa 0.0 GB, por lo que se espera un consumo de memoria muy reducido.
+- GPU recomendadas: no aplica; el ajuste y la inferencia se plantean en CPU sobre encoders congelados.
+- Compatibilidad con GPU de consumo: sí, en el sentido de que no se requiere GPU; queda fuera de la especificación si los encoders subyacentes se ejecutan en GPU.
+- Opciones de despliegue: librería `steadystate` (`listeningpost-steadystate==0.1.0`), Space de Hugging Face de replay y repositorios por encoder.
+- Latencia y throughput: no disponibles.
 
 ## Comparativa con modelos similares
 
-| Modelo | Tipo | Parametros / tamano | Contexto / ventana | Licencia | Disponibilidad |
+| Modelo | Backbone | Tarea | Contexto | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| SteadyState EEG (`cbramod/`, `labram/`) | Bundles de adaptación sobre codificadores congelados | 0,17 MB por tarea | Ventanas de 8 s y 30 s | BSD-3-Clause | Hugging Face + GitHub |
-| SteadyState EEG (`universal-brain/`) | Bundles de adaptación sobre codificador congelado | 2,38-2,39 MB por tarea | Ventanas de 8 s y 30 s | CC BY-NC 4.0 | Hugging Face + GitHub |
-| CBraMod pretrained (`braindecode/cbramod-pretrained`) | Codificador de EEG | No disponible | No disponible | BSD-3-Clause | Hugging Face |
-| LaBraM pretrained (`braindecode/labram-pretrained`) | Codificador de EEG | No disponible | No disponible | BSD-3-Clause | Hugging Face |
-| universal-brain-base (`facebook/universal-brain-base`) | Codificador de EEG | No disponible | No disponible | CC BY-NC 4.0 | Hugging Face |
+| `listeningpost/steadystate-eeg` (este) | CBraMod, LaBraM, universal-brain | Crisis y sueño con calibración conformal | No disponible | Per-folder (BSD-3 / CC BY-NC 4.0) | Hub, repo v0.1 |
+| `listeningpost/steadystate-eeg-cbramod` | CBraMod | Igual que este, solo CBraMod | No disponible | BSD-3-Clause | Hub |
+| `listeningpost/steadystate-eeg-labram` | LaBraM | Igual que este, solo LaBraM | No disponible | BSD-3-Clause | Hub |
+| `listeningpost/steadystate-eeg-universal-brain` | universal-brain-base | Igual que este, solo universal-brain | No disponible | CC BY-NC 4.0 | Hub |
 
-La comparación con alternativas de la misma categoría (cabezales de clasificación de EEG adaptados por sujeto con calibración conformal) no está disponible en la información proporcionada.
+No es un modelo fundacional autónomo, sino un paquete de calibración: la comparación con modelos generales de texto o imagen no es homogénea y, por ello, se compara contra sus propios hermanos de colección.
 
 ## Limitaciones y advertencias
 
-- Artefacto de investigación, no dispositivo médico: la model card indica explícitamente que no está aprobado para uso clínico y que el benchmark es retrospectivo sobre conjuntos de datos públicos.
-- Licencias heterogéneas por carpeta: `universal-brain/` es CC BY-NC 4.0 y restringe el uso comercial; solo `cbramod/`, `cbramod-lejepa/` y `labram/` son BSD-3-Clause. Hay que comprobar la carpeta antes de usar un bundle.
-- Dependencia del codificador: los bundles requieren los embeddings del codificador correspondiente (D = 200 o D = 768); no son autónomos.
-- Riesgo de alucinación no aplica (no es un modelo generativo), pero sí existe riesgo de falsos negativos en clases raras si la certificación por sujeto no dispone de suficientes ventanas representativas.
-- Sesgos conocidos: no disponibles en la información proporcionada; las cohortes de referencia (CHB-MIT, Sleep-EDF) pueden no representar poblaciones clínicas diversas.
-- Limitaciones de contexto: las ventanas de entrada están fijas en 8 s (crisis) y 30 s (sueño); no se documenta soporte para secuencias más largas.
-- Carga en cerrado: tensores ausentes, formas incorrectas, valores no finitos o esquemas desconocidos provocan `Refused`; los pipelines deben manejar esta excepción.
-- El repositorio tiene 0 descargas y 1 like en el momento de la consulta, lo que sugiere una validación comunitaria muy limitada.
-- No se han publicado resultados de benchmarks en la información disponible, por lo que no es posible evaluar el rendimiento frente a alternativas.
+- Es un artefacto de investigación, no un dispositivo médico; no está aprobado para uso clínico.
+- Evaluación exclusivamente retrospectiva sobre conjuntos de datos públicos (CHB-MIT, Sleep-EDF, CinC 2018, OpenNeuro ds004504 y ds003775).
+- La licencia es no uniforme por carpeta: `universal-brain/` es CC BY-NC 4.0 y prohíbe el uso comercial; el resto es BSD-3-Clause.
+- El propio repositorio está marcado como layout v0.1 obsoleto: para trabajo nuevo debe usarse la colección SteadyState por encoder.
+- Riesgo de sobreajuste a la cohorte de referencia: las estadísticas de calibración provienen de un número limitado de sujetos y hospitales.
+- Al operar en modo fail-closed, puede rechazar predicciones válidas cuando la señal se aparta de la distribución de calibración.
+- No existen garantías de sesgo ni evaluación demográfica publicada en la información disponible.
+- El seguimiento de citación de los datasets es obligatorio al reutilizar los bundles.
+- No se han publicado benchmarks de rendimiento, por lo que no es posible verificar su precisión frente a alternativas.
 
 ## Enlaces
 
-- Hugging Face: https://huggingface.co/listeningpost/steadystate-eeg
-- Código (Apache-2.0): https://github.com/ListeningPost/steadystate
-- Codificador CBraMod: https://huggingface.co/braindecode/cbramod-pretrained
-- Codificador LaBraM: https://huggingface.co/braindecode/labram-pretrained
-- Codificador universal-brain: https://huggingface.co/facebook/universal-brain-base
-- Conjunto de datos CHB-MIT: no disponible como enlace en la información proporcionada
-- Conjunto de datos Sleep-EDF: no disponible como enlace en la información proporcionada
+- Repositorio Hugging Face: https://huggingface.co/listeningpost/steadystate-eeg
+- CBraMod bundle: https://huggingface.co/listeningpost/steadystate-eeg-cbramod
+- CBraMod-LeJEPA bundle: https://huggingface.co/listeningpost/steadystate-eeg-cbramod-lejepa
+- LaBraM bundle: https://huggingface.co/listeningpost/steadystate-eeg-labram
+- universal-brain bundle: https://huggingface.co/listeningpost/steadystate-eeg-universal-brain
+- Colección SteadyState: https://huggingface.co/collections/listeningpost/steadystate-6b21790fd4a8efac09ec80f8
+- Space interactivo: https://huggingface.co/spaces/sethington/steadystate
+- Código: https://github.com/ListeningPost/steadystate
+- `braindecode/cbramod-pretrained`: https://huggingface.co/braindecode/cbramod-pretrained
+- `braindecode/labram-pretrained`: https://huggingface.co/braindecode/labram-pretrained
+- `facebook/universal-brain-base`: https://huggingface.co/facebook/universal-brain-base
+- OpenNeuro `ds004504`: doi:10.18112/openneuro.ds004504
+- OpenNeuro `ds003775`: doi:10.18112/openneuro.ds003775

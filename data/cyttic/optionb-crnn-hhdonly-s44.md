@@ -2,84 +2,97 @@
 
 ## Resumen
 
-optionb-crnn-hhdonly-s44 es un modelo de reconocimiento optico de caracteres (OCR) de lineas de texto manuscrito, desarrollado por el autor cyttic y publicado en Hugging Face bajo licencia MIT. Se trata de una red neuronal convolucional recurrente (CRNN) con capa de salida CTC, construida al estilo PyLaia: cinco bloques convolucionales seguidos de una BiLSTM de tres capas. No es un modelo de lenguaje generativo, sino un modelo discriminativo entrenado especificamente para transcribir imagenes de lineas manuscritas a texto.
+`optionb-crnn-hhdonly-s44` es un modelo de reconocimiento optico de caracteres (OCR) de linea completa basado en una CRNN (red neuronal convolucional recurrente) con salida CTC, publicado por el usuario `cyttic` en Hugging Face. Forma parte de una familia experimental de modelos de lectura de lineas manuscritas entrenados desde cero sobre el split de datos `cyttic/hhd-optionb-split`, y corresponde a la ejecucion con semilla 44 en la variante "HHD only".
 
-El modelo fue entrenado desde cero sobre el conjunto de datos HHD con el particionado Option-B (referencia `cyttic/hhd-optionb-split`), en la ejecucion identificada como `crnn_hhdonly_s44` con semilla 44. El entrenamiento se realizo en dos fases: una primera con el 80 por ciento de los escritores del conjunto de entrenamiento, seleccionando la mejor epoca (26) sobre el 20 por ciento restante, y una segunda fase de 26 epocas sobre la totalidad de las 4821 lineas de entrenamiento.
+El modelo tiene aproximadamente 5,33 millones de parametros y combina 5 bloques convolucionales con una BiLSTM de 3 capas, en un esquema habitualmente conocido como PyLaia. Resuelve el problema de transcribir lineas de texto manuscrito a secuencia de caracteres, y es relevante como referencia reproducible de bajo coste computacional: con solo 5,3 M de parametros alcanza un CER de 0,0755 y un WER de 0,3233 en un conjunto de test de 955 lineas.
 
-Su relevancia es acotada y muy especifica: sirve como referencia reproducible para tareas de reconocimiento de escritura manuscrita en el marco del benchmark HHD, con metricas publicadas (CER 0.0755 y WER 0.3233 sobre 955 lineas de test en decodificacion greedy) y artefactos completos (pesos, resultados, predicciones de test y registros de entrenamiento). Con 5.329.926 parametros, es un modelo ligero orientado a inferencia en entornos con recursos limitados.
+Se distribuye en formato safetensors bajo licencia CC BY-NC-SA 4.0, lo que restringe su uso comercial. Sus metadatos no declaran idiomas, pipeline ni resultados de benchmarks adicionales.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | CRNN con salida CTC (5 bloques convolucionales + BiLSTM de 3 capas, estilo PyLaia) |
+| Arquitectura | CRNN: 5 bloques convolucionales + BiLSTM de 3 capas, con decodificacion CTC (estilo PyLaia) |
 | Parametros totales | 5.329.926 |
-| Parametros activos | no disponible (no es MoE) |
-| Longitud de contexto | no disponible (modelo de vision, procesa imagenes de lineas, no secuencias de texto) |
-| Tipos de cuantizacion | no disponible |
-| Idiomas soportados | no disponible |
-| Licencia | MIT |
-| Formato de pesos | safetensors |
+| Parametros activos | No aplica (no es un modelo MoE) |
+| Longitud de contexto | No disponible (modelo de vision; procesa imagenes de linea, no secuencias de texto) |
+| Tipos de cuantizacion | No disponible (solo pesos safetensors; no se publican variantes cuantizadas) |
+| Idiomas soportados | No disponible |
+| Licencia | CC BY-NC-SA 4.0 |
+| Formato de pesos | safetensors (model.safetensors) |
+| Tamano del repositorio | 0,0 GB |
+| Pipeline declarado | No disponible |
 
 ## Arquitectura y entrenamiento
 
-La arquitectura es una CRNN clasica para OCR de lineas: una pila de cinco bloques convolucionales que extraen caracteristicas visuales de la imagen de entrada, seguida de una BiLSTM de tres capas que modela la secuencia de caracteristicas en el eje horizontal, y una capa de salida con funcion de perdida CTC que permite alinear secuencias sin segmentacion previa a nivel de caracter. Es el diseno habitual de PyLaia para reconocimiento de texto manuscrito.
+La arquitectura es una CRNN: cinco bloques convolucionales que extraen caracteristicas visuales de la imagen de la linea, seguidos de una BiLSTM de tres capas que modela la dependencia secuencial en ambas direcciones, y una cabeza de salida con perdida CTC para alinear la secuencia de caracteres sin segmentacion previa. El modelo se ha entrenado desde cero, sin inicializacion a partir de pesos preentrenados, sobre el split `cyttic/hhd-optionb-split`.
 
-El entrenamiento se realizo desde cero sobre el conjunto HHD con el particionado Option-B. La fase 1 utilizo el 80 por ciento de los escritores del conjunto de entrenamiento y selecciono la mejor epoca (26) evaluando sobre el 20 por ciento restante de escritores; la fase 2 continuo durante 26 epocas sobre las 4821 lineas de entrenamiento completas. La evaluacion en test se realizo con decodificacion greedy y entrada con estiramiento de contraste (contrast-stretched input). No se dispone de informacion sobre el numero total de tokens, la composicion detallada del dataset ni el uso de tecnicas de RLHF o DPO, que no aplican a este tipo de modelo.
+El entrenamiento se estructuro en dos fases. En la fase 1 se utilizo el 80 % de los escritores del conjunto de entrenamiento, validando sobre el 20 % restante, y el mejor checkpoint se obtuvo en la epoca 26. En la fase 2 se entrenaron 26 epocas adicionales sobre todas las lineas de entrenamiento, 4821 en total. Los resultados reportados en test (955 lineas) se obtuvieron con decodificacion greedy y entrada con estirado de contraste (contrast-stretched input), y son un CER de 0,0755 y un WER de 0,3233. El repositorio incluye ademas `results.json`, `test_predictions.tsv` y los logs de entrenamiento.
 
 ## Capacidades
 
-- Reconocimiento de texto manuscrito en imagenes de lineas completas (transcripcion linea a imagen).
-- Modelado de secuencia con CTC, lo que permite transcribir sin segmentacion previa de caracteres.
-- Extraccion de caracteristicas visuales mediante bloques convolucionales y modelado contextual bidireccional con BiLSTM.
-- Inferencia ligera: con 5,3 millones de parametros, el modelo es adecuado para CPU y GPUs de gama baja.
-- No soporta tool calling ni function calling.
-- No soporta agentes ni razonamiento multi-paso.
-- Capacidades multilingues: no disponibles (no se especifica el idioma del corpus HHD en la informacion proporcionada).
-- No dispone de modo de razonamiento (thinking mode), vision general, audio ni otras modalidades.
+- Reconocimiento optico de caracteres a nivel de linea completa sobre imagen de texto manuscrito.
+- Transcripcion end-to-end mediante CTC sin segmentacion previa de caracteres o palabras.
+- Decodificacion greedy integrada en el flujo de inferencia reportado.
+- Robustez mejorada frente a variaciones de contraste gracias al preprocesado de entrada con estirado de contraste.
+- No dispone de generacion de texto libre, razonamiento, codigo ni matematicas.
+- No hay soporte declarado de tool calling, function calling ni agentes.
+- No hay capacidades multilingues declaradas en la model card ni en los metadatos.
+- No hay modo de pensamiento (etiquetas think), vision generalista, audio ni deteccion de objetos.
 
 ## Casos de uso
 
-- Digitalizacion de archivos manuscritos: el modelo transcribe lineas de texto manuscrito procedentes de escaneos, adecuado para proyectos de preservacion documental donde se dispone de imagenes de lineas segmentadas.
-- Reconocimiento de formularios y documentos historicos: al estar entrenado sobre el corpus HHD, puede emplearse como referencia en pipelines de OCR para documentos con escritura manuscrita, integrado tras un modulo de deteccion y segmentacion de lineas.
-- Benchmark y evaluacion de pipelines OCR: sus metricas publicadas (CER 0.0755, WER 0.3233) permiten usarlo como linea base reproducible al comparar nuevos modelos sobre el mismo particionado Option-B.
-- Investigacion en reconocimiento de escritura: sirve como punto de partida para experimentos de aumento de datos, cambio de arquitectura o ajuste fino sobre otros corpus manuscritos.
-- Despliegue en entornos con recursos limitados: su tamano reducido (5,3 M de parametros) permite ejecutarlo en CPU o en GPUs de consumo para tareas de transcripcion por lotes.
-- Prototipado rapido de sistemas de lectura de lineas: al incluir pesos en safetensors y predicciones de test, facilita la validacion de integraciones antes de escalar a modelos mayores.
+- Transcripcion de manuscritos historicos digitalizados: el modelo convierte imagenes de lineas escaneadas en texto plano, con un CER de 0,0755 en el conjunto de test, lo que permite una primera pasada automatica sobre fondos documentales antes de la revision humana.
+- Digitalizacion de formularios y libros de actas: al trabajar linea a linea con CTC, se integra en pipelines de preprocesado que recortan lineas y aplican estirado de contraste antes de la inferencia, reduciendo el trabajo manual de indizacion.
+- Entrenamiento y ajuste en el ambito de investigacion en HTR (handwritten text recognition): con 5,3 M de parametros y codigo/resultados publicados (results.json, logs), sirve como linea base reproducible para comparar arquitecturas o estrategias de aumentacion.
+- Correccion asistida de OCR: el fichero `test_predictions.tsv` permite medir tasas de error por linea y priorizar la revision humana en las lineas con mayor WER, un flujo util en proyectos de archivo con presupuesto limitado.
+- Prototipado en entornos de bajos recursos: su reducido tamano permite ejecutar inferencia en CPU o en GPU consumer para pruebas de concepto de lectura de lineas sin depender de servicios externos.
+- Investigacion sobre entrenamiento desde cero y currículos de dos fases: la receta documentada (fase 1 con 80 % de escritores y fase 2 con todas las lineas) es directamente reutilizable para estudiar el efecto de la seleccion de escritores en la generalizacion.
 
 ## Benchmarks y rendimiento
 
-| Metrica | Valor | Conjunto |
-|---|---|---|
-| CER (Character Error Rate) | 0.0755 | Test HHD Option-B, 955 lineas, greedy, contrast-stretched |
-| WER (Word Error Rate) | 0.3233 | Test HHD Option-B, 955 lineas, greedy, contrast-stretched |
+Datos reportados por el autor en el conjunto de test (955 lineas, decodificacion greedy, entrada con estirado de contraste):
 
-No se han publicado resultados comparativos con otros modelos en la informacion disponible.
+| Metrica | Valor |
+|---|---|
+| CER | 0,0755 |
+| WER | 0,3233 |
+| Lineas de test | 955 |
+| Lineas de entrenamiento (fase 2) | 4821 |
+| Mejor epoca (fase 1) | 26 |
+| Epocas fase 2 | 26 |
+
+No se han publicado resultados de benchmarks en la informacion disponible frente a otros modelos ni sobre conjuntos estandar (IAM, RIMES, etc.).
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: inferior a 1 GB en precision completa; con 5,3 millones de parametros el modelo cabe holgadamente en cualquier GPU moderna e incluso en CPU.
-- GPU recomendadas: cualquier GPU con al menos 2 GB de memoria; no requiere A100 ni H100. Una GTX 1650, RTX 3060 o superior es mas que suficiente.
-- Cabe en GPU de consumo: si, en practicamente todas las GPU de consumo actuales y en la mayoria de iGPUs.
-- Opciones de despliegue: el formato safetensors requiere cargar los pesos con PyTorch; no se dispone de versiones GGUF ni de integracion directa con llama.cpp u Ollama. Para servir el modelo es necesario implementar un wrapper de inferencia propio (por ejemplo, con FastAPI o TorchServe).
-- Latencia y throughput estimados: no disponibles en la informacion proporcionada.
+- VRAM estimada para inferencia: no disponible de forma explicita; con 5,33 M de parametros en safetensors el peso en memoria es del orden de decenas de MB, por lo que cabe con holgura en cualquier GPU consumer.
+- GPU recomendadas: no se especifican; por tamano, cualquier GPU consumer (por ejemplo, serie RTX 30/40) es suficiente, y tambien es viable la inferencia en CPU.
+- Cabe en GPU consumer: si, dado el reducido numero de parametros.
+- Opciones de despliegue: no se documentan; al usar safetensors y arquitectura estilo PyLaia, el despliegue requiere cargar los pesos en el codigo de inferencia correspondiente. No hay conversiones a GGUF, ONNX ni integracion declarada con vLLM, llama.cpp, Ollama o TGI (son modelos de texto, no aplicables directamente a una CRNN de vision).
+- Latencia y throughput estimados: no disponible.
 
 ## Comparativa con modelos similares
 
-No disponible. La informacion proporcionada no incluye datos de otros modelos CRNN comparables sobre el mismo benchmark, por lo que no es posible establecer una comparativa fiable con alternativas de la misma categoria.
+No disponible: la informacion proporcionada no incluye resultados de modelos comparables (CRNN/PyLaia sobre el mismo split u otros conjuntos HTR) para establecer una comparativa con datos.
+
+| Modelo | Parametros | Contexto | CER test | Licencia | Disponibilidad |
+|---|---|---|---|---|---|
+| optionb-crnn-hhdonly-s44 | 5.329.926 | No aplica (vision) | 0,0755 | CC BY-NC-SA 4.0 | Hugging Face (0 descargas, 0 likes) |
+| Alternativas comparables | No disponible | No disponible | No disponible | No disponible | No disponible |
 
 ## Limitaciones y advertencias
 
-- Modelo altamente especializado: solo realiza reconocimiento de lineas manuscritas; no es un modelo de lenguaje ni un OCR de documentos completos.
-- Dependencia del corpus HHD: su rendimiento fuera de la distribucion de entrenamiento (otros idiomas, estilos de escritura o tipos de documento) no esta documentado y podria degradarse notablemente.
-- El WER de 0.3233 indica que aproximadamente uno de cada tres palabras del test contiene algun error, lo que limita su uso en produccion sin revision humana.
-- Riesgo de alucinacion en el sentido de sustituciones o inserciones de caracteres propias de los modelos CTC; no aplica el concepto de alucinacion generativa.
-- Sesgos conocidos: no disponibles; al entrenarse sobre un corpus concreto, puede heredar sesgos de los escritores y estilos presentes en HHD.
-- Restricciones de licencia: licencia MIT, que permite uso comercial y modificacion con atribucion; no obstante, conviene verificar las condiciones del corpus HHD subyacente.
-- No se especifican los idiomas soportados, lo que impide garantizar su validez para textos en castellano u otras lenguas sin validacion previa.
-- El repositorio tiene 0 descargas y 0 likes, por lo que no existe validacion externa de la comunidad sobre su comportamiento en entornos reales.
+- Licencia CC BY-NC-SA 4.0: prohibido el uso comercial y obligacion de compartir bajo la misma licencia las obras derivadas; revisar implicaciones antes de integrarlo en productos.
+- Modelo especializado exclusivamente en lectura de lineas de texto manuscrito: no es un modelo de lenguaje y no puede usarse para generacion de texto, razonamiento, codigo, tool calling ni agentes.
+- No se declaran idiomas soportados; el rendimiento fuera del domino HHD/optionb no esta documentado.
+- Riesgo de alucinacion en OCR: con un WER de 0,3233, aproximadamente una de cada tres palabras puede contener errores, lo que exige revision humana en aplicaciones sensibles.
+- Los resultados se han medido con un preprocesado concreto (estirado de contraste) y decodificacion greedy; cambiar el preprocesado o la decodificacion puede degradar el CER/WER.
+- No se ha publicado informacion sobre sesgos, distribucion de los escritores ni dominio de aplicacion fuera del split de entrenamiento.
+- Repositorio con 0 descargas y 0 likes y creado en diciembre de 2026; no hay evidencia de mantenimiento ni de soporte de la comunidad.
+- El tamano del repositorio se reporta como 0,0 GB en los metadatos, lo que puede indicar falta de sincronizacion o de contabilizacion de los ficheros; conviene verificar la descarga antes de usarlo en produccion.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/cyttic/optionb-crnn-hhdonly-s44
-- Particionado de datos referenciado: https://huggingface.co/cyttic/hhd-optionb-split
+- Split de datos referenciado: cyttic/hhd-optionb-split (no se proporciona URL en la informacion disponible)

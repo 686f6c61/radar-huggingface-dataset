@@ -2,100 +2,94 @@
 
 ## Resumen
 
-`gsm8k-jv-s01c_language_medium-qwen35-2b-dpo-r4` es un checkpoint de ajuste fino por preferencias (DPO con funcion de perdida sigmoide) publicado por el usuario `sanggusti` sobre el modelo base `Qwen/Qwen3.5-2B`. Forma parte de un estudio de ajuste fino nativo de preferencias sobre el idioma javanes (`jv`), orientado a lenguas de bajos recursos, y se ha entrenado con el conjunto de pares `sanggusti/gsm8k-jv-rft-pairs` (325 filas) para mejorar la resolucion de problemas aritmeticos de tipo GSM8K en javanes sin degradar el rendimiento en ingles.
+`gsm8k-jv-s01c_language_medium-qwen35-2b-dpo-r4` es un checkpoint de ajuste fino por preferencias (DPO con funcion de perdida sigmoid) derivado del modelo base Qwen/Qwen3.5-2B y publicado por el usuario sanggusti. Forma parte de un estudio de ajuste fino nativo de preferencias identificado como `s01c_language_medium`, orientado a mejorar el razonamiento aritmetico en javanes (`jv`), una lengua de bajos recursos dentro del grupo de lenguas indonesias.
 
-El modelo se distribuye como adaptador LoRA (rango 16, alpha 32) en formato safetensors para la libreria `transformers`, con licencia MIT. Su relevancia practica es acotada: se trata de un artefacto de investigacion con 78 descargas y sin likes, cuyo interes principal es documentar el efecto del DPO sigmoide en un idioma de bajos recursos y servir de referencia reproducible (semilla 44, configuracion `s01c_language_medium`) dentro de una serie de experimentos.
+El modelo resuelve un problema concreto: el bajo rendimiento del modelo base en tareas de matematicas tipo GSM8K cuando se evalua en javanes. Segun la evaluacion publicada por el autor, el checkpoint mejora la exactitud en javanes en +3,79 puntos porcentuales respecto al base (0,2729 frente a 0,2350), manteniendo ademas una ligera mejora en el registro de regresion en ingles (+1,59 puntos, 0,8067 frente a 0,7908).
 
-Los resultados publicados muestran una mejora de +3,79 puntos de precision en javanes (de 0,2350 a 0,2729) y de +1,59 puntos en ingles (de 0,7908 a 0,8067), lo que indica que el ajuste no provoca una regresion apreciable en el idioma de alto recurso. El tamano del repositorio es de 3,9 GB.
+Es relevante como artefacto de investigacion reproducible: documenta dataset, revisiones fijadas, hiperparametros completos de LoRA y DPO, semilla y datos de evaluacion con intervalos de confianza de Wilson. El repo ocupa 3,9 GB e incluye adaptadores LoRA entrenados sobre todas las capas lineales del modelo base.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer derivado de `Qwen/Qwen3.5-2B` (tipo `qwen3_5_text`); ajuste fino mediante adaptador LoRA |
-| Parametros totales | No disponible (el recuento del hub es sin verificar; no se infiere del tamano de pesos) |
-| Parametros activos | No aplica (no es un modelo MoE segun la informacion disponible) |
-| Longitud de contexto | No disponible de forma explicita; `max_length` de entrenamiento: 3072 tokens |
-| Tipos de cuantizacion | No disponible (pesos publicados en safetensors; no se documentan variantes GGUF/AWQ/GPTQ) |
-| Idiomas soportados | Javanes (`jv`) como idioma de entrenamiento; evaluacion tambien en ingles (`en`) |
+| Arquitectura | Transformer (texto), modelo base Qwen/Qwen3.5-2B con ajuste fino mediante LoRA + DPO (perdida sigmoid); tags de la model card: `qwen3_5_text` |
+| Parametros totales | No disponible (el recuento de parametros no esta verificado; no se infiere a partir del tamano del repo) |
+| Parametros activos | No disponible (no se indica que sea MoE) |
+| Longitud de contexto | No disponible en la model card; el entrenamiento uso `max_length` de 3072 con truncacion `keep_end` |
+| Tipos de cuantizacion | No disponible (solo safetensors en el repo; no se publican variantes GGUF) |
+| Idiomas soportados | Javanes (`jv`) como idioma de entrenamiento; el autor reporta evaluacion de regresion en ingles (`en`) |
 | Licencia | MIT |
-| Formato de pesos | safetensors (adaptador LoRA para `transformers`) |
-| Modelo base | `Qwen/Qwen3.5-2B` |
-| Metodo de ajuste | DPO con perdida sigmoide (`dpo_sigmoid`) |
-| LoRA | r=16, alpha=32, dropout=0,05, modulos `all-linear` |
-| Dataset de entrenamiento | `sanggusti/gsm8k-jv-rft-pairs` (325 filas, revision `0aacaf1a43006cd14d221a3e0f8f2b38279ae5d0`) |
-| Semilla | 44 |
-| Tamano del repositorio | 3,9 GB |
+| Formato de pesos | safetensors (libreria transformers) |
 
 ## Arquitectura y entrenamiento
 
-El modelo parte de `Qwen/Qwen3.5-2B`, un transformer de la familia Qwen 3.5 con cabecera de generacion de texto (`qwen3_5_text`). Sobre ese base se aplica un adaptador LoRA con rango 16, alpha 32 y dropout 0,05 sobre todos los modulos lineales, incluyendo proyecciones de atencion (`q_proj`, `k_proj`, `v_proj`, `o_proj`), proyecciones de mezcla (`in_proj_qkv`, `in_proj_a`, `in_proj_b`, `in_proj_z`, `out_proj`) y proyecciones del bloque feed-forward (`gate_proj`, `up_proj`, `down_proj`), lo que sugiere que el base incorpora componentes de atencion con proyecciones adicionales propias de la arquitectura Qwen 3.5.
+El checkpoint se obtiene aplicando un adaptador LoRA sobre Qwen/Qwen3.5-2B, un modelo de texto de la familia Qwen 3.5. El adaptador usa rango `lora_r` 16, `lora_alpha` 32 y `lora_dropout` 0.05, y cubre los modulos `q_proj`, `k_proj`, `v_proj`, `o_proj`, `gate_proj`, `up_proj`, `down_proj`, `out_proj`, `in_proj_qkv`, `in_proj_a`, `in_proj_b` e `in_proj_z`. La nomenclatura de estos modulos (`in_proj_qkv`, `in_proj_a`, `in_proj_z`) indica la presencia de capas lineales especificas en el modelo base, aunque la model card no describe la arquitectura interna detallada.
 
-El entrenamiento usa DPO con perdida sigmoide (`beta` = 0,1), 3 epocas, tasa de aprendizaje 5e-06 con planificador coseno (`scheduler_num_cycles` = 0,5), `warmup_ratio` = 0,03, `weight_decay` = 0,0, `max_grad_norm` = 1,0, batch por dispositivo de 1 con acumulacion de gradiente de 4 (batch efectivo de 4), `max_length` = 3072, truncado `keep_end` y `train_on_inputs` = True. El conjunto de pares de preferencia tiene 325 filas y procede de `sanggusti/gsm8k-jv-rft-pairs`, con cobertura documentada de 0,325. No se documenta el numero total de tokens de entrenamiento ni la composicion completa del dataset base.
+El entrenamiento por preferencias usa DPO con funcion de perdida `sigmoid`, `beta` = 0.1, 3 epocas sobre el dataset `sanggusti/gsm8k-jv-rft-pairs` (revision `0aacaf1a43006cd14d221a3e0f8f2b38279ae5d0`, 325 filas, cobertura 0.325), con tasa de aprendizaje 5e-06, scheduler coseno con `scheduler_num_cycles` 0.5, `warmup_ratio` 0.03 y `max_grad_norm` 1.0. El entrenamiento se hizo con `batch_size` 4, `per_device_batch_size` 1 y `gradient_accumulation_steps` 4, y con `train_on_inputs=True` y truncacion `keep_end`. La semilla empleada es 44. No se mencionan datos de preentrenamiento del modelo base ni fases adicionales de RLHF.
 
 ## Capacidades
 
-- Generacion de texto conversacional en javanes (`jv`) y en ingles (`en`), con etiquetas `conversational` en el hub.
-- Resolucion de problemas aritmeticos de tipo GSM8K, evaluada con el scorer `numeric_match_locale` a temperatura 0,0 y maximo de 2048 tokens.
-- Ajuste de preferencias orientado a respuestas mas alineadas en un idioma de bajos recursos, sin degradar el rendimiento en ingles.
-- Capacidad multilingue limitada a los idiomas documentados (javanes e ingles); no hay evidencia de soporte para otras lenguas.
-- No se documenta soporte de tool calling, function calling, agentes, razonamiento multi-paso explicito, vision, audio ni modo de pensamiento en la informacion disponible.
-- Compatible con la infraestructura de `transformers` y con endpoints del hub (`endpoints_compatible`).
+- Generacion de texto conversacional en javanes y, segun la evaluacion reportada, con regresion aceptable en ingles.
+- Razonamiento aritmetico de nivel GSM8K: el checkpoint esta afinado especificamente sobre pares de preferencia derivados de GSM8K en javanes.
+- Evaluacion con puntuador `numeric_match_locale`, que comprueba coincidencia numerica con normalizacion local.
+- Integracion con `transformers` y `text-generation` (endpoints compatibles segun los tags).
+- No se documenta soporte explicito de tool calling, function calling, agentes, vision o audio.
+- No se documenta modo de pensamiento ni etiquetas think.
+- Capacidades multilingues limitadas a lo evaluado: javanes (`jv`) e ingles (`en`).
 
 ## Casos de uso
 
-- Investigacion sobre ajuste de preferencias en lenguas de bajos recursos: el checkpoint sirve como punto de comparacion reproducible (semilla 44, configuracion `s01c_language_medium`) para medir el efecto del DPO sigmoide frente al modelo base en javanes y en ingles.
-- Evaluacion de regresion multilingue: permite comprobar si un ajuste en javanes degrada el rendimiento en ingles; los datos publicados muestran una mejora de +1,59 puntos en ingles, lo que lo hace util como referencia en estudios de interferencia entre idiomas.
-- Razonamiento aritmetico escolar en javanes: adecuado para prototipos de tutoria o generacion de explicaciones de problemas de matematicas de primaria en javanes, aunque con una precision absoluta baja (0,2729) que exige validacion humana.
-- Generacion de datos sinteticos de entrenamiento: puede emplearse para producir pares de respuesta en javanes que alimenten pipelines de ajuste supervisado o de RLHF en fases posteriores.
-- Banco de pruebas de tecnicas de cuantizacion y despliegue: al ser un adaptador LoRA sobre un base de 2B, permite validar pipelines de fusion de adaptadores, cuantizacion y servidores de inferencia en un entorno de bajo coste.
-- Analisis de sesgos y calidad linguistica en javanes: util para estudios academicos sobre cobertura, fluidez y correccion numerica de modelos pequenos en idiomas con pocos recursos.
+- Investigacion en ajuste fino de baja recurrencia linguistica: el checkpoint permite reproducir resultados de DPO sobre una lengua de bajos recursos con dataset, semilla e hiperparametros documentados, y comparar contra el base con evaluacion fijada.
+- Evaluacion reproducible de matematica en javanes: usar el modelo con temperatura 0.0, `max_tokens` 2048 y el puntuador `numeric_match_locale` sobre `sanggusti/gsm8k-jv@2b92d78b` para obtener exactitud con intervalos de Wilson y detectar regresiones.
+- Base para experimentos de curacion de datos: los 325 pares de preferencia y la cobertura del 0.325 sugieren un regimen de pocos datos; es util como linea base para medir cuanto mejora agregando pares o variando `beta`, rango LoRA o numero de epocas.
+- Regresion multilingue controlada: al evaluar tambien `sanggusti/gsm8k-en@675872dd` se puede medir si el ajuste en javanes degrada el ingles (+1,59 puntos en este checkpoint), un criterio practico en pipelines de entrenamiento continuo.
+- Punto de partida para productos educativos locales en javanes: el modelo puede integrarse en un asistente de resolucion de problemas aritmeticos con despliegue en `transformers`, siempre que se acepte la exactitud actual del 27,29 %.
+- Estudio comparativo de funciones de perdida DPO: al usar perdida sigmoid con parametros documentados, sirve para contrastar con otras variantes en el mismo estudio `s01c_language_medium`.
 
 ## Benchmarks y rendimiento
 
-Evaluacion con scorer `numeric_match_locale`, temperatura de decodificacion 0,0, maximo de 2048 tokens e intervalos de confianza de Wilson al 95 %. La referencia base es el modelo base fijado, evaluado sobre el mismo split.
+| Eval | Condicion | Exactitud | n | Base | Delta | Eval data |
+|---|---|---|---|---|---|---|
+| en | Regresion en ingles, checkpoint DPO | 0.8067 [0.784, 0.827] | 1319 | 0.7908 | +1.59 | `sanggusti/gsm8k-en@675872dd` |
+| jv | Checkpoint DPO (sigmoid) nativo | 0.2729 [0.250, 0.298] | 1319 | 0.2350 | +3.79 | `sanggusti/gsm8k-jv@2b92d78b` |
 
-| Evaluacion | Condicion | Precision | n | Base | Delta |
-|---|---|---|---|---|---|
-| en | Regresion en ingles, checkpoint DPO | 0,8067 [0,784; 0,827] | 1319 | 0,7908 | +1,59 |
-| jv | Checkpoint DPO sigmoide nativo | 0,2729 [0,250; 0,298] | 1319 | 0,2350 | +3,79 |
-
-Datos de evaluacion: `sanggusti/gsm8k-en@7b1298ef` y `sanggusti/gsm8k-jv@2b92d78b`. No se han publicado resultados de MMLU, HumanEval, GSM8K estandar ni otros benchmarks en la informacion disponible.
+Puntuador `numeric_match_locale`, decodificacion con temperatura 0.0 y `max_tokens` 2048. Intervalos de confianza del 95 % de Wilson. Los deltas estan expresados en puntos de exactitud respecto al base fijado evaluado en la misma particion. No se publican MMLU, HumanEval ni otros benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible de forma explicita. El repositorio ocupa 3,9 GB en safetensors, por lo que el adaptador mas el base de 2B en precision de 16 bits requiere del orden de 4-6 GB de VRAM, aunque esta cifra es una estimacion orientativa y no un dato publicado.
-- GPU recomendadas: no disponible. Por el tamano del base (2B), el modelo cabe en GPU de consumo como RTX 3060 12 GB, RTX 4070 o RTX 4090; tambien en A100, H100 o L4 para despliegues en servidor.
-- Cabe en GPU de consumo: si, previsiblemente en tarjetas con 8 GB o mas en cuantizacion de 8 bits y con 6 GB o mas en 4 bits, segun estimacion no verificada.
-- Opciones de despliegue: `transformers` (libreria declarada), compatible con endpoints del hub; no se documentan recetas para vLLM, llama.cpp, Ollama ni TGI.
-- Latencia y throughput estimados: no disponible.
+- No se publica tamano verificado de parametros ni VRAM estimada; el recuento de parametros aparece sin verificar en Hugging Face y no debe inferirse a partir del repo (3,9 GB).
+- El modelo base de referencia es Qwen/Qwen3.5-2B, de 2B parametros nominales, pero la informacion disponible no confirma el tamano final del checkpoint ni la distribucion de pesos.
+- No se indican GPU recomendadas ni si cabe en GPU de consumo.
+- El entrenamiento se hizo con `per_device_batch_size` 1, `batch_size` 4 y `max_length` 3072, lo que sugiere memoria de entrenamiento moderada, sin datos concretos.
+- Opciones de despliegue: `transformers` con `pipeline` `text-generation`; no se publican variantes GGUF para llama.cpp ni configuraciones de vLLM, Ollama o TGI.
+- Latencia y throughput: no disponibles.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Rendimiento documentado | Licencia | Disponibilidad |
+| Modelo | Parametros | Contexto | Benchmarks | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| `sanggusti/gsm8k-jv-s01c_language_medium-qwen35-2b-dpo-r4` | Base 2B + LoRA r=16 | `max_length` de entrenamiento 3072 | GSM8K jv 0,2729; GSM8K en 0,8067 | MIT | Hugging Face (78 descargas) |
-| `Qwen/Qwen3.5-2B` (base) | 2B | No disponible | GSM8K jv 0,2350; GSM8K en 0,7908 | No disponible en la informacion proporcionada | Hugging Face |
-| Otros checkpoints de la serie `s01c_language_medium` | Base 2B + LoRA | No disponible | No disponible | MIT (segun la serie) | No disponible |
+| Este checkpoint (gsm8k-jv DPO r4) | No disponible (base Qwen/Qwen3.5-2B) | No disponible (entrenado con max_length 3072) | GSM8K jv 0.2729; GSM8K en 0.8067 | MIT | Hugging Face, 90 descargas |
+| Qwen/Qwen3.5-2B (base) | 2B nominales | No disponible | GSM8K jv 0.2350; GSM8K en 0.7908 | No disponible | Hugging Face |
+| Otros adaptadores del mismo estudio `s01c_language_medium` | No disponible | No disponible | No disponible | No disponible | No disponibles en la informacion proporcionada |
 
-No se dispone de datos de benchmarks de modelos comparables de terceros en la informacion proporcionada, por lo que la comparativa se limita al modelo base y a la propia serie de experimentos.
+No se dispone de datos de otros modelos comparables en la informacion proporcionada.
 
 ## Limitaciones y advertencias
 
-- Artefacto de investigacion: la propia model card lo califica como `Research artifact` y remite a los informes del estudio para conocer su alcance; no esta pensado para produccion.
-- Precision absoluta baja en javanes (0,2729), lo que implica una tasa de error elevada en tareas aritmeticas y un riesgo alto de respuestas incorrectas sin validacion.
-- Riesgo de alulcinacion no cuantificado: no se han publicado evaluaciones de fidelidad, calibracion ni tasas de alucinacion.
-- Sesgos conocidos: no disponible; no se documenta analisis de sesgos en la model card.
-- Cobertura linguistica restringida a javanes e ingles; no hay evidencia de generalizacion a otros idiomas.
-- Contexto limitado a `max_length` de 3072 tokens durante el entrenamiento; el contexto efectivo de inferencia del base no se detalla.
-- Restricciones de licencia: MIT permite uso comercial, pero el modelo base `Qwen/Qwen3.5-2B` tiene su propia licencia que debe verificarse antes de redistribuir o desplegar en produccion.
-- Al ser un adaptador LoRA, requiere cargar el modelo base y aplicar el adaptador; no es un checkpoint autonomo listo para servidores que no soporten LoRA.
-- El recuento de parametros del hub no esta verificado y no debe usarse para dimensionar despliegues.
+- Exactitud absoluta baja en javanes: 27,29 % en GSM8K (`jv`), insuficiente para uso fiable en produccion sin verificacion.
+- Entrenamiento sobre 325 filas con cobertura de 0,325; riesgo de sobreajuste al subconjunto y de generalizacion limitada a problemas fuera de la distribucion.
+- Model card etiquetada como `research` y con la limitacion explicita "Research artifact; see the study reports for scope".
+- No se documentan sesgos; al estar afinado sobre una lengua y un dominio acotados, cabe esperar sesgo hacia patrones de formato del dataset de pares.
+- Riesgo de alucinacion no cuantificado; el puntuador `numeric_match_locale` solo evalua coincidencia numerica, no correccion del razonamiento.
+- Solo se reporta evaluacion en javanes e ingles; otros idiomas no estan garantizados.
+- Licencia MIT: permite uso comercial, pero incluye clausula de exencion de garantias y renuncia de responsabilidad; conviene revisar tambien las condiciones del modelo base Qwen/Qwen3.5-2B, no detalladas aqui.
+- No hay cuantizaciones publicadas, lo que limita el despliegue en entornos con poca memoria sin trabajo adicional.
+- Los tags indican soporte de `endpoints_compatible`, pero no se documentan requisitos de servidor.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/sanggusti/gsm8k-jv-s01c_language_medium-qwen35-2b-dpo-r4
 - Modelo base: https://huggingface.co/Qwen/Qwen3.5-2B
 - Dataset de entrenamiento: https://huggingface.co/datasets/sanggusti/gsm8k-jv-rft-pairs
-- Dataset de evaluacion en javanes: https://huggingface.co/datasets/sanggusti/gsm8k-jv
-- Dataset de evaluacion en ingles: https://huggingface.co/datasets/sanggusti/gsm8k-en
+- Evaluacion en javanes: https://huggingface.co/datasets/sanggusti/gsm8k-jv (revision `2b92d78b`)
+- Evaluacion en ingles: https://huggingface.co/datasets/sanggusti/gsm8k-en (revision `675872dd`)

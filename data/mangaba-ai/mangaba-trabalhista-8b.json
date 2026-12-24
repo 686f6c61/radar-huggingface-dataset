@@ -54,6 +54,19 @@
   "removal_pattern": null,
   "renamed_to": null,
   "renamed_at": null,
-  "benchmarks": [],
+  "benchmarks": [
+    {
+      "task": "Perguntas sobre legislação (com busca, juiz LLM)",
+      "dataset": "Mangaba Especialistas · legislação (test, 60 do domínio)",
+      "metric": "Resposta correta",
+      "value": 78
+    },
+    {
+      "task": "Perguntas sobre legislação (com busca, juiz LLM)",
+      "dataset": "Mangaba Especialistas · legislação (test, 60 do domínio)",
+      "metric": "Cita o artigo correto",
+      "value": 93
+    }
+  ],
   "sources": []
 }

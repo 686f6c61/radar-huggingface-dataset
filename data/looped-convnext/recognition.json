@@ -1,0 +1,43 @@
+{
+  "schema": 2,
+  "id": "Looped-ConvNeXt/Recognition",
+  "slug": "looped-convnext-recognition",
+  "author": "Looped-ConvNeXt",
+  "url": "https://huggingface.co/Looped-ConvNeXt/Recognition",
+  "created_at": "2026-12-23T22:00:36.000Z",
+  "updated_at": "2026-12-23T22:00:41.000Z",
+  "license": null,
+  "license_family": "unknown",
+  "pipeline_tag": "image-classification",
+  "library": "pytorch",
+  "languages": [],
+  "tags": [
+    "pytorch",
+    "safetensors",
+    "computer-vision",
+    "image-classification",
+    "region:us"
+  ],
+  "likes": 0,
+  "downloads_30d": 0,
+  "trending_score": 0,
+  "parameters": null,
+  "parameters_human": null,
+  "storage_bytes": 1315121720,
+  "storage_human": "1.3 GB",
+  "context_length": null,
+  "base_model": null,
+  "formats": [
+    "safetensors"
+  ],
+  "is_conversational": false,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [],
+  "sources": []
+}

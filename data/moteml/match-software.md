@@ -2,109 +2,95 @@
 
 ## Resumen
 
-MoteML match-software 0.8.0 es un componente de resolución de entidades para inventarios de software, desarrollado por MoteML (proyecto asociado a vigilguard.com). No es un modelo neuronal: es un método determinista empaquetado como librería que agrupa los distintos nombres con los que aparece un mismo programa instalado en un parque de equipos. Resuelve un problema concreto de gestión de activos TI: en exportaciones de SCCM, Intune, Lansweeper o scripts de PowerShell, un mismo producto aparece decenas de veces bajo variantes de versión, arquitectura, idioma y ámbito de instalación, lo que oculta el número real de copias desplegadas.
+`moteml/match-software` es un componente de la librería MoteML (desarrollada por moteml) que agrupa los nombres de un mismo programa instalado en un inventario de software. Resuelve un problema concreto de gestión de activos TI: en exportaciones de SCCM, Intune, Lansweeper o scripts de PowerShell, un mismo producto aparece bajo decenas de variantes por versión, procesador, idioma y ámbito de instalación, lo que distorsiona el recuento real de licencias.
 
-La decisión de no publicar pesos es deliberada. Según la model card, MoteML midió primero qué aportaba la coincidencia difusa existente y concluyó que una limpieza de nombres más un emparejamiento difuso estricto ya agrupaba bien sobre nombres de fabricantes no vistos durante el diseño, y que los fallos restantes requieren conocimiento específico de cada producto, algo que un modelo pequeño entrenado con nombres no tendría. Por eso el repositorio contiene únicamente la configuración del método (`settings.json`) y la model card.
+El repositorio no contiene pesos: es un método determinista basado en limpieza de nombres y coincidencia difusa estricta (rapidfuzz WRatio con umbral 0.94) empaquetado con su configuración (`settings.json`). El autor justifica explícitamente esta decisión: antes de construir midió que las coincidencias fallidas requieren conocimiento de cada producto, algo que un modelo pequeño entrenado con nombres no tendría. Es relevante porque ofrece una alternativa ligera, ejecutable en CPU y sin dependencias de GPU para un paso de normalización que suele resolverse con tablas manuales o modelos de propósito general poco adecuados.
 
-El método combina normalización de cadenas con `rapidfuzz` WRatio (umbral 0,94) y logra un F1 de agrupación del 92,2% sobre un inventario de prueba de 2.431 nombres y 513 productos de fabricantes no vistos. Está pensado para ejecutarse en CPU, sin GPU ni dependencias de inferencia neuronal, y se distribuye bajo licencia Apache 2.0.
+Funciona en inglés y en CPU, con licencia Apache 2.0, y se publica como librería `moteml` con interfaz tanto de línea de comandos como de Python.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | No neuronal; pipeline determinista de normalizacion de cadenas + emparejamiento difuso (rapidfuzz WRatio) |
-| Parametros totales | 0 (no se publican pesos) |
+| Arquitectura | Metodo determinista basado en reglas y coincidencia difusa (rapidfuzz WRatio) |
+| Parametros totales | No disponible (no es un modelo entrenado; no contiene pesos) |
 | Parametros activos | No aplica (no es MoE) |
-| Longitud de contexto | No aplica (procesa nombres de programa individuales y listas de inventario) |
+| Longitud de contexto | No aplica (procesamiento de nombres, no de texto largo) |
 | Tipos de cuantizacion | No aplica (sin pesos) |
-| Idiomas soportados | Ingles (etiqueta `en`); los nombres de producto procesados pueden contener otros idiomas, pero el metodo esta disenado sobre convenciones de nomenclatura en ingles |
+| Idiomas soportados | Ingles (en) |
 | Licencia | Apache 2.0 |
-| Formato de pesos | No disponible (el repositorio contiene `settings.json` y la model card, sin pesos) |
+| Formato de pesos | No disponible (el repositorio solo contiene `settings.json` y la model card) |
 
 ## Arquitectura y entrenamiento
 
-No hay arquitectura de red neuronal ni entrenamiento en el sentido habitual. El componente implementa un pipeline de dos pasos: primero limpia ambos nombres eliminando versiones, hashes de build, tipo de procesador, idioma, ámbito de instalación ("Installed for Current User", "Machine-Wide Installer"), canal de release (Beta, Preview, ESR, EAP) y palabras como "setup" o "for Windows", conservando las palabras de edición ("Pro", "Free", "Lite") porque marcan una licencia distinta; después declara que dos nombres corresponden al mismo producto si las cadenas limpias son iguales o alcanzan una similitud de 0,94 o superior en `rapidfuzz` WRatio.
+No hay entrenamiento ni red neuronal implicada. El método opera en dos pasos: primero elimina de ambos nombres las variaciones irrelevantes (versiones, hashes de build, tipo de procesador, idioma, ámbito de instalación como "Installed for Current User", canal de release como Beta, Preview, ESR o EAP, y palabras como "setup" o "for Windows"), conservando las palabras de edición ("Pro", "Free", "Lite") que implican licencias distintas. Después decide si dos nombres son el mismo producto cuando los nombres limpios coinciden o alcanzan un 0.94 o más en rapidfuzz WRatio (MIT, por Max Bachmann).
 
-El umbral y la elección de la métrica se seleccionaron sobre fabricantes de desarrollo evaluando cómo agrupaban inventarios completos, no pares aislados. La configuración resultante se publica en `settings.json`. La model card justifica explícitamente la ausencia de pesos: sobre nombres del repositorio de paquetes de Windows (winget-pkgs, MIT) de fabricantes nunca usados durante el diseño, la limpieza más el emparejamiento estricto ya funcionaba bien, y los fallos restantes exigirían conocimiento por producto que un modelo pequeño entrenado con nombres no posee.
+El umbral y la configuración se seleccionaron sobre proveedores de desarrollo midiendo cómo agrupaban inventarios completos. El autor reconoce que parte de la limpieza está ajustada a los hábitos de nomenclatura observados, de ahí la caída de rendimiento entre proveedores de desarrollo y proveedores no vistos. Como componente aguas abajo del ecosistema MoteML, esta pieza encaja en el paso de "match" de un pipeline de datos junto a otros componentes para lectura y etiquetado.
 
 ## Capacidades
 
-- Agrupación de nombres de software instalado en grupos de producto, con separación de producto, versión y tipo de procesador.
-- Emparejamiento por pares de nombres (`moteml.match_software`) con salida estructurada que indica si son el mismo producto.
-- Análisis de un nombre individual (`moteml.parse_software`) para extraer producto, versión y arquitectura.
-- Agrupación de listas completas (`moteml.group_software`) y procesamiento de ficheros CSV o XLSX con una columna de nombres de visualización.
-- Integración como caso de uso predefinido (`moteml run software-inventory`) que produce una línea por producto.
-- Ejecución en CPU, sin GPU ni requisitos de memoria de modelo.
-- Capacidad de distinguir productos del mismo fabricante con nombres próximos (JDK frente a JRE, TreeSize frente a TreeSize Free): retiene el 96,6% de pares distintos.
-- Capacidad de unir variantes que solo difieren en versión: acierta en el 99,8% de esos pares.
-- No soporta tool calling, agentes, razonamiento multi-paso ni generación de texto; no es un modelo de lenguaje.
+- Agrupación de nombres de software instalado: asigna a cada nombre un grupo de producto y lo descompone en producto, versión y tipo de procesador (`parse_software`).
+- Deduplicación entre pares (`match_software`) y agrupación sobre listas completas (`group_software`), con resultado binario (`{'same': True, ...}`).
+- Extracción de producto, versión y arquitectura desde cadenas con formato variado, por ejemplo "Azul Zulu JRE 21.48.17 (21.0.10), 64-bit".
+- Ejecución en un flujo de inventario completo mediante CLI (`moteml run software-inventory installed.xlsx --out products.csv`), con una línea por producto.
+- Procesamiento en CPU, sin GPU ni descarga de pesos.
+- Integración programática en Python (`import moteml`) y en línea de comandos con `pip install "moteml[match]"`.
+- No ofrece generación de texto, razonamiento, código, matemáticas, visión, tool calling, agentes, modo thinking ni capacidades multilingües.
 
 ## Casos de uso
 
-- Consolidación de inventarios de software en gestión de activos TI: dado un export de SCCM, Intune o Lansweeper, el componente agrupa las decenas de variantes de cada producto y permite contar copias reales por producto en lugar de por cadena de nombre.
-- Racionalización de licencias: al agrupar instalaciones por producto y versión, se puede comparar el número de asientos desplegados con las licencias contratadas y detectar exceso o infrautilización.
-- Detección de software no autorizado: tras agrupar, un catálogo de productos permitidos se compara contra los grupos resultantes y aflora software fuera de política que de otro modo quedaría oculto entre variantes de nombre.
-- Normalización previa a la carga en un CMDB: el paso de agrupación se ejecuta antes de ingerir los datos en el sistema de gestión de configuración, de modo que el CMDB recibe identificadores de producto estables en lugar de cadenas libres.
-- Análisis de parque para migraciones: agrupar por producto y versión permite dimensionar cuántos equipos quedan en una versión antigua (por ejemplo, una rama ESR concreta de un navegador) antes de planificar la actualización.
-- Preprocesamiento en pipelines de datos de seguridad: la agrupación de nombres de software instalado alimenta inventarios usados en evaluación de vulnerabilidades, donde la coincidencia por producto y versión es requisito para cruzar con bases de CVE.
-- Limpieza de datos en integraciones entre herramientas: al normalizar nombres de proveedores distintos antes de fusionar inventarios de dos organizaciones, se evitan duplicados sistemáticos en el resultado.
+- Recuento real de instalaciones de un producto: a partir de un export de SCCM o Intune, `group_software` colapsa las variantes (x64, x86, ES, ro, versión) en un único producto, lo que permite conocer cuántas copias hay de verdad y ajustar licencias.
+- Depurar inventarios de Lansweeper o de scripts de PowerShell: normalizar `DisplayName` con `--column DisplayName` produce un CSV consolidado que se puede cruzar con contratos o catálogos de software.
+- Conciliación entre inventarios de distintos orígenes: dos herramientas pueden listar el mismo programa con gramática distinta; la coincidencia difusa tras limpiar nombres permite alinear las listas antes de compararlas.
+- Detección de duplicados puntuales en revisiones manuales: `moteml match software --pair "..." "..."` responde si dos nombres corresponden al mismo producto, útil en revisiones de una lista concreta.
+- Enriquecimiento de un inventario con datos de versión y arquitectura: `parse_software` separa producto, versión y arch en columnas explotables para informes de obsolescencia o auditorías de seguridad.
+- Normalización previa a procesos de aprobación de software no autorizado: agrupar por producto antes de aplicar políticas evita falsos positivos cuando la misma aplicación aparece con nombres distintos.
 
 ## Benchmarks y rendimiento
 
-Datos publicados en la model card sobre un inventario de prueba de 2.431 nombres correspondientes a 513 productos de fabricantes no vistos durante el diseño:
+El autor publica resultados sobre un inventario de prueba con 2.431 nombres de 513 productos de proveedores no vistos.
 
 | Metodo | F1 de agrupacion |
 |---|---|
-| moteml match-software | 92,2% |
-| match-company (disenado para nombres de empresa) | 55,9% |
-| Emparejamiento difuso simple sobre nombres en bruto (rapidfuzz WRatio) | 50,3% |
+| moteml match software | 92,2 % |
+| match-company (disenado para nombres de empresas) | 55,0 % |
+| Coincidencia difusa directa sobre nombres sin limpiar (rapidfuzz WRatio) | 50,3 % |
 
-Métricas adicionales reportadas por el autor:
-
-| Metrica | Valor |
-|---|---|
-| Pares del mismo fabricante con productos distintos correctamente separados | 96,6% |
-| Pares que solo difieren en version correctamente unidos | 99,8% |
-| F1 sobre fabricantes de desarrollo | 97,5% |
-
-El conjunto de prueba, los inventarios de ejemplo y el script que recalcula estas cifras están publicados en el dataset `moteml/match-software-bench`.
+Además, el método mantiene separados el 96,6 % de productos distintos del mismo proveedor (JDK frente a JRE, TreeSize frente a TreeSize Free) y une el 99,8 % de pares que solo difieren en la versión. En los proveedores de desarrollo alcanzó un 97,5 %, cifra que baja al 92,2 % en proveedores no vistos.
 
 ## Requisitos de hardware
 
-- Inferencia en CPU exclusivamente; no requiere GPU ni VRAM.
-- Memoria principal: no se especifica un mínimo en la información disponible; el procesamiento es sobre listas de cadenas y depende del tamaño del inventario, no de un modelo.
-- GPU recomendadas: no aplica.
-- Cabe en cualquier equipo de consumo; no hay requisito de hardware gráfico.
-- Despliegue: paquete Python instalable con `pip install "moteml[match]"`, con interfaz de línea de comandos (`moteml match software`) y API Python. No aplican vLLM, llama.cpp, Ollama ni TGI porque no hay pesos.
-- Latencia y throughput: no disponibles en la información proporcionada.
+- No requiere GPU: el método se ejecuta en CPU y no descarga pesos.
+- VRAM estimada: no disponible; no gravita memoria de vídeo.
+- GPUs recomendadas: no aplica. Cualquier máquina con CPU moderna es suficiente para el volumen de inventarios de un dispositivo o de un parque pequeño.
+- Incluye una dependencia de rapidfuzz (MIT), con implementación en C que escala bien con el número de nombres.
+- Opciones de despliegue: instalación local vía `pip install "moteml[match]"`, uso como librería Python o como comando CLI; no se mencionan servidores de inferencia como vLLM o TGI porque no hay modelo generativo.
+- Latencia y throughput: no disponibles.
 
 ## Comparativa con modelos similares
 
-| Componente | Enfoque | Pesos | F1 de agrupacion (inventario de prueba) | Licencia |
+| Herramienta | Tipo | Enfoque | F1 de agrupacion | Licencia |
 |---|---|---|---|---|
-| moteml match-software 0.8.0 | Limpieza + rapidfuzz WRatio, umbral 0,94 | No | 92,2% | Apache 2.0 |
-| match-company | Disenado para nombres de empresa | No disponible | 55,9% | No disponible |
-| rapidfuzz WRatio sobre nombres en bruto | Coincidencia difusa sin limpieza | No | 50,3% | MIT (rapidfuzz) |
+| moteml match software | Reglas + coincidencia difusa | Limpieza de nombres y umbral WRatio 0.94 | 92,2 % | Apache 2.0 |
+| match-company | Componente de MoteML para nombres de empresas | Diseñado para nombres de compañías | 55,0 % | Apache 2.0 |
+| rapidfuzz WRatio sin limpieza | Coincidencia difusa genérica | Comparación directa de cadenas | 50,3 % | MIT |
 
-No se dispone de comparación con otros componentes de resolución de entidades de software en la información proporcionada.
+No se dispone de comparación con otros modelos o librerías específicas de normalización de inventarios de software en la información proporcionada.
 
 ## Limitaciones y advertencias
 
-- No detecta productos renombrados ("RealVNC Viewer" frente a "VNC Viewer") ni productos instalados bajo el nombre de otro idioma ("TurtleEditor" frente a "海龟编辑器"); esos casos requieren conocimiento por producto que el método no incorpora.
-- No puede separar productos que Windows muestra bajo un mismo nombre: Adobe Acrobat Pro y Reader aparecen ambos como "Adobe Acrobat (64-bit)".
-- El F1 cae del 97,5% en fabricantes de desarrollo al 92,2% en fabricantes no vistos, lo que indica que la limpieza está parcialmente ajustada a las convenciones de nomenclatura con las que se diseñó.
-- El umbral de 0,94 sobre rapidfuzz WRatio es un compromiso fijo; inventarios con convenciones muy distintas pueden requerir revisión del umbral.
-- El método está pensado para nombres en inglés; la cobertura de convenciones de nomenclatura en otros idiomas no está documentada.
-- Riesgo de falsos positivos en nombres muy próximos de productos distintos que no estén cubiertos por las reglas de edición ("Pro", "Free", "Lite").
-- No es un modelo de lenguaje: no genera texto, no razona y no admite tool calling ni uso agéntico.
-- Licencia Apache 2.0 permite uso comercial; conviene verificar las dependencias (rapidfuzz, MIT) en la distribución final.
-- El repositorio no contiene pesos; quien espere un modelo entrenado para fine-tuning no encontrará artefactos utilizables en ese sentido.
+- No detecta productos renombrados ("RealVNC Viewer" y "VNC Viewer") ni nombres en otro idioma ("TurtleEditor" y "海龟编辑器"): ello exige conocimiento específico de cada producto, no una regla.
+- No distingue productos que Windows muestra con el mismo nombre: Adobe Acrobat Pro y Reader aparecen ambos como "Adobe Acrobat (64-bit)".
+- El rendimiento baja de 97,5 % a 92,2 % entre proveedores de desarrollo y proveedores no vistos, lo que indica que la limpieza está parcialmente ajustada a los hábitos de nomenclatura de origen.
+- Solo soporta inglés; la limpieza de palabras y prefijos está pensada para nombres en inglés.
+- No resuelve semántica ni contexto: dos cadenas que no compartan casi literalmente después de limpiar no se unirán aunque designen el mismo producto.
+- Licencia Apache 2.0, sin restricciones particulares para uso comercial según la información disponible.
+- Riesgo de falso positivo al cruzar el umbral de 0.94 con nombres parecidos de productos distintos del mismo fabricante; el autor reporta que mantiene separados el 96,6 % de estos casos, no el 100 %.
 
 ## Enlaces
 
-- Modelo en Hugging Face: https://huggingface.co/moteml/match-software
-- Dataset de benchmark: https://huggingface.co/datasets/moteml/match-software-bench
+- Repositorio en Hugging Face: https://huggingface.co/moteml/match-software
+- Dataset de benchmark del método: https://huggingface.co/datasets/moteml/match-software-bench
 - Organización MoteML en Hugging Face: https://huggingface.co/moteml
-- Repositorio de paquetes de Windows usado para los nombres de prueba: winget-pkgs (MIT), referenciado en la model card
-- rapidfuzz (dependencia de emparejamiento, MIT, Max Bachmann): https://github.com/rapidfuzz/RapidFuzz
-- Contacto del autor: support@vigilguard.com
+- Proyecto rapidfuzz: https://github.com/rapidfuzz/RapidFuzz
+- Contacto indicado por el autor: support@vigilguard.com

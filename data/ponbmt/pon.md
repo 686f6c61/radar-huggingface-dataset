@@ -2,99 +2,68 @@
 
 ## Resumen
 
-ponbmt/pon es un repositorio de modelo alojado en Hugging Face por el usuario ponbmt, publicado bajo licencia Apache 2.0. En el momento de redactar esta ficha no existe informacion publica sobre su arquitectura, su numero de parametros, su longitud de contexto, sus idiomas de entrenamiento ni sus datos de entrenamiento. La model card del repositorio se limita a repetir la declaracion de licencia, sin texto descriptivo, sin ejemplos de uso y sin resultados de evaluacion.
+El modelo `ponbmt/pon` es un repositorio alojado en Hugging Face por el usuario ponbmt, publicado bajo licencia Apache 2.0. El repositorio tiene un tamaño de 0,2 GB (aproximadamente 200 MB), lo que sugiere un modelo de pequeñas dimensiones, aunque la model card no aporta información sobre su arquitectura, número de parámetros ni propósito.
 
-El repositorio ocupa 0,2 GB, lo que sugiere un modelo de tamano reducido (el peso de un transformer denso de aproximadamente 100-200 millones de parametros en fp16 ronda esa cifra), si bien este dato es una inferencia a partir del tamano del repositorio y no una especificacion confirmada por el autor. El repositorio no declara pipeline de inferencia, no tiene etiquetas de idioma y acumula cero descargas y cero "likes", por lo que no hay evidencia de uso en produccion ni de validacion por parte de la comunidad.
+La model card del autor se limita a una declaración de licencia (Apache 2.0) sin texto descriptivo, sin datos de entrenamiento, sin especificaciones técnicas ni ejemplos de uso. El campo de idiomas no está especificado y la etiqueta de pipeline no está disponible. El repositorio registra 0 descargas y 0 likes en el momento de la consulta, con fecha de creación en septiembre de 2026 y última actualización en diciembre de 2026.
 
-La relevancia actual de esta ficha es, por tanto, limitada y de caracter documental: sirve para dejar constancia de que el artefacto existe como publicacion vacia de contenido tecnico. Cualquier evaluacion seria del modelo requerira que el autor publique la arquitectura, los datos de entrenamiento y los resultados de benchmarks, o bien que un tercero realice una evaluacion independiente.
+Dada la ausencia total de documentación técnica, esta ficha se redacta con los datos verificables del repositorio y marca explícitamente como "no disponible" cualquier parámetro no documentado. No es posible evaluar la idoneidad del modelo para casos de uso concretos sin información adicional del autor.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
 | Arquitectura | no disponible |
-| Parametros totales | no disponible (el repositorio ocupa 0,2 GB, dato no concluyente) |
-| Parametros activos | no aplica / no disponible (no se ha confirmado que sea un modelo MoE) |
+| Parametros totales | no disponible |
+| Parametros activos | no disponible (no se indica si es MoE) |
 | Longitud de contexto | no disponible |
 | Tipos de cuantizacion | no disponible |
-| Idiomas soportados | no disponible (sin etiquetas de idioma en el repositorio) |
+| Idiomas soportados | no disponible |
 | Licencia | Apache 2.0 |
-| Formato de pesos | no disponible (no se ha podido verificar el listado de ficheros del repositorio) |
-
-Datos adicionales confirmados del repositorio:
-
-| Parametro | Valor |
-|---|---|
-| Identificador | ponbmt/pon |
-| Autor | ponbmt |
-| Pipeline declarado | no disponible |
-| Etiquetas | license:apache-2.0, region:us |
-| Descargas | 0 |
-| Likes | 0 |
-| Fecha de creacion | 2026-09-04 |
-| Ultima actualizacion | 2026-09-18 |
-| Tamano del repositorio | 0,2 GB |
+| Formato de pesos | no disponible (el tamaño del repo es de 0,2 GB) |
 
 ## Arquitectura y entrenamiento
 
-No disponible. La model card no describe la arquitectura (transformer denso, mezcla de expertos, modelo de estados espacio-temporales o hibrido), no indica el volumen de tokens de entrenamiento, no detalla la composicion del dataset y no menciona si se aplicaron tecnicas de ajuste por instrucciones, RLHF, DPO u otras. Tampoco se documentan innovaciones tecnicas como atencion lineal, decodificacion especulativa o estrategias de destilacion.
+No se ha publicado información sobre la arquitectura del modelo en la model card ni en los metadatos del repositorio. No se indica si emplea un transformer estándar, una arquitectura MoE, un modelo de espacio de estados (SSM) o un diseño híbrido.
 
-La busqueda web realizada no ha devuelto ninguna fuente tecnica relacionada con el modelo: los resultados obtenidos corresponden a foros no relacionados (tematica adulta y un foro urbano en chino) y no contienen referencia alguna a ponbmt/pon, a su arquitectura ni a su entrenamiento. No se ha localizado paper, blog, repositorio de codigo ni demo asociados.
+Tampoco hay datos sobre el proceso de entrenamiento: no se documenta el número de tokens, la composición del dataset, ni si se aplicaron técnicas de alineación como RLHF, DPO o similares. No se describe ninguna innovación técnica (decodificación especulativa, atención lineal, etc.). El tamaño del repositorio (0,2 GB) es la única señal cuantitativa disponible y apunta a un modelo de escala reducida, pero no permite inferir la arquitectura.
 
 ## Capacidades
 
-No disponible. No se ha publicado ninguna descripcion de capacidades, y los resultados de la busqueda web no aportan informacion al respecto. En concreto, no se puede confirmar ni desmentir:
-
-- Generacion de texto, razonamiento, codigo o matematicas.
-- Soporte de tool calling o function calling.
-- Soporte de agentes o razonamiento multi-paso.
-- Capacidades multilingues.
-- Modos especiales (modo de razonamiento explicito, vision, audio, etc.).
-
-Cualquier afirmacion sobre estas capacidades seria especulativa en el estado actual de la informacion.
+- No se han documentado capacidades específicas en la información disponible.
+- No consta soporte de generación de texto, razonamiento, código, matemáticas ni visión.
+- No consta soporte de tool calling ni function calling.
+- No consta soporte de agentes ni de razonamiento multi-paso.
+- No consta información sobre capacidades multilingües.
+- No consta ningún modo especial (thinking mode, audio, visión, etc.).
 
 ## Casos de uso
 
-No es posible proponer casos de uso verificados: no se conoce la modalidad del modelo, su tamano, su contexto ni sus capacidades. Los escenarios que se enumeran a continuacion son unicamente marcos de evaluacion condicionales, es decir, situaciones en las que habria que comprobar empiricamente si el modelo es util antes de considerarlo. No deben interpretarse como casos de uso confirmados.
-
-- Clasificacion y etiquetado de texto: si el modelo resulta ser un encoder o un decoder pequeno, podria evaluarse mediante fine-tuning supervisado en tareas de clasificacion; requiere validar primero la arquitectura y la tokenizacion.
-- Generacion de texto breve en local: un artefacto de 0,2 GB podria ejecutarse en CPU o en GPU de gama baja, lo que permitiria prototipos de generacion sin conexion; hay que medir calidad y coherencia antes de cualquier uso real.
-- Extraccion de informacion estructurada: viable solo si el modelo soporta instrucciones y salidas en formato JSON; no hay evidencia de ello.
-- Asistente conversacional de dominio acotado: exigiria conocer la longitud de contexto efectiva y la calidad en multi-turno, datos ambos no publicados.
-- Componente auxiliar en un pipeline mayor (por ejemplo, reformulacion de consultas o resumen de fragmentos cortos): su viabilidad depende de una evaluacion comparativa frente a alternativas consolidadas de tamano similar.
-- Experimentacion academica y docencia: el modelo puede servir como ejemplo de publicacion minima en Hugging Face, util para estudiar practicas de documentacion de modelos, no para obtener resultados de investigacion reproducibles.
+No se han documentado casos de uso en la información disponible. Al no existir especificaciones de arquitectura, contexto, idiomas ni capacidades, no es posible proponer aplicaciones prácticas realistas sin riesgo de inventar datos. Cualquier uso en producción requeriría contactar con el autor o inspeccionar los archivos del repositorio para determinar qué tipo de modelo contiene `ponbmt/pon`.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible. La model card no incluye MMLU, HumanEval, GSM8K ni ninguna otra metrica, y la busqueda web no ha localizado evaluaciones de terceros. No se dispone de datos de latencia ni de throughput.
+No se han publicado resultados de benchmarks en la información disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible. No se conoce el numero de parametros ni el formato de pesos. Como referencia puramente orientativa, un repositorio de 0,2 GB en fp16 correspondería a un modelo del orden de 100 millones de parametros, que cabria en cualquier GPU de consumo; esta estimacion no esta confirmada por el autor.
-- GPU recomendadas: no disponible. No puede recomendarse hardware especifico sin conocer el modelo.
-- Viabilidad en GPU de consumo: no confirmada. Si el modelo es efectivamente pequeno, cabria en GPUs con 4-8 GB de VRAM (por ejemplo, GTX 1650, RTX 3050, RTX 4060) e incluso en CPU; es una hipotesis, no un dato verificado.
-- Opciones de despliegue: no disponible. Se desconoce si los pesos estan en safetensors, GGUF, PyTorch binario u otro formato, lo que impide confirmar compatibilidad con vLLM, llama.cpp, Ollama, TGI o transformers.
-- Latencia y throughput: no disponible.
+- VRAM estimada para inferencia: no disponible. El tamaño del repositorio (0,2 GB) sugiere que la inferencia podría ejecutarse en hardware modesto, pero no se conoce el tipo de pesos ni la cuantización, por lo que no puede confirmarse.
+- GPU recomendadas: no disponible.
+- Viabilidad en GPU de consumo: no confirmable con los datos disponibles; el tamaño del repositorio es compatible con GPUs de consumo, pero se desconoce el formato de los pesos.
+- Opciones de despliegue (vLLM, llama.cpp, Ollama, TGI, etc.): no disponible.
+- Latencia y throughput estimados: no disponible.
 
 ## Comparativa con modelos similares
 
-No disponible. Al no conocerse el tamano, la arquitectura ni la tarea del modelo, no es posible identificar alternativas comparables ni establecer una comparacion significativa de parametros, contexto, rendimiento, licencia o disponibilidad.
+No disponible. No hay información suficiente sobre el modelo (arquitectura, parámetros, contexto) para identificar alternativas comparables de la misma categoría o tamaño.
 
 ## Limitaciones y advertencias
 
-- Ausencia total de documentacion tecnica: no hay model card descriptiva, ni ficha de arquitectura, ni informacion sobre datos de entrenamiento. Esto impide auditar sesgos, trazabilidad de datos y cumplimiento normativo.
-- Sin evaluacion publicada: no existen benchmarks ni evaluaciones de terceros; el rendimiento real es desconocido.
-- Riesgo de alucinacion: no evaluable sin conocer la naturaleza del modelo; en ausencia de datos, debe asumirse un riesgo no cuantificado.
-- Idiomas y contexto: no declarados, por lo que no puede garantizarse soporte de castellano ni de ningun otro idioma, ni una ventana de contexto minima.
-- Licencia: Apache 2.0 permite uso comercial y modificacion, pero esa permisividad no implica que el modelo funcione ni que su entrenamiento cumpla con las condiciones de las fuentes de datos utilizadas, aspecto no documentado.
-- Adopcion nula: cero descargas y cero "likes" indican que no hay usuarios que hayan reportado resultados, lo que aumenta la incertidumbre sobre la calidad y la reproducibilidad.
-- Recomendacion operativa: no desplegar en entornos de produccion sin una evaluacion propia previa y sin confirmar la procedencia de los datos de entrenamiento.
+- Sesgos conocidos: no disponible; no se documenta el dataset de entrenamiento.
+- Riesgo de alucinación: no evaluable sin información sobre el entrenamiento y las capacidades.
+- Limitaciones de contexto o idioma: no disponible; el campo de idiomas no está especificado.
+- Restricciones de licencia: la licencia Apache 2.0 permite uso comercial, modificación y redistribución con atribución y sin garantías. Es una licencia permisiva, pero el autor no aporta documentación sobre el origen de los datos de entrenamiento.
+- Caveats para producción: el repositorio no tiene descargas ni likes registrados y carece de model card descriptiva. No se recomienda su uso en producción sin una inspección previa de los archivos y sin contacto con el autor para confirmar el propósito, la arquitectura y el origen de los datos.
 
 ## Enlaces
 
-- Repositorio en Hugging Face: https://huggingface.co/ponbmt/pon
-- Paper: no disponible
-- Blog o articulo tecnico: no disponible
-- Repositorio de codigo: no disponible
-- Demo: no disponible
-- Resultados de la busqueda web: no se ha encontrado ninguna fuente relacionada con el modelo. Los unicos resultados devueltos corresponden a foros sin relacion (forum.xnxx.com y bbs.scol.com.cn) y no deben considerarse documentacion del modelo.
+- Hugging Face: https://huggingface.co/ponbmt/pon

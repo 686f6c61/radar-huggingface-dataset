@@ -1,91 +1,106 @@
 # Hooshaai/qwen-2.5-0.5b-factorised-matrix-state-wikitext2
 
 ## Resumen
-`Hooshaai/qwen-2.5-0.5b-factorised-matrix-state-wikitext2` es un checkpoint derivado de `Qwen/Qwen2.5-0.5B` en el que el autor ha sustituido 18 de las 24 capas de atencion del decoder original por el operador `factorised_matrix_state` (atencion lineal recurrente con estado matricial factorizado mediante SVD) de la libreria NeuralOps. Las 6 capas restantes conservan la atencion GQA softmax nativa de Qwen2, dando lugar a una topologia hibrida 3:1. Tras la sustitucion, el modelo se sometio a una destilacion de conocimiento en dos etapas sobre WikiText-2 para recuperar la calidad del modelo docente.
 
-El modelo tiene 536.396.668 parametros (494M en el backbone segun la model card) y un tamano de repositorio de 1,3 GB en safetensors FP16. Su relevancia es fundamentalmente experimental: sirve como banco de pruebas reproducible de "attention surgery" y atencion subcuadratica sobre un transformer pequeno, no como un modelo listo para produccion. La perplexity final en WikiText-2 es de 343,56 frente a los 15,38 del docente original, lo que indica que la destilacion recupera solo una fraccion de la calidad perdida.
+`qwen-2.5-0.5b-factorised-matrix-state-wikitext2` es un checkpoint experimental derivado de `Qwen/Qwen2.5-0.5B` (524M parámetros, 24 capas de decoder) mediante una técnica de «cirugía de atención»: se han sustituido 18 de las 24 capas de atención softmax GQA por el operador `factorised_matrix_state` (Factorised Matrix State, atención lineal recurrente con estado matricial factorizado por SVD) de la librería NeuralOps. Las 6 capas restantes (índices 3, 7, 11, 15, 19 y 23) mantienen la atención GQA nativa de Qwen2 como anclas de recuperación global, formando un diseño híbrido 3:1.
+
+El modelo lo publica Hooshaai como parte de su «Attention Surgery Zoo», un banco de pruebas comparativo de arquitecturas de atención alternativas bajo condiciones controladas. Tras el injerto, el checkpoint fue sometido a una destilación de conocimiento en dos etapas sobre WikiText-2 (`Salesforce/wikitext`, `wikitext-2-raw-v1`), lo que redujo la perplejidad de 420.412,82 (estado zero-shot post-cirugía) a 343,56.
+
+Su relevancia es metodológica más que práctica: compara arquitecturas subcuadráticas frente a softmax en un modelo causal compacto, pero el resultado final sigue muy lejos del profesor original (perplejidad 15,38). Está pensado para investigación y experimentación, no para despliegue en producción.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer decoder hibrido: 18/24 capas `factorised_matrix_state` (SVD, atencion lineal recurrente) + 6/24 capas GQA softmax nativa de Qwen2 |
-| Parametros totales | 536.396.668 (metadatos Hub); 494M en el backbone Qwen2.5-0.5B |
-| Parametros activos | No aplica (modelo denso) |
-| Longitud de contexto | No disponible explicitamente; el backbone Qwen2.5-0.5B soporta hasta 32.768 tokens, la evaluacion se hizo a 512 |
-| Tipos de cuantizacion | No disponible (pesos publicados en FP16) |
-| Idiomas soportados | Ingles (`en`) |
+| Arquitectura | Transformer causal híbrido Qwen2 (18/24 capas con Factorised Matrix State + 6/24 capas con GQA softmax nativa) |
+| Parametros totales | 536.396.668 (según metadatos del Hub) |
+| Parametros activos | No aplica (no es MoE) |
+| Longitud de contexto | No disponible (la arquitectura base Qwen2.5-0.5B soporta hasta 32.768 tokens; no se especifica en la model card) |
+| Tipos de cuantizacion | No disponible (pesos en FP16 completo; no se declaran cuantizaciones GGUF/INT4/INT8) |
+| Idiomas soportados | Inglés (`en`) |
 | Licencia | MIT |
-| Formato de pesos | safetensors (FP16, 1023,15 MB) + adaptador |
+| Formato de pesos | Safetensors (FP16 completo, ~1023,15 MB + adaptador) |
 
 ## Arquitectura y entrenamiento
-El backbone es Qwen2.5-0.5B: 24 capas, dimension oculta D=896, 14 cabezas de query y 2 cabezas KV (GQA), dimension de cabeza 64 y RoPE con theta=1.000.000. La cirugia reemplaza las capas de indice `[0, 1, 2, 4, 5, 6, 8, 9, 10, 12, 13, 14, 16, 17, 18, 20, 21, 22]` por `FactorisedMatrixState` envuelto en `QwenAttentionAdapter`, manteniendo las capas `[3, 7, 11, 15, 19, 23]` como anclas GQA para preservar el enrutamiento contextual global. Cada capa transplantada hereda exactamente los tensores `q_proj`, `k_proj`, `v_proj` y `o_proj` del docente, con expansion de cabezas KV de 2 a 14 y sin proyecciones de salida duplicadas. El operador soporta causalidad autoregresiva, GQA y RoPE gestionado por el adaptador, con despacho de kernels CUDA/Triton/PyTorch.
 
-La destilacion se realizo en dos etapas sobre WikiText-2 (`wikitext-2-raw-v1`) en una RTX 3090 de 24 GB con cacheado offline de representaciones (0 MB de VRAM del docente). La etapa 1 (30% del presupuesto, 66 pasos) entreno solo modulos de atencion y layer norm con AdamW (lr=2.0e-4, weight decay 0.01, grad clipping 1.0) y perdida MSE + 0.25*(1 - coseno) entre estados ocultos. La etapa 2 (70% del presupuesto, 156 pasos) hizo destilacion end-to-end sobre los 24 flujos residuales con lr=6.0e-5 y perdida MSE + 0.50*(1 - coseno).
+El modelo parte de `Qwen/Qwen2.5-0.5B` (24 capas, dimensión 896, 14 cabezas de query y 2 de KV, RoPE con theta 1.000.000). La «cirugía» sustituye 18 de las 24 capas de atención (75 %) por el operador `factorised_matrix_state` de la NeuralOps Library, un mecanismo de atención lineal recurrente con estado matricial factorizado mediante SVD y soporte bidireccional y causal. Cada capa injertada se inicializa heredando los tensores `q_proj`, `k_proj`, `v_proj` y `o_proj` del profesor, con expansión de las cabezas KV de 2 a 14 y una única `o_proj` sin duplicados. Las capas 3, 7, 11, 15, 19 y 23 conservan la atención GQA softmax original para mantener «induction heads» y anclajes de recuperación contextual. El despacho de kernels es de tres niveles (CUDA/Triton/PyTorch), con RoPE gestionado por el adaptador.
+
+El entrenamiento consistió en destilación de conocimiento en dos etapas sobre WikiText-2 (longitud de secuencia 512, batch 8, acumulación de gradiente 4) ejecutada en una RTX 3090 de 24 GB con arquitectura de caché offline de representaciones. La etapa 1 (30 % del presupuesto, 66 pasos) congeló embeddings, MLP y `lm_head`, entrenando solo módulos de atención y layer norms con AdamW (lr=2e-4, weight decay 0,01, grad clipping 1,0) y objetivo MSE por capas más un término coseno (0,25·(1−cos)). La descripción de la etapa 2 quedó truncada en la información disponible. No se documentan datos de RLHF o DPO, ni tokens de entrenamiento totales del checkpoint base.
 
 ## Capacidades
-- Generacion de texto causal autoregresiva en ingles.
-- Conversacion multi-turno (heredada del pipeline `text-generation`/`conversational` de Qwen2.5).
-- Razonamiento basico y generacion de codigo limitados por el tamano del backbone (0.5B) y por la degradacion introducida por la cirugia.
-- Capacidades multilingues reducidas al ingles declarado en la model card.
-- No se documenta soporte de tool calling, function calling ni modo de razonamiento explicito (etiquetas think).
-- No se documenta vision ni audio.
+
+- Generación de texto causal autoregresiva en inglés.
+- Modelo conversacional (pipeline `text-generation`, tags `conversational`).
+- Atención con soporte causal autoregresivo y manejo de GQA.
+- Eficiencia teórica subcuadrática en las capas sustituidas gracias al estado matricial factorizado.
+- No se documentan capacidades de tool calling, agentes, razonamiento multi-paso, visión, audio ni modo de razonamiento explícito.
+- El degradado de perplejidad respecto al profesor implica que las capacidades heredadas de Qwen2.5-0.5B están severamente reducidas.
 
 ## Casos de uso
-- Investigacion en atencion subcuadratica: punto de partida reproducible para comparar `factorised_matrix_state` frente a GQA softmax en un modelo de 0.5B, con el docente Qwen2.5-0.5B como referencia directa.
-- Validacion de pipelines de "attention surgery": permite verificar que el transplant de 18/24 capas con herencia de pesos `q/k/v/o_proj` y expansion GQA 2->14 funciona sin colapso de proyecciones.
-- Experimentos de destilacion de representaciones: el protocolo en dos etapas con cacheado offline (0 MB VRAM del docente) es replicable en GPUs de consumo como la RTX 3090.
-- Benchmarking de perplexity en WikiText-2: util como baseline negativo (PPL 343,56 frente a 15,38 del docente) para cuantificar cuanto recupera una tecnica de destilacion concreta.
-- Pruebas de kernels CUDA/Triton/PyTorch: el despacho de tres niveles del operador `FactorisedMatrixState` puede ejercitarse con este checkpoint para medir latencia y throughput en atencion lineal.
-- Docencia y divulgacion: ejemplo concreto de hibridacion 3:1 entre atencion lineal y softmax, con telemetria completa de perplexity pre y post destilacion.
-- No es adecuado para atencion al cliente, generacion de codigo en produccion ni agentes, dado el nivel de perplexity y la ausencia de soporte documentado de tool calling.
+
+- Investigación comparativa de arquitecturas de atención: el checkpoint sirve como variante controlada en el Attention Zoo para medir el impacto de sustituir softmax por atención lineal recurrente en un mismo base model.
+- Reproducción de experimentos de cirugía de atención: permite replicar el injerto 3:1, la inicialización por herencia de proyecciones y el protocolo de destilación con caché offline en hardware consumer.
+- Desarrollo de kernels y adaptadores: el pipeline NeuralOps (CUDA/Triton/PyTorch, `QwenAttentionAdapter`) se puede usar como banco de pruebas para operadores subcuadráticos.
+- Estudio de destilación de representaciones: la telemetría pre-KD (420.412,82) y post-KD (343,56) documenta la recuperación tras un injerto destructivo y sirve de línea base metodológica.
+- Evaluación de compromiso eficiencia-calidad: útil para medir hasta qué punto merece la pena cambiar la mayoría de capas de atención en modelos pequeños donde el coste de memoria domina.
+- Docencia e investigación académica sobre atención lineal: un caso reproducible y de licencia MIT para ilustrar atención lineal recurrente con estado factorizado.
+
+No se recomienda para atención al cliente, generación de código en producción ni aplicaciones reales: la perplejidad de 343,56 frente a 15,38 del profesor indica una calidad de generación muy degradada.
 
 ## Benchmarks y rendimiento
 
-| Metrica | Valor | Notas |
-|---|---:|---|
-| Perplexity docente (`Qwen/Qwen2.5-0.5B`) | 15,38 | GQA softmax causal de referencia |
-| Perplexity estudiante pre-KD (zero-shot) | 420.412,82 | Tras el transplant de 18/24 capas |
-| Perplexity estudiante post-KD | 343,56 | Tras destilacion en dos etapas |
-| Delta absoluto de perplexity | -420.069,27 | Cambio logrado por destilacion |
-| Reduccion relativa de PPL | 99,92% | Recuperacion desde el pico post-cirugia |
+Datos declarados por el autor (no verificados, `verified: false`) sobre WikiText-2 `wikitext-2-raw-v1`, split de validación, longitud 512:
 
-Evaluado en WikiText-2 (`wikitext-2-raw-v1`), split de validacion, longitud de secuencia 512, batch_size=8, grad_accum=4, sobre NVIDIA GeForce RTX 3090 24GB. Los resultados son declarados por el autor (`verified: false`). No se han publicado otros benchmarks (MMLU, HumanEval, GSM8K, etc.) en la informacion disponible.
+| Modelo | Perplejidad WikiText-2 (val) | Notas |
+|---|---:|---|
+| Qwen/Qwen2.5-0.5B (profesor) | 15,38 | Referencia con GQA softmax causal exacta |
+| Estudiante zero-shot tras injerto 18/24 capas | 420.412,82 | Estado inmediatamente posterior a la cirugía |
+| Estudiante tras destilación en dos etapas (este checkpoint) | 343,56 | Métrica reportada en model-index |
+
+| Métrica adicional | Valor |
+|---|---:|
+| Delta absoluto de perplejidad | −420.069,27 |
+| Reducción relativa de perplejidad | 99,92 % |
+
+No se han publicado resultados de benchmarks en la información disponible para MMLU, HumanEval, GSM8K u otras tareas estándar.
 
 ## Requisitos de hardware
-- VRAM estimada para inferencia en FP16: aproximadamente 1,1 GB de pesos mas overhead de activaciones y KV cache; en torno a 1,5-2 GB en la practica.
-- VRAM estimada en cuantizacion de 8 bits: aproximadamente 0,6 GB; en 4 bits: aproximadamente 0,35-0,4 GB (no se publican pesos cuantizados, habria que generarlos).
-- GPU recomendadas: cualquier GPU con al menos 2 GB de VRAM para FP16; RTX 3090 (usada por el autor para destilacion), RTX 4090, A100 o H100 sobran para inferencia.
-- Cabe en GPU de consumo: si, en practicamente cualquier GPU moderna (GTX 1060 6GB, RTX 3060, RTX 4060, etc.).
-- Opciones de despliegue: la libreria nativa es `neuralops` (requerida para el operador `factorised_matrix_state`); no se documenta compatibilidad con vLLM, llama.cpp, Ollama ni TGI. Para GGUF habria que convertir y portar el operador, lo cual no esta soportado segun la informacion disponible.
-- Latencia y throughput: no disponibles; el autor no publica mediciones de latencia ni tokens por segundo.
+
+- VRAM estimada para inferencia: el peso en FP16 ocupa ~1,02 GB (repo de 1,3 GB); en GPU se requiere aproximadamente 1,5–2 GB de VRAM incluyendo caché KV y overhead para secuencias moderadas.
+- Cabe en GPUs consumer de gama básica: cualquier tarjeta con ≥4 GB de VRAM debería poder ejecutarlo (RTX 3050, GTX 1660, RTX 4060, etc.); el autor entrenó la destilación en una RTX 3090 de 24 GB con 0 MB de VRAM reservados al profesor gracias a la caché offline.
+- GPUs recomendadas: RTX 3090/4090 (usada en el desarrollo), A100 y H100 para batching alto o contextos largos.
+- Opciones de despliegue: la librería `neuralops` es la única soportada oficialmente; no hay conversión declarada a GGUF, Ollama, vLLM ni TGI. El despacho de kernels incluye rutas CUDA, Triton y PyTorch puro.
+- Latencia y throughput estimados: no disponibles.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | PPL WikiText-2 | Licencia | Disponibilidad |
+| Modelo | Parámetros | Contexto | Perplejidad WikiText-2 | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| `Hooshaai/qwen-2.5-0.5b-factorised-matrix-state-wikitext2` | 536M (494M backbone) | No disponible (evaluado a 512) | 343,56 | MIT | Hugging Face (171 descargas) |
-| `Qwen/Qwen2.5-0.5B` (docente) | 494M | 32.768 | 15,38 | Apache 2.0 (Qwen) | Hugging Face |
-| Otros modelos de 0.5B de la familia Qwen2.5 | ~0,5B | 32.768 | No disponible en esta informacion | Apache 2.0 | Hugging Face |
+| Qwen2.5-0.5B (profesor) | 494M (según model card) / 536M (Hub) | 32.768 tokens | 15,38 | Apache 2.0 | Hugging Face |
+| Este checkpoint (factorised_matrix_state) | 536M | No disponible | 343,56 | MIT | Hugging Face |
+| Otras variantes de Attention Zoo | No disponible | No disponible | No disponible | MIT (presumible, misma librería) | Leaderboard de Hooshaai |
 
-La comparativa relevante es frente a su propio docente: el checkpoint quirurgico multiplica por 22 la perplexity del modelo original (343,56 frente a 15,38), lo que lo situa muy por debajo en calidad de generacion. Su interes no es competitivo sino metodologico.
+Frente a su profesor, este checkpoint sacrifica ~22× de perplejidad (343,56 vs. 15,38) a cambio de atención subcuadrática en el 75 % de las capas. No hay datos publicados de velocidad, throughput ni ahorro real de memoria mediante los cuales justificar el compromiso.
 
 ## Limitaciones y advertencias
-- Perplexity de 343,56 en WikiText-2 frente a 15,38 del docente: la calidad de generacion es muy inferior a la del modelo base y no es apta para produccion.
-- La destilacion solo recupera parcialmente la degradacion: la PPL pre-KD era 420.412,82 y la post-KD 343,56, aun muy lejos del docente.
-- Solo ingles declarado; no hay evaluacion multilingue.
-- Sin soporte documentado de tool calling, function calling ni agentes; el pipeline es `text-generation` basico.
-- Requiere la libreria `neuralops` para cargar el operador `factorised_matrix_state`; no es compatible con ecosistemas estandar (vLLM, llama.cpp, Ollama, TGI) segun la informacion disponible.
-- Los resultados de benchmarks estan declarados por el autor con `verified: false`; no han sido reproducidos de forma independiente.
-- Riesgo de alucinacion elevado por la degradacion de perplexity y el tamano reducido del backbone.
-- Sesgos: no se documentan analisis de sesgo; hereda los del backbone Qwen2.5-0.5B y los de WikiText-2 como corpus de destilacion.
-- Licencia MIT en el repositorio del modelo, pero el backbone Qwen2.5-0.5B tiene licencia Apache 2.0 de Qwen; conviene revisar la compatibilidad para uso comercial.
-- El checkpoint se creo en noviembre de 2026 y se actualizo en diciembre de 2026; con 171 descargas y 0 likes, el soporte de la comunidad es minimo.
+
+- Calidad de generación severamente degradada: perplejidad ~22 veces superior al modelo base. La salida puede ser incoherente.
+- Solo inglés; no hay evidencia de capacidades multilingües.
+- Métrica de perplejidad declarada por el autor con `verified: false`; no existe validación independiente.
+- La documentación de la segunda etapa de destilación está truncada en la model card; el protocolo completo no es auditable.
+- No se declaran benchmarks aguas abajo (razonamiento, código, matemáticas), por lo que no se puede estimar el impacto real en tareas.
+- Licencia MIT para los artefactos del checkpoint, pero es necesario verificar los términos heredados de Qwen2.5-0.5B (Apache 2.0) y de las dependencias de NeuralOps al integrarlo en un producto.
+- Soporte dependiente de una librería experimental (`neuralops`) sin integración estándar con transformers, vLLM o llama.cpp; riesgo de mantenimiento.
+- Riesgo elevado de alucinación derivado del colapso de calidad; no apto para producción ni para tareas sensibles.
+- Advertencia de uso: es un artefacto de investigación (banco comparativo de atención), no un modelo generalista.
 
 ## Enlaces
+
 - Hugging Face: https://huggingface.co/Hooshaai/qwen-2.5-0.5b-factorised-matrix-state-wikitext2
 - Modelo base: https://huggingface.co/Qwen/Qwen2.5-0.5B
-- Repositorio NeuralOps: https://github.com/tahamajs/NeuralOps
-- Implementacion del operador: https://github.com/tahamajs/NeuralOps/blob/main/neuralops/layers/svd/factorised_matrix_state.py
+- Librería NeuralOps: https://github.com/tahamajs/NeuralOps
+- Implementación del operador: https://github.com/tahamajs/NeuralOps/blob/main/neuralops/layers/svd/factorised_matrix_state.py
 - Licencia: https://github.com/tahamajs/NeuralOps/blob/main/LICENSE
-- Dataset: https://huggingface.co/datasets/Salesforce/wikitext
+- Leaderboard del Attention Zoo: https://huggingface.co/spaces/Hooshaai/Attention-Zoo-Leaderboard
+- Dataset de resultados: https://huggingface.co/datasets/Hooshaai/neuralops-results
+- Dataset WikiText-2: https://huggingface.co/datasets/Salesforce/wikitext

@@ -2,92 +2,95 @@
 
 ## Resumen
 
-DirectAct es una colección de checkpoints de inferencia para el método de investigación DirectAct, presentado en el artículo "DirectAct: Action Experts Can Just Predict the Action Chunk Without Denoising". El modelo lo publica el usuario yuanhao-guo en Hugging Face y el código asociado está en el repositorio guoyuanhao-git/DirectAct. No es un modelo de lenguaje generalista, sino un conjunto de políticas robóticas (VLA, vision-language-action) orientadas a la predicción de secuencias de acciones (action chunks) en entornos de manipulación.
+DirectAct es un método y una colección de checkpoints para políticas robóticas de tipo *vision-language-action* (VLA) que sustituyen la decodificación iterativa típica de los modelos de *flow matching* por una única llamada a un experto de acción por cada fragmento de acciones (*action chunk*). Lo desarrolla el laboratorio iPPLab y se publica bajo el identificador `yuanhao-guo/DirectAct`, aunque los pesos y la documentación principal se alojan en `ipplab/DirectAct`. El problema que resuelve es el coste computacional de generar acciones: frente a las diez llamadas al experto que requiere un FlowMatching convencional, DirectAct necesita una sola, sin muestreo de ruido, sin integración numérica y sin destilación de profesor.
 
-La propuesta técnica es un "action expert" que predice directamente el chunk de acciones sin el proceso iterativo de denoising que emplean los modelos de flow matching o de difusión. La colección incluye cuatro variantes: FlowMatching (línea base), DirectAct, EndpointFM y MeanFlow, con dos configuraciones de pérdida (Huber y MSE) en DirectAct y EndpointFM para reproducibilidad.
+El modelo se construye sobre dos espaldos preentrenados distintos: Fast-WAM (derivado de Wan2.2-TI2V-5B) para los entornos RoboTwin y Franka, y una VLA de estilo π (derivada de PaliGemma 3B en JAX) para LIBERO. Sobre esos espaldos se insertan expertos de acción con dimensiones interpoladas, entrenados con pérdida de Huber o de error cuadrático medio según la variante. La inferencia se distribuye en checkpoints Orbax en BF16, con tamaños de 4,89 GiB (LIBERO) y 8,77 GiB (RoboTwin y Franka) por checkpoint, dentro de un repositorio total de 106,9 GB que agrupa todas las variantes.
 
-Los checkpoints se construyen sobre dos pilares: los modelos Fast-WAM, inicializados a partir de Wan-AI/Wan2.2-TI2V-5B (modelo de generación de vídeo de 5B parámetros), y los modelos VLA estilo π, inicializados a partir de google/paligemma-3b-pt-224-jax. Los pesos se exportan en formato nativo Orbax (JAX), no en safetensors ni con interfaz Transformers, y el repositorio ocupa 106,9 GB.
+Su relevancia actual está en la eficiencia de la capa de acción: al eliminar la denoising iterativa, reduce el número de pasos del experto en un orden de magnitud, algo crítico en control robótico en tiempo real (Franka opera a 30 Hz). El trabajo se acompaña de paper (arXiv:2612.29037), repositorio de código y un conjunto de datos multi-ruta publicado aparte.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Action expert sobre backbone VLA: Wan2.2-TI2V-5B (Fast-WAM) o PaliGemma-3B (estilo π); predicción directa de action chunk |
-| Parametros totales | no disponible (el backbone Wan2.2-TI2V-5B es de 5B; PaliGemma-3B es de 3B; el action expert añade parámetros no cuantificados en la información) |
-| Parametros activos | no disponible (no es MoE) |
-| Longitud de contexto | no disponible |
-| Tipos de cuantizacion | no disponible (export nativo Orbax en punto flotante; no se documentan cuantizaciones) |
-| Idiomas soportados | en (inglés) |
-| Licencia | other: per-model-wan-and-gemma-terms (términos de Wan y Gemma por modelo) |
-| Formato de pesos | Orbax (JAX nativo); no hay safetensors ni `from_pretrained` de Transformers |
+| Arquitectura | VLA con experto de acción sobre backbone transformer; dos variantes: Fast-WAM (derivada de Wan2.2-TI2V-5B) y VLA estilo π (derivada de PaliGemma 3B) |
+| Parametros totales | No disponible de forma explícita; los checkpoints BF16 ocupan 4,89 GiB (LIBERO) y 8,77 GiB (RoboTwin y Franka) |
+| Parametros activos | No aplica (no es un modelo MoE de mezcla dispersa); no disponible |
+| Longitud de contexto | No disponible |
+| Tipos de cuantizacion | Checkpoints de inferencia en BF16 (Orbax); no se documentan variantes cuantizadas |
+| Idiomas soportados | Inglés (`en`) |
+| Licencia | `other`, denominada `per-model-wan-and-gemma-terms`; los derivados de Wan y de PaliGemma tienen términos distintos |
+| Formato de pesos | Orbax (checkpoints de inferencia JAX), con `config.json`, `params/` y `checksums.json` por carpeta |
 
 ## Arquitectura y entrenamiento
 
-La arquitectura se compone de un backbone vision-language (Wan2.2-TI2V-5B para Fast-WAM / RoboTwin / Franka, o PaliGemma-3B para los modelos VLA estilo π en LIBERO) más un "action expert" que genera el chunk de acciones. La innovación central de DirectAct es eliminar el bucle de denoising: en lugar de refinar iterativamente una muestra de acciones como en flow matching o difusión, el action expert predice el chunk directamente. Las variantes EndpointFM y MeanFlow exploran formulaciones alternativas del mismo objetivo, y DirectAct se publica con pérdidas Huber y MSE.
+DirectAct parte de un backbone visual-lenguaje preentrenado y le añade un experto de acción. En RoboTwin y Franka el backbone es Fast-WAM, derivado de Wan2.2-TI2V-5B; en LIBERO es una VLA de estilo π derivada de PaliGemma 3B (`google/paligemma-3b-pt-224-jax`). En ambos casos los expertos de acción se inicializan con dimensiones interpoladas. La innovación central es que el experto predice directamente el *action chunk* completo en una sola pasada, en lugar de aproximar un campo de velocidades mediante pasos repetidos de flow matching. El artículo lo resume como "Action Experts Can Just Predict the Action Chunk without Denoising".
 
-Los modelos Fast-WAM se inicializan desde los pesos originales de Wan y desde una inicialización interpolada del action expert; los modelos VLA de LIBERO se inicializan desde PaliGemma original y un action expert nativo7 interpolado, no desde una política preentrenada encarnada (pi05_base). No se detalla en la información disponible el número de tokens de entrenamiento, la composición del dataset ni si hubo RLHF o DPO; la model card indica explícitamente que no se alojan demostraciones crudas ni el estado de recuperación de entrenamiento.
-
-Las configuraciones de inferencia publicadas son: Fast-WAM / RoboTwin con predicción de 32 pasos y ejecución de 24, dimensiones actions14 y state14; π-style VLA / LIBERO con predicción de 10 y ejecución de 5, dimensiones actions7 y state8; y Fast-WAM / Franka con predicción de 32 y ejecución de 16, dimensiones actions8 y state8.
+Las variantes comparadas en el repositorio son DirectAct, FlowMatching, MeanFlow y Endpoint FM, con dos funciones de pérdida para la regresión (Huber en la tabla principal y MSE en cuatro checkpoints adicionales). El repositorio no detalla el número de tokens de entrenamiento ni la composición del dataset, aunque sí enlaza un conjunto de datos multi-ruta (`ipplab/DirectAct-MultiRoute`). No consta el uso de RLHF ni DPO: el entrenamiento es de imitación supervisada sobre demostraciones, con la pérdida de regresión como objetivo. Los checkpoints de inferencia exportados omiten el estado del optimizador, del sampler y del generador aleatorio de entrenamiento.
 
 ## Capacidades
 
-- Predicción de action chunks para control robótico de manipulación en tres entornos: RoboTwin (Fast-WAM), LIBERO (VLA estilo π) y Franka (Fast-WAM).
-- Generación directa de secuencias de acciones sin denoising iterativo, lo que reduce el coste de inferencia frente a flow matching.
-- Control de pinza binaria (0 = abrir, 1 = agarrar) en el caso Franka, con estado medido de pinza como anchura continua.
-- Acciones Franka expresadas como siete objetivos articulares absolutos más modo de pinza, a 30 Hz.
-- Procesamiento de observaciones visuales mediante el backbone VLA (Wan o PaliGemma) y normalización específica por tarea.
-- No se documentan tool calling, function calling, razonamiento multi-paso genérico ni capacidades de audio.
+- Predicción de *action chunks* para control robótico: 32 acciones por chunk en RoboTwin (se ejecutan 24 antes de volver a observar), 10 en LIBERO (se ejecutan 5) y 32 en Franka (se ejecutan 16).
+- Control de brazo y pinza en Franka: los siete primeros resultados del chunk son objetivos articulares absolutos y el último controla la pinza (0 abierta, 1 cerrada), con anchura de pinza observada continua y control a 30 Hz.
+- Políticas guiadas por visión e instrucción en lenguaje natural (inglés) mediante el backbone VLM.
+- Inferencia en una sola llamada al experto por chunk, sin muestreo de ruido ni integración numérica.
+- Ejecución en JAX/Orbax con parámetros en BF16 y ficheros de normalización por benchmark.
+- Compatibilidad con tres plataformas de evaluación: RoboTwin, LIBERO y Franka.
+- Soporte de *tool calling*, agentes multi-paso, modo de razonamiento explícito, visión generativa o audio: no disponible; el modelo es una política de control, no un asistente conversacional.
 
 ## Casos de uso
 
-- Manipulación robótica en simulación RoboTwin: usar los checkpoints Fast-WAM con predicción de 32 pasos y ejecución de 24 para tareas bimanuales con estado de 14 dimensiones, aprovechando la predicción directa para reducir latencia de control.
-- Benchmark de políticas VLA en LIBERO: emplear los modelos π-style con predicción de 10 y ejecución de 5 para evaluar generalización en tareas de manipulación de lenguaje instruccional, con dimensiones actions7 y state8.
-- Control de brazo Franka en laboratorio: desplegar los checkpoints Fast-WAM / Franka a 30 Hz con siete objetivos articulares absolutos y modo de pinza binario para tareas de pick-and-place.
-- Investigación en métodos de generación de acciones: comparar FlowMatching, DirectAct, EndpointFM y MeanFlow bajo las mismas condiciones para medir el coste y la calidad de eliminar el denoising.
-- Reproducibilidad de resultados: usar las dos variantes de pérdida (Huber y MSE) de DirectAct y EndpointFM para replicar experimentos del artículo con configuraciones controladas.
-- Integración en pipelines de evaluación con JAX: cargar los pesos Orbax desde el directorio `params` y ejecutar inferencia con el código del repositorio, verificando hashes del manifest antes de cada experimento.
+- Manipulación bimanual en simulación con RoboTwin: usar el checkpoint `robotwin/directact/huber` con la estadística de normalización `normalization/robotwin.json` y ejecutar 24 de las 32 acciones predichas por chunk, reobservando cada 24 pasos para mantener el bucle de control.
+- Evaluación comparativa de métodos de generación de acciones: el repositorio incluye FlowMatching, MeanFlow y Endpoint FM con los mismos backbones y tamaños, lo que permite medir el efecto de reducir de diez llamadas al experto a una sin cambiar el resto del pipeline.
+- Control de robot real Franka a 30 Hz: el chunk de 32 acciones con objetivos articulares absolutos y control de pinza permite reducir la frecuencia de inferencia a la mitad (se ejecutan 16 acciones por observación) y mantener el lazo de control en tiempo real.
+- Investigación en políticas VLA sobre LIBERO: la variante de estilo π sobre PaliGemma 3B, con chunk de 10 acciones y 7 dimensiones de acción sobre 8 de estado, sirve como base para estudiar la transferencia de expertos de acción sobre backbones VLM.
+- Integración en entornos JAX/Tunix: al distribuirse como checkpoints Orbax en BF16 con `config.json` y `checksums.json`, se puede cargar en pipelines JAX existentes y verificar la integridad de los parámetros antes de desplegar.
+- Estudio de inicialización de expertos: la estrategia de expertos con dimensiones interpoladas entre los dos backbones (Wan2.2-TI2V-5B y PaliGemma 3B) es un punto de partida para experimentos de adaptación de modelos generativos preentrenados a control motor.
+- Reproducción de resultados del paper: cada carpeta incluye los parámetros, la configuración y el fichero de normalización del benchmark correspondiente, lo que permite repetir las tablas de RoboTwin y LIBERO con la misma convención de acciones.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible.
+No se han publicado resultados de benchmarks numéricos en la información disponible. La model card únicamente presenta el tamaño de cada checkpoint por método y benchmark y afirma que DirectAct emplea una llamada al experto por chunk frente a diez de FlowMatching, sin cifras de tasa de éxito ni de latencia.
 
 ## Requisitos de hardware
 
-- VRAM estimada: no disponible. El repositorio completo ocupa 106,9 GB, pero corresponde a múltiples checkpoints; el tamaño de un checkpoint individual no se detalla.
-- GPU recomendadas: no disponible en la información; el stack es JAX/Orbax, por lo que se requieren GPUs compatibles con JAX (por ejemplo, series A100/H100) aunque no se confirma en la model card.
-- Cabeza en GPU de consumo: no disponible.
-- Opciones de despliegue: inferencia mediante el código del repositorio guoyuanhao-git/DirectAct con JAX y pesos Orbax; no se documenta soporte para vLLM, llama.cpp, Ollama ni TGI.
-- Latencia y throughput: no disponible.
+- VRAM estimada para inferencia: alrededor de 4,89 GiB de pesos en BF16 para LIBERO y 8,77 GiB para RoboTwin y Franka; hay que sumar la memoria del VAE y del codificador de texto o tokenizador del backbone, que se descargan por separado y no se cuantifican en la información disponible.
+- GPU recomendadas: no disponible de forma explícita; por tamaño de pesos, caben en GPU de 16 GB o superiores, como RTX 4090 o A100/H100 para mayor margen y paralelismo.
+- Cabe en GPU de consumo: sí, previsiblemente en RTX 4090 (24 GB) y en tarjetas de 16 GB para la variante LIBERO, siempre que el backbone asociado (Wan2.2-TI2V-5B o PaliGemma 3B) quepa junto al experto.
+- Opciones de despliegue: los checkpoints son Orbax para JAX; no se documentan exportaciones a GGUF, ni soporte de vLLM, llama.cpp, Ollama o TGI, que no son aplicables a una pila JAX de este tipo.
+- Latencia y throughput: no disponible. La model card advierte explícitamente de que la animación comparativa de llamadas al experto "no mide latencia". El único dato de ritmo es la frecuencia de control de 30 Hz en Franka.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Formato | Licencia | Disponibilidad |
+| Modelo | Enfoque de generación de acciones | Backbone | Checkpoint | Plataformas | Licencia |
 |---|---|---|---|---|---|
-| DirectAct (esta ficha) | backbone 5B (Wan) o 3B (PaliGemma) + action expert | no disponible | Orbax (JAX) | other (Wan + Gemma) | Hugging Face, repo 106,9 GB |
-| FlowMatching (incluido en la colección) | mismo backbone | no disponible | Orbax (JAX) | other (Wan + Gemma) | Incluido en el mismo repo |
-| EndpointFM (incluido en la colección) | mismo backbone | no disponible | Orbax (JAX) | other (Wan + Gemma) | Incluido en el mismo repo |
-| MeanFlow (incluido en la colección) | mismo backbone | no disponible | Orbax (JAX) | other (Wan + Gemma) | Incluido en el mismo repo |
+| DirectAct | Una llamada al experto por chunk, sin denoising | Fast-WAM y VLA estilo π | 4,89–8,77 GiB (BF16) | RoboTwin, LIBERO, Franka | per-model-wan-and-gemma-terms |
+| FlowMatching | Diez llamadas al experto por chunk | Mismos backbones | 4,89–8,77 GiB (BF16) | RoboTwin, LIBERO, Franka | per-model-wan-and-gemma-terms |
+| MeanFlow | Generación en menos pasos con destilación | Mismos backbones | 4,89–8,90 GiB (BF16) | RoboTwin, LIBERO | per-model-wan-and-gemma-terms |
+| Endpoint FM | Regresión del punto final del flujo | Mismos backbones | 4,89–8,77 GiB (BF16) | RoboTwin, LIBERO | per-model-wan-and-gemma-terms |
 
-No se dispone de datos de otros modelos VLA comparables (por ejemplo, π0 o RT-2) en la información proporcionada; la comparativa se limita a las variantes internas de la colección.
+Las tres alternativas son variantes del propio repositorio, por lo que comparten backbones, tamaños y licencia. No se dispone de comparación con políticas VLA externas (por ejemplo, familias π o RT) en la información proporcionada.
 
 ## Limitaciones y advertencias
 
-- No es un modelo de lenguaje: no admite chat, generación de texto libre ni tool calling; su uso está restringido a políticas robóticas.
-- Los checkpoints no incluyen el VAE de Wan, los codificadores de texto ni el tokenizador de PaliGemma; son dependencias externas que deben obtenerse por separado.
-- No hay interfaz `.safetensors` ni `from_pretrained` de Transformers; la integración exige el código del proyecto y el stack JAX/Orbax.
-- Es imprescindible usar exactamente el procesamiento de cámara, el normalizador y la convención de pinza correspondientes a cada checkpoint; desviarse invalida los resultados.
-- Las acciones predichas deben convertirse a FP32 antes de desnormalizar.
-- Los pesos de inferencia no permiten restaurar el estado de optimizador, sampler ni RNG del entrenamiento.
-- La verificación de hashes e integridad no sustituye la reproducción en hardware o simulador; hay que consultar el estado del manifest antes de usar un modelo mientras la subida inicial esté en curso.
-- Licencia "other" con términos por modelo de Wan y Gemma: es necesario revisar LICENSE.md antes de cualquier uso comercial.
-- Idiomas: solo inglés en las instrucciones; no se documenta soporte multilingüe.
-- Riesgo de alucinación y sesgos: no evaluado en la información disponible para este dominio.
+- La model card no publica métricas de éxito ni de latencia; la única ventaja cuantificada es el número de llamadas al experto por chunk (una frente a diez).
+- Idiomas: solo inglés en las instrucciones de lenguaje natural.
+- El repositorio completo ocupa 106,9 GB y agrupa todas las variantes; hay que descargar selectivamente un único checkpoint con `snapshot_download` y `allow_patterns`, incluyendo el fichero de normalización y las licencias.
+- Licencia `other` con términos distintos para los derivados de Wan y de PaliGemma: es obligatorio revisar ambos antes de cualquier uso comercial o de redistribución.
+- Los checkpoints no incluyen VAE, codificador de texto ni tokenizador; deben obtenerse por separado para el backbone elegido, lo que añade requisitos de licencia y de descarga.
+- Las acciones predichas deben convertirse a FP32 antes de desnormalizarlas; obviarlo introduce error numérico en el control.
+- Cada checkpoint está atado a un benchmark y a su convención de acciones, estado y preprocesado de cámara; mezclarlos produce comportamientos incorrectos.
+- Los checkpoints de inferencia omiten el estado del optimizador, del sampler y del generador aleatorio de entrenamiento, por lo que no sirven para reanudar entrenamiento.
+- Riesgo de alucinación y sesgos: no evaluados en la información disponible; al tratarse de una política de imitación, hereda los sesgos de las demostraciones de entrenamiento y puede generalizar mal fuera de la distribución de las tareas de cada benchmark.
 
 ## Enlaces
 
-- Hugging Face: https://huggingface.co/yuanhao-guo/DirectAct
-- Código y documentación: https://github.com/guoyuanhao-git/DirectAct
-- Índice de modelos: manifest.json (dentro del repositorio)
-- Términos del modelo: LICENSE.md (dentro del repositorio)
-- Modelo base Wan: https://huggingface.co/Wan-AI/Wan2.2-TI2V-5B
-- Modelo base PaliGemma: https://huggingface.co/google/paligemma-3b-pt-224-jax
+- Modelo en Hugging Face: https://huggingface.co/yuanhao-guo/DirectAct
+- Organización con los pesos y la documentación completos: https://huggingface.co/ipplab/DirectAct/tree/main
+- Índice de modelos: https://huggingface.co/ipplab/DirectAct/blob/main/manifest.json
+- Términos del modelo: https://huggingface.co/ipplab/DirectAct/blob/main/LICENSE.md
+- Estadísticas de normalización: https://huggingface.co/ipplab/DirectAct/tree/main/normalization
+- Paper: https://arxiv.org/abs/2612.29037
+- Repositorio de código: https://github.com/iPPLab/DirectAct
+- Conjunto de datos multi-ruta: https://huggingface.co/datasets/ipplab/DirectAct-MultiRoute
+- Modelo base Wan2.2-TI2V-5B: https://huggingface.co/Wan-AI/Wan2.2-TI2V-5B
+- Modelo base PaliGemma 3B (JAX): https://huggingface.co/google/paligemma-3b-pt-224-jax

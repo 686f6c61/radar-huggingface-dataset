@@ -2,85 +2,94 @@
 
 ## Resumen
 
-ZoeInside-WM es un modelo del mundo (world model) de video condicionado por geometria y guiado por acciones, disenado para manipulacion bimanual en robotica. Lo publica el usuario zd1949 en Hugging Face bajo el identificador `zd1949/ZoeInside-WM`, y se presenta como el componente de prediccion utilizado en el sistema WorldOracle. El modelo genera rollouts de video a partir de observaciones iniciales y acciones, lo que permite predecir la evolucion visual de una escena robotica antes de ejecutar un movimiento real.
+ZoeInside-WM es un modelo del mundo (world model) en vídeo condicionado por geometría y acciones, diseñado para manipulación robótica bimanual. Lo publica el usuario zd1949 en Hugging Face y se distribuye como pesos de inferencia en PyTorch asociados al proyecto WorldOracle; la model card remite a un informe técnico en el repositorio de GitHub del proyecto. Su propósito es predecir cómo evolucionarán las escenas visuales dadas observaciones y comandos de acción, lo que permite evaluar políticas robóticas en simulación antes de llevarlas a un robot físico.
 
-La release publica unicamente pesos de inferencia a escala 2B (variante EMA) en formato PyTorch, pensados para evaluacion offline. No es un pipeline autonomo: requiere la arquitectura personalizada Cosmos-Predict2.5-2B, normalizacion de acciones, geometria del robot, calibracion de camaras y encoders auxiliares. Se distribuyen tres checkpoints orientados a dos plataformas roboticas (AgiBot G2 y YAM).
+La arquitectura indicada por el autor es Cosmos-Predict2.5-2B con una capa de condicionamiento geométrico y de acciones: un transformer de 2.000 millones de parámetros orientado a generación de vídeo, no un LLM generalista. No se especifican la longitud de contexto en tokens ni los datos de entrenamiento en la información disponible. El repositorio ocupa 21,4 GB y contiene checkpoints EMA en FP32 y BF16 para dos robots, AgiBot G2 y YAM.
 
-Su relevancia radica en el creciente interes por world models aplicados a robotica: en lugar de entrenar politicas directamente sobre el robot fisico, se usa un modelo generativo de video para simular y evaluar acciones, reduciendo costes y riesgos de despliegue.
+Es relevante ahora porque combina generación de vídeo de alta fidelidad con condicionamiento por acciones para tareas de manipulación, un nicho donde la mayoría de world models publicados no ofrecen checkpoints prácticos de 2B parámetros para evaluación offline. Aun así, el autor advierte explícitamente de que estos pesos no constituyen un pipeline independiente ni prueban que una acción sea segura de ejecutar en un robot real.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Cosmos-Predict2.5-2B (modelo generativo de video condicionado por geometria y acciones; detalles internos no disponibles) |
-| Parametros totales | 2B (escala indicada por el autor) |
-| Parametros activos | no disponible |
-| Longitud de contexto | no disponible (rollouts de 81 fotogramas por ventana) |
-| Tipos de cuantizacion | no disponible (pesos en precision EMA, sin cuantizaciones publicadas) |
-| Idiomas soportados | en (segun metadatos) |
-| Licencia | no disponible |
-| Formato de pesos | state dictionaries de PyTorch (`.pt`) |
+| Arquitectura | Transformer de generación de vídeo Cosmos-Predict2.5-2B con condicionamiento por geometría y acciones (detalles internos no disponibles) |
+| Parametros totales | 2B (escala declarada por el autor) |
+| Parametros activos | No aplica (no es MoE) |
+| Longitud de contexto | No disponible; ventanas de rollout de 81 fotogramas, con 1 observación inicial y 5 fotogramas de historial en ventanas posteriores |
+| Tipos de cuantizacion | No se publican cuantizaciones: solo pesos FP32 originales y conversiones BF16 |
+| Idiomas soportados | Inglés (etiqueta de idioma en la model card) |
+| Licencia | No disponible |
+| Formato de pesos | Checkpoints PyTorch (`.pt`): `agibot/sv5k_ema.pt`, `agibot/mv11k_ema.pt`, `yam/mv5k50_6k50_ema.pt` y sus variantes `_bf16.pt` |
+| Pipeline declarado | `robotics` |
+| Librería | `pytorch` |
+| Resolución de entrada | AgiBot G2: 640 × 400 (cámara principal) y 512 × 432 con relleno (tres cámaras); YAM: 512 × 384 por vista (tres cámaras) |
+| Pasos de muestreo | 35 pasos, semilla base 17 |
+| Tamano del repositorio | 21,4 GB |
 
 ## Arquitectura y entrenamiento
 
-ZoeInside-WM se construye sobre la arquitectura Cosmos-Predict2.5-2B, un modelo generativo de video de 2B parametros adaptado aqui para prediccion condicionada por geometria y acciones en escenarios de manipulacion bimanual. Los checkpoints publicados son pesos EMA (media movil exponencial) de inferencia, lo que sugiere un entrenamiento con actualizacion EMA de parametros, practica habitual en modelos generativos para estabilizar la generacion.
+El autor describe ZoeInside-WM como un world model de vídeo condicionado por geometría y dirigido por acciones, pensado para manipulación bimanual, y el propio modelo se publica a escala 2B bajo la arquitectura Cosmos-Predict2.5-2B. Esto implica un modelo de difusión o flow matching de vídeo con un backbone transformer, aunque la model card no detalla el número de bloques, la variante concreta de atención ni el esquema temporal. El condicionamiento geométrico y por acciones no se describe internamente; el repositorio indica que requiere normalización de acciones, geometría del robot, calibración de cámaras y encoders auxiliares.
 
-El autor no detalla en la model card el numero de tokens, la composicion del dataset ni si se emplearon tecnicas de RLHF o DPO. Tampoco se especifica la innovacion arquitectonica concreta mas alla de la condicion de geometria y accion. Los rollouts se generan con ventanas de 81 fotogramas, una observacion inicial, cinco fotogramas de historial en ventanas posteriores, 35 pasos de muestreo y semilla base 17. Los checkpoints se diferencian por robot y configuracion de camaras: `agibot/sv5k_ema.pt` (camara principal, entrada 640 x 400), `agibot/mv11k_ema.pt` (prediccion conjunta de tres camaras, tiles de 512 x 432 con padding) y `yam/mv5k50_6k50_ema.pt` (tres camaras, 512 x 384 por vista, mezcla a pesos iguales de parametros EMA de 5k y 6k).
+No hay información sobre volumen de datos de entrenamiento, composición del dataset, ni sobre si se aplicó RLHF, DPO u otro ajuste por preferencias. Sí se indica una innovación operativa: los checkpoints liberados son media móvil exponencial (EMA) de los pesos, unificados en un blend a partes iguales de los parámetros EMA de 5k y 6k para el robot YAM, y reutilizados entre los modos Core, Policy y Long del proyecto (el par AgiBot cubre Core, Policy y Long; el blend YAM cubre Core y Long). El paquete de evaluación emplea las dos vistas de muñeca del checkpoint `mv11k_ema.pt`. Los rollouts se generan con ventanas de 81 fotogramas, una observación inicial y cinco fotogramas de historial en ventanas consecutivas, con 35 pasos de muestreo y semilla base 17.
 
 ## Capacidades
 
-- Generacion de video condicionada por acciones para manipulacion bimanual.
-- Prediccion de contactos y movimiento de objetos en escenas roboticas.
-- Condicionamiento por geometria y calibracion de camaras (multiples vistas: hasta tres camaras).
-- Rollouts multi-fotograma (ventanas de 81 fotogramas) con historial de cinco fotogramas.
-- Soporte de dos plataformas roboticas: AgiBot G2 y YAM.
-- Evaluacion offline de acciones antes de su ejecucion fisica.
-- No se documentan capacidades de tool calling, agentes, razonamiento simbolico, vision general ni audio.
+- Predicción de vídeo futuro a partir de una observación inicial y de comandos de acción, en episodios de 81 fotogramas con ventanas deslizantes.
+- Modelado de manipulación bimanual para dos plataformas robóticas: AgiBot G2 y YAM.
+- Predicción de una sola cámara (checkpoint `agibot/sv5k_ema.pt`, cámara principal a 640 × 400) y de tres cámaras de forma conjunta (checkpoints multivista).
+- Condicionamiento geométrico y cinemático mediado por calibración de cámaras y geometría del robot.
+- Evaluación comparativa de políticas dentro del proyecto WorldOracle (modos Core, Policy y Long).
+- Generación estocástica reproducible dado el entorno de muestreo (35 pasos, semilla base 17).
+- No se documentan capacidades de texto, razonamiento simbólico, tool calling, agentes ni visión generalista; el modelo es específico de vídeo robótico.
 
 ## Casos de uso
 
-- Evaluacion de politicas roboticas antes de despliegue: el modelo permite simular visualmente el resultado de una secuencia de acciones sobre la escena observada, reduciendo el riesgo de probar movimientos peligrosos en el robot fisico.
-- Planificacion de manipulacion bimanual: dado un estado inicial y una trayectoria de acciones, el world model genera el video previsto para comprobar si el objeto se agarra y transporta correctamente.
-- Generacion de datos sinteticos para entrenamiento: los rollouts pueden usarse como datos aumentados para entrenar politicas o modelos de percepcion en escenarios controlados.
-- Benchmarking de world models: el autor menciona TriWorldBench como referencia de evaluacion, de modo que el modelo sirve como baseline para comparar calidad de prediccion entre arquitecturas.
-- Analisis de fallos en entornos de laboratorio: al generar predicciones sobre contactos y movimientos, se pueden identificar casos donde la politica produce colisiones o trayectorias invalidas antes de ejecutarlas.
-- Investigacion en world models condicionados por geometria: el modelo es un punto de partida para estudiar el efecto de la condicion geometrica y de la calibracion de camaras en la fidelidad de la prediccion.
-- Desarrollo de gemelos digitales de celulas roboticas: integrado con la arquitectura Cosmos-Predict2.5-2B y los encoders auxiliares, puede alimentar simulaciones visuales de una celda de trabajo.
+- Evaluación offline de políticas de manipulación: el modelo genera rollouts de vídeo de 81 fotogramas condicionados por las acciones propuestas, permitiendo comparar políticas candidatas (modo Policy) sin acceder a hardware físico.
+- Predicción multivista para planificación robótica: usando `agibot/mv11k_ema.pt` o el blend YAM se obtienen predicciones conjuntas de tres cámaras, útiles para razonar sobre la visibilidad de objetos y el contacto en tareas bimanuales.
+- Análisis de trayectorias a largo plazo: la combinación de ventanas con 5 fotogramas de historial permite extender predicciones más allá de una ventana única, útil para estudiar cómo se degrada la coherencia temporal en episodios largos (modo Long).
+- Investigación en world models para robótica: reproducción de experimentos de WorldOracle y de TriWorldBench (aunque los pesos específicos de TriWorldBench no están incluidos) con un checkpoint de 2B parámetros.
+- Construcción de datasets sintéticos de vídeo: generar observaciones sintéticas etiquetadas por acción para ampliar datasets de entrenamiento o de simulación, con la precaución de validar contactos y movimientos de objetos.
+- Prototipado de entornos de simulación por aprendizaje: integrar el modelo como emulador visual de un robot bimanual de cara a experimentar con control predictivo antes de abordar la simulación física completa.
+- Verificación de calibración y pipeline de inferencia: usar los checkpoints para validar encoders, calibraciones de cámara y normalización de acciones en un entorno de desarrollo, dada la sensibilidad declarada a todos estos componentes.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible. El autor menciona TriWorldBench como marco de evaluacion, pero no se incluyen metricas numericas en la model card.
+No se han publicado resultados de benchmarks en la información disponible. La model card no incluye métricas numéricas de calidad de predicción (por ejemplo, FVD, PSNR, error de trayectoria o tareas de manipulación con éxito) ni comparaciones cuantitativas con otros world models; remite al informe técnico externo para los detalles.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible en la informacion proporcionada. Como referencia orientativa para un modelo de 2B en precision completa (FP16/BF16), se requieren del orden de 4-6 GB solo para pesos, mas memoria para activaciones y el pipeline de video multi-camara, que puede elevar el consumo significativamente.
-- GPU recomendadas: no disponible. Por tamano, cabria en GPUs consumer de gama alta (RTX 4090, 24 GB) y en GPUs de datacenter (A100, H100) para lotes mayores o resoluciones mas altas.
-- Cabe en GPU consumer: previsiblemente si en RTX 4090 y similares, aunque no confirmado por el autor.
-- Opciones de despliegue: no se publica runtime de inferencia; requiere la arquitectura personalizada Cosmos-Predict2.5-2B y encoders auxiliares. No se mencionan vLLM, llama.cpp, Ollama ni TGI.
-- Latencia y throughput: no disponibles. Los rollouts usan 35 pasos de muestreo por ventana de 81 fotogramas, lo que implica un coste computacional considerable por prediccion.
+- VRAM estimada para inferencia: no disponible de forma explícita. Como referencia por tamaño, un modelo de 2B parámetros en BF16 ocupa del orden de 4 GB de pesos, a lo que hay que sumar decodificador de vídeo, encoders auxiliares y el estado de las 81 ventanas de generación; sin datos del autor no se puede acotar con precisión el pico de memoria para rollouts multivista.
+- GPU recomendadas: no disponibles en la información proporcionada. Dado el formato BF16 y la generación de vídeo a 35 pasos de muestreo, se espera un uso más cómodo en GPU de centro de datos (A100, H100) que en consumer, pero el autor no publica cifras.
+- Encaje en GPU consumer: no se indica; el repo de 21,4 GB y la inferencia de vídeo a 35 pasos sugieren que una RTX 4090 (24 GB) podría ser insuficiente en los modos multivista, aunque no hay confirmación del autor.
+- Opciones de despliegue: no se publican servidores tipo vLLM, TGI, Ollama o llama.cpp; el modelo depende de un runtime de inferencia propio asociado a la arquitectura Cosmos-Predict2.5-2B, de normalización, calibración y encoders específicos, y no es un pipeline independiente.
+- Latencia y throughput: no disponibles.
+- Almacenamiento y carga: los checkpoints EMA originales en FP32 coexisten con las versiones BF16, lo que exige espacio en disco y una verificación SHA-256 coherente con la conversión cuando se use un loader que compruebe hashes.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Tarea | Licencia | Disponibilidad |
+| Modelo | Parametros | Contexto / ventana | Licencia | Disponibilidad | Notas |
 |---|---|---|---|---|---|
-| ZoeInside-WM | 2B | no disponible | World model de video para robotica bimanual | no disponible | Pesos de inferencia en HF |
-| Cosmos-Predict2.5-2B (base) | 2B | no disponible | Generacion de video | no disponible | Referenciado como arquitectura requerida |
-| Alternativas de world models roboticos | no disponible | no disponible | no disponible | no disponible | no disponible |
+| ZoeInside-WM | 2B | Rollouts de 81 fotogramas | No disponible | Hugging Face, inferencia offline con runtime propio | World model de vídeo bimanual condicionado por geometría y acciones |
+| Cosmos-Predict2.5-2B | 2B (arquitectura base) | No aplica como LLM | No disponible en esta ficha | Publicado por NVIDIA como base de modelos de vídeo | Es la arquitectura que ZoeInside-WM extiende; no sirve como alternativa directa para manipulación condicionada por acciones |
+| WorldOracle | No disponible | No disponible | No disponible | Mencionado en el repositorio del proyecto | Marco de evaluación del autor; ZoeInside-WM son los pesos EMA que utiliza |
+| TriWorldBench | No disponible | No disponible | No disponible | No incluida en este repositorio | El autor indica que sus pesos no forman parte de esta release |
 
-No se dispone de datos suficientes para una comparativa cuantitativa con alternativas concretas. La unica referencia directa es la arquitectura base Cosmos-Predict2.5-2B, sobre la que se construye este modelo.
+No se proporcionan datos cuantitativos de rendimiento para realizar una comparativa frente a modelos de robótica o world models de otra procedencia, por lo que la comparación se limita a arquitectura base, disponibilidad y tareas.
 
 ## Limitaciones y advertencias
 
-- Los contactos generados y los movimientos de objetos pueden ser inexactos, especialmente en rollouts largos.
-- Las predicciones no garantizan que una accion sea segura de ejecutar en un robot fisico; el modelo es para evaluacion offline.
-- La release contiene solo pesos de inferencia: no incluye estados de optimizador, datasets de entrenamiento, runtime de inferencia ni pesos separados de TriWorldBench.
-- No es un pipeline autonomo: requiere arquitectura Cosmos-Predict2.5-2B, normalizacion de acciones, geometria del robot, calibracion de camaras y encoders auxiliares.
-- Licencia no disponible, lo que impide confirmar si el uso comercial esta permitido.
-- Solo se declara soporte de ingles en los metadatos; no se documentan capacidades multilingues.
-- No hay datos publicados de benchmarks, latencia ni requisitos de hardware.
-- El modelo esta especializado en dos plataformas roboticas concretas (AgiBot G2 y YAM); su generalizacion a otros robots no esta documentada.
+- Generación imprecisa de contactos y movimientos de objetos, especialmente en rollouts largos, según advierte el propio autor.
+- Las predicciones no implican que una acción sea segura de ejecutar en un robot real: el modelo está pensado para predicción y evaluación offline, no para control en bucle cerrado sin validación adicional.
+- No es un pipeline independiente: requiere arquitectura Cosmos-Predict2.5-2B adaptada, normalización de acciones, geometría del robot, calibración de cámaras y encoders de soporte.
+- La release solo contiene pesos de inferencia: no incluye estados de optimizador, datasets de entrenamiento, runtime de inferencia propio ni los pesos separados de TriWorldBench.
+- Licencia no disponible: no se puede confirmar el uso comercial ni las obligaciones de atribución; conviene contactar al autor antes de integrarlo en productos.
+- Equivalencia BF16: el autor declara que los tensores FP32 se convirtieron a BF16 con verificación de tipos y valores finitos, pero no se ha evaluado la equivalencia de vídeo píxel a píxel en un rollout emparejado.
+- Reproducibilidad: requiere coincidir con runtime, normalización, calibración, assets, semillas y entorno de muestreo; los metadatos de checksum deben regenerarse si el loader verifica SHA-256.
+- Idiomas: etiqueta `en`; no hay indicación de capacidades multilingües.
+- Sesgos: no se documentan en la información disponible; no obstante, los datasets de robótica suelen estar sesgados hacia escenas de laboratorio y objetos de entrenamiento, por lo que se recomienda validación en entornos objetivos.
+- Cero descargas y cero valoraciones en Hugging Face en el momento de redactar: modelo recién publicado, con validación externa muy limitada.
 
 ## Enlaces
 
 - Hugging Face: https://huggingface.co/zd1949/ZoeInside-WM
-- Repositorio del proyecto e informe tecnico: https://github.com/zhudongwork/ZoeInside-WM
+- Proyecto e informe técnico (GitHub): https://github.com/zhudongwork/ZoeInside-WM

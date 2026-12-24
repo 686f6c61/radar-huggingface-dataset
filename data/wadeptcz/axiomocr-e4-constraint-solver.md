@@ -2,106 +2,102 @@
 
 ## Resumen
 
-AxiomOCR E4 es la etapa de resolución de restricciones y capa de conocimiento de una pipeline de OCR y extracción de campos orientada a facturas y recibos de Taiwán. No es un modelo generativo ni un VLM: es un paquete de inferencia que combina los modelos de detección y reconocimiento de PaddleOCR (PP-OCRv6_medium_det, PP-OCRv6_medium_rec y ch_RepSVTR_rec) con un solver de restricciones MAP, una capa de conocimiento basada en el registro mercantil del Ministerio de Hacienda taiwanés y varios rankers entrenados con gradient boosting y un LiLT afinado.
+AxiomOCR E4 (constraint solver) es la etapa de resolución de restricciones y capa de conocimiento de dominio de la línea AxiomOCR, un pipeline de OCR y extracción de campos orientado a documentos taiwaneses (facturas, recibos y albaranes) con una filosofía "zero-VLM": no utiliza modelos de lenguaje de gran tamaño ni modelos visión-lenguaje en su configuración por defecto. Desarrollado por el usuario WadePTCZ, el paquete combina los modelos PaddleOCR PP-OCRv6_medium_det, PP-OCRv6_medium_rec y ch_RepSVTR_rec con componentes propios (solucionador de restricciones aritméticas y de formato, capa de conocimiento con registro mercantil taiwanés y tabla de calles, y modelos de ranking de campos entrenados con gradient boosting).
 
-El objetivo del modelo es resolver la ambigüedad del OCR en documentos financieros: dado un conjunto de candidatos de lectura para cada campo, E4 busca la combinación que satisface simultáneamente restricciones aritméticas (cantidad × precio = importe, suma de líneas = subtotal, IVA del 5 %, total), el dígito de control del número de identificación fiscal, la gramática de fechas y la correspondencia entre el total en cifras y su forma en letras. La capa de conocimiento K1–K9 selecciona o deriva valores a partir de tablas externas (registro de empresas, callejero, compradores conocidos) sin generar caracteres nuevos.
-
-Es relevante porque demuestra una vía de extracción de información estructurada con cero VLM y cero LLM en producción, con un coste de inferencia muy inferior al de un modelo multimodal de gran tamaño. El paquete ocupa 979 MB (1,0 GB de repositorio) e incluye pesos de terceros sin modificar, parámetros propios del solver y artefactos de ranking. La licencia es mixta: los pesos de PaddleOCR son Apache-2.0, el registro mercantil usa la licencia de datos abiertos del gobierno taiwanés y los artefactos propios quedan bajo "axiomocr-mixed" con derechos reservados por el autor.
+Su relevancia radica en que ataca el problema de la fiabilidad en extracción de datos estructurados desde documentos sin depender de un VLM generativo: en lugar de "leer" un importe, el modelo selecciona entre los candidatos OCR producidos por las etapas E2/E3 aquel que satisface simultáneamente restricciones verificables (cantidad × precio unitario = importe, sumas de subtotales, IVA del 5%, dígito de control del número de identificación fiscal taiwanés, gramática de fechas y coincidencia entre el importe total y su expresión en letras). El repositorio ocupa 3,9 GB (46 archivos según la model card) y está publicado con licencia propia "axiomocr-mixed".
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Pipeline OCR (detección CTC + reconocimiento CTC) con solver de restricciones MAP, capa de conocimiento y rankers de gradient boosting; LiLT para ranking de línea de vendedor |
-| Parametros totales | No disponible (el paquete son pesos de varios modelos; no se declara un recuento agregado) |
-| Parametros activos | No aplica (no es MoE) |
-| Longitud de contexto | No aplica (modelo de imagen a texto, no autoregresivo) |
-| Tipos de cuantizacion | No disponible; LiLT se distribuye en fp16; pesos PaddleOCR en su formato nativo |
-| Idiomas soportados | Chino (zh) e inglés (en) |
-| Licencia | axiomocr-mixed (pesos PaddleOCR Apache-2.0; datos del registro bajo licencia de datos abiertos del gobierno taiwanés; artefactos propios con derechos reservados) |
-| Formato de pesos | safetensors, pickle (.pkl de scikit-learn), SQLite (registry.sqlite), JSON (solver_params.json, E4_gate.json) |
+| Arquitectura | Pipeline OCR sin VLM: detección y reconocimiento convolucionales/CTC (PP-OCRv6_medium_det, PP-OCRv6_medium_rec, ch_RepSVTR_rec) más solucionador de restricciones sobre candidatos, capa de conocimiento y rankers de gradient boosting (LightGBM/sklearn en pickle); opcionalmente LiLT (lilt-infoxlm-base) y GeoLayoutLM-large para enlazado key→value |
+| Parametros totales | No disponible (no se publica el recuento de parámetros de los tres modelos PaddleOCR ni de los rankers; los componentes neuronales opcionales son lilt-infoxlm-base y GeoLayoutLM-large en fp32/fp16) |
+| Parametros activos | No aplica (no es un modelo MoE) |
+| Longitud de contexto | No disponible (procesamiento por página; no es un modelo autoregresivo con ventana de contexto) |
+| Tipos de cuantizacion | No disponible como cuantización explícita; se publican pesos fp16 para LiLT y fp32 para los componentes neuronales opcionales |
+| Idiomas soportados | Chino (zh) e inglés (en); orientado específicamente a documentos de Taiwán |
+| Licencia | axiomocr-mixed (en Hugging Face: "other"); componentes neuronales opcionales M1/M2 bajo CC BY-NC-SA 4.0 y kv_linker.pkl restringido a uso no comercial |
+| Formato de pesos | safetensors (componentes neuronales opcionales), PaddleOCR (det/rec), JSON de parámetros (E4_gate.json, solver_params.json), pickle (.pkl) y SQLite (registry.sqlite) |
 
 ## Arquitectura y entrenamiento
 
-La pipeline encadena detección de texto con PP-OCRv6_medium_det, reconocimiento CTC con PP-OCRv6_medium_rec y un segundo reconocedor (ch_RepSVTR_rec) que aporta candidatos adicionales para campos de tipo fecha. Sobre esos candidatos, E4 ejecuta un solver de restricciones que busca la asignación MAP que satisface el conjunto de reglas aritméticas y de validación del documento (Q×P=importe, Σ de líneas=subtotal, IVA del 5 %, total, dígito de control del ID fiscal, gramática de fechas y total en letras). La capa de conocimiento K1–K9 consulta el registro mercantil (registry.sqlite), el callejero (streets.json) y compradores conocidos (known_parties.json) para elegir o derivar valores entre los candidatos existentes, sin generar texto nuevo.
+El sistema sigue una cascada explícita: PaddleOCR de detección y reconocimiento, análisis de maquetación, múltiples pasadas OCR con voto (E2), CTC restringido a juego de caracteres con N-best (E3) y, finalmente, el solucionador E4, que realiza un MAP sobre los candidatos produciendo la combinación que satisface de forma simultánea las restricciones aritméticas (Q × P = importe, Σ = subtotal, impuesto del 5 %, importe en letras = total), el dígito de control del número de identificación fiscal y la gramática de fechas. Después entra en juego la capa de conocimiento K1–K9, que utiliza el registro mercantil del Ministerio de Hacienda de Taiwán, una tabla de calles, compradores conocidos y gramática de fechas para seleccionar o derivar candidatos, sin generar caracteres nuevos.
 
-Los componentes propios incluyen un ranker de roles de campo para documentos extranjeros (kie_ranker.pkl, gradient boosting), un ranker de línea de dirección (addr_ranker.pkl), un clasificador de claves (kv_keys.pkl) y un ranker de línea de vendedor (seller_ranker.pkl, gradient boosting) con un LiLT afinado como respaldo, entrenado sobre WildReceipt train y plantillas FATURA en fp16. No se documenta el volumen de tokens ni la composición exacta del dataset de entrenamiento de los rankers; la model card indica únicamente las fuentes (WildReceipt, FATURA) y que los pesos de terceros no fueron modificados.
+Sobre esa base se añaden rankers propios entrenados con gradient boosting: clasificador de claves, ordenador de líneas de dirección (Fase 20), ordenador de líneas de nombre de comercio (Fase 19) y un enlazador key→value aprendido (Fase 22) entrenado sobre XFUND-zh. El componente neuronal opcional `kv_neural_NEW/` (Fase 32) incorpora LiLT y GeoLayoutLM-large con cabezas de rol, tipo de campo y relación, entrenados con 13 conjuntos públicos (XFUND en 7 idiomas, FUNSD, CORD, WildReceipt, SROIE, FATURA y facturas de IVA chinas; 4.699 documentos de entrenamiento según la model card). El enlazado final combina las probabilidades de ambos modelos y deja primero las reglas, usando la red solo para los pares que las reglas no cubren. No se indica uso de RLHF ni DPO.
 
 ## Capacidades
 
-- Detección y reconocimiento de texto en imágenes y PDF de facturas, recibos y documentos financieros.
-- Extracción de pares clave-valor con tolerancia a errores de lectura de la clave y soporte de casillas de verificación.
-- Resolución de restricciones aritméticas y de validación: cantidad × precio = importe, suma de líneas = subtotal, IVA del 5 %, total, dígito de control del ID fiscal, fechas y total en letras.
-- Capa de conocimiento con registro mercantil taiwanés, callejero, compradores conocidos y gramática de fechas.
-- Relleno de campos fijos de liquidación (fecha, total, vendedor, ID fiscal) mediante slots y checks.
-- Ranking de roles de campo en documentos extranjeros y ranking de línea de vendedor con LiLT.
-- Salida JSON estructurada por página con campos, líneas, celdas, resumen, esquema y marcas de verificación.
-- Soporte de entrada de imagen o PDF multipágina.
-- No incluye generación de texto libre, razonamiento conversacional, tool calling ni capacidades de agente.
+- OCR sobre imágenes y PDF de documentos comerciales taiwaneses (facturas, recibos), con detección y reconocimiento PaddleOCR.
+- Resolución de restricciones aritméticas y de formato para fijar importes, cantidades, precios unitarios, subtotales, IVA del 5 %, totales y su expresión en letras.
+- Validación de dígitos de control de números de identificación fiscal taiwaneses.
+- Capa de conocimiento de dominio: registro mercantil taiwanés, tabla de calles, compradores conocidos y análisis de fechas.
+- Enlazado de claves y valores (key → value) mediante reglas y, opcionalmente, mediante LiLT y GeoLayoutLM.
+- Ranking de campos fijos de核销 (reconciliación), ordenación de líneas de dirección y de nombre de comercio.
+- Extracción para documentos extranjeros mediante ordenadores de rol de campo.
+- No dispone de generación de texto libre, razonamiento general, código ni tool calling.
 
 ## Casos de uso
 
-- Automatización de contabilidad de facturas taiwanesas: el solver valida que el total coincida con la suma de líneas y el IVA del 5 %, reduciendo errores de digitación antes de registrar el asiento.
-- Procesamiento de recibos de caja en comercio minorista: la extracción de clave-valor con tolerancia a errores de clave permite capturar importes y fechas de tickets con formatos variables.
-- Validación fiscal previa al envío: el dígito de control del ID fiscal y la correspondencia entre total en cifras y en letras actúan como control de calidad antes de declarar.
-- Digitalización de archivos históricos de facturas: la entrada multipágina en PDF y la salida JSON por página facilitan la ingesta por lotes en un pipeline de datos.
-- Enriquecimiento de datos de proveedores: la capa de conocimiento con el registro mercantil permite normalizar el nombre del vendedor y la dirección a partir de los candidatos OCR.
-- Procesamiento de documentos extranjeros: el ranker de roles de campo (kie_ranker.pkl) ordena los campos en facturas no taiwanesas para su extracción.
-- Despliegue en entornos con recursos limitados: al no requerir VLM ni LLM, la inferencia cabe en CPU o GPU modesta y evita el coste de un modelo multimodal.
+- Procesamiento automatizado de facturas y recibos taiwaneses en contabilidad: el solucionador E4 garantiza coherencia aritmética en importes e IVA antes de exportar a un ERP, lo que reduce errores de transcripción sin necesidad de un VLM.
+- Validación previa al archivo de comprobantes fiscales: la comprobación del dígito de control del número de identificación fiscal y de la coincidencia entre el total y su texto en letras permite marcar documentos sospechosos antes de almacenarlos.
+- Reconciliación de gastos (核销) en una plataforma de reembolsos: los rankers de campos fijos y los ordenadores de líneas de comercio y dirección extraen de forma estructurada los datos de domicilio y comercio que requieren los formularios internos.
+- Digitalización de recibos para gestión de flotas o tarjetas corporativas: el pipeline procesa lotes de imágenes y PDF página a página, con la capa de conocimiento de registro mercantil para normalizar el nombre del comercio.
+- Extracción estructurada de formularios y documentos no taiwaneses: los rankers de rol de campo y el enlazador aprendido (entrenado en XFUND y FUNSD) permiten obtener pares clave-valor en documentos con maquetación variada, siempre que no se requiera uso comercial.
+- Integración en un flujo de auditoría documental con trazabilidad: al no usar un VLM generativo, cada valor extraído proviene de un candidato OCR concreto y de una regla verificable, lo que facilita revisar el origen de cada campo.
+- Despliegue en entornos con poca GPU: la configuración por defecto (sin VLM ni LLM) y el componente neuronal opcional (unos 3 GB de GPU, 0,3–0,8 s por página, o CPU en su defecto) permiten ejecutar el pipeline en infraestructura modesta.
 
 ## Benchmarks y rendimiento
 
-| Conjunto de evaluación | Métrica | Resultado |
-|---|---|---|
-| Benchmark sintético de pedidos de Taiwán | Precisión | 99,31 % |
-| Conjunto de desarrollo NTNU (10 documentos, 182 campos) | E4 + capa de conocimiento | 97,8 % |
-| FATURA, plantillas de test, campos fijos | Precisión | 97,5 % |
-| Documentos taiwaneses no vistos (40, test pre-registrado Fase 21) | Campos de liquidación | 58,2 % |
-| Documentos taiwaneses no vistos (40, test pre-registrado Fase 21) | Pares clave-valor | 37,9 % (79,2 % en desarrollo) |
-
-Los errores en el conjunto no visto se concentran en la correspondencia clave-valor de formatos nuevos; el OCR lee correctamente el valor en el 96 % de los casos. Los datos de evaluación, la metodología y las limitaciones se documentan en el `findings.md` del repositorio de GitHub. No se han publicado resultados de benchmarks estándar (MMLU, HumanEval, GSM8K) en la información disponible.
+No se han publicado resultados de benchmarks en la informacion disponible. La model card describe los componentes y fases del pipeline, pero no incluye métricas comparativas (precisión de campo, F1 o similares) en la información proporcionada.
 
 ## Requisitos de hardware
 
-- VRAM estimada: no disponible de forma explícita; el paquete completo ocupa 979 MB, por lo que la inferencia en fp32 de los modelos PaddleOCR y el LiLT en fp16 requiere del orden de 2–4 GB de VRAM en función del lote y la resolución de imagen.
-- GPU recomendadas: no se especifican; al ser una pipeline OCR, una GPU consumer como RTX 3060 o superior es suficiente para inferencia interactiva.
-- Cabe en GPU consumer: sí, previsiblemente en cualquier GPU con 4 GB o más de VRAM; también puede ejecutarse en CPU.
-- Opciones de despliegue: PaddleOCR (librería nativa), servidor web incluido en el repositorio (`webapp/app.py`, por defecto en http://127.0.0.1:8000/demo) y uso programático mediante la clase `Pipeline` del módulo `runner`.
-- Latencia y throughput: no disponibles en la información proporcionada.
+- VRAM estimada: no disponible para los componentes PaddleOCR base. Para el módulo neuronal opcional `kv_neural_NEW/` (LiLT y GeoLayoutLM-large): aproximadamente 3 GB de GPU según la model card, con 0,3–0,8 s por página; puede ejecutarse en CPU con mayor latencia.
+- GPU recomendadas: no se especifican. Cualquier GPU de gama media con al menos 3 GB de memoria debería cubrir el módulo neuronal opcional; la configuración por defecto sin componentes neuronales no requiere GPU dedicada.
+- GPU de consumo: compatible, dado que el módulo opcional consume unos 3 GB; no es aplicable al sistema base, que es CPU-first.
+- Opciones de despliegue: PaddleOCR como librería principal; el repositorio incluye una aplicación web (`webapp/app.py`, por defecto en http://127.0.0.1:8000/demo) y un flujo de descarga con `hf download`. No se mencionan vLLM, llama.cpp ni Ollama.
+- Latencia y throughput: 0,3–0,8 s por página en GPU para el módulo neural opcional; sin datos para el resto del pipeline.
 
 ## Comparativa con modelos similares
 
-| Modelo | Tipo | Idiomas | Licencia | Enfoque |
-|---|---|---|---|---|
-| AxiomOCR E4 | Pipeline OCR + solver de restricciones | zh, en | axiomocr-mixed | Cero VLM/LLM, restricciones aritméticas y capa de conocimiento |
-| AxiomOCR E5 | Pipeline E4 + modelo de decisión H2O-Lightning-4B | zh, en | no disponible | Selección entre candidatos con un LLM pequeño |
-| AxiomOCR E6 | Fusión de doble lector (E4/E5 + OCRia-1) | zh, en | no disponible | Fusión de dos lectores OCR |
-| PaddleOCR (PP-OCRv6) | OCR base | multilingüe | Apache-2.0 | Detección y reconocimiento sin extracción estructurada |
+| Aspecto | AxiomOCR E4 | AxiomOCR E5 | AxiomOCR E6 |
+|---|---|---|---|
+| Enfoque | Solucionador de restricciones y capa de conocimiento, sin VLM (predeterminado) | E4 más un modelo decisor H2O-Lightning-4B que elige entre candidatos | Fusión de doble lector: E4/E5 más OCRia-1 |
+| Uso de modelos generativos | No | Sí (decisor 4B, solo selecciona) | Sí (segundo lector VLM) |
+| Licencia | axiomocr-mixed; componentes neuronales opcionales no comerciales | No disponible | No disponible |
+| Coste de cómputo | Bajo (comparte los mismos modelos PaddleOCR que E2 y E3) | Mayor (añade decisor) | Mayor (añade VLM) |
 
-La comparación con soluciones de extracción de información de documentos basadas en VLM (por ejemplo, pipelines con modelos multimodales) no está disponible en la información proporcionada.
+Como referencia de la misma categoría, el autor publica E1 (OCR de página completa), E1b (reconocimiento por ROI), E2 (voto multirruta) y E3 (CTC restringido con N-best), que son etapas previas de la misma tubería. No se proporcionan modelos de terceros comparables en la información disponible.
 
 ## Limitaciones y advertencias
 
-- El rendimiento cae de forma notable en documentos taiwaneses de formatos no vistos: 58,2 % en campos de liquidación y 37,9 % en pares clave-valor, frente al 79,2 % en desarrollo.
-- Los errores se concentran en la correspondencia clave-valor de formatos nuevos, aunque el OCR lee el valor correctamente en el 96 % de los casos.
-- El modelo está orientado a documentos de Taiwán y a los idiomas zh y en; no cubre otros mercados ni idiomas.
-- La licencia "axiomocr-mixed" no está estandarizada: los artefactos propios tienen derechos reservados sin licencia seleccionada, lo que puede impedir el uso comercial sin autorización expresa del autor.
-- Los archivos `.pkl` son pickles de scikit-learn y deben cargarse solo desde fuentes de confianza por riesgo de ejecución de código.
-- La capa de conocimiento depende de datos del registro mercantil taiwanés y de tablas externas, cuya actualización y cobertura condicionan la precisión.
-- Riesgo de alucinación bajo en la generación de texto (no genera texto libre), pero posible selección errónea de candidatos cuando las restricciones no discriminan.
-- No se han publicado resultados de benchmarks estándar ni métricas de latencia y throughput.
-- El repositorio registra 0 descargas y 0 likes, sin validación externa de la comunidad.
+- Orientado a documentos de Taiwán: la capa de conocimiento (registro mercantil, tabla de calles, dígito de control fiscal, IVA del 5 %) está especializada; fuera de ese contexto el valor añadido de E4 sobre las etapas previas decrece.
+- Idiomas limitados a chino e inglés; no se indica soporte para otras lenguas.
+- El componente neuronal opcional `kv_neural_NEW/` y `kv_linker.pkl` tienen licencia CC BY-NC-SA 4.0 o restrictiva a uso no comercial, por lo que no pueden usarse en producción comercial en su forma actual.
+- La licencia general "axiomocr-mixed" remite al README del repositorio; es necesario revisar sus términos concretos antes de un despliegue comercial del paquete completo.
+- Al no emplear modelos generativos, la salida se limita a los candidatos produzidos por el OCR y a lo que las reglas y la capa de conocimiento pueden deducir; si ninguna combinación satisface las restricciones, no dispone de mecanismo generativo para reconstruir el valor.
+- No hay datos publicados de precisión ni de benchmarks que permitan estimar la tasa de error en campos concretos.
+- El repositorio tiene 3,9 GB y 46 archivos, con varios artefactos pickle y SQLite de terceros o propios; conviene verificar las sumas SHA-256 incluidas en cada carpeta de modelo.
+- Sesgos conocidos: no se documentan sesgos específicos en la información disponible.
 
 ## Enlaces
 
-- Modelo en Hugging Face: https://huggingface.co/WadePTCZ/AxiomOCR-E4-constraint-solver
-- Repositorio de código: https://github.com/wadePTCZ/AxiomOCR
-- Modelo E1: https://huggingface.co/WadePTCZ/AxiomOCR-E1-fullpage-ocr
-- Modelo E1b: https://huggingface.co/WadePTCZ/AxiomOCR-E1b-roi-rec-once
-- Modelo E2: https://huggingface.co/WadePTCZ/AxiomOCR-E2-tta-multitrack-vote
-- Modelo E3: https://huggingface.co/WadePTCZ/AxiomOCR-E3-charset-ctc-nbest
-- Modelo E5: https://huggingface.co/WadePTCZ/AxiomOCR-E5-decider-h2o-lightning-4b
-- Modelo E6: https://huggingface.co/WadePTCZ/AxiomOCR-E6-dual-reader-ocria1
-- PaddleOCR en Hugging Face: https://huggingface.co/PaddlePaddle
-- LiLT base: https://huggingface.co/nielsr/lilt-xlm-roberta-base
+- Hugging Face: https://huggingface.co/WadePTCZ/AxiomOCR-E4-constraint-solver
+- Código en GitHub: https://github.com/wadePTCZ/AxiomOCR
+- Modelos base:
+  - https://huggingface.co/PaddlePaddle/PP-OCRv6_medium_det
+  - https://huggingface.co/PaddlePaddle/PP-OCRv6_medium_rec
+  - https://huggingface.co/PaddlePaddle/ch_RepSVTR_rec
+- Otras etapas del pipeline:
+  - https://huggingface.co/WadePTCZ/AxiomOCR-E1-fullpage-ocr
+  - https://huggingface.co/WadePTCZ/AxiomOCR-E1b-roi-rec-once
+  - https://huggingface.co/WadePTCZ/AxiomOCR-E2-tta-multitrack-vote
+  - https://huggingface.co/WadePTCZ/AxiomOCR-E3-charset-ctc-nbest
+  - https://huggingface.co/WadePTCZ/AxiomOCR-E5-decider-h2o-lightning-4b
+  - https://huggingface.co/WadePTCZ/AxiomOCR-E6-dual-reader-ocria1
+- Componentes neuronales opcionales:
+  - https://huggingface.co/nielsr/lilt-xlm-roberta-base
+  - https://huggingface.co/SCUT-DLVCLab/lilt-infoxlm-base
+  - https://github.com/AlibabaResearch/AdvancedLiterateMachinery
+  - https://github.com/doc-analysis/XFUND
 - Licencia: https://huggingface.co/WadePTCZ/AxiomOCR-E4-constraint-solver/blob/main/README.md

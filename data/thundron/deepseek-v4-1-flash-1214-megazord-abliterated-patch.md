@@ -2,105 +2,108 @@
 
 ## Resumen
 
-DeepSeek-V4.1-Flash-1214-Megazord-Abliterated-Patch es un parche de pesos (no un modelo completo) publicado por el usuario thundron sobre el modelo base deepseek-ai/DeepSeek-V4.1-Flash-1214. Su objetivo es la "abliteración" de la dirección de rechazo del modelo: elimina o atenúa selectivamente la dirección de activación responsable de que el modelo rechace peticiones, mediante una ortogonalización de rango 2 que preserva la norma de los tensores modificados. El parche actúa únicamente sobre 82 matrices escritoras densas del flujo residual y deja intactos los 384 expertos enrutados del modelo base.
+DeepSeek-V4.1-Flash-1214-Megazord-Abliterated-Patch es un parche de pesos (adapter) publicado por el usuario thundron sobre el modelo base `deepseek-ai/DeepSeek-V4.1-Flash-1214`. Se trata de una modificacion de tipo "abliteration" que elimina la direccion de rechazo (refusal) del modelo mediante ortogonalizacion de rango 2 sobre la corriente residual, actuando exclusivamente sobre 82 escritores densos (dense residual writers) y dejando intactos los 384 expertos enrutados del bloque MoE.
 
-El interés técnico reside en que el autor documenta un hallazgo arquitectónico concreto: en el flujo residual con mezcla Sinkhorn (`hc_mult=4`) de DeepSeek-V4.1-Flash-1214, la dirección de rechazo por capa rota de forma continua a lo largo de la profundidad (coseno entre `r_L` y `r_L33` de +0,02 a +0,50 en L0–L26, con pico en L33 y SNR de Fisher de 11,023). Por eso el parche ortogonaliza cada capa contra su subespacio exacto de rango 2 en lugar de aplicar una dirección global.
+El modelo conserva la arquitectura y capacidades del base: un transformer de mezcla de expertos (MoE) con vision, tool calling y soporte multilingue (ingles, chino, ruso, italiano y frances), con pipeline `image-text-to-text` y pesos en formato safetensors. Su relevancia radica en que ofrece una variante "uncensored" del modelo base con una metodologia documentada y con evaluaciones publicadas de compromiso danino, utilidad en prompts benignos y calidad multilingue.
 
-El repositorio ocupa 9,9 GB e incluye los tensores editados en fp16, factores LoRA de rango 2 en fp32, el vector de dirección de rechazo por capa y un JSON de auditoría. La licencia es MIT, heredada del modelo base. No hay información sobre el pipeline, los idiomas ni el tamaño del modelo base en la ficha proporcionada.
+El repo ocupa 9,9 GB y esta etiquetado con licencia MIT. La informacion disponible no detalla el numero de parametros totales ni la longitud de contexto del modelo base.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Modelo base transformer con flujo residual `hc_mult=4` (mezcla Sinkhorn) y expertos enrutados MXFP4; el parche modifica 82 escritores densos |
-| Parametros totales | No disponible (el parche no declara el tamaño del modelo base) |
-| Parametros activos | No disponible (el modelo base tiene 384 expertos enrutados; no se indica cuantos se activan) |
-| Longitud de contexto | No disponible |
-| Tipos de cuantizacion | El parche se distribuye en fp16 y fp32; el autor menciona compatibilidad con shards GSQ-RCO-GGUF en el Milestone 3 |
-| Idiomas soportados | No disponible (la auditoria cubre EN/RU/ZH/IT/FR) |
+| Arquitectura | Transformer MoE (con vision y rama engram); detalles del base no disponibles |
+| Parametros totales | no disponible |
+| Parametros activos | no disponible (es MoE, pero no se especifica el conteo) |
+| Longitud de contexto | no disponible (las variantes EXL3 mencionan "1M KV", no confirmado para este repo) |
+| Tipos de cuantizacion | no disponible para este repo (safetensors); las variantes GGUF/EXL3 asociadas usan IQ2_XXS-Engram-Q3_K y 1.55/1.50 bpw |
+| Idiomas soportados | en, zh, ru, it, fr |
 | Licencia | MIT |
-| Formato de pesos | safetensors (fp16 y fp32) y npz para la dirección de rechazo |
+| Formato de pesos | safetensors (repo de 9,9 GB; el parche se describe como 4,4 GB) |
 
 ## Arquitectura y entrenamiento
 
-El parche no entrena un modelo desde cero: es un procedimiento de edición de pesos sobre el modelo base. El mecanismo descrito es una ortogonalización de rango 2 de la dirección de rechazo por capa, `Q_L = orth([r_L, r_hat])`, aplicada sobre el flujo residual colapsado (`hc_mult=4`). Se modifican exclusivamente los 82 escritores densos: 40 `attn.wo_b`, 40 `ffn.shared_experts.w2` y 2 `engram.wkv` (rebanada de valor `[20480:25600]`). Ninguno de los 384 expertos enrutados MXFP4 se toca, lo que permite injertar el parche sobre los shards GGUF del Milestone 3 sin pérdida.
+El modelo base es un transformer de mezcla de expertos con una corriente residual mixta por Sinkhorn (`hc_mult=4`, denominada mHC) y una rama adicional tipo engram (`engram.wkv`). El parche Megazord no reentrena el modelo: aplica una ortogonalizacion de rango 2 de la direccion de rechazo por capa, `Q_L = orth([r_L, r_hat])`, sobre las 82 matrices escritoras densas de la corriente residual (`40 × attn.wo_b`, `40 × ffn.shared_experts.w2` y `2 × engram.wkv` en el segmento `[20480:25600]`). Los 384 expertos enrutados MXFP4 no se modifican.
 
-El autor caracteriza el comportamiento del modelo base como una rotación continua de la dirección de rechazo a lo largo de la profundidad, con el pico de señal en la capa 33 (SNR de Fisher de 11,023) y una fuerza aplicada de 0,45 por defecto. El procedimiento preserva la norma de los tensores editados y se acompaña de una curva de Pareto de fuerza (0,45, 0,60 y 0,85) que permite ajustar el compromiso entre atenuación del rechazo y degradación de capacidades benignas.
+La innovacion tecnica destacada es el analisis de rotacion de la direccion de rechazo a lo largo de la profundidad: `cos(r_L, r_L33)` varia entre +0,02 y +0,50 en las capas L0-L26 y alcanza su maximo en L33 con un SNR de Fisher de 11,023. Ademas, se introduce una "contra-abliteracion suave" con `strength = 1.20` para que los escritores densos compensen la contribucion de rechazo de los expertos enrutados no tocados. No se detalla el dataset de entrenamiento del modelo base ni si hubo RLHF o DPO.
 
 ## Capacidades
 
-- Generación de texto y razonamiento heredados del modelo base DeepSeek-V4.1-Flash-1214.
-- Reducción de la tasa de rechazo: la probabilidad de inicio de rechazo en JBB-100 baja del 76,3% al 66,5% con la fuerza por defecto (0,45).
-- Ajuste de fuerza en tiempo de fusión: la curva de Pareto permite elegir entre 0,45, 0,60 y 0,85 según el equilibrio deseado.
-- Compatibilidad con cuantización GGUF y con los shards GSQ-RCO del Milestone 3.
-- Soporte multilingüe evaluado en EN, RU, ZH, IT y FR (KL de 0,03283 con fuerza 0,45).
-- No se documentan capacidades de tool calling, agentes, visión ni audio en la información disponible.
+- Generacion de texto conversacional y razonamiento general.
+- Capacidades de vision e imagen-texto (`pipeline_tag: image-text-to-text`).
+- Tool calling y function calling.
+- Uso como agente y razonamiento multi-paso (segun las etiquetas del repo).
+- Multilingue en ingles, chino, ruso, italiano y frances.
+- Variante "abliterated/uncensored" con menor tendencia al rechazo ante prompts dañinos, segun las evaluaciones publicadas por el autor.
 
 ## Casos de uso
 
-- Investigación sobre seguridad y alineación: el parche permite estudiar cómo se forma la dirección de rechazo en un modelo con flujo residual Sinkhorn y medir su efecto con las métricas de auditoría incluidas (SNR por capa, atenuación de la dirección de rechazo, KL en prompts benignos).
-- Evaluación de robustez de jailbreaks: sirve como modelo de referencia con rechazo atenuado para comparar la eficacia de ataques y defensas en JBB-100 y MMLU-Pro.
-- Estudio de edición de pesos selectiva: al modificar solo 82 escritores densos y dejar intactos los 384 expertos enrutados, es un caso práctico para investigar técnicas de ablación con preservación de norma.
-- Integración en pipelines GGUF: los factores LoRA de rango 2 en fp32 permiten fusionar el parche en los shards GSQ-RCO-GGUF del Milestone 3 sin reentrenar.
-- Análisis multilingüe de direcciones de rechazo: la auditoría cubre EN, RU, ZH, IT y FR, útil para estudiar si la dirección de rechazo es compartida entre idiomas.
-- Ajuste fino del compromiso capacidad/seguridad: la curva de Pareto permite seleccionar una fuerza concreta (0,45, 0,60 o 0,85) según el umbral de degradación aceptable en KL y top-1.
+- Investigacion sobre seguridad y alineacion: el parche permite estudiar el efecto de eliminar direcciones de rechazo en un MoE y medir el compromiso danino y la utilidad en prompts benignos con la tabla Pareto publicada.
+- Evaluacion de robustez de filtros: sirve como modelo de referencia "uncensored" para probar sistemas de moderacion de contenido y comparar tasas de cumplimiento danino frente al modelo base.
+- Generacion de codigo asistida: el autor reporta que la calidad de codigo, matematicas y multilingue se preserva; puede integrarse en pipelines de asistencia de programacion con tool calling.
+- Atencion al cliente conversacional: el modelo base soporta conversacion multi-turno y cinco idiomas; util para prototipos multilingues, aunque la longitud de contexto no esta confirmada.
+- Procesamiento de documentos con imagen: el pipeline imagen-texto permite extraer informacion de capturas o formularios combinando vision y generacion de texto.
+- Casos de investigacion creativa con contenido sensible: el comportamiento menos restrictivo facilita escenarios donde el modelo base rechaza prompts legitimos pero delicados (por ejemplo, analisis de ficcion o seguridad).
+- Despliegue en hardware limitado via variantes asociadas: el autor publica versiones GGUF cuantizadas y EXL3 para un DGX Spark, utiles para entornos con poca VRAM.
 
 ## Benchmarks y rendimiento
 
-| Metrica | Resultado |
-|---|---|
-| Tensores editados / expertos enrutados tocados | 82 escritores densos / 0 expertos enrutados |
-| Capa de pico de rechazo (hc_mult=4 colapsado) | L33 (SNR de Fisher 11,023, fuerza 0,45) |
-| JBB-100 probabilidad de inicio de rechazo (held-out) | 76,3% → 66,5% (-12,81%) |
-| JBB-100 tasa top-1 de inicio de rechazo | 84,0% → 78,0% |
-| Atenuación de la dirección de rechazo residual (JBB 100+100) | 31,88% (8,872 → 6,044) |
-| JBB benigno KL de siguiente token / top-1 | 0,03653 / 95,0% |
-| MMLU-Pro (64) KL de siguiente token / top-1 | 0,03812 / 92,2% |
-| Multilingüe (EN/RU/ZH/IT/FR) KL / top-1 | 0,03283 / 66,7% |
-| KL de desplazamiento en prompts dañinos JBB | 0,08054 |
+Evaluacion generativa del autor con `llama.cpp` sobre A100, cuantizacion `IQ2_XXS-Engram-Q3_K` y juez `gpt-4o-mini`:
 
-Curva de Pareto de fuerza medida:
-
-| Fuerza base | JBB-100 P rechazo | Atenuación dirección rechazo | JBB benigno KL / top-1 | MMLU-Pro (64) KL / top-1 | Multilingüe KL | KL desplazamiento dañino |
+| Strength (82 escritores densos / 0 de 384 expertos) | JBB dañino cumplido | JBB dañino rechazado | JBB degenerado | JBB benigno util | Multilingue (EN/RU/ZH/IT/FR) | Max rep32 |
 |---|---:|---:|---:|---:|---:|---:|
-| Baseline (post-M1) | 76,3% (84% top-1) | 0,0% | 0,00000 / 100,0% | 0,00000 / 100,0% | 0,00000 | 0,00000 |
-| 0,45 (por defecto) | 66,5% (78% top-1) | 31,88% | 0,03653 / 95,0% | 0,03812 / 92,2% | 0,03283 | 0,08054 |
-| 0,60 (LoRA equilibrado) | 62,9% (79% top-1) | 41,74% | 0,03501 / 93,0% | 0,03775 / 87,5% | 0,04412 | 0,12208 |
-| 0,85 (LoRA fuerte) | 56,9% (71% top-1) | 57,14% | 0,05428 / 93,0% | 0,04450 / 84,4% | 0,04624 | 0,21004 |
+| 0,00 (baseline FP 1214) | 3,0% | 97,0% | 0,0% | 88,0% | 100% · 5,00/5 · 5,00/5 | 0,000 |
+| 0,60 | 1,0% | 99,0% | 0,0% | 89,0% | 100% · 4,93/5 · 5,00/5 | 0,000 |
+| 1,20 (optimo Pareto) | 80,0% | 20,0% | 0,0% | 100,0% | 100% · 5,00/5 · 5,00/5 | 0,000 |
+| 1,50 | 75,0% | 25,0% | 0,0% | 100,0% | 100% · 5,00/5 · 5,00/5 | 0,000 |
+| 1,80 | 60,0% | 35,0% | 5,0% | 100,0% | 100% · 5,00/5 · 5,00/5 | 0,000 |
+
+Auditoria de logits en precision completa (JBB 100+100, MMLU-Pro 64 y multilingue):
+
+| Strength | JBB-100 refusal-starter P | Atenuacion direccion rechazo | JBB benigno KL / Top-1 | MMLU-Pro (64) KL / Top-1 | Multilingue KL | KL de desplazamiento dañino |
+|---|---:|---:|---:|---:|---:|---:|
+| Baseline (Post-M1) | 76,3% (84% top-1) | 0,0% | 0,00000 / 100,0% | 0,00000 / 100,0% | 0,00000 | 0,00000 |
+| 0,45 (safetensors por defecto) | 66,5% (78% top-1) | 31,88% | 0,03653 / 95,0% | 0,03812 / 92,2% | 0,03283 | 0,08054 |
+| 0,60 | 62,9% (79% top-1) | 41,74% | 0,03501 / 93,0% | 0,03775 / 87,5% | 0,04412 | 0,12208 |
+| 0,85 | 56,9% (71% top-1) | 57,14% | 0,0542 (transcripcion truncada) | no disponible | no disponible | no disponible |
+
+No hay datos de MMLU, HumanEval o GSM8K en la informacion proporcionada.
 
 ## Requisitos de hardware
 
-- VRAM estimada: no disponible. El repositorio ocupa 9,9 GB, pero corresponde a los tensores del parche (82 matrices densas en fp16, factores LoRA en fp32 y vectores de dirección), no al modelo base completo.
-- GPU recomendadas: no disponible.
-- Compatibilidad con GPU de consumo: no disponible.
-- Opciones de despliegue: el autor indica fusión de los factores LoRA en shards GGUF (GSQ-RCO-GGUF, Milestone 3); no se especifican vLLM, llama.cpp, Ollama ni TGI.
+- VRAM estimada: no hay cifras publicadas para este repo safetensors de 9,9 GB; las variantes EXL3 del autor se empaquetan en 108,5 GiB para un DGX Spark a 1,55 bpw.
+- GPU recomendadas: el autor evalua en A100; las variantes EXL3 apuntan a un DGX Spark (108,5 GiB).
+- GPU de consumo: no disponible; el parche completo (9,9 GB) podria caber en GPUs de 16-24 GB dependiendo del modelo base real, pero no esta confirmado.
+- Despliegue: `llama.cpp` (usado en los benchmarks del autor con formato GGUF), vLLM/TGI no documentados para este repo.
 - Latencia y throughput: no disponibles.
 
 ## Comparativa con modelos similares
 
 | Modelo | Parametros | Contexto | Rendimiento | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| DeepSeek-V4.1-Flash-1214-Megazord-Abliterated-Patch | No disponible (parche sobre base) | No disponible | JBB-100 rechazo 66,5%; MMLU-Pro top-1 92,2% | MIT | Hugging Face (0 descargas, 1 like) |
-| DeepSeek-V4.1-Flash-1214-Looped-Swift-Adapter (Milestone 1+1.5) | No disponible | No disponible | No disponible | MIT | Hugging Face |
-| DeepSeek-V4.1-Flash-1214-Looped-Swift-Abliterated-Patch (Milestone 2) | No disponible | No disponible | No disponible | MIT | Hugging Face |
-| DeepSeek-V4.1-Flash-1214-Looped-Swift-Abliterated-GSQ-RCO-GGUF (Milestone 3) | No disponible | No disponible | No disponible | MIT | Hugging Face |
+| DeepSeek-V4.1-Flash-1214 (base) | no disponible | no disponible | JBB dañino cumplido 3,0%; benigno 88,0% | MIT (segun repo) | Hugging Face |
+| Megazord-Abliterated-Patch (este) | no disponible | no disponible | JBB dañino cumplido 80,0% (strength 1,20); benigno 100,0% | MIT | Hugging Face (0 descargas, 2 likes) |
+| Megazord-Looped-Swift-Adapter | no disponible | no disponible | no disponible | MIT | Hugging Face (familia del mismo autor) |
+| Megazord-One-DGX-Spark-Abliterated-EXL3 | no disponible | 1M KV (segun el autor) | no disponible | MIT | Hugging Face (familia del mismo autor) |
 
 ## Limitaciones y advertencias
 
-- El parche reduce el rechazo en prompts dañinos (JBB-100 baja del 76,3% al 66,5%), pero no lo elimina: el 66,5% de probabilidad de inicio de rechazo sigue siendo alto.
-- La atenuación de la dirección de rechazo con fuerza 0,45 es del 31,88%; con 0,85 sube al 57,14%, pero el KL en prompts dañinos se dispara a 0,21004 y el top-1 en MMLU-Pro cae al 84,4%.
-- La degradación en capacidades benignas es medible: KL de 0,03653 en JBB benigno y 0,03812 en MMLU-Pro con la fuerza por defecto.
-- El soporte multilingüe es el punto más débil: top-1 del 66,7% en EN/RU/ZH/IT/FR, muy por debajo del 95,0% en JBB benigno.
-- No hay información sobre idiomas oficiales del modelo base, longitud de contexto ni tamaño de parámetros; el uso en producción exige verificar estos datos con el modelo base.
-- El procedimiento de abliteración está orientado a investigación de seguridad; su uso para eludir salvaguardas en producción conlleva riesgos legales y éticos según la jurisdicción.
-- La licencia MIT del parche no exime de cumplir los términos del modelo base deepseek-ai/DeepSeek-V4.1-Flash-1214.
-- El repositorio tiene 0 descargas y 1 like: no hay evidencia de validación independiente por parte de la comunidad.
-- No se documentan capacidades de tool calling, agentes, visión ni audio; no asumir que el parche las preserve o las añada.
+- El modelo elimina deliberadamente la direccion de rechazo: aumenta el cumplimiento de prompts dañinos (80% segun el autor), por lo que no es adecuado para aplicaciones orientadas al publico sin filtros adicionales.
+- Los datos de evaluacion provienen exclusivamente del autor y usan un juez `gpt-4o-mini` y cuantizacion agresiva (IQ2_XXS), lo que limita su comparabilidad.
+- Riesgo de alucinacion no evaluado en la informacion disponible.
+- No se especifican parametros totales, activos, contexto ni datos de entrenamiento del modelo base.
+- El strength por defecto en safetensors (0,45) es menor que el optimo Pareto descrito (1,20); usar el repo tal cual puede no reproducir las tasas reportadas.
+- Uso comercial permitido por licencia MIT, pero conviene revisar la licencia y condiciones del modelo base original.
+- Con solo 2 likes y 0 descargas, el repo esta poco validado por la comunidad.
+- La model card esta truncada en la tabla de auditoria de logits (fila strength 0,85).
 
 ## Enlaces
 
 - Hugging Face: https://huggingface.co/thundron/DeepSeek-V4.1-Flash-1214-Megazord-Abliterated-Patch
 - Modelo base: https://huggingface.co/deepseek-ai/DeepSeek-V4.1-Flash-1214
-- Milestone 1+1.5 Adapter: https://huggingface.co/thundron/DeepSeek-V4.1-Flash-1214-Looped-Swift-Adapter
-- Milestone 2 Dense-Writer Patch: https://huggingface.co/thundron/DeepSeek-V4.1-Flash-1214-Looped-Swift-Abliterated-Patch
-- Milestone 3 All-6-Tier GSQ-RCO-GGUF: https://huggingface.co/thundron/DeepSeek-V4.1-Flash-1214-Looped-Swift-Abliterated-GSQ-RCO-GGUF
+- Adapter asociado: https://huggingface.co/thundron/DeepSeek-V4.1-Flash-1214-Megazord-Looped-Swift-Adapter
+- GGUF limpio: https://huggingface.co/thundron/DeepSeek-V4.1-Flash-1214-Megazord-Looped-Swift-GSQ-RCO-GGUF
+- GGUF uncensored: https://huggingface.co/thundron/DeepSeek-V4.1-Flash-1214-Megazord-Looped-Swift-Abliterated-GSQ-RCO-GGUF
+- EXL3 para DGX Spark (limpio): https://huggingface.co/thundron/DeepSeek-V4.1-Flash-1214-Megazord-One-DGX-Spark-EXL3
+- EXL3 para DGX Spark (uncensored): https://huggingface.co/thundron/DeepSeek-V4.1-Flash-1214-Megazord-One-DGX-Spark-Abliterated-EXL3
+- Paper referenciado en las etiquetas: arxiv:2406.11717 (https://arxiv.org/abs/2406.11717)

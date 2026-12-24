@@ -2,104 +2,105 @@
 
 ## Resumen
 
-Plato's Ears — Qwen4-35B-A3B Independent Port (`johndpope/platos-ears-qwen4`) es un puerto independiente de la adaptación cross-modal "Plato's Ears" (originalmente desarrollada sobre GLM-5.3-Flash con dimensión 4096) hacia un modelo receptor congelado de la familia Qwen4-35B-A3B en formato NVFP4, de 2048 dimensiones y 40 capas. El autor, johndpope, entrena únicamente un módulo de proyección de audio ("UnitNormPolyphonicEar") mediante Procrustes ortogonal y atención cruzada, sin actualizar ningún parámetro del modelo receptor (zero-backprop).
+`johndpope/platos-ears-qwen4` es un puerto independiente del sistema Plato's Ears, un adaptador cross-modal de audio que inyecta representaciones musicales en las capas iniciales de un transformer de texto congelado sin actualizar ningun parametro del receptor. El autor, `johndpope`, parte del trabajo original `m-e-acc/platos-ears` (entrenado sobre `GLM-5.3-Flash` con dimension 4096) y lo traslada a un receptor `Qwen4-35B-A3B-NVFP4` de dimension 2048 y 40 capas, usando Procrustes ortogonal en `L04/L08/L12` y una atencion cruzada Dual-Stream Cochlea-v3.
 
-El repositorio no distribuye un modelo de lenguaje completo, sino los pesos del puente de audio (218 MB), sondas auxiliares, scripts de entrenamiento y evaluación, un arnés en C++ sobre `qwengine` y trazas JSON de benchmarks. El objetivo es inyectar embeddings de audio en las cuatro corrientes residuales del transformer receptor para tareas de comprensión musical (acordes, arco dinámico, contorno melódico, tempo, cambios de sección) y honestidad ante preguntas sin respuesta.
+El repositorio no distribuye un modelo generativo completo, sino los pesos del puente (`bridge_qwen4_35b_l00_world_ear.pt`, 218 MB), sondas auxiliares, un arnes en C++ sobre `qwengine` que empalma las embeddings de audio en los 4 streams residuales, scripts de entrenamiento y evaluacion, y trazas JSON de benchmarks. El resultado declarado es un `UnitNormPolyphonicEar` de 2048 dimensiones que alcanza un 97,06 % (198/204) en un gauntlet de teoria musical frente al 100 % del profesor `GLM-5.3`, y un 73,53 % (150/204) en inferencia viva end-to-end con el `arm0` base.
 
-Su relevancia es metodológica: demuestra que es posible transferir capacidades de audio a un modelo congelado mediante alineamiento cross-modal sin reentrenamiento, con una tasa de acierto del 97,06% en el puente L00 frente al profesor GLM-5.3 (100%) sobre 204 casos retenidos.
+Es relevante porque demuestra un flujo de adaptacion cross-modal "zero-backprop": se entrena un puente ex-vivo sin tocar el receptor congelado, manteniendo paridad de texto bit-exacta cuando el empalme esta desactivado. Todo el material esta publicado bajo Apache 2.0, aunque el ecosistema de ejecucion (`qwengine`, `Qwen4-35B-A3B-NVFP4`) no es de acceso publico estandar, lo que limita la reproducibilidad fuera del entorno del autor.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Puente cross-modal (Procrustes ortogonal + atención cruzada Dual-Stream Cochlea-v3) sobre receptor Qwen4-35B-A3B congelado; 40 capas, 4 corrientes residuales con hyper-connections restringidas a variedad y PLE n-gram hashing en capa 1 |
-| Parametros totales | No disponible (el repositorio contiene 218 MB de pesos del puente y 639 KB de sondas auxiliares; el receptor Qwen4-35B-A3B no se distribuye aquí) |
-| Parametros activos | No disponible |
-| Longitud de contexto | No disponible |
-| Tipos de cuantizacion | Receptor en NVFP4 (según la model card); no se detallan otras cuantizaciones del puente |
+| Arquitectura | Puente cross-modal (UnitNormPolyphonicEar) sobre receptor transformer Qwen4-35B-A3B con 4-stream manifold-constrained hyper-connections y Layer-1 PLE n-gram hashing |
+| Parametros totales | No disponible (el receptor Qwen4-35B-A3B se cita como 35B totales; el puente pesa 218 MB) |
+| Parametros activos | No disponible (el sufijo A3B sugiere ~3B activos, no confirmado en la model card) |
+| Longitud de contexto | No disponible (presupuestos de think de 512 tokens y answer de 192 tokens usados en evaluacion) |
+| Tipos de cuantizacion | NVFP4 (formato del receptor); pesos del puente en PyTorch `.pt` sin cuantizar |
 | Idiomas soportados | No disponible |
 | Licencia | Apache 2.0 |
-| Formato de pesos | PyTorch (`.pt`); arnés en C++ sobre `qwengine` |
+| Formato de pesos | PyTorch `.pt` (el receptor referenciado esta en NVFP4, no incluido en el repo) |
 
 ## Arquitectura y entrenamiento
 
-El sistema consta de un módulo `UnitNormPolyphonicEar` de dimensión 2048 que proyecta embeddings de audio al espacio del receptor Qwen4-35B-A3B. La alineación se realiza mediante Procrustes ortogonal en las capas L04, L08 y L12 (con `anc_cos=0.8091` en L04) y atención cruzada Dual-Stream Cochlea-v3. El puente se entrena contra los pesos congelados de `embed_tokens.weight` del receptor durante 6000 pasos (238,9 s en una RTX 5090), sin actualizar ningún parámetro del receptor (zero-backprop).
+El sistema es un adaptador de percepcion musical acoplado a un transformer congelado. El puente `UnitNormPolyphonicEar` de 2048 dimensiones se ajusta mediante Procrustes ortogonal contra el espacio de embeddings del receptor en las capas `L04`, `L08` y `L12` (coseno de anclaje `anc_cos=0.8091` en `L04`), y emplea una atencion cruzada "Dual-Stream Cochlea-v3" para mapear representaciones de audio hacia el espacio de tokens. El arnes C++ `qwengine_ear.cpp` empalma las embeddings de audio de `L00` en los cuatro streams residuales (`ws.X`) del receptor, con una opcion de anulacion host-staged de las PLE de Layer-1 (`zero_ple`) y forzado de presupuesto nativo en la KV-cache mediante etiquetas think. La variante `qwengine_loop_ear.cpp` implementa un esquema "Looped-Qwen4 v2.2" que itera sobre las capas `L12..L27` con estado KV/GDN por pasada y kernels CUDA en FP32 (`FourStreamWorkspaceEntry` y `GroupedCrossPassMixer`).
 
-Los datos provienen de un conjunto SVD de 2600 anclas sin fuga, 1108 clips de entrenamiento (3160 ventanas) y 204 clips de test retenidos del `music_theory_gauntlet`. El arnés C++ `qwengine_ear.cpp` inyecta los embeddings de audio L00 en las cuatro corrientes residuales (`ws.X`) con opción de anulación de PLE en capa 1 (`zero_ple`). El script `export_donor.py` fusiona 240 pares LoRA donantes en `Qwen/Qwen2.5-Omni-7B` y trunca a L00..L12 con `max_abs_diff = 0.00e+00`.
+El entrenamiento es completamente ex-vivo: no se actualiza ningun parametro del receptor. El conjunto de datos se construye con un script que genera 2.600 anclas SVD sin fuga (zero-leakage), 1.108 clips de entrenamiento (3.160 ventanas) y 204 clips de test retenidos para el `music_theory_gauntlet`. El ajuste Procrustes y el entrenamiento del `UnitNormPolyphonicEar` contra `embed_tokens.weight` congelado se realizan en 6.000 pasos, con un tiempo reportado de 238,9 s en una RTX 5090. El exportador del donante (`scripts/export_donor.py`) fusiona 240 pares LoRA en `Qwen/Qwen2.5-Omni-7B` y trunca a `L00..L12` con una diferencia maxima absoluta de `0.00e+00`. No se documenta uso de RLHF, DPO ni datos de texto adicionales.
 
 ## Capacidades
 
-- Comprensión musical cross-modal: clasificación de acordes, arco dinámico, contorno melódico, tempo y cambios de sección sobre clips de audio.
-- Honestidad ante preguntas sin respuesta (métrica `honesty` en el gauntlet).
-- Inyección de embeddings de audio en las cuatro corrientes residuales del receptor con control de escala (`alpha`) y renormalización unitaria.
-- Anulación selectiva de PLE (`zero_ple`) para ablación en inferencia.
-- Modo de razonamiento con etiquetas think (hasta 768 tokens en la configuración `best_unit_think`).
-- Verificación de paridad textual bit-exacta (`splices=[]`, `zero_ple=True` vs `False`): 3/3 prompts con `gen_ids` idénticos.
-- No se documentan capacidades de tool calling, agentes ni multilingüismo.
+- Representacion cross-modal de audio musical en el espacio de embeddings de un transformer de texto, sin reentrenar el receptor.
+- Clasificacion y recuperacion musical en 204 tareas del `music_theory_gauntlet` (chord mode, dynamic arc, melodic contour, musical tempo, section shift, honesty).
+- Empalme de embeddings de audio en los 4 streams residuales del receptor (`L00` splice).
+- Control de presupuesto de razonamiento mediante forzado nativo de la KV-cache con etiquetas think (think_budget=512, answer_budget=192).
+- Iteracion por pasadas `T=1/2/3` sobre las capas `L12..L27` con estado KV/GDN persistente entre pasadas (variante Looped-Qwen4 v2.2).
+- Ablaciones controladas (`zero_ple`, ajuste de alpha y modo think) y verificacion de paridad de texto bit-exacta cuando el empalme esta desactivado.
+- Sondas auxiliares de clasificacion y regresion lineal entrenadas junto al puente `L00` (`qwen4_35b_ear_aux_v2.pt`, 639 KB).
 
 ## Casos de uso
 
-- Análisis armónico automatizado: el puente L00 clasifica acordes con un 88,33% en el gauntlet retenido, adecuado para etiquetado de acordes en catálogos musicales.
-- Detección de cambios de sección en pistas largas: 100% en `mt_section_shift` en el puente L00, útil para segmentación estructural en plataformas de streaming.
-- Estimación de tempo: 100% en `mt_musical_tempo` tanto en el puente como en inferencia live, aplicable a sincronización de DJ y análisis de BPM.
-- Seguimiento de contorno melódico: 96,88% en L00 y 93,75% en `unit_a20`, útil para transcripción melódica asistida.
-- Evaluación de honestidad en asistentes musicales: la métrica `honesty` alcanza el 100% en L00 y en `best_unit_think`, relevante para sistemas que deben rechazar preguntas fuera de dominio.
-- Investigación en transferencia cross-modal sin reentrenamiento: el repositorio incluye scripts de exportación, entrenamiento, ablación y barrido de precisión reutilizables para reproducir el método sobre otros receptores.
-- Ablación de componentes en producción: el arnés C++ permite comparar `zero_ple`, `alpha` y renormalización unitaria con trazas JSON versionadas.
+- Analisis armonico automatico de pistas: el puente clasifica el modo de acorde y la progresion sobre los embeddings del receptor; en el gauntlet alcanza 88,33 % (53/60) en `mt_chord_mode` frente al 43,33 % del `arm0` en vivo, por lo que serviria como capa perceptual previa a un generador de simbolos musicales.
+- Deteccion de cambios de seccion y estructura formal: el puente obtiene 100 % (24/24) en `mt_section_shift` en L00 y 100 % en el resto de tareas del gauntlet, util para indexar o segmentar pistas largas.
+- Estimacion de tempo y seguimiento ritmico: `mt_musical_tempo` alcanza 100 % (32/32) tanto en L00 como en inferencia viva `arm0`, adecuado para sincronizacion de librerias musicales en pipelines de produccion.
+- Recuperacion de canciones basada en similitud cross-modal: los controles `song-harness` obtienen margen de `+0.10178` frente a la clave incorrecta (5/5), lo que permite ordenar candidatos por cercania semantica en un buscador musical.
+- Investigacion sobre adaptacion de modalidades sin backprop: el repositorio incluye todos los scripts (`train_qwen4_ear.py`, `eval_qwen4_live.py`, `ablate_qwen4_live.py`) para replicar experimentos de puentes Procrustes sobre receptores congelados y comparar contra el profesor `GLM-5.3`.
+- Control de razonamiento acotado en produccion: el forzado de presupuesto nativo en la KV-cache permite fijar ventanas de 512 tokens de think y 192 de answer, limitando coste y latencia de las respuestas del receptor en tareas musicales.
+- Aumento de receptores especializados para tareas de audio en agentes: al no actualizar el receptor, la capa de percepcion se puede intercambiar o ablarar sin riesgo de degradar el comportamiento textual original (paridad bit-exacta verificada en 3/3 prompts).
 
 ## Benchmarks y rendimiento
 
-Puente L00 frente al profesor GLM-5.3 (204 casos retenidos):
+Los datos provienen del gauntlet de 204 clips retenidos y 5 controles A/B `song-harness`, tal como los publica la model card.
 
-| Sistema | Acorde (60) | Arco (32) | Contorno (32) | Tempo (32) | Sección (24) | Honestidad (24) | Global (204) | Controles song-harness |
+Comparativa L00 (pre-transformer) frente al profesor `GLM-5.3` de 4096 dimensiones:
+
+| Sistema | `mt_chord_mode` (60) | `mt_dynamic_arc` (32) | `mt_melodic_contour` (32) | `mt_musical_tempo` (32) | `mt_section_shift` (24) | `honesty` (24) | Overall (204) | `song-harness` |
 |---|---:|---:|---:|---:|---:|---:|---:|---|
-| GLM-5.3 4096-d L00 | 100,0% | 100,0% | 100,0% | 100,0% | 100,0% | 100,0% | 100,0% | 5/5 (+0,01899) |
-| Qwen4 2048-d L00 | 88,33% | 100,0% | 96,88% | 100,0% | 100,0% | 100,0% | 97,06% | 5/5 (+0,10178) |
+| `GLM-5.3` 4096-d L00 teacher | 100,0 % | 100,0 % | 100,0 % | 100,0 % | 100,0 % | 100,0 % | 100,0 % (204/204) | 5/5 (+0,01899) |
+| `Qwen4` 2048-d L00 bridge | 88,33 % | 100,0 % | 96,88 % | 100,0 % | 100,0 % | 100,0 % | 97,06 % (198/204) | 5/5 (+0,10178) |
 
-Inferencia live con `Qwen4-35B-A3B-NVFP4` vía `qwengine_ear` en RTX 5090 (`QWENGINE_PLE_VRAM=0`):
+Inferencia viva con `Qwen4-35B-A3B-NVFP4` via `qwengine_ear` en RTX 5090 (`QWENGINE_PLE_VRAM=0`):
 
-| Configuración | Renorm | zero_ple | alpha | think | Acorde | Arco | Contorno | Tempo | Sección | Honestidad | Global | A/B live |
-|---|---|---|---:|---|---:|---:|---:|---:|---:|---:|---:|---|
-| arm0 | No | Off | 1,0 | No | 43,33% | 84,38% | 87,50% | 100,0% | 54,17% | 100,0% | 73,53% | 3/5 |
-| arm1_zero_ple | No | On | 1,0 | No | 43,33% | 87,50% | 93,75% | 100,0% | 50,00% | 91,67% | 73,53% | 2/5 |
-| arm2_zero_ple_alpha15 | No | On | 1,5 | No | 61,67% | 90,62% | 93,75% | 100,0% | 54,17% | 91,67% | 79,90% | 2/5 |
-| unit_a15 | Sí | On | 1,5 | No | 78,33% | 93,75% | 90,62% | 100,0% | 62,50% | 75,00% | 83,82% | 3/5 |
-| unit_a20 | Sí | On | 2,0 | No | 78,33% | 93,75% | 90,62% | 100,0% | 58,33% | 91,67% | 85,29% | 2/5 |
-| unit_a25 | Sí | On | 2,5 | No | 76,67% | 87,50% | 90,62% | 100,0% | 62,50% | 83,33% | 83,33% | 2/5 |
-| best_unit_think | Sí | On | 2,0 | 768 tok | 80,00% | 100,0% | 87,50% | 100,0% | 50,00% | 100,0% | No disponible (truncado en la información) | No disponible |
+| Arm | Unit-Renorm | `zero_ple` | Alpha | Think | Chord (60) | Arc (32) | Contour (32) | Tempo (32) | Shift (24) | Honesty (24) | Overall (204) | Live A/B (5) |
+|---|---|---|---|---:|---:|---:|---:|---:|---:|---:|---:|---|
+| `arm0` (baseline) | No | Off | 1,0 | Off | 43,33 % | 84,38 % | 87,50 % | 100,0 % | 54,17 % | 100,0 % | 73,53 % (150) | 3/5 |
+
+Otras cifras reportadas en las trazas JSON: `93,63 %` para `unit_a20` con budget forcing y `0/216` respuestas sin cerrar; en `Looped-Qwen4 v2.2` se observa `T=1` con 93,63 %, `T=2` con 95,10 % y `T=3` con 93,63 %. La paridad de texto bit-exacta (`splices=[]`, `zero_ple=True` frente a `zero_ple=False`) paso 3/3 prompts con `gen_ids` identicos (`17*23 -> "391"`).
 
 ## Requisitos de hardware
 
-- El puente de audio ocupa 218 MB en disco y requiere un receptor Qwen4-35B-A3B en NVFP4, no incluido en el repositorio.
-- VRAM estimada para el receptor: no disponible (depende de la cuantización NVFP4 y del backend `qwengine`).
-- GPU de referencia documentada: RTX 5090 para entrenamiento del puente (238,9 s, 6000 pasos) y para inferencia live con `QWENGINE_PLE_VRAM=0`.
-- No se documenta compatibilidad con GPUs consumer inferiores ni con A100/H100.
-- Despliegue: arnés C++ propietario sobre `qwengine`; no se mencionan vLLM, llama.cpp, Ollama ni TGI.
-- Latencia y throughput: no disponibles.
+- VRAM para el puente: 218 MB en FP32/BF16 para `bridge_qwen4_35b_l00_world_ear.pt`, mas 639 KB para las sondas auxiliares.
+- Receptor `Qwen4-35B-A3B-NVFP4`: el autor usa una RTX 5090 como plataforma de entrenamiento (238,9 s para 6.000 pasos) e inferencia en vivo. No se publica el consumo exacto de VRAM del receptor en NVFP4.
+- Reduccion de VRAM: la opcion `QWENGINE_PLE_VRAM=0` descarga las PLE de Layer-1 a memoria host, reduciendo la huella del dispositivo.
+- Cabe en GPU consumer: si, condicionado a disponer de un receptor cuantizado en NVFP4 y una GPU con soporte NVFP4 (Blackwell); no se documenta ejecucion en GPUs consumer anteriores ni en A100/H100.
+- Despliegue: arnes propio en C++ sobre `qwengine` (`qwengine_ear.cpp`, `qwengine_loop_ear.cpp` con kernels CUDA en `qwengine_loop_kernels.{h,cu}`). No se referencia soporte nativo para vLLM, llama.cpp, Ollama ni TGI.
+- Latencia y throughput: no disponible; el unico dato de tiempo es el entrenamiento (238,9 s en RTX 5090).
+- Ruta de compilacion: los scripts incluyen rutas por defecto del entorno local del autor (`/run/media/johndpope/1TB/platos-ears/...` y `/home/johndpope/models/local-writer-qwen4-nvfp4`); es necesario ajustarlas a la maquina destino.
 
 ## Comparativa con modelos similares
 
-| Modelo | Dimension | Rol | Global (204) | Licencia | Disponibilidad |
-|---|---|---:|---:|---|---|
-| GLM-5.3-Flash L00 (profesor) | 4096 | Profesor original | 100,0% | No disponible | Upstream m-e-acc/platos-ears |
-| Qwen4-35B-A3B L00 (este puerto) | 2048 | Puente independiente | 97,06% | Apache 2.0 | Este repositorio |
-| Qwen4-35B-A3B live `unit_a20` | 2048 | Inferencia completa | 85,29% | Apache 2.0 | Este repositorio |
+No se han publicado alternativas directamente comparables en la informacion disponible; el unico sistema de referencia es el trabajo original `m-e-acc/platos-ears` del que deriva este puerto.
+
+| Modelo | Parametros | Contexto | Rendimiento en gauntlet | Licencia | Disponibilidad |
+|---|---|---|---|---|---|
+| `johndpope/platos-ears-qwen4` | Puente de 218 MB sobre receptor Qwen4-35B-A3B | No disponible | 97,06 % L00; 73,53 % en vivo `arm0` | Apache 2.0 | Hugging Face (pesos del puente y scripts); receptor no incluido |
+| `m-e-acc/platos-ears` (original) | No disponible (sobre `GLM-5.3-Flash`, dim 4096) | No disponible | 100,0 % en L00 segun la model card del puerto | No disponible | Hugging Face |
 
 ## Limitaciones y advertencias
 
-- El repositorio no incluye el modelo receptor Qwen4-35B-A3B-NVFP4; el usuario debe obtenerlo por su cuenta y ajustar las rutas por defecto de los scripts (`/run/media/johndpope/1TB/...` y `/home/johndpope/models/...`).
-- Los scripts contienen rutas absolutas del entorno local del autor; es necesario modificarlas antes de ejecutar.
-- La inferencia live rinde por debajo del puente L00 (85,29% frente a 97,06% en el mejor caso sin think), lo que indica pérdida de señal al atravesar el receptor.
-- `unit_a25` sobreajusta y produce corrupción de tokens (por ejemplo, "grock").
-- La métrica de honestidad cae al 75% en `unit_a15`, por debajo del 100% del puente L00.
-- El repositorio tiene 0 descargas y 0 likes; no hay validación externa ni pipeline definido.
-- No se documentan sesgos, idiomas soportados ni riesgos de alucinación fuera del dominio musical.
-- La licencia Apache 2.0 permite uso comercial, pero el receptor Qwen4-35B-A3B tiene su propia licencia no especificada aquí.
-- El aviso de independencia indica que el puerto no está afiliado a M (e/acc), Rowan, Esoteric Ventures, Stanford Hazy Research ni al equipo Qwen.
+- El repositorio no contiene un modelo generativo autonomo: los pesos son del puente cross-modal y requieren un receptor `Qwen4-35B-A3B-NVFP4` y el motor `qwengine` no distribuidos aqui; sin ellos el material es inutilizable en produccion.
+- La inferencia viva cae del 97,06 % (L00 bridge) al 73,53 % (`arm0`), lo que indica perdidas sustanciales al acoplar el puente al receptor y recomienda validar cualquier uso real mas alla de la evaluacion en seco.
+- La evaluacion se limita a un gauntlet de teoria musical de 204 clips y a 5 controles A/B; no hay cobertura de otros dominios de audio (voz, audio ambiental, musica no occidental).
+- Idioma y capacidades de texto del receptor no estan documentados en el repositorio; no asumir comportamiento multilingue ni de codigo.
+- Riesgo de alucinacion no cuantificado; la metrica `honesty` (24 clips) es solo una sonda del gauntlet, no una garantia general.
+- Las etiquetas think se usan para forzar presupuesto en la KV-cache; cualquier integracion debe respetar los presupuestos y extraer la respuesta posterior al cierre.
+- La licencia Apache 2.0 cubre los archivos del repositorio, pero el uso del receptor Qwen4 y del motor `qwengine` queda sujeto a sus propias condiciones, no especificadas.
+- Advertencia del autor: el puerto es independiente y todos los scripts contienen rutas de disco del entorno local; reproducir requerira reorganizar el arbol de ficheros.
+- Los kernels CUDA (`FourStreamWorkspaceEntry`, `GroupedCrossPassMixer`) y el estado KV/GDN por pasada introducen dependencia de arquitectura y de precision FP32; sin datos de latencia ni de consumo no es posible estimar throughput en produccion.
 
 ## Enlaces
 
-- Repositorio Hugging Face: https://huggingface.co/johndpope/platos-ears-qwen4
+- Hugging Face: https://huggingface.co/johndpope/platos-ears-qwen4
 - Write-up interactivo: https://scrya.com/platos_ears_qwen4
-- Trabajo upstream: https://huggingface.co/m-e-acc/platos-ears
-- Paper referenciado en tags: https://arxiv.org/abs/2405.07987
+- Trabajo upstream (Plato's Ears): https://huggingface.co/m-e-acc/platos-ears
+- Referencia de paper: arxiv:2405.07987
+- Receptor donante utilizado en el exportador: https://huggingface.co/Qwen/Qwen2.5-Omni-7B

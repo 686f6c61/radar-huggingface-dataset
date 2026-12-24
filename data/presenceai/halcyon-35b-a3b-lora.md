@@ -2,96 +2,94 @@
 
 ## Resumen
 
-Halcyon-35B-A3B-LoRA es un adaptador LoRA de tipo PEFT (55 MB, rango 16, alpha 32) publicado por PresenceAI sobre el modelo base Gryphe/Qwen4-35B-A3B-StyleTune, a su vez derivado de Qwen/Qwen4-35B-A3B. El adaptador afina el modelo para conversacion, compania y roleplay, incorporando soporte de tool calling, mediante una etapa de DPO on-policy con los expertos MoE congelados.
+Halcyon-35B-A3B-LoRA es un adaptador LoRA de tipo PEFT publicado por PresenceAI sobre el modelo base Gryphe/Qwen4-35B-A3B-StyleTune, que a su vez deriva de Qwen/Qwen4-35B-A3B. Se trata de un adaptador ligero de 55 MB (r=16, lora_alpha=32) entrenado con DPO on-policy con los expertos congelados, orientado a conversacion, compania y roleplay, con soporte de tool calling.
 
-El modelo subyacente es un transformer MoE de 35B parametros totales con 3B activos (segun la nomenclatura A3B), e incluye capas Gated DeltaNet (atencion lineal) junto con atencion estandar. El adaptador solo entrena 130 modulos (proyecciones de atencion q/k/v/o en 10 capas y proyecciones in_proj_qkv, in_proj_z y out_proj de Gated DeltaNet en 30 capas), lo que representa 14,25M parametros, un 0,0402% del total.
+El modelo subyacente es un transformer MoE de 35B parametros totales con 3B activos, lo que lo hace adecuado para despliegues con requisitos de VRAM moderados respecto a un modelo denso de su tamano. El adaptador se distribuye como safetensors compatible con la libreria peft y no incluye los pesos base.
 
-Su relevancia practica radica en que permite servir el ajuste como LoRA dinamico en vLLM (>= 0.36) con un coste de almacenamiento minimo, o bien fusionarlo offline para obtener el modelo completo PresenceAI/Halcyon-35B-A3B. La licencia es Apache-2.0 y los idiomas declarados son ingles y chino.
+Su relevancia radica en que permite servir el modelo con multiples adaptadores en vLLM (hot-swappable) y ofrece mejoras medibles en IFEval respecto al base (+2,22 pp en prompt-level strict), manteniendo un rendimiento cercano en EQ-Bench v2.1.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer MoE con capas Gated DeltaNet (hibrida atencion lineal + atencion estandar) |
-| Parametros totales | 35B (modelo base Qwen4-35B-A3B); adaptador LoRA: 14,25M (0,0402%) |
-| Parametros activos | 3B (segun nomenclatura A3B del modelo base) |
-| Longitud de contexto | no disponible (el ejemplo de despliegue usa --max-model-len 32768) |
-| Tipos de cuantizacion | no disponible para el adaptador; el modelo fusionado referencia GGUF, FP8 y AWQ |
+| Arquitectura | Transformer MoE (base Qwen4-35B-A3B con capas Gated DeltaNet) con adaptador LoRA PEFT |
+| Parametros totales | 35B en el modelo base; adaptador de 14,25M parametros (0,0402%) |
+| Parametros activos | 3B (estimado por el nombre A3B del base; no confirmado en la ficha) |
+| Longitud de contexto | 32768 tokens segun la configuracion de ejemplo de vLLM (no confirmado como maximo) |
+| Tipos de cuantizacion | El adaptador en safetensors; el base admite GGUF, FP8 y AWQ segun la model card del modelo fusionado |
 | Idiomas soportados | en, zh |
 | Licencia | Apache-2.0 |
-| Formato de pesos | safetensors (PEFT LoRA, 55 MB, 260 tensores) |
+| Formato de pesos | safetensors (PEFT LoRA, 55 MB) |
 
 ## Arquitectura y entrenamiento
 
-El adaptador es un LoRA 2D de PEFT con r=16, lora_alpha=32 y lora_dropout=0.0, aplicado sobre 130 modulos: las proyecciones q_proj, k_proj, v_proj y o_proj de la atencion en 10 capas, y las proyecciones in_proj_qkv, in_proj_z y out_proj de las capas Gated DeltaNet en 30 capas. Quedan congelados los 256 expertos MoE enrutados, los 40 expertos compartidos, los routers, los embeddings, lm_head, el codificador de vision y el modulo MTP. El repositorio contiene 260 tensores en safetensors con un SHA-256 del adaptador documentado.
+El modelo base emplea una arquitectura MoE con 256 expertos enrutados, 40 expertos compartidos, router, embeddings, lm_head, codificador de vision y MTP (multi-token prediction). El adaptador LoRA se aplica sobre 130 modulos (260 tensores) repartidos en 10 capas de atencion (q_proj, k_proj, v_proj, o_proj) y 30 capas de Gated DeltaNet (in_proj_qkv, in_proj_z, out_proj). Todos los expertos MoE, routers, embeddings, lm_head, el codificador de vision y el MTP permanecen congelados durante el entrenamiento.
 
-El entrenamiento consistio en una etapa de DPO on-policy con expertos congelados (beta=0.10, rpo_alpha=0.08, 320 pasos, 1,28 epocas). No se detalla en la informacion disponible el numero de tokens de entrenamiento ni la composicion del dataset. La innovacion tecnica destacable es el ajuste selectivo sobre las proyecciones Gated DeltaNet, que exige motores de inferencia capaces de aplicar LoRA dinamico sobre ese tipo de capas (vLLM >= 0.36 con --enable-lora --max-lora-rank 16).
+El entrenamiento se realizo en una fase de DPO on-policy con expertos congelados (beta=0,10, rpo_alpha=0,08), durante 320 pasos o 1,28 epocas. No se especifican en la informacion disponible el numero de tokens de entrenamiento, la composicion del dataset ni detalles del preentrenamiento del modelo base.
 
 ## Capacidades
 
-- Generacion de texto conversacional orientada a compania y roleplay, segun las etiquetas de la model card.
-- Soporte de tool calling / function calling (etiqueta tool-calling y parser qwen4 en el ejemplo de vLLM).
-- Razonamiento multi-turno y modo no-thinking documentado en la evaluacion de benchmarks (no se confirma soporte de modo thinking en la informacion disponible).
-- Capacidades multilingues limitadas a ingles y chino.
-- Vision: el modelo base incluye codificador de vision congelado, pero no se detalla el soporte multimodal del adaptador.
-- Compatibilidad con PEFT + Transformers y con servido LoRA dinamico en vLLM.
-- Fusion offline mediante el script merge_lora.py incluido en el repositorio.
+- Generacion de texto conversacional y de roleplay con estilo ajustado mediante DPO.
+- Soporte de tool calling / function calling (parser qwen4 en vLLM).
+- Modo de razonamiento configurable mediante parser qwen4 (etiquetas think).
+- Capacidades multilingues en ingles y chino.
+- Capacidades de vision heredadas del modelo base (codificador de vision congelado, no ajustado por el adaptador).
+- Integracion con vLLM para servir LoRA dinamico junto al modelo base.
+- Compatible con PEFT y Transformers para carga directa sobre el base.
 
 ## Casos de uso
 
-- Servicio multi-adaptador en vLLM: cargar el adaptador de 55 MB junto al base Gryphe/Qwen4-35B-A3B-StyleTune con --enable-lora --max-lora-rank 16 y conmutar entre variantes sin duplicar los pesos del modelo.
-- Asistentes conversacionales de compania y roleplay: el ajuste DPO on-policy refuerza el estilo conversacional y la adherencia a instrucciones (IFEval prompt-level strict 79,11% frente a 76,89% del base).
-- Agentes con tool calling: el modelo admite function calling con parser qwen4, adecuado para pipelines que requieran llamadas a herramientas en conversaciones multi-turno.
-- Despliegue en produccion con cuantizacion: usar el modelo fusionado PresenceAI/Halcyon-35B-A3B en GGUF, FP8 o AWQ para entornos con VRAM limitada.
-- Evaluacion de tecnicas de ajuste eficiente: el adaptador sirve como referencia reproducible de DPO on-policy con expertos MoE congelados (320 pasos, 1,28 epocas).
-- Integracion en pipelines de Transformers: cargar el base en bfloat16 con device_map="auto" y aplicar el adaptador con PeftModel para prototipado rapido.
-- Fusion offline en CPU: generar una copia fusionada con merge_lora.py sin GPU para distribuir un unico artefacto.
+- Atencion al cliente conversacional multi-turno: el adaptador mejora el cumplimiento de instrucciones (IFEval) mientras el base mantiene contexto largo, adecuado para dialogos con historial extenso.
+- Servicio multi-adaptador en vLLM: permitir desplegar el adaptador Halcyon junto con otros LoRA sobre el mismo base Qwen4-35B-A3B-StyleTune, conmutando por peticion con 55 MB de sobrecoste.
+- Asistentes de compania y roleplay: el entrenamiento DPO sobre el StyleTune orienta el tono y la consistencia conversacional hacia este caso de uso.
+- Agentes con tool calling: el soporte de parser qwen4 en vLLM habilita flujos de agente multi-paso con llamadas a herramientas.
+- Prototipado rapido de personalizacion: al ser un adaptador ligero, permite fusion offline con merge_lora.py en CPU para obtener un modelo BF16 listo para cuantizar.
+- Generacion de codigo asistida en pipelines: el base Qwen4-35B-A3B dispone de capacidades de codigo; el adaptador no las degrada significativamente segun se desprende de las evaluaciones disponibles.
 
 ## Benchmarks y rendimiento
 
-Resultados publicados en la model card (modo no-thinking, decodificacion greedy temp=0.0):
+Resultados en modo non-thinking con decodificacion greedy (temp=0.0):
 
-| Benchmark | Metrica | Base (StyleTune) | Halcyon-35B-A3B | Delta |
-|---|---|---:|---:|---:|
+| Benchmark | Metrica | StyleTune (base) | Halcyon-35B-A3B | Delta |
+|---|---|---|---|---|
 | IFEval (n=541) | Prompt-level Strict | 76,89% | 79,11% | +2,22 pp |
 | IFEval (n=541) | Instruction-level Strict | 84,05% | 85,49% | +1,44 pp |
 | IFEval (n=541) | Prompt-level Loose | 80,78% | 82,26% | +1,48 pp |
 | IFEval (n=541) | Instruction-level Loose | 86,93% | 87,77% | +0,84 pp |
 | EQ-Bench v2.1 (n=171) | Final Score (0-100) | 82,47 | 81,46 | -1,01 |
 
-No se han publicado en la informacion disponible resultados de MMLU, HumanEval, GSM8K u otros benchmarks adicionales.
+Los datos completos de evaluacion se remiten al repositorio del modelo fusionado PresenceAI/Halcyon-35B-A3B.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia del modelo fusionado: no disponible de forma explicita; con 35B parametros totales y 3B activos, en bfloat16 requiere aproximadamente 70 GB de pesos, reducible con cuantizacion FP8, AWQ o GGUF.
-- El adaptador LoRA por si solo ocupa 55 MB y no anade requisitos de VRAM significativos sobre el modelo base.
-- GPU recomendadas: no disponibles en la informacion; por tamano, el modelo fusionado en bfloat16 encaja en A100 80 GB o H100, y con cuantizacion podria ajustarse a GPUs consumer de gama alta.
-- Opciones de despliegue: vLLM >= 0.36 con --enable-lora --max-lora-rank 16 (LoRA dinamico), PEFT + Transformers, y el modelo fusionado en SGLang, llama.cpp o motores compatibles con GGUF/FP8/AWQ.
-- Latencia y throughput: no disponibles.
+- El adaptador por si solo ocupa 55 MB; requiere cargar el modelo base Qwen4-35B-A3B-StyleTune en BF16 (aproximadamente 70 GB de pesos), por lo que la VRAM necesaria vendra dominada por el base.
+- GPU recomendadas para BF16: configuraciones multi-GPU de 80 GB (A100/H100) o GPUs de 24-48 GB con cuantizacion del base (GGUF, FP8 o AWQ).
+- En consumer GPU: cabe con cuantizacion del base en GPUs de 24 GB (por ejemplo RTX 4090) usando GGUF/AWQ, aunque la latencia depende del motor.
+- Despliegue: vLLM >= 0.36 con `--enable-lora --max-lora-rank 16` para LoRA dinamico; PEFT + Transformers para carga directa; SGLang, llama.cpp u Ollama solo con el modelo fusionado PresenceAI/Halcyon-35B-A3B.
+- Latencia y throughput: no disponible en la informacion proporcionada.
 
 ## Comparativa con modelos similares
 
 | Modelo | Parametros | Contexto | Rendimiento | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| PresenceAI/Halcyon-35B-A3B-LoRA | 35B totales / 3B activos (adaptador 14,25M) | no disponible | IFEval strict 79,11%; EQ-Bench v2.1 81,46 | Apache-2.0 | Hugging Face, PEFT |
-| Gryphe/Qwen4-35B-A3B-StyleTune | 35B totales / 3B activos | no disponible | IFEval strict 76,89%; EQ-Bench v2.1 82,47 | Apache-2.0 (segun upstream) | Hugging Face |
-| PresenceAI/Halcyon-35B-A3B | 35B totales / 3B activos | no disponible | mismos resultados que el adaptador | Apache-2.0 | Hugging Face, modelo fusionado |
+| Halcyon-35B-A3B-LoRA | 35B base / 3B activos (est.) + 14,25M LoRA | 32768 (segun ejemplo) | IFEval strict 79,11%; EQ-Bench 81,46 | Apache-2.0 | Hugging Face (adaptador) |
+| Qwen4-35B-A3B-StyleTune (base) | 35B | no disponible | IFEval strict 76,89%; EQ-Bench 82,47 | Apache-2.0 | Hugging Face |
+| PresenceAI/Halcyon-35B-A3B | 35B (fusionado BF16) | 32768 (segun ejemplo) | Mismos resultados que el adaptador | Apache-2.0 | Hugging Face |
 
 ## Limitaciones y advertencias
 
-- Sesgos conocidos: no se documentan en la informacion disponible.
-- Riesgo de alucinacion: no se cuantifica; el ajuste conversacional y de roleplay puede favorecer respuestas creativas sobre factuales.
-- Idiomas: solo ingles y chino; no hay soporte declarado de castellano.
-- Licencia: Apache-2.0, pero los pesos base no se incluyen en el repositorio y deben obtenerse por separado cumpliendo las licencias upstream.
-- Compatibilidad: el LoRA dinamico solo funciona en vLLM >= 0.36; SGLang y llama.cpp no soportan LoRA dinamico sobre Gated DeltaNet, por lo que requieren el modelo fusionado o merge_lora.py.
-- EQ-Bench v2.1 empeora ligeramente respecto al base (-1,01 puntos), por lo que el ajuste prioriza instrucciones sobre calidad conversacional medida por ese benchmark.
-- El repositorio tiene 0 descargas y 0 likes en el momento de la consulta; el ecosistema de Qwen4 es reciente y puede haber cambios en soporte de motores.
+- Sesgos conocidos: no disponible; se heredan los sesgos del modelo base y del dataset de DPO.
+- Riesgo de alulicinacion: el adaptador no anade datos de entrenamiento factuales; persiste el riesgo del base.
+- Idiomas: solo en y zh; no se garantiza calidad en castellano.
+- Licencia Apache-2.0, pero los pesos base no se incluyen y deben obtenerse por separado cumpliendo la licencia upstream.
+- Compatibilidad limitada: los motores SGLang y llama.cpp no soportan aun LoRA dinamico sobre proyecciones Gated DeltaNet; usar el modelo fusionado o merge offline.
+- La ejecucion con LoRA dinamico exige vLLM >= 0.36 y `--max-lora-rank 16`.
+- EQ-Bench v2.1 empeora ligeramente respecto al base (-1,01), por lo que el ajuste prioriza instrucciones sobre calidad conversacional general.
 
 ## Enlaces
 
-- Hugging Face: https://huggingface.co/PresenceAI/Halcyon-35B-A3B-LoRA
+- Adaptador: https://huggingface.co/PresenceAI/Halcyon-35B-A3B-LoRA
 - Modelo fusionado: https://huggingface.co/PresenceAI/Halcyon-35B-A3B
-- Modelo base: https://huggingface.co/Gryphe/Qwen4-35B-A3B-StyleTune
-- Modelo upstream: https://huggingface.co/Qwen/Qwen4-35B-A3B
-- Script de fusion: merge_lora.py incluido en el repositorio
-- Licencia y avisos: LICENSE y NOTICE incluidos en el repositorio
+- Modelo base StyleTune: https://huggingface.co/Gryphe/Qwen4-35B-A3B-StyleTune
+- Modelo upstream Qwen: https://huggingface.co/Qwen/Qwen4-35B-A3B
+- Script merge_lora.py: incluido en el repositorio del adaptador

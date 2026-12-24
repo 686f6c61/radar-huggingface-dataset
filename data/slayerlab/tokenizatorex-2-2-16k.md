@@ -2,106 +2,119 @@
 
 ## Resumen
 
-TOKENIZATOREX 2.2-16k es un tokenizador de vocabulario cerrado (16 000 tokens) desarrollado por SlayerLab, disenado especificamente para modelos pequenos de lengua polaca con presupuesto de memoria muy ajustado. No es un modelo de lenguaje: es el componente de tokenizacion (el fichero `tokenizer.json` y sus artefactos asociados) que se usaria para entrenar o servir un modelo de aproximadamente 50 millones de parametros en entornos de CPU, telefono o navegador. Forma parte de la familia TOKENIZATOREX 2.2, que se publica en tres tamanos de vocabulario (16k, 24k y 32k) y cuya version 2.2.1 incorpora correcciones tras un ejercicio de red team.
+TOKENIZATOREX 2.2-16k es un tokenizador de la familia TOKENIZATOREX 2.2, publicado por SlayerLab el 12 de diciembre de 2026, disenado especificamente para modelos pequenos en polaco y entornos con limitaciones estrictas de memoria (telefono, navegador, CPU). No es un modelo de lenguaje en si, sino el vocabulario y las reglas de segmentacion que usaria un modelo de aproximadamente 50M de parametros con un limite duro de RAM. Su vocabulario de 16 000 tokens reduce el coste del embedding a 12,29M de parametros con d=768 (8,2% de un modelo de 150M y 24,6% de uno de 50M, con embeddings atados).
 
-El problema que aborda es el coste de los embeddings en modelos diminutos: con dimension de embedding d=768, un vocabulario de 16k supone 12,29 millones de parametros, el 8,2 % de un modelo de 150M con embeddings atados (tied). Frente al tamano de 32k de la misma familia, este 16k reduce el vocabulario a la mitad pero empeora la compresion de 5,0041 a 4,2983 bytes por token sobre el corpus de referencia BZP, es decir, un 24,44 % mas de tokens para el mismo texto. El autor lo recomienda solo como opcion de emergencia para modelos de ~50M con un limite duro de RAM.
+La propuesta tecnica es un tokenizador SuperBPE de dos etapas (BPE dentro de pre-tokenos y fusiones a traves de espacios, hasta 4 palabras) con normalizacion NFC, agrupacion de digitos de tres en tres desde la derecha, soporte de fechas ISO y polacas con 6 tokens, y codificacion lineal de secuencias largas de digitos. La version 2.2.1 incorpora correcciones tras un ejercicio de red team: espaciado Unicode tratado como espacio normal, fechas en 4 tokens y delimitacion de bloques de hasta 30 digitos.
 
-La relevancia actual es acotada pero concreta: los tokenizadores suelen quedar fuera del foco, y esta ficha documenta con numeros medidos (compresion, resistencia a normalizacion Unicode, velocidad en CPU, porcentaje de tokens muertos) las decisiones de diseno que afectan directamente al coste de entrenamiento e inferencia de modelos pequenos en polaco. La ficha describe el tokenizador, no un modelo generativo, por lo que las secciones de capacidades, benchmarks y hardware se interpretan en ese contexto.
+Es relevante ahora porque permite construir modelos polacos ultraligeros con un coste de embedding minimo, a cambio de una peor compresion que los tamanos mayores de la misma familia (4,2983 bytes por token en el corpus BZP frente a 5,0041 en la variante de 32k). Ademas, documenta de forma inusualmente detallada metricas de compresion, robustez a NFD y velocidad en CPU (1,786 MB/s).
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Tokenizador SuperBPE en dos etapas (BPE intra-pre-token + merges a traves de espacios, maximo 4 palabras), byte-level, sin UNK |
-| Parametros totales | No aplica (tokenizador); el embedding asociado con d=768 es de 12,29M parametros (8,2 % de un modelo de 150M, tied) |
+| Arquitectura | Tokenizador SuperBPE (byte-level BPE en dos etapas: BPE intra-pre-token y fusiones a traves de espacios, max. 4 palabras) |
+| Parametros totales | No aplica (vocabulario de 16 000 tokens; embedding asociado de 12,29M parametros con d=768 y embeddings atados) |
 | Parametros activos | No aplica |
-| Longitud de contexto | No disponible (depende del modelo que use el tokenizador) |
-| Tipos de cuantizacion | No aplica |
-| Idiomas soportados | Polaco (principal) e ingles (soporte debil) |
+| Longitud de contexto | No aplica (tokenizador); no disponible |
+| Tipos de cuantizacion | No aplica (tokenizador) |
+| Idiomas soportados | Polaco (objetivo principal) e ingles (soporte secundario, con peor compresion) |
 | Licencia | Apache 2.0 |
-| Formato de pesos | `tokenizer.json` (libreria `tokenizers`, verificado con tokenizers 0.23.3 y Python 3.12) |
-
-Datos adicionales medidos por el autor: tamano de vocabulario 16 000 tokens; un unico token especial `<|endoftext|>` con ID 15999; sin PAD, BOS ni EOS; compresion de 4,2983 bytes por token en BZP; 3,84 % de tokens muertos en los corpus de evaluacion; velocidad de codificacion en CPU de 1,786 MB/s sobre BZP.
+| Formato de pesos | tokenizer.json (libreria tokenizers de Hugging Face) |
+| Tamano de vocabulario | 16 000 tokens |
+| Numero de merges | 17 743 (calculado desde tokenizer.json) |
+| Token especial | Exactamente uno: `<\|endoftext\|>` (ID 15999); sin PAD/BOS/EOS/UNK |
+| Normalizacion | NFC y sustitucion de espacios Unicode (categoria Zs) por espacio U+0020; sin NFKC ni cambio de mayusculas |
+| Compresion BZP (bytes/token) | 4,2983 |
+| Tokenos muertos | 3,84% en los corpus de evaluacion |
+| Velocidad de codificacion (CPU) | 1,786 MB/s en BZP |
+| Dataset de entrenamiento | SlayerLab/hplt-v3-pl-cleaned |
 
 ## Arquitectura y entrenamiento
 
-El tokenizador sigue el esquema SuperBPE ya usado en la version V0 de la familia: una primera etapa de BPE convencional dentro de los pre-tokens y una segunda etapa de merges que atraviesa espacios, con un maximo de cuatro palabras por superword y sin incluir digitos en los superwords (salvo los tokens de fecha anadidos en 2.2.1). El numero exacto de merges y alias se documenta en el `manifest.json` incluido en el paquete; los alias no generan IDs nuevos. El vocabulario se entreno sobre el dataset `SlayerLab/hplt-v3-pl-cleaned`, de tematica polaca.
+El tokenizador aplica un esquema SuperBPE en dos fases. La primera ejecuta BPE clasico dentro de los pre-tokenos; la segunda realiza fusiones a traves de espacios para construir superpalabras de hasta cuatro palabras, sin digitos, salvo los tokens de fecha anadidos en la version 2.2.1. El total de merges registrado en `tokenizer.json` es de 17 743, que incluye BPE intra-pre-token, fusiones entre espacios y alias sin nuevos IDs.
 
-La normalizacion aplica NFC y convierte cualquier espacio Unicode de la categoria Zs distinto de U+0020 (NBSP U+00A0, thin space U+2009, narrow NBSP U+202F, etc.) en un espacio simple; no aplica NFKC, no compone ligaduras y no modifica mayusculas. Los tabuladores, saltos de linea y caracteres de ancho cero se preservan. La segmentacion de fragmentos usa el patron `[^\r\n.!?;:…]+[.!?;:…]*|[.!?;:…]+|[\r\n]+`. El tratamiento de cifras agrupa digitos de tres en tres desde la derecha con 2210 merges forzados (00-99, 000-999 y variantes con espacio); desde 2.2.1 los flujos largos de digitos se cortan primero en bloques de como maximo 30 cifras, lo que reduce el coste de codificar 100 000 digitos de unos 14 s a unos 0,08 s sin alterar la segmentacion de numeros de hasta 30 cifras. La version 2.2.1 anade ademas tokens de fecha (`-XX`, `XX.`, ` XX.` para XX entre 00 y 99), de modo que `2024-01-19` y `19.01.2024` cuestan 4 tokens; en el tamano 16k faltan los tokens ` 94.` a ` 99.` porque se agoto la reserva de tokens muertos reutilizados.
+La segmentacion de digitos agrupa grupos de tres desde la derecha mediante 2210 merges forzados (00-99, 000-999 y sus variantes con espacio), con una misma regla aplicada en entrenamiento, en el codificador de Python y en Hugging Face. Desde la 2.2.1 las cadenas de digitos se cortan primero en bloques de hasta 30 digitos y los grupos se calculan dentro del bloque, lo que convierte el coste de codificar 100 000 digitos de unos 14 s a unos 0,08 s sin alterar la segmentacion de numeros de hasta 30 digitos. Los fragmentos se segmentan con una expresion regular que separa por signos de puntuacion y saltos de linea.
+
+En cuanto a los datos, la model card cita `SlayerLab/hplt-v3-pl-cleaned` como conjunto de entrenamiento del vocabulario. Las mediciones de calidad del vocabulario se hicieron sobre textos fuera del entrenamiento: 800 anuncios (17,53 MB) del corpus BZP, el conjunto `tokenizer-tax-pl/data/polish` en 12 dominios, sib200-PL, `dziennik_ustaw` para texto legal, sib200-eng como control de ingles y archivos `.py` de la raiz del repositorio como control de codigo. No se describen RLHF ni DPO porque no aplica a un tokenizador. La version 2.2.1 incorpora correcciones derivadas de un ejercicio de red team: normalizacion de espacios Unicode, fechas en 4 tokens y codificacion lineal de secuencias de digitos.
 
 ## Capacidades
 
-- Tokenizacion byte-level sin token UNK: cualquier texto de entrada se puede codificar, incluidos bytes invalidos o secuencias fuera de vocabulario.
-- Compresion razonable en polaco general (4,5112 bytes por token) y en textos legales (4,1454), con 4,2983 en el corpus BZP de anuncios.
-- Manejo determinista de cifras: importes como `1 234 567,89 zl` se codifican en 6 tokens, NIP en 4 y REGON de 9 digitos en 3.
-- Codificacion de fechas ISO y polacas en 4 tokens gracias a los tokens dedicados de 2.2.1.
-- Estabilidad ante normalizacion Unicode: factor NFD de 1,000x (frente a 1,6223x en V0) y round-trip de 711 de 800 casos byte a byte tras normalizar espacios, y 800 de 800 modulo NFC y espacios Zs.
-- No ofrece generacion de texto, razonamiento, codigo, vision, tool calling ni capacidades de agente: es exclusivamente un componente de preprocesado.
-- Soporte multilingue limitado: el ingles se codifica con un coste claramente peor que el de tokenizadores globales (2,7182 bytes por token) y el codigo Python tambien empeora (1,7711).
+- Codificacion byte-level: cualquier texto puede codificarse sin UNK por construccion.
+- Compresion de texto polaco: 4,2983 bytes/token en el corpus BZP y 4,5112 en polaco general (12 dominios mas sib200-PL).
+- Compresion de texto legal: 4,1454 bytes/token sobre `dziennik_ustaw`.
+- Agrupacion de importes, NIP y REGON con coste predecible: una cantidad como `1 234 567,89 zl` ocupa 6 tokens, un NIP 4 y un REGON de 9 cifras 3.
+- Fechas ISO y polacas en 4 tokens: `2024-01-19` y `19.01.2024` cuestan 4 tokens, igual que la version V0. En el tamano de 16k faltan los tokens `␣94.` a `␣99.` porque se agoto la reserva de tokens muertos sustituidos.
+- Normalizacion robusta: NFC y conversion de espacios Unicode (NBSP U+00A0, thin space U+2009, narrow NBSP U+202F, etc.) a espacio ordinario; el tabulador, el salto de linea y los caracteres de anchura cero se conservan.
+- Resistencia a formas NFD: factor de 1,000x (frente a 1,6223x en V0).
+- Round-trip: 711 de 800 casos byte a byte tras normalizar espacios, y 800 de 800 modulo NFC y espacios Zs.
+- Un unico token especial `<|endoftext|>` en el ID 15999; sin PAD, BOS ni EOS.
+- No soporta tool calling, agentes, vision, audio ni razonamiento multi-paso: es un tokenizador, no un modelo generativo.
 
 ## Casos de uso
 
-- Entrenamiento de un modelo de ~50M en polaco con limite duro de RAM: el vocabulario de 16k mantiene el embedding en 12,29M parametros con d=768 (8,2 % del presupuesto de un modelo de 150M atado), lo que permite ajustar el modelo completo en memoria de un dispositivo de gama baja.
-- Inferencia en navegador o telefono: al ser un tokenizador byte-level puro con velocidad de 1,786 MB/s en CPU, se puede ejecutar en el cliente sin dependencias de GPU y con un coste de codificacion predecible.
-- Preprocesado de textos legales polacos: la compresion de 4,1454 bytes por token en el corpus de derecho y el tratamiento de fechas en 4 tokens lo hacen adecuado para pipelines de documentos administrativos donde las fechas y los identificadores fiscales son frecuentes.
-- Normalizacion de datos de entrada con Unicode heterogeneo: la conversion de espacios Zs y la aplicacion de NFC reducen la variabilidad de textos copiados de PDF, web o correo antes de alimentar un modelo.
-- Extraccion de entidades numericas: la segmentacion determinista de NIP, REGON e importes permite construir reglas o modelos ligeros de deteccion de identificadores sin ambiguedad de tokenizacion.
-- Prototipado de modelos pequenos en entornos con presupuesto de memoria estricto: como opcion de emergencia cuando el tamano de 24k no cabe, aceptando el coste del 24,44 % mas de tokens frente a la variante de 32k.
-- Evaluacion comparativa de tokenizadores: sirve como referencia para medir el impacto del tamano de vocabulario en la compresion y en el coste de embedding de modelos pequenos en polaco.
+- Modelos de lenguaje polacos ultraligeros en el movil o el navegador: el vocabulario de 16 000 tokens deja el embedding en 12,29M de parametros (d=768), lo que permite modelos de entorno a 50M dentro de un limite estricto de RAM.
+- Preprocesado de anuncios y clasificados en polaco: los corpus BZP son el dominio de evaluacion principal, con 4,2983 bytes/token de compresion, adecuado para pipelines de clasificacion o extraccion sobre listados cortos.
+- Procesamiento de documentos legales polacos: 4,1454 bytes/token sobre `dziennik_ustaw`, util en sistemas de busqueda o resumen de legislacion en CPU.
+- Extraccion de importes, NIP, REGON y fechas: el coste fijo de 6, 4, 3 y 4 tokens respectivamente permite ingenieria de prompts y presupuestos de contexto precisos en tareas contables o de facturacion.
+- Tokenizacion en entornos sin GPU: la velocidad medida de 1,786 MB/s en CPU sobre BZP permite procesar corpus pequenos en portatiles Intel64 sin aceleracion.
+- Prototipado de modelos pequenos antes de escalar: permite estimar el coste de embedding (8,2% en un modelo de 150M, 24,6% en uno de 50M, con embeddings atados) y decidir si conviene subir a los tamanos 24k o 32k.
+- Sanitizacion de texto antes de entrenamiento: la normalizacion NFC y la sustitucion de espacios Unicode reducen variantes de representacion, aunque a costa de no preservarlas en la decodificacion.
 
 ## Benchmarks y rendimiento
 
-El autor publica mediciones propias de compresion y velocidad, no resultados de benchmarks de modelos. La tabla siguiente recoge los datos disponibles del tamano 16k y, cuando se indica, la comparacion con los otros tamanos de la familia.
+No se han publicado resultados de benchmarks en la informacion disponible. La model card proporciona metricas de compresion, robustez y velocidad propias, recogidas en la tabla siguiente.
 
-| Metrica | 16k | 24k | 32k |
-|---|---:|---:|---:|
-| Vocabulario | 16 000 | 24 000 | 32 000 |
-| BZP (bytes/token) | 4,2983 | 4,6851 | 5,0041 |
-| Embedding d=768 (M params) | 12,29 | 18,43 | 24,58 |
-| Embedding d=512 (M params) | 8,19 | 12,29 | 16,38 |
-| Cuota en modelo de 150M (d=768, tied) | 8,2 % | 12,3 % | 16,4 % |
-| Cuota en modelo de 50M (d=768, tied) | 24,6 % | 36,9 % | 49,2 % |
-| Velocidad CPU (MB/s, BZP) | 1,786 | no disponible | 1,76 |
+| Metrica | TOKENIZATOREX 2.2 32k | TOKENIZATOREX 2.2 24k | TOKENIZATOREX 2.2 16k |
+|---|---|---|---|
+| Vocabulario | 32 000 | 24 000 | 16 000 |
+| BZP (bytes/token) | 5,0041 | 4,6851 | 4,2983 |
+| PL general (bytes/token) | 4,5112 | no disponible | no disponible |
+| Texto legal (bytes/token) | 4,1454 | no disponible | no disponible |
+| Ingles (bytes/token) | 2,7182 | no disponible | no disponible |
+| Codigo Python (bytes/token) | 1,7711 | no disponible | no disponible |
+| Embedding d=768 (atado, % sobre 150M / 50M) | 24,58M (16,4% / 49,2%) | 18,43M (12,3% / 36,9%) | 12,29M (8,2% / 24,6%) |
+| Embedding d=512 (atado, % sobre 150M / 50M) | 16,38M (10,9% / 32,8%) | 12,29M (8,2% / 24,6%) | 8,19M (5,5% / 16,4%) |
+| Cantidad / NIP / REGON (tokens) | 6 / 4 / 3 | no disponible | 6 / 4 / 3 |
+| Velocidad de codificacion en CPU (MB/s, BZP) | 1,761 | no disponible | 1,786 |
 
-Otras metricas del 16k reportadas por el autor: polaco general 4,5112 bytes por token, derecho 4,1454, ingles 2,7182, codigo 1,7711; tokens muertos 3,84 % en los corpus de evaluacion; factor NFD 1,000x; round-trip 711/800 byte a byte y 800/800 modulo NFC y espacios Zs; importe, NIP y REGON en 6, 4 y 3 tokens respectivamente. No se han publicado resultados de benchmarks de modelos en la informacion disponible, y el autor advierte que los resultados de calidad de la version 2.1 (BPB de Ogonek) no son aplicables a 2.2 porque el tokenizador es distinto.
+Metricas adicionales del tamano de 16k: 3,84% de tokens muertos en los corpus de evaluacion, factor NFD de 1,000x (frente a 1,6223x en V0) y round-trip de 711/800 byte a byte tras normalizar espacios, 800/800 modulo NFC y espacios Zs. Segun la regla documentada del protocolo del autor, el tamano de 16k cubre el 85,9% de los bytes/token de 32k en BZP, por debajo del 90% que exigiria la regla para elegir el vocabulario minimo; el 24k alcanza el 93,6%.
 
 ## Requisitos de hardware
 
-- VRAM para inferencia: no aplica al tokenizador; el consumo lo determina el modelo que lo use. Como referencia, el embedding asociado ocupa 12,29M parametros con d=768, es decir, unos 49 MB en FP32 o unos 25 MB en FP16.
-- GPU recomendadas: ninguna especifica; el tokenizador se ejecuta en CPU. Para el modelo que lo acompanie, el autor apunta a telefonos y navegadores como destino.
-- GPU de consumo: el tokenizador cabe en cualquier CPU moderna; no requiere GPU. La velocidad medida es de 1,786 MB/s en un Intel64 de portatil.
-- Opciones de despliegue: libreria `tokenizers` de Hugging Face (verificado con la version 0.23.3 y Python 3.12) mediante `Tokenizer.from_file("tokenizer.json")`; al ser un fichero JSON estandar, es compatible con los pipelines que acepten tokenizadores de Hugging Face.
-- Latencia y throughput: la codificacion de 100 000 digitos tarda aproximadamente 0,08 s desde la correccion 2.2.1 (frente a unos 14 s antes); el resto de metricas de latencia no estan disponibles.
+- No requiere GPU: es un tokenizador ejecutable en CPU; todos los tiempos documentados se midieron en un Intel64 de portatil.
+- Memoria: el repositorio ocupa 0,0 GB; el coste en disco y RAM es minimo (tokenizer.json y assets).
+- Velocidad de codificacion medida: 1,786 MB/s en la muestra BZP (100 documentos, 3 repeticiones, mediana). Un fichero de 100 MB tardaria del orden de un minuto en un solo nucleo.
+- Codificacion de digitos: lineal tras la correccion 2.2.1; 100 000 digitos en aproximadamente 0,08 s frente a unos 14 s antes de la correccion.
+- Despliegue: libreria `tokenizers` de Hugging Face (verificado con tokenizers 0.23.3 y Python 3.12); integrable en vLLM, llama.cpp u Ollama como vocabulario asociado, aunque la informacion disponible no documenta adaptaciones concretas.
+- Escalado a modelo: con embeddings atados y d=768, el tokenizador consume 12,29M parametros de un modelo de 150M (8,2%) o de uno de 50M (24,6%); con embeddings no atados se duplica.
 
 ## Comparativa con modelos similares
 
-La comparacion natural es con los otros tamanos de la misma familia y con tokenizadores polacos de referencia, para los que no se dispone de mediciones en la informacion proporcionada.
-
 | Tokenizador | Vocabulario | BZP (bytes/token) | Embedding d=768 | Licencia | Disponibilidad |
-|---|---:|---:|---:|---|---|
-| TOKENIZATOREX 2.2-16k | 16 000 | 4,2983 | 12,29M | Apache 2.0 | Hugging Face |
-| TOKENIZATOREX 2.2-24k | 24 000 | 4,6851 | 18,43M | Apache 2.0 | Hugging Face |
-| TOKENIZATOREX 2.2-32k | 32 000 | 5,0041 | 24,58M | Apache 2.0 | Hugging Face |
-| Tokenizadores polacos de referencia (p. ej. HerBERT, Allegro) | no disponible | no disponible | no disponible | no disponible | no disponible |
+|---|---|---|---|---|---|
+| TOKENIZATOREX 2.2-16k | 16 000 | 4,2983 | 12,29M | Apache 2.0 | Hugging Face (SlayerLab/tokenizatorex-2.2-16k) |
+| TOKENIZATOREX 2.2-24k | 24 000 | 4,6851 | 18,43M | Apache 2.0 | Hugging Face, misma familia |
+| TOKENIZATOREX 2.2-32k | 32 000 | 5,0041 | 24,58M | Apache 2.0 | Hugging Face, misma familia |
+| TOKENIZATOREX V0-32k | 32 000 | 5,3488 | no disponible | no disponible | referencia interna del autor, citada en la model card |
 
-El propio autor aplica una regla de seleccion: para un modelo de ~50M se elige el vocabulario mas pequeno que alcance al menos el 90 % de los bytes por token del tamano 32k en BZP; el 24k cumple (93,6 %) y el 16k no (85,9 %). Para 150M se elige 32k porque 24k no alcanza el 98 % del resultado de 32k.
+Las metricas de los tres tamanos de la familia 2.2 provienen de la misma metodologia y los mismos textos. No se dispone de comparativas con tokenizadores de terceros en la informacion proporcionada.
 
 ## Limitaciones y advertencias
 
-- El vocabulario esta optimizado para polaco: el ingles y el codigo se codifican con un coste claramente peor que el de tokenizadores globales (2,7182 y 1,7711 bytes por token respectivamente).
-- No se debe sustituir el vocabulario de un modelo ya entrenado sin reentrenar el embedding: el modelo dejaria de entender los tokens.
-- Los resultados de calidad de la version 2.1 no son extrapolables a 2.2, porque el tokenizador es distinto.
-- El decodificado no siempre es byte a byte: el texto en NFD vuelve en NFC y los espacios Unicode (NBSP, thin space, etc.) vuelven como espacios simples. Solo 711 de 800 casos se recuperan byte a byte tras normalizar espacios.
-- En el tamano 16k faltan los tokens ` 94.` a ` 99.` por agotamiento de la reserva de tokens muertos, lo que puede encarecer algunas fechas.
-- No incluye PAD, BOS ni EOS: hay que anadirlos y ampliar el embedding si el modelo los necesita.
-- El 3,84 % de tokens muertos en los corpus de evaluacion desperdicia parte del presupuesto de vocabulario.
-- Licencia Apache 2.0: permite uso comercial, pero el autor no ofrece garantias sobre el rendimiento en dominios distintos de los medidos.
-- Al ser un tokenizador y no un modelo, no hay sesgos de generacion ni riesgo de alucinacion propios; los riesgos dependen del modelo que lo utilice.
+- El vocabulario esta optimizado para polaco: el ingles (2,7182 bytes/token) y el codigo Python (1,7711 bytes/token) se codifican con una eficiencia muy inferior a la de tokenizadores generalistas.
+- Compresion por debajo del umbral recomendado: 16k cubre el 85,9% de los bytes/token de 32k en BZP, menos del 90% que fija el protocolo del autor, de modo que el 24k es la opcion preferida para modelos de unos 50M salvo limite duro de RAM.
+- No sustituir el vocabulario en un modelo entrenado sin volver a entrenar el embedding: el modelo dejaria de interpretar los tokens.
+- Los resultados de calidad del modelo registrados para la version 2.1 (BPB de Ogonek) no son validos para la 2.2: es un tokenizador distinto.
+- La decodificacion devuelve texto NFC aunque la entrada fuese NFD, y convierte espacios Unicode (NBSP, thin space, etc.) en espacios ordinarios; no siempre hay round-trip byte a byte (711/800 en la prueba del autor).
+- Faltan los tokens `␣94.` a `␣99.` en este tamano, porque la reserva de tokens muertos agotada se sustituyo por tokens de fecha.
+- Un unico token especial (`<|endoftext|>`): si el pipeline necesita PAD, BOS o EOS hay que anadirlos y ampliar el embedding, con el coste de parametros correspondiente.
+- No presenta UNK por diseno, pero las cadenas de numeros superiores a 30 digitos se cortan en bloques y la segmentacion entre bloques puede diferir de la de numeros cortos.
+- NO se dispone de datos sobre sesgos, alucinacion ni comportamiento de decodificacion coherente, porque no es un modelo de lenguaje.
+- Licencia Apache 2.0: permite uso comercial, pero conserva la clausula de patentes y las obligaciones de atribucion; no es aplicable a los datos de entrenamiento (SlayerLab/hplt-v3-pl-cleaned) sin revisar su propia licencia.
 
 ## Enlaces
 
 - Hugging Face: https://huggingface.co/SlayerLab/tokenizatorex-2.2-16k
-- Dataset de entrenamiento: https://huggingface.co/datasets/SlayerLab/hplt-v3-pl-cleaned
-- Repositorio de la familia: no disponible
-- Paper o blog tecnico: no disponible
-- Demo: no disponible
+- Dataset citado: https://huggingface.co/datasets/SlayerLab/hplt-v3-pl-cleaned
+- Repositorio del autor (referenciado en la model card como origen de los archivos de medida `tkx_v22/pomiar.py` y de los controles de codigo): no disponible como URL en la informacion proporcionada
+- Paper, blog o demo adicionales: no disponibles en la informacion proporcionada

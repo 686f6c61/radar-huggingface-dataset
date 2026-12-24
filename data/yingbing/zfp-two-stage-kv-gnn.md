@@ -2,95 +2,86 @@
 
 ## Resumen
 
-`Yingbing/zfp-two-stage-kv-gnn` es un checkpoint de investigacion que agrupa dos grafos neuronales (GNN) para la gestion de la KV cache en un LLM servido: un predictor de niveles ("tiers") que decide antes del prefill donde ubicar cada bloque de 16 tokens (descartar, disco, CPU o GPU) y un modelo de ranking destilado de anchura 64 que, tras el prefill y antes del decoding, ordena los chunks de 512 tokens para compresion ZFP al 20 %, 40 %, 60 % y 80 %. El autor es Yingbing y el repositorio se publica bajo la libreria PyTorch con etiquetas de investigacion (`gnn`, `kv-cache`, `zfp`, `ranking`).
+`Yingbing/zfp-two-stage-kv-gnn` es un checkpoint de investigacion publicado por el usuario Yingbing que agrupa dos componentes orientados a la gestion selectiva de la cache KV en modelos de lenguaje: un predictor de niveles (tiers) que se ejecuta antes del prefill (FastShortQ V18, congelado) y un GNN de ranking destilado de anchura 64 que ordena los bloques de contexto despues del prefill y antes de la decodificacion. El objetivo del segundo componente es ordenar chunks de 512 tokens segun su error de atencion aislado, para decidir que comprimir a tasas del 20 %, 40 %, 60 % y 80 %.
 
-No es un modelo de lenguaje: es un modulo auxiliar que se acopla a un modelo servidor (entrenado y validado con Llama 3.1 8B) sin anadir pasadas forward adicionales al LLM, mediante hooks sobre el prefill normal. Su relevancia practica es que cuantifica el coste de anadir esta capa de decision: en una MI210 con prompts de 5.697-5.916 tokens, el sobrecoste emparejado medido es de 46,40 ms (5,03 %) sobre un prefill de 922,21 ms.
+El modelo no es un LLM generativo: es un modulo auxiliar que un backend de serving debe integrar en dos fases. La primera fase necesita solo entradas de grafo de FastShortQ, los IDs de tokens del prompt y el mapeo explicito de chunks, y no requiere estados ocultos del LLM. La segunda fase requiere caracteristicas numericas (48 de KV y 32 de atencion) extraidas por el backend en las capas 0, 10, 21 y 31 del modelo servido.
 
-El repo ocupa 0,1 GB, incluye el codigo de carga e inferencia (`two_stage_kv_gnn.py`, `serving_prefill_features.py`) y el bundle `two_stage_model.pt`, pero no contiene pesos del LLM servidor, tokenizador, grafo del corpus, prompts ni caches KV. La evaluacion independiente, la precision de tiers en vivo y la precision de ranking por la ruta de captura completa siguen pendientes segun el propio autor.
+Su relevancia es de investigacion: propone un esquema de compresion de cache KV guiado por grafo en dos etapas, pero el repositorio no incluye recolector de caracteristicas ni adaptador para vLLM, y solo soporta batch de tamano uno. El checkpoint ocupa 0,1 GB y no tiene descargas ni likes en el momento de la consulta.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Dos GNN separadas: predictor de tiers (FastShortQ V18 congelado) y GNN de ranking destilada de anchura 64 |
+| Arquitectura | GNN (ranking path: GNN destilado de anchura 64; stage 1: FastShortQ V18 tier predictor con tabla de embeddings de tokens) |
 | Parametros totales | no disponible |
 | Parametros activos | no disponible |
-| Longitud de contexto | no disponible (opera sobre prompts de 5.697-5.916 tokens en las pruebas del autor) |
+| Longitud de contexto | no disponible (opera sobre prompts con chunks completos de 512 tokens; `T` = longitud del prompt) |
 | Tipos de cuantizacion | no disponible |
 | Idiomas soportados | no disponible |
 | Licencia | no disponible |
-| Formato de pesos | `two_stage_model.pt` (checkpoint PyTorch custom, no AutoModel) |
+| Formato de pesos | checkpoint PyTorch (`library_name: pytorch`), tamano del repo 0,1 GB |
 
 ## Arquitectura y entrenamiento
 
-El bundle contiene dos rutas independientes. La primera, ejecutada antes del prefill, recibe las entradas de grafo de FastShortQ (IDs y mascara de tokens, nodos codificados del grafo del corpus, IDs de nodos recuperados, recencia de posicion e IDs de pasaje, IDs de fuente de bloque y puntuaciones de recuperacion), los IDs del prompt y un mapeo explicito de chunks; devuelve tiers para bloques originales de 16 tokens (0 = descartar, 1 = disco, 2 = CPU, 3 = GPU), resumenes de tier por chunk y representaciones cacheadas para el ranking. Los resumenes de tier de chunk toman el maximo sobre bloques solapados y no imponen un presupuesto independiente por chunk. La segunda ruta, tras el prefill, combina esas representaciones cacheadas con 48 features de KV y 32 de atencion extraidas del modelo servidor y produce puntuaciones y ordenacion de chunks a cuatro tasas de compresion.
+El checkpoint combina dos codificadores de grafo independientes. El primero es el predictor de tiers FastShortQ V18, congelado, junto con su tabla de embeddings de tokens; consume un grafo de corpus (`node_repr` de forma `[N, D]`), IDs de nodos recuperados, puntuaciones de recuperacion y caracteristicas posicionales por bloque, y produce logits y niveles originales por bloque de 16 tokens. Los niveles se resumen por chunk tomando el maximo sobre los bloques solapados (`max_over_overlapping_original_blocks`), sin presupuesto independiente por chunk.
 
-Solo la ruta de ranking fue afinada; el predictor de tiers y su tabla de embeddings de tokens permanecieron congelados y se verifico su preservacion exacta. El entrenamiento uso 256 preguntas y 64 de calibracion (con reutilizacion de calibracion para seleccion), semilla 45 y epoca 10, con una perdida que combina 70 % de ranking por pares medido y 30 % de ordenacion del profesor (temperatura 2). El objetivo es el error de salida de atencion completa de un chunk aislado; las puntuaciones ordenan chunks dentro de cada tasa y no son estimaciones numericas de dano ni comparables entre tasas.
+El segundo codificador es un GNN de ranking de anchura 64, destilado y afinado. En la etapa 1 solo se ejecuta su rama de texto y las representaciones quedan cacheadas en un objeto `PrefillState`. En la etapa 2 esas representaciones se combinan con 48 caracteristicas numericas de KV (seis estadisticas sobre K y V en cuatro capas) y 32 de atencion (ocho estadisticas por capa muestreada, incluyendo masa de atencion, concentracion y magnitud de contribucion por chunk) para producir puntuaciones y un ordenamiento de chunks a cada tasa de compresion. El objetivo de entrenamiento es el error de salida de atencion completa de cada chunk aislado, por lo que las puntuaciones solo son comparables dentro de una misma tasa. No se detalla en la model card el volumen de datos, la composicion del dataset ni si hubo RLHF o DPO.
 
 ## Capacidades
 
-- Prediccion de tiers antes del prefill para bloques de 16 tokens con cuatro destinos: descartar, disco, CPU y GPU.
-- Resumen de tier por chunk de 512 tokens a partir de bloques solapados.
-- Ranking de chunks de 512 tokens tras el prefill, con ordenaciones independientes al 20 %, 40 %, 60 % y 80 % de compresion ZFP.
-- Extraccion de features numericas (48 de KV y 32 de atencion) mediante hooks sobre el prefill normal, sin pasadas forward extra del LLM.
-- Captura de features en vivo con `ServingPrefillCapture` sobre un modelo servidor compatible.
-- Politica por defecto configurable: prioridad aprendida, fraccion GPU 0,05, CPU 0,20, disco 0,25 y `protect_last=2`.
-- No es un generador de texto: no tiene capacidades de lenguaje, vision, tool calling ni agentes.
+- Toma de decisiones de tier antes del prefill: clasifica bloques de 16 tokens en `0=drop`, `1=disk`, `2=CPU` y `3=GPU` a partir de entradas de grafo de FastShortQ.
+- Generacion de resumenes de tier por chunk de 512 tokens mediante maximo sobre bloques solapados.
+- Generacion de representaciones de ranking cacheadas durante la etapa 1 para reutilizarlas en la etapa 2.
+- Ordenamiento de chunks por tasa de compresion (20 %, 40 %, 60 %, 80 %) usando caracteristicas numericas de KV y atencion.
+- Salida de puntuaciones por chunk y ordenamiento intra-tasa; no produce estimaciones numericas de dano ni predicciones F1.
+- Integracion con pipelines de serving mediante API explicita (`before_prefill` y `after_prefill`), sin acoplamiento directo al modelo servido.
+- Soporte limitado a batch de tamano uno.
+- No es un modelo de texto generativo: no tiene capacidades de chat, codigo, matematicas ni vision.
 
 ## Casos de uso
 
-- Gestion de memoria KV en servidores LLM de contexto largo: el predictor de tiers decide que bloques de 16 tokens pueden ir a disco, CPU o GPU antes del prefill, lo que permite planificar el reparto de la cache en prompts de miles de tokens (el autor prueba con 5.697-5.916 tokens).
-- Compresion selectiva de KV con ZFP: tras el prefill, el ranking ordena los chunks de 512 tokens dentro de cada tasa (20/40/60/80 %) para aplicar compresion a los menos sensibles primero, en lugar de comprimir de forma uniforme.
-- Integracion en un pipeline de serving existente: el colector se engancha al prefill del modelo servidor sin pasadas extra, con un sobrecoste medido de 46,40 ms (5,03 %) en MI210; encaja en servicios que ya usan Llama 3.1 8B con KV residente.
-- Investigacion sobre politicas de cache: el bundle expone las representaciones intermedias y la politica de tiers, util para experimentar con presupuestos de GPU/CPU/disco y comparar heuristicas de ordenacion.
-- Prototipado de compresion de KV en entornos academicos: al ser un modulo PyTorch aislado con codigo de carga incluido, permite reproducir la calibracion (256 preguntas de entrenamiento, 64 de calibracion) y medir la precision de ranking por pares.
-- Analisis de sensibilidad por capa: el colector muestrea las capas 0, 10, 21 y 31 del modelo servidor, lo que sirve para estudiar que capas aportan mas informacion al ranking de chunks.
+- Gestion de memoria KV en servidores de inferencia con prompts largos: el stage 1 identifica bloques de 16 tokens con probabilidad de ser descartados o movidos a disco/CPU/GPU antes de calcular el prefill, lo que permite anticipar politicas de expulsión o offload.
+- Compresion selectiva de contexto en tareas de RAG: tras el prefill, el GNN de ranking ordena chunks de 512 tokens para aplicar tasas de compresion del 20 %, 40 %, 60 % u 80 % priorizando los que menos afectan a la atencion.
+- Investigacion sobre compresion de cache KV: el modelo sirve como referencia publicada para reproducir o comparar esquemas de ranking guiado por grafo con caracteristicas de atencion.
+- Experimentos en entornos academicos con backends propios de PyTorch: el checkpoint expone interfaces concretas (`PrefillState`, `NumericalFeatures`) que permiten adaptadores personalizados sin modificar el modelo.
+- Analisis offline de trazas de atencion: con las caracteristicas de KV y atencion de las capas 0, 10, 21 y 31, el modelo puede puntuar chunks para estudiar donde se concentra la informacion relevante de cada prompt.
+- Prototipado de politicas de tiering: los niveles recomendados (`drop`, `disk`, `CPU`, `GPU`) pueden usarse en simulaciones para evaluar politicas de offload en sistemas con memoria limitada.
 
 ## Benchmarks y rendimiento
 
-Precision de ranking por pares en calibracion: **81,19 %** frente a **81,11 %** en la inicializacion (cambio de 0,074 puntos porcentuales; el autor indica que no es evidencia de mejora significativa). Mide el orden de pares de chunks dentro de la misma pregunta y tasa, excluyendo pares con diferencia de objetivo `log10` menor o igual a 0,1.
-
-Tiempos en MI210, batch 1, tres prompts reales de 5.697-5.916 tokens con diez chunks cada uno, tres repeticiones en caliente:
-
-| Medicion | Mediana |
-|---|---:|
-| Etapa de tier/politica, pooling/grafo y texto de ranking antes del prefill | 14,78 ms |
-| Features numericas y ranking tras el prefill | 31,40 ms |
-| Prefill del servidor sin captura | 922,21 ms |
-| Prefill del servidor con captura | 923,09 ms |
-| Ruta completa hasta el ranking | 968,61 ms |
-| Tiempo anadido emparejado | 46,40 ms (5,03 %) |
-
-La codificacion estatica del grafo del corpus cuesta 549,50 ms una vez y se cachea; debe contarse cuando las representaciones no se reutilizan. Son medianas de componentes que no tienen por que sumar, y no son medidas de throughput ni de aceleracion por compresion. Quedan excluidos tokenizacion, recuperacion, carga del modelo, staging CPU-GPU, compresion real y decoding.
+No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-- GPU con CUDA para cargar el bundle (`TwoStageKVGNN.from_bundle(..., device="cuda")`); las pruebas del autor se hicieron en una AMD MI210.
-- VRAM estimada para el modulo auxiliar: no disponible; el repo pesa 0,1 GB, pero el consumo real depende de las representaciones del grafo y de las features capturadas.
-- El modelo servidor debe tener KV completo residente en orden original de tokens y proyecciones de query sin fusionar que expongan entradas de RoPE.
-- Restricciones del colector actual: 32 capas, dimension de cabeza 128, una unica peticion sin padding, capas muestreadas 0, 10, 21 y 31.
-- No hay soporte directo para KV paginado, tensor parallelism, backends fusionados o compilados, forwards concurrentes ni prefill en streaming; requieren adaptadores.
-- Opciones de despliegue: carga mediante `huggingface_hub.snapshot_download` y codigo Python propio; no es un checkpoint AutoModel y no se documenta integracion con vLLM, llama.cpp, Ollama o TGI.
-- Latencia: 46,40 ms de sobrecoste emparejado por peticion en las condiciones medidas; throughput no disponible.
+- VRAM estimada para inferencia: no disponible; el repositorio ocupa 0,1 GB, por lo que el checkpoint cabe en practicamente cualquier GPU, pero no se detallan requisitos de memoria del backend que sirve el LLM.
+- GPU recomendadas: no disponible.
+- Si cabe en GPU de consumo: si por tamano del checkpoint (0,1 GB), aunque no se especifican pruebas en GPU concretas.
+- Opciones de despliegue: solo PyTorch; no se incluye adapter para vLLM, ni scripts de llama.cpp, Ollama o TGI.
+- Latencia y throughput estimados: no disponible. El autor indica que el backend debe proporcionar las caracteristicas por capa, lo que anade coste no cuantificado.
 
 ## Comparativa con modelos similares
 
-No se han identificado en la informacion disponible modelos comparables de la misma categoria (predictores GNN de politicas de KV cache con ranking ZFP). Datos no disponibles.
+| Modelo | Parametros | Contexto | Rendimiento | Licencia | Disponibilidad |
+|---|---|---|---|---|---|
+| Yingbing/zfp-two-stage-kv-gnn | no disponible | no disponible | no disponible | no disponible | PyTorch, 0 descargas, 0 likes |
+| Alternativas de compresion KV guiada por GNN | no disponible | no disponible | no disponible | no disponible | no disponible |
+| Predictores de tier tipo FastShortQ | no disponible | no disponible | no disponible | no disponible | no disponible |
+
+No hay modelos comparables identificados en la informacion proporcionada.
 
 ## Limitaciones y advertencias
 
-- La evaluacion independiente, la precision de tiers en vivo y la precision de ranking por la ruta de captura completa siguen pendientes; el 81,19 % procede de features de evaluacion archivadas.
-- Preservar los pesos de tiers no demuestra precision de tiers nueva.
-- Las puntuaciones de ranking ordenan chunks dentro de una tasa; no son estimaciones de dano numerico, predicciones de F1 ni comparables entre tasas.
-- Entrenado y validado con Llama 3.1 8B; otro modelo servidor necesita validacion o reentrenamiento.
-- El modelo de ranking se entreno con contexto completo; descartar o reordenar chunks fisicamente antes del prefill cambia la distribucion de entrada y no esta validado.
-- Los resumenes de tier por chunk toman el maximo sobre bloques solapados y no garantizan un presupuesto independiente por chunk.
-- Las mediciones de eficiencia son de muestra pequena (tres prompts) y no miden throughput, velocidad de compresion ni decoding.
-- No se incluyen pesos del LLM servidor, tokenizador, grafo del corpus, prompts ni caches KV.
-- Licencia no disponible: no puede asumirse uso comercial sin consultar al autor.
-- Sesgos, riesgo de alucinacion e idiomas: no aplica directamente al ser un modulo de gestion de cache, pero no hay informacion publicada al respecto.
+- No incluye recolector de caracteristicas ni adaptador para vLLM: el backend debe generar las 48 caracteristicas de KV y las 32 de atencion en las capas 0, 10, 21 y 31, con los mismos resumenes numericos que se usaron en entrenamiento.
+- No acepta caracteristicas faltantes ni ceros: sustituir estadisticas ausentes invalida el ranking.
+- Solo soporta batch de tamano uno, lo que limita su uso en produccion.
+- Las puntuaciones solo son comparables dentro de una misma tasa de compresion; no son estimaciones de dano, predicciones F1 ni comparables entre tasas.
+- El resumen de tier por chunk es un maximo sobre bloques solapados y no aplica un presupuesto independiente por chunk; no se trata de recomendaciones que el API mueva, descarte o comprima por si mismo.
+- El ranking actual exige el contexto completo en su orden original de tokens; aplicar token dropping antes de recoger caracteristicas no esta validado.
+- No se ofrece informacion sobre licencia, idiomas, sesgos ni alucinacion, dado que el artefacto no es un modelo generativo de texto.
+- Es un artefacto de investigacion con 0 descargas y actualizado por ultima vez el 17 de diciembre de 2026: no hay evidencia de uso en produccion ni mantenimiento continuado.
+- El estudiante solo-texto experimental mencionado por el autor es un modelo separado y no sustituye a este checkpoint.
 
 ## Enlaces
 
-- Repositorio Hugging Face: https://huggingface.co/Yingbing/zfp-two-stage-kv-gnn
-- No se han encontrado otros enlaces (papers, blogs, repos o demos) en la informacion disponible.
+- Modelo en Hugging Face: https://huggingface.co/Yingbing/zfp-two-stage-kv-gnn
+- No se han encontrado papers, blogs, repositorios ni demos adicionales en la informacion disponible.

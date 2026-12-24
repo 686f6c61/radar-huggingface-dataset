@@ -2,101 +2,104 @@
 
 ## Resumen
 
-Nejtron-1-25M-Base es un modelo de lenguaje de 24,6 millones de parametros entrenado desde cero por Jadro ML sobre el conjunto de datos TinyStories, una coleccion de cuentos infantiles sencillos en ingles. Sigue una arquitectura tipo Llama (`LlamaForCausalLM`) con 6 capas, dimension oculta de 512, 8 cabezas de atencion y tamano de feed-forward de 1536, con RMSNorm, RoPE, SwiGLU y embeddings de entrada y salida compartidos. Su longitud de contexto es de 512 tokens y utiliza un tokenizador SentencePiece BPE propio de 8192 tokens entrenado sobre el mismo corpus.
+Nejtron-1-25M-Base es un modelo de lenguaje de 24,6 millones de parámetros desarrollado por Jadro ML y publicado en diciembre de 2026. Se trata de un modelo base (no ajustado para instrucciones) entrenado desde cero sobre el conjunto de datos TinyStories, formado por historias infantiles sencillas en inglés, y su única función es continuar texto a partir de un inicio de historia.
 
-El modelo es un modelo base: unicamente continua texto, no ha sido ajustado para mantener conversaciones ni seguir instrucciones. Su interes practico radica en que demuestra que un modelo de este tamano puede entrenarse en una unica GPU de consumo (AMD Radeon RX 6800 con ROCm) en 2,9 horas, alcanzando una perdida de validacion de 1,192 (perplejidad 3,3) sobre la particion de validacion de TinyStoriesV2-GPT4. Es un caso de estudio util para investigacion en modelos pequenos, experimentos de destilacion y validacion de pipelines de entrenamiento, mas que para aplicaciones de produccion reales.
+El modelo emplea una arquitectura Llama estándar (`LlamaForCausalLM`) con 6 capas, dimensión oculta de 512, 8 cabezas de atención y ventana de contexto de 512 tokens. Su interés radica en servir como referencia educativa y experimental de bajo coste: puede entrenarse en una única GPU de consumo (AMD Radeon RX 6800) en menos de 3 horas y ejecutarse en CPU a unos 2.900 tokens por segundo con cuantización Q4_K_M.
 
-Se publica bajo licencia Apache-2.0 con pesos en formato safetensors (fp32, 99 MB) y tiene una version GGUF disponible en un repositorio separado para su uso en llama.cpp, Ollama y LM Studio.
+Es relevante en el contexto actual de modelos pequeños y eficientes porque ilustra cómo la calidad del corpus de entrenamiento pesa más que el tamaño del modelo en tareas acotadas: en generación de historias simples supera a GPT-2 y compite con otros modelos pequeños entrenados sobre historias, aunque su conocimiento del mundo real y su capacidad de seguir instrucciones son muy limitados.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Llama (`LlamaForCausalLM`): 6 capas, 512 de dimension oculta, 8 cabezas de atencion, 1536 de feed-forward, RMSNorm, RoPE, SwiGLU, embeddings de entrada y salida compartidos |
+| Arquitectura | Llama (`LlamaForCausalLM`): 6 capas, 512 hidden size, 8 cabezas de atencion, 1536 feed-forward, RMSNorm, RoPE, SwiGLU, embeddings de entrada/salida atados |
 | Parametros totales | 24.648.192 (24,6M) |
-| Parametros activos | No aplica (no es MoE) |
+| Parametros activos | no disponible (modelo denso, no MoE) |
 | Longitud de contexto | 512 tokens |
-| Tipos de cuantizacion | No disponible en el repositorio principal (fp32); existen ficheros GGUF en el repositorio GGUF del autor |
-| Idiomas soportados | Ingles |
-| Licencia | Apache-2.0 |
-| Formato de pesos | safetensors (fp32, 99 MB); GGUF disponible en repositorio separado |
+| Tipos de cuantizacion | GGUF disponibles (incluye Q4_K_M); pesos originales en fp32 |
+| Idiomas soportados | en (ingles) |
+| Licencia | Apache 2.0 |
+| Formato de pesos | safetensors (fp32, `model.safetensors`, 99 MB); GGUF en el repositorio `Nejtron-1-25M-Base-GGUF` |
+| Tokenizador | SentencePiece BPE propio, 8.192 tokens, entrenado sobre TinyStories |
+| Tamano del repositorio | 0,1 GB |
 
 ## Arquitectura y entrenamiento
 
-La arquitectura es un transformer causal decoder-only con el esquema clasico de Llama: 6 capas, dimension oculta de 512, 8 cabezas de atencion, tamano de feed-forward de 1536, normalizacion RMSNorm, embeddings posicionales rotatorios (RoPE), activacion SwiGLU y pesos de embedding de entrada y salida compartidos. El tokenizador es un SentencePiece BPE propio de 8192 tokens entrenado especificamente sobre TinyStories.
+El modelo sigue el diseño Llama con 6 capas, dimensión oculta de 512, 8 cabezas de atención, tamaño feed-forward de 1536, RMSNorm, rotatory positional embeddings (RoPE), activación SwiGLU y embeddings de entrada/salida atados. El tokenizador es un SentencePiece BPE propio de 8.192 tokens entrenado específicamente sobre TinyStories. No emplea atención lineal, decodificación especulativa ni arquitecturas híbridas.
 
-El entrenamiento se realizo sobre la particion de entrenamiento de TinyStoriesV2-GPT4 (2,7 millones de historias, 532 millones de tokens), con 500 millones de tokens vistos (aproximadamente una pasada sobre los datos, unos 20 tokens por parametro) en 61.035 pasos con batch de 16 x 512 tokens. Se uso el optimizador AdamW con weight decay 0,1, tasa de aprendizaje de 5e-4 con 600 pasos de warm-up y decaimiento coseno hasta 5e-5, recorte de gradiente de 1,0 y precision mixta fp16. Todo el entrenamiento se ejecuto en una unica AMD Radeon RX 6800 con ROCm en 2,9 horas. La perdida de validacion final fue de 1,192 (perplejidad 3,3) sobre la particion de validacion de TinyStoriesV2-GPT4. No se menciona el uso de RLHF, DPO ni tecnicas de alineacion.
+El entrenamiento se realizó sobre el split de entrenamiento de TinyStoriesV2-GPT4 (2,7 millones de historias, 532 millones de tokens), viendo aproximadamente 500 millones de tokens (cerca de una pasada completa sobre los datos, unos 20 tokens por parámetro) durante 61.035 pasos con batch de 16 x 512 tokens. Se usó el optimizador AdamW con weight decay de 0,1, learning rate de 5e-4 con 600 pasos de warm-up y decaimiento coseno hasta 5e-5, gradient clipping de 1,0 y precisión mixta fp16. Todo el entrenamiento se ejecutó en una única AMD Radeon RX 6800 (ROCm) en 2,9 horas, alcanzando una pérdida de validación final de 1,192 (perplejidad 3,3) sobre el split de validación de TinyStoriesV2-GPT4. No hay datos de RLHF, DPO ni ajuste por instrucciones: es un modelo puramente base.
 
 ## Capacidades
 
-- Generacion de texto en ingles en el dominio de cuentos infantiles sencillos: continuacion de historias con vocabulario cotidiano, animales, emociones y frases simples.
-- Finalizacion autonoma de historias mediante el token `<|endoftext|>`.
-- Modelo base sin ajuste instruccional: no responde preguntas ni sigue instrucciones, solo continua texto.
-- No dispone de soporte de tool calling ni function calling.
-- No dispone de soporte de agentes ni razonamiento multi-paso.
-- Capacidad multilingue limitada al ingles; prompts en otros idiomas se convierten en cuentos infantiles o en texto sin sentido.
-- No dispone de modo de razonamiento (etiquetas think), vision, audio ni otras modalidades.
-- No dispone de capacidades de codigo ni matematicas fuera del dominio de TinyStories.
+- Generación de texto en inglés orientada a la continuación de historias infantiles sencillas.
+- Finalización autónoma de historias: el modelo emite el token `<|endoftext|>` (id 3) cuando considera terminada la historia.
+- Vocabulario y estilo limitados al dominio de TinyStories: animales, objetos cotidianos, emociones simples y frases cortas.
+- No soporta tool calling ni function calling.
+- No soporta agentes ni razonamiento multi-paso.
+- Sin capacidades multilingües: solo inglés.
+- Sin modo de razonamiento explícito (no emplea etiquetas think).
+- No tiene visión ni audio.
+- No responde preguntas ni sigue instrucciones; solo continúa texto.
 
 ## Casos de uso
 
-- Investigacion academica sobre modelos pequenos: sirve como punto de partida reproducible para estudiar el efecto del tamano, la profundidad y la cantidad de tokens en modelos de menos de 50 millones de parametros, con un coste de entrenamiento de menos de 3 horas en una GPU de consumo.
-- Validacion de pipelines de entrenamiento: al ser un modelo entrenado desde cero con hiperparametros y datos documentados, permite verificar que un pipeline de preentrenamiento (tokenizador, carga de datos, bucle de entrenamiento, evaluacion) produce resultados coherentes antes de escalar a modelos mayores.
-- Experimentos de destilacion y compresion: puede utilizarse como estudiante en ejercicios de destilacion desde modelos mayores o como referencia para comparar tecnicas de cuantizacion en modelos muy pequenos.
-- Generacion de cuentos infantiles en ingles: con prompts del tipo "Once upon a time", el modelo produce historias cortas coherentes dentro del dominio TinyStories, util para demos educativas o prototipos de generacion de contenido infantil.
-- Pruebas de despliegue en entornos ligeros: gracias a sus 24,6M de parametros y a la disponibilidad de GGUF, es adecuado para probar integraciones con llama.cpp, Ollama o LM Studio en hardware muy limitado (CPU, Raspberry Pi, portatiles antiguos).
-- Benchmark de tokenizadores BPE: al incluir un tokenizador SentencePiece propio de 8192 tokens entrenado sobre TinyStories, permite comparar el impacto del vocabulario en la calidad de generacion frente a tokenizadores estandar de Llama.
-- Educacion en arquitecturas transformer: su configuracion reducida (6 capas, 512 de dimension) lo hace adecuado para explicar el funcionamiento interno de un transformer causal en cursos y talleres.
+- Demo educativa de entrenamiento de modelos de lenguaje: el modelo permite mostrar de extremo a extremo cómo se construye y entrena un transformer desde cero en una GPU de consumo en menos de 3 horas, con métricas reproducibles (pérdida 1,192, perplejidad 3,3).
+- Generación de cuentos infantiles a partir de un inicio: dado un prompt como "Once upon a time", el modelo produce historias coherentes en inglés de forma autónoma y termina con el token de fin de texto, adecuado para prototipos de juguetes o aplicaciones infantiles muy acotadas.
+- Investigación en scaling laws y ablaciones de arquitectura: con 24,6M de parámetros y un coste de entrenamiento de 2,9 horas en RX 6800, sirve como punto de partida de bajo coste para estudiar hiperparámetros, tokenizadores o variantes de arquitectura.
+- Benchmark de cuantización y despliegue en CPU: al alcanzar unos 2.900 tokens por segundo con Q4_K_M en un i5-12600K, resulta útil para medir rendimiento de llama.cpp, LM Studio u Ollama en hardware modesto sin GPU.
+- Pruebas de pipelines de inferencia (`text-generation-inference`, `transformers`, endpoints compatibles): el modelo está etiquetado con `endpoints_compatible` y permite validar integraciones de despliegue e infraestructura con un modelo de 99 MB.
+- Evaluación comparativa de calidad de texto en dominios restringidos: sirve como referencia para contrastar corpus de entrenamiento frente a tamaño (el autor concluye que la calidad del corpus pesa más que el tamaño en tareas de historias simples).
+- Aplicación didáctica en talleres de NLP: enseñar preprocesado con SentencePiece, atención causal y generación autoregresiva con un modelo entrenable y ejecutable en local.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks estandar (MMLU, HumanEval, GSM8K, etc.) en la informacion disponible. El unico dato de evaluacion reportado por el autor es la perdida de validacion final de 1,192 (perplejidad 3,3) sobre la particion de validacion de TinyStoriesV2-GPT4.
+No se han publicado resultados numéricos de benchmarks (MMLU, HellaSwag, ARC-Easy, PIQA, BLiMP, LAMBADA) en los datos textuales disponibles; la model card solo muestra gráficas sin cifras transcritas, indicando que el modelo puntúa cerca del azar en la mayoría de benchmarks estándar. Los únicos datos numéricos disponibles son:
 
 | Metrica | Valor |
 |---|---|
-| Perdida de validacion (TinyStoriesV2-GPT4 val) | 1,192 |
-| Perplejidad (TinyStoriesV2-GPT4 val) | 3,3 |
-| MMLU | No disponible |
-| HumanEval | No disponible |
-| GSM8K | No disponible |
+| Perdida de validacion final (TinyStoriesV2-GPT4 val) | 1,192 |
+| Perplejidad de validacion | 3,3 |
+| Velocidad de salida (Q4_K_M, CPU i5-12600K) | ~2.900 tokens/s |
+| Comparativa cualitativa en historias | Superior a GPT-2 y comparable a otros modelos entrenados sobre historias (sin cifras) |
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: menos de 100 MB en fp32 (99 MB de pesos); aproximadamente 25 MB en cuantizacion de 8 bits y unos 13 MB en cuantizacion de 4 bits, segun los ficheros GGUF del repositorio del autor.
-- GPU recomendadas: cualquier GPU con al menos 1 GB de VRAM es suficiente; el modelo cabe holgadamente en GPUs de consumo como RTX 3060, RTX 4090, GTX 1650 o incluso en GPUs integradas.
-- Cabe en GPU de consumo: si, en practicamente cualquier GPU moderna y en CPU.
-- Opciones de despliegue: `transformers` con `sentencepiece` (via `LlamaForCausalLM`), llama.cpp, Ollama, LM Studio y cualquier runtime compatible con GGUF; tambien es compatible con text-generation-inference y endpoints compatibles segun los tags del Hub.
-- Latencia y throughput estimados: no disponible. Dado el tamano reducido (24,6M de parametros y contexto de 512 tokens), se espera una generacion muy rapida en GPU y viable en CPU, pero el autor no publica mediciones.
-- Nota de uso: el tokenizador no debe recibir el token `<s>` al inicio del prompt, ya que el modelo nunca lo vio durante el entrenamiento; el token de fin de secuencia y de relleno es el id 3.
+- Modelo completo en fp32: ~99 MB, ejecutable en CPU sin GPU.
+- Cuantización Q4_K_M (GGUF disponible): huella inferior y ejecución en CPU a ~2.900 tokens/s en un i5-12600K.
+- Entrenamiento original en una única GPU: AMD Radeon RX 6800 (ROCm), 2,9 horas.
+- Cabe en cualquier GPU de consumo (RTX 4090, RX 6800, incluso GPUs integradas y CPUs) por su tamaño reducido.
+- Opciones de despliegue: `transformers` con `sentencepiece`, llama.cpp, LM Studio, Ollama (mediante los GGUF del repositorio `Nejtron-1-25M-Base-GGUF`), y text-generation-inference (etiqueta `endpoints_compatible`).
+- Latencia y throughput: solo se ha publicado velocidad de salida en CPU (Q4_K_M) de ~2.900 tokens/s; no hay datos de latencia en GPU.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Entrenamiento | Licencia | Disponibilidad |
+| Modelo | Parametros | Contexto | Entrenamiento | Licencia | Resultados frente a Nejtron-1-25M-Base |
 |---|---|---|---|---|---|
-| Nejtron-1-25M-Base | 24,6M | 512 tokens | TinyStoriesV2-GPT4, 500M tokens | Apache-2.0 | Hugging Face (safetensors y GGUF) |
-| Modelos TinyStories del paper original (Eldan y Li, 2023) | 1M a 33M (segun variante) | No disponible | TinyStories | No disponible en la informacion proporcionada | No disponible |
-| Llama 3.2 1B | ~1.240M | 128K tokens | Datos generales multilingues | Llama 3.2 Community License | Hugging Face |
-| SmolLM2-135M | ~135M | 8K tokens | Datos generales | Apache-2.0 | Hugging Face |
+| Nejtron-1-25M-Base | 24,6M | 512 | TinyStories | Apache 2.0 | Referencia |
+| GPT-2 (small/medium) | 124M / 355M | 1024 | WebText | MIT | Peor calidad en historias simples según el autor |
+| SmolLM2-135M | 135M | no disponible en los datos | no disponible en los datos | Apache 2.0 | Mejor en chat según la comparativa del autor (margen de 12-16 puntos en 30 preguntas) |
+| TinyLlama-1.1B | 1,1B | no disponible en los datos | no disponible en los datos | Apache 2.0 | Mejor en chat según la comparativa del autor |
 
-La comparativa con los modelos TinyStories del paper original es la mas directa en cuanto a dominio y escala, aunque no se dispone de datos detallados de sus variantes en la informacion proporcionada. Frente a modelos como SmolLM2-135M o Llama 3.2 1B, Nejtron-1-25M-Base es ordenes de magnitud menor y su dominio esta restringido a cuentos infantiles, por lo que no es un sustituto generalista.
+La model card compara los tres tamaños de la familia Nejtron 1 (small, medium, large) y señala que su versión Instruct queda por detrás de SmolLM2-135M y TinyLlama-1.1B en conversación. No hay datos de modelos directos del mismo tamaño y dominio publicados en la información disponible.
 
 ## Limitaciones y advertencias
 
-- Dominio muy restringido: solo conoce el mundo de los cuentos infantiles sencillos (cosas cotidianas, animales, emociones, palabras simples). Los prompts fuera de ese dominio (datos, matematicas, codigo, otros idiomas) se convierten en un cuento infantil o en texto sin sentido.
-- No responde preguntas ni sigue instrucciones: es un modelo base que solo continua texto.
-- Riesgo de alucinacion y contradicciones: como cualquier modelo de lenguaje, puede generar contenido incoherente o contradictorio, especialmente en textos largos.
-- Entrenado unicamente en ingles: no soporta otros idiomas.
-- Contexto limitado a 512 tokens, insuficiente para tareas que requieran ventanas largas.
-- Restricciones de licencia: los pesos y el codigo se publican bajo Apache-2.0, que permite uso comercial; sin embargo, los datos de entrenamiento (TinyStories) se distribuyen bajo CDLA-Sharing-1.0 y no se redistribuyen en el repositorio, lo que conviene revisar si se reutiliza el modelo en productos comerciales.
-- Caveat de produccion: no es adecuado para aplicaciones de produccion que requieran precision factual, seguimiento de instrucciones, soporte multilingue o tool calling; su uso recomendado es investigacion, educacion y prototipado.
-- Caveat de tokenizacion: no debe anteponerse el token `<s>` al prompt, ya que el modelo nunca lo vio durante el entrenamiento.
+- Solo conoce el mundo de historias infantiles simples: temas de la vida cotidiana, animales y emociones. Cualquier prompt fuera de ese dominio (datos, matemáticas, código, otros idiomas) se convierte en una historia infantil o en texto sin sentido.
+- No responde preguntas ni sigue instrucciones: es un modelo base, solo continúa texto.
+- Riesgo alto de alucinación fuera del dominio de entrenamiento, dado que no ha visto corpus factual.
+- Ventana de contexto de solo 512 tokens, insuficiente para documentos largos o conversaciones extensas.
+- Monolingüe en inglés: no soporta castellano ni otros idiomas.
+- No se ha entrenado con `<s>` al inicio, por lo que el tokenizador no debe añadir BOS; usar `eos_token_id=3` y `pad_token_id=3`.
+- Licencia Apache 2.0: permite uso comercial con las obligaciones de atribución correspondientes, sin restricciones específicas adicionales.
+- En tareas de chat e instrucciones queda 12-16 puntos por detrás de modelos como SmolLM2-135M y TinyLlama-1.1B según la evaluación ciega del autor.
+- En benchmarks estándar puntúa cerca del azar; no es adecuado para producción en tareas de conocimiento general.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/Jadro-ML/Nejtron-1-25M-Base
-- Repositorio GGUF: https://huggingface.co/Jadro-ML/Nejtron-1-25M-Base-GGUF
+- Versiones GGUF: https://huggingface.co/Jadro-ML/Nejtron-1-25M-Base-GGUF
+- Página de la familia Nejtron 1 y metodología: https://jadroml.com/nejtron
+- Demo en navegador: https://chat.jadroml.com
 - Dataset TinyStories: https://huggingface.co/datasets/roneneldan/TinyStories
-- Paper TinyStories (Eldan y Li, 2023): https://arxiv.org/abs/2305.07759
-- Paper Llama (Touvron et al., 2023): https://arxiv.org/abs/2302.13971
-- Repositorio transformers: https://github.com/huggingface/transformers
-- Repositorio SentencePiece: https://github.com/google/sentencepiece
+- Paper TinyStories (arXiv:2305.07759): https://arxiv.org/abs/2305.07759
+- Paper LLaMA (arXiv:2302.13971): https://arxiv.org/abs/2302.13971

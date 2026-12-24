@@ -2,93 +2,93 @@
 
 ## Resumen
 
-HyperionGrayAI/cybermodels-api-authz-8b es un adaptador LoRA (PEFT) de rango 4 sobre el modelo base Qwen/Qwen3-8B, especializado en seguridad defensiva aplicada a autenticacion y autorizacion de APIs. Lo desarrolla Hyperion Gray dentro de su familia Cybermodels (version v0.3) y cubre de forma estricta temas como prevencion de BOLA/IDOR, validacion de JWT, configuraciones erroneas de OAuth2/OIDC, fugas por CORS y suplantacion de webhooks.
+HyperionGrayAI/cybermodels-api-authz-8b es un adaptador LoRA de rango 8 especializado en seguridad defensiva de APIs, desarrollado por Hyperion Gray y publicado sobre el modelo base Qwen/Qwen3-8B. Su ámbito concreto es la autenticación, autorización y defensa de OAuth2 y JWT, cubriendo brechas de autorización a nivel de objeto (BOLA/IDOR), validación incorrecta de JWT, configuraciones erróneas de OAuth2/OIDC, fugas de CORS y suplantación de webhooks. El adaptador se ha entrenado con una técnica denominada GPUless native averaged MeZO + pTPU VNNI, sin ajuste completo de pesos, y se distribuye junto con un índice SQLite FTS5 de referencias para recuperación en inferencia.
 
-El adaptador se ha entrenado con una tecnica poco habitual: MeZO nativo promediado sin GPU (GPUless) combinado con pTPU VNNI, lo que permite ajustar el modelo sin acceso a aceleradores dedicados. El repositorio incluye artefactos completos para despliegue: `adapter_model.safetensors`, `adapter_config.json`, un indice SQLite FTS5 de referencia offline (`references.sqlite`), resultados de evaluacion (`eval/scores.json`) y un LoRA en formato GGUF v3 para llama.cpp.
-
-Su relevancia radica en que demuestra un flujo de especializacion vertical (dominio muy concreto de seguridad defensiva) sobre un modelo de 8B con licencia Apache 2.0, con evaluacion held-out verificable y sin fuga de pasajes entre entrenamiento y test. La mejora sobre el base es modesta pero consistente en las dos condiciones evaluadas.
+La relevancia del modelo reside en su carácter acotado y verificable: el autor incluye un conjunto de evaluación con cero solapamiento de pasajes entre entrenamiento y test, y publica resultados de Top-1 y NLL en condiciones sin recuperación y con recuperación FTS5. El adaptador es compatible con PEFT y también se ofrece en formato GGUF v3 de llama.cpp, lo que permite aplicarlo sobre Qwen3-8B en despliegues locales. No se trata de un modelo autónomo, sino de un delta que debe combinarse con el modelo base.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | LoRA (PEFT) de rango 4 sobre Qwen/Qwen3-8B (transformer decoder-only) |
-| Parametros totales | No disponible (el recuento del repo no esta verificado; tamano del repo 0.0 GB) |
-| Parametros activos | No disponible (no es MoE) |
-| Longitud de contexto | No disponible en la informacion proporcionada (heredada del modelo base Qwen3-8B) |
-| Tipos de cuantizacion | No disponible (se distribuye adaptador safetensors y LoRA GGUF v3) |
-| Idiomas soportados | Ingles (en) |
-| Licencia | Apache 2.0 |
-| Formato de pesos | safetensors (PEFT adapter) y GGUF v3 (LoRA para llama.cpp) |
+| Arquitectura | Adaptador LoRA (PEFT) sobre modelo base transformer Qwen/Qwen3-8B |
+| Parametros totales | No disponible; el adaptador es de rango 8 sobre `lm_head` y el tamaño del repositorio es 0.0 GB |
+| Parametros activos | No aplica (no es MoE) |
+| Longitud de contexto | No disponible; heredada del modelo base Qwen/Qwen3-8B |
+| Tipos de cuantizacion | No disponible; se distribuye adaptador en safetensors y GGUF v3 |
+| Idiomas soportados | Inglés (en) |
+| Licencia | apache-2.0 |
+| Formato de pesos | safetensors (`adapter_model.safetensors`), GGUF v3 (`adapter.gguf`) y SQLite FTS5 de referencias (`references.sqlite`) |
 
 ## Arquitectura y entrenamiento
 
-El modelo es un adaptador LoRA de rango 4 con adaptacion dispersa en `lm_head`, montado sobre Qwen/Qwen3-8B. El entrenamiento se realizo con MeZO (zeroth-order optimization) nativo promediado en modo GPUless y pTPU con instrucciones VNNI, una combinacion orientada a reducir requisitos de hardware durante el ajuste. El autor declara explicitamente ausencia de fuga de pasajes entre los splits de entrenamiento y held-out.
+El modelo es un adaptador LoRA de rango 8 aplicado sobre la capa `lm_head` de Qwen/Qwen3-8B. La model card indica que el entrenamiento se realizó con una aproximación de optimización sin memoria de gradiente (GPUless native averaged MeZO) combinada con pTPU VNNI, lo que sugiere un enfoque de ajuste de bajo consumo de hardware y sin almacenar estados de activación completos. El adaptador se exporta como artefacto PEFT estándar y como LoRA GGUF para llama.cpp.
 
-El conjunto de datos de entrenamiento es de dominio cerrado: conocimiento tecnico de seguridad defensiva centrado en autenticacion, autorizacion, OAuth2/JWT, BOLA/IDOR, CORS y webhooks. El repositorio incluye un indice SQLite FTS5 de referencia offline que se usa en la condicion de evaluacion con recuperacion (RAG). No se detallan en la model card el numero de tokens de entrenamiento, la composicion exacta del dataset ni si hubo etapas de RLHF o DPO.
+Los datos de entrenamiento son específicos de seguridad defensiva de APIs y se acompañan de un índice de referencias offline (FTS5), lo que permite una condición de inferencia aumentada por recuperación (RAG). El autor declara ausencia de fuga de pasajes entre las particiones de entrenamiento y evaluación. No se detallan el número de tokens de entrenamiento ni la composición exacta del dataset en la información disponible.
 
 ## Capacidades
 
-- Generacion de texto tecnico en ingles sobre seguridad defensiva de APIs.
-- Razonamiento y explicacion de vulnerabilidades de autenticacion y autorizacion (BOLA/IDOR, JWT, OAuth2/OIDC, CORS, webhooks).
-- Integracion con recuperacion documental mediante el indice FTS5 incluido (modo RAG offline).
-- Soporte de tool calling / function calling: no disponible en la informacion proporcionada.
-- Soporte de agentes y razonamiento multi-paso: no disponible en la informacion proporcionada.
-- Capacidades multilingues: limitadas al ingles segun la model card.
-- Capacidades especiales (vision, audio, modo thinking): no disponible en la informacion proporcionada.
+- Generación de texto sobre el dominio de seguridad defensiva en APIs.
+- Conocimiento aplicado sobre autenticación y autorización: BOLA/IDOR, validación de JWT, configuración de OAuth2/OIDC, CORS y webhooks.
+- Recuperación aumentada mediante el índice SQLite FTS5 incluido (`references.sqlite`), que mejora notablemente la precisión en evaluación (`test-rag`).
+- Compatibilidad con PEFT para cargar el adaptador sobre Qwen/Qwen3-8B.
+- Exportación GGUF v3 LoRA para integración en llama.cpp.
+- Hereda del modelo base capacidades de generación y razonamiento, aunque no se documentan capacidades adicionales específicas (tool calling, agentes, visión) en la información disponible.
+- No se documenta soporte de actualización en múltiples idiomas; el adaptador se declara solo en inglés.
 
 ## Casos de uso
 
-- Revision de codigo de autorizacion en APIs: el adaptador puede analizar controladores y middlewares para detectar patrones de BOLA/IDOR y sugerir comprobaciones de propiedad de recurso antes de exponer endpoints.
-- Auditoria de validacion de JWT: se emplea para revisar configuraciones de verificacion de firma, algoritmo, expiracion y claims, señalando practicas inseguras como aceptar `alg: none` o no validar `aud`/`iss`.
-- Revision de flujos OAuth2/OIDC: ayuda a identificar configuraciones erroneas como redirect URIs permisivas, ausencia de PKCE o scopes excesivos en aplicaciones cliente.
-- Analisis de politicas CORS: el modelo puede evaluar cabeceras `Access-Control-Allow-Origin` y credenciales para detectar fugas de origen cruzado.
-- Verificacion de webhooks: asistencia para disenar y revisar mecanismos de firma HMAC, control de replay y validacion de origen en endpoints de webhook.
-- Formacion y documentacion interna: generacion de guias y checklists de seguridad defensiva apoyadas en el indice FTS5 incluido, con respuestas ancladas a referencias sin salida a red.
-- Asistente offline en entornos sin GPU: gracias al flujo GPUless del autor y al LoRA GGUF v3, puede desplegarse en CPU con llama.cpp para consultas de seguridad en redes aisladas.
+- Revisión de código backend de autenticación: el modelo puede analizar implementaciones de validación de JWT y proponer correcciones concretas sobre comprobaciones de `aud`, `iss`, `exp` y algoritmos permitidos, apoyándose en una ventana de contexto heredada de Qwen3-8B.
+- Auditoría de flujos OAuth2/OIDC: se usa para identificar configuraciones erróneas como redirecciones abiertas, scopes excesivos o falta de PKCE, consultando el índice FTS5 de referencias para fundamentar cada hallazgo.
+- Detección de BOLA/IDOR en APIs REST: el modelo puede razonar sobre identificadores de objeto y controles de autorización por recurso, generando listas de comprobación y ejemplos de pruebas seguras en entornos de desarrollo.
+- Revisión de políticas CORS: se emplea para señalar configuraciones permisivas (`Access-Control-Allow-Origin: *` combinado con credenciales) y sugerir alternativas restrictivas.
+- Endurecimiento de verificación de webhooks: el modelo puede redactar recomendaciones sobre firmas HMAC, validación de timestamps y protección frente a reenvíos maliciosos.
+- Asistencia en documentación y formación: genera notas de defensa y guías internas sobre buenas prácticas de autorización, con recuperación de referencias para reducir errores factuales.
+- Análisis de hallazgos en un canal de seguridad: se integra como paso de enriquecimiento en pipelines de triaje, donde el adaptador aporta explicación técnica sobre fallos de autorización.
 
 ## Benchmarks y rendimiento
 
-Evaluacion held-out del autor (sin fuga de pasajes entre train y test):
+Los resultados publicados por el autor corresponden a una evaluación held-out sin fuga de pasajes entre entrenamiento y test:
 
-| Condicion | Tokens | Base Top-1 | LoRA Top-1 | Base NLL | LoRA NLL |
+| Condición | Tokens | Base Top-1 | LoRA Top-1 | Base NLL | LoRA NLL |
 |---|---:|---:|---:|---:|---:|
-| Solo pregunta (`test-closed`) | 234 | 43.16% | 44.44% | 6.150 | 6.081 |
-| Con recuperacion FTS5 (`test-rag`) | 564 | 73.58% | 73.76% | 2.929 | 2.871 |
+| Solo pregunta (`test-closed`) | 234 | 43.16% | 44.44% | 6.148 | 6.107 |
+| Con recuperación FTS5 (`test-rag`) | 564 | 73.58% | 73.94% | 2.922 | 2.866 |
 
-No se han publicado resultados de benchmarks estandar (MMLU, HumanEval, GSM8K) en la informacion disponible.
+La mejora del adaptador frente al base es modesta pero consistente en ambas condiciones, y el salto principal proviene de la recuperación FTS5 (de ~43–44% a ~74% Top-1). No se han publicado resultados de benchmarks generales como MMLU, HumanEval o GSM8K en la información disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible en la informacion proporcionada; depende del modelo base Qwen3-8B y de la cuantizacion elegida.
-- GPU recomendadas: no disponible en la informacion proporcionada.
-- Cabe en GPU consumer: no disponible en la informacion proporcionada.
-- Opciones de despliegue: llama.cpp con el LoRA GGUF v3 incluido (`adapter.gguf`) sobre el base Qwen3-8B; PEFT con `adapter_model.safetensors` sobre el base en frameworks compatibles con Hugging Face Transformers. El autor enfatiza un flujo GPUless (CPU) para el ajuste.
-- Latencia y throughput estimados: no disponible en la informacion proporcionada.
+- El repositorio del adaptador mide 0.0 GB; la VRAM real la determina el modelo base Qwen/Qwen3-8B, no el LoRA.
+- En inferencia con el adaptador, la memoria requerida es la del modelo base en la cuantización elegida más una sobrecarga mínima por el adaptador de rango 8.
+- El entrenamiento se realizó sin GPUs (GPUless MeZO + pTPU VNNI), según la model card, lo que indica un diseño de bajo requisito para ajuste.
+- GPU recomendadas: no especificadas por el autor; por el tamaño del base (8B), caben en GPUs de consumo como RTX 4090 con cuantizaciones de 4 bits, y en GPUs de datacenter como A100 y H100 sin cuantizar.
+- Opciones de despliegue: llama.cpp (con el LoRA GGUF v3 `adapter.gguf`), frameworks PEFT en Python sobre Qwen3-8B, y por extensión vLLM o TGI si soportan adaptadores LoRA sobre el base.
+- Latencia y throughput estimados: no disponibles.
 
 ## Comparativa con modelos similares
 
-No se dispone de datos de modelos comparables en la informacion proporcionada. Como referencia estructural, el adaptador se apoya en Qwen/Qwen3-8B (Apache 2.0, 8B, ingles y multilingue), pero no hay cifras publicadas que permitan compararlo con otros especialistas de seguridad defensiva.
+No se han identificado modelos comparables específicos de adaptadores LoRA para seguridad defensiva de APIs en la información proporcionada. Como referencia de categoría, el propio autor publica una colección de adaptadores cybermodels v0.4, pero no se detallan alternativas con cifras para comparar.
 
-| Modelo | Parametros | Contexto | Rendimiento | Licencia | Disponibilidad |
-|---|---|---|---|---|---|
-| cybermodels-api-authz-8b | No disponible (LoRA r4 sobre Qwen3-8B) | No disponible | Top-1 44.44% closed / 73.76% RAG (held-out propio) | Apache 2.0 | Hugging Face |
-| Alternativas de seguridad defensiva | No disponible | No disponible | No disponible | No disponible | No disponible |
+| Modelo | Base | Contexto | Licencia | Disponibilidad |
+|---|---|---|---|---|
+| HyperionGrayAI/cybermodels-api-authz-8b | Qwen/Qwen3-8B | No disponible | apache-2.0 | Hugging Face, PEFT y GGUF |
+| Otros Cybermodels v0.4 | Qwen3-8B (según colección) | No disponible | apache-2.0 (según filtro) | Hugging Face |
+| Qwen/Qwen3-8B (base) | — | No disponible en esta ficha | Según el base | Hugging Face |
 
 ## Limitaciones y advertencias
 
-- Dominio muy restringido: solo cubre seguridad defensiva de autenticacion/autorizacion de APIs; fuera de ese ambito el adaptador no aporta ventaja sobre el base.
-- Idioma: solo ingles segun la model card; el rendimiento en castellano no esta evaluado.
-- Mejora modesta sobre el base: +1.28 puntos de Top-1 en `test-closed` y +0.18 en `test-rag`; el valor principal esta en el anclaje documental (FTS5) mas que en el ajuste.
-- Riesgo de alucinacion: como cualquier modelo generativo, puede producir recomendaciones de seguridad incorrectas; debe validarse con revision humana.
-- Recuento de parametros sin verificar y tamano de repo 0.0 GB: no se deben inferir requisitos de VRAM a partir de esos metadatos.
-- Licencia Apache 2.0 permite uso comercial, pero el modelo base Qwen3-8B impone sus propios terminos que deben respetarse.
-- Sin datos publicados de tool calling, agentes, contexto maximo ni cuantizaciones soportadas; conviene verificar antes de integrarlo en produccion.
-- El indice `references.sqlite` es offline y de dominio cerrado: las respuestas RAG quedan limitadas a las referencias incluidas.
+- Es un adaptador, no un modelo completo: requiere cargar Qwen/Qwen3-8B y aplicar el LoRA; no funciona de forma aislada.
+- El alcance está estrictamente limitado a seguridad defensiva e ingeniería de sistemas; fuera de ese dominio el comportamiento es el del modelo base y no debe asumirse especialización.
+- El adaptador está entrenado solo en inglés; el rendimiento en castellano no está documentado.
+- La mejora sin recuperación es pequeña (44.44% frente a 43.16% Top-1); el uso en producción sin el índice FTS5 tiene una precisión limitada en preguntas cerradas.
+- Riesgo de alucinación inherente al modelo base; se recomienda usar la recuperación FTS5 y revisar las salidas técnicas.
+- La licencia apache-2.0 permite uso comercial, pero conviene verificar también la licencia del modelo base Qwen/Qwen3-8B y los términos de los datos de referencia incluidos.
+- El número de parámetros del adaptador es muy reducido (rango 8 sobre `lm_head`), lo que limita la magnitud del ajuste; cualquier claim de rendimiento debe validarse en el propio conjunto de evaluación.
+- El recuento de parámetros no está verificado y el tamaño del repositorio es 0.0 GB, por lo que no debe inferirse VRAM a partir de esa cifra.
 
 ## Enlaces
 
-- Hugging Face: https://huggingface.co/HyperionGrayAI/cybermodels-api-authz-8b
-- Dataset del equipo: https://huggingface.co/datasets/HyperionGrayAI/cybermodels-team
-- Dataset v0.3: https://huggingface.co/datasets/HyperionGrayAI/cybermodels-v0.3
+- Modelo en Hugging Face: https://huggingface.co/HyperionGrayAI/cybermodels-api-authz-8b
+- Dataset del equipo y catálogo: https://huggingface.co/datasets/HyperionGrayAI/cybermodels-team
+- Dataset cybermodels v0.4: https://huggingface.co/datasets/HyperionGrayAI/cybermodels-v0.4
 - Modelo base: https://huggingface.co/Qwen/Qwen3-8B

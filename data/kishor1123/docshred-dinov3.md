@@ -1,121 +1,124 @@
 # kishor1123/docshred-dinov3
 
 ## Resumen
+DocShred DINOv3 es una familia de modelos de visión por computador publicada por el usuario de Hugging Face kishor1123 (documentación adicional en el repositorio GitHub kishordgupta/docshred) que resuelve un problema muy concreto: identificar qué fragmentos de una página triturada son vecinos horizontales o verticales entre sí. Cada modelo convierte un fragmento en varios vectores unitarios (uno por lado) de forma que la puntuación de que el fragmento *j* esté a la derecha de *i* es un simple producto escalar, lo que permite puntuar la matriz completa de vecinos de una página con una única operación matricial.
 
-DocShred DINOv3 es una familia de modelos de visión por computador desarrollada por kishor1123 que resuelve el problema de reconstrucción de documentos triturados: dado un conjunto de fragmentos de una página (tiras, cortes cruzados o micro-cortes), el modelo predice qué fragmentos son vecinos entre sí. Se basa en los pesos preentrenados DINOv3 de timm (ViT-S/16 y ViT-B/16) y se ha afinado de forma contrastiva sobre el dataset DocShred (4.999 páginas de test).
+La familia se construye sobre los ViT preentrenados DINOv3 de timm (`vit_small_patch16_dinov3.lvd1689m` y `vit_base_patch16_dinov3.lvd1689m`) y se adapta mediante fine-tuning contrastivo (InfoNCE) a tres tipos de trituradora: corte en tiras (strip-cut), corte cruzado (cross-cut) y micro-corte (micro-cut). El repositorio incluye además Shred-JEPA, un modelo de predicción en espacio latente sin negativos ni reconstrucción de píxeles.
 
-El repositorio incluye además Shred-JEPA, una variante entrenada con el paradigma JEPA (predicción en espacio latente sin negativos ni reconstrucción de píxeles). Cada fragmento se codifica en unos pocos vectores unitarios y la puntuación de vecindad se obtiene con un simple producto matricial, lo que permite puntuar una página completa con una única operación de matriz.
-
-Es relevante porque aborda un caso práctico poco cubierto por los modelos generalistas: la reconstrucción forense o documental de papel triturado, con resultados medidos por tipo de trituradora y por estado del papel (plano o curvado).
+Es relevante ahora porque plantea una alternativa basada en embeddings (tipo rompecabezas) frente a los enfoques clásicos de reconstrucción de documentos triturados basados en píxeles, y publica resultados sobre un conjunto de evaluación propio con 4.999 páginas, mostrando diferencias marcadas entre fragmentos planos y fragmentos curvados.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Vision Transformer (ViT) DINOv3, con cabeza de attention pooling que produce un embedding por lado del fragmento |
-| Parametros totales | No disponible de forma explícita; el modelo base es ViT-S/16 (≈21 M) y ViT-B/16 (≈86 M) |
+| Arquitectura | Vision Transformer (DINOv3 ViT-S/16 y ViT-B/16) con cabeza de attention pooling por lado de fragmento; variante Shred-JEPA de predicción latente |
+| Parametros totales | No disponible de forma explícita; corresponden a ViT-S/16 (small) y ViT-B/16 (base). Tamaño del repositorio: 4,3 GB |
 | Parametros activos | No aplica (no es MoE) |
-| Longitud de contexto | No disponible (modelo de visión, no de lenguaje) |
-| Tipos de cuantizacion | No disponible; pesos en safetensors, sin cuantizaciones publicadas |
-| Idiomas soportados | No disponibles (no es un modelo lingüístico; procesa imágenes de documentos en cualquier idioma) |
-| Licencia | dinov3-license (etiquetada como "other") |
-| Formato de pesos | safetensors (librería timm) |
+| Longitud de contexto | No aplica (modelo de visión por fragmento; entrada por parche de 16 px sobre lienzo normalizado) |
+| Tipos de cuantizacion | No disponible (pesos publicados en safetensors; no se documentan variantes cuantizadas) |
+| Idiomas soportados | No disponibles (modelo de visión; el desempeño depende de la tipografía y el idioma del documento, no se documenta por idioma) |
+| Licencia | `other`, concretamente `dinov3-license` (archivo LICENSE.md) |
+| Formato de pesos | safetensors (librería `timm`) |
 
 ## Arquitectura y entrenamiento
+Los modelos parten de los pesos preentrenados DINOv3 ViT-S/16 y ViT-B/16 disponibles en timm y añaden una pequeña cabeza de attention pooling que produce un embedding por cada lado del fragmento (derecha y abajo). El entrenamiento es contrastivo con pérdida InfoNCE, optimizador AdamW y schedule coseno: los vecinos verdaderos de un fragmento se comparan contra todos los demás fragmentos del batch, la mayoría procedentes de la misma página.
 
-El modelo parte de los pesos preentrenados `timm/vit_small_patch16_dinov3.lvd1689m` y `timm/vit_base_patch16_dinov3.lvd1689m`. Sobre el encoder ViT se añade una pequeña cabeza de attention pooling que genera un embedding por cada lado del fragmento (derecha e inferior). La puntuación de que el fragmento *j* esté a la derecha (o debajo) del fragmento *i* es un producto escalar entre esos vectores, de modo que la matriz de puntuaciones de una página se calcula con un único producto matricial.
+El entrenamiento base se realizó durante 20.000 pasos con una mezcla equitativa de fragmentos planos y curvados. Las variantes `_long` continúan desde esos pesos durante 40.000 pasos adicionales; las `_long_c2` entrenan con dos tercios de páginas curvadas en lugar de la mitad; y las `_flat` se entrenan solo con fragmentos planos. Todo el entrenamiento usó el dataset `kishor1123/DocShred`.
 
-El entrenamiento es contrastivo con pérdida InfoNCE, optimizador AdamW y schedule coseno: los vecinos verdaderos de cada fragmento se comparan contra el resto de fragmentos del batch, la mayoría de la misma página. Los primeros runs se entrenaron 20.000 pasos con una mezcla equilibrada de fragmentos planos y curvados; los modelos `_long` parten de esos pesos y entrenan 40.000 pasos adicionales; los `_long_c2` vieron dos tercios de páginas curvadas; los `_flat` solo vieron fragmentos planos.
-
-Shred-JEPA (`jepa_s`) se entrena sin negativos ni reconstrucción de píxeles: desde un fragmento plano o curvado predice los latentes que una copia de movimiento lento del encoder asigna a los bordes planos del propio fragmento y de sus vecinos. `jepa_s_ft` parte de su encoder y se afina después de forma contrastiva como el resto.
+Shred-JEPA (`jepa_s`) es un modelo distinto: no usa negativos ni reconstrucción de píxeles, sino que predice los latentes que una copia del encoder con movimiento lento asigna a los bordes planos del fragmento y de sus vecinos. Las variantes `jepa_s_ft` parten de esos pesos y se ajustan de forma supervisada con el mismo objetivo contrastivo.
 
 ## Capacidades
-
-- Predicción de vecindad entre fragmentos de documento triturado: identifica el vecino derecho y el inferior de cada pieza.
-- Soporte de tres tipos de trituradora: strip-cut (tiras de 6 mm, ~37 piezas por página), cross-cut (4 x 40 mm, ~450 piezas) y micro-cut (2 x 15 mm, ~2.200 piezas).
-- Manejo de fragmentos planos y curvados (papel doblado o arrugado), con modelos específicos entrenados para cada distribución.
-- Puntuación eficiente: un producto matricial puntúa todos los pares de una página.
-- Variante JEPA que predice el aspecto latente del vecino, útil como representación sin necesidad de negativos.
-- No dispone de capacidades de generación de texto, tool calling, agentes ni multilingües; es exclusivamente un modelo de visión para emparejamiento de fragmentos.
+- Recuperación de vecinos horizontales (derecha) y verticales (abajo) entre fragmentos de una página triturada, mediante producto escalar de embeddings por lado.
+- Puntuación de una página completa en una sola multiplicación de matrices, lo que permite escalar a páginas con 2.200 fragmentos (micro-corte).
+- Manejo de fragmentos planos y curvados, con modelos específicos entrenados en cada régimen.
+- Soporte para tres tipos de trituradora: tiras de 6 mm (unas 37 piezas por página), corte cruzado de 4 x 40 mm (unas 450 piezas) y micro-corte de 2 x 15 mm (unas 2.200 piezas).
+- Predicción de apariencia del vecino en espacio latente mediante Shred-JEPA.
+- Integración con el ecosistema timm y safetensors, más un paquete auxiliar `shredbench` para carga, preprocesado y evaluación.
+- No se documentan capacidades de generación de texto, tool calling, agentes, razonamiento multi-paso, visión generalista, audio ni modo de pensamiento.
 
 ## Casos de uso
-
-- Reconstrucción forense de documentos triturados: a partir de los fragmentos de una página, el modelo genera la matriz de puntuaciones de vecindad y un solucionador (por ejemplo, elkai) ordena las piezas; los resultados de cross-cut con `dinov3_b_long` alcanzan el 95,8 % de acierto de vecino derecho en papel plano.
-- Digitalización de archivos dañados: para documentos cortados en tiras o micro-cortes, el modelo permite reordenar automáticamente antes de aplicar OCR, reduciendo el trabajo manual.
-- Verificación de integridad documental: comprobar si un conjunto de fragmentos procede de una misma página comparando las puntuaciones de vecindad entre piezas.
-- Automatización de pipelines de recuperación de papel: integrar el modelo en un flujo que segmenta, codifica y resuelve el puzzle, con modelos específicos por tipo de trituradora y por estado (plano/curvado).
-- Búsqueda de vecinos en grandes conjuntos: al ser un producto matricial, se puede escalar a páginas con miles de piezas (micro-cut con ~2.200 piezas) usando el modelo `dinov3_b_long`, que obtiene 96,6 % de acierto de vecino derecho en plano.
-- Investigación en representaciones visuales: Shred-JEPA permite estudiar aprendizaje auto-supervisado en espacio latente para tareas de emparejamiento sin negativos.
-- Evaluación reproducible: el repositorio incluye `shredbench` para repetir los tests sobre el dataset DocShred con configuraciones y formas (plano/curvado) concretas.
+- Reconstrucción forense de documentos triturados: con un modelo por tipo de trituradora, se calcula la matriz de vecinos de una página y se resuelve el orden con un solver tipo elkai; es adecuado porque el coste de puntuar 37 o 450 fragmentos se reduce a un producto matricial.
+- Digitalización de archivos dañados por accidente: páginas parcialmente destruidas en una oficina pueden reordenarse antes de aplicar OCR, y la variante ViT-B/16 con entrenamiento prolongado obtiene hasta un 96,6 % de páginas perfectas en tiras planas.
+- Auditoría de seguridad de destructoras: permite evaluar objetivamente el riesgo residual de distintos cortes (tira, cruzado, micro) midiendo qué porcentaje de vecinos se recupera.
+- Investigación en visión auto-supervisada: el repositorio ofrece comparativa directa entre fine-tuning contrastivo (DINOv3) y predicción latente (Shred-JEPA), útil como banco de pruebas de métodos JEPA.
+- Análisis de documentos con fragmentos curvados: escenarios donde los papeles se arrugan al cortarse se abordan con los modelos `_long_c2`, entrenados con dos tercios de páginas curvadas.
+- Evaluación comparativa de modelos de representación visual: el paquete `shredbench` permite descargar pesos, ejecutar la matriz de puntuaciones y reproducir los resultados sobre las 4.999 páginas de test.
 
 ## Benchmarks y rendimiento
+Los datos provienen del split de test del dataset DocShred (4.999 páginas), en porcentaje. "Right" y "below" indican la proporción de fragmentos cuyo vecino verdadero en ese lado es el mejor puntuado entre todos los fragmentos de la página. "Perfect pages" indica la proporción de páginas reconstruidas por completo en el orden correcto.
 
-Resultados en el split de test (4.999 páginas), en porcentaje. "Right" y "below": proporción de fragmentos cuyo vecino verdadero en ese lado obtiene la puntuación más alta entre todas las piezas de la página. "Perfect pages": proporción de páginas cuyas tiras quedaron en el orden correcto.
+Tiras (6 mm, unas 37 piezas por página):
 
-### Strip-cut (tiras de 6 mm, ~37 piezas por página)
+| Modelo | Plano: right | Plano: páginas perfectas | Curvado: right | Curvado: páginas perfectas |
+|---|---|---|---|---|
+| DINOv3 ViT-S/16 | 99,6 | 70,9 | 31,3 | 1,5 |
+| DINOv3 ViT-S/16, 40k pasos más | 99,7 | 84,3 | 39,3 | 7,3 |
+| DINOv3 ViT-S/16, solo planos | 100,0 | 99,4 | 4,1 | 0,0 |
+| DINOv3 ViT-B/16 | 99,9 | 88,4 | 34,9 | 1,9 |
+| DINOv3 ViT-B/16, 40k pasos más | 99,9 | 96,6 | 44,2 | 9,7 |
+| DINOv3 ViT-B/16, 40k pasos más, 2/3 curvadas | 99,8 | 94,7 | 44,6 | 12,1 |
+| Shred-JEPA (ViT-S/16) | 31,7 | 0,1 | 18,7 | 0,0 |
+| Shred-JEPA, fine-tuned | 99,7 | 96,1 | 31,1 | 0,5 |
+| Shred-JEPA, fine-tuned, 40k pasos más | 99,7 | 95,0 | 36,5 | 1,2 |
 
-| Carpeta | Modelo | Flat: right | Flat: perfect pages | Curled: right | Curled: perfect pages |
-|---|---|---|---|---|---|
-| `strip/dinov3_s` | DINOv3 ViT-S/16 | 99,6 | 70,9 | 31,3 | 1,5 |
-| `strip/dinov3_s_long` | DINOv3 ViT-S/16, 40k pasos más | 99,7 | 84,3 | 39,3 | 7,3 |
-| `strip/dinov3_s_flat` | DINOv3 ViT-S/16, solo planos | 100,0 | 99,4 | 4,1 | 0,0 |
-| `strip/dinov3_b` | DINOv3 ViT-B/16 | 99,9 | 88,4 | 34,9 | 1,9 |
-| `strip/dinov3_b_long` | DINOv3 ViT-B/16, 40k pasos más | 99,9 | 96,6 | 44,2 | 9,7 |
-| `strip/dinov3_b_long_c2` | DINOv3 ViT-B/16, 40k pasos más, 2/3 curvadas | 99,8 | 94,7 | 44,6 | 12,1 |
-| `strip/jepa_s` | Shred-JEPA (ViT-S/16) | 31,7 | 0,1 | 18,7 | 0,0 |
-| `strip/jepa_s_ft` | Shred-JEPA, fine-tuned | 99,7 | 96,1 | 31,1 | 0,5 |
-| `strip/jepa_s_ft_long` | Shred-JEPA, fine-tuned, 40k pasos más | 99,7 | 95,0 | 36,5 | 1,2 |
+Corte cruzado (4 x 40 mm, unas 450 piezas por página):
 
-### Cross-cut (4 x 40 mm, ~450 piezas por página)
+| Modelo | Plano: right | Plano: below | Curvado: right | Curvado: below |
+|---|---|---|---|---|
+| DINOv3 ViT-S/16 | 74,3 | 95,4 | 38,3 | 55,7 |
+| DINOv3 ViT-S/16, solo planos | 97,1 | 98,7 | 5,6 | 4,6 |
+| DINOv3 ViT-B/16 | 87,0 | 97,6 | 53,4 | 63,5 |
+| DINOv3 ViT-B/16, 40k pasos más | 95,8 | 98,9 | 69,8 | 72,4 |
+| Shred-JEPA (ViT-S/16) | 6,2 | 31,0 | 4,9 | 16,6 |
+| Shred-JEPA, fine-tuned | 81,7 | 96,8 | 46,5 | 59,6 |
+| Shred-JEPA, fine-tuned, 40k pasos más | 93,8 | 98,0 | 63,7 | 66,6 |
 
-| Carpeta | Modelo | Flat: right | Flat: below | Curled: right | Curled: below |
-|---|---|---|---|---|---|
-| `cross/dinov3_s` | DINOv3 ViT-S/16 | 74,3 | 95,4 | 38,3 | 55,7 |
-| `cross/dinov3_s_flat` | DINOv3 ViT-S/16, solo planos | 97,1 | 98,7 | 5,6 | 4,6 |
-| `cross/dinov3_b` | DINOv3 ViT-B/16 | 87,0 | 97,6 | 53,4 | 63,5 |
-| `cross/dinov3_b_long` | DINOv3 ViT-B/16, 40k pasos más | 95,8 | 98,9 | 69,8 | 72,4 |
-| `cross/jepa_s` | Shred-JEPA (ViT-S/16) | 6,2 | 31,0 | 4,9 | 16,6 |
-| `cross/jepa_s_ft` | Shred-JEPA, fine-tuned | 81,7 | 96,8 | 46,5 | 59,6 |
-| `cross/jepa_s_ft_long` | Shred-JEPA, fine-tuned, 40k pasos más | 93,8 | 98,0 | 63,7 | 66,6 |
+Micro-corte (2 x 15 mm, unas 2.200 piezas por página):
 
-### Micro-cut (2 x 15 mm, ~2.200 piezas por página)
+| Modelo | Plano: right | Plano: below | Curvado: right | Curvado: below |
+|---|---|---|---|---|
+| DINOv3 ViT-S/16 | 78,8 | 94,7 | 53,1 | 69,9 |
+| DINOv3 ViT-S/16, solo planos | 92,3 | 96,2 | 6,8 | 22,9 |
+| DINOv3 ViT-B/16 | 90,8 | 97,2 | 70,8 | 76,0 |
+| DINOv3 ViT-B/16, 40k pasos más | 96,6 | 98,6 | 84,9 | 80,8 |
+| Shred-JEPA (ViT-S/16) | 2,4 | 50,1 | 1,8 | 31,7 |
+| Shred-JEPA, fine-tuned | 83,5 | 95,9 | 60,4 | 72,7 |
+| Shred-JEPA, fine-tuned, 40k pasos más | 94,7 | 97,5 | 78,9 | 76,7 |
 
-| Carpeta | Modelo | Flat: right | Flat: below | Curled: right | Curled: below |
-|---|---|---|---|---|---|
-| `micro/dinov3_s` | DINOv3 ViT-S/16 | 78,8 | 94,7 | 53,1 | 69,9 |
-| `micro/dinov3_s_flat` | DINOv3 ViT-S/16, solo planos | 92,3 | 96,2 | 6,8 | 22,9 |
-| `micro/dinov3_b` | DINOv3 ViT-B/16 | 90,8 | 97,2 | 70,8 | 76,0 |
-| `micro/dinov3_b_long` | DINOv3 ViT-B/16, 40k pasos más | 96,6 | 98,6 | 84,9 | 80,8 |
-| `micro/jepa_s` | Shred-JEPA (ViT-S/16) | 2,4 | 50,1 | 1,8 | 31,7 |
-| `micro/jepa_s_ft` | Shred-JEPA, fine-tuned | 83,5 | 95,9 | 60,4 | 72,7 |
-| `micro/jepa_s_ft_long` | Shred-JEPA, fine-tuned, 40k pasos más | 94,7 | 97,5 | 78,9 | 76,7 |
+No se han publicado en la información disponible resultados de benchmarks estándar como MMLU, HumanEval o GSM8K, ya que el modelo no es de propósito general textual. Los únicos datos numéricos publicados son los de la tabla anterior.
 
 ## Requisitos de hardware
-
-- VRAM estimada para inferencia: no disponible de forma explícita; al tratarse de ViT-S/16 (≈21 M de parámetros) y ViT-B/16 (≈86 M), la inferencia cabe holgadamente en GPU consumer.
-- GPU recomendadas: cualquier GPU con soporte CUDA; el código de ejemplo funciona también en CPU (`torch.device("cuda" if torch.cuda.is_available() else "cpu")`). Para páginas con miles de piezas (micro-cut) conviene una GPU con memoria suficiente para procesar el batch de fragmentos.
-- Cabe en GPU consumer: sí, previsiblemente en RTX 3060/4090 y similares, dado el tamaño del encoder; no hay cifras publicadas de VRAM.
-- Opciones de despliegue: `timm` + `torch` + `safetensors` (flujo oficial del repositorio); no se documentan integraciones con vLLM, llama.cpp, Ollama ni TGI (no son aplicables a un modelo de visión de este tipo).
-- Latencia y throughput: no disponibles en la información proporcionada.
+- VRAM estimada: no disponible de forma explícita. Por tamaño de los backbones, ViT-S/16 ronda decenas de millones de parámetros y ViT-B/16 alrededor de 86 millones solo en el encoder, pero no se documenta el coste exacto con cabeza de pooling y preprocesado.
+- GPU recomendadas: no se enumeran; el código de ejemplo elige automáticamente CUDA si está disponible y CPU en caso contrario.
+- GPU de consumo: el código soporta ejecución en CPU y en GPU consumer; no se indica una GPU mínima concreta.
+- Opciones de despliegue: `torch`, `timm`, `safetensors`, `huggingface_hub`, `pyarrow`, `pillow`, `numpy` y `elkai` (resolución del orden). El código y las métricas de evaluación viven en el repositorio GitHub referenciado.
+- Latencia y throughput: no disponibles; no se publican mediciones. Se menciona que la puntuación de una página completa se reduce a un único producto matricial, lo cual facilita el escalado a las 2.200 piezas del micro-corte, pero sin cifras de latencia.
 
 ## Comparativa con modelos similares
+No se dispone de información sobre modelos comparables publicados con la misma tarea (reconstrucción de documentos triturados por embeddings). La comparativa interna se basa en los propios resultados del repositorio:
 
-No se han publicado comparativas con modelos externos en la información disponible. La única comparación interna es entre las variantes del propio repositorio (DINOv3 ViT-S/16, DINOv3 ViT-B/16 y Shred-JEPA, con y sin fine-tuning y con distintos regímenes de entrenamiento), cuyos resultados aparecen en la sección de benchmarks.
+| Modelo | Backbone | Páginas perfectas (tiras, plano) | Vecino derecho curvado (micro-corte) | Licencia |
+|---|---|---|---|---|
+| DocShred DINOv3 ViT-B/16 long | ViT-B/16 DINOv3 | 96,6 % | 84,9 % | dinov3-license |
+| DocShred DINOv3 ViT-S/16 long | ViT-S/16 DINOv3 | 84,3 % | 53,1 % (DINOv3 S sin extensión) | dinov3-license |
+| Shred-JEPA fine-tuned long | ViT-S/16 | 95,0 % | 78,9 % | dinov3-license |
+
+Comparativas frente a modelos externos: no disponible.
 
 ## Limitaciones y advertencias
-
-- El rendimiento cae de forma notable con fragmentos curvados: por ejemplo, en strip-cut `dinov3_b_long` obtiene 99,9 % de acierto de vecino derecho en plano frente a 44,2 % en curvado.
-- Los modelos `_flat` están especializados en papel plano y su rendimiento en curvado es muy bajo (4,1 % en strip-cut, 5,6 % en cross-cut).
-- Shred-JEPA sin fine-tuning (`jepa_s`) tiene un rendimiento muy bajo en todas las configuraciones; solo es útil tras fine-tuning contrastivo.
-- El modelo está especializado por tipo de trituradora (strip-cut, cross-cut, micro-cut); usar un modelo con el tipo equivocado degrada los resultados.
-- No es un modelo de lenguaje: no genera texto, no soporta tool calling ni agentes, y no tiene capacidades multilingües en el sentido habitual.
-- La licencia es `dinov3-license` (etiquetada como "other"); deben revisarse sus términos antes de uso comercial.
-- Riesgo de alucinación no aplicable en el sentido lingüístico, pero sí existe riesgo de emparejamientos incorrectos en páginas con muchas piezas o fragmentos curvados.
-- El repositorio ocupa 4,3 GB y contiene múltiples variantes; conviene descargar solo las carpetas necesarias (`allow_patterns` en `snapshot_download`).
+- El rendimiento cae drásticamente con fragmentos curvados: en tiras, el mejor modelo apenas alcanza un 12,1 % de páginas perfectas en curvado frente al 96,6 % en plano. Es el principal punto débil documentado.
+- Los modelos `_flat` fracasan en curvados (por ejemplo, 4,1 % de acierto de vecino derecho en tiras curvadas), por lo que la elección de variante debe alinearse con el escenario real.
+- Shred-JEPA sin fine-tuning obtiene resultados muy bajos (31,7 % de vecino derecho en tiras planas y 0,1 % de páginas perfectas), por lo que es un modelo de preentrenamiento, no de uso directo.
+- No hay datos sobre sesgos por idioma, tipografía o tipo de documento; la generalización fuera del conjunto DocShred no está documentada.
+- Riesgo de alucinación: no aplica en el sentido de generación de texto, pero sí de emparejamientos incorrectos cuando la puntuación de vecinos es ambigua, especialmente en páginas grandes (micro-corte, 2.200 piezas).
+- Licencia `dinov3-license` con efectos hereditarios potenciales del backbone DINOv3: antes de uso comercial debe revisarse LICENSE.md, ya que el propio campo de licencia está marcado como "other".
+- Modelo con 0 descargas y 0 likes en el momento de redactar la ficha; no hay comunidad que haya validado el uso en producción.
+- El tamaño del repositorio (4,3 GB) incluye varios modelos y el paquete de evaluación; no se recomienda descargar la totalidad si solo se necesita una variante.
 
 ## Enlaces
-
 - Modelo en Hugging Face: https://huggingface.co/kishor1123/docshred-dinov3
 - Dataset DocShred: https://huggingface.co/datasets/kishor1123/DocShred
-- Modelo base ViT-B/16 DINOv3: https://huggingface.co/timm/vit_base_patch16_dinov3.lvd1689m
-- Modelo base ViT-S/16 DINOv3: https://huggingface.co/timm/vit_small_patch16_dinov3.lvd1689m
+- Repositorio de código, resultados y white paper: https://github.com/kishordgupta/docshred
+- Backbone DINOv3 ViT-S/16 en timm: `timm/vit_small_patch16_dinov3.lvd1689m`
+- Backbone DINOv3 ViT-B/16 en timm: `timm/vit_base_patch16_dinov3.lvd1689m`
+- Licencia: LICENSE.md dentro del repositorio de Hugging Face

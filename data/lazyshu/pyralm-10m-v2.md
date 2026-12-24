@@ -2,118 +2,118 @@
 
 ## Resumen
 
-PyraLM-10M-v2 es un modelo de lenguaje causal (decoder-only) de 9.974.350 parametros desarrollado por Lazyshu (publicado tambien bajo la organizacion EmotionMachine en el Hub), entrenado desde cero con la arquitectura propietaria PyraLMNext. Se trata de un transformer denso de 12 capas y una unica pasada, con SwiGLU en la FFN, atencion con GQA, Partial RoPE y mecanismos propios de mezcla de residuos y mezcla local (Token Smear y convoluciones depthwise). Su tokenizador es un BPE a nivel de byte con vocabulario de 5.120 tokens.
+PyraLM-10M-v2 es un modelo de lenguaje causal (decoder-only) en inglés de 9.974.350 parámetros (menos de 10M), desarrollado por el autor Lazyshu y entrenado desde cero con la arquitectura propietaria PyraLMNext. Se trata de un transformer denso de 12 capas con SwiGLU, GQA, Partial RoPE, Block Attention Residuals y un tokenizador BPE byte-level propio de 5.120 tokens. Su contexto máximo es de 1.024 tokens.
 
-El modelo esta disenado como un small language model (SLM) de menos de 10 millones de parametros, orientado a investigacion en arquitecturas eficientes y a tareas de generacion de texto en ingles con una ventana de contexto de 1.024 tokens. Su relevancia actual radica en que lidera, segun el autor, las categorias de menos de 10M en los leaderboards Open SLM (indice II 12,03) y BETU (Overall 27,21), con resultados en HellaSwag, ARC-Easy, ARC-Challenge, PIQA y ArithMark-3.0.
+El modelo está orientado al nicho de los small language models (SLM) extremadamente pequeños, una categoría que permite ejecutar inferencia en CPU o en GPUs de gama muy baja. Según los datos declarados por el autor, ocupa la primera posición entre modelos de menos de 10M parámetros en los rankings Open SLM (índice II 12,03) y BETU (Overall 27,21), con mejoras notables frente a su versión anterior PyraLM-10M.
 
-La licencia es MIT, los pesos se distribuyen en formato safetensors con codigo personalizado (`custom_code`), y el repositorio ocupa 0,0 GB segun los metadatos del Hub. Es, por tanto, un modelo extremadamente ligero, pensado para ejecutarse en CPU o en GPUs muy modestas.
+Es relevante ahora porque demuestra que arquitecturas personalizadas y técnicas de mezcla residual y convoluciones locales permiten exprimir capacidades de razonamiento básico y aritmética en un presupuesto de parámetros mínimo, con licencia MIT y pesos en safetensors compatibles con transformers mediante código personalizado.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer decoder-only denso de 12 capas, una sola pasada (`PyraLMNextForCausalLM`) |
-| Parametros totales | 9.974.350 (embeddings de entrada y salida compartidos) |
+| Arquitectura | Transformer decoder-only denso de 12 capas (PyraLMNextForCausalLM), GQA, Partial RoPE, Block Attention Residuals, Layer-0 Value Residual, Token Smear y convoluciones depthwise |
+| Parametros totales | 9.974.350 (embeddings de entrada/salida atados) |
 | Parametros activos | No aplica (modelo denso) |
 | Longitud de contexto | 1.024 tokens |
-| Tipos de cuantizacion | No disponible (el autor solo reporta evaluacion en FP32 local) |
-| Idiomas soportados | Ingles (`en`) |
+| Tipos de cuantizacion | No disponible (pesos publicados en safetensors; no se documentan variantes GGUF ni cuantizaciones oficiales) |
+| Idiomas soportados | Inglés (en) |
 | Licencia | MIT |
-| Formato de pesos | safetensors (libreria transformers, con `custom_code`) |
+| Formato de pesos | safetensors (requiere custom_code / trust_remote_code en transformers) |
 
-Datos adicionales de arquitectura: `d_model = 288`; atencion GQA con 9 cabezas de query, 3 cabezas KV y `head_dim = 32`; Partial RoPE con fraccion 0,5 y theta 10.000; QK-Norm por cabeza y puerta de salida por cabeza; ventana local de 16 en la capa 0; FFN SwiGLU con dimensiones [560x9, 544x3]; residual mixing con Block Attention Residuals (`block_attnres_size = 3`) y Layer-0 Value Residual; mezcla local con Token Smear causal con mascara de documento y convoluciones depthwise Canon A/C con kernel 4; tokenizador BPE a nivel de byte con vocabulario de 5.120 (`bos_token = null`, `pad = 0`, `eos = 1`). SHA-256 de los pesos: `cbb54dc9b2db2e3f8ab1468a0642f4eda1421390e1b625cc08c2f6be189dd505`.
+Detalles adicionales de arquitectura: hidden size 288, 9 cabezas de query y 3 de KV con head_dim 32, Partial RoPE con fracción 0,5 y theta 10000, QK-Norm por cabeza, puerta de salida por cabeza, ventana local de 16 en la capa 0, SwiGLU FFN con dimensiones [560×9, 544×3], block_attnres_size = 3, convoluciones Canon A/C depthwise con kernel 4 y tokenizador BPE byte-level de 5.120 tokens (bos_token = null, pad = 0, eos = 1).
 
 ## Arquitectura y entrenamiento
 
-PyraLM-10M-v2 emplea la arquitectura PyraLMNext, un transformer causal denso de 12 capas con una unica pasada de inferencia. Sobre el esquema clasico introduce varias modificaciones: atencion con GQA (9 cabezas de query y 3 KV, `head_dim` 32), Partial RoPE aplicado solo al 50% de las dimensiones con theta 10.000, normalizacion QK por cabeza y una puerta de salida por cabeza. La FFN usa SwiGLU con dos proyecciones de dimensiones 560 y 544. En la capa 0 se aplica una ventana de atencion local de 16 tokens.
+PyraLM-10M-v2 emplea una arquitectura transformer decoder-only densa de una sola pasada, denominada PyraLMNext, con 12 capas y un tamaño oculto de 288. Combina atención con GQA (9 cabezas de query, 3 de KV), Partial RoPE aplicado solo al 50 % de las dimensiones y normalización QK por cabeza. Sobre el bloque transformer incorpora mecanismos de mezcla residual propios: Block Attention Residuals con tamaño de bloque 3 y Layer-0 Value Residual, que reinyecta la representación de la capa 0 en capas posteriores. Para la mezcla local utiliza Token Smear causal con máscara de documento y convoluciones depthwise Canon A/C de kernel 4, además de una ventana de atención local de 16 en la primera capa.
 
-El bloque de mezcla de residuos combina Block Attention Residuals con tamano de bloque 3 y un Layer-0 Value Residual. La mezcla local se realiza mediante Token Smear causal con mascara de documento (evita que la informacion cruce fronteras de documento) y convoluciones depthwise tipo Canon A/C con kernel 4. El tokenizador es un BPE a nivel de byte propio con vocabulario de 5.120 tokens.
-
-No se dispone de informacion sobre el numero de tokens de entrenamiento, la composicion del dataset, ni si se aplicaron tecnicas de RLHF, DPO o ajuste por instrucciones. El checkpoint publicado es un unico checkpoint de entrenamiento sin promediar (single unaveraged training checkpoint), lo que sugiere que no se ha realizado un proceso de weight averaging posterior.
+El modelo se entrenó desde cero con un tokenizador BPE byte-level personalizado de 5.120 tokens. No se dispone en la información proporcionada del número de tokens de entrenamiento, la composición del dataset ni si se aplicaron fases de RLHF o DPO. El checkpoint publicado es un único checkpoint de entrenamiento sin promediar (single unaveraged training checkpoint), con inferencia densa de una sola pasada.
 
 ## Capacidades
 
-- Generacion de texto causal en ingles, con ventana de contexto de 1.024 tokens.
-- Razonamiento basico y respuesta a preguntas de sentido comun y conocimiento elemental (evaluado en HellaSwag, ARC-Easy, ARC-Challenge y PIQA).
-- Aritmetica basica (evaluado en ArithMark-3.0 con 63,10 de acc_norm).
-- Modelo base sin ajuste por instrucciones: no se documenta soporte de chat, tool calling ni function calling.
+- Generación de texto en inglés con contexto de hasta 1.024 tokens.
+- Razonamiento básico de sentido común y elección múltiple (HellaSwag, ARC-Easy, ARC-Challenge, PIQA).
+- Aritmética elemental: el autor reporta 63,10 % en ArithMark-3.0 y 31,00 % en ArithMark-4.
+- Modelado causal de lenguaje con máscara de documento, adecuado para procesar documentos independientes en un mismo batch.
+- No se documenta soporte de tool calling ni function calling.
 - No se documenta soporte de agentes ni razonamiento multi-paso.
-- Capacidad multilingue limitada al ingles segun la model card.
-- No se documentan capacidades de vision, audio, modo de pensamiento ni decodificacion especulativa.
+- Capacidades multilingües limitadas al inglés.
+- No se documentan capacidades de visión, audio ni modo de razonamiento extendido (etiquetas think).
 
 ## Casos de uso
 
-- Investigacion en arquitecturas eficientes: el modelo sirve como banco de pruebas para estudiar el efecto de Block Attention Residuals, Token Smear, Partial RoPE y convoluciones depthwise en modelos de menos de 10M de parametros, comparando contra las variantes PyraLM-3M, PyraLM-10M y PyraLM-50M.
-- Evaluacion de leaderboards de SLM: util para reproducir y comparar resultados en Open SLM y BETU, dado que el autor publica los valores por metrica y el SHA-256 de los pesos para verificar reproducibilidad.
-- Prototipado en CPU y dispositivos embebidos: con menos de 10M de parametros en FP32 (unos 40 MB) o en cuantizacion de 8 bits (unos 10 MB), cabe en microcontroladores con suficiente RAM y en Raspberry Pi, lo que permite experimentar con generacion de texto en entornos sin GPU.
-- Educacion y docencia: por su tamano reducido y su licencia MIT, es adecuado para explicar el funcionamiento interno de un transformer causal, inspeccionar pesos y analizar el efecto de cada componente arquitectonico en un entorno de aula.
-- Generacion de texto de dominio muy acotado: con 1.024 tokens de contexto y entrenamiento en ingles, puede emplearse en tareas de continuacion de texto o completado de plantillas en dominios estrechos, siempre que se valide su calidad en el caso concreto.
-- Base para fine-tuning ligero: al ser un checkpoint base con licencia MIT, puede ajustarse con LoRA o fine-tuning completo en un unico GPU consumer para tareas especificas de clasificacion o generacion en ingles.
-- Comparacion de tokenizadores: su vocabulario BPE de 5.120 tokens a nivel de byte permite estudiar el compromiso entre tamano de vocabulario y calidad en modelos muy pequenos.
+- Evaluación y benchmarking de arquitecturas SLM: el modelo sirve como referencia reproducible para comparar técnicas como Block Attention Residuals o Token Smear frente a transformers estándar en el rango de 10M parámetros.
+- Prototipado de pipelines de generación en CPU: con menos de 10M parámetros, puede ejecutarse en un portátil sin GPU para validar código de inferencia, tokenizadores y flujos de decodificación antes de escalar a modelos mayores.
+- Clasificación y puntuación de opciones en tareas de elección múltiple: su formato de evaluación acc_norm 0-shot lo hace adecuado para experimentos de evaluación de sentido común y aritmética en entornos educativos o de investigación.
+- Generación de texto corto y autocompletado en aplicaciones embebidas: su contexto de 1.024 tokens y tamaño reducido permiten integrarlo en dispositivos con memoria limitada para tareas de continuación de texto muy acotadas.
+- Investigación sobre tokenizadores pequeños: el vocabulario de 5.120 tokens byte-level BPE permite estudiar el impacto del tamaño de vocabulario en modelos de menos de 10M parámetros.
+- Base para fine-tuning experimental: al estar bajo licencia MIT y en safetensors, puede ajustarse en tareas específicas de inglés con recursos mínimos, por ejemplo clasificación de texto o generación de respuestas cortas.
+- Docencia y divulgación: sirve para explicar de forma práctica el funcionamiento interno de un transformer causal con GQA, RoPE parcial y mezcla residual, dado su tamaño manejable y su código personalizado accesible.
 
 ## Benchmarks y rendimiento
 
-Resultados declarados por el autor en la model card (evaluacion 0-shot, FP32 local, `verified: false`):
+Resultados declarados por el autor (0-shot, evaluación local en FP32, no verificados):
 
-| Benchmark | Metrica | Valor |
-|---|---|---|
-| HellaSwag (validation) | acc_norm | 29,37 |
-| ARC-Easy (test) | acc_norm | 44,82 |
-| ARC-Challenge (test) | acc_norm | 23,46 |
-| PIQA (validation) | acc_norm | 60,55 |
-| ArithMark-3.0 (test) | acc_norm | 63,10 |
+| Benchmark | Métrica | PyraLM-10M-v2 | PyraLM-10M | TinyBrainBot-10M-v2-Base | min-spark-1.7 | Nexus-v1-10M | Ethoric-10M |
+|---|---|---:|---:|---:|---:|---:|---:|
+| HellaSwag | acc_norm | 29,37 | 28,44 | 28,61 | 29,65 | 27,79 | 28,75 |
+| ARC-Easy | acc_norm | 44,82 | 40,36 | 44,49 | 39,90 | 41,41 | 37,58 |
+| ARC-Challenge | acc_norm | 23,46 | 24,15 | 26,54 | 24,15 | 23,98 | 24,66 |
+| PIQA | acc_norm | 60,55 | 58,32 | 58,71 | 60,39 | 60,55 | 59,85 |
+| ArithMark-3.0 | acc_norm | 63,10 | 57,90 | 39,00 | 36,60 | 35,90 | 41,60 |
+| ArithMark-4 | acc_norm | 31,00 | 30,06 | 26,48 | 25,86 | 26,51 | 27,81 |
+| Open SLM II (AM4) | índice agregado | 12,03 | 9,59 | 10,06 | 9,92 | 9,76 | 9,51 |
+| BETU Overall | índice agregado | 27,21 | 22,55 | no disponible | no disponible | no disponible | no disponible |
 
-Indices agregados reportados por el autor: Open SLM II (AM4) 12,03 y BETU Overall 27,21, ambos con el modelo en primera posicion de la categoria de menos de 10M segun la comprobacion del 20 de diciembre de 2026.
+Los datos de comparación de modelos pares provienen de los registros de los leaderboards citados por el autor. Las puntuaciones de PyraLM-10M-v2 están marcadas como no verificadas (verified: false).
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: aproximadamente 40 MB en FP32 (9,97M de parametros x 4 bytes), unos 20 MB en FP16/BF16 y unos 10 MB en cuantizacion de 8 bits. La KV cache para 1.024 tokens con 3 cabezas KV y `head_dim` 32 es del orden de unos pocos cientos de KB en FP16, despreciable frente a los pesos.
-- GPU recomendadas: cualquier GPU consumer moderna (RTX 3060, RTX 4090, etc.) es sobrada; tambien funciona en CPU sin problema.
-- Cabe en consumer GPU: si, en practicamente cualquier GPU con mas de 1 GB de VRAM, e incluso en CPU y en dispositivos embebidos.
-- Opciones de despliegue: `transformers` con `trust_remote_code=True` (requerido por el codigo personalizado `PyraLMNextForCausalLM`). No se documenta soporte en vLLM, llama.cpp, Ollama ni TGI; al ser una arquitectura personalizada, la conversion a GGUF requeriria implementar la arquitectura en llama.cpp.
-- Latencia y throughput estimados: no disponibles en la informacion proporcionada.
+- VRAM estimada para inferencia en FP32: aproximadamente 40 MB solo para pesos (9,97M × 4 bytes), más overhead de activaciones y KV cache para 1.024 tokens, muy por debajo de 1 GB en cualquier configuración.
+- VRAM estimada en FP16/BF16: aproximadamente 20 MB de pesos.
+- GPU recomendadas: cualquier GPU consumer moderna es sobrada; también funciona en CPU. No requiere A100, H100 ni RTX 4090.
+- Cabe en cualquier GPU consumer, incluidas integradas, y en Raspberry Pi o dispositivos similares.
+- Opciones de despliegue: transformers con trust_remote_code (arquitectura custom PyraLMNextForCausalLM). No se documentan soportes oficiales para vLLM, llama.cpp, Ollama ni TGI, al ser una arquitectura personalizada sin conversión publicada a GGUF.
+- Latencia y throughput estimados: no disponibles en la información proporcionada.
 
 ## Comparativa con modelos similares
 
-Comparativa con otros modelos de la misma categoria (menos de 10M de parametros) segun los datos de la model card:
+| Modelo | Parámetros | Contexto | Open SLM II | BETU Overall | Licencia | Disponibilidad |
+|---|---:|---:|---:|---:|---|---|
+| PyraLM-10M-v2 | 9,97M | 1.024 | 12,03 | 27,21 | MIT | Hugging Face, ModelScope |
+| PyraLM-10M | 9,99M | 512 | 9,59 | 22,55 | MIT | Hugging Face, ModelScope |
+| TinyBrainBot-10M-v2-Base | 9,90M | no disponible | 10,06 | no disponible | no disponible | Hugging Face |
+| min-spark-1.7 | 9,98M | no disponible | 9,92 | no disponible | no disponible | Hugging Face |
+| Nexus-v1-10M | 9,97M | no disponible | 9,76 | no disponible | no disponible | Hugging Face |
+| Ethoric-10M | 9,97M | no disponible | 9,51 | no disponible | no disponible | Hugging Face |
+| PyraLM-50M | 49,81M | 1.024 | 22,86 | 35,64 | MIT | Hugging Face, ModelScope |
 
-| Modelo | Parametros | Contexto | Open SLM II (AM4) | BETU Overall | Licencia |
-|---|---:|---:|---:|---:|---|
-| PyraLM-10M-v2 | 9,97M | 1.024 | 12,03 | 27,21 | MIT |
-| PyraLM-10M | 9,99M | 512 | 9,59 | 22,55 | MIT |
-| TinyBrainBot-10M-v2-Base | 9,90M | No disponible | 10,06 | No disponible | No disponible |
-| min-spark-1.7 | 9,98M | No disponible | 9,92 | No disponible | No disponible |
-| Nexus-v1-10M | 9,97M | No disponible | 9,76 | No disponible | No disponible |
-| Ethoric-10M | 9,97M | No disponible | 9,51 | No disponible | No disponible |
-| ForgePlex-M2.2-10M | 9,99M | No disponible | 9,38 | No disponible | No disponible |
-| ForgePlex-M2.1-10M | 9,99M | No disponible | 8,60 | No disponible | No disponible |
-
-En la tabla de la model card tambien aparecen los resultados por metrica de cada peer (HellaSwag, ARC-Easy, ARC-Challenge, PIQA, AM4 y AM3). Por ejemplo, TinyBrainBot-10M-v2-Base obtiene 28,61 en HellaSwag, 44,49 en ARC-Easy, 26,54 en ARC-Challenge y 58,71 en PIQA, mientras que PyraLM-10M-v2 obtiene 29,37, 44,82, 23,46 y 60,55 respectivamente. La licencia y el contexto de los modelos comparables no se detallan en la informacion disponible salvo para la propia familia PyraLM.
+La comparativa se basa en los registros de los leaderboards Open SLM y BETU citados por el autor; las puntuaciones de los pares no han sido verificadas de forma independiente en esta ficha.
 
 ## Limitaciones y advertencias
 
-- Modelo base sin ajuste por instrucciones: no esta disenado para seguir instrucciones ni para mantener conversaciones; su salida es continuacion de texto.
-- Ventana de contexto muy limitada (1.024 tokens), insuficiente para documentos largos o conversaciones extensas.
-- Solo ingles: no se garantiza calidad en castellano ni en otros idiomas.
-- Riesgo alto de alucinacion y de incoherencia, propio de un modelo de menos de 10M de parametros; los resultados en benchmarks (HellaSwag 29,37, ARC-Challenge 23,46) estan muy por debajo de modelos de mayor tamano.
-- Los resultados de benchmarks son declarados por el autor y no estan verificados (`verified: false`); conviene reproducirlos antes de usarlos como referencia.
-- Requiere `trust_remote_code=True` en `transformers` para cargar la arquitectura personalizada, lo que implica ejecutar codigo del autor; conviene auditar `modeling_pyralm_next.py` antes de desplegarlo en produccion.
-- No se documenta soporte en motores de inferencia estandar (vLLM, llama.cpp, Ollama, TGI), lo que limita su integracion en pipelines de produccion.
-- No se dispone de informacion sobre sesgos del dataset de entrenamiento ni sobre la composicion de los datos, por lo que no se pueden evaluar sesgos conocidos.
-- La licencia MIT permite uso comercial, pero la ausencia de ajuste por instrucciones y la baja calidad esperada hacen que no sea adecuado para aplicaciones comerciales orientadas al usuario final sin un fine-tuning y una validacion exhaustivos.
+- Tamaño extremadamente reducido (menos de 10M parámetros): la calidad del texto generado será muy limitada y no es apta para producción generalista.
+- Riesgo alto de alucinación y de incoherencias gramaticales o semánticas, especialmente fuera de contextos muy acotados.
+- Contexto máximo de 1.024 tokens, insuficiente para documentos largos o conversaciones multi-turno extensas.
+- Entrenado únicamente en inglés; no se garantiza un comportamiento correcto en otros idiomas.
+- Los benchmarks publicados son evaluaciones locales en FP32 declaradas por el autor y marcadas como no verificadas; deben interpretarse con cautela.
+- Requiere código personalizado (trust_remote_code) para cargarse en transformers, lo que implica revisar el código del repositorio antes de ejecutarlo en entornos de producción.
+- No se documentan mecanismos de seguridad, filtrado de contenido ni alineación (RLHF/DPO no mencionados).
+- Licencia MIT: permite uso comercial, pero al ser un modelo de tan baja capacidad no se recomienda su uso directo en aplicaciones comerciales sin fine-tuning específico.
+- No hay conversión oficial a GGUF ni soporte documentado en motores de inferencia habituales como llama.cpp, vLLM u Ollama.
 
 ## Enlaces
 
-- Modelo en Hugging Face: https://huggingface.co/Lazyshu/PyraLM-10M-v2
-- Coleccion de la familia PyraLM: https://huggingface.co/collections/Lazyshu/pyralm-6b1511eb1966063404be1688
+- Hugging Face: https://huggingface.co/Lazyshu/PyraLM-10M-v2
+- Colección PyraLM: https://huggingface.co/collections/EmotionMachine/pyralm
+- ModelScope (PyraLM-10M-v2): https://modelscope.cn/models/Lazyshu/PyraLM-10M-v2
+- ModelScope (PyraLM-50M): https://modelscope.cn/models/Lazyshu/PyraLM-50M
+- ModelScope (PyraLM-10M): https://modelscope.cn/models/Lazyshu/PyraLM-10M
+- ModelScope (PyraLM-3M): https://modelscope.cn/models/Lazyshu/PyraLM-3M
+- HellaSwag (dataset): https://huggingface.co/datasets/Rowan/hellaswag
+- ARC (dataset): https://huggingface.co/datasets/allenai/ai2_arc
+- PIQA (dataset): https://huggingface.co/datasets/ybisk/piqa
+- ArithMark-3.0 (dataset): https://huggingface.co/datasets/AxiomicLabs/Arithmark-3.0
+- PyraLM-10M (versión anterior): https://huggingface.co/EmotionMachine/PyraLM-10M
 - PyraLM-50M: https://huggingface.co/EmotionMachine/PyraLM-50M
-- PyraLM-10M-v2 (organizacion EmotionMachine): https://huggingface.co/EmotionMachine/PyraLM-10M-v2
-- PyraLM-10M: https://huggingface.co/EmotionMachine/PyraLM-10M
 - PyraLM-3M: https://huggingface.co/EmotionMachine/PyraLM-3M
-- PyraLM-10M-v2 en ModelScope: https://modelscope.cn/models/Lazyshu/PyraLM-10M-v2
-- TinyBrainBot-10M-v2-Base: https://huggingface.co/nkthebass/tinybrainbot-10m-v2-base
-- min-spark-1.7: https://huggingface.co/MinimaLabs/min-spark-1.7
-- Nexus-v1-10M: https://huggingface.co/Nexus-Labs/Nexus-v1-10M
-- Ethoric-10M: https://huggingface.co/techdotus/Ethoric-10M
-- ForgePlex-M2.2-10M: https://huggingface.co/ForgeWorks/ForgePlex-M2.2-10M
-- ForgePlex-M2.1-10M: https://huggingface.co/ForgeWorks/ForgePlex-M2.1-10M

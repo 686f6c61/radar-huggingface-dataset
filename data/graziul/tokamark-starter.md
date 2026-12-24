@@ -2,94 +2,84 @@
 
 ## Resumen
 
-TokaMark Starter es un repositorio plantilla publicado por el usuario `graziul` en Hugging Face para participar en el leaderboard no oficial TokaMark, un benchmark de modelos de fusión por confinamiento magnético construido sobre datos de la instalación MAST (Mega Amp Spherical Tokamak). No es un modelo entrenado con pesos publicados, sino un esqueleto de código (`entrypoint.py`, `check_local.py`, `submission.json`, `REPORT.md`) que define el contrato de entrada y salida que debe cumplir cualquier submission al leaderboard.
+TokaMark Starter es un repositorio plantilla publicado por el usuario `graziul` en Hugging Face, no un modelo de lenguaje entrenado. Su funcion es servir como punto de partida para participar en la Unofficial TokaMark Leaderboard, una clasificacion no oficial de modelos aplicados al benchmark TokaMark de fisica de plasmas en tokamaks. El repositorio incluye un esqueleto de inferencia (`entrypoint.py`) con la funcion `predict(task, batch)`, scripts de comprobacion local y un contrato de sumision documentado.
 
-El benchmark subyacente, TokaMark (Rousseau et al., 2026, arXiv:2602.10132), cubre 11.573 disparos de plasma de MAST distribuidos en 14 tareas que van desde la predicción instantánea de escalares de equilibrio y el mapa de flujo magnético 2D (ψ, 65 × 65) hasta predicciones con horizontes de +25 ms, +50 ms y +100 ms sobre corrientes, perfiles de temperatura y densidad electrónica, alarmas de radiación, cámaras de rayos X blandos y sondas magnéticas de actividad MHD.
+El benchmark subyacente, TokaMark (Rousseau et al., 2026), evalua 14 tareas sobre 11.573 disparos de plasma del tokamak MAST. Las tareas cubren prediccion de escalares de equilibrio, contorno del plasma (LCFS), mapa de flujo magnetico 2D, espectrogramas STFT y otros objetivos fisicos. El starter permite prototipar rapidamente en CPU con tareas ligeras y escalar a tareas con ventanas de varios megabytes.
 
-Su relevancia radica en que estandariza la evaluación de modelos fundacionales para física de plasmas y ofrece un flujo de trabajo reproducible (prueba local en menos de 2 segundos, sin descargar los 565 GB del dataset completo) para que investigadores puedan publicar y comparar resultados de forma abierta. El repositorio está mantenido de forma independiente y no cuenta con el aval de los autores de TokaMark (UKAEA / IBM / STFC).
+Es relevante ahora porque facilita la participacion reproducible en un benchmark cientifico abierto de fusion, con verificacion de hashes SHA-256, evaluacion en unidades fisicas crudas y evidencia publica en un Space de Hugging Face. No contiene pesos de modelo ni datos de entrenamiento propios.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | No disponible (repositorio plantilla, no incluye pesos de modelo) |
+| Arquitectura | No aplica (repositorio plantilla, no es un modelo neuronal) |
 | Parametros totales | No disponible |
 | Parametros activos | No aplica |
-| Longitud de contexto | No disponible |
+| Longitud de contexto | No disponible (ventanas causales por tarea; hasta prefijos de 150 ms y ventanas de 687k-694k floats en el grupo 4) |
 | Tipos de cuantizacion | No disponible |
 | Idiomas soportados | No disponible |
 | Licencia | MIT |
-| Formato de pesos | No disponible (el contrato exige declarar hashes SHA-256 de los ficheros de pesos en `submission.json` si existen) |
+| Formato de pesos | No disponible (el repositorio no incluye pesos; el campo `assets` de `submission.json` admite hashes SHA-256 de pesos) |
 
 ## Arquitectura y entrenamiento
 
-El repositorio no contiene un modelo entrenado ni una arquitectura de red neuronal definida: es un contrato de interfaz. La única función que debe implementarse es `predict(task: str, batch: dict) -> dict[str, np.ndarray]`, que recibe un diccionario `batch` con las claves `x` (señales de sensores indexadas por nombre, por ejemplo `magnetics-flux_loop_flux`), `shot_ids`, `window_indices` y `output_spec` (nombres de señales objetivo y formas por ventana). El modelo debe devolver exactamente las claves de `output_spec` como arrays NumPy finitos de tipo `float32` o `float64` con forma `(n, *output_spec[key])`.
+El repositorio no define una arquitectura de red neuronal. Proporciona un contrato de inferencia con la firma `predict(task: str, batch: dict) -> dict[str, np.ndarray]` y describe dos formatos de entrada: Format 1 (tensores apilados de forma `(n, *channels, T)`) para tareas markovianas de longitud fija y Format 2 (almacenamiento compacto por tramos) para tareas no markovianas de prefijo creciente, donde cada clave puede llegar apilada o como lista de arrays de longitud variable `T_i`. Las entradas incluyen senales de sensores y arrays de actuadores en unidades fisicas crudas (`use_std_scaling=False`), con un corte causal comun `t_0` en todas las 14 tareas.
 
-El contrato distingue dos formatos de entrada. El Formato 1 (tareas `task_1-1` a `task_2-2` y `task_3-1`) entrega ventanas de longitud fija apiladas como `np.ndarray` de forma `(n, *channels, T)`. El Formato 2 (tareas `task_2-3` y `task_3-2` a `task_4-5`) usa un diseño de prefijo creciente o span, en el que `batch["x"][key]` puede ser un array apilado si todas las ventanas comparten longitud o una lista Python de `n` arrays `float32` con forma `(*channels, T_i)` en caso contrario. La plantilla incluye un iterador `_iter_windows()` para manejar ambos casos.
-
-Para el entrenamiento real, la model card indica que debe usarse el repositorio upstream `UKAEA-IBM-STFC-Fusion-FMs/tokamark` con `local_flag=False`, lo que permite transmitir únicamente las señales y disparos de train/val del split aleatorio de la tarea seleccionada desde el bucket público FAIR-MAST en S3, sin descargar los 565 GB completos. No se especifican datos de entrenamiento, número de tokens ni técnicas de ajuste (RLHF, DPO) porque el repositorio no entrena ningún modelo.
+Para entrenar un modelo real, la documentacion remite al repositorio upstream UKAEA-IBM-STFC-Fusion-FMs/tokamark con `local_flag=False` y `use_std_scaling=False`, de modo que se transmitan solo las senales y disparos del split aleatorio de la tarea desde S3 publico de FAIR-MAST, sin descargar los 565 GB completos. Se advierte de que el grader evalua en unidades fisicas crudas, por lo que cualquier normalizacion interna debe revertirse antes de devolver predicciones.
 
 ## Capacidades
 
-- Definición de un contrato de inferencia estandarizado para 14 tareas de física de plasmas en MAST.
-- Soporte para dos formatos de entrada: ventanas apiladas de longitud fija (Formato 1) y ventanas de longitud variable tipo ragged o prefijo creciente (Formato 2).
-- Manejo de ventanas por disparo mediante `shot_ids` y `window_indices`.
-- Validación local del contrato mediante `check_local.py` y `check_local.py --strict`, con ejecución en menos de 2 segundos sobre datos sintéticos.
-- Declaración de tareas, identificador de repositorio y hashes SHA-256 de pesos en `submission.json`.
-- Flujo de envío al leaderboard no oficial mediante el Space `graziul/tokamark-submit` y publicación de evidencia en el dataset `graziul/tokamark-board-evidence`.
-- No incluye capacidades de generación de texto, razonamiento, código, visión, tool calling ni agentes: es una plantilla de benchmark numérico.
+- Punto de partida para implementar predicciones en 14 tareas del benchmark TokaMark sobre disparos de MAST.
+- Soporte de dos formatos de entrada: tensores apilados y listas de arrays de longitud variable por ventana.
+- Manejo de entradas multitasa (4-50 kHz) con ventanas causales y spans de actuadores que cruzan `t_0` hacia la ventana de pronostico.
+- Generacion de salidas con formas dictadas por `batch["output_spec"]` por tarea y ventana.
+- Comprobacion local sin descarga de datos (`check_local.py`, ejecucion en menos de 2 s) y modo estricto (`--strict`) para validar la sumision.
+- Declaracion de tareas y hashes SHA-256 de pesos en `submission.json` y envio mediante el Space `graziul/tokamark-submit`.
+- No incluye capacidades de generacion de texto, razonamiento, codigo, vision, audio, tool calling o agentes.
 
 ## Casos de uso
 
-- Participación en el leaderboard no oficial TokaMark: un investigador clona el repositorio, implementa `predict()` para una o varias de las 14 tareas y envía su submission con el SHA de commit de 40 caracteres, obteniendo una comparación reproducible frente a otros modelos.
-- Desarrollo rápido de líneas base para predicción de equilibrio: la tarea `task_1-1` (15 escalares de forma, posición y estabilidad) y `task_1-2` (contorno LCFS, 2 señales) permiten construir y validar modelos instantáneos con un contrato ya definido y sin necesidad de descargar el dataset completo.
-- Predicción de mapas de flujo magnético 2D: `task_1-3` y `task_2-3` requieren predecir ψ en una rejilla de 65 × 65, útiles para desarrollar modelos de reconstrucción de equilibrio y compararlos con los resultados de referencia de Rousseau et al. (2026).
-- Control predictivo con horizonte corto: las tareas `task_2-1` y `task_2-2` (+25 ms) y `task_3-1` (+50 ms, perfiles de T_e y n_e) sirven para entrenar modelos de anticipación de corrientes y perfiles bajo actuación, relevantes para esquemas de control en tiempo real.
-- Detección temprana de disrupciones y alarmas: `task_3-2` (alarmas de radiación D_α y rayos X blandos a +50 ms) y `task_4-1` / `task_4-2` (cámaras de rayos X blandos a +100 ms) permiten evaluar clasificadores y regresores orientados a sistemas de protección.
-- Reconstrucción de perfiles con sensores siempre activos: `task_3-3` predice T_e, n_e y β sin entrada de Thomson, un escenario realista para diagnósticos limitados en reactores.
-- Seguimiento de actividad MHD y posición vertical: `task_4-3` (Z_mag), `task_4-4` (I_p) y `task_4-5` (sondas magnéticas) a +100 ms son adecuados para modelos de monitorización de modos y estabilidad vertical.
-- Integración en pipelines de investigación reproducibles: el contrato sin estado entre llamadas (`predict()` no puede mantener estado recurrente, estadísticas acumuladas ni cachés) facilita el despliegue en procesos independientes y la comparación justa entre submissions.
+- Prototipado rapido en CPU de tareas ligeras: empezar por `task_3-1` (0,96 KB/ventana de sensores, 240 floats) o `task_1-1`/`task_1-2` (22,1 KB/ventana, 5.515 floats) para validar el contrato antes de abordar tareas pesadas.
+- Participacion en la clasificacion no oficial TokaMark: duplicar el repositorio, implementar `predict` y enviar la declaracion con el SHA de commit de 40 caracteres al Space de sumision.
+- Evaluacion reproducible de modelos de prediccion de equilibrio: usar `task_1-1` para predecir 15 escalares de forma, posicion y estabilidad del plasma en ventanas de 4-50 kHz.
+- Segmentacion del contorno del plasma: usar `task_1-2` para predecir la frontera LCFS (2 salidas) a partir de senales de sensores y actuadores.
+- Reconstruccion del flujo magnetico 2D: usar `task_1-3` para estimar el mapa de flujo psi de 65 x 65 a partir de diagnostico magnetico.
+- Analisis de espectrogramas: usar las sondas STFT de `task_4-1` a `task_4-5`, con entradas de forma `(3, 256, T_i)`, para tareas no markovianas de prefijo creciente.
+- Verificacion de integridad de envios: incluir hashes SHA-256 de los archivos de pesos en `assets` de `submission.json` y ejecutar `check_local.py --strict` antes de publicar.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible. El repositorio es una plantilla sin modelo entrenado ni métricas propias; los resultados de referencia del benchmark TokaMark se encuentran en Rousseau et al. (2026, arXiv:2602.10132) y Boschi et al. (2026, arXiv:2602.15084), pero no se incluyen cifras en la información proporcionada.
+No se han publicado resultados de benchmarks en la informacion disponible. El repositorio no contiene un modelo entrenado ni metricas propias; la documentacion cita las tareas y lineas base de Rousseau et al. (2026, arXiv:2602.10132) y Boschi et al. (2026, arXiv:2602.15084) como referencia externa.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible, al no existir pesos de modelo en el repositorio.
-- GPU recomendadas: no disponible.
-- Ejecución en GPU de consumo: no aplica al repositorio plantilla; la prueba local (`check_local.py`) se ejecuta en menos de 2 segundos sobre datos sintéticos y no requiere GPU.
-- Opciones de despliegue: el contrato exige batches sin estado que pueden ejecutarse en procesos independientes; no se especifican servidores de inferencia (vLLM, llama.cpp, Ollama, TGI) porque no hay modelo de lenguaje.
-- Latencia y throughput: no disponibles. La única cifra conocida es el tiempo de la prueba local, inferior a 2 segundos.
-- Almacenamiento: el dataset completo de TokaMark ocupa 565 GB, pero el flujo recomendado con `local_flag=False` evita la descarga masiva transmitiendo solo las señales de la tarea seleccionada desde FAIR-MAST S3.
+- VRAM: no disponible, al no incluir el repositorio pesos de modelo.
+- Huella de CPU por ventana (float32, 4 B/float): `task_3-1` 0,96 KB (240 floats de sensores; 4,48 KB con actuadores), `task_1-1` y `task_1-2` 22,1 KB (5.515 floats, sin actuadores), grupo 4 entre 2,75 y 2,78 MB por ventana con prefijo minimo de 150 ms (687k-694k floats). La variacion entre tareas es de aproximadamente 2.800x.
+- Prueba local: `check_local.py` se ejecuta en menos de 2 s en un entorno de 8 vCPU.
+- GPU recomendadas: no disponibles; el flujo documentado se centra en prototipado en CPU.
+- Opciones de despliegue: no aplica (no es un modelo desplegable); la sumision se realiza mediante commit en Hugging Face y el Space de sumision.
+- Latencia y throughput: no disponibles para inferencia de modelos; solo se documenta el tiempo de la prueba local.
 
 ## Comparativa con modelos similares
 
-| Modelo | Tipo | Parametros | Contexto | Licencia | Disponibilidad |
-|---|---|---|---|---|---|
-| graziul/tokamark-starter | Plantilla de submission para benchmark de fusión | No disponible | No disponible | MIT | Hugging Face, 0 descargas, 0 likes |
-| UKAEA-IBM-STFC-Fusion-FMs/tokamark | Benchmark y cargador de datos upstream | No aplica | No aplica | No disponible | GitHub |
-| graziul/tokamark-board | Leaderboard no oficial | No aplica | No aplica | No disponible | Hugging Face Spaces |
-
-No se dispone de información sobre modelos comparables de la misma categoría (modelos fundacionales para física de plasmas en MAST) en la información proporcionada.
+No disponible. No se han identificado en la informacion proporcionada modelos comparables de la misma categoria (repositorios plantilla para benchmarks de fusion). Como referencia del ecosistema, el repositorio upstream UKAEA-IBM-STFC-Fusion-FMs/tokamark implementa el benchmark y la carga de datos sobre FAIR-MAST, pero no es un modelo de inferencia equivalente.
 
 ## Limitaciones y advertencias
 
-- El repositorio no contiene un modelo entrenado ni pesos: es únicamente una plantilla de código y contrato de interfaz.
-- El leaderboard y el repositorio están mantenidos de forma independiente por `graziul` y no están afiliados ni avalados por los autores de TokaMark (UKAEA / IBM / STFC).
-- Las predicciones deben ser sin estado entre llamadas: no se permite mantener estado recurrente, estadísticas acumuladas ni cachés entre invocaciones de `predict()`. Cualquier dependencia de estado oculto invalida la submission.
-- El grader proporciona únicamente entradas de sensores y omite los arrays de actuadores, lo que difiere del cargador upstream de TokaMark en las tareas condicionadas por actuación.
-- Las salidas deben ser arrays NumPy finitos (`float32` o `float64`) con exactamente las claves de `output_spec`; se rechazan valores `NaN` o `Inf`.
-- La licencia MIT permite uso comercial del código plantilla, pero no se especifican restricciones adicionales sobre los datos de MAST ni sobre el benchmark upstream.
-- No se dispone de información sobre sesgos, riesgo de alucinación, cobertura idiomática ni limitaciones de contexto, al no tratarse de un modelo de lenguaje.
-- El repositorio registra 0 descargas y 0 likes en el momento de la consulta, lo que indica ausencia de validación comunitaria.
+- El repositorio no es un modelo entrenado: no contiene pesos, no realiza inferencia util sin implementar `predict` y no tiene metricas propias.
+- La clasificacion es no oficial y mantenida de forma independiente por `graziul`; no esta afiliada ni respaldada por los autores de TokaMark (UKAEA, IBM, STFC).
+- El grader evalua en unidades fisicas crudas (`use_std_scaling=False`), mientras que el repositorio upstream usa por defecto `use_std_scaling=True`; cualquier normalizacion debe revertirse dentro de `predict`.
+- Las tareas del grupo 4 tienen entradas de varios megabytes por ventana y ventanas de longitud variable; un mismo lote en Format 2 puede mezclar claves apiladas y listas, por lo que hay que procesar cada clave de forma independiente.
+- El entrenamiento con datos reales requiere acceso a S3 publico de FAIR-MAST; la descarga masiva completa asciende a 565 GB y no es necesaria si se usa transmision selectiva.
+- La licencia MIT cubre el codigo del starter; las condiciones de uso de los datos de MAST y de las tareas del benchmark deben consultarse en sus fuentes originales.
+- No se dispone de informacion sobre sesgos, alucinacion o cobertura idiomatica, al no tratarse de un modelo de lenguaje.
 
 ## Enlaces
 
 - Repositorio en Hugging Face: https://huggingface.co/graziul/tokamark-starter
-- Leaderboard no oficial: https://huggingface.co/spaces/graziul/tokamark-board
-- Space de envío de submissions: https://huggingface.co/spaces/graziul/tokamark-submit
-- Dataset de evidencia pública: https://huggingface.co/datasets/graziul/tokamark-board-evidence
+- Leaderboard no oficial: https://tokamark-board.graziul.io
+- Space de sumision: https://huggingface.co/spaces/graziul/tokamark-submit
+- Evidencia publica: https://huggingface.co/spaces/graziul/tokamark-board/tree/main/evidence
 - Repositorio upstream TokaMark: https://github.com/UKAEA-IBM-STFC-Fusion-FMs/tokamark
 - Paper TokaMark (Rousseau et al., 2026): https://arxiv.org/abs/2602.10132
 - Paper Boschi et al., 2026: https://arxiv.org/abs/2602.15084

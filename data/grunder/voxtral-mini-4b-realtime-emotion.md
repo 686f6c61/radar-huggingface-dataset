@@ -2,108 +2,104 @@
 
 ## Resumen
 
-Voxtral Mini 4B Realtime Emotion es un checkpoint de la familia Voxtral de Mistral, adaptado por Grunder Labs para realizar transcripcion de voz en tiempo real junto con reconocimiento de emociones vocales y reacciones no verbales en una sola pasada del codificador de audio causal. El modelo parte de `mistralai/Voxtral-Mini-4B-Realtime-2602` (aproximadamente 4.438 millones de parametros totales) y anade cabezas acusticas causales en FP32 para emocion vocal (8 clases en 8 idiomas) y reacciones no verbales (15 clases), conectadas directamente al `audio_tower` congelado de Voxtral.
+Voxtral Mini 4B Realtime Emotion es un checkpoint derivado de mistralai/Voxtral-Mini-4B-Realtime-2602, publicado por Grunder Labs, que anade a la cadena de reconocimiento automatico del habla (ASR) en tiempo real de Voxtral dos cabezas acusticas causales en FP32 entrenadas para reconocer emociones vocales y reacciones no verbales. El modelo mantiene intacto el backbone original: el audio_tower causal de Mistral, el proyector multimodal y los 3,4B parametros del LLM no se han modificado, de modo que la degradacion del ASR es del 0,0 % en los 13 idiomas soportados.
 
-La propuesta tecnica clave es que el backbone ASR original de 13 idiomas se mantiene intacto, con una degradacion declarada del 0,0 %, de modo que el modelo conserva la transcripcion multilingue mientras incorpora senales de afecto y reacciones vocales en ventanas deslizantes de 2,4 s y 0,48 s. Esto lo hace relevante para pipelines de atencion al cliente, analisis de llamadas y agentes de voz que necesitan no solo texto, sino tambien informacion paralinguistica en streaming.
+La relevancia actual reside en que resuelve, en una sola pasada de codificador de audio causal y con un unico checkpoint autocontenido, tres tareas que habitualmente requieren modelos separados: transcripcion multilingue, clasificacion de tono emocional (8 clases) y deteccion de reacciones vocales no verbales (15 clases) en ventanas deslizantes de 2,4 s / 0,48 s. No necesita un segundo codificador de audio ni un modelo externo de emociones.
 
-Es una publicacion de investigacion no comercial con licencia `voxtral-emotion-component-licenses` y restricciones de fuentes de datos; existe una variante GGUF separada para despliegue de baja latencia en torno a 6-8 GB de VRAM.
+Se trata de una publicacion de investigacion no comercial (licencia voxtral-emotion-component-licenses y restricciones de fuentes de datos en docs/DATA.md), con versiones en safetensors (repo de 8,9 GB) y GGUF para streaming por WebSocket con microfono en vivo.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer multimodal con encoder de audio causal (`audio_tower`) + proyector multimodal + LLM de 3,4B; cabezas acusticas causales adicionales para emocion y reacciones |
-| Parametros totales | 4.438.174.524 (aproximadamente 4,44B) |
+| Arquitectura | Transformer multimodal causal (audio_tower causal de Voxtral + proyector multimodal + LLM de 3,4B) con dos cabezas acusticas FP32 anadidas: acoustic_emotion y acoustic_reaction |
+| Parametros totales | 4.438.174.524 (4,44B, segun metadatos del Hub) |
 | Parametros activos | no disponible (no es MoE) |
 | Longitud de contexto | no disponible |
-| Tipos de cuantizacion | no disponible en el checkpoint principal; existe variante GGUF publicada aparte |
-| Idiomas soportados | ASR: en, de, fr, es, pt, ja, ru, zh, it, nl, ar, hi, ko (13); emocion evaluada: de, en, es, fr, ja, pt, ru, zh (8) |
-| Licencia | `voxtral-emotion-component-licenses` (licencia "other", uso no comercial de investigacion) |
-| Formato de pesos | safetensors (libreria transformers, requiere `trust_remote_code=True`) |
+| Tipos de cuantizacion | BF16 en safetensors; versiones cuantizadas en GGUF (repositorio separado) |
+| Idiomas soportados | 13 para ASR: en, de, fr, es, pt, ja, ru, zh, it, nl, ar, hi, ko. Emocion evaluada en 8: de, en, es, fr, ja, pt, ru, zh |
+| Licencia | voxtral-emotion-component-licenses (other; uso no comercial de investigacion) |
+| Formato de pesos | safetensors (2 shards, repo de 8,9 GB) y GGUF en repo aparte |
 
 ## Arquitectura y entrenamiento
 
-El modelo se construye sobre `mistralai/Voxtral-Mini-4B-Realtime-2602`, un checkpoint de Voxtral Realtime con un encoder de audio causal, un proyector multimodal y un LLM de 3,4B parametros. Grunder Labs congela el `audio_tower`, el proyector y los pesos del LLM, y anade cabezas acusticas causales en FP32 para dos tareas: clasificacion de emocion vocal en 8 clases (`neutral`, `happy`, `sad`, `angry`, `fear`, `disgust`, `surprise`, `other`) y deteccion de 15 clases de reacciones vocales y no verbales (`speech`, `[laugh]`, `[cry]`, `[cough]`, `[sigh]`, `[yawn]`, `[throat_clear]`, `[sneeze]`, `[pant]`, `[gasp]`, `[scream]`, `[whisper]`, `[groan]`, `[clap]` y `[other_vocal]` como clase interna).
+El modelo reutiliza el Voxtral Mini 4B Realtime de Mistral: un codificador de audio causal (audio_tower), un proyector multimodal y un LLM de 3,4B parametros, todos congelados y sin modificar. Sobre ese backbone se anaden dos cabezas acusticas causales en FP32 (acoustic_emotion y acoustic_reaction), incrustadas directamente en los dos shards del checkpoint, de modo que la inferencia se realiza con AutoModel y AutoProcessor con trust_remote_code=True en una sola pasada de audio. La decodificacion es especulativa en su concepcion en tiempo real por el diseno causal de Voxtral, orientado a streaming ASR.
 
-El entrenamiento de las cabezas se realizo sobre 120.192 clips verificados, con 33.073 negativos de habla leida limpia en 13 idiomas y un contraste duro entre `groan` y `yawn`. Se aplica escalado de temperatura post-hoc (T = 1,2514) y abstencion calibrada (umbral 0,62, ventana minima de habla de 1,68 s). Las puntuaciones de reacciones se calculan en ventanas deslizantes de 2,4 s y 0,48 s, con umbrales separados para habla y audio vocal aislado, y endurecimiento frente a silencio y ruido de sala. No se especifica en la informacion disponible el numero total de tokens de entrenamiento del backbone ni si hubo RLHF o DPO.
+Las cabezas se entrenaron con 120.192 clips verificados, 33.073 negativos de habla leida limpia en 13 idiomas y un contraste duro entre gruñido y bostezo. La cabeza de emocion emplea temperature scaling posterior (T = 1,2514) y abstención calibrada (umbral 0,62, ventana minima de habla de 1,68 s). Las umbrales de reaccion estan calibrados por separado dentro de habla y en audio vocal aislado, con ventanas deslizantes de 2,4 s y 0,48 s. La version evaluada es la v2.4 sobre conjunto de test sellado.
 
 ## Capacidades
 
-- Transcripcion automatica de voz (ASR) en streaming en 13 idiomas: en, de, fr, es, pt, ja, ru, zh, it, nl, ar, hi, ko.
-- Reconocimiento de emocion vocal en 8 clases y 8 idiomas evaluados (de, en, es, fr, ja, pt, ru, zh).
-- Deteccion de 15 clases de reacciones vocales y no verbales en ventanas deslizantes de 2,4 s y 0,48 s.
-- Abstencion calibrada ante prosodia ambigua (marca `uncertain: true` en lugar de forzar una prediccion).
-- Funcionamiento en una sola pasada del encoder de audio causal, sin encoder adicional ni modelo de emocion externo.
-- Interfaz Python via `AutoModel` y `AutoProcessor` con `trust_remote_code=True`; metodo `transcribe_with_affect` que devuelve texto, reacciones y emocion.
-- Interfaz CLI (`infer.py`) con opciones como `--show-other-vocal`.
-- Soporte de streaming de baja latencia mediante variante GGUF y WebSocket para microfono en vivo.
-- No se documentan capacidades de tool calling, agentes, vision ni audio generativo.
+- Transcripcion ASR en tiempo real en 13 idiomas con degradacion nula (0,0 %) respecto al backbone de Mistral.
+- Clasificacion de emocion vocal en 8 clases (neutral, happy, sad, angry, fear, disgust, surprise, other) en 8 idiomas evaluados.
+- Deteccion de 15 clases de reacciones vocales y no verbales: speech, [laugh], [cry], [cough], [sigh], [yawn], [throat_clear], [sneeze], [pant], [gasp], [scream], [whisper], [groan], [clap] y [other_vocal] (oculta por defecto en CLI, opcional con --show-other-vocal).
+- Abstención calibrada: el modelo emite uncertain: true cuando la prosodia es ambigua en lugar de adivinar.
+- Procesamiento en streaming con ventanas deslizantes de 2,4 s y 0,48 s sobre audio causal.
+- Checkpoint autocontenido: no requiere un segundo codificador de audio ni un modelo externo de emociones.
+- Robustez ante silencio, ruido de fondo y microfono sin puerta (zero-hallucination en las 6 pruebas realizadas).
+- Uso con AutoProcessor y AutoModel de transformers con trust_remote_code=True; version GGUF para streaming por WebSocket con microfono en vivo.
+- No dispone de tool calling, capacidades de agente ni vision; su dominio es audio y habla.
 
 ## Casos de uso
 
-- Analisis de llamadas de atencion al cliente: el modelo transcribe la conversacion y anade etiquetas de emocion y reacciones (por ejemplo `[laugh]`, `[sigh]`) en la misma pasada, lo que permite enrutar llamadas con clientes frustrados o medir satisfaccion sin un segundo modelo.
-- Moderacion de contenido en audio en tiempo real: la deteccion de `[scream]`, `[cry]` o `[angry]` en ventanas de 2,4 s permite activar alertas en plataformas de voz o centros de emergencia.
-- Subtitulado en directo con informacion paralinguistica: la preservacion del ASR en 13 idiomas y las ventanas de 0,48 s permiten emitir subtitulos con marcas de reacciones no verbales para accesibilidad.
-- Investigacion en linguistica computacional: el modelo ofrece etiquetas de emocion vocal y reacciones alineadas con la transcripcion, util para estudios comparativos entre idiomas (8 idiomas evaluados).
-- Agentes de voz con senales de afecto: un agente conversacional puede consultar `emotion` y `reactions` para adaptar su respuesta (por ejemplo, cambiar de tono si detecta `sad` o `angry`), gracias a la salida estructurada de `transcribe_with_affect`.
-- Monitorizacion de calidad en centros de contacto: las metricas de reacciones (`[cough]`, `[yawn]`, `[sigh]`) y emociones permiten auditar llamadas de forma automatica y detectar fatiga o problemas de audio.
-- Despliegue en dispositivos con recursos limitados: la variante GGUF con streaming WebSocket en torno a 6-8 GB de VRAM permite ejecutar el modelo en estaciones de trabajo con GPU consumer para prototipos de investigacion.
+- Transcripcion en tiempo real con afecto: en un call center o en un sistema de notas de reunion, el modelo transcribe el habla en 13 idiomas y anota emocion y reacciones no verbales en la misma pasada, sin segundo modelo de emociones.
+- Atencion al cliente con analisis de tono: detectar en directo cambios a angry o fear en llamadas de soporte y escalar la conversacion; las ventanas de 2,4 s y la abstención calibrada reducen falsos positivos sobre habla neutra (99,6 % de estabilidad en habla leida).
+- Monitorizacion clinica o de bienestar en llamadas: detectar llanto, suspiros o gruñidos en conversaciones grabadas o en vivo, con precision alta en [cry] y [sigh] (F1 de 89,4 % y 85,9 % en habla natural).
+- Analisis de contenido de audio o podcasts: etiquetar risas, aplausos y suspiros sobre transcripciones existentes, con 99,4 % de precision en risa dentro de habla natural y 87,5 % de recall.
+- Investigacion en linguistica computacional o afectiva: evaluar correlacion entre prosodia y emocion en 8 idiomas (de, en, es, fr, ja, pt, ru, zh) con un checkpoint reproducible y umbrales calibrados publicados.
+- Sistemas de moderacion o monitorizacion de reuniones: detectar gritos, susurros o reacciones vocales en audios largos mediante la version GGUF en streaming WebSocket con microfono.
+- Accesibilidad y transcripcion de contenido audiovisual: generar subtitulos con anotaciones de reacciones no verbales para plataformas de video, con 0,2 % de falsas alarmas en habla limpia de 13 idiomas.
+- Proteccion de datos en entornos con GPU consumer: la version GGUF requiere 6,0-8,0 GB de VRAM, lo que permite desplegar en una RTX 4090 o similar sin modelos auxiliares.
 
 ## Benchmarks y rendimiento
 
-Resultados declarados en la model card (version v2.4, ventanas deslizantes de 2,4 s, conjunto de test sellado):
-
 | Evaluacion | Resultado | Alcance |
 |---|---|---|
-| Preservacion ASR | 0,0 % de degradacion (pesos del backbone sin modificar) | 13 idiomas de Voxtral Realtime |
-| Falsas alarmas de reacciones en habla limpia | 0,2 % ANY nonverbal FP (1 / 520 clips) | 40 clips no vistos x 13 idiomas (FLEURS/MLS/LS/CV) |
-| Estabilidad de emocion en habla leida neutra | 518 / 520 `neutral` (99,6 %), 0 falsos no neutros | Mismos 520 clips |
-| Emocion vocal multilingue (8 idiomas) | 82,3 % de precision emitida con 64,2 % de cobertura (71,0 % precision total) | 5.475 clips de test con hablantes no vistos (de 99,0 %, ja 100 %, fr 97,8 %, en 80,6 %) |
-| Risa dentro de habla natural | 99,4 % precision / 87,5 % recall (F1 93,0 %) | 352 positivos en 966 clips de habla natural |
-| Tos / bostezo / suspiro dentro de habla natural | F1 89,4 % / 95,0 % / 85,9 % (precision 97-100 %) | 966 clips de reacciones en habla natural no vista |
-| Separacion `groan` vs `yawn` (v2.4) | 5,6 % falso `[yawn]` sobre gruñidos (n=395); 5,0 % falso `[groan]` sobre bostezos (n=179) | Reduccion 5,8x / 6,7x frente a baseline sin contraste; `groan` P 92,3 % / R 66,6 % |
-| Silencio, ruido de microfono y ruido de sala E2E | 6 / 6 sin alucinacion (0 texto, 0 reacciones, emocion `n/a`) | Silencio puro, -55 dBFS, zumbido 50 Hz, -42 dBFS sin gate, 25 s de ruido de sala, teclado |
-
-No se han publicado resultados comparativos con otros modelos (MMLU, HumanEval, GSM8K, etc.) en la informacion disponible.
+| Preservacion del ASR | 0,0 % de degradacion (pesos del backbone sin modificar) | 13 idiomas de Voxtral Realtime |
+| Falsas alarmas en habla limpia (13 idiomas) | 0,2 % ANY nonverbal FP (1/520 clips) | 40 clips no vistos x 13 idiomas (FLEURS/MLS/LS/CV) |
+| Estabilidad emocional en habla neutra leida | 518/520 neutral (99,6 %), 0 no-neutral falsos | Mismos 520 clips |
+| Emocion vocal multilingue (8 idiomas) | 82,3 % accuracy emitida a 64,2 % cobertura (71,0 % full acc) | 5.475 clips de test de hablantes no vistos (de 99,0 %, ja 100 %, fr 97,8 %, en 80,6 %) |
+| Risa en habla natural | 99,4 % precision / 87,5 % recall (93,0 % F1) | 352 positivos en 966 clips |
+| Tos / bostezo / suspiro en habla natural | 89,4 % / 95,0 % / 85,9 % F1 (97-100 % precision) | 966 clips no vistos |
+| Separacion groan vs yawn (v2.4) | 5,6 % falso [yawn] en gruñidos (n=395); 5,0 % falso [groan] en bostezos (n=179) | Reduccion 5,8x / 6,7x frente al baseline sin contraste; groan P 92,3 % / R 66,6 % |
+| Silencio, suelo de microfono y ruido de sala E2E | 6/6 sin alucinacion (0 texto, 0 reacciones, emocion n/a) | Silencio puro, -55 dBFS, zumbido 50 Hz, -42 dBFS sin puerta, 25 s de ruido de sala, teclado |
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible de forma explicita para el checkpoint principal; la model card indica que la variante GGUF funciona en torno a 6-8 GB de VRAM para streaming de baja latencia.
-- GPU recomendadas: no disponible de forma explicita; la model card usa `device cuda:0` en los ejemplos y menciona GPU consumer para la variante GGUF.
-- Cabe en GPU consumer: si, segun la model card, mediante la variante GGUF (aproximadamente 6-8 GB de VRAM). Para el checkpoint principal en bfloat16 no se especifica.
-- Opciones de despliegue: `transformers` con `trust_remote_code=True` (checkpoint principal), variante GGUF publicada en `Grunder/voxtral-mini-4b-realtime-emotion-GGUF`, y streaming por WebSocket para microfono en vivo. No se mencionan vLLM, TGI ni Ollama.
-- Latencia y throughput estimados: no disponible; la model card menciona streaming de baja latencia con ventanas de 2,4 s y 0,48 s, pero sin cifras de latencia o throughput.
+- VRAM estimada: ~9,0 GB en BF16 con CUDA; la version GGUF reduce el consumo a ~6,0-8,0 GB totales.
+- GPU recomendadas: A100, H100, L40S o RTX 4090 para BF16; RTX 3090 y 4090 para GGUF.
+- Cabe en GPU consumer: si, en RTX 4090 (24 GB) y en GPUs de 12-16 GB usando GGUF; en 8 GB con cuantizacion GGUF de menor tamano.
+- Opciones de despliegue: transformers con trust_remote_code=True; llama.cpp/Ollama a traves del formato GGUF del repo Grunder/voxtral-mini-4b-realtime-emotion-GGUF; streaming por WebSocket con microfono en vivo segun la documentacion del repo GGUF.
+- Latencia y throughput: streaming en tiempo real mediante ventanas deslizantes de 2,4 s / 0,48 s; no se publican cifras de latencia ni tokens/s.
+- Requisitos de entorno: Python 3.10+ y PyTorch, con requirements.txt del repositorio.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Enfoque | Licencia | Disponibilidad |
+| Modelo | Parametros | Contexto | Emocion/reacciones | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| Voxtral Mini 4B Realtime Emotion (Grunder) | ~4,44B | no disponible | ASR streaming + emocion vocal + reacciones no verbales | `voxtral-emotion-component-licenses` (no comercial de investigacion) | Hugging Face, transformers y GGUF |
-| mistralai/Voxtral-Mini-4B-Realtime-2602 | ~4B | no disponible | ASR streaming multilingue (13 idiomas) | licencia de Mistral (no disponible en la informacion) | Hugging Face |
-| Voxtral Mini 4B Realtime Emotion GGUF (Grunder) | ~4,44B | no disponible | Misma arquitectura en formato GGUF para streaming de baja latencia | `voxtral-emotion-component-licenses` | Hugging Face |
+| Voxtral Mini 4B Realtime Emotion (este) | 4,44B | no disponible | Si: 8 emociones + 15 reacciones | other (no comercial) | Hugging Face (safetensors + GGUF) |
+| mistralai/Voxtral-Mini-4B-Realtime-2602 | 4B | no disponible | No (solo ASR) | Apache 2.0 (modelo base) | Hugging Face |
+| Whisper large-v3 | 1,55B | no disponible | No (solo ASR) | MIT | Hugging Face / OpenAI |
+| Qwen2-Audio | 7B | no disponible | Analisis de audio general, sin emocion etiquetada | Apache 2.0 (segun su model card) | Hugging Face |
 
-No se dispone de datos comparativos de rendimiento con otros modelos de reconocimiento de emocion vocal o ASR con paralinguistica en la informacion proporcionada.
+No se dispone de datos publicados de benchmarks comparativos entre estos modelos en la informacion proporcionada; la comparativa anterior es cualitativa y se limita a parametros, licencia y disponibilidad.
 
 ## Limitaciones y advertencias
 
-- Cobertura de emocion limitada a 8 idiomas (de, en, es, fr, ja, pt, ru, zh); el rendimiento en los otros 5 idiomas de ASR (it, nl, ar, hi, ko) es zero-shot y no esta evaluado.
-- Tasa de abstencion del 35,8 % en ventanas deslizantes: el modelo prefiere marcar `uncertain: true` antes que predecir con prosodia ambigua.
-- Precision inferior en conjuntos de emocion de bajos recursos: `pt` 68,9 % y `zh` 69,6 % de precision emitida, frente a `de` 99,0 % y `ja` 100,0 %.
-- Licencia no comercial de investigacion con restricciones de fuentes de datos (`docs/DATA.md`); no apto para uso comercial sin revisar los terminos.
-- Riesgo de alucinacion mitigado en silencio y ruido (6/6 sin alucinacion en pruebas E2E), pero no se documentan pruebas exhaustivas en otros entornos.
-- El modelo requiere `trust_remote_code=True`, lo que implica ejecutar codigo personalizado del autor.
-- La separacion `groan` vs `yawn` aun presenta tasas de confusion del 5-6 % en v2.4.
-- No se documentan capacidades de tool calling, agentes, vision ni generacion de audio.
-- El checkpoint principal no incluye informacion sobre cuantizacion ni requisitos de VRAM; para despliegues ajustados hay que usar la variante GGUF.
+- Cobertura de emociones: el entrenamiento y evaluacion de emocion cubren solo 8 idiomas (de, en, es, fr, ja, pt, ru, zh); los otros 5 idiomas ASR (it, nl, ar, hi, ko) son zero-shot y no estan evaluados.
+- Abstención: el 35,8 % de los clips en ventanas deslizantes se abstienen (uncertain: true) en lugar de clasificar prosodia ambigua; en conjuntos de menos recursos la cobertura cae (pt 68,9 %, zh 69,6 %).
+- Sesgos: no se publica informacion sobre sesgos conocidos; al derivar de datos de habla leida de 13 idiomas, puede presentar sesgo por acento, edad, genero y dominio.
+- Riesgo de alucinacion: bajo en condiciones de silencio y ruido controladas (6/6 sin alucinacion), pero no se documentan pruebas con audios largos o dominios muy distintos.
+- Restricciones de licencia: uso no comercial de investigacion; aplican las licencias de componentes (voxtral-emotion-component-licenses) y restricciones de fuentes de datos (docs/DATA.md). Verificar antes de cualquier despliegue en produccion.
+- Codigo personalizado: requiere trust_remote_code=True en transformers, con el riesgo de seguridad asociado que implica.
+- Idiomas y contexto: no se especifica la longitud de contexto del LLM base; limitarse a lo documentado.
+- Uso en produccion: no se recomienda sin evaluacion adicional en el dominio objetivo, dado que se trata de una publicacion de investigacion no comercial.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/Grunder/voxtral-mini-4b-realtime-emotion
-- Variante GGUF: https://huggingface.co/Grunder/voxtral-mini-4b-realtime-emotion-GGUF
+- Version GGUF: https://huggingface.co/Grunder/voxtral-mini-4b-realtime-emotion-GGUF
 - Coleccion del modelo: https://huggingface.co/collections/Grunder/voxtral-mini-4b-realtime-emotion-6b284cd17bdec01078daad42
 - Modelo base: https://huggingface.co/mistralai/Voxtral-Mini-4B-Realtime-2602
-- Documentacion de uso: `docs/USAGE.md` (referenciado en la model card)
-- Documentacion de entrenamiento: `docs/TRAINING.md` (referenciado en la model card)
-- Benchmarks: `docs/BENCHMARKS.md` (referenciado en la model card)
-- Datos: `docs/DATA.md` (referenciado en la model card)
-- Licencia: `LICENSE.md` (referenciado en la model card)
+- Licencia: https://huggingface.co/Grunder/voxtral-mini-4b-realtime-emotion/blob/main/LICENSE.md
+- Procedencia de datos: https://huggingface.co/Grunder/voxtral-mini-4b-realtime-emotion/blob/main/docs/DATA.md
+- No se han encontrado papers, blogs ni demos adicionales en la informacion disponible.

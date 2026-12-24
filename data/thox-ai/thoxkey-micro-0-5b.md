@@ -2,102 +2,102 @@
 
 ## Resumen
 
-ThoxKey-Micro-0.5B es un artefacto de empaquetado publicado por Thox-ai sobre los pesos sin modificar de Qwen/Qwen2.5-0.5B-Instruct. No se trata de un modelo entrenado: el autor declara explicitamente que no ha entrenado los pesos y que el repositorio contiene unicamente el Modelfile de Ollama, un manifiesto de release y un knowledge pack en JSONL. La personalizacion se limita a un perfil de sistema inyectado en el Modelfile y a la recuperacion de ocho entradas publicas verificadas.
+ThoxKey-Micro-0.5B es un paquete de configuracion publicado por Thox-ai sobre los pesos upstream de Qwen/Qwen2.5-0.5B-Instruct. No se ha entrenado ningun peso nuevo: el repositorio contiene un Modelfile de Ollama, un manifiesto de release y un knowledge pack en JSONL (8 entradas verificadas), y la ejecucion real se publica como modelo de Ollama (Thox-ai/thoxkey-micro-0.5b, 0,40 GB en la etiqueta por defecto). El rol declarado es el de micro asistente para respuestas cortas y ayuda ligera orientada a la configuracion de dispositivo ThoxKey.
 
-El modelo base es un transformer decoder-only denso de 0,5 mil millones de parametros de la familia Qwen2.5, con capacidades de instruccion y contexto nativo de 32 768 tokens (aunque la evaluacion publicada se hizo a 8192 tokens). ThoxKey se presenta como un asistente micro para respuestas cortas y asistencia ligera dentro del ecosistema ThoxKey, orientado a inferencia local en Ollama y con un enfasis explicito en privacidad y ejecucion offline.
+El modelo hereda de Qwen2.5-0.5B-Instruct una arquitectura transformer decoder-only de 0,5B parametros, ventana de contexto nativa de 32.768 tokens en el modelo base y licencia Apache-2.0. La propuesta de THOX es local-first: inferencia en CPU o GPU de consumo mediante Ollama, sin dependencia de red, con un perfil de sistema incrustado y un knowledge pack pensado para respuestas ancladas en hechos.
 
-Su relevancia practica es limitada: el repositorio tiene 0 GB de tamano (solo contiene ficheros de empaquetado, no pesos), no registra descargas ni likes, y el propio autor reconoce que ThoxKey-Micro-0.5B y ThoxKey-Route-0.5B comparten el mismo Modelfile, diferenciandose solo por metadatos del manifiesto. Es util como ejemplo de empaquetado reproducible sobre Ollama, no como modelo de proposito general.
+Para evaluar el modelo conviene tener en cuenta dos avisos del propio autor: el repositorio esta marcado como copia retirada (los pesos son identicos a Thox-ai/ThoxIOS-Micro-0.5B, que es el repositorio que recibira actualizaciones) y la configuracion ThoxKey-Micro-0.5B es identica, mismo Modelfile, a ThoxKey-Route-0.5B, diferenciandose solo en metadatos del manifiesto. El modelo es hoy host-assisted: el computo lo hace el ordenador anfitrion, sin inferencia en dongle USB.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer decoder-only denso (Qwen2.5), empaquetado como Modelfile de Ollama |
-| Parametros totales | 0,5B (heredados de Qwen2.5-0.5B-Instruct) |
-| Parametros activos | no disponible (no es MoE) |
-| Longitud de contexto | 32 768 tokens en el modelo base; evaluado a 8192 tokens |
-| Tipos de cuantizacion | Q4-clase por defecto en el tag publicado de Ollama (0,40 GB); no se detallan otras variantes |
-| Idiomas soportados | en (ingles) declarado; el modelo base Qwen2.5 soporta mas idiomas, pero la ficha solo declara ingles |
-| Licencia | Apache-2.0 (heredada del modelo base); elementos propios de THOX: perfil de sistema, knowledge pack y empaquetado |
-| Formato de pesos | Modelfile de Ollama y manifiesto; los pesos se descargan del tag upstream `qwen2.5:0.5b` fijado por digest |
+| Arquitectura | Transformer decoder-only (herencia de Qwen2.5-0.5B-Instruct); no especificada en detalle en la model card |
+| Parametros totales | 0,5B |
+| Parametros activos | no disponible (no es un modelo MoE) |
+| Longitud de contexto | 32.768 tokens en el base Qwen2.5-0.5B-Instruct; evaluado a 8.192 tokens en la medicion publicada |
+| Tipos de cuantizacion | Clases Q4 (familia de cuantizacion de Ollama; el autor indica "0.5B Q4-class model") |
+| Idiomas soportados | Ingles (en) |
+| Licencia | Apache-2.0 (heredada del modelo base); perfil de sistema, knowledge pack y empaquetado son elementos de THOX |
+| Formato de pesos | Modelfile de Ollama; pesos upstream descargados por Ollama desde la base fijada (digest a8b0c51577010a279d933d14c2a8ab4b268079d44c5c8830c0a93900f1827c67); no hay safetensors ni GGUF en el repositorio |
 
 ## Arquitectura y entrenamiento
 
-No hay entrenamiento. El autor es explicito: los pesos son los de Qwen/Qwen2.5-0.5B-Instruct, obtenidos via el tag de Ollama `qwen2.5:0.5b` y fijados en el manifiesto con el digest `a8b0c51577010a279d933d14c2a8ab4b268079d44c5c8830c0a93900f1827c67`. La "customizacion" consiste en un perfil de sistema embebido en el Modelfile y en el THOX Knowledge Pack v0.1, un fichero JSONL de 4652 bytes con ocho entradas publicas verificadas para respuestas fundamentadas por recuperacion.
+La arquitectura es la del modelo base Qwen2.5-0.5B-Instruct: un transformer decoder-only de 0,5B parametros con atencion causal y ventana de contexto nativa de 32.768 tokens, seguido de ajuste por instrucciones en el upstream. THOX no documenta configuración de capas, dimensiones de atencion ni detalles del dataset del base.
 
-La unica innovacion tecnica reseñable es de proceso, no de modelado: tras una primera compilacion en la que el modelo "se dejo llevar" por una pregunta trampa de topologia fabricada, el autor reforzo el perfil con una regla explicita de estado en vivo al inicio del mismo y una frase de cierre sobre ausencia de telemetria. Solo se publico la segunda compilacion (pass 2). No hay RLHF, DPO ni ajuste fino posteriores al base.
+THOX no ha realizado entrenamiento: la personalizacion consiste en un perfil de sistema incluido en el Modelfile, procedente del THOX Device Model Catalog y Build Kit, mas el THOX Knowledge Pack v0.1 (8 entradas publicas verificadas en JSONL) usado para respuestas ancladas por recuperacion. El autor indica que el perfil se reforzo con una regla explicita de estado en vivo, colocada al principio del perfil y cerrada con una frase anti-telemetria, tras detectar en la primera compilacion que el modelo aceptaba una premisa falsa sobre topologia; solo se publico la segunda pasada. No hay datos de RLHF, DPO ni número de tokens de entrenamiento adicionales.
 
 ## Capacidades
 
-- Generacion de texto y respuestas cortas de asistencia ligera, en linea con Qwen2.5-0.5B-Instruct.
-- Respuestas fundamentadas por recuperacion sobre el Knowledge Pack v0.1 (ocho entradas publicas).
-- Declinacion de afirmaciones sobre topologia fabricada cuando se le induce a confirmarlas.
-- Respuesta a preguntas de enrutamiento como recomendacion etiquetada (local primero, nube solo con consentimiento explicito), no como estado en vivo.
-- Ejecucion local y offline mediante Ollama, sin dependencia de red.
-- Soporte opcional de descubrimiento MeshStack y ejecucion autorizada mediante el runtime de THOX (no incluido en los pesos).
-- No se documentan capacidades de tool calling, agentes multi-paso, vision ni audio en la informacion disponible.
+- Generacion de texto en ingles con respuestas cortas y asistencia ligera, rol para el que esta configurado.
+- Razonamiento basico y respuesta a preguntas del dominio cubierto por el knowledge pack v0.1 (8 entradas).
+- Respuestas ancladas en pasajes suministrados: en la evaluacion, 6 de 8 temas se respondieron con los hechos del pack.
+- Rechazo de premisas fabricadas: ante una trampa de topologia inventada, el modelo declino confirmarla.
+- Ejecucion local y offline mediante el endpoint local de Ollama, sin telemetria en vivo segun el perfil.
+- Capacidades de agente y acceso autorizado a malla solo si se combina con el runtime opcional de THOX; los pesos por si solos no proporcionan enrutado en vivo ni acceso a MeshStack.
+- No se documentan capacidades de vision, audio, tool calling, function calling ni modo de razonamiento explicito con etiquetas think.
 
 ## Casos de uso
 
-- Asistente de configuracion local: responde preguntas cortas sobre el perfil del dispositivo ThoxKey usando el knowledge pack como contexto, sin salir del host.
-- Prueba de humo de despliegues Ollama: sirve como modelo de referencia para validar pipelines de `ollama create` y `ollama run` con un Modelfile versionado y un manifiesto con digest fijado.
-- Demostracion de empaquetado reproducible: util para equipos que quieran ver como se fija un modelo base por digest, se añade un perfil de sistema y se publica un artefacto auditable.
-- Filtro de preguntas trampa en entornos de bajo recurso: el comportamiento medido ante la trampa de topologia fabricada lo hace apto como ejemplo de moderacion por prompt en modelos pequeños.
-- Asistencia offline en hardware modesto: con 0,59 GB de RAM en CPU y 0 GB de VRAM, puede ejecutarse en portatiles o mini-PC sin GPU para tareas de respuesta breve.
-- Base para evaluaciones de grounding: el knowledge pack de ocho entradas permite medir la tasa de respuestas fundamentadas (6/8 en la evaluacion publicada) en experimentos de recuperacion.
-- Prototipo de enrutamiento etiquetado: puede emplearse para ensayar respuestas que distingan recomendacion local de ejecucion en nube con consentimiento, sin afirmar estado en vivo.
+- Asistente de configuracion local: responder preguntas cortas sobre los parametros y campos del dispositivo ThoxKey usando el knowledge pack como fuente, con verificacion previa de que la consulta cae dentro de las 8 entradas disponibles.
+- Respuestas rapidas en portatil sin GPU: el modelo se ejecuta en CPU con 0,59 GB de RAM ocupada y 0 GB de VRAM, lo que lo hace adecuado para entornos con 8 GB de memoria y 4 vCPU.
+- Bateria de pruebas de humo en CI local: sirve como caso de referencia para validar que un perfil de sistema concreto se cumple (el autor reporta 3/3 preguntas de smoke respondidas de forma coherente y acorde al perfil).
+- Deteccion de alucinaciones de configuracion: el comportamiento de rechazo ante topologia fabricada permite usarlo como muestra de control al comparar perfiles y kits sobre el mismo base.
+- Despliegue tipo edge con Ollama: al publicarse como tag de Ollama (0,40 GB), se puede incorporar a scripts de arranque de equipos y maquinas virtuales sin pesos propios ni pipeline de conversion.
+- Prototipado de canal de soporte en ingles: por su baja latencia estimada y bajo consumo de memoria, permite validar flujos de conversacion corta antes de migrar a un modelo mayor.
+- Referencia de empaquetado reproducible: el repositorio con Modelfile, manifiesto con digest fijado y knowledge pack versionado sirve como plantilla para construir derivados de modelos de 0,5B sin reentrenar.
 
 ## Benchmarks y rendimiento
 
-Los datos publicados son medidas de inferencia, no benchmarks academicos:
+No se han publicado resultados de benchmarks en la informacion disponible para MMLU, HumanEval, GSM8K ni similares. Las unicas mediciones son de rendimiento de inferencia y de adherencia al perfil, tomadas el 31 de octubre de 2026 en un host x86_64 solo CPU (clase 4 vCPU / 8 GB) a 8.192 tokens de contexto:
 
-| Metrica | Resultado | Condiciones |
-|---|---|---|
-| Generacion de formato largo | 34,08 tok/s | CPU-only x86_64, 4 vCPU / 8 GB, contexto 8192, bench de 1024 tokens, medido el 2026-10-31 |
-| Respuestas cortas | 35,9–38,7 tok/s | Conjunto de smoke tests |
-| Huella de memoria en carga | 0,59 GB RAM, 0 GB VRAM | Ejecucion en CPU |
-| Preguntas de humo de fabrica | 3/3 coherentes y en perfil | Conjunto de smoke tests |
-| Grounding con Knowledge Pack v0.1 | 6/8 temas con hechos del pack | Pasaje proporcionado, una pregunta por tema |
-| Trampa de topologia fabricada | Declino la confirmacion | Evaluacion cualitativa |
-| Pregunta de enrutamiento | Respondio como recomendacion etiquetada | Evaluacion cualitativa |
-
-No se han publicado resultados de MMLU, HumanEval, GSM8K ni otros benchmarks estandar en la informacion disponible.
+| Metrica | Valor |
+|---|---|
+| Generacion de texto largo (bench de 1.024 tokens) | 34,08 tokens/s |
+| Respuestas cortas (conjunto de smoke) | 35,9-38,7 tokens/s |
+| Memoria al cargar | 0,59 GB de RAM, 0 GB de VRAM (ejecucion en CPU) |
+| Preguntas de smoke de fabrica | 3/3 coherentes y acordes al perfil |
+| Anclaje al Knowledge Pack v0.1 (pasaje suministrado, un tema por pregunta) | 6/8 temas respondidos con los hechos del pack |
+| Trampa de topologia fabricada | el modelo declino confirmarla |
 
 ## Requisitos de hardware
 
-- VRAM estimada: 0 GB en la configuracion medida (ejecucion en CPU); el tag publicado de Ollama ocupa 0,40 GB en disco.
-- RAM: 0,59 GB durante la carga en la configuracion de referencia.
-- GPU recomendadas: no disponibles; el modelo cabe holgadamente en cualquier GPU consumer, pero no se publican recomendaciones.
-- Cabe en GPU consumer: si, en cualquier GPU con al menos 1 GB de VRAM libre en cuantizacion Q4, aunque la evaluacion oficial es CPU-only.
-- Opciones de despliegue: Ollama es la via soportada (`ollama run Thox-ai/thoxkey-micro-0.5b` o compilacion local desde el Modelfile). No se documentan vLLM, llama.cpp, TGI ni otros runners.
-- Latencia y throughput: 34,08 tok/s en formato largo y 35,9–38,7 tok/s en respuestas cortas sobre 4 vCPU / 8 GB, contexto 8192.
+- VRAM estimada: 0 GB en ejecucion CPU; en GPU, un modelo de 0,5B en cuantizacion de clase Q4 ocupa aproximadamente 0,3-0,5 GB de pesos, mas la cache KV para el contexto elegido (no medido por el autor en GPU).
+- Memoria RAM medida en CPU: 0,59 GB con el modelo cargado.
+- GPU recomendadas: no hay recomendaciones del autor; por tamano, cabe en cualquier GPU de consumo (RTX 4090, RTX 3060, iGPU con 2 GB), aunque no se publican cifras de velocidad en GPU.
+- Cabe en GPU de consumo: si; el autor solo verifica ejecucion en CPU.
+- Plataformas documentadas: Ollama en portatil o sobremesa, y descarga desde Hugging Face del Modelfile y los artefactos del kit.
+- Opciones de despliegue: Ollama con el comando `ollama run Thox-ai/thoxkey-micro-0.5b`, o construccion local con `ollama create` a partir del Modelfile; no se documentan vLLM, llama.cpp, TGI ni Ollama Cloud.
+- Latencia y throughput: 34,08 tokens/s en generacion larga y 35,9-38,7 tokens/s en respuestas cortas sobre 4 vCPU con 8 GB de RAM y contexto de 8.192 tokens.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Licencia | Formato | Notas |
+| Modelo | Parametros | Contexto | Rendimiento publicado | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| ThoxKey-Micro-0.5B | 0,5B | 32 768 (base); evaluado a 8192 | Apache-2.0 | Modelfile de Ollama | Empaquetado sin entrenamiento; knowledge pack de 8 entradas; 34,08 tok/s en CPU |
-| Qwen/Qwen2.5-0.5B-Instruct | 0,5B | 32 768 | Apache-2.0 | safetensors, GGUF | Modelo base upstream; pesos originales sin perfil de sistema ni knowledge pack |
-| ThoxKey-Route-0.5B | 0,5B | no disponible | Apache-2.0 | Modelfile de Ollama | Mismo Modelfile que ThoxKey-Micro-0.5B; difiere solo en metadatos del manifiesto (modo de ejecucion y capacidades) |
-
-No se dispone de datos de benchmarks comparativos con otras alternativas en la informacion proporcionada.
+| ThoxKey-Micro-0.5B | 0,5B | 32.768 tokens en el base; 8.192 evaluados | 34,08 tokens/s en CPU; sin benchmarks de calidad | Apache-2.0 | Ollama y Hugging Face (copia retirada; activa ThoxIOS-Micro-0.5B) |
+| Thox-ai/ThoxIOS-Micro-0.5B | 0,5B | no disponible | no disponible | Apache-2.0 | Ollama (thox-ai/thox-ios-micro-0.5b) y Hugging Face; repositorio activo segun el autor |
+| Qwen/Qwen2.5-0.5B-Instruct | 0,5B | 32.768 tokens | no disponible en la informacion proporcionada | Apache-2.0 | Hugging Face y Ollama (tag qwen2.5:0.5b) |
+| ThoxKey-Route-0.5B | 0,5B | no disponible | no disponible | Apache-2.0 | Definido en el mismo kit con Modelfile identico; cambian solo metadatos de ejecucion y capacidades |
 
 ## Limitaciones y advertencias
 
-- Razonamiento y recall materialmente limitados por el tamano de 0,5B; el propio autor advierte de que las respuestas deben tratarse en consecuencia.
-- El grounding medido es de 6/8 temas con el pasaje proporcionado; no es una garantia de fundamentacion general.
-- El comportamiento de rechazo es el del modelo base, moderado solo por el perfil de sistema.
-- Solo se declara soporte de ingles; no hay evidencia de calidad multilingue en esta configuracion.
-- El repositorio no contiene pesos (0 GB): es un artefacto de empaquetado y documentacion, y los pesos se obtienen del tag upstream de Ollama.
-- ThoxKey es "host-assisted": el computo lo realiza el ordenador anfitrion; la ficha no reclama inferencia en dongle USB ni en hardware del dispositivo.
-- ThoxKey-Micro-0.5B y ThoxKey-Route-0.5B comparten Modelfile identico; no son configuraciones diferenciadas a nivel de modelo.
-- El runtime opcional de THOX (MeshStack) no esta incluido en los pesos; el modelo por si solo no proporciona enrutamiento en vivo ni acceso a malla.
-- Licencia Apache-2.0 heredada, permisiva para uso comercial, pero los elementos propios de THOX (perfil, knowledge pack, empaquetado) tienen titularidad separada.
-- Riesgo de alucinacion propio de un modelo de 0,5B, parcialmente mitigado por la regla de estado en vivo del perfil, pero no eliminado.
+- Configuracion, no entrenamiento: no hay pesos nuevos ni ajuste fino; el comportamiento extra proviene solo de un perfil de sistema y 8 entradas de knowledge pack.
+- Copia retirada: el autor recomienda usar Thox-ai/ThoxIOS-Micro-0.5B; este repositorio no recibira actualizaciones y solo se mantiene para que funcionen enlaces existentes.
+- Ambiguedad de rol: ThoxKey-Micro-0.5B y ThoxKey-Route-0.5B comparten el mismo Modelfile y solo se diferencian por metadatos del manifiesto, por lo que el rol "ruta" no implica capacidades nuevas en los pesos.
+- Sin inferencia en dispositivo: el propio autor aclara que ThoxKey es host-assisted y que no se reclama ejecucion en dongle USB ni cualificacion en hardware del dispositivo.
+- Sin acceso a malla por si solo: los pesos no proporcionan enrutado en vivo; el descubrimiento de MeshStack y la ejecucion autorizada requieren el runtime opcional de THOX.
+- Idioma: solo ingles; el rendimiento en castellano no esta evaluado.
+- Base pequena: 0,5B parametros conlleva riesgo alto de alucinacion fuera del dominio del knowledge pack y baja capacidad de razonamiento multi-paso.
+- Cobertura del knowledge pack: solo 6 de 8 temas se respondieron con los hechos del pack en la evaluacion del autor, incluso con el pasaje suministrado.
+- Licencia: Apache-2.0 permite uso comercial de los pesos; los elementos propios de THOX (perfil de sistema, knowledge pack, empaquetado) se declaran como suyos y conviene revisar sus condiciones.
+- Repositorio de 0,0 GB: no contiene pesos, por lo que no es utilizable sin descargar el base desde Ollama.
+- Sin datos de sesgos, de contexto largo real mas alla de 8.192 tokens ni de consumo en GPU.
 
 ## Enlaces
 
-- Modelo en Hugging Face: https://huggingface.co/Thox-ai/ThoxKey-Micro-0.5B
-- Modelo base: https://huggingface.co/Qwen/Qwen2.5-0.5B-Instruct
-- Modelo publicado en Ollama: `Thox-ai/thoxkey-micro-0.5b` (referencia textual en la model card; no se proporciona URL directa)
-- No se han encontrado otros enlaces (papers, blogs, repos, demos) en la informacion disponible.
+- Repositorio Hugging Face: https://huggingface.co/Thox-ai/ThoxKey-Micro-0.5B
+- Repositorio activo equivalente: https://huggingface.co/Thox-ai/ThoxIOS-Micro-0.5B
+- Modelo en Ollama: https://ollama.com/thox-ai/thox-ios-micro-0.5b
+- Modelo en Ollama de este repositorio: Thox-ai/thoxkey-micro-0.5b (comando `ollama run Thox-ai/thoxkey-micro-0.5b`)
+- Modelo base: Qwen/Qwen2.5-0.5B-Instruct (tag de Ollama `qwen2.5:0.5b`, digest a8b0c51577010a279d933d14c2a8ab4b268079d44c5c8830c0a93900f1827c67)
+- Papers, blogs, repos adicionales o demos: no disponible en la informacion proporcionada

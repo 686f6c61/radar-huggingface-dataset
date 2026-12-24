@@ -2,98 +2,101 @@
 
 ## Resumen
 
-Qwen-Concept-27B-SmoothQuant-W8A8-v2 es una cuantizacion INT8 de tipo W8A8 (pesos y activaciones en 8 bits) del modelo Qwen-Concept-27B, desarrollado originalmente por inclusionAI. La publica el usuario Beling86 en Hugging Face bajo licencia Apache 2.0. El objetivo es reducir el coste de memoria y aumentar el throughput en inferencia sin degradar de forma apreciable la calidad del modelo original en BF16.
+Qwen-Concept-27B-SmoothQuant-W8A8-v2 es una cuantizacion de precision mixta W8A8 INT8 del modelo inclusionAI/Qwen-Concept-27B, publicada por el usuario Beling86. No es un modelo entrenado desde cero, sino un checkpoint derivado que aplica SmoothQuant combinado con GPTQ con conciencia de activaciones para reducir el peso en disco a unos 28 GB manteniendo la fidelidad de los logits respecto al modelo BF16 de referencia.
 
-El modelo base emplea una arquitectura hibrida de atencion lineal y atencion completa, con una cabeza de prediccion multi-token (MTP) para decodificacion especulativa. El checkpoint cuantizado conserva esa cabeza en un fichero separado (`model-mtp.safetensors`) y distribuye la cuantizacion de forma selectiva entre 400 capas lineales: 288 capas en W8A8 y 112 en W8A16, dejando en BF16 las capas mas sensibles (embeddings, `lm_head`, capas visuales y normalizaciones).
+El modelo base emplea una arquitectura hibrida de atencion lineal y atencion completa, e incluye una cabeza de prediccion multi-token (Multi-Token Prediction, MTP) que puede usarse como decodificacion especulativa nativa en vLLM. Esta orientado a generacion de texto conversacional y su interes practico radica en que permite servir un modelo de escala 27B en una unica GPU de 32 o 48 GB (Ampere, Ada u Hopper) con vLLM o SGLang, sin recurrir a cuantizacion de 4 bits.
 
-La relevancia de esta version radica en su fidelidad respecto al modelo BF16: segun la model card, alcanza un 97,10 % de acuerdo top-1 en el siguiente token y una divergencia KL media de 0,00726, con una perplejidad practicamente identica (26,6351 frente a 26,6141). Esta pensada para desplegarse en vLLM y SGLang sobre GPUs Ampere, Ada Lovelace y Hopper.
+La distribucion se publica en formato compressed-tensors, compatible con los motores de inferencia modernos, bajo licencia Apache-2.0. El recuento de parametros y la longitud de contexto del modelo base no aparecen verificados en la informacion disponible, por lo que se marcan como no disponibles salvo donde la model card proporciona datos concretos.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer hibrido (atencion lineal + atencion completa) con cabeza de prediccion multi-token (MTP) |
-| Parametros totales | 21.489.245.920 (segun safetensors) |
+| Arquitectura | Transformer hibrido: atencion lineal (GDN) y atencion completa, con cabeza MTP (Multi-Token Prediction) |
+| Parametros totales | no disponible (no verificado; el nombre del repo indica 27B) |
 | Parametros activos | no disponible (no se indica que sea MoE) |
-| Longitud de contexto | no disponible en la informacion proporcionada; el comando de vLLM recomendado usa `--max-model-len 32768` |
-| Tipos de cuantizacion | W8A8 INT8 (288 capas) y W8A16 INT8/BF16 (112 capas); embeddings, `lm_head`, capas visuales y normalizaciones en BF16 |
+| Longitud de contexto | no disponible en la model card; el ejemplo de despliegue usa --max-model-len 32768 |
+| Tipos de cuantizacion | W8A8 INT8 simetrico per-channel con activaciones dinamicas INT8 per-token; W8A16 INT8 con activaciones BF16; capas residuales en BF16 |
 | Idiomas soportados | no disponible |
-| Licencia | Apache 2.0 |
-| Formato de pesos | safetensors con formato `compressed-tensors` (compatible con vLLM y SGLang) |
+| Licencia | Apache-2.0 |
+| Formato de pesos | safetensors (compressed-tensors; incluye model-mtp.safetensors) |
 
 ## Arquitectura y entrenamiento
 
-El modelo base es un transformer hibrido que combina capas de atencion lineal con capas de atencion completa, e incorpora una cabeza de prediccion multi-token (MTP) para acelerar la decodificacion especulativa. La cuantizacion se aplica sobre 400 capas lineales: las proyecciones de atencion (`q_proj`, `k_proj`, `v_proj`, `o_proj`), las proyecciones MLP `gate_proj` y `up_proj`, y las proyecciones `linear_attn.in_proj_qkv` e `in_proj_z` se cuantizan en W8A8 con kernel `CutlassInt8ScaledMM`. Las capas `mlp.down_proj` y `linear_attn.out_proj` se mantienen en W8A16 con activaciones en BF16, ya que segun el autor concentran picos dinamicos de activacion en los primeros tokens y su cuantizacion eliminaria el 46 % del error total de la red.
+El checkpoint es una cuantizacion de precision mixta sobre el modelo base, no un entrenamiento nuevo. La arquitectura base es un transformer hibrido que combina capas de atencion lineal (con proyecciones `linear_attn.in_proj_qkv`, `linear_attn.in_proj_z`, `linear_attn.out_proj` y convoluciones `conv1d`) con capas de atencion completa. Ademas incorpora una cabeza de Multi-Token Prediction (`mtp.fc`, `mtp.layers.0`) empaquetada en un safetensors propio (`model-mtp.safetensors`).
 
-El pipeline de cuantizacion combina SmoothQuant y GPTQ secuencial con conciencia de activaciones. Primero se calculan los maximos de activacion por canal sobre 12 ventanas de calibracion (6144 tokens) que cubren dialogo multi-turno, generacion de codigo y prosa tecnica, y se resuelve el exponente de migracion optimo por capa mediante un objetivo MSE. Las escalas se pliegan en las LayerNorm, RMSNorm y proyecciones GDN previas sin alterar la equivalencia matematica del forward. Despues se aplica GPTQ secuencial con 256 secuencias de calibracion de 2048 tokens cada una (524.288 tokens en total), instalando pre-hooks dinamicos de activacion INT8 para que cada capa se adapte a las entradas cuantizadas de la capa anterior. Finalmente, la cabeza MTP se separa en `model-mtp.safetensors` con mapas de indices sincronizados.
+La cuantizacion se genero con Neural Magic `llm-compressor` en formato `compressed-tensors`. El reparto de precision es el siguiente: 288 modulos W8A8 (`q_proj`, `k_proj`, `v_proj`, `o_proj`, `gate_proj`, `up_proj`, `linear_attn.in_proj_qkv`, `linear_attn.in_proj_z`) usan INT8 simetrico per-channel con activaciones dinamicas INT8 por token; 112 modulos W8A16 (`mlp.down_proj`, `linear_attn.out_proj`) usan INT8 simetrico per-channel con activaciones BF16; y `embed_tokens`, `lm_head`, LayerNorms, `conv1d` y sesgos GDN permanecen en BF16.
+
+La fidelidad se midio sobre 24 ventanas de 512 tokens (12264 posiciones) frente a los logits de referencia del BF16 sin cuantizar, con un vocabulario de 248320 entradas: acuerdo top-1 del 97,10%, KLD medio de 0,00726 (mediana 0,00422, P99 0,0421), perplejidad 26,635 en BF16 frente a 26,614 tras cuantizar, P99.9 de KLD limitado a 0,1491 y deriva maxima de logits de 0,7987.
 
 ## Capacidades
 
-- Generacion de texto conversacional y de prosa tecnica, entrenado y calibrado sobre dialogos multi-turno, codigo y texto tecnico.
-- Razonamiento y generacion de codigo, segun la composicion del conjunto de calibracion descrito.
-- Decodificacion especulativa mediante la cabeza MTP incluida en `model-mtp.safetensors`.
-- Capacidades visuales potenciales: el checkpoint conserva modulos `visual.*` en BF16, aunque la model card no detalla su funcionamiento.
-- Inferencia de alto rendimiento en vLLM (version 0.28 o superior) y SGLang.
-- Compatibilidad con GPUs Ampere, Ada Lovelace y Hopper.
-- Soporte de tool calling y agentes: no disponible en la informacion proporcionada.
-- Capacidades multilingues: no disponible en la informacion proporcionada.
-- Modo de razonamiento extendido (thinking): no disponible en la informacion proporcionada.
+- Generacion de texto conversacional (`pipeline_tag: text-generation`, tag `conversational`).
+- Atencion hibrida con capas de atencion lineal que reducen el coste de memoria del KV cache frente a un transformer de atencion completa.
+- Decodificacion especulativa nativa mediante la cabeza MTP, configurable con `--speculative-config '{"method":"mtp","num_speculative_tokens":2}'` en vLLM.
+- Ejecucion nativa en vLLM (>= 0,28) y SGLang; el repositorio incluye los tags `vllm`, `sglang` y `endpoints_compatible`.
+- Compatible con cuantizacion de activaciones dinamicas por token, lo que simplifica el despliegue en produccion sin calibracion por lote.
+- Capacidades de codigo, razonamiento, matematicas, tool calling o vision: no disponibles en la informacion proporcionada.
+- Cobertura multilingue: no disponible.
 
 ## Casos de uso
 
-- Despliegue conversacional de alto throughput: el modelo puede servir chat multi-turno en vLLM con `--max-model-len 32768`, aprovechando la cuantizacion W8A8 para reducir el coste por token en GPUs Ampere y Ada.
-- Generacion de codigo en produccion: la calibracion incluye generacion de codigo y el checkpoint mantiene una perplejidad practicamente identica al BF16, lo que permite integrarlo en pipelines de asistencia a programadores sin reentrenamiento.
-- Servicio de inferencia con decodificacion especulativa: activando `--speculative-config '{"method":"mtp","num_speculative_tokens":2}'` se reduce la latencia de generacion en despliegues con SLO estrictos.
-- Sustitucion de un modelo BF16 en infraestructura limitada: al ocupar aproximadamente la mitad que el checkpoint original, permite ejecutar el modelo en GPUs con menos VRAM manteniendo el 97,10 % de acuerdo top-1.
-- Procesamiento de documentos tecnicos largos: con ventanas de hasta 32.768 tokens en la configuracion recomendada, sirve para resumir o extraer informacion de informes y manuales.
-- Evaluacion comparativa de tecnicas de cuantizacion: el repositorio incluye metricas de KLD, acuerdo top-1 y perplejidad frente a BF16, FP8 y RTN, lo que lo convierte en una referencia para estudiar el impacto de SmoothQuant + GPTQ.
-- Backend de agentes con tool calling: no disponible en la informacion proporcionada; la model card no confirma soporte de function calling.
+- Servicio de chat conversacional en una unica GPU: con unos 28 GB de pesos en disco, el modelo cabe en una A100 40/80 GB, RTX 6000 Ada 48 GB o RTX 5090 32 GB, lo que permite desplegar una conversacion de escala 27B sin tensor parallelism y con un ejemplo de contexto de 32k en vLLM.
+- Atendimiento con contexto largo en vLLM o SGLang: el ejemplo oficial fija `--max-model-len 32768`, adecuado para conversaciones multi-turno o resumen de documentos extensos siempre que la longitud real del modelo base lo permita (no verificada en la informacion disponible).
+- Despliegue en clúster de dos GPU de 24 GB: la model card indica `--tensor-parallel-size 2` para repartir el modelo en dos GPU consumer o workstation, lo que reduce el coste de la infraestructura frente a una GPU de 48 GB.
+- Generacion acelerada con MTP: activar la cabeza de Multi-Token Prediction como decodificacion especulativa puede mejorar el throughput en tareas de generacion larga, con coste adicional de memoria por la cabeza `model-mtp.safetensors`.
+- Migracion de un pipeline existente en BF16: el modelo conserva la API de transformers y el formato compressed-tensors, por lo que puede sustituir al checkpoint base sin cambiar el codigo de inferencia, solo el identificador del modelo.
+- Evaluacion comparativa de cuantizacion: el checkpoint incluye metricas de fidelidad (KLD, acuerdo top-1, PPL) frente a BF16, utiles como referencia en estudios de cuantizacion W8A8 en modelos de atencion hibrida.
 
 ## Benchmarks y rendimiento
 
-Resultados de fidelidad publicados en la model card (evaluacion con KLD sobre vocabulario completo y acuerdo top-1 frente a BF16, 12.264 posiciones, vocabulario de 248.320 tokens):
+No se han publicado resultados de benchmarks en la informacion disponible. La model card solo aporta metricas de fidelidad de la cuantizacion frente a la referencia BF16:
 
-| Checkpoint | Precision | Acuerdo top-1 | KLD media | KLD mediana | KLD P99 | Perplejidad |
-|---|---|---|---|---|---|---|
-| Qwen-Concept-27B (v2 SmoothQuant+GPTQ) | W8A8 / W8A16 | 97,10 % | 0,00726 | 0,00422 | 0,0421 | 26,635 → 26,614 |
-| Qwen-Concept-27B (v1 SmoothQuant baseline) | W8A8 / W8A16 | 90,99 % | 0,04503 | 0,02645 | 0,2667 | 26,635 → 27,097 |
-| Freaksterz Qwen3.8-27B SmoothQuant v3 | W8A8 / W8A16 | 96,90 % | 0,00556 | 0,00371 | 0,0385 | +0,003 Δln |
-| Qwen3.8-27B FP8 oficial (Block-128) | FP8 E4M3 | 96,90 % | 0,00584 | 0,00397 | 0,0410 | no disponible |
-| RTN W8A8 tipico (redondeo ingenuo) | W8A8 | ~84,0 % | ~0,1250 | ~0,0850 | ~0,6500 | +0,150 Δln |
+| Metrica | BF16 | W8A8 INT8 |
+|---|---|---|
+| Perplejidad | 26,635 | 26,614 |
+| KLD medio | referencia | 0,00726 |
+| KLD mediana | referencia | 0,00422 |
+| KLD P99 | referencia | 0,0421 |
+| KLD P99.9 (limitado) | referencia | 0,1491 |
+| Acuerdo top-1 siguiente token | 100% | 97,10% |
+| Deriva maxima de logits | 0 | 0,7987 |
 
-No se han publicado resultados en benchmarks estandar (MMLU, HumanEval, GSM8K) en la informacion disponible.
+Medicion realizada sobre 24 ventanas de 512 tokens (12264 posiciones), vocabulario de 248320 entradas.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: el repositorio ocupa 29,9 GB, por lo que se necesita al menos esa cantidad mas el espacio de cache KV; con `--gpu-memory-utilization 0.92` encaja en GPUs de 40 GB o mas.
-- GPUs recomendadas: A100 (Ampere), L40S y RTX 6000 Ada (Ada Lovelace), H100 y H200 (Hopper).
-- GPUs de consumo: el autor cita RTX 3090 y RTX 4090 como soportadas por los kernels; en una RTX 4090 de 24 GB el checkpoint completo no cabe sin offloading o cuantizacion adicional.
-- Opciones de despliegue: vLLM (version 0.28 o superior) y SGLang, ambos con soporte nativo del formato `compressed-tensors`.
-- Decodificacion especulativa: soportada mediante la cabeza MTP en vLLM con `--speculative-config`.
-- Latencia y throughput estimados: el autor afirma que el kernel `CutlassInt8ScaledMM` es 1,4 veces mas rapido que W8A16 en prefill y throughput con batching; no se publican cifras absolutas de tokens por segundo.
+- Peso en disco: aproximadamente 28 GB de pesos; tamano total del repositorio de 29,9 GB.
+- VRAM estimada: una GPU de 32 GB o 48 GB cubre los pesos; con cache KV y margen de trabajo se recomienda GPU de 40/48 GB para contexto largo. Con `--gpu-memory-utilization 0.92` en vLLM el modelo debe caber en ese presupuesto.
+- GPU recomendadas segun la model card: Ampere (RTX 3090, A10, A100), Ada (RTX 4090, L40S, RTX 6000 Ada) y Hopper (H100, H200). Para 32/48 GB cita RTX 5090 32 GB, RTX 6000 Ada 48 GB, A100 40/80 GB y CMP 170HX 64 GB.
+- Configuracion de dos GPU de 24 GB con `--tensor-parallel-size 2`.
+- Cabe en GPU consumer: si, en RTX 5090 de 32 GB; en RTX 4090 de 24 GB no cabe entera en una sola tarjeta, requiere tensor parallelism de 2 o mayor espacio de memoria.
+- Motores de despliegue: vLLM (>= 0,28), SGLang. No se menciona soporte de llama.cpp ni de Ollama en la informacion disponible.
+- Latencia y throughput estimados: no disponibles; unicamente hay la recomendacion de usar decodificacion especulativa con MTP (`num_speculative_tokens: 2`) para mejorar el rendimiento.
 
 ## Comparativa con modelos similares
 
-| Modelo | Precision | Parametros | Contexto | Acuerdo top-1 vs BF16 | Licencia | Disponibilidad |
-|---|---|---|---|---|---|---|
-| Qwen-Concept-27B-SmoothQuant-W8A8-v2 (este) | W8A8 / W8A16 | 21,49 B | no disponible (32.768 en config vLLM) | 97,10 % | Apache 2.0 | Hugging Face, vLLM, SGLang |
-| Qwen-Concept-27B (v1 SmoothQuant baseline) | W8A8 / W8A16 | no disponible | no disponible | 90,99 % | no disponible | Hugging Face |
-| Freaksterz Qwen3.8-27B SmoothQuant v3 | W8A8 / W8A16 | no disponible | no disponible | 96,90 % | no disponible | Hugging Face |
-| Qwen3.8-27B FP8 oficial (Block-128) | FP8 E4M3 | no disponible | no disponible | 96,90 % | no disponible | Hugging Face |
+| Modelo | Parametros | Contexto | Formato | Licencia | Disponibilidad |
+|---|---|---|---|---|---|
+| Qwen-Concept-27B-SmoothQuant-W8A8-v2 | no disponible (nombre indica 27B) | no disponible (ejemplo a 32768) | safetensors compressed-tensors W8A8 | Apache-2.0 | Hugging Face, vLLM y SGLang |
+| inclusionAI/Qwen-Concept-27B | no disponible | no disponible | safetensors BF16 | no disponible en la informacion proporcionada | Hugging Face |
+| ConceptCountry/qwen-concept-27b | no disponible | no disponible | no disponible | no disponible | Hugging Face |
 
 ## Limitaciones y advertencias
 
-- La model card no documenta sesgos conocidos del modelo base; al ser una cuantizacion, hereda los del Qwen-Concept-27B original.
-- Riesgo de alucinacion: no cuantificado en la informacion disponible; la perplejidad se mantiene estable, pero no se han evaluado tareas de factualidad.
-- Idiomas soportados: no especificados; la calibracion se realizo sobre dialogos, codigo y prosa tecnica sin detallar el reparto linguistico.
-- Longitud de contexto nativa: no confirmada; el valor de 32.768 tokens corresponde al comando de lanzamiento recomendado, no a una especificacion oficial del modelo base.
-- Restricciones de licencia: Apache 2.0 permite uso comercial, pero conviene verificar la licencia del modelo base inclusionAI/Qwen-Concept-27B antes de desplegarlo en produccion.
-- Requiere vLLM 0.28 o superior o SGLang; otros runners (llama.cpp, Ollama, TGI) no estan confirmados para este formato `compressed-tensors`.
-- El repositorio tiene 0 descargas y 0 likes en el momento de la consulta; no hay validacion independiente de las metricas publicadas por el autor.
-- La cabeza MTP debe cargarse desde `model-mtp.safetensors`; si se omite, se pierde la aceleracion por decodificacion especulativa.
+- Es una cuantizacion, no un modelo nuevo: conserva los sesgos y limitaciones del modelo base inclusionAI/Qwen-Concept-27B, que no se documentan en la información disponible.
+- Riesgo de alucinacion: no evaluado en la model card; la cuantizacion reduce el acuerdo top-1 al 97,10%, por lo que existe una pequeña degradacion frente a BF16.
+- El recuento de parametros del repo no esta verificado y no debe usarse para inferir el tamano de los pesos ni la VRAM; las cifras de peso y VRAM provienen de la model card del autor.
+- La longitud de contexto real del modelo base no se indica; los 32768 tokens del ejemplo de `vllm serve` son una configuracion de despliegue, no necesariamente el maximo soportado.
+- Idiomas soportados: no disponible; no hay garantia documentada de comportamiento multilingue.
+- Uso comercial permitido por la licencia Apache-2.0 del modelo; sin embargo, los terminos del modelo base y del dataset usado por el autor deben verificarse antes de produccion.
+- Requiere `--trust-remote-code` en vLLM, lo que implica ejecutar codigo remoto del repositorio.
+- Las metricas de fidelidad se obtuvieron en un conjunto limitado (24 ventanas de 512 tokens) y no cubren necesariamente todos los dominios de uso.
 
 ## Enlaces
 
 - Hugging Face: https://huggingface.co/Beling86/Qwen-Concept-27B-SmoothQuant-W8A8-v2
 - Modelo base: https://huggingface.co/inclusionAI/Qwen-Concept-27B
-- No se han encontrado papers, blogs, repositorios o demos adicionales en la informacion proporcionada.
+- Repositorio alternativo citado en la model card: https://huggingface.co/ConceptCountry/qwen-concept-27b
+- Formato compressed-tensors: https://huggingface.co/docs/transformers/main_classes/quantization
+- No se encontraron otros enlaces (papers, blogs, demos) en la informacion proporcionada.

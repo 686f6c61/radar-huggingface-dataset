@@ -2,85 +2,95 @@
 
 ## Resumen
 
-FastH3 es una familia de checkpoints y utilidades de inferencia optimizada para el modelo de generación de vídeo MiniMax-H3, desarrollada por NuvaLab en colaboración con el ecosistema FastVideo. NuvaLab es un equipo de infraestructura de IA (con ingenieros procedentes de Meta/Facebook AI Infra, OpenAI, Cursor, ByteDance y Anyscale) centrado en servir modelos de vídeo open-weight a gran escala. El repositorio `nuvalab/FastH3-Inference-and-ComfyUI` actúa como punto de entrada: no aloja pesos propios, sino que documenta y enlaza los checkpoints co-desarrollados que se descargan desde los repositorios upstream de FastVideo.
+NuvaLab × FastH3 es un repositorio de inferencia optimizada y nodos de ComfyUI para los modelos de generación de vídeo abiertos MiniMax H3 y FastH3, desarrollado por NuvaLab (equipo con ingenieros procedentes de Meta/Facebook AI Infra, OpenAI, Cursor, ByteDance y Anyscale). No es un modelo de pesos nuevo, sino un paquete de infraestructura que ofrece inferencia acelerada entre 5 y 10 veces sobre la familia MiniMax H3 / FastH3, junto con nodos V3 personalizados para ComfyUI, una API REST y un servidor MCP para agentes.
 
-El modelo base es MiniMax-H3, un generador de vídeo de MiniMaxAI sobre el que FastH3 aplica optimizaciones de inferencia acelerada (5-10x según el autor) manteniendo precisión completa BF16. La familia incluye variantes para ComfyUI con distintos formatos de cuantización (BF16, INT8, FP8, NVFP4), una versión "Omni" con audio sincronizado y referencia a vídeo-audio (Ref2VA), y una versión "Trim" podada a 42 bloques con muestreo de 8 pasos.
+El repositorio actúa como punto de entrada para ejecutar modelos de vídeo de precisión completa (BF16) sin degradación de calidad, ya sea en local mediante ComfyUI o en remoto a través de la plataforma alojada de NuvaLab, que declara más de 15.000 GPUs equivalentes a RTX 5090 programables. Los checkpoints oficiales se descargan desde los repositorios upstream de FastVideo y MiniMax, manteniendo los recuentos de descargas y checksums canónicos.
 
-La relevancia actual reside en que permite ejecutar generación de vídeo de alta calidad en hardware de consumo (RTX 50-series, RTX 4090) mediante cuantización agresiva y destilación de pasos, además de ofrecer API hospedada y un servidor MCP para integrar la generación de vídeo en agentes y pipelines. La licencia es MIT, lo que facilita el uso comercial.
+Es relevante ahora porque la generación de vídeo abierta con audio sincronizado (T2V, I2V, Ref2V) exige infraestructura de inferencia costosa, y este paquete reduce la barrera de acceso tanto para usuarios de ComfyUI sin GPU local como para desarrolladores que integran agentes mediante MCP.
 
-## Especificaciones tecnicas
+## Especificaciones técnicas
 
-| Parametro | Valor |
+| Parámetro | Valor |
 |---|---|
-| Arquitectura | no disponible (modelo de difusión para generación de vídeo, basado en MiniMax-H3) |
-| Parametros totales | no disponible |
-| Parametros activos | no disponible |
+| Arquitectura | no disponible (modelo de generación de vídeo MiniMax H3; detalles internos no especificados) |
+| Parámetros totales | no disponible |
+| Parámetros activos | no disponible |
 | Longitud de contexto | no disponible |
-| Tipos de cuantizacion | BF16, INT8 (ConvRot), FP8, NVFP4 (QAD) |
+| Tipos de cuantización | BF16, INT8 ConvRot, NVFP4 QAD, FP8 (según checkpoint upstream) |
 | Idiomas soportados | no disponible |
 | Licencia | MIT |
-| Formato de pesos | safetensors (checkpoints para ComfyUI); otros formatos no disponibles |
+| Formato de pesos | no disponible (checkpoints upstream en repositorios FastVideo/MiniMax) |
 
 ## Arquitectura y entrenamiento
 
-No se dispone de detalles sobre la arquitectura interna del modelo base MiniMax-H3 en la información proporcionada (número de parámetros, tipo de backbone, composición del dataset de entrenamiento o uso de RLHF). Lo que sí se documenta es la capa de optimización de FastH3: aceleración de inferencia de 5-10x mediante destilación de pasos (8-step sampling), poda de bloques (variante Trim con 42 bloques) y cuantización post-entrenamiento en INT8, FP8 y NVFP4 con QAD (Quantization-Aware Distillation). La variante Omni añade generación sincronizada de audio y vídeo con capacidad Ref2VA (referencia a vídeo-audio). El repositorio no incluye pesos propios: remite a los repositorios upstream de FastVideo para mantener checksums canónicos.
+La información disponible no describe la arquitectura interna del modelo MiniMax H3 ni de las variantes FastH3. Lo que sí se detalla es la variante Trim, que emplea un modelo podado a 42 bloques y 8 pasos de inferencia, disponible en cuantizaciones NVFP4, FP8, INT8 y BF16. Las variantes Omni añaden audio sincronizado y soporte Ref2VA (referencia a vídeo y audio), mientras que FastH3 V2 ofrece 8 pasos en BF16 e INT8 ConvRot para ComfyUI.
+
+No se especifican datos de entrenamiento (número de tokens, composición del dataset, uso de RLHF o DPO). La innovación técnica destacable del repositorio es la optimización de inferencia co-desarrollada por NuvaLab, que promete aceleraciones de 5 a 10 veces manteniendo precisión completa BF16, junto con nodos asíncronos de ComfyUI que incluyen almacenamiento BYOK sin fugas y protección de facturación con cancelación al interrumpir.
 
 ## Capacidades
 
-- Generación de vídeo a partir de texto (text-to-video) mediante el modelo base MiniMax-H3.
-- Generación sincronizada de audio y vídeo en la variante Omni.
-- Referencia a vídeo-audio (Ref2VA) en la variante Omni.
-- Muestreo acelerado de 8 pasos para reducir latencia de inferencia.
-- Integración con ComfyUI mediante checkpoints dedicados.
-- Servicio vía API REST y Agent MCP para pipelines de agentes.
-- Ejecución en precisiones reducidas (INT8, FP8, NVFP4) para hardware de consumo y datacenter.
-- No se documentan capacidades de texto, razonamiento, código, tool calling general ni multilingüismo; el foco es generación de vídeo.
+- Generación de vídeo texto a vídeo (T2V), imagen a vídeo (I2V) y referencia a vídeo (Ref2V).
+- Generación de audio nativo sincronizado con el vídeo en las variantes Omni.
+- Referencia multimodal dinámica mediante sockets en los nodos de ComfyUI.
+- Nodos asíncronos `MiniMax H3 Video (Nuva)` y `MiniMax H3 Turbo Video (Nuva)`.
+- Ejecución remota sin GPU local a través de la plataforma NuvaLab.
+- API REST para integración programática (modalidad en tiempo real y batch).
+- Servidor MCP y plugins para agentes e IDE (Claude, ChatGPT, Codex, Cursor, OpenClaw).
+- Inferencia acelerada 5–10× sobre la familia H3.
 
 ## Casos de uso
 
-- Generación de vídeo publicitario a partir de prompts de texto: el modelo produce clips mediante muestreo de 8 pasos, lo que reduce el coste por iteración en flujos creativos que requieren muchas variantes.
-- Creación de contenido para redes sociales con audio sincronizado: la variante Omni genera vídeo y audio alineados, útil para piezas cortas con narración o música.
-- Prototipado en ComfyUI: los checkpoints INT8/BF16 permiten a diseñadores montar grafos de generación de vídeo en estaciones con RTX 4090 o RTX 50-series sin infraestructura dedicada.
-- Integración en agentes mediante MCP: un agente puede solicitar la generación de un vídeo como herramienta y recibir el resultado vía API, habilitando flujos multi-paso (guion, storyboard, render).
-- Render por lotes en producción: la API batch con descuento del 50% sobre precio oficial encaja en pipelines que generan grandes volúmenes de clips de forma asíncrona.
-- Investigación en optimización de inferencia: la variante Trim (42 bloques, NVFP4/FP8/INT8/BF16) sirve para estudiar el compromiso entre poda, cuantización y calidad visual.
-- Despliegue en hardware Blackwell: la variante NVFP4 QAD está pensada para RTX 50-series y PRO 6000, permitiendo generación local de vídeo en GPU de consumo de gama alta.
+- Generación de vídeo publicitario sin hardware local: un equipo de marketing instala `comfyui-nuva` y lanza T2V o I2V desde ComfyUI sin GPU propia, delegando el cómputo en la API alojada de NuvaLab.
+- Vídeo con audio sincronizado para redes sociales: la variante Omni (FastH3-Omni-Comfy) genera audio y vídeo sincronizados en BF16 o INT8, adecuada para piezas cortas de contenido.
+- Integración en pipelines de agentes: mediante el servidor MCP y los plugins de Nuva-Lab/nuva-plugins, un agente puede solicitar generación de vídeo como herramienta desde Claude, Cursor o Codex.
+- Procesamiento por lotes a escala: la API batch con un 50 % de descuento permite renderizar grandes volúmenes de clips de forma asíncrona con protección de facturación.
+- Prototipado rápido en ComfyUI: los nodos V3 con cancelación al interrumpir permiten iterar sobre prompts y referencias sin incurrir en costes por trabajos abortados.
+- Despliegue en Blackwell o Ada/Hopper: los checkpoints NVFP4 QAD (RTX 50-series / PRO 6000) y FP8 (Ada/Hopper) permiten ejecución local en hardware de gama alta con precisión reducida controlada.
+- Evaluación de modelos abiertos de vídeo: los checkpoints Trim de 42 bloques y 8 pasos ofrecen una variante ligera para comparativas de calidad frente a BF16 completo.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible. El autor declara una aceleración de inferencia de 5-10x y precisión completa BF16 sin degradación, pero no se aportan métricas cuantitativas (FVD, CLIP score, latencia o throughput) en la información proporcionada.
+No se han publicado resultados de benchmarks en la información disponible. El único dato de rendimiento declarado es la aceleración de inferencia de 5–10× sobre MiniMax H3 / FastH3, sin cifras absolutas de latencia ni throughput.
 
 ## Requisitos de hardware
 
-- VRAM estimada: no disponible de forma numérica; depende de la variante (BF16 requiere más memoria que INT8, FP8 o NVFP4).
-- GPU recomendadas: RTX 5090-equivalent (la infraestructura hospedada usa 15.000+ unidades equivalentes), RTX 50-series y PRO 6000 para NVFP4; Ada/Hopper para FP8; RTX 4090 como opción de consumo para variantes cuantizadas.
-- Cabe en GPU de consumo: sí, según las variantes cuantizadas (INT8, FP8, NVFP4) y la versión Trim podada.
-- Opciones de despliegue: ComfyUI (checkpoints dedicados), API REST de NuvaLab, Agent MCP; no se documentan vLLM, llama.cpp, Ollama ni TGI para este modelo de vídeo.
-- Latencia y throughput: no disponibles; el autor menciona servicio en tiempo real y batch, pero sin cifras.
+- VRAM estimada para inferencia: no disponible (depende del checkpoint y la cuantización; BF16 completo requiere más memoria que INT8, FP8 o NVFP4).
+- GPU recomendadas: RTX 50-series / PRO 6000 para NVFP4 QAD; Ada / Hopper para FP8; RTX 5090 como referencia de la flota alojada de NuvaLab.
+- Cabe en GPU de consumo: sí, en RTX 50-series con NVFP4 QAD; el resto de combinaciones no está confirmado.
+- Opciones de despliegue: ComfyUI (nodos V3 `comfyui-nuva`), API REST de NuvaLab, servidor MCP para agentes. No se mencionan vLLM, llama.cpp, Ollama ni TGI.
+- Latencia y throughput estimados: no disponible; solo la aceleración relativa de 5–10×.
 
 ## Comparativa con modelos similares
 
-No disponible. La información proporcionada no incluye datos de parámetros, contexto ni rendimiento de modelos alternativos de generación de vídeo que permitan una comparación rigurosa.
+| Modelo | Tipo | Parámetros | Contexto | Licencia | Disponibilidad |
+|---|---|---|---|---|---|
+| NuvaLab × FastH3 (este repo) | Infraestructura de inferencia + nodos ComfyUI | no disponible | no disponible | MIT | Hugging Face + API alojada |
+| MiniMax-H3 (base) | Modelo fundacional de vídeo | no disponible | no disponible | no disponible | Hugging Face (MiniMaxAI) |
+| FastH3 V2 / Omni / Trim | Checkpoints optimizados de vídeo | no disponible | no disponible | no disponible | Hugging Face (FastVideo) |
+
+No se dispone de datos de parámetros, contexto ni rendimiento de los modelos comparables en la información proporcionada, por lo que la comparativa se limita a tipo, licencia y disponibilidad.
 
 ## Limitaciones y advertencias
 
-- No se documentan sesgos conocidos del modelo base ni del proceso de optimización.
-- Riesgo de alucinación visual: como generador de vídeo, puede producir contenido incoherente o no fiel al prompt; no hay métricas publicadas que lo cuantifiquen.
-- Limitaciones de idioma y contexto: no disponibles; el soporte multilingüe no está documentado.
-- La licencia MIT aplica al repositorio de NuvaLab; conviene verificar la licencia de los checkpoints upstream de FastVideo y de MiniMax-H3 antes de uso comercial.
-- El repositorio no aloja pesos: descargarlos de mirrors puede romper la integridad de checksums; el autor pide descargar de upstream.
-- Las variantes cuantizadas (INT8, FP8, NVFP4) pueden introducir degradación de calidad respecto a BF16 pese a la afirmación de "lossless" del servicio hospedado; no hay evaluación pública independiente.
-- Dependencia de ComfyUI para el flujo local; no se documentan integraciones con otros runtimes.
-- Fecha de creación del repositorio (2026-12-14) y ausencia de descargas/likes: ecosistema muy reciente, con poca validación comunitaria.
+- Este repositorio no contiene pesos de modelo, sino infraestructura de inferencia y nodos; los pesos deben descargarse de los repositorios upstream de FastVideo y MiniMax.
+- No se especifican sesgos conocidos ni riesgos de alucinación del modelo subyacente.
+- No se detallan limitaciones de idioma ni de longitud de contexto.
+- La licencia MIT aplica a este repositorio; las licencias de los checkpoints upstream (MiniMax-H3, FastH3) no se indican y deben verificarse antes de uso comercial.
+- El uso de la API alojada implica costes (con descuentos del 30 % en tiempo real y 50 % en batch) y dependencia de un proveedor externo.
+- El repositorio tiene 0 descargas y 0 likes en el momento de la consulta, lo que indica un proyecto reciente sin validación comunitaria todavía.
+- No hay benchmarks publicados que respalden las afirmaciones de aceleración 5–10× ni de calidad "lossless".
 
 ## Enlaces
 
-- Repositorio Hugging Face: https://huggingface.co/nuvalab/FastH3-Inference-and-ComfyUI
-- Web y API/MCP: https://nuvalab.ai
-- FastH3 V2 (ComfyUI): https://huggingface.co/FastVideo/FastVideo-FastH3-Comfy
-- FastH3 Omni (ComfyUI): https://huggingface.co/FastVideo/FastH3-Omni-Comfy
-- FastH3 Trim (ComfyUI): https://huggingface.co/FastVideo/FastVideo-FastH3-Trim-Comfy
-- FastH3 Omni NVFP4 QAD: https://huggingface.co/FastVideo/FastH3-Omni-NVFP4-QAD-Comfy
-- FastH3 Omni FP8: https://huggingface.co/FastVideo/FastH3-Omni-FP8-Comfy
-- MiniMax-H3 (base): https://huggingface.co/MiniMaxAI/MiniMax-H3
-- Pirate Face Seed Fleet: https://pirateface.co/nuvalab
+- Hugging Face: https://huggingface.co/nuvalab/FastH3-Inference-and-ComfyUI
+- Plataforma y claves API: https://platform.nuvalab.ai/dashboard/keys
+- Web de NuvaLab: https://nuvalab.ai
+- Nodos ComfyUI: https://github.com/Nuva-Lab/ComfyUI-Nuva
+- Plugins MCP para agentes: https://github.com/Nuva-Lab/nuva-plugins
+- Pirate Face: https://pirateface.co/nuvalab
+- Checkpoint FastH3 V2 ComfyUI: https://huggingface.co/FastVideo/FastVideo-FastH3-Comfy
+- Checkpoint FastH3 Omni ComfyUI: https://huggingface.co/FastVideo/FastH3-Omni-Comfy
+- Checkpoint FastH3 Trim ComfyUI: https://huggingface.co/FastVideo/FastVideo-FastH3-Trim-Comfy
+- Checkpoint FastH3 Omni NVFP4 QAD: https://huggingface.co/FastVideo/FastH3-Omni-NVFP4-QAD-Comfy
+- Checkpoint FastH3 Omni FP8: https://huggingface.co/FastVideo/FastH3-Omni-FP8-Comfy
+- Modelo base MiniMax-H3: https://huggingface.co/MiniMaxAI/MiniMax-H3

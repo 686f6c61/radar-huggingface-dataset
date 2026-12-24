@@ -2,106 +2,98 @@
 
 ## Resumen
 
-HeOCR oldprint-v1 es un modelo de reconocimiento óptico de caracteres (OCR) para Tesseract, distribuido como fichero `.traineddata`, especializado en hebreo impreso antiguo en escritura cuadrada: libros de los siglos XIX y principios del XX, y ediciones rabínicas. Lo desarrolla el proyecto HeOCR y se obtiene continuando el entrenamiento de HeOCR R7 (a su vez un fine-tune del modelo `heb` de tessdata_best) durante una pasada sobre 76.946 líneas anotadas.
+`HeOCR/heocr-oldprint-v1-tesseract-heb` es un modelo de reconocimiento de texto (OCR) para Tesseract 4/5 especializado en hebreo impreso antiguo en escritura cuadrada: libros del siglo XIX y principios del XX y ediciones rabínicas. Lo desarrolla HeOCR y se distribuye como un fichero `.traineddata` de 3.628.595 bytes, entrenado con Tesseract 5.5.3 en modo LSTM/CTC a nivel de linea; el analisis de maquetacion de pagina lo sigue haciendo Tesseract.
 
-El modelo no es una red neuronal independiente ni un transformer: es un reconocedor de líneas LSTM con CTC que se integra en el motor Tesseract 4/5, que se encarga del análisis de maquetación de la página. Su relevancia es práctica: mejora el modelo `heb` estándar en impresión antigua (CER de 16,75 % frente a 20,26 % en el conjunto de auditoría audit2) y está pensado como el paso de "impresión antigua" dentro del pipeline documental `heocr`, complementando a modern-v1 para documentos modernos.
+El modelo se obtiene por ajuste fino (fine-tune) de HeOCR R7, a su vez derivado del `heb.traineddata` de `tessdata_best`, y supone una pasada adicional de entrenamiento sobre 76.946 lineas etiquetadas con transcripciones humanas o editoriales, no con salidas de OCR. Resuelve un nicho concreto: el OCR de impresos hebreos historicos y rabinicos, donde los modelos genericos de Tesseract rinden peor, y actua como paso de "impreso antiguo" dentro del pipeline documental `heocr`.
 
-El fichero pesa 3.628.595 bytes, se publica bajo licencia Apache-2.0 y solo soporta hebreo. Es un modelo de nicho, con cero descargas y sin puntuación de test publicada: todas las cifras de la model card provienen de conjuntos de desarrollo.
+Es relevante para proyectos de digitalizacion de patrimonio bibliografico hebreo y como linea base de investigacion en OCR historico. Su rendimiento sobre un conjunto de evaluacion reservado de impreso antiguo y rabinico aun no se ha medido publicamente: la model card indica que HeOCR lo puntuara en una ejecucion registrada (P-hist, 22 libros reservados) y publicara el resultado en una nueva version de la ficha.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Reconocedor de lineas LSTM con CTC (Tesseract 4/5, motor LSTM, `--oem 1`); el layout de pagina lo resuelve Tesseract |
+| Arquitectura | LSTM con CTC a nivel de linea (motor de reconocimiento de Tesseract 4/5); la maquetacion de pagina la resuelve Tesseract |
 | Parametros totales | no disponible |
 | Parametros activos | no aplica (no es MoE) |
-| Longitud de contexto | no aplica (reconocimiento linea a linea, sin ventana de contexto) |
-| Tipos de cuantizacion | no disponible (formato `traineddata` de Tesseract, sin variantes de cuantizacion publicadas) |
-| Idiomas soportados | hebreo (`he`) unicamente |
-| Licencia | Apache-2.0 (Copyright (c) 2026 HeOCR maintainers) |
-| Formato de pesos | Tesseract LSTM `traineddata` (`heocr_oldprint_v1.traineddata`, 3.628.595 bytes, sha256 `f8090760b5b02d09cf4ddb435e7a5e34089f6f17cde9cfb6c67fd06c6f17ec02`) |
+| Longitud de contexto | no disponible (modelo OCR por linea, no hay ventana de contexto de LLM) |
+| Tipos de cuantizacion | no disponible (formato `traineddata` LSTM; no se documentan variantes cuantizadas) |
+| Idiomas soportados | hebreo (`he`) |
+| Licencia | Apache-2.0 (Copyright (c) 2026 HeOCR maintainers; ver LICENSE, NOTICE y NOTICE.r7) |
+| Formato de pesos | `heocr_oldprint_v1.traineddata` (Tesseract 4/5 LSTM, solo `--oem 1`, sin motor legacy), 3.628.595 bytes, sha256 `f8090760b5b02d09cf4ddb435e7a5e34089f6f17cde9cfb6c67fd06c6f17ec02` |
 
 ## Arquitectura y entrenamiento
 
-El modelo es un reconocedor de líneas LSTM entrenado con CTC, empaquetado en el formato `traineddata` de Tesseract. Se entrenó con Tesseract 5.5.3 (compilado desde su etiqueta upstream) y solo funciona con el motor LSTM (`--oem 1`), sin motor legacy. Parte de HeOCR R7 (`heocr_r7.traineddata`, sha256 `95faab81fba6fe57f854f973c1ccad2b0d1059fb951f34b17277385ceea8b303`), que a su vez es un fine-tune del `heb.traineddata` de tessdata_best en el commit `e12c65a` (Apache-2.0). El conjunto de caracteres es el de R7 sin cambios: el de `heb` estándar más el maqaf `־` y el guion largo `–`.
+El modelo es un reconocedor LSTM con funcion de perdida CTC que opera a nivel de linea. No incluye analisis de maquetacion: Tesseract segmenta la pagina y llama al reconocedor. Se entrena con Tesseract 5.5.3 (compilado desde su etiqueta upstream) y solo es compatible con el motor LSTM (`--oem 1`).
 
-El entrenamiento consistió en una pasada sobre 76.946 líneas en una lista barajada con semilla 20261130 (`phist_r7.list`): 22.910 líneas escaneadas reales de 4 libros de dominio público (escaneos de Internet Archive, etiquetados con la transcripción de Project Ben-Yehuda de la misma edición), 14.036 líneas escaneadas reales de 3 ediciones rabínicas (etiquetadas con textos de dominio público de Sefaria y el ebook #43740 de Project Gutenberg) y 40.000 líneas renderizadas de folletos digitales de leyes y reglamentos de Israel (Reshumot), etiquetadas con la capa de texto del editor y reproducidas para no perder la impresión moderna. Ninguna etiqueta es salida de OCR. No se documenta uso de RLHF ni DPO, algo que no aplica a este tipo de modelo.
+El entrenamiento continua desde HeOCR R7 (`heocr_r7.traineddata`, sha256 `95faab81fba6fe57f854f973c1ccad2b0d1059fb951f34b17277385ceea8b303`), que a su vez es un ajuste fino del `heb.traineddata` de `tessdata_best` en el commit `e12c65a`. La pasada de ajuste usa 76.946 lineas en una lista con orden aleatorio fijado (semilla 20261130): 22.910 lineas escaneadas de 4 libros de dominio publico (Internet Archive) etiquetadas con la transcripcion de Project Ben-Yehuda de la misma edicion; 14.036 lineas de 3 ediciones rabinicas etiquetadas con textos de dominio publico de Sefaria y del ebook #43740 de Project Gutenberg; y 40.000 lineas renderizadas a partir de folletos nativos digitales de leyes y reglamentos de Israel (Reshumot) etiquetadas con la capa de texto del editor, reintroducidas para no perder impreso moderno. Ninguna etiqueta procede de salida de OCR. El conjunto de caracteres es el de R7 sin cambios: el de `heb` de `tessdata_best` mas el maqaf (`־`) y la raya media (`–`).
+
+La seleccion del checkpoint se hizo por menor CER de pagina en `audit2`, un conjunto de desarrollo de 38 paginas de impreso antiguo procedentes de 13 libros leidos completos con `psm 3`, entre 20 candidatos (8 instantaneas, el mejor checkpoint de entrenamiento y el modelo final de este brazo y de un segundo brazo partido de `heb` de stock). Las figuras de `audit2` no se publican para no contaminar la evaluacion.
 
 ## Capacidades
 
-- Reconocimiento de texto hebreo impreso antiguo en escritura cuadrada sin niqqud: libros de los siglos XIX y principios del XX y ediciones rabínicas en tipo cuadrado.
-- OCR de página completa delegando la maquetación en Tesseract (los resultados de audit2 se obtuvieron con páginas completas a `--psm 3`).
-- Reconocimiento de líneas sueltas de impresión hebrea (evaluado a `--psm 7`).
-- Sustitución directa del modelo `heb` estándar o de HeOCR R7 en flujos Tesseract existentes.
-- Integración en el pipeline documental `heocr` como paso específico de impresión antigua.
-- Escritura del maqaf `־` (U+05BE) donde muchos textos usan `-`.
-- No soporta tool calling, function calling, agentes, razonamiento multi-paso, visión general, audio ni modo de pensamiento: es exclusivamente un motor de OCR.
+- Reconocimiento de texto en impresos hebreos antiguos en escritura cuadrada sin niqqud: libros del siglo XIX y principios del XX y ediciones rabinicas en tipo cuadrado.
+- OCR de lineas sueltas de hebreo impreso (`--psm 7`) y de paginas completas (`--psm 3`).
+- Uso como sustituto de `heb` de Tesseract o de R7 en tareas de impreso antiguo.
+- Integracion como paso de impreso antiguo en el pipeline documental `heocr` (que enruta el impreso antiguo a este modelo).
+- Linea base de investigacion para OCR de hebreo impreso historico.
+- No soporta: documentos de oficina modernos, formularios y tablas modernos (para eso existe `modern-v1`), escritura rashi u otras no cuadradas, escritura manual, niqqud, cantilacion, geresh (`׳`), gershayim (`״`), raya larga (`—`) ni letras latinas.
 
 ## Casos de uso
 
-- Digitalización de libros hebreos del siglo XIX y principios del XX: se pasa cada página escaneada a Tesseract con `--psm 3` y este `traineddata`, obteniendo una transcripción con un CER de desarrollo del 16,75 % en audit2, unos 3,5 puntos mejor que el modelo `heb` estándar.
-- Procesamiento de ediciones rabínicas en tipo cuadrado: el modelo se entrenó específicamente con 14.036 líneas de 3 ediciones rabínicas etiquetadas con textos de Sefaria y Gutenberg, por lo que cubre convenciones tipográficas de ese corpus.
-- Segmentación de pipelines documentales mixtos: en `heocr` se enruta la impresión antigua a este modelo y la moderna a modern-v1, de modo que un archivo con ambos tipos de material se procesa con el reconocedor adecuado por página o por región.
-- Investigación en OCR de hebreo histórico: sirve como línea base reproducible para impresión antigua, con registro de entrenamiento (`oldprint_v1_training_run.json`) y experimento publicado en `hocrsyngen/experiments/phist_v1/`.
-- Reconocimiento de líneas aisladas en herramientas de anotación o corrección: a `--psm 7` permite transcribir recortes de línea de libros antiguos para generar borradores que un revisor humano corrige después.
-- Migración de instalaciones Tesseract existentes: al ser un `traineddata` estándar, se coloca en el directorio de datos y se invoca con `-l heocr_oldprint_v1`, sin cambios en el código de integración más allá de la ruta y el nombre de idioma.
-- Extracción de texto de material de dominio público para corpus lingüísticos: al entrenarse solo con etiquetas de transcripciones humanas y textos de dominio público, encaja en proyectos que reutilizan obras libres de derechos.
+- Digitalizacion de fondo antiguo hebreo: catalogos y bibliotecas digitales que procesan libros escaneados del siglo XIX pueden pasar paginas completas a Tesseract con `-l heocr_oldprint_v1 --psm 3` y obtener texto con formato de escritura cuadrada, sin niqqud, que es la norma en esas ediciones.
+- Ediciones rabinicas (Talmud, comentarios, responsa): el modelo se entreno con 14.036 lineas de ediciones rabinicas etiquetadas con textos de Sefaria y Gutenberg, por lo que reconoce el tipo cuadrado rabinico mejor que un `heb` generico.
+- Pipeline de patrimonio documental con enrutado por tipo de impreso: `heocr` envia a este modelo las paginas de impreso antiguo y a `modern-v1` las de impreso moderno, evitando forzar un unico modelo para ambas distribuciones tipograficas.
+- Alineacion con transcripciones existentes: al estar entrenado con transcripciones de Project Ben-Yehuda y Sefaria, el texto generado se aproxima a las convenciones de esos corpus (con maqaf `־` donde otros textos ponen `-`, plegable si el destino usa ASCII).
+- Reconocimiento de lineas aisladas en herramientas de anotacion: con `--psm 7` sirve para etiquetado asistido de lineas sueltas recortadas de escaneos, reduciendo el trabajo manual en la creacion de nuevos corpus de impreso historico.
+- Linea base de investigacion: para comparar tecnicas de OCR historico en hebreo, el modelo ofrece un punto de referencia reproducible (fichero con sha256 publicado, lista de entrenamiento con semilla fijada y registro `oldprint_v1_training_run.json`).
+- Procesado de actas y reglamentos israelies en hebreo moderno impreso como efecto secundario: las 40.000 lineas renderizadas de Reshumot mantienen cierta cobertura de impreso moderno, aunque la propia ficha desaconseja usarlo para documentos de oficina modernos.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible. La model card indica explícitamente que no hay puntuación de test: el conjunto de test P-hist de HeOCR aún no tiene referencias. Las cifras siguientes son de conjuntos de desarrollo y deben tratarse como orientativas.
+No se han publicado resultados de benchmarks en la informacion disponible.
 
-| Conjunto | Metrica | oldprint-v1 | HeOCR R7 | `heb` estandar |
-|---|---|---|---|---|
-| audit2 (38 paginas de 13 libros, psm 3) | CER | 16,75 % | 18,33 % | 20,26 % |
-| 12 conjuntos de lineas de impresion real | CER | mejor que stock en los 12 (3,2 a 10,7 puntos) | mejor en 9 de 12 | referencia |
-| T4 (PDF escaneados con capa de texto erronea) | CER | 3,92 % | no disponible | 2,87 % |
-| T5 (PDF solo imagen) | CER | 5,13 % | no disponible | 4,22 % |
-| Tablas escaneadas | CER | 2,89 % | no disponible | 1,58 % |
-
-En audit2 el modelo fue seleccionado entre 20 candidatos, por lo que la cifra es optimista; frente al modelo estándar, el intervalo de confianza al 95 % sobre libros, −3,51 [−6,10, +0,30], todavía incluye 0.
+La model card indica explicitamente que el rendimiento no se ha medido aun sobre un conjunto reservado de impreso antiguo y rabinico. El unico resultado reservado mencionado es una prueba de impreso con puntos vocales (pointed print), que no se detalla numericamente y que muestra que el modelo no emite niqqud. Tampoco se publican las cifras de `audit2`, el conjunto de desarrollo usado para seleccionar el checkpoint.
 
 ## Requisitos de hardware
 
-- VRAM: no aplica; Tesseract ejecuta el reconocimiento en CPU y el fichero de modelo ocupa 3,6 MB en disco.
-- GPU: no necesaria. El modelo no está pensado para aceleración por GPU y la model card no documenta soporte CUDA.
-- GPU de consumo: irrelevante para este modelo; cualquier CPU moderna es suficiente.
-- Despliegue: Tesseract 4 o 5 (entrenado con 5.5.3), invocación `tesseract page.png out -l heocr_oldprint_v1 --tessdata-dir DIR --psm 3`, o mediante el pipeline `heocr` con `heocr --download-model heocr_oldprint_v1`. No hay soporte documentado para vLLM, llama.cpp, Ollama ni TGI, que no aplican a este formato.
-- Latencia y throughput: no disponibles en la información proporcionada.
-- Nota operativa: `--tessdata-dir` reemplaza el directorio de datos de Tesseract; los formatos de salida distintos de texto plano leen sus ficheros de configuración de `DIR/configs`, por lo que hay que enlazar esa carpeta o instalar el modelo en el directorio tessdata de la instalación.
+- VRAM: no disponible como dato publicado. El fichero `traineddata` ocupa 3.628.595 bytes (unos 3,6 MB), por lo que el modelo cabe holgadamente en memoria de cualquier maquina.
+- GPU recomendadas: no se documentan. Tesseract 5 puede compilarse con soporte de OpenCL para aceleracion en GPU, pero la ficha no especifica requisitos ni configuraciones probadas.
+- GPU de consumo: el modelo es lo bastante pequeno para ejecutarse en CPU; no se publican datos de latencia ni de throughput.
+- Despliegue: Tesseract 4 o 5 (entrenado con 5.5.3) con `--tessdata-dir DIR -l heocr_oldprint_v1`; el pipeline `heocr` con `heocr --download-model heocr_oldprint_v1` una vez registrado; codigo del motor en `HeOCR/heocr-engine`.
+- Caveat de despliegue: `--tessdata-dir` sustituye el directorio de datos de Tesseract, de modo que los formatos de salida distintos de texto plano necesitan que el directorio `configs` de la instalacion este enlazado en `DIR`, o bien colocar el `.traineddata` en el directorio tessdata de la instalacion y omitir `--tessdata-dir`.
 
 ## Comparativa con modelos similares
 
-| Modelo | Tipo | Idioma | Contexto | CER (desarrollo) | Licencia | Disponibilidad |
-|---|---|---|---|---|---|---|
-| HeOCR oldprint-v1 | LSTM CTC en Tesseract, impresion antigua | he | no aplica | 16,75 % en audit2 | Apache-2.0 | Hugging Face, 0 descargas |
-| HeOCR R7 | LSTM CTC en Tesseract, predecesor | he | no aplica | 18,33 % en audit2 | Apache-2.0 (heredada) | Hugging Face / Zenodo |
-| tessdata_best `heb` | LSTM CTC en Tesseract, generico | he | no aplica | 20,26 % en audit2 | Apache-2.0 | Repositorio tessdata_best |
-| HeOCR modern-v1 | LSTM CTC en Tesseract, impresion moderna | he | no aplica | mejor en T4/T5 y tablas que oldprint-v1 | Apache-2.0 | Hugging Face |
+| Modelo | Tipo | Tamano del fichero | Cobertura | Licencia | Estado |
+|---|---|---|---|---|---|
+| HeOCR oldprint-v1 (este modelo) | `traineddata` LSTM de Tesseract | 3.628.595 bytes | Hebreo impreso antiguo, cuadrado (siglos XIX-XX y rabinico) | Apache-2.0 | Publicado; evaluacion reservada pendiente |
+| HeOCR R7 (`heocr_r7.tesseract-heb`) | `traineddata` LSTM de Tesseract | no disponible | Hebreo impreso, base del que parte este modelo | no disponible en la informacion | Modelo base de este |
+| Tesseract `heb` de `tessdata_best` (commit `e12c65a`) | `traineddata` LSTM de Tesseract | no disponible | Hebreo impreso general | Apache-2.0 | Publico en `tesseract-ocr/tessdata_best` |
+| HeOCR `modern-v1` | `traineddata` LSTM de Tesseract | no disponible | Hebreo impreso moderno (oficina) | no disponible en la informacion | Recomendado para impreso moderno |
 
-La comparación con modelos transformer de OCR no es directa: oldprint-v1 es un componente de Tesseract, no un modelo de imagen a texto de extremo a extremo, y no se dispone de datos que permitan compararlo con esa familia.
+No se dispone de cifras comparativas de rendimiento entre estos modelos en la informacion proporcionada.
 
 ## Limitaciones y advertencias
 
-- No es apto para documentos de oficina modernos, formularios ni tablas: en los conjuntos sintéticos abiertos de HeOCR rinde peor que el `heb` estándar (T4 3,92 % frente a 2,87 %; T5 5,13 % frente a 4,22 %; tablas 2,89 % frente a 1,58 %). Para esos casos debe usarse modern-v1.
-- No reconoce escritura rashi ni otras escrituras no cuadradas; todas las líneas de entrenamiento son tipo cuadrado.
-- No reconoce manuscritos.
-- No reconoce niqqud (puntos vocálicos) ni cantilación; las etiquetas no los contienen.
-- No puede escribir determinados caracteres: geresh `׳`, gershayim `״`, raya `—` ni letras latinas. Las etiquetas de entrenamiento escribían `׳ ״` como `' "` y `—` como `–`.
-- Escribe el maqaf `־` (U+05BE) donde muchos textos usan `-`; hay que plegarlo si el texto de destino usa la forma ASCII.
-- No hay puntuación de test: todas las cifras son de desarrollo y la de audit2 es optimista por selección entre 20 candidatos; el intervalo de confianza frente al modelo estándar incluye 0.
-- Riesgo de alucinación y errores de transcripción: la model card advierte explícitamente contra la transcripción no supervisada y recomienda revisar la salida.
-- Sesgos: no documentados en la información proporcionada; al entrenarse con corpus históricos y rabínicos, la cobertura tipográfica fuera de esos dominios es incierta.
-- Licencia Apache-2.0 permite uso comercial, pero se heredan las obligaciones de atribución de tessdata_best y deben conservarse los ficheros LICENSE, NOTICE y NOTICE.r7.
-- Solo hebreo: no hay soporte multilingüe ni detección de idioma.
-- Modelo de nicho con cero descargas y cero likes: no hay validación comunitaria independiente.
+- Rendimiento no verificado en conjunto reservado: la model card advierte de que el modelo aun no se ha puntuado en un set reservado de impreso antiguo y rabinico; la eleccion se baso en `audit2`, un conjunto de desarrollo, y no se publican sus cifras.
+- No emite niqqud: el unico resultado reservado mencionado es una prueba de impreso con puntos vocales en la que la salida sale sin niqqud. Las etiquetas no contienen puntos vocales ni cantilacion.
+- No usar en documentos de oficina modernos, formularios ni tablas: para ese caso la ficha remite a `modern-v1`. El modelo se entreno y selecciono para impreso antiguo.
+- Escritura no cuadrada fuera de alcance: no reconoce escritura rashi ni otras variantes; todas las lineas de entrenamiento son de tipo cuadrado.
+- No reconoce escritura manual.
+- Caracteres que no puede escribir: geresh (`׳`), gershayim (`״`), raya larga (`—`) y letras latinas. En las etiquetas, `׳ ״` aparecian como `' "` y `—` como `–`.
+- Maqaf: escribe maqaf (`־`, U+05BE) donde muchos textos usan `-`; hay que plegarlo si el texto de destino emplea la forma ASCII.
+- Transcripcion no supervisada: la propia ficha recomienda revisar la salida.
+- Numero de descargas y likes en Hugging Face: 0 en el momento de la consulta; no hay senales de adopcion ni de validacion por terceros.
+- Sin resultados de benchmarks publicados: no hay evidencia cuantitativa publica de mejora frente a R7 o `heb` de Tesseract en el dominio objetivo.
+- Contexto y peso de datos: el entrenamiento se limita a 76.946 lineas, con lo que la cobertura de rarezas tipograficas del impreso antiguo puede ser parcial; la lista de entrenamiento y el registro de la ejecucion estan publicados para auditar esa composicion.
+- Licencia: Apache-2.0 con ficheros LICENSE, NOTICE y NOTICE.r7; revisar los avisos de terceros (incluido el de R7) antes de redistribuir.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/HeOCR/heocr-oldprint-v1-tesseract-heb
-- Modelo base HeOCR R7 (Zenodo): https://doi.org/10.5281/zenodo.24126449
-- tessdata_best `heb` (commit de referencia): https://github.com/tesseract-ocr/tessdata_best/tree/e12c65a915945e4c28e237a9b52bc4a8f39a0cec
-- Tesseract OCR: https://github.com/tesseract-ocr/tesseract
-- Pipeline HeOCR: https://github.com/HeOCR/heocr
-- Motor HeOCR: https://github.com/HeOCR/heocr-engine
-- Experimento phist_v1: https://github.com/HeOCR/hocrsyngen/tree/main/experiments/phist_v1
+- Modelo base HeOCR R7: https://doi.org/10.5281/zenodo.24126448
+- Tesseract: https://github.com/tesseract-ocr/tesseract
+- `tessdata_best` (modelo `heb` base, commit `e12c65a`): https://github.com/tesseract-ocr/tessdata_best/tree/e12c65a915945e4c28e237a9b52bc4a8f39a0cec
+- Pipeline `heocr`: https://github.com/HeOCR/heocr
+- Motor `heocr-engine`: https://github.com/HeOCR/heocr-engine
+- Experimento `experiments/phist_v1/`: https://github.com/HeOCR/hocrsyngen/tree/main/experiments/phist_v1

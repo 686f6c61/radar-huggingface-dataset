@@ -2,94 +2,94 @@
 
 ## Resumen
 
-TenGear GPT-2 es un modelo de generacion de texto de 162.373.248 parametros entrenado desde cero por el desarrollador independiente alexwmson mediante el paquete `tengear`, una implementacion en JavaScript/TypeScript publicada en npm. Se trata de una reproduccion a pequena escala del diseno GPT-2 (transformer causal con normalizacion previa, RoPE y embeddings no atados) pensada como ejercicio de entrenamiento end-to-end y como modelo base para experimentacion, no como un modelo de proposito general competitivo.
+TenGear-llm es un modelo de lenguaje de 162.373.248 parámetros con arquitectura GPT-2 (transformer decoder-only) desarrollado por alexwmson y entrenado con el paquete `tengear`, publicado en npm. Resuelve la generación de texto en inglés mediante un ajuste supervisado orientado a diálogo asistente sobre Smol-SmolTalk, partiendo de un preentrenamiento en FineWeb-Edu. Es relevante porque documenta de forma reproducible todo el pipeline —arquitectura, optimizador, currículo de batches y curvas de validación— y porque demuestra que un modelo de 162M puede entrenarse desde cero hasta obtener una pérdida de validación de 1,426 en datos de diálogo.
 
-El entrenamiento se divide en dos fases: un preentrenamiento de 2.000.000 de pasos sobre la muestra sample-10BT de FineWeb-Edu (aproximadamente 8.192 millones de tokens) y un ajuste supervisado posterior de 200.000 pasos sobre Smol-SmolTalk (819,2 millones de tokens), partiendo de los pesos de la fase anterior. El checkpoint publicado corresponde al paso 200.000 de la segunda fase, convertido de float32 a float16.
+El modelo cuenta con contexto de 1.024 tokens, vocabulario de 50.304 tokens con tokenizador BPE de GPT-2 y 12 capas con anchura 768 y 12 cabezas de atención. Se publica en safetensors en float16, convertido desde el checkpoint original en float32, con un tamaño de repositorio de 0,6 GB.
 
-Su relevancia es fundamentalmente didactica y de investigacion: demuestra que es posible ejecutar un pipeline completo de preentrenamiento y SFT con herramientas fuera del ecosistema Python habitual, y ofrece un modelo de 162M con contexto de 1.024 tokens que cabe en cualquier GPU de consumo. No obstante, sus capacidades estan muy limitadas por el tamano, el volumen de datos y la ventana de contexto, y solo esta entrenado en ingles. La licencia no esta declarada en el repositorio.
+Su interés actual es educativo y experimental: sirve como referencia de bajo coste para experimentar con preentrenamiento, ajuste supervisado y evaluación de modelos pequeños sin depender de infraestructura a gran escala, aunque sus capacidades son muy limitadas en comparación con modelos modernos.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer decoder-only (GPT-2), pre-norm residual con LayerNorm (ε = 1e-5) y GELU exacta |
+| Arquitectura | Transformer decoder-only tipo GPT-2 (pre-norm residual, LayerNorm ε = 1e-5, GELU exacto, RoPE sobre Q y K con θ = 10.000) |
 | Parametros totales | 162.373.248 |
-| Parametros activos | No aplica (modelo denso) |
+| Parametros activos | no disponible (no es MoE) |
 | Longitud de contexto | 1.024 tokens |
-| Tipos de cuantizacion | No disponible (pesos publicados en safetensors float16; no se documentan variantes GGUF ni cuantizaciones oficiales) |
-| Idiomas soportados | Ingles (en) |
-| Licencia | No disponible |
-| Formato de pesos | safetensors (float16, convertidos desde float32) |
+| Tipos de cuantizacion | no disponible (pesos publicados en float16) |
+| Idiomas soportados | inglés (`en`) |
+| Licencia | no disponible |
+| Formato de pesos | safetensors (float16, convertido desde float32) |
 
 ## Arquitectura y entrenamiento
 
-El modelo sigue la arquitectura GPT-2 clasica: 12 capas, ancho 768, 12 cabezas de atencion, vocabulario de 50.304 entradas y contexto de 1.024 tokens. La atencion usa proyecciones separadas con sesgo para Q, K, V y salida, con RoPE aplicado a Q y K (θ = 10.000, rotate-half sobre la dimension completa de cabeza). Los embeddings de entrada (`embed.table`) y la cabeza de salida no estan atados. La tokenizacion es byte-pair encoding de GPT-2, con el token 50256 como `<|endoftext|>` y los identificadores 50257-50303 sin uso. La inicializacion es normal con desviacion estandar 0,02, escalando las proyecciones residuales por 1/sqrt(2 × 12).
+El modelo sigue la arquitectura GPT-2: 12 capas, anchura 768, 12 cabezas de atención, vocabulario de 50.304 tokens con tokenizador BPE de GPT-2 (el token 50256 es `<|endoftext|>` y los ids 50257–50303 no se usan), embeddings no atados entre entrada y cabeza de salida, proyecciones Q, K, V y de salida separadas con sesgo, y RoPE aplicado a Q y K con θ = 10.000 en modo rotate-half sobre la dimensión completa de cabeza. La inicialización es normal con desviación estándar 0,02 y las proyecciones residuales escaladas por 1/sqrt(2 × 12).
 
-El preentrenamiento uso AdamW (β₁ = 0,9, β₂ = 0,95, ε = 1e-8, weight decay 0,01) con pico de learning rate 6e-4, 10.000 pasos de warmup y decaimiento coseno hasta 6e-5, sobre lotes de 4 secuencias de 1.024 tokens con acumulacion de gradientes variable por trimestre ([8, 16, 32, 64]). La fase de ajuste supervisado reinicio el estado del optimizador y el scheduler, con pico 6e-5, 4.000 pasos de warmup, decaimiento hasta 6e-6 y acumulacion fija de 8. La perdida de SFT se calcula solo sobre tokens del asistente, excluyendo cabeceras de rol, texto de usuario y saltos de linea entre turnos. No se documenta RLHF ni DPO.
+El entrenamiento se realizó en dos fases con AdamW (β₁ = 0,9, β₂ = 0,95, ε = 1e-8, weight decay 0,01) y batch de 4 secuencias de 1.024 tokens con acumulación de gradientes. La fase de preentrenamiento usó FineWeb-Edu sample-10BT (shards 000–012 como tren, shard 013 como validación) durante 2.000.000 pasos, aproximadamente 8.192 millones de tokens, con learning rate máximo 6e-4, warmup de 10.000 pasos y decaimiento coseno hasta 6e-5; la acumulación siguió el currículo [8, 16, 32, 64]. La fase de ajuste supervisado partió de esos pesos (reinicando el estado de AdamW y el scheduler) y usó el split de tren de Smol-SmolTalk durante 200.000 pasos, 819,2 millones de tokens, con learning rate máximo 6e-5, warmup de 4.000 pasos y decaimiento coseno hasta 6e-6; la pérdida se calcula solo sobre tokens de asistente, excluyendo cabeceras de rol, texto de usuario y saltos de línea. No se menciona RLHF ni DPO.
 
 ## Capacidades
 
-- Generacion de texto autoregresiva en ingles, con formato de conversacion aprendido: el modelo produce texto tras la marca `assistant` y tiende a cerrar el turno por si mismo.
-- Seguimiento de instrucciones basicas y respuestas conversacionales de un solo turno, adquiridas mediante el ajuste sobre Smol-SmolTalk.
-- Continuacion de texto libre y generacion condicionada por prompt.
-- No dispone de soporte documentado de tool calling ni function calling.
-- No dispone de capacidades de agente ni de razonamiento multi-paso estructurado.
-- No dispone de modo de razonamiento explicito (thinking mode), vision ni audio.
-- Multilingue: no, unicamente ingles.
-- Ventana de contexto muy reducida (1.024 tokens), lo que limita el dialogo multi-turno largo.
+- Generación de texto en inglés con continuación de secuencias y ventana de 1.024 tokens.
+- Diálogo de turno único estructurado con cabeceras `user` / `assistant`; el modelo está entrenado para cerrar el turno por sí mismo con `<|endoftext|>`.
+- Finalización de texto libre y tareas ligeras de continuación, condicionadas por la calidad del prompt.
+- No dispone de tool calling ni function calling documentados.
+- No dispone de capacidades de agente ni de razonamiento multi-paso documentadas.
+- Capacidad multilingüe: únicamente inglés.
+- Sin modo de pensamiento, visión, audio ni otras modalidades.
 
 ## Casos de uso
 
-- Prototipado de pipelines de entrenamiento: sirve como referencia reproducible para validar la implementacion `tengear` y comparar curvas de perdida frente a las publicadas (2,934 en FineWeb-Edu y 1,423 en Smol-SmolTalk).
-- Experimentacion academica con modelos pequenos: util para estudiar el efecto del preentrenamiento en datos educativos filtrados (FineWeb-Edu) seguido de SFT, con un coste computacional bajo.
-- Generacion de texto de relleno o sintetico en ingles para pruebas de sistemas downstream (formularios, maquetas, tests de UI) donde no se requiere precision factual.
-- Chatbot de demostracion en local: con 162M de parametros en float16 (unos 0,3 GB) se puede ejecutar en CPU o en cualquier GPU de consumo para demos de formato conversacional.
-- Base para fine-tuning especifico de dominio en ingles: al ser un checkpoint denso de 12 capas, se puede adaptar con LoRA en una sola GPU para tareas acotadas como clasificacion generativa o resumen de textos cortos.
-- Ensenanza de arquitecturas transformer: el modelo card documenta forma, inicializacion, optimizador y schedule con suficiente detalle para usarlo como caso de estudio en cursos.
+- Experimentación educativa con entrenamiento desde cero: el modelo permite reproducir todo el pipeline (datos, hiperparámetros y curvas) en un único GPU, lo que lo hace adecuado para cursos o laboratorios de formación de LLM.
+- Pruebas de infraestructura de inferencia: sirve como modelo de juguete para validar despliegues con `llama.cpp`, vLLM o similares antes de escalar a modelos mayores, dado su tamaño de 0,6 GB.
+- Generación de texto de ejemplo en demos y prototipos: con 162M de parámetros y pesos en float16, se puede ejecutar en portátiles o GPUs de consumo para demostrar pipelines de generación.
+- Evaluación de técnicas de ajuste supervisado: al estar entrenado sobre Smol-SmolTalk con pérdida restringida a tokens de asistente, es un caso de referencia para comparar estrategias de SFT en modelos pequeños.
+- Base para fine-tuning específico de dominio en inglés: su tamaño reducido permite experimentar con LoRA o ajuste completo sobre corpus pequeños sin gran coste de cómputo.
+- Benchmarking de cuantización: al ser un GPT-2 estándar de 162M, permite medir el impacto de cuantizaciones (INT8, INT4) en perplejidad y calidad de generación frente a la referencia float16.
 
 ## Benchmarks y rendimiento
 
-| Fase | Tokens | Perdida de validacion | HellaSwag (validacion completa) |
+| Etapa | Tokens | Validation loss | HellaSwag |
 |---|---|---|---|
 | FineWeb-Edu | 8.192 millones | 2,934 | 0,319 |
-| Smol-SmolTalk | 819,2 millones | 1,423 | 0,317 |
+| Smol-SmolTalk | 819,2 millones | 1,426 | 0,311 |
 
-La perdida de validacion en FineWeb-Edu es next-token loss sobre el shard 013 (slice reservado de sample-10BT); en Smol-SmolTalk es perdida sobre tokens del asistente en el split de test oficial. La columna HellaSwag corresponde al conjunto completo de validacion; las curvas registradas cada 10.000 pasos usan una muestra de 512 ejemplos. No se han publicado resultados de MMLU, GSM8K, HumanEval ni otros benchmarks en la informacion disponible.
+La pérdida de validación de FineWeb-Edu es next-token loss sobre el shard 013 (porción reservada de sample-10BT). La de Smol-SmolTalk es pérdida sobre tokens de asistente en el split de test oficial. Las métricas de HellaSwag corresponden al conjunto de validación completo. Las curvas publicadas se registraron cada 10.000 pasos sobre 512 ejemplos (media de los primeros 100 batches, 409.600 tokens).
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: aproximadamente 0,3 GB en float16 para los pesos; en la practica, menos de 1 GB contando activaciones y cache KV para 1.024 tokens.
-- GPU recomendadas: cualquier GPU con al menos 1-2 GB de memoria; funciona en GTX 1050 Ti, RTX 3050, RTX 4090, A100 o H100 sin aprovechar su capacidad.
-- Cabe holgadamente en GPU de consumo, e incluso en CPU para inferencia de baja concurrencia.
-- Opciones de despliegue: al publicarse solo en safetensors, requiere un runtime que cargue pesos Hugging Face (PyTorch/Transformers con `trust_remote_code` no necesario, o vLLM/TGI si el modelo es compatible con la arquitectura GPT-2). No hay conversion oficial a GGUF, por lo que llama.cpp u Ollama requeririan conversion manual.
-- Latencia y throughput: no disponibles en la informacion proporcionada; por tamano, se espera un throughput alto en GPU moderna, pero no hay cifras publicadas.
+- Inferencia en float16: alrededor de 0,32 GB de pesos (162M × 2 bytes), más activaciones y caché KV; en la práctica cabe en cualquier GPU con 1–2 GB de VRAM libre.
+- GPU recomendadas: no requiere GPU dedicada; funciona en CPU, en GPUs integradas y en cualquier GPU de consumo (RTX 3060, RTX 4090, etc.).
+- Cabe en consumer GPU sin problema; también en Apple Silicon y en Raspberry Pi con suficiente RAM.
+- Opciones de despliegue: `llama.cpp` (previa conversión a GGUF), `transformers` de Hugging Face, y en general cualquier runtime que soporte safetensors; no hay datos de compatibilidad con vLLM, Ollama o TGI publicados.
+- Latencia y throughput: no disponibles en la información proporcionada.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Licencia | Disponibilidad | Notas |
-|---|---|---|---|---|---|
-| TenGear GPT-2 | 162,37 M | 1.024 | No disponible | Hugging Face (safetensors) | Entrenado con `tengear` (JS/TS); solo ingles; HellaSwag 0,319 |
-| GPT-2 small (OpenAI) | 124 M | 1.024 | MIT | Hugging Face, multiples runtimes | Referencia historica; ampliamente soportado en llama.cpp, vLLM, etc. |
-| SmolLM-135M (Hugging Face) | 135 M | 2.048 | Apache 2.0 | Hugging Face, GGUF, Ollama | Entrenado con datos web curados; soporte multilingue parcial |
-| Pythia-160M (EleutherAI) | 160 M | 2.048 | Apache 2.0 | Hugging Face | Enfoque de investigacion con checkpoints intermedios publicados |
+| Modelo | Parámetros | Contexto | Licencia | Disponibilidad |
+|---|---|---|---|---|
+| TenGear-llm (este) | 162.373.248 | 1.024 | no disponible | Hugging Face, 0 descargas, 1 like |
+| GPT-2 base (OpenAI) | 124M | 1.024 | MIT (según fuente original, no verificada aquí) | Ampliamente disponible |
+| SmolLM-135M (Hugging Face) | 135M | 2.048 (según su model card, no verificada aquí) | Apache 2.0 (según su model card, no verificada aquí) | Ampliamente disponible |
+| MobileLLM-125M (Meta) | 125M | 2.048 (según su model card, no verificada aquí) | Licencia de Meta (no verificada aquí) | Disponible en Hugging Face |
 
-La comparacion de rendimiento directo no esta disponible porque TenGear solo publica HellaSwag; no se han divulgado resultados de MMLU, ARC ni otros conjuntos que permitan situarlo frente a GPT-2 small, SmolLM-135M o Pythia-160M.
+Los datos de los modelos comparables no proceden de la información proporcionada en esta ficha y deben verificarse en sus respectivas model cards. No se dispone de comparativas de rendimiento (benchmarks) entre TenGear-llm y estos modelos en los datos disponibles.
 
 ## Limitaciones y advertencias
 
-- Modelo de 162M de parametros entrenado con unos 9.000 millones de tokens en total: la calidad factual y la coherencia en textos largos seran limitadas, con alta propension a alucinaciones.
-- Ventana de contexto de 1.024 tokens: no admite documentos largos ni conversaciones multi-turno extensas; el historial se trunca rapidamente.
-- Solo entrenado en ingles; el rendimiento en castellano u otros idiomas sera deficiente.
-- No se documenta la licencia, por lo que no se puede asumir permiso para uso comercial; es necesario contactar con el autor antes de cualquier despliegue productivo.
-- El ajuste SFT se hizo exclusivamente sobre Smol-SmolTalk, un dataset pequeno y sintetico; el modelo puede reproducir sesgos presentes en FineWeb-Edu y en las respuestas generadas por el modelo profesor de Smol-SmolTalk.
-- El formato conversacional depende de marcas literales (`user`, `assistant`); prompts fuera de ese esquema degradan la calidad de la respuesta.
-- No hay garantias de soporte en frameworks de inferencia estandar (vLLM, TGI) ni conversiones a GGUF; la integracion requiere verificacion manual.
-- El repositorio tiene 0 descargas y 1 like, sin validacion externa de la comunidad; tratarlo como artefacto experimental, no como modelo listo para produccion.
+- Licencia no disponible: no se puede confirmar si se permite uso comercial; debe contactarse con el autor antes de cualquier uso en producción.
+- Modelo de 162M parámetros: la calidad de generación es limitada y la pérdida de validación de 1,426 en diálogo indica un ajuste a un corpus pequeño (Smol-SmolTalk), con riesgo alto de alucinación y de respuestas genéricas o incoherentes.
+- Contexto de 1.024 tokens: insuficiente para conversaciones largas, documentos o razonamiento multi-paso.
+- Solo inglés: no soporta otros idiomas.
+- Sin tool calling, agentes ni capacidades multimodales.
+- Entrenado con solo 8.192 millones de tokens en preentrenamiento, muy por debajo de los regímenes modernos; HellaSwag de 0,311–0,319 está cerca del azar (0,25), lo que refleja un conocimiento del mundo muy limitado.
+- El modelo está ajustado para generar texto tras la cabecera `assistant` y terminar con `<|endoftext|>`; usarlo fuera de ese formato de prompt puede producir salidas degeneradas.
+- El repositorio tiene 0 descargas y 1 like, sin señales de mantenimiento o validación comunitaria.
+- Los ids de vocabulario 50257–50303 están sin usar; herramientas que asuman un vocabulario de 50.257 tokens pueden requerir ajustes.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/alexwmson/TenGear-llm
 - Paquete `tengear` en npm: https://www.npmjs.com/package/tengear
 - Repositorio de scripts de entrenamiento: https://github.com/ten-gear/llmtraining
-- Dataset de preentrenamiento FineWeb-Edu: https://huggingface.co/datasets/HuggingFaceFW/fineweb-edu
-- Dataset de ajuste supervisado Smol-SmolTalk: https://huggingface.co/datasets/HuggingFaceTB/smol-smoltalk
+- Dataset FineWeb-Edu: https://huggingface.co/datasets/HuggingFaceFW/fineweb-edu
+- Dataset Smol-SmolTalk: https://huggingface.co/datasets/HuggingFaceTB/smol-smoltalk

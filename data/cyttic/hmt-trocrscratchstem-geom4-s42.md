@@ -2,89 +2,88 @@
 
 ## Resumen
 
-El modelo `cyttic/hmt-trocrscratchstem-geom4-s42` es un modelo de reconocimiento de texto manuscrito (HTR, *Handwritten Text Recognition*) publicado por el autor cyttic en Hugging Face. Se trata de un checkpoint concreto dentro de un estudio de aumento de datos (*augmentation study*) denominado `htr-metrics-transfer`, en el que se entrena un modelo de tipo TrOCR desde cero (*scratch*) con una configuración de aumento geométrico (`geom4`) y una semilla fija (42). El modelo resuelve la transcripción de imágenes de texto manuscrito a secuencia de caracteres, empleando una cabeza CTC y decodificación voraz (*greedy*) sin modelo de lenguaje externo.
+`cyttic/hmt-trocrscratchstem-geom4-s42` es un modelo de reconocimiento de texto manuscrito (HTR, Handwritten Text Recognition) publicado por el usuario cyttic en Hugging Face. Se trata de un modelo de la familia TrOCR entrenado desde cero ("scratch") sobre un conjunto de datos de escritura manuscrita en hebreo, con cabecera de decodificacion CTC y un esquema de aumentacion de datos denominado "geom4". Forma parte de un estudio de comparacion de aumentaciones ("htr-metrics-transfer") identificado por la semilla 42.
 
-Con 24.928.588 parámetros y un tamaño de repositorio de 0,1 GB, es un modelo compacto orientado a experimentación y a la evaluación de la transferencia de métricas de HTR bajo distintas políticas de aumento de datos. Está entrenado sobre el conjunto `cyttic/hhd-optionb-split` (partición de entrenamiento excluyendo los escritores de desarrollo) y evaluado sobre el test HHD Option-B, donde reporta un CER de 0,0652 y un WER de 0,2997.
-
-Su relevancia es acotada y experimental: no es un modelo de propósito general ni un asistente conversacional, sino un artefacto de investigación para reproducir y comparar resultados de HTR. La licencia MIT y el formato safetensors facilitan su reutilización, aunque la ausencia de pipeline declarado y de documentación adicional limita su adopción directa en producción.
+El modelo ocupa aproximadamente 0,1 GB en el repositorio y contiene 24.928.588 parametros de pesos. Su licencia es CC BY-NC-SA 4.0, lo que restringe el uso comercial. Su relevancia es limitada a un nicho muy concreto: investigacion en reconocimiento de escritura manuscrita en hebreo y experimentacion con tecnicas de aumentacion de datos, no como modelo de proposito general.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | TrOCR (transformer encoder-decoder) entrenado desde cero, con cabeza CTC |
+| Arquitectura | TrOCR (encoder-decoder tipo transformer para vision y texto) con decodificacion CTC |
 | Parametros totales | 24.928.588 |
-| Parametros activos | no disponible (no es MoE) |
+| Parametros activos | no disponible (no es un modelo MoE) |
 | Longitud de contexto | no disponible |
-| Tipos de cuantizacion | no disponible |
+| Tipos de cuantizacion | no disponible; el repo contiene pesos en safetensors (se asume fp32) |
 | Idiomas soportados | he (hebreo) |
-| Licencia | MIT |
+| Licencia | cc-by-nc-sa-4.0 |
 | Formato de pesos | safetensors |
 
 ## Arquitectura y entrenamiento
 
-El modelo sigue la familia TrOCR, es decir, una arquitectura transformer con encoder de visión y decoder de texto, aunque en este caso se ha entrenado desde cero (*scratch*) en lugar de partir de un checkpoint preentrenado. La model card indica el uso de una cabeza CTC y decodificación voraz sin modelo de lenguaje, lo que sugiere una variante de reconocimiento secuencial con alineamiento CTC sobre las representaciones del encoder.
+El modelo sigue la arquitectura TrOCR, orientada a reconocimiento de texto en imagenes, pero con decodificacion CTC en lugar de decodificacion autoregresiva clasica. El entrenamiento se realizo desde cero ("scratch") sobre el split de entrenamiento del dataset `cyttic/hhd-optionb-split`, excluyendo los escritores de dev. Se aplico una aumentacion de datos etiquetada como "geom4" y se fijo la semilla 42.
 
-El entrenamiento se realizó sobre la partición de entrenamiento del conjunto `cyttic/hhd-optionb-split`, excluyendo los escritores reservados para desarrollo. La configuración experimental corresponde al aumento geométrico `geom4` con semilla 42, dentro del estudio `htr-metrics-transfer`. No se dispone de información sobre el número de tokens de entrenamiento, la composición exacta del dataset ni el uso de RLHF/DPO; los detalles adicionales se remiten a un fichero `results.json` no incluido en la información disponible.
+El autor reporta resultados sobre el conjunto de prueba HHD Option-B con decodificacion greedy y sin modelo de lenguaje externo: CER de 0,0652 y WER de 0,2997. Los detalles experimentales se remiten a un fichero `results.json` que no esta reproducido en la model card. No se indican el numero de tokens de entrenamiento, la composicion exacta del dataset, la resolucion de las imagenes ni detalles del preprocesado.
 
 ## Capacidades
 
-- Reconocimiento de texto manuscrito (HTR) en hebreo: transcribe imágenes de escritura manual a secuencia de caracteres.
-- Decodificación CTC voraz (*greedy*) sin modelo de lenguaje externo, lo que simplifica el pipeline de inferencia.
-- Entrenamiento desde cero (*scratch*), orientado a estudiar la transferencia de métricas bajo distintas políticas de aumento de datos.
-- Soporte de tool calling / function calling: no disponible.
-- Soporte de agentes y razonamiento multi-paso: no disponible.
-- Capacidades multilingües: limitadas al hebreo según la etiqueta `language: he`.
-- Capacidades especiales (thinking mode, visión general, audio): no disponibles; la visión se limita a la entrada de imágenes para HTR.
+- Reconocimiento de texto manuscrito en imagenes en hebreo (HTR).
+- Decodificacion CTC greedy sin modelo de lenguaje externo.
+- Salida de transcripcion a nivel de caracter (CER) y palabra (WER) evaluada en el paper del autor.
+- No dispone de capacidades de generacion de texto libre, razonamiento, codigo, matematicas ni tool calling.
+- No es multimodal en sentido amplio: solo procesa imagen de texto manuscrito y produce transcripcion.
 
 ## Casos de uso
 
-- Digitalización de manuscritos en hebreo: el modelo transcribe imágenes de texto manuscrito a texto plano, adecuado para archivos históricos o documentos escaneados en ese idioma.
-- Reproducción de experimentos de HTR: sirve como checkpoint de referencia para replicar el estudio `htr-metrics-transfer` con la configuración `geom4` y semilla 42.
-- Evaluación comparativa de aumentos de datos: al ser un artefacto de un estudio de *augmentation*, permite comparar CER y WER frente a otras configuraciones del mismo autor.
-- Investigación en reconocimiento de escritura: útil para analizar el comportamiento de un TrOCR entrenado desde cero con cabeza CTC y decodificación sin LM.
-- Prototipado de pipelines de OCR manuscrito: su tamaño compacto (0,1 GB) facilita pruebas rápidas en entornos con recursos limitados.
-- Benchmarking de métricas de transferencia: permite medir la degradación o mejora de CER/WER al cambiar la política de aumento geométrico.
+- Digitalizacion de archivos manuscritos en hebreo: el modelo puede transcribir lineas o fragmentos de documentos historicos o administrativos en hebreo, con una tasa de error de caracteres en torno al 6,5 % en el conjunto de prueba reportado.
+- Investigacion en aumentacion de datos HTR: sirve como punto de comparacion para medir el efecto de la aumentacion "geom4" frente a otras configuraciones del mismo estudio (misma arquitectura, semilla y dataset).
+- Pipeline de evaluacion de modelos TrOCR: util como baseline reproducible (semilla 42) para validar metricas CER/WER frente a otros modelos o checkpoints.
+- Prototipado de OCR manuscrito en entornos de investigacion: su tamano reducido (0,1 GB) facilita cargarlo y ejecutar experimentos en una GPU de gama media.
+- Analisis de sensibilidad a escritores: al haberse excluido los escritores de dev del entrenamiento, sirve para estudiar generalizacion a escritores no vistos.
+- Pruebas de integracion con frameworks de OCR/HTR (por ejemplo, pipelines de vision) para validar formato de entrada y salida de un modelo CTC en hebreo.
 
 ## Benchmarks y rendimiento
 
-| Metrica | Valor | Conjunto / configuracion |
-|---|---|---|
-| CER | 0,0652 | HHD Option-B test, greedy, sin LM |
-| WER | 0,2997 | HHD Option-B test, greedy, sin LM |
+El unico dato reportado en la model card corresponde al conjunto de prueba HHD Option-B, con decodificacion greedy y sin LM:
 
-No se han publicado resultados de benchmarks adicionales (MMLU, HumanEval, GSM8K, etc.) en la información disponible, dado que el modelo no es de propósito general.
+| Conjunto | Metrica | Valor |
+|---|---|---|
+| HHD Option-B (test) | CER | 0,0652 |
+| HHD Option-B (test) | WER | 0,2997 |
+
+No se han publicado resultados de benchmarks adicionales (MMLU, HumanEval, GSM8K u otros) en la informacion disponible, ya que no aplican a un modelo HTR.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible de forma explícita; con 24,9 M de parámetros y pesos en safetensors de 0,1 GB, la huella en memoria es muy reducida (del orden de cientos de MB incluyendo activaciones).
-- GPU recomendadas: no disponible; por tamaño, cualquier GPU consumer moderna es suficiente.
-- ¿Cabe en GPU consumer? Sí, con margen amplio, dado el reducido número de parámetros.
-- Opciones de despliegue: no disponible; al no declararse pipeline, se requeriría integración manual (por ejemplo, carga de safetensors con PyTorch/Transformers y preprocesado de imagen propio).
-- Latencia y throughput estimados: no disponible.
+- VRAM estimada para inferencia: aproximadamente 0,1-0,5 GB en fp32 (0,1 GB de pesos), segun el batch y la resolucion de imagen de entrada; dato no confirmado por el autor.
+- GPU recomendadas: cualquier GPU con al menos 1 GB de VRAM; el modelo cabe ampliamente en RTX 3060, RTX 4090, A100 o H100.
+- Cabe en GPU de consumo (incluso en GPU integrada o CPU para inferencia por lotes pequenos).
+- Opciones de despliegue: al ser un modelo tipo TrOCR con pesos safetensors, es compatible con `transformers`; no se ha confirmado soporte especifico en vLLM, llama.cpp, Ollama o TGI (estos formatos no estan pensados para modelos vision-encoder/CTC).
+- Latencia y throughput: no disponibles.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Licencia | Disponibilidad |
-|---|---|---|---|---|
-| cyttic/hmt-trocrscratchstem-geom4-s42 | 24,9 M | no disponible | MIT | Hugging Face |
-| TrOCR (variantes preentrenadas de Microsoft) | no disponible en la informacion | no disponible | no disponible | no disponible |
-| Otros checkpoints del estudio `htr-metrics-transfer` | no disponible | no disponible | MIT (presumible) | Hugging Face (mismo autor) |
+| Modelo | Parametros | Contexto | Rendimiento | Licencia | Disponibilidad |
+|---|---|---|---|---|---|
+| cyttic/hmt-trocrscratchstem-geom4-s42 | 24,9 M | no disponible | CER 0,0652 / WER 0,2997 en HHD Option-B | CC BY-NC-SA 4.0 | Hugging Face |
+| TrOCR base (microsoft) | ~334 M | no disponible | no disponible para hebreo | MIT (segun repo microsoft) | Hugging Face |
+| Otros checkpoints del estudio `cyttic/hmt-*` | no disponible | no disponible | no disponible | CC BY-NC-SA 4.0 | Hugging Face |
 
-No se dispone de datos de rendimiento de modelos comparables en la información proporcionada; la comparación se limita a parámetros, licencia y disponibilidad.
+No se dispone de datos comparativos publicados de modelos HTR en hebreo con los que contrastar directamente; la comparativa se limita a la familia TrOCR generica y a variantes del mismo estudio.
 
 ## Limitaciones y advertencias
 
-- Modelo experimental de investigación: no es un modelo de propósito general ni un asistente; su uso está acotado a HTR en hebreo.
-- Idioma restringido al hebreo según la etiqueta `language: he`; no se garantiza su funcionamiento en otros idiomas.
-- Riesgo de alucinación y errores de transcripción: el CER de 0,0652 y el WER de 0,2997 implican una tasa de error no despreciable, especialmente a nivel de palabra.
-- Sin modelo de lenguaje: la decodificación voraz puede producir secuencias menos fluidas o coherentes que enfoques con LM.
-- Sesgos conocidos: no disponible; no se documentan análisis de sesgo.
-- Restricciones de licencia: MIT permite uso comercial, pero no se documentan condiciones adicionales ni garantías.
-- Caveat para producción: la ausencia de pipeline declarado y de documentación técnica detallada exige trabajo de integración y validación adicional.
+- Licencia CC BY-NC-SA 4.0: prohibido el uso comercial sin autorizacion; ademas, obliga a compartir bajo la misma licencia las obras derivadas.
+- El modelo esta especializado exclusivamente en hebreo manuscrito; no debe esperarse buen rendimiento en otros idiomas ni en texto impreso.
+- El WER reportado (0,2997) es relativamente alto; el propio autor indica que no se uso modelo de lenguaje, por lo que la salida puede contener errores de palabra frecuentes.
+- Sesgos no evaluados: no se reportan analisis de sesgo por escritor, genero, epoca ni tipo de caligrafia.
+- Riesgo de alucinacion a nivel de transcripcion: al ser un modelo CTC puede omitir o duplicar caracteres en entradas de baja calidad.
+- No se dispone de ficha tecnica completa (contexto, cuantizaciones, composicion del dataset), lo que dificulta su uso en produccion sin validacion previa.
+- Modelo con 0 descargas y 0 likes en el momento de la consulta: no hay evidencia de uso comunitario ni mantenimiento continuado.
 
 ## Enlaces
 
 - Hugging Face: https://huggingface.co/cyttic/hmt-trocrscratchstem-geom4-s42
-- Dataset de entrenamiento: https://huggingface.co/datasets/cyttic/hhd-optionb-split (referenciado en la model card)
-- Estudio `htr-metrics-transfer`: no disponible como enlace directo; se menciona en la model card junto con `results.json`
+- Dataset referenciado: https://huggingface.co/datasets/cyttic/hhd-optionb-split (mencionado en la model card)
+- Resultados experimentales: fichero `results.json` en el repositorio del modelo (no enlazado directamente en la model card)
+- Repositorio TrOCR (arquitectura base): https://github.com/microsoft/unilm/tree/master/trocr

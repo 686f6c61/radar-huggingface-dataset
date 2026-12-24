@@ -2,89 +2,105 @@
 
 ## Resumen
 
-LifeLM v0.2 es un modelo de lenguaje autoregresivo de pequeño tamaño (99.631.744 parámetros) desarrollado de forma independiente por Yusha Ali y entrenado desde cero en PyTorch. Se trata de un Transformer decoder-only con arquitectura convencional (RoPE, RMSNorm, SwiGLU), tokenizador byte-level BPE propio de 16.384 tokens y una ventana de contexto nativa de 2.048 tokens. El repositorio distribuye 17 checkpoints históricos de la línea de desarrollo v0.2, tanto en Safetensors de precisión original como en 68 variantes ONNX (FP32, FP16, INT8 e INT4) para inferencia en CPU y navegador con ONNX Runtime.
+LifeLM es un modelo de lenguaje autorregresivo experimental de pequena escala desarrollado de forma independiente por Yusha Ali (usuario Yusha7878 en Hugging Face). Es un transformer decoder-only de 99.631.744 parametros implementado y entrenado desde cero en PyTorch, con un tokenizador BPE a nivel de byte propio de 16.384 tokens y una ventana de contexto nativa de 2.048 tokens. El repositorio distribuye 17 checkpoints historicos de la linea de desarrollo v0.2, tanto en Safetensors de precision original como en 68 variantes ONNX (FP32, FP16, INT8 e INT4) para inferencia en navegador y CPU con ONNX Runtime.
 
-El proyecto nace como un ejercicio de investigación y educación para comprender el modelado del lenguaje desde primeros principios: tokenización, atención causal, entrenamiento, análisis de checkpoints, evaluación controlada e interpretabilidad mecanicista. No es un asistente ajustado por instrucciones ni un modelo de producción; su valor reside en la reproducibilidad de sus etapas de entrenamiento y en la colección de checkpoints que permite estudiar la evolución del modelo.
+El proyecto nace como un ejercicio de aprendizaje de primera mano sobre modelado del lenguaje: tokenizacion, algebra lineal, atencion causal, entrenamiento, evaluacion controlada e interpretabilidad mecanica. El checkpoint principal de inferencia es FCL03 Final, etiquetado como `final`. El propio autor lo define como un artefacto de investigacion y educacion, no como un asistente de produccion ajustado a instrucciones, y advierte de que no debe confiarse en sus salidas para precision factual.
 
-El checkpoint principal de inferencia es FCL03 Final (`final`), etiquetado como etapa de post-entrenamiento. La relevancia actual es limitada fuera del ámbito de investigación: el modelo no compite en benchmarks con modelos de su tamaño entrenados a gran escala, pero sí ofrece un caso de estudio completo y auditable de un Transformer entrenado íntegramente desde cero.
+Su relevancia es fundamentalmente metodologica y docente: ofrece un modelo completo, reproducible y verificable (con hashes SHA-256 de identidad de tensores sobre los 17 checkpoints) para estudiar el ciclo de vida completo de un LLM pequeno, asi como un conjunto de checkpoints intermedios utiles para experimentos de interpretabilidad y comparacion entre etapas de entrenamiento.
 
-## Especificaciones técnicas
+## Especificaciones tecnicas
 
-| Parámetro | Valor |
+| Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer decoder-only autoregresivo |
-| Parámetros totales | 99.631.744 |
-| Parámetros activos | no disponible (no es MoE) |
-| Longitud de contexto | 2.048 tokens |
-| Tipos de cuantización | FP32, FP16, INT8, INT4 (variantes ONNX) |
-| Idiomas soportados | inglés (en) |
+| Arquitectura | Transformer decoder-only autorregresivo; atencion multi-cabeza causal, RoPE, RMSNorm, SwiGLU |
+| Parametros totales | 99.631.744 |
+| Parametros activos | No aplica (no es MoE) |
+| Longitud de contexto | 2.048 tokens (maximo nativo) |
+| Tipos de cuantizacion | FP32, FP16, INT8, INT4 (variantes ONNX) |
+| Idiomas soportados | Ingles (`en`) |
 | Licencia | Apache 2.0 |
-| Formato de pesos | Safetensors (precisión original) y ONNX (con datos externos `.onnx.data`) |
-
-Detalles adicionales de arquitectura: 16 bloques Transformer, 10 cabezas de atención por bloque (160 en total), dimensión oculta de 640, dimensión de cabeza de 64, dimensión intermedia SwiGLU de 1.706, vocabulario de 16.384 tokens, token EOS con ID 0 (`<|endoftext|>`) y cabeza de salida sin atar (untied) y con sesgo.
+| Formato de pesos | Safetensors (precision original) y ONNX (grafo + datos externos) |
+| Bloques transformer | 16 |
+| Cabezas de atencion | 10 por bloque, 160 en total |
+| Dimension oculta (embedding) | 640 |
+| Dimension por cabeza | 64 |
+| Dimension intermedia SwiGLU | 1.706 |
+| Vocabulario | 16.384 |
+| Tokenizador | BPE a nivel de byte (`tokenizer.json`, compartido por todos los checkpoints) |
+| Token EOS | ID 0 (`<\|endoftext\|>`) |
+| Cabeza de salida | No atada a embeddings y con sesgo (untied, biased) |
+| Framework de entrenamiento | PyTorch |
+| Objetivo de entrenamiento | Prediccion autorregresiva del siguiente token |
+| Tamano del repositorio | 19,7 GB |
 
 ## Arquitectura y entrenamiento
 
-LifeLM v0.2 es un Transformer decoder-only estándar con atención causal multi-cabeza, codificación posicional rotatoria (RoPE), normalización RMSNorm y red feed-forward SwiGLU. El tokenizador es un byte-level BPE propio de 16.384 tokens compartido por todos los checkpoints. El objetivo de entrenamiento es la predicción autoregresiva del siguiente token, implementado en PyTorch. El proyecto evolucionó desde modelos estadísticos a nivel de carácter (v0.1: unigram, bigram, modelos de orden superior y atención causal en NumPy) hasta modelos entrenables en PyTorch con embeddings, MLP, BPE, atención multi-cabeza y un Transformer decoder-only completo (v0.2).
+LifeLM es un transformer decoder-only estandar con 16 bloques, dimension oculta de 640, 10 cabezas de atencion por bloque (dimension por cabeza de 64) y atencion causal multi-cabeza. Incorpora embeddings posicionales rotatorios (RoPE), normalizacion RMSNorm y una red feed-forward con activacion SwiGLU de dimension intermedia 1.706. La cabeza de salida no comparte pesos con los embeddings y tiene sesgo. El tokenizador es un BPE a nivel de byte entrenado desde cero con un vocabulario de 16.384 tokens, compartido por todos los checkpoints.
 
-No se dispone de datos sobre el número de tokens de entrenamiento, la composición del dataset ni si hubo fases de RLHF o DPO. La model card menciona experimentos de post-entrenamiento (etapas SFT, FCL-01 a FCL-04, exportaciones foundation y signed-quantity), pero no detalla sus hiperparámetros ni sus datos. Los 17 checkpoints corresponden a distintas etapas y ramas experimentales de una misma arquitectura, no a 17 diseños distintos, y no están ordenados por calidad. La verificación de identidad se realizó mediante hashes SHA-256 de identidad tensorial contra un manifiesto de evaluación congelado (17/17 superados), aunque esto no garantiza que los 17 conjuntos de pesos sean distintos entre sí.
+El desarrollo se organizo en fases verificables: la v0.1 incluyo modelos estadisticos a nivel de caracter (unigrama, bigrama y ordenes superiores) y una implementacion en NumPy de autoatencion causal; la v0.2 anadio modelos entrenables en PyTorch, BPE, autoatencion causal de una y varias cabezas, el transformer decoder-only, preentrenamiento, varios experimentos de post-entrenamiento (SFT), analisis de checkpoints, evaluacion controlada, experimentos de interpretabilidad mecanica, inferencia en CPU, exportacion a ONNX, almacenamiento de pesos en precision reducida e inferencia nativa en navegador. La documentacion disponible no detalla el numero de tokens de entrenamiento, la composicion del dataset ni si se emplearon tecnicas de alineacion como RLHF o DPO.
+
+Los 17 checkpoints del repositorio corresponden a distintas etapas de entrenamiento y ramas experimentales de una misma arquitectura: preentrenamiento (`base`, `early_pretrain`, `colab_pretrain`, `pretrain_last`), SFT (`s512_first`, `s512_late`, `fcl02_sft64`), ramas de fundacion (`foundation_lora`, `signed_quantity`), experimentos FCL de distintas iteraciones (`fcl01_arm_a`, `fcl01_arm_b_cpt`, `fcl01_arm_b_final`, `fcl03_rolling_7750`, `fcl04_a240`, `fcl04_a400`) y los checkpoints de post-entrenamiento `final` y `s075`. El autor advierte explicitamente de que no estan ordenados por calidad y de que un checkpoint posterior no es necesariamente mejor. La autenticidad de todos los checkpoints se verifico mediante hashes SHA-256 de identidad de tensores contra un manifiesto cientifico original (17/17 aprobados), aunque esto no garantiza por si solo que todos los conjuntos de pesos sean distintos entre si.
 
 ## Capacidades
 
-- Generación de texto autoregresiva en inglés con contexto nativo de 2.048 tokens.
-- Razonamiento básico y continuación de texto, limitado por el tamaño y la ausencia de ajuste por instrucciones.
-- Capacidad multilingüe: no disponible; el modelo está declarado únicamente en inglés.
-- Soporte de tool calling o function calling: no disponible.
-- Soporte de agentes y razonamiento multi-paso: no disponible.
-- Capacidades especiales: no se documentan modos de pensamiento, visión ni audio.
-- Inferencia en CPU y navegador mediante las variantes ONNX (FP32, FP16, INT8, INT4) con ONNX Runtime.
-- Uso como artefacto de investigación para interpretabilidad mecanicista y comparación entre etapas de entrenamiento.
+- Generacion de texto autorregresiva en ingles con una ventana nativa de 2.048 tokens.
+- Capacidad base de razonamiento, codigo y matematicas limitada por su escala (~100 M parametros) y por la ausencia de instrucciones de ajuste alineado.
+- Soporte de tool calling / function calling: no disponible de forma documentada.
+- Soporte de agentes y razonamiento multi-paso: no disponible de forma documentada.
+- Capacidades multilingues: unicamente ingles.
+- Capacidades especiales: no se documentan modos de razonamiento, vision ni audio.
+- Inferencia en CPU y en navegador gracias a las variantes ONNX (FP32, FP16, INT8, INT4) con ONNX Runtime.
+- Checkpoints intermedios orientados a interpretabilidad mecanica y evaluacion controlada.
 
 ## Casos de uso
 
-- Investigación en interpretabilidad mecanicista: el modelo, con 16 bloques y dimensión oculta de 640, es lo bastante pequeño para inspeccionar activaciones y pesos en detalle, y la colección de 17 checkpoints permite estudiar cómo evolucionan circuitos y representaciones a lo largo del entrenamiento.
-- Educación en modelado del lenguaje: sirve para ilustrar de extremo a extremo el pipeline completo (tokenización BPE, atención causal, RoPE, RMSNorm, SwiGLU) con un modelo entrenado desde cero y auditable.
-- Inferencia en navegador: las 68 variantes ONNX (incluidas INT8 e INT4) permiten ejecutar generación de texto en el cliente con ONNX Runtime sin servidor, útil para demos interactivas y pruebas de latencia en dispositivos sin GPU.
-- Reproducibilidad de experimentos: los checkpoints históricos (pretraining, SFT, FCL-01 a FCL-04) permiten repetir comparaciones entre etapas y validar resultados de evaluación controlada.
-- Prototipado de pipelines de generación de texto en CPU: con un modelo de ~100 M de parámetros y contexto de 2.048 tokens, es viable integrarlo en pruebas de infraestructura de serving (tokenización, batching, cuantización) antes de escalar a modelos mayores.
-- Estudio de cuantización: la disponibilidad simultánea de FP32, FP16, INT8 e INT4 para cada checkpoint facilita medir el impacto de la reducción de precisión en perplejidad y calidad de generación.
+- Docencia y formacion en modelado del lenguaje: el repositorio permite seguir, paso a paso, desde el tokenizador BPE a nivel de byte hasta el entrenamiento del transformer, con checkpoints intermedios reproducibles y verificados por hash.
+- Experimentos de interpretabilidad mecanica: los 17 checkpoints de etapas distintas permiten analizar como evolucionan representaciones internas, cabezas de atencion y patrones de activacion a lo largo del entrenamiento.
+- Investigacion sobre eficiencia de inferencia: las 68 variantes ONNX (FP32, FP16, INT8, INT4) permiten medir el impacto de la cuantizacion en perplejidad y latencia sobre un modelo del mismo linaje con pesos identicos.
+- Inferencia en navegador para demostraciones: el playground publico y los grafos ONNX con datos externos hacen viable ejecutar el modelo en cliente sin GPU, util para demos y pruebas de concepto.
+- Evaluacion comparativa de tecnicas de post-entrenamiento: las ramas SFT, LoRA fundida y experimentos FCL permiten contrastar enfoques de ajuste sobre una base comun.
+- Prototipado de pipelines de generacion de texto en CPU: con ~100 M de parametros y contexto de 2.048 tokens, sirve para validar integraciones de tokenizacion, decodificacion y servicios HTTP antes de escalar a modelos mayores.
+- Investigacion reproducible en IA abierta: la combinacion de codigo fuente, informe de investigacion (DOI en Zenodo), manifiesto de integridad y licencia Apache 2.0 facilita auditar y replicar el entrenamiento completo.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la información disponible.
+No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: aproximadamente 0,4 GB en FP32 (99,6 M de parámetros × 4 bytes), ~0,2 GB en FP16, ~0,1 GB en INT8 y ~0,05 GB en INT4, sin contar activaciones ni caché KV.
-- GPU recomendadas: cualquier GPU consumer moderna es suficiente; el modelo cabe holgadamente en RTX 3060, RTX 4090 o incluso en iGPU. En entornos de servidor, A100 o H100 no aportan ventaja significativa dado el tamaño.
-- Cabe en GPU consumer: sí, en prácticamente cualquier GPU con más de 1 GB de VRAM, y también en CPU.
-- Opciones de despliegue: ONNX Runtime (CPU y navegador) es la vía documentada; PyTorch para los Safetensors. No se documenta soporte para vLLM, llama.cpp, Ollama ni TGI.
-- Latencia y throughput estimados: no disponible.
+- VRAM estimada para inferencia: en FP32, aproximadamente 400 MB de pesos (99,6 M parametros); en FP16, unos 200 MB; en INT8, unos 100 MB; en INT4, unos 50 MB. El consumo real anadira la memoria del estado de la cache KV para 2.048 tokens y 16 bloques con 10 cabezas de dimension 64.
+- GPU recomendadas: cualquier GPU con >= 1 GB de VRAM es suficiente; no requiere A100, H100 ni similares.
+- Compatibilidad con GPU de consumo: si, cabe en practicamente cualquier GPU de consumo, desde GTX 1650 o RTX 3050 en adelante, y tambien en tarjetas integradas modernas con 1-2 GB de memoria compartida.
+- Opciones de despliegue: ONNX Runtime (CPU y navegador) es la via documentada; al ser pesos Safetensors y ONNX con arquitectura transformer estandar, en principio son viables conversiones a llama.cpp, Ollama o vLLM, aunque no se documentan en la informacion disponible.
+- Latencia y throughput: no disponible.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parámetros | Contexto | Licencia | Disponibilidad | Notas |
-|---|---|---|---|---|---|
-| LifeLM v0.2 | 99,6 M | 2.048 | Apache 2.0 | Hugging Face (Safetensors + ONNX) | Entrenado desde cero, sin ajuste por instrucciones, solo inglés |
-| GPT-2 (124 M) | 124 M | 1.024 | MIT | Hugging Face | Referencia histórica; entrenado a gran escala, multilingüe parcial |
-| SmolLM-135M | 135 M | 2.048 | Apache 2.0 | Hugging Face | Entrenado con datos a gran escala; orientado a uso práctico |
-| Pythia-70M | 70 M | 2.048 | Apache 2.0 | Hugging Face | Suite de investigación con checkpoints intermedios |
+| Modelo | Parametros | Contexto | Idiomas | Licencia | Entrenado desde cero | Disponibilidad |
+|---|---|---|---|---|---|---|
+| LifeLM (v0.2, FCL03 Final) | 99,6 M | 2.048 | Ingles | Apache 2.0 | Si | Hugging Face (Safetensors + 68 ONNX) |
+| GPT-2 pequeno (124 M) | 124 M | 1.024 | Ingles | MIT | Si | Hugging Face, muy extendido |
+| GPT-2 nano (Karpathy) | 124 M | 1.024 | Ingles | MIT | Si (reimplementacion) | Hugging Face, repositorio publico |
+| TinyStories (33 M / 1 M) | 1-33 M | 2.048 (aprox.) | Ingles | MIT | Si | Hugging Face |
 
-La comparación es cualitativa: no hay benchmarks publicados para LifeLM v0.2 que permitan contrastar rendimiento numérico con estas alternativas. La principal diferencia de LifeLM es su carácter de artefacto de investigación con checkpoints auditados y variantes ONNX para navegador, frente a modelos entrenados a escala mucho mayor.
+La comparativa con TinyStories y GPT-2 nano es la mas directa por tamano y por tratarse de modelos entrenados desde cero con fines educativos. LifeLM se diferencia por incluir 17 checkpoints auditados por identidad de tensores, un conjunto amplio de variantes ONNX cuantizadas y documentacion de interpretabilidad mecanica, aunque su ventana de contexto es mayor que la de GPT-2 pequeno. No se dispone de comparativas cuantitativas de rendimiento entre ellos en la informacion proporcionada.
 
 ## Limitaciones y advertencias
 
-- No es un asistente ajustado por instrucciones: las salidas no deben usarse como respuestas fiables ni para información factual.
-- Riesgo alto de alucinación y de texto incoherente dado el tamaño (99,6 M) y la ausencia de datos documentados sobre el corpus de entrenamiento.
-- Solo inglés; no hay soporte multilingüe declarado.
-- Contexto nativo limitado a 2.048 tokens.
-- Sesgos conocidos: no disponibles; al no documentarse la composición del dataset, no es posible evaluar sesgos de origen.
-- Restricciones de licencia: Apache 2.0 permite uso comercial, pero el propio autor advierte que el modelo es un artefacto de investigación y educación, no un producto de producción.
-- Los 17 checkpoints no están ordenados por calidad y un checkpoint posterior no es necesariamente mejor que uno anterior; además, la verificación de identidad no garantiza que todos los conjuntos de pesos sean distintos.
-- El estado de publicación indica que el informe científico, la liberación del código fuente y los enlaces al Playground están pendientes, por lo que la reproducibilidad completa aún no está disponible.
-- El repositorio ocupa 19,7 GB, lo que puede ser un coste relevante para descargas y almacenamiento.
+- El propio autor declara que LifeLM es un artefacto de investigacion y educacion, no un asistente de produccion ajustado a instrucciones, y que no debe confiarse en sus salidas para precision factual.
+- Con ~100 M de parametros y entrenamiento limitado, cabe esperar alta propension a alucinaciones y errores factuales, aunque no se publican tasas concretas.
+- Ventana de contexto reducida (2.048 tokens nativos), insuficiente para tareas de contexto largo.
+- Soporte unicamente en ingles; no multilingue.
+- Sin datos publicados sobre sesgos, composicion del dataset ni evaluaciones de seguridad; los sesgos del dataset de entrenamiento se trasladarian al modelo.
+- No se documenta soporte de tool calling, agentes ni alineacion por RLHF/DPO.
+- Los 17 checkpoints no estan ordenados por calidad; el autor advierte que un checkpoint posterior no implica mejor rendimiento, y `s075` tiene paso de entrenamiento y linaje sin resolver.
+- La licencia Apache 2.0 permite uso comercial, pero las limitaciones tecnicas y la advertencia del autor desaconsejan su uso en produccion sin evaluacion previa.
+- No se publican benchmarks que permitan estimar su rendimiento frente a alternativas.
 
 ## Enlaces
 
 - Hugging Face: https://huggingface.co/Yusha7878/LifeLM
-- No se han encontrado otros enlaces (paper, blog, repositorio de código o demo) en la información disponible.
+- Codigo fuente y historial de aprendizaje: https://github.com/Yusha5757/LifeLM
+- Informe de investigacion y suplemento (Zenodo): https://doi.org/10.5281/zenodo.25364437
+- Playground en vivo: https://lifelm.vercel.app/playground
+- Documentacion de entrenamiento: https://github.com/Yusha5757/LifeLM/blob/main/docs/training.md

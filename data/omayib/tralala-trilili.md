@@ -2,95 +2,96 @@
 
 ## Resumen
 
-Tralala-Trilili es un clasificador de texto que predice el nivel de popularidad de una letra de canción en indonesio a partir de su contenido textual. Lo desarrolla el usuario omayib y se distribuye bajo licencia MIT. El modelo no es una red neuronal ni un transformer: es un `Pipeline` de scikit-learn que combina vectorización TF-IDF con regresión logística, serializado con joblib. Su función es asignar a cada letra una de tres categorías (Kurang, Cukup, Sangat populer) junto con las probabilidades asociadas mediante `predict_proba`.
+Tralala-Trilili es un clasificador de texto en indonesio que predice el nivel de popularidad de una letra de canción (Kurang, Cukup o Sangat populer) a partir de su contenido. Lo desarrolla el usuario omayib y se publica en Hugging Face como un pipeline de scikit-learn serializado con joblib, no como un modelo neuronal. El problema que resuelve es la estimación automática del potencial de una letra en el mercado musical indonesio, usando como referencia el histórico diario de streams de Spotify Indonesia.
 
-El problema que aborda es la estimación de viralidad musical a partir únicamente del texto de la letra, usando como señal de entrenamiento los datos históricos del chart diario de Spotify Indonesia publicados en kworb.net. Es relevante como ejemplo de enfoque ligero y reproducible: el modelo entero ocupa menos de 50 MB de RAM, se ejecuta solo en CPU y se reentrena y valida de forma automática mediante un pipeline diario con una puerta de validación que compara el candidato contra la versión en producción.
+Técnicamente es un pipeline TF-IDF (con tf sublinear) seguido de regresión logística con `class_weight="balanced"`. Se entrenó sobre 1.271 canciones indonesias únicas (1.024 de entrenamiento y 247 de test dorado) con letras obtenidas de LRCLIB y etiquetas derivadas de los streams diarios en lista. Es relevante ahora por su enfoque operativo: un pipeline diario reentrena y valida el modelo con un *validation gate* automático, y el artefacto se integra en una aplicación Streamlit.
 
-El conjunto de datos contiene 1.269 canciones únicas en indonesio (1.024 de entrenamiento y 245 de test dorado), con letras obtenidas de LRCLIB. El rendimiento es modesto: accuracy de 0,482 y macro-F1 de 0,442 en el conjunto de test, ligeramente por debajo del baseline de clase mayoritaria en accuracy (0,498) pero claramente superior en macro-F1 (0,222). No hay información sobre longitud de contexto ni sobre cuantización, ya que no aplica a este tipo de modelo.
+El modelo es extremadamente ligero (menos de 50 MB de RAM, solo CPU) y su rendimiento es moderado: accuracy de 0,470 y macro-F1 de 0,446 en el conjunto de test dorado, ligeramente por encima de un baseline de clase mayoritaria en accuracy (0,498) pero muy superior en macro-F1 (0,222). Está pensado como indicador orientativo, no como predictor fiable.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Pipeline de scikit-learn: TF-IDF (tf sublineal) + regresion logistica con `class_weight="balanced"` |
-| Parametros totales | no disponible (modelo lineal disperso; el repo pesa 0,1 GB) |
+| Arquitectura | Pipeline scikit-learn: TF-IDF (sublinear tf) + regresion logistica con class_weight="balanced" |
+| Parametros totales | no disponible (modelo lineal sobre vocabulario TF-IDF; no se publica el numero de features) |
 | Parametros activos | no aplica (no es MoE) |
-| Longitud de contexto | no disponible (TF-IDF sobre el documento completo de la letra, sin ventana fija documentada) |
-| Tipos de cuantizacion | no aplica (pesos serializados en joblib) |
+| Longitud de contexto | no disponible (modelo de bolsa de palabras; no hay ventana de contexto definida) |
+| Tipos de cuantizacion | no aplica (artefacto joblib, no se cuantiza) |
 | Idiomas soportados | indonesio (id) |
 | Licencia | MIT |
-| Formato de pesos | joblib (`virality_model.joblib`) |
+| Formato de pesos | joblib (fichero `virality_model.joblib`) |
 
 ## Arquitectura y entrenamiento
 
-La arquitectura es un `Pipeline` de scikit-learn con dos etapas: un vectorizador TF-IDF con frecuencia de término sublineal y un clasificador de regresión logística con ponderación de clases balanceada. El autor indica que este diseño se seleccionó tras comparar siete métodos, incluidos SVM con SMOTE y fine-tuning de IndoBERT, optando por el modelo con calidad equivalente pero que se mantiene ligero en CPU. El preprocesado de entrada se realiza con `src/text_utils.clean_lyrics`, que aplica minúsculas, elimina puntuación y retira marcadores de verso, estribillo y créditos.
+El modelo es un clasificador supervisado clásico de procesamiento de lenguaje natural. La entrada es una letra ya limpiada (minúsculas, sin puntuación ni marcadores de verso/estribillo/créditos, mediante `src/text_utils.clean_lyrics`). La entrada se vectoriza con TF-IDF usando tf sublinear y se alimenta a una regresión logística con ponderación de clases equilibrada. La salida es una distribución de probabilidad sobre tres clases: Kurang, Cukup y Sangat populer.
 
-El entrenamiento usa 1.024 canciones y la evaluación se hace sobre un conjunto de test dorado de 245 canciones, seleccionado de forma determinista mediante hash de (artista, título) para que nunca se use en el entrenamiento de ninguna versión. La etiqueta de popularidad se define como el total de streams dividido entre el número de días en el chart diario de Spotify Indonesia, discretizado por cuartiles con umbrales de 13.895 y 186.969 streams/día. No se documenta uso de RLHF ni de DPO, algo esperable en un modelo lineal. El linaje incluye el commit de código `5d100fabd04bc038d8f079528b17a94525791e72` y la revisión del dataset en Hugging Face `fe8acbe789e493a69fab04494890b63ac56cb902`, con fecha de entrenamiento 2026-12-12.
+El conjunto de datos consta de 1.271 canciones indonesias únicas, divididas en 1.024 de entrenamiento y 247 de test dorado. Las letras provienen de LRCLIB y las etiquetas se calculan a partir del total de streams dividido por el número de días en la lista diaria de Spotify Indonesia. La etiquetación se hace por cuartiles con umbrales de 13.917 y 187.802 streams/día. El conjunto de test dorado se selecciona de forma determinista mediante hash de (artista, título) y nunca se usó para entrenar ninguna versión, lo que permite comparar versiones de forma justa.
+
+El autor indica que se hizo un benchmark de siete métodos (incluyendo SVM con SMOTE y ajuste fino de IndoBERT) y se eligió esta combinación por ofrecer calidad equivalente con un coste de CPU mínimo. El entrenamiento se ejecuta en un pipeline diario que valida automáticamente la nueva versión contra la de producción mediante un *validation gate*; la versión publicada se entrenó el 22 de diciembre de 2026 (commit de código `5d100fabd04bc038d8f079528b17a94525791e72`, revisión de dataset `2442e3a639941d521272c0e51e90d223b8735299`). No se menciona uso de RLHF ni DPO.
 
 ## Capacidades
 
-- Clasificación de texto multietiqueta de tres clases (Kurang, Cukup, Sangat populer) sobre letras de canciones en indonesio.
-- Salida de probabilidades por clase mediante `predict_proba`, con orden `[Kurang, Cukup, Sangat populer]`.
-- Preprocesado de texto integrado para limpiar letras (minúsculas, sin puntuación, sin marcadores estructurales).
-- Inferencia exclusiva en CPU con menos de 50 MB de RAM.
-- Reentrenamiento y validación automatizados mediante pipeline diario con puerta de validación (tolerancia de -0,02 en F1 respecto a producción).
-- No soporta tool calling, function calling, agentes, razonamiento multi-paso, visión, audio ni modo de pensamiento.
-- Capacidad multilingüe limitada al indonesio; no se documenta soporte para otros idiomas.
+- Clasificación de texto en indonesio en tres clases de popularidad (Kurang, Cukup, Sangat populer).
+- Salida probabilística mediante `predict_proba`, con vector de tres probabilidades por letra.
+- Procesamiento en CPU con necesidades de memoria muy reducidas (menos de 50 MB de RAM).
+- Integración sencilla en aplicaciones Python mediante joblib y `huggingface_hub`.
+- Diseñado para texto de letras de canciones; no está entrenado para otros dominios.
+- No soporta tool calling, agentes, razonamiento multi-paso ni capacidades multimodales.
+- No dispone de modo de razonamiento extendido ni etiquetas think.
 
 ## Casos de uso
 
-- Clasificación por lotes de catálogos de letras: dado un conjunto de letras en indonesio ya limpiadas, el modelo devuelve la probabilidad de cada nivel de popularidad, útil para priorizar revisiones editoriales en plataformas musicales o sellos discográficos.
-- Filtro previo en pipelines de recomendación: usar la probabilidad de "Sangat populer" como señal adicional de texto junto a metadatos de artista y promoción, sin coste de GPU y con latencia de milisegundos en CPU.
-- Análisis exploratorio de tendencias líricas: procesar lotes de letras nuevas y comparar la distribución de probabilidades con la del conjunto histórico para detectar cambios en el estilo asociado a la popularidad.
-- Prototipado rápido en entornos sin GPU: al ejecutarse con menos de 50 MB de RAM y solo CPU, sirve para validar hipótesis de producto en portátiles o contenedores pequeños antes de invertir en modelos mayores como IndoBERT.
-- Componente de una aplicación Streamlit: el autor lo usa en la app Tralala-Trilili, de modo que puede integrarse como backend de clasificación en tiempo real para demostraciones o herramientas internas.
-- Monitorización de deriva de datos: el pipeline diario reentrena y valida contra el test dorado, por lo que el modelo sirve como referencia para detectar cuándo la señal textual deja de correlacionar con la popularidad observada.
-- Docencia y reproducción de experimentos: al ser un pipeline de scikit-learn con linaje documentado (commit y revisión de dataset), es adecuado para enseñar flujos de validación y comparación de modelos con presupuesto mínimo.
+- **Aplicación de análisis de catálogo musical:** ingestión de letras de un catálogo propio y asignación de una probabilidad de popularidad para priorizar promoción o playlists. El modelo devuelve una distribución sobre tres clases, útil para ordenar candidatas.
+- **Herramienta de apoyo a la decisión en sellos discográficos:** filtrado previo de maquetas antes de una revisión humana, aprovechando la ventaja de coste (CPU y menos de 50 MB de RAM) para procesar lotes grandes.
+- **Integración en la aplicación Streamlit Tralala-Trilili:** el propio autor lo usa como backend para la demo pública, con carga directa del fichero joblib desde el Hub.
+- **Monitorización de tendencias en Spotify Indonesia:** combinando las predicciones sobre letras nuevas con el histórico de kworb.net para detectar cambios en el perfil lírico de los éxitos.
+- **Investigación académica sobre predicción de popularidad:** línea base reproducible y de bajo coste frente a enfoques neuronales como IndoBERT, dado que el test dorado es fijo y determinista.
+- **Filtrado previo en pipelines de generación musical:** uso como primera etapa para descartar letras con baja probabilidad de Cukup o Sangat populer antes de modelos más caros.
 
 ## Benchmarks y rendimiento
 
-Resultados en el conjunto de test dorado (245 canciones) según la model card:
+Resultados publicados en el conjunto de test dorado (247 canciones):
 
 | Modelo | CV macro-F1 | Accuracy | Balanced acc | Macro-P | Macro-R | Macro-F1 |
 |---|---|---|---|---|---|---|
-| TF-IDF + LogReg (class_weight) | 0,468 | 0,482 | 0,440 | 0,447 | 0,440 | 0,442 |
-| Baseline clase mayoritaria | — | 0,498 | 0,333 | 0,166 | 0,333 | 0,222 |
+| TF-IDF + LogReg (class_weight) | 0,460 | 0,470 | 0,455 | 0,444 | 0,455 | 0,446 |
+| Baseline clase mayoritaria | no disponible | 0,498 | 0,333 | 0,166 | 0,333 | 0,222 |
 
-La puerta de validación registra `passed: true` con motivo "F1 +0,000 vs produccion (tolerancia -0,02)" y `n_test: 245`, con métricas idénticas entre candidato y producción (accuracy 0,4816, balanced accuracy 0,4403, precision 0,4471, recall 0,4403, F1 0,4417). No se publican resultados de MMLU, HumanEval, GSM8K ni de otros benchmarks estándar, que no aplican a este tipo de modelo.
+El *validation gate* registra para la versión candidata accuracy 0,4696, balanced accuracy 0,4546, precision 0,4435, recall 0,4546 y F1 0,4459. La versión en producción anterior tenía accuracy 0,4332, balanced accuracy 0,4387, precision 0,4226, recall 0,4387 y F1 0,4207. La mejora de F1 es de +0,025.
 
 ## Requisitos de hardware
 
-- VRAM: no requiere GPU; inferencia en CPU.
-- RAM: menos de 50 MB según la model card.
-- GPU recomendadas: no aplica; cualquier CPU sirve.
-- Cabe en cualquier equipo de consumo, incluidos portátiles de gama baja y contenedores pequeños.
-- Opciones de despliegue: carga directa con `joblib.load` y `hf_hub_download` de `huggingface_hub`; integrable en servicios Python, Streamlit o funciones serverless.
-- Latencia y throughput: no documentados de forma explícita; por la naturaleza del modelo (TF-IDF + regresión logística) se espera latencia de milisegundos por documento en CPU, pero no hay cifras publicadas.
+- VRAM: 0 GB; el modelo se ejecuta solo en CPU.
+- RAM estimada: menos de 50 MB según el autor.
+- GPU: no requiere GPU; funciona en cualquier máquina capaz de ejecutar scikit-learn y joblib.
+- Despliegue: carga directa con joblib y `hf_hub_download`; no aplica a vLLM, llama.cpp, Ollama ni TGI.
+- Latencia y throughput: no disponible en la información proporcionada; dado el tamaño del artefacto (repo de 0,1 GB) y la naturaleza del pipeline, el coste por inferencia es bajo, pero no se han publicado cifras.
 
 ## Comparativa con modelos similares
 
-| Modelo | Tipo | Parametros | Contexto | Rendimiento | Licencia | Disponibilidad |
-|---|---|---|---|---|---|---|
-| Tralala-Trilili | TF-IDF + regresion logistica (sklearn) | no disponible (repo 0,1 GB) | no disponible | accuracy 0,482, macro-F1 0,442 en test propio | MIT | Hugging Face |
-| IndoBERT (fine-tuning mencionado por el autor) | Transformer BERT en indonesio | no disponible en la informacion | no disponible | comparado en el benchmark interno del autor, sin cifras publicadas | no disponible en la informacion | Hugging Face |
-| SVM + SMOTE (mencionado por el autor) | SVM clasico | no disponible | no aplica | comparado en el benchmark interno del autor, sin cifras publicadas | no disponible en la informacion | no disponible |
+| Modelo | Tipo | Contexto | Macro-F1 | Licencia | Hardware |
+|---|---|---|---|---|---|
+| Tralala-Trilili | TF-IDF + regresión logística | no disponible | 0,446 | MIT | CPU, < 50 MB RAM |
+| SVM + SMOTE (evaluado por el autor) | Clasificador SVM clásico | no disponible | no disponible (descartado por coste/calidad equivalente) | no disponible | CPU |
+| IndoBERT ajustado (evaluado por el autor) | Transformer BERT para indonesio | no disponible | no disponible (descartado por coste) | no disponible | GPU recomendada si se despliega el modelo completo |
 
-El autor indica que comparó siete métodos, incluidos SVM con SMOTE e IndoBERT, y eligió este por ofrecer calidad equivalente con menor coste computacional, pero no se detallan los resultados numéricos de esos competidores en la información disponible.
+No se dispone de comparativas numéricas detalladas frente a otros modelos de clasificación lírica en indonesio más allá del benchmark interno de siete métodos mencionado por el autor.
 
 ## Limitaciones y advertencias
 
-- Rendimiento modesto: accuracy de 0,482 queda por debajo del baseline de clase mayoritaria (0,498); la mejora se concentra en macro-F1 y balanced accuracy.
-- La señal de popularidad extraíble solo de la letra es moderada: artista, promoción, arreglos y tendencias en redes sociales influyen mucho y no están en el texto.
-- Sesgo de supervivencia: los datos solo cubren canciones que entraron en el chart diario de Spotify Indonesia, de modo que el modelo no representa canciones que nunca llegaron a él.
-- La precisión cae para artistas no presentes en los datos de entrenamiento.
-- Solo soporta indonesio; no hay validación para otros idiomas ni para letras con mezcla de lenguas.
-- No es un modelo generativo: no produce texto, no razona y no soporta herramientas ni agentes.
-- Uso comercial permitido por la licencia MIT, pero el autor advierte que los resultados deben tomarse como indicación, no como certeza.
-- El modelo se reentrena automáticamente; conviene fijar la revisión concreta del repositorio para reproducibilidad en producción.
+- La señal de popularidad contenida en la letra es moderada: artistas, promoción, arreglos y tendencias en redes sociales tienen un peso importante y el modelo no los captura.
+- La accuracy (0,470) es inferior al baseline de clase mayoritaria (0,498), aunque el macro-F1 (0,446 frente a 0,222) sí mejora claramente; las métricas por clase deben interpretarse con cautela.
+- Sesgo de supervivencia: los datos solo incluyen canciones que entraron en la lista diaria de Spotify Indonesia, por lo que el modelo no ha visto canciones que nunca llegaron a listas.
+- El rendimiento empeora para artistas ausentes en los datos de entrenamiento.
+- Entrenado solo en indonesio y sobre letras; no debe usarse en otros idiomas ni dominios.
+- Licencia MIT: permite uso comercial y modificación, pero debe conservarse el aviso de copyright y la atribución.
+- El autor pide explícitamente usar las salidas como indicación, no como certeza.
+- La dependencia del pipeline diario de reentrenamiento significa que el artefacto publicado puede cambiar con el tiempo; conviene fijar una revisión concreta en producción.
 
 ## Enlaces
 
-- Modelo en Hugging Face: https://huggingface.co/omayib/tralala-trilili
-- Fuente de datos del chart diario de Spotify Indonesia: https://kworb.net/spotify/country/id_daily_totals.html
-- Base de datos de letras LRCLIB: https://lrclib.net
-- Paper de referencia (Lubis & Huda, 2025, JAIC): http://jurnal.polibatam.ac.id/index.php/JAIC
+- Hugging Face: https://huggingface.co/omayib/tralala-trilili
+- Fuente de datos de popularidad (kworb.net, Spotify Indonesia): https://kworb.net/spotify/country/id_daily_totals.html
+- Fuente de letras (LRCLIB): https://lrclib.net
+- Artículo de referencia: Lubis, Q. L. A. & Huda, A. A. (2025). Implementation of SVM Algorithm to Predict Song Popularity based on Sentiment Analysis of Lyrics. JAIC, 9(2), 265–272. http://jurnal.polibatam.ac.id/index.php/JAIC
+- Repositorio de código: no disponible en la información proporcionada (se cita el commit `5d100fabd04bc038d8f079528b17a94525791e72`).

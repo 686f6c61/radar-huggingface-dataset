@@ -2,86 +2,83 @@
 
 ## Resumen
 
-ScAGI/meshdirect-portable no es un modelo de inteligencia artificial, sino una aplicacion de software publicada como release de codigo fuente en Hugging Face. Se trata de una consola de chat autoalojada y local para un perfil dedicado de OpenClaw, con integracion opcional de un endpoint MCP de solo lectura (SG MCP) y acciones opcionales de espacio de trabajo mediante OpenShell. El repositorio no contiene pesos de modelo, credenciales, endpoints activos ni configuracion de produccion.
+MeshDirect Portable no es un modelo de lenguaje, sino una consola de chat local y autoalojada (source release) para un perfil dedicado de OpenClaw, con un endpoint MCP de SG opcional en modo solo lectura y acciones opcionales sobre un workspace de OpenShell. La publica el usuario ScAGI en Hugging Face con las etiquetas software, openclaw, mcp y openshell, y el propio autor aclara de forma explicita que el repositorio no contiene pesos de modelo ni una aplicacion alojada.
 
-El proyecto resuelve un problema de orquestacion y seguridad: permite conversar con un perfil de agente aislado, ejecutar un catalogo fijo de acciones de solo lectura y consultar herramientas MCP verificadas sin exponer acceso generico a shell, escrituras ni red. Requiere Node.js 22 o superior, no tiene dependencias npm y se ejecuta como servidor HTTP en localhost.
+El paquete resuelve la orquestacion segura entre un cliente de chat, un gateway compatible con Chat Completions y un conjunto muy restringido de herramientas: solo acciones fijas de solo lectura (git status, estadisticas de diff, cinco commits recientes y listado de workspace) y herramientas MCP sin argumentos y de solo lectura enumeradas por nombre exacto. No ejecuta texto de comandos generado por el modelo, no ofrece fallback a shell del host, no hace reintentos automaticos y no incorpora credenciales ni endpoints en la distribucion.
 
-Su relevancia actual radica en el enfoque de superficie de ataque minima: no interpreta texto de chat como acciones, rechaza herramientas no verificadas, no ejecuta comandos arbitrarios y exige configuracion explicita del usuario antes de conectar con cualquier servicio. Es, por tanto, una ficha de software y no de modelo, y asi se refleja en las secciones siguientes.
+Su relevancia es acotada pero concreta: es un ejemplo de integracion de agentes con superficie de ataque minima, pensada para demos y evaluaciones reproducibles. El unico dato de modelo mencionado en la documentacion es que las pruebas de humo verificaron un turno de chat privado de solo chat sobre Qwen3, sin especificar version ni tamanos.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Aplicacion web local (Node.js 22+, sin dependencias npm); no es un modelo de IA |
-| Parametros totales | no disponible (no aplica: no contiene pesos) |
-| Parametros activos | no disponible (no aplica) |
-| Longitud de contexto | no disponible (depende del modelo configurado en el gateway OpenClaw) |
-| Tipos de cuantizacion | no disponible (no aplica) |
-| Idiomas soportados | no disponible (interfaz y dictado dependen del navegador y los recursos de idioma instalados) |
+| Arquitectura | No aplica: software de consola de chat en Node.js 22 o superior, sin dependencias npm; no es un modelo de lenguaje |
+| Parametros totales | No disponible (no contiene pesos de modelo) |
+| Parametros activos | No disponible (no es un modelo MoE) |
+| Longitud de contexto | No disponible; la ventana depende del backend OpenClaw y del modelo configurado |
+| Tipos de cuantizacion | No disponible |
+| Idiomas soportados | No disponible; la interfaz y el dictado dependen del navegador y de los recursos de idioma instalados |
 | Licencia | no disponible |
-| Formato de pesos | no aplica: release de codigo fuente, no pesos (se menciona safetensors/GGUF solo como ausencia) |
+| Formato de pesos | No aplica: distribucion de codigo fuente, sin pesos; la configuracion se gestiona con `settings.local.json` y `settings.example.json` |
 
 ## Arquitectura y entrenamiento
 
-No hay arquitectura de red neuronal ni entrenamiento asociado. MeshDirect Portable es un cliente/servidor HTTP local escrito para Node.js 22 o superior sin dependencias npm. Se compone de tres integraciones opcionales: un gateway OpenClaw al que envia peticiones a `/v1/chat/completions` con un alias de modelo del tipo `openclaw/<agent-id>`, un endpoint MCP streamable (HTTPS o HTTP en loopback) con una lista blanca de herramientas de solo lectura y cero argumentos, y la CLI de OpenShell para ejecutar un conjunto fijo de acciones de solo lectura dentro de un sandbox Linux dedicado.
+El componente es un servidor HTTP local (puerto de ejemplo 8878) que expone una interfaz de chat y actua como cliente de tres integraciones: un endpoint `/v1/chat/completions` de OpenClaw, un endpoint MCP streamable sobre HTTPS o loopback HTTP, y la CLI de OpenShell dentro de un sandbox Linux dedicado. La comunicacion con OpenClaw requiere un perfil de chat dedicado con todas las herramientas nativas del lado del servidor desactivadas y un endpoint Chat Completions habilitado de forma explicita; el modelo se referencia con un alias del tipo `openclaw/<agent-id>` o `openclaw:<agent-id>` en versiones antiguas.
 
-El diseno tecnicamente destacable es la restriccion de superficie de accion: MeshDirect envia un conjunto limitado de definiciones de funciones cliente, no reintenta peticiones automaticamente, no interpreta texto de chat normal como accion y solo acepta una solicitud de accion valida y exacta para un ID configurado explicitamente. En modo manual, las propuestas de accion pertenecen a la sesion del navegador, caducan a los 90 segundos y son de un solo uso. No existe fallback a shell del host, ni SSH, ni automatizacion de login, ni ejecucion de cadenas de shell arbitrarias. La configuracion se gestiona con `npm run setup` (que crea `settings.local.json` sin sobrescribir configuraciones existentes) y con valores de token leidos de variables de entorno del sistema operativo.
+No hay entrenamiento ni ajuste de pesos: no existe modelo propio. Las garantias de seguridad se implementan en el codigo, no en el modelo. MeshDirect envia una lista limitada de definiciones de funciones al cliente; si el gateway las elimina, el usuario puede iniciar la peticion con `/agent` y enviar la transcripcion, y la aplicacion acepta una solicitud de accion valida y exacta solo para un identificador configurado explicitamente. El texto normal de chat nunca se interpreta como accion. Las propuestas en modo manual pertenecen a la sesion del navegador, caducan a los 90 segundos y son de un solo uso. Las herramientas MCP no permitidas o no verificadas se rechazan, no se redirigen. El repositorio excluye nombres de maquinas, endpoints activos, credenciales, configuracion OAuth, perfiles de escritorio, logs de produccion y ficheros del propietario.
 
 ## Capacidades
 
-- Consola de chat local para un perfil dedicado de OpenClaw con herramientas nativas del servidor deshabilitadas.
-- Envio de peticiones a un endpoint Chat Completions configurado explicitamente, con alias de modelo tipo `openclaw/<agent-id>` o `openclaw:<agent-id>`.
-- Lista blanca de herramientas MCP de solo lectura y cero argumentos (por ejemplo `current_time` o `lor_rpv16_work_status`), con rechazo de herramientas no soportadas o no verificadas.
-- Acciones de solo lectura mediante OpenShell: `git_status`, `git_diff_stat`, cinco commits recientes y listado del espacio de trabajo.
-- Modo manual de propuestas de accion con caducidad de 90 segundos y uso unico, y modo opcional de ejecucion automatica de acciones de solo lectura.
-- Dictado por microfono con revision previa de la transcripcion; no envia audio a terceros si la reconocimiento en dispositivo no esta disponible.
-- Respuestas habladas opcionales con voz del navegador, desactivadas por defecto y sin activacion automatica del microfono.
-- Soporte de modo agente mediante prefijo `/agent` o frase explicita del tipo "agent mode, show git status".
-- Sin reintentos automaticos en las peticiones.
+- Chat multi-turno local contra un perfil de OpenClaw, con transcripcion de voz a texto mediante el boton de microfono, edicion de la transcripcion antes del envio y respuestas habladas desactivadas por defecto.
+- Modo demo de solo lectura accesible en la pestana correspondiente o anadiendo `/demo` a la direccion local, sin claves de API ni conexion a modelo; muestra dos ejecuciones medidas de Checkpoint Watch con datos sinteticos.
+- Llamada a herramientas MCP de solo lectura y sin argumentos, habilitadas por nombre exacto (por ejemplo `current_time` o `lor_rpv16_work_status`), siempre que el servidor publique anotaciones adecuadas.
+- Ejecucion de un catalogo fijo de acciones de solo lectura en un sandbox de OpenShell: git status, estadisticas de diff en staging, cinco commits recientes y listado de workspace.
+- Flujo de aprobacion manual con caducidad de 90 segundos y uso unico por propuesta, o ejecucion automatica opcional de las acciones de solo lectura listadas.
+- Revocacion inmediata al desactivar OpenShell: se invalidan las propuestas no ejecutadas y se desactiva la CLI, pero el chat y las llamadas MCP de solo lectura elegibles siguen disponibles.
+- No soporta ejecucion de cadenas de shell arbitrarias, SSH, automatizacion de login, reintentos automaticos ni dispatch generico de backend.
+- No se declaran capacidades de razonamiento, generacion de codigo, matematicas o vision propias: dependen por completo del modelo que sirva el backend configurado.
 
 ## Casos de uso
 
-- Consola de chat privada para un agente dedicado: se configura un perfil OpenClaw aislado y el modelo se consulta desde localhost sin exponer el servidor a proxy inverso, tunel remoto o reenvio de puertos a Internet.
-- Auditoria de repositorio en solo lectura: mediante OpenShell se consultan `git_status`, `git_diff_stat`, los cinco commits recientes y el listado del espacio de trabajo dentro de un sandbox Linux con montajes de solo lectura y sin egress.
-- Consulta de estado de sistemas mediante MCP: se conecta un endpoint MCP dedicado con herramientas de solo lectura y cero argumentos, como `current_time` o `lor_rpv16_work_status`, y se rechaza cualquier herramienta fuera de la lista blanca.
-- Flujo de aprobacion humana en acciones sensibles: en modo manual, cada propuesta de accion se generada en la sesion del navegador, caduca a los 90 segundos y solo puede ejecutarse una vez, lo que permite revision antes de ejecutar.
-- Dictado de consultas en entornos locales: el boton de microfono transcribe y permite revisar el texto antes de enviarlo, util en sesiones donde no se quiere teclear o donde se prefiere reconocimiento en dispositivo.
-- Base para integraciones controladas con agentes: el cliente envia un conjunto limitado de definiciones de funciones y no interpreta texto de chat como accion, lo que sirve como patron para construir consolas con superficie de ataque reducida.
-- Verificacion automatizada de rutas HTTP locales: `npm test` ejercita las mismas rutas HTTP locales con servicios de prueba controlados, util en pipelines de integracion del propio proyecto.
+- Auditoria rapida de repositorios en local: el usuario pregunta por el estado del arbol de trabajo y el modelo puede proponer la accion fija `git_status`, que se ejecuta en el sandbox sin que el texto generado por el modelo se convierta en comando. Aporta trazabilidad porque cada propuesta pertenece a la sesion del navegador y caduca en 90 segundos.
+- Revision de cambios antes de un commit: la accion `git_diff_stat` devuelve estadisticas del diff en staging y `git_recent_commits` muestra los cinco ultimos commits, lo que permite al asistente contextualizar una revision sin acceso de escritura al repositorio.
+- Demostraciones de agentes seguras para evaluadores: la pestana de demo de solo lectura funciona sin claves de API ni modelo conectado, usando dos ejecuciones medidas de Checkpoint Watch con datos sinteticos, lo que evita depender de una inferencia en vivo durante una presentacion.
+- Integracion de herramientas MCP acotadas: conectando un endpoint MCP que publique anotaciones de solo lectura, el asistente puede consultar herramientas concretas como `current_time` o el estado de un recurso interno, con una lista de permitidos por nombre exacto y sin acceso a dispatch genericos ni escrituras.
+- Consola de operador con separacion de privilegios: al apuntar a un perfil de chat dedicado de OpenClaw con herramientas nativas del servidor desactivadas, se limita lo que el gateway puede hacer internamente y se controla que la consola no pueda inspeccionar esos permisos.
+- Captura de notas por voz en escritorio: el dictado con revision previa del texto resulta adecuado para documentar incidencias o pedir consultas de estado sin escribir, con la garantia de que el audio no se envia silenciosamente a otro destino cuando el reconocimiento en dispositivo no esta disponible.
+- Entorno de pruebas de politicas de sandbox: las pruebas automatizadas (`npm test`) ejercitan las mismas rutas HTTP locales con servicios de prueba controlados, lo que sirve para validar cambios de configuracion antes de llevarlos a un entorno real.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible. El proyecto no es un modelo de IA y no reporta metricas de rendimiento de inferencia. La model card solo indica que se ejecutaron pruebas automatizadas (`npm test`) y pruebas de humo separadas contra un endpoint SG MCP real de solo lectura y un turno de chat privado de OpenClaw sobre Qwen3; no se verificaron microfono hardware del navegador ni la operacion en vivo en todas las configuraciones.
+No se han publicado resultados de benchmarks en la informacion disponible. No aplica, ademas, en el sentido habitual: el repositorio no distribuye pesos ni un modelo entrenado, por lo que no existen metricas como MMLU, HumanEval o GSM8K. La unica verificacion reportada es cualitativa: pruebas de humo separadas comprobaron un endpoint MCP real de solo lectura y un turno privado de solo chat en OpenClaw sobre Qwen3; no se verificaron el hardware de microfono del navegador ni el funcionamiento en vivo en todas las configuraciones.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no aplica al proyecto en si; el consumo de GPU depende del modelo servido por el gateway OpenClaw configurado.
-- GPU recomendadas: no disponible; el proyecto no requiere GPU y se ejecuta en CPU como servidor Node.js.
-- Cabe en consumer GPU: no aplica (es software de cliente/servidor, no un modelo).
-- Runtime: Node.js 22 o superior, sin dependencias npm.
-- Opciones de despliegue: ejecucion local con `npm start` y apertura del enlace localhost impreso; configuracion mediante `npm run setup` o `settings.example.json`. Se desaconseja explicitamente exponer el servidor HTTP con proxy inverso, tunel remoto o reenvio de puertos a Internet.
-- Integraciones opcionales: gateway OpenClaw con endpoint Chat Completions habilitado, endpoint MCP streamable (HTTPS o HTTP en loopback) y CLI de OpenShell instalada con sandbox Linux dedicado.
-- Latencia y throughput: no disponibles.
+- No requiere VRAM propia: el repositorio no contiene pesos. Los requisitos son Node.js 22 o superior y un navegador con acceso a `localhost`.
+- La memoria y la GPU las determina el backend que sirva el modelo configurado en el campo `model` de la configuracion; no se especifican GPU recomendadas, modelos de tarjeta ni tamanos de cuantizacion en la documentacion.
+- El despliegue se realiza como servicio HTTP local iniciado con `npm start`, sin dependencias npm, y con la configuracion en `settings.local.json` y los secretos en variables de entorno del sistema operativo.
+- OpenShell requiere la instalacion previa de su CLI y la creacion de un sandbox Linux dedicado con montajes de solo lectura, sin secretos en el workspace y sin salida a red.
+- No se publican cifras de latencia ni de throughput; la latencia percibida dependera del gateway de OpenClaw y del modelo subyacente.
+- El servidor no debe exponerse mediante proxy inverso, tunel remoto ni redireccion de puertos a Internet; el uso esta pensado para la sesion local del usuario.
 
 ## Comparativa con modelos similares
 
-No disponible. No hay modelos comparables en la informacion proporcionada porque el artefacto es una aplicacion de software y no un modelo de lenguaje. Como referencia de categoria, se podria comparar con otros clientes de chat locales para gateways compatibles con OpenAI, pero no se dispone de datos de esos proyectos en la informacion suministrada.
+No disponible. No hay modelos comparables en la informacion proporcionada, porque MeshDirect Portable es una aplicacion cliente y no un modelo de lenguaje. La unica referencia de modelo aparece en la verificacion de pruebas: Qwen3 fue el modelo usado en un turno de solo chat a traves de OpenClaw, pero no se indica version, tamano ni configuracion alguna.
 
 ## Limitaciones y advertencias
 
-- No es un modelo: no contiene pesos, no se puede cargar en vLLM, llama.cpp, Ollama ni TGI, y no genera texto por si mismo.
-- Licencia no disponible: no se especifica licencia en la informacion proporcionada, por lo que el uso comercial queda sin determinar hasta consultar el repositorio.
-- Requiere configuracion manual: no conecta con nada hasta que el usuario aporte sus propias URLs, alias de modelo, rutas de CLI y variables de entorno de token.
-- Seguridad operativa: no debe exponerse el servidor HTTP mediante proxy inverso, tunel remoto o reenvio de puertos; la configuracion es privada a la sesion local del usuario.
-- OpenClaw: debe usarse un perfil de chat dedicado con todas las herramientas nativas del servidor deshabilitadas; MeshDirect no puede inspeccionar accesos concedidos internamente por otro gateway.
-- OpenShell: no hay fallback a shell del host, ni SSH, ni automatizacion de login, ni ejecucion de cadenas de shell arbitrarias; las acciones se limitan a un catalogo fijo de solo lectura.
-- MCP: solo se aceptan herramientas de solo lectura y cero argumentos con nombres exactos; no se automatiza el login interactivo OAuth ni su refresco, y la salida de herramientas conectadas debe tratarse como no confiable.
-- Voz: la disponibilidad del reconocimiento depende del navegador y de los recursos de idioma instalados; no se verifico hardware de microfono en navegador.
-- Verificacion parcial: no se verifico la operacion en vivo en todas las configuraciones y no se incluye envio a concurso.
-- Riesgo de alucinacion: no aplica al proyecto en si, pero si al modelo que se configure detras del gateway OpenClaw.
+- La licencia no esta declarada en la informacion disponible, por lo que no puede confirmarse el permiso de uso comercial ni la redistribucion del codigo.
+- No hay pesos ni modelo propio: todas las capacidades de generacion dependen del backend OpenClaw configurado y su calidad no esta caracterizada.
+- Inseguro por diseno si se configura mal: si se apunta a un gateway generalista o compartido, o a un perfil con herramientas nativas habilitadas, la consola no puede inspeccionar los permisos concedidos internamente por otro gateway.
+- El repositorio no incluye credenciales, endpoints ni configuracion OAuth; hasta que el usuario no la aporte, la aplicacion no puede conectarse a nada, y no automatiza el login OAuth interactivo ni la renovacion de tokens.
+- La salida de las herramientas conectadas debe tratarse como no confiable.
+- El dictado depende del navegador y de los recursos de idioma instalados; donde no exista reconocimiento en dispositivo, la aplicacion no envia audio a otro destino, pero tampoco transcribe automaticamente.
+- No se ha verificado el hardware de microfono del navegador ni el funcionamiento en vivo en todas las configuraciones; tampoco se incluye una contribucion de concurso.
+- Las pruebas reportadas se limitan a servicios de prueba controlados, un endpoint MCP real de solo lectura y un turno de solo chat en OpenClaw; el analisis de seguridad se apoya en dichas pruebas y en el diseno del codigo, no en una auditoria externa publicada.
+- Riesgo de interpretacion erronea del texto de chat como accion: mitigado por diseno, ya que las acciones solo se aceptan con el prefijo `/agent` y un identificador configurado explicitamente, pero conviene documentar ese flujo para los operadores.
 
 ## Enlaces
 
 - Hugging Face: https://huggingface.co/ScAGI/meshdirect-portable
-- Documentacion de configuracion de OpenClaw: https://docs.openclaw.ai/gateway/openai-http-api
-- Comandos de sandbox de OpenShell: https://docs.nvidia.com/openshell/dev/how-it-works/sandboxes/overview#execute-commands
+- Configuracion del estandar Chat Completions de OpenClaw: https://docs.openclaw.ai/gateway/openai-http-api
+- Comandos de sandbox de OpenShell (documentacion de NVIDIA): https://docs.nvidia.com/openshell/dev/how-it-works/sandboxes/overview#execute-commands

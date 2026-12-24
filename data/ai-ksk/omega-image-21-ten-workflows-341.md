@@ -2,55 +2,54 @@
 
 ## Resumen
 
-AI-KSK/omega-image-21-ten-workflows-341 no es un modelo de pesos, sino un repositorio de acompañamiento de la serie china AI-KSK (episodio 341) que empaqueta diez grafos de ComfyUI en formato JSON para trabajar con el build comunitario Image 2.1 Omni 90K, un modelo de edición de imagen derivado de Qwen-Image-2.1. El repositorio no incluye checkpoints ni pesos: los grafos referencian decenas de ficheros externos (checkpoint base, LoRA de aceleración, LoRA de outpaint, restauración y cambio de ropa, text encoder Qwen3-VL 8B, VAE, SAM 3.1 y ControlNet) que el usuario debe instalar en su propio árbol `models/` de ComfyUI.
+AI-KSK/omega-image-21-ten-workflows-341 no es un modelo de IA, sino un repositorio de acompanamiento de la serie china AI-KSK (episodio 341). Contiene diez grafos de ComfyUI en formato JSON (rondas R11, R12 y R12.2) que orquestan el modelo de edicion de imagen Image 2.1 Omni 90K, sus LoRA de aceleracion y restauracion, y modulos auxiliares como SAM 3.1 o estimadores de pose, para cubrir generacion en cuatro pasos, fusion de hasta diez referencias, eliminacion de objetos, outpainting guiado y salida con fondo transparente.
 
-El valor práctico del repositorio es la "cableadura": orden de nodos, ajustes de sampler y ruta de condicionamiento que produjeron los fotogramas del vídeo del episodio, con sufijos de versión en los nombres de fichero (R11, R12, R12.2) para detectar qué grafo está desactualizado. Se publica bajo Apache 2.0, con etiquetas en inglés y chino, y un tamaño de repositorio de 0,0 GB, coherente con que solo contiene JSON, imágenes de muestra y una portada.
+El valor del repositorio esta en la interconexion: no incluye pesos ni entrena nada, solo documenta el orden de nodos, sampler y rutas de condicionamiento que el autor uso en su video. El tamano del repositorio es de 0.0 GB, sin descargas ni likes, creado el 15 de diciembre de 2026. La licencia declarada es Apache 2.0 sobre los propios grafos, mientras que los checkpoints de terceros mantienen sus licencias propias.
 
-Es relevante para quien quiera reproducir pipelines de edición de imagen en ComfyUI sin partir de un único workflow monolítico, y para equipos que necesiten comparar rondas de ajuste (generación en 4 pasos, fusión de diez referencias, eliminación precisa de objetos, outpainting guiado, fondo transparente y comparativas de muestreo) de forma aislada.
+Es relevante ahora porque la modelo original (Image 2.1 Omni, base Qwen-Image 2.1 paso 90000) se ha convertido en un ecosistema muy fragmentado de LoRA y cuantizaciones comunitarias; disponer de grafos versionados y separados por pasada reduce el coste de reproducir y depurar cada pipeline.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | No disponible (el repositorio no contiene pesos; los grafos apuntan a checkpoints de difusión de la familia Qwen-Image-2.1 y a un text encoder Qwen3-VL 8B) |
-| Parametros totales | No disponible |
-| Parametros activos | No disponible |
-| Longitud de contexto | No disponible |
-| Tipos de cuantizacion | No disponible como modelo; los grafos referencian variantes INT8-ConvRot, BF16, FP16 y FP32 de los checkpoints externos |
-| Idiomas soportados | Ingles, chino |
-| Licencia | Apache 2.0 |
-| Formato de pesos | No aplica al repositorio (solo JSON de workflows e imagenes); los pesos referenciados son safetensors |
+| Arquitectura | no disponible (repositorio de workflows ComfyUI; los modelos referenciados usan arquitectura de difusion tipo Qwen-Image 2.1 con text encoder multimodal Qwen3-VL 8B) |
+| Parametros totales | no disponible |
+| Parametros activos | no disponible |
+| Longitud de contexto | no disponible (contexto de imagen/video limitado por el modelo base Image 2.1 Omni; no se especifica) |
+| Tipos de cuantizacion | los grafos referencian pesos BF16, FP16, FP32 e INT8 con ConvRot |
+| Idiomas soportados | en, zh |
+| Licencia | apache-2.0 (solo sobre los grafos; los pesos de terceros conservan su licencia) |
+| Formato de pesos | JSON (workflows ComfyUI); pesos referenciados en safetensors (BF16, FP16, FP32, INT8 ConvRot) |
 
 ## Arquitectura y entrenamiento
 
-El repositorio no entrena ni redistribuye ningún modelo. Los grafos de ComfyUI orquestan un stack de difusión para edición de imagen basado en Qwen-Image-2.1 (checkpoint paso 90000 en BF16 e INT8-ConvRot), con un text encoder multimodal Qwen3-VL de 8B parámetros (BF16 e INT8-ConvRot), un VAE BF16, un ControlNet union INT8, segmentación con SAM 3.1 multiplex FP16, estimación de pose con `sdpose_wholebody_fp16` y varios LoRA de la comunidad (aceleración turbo de 6 pasos con rango 128 de Viggle, consistencia, outpaint v1 y v2, restauración y cambio de outfit).
+El repositorio no define una arquitectura de red neuronal propia. Su contenido son diez grafos de ComfyUI que encadenan checkpoints de difusion Image 2.1 (base Qwen-Image-2.1 step 90000 y variantes turbo/removal), un text encoder Qwen3-VL 8B (BF16 e INT8), un VAE BF16, un SAM 3.1 multiplex FP16 para segmentacion, LoRA de aceleracion (2, 4, 6 y 8 pasos), LoRA de consistencia, outpainting, restauracion, outfit-swap y eliminacion de objetos, un controlnet union FUN INT8, un pixel head v03/x2 BF16 y un estimador de pose SDpose wholebody.
 
-Las innovaciones que documenta el episodio son de flujo de trabajo, no de entrenamiento: separación en diez grafos independientes en lugar de un monolito, cuatro builds rastreados en paralelo (R11 para pases base, R12 para mejora de prompt, fusión de referencias y reparación de alta resolución, R12.2 para el pase de outpainting en layout compacto), generación acelerada en dos y cuatro pasos, fusión de diez referencias, eliminación precisa de objetos con checkpoints específicos (`remove_object` en 6 y 8 pasos), outpainting guiado, salida con fondo transparente y una ronda de comparativas de muestreo. No se dispone de datos sobre el dataset de entrenamiento ni sobre si los checkpoints subyacentes emplearon RLHF o DPO.
+No hay datos de entrenamiento, dataset, tokens ni fases de RLHF/DPO aportados por el autor: los pesos son releases de terceros. La aportacion tecnica concreta es la reordenacion de nodos y la seleccion de samplers y rutas de condicionamiento por pasada (R11 para pasadas base, R12 para mejora de prompts, fusion de referencias y reparacion en alta resolucion, R12.2 para outpainting en diseno compacto).
 
 ## Capacidades
 
-- Generación de imagen texto-a-imagen y edición nativa de imagen mediante grafos de ComfyUI.
-- Generación acelerada en dos y cuatro pasos (variantes turbo de 6 y 8 pasos referenciadas).
-- Fusión de hasta diez imágenes de referencia en un mismo pase.
-- Eliminación precisa de objetos con checkpoints dedicados (`p_q_image_2.1_remove_object_*`).
-- Outpainting guiado con LoRA específicos (v1 y v2) y pase de layout compacto.
-- Salida con fondo transparente.
-- Restauración de imagen y reparación de alta resolución.
-- Cambio de ropa (outfit swap) mediante LoRA dedicado.
-- Control de estructura y pose mediante ControlNet union y estimación de pose wholebody.
-- Segmentación con SAM 3.1 multiplex para máscaras de edición.
-- Mejora de prompt y condicionamiento con text encoder Qwen3-VL 8B.
-- No se documentan capacidades de tool calling, agentes, razonamiento multi-paso, visión general, audio ni modo de pensamiento.
+- Generacion de imagen texto-a-imagen en cuatro y dos pasos con aceleradores LoRA.
+- Edicion nativa de imagen (Image 2.1 Omni 90K) con mascara y referencia.
+- Fusion de hasta diez imagenes de referencia simultaneas.
+- Eliminacion precisa de objetos mediante LoRA dedicada (6 y 8 pasos).
+- Outpainting guiado y salida con fondo transparente.
+- Control estructural por profundidad, bordes Canny y pose via SDpose wholebody.
+- Segmentacion vectorial auxiliar con SAM 3.1 multiplex.
+- Reparacion de detalle en alta resolucion (pasada R12).
+- Comparativa de muestreo (sampler sweeps) para seleccion de parametros.
+- Soporte bilingue en chino e ingles en prompts y documentacion.
 
 ## Casos de uso
 
-- Reproducción de resultados del episodio 341: importar cada JSON en ComfyUI con los pesos en la versión exacta indicada y comparar el resultado con los cinco fotogramas de muestra incluidos, para validar que la reconstrucción coincide con lo grabado.
-- Edición localizada de producto en catálogo: usar el pase profesional con máscara y referencia (`03_Professional_Edit_R11.json`) para rehacer una zona concreta de una foto manteniendo el resto intacto, aprovechando la segmentación SAM 3.1 para generar la máscara.
-- Eliminación de objetos en fotografías de archivo: emplear los checkpoints `remove_object` de 6 u 8 pasos como pase aislado sin arrastrar el resto del pipeline, útil cuando solo se necesita limpiar elementos no deseados.
-- Ampliación de encuadre para formatos de salida: aplicar el pase de outpainting (R12.2, layout compacto) para extender una imagen a relaciones de aspecto distintas sin regenerar el contenido central.
-- Generación de recortes con fondo transparente: usar el pase correspondiente para producir assets listos para composición en diseño gráfico o interfaces.
-- Prototipado rápido de variantes: el grafo de aceleración en dos o cuatro pasos permite iterar sobre prompts y referencias con menos pasos de muestreo antes de lanzar un pase de alta calidad.
-- Auditoría de pipelines de terceros: al estar los grafos versionados y separados, un equipo puede revisar qué nodos, samplers y LoRA intervienen en cada etapa y sustituir solo la que le interese.
+- Reproduccion de tutoriales de ComfyUI: importar los diez JSON y replicar exactamente la salida grabada por el autor en cada pasada, comparando con las capturas incluidas.
+- Edicion fotografica profesional con mascara: la pasada 03 usa SAM 3.1 y LoRA de restauracion para rehacer zonas concretas de una imagen manteniendo coherencia con la referencia.
+- Outpainting en redes sociales: la pasada R12.2 amplia imagenes a formatos compactos (cuadrado, cuna de reels) usando la LoRA Outpaint v2.
+- Eliminacion de objetos en fotografias de producto: las LoRA de objeto-removal en 6 y 8 pasos permiten limpiar fondos sin regenerar la escena completa.
+- Control de composicion para disenio: el workflow 04 aplica profundidad, canny y pose SDpose para mantener composicion entre generaciones.
+- Fondos transparentes para composicion grafica: la pasada de fondo transparente se encadena con el pixel head x2 para recortes de alta resolucion.
+- Comparativa de samplers para investigacion: las comparativas integradas permiten medir convergencia entre 2, 4, 6 y 8 pasos sin recomponer el grafo.
+- Base para pipelines de produccion: los diez grafos son modulares y versionados, por lo que cada pasada se puede sustituir por su versi\u00f3n siguiente cuando cambie un checkpoint.
 
 ## Benchmarks y rendimiento
 
@@ -58,40 +57,41 @@ No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible en la información proporcionada. Los grafos referencian checkpoints en BF16, FP16, FP32 e INT8-ConvRot, lo que sugiere que la huella depende del build elegido; el text encoder Qwen3-VL de 8B en BF16 es el componente más pesado en solitario.
-- GPU recomendadas: no disponible. No se indican modelos concretos (A100, H100, RTX 4090, etc.) en la información proporcionada.
-- Compatibilidad con GPU de consumo: no disponible.
-- Opciones de despliegue: ComfyUI con nodos personalizados de la comunidad; también se mencionan builds en RunningHub (P1, P5) para algunos pases.
-- Latencia y throughput: no disponible.
+- VRAM estimada: no disponible; depende del checkpoint Image 2.1 cargado (el text encoder Qwen3-VL 8B en BF16 ocupa alrededor de 16 GB por si solo, y las variantes INT8 ConvRot reducen ese consumo, pero no hay mediciones publicadas).
+- GPU recomendadas: no disponible en el repositorio.
+- Compatibilidad con GPU consumer: no disponible explicitamente; la presencia de cuantizaciones INT8 ConvRot y LoRA de aceleracion de 2 a 8 pasos sugiere que las graficas de gama alta consumer pueden ejecutar los grafos si recortan el text encoder a INT8.
+- Opciones de despliegue: ComfyUI con custom nodes (unico entorno documentado). No consta soporte en vLLM, llama.cpp, Ollama ni TGI, al no tratarse de un LLM.
+- Latencia y throughput: no disponible; el autor menciona generacion en dos y cuatro pasos con aceleradores, sin cifras de tiempo.
 
 ## Comparativa con modelos similares
 
-| Modelo | Tipo | Parametros | Contexto | Rendimiento | Licencia | Disponibilidad |
-|---|---|---|---|---|---|---|
-| AI-KSK/omega-image-21-ten-workflows-341 | Repositorio de workflows ComfyUI (sin pesos) | No disponible | No disponible | No disponible | Apache 2.0 | Hugging Face |
-| Qwen-Image-2.1 (checkpoint base referenciado) | Modelo de difusión para imagen | No disponible | No disponible | No disponible | No disponible en la información | Comfy-Org en Hugging Face |
-| Qwen-Image-2.1-viggle-turbo (LoRA referenciado) | LoRA de aceleración | No disponible | No disponible | No disponible | No disponible en la información | Viggle en Hugging Face |
-
-No se dispone de datos suficientes para comparar parámetros, contexto o rendimiento con alternativas de la misma categoría.
+| Criterio | AI-KSK/omega-image-21-ten-workflows-341 | Comfy-Org/Qwen-Image-2.1 (base) | Viggle/Qwen-Image-2.1-viggle-turbo | Repositorio de workflows aleatorio |
+|---|---|---|---|---|
+| Tipo | Workflows JSON versionados | Checkpoint de difusion | LoRA aceleradora | Workflows |
+| Parametros | no disponible | no disponible | no disponible | no disponible |
+| Contexto | no disponible | no disponible | no disponible | no disponible |
+| Licencia | apache-2.0 | no disponible | no disponible | variable |
+| Disponibilidad | Hugging Face, 0 descargas | Hub publico | Hub publico | variable |
+| Reproducibilidad | Alta (versionado por pasada y captures) | N/A | N/A | Baja |
 
 ## Limitaciones y advertencias
 
-- El repositorio no contiene pesos: sin instalar los checkpoints, LoRA, VAE, text encoder y nodos personalizados externos, los grafos no son ejecutables.
-- La model card advierte explícitamente de que la deriva de versiones es la explicación por defecto cuando una reconstrucción se comporta distinto; los sufijos R11, R12 y R12.2 indican que algunos grafos pueden estar desactualizados.
-- AI-KSK no reclama autoría sobre ningún checkpoint, VAE, text encoder, LoRA ni nodo personalizado referenciado; las licencias de esos componentes son independientes de la Apache 2.0 del repositorio y deben verificarse antes de uso comercial.
-- El repositorio se publica con 0 descargas y 0 likes en el momento de la consulta, sin pipeline declarado; no hay evidencia de validación por terceros.
-- Los idiomas declarados son inglés y chino; no se documenta soporte para castellano ni otros idiomas.
-- No hay información sobre sesgos, tasas de alucinación visual ni límites de resolución de salida.
-- El contenido de la model card está parcialmente truncado en la información proporcionada (la tabla de workflows se corta en el tercer pase), por lo que no se pueden detallar los diez grafos completos.
+- No se redistribuyen pesos: sin instalar en ComfyUI los 35 safetensors referenciados, los grafos no se pueden ejecutar.
+- Los modelos referenciados son de terceros y sus licencias pueden no ser Apache 2.0; el autor reconoce no tener autoria sobre ellos.
+- La version de ComfyUI y de los custom nodes no esta fijada en el repositorio, por lo que una actualizacion puede romper la reproduccion.
+- Riesgo de alucinacion visual y artefactos en ediciones con mascara: no hay metricas objetivas publicadas (FID, LPIPS, etc.).
+- La serie es de origen chino; la documentacion esta en zh y en, no en castellano, y puede haber detalles sutiles solo en Bilibili.
+- Cero descargas y cero likes indican que el repositorio no ha sido validado por la comunidad; revisar manualmente antes de integrarlo.
+- Dependencias con versiones concretas de checkpoints (sufijos en el nombre): cambios en el pipeline pueden dejar grafos obsoletos sin aviso.
 
 ## Enlaces
 
-- Repositorio en Hugging Face: https://huggingface.co/AI-KSK/omega-image-21-ten-workflows-341
-- Checkpoints base referenciados: https://huggingface.co/Comfy-Org/Qwen-Image-2.1
-- Segmentación referenciada: https://huggingface.co/Comfy-Org/sam3.1
-- LoRA turbo referenciado: https://huggingface.co/Viggle/Qwen-Image-2.1-viggle-turbo
-- LoRA de consistencia referenciado: https://huggingface.co/ausboss/Qwen-Image-2.1-Consistency-LoRA
-- LoRA de outpainting referenciado: https://huggingface.co/ausboss/Qwen-Image-2.1-Outpaint-LoRA
-- LoRA de restauración referenciado: https://huggingface.co/ausboss/Qwen-Image-2.1-Restore-LoRA
-- Hub de la serie: AIKSK.cc (citado en la model card; no se proporciona URL completa)
-- Serie original en Bilibili (citada en la model card; no se proporciona URL completa)
+- Hugging Face: https://huggingface.co/AI-KSK/omega-image-21-ten-workflows-341
+- Hub de la serie: https://AIKSK.cc (indexado de la matriz en siete plataformas)
+- Checkpoints referenciados:
+  - https://huggingface.co/Comfy-Org/Qwen-Image-2.1
+  - https://huggingface.co/Viggle/Qwen-Image-2.1-viggle-turbo
+  - https://huggingface.co/ausboss/Qwen-Image-2.1-Consistency-LoRA
+  - https://huggingface.co/ausboss/Qwen-Image-2.1-Outpaint-LoRA
+  - https://huggingface.co/ausboss/Qwen-Image-2.1-Restore-LoRA
+  - https://huggingface.co/Comfy-Org/sam3.1

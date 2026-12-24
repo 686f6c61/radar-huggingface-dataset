@@ -1,98 +1,97 @@
 # Thi2011/HPKIA-Qwen2.5-14B-p3b
 
 ## Resumen
+HPKIA-Qwen2.5-14B-p3b es una conversión cuantizada de Qwen2.5-14B-Instruct al formato propietario `.hpkia v2.0`, desarrollada por el usuario Thi2011 y publicada bajo el perfil `Thi2011/LB`. Se trata de un cartucho binario de 5.418,57 MB que empaqueta los pesos del modelo original mediante la técnica HPKIA (FWHT128 + RVQ asimétrico + calibración RMS) y se ejecuta con el motor HPKIA Open Reference Engine, disponible con implementaciones en Triton (Python) y en Go/CUDA.
 
-HPKIA-Qwen2.5-14B-p3b es un cartucho comprimido del modelo Qwen2.5-14B-Instruct de Alibaba, empaquetado con el motor de compresion HPKIA v2.0 desarrollado por Thi2011. No se trata de un modelo nuevo entrenado desde cero, sino de una recompresion del checkpoint original de 14 mil millones de parametros en un formato binario propietario (`.hpkia v2.0`) que combina transformada de Hadamard rapida (FWHT128), cuantizacion vectorial residual asimetrica (RVQ) y un runtime Triton consciente del hardware. El objetivo es reducir el peso en disco del modelo (5,7 GB de repositorio, con un unico fichero de 5.418,57 MB) para hacerlo ejecutable en GPUs de consumo con poca VRAM.
+El modelo base, Qwen2.5-14B-Instruct, es un transformer denso de ~14.700 millones de parámetros y 131.072 tokens de contexto, ampliamente utilizado por su buen rendimiento multilingüe y en tareas de razonamiento, código y tool calling. La versión HPKIA busca reducir drásticamente la huella de memoria del modelo para permitir su inferencia en GPUs de consumo como la RTX 5060 de 8 GB, manteniendo velocidades de prefill y decode razonables.
 
-La relevancia de este artefacto radica en su propuesta de eficiencia extrema: segun la model card, el modelo comprimido se ejecuta en una RTX 5060 de 8 GB bajo Windows WDDM con una velocidad de decodificacion de 23,59 tok/s en solitario y hasta 26,2 tok/s con KV en FP8 y `max_seq=256`, ademas de un prefill de 405 tok/s para 512 tokens. Mantiene la arquitectura `qwen2` original y la licencia Apache-2.0 del modelo base, aunque el formato de pesos requiere el motor HPKIA para su uso.
+La relevancia de esta ficha radica en que propone un enfoque alternativo a los formatos estándar de cuantización (GGUF, AWQ, GPTQ) con un runtime propio, lo que implica tanto ventajas de compactación como dependencias específicas del ecosistema HPKIA.
 
-El modelo hereda las capacidades de Qwen2.5-14B-Instruct (generacion de texto, razonamiento, codigo, matematicas, tool calling y contexto largo de 32K tokens en el original), pero la informacion proporcionada no detalla la preservacion exacta de estas capacidades tras la compresion. Es un proyecto de investigacion con cero descargas y cero likes en el momento de la ficha, orientado a experimentacion con tecnicas de cuantizacion binaria y despliegue en hardware limitado.
+## Especificaciones técnicas
 
-## Especificaciones tecnicas
-
-| Parametro | Valor |
+| Parámetro | Valor |
 |---|---|
-| Arquitectura | qwen2 (transformer decoder-only, base Qwen2.5-14B-Instruct) |
-| Parametros totales | 14B (heredados del modelo base) |
-| Parametros activos | no aplica (no es MoE) |
-| Longitud de contexto | no disponible en la informacion proporcionada (el modelo base Qwen2.5-14B-Instruct soporta 32K tokens) |
-| Tipos de cuantizacion | compresion binaria HPKIA v2.0: FWHT128 + RVQ asimetrica (perfil p3b: RVQ G=4 L=3 en atencion, RVQ G=8 L=2 en FFN/output, calibracion RMS) |
-| Idiomas soportados | no disponible |
-| Licencia | apache-2.0 (motor Apache-2.0; pesos base sujetos a la licencia upstream apache-2.0) |
-| Formato de pesos | `.hpkia` v2.0 (cartucho binario, zero pickle, mmap-ready); no safetensors ni GGUF |
+| Arquitectura | Qwen2 (transformer decoder-only denso) |
+| Parámetros totales | ~14.700 millones (modelo base) |
+| Parámetros activos | no aplica (modelo denso) |
+| Longitud de contexto | no disponible en la model card de la conversión (el original de Qwen2.5-14B-Instruct soporta hasta 131.072 tokens) |
+| Tipos de cuantización | RVQ asimétrico con 2 niveles (G=4 L=3 en atención, G=8 L=2 en FFN/salida) + calibración RMS; formato binario `.hpkia v2.0` |
+| Idiomas soportados | no disponibles (heredados del modelo base, Qwen2.5-14B-Instruct) |
+| Licencia | Apache-2.0 |
+| Formato de pesos | `.hpkia v2.0` (cartucho binario, `mmap`-ready, sin pickle) |
+| Tamaño del cartucho | 5.418,57 MB (5,7 GB en el repo) |
+| Librería | hpkia-v2 |
+| Perfil de compresión | p3b |
 
 ## Arquitectura y entrenamiento
+El modelo subyacente, Qwen2.5-14B-Instruct, es un transformer decoder-only denso de la familia Qwen2.5, entrenado por Alibaba Qwen con datos multilingües y ajustado por instrucciones mediante técnicas de post-entrenamiento (SFT + RLHF/DPO según la documentación oficial del modelo base). La model card de esta conversión no detalla el número de tokens de entrenamiento ni la composición exacta del dataset, por lo que esa información no está disponible en el material proporcionado.
 
-El modelo subyacente es Qwen2.5-14B-Instruct, un transformer decoder-only de la familia Qwen2 con 14 mil millones de parametros, entrenado por Alibaba con datos multilingues, codigo y matematicas, e instruido mediante fine-tuning supervisado y optimizacion por preferencias. La informacion proporcionada no detalla el numero de tokens de entrenamiento ni la composicion exacta del dataset del modelo base.
-
-La innovacion de este artefacto no esta en el entrenamiento sino en la compresion: HPKIA v2.0 aplica una transformada de Hadamard rapida de dimension 128 (FWHT128) para rotar los pesos y facilitar su cuantizacion, seguida de cuantizacion vectorial residual asimetrica (RVQ) con distintos parametros para atencion (G=4, L=3) y para FFN/salida (G=8, L=2), junto con calibracion RMS. El resultado se empaqueta en un cartucho binario sin pickle y listo para `mmap`, y se ejecuta mediante un runtime Triton consciente del hardware. La model card no especifica si se aplico RLHF o DPO adicional sobre el modelo comprimido, ni cuantos tokens de calibracion se usaron.
+La innovación técnica de esta ficha reside en la compresión HPKIA v2.0, que aplica una transformación Hadamard (FWHT128) sobre los pesos originales y posteriormente los codifica mediante Residual Vector Quantization asimétrica, con configuraciones distintas para atención (G=4, L=3) y para las capas FFN y de salida (G=8, L=2). Se añade una etapa de calibración RMS para compensar la distorsión introducida por la cuantización. El runtime hardware-aware está implementado en Triton, y el repositorio HPKIA ofrece además un motor nativo en Go/CUDA (v3.x) sin dependencias de Python.
 
 ## Capacidades
-
-- Generacion de texto y razonamiento: heredadas del modelo base Qwen2.5-14B-Instruct, aunque la model card no documenta evaluaciones de calidad tras la compresion.
-- Generacion de codigo y matematicas: capacidades del Qwen2.5-14B-Instruct original; no se han publicado resultados especificos del cartucho comprimido.
-- Tool calling / function calling: el modelo base lo soporta; la preservacion de esta capacidad tras la compresion binaria no esta verificada en la informacion disponible.
-- Razonamiento multi-paso y uso como agente: no documentado para el cartucho comprimido.
-- Capacidades multilingues: el modelo base es multilingue, pero la model card no especifica idiomas soportados tras la compresion.
-- Contexto largo: la model card reporta un 100% (12/12) en RULER 8K, lo que indica preservacion del manejo de contexto de al menos 8K tokens.
-- Modo thinking, vision o audio: no disponible (el modelo base es solo texto).
-- Ejecucion en hardware de consumo: capacidad destacada del artefacto, con runtime Triton y KV en FP8 opcional.
+- Generación de texto y ajuste por instrucciones (heredadas de Qwen2.5-14B-Instruct).
+- Razonamiento multi-paso y resolución de problemas matemáticos.
+- Generación y comprensión de código fuente.
+- Tool calling / function calling, según las capacidades del modelo base.
+- Razonamiento en contexto largo, con reporte de 100% (12/12) en RULER 8K.
+- Capacidades multilingües típicas de Qwen2.5 (idiomas exactos no disponibles en la model card de la conversión).
+- Modalidad thinking: no disponible en la información proporcionada.
+- Visión y audio: no disponibles.
 
 ## Casos de uso
-
-- Experimentacion con cuantizacion binaria: investigadores que estudian tecnicas RVQ y Hadamard pueden usar este cartucho como referencia reproducible para medir la degradacion de calidad frente al modelo original de 14B.
-- Despliegue en GPUs de consumo con 8 GB: la model card demuestra ejecucion en una RTX 5060 de 8 GB con 23-26 tok/s de decodificacion, lo que permite probar un modelo de 14B en hardware que normalmente no lo soportaria en FP16.
-- Evaluacion de contexto largo en hardware limitado: el resultado de RULER 8K al 100% sugiere su uso para tareas de recuperacion y resumen de documentos largos en equipos modestos, aunque conviene validar con datos propios.
-- Prototipado de asistentes conversacionales: con 23-26 tok/s de decodificacion, es viable para demos interactivas de chat multi-turno en local, siempre que se acepte la perdida de calidad potencial por la compresion.
-- Benchmarking de motores de inferencia: el runtime HPKIA v2.0 con Triton y KV FP8 sirve para comparar throughput y latencia frente a vLLM, llama.cpp u Ollama en el mismo hardware.
-- Educacion y docencia: permite ilustrar en un aula como funciona la cuantizacion vectorial residual y la transformada de Hadamard sobre un modelo real de 14B sin necesidad de GPUs de datacenter.
-- Pipelines de CI/CD para validacion de formatos: util para probar la integracion del formato `.hpkia` en herramientas de empaquetado y despliegue antes de adoptarlo en produccion.
+- **Servicio de chat interactivo en GPU de consumo**: con ~5,7 GB de cartucho y la velocidad reportada de 23,59–26,2 tok/s en una RTX 5060 de 8 GB, es viable desplegar el modelo para demos locales o entornos de desarrollo individuales sin cloud.
+- **Asistente de programación offline**: el modelo base Qwen2.5-14B-Instruct tiene buen rendimiento en generación de código; la versión HPKIA permite utilizarlo en una estación de trabajo con GPU modesta para autocompletado o revisión de código local.
+- **Procesamiento de documentos largos (hasta ~8K tokens verificados)**: el RULER 8K al 100% lo hace adecuado para resúmenes de informes, contratos o expedientes que no excedan ese rango.
+- **Prototipado de pipelines de razonamiento con contexto largo**: permite evaluar el comportamiento del modelo en tareas de pregunta-respuesta sobre corpus extensos antes de invertir en infraestructura GPU mayor.
+- **Investigación sobre métodos de cuantización**: el cartucho HPKIA y su runtime son un objeto de estudio directo para comparar RVQ asimétrico + FWHT frente a GGUF/AWQ/GPTQ.
+- **Despliegue embebido con runtime Go/CUDA**: el binario `hpkia-worker-v3.exe` permite integrar el modelo en aplicaciones nativas sin stack Python, útil para prototipos de escritorio o entornos con restricciones de dependencias.
+- **Evaluación de tool calling en entornos controlados**: la combinación de 8K de contexto verificado y las capacidades heredadas del modelo base permite probar flujos multi-paso de agentes en un equipo local.
 
 ## Benchmarks y rendimiento
 
-Los unicos datos publicados en la informacion proporcionada son mediciones de rendimiento del runtime, no de calidad del modelo:
-
-| Metrica | Valor | Entorno |
+| Métrica | Valor | Contexto |
 |---|---|---|
-| Prefill (512 tokens, Chunk512) | 1,26 s (405 tok/s) | RTX 5060 8 GB, Windows WDDM |
-| Decodificacion (solo) | 23,59 tok/s | RTX 5060 8 GB, Windows WDDM |
-| Decodificacion (max_seq=256, KV FP8) | 25,2 – 26,2 tok/s | RTX 5060 8 GB, Windows WDDM |
-| RULER 8K | 100,0% (12/12) | no especificado |
+| Prefill (512 tokens, chunk 512) | 1,26 s / 405 tok/s | RTX 5060 8 GB, Windows WDDM |
+| Decode (solo) | 23,59 tok/s | RTX 5060 8 GB, Windows WDDM |
+| Decode con KV FP8 (`max_seq=256`) | 25,2–26,2 tok/s | RTX 5060 8 GB, Windows WDDM |
+| RULER 8K | 100% (12/12) | — |
 
-No se han publicado resultados de benchmarks de calidad (MMLU, HumanEval, GSM8K) en la informacion disponible.
+No se han publicado resultados de benchmarks estandarizados (MMLU, HumanEval, GSM8K u otros) en la información disponible.
 
 ## Requisitos de hardware
-
-- VRAM estimada para inferencia: el cartucho ocupa 5.418,57 MB en disco y la model card demuestra ejecucion en una GPU de 8 GB, por lo que se estima un uso de VRAM en torno a 6-8 GB segun la configuracion de KV cache.
-- GPU recomendadas: RTX 5060 8 GB (verificada en la model card); previsiblemente cualquier GPU con 8 GB o mas y soporte Triton (RTX 3060 Ti, RTX 4060 Ti, RTX 4070, RTX 4080, RTX 4090, A100, H100).
-- Cabe en GPU de consumo: si, al menos en la RTX 5060 de 8 GB documentada; en GPUs con menos de 8 GB no esta verificado.
-- Opciones de despliegue: exclusivamente el motor HPKIA v2.0 (`python -m engine.v2_triton chat ...`); no es compatible con vLLM, llama.cpp, Ollama ni TGI, ya que el formato `.hpkia` es propietario.
-- Latencia y throughput: prefill de 405 tok/s y decodificacion de 23,59-26,2 tok/s en RTX 5060 8 GB bajo Windows WDDM, segun la model card.
+- **VRAM estimada**: el cartucho completo ocupa 5.418,57 MB; con overhead de KV cache y buffers en prefill, el autor reporta ejecución funcional en una GPU de 8 GB. El uso real de VRAM en decodificación dependerá de la longitud de secuencia y del modo KV (FP8 reduce el tamaño del caché).
+- **GPU recomendadas**: RTX 5060 8 GB (probada por el autor), RTX 4090 / RTX 4080 / RTX 3090 (holgadas para el cartucho), A100 / H100 (para servidores o contextos más largos). No se han publicado pruebas en GPUs de datacenter.
+- **Consumer GPU**: cabe en GPUs de 8 GB o más, siempre que el runtime HPKIA soporte la arquitectura (el runtime nativo es Go/CUDA; en Triton requiere GPU NVIDIA).
+- **Opciones de despliegue**:
+  - Motor nativo HPKIA v3.x en Go/CUDA (`hpkia.exe` + `hpkia-worker-v3.exe`), sin Python ni Triton.
+  - Toolchain Python/Triton (`python -m engine.v2_triton chat|bench`).
+  - No es compatible con vLLM, llama.cpp, Ollama, TGI ni otros runners estándar, al menos según la información disponible.
+- **Latencia y throughput**: prefill ~405 tok/s y decode ~24–26 tok/s en RTX 5060 8 GB. No se han publicado cifras para otras GPUs.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Formato | Licencia | Disponibilidad |
+| Modelo | Parámetros | Contexto | Licencia | Formato | Notas |
 |---|---|---|---|---|---|
-| HPKIA-Qwen2.5-14B-p3b | 14B | no disponible (base 32K) | `.hpkia` v2.0 | apache-2.0 | Hugging Face, 0 descargas |
-| Qwen2.5-14B-Instruct | 14B | 32K | safetensors | apache-2.0 | Hugging Face, ampliamente usado |
-| Qwen2.5-14B-Instruct-GGUF (cuantizaciones de la comunidad) | 14B | 32K | GGUF (Q4, Q5, Q8) | apache-2.0 | Hugging Face, ecosistema llama.cpp |
-| Qwen2.5-7B-Instruct | 7B | 32K | safetensors, GGUF | apache-2.0 | Hugging Face |
+| Thi2011/HPKIA-Qwen2.5-14B-p3b | ~14,7B (dense) | 8K verificado en RULER (base: 131.072) | Apache-2.0 | `.hpkia v2.0` | Runtime propio HPKIA (Go/CUDA + Triton); cartucho 5,7 GB; sin benchmarks estándar |
+| Qwen/Qwen2.5-14B-Instruct | 14,7B | 131.072 | Apache-2.0 | safetensors | Modelo base; requiere ~28 GB en BF16, ~10–11 GB en 4-bit GGUF/AWQ |
+| Qwen2.5-14B-Instruct-GGUF (cuantizaciones comunitarias) | 14,7B | hasta 131.072 según implementación | Apache-2.0 (modelo) | GGUF | Compatible con llama.cpp, Ollama, LM Studio; ecosistema maduro |
+| Otras cuantizaciones (AWQ/GPTQ) del mismo modelo | 14,7B | hasta 131.072 | Apache-2.0 | safetensors cuantizado | Amplia compatibilidad con vLLM y TGI |
 
-La comparativa de rendimiento de calidad entre el cartucho HPKIA y las cuantizaciones GGUF equivalentes no esta disponible en la informacion proporcionada. La ventaja declarada del cartucho es el tamano (5,4 GB para 14B) y la ejecucion en 8 GB de VRAM; la desventaja es la dependencia exclusiva del motor HPKIA.
+Las comparativas de benchmarks con estos modelos no están disponibles en la información proporcionada; la elección entre HPKIA y GGUF dependerá del tamaño en memoria alcanzado y del ecosistema de despliegue preferido.
 
 ## Limitaciones y advertencias
-
-- La compresion binaria con RVQ puede degradar la calidad de generacion respecto al Qwen2.5-14B-Instruct original; no se han publicado evaluaciones de calidad que lo cuantifiquen.
-- El formato `.hpkia` es propietario y solo se ejecuta con el motor HPKIA v2.0; no hay soporte en vLLM, llama.cpp, Ollama, TGI ni transformers estandar.
-- Proyecto con cero descargas y cero likes en el momento de la ficha, lo que implica ausencia de validacion independiente y riesgo de abandono del mantenimiento.
-- La model card no documenta sesgos, tasas de alucinacion ni comportamiento multilingue tras la compresion; se heredan los sesgos del modelo base sin verificar su preservacion.
-- La longitud de contexto efectiva tras la compresion no esta documentada mas alla del resultado en RULER 8K; no se confirma el mantenimiento de los 32K del modelo base.
-- Aunque la licencia es Apache-2.0, conviene revisar los terminos del motor HPKIA y del modelo base upstream antes de un uso comercial.
-- Las mediciones de rendimiento se realizaron en un unico entorno (RTX 5060 8 GB, Windows WDDM) y pueden no extrapolarse a otras GPUs o sistemas operativos.
-- No se especifican requisitos de version de Triton, CUDA ni Python, lo que puede complicar la reproducibilidad del despliegue.
+- **Dependencia del ecosistema HPKIA**: el formato `.hpkia` solo se ejecuta con el runtime HPKIA; no es compatible con vLLM, llama.cpp, Ollama ni TGI según la documentación disponible.
+- **Ec**osistema reducido**: 0 descargas y 0 likes en el momento de la publicación; el proyecto es reciente y de un único autor, sin comunidad consolidada.
+- **Contexto verificado limitado**: aunque el modelo base soporta 131.072 tokens, la evaluación publicada se detiene en RULER 8K; no hay evidencia de comportamiento estable más allá de ese rango.
+- **Riesgo de degradación por cuantización**: la compresión RVQ asimétrica con 2 niveles introduce error de reconstrucción no medido con benchmarks estándar (MMLU, HumanEval, GSM8K ausentes en la model card); no se garantiza que el modelo cuantizado mantenga el rendimiento del original.
+- **Idiomas**: la model card de la conversión no enumera idiomas soportados; conviene asumir únicamente los del modelo base y validar idiomas específicos antes de producción.
+- **Alucinaciones**: como todo LLM, el modelo puede inventar información, especialmente en contextos largos o con prompts ambiguos.
+- **Licencia**: el cartucho se publica como Apache-2.0 y los pesos del modelo base también son Apache-2.0, por lo que el uso comercial está permitido según los términos de la model card, pero conviene revisar los términos aplicables a la redistribución del motor HPKIA.
+- **Compatibilidad de hardware**: las pruebas se han realizado solo en Windows/WDDM con RTX 5060; no hay datos de rendimiento en Linux, macOS ni GPUs AMD.
+- **Estado de mantenimiento**: el runtime se encuentra en evolución activa (v3.x vs. v2_triton), con cambios en la API entre versiones.
 
 ## Enlaces
-
-- Modelo en Hugging Face: https://huggingface.co/Thi2011/HPKIA-Qwen2.5-14B-p3b
+- Hugging Face: https://huggingface.co/Thi2011/HPKIA-Qwen2.5-14B-p3b
+- Modelo base: https://huggingface.co/Qwen/Qwen2.5-14B-Instruct
 - Repositorio del motor HPKIA: https://github.com/thiag02011/HPKIA
-- Modelo base Qwen2.5-14B-Instruct: https://huggingface.co/Qwen/Qwen2.5-14B-Instruct
+- Releases del motor HPKIA (binarios): https://github.com/thiag02011/HPKIA/releases

@@ -2,88 +2,82 @@
 
 ## Resumen
 
-Olmo-3.1-32B-Instruct-MPOA-heretic-GGUF es una cuantización en formato GGUF del modelo richardyoung/Olmo-3.1-32B-Instruct-MPOA-heretic, a su vez derivado del Olmo 3.1 de 32B parámetros de Ai2 (Allen Institute for AI) en su variante Instruct. El autor, richardyoung, aplica sobre el modelo base una modificación de tipo "heretic" (abliterated), una técnica de edición de pesos que busca eliminar los mecanismos de rechazo aprendidos durante el alineamiento sin recurrir a un reentrenamiento completo. El resultado es un modelo de 32.233.522.176 parámetros orientado a generación de texto conversacional y a usos de investigación sobre alineamiento y comportamiento de modelos.
+Olmo-3.1-32B-Instruct-MPOA-heretic-GGUF es la version cuantizada en formato GGUF del modelo Olmo-3.1-32B-Instruct-MPOA-heretic, publicado por el usuario richardyoung en Hugging Face. Se trata de un derivado del modelo base Olmo-3.1-32B-Instruct de 32.233.522.176 parametros, al que se han aplicado tecnicas de "abliteration" (eliminacion de capas de rechazo, que el autor etiqueta como "heretic") y un ajuste denominado MPOA, orientadas a reducir las negativas del modelo y aumentar su grado de respuesta en prompts sensibles.
 
-La relevancia de esta ficha es doble: por un lado, permite ejecutar localmente un modelo de 32B de la familia Olmo con llama.cpp u Ollama gracias al formato GGUF; por otro lado, documenta una práctica controvertida (la "abliteración") que interesa a investigadores en seguridad y evaluación de modelos. El repositorio tiene acceso restringido en Hugging Face y requiere aceptar condiciones, lo que limita su disponibilidad pública.
-
-El modelo declara únicamente el idioma inglés y una licencia Apache 2.0 heredada del modelo base, aunque la modificación de pesos introduce consideraciones adicionales que se detallan en la sección de limitaciones. No se han publicado en la información disponible especificaciones de contexto, cuantizaciones concretas incluidas en el repo ni datos de benchmarks.
+El modelo esta enfocado a investigacion y generacion de texto conversacional en ingles. Su relevancia practica reside en que combina un modelo denso de 32B con cuantizacion mediante imatrix para llevarlo a GGUF, lo que permite su ejecucion en llama.cpp y Ollama en hardware de consumo de gama alta. La informacion disponible no detalla la arquitectura interna ni el contexto maximo, por lo que estos datos se marcan como no disponibles.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer decoder-only (derivada de Olmo 3.1 de Ai2; detalles de capas no disponibles) |
+| Arquitectura | no disponible |
 | Parametros totales | 32.233.522.176 |
 | Parametros activos | no disponible (no se indica que sea MoE) |
 | Longitud de contexto | no disponible |
-| Tipos de cuantizacion | GGUF; niveles concretos incluidos en el repo no disponibles (etiqueta imatrix sugiere cuantización con importance matrix) |
-| Idiomas soportados | en (inglés) |
+| Tipos de cuantizacion | GGUF con imatrix (niveles concretos no disponibles) |
+| Idiomas soportados | en |
 | Licencia | apache-2.0 |
 | Formato de pesos | GGUF (safetensors en el modelo base) |
 
 ## Arquitectura y entrenamiento
 
-El modelo es una cuantización GGUF de un derivado del Olmo 3.1 de 32B parámetros de Ai2. La arquitectura subyacente es un transformer decoder-only, si bien la información proporcionada no detalla número de capas, dimensiones ocultas, mecanismo de atención ni composición del dataset de entrenamiento original. El proceso de cuantización a GGUF se realizó presumiblemente con llama.cpp y, según la etiqueta imatrix, con una matriz de importancia para preservar las capas más sensibles a la cuantización.
+No se han publicado detalles sobre la arquitectura interna del modelo base Olmo-3.1-32B-Instruct en la informacion disponible. Por el nombre y el numero de parametros, se trata de un modelo denso de 32.233.522.176 parametros. El derivado heretic combina ablitation (modificacion de los pesos de rechazo) con un ajuste identificado como MPOA, cuyo procedimiento exacto no se describe en la informacion proporcionada.
 
-La innovación técnica distintiva no está en el entrenamiento sino en la edición posterior: la variante "heretic" aplica una técnica de abliteración que identifica la dirección en el espacio de activaciones asociada a los rechazos y la proyecta fuera de los pesos, reduciendo la tendencia del modelo a negarse a responder. Esta modificación se realizó sobre el modelo richardyoung/Olmo-3.1-32B-Instruct-MPOA-heretic, que a su vez parte del Olmo 3.1 Instruct. No se dispone de información sobre el volumen de tokens de entrenamiento, la composición del dataset, ni si hubo fases de RLHF o DPO en el modelo original.
+La cuantizacion se ha realizado en formato GGUF con metodo imatrix (importance matrix), una tecnica que recalibra los errores de cuantizacion por tensor usando estadisticas de activacion de un corpus representativo. El repositorio ocupa 103,1 GB, lo que sugiere la presencia de multiples niveles de cuantizacion dentro del mismo repo. No hay datos sobre el numero de tokens de entrenamiento, composicion del dataset ni tecnicas de alineacion (RLHF, DPO) aplicadas al modelo base.
 
 ## Capacidades
 
-- Generación de texto conversacional multi-turno en inglés.
-- Razonamiento y respuesta a instrucciones heredados del Olmo 3.1 Instruct.
-- Generación de código y matemáticas (capacidades del modelo base; sin datos de benchmarks en esta ficha).
-- Comportamiento con rechazos reducidos: la abliteración busca disminuir las negativas del modelo ante peticiones que el modelo alineado rechazaría.
-- Ejecución local mediante llama.cpp y Ollama gracias al formato GGUF.
-- Compatibilidad con endpoints (etiqueta endpoints_compatible).
-- Soporte de tool calling / function calling: no disponible en la información proporcionada.
-- Capacidades multimodales (visión, audio): no disponibles.
-- Modo thinking explícito: no disponible.
+- Generacion de texto conversacional en ingles.
+- Alta compliance en prompts sensibles (ajuste heretic/abliterated orientado a eliminar rechazos).
+- Compatible con endpoints (tag endpoints_compatible) y uso como text-generation.
+- Uso como modelo de investigacion (tag research).
+- Capacidad multilingue: limitada al ingles segun el tag de idiomas.
+- No hay informacion sobre tool calling, function calling, agentes o razonamiento multi-paso.
+- No hay informacion sobre capacidades de vision, audio o modo thinking.
 
 ## Casos de uso
 
-- Investigación sobre alineamiento y seguridad: el modelo permite estudiar empíricamente cómo la abliteración altera las respuestas ante prompts sensibles, comparando con el Olmo 3.1 Instruct original en entornos controlados de evaluación.
-- Evaluación de robustez de filtros: sirve para probar clasificadores de contenido y sistemas de moderación frente a un modelo con rechazos reducidos, midiendo tasas de falsos negativos.
-- Despliegue local en estación de trabajo: al estar en GGUF, puede ejecutarse con llama.cpp u Ollama en hardware de gama alta de consumo, útil para prototipado sin depender de APIs.
-- Generación de texto creativo sin restricciones temáticas: escritura de ficción o guiones donde el autor necesita un modelo que no bloquee tramas oscuras o controvertidas, asumiendo la responsabilidad editorial.
-- Experimentos de cuantización: el repo sirve como referencia para estudiar el impacto de la cuantización GGUF con imatrix en un modelo de 32B, comparando calidad frente al safetensors original.
-- Fine-tuning y destilación: como modelo base para experimentos de ajuste fino en tareas concretas donde se prefiera partir de un modelo sin rechazos aprendidos.
+- Investigacion sobre seguridad y alineacion: el modelo sirve para estudiar el efecto de la ablitation en la distribucion de respuestas y en la frecuencia de rechazos, comparandolo con el modelo base.
+- Evaluacion de red-teaming: su orientacion a no rechazar permite probar la robustez de filtros y clasificadores de seguridad en un entorno controlado.
+- Generacion de texto en local: el formato GGUF con imatrix permite ejecutarlo en llama.cpp u Ollama en GPU de consumo alta (24 GB+) para tareas de generacion conversacional sin dependencia de la nube.
+- Experimentos de cuantizacion: al incluir multiples niveles GGUF en un repo de 103,1 GB, permite comparar calidad frente a tamano de cuantizacion en modelos de 32B.
+- Redaccion creativa sin restricciones editoriales: util en entornos editoriales que requieren respuestas sin rechazos automaticos en contextos de ficcion o narrativa adulta.
+- Prototipado rapido de asistentes conversacionales en ingles: integrable via endpoints compatibles con la API de OpenAI y con Ollama, adecuado para demostraciones internas.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la información disponible.
+No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada: para 32B en GGUF, orientativamente 20-22 GB en Q4_K_M, 26-28 GB en Q5_K_M y 34-38 GB en Q8_0 (estimaciones generales para modelos de este tamaño; los niveles exactos del repo no están disponibles).
-- GPU recomendadas: A100 40/80 GB, H100, L40S o RTX 4090 (24 GB) para cuantizaciones Q4.
-- Cabe en GPU de consumo: sí, en RTX 4090/3090 con cuantizaciones Q4; en GPUs de 16 GB requeriría cuantizaciones más agresivas o offloading a CPU.
-- Despliegue: llama.cpp, Ollama, y servidores compatibles con GGUF; vLLM y TGI no soportan GGUF de forma nativa en todas sus versiones.
-- Latencia y throughput: no disponibles.
+- VRAM estimada: aproximadamente 18-20 GB para cuantizacion Q4_K_M de un modelo de 32B; y menos para niveles tipo Q3 o Q2, siendo la estimacion orientativa.
+- GPU recomendadas: H100, A100 (80 GB) para cuantizacion alta y contexto largo; RTX 4090 (24 GB) o RTX 3090 para cuantizaciones Q4.
+- Cabe en GPU de consumo de gama alta (RTX 4090, RTX 3090) con cuantizaciones Q4 o inferiores; no cabe en GPUs de 16 GB o menos sin offloading a CPU.
+- Opciones de despliegue: llama.cpp, Ollama (tag ollama), servidores compatibles con API OpenAI y endpoints compatibles.
+- Latencia y throughput: no disponibles en la informacion proporcionada.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Licencia | Formato | Disponibilidad |
-|---|---|---|---|---|---|
-| Olmo-3.1-32B-Instruct-MPOA-heretic-GGUF | 32,2B | no disponible | apache-2.0 | GGUF | gated |
-| Olmo 3.1 32B Instruct (Ai2) | ~32B | no disponible | apache-2.0 | safetensors | público |
-| Modelos abliterated de la familia Llama/Qwen de 32B | ~32B | variable | según base | GGUF/safetensors | variable |
+No se dispone de datos publicados del modelo en estos repositorios para realizar una comparativa numerica. Las alternativas de la misma categoria (derivados "uncensored" de modelos densos de ~32B) son, orientativamente, las versiones heretic/abliterated de Olmo, Qwen y Llama, pero no se proporcionan tablas comparativas en la informacion disponible.
 
-La comparativa con alternativas de la misma categoría (modelos abliterated de 32B) queda limitada por la falta de datos de benchmarks y de contexto en la información disponible.
+| Modelo | Parametros | Contexto | Licencia | Disponibilidad |
+|---|---|---|---|---|
+| Olmo-3.1-32B-Instruct-MPOA-heretic-GGUF | 32.233.522.176 | no disponible | apache-2.0 | gated |
+| Modelo base Olmo-3.1-32B-Instruct-MPOA-heretic | 32.233.522.176 | no disponible | apache-2.0 (segun el derivado) | no disponible |
+| Alternativas de ~32B heretic/abliterated | no disponible | no disponible | variadas | no disponible |
 
 ## Limitaciones y advertencias
 
-- La abliteración puede degradar capacidades generales y coherencia, además de aumentar la probabilidad de respuestas dañinas o inexactas.
-- Riesgo elevado de alucinación y de afirmaciones no verificadas, especialmente en temas sensibles.
-- Solo declara inglés; el rendimiento en castellano no está garantizado.
-- El acceso está restringido (gated): requiere aceptar condiciones en Hugging Face, lo que puede impedir su uso en pipelines automatizados.
-- Aunque la licencia declarada es Apache 2.0, la modificación de pesos y el uso de un modelo abliterated conllevan responsabilidad legal y ética sobre el contenido generado; conviene revisar las condiciones de acceso del repo.
-- No apto para producción orientada a usuarios finales sin moderación externa.
-- No se dispone de información sobre contexto máximo, lo que impide planificar casos de uso con documentos largos.
+- Modelo de investigacion con contenido potencialmente sensible: la ablitation reduce los rechazos y aumenta el riesgo de generar contenido inapropiado o inseguro.
+- Riesgo de alucinacion: no hay evaluaciones publicadas de fidelidad ni de sesgos; advertencia estandar para modelos conversacionales sin benchmarks.
+- Limitado al ingles segun el tag de idiomas; no se garantiza rendimiento multilingue.
+- Acceso restringido (gated): requiere aceptar condiciones en Hugging Face antes de descargar.
+- Licencia Apache 2.0: permite uso comercial segun los terminos de la licencia, pero el uso del derivado heretic implica responsabilidad del desplegador sobre la salida.
+- No hay datos de contexto maximo publicados; puede ser insuficiente para aplicaciones que requieran ventanas muy largas.
+- Repositorio de 103,1 GB: coste de almacenamiento y de descarga elevado para entornos de desarrollo.
 
 ## Enlaces
 
-- Modelo en Hugging Face: https://huggingface.co/richardyoung/Olmo-3.1-32B-Instruct-MPOA-heretic-GGUF
-- Modelo base (safetensors): https://huggingface.co/richardyoung/Olmo-3.1-32B-Instruct-MPOA-heretic
-- Olmo 3.1 de Ai2: no disponible en la información proporcionada
-- Paper o blog de la técnica "heretic": no disponible en la información proporcionada
-- Repositorio llama.cpp: no disponible en la información proporcionada
+- Hugging Face: https://huggingface.co/richardyoung/Olmo-3.1-32B-Instruct-MPOA-heretic-GGUF
+- Modelo base: https://huggingface.co/richardyoung/Olmo-3.1-32B-Instruct-MPOA-heretic
+- Referencia arXiv etiquetada en metadatos: arxiv:2611.17846 (no verificada en la informacion disponible)

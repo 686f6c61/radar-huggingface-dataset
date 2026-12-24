@@ -2,85 +2,94 @@
 
 ## Resumen
 
-AI-KSK/vidu-s3-digital-human-six-in-one-342 es un repositorio de documentación en Hugging Face que recoge el episodio 342 de la serie AI-KSK, una producción en chino sobre pipelines de vídeo con modelos abiertos. El repositorio no contiene pesos ni grafos ejecutables: su tamaño es de 0.0 GB y únicamente aloja el README del episodio, un fichero `episode.json`, una portada y dos capturas de la ejecución grabada. El objeto técnico que documenta es Vidu S3, un modelo abierto de generación de vídeo con comportamiento destacado de "digital human" (avatar parlante), ejecutado sobre ComfyUI mediante el paquete de nodos T8.
+AI-KSK Episode 342 es un repositorio de documentacion (no un modelo con pesos redistribuidos) que recoge el registro de un episodio de la serie china AI-KSK sobre el despliegue de **Vidu S3**, un modelo abierto de generacion de video con capacidades destacadas de *digital human* (avatar parlante sincronizado). El episodio documenta como montar todo el flujo de trabajo en un unico lienzo de ComfyUI dividido en seis zonas funcionales, en lugar de los seis workflows separados que circulaban en la comunidad.
 
-El episodio describe cómo integrar Vidu S3 en un único lienzo de ComfyUI dividido en seis zonas funcionales (carga de modelo, generación, prompting por línea temporal, planificación de referencias, edición de vídeo y bloque de parámetros), en lugar de los seis flujos separados que circulaban en la comunidad. El resultado que se reporta es un clip de 108 segundos y 2605 fotogramas generado en una sola pasada, sin segmentación ni costura manual, con rutas de cuantización INT4 e INT6 experimentales y aceleración SageAttention.
+El objetivo practico es hacer viable un avatar digital residente en una sola GPU: una imagen y una pista de audio como entrada, y como salida una persona hablando sincronizada, con hasta 108 segundos (2605 fotogramas) en una unica pasada, sin segmentacion ni empalme manual, y con una linea de tiempo que permite cambiar la accion a mitad de la locucion.
 
-La relevancia de esta ficha es limitada desde el punto de vista de evaluación de modelos: no hay ficha técnica del modelo Vidu S3 en la información proporcionada, ni pesos, ni benchmarks, ni detalles de arquitectura o entrenamiento. Lo que sigue documenta lo que el repositorio afirma y marca explícitamente como no disponible todo lo que no consta.
+Es relevante porque documenta con detalle rangos de parametros, modos de fallo y una ruta de cuantizacion INT4/INT6 para reducir VRAM, aunque el repositorio en si no contiene ni el grafo ejecutable ni los pesos del modelo. El autor (AI-KSK) no ha entrenado Vidu S3 ni reclama autoria sobre el node pack T8 utilizado.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | no disponible (modelo de generación de vídeo Vidu S3; arquitectura interna no documentada en la información disponible) |
+| Arquitectura | no disponible (modelo de generacion de video; detalles de arquitectura no publicados en la informacion disponible) |
 | Parametros totales | no disponible |
 | Parametros activos | no disponible |
-| Longitud de contexto | no disponible |
-| Tipos de cuantizacion | INT4 e INT6 (rutas experimentales reportadas en el episodio); precisión base no disponible |
-| Idiomas soportados | en, zh (etiquetas del repositorio) |
+| Longitud de contexto | no disponible (salida maxima documentada: 108 s / 2605 fotogramas por pasada) |
+| Tipos de cuantizacion | INT4 e INT6 (rutas experimentales via node pack T8); ruta por defecto no especificada |
+| Idiomas soportados | en, zh |
 | Licencia | Apache 2.0 |
-| Formato de pesos | no disponible (el repositorio no redistribuye pesos ni grafos) |
+| Formato de pesos | no disponible (el repositorio no incluye checkpoints; tamano del repo: 0.0 GB) |
 
 ## Arquitectura y entrenamiento
 
-No se dispone de información sobre la arquitectura de Vidu S3 en el material proporcionado. El repositorio documenta únicamente el flujo de uso: el modelo se ejecuta en ComfyUI a través del paquete de nodos T8, que agrupa cuantización, aceleración SageAttention, gestión automática de VRAM y una pasada de refine automática, además de rutas experimentales INT6 e INT4. La autora del episodio (AI-KSK) declara explícitamente que no ha entrenado el modelo, que no redistribuye los pesos y que no reclama autoría sobre el paquete de nodos.
+La informacion disponible no describe la arquitectura interna de Vidu S3 (tipo de backbone, atencion, difusion o transformer de video, etc.). Lo que si se documenta es la pila de ejecucion: el modelo se ejecuta en ComfyUI mediante el node pack T8, que agrupa cuantizacion (incluidas rutas experimentales INT6 e INT4), aceleracion con SageAttention, gestion automatica de VRAM y una pasada de refinado automatica.
 
-Tampoco se documentan datos de entrenamiento, número de tokens, composición del dataset ni si hubo RLHF o DPO. La única información operativa relevante es que el modelo se presenta en dos variantes de checkpoint usadas en el lienzo: Avatar Mini para generación y Editing Mini para edición de vídeo. No se indica si son variantes de tamaño distinto, adaptadores o modelos separados.
+Tampoco se publican datos sobre el corpus de entrenamiento, numero de tokens, composicion del dataset ni si hubo etapas de alineacion (RLHF/DPO). La innovacion tecnica destacada en el episodio es operativa mas que arquitectonica: la generacion de video largo en una sola pasada sin degradacion facial reportada a lo largo de los 108 segundos, el *prompting* por rangos temporales (por ejemplo 0-3 s, 3-6 s, 6-9 s) para encadenar acciones, y la programacion de imagenes de referencia con borrado en un instante concreto.
 
 ## Capacidades
 
-- Generación de vídeo de avatar parlante a partir de una imagen retrato y una pista de audio, con sincronización labial (el episodio señala el "mouth sync" como el punto fuerte del modelo).
-- Generación de formato largo en una sola pasada: hasta 108 segundos y 2605 fotogramas en una única submission, sin segmentación ni costura manual.
-- Prompting por línea temporal: los prompts se dividen por rangos de tiempo (por ejemplo 0-3 s, 3-6 s, 6-9 s) para encadenar acciones dentro de un mismo clip.
-- Planificación de referencias: las imágenes de referencia también se controlan por rangos de tiempo, con posibilidad de aparición y borrado en instantes concretos.
-- Edición de vídeo: cambio solo de fondo, o cambio conjunto de persona y fondo, con instrucciones de editar o preservar.
-- Control de duración y de nivel de resolución (el episodio cita los niveles 384 y 512).
-- No se documenta soporte de tool calling, function calling, razonamiento multi-paso ni capacidades de agente. No hay información sobre otras modalidades de entrada o salida más allá de imagen, audio y prompt de texto.
+- Generacion de video de avatar parlante a partir de una imagen y una pista de audio, con sincronizacion labial (el punto fuerte declarado del modelo).
+- Generacion de video largo en una sola pasada: hasta 108 segundos / 2605 fotogramas sin segmentacion ni empalme manual.
+- Actuacion por linea de tiempo: prompts divididos por rangos temporales para que el personaje hable, presente un objeto y lo deje en un mismo clip.
+- Programacion de referencias: imagenes de referencia activas solo en ciertos rangos temporales, con borrado a una hora concreta.
+- Edicion de video: cambiar solo el fondo, o cambiar persona y fondo simultaneamente, mediante el modulo Editing Mini.
+- Salida en relacion de aspecto calculada por el modelo (una fuente 9:16 resuelve a 768x1376 en el nivel 512).
+- Soporte multilingue limitado a ingles y chino segun los metadatos.
+- No se documenta soporte de tool calling, function calling ni razonamiento multi-paso; no aplica a este tipo de modelo.
 
 ## Casos de uso
 
-- Producción de vídeos de presentador virtual para formación y e-learning: una sola imagen del ponente y una locución generan un clip de hasta 108 segundos en una pasada, lo que elimina el trabajo de segmentar y coser tomas en postproducción.
-- Generación de contenido para redes sociales en formato vertical: el episodio reporta que una fuente 9:16 resuelve a 768x1376 en el nivel 512, adecuado para publicaciones en plataformas de vídeo corto.
-- Atención al cliente y avisos corporativos con avatar: el modelo permite generar mensajes hablados sincronizados a partir de guiones de audio, aunque no hay evidencia publicada de calidad en producción ni de latencia en tiempo real.
-- Publicidad y demostraciones de producto: la planificación de referencias por rangos de tiempo permite que un objeto aparezca a los 3 s y desaparezca a los 6 s, útil para presentar productos dentro de un mismo plano.
-- Edición de vídeo existente con sustitución de fondo o de persona: la variante Editing Mini permite modificar solo el fondo o reemplazar persona y fondo conjuntamente, un caso típico de localización de contenido o de corrección de vestuario.
-- Reconstrucción de flujos de trabajo en ComfyUI para equipos de I+D: el repositorio documenta la disposición de las seis zonas y los rangos de parámetros con suficiente detalle para reconstruir el lienzo, lo que sirve como referencia de integración en un pipeline de vídeo generativo.
-- Evaluación comparativa de cuantizaciones: las rutas INT4 e INT6 experimentales permiten medir el compromiso entre VRAM y calidad en una tarjeta única, un escenario habitual en laboratorios con hardware limitado.
+- **Atencion al cliente con avatar**: generar respuestas habladas de un agente virtual a partir de una foto corporativa y un audio TTS, con sincronizacion labial fiable y clips de hasta 108 s sin cortes visibles.
+- **Contenido formativo y e-learning**: producir videos explicativos donde el formador presenta un objeto en un rango temporal (por ejemplo 3-6 s) y lo retira despues, usando prompts por rangos y referencias programadas.
+- **Marketing en formato vertical**: crear piezas 9:16 (768x1376 en nivel 512) para redes sociales con un presentador digital, aprovechando la generacion en una sola pasada para evitar artefactos de empalme.
+- **Localizacion de contenido**: sustituir la pista de audio de un presentador por una version en ingles o chino, manteniendo la imagen y regenerando el habla sincronizada.
+- **Edicion de vestuario y escenario**: reutilizar un video existente y cambiar solo el fondo (por ejemplo, de oficina a plato virtual) con el modulo Editing Mini, sin regrabar.
+- **Prototipado rapido en ComfyUI**: montar el lienzo de seis zonas (carga de modelo, generacion, timeline, referencias, edicion, parametros) para iterar sobre prompts y duraciones antes de escalar a produccion.
+- **Generacion de avatares para soporte interno**: crear videos de onboarding o comunicados internos con un unico portavoz digital, reduciendo coste de grabacion.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la información disponible.
+No se han publicado resultados de benchmarks en la informacion disponible. El unico dato de rendimiento es la afirmacion del episodio: un clip de 1:48 renderizado en aproximadamente diez minutos en una sola tarjeta grafica, y una salida de 108 segundos / 2605 fotogramas en una unica sumision. Estas cifras corresponden al hardware y build concretos del episodio y no son reproducibles sin el grafo ni los checkpoints.
 
-El único dato de rendimiento es la afirmación del episodio de que un clip de 1:48 se renderizó en aproximadamente diez minutos sobre una sola tarjeta, y que la salida de 108 segundos y 2605 fotogramas se produjo en una sola submission. El propio repositorio advierte que esas cifras pertenecen al hardware y a la build del episodio, y que no publica ningún benchmark de tiempo de reloj adicional porque el tiempo de ejecución depende de factores no detallados.
+| Metrica | Valor reportado | Condiciones |
+|---|---|---|
+| Duracion maxima por pasada | 108 s (2605 fotogramas) | Build del episodio, una sola GPU |
+| Tiempo de render (1:48) | ~10 minutos | Hardware del episodio, no especificado |
+| Resolucion de salida (9:16, nivel 512) | 768x1376 | Relacion de aspecto calculada por el modelo |
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible. El episodio menciona gestión automática de VRAM y rutas INT4/INT6, pero no publica cifras de memoria.
-- GPU recomendadas: no disponible. Solo se indica que el flujo se ejecutó en una sola tarjeta ("single card"), sin especificar modelo.
-- Compatibilidad con GPU de consumo: no confirmada. El episodio recomienda empezar en el nivel de resolución 384 si la VRAM es escasa y subir a 512 cuando la ejecución sea estable, lo que sugiere que el modelo puede ejecutarse en hardware con memoria limitada, pero no se concreta qué tarjetas.
-- Opciones de despliegue: ComfyUI con el paquete de nodos T8 y un checkpoint de Vidu S3, o la build online publicada. No se mencionan vLLM, llama.cpp, Ollama ni TGI, que además no son aplicables a un modelo de generación de vídeo.
-- Latencia y throughput: aproximadamente diez minutos para un clip de 1:48 en una sola tarjeta, según la afirmación del episodio. No hay mediciones independientes.
+- VRAM estimada: no disponible de forma explicita; el episodio menciona gestion automatica de VRAM y rutas INT4/INT6 para reducir consumo, y recomienda empezar en el nivel de resolucion 384 si la VRAM es ajustada y subir a 512 cuando sea estable.
+- GPU recomendadas: no disponibles; el episodio solo indica "una sola tarjeta" (single card) sin modelo concreto.
+- Compatibilidad con GPU de consumo: no confirmada en la informacion disponible.
+- Opciones de despliegue: ComfyUI con el node pack T8 y un checkpoint de Vidu S3, o la build online publicada por el autor. No se mencionan vLLM, llama.cpp, Ollama ni TGI (no aplican a un modelo de video).
+- Latencia y throughput: ~10 minutos para un clip de 1:48 en el hardware del episodio; no hay mas datos.
 
 ## Comparativa con modelos similares
 
-No disponible. La información proporcionada no incluye datos técnicos de Vidu S3 (parámetros, contexto, benchmarks) ni de modelos alternativos de generación de vídeo con avatar, por lo que no es posible establecer una comparación rigurosa.
+No se han proporcionado datos de modelos comparables en la informacion disponible. La unica referencia en los resultados de busqueda es la pagina corporativa de OpenAI, sin relacion con modelos de video de avatar digital, por lo que no es posible establecer una comparativa fundamentada.
+
+| Modelo | Parametros | Contexto / duracion | Licencia | Disponibilidad |
+|---|---|---|---|---|
+| Vidu S3 (via AI-KSK Episode 342) | no disponible | hasta 108 s por pasada | Apache 2.0 (repositorio de documentacion) | documentacion en HF; pesos no redistribuidos aqui |
+| Alternativas | no disponible | no disponible | no disponible | no disponible |
 
 ## Limitaciones y advertencias
 
-- El repositorio no contiene pesos, grafos de ComfyUI ni código ejecutable: solo documentación, un `episode.json`, una portada y dos capturas. No es un artefacto listo para usar.
-- El lienzo de seis zonas y los nodos personalizados son trabajo de terceros; la autora del episodio no reclama autoría sobre ellos y no los redistribuye.
-- No hay información sobre sesgos del modelo, riesgo de alucinación visual, ni limitaciones de idioma más allá de las etiquetas en/zh.
-- La licencia Apache 2.0 figura en los metadatos del repositorio, pero no queda claro si aplica al modelo Vidu S3 en sí o solo al material documental publicado; conviene verificar la licencia del checkpoint antes de cualquier uso comercial.
-- La variabilidad de versiones es un riesgo explícito: el repositorio advierte que "la deriva de versiones" es la explicación por defecto cuando una reconstrucción se comporta de forma distinta.
-- El audio de entrada no puede ser más corto que la duración solicitada; es una restricción de entrada documentada.
-- Los datos de rendimiento (108 s, 2605 fotogramas, diez minutos) proceden de la propia grabación del episodio y no han sido verificados de forma independiente.
-- El repositorio tiene 0 descargas y 0 likes en el momento de la consulta, y su fecha de creación figura como 2026-12-16, lo que conviene tener en cuenta al evaluar su madurez y trazabilidad.
+- El repositorio **no contiene pesos ni grafo ejecutable**: solo README, `episode.json`, una portada y dos capturas. El tamano del repo es 0.0 GB. No es un modelo descargable ni ejecutable por si mismo.
+- La licencia Apache 2.0 se aplica a los metadatos del repositorio; no queda claro en la informacion disponible que cubra los pesos de Vidu S3 ni el node pack T8, que son obra de terceros.
+- El audio de entrada no puede ser mas corto que la duracion solicitada; si lo es, la generacion falla o queda incompleta.
+- El episode advierte de que cambiar a la vez prompts por rangos y referencias por rangos produce tomas dificiles de diagnosticar; recomienda validar primero la sincronizacion labial con una pasada simple.
+- La deriva de versiones entre checkpoints y node pack T8 es la causa por defecto de que una reconstruccion se comporte de forma distinta.
+- Idiomas limitados a ingles y chino segun los metadatos; no hay evaluacion de sesgos ni de alucinacion visual publicada.
+- No hay benchmarks independientes ni datos de reproducibilidad; las cifras de rendimiento son autoinformadas por el autor del episodio.
+- Riesgo de dependencia de terceros: el flujo depende de ComfyUI y del node pack T8, cuya disponibilidad y mantenimiento no estan garantizados.
 
 ## Enlaces
 
 - Repositorio en Hugging Face: https://huggingface.co/AI-KSK/vidu-s3-digital-human-six-in-one-342
-- Índice de la serie AI-KSK: https://AIKSK.cc
-- Canal original en Bilibili: no disponible (no se proporciona URL concreta en la información)
-- Paper de Vidu S3: no disponible
-- Repositorio del paquete de nodos T8: no disponible
-- Resultado de búsqueda web sin relación con el modelo: https://openai.com/
+- Indice de la serie AI-KSK: https://AIKSK.cc
+- Serie original en Bilibili: no disponible (URL no proporcionada en la informacion)
+- Node pack T8 y checkpoints de Vidu S3: no disponible (no se enlazan en la informacion)
+- Resultado de busqueda web sin relacion: https://openai.com/

@@ -2,105 +2,110 @@
 
 ## Resumen
 
-CytoNucs es un conjunto de modelos preentrenados para segmentación de instancias anidadas (nested instance segmentation) en imágenes de microscopía y volúmenes biomédicos. Lo desarrolla el autor independiente Podtyazhki1337 y se distribuye a través de Hugging Face. El modelo resuelve un problema específico: en imágenes biológicas los objetos están contenidos unos dentro de otros (núcleos dentro de células, nucléolos dentro de núcleos), y la segmentación convencional trata cada nivel por separado sin establecer la relación jerárquica padre-hijo entre ellos.
+CytoNucs es una coleccion de modelos preentrenados de segmentacion de instancias con objetos anidados (nested instance segmentation), desarrollada por Podtyazhki1337 y publicada en Hugging Face. El modelo resuelve un problema concreto de imagen biomedica: asignar una mascara de instancia a cada objeto de cada nivel jerarquico (por ejemplo, nucleos y celulas) y enlazar cada objeto hijo con su padre. Combina el framework StarDist con un mecanismo de refinamiento de mascaras guiado por prompts.
 
-La propuesta técnica combina StarDist con un mecanismo de refinamiento de máscaras guiado por prompts. Cada objeto de cada nivel recibe una máscara de instancia propia y cada objeto hijo queda vinculado explícitamente a su padre. El repositorio incluye variantes para datos 2D (TissueNet, HeLaCytoNuc, BBBC020) y volúmenes 3D (KiTS23, esferoides HeLa, volúmenes sintéticos de tres niveles).
+La relevancia actual del proyecto radica en que cubre aplicaciones tanto 2D (microscopia, TissueNet, HeLaCytoNuc, BBBC020) como 3D (volumenes sinteticos, esferoides de HeLa y TC de KiTS23 para tumores y rinones). El repositorio ocupa 15.5 GB e incluye multiples variantes de pesos, una version con datos parcialmente anotados y ablaciones sistematicas, todo respaldado por un preprint en bioRxiv y codigo de entrenamiento y evaluacion publico.
 
-El modelo es relevante para el análisis de imagen biomédica porque aborda la cuantificación conjunta de estructuras jerárquicas sin anotaciones completas en todos los niveles, e incluye experimentos de anotación parcial que muestran cómo degrada el rendimiento al reducir la supervisión. El repositorio ocupa 15,5 GB y se distribuye en formato TensorFlow (`.weights.h5`), con licencia propia `cytonucs-weights`.
+Los pesos se distribuyen en formato TensorFlow/Keras (`.weights.h5`) bajo la libreria TensorFlow, con licencia propia denominada `cytonucs-weights`. El proyecto esta orientado a investigadores en imagen biomedica mas que a despliegues de produccion generica.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | StarDist con refinamiento de máscaras guiado por prompts (segmentación de instancias anidadas) |
+| Arquitectura | Redes StarDist (segmentacion de instancias basada en mapas de distancia) con enlace jerarquico entre niveles y refinamiento de mascaras guiado por prompts |
 | Parametros totales | no disponible |
 | Parametros activos | no aplica (no es MoE) |
-| Longitud de contexto | no aplica (modelo de visión, no de lenguaje) |
-| Tipos de cuantizacion | no disponible |
-| Idiomas soportados | no aplica (modelo de imagen) |
-| Licencia | `cytonucs-weights` (license: other) |
-| Formato de pesos | TensorFlow `.weights.h5` (`weights_best.weights.h5`, `weights_final.weights.h5`, `weights_epoch_040.weights.h5`) |
+| Longitud de contexto | no aplica (modelo de vision, no de texto) |
+| Tipos de cuantizacion | no disponible (pesos en precision completa de entrenamiento, formato `.weights.h5`) |
+| Idiomas soportados | no disponible (modelo de imagenes, sin capacidades linguisticas) |
+| Licencia | cytonucs-weights (licencia propia, campo `license: other` en Hugging Face) |
+| Formato de pesos | TensorFlow/Keras (`.weights.h5`) |
+| Library | tensorflow |
+| Pipeline | image-segmentation |
+| Tamano del repositorio | 15.5 GB |
 
 ## Arquitectura y entrenamiento
 
-CytoNucs se construye sobre StarDist, un detector de instancias basado en formas estrelladas convexas, al que se añade un módulo de refinamiento de máscaras guiado por prompts para resolver la anidación. La salida es jerárquica: cada objeto de cada nivel recibe su máscara de instancia y cada objeto hijo se vincula a su padre. El modelo admite configuraciones de dos o tres niveles (por ejemplo, núcleo y célula, o nucléolo, núcleo y célula).
+CytoNucs emplea el framework StarDist, una familia de redes de segmentacion de instancias que predicen mapas de distancia y flujos de objetos en lugar de solo probabilidades por pixel. Sobre esa base se anade un esquema jerarquico que permite segmentar niveles anidados: cada nivel (por ejemplo, nucleolo, nucleo y celula, o masa y rinon) recibe su propia mascara de instancia y los objetos hijos se enlazan a sus padres. La model card menciona tambien un refinamiento de mascaras guiado por prompts, que se aplica posteriormente a la segmentacion de StarDist.
 
-El entrenamiento se realizó sobre varios conjuntos de datos con preparaciones específicas documentadas en el repositorio de código: TissueNet v1.1 (2D RGB), HeLaCytoNuc (2D RGB, split limpio), BBBC020 (2D RGB a resolución nativa), KiTS23 (TC volumétrico, HU recortado y remuestreado a 3 × 0,78 × 0,78 mm), volúmenes sintéticos de tres niveles y esferoides HeLa en 3D. Se incluyen ablaciones de pérdidas de anidación y experimentos de anotación parcial (por ejemplo, nucléolos anotados en el 10 % de los núcleos). La versión de los modelos de esferoide HeLa se actualizó el 2026-12-11 para incorporar la anisotropía real del vóxel (12,87 a media resolución XY; 25,75 a resolución completa); los pesos de la primera versión quedan en la revisión `fe9e2bd`.
+El entrenamiento se realizo sobre varios conjuntos de datos segun la variante: TissueNet v1.1, HeLaCytoNuc, BBBC020, KiTS23 e volumenes sinteticos de dos y tres niveles. Los pesos mostrados corresponden a distintas epocas (por ejemplo, `weights_best.weights.h5` o `weights_final.weights.h5` de la epoca 120). La model card documenta ablaciones sistematicas sobre anotacion parcial (por ejemplo, nucleolos anotados en solo el 10 % de los nucleos) y sobre la perdida de anidamiento (nesting losses), comparando el efecto de retirar dicha perdida. Para los volumenes 3D de esferoides de HeLa se introdujo anisotropia basada en el tamano de voxel (12.87 a media resolucion XY, 25.75 a resolucion completa), y se ofrecen variantes de validacion cruzada (`e_zaug_cv1` a `e_zaug_cv3`) junto con un preentrenamiento sintetico (`a1_syn_pre2`). No se especifica el numero total de tokens ni el detalle del dataset de entrenamiento en terminos de composicion exacta mas alla de los conjuntos citados.
 
 ## Capacidades
 
-- Segmentación de instancias anidadas en 2D y 3D: asigna una máscara a cada objeto de cada nivel jerárquico.
-- Vinculación padre-hijo entre niveles (núcleo-célula, nucléolo-núcleo, masa-riñón).
-- Segmentación de núcleos y células en imágenes de microscopía de fluorescencia (TissueNet, HeLaCytoNuc, BBBC020).
-- Segmentación de tumores o quistes y riñón en TC 3D (KiTS23).
-- Segmentación de tres niveles en volúmenes sintéticos (nucléolo, núcleo, célula).
-- Segmentación de esferoides HeLa en 3D con anisotropía configurable.
-- Entrenamiento con anotación parcial: el modelo mantiene el rendimiento en niveles con supervisión completa aunque otros niveles estén anotados de forma dispersa.
-- Refinamiento de máscaras guiado por prompts.
-- No soporta tool calling, agentes, razonamiento multi-paso ni capacidades multilingües: es un modelo puramente de visión.
+- Segmentacion de instancias 2D con objetos anidados (nucleos y celulas) en imagenes RGB de microscopia.
+- Segmentacion de instancias 3D en volumenes (TC de KiTS23, esferoides de HeLa y volumenes sinteticos de tres niveles).
+- Enlace jerarquico entre niveles: cada objeto hijo queda vinculado a su objeto padre.
+- Refinamiento de mascaras guiado por prompts.
+- Manejo de anotacion parcial y escenarios con distintos niveles de sparse labelling.
+- Evaluacion mediante metricas de promedio de precision (AP) por nivel y JTPR enlazado (linked JTPR).
+- Compatible con el framework StarDist, lo que facilita la integracion con tuberias de imagen biomedica.
+- No dispone de capacidades de texto, generacion, vision general, tool calling ni agentes, al ser un modelo especializado en imagen.
 
 ## Casos de uso
 
-- Análisis de citología e histología de fluorescencia: segmentar simultáneamente núcleos y células en imágenes TissueNet para cuantificar ratios núcleo-citoplasma y morfología celular, usando la vinculación padre-hijo para agregar métricas por célula.
-- Cuantificación de nucléolos en estudios de biología celular: el modelo de tres niveles permite medir el número y tamaño de nucléolos por núcleo, útil en cribados de estrés nucleolar o de biogénesis ribosomal.
-- Segmentación de tumores en TC abdominal: la variante KiTS23 separa masa tumoral o quiste del parénquima renal, adecuada para volumetría preoperatoria y seguimiento de lesiones renales.
-- Análisis de esferoides 3D en cribados de fármacos: la variante de esferoide HeLa segmenta núcleos y células en volúmenes completos, permitiendo medir penetración de compuestos y viabilidad en el interior del esferoide.
-- Anotación asistida en pipelines de imagen biomédica: el modelo puede generar máscaras iniciales que un experto corrige, reduciendo el coste de anotación en experimentos con anotación parcial (el autor documenta el impacto de anotar solo el 10-50 % de los objetos).
-- Control de calidad en experimentos de microscopía de alto contenido: la vinculación padre-hijo permite detectar objetos huérfanos o mal segmentados (núcleos sin célula asignada) como señal de artefactos de imagen o de fallos de tinción.
-- Procesamiento por bloques (tiling) de imágenes de gran tamaño: el código incluye `evaluate_blocks.py` con tiling StarDist para volúmenes de esferoides, aplicable a muestras que no caben en memoria de una sola pasada.
+- Segmentacion de nucleos y celulas en imagenes de microscopia de fluorescencia: usando la variante `tissuenet_e7_b32` con entrada RGB (tincion nuclear en verde, membrana en azul), el modelo asigna mascaras de instancia a nucleos y celulas y enlaza cada nucleo con su celula, lo que permite analisis morfologicos por celula.
+- Analisis de cultivos celulares etiquetados: la variante `helacytonuc_e7_clean` (citoplasma en rojo, nucleos en azul) obtiene AP de 0.698 y 0.424 en el test de CellProfiler, adecuada para pipelines de fenotipado celular.
+- Segmentacion de celulas inmunes en imagenes BBBC020: el modelo `bbbc020_e7` procesa la imagen combinada c1+c5 (CD11b en rojo, DAPI en azul) a resolucion nativa, con linked JTPR de 0.923 en test.
+- Segmentacion de organos y tumores en TC 3D: la variante `kits_e8`, entrenada sobre KiTS23 a 3 x 0.78 x 0.78 mm con HU recortado y remuestreado, separa masas (tumor o quiste) de rinon, con AP de rinon de 0.838 en test.
+- Volumenes sinteticos de tres niveles (nucleolo, nucleo, celula): `h3l_syn_rerun` permite experimentar con segmentacion jerarquica de tres niveles y evaluar el efecto de anotacion parcial sin necesidad de datos reales costosos.
+- Esferoides 3D de HeLa: las variantes `e_zaug` y `p_all` segmentan nucleos y celulas en volumenes con anisotropia corregida, utiles en estudios de organoides y esferoides con resolucion Z no isotropica.
+- Validacion de metodos con anotacion parcial: las variantes `p_k50_s0`, `p_k20_s0` y `p_k5_s0` permiten estudiar cuanto se degrada la segmentacion cuando solo una fraccion de las celulas tiene anotacion, util para planificar anotaciones en proyectos nuevos.
+- Investigacion reproducible en imagen biomedica: el codigo de entrenamiento y evaluacion publico (`Cyto-Nucs-Stardist-2D-3D`) y las ablaciones documentadas permiten reproducir y extrapolar resultados a nuevos datos.
 
 ## Benchmarks y rendimiento
 
-Resultados publicados en la model card (AP inner / AP outer / linked JTPR, salvo indicación):
+Los resultados proporcionados en la model card (AP por nivel y linked JTPR) se resumen a continuacion.
 
-| Conjunto | Modelo | AP nivel interno | AP nivel externo | JTPR vinculado |
-|---|---|---|---|---|
-| TissueNet v1.1 (test) | `tissuenet_e7_b32` | 0,652 | 0,534 | 0,886 |
-| TissueNet v1.1 (held-out) | `tissuenet_e7_b32` | 0,580 | 0,472 | 0,853 |
-| HeLaCytoNuc (test dibujado a mano) | `helacytonuc_e7_clean` | 0,493 | 0,324 | 0,736 |
-| HeLaCytoNuc (test CellProfiler) | `helacytonuc_e7_clean` | 0,698 | 0,424 | 0,838 |
-| BBBC020 (test) | `bbbc020_e7` | 0,525 | 0,464 | 0,923 |
-| KiTS23 (test) | `kits_e8` | 0,166 | 0,838 | 0,621 |
-| Sintético 3 niveles (test) | `h3l_syn_rerun` | 0,141 / 0,515 / 0,585 | — | 0,528 / 0,848 |
-| Esferoide HeLa (test) | `e_zaug` | 0,316 | 0,240 | 0,679 |
-| Esferoide HeLa (test) | `p_all` | 0,316 | 0,236 | 0,625 |
+| Variante | Dataset | AP inner / AP outer / linked JTPR |
+|---|---|---|
+| `tissuenet_e7_b32` | TissueNet v1.1 (test) | 0.652 / 0.534 / 0.886 |
+| `tissuenet_e7_b32` | TissueNet v1.1 (held-out) | 0.580 / 0.472 / 0.853 |
+| `helacytonuc_e7_clean` | HeLaCytoNuc (hand-drawn test) | 0.493 / 0.324 / 0.736 |
+| `helacytonuc_e7_clean` | HeLaCytoNuc (CellProfiler test) | 0.698 / 0.424 / 0.838 |
+| `bbbc020_e7` | BBBC020 (test) | 0.525 / 0.464 / 0.923 |
+| `kits_e8` | KiTS23 (test) | 0.166 / 0.838 / 0.621 |
+| `h3l_syn_rerun` | Sintetico 3 niveles (test) | 0.141 / 0.515 / 0.585 |
+| `e_zaug` | HeLa spheroid 3D (test) | 0.316 / 0.240 / 0.679 |
+| `p_all` | HeLa spheroid 3D (test) | 0.316 / 0.236 / 0.625 |
+| `cyto_fullres` | HeLa spheroid 3D a resolucion completa (test) | 0.283 / 0.192 / 0.554 |
+| `h3l_syn_2l_rerun` | Sintetico 2 niveles (test) | 0.592 / 0.678 (nucleo / celula), JTPR 0.866 |
 
-Ablaciones de anotación parcial (sintético, seed 0): con nucléolos anotados en el 10 % de los núcleos, AP del nucléolo baja a 0,037 mientras el núcleo (0,514) y la célula (0,582) se mantienen. Sin pérdidas de anidación, AP del nucléolo cae a 0,051 y el JTPR nucléolo-núcleo a 0,323.
+No se han publicado resultados de benchmarks en la informacion disponible comparando directamente con modelos de terceros (por ejemplo, Cellpose o Mesmer); las cifras anteriores son las reportadas por los autores para los propios modelos.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible en la información proporcionada. El repositorio pesa 15,5 GB, pero incluye múltiples variantes; el consumo por modelo individual no está documentado.
-- GPU recomendadas: no disponible. Al ser un modelo TensorFlow/StarDist, se puede ejecutar en GPU NVIDIA con CUDA, pero la model card no especifica modelos concretos.
-- ¿Cabe en GPU consumer? No confirmado; el tamaño del repo (15,5 GB) sugiere que una variante individual podría caber en GPUs con 8-24 GB, pero no hay datos publicados.
-- Opciones de despliegue: TensorFlow (librería nativa). No se documenta soporte para vLLM, llama.cpp, Ollama ni TGI, que son herramientas para modelos de lenguaje.
-- Latencia y throughput: no disponibles.
+- El tamano del repositorio (15.5 GB) indica que el proyecto agrupa decenas de variantes de pesos; no se especifica el tamano individual de cada modelo ni los parametros totales, por lo que la VRAM necesaria por inferencia no esta cuantificada en la informacion disponible.
+- GPU recomendadas: no disponible (no se especifican modelos concretos de GPU en la model card).
+- No se indica si cabe en GPU de consumo (por ejemplo, RTX 4090) ni el consumo estimado.
+- Opciones de despliegue: al estar en formato TensorFlow/Keras (`.weights.h5`) con la libreria TensorFlow y basarse en StarDist, el despliegue natural es mediante TensorFlow o Keras en Python; no se documentan integraciones con vLLM, llama.cpp, Ollama ni TGI (son stacks de LLM y no aplican a este tipo de modelo).
+- Latencia y throughput: no disponible.
 
 ## Comparativa con modelos similares
 
-| Modelo | Tipo | Niveles anidados | Contexto / entrada | Licencia | Disponibilidad |
+| Modelo | Tipo | Entradas | Salida | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| CytoNucs | StarDist + refinamiento por prompts | Sí (2-3 niveles) | Imagen 2D RGB / volumen 3D | `cytonucs-weights` | Hugging Face + GitHub |
-| StarDist (original) | Detección de instancias con formas estrelladas | No | Imagen 2D / volumen 3D | BSD-3 (código) | GitHub, ampliamente usado |
-| Cellpose | Segmentación de instancias con modelos generalistas | No (por nivel) | Imagen 2D / volumen 3D | BSD-3 (código) | GitHub, muy extendido |
-| Mesmer (DeepCell) | Segmentación de núcleos y células en tejido | Parcial (núcleo-célula por postproceso) | Imagen 2D de fluorescencia | Modificada (DeepCell) | GitHub, API en la nube |
+| CytoNucs | Segmentacion de instancias con objetos anidados (StarDist + refinamiento) | 2D RGB y 3D (TC, volumenes) | Mascaras por nivel + enlaces padre-hijo | cytonucs-weights (propia) | Hugging Face (`Podtyazhki1337/cytonucs`), codigo en GitHub |
+| StarDist (original) | Segmentacion de instancias 2D/3D | Imagenes de microscopia | Mascaras de instancia | BSD 3-Clause (proyecto original) | GitHub `stardist/stardist`, PyPI |
+| Cellpose | Segmentacion de instancias 2D/3D | Imagenes de microscopia | Mascaras de instancia | BSD 3-Clause (proyecto original) | GitHub, PyPI |
+| Modelos de terceros para objetos anidados | no disponible | no disponible | no disponible | no disponible | no disponible |
 
-No se dispone de comparaciones directas publicadas entre CytoNucs y estos modelos en la información proporcionada; la comparativa se limita a características estructurales.
+La comparativa se limita a los modelos conocidos del mismo ambito (segmentacion de instancias en microscopia) que aparecen mencionados o son claramente afines; no se dispone de datos de rendimiento comparativo en la informacion proporcionada para cuantificar la diferencia de AP entre CytoNucs y esos modelos.
 
 ## Limitaciones y advertencias
 
-- Modelo de nicho: solo válido para segmentación de imagen biomédica; no es un modelo de lenguaje ni un asistente general.
-- Licencia `cytonucs-weights` (license: other): las condiciones exactas de uso comercial no están detalladas en la información disponible; es necesario consultar el repositorio del autor antes de un uso en producción.
-- Requiere preparación específica de los datos de entrada (orden de canales, recorte de HU, remuestreo, anisotropía) documentada por conjunto de datos; usar una preparación distinta degrada el rendimiento.
-- El rendimiento en KiTS23 para el nivel interno (masa tumoral) es bajo (AP 0,166), lo que limita su uso en volumetría tumoral automatizada sin revisión.
-- Los resultados en el conjunto sintético de tres niveles son modestos (AP del nucléolo 0,141), y la anotación parcial degrada fuertemente el nivel interno.
-- Riesgo de sobreajuste al dominio: los modelos están entrenados por conjunto de datos y no hay evidencia de generalización a modalidades no vistas.
-- No hay información sobre sesgos demográficos, pero al tratarse de imágenes biológicas, la variabilidad de tinción, microscopio y preparación puede introducir sesgos de dominio.
-- No se documentan latencias ni requisitos de hardware, lo que dificulta la planificación de despliegues en producción.
-- Repositorio de 15,5 GB: la descarga y el almacenamiento pueden ser costosos.
+- Licencia `cytonucs-weights`: es una licencia propia con campo `license: other` en Hugging Face. No se detallan los terminos concretos; es imprescindible revisar la licencia antes de cualquier uso comercial o de redistribucion.
+- El repositorio tiene 0 descargas y 0 likes en el momento de la consulta; no existe comunidad de usuarios validada que haya reportado problemas o mejoras.
+- Los resultados de AP son muy variables segun la variante: por ejemplo, `kits_e8` obtiene AP de 0.166 para masa frente a 0.838 para rinon, y las variantes de anotacion parcial en esferoides (`p_k5_s0`, `p_two`) bajan notablemente (AP de nucleo 0.101 y 0.132 respectivamente). El rendimiento depende criticamente del dataset y del nivel.
+- Las variantes 3D requieren tratar la anisotropia del voxel (12.87 a media resolucion XY, 25.75 a resolucion completa); usar pesos con anisotropia incorrecta degrada el rendimiento. La primera release usaba anisotropia 2.5 y sus pesos quedan en la revision `fe9e2bd`.
+- Los datos de entrada tienen formatos y canales de color especificos por variante (por ejemplo, TissueNet: nuclear en verde y membrana en azul; HeLaCytoNuc: citoplasma en rojo y nucleos en azul); alimentar los canales en el orden equivocado puede invalidar los resultados.
+- No hay informacion sobre sesgos, alucinacion (en sentido de falsos positivos de segmentacion) ni sobre robustez frente a dominios de imagenes distintos a los de entrenamiento.
+- El tamano del repositorio (15.5 GB) implica requisitos de almacenamiento considerables; no se especifica la VRAM necesaria por variante.
+- Es un modelo exclusivamente de imagen: no soporta texto, razonamiento, codigo ni agentes, por lo que no es comparable con modelos de lenguaje.
 
 ## Enlaces
 
-- Modelo en Hugging Face: https://huggingface.co/Podtyazhki1337/cytonucs
-- Código, entrenamiento y evaluación: https://github.com/podtyazhki1337/Cyto-Nucs-Stardist-2D-3D
-- Dataset sintético: https://huggingface.co/datasets/Podtyazhki1337/cytonucs-synthetic
-- Imágenes y anotaciones del esferoide HeLa: https://doi.org/10.6084/m9.figshare.24982227
+- Hugging Face del modelo: https://huggingface.co/Podtyazhki1337/cytonucs
+- Dataset sintetico: https://huggingface.co/datasets/Podtyazhki1337/cytonucs-synthetic
+- Codigo, entrenamiento y evaluacion: https://github.com/podtyazhki1337/Cyto-Nucs-Stardist-2D-3D
+- Preprint bioRxiv: https://doi.org/10.64898/2026.12.11.771006
+- Datos de esferoides de HeLa (Piccinini y Diosdi, 2024): https://doi.org/10.6084/m9.figshare.24982227

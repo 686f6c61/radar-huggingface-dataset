@@ -2,130 +2,115 @@
 
 ## Resumen
 
-`Gydeai/oiics-3.0-qwen3-8b-lora` es un adaptador LoRA sobre el modelo base Qwen3-8B, desarrollado por Gydeai, especializado en la codificación automática de partes de accidente laboral según el sistema OIICS 3.0 (Occupational Injury and Illness Classification System), el estándar que utilizan BLS y OSHA en Estados Unidos. El adaptador recibe una narrativa breve de lesión y devuelve los cuatro códigos principales del sistema: naturaleza de la lesión, parte del cuerpo afectada, evento que la provocó y fuente u objeto causante, junto con una puntuación de confianza por campo.
+El adapter LoRA `Gydeai/oiics-3.0-qwen3-8b-lora` convierte a Qwen3-8B en un clasificador especializado en codificación de lesiones laborales segun el sistema OIICS 3.0 (Occupational Injury and Illness Classification System), el estandar que utilizan BLS y OSHA en Estados Unidos. A partir de una narrativa breve de un accidente, devuelve los cuatro codigos primarios: naturaleza de la lesion, parte del cuerpo, evento y fuente, cada uno con una puntuacion de confianza.
 
-El problema que resuelve es la codificación manual de informes de accidentes, una tarea costosa y propensa a inconsistencia entre codificadores humanos. El adaptador se entrenó sobre 8.131 informes OSHA de 2024 y se evaluó sobre 9.543 informes de 2025, superando en precisión de código completo a ModernBERT-base, a un LoRA sobre Qwen3-1.7B y a Claude Opus 5.5 y Haiku 5.5 en los cuatro campos, con un coste por informe de aproximadamente el 1% del de Opus.
+Lo desarrolla Gydeai y se distribuye como adaptador PEFT (LoRA de rango 32) sobre Qwen3-8B, con 0,4 GB de pesos en safetensors. Su relevancia radica en el coste: segun la model card, alcanza 90,0% de exactitud en naturaleza, 89,5% en parte del cuerpo, 70,8% en evento y 65,9% en fuente sobre una muestra fija de 1.000 informes OSHA de 2025, superando a once modelos mayores (incluido Claude Opus 5.5) a un coste de 0,03 dolares por 1.000 informes.
 
-Al ser un adaptador PEFT de 0,4 GB sobre un modelo de 8.000 millones de parámetros, su despliegue requiere cargar el modelo base Qwen3-8B y aplicar el LoRA encima. El pipeline declarado es `text-classification` y el único idioma soportado es inglés.
+Incluye un mecanismo de umbrales de confianza calibrados para 95% de precision por campo, que permite aceptar automaticamente los codigos seguros y derivar el resto a revision humana. El pipeline declarado es `text-classification` y el idioma soportado es ingles.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Adaptador LoRA (PEFT) sobre transformer Qwen3-8B |
-| Parametros totales | 8.000 millones (modelo base Qwen3-8B); tamano del repo del adaptador: 0,4 GB |
+| Arquitectura | Transformer causal (Qwen3-8B) con adaptador LoRA de rango 32 (PEFT) |
+| Parametros totales | 8B en el modelo base; el adaptador LoRA ocupa 0,4 GB |
 | Parametros activos | No aplica (no es MoE) |
-| Longitud de contexto | No disponible en la informacion proporcionada |
-| Tipos de cuantizacion | No disponible para el adaptador; existe una version GGUF publicada por el mismo autor |
+| Longitud de contexto | No disponible de forma explicita; el modelo base Qwen3-8B soporta contexto largo (la model card indica ~116 tokens de entrada y ~37 de salida por informe) |
+| Tipos de cuantizacion | El adaptador se distribuye en safetensors (precision completa del adapter); existe una version GGUF publicada aparte |
 | Idiomas soportados | Ingles (en) |
-| Licencia | Apache 2.0 |
-| Formato de pesos | Safetensors (adaptador PEFT/LoRA); version GGUF disponible por separado |
+| Licencia | Apache-2.0 |
+| Formato de pesos | safetensors (PEFT/LoRA); GGUF en el repositorio hermano |
 
 ## Arquitectura y entrenamiento
 
-El adaptador se aplica sobre Qwen3-8B, un transformer denso de 8.000 millones de parámetros. El entrenamiento se realizó con 8.131 informes de lesiones graves de OSHA de 2024, con los hiperparámetros seleccionados sobre un conjunto de validación también de 2024. La evaluación final se hizo sobre 9.543 informes de 2025, que posteriormente se usaron también para análisis de errores y para la comprobación de la versión GGUF.
+El modelo es un adaptador LoRA de rango 32 montado sobre Qwen3-8B, un transformer causal de 8.000 millones de parametros. No se modifica el modelo base: el adaptador aprende la tarea de codificacion OIICS 3.0 en las cuatro dimensiones (naturaleza, parte del cuerpo, evento y fuente), emitiendo codigos completos y una confianza por campo. El modelo base no requiere fine-tuning completo, lo que reduce el almacenamiento a 0,4 GB y permite el despliegue sobre el Qwen3-8B original.
 
-El adaptador predice el código OIICS 3.0 completo de los cuatro campos (naturaleza, parte del cuerpo, evento y fuente) y devuelve una puntuación de confianza por campo derivada de las probabilidades de los tokens. El autor advierte de que esa confianza es una puntuación de ranking, no una probabilidad calibrada de acierto. Se recomienda inferencia con el modo de razonamiento desactivado, temperatura 0 y un prompt de sistema específico que el autor incluye en la model card. El adaptador se acompaña de una tabla de consulta (lookup table) con los códigos válidos vistos en entrenamiento y validación; una predicción solo se acepta automáticamente si su confianza supera el umbral y el código existe en esa tabla.
+El entrenamiento se realizo con 8.131 informes de lesiones graves de OSHA de 2024, validando sobre un subconjunto de 2024 con el que se eligieron los hiperparametros y los umbrales de confianza. La evaluacion principal emplea 9.543 informes de 2025 no vistos. La model card indica que el conjunto de 2025 se uso posteriormente para analisis de errores y para la comprobacion de la version GGUF. No se detallan en la informacion disponible el numero de tokens de entrenamiento, la composicion exacta del dataset ni si se aplicaron tecnicas de RLHF o DPO; dado que se trata de un adaptador supervisado de clasificacion, no se reporta alineamiento por refuerzo.
+
+Como innovacion practica, el adaptador incorpora un esquema de aceptacion automatica basado en umbrales de confianza calibrados para alcanzar 95% de precision por campo, combinado con una tabla de consulta (lookup table) de codigos validos que se envia con el modelo.
 
 ## Capacidades
 
-- Clasificación de narrativas de accidentes laborales en los cuatro campos OIICS 3.0: naturaleza, parte del cuerpo, evento y fuente.
-- Predicción del código completo (no solo del nivel de dos dígitos) con puntuación de confianza por campo.
-- Salida en formato JSON estructurado.
-- Filtrado por confianza para derivar solo los casos dudosos a revisión humana.
-- Funciona con el modo de razonamiento desactivado y temperatura 0 para resultados deterministas.
-- Soporte multilingüe: no disponible; solo inglés.
-- Tool calling, agentes, visión o audio: no disponible; el adaptador está orientado exclusivamente a clasificación de texto.
+- Clasificacion de narrativas de lesiones laborales en los cuatro campos primarios de OIICS 3.0: naturaleza, parte del cuerpo, evento y fuente.
+- Prediccion del codigo completo (no solo de la categoria de dos digitos) y de una puntuacion de confianza por campo.
+- Aceptacion automatica de codigos de alta confianza y derivacion del resto a revision humana mediante umbrales precalibrados.
+- Clasificacion de texto en ingles especializado en el dominio de seguridad laboral (OSHA/BLS).
+- No se reportan capacidades de generacion libre, razonamiento general, tool calling, agentes, vision ni audio en la informacion disponible; el pipeline declarado es exclusivamente de clasificacion de texto.
 
 ## Casos de uso
 
-- Codificación automática de informes de lesiones graves de OSHA: el adaptador procesa narrativas breves y devuelve los cuatro códigos OIICS 3.0 con confianza, lo que permite aceptar automáticamente los casos con confianza alta y enviar el resto a un codificador humano. En el conjunto de 2025, el 91,6% de los campos de naturaleza se autocodificaron con una precisión del 93,6%.
-- Triaje en sistemas de gestión de seguridad laboral: las empresas pueden integrar el adaptador en su flujo de registro de incidentes para asignar códigos OIICS de forma inmediata y consistente, reduciendo la variabilidad entre codificadores.
-- Análisis agregado de siniestralidad: al codificar automáticamente miles de informes, se pueden construir estadísticas por tipo de evento o parte del cuerpo para identificar patrones de riesgo por planta, turno o sector.
-- Procesamiento de datos de la Injury Tracking Application (ITA) de OSHA: el adaptador mostró un acuerdo del 90,2% en naturaleza y 92,3% en parte del cuerpo a nivel de dos dígitos frente al autocodificador de BLS sobre 2.000 informes de lesiones leves, lo que lo hace adecuado para normalizar datos de empleadores.
-- Auditoría y control de calidad de codificaciones existentes: comparar los códigos asignados manualmente con las predicciones del adaptador y revisar las discrepancias con confianza alta para detectar errores sistemáticos.
-- Despliegue en local sin coste por informe: al ejecutarse sobre hardware propio con el modelo base Qwen3-8B, elimina el coste por llamada de API, relevante para volúmenes de decenas de miles de informes anuales.
-- Investigación en seguridad laboral: permite a investigadores codificar corpus históricos de narrativas que nunca fueron codificados manualmente, con umbrales de confianza ajustables según la precisión exigida.
+- Triaje automatico de informes OSHA: el modelo procesa cada narrativa y devuelve los cuatro codigos OIICS 3.0 con confianza; los informes con confianza por encima del umbral se cierran sin intervencion y el resto se encola para un codificador humano, reduciendo el volumen de revision manual.
+- Cumplimiento normativo y reporting regulatorio: empresas obligadas a notificar lesiones graves pueden codificar sus registros internos con el mismo esquema que usa BLS, agilizando el envio de formularios y auditorias.
+- Analisis de siniestralidad en aseguradoras: clasificacion masiva de partes de accidente para construir series historicas por naturaleza, evento y fuente, con coste de 0,03 dolares por 1.000 informes frente a 5,30 dolares de Claude Opus 5.5 segun la model card.
+- Deteccion de patrones de riesgo por puesto y sector: al codificar automaticamente miles de narrativas de 2024-2025, los equipos de prevencion pueden agrupar accidentes por evento y fuente para priorizar medidas correctoras.
+- Integracion en plataformas EHS (Environment, Health and Safety): el adaptador se sirve sobre Qwen3-8B en infraestructura propia o via API alojada, y se incrusta en el flujo de alta de incidentes para asignar codigos en el momento de la declaracion.
+- Validacion de codificaciones existentes: comparar los codigos asignados manualmente por un equipo con la prediccion del modelo para detectar discrepancias sistematicas y mejorar la consistencia interna.
+- Investigacion en salud laboral: clasificar corpus de informes publicos para estudios epidemiologicos sobre lesiones, con la ventaja de que los umbrales de confianza permiten acotar la precision de los datos automaticos.
 
 ## Benchmarks y rendimiento
 
-Resultados en informes de lesiones graves de OSHA de 2025 (entrenamiento con 2024, n = 9.543). Precisión de código completo:
+Resultados sobre informes OSHA de 2025 (n = 9.543; entrenamiento con 8.131 informes de 2024). Exactitud de codigo completo:
 
-| Campo | Código más común | TF-IDF + regresión logística | ModernBERT-base | Qwen3-1.7B LoRA | Este adaptador |
+| Campo | Codigo mas comun | TF-IDF + regresion logistica | ModernBERT-base | Qwen3-1.7B LoRA | Este adaptador |
 |---|---:|---:|---:|---:|---:|
 | Naturaleza | 35,9% | 77,1% | 87,3% | 88,9% | 89,5% |
 | Parte del cuerpo | 11,6% | 70,8% | 86,6% | 88,0% | 89,6% |
 | Evento | 11,7% | 55,0% | 64,2% | 66,2% | 68,5% |
 | Fuente | 11,6% | 49,0% | 59,5% | 61,7% | 65,7% |
 
-A nivel de dos dígitos: naturaleza 95,0%, parte del cuerpo 93,6%, evento 87,3%, fuente 80,0%.
+A nivel de dos digitos: naturaleza 95,0%, parte del cuerpo 93,6%, evento 87,3%, fuente 80,0%.
 
-Comparación con Claude sobre los mismos 1.000 informes:
+Comparativa contra otros modelos sobre la misma muestra de 1.000 informes:
 
-| Campo | Claude Haiku 5.5 | Claude Opus 5.5 | Este adaptador |
-|---|---:|---:|---:|
-| Naturaleza | 70,4% | 79,9% | 90,0% |
-| Parte del cuerpo | 52,7% | 78,1% | 89,5% |
-| Evento | 33,9% | 66,5% | 70,8% |
-| Fuente | 31,4% | 60,6% | 65,9% |
+| Modelo | Naturaleza | Parte del cuerpo | Evento | Fuente | Coste por 1.000 informes |
+|---|---:|---:|---:|---:|---:|
+| Este adaptador | 90,0% | 89,5% | 70,8% | 65,9% | 0,03 $ |
+| Claude Opus 5.5 | 79,9% | 78,1% | 66,5% | 60,6% | 5,30 $ |
+| Claude Haiku 5.5 | 70,4% | 52,7% | 33,9% | 31,4% | 0,25 $ |
+| DeepSeek V4.1 Flash (1214) | 77,8% | 68,8% | 52,0% | 53,8% | 0,098 $ |
+| GLM 5.3 Flash | 74,9% | 73,2% | 53,9% | 46,7% | 0,53 $ |
+| Qwen 3.8 27B | 76,9% | 69,6% | 51,3% | 45,1% | 1,36 $ |
+| Gemma 4 31B | 75,4% | 68,3% | 45,0% | 47,3% | 2,04 $ |
 
-Coste por 1.000 informes: Opus entre 2,65 y 5,30 dólares; Haiku entre 0,15 y 0,25 dólares; este adaptador unos 0,03 dólares en Portweights (0,10 por millón de tokens de entrada y 0,40 por millón de salida, con unos 116 tokens de entrada y 37 de salida por informe).
-
-Rendimiento de la confianza con umbrales fijados en validación de 2024 para alcanzar el 95% de precisión por campo:
-
-| Campo | Umbral | Porcentaje autocodificado | Precisión en esos casos |
-|---|---:|---:|---:|
-| Naturaleza | 0,6743 | 91,6% | 93,6% |
-| Parte del cuerpo | 0,9682 | 75,4% | 96,1% |
-| Evento | 0,9720 | 29,1% | 97,0% |
-| Fuente | 0,9796 | 35,9% | 94,7% |
-
-Por informe, los cuatro códigos coinciden con la etiqueta de OSHA en el 42,1% de los casos; los cuatro se autocodifican en el 11,1%, y en el 91,4% de esos casos todos coinciden.
-
-Comprobación independiente con datos de la ITA de OSHA 2024 (n = 2.000, lesiones leves, acuerdo a dos dígitos con el autocodificador de BLS):
-
-| Campo | Regresión logística | ModernBERT-base | Este adaptador | Solo predicciones confiadas |
-|---|---:|---:|---:|---:|
-| Naturaleza | 36,4% | 52,9% | 90,2% | 94,9% (86% de casos) |
-| Parte del cuerpo | 75,4% | 66,7% | 92,3% | 97,9% (60% de casos) |
-| Evento | 45,7% | 41,6% | 70,7% | 98,2% (20% de casos) |
-| Fuente | 40,4% | 37,9% | 66,1% | 91,3% (25% de casos) |
+Segun la model card, a los modelos de chat se les dio un prompt con los 1.117 codigos vistos en entrenamiento y validacion mas 20 ejemplos, con una unica configuracion sin ajustar por modelo; los resultados podrian variar con otros prompts. El modelo tambien dispone de umbrales de confianza por campo calibrados para 95% de precision en validacion de 2024 y aplicados sin cambios a 2025; la model card no detalla el porcentaje exacto de elementos autocodificados en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada: el adaptador en sí ocupa 0,4 GB; el modelo base Qwen3-8B en precisión completa (BF16) requiere aproximadamente 16 GB de VRAM, y en cuantización de 4 bits alrededor de 5-6 GB. No se han publicado cifras oficiales de VRAM en la información disponible.
-- GPU recomendadas: no disponibles en la información proporcionada. Por tamaño del modelo base, cabría en GPUs de consumo con al menos 8-12 GB en cuantización (por ejemplo, RTX 3060 12 GB, RTX 4070, RTX 4090) y en GPUs de datacenter como A100 o H100 en precisión completa.
-- Opciones de despliegue: el adaptador se carga con la librería PEFT sobre Qwen3-8B; el autor publica una versión GGUF para inferencia local con llama.cpp u Ollama. No se mencionan vLLM ni TGI en la información disponible.
-- Latencia y throughput: no disponibles. El coste de API de Portweights (0,03 dólares por 1.000 informes con unos 116 tokens de entrada y 37 de salida) sugiere un coste computacional muy bajo por informe.
+- VRAM estimada para inferencia: el adaptador debe cargarse junto a Qwen3-8B. En FP16, Qwen3-8B requiere aproximadamente 16 GB de VRAM mas el overhead del adaptador (0,4 GB) y la cache KV. En cuantizacion 4 bits (GGUF), en el entorno de 5-6 GB.
+- GPU recomendadas: A100 40 GB u H100 para despliegue con vLLM y lotes grandes; RTX 4090 (24 GB) para FP16 con lotes moderados; RTX 3090 o L4 (24 GB) similares.
+- Cabe en GPU de consumo: si. En FP16 en RTX 3090/4090 (24 GB); en cuantizacion 4-8 bits en tarjetas de 8-12 GB.
+- Opciones de despliegue: PEFT con Transformers, vLLM con adaptadores LoRA, TGI con soporte de adaptadores, y llama.cpp/Ollama usando la version GGUF publicada.
+- Latencia y throughput: no se publican mediciones de latencia o throughput en la informacion disponible. Como referencia, la model card indica aproximadamente 116 tokens de entrada y 37 de salida por informe, lo que situa la carga de calculo muy por debajo de modelos de chat con prompts de miles de tokens.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parámetros | Contexto | Precisión media en los 4 campos (OSHA 2025) | Licencia | Disponibilidad |
-|---|---|---|---|---|---|
-| Este adaptador (Qwen3-8B LoRA) | 8.000 M (base) | No disponible | 78,3% (media de 89,5/89,6/68,5/65,7) | Apache 2.0 | Hugging Face (adaptador + GGUF) |
-| Qwen3-1.7B LoRA | 1.700 M (base) | No disponible | 76,2% (media de 88,9/88,0/66,2/61,7) | Apache 2.0 (base) | Entrenado por el mismo autor en la comparativa |
-| ModernBERT-base | No disponible | No disponible | 74,4% (media de 87,3/86,6/64,2/59,5) | No disponible | No disponible |
-| Claude Opus 5.5 | No disponible | No disponible | 71,3% (media de 79,9/78,1/66,5/60,6) | Propietaria | API de Anthropic |
-| Claude Haiku 5.5 | No disponible | No disponible | 47,1% (media de 70,4/52,7/33,9/31,4) | Propietaria | API de Anthropic |
+| Modelo | Parametros | Tarea | Naturaleza (2025) | Evento (2025) | Licencia | Coste por 1.000 informes |
+|---|---|---:|---:|---:|---|---:|
+| Este adaptador | 8B (LoRA r32) | Clasificacion OIICS | 90,0% | 70,8% | Apache-2.0 | 0,03 $ |
+| ModernBERT-base (fine-tuned) | ~0,15B | Clasificacion OIICS | 87,3% | 64,2% | Apache-2.0 | No disponible |
+| Qwen3-1.7B LoRA | 1,7B | Clasificacion OIICS | 88,9% | 66,2% | Apache-2.0 | No disponible |
+| Claude Opus 5.5 | No disponible (API) | Codificacion via prompt | 79,9% | 66,5% | Propietaria | 5,30 $ |
 
-La comparativa con Claude se realizó con un prompt que incluía los 1.117 códigos específicos por campo vistos en entrenamiento y validación, junto con 20 ejemplos aleatorios de entrenamiento. Opus se ejecutó en esfuerzo bajo y Haiku en esfuerzo bajo con razonamiento desactivado; las respuestas inválidas contaron como incorrectas (27 de 1.000 en Haiku, 1 en Opus). El autor señala que otros prompts o mayor esfuerzo podrían mejorar los resultados de Claude.
+El adaptador supera a ModernBERT-base y a Qwen3-1.7B LoRA en los cuatro campos con un coste de entrenamiento y despliegue propio, y a Claude Opus 5.5 con un coste por informe dos ordenes de magnitud menor, segun los datos de la model card. No se dispone de benchmarks de otros adaptadores especificos de OIICS 3.0 fuera de los reportados por el autor.
 
 ## Limitaciones y advertencias
 
-- Sesgo de dominio: el adaptador se entrenó con informes de lesiones graves de OSHA de 2024; las lesiones de tejidos blandos (código OIICS 14) representan el 39% de los datos de la ITA frente al 2% del entrenamiento, lo que puede degradar el rendimiento en ese tipo de casos.
-- Precisión por debajo del objetivo en dos campos: los umbrales de confianza se fijaron para alcanzar el 95% de precisión por campo, pero naturaleza (93,6%) y fuente (94,7%) quedaron ligeramente por debajo al aplicarse a 2025. El autor recomienda recalibrar los umbrales con datos propios y revisarlos cuando cambien los informes.
-- La confianza no es una probabilidad calibrada: es una puntuación de ranking derivada de probabilidades de tokens; no debe interpretarse como probabilidad real de acierto.
-- Cobertura de códigos limitada: solo se aceptan automáticamente códigos presentes en la tabla de consulta que acompaña al modelo; códigos no vistos en entrenamiento o validación no se predicen.
-- Solo inglés: el adaptador no soporta otros idiomas, lo que limita su uso en informes en castellano u otras lenguas.
-- Precisión a nivel de informe: los cuatro códigos coinciden con la etiqueta de OSHA solo en el 42,1% de los informes; la precisión del 95% es por campo, no por informe completo.
-- Comparativa con Claude no del todo equivalente: Claude solo recibió la instrucción de devolver códigos, sin puntuación de confianza, y se ejecutó en esfuerzo bajo; los resultados podrían variar con otras configuraciones.
-- Licencia Apache 2.0: permite uso comercial, pero el modelo base Qwen3-8B tiene su propia licencia que debe verificarse por separado.
-- El adaptador se publicó en diciembre de 2026 con 0 descargas y 0 likes en el momento de la consulta; no hay evidencia de uso en producción por terceros.
+- El modelo solo cubre el dominio de lesiones laborales y solo en ingles; no esta entrenado ni evaluado para otros idiomas o dominios.
+- Las exactitudes en los campos evento (68,5%) y fuente (65,7%) son sustancialmente menores que en naturaleza y parte del cuerpo; se recomienda revision humana en esos campos o uso estricto de los umbrales de confianza.
+- La comparativa con modelos de chat se realizo con una unica configuracion de prompt por modelo, sin busqueda de prompts; segun la propia model card, otros prompts o mayor esfuerzo de razonamiento podrian mejorar sus resultados.
+- El conjunto de 2025 se reutilizo posteriormente para analisis de errores y comprobacion de la version GGUF, lo que introduce un riesgo de sobreajuste en la evaluacion final.
+- Coste reportado en dolares a precios de lista de diciembre de 2026; las tarifas de API pueden variar.
+- Los umbrales de confianza estan calibrados para 95% de precision por campo sobre informes OSHA; su uso en otros corpora puede requerir recalibracion.
+- Licencia Apache-2.0: permite uso comercial y modificacion, pero el modelo base Qwen3-8B tiene sus propios terminos que deben consultarse.
+- Riesgo de alucinacion de codigos: el modelo puede emitir codigos fuera de la tabla valida; la model card indica que solo se aceptan automaticamente codigos que existen en la lookup table que se envia con el modelo.
+- No se reportan sesgos conocidos en la informacion disponible, aunque el entrenamiento proviene exclusivamente de informes de OSHA de 2024, con la composicion demografica y sectorial de esos registros.
 
 ## Enlaces
 
-- Modelo en Hugging Face: https://huggingface.co/Gydeai/oiics-3.0-qwen3-8b-lora
-- Versión GGUF: https://huggingface.co/Gydeai/oiics-3.0-qwen3-8b-GGUF
-- Demo en Space: https://huggingface.co/spaces/Gydeai/workplace-injury-coder
+- Hugging Face (adapter): https://huggingface.co/Gydeai/oiics-3.0-qwen3-8b-lora
+- Version GGUF: https://huggingface.co/Gydeai/workplace-injury-coder-us-osha-GGUF
+- Space de demostracion: https://huggingface.co/spaces/Gydeai/workplace-injury-coder
+- Dataset de benchmarks: https://huggingface.co/datasets/Gydeai/oiics-3.0-injury-coding-bench
 - API alojada (Portweights): https://portweights.com/try?ref=hf-oiics
-- Modelo base: https://huggingface.co/Qwen/Qwen3-8B
+- Documentacion API Sarvam (usada en la comparativa): https://docs.sarvam.ai/api/token-factory
+- Documentacion Jev: https://docs.typesafe.ai/introduction

@@ -2,90 +2,84 @@
 
 ## Resumen
 
-Waven VPU + Air Fusion es un modelo de mejora de voz (speech enhancement) desarrollado por conradlu que combina la señal de un micrófono de aire con la de un sensor de vibración por conducción ósea (VPU) para reducir el ruido en llamadas. Su salida es la forma de onda del micrófono de aire ya mejorada, orientada a la cancelación de ruido en tiempo real y en modo streaming.
+WAVEN (Weighted Air-VPU Enhancement Network) es un modelo de mejora de voz que combina la señal de un micrófono de aire con la de un sensor de vibración por conducción ósea (VPU) para reducir el ruido en llamadas. Lo desarrolla el usuario conradlu y se publica bajo licencia MIT en Hugging Face. El modelo toma ambas señales, estima una máscara de ganancia y coeficientes de filtrado complejo, y reconstruye una forma de onda limpia.
 
-El checkpoint actual contiene 10.139 parámetros y opera con una latencia algorítmica de 100 ms, sustituyendo a la versión anterior de una sola CNN con 4.961 parámetros. La arquitectura combina tres expertos: una rama de seguridad que usa el micrófono de aire en bruto, una CNN air-only de 4.817 parámetros y un DeepFilterLite de 5.063 parámetros, todo gestionado por una MLP de compuerta de 259 parámetros.
+Es relevante porque plantea una arquitectura de fusión por expertos (air-only CNN, DeepFilterLite y una rama de seguridad con el micrófono de aire crudo) seleccionada mediante una compuerta MLP de 12 características, con inferencia en streaming de baja latencia. El checkpoint actual tiene 10.139 parámetros y una latencia algorítmica de 100 ms, lo que lo hace apto para dispositivos con recursos muy limitados.
 
-Es relevante porque propone una fusión automática y ligera de sensores heterogéneos (aire y conducción ósea) para hardware de bajo consumo, con exportaciones ONNX por componente y una política de streaming explícita.
+La evaluación se realiza sobre 180 muestras sintéticas (viento, tráfico y conversación de fondo a 0, 10 y 20 dB SNR), con mejoras medibles en SI-SNR, STOI y PESQ frente al micrófono de aire crudo.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Fusión de tres expertos: rama raw air, CNN air-only y DeepFilterLite, con MLP de compuerta |
+| Arquitectura | Fusión de tres expertos (air-only CNN, DeepFilterLite y rama de aire crudo) con compuerta MLP |
 | Parametros totales | 10.139 |
 | Parametros activos | No aplica (no es MoE) |
-| Longitud de contexto | No disponible (modelo de audio en streaming; ventana STFT de 320 muestras, hop de 160, FFT de 512 a 16 kHz) |
-| Tipos de cuantizacion | No disponible (se ofrecen pesos PyTorch y ONNX) |
-| Idiomas soportados | zh, en (según metadatos del repositorio) |
+| Longitud de contexto | No aplica (modelo de audio en streaming; ventana STFT de 320 muestras, hop de 160, FFT de 512 puntos a 16 kHz) |
+| Tipos de cuantizacion | No disponible |
+| Idiomas soportados | zh, en |
 | Licencia | MIT |
-| Formato de pesos | PyTorch (.pt) y ONNX (.onnx) por componente |
+| Formato de pesos | PyTorch (.pt) y ONNX por componentes |
 
 ## Arquitectura y entrenamiento
 
-El modelo fusiona tres expertos. La rama raw air actúa como salvaguarda de alto SNR; la CNN air-only (4.817 parámetros) estima una máscara sobre el espectro del micrófono de aire; y DeepFilterLite (5.063 parámetros) predice una máscara de ganancia y tres coeficientes de filtro complejos por debajo de 4 kHz. Una MLP de compuerta de 259 parámetros selecciona o mezcla los expertos a partir de 12 características de audio y de diferencias entre salidas. La política automática usa `gate_temperature=0.15`, `fusion_floor=0.5` y cinco bloques de suavizado de 20 ms.
+WAVEN combina tres ramas expertas: el micrófono de aire crudo como rama de seguridad de alto SNR, una CNN air-only de 4.817 parámetros que estima una máscara, y DeepFilterLite de 5.063 parámetros que predice una máscara de ganancia y tres taps de filtro complejo por debajo de 4 kHz. Una compuerta MLP de 259 parámetros selecciona o mezcla los expertos a partir de 12 características de audio y de diferencias entre salidas. La política automática por defecto usa `gate_temperature=0.15`, `fusion_floor=0.5` y cinco bloques de suavizado de 20 ms.
 
-El pipeline calcula una STFT con ventana de 320 muestras, hop de 160 y FFT de 512 puntos a 16 kHz; convierte los espectros de aire y VPU a características de magnitud `log1p`; ejecuta los tres expertos; calcula las 12 características de compuerta; y reconstruye la señal con ISTFT. En streaming emplea bloques de 20 ms, 200 ms de historial y 80 ms de lookahead. Opcionalmente se puede cancelar el eco del extremo lejano usando la referencia de reproducción. No se detallan en la información disponible el número de tokens de entrenamiento, la composición del dataset ni si hubo RLHF o DPO; la evaluación se realizó sobre 180 muestras sintéticas (60 de viento, 60 de tráfico y 60 de conversación a 0, 10 y 20 dB SNR).
+El pipeline incluye cancelación opcional de eco lejano con la referencia de reproducción, STFT (ventana de 320 muestras, hop de 160, FFT de 512 puntos a 16 kHz), conversión de espectros a características de magnitud `log1p`, ejecución de los tres expertos, cálculo de las 12 características de compuerta, ponderación de expertos e ISTFT. El streaming usa bloques de 20 ms, 200 ms de historial y 80 ms de lookahead. El entrenamiento se realizó sobre datos sintéticos; no se detallan en la información disponible el número de tokens ni si hubo RLHF o DPO.
 
 ## Capacidades
 
-- Mejora de voz en tiempo real a partir de la fusión de micrófono de aire y sensor VPU de conducción ósea.
-- Reducción de ruido en llamadas mediante fusión automática de expertos.
-- Inferencia en streaming con bloques de 20 ms, historial de 200 ms y lookahead de 80 ms.
-- Cancelación opcional de eco del extremo lejano usando la referencia de reproducción.
-- Exportación ONNX de los tres componentes aprendidos (DeepFilterLite, air-only y compuerta).
-- Soporte para los idiomas zh y en según los metadatos, aunque el modelo opera sobre señal de audio y no genera texto.
-- No dispone de tool calling, function calling, capacidades de agente, visión ni modo de razonamiento.
+- Mejora de voz en llamadas mediante fusión de micrófono de aire y sensor VPU de conducción ósea.
+- Reducción de ruido en escenarios de viento, tráfico y conversación de fondo.
+- Inferencia en streaming con bloques de 20 ms y latencia algorítmica de 100 ms.
+- Cancelación opcional de eco lejano usando la señal de reproducción como referencia.
+- Exportación ONNX de los tres componentes aprendidos (DeepFilterLite, air-only CNN y compuerta).
+- Soporte de los idiomas zh y en según los metadatos del modelo.
+- No dispone de tool calling, capacidades de agentes, visión ni audio generativo.
 
 ## Casos de uso
 
-- Reducción de ruido en llamadas con auriculares de conducción ósea: el modelo combina la señal del VPU con la del micrófono de aire para atenuar ruido de viento y tráfico en tiempo real, con 100 ms de latencia algorítmica.
-- Integración en firmware de auriculares o wearables: al tener 10.139 parámetros y exportaciones ONNX por componente, puede ejecutarse en DSP o NPU de bajo consumo, dejando STFT, suavizado e ISTFT en el runtime del host.
-- Videollamadas en entornos ruidosos: la rama raw air actúa como salvaguarda en condiciones de alto SNR y la compuerta evita degradar la señal cuando los expertos no aportan.
-- Preprocesado de audio para asistentes de voz: la señal mejorada puede alimentar un ASR posterior, reduciendo errores en escenarios de viento o conversación de fondo.
-- Evaluación de pipelines de audio en investigación: el repositorio incluye métricas por muestra (`metrics.csv`, `metrics.json`) y resúmenes de robustez, útiles para reproducir experimentos de fusión de sensores.
-- Prototipado de cancelación de eco y denoising conjunto: el pipeline admite AEC opcional con la referencia de reproducción antes de la STFT, adecuado para validar cadenas de audio completas en un entorno controlado.
+- Reducción de ruido en auriculares con VPU: el modelo fusiona la señal del micrófono de aire con la vibración captada por el sensor de conducción ósea para limpiar la voz del usuario en entornos ruidosos, aprovechando su latencia de 100 ms para llamadas en tiempo real.
+- Llamadas en exteriores con viento: la rama de aire crudo actúa como seguridad de alto SNR y la compuerta evita degradar la señal cuando el VPU no aporta información útil, lo que resulta adecuado para escenarios de viento evaluados a 0, 10 y 20 dB SNR.
+- Integración en firmware de dispositivos con NPU: al tener 10.139 parámetros y exportaciones ONNX por componentes, puede embeberse en dispositivos de bajo consumo que ejecuten STFT, compuerta e ISTFT en el host.
+- Procesamiento de audio en streaming para VoIP: los bloques de 20 ms con 200 ms de historial y 80 ms de lookahead permiten procesar llamadas en curso sin almacenar audio completo.
+- Evaluación de pipelines de cancelación de eco: el paso opcional de AEC con la referencia de reproducción permite usar el modelo en sistemas de conferencia donde coexisten eco y ruido ambiental.
+- Prototipado de investigación en fusión de sensores: el snapshot de código fuente incluido (`vpu_air_fusion_source.zip`) permite reproducir el entrenamiento y la inferencia en PyTorch para experimentar con nuevas políticas de compuerta.
 
 ## Benchmarks y rendimiento
 
-Evaluación sobre 180 muestras sintéticas (60 de viento, 60 de tráfico, 60 de conversación a 0, 10 y 20 dB SNR):
+Evaluación sobre 180 muestras sintéticas (60 de viento, 60 de tráfico y 60 de conversación a 0, 10 y 20 dB SNR):
 
 | Metodo | SI-SNR (dB) | STOI | PESQ |
 |---|---:|---:|---:|
-| Microfono de aire en bruto | 9.982 | 0.9000 | 2.0921 |
+| Microfono de aire crudo | 9.982 | 0.9000 | 2.0921 |
 | CNN air-only | 13.482 | 0.9023 | 2.3612 |
 | DeepFilterLite solo | 15.552 | 0.92479 | 2.71918 |
 | Compuerta automatica de tres expertos | 15.581 | 0.92492 | 2.71833 |
 
-La compuerta automática cambia el SI-SNR en -0,002 dB a 0 dB, +0,0003 dB a 10 dB y +0,088 dB a 20 dB respecto a DeepFilterLite solo. Dos de las 180 muestras obtienen una puntuación inferior al microfono de aire en bruto.
+La compuerta automática cambia el SI-SNR en -0.002 dB a 0 dB, +0.0003 dB a 10 dB y +0.088 dB a 20 dB respecto a DeepFilterLite solo. Dos de las 180 muestras obtienen una puntuación inferior al micrófono de aire crudo.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible; con 10.139 parámetros el modelo es muy pequeño y cabe holgadamente en CPU.
-- GPU recomendadas: no se especifican; por tamaño, cualquier GPU consumer moderna es suficiente y no se requiere GPU dedicada.
-- Cabe en GPU consumer: sí, en cualquier GPU consumer; también en CPU.
-- Opciones de despliegue: PyTorch (checkpoint `neural_fusion_100ms.pt`), ONNX Runtime para los tres componentes (`deep_filter_lite.onnx`, `air_only.onnx`, `gate.onnx`); no se proporciona un grafo ONNX end-to-end.
-- Latencia y throughput estimados: latencia algorítmica de 100 ms; throughput no disponible.
+- VRAM estimada para inferencia: inferior a 1 MB para los pesos (10.139 parámetros); el consumo real depende del búfer de streaming y del runtime.
+- GPU recomendadas: no se especifican; el modelo está pensado para ejecución en CPU y dispositivos embebidos.
+- Cabe en cualquier GPU de consumo e incluso en microcontroladores con NPU, dado su tamaño reducido.
+- Opciones de despliegue: PyTorch (checkpoint `neural_fusion_100ms.pt`) y ONNX por componentes (`deep_filter_lite.onnx`, `air_only.onnx`, `gate.onnx`); no se proporciona un grafo ONNX extremo a extremo.
+- Latencia y throughput: latencia algorítmica de 100 ms con bloques de 20 ms, 200 ms de historial y 80 ms de lookahead; no se publican cifras de throughput.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Rendimiento | Licencia | Disponibilidad |
-|---|---|---|---|---|---|
-| Waven VPU + Air Fusion (este) | 10.139 | No aplica (streaming, STFT 320/160/512) | SI-SNR 15,581 dB, STOI 0,92492, PESQ 2,71833 | MIT | Hugging Face (conradlu/waven-vpu-airmic) |
-| DeepFilterNet (referencia del componente DeepFilterLite) | No disponible en la información | No disponible | No disponible | No disponible | No disponible |
-| Versión anterior single-CNN del mismo autor | 4.961 | No aplica | No disponible | MIT (según repositorio) | Retirada (`fusion_cnn.onnx` eliminado) |
-
-No se dispone de datos suficientes en la información proporcionada para comparar con alternativas de terceros.
+No se han publicado en la información disponible comparativas con modelos de mejora de voz alternativos. Los únicos puntos de referencia son las propias ramas internas del modelo (aire crudo, CNN air-only y DeepFilterLite) recogidas en la tabla de benchmarks.
 
 ## Limitaciones y advertencias
 
-- El checkpoint está entrenado con datos sintéticos; el rendimiento en grabaciones reales no está validado.
-- Los experimentos relacionados con Vibravox usan captadores de vibración de sien, no el VPU de clip de oreja Pill 2 objetivo.
+- El checkpoint está entrenado únicamente con datos sintéticos, lo que puede limitar su generalización a grabaciones reales.
+- Los experimentos relacionados de Vibravox usan captadores de vibración en la sien, no el VPU de clip de oreja Pill 2 objetivo.
 - No se incluye calibración para el hardware objetivo ni validación en NPU.
-- Existe inferencia en streaming en PyTorch y exportaciones ONNX por componente, pero no un grafo ONNX end-to-end.
-- Dos de las 180 muestras evaluadas obtienen métricas inferiores al microfono de aire en bruto, por lo que la compuerta puede degradar casos aislados.
-- La licencia MIT permite uso comercial, pero no hay garantías de rendimiento en producción ni datos de sesgo.
-- La información disponible no detalla sesgos conocidos ni riesgo de alucinación (el modelo no genera texto).
+- No existe un grafo ONNX extremo a extremo: STFT, comparación de salidas de expertos, suavizado de compuerta, suma ponderada, ISTFT, AEC y buffering de streaming deben implementarse en el runtime anfitrión.
+- Dos de las 180 muestras evaluadas obtienen peor resultado que el micrófono de aire crudo.
+- El repositorio tiene 0 descargas y 0 likes, por lo que no hay evidencia de uso en producción.
+- Licencia MIT: permite uso comercial, pero no se ofrecen garantías sobre el rendimiento en dominios no evaluados.
 
 ## Enlaces
 

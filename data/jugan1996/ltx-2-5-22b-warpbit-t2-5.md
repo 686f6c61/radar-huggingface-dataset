@@ -1,102 +1,94 @@
 # Jugan1996/LTX-2.5-22B-WarpBit-T2.5
 
 ## Resumen
+LTX-2.5-22B-WarpBit-T2.5 es una cuantizacion post-entrenamiento del modelo de difusion conjunto de audio y video LTX-2.5 (22.000 millones de parametros, 39,13 GiB en BF16), desarrollada por el usuario Jugan1996 sobre el checkpoint base comfyicu/LTX-2.5. El problema que resuelve es el consumo de memoria: el modelo original no cabe en GPUs de consumo, mientras que esta variante lo comprime 5,53 veces hasta 7,071 GiB mediante el metodo WarpBit v0.6 (variante v6_f2_x10), 1.442 capas lineales cuantizadas y una cobertura del 97,77 % de los parametros.
 
-LTX-2.5-22B-WarpBit-T2.5 es una versión cuantizada del modelo de difusión LTX-2.5, un transformer DiT (Diffusion Transformer) conjunto de audio y vídeo de 22 000 millones de parámetros desarrollado originalmente por Lightricks. La cuantización la firma el usuario Jugan1996 (Lishu Technologies) mediante su runtime WarpBit v0.6, en su variante `v6_f2_x10`. El modelo resuelve un problema muy concreto: el checkpoint original en BF16 ocupa 39,13 GiB y no cabe en GPUs de consumo, mientras que esta versión lo reduce a 7,07 GiB (factor de compresión 5,53×) manteniendo la arquitectura completa de 48 bloques.
+La relevancia principal radica en que permite ejecutar los 48 bloques conjuntos de audio y video en una GPU de 12 GB (6,48 GiB residentes y 7,16 GiB de pico en una RTX 3060), logrando 4,32 s por pasada en el modo Full-Turbo para una salida de 768×512 con 49 fotogramas de audio y video. La cuantizacion es completamente data-free: no requiere calibracion ni destilacion, lo que reduce las dependencias externas para reproducir el proceso.
 
-La innovación principal es que la cuantización es 100 % data-free (zero-calibration, zero-distillation): no requiere dataset de calibración ni modelo profesor. Se aplica a 1442 capas lineales (97,77 % de cobertura de parámetros) a una precisión efectiva de 2,25 bits, con anclas de trayectoria `F2-FastReg-v3` y `H4-Chirp` en las capas puente entre audio y vídeo.
+No obstante, conviene advertir de que se trata de un modelo cuantizado a un regimen nominal de 2,25 bits por peso, de uso experimental (0 descargas y 0 likes en el momento de la consulta), y cuyo runtime WarpBit no procede del upstream de Lightricks.
 
-Es relevante porque permite ejecutar un modelo de generación conjunta de audio y vídeo de 22B en una GPU de 8 GB (RTX 3060), con 6,48 GiB residentes y 7,16 GiB de pico, generando clips de 768×512 a 49 fotogramas a 4,32 s por pasada en modo Full-Turbo. La ficha se basa únicamente en la información de la model card del repositorio.
+## Especificaciones tecnicas
 
-## Especificaciones técnicas
-
-| Parámetro | Valor |
+| Parametro | Valor |
 |---|---|
-| Arquitectura | DiT (Diffusion Transformer) conjunto audio+vídeo, 48 bloques |
-| Parámetros totales | 22 000 millones (22B) |
-| Parámetros activos | no disponible (no es MoE) |
-| Longitud de contexto | no disponible |
-| Tipos de cuantización | WarpBit v0.6 `v6_f2_x10`, 2,25 bits efectivos, data-free; variante H4 a 4,125 bits en repo separado |
-| Idiomas soportados | en, zh |
-| Licencia | other (hereda la Lightricks LTX-2 Community License); runtime WarpBit bajo AGPL-3.0 o licencia comercial |
-| Formato de pesos | safetensors / diffusers (carga mediante runtime WarpBit) |
+| Arquitectura | Transformer de difusion 3D (DiT) conjunto de audio y video, modularizado en 48 bloques |
+| Parametros totales | 22.000 millones (modelo base, BF16 = 39,13 GiB) |
+| Parametros activos | No disponible (no es un modelo MoE) |
+| Longitud de contexto | No disponible |
+| Tipos de cuantizacion | WarpBit v0.6 v6_f2_x10 (regimen nominal de 2,25 bits/parametro; 1.442 lineales cuantizadas, 97,77 % de cobertura) |
+| Idiomas soportados | Ingles (en) y chino (zh) |
+| Licencia | Licencia upstream Lightricks LTX-2 Community (etiquetada como "other"); el runtime WarpBit es doble: AGPL-3.0 y licencia comercial |
+| Formato de pesos | Checkpoint WarpBit (7,071 GiB) cargable via Diffusers LTX2VideoTransformer3DModel con key_remap; no es un GGUF estandar |
 
 ## Arquitectura y entrenamiento
+El modelo original es un transformer de difusion espacio-temporal que procesa de forma conjunta audio y video (tarea text-to-video con pista de audio sincronizada). Los pesos se organizan en 48 bloques conjuntos de audio y video, con capas de atencion cruzada entre modalidades. La cuantizacion WarpBit v6_f2_x10 aplica 1.442 operaciones lineales cuantizadas (1.346 en el DiT y conectores) sobre un esquema de almacenamiento de bits empaquetados; la model card describe un "Vault 384B F2-FastReg-v3" y anclas de trayectoria "H4-Chirp" sobre todas las capas de puente audio-video.
 
-El modelo base es LTX-2.5 de Lightricks, un Diffusion Transformer que genera de forma conjunta audio y vídeo. La variante WarpBit conserva los 48 bloques conjuntos y aplica cuantización post-entrenamiento a 1442 capas lineales (1346 en el DiT y conectores), cubriendo el 97,77 % de los parámetros. No se ha reentrenado ni destilado nada: la cuantización es completamente data-free, con anclas de trayectoria `F2-FastReg-v3` y `H4-Chirp` aplicadas específicamente en las capas puente cross-modal entre audio y vídeo.
-
-El runtime WarpBit incluye kernels CUDA propios y un modo Full-Turbo que combina acumulación en FP16 con SageAttention (`SageAttn`), logrando una aceleración de 1,10× frente al modo BF16-opt (4,32 s/pass frente a 4,78 s/pass). No se detallan en la información disponible el número de tokens de entrenamiento, la composición del dataset original ni si hubo RLHF/DPO en el modelo base.
+El proceso de cuantizacion es data-free: no se ha realizado calibracion con datos ni destilacion de calidad, y no hay datos sobre el numero de tokens de entrenamiento del modelo base ni sobre si este recibio ajuste por RLHF o DPO. El autor reporta un error relativo medido como 10,108 % de RMSE para la variante H4 (4,125 bits) de 10,742 GiB, pero no se proporciona la metrica exacta para esta variante T2.5 de 2,25 bits.
 
 ## Capacidades
-
-- Generación de vídeo a partir de texto (text-to-video) con resolución 768×512 y 49 fotogramas por clip.
-- Generación conjunta de audio y vídeo en una sola pasada (pipeline audio-video).
-- Soporte multilingüe limitado a inglés y chino.
-- Ejecución en GPUs de consumo de 8 GB sin offload a CPU.
-- Modo Full-Turbo con FP16-acc + SageAttention para mayor velocidad.
-- Compatibilidad con la librería diffusers mediante `LTX2VideoTransformer3DModel`.
-- No se documentan en la información disponible capacidades de tool calling, agentes, razonamiento multi-paso ni visión general (más allá de la generación de vídeo).
+- Generacion de video a partir de texto con pista de audio sincronizada en una misma pasada (entrada de prompt textual; salida 768×512 a 49 fotogramas en las pruebas reportadas).
+- Inferencia en resolucion y longitud moderadas apta para GPUs de 8 GB sin offload, segun las mediciones del autor.
+- Compatibilidad con la libreria Diffusers: la carga se realiza con `LTX2VideoTransformer3DModel` y el helper `load_warpbit_dit_into_module`, que requiere remapeo de claves desde `warpbit_dit_meta.json`.
+- Aceleracion opcional mediante atencion SAGE Attention Phare (`warpbit_sage_sdpa_context`) y acumulacion FP16, que reduce el tiempo por pasada de 4,78 s a 4,32 s.
+- Ejecucion nativa en NVIDIA Ampere/Ada/Hopper/Blackwell (sm_80–sm_120) y en AMD ROCm/HIP (gfx1100, gfx1201).
+- Soporte de prompts en ingles y chino ultricialmente; no se reportan capacidades de razonamiento agentivo, tool calling ni function calling (el modelo es un generador de difusion, no un LLM).
 
 ## Casos de uso
-
-- Generación de clips cortos en estaciones de trabajo con GPU de 8 GB: el modelo cabe en 7,16 GiB de pico, por lo que un usuario con RTX 3060 puede generar vídeo con audio sin recurrir a la nube.
-- Prototipado rápido de contenido audiovisual: a 4,32 s por pasada en Full-Turbo, permite iterar sobre prompts y semillas en cuestión de segundos para explorar variaciones creativas.
-- Investigación en cuantización extrema: sirve como referencia reproducible de cuantización data-free a 2,25 bits sobre un DiT de 22B, útil para estudiar el impacto en calidad frente a la variante H4 de 4,125 bits.
-- Demos y pruebas de concepto en hardware modesto: al no requerir offload, se puede desplegar en portátiles gaming o equipos de laboratorio con una sola GPU consumer.
-- Evaluación comparativa de calidad audio-vídeo: permite medir la degradación introducida por la cuantización frente al checkpoint BF16 original (que requiere GPUs de 24 GB o superiores).
-- Integración en pipelines de diffusers: al cargarse como `LTX2VideoTransformer3DModel`, se puede insertar en flujos existentes de generación de vídeo basados en esa librería.
-- Educación y divulgación: ejemplo práctico de cómo técnicas de compresión post-entrenamiento habilitan modelos grandes en hardware asequible.
+- Generacion de clips cortos con audio y video para previsualizacion de guiones: el modelo produce ambos flujos simultaneamente, por lo que un guionista puede obtener un storyboard animado con sonido sin sintesis de voz ni video por separado.
+- Prototipado de escenas para publicidad o redes sociales en entornos con GPU de 8-12 GB: al caber en el consumo de una RTX 3060 o similar, permite iterar en local sin alquilar instancias de datacenter.
+- Investigacion sobre cuantizacion de modelos generativos: el checkpoint sirve como objeto de estudio para evaluar calidad frente a metodos de cuantizacion con calibracion, ya que su regimen es data-free.
+- Entornos con hardware AMD: la model card reporta compatibilidad con RX 7900 XTX y RX 9070 XT, lo cual abre el uso en estaciones ROCm sin necesidad de traduccion a CUDA.
+- Demostraciones academicas de diffusion transformers con audio y video conjuntos: carga directa en Diffusers y control mediante un helper, util para practicas o talleres con limitacion de recursos.
+- Despliegue de una API local de generacion de video corto para pruebas A/B de contenido: el modelo cabria en una unica GPU y se integraria en servicios internos de baja concurrencia, siempre que se acepten las limitaciones de licencia del upstream.
 
 ## Benchmarks y rendimiento
+La informacion proporcionada incluye mediciones de telemetria del autor, no benchmarks academicos comparativos (no hay resultados de MMLU, HumanEval, GSM8K ni de metricas de calidad de video como FVD ni VBench). Las mediciones son:
 
-Datos de telemetría publicados en la model card para una RTX 3060 de 12 GB, resolución 768×512 y 49 fotogramas:
-
-| Métrica | BF16 original (39,13 GiB) | WarpBit-H4 (4,125 b/w) | WarpBit-T2.5 (esta build) |
+| Metrica | Base BF16 (39,13 GiB) | WarpBit-H4 (4,125 b/w) | WarpBit-T2.5 (2,25 b/w) |
 |---|---|---|---|
-| Tamaño del checkpoint | 39,13 GiB | 10,742 GiB (3,64×) | 7,071 GiB (5,53×) |
-| VRAM residente / pico (RTX 3060) | OOM | ~10,1 GiB | 6,48 GiB / 7,16 GiB |
-| Pasada única BF16-opt | OOM | no disponible | 4,78 s/pass |
-| Full-Turbo (FP16-acc + SageAttn) | OOM | no disponible | 4,32 s/pass (1,10×) |
-| Capas cuantizadas / cobertura | — | 1442 (97,77 %) | 1442 (97,77 %) |
-| Calibración / destilación | — | ninguna (data-free) | ninguna (data-free) |
+| Tamano del checkpoint | 39,13 GiB | 10,742 GiB (3,64×) | 7,071 GiB (5,53×) |
+| VRAM residente/pico (RTX 3060) | OOM | no disponible | 6,48 / 7,16 GiB |
+| Tiempo por pasada BF16-opt (768×512, 49f) | OOM | no disponible | 4,78 s |
+| Tiempo por pasada Full-Turbo (FP16-acc + SageAttn) | OOM | no disponible | 4,32 s |
+| Lineales cuantizadas / cobertura | — | 1.442 / 97,77 % | 1.442 / 97,77 % |
 
-No se han publicado en la información disponible resultados de benchmarks de calidad (FVD, CLIP score, métricas de audio) frente a otros modelos.
+Nota: el mejor tiempo reportado proviene de una RTX 3060 12 GB; el autor no publica resultados de throughput en otras GPU ni metricas de calidad audiovisual.
 
 ## Requisitos de hardware
-
-- VRAM estimada: 6,48 GiB residentes y 7,16 GiB de pico en RTX 3060 12 GB; cabe en GPUs de 8 GB sin offload.
-- GPU recomendadas: RTX 3060 12 GB (verificada), cualquier GPU consumer con 8 GB o más; en GPUs de 24 GB o más se puede usar la variante H4 de mayor precisión.
-- Cabe en GPU consumer: sí, en RTX 3060 y modelos con al menos 8 GB.
-- Opciones de despliegue: runtime WarpBit (clonado desde GitHub, `pip install -e .`), integración con diffusers mediante `LTX2VideoTransformer3DModel`; no se documentan despliegues con vLLM, llama.cpp, Ollama ni TGI (no aplican a un DiT de difusión).
-- Latencia y throughput: 4,32 s/pass en Full-Turbo y 4,78 s/pass en BF16-opt para 768×512×49f en RTX 3060.
+- VRAM para inferencia: 6,48 GiB residentes y 7,16 GiB de pico en RTX 3060 12 GB; segun el autor cabe en GPU de 8 GB sin offload.
+- GPU recomendadas: NVIDIA Ampere/Ada/Hopper/Blackwell (sm_80 a sm_120), incluida RTX 3060 12 GB; AMD RX 7900 XTX/W7900D 48 GB (gfx1100) y RX 9070 XT (gfx1201) verificadas por el runtime WarpBit.
+- Compatibilidad con GPU de consumo: si, segun la telemetria en RTX 3060; el requisito minimo declarado es 8 GB de VRAM.
+- Opciones de despliegue: no se documenta vLLM, Ollama ni TGI (no aplica a un modelo de difusion); el autor proporciona integracion con Diffusers mediante los helpers de WarpBit (`warpbit build`, `load_warpbit_dit_into_module`, `warpbit_sage_sdpa_context`, `set_dit_fast_fp16_acc`).
+- Latencia y throughput: 4,32 s por pasada en Full-Turbo y 4,78 s en BF16-opt para 768×512×49f sobre RTX 3060 12 GB; no se reporta throughput en otras GPU ni con lotes mayores.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parámetros | Contexto | VRAM pico (RTX 3060) | Licencia | Disponibilidad |
+| Modelo | Tamano | Contexto | Rendimiento | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| LTX-2.5-22B-WarpBit-T2.5 (esta ficha) | 22B | no disponible | 7,16 GiB | other (LTX-2 Community) | Hugging Face, ModelScope |
-| LTX-2.5-22B-WarpBit-H4 | 22B | no disponible | ~10,1 GiB | other (LTX-2 Community) | Hugging Face |
-| LTX-2.5 (BF16 original, comfyicu) | 22B | no disponible | OOM en 12 GB | Lightricks LTX-2 Community | Hugging Face |
+| LTX-2.5 (base BF16) | 22B / 39,13 GiB | No disponible | 39,13 GiB; OOM en 12 GB segun el autor | LTX-2 Community (other) | comfyicu/LTX-2.5 |
+| LTX-2.5-22B-WarpBit-H4 | 22B / 10,742 GiB | No disponible | RMSE 10,108 % reportado; sin datos de latencia en esta informacion | Licencia upstream + runtime AGPL/comercial | Jugan1996/LTX-2.5-22B-WarpBit-H4 |
+| LTX-2.5-22B-WarpBit-T2.5 | 22B / 7,071 GiB | No disponible | 4,32 s/pasada (RTX 3060, 768×512×49f) | Licencia upstream + runtime AGPL/comercial | Este repositorio |
 
-No se dispone en la información proporcionada de comparativas con otros modelos de generación audio-vídeo de la competencia (por ejemplo, Veo, Sora u otros DiT abiertos), por lo que no se incluyen datos que no estén verificados.
+No se dispone de datos en la informacion proporcionada para comparar con modelos de otra familia (por ejemplo, generadores de video con audio de otros autores).
 
 ## Limitaciones y advertencias
-
-- La cuantización a 2,25 bits introduce degradación de calidad frente al BF16 original; la model card no publica métricas objetivas de calidad, solo el RMSE de la variante H4 (10,108 %).
-- Idiomas limitados a inglés y chino; no se garantiza un comportamiento correcto en castellano.
-- Riesgo de alucinación visual y auditiva inherente a los modelos generativos: el contenido generado puede no corresponder fielmente al prompt.
-- Licencia "other": los pesos heredan la Lightricks LTX-2 Community License, con posibles restricciones para uso comercial que deben revisarse antes de producción.
-- El runtime WarpBit está dual-licenciado bajo AGPL-3.0 o licencia comercial de pago (contacto: founder@lishudijun.com); el uso comercial del runtime requiere licencia específica.
-- Dependencia de kernels CUDA propios y de un fork del runtime: no es un checkpoint estándar cargable directamente con diffusers sin WarpBit.
-- Repositorio con 0 descargas y 0 likes en el momento de la consulta; madurez y soporte de la comunidad no verificados.
-- No se documentan límites de contexto, número máximo de fotogramas ni resolución máxima más allá del caso verificado (768×512×49f).
+- La cuantizacion es data-free y a un regimen nominal de 2,25 bits por peso; el autor no publica metricas de calidad de video ni de audio frente al modelo BF16, mas alla del RMSE de la variante H4.
+- Riesgo de artefactos y degradacion audiovisual frente al modelo original; el modelo no esta pensado para produccion de alta calidad sin validacion propia.
+- La longitud de contexto y las resoluciones soportadas no se documentan; las mediciones se circunscriben a 768×512 y 49 fotogramas.
+- Idiomas limitados a ingles y chino; no se garantiza calidad con prompts en castellano.
+- Licencia dual y restrictiva: los pesos derivan de LTX-2.5 bajo la licencia comunitaria de Lightricks (etiquetada como "other"), y el runtime WarpBit es AGPL-3.0 o comercial (contacto: founder@lishudijun.com). El uso comercial requiere revisar ambas.
+- El autor declara explicitamente que la cuantizacion es independiente y no esta afiliada ni avalada por Lightricks.
+- Repositorio con 0 descargas y 0 likes en la consulta: proyecto muy reciente (creado el 14-12-2026) y con telemetria de calidad limitada a un solo entorno de GPU.
+- La ejecucion en GPU AMD se verifica a nivel de kernel, pero no hay mediciones de throughput ni de calidad audiovisual en esas tarjetas.
+- El repositorio pesa 7,6 GB; no es un unico archivo GGUF y requiere clonar y compilar el runtime WarpBit antes de cargar los pesos.
 
 ## Enlaces
-
-- Hugging Face: https://huggingface.co/Jugan1996/LTX-2.5-22B-WarpBit-T2.5
+- Repositorio en Hugging Face: https://huggingface.co/Jugan1996/LTX-2.5-22B-WarpBit-T2.5
 - Modelo base: https://huggingface.co/comfyicu/LTX-2.5
 - Variante H4: https://huggingface.co/Jugan1996/LTX-2.5-22B-WarpBit-H4
-- GitHub del runtime WarpBit: https://github.com/Lishu-Technologies/WarpBit
-- Documentación de arquitectura v6: https://github.com/Lishu-Technologies/WarpBit/blob/main/docs/ARCHITECTURE_V6.md
-- Licencia comercial: https://github.com/Lishu-Technologies/WarpBit/blob/main/COMMERCIAL_LICENSE.md
-- Mirror en ModelScope: https://modelscope.cn/models/jugan96/LTX-2.5-22B-WarpBit-T2.5
+- Runtime y kernels WarpBit: https://github.com/Lishu-Technologies/WarpBit
+- Licencia AGPL-3.0 del runtime: https://github.com/Lishu-Technologies/WarpBit/blob/main/LICENSE
+- Licencia comercial WarpBit: https://github.com/Lishu-Technologies/WarpBit/blob/main/COMMERCIAL_LICENSE.md
+- Documentacion de hardware del runtime: https://github.com/Lishu-Technologies/WarpBit/blob/main/docs/HARDWARE.md
+- Resultados v0.6 (JSON): https://github.com/Lishu-Technologies/WarpBit/blob/main/results/v0.6/README.md
+- Espejo en ModelScope: https://modelscope.cn/models/jugan96/LTX-2.5-22B-WarpBit-T2.5

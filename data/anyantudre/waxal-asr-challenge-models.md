@@ -2,100 +2,104 @@
 
 ## Resumen
 
-WAXAL ASR Challenge Models es un repositorio de checkpoints de reconocimiento automático del habla (ASR) desarrollado por el usuario anyantudre para la competición Google WAXAL ASR Challenge. No se trata de un modelo único, sino de una colección de seis ajustes finos de arquitecturas Wav2Vec2 y W2v-BERT orientados a la transcripción de tres lenguas africanas de bajos recursos: lingala (ln), shona (sn) y luganda (lg). El repositorio se publica como respaldo privado de checkpoints y ocupa 66,3 GB.
+`anyantudre/waxal-asr-challenge-models` es un repositorio de checkpoints de reconocimiento automático del habla (ASR) para lenguas africanas de bajos recursos: lingala (`ln`), shona (`sn`) y luganda (`lg`). Lo publica el desarrollador anyantudre y recoge la solución que quedó en segunda posición de 239 equipos en el Google WAXAL ASR Challenge, organizado en Zindi, con una puntuación de 0,772552 en la tabla privada y 0,766791 en la pública.
 
-La relevancia del proyecto radica en su enfoque en lenguas africanas escasamente representadas en los corpus ASR habituales, empleando entrenamiento conjunto sobre las tres lenguas con una partición de validación disjunta por hablante para evitar filtraciones. El checkpoint destacado, basado en facebook/w2v-bert-2.0, obtiene la mejor puntuación compuesta de la métrica de la competición (0,5·WER + 0,5·CER), con 0,1775 en condiciones limpias y 0,2250 en condiciones degradadas.
+El repositorio no contiene un único modelo, sino una ensambladura de 11 ejecuciones de ajuste fino más 20 ejecuciones de desarrollo en la carpeta `archive/`. Diez de los miembros parten de `facebook/w2v-bert-2.0` con una cabeza CTC y uno de `openai/whisper-large-v3-turbo`. El entrenamiento se realizó en julio y agosto de 2026 sobre `google/WaxalNLP` y los corpus públicos de `anyantudre/waxal-linsna`.
 
-La licencia es Apache-2.0, aunque los modelos base y el corpus de entrenamiento (google/WaxalNLP) tienen sus propias condiciones que deben respetarse. El repositorio no incluye información sobre parámetros totales, contexto ni cuantizaciones, por lo que varios campos de la ficha quedan como no disponibles.
+Su relevancia radica en que demuestra una receta reproducible (destilación de conocimiento, model soup y votación a nivel de carácter) para ASR en lenguas con muy pocos datos, con licencia Apache 2.0 y pesos en formato safetensors compatibles con `transformers` y con la API de inferencia de Hugging Face.
 
-## Especificaciones técnicas
+## Especificaciones tecnicas
 
-| Parámetro | Valor |
+| Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer encoder CTC (Wav2Vec2ForCTC y W2v-BERT) |
-| Parámetros totales | no disponible (los modelos base van de 300M en XLS-R a un tamaño mayor en W2v-BERT 2.0; el repositorio no lo detalla) |
-| Parámetros activos | no aplica (no es MoE) |
-| Longitud de contexto | no disponible (ASR por frames de audio; no se especifica ventana máxima) |
-| Tipos de cuantización | no disponible (pesos en safetensors sin variantes GGUF publicadas) |
-| Idiomas soportados | lingala (ln), shona (sn), luganda (lg) |
-| Licencia | Apache-2.0 |
+| Arquitectura | Wav2Vec2-BERT con cabeza CTC (10 ejecuciones) y Whisper encoder-decoder (1 ejecución) |
+| Parametros totales | No disponible en la informacion proporcionada |
+| Parametros activos | No aplica (no es MoE) |
+| Longitud de contexto | No aplica (audio a 16 kHz; longitud de contexto no disponible) |
+| Tipos de cuantizacion | No disponible |
+| Idiomas soportados | Lingala (`ln`), shona (`sn`) y luganda (`lg`, una ejecucion) |
+| Licencia | Apache 2.0 |
 | Formato de pesos | safetensors |
+| Tamano del repo | 72,9 GB |
+| Modelos base | `facebook/w2v-bert-2.0`, `openai/whisper-large-v3-turbo` |
+| Datasets de entrenamiento | `google/WaxalNLP`, `anyantudre/waxal-linsna` |
+| Tarea | Automatic speech recognition (ASR), audio mono a 16 kHz |
 
 ## Arquitectura y entrenamiento
 
-Los seis checkpoints son ajustes finos de tipo `Wav2Vec2ForCTC` con vocabulario a nivel de carácter. El modelo principal, `w2vbert_multi`, parte de facebook/w2v-bert-2.0; los cinco restantes parten de facebook/wav2vec2-xls-r-300m. Todos se entrenan de forma conjunta sobre las tres lenguas (lin, sna, lug) usando la partición de entrenamiento de google/WaxalNLP, con una partición de validación disjunta por hablante para medir la generalización.
+La mayor parte de las ejecuciones son Wav2Vec2-BERT (arquitectura de codificador de audio con atención por bloques y preentrenamiento auto-supervisado) con una cabeza de clasificación CTC para transcripción greedy. Una de las ejecuciones usa `openai/whisper-large-v3-turbo` como modelo encoder-decoder. El repositorio se organiza en carpetas por ejecución, que se cargan indicando `subfolder`.
 
-Las variantes exploran distintas estrategias de robustez y aumento de datos: `xlsr_aug` aplica aumento MCT (mejorando la degradación en +0,0484), `xlsr_robust` aplica MCT completo, `xlsr_ext` incorpora datos externos de FLEURS y `xlsr_pseudo` emplea pseudo-etiquetas generadas por un ensemble de tres modelos (destilación estudiante). No se especifica el número de tokens de audio ni la composición exacta del dataset. La métrica de la competición es 0,5·WER + 0,5·CER evaluada sobre la partición disjunta por hablante y sobre una banda corrompida con MUSAN y RIR. No se usaron datos de test de la Fase 1.
+El entrenamiento parte de `google/WaxalNLP` y de los corpus públicos de `anyantudre/waxal-linsna`. La model card menciona explícitamente dos técnicas: destilación de conocimiento y model soup (promediado de pesos de varias ejecuciones). La solución final combina 11 ejecuciones más un modelo de terceros, genera 43 transcripciones por clip y aplica una votación a nivel de carácter seguida de una etapa de selección. Los modelos especialistas recomendados para audio nuevo son `w2vbert-lin-specialist` (lingala) y `w2vbert-sna-specialist` (shona); el primero se inicializa desde `w2vbert-linsnalug-raw` y se ajusta con WAXAL y AfriVoice en lingala y después con un epoch adicional solo sobre WAXAL.
 
 ## Capacidades
 
-- Reconocimiento automático del habla (transcripción de audio a texto) en lingala, shona y luganda.
-- Salida a nivel de carácter mediante decodificación CTC.
-- Entrenamiento multilingüe conjunto para las tres lenguas, lo que permite un único modelo para varios idiomas.
-- Robustez frente a ruido y reverberación en las variantes con aumento MCT (MUSAN + RIR).
-- No soporta tool calling, function calling ni razonamiento multi-paso.
-- No dispone de modo thinking, visión ni audio generativo.
-- Capacidades multilingües limitadas a los tres idiomas indicados.
+- Transcripcion de voz a texto en lingala, shona y luganda a partir de audio mono remuestreado a 16 kHz.
+- Decodificacion greedy con CTC (ejecuciones Wav2Vec2-BERT) y decodificacion generativa con Whisper (ejecucion `whisper-turbo-linsna`).
+- Procesamiento por lotes con `Wav2Vec2BertProcessor`; la model card advierte de que hay que pasar la máscara de atención a los modelos CTC para evitar que el relleno de ceros se interprete como audio.
+- Ensamblado de transcripciones mediante votacion a nivel de caracter y etapa de seleccion para reducir el error combinado WER/CER.
+- Soporte de la API de inferencia de Hugging Face (`endpoints_compatible`).
+- No dispone de capacidades de vision, audio generativo, tool calling ni razonamiento multi-paso; es un modelo puramente discriminativo de ASR.
 
 ## Casos de uso
 
-- Transcripción de reuniones y entrevistas en lingala, shona o luganda: el modelo convierte audio en texto con salida CTC, adecuado para digitalizar material oral en estas lenguas.
-- Subtitulado automático de contenido audiovisual: permite generar subtítulos en tiempo casi real para vídeos en las tres lenguas, especialmente con la variante robusta entrenada con ruido y reverberación.
-- Archivado y búsqueda de patrimonio oral: transcripción de grabaciones etnográficas o radiofónicas para hacerlas indexables y consultables por texto.
-- Atención al ciudadano en servicios públicos: transcripción de llamadas o mensajes de voz en lenguas africanas para su posterior procesamiento por sistemas de gestión de casos.
-- Investigación lingüística de corpus: generación de transcripciones a nivel de carácter para análisis fonético y morfológico de las tres lenguas.
-- Evaluación comparativa de ASR de bajos recursos: los seis checkpoints permiten reproducir la comparativa entre XLS-R y W2v-BERT 2.0 y medir el efecto de aumento de datos y pseudo-etiquetado.
-- Pipelines de accesibilidad: conversión de voz a texto para personas con discapacidad auditiva en comunidades lingüísticas de África central y oriental.
+- Subtitulado de contenido audiovisual en lingala y shona: el modelo transcribe audio a 16 kHz y puede integrarse en un pipeline de postproduccion para generar subtitulos automáticos en lenguas africanas poco representadas en los sistemas comerciales.
+- Transcripcion de programas de radio y television locales: las ejecuciones especialistas en lingala y shona permiten convertir archivos de audio largos en texto para archivo y busqueda, con resolucion por segmentos.
+- Construccion de corpus de texto para entrenar modelos de lenguaje en lenguas africanas: el ASR facilita la creacion de datos a partir de grabaciones orales, un recurso escaso para `ln`, `sn` y `lg`.
+- Atencion ciudadana y servicios publicos por voz: transcripcion de llamadas o mensajes de voz en lingala o shona para su posterior clasificacion y enrutado.
+- Investigacion en ASR de bajos recursos: el repositorio sirve como referencia reproducible (destilacion, model soup, votacion a nivel de caracter) para experimentar con WAXALNLP y comparar configuraciones.
+- Evaluacion y benchmarking de sistemas ASR multilingues: los checkpoints permiten medir WER y CER en conjuntos de prueba controlados de 12 hablantes fuera de entrenamiento (964 clips de lingala y 173 de shona).
+- Accesibilidad y documentacion de lenguas minorizadas: transcripcion de entrevistas, historias orales y material educativo para preservar y digitalizar contenido en estas lenguas.
 
 ## Benchmarks y rendimiento
 
-La model card reporta la métrica de la competición (0,5·WER + 0,5·CER) sobre la partición disjunta por hablante y sobre la banda corrompida con MUSAN+RIR. Se muestran los valores disponibles; el resto de checkpoints no tienen cifras publicadas en la información proporcionada.
+La model card reporta el error como `0,5 * (WER + CER)` (menor es mejor) sobre 1.137 clips de WAXAL de 12 hablantes excluidos del entrenamiento (964 de lingala y 173 de shona), con decodificacion greedy. La puntuacion de la competicion es `1 - 0,5 * (WER + CER)`.
 
-| Checkpoint | Base | Limpio (0,5·WER+0,5·CER) | Corrupto (MUSAN+RIR) |
-|---|---|---|---|
-| w2vbert_multi | facebook/w2v-bert-2.0 | 0,1775 | 0,2250 |
-| xlsr_multi | facebook/wav2vec2-xls-r-300m | 0,1862 | 0,2456 |
-| xlsr_aug | facebook/wav2vec2-xls-r-300m | no disponible | no disponible (degradación +0,0484) |
-| xlsr_robust | facebook/wav2vec2-xls-r-300m | no disponible | no disponible |
-| xlsr_ext | facebook/wav2vec2-xls-r-300m | no disponible | no disponible |
-| xlsr_pseudo | facebook/wav2vec2-xls-r-300m | no disponible | no disponible |
+| Metrica | Valor |
+|---|---|
+| Puntuacion privada (leaderboard) | 0,772552 |
+| Puntuacion publica (leaderboard) | 0,766791 |
+| Puesto en la competicion | 2 de 239 equipos |
+| Error de `w2vbert-lin-specialist` en lingala | 0,270 |
+| Puntuacion publica de `w2vbert-lin-specialist` junto al especialista de shona | 0,744835 |
 
-No se han publicado resultados de benchmarks en la información disponible para MMLU, HumanEval, GSM8K ni otras tareas estándar, ya que el modelo es exclusivamente de ASR.
+No se han publicado en la informacion disponible resultados completos de benchmarks estandar (MMLU, HumanEval, GSM8K) ni el desglose de WER y CER por separado para cada ejecución; la tabla de la model card aparece truncada en el material proporcionado.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible de forma explícita. Para los modelos XLS-R de 300M se puede estimar en torno a 1,2-2,5 GB en fp16 y menos de 1 GB en cuantización de 8 bits; para W2v-BERT 2.0 el requisito es mayor, aunque el repositorio no publica cifras.
-- GPU recomendadas: no especificadas por el autor. Por tamaño, los modelos XLS-R de 300M caben en GPUs de consumo como RTX 3060, RTX 4060 o RTX 4090; W2v-BERT 2.0 requiere al menos una GPU con 8-16 GB según precisión.
-- Cabe en GPU de consumo: sí para las variantes XLS-R; para W2v-BERT 2.0 es probable pero no está confirmado en la información disponible.
-- Opciones de despliegue: no se indican en la model card. Al ser safetensors de Hugging Face Transformers, puede usarse con la librería `transformers`; no se publican variantes GGUF para llama.cpp ni Ollama, y no hay confirmación de soporte en vLLM o TGI.
+- VRAM estimada: no disponible en la informacion proporcionada. El repo completo ocupa 72,9 GB, pero cada ejecución se descarga por separado con `snapshot_download` y `allow_patterns`.
+- GPU recomendadas: no disponible. Los modelos base (`facebook/w2v-bert-2.0` y `openai/whisper-large-v3-turbo`) son de escala media-grande y requieren GPU con memoria suficiente para inferencia en fp16/bf16; no se especifican modelos concretos.
+- Encaje en GPU de consumo: no disponible; depende de la ejecución cargada y de la cuantizacion, que no se documenta.
+- Opciones de despliegue: `transformers` (con `Wav2Vec2BertForCTC`/`Wav2Vec2BertProcessor` o `WhisperForConditionalGeneration`/`WhisperProcessor`), API de inferencia de Hugging Face (`endpoints_compatible`). No se mencionan vLLM, llama.cpp, Ollama ni TGI.
 - Latencia y throughput: no disponibles.
 
 ## Comparativa con modelos similares
 
-| Modelo | Base | Idiomas | Licencia | Métrica (limpio) | Disponibilidad |
+| Modelo | Parametros | Contexto | Idiomas | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| w2vbert_multi (este repo) | w2v-bert-2.0 | ln, sn, lg | Apache-2.0 | 0,1775 | Hugging Face |
-| xlsr_multi (este repo) | wav2vec2-xls-r-300m | ln, sn, lg | Apache-2.0 | 0,1862 | Hugging Face |
-| facebook/w2v-bert-2.0 | W2v-BERT 2.0 | multilingüe (no africanas específicas) | MIT (según modelo base) | no disponible | Hugging Face |
-| facebook/wav2vec2-xls-r-300m | XLS-R 300M | multilingüe | Apache-2.0 | no disponible | Hugging Face |
+| `anyantudre/waxal-asr-challenge-models` | No disponible | No aplica (audio 16 kHz) | ln, sn, lg | Apache 2.0 | Hugging Face, safetensors |
+| `facebook/w2v-bert-2.0` | No disponible | No aplica | Multilingue (preentrenado) | No disponible en la informacion | Hugging Face |
+| `openai/whisper-large-v3-turbo` | No disponible | No aplica | Multilingue | No disponible en la informacion | Hugging Face |
 
-La comparativa con modelos ASR específicos para lenguas africanas no está disponible en la información proporcionada.
+No se dispone de datos comparativos de rendimiento entre estos modelos en la informacion proporcionada; el repositorio se presenta como ajuste fino de los dos ultimos para las lenguas del reto WAXAL.
 
 ## Limitaciones y advertencias
 
-- El repositorio se describe como respaldo privado de checkpoints; no está pensado como un paquete de distribución estable y puede cambiar sin aviso.
-- Solo cubre tres lenguas (lingala, shona y luganda); no es un modelo multilingüe general.
-- No se publican cifras de parámetros totales, contexto máximo ni cuantizaciones, lo que dificulta planificar el despliegue.
-- Riesgo de alucinación y errores de transcripción inherente a los modelos CTC, especialmente en audio ruidoso o con acentos no representados en el corpus.
-- Los sesgos del corpus google/WaxalNLP (distribución de hablantes, dominios y calidad de grabación) se trasladan al modelo.
-- Aunque la licencia del repositorio es Apache-2.0, los modelos base y el dataset de entrenamiento tienen sus propias licencias que deben respetarse; el autor indica explícitamente que se respete la licencia de google/WaxalNLP.
-- No se usaron datos de test de la Fase 1 de la competición, pero el rendimiento en dominios distintos al de entrenamiento no está documentado.
-- Ausencia de soporte para tool calling, agentes o razonamiento; su uso en producción debe limitarse a transcripción.
+- Cobertura limitada a tres lenguas (`ln`, `sn`, `lg`); no es un modelo ASR generalista.
+- El rendimiento se evaluo sobre 1.137 clips de 12 hablantes; la generalizacion a otros dominios, acentos o condiciones acusticas no esta documentada.
+- En procesamiento por lotes, omitir la mascara de atencion en los modelos CTC altero aproximadamente la mitad de las transcripciones en la comprobacion del autor; es un caveat critico para produccion.
+- El repositorio contiene 11 ejecuciones mas 20 de desarrollo; cargar la carpeta equivocada o no usar `subfolder` produce resultados incorrectos.
+- No se documentan sesgos, tasas de alucinacion ni comportamiento con audio ruidoso o con mezcla de lenguas.
+- La licencia Apache 2.0 permite uso comercial, pero no se detallan restricciones adicionales de los datasets de entrenamiento (`google/WaxalNLP`, `anyantudre/waxal-linsna`).
+- El tamano del repo (72,9 GB) implica costes de almacenamiento y descarga elevados si se clona completo en lugar de descargar ejecuciones individuales.
 
 ## Enlaces
 
-- Repositorio Hugging Face: https://huggingface.co/anyantudre/waxal-asr-challenge-models
-- Modelo base W2v-BERT 2.0: https://huggingface.co/facebook/w2v-bert-2.0
-- Modelo base XLS-R 300M: https://huggingface.co/facebook/wav2vec2-xls-r-300m
-- Corpus de entrenamiento: https://huggingface.co/datasets/google/WaxalNLP
-- No se han encontrado papers, blogs, repositorios adicionales ni demos en la información proporcionada.
+- Modelo en Hugging Face: https://huggingface.co/anyantudre/waxal-asr-challenge-models
+- Informe tecnico (PDF): https://anyantudre.github.io/files/waxal_technical_report.pdf
+- Blog post: https://anyantudre.github.io/blog/posts/waxal-asr-challenge/
+- Codigo en GitHub: https://github.com/anyantudre/google-waxal-asr-challenge-solution
+- Dataset de entrenamiento: https://huggingface.co/datasets/anyantudre/waxal-linsna
+- Competicion en Zindi: https://zindi.world/competitions/google-waxal-asr-challenge
+- Dataset WAXALNLP: https://huggingface.co/datasets/google/WaxalNLP
+- Modelo base Wav2Vec2-BERT: https://huggingface.co/facebook/w2v-bert-2.0
+- Modelo base Whisper: https://huggingface.co/openai/whisper-large-v3-turbo

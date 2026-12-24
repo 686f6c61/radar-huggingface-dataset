@@ -2,92 +2,95 @@
 
 ## Resumen
 
-Magic51/system-lab-airspace-shall-router es un clasificador de texto experimental de muy pequeno tamano publicado en Hugging Face por el usuario Magic51. Se presenta como un "student" (modelo destilado) de enrutamiento linguistico literal: su unica tarea declarada es detectar la presencia literal de la palabra inglesa "shall" en un texto. La model card insiste explicitamente en que el modelo no determina si existe una obligacion legal, si se aplica o si se ha cumplido.
+Magic51/system-lab-airspace-shall-router es un clasificador de texto experimental, de tamano reducido, publicado en Hugging Face por el usuario Magic51. Se construye como un ajuste fino (*finetune*) del modelo de embeddings `sentence-transformers/all-MiniLM-L6-v2` y su tarea concreta es la clasificacion de texto en ingles segun la presencia literal de la palabra `shall`.
 
-El modelo parte de sentence-transformers/all-MiniLM-L6-v2, un encoder transformer de tipo BERT de aproximadamente 22 millones de parametros, y se ha ajustado fino para una tarea de clasificacion binaria de presencia de termino. El repositorio tiene un tamano declarado de 0.0 GB, cero descargas y cero likes, y esta etiquetado como experimental y requires-review, lo que indica que no debe considerarse un artefacto listo para produccion.
+El repositorio se presenta explicitamente como un "student" (estudiante) experimental de enrutamiento por lenguaje literal, asociado a un proyecto de mayor alcance denominado System Lab Airspace Operations. La model card deja claro que el modelo no determina si existe una obligacion legal, si se aplica o si se ha cumplido: solo detecta la presencia literal del termino. Esta delimitacion es importante para entender su alcance real.
 
-La model card es en gran medida ajena al propio clasificador: la mayor parte del texto describe la aplicacion "System Lab Airspace Operations" en su version 0.3.9-rc.1, con detalles de releases, hashes SHA-256, suites de tests y capturas de interfaz. Esa informacion contextualiza el proyecto del autor pero no aporta especificaciones tecnicas del clasificador. No se han publicado datos de entrenamiento, metricas ni resultados de evaluacion del modelo en si.
+El modelo es relevante no por su rendimiento -no se publican metricas de calidad ni benchmarks- sino como ejemplo de artefacto experimental con trazabilidad documental exhaustiva: la model card incluye hashes, referencias a releases, informes de CI y registros de verificacion. El tamano del repositorio es de 0.0 GB, lo que sugiere que los pesos podrian no estar alojados o que el artefacto es minimo.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer encoder (derivado de sentence-transformers/all-MiniLM-L6-v2, familia BERT) |
-| Parametros totales | no disponible (el modelo base MiniLM-L6 tiene aproximadamente 22,7 millones; el ajuste fino no altera el orden de magnitud) |
-| Parametros activos | no aplica (no es MoE) |
-| Longitud de contexto | no disponible (el modelo base admite 256 tokens; no confirmado para este ajuste) |
+| Arquitectura | Transformer (derivado de sentence-transformers/all-MiniLM-L6-v2) |
+| Parametros totales | no disponible |
+| Parametros activos | no disponible (no es MoE) |
+| Longitud de contexto | no disponible |
 | Tipos de cuantizacion | no disponible |
 | Idiomas soportados | en (ingles) |
 | Licencia | apache-2.0 |
-| Formato de pesos | no disponible (libreria declarada: pytorch; el repositorio figura con 0.0 GB) |
+| Formato de pesos | no disponible (libreria declarada: pytorch; tamano de repo 0.0 GB) |
 
 ## Arquitectura y entrenamiento
 
-El modelo es un ajuste fino de sentence-transformers/all-MiniLM-L6-v2, un encoder transformer de seis capas orientado a generar embeddings de frases. Sobre esa base se ha entrenado un cabezal de clasificacion de texto para la tarea concreta de detectar la presencia literal del token "shall" en ingles. La model card lo describe como un "experimental student", es decir, un modelo pequeno que aprende de un profesor o de un etiquetado previo, aunque no se detalla el procedimiento de destilacion.
+El modelo parte de `sentence-transformers/all-MiniLM-L6-v2`, un transformer pequeno disenado originalmente para generar embeddings de frases. Sobre esa base se ha realizado un ajuste fino para una tarea de clasificacion de texto binaria o de enrutamiento: detectar la presencia literal del token `shall` en texto en ingles.
 
-No se especifica el numero de tokens de entrenamiento, la composicion del dataset, si hubo anotacion humana, ni si se aplicaron tecnicas de RLHF o DPO. Tampoco se documentan innovaciones tecnicas como decodificacion especulativa o atencion lineal; en un clasificador de este tipo no serian esperables. La model card menciona que los artefactos del student experimental, el dataset, las anotaciones, los splits y el historial de entrenamiento permanecen sin cambios, pero no los publica ni los cuantifica.
+No se dispone de informacion sobre el numero de tokens de entrenamiento, la composicion del dataset, la existencia de RLHF o DPO, ni sobre innovaciones tecnicas especificas. La model card menciona que existen "source passages, dataset and annotation rows, splits, training history" preservados, pero no publica sus cifras ni detalles en la informacion disponible. El autor etiqueta el modelo como `experimental` y `requires-review`, lo que indica que no ha superado un proceso de validacion formal.
 
 ## Capacidades
 
-- Clasificacion de texto binaria: deteccion de la presencia literal de la palabra inglesa "shall" en un fragmento de texto.
-- Enrutamiento linguistico simple: puede usarse como senal para derivar textos que contienen el termino hacia otro componente del sistema.
-- Procesamiento de texto en ingles unicamente.
-- No realiza generacion de texto, razonamiento, codigo ni matematicas.
-- No soporta tool calling ni function calling.
-- No esta disenado para razonamiento multi-paso ni para uso como agente.
-- No tiene modo thinking, vision ni audio.
-- No determina si existe una obligacion legal, si se aplica o si se ha cumplido; esa distincion se declara explicitamente fuera del alcance del modelo.
+- Clasificacion de texto en ingles orientada a la deteccion literal de la palabra `shall`.
+- Enrutamiento simple basado en la presencia de un termino concreto.
+- Inferencia con libreria PyTorch (pipeline declarado: `text-classification`).
+- No se documentan capacidades de generacion de texto, razonamiento, codigo, matematicas ni vision.
+- No se documenta soporte de tool calling ni function calling.
+- No se documenta soporte de agentes ni de razonamiento multi-paso.
+- Capacidad multilingue: solo ingles (`en`).
+- Capacidades especiales: no disponibles.
 
 ## Casos de uso
 
-- Prefiltrado documental legal: usar el clasificador como primera etapa para separar pasajes que contienen "shall" de los que no, antes de aplicar analisis juridico mas costoso con un modelo mayor. Su tamano reducido permite procesar grandes volumenes con bajo coste.
-- Enrutamiento en pipelines de NLP: integrar la salida del clasificador como senal de enrutamiento para decidir que textos pasan a un modulo de analisis normativo y cuales se descartan, aprovechando su naturaleza de "router".
-- Etiquetado de corpus para investigacion: anotar automaticamente corpus de contratos o normativa en ingles con la presencia del termino, como paso previo a revision humana.
-- Deteccion de vocabulario obligacional en herramientas de revision de contratos: marcar fragmentos que usan "shall" para que un revisor humano los inspeccione, sin que el modelo emita juicio juridico.
-- Control de calidad de traducciones: comprobar si un texto fuente en ingles contiene "shall" para verificar que la traduccion refleja el registro obligacional, siempre con validacion posterior.
-- Filtrado previo en sistemas RAG: descartar o priorizar fragmentos recuperados segun contengan el termino, reduciendo el contexto enviado a un modelo generativo y el coste asociado.
-- Experimentacion academica: servir como ejemplo de ajuste fino de MiniLM para tareas de clasificacion lexica muy especificas con recursos minimos.
+- Filtrado preliminar de documentos legales en ingles: el modelo puede actuar como primera capa para marcar fragmentos que contienen literalmente el termino `shall`, antes de un analisis juridico humano o de un modelo mayor.
+- Enrutamiento de clausulas contractuales: en un pipeline de procesamiento documental, se usaria para separar pasajes con lenguaje obligacional literal de los que no lo contienen.
+- Etiquetado de datasets de entrenamiento: util para anotar de forma automatica si un texto contiene el termino objetivo, como paso previo a la supervision humana.
+- Componente de un sistema de triaje documental: combinado con otros clasificadores, serviria para priorizar revision de documentos con vocabulario normativo.
+- Prueba de concepto de enrutamiento por palabras clave: util en investigacion para comparar un clasificador neuronal pequeno frente a reglas basadas en expresiones regulares.
+- Auditoria de consistencia de datasets: permite verificar rapidamente la proporcion de textos que contienen `shall` en un corpus antes de entrenar otros modelos.
+- Docencia y experimentacion: ejemplo de ajuste fino de un MiniLM para una tarea muy acotada, con documentacion de trazabilidad extensa.
+
+Ninguno de estos casos debe interpretarse como determinacion de obligaciones legales: el propio autor advierte que el modelo no evalua si una obligacion existe, se aplica o se cumple.
 
 ## Benchmarks y rendimiento
 
 No se han publicado resultados de benchmarks en la informacion disponible.
 
-La model card no incluye metricas de precision, recall, F1 ni comparaciones con otros clasificadores. Los unicos datos numericos del documento corresponden a la aplicacion que rodea al modelo (tests, tiempos de carga de un controlador Qwen3-1.7B, hashes de artefactos) y no son resultados de evaluacion de este clasificador.
+La model card menciona pruebas de interfaz (214 tests de interfaz, 721 tests de backend) y verificaciones de CI, pero estas corresponden a la aplicacion asociada, no al rendimiento del clasificador. No se proporcionan metricas como precision, recall, F1, MMLU, HumanEval ni GSM8K.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: muy baja; un encoder MiniLM de aproximadamente 22 millones de parametros ocupa del orden de 90 MB en fp32 y menos de 50 MB en fp16. No se dispone de mediciones oficiales para este ajuste concreto.
-- GPU recomendadas: cualquier GPU consumer moderna es suficiente; tambien es viable en CPU.
-- Cabe en GPU consumer: si, en practicamente cualquier GPU con al menos 1-2 GB de VRAM libre, e incluso en CPU para lotes pequenos.
-- Opciones de despliegue: PyTorch nativo (libreria declarada), y en principio exportable a ONNX o integrable en pipelines de sentence-transformers, aunque no se documenta soporte explicito para vLLM, llama.cpp, Ollama o TGI.
-- Latencia y throughput estimados: no disponibles. La model card no publica mediciones de inferencia para este clasificador.
+- VRAM estimada: no disponible de forma explicita; al derivar de MiniLM-L6-v2 (modelo pequeno), la inferencia deberia caber en CPU y en GPUs de consumo, pero no hay cifras publicadas.
+- GPU recomendadas: no disponibles; por el tamano del modelo base, cualquier GPU consumer moderna seria suficiente en teoria.
+- Cabe en GPU consumer: previsiblemente si (basado en el modelo base, no en datos publicados del autor).
+- Opciones de despliegue: no documentadas; la libreria declarada es PyTorch. No hay referencias a vLLM, llama.cpp, Ollama ni TGI.
+- Latencia y throughput: no disponibles.
 
 ## Comparativa con modelos similares
 
 | Modelo | Parametros | Contexto | Tarea | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| Magic51/system-lab-airspace-shall-router | no disponible (base MiniLM-L6, ~22,7 M) | no disponible | Clasificacion de presencia de "shall" | apache-2.0 | Hugging Face, 0 descargas |
-| sentence-transformers/all-MiniLM-L6-v2 | ~22,7 M | 256 tokens | Embeddings de frases | apache-2.0 | Hugging Face, ampliamente usado |
-| Clasificadores legales especializados (p. ej. modelos de deteccion de clausulas) | variable | variable | Clasificacion de clausulas | variable | no disponible |
+| Magic51/system-lab-airspace-shall-router | no disponible | no disponible | Clasificacion (presencia de `shall`) | apache-2.0 | Hugging Face, experimental |
+| sentence-transformers/all-MiniLM-L6-v2 | ~22M (segun modelo base publico) | 256 tokens (segun modelo base publico) | Embeddings de frases | apache-2.0 | Ampliamente disponible |
+| Clasificadores de texto legales en ingles | no disponible | no disponible | Clasificacion legal | variable | variable |
 
-No se dispone de datos de rendimiento del modelo para establecer una comparacion cuantitativa con alternativas. La comparacion se limita a parametros, licencia y disponibilidad.
+La comparativa con alternativas especificas de clasificacion de lenguaje obligacional no esta disponible en la informacion proporcionada. El unico punto de referencia claro es su modelo base, all-MiniLM-L6-v2, del que hereda arquitectura y licencia pero no la tarea.
 
 ## Limitaciones y advertencias
 
-- Modelo experimental y marcado como requires-review: no debe desplegarse en produccion sin una evaluacion propia.
-- Cero descargas y cero likes: no hay evidencia de uso ni validacion por parte de la comunidad.
-- Alcance extremadamente estrecho: solo detecta la presencia literal de "shall" en ingles; no interpreta obligaciones legales ni su cumplimiento.
-- Solo ingles: no soporta otros idiomas, lo que limita su uso en entornos multilingues.
-- Riesgo de falsos positivos y negativos: al ser un clasificador lexico, puede confundirse con usos no obligacionales de "shall" (por ejemplo, en preguntas en primera persona) o con variantes morfologicas.
-- Sin datos de entrenamiento ni evaluacion publicados: imposible estimar su precision real o su comportamiento fuera de la distribucion de entrenamiento.
-- La model card esta dominada por contenido de la aplicacion circundante (releases, tests, capturas), lo que dificulta la trazabilidad tecnica del modelo.
-- Licencia apache-2.0: permite uso comercial, pero el autor no ofrece garantias ni soporte.
-- Riesgo de alucinacion no aplicable en sentido generativo, pero si de clasificaciones erroneas sin calibracion documentada.
+- El modelo detecta la presencia literal de `shall` y no evalua significado juridico, obligatoriedad, aplicabilidad ni cumplimiento.
+- Etiquetado por el autor como `experimental` y `requires-review`: no ha pasado una validacion formal.
+- Cero descargas y cero likes en el momento de la consulta, lo que indica ausencia de adopcion o verificacion por la comunidad.
+- Tamano de repositorio de 0.0 GB: podria no contener los pesos completos o ser un artefacto minimo; conviene verificar antes de su uso.
+- Solo soporta ingles.
+- No hay benchmarks publicados que respalden su calidad.
+- Riesgo de alucinacion no aplica en el mismo sentido que en modelos generativos, pero si existe riesgo de falsos positivos y falsos negativos en la clasificacion.
+- La licencia Apache 2.0 permite uso comercial, pero el estado experimental y la ausencia de validacion hacen desaconsejable su uso en produccion sin evaluacion propia.
+- La model card incluye advertencias sobre que el proyecto no constituye permiso operacional, decision de autoridad ni comando de aeronave; estas delimitaciones deben respetarse.
+- La documentacion mezcla informacion del clasificador con informacion de una aplicacion y releases de software, lo que puede dificultar identificar que parte describe realmente al modelo.
 
 ## Enlaces
 
-- Modelo en Hugging Face: https://huggingface.co/Magic51/system-lab-airspace-shall-router
+- Hugging Face: https://huggingface.co/Magic51/system-lab-airspace-shall-router
 - Modelo base: https://huggingface.co/sentence-transformers/all-MiniLM-L6-v2
-- Repositorio del proyecto (referenciado en la model card): https://github.com/michelegiletto-beep/airspace-operations
-- Release 0.3.9-rc.1: https://github.com/michelegiletto-beep/airspace-operations/releases/tag/v0.3.9-rc.1
-- Evidencia de UI y persistencia: https://github.com/michelegiletto-beep/airspace-operations/blob/77e96825075280e22e5bf5cd69f4082a0e165d69/release-evidence/v0.3.9-rc.1/cycle-20261211T200252Z-ui-verification.json
+- Repositorio asociado (referenciado en la model card): https://github.com/michelegiletto-beep/airspace-operations
+- Release 0.3.10-rc.1: https://github.com/michelegiletto-beep/airspace-operations/releases/tag/v0.3.10-rc.1
+- CI mencionada: https://github.com/michelegiletto-beep/airspace-operations/actions/runs/49087054369

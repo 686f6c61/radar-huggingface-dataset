@@ -2,101 +2,108 @@
 
 ## Resumen
 
-`dinov2-robust` es una familia de checkpoints derivados de DINOv2 ViT-B/14 con cuatro tokens de registro (registers), publicada por el usuario jacob-prince. El modelo parte del backbone `dinov2_vitb14_reg` de Meta y se somete a un ajuste fino sin etiquetas (auto-supervisado, con el DINOv2 original congelado como profesor) para que sus tokens de salida —clase, registros y parches— permanezcan cerca de los del profesor cuando la imagen de entrada sufre perturbaciones adversarias. El objetivo es obtener un extractor de características visuales con robustez adversarial L-infinity, manteniendo la utilidad de las representaciones para tareas posteriores.
+`jacob-prince/dinov2-robust` es una colección de checkpoints de un DINOv2 ViT-B/14 con cuatro tokens de registro (registers), ajustados de forma adversarial y sin etiquetas para que sus representaciones se mantengan estables frente a perturbaciones de la entrada. El modelo base lo desarrolla Meta (facebookresearch/dinov2) y estas variantes las publica el usuario jacob-prince, con contribuciones adicionales de Binxu Wang en el subconjunto de checkpoints con norma L2.
 
-La relevancia del proyecto es doble. Por un lado, ataca un problema conocido de los ViT: la fragilidad de sus representaciones ante perturbaciones de muy baja amplitud (en el DINOv2 original, la precisión Top-1 bajo ataque PGD cae al 2,7 % con radio 1/255 y al 0,0 % con 4/255). Por otro, el autor emplea el checkpoint `dinov2_vitb14_reg_at8_s5000` como backbone en experimentos de síntesis de estímulos en bucle cerrado en corteza visual de macaco, lo que sitúa el modelo en la intersección entre robustez adversarial y neurociencia computacional.
+El problema que resuelve es la fragilidad de los descriptores de visión ante perturbaciones imperceptibles: en el modelo original, un ataque PGD con radio 8/255 hace caer la precisión Top-1 en ImageNet-1k del 84,6 % al 0,0 %, mientras que la variante ajustada mantiene un 14,1 %. El mecanismo es destilación con teacher congelado (el DINOv2 original) sobre la distancia MSE entre los 261 tokens finales (clase, registro y parche) del estudiante y del teacher sobre la imagen limpia.
 
-El repositorio ocupa 9,4 GB e incluye 26 checkpoints (cada uno de 346 MB en `state_dict` de PyTorch), ficheros de pérdidas de entrenamiento y un `SHA256SUMS.txt`. La licencia es Apache 2.0, heredada de DINOv2.
+Es relevante para investigación en neurociencia computacional y en robustez adversarial: el checkpoint `dinov2_vitb14_reg_linf_e8_tokens_s5000` es el backbone usado en experimentos de síntesis de estímulos en bucle cerrado en corteza visual de macaco. El repositorio pesa 12,8 GB y contiene decenas de checkpoints de 346 MB cada uno, organizados por norma de perturbación, radio y objetivo de entrenamiento.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Vision Transformer (ViT-B/14) con 4 tokens de registro, backbone `dinov2_vitb14_reg` |
-| Parametros totales | No disponible de forma explícita (ViT-B/14 estándar, ~86 M en el backbone) |
+| Arquitectura | Vision Transformer ViT-B/14 con 4 tokens de registro (dinov2_vitb14_reg) |
+| Parametros totales | No disponible en la informacion proporcionada (backbone de ~86 M parametros segun la familia DINOv2 ViT-B) |
 | Parametros activos | No aplica (no es MoE) |
-| Longitud de contexto | No aplica (modelo de visión; entrada de imagen con lado múltiplo de 14 píxeles) |
-| Tipos de cuantizacion | No disponible (pesos en `state_dict` PyTorch, sin versiones GGUF/ONNX publicadas) |
-| Idiomas soportados | No aplica (modelo de visión) |
-| Licencia | Apache 2.0 |
-| Formato de pesos | PyTorch `state_dict` (`.pt`), 346 MB por checkpoint |
+| Longitud de contexto | No aplica (modelo de vision; entrada con lados multiplos de 14 pixeles) |
+| Tipos de cuantizacion | No disponible; los checkpoints se distribuyen en precision completa como state_dict de PyTorch |
+| Idiomas soportados | No aplica (modelo de vision sin componente de lenguaje) |
+| Licencia | Apache-2.0 |
+| Formato de pesos | PyTorch state_dict (.pt), 346 MB por checkpoint; repo total de 12,8 GB |
 
 ## Arquitectura y entrenamiento
 
-La arquitectura es la de DINOv2 ViT-B/14 con registers: un transformer de visión con parches de 14×14 y cuatro tokens de registro adicionales que absorben artefactos de atención. El modelo se inicializa desde `dinov2_vitb14_reg` de Meta y se ajusta con el DINOv2 original congelado como profesor. El procedimiento es auto-supervisado, sin etiquetas: para cada recorte limpio de ImageNet se genera, mediante un ataque de gradiente proyectado (PGD) de 7 pasos con restricción L-infinity, una perturbación que aleja los tokens de clase, registro y parche del estudiante respecto a los del profesor sobre la imagen limpia; a continuación se entrena al estudiante para revertir ese desplazamiento. No se emplean RLHF ni DPO, al no tratarse de un modelo generativo.
+El backbone es un ViT-B/14 con cuatro tokens de registro adicionales, la variante `dinov2_vitb14_reg` publicada por Meta. La entrada se preprocesa con la normalizacion estandar de DINOv2 (media y desviacion tipica de ImageNet, lados multiplos de 14). La salida son 261 tokens finales: un token de clase, cuatro tokens de registro y 256 tokens de parche para una entrada de 224x224.
 
-El repositorio publica barridos sistemáticos de radio de ataque y número de actualizaciones: radios de 8/255, 4/255, 2/255 y 1/255, con hasta 40.000 actualizaciones en el caso de 8/255 (las series de 10.000, 20.000 y 40.000 continúan el run de 5.000). Los ficheros `log_*.pt` contienen las pérdidas de entrenamiento y `SHA256SUMS.txt` los checksums. El preprocesado de entrada es el estándar de DINOv2 (medias y desviaciones de ImageNet, lados múltiplos de 14).
+El entrenamiento es una destilacion adversarial sin etiquetas con el DINOv2 original congelado como teacher. Para cada crop limpio de ImageNet se genera una perturbacion con un ataque de gradiente proyectado de 7 pasos bajo una cota L-infinity; el estudiante se entrena para que sus tokens (clase, registro y parche) sobre la imagen atacada vuelvan a acercarse a los del teacher sobre la imagen limpia. El objetivo `tokens` minimiza el MSE sobre los 261 tokens; `cls` solo sobre el token de clase; `clsce` suma a `cls` la entropia cruzada de una cabeza lineal congelada de Meta; `ce` usa solo esa entropia cruzada. La cabeza congelada es una capa lineal sobre 3.840 caracteristicas (tokens de clase de los cuatro ultimos bloques mas la media de los tokens de parche).
+
+El conjunto `linf/` cubre radios de 8/255, 4/255, 2/255 y 1/255 con el objetivo `tokens`, guardando checkpoints entre 100 y 40.000 actualizaciones (el barrido de 8/255 llega a 40.000 continuando desde las 5.000). El conjunto `l2/` es una exploracion separada con perturbaciones L2, 5 pasos de ataque, 20.000 o 50.000 actualizaciones y schedule de warm-up mas coseno con decaimiento por capa; incluye radios L2 de 0,25 a 9 y los objetivos `cls`, `clsce` y `ce`. Los checkpoints `clsce` y `ce` usan etiquetas de ImageNet-1k; el resto se entrena sin etiquetas.
 
 ## Capacidades
 
-- Extracción de características de imagen (`image-feature-extraction`): tokens de clase, de registro y de parche utilizables como embeddings para clasificación, recuperación o sondas lineales.
-- Robustez adversarial L-infinity: las representaciones se mantienen alineadas con las del profesor bajo perturbaciones de hasta 8/255.
-- Aprendizaje auto-supervisado sin etiquetas durante el ajuste fino, lo que permite reutilizar el pipeline sin anotaciones.
-- Compatibilidad directa con `torch.hub` de `facebookresearch/dinov2` y con el preprocesado estándar de DINOv2.
-- No dispone de generación de texto, tool calling, capacidades de agente, multilingüismo ni modos de razonamiento: es exclusivamente un backbone visual.
+- Extraccion de caracteristicas de imagen: devuelve tokens de clase, de registro y de parche utilizables como descriptores para clasificacion, recuperacion o analisis.
+- Robustez adversarial: mantiene la alineacion de representaciones frente a perturbaciones L-infinity (hasta 8/255) y L2 (hasta radio 9).
+- Clasificacion lineal sobre caracteristicas congeladas: compatible con la cabeza lineal oficial de Meta sobre 3.840 caracteristicas.
+- Destilacion con teacher: pensado para mantener el espacio de representaciones del DINOv2 original, no para sustituirlo en tareas nuevas.
+- Sin soporte de tool calling, agentes, generacion de texto ni capacidades multilingues: es exclusivamente un modelo de vision.
+- Sin modo de razonamiento ni capacidades de audio.
 
 ## Casos de uso
 
-- Clasificación de imágenes con robustez adversarial: cargar `dinov2_vitb14_reg_at8_s5000.pt` como backbone y entrenar una sonda lineal encima; la precisión bajo ataque PGD de 10 pasos sube del 0,0 % al 14,1 % con radio 8/255 y del 2,7 % al 60,0 % con radio 1/255 respecto al DINOv2 original.
-- Percepción en sistemas expuestos a entradas manipuladas: pipelines de inspección visual o moderación de contenido donde la entrada puede haber sido alterada deliberadamente; el modelo mantiene representaciones más estables que el backbone original.
-- Neurociencia computacional y modelado de corteza visual: el checkpoint `at8_s5000` se usa como backbone en experimentos de síntesis de estímulos en bucle cerrado en corteza visual de macaco, donde se necesita un codificador visual predecible bajo perturbaciones controladas.
-- Recuperación de imágenes (image retrieval): los tokens de clase y de parche sirven como embeddings para búsqueda por similitud, con la ventaja de que la distancia entre representaciones no se dispara ante ruido adversario leve.
-- Estudio de la relación entre robustez y alineación de representaciones: la serie de checkpoints con distintos radios (1/255 a 8/255) y pasos (100 a 40.000) permite trazar curvas de compromiso entre precisión limpia y robustez, útil como banco de pruebas metodológico.
-- Segmentación densa o detección con cabezas ligeras: los tokens de parche con registers son un backbone habitual para tareas densas; la versión robusta reduce la degradación ante perturbaciones de entrada.
-- Generación de características para modelos de visión-lenguaje congelados: al ser un ViT-B/14 estándar, puede sustituir al DINOv2 original en pipelines existentes sin cambiar la interfaz.
+- Investigacion en neurociencia visual: el checkpoint `linf_e8_tokens_s5000` es el backbone usado en experimentos de sintesis de estimulos en bucle cerrado en corteza visual de macaco, donde se necesita que las representaciones del modelo no cambien ante perturbaciones pequenas del estimulo presentado.
+- Evaluacion de robustez adversarial de pipelines de vision: sirve como linea base para medir degradacion bajo ataques PGD frente a un DINOv2 no ajustado, con el mismo codigo de carga y preprocesado.
+- Recuperacion de imagenes en entornos con ruido controlado: los descriptores de tokens de registro y parche se usan para indexar y recuperar imagenes cuando la entrada puede estar corrompida de forma acotada.
+- Segmentacion y analisis denso de escenas: la variante `tokens` preserva los tokens de parche, que son la base de cabezas de segmentacion y estimacion de profundidad que consumen caracteristicas densas.
+- Destilacion posterior a modelos propios: al ser un state_dict del backbone `dinov2_vitb14_reg`, se puede cargar directamente en pipelines existentes de `torch.hub` sin cambiar la interfaz.
+- Estudio de trade-offs robustez frente a precision: la familia de checkpoints con radios 1/255 a 8/255 y objetivos `cls`, `clsce`, `ce` y `tokens` permite comparar en laboratorio cuanto se pierde en precision limpia por cada nivel de robustez, sin reentrenar.
 
 ## Benchmarks y rendimiento
 
-Precisión Top-1 en las 50.000 imágenes de validación de ImageNet-1k:
+Precision Top-1 en las 50.000 imagenes de validacion de ImageNet-1k, con las cabezas lineales publicadas por Meta (entrenadas sobre las caracteristicas del modelo original) y con sondas nuevas:
 
-| Medida | DINOv2 original | Ajustado, 8/255, 5.000 actualizaciones |
+| Medida | DINOv2 original | Ajustado 8/255, 5.000 actualizaciones |
 |---|---|---|
 | Cabeza lineal de Meta, cuatro capas | 84,6 % | 65,4 % |
 | Cabeza lineal de Meta, una capa | 84,4 % | 68,2 % |
 | k-NN | 79,7 % | 68,1 % |
 | Nueva sonda lineal | 80,6 % | 69,0 % |
 
-Precisión Top-1 bajo ataque PGD de 10 pasos sobre la pérdida de clasificación (5.000 imágenes de validación):
+Precision Top-1 bajo un ataque PGD de 10 pasos sobre la perdida de clasificacion (5.000 imagenes de validacion):
 
-| Radio de ataque | DINOv2 original | Ajustado, 8/255, 5.000 actualizaciones |
+| Radio del ataque | DINOv2 original | Ajustado 8/255, 5.000 actualizaciones |
 |---|---|---|
 | 1/255 | 2,7 % | 60,0 % |
 | 4/255 | 0,0 % | 37,0 % |
 | 8/255 | 0,0 % | 14,1 % |
 
-No se han publicado resultados de benchmarks adicionales (por ejemplo, ADE20k, COCO o ImageNet-A) en la información disponible.
+El repositorio informa tambien de la precision limpia de los otros ocho checkpoints del barrido de 8/255 y de los checkpoints a 5.000 actualizaciones de los barridos de 1/255, 2/255 y 4/255. Los checkpoints intermedios de los tres radios menores no fueron evaluados.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: el backbone ViT-B/14 ronda los 86 M de parámetros; en FP32 ocupa aproximadamente 346 MB de pesos y en FP16 unos 173 MB. Con lotes pequeños y resolución 224×224, la inferencia cabe holgadamente en 1-2 GB de VRAM.
-- GPU recomendadas: cualquier GPU con al menos 4 GB de VRAM es suficiente para inferencia; para entrenamiento de sondas lineales o ajuste fino, se recomienda una RTX 3090/4090 (24 GB) o superior (A100, H100) si se procesan lotes grandes o resoluciones altas.
-- Cabe en GPU de consumo: sí, en tarjetas como RTX 3060, RTX 4060, RTX 4090 y similares.
-- Opciones de despliegue: al ser un `state_dict` de PyTorch para `torch.hub`, el despliegue natural es PyTorch con `torch.hub.load("facebookresearch/dinov2", "dinov2_vitb14_reg")` y carga del checkpoint; no se publican versiones GGUF, ONNX ni integraciones con vLLM, llama.cpp, Ollama o TGI, que no aplican a un backbone visual.
-- Latencia y throughput: no disponibles en la información proporcionada.
+- Un checkpoint individual pesa 346 MB, por lo que la inferencia en precision completa cabe en cualquier GPU consumer con 4 GB o mas de VRAM (RTX 3060, RTX 4060, RTX 4090); el cuello de botella es la memoria de activaciones para lotes grandes, no los pesos.
+- Para evaluacion con ataques de gradiente proyectado se necesita mantener el grafo de gradientes durante varios pasos, lo que multiplica el consumo de memoria; con lotes pequenos basta una GPU consumer de gama media.
+- GPU de datacenter recomendadas para barridos: A100, H100 o cualquier GPU de 24 GB o mas, que permiten lotes amplios y ataque de 7 a 10 pasos sin fragmentar la ejemplificacion.
+- Despliegue: el repositorio usa `torch.hub.load("facebookresearch/dinov2", "dinov2_vitb14_reg")` mas `load_state_dict`; no se distribuyen pesos en GGUF ni ONNX, por lo que no hay soporte directo en llama.cpp, Ollama ni TGI. La exportacion a TorchScript o ONNX requiere hacerla manualmente desde el state_dict.
+- Latencia y throughput: no disponibles en la informacion proporcionada.
+- El repositorio completo ocupa 12,8 GB, lo que exige espacio en disco considerable si se descargan todos los checkpoints; conviene descargar solo el archivo deseado con `hf_hub_download`.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parámetros | Contexto / entrada | Rendimiento | Licencia | Disponibilidad |
+| Modelo | Parametros | Contexto / entrada | Precision limpia ImageNet-1k | Robustez 8/255 PGD | Licencia |
 |---|---|---|---|---|---|
-| `dinov2-robust` (ViT-B/14 reg, ajustado) | ~86 M (backbone) | Imagen, lado múltiplo de 14 | Top-1 limpio 69,0 % (sonda nueva); 60,0 % bajo PGD 1/255 | Apache 2.0 | Hugging Face, 26 checkpoints |
-| DINOv2 ViT-B/14 reg (Meta) | ~86 M | Imagen, lado múltiplo de 14 | Top-1 limpio 84,6 % (cabeza Meta); 2,7 % bajo PGD 1/255 | Apache 2.0 | Hugging Face / `torch.hub` |
-| DINOv2 ViT-S/14 reg (Meta) | ~22 M | Imagen, lado múltiplo de 14 | No disponible en esta ficha | Apache 2.0 | Hugging Face / `torch.hub` |
-| CLIP ViT-B/16 (OpenAI) | ~86 M (visual) | Imagen + texto | No comparable directamente (tarea distinta) | MIT (código) / uso de pesos con condiciones | Hugging Face |
+| jacob-prince/dinov2-robust (linf e8, s5000) | ViT-B/14 (~86 M, no confirmado en la ficha) | Entrada de lados multiplos de 14 | 65,4 % (cabeza 4 capas de Meta) | 14,1 % | Apache-2.0 |
+| DINOv2 ViT-B/14 with registers (Meta, original) | ViT-B/14 | Entrada de lados multiplos de 14 | 84,6 % (cabeza 4 capas) | 0,0 % | Apache-2.0 |
+| DINOv2 ViT-B/14 sin registers (Meta) | ViT-B/14 | Entrada de lados multiplos de 14 | No disponible en la informacion proporcionada | No disponible en la informacion proporcionada | Apache-2.0 |
+| Otras variantes adversariales de ViT | No disponible | No disponible | No disponible | No disponible | No disponible |
 
-La comparativa se limita al backbone de origen porque no se han encontrado en la información disponible otros modelos de robustez adversarial sobre DINOv2 con los que contrastar.
+La comparacion directa se reduce al modelo original de Meta frente a su variante ajustada: el ajuste adversarial sacrifica entre 12 y 19 puntos de precision limpia segun la sonda y gana entre 14 y 60 puntos en precision bajo ataque, dependiendo del radio.
 
 ## Limitaciones y advertencias
 
-- Pérdida notable de precisión limpia: la sonda lineal nueva cae de 80,6 % a 69,0 % y la cabeza lineal de Meta de cuatro capas cae de 84,6 % a 65,4 %; el compromiso robustez-precisión es explícito y debe evaluarse por caso de uso.
-- La robustez es específica frente a perturbaciones L-infinity de hasta 8/255; no hay garantías frente a otros tipos de ataque (L2, transformaciones geométricas, corrupción natural) ni frente a radios mayores.
-- Las cabezas lineales publicadas por Meta están entrenadas sobre las características del modelo original, por lo que su rendimiento sobre el modelo ajustado es peor que el de una sonda reentrenada; no deben reutilizarse sin reajuste.
-- Riesgo de alucinación no aplica (no es un modelo generativo), pero sí existe el riesgo de representaciones degradadas en dominios alejados de ImageNet.
-- El repositorio tiene 0 descargas y 1 like en el momento de la consulta, y fue creado en diciembre de 2026; no hay evidencia de validación externa ni de mantenimiento continuado.
-- La licencia Apache 2.0 permite uso comercial, pero los pesos derivan de DINOv2 de Meta y heredan sus condiciones; conviene revisar la licencia original de DINOv2 antes de un despliegue comercial.
-- No se publican versiones cuantizadas ni formatos alternativos, lo que limita el despliegue en entornos sin PyTorch.
+- El ajuste penaliza de forma notable la precision limpia: la cabeza lineal oficial de cuatro capas de Meta cae del 84,6 % al 65,4 %, y la sonda lineal nueva apenas alcanza el 69,0 %.
+- La robustez es especifica del ataque y de la norma de entrenamiento: el barrido principal usa L-infinity de 7 pasos con PGD; un ataque de otro tipo, otra norma o muchos mas pasos puede degradar el resultado, y no se han publicado evaluaciones frente a ataques adaptativos.
+- Los checkpoints `l2/` difieren de los `linf/` en varios hiperparametros a la vez (norma, numero de tokens, pasos de ataque, actualizaciones y schedule), por lo que cualquier diferencia observada entre ambos conjuntos no puede atribuirse aisladamente a la norma ni al objetivo.
+- Los checkpoints `l2/` con objetivo `clsce` y `ce` se entrenaron con etiquetas de ImageNet-1k; si se requiere un regimen estrictamente sin etiquetas hay que usar el resto.
+- Sesgos conocidos: no disponibles en la informacion proporcionada; hereda los del dataset ImageNet-1k y del backbone DINOv2 subyacente.
+- Riesgo de alucinacion: no aplica en el sentido de generacion de texto, pero si en el de una clasificacion segura y erronea bajo distribuciones fuera de dominio.
+- Licencia Apache-2.0: permite uso comercial con las obligaciones habituales de atribucion y inclusion del texto de licencia; no hay restricciones adicionales indicadas.
+- Repositorio con 0 descargas y 2 likes en el momento de la consulta: es un artefacto de investigacion reciente (creado el 15 de diciembre de 2026), no un modelo validado en produccion.
+- No se distribuyen formatos cuantizados ni exportaciones a GGUF/ONNX, lo que limita el despliegue en entornos que no sean PyTorch.
+- Los checkpoints intermedios de los radios 1/255, 2/255 y 4/255 no fueron evaluados, por lo que su calidad real es desconocida.
 
 ## Enlaces
 
-- Hugging Face: https://huggingface.co/jacob-prince/dinov2-robust
-- Repositorio de código, ajustes de entrenamiento, scripts de evaluación y figuras: https://github.com/jacob-prince/dinov2-robust
-- DINOv2 original (Meta): https://github.com/facebookresearch/dinov2
+- Modelo en Hugging Face: https://huggingface.co/jacob-prince/dinov2-robust
+- Codigo, ajustes de entrenamiento, scripts de evaluacion y figuras: https://github.com/jacob-prince/dinov2-robust
+- Repositorio oficial de DINOv2 (Meta): https://github.com/facebookresearch/dinov2
+- Checkpoint de ejemplo citado en la model card: `linf/dinov2_vitb14_reg_linf_e8_tokens_s5000.pt`

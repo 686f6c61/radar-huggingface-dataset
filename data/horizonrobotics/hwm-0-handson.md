@@ -2,52 +2,58 @@
 
 ## Resumen
 
-HWM-0 HandsOn es un checkpoint de política (policy) publicado por HorizonRobotics bajo el identificador `HorizonRobotics/HWM-0-HandsOn`. No es un modelo de lenguaje generativo al uso, sino un modelo orientado a robótica (pipeline `robotics`) destinado a la suite de evaluación simulada oficial HandsOn. El snapshot incluye el checkpoint de la política, la configuración de inferencia, un codificador de texto congelado y un VAE de vídeo, lo que sugiere una arquitectura de política visuomotora condicionada por instrucciones en lenguaje natural y por observaciones visuales.
+HWM-0 HandsOn es un checkpoint de pesos de política (policy) del modelo HWM-0 publicado por HorizonRobotics, orientado a la evaluación simulada de la suite oficial HandsOn dentro del pipeline de robótica de Hugging Face. El repositorio, con un tamaño de 27,4 GB, incluye el transformer HWM-0 en formato Safetensors, un codificador de texto congelado, un VAE de vídeo congelado y los ficheros de configuración del scheduler y del procesador, con `model_index.json` enumerando los componentes del pipeline.
 
-El repositorio ocupa 17,3 GB y se distribuye en formato `safetensors` con la librería `hwm` y la etiqueta `diffusers`, lo que apunta a un componente de generación o difusión de acciones/observaciones dentro del pipeline robótico. La información pública disponible es muy limitada: la model card apenas describe el contenido del snapshot y un comando de verificación de integridad (`sha256sum --check SHA256SUMS`), sin detallar arquitectura, número de parámetros, licencia ni idiomas.
+Se trata de un modelo de robótica (pipeline `robotics`) construido sobre la librería `hwm` y la familia de herramientas de `diffusers`, lo que sugiere un diseño de política condicionada por texto y por observaciones visuales, generando acciones o trayectorias a partir de representaciones de vídeo. La relevancia actual del modelo reside en que ofrece pesos listos para usar en un entorno de evaluación simulado, de modo que investigadores en aprendizaje por refuerzo y robótica pueden reproducir resultados sin reentrenar el transformer base, y en que se distribuye con verificación mediante `SHA256SUMS` para garantizar la integridad de los 27,4 GB de pesos.
 
-Su relevancia radica en que permite reproducir la evaluación HandsOn de forma local y verificar la integridad de los pesos, algo habitual en investigación en robótica donde la reproducibilidad de las políticas entrenadas es crítica.
+El repositorio tiene un uso muy reducido (30 descargas y 0 likes en el momento de la consulta), fue creado el 16 de diciembre de 2026 y actualizado el 23 de diciembre de 2026. La model card es escueta y no documenta número de parámetros, longitud de contexto, idiomas, licencia ni datos de entrenamiento, por lo que varios campos de esta ficha se marcan como no disponibles.
 
-## Especificaciones técnicas
+## Especificaciones tecnicas
 
-| Parámetro | Valor |
+| Parametro | Valor |
 |---|---|
-| Arquitectura | no disponible (pipeline `robotics`, librería `hwm`; incluye codificador de texto congelado y VAE de vídeo) |
-| Parámetros totales | no disponible |
-| Parámetros activos | no disponible |
+| Arquitectura | Transformer HWM-0 para políticas de robótica, con codificador de texto congelado y VAE de vídeo congelado; integrado en pipeline tipo diffusers |
+| Parametros totales | no disponible |
+| Parametros activos | no disponible (no se indica que sea MoE) |
 | Longitud de contexto | no disponible |
-| Tipos de cuantización | no disponible |
+| Tipos de cuantizacion | no disponible (pesos publicados en Safetensors, presumiblemente sin cuantizar; no se documenta) |
 | Idiomas soportados | no disponible |
 | Licencia | no disponible |
-| Formato de pesos | safetensors |
-| Tamaño del repositorio | 17,3 GB |
+| Formato de pesos | Safetensors (verificable con `SHA256SUMS`) |
+| Tamano del repositorio | 27,4 GB |
+| Libreria | hwm |
 | Pipeline | robotics |
-| Librería | hwm |
-| Etiquetas | hwm, diffusers, safetensors, robotics |
+| Entorno de evaluacion | Suite simulada HandsOn |
+| Fecha de creacion | 2026-12-16 |
+| Ultima actualizacion | 2026-12-23 |
 
 ## Arquitectura y entrenamiento
 
-No se ha publicado información detallada sobre la arquitectura en la model card. Los metadatos indican que el snapshot contiene un checkpoint de política, configuración de inferencia, un codificador de texto congelado y un VAE de vídeo. La combinación de codificador de texto congelado, VAE de vídeo y la etiqueta `diffusers` es coherente con una política de tipo difusión condicionada por instrucciones textuales y observaciones visuales, pero el autor no confirma explícitamente el tipo de red, el número de parámetros ni el esquema de difusión.
+La documentación disponible indica que el snapshot incluye un transformer HWM-0 en formato Safetensors, junto con un codificador de texto congelado y un VAE de vídeo congelado, lo que encaja con una arquitectura de tipo modelo generativo condicionado por texto que opera sobre latentes de vídeo: el texto se codifica con el codificador congelado, las observaciones visuales pasan por el VAE, y el transformer HWM-0 produce la salida de política en el espacio de interés. El pipeline se describe mediante `model_index.json`, siguiendo la convención de `diffusers`.
 
-Tampoco se dispone de datos sobre el entrenamiento: número de tokens o episodios, composición del dataset, uso de RLHF/DPO, ni innovaciones técnicas como decodificación especulativa o atención lineal. La model card únicamente describe el propósito del snapshot (evaluación simulada HandsOn) y el procedimiento de verificación de descarga manual mediante `sha256sum --check SHA256SUMS`.
+No se dispone de información sobre la composición del dataset de entrenamiento, el número de tokens o trayectorias, ni sobre si se aplicaron técnicas de refuerzo con retroalimentación humana (RLHF), optimización directa de preferencias (DPO) u otros métodos de ajuste fino. Tampoco se documentan innovaciones técnicas concretas como decodificación especulativa, atención lineal o modos de razonamiento. El uso previsto que sí se explicita es la evaluación de la política HWM-0 en la suite oficial HandsOn en simulación.
 
 ## Capacidades
 
-- Política robótica para la suite de evaluación simulada HandsOn.
-- Condicionamiento por instrucciones en lenguaje natural mediante un codificador de texto congelado incluido en el snapshot.
-- Procesamiento de observaciones visuales mediante un VAE de vídeo incluido en el snapshot.
-- Inferencia configurable mediante el archivo de configuración de inferencia incluido.
-- Verificación de integridad de los pesos mediante sumas SHA-256.
-- No se documentan capacidades de generación de texto, razonamiento, código, matemáticas, tool calling, agentes ni multilingüismo.
+- Generación de políticas de robótica en el entorno simulado HandsOn, condicionadas por entradas de texto y vídeo según los componentes del pipeline.
+- Condicionamiento multimodal: el repositorio incluye codificador de texto y VAE de vídeo congelados, lo que permite procesar instrucciones en lenguaje natural y observaciones visuales.
+- Integración con el ecosistema `diffusers` mediante `model_index.json`, scheduler y procesador incluidos.
+- Verificación de integridad de los pesos mediante el fichero `SHA256SUMS`.
+- Soporte de tool calling / function calling: no disponible.
+- Soporte de agentes y razonamiento multi-paso: no disponible.
+- Capacidades multilingües: no disponibles (no se documentan idiomas).
+- Modos especiales (thinking mode, visión, audio, etc.): no disponibles, salvo el procesamiento visual implícito en el VAE de vídeo.
+- Capacidades de generación de texto, código o matemáticas: no documentadas; el modelo está orientado a robótica.
 
 ## Casos de uso
 
-- Reproducción de la evaluación HandsOn: descargar el snapshot, verificar la integridad con `sha256sum --check SHA256SUMS` y ejecutar la política dentro de la suite simulada oficial para obtener resultados comparables con los publicados por el autor.
-- Investigación en políticas visuomotoras: usar el checkpoint como referencia o línea base para comparar nuevas políticas entrenadas en el mismo entorno HandsOn.
-- Desarrollo de pipelines de robótica simulada: integrar el codificador de texto congelado y el VAE de vídeo en un entorno de simulación para generar acciones condicionadas por instrucciones.
-- Validación de infraestructura de inferencia: emplear el snapshot (17,3 GB) para probar el despliegue de políticas robóticas con la librería `hwm` y comprobar requisitos de memoria y latencia.
-- Auditoría de reproducibilidad: comprobar que los pesos descargados coinciden bit a bit con los publicados mediante el archivo `SHA256SUMS`.
-- Formación y docencia: utilizar el snapshot como ejemplo práctico de distribución de políticas robóticas con componentes auxiliares (codificador de texto y VAE) en formato `safetensors`.
+- Reproducción de resultados en la suite HandsOn: los pesos permiten ejecutar la evaluación oficial simulada sin reentrenar, lo que resulta útil para contrastar configuraciones de política y comparar con publicaciones del autor.
+- Desarrollo de políticas de manipulación en simulación: el transformer HWM-0 puede emplearse para generar acciones de un manipulador a partir de observaciones de vídeo e instrucciones de texto, antes de trasladar la política a hardware real.
+- Investigación en modelos generativos aplicados a robótica: al estar construido sobre `diffusers` con VAE de vídeo y codificador de texto congelados, sirve como base para estudiar cómo el condicionamiento multimodal afecta al control motor.
+- Integración en pipelines de entrenamiento por refuerzo: el checkpoint puede cargarse como política inicial o de referencia en un bucle de simulación HandsOn para ajuste fino con recompensas del entorno.
+- Validación de infraestructura de cifrado e integridad: el repositorio incluye `SHA256SUMS`, lo que permite integrar la verificación de hashes en pipelines de CI/CD antes de desplegar los pesos en clústeres de entrenamiento o inferencia.
+- Generación de trayectorias condicionadas por vídeo: el VAE congelado y el transformer permiten experimentar con generación de vídeo o predicción de fotogramas futuros en entornos robóticos simulados, como paso previo a la planificación.
+- Evaluación comparativa de políticas: investigadores que necesiten un baseline público de HWM-0 pueden usar este snapshot como referencia frente a otras políticas de robótica disponibles en Hugging Face.
 
 ## Benchmarks y rendimiento
 
@@ -55,26 +61,29 @@ No se han publicado resultados de benchmarks en la información disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible. El repositorio ocupa 17,3 GB en disco, lo que da una cota inferior aproximada de memoria para cargar los pesos en precisión nativa, pero no se especifica el reparto entre política, codificador de texto y VAE.
-- GPU recomendadas: no disponible.
-- Compatibilidad con GPU de consumo: no disponible.
-- Opciones de despliegue: la model card indica la librería `hwm` y la etiqueta `diffusers`; no se documentan integraciones con vLLM, llama.cpp, Ollama ni TGI, que además no son habituales para políticas robóticas.
-- Latencia y throughput estimados: no disponible.
+- VRAM estimada para inferencia: no disponible de forma directa; el repositorio ocupa 27,4 GB, por lo que los pesos en precisión nativa requieren al menos ese orden de magnitud de memoria, bien en GPU o mediante descarga parcial y offload.
+- GPU recomendadas: no especificadas por el autor. Por tamaño de repositorio, cabría esperar GPUs de centro de datos como A100 (40/80 GB) o H100 (80 GB) para cargar el pipeline completo en memoria.
+- GPU de consumo: no disponible. Es improbable que el pipeline completo con VAE de vídeo y transformer quepa en GPUs de consumo de 24 GB (RTX 4090) sin cuantización o técnicas de offload, aunque no hay datos confirmados.
+- Opciones de despliegue: la librería indicada es `hwm` y el repositorio sigue convenciones de `diffusers` con `model_index.json`; no se documenta compatibilidad con vLLM, llama.cpp, Ollama o TGI, que en principio no aplican a un pipeline de robótica basado en difusión/vídeo.
+- Latencia y throughput: no disponible.
 
 ## Comparativa con modelos similares
 
-No disponible. La información proporcionada no incluye modelos comparables de la misma categoría (políticas robóticas para evaluación simulada HandsOn).
+No se dispone de información sobre modelos comparables en la documentación proporcionada, por lo que la comparativa se marca como no disponible. No obstante, en la misma categoría de políticas de robótica publicadas en Hugging Face podría buscarse entre los pipelines `robotics` de otros autores; no se incluyen datos concretos porque no han sido facilitados.
 
 ## Limitaciones y advertencias
 
-- La model card no especifica la licencia, por lo que no se puede confirmar el uso comercial ni la redistribución de los pesos.
-- No se documentan sesgos conocidos, pero al tratarse de una política entrenada en simulación, su transferencia a entornos reales no está garantizada.
-- Riesgo de alucinación: no aplica en el sentido habitual de modelos de lenguaje, pero no se documenta el comportamiento de la política fuera de la distribución de entrenamiento.
-- Limitaciones de contexto o idioma: no disponibles; el codificador de texto está congelado y se desconoce su cobertura lingüística.
-- El snapshot está orientado a la suite HandsOn; su uso fuera de ese entorno no está validado.
-- La ausencia de documentación sobre arquitectura y entrenamiento dificulta la evaluación técnica y la reproducibilidad más allá de la verificación de integridad.
-- El repositorio no registra descargas ni likes en el momento de la consulta, lo que indica una adopción muy limitada.
+- Sesgos conocidos: no documentados por el autor; al no haber información sobre el dataset de entrenamiento, no es posible evaluar sesgos de dominio, simulación a realidad o distribución de tareas.
+- Riesgo de alucinación: no aplica en el sentido de generación de texto libre, pero una política entrenada en simulación puede producir acciones fuera de distribución en entornos reales; se recomienda validación física progresiva.
+- Limitaciones de contexto o idioma: no se documenta longitud de contexto ni idiomas soportados, lo que impide garantizar el comportamiento con instrucciones largas o en castellano.
+- Restricciones de licencia para uso comercial: la licencia figura como no disponible, por lo que no puede asumirse permiso de uso comercial; es imprescindible contactar con HorizonRobotics antes de cualquier despliegue productivo.
+- Caveat de integridad: los 27,4 GB de pesos deben verificarse con `sha256sum --check SHA256SUMS` tras la descarga manual.
+- Advertencia de madurez: el repositorio tiene 30 descargas y 0 likes, con una model card mínima que no describe parámetros, entrenamiento ni evaluación; se trata de un artefacto orientado a evaluación, no a producción.
+- Dependencia de la librería `hwm`: el pipeline requiere esa librería específica y sus versiones compatibles de `diffusers`, scheduler y procesador; cambios de versión pueden romper la carga.
+- Uso previsto restringido: la model card describe el snapshot como pesos para la suite simulada HandsOn, sin garantía de transferencia a robots reales ni a otras tareas.
 
 ## Enlaces
 
 - Hugging Face: https://huggingface.co/HorizonRobotics/HWM-0-HandsOn
+- Perfil del autor en Hugging Face: https://huggingface.co/HorizonRobotics
+- No se han encontrado otros enlaces (papers, blogs, repositorios o demos) en la información disponible.

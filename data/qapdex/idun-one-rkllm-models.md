@@ -2,93 +2,91 @@
 
 ## Resumen
 
-Idun One RKLLM Models es un artefacto de inferencia en formato `.rkllm` derivado de Qwen2.5-1.5B-Instruct, publicado por Qapdex para ejecutarse en la NPU de los SoC Rockchip RK3576 (y compatibles como RK3588). No es un modelo cargable con `transformers`: se trata de un binario cuantizado en W8A8 generado mediante el pipeline de RKLLM-Toolkit 1.3.1 y consumido por el runtime RKLLM (`rknn-llm`). Su proposito es habilitar inferencia de un LLM de 1.5B parametros completamente en dispositivo (on-device) en placas embebidas como Sige5 o BPI-M5 Pro.
+Idun One RKLLM Models es un repositorio de artefactos cuantizados para inferencia en el NPU de los SoC Rockchip RK3576 (y compatibles como RK3588), publicado por Qapdex. Incluye dos modelos compilados con el pipeline RKLLM-Toolkit 1.3.1: un artefacto de Qwen2.5-1.5B-Instruct (cuantizacion W8A8, 2,05 GB) y otro de LFM2.5-350M (cuantizacion W8A8, 508 MB). No son modelos cargables con `transformers` ni `from_pretrained`: son ficheros `.rkllm` que solo se interpretan con el runtime RKLLM de Rockchip.
 
-El modelo hereda la arquitectura y capacidades de Qwen2.5-1.5B-Instruct (transformer decoder-only, 1.5B parametros, contexto original de 32K en el modelo base) pero con la ventana de contexto limitada a 2048 tokens en este artefacto concreto. La cuantizacion W8A8 se realizo con 12 muestras de calibracion en aleman con formato ChatML, ampliadas posteriormente a 20 muestras en el repositorio `idun-sdk`, con una recuantizacion pendiente que reemplazara este fichero.
+El repositorio resuelve un caso muy concreto: desplegar LLMs de 350M y 1,5B parametros directamente en la NPU de placas SBC con RK3576 (por ejemplo, Sige5 o BPI-M5 Pro) sin depender de GPU ni de la CPU. La ventana de contexto maxima configurada es de 2048 tokens y la cuantizacion es W8A8 con calibracion manual (20 muestras ChatML en aleman para Qwen2.5 y 12 muestras para LFM2.5).
 
-Su relevancia radica en que demuestra el flujo completo de despliegue de un LLM en NPU Rockchip para escenarios de triaje y guardarrailes en produccion, aunque la calidad de la cuantizacion en dispositivo aun no ha sido evaluada formalmente (evaluacion abierta, HER-4).
+Es relevante ahora porque los artefactos se han regenerado el 21 y el 24 de diciembre de 2026 mediante GitHub Actions con el toolkit fijado a la version 1.3.1, y la propia model card advierte de que la calidad de la cuantizacion on-device todavia no se ha evaluado. El repositorio es pequeno (4,6 GB), tiene solo 10 descargas y 0 likes, y se distribuye bajo Apache-2.0 para el artefacto global, aunque el modelo base LFM2.5-350M tiene licencia "other" en Hugging Face.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer decoder-only (heredada de Qwen2.5-1.5B-Instruct) |
-| Parametros totales | 1.5B (modelo base) |
+| Arquitectura | Transformer (Qwen2.5-1.5B-Instruct) y arquitectura de LiquidAI (LFM2.5-350M); no se detalla en la informacion disponible |
+| Parametros totales | 1.500 millones (Qwen2.5-1.5B) y 350 millones (LFM2.5-350M) |
 | Parametros activos | No aplica (no es MoE) |
-| Longitud de contexto | 2048 tokens (limitada en el artefacto; el base soporta 32K) |
-| Tipos de cuantizacion | W8A8 (algoritmo `normal`, 2 nucleos NPU, optimization_level 0) |
-| Idiomas soportados | Ingles (en), aleman (de) |
-| Licencia | Apache-2.0 (modelo base); artefacto sin licencia separada estipulada |
-| Formato de pesos | `.rkllm` (binario RKLLM, no safetensors ni GGUF) |
-| Tamano del fichero | 2.051.409.748 bytes (~2.1 GB) |
-| SHA-256 | `683cc3006158e3d6a6a9e325f696dc99dd2e8d0c34c87cdfec946abfe4f719d2` |
-| Toolkit | RKLLM-Toolkit 1.3.1 (airockchip/rknn-llm, cp312) |
-| Dispositivo objetivo | Rockchip RK3576 / RK3588 (NPU) |
+| Longitud de contexto | 2048 tokens (max_context configurado en ambos artefactos) |
+| Tipos de cuantizacion | W8A8, algoritmo `normal`, 2 nucleos NPU, optimization_level 0 |
+| Idiomas soportados | Ingles y aleman (tags `en`, `de`); el modelo base Qwen2.5 soporta mas idiomas, pero la calibracion se hizo con muestras en aleman |
+| Licencia | Apache-2.0 para el repositorio; LFM2.5-350M tiene licencia "other" segun su model card; RKLLM-Toolkit es BSD-3-Clause |
+| Formato de pesos | `.rkllm` (artefacto NPU generado por RKLLM-Toolkit 1.3.1); NO es safetensors ni GGUF |
 
 ## Arquitectura y entrenamiento
 
-El artefacto no introduce entrenamiento nuevo: es una cuantizacion post-entrenamiento W8A8 de Qwen2.5-1.5B-Instruct, un transformer decoder-only con atencion por query/key/value agrupada y RoPE, entrenado originalmente por Alibaba Qwen con datos multilingues (ingles y chino principalmente) y ajustado con instrucciones. El pipeline de RKLLM-Toolkit convierte los pesos a un formato ejecutable en la NPU Rockchip con cuantizacion de pesos y activaciones a 8 bits.
+Los dos artefactos derivan de modelos base publicados: `Qwen/Qwen2.5-1.5B-Instruct` y `LiquidAI/LFM2.5-350M`. Sobre esos pesos, el pipeline RKLLM-Toolkit 1.3.1 aplica una cuantizacion W8A8 (pesos y activaciones en 8 bits) con `optimization_level 0` y destino de 2 nucleos NPU, generando un binario `.rkllm` no portable entre versiones del runtime. No se proporcionan datos sobre el entrenamiento original de los modelos base (tokens, composicion del dataset, RLHF/DPO) mas alla de lo que figure en sus respectivas model cards.
 
-La calibracion se realizo con 12 muestras alemanas curadas a mano en formato ChatML en el momento de la publicacion; el dataset del repositorio `idun-sdk` se amplio a 20 muestras el 2026-12-21 y hay una recuantizacion en curso (run 50721019180) que sustituira este fichero. La generacion se ejecuto en GitHub Actions (ubuntu-latest, 16 GB RAM, x86_64, Python 3.12.16, run 50717208188). No se documenta RLHF, DPO ni innovaciones tecnicas adicionales en el artefacto.
+La innovacion tecnica del repositorio esta en el flujo de compilacion: se ejecuta en GitHub Actions sobre `ubuntu-latest` con 16 GB de RAM, Python 3.12.16, y fija el toolkit a `release-v1.3.1`. La model card advierte de que la rama `main` del repositorio `airockchip/rknn-llm` ya publica 2.0.0 y que la URL del wheel 1.3.1 devuelve 404, por lo que una reconstruccion en CI fallaria en la fase de instalacion. La calibracion para cuantizacion usa datos curados a mano: 20 muestras ChatML en aleman para Qwen2.5-1.5B y 12 muestras para LFM2.5-350M, lo que sesga la precision cuantizada hacia ese dominio e idioma.
 
 ## Capacidades
 
-- Generacion de texto en ingles y aleman (idiomas declarados en la model card).
-- Razonamiento y respuesta a instrucciones heredados de Qwen2.5-1.5B-Instruct.
-- Generacion de codigo y matematicas basicas (capacidades del modelo base, no verificadas en este artefacto).
-- Respuestas cortas de triaje y guardarrailes: la model card indica que las respuestas de triaje y guardrail son de un solo token o cortas.
-- Contexto efectivo limitado a 2048 tokens en este artefacto.
-- No se documenta soporte de tool calling, function calling, agentes, vision, audio ni modo thinking en la informacion disponible.
-- Ejecucion en NPU Rockchip mediante el runtime RKLLM; existe una ruta alternativa de fallback en CPU con llama.cpp, pero no forma parte de este fichero.
+- Generacion de texto conversacional con Qwen2.5-1.5B-Instruct, orientada a instrucciones y respuestas cortas.
+- Generacion de texto con LFM2.5-350M, pensada para tareas ligeras y de baja latencia en dispositivo.
+- Soporte multilingue limitado a ingles y aleman segun los tags; la calibracion de cuantizacion es en aleman.
+- Respuestas de triage y guardrail cortas, de uno o pocos tokens, segun la propia model card.
+- Inferencia en NPU de Rockchip RK3576 y RK3588 mediante el runtime RKLLM.
+- No se documentan capacidades de tool calling, agentes, razonamiento multi-paso, vision, audio ni modo thinking.
 
 ## Casos de uso
 
-- Triaje en dispositivo en placas RK3576: clasificar solicitudes o incidencias con respuestas de un solo token o muy cortas, aprovechando que el artefacto esta calibrado para ese tipo de salidas y se ejecuta en NPU sin conexion a la nube.
-- Guardarrailes locales: filtrar o etiquetar entradas de usuario antes de enviarlas a un modelo mayor, con latencia baja al residir en el propio dispositivo.
-- Asistentes embebidos en aleman para dispositivos industriales o de consumo: conversaciones breves con contexto de hasta 2048 tokens en placas Sige5 o BPI-M5 Pro.
-- Clasificacion y extraccion de campos en formularios o tickets: el modelo de 1.5B es suficiente para tareas de etiquetado estructurado cuando la salida es corta.
-- Prototipado de pipelines on-device: validar el flujo RKLLM-Toolkit -> runtime RKLLM en RK3576 antes de escalar a modelos mayores o a produccion.
-- Fallback sin conectividad: inferencia local en entornos sin red donde no se puede depender de APIs en la nube, usando el runtime RKLLM en la NPU.
-- Evaluacion comparativa de cuantizacion: servir como artefacto de referencia para medir el impacto de W8A8 frente al modelo base en tareas de triaje (evaluacion actualmente abierta, HER-4).
+- Asistente local en placas SBC con RK3576: el modelo de 350M o 1,5B se carga en la NPU con el runtime RKLLM y atiende peticiones de texto en ingles o aleman sin GPU ni conexion a la nube, con 2048 tokens de contexto.
+- Clasificacion y triage de tickets: el artefacto LFM2.5-350M esta calibrado con respuestas de triage de uno o pocos tokens, asi que encaja en pipelines de etiquetado rapido on-device donde la latencia importa mas que la calidad generativa.
+- Guardrails en aplicaciones empotradas: usar el modelo de 350M para decidir si una entrada es segura o requiere escalado, aprovechando que la model card menciona explicitamente "guardrail answers".
+- Generacion de texto en aleman en dispositivos industriales: las 20 muestras de calibracion ChatML en aleman hacen que Qwen2.5-1.5B cuantizado sea relativamente adecuado para comandos y respuestas cortas en ese idioma.
+- Prototipado de asistentes conversacionales en placas Sige5 o BPI-M5 Pro: permite validar la arquitectura completa (RKLLM runtime + modelo) antes de mover el modelo a un entorno de produccion con mas recursos.
+- Demos de inferencia on-device en ferias o entornos aislados: al ser artefactos pequenos (508 MB y 2,05 GB), se pueden distribuir en la propia placa y funcionar sin red.
+- Comparativa de calidad de cuantizacion W8A8 en NPU: el repo incluye dos tamanos (350M y 1,5B) con la misma receta, lo que sirve para medir el impacto de la cuantizacion en distintos modelos base.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible. La model card indica explicitamente que la calidad de la cuantizacion en dispositivo no ha sido evaluada todavia (evaluacion abierta, HER-4).
+No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM/RAM: el fichero ocupa ~2.1 GB; el modelo se carga en la NPU del RK3576/RK3588 con 2 nucleos NPU configurados. La model card menciona carga en CPU/float32 para el contexto maximo de 2048.
-- GPU recomendadas: no aplica; el artefacto esta disenado para NPU Rockchip RK3576/RK3588, no para GPU NVIDIA/AMD.
-- Consumer GPU: no es ejecutable en GPU de consumo con este formato; requeriria reconvertir el modelo base a otro formato (por ejemplo, GGUF o safetensors).
-- Opciones de despliegue: runtime RKLLM (`rknn-llm`, API `RKLLM`) en el dispositivo objetivo; fallback en CPU mediante llama.cpp como ruta separada no incluida en este fichero.
+- VRAM/NPU: inferencia sobre NPU de Rockchip RK3576 o RK3588; la model card indica 2 nucleos NPU para ambos artefactos.
+- Memoria del sistema: la generacion de los artefactos se hizo en `ubuntu-latest` con 16 GB de RAM, aunque ese es el entorno de compilacion, no de inferencia.
+- GPU recomendadas: no aplica; estos artefactos estan pensados para NPU, no para GPU. No hay datos de si funcionan en RTX 4090, A100 o H100.
+- Cabe en dispositivo consumer: si, en placas SBC con RK3576/RK3588 como Sige5 o BPI-M5 Pro.
+- Opciones de despliegue: runtime RKLLM de `airockchip/rknn-llm` con la API `RKLLM`, generado contra el contrato del toolkit 1.3.1 (no portable entre versiones del runtime). No es compatible con `transformers`. Como alternativa en CPU, la model card menciona un camino separado con llama.cpp que no forma parte de estos ficheros.
 - Latencia y throughput: no disponibles en la informacion proporcionada.
-- Portabilidad: el artefacto se genero contra el contrato del toolkit/runtime RKLLM 1.3.1 y no es portable entre versiones de runtime o plataformas.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Formato | Licencia | Disponibilidad |
+| Modelo | Parametros | Contexto | Cuantizacion / formato | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| Idun One RKLLM (Qwen2.5-1.5B) | 1.5B | 2048 (artefacto) | `.rkllm` W8A8 | Apache-2.0 (base) | Hugging Face (Qapdex) |
-| Qwen2.5-1.5B-Instruct | 1.5B | 32K | safetensors | Apache-2.0 | Hugging Face (Qwen) |
-| Qwen2.5-1.5B-Instruct GGUF (llama.cpp) | 1.5B | 32K (segun config) | GGUF (Q4/Q5/Q8) | Apache-2.0 | Hugging Face (comunidad) |
+| Idun One Qwen2.5-1.5B RKLLM | 1.500M | 2048 | W8A8, `.rkllm` | Apache-2.0 | Hugging Face (10 descargas) |
+| Qwen2.5-1.5B-Instruct original | 1.500M | 32.768 (segun model card de Qwen; no contrastado aqui) | BF16/FP16, safetensors | Apache-2.0 | Hugging Face |
+| Idun One LFM2.5-350M RKLLM | 350M | 2048 | W8A8, `.rkllm` | "other" (base) / Apache-2.0 (repo) | Hugging Face (10 descargas) |
+| LiquidAI LFM2.5-350M original | 350M | No disponible | Safetensors | "other" | Hugging Face |
 
-El artefacto de Qapdex es el unico de la comparativa orientado a NPU Rockchip; frente al modelo base pierde ventana de contexto (2048 frente a 32K) y anade dependencia del runtime RKLLM, pero gana ejecucion on-device en hardware embebido.
+La comparativa se limita a los propios modelos base: el valor anadido del repositorio es la conversion a NPU, pero a costa de reducir el contexto a 2048 tokens y de una cuantizacion cuyos efectos en calidad todavia no se han medido.
 
 ## Limitaciones y advertencias
 
-- No es un modelo cargable con `transformers` ni `from_pretrained`; usar con el runtime RKLLM exclusivamente.
-- Ventana de contexto reducida a 2048 tokens en este artefacto, muy por debajo de los 32K del modelo base.
-- Calidad de cuantizacion W8A8 no evaluada (HER-4 abierto); no hay benchmarks publicados.
-- Dataset de calibracion pequeno (12 muestras alemanas en la publicacion, 20 tras la ampliacion) y curado a mano; la recuantizacion pendiente (run 50721019180) sustituira este fichero.
-- Solo idiomas declarados: ingles y aleman; el modelo base tiene sesgo hacia chino e ingles, y el artefacto no documenta evaluacion en castellano.
-- Riesgo de alucinacion inherente a un modelo de 1.5B, agravado por la cuantizacion a 8 bits.
-- Sin licencia separada estipulada para el artefacto: el uso y la redistribucion quedan a criterio de quien lo revise; se entrega "as is".
-- Dependencia estricta de la version del runtime RKLLM (generado con 1.3.1); no portable entre versiones o plataformas.
-- No se documenta soporte de tool calling, agentes ni modo thinking; las respuestas de triaje y guardrail son de un solo token o cortas.
+- No son modelos cargables con `transformers` ni `from_pretrained`; solo funcionan con el runtime RKLLM de Rockchip, y no son portables entre versiones de runtime o plataforma.
+- La calidad de la cuantizacion on-device esta explicitamente sin evaluar (la model card la marca como "evaluation open, HER-4").
+- El contexto limitado a 2048 tokens impide tareas de contexto largo (resumen de documentos extensos, conversaciones multi-turno profundas).
+- La calibracion se hizo con 20 muestras ChatML en aleman (Qwen2.5) y 12 muestras (LFM2.5), lo que sesga la cuantizacion hacia esos datos y puede aumentar la degradacion fuera de ese dominio o idioma.
+- La licencia base de LFM2.5-350M es "other" segun los metadatos de Hugging Face; debe revisarse su model card antes de usar o redistribuir.
+- El repositorio no estipula licencia separada para los artefactos: "use and redistribution are to be determined by your own review" y se entrega "as is".
+- El CI esta roto para reconstrucciones: el workflow fija `release-v1.3.1`, pero `main` de `airockchip/rknn-llm` ya publica 2.0.0 y la URL del wheel 1.3.1 devuelve 404.
+- Advertencia de idioma: los tags solo declaran ingles y aleman; no hay evidencia de rendimiento en castellano.
+- Riesgo de alucinacion: inherente a modelos de 350M y 1,5B cuantizados a 8 bits, especialmente sin evaluacion de calidad publicada.
+- No hay datos de rendimiento (latencia, throughput, benchmarks) que permitan estimar el coste de inferencia en produccion.
 
 ## Enlaces
 
 - Hugging Face: https://huggingface.co/Qapdex/idun-one-rkllm-models
-- Modelo base: https://huggingface.co/Qwen/Qwen2.5-1.5B-Instruct
-- RKLLM-Toolkit / rknn-llm: https://github.com/airockchip/rknn-llm
-- Repositorio idun-sdk (documentacion de calibracion y benchmarks, referenciado en la model card): no disponible como URL directa en la informacion proporcionada
+- Toolkit RKLLM-Rockchip: `airockchip/rknn-llm` (repositorio referenciado en la model card, version `release-v1.3.1`; en `main` ya esta 2.0.0)
+- Repositorio del proyecto: `idun-sdk`, rutas `docs/idun-one/bench/` y `docs/idun-one/CALIBRATION_DATASET.md` (referenciados en la model card)
+- Modelo base Qwen2.5-1.5B-Instruct: https://huggingface.co/Qwen/Qwen2.5-1.5B-Instruct
+- Modelo base LFM2.5-350M: https://huggingface.co/LiquidAI/LFM2.5-350M

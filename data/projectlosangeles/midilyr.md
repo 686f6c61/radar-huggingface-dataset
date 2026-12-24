@@ -2,84 +2,82 @@
 
 ## Resumen
 
-Midilyr es un conjunto de modelos de lenguaje de pequeno tamano desarrollados por Project Los Angeles (Tegridy Code) para el procesamiento y la generacion de letras de canciones en ingles. Se compone de un encoder enmascarado (masked encoder) y un decoder autorregresivo, ambos descritos por el autor como "tiny", orientados especificamente al dominio de las letras musicales y a su representacion como embeddings. El modelo se publica bajo licencia Apache 2.0 y esta etiquetado en Hugging Face con el pipeline de generacion de texto.
+MIDILyR es un modelo de generación de texto publicado por Project Los Angeles bajo el paraguas de su iniciativa Tegridy Code 2026, orientado específicamente al trabajo con letras de canciones en inglés. El repositorio incluye un encoder enmascarado pequeño (masked encoder) y un decoder auto-regresivo, ambos de tipo "tiny", diseñados para generar y representar embeddings de letras sincronizadas o asociadas a datos MIDI. La pipeline declarada en Hugging Face es text-generation y el repositorio ocupa 1,5 GB.
 
-La relevancia del proyecto reside en su especializacion: en lugar de competir con modelos generalistas, se centra en el subdominio de las letras, lo que permite obtener representaciones densas (lyrics-embeddings) y generar texto lirico a partir de un corpus especifico, el dataset `asigalov61/clean-songs-lyrics-dataset`. La model card lo presenta como parte de la familia Tegridy Code 2026 del autor.
+El proyecto cubre la intersección entre música y procesamiento de lenguaje natural: etiquetas como MIDI, lyrics, lyrics-generation, lyrics-embeddings y music indican que el modelo está pensado para tareas de generación de letras y manipulación de representaciones de letras, no para generación musical completa. Los datasets citados son dos colecciones de letras de Genius (sebastiandizon/genius-song-lyrics y anantg/genius-song-lyrics), lo que acota el dominio de entrenamiento al corpus lírico en inglés.
 
-No obstante, la informacion publica disponible es muy limitada: no se especifican el numero de parametros, la longitud de contexto, los detalles de entrenamiento ni resultados de benchmarks. Esta ficha refleja unicamente lo que consta en la informacion proporcionada y marca como "no disponible" todo aquello que no se ha publicado.
+Es relevante para desarrolladores que construyen herramientas creativas o de análisis musical (sugerencia de letras, alineación con MIDI, exploración de embeddings de letras) y necesitan un modelo ligero con licencia Apache 2.0, sin restricciones de uso comercial. El modelo se publicó en diciembre de 2026 y cuenta con apenas una interacción en Hugging Face, lo que sugiere una adopción muy incipiente.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Encoder enmascarado y decoder autorregresivo (descritos como "tiny"; detalles no disponibles) |
-| Parametros totales | no disponible |
-| Parametros activos | no disponible (no se indica que sea MoE) |
-| Longitud de contexto | no disponible |
-| Tipos de cuantizacion | no disponible |
-| Idiomas soportados | Ingles (en) |
+| Arquitectura | Masked encoder y decoder auto-regresivo ("tiny"); detalles de capas no disponibles |
+| Parametros totales | No disponible (el repo pesa 1,5 GB, sin desglose publicado) |
+| Parametros activos | No aplica (no se indica que sea MoE) |
+| Longitud de contexto | No disponible |
+| Tipos de cuantizacion | No disponible |
+| Idiomas soportados | Ingles (`en`) |
 | Licencia | Apache 2.0 |
-| Formato de pesos | no disponible |
+| Formato de pesos | No disponible |
 
 ## Arquitectura y entrenamiento
 
-El autor describe el modelo como una pareja de modelos "tiny": un encoder enmascarado y un decoder autorregresivo, ambos orientados a trabajar con letras de canciones en ingles. El encoder enmascarado sugiere un planteamiento tipo BERT para obtener representaciones contextuales de las letras (lyrics-embeddings), mientras que el decoder autorregresivo corresponde al uso de generacion de texto declarado en el pipeline. La model card no detalla la arquitectura interna (numero de capas, dimensiones, mecanismo de atencion) ni si existe alguna innovacion tecnica destacable.
+La model card describe el modelo como un "tiny masked encoder" junto a un "auto-regressive decoder" para trabajar con letras en inglés. El uso de un encoder enmascarado sugiere objetivos de modelado tipo BERT/MLM para aprender representaciones (embeddings) de letras, mientras que el decoder auto-regresivo cubre la generación de texto (pipeline text-generation). No se detallan en la información disponible el número de capas, dimensión oculta, cabeceras de atención ni el tamaño exacto de vocabulario.
 
-El entrenamiento se asocia al dataset `asigalov61/clean-songs-lyrics-dataset`, un corpus de letras de canciones. No se especifica el numero de tokens de entrenamiento, la composicion exacta del dataset, ni si se aplicaron tecnicas de ajuste como RLHF o DPO. La metrica declarada en los metadatos es "accuracy", pero no se aportan valores. La informacion sobre el proceso de entrenamiento es, por tanto, insuficiente para evaluar su calidad de forma independiente.
+El entrenamiento se asocia a dos datasets de letras de Genius: `sebastiandizon/genius-song-lyrics` y `anantg/genius-song-lyrics`. La métrica declarada es accuracy, sin valores publicados. No hay información sobre número de tokens de entrenamiento, composición detallada del dataset, uso de RLHF/DPO ni técnicas de optimización (atención lineal, decodificación especulativa, etc.). La etiqueta MIDI del repositorio indica que el modelo se integra o se ha diseñado en el contexto de datos MIDI, pero la model card no describe el mecanismo de integración.
 
 ## Capacidades
 
-- Generacion de texto orientada a letras de canciones en ingles.
-- Generacion de embeddings de letras (lyrics-embeddings) mediante el encoder enmascarado.
-- Modelado de lenguaje autorregresivo para continuar o completar texto lirico.
-- Procesamiento de texto en ingles como unico idioma declarado.
-- No consta soporte de tool calling ni de function calling.
-- No consta soporte explicito de agentes ni de razonamiento multi-paso.
-- No consta capacidad de vision, audio ni modo thinking.
-- No consta soporte multilingue mas alla del ingles.
+- Generación de texto en inglés orientada al dominio de letras de canciones.
+- Producción de embeddings de letras (etiqueta lyrics-embeddings) mediante el encoder enmascarado.
+- Trabajo con datos MIDI como dominio asociado (etiqueta MIDI), aunque no se especifica la interfaz concreta.
+- Generación de texto auto-regresiva (pipeline text-generation declarado).
+- Evaluación mediante accuracy (métrica declarada, sin resultados publicados).
+- No consta soporte de tool calling, function calling, agentes, visión, audio, modo pensamiento ni capacidades multilingües más allá del inglés.
 
 ## Casos de uso
 
-- Generacion asistida de letras: el decoder autorregresivo puede completar o continuar fragmentos de letras en ingles a partir de un prompt, util para borradores creativos en estudios musicales.
-- Busqueda semantica de letras: los embeddings del encoder permiten indexar y recuperar letras por similitud semantica en lugar de por coincidencia exacta de palabras.
-- Agrupacion y clasificacion de canciones: usar los lyrics-embeddings para agrupar temas por tematica, tono o estilo lirico dentro de un catalogo musical.
-- Sistemas de recomendacion musical: incorporar la representacion de la letra como una senal adicional junto a caracteristicas de audio para mejorar la recomendacion.
-- Etiquetado y moderacion de contenido lirico: clasificar letras por tematicas o detectar contenido sensible en plataformas de streaming, apoyandose en el encoder.
-- Prototipado de herramientas creativas: integrar el modelo en editores o asistentes de composicion para sugerir versos o estribillos en ingles, dado su reducido tamano y su licencia permisiva.
-- Investigacion en NLP musical: servir como modelo de referencia ligero para experimentos academicos sobre letras de canciones sin los costes de un modelo grande.
+- Sugerencia de letras para compositores: el decoder puede generar borradores de estrofas o estribillos en inglés a partir de un prompt textual; es adecuado porque el corpus de entrenamiento son letras reales de Genius.
+- Búsqueda semántica de letras: los embeddings del encoder permiten indexar un catálogo de canciones y recuperar fragmentos similares por similitud vectorial; el modelo ligero facilita desplegar el índice en hardware modesto.
+- Clasificación o etiquetado de letras: usar las representaciones del encoder como características de entrada para clasificar género, temática o estructura de canciones.
+- Prototipado de herramientas DAW/MIDI: al estar etiquetado para MIDI, el modelo puede integrarse en prototipos que asocien segmentos MIDI con bloques de texto para exploración creativa.
+- Generación aumentada en aplicaciones de karaoke o letras sincronizadas: combinar el encoder y el decoder para completar o reformular líneas en función del contexto previo.
+- Investigación en PLN musical: servir como línea base pequeña y de licencia permisiva para experimentos de modelado de lenguaje aplicado a letras, comparando contra modelos generalistas.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible. La model card declara la metrica "accuracy" en los metadatos, pero no aporta ningun valor numerico ni comparacion con otros modelos.
+No se han publicado resultados de benchmarks en la informacion disponible. La model card declara únicamente la métrica `accuracy`, sin cifras ni conjuntos de evaluación asociados.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible (no se publica el numero de parametros).
-- GPU recomendadas: no disponible.
-- Compatibilidad con GPU de consumo: no confirmada; por la descripcion "tiny" es plausible que quepa en GPU de consumo, pero no hay datos que lo verifiquen.
-- Opciones de despliegue: no se indican frameworks concretos (vLLM, llama.cpp, Ollama, TGI); el pipeline declarado es text-generation.
-- Latencia y throughput estimados: no disponibles.
+- VRAM estimada para inferencia: no disponible; el repo de 1,5 GB sugiere que el modelo cabe con holgura en GPUs de consumo, pero no se especifica el tamaño de parámetros ni las precisión/cuantización.
+- GPU recomendadas: no disponible. Por tamaño reducido ("tiny") es previsible que funcione en RTX 3060/4060 o superiores, sin confirmación oficial.
+- Cabe en GPU de consumo: probable por el peso del repo, aunque no está documentado.
+- Opciones de despliegue: no se listan; al ser un modelo de transformers con pipeline text-generation, es compatible con librerías estándar (transformers, Text Generation Inference) siempre que se disponga del formato de pesos adecuado, que no se especifica.
+- Latencia y throughput estimados: no disponible.
 
 ## Comparativa con modelos similares
 
-No se dispone de datos de parametros, contexto ni rendimiento de Midilyr, por lo que no es posible establecer una comparativa cuantitativa fiable con alternativas. Se indica "no disponible".
+No se han identificado en la información proporcionada modelos comparables de generación de letras o de embeddings líricos con los que contrastar parámetros, contexto, rendimiento y licencia.
 
-| Modelo | Parametros | Contexto | Licencia | Disponibilidad |
-|---|---|---|---|---|
-| Midilyr | no disponible | no disponible | Apache 2.0 | Hugging Face |
-| Alternativas comparables | no disponible | no disponible | no disponible | no disponible |
+| Modelo | Parametros | Contexto | Rendimiento | Licencia | Disponibilidad |
+|---|---|---|---|---|---|
+| MIDILyR (projectlosangeles) | No disponible | No disponible | No disponible | Apache 2.0 | Hugging Face |
+| Alternativas | No disponible | No disponible | No disponible | No disponible | No disponible |
 
 ## Limitaciones y advertencias
 
-- Informacion tecnica muy escasa: no se publican parametros, contexto ni detalles de entrenamiento, lo que dificulta evaluar su idoneidad para produccion.
-- Sesgos conocidos: no documentados; al entrenarse con un corpus de letras, puede heredar sesgos de estilo, genero o tematica presentes en el dataset.
-- Riesgo de alucinacion: no evaluado; como modelo generativo de texto, es probable que pueda producir contenido inventado o incoherente, aunque no hay datos que lo cuantifiquen.
-- Limitacion de idioma: solo se declara soporte de ingles, por lo que su uso en castellano no esta respaldado.
-- Licencia Apache 2.0: permite uso comercial, pero conviene revisar las condiciones del dataset de entrenamiento por si impone restricciones adicionales sobre los pesos derivados.
-- Madurez: el modelo tiene 0 descargas y 1 like en el momento de la consulta, lo que sugiere ausencia de validacion por parte de la comunidad.
-- No se documentan limitaciones de contexto ni de longitud de entrada.
+- Solo soporta inglés; no hay declaración de capacidades multilingües.
+- Riesgo de alucinación y de reproducción literal de material con derechos de autor: los datasets de entrenamiento son colecciones de letras de Genius, lo que exige precaución legal al generar o reproducir fragmentos extensos.
+- Sesgos: al entrenar con un corpus lírico específico (pop, rock, etc. según las colecciones de Genius), el estilo generado estará sesgado hacia esas convenciones y vocabulario.
+- Licencia Apache 2.0 permite uso comercial, pero no cubre los derechos de las letras de entrenamiento ni de las salidas generadas que reproduzcan obra protegida.
+- No se documenta longitud de contexto, cuantizaciones ni formato de pesos, lo que dificulta la planificación de despliegue en producción.
+- Adopción muy baja (1 like, 0 descargas en el momento de la ficha) y documentación mínima: no hay garantías de mantenimiento ni de soporte.
+- No consta soporte de tool calling, agentes ni razonamiento multi-paso; no es adecuado como modelo generalista.
 
 ## Enlaces
 
-- Modelo en Hugging Face: https://huggingface.co/projectlosangeles/midilyr
-- Dataset de entrenamiento: https://huggingface.co/datasets/asigalov61/clean-songs-lyrics-dataset
+- Hugging Face: https://huggingface.co/projectlosangeles/midilyr
+- Dataset sebastiandizon/genius-song-lyrics: https://huggingface.co/datasets/sebastiandizon/genius-song-lyrics
+- Dataset anantg/genius-song-lyrics: https://huggingface.co/datasets/anantg/genius-song-lyrics

@@ -2,89 +2,86 @@
 
 ## Resumen
 
-`DenizAsel/llama_lora` es un ajuste fino (fine-tuning) mediante LoRA del modelo `unsloth/Llama-3.1-8B-unsloth-bnb-4bit`, una versión cuantizada en 4 bits de Llama 3.1 8B preparada por Unsloth para entrenamiento rápido con bajo consumo de memoria. El autor, DenizAsel, lo publica en Hugging Face con licencia Apache 2.0 y soporte para `transformers` y `text-generation-inference`.
+DenizAsel/llama_lora es un ajuste fino (LoRA) del modelo Llama 3.1 8B Instruct en su variante cuantizada a 4 bits de Unsloth, publicado por el usuario DenizAsel en Hugging Face. El repositorio ofrece pesos en formato safetensors y GGUF (con el archivo Llama-3.1-8B.Q4_K_M.gguf), lo que sugiere un ajuste orientado al despliegue local mediante llama.cpp. Su tamaño de repo es de 5,8 GB y la licencia declarada es Apache 2.0.
 
-El modelo está orientado a generación de texto en inglés y se distribuye en formato `safetensors` con un tamaño de repositorio de aproximadamente 0,2 GB, lo que sugiere que únicamente se han publicado los adaptadores LoRA o una versión parcial de los pesos, no el modelo completo. La model card es mínima y no documenta el dataset de entrenamiento, la tarea concreta ni hiperparámetros.
+El modelo hereda la arquitectura transformer de Llama 3.1 8B (8.000 millones de parámetros) y, por tanto, su ventana de contexto de 128K tokens, si bien el autor no documenta datos de entrenamiento ni de evaluación en la model card. Este ajuste resulta relevante para desarrolladores que necesitan un modelo de 8B ejecutable en GPU de consumo o en CPU con llama.cpp y que quieran un punto de partida para tareas de texto en inglés con el ecosistema Unsloth.
 
-Su relevancia es limitada: se trata de un experimento personal sin descargas ni likes, sin benchmarks publicados y sin información sobre el propósito del ajuste. Resulta útil como ejemplo de flujo de trabajo con Unsloth + TRL sobre Llama 3.1 8B, pero no como modelo listo para producción.
+La información pública disponible es escasa: no hay descripción del dataset de ajuste, ni benchmarks, ni documentación de capacidades específicas. Esta ficha se limita a los datos verificables del repositorio y de la model card.
 
-## Especificaciones técnicas
+## Especificaciones tecnicas
 
-| Parámetro | Valor |
+| Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer decoder-only (Llama 3.1), ajustado con LoRA sobre base cuantizada en 4 bits |
-| Parámetros totales | 8B (heredados del modelo base Llama-3.1-8B); el repositorio ocupa 0,2 GB, compatible con adaptadores LoRA |
-| Parámetros activos | No aplica (no es MoE) |
-| Longitud de contexto | No disponible en la información proporcionada (el modelo base Llama 3.1 8B soporta hasta 128K tokens, pero no se confirma en esta ficha) |
-| Tipos de cuantización | Base en bnb-4bit (4 bits, bitsandbytes); el repositorio publica safetensors |
-| Idiomas soportados | Inglés (`en`) |
+| Arquitectura | Transformer (Llama 3.1 8B), ajustado con LoRA sobre base cuantizada 4-bit |
+| Parametros totales | 8B (heredados del modelo base Llama 3.1 8B) |
+| Parametros activos | No aplica (no es MoE) |
+| Longitud de contexto | 128K tokens (heredada del modelo base Llama 3.1 8B) |
+| Tipos de cuantizacion | Q4_K_M en GGUF; pesos safetensors también disponibles |
+| Idiomas soportados | Inglés (declarado en la model card: `en`) |
 | Licencia | Apache 2.0 |
-| Formato de pesos | safetensors |
-| Librería | transformers |
-| Pipeline | No disponible |
-| Modelo base | unsloth/Llama-3.1-8B-unsloth-bnb-4bit |
-| Tamaño del repositorio | 0,2 GB |
+| Formato de pesos | safetensors y GGUF |
 
 ## Arquitectura y entrenamiento
 
-El modelo parte de Llama 3.1 8B, un transformer decoder-only con atención por grupos (GQA) y activación SwiGLU, en su variante cuantizada a 4 bits de Unsloth (`unsloth-bnb-4bit`). Sobre esa base se ha aplicado un ajuste fino con LoRA, presumiblemente usando la librería TRL y el entorno de Unsloth, que según la model card permite entrenar "2x más rápido".
+El modelo se basa en Llama 3.1 8B, un transformer decoder-only de 8.000 millones de parámetros con atención agrupada (GQA) y una ventana de contexto de 128K tokens. Sobre esa base, DenizAsel/Llama-3.1-8B-unsloth-bnb-4bit, se aplicó un ajuste fino mediante LoRA y se convirtió a GGUF usando Unsloth, que según la model card aceleró el entrenamiento «2x».
 
-No se dispone de información sobre el número de tokens de entrenamiento, la composición del dataset, la duración del ajuste, el rango de LoRA, la tasa de aprendizaje ni si se aplicó RLHF, DPO o alguna técnica de alineación posterior. Tampoco se documenta ninguna innovación técnica propia del autor. El único dato técnico explícito es el respaldo de Unsloth para acelerar el entrenamiento y reducir el uso de memoria mediante cuantización de 4 bits.
+No se dispone de información sobre el número de tokens de entrenamiento, la composición del dataset, la duración del ajuste ni si se emplearon técnicas como RLHF, DPO o SFT. Tampoco se documentan innovaciones técnicas adicionales más allá del uso de Unsloth para el entrenamiento y la conversión. La base de Llama 3.1 8B incluye por sí misma una ventana de 128K tokens y soporte de atención con RoPE escalado, pero esas capacidades no han sido verificadas específicamente tras el ajuste.
 
 ## Capacidades
 
-- Generación de texto en inglés, heredada del modelo base Llama 3.1 8B.
-- Razonamiento y respuesta a instrucciones, en la medida en que el ajuste LoRA no las haya degradado (no documentado).
-- Generación de código y matemáticas básicas, capacidades presentes en Llama 3.1 8B pero no verificadas tras el ajuste.
-- Soporte de tool calling y function calling: no documentado en esta ficha (Llama 3.1 lo soporta de serie, pero se desconoce si el ajuste lo preserva).
-- Capacidades de agente y razonamiento multi-paso: no documentadas.
-- Capacidades multilingües: limitadas al inglés según la etiqueta `language: en`.
-- Capacidades especiales (modo thinking, visión, audio): no disponibles.
+- Generación de texto en inglés (único idioma declarado).
+- Instrucciones y conversación con plantilla Jinja (llama-cli con `--jinja`).
+- Razonamiento y código: capacidades heredadas del modelo base Llama 3.1 8B, no validadas específicamente en el ajuste.
+- Tool calling / function calling: no disponible documentado (la plantilla Jinja de Llama 3.1 lo soporta en base, sin verificación tras el ajuste).
+- Agentes y razonamiento multi-paso: no disponible documentado.
+- Capacidades multilingües: no (solo inglés declarado).
+- Capacidades especiales (visión, audio, modo razonamiento): no disponible.
 
 ## Casos de uso
 
-- Prototipado de ajustes LoRA con Unsloth: el repositorio sirve como referencia para reproducir el flujo de entrenamiento con `unsloth/Llama-3.1-8B-unsloth-bnb-4bit` y TRL en una GPU de consumo.
-- Experimentación académica con adaptadores de bajo rango: útil para estudiar cómo afecta un LoRA a un modelo cuantizado en 4 bits antes de escalar a un ajuste completo.
-- Evaluación comparativa de pipelines de cuantización: permite medir diferencias de calidad entre la base bnb-4bit y la versión ajustada.
-- Generación de texto en inglés en entornos de laboratorio: puede emplearse para tareas de continuación de texto o resumen siempre que se valide la calidad del ajuste, que no está documentada.
-- Base para un segundo ajuste supervisado: al publicarse como safetensors compatible con `transformers`, puede cargarse y continuar el entrenamiento con datasets propios.
-- Integración en demos con text-generation-inference: la etiqueta `text-generation-inference` y `endpoints_compatible` indica que el formato es compatible con despliegues TGI, útil para pruebas internas.
+- Prototipado local de asistentes conversacionales en inglés: el GGUF Q4_K_M se ejecuta con llama.cpp en equipos sin GPU dedicada, adecuado para demos y pruebas de concepto.
+- Ajuste continuado con Unsloth: el repo sirve como base para aplicar nuevos LoRA sobre Llama 3.1 8B con el pipeline de Unsloth ya integrado.
+- Inferencia en entornos con pocos recursos: la cuantización a 4 bits permite cargar el modelo en tarjetas de 8 GB de VRAM o en CPU con llama.cpp.
+- Integración en aplicaciones de texto en inglés mediante la API compatible con OpenAI expuesta por llama.cpp (`endpoints_compatible` está entre las etiquetas).
+- Tareas de generación y resumen de texto en inglés donde el contexto sea corto o medio (no se han validado los 128K tokens tras el ajuste).
+- Educación y experimentación con fine-tuning: al ser un repositorio pequeño (5,8 GB) con licencia permisiva, sirve como ejemplo reproducible de flujo LoRA + GGUF.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la información disponible.
+No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: al derivar de Llama 3.1 8B en 4 bits, se estiman entre 6 y 8 GB en cuantización 4 bits; en fp16 serían necesarios aproximadamente 16 GB.
-- GPU recomendadas: RTX 3090, RTX 4090, A10G, L4, A100 o H100 para despliegues en producción; el modelo base en 4 bits cabe en GPUs de consumo con 8-12 GB.
-- Cabe en GPU de consumo: sí, en tarjetas con al menos 8 GB de VRAM si se mantiene la cuantización 4 bits.
-- Opciones de despliegue: `transformers`, `text-generation-inference` (TGI), vLLM (si se convierte a un formato compatible), llama.cpp u Ollama tras conversión a GGUF (no se proporciona GGUF en el repositorio).
-- Latencia y throughput estimados: no disponibles.
+- VRAM estimada: ~5 GB para el GGUF Q4_K_M (tamaño típico de un 8B a 4 bits); ~16 GB en FP16/BF16 para los pesos safetensors.
+- GPU recomendadas: NVIDIA RTX 3060 12 GB, RTX 4070, RTX 4090 para cuantización 4-bit; A100/H100 para FP16 o contexto largo.
+- GPU de consumo: sí, cabe en GPUs con 8 GB o más en cuantización Q4_K_M.
+- Despliegue: llama.cpp (`llama-cli -hf DenizAsel/llama_lora --jinja`), Ollama (a partir del GGUF), vLLM y TGI para safetensors (no verificados en este repositorio).
+- Latencia y throughput: no disponible.
+- Ejecución en CPU: posible con llama.cpp en cuantización Q4_K_M, rendimiento no documentado.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parámetros | Contexto | Licencia | Disponibilidad | Notas |
-|---|---|---|---|---|---|
-| DenizAsel/llama_lora | 8B (LoRA sobre base 4-bit) | No disponible | Apache 2.0 | Hugging Face, 0 descargas | Ajuste personal sin documentación |
-| meta-llama/Llama-3.1-8B | 8B | 128K tokens | Llama 3.1 Community License | Hugging Face, ampliamente usado | Modelo base oficial, con benchmarks publicados |
-| unsloth/Llama-3.1-8B-unsloth-bnb-4bit | 8B (4-bit) | 128K tokens (heredado) | Apache 2.0 (según repo) | Hugging Face | Base cuantizada usada para este ajuste |
-| Mistral-7B-Instruct-v0.3 | 7B | 32K tokens | Apache 2.0 | Hugging Face | Alternativa popular en inglés con licencia permisiva |
+| Modelo | Parametros | Contexto | Licencia | Notas |
+|---|---|---|---|---|
+| DenizAsel/llama_lora | 8B | 128K (heredado) | Apache 2.0 | Ajuste LoRA sobre Llama 3.1 8B bnb-4bit; GGUF Q4_K_M |
+| meta-llama/Llama-3.1-8B-Instruct | 8B | 128K | Llama 3.1 Community License | Base oficial; sin cuantización GGUF en el repo |
+| unsloth/Llama-3.1-8B-unsloth-bnb-4bit | 8B | 128K | Apache 2.0 (según repo base) | Modelo base cuantizado 4-bit usado para el ajuste |
+| Llama 3.1 8B GGUF (p. ej. bartowski) | 8B | 128K | Heredada de Llama 3.1 | Conversiones GGUF de referencia sin ajuste LoRA |
+
+No se dispone de datos de evaluación para comparar empíricamente el rendimiento de este ajuste frente a las alternativas.
 
 ## Limitaciones y advertencias
 
-- No hay documentación sobre el dataset ni el objetivo del ajuste, por lo que se desconoce si el modelo ha adquirido sesgos o comportamientos indeseados.
-- Riesgo de alucinación no evaluado: no existen benchmarks ni evaluaciones publicadas.
-- El modelo está etiquetado únicamente en inglés; el rendimiento en otros idiomas no está garantizado.
-- El repositorio ocupa 0,2 GB, lo que sugiere que solo contiene adaptadores LoRA o pesos parciales; es necesario cargar el modelo base `unsloth/Llama-3.1-8B-unsloth-bnb-4bit` para la inferencia, con los requisitos de memoria asociados.
-- Aunque la licencia declarada es Apache 2.0, el modelo base Llama 3.1 está sujeto a la Llama 3.1 Community License, que impone restricciones adicionales para uso comercial a gran escala; conviene revisar la compatibilidad antes de desplegarlo en producción.
-- Sin descargas ni likes, no hay evidencia de validación por parte de la comunidad.
-- La cuantización 4-bit de la base puede degradar ligeramente la calidad respecto al modelo original en fp16.
+- No hay benchmarks ni evaluación documentada del ajuste; su calidad tras el LoRA es desconocida.
+- El idioma declarado es solo inglés; el rendimiento en castellano u otros idiomas no está soportado oficialmente.
+- Riesgo de alucinación heredado de Llama 3.1 8B, sin mitigación documentada.
+- La etiqueta de idioma `en` y la ausencia de datos de entrenamiento impiden conocer sesgos específicos del ajuste.
+- Licencia Apache 2.0 declarada en el repo, pero conviene verificar la compatibilidad con la licencia original de Llama 3.1 en usos comerciales, ya que el modelo base oficial no es Apache 2.0.
+- La model card usa la etiqueta `gguf` y mentiona comandos `llama-cli` y `llama-mtmd-cli`; este último es para modelos multimodales, pero Llama 3.1 8B es únicamente de texto, por lo que esa instrucción parece un residuo de la plantilla de Unsloth.
+- El tamaño del repo (5,8 GB) y el número de descargas (73) indican un ajuste experimental de baja adopción; no hay garantía de mantenimiento.
 
 ## Enlaces
 
 - Hugging Face: https://huggingface.co/DenizAsel/llama_lora
-- Modelo base: https://huggingface.co/unsloth/Llama-3.1-8B-unsloth-bnb-4bit
 - Unsloth (repositorio): https://github.com/unslothai/unsloth
-- TRL (repositorio): https://github.com/huggingface/trl
-- Llama 3.1 (modelo oficial): https://huggingface.co/meta-llama/Llama-3.1-8B
+- Repositorio del modelo base: https://huggingface.co/unsloth/Llama-3.1-8B-unsloth-bnb-4bit

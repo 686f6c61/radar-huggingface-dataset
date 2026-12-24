@@ -44,5 +44,11 @@
   "renamed_to": null,
   "renamed_at": null,
   "benchmarks": [],
-  "sources": []
+  "sources": [
+    {
+      "title": "Application laposte.net pour consulter vos mails - La Poste",
+      "url": "https://www.laposte.fr/webmail",
+      "snippet": "Laposte.net se modernise et propose une toute nouvelle interface, simple et intuitive, pour sa messagerie en ligne. Accessibles sur …Read more"
+    }
+  ]
 }

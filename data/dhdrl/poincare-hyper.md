@@ -2,107 +2,94 @@
 
 ## Resumen
 
-poincare-hyper (identificador `DHDRL/poincare-hyper`, nombre interno `well_poincare_rl`) es un modelo cientifico de investigacion publicado por el autor DHDRL en Hugging Face. No es un modelo de lenguaje: es un predictor de campos espacio-temporales de tipo PDE (reaccion-difusion, materia activa, flujos) que ademas embebe estructuras jerarquicas (taxonomias) en la bola de Poincare, es decir, en geometria hiperbolica. Combina un encoder multiescala agnostico al numero de canales con un predictor jerarquico de multiples pasos en el espacio hiperbolico, y anade una pila de aprendizaje continuo (Replay + EWC) y un modo opcional de ajuste fino con PPO.
+poincare-hyper es un modelo de investigación en curso desarrollado por DHDRL que compara dos geometrías de representación —espacio hiperbólico de Poincaré (P) frente a espacio euclídeo (E)— para un modelo de tallo multimodal de genómica y epigenómica. El objetivo es comprobar si codificar la jerarquía de biosamples (ontologías Cell Ontology y UBERON, más grafos auxiliares de taxonomía) en la bola de Poincaré mejora la predicción de señal genómica respecto a un control euclídeo idéntico en todo lo demás.
 
-El modelo resuelve dos problemas: la prediccion multi-paso de campos continuos con distinto numero de canales por dominio (sin bloquear el encoder a un `C` fijo) y la recuperacion de estructura jerarquica en datos cientificos con forma de arbol, comparando explicitamente embeddings de Poincare frente a euclideos. Es relevante ahora porque el aprendizaje continuo entre dominios cientificos heterogeneos y el uso de geometrias no euclideas para jerarquias son lineas de investigacion activas, y el autor publica contratos de datos y checkpoints con trazabilidad de procedencia (`REAL_STREAMED`, `REAL_LOCAL`, `REAL_PBDB`, `SYNTHETIC`).
+El modelo predice 7 ensayos epigenómicos (DNase, H3K27ac, H3K27me3, H3K36me3, H3K4me1, H3K4me3 y CTCF) a partir únicamente de secuencia de ADN en ventanas de 8.192 pb, condicionado por el punto jerárquico del biosample. Con aproximadamente 3,13 M de parámetros por brazo, es un modelo pequeño pensado para ablación controlada, no para producción.
 
-El repositorio tiene 0 descargas y 1 like en el momento de la consulta, un tamano de 0.0 GB y fue creado el 2026-08-10. Se trata, por tanto, de un artefacto de investigacion incipiente, no de un modelo listo para produccion. La model card es detallada en cuanto a contratos de datos y protocolos de evaluacion, pero no publica el numero de parametros, la longitud de contexto ni los idiomas soportados.
+Su relevancia actual es metodológica: documenta de forma transparente un protocolo pre-registrado con particiones cromosómicas bloqueadas (chr9 como test y chr10 como confirmación, ambas sin leer), y reporta una ventaja pequeña pero estadísticamente significativa de la geometría de Poincaré en biosamples vistos (+0,0037 de Pearson, p = 0,0041) y un empate en biosamples no vistos. El estado declarado por el autor es "investigación en progreso, no un modelo publicado ni congelado".
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Encoder convolucional multiescala (`MultiScaleEncoder`) + predictor jerarquico en la bola de Poincare (`HierarchicalHyperbolicPredictor`) con RNN grueso y niveles de refinamiento residual; embeddings hiperbolicos con geoopt/RiemannianAdam |
-| Parametros totales | no disponible |
-| Parametros activos | no aplica (no es MoE) |
-| Longitud de contexto | no disponible; la ventana de entrada es `window=4` pasos temporales y la prediccion es `pred_steps=4` |
-| Tipos de cuantizacion | no disponible |
-| Idiomas soportados | no disponible (modelo cientifico, no linguistico) |
-| Licencia | Apache 2.0 |
-| Formato de pesos | no disponible; el repositorio usa PyTorch (`library_name: pytorch`) y checkpoints propios con hash chain; el checkpoint verificado de jerarquia no exporta los pesos de embedding completos |
-
-Hiperparametros por defecto / mejor Optuna: `lr=3.82e-4`, `curvature=0.455`, `hidden=96`, `batch_size=8`, `pred_steps=4`, `w_phys=9.6e-4`, `levels=2`, `window=4`. Fuente unica de verdad: `src/config.py` (`BEST_HPARAMS`).
+| Arquitectura | Codificador convolucional 1-D dilatado sobre ADN (torre DNA) + tallo jerárquico compartido multi-campo con núcleo MLP y cabeza residual condicionada por FiLM; geometría de Poincaré o euclídea según el brazo |
+| Parametros totales | ~3,13 M por brazo (6,26 M en el checkpoint, que incluye copia EMA de los pesos) |
+| Parametros activos | no disponible (no es MoE) |
+| Longitud de contexto | Ventana de 8.192 pb con bins de 32 pb; dimensión latente/de condicionamiento de 8 |
+| Tipos de cuantizacion | no disponible (entrenado con fp16 AMP; operaciones de la bola en fp32) |
+| Idiomas soportados | no disponible (no es un modelo de lenguaje; entrada de secuencia de ADN) |
+| Licencia | apache-2.0 |
+| Formato de pesos | Checkpoint de PyTorch (librería pytorch); tamano del repo 0,0 GB indicado en Hugging Face, sin detalle adicional de formato |
 
 ## Arquitectura y entrenamiento
 
-El `MultiScaleEncoder` es agnostico al canal: aplica un stem 1x1 compartido por canal, fusiona por media y procesa por una ruta espectral y otra local hasta un latente euclideo de 8 dimensiones. El `HierarchicalHyperbolicPredictor` opera en la bola de Poincare con un RNN grueso mas niveles de refinamiento residual, y produce `(B, pred_steps, 8)` puntos en la bola. El modulo `HierarchyEmbedding` genera embeddings de nodos para arboles taxonomicos en Poincare o en euclideo, optimizados con RiemannianAdam sobre geoopt. La pila de aprendizaje continuo incluye un `FieldNormalizer` por dominio, un `ReplayBuffer` con el mismo numero de canales, `DiagonalEWC` y destilacion hiperbolica opcional. El modo de refuerzo es opcional: entorno Gymnasium mas PPO on-policy con critico hiperbolico.
+La torre de ADN es un codificador convolucional 1-D dilatado que procesa ventanas one-hot de 8.192 pb con un tallo de anchura 256 y LayerNorm pre-norm por canales dentro de cada bloque dilatado, produciendo características por bin de 32 pb. Sobre esa salida actúa un tallo jerárquico compartido multi-campo: un único embedding de jerarquía común a varios campos (ontología de biosamples Cell Ontology + UBERON y grafos auxiliares de taxonomía PBDB, metadatos taxonómicos de The Well y una taxonomía de procesos del CERN), donde cada nodo tiene un código aprendido mapeado por un MLP núcleo compartido.
 
-Los datos de entrenamiento proceden de tres fuentes con etiqueta de procedencia: The Well (streams de Hugging Face, p. ej. `gray_scott_reaction_diffusion`, `active_matter`, `shear_flow`), HDF5 locales en formato Well y registros de ocurrencia de PBDB (Paleobiology Database) para las taxonomias Dinosauria y Mammalia. Los datos sinteticos solo estan disponibles mediante APIs explicitas (`--synthetic`) y nunca como fallback silencioso: las rutas de datos reales fallan de forma dura ante datos ausentes, esquema incorrecto o fallo del stream. No se especifica el numero de tokens ni el volumen total de ejemplos de entrenamiento.
+La única diferencia entre los dos brazos es la geometría: en el brazo P la salida del núcleo se mapea a la bola de Poincaré con curvatura c = 0,455 y recorte radial en 1,408 (0,95 / sqrt(c)); en el brazo E se usa como vector euclídeo. El punto jerárquico del biosample condiciona una cabeza residual mediante FiLM con condicionamiento normalizado por RMS para igualar escalas entre geometrías. La predicción final es media de la señal de los biosamples de entrenamiento más residual condicionado. El objetivo de jerarquía (enmienda A4) es una pérdida de ranking por margen (margen 1,0) más un prior radial de profundidad (peso 1,0), idéntico en ambos brazos.
+
+La receta de entrenamiento es idéntica para P y E: batch 64, learning rate 1e-3, schedule coseno sobre 19 M muestras (296.875 pasos), fp16 AMP, semilla 1, sobre Kaggle T4 x2. Los datos son señal procesada ENCODE GRCh38 (política de uso sin restricciones) y secuencia de referencia hg38, con 7 ensayos y 37 biosamples de entrenamiento más 14 biosamples no vistos para generalización. Se excluyen fuentes de acceso controlado o solo investigación, y sistemas como AlphaGenome son únicamente de evaluación, nunca fuente de entrenamiento, profesor ni transferencia de pesos. Partición: chr1 entrenamiento, chr8 validación/desarrollo (usado para todos los resultados reportados), chr9 test bloqueado sin leer y chr10 confirmación bloqueado sin leer.
 
 ## Capacidades
 
-- Prediccion multi-paso de campos cientificos continuos de tipo PDE (reaccion-difusion, materia activa, flujos) en 4 pasos hacia adelante.
-- Entrada agnostica al numero de canales: acepta tensores `(B, T, C, H, W)` o `(B, C, H, W)` con `C` variable segun el dominio.
-- Embedding de jerarquias y taxonomias en la bola de Poincare, con comparacion directa contra embeddings euclideos.
-- Aprendizaje continuo entre dominios cientificos con distinto numero de canales mediante Replay + EWC y destilacion hiperbolica opcional.
-- Ajuste fino opcional con PPO on-policy y critico hiperbolico sobre un entorno Gymnasium.
-- Trazabilidad de procedencia de datos y checkpoints con hash chain y almacenamiento de metricas.
-- No dispone de generacion de texto, codigo, matematicas, vision natural, tool calling, capacidades de agente ni soporte multilingue.
+- Predicción de señal epigenómica (7 ensayos: DNase, H3K27ac, H3K27me3, H3K36me3, H3K4me1, H3K4me3, CTCF) a partir solo de secuencia de ADN.
+- Condicionamiento por identidad de biosample mediante jerarquía ontológica (Cell Ontology y UBERON).
+- Representación jerárquica multi-campo con geometría hiperbólica de Poincaré o euclídea (brazos comparables).
+- Generalización a tipos celulares no vistos durante el entrenamiento (evaluada en 14 biosamples).
+- Modo de tarea: DNA-only, sin datos de donante ni entradas adicionales.
+- No dispone de tool calling, capacidades de agente, visión, audio ni generación de texto: el pipeline declarado es "other".
 
 ## Casos de uso
 
-- Prediccion de reaccion-difusion tipo Gray-Scott: el modelo recibe una ventana de 4 pasos de un campo 2D con `C=2` y devuelve 4 pasos futuros en la bola de Poincare; util para estudiar la evolucion de patrones espacio-temporales en simulaciones.
-- Modelado de materia activa: con `C=11` canales, el encoder agnostico evita reentrenar la arquitectura al cambiar de dominio, lo que permite reutilizar el mismo modelo en flujos de materia activa.
-- Simulacion de flujos de cizalladura (`shear_flow`, `C=4`): el mismo predictor multiescala se aplica sin cambios estructurales, facilitando la comparacion entre regimenes.
-- Aprendizaje continuo multi-dominio: el `ReplayBuffer` por numero de canales (24 muestras por cada `C` en la ejecucion reportada) y `DiagonalEWC` permiten entrenar secuencialmente en varios dominios y medir la retencion de cada uno.
-- Recuperacion de jerarquias taxonomicas: con los registros de PBDB de Dinosauria y Mammalia (2141 nodos, 2172 aristas), el modelo aprende embeddings de nodos que preservan la estructura de arbol, util para analisis paleobiologicos de parentesco.
-- Comparacion metodologica Poincare frente a euclideo: el script `run_hierarchy_embed` permite cuantificar la ventaja de la geometria hiperbolica en capacidad de embedding a una dimension dada (ΔMRR de +0.1151 a +0.1576 en los ajustes verificados).
-- Investigacion en representaciones hiperbolicas multiescala: el codigo separa encoder, predictor y embedding, lo que permite ablaciones controladas sobre curvatura, niveles y dimension del latente.
+- Estudio de ablación de geometrías de representación: comparar Poincaré frente a euclídeo en un modelo genómico pequeño con protocolo pre-registrado, replicando la receta de 296.875 pasos para validar si la jerarquía ontológica codificada en geometría hiperbólica mejora la correlación por biosample.
+- Predicción de perfiles epigenómicos en tipos celulares pobres en datos: entrenar con 37 biosamples y evaluar la transferencia a los 14 no vistos, útil para priorizar ensayos experimentales en células raras.
+- Integración de ontologías biomédicas como nodos jerárquicos: usar Cell Ontology y UBERON como códigos aprendidos para que el modelo comparta información entre tipos celulares relacionados taxonómicamente.
+- Prototipado de modelos de secuencia de bajo coste: con ~3,13 M de parámetros y entrenamiento en dos T4, sirve para experimentos académicos con presupuesto de cómputo reducido antes de escalar a backbones de ADN preentrenados.
+- Evaluación reproducible con particiones bloqueadas: chr9 y chr10 sin leer permiten un test limpio de un solo uso tras el congelado, un patrón útil para equipos que publican metodología genómica.
+- Análisis de correlación por biosample y ensayo: el evaluador mide Pearson `own` por biosample y proporciona desglose por ensayo, aplicable a estudios de fiabilidad de predicciones epigenómicas.
 
 ## Benchmarks y rendimiento
 
-Los resultados publicados no son benchmarks de NLP, sino metricas internas de los dos tracks de evaluacion del autor.
+Métrica: Pearson `own` medio por biosample (correlación entre la predicción de un biosample y su señal medida, promediada sobre sus ensayos evaluados). Checkpoints finales en el paso 296.875, semilla 1. Wilcoxon de dos colas emparejado entre biosamples; se exige p < 0,05 para declarar victoria, en caso contrario empate.
 
-Track A — aprendizaje continuo multi-stream sobre The Well (perdidas de retencion reportadas, no verificadas desde checkpoint):
+| Comparacion | P | E | P − E | IC 95% | Wilcoxon p | Resultado |
+|---|---|---|---|---|---|---|
+| 37 biosamples de entrenamiento en chr8 | 0,6642 | 0,6605 | +0,0037 | [+0,0018, +0,0059] | 0,0041 | P ligeramente superior, efecto pequeno |
+| 14 biosamples no vistos en chr8 | 0,5358 | 0,5465 | −0,0107 | [−0,0453, +0,0211] | 0,54 | empate |
 
-| Tras el dominio | gray_scott (C=2) | active_matter (C=11) | shear_flow (C=4) |
-|---|---|---|---|
-| Dominio 1 | 0.3486 | — | — |
-| Dominio 2 | 0.3561 | 0.3299 | — |
-| Dominio 3 | 0.3248 | 0.3484 | 0.3358 |
-
-Track B — jerarquia real de PBDB (verificada de forma independiente desde el JSON de ocurrencias; ~16k registros, 2141 nodos, 2172 aristas):
-
-| Configuracion | ΔMRR (Poincare − Euclideo) |
-|---|---|
-| dim=8, softmax, c=1.0 | +0.1151 |
-| dim=8, softmax, c=2.0 | +0.1576 |
-
-Protocolo de reconstruccion (train = test edges): mide capacidad de embedding a una dimension dada, no generalizacion en prediccion de enlaces. Los resultados de jerarquia corresponden a una sola semilla y una sola dimension.
+La comparación primaria pre-registrada (B1) es el Pearson `own` medio sobre los 14 biosamples no vistos en chr8, cuyo resultado es empate. El autor reporta además la ventaja en los 37 biosamples de entrenamiento. No se ha leído el resultado de chr9 (test bloqueado) ni chr10 (confirmación bloqueada), por lo que ambos siguen pendientes tras el congelado.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible; el latente es de solo 8 dimensiones y `hidden=96`, por lo que el modelo es muy pequeno, pero el autor no publica cifras.
-- GPU recomendadas: no disponible; por el tamano del encoder y del predictor, cualquier GPU consumer reciente deberia bastar, aunque no hay confirmacion del autor.
-- Cabe en GPU consumer: presumiblemente si, dado el tamano reducido del modelo, pero no se confirma en la informacion disponible.
-- Opciones de despliegue: no se documentan servidores de inferencia tipo vLLM, TGI, llama.cpp u Ollama; el uso previsto es mediante scripts de Python (`python -m src.run_multistream`, `python -m src.run_hierarchy_embed`, `python -m src.run_full`) con dependencias `torch`, `geoopt`, `gymnasium`, `h5py` y `the_well`.
-- Latencia y throughput: no disponibles.
+- VRAM estimada para inferencia: muy baja para un modelo de ~3,13 M de parámetros (del orden de decenas de MB en pesos y activaciones); no se publica una cifra oficial.
+- GPU recomendadas: entrenado en Kaggle T4 x2 con fp16 AMP; el código está escrito para mantenerse compatible con TPU/XLA.
+- Cabe en cualquier GPU de consumo actual, incluidas GPU integradas y CPU para inferencia; no se requiere A100/H100.
+- Opciones de despliegue: PyTorch (librería declarada); no se indica soporte de vLLM, llama.cpp, Ollama ni TGI, al no ser un modelo de lenguaje.
+- Latencia y throughput: no disponible.
 
 ## Comparativa con modelos similares
 
-No se han identificado en la informacion proporcionada modelos comparables de la misma categoria (predictores hiperbolicos de campos cientificos con aprendizaje continuo). Las alternativas habituales serian modelos de prediccion de PDE y embeddings jerarquicos, pero no se dispone de datos de parametros, contexto ni rendimiento de esos modelos en esta ficha, por lo que la comparativa cuantitativa queda como no disponible.
+| Modelo | Parametros | Contexto / ventana | Enfoque | Licencia | Disponibilidad |
+|---|---|---|---|---|---|
+| poincare-hyper (DHDRL) | ~3,13 M por brazo | 8.192 pb (bins de 32 pb) | Convolucional 1-D + tallo jerárquico hiperbólico/euclídeo, DNA-only, 7 ensayos | apache-2.0 | Repo de Hugging Face, investigación en progreso |
+| AlphaGenome (mencionado por el autor) | no disponible | no disponible | Sistema de deep learning genómico; excluido como fuente de entrenamiento y usado solo para evaluación | no disponible | no disponible |
+| Control euclídeo E (mismo repo) | ~3,13 M | 8.192 pb | Misma arquitectura sin geometría de Poincaré | apache-2.0 | Incluido en el mismo proyecto |
 
-| Modelo | Parametros | Contexto | Licencia | Disponibilidad |
-|---|---|---|---|---|
-| poincare-hyper (DHDRL) | no disponible | ventana de 4 pasos, prediccion de 4 pasos | Apache 2.0 | Hugging Face, 0 descargas |
-| Alternativas de la misma categoria | no disponible | no disponible | no disponible | no disponible |
+No se dispone de datos comparativos adicionales con otros modelos genómicos de la misma categoría en la información proporcionada.
 
 ## Limitaciones y advertencias
 
-- Las cifras de retencion del track multi-stream estan reportadas pero no verificadas desde checkpoint: el formato de checkpoint multi-stream no persiste el historial de perdidas.
-- El resultado de jerarquia real de PBDB corresponde a una sola semilla y una sola dimension; no hay evidencia de robustez estadistica.
-- La fusion de canales es por media (mean-pooling), lo que es una operacion con perdida de informacion.
-- El checkpoint verificado de jerarquia es solo de metricas: no exporta los pesos de embedding completos, lo que limita la reproducibilidad exacta.
-- El protocolo de evaluacion de jerarquia es de reconstruccion (train = test edges), no de generalizacion en prediccion de enlaces; los ΔMRR no deben interpretarse como rendimiento en enlaces no vistos.
-- El modelo no es linguistico: no soporta generacion de texto, codigo, tool calling, agentes ni idiomas, por lo que no debe evaluarse con benchmarks tipo MMLU o HumanEval.
-- Los datos sinteticos solo estan disponibles mediante APIs explicitas y las rutas reales fallan de forma dura; cualquier despliegue debe gestionar esos fallos.
-- El repositorio tiene 0 descargas y 1 like, y un tamano de 0.0 GB: es un artefacto de investigacion temprano, sin evidencia de uso en produccion.
-- Licencia Apache 2.0: permite uso comercial con las obligaciones habituales de atribucion y aviso de cambios, pero el autor no ofrece garantias ni soporte.
+- Estado explícitamente declarado por el autor: investigación en progreso, no un modelo publicado ni congelado; los pesos y resultados pueden cambiar.
+- Los resultados reportados no se han verificado de forma independiente más allá de los ficheros de evaluación del proyecto.
+- La comparación primaria pre-registrada (biosamples no vistos) resulta en empate; la ventaja de Poincaré es pequeña (+0,0037) y solo sobre biosamples de entrenamiento.
+- El autor documenta un cambio de etiqueta posterior sin enmienda: se llamó "B1-style" al resultado sobre 37 biosamples en lugar de al conjunto no visto de 14; conviene leer ambos números.
+- Los resultados de test (chr9) y confirmación (chr10) no existen aún en abierto; cualquier afirmación de superioridad general no está respaldada hasta el congelado.
+- El modelo predice 7 ensayos en un único modo DNA-only; no incorpora datos de donante, y los biosamples se identifican solo por términos ontológicos.
+- Licencia Apache 2.0 permite uso comercial de los pesos, pero las fuentes de datos tienen políticas propias (ENCODE sin restricciones; PBDB y taxonomía CERN CC0; The Well CC-BY 4.0 requiere atribución).
+- Exclusión de fuentes de acceso controlado o solo investigación; no usar como sustituto de sistemas genómicos licenciados sin evaluar derechos de datos.
+- Sesgo y riesgo de alucinación no evaluados ni reportados en la información disponible; en predicción de señal genómica debe interpretarse como estimación con incertidumbre, no como medida experimental.
 
 ## Enlaces
 
-- Modelo en Hugging Face: https://huggingface.co/DHDRL/poincare-hyper
-- The Well (dataset y repositorio): https://github.com/polymathic-ai/the_well
-- Dataset en Hugging Face: https://huggingface.co/datasets/polymathic-ai/the_well
-- Paleobiology Database: https://paleobiodb.org
-- No se han encontrado en la informacion proporcionada papers, blogs, demos ni repositorios adicionales del autor.
+- Hugging Face: https://huggingface.co/DHDRL/poincare-hyper
+- PROJECT.md (citado en la model card): https://huggingface.co/DHDRL/poincare-hyper/blob/main/PROJECT.md (ruta referenciada; no se proporciona URL directa en la información disponible)
+- Paper, blog, demo o repositorio adicionales: no disponible en la información proporcionada.

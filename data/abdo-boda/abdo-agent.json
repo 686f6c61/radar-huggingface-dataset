@@ -1,0 +1,63 @@
+{
+  "schema": 2,
+  "id": "abdo-boda/abdo-agent",
+  "slug": "abdo-boda-abdo-agent",
+  "author": "abdo-boda",
+  "url": "https://huggingface.co/abdo-boda/abdo-agent",
+  "created_at": "2026-12-23T21:02:58.000Z",
+  "updated_at": "2026-12-23T21:08:49.000Z",
+  "license": null,
+  "license_family": "unknown",
+  "pipeline_tag": null,
+  "library": null,
+  "languages": [],
+  "tags": [
+    "region:us"
+  ],
+  "likes": 0,
+  "downloads_30d": 0,
+  "trending_score": 0,
+  "parameters": null,
+  "parameters_human": null,
+  "storage_bytes": 0,
+  "storage_human": null,
+  "context_length": null,
+  "base_model": null,
+  "formats": [],
+  "is_conversational": false,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [],
+  "sources": [
+    {
+      "title": "10min d'Abdos pour un ventre plat en 30jours ! - YouTube",
+      "url": "https://www.youtube.com/watch?v=Q_4MkmxBXdo",
+      "snippet": "Jan 22, 2023 · Télécharge ton application ShapeYou https://shapeyou.fr/fr Mes programmes sportifs https://bit.ly/2TDimHN Mes …"
+    },
+    {
+      "title": "Abdos : 341 exercices pour se muscler les abdominaux (MaJ 2027)",
+      "url": "https://www.docteur-fitness.com/exercices-abdominaux",
+      "snippet": "341 exercices abdominaux pour muscler la sangle abdominale, avec machine, poids ou sans matériel, expliqués par un coach sportif."
+    },
+    {
+      "title": "Abdos Et Ventre Plat en 12 min à La Maison ! - YouTube",
+      "url": "https://www.youtube.com/watch?v=5gaJPYIkCRc",
+      "snippet": "Jan 13, 2025 · Bienvenue dans cette séance d'abdos de 12 minutes, sans matériel et à faire directement depuis chez toi ! 💪 Cette …"
+    },
+    {
+      "title": "Abdos : 6 exercices pour muscler ses abdominaux - Conseils Sport",
+      "url": "https://conseilsport.decathlon.fr/6-exercices-simples-pour-muscler-ses-abdominaux-musculation",
+      "snippet": "Comment se muscler les abdos rapidement ? En misant sur ce programme d’entraînement de 6 exercices à suivre pendant un mois. …"
+    },
+    {
+      "title": "Comment faire des abdos ? astuces et exercices pour s'y mettre",
+      "url": "https://conseilsport.decathlon.fr/comment-faire-des-abdos-astuces-et-exercices-pour-sy-mettre",
+      "snippet": "De nombreuses techniques existent pour muscler les abdos. Découvrez comment faire des abdos de manière simple, efficace et …"
+    }
+  ]
+}

@@ -53,13 +53,13 @@
   "benchmarks": [
     {
       "task": null,
-      "dataset": "Common Voice (català, test de l'Arena BSC per accents)",
+      "dataset": "Common Voice (català, test de l'Arena BSC per accents) · mesura pròpia, no oficial",
       "metric": null,
       "value": 2.29
     },
     {
       "task": null,
-      "dataset": "FLEURS ca test",
+      "dataset": "FLEURS ca test · mesura pròpia, no oficial",
       "metric": null,
       "value": 3.32
     }

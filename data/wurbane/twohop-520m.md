@@ -2,96 +2,92 @@
 
 ## Resumen
 
-TwoHop 520m es una colección de modelos de lenguaje de tipo causal (CausalLM) de aproximadamente 520 millones de parámetros, publicada por el usuario WUrbane en Hugging Face. La colección agrupa cuatro variantes de ajuste fino (fine-tuning) obtenidas a partir de dos modelos base preentrenados distintos: uno entrenado con el optimizador AdamW y otro con Muon (`OptimizerStudy/adamw_*` y `OptimizerStudy/muon_*`). El propósito declarado de la publicación es estudiar el efecto de combinar distintos optimizadores de preentrenamiento (AdamW frente a Muon) con distintos optimizadores de ajuste fino (AdamW frente a Muon) y tasas de aprendizaje específicas.
+RebindEval · TwoHop · 520M es un conjunto de cuatro modelos de investigación de 520M de parámetros publicados por el autor WUrbane (usuario de Hugging Face) como parte del proyecto RebindEval, un banco de pruebas sobre si el ajuste fino con distintos optimizadores (AdamW frente a Muon) hace que los modelos ejecuten la computación aprendida o dependan de la memorización mediante el reenlazado de variables. Los modelos parten de dos checkpoints preentrenados con 42B de tokens (uno entrenado con AdamW y otro con Muon, ambos de 520M y arquitectura Llama) y se ajustan durante una época sobre la tarea sintética TwoHop, que exige recuperar una relación almacenada, un atributo almacenado y su composición.
 
-Cada subcarpeta del repositorio constituye un directorio de modelo completo, con su propia model card y un fichero `EXPORT.json` que documenta hiperparámetros, hashes y el modelo base utilizado. Las cuatro variantes comparten el mismo número de pasos de ajuste (682), la misma rotación y semilla (`k1 / 20261022`), precisión de matmul `tf32` y clase de host `a100`, lo que permite una comparación controlada entre configuraciones de optimizador.
+Cada uno de los cuatro modelos combina una fuente de preentrenamiento (AdamW o Muon) con un optimizador de ajuste fino (AdamW o Muon), lo que permite comparar el efecto del optimizador de forma controlada. La relevancia es metodológica: no es un modelo de propósito general, sino un artefacto experimental para estudiar el comportamiento de Muon frente a AdamW en tareas de razonamiento con datos sintéticos.
 
-El modelo es relevante en el contexto de la investigación sobre optimizadores para entrenamiento de LLMs, un área activa donde Muon se ha propuesto como alternativa a AdamW. Al publicar las cuatro combinaciones con metadatos reproducibles, el repositorio sirve como material de estudio experimental más que como modelo listo para producción. No se dispone de información sobre licencia, idiomas soportados ni benchmarks.
+Todos los modelos comparten arquitectura y tamaño (799,6M de parámetros totales, 536,9M sin embeddings) y se distribuyen en subcarpetas independientes dentro del repositorio, cada una con pesos, configuración, tokenizador y `EXPORT.json`.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer causal (CausalLM), detalles internos no disponibles |
-| Parametros totales | ~520 millones (según el nombre del repositorio) |
-| Parametros activos | No aplica (no es MoE) |
-| Longitud de contexto | No disponible |
-| Tipos de cuantizacion | No disponible (pesos en safetensors; cuantizaciones derivadas no documentadas) |
-| Idiomas soportados | No disponible |
-| Licencia | No disponible |
-| Formato de pesos | safetensors |
-| Libreria | transformers |
-| Tamano del repositorio | 12,8 GB |
-| Variantes incluidas | 4 subcarpetas (combinaciones AdamW/Muon en preentrenamiento y ajuste fino) |
-| Pasos de ajuste fino | 682 en todas las variantes |
-| Precision de matmul | tf32 |
-| Clase de host de entrenamiento | a100 |
+| Arquitectura | Transformer tipo Llama (32 capas, hidden size 1.024, MLP 4.096, 16 cabezas de atención) |
+| Parametros totales | 799,6M (536,9M sin embeddings) |
+| Parametros activos | No es MoE; no aplica |
+| Longitud de contexto | Prompts de hasta 1.024 tokens; objetivo de hasta 768 tokens; secuencias de hasta 2.048 tokens en entrenamiento |
+| Tipos de cuantizacion | No disponible (distribución en FP32; productos matriciales en TF32) |
+| Idiomas soportados | Inglés (`en`) |
+| Licencia | `other` / base-model-terms (términos del modelo base) |
+| Formato de pesos | Safetensors (librería `transformers`) |
 
 ## Arquitectura y entrenamiento
 
-La información disponible indica que se trata de modelos de lenguaje causales (`AutoModelForCausalLM`) de unos 520 millones de parámetros, ajustados finamente a partir de dos bases preentrenadas: una entrenada con AdamW y otra con Muon. No se detalla la arquitectura interna (número de capas, dimensiones, mecanismo de atención, tokenizador) ni el volumen o composición de los datos de preentrenamiento y ajuste fino.
+Arquitectura transformer tipo Llama de 32 capas con hidden size de 1.024, MLP de 4.096 y 16 cabezas de atención. El modelo total suma 799,6M de parámetros, de los cuales 536,9M son no-embedding. Parte de dos checkpoints preentrenados con 42B de tokens: `OptimizerStudy/adamw_520m_4` (fuente AdamW) y `OptimizerStudy/muon_520m_4` (fuente Muon).
 
-El diseño experimental es el aspecto más destacable: las cuatro variantes cruzan el optimizador de preentrenamiento (AdamW o Muon) con el optimizador de ajuste fino (AdamW o Muon), usando tasas de aprendizaje de 1e-4 y 1e-3 para las variantes AdamW y de 3e-5 y 3e-4 para las variantes Muon. Todas comparten 682 pasos, rotación `k1`, semilla `20261022`, precisión `tf32` y entrenamiento sobre GPU A100. Cada subcarpeta incluye un `EXPORT.json` con hiperparámetros, hashes y modelo base, lo que facilita la reproducibilidad. No se menciona el uso de RLHF, DPO ni técnicas de decodificación especulativa.
+El ajuste fino se realiza durante una época (682 pasos) sobre 43.648 problemas sintéticos de la tarea TwoHop, con lotes de 64 secuencias de hasta 2.048 tokens. La pérdida es entropía cruzada sobre los tokens objetivo y el token EOS, sin pérdida en el prompt y sin token BOS. El optimizador bajo comparación (AdamW o Muon) actualiza las matrices ocultas de los bloques de atención y MLP; embeddings, capa de salida y normalizaciones se actualizan siempre con AdamW a η = 3e-5. La tasa de aprendizaje sigue un calentamiento lineal de 48 pasos y luego decae cosenoidalmente hasta 0,1 del pico; se eligió por modelo sobre el conjunto de validación. AdamW usa β = (0,9; 0,95), ε = 1e-8; Muon usa momento 0,95 con actualizaciones Nesterov y 5 iteraciones de Newton–Schulz, escalando la actualización de una matriz m × n por √max(1, m/n). Sin weight decay, con recorte de gradiente a norma 1. Precisión FP32 para parámetros y estados del optimizador, con productos matriciales en TF32. Entrenamiento en NVIDIA H100, H200, A100 y A800.
 
 ## Capacidades
 
-- Generación de texto autoregresiva mediante `AutoModelForCausalLM` y `AutoTokenizer` de la librería transformers.
-- Ajuste fino supervisado sobre modelos base preentrenados (el propósito principal documentado).
-- Capacidad de razonamiento, código, matemáticas o visión: no documentada en la información disponible.
-- Soporte de tool calling / function calling: no disponible.
-- Soporte de agentes y razonamiento multi-paso: no disponible.
-- Capacidades multilingües: no disponibles.
-- Modo de razonamiento (etiquetas think), visión o audio: no disponible.
+- Generación de texto autoregresiva sobre prompts sintéticos de la tarea TwoHop (recuperar una relación, un atributo y su composición).
+- Razonamiento composicional de dos saltos sobre entidades y atributos definidos en el dataset sintético.
+- Recuerdo de hechos (BioFacts) evaluado con prompts cloze en la formulación de entrenamiento.
+- Evaluación de reenlazado de variables: capacidad de generalizar a nombres entrenados movidos a roles nuevos.
+- Generalización a números nuevos ("Seen") frente a reenlazado ("Rebind").
+- Decodificación greedy en evaluación; generación de hasta 256 tokens nuevos.
+- Idioma: inglés exclusivamente, con vocabulario y formato propios del dataset sintético.
+- No soporta tool calling, visión, audio ni modos de razonamiento extendido.
 
 ## Casos de uso
 
-- Estudio comparativo de optimizadores: el repositorio permite evaluar empíricamente cómo afecta la elección de AdamW o Muon en preentrenamiento y ajuste fino al rendimiento final de un modelo de 520M, cargando cada variante con `subfolder` y comparando métricas bajo condiciones idénticas (682 pasos, misma semilla y rotación).
-- Reproducción de experimentos de investigación: los ficheros `EXPORT.json` de cada subcarpeta contienen hiperparámetros, hashes y modelo base, lo que permite replicar el ajuste fino en un entorno con GPU A100 y precisión tf32.
-- Punto de partida para ajuste fino adicional: al ser modelos CausalLM estándar de transformers, pueden recargarse y ajustarse con nuevos datos o tareas específicas usando el pipeline habitual de la librería.
-- Experimentos de destilación o investigación de escalado: un modelo de 520M con cuatro variantes controladas es adecuado como sujeto de pruebas para estudiar técnicas de destilación, pruning o cuantización comparando el efecto sobre cada variante.
-- Evaluación de técnicas de cuantización: los pesos en safetensors pueden convertirse a GGUF u otros formatos para medir la degradación de cada variante bajo cuantización, aunque el repositorio no documenta cuantizaciones oficiales.
-- Docencia y formación en entrenamiento de LLMs: el cruce factorial de optimizadores con metadatos completos sirve como ejemplo práctico de diseño experimental reproducible en el entrenamiento de modelos de lenguaje.
-- Integración en pipelines de transformers: al ser compatible con `AutoModelForCausalLM.from_pretrained(repo, subfolder=sub)`, puede cargarse en scripts de evaluación o generación existentes sin cambios de API.
+- Estudio comparativo de optimizadores: usar los cuatro modelos para medir si Muon frente a AdamW produce diferencias en la ejecución del algoritmo aprendido frente a la memorización, manteniendo constantes fuente y bloque de datos.
+- Evaluación de reenlazado de variables en investigación: el modelo permite probar si un modelo ajustado ejecuta la regla TwoHop o recupera memorias cuando se intercambian los nombres entrenados entre roles.
+- Reproducción de experimentos de learning rate: cada subcarpeta documenta su tasa de aprendizaje y `EXPORT.json`, lo que facilita reproducir curvas de precisión por paso.
+- Análisis de memorización frente a generalización: los pares "Seen" y "Rebind" sirven para cuantificar cuánto depende el modelo de la memoria de los nombres de entrenamiento.
+- Validación de infraestructura de entrenamiento con Muon: los modelos pueden usarse como referencia para comprobar implementaciones propias de Muon (momentum Nesterov, Newton–Schulz) en un régimen pequeño y controlado.
+- Benchmarking de pipelines de evaluación con `transformers`: carga mediante `AutoModelForCausalLM` y `AutoTokenizer` con subcarpetas, útil para pruebas de integración de flujos de evaluación con decodificación greedy y sin token BOS.
+- Docencia y formación sobre artefactos de investigación: ejemplo reproducible de modelos pequeños (799,6M) con configuración, tokenizador y registro de hiperparámetros completo.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la información disponible.
+No se han publicado resultados de benchmarks en la información disponible. La model card indica que la evaluación sigue el apéndice "Control Tasks" del artículo y que los resultados por paso se publican en el paper y en el dataset de registros de evaluación (`WUrbane/rebindeval-results`), pero los números concretos no están incluidos en la información proporcionada.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia en fp16/bf16: aproximadamente 1,1-1,3 GB para los pesos de un modelo de 520M (2 bytes por parámetro), más memoria para activaciones y caché KV según la longitud de contexto (no documentada).
-- VRAM estimada en cuantización de 8 bits: aproximadamente 550-650 MB de pesos; en 4 bits, aproximadamente 300-400 MB de pesos.
-- GPU recomendadas: el entrenamiento se realizó en A100 con precisión tf32; para inferencia, cualquier GPU con al menos 2-4 GB de VRAM debería ser suficiente en fp16, aunque no hay datos oficiales.
-- Cabe en GPU de consumo: previsiblemente sí en tarjetas como RTX 3060, RTX 4060, RTX 4090 o superiores, dado el tamaño de 520M, aunque no se documenta oficialmente.
-- Opciones de despliegue: transformers (documentado en la model card); vLLM, llama.cpp, Ollama o TGI no están documentados, aunque al ser un CausalLM estándar en safetensors podría convertirse a GGUF para llama.cpp.
-- Latencia y throughput estimados: no disponibles.
-- Nota sobre el repositorio: el tamaño total de 12,8 GB corresponde a las cuatro variantes completas más sus ficheros asociados, no a un único modelo.
+- VRAM estimada para inferencia en FP32 (precisión indicada por el autor): alrededor de 3,2 GB solo para pesos (799,6M × 4 bytes), más overhead de activaciones y caché KV para prompts de hasta 1.024 tokens.
+- El modelo se probó en entrenamiento con NVIDIA H100, H200, A100 y A800; el autor no indica GPU concretas de inferencia.
+- Por tamaño (799,6M), cabe en GPU de consumo como RTX 4090, RTX 3090 o similares con 24 GB en FP32; en FP16/BF16 el autor no publica una configuración validada.
+- Opciones de despliegue: carga nativa con `transformers` (`AutoModelForCausalLM`, `AutoTokenizer`) mediante `subfolder`; no se documenta soporte para vLLM, llama.cpp, Ollama ni TGI.
+- Latencia y throughput estimados: no disponibles. La generación de referencia usa decodificación greedy y `max_new_tokens=256`.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Licencia | Disponibilidad | Notas |
+| Modelo | Parámetros | Contexto | Enfoque | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| TwoHop 520m (este) | ~520M | No disponible | No disponible | Hugging Face (WUrbane/twohop-520m) | 4 variantes de ajuste fino con AdamW/Muon; enfoque experimental |
-| Qwen2.5-0.5B | ~500M | 32K (según versión) | Apache 2.0 (versión base) | Hugging Face | Modelo instructivo ampliamente documentado |
-| SmolLM2-360M | ~360M | 8K | Apache 2.0 | Hugging Face | Modelo pequeño con benchmarks publicados |
-| Pythia-410M | ~410M | 2K | Apache 2.0 | Hugging Face | Modelo de investigación con checkpoints intermedios |
+| WUrbane/twohop-520m | 799,6M totales (536,9M sin embeddings) | Prompts ≤ 1.024; objetivo ≤ 768 | Modelo de investigación de tarea sintética | base-model-terms (`other`) | Hugging Face, 4 modelos en subcarpetas |
+| OptimizerStudy/adamw_520m_4 | ~520M | No disponible | Checkpoint preentrenado (fuente AdamW) | No disponible | Hugging Face |
+| OptimizerStudy/muon_520m_4 | ~520M | No disponible | Checkpoint preentrenado (fuente Muon) | No disponible | Hugging Face |
+| Llama 3.2 1B | ~1,24B | 128K | Modelo de propósito general | Llama 3.2 Community License | Hugging Face |
 
-La comparación con alternativas de tamaño similar es aproximada: TwoHop 520m no publica contexto, licencia ni benchmarks, por lo que la comparación de rendimiento no es posible. Su rasgo diferencial es el diseño experimental con optimizadores Muon y AdamW, no sus capacidades de producción.
+Los dos checkpoints base comparten arquitectura y se usan como fuente de los cuatro modelos ajustados, por lo que la comparación con ellos es metodológica, no de tarea. No se dispone de otros modelos comparables en la documentación analizada.
 
 ## Limitaciones y advertencias
 
-- Licencia no disponible: no se puede confirmar si el uso comercial está permitido; debe consultarse al autor antes de cualquier despliegue en producción.
-- Idiomas soportados no documentados: no se puede asumir cobertura multilingüe ni calidad en castellano.
-- Longitud de contexto no documentada: limita el diseño de aplicaciones que dependan de ventanas largas.
-- Sin benchmarks publicados: no hay evidencia cuantitativa de calidad en tareas de razonamiento, código o matemáticas.
-- Repositorio de investigación: el propósito declarado es el estudio de optimizadores; no es un modelo instructivo ni alineado para uso conversacional.
-- Riesgo de alucinación: al no haber datos de alineación (RLHF/DPO) documentados, el riesgo de generación de contenido incorrecto es alto en uso directo.
-- Sin cuantizaciones oficiales: cualquier conversión a GGUF o cuantización debe validarse por el usuario.
-- Tamaño del repositorio (12,8 GB) y estructura en subcarpetas: requiere cargar explícitamente el parámetro `subfolder` para seleccionar la variante; un uso incorrecto puede descargar o cargar la variante equivocada.
-- Metadatos incompletos en Hugging Face: pipeline no disponible, 0 descargas y 0 likes en el momento de la consulta, lo que indica ausencia de validación comunitaria.
+- Es un modelo de investigación especializado en la tarea sintética TwoHop; no está destinado a uso general ni a producción fuera del experimento.
+- Los prompts durante el entrenamiento tienen hasta 1.024 tokens y los objetivos hasta 768, con una longitud máxima de secuencia de 2.048; la ventana de contexto efectiva no se ha caracterizado más allá de esos valores.
+- Solo inglés y solo el formato exacto de los prompts de TwoHop descrito en el apéndice "Control Tasks".
+- Entrenamiento no determinista: según la model card, reentrenar una configuración puede mover la precisión de un mismo modelo varios puntos.
+- No se han publicado resultados de benchmarks en la documentación disponible; cualquier comparación de rendimiento debe tomarse del artículo y del dataset de registros de evaluación.
+- Licencia `other` con nombre `base-model-terms`: las condiciones de uso comercial dependen de los términos del modelo base, que no se detallan en la informasi\ón listada proporcionada. Debe revisarse antes de cualquier uso fuera de investigación.
+- Los datos de entrenamiento son sintéticos y generados por reglas; el modelo no ha sido validado frente a sesgos del mundo real ni a alucinaciones en dominios abiertos.
+- No se documentan soporte de tool calling, agentes, visión ni cuantizaciones oficiales; cualquier integración en producción requeriría validación adicional.
 
 ## Enlaces
 
-- Repositorio en Hugging Face: https://huggingface.co/WUrbane/twohop-520m
-- Modelos base referenciados en la model card (no verificados en la búsqueda): `OptimizerStudy/adamw_*` y `OptimizerStudy/muon_*` en Hugging Face
-- No se han encontrado papers, blogs, repositorios de código ni demos adicionales en la información disponible.
+- Modelo en Hugging Face: https://huggingface.co/WUrbane/twohop-520m
+- Página del proyecto RebindEval: https://wenbinwang12.github.io/RebindEval/
+- Código en GitHub: https://github.com/WenbinWang12/RebindEval
+- Colección de modelos RebindEval: https://huggingface.co/collections/WUrbane/rebindeval-models-6b02e99f64daa99e5a95a36a
+- Dataset de registros de evaluación: https://huggingface.co/datasets/WUrbane/rebindeval-results
+- Modelo base (fuente AdamW): https://huggingface.co/OptimizerStudy/adamw_520m_4
+- Modelo base (fuente Muon): https://huggingface.co/OptimizerStudy/muon_520m_4

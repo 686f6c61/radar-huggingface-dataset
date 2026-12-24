@@ -2,100 +2,112 @@
 
 ## Resumen
 
-Apex-Qwen4-35B-A3B-MLX es la version cuantizada en formato MLX, pensada para Apple Silicon, del modelo Apex-Qwen4-35B-A3B desarrollado por Karl (`unreal36`). El modelo base es un transformer de arquitectura MoE (Mixture of Experts) de 35.000 millones de parametros totales con aproximadamente 3.000 millones de parametros activos por token, e incorpora capacidades de vision-lenguaje y razonamiento. Esta variante MLX preserva los pesos nativos de vision de Qwen4VL y se ofrece en dos precisiones: 4-bit (4,594 bpw, 30 GB) y 8-bit (8,560 bpw, 56 GB).
+Apex-Qwen4-35B-A3B-MLX es la version cuantizada en formato MLX del modelo Apex-Qwen4-35B-A3B, desarrollado por Karl (usuario unreal36 en Hugging Face). Se trata de una arquitectura MoE (Mixture of Experts) de 35.000 millones de parametros totales y 3.000 millones de parametros activos, con capacidades de vision-lenguaje y razonamiento, disenada para ejecutarse en Apple Silicon (Mac con chips de la serie M).
 
-El problema que resuelve es permitir la ejecucion local de un modelo MoE de gran tamano con vision y razonamiento en equipos Apple Silicon con memoria unificada, evitando la dependencia de GPUs dedicadas. Su relevancia radica en la combinacion de una ventana de contexto de 128.000 tokens (con 100% en la prueba NIAH a 128K), capacidades de vision para tareas GUI y un rendimiento competitivo en benchmarks de razonamiento y codigo, todo bajo licencia Apache 2.0.
+El repositorio publica dos variantes: una cuantizacion de 4 bits a 4,594 bits por peso (30 GB) y otra de 8 bits a 8,560 bits por peso (56 GB), ambas convertidas mediante la libreria mlx-vlm conservando los pesos nativos de vision de Qwen4VL. El modelo base esta etiquetado con los terminos qwen4, moe, vision-language y reasoning, y su model card cita resultados de referencia como GPQA Diamond (79,80 %), ScreenSpot GUI Vision (73,75 %) o una ventana de contexto de 128K con rendimiento del 100 % en NIAH.
+
+Resulta relevante porque permite ejecutar localmente un modelo MoE multimodal de 35B en hardware Apple Silicon con cuantizaciones de 4 y 8 bits, manteniendo la torre de vision intacta, algo poco frecuente en cuantizaciones comunitarias de modelos MoE de esta escala. La licencia Apache 2.0 facilita el uso comercial y la redistribucion.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer MoE (Mixture of Experts) con modulo de vision |
-| Parametros totales | 35B (segun el nombre del modelo) |
-| Parametros activos | 3B (segun el nombre del modelo) |
-| Longitud de contexto | 128K (verificado con 100% en NIAH a 128K) |
-| Tipos de cuantizacion | 4-bit (4,594 bpw) y 8-bit (8,560 bpw) en formato MLX |
-| Idiomas soportados | Ingles (en) |
-| Licencia | Apache 2.0 |
-| Formato de pesos | MLX safetensors (variantes 4bit/ y 8bit/) |
+| Arquitectura | MoE (Mixture of Experts), convertida a formato MLX; incluye torre de vision Qwen4VL |
+| Parametros totales | 35B (35.000 millones, segun nombre del modelo) |
+| Parametros activos | 3B (3.000 millones, segun nombre del modelo) |
+| Longitud de contexto | 128K (cita "128K NIAH: 100%") |
+| Tipos de cuantizacion | 4-bit (4,594 bpw) y 8-bit (8,560 bpw) |
+| Idiomas soportados | en |
+| Licencia | apache-2.0 |
+| Formato de pesos | safetensors (MLX), 92,0 GB de repositorio por las dos variantes |
+| Libreria | mlx / mlx-vlm |
+| Modelo base | unreal36/Apex-Qwen4-35B-A3B |
 
 ## Arquitectura y entrenamiento
 
-El modelo sigue una arquitectura transformer con capas MoE, con 35.000 millones de parametros totales y aproximadamente 3.000 millones activos por token, lo que reduce el coste computacional por inferencia frente a un modelo denso equivalente. Incluye un modulo de vision-lenguaje (pesos nativos Qwen4VL preservados en la conversion a MLX), lo que permite procesar imagenes junto con texto. La variante MLX se ha convertido mediante `mlx-vlm`.
+El modelo sigue una arquitectura MoE con 35B de parametros totales y 3B activos por token, lo que reduce el coste de inferencia frente a un modelo denso del mismo tamano. El repositorio MLX corresponde a una conversion cuantizada del modelo base Apex-Qwen4-35B-A3B, realizada con mlx-vlm, conservando los pesos nativos de la torre de vision Qwen4VL. Las dos variantes disponibles son 4-bit a 4,594 bpw (30 GB) y 8-bit a 8,560 bpw (56 GB).
 
-No se ha proporcionado informacion sobre el numero de tokens de entrenamiento, la composicion del dataset ni si se aplicaron tecnicas de RLHF o DPO. El modelo base es un fine-tune de `unreal36/Apex-Qwen4-35B-A3B`, segun los metadatos de Hugging Face. Existe tambien una variante "Abliterated" (sin censura) del modelo base.
+No se dispone de informacion sobre el numero de tokens de entrenamiento, la composicion del dataset, ni si se aplicaron tecnicas de RLHF, DPO o un modo de razonamiento extendido. Tampoco se detalla si hubo decodificacion especulativa u otras optimizaciones de inferencia embebidas. La cuantizacion MLX aplica cuantizacion lineal por bloques (el parametro bpw indica bits por peso efectivos) y mantiene la torre de vision intacta en ambos formatos.
 
 ## Capacidades
 
-- Generacion de texto y razonamiento avanzado (GPQA Diamond 79,80%, MMLU-Pro 79,93%).
-- Resolucion de problemas matematicos (AIME 2025 56,67%, MATH-500 68,00%).
-- Generacion de codigo (MBPP+ 78,57%), incluyendo algoritmos complejos como un matcher de regex con programacion dinamica.
-- Vision-lenguaje: comprension de imagenes y tareas de interfaz grafica (ScreenSpot GUI 73,75%).
-- Razonamiento multi-paso y modo de razonamiento (etiquetas think segun los tags `reasoning`).
-- Ventana de contexto larga de 128K tokens con recuperacion precisa (100% en NIAH a 128K).
-- Soporte de tool calling / function calling: no disponible en la informacion proporcionada.
-- Capacidades multilingues: solo ingles declarado.
+- Generacion de texto y razonamiento en ingles.
+- Razonamiento matematico avanzado (referencia AIME 2025: 56,67 %).
+- Generacion de codigo, con apoyo a patrones de programacion dinamica, regex y algoritmos (MBPP+: 78,57 %).
+- Vision-lenguaje: procesamiento de imagenes y captura de pantalla con la torre Qwen4VL (ScreenSpot GUI Vision: 73,75 %).
+- Comprension de contexto largo hasta 128K tokens (NIAH 100 %).
+- Capacidad de razonamiento de multiples pasos (etiquetada como reasoning).
+- Soporte de tool calling / function calling: no confirmado en la informacion proporcionada.
+- Capacidades multilingues: el tag de idioma es solo en, por lo que no se garantiza soporte fuera del ingles.
+- Capacidad de agente de interfaz grafica: detectada en la referencia ScreenSpot (grounding y click de elementos GUI).
 
 ## Casos de uso
 
-- Automatizacion de tareas GUI en macOS: el modelo puede analizar capturas de pantalla e identificar elementos de interfaz gracias a su modulo de vision (ScreenSpot 73,75%), integrándose en scripts de automatizacion local en Apple Silicon.
-- Asistencia de programacion en local: con MBPP+ de 78,57% y capacidad de generar codigo complejo, puede usarse como copiloto offline en un MacBook Pro con 48-64 GB de memoria unificada mediante la variante 4-bit.
-- Analisis de documentos largos: la ventana de 128K tokens con recuperacion del 100% en NIAH permite resumir o consultar contratos, informes tecnicos o bases de codigo extensas sin truncar el contexto.
-- Razonamiento cientifico y matematico asistido: con GPQA Diamond de 79,80% y AIME 2025 de 56,67%, es adecuado para resolver problemas de fisica, quimica y matematicas en entornos de investigacion sin conexion.
-- Procesamiento de imagenes con preguntas en lenguaje natural: la preservacion de pesos de vision Qwen4VL permite describir imagenes, extraer texto de capturas o responder preguntas sobre diagramas tecnicos.
-- Prototipado de agentes de razonamiento multi-paso: el modo de razonamiento y la ventana larga facilitan cadenas de pensamiento extendidas para tareas de planificacion, siempre que se ejecute en memoria unificada suficiente (96-192 GB para 8-bit).
-- Desarrollo de aplicaciones MLX nativas: al estar en formato MLX, se integra directamente en el ecosistema de Apple (mlx-vlm) para pipelines de inferencia en dispositivos Apple Silicon.
+- Automatizacion de interfaces graficas en Mac: el modelo puede analizar capturas de pantalla con Qwen4VL y localizar botones o campos (ScreenSpot: 73,75 %) para construir agentes GUI locales en Apple Silicon.
+- Asistente de programacion en local: gracias a la arquitectura MoE 35B/3B activos y al soporte de regex/algoritmos, se puede usar en editores de codigo para generacion y depuracion en estaciones de trabajo Mac sin enviar codigo a la nube.
+- Razonamiento matematico asistido: la referencia de AIME 2025 (56,67 %) y MATH-500 (68,00 %) lo hacen apto para tutoria o validacion en dominios cuantitativos, siempre con verificacion humana.
+- Analisis de documentos largos en ingles: la ventana de 128K con 100 % en NIAH permite resumir informes, analisis de contratos o tickets extensos en un Mac Studio de memoria unificada de 48-64 GB.
+- Prototipado multimodal en investigacion: la conservacion de la torre de vision Qwen4VL y el formato MLX permiten a investigadores experimentar con prompts visuales en local sin dependencias cloud.
+- Agente de escritorio con vision (RPA moderno): integracion de capturas y acciones en un flujo de automatizacion sobre macOS, aprovisionando 30 GB o 56 GB de memoria unificada segun la precision requerida.
+- Generacion de codigo en pipelines internos (CI local): las dos variantes publicadas podrian invocarse mediante scripts Python sobre mlx-vlm para revisiones de codigo, siempre que el entorno de ejecucion sea Apple Silicon.
 
 ## Benchmarks y rendimiento
 
-Los resultados publicados en la model card (heredados del repositorio flagship):
+Los resultados citados provienen de la model card y remiten al repositorio principal `unreal36/Apex-Qwen4-35B-A3B`. No se indica el harness ni el conjunto de referencia exacto contra el que se calculan las variaciones.
 
-| Benchmark | Resultado | Mejora frente al base |
-|---|---|---|
-| GPQA Diamond | 79,80% | +5,56% |
-| ScreenSpot GUI Vision | 73,75% | +18,75% |
-| AIME 2025 | 56,67% | +6,67% |
-| MBPP+ | 78,57% | +1,85% |
-| MATH-500 | 68,00% | +1,60% |
-| MMLU-Pro | 79,93% | +0,68% |
-| 128K NIAH | 100% | no disponible |
+| Benchmark | Resultado | Diferencia indicada |
+|---|---:|---:|
+| GPQA Diamond | 79,80 % | +5,56 % |
+| ScreenSpot GUI Vision | 73,75 % | +18,75 % |
+| AIME 2025 | 56,67 % | +6,67 % |
+| MBPP+ | 78,57 % | +1,85 % |
+| MATH-500 | 68,00 % | +1,60 % |
+| MMLU-Pro | 79,93 % | +0,68 % |
+| 128K NIAH | 100 % | no indicado |
 
-No se han publicado resultados de benchmarks especificos para la variante MLX cuantizada (4-bit y 8-bit); los datos corresponden al modelo base en BF16.
+No se han publicado resultados especificos para la variante MLX cuantizada en la informacion disponible; el autor remite al repositorio del modelo base BF16. No se especifica la comparativa de referencia ("+X %" frente a que modelo) ni los hiperparametros de evaluacion.
 
 ## Requisitos de hardware
 
-- VRAM / memoria unificada para inferencia: 30 GB para la variante 4-bit y 56 GB para la 8-bit (tamanos de carpeta indicados en la model card).
-- GPU recomendadas: Apple Silicon con memoria unificada; la model card recomienda Mac Studio o MacBook Pro con 48-64 GB para 4-bit y 96-192 GB para 8-bit.
-- No es compatible con GPUs NVIDIA/AMD en su formato MLX; para esas plataformas existen las variantes GGUF y FP8 del modelo base.
-- Opciones de despliegue: `mlx-vlm` (libreria oficial indicada en la model card, con `python -m mlx_vlm.generate`). No se mencionan vLLM, llama.cpp, Ollama ni TGI para esta variante MLX.
-- Latencia y throughput estimados: no disponible.
+- VRAM/memoria unificada estimada: 30 GB para 4-bit (4,594 bpw) y 56 GB para 8-bit (8,560 bpw), segun el propio repo.
+- Mac recomendados: 4-bit en Mac Studio o MacBook Pro con 48-64 GB de memoria unificada; 8-bit en Mac Studio o MacBook Pro con 96-192 GB.
+- No cabe en GPU consumer con 24 GB (RTX 4090, RTX 3090) en estas cuantizaciones: 4-bit requiriria al menos ~30 GB de VRAM. Para ese hardware habria que recurrir a la version GGUF de menor precision del repo hermano.
+- Despliegue: mlx-vlm (recomendado por el autor, con ejemplo `python -m mlx_vlm.generate`), huggingface-cli para descarga selectiva por subcarpeta (`--include "4bit/*"` o `"8bit/*"`).
+- Otras variantes del modelo base: FP8 para vLLM/SGLang, GGUF para llama.cpp/Ollama/LM Studio, BF16 y `.basalt` para Blackwell (repositorios enlazados en la seccion de enlaces).
+- Latencia y throughput estimados: no disponibles en la informacion proporcionada.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Licencia | Disponibilidad |
-|---|---|---|---|---|
-| Apex-Qwen4-35B-A3B-MLX | 35B totales / 3B activos (MoE) | 128K | Apache 2.0 | MLX (Apple Silicon) |
-| Apex-Qwen4-35B-A3B (BF16) | 35B totales / 3B activos (MoE) | 128K | Apache 2.0 | Safetensors BF16 |
-| Apex-Qwen4-35B-A3B-GGUF | 35B totales / 3B activos (MoE) | 128K | Apache 2.0 | GGUF (llama.cpp/Ollama/LM Studio) |
-| Apex-Qwen4-35B-A3B-FP8 | 35B totales / 3B activos (MoE) | 128K | Apache 2.0 | FP8 (vLLM/SGLang) |
+No se han aportado comparativas detalladas con modelos como Qwen2.5-VL, Mixtral o DeepSeek-V2 en la informacion disponible. Se indica lo siguiente a partir de los datos publicos:
 
-Las alternativas comparables en la informacion disponible son las otras variantes del mismo modelo base, diferenciadas por formato y plataforma de despliegue. No se dispone de datos de modelos de terceros con la misma arquitectura para comparar rendimiento.
+| Modelo | Parametros | Contexto | Licencia | Disponibilidad MLX |
+|---|---|---|---|---|
+| Apex-Qwen4-35B-A3B-MLX (este) | MoE 35B / 3B activos | 128K | Apache 2.0 | Si (4-bit y 8-bit) |
+| Apex-Qwen4-35B-A3B (BF16 base) | MoE 35B / 3B activos | 128K | Apache 2.0 | No (BF16) |
+| Apex-Qwen4-35B-A3B-GGUF | MoE 35B / 3B activos | 128K | Apache 2.0 | No (GGUF) |
+| Apex-Qwen4-35B-A3B-FP8 | MoE 35B / 3B activos | 128K | Apache 2.0 | No (FP8) |
+| Apex-Qwen4-35B-A3B-Abliterated | MoE 35B / 3B activos | 128K | Apache 2.0 | No indicado |
+
+Comparativa con modelos de otras familias: no disponible en la informacion proporcionada.
 
 ## Limitaciones y advertencias
 
-- Solo soporta ingles; no se declaran capacidades multilingues.
-- Riesgo de alucinacion inherente a los modelos de lenguaje; no se proporcionan datos especificos de tasas de alucinacion.
-- La cuantizacion 4-bit puede degradar ligeramente la precision frente a BF16; no se han publicado benchmarks de la variante MLX cuantizada.
-- Requiere hardware Apple Silicon con memoria unificada elevada (48 GB minimo recomendado para 4-bit, 96 GB para 8-bit), lo que excluye la mayoria de equipos consumer.
-- Licencia Apache 2.0: permite uso comercial, pero conviene revisar las condiciones del modelo base Qwen4 subyacente.
-- El repositorio tiene 0 descargas y 0 likes en el momento de la consulta; es un modelo reciente sin validacion comunitaria extensa.
-- Existe una variante "Abliterated" del modelo base que elimina mecanismos de rechazo; no confundir con esta version.
-- No hay informacion sobre tool calling, function calling ni soporte de agentes en la model card.
+- El tag de idioma es solo `en`; el soporte en castellano u otros idiomas no esta garantizado.
+- Modelo publicado por un autor comunitario (`unreal36`) con 0 descargas y 1 like: no hay evidencia publica de validacion independiente mas alla de los benchmarks del autor.
+- Los incrementos porcentuales de los benchmarks ("+5,56 %", "+18,75 %", etc.) no especifican el modelo de referencia ni el harness, por lo que deben interpretarse con cautela.
+- El modelo es una cuantizacion de otro modelo; las prestaciones numericas del repo base (BF16) no son directamente extrapolables a 4-bit u 8-bit.
+- Sesgos: no se detalla la composicion del dataset ni filtros, por lo que se recomienda auditar antes de uso en produccion con colectivos sensibles.
+- Riesgo de alucinacion tipico de los modelos MoE de razonamiento: aplicar verificacion en codigo y matematicas en produccion.
+- Uso comercial permitido por Apache 2.0, pero el modelo base podria tener condiciones adicionales derivadas de Qwen4VL; revisar las licencias del modelo base antes de distribuir.
+- `lang: en` y `pipeline: no disponible`: no clasificado por la libreria como tarea especifica; el consumidor debe fijar la configuracion via mlx-vlm.
+- Requisitos de memoria altos (30-56 GB): inviable en MacBook Air o configuraciones basicas de memoria unificada.
+- No hay informacion sobre modo de razonamiento extendido, etiquetas `think` o tool calling en el repositorio MLX, aunque el tag `reasoning` aparezca en el modelo base.
 
 ## Enlaces
 
-- Repositorio Hugging Face: https://huggingface.co/unreal36/Apex-Qwen4-35B-A3B-MLX
-- Modelo base (BF16, benchmarks completos): https://huggingface.co/unreal36/Apex-Qwen4-35B-A3B
-- Variante FP8 (vLLM / SGLang): https://huggingface.co/unreal36/Apex-Qwen4-35B-A3B-FP8
-- Variante GGUF (llama.cpp / Ollama / LM Studio): https://huggingface.co/unreal36/Apex-Qwen4-35B-A3B-GGUF
+- Repositorio principal (MLX): https://huggingface.co/unreal36/Apex-Qwen4-35B-A3B-MLX
+- Modelo base (BF16 + benchmarks completos): https://huggingface.co/unreal36/Apex-Qwen4-35B-A3B
+- Version FP8 (vLLM / SGLang): https://huggingface.co/unreal36/Apex-Qwen4-35B-A3B-FP8
+- Version GGUF (llama.cpp / Ollama / LM Studio): https://huggingface.co/unreal36/Apex-Qwen4-35B-A3B-GGUF
 - Variante Abliterated: https://huggingface.co/unreal36/Apex-Qwen4-35B-A3B-Abliterated
+- Libreria mlx-vlm: https://github.com/Blaizzy/mlx-vlm

@@ -2,48 +2,49 @@
 
 ## Resumen
 
-szl-triage-qwen3.5-0.8b-lora-study5 es un artefacto publicado en Hugging Face por SZLHOLDINGS bajo el paraguas de su "estate" interno de modelos. Segun la model card, se trata de un adaptador LoRA (libreria `peft`) construido sobre el modelo base `unsloth/Qwen3.5-0.8B`, orientado a tareas de triaje y tooling dentro del dominio inmobiliario ("estate", "szl-estate"). El identificador y las etiquetas sugieren un experimento de estudio (study5) dentro de una linea de trabajo mas amplia.
+`szl-triage-qwen3.5-0.8b-lora-study5` es un repositorio publicado por la organizacion SZLHOLDINGS en Hugging Face que, segun la auditoria recogida en su propia model card (fechada el 21 de diciembre de 2026), **no contiene pesos de modelo**. El repositorio aloja 10 ficheros con un total de 641 161 bytes, todos ellos scripts, recibos y material de trazabilidad; ninguna de esas entradas son ficheros de pesos. El nombre sugiere un adaptador LoRA de triaje ("triage") entrenado sobre el modelo base `unsloth/Qwen3.5-0.8B`, pero los pesos de ese hipotetico adaptador no estan en este namespace.
 
-El dato mas relevante es que la propia model card, generada por una auditoria interna del estate (LAP105, 2026-12-06), clasifica el repositorio como "TRAINING / STUDY KIT (scripts and receipts, not a standalone model)" y confirma que, tras una auditoria recursiva del arbol de ficheros, no se encontraron ficheros de pesos en el repositorio. El tamano del repo es de 0.0 GB y hay 10 ficheros en total, ninguno de ellos un peso de modelo.
+El repositorio se clasifica a si mismo como "TRAINING / STUDY KIT (scripts and receipts, not a standalone model)" y aparece etiquetado con `szl-kind:card-only`, lo que confirma que es un artefacto documental y de linaje dentro del ecosistema interno de SZLHOLDINGS, no un modelo descargable. La libreria declarada es `peft`, coherente con la intencion declarada de publicar un adaptador LoRA, y la licencia indicada es Apache 2.0.
 
-Por tanto, esta ficha describe un artefacto de linaje y trazabilidad mas que un modelo desplegable: no hay pesos publicados, no hay benchmarks, no hay datos de entrenamiento declarados y no se especifican idiomas. Cualquier evaluacion practica del modelo requiere acceso al modelo base Qwen3.5-0.8B y a los scripts de entrenamiento que, segun la card, acompanan al repositorio.
+Su relevancia practica es limitada para desarrolladores externos: el repositorio registra 0 descargas y 0 likes en el momento de la consulta, y el propio autor senala que cero descargas es lo esperado para repositorios de linaje, herramientas e historicos. Cualquier evaluacion tecnica del modelo debe remitirse al modelo base (`unsloth/Qwen3.5-0.8B`) o a la ubicacion real de los pesos, que no se indica en la informacion disponible.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | LoRA (adaptador PEFT) sobre transformer denso Qwen3.5-0.8B; arquitectura del adaptador no detallada |
-| Parametros totales | no disponible (modelo base: 0.8B; el adaptador LoRA no declara rango ni numero de parametros) |
-| Parametros activos | no aplica (no es MoE) |
-| Longitud de contexto | no disponible (heredada del modelo base Qwen3.5-0.8B, no declarada en la card) |
-| Tipos de cuantizacion | no disponible (no se publican pesos) |
+| Arquitectura | no disponible (el repositorio no contiene pesos; el modelo base declarado es `unsloth/Qwen3.5-0.8B`) |
+| Parametros totales | no disponible (el identificador sugiere 0.8B para el modelo base, no verificado en este repositorio) |
+| Parametros activos | no disponible |
+| Longitud de contexto | no disponible |
+| Tipos de cuantizacion | no disponible |
 | Idiomas soportados | no disponible |
-| Licencia | apache-2.0 |
-| Formato de pesos | no disponible; la card indica explicitamente "Model weight files: none found (recursive tree audit)" |
+| Licencia | Apache 2.0 |
+| Formato de pesos | ninguno; el repositorio no contiene ficheros de pesos (10 ficheros, 641 161 bytes en total) |
 
 ## Arquitectura y entrenamiento
 
-El artefacto es un adaptador LoRA gestionado con la libreria `peft`, pensado para ajustar el modelo base `unsloth/Qwen3.5-0.8B`. No se especifican en la informacion disponible el rango del adaptador, el alpha, los modulos objetivo ni el numero de parametros entrenables. Tampoco se detalla la composicion del dataset de entrenamiento, el numero de tokens vistos, ni si se aplicaron tecnicas de alineacion como RLHF o DPO.
+No hay informacion disponible sobre la arquitectura efectiva del artefacto: la auditoria recursiva del arbol del repositorio no encontro ningun fichero de pesos, por lo que no es posible inspeccionar capas, dimensiones, tipo de atencion ni configuracion. La unica referencia arquitectonica es indirecta: el campo de modelo base apunta a `unsloth/Qwen3.5-0.8B`, y la libreria declarada es `peft`, lo que es consistente con un adaptador LoRA de rango bajo sobre ese modelo base, pero ninguno de esos dos hechos se puede verificar desde el contenido del repositorio.
 
-La model card describe el repositorio como un "study kit" que contiene scripts y recibos ("receipts") de entrenamiento, no un modelo autonomo. La auditoria interna cita 10 ficheros en el repositorio y ningun fichero de pesos, lo que es coherente con un artefacto de linaje y trazabilidad dentro de una doctrina de gobernanza de procedencia ("measured truth doctrine") propia del estate SZLHOLDINGS. No hay innovaciones tecnicas documentadas (decodificacion especulativa, atencion lineal, etc.) en la informacion proporcionada.
+Tampoco se documentan datos de entrenamiento: no se indica numero de tokens, composicion del dataset, ni si hubo etapas de RLHF, DPO o similar. La model card se limita a describir el estado del repositorio (kit de estudio y scripts) y a remitir a recibos de auditoria interna alojados en `SZLHOLDINGS/wave-logs`, rutas `mesh/2026-12-06/ouroboros/lap105-model-audit/` y `mesh/2026-12-21/org-model-audit/`. No se han encontrado innovaciones tecnicas descritas (decodificacion especulativa, atencion lineal, thinking mode u otras) en la informacion proporcionada.
 
 ## Capacidades
 
-- No hay evidencias publicadas de capacidades funcionales del adaptador: al no existir pesos en el repositorio, no es posible verificar ninguna capacidad de forma directa.
-- Por herencia del modelo base Qwen3.5-0.8B se presupone generacion de texto, pero esta ficha no puede confirmar razonamiento, codigo, matematicas ni capacidades multilingues concretas.
-- Soporte de tool calling / function calling: no disponible. Las etiquetas "tooling" y "triage" sugieren un uso orientado a herramientas, pero no se documenta ningun esquema de llamadas a funciones.
+- No se puede confirmar ninguna capacidad funcional del modelo, porque el repositorio no contiene pesos ni configuracion ejecutable.
+- Generacion de texto: no verificable; el pipeline declarado en metadatos es `text-generation`, pero es un campo de catalogo, no una comprobacion de inferencia.
+- Razonamiento, codigo y matematicas: no disponibles.
+- Tool calling / function calling: no disponible, aunque los tags del repositorio incluyen `tooling`, que describe la naturaleza del repositorio, no una capacidad del modelo.
 - Soporte de agentes y razonamiento multi-paso: no disponible.
-- Capacidades multilingues: no disponible (el campo de idiomas no esta declarado).
-- Capacidades especiales (modo thinking, vision, audio): no disponible.
+- Capacidades multilingues: no disponibles (el campo de idiomas figura como no disponible).
+- Capacidades especiales (vision, audio, modo de razonamiento con etiquetas think): no disponibles.
 
 ## Casos de uso
 
-- Triaje de solicitudes en el dominio inmobiliario: el nombre del artefacto y la etiqueta "triage" apuntan a la clasificacion y enrutado de peticiones dentro de un flujo de gestion de propiedades; requeriria reconstruir el adaptador a partir de los scripts del repositorio y del modelo base.
-- Auditoria de linaje de modelos: el repositorio sirve como recibo de procedencia dentro del estate SZLHOLDINGS, util para trazabilidad interna y para verificar que artefactos se entrenaron, cuando y con que base.
-- Reproduccion de experimentos de estudio: los scripts y recibos permiten reproducir el entrenamiento LoRA (study5) sobre Qwen3.5-0.8B en un entorno controlado.
-- Pruebas de integracion de tooling: la etiqueta "tooling" sugiere uso como banco de pruebas para pipelines de herramientas, aunque no se documenta el esquema.
-- Formacion interna y evaluacion de doctrina de gobernanza: util para equipos que necesiten entender el formato de auditoria LAP105 aplicado a modelos.
-- Punto de partida para un adaptador propio: un equipo puede tomar los hiperparametros y scripts del kit como referencia para entrenar su propio LoRA de triaje sobre el mismo modelo base.
+- Auditoria de linaje de modelos: el repositorio sirve como registro verificable de que existio un trabajo de estudio denominado `study5` sobre un modelo base Qwen3.5-0.8B, con recibos fechados el 6 y el 21 de diciembre de 2026. Se usaria consultando los ficheros de auditoria y las rutas de `wave-logs` para reconstruir la procedencia.
+- Trazabilidad de gobernanza interna: los campos `szl-audit:2026-12-21` y `szl-kind:card-only` permiten a la organizacion clasificar el artefacto dentro de su scorecard de gobernanza y distinguirlo de repositorios con pesos reales.
+- Plantilla de model card unificada: el texto de la card sirve como ejemplo reproducible de como la auditoria LAP105 reescribe tarjetas obsoletas o placeholder conservando el contenido original debajo.
+- Referencia de nomenclatura para adaptadores LoRA: el nombre del repositorio documenta una convencion (`<organizacion>/<tarea>-<modelo-base>-lora-<estudio>`) que puede reutilizarse al publicar adaptadores reales en otros espacios.
+- Base para localizar el artefacto real: al declarar explicitamente que los pesos no estan en este namespace, el repositorio evita que un desarrollador externo lo confunda con un modelo descargable y le redirige a buscar el modelo base `unsloth/Qwen3.5-0.8B`.
+- Punto de partida para reproducir el estudio: los 10 ficheros de scripts y recibos permitirian, en principio, reconstruir el procedimiento de entrenamiento del adaptador si se dispusiera del dataset y del entorno interno, aunque no se documenta ninguno de los dos en la informacion disponible.
 
 ## Benchmarks y rendimiento
 
@@ -51,30 +52,39 @@ No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible para el adaptador; para el modelo base Qwen3.5-0.8B, en cuantizacion de 4 bits cabria en GPUs consumer de 4-6 GB, pero este dato no se confirma en la informacion proporcionada.
-- GPU recomendadas: no disponibles.
-- Compatibilidad con GPU consumer: no confirmada; depende del modelo base, no del adaptador (que no tiene pesos publicados).
-- Opciones de despliegue: no disponibles. La libreria declarada es `peft`, lo que implicaria cargar el adaptador junto al modelo base con Hugging Face Transformers; no se documenta soporte para vLLM, llama.cpp, Ollama ni TGI.
+- VRAM para inferencia: no aplicable; el repositorio no contiene pesos que puedan cargarse.
+- GPU recomendadas: no disponible. Como referencia no verificada, un modelo de 0.8B en precision de 16 bits ocuparia del orden de 1.6 GB solo en pesos, pero ese calculo corresponde al modelo base declarado, no a este repositorio.
+- Encaje en GPU de consumo: no aplicable a este repositorio; no hay ficheros de pesos que cargar.
+- Opciones de despliegue: no disponibles. No se indica compatibilidad con vLLM, llama.cpp, Ollama ni TGI, y sin pesos ni configuracion no es posible validarla.
 - Latencia y throughput: no disponibles.
 
 ## Comparativa con modelos similares
 
-No disponible. No se han identificado en la informacion proporcionada modelos comparables de la misma categoria (adaptadores LoRA de triaje inmobiliario sobre Qwen3.5-0.8B), y el artefacto no publica pesos que permitan una comparacion objetiva.
+| Modelo | Parametros | Contexto | Licencia | Disponibilidad de pesos | Observaciones |
+|---|---|---|---|---|---|
+| `SZLHOLDINGS/szl-triage-qwen3.5-0.8b-lora-study5` | no disponible (nombre sugiere 0.8B) | no disponible | Apache 2.0 | Ninguna; 0 ficheros de pesos | Kit de estudio y recibos; 10 ficheros, 641 161 bytes |
+| `unsloth/Qwen3.5-0.8B` (modelo base declarado) | no disponible en la informacion proporcionada | no disponible | no disponible | No verificado en esta busqueda | Modelo base al que apunta el campo de metadatos |
+| Alternativas de ~0.8B con licencia permisiva | no disponible | no disponible | no disponible | no disponible | No se dispone de datos verificados para comparar |
+
+La comparativa con alternativas de la misma categoria no se puede completar con datos de la informacion proporcionada: no se han consultado benchmarks ni fichas de otros modelos de ~0.8B.
 
 ## Limitaciones y advertencias
 
-- El repositorio no contiene ficheros de pesos: no es un modelo desplegable tal cual, sino un kit de estudio con scripts y recibos.
-- Cero descargas y cero likes en el momento de la auditoria; la card indica que esto es esperado para artefactos internos de linaje, pero implica ausencia de validacion externa.
-- No se declaran idiomas soportados, por lo que no se puede garantizar calidad en castellano ni en ningun otro idioma.
-- No se documentan sesgos conocidos, riesgo de alucinacion ni evaluaciones de seguridad.
-- La licencia apache-2.0 permite uso comercial del artefacto, pero el modelo base Qwen3.5-0.8B tiene su propia licencia que debe verificarse por separado antes de produccion.
-- El adaptador esta etiquetado como "study" y "training": no hay evidencia de que haya superado una fase de validacion para uso en produccion.
-- La fecha de creacion (2026-11-26) y la de auditoria (2026-12-06) son posteriores a la fecha actual de redaccion de esta ficha; conviene tratar las marcas temporales con cautela.
-- No se especifican hiperparametros del LoRA (rango, alpha, modulos objetivo), lo que dificulta la reproducibilidad sin inspeccionar los scripts del repositorio.
+- Ausencia total de pesos: la auditoria del 21 de diciembre de 2026 confirma que no existe ningun fichero de pesos en el arbol recursivo del repositorio. No es desplegable ni ejecutable.
+- Riesgo de confusion por el nombre: el identificador incluye `qwen3.5-0.8b-lora`, lo que puede llevar a un desarrollador a asumir que descarga un adaptador funcional; la card advierte explicitamente de lo contrario.
+- Cero descargas y cero likes: coherente con un artefacto interno de linaje, pero indica ausencia de validacion externa o uso comunitario.
+- Idiomas no disponibles: no se documenta cobertura linguistica alguna.
+- Sesgos conocidos: no disponibles; sin pesos ni datos de entrenamiento no es posible evaluar sesgos.
+- Riesgo de alucinacion: no evaluable en este repositorio; cualquier afirmacion sobre el comportamiento del supuesto adaptador carece de respaldo.
+- Restricciones de licencia: la licencia declarada es Apache 2.0, permisiva para uso comercial, pero al no existir pesos la licencia no habilita ningun uso de inferencia sobre este artefacto.
+- Gobernanza propietaria: la card remite a un scorecard interno y a rutas de `wave-logs` en el espacio de nombres de SZLHOLDINGS; esos recibos pueden no ser accesibles publicamente.
+- Fechas y nombres futuros: la informacion incluye identificadores y auditorias fechados en diciembre de 2026 y una referencia a Qwen3.5, elementos que deben verificarse contra las fuentes oficiales antes de citarlos en documentacion tecnica.
+- Metadatos de catalogo no verificados: el pipeline `text-generation` y el tag `tooling` provienen de campos declarativos y no de una ejecucion real del modelo.
 
 ## Enlaces
 
-- Hugging Face: https://huggingface.co/SZLHOLDINGS/szl-triage-qwen3.5-0.8b-lora-study5
-- Modelo base: https://huggingface.co/unsloth/Qwen3.5-0.8B
-- Recibos de auditoria (referenciados en la card): SZLHOLDINGS/wave-logs, ruta mesh/2026-12-06/ouroboros/lap105-model-audit/ (no se proporciona URL directa)
-- Paper, blog, repositorio o demo adicionales: no disponibles en la informacion proporcionada.
+- Repositorio en Hugging Face: https://huggingface.co/SZLHOLDINGS/szl-triage-qwen3.5-0.8b-lora-study5
+- Modelo base declarado: https://huggingface.co/unsloth/Qwen3.5-0.8B
+- Indice del estate: https://huggingface.co/datasets/SZLHOLDINGS/commander-bridge
+- Repositorio de codigo de la organizacion: https://github.com/szl-holdings
+- Recibos de auditoria (referenciados en la card, no verificados): `SZLHOLDINGS/wave-logs`, rutas `mesh/2026-12-21/org-model-audit/` y `mesh/2026-12-06/ouroboros/lap105-model-audit/`

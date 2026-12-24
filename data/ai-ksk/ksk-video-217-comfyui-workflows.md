@@ -2,51 +2,53 @@
 
 ## Resumen
 
-`AI-KSK/ksk-video-217-comfyui-workflows` no es un modelo de lenguaje en sentido estricto, sino un repositorio de flujos de trabajo (workflows) para ComfyUI publicados por el usuario AI-KSK como material complementario de un episodio de video tutorial. El repositorio recoge las notas y los grafos JSON de tres pipelines de edicion y generacion de video e imagen: un repintado local guiado por referencia con LTX 2.3 (R2V), un pseudo character swap basado en IC-LoRA que preserva el lip-sync, y una sustitucion de imagen fija con mascara usando Qwen Image Edit 2511.
+AI-KSK/ksk-video-217-comfyui-workflows no es un modelo de pesos, sino un repositorio de flujos de trabajo (workflows) de ComfyUI publicados por AI-KSK como notas del episodio 217 de su serie de tutoriales. Contiene dos grafos JSON, uno de ellos con 208 nodos y otro con 57 (265 en total), que orquestan modelos de terceros para dos tareas de vídeo e imagen: repintado local guiado por referencia con LTX 2.3 R2V y sustitución de personaje con Qwen 2511 (Qwen-Image-Edit 2511) sobre imagen fija con máscara, más un IC-LoRA de intercambio "pseudo" de personaje con sincronización labial.
 
-El interes practico del repo es que documenta la composicion exacta de nodos, checkpoints, LoRAs y parametros de muestreo de cada grafo, lo que resulta util para reproducir los resultados o adaptarlos a otros proyectos. Los modelos subyacentes son LTX 2.3 (un transformer de video de 22B en variante destilada) y Qwen Image Edit 2511, ambos ejecutados en cuantizacion fp8 dentro de ComfyUI.
+El interés del repositorio está en la configuración concreta: parámetros, cadenas de nodos, ajustes de carga de LoRA y documentación de lo que falló en la ejecución real, más una imagen de portada extraída de la propia tirada. No incluye pesos (tamaño del repo: 0,0 GB): los grafos referencian ficheros de terceros como LTX-2.3 (pila de vídeo de ~19-22B con codificador de texto Gemma-3), Qwen-Image-Edit-2511, Qwen 2.5 VL 7B, Qwen3.5 9B (GGUF Q8_0) y VAEs/upscalers asociados, todos bajo sus propias licencias.
 
-Conviene subrayar que el propio autor describe el LoRA de repintado R2V como "basicamente funcional" y no terminado, con solo 3.000 pasos de entrenamiento, y que el pseudo swap carece de mascara y solo aplica guia global. El repositorio pesa 0.0 GB, no tiene descargas ni likes en el momento de la consulta, y su licencia es "other" sin terminos detallados en la model card.
+Es relevante para desarrolladores que ya trabajan con ComfyUI y quieren reproducir o adaptar una tubería de edición de vídeo por regiones e intercambio de personajes sin reescribir el grafo desde cero. Toda la documentación está en inglés y el autor declara explícitamente que no ha entrenado ni redistribuye los modelos base.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | No es un modelo unico: workflows de ComfyUI sobre LTX 2.3 (transformer de video, 22B, variante destilada) y Qwen Image Edit 2511 |
-| Parametros totales | 22B en el UNET LTX 2.3 (`ltx-2.3-22b-distilled_transformer_only_fp8_input_scaled_v3`); parametros de Qwen 2511 no disponibles |
+| Arquitectura | no disponible (repositorio de grafos ComfyUI que orquestan modelos de terceros: pila de vídeo LTX-2 y Qwen-Image-Edit) |
+| Parametros totales | no disponible (los grafos referencian pesos de terceros de ~19-22B para LTX-2.3, ~9B para Qwen3.5 GGUF y ~7B para Qwen 2.5 VL) |
 | Parametros activos | no disponible |
-| Longitud de contexto | no disponible (no aplica a workflows de difusion; latente de video 960x544x121 en el grafo de pseudo swap) |
-| Tipos de cuantizacion | fp8 (e4m3fn y fp8mixed) en los checkpoints y en el text encoder Gemma 3 12B; bf16 en VAE y text projection |
+| Longitud de contexto | no disponible |
+| Tipos de cuantizacion | no disponible para el repositorio; los grafos referencian pesos bf16, fp8 (fp8_e4m3fn, fp8_scaled, fp8mixed) y GGUF Q8_0 |
 | Idiomas soportados | en |
-| Licencia | other (terminos no detallados en la model card) |
-| Formato de pesos | JSON de workflows de ComfyUI; los pesos referenciados son checkpoints y LoRAs (safetensors) cargados externamente |
+| Licencia | other (los contenidos del repositorio: Apache-2.0 según la model card; los modelos referenciados, bajo sus propios términos) |
+| Formato de pesos | no aplica al repositorio (0,0 GB); los ficheros referenciados son .safetensors y .gguf, más los grafos en JSON de ComfyUI |
 
 ## Arquitectura y entrenamiento
 
-El repositorio no entrena ningun modelo propio: agrupa tres grafos de ComfyUI que orquestan modelos de terceros. El primer grafo (208 nodos) usa el UNET `ltx-2.3-22b-distilled_transformer_only_fp8_input_scaled_v3` junto con un LoRA VBVR y el LoRA `ltx23_inpaint_masked_r2v_rank32_v1_3000steps` a fuerza 1.0 para repintado local guiado por referencia. El segundo (98 nodos) parte del checkpoint `ltx-2.3-distilled` y combina un LoRA distil-384 a 0.7, Reasoning_V1 a 1.0 y un ic-lora motion-track-control a 1.0, con latente de 960x544x121, para un pseudo character swap sin mascara. El tercero (57 nodos) emplea `qwen_image_edit_2511_fp8mixed` con un LoRA Lightning de 4 pasos y un KSampler configurado a 4 pasos, CFG 1, sampler euler y scheduler sgm_uniform.
+El repositorio no entrena ni publica modelos: es un conjunto de dos grafos de ComfyUI. El primero, `LTX 2.3 参考引导局部重绘工作流.json` (208 nodos), usa LTX 2.3 R2V con un LoRA de inpainting enmascarado (`ltx23_inpaint_masked_r2v_rank32_v1_3000steps.safetensors`, rank 32, 3000 pasos) y el transformer destilado `ltx-2.3-22b-distilled_transformer_only_fp8_input_scaled_v3.safetensors`, junto con VAE de audio y vídeo en bf16, upscaler espacial x2 y proyección de texto bf16. El segundo, `Qwen 2511 局部角色替换工作流.json` (57 nodos), usa Qwen-Image-Edit-2511 en fp8mixed con su VAE para reemplazar una región enmascarada de una imagen fija.
 
-Los tres grafos comparten un doble CLIP compuesto por `gemma_3_12B_it_fp8_e4m3fn` y `ltx-2.3_text_projection_bf16` (ltxv), el VAE `LTX23_video_vae_bf16` y el upscaler `ltx-2.3-spatial-upscaler-x2-1.1`. No se documentan datos de entrenamiento, numero de tokens, composicion del dataset ni procesos de RLHF o DPO, ya que son modelos preentrenados de terceros reutilizados mediante LoRAs.
+La composición de nodos documentada incluye 58 `GetNode`, 33 `SetNode`, 16 `PreviewImage`, 6 `Note`, 6 `VHS_VideoCombine`, 6 `LoadImage` y 3 nodos cargadores de LoRA. Entre las capacidades de la tubería figuran sincronización labial guiada por audio, una etapa dedicada de upscale y restauración, repintado enmascarado y ensamblado a MP4 mediante VideoHelperSuite. No hay información sobre datos de entrenamiento, RLHF/DPO ni sobre innovaciones de los modelos base, ya que el autor no los entrenó.
 
 ## Capacidades
 
-- Repintado local de video guiado por referencia (R2V) con mascara: permite sustituir una region concreta de un clip manteniendo el resto intacto.
-- Pseudo character swap sobre video con preservacion del lip-sync mediante IC-LoRA de control de movimiento.
-- Edicion de imagen fija con mascara y sustitucion de personaje usando Qwen Image Edit 2511 en 4 pasos.
-- Conservacion del audio codificado a traves del nodo `Set Latent Noise Mask`, incluso despues del upscale espacial x2.
-- Upscaling espacial integrado mediante `ltx-2.3-spatial-upscaler-x2-1.1`.
-- Flujo de dos pasadas de render (una tercera degrada la salida, segun el autor).
-- Convencion especifica del LoRA R2V: la region a reemplazar debe pintarse como bloques rosas.
-- No se documentan capacidades de tool calling, agentes, razonamiento multi-paso ni multilingue mas alla del ingles.
+- Repintado local de vídeo guiado por imagen de referencia (LTX 2.3 R2V) sobre regiones delimitadas por máscara.
+- Sustitución de personaje en imagen fija mediante Qwen-Image-Edit-2511 con máscara.
+- Intercambio "pseudo" de personaje con IC-LoRA conservando la sincronización labial.
+- Sincronización labial guiada por pista de audio.
+- Etapa de upscale y restauración espacial (upscaler x2 de LTX-2.3).
+- Ensamblado de vídeo MP4 a través de VideoHelperSuite (`VHS_VideoCombine`) y salida de imágenes PNG.
+- Conmutación de adaptadores LoRA sin recablear el grafo (3 nodos cargadores de LoRA).
+- Entradas: una o varias imágenes fijas, vídeo fuente, pista de audio y prompts de texto.
+- Reproducción de resultados fijando la semilla y previsualización de nodos intermedios antes de tiradas largas.
+- No dispone de soporte documentado de tool calling, agentes, razonamiento multi-paso ni multilingüismo más allá del inglés.
 
 ## Casos de uso
 
-- Repintado de producto en video comercial: sustituir un objeto o logotipo en un plano concreto usando el grafo R2V y la mascara de la region pintada en rosa, manteniendo el resto del metraje y el audio original intactos.
-- Prototipado de doblaje con cambio de personaje: el pseudo swap con IC-LoRA conserva el lip-sync, lo que permite sustituir al interprete en un clip hablado sin rehacer la sincronizacion labial.
-- Postproduccion de bajo presupuesto: el flujo de Qwen 2511 en 4 pasos con CFG 1 reduce el coste computacional de la sustitucion de personaje en imagen fija, adecuado para storyboards o keyframes.
-- Iteracion rapida de conceptos: los grafos documentados permiten a un artista reproducir exactamente la configuracion del tutorial y modificarla (fuerza de LoRA, pasos, resolucion) para explorar variantes.
-- Restauracion o correccion de metraje: el repintado local sirve para eliminar elementos no deseados en una region delimitada de un clip sin regenerar el plano completo.
-- Material docente y formacion: el repositorio funciona como referencia reproducible de composicion de nodos, modelos compartidos y parametros de muestreo para cursos de generacion de video con ComfyUI.
-- Integracion en pipelines de produccion creativa: al ser grafos JSON exportables, pueden versionarse y encadenarse con otros nodos de ComfyUI en un estudio pequeno.
+- Edición selectiva de vídeo en producción: repintar un objeto, ropa o fondo en una región concreta de un plano sin regenerar el metraje completo, usando el grafo LTX 2.3 R2V con máscara y referencia.
+- Sustitución de personaje en material de archivo: reemplazar el rostro o el cuerpo de un actor en una imagen fija con máscara mediante Qwen-Image-Edit-2511 y después reinyectar la pista en la tubería de vídeo.
+- Doblaje multilingüe con conservación de movimiento labial: combinar el IC-LoRA de intercambio con la sincronización labial guiada por audio para que la nueva voz mantenga la articulación.
+- Restauración y mejora de resolución de clips: aplicar la etapa de upscale/restore y el ensamblado MP4 de VideoHelperSuite a material de baja resolución.
+- Prototipado rápido de efectos en estudio: iterar sobre una sola etapa del grafo re-ejecutando únicamente el nodo que falla, aprovechando la estructura encadenada de los grafos.
+- Base para equipos que migran a ComfyUI: usar los 265 nodos como plantilla de cableado y ajustes validados en una ejecución real, evitando reconstruir la cadena de VAEs, LoRA y proyección de texto.
+- Generación reproducible de material: fijar la semilla y comparar resultados con la imagen de portada incluida, que es un fotograma de la tirada registrada.
 
 ## Benchmarks y rendimiento
 
@@ -54,36 +56,46 @@ No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada: no disponible de forma explicita; el uso de fp8 en un UNET de 22B y de un text encoder Gemma 3 12B sugiere requisitos elevados, pero no se detallan cifras.
-- GPU recomendadas: no disponible. Por el tamano de los modelos implicados (22B en fp8), es razonable esperar GPUs de datacenter (A100, H100) o consumer de gama alta con suficiente VRAM, aunque el autor no lo especifica.
-- Cabe en consumer GPU: no disponible.
-- Opciones de despliegue: ComfyUI como entorno principal; los grafos se ejecutan como workflows JSON. Tambien se ofrecen espejos en RunningHub y ModelScope para ejecucion en la nube.
-- Latencia y throughput: no disponible.
+- VRAM estimada: no disponible. La model card indica que el tiempo de ejecución depende de GPU, resolución, número de pasos y ajustes de offload, y que no publica tiempos de reloj.
+- Los grafos cargan simultáneamente pesos de ~19-22B en fp8 (LTX-2.3 transformer destilado), un codificador de texto Gemma-3 de 12B en fp8_e4m3fn, Qwen-Image-Edit-2511 en fp8mixed y un GGUF Q8_0 de 9B, además de VAEs y upscaler, por lo que el espacio de memoria agregado es alto; no se proporciona una cifra oficial.
+- GPU recomendadas: no disponibles.
+- Encaje en GPU de consumo: no disponible.
+- Opciones de despliegue: ComfyUI (compilación reciente) con nodos nativos LTX-2, ComfyUI-VideoHelperSuite, ComfyUI-KJNodes, ComfyUI-TTP tile tools, ComfyUI-Easy-Use, rgthree-comfy y ComfyUI-LayerStyle. No se mencionan vLLM, llama.cpp ni TGI, aunque los grafos referencian un GGUF de Qwen3.5-9B que sugiere carga por un nodo compatible con GGUF dentro de ComfyUI.
+- Latencia y throughput: no disponibles.
+- Existe una copia ejecutable en RunningHub (tres enlaces) para quien no quiera desplegar el entorno local.
 
 ## Comparativa con modelos similares
 
-No disponible. El repositorio no es un modelo comparable directamente con otros; agrupa workflows sobre LTX 2.3 y Qwen Image Edit 2511, y no se proporcionan datos de rendimiento ni alternativas equivalentes en la informacion disponible.
+No disponible. El elemento publicado no es un modelo, sino un paquete de grafos de ComfyUI, por lo que no existen alternativas directamente comparables en la categoría de modelos. Como referencia de los modelos que orquesta:
+
+| Componente | Rol en el grafo | Datos clave | Licencia |
+|---|---|---|---|
+| LTX 2.3 (pila de vídeo, transformer destilado ~22B) | Repintado y generación de vídeo | Entrada fp8, upscaler x2, VAE de audio y vídeo en bf16 | no disponible (términos del autor) |
+| IC-LoRA de inpainting enmascarado R2V | Módulo de repintado | Rank 32, 3000 pasos | no disponible |
+| Qwen-Image-Edit-2511 | Edición de imagen con máscara | 4 pasos (variante Lightning), fp8mixed | no disponible (términos del autor) |
+| Gemma-3 12B IT | Codificador de texto | fp8_e4m3fn | no disponible |
+| Qwen3.5-9B Uncensored (GGUF Q8_0) + mmproj BF16 | Eje de visión/lenguaje | Cuantización Q8_0, proyección multimodal BF16 | no disponible |
 
 ## Limitaciones y advertencias
 
-- El LoRA de repintado R2V esta a 3.000 pasos de entrenamiento y el autor lo describe como "basicamente funcional", no terminado; la calidad puede ser irregular.
-- El pseudo character swap no usa mascara, por lo que solo aplica guia global y no permite control fino por region.
-- Una tercera pasada de render degrada la salida; el flujo esta disenado para exactamente dos pasadas.
-- El LoRA R2V exige pintar la region a reemplazar como bloques rosas por convencion del dataset de entrenamiento; ignorarlo produce resultados incorrectos.
-- La licencia es "other" y no se detallan los terminos, por lo que el uso comercial no esta claro y requiere contactar con el autor o revisar los terminos de los modelos subyacentes (LTX 2.3 y Qwen Image Edit 2511), que tienen sus propias licencias.
-- Solo se declara soporte de ingles en los metadatos del repositorio.
-- El repositorio tiene 0 descargas y 0 likes, sin validacion de la comunidad.
-- La model card incluye enlaces de afiliado (88API, RunningHub) y promociones; conviene tratarlos como contenido comercial y no como recomendacion tecnica.
-- No se documentan sesgos, tasas de alucinacion ni evaluaciones de calidad objetivas.
+- Los grafos resuelven los pesos por nombre de fichero exacto: si los ficheros locales se renombran o se colocan en otro subdirectorio, los cargadores fallan de forma silenciosa o ruidosa según el nodo.
+- Apilar varios LoRA multiplica su efecto en lugar de mezclarlo; se recomienda cargar un solo movimiento o estilo cada vez.
+- Los resultados dependen del hardware y de la versión de ComfyUI: un grafo que funciona en una compilación puede fallar en otra sin cambios en el JSON.
+- Los modelos referenciados son de terceros y no se redistribuyen; cada uno tiene sus propios términos, que deben revisarse antes de cualquier uso comercial.
+- El repositorio se publica bajo "other" en los metadatos de Hugging Face, aunque la model card indica Apache-2.0 para grafos y notas: conviene verificar qué cubre cada declaración.
+- Sesgos conocidos y riesgo de alucinación: no disponibles para el repositorio; dependen íntegramente de los modelos base usados, que incluyen un GGUF etiquetado como "Uncensored".
+- La documentación está únicamente en inglés y los nombres de los grafos están en chino, lo que puede dificultar el mantenimiento.
+- El repositorio no aporta pesos (0,0 GB): sin descargar los modelos citados no es funcional.
+- No hay benchmarks ni mediciones de tiempo; cualquier afirmación de rendimiento sin GPU, resolución y pasos es engañosa.
 
 ## Enlaces
 
-- Hugging Face: https://huggingface.co/AI-KSK/ksk-video-217-comfyui-workflows
-- Video en YouTube: https://www.youtube.com/watch?v=W739JfP4RCI
-- Video en Bilibili: https://www.bilibili.com/video/BV1QrDzBsELY
-- Workflow R2V en RunningHub: https://www.runninghub.ai/post/2072999143364403200?inviteCode=rh-v1111
-- Workflow pseudo character swap en RunningHub: https://www.runninghub.ai/post/2072999144614305792?inviteCode=rh-v1111
-- Workflow Qwen 2511 en RunningHub: https://www.runninghub.ai/post/2072999142835920896?inviteCode=rh-v1111
-- Espejo en ModelScope: https://modelscope.cn/models/Sunjian520/ksk-video-217-comfyui-workflows
-- Recursos del creador en Quark: https://pan.quark.cn/s/20c6f6f8d87b
-- Plataforma 88API (enlace de afiliado): https://88api.ai/sign-up?aff=usx3
+- Repositorio en Hugging Face: https://huggingface.co/AI-KSK/ksk-video-217-comfyui-workflows
+- Tutorial en Bilibili (chino): https://www.bilibili.com/video/BV1QrDzBsELY/
+- Tutorial en YouTube: https://www.youtube.com/watch?v=W739JfP4RCI
+- Copia ejecutable en RunningHub: https://www.runninghub.ai/post/2072999142835920896?inviteCode=rh-v1111
+- Copia ejecutable en RunningHub: https://www.runninghub.ai/post/2072999143364403200?inviteCode=rh-v1111
+- Copia ejecutable en RunningHub: https://www.runninghub.ai/post/2072999144614305792?inviteCode=rh-v1111
+- Paquete en Quark drive: https://pan.quark.cn/s/20c6f6f8d87b
+- Espejo de los grafos en ModelScope: https://modelscope.cn/models/Sunjian520/ksk-video-217-comfyui-workflows
+- Plataforma 88API (enlace de afiliado, según la model card): https://88api.ai/sign-up?aff=usx3

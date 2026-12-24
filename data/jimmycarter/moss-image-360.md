@@ -2,95 +2,101 @@
 
 ## Resumen
 
-`jimmycarter/moss-image-360` es un ajuste fino (finetune) de rango completo de `OpenMOSS-Team/MOSS-Image-Base`, orientado a la generación de panoramas equirectangulares de 360 grados, es decir, imágenes con relación de aspecto 2:1 cuyos bordes izquierdo y derecho deben coincidir de forma continua. El modelo se distribuye como un pipeline de `diffusers` para text-to-image y acepta indicaciones en lenguaje natural del mismo estilo que el modelo base, generando hasta 4096x2048 píxeles.
+`jimmycarter/moss-image-360` es un ajuste fino de rango completo (full-rank finetune) del modelo de difusion texto-a-imagen `OpenMOSS-Team/MOSS-Image-Base`, especializado en la generacion de panoramas equirectangulares de 360 grados: imagenes con relacion de aspecto 2:1 cuyos bordes izquierdo y derecho deben coincidir de forma continua, con resoluciones de hasta 4096x2048. Los prompts son descripciones de escenas en lenguaje natural, en el mismo estilo que acepta la base MOSS-Image, lo que permite reutilizar los flujos de trabajo existentes sin cambiar la formulacion de las instrucciones.
 
-El autor del ajuste es el usuario `jimmycarter` y el modelo se publica bajo licencia Apache 2.0. Se trata de un trabajo en curso: el checkpoint más reciente corresponde a la época 4 (paso 18015), con unos 144.120 ejemplos de entrenamiento procesados. El problema principal que el autor declara abierto es la calidad de la costura de envoltura (wrap seam), el punto donde se unen los bordes izquierdo y derecho del panorama.
+El modelo se publica bajo licencia Apache 2.0, con pesos en safetensors y compatible con la libreria Diffusers (pipeline text-to-image). El repositorio ocupa 51,0 GB y fue creado el 22 de noviembre de 2026, con la ultima actualizacion el 16 de diciembre de 2026. Segun la model card, se trata de un trabajo en curso: el checkpoint publicado corresponde a la epoca 5 (paso 22519), tras unos 180.152 ejemplos de entrenamiento, y la calidad de la costura de union (wrap seam) se declara como el principal problema abierto.
 
-Su relevancia radica en que la generación de panoramas equirectangulares con modelos de difusión genéricos suele producir discontinuidades visibles en la costura; este ajuste intenta especializar un modelo base de imagen en ese formato y resolución, aunque los datos de evaluación publicados son todavía limitados y el propio autor lo califica como trabajo en progreso.
+Su relevancia actual radica en cubrir un hueco poco atendido por los modelos generalistas de difusion: la generacion nativa de panoramicas 360 sin postprocesado de costuras, algo necesario para visores de realidad virtual, entornos inmersivos y fondos de gigapixel para motores 3D. La model card incluye comparativas visuales frente al modelo base con la misma semilla, el mismo prompt y los mismos ajustes de muestreo (50 pasos, CFG 3, shift 5, layer skip 22 en la rama negativa), variando unicamente el transformer.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | No disponible (finetune de rango completo sobre MOSS-Image-Base, pipeline text-to-image de tipo difusión) |
-| Parametros totales | No disponible |
-| Parametros activos | No disponible (no se indica que sea MoE) |
-| Longitud de contexto | No disponible (modelo de imagen; no aplica ventana de contexto de texto) |
-| Tipos de cuantizacion | No disponible |
-| Idiomas soportados | No disponible (las indicaciones de ejemplo están en inglés) |
+| Arquitectura | Modelo de difusion texto-a-imagen tipo transformer (hereda la arquitectura de MOSS-Image-Base); arquitectura exacta no disponible |
+| Parametros totales | no disponible |
+| Parametros activos | no disponible (no se indica que sea MoE) |
+| Longitud de contexto | no disponible (no aplica en sentido estricto; ventana de prompt no especificada) |
+| Resolucion de salida | Hasta 4096x2048, relacion 2:1 (equirectangular 360) |
+| Tipos de cuantizacion | no disponible (pesos publicados en safetensors sin cuantizar; las variantes GGUF/FP8 no estan documentadas) |
+| Idiomas soportados | no disponibles (prompts en lenguaje natural; la model card describe los ejemplos en ingles) |
 | Licencia | Apache 2.0 |
-| Formato de pesos | safetensors (librería diffusers) |
-
-Datos adicionales del repositorio: tamaño del repo de 40,8 GB, 0 descargas y 5 likes en el momento de la consulta, creado el 22 de noviembre de 2026 y actualizado el 10 de diciembre de 2026.
+| Formato de pesos | safetensors (libreria diffusers) |
+| Tamano del repositorio | 51,0 GB |
+| Modelo base | OpenMOSS-Team/MOSS-Image-Base |
+| Tipo de ajuste | Full-rank finetune del transformer (el resto de componentes se mantienen) |
+| Pipeline | text-to-image |
 
 ## Arquitectura y entrenamiento
 
-El modelo es un ajuste fino de rango completo (full-rank finetune) del modelo base `OpenMOSS-Team/MOSS-Image-Base`, que actúa como transformer de difusión dentro de un pipeline `diffusers` de text-to-image. No se detalla en la información disponible la arquitectura interna del transformer (número de bloques, dimensión de atención, mecanismo de condicionamiento textual ni codificador de texto asociado).
+El modelo no introduce una arquitectura nueva: es un ajuste fino de rango completo de `OpenMOSS-Team/MOSS-Image-Base`, un modelo de difusion texto-a-imagen compatible con Diffusers. Segun la model card, en las comparativas solo cambia el transformer entre el modelo base y el finetune, manteniendo identicos la semilla, el prompt, el sampler (50 pasos, CFG 3, shift 5, layer skip 22 en la rama negativa) y el resto del pipeline. No se documentan en la informacion disponible detalles sobre el tipo de atencion, el VAE, el codificador de texto ni la composicion del dataset de la base.
 
-El entrenamiento se ha realizado sobre aproximadamente 144.120 muestras, alcanzando la época 4 en el paso 18015. Los ejemplos de la model card indican que el ajuste se centra en panoramas equirectangulares 2:1 con resolución objetivo de 4096x2048 y en indicaciones descriptivas de escenas en lenguaje natural (naturaleza, urbano, etc.). Las muestras comparativas se generaron con los mismos ajustes de muestreo para el modelo base y el finetune: 50 pasos, CFG 3, shift 5 y negative-branch layer skip 22, variando únicamente el transformer. No se especifican en la información disponible datos sobre composición del dataset, técnicas de RLHF/DPO ni innovaciones técnicas concretas más allá del propio ajuste para el formato panorámico.
+El entrenamiento del finetune se ha realizado sobre imagenes equirectangulares 2:1 (hasta 4096x2048) con prompts de escenas naturales, urbanas y paisajisticas. En el momento de publicar el README se han procesado aproximadamente 180.152 muestras, correspondientes a la epoca 5 (paso 22519). No se especifican en la informacion disponible el numero total de tokens de imagen, la distribucion del dataset, ni si hubo fases de RLHF o DPO; al tratarse de un modelo de difusion, estos mecanismos no son los habituales en su entrenamiento.
+
+La innovacion practica del finetune es el objetivo de continuidad angular: se evalua la calidad de la union con una metrica propia llamada "seam ratio", calculada sobre un recorte de 1024x1024 que lleva los bordes izquierdo y derecho de la panoramica al centro de la ventana. En los ejemplos publicados, esta metrica mejora en algunos casos (por ejemplo, de 12,51 a 2,83 en una escena de lago alpino), pero empeora ligeramente en otros (de 2,16 a 2,27 en un bosque de secuoyas y de 3,31 a 3,54 en un salar al atardecer), lo que confirma que la continuidad del borde sigue siendo un problema abierto.
 
 ## Capacidades
 
-- Generación de texto a imagen (text-to-image) mediante pipeline `diffusers`.
-- Generación de panoramas equirectangulares de 360 grados con relación de aspecto 2:1.
-- Resolución objetivo de hasta 4096x2048 píxeles.
-- Acepta indicaciones descriptivas en lenguaje natural del mismo estilo que MOSS-Image-Base.
-- Capacidad de comparación cualitativa frente al modelo base mediante métrica de "seam ratio" definida por el autor.
-- No se dispone de información sobre soporte de tool calling, agentes, razonamiento multi-paso, visión de entrada, audio ni modo de pensamiento; al ser un modelo de generación de imagen, estas capacidades no aplican o no están documentadas.
-- Capacidades multilingües: no disponibles; los ejemplos publicados están en inglés.
+- Generacion texto-a-imagen de panoramicas equirectangulares de 360 grados en relacion 2:1, hasta 4096x2048.
+- Acepta prompts en lenguaje natural extensos y descriptivos (escena, iluminacion, composicion, objetos), al estilo de MOSS-Image.
+- Control fino del muestreo por parametros del sampler (pasos, CFG, shift, layer skip de la rama negativa), segun los ajustes documentados en las comparativas.
+- Reproducibilidad mediante semilla fija, util para comparar directamente con el modelo base.
+- Compatible con la libreria Diffusers y el pipeline text-to-image.
+- Costuras de union (wrap seam) izquierda-derecha conceptualmente alineadas para visionado en 360, aunque con calidad variable (ver limitaciones).
+- Capacidades de tool calling, agentes, razonamiento multi-paso, vision a la entrada, audio o modo thinking: no disponibles (no es un modelo de lenguaje ni multimodal de entrada; es un generador de imagenes).
 
 ## Casos de uso
 
-- Generación de fondos panorámicos para visores VR y aplicaciones de realidad virtual: el modelo produce imágenes equirectangulares 2:1 de hasta 4096x2048 que pueden cargarse directamente en visores de 360 grados, evitando el recorte o el reescalado que exigen las imágenes estándar.
-- Creación de entornos para videojuegos y simuladores: los panoramas generados sirven como skyboxes o fondos de entorno en motores como Unity o Unreal, donde la continuidad en la costura es crítica para evitar artefactos visibles al rotar la cámara.
-- Prototipado rápido de escenarios para arquitectura y diseño de interiores: permite generar vistas envolventes de espacios (bosques, lagos alpinos, calles urbanas) a partir de descripciones textuales para presentaciones conceptuales.
-- Generación de material para aplicaciones de turismo y patrimonio: descripciones de paisajes o entornos concretos pueden convertirse en panoramas de alta resolución para visores web o aplicaciones móviles.
-- Producción de fondos para experiencias inmersivas y museos virtuales: la resolución 4096x2048 permite cubrir pantallas grandes o proyecciones envolventes con detalle suficiente.
-- Investigación en generación de imágenes con continuidad circular: el modelo y su métrica de seam ratio sirven como base para estudiar y mejorar la coherencia en los bordes de panoramas equirectangulares, comparando directamente con el modelo base.
+- Fondos inmersivos para visores de realidad virtual: el modelo produce directamente panoramicas 2:1 de hasta 4096x2048 que se convierten en esferas equirectangulares para Oculus, Apple Vision Pro o WebXR, evitando el paso de afinado de costuras de panoramicas generadas en plano.
+- Prototipado de entornos para motores 3D: generar cielos equirectangulares (HDRI de apariencia fotografica, no fisicamente calibrados) que se aplican a skyboxes en Unity o Unreal para previsualizar la iluminacion de una escena antes de producir el entorno final.
+- Previsualizacion arquitectonica y de paisajismo: con prompts descriptivos largos (iluminacion, materiales, vegetacion, hora del dia), obtener panoramas del entorno que rodea a una instalacion o recorrido antes de renderizars con motor fisico.
+- Creacion de contenido para plataformas 360 (YouTube VR, Facebook 360): generar panoramas completas que cumplen la relacion 2:1 exigida por las plataformas sin recortes ni estirados manuales.
+- Investigacion en generacion panoramica: el repositorio incluye comparativas sistematicas base frente a finetune con la misma semilla y prompts, y una metrica reproducible (seam ratio) sobre el recorte de union; es un punto de partida documentado para estudiar la continuidad angular en modelos de difusion.
+- Generacion de escenarios de gran formato para narrativa o videojuegos: la resolucion objetivo de 4096x2048 permite fondos de pantalla completos a pantalla panaromica o materiales de fondo para escenas de gran angular sin reescalado.
+- Ajuste adicional o continuacion del finetune: al ser Apache 2.0 y estar en safetensors, se puede partir de este checkpoint para continuar el entrenamiento con datos propios (por ejemplo, mas ejemplos del dominio de interes) o bien integrarlo en pipelines Diffusers existentes.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la información disponible. La model card incluye comparaciones cualitativas entre el modelo base y este finetune mediante la métrica de "seam ratio" (definida por el autor) en varias muestras a 4096x2048. Algunos valores citados en los ejemplos:
+No se han publicado resultados de benchmarks estandarizados (FID, CLIP-score, MMLU, HumanEval, GSM8K ni equivalentes) en la informacion disponible. La unica metrica objetiva documentada es la "seam ratio" sobre recortes de union de 1024x1024, comparando el modelo base con el finetune con la misma semilla, prompt y ajustes de muestreo:
 
-| Muestra | MOSS-Image-Base (seam ratio) | Este finetune (seam ratio) |
-|---|---|---|
-| Redwood trail | 2,16 | 2,10 |
-| Salt flat sunset | 3,31 | 3,31 |
-| Alpine lake jetty | 12,51 | 2,54 |
+| Ejemplo (4096x2048) | Seam ratio MOSS-Image-Base | Seam ratio finetune | Comentario |
+|---|---|---|---|
+| Redwood trail (naturaleza) | 2,16 | 2,27 | Ligeramente peor en el finetune |
+| Salt flat sunset (naturaleza) | 3,31 | 3,54 | Ligeramente peor en el finetune |
+| Alpine lake jetty (naturaleza) | 12,51 | 2,83 | Mejora marcada en el finetune |
+| Tokyo night street (urbano) | no disponible en el extracto | no disponible en el extracto | Ejemplo incluido en la model card sin valores en el fragmento disponible |
 
-No se dispone de resultados de benchmarks estándar (FID, CLIP score, MMLU, HumanEval, etc.) ni de comparaciones cuantitativas con otros modelos de generación panorámica.
+La metrica apenas cubre costura y comparativa visual; no se proporcionan medidas de calidad de la imagen en el resto del fotograma, tiempo de inferencia ni consumo de VRAM.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible de forma explícita. El repositorio ocupa 40,8 GB, lo que sugiere pesos de gran tamaño; la generación a 4096x2048 requiere además memoria adicional para activaciones, por lo que se espera un consumo elevado.
-- GPU recomendadas: no disponibles en la información proporcionada. Por el tamaño del repositorio y la resolución objetivo, se requerirían GPU de gama alta con gran cantidad de VRAM (por ejemplo, A100/H100 o similares), aunque el autor no lo especifica.
-- Compatibilidad con GPU de consumo: no disponible; no se indica si cabe en RTX 4090 u otras GPU de consumo.
-- Opciones de despliegue: pipeline `diffusers` (librería declarada). No se mencionan vLLM, llama.cpp, Ollama ni TGI (no aplican a un modelo de difusión de imagen).
-- Latencia y throughput estimados: no disponibles. Los ajustes de muestreo de los ejemplos (50 pasos, CFG 3, shift 5) indican un coste de inferencia considerable a 4096x2048.
+- VRAM estimada para inferencia: no disponible en la informacion proporcionada. Como referencia orientativa, el repositorio de pesos ocupa 51,0 GB en safetensors, lo que sugiere que la carga completa en precision de publicacion supera con holgura las GPUs de consumo; las cifras exactas por precision y cuantizacion no estan documentadas.
+- GPUs recomendadas: no disponibles. No se indican GPU de referencia (A100, H100, RTX 4090 u otras) ni se documenta si la generacion a 4096x2048 requiere tension de memoria o troceado.
+- ¿Cabe en GPU de consumo? No disponible. Con un repo de 51,0 GB, la carga completa sin cuantizar o sin offload no es viable en GPUs de consumo actuales (24 GB o menos); no se publican variantes cuantizadas (GGUF, FP8) ni comprobaciones en hardware concreto.
+- Opciones de despliegue: Diffusers (es la libreria declarada, con pipeline text-to-image). No se documentan integraciones con vLLM, Ollama, TGI, ComfyUI ni llama.cpp (este ultimo no aplica a un modelo de difusion safetensors).
+- Latencia y throughput estimados: no disponibles. Las pruebas visuales de la model card usan 50 pasos con CFG 3, shift 5 y layer skip 22, pero no se publica tiempo por imagen ni requisitos de memoria en funcion de la resolucion.
 
 ## Comparativa con modelos similares
 
-| Modelo | Tipo | Resolución / formato | Licencia | Disponibilidad |
-|---|---|---|---|---|
-| jimmycarter/moss-image-360 | Finetune text-to-image para panoramas 360 | Hasta 4096x2048, equirectangular 2:1 | Apache 2.0 | Hugging Face (diffusers) |
-| OpenMOSS-Team/MOSS-Image-Base | Modelo base text-to-image | No disponible en la información | No disponible | Hugging Face |
-| Otros modelos de generación panorámica | No disponible | No disponible | No disponible | No disponible |
+| Modelo | Tipo | Resolucion / relacion | Ajuste | Licencia | Disponibilidad |
+|---|---|---|---|---|---|
+| `jimmycarter/moss-image-360` | Difusion texto-a-imagen | Hasta 4096x2048, 2:1 equirectangular | Full-rank finetune sobre MOSS-Image-Base, epoca 5 (paso 22519), 180.152 muestras | Apache 2.0 | Hugging Face (0 descargas, 6 likes en la fecha de la ficha) |
+| `OpenMOSS-Team/MOSS-Image-Base` | Difusion texto-a-imagen | No especificada en la informacion disponible | Modelo base | No disponible en el extracto | Hugging Face; es el modelo base del finetune |
+| Otros generadores panoramicos 360 open source | No disponibles | No disponibles | No aplicable | No aplicable | No se han identificado alternativas concretas en la informacion proporcionada |
 
-La única comparación documentada es frente a su modelo base, MOSS-Image-Base, con resultados cualitativos y de seam ratio que muestran mejoras en algunas muestras (por ejemplo, Alpine lake jetty pasa de 12,51 a 2,54) y empates en otras. No se dispone de información sobre alternativas comparables de la misma categoría.
+La comparativa relevante frente a modelos de la misma familia se reduce al modelo base, del que no se documentan parametros ni contexto en el material disponible. La comparativa publicada en la model card se limita a ejemplos cualitativos con la misma semilla y prompt, y a los valores de seam ratio recogidos en la tabla de benchmarks.
 
 ## Limitaciones y advertencias
 
-- Trabajo en progreso: el autor declara explícitamente que el modelo está en desarrollo y que la calidad de la costura de envoltura (wrap seam) es el principal problema abierto.
-- La métrica de seam ratio es definida por el autor y no constituye un estándar de evaluación; los resultados publicados son cualitativos y limitados a pocas muestras.
-- Riesgo de alucinación visual y artefactos: como modelo de difusión, puede generar detalles inconsistentes, especialmente en la zona de unión de los bordes del panorama.
-- Sesgos conocidos: no disponibles; no se documenta la composición del dataset de entrenamiento ni posibles sesgos geográficos o culturales.
-- Idiomas: no se especifican idiomas soportados; los ejemplos están en inglés, por lo que el rendimiento con indicaciones en castellano no está verificado.
-- Restricciones de licencia: Apache 2.0 permite uso comercial, pero conviene verificar las condiciones del modelo base MOSS-Image-Base, cuya licencia no se detalla en la información disponible.
-- Despliegue en producción: el tamaño del repositorio (40,8 GB) y la resolución objetivo implican requisitos de hardware elevados; no hay datos de latencia ni de estabilidad en producción.
-- No se dispone de información sobre cuantizaciones oficiales ni sobre compatibilidad con herramientas de inferencia optimizadas.
+- Estado de trabajo en curso: la model card indica explicitamente que es un "work in progress"; el checkpoint publicado esta en la epoca 5 (paso 22519) y no consta una version final estable.
+- Costura de union (wrap seam) sin resolver: es el problema abierto declarado por el autor. La seam ratio empeora en dos de los tres ejemplos con cifras publicadas (2,16 a 2,27 y 3,31 a 3,54), y solo mejora claramente en uno (12,51 a 2,83).
+- Sesgos: no se documentan analisis de sesgos en la informacion disponible; al ser un finetune sobre un modelo de difusion general, es previsible que herede sesgos de representacion del modelo base y del dataset de entrenamiento, pero no hay mediciones publicadas.
+- Alucinacion / fidelidad a la instruccion: no hay evaluaciones cuantitativas de fidelidad al prompt (CLIP-score u otras); los prompts de ejemplo son descripciones largas y detalladas, y no se reporta comportamiento con prompts breves, negativos o adversarios.
+- Limitaciones de idioma: los campos de idiomas figuran como no disponibles; los ejemplos de la model card estan en ingles y no se documenta el rendimiento con prompts en castellano u otros idiomas.
+- Restricciones de licencia: Apache 2.0, con uso comercial permitido siempre que se cumplan las condiciones de la licencia (atribucion y conservacion del aviso). El modelo base tambien debe cumplir su propia licencia, no verificada en la informacion proporcionada.
+- Caveats de produccion: no se publican datos de latencia, VRAM ni rendimiento por resolucion, ni variantes cuantizadas; el repositorio de 51,0 GB y la generacion a 4096x2048 implican infraestructura de memoria considerable, pero no cuantificada. El bajo numero de descargas (0) y de likes (6) indica una validacion comunitaria todavia minima.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/jimmycarter/moss-image-360
 - Modelo base: https://huggingface.co/OpenMOSS-Team/MOSS-Image-Base
-- Referencia arXiv citada en los tags: arxiv:2610.23374 (no se dispone de URL verificada en la información proporcionada)
+- Paper asociado (referencia arXiv segun tags): arxiv.org/abs/2610.23374 (no verificado en la informacion disponible)

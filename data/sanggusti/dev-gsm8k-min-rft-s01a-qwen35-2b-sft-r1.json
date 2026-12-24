@@ -51,5 +51,16 @@
   "renamed_to": null,
   "renamed_at": null,
   "benchmarks": [],
-  "sources": []
+  "sources": [
+    {
+      "title": "Models - Hugging Face",
+      "url": "https://huggingface.co/models?other=indonesian-languages",
+      "snippet": "sanggusti/gsm8k-en-s01m_language_medium-qwen35-2b-sft-r1. Text Generation ... sanggusti/dev-gsm8k-min-rft-s01a-qwen35-2b-sft-r1. Text Generation • 2B ..."
+    },
+    {
+      "title": "Text Generation Models - Hugging Face",
+      "url": "https://huggingface.co/models?pipeline_tag=text-generation&p=60&sort=lastModified",
+      "snippet": "Models · sanggusti/dev-gsm8k-su-kto-lr5e6-e3-s01a-qwen35-2b-pref-r1 · sanggusti/dev-gsm8k-su-dpo-sigmoid-lr5e6-e3-s01a-qwen35-2b-pref-r1 · sanggusti/dev-gsm8k-su- ..."
+    }
+  ]
 }

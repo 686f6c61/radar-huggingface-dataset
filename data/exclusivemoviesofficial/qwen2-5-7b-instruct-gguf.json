@@ -5,11 +5,11 @@
   "author": "ExclusiveMoviesOfficial",
   "url": "https://huggingface.co/ExclusiveMoviesOfficial/Qwen2.5-7B-Instruct-GGUF",
   "created_at": "2026-12-07T23:08:43.000Z",
-  "updated_at": "2026-12-15T13:32:58.000Z",
+  "updated_at": "2026-12-24T01:35:14.000Z",
   "license": "apache-2.0",
   "license_family": "oss",
-  "pipeline_tag": null,
-  "library": null,
+  "pipeline_tag": "text-generation",
+  "library": "gguf",
   "languages": [
     "en"
   ],
@@ -17,6 +17,7 @@
     "gguf",
     "llama.cpp",
     "quantized",
+    "text-generation",
     "en",
     "base_model:ExclusiveMoviesOfficial/Qwen2.5-7B-Instruct",
     "base_model:quantized:ExclusiveMoviesOfficial/Qwen2.5-7B-Instruct",
@@ -26,7 +27,7 @@
     "conversational"
   ],
   "likes": 0,
-  "downloads_30d": 1398,
+  "downloads_30d": 1413,
   "trending_score": 0,
   "parameters": 7615616512,
   "parameters_human": "7.62B",

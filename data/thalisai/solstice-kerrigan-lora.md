@@ -2,90 +2,91 @@
 
 ## Resumen
 
-Solstice Kerrigan LoRA es un adaptador LoRA de bajo rango para el modelo generativo de pixel art Solstice 62M, desarrollado por ThalisAI (thalismind). Su funcion es introducir un personaje concreto —Sarah Kerrigan, de la franquicia StarCraft— en el espacio latente del modelo base, de modo que el modelo pueda generar sprites de 32×32 con esa identidad cuando el prompt contiene la cadena de activacion `Sarah Kerrigan`.
+Solstice Kerrigan LoRA (v2) es un adaptador LoRA de bajo rango para generación de sprites y retratos en pixel art de 32×32 del personaje Sarah Kerrigan (StarCraft) sobre el modelo base ThalisAI/solstice-62m-pixel-art, un modelo de difusion de texto a imagen de 62 millones de parametros. Lo desarrolla ThalisAI y resuelve el problema de fijar la identidad visual de un personaje concreto con cinco conjuntos de ropa distinguibles (armadura zerg de Reina de Espadas, traje Ghost, chaqueta militar terran, mono de cuero negro y conjunto con placas de caparazon) manteniendo coherencia entre vistas de cuerpo completo, vistas traseras y retratos.
 
-El adaptador se entrena sobre 182 sprites sinteticos y se distribuye en dos ficheros safetensors (fp32 de rango 16 y una variante bf16 de la mitad de tamano). No es un modelo autonomo: requiere cargar el modelo base Solstice 62M (release d62-1211) y aplicar el LoRA sobre sus pesos, con una fuerza recomendada de 1.0.
+Es relevante ahora porque demuestra un flujo de entrenamiento reproducible con datos 100 % sinteticos (256 sprites generados con Krea 2, 224 de entrenamiento y 32 retenidos) y publica la configuracion completa, lo que permite evaluar el sobreajuste y la deriva del adaptador con metricas concretas. El modelo es muy pequeno y cabe en cualquier GPU de consumo, por lo que resulta util para pipelines de videojuegos retro, prototipado de assets y estudios sobre personalizacion de modelos de difusion de baja escala.
 
-Su relevancia es practica para flujos de generacion de arte pixelado con control fino de identidad y proporciones: dos palabras clave (`game proportions` y `film proportions`) permiten alternar entre estetica de sprite clasico y figura estilizada, y el adaptador solo es compatible con la release d62-1211 del modelo base.
+La versión v2 renombra los ficheros internos a `sarah-kerrigan` y añade vistas traseras y comparativas explicitas frente al modelo base, con instrucciones de prompting y semillas fijas para reproducir los resultados. Se distribuye bajo licencia Apache 2.0 en safetensors (fp32 y bf16) y funciona tanto con el modo Regular como con el modo Turbo del modelo base.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | LoRA (adaptador de bajo rango) sobre el modelo de difusion Solstice 62M |
-| Parametros totales | no disponible (adaptador LoRA de rango 16; el modelo base tiene 62M) |
+| Arquitectura | LoRA (adaptador de bajo rango) sobre modelo de difusion texto-a-imagen Solstice 62M |
+| Parametros totales | no disponible (rango y alpha = 16 en capas de atencion y MLP; el modelo base tiene 62M) |
 | Parametros activos | no aplica (no es MoE) |
-| Longitud de contexto | no aplica (modelo text-to-image; sin ventana de contexto textual) |
-| Tipos de cuantizacion | fp32 y bf16 (ficheros `kerrigan.safetensors` y `kerrigan.bf16.safetensors`) |
-| Idiomas soportados | no disponible (prompts en ingles segun los ejemplos de la model card) |
-| Licencia | Apache 2.0 para los pesos; derechos del personaje sujetos a la seccion "Sources and rights" |
+| Longitud de contexto | no aplica (modelo texto-a-imagen; no se especifica longitud de prompt maxima) |
+| Tipos de cuantizacion | fp32 y bf16 (ficheros `sarah-kerrigan.safetensors` y `sarah-kerrigan.bf16.safetensors`) |
+| Idiomas soportados | no disponible (prompts en ingles en toda la documentacion) |
+| Licencia | Apache 2.0 (los pesos del adaptador; el personaje pertenece a Blizzard Entertainment) |
 | Formato de pesos | safetensors |
 
 ## Arquitectura y entrenamiento
 
-El adaptador es un LoRA de rango 16 en fp32 (con version bf16 equivalente) disenado para inyectarse en los pesos del modelo base Solstice 62M, un modelo text-to-image especializado en sprites de pixel art de 32×32. El entrenamiento se realizo sobre 182 sprites sinteticos del personaje, etiquetados con captions descriptivos que codifican la indumentaria, la pose, el encuadre y la vista.
+El adaptador es un LoRA de rango 16 y alpha 16 aplicado a las capas de atencion y MLP del modelo base Solstice 62M, un modelo de difusion de 62 millones de parametros especializado en pixel art de 32×32. El entrenamiento empleo 256 sprites sinteticos generados con Krea 2: 224 usados para entrenar (70 de ellos retratos) y 32 reservados para validacion. Se aplico un 50 % de preservacion del prior para reducir la deriva sobre prompts ajenos al personaje. La configuracion completa esta publicada en `train-config.json`.
 
-La model card documenta dos innovaciones de control: por un lado, las palabras clave `game proportions` (cabeza grande y cuerpo corto, al estilo de sprites clasicos de videojuego) y `film proportions` (figura esbelta con cabeza pequena) permiten alternar proporciones sin reentrenar; por otro, el adaptador se entreno con captions especificos para cuatro atuendos (armadura zerg de Queen of Blades, traje Ghost, uniforme Terran y mono de cuero negro), de modo que el prompt puede seleccionar la variante mediante vocabulario concreto. No se especifica en la informacion disponible el numero de pasos de entrenamiento, la tasa de aprendizaje ni la composicion exacta del dataset mas alla del recuento de 182 sprites.
+El entrenamiento se detuvo en el paso 1750 de 2000, con una perdida de validacion que bajo de 0.1189 a 0.0815. Sobre 256 sprites ordinarios sin el nombre del personaje, la perdida cambio un +3.78 % respecto al modelo base; el autor aclara explicitamente que esta cifra mide deriva y no parecido. No se documentan tecnicas adicionales como decodificacion especulativa o atencion lineal, ni datos sobre RLHF o DPO, que no aplican a este tipo de adaptador.
 
 ## Capacidades
 
-- Generacion de sprites de pixel art de 32×32 del personaje Sarah Kerrigan en distintas indumentarias (Queen of Blades, Ghost, uniforme Terran, mono de cuero).
-- Control de proporciones mediante palabras clave (`game proportions`, `film proportions`).
-- Control de encuadre: sprites de cuerpo entero y retratos de cabeza y hombros.
-- Control de vista: frontal, tres cuartos, lateral y trasera (con variabilidad por semilla).
-- Generacion de poses y direcciones variables segun la semilla.
-- Activacion por prompt en ingles con la cadena `Sarah Kerrigan`; el modelo base anade automaticamente el prefijo `pixel art, 32px, `.
-- No soporta tool calling, agentes, razonamiento multi-paso ni capacidades multilingues; es un modelo puramente text-to-image.
+- Generacion de sprites en pixel art de 32×32 y retratos del personaje Sarah Kerrigan en cinco conjuntos de ropa distintos.
+- Control de proporciones mediante palabras clave: `game proportions` (cabeza grande, cuerpo corto), `film proportions` (figura mas alta) o ninguna de las dos para retratos.
+- Soporte de vistas de cuerpo completo, retratos de cabeza y hombros, vistas frontales, tres cuartos y traseras.
+- Compatibilidad con los modos Regular y Turbo del modelo base Solstice 62M.
+- Funcionamiento con fuerza de LoRA (strength) ajustable; el autor recomienda partir de 1.0.
+- Prompting en ingles con el nombre `Sarah Kerrigan` al inicio del prompt como palabra de activacion.
+- No dispone de tool calling, razonamiento multi-paso, soporte de agentes ni capacidades multilingues documentadas; es exclusivamente texto-a-imagen.
 
 ## Casos de uso
 
-- Creacion de assets para videojuegos 2D: el adaptador permite generar sprites de un personaje con identidad consistente en distintas vistas (frontal, lateral, trasera) y atuendos, lo que acelera la produccion de hojas de sprites para prototipos o juegos indie.
-- Prototipado rapido de personajes en pixel art: con `game proportions` se obtienen sprites de estetica clasica de 16 bits, utiles para validar direccion de arte antes de encargar arte final a un ilustrador.
-- Generacion de retratos para dialogos o fichas de personaje: los retratos de cabeza y hombros llenan el encuadre y se leen con claridad, adecuados para interfaces de dialogo o pantallas de seleccion.
-- Variaciones de vestuario sobre un mismo personaje: las cuatro indumentarias entrenadas (armadura zerg, traje Ghost, uniforme Terran, mono de cuero) permiten generar un conjunto cohesivo de sprites para distintas escenas o estados del personaje.
-- Integracion en pipelines de ComfyUI: el adaptador se carga con el nodo LoRA de Pixel Art Nodes, lo que facilita incorporarlo a flujos de generacion por lotes con control de semilla y fuerza del adaptador.
-- Experimentacion en investigacion de personalizacion de modelos generativos: al ser un LoRA de rango 16 sobre un modelo base de 62M, sirve como caso de estudio de bajo coste computacional para analizar el efecto de adaptadores de bajo rango en la identidad de personajes generados.
-- Generacion de material de referencia para artistas: los sprites generados pueden usarse como guia visual de proporciones, paleta y silueta antes de la produccion manual.
+- Generacion de assets para videojuegos retro: producir hojas de sprites coherentes de un personaje en 32×32 con cinco variantes de vestuario para Prototipos de RTS o RPG de estilo 16 bits, gracias a que el LoRA mantiene la identidad a traves de outfits y vistas.
+- Prototipado de retratos para dialogos: generar retratos de cabeza y hombros en vista tres cuartos con proporciones consistentes para cajas de dialogo, usando los prompts de retrato documentados en la tabla de outfits.
+- Pruebas de concepto de personajes licenciados o inspirados: evaluar como se comporta un modelo de 62M con un personaje conocido antes de invertir en modelos mayores, con coste de computo minimo.
+- Investigacion sobre personalizacion de modelos de difusion pequenos: reproducir el entrenamiento (224 sprites, rango 16, 50 % de preservacion) y medir la deriva con la metrica del +3.78 % publicada.
+- Integracion en ComfyUI para estudios de arte pixelado: usar el nodo LoRA de Pixel Art Nodes con el adaptador bf16 y comparar resultados con el modelo base mediante semillas fijas.
+- Generacion de comparativas visuales para documentacion o catalogos: aprovechar las vistas traseras y las hojas comparativas incluidas para montar fichas de personaje con varias poses sin reentrenar.
+- Validacion de pipelines de inferencia en GPU de consumo: servir el modelo base con el adaptador en entornos locales para medir latencia y throughput en un caso de 62M parametros.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible.
+No se han publicado resultados de benchmarks en la informacion disponible. La unica metrica publicada es la perdida de validacion del entrenamiento (0.1189 → 0.0815) y la variacion de perdida del +3.78 % sobre 256 sprites sin el nombre del personaje respecto al modelo base, que el autor indica que mide deriva y no parecido.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: entre 1.0 y 1.4 GB de GPU si se usa el codificador de texto `prism-60m` (Solstice Prism 60M) en lugar del codificador por defecto, que esta restringido (gated).
-- GPU recomendadas: cualquier GPU consumer con al menos 2 GB de VRAM efectiva; el modelo base tiene 62M de parametros y el adaptador es de rango 16, por lo que el coste es muy bajo.
-- Cabe en GPU consumer: si, incluidas GPU de gama baja y portatiles con 2-4 GB de VRAM.
-- Opciones de despliegue: script `generate.py` del repositorio de Solstice 62M; nodo LoRA de Pixel Art Nodes para ComfyUI. No se mencionan vLLM, llama.cpp, Ollama ni TGI, que no aplican a un modelo text-to-image de este tipo.
+- VRAM estimada para inferencia: el modelo base tiene 62 millones de parametros (unos 124 MB en fp32 y unos 62 MB en bf16 solo para los pesos); el adaptador LoRA anade una fraccion pequena, por lo que la VRAM total dependera sobre todo del backend de difusion y de la resolucion de 32×32, no disponible como cifra concreta.
+- GPU recomendadas: cualquier GPU moderna; cabe en GPUs de consumo como RTX 3060, RTX 4060 o superiores, dado el tamano de 62M.
+- Cabe en CPU: no se documenta, pero por tamano es viable en inferencia local con PyTorch en CPU, aunque la velocidad no esta medida.
+- Opciones de despliegue: script `generate.py` del repositorio del modelo base, y el nodo LoRA de Pixel Art Nodes para ComfyUI (`github.com/thalismind/comfyui-pixel-art-nodes`).
 - Latencia y throughput estimados: no disponibles en la informacion proporcionada.
+- Formatos de carga: cargar un solo fichero, `sarah-kerrigan.safetensors` (fp32) o `sarah-kerrigan.bf16.safetensors` (bf16, la mitad de tamano).
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Rendimiento | Licencia | Disponibilidad |
+| Modelo | Parametros | Contexto / salida | Funcion | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| Solstice Kerrigan LoRA (este) | LoRA rango 16 sobre base de 62M | no aplica | sin benchmarks publicados | Apache 2.0 (pesos) | Hugging Face, 0 descargas, 0 likes |
-| Solstice 62M (modelo base) | 62M | no aplica | sin benchmarks publicados | no disponible en la informacion | Hugging Face, release d62-1211 |
-| Otros LoRA para Solstice 62M | LoRA de rango variable | no aplica | sin benchmarks publicados | no disponible | listados en Hugging Face bajo `base_model:adapter:ThalisAI/solstice-62m-pixel-art` |
+| Solstice Kerrigan LoRA (v2) | LoRA rango 16 sobre base de 62M | Sprites 32×32 y retratos | Personalizacion de personaje | Apache 2.0 (pesos) | Hugging Face, 0 descargas |
+| Solstice 62M pixel art (base) | 62M | Sprites 32×32 | Texto a pixel art generico | no disponible | Hugging Face, mismo autor |
+| Krea-2 Pixel Art LoRAs | no disponible | no disponible | LoRA de pixel art para Krea 2 | no disponible | Hugging Face, mismo autor |
+| Krea 2 | no disponible | no disponible | Generacion de imagenes usada para datos sinteticos | no disponible | no disponible |
 
-No se dispone de datos de benchmarks ni de comparativas cuantitativas con modelos equivalentes de pixel art en la informacion proporcionada. La comparativa se limita a parametros, licencia y disponibilidad.
+La comparativa se limita a los modelos citados en la model card; no se han encontrado alternativas directas de LoRA de personajes sobre modelos de difusion de 62M en la informacion proporcionada.
 
 ## Limitaciones y advertencias
 
-- El adaptador solo es compatible con los pesos de la release d62-1211 de Solstice 62M; no funciona con otras versiones.
-- En los modelos Turbo del base el efecto puede ser mas fuerte; se recomienda bajar la fuerza del LoRA si sobrepasa el objetivo.
-- A fuerza 0.5 la cabeza tiende a convertirse en una capucha; se recomienda usar fuerza 1.0.
-- Las vistas traseras pueden salir mirando al espectador, y los detalles pequenos pueden variar entre semillas.
-- Se observa deriva en prompts fuera de dominio: en prompts sin `Sarah Kerrigan`, la armadura descrita sin el nombre adquiere rostro humano y pelo suelto, acercandose al personaje; otros prompts (musico, caballero, manzana) muestran cambios menores o pixeles sueltos.
-- Los derechos sobre el personaje Sarah Kerrigan (propiedad de Blizzard Entertainment) no estan cubiertos por la licencia Apache 2.0 de los pesos; la model card remite a la seccion "Sources and rights" para el uso del personaje.
-- El codificador de texto por defecto esta restringido (gated); es necesario usar `prism-60m` para evitar la descarga restringida.
-- El modelo no tiene capacidades de razonamiento, tool calling ni multilingues; los prompts de ejemplo estan en ingles.
-- El repositorio tiene 0 descargas y 0 likes en el momento de la consulta, por lo que no hay evidencia de uso en produccion.
+- Sesgos conocidos: no disponibles en la informacion proporcionada; el conjunto de datos es 100 % sintetico con 224 sprites, por lo que la cobertura de poses y expresiones es limitada.
+- Riesgo de alucinacion: como modelo de difusion texto-a-imagen, puede producir anatomia o armaduras inconsistentes, especialmente en vistas traseras o en outfits menos representados (64 de 224 sprites no son retratos).
+- Limitaciones de contexto e idioma: toda la documentacion y los prompts estan en ingles; no se declaran idiomas soportados. La salida es 32×32, adecuada solo para pixel art de baja resolucion.
+- Restricciones de licencia: la licencia Apache 2.0 se aplica solo a los pesos del adaptador; Sarah Kerrigan es un personaje de StarCraft propiedad de Blizzard Entertainment y el repositorio no esta afiliado ni respaldado por Blizzard. La licencia no otorga derechos sobre el personaje, el nombre ni la imagen. Es especialmente relevante para uso comercial.
+- Uso en produccion: el autor no recomienda el adaptador como sustituto de assets oficiales; los ficheros v2 renombrados a `sarah-kerrigan` obligan a reseleccionar el adaptador en flujos existentes.
+- Dependencias: las licencias de Krea 2 y del pixel-art LoRA de Krea 2 se aplican por separado a esas herramientas; no se uso ningun adaptador de personaje de terceros.
 
 ## Enlaces
 
-- Modelo en Hugging Face: https://huggingface.co/ThalisAI/solstice-kerrigan-lora
-- Modelo base Solstice 62M: https://huggingface.co/ThalisAI/solstice-62m-pixel-art
-- Codificador de texto Solstice Prism 60M: https://huggingface.co/ThalisAI/solstice-prism-60m-t5gemma2b
-- Repositorio del autor (thalismind): https://github.com/thalismind
-- Nodos de ComfyUI para pixel art: https://github.com/thalismind/comfyui-pixel-art-nodes
-- Listado de todos los LoRA para Solstice 62M: https://huggingface.co/models?other=base_model:adapter:ThalisAI/solstice-62m-pixel-art
+- Hugging Face: https://huggingface.co/ThalisAI/solstice-kerrigan-lora
+- Modelo base: https://huggingface.co/ThalisAI/solstice-62m-pixel-art
+- LoRA Atlas: https://thalismind.github.io/solstice-lora-atlas/
+- Embedding Atlas: https://thalismind.github.io/solstice-embedding-atlas/
+- Nodo ComfyUI: https://github.com/thalismind/comfyui-pixel-art-nodes
+- Pixel-art LoRAs de Krea 2: https://huggingface.co/ThalisAI/Krea-2-Pixel-Art-LoRAs
+- Prompts de ejemplo: `prompts.txt` (en el repositorio)
+- Configuracion de entrenamiento: `train-config.json` (en el repositorio)

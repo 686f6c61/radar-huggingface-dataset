@@ -2,101 +2,106 @@
 
 ## Resumen
 
-NanoRelive es un sistema de reconstruccion y renderizado de video interactivo desarrollado por Yue Chen, Xingyu Chen, Kaicheng Yu, Gerard Pons-Moll y Yuliang Xiu, publicado bajo el perfil de Hugging Face `faneggg`. El modelo procesa un video de entrada una sola vez para construir una escena 4D de gaussianas editable y un conjunto de tokens de escena compactos; posteriormente, un refinador de video sintetiza vistas nuevas desde angulos de camara arbitrarios o en instantes de tiempo distintos. Resuelve el problema de la síntesis de vistas novedosas (novel-view synthesis) y la reconstruccion 3D a partir de video monocular, permitiendo "mover la camara despues de grabar" o congelar la accion mientras la camara se desplaza.
+NanoRelive es un modelo de video-to-video orientado a la síntesis de vistas novedosas (novel-view synthesis) y la reconstrucción 3D a partir de video. Lo desarrolla el autor faneggg junto con los investigadores Yue Chen, Xingyu Chen, Kaicheng Yu, Gerard Pons-Moll y Yuliang Xiu, y se publica bajo el identificador faneggg/NanoRelive en Hugging Face, junto al artículo arXiv:2612.27224, código en GitHub y una demo interactiva en navegador con WebGPU.
 
-El checkpoint publicado corresponde a la actualizacion de entrenamiento 12.000 e incluye dos componentes: el constructor de escena (`scene_builder.safetensors`, 468,37 MB, 368 tensores en FP32) y el refinador de video completo (`generator.safetensors`, 6,54 GB, 1.041 tensores en FP32), con un total de 7,01 GB. El refinador sintetiza vistas nuevas en un solo paso de denoising por bloque, apoyandose en vistas renderizadas, referencias locales, tokens de escena e historial generado. La arquitectura combina un backbone de escena inicializado desde LoopViM Stage 4 Conv y un refinador inicializado desde InSpatio-World 1.5, con 30 ramas de atencion sobre tokens de escena.
+El modelo permite "mover la cámara después de grabar": procesa un video una sola vez para construir una escena 4D de gaussianas editable y un conjunto de tokens de escena compactos; después, un refinador de video sintetiza nuevas vistas empleando vistas renderizadas, referencias locales, los tokens de escena y el historial generado en un único paso de denoising por bloque. Es relevante porque combina reconstrucción 3D, edición de objetos y generación de video de forma interactiva, algo poco habitual en los modelos orientados a vídeo publicados hasta ahora.
 
-Es relevante ahora porque ofrece una alternativa practica a los metodos clasicos de reconstruccion 3D y NeRF para video, con inferencia en tiempo real mediante un visor WebGPU y un pipeline offline que genera videos H.264 a 832 x 480.
+El checkpoint publicado corresponde a la actualización de entrenamiento 12.000 e incluye dos ficheros de pesos: `scene_builder.safetensors` (368 tensores FP32, 468,37 MB) y `generator.safetensors` (1.041 tensores FP32, 6,54 GB), con un total de 7,01 GB en el repositorio. La arquitectura del refiner se inicializa desde InSpatio-World 1.5 y la del backbone de escena desde LoopViM Stage 4 Conv.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Hibrida: backbone de escena (LoopViM Stage 4 Conv) + refinador de video (InSpatio-World 1.5) con atencion sobre tokens de escena y representacion 4D gaussiana |
-| Parametros totales | No disponible (el repo indica 368 tensores FP32 en el constructor de escena y 1.041 en el refinador; no se publica el recuento de parametros) |
-| Parametros activos | No aplica (no es MoE) |
+| Arquitectura | Backbone de escena (inicializado desde LoopViM Stage 4 Conv) + refiner de video con atención a tokens de escena (inicializado desde InSpatio-World 1.5), basado en representación de escena 4D gaussiana y autoencoder de video Wan 2.1 tiny (taew2_1, congelado) |
+| Parametros totales | No disponible en número de parámetros; el checkpoint contiene 368 tensores FP32 (scene builder) y 1.041 tensores FP32 (refiner), 7,01 GB en total |
+| Parametros activos | No disponible (no es MoE según la información disponible) |
 | Longitud de contexto | No disponible |
-| Tipos de cuantizacion | No disponible (pesos en FP32; el demo requiere GPU NVIDIA con soporte BF16) |
-| Idiomas soportados | No disponible (modelo video-to-video, no linguistico) |
-| Licencia | `nanorelive-component-terms` (refinador CC BY 4.0 para contribuciones de NanoRelive sobre InSpatio-World 1.5; constructor CC BY-NC 4.0 siguiendo LoopViM; codigo Apache 2.0) |
-| Formato de pesos | safetensors (`scene_builder.safetensors`, `generator.safetensors`) mas `weights.json` con checksums SHA-256; autoencoder externo `taew2_1.pth` (Wan 2.1 tiny autoencoder) |
+| Tipos de cuantizacion | No disponible (los pesos publicados están en FP32; la inferencia de la demo usa BF16) |
+| Idiomas soportados | No disponible (modelo de video, no de texto) |
+| Licencia | Licencia mixta `nanorelive-component-terms`: refiner de video bajo CC BY 4.0 y scene builder bajo CC BY-NC 4.0; el código NanoRelive bajo Apache 2.0 |
+| Formato de pesos | safetensors (FP32); requiere además `weights.json` con tamaños y checksums SHA-256, y el autoencoder `taew2_1.pth` de Wan 2.1 tiny |
 
 ## Arquitectura y entrenamiento
 
-NanoRelive se estructura en dos etapas. Primero, el constructor de escena procesa el video de entrada y genera una escena 4D de gaussianas y un conjunto de tokens de escena. El backbone de escena se inicializa desde LoopViM Stage 4 Conv y el refinador desde InSpatio-World 1.5. El refinador opera con atencion sobre 30 ramas de tokens de escena y sintetiza cada bloque en un unico paso de denoising, condicionado por vistas renderizadas, referencias locales, tokens de escena e historial generado. El autoencoder de video (Wan 2.1 tiny autoencoder, `taew2_1.pth`) permanece congelado durante el entrenamiento.
+NanoRelive combina dos componentes entrenados conjuntamente. El scene builder (backbone de escena afinado y encoder de imagen) procesa el video de entrada y construye una escena 4D de gaussianas editable junto a tokens de escena compactos. El refiner de video, con atención a tokens de escena, sintetiza nuevas vistas empleando vistas renderizadas, referencias locales, los propios tokens de escena y el historial generado, en un único paso de denoising por bloque. El backbone de escena se inicializó desde LoopViM Stage 4 Conv y el refiner desde InSpatio-World 1.5.
 
-El entrenamiento conjunto del constructor de escena y el refinador se realizo sobre 16 GPU NVIDIA H100 durante 12.000 actualizaciones con un batch global de 32 escenas. Se entrenaron el codificador de imagen y las 30 ramas de atencion sobre tokens de escena con supervision de imagen y geometria. El checkpoint seleccionado es el de menor puntuacion media LPIPS-VGG sobre 538 escenas de validacion. No se especifica en la informacion disponible el numero total de tokens de entrenamiento ni la composicion del dataset, ni si se emplearon tecnicas de RLHF o DPO (no aplicables a un modelo de sintesis visual).
+El entrenamiento conjunto se realizó sobre 16 GPU NVIDIA H100 durante 12.000 actualizaciones con un lote global de 32 escenas. Se aplicó supervisión de imagen y geometría al encoder de imagen y a las 30 ramas de atención a tokens de escena; el autoencoder de video permaneció congelado. El checkpoint se seleccionó por la menor puntuación media LPIPS-VGG sobre 538 escenas de validación. No se detallan en la información disponible el número de tokens de entrenamiento, la composición del dataset ni si se empleó RLHF o DPO, algo poco habitual en modelos de video generativo.
 
 ## Capacidades
 
-- Sintesis de vistas novedosas (novel-view synthesis) a partir de video monocular.
-- Reconstruccion 3D/4D implicita mediante gaussianas y tokens de escena.
-- Control temporal: seleccion de instantes del video de entrada (congelar la accion mientras la camara se mueve).
-- Edicion de objetos en 3D dentro de la escena reconstruida.
-- Renderizado offline a video H.264 a 832 x 480.
-- Visor interactivo en navegador con WebGPU para mover la camara y refinar vistas bajo demanda.
-- Comparacion entre renderizado gaussiano y resultado refinado en el mismo instante y punto de vista.
-- Exportacion de grabaciones y MP4 desde el visor.
-- No dispone de capacidades linguisticas, tool calling, agentes ni modo de razonamiento, al no ser un modelo de texto.
+- Síntesis de vistas novedosas en video a partir de un clip grabado, con un único proceso de reconstrucción previo.
+- Reconstrucción 3D y escena 4D editable mediante gaussianas.
+- Renderizado interactivo de la escena desde nuevas cámaras (vista gaussiana en bruto o vista refinada).
+- Control temporal: congelar la acción mientras se mueve la cámara o seleccionar momentos concretos del video.
+- Edición de objetos en 3D y generación de detalles plausibles en superficies no vistas.
+- Refinado de video en un único paso de denoising por bloque, orientado a inferencia en tiempo real.
+- Exportación a MP4 (por ejemplo, videos silenciosos 832 × 480 H.264 en la demo offline).
+- Comparación lado a lado entre el render gaussiano y el resultado refinado en el mismo instante y punto de vista (visor interactivo).
+- Soporte de vision/3D, no de texto; no hay tool calling, function calling, agentes ni capacidades multilingües descritas.
 
 ## Casos de uso
 
-- Reconstruccion 3D de escenas grabadas con camara en mano: el constructor de escena procesa el clip una vez y produce una escena 4D gaussiana editable, util para fotogrametria ligera sin necesidad de multiples pasadas.
-- Efectos visuales y postproduccion: cambiar el angulo de camara despues del rodaje para corregir encuadres o generar planos alternativos sin volver a grabar.
-- Congelado de accion (bullet time): seleccionar un instante concreto con el control temporal y desplazar la camara alrededor del sujeto mientras la accion permanece estatica.
-- Edicion de objetos en video: eliminar o modificar objetos en la escena reconstruida y refinar la vista resultante, con la advertencia de que tras ediciones grandes pueden reaparecer partes del objeto eliminado.
-- Demostraciones interactivas en navegador: el visor WebGPU permite explorar la escena en tiempo real y comparar el render gaussiano con el refinado, adecuado para prototipos y validacion visual.
-- Generacion de datos sinteticos para vision por computador: renderizar vistas novedosas de escenas reales para aumentar datasets de entrenamiento con angulos no observados.
-- Revision de reconstrucciones en pipelines de investigacion: el checkpoint seleccionado por LPIPS-VGG sobre 538 escenas de validacion sirve como referencia reproducible para comparar metodos de novel-view synthesis.
+- **Revisión de grabaciones desde otro ángulo**: reprocesar un video grabado con una sola cámara y generar nuevas vistas para análisis post-producción, aprovechando la escena 4D reconstruida y el refiner de video.
+- **Edición de objetos en post-producción**: eliminar o sustituir objetos de una escena antes de exportar el MP4, ya que la escena reconstruida es editable y el refiner genera detalles plausibles en superficies no visibles.
+- **Congelación de acción ("bullet time" barato)**: seleccionar un instante del clip mediante el control temporal y mover la cámara alrededor, útil en videoclips, deportes o demostraciones de producto.
+- **Visualización y demo interactivas en navegador**: usar el visor con WebGPU (`python -m nanorelive.viewer`) para que un usuario explore una escena reconstruida en tiempo real y compare el render gaussiano con el refinado.
+- **Prototipado de previz y cámaras virtuales**: probar trayectorias de cámara sobre material real antes de rodar, usando la demo offline con una ruta de cámara predefinida y exportando a MP4 832 × 480.
+- **Generación de datasets sintéticos con geometría consistente**: producir vistas adicionales de un clip para entrenar otros modelos de visión, con supervisión de geometría disponible durante el entrenamiento del modelo.
+- **Investigación en representaciones 4D gaussianas**: reutilizar `scene_builder.safetensors` para reconstrucción de escenas y experimentar con el refiner por separado, dado que los pesos se distribuyen divididos por componente.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks numericos en la informacion disponible. La unica metrica mencionada es el criterio de seleccion del checkpoint: menor puntuacion media LPIPS-VGG sobre 538 escenas de validacion, sin valores absolutos publicados en la model card.
+La model card no publica resultados numéricos de benchmarks (MMLU, HumanEval, GSM8K, PSNR, LPIPS, FID, etc.). Sí indica que el checkpoint se seleccionó por la menor puntuación media LPIPS-VGG sobre 538 escenas de validación, pero sin cifras concretas.
+
+No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-- GPU NVIDIA con soporte BF16 obligatoria para el demo offline y el visor.
-- Peso total del checkpoint: 7,01 GB (468,37 MB del constructor de escena + 6,54 GB del refinador), en FP32; el autoencoder externo `taew2_1.pth` se descarga aparte.
-- VRAM estimada para inferencia: no disponible de forma explicita; por el tamano de los pesos en FP32 y el requisito de BF16, se espera que requiera una GPU de gama alta con al menos 16-24 GB de VRAM, aunque el dato no esta confirmado en la informacion proporcionada.
-- GPU recomendadas: el entrenamiento se realizo en 16 NVIDIA H100; para inferencia no se especifican modelos concretos.
-- Compatibilidad con GPU de consumo: no confirmada; el requisito de BF16 excluye GPUs sin soporte BF16 nativo.
-- Opciones de despliegue: pipeline offline (`python -m nanorelive.demo`) y visor interactivo (`python -m nanorelive.viewer`) desde el repositorio de GitHub; no se mencionan vLLM, llama.cpp, Ollama ni TGI (no aplicables).
-- Latencia y throughput: no disponibles; el refinador sintetiza vistas en un solo paso de denoising por bloque, lo que reduce el coste frente a difusion multi-paso, pero no se publican cifras.
+- **VRAM estimada**: el checkpoint ocupa 7,01 GB en FP32 (6,54 GB el refiner y 468,37 MB el scene builder). La inferencia de la demo usa BF16; no se especifica la VRAM mínima.
+- **GPU recomendadas**: la demo offline exige una NVIDIA GPU con soporte BF16, lo que incluye H100 (usadas en entrenamiento), A100, RTX 4090 y similares.
+- **¿Cabe en consumer GPU?**: presumiblemente sí en tarjetas con BF16 y memoria suficiente (por ejemplo RTX 4090 con 24 GB), aunque no hay cifras oficiales en la información disponible.
+- **Despliegue**: código propio de NanoRelive (`python -m nanorelive.demo`, `python -m nanorelive.viewer`); requiere además el autoencoder `taew2_1.pth` de Wan 2.1 tiny. El visor interactivo se ejecuta en navegador con WebGPU.
+- **Latencia y throughput**: no disponibles. El modelo se presenta como de "replay interactivo en tiempo real" y refina en un único paso de denoising por bloque, pero sin datos numéricos publicados.
 
 ## Comparativa con modelos similares
 
-| Modelo | Tipo | Parametros | Contexto | Licencia | Disponibilidad |
+| Modelo | Relación | Parámetros / tamaño | Contexto | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| NanoRelive | Video-to-video, novel-view synthesis 4D | No disponible (7,01 GB en FP32) | No disponible | `nanorelive-component-terms` (CC BY 4.0 + CC BY-NC 4.0) | Hugging Face `faneggg/NanoRelive` |
-| LoopViM Stage 4 Conv | Backbone de escena (base del constructor) | No disponible | No disponible | CC BY-NC 4.0 | Hugging Face `Inception3D/LoopViM` |
-| InSpatio-World 1.5 | Refinador de video (base del refinador) | No disponible | No disponible | No disponible | Hugging Face `inspatio/world-1.5` |
+| NanoRelive (este modelo) | — | 7,01 GB en FP32 (368 + 1.041 tensores) | No disponible | Mixta: CC BY 4.0 (refiner) + CC BY-NC 4.0 (scene builder) | Hugging Face, GitHub, demo web |
+| InSpatio-World 1.5 | Base del refiner | No disponible | No disponible | No disponible en la información | Hugging Face (`inspatio/world-1.5`) |
+| LoopViM Stage 4 Conv | Base del backbone de escena | No disponible | No disponible | No disponible en la información | Hugging Face (`Inception3D/LoopViM`) |
+| Wan 2.1 tiny (taew2_1) | Autoencoder congelado usado | No disponible | No disponible | No disponible en la información | Repositorio `taehv` de madebyollin |
 
-Los dos modelos base son los componentes sobre los que se inicializa NanoRelive; no se dispone de datos de benchmarks comparativos entre ellos y NanoRelive en la informacion proporcionada.
+No se dispone en la información proporcionada de otros modelos comparables de novel-view synthesis interactiva con licencia y benchmarks homogéneos, por lo que no es posible hacer una comparativa de rendimiento rigurosa.
 
 ## Limitaciones y advertencias
 
-- Los grandes movimientos de camara pueden exponer superficies no vistas en el video de entrada; el refinador genera detalles plausibles pero no necesariamente fieles a la realidad.
-- Tras ediciones grandes de objetos, partes del objeto eliminado pueden reaparecer en el resultado refinado.
-- La licencia es compuesta y restrictiva: el constructor de escena hereda CC BY-NC 4.0 de LoopViM, lo que impide uso comercial de ese componente; el refinador usa CC BY 4.0 para las contribuciones de NanoRelive sobre InSpatio-World 1.5. Es necesario revisar `LICENSE` para atribucion.
-- El codigo del repositorio usa Apache 2.0, distinto de la licencia de los pesos.
-- Requiere GPU NVIDIA con BF16; no hay soporte documentado para CPU, AMD u otras plataformas.
-- No se publican datos de sesgo, alucinacion en sentido linguistico ni cobertura multilingue porque el modelo no procesa texto.
-- El checkpoint corresponde a la actualizacion 12.000; no se documenta si existen versiones posteriores o variantes cuantizadas.
-- El modelo no incluye el autoencoder de video: es necesario descargar `taew2_1.pth` de un repositorio externo (`madebyollin/taehv`) en una revision concreta.
+- **Licencia no comercial en una parte**: el scene builder se publica bajo CC BY-NC 4.0 (heredada de LoopViM), lo que restringe su uso comercial; solo el refiner (CC BY 4.0) permite uso comercial con atribución. El código sí es Apache 2.0. Hay que revisar la licencia completa en el fichero LICENSE del repositorio.
+- **Riesgo de artefactos de generación**: los grandes movimientos de cámara exponen superficies no vistas en el video original, que el refiner sintetiza de forma plausible pero no necesariamente fiel a la realidad. El artículo muestra ejemplos en la Figura 29.
+- **Reaparición parcial tras ediciones grandes**: tras eliminar objetos, partes del objeto eliminado pueden volver a aparecer.
+- **Dependencia del autoencoder externo**: el funcionamiento completo requiere descargar `taew2_1.pth` desde un repositorio de terceros (taehv), lo que añade una dependencia y posibles condiciones de licencia adicionales.
+- **Sin datos de identidad ni biometría descritos**: no hay información sobre sesgos ni idiomas; el modelo no procesa texto.
+- **Idiomas y contexto**: no disponibles; no aplica texto ni multilingüismo.
+- **Casos no triviales**: la demo offline funciona con una ruta de cámara predefinida; la interacción libre depende del visor con WebGPU, lo que exige navegador compatible.
+- **Nuevo en el ecosistema**: 0 descargas y 5 likes en el momento de la consulta; no hay comunidad ni documentación de terceros que valide comportamiento en producción.
 
 ## Enlaces
 
-- Hugging Face: https://huggingface.co/faneggg/NanoRelive
-- Pagina del proyecto: https://fanegg.github.io/nanorelive-page/
-- Demo en vivo: https://fanegg.github.io/nanorelive-page/play/
-- Paper: https://fanegg.github.io/nanorelive-page/NanoRelive.pdf
-- Codigo: https://github.com/fanegg/NanoRelive
-- Documentacion de entrenamiento: https://github.com/fanegg/NanoRelive/blob/main/docs/training.md
-- Documentacion de evaluacion: https://github.com/fanegg/NanoRelive/blob/main/docs/evaluation.md
-- Guia del visor: https://github.com/fanegg/NanoRelive/blob/main/docs/replay.md
-- Documentacion de datos: https://github.com/fanegg/NanoRelive/blob/main/docs/data.md
+- Modelo en Hugging Face: https://huggingface.co/faneggg/NanoRelive
+- Página del proyecto: https://fanegg.github.io/nanorelive-page/
+- Demo interactiva: https://fanegg.github.io/nanorelive-page/play/
+- Artículo arXiv: https://arxiv.org/abs/2612.27224
+- PDF del artículo (Figura 29, limitaciones): https://arxiv.org/pdf/2612.27224#page=22
+- Código en GitHub: https://github.com/fanegg/NanoRelive
+- Guía de entrenamiento: https://github.com/fanegg/NanoRelive/blob/main/docs/training.md
+- Guía de evaluación: https://github.com/fanegg/NanoRelive/blob/main/docs/evaluation.md
+- Guía del visor interactivo: https://github.com/fanegg/NanoRelive/blob/main/docs/replay.md#interactive-viewer
+- Documentación de datos y selección de checkpoint: https://github.com/fanegg/NanoRelive/blob/main/docs/data.md#checkpoint-selection
 - Licencia del modelo: https://huggingface.co/faneggg/NanoRelive/blob/main/LICENSE
-- Licencia del codigo: https://github.com/fanegg/NanoRelive/blob/main/LICENSE
-- LoopViM Stage 4 Conv: https://huggingface.co/Inception3D/LoopViM/tree/main/loopvim-stage4-conv-final
+- Licencia del código: https://github.com/fanegg/NanoRelive/blob/main/LICENSE
+- Autoencoder Wan 2.1 tiny (taew2_1.pth): https://raw.githubusercontent.com/madebyollin/taehv/1a88a7dcafa06f46866661c0d687654aafa5521b/taew2_1.pth
 - InSpatio-World 1.5: https://huggingface.co/inspatio/world-1.5
-- Autoencoder Wan 2.1 tiny: https://raw.githubusercontent.com/madebyollin/taehv/1a88a7dcafa06f46866661c0d687654aafa5521b/taew2_1.pth
+- LoopViM Stage 4 Conv: https://huggingface.co/Inception3D/LoopViM/tree/main/loopvim-stage4-conv-final
+- Licencia LoopViM: https://huggingface.co/Inception3D/LoopViM#license
+- CC BY 4.0: https://creativecommons.org/licenses/by/4.0/
+- CC BY-NC 4.0: https://creativecommons.org/licenses/by-nc/4.0/

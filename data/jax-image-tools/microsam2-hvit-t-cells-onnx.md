@@ -1,105 +1,106 @@
 # jax-image-tools/microsam2-hvit-t-cells-onnx
 
 ## Resumen
+`jax-image-tools/microsam2-hvit-t-cells-onnx` es una exportación a ONNX del modelo µSAM2 `hvit_t_cells` de micro-sam 2.0.2, un SAM 2.1 Hiera `hvit_t` ajustado finamente para segmentación de células. Lo publica el usuario `jax-image-tools` y está pensado para su uso en el navegador mediante `onnxruntime-web` con los backends WebGPU y WASM. El pipeline declarado es `mask-generation` y el repositorio ocupa 0,5 GB con todos sus grafos.
 
-`jax-image-tools/microsam2-hvit-t-cells-onnx` es una exportacion a ONNX del modelo µSAM2 `hvit_t_cells` de micro-sam 2.0.2, un SAM 2.1 Hiera `hvit_t` afinado especificamente para segmentacion de celulas en imagenes de microscopia. El modelo base es `facebook/sam2.1-hiera-tiny` y el resultado se distribuye como un conjunto de grafos ONNX disenados para ejecutarse en el navegador mediante `onnxruntime-web` con WebGPU.
+El modelo resuelve las tareas típicas de segmentación interactiva 2-D, propagación de máscaras a través de pilas z y series temporales, y segmentación automática de instancias mediante el decodificador UniSAM2 de micro-sam. Su relevancia radica en que permite ejecutar sin servidor un segmentador de células derivado de SAM 2.1 directamente en el navegador, con una batería de variantes de precisión (fp32, fp16, fp16w e int8 solo para pesos) para adaptar el equilibrio entre tamaño de descarga y rendimiento en WebGPU o WASM.
 
-La relevancia de esta ficha radica en que traslada un pipeline completo de segmentacion interactiva y automatica (2-D y 3-D, con propagacion de prompts a traves de pilas z y series temporales) a un entorno puramente web, sin backend Python. El repositorio ocupa 0,4 GB e incluye variantes en fp32, fp16 y fp16w para cada grafo (encoder de vision, decodificadores de mascara, atencion de memoria, encoder de memoria y decodificador UniSAM2).
-
-No es un modelo de lenguaje: es un modelo de vision para generacion de mascaras (`mask-generation`), por lo que las filas de idiomas y parametros activos no aplican en el sentido habitual. La licencia es MIT y el autor es `jax-image-tools`.
+No se dispone de datos públicos de descargas ni de interacciones (0 descargas, 0 likes en el momento de los datos) ni de ficha de idiomas; la licencia declarada es MIT.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | SAM 2.1 con backbone Hiera `hvit_t` (vision transformer jerarquico) afinado por micro-sam para celulas; exportado como grafos ONNX |
-| Parametros totales | no disponible (el repo pesa 0,4 GB; el encoder de vision fp32 ocupa 104,5 MB) |
-| Parametros activos | no aplica (no es MoE) |
-| Longitud de contexto | no aplica (modelo de vision); entrada de imagen 1024x1024 y pilas z de profundidad variable |
-| Tipos de cuantizacion | fp32, fp16 (aritmetica fp16) y fp16w (pesos fp16 con aritmetica fp32); todas las entradas y salidas de los grafos son float32 |
-| Idiomas soportados | no disponible (modelo de vision, sin capacidades linguisticas) |
+| Arquitectura | SAM 2.1 Hiera (`hvit_t`, Hierarchical Transformer) con decodificador de máscaras y módulos de memoria de vídeo; decodificador UniSAM2 para segmentación automática |
+| Parametros totales | no disponible |
+| Parametros activos | no disponible |
+| Longitud de contexto | no disponible (no es un modelo de lenguaje; contexto de imagen 1024x1024 píxeles de entrada) |
+| Tipos de cuantizacion | fp32, fp16, fp16w (pesos fp16 con aritmética fp32) e int8 solo en pesos (uint8 con escalas por canal, solo codificador de visión, solo WASM) |
+| Idiomas soportados | no disponible (modelo de visión, no textual) |
 | Licencia | MIT |
-| Formato de pesos | ONNX (multiples grafos: `vision_encoder`, `mask_decoder`, `mask_decoder_single`, `memory_attention`, `memory_encoder`, `unisam2_decoder`) |
+| Formato de pesos | ONNX (grafo plano; el conjunto completo ocupa 0,5 GB) |
+
+Detalle de grafos y tamaños:
+
+| Grafo | Variantes | Tamano |
+|---|---|---|
+| `vision_encoder` | fp32 / fp16 / fp16w / int8 | 104,5 / 52,7 / 52,6 / 27,2 MB |
+| `mask_decoder` | fp32 / fp16 / fp16w | 17,0 / 8,7 / 8,7 MB |
+| `mask_decoder_single` | fp32 / fp16 / fp16w | 17,0 / 8,7 / 8,7 MB |
+| `memory_attention` | fp32 / fp16 / fp16w | 30,9 / 15,7 / 15,6 MB |
+| `memory_encoder` | fp32 / fp16 / fp16w | 5,3 / 2,7 / 2,7 MB |
+| `unisam2_decoder` | fp32 / fp16w | 24,6 / 12,4 MB |
 
 ## Arquitectura y entrenamiento
+El modelo deriva de `facebook/sam2.1-hiera-tiny`, un SAM 2.1 con backbone Hiera de tres niveles de características (`feats0` 32x256x256, `feats1` 64x128x128, `feats2` 256x64x64). La exportación mantiene la estructura del pipeline SAM 2.1: codificador de visión, `mask_decoder` (en dos variantes, una de múltiples salidas y otra de máscara única), `memory_encoder` y `memory_attention` para propagación de memoria a lo largo de fotogramas o cortes. Además añade `unisam2_decoder`, la cabeza de segmentación automática de micro-sam, que predice cinco canales por corte (foreground, distancia dirigida dz/dy/dx y frontera).
 
-El modelo deriva de `facebook/sam2.1-hiera-tiny`, un SAM 2.1 con backbone Hiera de tamano tiny, y ha sido afinado por el proyecto micro-sam (version 2.0.2) sobre datos de microscopia para la tarea de segmentacion de celulas (`hvit_t_cells`). La exportacion a ONNX descompone el pipeline en grafos independientes: un `vision_encoder` que recibe `pixel_values` de forma (1, 3, 1024, 1024) y produce caracteristicas multiescala (`feats0`, `feats1`, `feats2` y embeddings posicionales); un `mask_decoder` y un `mask_decoder_single` que combinan esas caracteristicas con puntos, cajas y etiquetas de prompt; un `memory_encoder` y un `memory_attention` que implementan el mecanismo de memoria de SAM 2 para propagacion entre fotogramas o cortes; y un `unisam2_decoder` que genera predicciones de instancia (foreground, distancias dirigidas dz/dy/dx y boundary) para segmentacion automatica.
-
-El pipeline de inferencia reproduce el comportamiento de micro-sam: normalizacion por percentiles 2/98, redimensionado del lado mayor a 1024 con relleno inferior/derecho, normalizacion ImageNet, banco de memoria con `num_maskmem` de 7 fotogramas, bloqueo en z de 4 cortes con halo de 2 y post-procesado basado en flujo en modo "sparse". La fidelidad frente a PyTorch esta verificada: en fp32 el IoU por fotograma es 1,000000 en cadenas de 4 grafos sobre 8 fotogramas, y el IoU emparejado en segmentacion automatica 2-D y 3-D es de 0,9999 y 0,9996 respectivamente, con F1@0.5 de 1,0000. En fp16w el peor IoU por fotograma es 0,999400. No se dispone de informacion sobre el numero de tokens de entrenamiento ni sobre el uso de RLHF/DPO (no aplica a un modelo de segmentacion).
+En el lado técnico, el exportador convierte las capas Conv3d del decodificador UniSAM2 en Conv2d sobre cortes, porque onnxruntime-web no tiene un kernel Conv3d utilizable y devuelve resultados incorrectos con tensores de más de 2 GiB. La validación frente a PyTorch (micro-sam 2.0.2) se ha hecho sobre datos de LIVECell y núcleos 3-D en CPU: con fp32 se obtiene IoU medio de 1,0000 en máscaras 2-D con caja y punto, 110 frente a 110 objetos en segmentación automática con IoU emparejada 0,9999 y F1@0,5 de 1,0000; con fp16 y fp16w encadenados sobre 8 fotogramas el peor IoU por fotograma es 1,000000 y 0,999400 respectivamente.
 
 ## Capacidades
-
-- Segmentacion interactiva 2-D a partir de puntos positivos/negativos y cajas, con etiquetas 1 (positivo), 0 (negativo), 2/3 (esquinas de caja) y -1 (padding).
-- Segmentacion automatica de instancias 2-D y 3-D mediante el decodificador UniSAM2 (foreground, distancias dirigidas y boundary).
-- Propagacion de prompts a traves de pilas z (3-D) y series temporales mediante el banco de memoria y la atencion de memoria de SAM 2.
-- Generacion de multiples mascaras candidatas con puntuaciones de IoU (`iou_scores`) y logits de puntuacion de objeto (`object_score_logits`).
-- Ejecucion en navegador con `onnxruntime-web` y WebGPU, sin dependencia de Python en tiempo de inferencia.
-- Preprocesado y post-procesado documentados en `constants.json` (normalizacion, redimensionado, umbrales de foreground y densidad, tamano minimo, iteraciones).
-- No dispone de capacidades de generacion de texto, razonamiento linguistico, codigo, tool calling ni agentes.
+- Segmentación interactiva 2-D con cajas y puntos (etiquetas 1 positiva, 0 negativa, 2/3 esquinas de caja, -1 de relleno).
+- Propagación de máscaras a través de pilas z y series temporales mediante banco de memoria y `memory_attention`.
+- Segmentación automática de instancias (AIS) con el decodificador UniSAM2 y post-procesado de flujo «sparse» de micro-sam.
+- Generación de máscaras a dos resoluciones (`pred_masks` 256x256 y `high_res_masks` 1024x1024) junto con puntuación de IoU predicha y `object_pointer`.
+- Preprocesado documentado en `constants.json`: normalización percentil 2/98, redimensionado del lado mayor a 1024, relleno inferior/derecho y normalización ImageNet.
+- Soporte de segmentación 3-D con bloqueo z en bloques de 4 cortes con halo de 2.
+- Ejecución en navegador con `onnxruntime-web` (WebGPU y WASM).
+- Sin capacidades de lenguaje, tool calling, agentes, visión general ni audio: es exclusivamente un segmentador de imágenes.
 
 ## Casos de uso
-
-- Anotacion interactiva de celulas en el navegador: un investigador carga una imagen de microscopia y hace clic sobre celulas para obtener mascaras en tiempo real gracias a los grafos ONNX ejecutados con WebGPU, sin instalar Python ni CUDA.
-- Segmentacion automatica de nucleos en 2-D: el decodificador UniSAM2 y el post-procesado en JS permiten obtener instancias completas (110 objetos en la validacion frente a micro-sam) para cuantificar densidad celular en un visor web.
-- Propagacion en pilas z de microscopia 3-D: el banco de memoria y la atencion de memoria propagan una mascara semilla a traves de cortes z (bloques de 4 con halo de 2), util para reconstruir volumenes celulares.
-- Seguimiento en series temporales: al tratar cada fotograma como un corte de video, el modelo propaga mascaras entre fotogramas consecutivos, adecuado para analisis de migracion celular en time-lapse.
-- Herramientas de analisis de imagen en aplicaciones web cientificas: integracion en cuadernos o visores basados en navegador para segmentar y medir celulas sin backend, aprovechando que el repo pesa 0,4 GB y las variantes fp16w reducen el encoder a 52,6 MB.
-- Validacion de pipelines de segmentacion en entornos sin GPU dedicada: la variante fp16w mantiene fidelidad (IoU 0,9996 en segmentacion automatica 2-D) y es la opcion segura en WebGPU, permitiendo pruebas en portatiles.
-- Generacion de datasets de entrenamiento: uso del modo automatico para pre-anotar imagenes de microscopia antes de revision humana, con umbrales de post-procesado configurables en `constants.json`.
+- Segmentación interactiva de células en el navegador: un usuario con una imagen de microscopía de LIVECell puede trazar una caja o colocar un punto y obtener una máscara de 1024x1024 sin enviar la imagen a un servidor, usando los grafos `vision_encoder` y `mask_decoder_single` en WebGPU.
+- Anotación asistida de conjuntos de datos de células: los grafos de decodificación permiten ofrecer máscaras candidatas por objeto para acelerar la etiquetación humana en herramientas web de imagen biomédica.
+- Segmentación automática de instancias en imágenes de núcleos 2-D: con `vision_encoder` (fp16w o fp32), `unisam2_decoder` y el post-procesado equivalente documentado, se obtienen máscaras de instancias sin interacción manual con precisión cercana a micro-sam 2.0.2 en los datos de validación.
+- Propagación a lo largo de series temporales de microscopía: combinando `memory_encoder` y `memory_attention` se pueden seguir células fotograma a fotograma partiendo de una máscara semilla; el modelo advierte de eliminar en memoria las entradas situadas a menos de `num_maskmem` (7) fotogramas antes de propagar hacia atrás desde la semilla.
+- Segmentación 3-D de volúmenes de pilas z: se aplica el bloqueo z de 4 cortes con halo de 2 y el decodificador UniSAM2 convertido a Conv2d; el resultado es un volumen de predicción con canales de distancia dirigida y frontera para dividir instancias.
+- Integración en extensiones de navegador y aplicaciones webGPU de código abierto: la licencia MIT y la escasez de grafos permiten empaquetar los modelos (el codificador int8 pesa 27,2 MB) en aplicaciones que deban funcionar bajo WASM sin GPU.
+- Prototipado sin backend de Python: cualquier desarrollo que necesite generación de máscaras de células y no pueda desplegar micro-sam en servidor puede usar el conjunto de grafos ONNX en JavaScript con `onnxruntime-web`.
 
 ## Benchmarks y rendimiento
+Se han publicado resultados de fidelidad frente a la implementación de referencia de micro-sam 2.0.2 y SSAM 2.1 de Hugging Face, no benchmarks académicos de segmentación (no se muestran MMLU, HumanEval, GSM8K ni similares):
 
-Los datos disponibles son de fidelidad frente a PyTorch/micro-sam 2.0.2, no de benchmarks publicos estandar (MMLU, HumanEval, etc., no aplican). Se presentan las comprobaciones reportadas por el autor:
-
-| Variante | Comprobacion | Resultado |
+| Variante | Prueba | Resultado |
 |---|---|---|
-| fp16 | 4 grafos de video encadenados sobre 8 fotogramas vs PyTorch HF | peor IoU por fotograma 1,000000; peor error absoluto de logit 9,39e-02 |
-| fp16w | 4 grafos de video encadenados sobre 8 fotogramas vs PyTorch HF | peor IoU por fotograma 0,999400; peor error absoluto de logit 1,09e-01 |
-| fp32 | 4 grafos de video encadenados sobre 8 fotogramas vs PyTorch HF | peor IoU por fotograma 1,000000; peor error absoluto de logit 2,71e-02 |
-| fp32 | embedding de imagen vs micro-sam | coseno 1,000000 |
-| fp32 | mascaras 2-D por caja/punto vs micro-sam (8 objetos) | IoU caja media 1,0000; IoU punto medio 1,0000 |
-| fp32 | automatico 2-D (UniSAM2 + post-procesado JS) vs micro-sam AIS | 110 vs 110 objetos; IoU emparejado 0,9999; F1@0.5 1,0000; acuerdo de foreground 0,999975 |
-| fp32 | automatico 3-D vs micro-sam AIS | 6 vs 6 objetos; IoU emparejado 0,9996; F1@0.5 1,0000; acuerdo de foreground 0,999979 |
-| fp32 | propagacion 3-D de caja (3 objetos, 8 cortes) vs micro-sam | IoU medio 0,9991; minimo 0,9978 |
-| fp16w | mascaras 2-D por caja/punto vs micro-sam (8 objetos) | IoU caja medio 1,0000 (min 0,9996); IoU punto medio 0,9997 (min 0,9989) |
-| fp16w | automatico 2-D vs micro-sam AIS | 110 vs 110 objetos; IoU emparejado 0,9996; F1@0.5 1,0000 |
-| fp16w | propagacion 3-D de caja (3 objetos, 8 cortes) vs micro-sam | IoU medio 0,9990; minimo 0,9978 |
+| fp16 | 4 grafos de vídeo encadenados sobre 8 fotogramas vs PyTorch (mismos pesos) | peor IoU por fotograma 1,000000; peor error absoluto máximo en logits 9,39e-02 |
+| fp16w | 4 grafos de vídeo encadenados sobre 8 fotogramas vs PyTorch | peor IoU por fotograma 0,999400; peor error absoluto máximo en logits 1,09e-01 |
+| fp32 | 4 grafos de vídeo encadenados sobre 8 fotogramas vs PyTorch | peor IoU por fotograma 1,000000; peor error absoluto máximo en logits 2,71e-02 |
+| fp32 | incorparación de imagen vs micro-sam | coseno 1,000000 (`feats0` y `feats1` a 1,000000) |
+| fp32 | máscaras 2-D con caja / punto vs micro-sam (8 objetos) | IoU caja medio 1,0000 (mínimo 1,0000); punto medio 1,0000 (mínimo 1,0000) |
+| fp32 | segmentación automática 2-D vs micro-sam AIS | 110 frente a 110 objetos; IoU emparejada 0,9999; F1@0,5 1,0000; acuerdo de primer plano 0,999975 |
 
-Nota del autor: el backend CPU de onnxruntime calcula los grafos fp16 en fp32, por lo que las filas fp16 certifican la conversion, no los kernels de WebGPU; fp16w no tiene esa brecha.
+El resto de filas de la tabla de fidelidad de la model card están cortadas en la información disponible.
 
 ## Requisitos de hardware
-
-- VRAM estimada: no disponible de forma explicita. Por tamanos de grafo, el encoder de vision fp32 ocupa 104,5 MB y fp16w 52,6 MB; el conjunto completo de grafos fp32 ronda los 200 MB y las variantes fp16w aproximadamente la mitad, mas las activaciones de la imagen 1024x1024 que dominan el consumo en tiempo de ejecucion.
-- GPU recomendadas: no hay datos especificos; el diseno apunta a WebGPU en navegador, por lo que se beneficia de GPUs integradas o dedicadas con soporte WebGPU (por ejemplo, GPUs de portatiles y sobremesa con WebGPU habilitado). No se reportan pruebas en A100, H100 ni RTX 4090.
-- Cabe en GPU de consumo: si, al estar disenado para ejecucion en navegador con WebGPU; las variantes fp16w reducen el peso del encoder a 52,6 MB.
-- Opciones de despliegue: `onnxruntime-web` con WebGPU (objetivo principal); tambien puede ejecutarse con onnxruntime en CPU (usado por el autor para las comprobaciones de fidelidad). No se mencionan vLLM, llama.cpp, Ollama ni TGI (no aplican a un modelo de vision ONNX).
+- VRAM o memoria estimada: no hay cifras específicas de VRAM en la información; el repositorio completo ocupa 0,5 GB y las variantes individuales van de 2,7 MB (`memory_encoder.fp16`) a 104,5 MB (`vision_encoder` fp32). La cabeza `unisam2_decoder` requiere hasta 1,25 GiB en el tensor más grande con bloques de 8 cortes, por lo que conviene bloques de 4 cortes con halo de 2.
+- GPU recomendadas: no hay guía oficial de modelos; por la arquitectura y el uso de WebGPU, el destino principal son navegadores con WebGPU. Las GPUs de servidor (A100, H100) o de consumo (RTX 4090) no se mencionan en la documentación.
+- Consumo: el uso en consumer GPU no se documenta, aunque el peso del codificador int8 (27,2 MB) permite ejecutarlo en cualquier entorno WASM (CPU).
+- Opciones de despliegue: `onnxruntime-web` 1.26 con WebGPU o WASM. El codificador int8 solo funciona en WASM (WebGPU EP no tiene matmul int8); la cabeza `unisam2_decoder` solo funciona de forma viable en WebGPU (en WASM un bloque de 8 cortes agota la memoria). En `onnxruntime-web 1.26`, los grafos `vision_encoder` deben crearse con `graphOptimizationLevel: 'disabled'` por un error de inferencia de formas del optimizador; el resto de grafos carga con `'all'`.
 - Latencia y throughput: no disponibles.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto/entrada | Rendimiento | Licencia | Disponibilidad |
+| Modelo | Parametros | Contexto / entrada | Rendimiento | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| microsam2-hvit-t-cells-onnx (este) | no disponible (repo 0,4 GB) | imagen 1024x1024, pilas z y series temporales | fidelidad frente a micro-sam: IoU emparejado 0,9996-0,9999 en segmentacion automatica | MIT | Hugging Face, ONNX para navegador |
-| micro-sam 2.0.2 `hvit_t_cells` (referencia PyTorch) | no disponible | imagen 1024x1024, 2-D/3-D | referencia de fidelidad (IoU 1,0 frente a si mismo) | MIT (segun el proyecto micro-sam) | Python/PyTorch |
-| facebook/sam2.1-hiera-tiny (modelo base) | no disponible | imagen, video | segmentacion general, no afinado para celulas | no disponible en la informacion | Hugging Face |
+| `jax-image-tools/microsam2-hvit-t-cells-onnx` | no disponible | imagen 1024x1024 | fidelidad frente a micro-sam 2.0.2: IoU ~1,0000 en validación, sin benchmarks públicos | MIT | Hugging Face, ONNX |
+| micro-sam 2.0.2 (`hvit_t_cells` en PyTorch) | no disponible | imagen 1024x1024 | referencia de la validación | MIT (según la model card del exportado) | código y pesos de micro-sam |
+| `facebook/sam2.1-hiera-tiny` | no disponible | imagen 1024x1024 | no disponible | no disponible en la información | Hugging Face |
+| UniSAM2 (dentro de micro-sam) | no disponible | volumen z | no disponible | MIT (según la model card del exportado) | código y pesos de micro-sam |
 
-No se dispone de datos comparativos de rendimiento con otros modelos de segmentacion de celulas en la informacion proporcionada.
+No hay más datos de comparativas en la información proporcionada.
 
 ## Limitaciones y advertencias
-
-- Modelo de vision: no procesa texto ni idiomas; no debe evaluarse con benchmarks de lenguaje.
-- Afinado especifico para celulas (`hvit_t_cells`): su rendimiento fuera de microscopia celular no esta documentado.
-- La fidelidad reportada se ha medido en CPU con onnxruntime; el comportamiento real de los kernels fp16 en WebGPU no esta certificado (el autor lo advierte explicitamente y recomienda fp16w como opcion segura en WebGPU).
-- El pipeline requiere implementar en JS el banco de memoria, el bloqueo en z y el post-procesado; errores en estos pasos degradan la segmentacion aunque los grafos ONNX sean correctos.
-- Restricciones de licencia: MIT permite uso comercial, pero conviene verificar las condiciones del modelo base `facebook/sam2.1-hiera-tiny` y de micro-sam, no detalladas en la informacion disponible.
-- Riesgo de alucinacion en el sentido de mascaras espurias: el post-procesado con umbrales de foreground y densidad (`foreground_threshold`, `density_threshold`, `min_size`) es critico para filtrar detecciones falsas; los valores por defecto estan documentados en `constants.json`.
-- El repositorio tiene 0 descargas y 0 likes en el momento de la consulta, por lo que no hay validacion comunitaria independiente.
-- No se dispone de informacion sobre sesgos del dataset de entrenamiento ni sobre su composicion.
+- Modelo específico de segmentación de células y núcleos; no debe usarse como segmentador general ni como modelo de lenguaje.
+- No hay datos de benchmarks generales ni de idiomas; las métricas publicadas son únicamente de fidelidad frente a PyTorch en datos de LIVECell y núcleos 3-D.
+- El exportador documenta problemas concretos de backend: `vision_encoder` int8 no funciona en WebGPU; `unisam2_decoder` devuelve resultados incorrectos con tensores de más de 2 GiB y el kernel Conv3d no está soportado; en WASM un bloque de 8 cortes agota la memoria.
+- Con `onnxruntime-web` 1.26 el optimizador rechaza el codificador Hiera (`Inferred=4 Declared=5`) si no se desactiva la optimización; integrar esto correctamente es obligatorio para que arranque.
+- El post-procesado y la construcción del banco de memoria se ejecutan en JavaScript; hay que replicar los parámetros por defecto de `constants.json` (por ejemplo, umbral de primer plano 0,5, `min_size` 50 en 2-D y 500 en 3-D, `density_threshold` 30 y 80) para obtener la precisión esperada.
+- En la propagación hacia atrás desde la semilla hay que descartar las memorias dentro de `num_maskmem` (7) fotogramas, y usar `is_mask_from_pts = false` en todos los fotogramas para reproducir el comportamiento de micro-sam.
+- Las puntuaciones de IoU y los logits pueden variar ligeramente según la precisión (fp16 y fp16w presentan errores máximos de hasta 0,109 en logits frente a PyTorch).
+- No se especifican sesgos ni riesgos de alucinación propios de modelos de lenguaje; al ser un modelo de segmentación, los fallos se manifiestan como máscaras mal ajustadas o instancias perdidas.
+- Licencia MIT declarada por el autor de la exportación; conviene verificar las licencias del modelo base y de los datos con los que se entrenó antes de un uso comercial.
 
 ## Enlaces
-
-- Hugging Face: https://huggingface.co/jax-image-tools/microsam2-hvit-t-cells-onnx
+- Modelo en Hugging Face: https://huggingface.co/jax-image-tools/microsam2-hvit-t-cells-onnx
 - Modelo base: https://huggingface.co/facebook/sam2.1-hiera-tiny
-- Proyecto micro-sam: no disponible en la informacion proporcionada
-- Paper de SAM 2: no disponible en la informacion proporcionada
-- Repositorio o demo: no disponible en la informacion proporcionada
+- Repositorio de micro-sam: no disponible en la información
+- Repositorio de SAM 2.1: no disponible en la información
+- Documentación de `onnxruntime-web`: no disponible en la información

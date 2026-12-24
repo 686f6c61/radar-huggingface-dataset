@@ -2,90 +2,90 @@
 
 ## Resumen
 
-`AI-KSK/ksk-video-249-comfyui-workflows` no es un modelo de lenguaje en sentido estricto, sino un repositorio de flujos de trabajo (workflows) para ComfyUI publicados por el usuario AI-KSK. El repositorio empaqueta dos grafos JSON independientes: uno orientado a la generación de activos sonoros (música, BGM y SFX) mediante Stable Audio 3, y otro que emplea el modelo de vídeo LTX2.3 en modo audio-reactivo, donde la pista de audio actúa como única señal de control del movimiento.
+AI-KSK/ksk-video-249-comfyui-workflows no es un modelo de IA en sentido estricto, sino un repositorio de flujos de trabajo (workflows) para ComfyUI publicados como parte del episodio 249 de la serie AI-KSK. Contiene dos grafos: uno para generar música, BGM y efectos de sonido (SFX) con Stable Audio 3, y otro para animación de vídeo audio-reactiva con LTX-2.3, donde el audio actúa como única señal de control. El repositorio incluye 2 archivos JSON de workflow (137 nodos en total) y 6 imágenes de portada extraídas de la ejecución real.
 
-El contenido se distribuye como material tutorial asociado a un vídeo publicado en Bilibili y YouTube, con espejos en ModelScope y Civitai. El repositorio tiene un tamaño de 0,0 GB (sin pesos propios) y la librería declarada es `stable-audio-3`, lo que indica que los grafos dependen de modelos externos que el usuario debe descargar por separado.
+El interés de este repositorio radica en que documenta el cableado, los ajustes y los fallos reales de dos pipelines generativos de audio y vídeo sobre ComfyUI, usando pesos de terceros que no se redistribuyen. Los grafos se apoyan en el stack de vídeo LTX-2 (19B según la model card, con encoder de texto Gemma-3) y en Stable Audio 3 para la parte sonora. No hay entrenamiento propio ni pesos nuevos: el valor está en la configuración reproducible y en la lista exacta de modelos referenciados por nombre de archivo.
 
-Su relevancia es práctica: ilustra un pipeline combinado de generación de audio y animación audio-reactiva dentro de ComfyUI, una integración poco documentada. No obstante, no aporta pesos, benchmarks ni documentación técnica del modelo subyacente, por lo que debe tratarse como recurso de workflow y no como ficha de modelo.
+Es relevante ahora porque los pipelines audio-reactivos con modelos de vídeo grandes (LTX-2.3, 22B en algunas variantes de los LoRA listados) están ganando tracción para producción de vídeo corto y sincronización labial, y estos workflows muestran una implementación concreta con nodos nativos de ComfyUI más extensiones de terceros.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | no disponible (repositorio de workflows ComfyUI; los modelos subyacentes son Stable Audio 3 y LTX2.3) |
-| Parametros totales | no disponible |
-| Parametros activos | no disponible |
-| Longitud de contexto | no disponible |
-| Tipos de cuantizacion | no disponible |
-| Idiomas soportados | en |
-| Licencia | other |
-| Formato de pesos | no disponible (el repositorio contiene grafos JSON de ComfyUI, no pesos) |
+| Arquitectura | No es un modelo: repositorio de workflows ComfyUI. Los grafos usan LTX-2 (vídeo, ~19B-22B según variante) con encoder Gemma-3, y Stable Audio 3 (audio) |
+| Parametros totales | No disponible (depende de los modelos de terceros referenciados: LTX-2.3 22B en algunas variantes, Gemma-3 4B/12B, Stable Audio 3 medium) |
+| Parametros activos | No disponible |
+| Longitud de contexto | No disponible |
+| Tipos de cuantizacion | No disponible (los grafos referencian pesos bf16, fp16 y fp8_e4m3fn) |
+| Idiomas soportados | Inglés (según etiqueta `language: [en]`) |
+| Licencia | `other` para el repositorio; el contenido propio (grafos y notas) es Apache-2.0 según la model card; los pesos de terceros tienen sus propias condiciones |
+| Formato de pesos | JSON de workflow ComfyUI; los modelos referenciados son safetensors |
 
 ## Arquitectura y entrenamiento
 
-El repositorio no describe arquitectura propia ni proceso de entrenamiento. Lo que documenta son dos grafos de ComfyUI. El primero emplea `stable_audio_3_medium_base` con los codificadores de texto `t5gemma_b_b_ul2` y `gemma3-4b-it`, configurado a 50 pasos, CFG 7 y sampler lcm/simple, e incluye una rama opcional de "prompt polish". El segundo grafo usa `LTX2.3_AudioReactiveV1` con un peso de 1,5 y requiere activar I2V en true para que la condicion de imagen se omita y sea el audio el que gobierne el movimiento.
+El repositorio no entrena ningún modelo. Los dos grafos de ComfyUI orquestan modelos de terceros: LTX-2.3 (stack de vídeo con encoder de texto Gemma-3) para la parte de animación audio-reactiva, y Stable Audio 3 (variante medium base) para la generación de música, BGM y SFX. La composición de nodos de los grafos parseados incluye 8 `LoraLoaderModelOnly`, 5 `ManualSigmas`, 5 `CLIPTextEncode`, 4 `KSamplerSelect`, 4 `RandomNoise` y 4 `CFGGuider`, entre otros.
 
-No se aportan datos sobre tokens de entrenamiento, composición del dataset, RLHF/DPO ni innovaciones técnicas de los modelos subyacentes. La única información operativa es la configuración de inferencia descrita en la model card: 50 pasos, CFG 7, sampler lcm/simple y recorte del audio a la duración objetivo del vídeo (el autor usa 15 s).
+Los grafos referencian 17 archivos de pesos por nombre exacto, incluyendo LoRA de LTX-2.3 (audio-reactivo, motion-track, transición, eliminación de subtítulos y marcas de agua, upscaler espacial x2), el modelo base `ltx-2.3-22b-dev-dare-ties-distilled-1.1.safetensors`, el modelo de audio `stable_audio_3_medium_base.safetensors`, el separador `MelBandRoformer_fp16.safetensors` y los encoders `gemma3-4b-it.safetensors`, `gemma_3_12B_it_fp8_e4m3fn.safetensors` y `t5gemma_b_b_ul2.safetensors`. Los grafos resuelven estos archivos por nombre exacto, de modo que renombrarlos o moverlos de carpeta rompe los loaders.
 
 ## Capacidades
 
-- Generación de música, BGM y efectos de sonido (SFX) mediante Stable Audio 3 en ComfyUI, con salida a MP3 a través de `SaveAudioMP3`.
-- Generación de vídeo audio-reactivo con LTX2.3, donde el audio es la única señal de control del movimiento.
-- Rama opcional de mejora de prompt ("prompt polish") en el grafo de audio.
-- Integración de dos codificadores de texto (`t5gemma_b_b_ul2` y `gemma3-4b-it`) para la condicion de texto del audio.
-- Exportación de audio en formato MP3 dentro del propio grafo.
-- No se documenta soporte de tool calling, function calling, agentes, razonamiento multi-paso, visión, audio de entrada ni modo thinking.
-- Capacidad multilingüe: solo inglés según la etiqueta de idioma del repositorio.
+- Generación de música, BGM y efectos de sonido (SFX) mediante Stable Audio 3 dentro de ComfyUI.
+- Animación de vídeo audio-reactiva: el audio actúa como única señal de control para el movimiento.
+- Sincronización labial guiada por audio.
+- Etapa dedicada de upscale y restauración de vídeo.
+- Repintado enmascarado (masked repaint) sobre regiones del vídeo.
+- Exportación de audio.
+- Carga de hasta 8 LoRA sin recablear el grafo, para intercambiar adaptadores de estilo o movimiento.
+- Entradas: una o más imágenes fijas, una pista de audio y prompts de texto.
+- Salidas: archivos de audio y vídeo generados según el grafo.
 
 ## Casos de uso
 
-- Producción de bandas sonoras para vídeo corto: el grafo de Stable Audio 3 genera BGM a partir de un prompt de texto, con 50 pasos y CFG 7, y la exporta a MP3 lista para montaje.
-- Diseño de efectos de sonido para juegos o animación: el mismo grafo permite generar SFX puntuales sin depender de librerías de samples.
-- Animación audio-reactiva para redes sociales: el grafo LTX2.3 usa la pista de audio como control y produce movimiento sincronizado de forma aproximada, adecuado para clips de hasta 15 s.
-- Prototipado rápido de vídeos musicales: combinando ambos grafos se obtiene audio y vídeo reactivo en un único pipeline dentro de ComfyUI.
-- Iteración de prompts sonoros: la rama de prompt polish permite refinar descripciones antes de la síntesis, útil en sesiones de exploración creativa.
-- Docencia y divulgación de pipelines generativos: el repositorio sirve como ejemplo reproducible de integración audio-vídeo en ComfyUI, con tutorial en vídeo y espejos en varias plataformas.
-- Automatización de contenido para creadores: la generación de BGM y SFX bajo demanda reduce la dependencia de bancos de audio con licencia.
+- Producción de vídeo corto audio-reactivo: usar el grafo de 113 nodos con una imagen fija y una pista de audio para generar animación donde el audio controla el movimiento, adecuado para clips musicales o contenido para redes sociales.
+- Generación de BGM y SFX para vídeo: el grafo de 24 nodos con Stable Audio 3 produce música de fondo y efectos sonoros que después pueden alimentar el grafo de vídeo audio-reactivo en un pipeline encadenado.
+- Sincronización labial para doblaje o presentaciones: el grafo incluye lip sync guiado por audio, útil para animar personajes con una locución dada.
+- Restauración y mejora de vídeo generado: la etapa de upscale/restore y el LoRA `LTX2.3_Crisp_Enhance` permiten mejorar resolución y nitidez de clips producidos con LTX-2.3.
+- Eliminación de artefactos en material generado: los LoRA `ltx2.3-ic-subtitles-remove-general-lora` y `ltx2.3-ic-watermark-remove-general-lora` permiten limpiar subtítulos y marcas de agua sobre vídeo existente.
+- Control de movimiento y transiciones: el LoRA de motion-track y el LoRA de transición permiten dirigir el movimiento de cámara o encadenar planos dentro del mismo pipeline.
+- Reproducción de experimentos: el repositorio conserva los grafos tal como se ejecutaron, con los ajustes originales, lo que permite reproducir una ejecución concreta fijando la semilla.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible.
+No se han publicado resultados de benchmarks en la informacion disponible. La model card indica explícitamente que no se publica ningún benchmark de tiempo de reloj y que el tiempo de ejecución depende de la GPU, la resolución, el número de pasos y los ajustes de offload.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible en la informacion proporcionada.
-- GPU recomendadas: no disponible.
-- Compatibilidad con GPU de consumo: no disponible.
-- Opciones de despliegue: ComfyUI (importación de los dos grafos JSON); requiere descargar por separado `stable_audio_3_medium_base`, `t5gemma_b_b_ul2`, `gemma3-4b-it` y `LTX2.3_AudioReactiveV1`.
-- Latencia y throughput: no disponible. La model card solo indica 50 pasos, CFG 7 y sampler lcm/simple para el grafo de audio.
+- No se publican requisitos de VRAM ni tiempos de ejecución medidos en el repositorio.
+- Los pesos referenciados incluyen un modelo base LTX-2.3 de 22B (`ltx-2.3-22b-dev-dare-ties-distilled-1.1.safetensors`), un encoder Gemma-3 de 12B en fp8 y otro de 4B, y Stable Audio 3 medium, por lo que la VRAM necesaria es alta; no se especifica una cifra concreta.
+- No se indica si cabe en GPU de consumo; con modelos de 22B en bf16 no es esperable que quepa en GPUs de consumo sin cuantización u offload, pero el repositorio no lo confirma.
+- Opciones de despliegue: ComfyUI (build reciente) con nodos nativos de LTX-2 y las extensiones ComfyUI-KJNodes, ComfyUI-Easy-Use, rgthree-comfy, ComfyUI-LayerStyle y ComfyMath/JSON extract nodes.
+- Existen copias ejecutables en RunningHub (tres enlaces en la model card) para ejecutar los grafos sin montar el entorno local.
+- Latencia y throughput: no disponibles.
 
 ## Comparativa con modelos similares
 
-No disponible. El repositorio no es un modelo con pesos propios y la informacion proporcionada no incluye alternativas comparables de workflows audio-reactivos en ComfyUI ni datos de rendimiento de los modelos subyacentes.
+No disponible. El repositorio no es un modelo comparable con otros modelos de la misma categoría, sino un conjunto de workflows sobre modelos de terceros.
 
 ## Limitaciones y advertencias
 
-- El repositorio no contiene pesos de modelo; solo grafos JSON y un README tutorial. No puede evaluarse como modelo.
-- Stable Audio 3 en esta configuración no genera voces ("No vocals").
-- La sincronización audio-reactiva de LTX2.3 es aproximada, no bloqueada al beat.
-- Solo se distribuye el modelo de audio "medium"; el modelo de audio "large" no es abierto.
-- Idioma declarado: únicamente inglés.
-- Licencia "other": no se especifican términos de uso comercial; debe consultarse al autor antes de un uso en producción.
-- El repositorio incluye enlaces de afiliado (RunningHub, 88API) y un aviso de posible comisión; conviene tenerlo en cuenta al evaluar los recursos enlazados.
-- Sin descargas ni likes en el momento de la consulta, lo que limita la validación comunitaria del workflow.
-- No hay información sobre sesgos, alucinación o robustez de los modelos subyacentes en la documentación proporcionada.
+- Los grafos resuelven los pesos por nombre de archivo exacto; renombrar o mover los archivos rompe los loaders, de forma silenciosa o ruidosa según el nodo.
+- Apilar varios LoRA multiplica su efecto en lugar de mezclarlo; la model card recomienda cargar un solo movimiento o estilo a la vez.
+- Los resultados dependen del hardware y de la versión de ComfyUI; un grafo que funciona en un build puede fallar en otro sin cambios en el JSON.
+- El repositorio no redistribuye pesos de terceros y no reclama autoría sobre ellos; cada modelo referenciado tiene sus propias condiciones de licencia, que hay que revisar antes de uso comercial.
+- La licencia del repositorio es `other`; el contenido propio (grafos y notas) es Apache-2.0 según la model card.
+- El idioma declarado es inglés; no se documenta soporte multilingüe.
+- No hay benchmarks ni métricas de rendimiento publicadas; cualquier cifra de latencia o calidad sería no verificable.
+- Los grafos se conservan tal como se ejecutaron, con ajustes no depurados, lo que puede dificultar su mantenimiento en producción.
 
 ## Enlaces
 
 - Repositorio en Hugging Face: https://huggingface.co/AI-KSK/ksk-video-249-comfyui-workflows
-- Tutorial en Bilibili: https://www.bilibili.com/video/BV1gLGo6kEbF/
-- Tutorial en YouTube: https://youtu.be/437DDTcszfs
-- RunningHub (China continental): https://www.runninghub.cn/post/2058938733910650882/?inviteCode=rh-v1111
-- RunningHub (internacional): https://www.runninghub.ai/post/2072998936228700160?inviteCode=rh-v1111
-- RunningHub - animación audio-reactiva LTX2.3: https://www.runninghub.ai/post/2058938733910650882/?inviteCode=rh-v1111
-- RunningHub - activos sonoros Stable Audio 3: https://www.runninghub.ai/post/2058938930971635714/?inviteCode=rh-v1111
-- Colección Quark del autor: https://pan.quark.cn/s/20c6f6f8d87b
+- Tutorial en Bilibili (chino): https://www.bilibili.com/video/BV1gLGo6kEbF/
+- Tutorial en YouTube: https://www.youtube.com/watch?v=437DDTcszfs
+- Copia ejecutable en RunningHub: https://www.runninghub.ai/post/2058938733910650882?inviteCode=rh-v1111
+- Copia ejecutable en RunningHub: https://www.runninghub.ai/post/2058938930971635714?inviteCode=rh-v1111
+- Copia ejecutable en RunningHub: https://www.runninghub.ai/post/2072998936228700160?inviteCode=rh-v1111
+- Paquete en Quark drive: https://pan.quark.cn/s/20c6f6f8d87b
 - Espejo en ModelScope: https://modelscope.cn/models/Sunjian520/ksk-video-249-comfyui-workflows
-- Civitai - workflow LTX2.3 audio-reactivo: https://civitai.com/models/3066105
-- Civitai - workflow Stable Audio 3: https://civitai.com/models/3066106
-- Plataforma 88API (enlace de afiliado): https://88api.ai/sign-up?aff=usx3
+- Espejo en Civitai (workflow LTX2.3 audio-reactivo): https://civitai.com/models/3066105
+- Espejo en Civitai (workflow Stable Audio 3): https://civitai.com/models/3066106

@@ -2,96 +2,90 @@
 
 ## Resumen
 
-Vy Harpia es un modelo de lenguaje de tipo mixture of experts (MoE) de 180 000 millones de parametros desarrollado por Vinver, Inc. Se presenta como el miembro grande de la familia Vy y deriva del checkpoint Qwen3.8-Flash-Next-FP8 de Qwen, convertido al formato propietario `.vqw` del motor Vinver. Su propuesta central es servir un modelo de escala de centro de datos en una unica tarjeta grafica de 24 GB, apoyandose en memoria host y disco NVMe para los expertos que no caben en VRAM.
+Vy Harpia es un modelo de lenguaje de tipo mixture-of-experts (MoE) desarrollado por Vinver, Inc. como derivado de Qwen/Qwen4-35B-A3B de Alibaba Cloud. Con 35 000 millones de parametros totales y aproximadamente 3000 millones activos por token, esta disenado para ejecutarse en una unica tarjeta de estacion de trabajo mediante el motor propietario Vinver engine, exponiendo una API compatible con el dialecto OpenAI.
 
-La innovacion que el autor destaca no es de calidad sino de ejecucion: el motor Vinver garantiza resultados deterministas bit a bit, es decir, los mismos tokens y los mismos logits para la misma peticion con independencia de la tarjeta, el driver o la ubicacion fisica de los expertos (VRAM, RAM o disco). Solo cambia el tiempo de respuesta, nunca los bits. El modelo se distribuye con una API compatible con OpenAI a traves de `vy-serve`.
+El modelo se distribuye en formato cuantizado a 4 bits (.vqw) con un peso total de 20,0 GB, acompanado de una tabla de embeddings N-grama en disco (20,5 GB), una cabeza de prediccion multi-token (0,5 GB) para decodificacion especulativa y una lista de expertos calientes para mantener en memoria de GPU. La relevancia actual reside en que permite desplegar un MoE de 35B con tool calling y modo de razonamiento (etiquetas think) en hardware de consumo de 24 GB de VRAM, delegando a memoria del sistema los expertos que no caben en la tarjeta.
 
-Es relevante ahora porque propone una via distinta para el despliegue local de modelos masivos: en lugar de escalar en cluster con paralelismo tensorial, trocea el modelo por capas de experto y mide la maquina en el primer arranque para decidir el reparto. No obstante, el propio autor declara que no reclama ninguna cifra de calidad, y el modelo no ha sido entrenado: solo convertido. La ventana de contexto no se especifica en la informacion disponible.
+La licencia es Apache 2.0, heredada del modelo base, con un NOTICE que documenta las modificaciones introducidas por Vinver. No se trata de un checkpoint de `transformers`: requiere el motor Vinver engine para su ejecucion.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer hibrido MoE: 48 capas (36 Gated DeltaNet + 12 atencion, una de cada cuatro), hidden 2560 con 4 flujos de hyper-connection, tabla de embeddings N-gram por capa |
-| Parametros totales | 180 000 millones (180B) |
-| Parametros activos | 10 expertos activos de 512 por token (parametros activos totales no disponibles) |
-| Longitud de contexto | no disponible (el primer arranque sirve una ventana de 4096 tokens mientras mide la maquina) |
-| Tipos de cuantizacion | Esqueleto en int8 (atencion, Gated DeltaNet, embedding); expertos en codebook de 4 bits con grupos de 64; tabla N-gram en F8E4M3 |
-| Idiomas soportados | no disponible |
-| Licencia | Qwen Community License 1.0 |
-| Formato de pesos | `.vqw` (formato propietario del motor Vinver), no compatible con `transformers` |
-| Vocabulario | 248 320 tokens |
-| Tamano del repositorio | 121,9 GB (modelo 69 GB en 4 shards + tabla N-gram 51 GB en 3 shards + tabla caliente 1,4 GB) |
+| Arquitectura | Mixture-of-experts (MoE), transformer derivado de Qwen4-35B-A3B |
+| Parametros totales | 35B (aproximado, segun el modelo base) |
+| Parametros activos | ~3B por token |
+| Longitud de contexto | No disponible (el motor dimensiona el contexto segun la VRAM disponible) |
+| Tipos de cuantizacion | 4 bits (.vqw); incluye tabla N-grama en disco ("cold companion") y cabeza MTP |
+| Idiomas soportados | No disponible |
+| Licencia | Apache 2.0 |
+| Formato de pesos | .vqw (Vinver engine), almacenado en shards con manifiesto `vy-harpia.vqw.shards.json` |
 
 ## Arquitectura y entrenamiento
 
-La arquitectura combina capas de atencion con capas Gated DeltaNet en una proporcion de una atencion por cada cuatro capas, sobre un hidden de 2560 dimensiones y cuatro flujos de hyper-connection. La capa MoE cuenta con 512 expertos de los que se activan 10 por token. Adicionalmente incorpora una tabla de embeddings N-gram por capa, almacenada en F8E4M3 y dividida en una parte fria (51 GB) y una parte caliente (1,4 GB) que se mantiene en memoria.
+Vy Harpia es una cuantizacion a 4 bits de Qwen/Qwen4-35B-A3B, un modelo MoE de 35B parametros con unos 3B activos por token. Vinver no entrena el modelo base: la model card indica explicitamente que el entrenamiento corresponde a Qwen (Alibaba Cloud) y que las modificaciones de Vinver consisten en la cuantizacion y el empaquetado para su motor. No se detallan en la informacion disponible el numero de tokens de entrenamiento, la composicion del dataset ni si hubo fases de RLHF o DPO.
 
-Los pesos no fueron entrenados por Vinver: el modelo es una conversion del checkpoint FP8 de Qwen3.8-Flash-Next-FP8 al formato `.vqw`, y el fichero `NOTICE` conserva el aviso de Qwen y declara las modificaciones. Por tanto, no hay informacion disponible sobre volumen de tokens de entrenamiento, composicion del dataset, RLHF, DPO ni ninguna otra etapa de alineamiento. La torre de vision del modelo base no se incluye: Vy Harpia procesa unicamente texto. La innovacion tecnica reside en el motor: reparto dinamico de expertos entre VRAM, RAM host y disco NVMe, medido en el primer arranque, con verificacion de sumas SHA-256 en la union de shards y determinismo bit a bit certificado por una bateria de pruebas sobre tarjetas y drivers concretos.
+El despliegue incorpora tres componentes tecnicos propios del ecosistema Vinver: una tabla de embeddings N-grama leida desde disco (fichero "cold companion"), una cabeza de prediccion multi-token (MTP) de 0,5 GB que habilita decodificacion especulativa cuando esta presente, y una lista de expertos calientes firmada y vinculada al modelo para mantener en GPU los expertos mas usados cuando no todos caben en la tarjeta. El motor gestiona automaticamente el intercambio de expertos entre VRAM y memoria del sistema.
 
 ## Capacidades
 
-- Generacion de texto y razonamiento general, heredados del modelo base Qwen3.8-Flash-Next-FP8.
-- Procesamiento exclusivamente de texto: la torre de vision del base no esta incluida.
-- API compatible con OpenAI a traves de `vy-serve`, lo que facilita la integracion con clientes existentes.
-- Soporte de herramientas y salida estructurada, segun la model card, con paridad respecto a Vy Ruda.
-- Determinismo bit a bit: misma salida y mismos logits para la misma peticion en hardware certificado.
-- Ejecucion local privada: los datos no salen de la maquina donde se despliega.
-- Capacidades multilingues: no disponibles en la informacion proporcionada.
-- Modo de razonamiento explicito (thinking): no disponible en la informacion proporcionada.
+- Generacion de texto conversacional con soporte de plantilla de chat (`chat_template.jinja`).
+- Modo de razonamiento mediante etiquetas think, segun la model card.
+- Tool calling / function calling bajo el dialecto OpenAI.
+- Despliegue como servidor de API compatible con OpenAI mediante `vy-serve`.
+- Decodificacion especulativa con la cabeza MTP incluida.
+- Razonamiento multi-paso y uso como asistente de agente (el modelo se presenta como el asistente "Vy" de Vinver).
+- Capacidades multilingues: no disponible.
+- Vision, audio u otras modalidades: no disponible.
 
 ## Casos de uso
 
-- Despliegue local de un modelo de 180B en una sola estacion de trabajo: adecuado para equipos que necesitan capacidad de un modelo grande sin acceso a cluster, gracias al reparto de expertos entre una tarjeta de 24 GB, RAM host y NVMe.
-- Inferencia reproducible en investigacion: el determinismo bit a bit permite repetir experimentos y comparar resultados entre maquinas y drivers certificados sin variacion en los logits.
-- Procesamiento de datos sensibles en local: al ejecutarse donde se despliega, encaja en entornos con requisitos de privacidad que impiden enviar datos a APIs externas.
-- Sustitucion de API en pipelines existentes: la compatibilidad con la API de OpenAI permite apuntar clientes ya escritos a `vy-serve` sin reescribir la capa de integracion.
-- Generacion aumentada por recuperacion (RAG) en local: la tabla de embeddings N-gram por capa y la ventana servida en el primer arranque de 4096 tokens permiten montar un asistente documental sobre corpus propios.
-- Experimentacion con arquitecturas hibridas: util para investigadores que quieran estudiar el comportamiento de una mezcla de Gated DeltaNet y atencion con 512 expertos en hardware de gama alta de consumo.
-- Automatizacion con salida estructurada: la salida estructurada y el soporte de herramientas permiten integrarlo en flujos de extraccion de datos o clasificacion con formato fijo.
+- Asistente conversacional local en estacion de trabajo: el modelo se sirve con `vy-serve` en una unica GPU de 24 GB y expone una API compatible con OpenAI, lo que permite integrarlo en herramientas de chat internas sin depender de servicios en la nube.
+- Agentes con herramientas en entornos con requisitos de privacidad: el soporte de tool calling y de razonamiento multi-paso permite construir agentes que consulten APIs internas o bases de datos locales sin sacar datos de la organizacion.
+- Automatizacion de desarrollos con integracion CI/CD: al hablar el dialecto OpenAI, puede conectarse a clientes y frameworks existentes para generacion de codigo y revisiones asistidas dentro de pipelines internos.
+- Prototipado rapido de aplicaciones de IA en hardware de consumo: con 20 GB de pesos en 4 bits y desbordamiento controlado de expertos a RAM, es viable en tarjetas de 24 GB para equipos de investigacion con presupuesto limitado.
+- Evaluacion comparativa de cuantizaciones MoE: el paquete incluye MTP y expertos calientes, lo que permite medir el impacto de la decodificacion especulativa y de la gestion de expertos fuera de GPU sobre latencia y calidad.
+- Servidor de inferencia para un usuario por tarjeta: el diseno "single workstation card" encaja en escenarios de un solo inquilino o de pocos usuarios concurrentes donde se prioriza la simplicidad de despliegue frente al throughput agregado.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible. La model card indica explicitamente que no se reclama ninguna cifra de calidad hasta disponer de una medicion que especifique que cuenta, la muestra y la direccion.
+No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM: tarjeta de 24 GB como minimo; el motor coloca en ella los expertos que la conversacion necesita y el resto en memoria host y disco.
-- Memoria host: suficiente para alojar los expertos que no caben en la tarjeta; el volumen exacto depende de la medicion que hace el motor en el primer arranque.
-- Disco: aproximadamente 125 GB en NVMe.
-- GPU compatibles: AMD RDNA3 con RADV de Mesa, o NVIDIA con driver 580 o superior. No se listan modelos concretos como A100, H100 o RTX 4090.
-- Sistema operativo: Linux x86-64.
-- Despliegue: exclusivamente mediante `vy-serve` del motor Vinver; no hay soporte declarado para vLLM, llama.cpp, Ollama ni TGI.
-- Latencia y throughput: no disponibles. El autor senala que la ubicacion de los expertos afecta solo al tiempo, no a los bits, pero no publica cifras.
+- VRAM estimada: los pesos cuantizados ocupan 20,0 GB; se recomienda una tarjeta de 24 GB para mantener el modelo y dejar margen para contexto largo. Los expertos que no caben en la tarjeta se alojan en memoria del sistema, que el motor gestiona automaticamente.
+- Espacio en disco: alrededor de 42 GB libres para todos los ficheros (mas durante la union de shards tras la descarga).
+- GPU recomendadas: cualquier tarjeta y controlador certificados por el motor; `vy-serve check` lista las tarjetas y drivers compatibles y verifica el modelo. No se especifican modelos concretos en la informacion disponible.
+- Cabe en GPU de consumo de 24 GB (por ejemplo, la clase RTX 4090/3090) segun la model card, siempre que la GPU y el driver esten certificados.
+- Opciones de despliegue: exclusivamente el motor Vinver (`vy-serve`), con API en dialecto OpenAI. No es un checkpoint de `transformers`, por lo que no aplican vLLM, llama.cpp, Ollama ni TGI.
+- Latencia y throughput: no disponibles; dependen del numero de expertos que permanezcan en GPU y del uso de la cabeza MTP.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Formato | Licencia | Despliegue |
+| Modelo | Parametros | Contexto | Licencia | Formato / runtime | Disponibilidad |
 |---|---|---|---|---|---|
-| Vy Harpia | 180B (MoE, 10 de 512 activos) | no disponible | `.vqw` propietario | Qwen Community License 1.0 | `vy-serve`, una GPU de 24 GB + RAM + NVMe |
-| Qwen3.8-Flash-Next-FP8 (base) | no disponible | no disponible | FP8, `transformers` | Qwen Community License 1.0 | Multi-GPU tipico para su escala |
-| Vy Ruda (hermano menor, misma familia) | 27B | no disponible | `.vqw` | no disponible | Cualquier maquina, segun el autor |
+| Vy Harpia | 35B totales / ~3B activos | No disponible | Apache 2.0 | .vqw / Vinver engine | Hugging Face (0 descargas, 1 like) |
+| Qwen/Qwen4-35B-A3B | 35B totales / ~3B activos | No disponible | Apache 2.0 | Checkpoint original de Qwen | Hugging Face |
+| Otras alternativas MoE de ~35B en 4 bits | No disponible | No disponible | No disponible | No disponible | No disponible |
 
-No se dispone de datos de rendimiento comparado entre estos modelos en la informacion proporcionada.
+Respecto al modelo base, Vy Harpia reduce el peso a 4 bits y anade MTP y gestion de expertos fuera de GPU, a cambio de quedar ligado a un runtime propietario y de no ofrecer ficheros estandar (safetensors o GGUF). No se dispone de datos de rendimiento comparativo en la informacion proporcionada.
 
 ## Limitaciones y advertencias
 
-- No es un checkpoint de `transformers`: requiere el motor Vinver y su formato `.vqw`, lo que limita la portabilidad y ata el despliegue a un unico proveedor de software.
-- Los pesos no han sido entrenados, solo convertidos desde el checkpoint FP8 de Qwen; cualquier sesgo o limitacion del modelo base se hereda sin mitigacion adicional documentada.
-- Ausencia total de benchmarks publicados: no hay evidencia de calidad, y el autor lo reconoce explicitamente.
-- Sin soporte de vision: la torre de vision del base no se incluye.
-- Idiomas soportados no documentados.
-- La ventana de contexto no se especifica; el primer arranque sirve 4096 tokens mientras mide la maquina, lo que sugiere un contexto efectivo inicial limitado.
-- Riesgo de alucinacion: no cuantificado ni documentado en la informacion disponible.
-- Requisitos de plataforma estrictos: Linux x86-64, drivers concretos (NVIDIA 580 o superior, AMD RDNA3 con RADV) y aproximadamente 125 GB de NVMe.
-- La licencia Qwen Community License 1.0 impone condiciones de uso comercial que deben revisarse en el fichero `LICENSE` antes de un despliegue en produccion.
-- El rendimiento depende de la memoria host y del disco: un equipo con poca RAM o un NVMe lento degradara la latencia de forma significativa.
-- Modelo con cero descargas y cero interacciones en Hugging Face en el momento de la consulta: madurez y soporte comunitario no verificables.
+- Dependencia total del runtime: los pesos .vqw no son compatibles con `transformers` ni con motores estandar; sin Vinver engine el modelo no puede ejecutarse.
+- Hardware restringido: requiere una GPU y un driver certificados por Vinver; una tarjeta no certificada impide el despliegue aunque tenga VRAM suficiente.
+- Rendimiento condicionado por la memoria: cuando los expertos no caben en GPU, el intercambio con memoria del sistema degrada la latencia; el rendimiento real depende del porcentaje de expertos residentes en tarjeta.
+- Riesgo de alucinacion: al ser un modelo generativo cuantizado a 4 bits, puede producir contenido incorrecto; la cuantizacion anade una fuente adicional de perdida de calidad frente al modelo base que no se ha cuantificado en la informacion disponible.
+- Idiomas soportados no documentados: no se puede garantizar un comportamiento multilingue mas alla del modelo base sin datos explicitos.
+- Contexto no documentado: el tamano efectivo de ventana depende del motor y de la VRAM, pero no se publica un valor nominal.
+- Licencia Apache 2.0 permisiva con obligaciones de atribucion: el NOTICE debe conservarse y las modificaciones de Vinver deben declararse al redistribuir.
+- Madurez temprana: el repositorio muestra 0 descargas, 1 like y creacion en noviembre de 2026; no hay evidencia publica de uso en produccion ni benchmarks independientes.
+- El modelo es un derivado: los sesgos y limitaciones del entrenamiento original de Qwen se heredan integramente.
+- Los shards deben unirse tras la descarga y verificarse con `SHA256SUMS`; una verificacion incompleta puede dejar pesos corruptos.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/vinver-ai/vy-harpia
-- Modelo base: https://huggingface.co/Qwen/Qwen3.8-Flash-Next-FP8
-- Licencia Qwen Community License 1.0: incluida en el repositorio como `LICENSE`
-- Avisos y modificaciones: incluidos en el repositorio como `NOTICE`
-- Sumas de verificacion: incluidas en el repositorio como `SHA256SUMS`
+- Modelo base: https://huggingface.co/Qwen/Qwen4-35B-A3B
+- Licencia Apache 2.0: https://www.apache.org/licenses/LICENSE-2.0
+- Documentacion del runtime, paper o blog de Vinver: no disponibles en la informacion proporcionada.

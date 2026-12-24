@@ -40,29 +40,29 @@
   "benchmarks": [],
   "sources": [
     {
+      "title": "Boost — Votre savoir-faire, enfin visible et rentable",
+      "url": "https://getboost.fr/",
+      "snippet": "Un savoir-faire qui ne se sait pas ne rapporte rien. Vos clients choisissent ceux qu'ils connaissent et en qui ils ont confiance. Boost …"
+    },
+    {
+      "title": "Welcome! [boost.bouygues.com]",
+      "url": "https://boost.bouygues.com/",
+      "snippet": "Select login type Bouygues_SA"
+    },
+    {
+      "title": "BOOST Lille — Gourmand par nature, sportif par passion",
+      "url": "https://boost-lille.com/",
+      "snippet": "Derrière BOOST, il y a une sportive qui ne voulait plus choisir entre chrono et qualité. J'ai imaginé ce concept pour tous les sportifs …"
+    },
+    {
+      "title": "Connexion - VINCI",
+      "url": "https://boost.vinci.com/",
+      "snippet": "Soutien scolaire en ligne VINCI J'ai déjà créé un compte BOOST, je me connecte."
+    },
+    {
       "title": "Boost C++ Homepage",
       "url": "https://www.boost.org/",
-      "snippet": "May 14, 2026 · Boost gave us exactly that: production-grade networking and serialization with a license that met NASA's …"
-    },
-    {
-      "title": "Boost 1.92.0 - Boost C++ Libraries",
-      "url": "https://www.boost.org/releases/",
-      "snippet": "This matches the behavior of the CMake configuration files installed by building Boost with CMake, making it possible to consume …"
-    },
-    {
-      "title": "boost - 搜索 词典",
-      "url": "https://global.bing.com/dict/search?q=boost&FORM=BDVSP6&cc=cn",
-      "snippet": "8. Bush said the economy needs a boost now to lift it on to a more vigorous growth path and urged quick action. 布什 总统 则 称 需要 …"
-    },
-    {
-      "title": "Boost Online Learning from Hodder Education",
-      "url": "https://boost-learning.com/",
-      "snippet": "Sign in to Boost Learning, the redesigned Hachette Learning platform for planning, teaching and tracking progress, with courses, …"
-    },
-    {
-      "title": "GitHub - boostorg/boost: Super-project for modularized Boost",
-      "url": "https://github.com/boostorg/boost",
-      "snippet": "Boost libraries are intended to be widely useful, and usable across a broad spectrum of applications. The Boost license encourages …"
+      "snippet": "Dec 14, 2026 · The Boost Python Library is a framework for interfacing Python and C++. It allows you to quickly and seamlessly …"
     }
   ]
 }

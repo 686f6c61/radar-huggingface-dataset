@@ -1,106 +1,106 @@
 # cagataydev/microduck-arena-crosscut
 
 ## Resumen
+MicroDuck Arena Crosscut es una política de control para robótica simulada, publicada por el usuario cagataydev dentro del ecosistema MicroDuck de Pollen Robotics. El modelo resuelve un problema muy acotado: controlar un robot tipo roller en el evento de sprint de 2 metros de la competición MicroDuck Arena, generando consignas de articulación a partir de observaciones del simulador. No es un modelo de lenguaje ni una red neuronal generativa: es un fichero ONNX que mapea un vector de observación de 61 valores a 14 objetivos de motor a 50 Hz.
 
-Crosscut es una política de control robótico para el evento Roller Sprint de 2 metros dentro del simulador MicroDuck Arena, desarrollada por el usuario cagataydev sobre el framework de entrenamiento y la geometría simulada de Pollen Robotics. No es un modelo de lenguaje: se trata de un modelo de política (policy) exportado en formato ONNX que mapea observaciones del robot (61 valores de entrada) a 14 objetivos articulares a 50 Hz, diseñado exclusivamente para simulación.
+Es relevante ahora por los resultados declarados en la simulación oficial: 1,534 s con 5/5 llegadas en los cinco arranques puntuables de la Arena, y 254/256 llegadas en 256 arranques nuevos, con una mediana de 2,305 s en los éxitos. La diferencia clave frente a otras políticas del mismo autor es que las trayectorias de los cinco arranques puntuables se usaron para optimizar el modelo; en estados desconocidos compara la observación proyectada con las observaciones de entrenamiento y, si no hay coincidencia suficiente, delega en un controlador de realimentación.
 
-El modelo combina una trayectoria optimizada para los cinco puntos de salida puntuables de la competición con un controlador de retroalimentación aprendido (Edge Control) como respaldo para estados no familiares. Su resultado oficial en la Arena es de 1,534 s con 5/5 finalizaciones, y en validación independiente registra 30/30 finalizaciones con una media de 2,307 s, lo que refleja el coste de rendimiento fuera de las trayectorias entrenadas.
-
-Es relevante como ejemplo de política especializada en una tarea de control motriz de horizonte corto, con un pipeline reproducible (entrenamiento, evaluación y exportación ONNX) y resultados verificables mediante el evaluador oficial de la Arena. El repositorio ocupa 0,0 GB y no incluye documentación sobre licencia, idiomas ni parámetros de red.
+El modelo es pequeño (el repositorio ocupa 0,0 GB según los metadatos de Hugging Face) y está pensado exclusivamente para simulación. La model card indica explícitamente que no se ha validado en robots físicos.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Política de control (red neuronal exportada a ONNX); arquitectura interna no disponible |
-| Parametros totales | no disponible |
-| Parametros activos | no aplica (no es MoE) |
-| Longitud de contexto | no aplica (política de control por paso, sin ventana de contexto) |
-| Tipos de cuantizacion | no disponible (exportación ONNX estándar) |
-| Idiomas soportados | no disponible (no es un modelo de lenguaje) |
-| Licencia | no disponible para el modelo; el vídeo local se distribuye bajo CC BY-NC-SA 4.0 |
-| Formato de pesos | ONNX (`policy.onnx`) |
-
-Datos adicionales de interfaz: entrada de 61 valores (gravedad proyectada, ángulos articulares medidos y acciones previas), salida de 14 objetivos articulares a 50 Hz, comando de avance seleccionado de 0,30 m/s. El repositorio incluye `manifest.json`, `evaluation.json` y `SHA256SUMS`.
+| Arquitectura | Política de control (microduck-policy) exportada a ONNX; arquitectura interna de la red no disponible |
+| Parametros totales | No disponible (el tamaño del repositorio es 0,0 GB) |
+| Parametros activos | No aplica (no es MoE) |
+| Longitud de contexto | No aplica; entrada de 61 valores, salida de 14 objetivos articulares a 50 Hz |
+| Tipos de cuantizacion | No disponible (fichero ONNX `policy.onnx`) |
+| Idiomas soportados | No disponible (no es un modelo de lenguaje) |
+| Licencia | No disponible |
+| Formato de pesos | ONNX |
 
 ## Arquitectura y entrenamiento
+La política actúa como capa de decisión en bucle cerrado a 50 Hz: recibe la observación estándar del simulador (61 valores) y produce 14 objetivos de motor. El entrenamiento se realizó con búsqueda por entropía cruzada de horizonte recesivo (receding-horizon cross-entropy search) para optimizar secuencias de 14 objetivos de motor dentro del modelo físico de la Arena. Los cinco arranques puntuables formaron parte del entrenamiento, de modo que la política está especializada en esas trayectorias.
 
-La política se entrenó mediante búsqueda por entropía cruzada con horizonte recesivo (receding-horizon cross-entropy search) para optimizar secuencias de 14 objetivos motores dentro del modelo físico de la Arena. Los cinco puntos de salida puntuables formaron parte del entrenamiento, por lo que la trayectoria resultante está especializada en esas condiciones iniciales.
+El mecanismo de selección de acción es una mezcla: en cada paso de control, la política compara la gravedad proyectada, los ángulos articulares medidos y las acciones anteriores con las observaciones de entrenamiento; si la distancia ponderada es inferior a 0,003 utiliza la acción demostrada más próxima, y en cualquier otro caso recurre al controlador de realimentación Edge Control del mismo autor. Según la model card, en 256 arranques nuevos ambos controladores produjeron tiempos y resultados idénticos, lo que confirma que la ventaja de Crosscut en los cinco arranques puntuables procede de ese ajuste específico al recorrido.
 
-En cada paso de control, la política ONNX compara la gravedad proyectada, los ángulos articulares medidos y las acciones previas con las observaciones de entrenamiento. Si la distancia ponderada es inferior a 0,003, utiliza la acción demostrada más cercana; en cualquier otro estado recurre al controlador de retroalimentación Edge Control del mismo autor. La única entrada es la observación estándar del entorno. El framework de entrenamiento y la geometría simulada provienen de Pollen Robotics (`microduck_rl`), con Python 3.12 y runner versión 5.
+La velocidad de avance seleccionada para la evaluación en Linux es de 0,30 m/s (entrada de control, independiente de la velocidad real). La infraestructura de entrenamiento y la geometría simulada proceden de Pollen Robotics (`microduck_rl` y `microduck-challenges`), con evaluador Arena y runner versión 5 sobre Python 3.12.
 
 ## Capacidades
-
-- Control motriz de un robot simulado en el evento Roller Sprint de 2 m de MicroDuck Arena.
-- Generación de 14 objetivos articulares a 50 Hz a partir de una observación de 61 valores.
-- Ejecución de trayectorias optimizadas para los cinco puntos de salida puntuables de la competición.
-- Conmutación automática a un controlador de retroalimentación (Edge Control) en estados no familiares.
-- Evaluación reproducible mediante el CLI de la Arena (`uv run arena score policy.onnx --event roller-sprint-2m`).
-- No dispone de capacidades de generación de texto, razonamiento, código, visión, tool calling ni agentes.
+- Control de locomoción de un robot tipo roller en el evento simulado `roller-sprint-2m`.
+- Generación de 14 objetivos articulares a 50 Hz a partir de 61 valores de observación.
+- Reconocimiento de estados familiares frente a no familiares mediante umbral de distancia ponderada (0,003).
+- Ejecución de trayectorias optimizadas de 14 pasos de motor.
+- Fallback automático a un controlador de realimentación (Edge Control) en estados fuera de la distribución de entrenamiento.
+- Evaluación local reproducible mediante la CLI de Arena.
+- No dispone de generación de texto, razonamiento, código, visión, audio, tool calling ni capacidades multilingües.
 
 ## Casos de uso
-
-- Evaluación de políticas en competición simulada: el modelo puede puntuarse directamente en el evaluador oficial de MicroDuck Arena para obtener tiempos y tasas de finalización comparables entre políticas.
-- Estudio de generalización en control robótico: la separación entre el resultado en los cinco puntos de salida entrenados (1,534 s) y la validación en salidas nuevas (media de 2,307 s, 30/30 finalizaciones) permite analizar la brecha entre memorización de trayectoria y control reactivo.
-- Línea base para políticas de locomoción de horizonte corto: sirve como referencia para comparar estrategias de optimización de trayectorias frente a políticas puramente aprendidas por refuerzo.
-- Integración en pipelines de simulación con ONNX Runtime: al ser un único archivo ONNX con entrada y salida bien definidas, puede ejecutarse en bucles de control a 50 Hz dentro de entornos de simulación propios.
-- Pruebas de estrés de controladores de respaldo: el comportamiento del fallback Edge Control en estados no vistos puede analizarse aislando la condición de umbral (distancia ponderada 0,003).
-- Validación de reproducibilidad de experimentos: los archivos `evaluation.json`, `manifest.json` y `SHA256SUMS` permiten verificar máquina, salidas y checksums de cada ejecución.
-- Docencia e investigación en robótica simulada: ejemplo completo y de bajo coste computacional de un ciclo entrenamiento-evaluación-exportación con resultados públicos verificables.
+- Benchmarking de políticas en el evento roller-sprint-2m: ejecutar la CLI de Arena con `policy.onnx` para obtener tiempos en los cinco arranques estándar y comparar con otras políticas del mismo entorno.
+- Investigación en control robótico simulado: usar la política como referencia de cómo combinar optimización de trayectorias por CEM con una capa de conmutación a controlador clásico.
+- Reproducción de experimentos de Pollen Robotics: el repositorio incluye `manifest.json`, `evaluation.json`, `paired.json` y `SHA256SUMS` para verificar reproducibilidad en Linux x86-64.
+- Estudio de generalización y distribución fuera de dominio: los resultados sobre 256 arranques nuevos (254/256 llegadas, mediana 2,305 s) sirven para analizar hasta qué punto una política especializada degrada en estados no vistos.
+- Análisis de estabilidad tras la línea de meta: la model card documenta inclinaciones sostenidas por encima de 60° en las extensiones de un segundo, útil para diseñar pruebas de robustez adicionales.
+- Punto de partida para adaptación a hardware: aunque no está validado físicamente, el formato ONNX y la frecuencia de 50 Hz permiten integrarlo en pipelines de simulación propios como base de transferencia al robot real.
+- Validación de evaluadores: usar los ficheros de resultados oficiales y emparejados para comprobar consistencia de versiones de Arena y runner.
+- Demostración visual: el repositorio incluye vídeos (`preview.mp4`, `replay.mp4`, `race.mp4`) aptos para documentar resultados en presentaciones técnicas.
 
 ## Benchmarks y rendimiento
 
-| Metrica | Resultado |
-|---|---|
-| Resultado oficial en la Arena (5 salidas puntuables) | 1,534 s, 5/5 finalizaciones |
-| Validación independiente en Linux (5 salidas estándar) | 1,534 s, 5/5 finalizaciones |
-| Validación separada (30 salidas) | 30/30 finalizaciones, media 2,307 s |
-| Prueba adicional en Apple silicon (64 salidas) | 64/64 finalizaciones, media 2,309 s con penalizaciones de tiempo |
-| Comando de avance seleccionado | 0,30 m/s (entrada de control, independiente de la velocidad real) |
-| Estabilidad tras la línea de meta (extensiones de 1 s) | Inclinaciones sostenidas > 60° en 5/5 salidas con comando mantenido y 5/5 con comando liberado |
+| Prueba | Tiempo Arena | Llegadas | Mediana en éxitos | Media en todos los arranques |
+|---|---:|---:|---:|---:|
+| Cinco arranques oficiales (Crosscut) | 1,534 s | 5/5 | No disponible | No disponible |
+| 256 arranques nuevos (Crosscut) | 1,534 s | 254/256 | 2,305 s | 2,601 s |
+| 256 arranques nuevos (Edge Control) | 2,307 s | 254/256 | 2,305 s | 2,601 s |
+| Validación Linux separada | No disponible | 30/30 | No disponible | 2,307 s |
+| Validación Apple silicon | No disponible | 64/64 | No disponible | 2,309 s |
 
-No se han publicado resultados de benchmarks adicionales (MMLU, HumanEval, GSM8K u otros) en la información disponible, ya que el modelo no es de lenguaje.
+Los arranques nuevos corresponden a los identificadores 8668201 a 8668456, simulados con Arena 0.7.0 y runner 5 en Linux x86-64. La media incluye la penalización de tiempo por cada arranque fallido. No se han publicado resultados de otros benchmarks (MMLU, HumanEval, GSM8K u otros) porque el modelo no es de lenguaje.
 
 ## Requisitos de hardware
-
-- VRAM estimada para inferencia: no disponible; el repositorio ocupa 0,0 GB y el modelo es un ONNX de política de control, por lo que la huella de memoria es mínima.
-- GPU recomendadas: no se especifican; el autor menciona ejecuciones en Apple silicon y en Linux, sin detallar el hardware gráfico.
-- Cabe en GPU de consumo: sí, previsiblemente en cualquier GPU consumer e incluso en CPU, dado el tamaño del artefacto, aunque no hay cifras oficiales.
-- Opciones de despliegue: ONNX Runtime dentro del evaluador de MicroDuck Arena (Python 3.12, runner versión 5); no se documentan vLLM, llama.cpp, Ollama ni TGI, que no aplican a este tipo de modelo.
-- Latencia y throughput: el bucle de control opera a 50 Hz (paso de 20 ms); no se publican latencias medidas por paso ni throughput.
+- VRAM: no disponible; el repositorio ocupa 0,0 GB y el fichero es una política ONNX de entrada 61 y salida 14, por lo que se espera ejecución ligera, aunque no hay datos publicados de memoria.
+- GPU recomendadas: no disponible. La evaluación se ejecutó en Linux x86-64 y se incluye una prueba adicional en Apple silicon; no se especifican modelos concretos.
+- Cabida en GPU de consumo: no hay datos explícitos, pero el tamaño del artefacto sugiere que es viable en equipos modestos.
+- Opciones de despliegue: ejecución mediante ONNX Runtime dentro del evaluador Arena; comando `uv run arena score policy.onnx --event roller-sprint-2m`.
+- Latencia y throughput: no disponibles; el bucle de control opera a 50 Hz (20 ms por paso).
+- Para carreras, la CLI de Arena busca velocidades de comando y puede seleccionar una configuración distinta a 0,30 m/s.
 
 ## Comparativa con modelos similares
 
-| Modelo | Tipo | Contexto / interfaz | Rendimiento | Licencia | Disponibilidad |
-|---|---|---|---|---|---|
-| Crosscut (este modelo) | Política de control ONNX para Roller Sprint 2 m | 61 entradas, 14 salidas a 50 Hz | 1,534 s oficial; 30/30 en validación con media 2,307 s | no disponible | Hugging Face, simulación |
-| MicroDuck Arena Edge Control | Controlador de retroalimentación del mismo autor | Observación estándar | Usado como fallback de Crosscut; resultados propios no disponibles en esta ficha | no disponible | Hugging Face |
-| Políticas del repositorio `microduck_rl` de Pollen Robotics | Framework de entrenamiento y políticas base | Observación estándar de MicroDuck | No disponible | No disponible en la información proporcionada | GitHub |
+| Modelo | Tiempo Arena (5 arranques) | Llegadas (256 arranques) | Mediana en éxitos | Media en todos los arranques | Licencia | Disponibilidad |
+|---|---:|---:|---:|---:|---|---|
+| Crosscut | 1,534 s | 254/256 | 2,305 s | 2,601 s | No disponible | ONNX, Hugging Face |
+| Edge Control | 2,307 s | 254/256 | 2,305 s | 2,601 s | No disponible | ONNX, Hugging Face |
 
-No se dispone de datos suficientes para comparar con otras políticas del mismo evento de la Arena.
+En los 256 arranques nuevos ambos controladores son equivalentes: mismos tiempos y número de llegadas. La ventaja de Crosscut (1,534 s frente a 2,307 s) se limita a los cinco arranques puntuables, que formaban parte de su entrenamiento. No hay datos disponibles de otras políticas comparables en la información proporcionada.
 
 ## Limitaciones y advertencias
-
-- Modelo exclusivamente de simulación: no ha sido validado en robots físicos; el propio autor indica que debe mantenerse en simulación.
-- Sobreajuste a las salidas entrenadas: los cinco puntos de salida puntuables formaron parte del entrenamiento, por lo que el tiempo oficial de 1,534 s describe trayectorias familiares y no generalización.
-- Rendimiento inferior en salidas nuevas: la validación separada promedia 2,307 s frente a 1,534 s, con el controlador de respaldo asumiendo la mayor parte del trabajo.
-- Inestabilidad tras la línea de meta: se observaron inclinaciones sostenidas superiores a 60° en 5/5 salidas durante extensiones de 1 s, tanto con el comando mantenido como liberado; ninguna de las pruebas establece estabilidad en hardware.
-- Licencia del modelo no disponible: no se puede confirmar el uso comercial del artefacto ONNX; el vídeo local está bajo CC BY-NC-SA 4.0, que restringe el uso comercial.
-- Dependencia de versión: los resultados están ligados a Python 3.12, runner versión 5 y a la revisión concreta de la competición; cambios en el evaluador o en la física pueden alterar las puntuaciones.
-- Ausencia de datos de arquitectura: no se publican número de parámetros, capas ni detalles de la red, lo que dificulta el análisis y la reproducción independiente.
-- El comando de avance de 0,30 m/s es una entrada de control y no refleja la velocidad real del robot.
+- Las cinco trayectorias puntuables formaron parte del entrenamiento, por lo que el tiempo de 1,534 s describe recorridos familiares y no debe interpretarse como rendimiento general.
+- En estados desconocidos el comportamiento recae en el controlador Edge Control; usar los resultados de los 256 arranques nuevos para estimar el rendimiento esperado.
+- El modelo no está validado en robots físicos y la model card recomienda mantener esta exportación en simulación.
+- En extensiones de un segundo tras la línea de meta se observaron inclinaciones sostenidas superiores a 60° en 5/5 arranques, tanto con el comando mantenido como con el comando liberado; ninguna prueba establece estabilidad del hardware.
+- La licencia del modelo no está especificada; solo el vídeo local se distribuye bajo CC BY-NC-SA 4.0, licencia no comercial. Antes de cualquier uso comercial es necesario confirmar términos con el autor.
+- No hay información sobre sesgos ni sobre riesgo de alucinación, al no ser un modelo de lenguaje.
+- El repositorio no incluye idiomas ni documentación de arquitectura interna de la red; solo se documentan la interfaz (61 entradas, 14 salidas a 50 Hz) y el procedimiento de entrenamiento.
+- La puntuación oficial depende de la versión del evaluador Arena y del runner (0.7.0 y versión 5); otras versiones pueden variar los resultados.
 
 ## Enlaces
-
 - Modelo en Hugging Face: https://huggingface.co/cagataydev/microduck-arena-crosscut
 - Política ONNX: https://huggingface.co/cagataydev/microduck-arena-crosscut/blob/main/policy.onnx
-- Manifiesto: https://huggingface.co/cagataydev/microduck-arena-crosscut/blob/main/manifest.json
-- Datos de evaluación: https://huggingface.co/cagataydev/microduck-arena-crosscut/blob/main/evaluation.json
+- Manifest: https://huggingface.co/cagataydev/microduck-arena-crosscut/blob/main/manifest.json
+- Resultados de validación: https://huggingface.co/cagataydev/microduck-arena-crosscut/blob/main/evaluation.json
+- Resultados emparejados: https://huggingface.co/cagataydev/microduck-arena-crosscut/blob/main/paired.json
 - Checksums: https://huggingface.co/cagataydev/microduck-arena-crosscut/blob/main/SHA256SUMS
-- Resultados oficiales: https://huggingface.co/cagataydev/microduck-arena-crosscut/blob/main/official.json
+- Resultados oficiales de los cinco arranques: https://huggingface.co/cagataydev/microduck-arena-crosscut/blob/main/official.json
 - Revisión de competición: https://huggingface.co/cagataydev/microduck-arena-crosscut/tree/ea703f39ed9c4d824d936d543801ca367c357b79
-- Arena de MicroDuck (Space): https://huggingface.co/spaces/pollen-robotics/microduck-arena
-- Controlador Edge Control: https://huggingface.co/cagataydev/microduck-arena-edge-control
-- Framework de entrenamiento: https://github.com/pollen-robotics/microduck_rl
-- Retos de MicroDuck: https://github.com/pollen-robotics/microduck-challenges/tree/5cee942d8b434aafd395070facb659034aac3b5e
-- Licencia CC BY-NC-SA 4.0 (vídeo local): https://creativecommons.org/licenses/by-nc-sa/4.0/
+- Repetición en la Arena: https://huggingface.co/spaces/pollen-robotics/microduck-arena#/r/01MABAY6TYH3A3WF53ZQCA
+- Modelo comparable Edge Control: https://huggingface.co/cagataydev/microduck-arena-edge-control/tree/34aac6d992efa00fdfba4ffef2408790ad251531
+- Marco de entrenamiento microduck_rl: https://github.com/pollen-robotics/microduck_rl
+- Retos microduck-challenges: https://github.com/pollen-robotics/microduck-challenges/tree/5cee942d8b434aafd395070facb659034aac3b5e
+- Evaluador Arena: https://huggingface.co/spaces/pollen-robotics/microduck-arena
+- Licencia del vídeo local (CC BY-NC-SA 4.0): https://creativecommons.org/licenses/by-nc-sa/4.0/
+- Vídeo de vista previa: https://huggingface.co/cagataydev/microduck-arena-crosscut/resolve/main/media/preview.mp4
+- Repetición en vídeo: https://huggingface.co/cagataydev/microduck-arena-crosscut/resolve/main/replay.mp4
+- Carrera en vídeo: https://huggingface.co/cagataydev/microduck-arena-crosscut/resolve/main/race.mp4
+- Detalles del vídeo: https://huggingface.co/cagataydev/microduck-arena-crosscut/blob/main/film.json

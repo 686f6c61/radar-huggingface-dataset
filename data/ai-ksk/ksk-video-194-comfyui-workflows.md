@@ -2,98 +2,92 @@
 
 ## Resumen
 
-`AI-KSK/ksk-video-194-comfyui-workflows` no es un modelo de IA en sentido estricto, sino un repositorio de flujos de trabajo (workflows) de ComfyUI publicados como complemento del episodio 194 del canal de YouTube AI-KSK. El repositorio contiene 23 archivos JSON que cubren tres areas: pruebas comparativas de aceleracion del modelo de difusion Anima, generacion texto-a-imagen con Anima y PromptLine, y un pipeline de segmentacion, traduccion y sintesis de voz (TTS) sobre subtitulos SRT en japones, coreano, portugues y espanol.
+`AI-KSK/ksk-video-194-comfyui-workflows` no es un modelo de inteligencia artificial, sino un repositorio de flujos de trabajo (grafos JSON) para ComfyUI publicados como material complementario del episodio 194 de la serie AI-KSK. El repositorio reúne 19 archivos de flujo de trabajo, de los cuales se han analizado 109 nodos en 3 grafos, además de 6 imágenes de portada que son fotogramas reales de las ejecuciones registradas.
 
-El contenido esta orientado a la generacion de imagenes con modelos de difusion tipo Anima y a la produccion automatizada de audio multilingue a partir de transcripciones. No incluye pesos de modelo, tokenizadores ni configuraciones de inferencia: los flujos referencian modelos que deben existir previamente en el entorno local del usuario. El tamano del repositorio es de 0.0 GB, lo que confirma que solo contiene archivos de configuracion de pequeno tamano y posibles imagenes de portada.
+Los grafos están construidos sobre los modelos de imagen y edición de imagen Qwen-Image, con variantes de terceros como `anima-preview.safetensors` y adaptadores LoRA que se pueden intercambiar sin recablear el grafo (5 nodos cargadores de LoRA). El objetivo declarado es acelerar la generación (20 pasos, 2x de velocidad según el título original) y facilitar pruebas masivas de estilos de artistas.
 
-Su relevancia es limitada para evaluacion de modelos: se trata de material didactico reproducible (tutorial workflows), no de un artefacto empaquetado ni de un modelo entrenado. Resulta util como referencia practica para construir pipelines de ComfyUI con aceleracion de muestreo y para montar flujos de traduccion/TTS por segmentos, pero no constituye un componente desplegable por si mismo.
+Su relevancia es práctica: ofrece configuraciones que el autor ejecutó realmente, con los ajustes incómodos intactos, y documenta fallos y peculiaridades (resolución de pesos por nombre exacto de archivo, apilamiento de LoRA, archivos JSON que no son grafos). La licencia del repositorio es Apache-2.0, pero los pesos referenciados son de terceros y no se redistribuyen.
 
-## Especificaciones tecnicas
+## Especificaciones técnicas
 
-| Parametro | Valor |
+| Parámetro | Valor |
 |---|---|
-| Arquitectura | no disponible (repositorio de workflows ComfyUI, no un modelo) |
-| Parametros totales | no disponible |
-| Parametros activos | no disponible |
-| Longitud de contexto | no disponible |
-| Tipos de cuantizacion | no disponible |
-| Idiomas soportados | japones, coreano, portugues y espanol (en los flujos de segmentacion, traduccion y TTS); idioma de generacion de imagen no aplicable |
-| Licencia | no disponible |
-| Formato de pesos | no aplica; los archivos son JSON de workflow de ComfyUI |
-| Tamano del repositorio | 0.0 GB |
-| Numero de archivos de workflow | 23 archivos JSON |
-| Fecha de creacion | 2026-11-15 |
-| Ultima actualizacion | 2026-12-10 |
+| Arquitectura | No aplica (repositorio de flujos de trabajo ComfyUI sobre modelos Qwen-Image; no es un modelo entrenado) |
+| Parámetros totales | No disponible (no es un modelo; los pesos referenciados son de terceros) |
+| Parámetros activos | No disponible |
+| Longitud de contexto | No disponible |
+| Tipos de cuantización | No disponible |
+| Idiomas soportados | Inglés y chino (según etiquetas de la model card) |
+| Licencia | Apache-2.0 (contenido del repositorio); los modelos referenciados tienen sus propias condiciones |
+| Formato de pesos | No distribuidos; los grafos referencian `anima-preview.safetensors`, `animaPreviewRdbt.4bB9.safetensors`, `qwen_3_06b_base.safetensors` y `qwen_image_vae.safetensors` |
 
 ## Arquitectura y entrenamiento
 
-No procede. El repositorio no contiene un modelo entrenado ni pesos. Los archivos son exportaciones de grafos de ComfyUI (formato JSON de nodos y conexiones) que orquestan modelos de terceros. Los flujos de imagen (`Anima加速对比测试.json`, `Anima加速文生图.json`, `PromptLine+Anima 艺术家批量风格测试.json`) presuponen la existencia local del modelo de difusion Anima y, en el tercer caso, de PromptLine para pruebas por lotes de estilos de artista. Los flujos de audio (`merge_segments*.json`, `segment_manifest_*.json`, `tts_pending_*.json`, `translated_segments*.json`, `source_segments_from_srt_sorted.json`) implementan un pipeline de segmentacion de subtitulos SRT, traduccion por idioma y encolado de sintesis de voz.
+No es un modelo entrenado: el repositorio contiene grafos de nodos de ComfyUI. Los 3 grafos analizados suman 109 nodos, con una composición dominada por `VAEDecode` (×21), `KSamplerAdvanced` (×11), `CLIPTextEncode` (×10), `ImageConcanate` (×7), `SaveAnimatedWEBP` (×6) y `VAELoader` (×5). Incluye 5 nodos cargadores de LoRA para intercambiar adaptadores sin modificar el cableado.
 
-La unica innovacion tecnica mencionada en la model card es el uso de tecnicas de aceleracion de muestreo sobre Anima, con una referencia a generacion LoRA en 20 pasos y una mejora de velocidad de 2x en las pruebas del autor. No se aportan detalles del metodo de aceleracion (destilacion, scheduler, LoRA de aceleracion) ni metricas reproducibles.
+Los grafos se apoyan en Qwen-Image y Qwen-Image-Edit, modelos de terceros sobre los que AI-KSK no reclama autoría ni redistribuye pesos. El repositorio aporta el cableado, los ajustes y el registro de lo que falló. Los grafos identificados son `Anima加速对比测试.json` (76 nodos), `Anima加速文生图.json` (14 nodos) y `PromptLine+Anima 艺术家批量风格测试.json` (19 nodos); los 16 JSON restantes son variantes o utilidades (los archivos `merge_segments*.json` son utilidades de segmentos de subtítulos, no grafos de ComfyUI). No hay datos de entrenamiento ni de RLHF porque no se entrena ningún modelo.
 
 ## Capacidades
 
-- Orquestacion de flujos de generacion texto-a-imagen con modelos de difusion Anima en ComfyUI.
-- Pruebas comparativas de aceleracion de muestreo (flujo `Anima加速对比测试.json`).
-- Generacion texto-a-imagen con PromptLine para pruebas masivas de estilos de artista (`PromptLine+Anima 艺术家批量风格测试.json`).
-- Segmentacion de subtitulos SRT en unidades manejables (`source_segments_from_srt_sorted.json`).
-- Traduccion por segmentos a japones, coreano, portugues y espanol mediante manifiestos y ficheros de segmentos traducidos.
-- Encolado de sintesis de voz por idioma (`tts_pending_*.json`).
-- Fusion de segmentos traducidos y de audio (`merge_segments*.json`).
-- No incluye tool calling, function calling, razonamiento multi-paso ni modo thinking: son flujos de ejecucion deterministas sobre nodos de ComfyUI.
+- Generación de texto a imagen (PNG) a partir de prompts de texto mediante grafos ComfyUI.
+- Edición de imagen usando los modelos Qwen-Image-Edit referenciados.
+- Pruebas de estilos de artistas en lote con carga de prompts por líneas (`PromptLine`).
+- Intercambio de adaptadores LoRA sin recablear el grafo (5 nodos cargadores).
+- Comparación de configuraciones de aceleración (el grafo de comparación de 76 nodos).
+- Exportación de secuencias animadas en formato WEBP animado (`SaveAnimatedWEBP`, ×6).
+- Idiomas de prompt: inglés y chino.
+- No dispone de capacidades de razonamiento, tool calling, agentes, audio ni visión más allá del módulo de edición de imagen.
 
 ## Casos de uso
 
-- Reproduccion del tutorial del episodio 194: cargar los JSON en ComfyUI y ejecutar los flujos de Anima para replicar las pruebas de aceleracion del autor, comparando tiempos de muestreo entre configuraciones.
-- Evaluacion de estilos de artista a escala: usar `PromptLine+Anima 艺术家批量风格测试.json` para lanzar lotes de prompts con distintos estilos y comparar resultados visuales, aprovechando la integracion con PromptLine.
-- Localizacion de contenido audiovisual: emplear la cadena `source_segments_from_srt_sorted.json` → `segment_manifest_<idioma>.json` → `translated_segments.json` → `tts_pending_<idioma>.json` → `merge_segments_<idioma>.json` para doblar un video a japones, coreano, portugues o espanol.
-- Generacion de audiolibros o podcasts multilingues: reutilizar el pipeline de TTS por segmentos para sintetizar voz a partir de un guion segmentado, manteniendo la sincronizacion con los tiempos del SRT original.
-- Prototipado de pipelines de difusion en produccion: servir los flujos como plantilla para integrar Anima en un backend ComfyUI y medir latencia antes de empaquetar en un servicio.
-- Formacion interna: usar los JSON como material docente para explicar como se estructura un grafo de ComfyUI con nodos de muestreo acelerado y nodos de post-procesado de audio.
+- Pruebas de estilos de artistas en lote: usar `PromptLine+Anima 艺术家批量风格测试.json` para lanzar un prompt por línea y comparar variaciones de estilo con un LoRA cargado a la vez.
+- Generación de imagen rápida: emplear `Anima加速文生图.json` (14 nodos) como flujo mínimo para text-to-image con menor latencia.
+- Comparativa de aceleración: ejecutar `Anima加速对比测试.json` para medir la diferencia entre configuraciones de muestreador y pasos, revisando los nodos de vista previa intermedios antes de renderizar completo.
+- Iteración sobre LoRA: intercambiar adaptadores mediante los 5 nodos cargadores sin tocar el resto del cableado, útil para explorar estilos uno por uno.
+- Recuperación de ejecuciones fallidas: reejecutar solo la etapa que falla, ya que los grafos están encadenados y re-renderizar todo oculta la etapa rota.
+- Integración en entornos ComfyUI existentes: importar los grafos como punto de partida y apuntar los cargadores a los pesos locales disponibles, manteniendo emparejados los pares HIGH/LOW.
+- Registro de resultados visuales: usar las 6 imágenes de portada como referencia de los fotogramas producidos en la ejecución registrada.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible. La model card menciona una mejora de velocidad de 2x en la generacion LoRA en 20 pasos con Anima, pero sin cifras absolutas, hardware de referencia ni metodologia, por lo que no es un dato verificable.
+No se han publicado resultados de benchmarks en la informacion disponible. El repositorio declara que no publica ningún benchmark de tiempo de pared; el tiempo de ejecución depende de la GPU, la resolución, el número de pasos y los ajustes de offload.
 
 ## Requisitos de hardware
 
-- VRAM estimada: no disponible. Depende enteramente de los modelos Anima y del modelo TTS que se carguen en ComfyUI, no del repositorio.
-- GPU recomendadas: no disponible por parte del autor. Para modelos de difusion de imagen de gama media-alta es habitual requerir GPUs con 8-24 GB de VRAM (RTX 3060/4070/4090, A100, H100), pero esta estimacion no procede del repositorio.
-- Compatibilidad con GPU de consumo: no confirmada; depende de los modelos referenciados.
-- Opciones de despliegue: ComfyUI como entorno de ejecucion principal. No se documentan integraciones con vLLM, llama.cpp, Ollama ni TGI, que no aplican a flujos de difusion.
-- Latencia y throughput: no disponibles.
+- VRAM estimada: no disponible (no hay mediciones publicadas; depende de los modelos Qwen-Image y variantes de terceros referenciados).
+- GPU recomendadas: no disponible en el repositorio; no se especifican modelos de GPU.
+- Cabe en GPU de consumo: no disponible; no se indica.
+- Opciones de despliegue: ComfyUI (compilación reciente) con la extensión ComfyUI-Easy-Use; también hay copias ejecutables alojadas en RunningHub.
+- Latencia y throughput: no disponibles; el autor indica explícitamente que cualquier cifra sin GPU, resolución, pasos y offload carecería de sentido.
 
 ## Comparativa con modelos similares
 
-| Repositorio | Tipo | Contenido | Licencia | Parametros | Contexto |
-|---|---|---|---|---|---|
-| AI-KSK/ksk-video-194-comfyui-workflows | Workflows ComfyUI | 23 JSON de imagen y audio | no disponible | no aplica | no aplica |
-| Repositorios de workflows ComfyUI de la comunidad (p. ej. ejemplos oficiales de ComfyUI) | Workflows ComfyUI | Grafos de ejemplo | habitualmente abierta | no aplica | no aplica |
-| Repositorios de modelos de difusion (p. ej. familias SDXL, Flux) | Modelos de difusion | Pesos y model card | variable | millones a miles de millones | no aplica |
-
-La comparacion con modelos de difusion no es homogenea: este repositorio no compite en la misma categoria porque no contiene pesos. Frente a otros repositorios de workflows, la diferencia es la especializacion en el episodio 194 de AI-KSK y la inclusion del pipeline multilingue de SRT/TTS.
+| Repositorio | Tipo | Licencia | Disponibilidad | Diferencias clave |
+|---|---|---|---|---|
+| AI-KSK/ksk-video-194-comfyui-workflows | Flujos ComfyUI + notas | Apache-2.0 (contenido) | Hugging Face, ModelScope, Civitai, RunningHub | 19 grafos, 109 nodos analizados, pesos de terceros no redistribuidos |
+| Flujos oficiales de ComfyUI | Grafos de ejemplo | No disponible | Repositorio de ComfyUI | No disponibles datos detallados para comparar |
+| Otras publicaciones de civitai (modelo 3066032/3066034/3066037) | Espejos de estos mismos grafos | Apache-2.0 | Civitai | Son copias de los mismos grafos, no variantes |
 
 ## Limitaciones y advertencias
 
-- No es un modelo: no puede evaluarse con benchmarks de razonamiento, codigo o matematicas. Cualquier comparacion de rendimiento con modelos de lenguaje carece de sentido.
-- Dependencia de modelos externos: los flujos fallan si Anima, PromptLine o los modelos TTS no estan instalados en el entorno ComfyUI.
-- Licencia no declarada: la ausencia de licencia explicita impide confirmar si el uso comercial de los workflows esta permitido. Conviene contactar con el autor antes de usarlos en produccion.
-- Contenido promocional y de afiliacion: la model card incluye enlaces con codigo de invitacion (RunningHub, 88API) y un aviso de posible comision. No afecta a la funcionalidad, pero debe tenerse en cuenta al evaluar la independencia del material.
-- Enlaces a plataformas externas (Quark, Civitai, ModelScope, Bilibili, YouTube) que pueden cambiar o desaparecer; el repositorio no garantiza su disponibilidad futura.
-- Los flujos de traduccion y TTS dependen de la calidad de los modelos de traduccion y sintesis que el usuario conecte; el repositorio solo aporta la estructura de segmentacion y fusion.
-- Sin garantias de soporte ni mantenimiento: el autor lo describe como "tutorial workflows, not packaged products".
-- Riesgo de alucinacion y sesgos: no aplica al repositorio en si, pero si a los modelos de difusion y de lenguaje que se conecten en los flujos.
+- Los grafos resuelven los pesos por nombre de archivo exacto: si los archivos locales se renombran o se colocan en otra subcarpeta, los cargadores fallan (de forma silenciosa o con error según el nodo).
+- Apilar varios LoRA multiplica su efecto en lugar de mezclarlo; se recomienda cargar un solo movimiento o estilo a la vez.
+- Los archivos `merge_segments*.json` son utilidades de segmentos de subtítulos, no grafos de ComfyUI: cargarlos produce un lienzo vacío.
+- Los resultados dependen del hardware y de la versión: un grafo que funciona en una compilación de ComfyUI puede fallar en otra sin cambios en el JSON.
+- No se redistribuyen los pesos: los modelos referenciados (Qwen-Image, variantes Anima) tienen sus propias condiciones de licencia, ajenas al Apache-2.0 del repositorio.
+- No hay benchmarks de rendimiento ni datos de contexto, cuantización o parámetros porque no es un modelo entrenado.
+- El repositorio incluye un enlace de afiliado a una plataforma de API (88API) con divulgación de comisión; no es un componente técnico del flujo.
 
 ## Enlaces
 
 - Hugging Face: https://huggingface.co/AI-KSK/ksk-video-194-comfyui-workflows
-- YouTube (tutorial original): https://youtu.be/wdpemAhTCyM
-- Bilibili: https://www.bilibili.com/video/BV15dPezmEaz/
-- Civitai (Anima aceleracion texto-a-imagen): https://civitai.com/models/3066032
-- Civitai (PromptLine + Anima estilos por lotes): https://civitai.com/models/3066034
-- Civitai (Anima comparativa de aceleracion): https://civitai.com/models/3066037
-- ModelScope (espejo): https://modelscope.cn/models/Sunjian520/ksk-video-194-comfyui-workflows
-- RunningHub (flujo 1): https://www.runninghub.ai/post/2072999219423911936?inviteCode=rh-v1111
-- RunningHub (flujo 2): https://www.runninghub.ai/post/2072999218639577088?inviteCode=rh-v1111
-- RunningHub (flujo 3): https://www.runninghub.ai/post/2072999218178203648?inviteCode=rh-v1111
-- Coleccion general del autor (Quark): https://pan.quark.cn/s/20c6f6f8d87b
+- Recorrido en vídeo (Bilibili, chino): https://www.bilibili.com/video/BV15dPezmEaz/
+- Recorrido en vídeo (YouTube): https://www.youtube.com/watch?v=wdpemAhTCyM
+- Copia ejecutable en RunningHub 1: https://www.runninghub.ai/post/2072999218178203648?inviteCode=rh-v1111
+- Copia ejecutable en RunningHub 2: https://www.runninghub.ai/post/2072999218639577088?inviteCode=rh-v1111
+- Copia ejecutable en RunningHub 3: https://www.runninghub.ai/post/2072999219423911936?inviteCode=rh-v1111
+- Paquete en Quark drive: https://pan.quark.cn/s/20c6f6f8d87b
+- Civitai · Anima加速文生图: https://civitai.com/models/3066032
+- Civitai · PromptLine+Anima 艺术家批量风格测试: https://civitai.com/models/3066034
+- Civitai · Anima加速对比测试: https://civitai.com/models/3066037
+- ModelScope: https://modelscope.cn/models/Sunjian520/ksk-video-194-comfyui-workflows

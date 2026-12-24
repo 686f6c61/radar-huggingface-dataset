@@ -2,67 +2,82 @@
 
 ## Resumen
 
-Morro-65m es un modelo de lenguaje publicado por LotusSirius en Hugging Face bajo la licencia propietaria "lotus-sirius-proprietary-license". El identificador del repositorio indica un tamaño aproximado de 65 millones de parámetros, lo que lo sitúa en la categoría de modelos pequeños, adecuados para ejecución en hardware modesto o en el borde (edge). La model card no incluye información técnica detallada sobre arquitectura, datos de entrenamiento o capacidades.
+Morro-65m es un modelo de lenguaje publicado en Hugging Face por el usuario LotusSirius el 17 de diciembre de 2026. Por su identificador y su nomenclatura, se trata de un modelo de aproximadamente 65 millones de parametros, lo que lo situa en la categoria de modelos pequenos utilizables en hardware de consumo. La model card no proporciona informacion sobre arquitectura, datos de entrenamiento ni resultados de evaluacion.
 
-En el momento de la consulta, el repositorio registra 0 descargas y 0 "likes", y no tiene pipeline declarado ni idiomas especificados. La ficha se ha elaborado exclusivamente con los metadatos disponibles; cualquier dato no presente en la información proporcionada se marca explícitamente como "no disponible".
+El modelo esta distribuido bajo una licencia propietaria denominada lotus-sirius-proprietary-license y su acceso es restringido (gated): es necesario aceptar condiciones en Hugging Face antes de poder descargar los pesos. Los metadatos indican soporte para finlandes (fi), sueco (sv) e ingles (en), lo que sugiere un enfoque en lenguas nordicas ademas del ingles, aunque no se detalla el nivel de cobertura ni la calidad por idioma.
+
+Su relevancia actual es limitada pero puede resultar interesante para quienes busquen modelos ligeros multilingues en finlandes y sueco, un nicho poco cubierto por los modelos pequenos habituales. La ausencia de documentacion tecnica y de benchmarks obliga a evaluarlo empiricamente antes de cualquier uso en produccion. El conteo de descargas es 0 y acumula 2 likes en el momento de redactar esta ficha.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
 | Arquitectura | no disponible |
-| Parametros totales | ~65 millones (inferido del identificador del repositorio) |
+| Parametros totales | aproximadamente 65 millones (inferido del identificador) |
 | Parametros activos | no disponible |
 | Longitud de contexto | no disponible |
 | Tipos de cuantizacion | no disponible |
-| Idiomas soportados | no disponible |
-| Licencia | lotus-sirius-proprietary-license (categoría "other") |
+| Idiomas soportados | finlandes, sueco, ingles (segun tags) |
+| Licencia | lotus-sirius-proprietary-license |
 | Formato de pesos | no disponible |
 
 ## Arquitectura y entrenamiento
 
-No se ha publicado información sobre la arquitectura del modelo (transformer, MoE, SSM o híbrida) en la model card ni en los metadatos del repositorio. Tampoco hay datos sobre el número de tokens de entrenamiento, la composición del dataset, ni sobre si se aplicaron técnicas de alineación como RLHF o DPO.
+No se ha publicado informacion sobre la arquitectura del modelo en los metadatos disponibles. El identificador "65m" sugiere un tamano de aproximadamente 65 millones de parametros, compatible con arquitecturas transformer pequenas, pero no se confirma el tipo de arquitectura, el numero de capas, la dimension del modelo ni si emplea tecnicas como atencion lineal o mezcla de expertos.
 
-El único dato técnico inferible es el tamaño aproximado de 65 millones de parámetros, derivado del nombre del repositorio. No se han documentado innovaciones técnicas como decodificación especulativa, atención lineal u otras.
+Tampoco hay datos sobre el corpus de entrenamiento (numero de tokens, composicion, proporciones por idioma), la existencia de fases de ajuste fino supervisado, RLHF o DPO, ni innovaciones tecnicas como decodificacion especulativa. Toda esta informacion figura como no disponible.
 
 ## Capacidades
 
-- No se han documentado capacidades específicas en la información disponible.
-- No hay confirmación de soporte de generación de texto, razonamiento, código o matemáticas.
-- No hay confirmación de soporte de tool calling ni function calling.
-- No hay confirmación de soporte para agentes o razonamiento multi-paso.
-- No hay información sobre capacidades multilingües.
-- No hay información sobre modos especiales (thinking, visión, audio).
+- Generacion de texto en finlandes, sueco e ingles segun los tags del repositorio.
+- Razonamiento, codigo, matematicas y otras capacidades: no confirmadas por falta de documentacion.
+- Soporte de tool calling o function calling: no disponible.
+- Soporte de agentes y razonamiento multi-paso: no disponible.
+- Capacidades multilingues: limitadas a los tres idiomas indicados en los tags.
+- Capacidades especiales (modo de razonamiento, vision, audio): no disponible.
 
 ## Casos de uso
 
-No se pueden proponer casos de uso concretos y realistas sin información sobre las capacidades del modelo. La ausencia de pipeline declarado, de idiomas soportados y de cualquier descripción funcional en la model card impide justificar aplicaciones prácticas. Cualquier caso de uso sugerido sería especulativo y no estaría respaldado por datos verificables.
+- Procesamiento de texto en finlandes y sueco: el modelo puede emplearse para tareas basicas de generacion o clasificacion en lenguas nordicas, donde los modelos de 65 millones de parametros especializados son escasos. Requiere validacion previa con datos propios.
+- Prototipado en local: por su tamano reducido, encaja en entornos de desarrollo con recursos limitados para experimentar con generacion de texto en ingles y lenguas nordicas.
+- Clasificacion de documentos cortos: con ajuste fino, podria aplicarse a tareas de etiquetado de textos breves en los tres idiomas declarados.
+- Filtrado y moderacion preliminar: util como primera capa de clasificacion en pipelines que despues derivan a modelos mayores.
+- Investigacion linguistica comparada: permite estudiar el comportamiento de modelos pequenos en finlandes frente a sueco e ingles, siempre que se disponga de permisos de acceso.
+- Educacion y demostraciones: adecuado para ilustrar conceptos de inferencia de modelos pequenos en charlas o talleres, sin necesidad de GPU de gran memoria.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la información disponible.
+No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible. Como referencia orientativa, un modelo de ~65 millones de parámetros en precisión fp16 ocuparía aproximadamente 130 MB de pesos, pero este cálculo es una estimación genérica y no está confirmado por el autor.
-- GPU recomendadas: no disponible.
-- Compatibilidad con GPU de consumo: no confirmada.
-- Opciones de despliegue (vLLM, llama.cpp, Ollama, TGI): no disponible.
-- Latencia y throughput estimados: no disponible.
+- VRAM estimada: no disponible de forma oficial. Con 65 millones de parametros, en precision FP16 ocuparia en torno a 130 MB de pesos, y en cuantizacion de 4 bits alrededor de 35-40 MB, mas memoria para el contexto y el estado de la cache KV. Estas cifras son estimaciones orientativas basadas en el tamano declarado en el identificador, no en datos publicados.
+- GPU recomendadas: cualquier GPU con al menos 1 GB de VRAM deberia poder ejecutarlo en precision completa por su tamano. No hay recomendaciones publicadas.
+- Cabe en GPU de consumo: previsiblemente si, incluso en iGPUs y CPUs modernas, dado el tamano.
+- Opciones de despliegue: no disponibles oficialmente. Al no conocerse el formato de pesos, no se puede confirmar compatibilidad con vLLM, llama.cpp, Ollama o TGI.
+- Latencia y throughput: no disponibles.
 
 ## Comparativa con modelos similares
 
-No disponible. No se dispone de información suficiente sobre Morro-65m (arquitectura, contexto, rendimiento, licencia de uso comercial) para establecer una comparativa rigurosa con alternativas de la misma categoría.
+| Modelo | Parametros | Contexto | Licencia | Disponibilidad |
+|---|---|---|---|---|
+| Morro-65m | ~65 M | no disponible | propietaria (lotus-sirius-proprietary-license) | gated en Hugging Face |
+| GPT-2 small | 124 M | 1024 tokens | MIT | abierta |
+| DistilGPT-2 | 82 M | 1024 tokens | MIT | abierta |
+| TinyLlama-1.1B | 1,1 B | 2048 tokens | Apache 2.0 | abierta |
+
+No se dispone de resultados de evaluacion de Morro-65m, por lo que la comparacion se limita a parametros, contexto, licencia y disponibilidad.
 
 ## Limitaciones y advertencias
 
-- Sesgos conocidos: no disponible.
-- Riesgo de alucinación: no evaluado; al no haber benchmarks ni documentación, no puede descartarse.
-- Limitaciones de contexto o idioma: no disponible.
-- Restricciones de licencia: la licencia es propietaria ("lotus-sirius-proprietary-license", categoría "other"). No se ha publicado el texto de la licencia en la model card, por lo que las condiciones de uso comercial, redistribución y modificación son desconocidas y deben consultarse en el archivo LICENSE del repositorio antes de cualquier uso.
-- Caveat para producción: el repositorio no presenta descargas, likes, pipeline ni documentación técnica; no hay evidencia de uso en producción ni de validación por parte de la comunidad. No se recomienda su adopción en entornos productivos sin una evaluación previa propia.
+- Ausencia total de documentacion tecnica: no se describen arquitectura, datos de entrenamiento ni evaluacion, lo que impide valorar su calidad con rigor.
+- Acceso restringido: los pesos estan en modo gated y requieren aceptar condiciones en Hugging Face.
+- Licencia propietaria: la lotus-sirius-proprietary-license debe revisarse antes de cualquier uso comercial o redistribucion; las restricciones concretas no estan detalladas en la informacion disponible.
+- Riesgo de alucinacion: no evaluado; en un modelo de este tamano es previsible una tasa alta de errores facticos, aunque no hay datos que lo confirmen.
+- Cobertura idiomatica no verificada: los tags indican finlandes, sueco e ingles, pero no se especifica el volumen de entrenamiento por idioma ni el rendimiento real en cada uno.
+- Sin garantias para produccion: no hay benchmarks, ni ficha de impacto, ni auditoria de sesgos publicada.
 
 ## Enlaces
 
-- Repositorio en Hugging Face: https://huggingface.co/LotusSirius/morro-65m
-- No se han encontrado otros enlaces (papers, blogs, repositorios de código o demos) en la información disponible.
+- Hugging Face: https://huggingface.co/LotusSirius/morro-65m
+- No se han encontrado otros enlaces (paper, blog, repositorio o demo) en la informacion disponible.

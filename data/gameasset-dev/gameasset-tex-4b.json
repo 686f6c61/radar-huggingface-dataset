@@ -5,7 +5,7 @@
   "author": "GameAsset-dev",
   "url": "https://huggingface.co/GameAsset-dev/GameAsset-Tex-4B",
   "created_at": "2026-12-23T10:33:00.000Z",
-  "updated_at": "2026-12-23T10:40:33.000Z",
+  "updated_at": "2026-12-23T11:06:32.000Z",
   "license": "apache-2.0",
   "license_family": "oss",
   "pipeline_tag": "image-to-3d",
@@ -30,7 +30,7 @@
     "license:apache-2.0",
     "region:us"
   ],
-  "likes": 1,
+  "likes": 5,
   "downloads_30d": 0,
   "trending_score": 0,
   "parameters": null,

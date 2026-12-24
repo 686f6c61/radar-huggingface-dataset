@@ -1,0 +1,48 @@
+{
+  "schema": 2,
+  "id": "mradermacher/negotio-8B-REFUEL-5-GGUF",
+  "slug": "mradermacher-negotio-8b-refuel-5-gguf",
+  "author": "mradermacher",
+  "url": "https://huggingface.co/mradermacher/negotio-8B-REFUEL-5-GGUF",
+  "created_at": "2025-01-17T10:40:57.000Z",
+  "updated_at": "2026-12-24T04:14:32.000Z",
+  "license": null,
+  "license_family": "unknown",
+  "pipeline_tag": null,
+  "library": "transformers",
+  "languages": [
+    "en"
+  ],
+  "tags": [
+    "transformers",
+    "gguf",
+    "en",
+    "base_model:LuckyLukke/negotio-8B-REFUEL-5",
+    "base_model:quantized:LuckyLukke/negotio-8B-REFUEL-5",
+    "endpoints_compatible",
+    "region:us",
+    "conversational"
+  ],
+  "likes": 0,
+  "downloads_30d": 254,
+  "trending_score": 0,
+  "parameters": 8030261312,
+  "parameters_human": "8.03B",
+  "storage_bytes": 71820281088,
+  "storage_human": "71.8 GB",
+  "context_length": 131072,
+  "base_model": "LuckyLukke/negotio-8B-REFUEL-5",
+  "formats": [
+    "gguf"
+  ],
+  "is_conversational": true,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [],
+  "sources": []
+}

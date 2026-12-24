@@ -1,0 +1,50 @@
+{
+  "schema": 2,
+  "id": "kjarni-ai/nagisa-ja",
+  "slug": "kjarni-ai-nagisa-ja",
+  "author": "kjarni-ai",
+  "url": "https://huggingface.co/kjarni-ai/nagisa-ja",
+  "created_at": "2026-12-24T03:51:19.000Z",
+  "updated_at": "2026-12-24T03:51:35.000Z",
+  "license": "mit",
+  "license_family": "oss",
+  "pipeline_tag": "token-classification",
+  "library": "kjarni",
+  "languages": [
+    "ja"
+  ],
+  "tags": [
+    "kjarni",
+    "safetensors",
+    "nagisa",
+    "japanese",
+    "word-segmentation",
+    "tokenization",
+    "token-classification",
+    "ja",
+    "license:mit",
+    "region:us"
+  ],
+  "likes": 0,
+  "downloads_30d": 0,
+  "trending_score": 0,
+  "parameters": 2461962,
+  "parameters_human": "2.5M",
+  "storage_bytes": 9848976,
+  "storage_human": "10 MB",
+  "context_length": null,
+  "base_model": null,
+  "formats": [
+    "safetensors"
+  ],
+  "is_conversational": false,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [],
+  "sources": []
+}

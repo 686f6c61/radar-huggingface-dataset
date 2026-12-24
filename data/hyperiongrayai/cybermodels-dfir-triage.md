@@ -2,86 +2,97 @@
 
 ## Resumen
 
-HyperionGrayAI/cybermodels-dfir-triage (v0.3) es un adaptador LoRA de PEFT sobre el modelo base Qwen/Qwen3-Coder-Next, desarrollado por Hyperion Gray para tareas de respuesta ante incidentes, forense digital y triaje defensivo. No es un modelo completo, sino un ajuste fino de rango 4 sobre la cabeza `lm_head` que especializa al modelo base en conocimiento tecnico de seguridad defensiva: contencion de incidentes segun NIST SP 800-61, preservacion de evidencia volatil, correlacion de logs, triaje de persistencia y recuperacion.
+HyperionGrayAI/cybermodels-dfir-triage (v0.4) es un adaptador LoRA de tipo PEFT desarrollado por Hyperion Gray para tareas de respuesta ante incidentes, forense digital (DFIR) y triaje de seguridad defensiva. No es un modelo completo, sino un ajuste ligero sobre el modelo base Qwen/Qwen3-Coder-Next que especializa el comportamiento del mismo en conocimiento técnico verificable de seguridad defensiva, sin alterar los pesos originales.
 
-El adaptador se entrena con una tecnica denominada GPUless native averaged MeZO + pTPU VNNI, orientada a reducir requisitos de computo y memoria durante el ajuste. El repositorio incluye el adaptador en safetensors, su configuracion, un indice SQLite FTS5 offline de referencias y los resultados exactos de evaluacion sobre un conjunto de test sin fuga de pasajes entre entrenamiento y evaluacion.
+El adaptador se ha entrenado con una técnica poco habitual denominada GPUless native averaged MeZO + pTPU VNNI, que realiza una adaptación de rango 4 sobre la capa lm_head con un enfoque de optimización sin memoria de gradiente (MeZO) y aceleración VNNI. Incluye artefactos operativos como un índice SQLite FTS5 empaquetado para recuperación offline y un fichero de evaluación con métricas held-out sin fuga de pasajes entre particiones.
 
-Su relevancia radica en que demuestra un patron de especializacion de bajo coste (LoRA rango 4) sobre un modelo de codigo grande, con evaluacion reproducible y trazabilidad de procedencia (release.json), lo que resulta util para equipos de seguridad que quieren un asistente de triaje con conocimiento acotado y verificable.
+Su relevancia actual radica en la creciente demanda de asistentes de seguridad defensiva que operen en entornos con recursos limitados (incluso sin GPU) y que requieran trazabilidad y verificabilidad documental, algo que este adaptador aborda mediante el índice FTS5 incluido y una evaluación transparente.
 
-## Especificaciones tecnicas
+## Especificaciones técnicas
 
-| Parametro | Valor |
+| Parámetro | Valor |
 |---|---|
-| Arquitectura | Adaptador LoRA (PEFT) sobre transformer Qwen/Qwen3-Coder-Next; rango 4 con adaptacion dispersa en `lm_head` |
-| Parametros totales | No disponible (adaptador LoRA; el modelo base Qwen3-Coder-Next no especifica cifra en la informacion) |
-| Parametros activos | No disponible |
-| Longitud de contexto | No disponible (heredada del modelo base) |
-| Tipos de cuantizacion | No disponible |
-| Idiomas soportados | Ingles (en) |
+| Arquitectura | Adaptador LoRA PEFT (rank 4, sparse lm_head) sobre Qwen/Qwen3-Coder-Next |
+| Parámetros totales | No disponible (pesos del adaptador; repo de 0.0 GB) |
+| Parámetros activos | No disponible |
+| Longitud de contexto | No disponible (heredada del modelo base Qwen3-Coder-Next) |
+| Tipos de cuantización | No disponible (adaptador safetensors; la cuantización depende del modelo base) |
+| Idiomas soportados | Inglés (en) |
 | Licencia | Apache 2.0 |
 | Formato de pesos | safetensors (adapter_model.safetensors) + adapter_config.json |
 
 ## Arquitectura y entrenamiento
 
-El modelo es un adaptador LoRA de rango 4 sobre Qwen/Qwen3-Coder-Next, con adaptacion dispersa aplicada a la cabeza `lm_head`. El entrenamiento utiliza la tecnica GPUless native averaged MeZO (Zero-Order optimization) combinada con pTPU VNNI, un enfoque de ajuste sin GPU que reduce el coste computacional y de memoria. El alcance del ajuste se restringe estrictamente a seguridad defensiva e ingenieria de sistemas, especificamente respuesta ante incidentes, forense y triaje.
+El modelo es un adaptador LoRA (Low-Rank Adaptation) de rango 4 aplicado sobre la capa lm_head de Qwen/Qwen3-Coder-Next, gestionado con la librería PEFT. El entrenamiento emplea la técnica GPUless native averaged MeZO (Memory-Efficient Zeroth-Order optimization) junto con pTPU VNNI (Vector Neural Network Instructions), lo que permite realizar el ajuste sin requerir gradientes completos y con aceleración en CPU. La adaptación se restringe a una matriz sparse de rango 4 sobre lm_head, lo que limita drásticamente el número de parámetros entrenables.
 
-La evaluacion se realizo sobre un conjunto de test con cero fuga de pasajes entre entrenamiento y particiones retenidas. El repositorio incluye un indice SQLite FTS5 offline de referencias (references.sqlite) que permite recuperacion aumentada durante la inferencia, ademas de los resultados exactos de evaluacion en eval/scores.json y metadatos de procedencia en release.json.
+El conjunto de entrenamiento se construyó para cubrir conocimiento técnico de seguridad defensiva (DFIR, triaje, correlación de logs, preservación de evidencia volátil, contención y recuperación según NIST SP 800-61) con la garantía explícita de "cero fuga de pasajes" entre los splits de entrenamiento y held-out. No se dispone de información sobre el número de tokens de entrenamiento, composición exacta del dataset ni si se emplearon técnicas de RLHF o DPO.
 
 ## Capacidades
 
-- Generacion de texto especializada en seguridad defensiva, respuesta ante incidentes y forense digital.
-- Conocimiento de contencion de incidentes segun NIST SP 800-61.
-- Preservacion de evidencia volatil y correlacion de logs.
-- Triaje de mecanismos de persistencia y procedimientos de recuperacion.
-- Recuperacion aumentada mediante indice FTS5 offline (referencias SQLite) para respuestas fundamentadas en fuentes.
-- Generacion de texto en ingles.
-- No se documentan capacidades de tool calling, agentes, vision ni audio.
+- Generación de texto especializada en seguridad defensiva, respuesta ante incidentes y forense digital.
+- Razonamiento técnico sobre procedimientos de contención y recuperación según NIST SP 800-61.
+- Correlación de logs y triaje de eventos de seguridad.
+- Preservación de evidencia volátil y guía de recuperación.
+- Recuperación aumentada (RAG) mediante índice SQLite FTS5 empaquetado offline.
+- Compatibilidad con el modelo base Qwen3-Coder-Next, lo que hereda sus capacidades de generación de código y razonamiento.
+- Soporte para ejecución sin GPU (GPUless) gracias a la técnica de entrenamiento y despliegue en CPU (pTPU VNNI).
+- Capacidad de tool calling y uso en agentes: no disponible de forma explícita (depende del modelo base, no documentado en la model card).
 
 ## Casos de uso
 
-- Triaje de incidentes en un SOC: el adaptador puede clasificar y priorizar alertas de seguridad siguiendo el marco NIST SP 800-61, integrandose en flujos de respuesta donde el analista necesita orientacion estructurada sobre contencion y recuperacion.
-- Guia de preservacion de evidencia volatil: el modelo puede asistir en la identificacion de artefactos volatiles criticos (memoria, conexiones de red, procesos) antes de que se pierdan durante una respuesta ante incidentes.
-- Correlacion de logs para forense: con el indice FTS5 de referencias, el modelo puede apoyar la interpretacion de eventos de log y la reconstruccion de cadenas de ataque en investigaciones post-incidente.
-- Analisis de persistencia: el adaptador puede orientar sobre mecanismos de persistencia comunes y procedimientos de triaje para detectarlos y eliminarlos en sistemas comprometidos.
-- Documentacion de runbooks defensivos: generacion de procedimientos de respuesta y recuperacion alineados con buenas practicas de seguridad defensiva.
-- Asistente de conocimiento para equipos de ingenieria de sistemas: consulta de referencia sobre configuracion segura y recuperacion de sistemas tras incidentes, con respuestas fundamentadas en el indice de referencias incluido.
+- Triaje de incidentes SOC de nivel 1: el modelo puede clasificar alertas, priorizar por severidad y sugerir los primeros pasos de contención según NIST SP 800-61, usando el índice FTS5 para anclar las respuestas en documentación verificable.
+- Respuesta a incidentes en entornos air-gapped: al incluir el índice SQLite FTS5 empaquetado, puede desplegarse en redes aisladas sin acceso a Internet, ofreciendo respuestas con referencias locales sin depender de servicios externos.
+- Análisis forense de volcados de memoria y discos: el experto puede consultar el modelo para recordar procedimientos de preservación de evidencia volátil, orden de adquisición de memoria RAM y manejo seguro de artefactos.
+- Correlación e interpretación de logs: el modelo ayuda a correlacionar eventos de múltiples fuentes y a identificar indicadores de persistencia o compromiso a partir de fragmentos de log.
+- Formación y apoyo a analistas junior: actúa como asistente de consulta para analistas de seguridad que necesitan procedimientos operativos estandarizados sin recurrir a documentación dispersa.
+- Automatización de runbooks en pipelines defensivos: con tool calling heredado del modelo base (no documentado de forma explícita), podría integrarse en flujos de enriquecimiento de alertas y generación de resúmenes de incidentes.
+- Despliegue en infraestructura sin GPU: al entrenarse y optimizarse para ejecución GPUless (pTPU VNNI), puede correr en servidores CPU-only, reduciendo costes operativos en entornos de seguridad donde la GPU no está disponible.
 
 ## Benchmarks y rendimiento
 
-Resultados de evaluacion sobre conjunto retenido (sin fuga de pasajes entre entrenamiento y test):
+Evaluación held-out sin fuga de pasajes entre entrenamiento y test:
 
-| Condicion | Tokens | Base Top-1 | LoRA Top-1 | Base NLL | LoRA NLL |
+| Condición | Tokens | Base Top-1 | LoRA Top-1 | Base NLL | LoRA NLL |
 |---|---:|---:|---:|---:|---:|
-| Solo pregunta (`test-closed`) | 240 | 34,17 % | 36,25 % | 4,724 | 4,588 |
-| Con recuperacion FTS5 (`test-rag`) | 673 | 68,65 % | 69,39 % | 2,376 | 2,319 |
+| Question only (test-closed) | 240 | 34.17% | 36.25% | 4.724 | 4.588 |
+| Con recuperación FTS5 (test-rag) | 673 | 68.65% | 69.39% | 2.376 | 2.319 |
 
-El adaptador mejora ligeramente al modelo base tanto en Top-1 como en NLL en ambas condiciones. La recuperacion FTS5 aporta la mayor ganancia (de ~36 % a ~69 % en Top-1), lo que indica que el rendimiento depende en gran medida del indice de referencias.
+Punto importante: la mejora del LoRA sobre el base en condiciones de RAG es de solo 0.74 puntos porcentuales (68.65% a 69.39%) y de 2.08 puntos en condiciones cerradas (34.17% a 36.25%). El mayor salto de rendimiento proviene del uso del índice FTS5 (de ~34-36% a ~68-69%), no del adaptador en sí.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible. Al ser un adaptador LoRA sobre Qwen3-Coder-Next, los requisitos de memoria vienen determinados por el modelo base, cuyo tamano no se especifica en la informacion.
-- GPU recomendadas: no disponible.
-- Compatibilidad con GPU de consumo: no disponible.
-- Opciones de despliegue: el adaptador es compatible con el ecosistema PEFT; no se documentan opciones especificas como vLLM, llama.cpp, Ollama o TGI.
+- VRAM para el adaptador: despreciable (adaptador LoRA de rango 4; el repo pesa 0.0 GB).
+- VRAM total: depende del modelo base Qwen3-Coder-Next cargado; no disponible en la información proporcionada.
+- GPU recomendadas: no disponibles de forma explícita; el diseño GPUless (pTPU VNNI) sugiere viabilidad en CPU.
+- GPU de consumo: no disponible de forma específica; el adaptador es ligero, pero el modelo base requerirá memoria acorde a su tamaño.
+- Despliegue: PEFT sobre el modelo base Qwen3-Coder-Next; puede combinarse con vLLM, llama.cpp u Ollama si se fusiona o despliega el base con el adaptador; no se documenta una receta concreta.
 - Latencia y throughput: no disponibles.
 
 ## Comparativa con modelos similares
 
-No se han proporcionado datos de modelos comparables en la informacion disponible. El modelo es un adaptador LoRA especializado en seguridad defensiva sobre Qwen3-Coder-Next; no se dispone de cifras de parametros, contexto ni rendimiento de alternativas para establecer una comparativa cuantitativa.
+| Modelo | Tipo | Base | Contexto | Licencia | Rendimiento documentado |
+|---|---|---|---|---|---|
+| HyperionGrayAI/cybermodels-dfir-triage | LoRA PEFT (rank 4) | Qwen3-Coder-Next | No disponible | Apache 2.0 | Top-1 36.25% (closed) / 69.39% (RAG) |
+| Alternativas DFIR open source | No disponible en la información proporcionada | — | — | — | — |
+
+No se dispone de modelos comparables documentados en la información proporcionada.
 
 ## Limitaciones y advertencias
 
-- El adaptador esta restringido a seguridad defensiva e ingenieria de sistemas; su uso fuera de ese dominio no esta validado.
-- Solo soporta ingles; no se documenta cobertura multilingue.
-- Riesgo de alucinacion inherente a modelos generativos; la evaluacion muestra un Top-1 de ~36 % sin recuperacion, por lo que las respuestas sin el indice FTS5 deben tratarse con cautela.
-- El rendimiento depende significativamente del indice de referencias FTS5 incluido; sin el, la precision cae drasticamente.
-- Licencia Apache 2.0: permite uso comercial, pero debe verificarse el cumplimiento de las condiciones de atribucion.
-- No se documentan sesgos conocidos ni restricciones adicionales de uso.
-- El modelo base Qwen3-Coder-Next no esta descrito en detalle en la informacion proporcionada, por lo que sus limitaciones heredadas no se detallan.
+- El adaptador es de rango 4 sobre lm_head: la capacidad de modificar el comportamiento del modelo base es muy limitada. Las mejoras de rendimiento son modestas (0.74-2.08 puntos porcentuales sobre el base).
+- La mayor parte del rendimiento en la evaluación RAG proviene del índice FTS5 empaquetado, no del peso del LoRA. Sin el índice, el rendimiento cae a ~34-36% Top-1.
+- Solo soporta inglés (en); no hay evidencia de capacidades multilingües.
+- El alcance declarado es estrictamente defensivo y de ingeniería de sistemas; podría degenerar fuera de ese dominio.
+- Es un adaptador, no un modelo autónomo: requiere cargar el modelo base Qwen/Qwen3-Coder-Next y la librería PEFT.
+- Riesgo de alucinación inherente a LLM: aunque hay anclaje documental con FTS5, las respuestas deben validarse en contextos de producción de seguridad.
+- Licencia Apache 2.0: permite uso comercial, pero conviene verificar las condiciones de la licencia del modelo base Qwen3-Coder-Next.
+- Tamaño del repo de 0.0 GB; las descargas son 24 y los likes 0, lo que indica un proyecto muy reciente (creado 2026-12-21) y con poca validación comunitaria.
+- Las etiquetas think del modelo base podrían estar presentes en las respuestas; no se documenta un modo de razonamiento específico para el adaptador.
+- No hay datos públicos sobre sesgos, robustez frente a jailbreaks ni comportamiento en entornos adversarios.
 
 ## Enlaces
 
-- Hugging Face: https://huggingface.co/HyperionGrayAI/cybermodels-dfir-triage
+- Modelo en Hugging Face: https://huggingface.co/HyperionGrayAI/cybermodels-dfir-triage
 - Dataset del equipo: https://huggingface.co/datasets/HyperionGrayAI/cybermodels-team
-- Dataset v0.3: https://huggingface.co/datasets/HyperionGrayAI/cybermodels-v0.3
+- Dataset v0.4: https://huggingface.co/datasets/HyperionGrayAI/cybermodels-v0.4
 - Modelo base: https://huggingface.co/Qwen/Qwen3-Coder-Next

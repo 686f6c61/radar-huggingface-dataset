@@ -2,91 +2,85 @@
 
 ## Resumen
 
-`mt3-controls8b-20261127` no es un modelo entrenado, sino un paquete de artefactos de investigación publicado por el usuario `midtraining` en Hugging Face. Contiene dos "trabajos de control" (control jobs) diseñados para ejecutarse dentro del *ladder bundle* `midtraining/mt3-ladder-20261113`, junto a los trabajos SCI de `midtraining/mt3-sci-20261120`. El objetivo es aislar el efecto de una variable concreta en el pipeline de *midtraining*: qué información lee el modelo en la vista que transporta una descripción de documento.
+`mt3-controls8b-20261127` es un repositorio de artefactos de investigación publicado por el usuario `midtraining`, no un modelo entrenado listo para inferencia. Contiene scripts, jobs y datos auxiliares para ejecutar controles y ablaciones dentro de un "ladder bundle" de experimentos de preentrenamiento (referenciado como `midtraining/mt3-ladder-20261113`), junto con un add-on de lectura de resultados. El nombre del repositorio sugiere una escala de 8B parámetros para los modelos implicados, pero el contenido descrito son herramientas de orquestación, no pesos de un modelo.
 
-Ambos controles parten del mismo trabajo SCI alternado y solo cambian el contenido de esa vista de descripción. En el primer control, la vista lee el nombre de la fuente del documento (`Source: general/nemo_cc_high`); en el segundo, lee un resumen de tres frases del contenido del documento, con la longitud de una descripción de registro. Los identificadores de los trabajos son `L2_qwen3-1.7b_alternating_source_D8B_s2027` y `L2_qwen3-1.7b_alternating_summary_D8B_s2027` respectivamente.
+El repositorio organiza tres bloques: (1) controles que sustituyen la descripción de un documento SCI por el nombre de la fuente o por un resumen de tres frases; (2) ablaciones a 8B (cooldown, dropout, combinaciones de líneas de descripción y un cluster de registro); y (3) un add-on de inferencia para cuatro tipos de descripción adicionales sobre modelos de un read-out R1v2. La relevancia es metodológica: documenta cómo aislar el efecto de distintas representaciones de descripción en el entrenamiento, con costes estimados en GPU-días.
 
-El modelo base sobre el que se ejecutan los controles es Qwen3-1.7B-Base, con un presupuesto de 8.000 millones de tokens y ocho tarjetas gráficas. El paquete incluye scripts de construcción, verificación, anotación (con vLLM y Qwen3-4B), encolado y lectura de resultados, además de sumas de verificación SHA256. La información pública disponible sobre el repositorio es muy limitada: no hay pipeline declarado, ni licencia, ni idiomas, ni descargas.
+El tamaño del repositorio es de 50,0 GB, coherente con la inclusión de datos auxiliares y posiblemente artefactos derivados. No hay información sobre arquitectura del modelo subyacente, contexto, licencia ni idiomas.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | no disponible (el paquete no define un modelo propio; los trabajos se ejecutan sobre Qwen3-1.7B-Base) |
-| Parametros totales | no disponible (modelo base de referencia: Qwen3-1.7B-Base, 1.700 millones) |
-| Parametros activos | no aplica (no es MoE) |
+| Arquitectura | no disponible (el repositorio contiene scripts y datos de experimentos, no una model card de arquitectura) |
+| Parametros totales | no disponible (el nombre sugiere 8B para los modelos de las ablaciones, sin confirmación técnica) |
+| Parametros activos | no disponible |
 | Longitud de contexto | no disponible |
 | Tipos de cuantizacion | no disponible |
-| Idiomas soportados | no disponibles |
+| Idiomas soportados | no disponible |
 | Licencia | no disponible |
-| Formato de pesos | no disponible (el repositorio contiene scripts, JSON de checksums y artefactos de trabajos, no pesos publicados) |
+| Formato de pesos | safetensors (según tags del repositorio); el contenido descrito son scripts Python, shell y JSONL |
 
 ## Arquitectura y entrenamiento
 
-El repositorio no publica un modelo con arquitectura propia. Lo que distribuye es un conjunto de *jobs* de control que se integran en el *ladder bundle* `midtraining/mt3-ladder-20261113`. Cada control es el trabajo SCI alternado con una única modificación: la vista que transporta una descripción lee, bien el nombre de la fuente del documento, bien un resumen de tres frases de su contenido. El entrenamiento se realiza sobre Qwen3-1.7B-Base con un presupuesto de 8.000 millones de tokens y ocho tarjetas.
+La model card no describe la arquitectura de ningún modelo. Describe un conjunto de jobs experimentales que se ejecutan dentro de un bundle externo (`midtraining/mt3-ladder-20261113`) junto a los jobs SCI de `midtraining/mt3-sci-20261120`. Los experimentos se organizan en tres partes: controles (sustitución de la descripción SCI por el nombre de fuente o por un resumen de tres frases generado con `Qwen/Qwen3-4B` mediante vLLM), ablaciones a 8B (cooldown final, dropout de descripción, SCI con dos de las tres líneas de descripción —Field+Tenor, Field+Mode, Tenor+Mode— y SCI con el cluster de registro en lugar de la descripción) y un add-on de lectura de resultados con cuatro tipos de descripción adicionales, solo inferencia.
 
-El flujo de ejecución descrito en la model card incluye la construcción de un *sidecar* de fuentes (`build_source_sidecar.py`), la verificación de controles (`check_controls.py`), la adición de los jobs (`add_control_jobs.py`), una fase de anotación con vLLM usando Qwen/Qwen3-4B sobre las GPUs 0 a 7, la ejecución en cola mediante `tools/run_queue.py` y la lectura de resultados con `read_controls.sh`. Los resultados deben devolverse en `controls8b/results_controls8b.tar.gz` y subirse a `result/` del repositorio, junto con los 18 benchmarks de los dos modelos ajustados ejecutados con `run_bench.sh`. No se detallan en la información disponible innovaciones técnicas adicionales como decodificación especulativa o atención lineal.
+Los costes estimados en la model card son: cada control 32,5 GPU-días en A100-80G; cooldown y dropout unos 24 GPU-días cada uno; cada job de dos líneas y el de cluster de registro 32,5 GPU-días. La anotación de resúmenes para 13,1M documentos del stream requiere unas 230 GPU-horas. El add-on de inferencia se estima en aproximadamente 1 hora sobre ocho tarjetas. No se indica número de tokens de entrenamiento, composición del dataset ni si hubo RLHF o DPO.
 
 ## Capacidades
 
-- No es un modelo desplegable: no ofrece generación de texto, razonamiento, código, matemáticas ni visión por sí mismo.
-- Proporciona dos configuraciones de control reproducibles para experimentos de *midtraining* sobre Qwen3-1.7B-Base.
-- Incluye scripts de construcción de *sidecar*, verificación, anotación con vLLM, encolado y lectura de resultados.
-- Incluye sumas de verificación SHA256 de todos los archivos (`SHA256.json`).
-- Documentación de instrucciones en chino (`controls8b/README_CN.md`).
-- Define la recogida de resultados: archivo `results_controls8b.tar.gz` y 18 benchmarks por modelo ajustado.
-- No se documentan capacidades de tool calling, agentes, multilingüismo ni modos especiales (thinking, visión, audio).
+- Orquestación de jobs experimentales mediante `jobs/priority.tsv` y `tools/run_queue.py`.
+- Construcción de una base de datos de fuentes (`build_source_sidecar.py`) y verificación de controles (`check_controls.py`).
+- Anotación automática de resúmenes de tres frases sobre 13,1M documentos usando `Qwen/Qwen3-4B` con vLLM (`run_annotation.sh`).
+- Generación de jobs de ablación parametrizados por tipo (`add_ablation_jobs.py --which cooldown,dropout` y `--which ft,fm,tm,cluster --form <alternating|ri>`).
+- Retirada de jobs obsoletos (`hold_form_jobs.py`).
+- Lectura de resultados de controles (`read_controls.sh`) y empaquetado en `results_controls8b.tar.gz`.
+- Add-on de inferencia para cuatro tipos de descripción sobre modelos del read-out R1v2 (`run_addon.sh`), con reanudación por tipos ya completados.
+- Verificación de integridad mediante `SHA256.json`.
+- Documentación en chino (`controls8b/README_CN.md`) y en inglés (`ladder_types_addon/README_addon.md`).
 
 ## Casos de uso
 
-- Reproducción de experimentos de *midtraining*: el paquete permite reconstruir exactamente los dos controles (nombre de fuente y resumen de contenido) dentro del *ladder bundle*, verificando la integridad con `SHA256.json`.
-- Aislamiento de variables en estudios de datos: un investigador puede comparar el efecto de leer el nombre de la fuente frente a leer un resumen de tres frases, manteniendo constante el resto del trabajo SCI alternado.
-- Auditoría de pipelines de anotación: los scripts de anotación con vLLM y Qwen3-4B permiten reproducir la fase de etiquetado sobre ocho GPUs y comprobar su consistencia.
-- Integración en colas de experimentos: `add_control_jobs.py` y `tools/run_queue.py` permiten encolar los dos trabajos junto a los SCI existentes en un clúster con ocho tarjetas.
-- Verificación de resultados de benchmarks: el flujo exige ejecutar `run_bench.sh` sobre los dos modelos ajustados y devolver los 18 benchmarks, lo que facilita la comparación entre filas del *ladder*.
-- Formación y revisión metodológica: sirve como ejemplo documentado de diseño de controles en experimentos de *midtraining*, con instrucciones paso a paso y checksums.
+- Reproducción de experimentos de ablación: un equipo de investigación puede descargar el repositorio e integrarlo en el ladder bundle para ejecutar los controles de nombre de fuente y de resumen, aislando el efecto de la representación de descripción frente a la línea base SCI.
+- Evaluación de sesgo de descripción en preentrenamiento: los controles con nombre de fuente y resumen de tres frases permiten medir cuánto del rendimiento atribuido a SCI proviene de la información semántica frente a la mera identidad del documento.
+- Estudio de regularización: los jobs de cooldown y dropout a 8B sirven para comparar el efecto de estas técnicas sobre el mismo presupuesto de cómputo (unos 24 GPU-días cada uno en A100-80G).
+- Análisis de componentes de la descripción: los jobs Field+Tenor, Field+Mode y Tenor+Mode permiten determinar qué líneas de la descripción aportan más señal, condicionados a la forma final de SCI (`alternating` o `ri`).
+- Extensión de un read-out existente: el add-on `ladder_types_addon` añade cuatro tipos de descripción al read-out R1v2 sin reentrenar, con un coste de aproximadamente 1 hora en ocho GPU.
+- Auditoría de resultados: el script `read_controls.sh` y el empaquetado en `results_controls8b.tar.gz` facilitan la comparación sistemática de los 18 benchmarks de los modelos fine-tuned con el mismo `run_bench.sh` usado en otras filas del proyecto.
+- Integración en pipelines de CI experimental: los checksums (`SHA256.json`) y los scripts de verificación (`check_controls.py`) permiten validar artefactos antes de encolar jobs.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible. La model card solo especifica que deben devolverse los 18 benchmarks de los dos modelos ajustados ejecutados con `run_bench.sh`, pero no incluye cifras.
+No se han publicado resultados de benchmarks en la información disponible. La model card menciona que los resultados deben enviarse como `controls8b/results_controls8b.tar.gz` y que se evaluarán "los 18 benchmarks de los modelos fine-tuned con el mismo `run_bench.sh`", pero no incluye cifras.
 
 ## Requisitos de hardware
 
-- El flujo de ejecución está diseñado para ocho GPUs (índices 0 a 7) en la fase de anotación con vLLM.
-- Modelo base de los trabajos: Qwen3-1.7B-Base; modelo de anotación: Qwen/Qwen3-4B.
-- VRAM estimada: no disponible en la información proporcionada.
-- GPU recomendadas: no disponible; el único requisito explícito es disponer de ocho tarjetas para la anotación.
-- Compatibilidad con GPU de consumo: no disponible.
-- Opciones de despliegue: vLLM para la anotación; el resto del flujo usa scripts Python propios (`build_source_sidecar.py`, `check_controls.py`, `add_control_jobs.py`, `run_queue.py`, `read_controls.sh`).
-- Latencia y throughput: no disponibles.
+- VRAM estimada para inferencia: no disponible para un modelo concreto; el add-on de inferencia se estima en aproximadamente 1 hora sobre ocho tarjetas (modelo de las tarjetas no especificado).
+- GPU recomendadas: A100-80G para los jobs de entrenamiento (costes estimados en GPU-días sobre A100-80G); ocho tarjetas para el add-on de inferencia.
+- Cabe en consumer GPU: no disponible.
+- Opciones de despliegue: vLLM (usado para la anotación con `Qwen/Qwen3-4B`); el resto de jobs se ejecutan mediante `tools/run_queue.py` del ladder bundle.
+- Latencia y throughput: no disponibles; solo se indican costes agregados (32,5 GPU-días por control, ~24 GPU-días por cooldown/dropout, ~230 GPU-horas para la anotación de 13,1M documentos).
 
 ## Comparativa con modelos similares
 
-| Modelo | Tipo | Parametros | Contexto | Licencia | Disponibilidad |
-|---|---|---|---|---|---|
-| `midtraining/mt3-controls8b-20261127` | Paquete de jobs de control | no aplica (base Qwen3-1.7B-Base) | no disponible | no disponible | Hugging Face, 0 descargas |
-| `midtraining/mt3-ladder-20261113` | Bundle de experimentos | no aplica | no disponible | no disponible | Hugging Face (referenciado) |
-| `midtraining/mt3-sci-20261120` | Jobs SCI | no aplica | no disponible | no disponible | Hugging Face (referenciado) |
-
-No se dispone de información suficiente para comparar rendimiento con modelos alternativos de la misma categoría.
+No disponible. El repositorio no es un modelo sino un conjunto de artefactos experimentales, por lo que no hay una categoría de modelo comparable directa. Como referencia del ecosistema, los jobs SCI relacionados se publican en `midtraining/mt3-sci-20261120` y el bundle base en `midtraining/mt3-ladder-20261113`, pero no se dispone de especificaciones para comparar.
 
 ## Limitaciones y advertencias
 
-- No es un modelo utilizable para inferencia directa: es un paquete de artefactos y scripts de experimentación.
-- La licencia no está declarada, por lo que no puede asumirse uso comercial ni redistribución.
-- No se declaran idiomas soportados ni pipeline; la documentación de instrucciones está en chino.
-- Depende de repositorios externos (`mt3-ladder-20261113`, `mt3-sci-20261120`) y de un entorno con vLLM y ocho GPUs.
-- El repositorio no incluye pesos del modelo; solo scripts, checksums y artefactos de los trabajos.
-- No hay descargas ni likes registrados, lo que limita la evidencia de uso o validación por terceros.
-- No se han publicado resultados de benchmarks; cualquier afirmación de rendimiento carecería de respaldo en la información disponible.
-- Riesgo de alucinación y sesgos: no evaluable, al no tratarse de un modelo generativo desplegable.
+- El repositorio no contiene una model card de un modelo: no hay información sobre arquitectura, contexto, idiomas, licencia ni cuantizaciones. No debe tratarse como un modelo listo para usar en producción.
+- La licencia no está declarada, lo que impide determinar si el uso comercial de los scripts o datos derivados está permitido.
+- Los jobs dependen de un bundle externo (`midtraining/mt3-ladder-20261113`) y de rutas y herramientas específicas (`tools/run_queue.py`, `run_bench.sh`); no son autocontenidos.
+- La anotación de resúmenes requiere descargar `Qwen/Qwen3-4B` y disponer de un entorno con vLLM.
+- Los costes estimados (32,5 GPU-días por control en A100-80G) implican un presupuesto de cómputo significativo; no es un experimento ligero.
+- La documentación principal está en chino (`README_CN.md`), lo que puede dificultar la adopción por parte de equipos no chino-hablantes.
+- El orden de ejecución de las partes y la forma final de SCI (`alternating` o `ri`) los decide el líder del proyecto; ejecutar los jobs en orden incorrecto puede invalidar los resultados.
+- Riesgo de alucinación y sesgos: no aplica directamente al repositorio, pero los resúmenes generados por `Qwen/Qwen3-4B` para 13,1M documentos pueden introducir errores o sesgos que afecten a los controles.
 
 ## Enlaces
 
-- Repositorio Hugging Face: https://huggingface.co/midtraining/mt3-controls8b-20261127
-- Bundle de referencia: `midtraining/mt3-ladder-20261113` (referenciado en la model card)
-- Jobs SCI de referencia: `midtraining/mt3-sci-20261120` (referenciado en la model card)
-- Modelo base: Qwen/Qwen3-1.7B-Base (referenciado en la model card)
-- Modelo de anotación: Qwen/Qwen3-4B (referenciado en la model card)
-- Instrucciones en chino: `controls8b/README_CN.md` (dentro del repositorio)
+- Repositorio en Hugging Face: https://huggingface.co/midtraining/mt3-controls8b-20261127
+- Bundle base referenciado: `midtraining/mt3-ladder-20261113` (no se proporciona URL directa en la información disponible)
+- Jobs SCI referenciados: `midtraining/mt3-sci-20261120` (no se proporciona URL directa en la información disponible)
+- Modelo usado para anotación: `Qwen/Qwen3-4B` (no se proporciona URL directa en la información disponible)
+- Documentación interna: `controls8b/README_CN.md` y `ladder_types_addon/README_addon.md` (dentro del repositorio)
 - Checksums: `SHA256.json` (dentro del repositorio)

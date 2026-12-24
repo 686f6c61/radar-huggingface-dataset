@@ -2,91 +2,96 @@
 
 ## Resumen
 
-HyperionGrayAI/cybermodels-dfir-triage-8b (v0.3) es un adaptador LoRA de especialización en seguridad defensiva, concretamente en respuesta a incidentes, forense digital y triaje (DFIR), construido sobre el modelo base Qwen/Qwen3-8B. Lo desarrolla Hyperion Gray y se distribuye como adaptador PEFT en formato safetensors, con una versión GGUF v3 para llama.cpp y un índice de referencia SQLite FTS5 empaquetado.
+HyperionGrayAI/cybermodels-dfir-triage-8b es un adaptador LoRA (PEFT) sobre el modelo base Qwen/Qwen3-8B, desarrollado por HyperionGrayAI, especializado en seguridad defensiva, respuesta a incidentes, forense digital y triaje (DFIR). No es un modelo completo, sino un adaptador de rango 8 con adaptacion dispersa de la capa `lm_head`, entrenado con una tecnica propietaria denominada "GPUless native averaged MeZO + pTPU VNNI". Su objetivo es ofrecer conocimiento tecnico de fuentes verificables en un dominio muy delimitado: contencion segun NIST SP 800-61, preservacion de evidencia volatil, correlacion de registros, triaje de persistencia y recuperacion.
 
-El modelo aborda la necesidad de asistentes técnicos fiables en tareas de contención de incidentes según NIST SP 800-61, preservación de evidencia volátil, correlación de logs, triaje de persistencia y recuperación. Su entrenamiento emplea una técnica poco habitual, denominada por el autor "GPUless native averaged MeZO + pTPU VNNI", con adaptación sparse de rango 4 en `lm_head` y sin fuga de pasajes entre los conjuntos de entrenamiento y evaluación.
+El modelo se distribuye como adaptador PEFT en safetensors, acompanado de un indice de referencia fuera de linea SQLite FTS5 (`references.sqlite`) y una conversion nativa a GGUF v3 LoRA para llama.cpp. La version es v0.4 y la licencia es Apache 2.0. El modelo base Qwen3-8B aporta 8.000 millones de parametros y capacidades de generacion de texto y razonamiento, aunque el autor limita explicitamente el alcance del adaptador a seguridad defensiva e ingenieria de sistemas.
 
-Es relevante porque propone un enfoque de ajuste eficiente en recursos (sin GPU dedicada durante el entrenamiento) y porque publica métricas de evaluación held-out con y sin recuperación, lo que permite evaluar el valor real del adaptador frente al modelo base. El alcance declarado es estrictamente defensivo y en inglés.
+La relevancia actual radica en que propone un enfoque de especializacion de bajo coste computacional ("GPUless") con evaluacion que garantiza cero fuga entre conjuntos de entrenamiento y evaluacion, algo poco habitual, aunque la mejora sobre el modelo base es muy marginal: 35,42 % a 36,25 % de Top-1 en modo cerrado y 71,77 % a 72,21 % con recuperacion FTS5.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | LoRA (PEFT) sobre transformer Qwen/Qwen3-8B; adaptación sparse de rango 4 en `lm_head` |
-| Parametros totales | No disponible (adaptador LoRA; el tamaño del repo es 0.0 GB y el recuento de parámetros no está verificado) |
+| Arquitectura | LoRA (PEFT) sobre Qwen3-8B; adaptacion dispersa de `lm_head` de rango 8 |
+| Parametros totales | No disponible (adaptador LoRA; el modelo base Qwen3-8B tiene 8.000 millones) |
 | Parametros activos | No aplica (no es MoE) |
-| Longitud de contexto | No disponible en la información proporcionada (heredada del modelo base Qwen3-8B, no especificada) |
-| Tipos de cuantizacion | No disponible explícitamente; se ofrece GGUF v3 del adaptador para llama.cpp |
-| Idiomas soportados | Inglés (en) |
+| Longitud de contexto | No disponible (heredada del modelo base Qwen3-8B, no especificada en la model card) |
+| Tipos de cuantizacion | No disponible (artefacto GGUF v3 LoRA incluido) |
+| Idiomas soportados | Ingles (`en`) |
 | Licencia | Apache 2.0 |
-| Formato de pesos | PEFT safetensors (`adapter_model.safetensors`, `adapter_config.json`) y GGUF v3 LoRA (`adapter.gguf`) |
+| Formato de pesos | safetensors (adaptador PEFT), GGUF v3 (adaptador LoRA para llama.cpp) |
 
 ## Arquitectura y entrenamiento
 
-El modelo es un adaptador LoRA de bajo rango (rango 4, sparse) aplicado sobre Qwen/Qwen3-8B, con adaptación específica en la capa `lm_head`. No se modifica la arquitectura transformer del modelo base; el adaptador se carga mediante la librería PEFT. El autor indica que el entrenamiento se realizó con "GPUless native averaged MeZO + pTPU VNNI", una combinación de optimización sin memoria de gradiente (MeZO, zeroth-order optimization) y aceleración pTPU con instrucciones VNNI, lo que permite ajustar el modelo sin GPU dedicada.
+El artefacto es un adaptador LoRA de rango 8 entrenado con PEFT sobre Qwen/Qwen3-8B, con una modificacion dispersa en la capa de salida `lm_head`. El entrenamiento emplea una combinacion de "native averaged MeZO" (Zero-Order Optimization basada en perturbaciones de parametros, sin calcular gradientes completos) y "pTPU VNNI" (aceleracion sobre unidades de procesamiento tensorial con instrucciones VNNI), lo que permite entrenar sin GPU dedicada segun el autor. La model card indica que se evita la fuga de pasajes entre las particiones de entrenamiento y evaluacion (zero train/test passage leakage).
 
-El dataset de entrenamiento se centra en conocimiento técnico de seguridad defensiva: contención de incidentes según NIST SP 800-61, preservación de evidencia volátil, correlación de logs, triaje de persistencia y recuperación. El autor declara ausencia de fuga de pasajes entre los splits de entrenamiento y evaluación ("zero passage leakage"), lo que refuerza la validez de las métricas held-out publicadas. Se incluye además un índice de referencia offline en SQLite FTS5 (`references.sqlite`) para recuperación aumentada en inferencia.
+El dataset de entrenamiento no se describe en detalle en la model card mas alla de referenciar los conjuntos `HyperionGrayAI/cybermodels-team` y `HyperionGrayAI/cybermodels-v0.4`. No se indican numero de tokens, composicion del dataset ni si se aplicaron tecnicas de RLHF o DPO. Se proporciona un indice de referencia SQLite FTS5 (`references.sqlite`) que actua como mecanismo de recuperacion para el modo RAG evaluado.
 
 ## Capacidades
 
-- Generación de texto técnico en el dominio de seguridad defensiva (DFIR).
-- Respuesta a preguntas sobre contención de incidentes, preservación de evidencia y triaje.
-- Correlación y análisis de logs en el contexto de respuesta a incidentes.
-- Triaje de mecanismos de persistencia y procedimientos de recuperación.
-- Soporte de recuperación aumentada mediante el índice FTS5 incluido (`references.sqlite`).
-- Integración como adaptador PEFT sobre Qwen3-8B, con opción de despliegue en llama.cpp vía GGUF v3.
-- Capacidades generales heredadas del modelo base Qwen3-8B (razonamiento, código, multilingüismo del base), aunque el adaptador está orientado a inglés y a seguridad defensiva.
-- No se documentan en la información disponible capacidades de tool calling, agentes, visión ni audio específicas del adaptador.
+- Generacion de texto tecnico centrada en seguridad defensiva: respuesta a incidentes, contencion segun NIST SP 800-61, preservacion de evidencia volatil, correlacion de registros, triaje de persistencia y recuperacion.
+- Razonamiento sobre documentacion de fuentes verificables mediante integracion con un indice FTS5 fuera de linea.
+- Capacidad de respuesta con y sin recuperacion: evaluada en modo cerrado (`test-closed`) y con RAG FTS5 (`test-rag`).
+- Soporte de tool calling / function calling: no disponible en la model card (aunque el modelo base Qwen3-8B lo incluye habitualmente).
+- Soporte de agentes y razonamiento multi-paso: no documentado especificamente para este adaptador.
+- Capacidades multilingues: limitadas a ingles.
+- Capacidad especial: entrenamiento sin GPU (GPUless/MeZO) y adaptador GGUF v3 distribuido para llama.cpp.
 
 ## Casos de uso
 
-- Triaje inicial de incidentes: el adaptador puede guiar la clasificación y priorización de alertas siguiendo el flujo de NIST SP 800-61, aprovechando el conocimiento especializado inyectado por el LoRA sobre contención y evaluación.
-- Preservación de evidencia volátil: asistencia en la secuencia correcta de captura de memoria, conexiones y procesos antes del apagado, un procedimiento donde el orden de las acciones es crítico.
-- Correlación de logs en respuesta a incidentes: el modelo ayuda a interpretar eventos dispersos y a proponer hipótesis de compromiso, apoyándose en el índice FTS5 para fundamentar respuestas.
-- Análisis de persistencia: identificación de mecanismos de persistencia en sistemas comprometidos y sugerencia de pasos de erradicación y recuperación.
-- Asistente de documentación de runbooks: generación y revisión de procedimientos de respuesta a incidentes con terminología técnica consistente.
-- Soporte en entornos sin GPU para entrenamiento o ajuste: el enfoque MeZO + pTPU permite reproducir o extender el adaptador en infraestructura limitada, útil para equipos con restricciones de hardware.
-- Evaluación comparativa base vs. LoRA: el paquete incluye `eval/scores.json` y `release.json`, lo que facilita auditorías de rendimiento en pipelines de validación internos.
+- Triaje inicial de alertas SIEM: integrar el adaptador junto con el indice `references.sqlite` para que, a partir de eventos correlacionados, proponga hipotesis de incidente y pasos de contencion alineados con NIST SP 800-61.
+- Asistencia a analistas de forense digital en la preservacion de evidencia volatil: consultas sobre orden de adquisicion, cadena de custodia y verificacion de integridad antes de apagar un host comprometido.
+- Correlacion de registros en investigaciones multi-fuente: ante eventos de sistemas operativos y aplicaciones, generar consultas FTS5 y resumir cronologias de persistencia.
+- Generacion de guiones de respuesta en entornos sin GPU: gracias al entrenamiento GPUless y al adaptador GGUF v3, se puede desplegar en portatiles o VM con llama.cpp para playbooks basicos.
+- Consulta offline en entornos aislados: el indice `references.sqlite` permite operar sin acceso a internet, apto para redes OT o corporativas con restricciones de salida.
+- Formacion tecnica de analistas L1/L2: servir como base para preguntas defensoras sobre tecnicas de contencion y recuperacion, aunque con las cautelas de una mejora marginal respecto al modelo base.
+- Validacion de pipelines RAG defensivos: usar el par `eval/scores.json` como referencia reproducible para evaluar configuraciones propias (por ejemplo, cambiar FTS5 por otro recuperador).
 
 ## Benchmarks y rendimiento
 
-El autor publica evaluación held-out sin fuga de pasajes entre entrenamiento y test:
+La model card reporta una evaluacion held-out con garantia de cero fuga de pasajes, comparando base y LoRA:
 
-| Condición | Tokens | Base Top-1 | LoRA Top-1 | Base NLL | LoRA NLL |
+| Condicion | Tokens | Base Top-1 | LoRA Top-1 | Base NLL | LoRA NLL |
 |---|---:|---:|---:|---:|---:|
-| Solo pregunta (`test-closed`) | 240 | 34.58% | 35.00% | 7.084 | 7.071 |
-| Con recuperación FTS5 (`test-rag`) | 673 | 71.92% | 72.36% | 3.221 | 3.205 |
+| Solo pregunta (`test-closed`) | 240 | 35,42 % | 36,25 % | 7,093 | 7,057 |
+| Con recuperacion FTS5 (`test-rag`) | 673 | 71,77 % | 72,21 % | 3,214 | 3,179 |
 
-La mejora del adaptador sobre el base es marginal en ambas condiciones (0.42 y 0.44 puntos porcentuales de Top-1, respectivamente), mientras que la recuperación FTS5 aporta la mayor parte de la ganancia (de ~35% a ~72% de Top-1). No se han publicado resultados de benchmarks estándar (MMLU, HumanEval, GSM8K, etc.) en la información disponible.
+No se han publicado resultados de benchmarks estandar (MMLU, HumanEval, GSM8K, etc.) en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible en la información proporcionada; depende del modelo base Qwen3-8B y de la cuantización elegida.
-- GPU recomendadas: no especificadas por el autor; por el tamaño del modelo base (8B) son habituales A100, H100 o RTX 4090 para precisión completa o semi-precisión.
-- Compatibilidad con GPU de consumo: no confirmada en la información disponible; el adaptador GGUF v3 permite despliegue en llama.cpp, lo que facilita su uso en hardware modesto según la cuantización del base.
-- Opciones de despliegue: PEFT (transformers) y llama.cpp (GGUF v3 LoRA). No se documentan vLLM, Ollama ni TGI en la información disponible.
+- VRAM estimada: el adaptador LoRA tiene un peso minimo; la inferencia requiere cargar el modelo base Qwen3-8B. En cuantizacion 4 bits, Qwen3-8B ocupa aproximadamente 5-6 GB de VRAM; en FP16, en torno a 16 GB. El adaptador en safetensors ocupa unos pocos MB.
+- GPU recomendadas: para FP16, A100, H100 o RTX 4090; en cuantizacion 4-8 bits, RTX 3090, RTX 4080 o RTX 4070 Ti.
+- Consumer GPU: cabe en GPUs de 8-12 GB si se cuantiza el modelo base a 4 bits con llama.cpp o vLLM. El autor menciona entrenamiento "GPUless" (solo para entrenamiento, no para inferencia).
+- Opciones de despliegue: PEFT + transformers, llama.cpp con el adaptador GGUF v3 LoRA (`adapter.gguf`), vLLM (base + LoRA), TGI. El modelo base Qwen3-8B es compatible con Ollama una vez combinado.
 - Latencia y throughput: no disponibles.
-- Nota: el entrenamiento se realizó sin GPU ("GPUless"), lo que no implica que la inferencia prescinda de GPU.
+- Nota: la model card advierte que el conteo de parametros no esta verificado y no debe inferirse tamano de pesos ni VRAM a partir de el.
 
 ## Comparativa con modelos similares
 
-No se dispone de datos de benchmarks ni de especificaciones de modelos comparables en la información proporcionada. Como referencia estructural, el adaptador se apoya en Qwen/Qwen3-8B (modelo base, licencia Apache 2.0, 8B parámetros, contexto y cuantizaciones definidos por el base) y se diferencia de otros adaptadores DFIR por el uso de MeZO sin GPU, la adaptación sparse en `lm_head` y la publicación de métricas held-out con y sin RAG. No se han identificado alternativas concretas comparables en la información disponible.
+No hay modelos del mismo dominio DFIR con la misma combinacion de adapter LoRA, evaluacion de cero fuga y artefacto GGUF LoRA publicados en los datos disponibles. Comparacion a nivel de modelo base y enfoque:
+
+| Modelo | Parametros | Contexto | Enfoque | Licencia | Disponibilidad |
+|---|---|---|---|---|---|
+| Qwen/Qwen3-8B (base) | 8.000 M | No disponible aqui | Modelo generalista | Apache 2.0 | Hugging Face |
+| HyperionGrayAI/cybermodels-dfir-triage-8b | Adaptador sobre Qwen3-8B | Heredado | LoRA DFIR defensivo | Apache 2.0 | Hugging Face |
+| Otros LoRA de seguridad defensiva | No disponible | No disponible | No disponible | No disponible | No disponible |
 
 ## Limitaciones y advertencias
 
-- Alcance estrictamente defensivo: el autor declara que el modelo cubre solo seguridad defensiva e ingeniería de sistemas; su uso fuera de ese dominio no está validado.
-- Idioma: solo inglés; el rendimiento en castellano u otros idiomas no está garantizado ni evaluado.
-- Mejora marginal sobre el base: en las métricas publicadas, el LoRA aporta menos de medio punto de Top-1 frente a Qwen3-8B; el grueso del rendimiento proviene de la recuperación FTS5.
-- Riesgo de alucinación: como todo modelo generativo, puede producir procedimientos o comandos incorrectos en contextos de respuesta a incidentes; requiere validación humana en producción.
-- Sesgos: no se documentan análisis de sesgos en la información disponible.
-- Licencia Apache 2.0: permite uso comercial, pero debe respetarse también la licencia del modelo base Qwen3-8B.
-- Dependencia del índice de referencia: el rendimiento con RAG depende de mantener actualizado `references.sqlite`; sin él, el rendimiento cae al nivel de `test-closed` (~35% Top-1).
-- Recuento de parámetros no verificado y tamaño de repo de 0.0 GB: conviene inspeccionar los artefactos antes de desplegar.
-- Fecha de creación registrada en 2026-12-21: verificar la procedencia y el estado del repositorio antes de adoptarlo.
+- Mejora marginal sobre el modelo base: entre 0,44 y 0,83 puntos porcentuales de Top-1. No sustituye un sistema especializado de deteccion; es un complemento de asistencia.
+- Sesgos: el adaptador esta entrenado exclusivamente en ingles y sobre documentacion defensiva; puede tener sesgos propios de las fuentes incluidas en `references.sqlite`.
+- Riesgo de alucinacion: incluso con RAG FTS5, la NLL media sigue siendo 3,179, lo que indica incertidumbre relevante. En modo cerrado la NLL es de 7,057, con alta probabilidad de respuestas erroneas.
+- Limitaciones de idioma: solo ingles; no hay evaluacion multilingue.
+- Restricciones de licencia: Apache 2.0 permite uso comercial, pero el cumplimiento con las fuentes de referencia recae en el usuario; no se especifica la licencia del contenido de `references.sqlite`.
+- Caveat de produccion: el recuento de parametros publicado no esta verificado por el autor, por lo que no debe asumirse nada sobre el tamano exacto de pesos sin comprobacion.
+- Alcance declarado: "estrictamente defensivo"; no debe usarse para generacion de contenido ofensivo.
+- Artefacto joven: creado el 2026-12-21, con 83 descargas y 0 likes en el momento de consulta; ecosistema de terceros no verificado.
 
 ## Enlaces
 
-- Hugging Face: https://huggingface.co/HyperionGrayAI/cybermodels-dfir-triage-8b
-- Dataset del equipo: https://huggingface.co/datasets/HyperionGrayAI/cybermodels-team
-- Dataset v0.3: https://huggingface.co/datasets/HyperionGrayAI/cybermodels-v0.3
+- Modelo en Hugging Face: https://huggingface.co/HyperionGrayAI/cybermodels-dfir-triage-8b
 - Modelo base: https://huggingface.co/Qwen/Qwen3-8B
+- Dataset de equipo: https://huggingface.co/datasets/HyperionGrayAI/cybermodels-team
+- Dataset v0.4: https://huggingface.co/datasets/HyperionGrayAI/cybermodels-v0.4
+- Perfil del autor: https://huggingface.co/HyperionGrayAI

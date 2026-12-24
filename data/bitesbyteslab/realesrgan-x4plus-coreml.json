@@ -40,8 +40,8 @@
   "removed": false,
   "removed_at": null,
   "removal_pattern": null,
-  "renamed_to": null,
-  "renamed_at": null,
+  "renamed_to": "bitsbyteslab/RealESRGAN-x4plus-CoreML",
+  "renamed_at": "2026-12-24T02:44:46.482Z",
   "benchmarks": [],
   "sources": []
 }

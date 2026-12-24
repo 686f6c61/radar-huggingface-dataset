@@ -2,108 +2,114 @@
 
 ## Resumen
 
-Moiré-EXL3-80B-122B es un repositorio de checkpoints cuantizados en EXL3 (formato de ExLlamaV3) que empaqueta los expertos enrutados de dos modelos MoE de Qwen: Qwen3-Next-80B-A3B (Instruct y Thinking) y Qwen3.5-122B-A10B. El autor, MaskYuan, aplica compresión de baja precisión a las matrices de expertos para que todos los expertos enrutados quepan en una sola GPU, evitando el offloading a CPU o la fragmentación en múltiples dispositivos. El repositorio incluye cuatro checkpoints: Q80 y Q122 orientados a contexto largo, y Q80T y Q122T como previsualizaciones de modo thinking.
+QuantFirefly (流萤) es un paquete de cuatro checkpoints cuantizados en formato EXL3 para ExLlamaV3, publicado por MaskYuan bajo la marca Intrinsic Bits Research (IBR). Los checkpoints derivan de dos familias base de Qwen con arquitectura Mixture-of-Experts: la serie Qwen3-Next-80B-A3B (variantes Instruct y Thinking) y Qwen3.5-122B-A10B. Se denominan Q80, Q122, Q80T y Q122T, donde "T" indica variante de razonamiento (Thinking) y la cifra corresponde al tamaño nominal de la familia base.
 
-La propuesta es relevante porque reduce el peso de los expertos enrutados entre 6,35x y 7,85x respecto a BF16: Q80 pasa de 154,62 GB a 19,71 GB y Q122 de 231,93 GB a 30,80 GB. Con ello, Q80 cabe en una RTX 4090 de 24 GiB con ventana de 851.968 tokens, y Q122 cabe en una L40S con ventana de 1.572.864 tokens, ambos con escalado YaRN y caché KV cuantizada. La licencia es Apache 2.0, heredada de los modelos base.
+El problema que resuelve es el almacenamiento de todos los expertos enrutados en una sola GPU: en una capa de 80B, cada token activa 10 de 512 expertos, y almacenar el conjunto completo en BF16 a lo largo de 48 capas ocupa 154,62 GB. Q80 lo reduce a 19,71 GB y Q80T a 20,51 GB mediante codificación trellis EXL3, con ratios de compresión de expertos entre 6,35x y 7,85x. Las variantes Q80 y Q122 priorizan contextos largos extremos (hasta 851.944 y 1.572.352 tokens de entrada, respectivamente, mediante YaRN) y Q80T/Q122T ofrecen decodificación con razonamiento a 262.144 tokens de contexto.
+
+Es relevante porque permite ejecutar modelos MoE de 80B y 122B en tarjetas consumer de 48 GB (RTX 4090 modded) con ventanas de contexto de cientos de miles de tokens y throughputs de 400-660 tok/s agregados, algo impracticable en BF16 sin sharding multi-GPU.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer MoE (derivada de Qwen3-Next y Qwen3.5) |
+| Arquitectura | Transformer Mixture-of-Experts (MoE) cuantizado en EXL3 sobre Qwen3-Next y Qwen3.5 |
 | Parametros totales | 80B (Q80/Q80T) y 122B (Q122/Q122T) |
-| Parametros activos | 3B (Q80/Q80T) y 10B (Q122/Q122T) |
-| Longitud de contexto | 262.144 tokens nativos; hasta 851.968 (Q80) y 1.572.864 (Q122) con YaRN y KV cuantizada |
-| Tipos de cuantizacion | EXL3 (baja precisión, formato ExLlamaV3) |
+| Parametros activos | Por token enruta 10 de 512 expertos en la familia 80B (dato concreto de activos totales: no disponible) |
+| Longitud de contexto | Q80: 262.144 tokens base con escala YaRN 3,25x; Q122: 262.144 tokens base con escala YaRN 6x; Q80T/Q122T: 262.144 tokens |
+| Tipos de cuantizacion | EXL3 trellis: 2 bits/weight (Q80, Q122 capas 5+), 3 bits (Q122 capas 2-4), 4 bits (Q122 capa 1), 2,5 bits (Q80T capas 1 y 44-47; Q122T todas las capas); KV cache de 2 o 3 bits en Q80/Q122 y 4 bits en Q80T/Q122T |
 | Idiomas soportados | no disponible |
 | Licencia | Apache 2.0 |
-| Formato de pesos | safetensors en formato EXL3 (shards) |
+| Formato de pesos | safetensors con cuantizacion EXL3 (ExLlamaV3); Q80T incluye adaptador de salida rank-16 en `head/` |
 
 ## Arquitectura y entrenamiento
 
-Los checkpoints derivan de tres modelos base: Qwen3-Next-80B-A3B-Instruct, Qwen3-Next-80B-A3B-Thinking y Qwen3.5-122B-A10B. Q80 y Q80T tienen 48 capas de texto, hidden size 2.048, 512 expertos enrutados con 10 activos por token y 16 cabezas de query frente a 2 de KV. Q122 y Q122T mantienen 48 capas, hidden size 3.072, 256 expertos enrutados con 8 activos por token y 32 cabezas de query frente a 2 de KV. La cuantización EXL3 comprime las matrices de expertos antes de la inferencia; cuando el router selecciona un experto distinto, la GPU lee sus pesos empaquetados directamente de la memoria del dispositivo.
+Los checkpoints son cuantizaciones posteriores al entrenamiento (no hay entrenamiento propio documentado): se aplican códigos trellis EXL3 a las proyecciones gate, up y down de cada experto enrutado antes de la inferencia, de modo que la GPU lee los expertos seleccionados de su propia memoria cuando cambia la ruta. La distribución de bits por capa es deliberada: Q80 usa 2 bits en todos los expertos enrutados; Q122 usa 4 bits en la primera capa, 3 en las tres siguientes y 2 en adelante; Q80T usa 2,5 bits en las primeras y últimas cuatro capas y 2 en las 40 centrales; Q122T usa 2,5 bits en todas las capas. El modelo base es el resultado de combinar variantes Qwen3-Next-80B-A3B-Instruct, Qwen3-Next-80B-A3B-Thinking y Qwen3.5-122B-A10B.
 
-Q80T incorpora una cabeza de salida rank-16 separada en `head/`, mientras que Q122T incluye el adaptador fusionado en sus seis shards. No se dispone de información sobre el número de tokens de entrenamiento, la composición del dataset ni el uso de RLHF o DPO en los modelos base. La innovación destacable es la compresión de expertos enrutados con EXL3, que permite mantener todos los expertos residentes en una única GPU.
+Para contexto largo, Q80 y Q122 combinan cachés KV de 2 o 3 bits con escalado YaRN sobre la ventana base de 262.144 tokens (factor 3,25x y 6x respectivamente), con ajustes de runtime publicados en el repositorio. Q80T y Q122T son previsualizaciones de razonamiento con caché KV de 4 bits y 262.144 tokens; Q80T requiere el adaptador de salida rank-16 de `head/` y Q122T lleva el adaptador ya fusionado en sus seis shards. No se documentan datos de entrenamiento (tokens, composición del dataset, RLHF/DPO) en la información disponible.
 
 ## Capacidades
 
-- Generación de texto y razonamiento, con variantes thinking (Q80T, Q122T) y no thinking (Q80, Q122).
-- Contexto largo: ventanas de 262.144 tokens nativos y hasta 851.968 (Q80) y 1.572.864 (Q122) con YaRN y KV cuantizada.
-- Razonamiento matemático y de sentido común: evaluado en AIME, GPQA y MMLU-Pro.
-- Generación de código: evaluado en HumanEval, MBPP y LiveCodeBench.
-- Recuperación en contexto largo: evaluado con RULER a 512K.
-- Capacidades multilingües: no disponible.
-- Soporte de tool calling y agentes: no disponible en la información proporcionada.
+- Generación de texto autoregresiva con arquitectura MoE de gran número de expertos.
+- Modo de razonamiento (variantes T): la model card describe el soporte de etiquetas think en las variantes Thinking de la familia base.
+- Contexto largo extremo: recuperación de un objetivo único has testeada a 851.944 tokens (Q80) y 1.572.352 tokens (Q122).
+- Evaluación en tareas RULER de 13 tareas a 512K tokens.
+- Resolución de problemas de código y matemáticas dentro de los conjuntos de evaluación de razonamiento (1.441 preguntas con límite de salida de 32K).
+- Capacidades multilingües: no disponibles en la información proporcionada.
+- Tool calling, function calling y capacidades de agente: no documentadas en la información disponible.
 
 ## Casos de uso
 
-- Análisis de documentos extensos en una sola GPU: Q80 puede procesar hasta 851.968 tokens en una RTX 4090 de 24 GiB, lo que permite resumir o consultar libros completos, expedientes o bases de código sin fragmentar el contexto.
-- Recuperación de información en corpus masivos: Q122 alcanza 1.572.864 tokens en una L40S, adecuado para búsqueda de aguja en heno sobre archivos históricos o legales.
-- Razonamiento matemático en producción: las variantes thinking (Q80T, Q122T) obtienen 86,67% y 90,00% en AIME con presupuesto de 48K, útiles para tutoría o verificación de cálculos.
-- Generación de código asistida: Q80 resolvió 147/164 problemas de HumanEval y 229/257 de MBPP, apto para autocompletado y revisión de código en pipelines de CI/CD.
-- Evaluación de calidad de modelos cuantizados: el repositorio publica resultados pareados frente a BF16, útil para investigadores que comparan pérdida de precisión por cuantización.
-- Despliegue en infraestructura de gama media: al caber Q80 en una RTX 4090 y Q122 en una L40S, permite servir modelos MoE de 80B-122B sin clústeres multi-GPU.
-- Modo thinking para tareas de razonamiento multi-paso: Q122T con presupuesto de 64K resuelve problemas adicionales de LiveCodeBench, adecuado para depuración compleja.
+- Atención al cliente con historial extenso: con ventanas de 262.144 tokens en Q80T/Q122T y hasta 1,5M en Q122, el modelo puede mantener conversaciones multi-turno o ingerir historiales completos sin truncamiento agresivo, reduciendo la pérdida de contexto en reclamaciones con muchos adjuntos.
+- Búsqueda y recuperación en documentos largos: los resultados de RULER (79,74% de Q122 frente a 81,15% de BF16 en 512K) lo sitúan como opción para pipelines de needle-in-a-haystack y recuperación multillave sobre corpus extensos sin sharding multi-GPU.
+- Razonamiento sobre repositorios de código completos: el límite de salida de 32K-64K permite resolver problemas de programación en evaluación (1.212 preguntas resueltas por Q122T) y la ventana de 262K permite analizar ficheros de proyecto enteros.
+- Despliegue en hardware limitado: en una RTX 4090 de 48 GB, Q80 alcanza 588,75 tok/s end-to-end con 24 peticiones concurrentes, lo que habilita servir un MoE de 80B en una sola tarjeta consumer para aplicaciones internas.
+- Generación de código en producción con contexto de proyecto: Q122T resuelve 1.212 de 1.441 preguntas y mejora en 2 problemas de código a 64K; adecuado para asistencia en IDE con ficheros de contexto grandes.
+- Experimentación en investigación sobre cuantización: los cuatro checkpoints (2, 2,5, 3 y 4 bits distribuidos por capa) permiten estudiar el impacto de la tasa de bits por bloque en recuperación de contexto largo y razonamiento.
+- Servicios de análisis de documentos regulatorios o técnicos: la combinación de 262K-1,5M tokens de entrada y caché KV de 2-4 bits facilita ingerir expedientes completos en una sola pasada en una L40S o 4090 de 48 GB.
+- Inferencia en servidor con baja huella de memoria: reducir los expertos de 154,62 GB a 19,71 GB en BF16 permite agrupar varios modelos o reservar memoria para caché en GPUs de 80-141 GB.
 
 ## Benchmarks y rendimiento
 
-| Modelo | GPU | Recuperación (tokens de entrada) | Decode corto | Memoria pico |
-|---|---|---|---|---|
-| Q80 | RTX 4090, límite 24 GiB | 851.944 | 165,97 tokens/s | 23,976 GiB |
-| Q122 | L40S | 1.572.352 | 149,85 tokens/s | 43,570 GiB |
+| Prueba | Q80 | Q122 | Q80T | Q122T | BF16 (referencia) |
+|---|---:|---:|---:|---:|---:|
+| Recuperación de objetivo único (tokens de entrada) | 851.944 | 1.572.352 | no disponible | no disponible | no disponible |
+| RULER 13 tareas a 512K | no disponible | 79,74% | no disponible | no disponible | 81,15% |
+| Preguntas resueltas, límite salida 32.768 | no disponible | no disponible | 1.094/1.441 (75,92%) | 1.212 (84,11%) | 1.133 y 1.220 |
 
-Calidad en contexto largo: Q122 obtuvo 79,74% en RULER a 512K frente a 81,15% de BF16 (26 pares de longitud emparejada en 13 tareas; nueve tareas empatadas). Q122 retuvo el 97,63% de la puntuación BF16 en promedio en MMLU-Pro, GPQA y AIME. Q80 resolvió 147/164 en HumanEval y 229/257 en MBPP, frente a 153 y 227 de BF16.
+| Configuración | GPU | KV · concurrencia · max_rq_tokens | Wall (tok/s) | Decode (tok/s) | Span (tok/s) |
+|---|---|---|---:|---:|---:|
+| Q80 | RTX 4090 48 GB | 2 bits · 24 · — | 588,75 | — | 1.066,65 |
+| Q80T | RTX 4090 48 GB | 2 bits · 24 · — | 573,19 | — | 1.028,15 |
+| Q122 | RTX 4090 48 GB | 2 bits · 64 · 2.048 | 407,41 | 487,58 | — |
+| Q122 | RTX 4090 48 GB | 2 bits · 64 · 4.096 | 407,53 | 484,43 | — |
+| Q122T | RTX 4090 48 GB | 2 bits · 48 · 2.048 | 365,90 | 433,07 | — |
+| Q122 | L40S 45 GB | 2 bits · 48 · 4.096 | 365,50 | 428,00 | — |
+| Q122T | L40S 45 GB | 3 bits · 32 · 4.096 | 321,15 | 371,58 | — |
 
-Evaluación thinking a 32K (1.441 preguntas): Q80T 75,92% frente a 78,63% de BF16 (brecha de 2,71 pp); Q122T 84,11% frente a 84,66% de BF16 (brecha de 0,56 pp). Subir el límite de salida de 32K a 48K añadió diez respuestas correctas por modelo; a 64K, Q122T resolvió dos problemas adicionales de LiveCodeBench.
-
-| Benchmark | Items | Q80T 32K | Q80T 48K | Q80T 64K | Q122T 32K | Q122T 48K | Q122T 64K |
-|---|---:|---:|---:|---:|---:|---:|---:|
-| AIME | 60 | 78,33 | 86,67 | 86,67 | 88,33 | 90,00 | 90,00 |
-| GPQA | 198 | 71,72 | 71,72 | 71,72 | 82,32 | 83,84 | 83,84 |
-| MMLU-Pro | 1.001 | 81,82 | 81,82 | 81,82 | 87,81 | 87,81 | 87,81 |
-| LiveCodeBench | 182 | 47,25 | 50,00 | 50,00 | 64,29 | 67,58 | 67,58 |
+Condiciones: entrada de 1.024 tokens, salida de 256, ExLlamaV3 1.7.0, 2026-12-19. "Wall" incluye prefill; "Decode" es la generación agregada de 122B con MTP desactivado; "Span" es la generación de 80B durante la ventana de decodificación concurrente. Cada fila es una ejecución única.
 
 ## Requisitos de hardware
 
-- VRAM estimada: Q80 19,32 GiB de pesos (23,976 GiB pico en RTX 4090); Q122 33,72 GiB de pesos (43,570 GiB pico en L40S); Q80T 20,47 GiB; Q122T 39,07 GiB.
-- GPU recomendadas: RTX 4090 (24 GiB) para Q80; L40S para Q122; H100 para ejecuciones sharded de referencia.
-- Cabe en consumer GPU: Q80 sí, en RTX 4090 con 25 MiB de margen bajo el límite de 24 GiB; Q122 no cabe en consumer de 24 GiB.
-- Opciones de despliegue: ExLlamaV3 (formato EXL3); no se mencionan vLLM, llama.cpp, Ollama ni TGI.
-- Latencia y throughput: 165,97 tokens/s en decode corto para Q80 en RTX 4090; 149,85 tokens/s para Q122 en L40S.
-- El contexto largo requiere escalado YaRN y caché KV cuantizada.
+- VRAM para expertos enrutados: 19,71 GB (Q80) y 20,51 GB (Q80T) en codificación EXL3, frente a 154,62 GB en BF16; con tensores auxiliares la compresión de expertos es de 6,35x a 7,85x.
+- Memoria total con contexto largo: la model card indica que a ventana completa de Q80, con códigos de expertos uniformes de 2,5 bits y KV cache de 2 bits, se necesitarían 24,94 GiB; con expertos de 2 bits se ahorran 4,50 GiB a esa longitud.
+- GPU validadas en la documentación: RTX 4090 de 48 GB (Q80, Q80T, Q122, Q122T) y L40S de 45 GB (Q122, Q122T). Los resultados de RULER en BF16 se obtuvieron en H100 con sharding.
+- Cabida en GPU consumer: sí, en RTX 4090 modificada de 48 GB; no hay datos de ejecución en tarjetas de 24 GB.
+- Motor de despliegue: ExLlamaV3 (versión 1.7.0 usada en los benchmarks); el autor no documenta soporte para vLLM, llama.cpp, Ollama o TGI.
+- Throughput: 588,75 tok/s end-to-end (Q80, 24 peticiones concurrentes); 660,84 tok/s de decode agregado y 604,52 tok/s end-to-end (Q122, 64 peticiones con 256 tokens de entrada y salida).
+- Latencia: no disponible (solo se publican cifras agregadas).
 
 ## Comparativa con modelos similares
 
-| Modelo | Parámetros | Contexto | Licencia | Disponibilidad |
-|---|---|---|---|---|
-| Moiré Q80 | 80B totales / 3B activos | 851.968 tokens (con YaRN) | Apache 2.0 | Hugging Face, EXL3 |
-| Qwen3-Next-80B-A3B (BF16) | 80B / 3B | 262.144 tokens | Apache 2.0 | Hugging Face |
-| Moiré Q122 | 122B / 10B | 1.572.864 tokens (con YaRN) | Apache 2.0 | Hugging Face, EXL3 |
-| Qwen3.5-122B-A10B (BF16) | 122B / 10B | 262.144 tokens | Apache 2.0 | Hugging Face |
-
-Frente a sus padres BF16, Moiré reduce el peso de expertos enrutados entre 6,35x y 7,85x y amplía la ventana efectiva con YaRN, a costa de una pérdida de calidad medida (1,41 pp en RULER a 512K para Q122; 2,71 pp en evaluación thinking a 32K para Q80T).
+| Modelo | Parametros | Contexto | Rendimiento | Licencia | Disponibilidad |
+|---|---|---|---|---|---|
+| Q80 / Q80T | 80B MoE (base Qwen3-Next-80B-A3B) | 262.144 (Q80 hasta 851.944 efectivos probados) | 588,75 tok/s en 4090 48 GB; 1.094 preguntas resueltas a 32K | Apache 2.0 | Hugging Face (MaskYuan) |
+| Q122 / Q122T | 122B MoE (base Qwen3.5-122B-A10B) | 262.144 (Q122 hasta 1.572.352 efectivos probados) | 407,53 tok/s en 4090; RULER 79,74% a 512K | Apache 2.0 | Hugging Face (MaskYuan) |
+| Qwen3-Next-80B-A3B (BF16) | 80B MoE | equivalente al base | referencia de 1.133 preguntas a 32K | Apache 2.0 | Hugging Face (Qwen) |
+| Qwen3.5-122B-A10B (BF16) | 122B MoE | 262.144 | RULER 81,15% a 512K; 1.220 preguntas | Apache 2.0 | Hugging Face (Qwen) |
 
 ## Limitaciones y advertencias
 
-- Pérdida de calidad por cuantización: Q122 cae 1,41 pp en RULER a 512K frente a BF16, con degradaciones notables en tareas de palabras frecuentes (-33,33 pp), seguimiento de variables (-20 pp) y palabras comunes (-15 pp).
-- En modo thinking a 32K, Q80T responde 39 preguntas menos correctamente que su padre BF16.
-- El contexto largo (más allá de 262.144 tokens) exige YaRN y caché KV cuantizada, lo que añade configuración y puede afectar al rendimiento.
-- Q122 no cabe en GPUs consumer de 24 GiB; requiere L40S o superior.
-- No se dispone de información sobre idiomas soportados, sesgos, riesgo de alucinación ni soporte de tool calling.
-- Licencia Apache 2.0: permite uso comercial, pero se heredan las condiciones de los modelos base de Qwen.
-- Repositorio con 0 descargas y 0 likes en el momento de la consulta; madurez y soporte comunitario limitados.
+- Las puntuaciones de razonamiento de las variantes T son inferiores a las de sus padres BF16: Q80T pierde 2,71 puntos (1.094 frente a 1.133 preguntas) y Q122T pierde 0,56 puntos (1.212 frente a 1.220).
+- En Q80T y Q122T los resultados se midieron incluyendo adaptadores de salida e infraestructura de caché; Q80T requiere cargar el adaptador rank-16 de `head/` o el modelo no reproducirá las cifras publicadas.
+- La cuantización a 2-4 bits por weight puede degradar tareas de agregación de palabras y seguimiento de variables: en RULER 512K, Q122 cede 1,41 puntos frente a BF16.
+- Las pruebas de recuperación de 851.944 y 1.572.352 tokens son sondas de recuperación de un único objetivo, no evaluaciones completas; el contexto efectivo no equivale a 1,5M tokens de razonamiento fiable.
+- Requiere ExLlamaV3 y hardware con suficiente VRAM; no hay datos de funcionamiento en GPUs de 24 GB ni en cuantizaciones GGUF alternativas.
+- Los idiomas soportados no están documentados; el modelo base Qwen es principalmente multilingüe con énfasis en inglés y chino, pero no hay confirmación en esta ficha.
+- Sesgos: no documentados por el autor; hereda los del modelo base Qwen.
+- Riesgo de alucinación: no cuantificado en la documentación; el autor solo reporta métricas de razonamiento y recuperación.
+- El repositorio es de un tercero (MaskYuan / Intrinsic Bits Research), no del equipo de Qwen; no hay garantía de mantenimiento ni de actualizaciones de seguridad.
+- Licencia Apache 2.0: permisiva para uso comercial, pero conviene revisar los términos de los tres modelos base Qwen referenciados.
 
 ## Enlaces
 
-- Hugging Face: https://huggingface.co/MaskYuan/Moire-EXL3-80B-122B
-- Checkpoint Q80: https://huggingface.co/MaskYuan/Moire-EXL3-80B-122B/tree/main/long-context/Q80
-- Checkpoint Q122: https://huggingface.co/MaskYuan/Moire-EXL3-80B-122B/tree/main/long-context/Q122
-- Checkpoint Q80T: https://huggingface.co/MaskYuan/Moire-EXL3-80B-122B/tree/main/release/Q80T-RFT4-CE
-- Checkpoint Q122T: https://huggingface.co/MaskYuan/Moire-EXL3-80B-122B/tree/main/release/Q122T-Step46
-- Configuración de contexto largo: https://huggingface.co/MaskYuan/Moire-EXL3-80B-122B/blob/main/long-context/README.md
-- Resultados JSON: https://huggingface.co/MaskYuan/Moire-EXL3-80B-122B/blob/main/long-context/results.json
-- Notas de evaluación: https://huggingface.co/MaskYuan/Moire-EXL3-80B-122B/blob/main/evaluation/README.zh.md
-- Resultados pareados: https://huggingface.co/MaskYuan/Moire-EXL3-80B-122B/blob/main/evaluation/paired.json
-- Demo: https://huggingface.co/MaskYuan/Moire-EXL3-80B-122B/blob/main/release/demo.py
-- Modelo base Qwen3-Next-80B-A3B-Thinking: https://huggingface.co/Qwen/Qwen3-Next-80B-A3B-Thinking
-- Modelo base Qwen3.5-122B-A10B: https://huggingface.co/Qwen/Qwen3.5-122B-A10B
+- [Hugging Face: MaskYuan/Moire-EXL3-80B-122B](https://huggingface.co/MaskYuan/Moire-EXL3-80B-122B)
+- [Modelo base Qwen3-Next-80B-A3B-Instruct](https://huggingface.co/Qwen/Qwen3-Next-80B-A3B-Instruct)
+- [Modelo base Qwen3-Next-80B-A3B-Thinking](https://huggingface.co/Qwen/Qwen3-Next-80B-A3B-Thinking)
+- [Modelo base Qwen3.5-122B-A10B](https://huggingface.co/Qwen/Qwen3.5-122B-A10B)
+- [Documentación EXL3 en exllamav3](https://github.com/turboderp-org/exllamav3/blob/master/doc/exl3.md)
+- [Repositorio QuantFirefly (Intrinsic Bits Research)](https://huggingface.co/IntrinsicBitsResearch/QuantFirefly)
+- [Informe técnico bilingüe (PDF)](https://kelvinfkr.github.io/IntrinsicBitsResearch-QuantFirefly/report.pdf?v=1219)
+- [Gráficas interactivas de benchmarks](https://kelvinfkr.github.io/IntrinsicBitsResearch-QuantFirefly/?lang=en#bench)
+- [README de contexto largo](https://huggingface.co/IntrinsicBitsResearch/QuantFirefly/blob/main/long-context/README.md)
+- [README de contexto largo en chino](https://huggingface.co/IntrinsicBitsResearch/QuantFirefly/blob/main/long-context/README.zh.md)
+- [Demo de inferencia](https://huggingface.co/IntrinsicBitsResearch/QuantFirefly/blob/main/release/demo.py)

@@ -2,49 +2,50 @@
 
 ## Resumen
 
-MOSS-Image-Flashbang es un paquete de pesos preparado por StuartRiffle para Flashbang, un servidor de modelos local y compatible con la API de OpenAI para GPU NVIDIA. No se trata de un modelo nuevo: es un reempaquetado de OpenMOSS-Team/MOSS-Image-SFT, un modelo de generacion de imagenes a partir de texto (text-to-image), en un unico archivo ZIP sin comprimir que contiene los tensores GGUF del transformer, el codificador de texto, el autoencoder de imagenes y el tokenizador.
+MOSS-Image-Flashbang es un paquete de pesos redistribuido por StuartRiffle del modelo de generacion texto-a-imagen OpenMOSS-Team/MOSS-Image-SFT, empaquetado especificamente para el motor de inferencia Flashbang, un servidor local compatible con la API de OpenAI para GPU NVIDIA. No se trata de un fine-tune ni de una variante entrenada por el autor del repo, sino de una reempaquetado de las cuantizaciones GGUF publicadas por Unsloth, junto con el codificador de texto, el autoencoder de imagenes y el tokenizador, todo dentro de un unico archivo ZIP sin compresion.
 
-El paquete esta pensado exclusivamente para el motor de inferencia Flashbang (version posterior a 0.14.1) y no es un GGUF estandar: otros motores como llama.cpp, Ollama o vLLM no pueden cargarlo. Se ofrecen dos cuantizaciones, Q4 y Q8, reempaquetadas a partir de las versiones GGUF de unsloth, y la aplicacion descarga ademas un LoRA de destilacion (akhaliq/MOSS-Image-SFT-4-steps) que reduce la generacion de 28 pasos con guia a 4 pasos sin guia.
+El modelo base MOSS-Image es un modelo de difusion texto-a-imagen desarrollado por OpenMOSS (Universidad de Fudan, Shanghai Innovation Institute y MOSI Intelligence), publicado bajo licencia Apache 2.0. El paquete incluye ademas una LoRA de destilacion opcional (rank 8, 36 MB) que reduce la generacion de 28 pasos con guidance a 4 pasos sin guidance, derivada del trabajo de akhaliq MOSS-Image-SFT-4-steps v2.0.
 
-Su relevancia es practica: permite ejecutar localmente un modelo de difusion de generacion de imagenes con un flujo compatible con OpenAI, e incluye una funcion experimental de "Residual view" que aprovecha que el codificador de texto es Qwen3.5 9B para visualizar el estado interno de ese modelo mientras responde.
+Su relevancia radica en que ofrece una via de despliegue local y autocontenida en GPUs NVIDIA, con dos niveles de cuantizacion (Q4 y Q8) y una arquitectura de inferencia acelerada por destilacion, aunque con la restriccion importante de que solo funciona con el motor Flashbang.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Modelo de difusion text-to-image (transformer + codificador de texto Qwen3.5 9B + autoencoder de imagenes FLUX.2 VAE) |
+| Arquitectura | Modelo de difusion texto-a-imagen (transformer de difusion + codificador de texto Qwen3.5 9B + VAE FLUX.2) |
 | Parametros totales | no disponible |
 | Parametros activos | no disponible |
 | Longitud de contexto | no disponible |
-| Tipos de cuantizacion | Q4 (UD-Q4_K_XL) y Q8 (Q8_0) |
-| Idiomas soportados | no disponible |
+| Tipos de cuantizacion | Q4 (Q4_K_XL) y Q8 (Q8_0) del transformer; codificador de texto Qwen3.5-9B cuantizado a GGUF |
+| Idiomas soportados | no disponible (prompts en lenguaje natural, probablemente multilingue por el codificador Qwen3.5) |
 | Licencia | Apache 2.0 |
-| Formato de pesos | Paquete ZIP propio de Flashbang con tensores GGUF del transformer, codificador de texto y VAE |
+| Formato de pesos | Paquetes ZIP `.flashbang.zip` con tensores GGUF del transformer, codificador de texto, VAE y tokenizador; LoRA en safetensors |
 
 ## Arquitectura y entrenamiento
 
-El modelo subyacente es OpenMOSS-Team/MOSS-Image-SFT, desarrollado por OpenMOSS (Universidad de Fudan, Shanghai Innovation Institute y MOSI Intelligence). La arquitectura combina un transformer de difusion con un codificador de texto Qwen3.5 9B (cuantizado a GGUF por Unsloth AI) y un autoencoder de imagenes basado en el VAE de FLUX.2 (Black Forest Labs), ambos bajo licencia Apache 2.0. El paquete de StuartRiffle no modifica los pesos: los empaqueta tal cual junto con el codificador de texto, el VAE y el tokenizador en un unico archivo.
+El modelo base MOSS-Image-SFT sigue una arquitectura de difusion texto-a-imagen compuesta por tres componentes: un transformer de difusion que genera las imagenes, un codificador de texto basado en Qwen3.5 9B que procesa los prompts, y un autoencoder de imagenes (VAE) tomado de FLUX.2 (Black Forest Labs). Los pesos del transformer fueron cuantizados a GGUF por Unsloth AI, y Flashbang los empaqueta tal cual junto con el codificador de texto y el VAE en un unico archivo ZIP.
 
-El flujo de inferencia por defecto requiere 28 pasos con guia (guidance). La aplicacion Flashbang descarga automaticamente un LoRA de destilacion de 4 pasos (akhaliq/MOSS-Image-SFT-4-steps) que permite generar una imagen en 4 pasos sin guia, y lo mantiene activo hasta que el usuario lo desactiva. No se dispone de datos sobre el numero de tokens de entrenamiento, la composicion del dataset ni si se aplicaron tecnicas de RLHF o DPO.
+El paquete incorpora una LoRA de destilacion (rank 8, 36 MB) derivada de akhaliq/MOSS-Image-SFT-4-steps v2.0, recortada por la herramienta `tool/lora_cut.py` de Flashbang. Esta LoRA permite generar imagenes en 4 pasos sin guidance en lugar de los 28 pasos con guidance del modelo original, manteniendo una nitidez comparable segun el autor. No se dispone de informacion sobre el numero de tokens, composicion del dataset ni si hubo RLHF/DPO en el entrenamiento del modelo base.
 
 ## Capacidades
 
 - Generacion de imagenes a partir de prompts de texto (text-to-image).
-- Dos niveles de cuantizacion para equilibrar calidad y requisitos de memoria: Q4 y Q8.
-- Generacion acelerada mediante LoRA de destilacion: 4 pasos sin guia frente a 28 pasos con guia.
-- Funcion experimental "Residual view": al compartir el codificador de texto Qwen3.5 9B con el modelo de lenguaje de Flashbang, la aplicacion puede pintar el estado interno de ese modelo mientras responde, sin proyeccion.
-- Mapas lineales de residual view (bf16) para tres modelos adicionales: Qwen3.8 27B (42 MB), Qwen3.8 Flash Next (105 MB) y Qwen4 35B A3B (84 MB), disponibles desde la version 0.14.2.
-- Servidor local compatible con la API de OpenAI para GPU NVIDIA.
-- No se documentan capacidades de tool calling, agentes, razonamiento multi-paso ni soporte multilingue explicito.
+- Inferencia acelerada mediante LoRA de destilacion: 4 pasos sin guidance frente a 28 pasos con guidance.
+- Dos niveles de cuantizacion (Q4 y Q8) para ajustar el uso de VRAM.
+- Compatibilidad con la API de OpenAI a traves del servidor Flashbang.
+- Capacidad experimental de "Residual view": visualizacion del estado interno del codificador de texto Qwen3.5 9B mientras genera, con mapas lineales (bf16) para proyectar estados de otros modelos (Qwen3.8 27B, Qwen3.8 Flash Next, Qwen4 35B A3B, Mistral 5 Nano, Inkling 2 Mini, GLM 5.3 Flash, DeepSeek V4.1 Flash, Muse Glimmer 1.5) sobre el espacio del 9B.
+- Soporte multilingue probable a traves del codificador Qwen3.5, aunque no se detalla en la informacion disponible.
+- No se mencionan capacidades de tool calling, agentes, vision de entrada ni audio.
 
 ## Casos de uso
 
-- Generacion local de ilustraciones y conceptos: el modelo permite crear imagenes a partir de descripciones textuales sin depender de servicios en la nube, usando el flujo compatible con OpenAI de Flashbang.
-- Prototipado rapido de assets visuales: con el LoRA de 4 pasos se pueden generar variaciones de una imagen en pocos pasos, adecuado para iterar sobre disenos antes de produccion.
-- Integracion en pipelines de aplicaciones con API OpenAI: al exponer un endpoint compatible, se puede conectar a clientes existentes que ya consumen la API de OpenAI para generacion de imagenes.
-- Visualizacion del estado interno de modelos de lenguaje: la funcion Residual view permite inspeccionar la representacion interna de Qwen3.5 9B mientras genera texto, util para investigacion y depuracion de prompts.
-- Experimentos de investigacion sobre representaciones: los mapas lineales de residual view para Qwen3.8 27B, Qwen3.8 Flash Next y Qwen4 35B A3B permiten comparar estados internos entre modelos sobre las mismas palabras.
-- Despliegue en estaciones de trabajo con GPU NVIDIA: al ser un servidor local, es adecuado para entornos con requisitos de privacidad donde las imagenes no deben salir de la maquina.
+- Generacion local de imagenes en estaciones de trabajo con GPU NVIDIA: el paquete Q4 o Q8 se carga en Flashbang y permite generar imagenes desde prompts sin depender de servicios en la nube, con la LoRA de 4 pasos reduciendo la latencia por imagen.
+- Prototipado rapido de conceptos visuales: con la LoRA de destilacion (4 pasos sin guidance) se pueden iterar prompts en segundos, adecuado para exploracion creativa y diseno de conceptos.
+- Integracion en pipelines con API compatible OpenAI: al exponer Flashbang una API compatible con OpenAI, el modelo se puede integrar en aplicaciones existentes que ya consuman ese formato, sin reescribir el cliente.
+- Investigacion sobre representaciones internas de modelos: la "Residual view" experimental permite visualizar el estado interno del codificador Qwen3.5 9B mientras responde, util para estudiar como el modelo interpreta prompts.
+- Generacion de imagenes en entornos con requisitos de privacidad: al ejecutarse localmente, los prompts y las imagenes no salen de la maquina, adecuado para contenido sensible.
+- Evaluacion comparativa de cuantizaciones: al ofrecer Q4 y Q8 del mismo modelo base, permite medir el impacto de la cuantizacion en calidad y velocidad en un entorno controlado.
+- Despliegue en servidores con GPU de gama alta para generacion de imagenes por lotes: el rendimiento y la capacidad de paralelizacion dependen de Flashbang y de la GPU disponible.
 
 ## Benchmarks y rendimiento
 
@@ -52,36 +53,37 @@ No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-- El paquete completo ocupa 25.5 GB en el repositorio; el requisito de VRAM depende de la cuantizacion elegida (Q4 o Q8) y del codificador de texto Qwen3.5 9B incluido.
-- GPU NVIDIA obligatoria: Flashbang es un servidor para GPU NVIDIA y el paquete no carga en otros motores.
-- No se especifican modelos de GPU concretos (A100, H100, RTX 4090, etc.) ni si cabe en GPU de consumo; no disponible.
-- Opciones de despliegue: exclusivamente Flashbang (version posterior a 0.14.1), con instalador para Windows disponible en su pagina de releases. No es compatible con llama.cpp, Ollama, vLLM ni TGI.
-- Latencia y throughput: no disponibles. Se conoce el coste en pasos de difusion (28 pasos con guia por defecto, 4 pasos sin guia con el LoRA de destilacion).
+- VRAM estimada para inferencia: no disponible de forma explicita. El repo ocupa 25.7 GB en total (incluye ambos paquetes Q4 y Q8, el codificador de texto, el VAE y la LoRA), por lo que la VRAM necesaria depende del paquete cargado (Q4 o Q8) y del codificador Qwen3.5 9B.
+- GPU recomendadas: no disponible. El autor indica que Flashbang es un servidor para GPU NVIDIA, sin especificar modelos concretos.
+- Cabe en GPU consumer: no disponible; no se confirma ni descarta.
+- Opciones de despliegue: exclusivamente Flashbang (version posterior a 0.14.1; en Windows, instalador desde la pagina de releases). No son GGUFs estandar y otros motores (llama.cpp, vLLM, Ollama, TGI) no pueden cargarlos.
+- Latencia y throughput estimados: no disponible. La LoRA de destilacion reduce de 28 pasos con guidance a 4 pasos sin guidance, lo que implica una aceleracion significativa, pero no se aportan cifras de latencia.
 
 ## Comparativa con modelos similares
 
-| Modelo | Tipo | Parametros | Contexto | Licencia | Disponibilidad |
+| Modelo | Parametros | Contexto | Licencia | Disponibilidad | Notas |
 |---|---|---|---|---|---|
-| MOSS-Image-Flashbang (este paquete) | Paquete GGUF para Flashbang de MOSS-Image-SFT | no disponible | no disponible | Apache 2.0 | Solo Flashbang > 0.14.1 |
-| OpenMOSS-Team/MOSS-Image-SFT | Modelo base text-to-image | no disponible | no disponible | Apache 2.0 | Hugging Face |
-| unsloth/MOSS-Image-SFT-GGUF | Cuantizaciones GGUF del modelo base | no disponible | no disponible | Apache 2.0 | Hugging Face (origen de las cuantizaciones Q4 y Q8) |
-| akhaliq/MOSS-Image-SFT-4-steps | LoRA de destilacion de 4 pasos | no disponible | no disponible | no disponible | Hugging Face |
+| MOSS-Image-Flashbang (este) | no disponible | no disponible | Apache 2.0 | Solo Flashbang | Reempaquetado de MOSS-Image-SFT en Q4/Q8 con LoRA de 4 pasos |
+| OpenMOSS-Team/MOSS-Image-SFT | no disponible | no disponible | Apache 2.0 | Hugging Face (modelo base) | Modelo original sin empaquetar para Flashbang |
+| unsloth/MOSS-Image-SFT-GGUF | no disponible | no disponible | Apache 2.0 | Hugging Face | Cuantizaciones GGUF estandar (UD-Q4_K_XL, Q8_0) del mismo modelo base |
+| akhaliq/MOSS-Image-SFT-4-steps | no disponible | no disponible | Apache 2.0 | Hugging Face | LoRA de destilacion a 4 pasos (v2.0) |
 
 ## Limitaciones y advertencias
 
-- El paquete no es un GGUF estandar: solo puede cargarse en Flashbang (version posterior a 0.14.1). Otros motores de inferencia no lo soportan.
-- No es un producto oficial de OpenMOSS; es un reempaquetado de terceros.
-- La generacion por defecto requiere 28 pasos con guia; la aceleracion a 4 pasos depende de un LoRA de destilacion externo que la aplicacion descarga por separado.
-- La funcion Residual view es experimental y los mapas lineales solo cubren tres modelos concretos (Qwen3.8 27B, Qwen3.8 Flash Next y Qwen4 35B A3B).
-- No se dispone de informacion sobre sesgos, riesgo de alucinacion, cobertura idiomatica ni calidad de generacion en benchmarks.
-- La licencia Apache 2.0 permite uso comercial, pero conviene verificar las condiciones de los componentes de terceros (codificador Qwen3.5 9B y VAE de FLUX.2), tambien bajo Apache 2.0 segun la model card.
-- El repositorio no registra descargas ni likes, por lo que no hay evidencia publica de uso o validacion por la comunidad.
+- Los paquetes solo son cargables por el motor Flashbang; no son GGUFs estandar y otros motores no pueden usarlos.
+- No es un producto oficial de OpenMOSS: es un reempaquetado de terceros.
+- La LoRA de destilacion se aplica por defecto hasta que se desactiva; puede afectar al estilo o fidelidad respecto al modelo original de 28 pasos.
+- El modelo base es un modelo de difusion texto-a-imagen; no se documentan capacidades de razonamiento, codigo, tool calling ni agentes.
+- No se dispone de informacion sobre sesgos, riesgo de alucinacion visual, limitaciones de idioma ni composicion del dataset de entrenamiento.
+- La "Residual view" es una funcionalidad experimental y los mapas lineales solo estan disponibles para un conjunto limitado de modelos.
+- Requiere GPU NVIDIA y una version de Flashbang posterior a 0.14.1; en Windows, el instalador esta en la pagina de releases.
+- El repo tiene 0 descargas y 0 likes en el momento de la consulta, lo que indica que no ha sido validado por la comunidad.
 
 ## Enlaces
 
 - Repositorio en Hugging Face: https://huggingface.co/StuartRiffle/MOSS-Image-Flashbang
 - Modelo base: https://huggingface.co/OpenMOSS-Team/MOSS-Image-SFT
-- Cuantizaciones GGUF de origen: https://huggingface.co/unsloth/MOSS-Image-SFT-GGUF
-- LoRA de destilacion de 4 pasos: https://huggingface.co/akhaliq/MOSS-Image-SFT-4-steps
-- Motor Flashbang (repositorio): https://github.com/StuartRiffle/Flashbang
-- Releases de Flashbang: https://github.com/StuartRiffle/Flashbang/releases
+- Cuantizaciones GGUF de Unsloth: https://huggingface.co/unsloth/MOSS-Image-SFT-GGUF
+- LoRA de 4 pasos de akhaliq: https://huggingface.co/akhaliq/MOSS-Image-SFT-4-steps
+- Motor Flashbang (GitHub): https://github.com/StuartRiffle/Flashbang
+- Pagina de releases de Flashbang: https://github.com/StuartRiffle/Flashbang/releases

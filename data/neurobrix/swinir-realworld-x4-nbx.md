@@ -2,83 +2,87 @@
 
 ## Resumen
 
-Neurobrix/swinir-realworld-x4-nbx es un modelo de superresolucion de imagen (upscaling x4) publicado por Neurobrix bajo el pipeline `image-to-image` de Hugging Face. Se trata de una implementacion del conocido modelo SwinIR orientada al conjunto de datos Real-World (Real-ESRGAN / Real-World Image Super-Resolution), empaquetada en el formato propietario `nbx` de Neurobrix y con soporte declarado para inferencia local acelerada mediante Triton.
+SwinIR-RealWorld x4 (nbx) es un modelo de superresolucion de imagenes que escala una imagen de entrada por un factor de 4x. Lo publica Neurobrix dentro de su ecosistema nbx, orientado a inferencia local acelerada con Triton, y se distribuye en el repositorio de Hugging Face `Neurobrix/swinir-realworld-x4-nbx`. El identificador del modelo apunta a la familia SwinIR (restauracion de imagen basada en vision transformer jerarquico) en su variante entrenada sobre degradaciones realistas, no solo sinteticas.
 
-El modelo no es un modelo de lenguaje, sino una red neuronal de vision destinada a reconstruir imagenes de alta resolucion a partir de entradas degradadas del mundo real (ruido, compresion, desenfoque). Su relevancia radica en que combina una arquitectura Swin Transformer con un empaquetado ligero (0,1 GB) y un runtime especifico (`neurobrix`) pensado para despliegue local, lo que lo hace interesante para pipelines de restauracion de imagen sin depender de servicios en la nube.
+El modelo se enmarca en la tarea de restauracion de imagen real-world, donde las degradaciones de entrada (ruido, compresion, desenfoque, reescalado) no siguen un kernel gaussiano artificial. Frente a los superresolvedores clasicos basados en CNN, SwinIR introduce atencion por ventanas desplazadas para capturar dependencias de largo alcance en la imagen, lo que mejora la reconstruccion de texturas y bordes.
 
-La ficha se basa exclusivamente en la informacion disponible en la model card publica; muchos detalles tecnicos (parametros, contexto, benchmarks) no estan publicados y se indican como "no disponible".
+La relevancia practica reside en el empaquetado: el repo ocupa aproximadamente 0,2 GB y esta pensado para ejecutarse en local con el runtime nbx y kernels Triton, lo que reduce la dependencia de servicios en la nube para tareas de escalado. La ficha se redacta con la informacion disponible del repo; varios metadatos (parametros exactos, contexto, benchmarks) no constan en la informacion proporcionada.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | SwinIR (Swin Transformer para restauracion de imagen), segun el nombre del modelo; detalles de configuracion no disponibles |
+| Arquitectura | SwinIR (vision transformer jerarquico con atencion por ventanas desplazadas), segun el identificador del modelo |
 | Parametros totales | no disponible |
-| Parametros activos | no disponible (no es MoE) |
-| Longitud de contexto | no aplica (modelo de vision) |
-| Tipos de cuantizacion | no disponible; formato propietario `nbx` |
-| Idiomas soportados | no disponible (no aplica, modelo de imagen) |
+| Parametros activos | no aplica (no es un modelo MoE) |
+| Longitud de contexto | no disponible (modelo de imagen, no de texto; no aplica ventana de tokens) |
+| Tipos de cuantizacion | no disponible |
+| Idiomas soportados | no disponible (modelo de imagen, sin capacidades linguisticas) |
 | Licencia | Apache 2.0 |
-| Formato de pesos | `nbx` (formato propietario de Neurobrix); no se distribuye en safetensors ni GGUF |
+| Formato de pesos | no disponible (repositorio de 0,2 GB en la libreria `neurobrix`; no se detalla si son safetensors, GGUF o formato propio nbx) |
 
 ## Arquitectura y entrenamiento
 
-El nombre del modelo indica que se trata de una variante de SwinIR, una arquitectura basada en Swin Transformer (attention con ventanas desplazadas) disenada originalmente para tareas de restauracion de imagen como superresolucion, denoising y compresion de artefactos. La variante "realworld" hace referencia a entrenamiento sobre degradaciones realistas (no bicubicas), tipicamente generadas con el pipeline de Real-ESRGAN, lo que permite obtener resultados mas robustos en fotografias reales degradadas.
+El modelo sigue la arquitectura SwinIR, un diseno de restauracion de imagen que combina capas de atencion por ventanas desplazadas (shifted window attention) con bloques residuales. A diferencia de los superresolvedores puramente convolucionales, la atencion por ventanas permite modelar relaciones entre parches distantes con un coste cuadratico contenido en el tamano de la ventana. El sufijo "x4" indica que el factor de escala es 4, es decir, la salida tiene 16 veces mas pixeles que la entrada. El sufijo "realworld" indica que el entrenamiento contempla degradaciones realistas y no un unico kernel de degradacion.
 
-No se dispone de informacion sobre el numero de tokens de entrenamiento, la composicion del dataset, ni si se aplicaron tecnicas de refinamiento adicionales. El empaquetado en formato `nbx` y el tag `triton` sugieren que el modelo se distribuye con kernels optimizados para inferencia local en GPU, pero no se detallan los detalles del runtime ni del proceso de conversion.
+El repositorio se etiqueta con `triton` y `local-inference`, lo que sugiere que el runtime nbx ejecuta las capas de atencion y convolucion mediante kernels Triton compilados para GPU local. No se dispone en la informacion proporcionada de datos sobre el numero de tokens o imagenes de entrenamiento, la composicion del dataset, el uso de funciones de perdida especificas (por ejemplo, perdida perceptual o adversarial) ni de tecnicas de RLHF o DPO, que no aplican a un modelo de imagen de este tipo. No se documenta ninguna innovacion adicional como decodificacion especulativa o atencion lineal.
 
 ## Capacidades
 
-- Superresolucion de imagen x4: reconstruccion de imagenes de baja resolucion a alta resolucion con factor de escala 4.
-- Restauracion de imagenes degradadas del mundo real (ruido, compresion JPEG, desenfoque).
-- Inferencia local acelerada mediante Triton (segun los tags del repositorio).
-- Pipeline `image-to-image` de Hugging Face, lo que permite integracion con la libreria `transformers`/`diffusers` si el runtime lo soporta.
-- No se documentan capacidades de generacion de texto, codigo, tool calling, agentes ni multimodalidad texto-imagen.
+- Superresolucion de imagenes con factor de escala 4x (image-to-image).
+- Restauracion de imagenes con degradaciones realistas (ruido, compresion, desenfoque) segun la denominacion `realworld`.
+- Generacion de salida en pipeline `image-to-image` de Hugging Face.
+- Ejecucion local con kernels Triton mediante la libreria `neurobrix`.
+- No se documentan capacidades de generacion de texto, razonamiento, codigo, matematicas, vision multimodal con lenguaje, tool calling, agentes ni modo de pensamiento.
+- No se documentan capacidades multilingues (el modelo no procesa texto).
 
 ## Casos de uso
 
-- Restauracion de fotografias antiguas o escaneadas: el modelo puede tomar imagenes de baja calidad con ruido y compresion y devolver una version x4 mas nitida, adecuada para archivo o impresion.
-- Mejora de miniaturas y assets web: en un pipeline de publicacion, se pueden generar versiones de alta resolucion a partir de originales pequenos para pantallas retina sin almacenar multiples variantes.
-- Preprocesado para modelos de vision: aumentar la resolucion de imagenes de entrada antes de pasarlas a un detector o clasificador que se beneficia de mas detalle.
-- Restauracion de capturas de pantalla y documentos: recuperar legibilidad en capturas comprimidas o de baja resolucion para OCR posterior.
-- Upscaling en pipelines de videojuegos o arte digital: ampliar texturas o sprites generados a baja resolucion manteniendo coherencia visual.
-- Procesado por lotes en local: al ser un modelo ligero (0,1 GB) y con runtime Triton, puede ejecutarse en estaciones de trabajo sin GPU de datacenter para tareas de restauracion masiva.
+- Escalado de fotografias de baja resolucion en local: el modelo permite llevar una imagen 480x320 a 1920x1280 sin enviar datos a un servicio externo, algo util en entornos con requisitos de privacidad.
+- Restauracion de imagenes comprimidas de forma agresiva en pipelines de preprocesado: al estar entrenado con degradaciones realistas, sirve para recuperar detalle perdido tras compresion JPEG o reescalado previo.
+- Mejora de miniaturas y catalogo de producto: un sistema de comercio electronico puede generar versiones de alta resolucion a partir de las miniaturas existentes para pantallas de alta densidad.
+- Preprocesado previo a modelos de vision: aumentar la resolucion de imagenes de entrada a un detector o clasificador cuando la resolucion nativa es insuficiente.
+- Digitalizacion de material escaneado a baja resolucion: escalado de recortes de documentos o planos para su posterior lectura o impresion.
+- Generacion de assets en pipelines de edicion: uso como etapa intermedia de un flujo image-to-image donde se requiere ampliar una imagen antes de aplicar otros efectos.
+- Ejecucion en entornos sin conectividad o con GPU de consumo: al distribuirse como paquete nbx con kernels Triton y ~0,2 GB de peso, encaja en despliegues locales sobre GPU de escritorio.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible.
+No se han publicado resultados de benchmarks en la informacion disponible. No constan metricas de PSNR, SSIM, LPIPS ni comparativas contra otros superresolvedores en el repositorio ni en los metadatos facilitados.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible; el tamano del repositorio es de 0,1 GB, lo que sugiere que el modelo cabe holgadamente en GPUs consumer, pero no se detalla el consumo real.
-- GPU recomendadas: no disponible. El tag `triton` implica soporte para GPUs NVIDIA compatibles con Triton (serie RTX, A100, H100, etc.), pero no se especifica.
-- Cabe en GPU consumer: probablemente si, dado el tamano del artefacto (0,1 GB), aunque no se confirma en la documentacion.
-- Opciones de despliegue: runtime `neurobrix` (libreria propia); no se documenta soporte para vLLM, llama.cpp, Ollama ni TGI (no aplica a modelos de vision).
-- Latencia y throughput: no disponible.
+- VRAM estimada para inferencia: no disponible de forma explicita. El tamano del repositorio es de aproximadamente 0,2 GB, lo que acota el peso de los parametros, pero no se detalla el consumo de memoria durante la inferencia ni el tamano maximo de imagen de entrada.
+- GPU recomendadas: no disponible; el uso de Triton implica compatibilidad con GPU NVIDIA y, segun la version del runtime, otras plataformas con soporte Triton.
+- Encaje en GPU de consumo: probable dada la huella del repositorio (0,2 GB), pero no confirmado por datos publicados.
+- Opciones de despliegue: libreria `neurobrix` (runtime nativo del modelo). No se documenta soporte para vLLM, llama.cpp, Ollama ni TGI, que no aplican a un modelo de superresolucion.
+- Latencia y throughput estimados: no disponible.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Escala | Licencia | Disponibilidad |
-|---|---|---|---|---|
-| Neurobrix/swinir-realworld-x4-nbx | no disponible | x4 | Apache 2.0 | Gated en Hugging Face |
-| SwinIR (oficial, JingyunLiang) | ~11M (variante x4) | x4 | Apache 2.0 | Publico en GitHub y Hugging Face |
-| Real-ESRGAN | ~16,7M (RRDBNet x4) | x4 | BSD-3-Clause | Publico |
-| HAT (variante x4) | no disponible | x4 | Apache 2.0 | Publico |
+| Modelo | Tipo | Factor de escala | Licencia | Disponibilidad | Notas |
+|---|---|---|---|---|---|
+| Neurobrix/swinir-realworld-x4-nbx | SwinIR, superresolucion real-world | 4x | Apache 2.0 | Hugging Face, acceso restringido (gated) | Runtime nbx con kernels Triton; ~0,2 GB |
+| SwinIR (original, JingyunLiang/SwinIR) | SwinIR | 4x | Apache 2.0 (segun repo original) | Hugging Face / GitHub | Variantes clasica y real-world; no en formato nbx |
+| Real-ESRGAN | CNN con red adversarial | 4x | BSD-3-Clause (segun repo original) | GitHub / Hugging Face | Orientado a degradaciones realistas; no basado en transformer |
+| BSRGAN | CNN | 4x | Apache 2.0 (segun repo original) | GitHub | Enfoque de degradaciones realistas por diseno de pipeline |
 
-La comparativa se basa en conocimiento general de la categoria; no se dispone de datos de rendimiento del modelo Neurobrix para comparar numericamente con las alternativas.
+Los datos de rendimiento comparativo no estan disponibles en la informacion proporcionada; la comparativa se limita a tipo de arquitectura, licencia y disponibilidad.
 
 ## Limitaciones y advertencias
 
-- Acceso restringido (gated): requiere aceptar condiciones en Hugging Face antes de descargar el modelo, lo que limita su uso automatizado en pipelines.
-- Formato propietario `nbx`: no es compatible directamente con `transformers`, `diffusers` ni con herramientas estandar como `llama.cpp`; requiere el runtime `neurobrix`.
-- Sin benchmarks publicados: no hay evidencia cuantitativa de calidad (PSNR/SSIM/LPIPS) frente a SwinIR oficial o Real-ESRGAN.
-- Riesgo de artefactos de superresolucion: como todo modelo de upscaling, puede generar texturas alucinadas o halos en regiones con detalle ambiguo.
-- Sin informacion sobre sesgos: no se documenta el dataset de entrenamiento ni posibles sesgos en la reconstruccion de rostros o texto.
-- Licencia Apache 2.0: permite uso comercial, pero el acceso gated y el formato propietario pueden anadir friccion legal y tecnica.
-- Modelo de vision: no apto para tareas de texto, codigo o razonamiento; no debe confundirse con un LLM.
+- El repositorio tiene acceso restringido (gated): es necesario aceptar las condiciones en Hugging Face antes de descargar los pesos.
+- No se documentan datos de entrenamiento, parametros exactos ni benchmarks, lo que dificulta evaluar la calidad frente a otras variantes de SwinIR.
+- Al ser un superresolvedor, puede generar texturas plausibles pero no reales (artefactos en texto, rostros o patrones finos), con el consiguiente riesgo de alucinacion visual.
+- No se conoce el comportamiento con imagenes fuera de dominio (ilustracion, imagenes medicas, satelitales) ni el tamano maximo de entrada admitido.
+- La licencia Apache 2.0 permite uso comercial con atribucion y sin obligacion de compartir modificaciones, pero conviene verificar las condiciones adicionales del acceso gated.
+- El modelo no procesa texto ni lenguaje natural: no dispone de capacidades multilingues ni de ventana de contexto.
+- Depende del runtime `neurobrix` y de Triton; la portabilidad a otros frameworks o a CPU no esta documentada.
+- El repositorio es muy reciente (creado el 21 de diciembre de 2026) y tiene muy poca traccion (5 descargas, 0 likes), por lo que carece de validacion comunitaria.
 
 ## Enlaces
 
 - Hugging Face: https://huggingface.co/Neurobrix/swinir-realworld-x4-nbx
-- SwinIR (repositorio oficial): https://github.com/JingyunLiang/SwinIR
-- Real-ESRGAN (referencia de degradaciones realistas): https://github.com/xinntao/Real-ESRGAN
+- Repositorio original de SwinIR: https://github.com/JingyunLiang/SwinIR
+- Paper de SwinIR (arXiv): https://arxiv.org/abs/2108.10257
+- No se han encontrado en la informacion proporcionada enlaces adicionales especificos del modelo (blog, demo, paper propio o documentacion del runtime nbx).

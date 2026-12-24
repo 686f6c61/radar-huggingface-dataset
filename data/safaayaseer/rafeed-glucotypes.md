@@ -2,99 +2,86 @@
 
 ## Resumen
 
-Rafeed glucotypes es un modelo de agrupamiento (clustering) no supervisado que clasifica dias de monitorizacion continua de glucosa (CGM) en tres glucotipos fenotipicos, siguiendo la metodologia de Hall et al. (PLoS Biology, 2018). No es un modelo de lenguaje ni una red neuronal: es un pipeline de scikit-learn empaquetado en formato joblib que contiene un escalador, un modelo K-Means, la lista de caracteristicas y los nombres de los clusters. Lo desarrolla SafaaYaseer y se publica con licencia MIT.
+Rafeed glucotypes es un modelo de agrupamiento (clustering) no supervisado publicado por SafaaYaseer en Hugging Face, entrenado con scikit-learn y serializado en formato joblib. Su objetivo es clasificar dias de monitorizacion continua de glucosa (CGM) en tres glucotipos (G0 estable, G1 alta excursion y G2 propenso a hipoglucemia), siguiendo la metodologia de Hall et al. (*PLoS Biology*, 2018). No es un modelo generativo ni una red neuronal: es un pipeline de escalado y K-Means sobre caracteristicas tabulares derivadas de datos CGM.
 
-El modelo resuelve un problema concreto de analitica clinica: dado un conjunto de series temporales de glucosa de un paciente, agrupar sus dias en patrones interpretables (estable, con excursiones altas o propenso a hipoglucemias) para apoyar la estratificacion y el analisis de variabilidad glucemica. La validacion reportada incluye estadistico de Hopkins de 0,89, comparacion de metricas para k entre 2 y 8 (silhouette, Davies-Bouldin, Calinski-Harabasz, codo y BIC de GMM), ARI de bootstrap de 0,91 con 100 remuestreos y test de Kruskal-Wallis significativo en las 9 caracteristicas (ε² entre 0,30 y 0,62).
-
-Es relevante para equipos que trabajan en diabetes digital y CGM porque ofrece una implementacion reproducible y ligera de una taxonomia de glucotipos ya establecida en la literatura, sin dependencia de GPU ni de infraestructura de inferencia neuronal.
+El problema que resuelve es la estratificacion fenotipica de pacientes diabeticos a partir de series temporales de glucosa, algo relevante para investigación clinica y para sistemas de apoyo a la decision. Su relevancia ahora es limitada pero concreta: ofrece un artefacto reproducible y validado estadisticamente (Hopkins 0.89, ARI bootstrap 0.91) para un caso de uso sanitario muy especifico. El repositorio ocupa 0.0 GB y no registra descargas ni likes en el momento de la consulta.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | K-Means (scikit-learn) sobre caracteristicas derivadas de dias CGM, con escalado previo |
-| Parametros totales | no disponible (modelo no neuronal; K-Means con k=3 centroides sobre 9 caracteristicas) |
+| Arquitectura | K-Means sobre caracteristicas tabulares con escalado previo (pipeline scikit-learn) |
+| Parametros totales | no disponible (modelo no neuronal; el artefacto es un joblib con scaler, K-Means y lista de caracteristicas) |
 | Parametros activos | no aplica (no es MoE) |
-| Longitud de contexto | no aplica (entrada por dia CGM, no secuencia de texto) |
-| Tipos de cuantizacion | no aplica (artefacto joblib; no hay pesos cuantizables) |
-| Idiomas soportados | no disponible (no procesa texto) |
+| Longitud de contexto | no aplica (modelo tabular, no secuencial) |
+| Tipos de cuantizacion | no disponible (no aplica a modelos scikit-learn) |
+| Idiomas soportados | ingles (segun metadatos de la model card); el modelo no procesa texto |
 | Licencia | MIT |
 | Formato de pesos | joblib (`rafeed_glucotypes_kmeans.joblib`) |
 
 ## Arquitectura y entrenamiento
 
-El artefacto es un pipeline clasico de aprendizaje no supervisado: transformacion de caracteristicas con log1p aplicada a `tbr70`, `tar140`, `lbgi` y `hbgi`, escalado y K-Means con k=3. Las caracteristicas de entrada son 9 metricas derivadas de cada dia CGM (tiempo bajo rango, tiempo alto rango, indices de variabilidad como LBGI y HBGI, coeficiente de variacion y similares). Los centroides se interpretan como tres glucotipos: G0 estable (CV mediana 12,9; 0 % por debajo de 70 mg/dL; 0 % por encima de 140), G1 con excursiones altas (CV 19,1; 14,0 % por encima de 140) y G2 propenso a hipoglucemias (CV 20,3; 8,7 % por debajo de 70).
+El modelo es un pipeline de scikit-learn que combina un escalador, un K-Means con k = 3 y una transformacion log1p aplicada a las caracteristicas `tbr70`, `tar140`, `lbgi` y `hbgi`. Las caracteristicas de entrada son metricas agregadas por dia de CGM (nueve en total, segun la validacion con Kruskal-Wallis). El artefacto joblib incluye el escalador, el modelo K-Means, la lista de caracteristicas y los nombres de los clusters.
 
-La seleccion de k se justifica mediante comparacion de varias metricas para k de 2 a 8, con soporte del estadistico de Hopkins (0,89, indicando estructura agrupable), ARI de bootstrap de 0,91 y deteccion de 22 dias atipicos mediante DBSCAN. No se documenta el numero de dias CGM usados en el ajuste, la procedencia del dataset ni el proceso de etiquetado, datos que no estan disponibles en la informacion proporcionada.
+El entrenamiento es no supervisado y se valido con Hopkins statistic (0.89), comparacion de silhouette, Davies-Bouldin, Calinski-Harabasz, metodo del codo y GMM-BIC para k entre 2 y 8, ARI bootstrap de 0.91 con 100 remuestreos para k = 3, Kruskal-Wallis significativo en las 9 caracteristicas (ε² entre 0.30 y 0.62) y deteccion de 22 dias atipicos con DBSCAN. Los datos provienen del dataset `SafaaYaseer/rafeed-glucose-data` y, segun las instrucciones de reproduccion de la model card, de `CRUISEResearchGroup/CGM-JEPA-Pretraining` (`cgm_initial_cohort.csv`). No se documenta el numero de dias ni de pacientes usados en el entrenamiento.
 
 ## Capacidades
 
-- Agrupamiento de dias CGM individuales en tres glucotipos interpretables (G0, G1, G2).
-- Calculo implicito de caracteristicas derivadas de series de glucosa (tiempo en rango, variabilidad, indices LBGI/HBGI) mediante el pipeline incluido.
-- Asignacion de nuevos dias a un glucotipo mediante el K-Means ajustado y el escalador empaquetado.
-- Analisis de estabilidad y calidad de clustering reproducible (metricas y graficos incluidos en el repo).
-- Deteccion de dias atipicos mediante el analisis DBSCAN documentado.
-- No soporta tool calling, agentes, razonamiento multi-paso, vision ni audio.
-- No tiene capacidades multilingues ni de generacion de texto.
+- Agrupamiento de dias de CGM en tres glucotipos: G0 estable (CV mediana 12.9, 0 % < 70, 0 % > 140), G1 alta excursion (CV 19.1, 0 % < 70, 14.0 % > 140) y G2 propenso a hipoglucemia (CV 20.3, 8.7 % < 70, 1.5 % > 140).
+- Clasificacion de nuevas observaciones tabulares una vez cargado el artefacto joblib con el scaler y el K-Means.
+- Transformacion log1p integrada para las caracteristicas `tbr70`, `tar140`, `lbgi` y `hbgi`.
+- No soporta generacion de texto, razonamiento, codigo, matematicas, vision, audio ni tool calling.
+- No soporta agentes ni razonamiento multi-paso.
+- No tiene capacidades multilingues: no procesa lenguaje natural.
+- No dispone de modo de pensamiento (thinking) ni etiquetas think.
 
 ## Casos de uso
 
-- Estratificacion de pacientes en consulta de endocrinologia: procesar los dias CGM de un paciente y asignar cada dia a G0, G1 o G2 para identificar fenotipos de variabilidad y orientar ajustes de tratamiento.
-- Investigacion clinica retrospectiva: agrupar cohortes de datos CGM y comparar prevalencia de glucotipos entre subpoblaciones, usando el ARI de bootstrap como referencia de estabilidad.
-- Deteccion de dias de riesgo hipoglucemico: identificar dias clasificados como G2 (8,7 % de tiempo por debajo de 70 mg/dL en el centroide) para revision prioritaria por parte del clinico.
-- Analisis de calidad de datos CGM: usar el pipeline DBSCAN documentado para separar dias atipicos o artefactos antes de agregar metricas por paciente.
-- Educacion y visualizacion para pacientes: presentar los glucotipos como patrones comprensibles a partir de las metricas medianas de cada cluster.
-- Integracion en pipelines de analitica de salud: cargar el joblib en un servicio Python/scikit-learn para clasificar dias CGM en lote dentro de un flujo de procesamiento de datos.
-- Reproduccion de literatura: replicar la taxonomia de Hall et al. (2018) en datasets propios y comparar con los centroides publicados.
+- Estratificacion de cohortes en investigacion clinica: asignar cada dia de CGM a un glucotipo para comparar grupos de pacientes en estudios observacionales, aprovechando la validacion estadistica del agrupamiento (ARI bootstrap 0.91).
+- Apoyo a la decision en consultas de endocrinologia: etiquetar el fenotipo glucotipico de un paciente a partir de metricas agregadas de CGM (CV, tiempo bajo rango, tiempo alto rango, LBGI, HBGI) para orientar el seguimiento.
+- Deteccion de dias propensos a hipoglucemia (G2): priorizar revisiones de pacientes cuyos dias se asignan al cluster G2, con 8.7 % de mediana por debajo de 70 mg/dL.
+- Control de calidad de datos CGM: identificar los 22 dias atipicos detectados con DBSCAN y excluirlos de analisis posteriores.
+- Reproduccion de literatura: replicar el esquema de glucotipos de Hall et al. (2018) en nuevos conjuntos de datos mediante los scripts `s01_prepare.py` y `s02_clustering.py`.
+- Integracion en pipelines de analitica sanitaria: cargar el joblib en un servicio Python para etiquetar lotes diarios de metricas CGM antes de alimentar cuadros de mando.
+- Docencia y formacion: ejemplo reproducible de clustering con scikit-learn sobre datos sanitarios reales, con graficos de silhouette, codo y estabilidad incluidos en el repositorio.
 
 ## Benchmarks y rendimiento
 
-| Metrica | Valor |
-|---|---|
-| Estadistico de Hopkins | 0,89 |
-| ARI de bootstrap (k=3, 100 remuestreos) | 0,91 |
-| Kruskal-Wallis (9 caracteristicas) | significativo, ε² 0,30 a 0,62 |
-| Dias atipicos (DBSCAN) | 22 |
-| CV mediana G0 / G1 / G2 | 12,9 / 19,1 / 20,3 |
-| % < 70 mg/dL G0 / G1 / G2 | 0 / 0 / 8,7 |
-| % > 140 mg/dL G0 / G1 / G2 | 0 / 14,0 / 1,5 |
-
-No se han publicado resultados de benchmarks comparativos con otros modelos de glucotipos en la informacion disponible.
+No se han publicado resultados de benchmarks en la informacion disponible. Las metricas de validacion del agrupamiento recogidas en la model card son: Hopkins statistic 0.89, silhouette/elbow comparados para k = 2 a 8, ARI bootstrap 0.91 (k = 3, 100 remuestreos) y Kruskal-Wallis significativo en las 9 caracteristicas (ε² entre 0.30 y 0.62).
 
 ## Requisitos de hardware
 
-- No requiere GPU: es un pipeline de scikit-learn en joblib, ejecutable en CPU.
-- VRAM estimada: 0 GB.
-- GPU recomendadas: ninguna; cualquier CPU sirve.
-- Cabe en cualquier equipo consumer, incluidos portatiles basicos y contenedores pequenos.
-- Despliegue mediante Python con scikit-learn y joblib; compatible con FastAPI, Flask o scripts por lotes.
-- Latencia y throughput: no disponibles en la informacion proporcionada; por la naturaleza de K-Means con k=3 y 9 caracteristicas, la inferencia es de orden de microsegundos a milisegundos por dia CGM.
+- VRAM: no requiere GPU; el modelo es un artefacto scikit-learn de tamano despreciable (repo de 0.0 GB).
+- GPU recomendadas: no aplica; puede ejecutarse en CPU.
+- Cabe en cualquier equipo consumer, incluidas maquinas sin GPU.
+- Opciones de despliegue: Python con scikit-learn y joblib; los scripts incluidos (`s01_prepare.py`, `s02_clustering.py`) se ejecutan con `pip install -r requirements.txt`.
+- Latencia y throughput: no disponibles; al ser K-Means con k = 3 sobre caracteristicas tabulares, la inferencia es de milisegundos en CPU.
+- Dependencias de red para reproducir el entrenamiento: descarga de `cgm_initial_cohort.csv` desde Hugging Face.
 
 ## Comparativa con modelos similares
 
-| Modelo | Tipo | k | Validacion reportada | Licencia | Disponibilidad |
-|---|---|---|---|---|---|
-| Rafeed glucotypes | K-Means sobre caracteristicas CGM | 3 | Hopkins 0,89; ARI 0,91 | MIT | Hugging Face |
-| Hall et al. (2018) | Metodologia de referencia (glucotipos) | 3 | Publicada en PLoS Biology | no disponible | Publicacion cientifica |
-| Alternativas de clustering CGM | no disponible | no disponible | no disponible | no disponible | no disponible |
+| Modelo | Tipo | Parametros | Contexto | Rendimiento | Licencia | Disponibilidad |
+|---|---|---|---|---|---|---|
+| Rafeed glucotypes | K-Means tabular (scikit-learn) | no disponible | no aplica | ARI bootstrap 0.91 (k = 3) | MIT | Hugging Face (`SafaaYaseer/rafeed-glucotypes`) |
+| GMM-BIC sobre las mismas caracteristicas | Modelo mixto gaussiano | no disponible | no aplica | comparado en la seleccion de k (sin cifra publicada) | no disponible | implementacion estandar en scikit-learn |
+| DBSCAN sobre las mismas caracteristicas | Agrupamiento por densidad | no disponible | no aplica | usado para detectar 22 dias atipicos | no disponible | implementacion estandar en scikit-learn |
 
-No se dispone de informacion sobre otros modelos comparables empaquetados y publicados en la informacion proporcionada.
+No se dispone de otros modelos comparables publicados en la informacion proporcionada.
 
 ## Limitaciones y advertencias
 
-- No es un modelo de lenguaje: no genera texto, no razona y no admite prompts.
-- Depende de la definicion exacta de las 9 caracteristicas y de la transformacion log1p documentada; un cambio en el calculo de caracteristicas invalida la asignacion de clusters.
-- Los centroides y umbrales se derivan de un dataset no documentado; no se garantiza su transferibilidad a otras poblaciones, sensores o regimenes de muestreo CGM.
-- No se especifica el tamano ni la composicion del conjunto de entrenamiento, lo que limita la evaluacion de sesgos poblacionales.
-- Riesgo de asignacion erronea en dias con datos incompletos o artefactos; el repo documenta 22 dias atipicos, lo que sugiere la necesidad de un paso de control de calidad previo.
-- Uso clinico: no es un dispositivo medico ni sustituye el juicio clinico; cualquier aplicacion en decision terapeutica requiere validacion regulatoria y local.
-- Licencia MIT permite uso comercial, pero no exime de las obligaciones de validacion clinica y proteccion de datos de salud.
-- No hay informacion sobre soporte de idiomas ni sobre mantenimiento del repositorio (0 descargas, 0 likes en el momento de la consulta).
+- Modelo no neuronal y no generativo: no procesa texto, imagenes ni series temporales crudas; solo caracteristicas tabulares precalculadas.
+- No se documenta el tamano de la cohorte (numero de pacientes y dias) ni la composicion demografica del dataset, por lo que no se puede evaluar el sesgo poblacional.
+- El clustering depende del esquema de caracteristicas y de la transformacion log1p; cambios en la definicion de `tbr70`, `tar140`, `lbgi` o `hbgi` invalidan el artefacto.
+- Riesgo de asignacion erronea en dias atipicos: se detectaron 22 outliers con DBSCAN que no encajan bien en los tres glucotipos.
+- Licencia MIT: permite uso comercial y modificacion, pero no implica validacion clinica; no debe usarse como dispositivo medico sin las certificaciones correspondientes.
+- Repositorio con 0 descargas y 0 likes; no hay evidencia de uso en produccion ni de mantenimiento continuado.
+- Idioma declarado en ingles, aunque el modelo no consume texto; la documentacion y los graficos estan en ingles.
 
 ## Enlaces
 
 - Hugging Face: https://huggingface.co/SafaaYaseer/rafeed-glucotypes
-- Referencia metodologica: Hall et al., "Glucotypes reveal new patterns of glucose dysregulation", PLoS Biology, 2018 (enlace no incluido en la informacion proporcionada)
-- Graficos de seleccion de k: `clustering_k_selection.png` (en el repositorio)
-- Grafico de estabilidad: `clustering_stability.png` (en el repositorio)
-- Artefacto del modelo: `rafeed_glucotypes_kmeans.joblib` (en el repositorio)
+- Dataset de entrenamiento declarado: https://huggingface.co/datasets/SafaaYaseer/rafeed-glucose-data
+- Dataset de origen de los datos CGM: https://huggingface.co/datasets/CRUISEResearchGroup/CGM-JEPA-Pretraining
+- Referencia metodologica: Hall et al., *PLoS Biology*, 2018 (segun la model card; sin URL proporcionada)
+- Ficheros auxiliares en el repositorio: `clustering_k_selection.png`, `clustering_stability.png`, `rafeed_glucotypes_kmeans.joblib`, `src/s01_prepare.py`, `src/s02_clustering.py`, `requirements.txt`

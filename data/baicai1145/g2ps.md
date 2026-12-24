@@ -2,100 +2,97 @@
 
 ## Resumen
 
-g2pS es un conjunto de tres modelos ligeros para la desambiguación de pronunciación (G2P, *grapheme-to-phoneme*) de caracteres polifónicos del mandarín, desarrollado por el usuario baicai1145 y publicado en Hugging Face. El problema que resuelve es concreto: en chino mandarín, un mismo carácter puede tener varias lecturas (por ejemplo, 行 como *hang2* o *xing2*) y la lectura correcta depende del contexto. g2pS predice el pinyin únicamente de los caracteres polifónicos, delegando el resto a un diccionario convencional como pypinyin.
+g2pS es un sistema de desambiguación de polifónicos (polyphone disambiguation) para mandarín, desarrollado por el usuario baicai1145, que convierte grafemas en fonemas (G2P) con soporte conjunto de chino moderno y chino clásico. Su rasgo diferencial es que la inferencia se ejecuta en NumPy puro sobre CPU, sin dependencias de PyTorch, ONNX Runtime ni Transformers, lo que permite desplegarlo en entornos con recursos mínimos.
 
-La propuesta técnica es una destilación de conocimiento desde un *teacher* BERT afinado (102M parámetros) hacia tres estudiantes transformer a nivel de carácter de tamaño muy reducido: small (16,0M), tiny (4,9M) y nano (1,1M). El resultado más llamativo es que el estudiante tiny alcanza una precisión a nivel de posición del 98,22 % en el split de test de CPP con solo 9,5 MB de pesos en fp16, es decir, una relación precisión-por-byte muy alta.
+El repositorio publica dos modelos: g2pS-1M (1,01 M de parámetros desplegables, binario fp16 de 2,07 MB) y g2pS-Pro (3,69 M de parámetros, 7,37 MB), ambos con una arquitectura de mezcla de expertos a nivel de token denominada Register-MoE. También incluye codificadores fonéticos preentrenados, código completo de entrenamiento, destilación, evaluación y exportación, y un léxico binario compacto de 2,0 MB.
 
-La relevancia práctica está en el despliegue: la inferencia se ejecuta con numpy puro, sin torch, sin onnxruntime y sin extensiones compiladas, lo que permite correr el modelo en Raspberry Pi, CPUs móviles o entornos con dependencias mínimas. El repositorio ocupa 0,4 GB e incluye los pesos, el runtime y el pipeline de entrenamiento completo en PyTorch.
+Es relevante porque cubre un vocabulario abierto (MCP-Unseen) con un 80,04 % de precisión en g2pS-1M, donde la referencia g2pW obtiene un 0,00 %, y mantiene una precisión del 91,57 % en chino clásico con un modelo de poco más de un millón de parámetros. La licencia Apache-2.0 facilita su integración en pipelines de TTS y procesamiento fonológico.
 
-## Especificaciones técnicas
+## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer a nivel de carácter con RoPE, conv stem, embedding factorizado y tabla de sesgo por carácter |
-| Parametros totales | small: 16,0M; tiny: 4,9M; nano: 1,1M |
-| Parametros activos | no disponible (no es MoE) |
-| Longitud de contexto | no disponible (entrada típica de ~30 caracteres por frase en los ejemplos) |
-| Tipos de cuantizacion | pesos almacenados en fp16; inferencia numpy con cirugía de pesos en carga (fusión embedding×proyección, escalas RMSNorm plegadas, FFN concatenadas) |
-| Idiomas soportados | chino mandarín (pinyin); no disponible el resto |
+| Arquitectura | Red neuronal con mezcla de expertos a nivel de token (Register-MoE); detalles de capas y atención no disponibles |
+| Parametros totales | 1,01 M (g2pS-1M) y 3,69 M (g2pS-Pro) |
+| Parametros activos | No disponible |
+| Longitud de contexto | No disponible |
+| Tipos de cuantizacion | Pesos en fp16 en formato binario plano (.bin); cuantizaciones adicionales no disponibles |
+| Idiomas soportados | Chino mandarín (moderno y clásico) |
 | Licencia | Apache-2.0 |
-| Formato de pesos | npz (fp16) + meta.pkl para inferencia; checkpoints PyTorch para reentrenamiento en `torch_weights/` |
+| Formato de pesos | Binario fp16 plano (.bin) para inferencia en NumPy; checkpoints PyTorch (best_ema.pt, encoder .pt) para ajuste fino |
 
 ## Arquitectura y entrenamiento
 
-Los estudiantes son transformers a nivel de carácter con atención RoPE, un *conv stem* inicial, embedding factorizado y una tabla de sesgo de etiqueta por carácter. La variante small usa 6 capas y dimensión 384; tiny usa 5 capas y dimensión 256 con sesgo de carácter de bajo rango; nano usa 6 capas y dimensión 96 con compartición de pesos (12 capas efectivas) y una cabeza de lectura factorizada por tono y sílaba. El entrenamiento combina destilación de logits desde el teacher BERT con etiquetas duras, R-Drop, una tarea auxiliar de POS y la lectura factorizada de tono/sílaba en tiny y nano.
+g2pS emplea una arquitectura con mezcla de expertos a nivel de token (Token-Level Register-MoE) que distingue registros lingüísticos, lo que le permite tratar de forma diferenciada el chino moderno y el chino clásico dentro del mismo modelo. El repositorio incluye el código de preentrenamiento, destilación y exportación en `training/v3/`, así como un codificador fonético preentrenado (`encoder_step15000.pt` para g2pS-1M y `encoder_init.pt` para g2pS-Pro) pensado para ajuste fino en dominios personalizados. El proceso de destilación hace referencia a un fichero `kd.pkl` y a un léxico `repro_g2po.pkl`.
 
-Los datos de entrenamiento suman aproximadamente 1M de posiciones etiquetadas manualmente (corpus CPP y CVTE, unas 916k frases) más unos 9,5M de posiciones pseudo-etiquetadas por el teacher sobre un corpus multidisciplinar de 4,3M de frases (Wikipedia-zh, noticias LCSTS, QA médica, diálogo y chino clásico), además de etiquetas verificadas por LLM para caracteres de extensión de diccionario. La tabla de candidatos cubre 852 caracteres polifónicos, fusionada de CVTE/CEDICT y diccionarios Xinhua, con normalización de ü y convención de tono ligero.
+La evaluación se realizó bajo controles estrictos de cero fugas (zero-leakage) sobre tres conjuntos: CPP Test (10.254 posiciones de chino moderno), MCP-Unseen (pares no vistos en vocabulario abierto) y Guwen (17.513 posiciones de 12.700 textos de chino clásico). Los binarios exportados en NumPy puro alcanzan una paridad del 100,0 % con las predicciones de PyTorch (diferencia absoluta máxima <= 0,004). No se dispone de datos sobre el número de tokens de entrenamiento, la composición del dataset ni si se aplicaron RLHF o DPO.
 
 ## Capacidades
 
-- Desambiguación de pronunciación de caracteres polifónicos del mandarín, devolviendo pinyin solo para las posiciones ambiguas.
-- Predicción contextual a nivel de carácter con una tabla de 852 candidatos polifónicos.
-- Inferencia en numpy puro, sin dependencias de torch ni onnxruntime.
-- Ejecución en CPU de gama baja, incluida Raspberry Pi y CPUs móviles.
-- Interfaz de línea de comandos (`python -m g2ps.runtime models/tiny`).
-- Integración con pypinyin para completar el pinyin de frase completa.
-- Reentrenamiento y ajuste fino disponibles a través del pipeline PyTorch incluido.
+- Conversión grafema-fonema (G2P) para mandarín con desambiguación de polifónicos (por ejemplo, 银行行长 o 朝辞白帝彩云间).
+- Cobertura conjunta de chino moderno y chino clásico en un único modelo.
+- Vocabulario abierto: generaliza a pares no vistos durante el entrenamiento (MCP-Unseen).
+- Descomposición fonológica en inicial, final y tono mediante el módulo `phonology.py`.
+- Coincidencia contra un léxico binario compacto de 2,0 MB (`lexicon_compact.npz`).
+- Inferencia en CPU con NumPy puro como única dependencia en tiempo de ejecución.
+- Ajuste fino y adaptación de dominio mediante checkpoints PyTorch y codificadores preentrenados.
+- No se documentan capacidades de tool calling, agentes, visión, audio ni modo de razonamiento extendido.
 
 ## Casos de uso
 
-- Síntesis de voz (TTS) en mandarín: g2pS actúa como desambiguador previo al front-end fonético, resolviendo lecturas como 银行 (*hang2*) frente a 行走 (*xing2*) antes de generar el audio.
-- Reconocimiento automático de voz (ASR): normalización de transcripciones y corrección de lecturas ambiguas en el post-procesado de hipótesis.
-- Aplicaciones móviles y embebidas: con 2,2 MB de pesos en nano y ~5 ms de latencia en numpy, cabe en dispositivos sin acelerador y sin runtime pesado.
-- Procesamiento por lotes en servidores: small ofrece ~10 ms por frase de ~30 caracteres en CPU x86 y mejor cobertura de la cola larga (avg.pp 95,11).
-- Enseñanza de chino como lengua extranjera: generación de anotaciones de pronunciación correcta en materiales didácticos y ejercicios.
-- Pipelines de NLP en producción: al no requerir torch ni onnxruntime, se integra en contenedores mínimos y entornos con restricciones de dependencias.
-- Búsqueda y recuperación de texto: indexación fonética de documentos chinos para motores de búsqueda o sistemas de dictado.
+- Síntesis de voz (TTS) en producción: el modelo proporciona la transcripción fonética con tonos que necesita el front-end de un sistema TTS; su inferencia en NumPy puro permite incrustarlo en servidores CPU sin GPU.
+- Lectura de textos clásicos: con un 92,26 % de precisión en chino clásico (g2pS-Pro), es adecuado para generar pronunciaciones de poesía y prosa clásica en aplicaciones educativas o de audiolibros.
+- Diccionarios y asistentes de aprendizaje de chino: la descomposición en inicial, final y tono facilita mostrar la pronunciación correcta de caracteres polifónicos en herramientas de estudio.
+- Procesamiento de nombres propios y términos fuera de vocabulario: el rendimiento en MCP-Unseen (80,04 % en g2pS-1M) lo hace útil para lectura automática de entidades no presentes en léxicos cerrados.
+- Adaptación a dominios especializados: los codificadores preentrenados y los checkpoints `best_ema.pt` permiten ajuste fino en terminología médica, dialectos o corpus literarios propios.
+- Despliegue en dispositivos con recursos limitados: con 2,07 MB en fp16 para g2pS-1M, cabe en entornos embebidos o contenedores mínimos donde no es viable instalar PyTorch.
+- Normalización fonética en pipelines de datos: puede procesar grandes corpus de texto chino en CPU para anotar pronunciaciones antes de entrenar otros modelos.
 
 ## Benchmarks y rendimiento
 
-Evaluación sobre el split de test de CPP (protocolo estándar). `avg.pp` es la precisión macro-promediada por carácter sobre todos los polifónicos, sensible a la cola larga.
+| Modelo | Parametros | Binario FP16 | CPP Test (%) | Pair Macro (%) | MCP-Unseen (%) | Chino clasico (%) | Runtime |
+|---|---:|---:|---:|---:|---:|---:|---|
+| g2pS-1M | 1,01 M | 2,07 MB | 98,23 | 94,84 | 80,04 | 91,57 | NumPy puro |
+| g2pS-Pro | 3,69 M | 7,37 MB | 98,08 | 94,72 | 77,16 | 92,26 | NumPy puro |
+| g2pW (referencia oficial) | 107,6 M | 610,2 MB | 99,08 | no disponible | 0,00 | 89,25 | PyTorch |
+| g2pM (referencia) | 0,48 M | 1,99 MB | 97,31 | no disponible | 0,00 | 84,06 | NumPy |
 
-| Modelo | Parametros | Acc | avg.pp |
-|---|---|---|---|
-| baseline BERT publicado | 102M | 86,09* | 76,58 |
-| teacher BERT propio | 102M | 98,70 | 96,13 |
-| g2pS-small | 16,0M | 98,49 | 95,11 |
-| g2pS-tiny | 4,9M | 98,51 | 94,90 |
-| g2pS-nano | 1,1M | 98,41 | 94,30 |
-
-\* checkpoint onnx v2 del baseline evaluado zero-shot sobre este split (con desviación de dominio; no fue entrenado con CPP/CVTE).
-
-La model card indica además una precisión a nivel de posición de 98,31 (small), 98,22 (tiny) y 97,56 (nano) sobre 8.935 posiciones etiquetadas del test de CPP con el protocolo de datos v7. La precisión del runtime numpy es idéntica a la del modelo torch en fp32 (99,2/99,1/99,1 sobre una muestra de 2k del test).
+La paridad entre la implementación NumPy puro y PyTorch es del 100,0 % (diferencia absoluta máxima <= 0,004). Las métricas corresponden a CPP Test (10.254 posiciones), MCP-Unseen y Guwen (17.513 posiciones de 12.700 textos).
 
 ## Requisitos de hardware
 
-- VRAM: no aplica; la inferencia es en CPU con numpy (los pesos más grandes son 27 MB en fp16).
-- GPU recomendadas: no necesarias; el modelo está diseñado para CPU.
-- Cabe en cualquier GPU de consumo e incluso en dispositivos sin GPU (Raspberry Pi, CPUs móviles).
-- Despliegue: runtime numpy propio (`g2ps/runtime.py`), CLI incluida y pipeline PyTorch para entrenamiento; no se documenta soporte de vLLM, llama.cpp, Ollama ni TGI.
-- Latencia: ~10 ms para small y ~5 ms para tiny y nano en una frase de ~30 caracteres sobre CPU x86 convencional; el número de hilos BLAS se autoajusta por tier (1 hilo para matrices pequeñas, 8 para las mayores).
-- Throughput: no disponible.
+- Inferencia en CPU con NumPy puro; no requiere GPU ni aceleradores.
+- Huella de pesos: 2,07 MB (g2pS-1M) y 7,37 MB (g2pS-Pro) en fp16, más un léxico de 2,0 MB.
+- La VRAM necesaria es prácticamente nula al ejecutarse en CPU; no se han publicado cifras de memoria RAM.
+- Cabe en cualquier GPU de consumo, aunque no es necesario usarla; el despliegue previsto es en CPU.
+- Opciones de despliegue: paquete `g2ps` con NumPy como única dependencia; para ajuste fino se requiere PyTorch (`training/v3/`).
+- No se han publicado cifras de latencia ni de throughput.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Precisión (CPP) | Licencia | Disponibilidad |
-|---|---|---|---|---|---|
-| g2pS-tiny | 4,9M | no disponible | 98,51 acc / 94,90 avg.pp | Apache-2.0 | Hugging Face |
-| g2pS-small | 16,0M | no disponible | 98,49 acc / 95,11 avg.pp | Apache-2.0 | Hugging Face |
-| teacher BERT propio | 102M | no disponible | 98,70 acc / 96,13 avg.pp | no disponible | pesos en el repo |
-| baseline BERT publicado | 102M | no disponible | 86,09 acc / 76,58 avg.pp (zero-shot) | no disponible | checkpoint onnx v2 |
+| Aspecto | g2pS-1M | g2pS-Pro | g2pW | g2pM |
+|---|---|---|---|---|
+| Parametros | 1,01 M | 3,69 M | 107,6 M | 0,48 M |
+| Tamano en disco | 2,07 MB | 7,37 MB | 610,2 MB | 1,99 MB |
+| Runtime | NumPy puro | NumPy puro | PyTorch | NumPy |
+| CPP Test (%) | 98,23 | 98,08 | 99,08 | 97,31 |
+| MCP-Unseen (%) | 80,04 | 77,16 | 0,00 | 0,00 |
+| Chino clasico (%) | 91,57 | 92,26 | 89,25 | 84,06 |
+| Licencia | Apache-2.0 | Apache-2.0 | no disponible | no disponible |
 
-No se dispone de datos de otros modelos G2P de terceros en la información proporcionada para ampliar la comparativa.
+g2pW obtiene la mejor precisión en CPP Test, pero con un modelo 100 veces mayor y sin generalización a pares no vistos. g2pM es el más pequeño, pero queda por debajo en todas las métricas de precisión mostradas.
 
 ## Limitaciones y advertencias
 
-- Aproximadamente el 60 % de los errores restantes requieren conocimiento del mundo (nombres propios transliterados, lecturas clásicas, terminología rara) que no es inferible del contexto, como 斧镐 *hào* o 使持节都 *dū*.
-- El modelo solo devuelve pinyin de caracteres polifónicos; para la frase completa hay que rellenar los huecos con un diccionario externo como pypinyin.
-- La cobertura se limita a la tabla de 852 caracteres polifónicos; caracteres fuera de esa tabla no se resuelven.
-- No se documentan sesgos conocidos ni evaluación multilingüe; el alcance es el mandarín.
-- La licencia es Apache-2.0, lo que permite uso comercial, pero los corpus de entrenamiento no se redistribuyen en el repositorio.
-- La latencia depende de la CPU y del tamaño de la frase; las cifras de ~5-10 ms corresponden a frases de ~30 caracteres en x86 convencional.
-- El modelo está pensado como desambiguador, no como sistema G2P completo; su integración en producción requiere una capa de post-procesado con diccionario (CEDICT + 审音表) para mitigar los errores de conocimiento del mundo.
+- El modelo solo cubre chino mandarín (moderno y clásico); no se documentan otros idiomas.
+- La precisión en vocabulario abierto (MCP-Unseen) es del 80,04 % en g2pS-1M y del 77,16 % en g2pS-Pro, con errores en pares no vistos.
+- No se dispone de información sobre sesgos, alucinación, longitud de contexto máxima ni límites de longitud de entrada.
+- Las métricas de referencia de g2pW y g2pM proceden de la model card del autor; conviene validarlas de forma independiente.
+- La licencia Apache-2.0 permite uso comercial con atribución y aviso de cambios; no obstante, no se documentan garantías ni condiciones adicionales del autor.
+- Para producción en dominios específicos se recomienda ajuste fino con los codificadores preentrenados, dado que la generalización fuera de los conjuntos evaluados no está documentada.
+- El repositorio registra 0 descargas y 0 likes en el momento de la consulta, por lo que la validación comunitaria es escasa.
 
 ## Enlaces
 
-- Hugging Face: https://huggingface.co/baicai1145/g2pS
-- Corpus CPP: https://github.com/NeRFox/CPP
-- Documentación de entrenamiento y análisis de errores: `MODEL_CARD.md` y `TRAINING.md` dentro del repositorio
-- Ejemplo de inicio rápido: `examples/quickstart.py` dentro del repositorio
+- Repositorio en Hugging Face: https://huggingface.co/baicai1145/g2pS
+- No se han encontrado otros enlaces (papers, blogs, repositorios o demos) en la información disponible.

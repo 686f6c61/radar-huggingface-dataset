@@ -2,109 +2,103 @@
 
 ## Resumen
 
-Optimus Crime es una distribución lista para ejecutar de Qwen4-35B-A3B, un modelo MoE de la familia Qwen4, publicada por el usuario BlackwellBoy. No se trata de un entrenamiento desde cero ni de un fine-tune convencional: es un ensamblaje de pesos que combina la cuantización NVFP4 de los expertos enrutados, un post-entrenamiento de atención (Swift) para reducir el razonamiento extenso, una edición de "uncensoring" mediante task vector (Spellbreaker) y el cabezal MTP de Qwen como drafter de decodificación especulativa. El objetivo declarado es servir el modelo en una única RTX 5090 de 32 GB con un contexto anunciado de 524K tokens y velocidades de 753 tok/s en código y 505 tok/s en prosa.
+Optimus Crime es un empaquetado optimizado y "uncensored" del modelo MoE Qwen4-35B-A3B (35.000 millones de parametros totales, 3.000 millones activos), publicado por el usuario BlackwellBoy el 13 de diciembre de 2026. No es un modelo entrenado desde cero: combina los pesos de atencion del post-entrenamiento Swift (UkisAI) con la edicion "Spellbreaker" de benthecarman aplicada como vector de tarea, y cuantiza los expertos enrutados a NVFP4 (W4A4) mediante NVIDIA Model Optimizer 0.48.0. El resultado se sirve con el motor qwengine sobre una unica RTX 5090 (32 GB), con decodificacion especulativa mediante la cabeza MTP publicada por Qwen el 7 de diciembre de 2026.
 
-El modelo base, Qwen4-35B-A3B, es un transformer con mezcla de expertos de 35B parámetros totales y 3B activos, bajo licencia Apache-2.0. Sobre esa base, esta build aplica cuantización de 8 bits en formato NVFP4 (W4A4) solo a los expertos enrutados, manteniendo el resto de tensores en BF16, y sustituye los pesos de atención por los de Swift más la edición de Spellbreaker. El motor de inferencia es qwengine, un runtime específico para GPUs Blackwell que no es compatible con vLLM ni llama.cpp.
+El objetivo del autor es ofrecer un despliegue de 35B activos de 3B con 524.000 tokens de contexto en 32 GB de VRAM y velocidad declarada de 753 tokens/s en codigo y 505 tokens/s en prosa en una RTX 5090. Frente a su build anterior (BE, mismo motor y misma ejecucion), el autor reporta un 7 % mas de velocidad de escritura, un 16 % menos de tokens de razonamiento y puntuaciones similares en GSM8K y MMLU.
 
-La relevancia de esta ficha es acotada: se trata de un artefacto de autor individual, con cero descargas y cero likes en el momento de la consulta, sin benchmarks publicados más allá de cifras de velocidad declaradas en la model card, y con un instalador que ejecuta scripts remotos. Resulta útil como referencia de técnicas de empaquetado (task vectors, cuantización selectiva, decodificación especulativa con MTP), pero no como modelo recomendado para producción sin una evaluación independiente.
+Su relevancia practica reside en el empaquetado completo: repositorio de 51,2 GB con pesos en safetensors, overlay de atencion BF16 y drafter MTP separados, scripts de instalacion para Linux y Windows/WSL, servidor compatible con OpenAI en `127.0.0.1:8004` y perfiles de ejecucion (estandar y de codigo con entrada de imagen).
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer con mezcla de expertos (MoE); etiqueta `qwen4_moe` |
-| Parametros totales | 58.119.350.931 (según safetensors del repo); la model card declara 35B para el modelo base |
-| Parametros activos | 3B (según la model card, para el modelo base) |
-| Longitud de contexto | 524K tokens anunciados en la model card; no verificado de forma independiente |
-| Tipos de cuantizacion | NVFP4 (W4A4) en expertos enrutados; BF16 en atención y resto de tensores; tabla n-gram en FP8 |
-| Idiomas soportados | Inglés (`en`) |
-| Licencia | Apache-2.0 (con componente MIT de Spellbreaker) |
-| Formato de pesos | safetensors (11 shards NVFP4, overlay de atención `swiftsb-attn.safetensors`, cabezal MTP `mtp-1207.safetensors`) |
+| Arquitectura | Transformer Mixture-of-Experts (qwen4_moe); atencion con 30 tensores GDN (`in_proj_qkv`, `in_proj_z`, `out_proj`) y 10 por proyeccion `q/k/v/o_proj` segun el post-entrenamiento Swift |
+| Parametros totales | 35B |
+| Parametros activos | 3B |
+| Longitud de contexto | 524K tokens (segun ficha del autor) |
+| Tipos de cuantizacion | Expertos enrutados en NVFP4 (W4A4); tabla n-gram en FP8; atencion y drafter MTP en BF16; etiquetado general "8-bit" con ModelOpt |
+| Idiomas soportados | Ingles (en) |
+| Licencia | Apache-2.0 (la edicion Spellbreaker del vector de tarea se distribuye bajo MIT) |
+| Formato de pesos | safetensors, con `model.safetensors.index.json` y ficheros auxiliares `swiftsb-attn.safetensors` y `mtp-1207.safetensors` |
 
 ## Arquitectura y entrenamiento
 
-La arquitectura subyacente es un transformer MoE de la familia Qwen4, con expertos enrutados y un cabezal MTP (multi-token prediction) que Qwen incorporó en su actualización del 7 de diciembre de 2026. Esta build no entrena el modelo: recompone pesos. Los expertos enrutados se cuantizan a NVFP4 (W4A4) con NVIDIA Model Optimizer 0.48.0, usando Hessian local y un conjunto de calibración de 512 secuencias de 2.048 tokens; el resto de tensores conserva los bytes BF16 del modelo original. La atención se sustituye por la de `ukisai/Swift-Qwen4-35B-A3B`, un post-entrenamiento que afecta a 30 tensores GDN (`in_proj_qkv`, `in_proj_z`, `out_proj`) y 10 tensores por cada proyección `q/k/v/o`, orientado a acortar el razonamiento.
+El modelo base es Qwen/Qwen4-35B-A3B (revision `e45bb952`, 7 de diciembre de 2026), un Mixture-of-Experts con 35B de parametros totales y 3B activos por token, licenciado Apache-2.0. Sobre esa base el autor aplica dos modificaciones de pesos: primero el post-entrenamiento Swift de UkisAI (`b4be5d49`), que ajusta 30 tensores GDN de atencion (10 `in_proj_qkv`, 10 `in_proj_z`, 10 `out_proj`) y 10 tensores de cada una de las proyecciones `q/k/v/o_proj`, orientado a reducir la longitud del razonamiento; despues la edicion "uncensored" de benthecarman (`93b43903`), incorporada como vector de tarea en fp32 (`Swift + (Spellbreaker − original)`) y redondeada a BF16.
 
-Sobre esa atención se aplica la edición de Spellbreaker (`benthecarman/Qwen4-35B-A3B-uncensored`) como task vector en fp32: Swift + (Spellbreaker − original), redondeado a BF16. El resultado se empaqueta en un overlay de 2,56 GB (`swiftsb-attn.safetensors`) al que apunta el índice de safetensors. La decodificación especulativa usa el cabezal MTP de Qwen del 7 de diciembre (31 tensores `mtp.*` en BF16). El motor, qwengine en el commit `8d8d559`, está compilado con CUDA 13.4.92 y es específico de GPUs Blackwell.
+La cuantizacion se aplica solo a los expertos enrutados: NVFP4 W4A4 desde el BF16 original, generada con NVIDIA Model Optimizer 0.48.0 (`56e8d564`), calibracion `local_hessian` y un conjunto de calibracion de 512 x 2.048 tokens; la tabla n-gram queda en FP8 y el resto de tensores conserva los bytes BF16 del original. Como innovacion operativa, el paquete incluye el drafter MTP de la actualizacion de Qwen del 7 de diciembre (31 tensores `mtp.*` en BF16) para decodificacion especulativa, y una superposicion de los 130 tensores de atencion Swift + Spellbreaker en BF16 (`swiftsb-attn.safetensors`, 2,56 GB) que el indice de safetensors redirige. No se documenta en la ficha un entrenamiento adicional con RLHF o DPO; los cambios de comportamiento provienen del post-entrenamiento Swift y del vector de tarea.
 
 ## Capacidades
 
-- Generación de texto en inglés, con modo de razonamiento acortado respecto a la build anterior del mismo autor (aproximadamente un 16% menos de tokens de pensamiento, según la model card).
-- Generación de código, con velocidades declaradas de 753 tok/s en cargas de código.
-- Razonamiento de múltiples pasos y matemáticas, con puntuaciones descritas como similares a la build previa en GSM8K y MMLU (sin cifras publicadas).
-- Decodificación especulativa mediante cabezal MTP, que acelera la generación al proponer varios tokens por paso.
-- Comportamiento "uncensored" por la edición Spellbreaker: menor rechazo a peticiones que el modelo base rechazaría.
-- Contexto largo anunciado de 524K tokens, adecuado para documentos extensos o conversaciones multi-turno largas.
-- No se documentan capacidades de visión, audio, tool calling ni function calling en la información disponible.
+- Generacion de texto en ingles con modo de razonamiento ("thinking") acortado respecto al base por el post-entrenamiento Swift (el autor reporta un 16 % menos de tokens de razonamiento).
+- Respuesta sin filtros de rechazo derivados de la edicion Spellbreaker (etiqueta `uncensored`), orientada a contenido que el modelo base declinaria.
+- Razonamiento de multiples pasos y resolucion de problemas matematicos (puntuaciones reportadas similares a su build anterior en GSM8K y MMLU).
+- Generacion y edicion de codigo y ficheros, con un perfil de ejecucion especifico ("coding profile") que habilita entrada de imagen y varias peticiones concurrentes.
+- Decodificacion especulativa mediante la cabeza MTP de Qwen del 7 de diciembre, que acelera la generacion.
+- Ventana de contexto de 524K tokens, lo que permite tareas de recuperacion dentro de documentos muy largos.
+- Servidor compatible con OpenAI expuesto en `127.0.0.1:8004` para integracion con clientes existentes.
+- No se documenta soporte explicito de tool calling, function calling, agentes ni vision en la informacion disponible (la entrada de imagen solo se menciona en el perfil de codigo).
 
 ## Casos de uso
 
-- Procesamiento de documentos largos en una sola GPU: con 524K tokens de contexto anunciados y 32 GB de VRAM, el modelo permitiría resumir o extraer información de contratos, informes o bases de código sin fragmentar, siempre que se valide el contexto real en producción.
-- Asistencia de código en estación de trabajo local: la build está pensada para servir un endpoint compatible con OpenAI en `127.0.0.1:8004`, lo que permite conectarla a editores o agentes de código que consuman esa API.
-- Generación de texto a alta velocidad en hardware de consumo: los 753 tok/s declarados en código y 505 tok/s en prosa la hacen apta para tareas interactivas donde la latencia percibida importa, como autocompletado o chat.
-- Experimentación con decodificación especulativa: el uso del cabezal MTP como drafter sirve como caso de estudio reproducible para medir el impacto del speculative decoding en throughput.
-- Investigación sobre edición de modelos: la combinación de task vector (Spellbreaker) y post-entrenamiento de atención (Swift) es un ejemplo práctico de composición de pesos para estudiar cómo interactúan ambos cambios.
-- Escenarios con requisitos de contenido permisivo: la edición "uncensored" puede interesar en entornos de investigación o creación de ficción donde el modelo base rechaza contenido legítimo, asumiendo la responsabilidad de filtrado posterior.
-- Despliegue en DGX Spark o configuraciones Blackwell equivalentes: el autor menciona builds hermanas con los mismos pesos para DGX Spark, lo que sugiere portabilidad entre GPUs Blackwell.
+- Sustitucion local de una API OpenAI: el instalador levanta un servidor compatible en `127.0.0.1:8004`, de modo que cualquier cliente ya escrito para la API de OpenAI puede apuntar a el sin cambios, con la ventaja de que los pesos residen en una unica RTX 5090.
+- Procesamiento extenso de documentos y bases de codigo en una sola pasada: los 524K tokens de contexto permiten analizar repositorios y expedientes largos sin trocear, reduciendo errores de concatenacion de contexto.
+- Generacion de codigo y edicion de ficheros asistidas: el perfil de codigo del instalador prioriza velocidad y concurrencia, y el modelo soporta mas de 700 tokens/s de generacion en codigo segun la medicion del autor, apto para autocompletado y refactorizacion interactiva.
+- Analisis de contenido no censurado: para tareas de investigacion o moderacion sobre textos sensibles donde la negativa del modelo base impediria el trabajo, la edicion Spellbreaker elimina esos rechazos.
+- Despliegue air-gapped y reproducible: el instalador verifica el digest SHA256 de cada shard y fija la revision a `42ff13d2`, lo que permite desplegar y reinstalar el mismo estado de pesos en entornos sin salida a internet.
+- Evaluacion comparativa de cuantizacion: al mezclar NVFP4 en expertos con FP8 y BF16, sirve como caso de estudio de como la cuantizacion selectiva afecta a GSM8K/MMLU y a la velocidad en GPU Blackwell sin sacrificar la atencion en BF16.
 
 ## Benchmarks y rendimiento
 
-La model card solo publica métricas de velocidad y comparaciones relativas con la build anterior del mismo autor (BE, mismo motor y misma sesión de medida). No hay cifras absolutas de MMLU, GSM8K ni HumanEval.
-
-| Metrica | Optimus Crime | Build previa (BE) |
+| Metrica | Resultado | Contexto |
 |---|---|---|
-| Velocidad en código | 753 tok/s | no disponible (aprox. 7% menos) |
-| Velocidad en prosa | 505 tok/s | no disponible |
-| Tokens de pensamiento | referencia | aprox. 16% más |
-| GSM8K | similar a BE | referencia |
-| MMLU | similar a BE | referencia |
-| Contexto servido | 524K | no disponible |
+| Velocidad, codigo | 753 tokens/s | RTX 5090, Motor qwengine, misma ejecucion que el build BE |
+| Velocidad, prosa | 505 tokens/s | RTX 5090, Motor qwengine |
+| Ganancia en escritura | +7 % | Frente al build BE (mismo motor, misma ejecucion) |
+| Reduccion de razonamiento | -16 % | Frente al build BE; tokens de razonamiento consumidos |
+| GSM8K | Puntuacion similar a BE | No se publica el numero en la informacion disponible |
+| MMLU | Puntuacion similar a BE | No se publica el numero en la informacion disponible |
 
-No se han publicado resultados de benchmarks estándar (MMLU, HumanEval, GSM8K) con valores numéricos en la información disponible.
+No se han publicado resultados de benchmarks con cifras absolutas en la informacion disponible; los datos anteriores son las medidas de rendimiento y las comparaciones porcentuales incluidas en el fichero `evidence/5090.json` referenciado por el autor.
 
 ## Requisitos de hardware
 
-- VRAM: 32 GB en una única RTX 5090 según la model card; el repo ocupa 51,2 GB, pero el conjunto runnable se describe como de unos 48 GB en disco.
-- GPU recomendadas: RTX 5090 (32 GB) como objetivo declarado; arquitectura Blackwell en general (el motor qwengine está compilado para CUDA 13.4.92 y GPUs Blackwell).
-- GPU de consumo: sí, en RTX 5090. No se documenta compatibilidad con RTX 4090, A100 ni H100, y el motor específico sugiere que no funcionará fuera de Blackwell.
-- Despliegue: exclusivamente mediante qwengine (commit `8d8d559`) con el instalador del autor; no se menciona soporte para vLLM, llama.cpp, Ollama ni TGI.
-- Latencia y throughput: 753 tok/s en código y 505 tok/s en prosa declarados por el autor en WSL2 sobre Windows 11, con un solo usuario y prompts held-out; no verificados de forma independiente.
-- Sistema operativo: Linux o Windows 11 con WSL2; el instalador de PowerShell ejecuta el script de Linux dentro de WSL.
+- VRAM: el paquete esta disenado para caber en los 32 GB de una RTX 5090 con el contexto maximo de 524K tokens y los expertos en NVFP4; el repositorio ocupa 51,2 GB en disco (pesos BF16 de atencion y drafter incluidos).
+- GPU recomendada: una RTX 5090 (Blackwell) de 32 GB, unica configuracion verificada por el autor. Existen builds hermanos para DGX Spark (Grand Theft Autoregressive, Swift Getaway) pero su estado en la ficha es privado o "coming soon".
+- GPU de consumo: si, la RTX 5090; el requisito de NVFP4 (W4A4) depende de la arquitectura Blackwell, por lo que generaciones anteriores (RTX 4090, etc.) no son compatibles con este paquete sin recuantizar.
+- Motor: qwengine en la revision `c1a62a3` (perfil estandar) o `9ebc60f` con el parche de perfil de codigo; se compila dentro del instalador con CUDA 13.4.92.
+- Despliegue: scripts `install.sh` (Linux/WSL) e `install.ps1` (Windows/WSL que invoca el script hermano), servidor compatible con OpenAI en `127.0.0.1:8004`, opcion de servicio de usuario systemd y chequeo previo de tarjeta y driver.
+- Latencia y throughput: tokens por segundo reportados en la seccion de benchmarks; no se detalla el tamano de lote ni la longitud de contexto en que se midieron.
+- Entorno WinPS: `OC_DRY_RUN=1` para simular, `OC_HF_REVISION` para fijar la revision y `OC_GPU` para elegir indice de GPU fisica.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Licencia | Disponibilidad | Notas |
+| Modelo | Parametros | Contexto | Rendimiento | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| Optimus Crime (esta ficha) | 58,1B en safetensors; 35B/3B activos declarados | 524K anunciados | Apache-2.0 + MIT | Hugging Face, 0 descargas | Solo qwengine, solo Blackwell |
-| Qwen/Qwen4-35B-A3B (base) | 35B totales, 3B activos | no disponible | Apache-2.0 | Hugging Face oficial | Sin cuantizar, sin ediciones |
-| ukisai/Swift-Qwen4-35B-A3B | 35B totales, 3B activos | no disponible | Apache-2.0 | Hugging Face | Post-entrenamiento de atención para razonamiento más corto |
-| benthecarman/Qwen4-35B-A3B-uncensored (Spellbreaker) | 35B totales, 3B activos | no disponible | MIT | Hugging Face | Edición de uncensoring |
-
-No se dispone de datos de rendimiento comparables entre estas variantes más allá de las afirmaciones relativas del autor.
+| Optimus Crime (Qwen4-35B-A3B) | 35B totales / 3B activos | 524K | 753 tok/s codigo, 505 tok/s prosa en RTX 5090 (medida del autor) | Apache-2.0 (vector Spellbreaker MIT) | publico en HF, 152 descargas, 3 likes |
+| Qwen/Qwen4-35B-A3B (base) | 35B totales / 3B activos | no disponible | no disponible | Apache-2.0 | publico en HF (revision `e45bb952`) |
+| ukisai/Swift-Qwen4-35B-A3B | igual al base | no disponible | no disponible | Apache-2.0 | publico en HF |
+| benthecarman/Qwen4-35B-A3B-uncensored (Spellbreaker) | igual al base | no disponible | no disponible | MIT (según la tabla del autor) | publico en HF |
+| qwen4-be-5090 (build previo del autor) | igual al base | no disponible | 7 % mas lento en escritura y 16 % mas de razonamiento que Optimus Crime | Apache-2.0 | publico en GitHub y HF |
 
 ## Limitaciones y advertencias
 
-- Procedencia y madurez: artefacto de autor individual, con cero descargas y cero likes en el momento de la consulta; sin revisión por pares ni evaluación independiente.
-- Benchmarks ausentes: no hay cifras absolutas de MMLU, GSM8K ni HumanEval; las comparaciones son relativas a una build previa del mismo autor.
-- Discrepancia de parámetros: el repo declara 58,1B parámetros en safetensors frente a los 35B de la model card; conviene verificar el conteo real antes de dimensionar hardware.
-- Contexto no verificado: los 524K tokens son una afirmación de la model card sin validación independiente; el contexto efectivo puede ser menor.
-- Idioma: solo inglés declarado; el rendimiento en castellano no está documentado.
-- Contenido sin filtro: la edición Spellbreaker reduce los rechazos del modelo base, lo que exige filtrado y moderación propios en cualquier despliegue orientado a usuarios.
-- Licencia: Apache-2.0 con componente MIT, en principio compatible con uso comercial, pero la combinación de pesos y la ausencia de auditoría hacen recomendable una revisión legal propia.
-- Riesgo de instalación: el instalador descarga y ejecuta scripts remotos (`curl | bash`, `irm | iex`) y compila un motor desde un commit concreto; en entornos corporativos conviene auditar el script y fijar la revisión SHA antes de ejecutarlo.
-- Portabilidad limitada: el motor qwengine y la cuantización NVFP4 atan el modelo a GPUs Blackwell; no hay ruta documentada a vLLM, llama.cpp u otros runtimes.
-- Alucinación: no se documentan evaluaciones de factualidad; como todo modelo generativo, requiere verificación de salidas en usos sensibles.
-- Sesgos: no se documenta ninguna evaluación de sesgos; el modelo base y las ediciones pueden heredar y amplificar sesgos del corpus original.
+- Solo soporta ingles; no hay evidencia de capacidades multilingues en la informacion disponible.
+- La edicion "uncensored" reduce las negativas del modelo; evaluada fuera de un marco controlado puede generar contenido ofensivo o incorrecto sin advertencias, y no es adecuada como asistente para usuarios finales sin moderacion previa.
+- Riesgo de alucinacion propio de un modelo de 35B con 3B activos; las puntuaciones GSM8K y MMLU solo se describen como "similares" al build anterior, sin cifras absolutas, por lo que no hay evidencia publicada de robustez frente a benchmarks estandar.
+- Requisito de hardware muy especifico: el formato NVFP4 W4A4 depende de Blackwell (RTX 5090), por lo que no es portable a GPUs Ampere o Ada sin recuantizar.
+- Validacion limitada en contexto real: las pruebas del repositorio simulan herramientas y datos; la velocidad afirmada procede de un registro de medicion (`evidence/5090.json`), no de un harness independiente.
+- La instalacion ejecuta scripts remotos (`curl | bash` o `irm | iex`) y compila codigo con una version concreta de CUDA 13.4.92; conviene auditar el script y fijar la revision antes de instalarlo en entornos compartidos.
+- El servidor expone una API compatible con OpenAI en `127.0.0.1:8004` sin autenticacion descrita en la ficha; no debe exponerse a redes abiertas.
+- La licencia Apache-2.0 del paquete no clarifica completamente la mezcla con las contribuciones MIT de Spellbreaker; en uso comercial conviene revisar las condiciones de ese componente.
 
 ## Enlaces
 
-- Modelo en Hugging Face: https://huggingface.co/BlackwellBoy/Qwen4-35B-A3B-Optimus-Crime
-- Repositorio del instalador: https://github.com/Blackwellboy/qwen4-optimus-crime
+- Repositorio en Hugging Face: https://huggingface.co/BlackwellBoy/Qwen4-35B-A3B-Optimus-Crime
 - Modelo base: https://huggingface.co/Qwen/Qwen4-35B-A3B
 - Post-entrenamiento Swift: https://huggingface.co/ukisai/Swift-Qwen4-35B-A3B
-- Edición Spellbreaker: https://huggingface.co/benthecarman/Qwen4-35B-A3B-uncensored
+- Edicion Spellbreaker: https://huggingface.co/benthecarman/Qwen4-35B-A3B-uncensored
 - Motor qwengine: https://github.com/satellitedown/qwengine
-- Build hermana en DGX Spark: https://github.com/Blackwellboy/qwen4-grand-theft-autoregressive
-- Build hermana Spellbreaking Bad: https://github.com/Blackwellboy/qwen4-spellbreaking-bad
-- Build hermana Basalt and Battery: https://github.com/Blackwellboy/qwen4-basalt-and-battery
-- Build previa para 5090: https://github.com/Blackwellboy/qwen4-be-5090
+- Repositorio del instalador: https://github.com/Blackwellboy/qwen4-optimus-crime
+- Builds hermanos: https://github.com/Blackwellboy/qwen4-swift-getaway, https://github.com/Blackwellboy/qwen4-grand-theft-autoregressive, https://github.com/Blackwellboy/qwen4-spellbreaking-bad, https://github.com/Blackwellboy/qwen4-basalt-and-battery
+- Build anterior: https://github.com/Blackwellboy/qwen4-be-5090
+- Revision pineada: https://huggingface.co/BlackwellBoy/Qwen4-35B-A3B-Optimus-Crime/tree/42ff13d20aff2ae1c0686f725fdc63edbe1c7ad2

@@ -2,106 +2,92 @@
 
 ## Resumen
 
-`AI-KSK/minimax-h3-digital-human-329` no es un modelo de IA en el sentido estricto, sino un repositorio de cuatro flujos de trabajo (workflows) de ComfyUI publicados por el canal AI-KSK (月枫) como material complementario del episodio 329. El paquete permite construir un "digital human" parlante a partir de una sola imagen y una pista de audio, clonar la voz y restaurar o reescalar el resultado a 2K, encadenando varios modelos de terceros (CosyVoice3 para clonación de voz, OmniRef y Pika para animación de retrato, SeedVR2 para restauración de vídeo).
+AI-KSK/minimax-h3-digital-human-329 no es un modelo de pesos en el sentido estricto, sino un repositorio de flujos de trabajo (workflows) para ComfyUI publicados como "Episode 329" de la serie AI-KSK. Contiene cuatro grafos JSON que encadenan modelos de terceros —MiniMax H3 (referencia-a-video), SeedVR2 (restauración y escalado), CosyVoice3 (clonación de voz) y un codificador Qwen3-VL de 32B— para construir un "digital human" parlante a partir de una imagen fija más una pista de audio, clonar la voz y restaurar el resultado hasta 2K.
 
-El repositorio no contiene pesos de ningún modelo: el tamaño del repo es de 0,0 GB y la model card indica explícitamente que los JSON exportados de ComfyUI referencian modelos que deben estar presentes en el entorno local. Los cuatro workflows están pensados para ejecutarse en RunningHub (ComfyUI en la nube), de modo que no se necesita GPU local. Su relevancia es, por tanto, la de un tutorial reproducible de un pipeline multimodal de generación de vídeo con avatar, no la de un modelo evaluable en benchmarks.
+El repositorio no redistribuye pesos ni entrena modelos: solo aporta el cableado de nodos, los ajustes y la documentación de los fallos encontrados. El tamaño del repositorio es de 0,0 GB, lo que confirma que únicamente contiene archivos de configuración, notas e imágenes de portada. Su relevancia es práctica: sirve como plantilla reproducible para pipelines de generación de vídeo con avatar parlante en ComfyUI, aunque depende completamente de pesos externos que el usuario debe descargar por su cuenta.
 
-Para desarrolladores e investigadores, este repositorio es útil como referencia de orquestación de un pipeline de talking-head (voz → animación → postproceso) en ComfyUI, pero no debe confundirse con un modelo propio de MiniMax: el nombre "MiniMax H3" del título no corresponde a ningún artefacto de pesos incluido ni documentado aquí.
+La licencia declarada del repositorio (grafos y notas) es Apache-2.0, mientras que los modelos referenciados se rigen por sus propias condiciones, que el autor no especifica.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | No disponible (el repositorio contiene workflows de ComfyUI, no un modelo) |
-| Parametros totales | No disponible |
+| Arquitectura | No es un modelo único: orquestación de MiniMax H3 (referencia-a-video), SeedVR2 (restauración), CosyVoice3 (voz) y Qwen3-VL 32B (codificador) mediante grafos ComfyUI |
+| Parametros totales | No disponible (depende de los modelos de terceros referenciados; el codificador Qwen3-VL declarado es de 32B) |
 | Parametros activos | No disponible |
 | Longitud de contexto | No disponible |
-| Tipos de cuantizacion | No disponible |
-| Idiomas soportados | Documentación del episodio en inglés; vídeos en inglés, japonés, coreano, portugués de Brasil y español |
-| Licencia | No disponible ("model licences remain with their respective authors") |
-| Formato de pesos | JSON de workflows de ComfyUI (no hay safetensors, GGUF ni binarios) |
+| Tipos de cuantizacion | No disponible como modelo; los grafos referencian variantes int8 (`int8_convrot`), fp16, fp32 y bf16 de los modelos externos |
+| Idiomas soportados | Inglés (en) y chino (zh), según las etiquetas del repositorio |
+| Licencia | Apache-2.0 para los contenidos del repositorio (grafos y notas); los pesos de terceros tienen sus propias licencias, no especificadas |
+| Formato de pesos | No aplica al repositorio (0,0 GB); los grafos referencian archivos `.safetensors` externos |
 
 ## Arquitectura y entrenamiento
 
-El repositorio no incluye arquitectura ni proceso de entrenamiento propios. Lo que contiene son cuatro archivos JSON exportados desde ComfyUI que definen grafos de nodos sobre modelos de terceros:
+El repositorio no entrena ningún modelo. Su "arquitectura" es un conjunto de cuatro grafos de nodos ComfyUI, de los cuales se analizaron nodo a nodo 4 archivos (79 nodos en total). La composición de nodos incluye `VAELoader` ×5, `MarkdownNote` ×4, `UNETLoader` ×3, `LoadAudio` ×3, `ComfySwitchNode` ×3 y `CLIPLoader` ×2, además de un nodo cargador de LoRA que permite intercambiar adaptadores sin recablear el grafo.
 
-| # | Archivo | Función |
-|---|---|---|
-| 1 | `视频高清修复与2K放大_SeedVR2.json` | Restauración de vídeo y reescalado a 2K con SeedVR2 |
-| 2 | `图像原声驱动数字人_OmniRef八步加速.json` | Digital human desde imagen + audio con sampler destilado OmniRef de 8 pasos |
-| 3 | `声音克隆与文字配音_CosyVoice3.json` | Clonación de voz y text-to-speech con CosyVoice3 |
-| 4 | `图像原声驱动数字人_Pika六步极速.json` | Digital human desde imagen + audio con ruta Pika de 6 pasos |
-
-La cadena de procesamiento descrita en el episodio es: (1) clonar la voz desde un clip de referencia corto con CosyVoice3 y generar la narración a partir de texto; (2) alimentar un retrato y la pista de audio a la ruta OmniRef de ocho pasos o a la ruta Pika de seis pasos, que animan boca, movimiento de cabeza y línea de mirada sin keyframing manual; (3) restaurar y reescalar el resultado a 2K con SeedVR2. El autor recomienda ejecutar ambas rutas de animación sobre la misma imagen y audio antes de decantarse por una: OmniRef sacrifica algo de velocidad a cambio de estabilidad, mientras que Pika es la ruta rápida de seis pasos.
-
-No se documentan datos de entrenamiento, número de tokens, composición del dataset ni técnicas de alineación (RLHF/DPO) para ninguno de los modelos referenciados. Tampoco se especifican innovaciones técnicas más allá de la mención a samplers destilados (8 pasos en OmniRef, 6 pasos en Pika) y a la restauración/upscaling de SeedVR2.
+Los grafos referencian ocho archivos de pesos por nombre exacto: `fasth3_omniref_8step_pruned_int8_convrot.safetensors`, `minimax_h3_audio_vae_fp32.safetensors`, `minimax_h3_ref2va_pruned_int8_convrot.safetensors`, `minimax_h3_video_vae_fp16.safetensors`, `pika_h3_flex_ref2va_v1_bf16.safetensors`, `qwen3vl_32b_minimax_h3_int8_convrot.safetensors`, `seedvr2_3b_int8_convrot.safetensors` y `seedvr2_ema_vae_fp16.safetensors`. No se documenta el entrenamiento de ninguno de ellos, ni datos de RLHF/DPO, ni innovaciones técnicas propias del autor.
 
 ## Capacidades
 
-- Generación de vídeo de avatar parlante (talking-head) a partir de una única imagen y una pista de audio, sin keyframing manual.
-- Animación de boca, movimiento de cabeza y línea de mirada sincronizados con el audio de entrada.
-- Clonación de voz a partir de un clip de referencia corto y síntesis de voz desde texto (CosyVoice3).
-- Restauración de vídeo y reescalado hasta 2K (SeedVR2).
-- Dos rutas de animación alternativas con distinto compromiso velocidad/estabilidad (OmniRef 8 pasos frente a Pika 6 pasos).
-- Ejecución en la nube mediante RunningHub, sin necesidad de GPU local.
-- No se documentan capacidades de tool calling, function calling, razonamiento multi-paso, matemáticas, código ni visión más allá del propio pipeline de vídeo.
+- Generación de vídeo de avatar parlante ("talking-head digital human") a partir de una imagen fija y una pista de audio.
+- Clonación de voz y texto-a-voz mediante CosyVoice3 (grafo dedicado de 4 nodos).
+- Restauración y escalado de vídeo hasta 2K mediante SeedVR2 (grafo de 23 nodos).
+- Ensamblaje de MP4 mediante VideoHelperSuite (`VHS_VideoCombine`) y exportación de audio.
+- Rutas de aceleración: variante OmniRef de 8 pasos y variante Pika de 6 pasos.
+- Intercambio de adaptadores LoRA sin recablear el grafo.
+- Soporte de entradas multimodales: una o más imágenes fijas, un vídeo fuente y una pista de audio.
+- No se documentan capacidades de tool calling, agentes, razonamiento multi-paso ni matemáticas.
 
 ## Casos de uso
 
-- Creación de vídeos de presentador virtual para formación online: se clona la voz del instructor con CosyVoice3, se genera la narración desde el guion y se anima un retrato con la ruta OmniRef u Pika para obtener un vídeo explicativo sin grabar cámara.
-- Prototipado rápido de avatares corporativos: partiendo de una foto de estudio y un audio pregrabado, el pipeline produce un talking-head listo para revisión en cuestión de minutos, útil para validar mensajes de marketing antes de invertir en producción.
-- Localización de contenido a varios idiomas: como el episodio se publica en inglés, japonés, coreano, portugués y español, el flujo de clonación de voz permite regenerar la narración en otro idioma manteniendo el timbre del locutor original.
-- Restauración y reescalado de material de archivo: el workflow de SeedVR2 puede aplicarse a vídeos antiguos o de baja resolución para llevarlos a 2K antes de reutilizarlos en un montaje.
-- Docencia y divulgación técnica: el repositorio sirve como ejemplo reproducible de orquestación de un pipeline multimodal en ComfyUI para cursos sobre generación de vídeo con IA.
-- Evaluación comparativa de rutas de animación: al incluir dos cadenas (OmniRef y Pika) sobre la misma entrada, permite medir en un caso concreto la diferencia de calidad y velocidad entre ambas antes de fijar una en producción.
-- Generación de contenido para redes sociales sin GPU: al ejecutarse en RunningHub, un creador sin hardware dedicado puede producir clips de avatar desde un portátil.
+- Creación de avatares parlantes para vídeo corporativo: a partir de una fotografía y un guion locutado, el grafo OmniRef de 8 pasos genera un vídeo sincronizado sin necesidad de rodaje.
+- Localización de contenido con clonación de voz: el grafo CosyVoice3 permite generar locuciones en inglés o chino y sustituir la pista de audio original manteniendo el hablante.
+- Restauración de material de archivo: el grafo SeedVR2 de 23 nodos escala y limpia vídeos existentes hasta 2K antes de reutilizarlos en producción.
+- Prototipado rápido de pipelines de vídeo generativo: los cuatro grafos sirven como plantilla reproducible en ComfyUI para equipos que quieran evaluar MiniMax H3 y SeedVR2 sin construir el cableado desde cero.
+- Generación de contenido formativo o educativo: un formador puede producir vídeos explicativos a partir de una imagen y un texto, reduciendo el coste de grabación.
+- Integración en flujos de postproducción: la salida MP4 vía VideoHelperSuite y la exportación de audio permiten encadenar los grafos con herramientas de edición convencionales.
+- Reproducción de experimentos: los grafos conservan el layout original y los ajustes tal como se ejecutaron, lo que facilita auditar qué configuración produjo cada resultado.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la información disponible. La model card no incluye métricas objetivas (FID, LSE-C, WER, MOS, latencia o throughput) para ninguno de los componentes del pipeline, y no se proporcionan comparaciones cuantitativas entre las rutas OmniRef y Pika más allá de la indicación cualitativa de que Pika es más rápida y OmniRef más estable.
+No se han publicado resultados de benchmarks en la informacion disponible. El propio repositorio declara explícitamente que no publica ninguna medición de tiempo de pared ("No wall-clock benchmark is published with this repository") y que el tiempo de ejecución depende de la GPU, la resolución, el número de pasos y la configuración de offload.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible. El repositorio no incluye pesos ni indica requisitos de memoria para los modelos referenciados (CosyVoice3, OmniRef, Pika, SeedVR2).
-- GPU recomendadas: no disponible. El autor no especifica hardware objetivo para ejecución local.
-- Ejecución en GPU de consumo: no confirmado. La model card indica que los cuatro workflows están pensados para RunningHub (ComfyUI en la nube) y que "no se necesita GPU local", lo que sugiere que la ejecución local requeriría instalar previamente los modelos referenciados en el entorno de ComfyUI.
-- Opciones de despliegue: ComfyUI (local, con los modelos instalados) o RunningHub (instancia en la nube con los modelos ya desplegados). No se mencionan vLLM, llama.cpp, Ollama ni TGI, que no aplican a este tipo de pipeline.
-- Latencia y throughput: no disponibles. Solo se indica de forma cualitativa que la ruta Pika de 6 pasos es más rápida que la de OmniRef de 8 pasos.
+- VRAM estimada para inferencia: no disponible. Depende de los modelos de terceros cargados simultáneamente (MiniMax H3, SeedVR2 3B, Qwen3-VL 32B y CosyVoice3); el codificador Qwen3-VL de 32B en int8 es el componente más pesado.
+- GPU recomendadas: no disponible en la documentación; el autor no especifica GPU de referencia.
+- Compatibilidad con GPU de consumo: no disponible. El uso de variantes int8 y fp16 sugiere que se pretende reducir huella, pero no hay datos confirmados.
+- Opciones de despliegue: ComfyUI (build reciente) con las extensiones ComfyUI-VideoHelperSuite, ComfyUI-SeedVR2 y ComfyMath / nodos de extracción JSON. No se mencionan vLLM, llama.cpp, Ollama ni TGI.
+- Latencia y throughput: no disponible.
 
 ## Comparativa con modelos similares
 
-No disponible. El repositorio no es un modelo con parámetros, contexto o licencia comparables a los de un LLM o un modelo generativo unitario, sino una colección de workflows sobre modelos de terceros. Los componentes que referencia (CosyVoice3 de Alibaba, SeedVR2 y Pika de ByteDance, OmniRef) pertenecen a categorías distintas (TTS/clonación de voz, restauración de vídeo, animación de retrato) y no se dispone en la información proporcionada de datos de parámetros, contexto ni rendimiento para establecer una comparación rigurosa.
+No disponible. El repositorio no es un modelo comparable a otros modelos de pesos; es una colección de grafos que orquestan modelos de terceros. No se han encontrado en la información proporcionada alternativas equivalentes de repositorios de workflows para digital human con las que establecer una comparación cuantitativa.
 
 ## Limitaciones y advertencias
 
-- El repositorio no contiene ningún modelo ni pesos: es únicamente un conjunto de archivos JSON de workflows de ComfyUI. No puede evaluarse como modelo en benchmarks ni desplegarse de forma autónoma.
-- Los JSON referencian modelos que deben estar instalados en el entorno de ComfyUI; en local, el usuario debe obtenerlos por su cuenta y verificar sus licencias.
-- La licencia del repositorio figura como "no disponible". La model card aclara que las licencias de los modelos subyacentes pertenecen a sus autores respectivos y deben comprobarse antes de cualquier uso comercial.
-- El repositorio no está afiliado, respaldado ni distribuido oficialmente por MiniMax, Alibaba (CosyVoice), ByteDance (SeedVR2/Pika) ni RunningHub, según el descargo de responsabilidad del autor.
-- El nombre "MiniMax H3" del título no corresponde a ningún artefacto de pesos incluido; puede inducir a confusión sobre la naturaleza del repositorio.
-- Los enlaces a RunningHub incluyen códigos de invitación y el README contiene enlaces de afiliado (88API) con posible comisión para el creador; conviene tenerlo en cuenta al evaluar las recomendaciones.
-- Los workflows son tutoriales, no un producto empaquetado: los parámetros de nodo (número de fotogramas, pasos de muestreo, resolución) corresponden al episodio y deben ajustarse al hardware propio.
-- No se documentan sesgos, tasas de alucinación ni limitaciones idiomáticas de los modelos subyacentes; al tratarse de generación de vídeo y voz, existen riesgos evidentes de suplantación de identidad y deepfakes que el repositorio no aborda.
-- Las fechas de creación (2026-11-12) y actualización (2026-12-10) del repositorio son posteriores a la verificación de enlaces indicada en la model card (2026-11-13), lo que conviene contrastar antes de asumir que las páginas de RunningHub siguen activas.
+- Los grafos resuelven los pesos por nombre exacto de archivo; si los archivos se renombran o se colocan en otra subcarpeta, los cargadores fallan de forma silenciosa o ruidosa según el nodo. Es la causa más común de fallo.
+- Los resultados dependen del hardware y de la versión de ComfyUI; un grafo que funciona en un build puede fallar en otro sin cambios en el JSON.
+- El repositorio no redistribuye pesos: el usuario debe obtener los ocho archivos `.safetensors` de terceros por su cuenta, y las licencias de esos pesos no están especificadas.
+- La licencia Apache-2.0 cubre únicamente los grafos y notas del repositorio, no los modelos referenciados.
+- El repositorio tiene 0 descargas y 0 likes en el momento de la consulta, sin señales de validación comunitaria.
+- El autor declara que no ha entrenado los modelos y no reclama autoría sobre ellos.
+- Riesgo de alucinación y sesgos: no evaluables, al no tratarse de un modelo de lenguaje propio.
+- El enlace de la plataforma 88API incluido en la model card es un enlace de afiliado con comisión declarada.
 
 ## Enlaces
 
 - Repositorio en Hugging Face: https://huggingface.co/AI-KSK/minimax-h3-digital-human-329
-- Mirror en ModelScope: https://modelscope.cn/models/Sunjian520/minimax-h3-digital-human-329
-- RunningHub · Restauración y upscale 2K con SeedVR2: https://www.runninghub.ai/post/2119389472021323777
-- RunningHub · Digital human OmniRef 8 pasos: https://www.runninghub.ai/post/2119390479195639809
-- RunningHub · Clonación de voz CosyVoice3: https://www.runninghub.ai/post/2119390483754557441
-- RunningHub · Digital human Pika 6 pasos: https://www.runninghub.ai/post/2119390488365547522
-- RunningHub · Página principal en China continental: https://www.runninghub.cn/post/2119383924827844609/
-- Civitai · CosyVoice3 Voice Clone + Text-to-Speech (Episode 329): https://civitai.com/models/3049304
-- Civitai · SeedVR2 Video Restoration + 2K Upscale (Episode 329): https://civitai.com/models/3049307
-- Civitai · Proyecto 3060524: https://civitai.com/models/3060524
-- Civitai · Proyecto 3060525: https://civitai.com/models/3060525
-- YouTube · Edición en inglés: https://www.youtube.com/watch?v=4qGqI3iaupg
-- YouTube · Edición en japonés: https://www.youtube.com/watch?v=UkalemrsMdw
-- YouTube · Edición en coreano: https://www.youtube.com/watch?v=L3LjcQdIJvM
-- YouTube · Edición en portugués de Brasil: https://www.youtube.com/watch?v=hMDlfJcam8w
-- YouTube · Edición en español: https://www.youtube.com/watch?v=x0g5o0QeQIA
-- YouTube · Enlace corto adicional: https://youtu.be/2cgAuD5c_vI
-- Bilibili · Vídeo original en chino: https://www.bilibili.com/video/BV1qTWJ6kEw3/
-- Colección de recursos del creador en Quark: https://pan.quark.cn/s/9ec095b95838
+- Tutorial en Bilibili (chino): https://www.bilibili.com/video/BV1qTWJ6kEw3/
+- Tutorial en YouTube: https://www.youtube.com/watch?v=2cgAuD5c_vI
+- Tutorial en YouTube: https://www.youtube.com/watch?v=4qGqI3iaupg
+- Copia ejecutable en RunningHub: https://www.runninghub.ai/post/2119383924827844609?inviteCode=rh-v1111
+- Copia ejecutable en RunningHub: https://www.runninghub.ai/post/2119389472021323777?inviteCode=rh-v1111
+- Copia ejecutable en RunningHub: https://www.runninghub.ai/post/2119390479195639809?inviteCode=rh-v1111
+- Copia ejecutable en RunningHub: https://www.runninghub.ai/post/2119390483754557441?inviteCode=rh-v1111
+- Copia ejecutable en RunningHub: https://www.runninghub.ai/post/2119390488365547522?inviteCode=rh-v1111
+- Paquete en Quark drive: https://pan.quark.cn/s/9ec095b95838
+- Espejo en ModelScope: https://modelscope.cn/models/Sunjian520/minimax-h3-digital-human-329
+- Civitai, CosyVoice3 Voice Clone + Text-to-Speech (Episode 329): https://civitai.com/models/3049304
+- Civitai, SeedVR2 Video Restoration + 2K Upscale (Episode 329): https://civitai.com/models/3049307
+- Plataforma 88API (enlace de afiliado): https://88api.ai/sign-up?aff=usx3

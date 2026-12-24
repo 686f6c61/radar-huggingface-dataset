@@ -2,99 +2,124 @@
 
 ## Resumen
 
-`gkiwi/open-solved-jepa-libero` es un repositorio de checkpoints entrenados y registros de validacion derivados de `vanwayplus/open_solved_jepa`, un modelo basado en la arquitectura JEPA (Joint Embedding Predictive Architecture) aplicado a robotica. El autor, gkiwi, publica dos variantes de pesos (`frame_align.pt` y `visual_intact.pt`) entrenadas sobre el conjunto de tareas LIBERO de 4 suites (40 tareas), un benchmark habitual para evaluar el aprendizaje de politicas y representaciones en manipulacion robotica.
+`gkiwi/open-solved-jepa-libero` es un repositorio de checkpoints entrenados y registros de evaluación derivados del proyecto `vanwayplus/open_solved_jepa`, evaluados sobre las cuatro suites de LIBERO (40 tareas de manipulación robótica). El modelo se enmarca en la familia de arquitecturas JEPA (Joint Embedding Predictive Architecture), orientadas a aprender representaciones latentes del entorno que permitan predecir acciones y dinámicas sin reconstruir píxeles explícitamente.
 
-El modelo no es un modelo de lenguaje generativo ni un VLM al uso: se trata de un checkpoint de investigacion orientado a la prediccion de acciones y representaciones visuales en entornos simulados de robotica. Su relevancia radica en que expone metricas de validacion detalladas (MAE de accion, alineamiento tangente, rango efectivo del encoder y del proyector, y ratio de energia temporal) que permiten comparar dos estrategias de entrenamiento sobre la misma base.
+El repositorio no contiene un modelo generativo de lenguaje ni un agente conversacional: es un artefacto de investigación del ámbito de la robótica y el aprendizaje de representaciones visuales. Incluye tres checkpoints de 62,5 MB cada uno, denominados `frame_align.pt`, `platonic_intact.pt` y `visual_intact.pt`, junto con métricas de validación y evaluación offline detalladas (MAE de acción, similitud coseno tangencial, CKA tangencial, rango efectivo de encoder y proyector, tasas de inversión contrafactual y escalado de adverbios no vistos).
 
-El repositorio ocupa aproximadamente 0,1 GB y contiene dos ficheros de 62,5 MB cada uno. No se proporciona informacion sobre licencia, idiomas, arquitectura detallada ni requisitos de despliegue.
+Su relevancia actual reside en que documenta de forma exhaustiva un conjunto de experimentos comparativos sobre representaciones de acciones en entornos robóticos simulados (LIBERO), con diferencias marcadas entre variantes: por ejemplo, `frame_align` alcanza un `retrieval_r1_all_suites` de 0,9375 mientras `visual_intact` obtiene 0,0, y `platonic_intact` exhibe una tasa de inversión motora media de 0,672 frente a 0,0 de `frame_align`. Todo ello lo convierte en material útil para investigadores que estudien codificación de acciones y alineamiento de espacios latentes en robótica.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | JEPA (Joint Embedding Predictive Architecture); detalles internos no disponibles |
-| Parametros totales | no disponible |
-| Parametros activos | no disponible (no es MoE) |
-| Longitud de contexto | no disponible |
-| Tipos de cuantizacion | no disponible |
-| Idiomas soportados | no disponible (modelo de robotica, no linguistico) |
-| Licencia | no disponible |
-| Formato de pesos | PyTorch (`frame_align.pt`, `visual_intact.pt`) |
+| Arquitectura | JEPA (Joint Embedding Predictive Architecture); detalles internos (encoder/proyector, backbone) no disponibles |
+| Parametros totales | No disponible |
+| Parametros activos | No aplica (no se indica que sea MoE) |
+| Longitud de contexto | No disponible |
+| Tipos de cuantizacion | No disponible (se distribuyen checkpoints PyTorch en precision nativa) |
+| Idiomas soportados | No disponible (modelo de robótica/visión, no de texto) |
+| Licencia | No disponible |
+| Formato de pesos | PyTorch (`frame_align.pt`, `platonic_intact.pt`, `visual_intact.pt`; 62,5 MB cada uno) |
+
+Otros datos relevantes del repositorio: tamaño total aproximado de 0,3 GB, librería `pytorch`, pipeline declarado `robotics`, etiquetas `jepa`, `robotics`, `libero`, `open_solved_jepa`. Creado el 15 de diciembre de 2026; última actualización el mismo día.
 
 ## Arquitectura y entrenamiento
 
-El modelo sigue la familia JEPA, una aproximacion de aprendizaje auto-supervisado que predice representaciones en un espacio latente en lugar de reconstruir pixeles. En el contexto de robotica y LIBERO, este tipo de arquitectura se emplea para aprender representaciones visuales utiles para la prediccion de acciones y la planificacion de politicas en tareas de manipulacion.
+La arquitectura corresponde a la familia JEPA, un enfoque de aprendizaje auto-supervisado que predice representaciones latentes de una vista o paso temporal a partir de otra, en lugar de reconstruir la entrada observada. En este contexto robótico, el modelo se evalua mediante métricas que examinan si el espacio latente del encoder y del proyector preserva la estructura de las acciones (mapeo entre representaciones visuales y comandos motores) en el benchmark LIBERO.
 
-Los checkpoints se entrenaron sobre 4 suites de LIBERO (40 tareas). Segun la model card, el entrenamiento de `frame_align` requirio 4382,1 s y el de `visual_intact` 4303,8 s. No se especifica el numero de tokens, la composicion del dataset, el uso de RLHF/DPO ni innovaciones tecnicas adicionales como decodificacion especulativa o atencion lineal. La diferencia entre ambas variantes parece residir en la estrategia de alineamiento temporal o visual aplicada durante el entrenamiento, reflejada en las metricas de validacion.
+El entrenamiento se realizó sobre las cuatro suites de LIBERO (40 tareas) durante aproximadamente 4.300 a 4.400 segundos por variante (`frame_align`: 4382,1 s; `platonic_intact`: 4379,6 s; `visual_intact`: 4303,8 s). No se documenta el número de tokens, episodios ni el régimen de datos en la model card. Las diferencias de diseño entre las tres variantes (`frame_align`, `platonic_intact`, `visual_intact`) apuntan a distintas estrategias de regularización o alineamiento de las representaciones latentes: `platonic_intact` congelaría o mantendría intacta la estructura del espacio platónico, `visual_intact` preservaría la representación visual, y `frame_align` alinearía fotogramas en el tiempo. Esta interpretación es inferida del nombre y de las métricas, no está confirmada explícitamente en la información disponible.
 
 ## Capacidades
 
-- Prediccion de acciones en entornos de robotica simulados (LIBERO).
-- Aprendizaje de representaciones visuales en espacio latente mediante JEPA.
-- Evaluacion de alineamiento tangente (`val_tangent_cos`, `val_tangent_cka`) entre representaciones.
-- Analisis de rango efectivo del encoder y del proyector (`encoder_eff_rank`, `projector_eff_rank`).
-- Medicion de ratio de energia temporal (`temporal_delta_energy_ratio`).
-- No soporta generacion de texto, codigo, matematicas, vision general, tool calling ni agentes conversacionales.
-- Capacidades multilingues: no aplicables.
-- Capacidades especiales: no disponibles mas alla de las metricas de validacion reportadas.
+- Representación visual y latente de escenas robóticas en LIBERO (cuatro suites, 40 tareas).
+- Predicción de acciones motoras a partir de representaciones, evaluada con `val_action_mae` entre 0,0367 y 0,0409 según variante.
+- Alineamiento entre espacio visual y espacio de acciones, medido con `val_tangent_cos` (rango 0,26 a 0,79) y `val_tangent_cka` (0,26 a 0,78).
+- Análisis de invarianza/inversión contrafactual de pares de acciones opuestas (encender/apagar, coger/dejar, empujar/tirar, meter/sacar, abrir/cerrar, izquierda/derecha): `frame_align` mantiene `overall_motor_reversal_rate` 0,0; `platonic_intact` alcanza 0,672.
+- Evaluación de generalización a adverbios no vistos (`unseen_adverb_scaling_accuracy`: 0,275 en `frame_align`, 0,1875 en `platonic_intact`; 160 ensayos).
+- Recuperación de identidad entre suites (`retrieval_r1_all_suites`: 0,9375 en `frame_align`, 0,91875 en `platonic_intact`, 0,0 en `visual_intact`).
+- No es un modelo de lenguaje: no tiene capacidades de generación de texto, tool calling ni agentes conversacionales.
 
 ## Casos de uso
 
-- Investigacion en representaciones latentes para robotica: los checkpoints permiten reproducir y comparar dos estrategias de entrenamiento (`frame_align` frente a `visual_intact`) sobre el mismo benchmark LIBERO, facilitando estudios de ablacion sobre alineamiento temporal y preservacion visual.
-- Evaluacion de politicas en LIBERO: el modelo puede emplearse como base para medir el error de prediccion de acciones (`val_action_mae`) en las 40 tareas de las 4 suites, sirviendo como referencia en experimentos de manipulacion simulada.
-- Analisis de colapso de representaciones: las metricas `encoder_eff_rank` y `projector_eff_rank` permiten diagnosticar si el encoder o el proyector estan colapsando durante el entrenamiento y ajustar hiperparametros en consecuencia.
-- Estudio de alineamiento tangente: `val_tangent_cos` y `val_tangent_cka` son utiles para investigar como la geometria del espacio latente cambia entre variantes de entrenamiento y su relacion con el rendimiento posterior en tareas de control.
-- Base para fine-tuning en robotica: al tratarse de checkpoints PyTorch de 62,5 MB, pueden cargarse como inicializacion en pipelines de entrenamiento de politicas o world models sobre LIBERO u otros entornos simulados.
-- Reproducibilidad de experimentos: los logs y metricas publicados permiten verificar resultados de `vanwayplus/open_solved_jepa` y comparar tiempos de entrenamiento y metricas de validacion entre configuraciones.
+- Investigación sobre representaciones de acciones en robótica: comparar cómo tres variantes de entrenamiento JEPA codifican pares de acciones opuestas y evaluar la calidad de la separación latente mediante CKA y coseno tangencial.
+- Reproducción de experimentos de LIBERO: utilizar los checkpoints para repetir las métricas publicadas (`alignment`, `counterfactual_reversal`, `unseen_adverb_scaling`) y validar resultados en un nuevo entorno.
+- Selección de variante para un pipeline robótico: `frame_align` es la opción con menor `val_action_mae` (0,0367) y nula inversión motora; `platonic_intact` muestra mayor coseno tangencial (0,7335 en offline) pero una tasa de inversión motora sustancial (0,672), lo que orienta la elección según el criterio (precisión de acción o preservación semántica).
+- Estudio de abstracción temporal: la métrica `temporal_delta_energy_ratio` (0,0103 en `platonic_intact`, 0,0447 en `visual_intact`, 0,0470 en `frame_align`) permite analizar cuánta energía representacional se concentra en cambios temporales frente a contenido estático.
+- Base para aprendizaje por transferencia en tareas robóticas: los checkpoints de 62,5 MB son ligeros y pueden servir como inicialización o congelados en tareas de manipulación relacionadas con LIBERO.
+- Análisis de sensibilidad a modificadores adverbiales: usar `unseen_adverb_scaling_accuracy` para estudiar si el modelo responde a cambios de velocidad ("rápido" frente a "lento") no presentes en entrenamiento.
+- Publicación y auditoría de investigación: los logs JSON incluidos en la model card permiten verificar reproducibilidad de las métricas declaradas por terceros.
 
 ## Benchmarks y rendimiento
 
-Metricas de validacion reportadas en la model card:
+El repositorio no proporciona resultados de benchmarks clásicos de NLP (MMLU, HumanEval, GSM8K). Publica métricas específicas de representación robótica sobre LIBERO. Se resumen a continuación.
 
-| Metrica | `frame_align` | `visual_intact` |
+| Metrica | frame_align | platonic_intact | visual_intact |
+|---|---|---|---|
+| `val_action_mae` (validacion) | 0,03670 | 0,03814 | 0,04087 |
+| `val_tangent_cos` (validacion) | 0,2612 | 0,7857 | 0,4533 |
+| `val_tangent_cka` (validacion) | 0,2889 | 0,7819 | 0,3611 |
+| `encoder_eff_rank` | 20,98 | 25,52 | 47,83 |
+| `projector_eff_rank` | 22,59 | 2,16 | 11,74 |
+| `temporal_delta_energy_ratio` | 0,0470 | 0,0103 | 0,0447 |
+| `val_tangent_cos` (offline) | 0,2659 | 0,7335 | 0,3314 |
+| `val_tangent_cka` (offline) | 0,2639 | 0,7238 | 0,1862 |
+| `retrieval_r1_all_suites` | 0,9375 | 0,9188 | 0,0 |
+| `retrieval_r1_libero_goal` | 1,0 | 1,0 | 0,0 |
+| `encoder_eff_rank` (offline) | 21,48 | 26,44 | 49,95 |
+| `projector_eff_rank` (offline) | 22,91 | 2,22 | 13,37 |
+| `overall_motor_reversal_rate` | 0,0 | 0,6722 | no disponible |
+| `overall_latent_reversal_rate` | 0,0 | 0,8333 | no disponible |
+| `unseen_adverb_scaling_accuracy` | 0,275 | 0,1875 | no disponible |
+
+Detalle de inversión contrafactual (n = 30 por categoría en cada variante):
+
+| Categoria | frame_align motor / latent | platonic_intact motor / latent |
 |---|---|---|
-| Tiempo de entrenamiento (s) | 4382,1 | 4303,8 |
-| `val_action_mae` | 0,0367 | 0,0409 |
-| `val_tangent_cos` | 0,2612 | 0,4533 |
-| `val_tangent_cka` | 0,2889 | 0,3611 |
-| `encoder_eff_rank` | 20,98 | 47,83 |
-| `projector_eff_rank` | 22,59 | 11,74 |
-| `temporal_delta_energy_ratio` | 0,0470 | 0,0447 |
-
-No se han publicado resultados de benchmarks estandar (MMLU, HumanEval, GSM8K, tasas de exito en LIBERO, etc.) en la informacion disponible. Las metricas anteriores corresponden a validacion interna del entrenamiento.
+| `turn_on_off` | 0,0 / 0,0 | 0,4 / 1,0 |
+| `pick_up_put_down` | 0,0 / 0,0 | 0,9333 / 1,0 |
+| `push_pull` | 0,0 / 0,0 | 0,9667 / 1,0 |
+| `put_in_take_out` | 0,0 / 0,0 | 0,9667 / 1,0 |
+| `open_close` | 0,0 / 0,0 | 0,0 / 0,0 |
+| `left_right` | 0,0 / 0,0 | 0,7667 / 1,0 |
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible; los checkpoints ocupan 62,5 MB cada uno, por lo que el peso en memoria es reducido, pero no se especifica el coste de activaciones ni el entorno de ejecucion.
-- GPU recomendadas: no disponibles.
-- Compatibilidad con GPU de consumo: no confirmada; por tamano de pesos es plausible en GPUs de consumo, pero no hay datos oficiales.
-- Opciones de despliegue: no se indican (no hay soporte documentado para vLLM, llama.cpp, Ollama ni TGI; el formato es PyTorch `.pt`).
-- Latencia y throughput estimados: no disponibles.
+- Tamaño de cada checkpoint: 62,5 MB. El repositorio completo ocupa aproximadamente 0,3 GB.
+- VRAM estimada: no disponible explícitamente; con pesos de 62,5 MB es presumible que la inferencia quepa en GPUs de consumo muy limitadas (por ejemplo, RTX 3060 o superiores) o incluso en CPU, aunque no se documenta la arquitectura interna ni el tamaño de entrada (resolución de imagen, número de frames).
+- GPU recomendadas: no disponible. Para reproducción de entrenamiento e inferencia completa sobre LIBERO lo razonable sería una GPU de gama media con al menos 8-12 GB, pero es una extrapolación no confirmada por el autor.
+- Opciones de despliegue: al ser checkpoints de PyTorch sin `config.json` de transformers, el despliegue depende del código de `vanwayplus/open_solved_jepa`. No se indican integraciones con vLLM, llama.cpp, Ollama ni TGI (no son aplicables a este tipo de modelo).
+- Latencia y throughput: no disponibles.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Rendimiento | Licencia | Disponibilidad |
-|---|---|---|---|---|---|
-| `gkiwi/open-solved-jepa-libero` | no disponible | no disponible | metricas de validacion internas (ver tabla) | no disponible | Hugging Face |
-| `vanwayplus/open_solved_jepa` | no disponible | no disponible | no disponible en la informacion proporcionada | no disponible | referenciado como origen |
-| Otros modelos JEPA para LIBERO | no disponible | no disponible | no disponible | no disponible | no disponible |
+No se han proporcionado modelos comparables en la información disponible. Como referencia cualitativa, el propio repositorio compara tres variantes de la misma familia JEPA sobre LIBERO (`frame_align`, `platonic_intact` y `visual_intact`), que actúan como alternativas internas: `frame_align` prioriza recuperación y ausencia de inversión motora, `platonic_intact` maximiza coseno tangencial y CKA pero con inversión contrafactual elevada, y `visual_intact` prioriza rango efectivo de encoder con recuperación nula.
 
-No se dispone de datos suficientes para establecer una comparativa cuantitativa con alternativas de la misma categoria.
+| Criterio | frame_align | platonic_intact | visual_intact |
+|---|---|---|---|
+| Maestria de accion (MAE, menor mejor) | 0,0367 | 0,0381 | 0,0409 |
+| Alineamiento tangencial (cos) | 0,266 | 0,734 | 0,331 |
+| Recuperacion R@1 (todas las suites) | 0,9375 | 0,9188 | 0,0 |
+| Inversion motora contrafactual | 0,0 | 0,6722 | no disponible |
+| Licencia | no disponible | no disponible | no disponible |
+| Tamaño del checkpoint | 62,5 MB | 62,5 MB | 62,5 MB |
 
 ## Limitaciones y advertencias
 
-- Licencia no especificada: no se puede confirmar el uso comercial ni la redistribucion de los checkpoints.
-- Modelo de investigacion sin documentacion de despliegue en produccion.
-- No es un modelo de lenguaje: no soporta generacion de texto, codigo ni conversacion.
-- Las metricas de validacion son internas y no equivalen a tasas de exito en tareas LIBERO.
-- No se especifica la composicion del dataset de entrenamiento ni posibles sesgos en las tareas de LIBERO.
-- Riesgo de sobreajuste a las 40 tareas de LIBERO: no hay evidencia de generalizacion a otros entornos.
-- No se indican requisitos de hardware ni versiones de dependencias para cargar los `.pt`.
-- La diferencia entre `frame_align` y `visual_intact` no esta documentada en detalle; solo se infiere por las metricas.
-- No hay informacion sobre reproducibilidad exacta del entorno de entrenamiento.
+- Licencia no disponible: no se especifica si el uso comercial está permitido; cualquier uso en producción requiere contactar con el autor antes.
+- El repositorio no documenta la arquitectura interna, los datos de entrenamiento completos ni los hiperparámetros; sin acceso al código de `vanwayplus/open_solved_jepa` no es posible reproducir el entrenamiento.
+- Las métricas publicadas son internas del proyecto y no están contrastadas con estándares externos; conviene tratarlas como informativas.
+- `platonic_intact` presenta una tasa de inversión motora y latente muy elevada (0,672 y 0,833), lo que indica que el modelo no discrimina correctamente acciones opuestas en varias categorías.
+- `visual_intact` obtiene `retrieval_r1_all_suites` de 0,0, lo que sugiere incapacidad de recuperar identidad entre suites; no es adecuado para tareas de reconocimiento cruzado.
+- El escalado de adverbios no vistos (`unseen_adverb_scaling_accuracy`) es bajo en todas las variantes (0,275 en `frame_align`, 0,1875 en `platonic_intact`), lo que limita la generalización a modificaciones de velocidad no vistas.
+- El repositorio tiene 0 descargas y 0 "likes" en el momento de la consulta; no existe validación de la comunidad.
+- Es un modelo de robótica simulado (LIBERO/MuJoCo); no se documenta rendimiento en robots reales.
+- El repositorio incluye solo checkpoints y logs; no se incluye código de inferencia ni scripts de evaluación, por lo que el uso requiere obtener el pipeline original.
+- No dispone de capacidades de lenguaje, tool calling ni razonamiento multi-paso; no debe considerarse un "modelo de IA general".
 
 ## Enlaces
 
-- Hugging Face: https://huggingface.co/gkiwi/open-solved-jepa-libero
-- Repositorio origen referenciado en la model card: `vanwayplus/open_solved_jepa` (no se proporciona URL directa en la informacion disponible)
-- No se han encontrado papers, blogs, repositorios adicionales ni demos en la informacion proporcionada.
+- Repositorio en Hugging Face: https://huggingface.co/gkiwi/open-solved-jepa-libero
+- Proyecto base mencionado en la model card: `vanwayplus/open_solved_jepa` (repositorio referenciado, sin URL directa proporcionada; presumiblemente en Hugging Face).
+- Benchmark LIBERO: no se proporciona URL en la información disponible.
+- Paper de JEPA: no se proporciona URL en la información disponible.
+- Demos y blogs: no disponibles.

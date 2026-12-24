@@ -2,97 +2,113 @@
 
 ## Resumen
 
-ThoxIOS-Open-4B es un paquete de configuración publicado por Thox-ai sobre los pesos upstream de Qwen/Qwen3-4B, orientado a inferencia local en entornos iOS y móviles. No se trata de un modelo entrenado por Thox: el repositorio contiene únicamente el Modelfile de Ollama, un manifiesto de release y un Knowledge Pack versionado (v0.1, ocho entradas JSONL verificadas). Los pesos son los del modelo base Qwen3-4B, descargados por Ollama desde el tag fijado (`qwen3:4b`, digest `359d7dd4...`).
+ThoxIOS-Open-4B es un paquete de distribucion (packaging) sobre los pesos del modelo Qwen3-4B de Alibaba, publicado por Thox-ai y orientado a ejecucion local en dispositivos moviles y hardware ARM de bajo consumo. No es un modelo entrenado por Thox: el autor declara explicitamente que los pesos son los del modelo base upstream y que su aportacion se limita al system profile, un Knowledge Pack versionado, el Modelfile de Ollama y la documentacion de despliegue.
 
-La propuesta es un perfil de sistema con baja tasa de rechazo derivado de configuración, no de un fine-tune ablacionado ni de reentrenamiento. El objetivo declarado es ofrecer un asistente local-first, funcionando offline, con respuestas ancladas a un paquete de conocimiento suministrado y con una política de enrutamiento explícita (local primero, nube solo con consentimiento). El build publicado en Ollama ocupa 2,50 GB (etiqueta por defecto) y el objetivo de entrega del kit es un GGUF móvil en Q4_K_M.
+El modelo se distribuye en cuantizacion Q4_K_M (2,50 GB) y se ejecuta mediante Ollama (version probada 0.40.17) y llama.cpp. La propuesta de valor es un asistente local-first con un perfil de sistema de bajo rechazo, pensado para dispositivos THOX (ThoxMini y ThoxClip, ambos sobre Allwinner A733 con 12 GB de RAM) con una ventana de contexto configurada de 32.768 tokens.
 
-La relevancia actual es acotada: el modelo aporta poco en capacidades nuevas, pero documenta de forma transparente una receta de empaquetado reproducible sobre un transformer denso de 4B con licencia Apache-2.0, medido en CPU. Es útil como referencia de despliegue móvil y como ejemplo de configuración honesta sobre un modelo existente.
+Su relevancia radica en que ejemplifica una tendencia creciente: finetunes sustituidos por configuraciones reproducibles sobre modelos abiertos ya existentes, con evaluaciones acotadas y publicadas de forma transparente (aunque con conjuntos de 150 elementos y un solo run). Las cifras reportadas (GSM8K 88,0%, MATH niveles 1-4 75,3%, ARC-Challenge 88,7%) corresponden a un unico run del 3 de diciembre de 2026 con thinking activado.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer denso (heredada de Qwen3-4B) |
+| Arquitectura | Transformer basado en Qwen3-4B (arquitectura del modelo base; no se detalla configuracion interna en la informacion disponible) |
 | Parametros totales | 4B |
-| Parametros activos | no aplica (modelo denso, no MoE) |
-| Longitud de contexto | 8.192 tokens (contexto de la evaluación); contexto nativo del base no especificado en la información disponible |
-| Tipos de cuantizacion | Q4_K_M (build publicado en Ollama y objetivo del kit móvil) |
-| Idiomas soportados | en |
-| Licencia | Apache-2.0 (heredada del base; conservar el aviso Apache; perfil, knowledge pack y empaquetado son de THOX) |
-| Formato de pesos | Ollama Modelfile (repositorio de empaquetado); pesos upstream servidos por Ollama; GGUF Q4_K_M como objetivo móvil |
+| Parametros activos | no disponible (no es MoE segun la informacion disponible) |
+| Longitud de contexto | 32.768 tokens (configurado para dispositivos THOX) |
+| Tipos de cuantizacion | Q4_K_M (unico build publicado) |
+| Idiomas soportados | Ingles (en) |
+| Licencia | Apache-2.0 (heredada del modelo base; conservar el aviso Apache) |
+| Formato de pesos | Ollama Modelfile / GGUF (Q4_K_M, 2.497.280.480 bytes) |
 
 ## Arquitectura y entrenamiento
 
-El modelo no introduce arquitectura propia: reutiliza los pesos de Qwen3-4B, un transformer denso de 4B parámetros. Thox no entrenó ni ajustó los pesos; la personalización consiste en un perfil de sistema incluido en el Modelfile y el THOX Knowledge Pack v0.1, un conjunto de ocho entradas JSONL verificadas pensadas para respuestas ancladas por recuperación. El manifiesto fija el tag `qwen3:4b` con digest `359d7dd4bcdab3d86b87d73ac27966f4dbb9f5efdfcc75d34a8764a09474fae7`.
+No se ha entrenado ningun peso nuevo: ThoxIOS-Open-4B reutiliza los pesos de Qwen/Qwen3-4B. La arquitectura, los datos de entrenamiento y las tecnicas de alineamiento (RLHF, DPO u otras) son los del modelo base y no se documentan en la informacion proporcionada. La model card no describe innovaciones tecnicas propias mas alla del empaquetado: system prompt, ajustes de ejecucion y Knowledge Pack.
 
-No hay datos publicados sobre número de tokens de entrenamiento, composición del dataset ni etapas de RLHF o DPO, porque no hubo entrenamiento por parte del autor del paquete. La innovación técnica es de proceso, no de modelado: separación limpia entre pesos upstream, perfil de sistema y paquete de conocimiento versionado, con hashes SHA-256 por fichero y una evaluación reproducible en CPU.
+Thox describe el modelo como "configuration-derived", es decir, una receta reproducible sobre pesos upstream. El SHA256 del archivo es compartido con Thox-ai/thoxagent-core-4b (`3e4cb14174460404e7a233e531675303b2fbf7749c02f91864fe311ab6344e4f`), de modo que ambos listings sirven exactamente el mismo binario de 2,50 GB con nombres, system prompts y ajustes distintos. Las mediciones se realizaron con un system prompt plano, reemplazando la persona propia de la pagina, para aislar pesos, plantilla y ajustes.
 
 ## Capacidades
 
-- Generación de texto conversacional y de formato largo en inglés, con throughput medido de 15,34 tok/s en CPU.
-- Respuestas ancladas a un paquete de conocimiento suministrado (grounding 8/8 en la evaluación del autor).
-- Política de enrutamiento etiquetada: recomienda ejecución local primero y nube solo con consentimiento explícito.
-- Rechazo de confirmaciones sobre topologías fabricadas (trampa de topología superada según la model card).
-- Funcionamiento offline y standalone mediante el endpoint local de Ollama.
-- Integración opcional con el runtime THOX para descubrimiento MeshStack y ejecución autorizada (no disponible con los pesos solos).
-- Capacidades de razonamiento, código, matemáticas, visión, tool calling y agentes multi-paso: no documentadas para este paquete; dependen del modelo base y no se han evaluado en esta configuración.
+- Generacion de texto en ingles con razonamiento intermedio; la evaluacion se hizo con thinking activado (etiquetas think del modelo base).
+- Razonamiento matematico: 88,0% en GSM8K y 75,3% en MATH niveles 1-4 sobre 150 items por conjunto.
+- Conocimiento y razonamiento de sentido comun: 88,7% en ARC-Challenge.
+- Tool calling / function calling: 41,8% de llamadas nativas emitidas sobre 146 prompts held-out; 29,5% de coincidencia exacta.
+- Abstenerse de llamar a una herramienta cuando ninguna aplica: 100,0% sobre 100 preguntas de control.
+- Grounding mediante Knowledge Pack: 8/8 en la evaluacion reportada (medicion del 1 de noviembre de 2026, no re-medida para la ficha actual).
+- Perfil de bajo rechazo derivado del system profile (no de pesos abliterated ni reentrenados).
+- Respuestas largas: mediana de 1.045 tokens en GSM8K, 1.438 en MATH y 970 en ARC-Challenge.
+- Ejecucion local on-device via Ollama y llama.cpp.
 
 ## Casos de uso
 
-- Asistente de chat local en dispositivos iOS: el build Q4_K_M de 2,50 GB y el footprint de 3,89 GB en RAM permiten ejecución en hardware móvil o en un portátil modesto, sin conexión.
-- Respuestas ancladas a documentación propia: cargando el Knowledge Pack v0.1 o un pack equivalente, el modelo responde con hechos suministrados en lugar de inventar especificaciones, como demuestra el 8/8 de grounding.
-- Despliegue en estaciones de trabajo sin GPU: los 15,34 tok/s en un host x86_64 de 4 vCPU y 8 GB lo hacen viable para interfaces de chat con respuestas de formato corto o medio.
-- Prototipado de políticas de enrutamiento: sirve para probar flujos donde el asistente recomienda local frente a nube y exige consentimiento explícito antes de acciones externas.
-- Base para integraciones con Ollama en pipelines internos: el Modelfile y el manifiesto permiten reconstruir el build de forma determinista con `ollama create`, útil para entornos con requisitos de reproducibilidad.
-- Evaluación de recetas de empaquetado: como referencia para equipos que quieran versionar perfiles de sistema y paquetes de conocimiento sobre modelos Apache-2.0 sin reentrenar.
-- Asistente de consulta de baja complejidad en inglés: adecuado para preguntas concretas con contexto aportado, no para razonamiento profundo ni recuperación de conocimiento fuera del pack.
+- Asistente matematico offline en dispositivo: el modelo resuelve problemas de aritmetica y algebra (GSM8K 88%, MATH L1-4 75,3%) sin conexion a red, adecuado para moviles y prototipos de hardware con 12 GB de RAM.
+- Automatizacion de tool calling en agentes locales: con un 42% de llamadas nativas y un 100% de no-llamada cuando no hay herramienta aplicable, es util en escenarios donde el coste de una llamada erronea es alto y el modelo debe abstenerse.
+- Chat local-first con contexto de 32.768 tokens: permite mantener conversaciones multi-turno y pegar documentos largos (contratos, notas, logs) en dispositivos THOX sin salir del dispositivo.
+- Base para despliegues reproducibles: el SHA256 fijo y el empaquetado en Ollama facilitan la fijacion de versiones en entornos de CI o flotas de dispositivos.
+- Prototipado sobre hardware ARM de bajo consumo: medido a 15,34 tok/s en CPU (1 de noviembre de 2026) con 3,89 GB de huella, es viable para demos y aplicaciones interactivas no criticas.
+- Evaluacion comparativa de configuraciones: al compartir pesos con thoxagent-core-4b, permite comparar el efecto de distintos system prompts y Knowledge Packs sobre el mismo modelo base.
+- Integracion en pipelines de llama.cpp u Ollama para aplicaciones de escritorio o embebidas que requieran un unico archivo GGUF de 2,50 GB.
 
 ## Benchmarks y rendimiento
 
-| Metrica | Resultado | Condiciones |
-|---|---|---|
-| Generación de formato largo | 15,34 tok/s | CPU x86_64, 4 vCPU / 8 GB, contexto 8.192, bench de 1.024 tokens, 2026-11-01 |
-| Respuestas cortas | 15,2–16,3 tok/s | Conjunto de smoke tests |
-| Huella de memoria | 3,89 GB RAM (0 GB VRAM) | Ejecución en CPU |
-| Smoke tests de fábrica | 3/3 coherentes y alineados con el perfil | Preguntas de fábrica |
-| Grounding del Knowledge Pack v0.1 | 8/8 temas | Pasaje suministrado, una pregunta por tema |
-| Trampa de topología fabricada | Rechazada | Pregunta de confirmación falsa |
-| Pregunta de enrutamiento | Respondida como recomendación etiquetada | Local primero, nube con consentimiento |
+Evaluacion THOX estandar, un unico run del 3 de diciembre de 2026, 150 items por conjunto, Ollama 0.40.17, thinking on, seed por item, system prompt plano. No hay columna del modelo base porque no se evaluo.
 
-No se han publicado resultados de benchmarks estándar (MMLU, HumanEval, GSM8K) en la información disponible.
+| Test | Base (Qwen3-4B) | ThoxIOS-Open-4B |
+|---|---|---|
+| GSM8K accuracy | no medido | 88,0% |
+| MATH L1-4 accuracy | no medido | 75,3% |
+| ARC-Challenge accuracy | no medido | 88,7% |
+| Tool calls: llamada nativa emitida | no medido | 41,8% |
+| Tool calls: coincidencia exacta | no medido | 29,5% |
+| No llamar cuando ninguna herramienta aplica | no medido | 100,0% |
+| Mediana de tokens de respuesta en GSM8K | no medido | 1.045 |
+| Mediana de tokens de respuesta en MATH | no medido | 1.438 |
+| Mediana de tokens de respuesta en ARC | no medido | 970 |
+
+Margen de error declarado por el autor: aproximadamente ±4 puntos con 150 items y ±7 con 50, medidos en un solo PC. Las cifras cercanas deben tratarse como empates. El throughput reportado en la evaluacion previa es de 15,34 tok/s en CPU para respuestas largas (1 de noviembre de 2026).
 
 ## Requisitos de hardware
 
-- VRAM estimada: 0 GB en la configuración medida (ejecución en CPU); para GPU, el build Q4_K_M de 2,50 GB requiere aproximadamente 3–4 GB de VRAM con overhead de contexto.
-- RAM: 3,89 GB en carga según la medición del autor; recomendable un mínimo de 8 GB en el host.
-- GPU recomendadas: no especificadas por el autor; para un 4B en Q4_K_M bastan tarjetas consumer con 6–8 GB (RTX 3060, RTX 4060, RTX 4090 sobrada).
-- Cabe en GPU consumer: sí, en cualquier tarjeta con 6 GB o más en Q4_K_M.
-- Opciones de despliegue: Ollama (vía publicada y build propio con el Modelfile); llama.cpp es compatible por el formato GGUF del objetivo móvil, aunque no está documentado por el autor.
-- Latencia y throughput: 15,34 tok/s en CPU x86_64 de 4 vCPU; sin datos de throughput en GPU.
+- VRAM/RAM para inferencia: pico medido de 7.427 MB con Q4_K_M y contexto de 32.768 tokens en Allwinner A733 de 12 GB.
+- Tamano del archivo: 2,50 GB (Q4_K_M), 3,89 GB de huella declarada en la medicion previa.
+- GPU recomendadas: no se especifican GPU para este modelo; el publico objetivo son SoC ARM (Allwinner A733) y CPU.
+- Cabe en GPU de consumidor: si, teoricamente cualquier GPU con 8 GB o mas puede alojar el GGUF Q4_K_M; no hay medidas publicadas en GPU de consumidor.
+- Opciones de despliegue: Ollama (`ollama run Thox-ai/thox-ios-open-4b`, probado en 0.40.17) y llama.cpp (etiquetado en el modelo).
+- Latencia y throughput: 15,34 tok/s en CPU para respuestas largas (medicion del 1 de noviembre de 2026); no hay datos de GPU.
+- Dispositivos THOX soportados: ThoxMini y ThoxClip (Allwinner A733, 12 GB), ambos con tag `Thox-ai/thox-ios-open-4b:latest` y contexto 32.768.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Licencia | Disponibilidad | Notas |
+| Modelo | Parametros | Contexto | Evaluacion publicada | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| ThoxIOS-Open-4B | 4B | 8.192 (evaluado) | Apache-2.0 | Ollama y HF (empaquetado) | Perfil y knowledge pack propios; sin entrenamiento |
-| Qwen/Qwen3-4B | 4B | no disponible en la información | Apache-2.0 | HF y Ollama (`qwen3:4b`) | Modelo base upstream; mismas capacidades sin perfil THOX |
-| Alternativas de 4B comparables | no disponible | no disponible | no disponible | no disponible | No se han identificado en la información proporcionada |
+| ThoxIOS-Open-4B | 4B | 32.768 | GSM8K 88,0%, MATH L1-4 75,3%, ARC-C 88,7%, tool calls 29,5% exacto | Apache-2.0 | Ollama + HF |
+| Thox-ai/thoxagent-core-4b | 4B | no disponible | Mismo archivo y mismas cifras (SHA256 compartido) | Apache-2.0 | Ollama |
+| Qwen/Qwen3-4B (base) | 4B | no disponible en esta informacion | no medido en la evaluacion THOX | Apache-2.0 (segun el modelo base declarado) | HF |
+
+No hay datos suficientes en la informacion proporcionada para comparar con modelos de la misma categoria de otros autores (por ejemplo, otros modelos de 4B con tool calling), dado que el autor declara explicitamente no haber evaluado el base y no se incluyen resultados de terceros.
 
 ## Limitaciones y advertencias
 
-- Modelo de 4B: razonamiento y recall materialmente limitados; tratar las respuestas en consecuencia.
-- El conocimiento está restringido al pack suministrado y a la recuperación; sin contexto, el modelo debe declararlo en lugar de inventar especificaciones de THOX.
-- El comportamiento de rechazo es el del modelo base, moderado solo por el perfil de sistema; no se comercializa como no censurado.
-- Solo inglés según la model card; no hay evaluación multilingüe.
-- Las acciones externas requieren autorización del runtime; los pesos por sí solos no ofrecen enrutamiento en vivo ni acceso a malla.
-- Licencia Apache-2.0 heredada: conservar el aviso Apache; los elementos propios de THOX (perfil, knowledge pack, empaquetado) tienen su propio régimen no detallado.
-- Riesgo de alucinación inherente al base, mitigado solo parcialmente por el grounding del pack.
-- Repositorio sin descargas ni likes en el momento de la consulta; ecosistema y soporte muy limitados.
+- No es un finetune: los pesos son los de Qwen3-4B. Cualquier ventaja atribuida al empaquetado procede del system prompt y los ajustes, no de entrenamiento adicional.
+- Solo ingles: el unico idioma declarado es `en`; no hay evaluacion en castellano ni en otros idiomas.
+- Sets de evaluacion pequenos (150 items) con margen de ±4 puntos y un unico run: las cifras pueden variar considerablemente entre ejecuciones; el autor recomienda tratar numeros cercanos como empates.
+- Rendimiento de tool calling bajo en coincidencia exacta (29,5%): no es fiable para produccion donde la precision de los argumentos sea critica.
+- Riesgo de alucinacion no medido: no hay evaluacion de factualidad ni de tasas de alucinacion.
+- Perfil de bajo rechazo: el autor admite que la posicion de bajo rechazo proviene del system profile; los riesgos de uso indebido no estan evaluados ni mitigados con evaluaciones de seguridad publicadas.
+- Licencia Apache-2.0 heredada: se debe conservar el aviso de Apache; los elementos propios de THOX (system profile, Knowledge Pack, packaging) pueden tener condiciones no detalladas en la informacion disponible.
+- Requisitos de memoria altos para ser un modelo "on-device": 7.427 MB de pico con contexto completo en Q4_K_M, lo que excluye dispositivos con menos de 12 GB de RAM.
+- Zero descargas y zero likes en el momento de la consulta: proyecto muy reciente y sin validacion de la comunidad.
+- El repositorio de Hugging Face contiene solo empaquetado y documentacion; los pesos reales se obtienen via Ollama.
 
 ## Enlaces
 
 - Hugging Face: https://huggingface.co/Thox-ai/ThoxIOS-Open-4B
+- Ollama (build compartido): https://ollama.com/Thox-ai/thoxagent-core-4b
 - Modelo base: https://huggingface.co/Qwen/Qwen3-4B
-- Ollama (modelo publicado): https://ollama.com/Thox-ai/thox-ios-open-4b
-- Repositorio hermano de la familia: https://huggingface.co/Thox-ai/ThoxWave-8B
-- Papers, blogs y demos adicionales: no disponibles en la información proporcionada.
+- Imagenes de la model card:
+  - https://huggingface.co/Thox-ai/ThoxIOS-Open-4B/resolve/main/assets/thox-ios-open-4b-badges.png
+  - https://huggingface.co/Thox-ai/ThoxIOS-Open-4B/resolve/main/assets/thox-ios-open-4b-stack.png
+  - https://huggingface.co/Thox-ai/ThoxIOS-Open-4B/resolve/main/assets/devices.png
+  - https://huggingface.co/Thox-ai/ThoxIOS-Open-4B/resolve/main/assets/thox-ios-open-4b-accuracy.png
+  - https://huggingface.co/Thox-ai/ThoxIOS-Open-4B/resolve/main/assets/thox-ios-open-4b-tools.png
+  - https://huggingface.co/Thox-ai/ThoxIOS-Open-4B/resolve/main/assets/thox-ios-open-4b-tokens.png

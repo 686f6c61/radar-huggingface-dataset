@@ -2,89 +2,104 @@
 
 ## Resumen
 
-El repositorio AI-KSK/ksk-video-173-comfyui-workflows no es un modelo de pesos en sentido estricto, sino un paquete de material didactico publicado por el usuario AI-KSK en Hugging Face. Contiene el README de un tutorial en ingles sobre el uso de un Adapter LoRA para LTX-2 en tareas de image-to-video, orientado a flujos de trabajo de ComfyUI. El repositorio declara un tamano de 0.0 GB y no incluye JSON de workflows, pesos ni portadas; el grafo se distribuye a traves de la pagina del episodio y de RunningHub.
+AI-KSK/ksk-video-173-comfyui-workflows no es un modelo de pesos, sino un repositorio de flujos de trabajo (workflows) de ComfyUI para el episodio 173 de la serie de tutoriales AI-KSK. Está orientado a la generación de vídeo a partir de imagen (image-to-video) con la familia LTX-2, una pila de vídeo de 19.000 millones de parámetros con codificador de texto Gemma-3, y en concreto a validar una actualización de Adapter LoRA destinada a corregir un fallo conocido: cuando el movimiento descrito en el prompt es demasiado débil, LTX-2 tiende a producir clips casi estáticos. El autor afirma que el adaptador mejora la consistencia, la coherencia del movimiento y la generalización.
 
-El objetivo declarado del tutorial es resolver un fallo conocido de LTX-2 image-to-video: cuando el movimiento descrito en el prompt es debil, el modelo genera clips practicamente estaticos. El Adapter LoRA presentado busca corregir ese comportamiento y mejorar la consistencia, la coherencia del movimiento y la generalizacion, con dos grafos a 60 fps y 1080p (uno de calidad completa y otro destilado). La model card incluye una tabla de parametros extraida del JSON de los workflows, con nombres de ficheros de UNET, CLIP, VAE y LoRA, asi como tamanos latentes y pasos de muestreo.
+El repositorio no redistribuye pesos ni reclama autoría sobre los modelos: lo que aporta es el cableado de nodos, los ajustes y la documentación de lo que falló. Incluye dos grafos JSON de 54 nodos cada uno (108 en total) que sugieren dos rutas de generación a 60 fps y 1080p, con carga de tres LoRA, sincronización labial guiada por audio, repintado con máscara, keyframing de primer y último fotograma y ensamblado de MP4 mediante VideoHelperSuite.
 
-Por su naturaleza, esta ficha describe el contenido del repositorio y las especificaciones que el autor hace publicas sobre el pipeline LTX-2 y sus LoRAs asociadas. No se trata de un modelo entrenado por AI-KSK ni de un checkpoint distribuido en este repositorio, por lo que muchos campos tecnicos (parametros totales del modelo base, licencia exacta, benchmarks) no estan disponibles en la informacion proporcionada.
+Su relevancia es acotada pero práctica: sirve como reproducción auditable de una configuración concreta de image-to-video en ComfyUI, con siete imágenes de portada extraídas de la ejecución registrada en lugar de material de archivo. El tamaño del repositorio es de 0,0 GB y no consta ningún benchmark de tiempo de pared publicado.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | no disponible (el repositorio es un tutorial y tabla de parametros; el modelo base referenciado es LTX-2, familia de generacion de video) |
-| Parametros totales | no disponible (el nombre de fichero del UNET sugiere "19b" para el modelo base LTX-2, dato no confirmado en la informacion) |
+| Arquitectura | Grafo de nodos ComfyUI sobre LTX-2 (pila de vídeo de 19B con codificador de texto Gemma-3) |
+| Parametros totales | 19B (LTX-2, referenciado, no redistribuido); el repositorio en sí no contiene pesos |
 | Parametros activos | no disponible |
-| Longitud de contexto | no disponible (no aplica a un pipeline image-to-video; el clip de referencia es de 97 frames) |
-| Tipos de cuantizacion | fp8 (ficheros `ltx-2-19b-dev-fp8_transformer_only.safetensors` y `gemma_3_12B_it_fp8_e4m3fn.safetensors`); bf16 en VAE, embeddings y LoRAs |
+| Longitud de contexto | no disponible (dependiente del codificador Gemma-3 y del grafo) |
+| Tipos de cuantizacion | fp8 (e4m3fn) y bf16 en los archivos referenciados |
 | Idiomas soportados | en |
-| Licencia | other |
-| Formato de pesos | safetensors (referenciados en la tabla de parametros; el repositorio no incluye pesos) |
+| Licencia | other (contenidos del repo: Apache-2.0 según el autor; pesos de terceros con sus propios términos) |
+| Formato de pesos | safetensors (no redistribuidos) |
 
 ## Arquitectura y entrenamiento
 
-El repositorio no entrena ni publica un modelo propio. El material describe un pipeline de image-to-video sobre LTX-2 en ComfyUI, con dos grafos de 54 nodos cada uno. El grafo de calidad (no destilado) carga el UNET `ltx-2-19b-dev-fp8_transformer_only.safetensors`, un doble CLIP compuesto por `gemma_3_12B_it_fp8_e4m3fn.safetensors` y `ltx-2-19b-embeddings_connector_bf16.safetensors`, y el VAE `LTX2_video_vae_bf16.safetensors`. Emplea un latente de 768x512 con 97 frames y batch 1, 25 pasos de muestreo y una pasada de upscale 2x con un modelo acelerado. Aplica dos LoRAs: `ltx-2-19b-distilled-lora_resized_dynamic_fro09_avg_rank_175_bf16.safetensors` a escala 0.6 y `LTX-2-Image2Vid-Adapter.safetensors` a escala 1.
+El repositorio no entrena modelos. Los dos grafos JSON (`ltx2_i2v去蒸馏图到视频一致性60帧1080p.json` y `ltx2_i2v蒸馏图到视频一致性60帧1080p.json`, 54 nodos cada uno) se apoyan en LTX-2, la pila de vídeo de 19B con codificador de texto Gemma-3. La composición de nodos documentada es: MarkdownNote ×8, INTConstant ×6, KSamplerSelect ×4, CLIPTextEncode ×4, SamplerCustomAdvanced ×4 y LTXVSeparateAVLatent ×4, además de tres nodos de carga de LoRA que permiten intercambiar adaptadores sin recablear el grafo.
 
-El grafo destilado (etiquetado V6.2) usa el UNET `ltx2-phr00tmerge-nsfw-v62.safetensors`, el mismo doble CLIP y VAE, un BasicScheduler con 8 pasos, scheduler simple y denoise 1, y el mismo latente de 768x512 con 97 frames. En este caso el adapter ya esta fusionado y el slot de LoRA debe quedar vacio. El autor no detalla la composicion del dataset de entrenamiento del Adapter LoRA ni si hubo RLHF o DPO; la model card solo indica cualitativamente que el adapter corrige la generacion de clips casi estaticos y mejora la consistencia y la coherencia del movimiento.
+Los modelos referenciados por nombre exacto de archivo son: `LTX-2-Image2Vid-Adapter.safetensors`, `LTX2_audio_vae_bf16.safetensors`, `LTX2_video_vae_bf16.safetensors`, `gemma_3_12B_it_fp8_e4m3fn.safetensors`, `ltx-2-19b-dev-fp8_transformer_only.safetensors`, `ltx-2-19b-distilled-lora_resized_dynamic_fro09_avg_rank_175_bf16.safetensors`, `ltx-2-19b-embeddings_connector_bf16.safetensors`, `ltx-2-spatial-upscaler-x2-1.0.safetensors` y `ltx2-phr00tmerge-nsfw-v62.safetensors`. Todos son pesos de terceros que el repositorio no redistribuye.
+
+La innovación técnica que se documenta es la actualización Adapter LoRA aplicada al image-to-video de LTX-2, que según el autor corrige la generación de clips casi estáticos ante movimientos débiles y mejora consistencia, coherencia de movimiento y generalización. El repositorio añade dos grafos a 60 fps con etapa dedicada de reescalado/restauración, repintado con máscara y sincronización labial por audio. No se detalla el dataset ni si hubo RLHF o DPO; esa información no está disponible.
 
 ## Capacidades
 
-- Generacion de video a partir de una imagen de referencia (image-to-video) mediante LTX-2 en ComfyUI.
-- Salida a 60 fps y 1080p segun la configuracion del autor (latente 768x512 con upscale 2x).
-- Dos modos de ejecucion: grafo de calidad (25 pasos, no destilado) y grafo de coste reducido (8 pasos, destilado).
-- Control mediante prompt positivo y negativo; en el grafo destilado con CFG 1 el prompt negativo queda desactivado salvo que se cablee el nodo negativo de LTX-2.
-- Mejora declarada de consistencia y coherencia del movimiento gracias al Adapter LoRA.
-- Capacidad de generar clips de varios segundos (el ejemplo citado es de 10 segundos con dos personas).
-- Soporte de upscale 2x con modelo acelerado en el grafo de calidad.
-- No se documentan capacidades de tool calling, agentes, vision general, audio ni razonamiento multi-paso; el alcance es generacion de video.
+- Generación de vídeo a partir de una o varias imágenes fijas más un prompt de texto (image-to-video).
+- Consistencia temporal y coherencia del movimiento con el Adapter LoRA de LTX-2.
+- Sincronización labial guiada por audio (audio-driven lip sync).
+- Keyframing de primer y último fotograma.
+- Repintado de regiones con máscara (masked repaint).
+- Etapa dedicada de reescalado y restauración espacial (upscaler x2 de LTX-2).
+- Ensamblado y exportación a MP4 mediante el nodo `VHS_VideoCombine` de VideoHelperSuite.
+- Carga de LoRA intercambiable: tres nodos de carga de adaptadores sin recablear el grafo.
+- Salidas orientadas a 60 fps y 1080p según los nombres de los grafos.
+- Soporte multilingüe: no disponible; el repositorio declara únicamente inglés (`en`).
+- Tool calling, agentes y razonamiento multi-paso: no aplicable a este tipo de artefacto.
 
 ## Casos de uso
 
-- Prototipado rapido de video a partir de una sola imagen: un disenador puede cargar una ilustracion o foto y generar un clip de 97 frames a 60 fps en ComfyUI para validar una idea antes de producir.
-- Iteracion de prompts en preproduccion: el grafo destilado de 8 pasos permite probar variaciones de prompt positivo y negativo con bajo coste computacional antes de lanzar el grafo de calidad.
-- Generacion de clips para redes sociales: la salida a 1080p y 60 fps encaja en formatos verticales u horizontales de corta duracion, con el upscale 2x del grafo de calidad para mayor nitidez.
-- Animacion de arte conceptual: el Adapter LoRA mitiga el problema de clips estaticos cuando el prompt describe movimiento moderado, util para animar bocetos o keyframes.
-- Creacion de material para videojuegos o motion graphics: clips cortos de 10 segundos con dos personajes pueden servir como referencias de animacion o transiciones.
-- Evaluacion comparativa de grafos en un equipo tecnico: los dos workflows permiten medir el compromiso entre calidad (25 pasos) y coste (8 pasos) sobre el mismo modelo base y el mismo latente.
-- Docencia y formacion en pipelines de video generativo: el repositorio incluye tutorial en video y tabla de parametros, util para explicar el cableado de UNET, CLIP, VAE y LoRAs en ComfyUI.
+- Generación de clips a partir de una fotografía fija: se carga una imagen y un prompt de movimiento; el grafo aplica el Adapter LoRA para evitar el clip estático cuando el movimiento descrito es sutil, algo habitual en prompts de cámara lenta o movimientos de cámara suaves.
+- Sincronización labial para doblaje: con la función de audio-driven lip sync y el VAE de audio `LTX2_audio_vae_bf16`, se puede generar un clip donde la boca del personaje sigue una pista de voz concreta.
+- Vídeo con primer y último fotograma fijados: el keyframing permite interpolar entre dos imágenes de referencia, útil para transiciones entre planos o para animar una ilustración con un estado final definido.
+- Repintado de regiones concretas: con masked repaint se pueden regenerar partes de un clip (por ejemplo, un objeto que aparece a mitad de plano) sin volver a renderizar toda la secuencia, gracias a que los grafos están encadenados y solo se repite la etapa fallida.
+- Restauración y reescalado de material generado: la etapa de upscale/restore con `ltx-2-spatial-upscaler-x2-1.0` permite llevar un render de baja resolución a 1080p, un paso habitual en pipelines de producción de vídeo generativo.
+- Reproducción y diagnóstico de fallos en ComfyUI: al conservarse el diseño original de nodos y los ajustes incómodos, el repositorio sirve como caso de estudio de fallos de render en builds concretas de ComfyUI.
+- Prototipado rápido en RunningHub: las dos copias ejecutables enlazadas permiten probar el mismo grafo sin montar el entorno local de pesos y nodos.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible. La model card indica explicitamente que la mejora de consistencia se describe de forma cualitativa y que el ejemplo de 10 segundos con dos personas es una sola muestra, no un conjunto de benchmark. Tampoco se ofrecen metricas de latencia ni de throughput.
+No se han publicado resultados de benchmarks en la informacion disponible.
+
+El repositorio indica expresamente que no publica ningún benchmark de tiempo de pared: el tiempo de ejecución depende de la GPU, la resolución, el número de pasos y los ajustes de offload, y afirma que cualquier cifra sin esos parámetros sería carente de significado.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible en la informacion proporcionada. El uso de fp8 en el transformer y en el CLIP, junto con un latente de 768x512 y 97 frames, sugiere requisitos altos, pero no se aportan cifras.
-- GPU recomendadas: no disponibles. El autor no especifica modelos de GPU; solo afirma que 60 fps a 1080p es lo que el ejecuto, no un techo garantizado en tarjetas menores.
-- Compatibilidad con GPU de consumo: no confirmada. La afirmacion del autor sobre "tarjetas menores" implica que el flujo puede ejecutarse en hardware inferior, pero sin datos concretos.
-- Opciones de despliegue: ComfyUI como entorno principal, con workflows en formato JSON distribuidos fuera del repositorio (pagina del episodio y RunningHub). No se mencionan vLLM, llama.cpp, Ollama ni TGI, que no aplican a este tipo de pipeline.
-- Latencia y throughput: no disponibles. Solo se conocen los pasos de muestreo (25 en calidad, 8 en destilado) y la resolucion latente.
+- VRAM estimada para inferencia: no disponible. Los grafos referencian un transformer fp8 de 19B (`ltx-2-19b-dev-fp8_transformer_only`), un codificador Gemma-3 12B en fp8, VAE de vídeo y audio en bf16, connector bf16 y un upscaler espacial x2, además de la LoRA destilada en bf16; la huella conjunta no está publicada.
+- GPU recomendadas: no disponible en la documentación del repositorio.
+- Compatibilidad con GPU de consumo: no disponible. El uso de fp8 para transformer y codificador de texto es coherente con GPUs que soportan fp8, pero no se afirma en la ficha.
+- Opciones de despliegue: ComfyUI (build reciente), nodos nativos LTX-2 de ComfyUI, ComfyUI-VideoHelperSuite, ComfyUI-KJNodes, ComfyUI-Easy-Use, ComfyUI-LayerStyle y Comfyroll. También hay copias ejecutables en RunningHub.
+- Latencia y throughput estimados: no disponibles; el autor declara explícitamente que no publica tiempos de pared.
 
 ## Comparativa con modelos similares
 
-No disponible. La informacion proporcionada no incluye comparaciones con otros modelos o pipelines de image-to-video, ni datos de rendimiento que permitan establecer una comparativa rigurosa con alternativas de la misma categoria.
+| Modelo / artefacto | Parametros | Contexto | Rendimiento | Licencia | Disponibilidad |
+|---|---|---|---|---|---|
+| AI-KSK/ksk-video-173-comfyui-workflows | 19B (LTX-2 referenciado) | no disponible | no disponible | other (repo Apache-2.0; pesos de terceros) | Hugging Face, ModelScope, Civitai, RunningHub |
+| LTX-2 (pila original, 19B) | 19B | no disponible | no disponible en esta ficha | no disponible | pesos de terceros referenciados por el grafo |
+| Otros workflows de image-to-video en ComfyUI | no disponible | no disponible | no disponible | variable | Civitai, ModelScope |
+| Alternativas de image-to-video de código abierto | no disponible | no disponible | no disponible | no disponible | no disponible |
+
+No se dispone de datos suficientes en la información proporcionada para establecer una comparativa cuantitativa con alternativas de la misma categoría. La única comparación directa documentada es entre los propios dos grafos del repositorio, que representan dos rutas de trabajo (una con el paso de destilado y otra sin él) sobre la misma pila LTX-2.
 
 ## Limitaciones y advertencias
 
-- El repositorio no contiene pesos ni JSON de workflows; solo el README del tutorial y la tabla de parametros. El grafo real se obtiene a traves de la pagina del episodio o de RunningHub.
-- En el grafo destilado, CFG 1 implica que el prompt negativo esta desactivado salvo que se cablee el nodo negativo de LTX-2; es un detalle del grafo facil de pasar por alto.
-- El autor advierte que la build destilada es capaz de generar contenido sin censura, lo que traslada la responsabilidad al usuario.
-- La mejora de consistencia se describe cualitativamente; no hay metrica numerica ni conjunto de evaluacion.
-- El ejemplo de 10 segundos con dos personas es una unica muestra, no un benchmark.
-- Los enlaces de RunningHub del README llevan codigo de invitacion del autor, y el README incluye enlaces de afiliado a 88API; conviene tenerlo en cuenta al evaluar la independencia del material.
-- La licencia "other" no concreta condiciones de uso comercial; es necesario consultar los terminos del modelo base LTX-2 y de los LoRAs referenciados antes de un uso en produccion.
-- El idioma declarado es unicamente ingles, tanto para el tutorial como para los prompts del pipeline.
-- No se documentan sesgos conocidos ni tasas de alucinacion; en generacion de video el riesgo principal es la inconsistencia temporal y la deriva respecto al prompt, no la alucinacion textual.
+- El repositorio no contiene pesos: es un conjunto de grafos y notas. Sin descargar por separado los nueve archivos de modelos referenciados por nombre exacto, los grafos no se ejecutan.
+- Los cargadores resuelven los pesos por nombre de archivo exacto. Renombrar archivos o ubicarlos en otra subcarpeta rompe los loaders, de forma silenciosa o ruidosa según el nodo; es la causa más común de fallo de un grafo por lo demás correcto.
+- Apilar varios LoRA multiplica su efecto en lugar de mezclarlo; el autor recomienda cargar un solo movimiento o un solo estilo cada vez.
+- Los resultados dependen del hardware y de la versión: un grafo que funciona en un build de ComfyUI puede fallar en otro sin cambios en el JSON.
+- El repositorio no reclama autoría ni redistribuye los pesos de LTX-2, Gemma-3 ni del resto de terceros; cada uno tiene sus propios términos de licencia, que deben revisarse antes de uso comercial.
+- La licencia general se declara como `other`, aunque el contenido propio del repositorio se publica como Apache-2.0 según la model card.
+- El idioma declarado es únicamente inglés (`en`), por lo que la cobertura multilingüe de prompts no está garantizada.
+- Todos los archivos son la versión que se ejecutó realmente, incluidas las configuraciones incómodas; no son reconstrucciones limpias y pueden incluir ajustes subóptimos.
+- Riesgo de sesgo y de alucinación: no hay información disponible en la model card sobre sesgos del modelo generativo subyacente ni sobre errores de contenido generado.
+- Advertencia adicional: la model card incluye un enlace de afiliado a la plataforma 88API y declara que el autor puede recibir comisión por las altas.
 
 ## Enlaces
 
 - Hugging Face: https://huggingface.co/AI-KSK/ksk-video-173-comfyui-workflows
-- Tutorial en YouTube: https://www.youtube.com/watch?v=VYBoOk7pCJA
-- Video original en Bilibili: https://www.bilibili.com/video/BV1wiFzzwEoR
-- RunningHub, grafo no destilado: https://www.runninghub.ai/post/2072999259391434752?inviteCode=rh-v1111
-- RunningHub, grafo destilado: https://www.runninghub.ai/post/2072999260045746176?inviteCode=rh-v1111
 - ModelScope (espejo): https://modelscope.cn/models/Sunjian520/ksk-video-173-comfyui-workflows
-- Civitai, workflow no destilado: https://civitai.com/models/3066137
-- Civitai, workflow destilado: https://civitai.com/models/3066138
-- Coleccion general del autor en Quark: https://pan.quark.cn/s/20c6f6f8d87b
+- Civitai (grafo con destilado): https://civitai.com/models/3066137
+- Civitai (grafo sin destilado): https://civitai.com/models/3066138
+- Walkingthrough en Bilibili (chino): https://www.bilibili.com/video/BV1wiFzzwEoR/
+- Walkingthrough en YouTube: https://www.youtube.com/watch?v=VYBoOk7pCJA
+- Copia ejecutable en RunningHub (1): https://www.runninghub.ai/post/2072999259391434752?inviteCode=rh-v1111
+- Copia ejecutable en RunningHub (2): https://www.runninghub.ai/post/2072999260045746176?inviteCode=rh-v1111
+- Paquete en Quark drive: https://pan.quark.cn/s/20c6f6f8d87b
 - Plataforma 88API (enlace de afiliado): https://88api.ai/sign-up?aff=usx3

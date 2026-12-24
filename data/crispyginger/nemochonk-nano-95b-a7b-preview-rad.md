@@ -2,108 +2,108 @@
 
 ## Resumen
 
-NemoChonk-Nano-95B-A7B-Preview-RAD es un contenedor de pesos en formato Radiance (`.rad`) publicado por el usuario Crispyginger a partir del modelo base `mistralai/NemoChonk-Nano-95B-A7B-Preview`. Se trata de un modelo de lenguaje de arquitectura Mixture-of-Experts (MoE) con 95B de parametros totales y 7B activos, orientado exclusivamente a texto (se omiten los tensores del codificador de vision del modelo original) y con una ventana de contexto maxima configurada de 262.144 tokens.
+NemoChonk-Nano-95B-A7B-Preview-RAD es un contenedor multimodal en formato Radiance (`.rad`) derivado de `mistralai/NemoChonk-Nano-95B-A7B-Preview`, publicado por el usuario Crispyginger el 18 de diciembre de 2026. Se trata de un modelo MoE (Mixture of Experts) de Mistral con 95B de parametros totales y 7B activos, empaquetado con cuantizacion OCP MXFP4 nativa en los expertos enrutados y tronco en BF16, sin recuantizacion adicional respecto al modelo base.
 
-El valor diferencial de este repositorio no es el entrenamiento, sino el empaquetado: los expertos enrutados se conservan en formato nativo OCP MXFP4 sin recuantizacion y el tronco (trunk) en BF16 bit a bit, junto con una cabeza MTP (multi-token prediction) nativa para decodificacion especulativa de 3 tokens. El repositorio ocupa 59,8 GB en disco y contiene un unico archivo de pesos de 55,68 GiB con 30.777 tensores.
+El contenedor conserva ademas la torre de vision Pixtral de 30 capas en BF16 (3,11 GiB) y la cabeza de decodificacion especulativa MTP (Multi-Token Prediction) nativa de 3 tokens, junto con una plantilla de chat Tekken v15 que soporta razonamiento con etiquetas think, tool calling y marcadores multimedia. El objetivo es ofrecer un artefacto listo para el motor `opengfx1030/radiance` en GPUs AMD Radeon PRO V620 (`gfx1030`), verificado a 125-129 tok/s en decodificacion de un solo flujo y ~981 tok/s de prefill en 134K tokens.
 
-Es relevante para desarrolladores que trabajen sobre GPUs AMD Radeon (gfx1030, ROCm) y quieran ejecutar un modelo MoE grande con decodificacion especulativa integrada y un motor especifico, `opengfx1030/radiance`. No obstante, el modelo depende de ese motor, no declara idiomas soportados y su licencia es la Mistral 5 Ecosystem Open Weight License, con restricciones que deben revisarse antes de uso comercial.
+Su relevancia es acotada pero especifica: es el unico contenedor disponible para esta combinacion de arquitectura NemoChonk + vision Pixtral en el runtime Radiance, con soporte nativo de ventana de contexto de hasta 262.144 tokens y decodificacion especulativa de 3 tokens. Sin embargo, tiene 0 descargas y 0 likes, depende de un motor no mainstream y su licencia es "other" bajo la Mistral 5 Ecosystem Open Weight License.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Mixture-of-Experts (MoE) tipo transformer, con cabeza MTP para decodificacion especulativa |
-| Parametros totales | 95B (segun el nombre del modelo) |
-| Parametros activos | 7B (segun el nombre del modelo) |
-| Longitud de contexto | 262.144 tokens (max-model-len en la configuracion de ejemplo) |
-| Tipos de cuantizacion | Expertos enrutados en OCP MXFP4 nativo; tronco en BF16; KV cache configurable en fp8 |
+| Arquitectura | Transformer MoE con vision encoder Pixtral (30 capas) y cabeza MTP |
+| Parametros totales | 95B |
+| Parametros activos | 7B (MoE) |
+| Longitud de contexto | 262.144 tokens |
+| Tipos de cuantizacion | OCP MXFP4 nativo (expertos enrutados), BF16 (tronco y vision tower) |
 | Idiomas soportados | no disponible |
-| Licencia | mistral-5-ecosystem-open-weight-license (etiqueta `license: other`) |
-| Formato de pesos | Radiance (`.rad`), contenedor nativo; no se distribuyen safetensors ni GGUF en este repo |
-| Tamano del repo | 59,8 GB (archivo `.rad` de 55,68 GiB / 59.797.868.544 bytes) |
-| Vocabulario | Tekken v15, 262K tokens |
-| Plantilla de chat | `nemochonk-v15.jinja` (2,6 KiB), con etiquetas think y tool calling |
-| Modalidad | Solo lenguaje (vision encoder omitido) |
+| Licencia | Mistral 5 Ecosystem Open Weight License (`other`) |
+| Formato de pesos | `.rad` (Radiance), 58,80 GiB (`63.137.099.776` B), 30.963 tensores |
 
 ## Arquitectura y entrenamiento
 
-La arquitectura es un transformer MoE con 95B de parametros totales y 7B activos por token, heredado del modelo base `mistralai/NemoChonk-Nano-95B-A7B-Preview`. El repositorio no documenta el proceso de entrenamiento del modelo base: no hay datos sobre numero de tokens, composicion del dataset, RLHF, DPO ni fases de post-entrenamiento. Tampoco se describe si el modelo base emplea atencion lineal, atencion completa o una combinacion hibrida.
+Arquitectura MoE de Mistral (NemoChonk) con 95B de parametros totales y 7B activos, lo que permite un ratio de calculo por token de aproximadamente 7/95. Los expertos enrutados se distribuyen en formato OCP MXFP4 nativo (4 bits) mientras que el tronco completo (embeddings, atencion, router, layernorm) queda en BF16. La torre de vision es un encoder Pixtral de 30 capas en BF16 de 3,11 GiB, con PatchMerger y adaptador VL, que soporta imagenes de hasta `1540x1540` y hasta 10K patches (2,5K tokens visuales).
 
-La innovacion tecnica documentada en este repositorio es de empaquetado e inferencia. Por un lado, la conversion a Radiance se hizo sin recuantizacion: los expertos enrutados mantienen el formato OCP MXFP4 nativo y el tronco se preserva en BF16 bit a bit, lo que evita la perdida de calidad asociada a una segunda cuantizacion. Por otro, se incluye una cabeza MTP nativa que permite decodificacion especulativa con 3 tokens candidatos por paso, configurable mediante `num-speculative-tokens: 3`, `draft-window: adaptive` y `draft-hybrid: "on"`. La configuracion de ejemplo tambien usa `tp: 4` (tensor parallel en 4 GPUs), `tp-wire: wht6`, `p2p: "off"`, `kv-cache-dtype: fp8` y `prefix-cache-mib: 4096`.
+Sobre ese esqueleto se anade una cabeza de decodificacion especulativa MTP (Multi-Token Prediction) de 3 tokens con ventana adaptativa (`draft-window: adaptive`, `draft-hybrid: "on"`). El vocabulario es Tekken v15 con 262K entradas. El proceso de empaquetado se denomina "zero re-quantization": el repositorio es un reempaquetado directo del checkpoint `mistralai/NemoChonk-Nano-95B-A7B-Preview` al formato `.rad`, sin modificar bit a bit los pesos; por tanto, no hay informacion adicional sobre dataset de entrenamiento, tokens consumidos, RLHF o DPO en la fuente disponible.
 
 ## Capacidades
 
-- Generacion de texto en un unico flujo y en flujos concurrentes (hasta 8 streams en las pruebas publicadas).
-- Razonamiento con modo think, mediante plantilla Tekken v15 con etiquetas think.
-- Tool calling / function calling, con plantilla que define `[AVAILABLE_TOOLS]`, `[TOOL_CALLS]`, `[ARGS]` y `[TOOL_RESULTS]`.
-- Generacion de codigo, con pruebas verificadas en C++20.
-- Razonamiento matematico, con pruebas verificadas en turnos de matematicas y de herramientas.
-- Contexto largo: pruebas de needle-in-a-haystack a 128K y prefill/decode a 4K, 16K, 64K y 128K.
-- Decodificacion especulativa nativa con cabeza MTP de 3 tokens.
-- Capacidad multimodal: no disponible en este repositorio (los tensores de vision fueron omitidos).
-- Soporte multilingue: no disponible (no se declaran idiomas).
+- Generacion de texto multilingue (idiomas concretos no disponibles).
+- Razonamiento con modo think mediante las etiquetas `[THINK]`/`[/THINK]` de la plantilla Tekken v15.
+- Tool calling / function calling con las marcas `[AVAILABLE_TOOLS]`, `[TOOL_CALLS]`, `[ARGS]` y `[TOOL_RESULTS]`.
+- Agentes multi-paso con llamadas a herramientas en ciclos de razonamiento.
+- Vision multimodal: analisis de imagenes unicas y multiples, OCR, conteo y deteccion espacial, tamano de imagen hasta `1540x1540`.
+- Generacion de codigo (C++20 verificado en benchmarks del autor).
+- Matematicas y aritmetica de precision (exactitud verificada en `97408265472`).
+- Decodificacion especulativa de 3 tokens mediante la cabeza MTP nativa.
+- Caching de prefijos (`prefix-cache-mib: 4096`) para conversaciones multi-turno.
 
 ## Casos de uso
 
-- Atencion al cliente automatizada: el modelo puede mantener conversaciones multi-turno con hasta 262.144 tokens de contexto y usar tool calling para consultar sistemas internos (pedidos, estado de cuenta) mediante la plantilla Tekken v15.
-- Generacion de codigo en produccion: con tool calling y contexto largo, puede integrarse en pipelines de revision o generacion de parches C++20; las pruebas publicadas reportan 114,9 tok/s en decodificacion de codigo C++20.
-- Analisis de documentos extensos: la ventana de 262K tokens permite resumir o consultar contratos, informes o bases de codigo completas; las pruebas de needle a 128K pasan con ~981 tok/s de prefill.
-- Agentes multi-paso: la combinacion de tool calling, modo think y contexto largo permite orquestar tareas con varias llamadas a herramientas y razonamiento intermedio.
-- Servicio de inferencia concurrente: con 8 streams simultaneos el modelo alcanza 284,9 tok/s agregados (37,6-41,7 tok/s por stream), adecuado para un backend compartido de baja concurrencia.
-- Razonamiento matematico asistido: las pruebas de matematicas y tool turn alcanzan 125,8-129,7 tok/s con TTFT de 80 ms, util para asistentes de calculo o verificacion.
-- Despliegue en infraestructura AMD ROCm: es una de las pocas rutas documentadas para ejecutar un MoE de 95B en 4x AMD Radeon PRO V620 (gfx1030) con 128 GiB de VRAM.
+- Atencion al cliente multimodal: el modelo acepta imagenes por `image_url` en la API `/v1/chat/completions` y mantiene conversaciones multi-turno de hasta 262K tokens, aprovechando el prefix caching para reutilizar contexto entre turnos de la misma sesion.
+- Revision de codigo en pipelines de CI/CD: con soporte de tool calling y 114,9 tok/s en C++20, puede invocarse desde un agente que consulte el repositorio y comente en el PR, usando la cabeza MTP para acelerar la generacion de parches.
+- OCR de documentos de alta resolucion: la torre Pixtral maneja imagenes de hasta `1540x1540` y 10K patches, con verificacion de OCR verbatim sobre `RADIANCE-4096` en el benchmark del autor.
+- Agentes de investigacion de contexto largo: techo de 262K tokens con prefill medido de ~981 tok/s en 134K tokens permite pasar manuales o bases de conocimiento extensas como prefijo y consultar informacion con needle-in-a-haystack verificado.
+- Servicio de inferencia self-hosted en AMD: el empaquetado esta verificado sobre 4x AMD Radeon PRO V620 con `tp: 4`, ofreciendo 214,8-284,9 tok/s agregados en 4-8 streams concurrentes con 180W de limite de energia.
+- Analisis de imagenes de producto y conteo: el encoder Pixtral con RoPE espacial exacta usada en las pruebas del autor sirve para tareas de conteo, color y deteccion en imagenes `448x448` en 1,19-2,25 s end-to-end.
+- Generacion de codigo en bloque con salida determinista: el benchmark `RUBY-6402` y `EMERALD-8812` demuestra throughput estable entre 4K y 16K de contexto, util para autocompletado de repositorio en un servidor interno.
 
 ## Benchmarks y rendimiento
 
-Los datos publicados en la model card son mediciones de rendimiento de inferencia (no benchmarks academicos como MMLU o HumanEval), obtenidas en `opengfx1030/radiance` con 4x AMD Radeon PRO V620 (gfx1030), 128 GiB de VRAM, limite de 180W y `p2p: "off"`:
+Datos publicados por el autor sobre `opengfx1030/radiance`, 4x AMD Radeon PRO V620 (`gfx1030`), 128 GiB VRAM, 180W, `p2p: "off"`:
 
-| Carga de trabajo | Velocidad | Notas |
+| Carga de trabajo | Rendimiento | Notas |
 |---|---|---|
-| Decodificacion en un flujo (matematicas / tool turn 2) | 125,8 - 129,7 tok/s | TTFT = 80 ms; salida exacta `97408265472` |
-| Decodificacion en un flujo (codigo C++20) | 114,9 tok/s | TTFT = 80 ms |
-| Prefill / decode frio a 4K (`RUBY-6402`) | 1.899 tok/s prefill / 111,7 tok/s decode | PASS |
-| Prefill / decode frio a 16K (`EMERALD-8812`) | 1.787 tok/s prefill / 114,0 tok/s decode | PASS |
-| Prefill / decode frio a 64K (`SAPPHIRE-3141`) | 1.380 tok/s prefill / 95,5 tok/s decode | PASS |
-| Needle a 128K (`OBSIDIAN-4209`, 134K tokens) | ~981 tok/s (136,95 s) | PASS |
-| Decodificacion concurrente de 4 streams | 214,8 tok/s agregados | 56,6 - 63,2 tok/s por stream |
-| Decodificacion concurrente de 8 streams | 284,9 tok/s agregados | 37,6 - 41,7 tok/s por stream |
+| Decode single-stream (Math / Tool Turn 2) | 125,8 - 129,7 tok/s | `ttft = 80 ms`, exacto `97408265472` |
+| Decode single-stream (C++20) | 114,9 tok/s | `ttft = 80 ms` |
+| Prefill / decode 4K (`RUBY-6402`) | 1.899 tok/s / 111,7 tok/s | PASS |
+| Prefill / decode 16K (`EMERALD-8812`) | 1.787 tok/s / 114,0 tok/s | PASS |
+| Prefill / decode 64K (`SAPPHIRE-3141`) | 1.380 tok/s / 95,5 tok/s | PASS |
+| Needle 134K (`OBSIDIAN-4209`) | ~981 tok/s (136,95 s) | PASS |
+| Decode concurrente 4 streams | 214,8 tok/s agregados | 56,6 - 63,2 tok/s por stream |
+| Decode concurrente 8 streams | 284,9 tok/s agregados | 37,6 - 41,7 tok/s por stream |
+| Vision `448x448` / `560x196` OCR / 2 imagenes | 1,19 - 2,25 s E2E | RoPE espacial exacta, OCR verbatim |
+| Vision `1400x1400` (10K patches / 2,5K tok) | 8,02 s E2E | FlashAttention tiled, `VmSwap = 0` |
 
-No se han publicado resultados de benchmarks academicos (MMLU, HumanEval, GSM8K u otros) en la informacion disponible.
+No hay resultados de benchmarks academicos tipo MMLU, HumanEval o GSM8K en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: el archivo de pesos ocupa 55,68 GiB; con KV cache en fp8 y prefill de hasta 4.096 tokens en batch, la configuracion verificada usa 128 GiB de VRAM repartidos en 4 GPUs (`tp: 4`). No se documenta una estimacion para menos GPUs.
-- GPU recomendadas: 4x AMD Radeon PRO V620 (gfx1030) de 32 GiB cada una, con ROCm; es la unica configuracion verificada en la model card.
-- GPU consumer: no disponible; no se documenta ejecucion en GPUs consumer ni en NVIDIA.
-- Opciones de despliegue: exclusivamente `opengfx1030/radiance` con soporte de arquitectura NemoChonk; no se mencionan vLLM, llama.cpp, Ollama ni TGI, y no hay pesos GGUF ni safetensors en el repositorio.
-- Latencia y throughput: TTFT de 80 ms en un flujo; 114,9-129,7 tok/s en decodificacion de un flujo; 284,9 tok/s agregados con 8 streams; prefill de 1.899 tok/s a 4K y ~981 tok/s en needle a 128K.
-- Otros parametros de la configuracion verificada: `max-model-len: 262144`, `max-num-seqs: 8`, `max-num-batched-tokens: 4096`, `checkpoint-interval: 4096`, `prefix-cache-mib: 4096`, `tp-wire: wht6`, `tp-wire-min-kb: 1024`, `embedding-placement: vram`.
+- VRAM estimada: el contenedor ocupa 58,80 GiB en disco; en inferencia, con KV cache fp8 y hasta 8 secuencias, se espera un minimo cercano a 64 GiB. La configuracion verificada requiere `tp: 4` sobre 4x 32 GiB = 128 GiB de VRAM.
+- GPUs recomendadas: el autor solo ha verificado AMD Radeon PRO V620 (`gfx1030`), una arquitectura CDNA 2 con 32 GiB por tarjeta. Para GPUs NVIDIA o Intel no hay datos publicados.
+- GPU consumer: no es viable en tarjetas consumer conventionales (24 GiB) en BF16/MXFP4 completo; no hay cuantizaciones GGUF ni versiones de 4 bits adicionales disponibles en este repositorio.
+- Opciones de despliegue: motor `opengfx1030/radiance` con soporte de arquitectura NemoChonk y Pixtral; no hay conversiones a vLLM, llama.cpp, Ollama o TGI publicadas.
+- Latencia y throughput: `ttft = 80 ms` en single-stream, 111-115 tok/s de decode sostenido entre 4K y 64K de contexto, ~981 tok/s de prefill en 134K; en concurrencia bajan a 37,6-63,2 tok/s por stream.
+- KV cache y configuracion: `kv-cache-dtype: fp8`, `max-num-seqs: 8`, `max-num-batched-tokens: 4096`, `prefix-cache-mib: 4096`, `num-speculative-tokens: 3`, `p2p: "off"`.
 
 ## Comparativa con modelos similares
 
 | Modelo | Parametros | Contexto | Formato | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| NemoChonk-Nano-95B-A7B-Preview-RAD (este) | 95B totales / 7B activos | 262.144 tokens | Radiance (`.rad`) | Mistral 5 Ecosystem Open Weight License | Hugging Face, requiere motor Radiance |
-| mistralai/NemoChonk-Nano-95B-A7B-Preview (base) | 95B totales / 7B activos | no disponible | no disponible | Mistral 5 Ecosystem Open Weight License | Hugging Face |
-| Alternativas de la misma categoria | no disponible | no disponible | no disponible | no disponible | no disponible |
+| NemoChonk-Nano-95B-A7B-Preview-RAD (este) | 95B / 7B activos | 262.144 | `.rad` (MXFP4 + BF16) | Mistral 5 Ecosystem Open Weight | 0 descargas, 0 likes |
+| mistralai/NemoChonk-Nano-95B-A7B-Preview | 95B / 7B activos | no disponible en la ficha | checkpoint original | Mistral 5 Ecosystem Open Weight | modelo base en HF |
+| Mistral Large 2 / Mixtral posteriores | no disponible en la informacion | no disponible | safetensors / GGUF | no disponible | no disponible |
 
-No se dispone de datos de rendimiento ni de especificaciones de modelos comparables en la informacion proporcionada, por lo que no es posible establecer una comparativa cuantitativa con alternativas como otros MoE de ~100B.
+Datos oficiales de comparativa con otros modelos de 95B-A7B de la misma epoca (Llama, Qwen, DeepSeek) no estan en la fuente. La unica comparativa disponible es frente al checkpoint base, del que este repo solo difiere en formato (`.rad`), plantilla Tekken v15 y configuracion de inferencia del motor Radiance.
 
 ## Limitaciones y advertencias
 
-- Dependencia de motor: el modelo solo es ejecutable con `opengfx1030/radiance` con soporte de arquitectura NemoChonk; no hay pesos en safetensors ni GGUF para vLLM, llama.cpp, Ollama o TGI.
-- Solo lenguaje: los tensores del codificador de vision y del adaptador vision-lenguaje fueron omitidos, por lo que no soporta entrada de imagenes.
-- Idiomas no declarados: la model card no especifica que idiomas soporta el modelo.
-- Licencia restrictiva: se rige por la Mistral 5 Ecosystem Open Weight License; deben revisarse las condiciones de uso comercial en `LICENSE.md` antes de desplegarlo en produccion.
-- Riesgo de alucinacion: no se han publicado evaluaciones de fidelidad, tasas de alucinacion ni benchmarks academicos que permitan cuantificarlo.
-- Sesgos: no hay informacion sobre sesgos conocidos ni sobre la composicion del dataset de entrenamiento.
-- Repositorio sin traccion: 0 descargas y 0 likes en el momento de la consulta; el mantenimiento y la continuidad del proyecto no estan garantizados.
-- Hardware verificado limitado: las unicas mediciones publicadas corresponden a 4x AMD Radeon PRO V620 (gfx1030) con 128 GiB de VRAM; no hay datos de rendimiento en otras configuraciones.
-- Prefill a 128K: la prueba de needle a 128K tarda 136,95 s, lo que puede ser un cuello de botella en cargas con contextos muy largos.
+- Repositorio con 0 descargas y 0 likes: no hay evidencia comunitaria de uso ni validacion independiente.
+- Dependencia de un motor no mainstream (`opengfx1030/radiance`); si el proyecto se abandona, el `.rad` no se puede abrir con vLLM, llama.cpp, TGI ni transformers estandar.
+- Licencia "other" bajo Mistral 5 Ecosystem Open Weight License: no es equivalente a Apache 2.0 ni a MIT. Hay que revisar los terminos de uso comercial, redistribucion y atribucion en `LICENSE.md` antes de desplegar.
+- Los benchmarks son del autor y se han medido exclusivamente sobre 4x AMD Radeon PRO V620 con 180W. Los tiempos en GPUs NVIDIA o en tarjetas mas pequenas son extrapolables y no estan verificados.
+- El contexto de 262.144 tokens requiere una configuracion concreta de Radiance (`max-model-len: 262144`, `kv-cache-dtype: fp8`); con configuraciones distintas el limite practico puede ser mucho menor.
+- Riesgo de alucinacion propio de un modelo MoE de 95B con cuantizacion MXFP4 en el router; no hay publicados tests de factualidad.
+- Idiomas soportados no disponibles: no se puede confirmar el soporte de espanol ni de otras lenguas sin pruebas.
+- La torre de vision esta en BF16 (3,11 GiB): no se puede cuantizar sin perder el "zero re-quantization" que promete el autor, lo que eleva el suelo de VRAM.
+- El benchmark de needle 134K solo verifica un caso (`OBSIDIAN-4209`), no un systematic eval de longitud de contexto.
+- La fecha de creacion es el 18 de diciembre de 2026 y la actualizacion el mismo dia, por lo que el repo puede ser experimental o de un preview intermedio.
 
 ## Enlaces
 
-- Repositorio Hugging Face: https://huggingface.co/Crispyginger/NemoChonk-Nano-95B-A7B-Preview-RAD
+- Hugging Face: https://huggingface.co/Crispyginger/NemoChonk-Nano-95B-A7B-Preview-RAD
 - Modelo base: https://huggingface.co/mistralai/NemoChonk-Nano-95B-A7B-Preview
 - Motor Radiance: https://github.com/opengfx1030/radiance
-- Licencia (referenciada en el repo): `LICENSE.md` en el repositorio Hugging Face
+- Licencia (LICENSE.md dentro del repo): https://huggingface.co/Crispyginger/NemoChonk-Nano-95B-A7B-Preview-RAD/blob/main/LICENSE.md
+- Plantilla de chat Tekken v15: https://huggingface.co/Crispyginger/NemoChonk-Nano-95B-A7B-Preview-RAD/blob/main/nemochonk-v15.jinja

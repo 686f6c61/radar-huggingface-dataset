@@ -2,92 +2,93 @@
 
 ## Resumen
 
-HyperionGrayAI/cybermodels-api-authz (v0.3) es un adaptador LoRA de seguridad defensiva especializado en autenticacion, autorizacion y proteccion de APIs (OAuth2, JWT, BOLA/IDOR, CORS, webhooks). Lo desarrolla Hyperion Gray sobre el modelo base Qwen/Qwen3-Coder-Next, y se distribuye como adaptador PEFT con pesos en safetensors bajo licencia Apache 2.0.
+HyperionGrayAI/cybermodels-api-authz (v0.4) es un adaptador LoRA de tipo PEFT especializado en seguridad defensiva, concretamente en autenticacion y autorizacion de APIs, OAuth2/JWT, prevencion de BOLA/IDOR, validacion de JWT, errores de configuracion en OAuth2/OIDC, fugas de CORS y suplantacion de webhooks. Lo desarrolla HyperionGrayAI sobre el modelo base Qwen/Qwen3-Coder-Next, un modelo orientado a codigo.
 
-El adaptador se entrena con una tecnica propietaria que el autor denomina "GPUless native averaged MeZO + pTPU VNNI", con adaptacion rank-4 sparse sobre `lm_head` y sin fuga de pasajes entre los splits de entrenamiento y evaluacion. El repositorio incluye artefactos adicionales: `adapter_model.safetensors`, `adapter_config.json`, un indice de referencia SQLite FTS5 offline (`references.sqlite`), resultados de evaluacion (`eval/scores.json`) y metadatos de procedencia (`release.json`).
+El adaptador se entrena mediante una tecnica denominada GPUless native averaged MeZO combinada con pTPU VNNI, con una adaptacion rala de rango 4 sobre `lm_head` y sin fuga de pasajes entre los conjuntos de entrenamiento y evaluacion. Se distribuye como pesos PEFT en safetensors junto con un indice de referencia SQLite FTS5 y resultados de evaluacion held-out.
 
-Su relevancia radica en que es un ejemplo de especializacion vertical de bajo coste sobre un modelo de codigo grande: un adaptador de rango muy bajo (rank-4) que mejora ligeramente el rendimiento en un dominio concreto sin reentrenar el modelo base, y con un esquema de evaluacion que separa el modo cerrado (sin recuperacion) del modo RAG con FTS5.
+Su relevancia radica en que ofrece una especializacion muy acotada en seguridad defensiva de APIs sobre un modelo de codigo, con evaluacion reproducible de mejora frente al modelo base. El repositorio tiene un tamano registrado de 0.0 GB, 26 descargas y 0 likes en el momento de la consulta, y la licencia es Apache 2.0.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Adaptador LoRA (PEFT) sobre Qwen/Qwen3-Coder-Next; adaptacion sparse rank-4 en `lm_head` |
-| Parametros totales | No disponible (adaptador LoRA; el modelo base no se detalla en la informacion proporcionada) |
+| Arquitectura | Adaptador LoRA (PEFT) sobre el modelo base Qwen/Qwen3-Coder-Next (transformer) |
+| Parametros totales | No disponible (solo se publica el adaptador; rango 4 sobre `lm_head` segun la model card) |
 | Parametros activos | No disponible |
-| Longitud de contexto | No disponible (heredada del modelo base Qwen/Qwen3-Coder-Next, no especificada) |
+| Longitud de contexto | No disponible |
 | Tipos de cuantizacion | No disponible |
-| Idiomas soportados | Ingles (`en`) |
+| Idiomas soportados | Ingles (en) |
 | Licencia | Apache 2.0 |
-| Formato de pesos | safetensors (PEFT adapter) |
+| Formato de pesos | safetensors (PEFT: `adapter_model.safetensors`, `adapter_config.json`) |
 
 ## Arquitectura y entrenamiento
 
-El artefacto es un adaptador LoRA de PEFT, no un modelo completo. Se aplica sobre Qwen/Qwen3-Coder-Next y, segun la model card, utiliza una adaptacion sparse de rango 4 sobre la cabeza `lm_head`. El entrenamiento se describe como "GPUless native averaged MeZO + pTPU VNNI", es decir, optimizacion sin gradientes (MeZO, zeroth-order) con promediado nativo y aceleracion VNNI sobre pTPU, sin necesidad de GPU dedicada. No se proporcionan detalles sobre el numero de tokens de entrenamiento, la composicion exacta del dataset ni si hubo etapas de RLHF o DPO.
+El adaptador se construye sobre Qwen/Qwen3-Coder-Next mediante PEFT/LoRA. Segun la model card, el entrenamiento utiliza una tecnica de optimizacion "GPUless native averaged MeZO" junto con pTPU VNNI y una adaptacion rala de rango 4 sobre `lm_head`, disenada para no filtrar pasajes entre los conjuntos de entrenamiento y de evaluacion held-out.
 
-El autor declara que no existe fuga de pasajes entre los splits de entrenamiento y de evaluacion ("zero passage leakage"). El repositorio incluye un indice de referencia SQLite FTS5 para recuperacion offline, lo que sugiere un flujo de inferencia aumentada por recuperacion (RAG) sobre documentacion de seguridad. El alcance declarado es estrictamente seguridad defensiva e ingenieria de sistemas.
+Incluye artefactos auxiliares como un indice de referencia offline SQLite FTS5 (`references.sqlite`), un fichero de puntuaciones exactas de evaluacion held-out (`eval/scores.json`) y metadatos de procedencia (`release.json`). El entrenamiento esta acotado estrictamente a conocimiento de seguridad defensiva e ingenieria de sistemas, enfocado en autenticacion y autorizacion de APIs. No se han publicado datos sobre el numero de tokens de entrenamiento ni sobre la composicion del dataset en la informacion disponible.
 
 ## Capacidades
 
-- Generacion de texto tecnico en el dominio de seguridad defensiva y APIs.
-- Conocimiento especializado en autenticacion y autorizacion de APIs: OAuth2, OIDC, JWT, prevencion de BOLA/IDOR, validacion de JWT, configuraciones erroneas de CORS y suplantacion de webhooks.
-- Integracion con recuperacion offline mediante indice SQLite FTS5 (`references.sqlite`), con modo RAG documentado en la evaluacion.
-- Soporte de razonamiento tecnico sobre sistemas de codigo (heredado del modelo base Qwen3-Coder-Next, orientado a codigo).
-- Capacidad multilingue limitada al ingles segun la model card.
-- Tool calling y function calling: no disponible en la informacion proporcionada.
-- Soporte de agentes y razonamiento multi-paso: no disponible en la informacion proporcionada.
+- Generacion de texto especializada en seguridad defensiva y autenticacion/autorizacion de APIs.
+- Conocimiento tecnico sobre OAuth2/OIDC, JWT, CORS y webhooks, orientado a prevencion de BOLA/IDOR, errores de validacion de JWT y suplantacion de webhooks.
+- Integracion con recuperacion mediante indice offline SQLite FTS5, con ganancias documentadas en evaluacion con recuperacion (test-rag).
+- Incluye resultados comparativos held-out frente al modelo base (Top-1 y NLL).
+- Soporte idiomático limitado al ingles.
+- No se documentan capacidades de tool calling, agentes, vision, audio ni modo de razonamiento explicitamente en la informacion disponible.
 
 ## Casos de uso
 
-- Revision de codigo de autenticacion en pipelines de CI/CD: el adaptador puede analizar handlers de login, middleware de autorizacion y validadores de JWT para detectar patrones de BOLA/IDOR antes de fusionar un pull request, aprovechando su especializacion en OAuth2/JWT.
-- Auditoria de configuracion de OAuth2/OIDC: revisar configuraciones de proveedores de identidad (redirect URIs, scopes, flujos implicit vs. authorization code) y senalar configuraciones erroneas.
-- Asistente de respuesta a incidentes: consultar el indice FTS5 offline (`references.sqlite`) para recuperar documentacion relevante y generar recomendaciones de mitigacion en un entorno sin conexion.
-- Formacion y concienciacion de desarrolladores: generar explicaciones y ejemplos de vulnerabilidades comunes en APIs (CORS permisivo, validacion insuficiente de JWT) con material de referencia trazable.
-- Analisis de politicas de CORS y cabeceras de seguridad: revisar configuraciones de CORS y cabeceras HTTP en aplicaciones web para detectar fugas de origen.
-- Verificacion de firmas y antirreplay en webhooks: asistir en la implementacion y revision de validacion de firmas HMAC y proteccion frente a suplantacion de webhooks.
-- Base para un asistente interno de seguridad: desplegar el adaptador sobre Qwen3-Coder-Next con un indice de referencia propio del equipo para responder preguntas tecnicas de seguridad defensiva con citas.
+- Revision de configuración de autenticación en APIs REST: el adaptador ayuda a detectar patrones de validación de JWT y errores de emisión/verificación de tokens, gracias a su especialización sobre Qwen3-Coder-Next y al índice de referencia FTS5.
+- Auditoría de flujos OAuth2/OIDC: se usaría para señalar configuraciones incorrectas (redirect_uri, scopes, validación de claims) en revisiones de diseño o de código.
+- Prevención de BOLA/IDOR: análisis de controladores y endpoints para identificar ausencias de comprobación de autorización por objeto, un patrón habitual y crítico en APIs.
+- Revisión de políticas CORS: detección de cabeceras permisivas o fugas de información en respuestas y configuración de CORS.
+- Validación de webhooks: identificación de ausencias de verificación de firma o de control de origen que permitan suplantación.
+- Soporte a desarrolladores con RAG offline: consultas técnicas resueltas con el índice SQLite FTS5 incluido para recuperar referencias sin salida a la red, manteniendo el despliegue local y determinista.
+- Evaluación comparativa de seguridad: uso de `eval/scores.json` y la metodología held-out para reproducir la ganancia frente al modelo base en tareas de respuesta.
 
 ## Benchmarks y rendimiento
 
-Resultados de evaluacion held-out publicados en la model card (sin fuga de pasajes entre train y test):
+La model card publica una evaluacion held-out sin fuga de pasajes entre entrenamiento y test, comparando el modelo base y el adaptador LoRA:
 
 | Condicion | Tokens | Base Top-1 | LoRA Top-1 | Base NLL | LoRA NLL |
 |---|---:|---:|---:|---:|---:|
-| Solo pregunta (`test-closed`) | 234 | 44.02% | **46.15%** | 3.812 | **3.638** |
-| Con recuperacion FTS5 (`test-rag`) | 564 | 70.04% | **70.92%** | 2.140 | **2.004** |
+| Solo pregunta (`test-closed`) | 234 | 44.02% | 46.15% | 3.812 | 3.638 |
+| Con recuperacion FTS5 (`test-rag`) | 564 | 70.04% | 70.92% | 2.140 | 2.004 |
 
-La mejora del adaptador sobre el base es modesta en Top-1 (+2,13 puntos en modo cerrado, +0,88 en modo RAG) y algo mayor en NLL (reduccion de 0,174 y 0,136 respectivamente). El salto principal proviene de la recuperacion FTS5, que eleva el Top-1 de ~44-46% a ~70-71%. No se han publicado resultados de benchmarks estandar (MMLU, HumanEval, GSM8K) en la informacion disponible.
+La ganancia frente al modelo base es de 2,13 puntos porcentuales en Top-1 en `test-closed` y de 0,88 puntos en `test-rag`, con reducciones de NLL de 0,174 y 0,136 respectivamente.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible. El adaptador es de rango 4 y ocupa un espacio minimo; el requisito real depende del modelo base Qwen/Qwen3-Coder-Next, cuyas dimensiones no se detallan en la informacion proporcionada.
-- GPU recomendadas: no disponible para el modelo base. El entrenamiento se realizo sin GPU ("gpuless", MeZO + pTPU VNNI), pero la inferencia requiere cargar el modelo base completo.
-- Cabe en GPU de consumo: no disponible (depende del modelo base y de la cuantizacion elegida).
-- Opciones de despliegue: PEFT con la libreria `peft` sobre el modelo base; no se documentan vLLM, llama.cpp, Ollama ni TGI en la informacion proporcionada.
-- Latencia y throughput estimados: no disponible.
+- No se ha publicado información específica sobre VRAM para inferencia del adaptador; al ser un LoRA de rango 4, la memoria adicional frente al modelo base es mínima.
+- El modelo base Qwen/Qwen3-Coder-Next determina los requisitos reales de memoria; no se dispone de cifras publicadas en la información proporcionada.
+- La model card menciona entrenamiento "GPUless" (MeZO + pTPU VNNI), pero no detalla requisitos de despliegue en inferencia.
+- No se indica soporte explícito de vLLM, llama.cpp, Ollama ni TGI en la información disponible; el formato PEFT en safetensors es compatible con las librerías estándar de PEFT/transformers sobre el modelo base.
+- No se han publicado datos de latencia ni throughput.
 
 ## Comparativa con modelos similares
 
-No se dispone de datos de modelos comparables en la informacion proporcionada. Como referencia estructural, este adaptador comparte categoria con otros LoRA de especializacion vertical sobre modelos de codigo (por ejemplo, adaptadores PEFT sobre bases Qwen-Coder), pero no se han encontrado cifras comparativas en la informacion disponible.
+No se han publicado comparativas con otros adaptadores o modelos especializados en seguridad de APIs en la información disponible. La única referencia comparativa es frente a su propio modelo base (Qwen/Qwen3-Coder-Next), cuyos resultados aparecen en la tabla de benchmarks.
 
-| Modelo | Parametros | Contexto | Rendimiento | Licencia | Disponibilidad |
+| Modelo | Parametros | Contexto | Rendimiento (held-out Top-1 cerrado) | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| cybermodels-api-authz (este) | Adaptador LoRA rank-4 sobre Qwen3-Coder-Next | No disponible | Top-1 46,15% cerrado / 70,92% RAG | Apache 2.0 | Hugging Face |
-| Alternativas comparables | No disponible | No disponible | No disponible | No disponible | No disponible |
+| HyperionGrayAI/cybermodels-api-authz | Adaptador LoRA rango 4 sobre Qwen3-Coder-Next (total no disponible) | No disponible | 46.15% (46.15% solo pregunta; 70.92% con FTS5) | Apache 2.0 | Hugging Face (PEFT) |
+| Qwen/Qwen3-Coder-Next (base) | No disponible | No disponible | 44.02% (44.02% solo pregunta; 70.04% con FTS5) | No disponible en la información proporcionada | Hugging Face |
+| Otros adaptadores cybermodels de HyperionGrayAI | No disponible | No disponible | No disponible | No disponible | Catálogos `cybermodels-team` y `cybermodels-v0.4` |
 
 ## Limitaciones y advertencias
 
-- Sesgos conocidos: no documentados en la informacion proporcionada. Al estar entrenado solo en ingles y en un dominio muy acotado, el rendimiento fuera de ese dominio sera limitado.
-- Riesgo de alucinacion: el modo cerrado (`test-closed`) alcanza solo un 46,15% de Top-1, lo que indica una precision limitada sin recuperacion; en produccion conviene usar el modo RAG con el indice FTS5 para reducir respuestas incorrectas.
-- Limitaciones de contexto e idioma: solo ingles; la longitud de contexto no se especifica y depende del modelo base.
-- Restricciones de licencia: Apache 2.0 permite uso comercial, pero el modelo base Qwen/Qwen3-Coder-Next tiene su propia licencia que debe verificarse por separado.
-- Caveat de produccion: es un adaptador PEFT, no un modelo autonomo; requiere cargar el modelo base y aplicar el adaptador. El repositorio tiene 0 descargas y 0 likes en el momento de la consulta, sin validacion externa conocida.
-- El indice `references.sqlite` es offline y fijo; su cobertura determina la calidad del modo RAG.
-- El alcance declarado es estrictamente defensivo; el uso ofensivo queda fuera del proposito del modelo y no esta evaluado.
+- Ámbito muy restringido: el adaptador está entrenado exclusivamente para seguridad defensiva y autenticación/autorización de APIs; su uso fuera de ese dominio no está garantizado.
+- Solo inglés: la ficha de idiomas indica únicamente `en`.
+- Riesgo de alucinación en materia de seguridad: aunque la evaluación held-out muestra mejoras, las recomendaciones sobre JWT, OAuth2 o CORS deben verificarse contra documentación oficial y pruebas en producción.
+- La model card advierte de una metodología de entrenamiento sin fuga de pasajes, pero no detalla tamaño ni composición del dataset; la ausencia de esta información dificulta evaluar sesgos o cobertura.
+- Licencia Apache 2.0: permite uso comercial con las obligaciones estándar de atribución y aviso; debe revisarse el cumplimiento junto con las condiciones del modelo base Qwen3-Coder-Next.
+- El repositorio es de tamaño 0.0 GB y no incluye los pesos del modelo base; es necesario descargar Qwen/Qwen3-Coder-Next por separado.
+- Para obtener resultados óptimos en tareas de respuesta, la model card reporta mejor rendimiento con recuperación FTS5; sin el índice `references.sqlite`, el rendimiento cae apreciablemente (46.15% frente a 70.92% Top-1).
+- No se documentan restricciones específicas de producción, latencias ni costes de despliegue.
 
 ## Enlaces
 
-- Hugging Face: https://huggingface.co/HyperionGrayAI/cybermodels-api-authz
+- Modelo en Hugging Face: https://huggingface.co/HyperionGrayAI/cybermodels-api-authz
 - Dataset del equipo: https://huggingface.co/datasets/HyperionGrayAI/cybermodels-team
-- Dataset v0.3: https://huggingface.co/datasets/HyperionGrayAI/cybermodels-v0.3
+- Dataset cybermodels v0.4: https://huggingface.co/datasets/HyperionGrayAI/cybermodels-v0.4
 - Modelo base: https://huggingface.co/Qwen/Qwen3-Coder-Next

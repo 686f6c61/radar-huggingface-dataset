@@ -51,25 +51,55 @@
     {
       "task": "Real-Gym Equipment Detection (8 classes)",
       "dataset": "Locked Real-Gym v2 Holdout (79 wide scenes, 371 boxes, 19 negatives)",
-      "metric": "mAP@0.50 (Real v2)",
+      "metric": "mAP@0.50",
       "value": 27.85
     },
     {
       "task": "Real-Gym Equipment Detection (8 classes)",
       "dataset": "Locked Real-Gym v2 Holdout (79 wide scenes, 371 boxes, 19 negatives)",
-      "metric": "mAP@0.50 (Legacy Real)",
+      "metric": "mAP@0.50:0.95",
+      "value": 13.55
+    },
+    {
+      "task": "Real-Gym Equipment Detection (8 classes)",
+      "dataset": "Locked Real-Gym v2 Holdout (79 wide scenes, 371 boxes, 19 negatives)",
+      "metric": "Empty-Frame False Positives (of 19, conf >= 0.30)",
+      "value": 0
+    },
+    {
+      "task": "Real-Gym Equipment Detection (8 classes)",
+      "dataset": "Locked Legacy Real-Gym Holdout (18 scenes, 31 boxes, 5 negatives)",
+      "metric": "mAP@0.50",
       "value": 31.51
     },
     {
       "task": "Real-Gym Equipment Detection (8 classes)",
-      "dataset": "Locked Real-Gym v2 Holdout (79 wide scenes, 371 boxes, 19 negatives)",
-      "metric": "mAP@0.50 (Blender v2 Synthetic)",
-      "value": 91.25
+      "dataset": "Locked Legacy Real-Gym Holdout (18 scenes, 31 boxes, 5 negatives)",
+      "metric": "mAP@0.50:0.95",
+      "value": 21.13
     },
     {
       "task": "Real-Gym Equipment Detection (8 classes)",
-      "dataset": "Locked Real-Gym v2 Holdout (79 wide scenes, 371 boxes, 19 negatives)",
-      "metric": "Empty-Frame False Positives (conf >= 0.30)",
+      "dataset": "Locked Legacy Real-Gym Holdout (18 scenes, 31 boxes, 5 negatives)",
+      "metric": "Empty-Frame False Positives (of 5, conf >= 0.30)",
+      "value": 0
+    },
+    {
+      "task": "Synthetic Gym Equipment Detection (In-Distribution, 8 classes)",
+      "dataset": "Procedural Blender 5.2 Cycles Holdout (397 scenes, 1490 boxes, 67 negatives)",
+      "metric": "mAP@0.50",
+      "value": 91.25
+    },
+    {
+      "task": "Synthetic Gym Equipment Detection (In-Distribution, 8 classes)",
+      "dataset": "Procedural Blender 5.2 Cycles Holdout (397 scenes, 1490 boxes, 67 negatives)",
+      "metric": "mAP@0.50:0.95",
+      "value": 72.64
+    },
+    {
+      "task": "Synthetic Gym Equipment Detection (In-Distribution, 8 classes)",
+      "dataset": "Procedural Blender 5.2 Cycles Holdout (397 scenes, 1490 boxes, 67 negatives)",
+      "metric": "Empty-Frame False Positives (of 67, conf >= 0.30)",
       "value": 0
     }
   ],

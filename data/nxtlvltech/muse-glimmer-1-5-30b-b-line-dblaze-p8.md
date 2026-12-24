@@ -2,118 +2,111 @@
 
 ## Resumen
 
-Muse-Glimmer-1.5-30B-B-Line-DBlaze-P8 es un drafter de decodificación especulativa (speculative decoding) de tipo DFlash-2, desarrollado por nxtlvltech, que se acopla como modelo auxiliar a `meta-models/Muse-Glimmer-1.5-30B` y a su variante cuantizada `meta-models/Muse-Glimmer-1.5-30B-INT4`. No es un modelo generativo completo: su función es proponer tokens candidatos que el modelo objetivo verifica, acelerando la inferencia de forma matemáticamente sin pérdida (con `temp > 0` preserva la distribución exacta del objetivo y con `temp = 0` coincide con su argmax token a token).
+Muse-Glimmer-1.5-30B-B-Line-DBlaze-P8 es un modelo "drafter" para decodificacion especulativa (speculative decoding) del tipo DFlash-2, disenado para acelerar la inferencia del modelo objetivo `meta-models/Muse-Glimmer-1.5-30B` (y su variante INT4). Lo desarrolla el usuario `nxtlvltech` y sepublica con licencia Apache 2.0. No es un modelo conversacional autonomo: es un componente auxiliar que propone tokens candidatos que el modelo objetivo verifica de forma matematicamente sin perdidas.
 
-La pieza diferencial es que se trata de un drafter "full-weight unfrozen": sus 2.772.159.744 parámetros son entrenables en las 5 capas DFlash-2, con solo `embed_tokens` y `lm_head` congelados, lo que supone 32,4 veces más parámetros entrenables que el drafter LoRA de la fase 7 del mismo autor. Se entrenó íntegramente en VRAM sobre 8 GPU Intel Arc Pro B70 de 32 GiB con capturas on-policy del modelo objetivo y 6.000 prompts procedentes de 11 datasets públicos, con verificación de cero coincidencias exactas y cero solapamientos de 8-gramas frente a los conjuntos de evaluación.
+La innovacion principal es que se trata de un drafter "full-weight unfrozen" con 2.772.159.744 parametros entrenables distribuidos en las 5 capas DFlash-2, es decir, 32,4 veces mas parametros entrenables que el drafter LoRA de la fase anterior del autor. Se entreno integramente en VRAM sobre 8 GPU Intel Arc Pro B70 de 32 GiB con capturas on-policy de 6.000 prompts procedentes de 11 datasets publicos, libres de contaminacion (0 coincidencias exactas y 0 solapamientos de 8-gramas con los conjuntos de evaluacion reservados).
 
-Su relevancia actual es doble: por un lado, ataca el cuello de botella de latencia en despliegues de un modelo de 30B en hardware Intel Arc, donde el throughput es la métrica crítica; por otro, publica tanto `safetensors` como GGUF nativo de `llama.cpp` (`arch=dflash`), lo que facilita su integración en motores de inferencia estándar. La licencia es Apache 2.0.
+Su relevancia actual es practica: el repositorio distribuye pesos tanto en `safetensors` (BF16) como en GGUF (`bf16`, `q8_0` y `q4_k_m`), con lo que se puede integrar en `llama.cpp` en NVIDIA, AMD, Intel y Apple Silicon, y reduce el coste de decodificacion del modelo objetivo de 30B sin modificar su distribucion de salida.
 
-## Especificaciones técnicas
+## Especificaciones tecnicas
 
-| Parámetro | Valor |
+| Parametro | Valor |
 |---|---|
-| Arquitectura | DFlash-2 (drafter de decodificación especulativa), 5 capas, 81 tensores |
-| Parámetros totales | 2.772.159.744 |
-| Parámetros activos | no disponible (no es MoE) |
-| Longitud de contexto | no disponible (el ejemplo de despliegue usa `--context 131072` en el servidor, no es una spec del drafter) |
-| Tipos de cuantización | safetensors (bf16), GGUF `bf16` y `q8_0`; el motor B-Line admite `--drafter-int4` |
+| Arquitectura | DFlash-2 drafter (decodificacion especulativa; arquitectura GGUF `dflash`) sobre `meta-models/Muse-Glimmer-1.5-30B` |
+| Parametros totales | 2.772.159.744 (2,77B) |
+| Parametros activos | no disponible (no es MoE; todas las capas DFlash-2 son entrenables, con `embed_tokens` y `lm_head` congelados) |
+| Longitud de contexto | no disponible |
+| Tipos de cuantizacion | BF16 (safetensors y GGUF), Q8_0, Q4_K_M |
 | Idiomas soportados | no disponible |
-| Licencia | Apache 2.0 |
-| Formato de pesos | safetensors (`model-00001-of-00002.safetensors`, `model-00002-of-00002.safetensors`, `config.json`) y GGUF (`arch=dflash`) |
+| Licencia | apache-2.0 |
+| Formato de pesos | safetensors (BF16), GGUF (BF16, Q8_0, Q4_K_M) |
 
 ## Arquitectura y entrenamiento
 
-El modelo es un drafter DFlash-2 con el mismo layout de 81 tensores y el mismo `config.json` que el drafter asistente stock de Muse-Glimmer-1.5 de Meta, lo que lo hace intercambiable en motores que ya cargan ese formato. La innovación respecto a fases anteriores del mismo autor es el entrenamiento a peso completo de las 5 capas DFlash-2 (2,77B parámetros entrenables) en lugar de un adaptador LoRA, manteniendo congelados únicamente `embed_tokens` y `lm_head`.
+El modelo es un drafter DFlash-2 con 5 capas y un tamano de bloque de 16 (`dflash.block_size = 16`), que enlaza con las capas del modelo objetivo `[2, 14, 26, 38, 50]`. En el GGUF se verifican 81/81 tensores y la arquitectura declarada es `dflash`. Frente al drafter LoRA de la fase previa (DBlaze-P7), DBlaze-P8 descongela todos los pesos salvo `embed_tokens` y `lm_head`, lo que multiplica por 32,4 el numero de parametros entrenables.
 
-El entrenamiento se realizó íntegramente en VRAM sobre 8 GPU Intel Arc Pro B70 (32 GiB) con capturas on-policy del modelo objetivo y 6.000 prompts de 11 datasets públicos. El autor declara control de contaminación con 0 coincidencias exactas y 0 solapamientos de 8-gramas frente a los conjuntos de evaluación held-out. No se especifica el número total de tokens de entrenamiento, la composición detallada del dataset ni si hubo etapas de RLHF o DPO.
-
-La decodificación especulativa que implementa es sin pérdida: cada token propuesto se verifica contra el modelo objetivo, de modo que la distribución de salida no se altera. El repo incluye `SHA256SUMS` verificados para ambos formatos y el GGUF se convirtió con `convert_hf_to_gguf.py --target-model-dir` de `llama.cpp`, requiriendo una build con soporte Muse-Glimmer DFlash.
+El entrenamiento se realizo en VRAM sobre 8 GPU Intel Arc Pro B70 (32 GiB) con capturas on-policy del modelo objetivo, a partir de 6.000 prompts de 11 datasets publicos, con verificacion explicita de cero contaminacion frente a los conjuntos de evaluacion (0 coincidencias exactas y 0 solapamientos de 8-gramas). El autor indica que no se ha publicado el numero total de tokens de entrenamiento ni si se emplearon tecnicas de RLHF o DPO en el proceso.
 
 ## Capacidades
 
-- Generación de borradores de tokens para decodificación especulativa sobre Muse-Glimmer-1.5-30B y Muse-Glimmer-1.5-30B-INT4.
-- Verificación sin pérdida de la distribución del modelo objetivo (`temp > 0`) y coincidencia exacta con el argmax (`temp = 0`).
-- Compatibilidad de formato con el drafter stock de Meta (mismo layout de 81 tensores y `config.json`).
-- Soporte de vocabulario completo de 202.048 tokens (`--draft-vocab 0`).
-- Funcionamiento con anchos de árbol de borrador configurables (`--drafter-wide 15`, `--drafter-tree-wide 23`).
-- Integración con el servidor `xenithium-server` de B-Line para Intel Arc Pro B70 y B60, con tensor parallel (`--tp 1/2/4`) y KV cache `int8`.
-- Integración con `llama.cpp` mediante `llama-server` y `--spec-type draft-dflash`.
-- Modo de razonamiento ("Thinking ON") heredado del modelo objetivo en las pruebas del autor.
-- Capacidades multilingües: no disponibles como spec propia del drafter.
+- Aceleracion de la decodificacion del modelo objetivo `Muse-Glimmer-1.5-30B` y `Muse-Glimmer-1.5-30B-INT4` mediante borrador especulativo (drafting) y verificacion por el modelo objetivo.
+- Preservacion exacta de la distribucion de salida del modelo objetivo: con `temp > 0` y con `temp = 0` la verificacion es matematicamente sin perdidas (argmax identico token a token).
+- Compatibilidad multiplataforma declarada: NVIDIA, AMD, Intel y Apple Silicon a traves de `llama.cpp` con soporte DFlash-2.
+- Optimizado y validado en Intel Arc Pro B70/B60 mediante el servidor B-Line (`bline-server`), con repack oficial INT4 QAT `g256`, vocabulario completo de 202.048 tokens (`--draft-vocab 0`).
+- Sin capacidades de generacion autonoma mas alla del drafting: no es un modelo conversacional independiente aunque el Hub lo etiquete como `conversational`.
+- No se documentan capacidades de vision, audio, tool calling ni agentes propias de este artefacto (dependerian del modelo objetivo).
 
 ## Casos de uso
 
-- Aceleración de inferencia de Muse-Glimmer-1.5-30B en Intel Arc Pro B70: el drafter se carga junto al modelo objetivo en `xenithium-server` con `--drafter`, `--drafter-int4 1` y `--draft-vocab 0`, logrando hasta 302,6 tok/s de mediana en modo greedy con 2× B70 frente a 271,2 tok/s del drafter stock (+11,6%).
-- Despliegue en nodos de una sola GPU Arc Pro B70: en configuración `tw23` con `temp=1.0` el modelo alcanza 165,4 tok/s pooled y 164,7 tok/s de mediana, un +4,5% sobre el drafter stock (158,5 / 157,6), lo que resulta adecuado para entornos con una única tarjeta.
-- Servicio HTTP de baja latencia para cargas interactivas: en modo greedy HTTP con 2× B70 el drafter entrega 295,4 tok/s pooled y 302,6 tok/s de mediana, útil para asistentes conversacionales donde el tiempo hasta el primer token y el throughput sostenido son críticos.
-- Procesamiento por lotes en CLI: en `llama-server`/CLI con `max-new 256` y 2× B70 alcanza 364,9 tok/s pooled y 8,90 tok/step de aceptación, con un pico de 524,3 tok/s, adecuado para tareas de generación masiva offline.
-- Inferencia sobre GGUF con `llama.cpp`: el repo incluye `q8_0` (2,8 GiB) y `bf16` (5,2 GiB) para usar con `llama-server -md` y `--spec-type draft-dflash`, permitiendo acelerar un modelo objetivo cuantizado `Q4_K_M` en pipelines ya basados en `llama.cpp`.
-- Mezcla de dominios (matemáticas, código, chat, prosa y tool use): en el mix de 5 dominios con 1× B70 `tw15` el drafter obtiene 132,7 tok/s pooled y 5,160 tok/step, con mejoras destacadas en prosa (6,08 tok/step) y chat (+10,4%), lo que lo hace apto para aplicaciones mixtas de agentes y asistentes.
-- Evaluación comparativa de drafters: al publicar resultados head-to-head frente a DBlaze-P6, DBlaze-P7 y el drafter stock en el mismo servidor B-Line `v1.4.0-rc2`, sirve como referencia reproducible para seleccionar drafter según hardware y modo de muestreo.
+- Servicio de inferencia LLM en produccion: desplegar el modelo objetivo Muse-Glimmer-1.5-30B junto con DBlaze-P8 como drafter en `llama-server`, con `--spec-type draft-dflash2` y `--spec-draft-n-max 15`, para aumentar el throughput de tokens por segundo sin alterar la distribucion de salida.
+- Entornos con GPU Intel Arc: es el caso de uso principal para el que se desarrollo, ya que se entreno y concreto sobre B-Line (Arc Pro B70/B60) con QAT INT4 g256.
+- Despliegue en hardware modesto con Q4_K_M (1,53 GiB, 4,71 BPW): permite anadir especulacion a un servidor que ejecuta el modelo objetivo cuantizado con una huella de VRAM adicional muy reducida.
+- Tareas de razonamiento y matematicas: el autor reporta mejoras medibles en un suite GSM8K reservado de 20 prompts (`max_tokens=600`) y en un mix de cinco dominios (Math, Code, Chat, Prose, Tool Use), por lo que es adecuado cuando el modelo objetivo se usa en generacion de respuestas de razonamiento.
+- Generacion de codigo y uso de herramientas: el mix de cinco dominios incluye Code y Tool Use y el drafter reduce el tiempo total de generacion en esas tareas sin cambiar el contenido final.
+- Evaluacion comparativa de drafters: el repositorio documenta cuatro configuraciones (Stock, P6, P7, P8) sobre identico servidor B-Line v1.4.0-rc2, lo que sirve como referencia reproducible para estudiar el efecto de descongelar pesos en decodificacion especulativa.
+- Integracion en pipelines CI/CD de inferencia: al distribuir GGUF con `convert_hf_to_gguf.py --target-model-dir` y `SHA256SUMS` verificados, los ficheros se pueden validar por hash antes de empaquetar en imagenes de contenedor.
 
 ## Benchmarks y rendimiento
 
-Los datos provienen de pruebas del autor sobre el servidor B-Line `v1.4.0-rc2` (`xenithium-server`, repack INT4 QAT `g256` oficial de Meta, `--draft-vocab 0`, `XEN_MUSE_QAT_HEAD=1`, `XEN_MUSE_WIRE_I8=1`, `--copy-lookup 0`, `--kv int8`, `FAULT_DELTA=0`), con 20 prompts held-out de GSM8K (`max_tokens=600`) y un mix held-out de 5 dominios. Formato: `E2E pooled / E2E median tok/s (tok/step)`.
+Datos publicados por el autor sobre servidor B-Line v1.4.0-rc2 (repack INT4 QAT `g256`, `--draft-vocab 0`, `XEN_MUSE_QAT_HEAD=1`, `XEN_MUSE_WIRE_I8=1`, `--copy-lookup 0`, `--kv int8`, `FAULT_DELTA=0`). Formato: `pooled / mediana tok/s (tok/step)`.
 
-Muestreo de model card (`temp=1.0, top_p=0.95, top_k=64`, Thinking ON):
+Muestreo de model card (`temp=1.0, top_p=0.95, top_k=64`, thinking activado):
 
-| Hardware / Config | Meta Stock | DBlaze-P6 | DBlaze-P7 | DBlaze-P8 |
-|---|---:|---:|---:|---:|
-| 1× B70 `tw23` (`T=1.4`) | 158,5 / 157,6 (6,29) | 163,4 / 160,1 (6,50) | 162,6 / 162,3 (6,46) | 165,4 / 164,7 (6,58, +4,5%) |
-| 1× B70 `tw15` | 154,5 / 158,6 (5,81) | 158,8 / 158,8 (6,00) | 160,8 / 164,9 (6,08) | 156,5 / 165,4 (5,92) |
-| 2× B70 `tw15` | 230,1 / 228,4 (5,69) | 235,9 / 229,3 (5,86) | 243,7 / 244,3 (6,06, +7,0%) | 239,2 / 241,9 (5,94, +5,9%) |
-| 2× B70 `tw23` (`T=1.4`) | 226,3 / 227,0 (6,22) | 243,0 / 241,5 (6,72) | 235,4 / 234,3 (6,49) | 240,1 / 237,7 (6,64) |
-| 1× B70 mix 5 dominios (`tw15`) | 129,3 (5,028) | 135,9 (5,340, +6,2%) | 132,7 (5,198, +3,4%) | 132,7 (5,160; prosa 6,08, chat +10,4%) |
+| Hardware | Meta Stock | DBlaze-P7 | DBlaze-P8 (2,77B) |
+|---|---:|---:|---:|
+| 1x B70 `tw23` (`T=1.4`) | 158,5 / 157,6 (6,29) | 162,6 / 162,3 (6,46) | 165,4 / 164,7 (6,58) |
+| 1x B70 `tw15` | 154,5 / 158,6 (5,81) | 160,8 / 164,9 (6,08) | 156,5 / 165,4 (5,92) |
+| 2x B70 `tw15` | 230,1 / 228,4 (5,69) | 243,7 / 244,3 (6,06) | 239,2 / 241,9 (5,94) |
+| 2x B70 `tw23` (`T=1.4`) | 226,3 / 227,0 (6,22) | 235,4 / 234,3 (6,49) | 240,1 / 237,7 (6,64) |
+| 1x B70 mix 5 dominios (`tw15`) | 129,3 (5,028) | 132,7 (5,198) | 132,7 (5,160) |
 
-Greedy (`temp=0.0`) y CLI directo:
+Greedy (`temp=0.0`):
 
-| Hardware / Modo | Meta Stock | DBlaze-P6 | DBlaze-P7 | DBlaze-P8 |
-|---|---:|---:|---:|---:|
-| 2× B70 HTTP Greedy (`tw15`) | 278,0 / 271,2 (6,83) | 291,3 / 290,2 (7,19) | 292,4 / 295,7 (7,23) | 295,4 / 302,6 (7,30, +11,6% med) |
-| 1× B70 HTTP Greedy (`tw23`) | 188,4 / 186,9 (7,46) | 192,8 / 193,2 (7,66) | 193,8 / 194,8 (7,69) | 196,8 / 198,8 (7,82, +6,4% med) |
-| 1× B70 HTTP Greedy (`tw15`) | 182,0 / 177,4 (6,85) | 191,6 / 192,7 (7,24) | 193,3 / 194,2 (7,29) | 194,4 / 196,9 (7,34, +11,0% med) |
-| 2× B70 CLI Greedy (`max-new 256`) | 352,4 / 379,5 (8,58) | 358,5 / 385,9 (8,71) | 361,3 / 400,4 (8,78) | 364,9 / 392,4 (8,90; pico 524,3) |
+| Hardware / Modo | Meta Stock | DBlaze-P7 | DBlaze-P8 (2,77B) |
+|---|---:|---:|---:|
+| 2x B70 HTTP Greedy (`tw15`) | 278,0 / 271,2 (6,83) | 292,4 / 295,7 (7,23) | 295,4 / 302,6 (7,30) |
+| 1x B70 HTTP Greedy (`tw23`) | 188,4 / 186,9 (7,46) | 193,8 / 194,8 (7,69) | 196,8 / 198,8 (7,82) |
+| 1x B70 HTTP Greedy (`tw15`) | 182,0 / 177,4 (6,85) | 193,3 / 194,2 (7,29) | 194,4 / 196,9 (7,34) |
+| 2x B70 CLI Greedy (`max-new 256`) | 352,4 / 379,5 (8,58) | 361,3 / 400,4 (8,78) | 364,9 / 392,4 (8,90) |
 
-No se han publicado resultados de benchmarks de calidad (MMLU, HumanEval, GSM8K) en la información disponible, ya que el modelo es un drafter y no un generador autónomo. Tampoco hay mediciones en vivo de throughput en `llama.cpp` ni en motores de terceros.
+Mejoras declaradas por el autor: +4,5% en 1x B70 `tw23` `temp=1.0`; +11,6% en mediana greedy 2x B70; +11,0% en mediana greedy 1x B70 `tw15`; maximo CLI de 524,3 tok/s. El autor indica que el throughput en `llama.cpp` no ha sido medido todavia.
 
 ## Requisitos de hardware
 
-- VRAM estimada: el GGUF `q8_0` ocupa 2,8 GiB y el `bf16` 5,2 GiB; el repo completo mide 14,1 GB. El modo `--drafter-int4 1` del motor B-Line reduce aún más el consumo del drafter.
-- GPU recomendadas: Intel Arc Pro B70 (32 GiB) y B60, únicas validadas por el autor; el entrenamiento se hizo con 8× B70.
-- Configuraciones soportadas: 1× B70 (`tw23` o `tw15`) y 2× B70 (`tw15` o `tw23`), con `--tp 1` o `--tp 2`; en `TP2`/`TP4` o slots host-mode del chipset se recomienda `--drafter-tree-wide 15`.
-- Compatibilidad con GPU de consumo: no disponible; no se reportan pruebas en RTX 4090 ni en otras tarjetas consumer.
-- Opciones de despliegue: `xenithium-server` (B-Line) con `--drafter`, y `llama-server` con `-md` y `--spec-type draft-dflash` (requiere build de `llama.cpp` con soporte Muse DFlash).
-- Latencia y throughput: hasta 302,6 tok/s de mediana en HTTP greedy con 2× B70, 8,90 tok/step de aceptación en CLI y picos de 524,3 tok/s; en 1× B70 `tw23` `temp=1.0` se logran 164,7 tok/s de mediana.
-- Requisito de contexto del servidor en el ejemplo: `--context 131072` con `--kv int8`.
+- VRAM extra para el drafter: 5,16 GiB en safetensors BF16; 5,18 GiB en GGUF BF16; 2,76 GiB en Q8_0; 1,53 GiB en Q4_K_M (4,71 BPW). El modelo objetivo de 30B se ejecuta aparte.
+- GPU empleadas en el desarrollo y benchmarking: 1x o 2x Intel Arc Pro B70 (32 GiB); el autor declara tambien soporte para B60.
+- Cabe en GPU consumer: si, con Q4_K_M o Q8_0, ya que el drafter por si solo consume menos de 3 GiB; el limite real lo marca el modelo objetivo de 30B. No se especifican modelos concretos de GPU consumer (RTX 4090, etc.) en la informacion disponible.
+- Opciones de despliegue: `llama.cpp` (requiere build con soporte Muse-Glimmer DFlash-2, parametros `--spec-type draft-dflash2`, `-md <gguf>`, `--spec-draft-n-max 15`, `-ngl 99 -fa on`) y servidor B-Line (`bline-server`) en Intel Arc. No se mencionan vLLM, Ollama ni TGI.
+- Latencia y throughput: en B-Line INT4 QAT, entre 129,3 y 364,9 tok/s segun configuracion (ver tabla de benchmarks). Los valores de `llama.cpp` en otras GPU no estan disponibles.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parámetros | Contexto | Rendimiento (2× B70 HTTP Greedy med) | Licencia | Disponibilidad |
-|---|---:|---|---:|---|---|
-| DBlaze-P8 (este) | 2,77B | no disponible | 302,6 tok/s (7,30 tok/step) | Apache 2.0 | safetensors + GGUF `bf16`/`q8_0` |
-| DBlaze-P7 | no disponible | no disponible | 295,7 tok/s (7,23 tok/step) | Apache 2.0 | safetensors |
-| DBlaze-P6 | no disponible | no disponible | 290,2 tok/s (7,19 tok/step) | Apache 2.0 | safetensors |
-| Drafter stock de Meta | no disponible | no disponible | 271,2 tok/s (6,83 tok/step) | no disponible | safetensors |
+| Modelo | Rol | Parametros | Contexto | Rendimiento (B-Line, ref.) | Licencia |
+|---|---|---:|---|---|---|
+| DBlaze-P8 (este repo) | Drafter DFlash-2 | 2,77B (full unfrozen) | no disponible | Mejor en 1x B70 `tw23` `temp=1.0` (165,4 tok/s) y en todas las suites greedy; 302,6 tok/s mediana HTTP | apache-2.0 |
+| Muse-Glimmer-1.5-30B-B-Line-DBlaze-P7 | Drafter DFlash-2 (LoRA) | no disponible (≈32,4x menos que P8) | no disponible | Mejor en 2x B70 `tw15` `temp=1.0` (244,3 tok/s) | no disponible |
+| Muse-Glimmer-1.5-30B-B-Line-DBlaze-P6 | Drafter DFlash-2 (fase 6) | no disponible | no disponible | Mejor en mix de 5 dominios 1x B70 `tw15` (135,9 tok/s) | no disponible |
+| Drafter stock de Meta (Muse Glimmer) | Drafter DFlash-2 | no disponible | no disponible | Referencia base; 158,5 tok/s en 1x B70 `tw23` `temp=1.0` | no disponible |
 
-Criterio de selección según el autor: DBlaze-P8 es la mejor opción en 1× B70 `tw23` con `temp=1.0`, en todas las suites greedy de 1× y 2× B70 y en aceptación CLI (8,90 tok/step), además de incluir GGUF listo para usar; DBlaze-P7 es ligeramente más rápido en 2× B70 `tw15` con `temp=1.0` (244,3 frente a 241,9 de mediana).
+No se dispone de comparativas con otros drafters de terceros (por ejemplo, variantes de borrado especulativo de otras familias) en la informacion proporcionada.
 
 ## Limitaciones y advertencias
 
-- No es un modelo generativo independiente: requiere siempre un modelo objetivo Muse-Glimmer-1.5-30B o su variante INT4; no puede usarse solo.
-- Los benchmarks publicados se limitan al servidor B-Line `v1.4.0-rc2` sobre Intel Arc Pro B70; no hay mediciones en `llama.cpp` ni en motores de terceros, y el autor lo declara explícitamente.
-- El GGUF requiere una build de `llama.cpp` con soporte Muse-Glimmer DFlash; en builds sin ese soporte no cargará.
-- Los resultados de rendimiento son sensibles a la configuración (`tw15` frente a `tw23`, `temp=0` frente a `temp>0`, tensor parallel), por lo que las cifras no son extrapolables sin replicar el entorno.
-- El repo tiene 0 descargas y 0 likes y fue creado en diciembre de 2026, por lo que carece de validación comunitaria independiente.
-- Idiomas soportados no disponibles; el comportamiento multilingüe depende del modelo objetivo, no del drafter.
-- Riesgo de alucinación y sesgos: no aplica de forma directa al ser un drafter verificado por el objetivo, pero cualquier sesgo del modelo objetivo se mantiene intacto.
-- Restricciones de licencia: Apache 2.0 permite uso comercial, pero conviene verificar las condiciones del modelo base `meta-models/Muse-Glimmer-1.5-30B-INT4`, cuya licencia no se detalla en la información disponible.
-- El pipeline no está declarado en el Hub y no se especifica la composición del dataset de entrenamiento ni el número de tokens, lo que limita la reproducibilidad.
+- Es un drafter, no un modelo general: usarlo sin el modelo objetivo Muse-Glimmer-1.5-30B no tiene sentido funcional.
+- Los benchmarks presentados provienen del servidor B-Line en Intel Arc Pro B70 con repack INT4 QAT g256 y condiciones de compilacion especificas; no son extrapolables directamente a otras GPU o a `llama.cpp` sin medir.
+- El autor reconoce que el throughput en `llama.cpp` no ha sido evaluado todavia, por lo que las cifras de `llama.cpp` no estan disponibles.
+- Requiere un build de `llama.cpp` con soporte especifico de Muse-Glimmer DFlash-2; builds estandar no cargaran la arquitectura `dflash`.
+- No se documentan idiomas soportados, longitud de contexto ni sesgos del drafter; el comportamiento linguistico hereda del modelo objetivo, que no se detalla en esta ficha.
+- Riesgo de alucinacion: inherente al modelo objetivo; la especulacion es sin perdidas solo en el sentido de que la verificacion reproduce la distribucion del objetivo, no elimina los errores de este.
+- La licencia Apache 2.0 permite uso comercial, pero el modelo objetivo `meta-models/Muse-Glimmer-1.5-30B` tiene sus propias condiciones que deben verificarse por separado.
+- Tamano de bloque 16 (`--spec-draft-n-max 15`): configurar valores superiores puede degradar la tasa de aceptacion.
+- Repositorio recien publicado (creado el 2026-12-20) con 0 likes; el soporte de la comunidad es limitado.
 
 ## Enlaces
 
-- Repositorio Hugging Face: https://huggingface.co/nxtlvltech/Muse-Glimmer-1.5-30B-B-Line-DBlaze-P8
-- Modelo base: https://huggingface.co/meta-models/Muse-Glimmer-1.5-30B-INT4
-- Modelo base (versión completa): https://huggingface.co/meta-models/Muse-Glimmer-1.5-30B
-- Drafter DBlaze-P7: https://huggingface.co/nxtlvltech/Muse-Glimmer-1.5-30B-B-Line-DBlaze-P7
-- Colección B-Line para Intel Arc Pro B70: https://huggingface.co/collections/nxtlvltech/muse-glimmer-15-30b-for-intel-arc-pro-b70-b-line-6b280d38faec90e5a11d77ab
-- Motor y condiciones de release (GitHub): https://github.com/nxtlvlyt/b-line
+- Modelo en Hugging Face: https://huggingface.co/nxtlvltech/Muse-Glimmer-1.5-30B-B-Line-DBlaze-P8
+- Modelo base: https://huggingface.co/meta-models/Muse-Glimmer-1.5-30B
+- Variante INT4 del modelo base: https://huggingface.co/meta-models/Muse-Glimmer-1.5-30B-INT4
+- Drafter DBlaze-P7 (comparativa del autor): https://huggingface.co/nxtlvltech/Muse-Glimmer-1.5-30B-B-Line-DBlaze-P7
+- Sumas de verificacion: https://huggingface.co/nxtlvltech/Muse-Glimmer-1.5-30B-B-Line-DBlaze-P8/blob/main/SHA256SUMS
+- Los resultados de busqueda web proporcionados no contienen enlaces relevantes a este modelo (corresponden a una entidad bancaria checa sin relacion).

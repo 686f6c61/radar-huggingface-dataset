@@ -2,75 +2,92 @@
 
 ## Resumen
 
-Chain-of-World es un repositorio publicado en Hugging Face por el usuario SpXace bajo licencia Apache 2.0. La informacion disponible se limita a los metadatos del repositorio: no se incluye model card con descripcion tecnica, arquitectura, datos de entrenamiento ni capacidades declaradas. El repositorio no registra descargas ni "likes" en el momento de la consulta, y no tiene pipeline asignado.
+Chain-of-World (CoW) es un sistema de edicion de video que aplica las consecuencias fisicas de una edicion a lo largo de toda la escena: si se elimina un objeto, tambien desaparecen sus efectos secundarios (ondas, sombras, reflejos) mientras se preserva el resto del contenido. Lo desarrolla el equipo de SpXace y se publica como un par de checkpoints: un razonador fisico basado en un ajuste completo de Qwen3-VL-8B-Instruct y un LoRA de rango 32 para el transformer de difusion de video MiniMax H3 Ref2VA.
 
-Por la informacion disponible no es posible determinar que tipo de artefacto contiene el repositorio (pesos de un modelo de lenguaje, un dataset, un adaptador o codigo), ni su arquitectura, tamano o contexto. El nombre "Chain-of-World" sugiere una posible relacion con tecnicas de razonamiento encadenado o modelado de entornos, pero se trata de una inferencia no verificada que no debe tomarse como dato.
+El sistema alcanza un 77,1 % de exito de edicion y una puntuacion de fisica de 0,810 sobre 140 casos de CoW-Bench, un benchmark publicado junto al modelo. Es relevante porque aborda un fallo habitual de los editores de video por difusion: la edicion local que ignora las dependencias fisicas globales de la escena.
 
-Su relevancia actual es limitada: al no existir documentacion tecnica ni resultados publicados, no es posible evaluar el modelo para uso en produccion ni compararlo con alternativas. Esta ficha se redacta con la informacion disponible y marca explicitamente como "no disponible" todos los datos ausentes.
+El repositorio ocupa 17,8 GB, con pesos en safetensors (17,53 GB para el razonador y 310 MB para el LoRA del editor) y se distribuye bajo Apache 2.0 para el codigo, con los pesos sujetos a la licencia comunitaria de MiniMax H3.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | no disponible |
-| Parametros totales | no disponible |
-| Parametros activos | no disponible |
-| Longitud de contexto | no disponible |
-| Tipos de cuantizacion | no disponible |
-| Idiomas soportados | no disponible |
-| Licencia | Apache 2.0 |
-| Formato de pesos | no disponible |
+| Arquitectura | Sistema de dos etapas: razonador multimodal (Qwen3-VL-8B-Instruct ajustado) + LoRA de rango 32 sobre transformer de difusion de video (MiniMax H3 Ref2VA) |
+| Parametros totales | No disponible de forma agregada; el razonador parte de un modelo de 8B y el LoRA del editor ocupa 310 MB |
+| Parametros activos | No aplica (no es un modelo MoE) |
+| Longitud de contexto | No disponible |
+| Tipos de cuantizacion | No disponible |
+| Idiomas soportados | No disponible |
+| Licencia | Apache 2.0 (codigo); pesos sujetos a la MiniMax H3 Community License Agreement |
+| Formato de pesos | safetensors (`reasoner.safetensors`, `editor.safetensors`) |
 
 ## Arquitectura y entrenamiento
 
-No se ha publicado informacion sobre la arquitectura del modelo en la model card ni en los metadatos del repositorio. No consta si se trata de un transformer denso, un modelo MoE, una arquitectura hibrida o un sistema basado en SSM. Tampoco hay datos sobre el numero de parametros, la longitud de contexto soportada ni los formatos de pesos disponibles (safetensors, GGUF, etc.).
+Chain-of-World separa el problema en dos componentes. El primero es un razonador fisico obtenido mediante ajuste completo de Qwen3-VL-8B-Instruct, que interpreta la instruccion de edicion y el video de entrada para derivar las consecuencias fisicas de la edicion. El segundo es un LoRA de rango 32 entrenado sobre el transformer de difusion de video de MiniMax H3 Ref2VA, que aplica la edicion en el espacio de difusion respetando esas consecuencias. La inferencia se orquesta con un script que carga el razonador como directorio de Transformers y el LoRA como pesos adicionales sobre el modelo base no Turbo de MiniMax H3 Ref2VA.
 
-Respecto al entrenamiento, no se dispone de informacion sobre el volumen de tokens, la composicion del dataset, el uso de tecnicas de alineacion como RLHF o DPO, ni innovaciones tecnicas destacables. La unica informacion verificable es la licencia Apache 2.0 declarada en los metadatos y en la cabecera YAML de la model card.
+No se han publicado en la informacion disponible detalles sobre el numero de tokens de entrenamiento, la composicion del dataset ni el uso de RLHF o DPO. La innovacion destacada es el propio planteamiento chain-of-world: propagar las consecuencias fisicas de una edicion a traves de la escena en lugar de limitarse a la region editada.
 
 ## Capacidades
 
-No se han documentado capacidades especificas en la informacion disponible. No consta soporte para:
-
-- Generacion de texto, razonamiento, codigo o matematicas
-- Tool calling o function calling
-- Agentes o razonamiento multi-paso
-- Capacidades multilingues
-- Modo de razonamiento (etiquetas think), vision o audio
+- Edicion de video guiada por instrucciones en lenguaje natural.
+- Razonamiento fisico sobre escenas: propagation de consecuencias de una edicion (ondas, reflejos, sombras) a toda la escena.
+- Preservacion de contenido no afectado por la edicion (por ejemplo, reflejos de juncos al eliminar un ave).
+- Razonamiento multimodal sobre video de entrada mediante el razonador basado en Qwen3-VL-8B-Instruct.
+- Generacion de video editado mediante difusion con el LoRA sobre MiniMax H3 Ref2VA.
+- Salida opcional del prompt generado por el razonador (`--save-prompt`).
+- Soporte de tool calling, agentes y modo thinking: no disponible en la informacion proporcionada.
+- Capacidades multilingues: no disponible.
 
 ## Casos de uso
 
-No es posible proponer casos de uso concretos y realistas sin informacion sobre la naturaleza del artefacto, su arquitectura, su tamano o sus capacidades declaradas. Cualquier escenario de aplicacion seria especulativo y no estaria respaldado por datos verificables del repositorio.
-
-Se recomienda consultar la model card completa en el enlace de Hugging Face para obtener informacion actualizada antes de considerar el modelo en cualquier escenario de produccion.
+- Postproduccion de video de naturaleza: eliminar un animal o un objeto de una toma y regenerar automaticamente sus efectos fisicos (ondas, sombras) sin rehacer la escena completa.
+- Limpieza de planos para publicidad: retirar elementos no deseados de una toma manteniendo coherencia fisica con el entorno.
+- Edicion de video cientifico o divulgativo: anadir objetos como una canica rodando sobre una mesa y generar las interacciones fisicas correspondientes.
+- Prototipado rapido de VFX: evaluar ediciones candidatas con el razonador antes de invertir en un render completo.
+- Investigacion en generacion de video: utilizar CoW-Bench y el sistema como referencia para medir consistencia fisica en editores de video.
+- Formacion y demostraciones: generar ejemplos didacticos donde la edicion respeta las leyes fisicas de la escena.
+- Integracion en pipelines de edicion asistida: el razonador produce un prompt intermedio (`--save-prompt`) que puede revisarse o reutilizarse antes de la etapa de difusion.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible.
+| Metrica | Valor | Conjunto de evaluacion |
+|---|---|---|
+| Exito de edicion | 77,1 % | CoW-Bench (140 casos) |
+| Puntuacion de fisica | 0,810 | CoW-Bench (140 casos) |
+
+No se han publicado en la informacion disponible resultados de benchmarks adicionales (MMLU, HumanEval, GSM8K u otros) ni comparaciones cuantitativas con modelos similares.
 
 ## Requisitos de hardware
 
-No es posible estimar requisitos de hardware sin conocer el tamano del modelo, la arquitectura y los formatos de pesos disponibles. En concreto, no se dispone de:
-
-- VRAM estimada para inferencia segun cuantizacion
-- GPU recomendadas (A100, H100, RTX 4090, etc.)
-- Confirmacion de si cabe en GPU de consumo
-- Opciones de despliegue compatibles (vLLM, llama.cpp, Ollama, TGI, etc.)
-- Latencia y throughput estimados
+- VRAM estimada para inferencia: no disponible de forma explicita. Los pesos en disco suman 17,53 GB (razonador) y 310 MB (LoRA del editor); el editor requiere ademas el modelo base MiniMax H3 Ref2VA completo.
+- GPU recomendadas: no disponible en la informacion proporcionada.
+- Compatibilidad con GPU de consumo: no disponible; el tamano del razonador (8B) y del modelo base de difusion sugiere requisitos superiores a los de una GPU de consumo tipica, pero no se confirma.
+- Opciones de despliegue: no disponible; la model card solo documenta un script de inferencia (`inference.py`) con dependencias propias y descarga via `hf download`.
+- Latencia y throughput: no disponible.
 
 ## Comparativa con modelos similares
 
-No disponible. Al no conocerse la categoria, el tamano ni las capacidades del modelo, no es posible identificar alternativas comparables de forma rigurosa.
+No disponible. No se han proporcionado datos de modelos comparables en la informacion disponible.
 
 ## Limitaciones y advertencias
 
-- Ausencia total de model card tecnica: no hay descripcion de arquitectura, entrenamiento ni capacidades.
-- Sin datos de benchmarks ni evaluaciones publicadas: no es posible verificar el rendimiento.
-- Sin informacion sobre sesgos, riesgo de alucinacion o limitaciones de contexto o idioma.
-- Sin informacion sobre formatos de pesos ni requisitos de despliegue.
-- El repositorio no registra descargas ni "likes", lo que sugiere que no ha sido validado por la comunidad.
-- Aunque la licencia declarada es Apache 2.0 (permisiva para uso comercial), la ausencia de documentacion impide evaluar condiciones adicionales o restricciones no declaradas.
-- No se recomienda su uso en produccion sin una revision exhaustiva del contenido del repositorio.
+- Sesgos conocidos: no disponible en la informacion proporcionada.
+- Riesgo de alucinacion: no evaluado en la informacion disponible; el razonador es un modelo multimodal de 8B y puede producir consecuencias fisicas incorrectas.
+- Limitaciones de contexto o idioma: no disponible.
+- Restricciones de licencia: el codigo de Chain-of-World es Apache 2.0, pero los pesos quedan excluidos de esa licencia y el editor depende de MiniMax H3, sujeto a la MiniMax H3 Community License Agreement. Es necesario revisar esa licencia antes de un uso comercial.
+- El editor requiere la version no Turbo de MiniMax H3 Ref2VA como modelo base.
+- Repositorio con 0 descargas y 3 likes en el momento de la consulta; el ecosistema de uso es muy incipiente.
+- El benchmark propio (CoW-Bench) esta publicado por el mismo equipo, por lo que las cifras no proceden de una evaluacion independiente.
 
 ## Enlaces
 
-- Hugging Face: https://huggingface.co/SpXace/Chain-of-World
+- Modelo en Hugging Face: https://huggingface.co/SpXace/Chain-of-World
+- Codigo en GitHub: https://github.com/SpXace/Chain-of-World
+- Ejemplos de video: https://github.com/SpXace/Chain-of-World#examples
+- Script de inferencia: https://github.com/SpXace/Chain-of-World/blob/main/inference.py
+- Dataset CoW-Bench: https://huggingface.co/datasets/SpXace/CoW-Bench
+- Paper (arXiv 2612.26047): https://arxiv.org/abs/2612.26047
+- Modelo base del razonador: https://huggingface.co/Qwen/Qwen3-VL-8B-Instruct
+- Modelo base del editor: https://huggingface.co/MiniMaxAI/MiniMax-H3
+- Submodelo Ref2VA: https://huggingface.co/MiniMaxAI/MiniMax-H3/tree/main/Ref2VA
+- Licencia de MiniMax H3: https://huggingface.co/MiniMaxAI/MiniMax-H3/blob/main/LICENSE

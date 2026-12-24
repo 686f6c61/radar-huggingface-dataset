@@ -2,91 +2,100 @@
 
 ## Resumen
 
-RoboBrain2.5-4B es un modelo de lenguaje publicado en Hugging Face por Renesas Electronics Corporation bajo el identificador `Renesas/RoboBrain2.5-4B`. Por el nombre y el patron de nomenclatura habitual en la familia RoboBrain, se trata presumiblemente de un modelo orientado a robotica y razonamiento encarnado (embodied AI), con un tamano de aproximadamente 4.000 millones de parametros. Sin embargo, la model card publicada en Hugging Face unicamente contiene la declaracion de licencia Apache 2.0, sin ningun otro contenido tecnico, por lo que la mayor parte de los datos de esta ficha no pueden confirmarse con la informacion disponible.
+Renesas/RoboBrain2.5-4B es un paquete de despliegue de RoboBrain2.5-4B preparado por Renesas Electronics para ejecutarse íntegramente en la NPU NPX6 del SoC R-Car X5H. No se trata de una versión entrenada desde cero por Renesas, sino de una exportación de un modelo base de BAAI construido sobre Qwen3-VL-4B-Instruct: un modelo de visión y lenguaje (VLM) de aproximadamente 4 000 millones de parámetros, orientado a tareas de IA embodied, como la localización visual por *pointing* en imágenes. En esta distribución, el codificador visual y el modelo de lenguaje corren sobre un único clúster NPX6, con el objetivo de demostrar inferencia *on-device* en un chip de automoción.
 
-Renesas es un fabricante japones de semiconductores y soluciones embebidas, conocido principalmente por microcontroladores, SoCs y componentes para automocion e industria. La publicacion de un modelo de lenguaje por parte de esta compania resulta relevante porque sugiere un interes en integrar capacidades de IA generativa en plataformas embebidas y sistemas roboticos, aunque no se dispone de documentacion que confirme el alcance real de esa integracion.
+Su relevancia inmediata es de ingeniería: es un ejemplo documentado de cuantización agresiva (W4A16 en prefill y decode, W8A16 en visión, caché K/V int8) combinada con un *runner* estático contra el que se reportan cifras de latencia reales medidas en placa con hardware en bucle (HIL): 419,4 ms de TTFT combinado de visión y prefill, y 26 tokens/s de decodificación a 850 MHz y batch 1. No incluye pesos en un formato estándar reutilizable por vLLM o llama.cpp, sino un archivo de ejecución Linux específico para la placa.
 
-En el momento de redactar esta ficha no se han publicado resultados de benchmarks, detalles de arquitectura, datos de entrenamiento ni enlaces a papers o demos asociados al modelo. Toda la informacion adicional que aparece a continuacion se marca explicitamente como no disponible cuando no puede verificarse.
+## Especificaciones técnicas
 
-## Especificaciones tecnicas
-
-| Parametro | Valor |
+| Parámetro | Valor |
 |---|---|
-| Arquitectura | no disponible |
-| Parametros totales | no disponible (el nombre del modelo sugiere ~4B) |
-| Parametros activos | no disponible |
-| Longitud de contexto | no disponible |
-| Tipos de cuantizacion | no disponible |
-| Idiomas soportados | no disponible |
+| Arquitectura | Modelo de visión y lenguaje autoregresivo basado en transformer (derivado de Qwen3-VL-4B-Instruct) |
+| Parámetros totales | Aproximadamente 4 000 millones (nombre "-4B"; cifra exacta no disponible) |
+| Parámetros activos | No disponible |
+| Longitud de contexto | No disponible |
+| Tipos de cuantización | Visión: W8A16; prefill (36 capas): W4A16; decode: pesos W4 con caché K/V en int8 |
+| Idiomas soportados | No disponible |
 | Licencia | Apache 2.0 |
-| Formato de pesos | no disponible |
+| Formato de pesos | Paquete de ejecución propietario para NPU del R-Car X5H (*runner* Linux; tamaño del repositorio: 9,4 GB) |
 
 ## Arquitectura y entrenamiento
 
-No se ha publicado informacion sobre la arquitectura del modelo en la model card ni en los resultados de busqueda disponibles. El identificador sugiere un tamano de aproximadamente 4.000 millones de parametros, pero se desconoce si emplea un transformer denso, una arquitectura de mezcla de expertos (MoE), un modelo hibrido con componentes de espacio de estados (SSM) o cualquier otra variante.
+La model card identifica el modelo como un VLM de entrada imagen y texto con generación autoregresiva de lenguaje, derivado por *fine-tuning* de BAAI/RoboBrain2.5-4B, el cual a su vez parte de Qwen/Qwen3-VL-4B-Instruct. La ficha de Hugging Face declara el campo `base_model:finetune` sobre BAAI/RoboBrain2.5-4B, lo que indica que el paquete presentado es un *fine-tune* o adaptación de despliegue sobre ese modelo, no el modelo original. La arquitectura interna del transformer (número de capas del LM, dimensión oculta, número de cabezas de atención, mecanismo de atención o su variante lineal) no se detalla en la información disponible; el único dato estructural explícito es que el prefill consta de 36 capas cuantizadas a W4A16 y que el codificador visual se ejecuta a W8A16, ambos sobre el mismo clúster NPX6.
 
-Tampoco hay datos sobre el corpus de entrenamiento (numero de tokens, composicion del dataset, proporciones de codigo, matematicas o datos multimodales), sobre si se aplicaron tecnicas de alineacion como RLHF o DPO, ni sobre innovaciones tecnicas especificas como decodificacion especulativa, atencion lineal o modos de razonamiento extendido. Toda esta seccion debe considerarse no disponible hasta que el autor publique documentacion adicional.
+No se han publicado en esta documentación la composición del dataset de entrenamiento, el número de tokens vistos, ni si se emplearon etapas de RLHF o DPO. Tampoco se describe ninguna innovación técnica de entrenamiento. El aporte técnico del paquete es, por tanto, de inferencia: una configuración mixta de precisión diseñada para un chip de automoción con presupuesto de memoria reducido, con el codificador visual, el prefill y la decodificación ubicados en la NPU sin *offloading* a CPU.
 
 ## Capacidades
 
-- Generacion de texto: no confirmada por documentacion; se asume por el tipo de modelo, pero no hay model card que lo detalle.
-- Razonamiento y matematicas: no disponible.
-- Generacion de codigo: no disponible.
-- Vision: no disponible; el nombre "RoboBrain" sugiere posible orientacion a robotica, pero no se confirma si el modelo acepta entradas visuales.
-- Tool calling / function calling: no disponible.
-- Soporte de agentes y razonamiento multi-paso: no disponible.
-- Capacidades multilingues: no disponible; no se declaran idiomas en la model card.
-- Capacidades especiales (modo thinking, audio, etc.): no disponible.
+- Generación de texto condicionada por imagen (pipeline `image-text-to-text`).
+- Inferencia de *pointing* sobre imágenes: localización de elementos en la imagen mediante respuestas de texto, que es el flujo de trabajo validado y dominante en este paquete.
+- Modelo base de BAAI orientado a IA embodied (robótica y agentes físicos), heredando las capacidades de Qwen3-VL-4B-Instruct.
+- Generación autoregresiva de respuestas cortas: el caso de referencia emplea 640 × 480 de resolución de imagen y una respuesta de 11 tokens.
+- Capacidades multilingües: no disponible (idiomas no declarados).
+- *Tool calling*, modo razonamiento y agentes multiturno: no documentados en esta distribución; al estar construido sobre Qwen3-VL-4B-Instruct, es plausible que el modelo base los soporte, pero el *runner* está restringido a una carga de trabajo fija y no expone esas funciones.
+- Resolución de entrada fija: el paquete impone un tamaño de entrada determinado y no acepta imágenes de resolución arbitraria.
 
 ## Casos de uso
 
-Dado que no se dispone de documentacion tecnica ni de benchmarks, los siguientes casos son escenarios plausibles para un modelo de ~4B parametros con licencia Apache 2.0, no aplicaciones verificadas del modelo:
-
-- Robotica y sistemas embebidos: por el nombre y el fabricante, el uso previsto podria ser la generacion de instrucciones de alto nivel para control de robots o la interpretacion de comandos en lenguaje natural en plataformas de Renesas. Requiere validacion previa con la documentacion del autor.
-- Prototipado local en hardware de consumo: un modelo de ~4B puede ejecutarse en GPUs consumer con cuantizacion de 4 bits, lo que facilitaria experimentacion sin infraestructura cloud.
-- Integracion en pipelines de agentes: si el modelo soporta tool calling (no confirmado), podria emplearse como planificador en sistemas multi-agente.
-- Generacion de texto asistida en entornos con requisitos de privacidad: la licencia Apache 2.0 permite despliegue on-premise sin restricciones de uso comercial.
-- Fine-tuning especifico de dominio: el tamano contenido y la licencia permisiva facilitan el ajuste fino sobre datos propios para tareas verticales.
-- Educacion e investigacion: util como modelo base de bajo coste para experimentos academicos en procesamiento de lenguaje natural.
+- Validación de *pointing* en plataforma de automoción: usar `run_demo.sh --all` como prueba de regresión sobre la placa X5H para verificar que la cadena visión-prefill-decode produce la salida esperada frente a los *golden outputs* incluidos.
+- Prototipado de percepción para robótica embodied: el modelo señala objetos o regiones de interés en la imagen, un paso previo habitual para seleccionar *grasps* o destinos de manipulación en robots.
+- Selección de objetivos en interfaces de usuario en vehículo: identificar un icono, control o indicador en una captura de pantalla para verificar que un sistema de asistencia puede localizar el elemento correcto antes de actuar.
+- Integración de modelos VLM en sistemas empotrados con NPU: el paquete sirve como referencia de cuantización (W4A16 + K/V int8) para equipos que necesiten llevar un VLM de 4B a un orquestador de hardware con memoria limitada.
+- Generación de datos de ajuste grueso (*auto-labelling*) en local: ejecutar la inferencia en placa para etiquetar imágenes de sensores sin enviar capturas a la nube, útil por privacidad y por ancho de banda.
+- Benchmarking de hardware tanto por parte de proveedor como por integrador: medir TTFT y tokens/s del clúster NPX6 frente a alternativas (GPU embebida o aceleradores dedicados) en la misma carga de trabajo y con la misma imagen 640 × 480.
+- Pruebas de aceptación en la línea de producción del propio vehículo o ECU: dado que el paquete no requiere *build* en placa y el *setup* verifica sistema operativo, dispositivos y almacenamiento, encaja en una prueba de humo de integración.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible.
+Los únicos datos publicados son mediciones de hardware en bucle (HIL), sin trazado, a 850 MHz, batch 1, con imagen de 640 × 480, tarea de *pointing* y respuesta de 11 tokens.
+
+| Tipo | Modelo | Estrategia de cuantización | Dispositivo | Offloading | TTFT: visión + prefill (tiempo de NPU) | Tasa de decodificación |
+|---|---|---|---|---|---|---|
+| Solo NPU | RoboBrain2.5-4B | Visión W8A16; prefill de 36 capas W4A16; decode W4 con caché K/V int8 | X5H (1 clúster NPX6) | Codificador visual, prefill y decode en NPU | 419,4 ms | 26,0 tokens/s |
+
+No se han publicado resultados de benchmarks académicos (MMLU, HumanEval, GSM8K, etc.) en la información disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible oficialmente. Como referencia orientativa para un modelo denso de ~4B, la inferencia en FP16 requeriria aproximadamente 8 GB de VRAM, y en cuantizacion de 4 bits alrededor de 2,5-3 GB, pero estas cifras no estan confirmadas por el autor.
-- GPU recomendadas: no disponible. Para un modelo de este tamano serian razonables GPUs consumer como RTX 3060 12 GB, RTX 4070 o RTX 4090, asi como A100/H100 para despliegues de mayor throughput.
-- Compatibilidad con GPU consumer: probablemente si, en funcion del tamano, pero no confirmado.
-- Opciones de despliegue: no disponible. Habitualmente estos modelos se sirven con vLLM, llama.cpp, Ollama o TGI, pero no hay confirmacion de que los pesos esten en formatos compatibles (safetensors, GGUF).
-- Latencia y throughput estimados: no disponible.
+- Hardware objetivo: placa Renesas R-Car X5H con xOS v4.38 y un clúster NPX6 libre; el paquete no está pensado para ejecutarse sobre GPU de consumo ni servidor.
+- VRAM/VRAM equivalente: no disponible. El modelo ocupa aproximadamente 9,4 GB en el repositorio (archivo de *runner* más ficheros extraídos) y el procedimiento recomienda unos 11 GB de almacenamiento para la descarga y extracción, más hasta 3 GB temporales durante la ejecución por defecto.
+- Acelerador: la inferencia se ejecuta íntegramente en NPU; no se documenta ninguna ruta de *offloading* a CPU ni a GPU alternativa.
+- GPU recomendadas: no aplica en este paquete. Para el modelo base BAAI/RoboBrain2.5-4B en formato estándar haría falta consultar la ficha del modelo original; esa información no está en esta documentación.
+- Opciones de despliegue: *runner* propietario suministrado en el repositorio (`robobrain2.5-4b-runner-0.1.0-Linux.sh`), instalado con `setup_npu.sh` y ejecutado con `run_demo.sh` / `run_demo.sh --all`. No se soportan vLLM, llama.cpp, Ollama ni TGI.
+- Requisitos de sistema adicionales: acceso root en la placa para instalar y ejecutar el *runner*.
+- Latencia y *throughput*: TTFT combinado de 419,4 ms y 26,0 tokens/s de decodificación a 850 MHz con batch 1; para mayor número de batch o longitud de secuencia no hay cifras publicadas.
 
 ## Comparativa con modelos similares
 
-No es posible establecer una comparativa fiable porque se desconocen las especificaciones reales del modelo. A modo de referencia, se incluyen alternativas de tamano similar en la categoria de modelos abiertos, sin datos de rendimiento comparado:
+| Modelo | Parámetros | Contexto | Rendimiento relevante | Licencia | Disponibilidad |
+|---|---|---|---|---|---|
+| Renesas/RoboBrain2.5-4B | ~4B | No disponible | 419,4 ms TTFT; 26,0 tokens/s en R-Car X5H | Apache 2.0 | Repositorio HF con *runner* para X5H |
+| BAAI/RoboBrain2.5-4B | ~4B | No disponible | No disponible | No disponible en esta documentación (el paquete derivado declara Apache 2.0) | Disponible en HF |
+| Qwen/Qwen3-VL-4B-Instruct | ~4B | No disponible | No disponible | No disponible en esta documentación | Disponible en HF |
 
-| Modelo | Parametros | Contexto | Licencia | Disponibilidad |
-|---|---|---|---|---|
-| Renesas/RoboBrain2.5-4B | ~4B (no confirmado) | no disponible | Apache 2.0 | Hugging Face |
-| Qwen2.5-3B | 3B | 32K | Apache 2.0 | Hugging Face |
-| Llama 3.2-3B | 3B | 128K | Llama 3.2 Community License | Hugging Face |
-| Phi-3.5-mini | 3,8B | 128K | MIT | Hugging Face |
-
-Los datos de los modelos de comparacion corresponden a sus model cards publicas; no se dispone de informacion para comparar rendimiento con RoboBrain2.5-4B.
+Las tres variantes comparten la misma familia arquitectónica y un tamaño de aproximadamente 4 000 millones de parámetros. La diferencia de las dos variantes de RoboBrain2.5 es de objetivo: el original de BAAI es el modelo reusable, mientras que la publicación de Renesas está limitada a un chip concreto y a una carga de trabajo fija. No se dispone de datos comparativos de rendimiento académico para ninguna de las tres en la información proporcionada.
 
 ## Limitaciones y advertencias
 
-- Ausencia total de documentacion: la model card solo contiene la licencia, lo que impide conocer sesgos, datos de entrenamiento y comportamiento esperado.
-- Riesgo de alucinacion: no evaluado; sin benchmarks ni evaluaciones publicadas no puede estimarse la fiabilidad factual del modelo.
-- Sesgos conocidos: no disponible.
-- Limitaciones de contexto o idioma: no disponible; no se declaran idiomas soportados.
-- Restricciones de licencia: la licencia Apache 2.0 permite uso comercial, modificacion y redistribucion con atribucion, pero esta declaracion debe verificarse en el repositorio oficial.
-- Uso en produccion: no recomendable sin una evaluacion previa propia, dado que no hay informacion sobre calidad, seguridad ni estabilidad del modelo.
-- Fecha de publicacion: el repositorio figura creado el 14 de diciembre de 2026, fecha posterior a la redaccion habitual de fichas, lo que sugiere que el contenido puede estar incompleto o en proceso de publicacion.
+- Es un despliegue de carga de trabajo fija, no un modelo de propósito general: la resolución de entrada es fija y las tareas están validadas solo para *pointing* sobre imágenes de 640 × 480, por lo que el uso creativo fuera de ese esquema no está respaldado por pruebas.
+- No es portable: el *runner* depende de un R-Car X5H con xOS v4.38 y un clúster NPX6 libre, y no hay pesos en safetensors ni GGUF que permitan usarlo en GPU o CPU.
+- Los pesos están cuantizados a W4 en prefill y decode (con activaciones int8 en caché K/V), lo que introduce una pérdida de precisión frente al modelo base en formato bf16 que no ha sido cuantificada en la documentación.
+- Los datos de rendimiento corresponden a un único caso de medición (850 MHz, batch 1, 11 tokens de salida) y no permiten extrapolar a secuencias largas ni a lotes mayores.
+- La cuantificación no es uniforme (visión W8A16, prefill W4A16, decode W4 con K/V int8): la suma de tres pasos de aproximación dificulta aislar el impacto de la cuantización en errores individuales.
+- El modelo base es un VLM: existe riesgo de alucinación, en particular al localizar objetos poco presentes o de pequeño tamaño en la imagen; el paquete recurre a *golden outputs* para validar únicamente un conjunto cerrado de consultas.
+- Sesgos conocidos: no se documentan; al derivar de Qwen3-VL-4B-Instruct cabría esperar los sesgos del corpus original, pero no hay evaluación publicada para este paquete.
+- Idiomas soportados no declarados: no hay garantía de rendimiento multilingüe en esta distribución.
+- Licencia Apache 2.0 según la ficha, lo que en principio permite uso comercial; sin embargo, cualquier restricción derivada del modelo base de Qwen no está aclarada en este documento y debería revisarse en la ficha original.
+- El *setup* no modifica la configuración de la placa, pero requiere root y creatividad de espacio temporal (hasta 3 GB) durante la ejecución, algo a tener en cuenta en sistemas con particiones pequeñas.
+- El número de descargas y de likes registrados en el repositorio es 0 y la fecha de creación es del 14 de diciembre de 2026, portanto es un artefacto reciente y sin validación externa conocida.
 
 ## Enlaces
 
-- Hugging Face: https://huggingface.co/Renesas/RoboBrain2.5-4B
-- Sitio corporativo de Renesas: https://www.renesas.com/en
-- Wikipedia (Renesas Electronics): https://en.wikipedia.org/wiki/Renesas_Electronics
-- Productos de Renesas: https://www.renesas.com/en/products
+- Repositorio Hugging Face de este paquete: https://huggingface.co/Renesas/RoboBrain2.5-4B
+- Modelo base (BAAI): https://huggingface.co/BAAI/RoboBrain2.5-4B
+- Modelo origen sobre el que se construye el base (Qwen): https://huggingface.co/Qwen/Qwen3-VL-4B-Instruct
+- Renesas Electronics (corporativo): https://www.renesas.com/en
+- Renesas Electronics (productos): https://www.renesas.com/en/products
+- Renesas Electronics (microcontroladores y microprocesadores): https://www.renesas.com/en/products/microcontrollers-microprocessors
+- Renesas Electronics (Wikipedia, inglés): https://en.wikipedia.org/wiki/Renesas_Electronics
+- Renesas Electronics (Wikipedia, francés): https://fr.wikipedia.org/wiki/Renesas_Electronics

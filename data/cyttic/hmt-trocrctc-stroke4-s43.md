@@ -2,98 +2,89 @@
 
 ## Resumen
 
-cyttic/hmt-trocrctc-stroke4-s43 es un modelo de reconocimiento de texto manuscrito (HTR, *Handwritten Text Recognition*) entrenado sobre la arquitectura TrOCR con cabecera CTC. Lo desarrolla cyttic, autor del repositorio, en el marco de un estudio de aumentación de datos denominado «htr-metrics-transfer», cuyo objetivo es medir cómo distintas estrategias de aumentación afectan a la transferibilidad de las métricas de reconocimiento entre conjuntos de escritores. Se trata de un artefacto experimental, no de un modelo listo para producción.
+`cyttic/hmt-trocrctc-stroke4-s43` es un modelo de reconocimiento de texto manuscrito (HTR, *handwritten text recognition*) publicado por el usuario `cyttic` en Hugging Face. Forma parte de un estudio de aumento de datos (`htr-metrics-transfer`) en el que se entrenan variantes de un mismo modelo base (`trocrctc`) con distintas estrategias de *augmentation* y semillas; esta variante concreta corresponde al aumento `stroke4` con semilla 43.
 
-El modelo tiene 87,3 millones de parámetros (dato confirmado en los safetensors) y está especializado en hebreo manuscrito. Se entrena sobre la partición de entrenamiento de `cyttic/hhd-optionb-split` excluyendo los escritores de dev, y se evalúa sobre el conjunto de test HHD Option-B con decodificación greedy y sin modelo de lenguaje. Los resultados reportados son CER 0,1069 y WER 0,4451.
+El modelo resuelve el problema de transcribir líneas de texto manuscrito en hebreo moderno (`he`) a texto digital, usando un cabezal CTC sobre una arquitectura tipo TrOCR. Su relevancia es experimental: sirve para medir cómo afecta un esquema concreto de aumento de datos a las métricas CER/WER en un corpus de evaluación fijo (HHD Option-B), no como modelo de propósito general ni listo para producción.
 
-Su relevancia es acotada y de carácter metodológico: forma parte de una familia de variantes (stroke4, geom4, etc.) con distintas semillas, pensadas para comparar el efecto de la aumentación en HTR. No es un modelo generalista ni compite con sistemas OCR/HTR comerciales.
+El checkpoint ocupa unos 87,3 millones de parámetros en pesos safetensors y un repositorio de 0,3 GB. La información pública disponible es mínima: solo la model card con el resultado del experimento y los metadatos del Hub.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | TrOCR con cabecera CTC (tag `ctc`, modelo `trocrctc`) |
+| Arquitectura | TrOCR con cabezal CTC (familia `trocrctc`); detalles internos no disponibles |
 | Parametros totales | 87.279.756 |
-| Parametros activos | no aplica (no es MoE) |
-| Longitud de contexto | no disponible (modelo de vision para lineas de texto manuscrito) |
-| Tipos de cuantizacion | no disponible |
+| Parametros activos | no disponible (no es MoE) |
+| Longitud de contexto | no disponible (entrada de imagen de línea de texto; dimensiones no especificadas) |
+| Tipos de cuantizacion | no disponible (solo pesos safetensors publicados) |
 | Idiomas soportados | hebreo (`he`) |
-| Licencia | MIT |
+| Licencia | CC BY-NC-SA 4.0 |
 | Formato de pesos | safetensors |
 
 ## Arquitectura y entrenamiento
 
-El modelo sigue la arquitectura TrOCR, un transformer encoder-decoder orientado a reconocimiento de texto en imagen, pero con una variante de cabecera CTC en lugar de decodificacion autorregresiva. El sufijo `trocrctc` en el nombre y el tag `ctc` confirman este diseno. El encoder procesa la imagen de la linea manuscrita y la salida se alinea mediante CTC, lo que permite decodificacion greedy sin modelo de lenguaje.
+El modelo pertenece a la familia `trocrctc`, es decir, una variante de TrOCR en la que la decodificación se realiza con un cabezal CTC (Connectionist Temporal Classification) en lugar de, o además de, un decodificador autorregresivo. La model card no detalla el backbone visual ni el encoder de texto, por lo que no se pueden confirmar dimensiones de capas, número de cabezas de atención ni resolución de entrada.
 
-El entrenamiento se realizo sobre la particion de train de `cyttic/hhd-optionb-split` menos los escritores de dev, con la aumentacion `stroke4` y semilla 43. No se dispone de informacion sobre el numero de tokens, la composicion exacta del dataset ni sobre el uso de RLHF/DPO (no aplicable en un modelo HTR). La innovacion destacable es precisamente el protocolo experimental: variantes de aumentacion con semillas fijas para estudiar la transferencia de metricas entre escritores.
+El entrenamiento se realizó sobre el conjunto `cyttic/hhd-optionb-split` (partición *train*) excluyendo a los escritores del conjunto de desarrollo, con el esquema de aumento `stroke4` y semilla 43. La evaluación se hizo sobre el test HHD Option-B con decodificación greedy y sin modelo de lenguaje. No se indica en la información disponible el número de tokens o imágenes de entrenamiento, la composición del dataset, ni si hubo ajuste fino adicional (RLHF/DPO no aplica a una tarea de OCR). El resultado del experimento es CER 0,1069 y WER 0,4451.
 
 ## Capacidades
 
-- Reconocimiento de texto manuscrito en hebreo a partir de imagenes de lineas.
-- Decodificacion CTC greedy sin modelo de lenguaje externo.
-- Salida a nivel de caracteres y palabras, evaluada con CER y WER.
-- No dispone de tool calling ni function calling.
-- No soporta agentes ni razonamiento multi-paso.
-- Multilingue: no, solo hebreo.
-- Capacidades especiales: ninguna adicional (sin modo thinking, vision general, audio ni otras).
+- Transcripción de texto manuscrito en hebreo a nivel de línea (HTR).
+- Decodificación greedy CTC sin modelo de lenguaje externo.
+- Evaluación reproducible mediante CER y WER sobre el conjunto HHD Option-B.
+- No dispone de soporte documentado de tool calling, function calling, agentes ni razonamiento multi-paso.
+- No se documentan capacidades de visión general (descripción de imágenes, VQA), audio ni traducción.
+- Capacidad multilingüe limitada al hebreo según la etiqueta `language: he`.
 
 ## Casos de uso
 
-- Investigacion en HTR: servir como punto de comparacion dentro del estudio de aumentacion para medir el efecto de `stroke4` frente a otras variantes.
-- Transcripcion de manuscritos hebreos historicos: reconocimiento de lineas en colecciones digitalizadas, con la salvedad de que el CER ~0,107 limita su uso a entornos de transcripcion asistida.
-- Reproducibilidad de experimentos: semilla fija (43) y dataset publico permiten replicar los resultados del estudio.
-- Generacion de lineas base (baselines): comparar contra variantes `geom4` y otras semillas del mismo autor.
-- Analisis de transferencia entre escritores: evaluar el comportamiento del modelo cuando los escritores de test no aparecen en entrenamiento.
-- Prototipado academico: integrar el modelo en pipelines de investigacion sobre reconocimiento de escritura a mano.
+- Digitalización de manuscritos hebreos: transcribir líneas segmentadas de documentos históricos o administrativos en hebreo, usando el modelo como componente de un pipeline de OCR con segmentación previa de líneas.
+- Estudio comparativo de aumentos de datos: reproducir o contrastar los resultados CER/WER de esta semilla y `stroke4` frente a otras variantes del mismo estudio para decidir qué esquema de *augmentation* conviene en un corpus propio.
+- Investigación en métodos CTC para HTR: usar el checkpoint como línea base para experimentar con rescorado por modelo de lenguaje, dado que el resultado publicado se obtuvo sin LM y deja margen (WER 0,4451).
+- Generación de datos sintéticos etiquetados: emplear transcripciones asistidas por el modelo para preetiquetar líneas manuscritas y revisarlas manualmente, acelerando la anotación de nuevos conjuntos.
+- Validación de pipelines de preprocesado: comparar métricas antes y después de cambios en binarización, deskewing o segmentación, manteniendo fijo este checkpoint como referencia.
+- Benchmark académico interno: incorporar la variante `stroke4`/semilla 43 a una tabla de resultados de transferencia de métricas HTR, complementando los checkpoints hermanos del repositorio `cyttic`.
 
 ## Benchmarks y rendimiento
 
-| Metrica | Valor | Condiciones |
-|---|---|---|
-| CER | 0,1069 | HHD Option-B test, greedy, sin LM |
-| WER | 0,4451 | HHD Option-B test, greedy, sin LM |
-
-Comparativa con variantes del mismo autor (segun la busqueda web):
-
-| Modelo | Aumentacion | Semilla | CER | WER |
+| Conjunto | Decodificación | LM | CER | WER |
 |---|---|---|---|---|
-| hmt-trocrctc-stroke4-s43 | stroke4 | 43 | 0,1069 | 0,4451 |
-| hmt-trocrctc-geom4-s42 | geom4 | 42 | 0,0712 | 0,3156 |
-| hmt-trocrctc-stroke4-s42 | stroke4 | 42 | no disponible | no disponible |
+| HHD Option-B test | Greedy | No | 0,1069 | 0,4451 |
+
+No se han publicado resultados de benchmarks adicionales (MMLU, HumanEval, GSM8K, etc.) en la información disponible; estos benchmarks generales no son aplicables a un modelo de HTR.
 
 ## Requisitos de hardware
 
-- VRAM estimada: no disponible de forma oficial; con 87,3 M de parametros, la inferencia en fp32 requiere aproximadamente 0,35 GB y en fp16 alrededor de 0,17 GB, mas el overhead del encoder de vision (estimacion orientativa, no confirmada por el autor).
-- GPU recomendadas: cualquier GPU consumer moderna (RTX 3060, RTX 4090) es suficiente por tamano; tambien A100/H100 para lotes grandes.
-- Cabe en GPU consumer: si, por el reducido numero de parametros.
-- Opciones de despliegue: no confirmadas; al ser un modelo de vision con safetensors, requiere frameworks de inferencia de vision (por ejemplo, Transformers) y no encaja directamente en llama.cpp/Ollama.
+- VRAM estimada para inferencia: no disponible de forma oficial; con 87,3 M de parámetros en safetensors, los pesos en fp32 ocupan aproximadamente 0,35 GB, por lo que la inferencia en GPU consumer de gama media o baja (por ejemplo, 4-8 GB) es viable si se respeta la resolución de entrada.
+- GPU recomendadas: no disponibles en la documentación; por tamaño, cabría en GPUs consumer como RTX 3060, RTX 4060 o superiores, y en GPUs de centro de datos (A100, H100) sin problema.
+- Compatibilidad con consumer GPU: sí, presumiblemente, dado el reducido número de parámetros.
+- Opciones de despliegue: no documentadas en la model card. No se publican versiones GGUF ni ONNX; sería necesario exportar desde safetensors o usar el framework de origen (no especificado).
 - Latencia y throughput: no disponibles.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | CER/WER | Licencia | Disponibilidad |
-|---|---|---|---|---|---|
-| hmt-trocrctc-stroke4-s43 | 87,3 M | no disponible | 0,1069 / 0,4451 | MIT | Hugging Face |
-| hmt-trocrctc-geom4-s42 | ~87,3 M | no disponible | 0,0712 / 0,3156 | MIT (presumible) | Hugging Face |
-| hmt-trocrctc-stroke4-s42 | ~87,3 M | no disponible | no disponible | MIT (presumible) | Hugging Face |
+| Modelo | Parametros | Contexto | Idiomas | Licencia | Disponibilidad | Rendimiento documentado |
+|---|---|---|---|---|---|---|
+| cyttic/hmt-trocrctc-stroke4-s43 | 87,3 M | no disponible | he | CC BY-NC-SA 4.0 | Hugging Face, 0 descargas | CER 0,1069 / WER 0,4451 (HHD Option-B) |
+| Otras variantes de cyttic (`trocrctc`, distintas aug/seeds) | similares | no disponible | he | CC BY-NC-SA 4.0 (probable) | no disponible | no disponible en la información proporcionada |
+| TrOCR (Microsoft) original | no disponible | no disponible | en (principalmente) | no disponible en la información proporcionada | Hugging Face | no disponible en la información proporcionada |
 
-No se dispone de datos de benchmarks frente a modelos HTR externos (por ejemplo, TrOCR original de Microsoft o sistemas OCR comerciales).
+No se han identificado en la información proporcionada modelos comparables con datos numéricos verificables para esta tarea y este idioma; la comparativa con alternativas queda, por tanto, incompleta.
 
 ## Limitaciones y advertencias
 
-- Modelo experimental de investigacion, no validado para produccion.
-- CER de 0,1069 y WER de 0,4451: la tasa de error a nivel de palabra es alta.
-- Entrenado y evaluado solo en hebreo manuscrito; no generaliza a otros idiomas.
-- Evaluado con decodificacion greedy y sin modelo de lenguaje, lo que limita la correccion de errores.
-- Sesgos conocidos: no documentados, pero el dataset esta restringido a los escritores de `hhd-optionb-split`.
-- Riesgo de alucinacion: no aplica en el sentido generativo, pero si puede producir transcripciones erroneas en caracteres ambiguos.
-- Licencia MIT: permite uso comercial, aunque el autor no garantiza idoneidad.
-- Limitaciones de contexto e idioma no documentadas mas alla de lo indicado.
+- Licencia CC BY-NC-SA 4.0: prohíbe el uso comercial y exige atribución y compartir igual; no es apta para productos comerciales sin licencia adicional.
+- El WER de 0,4451 es elevado: la transcripción a nivel de palabra contiene errores frecuentes y requiere revisión humana en cualquier flujo documental.
+- Entrenada exclusivamente en hebreo (`he`): no debe esperarse funcionamiento en español ni en otros idiomas.
+- Modelo experimental de un estudio de *augmentation*: no es un checkpoint de producción, tiene 0 descargas y no consta validación fuera del conjunto HHD Option-B.
+- La model card aporta información muy escasa sobre arquitectura, preprocesado y datos de entrenamiento; esto dificulta reproducir el pipeline exacto.
+- Riesgo de alucinación en CTC: puede emitir caracteres o secuencias incoherentes en líneas con caligrafía adversa, ruido o baja resolución, sin señal de confianza documentada.
+- Posibles sesgos derivados de los escritores y documentos del corpus `cyttic/hhd-optionb-split`, que no se describen en la información disponible.
+- No hay soporte documentado para tool calling ni despliegue estandarizado (vLLM, Ollama, TGI), lo que encarece su integración.
 
 ## Enlaces
 
-- Modelo en Hugging Face: https://huggingface.co/cyttic/hmt-trocrctc-stroke4-s43
-- Variante relacionada: https://huggingface.co/cyttic/hmt-trocrctc-stroke4-s42
-- Variante relacionada: https://huggingface.co/cyttic/hmt-trocrctc-geom4-s42
-- Dataset de entrenamiento: `cyttic/hhd-optionb-split` (referenciado en la model card)
-- Paper, blog o repositorio adicional: no disponible
+- Hugging Face: https://huggingface.co/cyttic/hmt-trocrctc-stroke4-s43
+- Dataset referenciado: https://huggingface.co/datasets/cyttic/hhd-optionb-split
+- Archivo de resultados mencionado en la model card (`results.json`): no disponible como enlace directo en la información proporcionada
+- Paper, blog, repositorio o demo adicionales: no disponibles en la información proporcionada

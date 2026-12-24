@@ -2,103 +2,96 @@
 
 ## Resumen
 
-Akshar CNN es un clasificador de imágenes de 292.814 parámetros desarrollado por el proyecto ai-journey-india (Raj y Bhavesh Patil) que reconoce un único carácter manuscrito en devanagari: 36 consonantes (क a ज्ञ) y 10 dígitos (० a ९). El modelo está pensado como herramienta educativa para que un docente revise hojas de práctica de caligrafía letra a letra, y como ejemplo didáctico de cómo funciona una CNN pequeña.
+Akshar CNN es un clasificador de imágenes convolutional de pequeno tamano (293.710 parámetros, 1,18 MB) desarrollado por Raj y Bhavesh Patil dentro del proyecto ai-journey-india. Su tarea es reconocer una única consonante o dígito escrito a mano en devanagari a partir de una imagen en escala de grises de 32 x 32 píxeles. Devuelve una puntuación sobre 46 clases: 36 consonantes (de क a ज्ञ) y 10 dígitos (de ० a ९).
 
-Se trata de una red convolucional de tres bloques (dos convoluciones 3x3 por bloque, con 32, 64 y 128 filtros) con batch norm, average pooling global y una capa lineal final de 46 salidas. Recibe una imagen en escala de grises de 32x32 píxeles normalizada (0 = papel, 1 = tinta) con el carácter centrado y su lado mayor escalado a 28 píxeles. El modelo se entrenó sobre el UCI Devanagari Handwritten Character Dataset y alcanza un 99,48 % de accuracy y un macro-F1 de 0,9948 sobre las 13.800 imágenes de test del dataset original.
+El modelo se publica como referencia didáctica para el proyecto Akshar, cuyo propósito declarado es ayudar a un docente a revisar fichas de caligrafía letra a letra, y como contraparte "desafiante" frente a una linea base de tipo MLP implementada en NumPy (akshar-mlp-numpy). Esta ligado al espacio de demostración Akshar en Hugging Face Spaces, y su relevancia radica más en su papel pedagógico y comparativo que en su rendimiento en tareas de producción.
 
-Su relevancia es limitada fuera del ámbito educativo y de investigación: es un modelo de nicho, con 0 descargas y 0 likes en el Hub, licencia MIT y pesos en safetensors. Sirve como referencia de bajo coste (entrenamiento de 9 minutos en una RTX 3050 Ti de 4 GB) y como baseline frente a un MLP en NumPy del mismo proyecto.
+Entrena sobre el UCI Devanagari Handwritten Character Dataset con 68.987 imágenes de entrenamiento y se evalúa sobre el conjunto de test original de 13.800 imágenes, donde declara una exactitud del 99,48% y Macro-F1 de 0,9948. El contexto de uso es estrictamente acotado: una imagen, una letra, sin colocación en página ni identificación de caracteres en texto continuo.
 
 ## Especificaciones técnicas
 
 | Parámetro | Valor |
 |---|---|
-| Arquitectura | CNN: 3 bloques de 2 convoluciones 3x3 (32, 64, 128 filtros) con batch norm + average pooling + capa lineal |
-| Parámetros totales | 292.814 (292.814 según la model card; 293.710 según metadatos del Hub) |
+| Arquitectura | CNN: tres bloques de dos convoluciones 3x3 (32, 64 y 128 filtros) con batch norm, average pooling global y una capa linear final de 46 clases |
+| Parámetros totales | 293.710 según los metadatos del Hub (292.814 citados en la model card) |
 | Parámetros activos | No aplica (no es MoE) |
-| Longitud de contexto | No aplica (modelo de clasificación de imagen, entrada 32x32 píxeles) |
-| Tipos de cuantización | No disponible (no se documentan cuantizaciones; pesos en fp16 durante entrenamiento) |
-| Idiomas soportados | Hindi (devanagari) |
+| Longitud de contexto | No disponible (modelo de imagen de 32 x 32 píxeles, sin concepto de contexto textual) |
+| Tipos de cuantización | No disponible (pesos en fp16 durante entrenamiento; no se declaran planes de cuantización) |
+| Idiomas soportados | Hindi (devanagari) castigado: consonantes y dígitos devanagari |
 | Licencia | MIT |
-| Formato de pesos | safetensors (model.safetensors) |
-| Entrada | Imagen 32x32 en escala de grises, 0 = papel, 1 = tinta, carácter centrado con lado mayor a 28 píxeles |
-| Salida | 46 puntuaciones (36 consonantes + 10 dígitos) |
-| Tamaño del modelo | 1,18 MB |
-| Versión | v0.1.0 |
+| Formato de pesos | Safetensors (archivo model.safetensors con metadatos de lista de caracteres); librería PyTorch |
 
 ## Arquitectura y entrenamiento
 
-La arquitectura es una CNN estándar de tres bloques, cada uno con dos convoluciones 3x3 y batch normalization (32, 64 y 128 filtros respectivamente), seguida de average pooling global y una única capa lineal que produce 46 logits. Los metadatos de `model.safetensors` almacenan la lista ordenada de caracteres.
+La red tiene tres bloques convolucionales, cada uno con dos convoluciones 3x3 y normalización por lotes, con 32, 64 y 128 filtros respectivamente. Tras ellos aplica un average pooling global y una capa linear que emite 46 puntuaciones. La entrada es una imagen gris de 32 x 32, de 0 (papel) a 1 (tinta), con la letra centrada y su lado mayor ocupando 28 píxeles. Los pesos se guardan en `model.safetensors` y los metadatos del archivo contienen la lista ordenada de caracteres.
 
-El entrenamiento se realizó sobre el UCI Devanagari Handwritten Character Dataset (Acharya y Gyawali, 2015, licencia CC BY 4.0), con 68.987 imágenes de entrenamiento (1.487 a 1.500 por clase), 9.200 de validación (200 por clase) y 13.800 de test (300 por clase). Se eliminaron 13 imágenes de entrenamiento que eran copias exactas de imágenes de validación o test. Las imágenes se recortaron, escalaron y centraron con código propio.
+El conjunto de entrenamiento es el UCI Devanagari Handwritten Character Dataset de Shailesh Acharya y Prashnna Gyawali (2015, doi:10.24432/C5XS53), con licencia CC BY 4.0, re-recortado, reescalado y recentrado por los autores. Se usan 68.987 imágenes de entrenamiento (1.487 a 1.500 por clase), 9.200 de validación (200 por clase) y 13.800 de test tomadas del test original de los autores (300 por clase); se descartaron 13 imágenes de entrenamiento idénticas a alguna de validación o test. No se declara uso de RLHF, DPO ni ajuste por preferencias, algo razonable para un clasificador de imágenes.
 
-Se entrenó en una GPU de portátil RTX 3050 Ti (4 GB) en fp16, batch size 256, optimizador AdamW con one-cycle learning rate (pico 2e-3), durante unos 9 minutos. Early stopping sobre accuracy de validación seleccionó la época 16 de 20. La aumentación incluyó rotación hasta 10 grados, desplazamiento hasta 2 píxeles y zoom hasta 10 %, sin flips (un carácter espejado es otra forma).
+El entrenamiento se realizó en una GPU de portátil RTX 3050 Ti con 4 GB de VRAM, en fp16, con batch de 256 y AdamW con one-cycle (pico 2e-3), durante aproximadamente 9 minutos; se guardó la época 16 de 20 por parada temprana sobre exactitud de validación. De aumento de datos se aplicó rotación hasta 10 grados, desplazamiento hasta 2 píxeles y zoom hasta 10%, y explícitamente sin volcados horizontales porque una letra espejada cambia de forma.
 
 ## Capacidades
 
-- Clasificación de un único carácter manuscrito en devanagari entre 46 clases: 36 consonantes (क a ज्ञ) y 10 dígitos (० a ९).
-- Reconocimiento sobre imágenes limpias, ya recortadas y centradas, en escala de grises de 32x32 píxeles.
-- Inferencia rápida en CPU: latencia p95 de 29,6 ms para una imagen de 1000x1000 con decodificación y preprocesado incluidos.
-- No soporta tool calling, function calling, agentes ni razonamiento multi-paso.
-- No procesa palabras, frases, matras ni vocales: solo caracteres aislados.
-- No detecta ni localiza caracteres en una página; requiere que la imagen contenga un único carácter ya recortado.
-- No es multilingüe: únicamente devanagari (hindi).
+- Clasificación de una sola consonante o dígito devanagari en una imagen de 32 x 32 píxeles en escala de grises; salida de 46 probabilidades.
+- Detección interna de letras en la página no soportada: el modelo asume que la imagen ya está recortada y centrada.
+- No es un modelo generativo ni un modelo de lenguaje; no soporta tool calling, function calling, agentes, modos de "pensamiento" ni razonamiento multi-paso.
+- Capacidades multilingües limitadas al alfabeto devanagari (hindi) que cubre el dataset; no tiene vocales ni matras.
+- No incorpora visión general, OCR de palabras ni análisis de componentes de página; solo una letra por imagen.
 
 ## Casos de uso
 
-- Revisión asistida de hojas de caligrafía: un docente fotografía o escanea una hoja, recorta cada carácter y el modelo propone la etiqueta; el docente confirma o corrige. Es adecuado por su alta accuracy (99,48 %) en caracteres aislados y su baja latencia en CPU.
-- Herramienta educativa para enseñar CNN: el modelo y su código de entrenamiento (9 minutos en una GPU de portátil) sirven para explicar convoluciones, batch norm y aumentación de datos en un curso introductorio.
-- Baseline de comparación en proyectos de visión: el proyecto lo usa como "challenger" frente a un MLP en NumPy (95,20 % de accuracy), lo que permite ilustrar la ganancia de las convoluciones.
-- Demo interactiva en Hugging Face Spaces: la aplicación Akshar permite subir una imagen de un carácter y obtener la predicción; el modelo es lo bastante pequeño (1,18 MB) para ejecutarse en CPU en un Space gratuito.
-- Filtrado previo en pipelines de digitalización de formularios devanagari: puede actuar como clasificador rápido de caracteres individuales ya segmentados antes de un OCR completo, aunque con las reservas de dominio indicadas en limitaciones.
-- Investigación sobre reconocimiento de escritura devanagari: sirve como punto de partida reproducible (dataset público, código abierto, licencia MIT) para experimentar con arquitecturas mayores o aumento de datos.
+- Revisión pedagógica de fichas de caligrafía: el modelo clasifica una letra recortada de la ficha y devuelve la etiqueta más probable; un docente puede contrastarla con la esperada, manteniendo la decisión final en manos humanas. Encaja por su precisión declarada (99,48% en el test del dataset) y su baja exigencia computacional.
+- Herramienta educativa para aprender CNN: el repositorio `ai-journey` y el espacio de demostración sirven para mostrar entrenamiento, evaluación y comparación contra una linea base MLP en un caso realista y pequeño.
+- Prototipado de OCR de devanagari en encadenamientos previos: podría usarse como clasificador de recortes ya segmentados en un pipeline propio de OCR que haga la detección y el recorte fuera del modelo.
+- Aplicación web local o en navegador: la demo pública procesa la imagen en el navegador; con 1,18 MB de pesos es viable ejecutar el clasificador en dispositivos modestos.
+- Banco de pruebas para medir generalización de modelos pequeños: la comparación CNN frente a MLP en el mismo test con etiquetas conocidas sirve como referencia para experimentos de arquitectura y aumento de datos.
+- Filtrado rápido en procesos de anotación: preetiquetado de recortes de caracteres para revisión humana en tareas de creación de datasets de escritura manual devanagari, con la advertencia de que no cubre vocales ni matras.
+- Validación de recortes y normalización: al estar pensado para una letra centrada y con lado mayor de 28 píxeles, puede servir como referencia para calibrar pasos de preprocesado en proyectos de visión aplicados a escritura india.
 
 ## Benchmarks y rendimiento
 
-Evaluación sobre las 13.800 imágenes de test del UCI Devanagari Handwritten Character Dataset. La latencia corresponde a una imagen de 1000x1000 en CPU de portátil (8 núcleos, 16 hilos), incluyendo decodificación y preprocesado.
+Los datos disponibles comparan el modelo con su linea base MLP sobre el mismo conjunto de test de 13.800 imágenes. La latencia se mide sobre una imagen de 1000 x 1000 en una CPU de portátil (8 núcleos, 16 hilos), incluyendo decodificación y preprocesado.
 
-| Modelo | Accuracy | Macro-F1 | Peor clase | Latencia CPU p95 |
+| Modelo | Exactitud | Macro-F1 | Peor clase | Latencia CPU p95 |
 |---|---|---|---|---|
-| Akshar CNN | 99,48 % | 0,9948 | 97,3 % (ब) | 29,6 ms |
-| MLP baseline (akshar-mlp-numpy) | 95,20 % | 0,9520 | 89,3 % (ध) | 24,0 ms |
+| Akshar CNN | 99,48% | 0,9948 | 97,3% (ब) | 29,6 ms |
+| Linea base MLP | 95,20% | 0,9520 | 89,3% (ध) | 24,0 ms |
 
-Los errores más frecuentes son entre caracteres visualmente parecidos: ब leído como व, ध como घ y द como ढ.
+Error más frecuente: confusiones entre formas parecidas (ब leído como व, ध como घ, द como ढ). La model card señala además que parte de las etiquetas de test les parecen incorrectas, por lo que el último medio punto porcentual no debe tomarse al pie de la letra. No hay resultados publicados frente a otros modelos externos en la información disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: inferior a 1 GB; el modelo pesa 1,18 MB y se entrenó en fp16, por lo que cabe en cualquier GPU.
-- GPU recomendadas: no requiere GPU; el entrenamiento se hizo en una RTX 3050 Ti de 4 GB y la inferencia funciona en CPU.
-- Cabe en cualquier GPU de consumo, incluida la propia RTX 3050 Ti y modelos muy inferiores.
-- Opciones de despliegue: PyTorch (librería declarada), con el código del repositorio `ai-journey` (carpeta `01-akshar`, clases `Predictor` y `Settings`). No se documenta soporte para vLLM, llama.cpp, Ollama ni TGI, que no aplican a un clasificador de imagen de este tamaño.
-- Latencia y throughput: 29,6 ms p95 por imagen de 1000x1000 en CPU de portátil (8 núcleos, 16 hilos), incluyendo decodificación y preprocesado. El throughput no se documenta explícitamente.
+- VRAM estimada para inferencia: inferior a 10 MB de pesos en fp16; con overhead de PyTorch cabe en menos de 100 MB, manejable en CPU sin GPU.
+- GPU recomendadas: no requiere GPU; sirve cualquier tarjeta, desde la propia RTX 3050 Ti (4 GB) usada en entrenamiento hasta A100, H100 o RTX 4090 si se integra en un servicio.
+- Cabe en cualquier GPU de consumo, incluso integradas, y en ejecución puramente en CPU.
+- Opciones de despliegue: PyTorch (modelo nativo), exportación a ONNX o TorchScript para servicios; no aplican vLLM, llama.cpp, Ollama ni TGI porque no es un modelo de lenguaje.
+- Latencia y throughput: 29,6 ms p95 en CPU en la prueba de portátil indicada; no se proporcionan métricas de throughput ni latencia en GPU. Es esperable que en GPU el coste dominante sea el preprocesado de la imagen.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parámetros | Tarea | Contexto / entrada | Rendimiento | Licencia | Disponibilidad |
-|---|---|---|---|---|---|---|
-| Akshar CNN | 292.814 | Clasificación de carácter devanagari (46 clases) | Imagen 32x32 | 99,48 % accuracy, macro-F1 0,9948 | MIT | Hugging Face (0 descargas) |
-| akshar-mlp-numpy | No disponible | Misma tarea (46 clases) | Imagen 32x32 | 95,20 % accuracy, macro-F1 0,9520 | No disponible | Hugging Face (mismo autor) |
-| OCR genéricos de devanagari (p. ej. Tesseract) | No disponible | Reconocimiento de texto completo | Página o línea | No disponible en la información proporcionada | No disponible | No disponible |
+| Modelo | Parámetros | Tipo | Exactitud en test | Licencia | Disponibilidad |
+|---|---|---|---|---|---|
+| Akshar CNN | 292.814 | CNN (3 bloques convolucionales) | 99,48% | MIT | Hugging Face (ai-journey-india/akshar-cnn) |
+| akshar-mlp-numpy | No disponible | MLP en NumPy | 95,20% | No disponible | Hugging Face (ai-journey-india/akshar-mlp-numpy) |
+| Otros clasificadores de devanagari | No disponible | No disponible | No disponible | No disponible | No disponible |
 
-La única comparación documentada por el autor es frente a su propio MLP baseline, que pierde 4,28 puntos de accuracy y 0,0428 de macro-F1. No se han publicado comparaciones con otros modelos de reconocimiento de escritura devanagari en la información disponible.
+La única comparativa documentada es la linea base del mismo proyecto, que queda por detrás en exactitud, Macro-F1 y peor clase, a cambio de una latencia ligeramente menor (24,0 ms frente a 29,6 ms en CPU). No se han localizado otras alternativas comparables en la información proporcionada.
 
 ## Limitaciones y advertencias
 
-- Sin vocales ni matras: el dataset no las incluye. Ante un carácter como अ o कि, el modelo sigue devolviendo una de sus 46 clases y puede hacerlo con alta confianza.
-- Un solo carácter por imagen: no localiza caracteres en una página; requiere recorte previo.
-- Sesgo de escritores desconocido: no se describe quién escribió las letras de entrenamiento (edades, regiones, si había niños). La misma persona puede aparecer en entrenamiento y test, por lo que cabe esperar un rendimiento inferior con escritura nueva.
-- Fotos de móvil no evaluadas: las imágenes de test son limpias y ya recortadas. Sombras, líneas de pauta y lápiz tenue provocarán más errores.
-- Etiquetas dudosas: según el autor, algunas etiquetas de test parecen incorrectas, por lo que el último medio punto porcentual no debe tomarse literalmente.
-- Riesgo de alucinación en clasificación: el modelo siempre asigna una de las 46 clases, incluso ante entradas fuera de dominio (vocales, matras, ruido).
-- Restricciones de licencia: MIT permite uso comercial, pero el dataset de origen es CC BY 4.0 y exige atribución.
-- Advertencia ética: una respuesta errónea puede indicar a un niño que una letra correcta está mal. El docente debe tener la última palabra. La demo avisa cuando la confianza es inferior al 95 %, pero 13 de los 72 errores de test se cometieron con confianza superior a ese umbral.
-- Privacidad: la escritura infantil es un dato personal; se recomienda recortar solo la letra, excluir nombres y rostros y no conservar las imágenes. La demo las elimina en unos 10 minutos.
-- No debe usarse para calificar, evaluar o clasificar niños, ni para leer palabras, formularios o documentos, ni para tomar decisiones sobre personas.
+- No reconoce vocales ni matras: el dataset no las contiene. Ante un carácter como अ o कि el modelo devolverá igualmente una de sus 46 clases, a veces con alta confianza.
+- Una sola letra por imagen y sin localización: no detecta caracteres en una página, no lee palabras, formularios ni documentos.
+- Sesgo desconocido en la autoría de las letras: la model card indica que no se describen edades, regiones ni si hay menores entre los autores de las muestras; la misma persona puede aparecer en entrenamiento y test, por lo que la exactitud esperable con escritura nueva será menor.
+- Fotos de móvil sin evaluar: el test usa imágenes limpias y pre-recortadas; sombras, renglones y lápiz tenue aumentan los errores.
+- Calidad de etiquetas cuestionada por los propios autores en parte del test, por lo que el 99,48% debe interpretarse con cautela.
+- Confianza calibrada de forma imperfecta: en la demo se avisa cuando la confianza es inferior al 95%, pero 13 de los 72 errores de test tuvieron más confianza.
+- Uso ético: no debe usarse para calificar, testar o clasificar niños ni para tomar decisiones sobre personas. La model card recomienda recortar a la letra, excluir nombres y rostros, y no conservar las imágenes.
+- Licencia MIT, permisiva para uso comercial, aunque no se declaran garantías ni condiciones adicionales en la información disponible.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/ai-journey-india/akshar-cnn
-- Demo (Space): https://huggingface.co/spaces/ai-journey-india/akshar
-- Baseline MLP: https://huggingface.co/ai-journey-india/akshar-mlp-numpy
-- Repositorio de código: https://github.com/bhaveshvinodpatil20/ai-journey
-- Dataset UCI Devanagari Handwritten Character Dataset: https://archive.ics.uci.edu/dataset/389/devanagari+handwritten+character+dataset
+- Modelo baseline (MLP en NumPy): https://huggingface.co/ai-journey-india/akshar-mlp-numpy
+- Demo Akshar: https://huggingface.co/spaces/ai-journey-india/akshar
+- Repositorio del proyecto: https://github.com/bhaveshvinodpatil20/ai-journey
+- Dataset original: https://archive.ics.uci.edu/dataset/389/devanagari+handwritten+character+dataset
 - DOI del dataset: https://doi.org/10.24432/C5XS53

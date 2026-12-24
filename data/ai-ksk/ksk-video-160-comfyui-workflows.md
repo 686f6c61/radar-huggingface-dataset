@@ -2,88 +2,89 @@
 
 ## Resumen
 
-AI-KSK/ksk-video-160-comfyui-workflows no es un modelo de IA, sino un repositorio de flujos de trabajo (workflows) de ComfyUI publicados como acompañamiento del episodio 160 del canal AI-KSK. El repositorio contiene ficheros JSON que describen grafos de nodos de ComfyUI para tareas de generación de imagen comparativa (2512, Flux 2, Z-Image y Klein), segmentación y fusión de subtítulos, y generación de voz (TTS) a partir de segmentos de texto en varios idiomas.
+AI-KSK/ksk-video-160-comfyui-workflows no es un modelo de IA en sentido estricto, sino un repositorio de flujos de trabajo (workflows) de ComfyUI publicados por el autor AI-KSK como parte de la serie "Episode 160". El repositorio contiene 17 ficheros JSON de grafos de ComfyUI, 3 de los cuales fueron analizados nodo a nodo (1168 nodos en total), junto con 4 imagenes de portada extraidas de la ejecucion real. El objetivo es documentar una comparativa practica de generacion de imagen entre varios modelos de terceros: Qwen-Image (incluida Qwen-Image-Edit y la variante 2512), Z-Image Turbo (modelo de imagen de 8 pasos), la familia FLUX (Flux 2, Flux 2 Klein 4B y 9B) y modelos auxiliares como Mistral 3 Small y Qwen 2.5 VL 7B.
 
-El contenido está orientado a la reproducción de un tutorial en vídeo: los workflows hacen referencia a modelos que deben existir previamente en el entorno local del usuario y no incluyen pesos, checkpoints ni código de inferencia. El tamaño del repositorio es de 0,0 GB, lo que confirma que solo aloja ficheros de configuración y metadatos.
+El repositorio no entrena ni redistribuye pesos: aporta el cableado de nodos, los ajustes concretos y el registro de lo que fallo en cada prueba. Es relevante para desarrolladores que quieran reproducir comparativas de generacion de imagen con ComfyUI sin partir de cero, aunque su valor depende de disponer localmente de los ficheros de pesos exactos que referencian los grafos.
 
-Por su naturaleza, esta ficha describe un artefacto de configuración y no un modelo entrenado; por ello, la mayoría de los campos técnicos habituales (arquitectura, parámetros, contexto, licencia) no son aplicables o no están disponibles. Se documenta lo que el repositorio contiene y las advertencias relevantes para su uso.
+El tamano del repositorio es de 0.0 GB (no incluye pesos) y la licencia del contenido propio (grafos y notas) es Apache-2.0. No hay pipeline declarado ni idiomas definidos en metadatos, aunque la model card etiqueta el contenido como ingles y chino.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | no disponible (no es un modelo; son workflows de ComfyUI en formato JSON) |
-| Parametros totales | no disponible (no aplica) |
-| Parametros activos | no disponible (no aplica) |
-| Longitud de contexto | no disponible (no aplica) |
-| Tipos de cuantizacion | no disponible (no aplica) |
-| Idiomas soportados | no disponible como modelo; los workflows incluyen variantes para japones, coreano, portugues y espanol |
-| Licencia | no disponible |
-| Formato de pesos | no disponible; los ficheros son JSON de ComfyUI |
-| Tamano del repositorio | 0,0 GB |
-| Autor | AI-KSK |
-| Fecha de creacion | 2026-11-15 |
-| Ultima actualizacion | 2026-12-10 |
-| Descargas / likes | 0 / 0 |
+| Arquitectura | No aplica: repositorio de grafos de ComfyUI que orquestan modelos de imagen de terceros (Qwen-Image, Z-Image Turbo, FLUX) |
+| Parametros totales | No disponible (los modelos referenciados van desde 4B hasta 9B segun nombre de fichero, pero no se especifican parametros por modelo) |
+| Parametros activos | No disponible |
+| Longitud de contexto | No disponible |
+| Tipos de cuantizacion | No disponible como dato del repo; los nombres de fichero referenciados incluyen variantes bf16, fp8mixed y fp8_scaled |
+| Idiomas soportados | Ingles y chino (etiquetas de la model card); no hay campo `language` en metadatos de Hugging Face |
+| Licencia | Apache-2.0 para el contenido del repositorio; los pesos referenciados son de terceros bajo sus propios terminos |
+| Formato de pesos | No redistribuye pesos; los grafos referencian ficheros `.safetensors` por nombre exacto |
 
 ## Arquitectura y entrenamiento
 
-No aplica. El repositorio no contiene un modelo entrenado ni código de entrenamiento. Su contenido son exportaciones de grafos de ComfyUI: un workflow de comparación de generadores de imagen (2512, Flux 2, Z-Image, Klein), varios workflows de fusión de segmentos (`merge_segments*.json`) en japones, coreano, portugues y espanol, manifiestos de segmentos (`segment_manifest_*.json`), workflows de extracción de segmentos desde SRT y desde texto fuente de traducción, y ficheros de segmentos traducidos y pendientes de TTS (`tts_pending_*.json`).
+El repositorio no define una arquitectura de modelo propia. Los grafos de ComfyUI referencian modelos de imagen de terceros: Qwen-Image y Qwen-Image-Edit, Z-Image Turbo (descrito en la model card como modelo de imagen de 8 pasos) y la familia FLUX, incluyendo Flux 2, Flux 2 Klein 4B, Flux 2 Klein 9B y Flux 2 Klein Base 4B. Tambien aparecen modelos auxiliares como `mistral_3_small_flux2_fp8.safetensors`, `qwen_2.5_vl_7b_fp8_scaled.safetensors`, `qwen_3_4b.safetensors` y `qwen_3_8b_fp8mixed.safetensors`, presumiblemente usados como encoders de texto o modulos de vision-lenguaje dentro de los grafos.
 
-Los workflows dependen de que los modelos referenciados (Flux 2, Z-Image, Klein, modelos TTS, etc.) estén instalados en el entorno de ComfyUI del usuario. El repositorio no incluye esos pesos ni fija versiones de los mismos, por lo que la reproducibilidad depende de la configuración local.
+La composicion de nodos de los grafos analizados incluye 1022 nodos de tipo no identificado (`?`), 13 `CLIPTextEncode`, 8 `VAELoader`, 8 `CLIPLoader`, 8 `UNETLoader` y 8 `String Literal`. Se incluyen 4 nodos de carga de LoRA, lo que permite intercambiar adaptadores sin recablear el grafo. No hay informacion sobre datos de entrenamiento, RLHF, DPO ni innovaciones tecnicas de los modelos subyacentes, ya que el autor no los entreno ni los redistribuye.
 
 ## Capacidades
 
-- Comparación de generación de imagen entre varios modelos (2512, Flux 2, Z-Image, Klein) mediante un grafo de ComfyUI.
-- Segmentación de subtítulos a partir de ficheros SRT y de texto fuente de traducción.
-- Fusión de segmentos de subtítulos con variantes específicas para japones, coreano, portugues y espanol.
-- Generación de manifiestos de segmentos para los mismos cuatro idiomas.
-- Preparación de colas de TTS (`tts_pending_*.json`) para sintetizar voz a partir de segmentos traducidos.
-- No incluye tool calling, agentes, razonamiento multi-paso ni capacidades de modelo propiamente dichas.
+- Generacion de imagen a partir de texto e imagen (los grafos declaran entradas de una o mas imagenes fijas y prompts de texto, con salida en PNG).
+- Edicion de imagen mediante Qwen-Image-Edit referenciado en los grafos.
+- Comparativa lado a lado de varios modelos de imagen (Qwen-Image 2512, Flux 2, Z-Image Turbo, Flux 2 Klein 4B y 9B) en un mismo grafo de 146 nodos.
+- Carga intercambiable de LoRA (4 nodos `LoraLoader` en los grafos analizados).
+- Procesamiento de segmentos de subtitulos mediante ficheros JSON auxiliares (`source_segments_from_srt.json` y `source_segments_from_translation_source_text.json`, 511 nodos cada uno), aunque la model card advierte que no son grafos de ComfyUI.
+- Reproduccion de ejecuciones concretas fijando la semilla (seed).
+- Inspeccion de nodos intermedios de previsualizacion antes de lanzar un render largo.
+- No se declaran capacidades de tool calling, agentes, razonamiento multi-paso, vision o audio como funcionalidades propias del repositorio.
 
 ## Casos de uso
 
-- Reproducción del tutorial del episodio 160: cargar el workflow de comparación en ComfyUI para replicar la evaluación de 2512, Flux 2, Z-Image y Klein descrita en el vídeo.
-- Doblaje de vídeo multilingüe: usar los workflows de segmentación y fusión junto con los manifiestos para preparar subtítulos en japones, coreano, portugues y espanol antes de pasarlos a TTS.
-- Generación de voz a partir de subtítulos traducidos: los ficheros `tts_pending_*` sirven como cola de entrada para un nodo TTS dentro de ComfyUI.
-- Extracción de segmentos desde SRT: el workflow `source_segments_from_srt.json` permite convertir subtítulos existentes en segmentos procesables.
-- Traducción asistida por pipeline: `source_segments_from_translation_source_text.json` y `translated_segments.json` facilitan la integración de un paso de traducción entre la segmentación y el TTS.
-- Material didáctico: el repositorio sirve como ejemplo de organización de workflows de ComfyUI para comparativas de modelos de imagen y pipelines de doblaje.
+- Comparativa de modelos de imagen en produccion: usar el grafo `2512 ／ Flux 2 ／ Z-Image ／ Klein对比测试.json` (146 nodos) para evaluar en una misma tuberia la calidad de Qwen-Image 2512, Flux 2, Z-Image Turbo y Flux 2 Klein 4B/9B sobre el mismo prompt, lo que permite decidir que modelo usar antes de integrarlo en un pipeline.
+- Evaluacion de prompts de texto en imagen (lettering y tipografia): la model card menciona explicitamente la evaluacion de la rotulacion de carteles y del prompt de bordado a tamano completo, por lo que el grafo sirve para medir fidelidad de texto renderizado en imagen.
+- Edicion de imagen con Qwen-Image-Edit: los grafos referencian Qwen-Image-Edit y permiten flujos de edicion de imagen fija con prompts de texto, util para retoque y modificacion controlada de imagenes existentes.
+- Generacion rapida con Z-Image Turbo: al ser un modelo de 8 pasos, los grafos que lo referencian son adecuados para iteracion rapida con baja latencia en GPU consumer, antes de pasar a modelos mas costosos.
+- Experimentacion con LoRA: los 4 nodos de carga de LoRA permiten probar adaptadores de estilo o de "movimiento" sin recablear el grafo, util para investigacion de estilos.
+- Reproduccion de resultados de terceros: al fijar la semilla y usar los mismos ficheros de pesos, un desarrollador puede reproducir las imagenes de portada del repositorio (4 imagenes extraidas de la ejecucion real) y verificar los hallazgos del autor.
+- Segmentacion de subtitulos en flujos de video: los dos grafos de 511 nodos (`source_segments_from_srt.json` y `source_segments_from_translation_source_text.json`) procesan segmentos de subtitulos, utiles en pipelines de video con texto sincronizado.
+- Despliegue en plataforma gestionada: la model card enlaza dos copias ejecutables en RunningHub, por lo que se puede probar el flujo sin instalar ComfyUI ni descargar los pesos.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible. El repositorio no contiene métricas de rendimiento; la model card menciona una comparación cualitativa en vídeo entre generadores de imagen, sin cifras.
+No se han publicado resultados de benchmarks en la informacion disponible. La model card indica explicitamente que no se publica ningun benchmark de tiempo de reloj ("No wall-clock benchmark is published with this repository") y que el rendimiento depende de GPU, resolucion, numero de pasos y ajustes de offload.
 
 ## Requisitos de hardware
 
-- No aplica al repositorio en sí: los requisitos dependen de los modelos que referencien los workflows (Flux 2, Z-Image, Klein, TTS) y de la instalación de ComfyUI.
-- VRAM estimada: no disponible; depende de los checkpoints cargados en cada workflow.
-- GPU recomendadas: no disponible por la misma razón.
-- Despliegue: ComfyUI (los ficheros son exportaciones de grafos de ComfyUI).
-- Latencia y throughput: no disponibles.
+- VRAM estimada: no disponible como dato del repositorio. Depende de los modelos referenciados, que van desde 4B hasta 9B segun nombre de fichero, y de la cuantizacion (bf16, fp8mixed, fp8_scaled).
+- GPU recomendadas: no disponible. La model card solo indica que el rendimiento depende de la GPU.
+- GPU consumer: no disponible de forma explicita; los grafos referencian variantes fp8 y modelos de 4B, lo que sugiere viabilidad en GPU consumer de gama alta, pero no se confirma en la informacion.
+- Opciones de despliegue: ComfyUI (build reciente) con la extension ComfyUI-Easy-Use; tambien copias ejecutables en RunningHub.
+- Latencia y throughput: no disponibles; la model card rechaza dar numeros sin parametros de GPU, resolucion, pasos y offload.
 
 ## Comparativa con modelos similares
 
-No disponible. Este repositorio no es un modelo y no existen alternativas directamente comparables en la misma categoría dentro de la información proporcionada.
+No disponible. El repositorio no es un modelo y no se han publicado comparativas cuantitativas con otros repositorios de workflows. La unica comparativa interna es la del propio grafo entre Qwen-Image 2512, Flux 2, Z-Image y Flux 2 Klein, pero sin metricas numericas en la informacion proporcionada.
 
 ## Limitaciones y advertencias
 
-- No es un modelo: no contiene pesos, tokenizador ni código de inferencia; es un conjunto de workflows JSON.
-- Los workflows referencian modelos externos que deben existir en el entorno; no se especifican versiones, lo que puede romper la reproducibilidad.
-- La licencia no está declarada, por lo que el uso comercial de los ficheros es incierto.
-- El repositorio incluye enlaces de afiliado (RunningHub, 88API) y códigos de referido; la model card indica que el autor puede recibir una compensación.
-- La model card incluye enlaces a plataformas externas (Quark, RunningHub, Civitai, ModelScope) cuyo contenido no está verificado en esta ficha.
-- El repositorio tiene 0 descargas y 0 likes, sin señales de validación por parte de la comunidad.
-- No se declaran sesgos ni riesgos de alucinación porque no hay modelo generativo propio; los riesgos dependen de los modelos que se carguen en ComfyUI.
+- Los grafos resuelven los pesos por nombre exacto de fichero; si los ficheros se renombran o se colocan en otra subcarpeta, los loaders fallan de forma silenciosa o ruidosa segun el nodo. Es la causa mas comun de fallo segun la model card.
+- Apilar varios LoRA multiplica su efecto en lugar de mezclarlo; se recomienda cargar un solo movimiento o estilo cada vez.
+- `merge_segments*.json` son utilidades de segmentos de subtitulos, no grafos de ComfyUI; cargarlos produce un lienzo vacio.
+- Los resultados dependen del hardware y de la version de ComfyUI; un grafo que funciona en un build puede fallar en otro sin cambios en el JSON.
+- El repositorio no redistribuye pesos; los modelos referenciados son de terceros bajo sus propios terminos, por lo que el uso comercial depende de la licencia de cada peso (no detallada en la informacion).
+- La licencia Apache-2.0 cubre solo los grafos y notas de AI-KSK, no los modelos subyacentes.
+- No hay benchmarks de rendimiento publicados, por lo que no se puede estimar latencia ni throughput sin medir en el hardware objetivo.
+- La model card incluye un enlace de afiliado a la plataforma 88API con divulgacion de comision; no afecta a la funcionalidad del repositorio pero conviene tenerlo en cuenta.
+- El repositorio tiene 0 descargas y 0 likes en el momento de la consulta, por lo que no hay validacion comunitaria publicada.
 
 ## Enlaces
 
 - Repositorio en Hugging Face: https://huggingface.co/AI-KSK/ksk-video-160-comfyui-workflows
-- Vídeo en YouTube: https://youtu.be/9AAx3cGuBD8
-- Vídeo en Bilibili: https://www.bilibili.com/video/BV1htrDBhEEX/
-- Comparativa en RunningHub: https://www.runninghub.ai/post/2072999288399241216?inviteCode=rh-v1111
-- Recursos del vídeo (Quark): https://pan.quark.cn/s/20c6f6f8d87b
-- RunningHub (post): https://www.runninghub.cn/post/2012077264858521602/?inviteCode=rh-v1111
+- Walkthrough en Bilibili (chino): https://www.bilibili.com/video/BV1htrDBhEEX/
+- Walkthrough en YouTube: https://www.youtube.com/watch?v=9AAx3cGuBD8
+- Copia ejecutable en RunningHub: https://www.runninghub.ai/post/2012077264858521602?inviteCode=rh-v1111
+- Copia ejecutable en RunningHub: https://www.runninghub.ai/post/2072999288399241216?inviteCode=rh-v1111
+- Paquete en Quark drive: https://pan.quark.cn/s/20c6f6f8d87b
 - Espejo en ModelScope: https://modelscope.cn/models/Sunjian520/ksk-video-160-comfyui-workflows
 - Espejo en Civitai: https://civitai.com/models/3066024
 - Plataforma 88API (enlace de afiliado): https://88api.ai/sign-up?aff=usx3

@@ -2,50 +2,47 @@
 
 ## Resumen
 
-Fenix Ninja LLM Preference Classifier es un modelo cross-encoder basado en DeBERTa-v3-Base, desarrollado por FenixBinario (Fénix Ríos Benítez) dentro de su portafolio personal. Su tarea es predecir qué respuesta prefiere un evaluador humano dado un prompt y un par de respuestas candidatas (A y B), funcionando como reward model o clasificador de preferencias en pipelines de evaluación y alineamiento de LLMs.
+Fenix Ninja es un clasificador de preferencia humana (reward model / cross-encoder) basado en DeBERTa-v3-Base, con aproximadamente 184 millones de parámetros. Lo desarrolla Fénix Ríos Benítez (FenixBinario) como proyecto de portafolio técnico. El modelo recibe un prompt junto con dos respuestas candidatas (A y B) y devuelve tres probabilidades calibradas: preferencia por A, preferencia por B o empate.
 
-El modelo procesa la tipleta prompt + respuesta A + respuesta B en una única secuencia, lo que permite comparar directamente ambas respuestas en lugar de puntuarlas por separado. Está implementado con KerasHub y JAX, con un cuaderno de Google Colab (GPU T4) que incluye la función de inferencia `predict_preference(prompt, response_a, response_b)`. Soporta español e inglés y se publica bajo licencia Apache 2.0.
+Su relevancia radica en que resuelve un problema concreto de LLMOps: evaluar y comparar respuestas generadas por distintos LLM sin depender de APIs de terceros ni pagar por token, lo que permite desplegarlo on-premise o en VPC para flujos sujetos a GDPR o al EU AI Act. Se entrenó sobre el dataset público `lmarena-ai/arena-human-preference-55k` con técnicas específicas para mitigar el sesgo de posición (swap augmentation y test-time augmentation) y se distribuye bajo licencia Apache 2.0 con soporte para español e inglés.
 
-La relevancia de este tipo de modelos radica en su uso como componente de sistemas de RLHF/DPO, filtrado de datos sintéticos y evaluación automática de calidad de respuestas. No obstante, el modelo tiene 0 descargas y 0 likes en Hugging Face, lo que indica que es un proyecto de portafolio sin validación externa publicada.
+## Especificaciones técnicas
 
-## Especificaciones tecnicas
-
-| Parametro | Valor |
+| Parámetro | Valor |
 |---|---|
-| Arquitectura | Cross-encoder basado en DeBERTa-v3-Base (transformer) |
-| Parametros totales | No disponible (DeBERTa-v3-Base tiene aproximadamente 184M, dato no confirmado en la model card) |
-| Parametros activos | No aplica (no es MoE) |
-| Longitud de contexto | 768 tokens (con truncado Head & Tail por sección) |
-| Tipos de cuantizacion | No disponible |
-| Idiomas soportados | Español (es), inglés (en) |
+| Arquitectura | DeBERTa-v3-Base, cross-encoder (atención cruzada directa entre prompt, respuesta A y respuesta B) |
+| Parámetros totales | ~184 millones |
+| Parámetros activos | No aplica (no es MoE) |
+| Longitud de contexto | Configurable: 256 tokens en modo seguro T4, 512-768 tokens en entrenamiento completo (L4/A100) |
+| Tipos de cuantización | No disponible |
+| Idiomas soportados | Español (es) e inglés (en) |
 | Licencia | Apache 2.0 |
-| Formato de pesos | No disponible (librería keras-hub; formato de pesos no especificado) |
+| Formato de pesos | No disponible (librería keras-hub; el repositorio incluye un notebook de KerasNLP) |
 
 ## Arquitectura y entrenamiento
 
-El modelo emplea una arquitectura cross-encoder basada en DeBERTa-v3-Base. A diferencia de los bi-encoders, que codifican prompt y respuesta por separado, este modelo concatena prompt, respuesta A y respuesta B en una sola secuencia de entrada, permitiendo que los mecanismos de atención comparen directamente ambas respuestas en cada capa. La longitud máxima de secuencia es de 768 tokens, con una estrategia de truncado Head & Tail que preserva el contexto inicial y final de cada sección.
+El modelo es un cross-encoder basado en DeBERTa-v3-Base. Cada ejemplo se formatea como una única secuencia que contiene el prompt, la respuesta A y la respuesta B, de modo que las capas de atención del transformer comparan directamente ambas respuestas. La cabeza de clasificación combina GlobalAveragePooling1D, dropout y una capa densa con softmax en float32 que produce tres clases: `winner_model_a`, `winner_model_b` y `winner_tie`.
 
-La model card menciona varias técnicas de entrenamiento: validación con StratifiedGroupKFold agrupado por prompt para evitar data leakage, y simetría A ↔ B mediante Swap Augmentation junto con test-time augmentation (TTA) para eliminar el sesgo de posición y mejorar la calibración del Log Loss. No se especifica el número de tokens de entrenamiento, la composición del dataset ni si se emplearon técnicas de RLHF o DPO (el modelo es en sí mismo un reward model, no un LLM generativo).
+El entrenamiento se realizó sobre el dataset `lmarena-ai/arena-human-preference-55k` con varias decisiones de ingeniería destacables: truncado head & tail para preservar todos los turnos de conversación sin recortar una respuesta larga a costa de la otra; `StratifiedGroupKFold` agrupado por prompt para evitar fuga de datos; swap augmentation (intercambio de A y B con etiqueta invertida) y test-time augmentation en inferencia, que promedia las evaluaciones (A, B) y (B, A) para eliminar el sesgo de posición; precisión mixta `mixed_float16` con salida en float32 y acumulación de gradientes para entrenar en una GPU T4 de 15 GB sin OOM; y `CosineDecay` con warmup por paso. No se especifican en la información disponible el número exacto de tokens de entrenamiento, la composición detallada del dataset ni si hubo etapas de RLHF o DPO.
 
 ## Capacidades
 
-- Clasificación de preferencias entre dos respuestas candidatas dado un prompt.
-- Procesamiento de conversaciones multi-turno con truncado Head & Tail.
-- Simetría A ↔ B para reducir el sesgo de posición del evaluador.
-- Soporte bilingüe español-inglés.
-- Función de inferencia directa `predict_preference(prompt, response_a, response_b)`.
-- Uso como reward model o cross-encoder en pipelines de evaluación.
-- No es un modelo generativo: no produce texto, solo puntuaciones de preferencia.
+- Clasificación de preferencia entre dos respuestas ante un mismo prompt, con tres salidas calibradas (A, B, empate) que suman 100%.
+- Evaluación multi-turno: el formato de entrada admite conversaciones con varios turnos.
+- Mitigación de sesgo de posición mediante swap augmentation en entrenamiento y TTA en inferencia.
+- Funciona como juez LLM-as-a-Judge y como reward model en pipelines de evaluación.
+- Soporte de cross-encoder con atención cruzada directa entre respuestas, lo que permite comparar matices de ambas simultáneamente.
+- Multilingüe limitado a español e inglés.
+- No se documentan capacidades de generación de texto, tool calling, agentes autónomos, visión ni audio; el modelo es exclusivamente un clasificador.
 
 ## Casos de uso
 
-- Evaluación automática de respuestas de LLM: el modelo compara dos respuestas candidatas para el mismo prompt y predice cuál prefieren los humanos, útil para filtrar datos de entrenamiento o validar sistemas de generación.
-- Construcción de datasets de preferencias: puede usarse para etiquetar pares de respuestas a gran escala y alimentar pipelines de DPO o RLHF, reduciendo el coste de anotación humana.
-- Filtrado de datos sintéticos: en la generación de datos con modelos grandes, permite descartar respuestas de baja calidad comparándolas contra alternativas de referencia.
-- A/B testing de sistemas de generación: integrado en un pipeline de evaluación, permite comparar dos versiones de un modelo o dos prompts distintos sobre el mismo conjunto de consultas.
-- Investigación en alineamiento: como reward model ligero (DeBERTa-v3-Base, ~184M parámetros), es adecuado para experimentos académicos con recursos limitados en lugar de modelos de recompensa de mayor tamaño.
-- Evaluación bilingüe español-inglés: su soporte para ambos idiomas permite evaluar sistemas de generación en español sin depender de modelos entrenados únicamente en inglés.
-- Prototipado en Google Colab: el cuaderno incluido permite ejecutar inferencia en una GPU T4 gratuita, facilitando la validación rápida del modelo.
+- **LLM-as-a-Judge privado en CI/CD (LLMOps):** comparar automáticamente la respuesta de producción (A) frente a la de una nueva versión (B) en cada despliegue, sin coste por token y sin fuga de datos sensibles, lo que encaja con entornos on-premise sujetos a GDPR o EU AI Act.
+- **Best-of-N reranking:** generar varias respuestas candidatas con un LLM generativo y usar el clasificador para seleccionar la más alineada con las políticas y el tono de la empresa antes de mostrarla al usuario.
+- **Evaluación de pipelines RAG:** comparar dos estrategias de recuperación o generación sobre preguntas reales de negocio, obteniendo probabilidades calibradas de preferencia humana para decidir qué pipeline mantener.
+- **Soporte human-in-the-loop:** cuando la probabilidad de empate o la incertidumbre superan un umbral configurable, derivar la conversación a un agente humano en lugar de decidir automáticamente.
+- **Ajuste fino de prompts:** evaluar sistemáticamente variantes de prompt comparando las respuestas resultantes con el clasificador, sin necesidad de anotadores humanos en cada iteración.
+- **Filtrado de datos de entrenamiento:** puntuar pares de respuestas en datasets propios para descartar las de baja calidad o construir preferencias sintéticas para DPO y RLHF.
 
 ## Benchmarks y rendimiento
 
@@ -53,34 +50,36 @@ No se han publicado resultados de benchmarks en la información disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible de forma explícita; por el tamaño de DeBERTa-v3-Base (~184M parámetros), la inferencia en fp32 requeriría aproximadamente 1-2 GB de VRAM, aunque este dato no está confirmado en la model card.
-- GPU recomendadas: el cuaderno está diseñado para Google Colab con GPU T4.
-- Cabe en GPU consumer: sí, previsiblemente en cualquier GPU consumer con al menos 4 GB de VRAM (dato estimado, no confirmado).
-- Opciones de despliegue: KerasHub + JAX (según la model card). No se mencionan vLLM, llama.cpp, Ollama ni TGI.
+- VRAM estimada para inferencia: no disponible de forma explícita; con ~184 millones de parámetros en float16 se sitúa en torno a 1-2 GB, aunque el dato no está confirmado en la información proporcionada.
+- GPU recomendadas: el entrenamiento se validó en Google Colab con GPU T4 (15 GB VRAM, 12,7 GB RAM) en modo seguro con `sequence_length=256` y `sample_frac=0.05`; el entrenamiento completo se orienta a L4 o A100 con `sequence_length=512-768` y `sample_frac=None`.
+- Cabe en GPUs de consumo: sí, por tamaño, aunque no hay confirmación explícita de pruebas en RTX 4090 u otras consumer.
+- Opciones de despliegue: KerasNLP (librería declarada en el repositorio); no se documentan integraciones con vLLM, llama.cpp, Ollama ni TGI.
 - Latencia y throughput estimados: no disponibles.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Tarea | Licencia | Disponibilidad |
-|---|---|---|---|---|---|
-| Fenix Ninja LLM Preference Classifier | No disponible (~184M por DeBERTa-v3-Base) | 768 tokens | Clasificación de preferencias (cross-encoder) | Apache 2.0 | Hugging Face, 0 descargas |
-| Reward models basados en DeBERTa-v3 (p. ej. OpenAssistant/reward-model-deberta-v3-large) | ~435M (large) | No disponible | Reward model | Apache 2.0 / MIT (variable) | Hugging Face, ampliamente usado |
-| Cross-encoders de preferencias basados en RoBERTa | ~125M-355M | 512 tokens | Clasificación de preferencias | MIT / Apache 2.0 | Hugging Face |
+No se dispone de datos de benchmarks ni de comparativas publicadas en la información proporcionada. Como referencia cualitativa, el modelo se posiciona en la categoría de reward models / cross-encoders compactos basados en DeBERTa-v3, un espacio donde existen alternativas como los cross-encoders de reranking de sentence-transformers o clasificadores de preferencia derivados de DeBERTa, pero no se han encontrado comparaciones directas en la documentación disponible.
 
-No se dispone de datos de rendimiento comparativo en la información proporcionada. La comparativa se basa únicamente en características arquitectónicas y de licencia.
+| Modelo | Parámetros | Contexto | Licencia | Disponibilidad |
+|---|---|---|---|---|
+| Fenix Ninja (este modelo) | ~184 M | 256-768 tokens (configurable) | Apache 2.0 | Hugging Face (FenixBinario) |
+| Alternativas comparables | No disponible | No disponible | No disponible | No disponible |
 
 ## Limitaciones y advertencias
 
-- Sesgos conocidos: no se documentan sesgos específicos, pero al ser un modelo entrenado con preferencias humanas es susceptible de heredar sesgos de los anotadores.
-- Riesgo de alucinación: no aplica en el sentido generativo (no produce texto), pero sí puede producir puntuaciones de preferencia erróneas o mal calibradas.
-- Limitaciones de contexto: ventana de 768 tokens con truncado Head & Tail; prompts o respuestas más largos pierden información intermedia.
-- Restricciones de licencia: Apache 2.0 permite uso comercial con atribución y sin garantías; no hay restricciones adicionales documentadas.
-- Caveat para producción: el modelo tiene 0 descargas y 0 likes, sin validación externa publicada ni benchmarks; no se recomienda su uso en producción sin evaluación propia.
-- No se especifica el dataset de entrenamiento ni el número de ejemplos, lo que dificulta evaluar su generalización.
-- El formato de pesos no está documentado, lo que puede complicar su integración fuera de KerasHub/JAX.
+- Riesgo de sesgo de posición residual: aunque se aplican swap augmentation y TTA, el sesgo puede persistir en casos límite.
+- Riesgo de alucinación no aplica en sentido generativo, pero sí puede producir clasificaciones erróneas cuando las respuestas son muy similares o cuando el prompt está fuera del dominio del dataset de entrenamiento (arena-human-preference-55k).
+- Limitación de idioma: solo español e inglés; otros idiomas no están soportados explícitamente.
+- Limitación de contexto: 256 tokens en modo seguro T4 y 512-768 en entrenamiento completo; prompts o respuestas muy largas pueden verse truncados.
+- Licencia Apache 2.0: permite uso comercial, pero el modelo se presenta como proyecto de portafolio técnico, sin garantías de mantenimiento ni soporte.
+- El repositorio tiene 0 descargas y 0 likes en el momento de la consulta, lo que indica ausencia de validación externa por parte de la comunidad.
+- No se han publicado benchmarks que respalden el rendimiento frente a alternativas.
+- El pipeline de Hugging Face no está disponible, por lo que la integración con ecosistemas estándar (transformers, vLLM) no está garantizada.
 
 ## Enlaces
 
 - Hugging Face: https://huggingface.co/FenixBinario/fenix-ninja-llm-preference-classifier
-- Web y portafolio: https://fenix.ninja
-- Sección Skills: https://fenix.ninja/#skills
+- Portafolio y skills: https://fenix.ninja/#skills
+- Web oficial: https://fenix.ninja
+- Dataset de entrenamiento: `lmarena-ai/arena-human-preference-55k` (disponible en Hugging Face)
+- Notebook incluido en el repositorio: `fenix-ninja-kerasnlp-v2-pro-colab.ipynb`

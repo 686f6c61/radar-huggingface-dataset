@@ -1,85 +1,91 @@
 # Tileward-Inc/Tileward-GLM-5.3-Flash-TWX4
 
 ## Resumen
-Tileward-GLM-5.3-Flash-TWX4 es una compresion del modelo GLM-5.3-Flash-BF16 de Z.ai, realizada por Tileward Inc. mediante su formato propietario TWX4. El modelo base es un transformer de tipo mixture-of-experts (MoE) orientado a generacion de texto, y esta version comprimida reduce el peso en disco de 642,65 GB (16 bits) a 205,09 GB, un 68 % menos (factor 3,13x), manteniendo un 87,3 % de acuerdo en prediccion de siguiente palabra respecto al original de 16 bits sobre 16.352 posiciones evaluadas.
 
-La relevancia de esta ficha es doble: por un lado, documenta una tecnica de cuantizacion agresiva (TWX4) aplicada a un modelo MoE de gran tamano; por otro, advierte de una limitacion fundamental para su evaluacion practica: los pesos no estan publicados en el repositorio de Hugging Face. El autor indica explicitamente que para hablar de esta build hay que reservar una reunion con un ingeniero, lo que impide su descarga y uso directo.
+Tileward-GLM-5.3-Flash-TWX4 es una cuantizacion del modelo GLM-5.3-Flash de Z.ai, desarrollada por Tileward-Inc. El modelo base es un transformer de tipo mixture-of-experts (MoE) orientado a generacion de texto, y esta version lo comprime al formato propietario TWX4, reduciendo su peso en disco de 642,65 GB (16 bits) a 205,09 GB, lo que supone un 68 % menos (3,13x de reduccion). Segun la model card, el modelo mantiene un rendimiento de prediccion de texto comparable a la version TWFP4 del mismo autor, con un 87,3 % de coincidencia en la siguiente palabra frente al original de 16 bits.
 
-La licencia declarada es MIT, heredada del modelo base, pero la ausencia de pesos publicados hace que esa licencia sea inaplicable en la practica hasta que el autor distribuya los ficheros. No se dispone de informacion sobre el numero de parametros, la longitud de contexto ni los idiomas soportados en la informacion proporcionada.
+La relevancia de esta ficha radica en que el modelo no publica los pesos en Hugging Face: la model card indica explicitamente que "Weights are not published here" y remite a una reunion con un ingeniero de Tileward para hablar del build. Por tanto, se trata de una ficha de referencia sobre una cuantizacion comercial cerrada, no de un modelo descargable. El modelo base, GLM-5.3-Flash-BF16, es de Z.ai y tiene licencia MIT.
+
+No se dispone de informacion sobre el numero de parametros, la longitud de contexto, los idiomas soportados ni otros detalles tecnicos del modelo base en la informacion proporcionada.
 
 ## Especificaciones tecnicas
+
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Mixture-of-experts (MoE), transformer (segun tags del repositorio) |
+| Arquitectura | transformer mixture-of-experts (MoE) |
 | Parametros totales | no disponible |
 | Parametros activos | no disponible |
 | Longitud de contexto | no disponible |
-| Tipos de cuantizacion | TWX4 (formato propietario de Tileward, 4 bits); existe tambien una build TWFP4 del mismo autor |
+| Tipos de cuantizacion | TWX4 (formato propietario de Tileward, 4 bits) |
 | Idiomas soportados | no disponible |
-| Licencia | MIT |
-| Formato de pesos | no disponible (pesos no publicados en el repositorio) |
+| Licencia | MIT (modelo base; la distribucion de pesos de esta build no esta disponible) |
+| Formato de pesos | no disponible (pesos no publicados) |
 
 ## Arquitectura y entrenamiento
-El modelo base, zai-org/GLM-5.3-Flash-BF16, es un transformer de tipo mixture-of-experts segun la etiqueta `moe` del repositorio, distribuido originalmente en BF16 con un peso de 642,65 GB. Z.ai publica ademas una version en FP8 de 328,3 GB. No se dispone de informacion sobre el numero de tokens de entrenamiento, la composicion del dataset ni si se aplicaron tecnicas de RLHF o DPO en el modelo base.
 
-La innovacion tecnica de esta build es el esquema de compresion TWX4 de Tileward, que reduce el modelo a 205,09 GB. Segun la model card, el rendimiento en prediccion de texto es practicamente identico al de la build TWFP4 del mismo autor (204,45 GB): 87,3 % de acuerdo con el original de 16 bits para TWX4 frente a 88,8 % para TWFP4, medido sobre 16.352 posiciones de prediccion de siguiente palabra con 32 pasajes de entrada. El autor afirma que la build mantiene el nivel del original en la evaluacion DeepSWE, aunque no se aportan los numeros concretos en la informacion disponible.
+El modelo base, GLM-5.3-Flash-BF16, es un transformer de tipo mixture-of-experts (MoE) segun la etiqueta `moe` de la model card. No se proporcionan datos sobre el numero de parametros totales o activos, la composicion del dataset de entrenamiento, el numero de tokens, ni si hubo etapas de RLHF o DPO. Tampoco se detalla si el modelo base incorpora innovaciones tecnicas especificas como decodificacion especulativa o atencion lineal.
+
+La contribucion de esta build es la compresion a TWX4, un esquema de cuantizacion a 4 bits desarrollado por Tileward. Segun la model card, la build TWX4 ocupa 205,09 GB frente a los 642,65 GB del original en 16 bits y los 328,3 GB de la release FP8 de Z.ai. La evaluacion comparativa con la build TWFP4 (204,45 GB) mide la coincidencia de la siguiente palabra con el original de 16 bits sobre 16.352 posiciones, obteniendo un 87,3 % para TWX4 y un 88,8 % para TWFP4, a partir de una ejecucion en la que cada build lee 32 pasajes.
 
 ## Capacidades
+
 - Generacion de texto: el pipeline declarado es `text-generation`.
-- Razonamiento y codigo: el material de investigacion del autor menciona evaluacion en DeepSWE, un benchmark de tareas de ingenieria de software, lo que sugiere capacidades de codigo y agentes, aunque no se detallan resultados numericos.
-- Capacidades MoE: al ser un modelo de mezcla de expertos, se espera un coste de inferencia proporcional a los parametros activos y no a los totales, aunque no se dispone de la cifra de parametros activos.
-- Tool calling y function calling: no disponible en la informacion proporcionada.
-- Soporte de agentes y razonamiento multi-paso: no confirmado explicitamente; la referencia a DeepSWE apunta a uso en tareas de agente de codigo.
+- Razonamiento y codigo: la model card enlaza un estudio de Tileward titulado "We shrank GLM-5.3-Flash by 68%, in line with the original on DeepSWE", lo que indica evaluacion en tareas de agente de codigo (DeepSWE).
+- Soporte de tool calling / function calling: no disponible en la informacion proporcionada.
+- Soporte de agentes y razonamiento multi-paso: no disponible en la informacion proporcionada, mas alla de la referencia a DeepSWE.
 - Capacidades multilingues: no disponible.
-- Capacidades especiales (vision, audio, thinking mode): no disponible.
+- Capacidades especiales (modo thinking, vision, audio): no disponible.
 
 ## Casos de uso
-- Despliegue de un modelo MoE de gran tamano en infraestructura con VRAM limitada: la reduccion a 205,09 GB frente a los 642,65 GB del original permite alojar el modelo en nodos multi-GPU mas modestos, siempre que el autor facilite los pesos.
-- Evaluacion de tecnicas de cuantizacion: util como referencia para comparar TWX4 frente a FP8 (328,3 GB) y BF16 (642,65 GB) en terminos de calidad de prediccion y huella en disco.
-- Generacion de codigo en pipelines de CI/CD: la mencion a DeepSWE sugiere idoneidad para tareas de ingenieria de software, aunque la falta de pesos publicados impide validarlo de forma independiente.
-- Servicio de generacion de texto autoalojado: al ser un modelo `text-generation` con licencia MIT, encaja en despliegues internos de completado y redaccion, sujeto a la disponibilidad efectiva de los pesos.
-- Investigacion sobre compresion de modelos MoE: el par TWX4/TWFP4 del mismo autor ofrece un caso de estudio controlado sobre el impacto de distintos esquemas de cuantizacion de 4 bits.
-- Prototipado de asistentes conversacionales: el modelo base GLM-5.3-Flash esta disenado para generacion de texto conversacional, por lo que esta build podria emplearse en ese escenario una vez obtenidos los pesos.
+
+- Evaluacion de cuantizacion en produccion: comparar la fidelidad de TWX4 frente al original BF16 usando la metrica de coincidencia de siguiente palabra (87,3 % sobre 16.352 posiciones) antes de decidir el despliegue.
+- Despliegue de agentes de codigo: el estudio asociado evalua el modelo en DeepSWE, por lo que es adecuado para tareas de agente de programacion siempre que se negocie el acceso a los pesos con Tileward.
+- Reduccion de huella en disco: con 205,09 GB frente a 642,65 GB del original, el formato facilita el almacenamiento y la distribucion de un modelo MoE de gran tamano en infraestructura propia.
+- Comparativa de esquemas de cuantizacion: usar TWX4 y TWFP4 (204,45 GB) como referencia para decidir entre ambos formatos segun la tolerancia a perdida de fidelidad (87,3 % frente a 88,8 %).
+- Investigacion sobre compresion de modelos MoE: analizar la relacion entre reduccion de tamano (3,13x) y degradacion de la prediccion de texto.
+- Integracion en pipelines de generacion de texto: el pipeline declarado es text-generation, aunque el uso real depende de obtener acceso a los pesos mediante la reunion indicada en la model card.
 
 ## Benchmarks y rendimiento
+
 | Metrica | TWX4 | TWFP4 | Original 16 bits |
 |---|---|---|---|
 | Tamano en disco | 205,09 GB | 204,45 GB | 642,65 GB |
-| Acuerdo de siguiente palabra con el original (16.352 posiciones) | 87,3 % | 88,8 % | referencia |
-| DeepSWE | nivel del original (sin cifras publicadas) | no disponible | referencia |
+| Coincidencia de siguiente palabra con el original (16.352 posiciones) | 87,3 % | 88,8 % | referencia |
 
-No se han publicado resultados de benchmarks estandar (MMLU, HumanEval, GSM8K) en la informacion disponible.
+No se han publicado resultados de benchmarks estandar (MMLU, HumanEval, GSM8K, etc.) en la informacion disponible. La model card menciona una evaluacion en DeepSWE en el estudio enlazado, pero no se aportan cifras.
 
 ## Requisitos de hardware
-- VRAM estimada para inferencia: con 205,09 GB de pesos en TWX4, se necesita un minimo teorico de unos 206 GB de VRAM solo para los pesos, mas memoria para el contexto y el estado de inferencia; en la practica, un nodo de 8x H100 de 80 GB (640 GB) o 4x H200 de 141 GB resulta holgado.
-- GPU recomendadas: H100 SXM de 80 GB en configuracion multi-GPU, H200, o A100 de 80 GB en nodos de 4 a 8 unidades.
-- GPU de consumo: no cabe en ninguna GPU de consumo actual (RTX 4090 con 24 GB, RTX 5090 con 32 GB) ni en configuraciones multi-GPU de consumo realistas.
-- Opciones de despliegue: no disponible; al no publicarse los pesos ni el formato exacto, no se puede confirmar compatibilidad con vLLM, llama.cpp, Ollama o TGI.
-- Latencia y throughput: no disponible.
+
+- VRAM estimada para inferencia: no disponible. El peso en disco es de 205,09 GB en TWX4, pero no se indica la VRAM necesaria ni la distribucion por GPU.
+- GPU recomendadas: no disponible. Por el tamano del modelo, cabe esperar requisitos de multiplas GPU de datacenter (A100, H100), pero no se confirma en la informacion.
+- Cabe en consumer GPU: no disponible; con 205,09 GB de pesos, no es viable en una GPU de consumo unica.
+- Opciones de despliegue: no disponible. No se mencionan vLLM, llama.cpp, Ollama ni TGI.
+- Latencia y throughput estimados: no disponible.
 
 ## Comparativa con modelos similares
-| Modelo | Parametros | Contexto | Tamano en disco | Licencia | Disponibilidad de pesos |
+
+| Modelo | Tamano en disco | Cuantizacion | Fidelidad frente a BF16 | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| Tileward-GLM-5.3-Flash-TWX4 | no disponible (MoE) | no disponible | 205,09 GB | MIT | No publicados |
-| Tileward-GLM-5.3-Flash (TWFP4) | no disponible (MoE) | no disponible | 204,45 GB | MIT | No publicados |
-| GLM-5.3-Flash FP8 (Z.ai) | no disponible (MoE) | no disponible | 328,3 GB | MIT | Publicados por Z.ai |
-| GLM-5.3-Flash-BF16 (Z.ai) | no disponible (MoE) | no disponible | 642,65 GB | MIT | Publicados por Z.ai |
+| GLM-5.3-Flash-BF16 (Z.ai) | 642,65 GB | 16 bits | referencia | MIT | pesos publicados en Hugging Face |
+| GLM-5.3-Flash FP8 (Z.ai) | 328,3 GB | FP8 | no disponible | no disponible | release de Z.ai |
+| Tileward-GLM-5.3-Flash-TWX4 | 205,09 GB | TWX4 (4 bits) | 87,3 % de coincidencia de siguiente palabra | MIT (base) | pesos no publicados; acceso via reunion con Tileward |
+| Tileward-GLM-5.3-Flash (TWFP4) | 204,45 GB | TWFP4 (4 bits) | 88,8 % de coincidencia de siguiente palabra | MIT (base) | pesos no publicados; acceso via reunion con Tileward |
 
 ## Limitaciones y advertencias
-- Los pesos no estan publicados en el repositorio de Hugging Face; el autor remite a una reunion con un ingeniero para hablar de la build. Esto impide su descarga, evaluacion y uso en produccion.
-- La licencia MIT declarada no es operativa mientras no se distribuyan los ficheros del modelo.
-- El acuerdo de siguiente palabra del 87,3 % frente al original implica que aproximadamente 1 de cada 8 predicciones difiere del modelo de 16 bits; en tareas sensibles a la fidelidad esto puede acumular divergencias.
-- No hay datos publicados sobre sesgos, tasas de alucinacion, idiomas soportados ni comportamiento en contextos largos.
-- No se dispone de cifras de parametros totales ni activos, lo que impide estimar con precision el coste computacional por token.
-- El formato TWX4 es propietario de Tileward; no se confirma compatibilidad con runtimes de inferencia estandar.
-- La fecha de creacion del repositorio (2026-11-16) y la ausencia de descargas y likes indican que la build es muy reciente y sin validacion externa.
+
+- Los pesos no estan publicados en Hugging Face; la model card remite a una reunion de 30 minutos con un ingeniero de Tileward para obtener acceso.
+- La cuantizacion a 4 bits introduce una perdida medible de fidelidad: un 12,7 % de posiciones sin coincidencia con el original de 16 bits en la metrica de siguiente palabra.
+- No se dispone de datos sobre sesgos, riesgo de alucinacion, idiomas soportados ni longitud de contexto.
+- No se especifican restricciones de uso comercial mas alla de la licencia MIT del modelo base; la licencia y condiciones de la build TWX4 no se detallan.
+- La ausencia de benchmarks estandar impide validar el rendimiento en tareas concretas mas alla de la metrica de prediccion de texto y la referencia a DeepSWE.
+- El formato TWX4 es propietario de Tileward, por lo que el soporte en frameworks de inferencia habituales no esta confirmado.
 
 ## Enlaces
-- Repositorio Hugging Face: https://huggingface.co/Tileward-Inc/Tileward-GLM-5.3-Flash-TWX4
-- Build TWFP4 del mismo autor: https://huggingface.co/Tileward-Inc/Tileward-GLM-5.3-Flash
+
+- Hugging Face: https://huggingface.co/Tileward-Inc/Tileward-GLM-5.3-Flash-TWX4
 - Modelo base: https://huggingface.co/zai-org/GLM-5.3-Flash-BF16
+- Build TWFP4: https://huggingface.co/Tileward-Inc/Tileward-GLM-5.3-Flash
 - Web de Tileward: https://tileward.com
-- Investigacion sobre la compresion: https://tileward.com/research/a-smaller-coding-agent/
-- Metodologia de evaluacion: https://tileward.com/evals/#compressed-model-glm
-- Repositorio de investigacion de Tileward: https://tileward.com/research/
-- Reserva de reunion con el autor: https://calendar.app.google/hg2DzFTxKJgwFWm19
+- Estudio "We shrank GLM-5.3-Flash by 68%, in line with the original on DeepSWE": https://tileward.com/research/a-smaller-coding-agent/
+- Investigacion de Tileward: https://tileward.com/research/
+- Reunion con un ingeniero: https://calendar.app.google/hg2DzFTxKJgwFWm19

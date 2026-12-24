@@ -1,98 +1,98 @@
 # eternalaudrey/CellTrack-Repair-Qwen3.8-27B-DPO
 
 ## Resumen
+CellTrack-Repair-Qwen3.8-27B-DPO es un modelo vision-lenguaje derivado de Qwen/Qwen3.8-27B mediante fine-tuning supervisado y posterior optimización de preferencias a nivel de trayectoria (DPO), desarrollado por el usuario eternalaudrey para corregir el seguimiento celular en vídeos de microscopía. El modelo actúa como agente de revisión: inspecciona imágenes de microscopía, sigue el movimiento y el linaje de las células, propone ediciones sobre el tracking y cierra un episodio de reparación, tras el cual un harness externo (celltrack-agent) aplica las ediciones y puntúa el resultado.
 
-CellTrack-Repair-Qwen3.8-27B-DPO es un modelo vision-lenguaje derivado de Qwen/Qwen3.8-27B mediante ajuste fino supervisado y optimizacion de preferencias (DPO) a nivel de trayectoria. Lo desarrolla el usuario eternalaudrey y esta especializado en una tarea muy concreta: revisar y corregir el seguimiento de celulas en peliculas de microscopia, detectando errores de tracking y proponiendo ediciones estructuradas que un harness externo aplica y puntua.
+La relevancia del modelo radica en su especialización agéntica: no es un VLM genérico, sino un VLM entrenado para trabajar con un conjunto de herramientas de evidencia y ediciones estructuradas en un bucle de hasta 16 llamadas por episodio. El repositorio contiene pesos en safetensors ya fusionados tras el DPO (no requiere adaptadores LoRA en inferencia), y se publica bajo licencia Apache 2.0. El modelo se acompaña de un benchmark específico, CellTrack-Repair-Bench, con 647 casos y 881 errores objetivo de tracking.
 
-El modelo no genera el tracking desde cero, sino que actua como un agente que inspecciona la imagen, sigue el movimiento y el linaje celular, propone ediciones y cierra un episodio de reparacion. Con 27.356.728.560 parametros y un repositorio de 54,7 GB en safetensors, esta pensado para investigacion cientifica en automatizacion del proofreading de tracking celular, un cuello de botella habitual en pipelines de analisis de microscopia.
-
-Su relevancia actual radica en que demuestra un caso de uso agentico especializado sobre un modelo base grande: el modelo combina capacidades de vision, razonamiento multi-paso y uso de herramientas (tool calling) para resolver una tarea de dominio cientifico con metricas publicadas en un benchmark propio.
+El interés actual reside en la escasez de modelos abiertos orientados a proofreading de tracking celular con evaluación reproducible y receta de entrenamiento publicada (incluido un paper en arXiv). Aun así, su uso queda acotado a investigación científica y depende de la calidad del tracking inicial y del harness.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | no disponible (modelo base Qwen/Qwen3.8-27B, tag qwen3_5; vision-lenguaje) |
-| Parametros totales | 27.356.728.560 |
-| Parametros activos | no disponible |
+| Arquitectura | Transformer vision-lenguaje (base Qwen3.8-27B) preparada para uso agéntico con herramientas |
+| Parametros totales | 27.356.728.560 (fuente: metadatos del Hub) |
+| Parametros activos | no disponible (no se indica que sea MoE) |
 | Longitud de contexto | no disponible |
-| Tipos de cuantizacion | no disponible |
+| Tipos de cuantizacion | no disponible (el repo contiene safetensors sin cuantizar; no se documentan cuantizaciones) |
 | Idiomas soportados | no disponible |
-| Licencia | apache-2.0 |
-| Formato de pesos | safetensors (shards fusionados), con configuracion y artefactos de tokenizer/processor |
+| Licencia | Apache 2.0 |
+| Formato de pesos | Safetensors fusionados (shards), mas configuración y tokenizer/processor |
+| Pipeline | image-text-to-text |
+| Tamaño del repo | 54,7 GB |
+| Modelo base | Qwen/Qwen3.8-27B (revision 1d4bf0f2ff6012fd82039f2fa52739d0dd7c60c0) |
 
 ## Arquitectura y entrenamiento
+El modelo parte de Qwen/Qwen3.8-27B, una arquitectura transformer vision-lenguaje. Sobre ella se aplica un fine-tuning supervisado y, a continuación, un DPO a nivel de trayectoria ("trajectory-level DPO") cuyos pesos se fusionan en el modelo final. En inferencia no se mantiene ningún adaptador LoRA.
 
-El modelo parte de Qwen/Qwen3.8-27B (revision `1d4bf0f2ff6012fd82039f2fa52739d0dd7c60c0`) y se post-entrena en dos fases: primero ajuste fino supervisado y despues DPO a nivel de trayectoria, con los pesos resultantes fusionados en el modelo final. No se detalla la arquitectura interna del base (transformer, atencion, etc.) en la informacion disponible.
-
-Los datos de DPO consisten en 1.524 pares de entrenamiento y 78 pares de validacion, entrenados durante una epoca con learning rate 5e-05, beta 0.1, coeficiente RPO 0.2, LoRA de rango 32 y alpha 64,0. El dataset asociado es eternalaudrey/CellTrack-Repair-Bench. La innovacion tecnica destacable es el enfoque agentico: el modelo opera dentro de un harness de reparacion de cell tracking que aplica las ediciones propuestas y puntua el resultado, de modo que el entrenamiento optimiza trayectorias completas de reparacion y no solo respuestas aisladas.
+Los datos de DPO consisten en 1.524 pares de entrenamiento y 78 pares de validación, con una época, tasa de aprendizaje 5e-05, beta 0,1, coeficiente RPO 0,2 y configuración LoRA de rank 32 y alpha 64. El modelo se entrena específicamente para operar dentro de un harness (celltrack-agent) que expone herramientas de inspección de imágenes y de edición estructurada del tracking; el harness aplica las ediciones propuestas y puntúa el resultado. Se cita un paper asociado con identificador arXiv:2612.30657, aunque en la información disponible no se describe el detalle del dataset de SFT ni la composición de los 1.524 pares de preferencias.
 
 ## Capacidades
-
-- Comprension de imagenes de microscopia (pipeline image-text-to-text).
-- Seguimiento de movimiento y linaje celular a partir de peliculas de microscopia.
-- Razonamiento agentico multi-paso con un presupuesto de hasta 16 llamadas a herramientas por episodio.
-- Uso de herramientas (tool calling) para inspeccionar evidencia y proponer ediciones estructuradas (`apply_edit`).
-- Generacion de ediciones de tracking que el harness valida y aplica.
-- Modo de razonamiento de bajo esfuerzo con razonamiento previo retenido (etiquetas think), segun la receta de evaluacion.
-- Capacidades multilingues: no disponible.
+- Generación de texto sobre imágenes de microscopía (pipeline image-text-to-text).
+- Razonamiento visual sobre vídeos de microscopía: seguimiento del movimiento celular y del linaje.
+- Propuesta de ediciones estructuradas de tracking a través de la herramienta `apply_edit` del harness.
+- Uso agéntico con múltiples llamadas a herramientas (presupuesto documentado de 16 llamadas por episodio).
+- Modo de razonamiento de bajo esfuerzo ("low-effort reasoning") según la receta de evaluación publicada.
+- Temperatura 0 en la configuración recomendada de evaluación, lo que implica uso determinista.
+- Capacidades multilingües: no disponible (no se documentan idiomas).
+- Capacidades generales (código, matemáticas, tool calling genérico): no documentadas específicamente más allá del uso agéntico en este harness.
 
 ## Casos de uso
-
-- Proofreading automatizado de tracking celular en laboratorios de imagen: el modelo revisa peliculas ya segmentadas, detecta errores de asociacion entre fotogramas y propone ediciones que el harness aplica, reduciendo el trabajo manual de revision.
-- Analisis de linajes celulares en estudios de proliferacion: al seguir el movimiento y el linaje, puede corregir divisiones mal asignadas antes de extraer metricas de linaje.
-- Pipelines de investigacion en microscopia de alto contenido: integrado como paso de control de calidad tras un tracker clasico, con un presupuesto acotado de 16 llamadas a herramientas por episodio para mantener coste predecible.
-- Validacion de nuevos algoritmos de tracking: el modelo actua como revisor independiente que compara el tracking inicial con la evidencia visual y senala discrepancias.
-- Construccion de datasets de referencia: las ediciones aceptadas por el harness pueden servir para curar anotaciones y ampliar conjuntos de entrenamiento.
-- Evaluacion comparativa de modelos de vision-lenguaje en tareas cientificas: el benchmark CellTrack-Repair-Bench (647 casos, 881 errores objetivo en siete colecciones) permite medir capacidad agentica en un dominio acotado.
-- Despliegue en entornos de investigacion con GPU unica: al ser un modelo de 27B en safetensors, puede servirse con frameworks estandar (vLLM, TGI) siempre que la VRAM disponible lo permita.
+- Proofreading automatizado de tracking celular en investigación de bioimagen: el modelo revisa un vídeo con su tracking inicial, inspecciona los errores candidatos mediante herramientas y propone ediciones que el harness aplica; su ventana de trabajo se adapta al episodio de reparación definido por el harness (hasta 16 llamadas).
+- Revisión de linajes celulares en estudios de división y migración: el modelo sigue la trayectoria de las células y propone correcciones de asociación antes de validar el linaje contra anotaciones de referencia.
+- Triaje de conjuntos de datos de tracking de alta tasa de error: se usaría para localizar y corregir de forma semiautomática los errores más frecuentes antes de una revisión manual posterior, dado que el benchmark reporta tasas de eliminación de objetivos de entre el 53,0% (out-of-distribution) y el 72,2% (in-distribution).
+- Punto de partida para pipelines de anotación asistida: el modelo y su harness pueden integrarse en flujos donde un anotador humano valida las ediciones propuestas, reduciendo el tiempo de limpieza de tracks en vídeos de microscopía largos.
+- Evaluación reproducible de agentes en bioimagen: CellTrack-Repair-Bench permite comparar versiones del modelo y del harness sobre 647 casos de siete colecciones de microscopía y 110 vídeos reservados.
+- Investigación sobre DPO en tareas agénticas de visión: la receta publicada (1.524 pares, beta 0,1, RPO 0,2, LoRA rank 32) sirve de base para reproducir o transferir la técnica a otros dominios de edición estructurada con herramientas.
+- Despliegue en plataformas compatibles con endpoints de Hugging Face: el tag `endpoints_compatible` sugiere que puede servirse sin adaptaciones específicas en infraestructura estándar de transformers.
 
 ## Benchmarks y rendimiento
 
-Resultados publicados en CellTrack-Repair-Bench (razonamiento de bajo esfuerzo con razonamiento previo retenido, temperatura 0, presupuesto de 16 llamadas a herramientas por episodio):
+Resultados publicados en la model card sobre CellTrack-Repair-Bench (647 casos, 881 errores objetivo en siete colecciones de microscopía; razonamiento de bajo esfuerzo con el razonamiento previo retenido, temperatura 0, presupuesto de 16 llamadas a herramientas por episodio):
 
-| Split | Episodios | Objetivos eliminados | Episodios limpios | Errores introducidos | Tasa de rechazo de ediciones | Segundos medios/episodio |
+| Split | Episodios evaluados | Objetivos eliminados | Episodios limpios | Errores introducidos | Tasa de rechazo de ediciones | Segundos medios por episodio |
 |---|---:|---:|---:|---:|---:|---:|
 | In-distribution | 387 | 369/511 (72,2%) | 228 (58,9%) | 191 | 7,4% | 75,8 |
 | Zero-shot OOD | 260 | 196/370 (53,0%) | 108 (41,5%) | 111 | 9,7% | 103,1 |
 | Todos los casos | 647 | 565/881 (64,1%) | 336 (51,9%) | 302 | 8,4% | 86,8 |
 
-Un episodio limpio elimina todos los objetivos sin introducir nuevos errores de tracking. La tasa de rechazo de ediciones es la fraccion de llamadas `apply_edit` rechazadas por el harness. No se han publicado resultados de benchmarks generales (MMLU, HumanEval, GSM8K) en la informacion disponible.
+Definiciones de la card: un episodio limpio es aquel que elimina todos los objetivos sin introducir un nuevo error de tracking; la tasa de rechazo de ediciones es la fracción de llamadas a `apply_edit` rechazadas por el harness.
+
+No se han publicado resultados de benchmarks generales (MMLU, HumanEval, GSM8K, etc.) en la información disponible, ni comparativas con modelos de la misma categoría.
 
 ## Requisitos de hardware
-
-- VRAM estimada para inferencia: no disponible en la informacion proporcionada; con 27.356.728.560 parametros en safetensors, la inferencia en precision completa requiere del orden de decenas de GB de VRAM, y las opciones cuantizadas no estan documentadas.
-- GPU recomendadas: no disponible.
-- Cabe en GPU consumer: no disponible.
-- Opciones de despliegue: el autor proporciona un script de serving para Qwen3.8 (`scripts/train/serve_qwen38.sh`) y una guia de ejecucion agentica en el repositorio celltrack-bench. No se documentan vLLM, llama.cpp, Ollama ni TGI de forma explicita.
-- Latencia y throughput: la evaluacion reporta 75,8 s/episodio en in-distribution, 103,1 s/episodio en zero-shot OOD y 86,8 s/episodio en el total, dependiendo del hardware y la configuracion de serving.
+- VRAM estimada para inferencia: no disponible en la información proporcionada. Con 27.356.728.560 parámetros en safetensors (54,7 GB de repo), el cálculo en precisión nativa (bf16/fp16) supera los 50 GB de pesos, lo que sugiere hardware de clase A100 80 GB, H100 o H200 para una carga completa sin cuantizar.
+- GPU recomendadas: no documentadas por el autor. Por tamaño, se esperarían A100 80 GB, H100 80 GB o nodos multi-GPU para el modelo fusionado; no se documenta compatibilidad con GPU de consumo.
+- Cabe en GPU de consumo: no disponible (no se publican cuantizaciones ni versiones GGUF en este repo).
+- Opciones de despliegue: el autor referencia un script de servicio para Qwen3.8 en el repo `celltrack-agent` (`scripts/train/serve_qwen38.sh`) y una guía de ejecución agéntica (`docs/running.md`). El tag `endpoints_compatible` indica compatibilidad con endpoints estándar. Concretamente, no se especifican integraciones con vLLM, llama.cpp, Ollama o TGI en la información disponible.
+- Latencia y throughput: la card reporta tiempo medio por episodio en la evaluación de 75,8 s (in-distribution), 103,1 s (zero-shot OOD) y 86,8 s (todos los casos). El propio autor advierte que el tiempo de ejecución depende del hardware y de la configuración de servicio.
 
 ## Comparativa con modelos similares
 
-No se han publicado comparativas con modelos alternativos en la informacion disponible. El modelo base Qwen/Qwen3.8-27B es la referencia natural, pero no se aportan metricas de este en el mismo benchmark.
-
-| Modelo | Parametros | Contexto | Rendimiento en CellTrack-Repair-Bench | Licencia | Disponibilidad |
+| Modelo | Parametros | Contexto | Rendimiento en cell tracking repair | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| CellTrack-Repair-Qwen3.8-27B-DPO | 27.356.728.560 | no disponible | 64,1% objetivos eliminados; 51,9% episodios limpios | apache-2.0 | Hugging Face (0 descargas, 0 likes) |
-| Qwen/Qwen3.8-27B | no disponible | no disponible | no disponible | no disponible | Hugging Face |
-| Alternativas especializadas en cell tracking | no disponible | no disponible | no disponible | no disponible | no disponible |
+| CellTrack-Repair-Qwen3.8-27B-DPO | 27.356.728.560 | no disponible | 64,1% de objetivos eliminados, 51,9% episodios limpios en CellTrack-Repair-Bench (647 casos) | Apache 2.0 | Hugging Face (57 descargas) |
+| Qwen/Qwen3.8-27B (base) | 27B (aprox., según nombre) | no disponible | no disponible (no evaluado en esta tarea en la card) | licencia de Qwen (no detallada aquí) | Hugging Face |
+| Alternativas específicas de proofreading de cell tracking | no disponible | no disponible | no disponible | no disponible | no disponible |
+
+No se conocen en la información disponible modelos abiertos comparables o con evaluación en el mismo benchmark. La única comparación documentada es la atribución al modelo base Qwen/Qwen3.8-27B.
 
 ## Limitaciones y advertencias
-
-- El rendimiento varia segun el tipo de celula, la modalidad de microscopia y la calidad del tracking inicial.
-- Las ediciones predichas pueden introducir errores nuevos: en el total del benchmark se introdujeron 302 errores frente a 565 objetivos eliminados.
-- El rendimiento cae en zero-shot OOD (53,0% de objetivos eliminados y 41,5% de episodios limpios) frente a in-distribution (72,2% y 58,9%).
-- La tarea requiere el harness de reparacion, la pelicula de microscopia, el tracking inicial, el caso de reparacion y las herramientas; no es un modelo de proposito general.
-- Uso previsto limitado a investigacion cientifica sobre proofreading automatizado de cell tracking.
-- La licencia Apache 2.0 sigue la licencia original del modelo base; el benchmark acompanante contiene colecciones bajo sus propios terminos.
-- No se documentan sesgos conocidos, riesgos de alucinacion general ni limitaciones de idioma en la informacion disponible.
-- El modelo tiene 0 descargas y 0 likes en el Hub, y fue creado y actualizado el 20 de diciembre de 2026; no hay evidencia de validacion externa.
+- Sesgos conocidos: no se documentan sesgos específicos. Al ser un modelo derivado de Qwen3.8-27B entrenado sobre datos de microscopía, hereda cualquier sesgo del modelo base; no se detalla su composición.
+- Riesgo de alucinación: la propia card advierte que las ediciones predichas "pueden introducir errores"; en la evaluación se introdujeron 302 errores nuevos en 647 episodios, frente a 336 episodios limpios.
+- Rendimiento variable según tipo celular y modalidad de microscopía: la card indica explícitamente que el rendimiento depende del tipo de célula, la modalidad de microscopía y la calidad del tracking inicial. La brecha entre in-distribution (72,2% de objetivos eliminados) y zero-shot OOD (53,0%) es notable.
+- Dependencia del harness: el modelo no funciona de forma autónoma; requiere el harness `celltrack-agent`, las herramientas de inspección y edición, y un episodio interactivo. Sin ese entorno no puede aplicar cambios.
+- Limitaciones de idioma y contexto: no disponible (no se documentan idiomas soportados ni longitud de contexto).
+- Uso previsto restrictivo: la card indica uso para investigación científica en proofreading automatizado de cell tracking; no se documentan usos fuera de ese dominio.
+- Licencia: Apache 2.0 para el modelo, pero el benchmark asociado contiene colecciones bajo sus propios términos, que habría que revisar por separado antes de reutilizarlo.
+- Restricciones de producción: no se documentan garantías de servicio, ni cuantizaciones optimizadas, ni benchmarks generales. La tasa de rechazo de ediciones del harness (8,4% global) obliga a controlar el coste de recuperación de errores en bucles agénticos.
 
 ## Enlaces
-
-- Modelo en Hugging Face: https://huggingface.co/eternalaudrey/CellTrack-Repair-Qwen3.8-27B-DPO
+- Ficha de Hugging Face: https://huggingface.co/eternalaudrey/CellTrack-Repair-Qwen3.8-27B-DPO
 - Modelo base: https://huggingface.co/Qwen/Qwen3.8-27B
-- Dataset y benchmark: https://huggingface.co/datasets/eternalaudrey/CellTrack-Repair-Bench
-- Repositorio del harness: https://github.com/audreyeternal/celltrack-bench
-- Guia de ejecucion agentica: https://github.com/audreyeternal/celltrack-bench/blob/main/docs/running.md
-- Script de serving de Qwen3.8: https://github.com/audreyeternal/celltrack-bench/blob/main/scripts/train/serve_qwen38.sh
+- Dataset de evaluación: https://huggingface.co/datasets/eternalaudrey/CellTrack-Repair-Bench
+- Paper (arXiv:2612.30657): https://arxiv.org/abs/2612.30657
+- Repositorio del harness: https://github.com/audreyeternal/celltrack-agent
+- Guía de ejecución agéntica: https://github.com/audreyeternal/celltrack-agent/blob/main/docs/running.md
+- Script de servicio para Qwen3.8: https://github.com/audreyeternal/celltrack-agent/blob/main/scripts/train/serve_qwen38.sh

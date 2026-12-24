@@ -2,47 +2,55 @@
 
 ## Resumen
 
-SuperBigModel es un modelo publicado en Hugging Face por el usuario OMyFish bajo licencia MIT. La informacion disponible se limita a los metadatos del repositorio: no se han documentado la arquitectura, el numero de parametros, la longitud de contexto ni los datos de entrenamiento. La model card asociada no contiene mas que la declaracion de licencia, sin descripcion tecnica ni instrucciones de uso.
+SuperBigModel (miniGPTv2) es un modelo de lenguaje de tipo GPT-2 implementado desde cero en PyTorch por el usuario OMyFish, con aproximadamente 124M a 128M de parametros. Se distribuye como proyecto educativo con todo el codigo de definicion del modelo, los scripts de entrenamiento y los pesos de distintas fases experimentales, e incluye una variante con vocabulario de MiniMind2 (6.400 tokens) y otra con vocabulario de Qwen3 (151.669 tokens).
 
-Por su estado actual (cero descargas, cero likes, creado y actualizado en la misma fecha) y la ausencia total de documentacion, se trata de un repositorio sin validacion publica ni evidencia de resultados. No es posible determinar que problema resuelve ni por que seria relevante, y no se recomienda su evaluacion en entornos de produccion sin una inspeccion directa de los pesos y del codigo asociado.
+El modelo se entrena en dos etapas: un pretrain con 2B-2,5B tokens de corpus mixto chino-ingles (enciclopedias, libros, codigo, matematicas y textos largos de comunidad) y un SFT con formato ChatML para instrucciones. Su relevancia es puramente didactica: muestra el ciclo completo de construccion de un transformer autorregresivo, preentrenamiento y ajuste supervisado en un tamano manejable.
+
+La longitud de contexto es de solo 1.024 tokens, lo que junto a su escala lo limita a experimentos de laboratorio y no a aplicaciones de produccion.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | no disponible |
-| Parametros totales | no disponible |
-| Parametros activos | no disponible |
-| Longitud de contexto | no disponible |
+| Arquitectura | GPT-2 (Pre-Norm, atencion causal multi-cabeza, GELU FFN, posicion absoluta) |
+| Parametros totales | ~124M (variante MiniMind2) / ~128M (variante Qwen3) |
+| Parametros activos | No aplica (modelo denso) |
+| Longitud de contexto | 1024 tokens |
 | Tipos de cuantizacion | no disponible |
-| Idiomas soportados | no disponible |
-| Licencia | MIT |
-| Formato de pesos | no disponible |
+| Idiomas soportados | chino e ingles |
+| Licencia | mitnc-1.0 (license: other) |
+| Formato de pesos | .pth (PyTorch), incluyen model, optimizer y config |
+
+Configuracion por variante extraida de la model card:
+
+| Variante | Tokenizer / vocab | dim / capas / cabezas | Weight tying | Parametros |
+|---|---|---|---|---|
+| MiniMind2 vocab | jingyaogong/MiniMind2 (6.400) | 768 / 16 / 12 | No | ~124M |
+| Qwen3 vocab | Qwen3 (151.669) | 512 / 16 / 8 | Si | ~128M |
 
 ## Arquitectura y entrenamiento
 
-No se ha publicado informacion sobre la arquitectura del modelo (transformer, MoE, SSM o hibrida), el volumen de tokens de entrenamiento, la composicion del dataset ni si se aplicaron tecnicas de ajuste como RLHF o DPO. La model card no incluye ningun apartado tecnico.
+`miniGPTv2` sigue el diseno clasico de GPT-2: normalizacion previa (Pre-Norm), atencion causal multi-cabeza, feed-forward con activacion GELU y codificacion posicional absoluta. No emplea atencion lineal, decodificacion especulativa ni mecanismos tipo MoE o SSM. La variante con vocabulario de Qwen3 comparte pesos entre la capa de embeddings y la cabeza de salida, mientras que la de MiniMind2 no.
 
-Tampoco consta ninguna innovacion destacable (decodificacion especulativa, atencion lineal, cuantizacion nativa, etc.) ni referencias a papers o informes tecnicos. Cualquier afirmacion sobre estas caracteristicas seria especulativa.
+El pretrain se realizo en precision mixta FP16 sobre aproximadamente 2B-2,5B tokens de corpus mixto en chino e ingles que incluye enciclopedias, libros electronicos, codigo, matematicas y textos largos de comunidad. La segunda etapa es un SFT con formato ChatML (`<|im_start|>` / `<|im_end|>`). La model card no describe el uso de RLHF, DPO ni otras tecnicas de alineacion.
 
 ## Capacidades
 
-- No hay informacion publicada sobre las capacidades del modelo.
-- No consta soporte de tool calling ni de function calling.
-- No consta soporte para agentes ni razonamiento multi-paso.
-- No se especifican capacidades multilingues.
-- No se documentan capacidades especiales (modo de razonamiento con etiquetas think, vision, audio, etc.).
+- Generacion de texto autorregresiva basica en chino e ingles.
+- Seguimiento de instrucciones limitado tras el SFT con formato ChatML.
+- Codificacion y matematicas elementales, limitadas por el corpus y la escala del modelo.
+- Conversacion de un turno en formato ChatML; no hay soporte documentado de tool calling ni function calling.
+- Sin soporte documentado de agentes, razonamiento multi-paso, modo thinking, vision ni audio.
+- Capacidad multilingue restringida a los dos idiomas del corpus (chino e ingles).
 
 ## Casos de uso
 
-- Evaluacion experimental en entornos de investigacion: el modelo podria servir como objeto de estudio para analizar pesos y comportamiento, siempre que se inspeccione primero el repositorio y se confirme que los artefactos son legibles y seguros.
-- Pruebas de integracion en pipelines de inferencia: si los pesos estuvieran en un formato estandar (safetensors o GGUF), podria utilizarse para validar cargadores y configuraciones de despliegue, aunque el formato no esta documentado.
-- Comparativas de referencia interna: podria incluirse como linea base en experimentos propios, siempre que se generen primero metricas reproducibles, ya que no existen benchmarks publicados.
-- Fines educativos: como ejemplo de repositorio minimo con licencia MIT para ilustrar el ciclo de publicacion en Hugging Face y la importancia de documentar una model card.
-- Prototipado bajo licencia permisiva: la licencia MIT facilita su uso y redistribucion, por lo que podria emplearse en pruebas internas de integracion si el modelo resulta funcional tras su inspeccion.
-- Analisis de seguridad de la cadena de suministro: util para estudiar riesgos de modelos sin documentacion (pesos no verificados, ausencia de procedencia de datos) en el contexto de evaluacion de artefactos de IA.
-
-En todos los casos, la ausencia de documentacion obliga a una verificacion previa del contenido del repositorio antes de cualquier uso.
+- Aprendizaje del ciclo completo de entrenamiento de un LLM: el repositorio incluye definicion del modelo y scripts de pretrain y SFT para replicar experimentos en una sola GPU.
+- Experimentos de ablacion sobre vocabulario y estrategias de muestreo: la model card indica que se comparan variantes con distinto tokenizer, mezcla de corpus y decodificacion.
+- Docencia universitaria de arquitecturas transformer: el codigo de `miniGPTv2` es autoexplicativo y ligero, adecuado para estudiar atencion causal, Pre-Norm y embeddings.
+- Generacion de texto de dominio general en chino o ingles para bots de prueba de concepto, aceptando la baja calidad resultante de los 124M-128M parametros.
+- Comparativa de tokenizadores: permite medir el efecto de un vocabulario de 6.400 frente a uno de 151.669 tokens sobre perdida y latencia en un mismo arquitectura.
+- Laboratorio de SFT con formato ChatML: fordadamente limitado a dialogos de menos de 1.024 tokens, sirve para demostrar el pipeline de datos de instruccion y evaluacion de modelos pequenos.
 
 ## Benchmarks y rendimiento
 
@@ -50,32 +58,38 @@ No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible, al desconocerse el numero de parametros y el formato de pesos.
-- GPU recomendadas: no disponible.
-- Compatibilidad con GPU de consumo: no determinable sin conocer el tamano del modelo.
-- Opciones de despliegue: no disponible; no se documenta compatibilidad con vLLM, llama.cpp, Ollama, TGI ni otros motores.
-- Latencia y throughput estimados: no disponible.
+- Inferencia en FP32: aproximadamente 0,5 GB de VRAM para 124M-128M parametros, mas overhead de activaciones; cabe sin problemas en cualquier GPU consumer.
+- Inferencia en FP16: aproximadamente 0,25 GB de VRAM, viable en GPU integradas y en CPU.
+- GPU recomendadas: cualquier GPU consumer (GTX 1060 6GB, RTX 3060, RTX 4090) o incluso CPU para pruebas puntuales.
+- Despliegue: al ser una implementacion PyTorch propia no es compatible directamente con vLLM, TGI, llama.cpp ni Ollama; debe cargarse con la clase `miniGPTv2` del repositorio y un `AutoTokenizer` de `Qwen/Qwen3-0.6B` o `jingyaogong/MiniMind2` segun la variante.
+- Latencia y throughput: no disponibles; son irrisorios frente a modelos modernos del mismo tamano debido a la ausencia de optimizaciones como KV cache documentada.
+
+El repositorio ocupa 15,3 GB porque incluye pesos de multiples experimentos con estados del optimizador.
 
 ## Comparativa con modelos similares
 
-No es posible establecer una comparativa fiable: se desconocen el tamano, la arquitectura y el rendimiento del modelo, y no hay benchmarks publicados que permitan situarlo frente a alternativas de su categoria.
-
-| Modelo | Parametros | Contexto | Rendimiento | Licencia | Disponibilidad |
+| Modelo | Parametros | Contexto | Tokenizer | Licencia | Formato |
 |---|---|---|---|---|---|
-| SuperBigModel | no disponible | no disponible | no disponible | MIT | Hugging Face (0 descargas) |
-| Alternativas comparables | no disponible | no disponible | no disponible | no disponible | no disponible |
+| SuperBigModel | ~124M-128M | 1.024 | MiniMind2 o Qwen3 | mitnc-1.0 | .pth |
+| MiniMind2 | ~26M-208M (segun variante) | 32.768 (segun versiones publicadas) | propio | Apache 2.0 (segun repo) | safetensors / PyTorch |
+| GPT-2 (OpenAI) | 124M-1.5B | 1.024 | GPT-2 BPE | MIT | PyTorch, TF |
+| Qwen3-0.6B | ~0,6B | 32.768 | Qwen3 | Apache 2.0 | safetensors |
 
 ## Limitaciones y advertencias
 
-- Sesgos conocidos: no disponibles; al no documentarse el dataset de entrenamiento no es posible evaluar sesgos.
-- Riesgo de alucinacion: no evaluado; sin benchmarks ni documentacion no hay evidencia de fiabilidad.
-- Limitaciones de contexto o idioma: no disponibles.
-- Restricciones de licencia: la licencia MIT permite uso comercial, modificacion y redistribucion con atribucion, pero no cubre posibles derechos de terceros sobre los datos de entrenamiento, que se desconocen.
-- Ausencia total de model card tecnica: no hay instrucciones de uso, plantillas de prompt ni advertencias del autor.
-- Procedencia no verificada: con cero descargas y sin documentacion, los pesos deben tratarse como no auditados; conviene inspeccionar el repositorio antes de ejecutar el modelo.
-- No apto para produccion sin evaluacion previa: no existen metricas reproducibles ni evidencia de calidad.
+- La propia model card declara que la capacidad del modelo es "muy baja" y que solo sirve para docencia y experimentos personales.
+- Sesgos de idioma y de contenido derivados de un corpus pequeno de 2B-2,5B tokens sin filtrado documentado.
+- Riesgo alto de alucinacion: sin datos de evaluacion ni de alineacion adicional.
+- Contexto de solo 1.024 tokens impide tareas de documentos largos o conversaciones extensas.
+- La licencia es `mitnc-1.0` (license: other), distinta de la MIT estandar; las condiciones exactas de uso comercial dependen del texto de la licencia enlazado y conviene revisarlas antes de utilizar el modelo en productos.
+- Los pesos estan en `.pth` y no exponen un formato estandar como safetensors; no hay conversion oficial a GGUF ni integracion en `transformers` como `AutoModel`.
+- Los pesos incluyen estado del optimizador, lo que infla el repositorio a 15,3 GB para un modelo de 124M-128M parametros.
+- No hay resultados de benchmark publicados, por lo que no se puede comparar objetivamente su rendimiento.
 
 ## Enlaces
 
-- Repositorio en Hugging Face: https://huggingface.co/OMyFish/SuperBigModel
-- No se han encontrado otros enlaces (papers, blogs, repositorios de codigo o demos) en la informacion disponible.
+- Modelo en Hugging Face: https://huggingface.co/OMyFish/SuperBigModel
+- Blog acompanante: https://www.bilibili.com/opus/1281995382231924776
+- Licencia mitnc-1.0: https://github.com/the-shop/mitnc/blob/main/LICENSE
+- Tokenizer MiniMind2: https://huggingface.co/jingyaogong/MiniMind2
+- Tokenizer Qwen3-0.6B: https://huggingface.co/Qwen/Qwen3-0.6B

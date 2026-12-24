@@ -1,75 +1,84 @@
 # BobSomebody/PatchedLoras
 
 ## Resumen
-PatchedLoras es un repositorio de adaptadores LoRA (Low-Rank Adaptation) parcheados para funcionar como "energy patches" de capas MLP sobre el modelo base TenStrip/MMH3_Sulphur3Eros_Loras-MLP-energy-patches, un modelo de la familia MiniMax H3 orientado a generacion de video a partir de imagen y texto (pipeline image-text-to-video). Lo publica el usuario BobSomebody en Hugging Face y su contenido es exclusivamente NSFW: cada LoRA reproduce un estilo, pose o movimiento concreto (por ejemplo, "Better Human Motion H3", "HotDanceLora H3" o "Natural Facial Motion") enlazado a su ficha original en Civitai o CivArchive.
 
-El repositorio no es un modelo fundacional sino una coleccion de pesos adaptadores ya redimensionados con el script `resize_lora.py` que proporciona la pagina de TenStrip, de modo que puedan inyectarse en las capas MLP del modelo base. Su relevancia es acotada: sirve a creadores que ya trabajan con el ecosistema MiniMax H3 para video y quieren reutilizar LoRAs populares de Civitai sin reentrenarlos. El repo ocupa 1,7 GB y se distribuye bajo licencia WTFPL.
+PatchedLoras es un repositorio de adaptadores LoRA para modelos de generación de vídeo a partir de imagen y texto (pipeline image-text-to-video) publicado por el usuario BobSomebody en Hugging Face. No se trata de un modelo base, sino de una colección de LoRAs de terceros (originalmente publicados en Civitai) que han sido parcheados para funcionar con la infraestructura de parches de energía MLP de TenStrip, concretamente con el modelo base `TenStrip/MMH3_Sulphur3Eros_Loras-MLP-energy-patches`.
 
-No se dispone de informacion sobre arquitectura interna, numero de parametros, contexto o proceso de entrenamiento mas alla de lo indicado en la model card.
+El repositorio tiene un tamaño de 2,0 GB y está etiquetado como NSFW y restringido a adultos. Su función técnica es la de aplicar adaptadores de bajo rango sobre las capas MLP del modelo base mediante el script `resize_lora.py` proporcionado por TenStrip, de modo que los LoRAs originalmente entrenados para otros checkpoints de MiniMax H3 puedan emplearse como parches de energía en esta variante.
+
+Es relevante para desarrolladores que trabajen con pipelines de difusión de vídeo en `diffusers` y necesiten reutilizar LoRAs de la comunidad sobre un modelo base modificado, aunque su uso está limitado por la naturaleza del contenido y por la ausencia de documentación técnica detallada sobre el entrenamiento de los adaptadores.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Adaptadores LoRA sobre un modelo de difusion para video (familia MiniMax H3); arquitectura del modelo base no disponible |
-| Parametros totales | No disponible (repo de 1,7 GB con multiples LoRAs) |
-| Parametros activos | No aplica (no es MoE) |
-| Longitud de contexto | No disponible |
-| Tipos de cuantizacion | No disponible |
-| Idiomas soportados | Ingles (segun metadatos) |
+| Arquitectura | no disponible (adaptadores LoRA sobre modelo de difusion image-text-to-video) |
+| Parametros totales | no disponible |
+| Parametros activos | no disponible |
+| Longitud de contexto | no disponible (no aplica a modelo de difusion) |
+| Tipos de cuantizacion | no disponible |
+| Idiomas soportados | en |
 | Licencia | WTFPL |
-| Formato de pesos | Pesos de diffusers (safetensors presumiblemente, no confirmado en la informacion disponible) |
+| Formato de pesos | no disponible (repo de 2,0 GB en libreria diffusers; formato de safetensors no confirmado) |
 
 ## Arquitectura y entrenamiento
-El repositorio contiene LoRAs de terceros (originalmente publicados en Civitai) que han sido parcheados mediante el script `resize_lora.py` de TenStrip para operar como MLP energy patches sobre el modelo base MMH3_Sulphur3Eros_Loras-MLP-energy-patches. No se documenta el rango, el alpha, la dimension de las matrices LoRA ni el metodo de fusion empleado. Tampoco se indica que dataset se uso para entrenar cada LoRA original, ni si hubo tecnicas de ajuste fino adicionales (RLHF, DPO u otras). La model card se limita a listar el nombre de cada LoRA junto a su enlace de origen en Civitai/CivArchive y el nombre de fichero o carpeta correspondiente.
+
+El repositorio no contiene un modelo entrenado desde cero, sino un conjunto de LoRAs (Low-Rank Adaptation) que actúan como parches sobre las capas MLP de un modelo de difusión para vídeo. Según la model card, los adaptadores se han parcheado con el script `resize_lora.py` de TenStrip para que funcionen con el modelo base `TenStrip/MMH3_Sulphur3Eros_Loras-MLP-energy-patches`. La arquitectura subyacente del modelo base corresponde a la familia MiniMax H3, con variantes text-to-video, image-to-video y reference-to-video-audio (T2VA, I2VA, Ref2VA) mencionadas en los nombres de los LoRAs.
+
+No se dispone de información sobre el número de tokens, la composición del dataset de entrenamiento, ni si se aplicaron técnicas de RLHF o DPO en los adaptadores. La única innovación técnica documentada es el mecanismo de "energy patches" sobre capas MLP, que consiste en inyectar los LoRAs redimensionados en las capas MLP del modelo base en lugar de en las capas de atención, una técnica propuesta por TenStrip.
 
 ## Capacidades
-- Generacion de video a partir de imagen y texto (image-text-to-video) cuando se combina con el modelo base MiniMax H3.
-- Aplicacion de estilos, poses, expresiones faciales y movimientos corporales especificos mediante LoRAs individuales (por ejemplo, "Better Human Motion H3", "Natural Facial Motion", "HotDanceLora H3", "Jiggles", "InstaPic Ultrareal v4").
-- Control de realismo y estetica mediante adaptadores como "MMH3 Realism Slider" o "Minimax H3 Cinematic V2".
-- Contenido explicito NSFW: la mayoria de LoRAs estan orientadas a escenas sexuales.
-- No se documenta soporte de tool calling, agentes, razonamiento multi-paso ni capacidades multilingues.
+
+- Generación de vídeo a partir de texto (T2V), imagen (I2V) y referencia con audio (Ref2VA), según los tipos de LoRA incluidos.
+- Aplicación de estilos, poses, expresiones faciales y movimientos concretos mediante adaptadores LoRA especializados.
+- Control de realismo mediante el LoRA "MMH3 Realism Slider".
+- Compatibilidad con la librería `diffusers`.
+- Contenido explícito NSFW, restringido a adultos.
+- No se documentan capacidades de tool calling, agentes, razonamiento multi-paso ni multilingüismo más allá del inglés.
 
 ## Casos de uso
-- Produccion de video para adultos: aplicar un LoRA concreto sobre el modelo base para generar clips con una pose o accion especifica sin reentrenar desde cero.
-- Creacion de contenido para plataformas de suscripcion: combinar varios LoRAs (estilo + movimiento + expresion facial) para mantener coherencia visual entre clips de una misma serie.
-- Prototipado rapido de animaciones: usar LoRAs de movimiento ("HotDanceLora", "Hip Grinding", "Jiggles") para previsualizar coreografias o transiciones antes de una produccion mayor.
-- Ajuste de estetica: emplear "MMH3 Realism Slider" o "Minimax H3 Cinematic V2" para controlar el grado de realismo o el look cinematografico del video generado.
-- Iteracion sobre LoRAs existentes: el script `resize_lora.py` permite a desarrolladores adaptar otros LoRAs de Civitai al formato de energy patches del modelo base.
-- Experimentacion en investigacion sobre adaptadores: el repo sirve como ejemplo practico de conversion de LoRAs de difusion a parches MLP, aunque su contenido NSFW limita su uso en entornos academicos.
+
+- Investigación sobre técnicas de parcheado de LoRA en capas MLP: el repositorio sirve como ejemplo práctico de cómo redimensionar y aplicar LoRAs de terceros sobre un modelo base modificado mediante `resize_lora.py`.
+- Experimentación con pipelines image-text-to-video en `diffusers`: los adaptadores permiten probar estilos y movimientos concretos sin reentrenar el modelo base.
+- Evaluación comparativa de LoRAs comununitarios sobre MiniMax H3: el listado de la model card permite rastrear el origen en Civitai de cada adaptador y comparar resultados.
+- Reproducción de flujos de trabajo de la comunidad de generación de vídeo NSFW: los LoRAs cubren poses, expresiones y escenas específicas que los usuarios de Civitai ya emplean.
+- Estudio de licencias permisivas en modelos generativos: el uso de WTFPL sobre adaptadores derivados de contenido de terceros plantea un caso interesante de trazabilidad de licencias.
+- Integración en prototipos de investigación académica sobre contenido explicativo, siempre que se cumplan los requisitos de edad y las políticas de uso aceptable.
 
 ## Benchmarks y rendimiento
+
 No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
-- VRAM estimada: no disponible. El repo pesa 1,7 GB en disco, pero el consumo en inferencia depende del modelo base MiniMax H3, cuyos requisitos no se detallan.
-- GPU recomendadas: no disponible en la informacion proporcionada. Por el tipo de pipeline (video) es previsible que requiera GPU con al menos 16-24 GB de VRAM, pero no se confirma.
-- Compatibilidad con GPU de consumo: no confirmada.
-- Opciones de despliegue: el repo usa la libreria `diffusers`; no se mencionan vLLM, llama.cpp, Ollama ni TGI (no aplicables a un modelo de difusion de video).
+
+- VRAM estimada: no disponible. Al tratarse de LoRAs sobre un modelo de difusión de vídeo, el requisito viene determinado por el modelo base MiniMax H3, no documentado en la información disponible.
+- GPU recomendadas: no disponible.
+- Compatibilidad con GPU de consumo: no disponible.
+- Opciones de despliegue: la librería declarada es `diffusers`, lo que sugiere despliegue mediante scripts de Python de Hugging Face. No se mencionan vLLM, llama.cpp, Ollama ni TGI, que no aplican a modelos de difusión.
 - Latencia y throughput: no disponibles.
 
 ## Comparativa con modelos similares
 
-| Modelo | Tipo | Parametros | Contexto | Licencia | Disponibilidad |
+| Modelo | Parametros | Contexto | Rendimiento | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| PatchedLoras (este repo) | Coleccion de LoRAs para MiniMax H3 | No disponible | No disponible | WTFPL | Hugging Face |
-| TenStrip/MMH3_Sulphur3Eros_Loras-MLP-energy-patches | Modelo base con energy patches | No disponible | No disponible | No disponible | Hugging Face |
-| LoRAs originales en Civitai | Adaptadores individuales | No disponible | No disponible | Variable por autor | Civitai / CivArchive |
+| PatchedLoras | no disponible | no aplica | no disponible | WTFPL | Hugging Face (0 descargas) |
+| TenStrip/MMH3_Sulphur3Eros_Loras-MLP-energy-patches | no disponible | no aplica | no disponible | no disponible | Hugging Face (modelo base) |
+| Otros LoRAs de MiniMax H3 en Civitai | no disponible | no aplica | no disponible | variable por autor | Civitai (enlace en model card) |
 
-No se dispone de datos de rendimiento ni de parametros para establecer una comparativa cuantitativa con alternativas.
+No se dispone de datos cuantitativos para establecer una comparativa de rendimiento con alternativas.
 
 ## Limitaciones y advertencias
-- Contenido exclusivamente NSFW: no apto para entornos laborales, academicos ni para uso con menores.
-- Requiere ser mayor de edad para descargar o utilizar el contenido, segun el aviso de la model card.
-- La licencia WTFPL es permisiva pero inusual; conviene revisar su compatibilidad con el uso comercial previsto.
-- El autor declina responsabilidad legal sobre descargas o uso del modelo.
-- Depende de un modelo base concreto (MMH3_Sulphur3Eros_Loras-MLP-energy-patches); los LoRAs no funcionaran con otros modelos sin re-parcheo.
-- No hay informacion sobre sesgos, riesgo de alucinacion visual, calidad de generacion ni estabilidad en produccion.
-- Los enlaces de origen apuntan en su mayoria a Civitai.red, un dominio espejo; la disponibilidad futura de esos enlaces no esta garantizada.
-- Los LoRAs originales pueden tener licencias distintas a la WTFPL del repo agregador; no se detallan.
+
+- Contenido NSFW explícito: el repositorio está etiquetado `not-for-all-audiences` y la model card exige ser mayor de edad para su uso.
+- Licencia WTFPL: aunque es permisiva, la procedencia de los LoRAs originales desde Civitai puede implicar restricciones adicionales no reflejadas en la licencia del repositorio.
+- Ausencia de documentación técnica: no se detallan parámetros, arquitectura exacta, datos de entrenamiento ni método de evaluación.
+- Riesgo de alucinación y artefactos propios de los modelos de difusión de vídeo, agravado por el parcheado de LoRAs ajenos.
+- Idiomas soportados limitados al inglés según los metadatos.
+- Sin descargas registradas (0) y solo 7 likes, lo que indica un uso muy limitado y poca validación comunitaria.
+- El repositorio depende de un script externo (`resize_lora.py`) alojado en la página de TenStrip, lo que introduce un riesgo de disponibilidad si la página desaparece.
 
 ## Enlaces
-- Repositorio Hugging Face: https://huggingface.co/BobSomebody/PatchedLoras
+
+- Hugging Face: https://huggingface.co/BobSomebody/PatchedLoras
 - Modelo base: https://huggingface.co/TenStrip/MMH3_Sulphur3Eros_Loras-MLP-energy-patches
-- Civitai (dominio principal): https://civitai.com
-- CivArchive (espejo): https://civitai.red
+- Civitai (modelos referenciados en la model card, varios enlaces a civitai.red y civitai.com)

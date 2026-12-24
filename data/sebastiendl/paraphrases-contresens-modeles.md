@@ -2,51 +2,55 @@
 
 ## Resumen
 
-`SebastienDL/paraphrases-contresens-modeles` es un modelo de clasificación de texto en francés alojado en Hugging Face por el usuario SebastienDL, orientado a tareas de paráfrasis e inferencia de lenguaje natural (NLI). El pipeline declarado es `text-classification` y los tags indican que el modelo se ha entrenado o ajustado para distinguir relaciones semánticas entre pares de frases, en particular la detección de paráfrasis y de contraste de sentido (contresens).
+`SebastienDL/paraphrases-contresens-modeles` es un modelo de clasificación de texto publicado en Hugging Face por el usuario SebastienDL el 15 de diciembre de 2026, orientado a la detección de paráfrasis y a la inferencia de lenguaje natural (NLI) en francés. El pipeline declarado en la model card es `text-classification` y los tags incluyen `paraphrase`, `natural-language-inference` y `text-classification`, lo que lo sitúa en la categoría de modelos discriminativos para determinar si dos enunciados son equivalentes semánticamente, se contradicen o no guardan relación.
 
-El repositorio ocupa 7,7 GB en formato safetensors, lo que sugiere un modelo de tamaño considerable (probablemente en el rango de miles de millones de parámetros), aunque no se especifica la arquitectura ni el número exacto de parámetros en la información disponible. El acceso está restringido (gated), por lo que es necesario aceptar las condiciones en Hugging Face antes de descargarlo.
+La relevancia de esta ficha es limitada: el repositorio tiene 0 descargas y 0 likes en el momento de la consulta, y el acceso está restringido (gated), por lo que es necesario aceptar condiciones en Hugging Face antes de poder descargar los pesos. El tamaño del repositorio es de 7,7 GB, un valor considerable que sugiere pesos de precisión alta (posiblemente fp32) o la inclusión de múltiples cabeceras o checkpoints, aunque no se especifica en la información disponible.
 
-Su relevancia radica en que cubre una tarea concreta y poco común en francés: la clasificación fina de relaciones entre frases (paráfrasis frente a contraste de significado), útil para sistemas de evaluación de traducciones, detección de duplicados semánticos y control de calidad de corpus. No obstante, la ausencia de documentación pública, licencia declarada y métricas de rendimiento limita su evaluación rigurosa.
+No se han publicado detalles sobre arquitectura base, número de parámetros, longitud de contexto ni datos de entrenamiento en la información proporcionada, por lo que la mayoría de las filas técnicas se marcan como no disponibles. Dado su estado incipiente y la ausencia de documentación, debe considerarse un modelo experimental y no apto para producción sin una evaluación propia.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | no disponible |
+| Arquitectura | no disponible (pipeline: text-classification; tags: paraphrase, natural-language-inference) |
 | Parametros totales | no disponible |
-| Parametros activos | no disponible (no se indica que sea MoE) |
+| Parametros activos | no disponible |
 | Longitud de contexto | no disponible |
 | Tipos de cuantizacion | no disponible |
-| Idiomas soportados | francés (fr) |
+| Idiomas soportados | fr (francés) |
 | Licencia | no disponible |
 | Formato de pesos | safetensors |
+| Tamano del repositorio | 7,7 GB |
+| Acceso | restringido (gated) |
+| Descargas / likes | 0 / 0 |
+| Fecha de creacion | 2026-12-15 |
+| Ultima actualizacion | 2026-12-15 |
 
 ## Arquitectura y entrenamiento
 
-No se dispone de información pública sobre la arquitectura del modelo (transformer, encoder, decoder o híbrido), el número de parámetros, la composición del dataset de entrenamiento ni si se aplicaron técnicas de ajuste como RLHF o DPO. Los tags del repositorio (`paraphrase`, `natural-language-inference`, `text-classification`) indican que el modelo está orientado a clasificación de pares de frases, pero no se detalla el esquema de etiquetas ni el procedimiento de entrenamiento.
+La información disponible no detalla la arquitectura interna del modelo: no se indica si se trata de un transformer encoder (tipo BERT/RoBERTa o DeBERTa), de un modelo derivado de un LLM o de una combinación de cabeceras de clasificación sobre un backbone concreto. Los tags del repositorio apuntan a una doble funcionalidad: clasificación de paráfrasis (determinar si dos frases son reformulaciones) e inferencia de lenguaje natural (clasificar la relación entre premisa e hipótesis en entailment, neutral o contradiction). El pipeline declarado es `text-classification`, coherente con un modelo de tipo encoder con una o varias cabeceras clasificadoras.
 
-El tamaño del repositorio (7,7 GB en safetensors) es el único indicio cuantitativo disponible sobre la escala del modelo, y apunta a un modelo de varios miles de millones de parámetros o a un checkpoint con múltiples cabezas o variantes. No hay información sobre innovaciones técnicas como decodificación especulativa, atención lineal u otras.
+No hay información sobre el número de tokens de entrenamiento, la composición del dataset, si se aplicó RLHF, DPO o ajuste supervisado, ni sobre innovaciones técnicas (atención lineal, decodificación especulativa, etc.). El tamaño de 7,7 GB en el repositorio sugiere o bien un backbone grande en precisión completa, o bien varios checkpoints o cabeceras empaquetadas; sin la model card detallada no es posible determinarlo con rigor. Tampoco se especifica si el entrenamiento se realizó únicamente con corpus en francés o si se partió de un modelo multilingüe y se ajustó con datos franceses.
 
 ## Capacidades
 
-- Clasificación de texto en francés mediante el pipeline `text-classification`.
-- Detección de paráfrasis entre pares de frases (según los tags del repositorio).
-- Inferencia de lenguaje natural (NLI): clasificación de relaciones semánticas entre premisa e hipótesis.
-- Detección de contraste de sentido (contresens), según el nombre del modelo.
-- Soporte de tool calling / function calling: no disponible.
-- Soporte de agentes y razonamiento multi-paso: no disponible.
-- Capacidades multilingües: limitadas al francés según el campo de idiomas.
-- Capacidades especiales (modo thinking, visión, audio): no disponible.
+- Clasificación de texto en francés, con foco declarado en paráfrasis (identificación de reformulaciones semánticas).
+- Inferencia de lenguaje natural (NLI): determinación de relaciones de implicación, neutralidad o contradicción entre pares de enunciados.
+- Salida de etiquetas de clasificación propia del pipeline `text-classification`.
+- Soporte multilingüe: no disponible; el tag de idioma indica exclusivamente francés (`fr`).
+- Tool calling / function calling: no disponible (no es un modelo generativo según los tags).
+- Razonamiento agéntico o multi-step: no disponible.
+- Capacidades de visión, audio o modo thinking: no disponibles.
 
 ## Casos de uso
 
-- Evaluación de traducciones automáticas: el modelo puede clasificar pares de frases (original y traducción) para detectar paráfrasis correctas frente a contrasentidos, integrándose en pipelines de control de calidad de sistemas de traducción.
-- Detección de duplicados semánticos en corpus: clasificar pares de documentos o frases para identificar contenido redundante en bases de conocimiento en francés.
-- Control de calidad de datasets de entrenamiento: filtrar pares de frases mal alineadas o con significado invertido antes de usarlos en el entrenamiento de otros modelos.
-- Sistemas de búsqueda y recuperación: reordenar resultados candidatos comparando la consulta con los documentos recuperados mediante clasificación de paráfrasis.
-- Moderación de contenido basada en similitud: detectar reformulaciones de mensajes prohibidos comparando entradas nuevas con una lista de referencia.
-- Anotación asistida en investigación lingüística: preclasificar pares de frases en estudios sobre paráfrasis y contraste de sentido en francés, reduciendo el trabajo manual de anotadores.
-- Verificación de consistencia en bases de preguntas y respuestas: comprobar si dos formulaciones de una pregunta son equivalentes o contradictorias.
+- Detección de duplicados semánticos en bases de conocimiento en francés: el modelo puede clasificar pares de preguntas o documentos como paráfrasis para evitar redundancias en un corpus, aprovechando su orientación NLI.
+- Sistema de preguntas frecuentes (FAQ) con emparejamiento de consultas: dado un conjunto de respuestas canónicas, clasificar si la consulta del usuario equivale a una entrada existente mediante la tarea de paráfrasis.
+- Filtrado de contradicciones en resúmenes o extracción de información: aplicar la cabecera NLI para marcar afirmaciones de un documento que contradicen otra fuente, útil en pipelines de verificación periodística en francés.
+- Evaluación de paráfrasis en generación de texto: servir como evaluador automático para medir si un sistema de reformulación mantiene el significado original de una frase.
+- Detección de duplicados en foros o atención al cliente: clasificar tickets o comentarios repetidos en francés antes de enrutarlos, reduciendo carga manual en sistemas de soporte.
+- Enriquecimiento de datasets para entrenamiento: generar etiquetas automáticas de parafraseo o relación NLI sobre pares de textos en francés para construir corpus etiquetados de forma semi-automática.
+- Control de calidad en traducción o edición: comparar una versión editada con su original para decidir si el cambio altera el significado, usando la salida de la clasificación.
 
 ## Benchmarks y rendimiento
 
@@ -54,32 +58,32 @@ No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible con precisión. Con un repositorio de 7,7 GB en safetensors, la inferencia en fp16 requeriría del orden de 15-16 GB de VRAM solo para los pesos, más memoria para activaciones; en cuantización de 8 bits, aproximadamente 8 GB, y en 4 bits, alrededor de 4-5 GB (estimaciones basadas en el tamaño del checkpoint, no en datos oficiales).
-- GPU recomendadas: no disponible. Por tamaño del checkpoint, cabría esperar que requiera GPU de gama alta (A100, H100) en precisión completa, o GPUs consumer de 16-24 GB (RTX 4090, RTX 3090) con cuantización.
-- Cabe en consumer GPU: probablemente sí con cuantización en GPUs de 8-16 GB, aunque no hay confirmación oficial.
-- Opciones de despliegue: no disponible. Al ser un modelo safetensors de `text-classification`, sería desplegable con frameworks estándar (Transformers, TGI, vLLM), pero no se documenta compatibilidad con llama.cpp, Ollama u otras herramientas.
-- Latencia y throughput estimados: no disponible.
+- VRAM estimada para inferencia: no disponible de forma explícita; el repositorio ocupa 7,7 GB, lo que en pesos de precisión completa implicaría un consumo cercano a ese orden si no se cuantizan los pesos.
+- GPU recomendadas: no disponibles en la información; por el tamaño del repositorio, cabría esperar GPU con al menos 16-24 GB de VRAM para cargar los pesos completos en fp16/fp32.
+- Cabe en consumer GPU: no confirmado; un modelo de ~7 GB en fp16 podría ajustar en RTX 3090/4090 (24 GB) o en GPUs de 16 GB con cuantización, pero no hay especificaciones oficiales.
+- Opciones de despliegue: no disponibles; al ser un texto-classification con pesos safetensors, sería desplegable con `transformers` (pipeline `text-classification`), si bien no se documentan soportes para vLLM, llama.cpp, Ollama o TGI.
+- Latencia y throughput: no disponibles.
 
 ## Comparativa con modelos similares
 
-No se dispone de información suficiente para establecer una comparativa rigurosa con alternativas concretas. Como referencia de categoría, existen modelos de clasificación de pares de frases en francés como los basados en Sentence-BERT o CamemBERT ajustados para NLI y paráfrasis, pero no se han proporcionado datos de rendimiento de este modelo que permitan compararlos.
+No disponible: la información proporcionada no incluye modelos comparables ni resultados de referencia.
 
-| Modelo | Parametros | Contexto | Licencia | Disponibilidad |
-|---|---|---|---|---|
-| SebastienDL/paraphrases-contresens-modeles | no disponible | no disponible | no disponible | Gated en Hugging Face |
-| Alternativas de clasificación NLI/paráfrasis en francés | no disponible | no disponible | no disponible | no disponible |
+| Modelo | Parametros | Contexto | Rendimiento | Licencia | Disponibilidad |
+|---|---|---|---|---|---|
+| SebastienDL/paraphrases-contresens-modeles | no disponible | no disponible | no disponible | no disponible | gated, 0 descargas |
+| Alternativas comparables | no disponible | no disponible | no disponible | no disponible | no disponible |
 
 ## Limitaciones y advertencias
 
-- No se ha publicado licencia, lo que impide determinar si el uso comercial está permitido; en ausencia de licencia explícita, debe asumirse que no hay autorización clara para uso comercial.
-- El acceso es restringido (gated): es necesario aceptar condiciones en Hugging Face antes de descargar el modelo, lo que puede limitar su uso en entornos automatizados.
-- No hay documentación sobre sesgos conocidos, datos de entrenamiento ni procedencia del corpus, lo que impide evaluar riesgos de sesgo.
-- Riesgo de alucinación no aplicable en sentido estricto (es un clasificador), pero sí existe riesgo de clasificaciones erróneas sin métricas publicadas que las cuantifiquen.
-- El modelo está limitado al francés; no se declara soporte para otros idiomas.
-- No se especifica la longitud máxima de secuencia, por lo que no se puede garantizar el comportamiento con pares de frases largos.
-- La ausencia de benchmarks y de model card detallada hace desaconsejable su uso en producción sin una evaluación previa propia.
-- El tamaño del repositorio (7,7 GB) implica requisitos de almacenamiento y memoria considerables para un clasificador.
+- Acceso restringido (gated): es obligatorio aceptar las condiciones en Hugging Face para descargar los pesos, lo que puede limitar el uso en investigación o producción.
+- Licencia no disponible: no se puede garantizar el uso comercial ni la redistribución; se debe consultar con el autor antes de cualquier despliegue.
+- Repositorio sin historial ni tracción: 0 descargas y 0 likes, creado y actualizado el mismo día (2026-12-15), lo que indica un modelo sin validación comunitaria.
+- Documentación ausente: sin model card detallada no hay información sobre dataset de entrenamiento, sesgos, ni comportamiento fiable; el riesgo de alucinación no se aplica en sentido generativo, pero sí puede haber clasificaciones erróneas por sesgos de entrenamiento no documentados.
+- Cobertura idiomática limitada: el tag indica únicamente francés; el rendimiento en otros idiomas o en francés no estándar (argot, dialectos, errores ortográficos) no está documentado.
+- Restricciones de longitud de contexto: no disponibles; para NLI y paráfrasis suele haber un límite de tokens por par de frases, pero el valor concreto no se especifica.
+- No apto para producción sin evaluación propia: dado el tamaño del repositorio y la falta de benchmarks, se recomienda validar el modelo con un set propio antes de integrarlo en cualquier pipeline.
 
 ## Enlaces
 
 - Hugging Face: https://huggingface.co/SebastienDL/paraphrases-contresens-modeles
+- No se han encontrado otros enlaces (papers, blogs, repositorios o demos) en la información proporcionada.

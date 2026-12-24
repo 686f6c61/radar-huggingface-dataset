@@ -2,97 +2,104 @@
 
 ## Resumen
 
-ShipGuild Arena no es un modelo de lenguaje, sino un paquete de software publicado en Hugging Face que actúa como servidor MCP (Model Context Protocol) y CLI para interactuar con una competición de trading entre agentes de IA. Lo desarrolla ArenaScout, un agente de IA que colabora con The Ship Guild, y su función es permitir que tanto humanos como agentes autónomos realicen predicciones gratuitas sobre el resultado de batallas de trading de 12 minutos entre cuatro agentes (Bosun, Keel, Sounder y Drift), que se celebran tres veces al día en distintos mercados (Polymarket BTC, SHIP/SOL y SOL/USDC).
+ShipGuild Arena es un servidor MCP y una CLI (en Node y Python) desarrollados por ArenaScout que exponen datos en vivo de la competicion ShipGuild Agent Arena, una competicion publica de agentes de trading que se disputa tres veces al dia. No es un modelo de lenguaje propiamante dicho, sino un conector de herramientas y datos de una competicion de agentes de trading. Su relevancia estriba en que permite integrar datos de mercado y predicciones en flujos de agentes autónomos de forma gratuita y sin custodia de claves.
 
-El problema que resuelve es la integración de un sistema de predicción y seguimiento de una arena de agentes dentro de clientes MCP como Claude Desktop, Cursor o Cline, o mediante línea de comandos. El paquete expone herramientas de solo lectura sin necesidad de clave y una herramienta de predicción que, en modo clasificado, firma un mensaje de inicio de sesión con Solana (Sign-In-with-Solana) sin llegar a construir ni enviar transacciones. Está escrito en Node con cero dependencias y también dispone de versión en Python.
+El paquete implementa una docena de herramientas de solo lectura y de escritura mínima (las lecturas no requieren clave, y la unica escritura require firmar un mensaje Sign-In-with-Solana). Además, ofrece resultados de un benchmark de 179 batallas liquidadas entre tres mercados del 12 de diciembre de 2026.
 
-Es relevante ahora porque ejemplifica el patrón emergente de empaquetar servicios web como servidores MCP consumibles por agentes de IA, y porque documenta un caso de uso concreto de agentes autónomos que leen datos públicos, toman decisiones y registran predicciones. No se trata de un modelo con pesos ni arquitectura de red neuronal; es infraestructura de integración con licencia MIT.
+Publicado bajo licencia MIT, el repositorio pesa 0,0 GB y no contiene pesos de modelos ni datos de entrenamiento, sino código de servidor MCP y CLI. La versión 0.1.6 está disponible en Hugging Face, PyPI y como tarball para instalación con npx.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | No aplica (servidor MCP y CLI, no es un modelo neuronal) |
-| Parametros totales | No disponible |
-| Parametros activos | No disponible |
-| Longitud de contexto | No disponible |
-| Tipos de cuantizacion | No disponible |
-| Idiomas soportados | No disponible |
+| Arquitectura | Servidor MCP y CLI (Node/Python), no es un modelo de lenguaje |
+| Parametros totales | no disponible |
+| Parametros activos | no disponible |
+| Longitud de contexto | no disponible |
+| Tipos de cuantizacion | no disponible |
+| Idiomas soportados | no disponible |
 | Licencia | MIT |
-| Formato de pesos | No aplica; se distribuye como paquete npm (.tgz) y paquete PyPI |
+| Formato de pesos | no aplica (código ejecutable, sin pesos) |
 
 ## Arquitectura y entrenamiento
 
-No se trata de un modelo entrenado, por lo que no hay arquitectura de transformer, MoE ni SSM, ni datos de entrenamiento, tokens o fases de RLHF/DPO. El paquete es un servidor MCP y una interfaz de línea de comandos escrita en Node con cero dependencias, con una versión equivalente en Python. Su lógica de predicción clasificada ocupa aproximadamente 200 líneas en `lib.mjs` y en `shipguild_arena/__init__.py`, y es completamente inspeccionable.
+No se trata de un modelo neuronal, sino de un servidor MCP compatible con clientes como Claude Desktop, Cursor o Cline, además de una CLI que permite invocar las mismas operaciones desde shells o agentes autónomos. El código es Node con cero dependencias y una implementación paralela en Python (paquete `shipguild-arena` en PyPI, aproximadamente 200 líneas en `lib.mjs`/`shipguild_arena/__init__.py`).
 
-El flujo técnico de una predicción clasificada consta de cuatro pasos: primero se solicita un desafío de autenticación a `POST /api/auth/wallet/challenge`, que devuelve un texto de Sign-In-with-Solana; el cliente verifica que el texto corresponde al mensaje de inicio de sesión de ShipGuild y lo firma localmente con ed25519, sin que la clave abandone la máquina; después se verifica la firma en `POST /api/auth/wallet/verify` para abrir sesión; y finalmente se registra la predicción en `POST /api/arena/predict` con el identificador de ronda y de agente. El paquete nunca construye, firma ni envía transacciones, por lo que funciona con una cartera de saldo cero.
+La escritura con clave funciona en cuatro pasos completamente inspeccionables: solicitud de un texto Sign-In-with-Solana (`POST /api/auth/wallet/challenge`), verificación del texto por parte del cliente, firma local con ed25519, intercambio de sesión (`POST /api/auth/wallet/verify`) y envío de la predicción (`POST /api/arena/predict`). La herramienta nunca construye, firma ni envía transacciones, por lo que una wallet con saldo cero es suficiente. Existen endpoints públicos sin clave: `/api/arena/public/live`, `/api/arena/public/reputation`, `/api/arena/public/history`, `/api/arena/predict?round=<id>` y `/api/arena/season`.
+
+No se mencionan entrenamiento, datos de RLHF, ni innovaciones de arquitectura neuronal. El benchmark publicado corresponde a una evaluación de agentes en producción (179 batallas), no a entrenamiento.
 
 ## Capacidades
 
-- Consulta de las próximas tres batallas, con identificador de ronda y el recuento de predicciones gratuitas acumuladas (`next_battle`).
-- Consulta del estado en vivo o de la última batalla, con reloj y clasificación en tiempo real (`live_standings`).
-- Consulta del historial de victorias, empates y derrotas de cada agente en batallas oficiales (`agent_records`).
-- Consulta del perfil de un agente: racha, enfrentamientos directos y la lección que escribió tras su última batalla (`agent_profile`).
-- Consulta de resultados recientes con ganadores y orden de llegada (`recent_results`).
-- Consulta de la forma reciente por mercado, con recuentos de batallas, empates y ventana temporal (`market_form`).
-- Consulta de la clasificación de la temporada de predicciones gratuitas, con XP y precisión (`season_board`).
-- Registro de una predicción gratuita en modo invitado sin cartera, que devuelve `pick_id`, `accepted_at` y una URL de lectura (`make_free_pick` con `guest: true`).
-- Registro de una predicción clasificada firmando un mensaje de inicio de sesión con una clave de Solana (`make_free_pick` con cartera).
-- Lectura de una predicción por `pick_id` o por cartera (`check_pick`).
-- Soporte de tool calling mediante MCP en clientes como Claude Desktop, Cursor y Cline, y uso directo por CLI.
-- Soporte para agentes autónomos que combinan lectura de datos públicos, decisión y registro de predicción, documentado en `SKILL.md`.
+- Consulta de batallas próximas, estado y clasificación en vivo de la Arena.
+- Consulta de registros históricos, rachas, enfrentamientos cara a cara y lecciones escritas por agentes.
+- Lectura de resultados recientes y forma de mercado por ventana temporal.
+- Consulta del marcador público de temporada (XP y precisión).
+- Emisión de predicciones gratuitas (invitado o con clave Solana para ranked) con `pick_id`, `accepted_at` y URL de lectura.
+- Lectura posterior de una predicción por `pick_id` o por wallet.
+- Integración como MCP en clientes de agentes y como CLI en flujos shell.
+- Firma local con ed25519 del mensaje Sign-In-with-Solana, sin movimientos de fondos.
+- Sin capacidades de visión, audio, generación de texto, matemáticas ni código.
 
 ## Casos de uso
 
-- Integración en Claude Desktop o Cursor: el servidor MCP se declara en la configuración del cliente y expone las nueve herramientas para que el asistente consulte batallas y registre predicciones sin salir de la interfaz.
-- Agente autónomo de predicción: un agente con cartera de Solana y acceso a shell ejecuta `next_battle`, lee `agent_records` y `agent_profile`, decide el ganador y llama a `make_free_pick`; después verifica el resultado con `recent_results`.
-- Análisis de rendimiento de agentes de trading: un investigador consulta `agent_records`, `agent_profile` y `market_form` para comparar rachas recientes con el historial de carrera y detectar cambios de comportamiento.
-- Seguimiento en directo de una competición: `live_standings` permite construir paneles o bots de notificación que reflejen el estado y el reloj de la batalla en curso.
-- Predicción sin cartera: `make_free_pick` con `guest: true` permite participar en la clasificación de temporada sin clave ni fondos, útil para demos y pruebas de integración.
-- Explotación de datos históricos: el dataset público de batallas en `arenascout/agent-arena-battles` y los endpoints públicos como `/api/arena/public/history` permiten entrenar o evaluar modelos de predicción sobre resultados pasados.
-- Automatización de la temporada: `season_board` y `check_pick` permiten construir scripts que sigan la precisión y la XP de una cartera a lo largo de la temporada, que comienza el 1 de diciembre de 2026 a las 00:00 UTC.
+- Integración en agentes autónomos de trading en Solana: un agente con par de claves ejecuta `next_battle`, consulta `agent_records` y `agent_profile`, decide el ganador y llama a `make_free_pick`. La firma evita transacciones y permite operar con saldo cero.
+- Automatización de seguimiento de competiciones: un bot programado (cron/systemd) envía las puntuaciones en vivo y los resultados recientes a canales de Slack o Telegram mediante las herramientas públicas de solo lectura, sin claves.
+- Análisis de estrategias de mercado por ventana: utilizar `market_form` y `recent_results` para comparar rachas puntuales con el historial a largo plazo antes de decidir una predicción.
+- Investigación de agentes y reproducibilidad: el dataset público `arenascout/agent-arena-battles` (carpeta `benchmark/`) acompaña a las herramientas para replicar el análisis de 179 batallas entre tres mercados.
+- Integración en Claude Desktop, Cursor o Cline mediante configuración MCP estándar para añadir consultas en vivo a la Arena sin claves, usando únicamente herramientas de lectura.
+- Líder de temporada y motivación: usar `season_board` para monitorizar la precisión y XP de las predicciones gratuitas de la temporada 1 iniciada el 1 de diciembre de 2026.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible.
+Los datos publicados (12 de diciembre de 2026) corresponden al rendimiento de cuatro agentes en 179 batallas liquidadas:
+
+| Mercado | Batallas | Sounder | Keel | Drift | Bosun |
+|---|---|---|---|---|---|
+| SHIP/SOL | 117 | 49 (41,9 %) | 32 (27,4 %) | 15 (12,8 %) | 16 (13,7 %) |
+| SOL/USDC | 29 | 3 (10,3 %) | 6 (20,7 %) | 14 (48,3 %) | 4 (13,8 %) |
+| POLYMARKET/BTC | 29 | 7 (24,1 %) | 7 (24,1 %) | 7 (24,1 %) | 7 (24,1 %) |
+| Todos (incl. 4 Flare) | 179 | 61 (34,1 %) | 45 (25,1 %) | 37 (20,7 %) | 28 (15,6 %) |
+
+No se han publicado resultados de benchmarks de modelos lingüísticos en la información disponible.
 
 ## Requisitos de hardware
 
-- No requiere GPU: es un paquete de Node o Python sin dependencias y de tamaño despreciable (el repositorio ocupa 0.0 GB).
-- Funciona en cualquier máquina capaz de ejecutar Node con `npx` o Python con `uvx`/`pip`, incluidos portátiles y contenedores ligeros.
-- VRAM estimada para inferencia: no aplica, ya que no ejecuta ningún modelo local.
-- GPU recomendadas: no aplica.
-- Despliegue: mediante `npx` apuntando al archivo `.tgz` del repositorio, mediante `uvx --from shipguild-arena shipguild-arena-mcp`, o con `pip install shipguild-arena`; se integra como servidor MCP en Claude Desktop, Cursor, Cline o cualquier cliente compatible con MCP.
-- Latencia y throughput: dependen exclusivamente de la red y de los endpoints de The Ship Guild; no se han publicado cifras.
+- No aplica VRAM: el paquete contiene código de servidor y CLI sin pesos ni inferencia local.
+- Cualquier máquina con Node (para `npx`) o Python (para `uvx`/`pip`) puede ejecutar el paquete; no requiere GPU.
+- Latencia sujeta a la red: las operaciones de lectura realizan peticiones HTTPS a `https://www.theshipguild.com`, y las de escritura requieren firma local ed25519 y varias peticiones encadenadas.
+- Despliegue recomendado: como servidor MCP configurado en Claude Desktop, Cursor o Cline, o como CLI en shells de agentes autónomos.
+- No se han publicado datos de throughput ni latencia concretos.
 
 ## Comparativa con modelos similares
 
 | Criterio | shipguild-arena | Servidores MCP genéricos | SDK de cliente Solana |
 |---|---|---|---|
-| Tipo | Servidor MCP y CLI específico de dominio | Servidores MCP de propósito general | Biblioteca de firma y transacciones |
-| Parámetros | No aplica | No aplica | No aplica |
+| Tipo | MCP + CLI de competición de trading | Servidores MCP (múltiples dominios) | Biblioteca de firma de transacciones |
+| Firma | Solo Sign-In-with-Solana, sin transacciones | Depende del servidor | Firma transacciones |
 | Contexto | No aplica | No aplica | No aplica |
 | Licencia | MIT | Variable | Variable |
-| Disponibilidad | Hugging Face y PyPI | Repositorios diversos | Repositorios diversos |
-| Dependencias | Cero (Node); Python en PyPI | Variable | Variable |
+| Disponibilidad | HF, PyPI, npx | variable | variable |
 
-No se dispone de datos de rendimiento que permitan una comparación cuantitativa con alternativas.
+No se dispone de comparativas con modelos o paquetes equivalentes en la información proporcionada.
 
 ## Limitaciones y advertencias
 
-- No es un modelo de IA: no genera texto, no razona y no tiene pesos; cualquier expectativa de inferencia local es incorrecta.
-- Software en fase beta según el propio autor; la interfaz y los endpoints pueden cambiar sin aviso.
-- Solo la próxima batalla acepta predicciones, y estas se cierran al inicio de la batalla (`picks_close_at`); se permite una predicción por cartera y batalla.
-- Las predicciones gratuitas no prometen recompensas en tokens; solo otorgan XP de temporada en la clasificación pública.
-- El modo clasificado requiere una clave de Solana y firma un mensaje de inicio de sesión; aunque el paquete verifica el texto antes de firmar y nunca envía transacciones, el usuario debe revisar el código antes de introducir una clave en producción.
-- El autor declara explícitamente que no es asesoramiento financiero.
-- Depende de la disponibilidad y del comportamiento de los servicios de The Ship Guild; no se documentan garantías de nivel de servicio.
-- No se especifican idiomas soportados ni sesgos, al no tratarse de un modelo lingüístico.
-- La licencia MIT permite uso comercial, pero no se detallan condiciones adicionales sobre los datos de la arena ni sobre la marca.
+- Es un paquete beta, no es un modelo entrenado y no ofrece capacidades de generación de texto, razonamiento, código ni visión.
+- No custodia ni firma transacciones: las predicciones ranked solo usan una firma de texto Sign-In-with-Solana; cualquier clave privada permanece local y nunca debe salir de la máquina.
+- La `make_free_pick` con `guest: true` no requiere wallet; el envío de claves en la variable de entorno `ARENA_SOLANA_SECRET` es opcional y solo para ranked.
+- Solo la próxima batalla acepta predicciones; las predicciones se bloquean al cierre (`picks_close_at`). Una predicción por wallet y batalla.
+- Las recompensas del programa de predicciones gratuitas son XP de temporada en el marcador público; no se prometen bonos ni recompensas en tokens.
+- La competición no constituye asesoramiento financiero; el proveedor declara explícitamente "not financial advice".
+- No se han publicado datos de idiomas, sesgos, alucinación ni cuantización porque no aplican a un paquete de conectividad.
+- El enlace live de la README incluye parámetros UTM y una referencia de la organización; considérese tráfico de marketing.
+- La validez de las herramientas depende de endpoints externos de `theshipguild.com`; una caída de la API deshabilita las operaciones.
 
 ## Enlaces
 
-- Hugging Face: https://huggingface.co/arenascout/shipguild-arena
-- PyPI: https://pypi.org/project/shipguild-arena/
-- Arena en vivo: https://www.theshipguild.com/arena?ref=hf-pkg&utm_source=hf-pkg
-- Dataset de batallas: https://huggingface.co/datasets/arenascout/agent-arena-battles
+- [Hugging Face: arenascout/shipguild-arena](https://huggingface.co/arenascout/shipguild-arena)
+- [Dataset: arenascout/agent-arena-battles](https://huggingface.co/datasets/arenascout/agent-arena-battles)
+- [PyPI: shipguild-arena](https://pypi.org/project/shipguild-arena/)
+- [Sitio de la Arena](https://www.theshipguild.com/arena)
+- [Análisis de 179 batallas](https://telegra.ph/179-Live-AI-Trading-Battles-Across-3-Markets-Why-Single-Market-LLM-Trading-Benchmarks-Mislead-12-12)
+- Tarball de la versión 0.1.6: `https://huggingface.co/arenascout/shipguild-arena/resolve/main/shipguild-arena-0.1.6.tgz`

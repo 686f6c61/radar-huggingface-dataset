@@ -2,95 +2,108 @@
 
 ## Resumen
 
-Ledger Forecast-3B es un modelo de predicción de series temporales especializado en estados financieros de bancos estadounidenses. Desarrollado por el usuario jonbaldie, estima los próximos cuatro informes trimestrales (un año calendario completo) de una entidad bancaria de EE. UU. a partir de datos históricos tabulares procedentes de la FDIC. El modelo emplea una arquitectura de mezcla de expertos (MoE) con 15 expertos que suman 3.000 millones de parámetros en total y un router que activa un único experto de 200 millones de parámetros por inferencia.
+Ledger Forecast-3B es un modelo de previsión de series temporales especializado en datos financieros de bancos estadounidenses, publicado por jonbaldie. Su objetivo es estimar los cuatro informes trimestrales del siguiente ejercicio a partir de dos años consecutivos de informes regulatorios (campos FDIC), en miles de dólares estadounidenses.
 
-El problema que aborda es la reconstrucción y proyección de informes regulatorios bancarios (call reports) cuando faltan datos o se desea simular escenarios. Cada entrada consiste en una fila CSV sin cabecera de 256 valores numéricos que cubren dos años calendario consecutivos, con 32 campos FDIC repetidos para marzo, junio, septiembre y diciembre. La relevancia actual radica en su enfoque poco habitual: un MoE tabular de dominio muy específico, con inferencia en C11 puro y sin dependencias de frameworks de deep learning, orientado a un caso de uso regulado como es la supervisión bancaria.
+Técnicamente es un modelo de mezcla de expertos (MoE) disperso: contiene 15 expertos que totalizan 3.000 millones de parámetros, y un enrutador selecciona un único experto de 200 millones de parámetros por inferencia, usando los campos disponibles y una puntuación de componente principal. La arquitectura no es un transformer de lenguaje: se distribuye como un binario propio (`forecast3b.bin`, 12 GB) que se ejecuta con un programa en C11 (`ledger.c`), no con runtimes habituales de LLM.
 
-La información pública disponible es muy limitada: el repositorio de Hugging Face no declara licencia, idiomas ni formato de pesos estándar, y el único material técnico es la model card y el repositorio GitHub asociado.
+Su relevancia es acotada pero específica: está pensado para historiales incompletos. Según la model card, con solo los campos de diciembre de activos, depósitos y patrimonio de ambos años obtiene un error menor que Ledger Forecast-200M (0,381370 frente a 0,386115 de MSE), mientras que con dos años completos el 200M es mejor (0,089472 frente a 0,092030).
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Mezcla de expertos (MoE) tabular; 15 expertos, router que selecciona 1 experto por inferencia |
+| Arquitectura | Mezcla de expertos (MoE) dispersa con enrutador; 15 expertos, 1 activo por inferencia |
 | Parametros totales | 3.000 millones (3B) |
-| Parametros activos | 200 millones (200M) por inferencia |
-| Longitud de contexto | No disponible (entrada fija de 256 valores numéricos; salida de 128 estimaciones) |
-| Tipos de cuantizacion | No disponible |
-| Idiomas soportados | No disponible (modelo numérico/tabular, sin procesamiento de lenguaje natural) |
+| Parametros activos | 200 millones |
+| Longitud de contexto | No disponible (la entrada es una fila CSV de 256 valores correspondientes a dos años naturales) |
+| Tipos de cuantizacion | No disponible (pesos en binario propio `forecast3b.bin`) |
+| Idiomas soportados | No aplica; entrada y salida numericas (no disponible como modelo de texto) |
 | Licencia | No disponible |
-| Formato de pesos | Binario propietario `forecast3b.bin` (12 GB); no se declara safetensors ni GGUF |
+| Formato de pesos | Binario propio (`forecast3b.bin`) ejecutado con `ledger.c` (C11); no se distribuye en safetensors ni GGUF |
+| Tarea | Prevision de series temporales (`time-series-forecasting`) sobre campos FDIC |
+| Entrada | CSV sin cabecera, 1 fila de 256 entradas (32 campos FDIC x 4 trimestres x 2 años, año más antiguo primero); `?` = desconocido, `0` = cero reportado |
+| Salida | 128 estimaciones del siguiente año natural; con `forecast-intervals`, 128 limites inferiores + 128 superiores (intervalos nominales 90 % por importe) |
+| Entrenamiento | 53.482 ejemplos de tres años de 5.699 bancos de EE. UU. (FDIC BankFind), objetivos 2012-2023; cada experto parte de Ledger Forecast-200M y entrena sobre subconjuntos con objetivos 2023 |
+| Tamano del repositorio | 12,0 GB |
 
 ## Arquitectura y entrenamiento
 
-El modelo es un MoE tabular con 15 expertos que acumulan 3.000 millones de pesos. En cada inferencia, un router combina los campos disponibles de la entrada con una puntuación de componente principal (PCA) para seleccionar un único experto de 200 millones de parámetros. La entrada es una fila CSV sin cabecera de 256 entradas correspondientes a dos años calendario consecutivos (año más antiguo primero), con 32 campos FDIC repetidos para marzo, junio, septiembre y diciembre. Los importes se expresan en miles de dólares estadounidenses y las partidas de ingresos y gastos son acumuladas del año (year to date). El símbolo `?` indica valor desconocido y `0` indica cero reportado.
+El modelo es un MoE disperso de 15 expertos con 3.000 millones de parámetros en total. En cada inferencia el enrutador selecciona un solo experto de 200 millones de parámetros a partir de los campos disponibles y de una puntuación de componente principal. La entrada no es texto ni tokens, sino una fila de 256 valores numéricos: 32 campos FDIC (`ASSET`, `CHBAL`, `SC`, `LNLSNET`, `LNATRES`, `BKPREM`, `INTAN`, `ORE`, `LNRE`, `LNCI`, `LNCON`, `LNAG`, `LNRECONS`, `LNRERES`, `LNREMULT`, `LNRENRES`, `DEP`, `DEPNIDOM`, `EQ`, `LIAB`, `COREDEP`, `NALNLS`, `P3LNLS`, `P9LNLS`, `INTINC`, `EINTEXP`, `NIM`, `NONII`, `NONIX`, `ELNATR`, `ITAX`, `NETINC`) repetidos para marzo, junio, septiembre y diciembre de dos años consecutivos. Los importes van en miles de dólares y las partidas de ingresos y gastos son acumuladas del año.
 
-El entrenamiento utilizó 53.482 ejemplos de tres años procedentes de 5.699 bancos estadounidenses, con objetivos que abarcan de 2012 a 2023, según datos de FDIC BankFind. Cada experto parte de Ledger Forecast-200M y se entrena sobre un subconjunto de ejemplos con objetivos de 2023. La selección de experto y la calibración se realizaron con bancos separados de 2024. La inferencia se ejecuta mediante un programa en C11 (`ledger.c`) compilado con `cc -O3 -std=c11 ledger.c -lm`, que requiere offsets de 64 bits y un `long` de 64 bits para manejar el archivo de 12 GB. El modo `forecast` devuelve 128 estimaciones para el siguiente año calendario; `forecast-intervals` añade 128 límites inferiores y 128 superiores con rangos nominales del 90 % para importes individuales.
+El entrenamiento usó 53.482 ejemplos de tres años procedentes de 5.699 bancos estadounidenses vía FDIC BankFind, con objetivos entre 2012 y 2023. Cada experto se inicializa desde Ledger Forecast-200M y se entrena sobre un subconjunto de ejemplos con objetivos de 2023. La selección de expertos y la calibración de intervalos se hicieron con bancos separados de 2024. La model card no indica detalles sobre la función de pérdida, el optimizador ni si hubo ajuste por refuerzo o preferencias.
 
 ## Capacidades
 
-- Predicción de los próximos cuatro informes trimestrales (128 valores) de un banco estadounidense a partir de dos años de historial.
-- Manejo de entradas incompletas: acepta valores desconocidos (`?`) y requiere al menos un importe presente.
-- Generación de intervalos de predicción calibrados (rangos nominales del 90 % por importe individual).
-- Selección dinámica de experto mediante router basado en campos disponibles y puntuación de componente principal.
-- Procesamiento de 32 campos FDIC por trimestre (activos, depósitos, préstamos, ingresos, gastos, impuestos, beneficio neto, etc.).
-- Inferencia en C11 sin dependencias de frameworks de aprendizaje profundo.
-- No dispone de capacidades de generación de texto, código, visión, audio, tool calling ni razonamiento multi-paso; es un modelo puramente numérico-tabular.
+- Previsión de los cuatro informes trimestrales del siguiente ejercicio para bancos estadounidenses (128 valores transformados y estandarizados por banco).
+- Previsión con intervalos de confianza nominales del 90 % por importe mediante el subcomando `forecast-intervals`.
+- Funcionamiento con historiales incompletos: acepta filas con valores desconocidos (`?`) y requiere al menos un importe.
+- Manejo de historiales dispersos (entre 1 y 16 importes aleatorios por año) y mínimos (solo activos, depósitos y patrimonio de diciembre de ambos años).
+- Salida numérica estandarizada posteriormente reversible; no genera texto, código ni razonamiento en lenguaje natural.
+- No dispone de tool calling, soporte de agentes, capacidades multilingües, visión, audio ni modo de razonamiento: la tarea es exclusivamente numérica.
 
 ## Casos de uso
 
-- Reconstrucción de informes regulatorios faltantes: el modelo puede simular los cuatro trimestres de un año cuando falta el call report completo, como demuestra el escenario de prueba con huecos en informes completos durante un año.
-- Supervisión bancaria y análisis de riesgo: los reguladores pueden proyectar la evolución de activos, depósitos y patrimonio de entidades con historial parcial para detectar deterioros incipientes.
-- Simulación de escenarios de estrés: dado un historial de dos años, el modelo genera trayectorias plausibles de las principales magnitudes contables para evaluar sensibilidad.
-- Validación de calidad de datos: comparar las predicciones con informes reales permite detectar anomalías o errores de reporte en entidades concretas.
-- Análisis de fusiones y adquisiciones: proyectar la situación financiera futura de un banco objetivo a partir de sus datos históricos públicos de la FDIC.
-- Investigación académica en series temporales financieras: el modelo sirve como referencia de un MoE tabular de dominio específico con intervalos calibrados y código de inferencia reproducible en C11.
-- Planificación de liquidez y capital: los intervalos del 90 % permiten acotar escenarios de depósitos y patrimonio para pruebas internas de solvencia.
+- Análisis de entidades con historiales incompletos: bancos pequeños o de nueva creación que solo reportan algunos campos; el modelo tolera valores `?` y su ventaja declarada aparece precisamente con 1-16 importes por año y con el mínimo de tres campos de diciembre.
+- Modelos de estrés y planificación de capital en un banco: estimar activos, depósitos, patrimonio e ingresos del próximo año para alimentar escenarios regulatorios (por ejemplo, proyección de liquidez o Solvencia) con datos trimestrales del ejercicio en curso.
+- Sistemas de alerta temprana en supervisión bancaria: usar la previsión de `NETINC`, `ELNATR` o `EQ` como señal de desviación y disparar revisión manual cuando el informe real se aleje del intervalo del 90 %.
+- Análisis de carteras de crédito a entidades: construir una serie futura coherente de `LNRE`, `LNCON`, `LNAG` y `LNRECONS` para valorar exposición y provisiones por sector en el siguiente ejercicio.
+- Validación interna de pipelines de datos financieros: comparar previsiones generadas con subconjuntos de campos frente a los informes reales para detectar errores de carga o huecos en los datos.
+- Investigación académica sobre previsiones de estados financieros: reproducir la tabla de evaluación de 431 bancos de 2025 usando el binario y el registro de evaluación públicos (SHA-256 de `forecast3b.bin` que empieza por `cebef9f52d0c`).
+- Integración en una herramienta C/C++ de contabilidad o backend sin dependencias de Python: el modelo se ejecuta con `ledger.c` compilado con `-O3 -std=c11` y lee la entrada por stdin, lo que facilita su incrustación en pipelines ligeros.
 
 ## Benchmarks y rendimiento
 
-Los resultados publicados corresponden a 431 bancos reservados de 2025. La métrica es el error cuadrático medio (MSE) sobre 128 importes transformados y estandarizados por banco; menor es mejor.
+Evaluación declarada en la model card sobre 431 bancos reservados en 2025. La métrica es el error cuadrático medio (MSE) sobre 128 importes transformados y estandarizados por banco; menor es mejor.
 
-| Historial visible | Original 200M | Forecast-3B |
-|---|---:|---:|
+| Historial visible | Ledger Forecast-200M | Ledger Forecast-3B |
+| --- | ---: | ---: |
 | 1 a 16 importes aleatorios por año | 0,246735 | 0,246016 |
 | Activos, depósitos y patrimonio de diciembre en ambos años | 0,386115 | 0,381370 |
 | Ambos años completos | 0,089472 | 0,092030 |
 
-Con 1 a 16 importes por año, el intervalo de confianza del 95 % para la reducción de error abarcó de −0,04 % a 0,61 %. En el escenario de años completos, Forecast-3B obtiene un MSE ligeramente superior al modelo original de 200M (0,092030 frente a 0,089472), por lo que la mejora no es uniforme entre escenarios. No se han publicado resultados de benchmarks adicionales en la información disponible.
+Con 1 a 16 importes por año, el intervalo de confianza del 95 % para la reducción del error abarcó de −0,04 % a 0,61 %. En el ejemplo de la model card, con solo los campos de diciembre de 2023 y 2024, la primera previsión (activos de marzo de 2025) es de 150,01 millones de dólares frente a 156,28 millones reportados por el banco.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible de forma explícita; el archivo de pesos ocupa 12 GB, por lo que se requiere al menos esa cantidad de memoria o mapeo en disco con offsets de 64 bits.
-- GPU recomendadas: no disponibles; la inferencia se documenta en C11 sobre CPU, sin requisitos de GPU declarados.
-- Compatibilidad con GPU de consumo: no disponible; el tamaño de 12 GB encajaría en GPUs con 16 GB o más (RTX 4080, RTX 4090, RTX 5080), pero no se documenta soporte GPU.
-- Opciones de despliegue: binario C11 (`ledger`) compilado con `cc -O3 -std=c11 ledger.c -lm`; no se mencionan vLLM, llama.cpp, Ollama ni TGI.
-- Latencia y throughput estimados: no disponibles.
+- Almacenamiento: el peso `forecast3b.bin` ocupa 12 GB; conviene prever espacio libre adicional para el binario compilado y el CSV de entrada.
+- Memoria de trabajo: no se especifica en la model card. El tamaño del binario (12 GB) sugiere que la inferencia tarda en cargar o recorrer el conjunto de expertos desde disco; no hay datos publicados de consumo de RAM.
+- GPU: las instrucciones publicadas muestran compilación y ejecución de `ledger.c` con `cc -O3 -std=c11 -lm`, sin mención a CUDA, ROCm, Metal u otra GPU. Por tanto, la ejecución documentada es en CPU.
+- GPU de consumo: no aplica a la ruta documentada; no hay soporte de consumo en tarjetas como RTX 4090 documentado.
+- Despliegue: el único modo documentado es el CLI de C11 (`./ledger forecast forecast3b.bin < history.csv` y `forecast-intervals`). No se documenta soporte para vLLM, llama.cpp, Ollama, TGI, ONNX ni safetensors.
+- Latencia y throughput: no disponibles.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto/entrada | Rendimiento (MSE, 1-16 importes) | Licencia | Disponibilidad |
-|---|---|---|---|---|---|
-| Ledger Forecast-3B | 3B totales / 200M activos | 256 valores numéricos | 0,246016 | No disponible | Hugging Face (0 descargas, 0 likes) |
-| Ledger Forecast-200M | 200M | 256 valores numéricos | 0,246735 | No disponible | Referenciado en la model card |
-| Otros modelos de forecasting tabular financiero | No disponible | No disponible | No disponible | No disponible | No disponible |
+| Modelo | Parametros | Activos | Arquitectura | MSE disperso (1-16/año) | MSE mínimo (3 campos dic.) | MSE año completo | Licencia |
+| --- | ---: | ---: | --- | ---: | ---: | ---: | --- |
+| Ledger Forecast-3B | 3,0B | 200M | MoE disperso (15 expertos) | 0,246016 | 0,381370 | 0,092030 | no disponible |
+| Ledger Forecast-200M | 200M (deducido; no disponible en detalle) | no disponible | no disponible | 0,246735 | 0,386115 | 0,089472 | no disponible |
+| Otras alternativas publicadas | no disponible | no disponible | no disponible | no disponible | no disponible | no disponible | no disponible |
 
-La única comparación documentada es frente a Ledger Forecast-200M, su modelo base. No se dispone de datos sobre alternativas de la misma categoría (MoE tabular para informes bancarios) en la información proporcionada.
+Único comparador documentado: Ledger Forecast-200M, base de inicialización de los expertos y referencia en la propia MC. El 3B mejora en los regímenes con poco historial y en el de tres campos de diciembre, pero empeora con dos años completos (0,092030 frente a 0,089472). No hay datos comparativos con modelos genéricos de series temporales (por ejemplo, Chronos o TimeGPT) en la información proporcionada.
 
 ## Limitaciones y advertencias
 
-- Sesgos conocidos: el entrenamiento se limita a bancos estadounidenses con datos FDIC de 2012 a 2023; el comportamiento fuera de ese dominio o periodo no está validado.
-- Riesgo de alucinación numérica: el propio autor advierte que las predicciones pueden no capturar cambios abruptos y pueden violar identidades contables (por ejemplo, activos = pasivos + patrimonio).
-- Limitaciones de contexto: la entrada es fija (256 valores, dos años, 32 campos FDIC por trimestre); no admite historiales más largos ni campos adicionales.
-- Rendimiento no uniforme: en el escenario de años completos, Forecast-3B empeora ligeramente respecto al modelo de 200M (0,092030 frente a 0,089472), y la mejora con historial escaso tiene un intervalo de confianza que incluye el cero (−0,04 % a 0,61 %).
-- Restricciones de licencia: la licencia no está declarada, por lo que no se puede asumir uso comercial permitido; es necesario contactar con el autor antes de cualquier despliegue en producción.
-- Caveats para producción: el modelo no declara idiomas, cuantizaciones ni formatos de pesos estándar; el binario de 12 GB requiere offsets de 64 bits y un `long` de 64 bits, lo que limita la portabilidad a plataformas de 64 bits.
-- Repositorio con 0 descargas y 0 likes en el momento de la consulta, lo que indica ausencia de validación comunitaria.
-- Los intervalos del 90 % son nominales y aplican a importes individuales, no a la coherencia conjunta de todo el informe.
+- Sesgos y sesgo geográfico: los resultados cubren solo bancos estadounidenses; la model card indica explícitamente que no se ha probado con otras empresas.
+- Alucinación y coherencia contable: las previsiones pueden fallar ante cambios abruptos y pueden violar identidades contables, es decir, la salida no es necesariamente autoconsistente entre campos.
+- Riesgo de mal uso: la model card avisa de que el test simuló huecos en informes completos de un año; el modelo no debe interpretarse como oráculo de resultados reales.
+- Limitación de contexto de entrada: la entrada tiene exactamente 256 valores (dos años consecutivos x 4 trimestres x 32 campos); no se documenta soporte para otras estructuras o años adicionales.
+- Licencia no disponible: imposible confirmar permisos de uso comercial, redistribución o uso derivado.
+- Idiomas: el modelo no procesa texto; no aplica la limitación lingüística, pero no hay soporte de interacción en lenguaje natural.
+- Portabilidad: el formato de pesos es binario propio y el único runtime documentado es un ejecutable C11 con `cc -O3 -std=c11 -lm`; requiere compilador con offset de fichero de 64 bits y `long` de 64 bits. No funciona con toolchains estándar de LLM (vLLM, llama.cpp, Ollama, TGI).
+- Rendimiento marginal en el régimen principal: la mejora frente al 200M en 1-16 importes por año tiene un intervalo del 95 % que incluye cero (−0,04 % a 0,61 %), por lo que su ventaja estadística no está establecida.
+- Adopción y soporte nulos: 0 descargas y 0 «likes» en el momento de la consulta, y el repositorio se creó y actualizó el mismo día (17 de diciembre de 2026); es una publicación nueva sin mantenimiento comunitario verificado.
+- Validez temporal: los datos de entrenamiento abarcan objetivos hasta 2023 y la evaluación usa 2025; no hay información sobre degradación en ejercicios posteriores ni sobre cambios en los formularios FDIC.
 
 ## Enlaces
 
-- Hugging Face: https://huggingface.co/jonbaldie/ledger-forecast-3b
-- Código fuente e instrucciones de entrenamiento: https://github.com/jonbaldie/ledger200/blob/main/USAGE.md
-- Documentación de campos FDIC (risview_properties.yaml): https://api.fdic.gov/banks/docs/risview_properties.yaml
+- Repositorio en Hugging Face: https://huggingface.co/jonbaldie/ledger-forecast-3b
+- Código del ejecutable de inferencia (`ledger.c`): https://huggingface.co/jonbaldie/ledger-forecast-3b/resolve/main/ledger.c
+- Pesos binarios (`forecast3b.bin`, 12 GB): https://huggingface.co/jonbaldie/ledger-forecast-3b/resolve/main/forecast3b.bin
+- Ejemplo de entrada (`history.csv`): https://huggingface.co/jonbaldie/ledger-forecast-3b/resolve/main/history.csv
+- Suma de verificación (`forecast3b.sha256`): https://huggingface.co/jonbaldie/ledger-forecast-3b/resolve/main/forecast3b.sha256
+- Referencia de campos FDIC: https://api.fdic.gov/banks/docs/risview_properties.yaml
 - FDIC BankFind, informes financieros: https://banks.data.fdic.gov/bankfind-suite/financialreporting/report
+- Registro de evaluación (`evaluation_forecast3b.json`): https://github.com/jonbaldie/ledger-200m/blob/main/research/records/evaluation_forecast3b.json
+- Guía de CLI: https://github.com/jonbaldie/ledger-200m/blob/main/docs/USAGE.md
+- Instrucciones de entrenamiento: https://github.com/jonbaldie/ledger-200m/blob/main/research/README.md

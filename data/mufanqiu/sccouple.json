@@ -1,0 +1,50 @@
+{
+  "schema": 2,
+  "id": "MufanQiu/scCouple",
+  "slug": "mufanqiu-sccouple",
+  "author": "MufanQiu",
+  "url": "https://huggingface.co/MufanQiu/scCouple",
+  "created_at": "2026-12-03T18:33:54.000Z",
+  "updated_at": "2026-12-24T02:18:13.000Z",
+  "license": "mit",
+  "license_family": "oss",
+  "pipeline_tag": "other",
+  "library": "pytorch",
+  "languages": [
+    "en"
+  ],
+  "tags": [
+    "pytorch",
+    "safetensors",
+    "single-cell",
+    "scrna-seq",
+    "cell-fate",
+    "generative-models",
+    "other",
+    "en",
+    "license:mit",
+    "region:us"
+  ],
+  "likes": 0,
+  "downloads_30d": 0,
+  "trending_score": 0,
+  "parameters": null,
+  "parameters_human": null,
+  "storage_bytes": 3362143180,
+  "storage_human": "3.4 GB",
+  "context_length": null,
+  "base_model": null,
+  "formats": [
+    "safetensors"
+  ],
+  "is_conversational": false,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [],
+  "sources": []
+}

@@ -2,91 +2,93 @@
 
 ## Resumen
 
-WormAI-One-4B es un ajuste fino (fine-tune) de tipo QLoRA del modelo Qwen3-4B-Instruct-2507 de Alibaba Cloud, especializado en ciberseguridad defensiva, análisis de vulnerabilidades, codigo seguro y pruebas de penetracion autorizadas. Lo desarrolla el proyecto WORM AI ONE (worm-ai.one) y se publica bajo licencia Apache-2.0, heredada del modelo base. Con 4.000 millones de parametros, esta disenado para ejecutarse en hardware de consumo, con aproximadamente 8 GB de VRAM en fp16 o unos 3 GB en su version GGUF cuantizada.
+WormAI-One-4B es un modelo de lenguaje de 4.022.468.096 parámetros (aproximadamente 4B) publicado por worm-ai-one, un ajuste fino del modelo Qwen/Qwen3-4B-Instruct-2507 orientado específicamente a ciberseguridad. Está diseñado para asistir a equipos de seguridad, analistas de SOC, pentesters y desarrolladores en tareas de análisis de vulnerabilidades, revisión de código seguro, respuesta a incidentes y pruebas ofensivas autorizadas.
 
-El modelo resuelve la necesidad de un asistente de seguridad ligero y ejecutable localmente, sin depender de APIs externas, orientado a equipos que trabajan con OWASP Top 10, MITRE ATT&CK, NIST CSF, CIS Controls, analisis CVE/CWE, revision de codigo seguro, respuesta a incidentes y seguridad en cloud/DevSecOps. Su relevancia actual radica en la combinacion de tamano reducido, licencia permisiva y especializacion vertical en un dominio donde la privacidad de los datos y la ejecucion offline son criticas.
+El modelo se distribuye con pesos abiertos bajo licencia Apache 2.0, en formatos bf16 para Transformers y GGUF para Ollama, llama.cpp y LM Studio, y con una plantilla de chat propia que aplica automáticamente la persona "WORM AI ONE". Su principal atractivo es que permite ejecutar un asistente de seguridad completamente local, sin enviar datos sensibles a APIs de terceros, en una única GPU de 8 GB o incluso en CPU con la cuantización de ~2,5 GB.
 
-La arquitectura subyacente es la del transformer Qwen3-4B-Instruct-2507, sobre el que se aplico un ajuste QLoRA (4-bit NF4, rango 16, alpha 32) con datos de instruccion de ciberseguridad, cuyos pesos se fusionaron posteriormente en el modelo base y se exportaron tambien a GGUF para su uso con Ollama y llama.cpp.
+La ficha se publicó el 21 de diciembre de 2026 y cuenta con 81 descargas en el Hub. Su arquitectura declara una ventana de contexto de 262.000 tokens, adecuada para procesar ficheros completos, logs extensos y avisos de seguridad.
 
-## Especificaciones tecnicas
+## Especificaciones técnicas
 
-| Parametro | Valor |
+| Parámetro | Valor |
 |---|---|
-| Arquitectura | Transformer (derivada de Qwen3-4B-Instruct-2507) |
-| Parametros totales | 4.000 millones (4B) |
-| Parametros activos | No aplica (modelo denso, no MoE) |
-| Longitud de contexto | No disponible |
-| Tipos de cuantizacion | fp16 (safetensors fusionado) y GGUF (para Ollama/llama.cpp) |
-| Idiomas soportados | Ingles (en) |
-| Licencia | Apache-2.0 |
-| Formato de pesos | safetensors (fp16 fusionado) y GGUF |
+| Arquitectura | Transformer (derivado de Qwen3-4B-Instruct-2507; 36 capas) |
+| Parámetros totales | 4.022.468.096 |
+| Parámetros activos | No aplica (modelo denso) |
+| Longitud de contexto | 262.000 tokens (arquitectura) |
+| Tipos de cuantización | bf16, GGUF (q4_k_m disponible) |
+| Idiomas soportados | Inglés (en) |
+| Licencia | Apache 2.0 |
+| Formato de pesos | safetensors, GGUF |
 
 ## Arquitectura y entrenamiento
 
-WormAI-One-4B parte del modelo denso Qwen3-4B-Instruct-2507, un transformer de 4.000 millones de parametros publicado por Qwen (Alibaba Cloud) bajo Apache-2.0. Sobre esa base se aplico un ajuste fino supervisado mediante QLoRA en cuantizacion 4-bit NF4, con rango LoRA de 16 y alpha de 32. La funcion de perdida se calculo unicamente sobre las respuestas del asistente, lo que es habitual en ajustes de instruccion para alinear el estilo de respuesta sin penalizar el contexto del usuario. Tras el entrenamiento, los adaptadores LoRA se fusionaron en los pesos base y el resultado se exporto tanto a safetensors en fp16 como a GGUF.
+WormAI-One-4B es un ajuste fino del modelo base Qwen/Qwen3-4B-Instruct-2507, un transformer denso de aproximadamente 4.000 millones de parámetros distribuido en 36 capas y con una arquitectura que soporta ventanas de hasta 262.000 tokens. Los pesos se publican ya fusionados (merged) y listos para producción en Transformers, vLLM, Ollama, llama.cpp y LM Studio, con una plantilla de chat personalizada que incorpora la persona del asistente de forma automática incluso sin system prompt.
 
-Los datos de entrenamiento proceden de tres conjuntos publicos bajo licencia Apache-2.0: Trendyol/Trendyol-Cybersecurity-Instruction-Tuning-Dataset (instrucciones de seguridad defensiva), AlicanKiraz0/Cybersecurity-Dataset-Fenrir-v2.1 (instrucciones de seguridad defensiva) y PentesterFlow/OffsecCyber (analisis de vulnerabilidades, CVE/CWE y razonamiento ofensivo/web-appsec). No se especifica el numero total de tokens de entrenamiento ni si se aplicaron tecnicas de RLHF o DPO adicionales. Tampoco se documentan innovaciones tecnicas propias mas alla del ajuste QLoRA y la fusion de pesos.
+El modelo está ajustado de extremo a extremo para trabajo de seguridad: inteligencia de vulnerabilidades, triaje de CVEs, revisión de código seguro, respuesta a incidentes y pruebas ofensivas autorizadas. Según su model card, se entrenó sobre un corpus curado y "license-clean" que cubre inteligencia de vulnerabilidades, AppSec, modelado de amenazas, respuesta a incidentes y seguridad en la nube. No se detalla el número de tokens de entrenamiento, la composición exacta del dataset ni si se emplearon técnicas como RLHF o DPO. Tampoco se describe ninguna innovación algorítmica propia más allá del ajuste fino y la plantilla de chat.
 
 ## Capacidades
 
-- Generacion de texto tecnico en el dominio de ciberseguridad, con una persona de asistente consistente ("WORM AI ONE").
-- Cobertura de marcos y estandares: OWASP Top 10, MITRE ATT&CK, NIST CSF y CIS Controls.
-- Analisis de vulnerabilidades y remediacion con referencias a CVE y CWE.
-- Revision de codigo seguro y recomendaciones de practicas de desarrollo seguro.
-- Metodologia de pruebas de penetracion autorizadas.
-- Respuesta a incidentes y seguridad en cloud/DevSecOps.
-- Criptografia aplicada y conceptos relacionados.
-- Capacidad de seguir instrucciones mediante plantilla de chat (chat template de Qwen).
-- Soporte de tool calling y razonamiento multi-paso: no documentado explicitamente en la model card; hereda las capacidades del modelo base Qwen3-4B-Instruct-2507, pero no se confirma en la informacion disponible.
-- Capacidades multilingues: limitadas al ingles segun la etiqueta de idioma del modelo.
+- Generación de texto orientada a seguridad, con razonamiento sobre vulnerabilidades, severidad y mitigación.
+- Inteligencia de vulnerabilidades: análisis de CVE y CWE, razonamiento sobre CVSS y recomendaciones de remediación.
+- Seguridad de aplicaciones: revisión de código en Python, JavaScript, C y similares, detección de inyecciones, XSS, SSRF y fallos de autenticación (OWASP Top 10).
+- Modelado de amenazas: MITRE ATT&CK, kill chains, NIST CSF y CIS Controls, priorización de riesgos.
+- Respuesta a incidentes: playbooks de triaje, análisis de logs y alertas, listas de contención y endurecimiento.
+- Seguridad en la nube y DevSecOps: endurecimiento de contenedores, IAM, gestión de secretos, seguridad en CI/CD y criptografía/TLS.
+- Pentesting autorizado (la model card está truncada en este apartado).
+- Conversacional multi-turno con soporte de system prompt y plantilla de chat personalizada.
+- Capacidades multilingües: limitadas al inglés.
 
 ## Casos de uso
 
-- Revision de codigo seguro en pipelines de CI/CD: el modelo puede analizar fragmentos de codigo y sugerir correcciones frente a inyeccion SQL, XSS o deserializacion insegura, integrándose como paso de revision automatica en pull requests.
-- Asistencia en analisis de vulnerabilidades: dado un CVE o CWE, el modelo puede explicar el impacto, la causa raiz y los pasos de remediacion, util para triaje en equipos de seguridad.
-- Soporte a equipos de respuesta a incidentes: genera playbooks y guias de contencion basadas en MITRE ATT&CK y NIST CSF, ejecutandose localmente para no exponer datos sensibles a servicios externos.
-- Formacion y concienciacion en seguridad: actua como tutor interactivo para explicar OWASP Top 10 o practicas de desarrollo seguro a desarrolladores no especialistas.
-- Auditoria de configuraciones cloud y DevSecOps: ayuda a revisar politicas IAM, configuraciones de contenedores o pipelines y proponer endurecimiento (hardening).
-- Pentesting autorizado en entornos aislados: asistente para planificar y documentar pruebas sobre sistemas propios o con autorizacion explicita, con recordatorios de alcance legal.
-- Despliegue en estaciones de trabajo con recursos limitados: al caber en ~8 GB de VRAM en fp16 o ~3 GB en GGUF, puede ejecutarse en portatiles o equipos sin GPU dedicada de gama alta mediante Ollama.
+- Triaje de CVEs en un SOC: el modelo analiza descripciones de vulnerabilidades, estima severidad y propone mitigaciones sin salida de datos a terceros, gracias a sus 262K tokens de contexto para adjuntar avisos completos.
+- Revisión de código seguro en pipelines de CI/CD: se conecta como paso de análisis sobre diffs de Python, JavaScript o C para detectar inyecciones, XSS, SSRF y fallos de autenticación antes de fusionar.
+- Análisis de logs y alertas en respuesta a incidentes: con ventanas de 262.000 tokens puede ingerir logs extensos de forma local y sugerir playbooks de contención.
+- Modelado de amenazas y mapeo a MITRE ATT&CK: útil para generar informes de riesgos alineados con NIST CSF y CIS Controls en entornos con requisitos de confidencialidad.
+- Asistente de hardening cloud y DevSecOps: revisión de configuraciones de contenedores, políticas IAM y pipelines CI/CD en máquinas aisladas sin conexión.
+- Soporte a pentesters autorizados: generación de ideas de explotación y comprobaciones en un entorno local, evitando enviar detalles de un objetivo a APIs externas.
+- Despliegue en estaciones de trabajo de desarrolladores: con la build GGUF de ~2,5 GB puede ejecutarse en CPU o en una GPU de consumo de 8 GB para consultas puntuales de seguridad.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible.
+No se han publicado resultados de benchmarks en la información disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: aproximadamente 8 GB en fp16 (safetensors fusionado); aproximadamente 3 GB en la build GGUF cuantizada.
-- GPU recomendadas: cualquier GPU con 8 GB o mas de VRAM para fp16 (por ejemplo, RTX 3060 Ti, RTX 4060 Ti, RTX 4070, A10, L4); para la version GGUF, GPUs con 4-6 GB o incluso CPU.
-- Cabe en GPU de consumo: si, en modelos como RTX 3060 12 GB, RTX 4060 8 GB, RTX 4070 y superiores; en GGUF puede ejecutarse en equipos sin GPU dedicada.
-- Opciones de despliegue: transformers (Python), Ollama (`ollama run hf.co/worm-ai-one/WormAI-One-4B-GGUF`), llama.cpp mediante GGUF; vLLM y TGI no estan documentados en la model card.
-- Latencia y throughput estimados: no disponibles.
+- VRAM estimada: ~8,1 GB en bf16 (repo de 8,1 GB); ~2,5 GB con GGUF q4_k_m según la model card.
+- GPU recomendadas: el autor indica que cabe en una única GPU de 8 GB; no se especifican modelos concretos como A100, H100 o RTX 4090.
+- GPU de consumo: sí, según la documentación cabe en GPUs de 8 GB; alternativamente puede ejecutarse en CPU con la build GGUF.
+- Opciones de despliegue: Transformers, vLLM, text-generation-inference (tag de Hub), Ollama (`ollama run hf.co/worm-ai-one/WormAI-One-4B-GGUF`), llama.cpp y LM Studio.
+- Latencia y throughput estimados: no disponible.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Especializacion | Licencia | Disponibilidad |
-|---|---|---|---|---|---|
-| WormAI-One-4B | 4B | No disponible | Ciberseguridad (defensiva y pentest autorizado) | Apache-2.0 | Hugging Face (safetensors y GGUF) |
-| Qwen/Qwen3-4B-Instruct-2507 (base) | 4B | No disponible en la informacion | Proposito general, instrucciones | Apache-2.0 | Hugging Face |
-| Modelos de ciberseguridad de 7B-8B (por ejemplo, variantes fine-tune de Llama/Mistral) | 7B-8B | Variable | Ciberseguridad | Variable (algunas con restricciones) | Hugging Face |
+No se han proporcionado datos comparativos con otros modelos de ciberseguridad en la información disponible.
 
-WormAI-One-4B se posiciona como una alternativa mas ligera que los fine-tunes de ciberseguridad basados en modelos de 7B-8B, con la ventaja de una licencia Apache-2.0 permisiva y ejecucion en hardware de consumo. Frente a su modelo base Qwen3-4B-Instruct-2507, sacrifica generalidad a cambio de especializacion en seguridad. No se dispone de datos de benchmarks que permitan comparar rendimiento cuantitativo con alternativas.
+| Modelo | Parámetros | Contexto | Licencia | Disponibilidad |
+|---|---|---|---|---|
+| WormAI-One-4B | 4.022.468.096 | 262.000 | Apache 2.0 | Hugging Face, GGUF |
+| Qwen/Qwen3-4B-Instruct-2507 (base) | ~4B | no disponible | no disponible en la fuente | Hugging Face |
+| Alternativas de ciberseguridad | no disponible | no disponible | no disponible | no disponible |
 
 ## Limitaciones y advertencias
 
-- Sesgos conocidos: no documentados en la model card; al entrenarse sobre datasets publicos de ciberseguridad, puede heredar sesgos de esos conjuntos.
-- Riesgo de alucinacion: la propia model card advierte de que las salidas pueden contener errores y recomienda verificar comandos y codigo antes de ejecutarlos en produccion.
-- Limitaciones de contexto o idioma: el modelo solo declara soporte de ingles; la longitud de contexto no se especifica en la informacion disponible.
-- Restricciones de licencia: Apache-2.0 permite uso comercial, pero se debe preservar la atribucion al modelo base Qwen/Qwen3-4B-Instruct-2507 y al proyecto WORM AI ONE.
-- Caveats para produccion: el modelo esta orientado a seguridad defensiva y pruebas autorizadas; su uso para actividades ofensivas no autorizadas queda fuera del proposito declarado. No se han publicado evaluaciones formales de seguridad ni de robustez frente a jailbreaks.
-- Uso responsable: la model card insiste en ejecutar comandos ofensivos solo sobre sistemas propios o con autorizacion explicita.
+- El modelo solo declara soporte de inglés; el rendimiento en castellano u otros idiomas no está garantizado.
+- Riesgo de alucinación inherente a un modelo de 4B, potencialmente crítico en respuestas sobre CVEs, mitigaciones o procedimientos de seguridad: requiere verificación humana.
+- No se han publicado benchmarks ni evaluaciones independientes, por lo que las capacidades declaradas no están cuantificadas.
+- El apartado de capacidades ofensivas de la model card está truncado en la información disponible; conviene revisar la ficha original antes de usar el modelo en contextos de pentesting.
+- La licencia Apache 2.0 permite uso comercial, pero el modelo base Qwen3-4B-Instruct-2507 debe verificarse por separado en cuanto a sus propios términos.
+- Al ser un fine-tune reciente (21 de diciembre de 2026) y con pocas descargas (81), no hay evidencia de uso en producción ni de estabilidad a largo plazo.
+- No se especifican técnicas de alineación (RLHF, DPO) ni filtros de seguridad; el contenido generado sobre explotación debe tratarse con las salvaguardas legales y éticas correspondientes.
 
 ## Enlaces
 
-- Hugging Face: https://huggingface.co/worm-ai-one/WormAI-One-4B
-- Sitio web del proyecto: https://worm-ai.one/
+- Modelo en Hugging Face: https://huggingface.co/worm-ai-one/WormAI-One-4B
+- Repositorio GGUF: https://huggingface.co/worm-ai-one/WormAI-One-4B-GGUF
+- Organización en Hugging Face: https://huggingface.co/worm-ai-one
+- Demo en Spaces: https://huggingface.co/spaces/worm-ai-one/WormAI-One-4B-demo
+- Web oficial: https://worm-ai.one
+- GitHub: https://github.com/worm-ai-one/WormAI-One-4B
+- Notebook de Colab: https://colab.research.google.com/github/worm-ai-one/WormAI-One-4B/blob/main/notebooks/WormAI-One-4B_Colab.ipynb
+- Guía de despliegue en RunPod: https://github.com/worm-ai-one/WormAI-One-4B/blob/main/docs/RUNPOD.md
 - Modelo base: https://huggingface.co/Qwen/Qwen3-4B-Instruct-2507
-- Dataset Trendyol Cybersecurity Instruction Tuning: https://huggingface.co/datasets/Trendyol/Trendyol-Cybersecurity-Instruction-Tuning-Dataset
-- Dataset Cybersecurity-Fenrir-v2.1: https://huggingface.co/datasets/AlicanKiraz0/Cybersecurity-Dataset-Fenrir-v2.1
-- Dataset OffsecCyber: https://huggingface.co/datasets/PentesterFlow/OffsecCyber
-- Build GGUF (referenciada en la model card): https://huggingface.co/worm-ai-one/WormAI-One-4B-GGUF

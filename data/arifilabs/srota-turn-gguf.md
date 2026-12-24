@@ -2,91 +2,98 @@
 
 ## Resumen
 
-Srota-Turn-GGUF es la version cuantizada en formato GGUF de Srota-Turn, un modelo de deteccion de fin de turno (end-of-turn) para conversacion de voz full-duplex desarrollado originalmente por Suraj527 y empaquetado por ArifiLabs para su runtime nativo en C++20, llama-voice.cpp. El modelo analiza de forma conjunta los canales de microfono del usuario y de reproduccion del asistente (estereo) para decidir si el usuario ha terminado de hablar, si esta haciendo barge-in o si se trata de un backchannel, una tarea critica en sistemas de voz conversacional en tiempo real.
+Srota-Turn-GGUF es la distribucion en formato GGUF del modelo Suraj527/srota-turn, un clasificador de deteccion de fin de turno (end-of-turn) disenado para conversacion de voz full-duplex en estereo. Su particularidad frente a otros detectores de turno es que modela de forma conjunta el canal del microfono del usuario y el canal de reproduccion del asistente, lo que permite distinguir cuando el usuario esta interrumpiendo de verdad (barge-in) frente a cuando solo emite senales de escucha como "ajá" o "ya" (backchannel). Con 199.815.938 parametros totales y orientado a audio-classification, el repositorio ofrece cuantizaciones ligeras (Q4_K de 123,3 MiB) que lo hacen viable en CPU o GPU de consumo.
 
-El modelo base cuenta con aproximadamente 199,8 millones de parametros y se distribuye en tres cuantizaciones (F16, Q5_0 y Q4_K), con la variante Q4_K de 123,3 MiB como opcion recomendada por el autor. Su principal relevancia radica en que permite ejecutar deteccion de turno neuronal en tiempo real con 8,35 ms por tick de 80 ms sobre Vulkan y con 0 MiB de VRAM usando el modo `--aux-cpu`, integrándose en endpoints `/v1/realtime` y en el protocolo Wyoming EOS.
+El mantenimiento corresponde a ArifiLabs, que publica el runtime nativo en C++20 llama-voice.cpp y la conversion de pesos a GGUF bajo licencia Apache-2.0 (misma licencia que el modelo base). Se integra en endpoints `/v1/realtime` y en el protocolo Wyoming, por lo que su uso previsto son pipelines de asistente de voz con baja latencia.
 
-La ficha se centra en la version GGUF distribuida por ArifiLabs; los datos de arquitectura interna, entrenamiento y benchmarks del modelo original no estan disponibles en la informacion proporcionada.
+Su relevancia actual radica en que los asistentes de voz en tiempo real necesitan decisiones de turno en decenas de milisegundos; segun la model card, Srota-Turn logra 0,894 de AUC en Sesame TurnBench v2 y procesa un tick de 80 ms en unos 8,35 ms en Vulkan, con opcion de ejecutarse integramente en CPU (`--aux-cpu`) consumiendo 0 MiB de VRAM.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | No disponible (modelo de clasificacion de audio para deteccion de turno; arquitectura interna no especificada) |
-| Parametros totales | 199.815.938 (~199,8 M) |
-| Parametros activos | No aplica (no es MoE) |
-| Longitud de contexto | No disponible |
-| Tipos de cuantizacion | F16, Q5_0, Q4_K |
-| Idiomas soportados | No disponible |
-| Licencia | Apache-2.0 (pesos del modelo); MITNC-1.0 para runtime, conversores y documentacion de ArifiLabs |
+| Arquitectura | no disponible (clasificador de audio full-duplex en estereo; arquitectura interna del modelo base no documentada) |
+| Parametros totales | 199.815.938 |
+| Parametros activos | no aplica (no es MoE) |
+| Longitud de contexto | no disponible (procesamiento por ventanas de tick de 80 ms) |
+| Tipos de cuantizacion | F16 (sin cuantizar), Q5_0 y Q4_K |
+| Idiomas soportados | no disponible (tarea independiente del idioma; no se declaran idiomas) |
+| Licencia | Apache-2.0 para los pesos; el runtime y scripts de conversion de Arifi Labs usan MITNC-1.0 |
 | Formato de pesos | GGUF |
 
 ## Arquitectura y entrenamiento
 
-La informacion disponible no detalla la arquitectura interna del modelo base (Suraj527/srota-turn). Se sabe que es un modelo de clasificacion de audio orientado a deteccion de fin de turno en conversaciones full-duplex, que modela conjuntamente los canales estereo de microfono del usuario y reproduccion del asistente. El modelo base obtuvo 0,894 AUC en Sesame TurnBench v2, segun la model card del autor del empaquetado GGUF.
+No se dispone de datos publicados en la informacion proporcionada sobre la arquitectura interna del modelo base Suraj527/srota-turn (tipo de red, atencion, capas o esquema de entrenamiento). Si se detalla que es un modelo de turn-taking estereo full-duplex que modela simultaneamente el audio del microfono del usuario y la reproduccion del asistente, y que su objetivo es la clasificacion de fin de turno frente a senales de escucha.
 
-No se dispone de datos sobre el numero de tokens o horas de audio de entrenamiento, la composicion del dataset, ni si se emplearon tecnicas de RLHF, DPO u otras. La innovacion destacable del empaquetado es la conversion a GGUF con decodificacion causal en streaming cacheado, implementada en C++20 dentro de llama-voice.cpp (`tools/convert_srota_turn_to_gguf.py`, `src/models/srota_turn.cpp`), que permite procesar ticks de 80 ms con una latencia de 8,35 ms en Vulkan.
+En cuanto a la evolucion para su uso en produccion, la model card documenta que ArifiLabs convirtio los pesos a GGUF mediante implementaciones en C++20 e introdujo una inferencia causal en streaming con cache, lo que permite evaluar ticks de 80 ms sin recalcular el contexto de audio anterior. Las variantes Q4_K y Q5_0 reducen el tamano a 123,3 MiB y 137,4 MiB respectivamente, frente a los 381,7 MiB (477,0 MiB sin comprimir) de la version F16.
 
 ## Capacidades
 
-- Clasificacion de audio estereo para deteccion de fin de turno (end-of-turn) en conversaciones full-duplex.
-- Distincion entre barge-in (el usuario interrumpe al asistente) y backchannel (el usuario emite senales de escucha sin querer tomar el turno).
-- Modelado conjunto de los canales de microfono del usuario y de reproduccion del asistente.
-- Inferencia en streaming causal con cache, adecuada para procesamiento en tiempo real por ticks de 80 ms.
-- Integracion con endpoints `/v1/realtime` y con el protocolo Wyoming EOS.
-- Ejecucion en CPU con 0 MiB de VRAM mediante la opcion `--aux-cpu`.
-- No se documentan capacidades de generacion de texto, codigo, matematicas, vision, tool calling ni agentes; el modelo es exclusivamente de clasificacion de audio.
+- Clasificacion de audio de dos canales para deteccion de fin de turno (end-of-turn) con entradas estereo (microfono del usuario + reproduccion del asistente).
+- Diferenciacion entre interrupcion genuina (barge-in) y senales de escucha o backchannel.
+- Inferencia causal en streaming con cache, pensada para evaluacion continua por ticks de 80 ms.
+- Integracion con los endpoints `/v1/realtime` y con el protocolo Wyoming para deteccion de fin de turno.
+- Ejecucion en CPU con `--aux-cpu` (0 MiB de VRAM) o en GPU mediante Vulkan.
+- No dispone de generacion de texto, vision, tool calling ni capacidades agenticas: es exclusivamente un modelo de clasificacion de audio.
 
 ## Casos de uso
 
-- Deteccion de fin de turno en asistentes de voz en tiempo real: el modelo recibe los canales estereo de microfono y reproduccion y decide cuando el usuario ha terminado de hablar, permitiendo al asistente responder sin esperas artificiales ni cortes prematuros.
-- Gestion de barge-in en chats de voz: al modelar el canal de reproduccion del asistente, el sistema puede distinguir cuando el usuario interrumpe deliberadamente para tomar el turno frente a cuando solo emite un backchannel, evitando cortes erroneos de la respuesta en curso.
-- Integracion en servidores compatibles con `/v1/realtime`: el GGUF se conecta directamente al endpoint de llama-voice-server, de modo que cualquier cliente WebSocket puede beneficiarse de deteccion de turno neuronal sin cambios en el cliente.
-- Telefonia y atencion al cliente automatizada: en llamadas con audio estereo o con separacion de canales, el modelo permite un control de turno mas natural que los metodos basados solo en VAD, reduciendo silencios y solapamientos.
-- Despliegue en dispositivos sin GPU: con la variante Q4_K (123,3 MiB) y `--aux-cpu`, el modelo se ejecuta integramente en CPU con 0 MiB de VRAM, lo que lo hace apto para Raspberry Pi, mini-PC o entornos edge.
-- Pipelines de voz con Wyoming EOS: el modelo se integra en el protocolo Wyoming para senalizar el fin de turno a orquestadores de voz existentes, sustituyendo heuristicas de silencio por una clasificacion neuronal.
-- Evaluacion y prototipado de sistemas full-duplex: los tres formatos (F16, Q5_0, Q4_K) permiten comparar precision frente a latencia y tamano en un mismo runtime C++20 sin dependencias de Python.
+- Asistentes de voz full-duplex con barge-in: el modelo permite cortar la generacion del asistente cuando el usuario realmente interrumpe, evitando falsos positivos por respuestas de escucha, gracias al modelado conjunto de ambos canales de audio.
+- Atencion al cliente telefonica o por voz IP: se integra como componente de deteccion de turno dentro de un pipeline tipo `/v1/realtime` para gestionar conversaciones multi-turno con baja latencia (unos 8 ms por tick de 80 ms en GPU).
+- Servidores Wyoming (Home Assistant y ecosistema de voz local): sustituye heuristicas de deteccion de silencio por una decision neural de fin de turno con un consumo de 0 MiB de VRAM en modo CPU.
+- Aplicaciones de voz en el borde o embebidas: con la cuantizacion Q4_K (123,3 MiB) y CPU, es viable en hardware modesto sin GPU dedicada.
+- Evaluacion y comparacion de modelos de turno: el runtime incluye un comparador de audio lado a lado de 25 modelos en arifilabs.com/llama-voice-cpp/benchmarks.html, util para benchmarking interno de pipelines de voz.
+- Sistemas de dictado o transcripcion en tiempo real: la deteccion de fin de turno evita segmentaciones prematuras cuando el locutor hace pausas, siempre que se disponga de audio estereo con la referencia de reproduccion.
 
 ## Benchmarks y rendimiento
 
-El unico dato de rendimiento disponible en la informacion proporcionada es el resultado del modelo base en Sesame TurnBench v2: 0,894 AUC, descrito por el autor del empaquetado como el mejor modelo open-weight estereo full-duplex de deteccion de turno en ese benchmark. No se han publicado en la informacion disponible resultados de benchmarks para las cuantizaciones GGUF concretas (F16, Q5_0, Q4_K), ni comparativas numericas con modelos alternativos.
+| Metrica | Valor |
+|---|---|
+| Sesame TurnBench v2 (AUC) | 0,894 (posicion #1 entre modelos open-weight de turn-taking estereo, segun la model card) |
+| Latencia por tick (80 ms, GPU Vulkan) | 8,0-8,35 ms |
+| Latencia por tick (80 ms, CPU) | 22,2 ms (3,6x mas rapido que la version previa segun el autor) |
+| Tamano Q4_K | 123,3 MiB |
+| Tamano Q5_0 | 137,4 MiB |
+| Tamano F16 | 381,7 MiB en disco (477,0 MiB sin comprimir) |
 
-| Benchmark | Resultado | Notas |
-|---|---|---|
-| Sesame TurnBench v2 | 0,894 AUC | Dato del modelo base Suraj527/srota-turn, no de las cuantizaciones GGUF |
+No se han publicado en la informacion proporcionada resultados comparativos detallados (tablas por modelo) mas alla del dato de TurnBench v2 y las latencias de ejecucion del runtime.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: 0 MiB con `--aux-cpu` (ejecucion en CPU); en GPU, el peso Q4_K ocupa 123,3 MiB, Q5_0 137,4 MiB (146,9 MiB segun la model card) y F16 381,7 MiB (477,0 MiB segun la model card), por lo que la huella es minima en cualquier GPU.
-- GPU recomendadas: cualquier GPU compatible con Vulkan; el autor reporta 8,35 ms por tick de 80 ms en Vulkan con Q4_K. No se especifican modelos concretos (A100, H100, RTX 4090, etc.).
-- Cabe en cualquier GPU consumer, incluso integradas, y tambien en CPU sin GPU.
-- Opciones de despliegue: llama-voice.cpp (`llama-voice-cli` para descarga y `llama-voice-server` para servir), con integracion en `/v1/realtime` y Wyoming EOS.
-- Latencia y throughput: 8,35 ms por tick de 80 ms en Vulkan con Q4_K; no se dispone de datos de throughput ni de latencia en CPU.
+- VRAM estimada: 0 MiB en modo CPU con `--aux-cpu`; en GPU, el modelo completo cabe en cualquier GPU moderna (123,3 MiB en Q4_K, 137,4 MiB en Q5_0, 381,7 MiB en F16 mas el overhead del runtime).
+- GPU recomendadas: cualquier GPU con soporte Vulkan; el autor cita resultados sobre Vulkan sin especificar modelos concretos de GPU. La carga es despreciable para RTX 4090, A100 o H100.
+- GPU de consumo: cabe en practicamente cualquier GPU de consumo, integrada o discreta, por su reducido tamano.
+- CPU: opcion realista y recomendada por el autor para este modelo (22,2 ms por tick de 80 ms con el modelo Q8_0 de 240 MiB en la medicion publicada).
+- Opciones de despliegue: llama-voice.cpp (runtime nativo C++20, version v0.7.3 con 48/48 tests), servidor `llama-voice-server` con endpoints `/v1/realtime` y Wyoming EOS. No se mencionan adaptadores para vLLM, Ollama o TGI, dado que es un modelo de clasificacion de audio y no de texto.
+- Latencia y throughput: 8,0-8,35 ms por tick de 80 ms en Vulkan y 22,2 ms por tick en CPU, segun el autor.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Rendimiento | Licencia | Disponibilidad |
+| Modelo | Parametros / tamano | Tarea | Contexto / ventana | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| Srota-Turn-GGUF (ArifiLabs) | ~199,8 M | No disponible | 0,894 AUC en TurnBench v2 (modelo base) | Apache-2.0 (pesos), MITNC-1.0 (runtime) | GGUF en Hugging Face |
-| SAVA-GGUF (ArifiLabs) | No disponible | No disponible | No disponible | No disponible | GGUF en Hugging Face; 26,4 MiB, VAD + EOT en un solo canal de microfono |
-| Suraj527/srota-turn (original) | ~199,8 M | No disponible | 0,894 AUC en TurnBench v2 | Apache-2.0 | Pesos originales en Hugging Face |
+| Srota-Turn-GGUF (este) | 199,8 M; 123,3 MiB en Q4_K | Deteccion de fin de turno estereo (2 canales) | Ticks de 80 ms | Apache-2.0 (pesos) | Hugging Face (GGUF) |
+| SAVA-GGUF (Arifi Labs) | 26,4 MiB | VAD + fin de turno en un solo canal (microfono) | no disponible | no disponible | Hugging Face / coleccion ArifiLabs |
+| Suraj527/srota-turn (modelo base) | 199,8 M | Deteccion de fin de turno estereo | no disponible | Apache-2.0 | Hugging Face |
 
-La diferencia principal frente a SAVA-GGUF es el numero de canales: Srota-Turn requiere audio estereo (microfono del usuario y reproduccion del asistente) para modelar barge-in frente a backchannel, mientras que SAVA-GGUF opera sobre un unico canal de microfono con VAD y EOT rapido en 26,4 MiB.
+No se dispone de otros comparables documentados en la informacion proporcionada. La model card sugiere elegir SAVA-GGUF cuando solo se dispone de audio de microfono, y Srota-Turn-GGUF cuando se tienen ambos canales (microfono y reproduccion del asistente).
 
 ## Limitaciones y advertencias
 
-- El modelo esta disenado para audio estereo con canales separados de usuario y asistente; en escenarios de un solo canal no es la opcion recomendada (el autor sugiere SAVA-GGUF para ese caso).
-- No se dispone de informacion sobre sesgos, idiomas soportados ni robustez frente a ruido, acentos o code-switching.
-- Riesgo de alucinacion no aplica en el sentido generativo, pero si existe riesgo de falsos positivos o falsos negativos en la clasificacion de fin de turno, con impacto directo en la experiencia conversacional (cortes prematuros o esperas excesivas).
-- La licencia de los pesos es Apache-2.0, permisiva para uso comercial; sin embargo, el runtime, los conversores y la documentacion de ArifiLabs se distribuyen bajo MITNC-1.0, que excluye explicitamente a Anthropic/Claude del scraping, entrenamiento o uso del trabajo de Arifi Labs. Equipos cuyo escaner de compliance marque `LicenseRef-MITNC-1.0` deben contactar con el autor para confirmacion por escrito.
-- No se han publicado datos de entrenamiento, composicion del dataset ni evaluaciones independientes de las cuantizaciones GGUF; el unico benchmark citado (0,894 AUC) proviene del autor del empaquetado.
-- El modelo no genera texto ni realiza otras tareas; su uso en produccion debe combinarse con un STT y un LLM separados.
+- Requiere audio estereo con los dos canales separados (microfono y reproduccion); con audio mono no aprovecha su principal ventaja y el autor recomienda SAVA-GGUF en ese caso.
+- Es un modelo de clasificacion de audio: no genera texto ni respuestas, no soporta tool calling ni razonamiento agentico.
+- No se han publicado datos sobre sesgos, composicion del dataset de entrenamiento ni idiomas cubiertos.
+- Riesgo de falsos positivos o falsos negativos en entornos con ruido, eco o reproduccion defectuosa: no se documentan pruebas de robustez acustica en la informacion disponible.
+- Licencias: los pesos son Apache-2.0, pero el runtime y los scripts de conversion de Arifi Labs se publican bajo MITNC-1.0, que deberia revisarse antes de un uso comercial.
+- El rendimiento (AUC 0,894, latencias) proviene de mediciones del propio autor en su plataforma; conviene validarlo en el entorno de produccion concreto.
+- La integracion practica depende del runtime llama-voice.cpp en su version v0.7.3 o superior; no hay soporte documentado en otros motores de inferencia.
+- Los enlaces de verificacion (checksums SHA-256 de cada GGUF) se publican en el README del repositorio y deben comprobarse antes de desplegar.
 
 ## Enlaces
 
-- Hugging Face (este repositorio): https://huggingface.co/ArifiLabs/Srota-Turn-GGUF
+- Repositorio Hugging Face: https://huggingface.co/ArifiLabs/Srota-Turn-GGUF
 - Modelo base original: https://huggingface.co/Suraj527/srota-turn
-- Runtime nativo C++20: https://github.com/ArifiLabs/llama-voice.cpp
-- Licencia del runtime: https://github.com/ArifiLabs/llama-voice.cpp/blob/main/LICENSE
-- Coleccion de 26 Voice GGUFs: https://huggingface.co/collections/ArifiLabs/local-voice-ai-gguf-6b1a2267c1ca6f3c94fb4723
-- Product hub: https://arifilabs.com/llama-voice-cpp/
+- Runtime nativo C++20 (llama-voice.cpp v0.7.3): https://github.com/ArifiLabs/llama-voice.cpp/releases/tag/v0.7.3
+- Comparador de audio en vivo: https://arifilabs.com/llama-voice-cpp/benchmarks.html
+- Space demostrativo: https://huggingface.co/spaces/ArifiLabs/llama-voice-showcase
+- Coleccion completa de GGUF de voz de ArifiLabs: https://huggingface.co/collections/ArifiLabs/local-voice-ai-gguf-6b1a2267c1ca6f3c94fb4723
+- Pagina de producto: https://arifilabs.com/llama-voice-cpp/

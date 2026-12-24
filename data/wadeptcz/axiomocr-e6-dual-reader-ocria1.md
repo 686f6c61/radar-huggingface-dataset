@@ -2,108 +2,105 @@
 
 ## Resumen
 
-AxiomOCR E6 es la variante "dual-reader" de la familia AxiomOCR, una tubería de OCR y extracción de campos para documentos financieros taiwaneses (facturas, recibos, comprobantes de gastos) desarrollada por el usuario independiente WadePTCZ. El modelo combina dos lectores: por un lado la cadena E4/E5, basada en PaddleOCR (detección PP-OCRv6_medium_det, reconocimiento PP-OCRv6_medium_rec y ch_RepSVTR_rec), análisis de layout, CTC con conjunto de caracteres restringido y un solver de restricciones de dominio; por otro, OCRia-1, un VLM de documentos de 4B parámetros derivado de Qwen3.5-4B, que actúa como segundo lector de la página completa en formato Markdown.
+AxiomOCR-E6-dual-reader-ocria1 es el componente E6 de la familia AxiomOCR, un pipeline de OCR y extraccion de campos clave para documentos taiwane historicosis (facturas, recibos y comprobantes de gasto), desarrollado por WadePTCZ. El modelo implementa una estrategia de "doble lector": combina el pipeline OCR clasico de PaddleOCR (etapas E4/E5, con deteccion de texto PP-OCRv6_medium_det y los reconocedores PP-OCRv6_medium_rec y ch_RepSVTR_rec) con OCRia-1, un VLM de documentos de 4B parametros, como segundo lector y juez por campo.
 
-La fusión se realiza campo a campo: cuando ambos lectores coinciden, el valor se acepta; cuando discrepan, se aplican reglas de fusión definidas en `fusion_params.json` junto con las restricciones de dominio. La transcripción completa de OCRia-1 sirve además para recuperar campos que las cajas de detección no capturaron. Es el único método de la familia AxiomOCR que emplea un VLM, y requiere una GPU NVIDIA con aproximadamente 10,5 GB de memoria.
+Su relevancia practica reside en que el segundo lector solo se invoca para fusionar y desambiguar resultados campo a campo segun reglas declaradas en `fusion_params.json`; el autor documenta que en el conjunto de desarrollo de 10 documentos taiwaneses (182 campos) la fusion E6 alcanza el 96,7 % de acierto y el 98,4 % con la capa de conocimiento, frente al 82,4 % de OCRia-1 en solitario. No obstante, en un segundo lote de 37 documentos no vistos el rendimiento de los campos de reembolso baja al 56,8 %, muy cerca del 57,1 % de E4 sin VLM.
 
-El modelo es relevante porque ejemplifica un patrón híbrido pragmático: usar OCR determinista y barato como lector principal, y reservar el VLM para desempatar y cubrir huecos, en lugar de confiar toda la extracción a un modelo generativo. El repositorio ocupa 10,5 GB, se publicó en diciembre de 2026 y depende explícitamente de E4 y E5, que deben descargarse por separado.
+Se distribuye como un repositorio de 10,5 GB con 36 archivos, requiere GPU NVIDIA (unos 10,5 GB de memoria) y depende obligatoriamente de los repositorios E4 y E5 del mismo autor. La licencia es `ocria-1-license`, una version modificada de OpenRAIL-M que restringe el uso comercial a organizaciones con ingresos anuales superiores a 2 millones de dolares.
 
-## Especificaciones técnicas
+## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Híbrida: PaddleOCR (LCNetV4 + RepLKFPN + DB head para detección; SVTR/CTC para reconocimiento) más VLM de documentos OCRia-1 (transformer, base Qwen3.5-4B) |
-| Parametros totales | No disponible como cifra agregada; componentes conocidos: detector PP-OCRv6_medium_det 15,5M; OCRia-1 4B |
-| Parametros activos | No aplica (no es MoE) |
-| Longitud de contexto | No disponible para OCRia-1 en la información proporcionada |
-| Tipos de cuantizacion | No disponible (los pesos se distribuyen en safetensors sin cuantización declarada) |
-| Idiomas soportados | Chino (zh) e inglés (en); dominio específico de documentos taiwaneses |
-| Licencia | OCRia-1 License (modificación de OpenRAIL-M) para el VLM; Apache-2.0 para los modelos PaddleOCR; parámetros propios del proyecto sin licencia seleccionada |
-| Formato de pesos | safetensors (incluye `SHA256SUMS.txt` por carpeta para verificación) |
+| Arquitectura | Pipeline hibrido: detector y reconocedores PaddleOCR (LCNet y CTC) mas VLM de documentos OCRia-1 (base Qwen/Qwen3.5-4B) |
+| Parametros totales | No disponible para el pipeline completo; OCRia-1 declara 4B |
+| Parametros activos | No disponible |
+| Longitud de contexto | No disponible |
+| Tipos de cuantizacion | No disponible (el autor menciona decodificacion sin compilar para Windows sin Triton, pero no lista cuantizaciones) |
+| Idiomas soportados | zh, en |
+| Licencia | ocria-1-license (modificada de OpenRAIL-M); otro en la model card |
+| Formato de pesos | safetensors, compatible con PaddleOCR y el framework del repositorio |
 
 ## Arquitectura y entrenamiento
 
-La tubería E6 no es un modelo único entrenado de extremo a extremo, sino un ensamblaje de componentes congelados. El lector A es la cadena E4/E5: detección de texto con PP-OCRv6_medium_det (15,5M parámetros, backbone LCNetV4 con RepLKFPN y cabeza DB), reconocimiento con PP-OCRv6_medium_rec y un segundo reconocedor ch_RepSVTR_rec usado para generar candidatos adicionales en campos de tipo fecha. Sobre esa base se aplican análisis de layout, OCR multi-pista, CTC con conjunto de caracteres restringido, un solver de restricciones de dominio y una capa de conocimiento alimentada por el registro fiscal público taiwanés (`registry.sqlite`). E5 añade un modelo decisor H2O-Lightning-4B que solo elige entre candidatos ya generados.
+AxiomOCR-E6 no es un modelo unico entrenado de extremo a extremo, sino una combinacion de pesos preentrenados oficiales sin modificar. La rama A (E1 a E4) ejecuta PaddleOCR: PP-OCRv6_medium_det para deteccion de texto, PP-OCRv6_medium_rec como reconocedor CTC principal y ch_RepSVTR_rec como segundo reconocedor para campos de fecha. Sobre esa salida se aplican un analisis de layout, OCR multitrack, reconocimiento CTC con conjunto de caracteres restringido, un solucionador de restricciones de dominio y una capa de conocimiento (incluida una base de datos de registro fiscal taiwanes en SQLite). La rama B es OCRia-1 (llamaindex/OCRia-1, construitido sobre Qwen/Qwen3.5-4B), que relee la pagina completa en Markdown y actua como arbitro por campo; las reglas de fusion en `fusion_params.json` deciden que valor prevalece cuando ambos lectores discrepan, y la transcripcion de pagina completa se usa para recuperar campos sin caja detectada.
 
-El lector B y el árbitro C son OCRia-1, un VLM de documentos de 4B parámetros construido sobre Qwen3.5-4B y publicado por LlamaIndex. OCRia-1 relee recortes campo a campo (lector B) y transcribe la página completa en Markdown (árbitro C); esa transcripción completa se usa para recuperar campos sin caja detectada. Los pesos de terceros se redistribuyen sin modificar, tal como los publican sus autores. No se especifican en la información disponible el volumen de tokens de entrenamiento, la composición del dataset ni si hubo RLHF o DPO en OCRia-1; los parámetros propios del proyecto (JSON de compuertas, parámetros del solver, ranker `.pkl`, modelo LiLT de nombres de comercio) fueron ajustados por el autor y no se detalla su procedimiento.
+No se documenta un entrenamiento propio relevante en la informacion disponible. El autor indica que sus parametros propios (JSON de puerta, parametros del solucionador, ranker `.pkl` y un modelo LiLT de nombres de tienda) son de su propiedad y no tienen licencia elegida. Tampoco se especifican tokens de entrenamiento, composicion del dataset ni tecnicas de RLHF/DPO. La innovacion principal es el enrutado selectivo: la puerta decide cuando invocar al VLM (un paso caro de unos 31 segundos por pagina en Windows sin Triton), y el postprocesado de `webapp/vlm_reader.py` trunca repeticiones degeneradas de la transcripcion (detiene tras 8 repeticiones y conserva un solo bloque a partir de 4).
 
 ## Capacidades
 
-- OCR de página completa sobre imágenes y PDF (una imagen por página) con salida de líneas, cajas y puntuaciones de confianza.
-- Extracción de campos clave (KIE) para facturas, recibos y comprobantes: fecha, total, vendedor, número de registro fiscal y otros slots definidos en el esquema.
-- Fusión de dos lectores con reglas por campo y verificación de restricciones de dominio.
-- Recuperación de campos no detectados mediante la transcripción Markdown del VLM.
-- Detección y lectura de casillas (checkboxes) y códigos QR de factura electrónica, como salidas opcionales.
-- Re-escalado automático de páginas con texto pequeño, reutilizado por el lector VLM.
-- Salida JSON unificada y estable entre E1 y E6, con valores por sistema en las siete claves `E1`, `E1b`, `E2`, `E3`, `E4`, `E5`, `E6`.
-- Soporte de ejecución en Windows sin Triton (decodificación no compilada, misma salida, aproximadamente el doble de lenta).
-- No se documentan capacidades de tool calling, razonamiento multi-paso genérico ni audio.
+- Deteccion y reconocimiento OCR de texto en chino y ingles sobre imagenes y PDF.
+- Extraccion de campos clave para facturas, recibos y comprobantes taiwaneses: fecha, total, vendedor,numero de identificacion fiscal, articulos y pares relacionados.
+- Fusion por campo entre dos lectores (PaddleOCR y OCRia-1) con reglas y marcadores de confianza.
+- Limpieza de campos mediante solucionador de restricciones y capa de conocimiento (registro de empresas taiwanes).
+- Lectura de marcas de verificacion (checkboxes) y codigos QR de facturas electronicas (e-invoice QR) como salidas opcionales.
+- Transcripcion de pagina completa en Markdown a traves de OCRia-1 para recuperar campos sin deteccion.
+- Procesamiento por lotes de PDF multipagina (cada pagina se convierte en una imagen).
+- Escalado automatico de paginas cuando el texto es demasiado pequeno, reutilizado tambien por la rama VLM.
+- Salida JSON unificada con estructura comun para E1-E6.
+- No se documenta soporte de tool calling, agentes, razonamiento de multiples pasos ni capacidad conversacional.
 
 ## Casos de uso
 
-- Automatización de contabilidad de gastos: procesar lotes de recibos y facturas taiwanesas y emitir el JSON con los slots normalizados (fecha, total, vendedor, registro fiscal) para su ingesta directa en el ERP; la fusión de lectores reduce errores en campos numéricos críticos.
-- Verificación de comprobantes de reembolso: usar la doble lectura para contrastar el importe y la fecha declarados por el empleado contra el documento, aceptando el valor solo cuando ambos lectores coinciden.
-- Digitalización de archivos históricos en PDF: la transcripción Markdown de OCRia-1 recupera texto de documentos con maquetación degradada donde la detección por cajas falla.
-- Auditoría fiscal interna: la capa de conocimiento con el registro público de contribuyentes permite validar que el número de registro del vendedor existe y coincide con la razón social extraída.
-- Extracción de datos para conciliación bancaria: los campos estructurados por página facilitan el emparejamiento entre recibos y movimientos, con marcas de restricción (`flags`) para revisión manual.
-- Investigación sobre ensembles OCR-VLM: el repositorio expone los resultados por sistema en cada campo, lo que permite medir la contribución marginal del VLM frente a la cadena determinista en un conjunto propio.
-- Despliegue local en estación de trabajo con GPU: la demo web (`python webapp/app.py`) permite subir imágenes o PDF y comparar los siete métodos sobre el mismo documento sin infraestructura en la nube.
+- Gestion de gastos corporativos en Taiwan: el pipeline extrae fecha, total, vendedor y numero de identificacion fiscal de recibos y facturas y produce JSON estructurado; la fusion E6 aporta arbitraje en campos dudosos y la recuperacion de campos sin caja.
+- Digitalizacion de archivos PDF de reembolso: el pipeline acepta PDF multipagina, convierte cada pagina a imagen y ejecuta la deteccion, el OCR y la fusion de forma automatica.
+- Preparacion de declaraciones fiscales: la capa de conocimiento de E4, usando el registro fiscal de Taiwan, valida nombres y numeros de identificacion de empresa; E6 refuerza la seleccion del valor correcto.
+- Verificacion de facturas electronicas: la salida opcional `einvoice_qr` permite leer QR de facturas electrronicas y contrastar los datos leidos con el texto impreso.
+- Auditoria interna de gastos: la estructura `flags`, `gate` y los valores por sistema (`E1` a `E6`) permiten a un auditor ver que lector produjo cada campo y que restricciones fallaron.
+- Extraccion de nombres de comercios mediante el modelo LiLT del ecosistema AxiomOCR incluido en E4, util para normalizar el vendedor en libros de gastos.
+- Integracion en backend Python o web: la API `Pipeline.process_page` y `fuse_page` permite exponer un servicio local con `webapp/app.py`, aunque el autor no documenta un endpoint de produccion de alta concurrencia.
 
 ## Benchmarks y rendimiento
 
-Los únicos resultados publicados en la información disponible corresponden al conjunto de desarrollo de 10 documentos del "師大" (182 campos):
+| Conjunto | Metrica | AxiomOCR E6 | Referencia |
+|---|---|---|---|
+| Conjunto de desarrollo, 10 documentos taiwaneses (182 campos) | Acierto de campo | 96,7 % | OCRia-1 solo: 82,4 % |
+| Conjunto de desarrollo, con capa de conocimiento | Acierto de campo | 98,4 % | No disponible |
+| Lote de 37 documentos taiwaneses no vistos | Acierto en campos de reembolso | 56,8 % | E4: 57,1 % |
 
-| Sistema | Precisión de campo (dev, 182 campos) |
-|---|---|
-| OCRia-1 aislado | 82,4 % |
-| E6 (fusión dual-reader) | 96,7 % |
-| E6 + capa de conocimiento | 98,4 % |
-
-No se han publicado resultados de benchmarks estándar (MMLU, HumanEval, GSM8K) ni métricas sobre conjunto de test en la información disponible. El autor indica que los conjuntos de desarrollo y test están etiquetados como tales en `findings.md` del repositorio de GitHub.
+No se han publicado resultados de benchmarks en la informacion disponible (MMLU, HumanEval, GSM8K y similares no aparecen en la model card). Los datos anteriores son evaluaciones propias del autor no estandarizadas; el proprio recuerda que en documentos desconocidos no se ha medido efecto real de E6 frente a E4, y el rendimiento cae a unos 31 segundos por pagina en Windows sin Triton.
 
 ## Requisitos de hardware
 
-- VRAM estimada: aproximadamente 10,5 GB para ejecutar la tubería completa con el VLM en GPU NVIDIA.
-- GPU recomendadas: no se especifican modelos concretos; por capacidad de memoria, encajan RTX 4090 (24 GB), RTX 3090 (24 GB), A100 y H100.
-- GPU de consumo: sí cabe en tarjetas con 12 GB o más, aunque el margen sobre 10,5 GB es ajustado; no se documenta funcionamiento en GPU de 8 GB.
-- Despliegue: aplicación web propia incluida (`webapp/app.py`, por defecto en `http://127.0.0.1:8000/demo`), API Python mediante `Pipeline` y `fuse_page`, y descarga de pesos con `hf download`. No se documenta integración con vLLM, llama.cpp, Ollama ni TGI.
-- Latencia: en el caso patológico documentado (transcripción de OCRia-1 con repetición en bucle, 478 campos), E6 tarda aproximadamente 5 minutos por página. No se publican cifras de throughput ni latencia típica.
-- En Windows sin Triton, la decodificación no compilada duplica aproximadamente el tiempo de ejecución con resultados idénticos.
+- VRAM estimada: el autor indica que E6 "necesita GPU NVIDIA (aproximadamente 10,5 GB)". No se dan cifras por cuantizacion porque no se listan cuantizaciones de OCRia-1 ni del resto de componentes.
+- GPU recomendadas: no disponible de forma explicita; dado el requisito de memoria, encajan tarjetas con al menos 12 GB y soporte para PaddleOCR y el backend del VLM, como RTX 3080/3090/4090, RTX 4080, A100 o H100. No se especifica una lista oficial.
+- Cabe en GPU de consumo: probablemente si en RTX 4090 (24 GB) y RTX 3090 (24 GB), que superan ampliamente los 10,5 GB indicados; en tarjetas de 12 GB no se documenta margen suficiente.
+- Despliegue: el repositorio oficial usa Python con PaddleOCR, FastAPI (`webapp/app.py`) y el script de descarga `hf download`; tambien se mencionan Triton para acelerar la decodificacion (en Windows sin Triton la decodificacion no se compila y cada pagina tarda unos 31 segundos). No se documenta soporte para vLLM, llama.cpp, Ollama ni TGI.
+- Latencia y rendimiento: aproximadamente 31 segundos por pagina en Windows sin Triton; no se publican throughput ni latencias por GPU concreta.
+- Almacenamiento: 10,5 GB del repositorio E6 mas los repositorios E4 y E5 obligatorios.
 
 ## Comparativa con modelos similares
 
-| Modelo | Tipo | Parámetros | Contexto | Enfoque | Licencia |
-|---|---|---|---|---|---|
-| AxiomOCR E6 | Ensamble OCR + VLM | 4B (VLM) + componentes PaddleOCR | No disponible | Doble lector con fusión por campo | Mixta: OCRia-1 License, Apache-2.0, parámetros propios sin licencia |
-| AxiomOCR E4 | Cadena OCR determinista | Componentes PaddleOCR | No disponible | Solver de restricciones sin VLM | Apache-2.0 (componentes) |
-| AxiomOCR E5 | OCR + decisor | 4B (decisor) + PaddleOCR | No disponible | Decisor que elige entre candidatos | Mixta |
-| OCRia-1 (LlamaIndex) | VLM de documentos | 4B | No disponible | Transcripción de página a Markdown | OCRia-1 License (OpenRAIL-M modificada) |
+| Aspecto | AxiomOCR-E6-dual-reader-ocria1 | llamaindex/OCRia-1 | PaddleOCR (PP-OCRv6_medium) |
+|---|---|---|---|
+| Tipo | Pipeline OCR + VLM de documentos | VLM de documentos | OCR clasico |
+| Parametros | 4B en el VLM mas modelos OCR | 4B | No disponible |
+| Contexto | No disponible | No disponible | No disponible |
+| Evaluacion documentada | 96,7 % en 182 campos de desarrollo; 56,8 % en 37 documentos no vistos | 82,4 % en el mismo conjunto de desarrollo | No disponible |
+| Licencia | ocria-1-license (restricciones de uso) | OCRia-1 License | Apache-2.0 |
+| Disponibilidad | Hugging Face, 36 archivos, depende de E4 y E5 | Hugging Face | Hugging Face |
 
-No se dispone de datos de benchmarks comparativos frente a otros sistemas OCR comerciales o de código abierto en la información proporcionada.
+La alternativa natural es ejecutar OCRia-1 directamente como VLM de documentos: es mas sencilla de instalar pero rinde menos en el conjunto de desarrollo del autor. PaddleOCR por si solo es Apache-2.0 y mas ligero, pero no ofrece extraccion de campos ni fusion. No se han aportado comparaciones con otros VLM de documentos (por ejemplo, modelos OCR de 2B-4B de otros laboratorios) en la informacion disponible.
 
 ## Limitaciones y advertencias
 
-- Sesgos: no documentados por el autor; el dominio se limita a documentos taiwaneses, lo que puede introducir sesgos de formato y de distribución geográfica.
-- Alucinación y repetición: OCRia-1 puede entrar en bucles repetitivos en la transcripción completa; el caso documentado (comprobante de tren de alta velocidad) repitió una misma línea 350 veces, generó 478 campos y elevó el tiempo de proceso a unos 5 minutos. La corrección por truncado de repeticiones está pendiente.
-- Idioma: solo chino e inglés; no hay soporte declarado para castellano ni otras lenguas.
-- Licencia restrictiva: la OCRia-1 License impide el uso, salvo uso personal o de investigación, a organizaciones con ingresos anuales superiores a 2 millones de dólares en el año anterior, y prohíbe usos competitivos con el licenciante fuera de investigación. Cualquier uso comercial debe revisarse contra el texto completo en `OCRia-1/LICENSE`.
-- Los parámetros propios del proyecto (compuertas, solver, ranker, modelo LiLT) no tienen licencia seleccionada; el autor se reserva los derechos.
-- Seguridad: los archivos `.pkl` son pickles de scikit-learn y solo deben cargarse desde fuentes de confianza.
-- Dependencia de terceros: requiere descargar E4 y E5 por separado y copiar `registry.sqlite`, `kie_ranker.pkl` y `webapp_data` a la carpeta de la aplicación; una instalación incompleta rompe la tubería.
-- Rendimiento en Windows sin Triton: aproximadamente el doble de lento, aunque con resultados idénticos.
-- Validación limitada: las métricas publicadas proceden de un conjunto de desarrollo de 10 documentos; no hay resultados de test independientes en la información disponible.
+- Sesgos y errores de alucinacion: al usar un VLM como segundo lector, OCRia-1 puede generar transcripciones repetitivas o campos falsos; el autor documento un caso en que los falsos campos pasaron de 357 a 9 tras corregir la degradacion de repeticiones.
+- Rendimiento real limitado: en 37 documentos taiwaneses no vistos el acierto en campos de reembolso es del 56,8 %, casi identico al 57,1 % de E4 sin VLM; el propio autor reconoce que en documentos desconocidos no se ha medido efecto real de E6.
+- Dependencias y despliegue: E6 requiere los repositorios E4 y E5; ademas, el rendimiento se degrada notablemente en Windows sin Triton (unos 31 segundos por pagina).
+- Restricciones de licencia fuertes: la OCRia-1 License (modificada de OpenRAIL-M) impide el uso, salvo fines personales o de investigacion, a organizaciones con ingresos anuales superiores a 2 millones de dolares y prohibe servicios competidores; el repositorio incluye la licencia original y el descargador queda vinculado a ella.
+- Parametros propios sin licencia definida: los JSON de puerta, parametros del solucionador, rankers `.pkl` y el modelo LiLT no tienen licencia elegida; ademas `.pkl` es un archivo de pickle de scikit-learn y solo debe cargarse si se confia en el origen.
+- Cobertura linguistico y de dominio: solo chino e ingles, orientado a documentos taiwaneses; no hay evidencia de funcionamiento en otros formatos o paises.
+- Metodologia de evaluacion limitada: los conjuntos son pequenos (10 y 37 documentos), no hay benchmarks publicados (MMLU, etc.) y las cifras son autorreportadas.
+- No se documentan capacidades de cuantizacion, despliegue en vLLM o llama.cpp, ni latencias por GPU, lo que dificulta planificar capacidades de produccion.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/WadePTCZ/AxiomOCR-E6-dual-reader-ocria1
-- Repositorio de código: https://github.com/wadePTCZ/AxiomOCR
-- Modelo E4 (dependencia): https://huggingface.co/WadePTCZ/AxiomOCR-E4-constraint-solver
-- Modelo E5 (dependencia): https://huggingface.co/WadePTCZ/AxiomOCR-E5-decider-h2o-lightning-4b
-- Modelo E1: https://huggingface.co/WadePTCZ/AxiomOCR-E1-fullpage-ocr
-- Modelo E1b: https://huggingface.co/WadePTCZ/AxiomOCR-E1b-roi-rec-once
-- Modelo E2: https://huggingface.co/WadePTCZ/AxiomOCR-E2-tta-multitrack-vote
-- Modelo E3: https://huggingface.co/WadePTCZ/AxiomOCR-E3-charset-ctc-nbest
-- OCRia-1 (LlamaIndex): https://huggingface.co/llamaindex/OCRia-1
-- Licencia OCRia-1: https://huggingface.co/WadePTCZ/AxiomOCR-E6-dual-reader-ocria1/blob/main/OCRia-1/LICENSE
-- Modelos PaddleOCR: https://huggingface.co/PaddlePaddle
-- Detector PP-OCRv6_medium_det: https://huggingface.co/PaddlePaddle/PP-OCRv6_medium_det
+- Repositorio de codigo: https://github.com/wadePTCZ/AxiomOCR
+- Licencia OCRia-1 incluida: https://huggingface.co/WadePTCZ/AxiomOCR-E6-dual-reader-ocria1/blob/main/OCRia-1/LICENSE
+- Repositorio dependiente E4: https://huggingface.co/WadePTCZ/AxiomOCR-E4-constraint-solver
+- Repositorio dependiente E5: https://huggingface.co/WadePTCZ/AxiomOCR-E5-decider-h2o-lightning-4b
+- Variantes E1 a E3: https://huggingface.co/WadePTCZ/AxiomOCR-E1-fullpage-ocr , https://huggingface.co/WadePTCZ/AxiomOCR-E1b-roi-rec-once , https://huggingface.co/WadePTCZ/AxiomOCR-E2-tta-multitrack-vote , https://huggingface.co/WadePTCZ/AxiomOCR-E3-charset-ctc-nbest
+- OCRia-1 original: https://huggingface.co/llamaindex/OCRia-1
+- Modelos base PaddleOCR: https://huggingface.co/PaddlePaddle/PP-OCRv6_medium_det , https://huggingface.co/PaddlePaddle/PP-OCRv6_medium_rec , https://huggingface.co/PaddlePaddle/ch_RepSVTR_rec
+- Familia PaddleOCR en Hugging Face: https://huggingface.co/PaddlePaddle

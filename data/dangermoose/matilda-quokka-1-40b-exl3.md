@@ -2,103 +2,121 @@
 
 ## Resumen
 
-Matilda-Quokka-1-40B-EXL3 es una cuantización en formato EXL3 (ExLlamaV3) del modelo multimodal Maincode/Matilda-Quokka-1-40B, publicada por el usuario dangermoose. El modelo original es un modelo de 40B de parámetros con capacidad de visión (pipeline `image-text-to-text`), y esta versión lo comprime a 5,0 bits por peso (bpw) con un codebook `mul1` y `head_bits=16`, reduciendo el tamaño a 28 GiB en la rama principal `main`.
+Matilda-Quokka-1-40B-EXL3 es una cuantizacion EXL3 de 5 bits por peso (bpw) del modelo multimodal Maincode/Matilda-Quokka-1-40B, creada por el usuario dangermoose con ExLlamaV3 (version 1.6.7.post1) y una calibracion de 120 x 2048. El resultado es un checkpoint de unos 28 GiB (la rama `main` a 5,0 bpw) que conserva intactos el tower de vision nativo en BF16 y el adaptador `relay` en FP32, lo que permite servir un modelo de 40B con entrada imagen-texto y salida de texto en GPUs de gama profesional con un coste de memoria muy contenido.
 
-La cuantización preserva en precisión completa (BF16) la torre de visión nativa (`model.visual.*`) y el adaptador de unión en FP32 (`model.relay`), lo que permite mantener capacidades multimodales con una fidelidad medida de 0,00691 nats de KL en texto generado por el asistente y un 97,14% de acuerdo Top-1 frente al modelo BF16 original. Existe también una rama alternativa de 4,5 bpw (25 GiB) con mayor degradación (0,01105 nats de KL, 96,48% Top-1).
+El problema que resuelve es el de servir el modelo base en infraestructura de produccion sin renunciar a la fidelidad respecto al BF16 original: segun las mediciones del autor frente al BF16 de Hugging Face, la rama 5,0 bpw presenta una divergencia KL (solo texto del asistente) de 0,00691 nats con un 97,14 % de coincidencia en top-1, mientras que la rama 4,5 bpw sube a 0,01105 nats y un 96,48 %. Ademas, el repo incluye recetas de despliegue sobre NVIDIA HyperFlare con decodificacion especulativa (companero DFlash 2) y cifras de rendimiento en Blackwell PRO 6000.
 
-El interés de esta ficha radica en que documenta una receta de cuantización multimodal con métricas de fidelidad verificables y un stack de servicio específico (NVIDIA HyperFlare, FlashInfer, decodificación especulativa con un drafter DFlash2), orientado a despliegues en GPU Blackwell PRO 6000. La licencia es Apache 2.0.
+Es relevante ahora porque el autor publica metricas de fidelidad de cuantizacion medibles, un stack de serving reproducible y resultados de throughput con vision siempre activada (hasta 431,5 tok/s en codigo con TP4), lo que facilita evaluar si la cuantizacion es apta para cargas de produccion. El modelo se publica bajo licencia Apache 2.0 y el repo suma 55,8 GB.
 
-## Especificaciones técnicas
+## Especificaciones tecnicas
 
-| Parámetro | Valor |
+| Parametro | Valor |
 |---|---|
-| Arquitectura | no disponible (modelo multimodal con torre de visión y adaptador `relay`) |
-| Parámetros totales | 14.482.236.912 (según metadatos del Hub); el nombre indica 40B, discrepancia no aclarada en la información disponible |
-| Parámetros activos | no disponible (no se indica que sea MoE) |
-| Longitud de contexto | no disponible |
-| Tipos de cuantización | EXL3 5,0 bpw (rama `main`, 28 GiB) y 4,5 bpw (rama `4.5bpw`, 25 GiB); codebook `mul1`, `head_bits=16`; torre de visión en BF16 y adaptador `relay` en FP32 |
+| Arquitectura | no disponible (modelo base multimodal con vision tower y adaptador denominado `relay`; cuantizacion EXL3 con codebook `mul1`) |
+| Parametros totales | 14.482.236.912 segun metadatos del Hub; el nombre y la model card indican un modelo base de 40B |
+| Parametros activos | no disponible |
+| Longitud de contexto | no disponible (la model card cita evaluacion con ventana de 200k + 8k en los benchmarks de serving) |
+| Tipos de cuantizacion | EXL3: rama `main` a 5,0 bpw (28 GiB) y rama `4.5bpw` a 4,5 bpw (25 GiB); `head_bits=16`; vision tower en BF16 y adaptador `relay` en FP32 sin cuantizar |
 | Idiomas soportados | no disponible |
 | Licencia | Apache 2.0 |
-| Formato de pesos | safetensors (EXL3 / ExLlamaV3) |
+| Formato de pesos | safetensors (EXL3, requiere ExLlamaV3; tags `custom_code`, `exl3`, `exllamav3`) |
 
 ## Arquitectura y entrenamiento
 
-La información disponible no detalla la arquitectura interna del modelo base Maincode/Matilda-Quokka-1-40B (tipo de transformer, número de capas, atención, etc.). Lo que sí se documenta es que se trata de un modelo multimodal con una torre de visión nativa (`model.visual.*`) y un adaptador de unión denominado `relay`, ambos mantenidos en precisión completa durante la cuantización. El pipeline declarado es `image-text-to-text`, lo que confirma entrada de imagen y texto y salida de texto.
+El repo es una cuantizacion de pesos, no un modelo entrenado desde cero. La arquitectura subyacente es la del modelo base Maincode/Matilda-Quokka-1-40B (commit `485aa9ed`), del que no se dispone en la informacion proporcionada de detalles sobre tipo de transformer, numero de capas, atencion o composicion del dataset de entrenamiento: esos datos figuran en la model card del modelo original, no en esta. Lo que si documenta esta model card es la estructura del proceso de cuantizacion: se aplico ExLlamaV3 1.6.7.post1 con un dataset de calibracion de 120 x 2048, codebook `mul1`, `head_bits=16`, y se dejaron sin cuantizar el tower de vision (`model.visual.*`, BF16 nativo) y el adaptador `model.relay` (FP32) para preservar la calidad multimodal.
 
-La cuantización se realizó con ExLlamaV3 versión 1.6.7.post1 usando una calibración de 120 × 2048. Se emplea un codebook `mul1` y `head_bits=16`. La fidelidad se midió frente al modelo BF16 genuino de Hugging Face con un vocabulario de 248.077 tokens y modo de chat `xhigh`, con un suelo de ruido de repetición BF16 de 0,00092 nats. No se dispone de información sobre datos de entrenamiento, número de tokens, composición del dataset ni si hubo RLHF o DPO.
+El autor reporta fidelidad medida frente al BF16 genuino de Hugging Face (vocabulario de 248.077 tokens, modo `chat/xhigh`, suelo de ruido BF16 de 0,00092 nats): la rama `main` de 5,0 bpw obtiene una KL de 0,00691 nats (0,00901 en continuacion y 0,00481 en prompt), un 97,14 % de coincidencia top-1 y solo 2 de 1.536 tokens con divergencia superior a 0,10 nats; la rama 4,5 bpw obtiene 0,01105 nats de KL, 96,48 % de coincidencia top-1 y 17 de 1.536 tokens por encima de 0,10 nats. La puerta de vision pasa 4/4 en ambos casos (0,00662 nats y 100 % top-1 en la rama `main`).
 
 ## Capacidades
 
-- Generación de texto conversacional multi-turno (pipeline `conversational`).
-- Comprensión de imagen y texto (`image-text-to-text`, capacidades de visión).
-- Razonamiento multimodal con la torre de visión activada por defecto ("Vision Always ON").
-- Modo de chat `xhigh` (nivel de esfuerzo de razonamiento alto, según la evaluación de fidelidad).
-- Decodificación especulativa mediante un drafter complementario DFlash2 (`W=8`).
-- Caché de prefijos en RAM del host (Selene) y en NVMe persistente (L3).
-- Soporte de tool calling / function calling: no disponible en la información proporcionada.
-- Soporte de agentes y razonamiento multi-paso: no disponible en la información proporcionada.
-- Capacidades multilingües: no disponible.
+- Generacion de texto conversacional multi-turno (pipeline `image-text-to-text`, tag `conversational`).
+- Comprension de imagenes: entrada image-text-to-text con tower de vision BF16 intacto y adaptador `relay` en FP32.
+- Razonamiento y modo de chat configurable (`chat/xhigh` se usa como referencia en las mediciones de fidelidad).
+- Generacion de codigo: el autor reporta throughput especifico para carga de codigo en sus benchmarks de serving.
+- Generacion de prosa: el autor reporta throughput especifico para carga de prosa.
+- Registro completo del vocabulario de 248.077 tokens en la evaluacion de fidelidad.
+- Servido con decodificacion especulativa mediante el drafter companero full-parameter DFlash 2 (`block_size=8`).
+- Cache de prefijos en RAM de host (Selene) y en NVMe como L3 persistente.
+- Compresion KV sin perdidas en CPU en configuracion TP4.
+- No se documenta en la informacion disponible soporte explicito de tool calling, function calling ni uso como agente autonomo.
 
 ## Casos de uso
 
-- Servicio de visión en producción con GPU Blackwell: el modelo puede desplegarse con el stack HyperFlare en configuraciones TP1, TP2, TP4 y TP1 con paralelismo de datos, manteniendo la torre de visión en BF16 para tareas de descripción de imágenes y VQA con fidelidad cercana al modelo original.
-- Atención al cliente multimodal: conversaciones multi-turno con entrada de imágenes (capturas, documentos, fotos de producto), aprovechando el modo conversacional y la caché de prefijos en RAM/NVMe para reducir latencia en sesiones largas.
-- Extracción de información de documentos escaneados: el modelo recibe imagen y texto y devuelve texto estructurado; la preservación del adaptador `relay` en FP32 evita degradar la alineación visión-lenguaje.
-- Despliegue con decodificación especulativa: combinado con el drafter DFlash2 (`W=8`), adecuado para entornos donde el throughput importa y se dispone de memoria para el modelo auxiliar.
-- Evaluación comparativa de cuantizaciones: la rama 4,5 bpw (25 GiB) permite desplegar en GPUs con menos VRAM aceptando una pérdida medible de fidelidad (0,01105 nats de KL frente a 0,00691 nats de la rama principal).
-- Caché de prefijos persistente en NVMe: escenarios con prompts de sistema largos y repetidos (L3 de hasta 192 GiB configurable) donde reutilizar el prefijo evita recalcular la atención sobre el contexto inicial.
-- Investigación sobre cuantización multimodal: el informe de fidelidad con KL por rama y gate de visión (4/4 PASS) sirve como referencia metodológica para evaluar cuantizaciones de modelos con torre visual.
+- Descripcion y analisis de imagenes en entornos de documentacion tecnica: el tower de vision se mantiene en BF16 y el adaptador `relay` en FP32, por lo que las capacidades visuales no degradan por la cuantizacion de 5 bpw; adecuado para clasificar capturas, diagramas o capturas de pantalla y generar texto asociado.
+- Asistencia conversacional multimodal con historial largo: el stack del autor demuestra servicio con ventana de 200k + 8k tokens y cache de prefijos en RAM y NVMe, lo que permite mantener conversaciones extensas con contexto persistente entre peticiones.
+- Generacion de codigo en produccion: las cifras del autor (177,3 tok/s en TP1, 280,3 tok/s en TP2 y 431,5 tok/s en TP4 para carga de codigo con DFlash 2) lo hacen apto para completado de codigo interactivo en equipos con GPU Blackwell PRO 6000.
+- Redaccion y asistencia de prosa a gran volumen: el modo especulativo rinde entre 88,4 y 198,2 tok/s en TP1-TP4 con `C=1`, y 316,3 tok/s con concurrencia 4 a 200k + 8k, adecuado para generacion de contenido por lotes.
+- Despliegue en servidores con presupuesto de memoria ajustado: la rama `main` ocupa 28 GiB y la rama 4,5 bpw 25 GiB, lo que permite alojar un modelo de 40B en una sola GPU con 28-32 GiB de VRAM libre tras reservar el espacio de KV cache.
+- Retencion de conocimiento tras cuantizar: con 0,00691 nats de KL y 97,14 % de top-1 frente al BF16, es razonable usarlo como sustituto del modelo base en tareas de chat `xhigh` cuando no se dispone de VRAM para BF16 completo.
+- Inferencia multimodal con vision siempre activada en produccion: la receta `flare run` con `--lossless-kv-compression cpu` en TP4, hasta 64 GB de cache de prefijos en RAM y 192 GB en NVMe, permite servir cargas mixtas imagen-texto manteniendo la vision activa.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks estándar (MMLU, HumanEval, GSM8K, etc.) en la información disponible. Los únicos datos de rendimiento son métricas de fidelidad de la cuantización frente al modelo BF16:
+La unica metrico publicada en la model card es la fidelidad de cuantizacion frente al BF16 de Hugging Face, medida como divergencia KL en texto del asistente y coincidencia top-1:
 
-| Rama | Precisión | Tamaño | KL texto asistente | Acuerdo Top-1 | Tokens >0,10 nats (Top-1) | Gate de visión |
+| Rama | Precision | Tamano | KL (texto del asistente) | Coincidencia top-1 | Tokens con divergencia > 0,10 nats | Puerta de vision |
 |---|---|---:|---:|---:|---:|---|
-| `main` (recomendada) | 5,0 bpw | 28 GiB | 0,00691 nats (0,00901 C / 0,00481 P) | 97,14% | 2/1.536 (2/2) | 4/4 PASS (0,00662 nats, 100% Top-1) |
-| `4.5bpw` | 4,5 bpw | 25 GiB | 0,01105 nats (0,01371 C / 0,00840 P) | 96,48% | 17/1.536 (13/17) | 4/4 PASS |
+| `main` (recomendada) | 5,0 bpw | 28 GiB | 0,00691 nats (0,00901 C / 0,00481 P) | 97,14 % | 2 de 1.536 (top-1: 2 de 2) | 4/4 apto (0,00662 nats, 100 % top-1) |
+| `4.5bpw` | 4,5 bpw | 25 GiB | 0,01105 nats (0,01371 C / 0,00840 P) | 96,48 % | 17 de 1.536 (top-1: 13 de 17) | 4/4 apto |
 
-Suelo de ruido de repetición BF16: 0,00092 nats. Evaluación con vocabulario de 248.077 tokens y modo de chat `xhigh`.
+Nota metodologica: el autor indica un suelo de ruido BF16 de 0,00092 nats sobre un vocabulario de 248.077 tokens en modo `chat/xhigh`.
+
+Rendimiento de serving con el drafter companero DFlash 2 (`block_size=8`, vision siempre activada, GPU NVIDIA Blackwell PRO 6000, `C=1` salvo indicacion):
+
+| Configuracion | Carga | Throughput | Aceleracion |
+|---|---|---:|---:|
+| 1x TP1 | Codigo | 177,3 tok/s | 3,95x |
+| 1x TP1 | Prosa | 88,4 tok/s | 1,99x |
+| 2x TP2 | Codigo | 280,3 tok/s | 4,06x |
+| 2x TP2 | Prosa | 135,1 tok/s | 1,96x |
+| 4x TP4 | Codigo | 431,5 tok/s | 4,13x |
+| 4x TP4 | Prosa | 198,2 tok/s | 1,90x |
+
+Contexto de memoria KV reportado: 1,18M tokens vivos en GPU en TP1, 3,05M en TP2 y 6,71M en TP4. En TP4 con contexto de 200k + 8k el autor reporta 278,8 tok/s (codigo) y 159,1 tok/s (prosa) con `C=1`, y 316,3 tok/s (prosa, 1,66x sobre base) con `C=4`.
+
+No se han publicado resultados de benchmarks academicos estandar (MMLU, HumanEval, GSM8K u otros) en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: 28 GiB para la rama 5,0 bpw y 25 GiB para la rama 4,5 bpw, solo para los pesos; hay que añadir la caché KV y el overhead del runtime.
-- GPU recomendadas: NVIDIA Blackwell PRO 6000, con configuraciones probadas de 1× TP1, 2× TP2, 4× TP4 y 4× TP1 con paralelismo de datos.
-- GPU de consumo: no disponible; no se documenta compatibilidad con RTX 4090 u otras GPUs de consumo.
-- Opciones de despliegue: ExLlamaV3 (formato EXL3), stack NVIDIA HyperFlare (`ignition export` y `flare run`), FlashInfer / `b12x` con los parches del repositorio `hughmadden/flashinfer@quokka-exl3`.
-- Caché de prefijos: Selene en RAM del host (ejemplo de 64G) y caché L3 persistente en NVMe (límite de 192G en el ejemplo, con drenado al apagar de 90s).
-- Decodificación especulativa: drafter complementario `dangermoose/Matilda-Quokka-1-40B-DFlash2` con `W=8`.
-- Latencia y throughput: no disponibles en la información proporcionada; el informe de servicio enlazado contiene los benchmarks completos.
+- VRAM minima para los pesos: 25 GiB en la rama 4,5 bpw y 28 GiB en la rama `main` de 5,0 bpw (modelo mas vision en BF16 y adaptador en FP32, mas espacio para KV cache).
+- GPU recomendadas segun los datos del autor: NVIDIA Blackwell PRO 6000, en configuraciones 1x TP1, 2x TP2, 4x TP4 y 4x TP1 DP.
+- No se proporciona medicion en GPUs de consumo (RTX 4090, 3090, etc.); con 25-28 GiB solo de pesos, no cabe en GPUs de 24 GB o menos.
+- Opciones de despliegue documentadas: ExLlamaV3 y el stack NVIDIA HyperFlare (`ignition export` y `flare run`), que integra kernels HyperFlare/FlashInfer, cache de prefijos en RAM de host (Selene) y en NVMe, compresion KV sin perdidas en CPU y decodificacion especulativa con DFlash 2.
+- Latencia y throughput estimados segun el autor: 177,3 tok/s (codigo) y 88,4 tok/s (prosa) en una GPU; 431,5 tok/s (codigo) y 198,2 tok/s (prosa) en cuatro GPUs con `C=1`; 316,3 tok/s en prosa con `C=4` a 200k + 8k.
+- Nota de configuracion del autor: `--lossless-kv-compression cpu` es compatible en TP4 (1 cabeza KV por rango) y debe desactivarse en TP1 (4 cabezas KV por rango).
+- La model card no documenta soporte en llama.cpp, Ollama ni vLLM.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parámetros | Contexto | Rendimiento | Licencia | Disponibilidad |
+| Modelo | Parametros | Contexto | Rendimiento | Licencia | Formato / despliegue |
 |---|---|---|---|---|---|
-| Matilda-Quokka-1-40B-EXL3 (5,0 bpw) | 14.482.236.912 según metadatos | no disponible | KL 0,00691 nats, 97,14% Top-1 vs BF16 | Apache 2.0 | Hugging Face |
-| Matilda-Quokka-1-40B-EXL3 (4,5 bpw) | 14.482.236.912 según metadatos | no disponible | KL 0,01105 nats, 96,48% Top-1 vs BF16 | Apache 2.0 | Hugging Face (rama `4.5bpw`) |
-| Maincode/Matilda-Quokka-1-40B (BF16) | no disponible | no disponible | referencia (suelo de ruido 0,00092 nats) | no disponible | Hugging Face |
+| Matilda-Quokka-1-40B-EXL3 (5,0 bpw) | 14.482.236.912 segun metadatos; base de 40B | no disponible (evaluado a 200k + 8k) | KL 0,00691 nats, 97,14 % top-1 frente a BF16; 431,5 tok/s en TP4 | Apache 2.0 | safetensors EXL3, ExLlamaV3 / HyperFlare |
+| Matilda-Quokka-1-40B-EXL3 (4,5 bpw) | mismos | mismo | KL 0,01105 nats, 96,48 % top-1; 25 GiB | Apache 2.0 | safetensors EXL3 |
+| Maincode/Matilda-Quokka-1-40B (BF16) | 40B nominal | no disponible | referencia de fidelidad; sin cuantizar | no disponible en la informacion | BF16 Hugging Face |
+| Otros modelos comparables de 40B multimodales | no disponible | no disponible | no disponible | no disponible | no disponible |
 
-No se dispone de datos de otros modelos comparables de la misma categoría en la información proporcionada.
+No se proporcionan en la informacion datos de terceros modelos de la misma categoria (40B multimodal cuantizado) que permitan una comparativa externa; la comparativa anterior se limita a las variantes publicadas por el mismo autor del base model.
 
 ## Limitaciones y advertencias
 
-- Es una cuantización de 5,0 bpw: introduce una degradación medible frente al BF16 (0,00691 nats de KL y 2,86% de desacuerdo Top-1 en la rama principal), que puede acumularse en tareas de razonamiento largo.
-- La rama 4,5 bpw degrada más la fidelidad (0,01105 nats de KL, 17 tokens por encima de 0,10 nats frente a 2 en la rama principal); no es intercambiable sin reevaluar.
-- Discrepancia entre el nombre del modelo (40B) y los parámetros de pesos declarados en el Hub (14.482.236.912); conviene verificar el modelo base antes de planificar recursos.
-- No hay información sobre sesgos, idiomas soportados ni comportamiento fuera del inglés; el modelo base no documenta composición de datos.
-- Riesgo de alucinación: no evaluado en la información disponible; el modo `xhigh` de razonamiento no garantiza veracidad.
-- Restricciones de licencia: Apache 2.0 permite uso comercial, pero debe verificarse la licencia del modelo base Maincode/Matilda-Quokka-1-40B, no documentada aquí.
-- Requiere código personalizado (`custom_code` en los tags) y el stack HyperFlare/ExLlamaV3; no es un safetensors estándar cargable en cualquier runtime.
-- El despliegue documentado se limita a NVIDIA Blackwell PRO 6000; no hay garantías de funcionamiento en otras arquitecturas de GPU.
-- El modelo tiene 0 descargas y 0 likes en el momento de la consulta; es una publicación reciente sin validación comunitaria.
+- La cuantizacion introduce divergencia respecto al BF16: 2 de 1.536 tokens superan 0,10 nats en la rama 5,0 bpw y 17 de 1.536 en la 4,5 bpw; para tareas de alta precision numerica conviene validar sobre datos propios.
+- El modelo base tiene 40B nominales segun el nombre, pero los metadatos del Hub reportan 14.482.236.912 parametros de pesos completos; esa discrepancia no se explica en la informacion disponible, por lo que hay que tratarla con cautela al dimensionar.
+- No se documentan los idiomas soportados; el despliegue multilingue debe evaluarse empiriticamente.
+- No se documenta la longitud de contexto maxima oficial; las cifras de 200k + 8k provienen de pruebas de serving con cache de prefijos, no de una ficha de especificaciones.
+- Requiere `custom_code` y ExLlamaV3/HyperFlare; no se documenta compatibilidad con llama.cpp, Ollama, vLLM ni TGI, lo que limita la portabilidad del despliegue.
+- Los benchmarks de throughput se han medido exclusivamente en NVIDIA Blackwell PRO 6000 con el drafter DFlash 2 y configuraciones TP1/TP2/TP4; no hay datos para hardware NVIDIA anterior.
+- Los pesos exigen 25-28 GiB como minimo, de modo que no son aptos para GPUs de consumo de 24 GB o inferiores.
+- La decodificacion especulativa depende de un drafter companero separado (`Matilda-Quokka-1-40B-DFlash2`, 1,924B) que hay que descargar y servir aparte; sin el, el rendimiento cae al modo no especulativo.
+- La licencia del modelo base Maincode/Matilda-Quokka-1-40B no se detalla en esta model card; antes de un uso comercial conviene verificar la del base model ademas de la Apache 2.0 indicada aqui.
+- Riesgo de alucinacion no cuantificado en la informacion disponible; no hay evaluaciones de seguridad, sesgo ni toxicidad.
 
 ## Enlaces
 
-- Hugging Face: https://huggingface.co/dangermoose/Matilda-Quokka-1-40B-EXL3
+- Repositorio en Hugging Face: https://huggingface.co/dangermoose/Matilda-Quokka-1-40B-EXL3
 - Rama 4,5 bpw: https://huggingface.co/dangermoose/Matilda-Quokka-1-40B-EXL3/tree/4.5bpw
 - Modelo base: https://huggingface.co/Maincode/Matilda-Quokka-1-40B
-- Drafter DFlash2: https://huggingface.co/dangermoose/Matilda-Quokka-1-40B-DFlash2
-- Informe de servicio: https://turquoisebay.ai/share/quokka-exl3-sm120/
+- Drafter especulativo DFlash 2: https://huggingface.co/dangermoose/Matilda-Quokka-1-40B-DFlash2
+- Informe de serving en NVIDIA Blackwell PRO 6000: https://turquoisebay.ai/share/quokka-exl3-sm120/
 - Recetas HyperFlare: https://github.com/hughmadden/hyperflare-recipes/tree/quokka-exl3
 - FlashInfer (rama quokka-exl3): https://github.com/hughmadden/flashinfer/tree/quokka-exl3
-- HyperFlare inference: https://github.com/hughmadden/hyperflare-inference/tree/quokka-exl3
+- HyperFlare Inference (rama quokka-exl3): https://github.com/hughmadden/hyperflare-inference/tree/quokka-exl3

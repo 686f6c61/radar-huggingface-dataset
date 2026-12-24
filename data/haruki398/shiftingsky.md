@@ -2,85 +2,86 @@
 
 ## Resumen
 
-Shifting Sky XL Merge es un checkpoint fusionado de Stable Diffusion XL (SDXL) orientado a ilustración anime, desarrollado por el usuario HARUKI398 sobre la base de Illustrious. El modelo combina los modelos fuente NOWAI y Amanesse Works, con fusiones por diferencia adicionales usando DREAMBOX y RouWei. Su objetivo declarado es representar una amplia variedad de escenas y sujetos con estilos que se adapten a su estado de ánimo y características.
+Shifting Sky XL Merge es un checkpoint fusionado de Stable Diffusion XL (SDXL) basado en la familia Illustrious, orientado a la generación de ilustraciones de estilo anime. Lo desarrolla el usuario HARUKI398 y se distribuye en Hugging Face bajo el identificador HARUKI398/ShiftingSky. El modelo resuelve el problema de generar escenas anime versátiles con una estética coherente y, sobre todo, con una alta capacidad de integrar múltiples LoRA de estilo y personaje de forma natural.
 
-El repositorio distribuye dos versiones: v1.0 (lanzamiento inicial) y v1.2 (actualización de calidad), que mantiene la misma configuración de fusión pero realiza los cálculos del UNet en FP32 y convierte a FP16 solo en la exportación final. La característica diferencial que el autor destaca es la capacidad de incorporar no solo el estilo visual de los LoRA aplicados, sino también su atmósfera y sensación de mundo, manteniendo cohesión visual al combinar múltiples LoRA de personaje y estilo.
+El repositorio incluye cuatro versiones del checkpoint (v1.0, v1.2, v1.5 y v1.7), cada una con ajustes progresivos en calidad de imagen, adherencia al prompt y equilibrio en la fusión de LoRA. La versión más reciente, v1.7, refina el balance de la fusión de v1.5 para reducir el aspecto excesivamente pulido y mejorar la diversidad facial cuando se combinan varios LoRA.
 
-Es relevante para quienes generan ilustraciones anime con SDXL y necesitan un checkpoint base versátil para apilar LoRA. El repositorio ocupa 13,9 GB e incluye pesos en formato safetensors. No hay datos de descargas ni likes en el momento de la consulta.
+Es relevante ahora porque los modelos Illustrious/SDXL siguen siendo la base dominante para pipelines de generación de imagen anime en herramientas como ComfyUI, y este checkpoint apuesta específicamente por flujos de trabajo con múltiples LoRA, un caso de uso habitual en producción creativa.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Stable Diffusion XL (UNet + CLIP + VAE), base Illustrious |
+| Arquitectura | Stable Diffusion XL (SDXL), base Illustrious |
 | Parametros totales | no disponible |
 | Parametros activos | no aplica (no es MoE) |
-| Longitud de contexto | no disponible (modelo de difusión text-to-image) |
-| Tipos de cuantizacion | no disponible (pesos en FP16; el merge se calcula en FP32 en v1.2) |
-| Idiomas soportados | no disponible (prompts en inglés, segun el uso descrito) |
-| Licencia | fair-ai-public-license-1.0-sd (license: other) |
+| Longitud de contexto | no disponible (modelo text-to-image, sin ventana de contexto textual) |
+| Tipos de cuantizacion | no disponible (se distribuyen checkpoints en safetensors; no se documentan cuantizaciones oficiales) |
+| Idiomas soportados | no disponible |
+| Licencia | fair-ai-public-license-1.0-sd (FAIPL-1.0-SD) |
 | Formato de pesos | safetensors |
 
 ## Arquitectura y entrenamiento
 
-El modelo es un checkpoint fusionado (merge) de SDXL basado en Illustrious, no un entrenamiento desde cero. La arquitectura corresponde a la de SDXL: UNet para el proceso de difusión, codificador de texto CLIP y VAE. Según la model card, v1.0 es una fusión original de NOWAI y Amanesse Works con fusiones por diferencia adicionales usando DREAMBOX y RouWei.
+El modelo es un checkpoint fusionado (merge) de SDXL sobre una base Illustrious, una variante de SDXL ajustada para ilustración anime. No se trata de un entrenamiento desde cero ni de un fine-tuning documentado con un dataset propio: el autor describe el resultado como una fusión de pesos cuyo comportamiento con LoRA se descubrió durante las pruebas de generación posteriores, no como un objetivo de diseño inicial.
 
-La actualización v1.2 no cambia los modelos fuente ni los parámetros de fusión: la única diferencia es que los cálculos de fusión del UNet se realizan en FP32 y la conversión a FP16 se hace solo en la exportación final. La validación numérica indica que los pesos de CLIP y VAE permanecen idénticos a v1.0, y que aproximadamente una cuarta parte de los valores de pesos del UNet presentan pequeñas diferencias, sin nuevos valores NaN o Inf. El autor advierte que estos hallazgos numéricos por sí solos no establecen mejoras en todos los prompts y ajustes. No se proporcionan datos sobre número de tokens, composición del dataset ni uso de RLHF/DPO.
+No se dispone de información sobre el número de tokens de entrenamiento, la composición del dataset, ni sobre el uso de RLHF o DPO, ya que el modelo es de generación de imagen y la model card no documenta el proceso de entrenamiento de la base Illustrious. La innovación destacable es la capacidad observada de integrar no solo el estilo visual de los LoRA aplicados, sino también su atmósfera y sensación de mundo, organizando los elementos en composiciones cohesionadas con calidad gráfica. Las versiones v1.2, v1.5 y v1.7 ajustan progresivamente el equilibrio entre respuesta a LoRA y fusión natural de múltiples LoRA.
 
 ## Capacidades
 
-- Generación de texto a imagen (text-to-image) de ilustraciones anime y escenas variadas.
-- Adaptabilidad a LoRA: incorpora estilos visuales, estados de ánimo y atmósferas de los LoRA aplicados.
-- Compatibilidad con múltiples LoRA simultáneos (personaje y estilo), manteniendo cohesión visual.
-- Composición gráfica: organiza elementos visuales, incluidos fondos, en composiciones cohesionadas.
-- Expresión atmosférica: enfatiza estado de ánimo y atmósfera manteniendo equilibrio visual.
-- Flexibilidad de renderizado: distintas combinaciones de sampler y scheduler producen estilos de render diferentes.
-- No dispone de tool calling, agentes, razonamiento multi-paso ni capacidades multilingües declaradas.
+- Generación de texto a imagen (text-to-image) de ilustraciones anime.
+- Representación de una amplia variedad de escenas y sujetos con estilos adaptados a su estado de ánimo y características.
+- Adaptabilidad a LoRA: integra estilos visuales, atmósferas y mood de los LoRA aplicados.
+- Fusión de múltiples LoRA: combina dos LoRA de estilo y uno de personaje, y en pruebas con tres o más LoRA mantiene cohesión visual.
+- Composición estilizada con calidad gráfica y coherencia entre personajes y fondos.
+- Mejora de adherencia al prompt en v1.7 respecto a versiones anteriores.
+- Diversidad facial mejorada en v1.7 al combinar distintos LoRA de estilo.
+- No soporta tool calling, agentes, razonamiento multi-paso ni capacidades multilingües textuales, al ser un modelo de difusión para imagen.
 
 ## Casos de uso
 
-- Ilustración anime con estilos personalizados: el modelo sirve como checkpoint base al que se aplican LoRA de estilo para obtener variaciones de color, linework y renderizado sin perder identidad.
-- Creación de personajes consistentes: combinando un LoRA de personaje con distintos LoRA de estilo, el modelo tiende a mantener rasgos reconocibles (caída del pelo, contornos faciales, mirada) entre estilos.
-- Generación de fondos atmosféricos: su tendencia a organizar fondos y sujetos en composiciones coherentes lo hace adecuado para escenas completas con profundidad.
-- Exploración de mezclas de estilo: al combinar dos o más LoRA, el modelo fusiona texturas y atmósferas sin conflictos visuales notables, útil para experimentación artística.
-- Renderizado con control de estilo: seleccionando sampler/scheduler (DPM++ 2M con Beta para aspecto pictórico; DPM++ 2M SDE con Karras para anime) se orienta el acabado final.
-- Prototipado rápido de conceptos visuales: con 25-38 pasos y CFG 4.0-5.0 a aproximadamente 1.0 MP, permite iterar prompts y estilos con coste moderado.
-- Producción de ilustraciones con detalle fino: añadiendo tags como `ultra detailed` y un prompt negativo conciso se reduce artefactos y se mejora el refinado.
+- Ilustración anime con múltiples LoRA de estilo: el modelo permite combinar dos LoRA de estilo y uno de personaje manteniendo las cualidades individuales de cada uno y la cohesión visual, algo útil para estudios que quieren variar estéticas sin perder identidad de personaje.
+- Producción de fondos y escenas para proyectos creativos: la capacidad de representar escenas variadas con estilos adaptados al mood permite generar fondos coherentes con la ambientación de una historia o juego.
+- Pipelines en ComfyUI o Comfy Cloud: el autor documenta pruebas en Comfy Cloud, por lo que el modelo encaja en flujos nodales con carga de LoRA y ajuste de fuerza.
+- Generación de personajes con identidad consistente: al combinar LoRA de personaje con LoRA de estilo, se preservan los rasgos reconocibles del personaje mientras se aplica una estética concreta.
+- Exploración de estilos para artistas y diseñadores: la respuesta a LoRA permite probar rápidamente variaciones de color, linework y renderizado sobre una misma composición.
+- Generación standalone sin LoRA: aunque no es su punto fuerte, v1.2 y posteriores producen resultados utilizables sin LoRA añadido, útil para prototipado rápido.
+- Iteración de versiones para ajustar el equilibrio estético: disponer de v1.0, v1.2, v1.5 y v1.7 permite elegir la versión según se priorice naturalidad de fusión (v1.0) o calidad y respuesta a LoRA (v1.2/v1.5/v1.7).
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible.
+No se han publicado resultados de benchmarks en la informacion disponible. El autor solo aporta observaciones cualitativas de sus propias pruebas de generación, sin métricas cuantitativas (FID, CLIP score, etc.).
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible de forma explícita; por ser un checkpoint SDXL en FP16, se requiere una GPU con memoria suficiente para SDXL (orientativamente 8-12 GB en consumer, aunque el dato no está confirmado en la información proporcionada).
-- GPU recomendadas: no disponible (no se especifican modelos concretos).
-- Cabe en consumer GPU: no disponible (no confirmado en la información).
-- Opciones de despliegue: no disponible (no se mencionan vLLM, llama.cpp, Ollama ni TGI; es un modelo de difusión, no de texto).
+- VRAM estimada para inferencia: no disponible en la información proporcionada. Al ser un checkpoint SDXL, el tamaño del repo es de 27,8 GB, lo que incluye las cuatro versiones; cada checkpoint individual en safetensors de SDXL suele requerir del orden de 6-8 GB de VRAM en fp16, aunque este dato no está documentado por el autor.
+- GPU recomendadas: no disponible.
+- Compatibilidad con GPU de consumo: no disponible en la información proporcionada.
+- Opciones de despliegue: no se documentan explícitamente; el autor menciona pruebas en Comfy Cloud, y el formato safetensors es compatible con herramientas habituales de difusión como ComfyUI o Automatic1111, aunque esto no está confirmado en la model card.
 - Latencia y throughput estimados: no disponible.
 
 ## Comparativa con modelos similares
 
-No se dispone de datos de rendimiento ni de especificaciones numéricas de alternativas en la información proporcionada, por lo que no es posible establecer una comparativa cuantitativa fiable.
+| Modelo | Base | Parametros | Contexto | Rendimiento | Licencia | Disponibilidad |
+|---|---|---|---|---|---|---|
+| Shifting Sky XL Merge | SDXL / Illustrious | no disponible | no disponible | solo observaciones cualitativas | FAIPL-1.0-SD | Hugging Face (HARUKI398/ShiftingSky) |
+| Otros checkpoints Illustrious | SDXL / Illustrious | no disponible | no disponible | no disponible | variable | no disponible |
+| SDXL base | SDXL | no disponible | no disponible | benchmarks públicos de SDXL | CreativeML OpenRAIL++-M | Hugging Face (stabilityai) |
 
-| Modelo | Parametros | Contexto | Rendimiento | Licencia | Disponibilidad |
-|---|---|---|---|---|---|
-| Shifting Sky XL Merge | no disponible | no aplica | no disponible | fair-ai-public-license-1.0-sd | Hugging Face (repo HARUKI398/ShiftingSky) |
-| Alternativas SDXL/Illustrious | no disponible | no aplica | no disponible | no disponible | no disponible |
+No se dispone de datos comparativos cuantitativos con alternativas concretas en la información proporcionada.
 
 ## Limitaciones y advertencias
 
-- Sesgos conocidos: no disponible; al ser un modelo de ilustración anime, puede heredar sesgos de sus modelos fuente, pero no se documentan.
-- Riesgo de alucinación: no aplica en el sentido de texto; en imagen, puede producir artefactos o detalles incoherentes, mitigables con prompt negativo.
-- Limitaciones de contexto o idioma: no se documentan idiomas soportados; los prompts de ejemplo están en inglés. No hay ventana de contexto de texto.
-- Restricciones de licencia: la licencia fair-ai-public-license-1.0-sd (license: other) impone condiciones específicas; es necesario revisar el texto completo en el enlace de la licencia antes de uso comercial.
-- Caveat de producción: el autor advierte que las características descritas se basan en pruebas de generación y que los resultados varían según prompts, LoRA y ajustes. Las diferencias numéricas de v1.2 no garantizan mejoras en todos los casos.
-- Los tags de calidad positivos son opcionales; omitirlos no reduce notablemente la calidad, pero puede afectar detalles finos.
-- Sin prompt negativo, los resultados tienden a ser menos refinados; se recomienda un prompt negativo conciso.
+- El autor indica explícitamente que las observaciones sobre calidad y fusión de LoRA son cualitativas y no garantizan mejoras en todos los LoRA, prompts o ajustes de generación.
+- La salida standalone sin LoRA no es el punto fuerte del modelo; se recomienda el uso con LoRA.
+- En v1.2 se observó un renderizado algo más rígido y una fusión menos fluida que en v1.0 al combinar dos LoRA de estilo y uno de personaje; es un compromiso entre naturalidad y distinción de estilos.
+- En v1.5 se observó una tendencia a rostros similares entre distintos LoRA de estilo, mitigada en v1.7.
+- Riesgo de sesgos y alucinaciones visuales: no documentado en la información disponible.
+- Restricciones de licencia: FAIPL-1.0-SD (Fair AI Public License 1.0 SD); es necesario revisar el texto completo de la licencia para uso comercial, ya que no se detallan aquí sus términos.
+- El repositorio ocupa 27,8 GB al incluir cuatro versiones; conviene descargar solo el checkpoint necesario.
+- No se documentan idiomas soportados ni requisitos de hardware en la model card.
 
 ## Enlaces
 
 - Hugging Face: https://huggingface.co/HARUKI398/ShiftingSky
-- Licencia (FAIPL 1.0 SD): https://huggingface.co/HARUKI398/ShiftingSky/blob/main/faipl-1.0-sd.txt
-- Checkpoint v1.0: ShiftingSky-XL-Merge-v1.0.safetensors (en el repositorio)
-- Checkpoint v1.2: ShiftingSky-XL-Merge-v1.2.safetensors (en el repositorio)
+- Licencia FAIPL-1.0-SD: https://huggingface.co/HARUKI398/ShiftingSky/blob/main/faipl-1.0-sd.txt

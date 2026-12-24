@@ -2,90 +2,93 @@
 
 ## Resumen
 
-Tedcub-9B es un modelo especializado de 9.000 millones de parametros orientado a tool calling y function calling en local, desarrollado por hooosberg mediante un fine-tune LoRA de Qwen/Qwen3.5-9B. Se distribuye unicamente como GGUF cuantizado en Q4_K_M (5,43 GiB), lo que permite ejecutarlo en GPU de consumo con 8 GB de VRAM o en Apple Silicon con 16 GB de memoria unificada.
+Tedcub-9B es un ajuste fino (LoRA en bf16) del modelo Qwen/Qwen3.5-9B, desarrollado por hooosberg y distribuido como GGUF cuantizado en Q4_K_M (5,43 GiB). Está especializado en tool calling y function calling para ejecución local, orientado a tres componentes de código abierto del mismo autor: Tedcub (chat de escritorio con niveles de herramientas), SOP.md (especificación de flujos de trabajo con estado en texto plano) y AgentLimb (extensión de Chrome más puente MCP para automatización de navegador mediante CDP). El modelo está pensado para operar en modo local-first, con un contexto de entrenamiento de 8192 tokens y esqueletos de ejecución en vivo de 4K–6K tokens.
 
-El modelo esta disenado como operador local para tres componentes open source del mismo autor: Tedcub (interfaz de chat de escritorio con niveles de herramientas chat/work/full), SOP.md (especificacion de flujos de trabajo con estado en texto plano) y AgentLimb (extension de Chrome con puente MCP para automatizacion de navegador via CDP). Su entrenamiento se centra en prompts largos de 4K-6K tokens con max_seq_length de 8192 sin truncamiento, para que respete las herramientas montadas y no alucine herramientas inexistentes.
+La relevancia de este modelo radica en su enfoque acotado: no compite con modelos frontera en razonamiento general, sino que disciplina el uso de herramientas en flujos agénticos locales. El ajuste se realizó sobre 439 trayectorias multiturno de tool calling auditadas en privacidad, con 24 casos de evaluación reservados, y se entrenó durante 3 épocas con una pérdida final de 0,5799 en una A100-SXM4-40GB. El repositorio incluye un Modelfile para Ollama con un contexto de 16384 tokens y un parser específico de qwen3.5.
 
-Es relevante porque cubre un nicho poco atendido: agentes locales deterministas con disciplina de niveles de herramientas, guardrails de seguridad estrictos y automatizacion de navegador, sin depender de APIs en la nube.
+Su licencia Apache-2.0 y su tamaño (9B parámetros base, repo de 5,8 GB) lo hacen desplegable en GPUs de consumo con 8 GB o más de VRAM. Los idiomas declarados son chino e inglés, por lo que no hay soporte declarado para castellano.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer (derivada de Qwen/Qwen3.5-9B) |
-| Parametros totales | 9B (heredados del modelo base) |
-| Parametros activos | No aplica (modelo denso) |
-| Longitud de contexto | Entrenado con max_seq_length 8192; runtime recomendado num_ctx 16384 |
-| Tipos de cuantizacion | Q4_K_M (unica publicada, 5,43 GiB) |
-| Idiomas soportados | Chino (zh) e ingles (en) |
+| Arquitectura | Transformer (base Qwen/Qwen3.5-9B, ajustado con LoRA r=32, alpha=64) |
+| Parametros totales | 9B (según nombre del modelo y modelo base; alcance sin verificar) |
+| Parametros activos | No aplica (no es MoE) |
+| Longitud de contexto | 8192 tokens en entrenamiento (max_seq_length); 16384 tokens configurados en el Modelfile de Ollama (num_ctx) |
+| Tipos de cuantizacion | Q4_K_M (GGUF, 5.431.992.640 bytes / 5,43 GiB) |
+| Idiomas soportados | Chino (zh), inglés (en) |
 | Licencia | Apache-2.0 |
-| Formato de pesos | GGUF (5.831.992.640 bytes) |
+| Formato de pesos | GGUF (archivo tedcub-9b-Q4_K_M.gguf); base bf16 no publicada en este repo |
 
 ## Arquitectura y entrenamiento
 
-El modelo parte de Qwen/Qwen3.5-9B (cargado como unsloth/Qwen3.5-9B) y se afina mediante LoRA en precision bf16 pura (load_in_4bit=false) con rango r=32, alpha=64 y assistant_only_loss=true. El entrenamiento se realizo con max_seq_length de 8192, 3,0 epocas, learning rate 1e-4 y una perdida final de 0,5799, sobre una NVIDIA A100-SXM4-40GB.
+El modelo parte de Qwen/Qwen3.5-9B y se ajusta mediante un LoRA puro en bf16 (load_in_4bit=false) con rango 32 y alpha 64, aplicando pérdida únicamente sobre los turnos del asistente (assistant_only_loss=true). El entrenamiento se realizó con una longitud máxima de secuencia de 8192 tokens, sin truncamiento, durante 3 épocas con tasa de aprendizaje 1e-4, alcanzando una pérdida final de 0,5799 en una NVIDIA A100-SXM4-40GB. Después del ajuste, los pesos se cuantizaron a Q4_K_M GGUF.
 
-El dataset de entrenamiento consta de 439 trayectorias multi-turno de tool calling auditadas en privacidad (0 PII, 0 secretos verificados), mas 24 casos de evaluacion reservados. La innovacion tecnica principal no esta en la arquitectura, sino en el enfoque de datos: prompts en vivo de 4K-6K tokens sin truncamiento para que el modelo aprenda disciplina de niveles de herramientas, reflejos nativos de SOP.md (respeto de entradas inhibidas, en cooldown o solo manuales en trails.log) e higiene de automatizacion de navegador con AgentLimb.
+El conjunto de entrenamiento consta de 439 trayectorias multiturno de tool calling auditadas en privacidad (verificación 0-PII / 0-secrets) más 24 casos de evaluación reservados. No se documenta en la model card el número de tokens de entrenamiento, la composición detallada del dataset ni el uso de RLHF o DPO. Las innovaciones destacadas son de comportamiento agéntico más que arquitectónicas: disciplina en niveles de herramientas sobre prompts largos de 4K–6K tokens, uso de anclas de contexto y montajes resueltos en SOP.md, escritura de lecciones operativas mediante tedcub_append_trail y tedcub_sop_backprop, y guardrails de seguridad que detienen la ejecución ante CAPTCHAs, muros anti-bot, sesiones caducadas o bloqueos de aprobación humana.
 
 ## Capacidades
 
-- Generacion de texto y razonamiento en chino e ingles.
-- Tool calling y function calling nativos, con parser qwen3.5 en Ollama.
-- Disciplina de niveles de herramientas: no alucina herramientas no montadas en modo chat ligero y no rechaza en falso las herramientas montadas.
-- Reflejos de SOP.md: uso de mounts resueltos y anclas de hot-context, respeto de entradas [x] inhibidas, [~] en cooldown y [!] solo manuales en trails.log, con escritura de lecciones operativas mediante tedcub_append_trail y tedcub_sop_backprop.
-- Automatizacion de navegador con AgentLimb: sondeo de pestanas con tabs_context, emparejamiento de navegacion con read_page, uso de IDs ref numericos en computer, subida silenciosa de archivos con upload_file y limpieza de pestanas temporales.
-- Guardrails de seguridad: parada inmediata sin llamadas a herramientas ante CAPTCHA, muros anti-bot, sesiones caducadas o bloqueos de firma humana; rechazo de acceso a secretos en .env y confirmacion obligatoria antes de acciones irreversibles.
-- Soporte de agentes y razonamiento multi-paso dentro de los flujos de Tedcub.
+- Generación de texto conversacional en chino e inglés.
+- Tool calling y function calling nativos, con parser específico de qwen3.5 en el Modelfile.
+- Operación agéntica multi-paso sobre esqueletos de ejecución de 4K–6K tokens sin truncamiento.
+- Uso disciplinado de herramientas montadas: evita rechazos falsos y alucinaciones de herramientas no montadas en modo chat.
+- Integración con SOP.md: respeta entradas `[x]` (inhibición estricta), `[~]` (enfriamiento) y `[!]` (solo manual) en trails.log sin abortar tareas sanas no relacionadas.
+- Automatización de navegador mediante AgentLimb: sondeo de pestañas con tabs_context, navegación seguida de read_page, referencias numéricas ref para la herramienta computer, subida silenciosa de archivos con upload_file y limpieza de pestañas temporales.
+- Guardrails de seguridad: detención inmediata ante CAPTCHAs, muros anti-bot, sesiones caducadas o bloqueos de firma humana; rechazo de acceso a secretos en archivos .env y requisito de confirmación para acciones irreversibles.
+- No se declaran capacidades de visión, audio ni modo de razonamiento extendido.
 
 ## Casos de uso
 
-- Automatizacion de navegador local: el modelo actua como controlador de Chrome via AgentLimb, ejecutando secuencias deterministas de navegacion, lectura de pagina y rellenado de formularios con CDP, gracias a su entrenamiento especifico en higiene de pestanas y refs numericos.
-- Agente de escritorio con niveles de permisos: integrado en Tedcub, opera en modo chat (sin herramientas), work (herramientas acotadas) o full, evitando llamadas a herramientas no montadas gracias a su disciplina de niveles.
-- Flujos de trabajo resumibles con SOP.md: el modelo gestiona run.yaml y mounts para ejecutar tareas largas reanudables, respetando entradas de trails.log en cooldown o inhibidas sin abortar tareas sanas relacionadas.
-- Asistente de operaciones con guardrails estrictos: en entornos donde acciones irreversibles o accesos a secretos deben bloquearse, el modelo detiene la ejecucion y solicita confirmacion humana, adecuado para pipelines con revision obligatoria.
-- Ejecucion local en portatiles Apple Silicon: con 16 GB de memoria unificada y ~5,0 GB de VRAM en Ollama, permite agentes de tool calling sin conexion ni costes de API.
-- Prototipado de agentes MCP: el puente MCP de AgentLimb y el parser qwen3.5 de Ollama facilitan integrar el modelo como backend de agentes que consumen herramientas MCP en local.
-- Evaluacion de flujos multi-turno con contexto largo: su entrenamiento con prompts de 4K-6K tokens sin truncamiento lo hace util para depurar cadenas de herramientas con historial extenso.
+- Chat de escritorio local con herramientas: despliegue en Tedcub con el nivel de herramientas `chat`, `work` o `full` según el esqueleto activo; el modelo decide correctamente qué herramientas usar sin alucinar las no montadas.
+- Automatización de navegador controlada: desde la extensión Chrome de AgentLimb, el modelo ejecuta secuencias de sondeo de pestañas, lectura de página y relleno de formularios usando referencias numéricas ref.
+- Flujos de trabajo con estado reanudables: integración en SOP.md para ejecutar el archivo run.yaml con montajes resueltos y registrar lecciones en trails.log para futuras ejecuciones.
+- Asistentes locales con privacidad auditada: ejecución en Ollama en equipos Apple Silicon o NVIDIA sin envío de datos a la nube, útil para flujos internos que manejan datos sensibles.
+- Integración MCP en pipelines internos: uso como operador en plugins o herramientas que hablen el protocolo MCP a través del puente AgentLimb.
+- Agentes de automatización de tareas repetitivas de oficina: completar formularios web, descargar o subir archivos y limpiar pestañas temporales en un equipo de escritorio.
+- Evaluación y comparación de guardrails en entornos de pruebas: ejecución en Ollama con los 24 casos de evaluación reservados para medir comportamiento en CAPTCHAs, sesiones caducadas y solicitudes de secretos.
 
 ## Benchmarks y rendimiento
 
-El model-index del autor declara el modelo tedcub-9b con una lista de resultados vacia. No se han publicado resultados de benchmarks en la informacion disponible.
+No se han publicado resultados de benchmarks en la informacion disponible. La model card declara un model-index vacío (`results: []`) y no incluye cifras de MMLU, HumanEval, GSM8K ni de otras pruebas estándar.
 
 ## Requisitos de hardware
 
-- VRAM estimada: ~5,0 GB con num_ctx 16384 en Ollama (100% offload en GPU); rango observado de 5,0-5,5 GB en GPU NVIDIA.
-- GPU recomendadas: NVIDIA con 8 GB de VRAM como minimo (16 GB de RAM del sistema), 12 GB o mas recomendado; Apple Silicon M1 o superior con 16 GB de memoria unificada (16-24 GB recomendado).
-- Cabe en GPU de consumo: si, en tarjetas con 8 GB o mas de VRAM (por ejemplo, gama RTX 3060 8 GB en adelante) con offload completo.
-- Opciones de despliegue: Ollama (via hf.co/hooosberg/tedcub-9b:Q4_K_M o importando el Modelfile incluido con RENDERER/PARSER qwen3.5 y num_ctx 16384); al ser GGUF, tambien es compatible con llama.cpp.
-- Espacio en disco: 6,5 GB libres minimo, 10 GB o mas recomendado (GGUF de 5,43 GiB).
-- Latencia y throughput: no disponible.
+- VRAM estimada para inferencia: ~5,0 – 5,5 GB VRAM con Q4_K_M en Ollama con num_ctx 16384 (100 % offload en GPU).
+- RAM mínima: 16 GB en Apple Silicon y en NVIDIA (8 GB VRAM + 16 GB RAM como mínimo).
+- GPU recomendadas: cualquier NVIDIA con 8 GB o más de VRAM (mínimo) y 12 GB o más (recomendado); nunca se documentan modelos concretos como A100 u H100 para inferencia.
+- Apple Silicon: M1 o superior con 16 GB de memoria unificada (mínimo) y 16–24 GB o más (recomendado).
+- Cabe en GPU de consumo: sí, con GPUs de 8 GB o más de VRAM; no hay datos para tarjetas de menos de 8 GB.
+- Espacio en disco: 6,5 GB libres mínimo, 10 GB o más recomendado; el archivo GGUF ocupa 5,43 GiB.
+- Opciones de despliegue documentadas: Ollama (con `ollama run hf.co/hooosberg/tedcub-9b:Q4_K_M` o mediante el Modelfile que fija RENDERER qwen3.5, PARSER qwen3.5, num_ctx 16384 y temperature 0.2). No se documentan vLLM, llama.cpp, TGI ni otras opciones.
+- Latencia y throughput: no disponibles.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Enfoque | Licencia | Disponibilidad |
+| Modelo | Parametros | Contexto | Especializacion | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| Tedcub-9B | 9B | 8192 entrenamiento / 16384 runtime | Tool calling local y agentes | Apache-2.0 | GGUF Q4_K_M en Hugging Face |
-| Qwen/Qwen3.5-9B (base) | 9B | No disponible | Modelo generalista | No disponible en la informacion | Hugging Face |
-| Alternativas de tool calling de ~9B | No disponible | No disponible | No disponible | No disponible | No disponible |
+| Tedcub-9B (este) | 9B (base Qwen/Qwen3.5-9B) | 8192 en entrenamiento; 16384 en Modelfile | Tool calling local, SOP.md, AgentLimb | Apache-2.0 | GGUF Q4_K_M en Hugging Face y Ollama |
+| Qwen/Qwen3.5-9B | 9B | no disponible | Modelo generalista base | no disponible | Hugging Face (modelo base) |
+| Otros modelos de 9B con tool calling | no disponible | no disponible | no disponible | no disponible | no disponible |
 
-La comparativa con otros modelos de la misma categoria no esta disponible en la informacion proporcionada; el unico punto de referencia documentado es su modelo base Qwen/Qwen3.5-9B, del que hereda arquitectura, tamano y licencia.
+El único comparable con datos en la ficha es Qwen/Qwen3.5-9B, su modelo base; no se dispone de cifras de comparación en benchmarks.
 
 ## Limitaciones y advertencias
 
-- Modelo especializado: no sustituye a modelos frontera en programacion multi-repositorio ni en razonamiento matematico profundo; su rendimiento fuera de los flujos Tedcub, SOP.md y AgentLimb no esta documentado.
-- Idiomas: solo chino e ingles declarados; el rendimiento en castellano no esta evaluado.
-- Sesgos: no se documentan sesgos conocidos, pero el dataset de entrenamiento es pequeno (439 trayectorias), lo que limita la generalizacion.
-- Alucinacion: el autor afirma que no alucina herramientas no montadas en modo chat ligero, pero no hay evaluaciones independientes que lo verifiquen.
-- Licencia Apache-2.0: permite uso comercial con atribucion; el NOTICE incluye la atribucion al modelo base Qwen.
-- Produccion: mantener siempre revision humana en acciones irreversibles; el propio autor lo recomienda.
-- Unica cuantizacion publicada (Q4_K_M): no hay versiones en mayor precision para evaluar el impacto de la cuantizacion.
-- Repositorio con 0 descargas y 0 likes en el momento de la consulta: ecosistema y soporte comunitario practicamente inexistentes.
+- No es un sustituto de modelos frontera en programación multi-repositorio ni en razonamiento matemático profundo.
+- Los idiomas declarados son chino e inglés; no hay soporte declarado para castellano.
+- Los datos de benchmarks no están publicados; el autor no declara resultados de los 24 casos de evaluación reservados en la model card.
+- Riesgo de alucinación no cuantificado; puede aparecer en tareas fuera del dominio de entrenamiento (tool calling en los tres componentes mencionados).
+- Restricciones de licencia: Apache-2.0 permite uso comercial; el repositorio incluye LICENSE y NOTICE con atribución a Qwen Team.
+- Para acciones irreversibles se debe mantener revisión humana, según la propia model card.
+- El tamaño del repositorio es de 5,8 GB y no se publican pesos bf16 ni cuantizaciones distintas de Q4_K_M.
+- El alcance del recuento de parámetros no está verificado; el tamaño de pesos no debe inferirse a partir de él.
 
 ## Enlaces
 
 - Hugging Face: https://huggingface.co/hooosberg/tedcub-9b
 - Modelo base: https://huggingface.co/Qwen/Qwen3.5-9B
-- Repositorio Tedcub: https://github.com/hooosberg/tedcub
-- Repositorio SOP.md: https://github.com/hooosberg/SOP.md
-- Repositorio AgentLimb: https://github.com/hooosberg/AgentLimb
-- Archivo y documentacion del proyecto: https://github.com/hooosberg/tedcub-9b
+- Repositorio GitHub de Tedcub-9B: https://github.com/hooosberg/tedcub-9b
+- Tedcub: https://github.com/hooosberg/tedcub
+- SOP.md: https://github.com/hooosberg/SOP.md
+- AgentLimb: https://github.com/hooosberg/AgentLimb

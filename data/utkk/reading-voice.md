@@ -2,82 +2,81 @@
 
 ## Resumen
 
-`utkk/reading.voice` es un repositorio publicado en Hugging Face por el usuario `utkk` bajo la licencia OpenRAIL. La informacion disponible es minima: la model card contiene unicamente el campo de licencia, sin descripcion del modelo, arquitectura, datos de entrenamiento ni capacidades declaradas.
+`utkk/reading.voice` es un repositorio de Hugging Face que contiene una copia sin modificar de los ficheros del modelo de síntesis de voz Supertonic 3, desarrollado originalmente por Supertone Inc. El modelo se publica en formato ONNX y está etiquetado con el pipeline `text-to-speech`. Su propósito declarado es servir como origen de descarga para una extensión de navegador de lectura en voz alta, que descarga los ficheros una sola vez y ejecuta la inferencia localmente en el equipo del usuario.
 
-El nombre del repositorio sugiere un modelo orientado a voz o lectura (posiblemente sintesis de voz o procesamiento de audio), pero no hay evidencia tecnica en la informacion proporcionada que lo confirme. El pipeline no esta declarado y el repositorio registra 0 descargas y 0 likes en el momento de la consulta.
+El repositorio ocupa 0,4 GB y replica únicamente los ficheros necesarios para la síntesis: cinco componentes ONNX (predictor de duración, codificador de texto, estimador vectorial y vocoder), dos ficheros JSON auxiliares (`tts.json` y `unicode_indexer.json`), diez estilos de voz y la licencia. Los ficheros son idénticos byte a byte a los de la revisión `aafc6e32416a594460b32413efc49d7fe4ce6d46` del repositorio original.
 
-Dado que no se dispone de ficha tecnica, parametros, contexto ni resultados de evaluacion, esta ficha documenta la ausencia de datos y advierte de que el modelo no deberia evaluarse para uso en produccion sin informacion adicional del autor.
+La relevancia de esta ficha radica en que el autor no ha publicado detalles técnicos propios (arquitectura, datos de entrenamiento, benchmarks ni idiomas), por lo que toda la información técnica disponible proviene de los tamaños de los componentes ONNX y de la referencia al repositorio fuente. El modelo se distribuye bajo licencia BigScience OpenRAIL-M con restricciones de uso.
 
-## Especificaciones tecnicas
+## Especificaciones técnicas
 
-| Parametro | Valor |
+| Parámetro | Valor |
 |---|---|
-| Arquitectura | no disponible |
-| Parametros totales | no disponible |
-| Parametros activos | no disponible |
-| Longitud de contexto | no disponible |
-| Tipos de cuantizacion | no disponible |
-| Idiomas soportados | no disponible |
-| Licencia | openrail |
-| Formato de pesos | no disponible |
+| Arquitectura | No disponible (el modelo card no describe la arquitectura; se distribuye como componentes ONNX separados: duration_predictor, text_encoder, vector_estimator y vocoder) |
+| Parámetros totales | No disponible (tamaño de los ficheros ONNX: 3,7 MB duration_predictor, 36,4 MB text_encoder, 256,5 MB vector_estimator, 101,4 MB vocoder) |
+| Parámetros activos | No disponible (no se indica que sea un modelo MoE) |
+| Longitud de contexto | No disponible |
+| Tipos de cuantización | No disponible (los ficheros se distribuyen en formato ONNX sin detallar precisión) |
+| Idiomas soportados | No disponible |
+| Licencia | openrail (BigScience OpenRAIL-M) |
+| Formato de pesos | ONNX (con ficheros JSON auxiliares `tts.json` y `unicode_indexer.json`) |
 
 ## Arquitectura y entrenamiento
 
-No se ha publicado informacion sobre la arquitectura del modelo en la model card ni en los metadatos del repositorio. Se desconoce si se trata de un transformer, un modelo MoE, un modelo hibrido o un sistema basado en SSM, asi como el numero de parametros, la composicion del dataset de entrenamiento, el volumen de tokens utilizados o si se aplicaron tecnicas de alineacion como RLHF o DPO.
+No se ha publicado información sobre la arquitectura interna, los datos de entrenamiento, el número de tokens procesados ni si se empleó RLHF, DPO u otras técnicas de alineación. El modelo card solo indica que se trata de una copia sin cambios de Supertonic 3 de Supertone Inc., compuesta por cuatro componentes ONNX que cubren las etapas típicas de un sistema text-to-speech (predicción de duración, codificación de texto, estimación vectorial y vocoder).
 
-Tampoco hay referencias a innovaciones tecnicas como decodificacion especulativa, atencion lineal o modos de razonamiento extendido. El unico metadato tecnico disponible es la licencia OpenRAIL y la region de publicacion (US).
+La innovación técnica que se puede inferir del empaquetado es la ejecución totalmente local en formato ONNX, lo que permite integrar la síntesis de voz en una extensión de navegador sin depender de servidores externos. No obstante, esta afirmación se deduce de la descripción del modelo card, no de documentación técnica detallada.
 
 ## Capacidades
 
-No se han documentado capacidades en la informacion disponible. En concreto, no hay constancia de:
-
-- Generacion de texto, razonamiento, codigo o matematicas.
-- Soporte de tool calling o function calling.
-- Soporte de agentes o razonamiento multi-paso.
-- Capacidades multilingues.
-- Capacidades especiales como modo de razonamiento, vision, audio o sintesis de voz, pese a que el nombre del repositorio podria sugerir un proposito relacionado con voz.
+- Síntesis de voz (text-to-speech) a partir de texto.
+- Ejecución local mediante ONNX, apta para entornos de escritorio y navegador.
+- Selección de estilos de voz: el repositorio incluye diez ficheros en `voice_styles/`.
+- La etiqueta del pipeline (`text-to-speech`) indica la capacidad principal, pero no se documentan capacidades adicionales como control de emoción, velocidad o idioma.
+- No se dispone de información sobre soporte de tool calling, agentes, razonamiento multi-paso ni capacidades multilingües.
 
 ## Casos de uso
 
-No es posible proponer casos de uso concretos y realistas sin informacion sobre la funcionalidad del modelo. Los unicos escenarios que podrian considerarse son especulativos y no estan respaldados por la documentacion:
-
-- Evaluacion exploratoria del repositorio: un desarrollador podria clonar el repositorio y examinar los archivos de pesos para determinar el tipo de modelo y su pipeline.
-- Integracion en prototipos de lectura o voz: solo si el contenido del repositorio confirma que se trata de un modelo de audio o TTS, algo que no se puede verificar con los datos disponibles.
-- Uso como referencia de licencia OpenRAIL: el repositorio puede servir para estudiar como se aplica la licencia OpenRAIL en un modelo publicado en Hugging Face.
-- Auditoria de repositorios sin documentacion: util como ejemplo de model card incompleta en procesos de revision de modelos open source.
-- Pruebas de carga de modelos en pipelines de Hugging Face: si los pesos existen, podrian cargarse para comprobar compatibilidad con librerias como transformers o diffusers.
-- Analisis de metadatos: el repositorio permite estudiar patrones de publicacion (fechas, tags, ausencia de pipeline) en el ecosistema de Hugging Face.
-
-En todos los casos, la idoneidad del modelo para produccion no puede determinarse.
+- Extensión de navegador de lectura en voz alta: el caso de uso declarado en el modelo card; la extensión descarga los ficheros ONNX una vez y sintetiza voz localmente en el equipo del usuario, lo que evita enviar texto a servidores externos.
+- Lectura de artículos y documentos en entornos sin conexión: al ejecutarse en local con ONNX, el modelo puede sintetizar texto cuando no hay acceso a la red.
+- Accesibilidad para personas con discapacidad visual: puede integrarse en aplicaciones de escritorio o extensiones que lean contenido de la pantalla o del navegador.
+- Generación de narraciones para vídeos o contenidos educativos: se puede usar para convertir guiones en audio con distintas voces seleccionando los estilos disponibles.
+- Integración en pipelines de procesamiento de texto a audio en entornos de escritorio: el empaquetado ONNX facilita la ejecución con runtimes como ONNX Runtime, sin necesidad de GPUs de gran tamaño.
+- Pruebas de prototipado de TTS local: para desarrolladores que quieran experimentar con síntesis de voz en el navegador sin depender de APIs de terceros.
+- Aviso: estas aplicaciones son potenciales y dependen de que el modelo rinda correctamente; el autor no ha publicado benchmarks ni demos de calidad de audio.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible.
+No se han publicado resultados de benchmarks en la información disponible.
 
 ## Requisitos de hardware
 
-No es posible estimar requisitos de hardware sin conocer el tamano, la arquitectura y el formato de pesos del modelo. En concreto:
-
-- VRAM estimada para inferencia: no disponible.
-- GPU recomendadas: no disponible.
-- Compatibilidad con GPU de consumo: no disponible.
-- Opciones de despliegue (vLLM, llama.cpp, Ollama, TGI): no disponible.
-- Latencia y throughput estimados: no disponible.
+- No se dispone de estimaciones oficiales de VRAM ni de GPU recomendadas por parte del autor.
+- Como referencia basada en el tamaño de los ficheros ONNX (en total unos 398 MB de pesos entre los cuatro componentes principales), el modelo podría ejecutarse en CPU y en GPUs de consumo, pero no hay datos confirmados de latencia ni de throughput.
+- Opciones de despliegue: al estar en formato ONNX, es compatible con ONNX Runtime y otros runtimes que ejecuten modelos ONNX. No se indica compatibilidad con vLLM, llama.cpp, Ollama ni TGI.
+- Latencia y throughput: no disponibles.
 
 ## Comparativa con modelos similares
 
-No disponible. No hay informacion suficiente para identificar la categoria del modelo ni para seleccionar alternativas comparables.
+| Modelo | Parámetros / tamaño | Contexto | Rendimiento | Licencia | Disponibilidad |
+|---|---|---|---|---|---|
+| `utkk/reading.voice` (copia de Supertonic 3) | No disponible; 0,4 GB de repo en ONNX | No disponible | No disponible | OpenRAIL-M | Hugging Face |
+| Supertonic 3 (supertone-oss-archive/supertonic-3) | No disponible | No disponible | No disponible | OpenRAIL-M | Hugging Face |
+| Otros modelos TTS comparables | No disponible | No disponible | No disponible | No disponible | No disponible |
+
+No se dispone de suficiente información para establecer una comparativa numérica con alternativas concretas.
 
 ## Limitaciones y advertencias
 
-- Ausencia total de documentacion tecnica: la model card solo declara la licencia, lo que impide evaluar el modelo de forma rigurosa.
-- Riesgo de alucinacion y sesgos: no evaluables sin informacion sobre entrenamiento y evaluacion.
-- Limitaciones de contexto e idioma: desconocidas.
-- Restricciones de licencia: la licencia OpenRAIL impone condiciones de uso responsable que deben revisarse antes de cualquier despliegue comercial; el texto exacto de la licencia no se incluye en la informacion proporcionada.
-- Estado del repositorio: 0 descargas y 0 likes, creado y actualizado en la misma fecha (2026-12-16), lo que sugiere un repositorio recien publicado o sin validacion por parte de la comunidad.
-- No apto para produccion sin informacion adicional del autor.
+- El repositorio es una copia de terceros y no está respaldado ni soportado por Supertone Inc.
+- La licencia OpenRAIL-M impone restricciones de uso (párrafo 5 y Apéndice A), como no suplantar identidades sin consentimiento, no dar consejo médico ni difundir contenido generado por máquina sin indicarlo. Estas obligaciones se transmiten a quien utilice o comparta los ficheros.
+- No hay información sobre idiomas soportados, por lo que no se puede garantizar el funcionamiento en castellano ni en otros idiomas.
+- No se documentan sesgos, tasas de alucinación ni calidad de la voz; el texto generado es audio y el riesgo de artefactos en la síntesis no está medido.
+- Al tratarse de una copia no modificada, la trazabilidad depende de coincidir con la revisión indicada del repositorio fuente (hashes SHA-256 incluidos en el modelo card).
+- Para uso en producción conviene verificar la calidad del audio con los estilos de voz incluidos antes de desplegar.
 
 ## Enlaces
 
-- Repositorio en Hugging Face: https://huggingface.co/utkk/reading.voice
-- No se han encontrado otros enlaces (papers, blogs, repositorios de codigo o demos) en la informacion proporcionada.
+- Hugging Face: https://huggingface.co/utkk/reading.voice
+- Repositorio fuente (Supertonic 3): https://huggingface.co/supertone-oss-archive/supertonic-3
+- Revisión fuente: `aafc6e32416a594460b32413efc49d7fe4ce6d46`

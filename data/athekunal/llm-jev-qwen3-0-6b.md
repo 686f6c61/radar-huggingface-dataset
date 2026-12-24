@@ -1,67 +1,58 @@
 # Athekunal/llm-jev-qwen3-0.6b
 
 ## Resumen
+`Athekunal/llm-jev-qwen3-0.6b` es un fine-tune de Qwen/Qwen3-0.6B publicado por Athekunal que lo convierte en un "Jev decision model": dado un documento, una pregunta y una lista de opciones numeradas, puntúa cada opción recorriendo un trie de candidatos en lugar de generar texto libre. El enfoque sigue el trabajo *LLM-as-Jev* de Li y Wagle (arXiv 2610.02076v3) y forma parte de la línea experimental asociada al paper *UltraBERT-JEV: Encoder models for System One Applications* (arXiv 2611.17867v1). El problema que aborda es el de convertir un modelo generativo pequeño en un clasificador de opciones eficiente, sin muestreo autoregresivo.
 
-llm-jev-qwen3-0.6b es un ajuste fino del modelo Qwen3-0.6B desarrollado por el usuario Athekunal, concebido no como un modelo generativo al uso sino como un modelo de decisión ("Jev decision model"). Dado un documento, una pregunta y una lista de opciones numeradas, el modelo puntúa cada opción recorriendo un árbol de candidatos (candidate trie), en lugar de generar texto libre. La aproximación sigue el trabajo *LLM-as-Jev* de Li y Wagle (arXiv 2610.02076v3).
+El modelo se ha entrenado con LoRA (rango 16, alpha 32) sobre el checkpoint de 0,6B de Qwen3 en 406 pasos, con una pérdida listwise factorizada por árbol (`L_tree`) más anclas KL hacia el modelo base. El repositorio contiene tanto los pesos fusionados en el nivel superior como el adaptador PEFT en `adapter/`. Es relevante para evaluar modelos por razones de eficiencia: el autor reporta un salto en precisión sobre el split *held-out* de los propios datos de entrenamiento (46,7 % a 65,0 %), si bien en benchmarks externos la mejora es marginal (macro de 56,8 % a 56,9 %).
 
-El repositorio contiene dos artefactos: los pesos fusionados (merged) en el nivel superior y el adaptador LoRA en el subdirectorio `adapter/`. El modelo base es Qwen3-0.6B, un transformer denso de aproximadamente 596 millones de parámetros, con licencia Apache 2.0. El ajuste se realizó con LoRA de rango 16 sobre un conjunto de 13 datasets de razonamiento, clasificación de intenciones y comprensión lectora.
-
-Su relevancia es acotada y específica: propone una formulación de selección entre opciones mediante pérdida listwise factorizada en árbol, con anclajes KL al modelo base. No está pensado para generación abierta; la propia model card advierte que la generación directa con estos pesos no es el uso para el que fueron entrenados.
+La ventana de contexto efectiva está acotada durante el entrenamiento a 16.384 tokens (se descartan filas más largas). El uso previsto es la puntuación con su trie de candidatos mediante el código del repositorio del autor, no la generación de texto ordinaria.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer denso (Qwen3), ajustado con LoRA y pesos fusionados |
-| Parametros totales | 596.049.920 |
-| Parametros activos | no disponible (no es MoE) |
-| Longitud de contexto | no disponible de forma explícita; se descartan filas de entrenamiento de más de 16.384 tokens |
-| Tipos de cuantizacion | no disponible |
-| Idiomas soportados | no disponible |
-| Licencia | Apache 2.0 |
-| Formato de pesos | safetensors (pesos fusionados y adaptador LoRA en `adapter/`) |
+| Arquitectura | Transformer decoder (Qwen3) con adaptador LoRA fusionado; puntuación por trie de candidatos |
+| Parametros totales | 0,6B declarados por el autor como tamaño del modelo base Qwen3-0.6B; recuento del repositorio PEFT sin verificar |
+| Parametros activos | No aplica (no es MoE) |
+| Longitud de contexto | Filas de más de 16.384 tokens descartadas en entrenamiento; longitud nativa del base no indicada en la ficha |
+| Tipos de cuantizacion | No disponible (repositorio en safetensors; sin fichas GGUF publicadas) |
+| Idiomas soportados | No disponible |
+| Licencia | Apache 2.0 (pesos); los datasets de entrenamiento tienen licencias propias |
+| Formato de pesos | Safetensors (pesos fusionados en el nivel superior y adaptador PEFT en `adapter/`) |
 
 ## Arquitectura y entrenamiento
+El modelo parte de Qwen/Qwen3-0.6B, un transformer decoder de 0,6B parámetros. El ajuste se realiza con LoRA de rango 16 y alpha 32, con una época, batch 32, learning rate 1e-4 con warmup y decay lineal, durante 406 pasos y semilla 20260922. La pérdida es una pérdida listwise factorizada por árbol (`L_tree`) combinada con anclas KL hacia el modelo base (`L_mass`, `L_out` y `L_pos`), con lambda igual a 1, de modo que se penaliza la deriva respecto a la distribución original del modelo preentrenado.
 
-El modelo parte de Qwen3-0.6B, un transformer denso decoder-only, y se ajusta mediante LoRA de rango 16 con alpha 32. El entrenamiento emplea una pérdida listwise factorizada en árbol (`L_tree`) combinada con anclajes KL hacia el modelo base (`L_mass` + `L_out` + `L_pos`), con λ = 1. La hipótesis subyacente es que puntuar opciones a través de un trie de candidatos es más adecuado que la generación autoregresiva convencional para tareas de selección entre alternativas.
-
-Los datos de entrenamiento provienen de la mezcla "Reason+Long con Nimble": 1.000 filas de cada uno de 13 datasets (CLINC150, MASSIVE, Bitext, ReClor, LogiQA 2.0, CosmosQA, PIQA, alpha-NLI, ProofWriter, ContractNLI, MuSiQue, QuALITY y Nimble). Las opciones se rebarajan en cada ejemplo de entrenamiento, y se descartan las filas de más de 16.384 tokens. El ajuste consistió en una época, batch 32, learning rate 1e-4 con warmup y decaimiento lineal, 406 pasos y semilla 20260922.
+El conjunto de datos es la mezcla "Reason+Long" con Nimble: 1.000 filas de entrenamiento de cada uno de 13 datasets (CLINC150, MASSIVE, Bitext, ReClor, LogiQA 2.0, CosmosQA, PIQA, alpha-NLI, ProofWriter, ContractNLI, MuSiQue, QuALITY y Nimble). Las opciones se rebarajan en cada ejemplo para evitar sesgos de posición y se eliminan las filas de más de 16.384 tokens. No se documenta uso de RLHF o DPO en la información disponible.
 
 ## Capacidades
-
-- Puntuación de opciones: dado un documento, una pregunta y una lista numerada de opciones, asigna una puntuación a cada candidato mediante el trie de candidatos.
-- Selección de respuesta única: devuelve la opción con mayor puntuación, adecuada para tareas de elección múltiple y clasificación cerrada.
-- Clasificación de intenciones: entrenado con CLINC150, MASSIVE y Banking77 (evaluado), por lo que puede asignar utterances a intenciones predefinidas.
-- Razonamiento sobre documentos: incluye datasets de comprensión lectora y razonamiento (CosmosQA, QuALITY, MuSiQue, LogiQA 2.0, ReClor, ProofWriter).
-- Inferencia de relación textual: alpha-NLI y ContractNLI aportan capacidad de determinar implicación y contradicción.
-- No soporta tool calling ni function calling de forma documentada.
-- No soporta generación de texto libre como uso previsto.
-- Capacidades multilingües: no documentadas; los idiomas soportados figuran como no disponibles.
-- No se documenta vision, audio ni modo de razonamiento explícito (thinking).
+- Puntuación listwise de opciones: asigna una puntuación a cada opción numerada recorriendo un trie de candidatos y selecciona la de mayor puntuación.
+- Clasificación de intenciones y análisis de sentimiento en dominios de diálogo (CLINC150, MASSIVE, Bitext, banking77).
+- Razonamiento lógico y de sentido común de opción múltiple (ReClor, LogiQA 2.0, CosmosQA, PIQA, ProofWriter, alpha-NLI).
+- Comprensión lectora de contexto largo y preguntas sobre documentos extensos (QuALITY, MuSiQue).
+- Razonamiento contractual y cumplimiento normativo (ContractNLI).
+- No se documenta soporte de tool calling, agentes, multimodalidad ni modo de razonamiento explícito.
+- La generación de texto libre **no** es el uso al que apunta su entrenamiento.
 
 ## Casos de uso
-
-- Clasificación de intenciones en asistentes conversacionales: con las opciones definidas como etiquetas de intención, el modelo puntúa cada una sobre el utterance del usuario, lo que encaja con el entrenamiento en CLINC150, MASSIVE y Banking77 (donde sube de 18,3 a 58,9 puntos de accuracy frente al base).
-- Enrutamiento de tickets de soporte: presentar al modelo el texto del ticket y un conjunto cerrado de categorías de departamento para obtener la categoría con mayor puntuación, sin generación libre.
-- Selección de respuestas en sistemas de QA extractivo cerrado: dado un pasaje y una pregunta con opciones candidatas predefinidas, elegir la mejor, aprovechando el entrenamiento en QuALITY, MuSiQue y CosmosQA.
-- Verificación de contratos y cláusulas: usar ContractNLI y alpha-NLI para determinar si un fragmento implica, contradice o es neutral respecto a una hipótesis planteada como opción.
-- Evaluación de razonamiento lógico en pipelines de filtrado: con ProofWriter y LogiQA 2.0 como base de entrenamiento, puntuar conclusiones candidatas en tareas de deducción.
-- Moderación o etiquetado con taxonomías cerradas: definir las opciones como categorías de política y puntuar cada una sobre el contenido, evitando el coste de generar texto y validarlo después.
-- Selección de respuesta en exámenes o tests automatizados: la formulación listwise con rebarajado de opciones reduce el sesgo posicional, útil para puntuar bancos de preguntas con opciones fijas.
+- **Enrutamiento de intención en bots de soporte:** con un documento (historial o ficha) y una lista cerrada de intenciones numeradas, el trie devuelve la intención más probable en una sola pasada, evitando la generación autoregresiva y su coste.
+- **Clasificación de peticiones bancarias:** el autor reporta una mejora sustancial en banking77 (18,3 a 58,9), lo que lo hace útil como primer eslabón de clasificación de consultas financieras antes de un modelo mayor.
+- **Razonamiento jurídico sobre documentos contractuales:** ContractNLI y ReClor forman parte del entrenamiento; se usaría para marcar opciones de implicación o cumplimiento en cláusulas, siempre que la licencia del dataset resultante lo permita.
+- **Preguntas de comprensión sobre textos largos:** con muestras de hasta 16.384 tokens, encaja en evaluación de documentos extensos (QuALITY, MuSiQue) puntuando opciones en lugar de generar respuestas.
+- **Verificación de coherencia lógica en pipelines de datos:** PIQA y ProofWriter permiten anotar pares premisa-conclusión y filtrar datos sintéticos con un modelo de 0,6B ejecutable en CPU.
+- **Investigación comparativa sobre "System One" en modelos pequeños:** sirve como referencia reproducible con semilla, hiperparámetros y pérdida publicados, para medir cuánto puede acercarse un modelo de 0,6B a modelos mayores en tareas de decisión cerrada.
+- **Selección de opciones en exámenes sintéticos:** generación automatizada de bancos de preguntas de un solo paso donde se necesita puntuación jerárquica y no texto.
 
 ## Benchmarks y rendimiento
+Split *held-out* de los datasets de entrenamiento (precisión de la opción con mayor puntuación, adaptador final frente al base):
 
-Resultados publicados en la model card. La accuracy se mide como la opción con mayor puntuación.
-
-Split held-out de los datasets de entrenamiento:
-
-| Metrica | Base | Este modelo |
+| Métrica | Base | Este modelo |
 |---|---|---|
-| Accuracy, % | 46,7 | 65,0 |
+| accuracy, % | 46,7 | 65,0 |
 | log p(gold) | -2,50 | -0,88 |
-| Root mass sobre tokens legales | 0,9999 | 0,9987 |
+| root mass on legal tokens | 0,9999 | 0,9987 |
 
-Benchmarks externos, accuracy en %:
+Benchmarks externos, precisión en %, mismo método de puntuación:
 
 | Benchmark | Base | Este modelo |
 |---|---|---|
@@ -75,43 +66,40 @@ Benchmarks externos, accuracy en %:
 | jevbench | 61,5 | 60,2 |
 | external_macro | 56,8 | 56,9 |
 
-El propio autor señala que el entrenamiento no mejora la media macro externa más allá del ruido, con un error estándar de aproximadamente 1,4 puntos sobre la accuracy held-out, y que cada ejecución usa una sola semilla.
+El autor señala que la macro externa no cambia más allá del ruido y que el error estándar de la precisión *held-out* es de aproximadamente 1,4 puntos, con una sola semilla por ejecución.
 
 ## Requisitos de hardware
-
-- VRAM estimada para inferencia: con 596 millones de parámetros, en fp16 requiere en torno a 1,2 GB solo para pesos; en fp32 unos 2,4 GB. No se han publicado cifras oficiales de cuantización (no disponible).
-- GPU recomendadas: cualquier GPU consumer moderna es suficiente; una RTX 3060 de 12 GB, RTX 4060 Ti o RTX 4090 cubren el modelo con holgura. Para despliegue en servidor, A100 o H100 no son necesarias por tamaño, aunque pueden usarse para batch grande.
-- Cabe en GPU consumer: sí, en la práctica totalidad de GPU con 4 GB o más de VRAM en fp16.
-- Opciones de despliegue: el flujo previsto es la librería propia `llm_jev.modeling` con el trie de candidatos; el adaptador LoRA se carga con PEFT. No se documenta soporte para vLLM, llama.cpp, Ollama ni TGI, y la generación libre no es el uso previsto.
-- Latencia y throughput: no disponibles.
+- Inferencia con pesos en fp16/bf16: alrededor de 1,2 GB de VRAM para un modelo de 0,6B, más el coste de construir el trie de candidatos (proporcional al tamaño del prompt, hasta 16.384 tokens).
+- Opciones de despliegue: carga con `llm_jev.modeling.modeling.load(...)` del repositorio del autor; compatible con PEFT para aplicar el adaptador sobre Qwen3-0.6B. No se documenta soporte de vLLM, llama.cpp, Ollama ni TGI, ni existen fichas GGUF publicadas.
+- Cabe en GPU de consumo (RTX 3060, RTX 4090) e incluso en CPU para lotes pequeños, dado el tamaño.
+- Latencia y throughput: no disponibles en la información proporcionada.
+- El código de puntuación con trie es propio del repositorio del autor y presenta el cuello de botella real, no la memoria de los pesos.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Enfoque | Licencia | Disponibilidad |
+| Modelo | Parámetros | Contexto | Rendimiento relevante | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| llm-jev-qwen3-0.6b | 596 M | no disponible (filas >16.384 tokens descartadas) | Puntuación listwise con trie de candidatos | Apache 2.0 | Hugging Face (0 descargas) |
-| Qwen/Qwen3-0.6B | 596 M | no disponible en la informacion | Generación autoregresiva general | Apache 2.0 | Hugging Face |
-| Adaptadores LoRA de clasificación sobre Qwen3-0.6B | ~596 M | depende del base | Clasificación supervisada estándar | Apache 2.0 | Hugging Face |
+| `Athekunal/llm-jev-qwen3-0.6b` | 0,6B + LoRA | muestras ≤ 16.384 | held-out 65,0 %; macro externo 56,9 % | Apache 2.0 | HF, 0 descargas |
+| Qwen/Qwen3-0.6B (base) | 0,6B | el nativo de Qwen3 | held-out 46,7 %; macro externo 56,8 % | Apache 2.0 | HF, ampliamente used |
+| UltraBERT-JEV (paper) | no disponible | no disponible | no disponible en la ficha | no disponible | referencia en paper arXiv 2611.17867 |
+| Otros modelos LoRA de clasificación de 0,5B–1B | no disponible | no disponible | no disponible | varía | no disponible |
 
-La comparación relevante es contra el propio modelo base: en el split held-out de entrenamiento la mejora es de 18,3 puntos de accuracy, mientras que en la media macro de benchmarks externos la diferencia es de 0,1 puntos (56,8 frente a 56,9), dentro del ruido. En tareas de clasificación de intenciones (Banking77) la mejora es sustancial (18,3 a 58,9), mientras que en BoolQ retrocede (70,8 a 65,2).
+La comparación directa más informativa es frente al propio base: la ganancia se concentra en los datasets de entrenamiento y en banking77; en MMLU y MMLU-Pro la mejora es de 1,2 y 2,3 puntos respectivamente, y en boolq empeora 5,6 puntos.
 
 ## Limitaciones y advertencias
-
-- La accuracy held-out se mide sobre los mismos 13 datasets de entrenamiento; no es evidencia fuera de distribución.
-- El rendimiento en benchmarks externos no mejora de forma significativa: la media macro pasa de 56,8 a 56,9, y BoolQ y JevBench empeoran.
-- La generación de texto libre no es el uso previsto; la model card advierte explícitamente contra ella.
-- El modelo requiere su trie de candidatos y su código de puntuación; no es un modelo plug-and-play en pipelines estándar de inferencia.
-- Licencias de datos: aunque los pesos son Apache 2.0, varios datasets de entrenamiento son solo para investigación o no comerciales (ReClor y LogiQA 2.0 entre ellos). Hay que revisar los términos de cada fuente antes de un uso comercial.
-- Una sola semilla por ejecución y error estándar de ~1,4 puntos: las diferencias pequeñas no son concluyentes.
-- Sesgos conocidos: no documentados en la información disponible.
-- Riesgo de alucinación: no aplica del mismo modo al no generar texto, pero la puntuación puede favorecer opciones plausibles sin respaldo en el documento.
-- Idiomas soportados: no disponibles; el entrenamiento se apoya en datasets mayoritariamente en inglés.
-- Contexto máximo efectivo: no documentado; se descartaron filas de más de 16.384 tokens durante el entrenamiento.
+- La precisión *held-out* se mide sobre los mismos 13 datasets de entrenamiento: **no** es evidencia de generalización fuera de distribución.
+- Una sola semilla por ejecución; error estándar de ~1,4 puntos en held-out, lo que hace que varias mejoras sean indistinguibles del ruido.
+- La macro externa no mejora (56,8 a 56,9) y boolq retrocede (70,8 a 65,2).
+- No debe usarse como generador de texto: el entrenamiento es listwise con trie y la generación libre no es su objetivo.
+- Licencias de datos: aunque los pesos son Apache 2.0, varios datasets de entrenamiento son solo de investigación o no comerciales (ReClor, LogiQA 2.0); hay que verificar los términos de cada fuente antes de un uso comercial.
+- La arquitectura de referencia es small-language-model (0,6B); en MMLU-Pro el rendimiento es bajo (24,9) y probablemente no apto para razonamiento complejo sin fine-tuning adicional.
+- No hay documentación de idiomas soportados, sesgos ni evaluación de alucinación.
+- Descargas y likes en el momento de la ficha: 0 y 0; el modelo acaba de publicarse y no tiene validación de la comunidad.
+- Repositorio de 1,2 GB frente a un base de 0,6B en bf16 (~1,2 GB): probablemente incluye pesos fusionados y adaptador duplicados, pero el autor no lo detalla.
 
 ## Enlaces
-
 - Modelo en Hugging Face: https://huggingface.co/Athekunal/llm-jev-qwen3-0.6b
-- Repositorio de código: https://github.com/Athe-kunal/llm-as-jev
-- Paper LLM-as-Jev: arXiv 2610.02076 (Li y Wagle, 2026)
-- Paper Qwen3 Technical Report: arXiv 2505.09388
-- Modelo base: https://huggingface.co/Qwen/Qwen3-0.6B
+- Código: https://github.com/Athe-kunal/llm-as-jev
+- Paper UltraBERT-JEV: https://arxiv.org/abs/2611.17867v1
+- Paper LLM-as-Jev: https://arxiv.org/abs/2610.02076v3
+- Qwen3 Technical Report: https://arxiv.org/abs/2505.09388

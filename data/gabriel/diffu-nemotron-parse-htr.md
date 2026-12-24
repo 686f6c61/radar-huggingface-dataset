@@ -2,100 +2,104 @@
 
 ## Resumen
 
-`diffu-nemotron-parse-htr` es un ajuste fino (fine-tune) del modelo NVIDIA Nemotron 3.5 Parse, de 0,63 B de parametros, especializado en reconocimiento de texto manuscrito (HTR) sobre documentos historicos de archivo en sueco. Lo desarrolla el usuario Gabriel como parte del proyecto diffu y no es una publicacion oficial de NVIDIA. El modelo recibe la imagen de una pagina completa en RGB y devuelve el texto en orden de lectura, acompanado de un bounding box y una clase para cada bloque detectado.
+`Gabriel/diffu-nemotron-parse-htr` es un modelo de reconocimiento de texto manuscrito (HTR, *handwritten text recognition*) especializado en paginas completas de registros de archivo suecos. Es un ajuste fino de NVIDIA Nemotron 3.5 Parse (0,63 B parametros) realizado por el usuario Gabriel dentro del proyecto diffu, y no se trata de una publicacion oficial de NVIDIA.
 
-Su relevancia radica en que aborda un problema poco cubierto: la transcripcion de registros manuscritos de archivo con tablas y listas, donde la mayoria de los OCR fallan. Reporta un 3,73 % de tasa de error de caracteres (CER) en las 172 paginas de texto corrido del conjunto de test, y un 4,55 % en 974 paginas de 5 volumenes no vistos en entrenamiento. Incluye un modelo borrador para decodificacion especulativa, una exportacion ONNX en float16 (1,4 GB) y paquetes para WebGPU en navegador.
+El modelo recibe una imagen RGB de una pagina y devuelve su texto en orden de lectura, acompanado de cuadro delimitador (*bounding box*) y clase para cada bloque de contenido. Resuelve el problema de digitalizar fondos historicos manuscritos: sobre 172 paginas de texto corrido del conjunto de prueba reporta un 3,73 % de tasa de error de caracteres (CER), y un 4,55 % sobre 974 paginas de 5 volumenes no vistos en entrenamiento.
+
+Su relevancia actual radica en que es desplegable tanto en Transformers como en vLLM, incluye un modelo borrador para decodificacion especulativa (`dflash2/`) y una exportacion ONNX en float16 de 1,4 GB, ademas de paquetes para navegador con WebGPU.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | no disponible (fine-tune de NVIDIA Nemotron 3.5 Parse, codigo personalizado `nemotron_parse`) |
-| Parametros totales | 630.800.504 (~0,63 B) |
-| Parametros activos | no disponible |
+| Arquitectura | Modelo multimodal tipo decoder (nemotron_parse), fine-tune de nvidia/Nemotron-3.5-Parse; requiere `trust_remote_code` y codigo personalizado |
+| Parametros totales | 630.800.504 (metadatos del Hub; ~0,63 B) |
+| Parametros activos | no disponible (no se indica que sea MoE) |
 | Longitud de contexto | no disponible |
-| Tipos de cuantizacion | float16 (exportacion ONNX); bfloat16 en Transformers; no se detallan otras |
+| Tipos de cuantizacion | ONNX en float16 (1,4 GB); soporte bfloat16 en Transformers; otras cuantizaciones no disponibles |
 | Idiomas soportados | sueco (sv) |
-| Licencia | openmdw-1.1 (etiquetada como `other` en el Hub) |
-| Formato de pesos | safetensors, ONNX (float16, 1,4 GB), paquetes WebGPU (1,44 GB con el modelo borrador) |
+| Licencia | openmdw-1.1 (etiqueta `license: other`) |
+| Formato de pesos | safetensors en el repositorio Transformer; exportacion ONNX; tamano del repo 8,2 GB |
 
 ## Arquitectura y entrenamiento
 
-El modelo es un fine-tune de `nvidia/Nemotron-3.5-Parse`, un modelo de 0,63 B de parametros para tarea image-text-to-text con pipeline `nemotron_parse`. La model card no detalla la arquitectura interna del modelo base (tipo de transformer, atencion, etc.), por lo que no se dispone de esa informacion. El ajuste se ha realizado sobre datos de archivo sueco manuscrito, con evaluacion separada de texto corrido frente a listas y tablas.
+El modelo hereda la arquitectura de NVIDIA Nemotron 3.5 Parse, un modelo decoder multimodal de unos 0,63 B parametros orientado a lectura de documentos, y anade una cabeza de prediccion de cajas delimitadoras y clases de bloque junto a la salida en Markdown. El autor lo describe como el lector de paginas del proyecto diffu y lo ha ajustado especificamente sobre registros manuscritos de archivo suecos; no se detalla en la informacion disponible el numero de tokens de entrenamiento, la composicion del dataset ni el uso de RLHF o DPO.
 
-El repositorio incluye un modelo borrador en `dflash2/` para decodificacion especulativa y un export ONNX que obtiene 5,20 % CER frente al 5,23 % de PyTorch en 195 paginas de test con listas y tablas. El prompt de tarea es fijo (`<predict_bbox><predict_classes><output_markdown><predict_text_in_pic>`) y el modelo genera texto con bounding boxes y clases por bloque. Se recomienda `no_repeat_ngram_size=10` y `repetition_penalty=1.0` para evitar repeticiones en listas largas.
+Como innovacion tecnica destacable, el repositorio incluye un modelo borrador (`dflash2/`) para decodificacion especulativa, una exportacion ONNX float16 y paquetes ONNX para WebGPU (onnxruntime-web). El despliegue en vLLM incorpora salvaguardas contra repeticion de texto (procesadores de logits `NoRepeatNGram` y `RepetitionStop`, y un middleware `DropRepeatedBlocks`), junto con la regla de generacion `no_repeat_ngram_size=10`.
 
 ## Capacidades
 
-- Reconocimiento de texto manuscrito (HTR) sobre paginas completas de archivo en sueco.
-- Salida estructurada: texto en orden de lectura con bounding box y clase por bloque.
-- Deteccion y transcripcion de tablas y listas (evaluadas por separado del texto corrido).
-- Generacion en formato Markdown (`output_markdown`).
-- Procesamiento de una pagina por imagen en RGB (requiere cortar aperturas de dos paginas por el pliegue).
-- Ejecucion en Transformers y vLLM; export ONNX para CPU y paquetes WebGPU para navegador.
-- Decodificacion especulativa mediante modelo borrador incluido (`dflash2/`).
-- No se documentan capacidades de tool calling, agentes, razonamiento general ni multilingue (solo sueco).
+- Reconocimiento de texto manuscrito sobre paginas completas en sueco, con salida en orden de lectura.
+- Deteccion de bloques con cuadro delimitador y clase por bloque (texto corrido, listas, tablas), con salida Markdown.
+- Prompt fijo de tarea: `</s><s><predict_bbox><predict_classes><output_markdown><predict_text_in_pic>`.
+- Pipeline `image-text-to-text` (una imagen por pagina, en RGB).
+- Compatibilidad de despliegue en Transformers y en vLLM (con soporte nativo de Nemotron 3.5 Parse en builds recientes).
+- Decodificacion especulativa mediante modelo borrador incluido en `dflash2/`.
+- Exportacion ONNX y ejecucion en navegador via WebGPU.
+- Capacidades de tool calling, agentes o razonamiento multi-paso no disponibles: el modelo esta especializado exclusivamente en lectura de paginas.
 
 ## Casos de uso
 
-- Digitalizacion de registros parroquiales y censos historicos suecos: el modelo transcribe paginas manuscritas completas con bounding boxes, lo que permite indexar y buscar sobre el texto extraido en proyectos de archivo.
-- Extraccion de inventarios y tablas contables de archivo: al devolver clases por bloque, se pueden separar tablas y listas del texto corrido para su posterior procesamiento estructurado.
-- Pipelines de archivado masivo con vLLM: el modelo se sirve con vLLM (build con soporte nativo de Nemotron 3.5 Parse) y procesa muchas paginas por segundo (3,49 frente a 3,32-3,36 paginas/s en las pruebas citadas), adecuado para lotes de miles de paginas.
-- Lectura en navegador sin servidor: los paquetes WebGPU (onnxruntime-web, 1,44 GB con el borrador) permiten transcribir paginas localmente en el cliente, util para consulta de archivos en linea con privacidad.
-- Investigacion historica y linguistica: la salida con CER del 3,73 % en texto corrido permite construir corpus de sueco historico con calidad suficiente para analisis lexico y estadistico.
-- Control de calidad de digitalizaciones existentes: comparar la transcripcion del modelo con OCR previo para detectar paginas mal digitalizadas o con errores sistematicos.
+- Digitalizacion masiva de fondos historicos suecos: se procesa una imagen de pagina por peticion y se obtiene texto con cajas y clases, lo que permite reconstruir paginas completas y alimentar indices de busqueda.
+- Extraccion de datos de registros de archivo con tablas y listas: la clasificacion por bloque y el Markdown de salida facilitan separar inventarios y cuadros del texto corrido para su post-procesado.
+- Archivos y bibliotecas con fondos manuscritos no catalogados: el CER de ~3,7-4,5 % sobre paginas de texto corrido lo hace util como primera pasada antes de revision humana.
+- Procesamiento por lotes en servidor con vLLM: el modelo se sirve con procesadores de logits y middleware para evitar repeticiones en listas largas, adecuado para digitalizar volumenes enteros.
+- Revision asistida de transcripciones: las cajas delimitadoras por bloque permiten mostrar al revisor la region de imagen asociada a cada fragmento de texto.
+- Aplicaciones en navegador sin servidor: la exportacion ONNX WebGPU permite lectura de paginas localmente en el cliente con el mismo comportamiento que la ruta CPU.
+- Aceleracion de la lectura con decodificacion especulativa: el modelo borrador de `dflash2/` reduce el tiempo de generacion en despliegues con Transformers o vLLM.
 
 ## Benchmarks y rendimiento
 
 | Metrica | Resultado | Condiciones |
 |---|---|---|
-| CER texto corrido (test) | 3,73 % | 172 paginas, Transformers, penalty 1.0, no_repeat_ngram 10 |
-| CER volumenes no vistos | 4,55 % | 974 paginas de 5 volumenes, penalty 1.1 |
-| CER volumenes no vistos sin tablas | 4,40 % | 954 paginas, penalty 1.1 |
-| CER ONNX vs PyTorch | 5,20 % vs 5,23 % | 195 paginas de test con listas y tablas |
-| CER vLLM texto corrido | 3,77 % (1.0) vs 4,05 % (1.1) | 172 paginas, vLLM 0.35.0rc1.dev833 |
-| CER vLLM dev sin tablas | 3,99 % (1.0) vs 4,35 % (1.1) | 954 paginas |
-| CER test con listas/tablas | 5,33 % (1.0) vs 5,23 % (1.1) | 195 paginas, Transformers |
+| CER en texto corrido (test) | 3,73 % | 172 paginas, Transformers, `repetition_penalty` 1.0, `no_repeat_ngram_size=10`, 15 dic 2026 |
+| CER en paginas no vistas (dev) | 4,55 % | 974 paginas de 5 volumenes, penalty 1.1 |
+| CER en paginas no vistas sin tablas | 4,40 % | 954 paginas, penalty 1.1 |
+| CER con penalty 1.1 (comparativa test) | 3,99 % / 3,74 % | 169 paginas comparadas; 1.0 mejor en 118, peor en 34 |
+| CER en vLLM (texto corrido) | 3,77 % frente a 4,05 % | 172 paginas, penalty 1.0 frente a 1.1, draft de 16, 15 dic |
+| CER en vLLM (dev sin tablas) | 3,99 % frente a 4,35 % | 954 paginas, penalty 1.0 frente a 1.1 |
+| CER paginas con listas/tablas | 5,33 % frente a 5,23 % | 195 paginas de todo tipo, Transformers; 1.0 peor en una, se pierde ~1/3 del texto en un inventario |
+| ONNX float16 | 5,20 % frente a 5,23 % | 195 paginas de test con listas y tablas, misma regla de decodificacion, 7 dic 2026 |
+| Velocidad vLLM | 3,49 frente a 3,32-3,36 paginas/s | una pagina a la vez, 11 dic, vLLM 0.33, draft de 16 |
 
-No se han publicado resultados de benchmarks estandar (MMLU, HumanEval, GSM8K) en la informacion disponible; las metricas son especificas de HTR.
+No se han publicado resultados de benchmarks genericos (MMLU, HumanEval, GSM8K) en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada: no disponible de forma explicita; con 0,63 B de parametros en bfloat16 el peso ocupa ~1,3 GB, mas overhead de activaciones y procesador de imagen.
-- GPU recomendadas: no se especifican; el ejemplo de la model card usa `cuda` con bfloat16.
-- Cabe en GPU consumer: previsiblemente si, dado el tamano (0,63 B), aunque no se confirma en la informacion.
-- Despliegue: Transformers (`trust_remote_code=True`), vLLM (build con soporte nativo de Nemotron 3.5 Parse; validado con 0.32.1rc1.dev505, servido con 0.33.0rc1.dev234 y 0.35.0rc1.dev833), ONNX (CPU) y WebGPU (navegador).
-- Throughput: ~3,3-3,5 paginas/s en vLLM (0.33, un borrador de 16, una pagina a la vez) segun las pruebas citadas.
-- El repo ocupa 8,2 GB en total (incluye borrador, ONNX y paquetes web).
+- Con 0,63 B parametros, la inferencia en bfloat16 requiere en torno a 1,3-1,5 GB de VRAM solo para pesos, mas la memoria de activaciones y del procesador de imagen; la exportacion ONNX float16 ocupa 1,4 GB.
+- Cabe en GPUs de consumo (RTX 4090 y gamas intermedias con 8-12 GB); el autor no publica requisitos minimos oficiales.
+- Despliegue en Transformers (PyTorch, `trust_remote_code`, `torchvision`, `timm`) y en vLLM para servir.
+- Para vLLM se necesita una build con soporte nativo de Nemotron 3.5 Parse: el autor ha usado `0.33.0rc1.dev234` y `0.35.0rc1.dev833`, NVIDIA valido `0.32.1rc1.dev505`; la release 0.26.0 no lo incluye.
+- Ejecucion en navegador mediante ONNX Runtime Web (WebGPU) con paquetes de 1,44 GB incluyendo el borrador.
+- Throughput medido en vLLM: 3,32-3,49 paginas por segundo procesando una pagina a la vez (11 dic 2026); latencia exacta por pagina no disponible.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Rendimiento HTR | Licencia | Disponibilidad |
+| Modelo | Parametros | Contexto | Rendimiento | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| diffu-nemotron-parse-htr | 0,63 B | no disponible | 3,73 % CER test (sueco) | openmdw-1.1 | Hugging Face |
-| nvidia/Nemotron-3.5-Parse (base) | 0,63 B | no disponible | no disponible | no disponible | Hugging Face |
-| Otros modelos HTR/OCR | no disponible | no disponible | no disponible | no disponible | no disponible |
+| Gabriel/diffu-nemotron-parse-htr | 0,63 B | no disponible | CER 3,73-4,55 % en sueco manuscrito | openmdw-1.1 | Hugging Face, Transformers/vLLM/ONNX |
+| nvidia/Nemotron-3.5-Parse (base) | 0,63 B | no disponible | no disponible en la informacion | no disponible | Hugging Face oficial de NVIDIA |
+| Otros modelos HTR/OCR de igual tamano | no disponible | no disponible | no disponible | no disponible | no disponible |
 
-No se dispone de datos de benchmarks de modelos comparables en la informacion proporcionada.
+No se dispone de datos de otros modelos comparables en la informacion proporcionada; la unica referencia directa es el modelo base `nvidia/Nemotron-3.5-Parse`, del que este es un fino ajuste con evaluaciones especificas para sueco manuscrito.
 
 ## Limitaciones y advertencias
 
-- Solo soporta sueco; no hay capacidades multilingues documentadas.
-- Procesa una pagina por imagen en RGB; las aperturas de dos paginas deben cortarse por el pliegue.
-- Riesgo de repeticiones en listas largas: requiere `no_repeat_ngram_size=10` y los safeguards incluidos en vLLM (`NoRepeatNGram`, `RepetitionStop`, `DropRepeatedBlocks`).
-- En vLLM es necesario `--override-generation-config` porque vLLM ignora `do_sample` y elimina tokens especiales por defecto.
-- Con `repetition_penalty=1.0` una pagina de inventario (`559df35e3633_right`) pierde cerca de un tercio del texto segun la model card.
-- Las tablas de resultados se midieron con penalty 1.1 y no se han vuelto a medir con 1.0.
-- Licencia openmdw-1.1 (etiquetada como `other`): revisar terminos antes de uso comercial.
-- No es una publicacion oficial de NVIDIA; es un fine-tune de terceros.
-- Riesgo de alucinacion y sesgos: no documentado en la informacion disponible.
-- Requiere builds especificos de vLLM con soporte nativo de Nemotron 3.5 Parse; la version 0.26.0 no lo incluye.
+- Solo entrenado y evaluado en sueco; no se indica multilingue.
+- No es una liberacion oficial de NVIDIA: es un ajuste fino de autor individual, sin garantias de soporte.
+- En paginas con listas o tablas el CER empeora: 5,33 % con penalty 1.0 frente a 5,23 % con 1.1 sobre 195 paginas; en un inventario concreto se pierde aproximadamente un tercio del texto.
+- El modelo tiende a repetirse en listas largas, por lo que las salvaguardas (`no_repeat_ngram_size=10`, procesadores de logits y middleware) son parte del uso recomendado; sin ellas la calidad baja.
+- Cambios de configuracion de decodificacion alteran los resultados: los autores midieron a 1.1 antes del 15 de diciembre de 2026 y las tablas de resultados no estan reevaluadas a 1.0.
+- Una unica pagina por imagen: es necesario cortar las aperturas de dos paginas por el pliegue.
+- Riesgo de alucinacion y reproduccion de bloques duplicados en documentos complejos: el propio repositorio incluye `DropRepeatedBlocks` para contenerlo.
+- Restricciones de licencia openmdw-1.1: incluye enlaces y condiciones especificas (`license: other`, terminos de uso de modelos abiertos) que deben revisarse antes de un uso comercial.
+- Requiere `trust_remote_code` en Transformers y builds de vLLM recientes; versiones estables anteriores no soportan el modelo.
 
 ## Enlaces
 
-- Hugging Face: https://huggingface.co/Gabriel/diffu-nemotron-parse-htr
+- Modelo en Hugging Face: https://huggingface.co/Gabriel/diffu-nemotron-parse-htr
 - Modelo base: https://huggingface.co/nvidia/Nemotron-3.5-Parse
 - Proyecto diffu: https://github.com/Borg93/diffu2
-- Modelo borrador: `dflash2/README.md` (en el repositorio)
-- Export ONNX: `onnx/README.md` (en el repositorio)
-- Paquetes WebGPU: `onnx/web/README.md` (en el repositorio)
+- Documentacion del borrador dflash2: https://huggingface.co/Gabriel/diffu-nemotron-parse-htr/blob/main/dflash2/README.md
+- Documentacion de la exportacion ONNX: https://huggingface.co/Gabriel/diffu-nemotron-parse-htr/blob/main/onnx/README.md
+- Licencia: https://huggingface.co/Gabriel/diffu-nemotron-parse-htr/blob/main/LICENSE

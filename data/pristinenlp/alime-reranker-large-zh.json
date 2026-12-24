@@ -1,0 +1,102 @@
+{
+  "schema": 2,
+  "id": "Pristinenlp/alime-reranker-large-zh",
+  "slug": "pristinenlp-alime-reranker-large-zh",
+  "author": "Pristinenlp",
+  "url": "https://huggingface.co/Pristinenlp/alime-reranker-large-zh",
+  "created_at": "2023-12-01T08:25:43.000Z",
+  "updated_at": "2026-12-24T02:00:20.000Z",
+  "license": null,
+  "license_family": "unknown",
+  "pipeline_tag": "text-ranking",
+  "library": "sentence-transformers",
+  "languages": [
+    "zh"
+  ],
+  "tags": [
+    "sentence-transformers",
+    "pytorch",
+    "safetensors",
+    "xlm-roberta",
+    "text-classification",
+    "mteb",
+    "reranker",
+    "cross-encoder",
+    "transformers",
+    "text-ranking",
+    "zh",
+    "model-index",
+    "region:us"
+  ],
+  "likes": 8,
+  "downloads_30d": 12,
+  "trending_score": 0,
+  "parameters": 559891457,
+  "parameters_human": "559.9M",
+  "storage_bytes": 4484385048,
+  "storage_human": "4.5 GB",
+  "context_length": null,
+  "base_model": null,
+  "formats": [
+    "safetensors"
+  ],
+  "is_conversational": false,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [
+    {
+      "task": null,
+      "dataset": "MTEB CMedQAv1",
+      "metric": null,
+      "value": 82.32176162633382
+    },
+    {
+      "task": null,
+      "dataset": "MTEB CMedQAv1",
+      "metric": null,
+      "value": 84.91440476190478
+    },
+    {
+      "task": null,
+      "dataset": "MTEB CMedQAv2",
+      "metric": null,
+      "value": 84.08586457179406
+    },
+    {
+      "task": null,
+      "dataset": "MTEB CMedQAv2",
+      "metric": null,
+      "value": 86.9011507936508
+    },
+    {
+      "task": null,
+      "dataset": "MTEB MMarcoReranking",
+      "metric": null,
+      "value": 35.497382125464284
+    },
+    {
+      "task": null,
+      "dataset": "MTEB MMarcoReranking",
+      "metric": null,
+      "value": 35.29206349206349
+    },
+    {
+      "task": null,
+      "dataset": "MTEB T2Reranking",
+      "metric": null,
+      "value": 68.25849742148222
+    },
+    {
+      "task": null,
+      "dataset": "MTEB T2Reranking",
+      "metric": null,
+      "value": 78.64202157956387
+    }
+  ],
+  "sources": []
+}

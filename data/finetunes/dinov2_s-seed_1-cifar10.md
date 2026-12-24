@@ -2,88 +2,94 @@
 
 ## Resumen
 
-`dinov2_s-seed_1-cifar10` es un modelo de clasificación de imágenes obtenido mediante ajuste fino completo del backbone `facebook/dinov2-small` sobre el conjunto de datos CIFAR-10 (10 clases, imágenes de 32x32 píxeles reescaladas a 224 px). Lo publica el usuario `finetunes` como parte de una serie de cinco ejecuciones (semillas 0 a 4) con el mismo backbone, datos e hiperparámetros, diferenciándose únicamente en la semilla de ajuste fino. El propósito declarado es el estudio de multiplicidad predictiva, es decir, analizar cómo varían las predicciones entre modelos entrenados con idénticas condiciones salvo la semilla.
+`dinov2_s-seed_1-cifar10` es un ajuste fino completo de `facebook/dinov2-small` para clasificacion de imagenes en las 10 clases del conjunto CIFAR-10. Lo publica el usuario `finetunes` como parte de una serie de cinco ejecuciones (semillas 0 a 4) con el mismo backbone, los mismos datos y los mismos hiperparametros, variando unicamente la semilla de ajuste. El proposito declarado es estudiar la multiplicidad predictiva: medir cuanto cambian las predicciones de un modelo ante variaciones minimas del proceso de entrenamiento.
 
-El modelo cuenta con 22.064.266 parámetros totales, un tamaño de repositorio de 0,1 GB y se distribuye en formato safetensors bajo licencia Apache 2.0. Su relevancia es metodológica más que de producto: sirve como artefacto reproducible para investigar la estabilidad de las predicciones en clasificación de imágenes, no como un modelo de propósito general. La model card reporta una precisión y un macro F1 de 0,9865 en el split de test de CIFAR-10.
+El modelo es una red ViT pequena de DINOv2 con 22.064.266 parametros y una cabeza de clasificacion nueva de 10 clases. Se entreno durante 3 epocas sobre la particion `train` de CIFAR-10 a 224 px, con resolucion de entrada superior a la nativa del conjunto (32x32), y se evalua sobre la particion `test`. El repositorio ocupa 0,1 GB e incluye los logits de todo el conjunto de test en `eval_logits.npy`, lo que facilita analisis comparativos entre semillas.
+
+Su relevancia es metodologica mas que de producto: ofrece un punto de referencia reproducible y con licencia Apache 2.0 para estudiar variabilidad entre ejecuciones, calibracion y solapamiento de errores en clasificacion de imagenes de bajo coste computacional.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Vision Transformer (DINOv2 small, backbone con cabeza de clasificación nueva) |
+| Arquitectura | Vision Transformer (ViT) DINOv2-small con cabeza de clasificacion lineal de 10 clases |
 | Parametros totales | 22.064.266 |
 | Parametros activos | no disponible (no es MoE) |
-| Longitud de contexto | no disponible (modelo de visión; entrada de imagen de 224 px) |
-| Tipos de cuantizacion | no disponible |
-| Idiomas soportados | no disponible (modelo de visión, sin capacidades de texto) |
+| Longitud de contexto | no aplica (entrada de imagen de 224x224 px) |
+| Tipos de cuantizacion | no disponible (pesos en safetensors; admite cuantizacion estandar de PyTorch/transformers no documentada por el autor) |
+| Idiomas soportados | no disponible (modelo de vision, sin componente textual) |
 | Licencia | Apache 2.0 |
-| Formato de pesos | safetensors |
+| Formato de pesos | safetensors (libreria transformers) |
 
 ## Arquitectura y entrenamiento
 
-El modelo parte de `facebook/dinov2-small` (commit `ed25f3a31f01632728cabb09d1542f84ab7b0056`) y realiza un ajuste fino completo del backbone junto con una cabeza de clasificación nueva para las 10 clases de CIFAR-10. La entrada se procesa a 224 px; durante el entrenamiento se aplica `RandomResizedCrop` con escala [0,5, 1,0] y volteo horizontal, y en evaluación se redimensiona a 256 px con recorte central.
+El backbone es `facebook/dinov2-small` (revision `ed25f3a31f01632728cabb09d1542f84ab7b0056`), un Vision Transformer entrenado por Meta con el metodo de autoaprendizaje DINOv2. Sobre el se anadio una cabeza de clasificacion nueva para 10 clases y se realizo un ajuste fino completo de todos los pesos, no solo de la cabeza.
 
-El entrenamiento se ejecutó durante 3 épocas con tamaño de lote 64, optimizador AdamW con tasa de aprendizaje 2e-05, decaimiento de peso 0,05 (sin aplicar a sesgos ni capas de normalización), calentamiento del 10 % seguido de decaimiento coseno, recorte de gradiente de 1,0 y autocast en bf16. No se realizó selección de modelo: se publica el modelo resultante tras la última época. El tiempo de entrenamiento fue de 3,2 minutos en una NVIDIA GeForce RTX 5070 Ti. La ejecución corresponde a la semilla de ajuste fino 1 y se enmarca en una serie de cinco ejecuciones (semillas 0 a 4) destinadas a estudiar multiplicidad predictiva. El repositorio incluye el código de entrenamiento, la configuración y el archivo `uv.lock` en la carpeta `training/`, con algoritmos deterministas activados; la igualdad bit a bit solo se garantiza con el mismo modelo de GPU y pila de software.
+El ajuste fino usa CIFAR-10 (revision `0b2714987fa478483af9968de7c934580d0bb9a2`), entrenando con la particion `train` y evaluando con `test`. Las imagenes se llevan a 224 px: en entrenamiento se aplica `RandomResizedCrop` con escala [0.5, 1.0] y volteo horizontal; en evaluacion, redimensionado a 256 px y recorte central. El entrenamiento dura 3 epocas con batch 64, AdamW con tasa de aprendizaje 2e-05, weight decay 0.05 (sin aplicar a biases ni normas), 10 % de warmup seguido de decaimiento coseno, recorte de gradiente 1.0 y autocast en bf16. No se realiza seleccion de modelo: se publica el resultado tras la ultima epoca. El tiempo total de entrenamiento fue de 3,2 minutos en una NVIDIA GeForce RTX 5070 Ti con CUDA 13.2.
+
+La reproducibilidad es un objetivo explicito del autor. Se fijo la semilla 1 (inicializacion de la cabeza, aumentacion, dropout y orden de datos), se habilitaron algoritmos deterministas y se documenta el stack completo (torch 2.16.0, transformers 5.27.1, datasets 5.2.0, accelerate 1.16.0, entre otros). Se advierte de que `transformers` 5 sustituye la activacion GELU del modelo por el kernel `kernels-community/activation`, cuyo gradiente en float32 difiere del de PyTorch hasta aproximadamente 1e-6; la reproduccion bit a bit exige el mismo kernel (revision `ac1456bb9b6a4afaafda9e7813162f9a6b8fd762`) y el mismo hardware.
 
 ## Capacidades
 
-- Clasificación de imágenes en 10 clases de CIFAR-10 (avión, automóvil, pájaro, gato, ciervo, perro, rana, caballo, barco, camión).
-- Extracción de representaciones visuales mediante el backbone DINOv2 small subyacente.
-- Inferencia mediante la librería `transformers` con el pipeline `image-classification`.
-- Evaluación reproducible: el repositorio incluye `eval_logits.npy` con los logits de todas las muestras de test en el orden del conjunto de datos.
-- No dispone de generación de texto, razonamiento, código, matemáticas, tool calling, capacidades de agente ni soporte multilingüe.
-- No dispone de modo de razonamiento ni capacidades de audio o vídeo.
+- Clasificacion de imagenes en las 10 clases de CIFAR-10 (avion, automovil, pajaro, gato, ciervo, perro, rana, caballo, barco, camion).
+- Extraccion de caracteristicas visuales mediante el backbone DINOv2, reutilizable para otras tareas de vision.
+- Inferencia directa con la libreria `transformers` mediante `pipeline("image-classification")`.
+- Compatible con endpoints de Hugging Face (`endpoints_compatible`).
+- Registro de logits por ejemplo en `eval_logits.npy` para analisis de multiplicidad predictiva, calibracion o ensembles.
+- No soporta tool calling, agentes, razonamiento multi-paso ni generacion de texto: es un clasificador de vision puro.
+- Sin capacidades multilingues ni de audio.
 
 ## Casos de uso
 
-- Estudio de multiplicidad predictiva: comparar las predicciones de este modelo (semilla 1) con las de las otras cuatro ejecuciones (semillas 0, 2, 3 y 4) sobre el mismo conjunto de test permite cuantificar la variabilidad de las predicciones entre modelos idénticos salvo por la semilla, un análisis habitual en investigaciones sobre incertidumbre y robustez.
-- Análisis de calibración y confianza: al disponer de `eval_logits.npy` con los logits de test en orden de conjunto de datos, se pueden calcular métricas de calibración (ECE, Brier) y comparar la distribución de confianzas entre semillas.
-- Punto de partida para transferencia a otros conjuntos de imágenes de baja resolución: al ser un ajuste fino de DINOv2 small, puede servir como inicialización para tareas de clasificación con dominios similares, aunque su rendimiento fuera de CIFAR-10 no está evaluado.
-- Docencia y experimentación reproducible: el repositorio incluye código, configuración, `uv.lock` y versiones exactas de paquetes, lo que facilita reproducir el entrenamiento en entornos controlados y usarlo como ejemplo de buenas prácticas de reproducibilidad.
-- Benchmark de referencia en pipelines de visión: puede integrarse en un pipeline de `transformers` para validar que el entorno de inferencia (versiones de torch, transformers, CUDA) reproduce los resultados declarados en la model card.
-- Auditoría de sesgos y errores por clase: el macro F1 y la precisión por clase sobre CIFAR-10 permiten estudiar qué clases concentran los errores y cómo varían entre semillas, útil para investigaciones sobre estabilidad de clasificadores.
+- Estudio de multiplicidad predictiva: comparar los logits de las cinco semillas (0 a 4) sobre el mismo conjunto de test para cuantificar el solapamiento de predicciones y los ejemplos en los que las ejecuciones discrepan.
+- Construccion de ensembles de bajo coste: promediar las salidas de las cinco ejecuciones para reducir varianza sin incrementar el tamano de cada modelo individual (22 M de parametros cada uno).
+- Prototipado de pipelines de clasificacion de imagenes: servir como linea base reproducible en experimentos academicos de vision por computador con un coste de entrenamiento de minutos.
+- Evaluacion de calibracion y analisis de errores: al disponer de logits completos por ejemplo, permite calcular metricas como entropia, margen o temperatura optima sin volver a ejecutar inferencia.
+- Docencia y formacion: ejemplo completo de ajuste fino supervisado de un ViT con configuracion, semillas y `uv.lock` publicados en `training/`, adecuado para reproducir un flujo end-to-end.
+- Clasificacion rapida de imagenes de 32x32 reescaladas a 224 px en entornos sin GPU de gran capacidad, ya que el modelo cabe en cualquier GPU consumer y en CPU con latencias aceptables.
 
 ## Benchmarks y rendimiento
 
-| Metrica | Dataset | Split | Valor |
-|---|---|---|---|
-| Accuracy | uoft-cs/cifar10 | test | 0,9865 |
-| Macro F1 | uoft-cs/cifar10 | test | 0,9865 |
+Resultados declarados por el autor en el `model-index` (no verificados por el Hub), sobre la particion `test` de `uoft-cs/cifar10`:
 
-Los valores proceden del `model-index` de la model card y están marcados como no verificados (`verified: false`). No se han publicado otros resultados de benchmarks en la información disponible.
+| Metrica | Valor |
+|---|---|
+| Accuracy | 0,9865 |
+| Macro F1 | 0,9865 |
+
+No se han publicado resultados de benchmarks adicionales (MMLU, HumanEval, GSM8K u otros) en la informacion disponible, ni comparativas frente a otros modelos en la model card.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible de forma explícita; con 22 millones de parámetros en fp32 el peso ocupa aproximadamente 88 MB, por lo que la inferencia cabe holgadamente en cualquier GPU consumer.
-- GPU recomendadas: cualquier GPU con al menos 2 GB de VRAM es suficiente para inferencia; el entrenamiento se realizó en una NVIDIA GeForce RTX 5070 Ti.
-- Cabe en GPU consumer: sí, en prácticamente cualquier GPU consumer moderna (RTX 3060, RTX 4060, RTX 4090, etc.).
-- Opciones de despliegue: pipeline de `transformers` (librería declarada), y en general cualquier runtime que cargue safetensors; no se documentan opciones específicas como vLLM, llama.cpp u Ollama (no aplicables a un modelo de clasificación de imágenes de este tamaño).
-- Latencia y throughput estimados: no disponibles; el único dato temporal es el tiempo de entrenamiento (3,2 minutos para 3 épocas en una RTX 5070 Ti).
+- VRAM estimada para inferencia: menos de 1 GB en float32 (22 M de parametros, unos 88 MB de pesos) y aproximadamente 0,2-0,3 GB en fp16/bf16, mas el coste de activaciones de un ViT-small a 224 px.
+- GPU recomendadas: cualquier GPU consumer moderna sirve; el autor entreno en una NVIDIA GeForce RTX 5070 Ti. Para inferencia son suficientes GTX 1660, RTX 3060, RTX 4090, A100 o H100, y el modelo cabe holgadamente en todas ellas.
+- Cabe en GPU consumer: si, en practicamente cualquier GPU con 2 GB o mas de VRAM; tambien es viable en CPU.
+- Opciones de despliegue: `transformers` con `pipeline`, servidores compatibles con la libreria (TGI, endpoints de Hugging Face), exportacion a ONNX o TorchScript; no se documenta un GGUF publicado por el autor.
+- Latencia y throughput: no disponibles de forma explicita. Como referencia indirecta, el ajuste fino completo de 3 epocas sobre CIFAR-10 en una RTX 5070 Ti requirio 3,2 minutos.
 
 ## Comparativa con modelos similares
 
 | Modelo | Parametros | Contexto / entrada | Rendimiento en CIFAR-10 | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| dinov2_s-seed_1-cifar10 | 22.064.266 | Imagen 224 px | Accuracy 0,9865 (test) | Apache 2.0 | Hugging Face |
-| facebook/dinov2-small | no disponible en la información | Imagen 224 px | No evaluado en CIFAR-10 en la información disponible | Apache 2.0 | Hugging Face |
-| Otras ejecuciones de la serie (semillas 0, 2, 3, 4) | 22.064.266 (misma arquitectura) | Imagen 224 px | No disponible en la información | Apache 2.0 | Hugging Face (serie del mismo autor) |
-
-No se dispone de datos de benchmarks de modelos alternativos en la información proporcionada, por lo que la comparativa se limita al backbone base y a las ejecuciones hermanas de la serie.
+| `finetunes/dinov2_s-seed_1-cifar10` | 22,06 M | Imagen 224x224 px | Accuracy 0,9865 (test, declarado) | Apache 2.0 | Hugging Face, transformers |
+| `facebook/dinov2-small` (sin ajuste) | 22,06 M | Imagen 224x224 px | No disponible como clasificador CIFAR-10 (backbone auto-supervisado sin cabeza) | Apache 2.0 | Hugging Face, transformers |
+| Otras semillas de la misma serie (seed 0, 2, 3, 4) | 22,06 M | Imagen 224x224 px | No disponible en la informacion proporcionada | Apache 2.0 | Hugging Face |
+| Otros clasificadores CIFAR-10 comparables | no disponible | no disponible | no disponible | no disponible | no disponible |
 
 ## Limitaciones y advertencias
 
-- El modelo está especializado exclusivamente en las 10 clases de CIFAR-10; no es un clasificador de propósito general y su rendimiento fuera de ese dominio no está evaluado.
-- Las métricas declaradas (accuracy y macro F1 de 0,9865) están marcadas como no verificadas en el `model-index`; conviene reproducirlas antes de usarlas como referencia.
-- No se realizó selección de modelo: se publica el estado tras la última época, lo que puede no ser óptimo en términos de generalización.
-- La reproducibilidad bit a bit solo se garantiza con el mismo modelo de GPU y la misma pila de software documentada (RTX 5070 Ti, CUDA 13.2, torch 2.16.0, transformers 5.27.1, etc.).
-- El modelo forma parte de un estudio de multiplicidad predictiva; su valor principal es metodológico y no debe interpretarse como un producto listo para producción.
-- No hay información sobre sesgos, riesgo de alucinación (no aplica a clasificación) ni comportamiento multilingüe (no aplica).
-- La licencia Apache 2.0 permite uso comercial, pero no se ofrece ninguna garantía sobre el rendimiento en dominios distintos de CIFAR-10.
-- El repositorio tiene 0 descargas y 0 likes en el momento de la consulta, lo que indica que no ha sido validado por la comunidad.
+- Sesgos conocidos: no se documentan sesgos especificos; al derivar de CIFAR-10, hereda la distribucion y las limitaciones de ese conjunto (imagenes de baja resolucion, 10 clases cerradas, sesgo hacia objetos centrados).
+- Riesgo de alucinacion: no aplica en sentido generativo, pero el modelo puede asignar con alta confianza una de las 10 clases a imagenes que no pertenecen a ninguna de ellas; no dispone de mecanismo de rechazo ni clase "desconocida".
+- Limitacion de dominio: la cabeza de clasificacion solo reconoce las 10 clases de CIFAR-10; para cualquier otra tarea habria que reentrenarla o usar el backbone por separado.
+- Contexto e idioma: no hay componente textual ni multilingue; el modelo unicamente procesa imagenes.
+- Reproducibilidad: la igualdad bit a bit solo se garantiza con la misma GPU y el mismo stack de software; el kernel GELU del Hub puede introducir diferencias de gradiente de hasta 1e-6 en float32 respecto a PyTorch.
+- Licencia: Apache 2.0 permite uso comercial, modificacion y redistribucion con atribucion; debe conservarse el aviso de licencia y el del modelo base `facebook/dinov2-small`.
+- Caveat de produccion: los resultados de accuracy y macro F1 estan declarados por el autor y marcados como no verificados en el Hub; la particion de test de CIFAR-10 es muy pequena y no se ha realizado seleccion de modelo (se publica la ultima epoca), por lo que conviene validar en datos propios antes de desplegar.
+- El modelo tiene 37 descargas y 0 likes en el momento de redactar la ficha, por lo que carece de validacion por parte de la comunidad.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/finetunes/dinov2_s-seed_1-cifar10
 - Modelo base: https://huggingface.co/facebook/dinov2-small
 - Conjunto de datos: https://huggingface.co/datasets/uoft-cs/cifar10
-- Código de entrenamiento: carpeta `training/` dentro del repositorio del modelo (https://huggingface.co/finetunes/dinov2_s-seed_1-cifar10/tree/main/training)
+- Kernel de activacion del Hub: https://huggingface.co/kernels-community/activation

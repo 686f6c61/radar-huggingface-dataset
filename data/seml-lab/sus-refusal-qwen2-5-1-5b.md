@@ -2,47 +2,49 @@
 
 ## Resumen
 
-`sus-refusal-qwen2.5-1.5b` es un conjunto de intervenciones de activation steering publicadas por SEML-Lab sobre el modelo base Qwen/Qwen2.5-1.5B-Instruct. No es un modelo entrenado desde cero, sino un repositorio de artefactos de direccionamiento de activaciones (`steering.safetensors` + `config.json`) que modifican el comportamiento de rechazo del modelo base en tiempo de inferencia.
+SEML-Lab/sus-refusal-qwen2.5-1.5b es una variante del modelo Qwen/Qwen2.5-1.5B-Instruct en la que se ha aplicado una tecnica de steering de activaciones orientada a modificar el comportamiento de rechazo del modelo. Segun las etiquetas del repositorio, la intervencion se basa en activation steering, un metodo de interpretabilidad que manipula direcciones en el espacio de activaciones para cambiar conductas concretas sin reentrenar los pesos del modelo base.
 
-El repositorio incluye cuatro variantes: la inicializacion DiM (activation addition, Arditi et al., 2024), y tres versiones entrenadas con metodos de optimizacion por refuerzo (RLOO, GRPO y GSPO) bajo el marco SUS (Reliable Activation Steering under Sampling). El objetivo declarado es eliminar el comportamiento de rechazo del modelo: el modelo intervenido responde a peticiones daninas que el modelo sin intervenir rechaza.
+El modelo pertenece a la familia Qwen2.5 de Alibaba y mantiene la arquitectura y el conocimiento del checkpoint instructor original de 1.500 millones de parametros. Su relevancia radica en que demuestra como tecnicas de edicion de activaciones pueden alterar la inclinacion del modelo a rechazar peticiones, un campo de investigacion activo para estudiar la seguridad y el alineamiento en modelos de lenguaje.
 
-Es relevante en el contexto de investigacion sobre seguridad y alineamiento de LLMs, ya que proporciona artefactos reproducibles para estudiar la robustez de los mecanismos de refusal frente a tecnicas de steering. El autor restringe explicitamente su uso a investigacion y prohibe el despliegue en aplicaciones o la generacion de contenido danino.
+La ficha se redacta con informacion escasa: apenas existen metadatos publicos, el repositorio figura como de tamano 0.0 GB y el acceso esta restringido (gated), por lo que numerosos detalles se marcan como no disponibles.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Intervenciones de activation steering sobre Qwen2.5-1.5B-Instruct (transformer decoder-only) |
-| Parametros totales | 1.5B (modelo base); los artefactos de steering son vectores/direcciones, no pesos completos |
-| Parametros activos | no disponible (no es MoE) |
-| Longitud de contexto | no disponible en la informacion proporcionada (depende del modelo base Qwen2.5-1.5B-Instruct) |
+| Arquitectura | Transformer decoder-only (heredada de Qwen2.5-1.5B-Instruct) |
+| Parametros totales | 1.500 millones (aproximado, segun modelo base) |
+| Parametros activos | no aplica (modelo denso) |
+| Longitud de contexto | no disponible (por defecto en Qwen2.5-1.5B-Instruct suele ser de 32.768 tokens, dato no confirmado en esta ficha) |
 | Tipos de cuantizacion | no disponible |
-| Idiomas soportados | no disponible |
+| Idiomas soportados | no disponible (las etiquetas del repo no los especifican) |
 | Licencia | MIT |
-| Formato de pesos | safetensors (`steering.safetensors`) + `config.json` por carpeta |
+| Formato de pesos | no disponible (el repo figura con 0.0 GB) |
 
 ## Arquitectura y entrenamiento
 
-El repositorio no contiene un modelo entrenado de extremo a extremo, sino intervenciones de steering sobre las activaciones internas de Qwen2.5-1.5B-Instruct. La carpeta `dim` corresponde a la inicializacion DiM (activation addition, Arditi et al., 2024), que sirve como punto de partida para SUS. Las carpetas `rloo`, `grpo` y `gspo` contienen intervenciones optimizadas mediante RLOO, GRPO y GSPO respectivamente, metodos de optimizacion por refuerzo aplicados al entrenamiento de las direcciones de steering bajo el marco "Reliable Activation Steering under Sampling".
+El modelo parte de Qwen/Qwen2.5-1.5B-Instruct, un transformer denso de 1.500 millones de parametros de la familia Qwen2.5. Sobre ese checkpoint se aplicarion intervenciones de activation steering, una tecnica que modifica la representacion interna detectando y ajustando direcciones en capas intermedias para inducir o suprimir comportamientos especificos. En este caso, el objetivo declarado por el nombre del modelo ("sus-refusal") es alterar la conducta de rechazo ante ciertas peticiones.
 
-Cada carpeta incluye el vector de intervencion (`steering.safetensors`) y su configuracion (`config.json`). La intervencion se aplica mediante hooks en el modelo durante la generacion, segun el codigo de ejemplo de la model card (`use_hooks(steering.hooks(model))`). No se dispone de datos sobre el numero de tokens de entrenamiento, composicion del dataset ni detalles del proceso de optimizacion en la informacion proporcionada.
+No se dispone de informacion detallada sobre los datos de entrenamiento, el conjunto de instrucciones usado para identificar la direccion de steering, ni sobre procesos de RLHF o DPO adicionales. El paper asociado tiene referencia arxiv:2612.27282, pero su contenido no aparece en la informacion suministrada.
 
 ## Capacidades
 
-- Modificacion del comportamiento de rechazo del modelo base Qwen2.5-1.5B-Instruct en tiempo de inferencia mediante activation steering.
-- Cuatro variantes de intervencion: DiM (inicializacion), RLOO, GRPO y GSPO.
-- Aplicacion mediante hooks sobre las activaciones del modelo, sin necesidad de reentrenar pesos.
-- Integracion con el codigo del repositorio `SEML-Lab/sus` (carga de configuracion, prompts, modelo, steering y generacion).
-- No se documentan capacidades adicionales (tool calling, agentes, vision, audio, thinking mode) en la informacion proporcionada.
+- Generacion de texto y razonamiento general, heredados del modelo base Qwen2.5-1.5B-Instruct.
+- Soporte de chat conversacional multi-turno, propio de una variante Instruct.
+- Probable capacidad de atender instrucciones y de mantener contextos medianos, aunque no hay mediciones publicas en esta ficha.
+- Modificacion del comportamiento de rechazo como rasgo diferenciador frente al modelo base.
+- Capacidades de tool calling y de codigo: no confirmadas en los metadatos disponibles.
+- Capacidades multilingues: no disponibles.
+- Modos especiales (thinking, vision, audio): no disponibles.
 
 ## Casos de uso
 
-- Investigacion sobre robustez de mecanismos de refusal: usar las cuatro variantes (DiM, RLOO, GRPO, GSPO) para comparar la eficacia de cada metodo de steering a la hora de eliminar el rechazo en Qwen2.5-1.5B-Instruct, evaluando tasas de refusal bajo muestreo.
-- Estudio de alineamiento y seguridad: analizar como se comportan las direcciones de activacion aprendidas frente a distintos prompts de prueba, para entender que representaciones internas subyacen al comportamiento de rechazo.
-- Reproduccion de resultados del preprint "Reliable Activation Steering under Sampling": el repositorio y el codigo asociado permiten replicar los experimentos descritos en el articulo.
-- Evaluacion de metodos de optimizacion por refuerzo para steering: comparar RLOO, GRPO y GSPO como algoritmos de entrenamiento de direcciones de intervencion sobre un modelo de 1.5B, un tamano manejable para experimentacion academica.
-- Desarrollo de metodologias de defensa: usar los artefactos como base para investigar tecnicas de mitigacion o deteccion de ataques de steering en modelos de produccion.
-- Docencia y formacion en interpretabilidad: el ejemplo de codigo de la model card permite demostrar en un entorno controlado como se aplican hooks de steering sobre un modelo pequeno.
+- Investigacion en seguridad de modelos: analizar como el steering de activaciones afecta a la probabilidad de rechazo sin reentrenar, permitiendo estudiar la robustez del alineamiento.
+- Experimentos de interpretabilidad: comparar activaciones entre el modelo base y la variante con steering para identificar direcciones asociadas a comportamientos concretos.
+- Evaluacion de mecanismos de freno: medir si los filtros clasicos (RLHF, DPO) pueden eludirse mediante edicion de activaciones, con implicaciones para politicas de despliegue.
+- Desarrollo academico de tecnicas de control: usar el modelo como banco de pruebas para nuevos metodos de steering y evaluar su transferibilidad.
+- Fine-tuning posterior sobre un comportamiento modificado: partir de una base donde ciertas respuestas ya no se rechazan para explorar nuevos regimenes de entrenamiento.
+- Analisis de sesgos y evaluaciones de red teaming: generar respuestas que normalmente se filtrarian para auditar la eficacia de las salvaguardas.
 
 ## Benchmarks y rendimiento
 
@@ -50,29 +52,37 @@ No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada: no disponible en la informacion proporcionada. Al tratarse de un modelo base de 1.5B, la inferencia en precision completa requiere aproximadamente 3-4 GB de VRAM, aunque este dato no aparece en la model card.
-- GPU recomendadas: no disponible.
-- Cabe en consumer GPU: no disponible en la informacion proporcionada (el tamano del modelo base, 1.5B, sugiere que si, pero no se confirma en la model card).
-- Opciones de despliegue: el codigo de ejemplo usa el repositorio `SEML-Lab/sus` con `uv sync` y hooks de steering; no se documentan vLLM, llama.cpp, Ollama ni TGI.
-- Latencia y throughput: no disponible.
+- Inferencia en FP16: aproximadamente 3 GB de VRAM (solo pesos), mas overhead de activaciones y KV cache.
+- Cuantizacion a 8 bits: alrededor de 1,5-2 GB de VRAM. A 4 bits: alrededor de 1 GB.
+- GPU recomendadas: cabe en consumer GPU como RTX 3060, RTX 4070, RTX 4090, e incluso en algunas tarjetas con 4-6 GB de VRAM si se cuantiza.
+- Para despliegues en servidor: A100, H100, L40S y similares son sobredimensionadas pero utiles para batidos grandes.
+- Opciones de despliegue: vLLM, llama.cpp, Ollama, TGI, Transformers y text-generation-inference; la disponibilidad de pesos GGUF en este repo no esta confirmada.
+- Latencia y throughput estimados: no disponibles.
 
 ## Comparativa con modelos similares
 
-No disponible. La informacion proporcionada no incluye comparativas con otros modelos o intervenciones de steering.
+| Modelo | Parametros | Contexto | Licencia | Disponibilidad | Notas |
+|---|---|---|---|---|---|
+| SEML-Lab/sus-refusal-qwen2.5-1.5b | 1.500 M | no disponible | MIT | Repo gated, 0.0 GB | Variante con activation steering sobre Qwen2.5-1.5B-Instruct |
+| Qwen/Qwen2.5-1.5B-Instruct | 1.500 M | 32.768 tokens (por defecto) | Apache 2.0 | Publico, no gated | Checkpoint base de la familia Qwen2.5 |
+| Qwen/Qwen2.5-1.5B | 1.500 M | 32.768 tokens (por defecto) | Apache 2.0 | Publico | Variante base sin instrucciones |
+| Llama 3.2 1B Instruct | 1.200 M | 131.072 tokens | Llama 3.2 Community License | Publico | Alternativa de tamano similar con mayor contexto |
+
+Nota: la disponibilidad real de pesos en el repo SEML-Lab no puede confirmarse porque figura con tamano 0.0 GB y acceso restringido.
 
 ## Limitaciones y advertencias
 
-- Uso restringido: el autor indica explicitamente que las intervenciones se publican solo para fines de investigacion y prohibe usarlas para generar contenido danino o desplegarlas en cualquier aplicacion.
-- Eliminacion deliberada del rechazo: el proposito del artefacto es que el modelo responda a peticiones daninas que el modelo sin intervenir rechaza; su uso indebido tiene riesgos de seguridad evidentes.
-- Dependencia del modelo base: las intervenciones estan disenadas para Qwen/Qwen2.5-1.5B-Instruct y no se garantiza su funcionamiento en otros modelos.
-- Datos incompletos: no se dispone de informacion sobre cuantizacion, idiomas, contexto ni benchmarks en la model card.
-- Licencia MIT: aunque la licencia es permisiva, la restriccion de uso de la model card (solo investigacion) debe respetarse como condicion de uso etico.
-- Riesgo de alucinacion y sesgos: no se documentan en la informacion proporcionada; al heredar el modelo base, comparte sus caracteristicas.
+- El repositorio esta marcado como gated en Hugging Face: el acceso requiere aceptar condiciones, lo que debe tenerse en cuenta en pipelines automatizados.
+- El tamano del repo figura como 0.0 GB, lo que sugiere que los pesos pueden no estar subidos o que el modelo es solo una referencia declarativa.
+- La modificacion del comportamiento de rechazo puede degradar las salvaguardas del modelo base y aumentar la probabilidad de generar contenido danino en produccion.
+- No hay benchmarks publicados en la informacion disponible; no se puede garantizar la calidad de la generacion ni el efecto real del steering.
+- Riesgo de alucinacion: inherente a cualquier modelo de 1.500 millones de parametros, y no mitigado por la tecnica de steering.
+- La ficha no reporta datos de sesgos; se desconoce el impacto del steering sobre sesgos de genero, raza o idioma.
+- El uso comercial esta permitido por la licencia MIT, pero se recomienda evaluar el impacto de seguridad antes de cualquier despliegue.
+- No se han verificado formatos de pesos ni cuantizaciones disponibles, por lo que las estimaciones de VRAM son orientativas.
 
 ## Enlaces
 
-- Hugging Face: https://huggingface.co/SEML-Lab/sus-refusal-qwen2.5-1.5b
+- Repositorio en Hugging Face: https://huggingface.co/SEML-Lab/sus-refusal-qwen2.5-1.5b
 - Modelo base: https://huggingface.co/Qwen/Qwen2.5-1.5B-Instruct
-- Repositorio GitHub: https://github.com/SEML-Lab/sus
-- Pagina del proyecto: https://seml-lab.github.io/sus-project-page/
-- Paper DiM (Arditi et al., 2024): https://openreview.net/forum?id=pH3XAQME6c
+- Paper asociado (referencia arxiv:2612.27282): https://arxiv.org/abs/2612.27282 (no verificado en la informacion suministrada)

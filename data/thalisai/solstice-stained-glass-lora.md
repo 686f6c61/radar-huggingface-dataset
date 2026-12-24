@@ -2,101 +2,96 @@
 
 ## Resumen
 
-Solstice Stained Glass LoRA es un adaptador de estilo (LoRA) para el modelo de generacion de imagenes Solstice 62M, desarrollado por ThalisAI (thalismind). Su funcion es transformar los sprites de pixel art generados por el modelo base en imagenes con estetica de vidriera: el sujeto se divide en paneles planos de color saturado unidos por lineas oscuras de plomo de 1 px. Se activa anteponiendo la etiqueta `stained glass` al prompt.
+Solstice Stained Glass LoRA es un adaptador de estilo de bajo rango (LoRA) para el modelo generativo de imagenes Solstice 62M, desarrollado por ThalisAI (thalismind). Su funcion es convertir cualquier sujeto descrito en texto en un sprite de estilo de vidriera emplomada: el sujeto se trocea en paneles planos de color saturado separados por lineas oscuras de plomo de 1 pixel. Es un adaptador, no un modelo autonomo, y requiere cargar los pesos base de Solstice 62M.
 
-El adaptador tiene rango 16 y 2,5 millones de parametros en fp32, y se distribuye en formato safetensors (tambien en bf16). Esta disenado especificamente para los pesos d62-1211 de Solstice 62M, un modelo de difusion de 62 millones de parametros para pixel art de 32 px, y funciona tambien sobre las variantes Turbo del modelo base.
+El adaptador tiene 2,5 millones de parametros con rango 16, se distribuye en safetensors (fp32 y bf16) y se activa anteponiendo el disparador `stained glass` al captio. La relevancia radica en que permite obtener un estilo artistico nuevo sobre un modelo base de 62 millones de parametros que, segun la model card, no genera vidrieras a partir de las palabras por si solo, lo que demuestra un flujo de extension de estilos mediante LoRA con un coste de entrenamiento y almacenamiento reducido.
 
-Es relevante porque demuestra un flujo de trabajo de personalizacion de modelos generativos pequenos mediante LoRA: bajo coste de entrenamiento (1.500 pasos, batch 16), datos sinteticos generados por script a partir de los propios sprites del modelo base y un adaptador de 2,5M de parametros que cabe en GPU de consumo.
+Se publica bajo licencia Apache 2.0 y esta pensado para pipelines de generacion de sprites pixel art, con integracion en ComfyUI a traves del nodo de LoRA de Pixel Art Nodes.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | LoRA (adaptador de bajo rango) sobre modelo de difusion Solstice 62M |
-| Parametros totales | 2,5 M (adaptador LoRA, rango 16) |
-| Parametros activos | no disponible (no es MoE) |
-| Longitud de contexto | no disponible (modelo text-to-image) |
-| Tipos de cuantizacion | fp32 y bf16 (ficheros safetensors) |
-| Idiomas soportados | no disponible (prompts en ingles segun los ejemplos) |
+| Arquitectura | LoRA (adaptador de bajo rango) sobre un transformer de difusion/flow de generacion de imagenes (`solstice-62m-pixel-art`) |
+| Parametros totales | 2,5M de parametros del adaptador (rango 16); el modelo base tiene 62M |
+| Parametros activos | no disponible |
+| Longitud de contexto | no disponible (modelo text-to-image, no de lenguaje) |
+| Tipos de cuantizacion | no disponible; se distribuye en fp32 y bf16 |
+| Idiomas soportados | no disponible (prompts en texto; la model card muestra ejemplos en ingles) |
 | Licencia | Apache 2.0 |
-| Formato de pesos | safetensors (`stained-glass.safetensors`, `stained-glass.bf16.safetensors`) |
+| Formato de pesos | safetensors (`stained-glass.safetensors` en fp32, `stained-glass.bf16.safetensors` en bf16) |
 
 ## Arquitectura y entrenamiento
 
-El adaptador es un LoRA de rango 16 aplicado a todas las capas lineales de atencion y MLP, ademas de las capas de pixel del modelo base. El modelo base, Solstice 62M (release d62-1211), es un modelo de difusion de 62 millones de parametros para generar sprites de pixel art de 32 px; el LoRA se ajusta exclusivamente a esos pesos d62-1211.
+El adaptador aplica rango 16 sobre todas las capas lineales de atencion y MLP asi como sobre las capas de pixel del modelo base Solstice 62M (release d62-1211, variante Regular; funciona tambien sobre las variantes Turbo, donde el efecto puede ser mas intenso). El entrenamiento utilizo un optimizador AdamW con tasa de aprendizaje 2e-4, tamano de lote 16 y 1.500 pasos, con data augmentation por espejo activada.
 
-Los datos de entrenamiento son sinteticos: 253 sujetos dibujados por el modelo base a partir de captions planos, a los que un script aplico el estilo de vidriera (fusion del sombreado en regiones planas, subdivision en paneles, lineas de plomo oscuras en cada frontera y en el contorno exterior, y relleno de cada panel con una version mas brillante y saturada de su color). Se conservaron 238 pares, con 24 apartados para validacion. La receta: AdamW a 2e-4, batch 16, 1.500 pasos, mirroring activado, y la mitad de cada batch compuesta por el conjunto previo (los 238 sprites planos sin la etiqueta). La perdida de validacion en los pares apartados bajo de 0,1716 (modelo base) a 0,1387 a 750 pasos y 0,1334 a 1.500 pasos; se publico el checkpoint de 750 pasos por seleccion visual. En 256 sprites ordinarios apartados sin la etiqueta, la perdida del LoRA de 750 pasos es un 4,3 % superior a la del modelo base (7,8 % en el de 1.500 pasos).
+Los datos proceden de 253 sujetos generados por el propio modelo base a partir de captios planos, a los que un script aplico el estilo: se fusiono el sombreado en regiones de color plano, se subdividieron las regiones grandes en paneles, se convirtieron los bordes y el contorno exterior en lineas oscuras de plomo y se relleno cada panel con una version mas brillante y saturada de su color. Se retuvieron 238 pares, de los que 24 quedaron como validacion. Cada lote mezclaba al 50% el conjunto objetivo (sprites de vidriera con el disparador) y un conjunto previo de 238 sprites planos sin el disparador para preservar el comportamiento del modelo base. La perdida de validacion en los pares retenidos descendio desde 0,1716 del modelo base hasta un valor que la informacion proporcionada corta en "0". La version del adaptador es d62-1211 (2026-12-15).
 
 ## Capacidades
 
-- Generacion de imagenes text-to-image con estetica de vidriera (paneles planos, saturados, con lineas de plomo oscuras de 1 px).
-- Transformacion de sprites de pixel art de 32 px del modelo base Solstice 62M.
-- Control de fuerza del efecto mediante `--lora-strength`: de 0,5 a 1,0; a 0,5 solo algunas areas se rompen en paneles, a 0,75 el sujeto completo es vidrio.
-- Color derivado del caption: cada panel toma una version mas brillante y saturada del color del sujeto; blancos y grises se convierten en vidrio claro palido.
-- Fondo transparente: solo el sujeto se dibuja como vidrio, con la linea de plomo como contorno.
-- Comportamiento controlado sin la etiqueta: los prompts sin `stained glass` se mantienen cerca del modelo base.
-- Compatibilidad con las variantes Turbo del modelo base (efecto potencialmente mas fuerte, requiere bajar la fuerza).
+- Generacion de imagenes a partir de texto en estilo vidriera emplomada (paneles planos de color saturado con lineas de plomo de 1 px).
+- Aplicacion de estilo mediante disparador textual: anteponer `stained glass` al captio.
+- Conservacion del fondo transparente; solo el sujeto se dibuja como vidrio.
+- Extraccion de colores del captio: paneles mas brillantes y saturados derivados del color del sujeto; blancos y grises se vuelven vidrio claro.
+- Control de intensidad del estilo entre 0,5 y 1,0 (valores recomendados 0,75-1,0).
 - Integracion en ComfyUI mediante el nodo LoRA de Pixel Art Nodes.
-- No soporta tool calling, agentes, razonamiento multi-paso ni capacidades multilingues (no es un modelo de lenguaje).
+- Compatibilidad con las variantes Regular y Turbo del modelo base.
+- Sin datos sobre tool calling, agentes ni capacidades multilingues verificadas.
 
 ## Casos de uso
 
-- Generacion de assets para videojuegos con estetica de vidriera: usar el LoRA con prompts como `stained glass, red apple with a green leaf, front view` para producir sprites de 32 px con paneles de color y contorno de plomo, listos para exportar con fondo transparente.
-- Creacion de iconografia tematica para menus o tiendas de juegos: objetos simples y de formas grandes (manzana, cangrejo, pez, pato, tetera) se leen como piezas de vidrio claras en sus propios colores, adecuados para iconos de inventario.
-- Prototipado rapido de estilos visuales en pipelines de arte: el adaptador de 2,5M de parametros permite alternar entre el estilo base y el de vidriera con un simple flag (`--lora-strength`) sin reentrenar el modelo.
-- Integracion en flujos de ComfyUI para artistas tecnicos: cargar el LoRA con el nodo de Pixel Art Nodes y combinar con otros LoRA de Solstice 62M para explorar variaciones de estilo sobre el mismo sprite.
-- Generacion de decoracion para interfaces retro o pixel art: motivos como peces, cangrejos o teteras en estilo vidriera para fondos, marcos o elementos decorativos de baja resolucion (32 px).
-- Experimentacion en investigacion sobre personalizacion eficiente: el caso sirve como referencia reproducible de LoRA con datos sinteticos generados por script, con configuracion completa en `train-config.json` y validacion documentada.
-- Educacion y demostraciones de difusion en GPU de consumo: el flujo completo con el text encoder Prism 60M cabe en 1,0 a 1,4 GB de memoria GPU, lo que permite ejecutar y estudiar el modelo en hardware modesto.
+- Generacion de sprites pixel art tematicos: usar el LoRA con captios descriptivos simples y el disparador produce sujetos como manzanas, peces, cangrejos o teteras en estilo vidriera listos para tilesets de videojuegos 2D, gracias a que mantiene el fondo transparente.
+- Creacion de assets decorativos para fondos de interfaz o ventanas en videojuegos: los sprites generados pueden incrustarse sobre fondos claros por los paneles claros y las lineas de plomo finas, ahorrando el trabajo manual de retoque.
+- Prototipado rapido de estilos graficos: probar la estetica de vidriera sobre un catalogo de sujetos antes de produce arte final, usando los rangos de intensidad 0,5-1,0 para controlar el grado de fragmentacion.
+- Extension de un pipeline de difusion existente con LoRA: se carga junto a los pesos de Solstice 62M en un flujo de ComfyUI con Pixel Art Nodes, permitiendo cambiar de estilo sin reentrenar el modelo base.
+- Investigacion sobre adaptadores de bajo rango en modelos pequenos de texto a imagen: el repositorio documenta el recipe completo (rango, lr, pasos, conjunto previo) y publica `train-config.json`, sirviendo como referencia reproducible con su atlas de LoRA y embeddings asociado.
+- Generacion artistica sobre hardware modesto: segun la model card, con el text encoder Prism 60M opcional la inferencia cabe en 1,0-1,4 GB de memoria GPU, lo que permite ejecutar demos de estilo en GPUs de consumo.
+- Testeo de robustez de prerrequisitos: modelo util para evaluar la sensibilidad del modelo base a disparadores y estilos nuevos en entornos de investigacion, con splits de validacion documentados.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks estandar (FID, CLIP score, etc.) en la informacion disponible. Los unicos datos cuantitativos son de perdida de validacion durante el entrenamiento:
-
-| Metrica | Modelo base | LoRA 750 pasos (publicado) | LoRA 1.500 pasos |
-|---|---|---|---|
-| Perdida de validacion en pares apartados con etiqueta | 0,1716 | 0,1387 | 0,1334 |
-| Perdida en 256 sprites apartados sin etiqueta (respecto al base) | referencia | +4,3 % | +7,8 % |
+No se han publicado resultados de benchmarks en la informacion disponible. La unica metrica reportada es la perdida de validacion en los 24 pares retenidos, que baja de 0,1716 (modelo base) a un valor truncado en "0" en la model card proporcionada. No hay datos de FID, CLIP score, throughput ni latencia.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: 1,0 a 1,4 GB de memoria GPU usando el text encoder Prism 60M (`--text-encoder prism-60m`); el text encoder por defecto es gated y no se detalla su requisito.
-- GPU recomendadas: no disponible; por el consumo de memoria indicado, cabe en cualquier GPU de consumo moderna con al menos 2 GB de VRAM.
-- Cabe en GPU consumer: si, segun el dato de 1,0 a 1,4 GB con Prism 60M.
-- Opciones de despliegue: script `generate.py` del repositorio de Solstice 62M; ComfyUI mediante el nodo LoRA de Pixel Art Nodes; no se mencionan vLLM, llama.cpp, Ollama ni TGI (no aplican a un modelo de difusion de este tipo).
-- Latencia y throughput: no disponibles. La configuracion de muestreo usada para las imagenes de muestra es de 30 pasos Heun con guidance 4.0.
+- VRAM estimada para inferencia: 1,0-1,4 GB de memoria GPU segun la model card, usando el text encoder opcional Prism 60M (`--text-encoder prism-60m`) en lugar del text encoder por defecto, que esta gated.
+- El adaptador en si ocupa 2,5M de parametros (safetensors fp32 y bf16), un impacto marginal sobre el modelo base de 62M.
+- No se especifican GPU recomendadas (A100, H100, RTX 4090) en la informacion disponible.
+- Al ajustarse a 1,0-1,4 GB de VRAM, cabe en GPUs de consumo; la model card no enumera modelos concretos.
+- Opciones de despliegue: script `generate.py` del repositorio Solstice 62M, y ComfyUI mediante el nodo LoRA de Pixel Art Nodes. No se mencionan vLLM, llama.cpp, Ollama ni TGI.
+- Latencia y throughput: no disponibles.
 
 ## Comparativa con modelos similares
 
-No se dispone de datos de otros LoRA de estilo para Solstice 62M ni de adaptadores comparables en la informacion proporcionada. La unica referencia es el propio modelo base:
-
-| Modelo | Parametros | Contexto | Rendimiento | Licencia | Disponibilidad |
+| Modelo | Tipo | Parametros | Contexto | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| Solstice Stained Glass LoRA | 2,5 M (LoRA r16) | no aplica | perdida val. 0,1387 (750 pasos) | Apache 2.0 | Hugging Face (ThalisAI) |
-| Solstice 62M (base, d62-1211) | 62 M | no aplica | perdida val. 0,1716 | no disponible en la informacion | Hugging Face (ThalisAI) |
-| Otros LoRA de Solstice 62M | no disponible | no aplica | no disponible | no disponible | listados en Hugging Face con la etiqueta `base_model:adapter:ThalisAI/solstice-62m-pixel-art` |
+| Solstice Stained Glass LoRA | LoRA de estilo sobre Solstice 62M | 2,5M (rank 16) | no disponible | Apache 2.0 | Hugging Face, 0 descargas |
+| Solstice 62M (base) | Text-to-image | 62M | no disponible | no indicada en la ficha | Hugging Face, release d62-1211 |
+| LoRAs de la coleccion Solstice | LoRA de estilo | 2,5M segun formato del release | no disponible | no indicada | Hugging Face (filtro `base_model:adapter:ThalisAI/solstice-62m-pixel-art`) |
+
+No se dispone de otras alternativas comparables documentadas en la informacion proporcionada (modelos de estilo vidriera para pixel art); el resto de campos de rendimiento comparativo son no disponibles.
 
 ## Limitaciones y advertencias
 
-- Las formas grandes y simples (manzana, cangrejo, pez, pato, tetera) se leen mejor; caras y figuras pequenas se rompen en paneles y pierden detalle (el arquero y el mago conservan silueta y colores pero pierden caras y manos; la armadura del caballero se vuelve vidrio azul).
-- Los sujetos marrones derivan a rojo-naranja (gato, bota y silla salen naranjas o rojas; la silla puede adquirir un panel morado).
-- Las lineas de plomo son oscuras y finas, cercanas al color de un fondo oscuro: los paneles se leen mejor sobre fondo claro.
-- El LoRA solo encaja con los pesos d62-1211 de Solstice 62M; no es compatible con otras versiones del modelo base.
-- En las variantes Turbo el efecto puede ser mas fuerte y sobrepasarse; hay que reducir la fuerza del LoRA.
-- El checkpoint de 1.500 pasos produce paneles mas pequenos y rotos (el caballero y el arquero se deshacen, la seta pierde las manchas); se publico el de 750 pasos por seleccion visual.
-- El LoRA introduce un coste del 4,3 % en la perdida sobre sprites sin la etiqueta, es decir, pequenas desviaciones respecto al modelo base cuando no se usa el trigger.
-- El text encoder por defecto es gated; para evitar la descarga restringida hay que usar `--text-encoder prism-60m`.
-- Licencia Apache 2.0: permite uso comercial con atribucion y aviso de licencia; no se indican restricciones adicionales.
-- Riesgo de alucinacion: no aplica en el sentido de LLM, pero el modelo puede generar sprites que no correspondan fielmente al sujeto descrito en prompts complejos o con figuras detalladas.
-- No se declaran sesgos conocidos ni idiomas soportados; los ejemplos de prompt estan en ingles.
+- El adaptador solo encaja con los pesos d62-1211 del modelo base; no es compatible con otras versiones no documentadas.
+- El modelo base no dibuja vidrieras solo con las palabras `stained glass`: sin el LoRA, el estilo apenas aparece en unos pocos sujetos.
+- Figuras pequenas y caras se rompen en paneles: se pierde definicion en caras y manos.
+- Los sujetos marrones derivan a rojo-naranja (gato, bota, silla), y la silla puede mostrar un panel morado.
+- Las lineas de plomo son oscuras y finas, similares al color de un fondo oscuro: los paneles se leen mejor sobre fondo claro.
+- La model card recomienda usar el LoRA entre 0,75 y 1,0; en las variantes Turbo el efecto puede intensificarse y superar la intencion, requiriendo bajar la fuerza.
+- El text encoder por defecto esta gated; omitir esa descarga exige usar el text encoder Prism 60M.
+- Riesgo de alucinacion no evaluado; no hay datos de sesgos ni de idiomas soportados.
+- La licencia Apache 2.0 permite uso comercial, pero se debe verificar la licencia del modelo base y del text encoder.
+- El dato de descargas y likes es cero en la fecha de la ficha; no hay evidencia de comunidad ni de validacion externa.
+- No hay datos de cuantizacion (int4/int8/GGUF) disponibles para reducir aun mas el footprint.
 
 ## Enlaces
 
 - Repositorio Hugging Face: https://huggingface.co/ThalisAI/solstice-stained-glass-lora
-- Modelo base Solstice 62M: https://huggingface.co/ThalisAI/solstice-62m-pixel-art
-- Text encoder Solstice Prism 60M: https://huggingface.co/ThalisAI/solstice-prism-60m-t5gemma2b
-- Listado de LoRA para Solstice 62M: https://huggingface.co/models?other=base_model:adapter:ThalisAI/solstice-62m-pixel-art
-- Nodos de ComfyUI (Pixel Art Nodes): https://github.com/thalismind/comfyui-pixel-art-nodes
-- Perfil del autor: https://github.com/thalismind
-- Configuracion de entrenamiento: `train-config.json` (en el repositorio de Hugging Face)
-- Imagenes de muestra: `images/showcase.png`, `images/showcase-seed43.png`, `images/untriggered.png` (en el repositorio de Hugging Face)
+- Modelo base: https://huggingface.co/ThalisAI/solstice-62m-pixel-art
+- LoRA Atlas: https://thalismind.github.io/solstice-lora-atlas/#lora=stained-glass
+- Embedding Atlas: https://thalismind.github.io/solstice-embedding-atlas/
+- GitHub del autor: https://github.com/thalismind
+- Nodos ComfyUI (Pixel Art Nodes): https://github.com/thalismind/comfyui-pixel-art-nodes
+- Otros LoRAs para Solstice 62M: https://huggingface.co/models?other=base_model:adapter:ThalisAI/solstice-62m-pixel-art
+- Text encoder opcional Solstice Prism 60M: https://huggingface.co/ThalisAI/solstice-prism-60m-t5gemma2b

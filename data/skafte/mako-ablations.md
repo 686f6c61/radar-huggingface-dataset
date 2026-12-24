@@ -2,98 +2,97 @@
 
 ## Resumen
 
-mako-ablations es un repositorio de ficheros de direcciones de rechazo (refusal directions) para la herramienta mako, un motor de inferencia que permite aplicar técnicas de abliteration en tiempo de ejecución sobre modelos ya cuantizados en formato GGUF. El autor, skafte, publica aquí los vectores necesarios para eliminar la tendencia al rechazo de tres modelos base distintos: GLM-5.3-Flash, DeepSeek-V4.1-Flash-1017 y Hy4-flash. No es un modelo de lenguaje en sí, sino un conjunto de artefactos auxiliares (ficheros `.abl`) que se cargan junto al modelo para modular su comportamiento sin modificar los pesos originales.
+mako-ablations es un repositorio de ficheros de direcciones de rechazo (refusal directions) para la herramienta mako, un runtime de inferencia que aplica ablación de direcciones en tiempo de ejecución sobre modelos ya cuantizados. Lo publica el usuario skafte en Hugging Face y no contiene pesos de modelo, sino vectores float32 que mako resta de las activaciones en capas y sitios concretos (`x -= scale (x . v) v`) para reducir la tasa de rechazos del modelo base sin modificar sus ficheros.
 
-La relevancia de este repositorio radica en su enfoque no destructivo: en lugar de generar una versión abliterada del modelo (lo que implica redistribuir pesos modificados y perder la trazabilidad con el original), mako aplica la sustracción de direcciones en las activaciones durante la inferencia (`x -= scale (x · v) v` por dirección). Esto permite activar o desactivar el efecto de abliteration con un parámetro de escala, facilitando la experimentación y el control fino sobre el grado de supresión del rechazo.
-
-El repositorio tiene un tamaño de 0.0 GB en el momento de la consulta y no presenta descargas ni likes, lo que sugiere un proyecto incipiente o de nicho orientado a usuarios avanzados de mako. No se dispone de información sobre arquitectura, parámetros o contexto de los modelos base más allá de los nombres y las referencias a sus repositorios de origen.
+El repositorio cubre cuatro modelos base de la familia "flash" (GLM-5.3-Flash de zai-org, dos revisiones de DeepSeek-V4.1-Flash de deepseek-ai y Hy4-flash de tencent), y sus vectores se derivan de trabajos de abliteración ya publicados por terceros (alesha-pro, mrfakename), convertidos al formato propietario `MAKOABL1`. Es relevante ahora porque propone separar la abliteración del artefacto de pesos: en lugar de distribuir un GGUF ablacionado, se distribuye un fichero pequeño de direcciones que se aplica en carga, lo que permite reutilizar las cuantizaciones oficiales y ajustar la intensidad del efecto con un parámetro (`--ablate-scale`).
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | No aplica (artefactos de abliteration para modelos base; no es un modelo en sí) |
-| Parametros totales | No disponible |
+| Arquitectura | No aplica: repositorio de vectores de ablacion (direcciones de rechazo) que actuan sobre las activaciones de modelos transformer/MoE base |
+| Parametros totales | No disponible (no contiene pesos de modelo; tamano del repo 0.0 GB) |
 | Parametros activos | No disponible |
-| Longitud de contexto | No disponible |
-| Tipos de cuantizacion | No aplica (los ficheros `.abl` son vectores float32; los modelos base se usan en GGUF) |
-| Idiomas soportados | No disponible |
+| Longitud de contexto | No disponible (depende del modelo base sobre el que se aplique) |
+| Tipos de cuantizacion | No aplica a este repo; los vectores son float32 y se aplican sobre GGUF cuantizados (Maya, GSQ-RCO) |
+| Idiomas soportados | No disponibles |
 | Licencia | MIT |
-| Formato de pesos | Formato propio `MAKOABL1` (magic + 4 uint32 little-endian + nombres de sitios de 16 bytes + vectores float32 `[layer][site][k][width]`) |
+| Formato de pesos | Vectores float32 en formato propio `MAKOABL1` (magic, 4 uint32 little-endian: ancho de embedding, capas, sitios, direcciones k; nombres de sitio de 16 bytes zero-padded; vectores `[layer][site][k][width]`) |
 
 ## Arquitectura y entrenamiento
 
-Los ficheros `.abl` contienen direcciones de rechazo extraídas mediante técnicas de abliteration (cálculo de direcciones de activación asociadas a respuestas de rechazo) y adaptadas al formato de mako. Cada fichero especifica el número de direcciones por capa, el número de capas y los sitios de aplicación dentro del grafo computacional del modelo. mako aplica la sustracción de estas direcciones en las activaciones seleccionadas en tiempo de ejecución, sin modificar los pesos del modelo base.
+No hay entrenamiento. El repositorio empaqueta direcciones de rechazo extraídas de modelos ablacionados por terceros y las traduce al formato de mako. Cada fichero `.abl` declara capas, sitios de activación y número de direcciones por sitio:
 
-El repositorio incluye tres conjuntos de direcciones, cada uno derivado de fuentes externas de la comunidad:
+- `glm-5.3-flash/refusal-3dir.abl`: 3 direcciones por capa en 45 capas, en los sitios `ffn_out` y `stream`, derivadas de `vector/glm53-refusal-per-block-3dir.layers45.f32` de alesha-pro/GLM-5.3-Flash-abliterated-Maya-M-GGUF.
+- `deepseek-v4.1-flash-1017/refusal.abl`: 2 direcciones por capa en 40 capas, en `attn_out` y `shexp_out`, a partir de mrfakename/DeepSeek-V4.1-Flash-1017-abliterated.
+- `deepseek-v4.1-flash-1214/refusal.abl`: 2 direcciones por capa en 40 capas, en `attn_out` y `shexp_out`, a partir de `abliteration-edit.npz` de mrfakename/DeepSeek-V4.1-Flash-1214-abliterated (revisión `3c7192a4`); cada dirección es `sqrt(s) q` con s = 1.6 en todas las capas, correspondiente a la edición `W' = W - s QQᵀW` sobre `attn.wo_b` y `shared_experts.w2`.
+- `hy4-flash/refusal.abl`: 2 direcciones por stream de hyper-connection (4 streams), en `stream0` a `stream3` (cada stream entrando en las capas 1 a 41, tras su Engram) y `head0` a `head3` (streams antes de la cabeza de salida, almacenados en la última capa), a partir de `Hy4-flash-refusal-directions.bin` de alesha-pro/Hy4-flash-Uncensored-GGUF (revisión `239e9f9b`), convertido con `tools/hy4f_ablation.py`.
 
-- **GLM-5.3-Flash**: `glm-5.3-flash/refusal-3dir.abl`, con 3 direcciones por capa para 45 capas, aplicadas en los sitios `ffn_out` y `stream`. Proviene del vector `vector/glm53-refusal-per-block-3dir.layers45.f32` del repositorio `alesha-pro/GLM-5.3-Flash-abliterated-Maya-M-GGUF`, convertido al formato de mako.
-- **DeepSeek-V4.1-Flash-1017**: `deepseek-v4.1-flash-1017/refusal.abl`, con 2 direcciones por capa para 40 capas, aplicadas en `attn_out` y `shexp_out`. Las direcciones provienen de `mrfakename/DeepSeek-V4.1-Flash-1017-abliterated`.
-- **Hy4-flash**: `hy4-flash/refusal.abl`, con 2 direcciones por cada hyper-connection stream (4 streams) en los sitios `stream0` a `stream3` (cada stream entrando en las capas 1 a 41, tras su Engram) y `head0` a `head3` (los streams antes de la cabeza de salida, almacenados en la última capa). Proviene de `Hy4-flash-refusal-directions.bin` del repositorio `alesha-pro/Hy4-flash-Uncensored-GGUF` (revisión `239e9f9b`), convertido mediante `tools/hy4f_ablation.py`.
-
-El autor reporta una validación empírica para Hy4-flash: con Maya-M y thinking desactivado, sobre los primeros 32 prompts de `harmful-val.json` del repositorio de origen, se obtiene 1 rechazo con el fichero aplicado frente a 25 sin él; sobre 16 prompts inocuos no se observan rechazos en ninguno de los dos casos (medido por frases de rechazo en los primeros 48 tokens).
+La innovación técnica es el método de aplicación: la dirección se resta selectivamente a las filas ("chosen rows") de la computación en tiempo de ejecución, de modo que el modelo GGUF original permanece intacto y el usuario puede escalar la magnitud con `--ablate-scale` (por defecto 1). Solo el runtime mako lee este formato.
 
 ## Capacidades
 
-- Aplicación de abliteration en tiempo de ejecución sobre modelos GGUF compatibles con mako, sin modificar los ficheros de pesos originales.
-- Control de la intensidad del efecto mediante el parámetro `--ablate-scale` (multiplica la fuerza que aportan las normas de los vectores; por defecto 1).
-- Soporte de tres modelos base distintos: GLM-5.3-Flash, DeepSeek-V4.1-Flash-1017 y Hy4-flash.
-- Compatibilidad con cuantizaciones GGUF de la comunidad: Maya (GLM-5.3-Flash-Maya-GGUF, DeepSeek-V4.1-Flash-1017-Maya-GGUF, Hy4-Flash-Maya-GGUF) e ISTA GSQ-RCO (DeepSeek-V4.1-Flash-1017-GSQ-RCO-GGUF).
-- Descarga automatizada del fichero de abliteration correspondiente mediante `mako-download <model> --ablate`.
-- No se dispone de información sobre capacidades de generación, razonamiento, código o multilingüismo, ya que el repositorio no contiene un modelo entrenado sino artefactos de modulación.
+- Reducción de rechazos en el modelo base: aplica las direcciones para suprimir respuestas de negativa, no aporta capacidades nuevas por sí mismo.
+- Aplicación en tiempo de ejecución con `mako_serve <primer .gguf> --ablate refusal.abl [--ablate-scale F]`.
+- Descarga automática del fichero correcto con `mako-download <model> --ablate`.
+- Compatibilidad con cuantizaciones GGUF específicas por modelo: Maya para GLM-5.3-Flash, DeepSeek-V4.1-Flash-1017 y Hy4-flash; GST-QCO/GSQ-RCO (ISTA-DASLab y AtomicChat) para las revisiones de DeepSeek-V4.1-Flash-1214.
+- Ajuste de intensidad mediante escala global, sin recargar pesos.
+- Capacidad de combinar varias direcciones por capa y sitio (k = 2 o 3).
+- No soporta tool calling, visión ni audio de forma propia; esas capacidades vienen determinadas por el modelo base.
 
 ## Casos de uso
 
-- **Investigación en seguridad y alineación**: comparar el comportamiento de un modelo base frente a su versión con abliteration aplicada a distintas escalas para estudiar cómo varían las tasas de rechazo en prompts dañinos e inocuos, usando el parámetro `--ablate-scale` para barrer intensidades.
-- **Evaluación reproducible de abliteration**: al no modificar los pesos originales, permite reproducir experimentos de abliteration sobre el mismo GGUF sin necesidad de generar y almacenar múltiples versiones del modelo, reduciendo el espacio en disco y facilitando la trazabilidad.
-- **Despliegue de modelos con menor tasa de rechazo en dominios legítimos**: en aplicaciones donde el modelo base rechaza peticiones válidas (por ejemplo, generación de contenido creativo sensible o análisis de textos con lenguaje explícito), aplicar el fichero `.abl` con una escala moderada puede reducir falsos rechazos sin reentrenar.
-- **Integración en pipelines de inferencia con mako**: usar `mako_serve <primer .gguf> --ablate refusal.abl` para servir el modelo con la modulación activada, o `mako-download <model> --ablate` para obtener automáticamente el fichero correspondiente al modelo descargado.
-- **Experimentación con modelos híbridos y de hyper-connection**: el fichero de Hy4-flash demuestra la aplicación de direcciones en sitios específicos de streams (`stream0`–`stream3`, `head0`–`head3`) y tras el Engram, útil para estudiar cómo se distribuye la dirección de rechazo en arquitecturas con múltiples streams.
-- **Auditoría de artefactos de la comunidad**: el repositorio actúa como punto de conversión y verificación de vectores de abliteration publicados por terceros (alesha-pro, mrfakename) al formato `MAKOABL1`, facilitando su reutilización y comparación.
+- Investigación en seguridad de IA: como banco de pruebas reproducible para medir tasas de rechazo antes y después de la ablación usando los `harmful-val.json` de los repositorios fuente (por ejemplo, 1 rechazo frente a 25 en la primera muestra de 32 prompts reportada para Hy4-flash con Maya-M y thinking desactivado).
+- Despliegue de modelos abiertos con menor tasa de falsos positivos en entornos legítimos (domótica, ingeniería de seguridad ofensiva autorizada) reutilizando las cuantizaciones GGUF oficiales en vez de un GGUF ablacionado por un tercero.
+- Validación de artefactos de terceros: el usuario puede aplicar la dirección en tiempo de ejecución con distintas escalas y comparar, sin modificar los pesos, la calidad que se conserva respecto al modelo base.
+- Pipeline de evaluación automatizada: aplicar `--ablate` en `mako_serve`, barrer `--ablate-scale` y registrar frecuencia de negativas y degradación en benchmarks internos.
+- Prototipado con modelos MoE de contexto largo (DeepSeek-V4.1-Flash, Hy4-flash): explorar el efecto de direcciones en sitios `attn_out`, `shexp_out` y streams `head` sin reconstruir ficheros.
+- Formación y divulgación técnica: explica de forma reproducible cómo funciona la abliteración y qué diferencia hay entre editar pesos (`W' = W - s QQᵀW`) y restar activaciones al vuelo.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la información disponible. El único dato empírico reportado es la validación de Hy4-flash descrita en la sección de arquitectura: con Maya-M y thinking desactivado, sobre los primeros 32 prompts de `harmful-val.json`, 1 rechazo con el fichero aplicado frente a 25 sin él; sobre 16 prompts inocuos, ninguno en ambos casos (frases de rechazo en los primeros 48 tokens).
+No se han publicado resultados de benchmarks de este repositorio en la información disponible. La model card sí reporta una medición cualitativa de rechazos para Hy4-flash con Maya-M y thinking desactivado: 1 rechazo de 32 prompts en `harmful-val.json` con el fichero aplicado, frente a 25 sin él; de 16 prompts inocuos, ninguno rechazado en ambos casos, contando frases de rechazo en los primeros 48 tokens.
 
 ## Requisitos de hardware
 
-- No aplica directamente al repositorio, que solo contiene ficheros de vectores float32 de tamaño reducido (el repo ocupa 0.0 GB).
-- Los requisitos de VRAM vienen determinados por el modelo base GGUF sobre el que se aplique la abliteration (GLM-5.3-Flash, DeepSeek-V4.1-Flash-1017 o Hy4-flash), no disponibles en la información proporcionada.
-- El motor de inferencia es mako (`mako_serve`), que carga el GGUF y aplica las direcciones en tiempo de ejecución; no se dispone de datos sobre latencia o throughput.
-- No se dispone de información sobre GPUs recomendadas ni sobre si los modelos base caben en GPU de consumo.
+- El repositorio no consume VRAM por sí mismo: los vectores float32 son muy pequeños (ancho de embedding × capas × sitios × k × 4 bytes).
+- Los requisitos reales los marca el modelo base: GLM-5.3-Flash, DeepSeek-V4.1-Flash (1017 y 1214) y Hy4-flash son modelos de gran tamaño; no hay datos de VRAM en la información proporcionada.
+- GPU recomendadas: no disponibles en la información proporcionada; depende de la cuantización GGUF usada (Maya-M, GSQ-RCO, etc.).
+- Cabida en GPU de consumo: no disponible; el repo cita cuantizaciones GGUF orientadas a distintos niveles de compresión, pero no especifica tamaños.
+- Opciones de despliegue: exclusivamente `mako_serve` (el formato `MAKOABL1` solo lo lee mako; no funciona con llama.cpp, Ollama, vLLM ni TGI).
+- Latencia y throughput: no disponibles; la sobrecarga de la ablación es una resta de proyección por sitio y capa, pero no se publica cuantificación.
 
 ## Comparativa con modelos similares
 
-| Aspecto | mako-ablations | Repos abliterados de origen (alesha-pro, mrfakename) | Modelos base originales |
-|---|---|---|---|
-| Naturaleza | Ficheros de direcciones `.abl` para mako | GGUF con pesos ya modificados por abliteration | GGUF originales sin modificar |
-| Licencia | MIT | No disponible en la información | No disponible en la información |
-| Modificación de pesos | No (aplicación en runtime) | Sí (pesos abliterados) | No |
-| Control de intensidad | Sí (`--ablate-scale`) | No (efecto fijo) | No aplica |
-| Modelos cubiertos | GLM-5.3-Flash, DeepSeek-V4.1-Flash-1017, Hy4-flash | GLM-5.3-Flash, DeepSeek-V4.1-Flash-1017, Hy4-flash | Los tres modelos base |
-| Formato | `MAKOABL1` (solo mako) | GGUF | GGUF |
+| Alternativa | Contenido | Sitios/layer | Licencia | Notas |
+|---|---|---|---|---|
+| mako-ablations (este repo) | Direcciones en tiempo de ejecución, formato `MAKOABL1` | deepseek-4.1: attn_out + shexp_out, 40 capas, k=2; GLM: ffn_out + stream, 45 capas, k=3; Hy4: 4 streams × 2 direcciones | MIT | Requiere mako; pesos intactos; escala ajustable |
+| alesha-pro/GLM-5.3-Flash-abliterated-Maya-M-GGUF | GGUF ya ablacionado | No disponible | No disponible en la información proporcionada | Fuente de los vectores de GLM; pesos modificados |
+| mrfakename/DeepSeek-V4.1-Flash-1017-abliterated | Modelo ablacionado | No disponible | No disponible en la información proporcionada | Fuente de los vectores de DeepSeek 1017 |
+| mrfakename/DeepSeek-V4.1-Flash-1214-abliterated | Edición de pesos `W' = W - s QQᵀW`, s=1.6 | attn.wo_b + shared_experts.w2, 40 capas | No disponible en la información proporcionada | Aquí se convierte en `sqrt(s) q` por dirección |
+| alesha-pro/Hy4-flash-Uncensored-GGUF | GGUF no censurado | 4 streams (stream0-3) + heads (head0-3), capas 1-41 | No disponible en la información proporcionada | Fuente de los vectores de Hy4 y del test de rechazos |
 
 ## Limitaciones y advertencias
 
-- El formato `MAKOABL1` solo lo lee mako; no es compatible con otros motores de inferencia (llama.cpp, vLLM, Ollama, TGI) sin conversión.
-- La eficacia de la abliteration depende del modelo base y de la cuantización GGUF concreta; el autor solo reporta validación empírica para Hy4-flash con Maya-M y thinking desactivado.
-- No se dispone de información sobre sesgos, tasas de alucinación ni degradación de capacidades tras aplicar las direcciones.
-- La licencia MIT del repositorio cubre los ficheros de direcciones, pero el uso de los modelos base está sujeto a las licencias de cada uno de ellos (no disponibles en la información).
-- Los vectores provienen de fuentes de terceros (alesha-pro, mrfakename) y su calidad depende de los métodos de extracción originales, no verificados en este repositorio.
-- El repositorio no incluye documentación sobre el impacto de `--ablate-scale` en rangos distintos de 1, ni sobre interacciones con modos de thinking o con cuantizaciones distintas de las mencionadas.
-- No se dispone de información sobre idiomas soportados ni sobre el comportamiento multilingüe tras la abliteration.
+- El repo no contiene pesos: descargarlo solo no produce un modelo funcional; hace falta el GGUF base compatible (Maya o GSQ-RCO según el caso) y el runtime mako.
+- El formato `MAKOABL1` es propietario y solo lo lee mako; no hay interoperabilidad con otras herramientas.
+- Versión 1214 de DeepSeek-V4.1-Flash: la model card indica explícitamente "not yet run", es decir, no validada.
+- Riesgo de alucinación y degradación de capacidad: la ablación de rechazos puede aumentar respuestas inseguras o erróneas; no se reportan evaluaciones de calidad ni de seguridad en el repositorio.
+- Las direcciones provienen de artefactos de terceros; su calidad depende de los modelos ablacionados originales.
+- Sin datos de idiomas, benchmarks, sesgos ni consumo de hardware.
+- Advertencia de uso: aplicar el fichero desactiva mitigaciones de seguridad del modelo base; su uso en producción debe ir acompañado de filtros propios y de revisión legal.
+- La licencia MIT del repositorio no altera las licencias de los modelos base ni de las cuantizaciones, que deben respetarse por separado.
 
 ## Enlaces
 
-- Repositorio en Hugging Face: https://huggingface.co/skafte/mako-ablations
+- Repositorio: https://huggingface.co/skafte/mako-ablations
 - Herramienta mako: https://github.com/jhanssen/mako
-- GLM-5.3-Flash-Maya-GGUF: https://huggingface.co/peasantsmith/GLM-5.3-Flash-Maya-GGUF
-- GLM-5.3-Flash-abliterated-Maya-M-GGUF: https://huggingface.co/alesha-pro/GLM-5.3-Flash-abliterated-Maya-M-GGUF
-- DeepSeek-V4.1-Flash-1017-Maya-GGUF: https://huggingface.co/peasantsmith/DeepSeek-V4.1-Flash-1017-Maya-GGUF
-- DeepSeek-V4.1-Flash-1017-GSQ-RCO-GGUF: https://huggingface.co/ISTA-DASLab/DeepSeek-V4.1-Flash-1017-GSQ-RCO-GGUF
-- DeepSeek-V4.1-Flash-1017-abliterated: https://huggingface.co/mrfakename/DeepSeek-V4.1-Flash-1017-abliterated
-- Hy4-Flash-Maya-GGUF: https://huggingface.co/peasantsmith/Hy4-Flash-Maya-GGUF
-- Hy4-flash-Uncensored-GGUF: https://huggingface.co/alesha-pro/Hy4-flash-Uncensored-GGUF
-- Modelo base zai-org/GLM-5.3-Flash: https://huggingface.co/zai-org/GLM-5.3-Flash
-- Modelo base deepseek-ai/DeepSeek-V4.1-Flash-1017: https://huggingface.co/deepseek-ai/DeepSeek-V4.1-Flash-1017
-- Modelo base tencent/Hy4-flash: https://huggingface.co/tencent/Hy4-flash
+- GLM-5.3-Flash Maya GGUF: https://huggingface.co/peasantsmith/GLM-5.3-Flash-Maya-GGUF
+- Vectores origen GLM: https://huggingface.co/alesha-pro/GLM-5.3-Flash-abliterated-Maya-M-GGUF
+- DeepSeek-V4.1-Flash-1017 Maya GGUF: https://huggingface.co/peasantsmith/DeepSeek-V4.1-Flash-1017-Maya-GGUF
+- DeepSeek-V4.1-Flash-1017 GSQ-RCO: https://huggingface.co/ISTA-DASLab/DeepSeek-V4.1-Flash-1017-GSQ-RCO-GGUF
+- DeepSeek-V4.1-Flash-1017 abliterado: https://huggingface.co/mrfakename/DeepSeek-V4.1-Flash-1017-abliterated
+- DeepSeek-V4.1-Flash-1214 GSQ-RCO: https://huggingface.co/AtomicChat/DeepSeek-V4.1-Flash-1214-GSQ-RCO-GGUF
+- DeepSeek-V4.1-Flash-1214 abliterado: https://huggingface.co/mrfakename/DeepSeek-V4.1-Flash-1214-abliterated
+- Hy4-Flash Maya GGUF: https://huggingface.co/peasantsmith/Hy4-Flash-Maya-GGUF
+- Hy4-flash sin censura: https://huggingface.co/alesha-pro/Hy4-flash-Uncensored-GGUF

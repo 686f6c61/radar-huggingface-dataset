@@ -1,0 +1,85 @@
+{
+  "schema": 2,
+  "id": "Axyndra-Research/Axyndra-35B-A3B-R1-LoRA",
+  "slug": "axyndra-research-axyndra-35b-a3b-r1-lora",
+  "author": "Axyndra-Research",
+  "url": "https://huggingface.co/Axyndra-Research/Axyndra-35B-A3B-R1-LoRA",
+  "created_at": "2026-12-24T02:16:51.000Z",
+  "updated_at": "2026-12-24T03:17:20.000Z",
+  "license": "apache-2.0",
+  "license_family": "oss",
+  "pipeline_tag": "text-generation",
+  "library": "peft",
+  "languages": [
+    "en"
+  ],
+  "tags": [
+    "peft",
+    "safetensors",
+    "lora",
+    "qwen4",
+    "moe",
+    "gdn",
+    "reasoning",
+    "regime-boundary",
+    "axyndra",
+    "research-artifact",
+    "text-generation",
+    "en",
+    "dataset:nvidia/OpenMathReasoning",
+    "dataset:open-r1/Mixture-of-Thoughts",
+    "arxiv:2612.34081",
+    "base_model:Qwen/Qwen4-35B-A3B-FP8",
+    "base_model:adapter:Qwen/Qwen4-35B-A3B-FP8",
+    "license:apache-2.0",
+    "model-index",
+    "region:us"
+  ],
+  "likes": 0,
+  "downloads_30d": 0,
+  "trending_score": 0,
+  "parameters": null,
+  "parameters_human": null,
+  "storage_bytes": 90676448,
+  "storage_human": "91 MB",
+  "context_length": null,
+  "base_model": "Qwen/Qwen4-35B-A3B-FP8",
+  "formats": [
+    "safetensors"
+  ],
+  "is_conversational": false,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [
+    {
+      "task": "Mathematical Reasoning (Greedy, think_2048 Dev)",
+      "dataset": "MATH-500 Dev L3-L5 (30)",
+      "metric": "Accuracy (%)",
+      "value": 80
+    },
+    {
+      "task": "Code Generation (Greedy, think_2048 Dev)",
+      "dataset": "MBPP Dev (25)",
+      "metric": "Pass@1 (%)",
+      "value": 96
+    },
+    {
+      "task": "Code Generation (Greedy, think_2048 Dev)",
+      "dataset": "HumanEval Dev (35)",
+      "metric": "Pass@1 (%)",
+      "value": 97.1
+    },
+    {
+      "task": "Language Modeling",
+      "dataset": "WikiText-2 (4096 tok)",
+      "metric": "Perplexity (↓)",
+      "value": 11.35
+    }
+  ],
+  "sources": []
+}

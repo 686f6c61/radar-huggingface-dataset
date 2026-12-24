@@ -2,48 +2,47 @@
 
 ## Resumen
 
-`zlxFTH/evolution-infer` es un repositorio publicado en Hugging Face por el usuario zlxFTH el 12 de diciembre de 2026, bajo licencia MIT. El nombre del repositorio y los resultados de busqueda asociados apuntan a que se trata de un artefacto relacionado con "InferenceEvolve", un marco evolutivo que emplea modelos de lenguaje grandes para descubrir estimadores de efectos causales de forma automatizada. El repositorio no incluye model card sustantiva (unicamente la declaracion de licencia MIT) ni pipeline declarado, por lo que no es posible confirmar si contiene pesos de un modelo entrenado, codigo de inferencia o artefactos auxiliares.
+`evolution-infer` es un repositorio de investigación publicado por el usuario zlxFTH en Hugging Face (licencia MIT) que agrupa un conjunto de checkpoints orientados a la aceleración de inferencia mediante decodificación especulativa y localizadores de copia. No se trata de un modelo generativo completo, sino de un toolkit de componentes auxiliares: localizadores de posición (`CopyLocator`), un borrador no autorregresivo (`DSpark`) y un enrutador dinámico (`Mix`).
 
-La informacion publica disponible es extremadamente limitada: cero descargas, un "like", sin idiomas declarados y sin resultados de benchmarks. Cualquier dato sobre arquitectura, tamano o contexto debe considerarse no disponible a partir de las fuentes consultadas. La busqueda web unicamente devuelve referencias a un trabajo titulado "InferenceEvolve: Towards Automated Causal Effect Estimators through..." y a un articulo secundario sobre evolucion guiada por modelos de lenguaje para optimizar programas cientificos estructurados, lo que sugiere un contexto de investigacion en inferencia causal mas que un modelo generativo de proposito general.
+El componente principal es `dspark_chat_ft.pt`, un drafter no autorregresivo de aproximadamente 560,1 millones de parámetros (2,14 GB) afinado para chat, acompañado de dos localizadores de unos 25-27 millones de parámetros cada uno que identifican posiciones de inicio y fin en el proceso de verificación y copia. El repositorio ocupa 5,4 GB en total e incluye checkpoints base, variantes con RL y alternativas.
 
-Por tanto, esta ficha documenta lo que se puede verificar y marca explicitamente como "no disponible" todo aquello que no aparece en las fuentes. Se recomienda tratar el repositorio como un artefacto de investigacion incipiente y no como un modelo listo para produccion.
+Su relevancia radica en que propone un esquema híbrido de inferencia (combinando localizadores, drafter no autorregresivo y enrutado dinámico) para reducir el coste de verificación y evitar paradas tempranas o desbordamientos en la generación. La información pública disponible es escasa: no hay pipeline declarado, no se especifican idiomas ni se han publicado benchmarks.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | no disponible |
-| Parametros totales | no disponible |
-| Parametros activos | no disponible |
-| Longitud de contexto | no disponible |
-| Tipos de cuantizacion | no disponible |
-| Idiomas soportados | no disponible |
+| Arquitectura | No disponible (componentes: `CopyLocator` supervisado/RL, `DSpark` drafter no autorregresivo, enrutador `JointSurvSetTF`) |
+| Parametros totales | No disponible como modelo único; por componente: ~560,1 M (`dspark_chat_ft`), ~26,8 M (`l_locator_rl`), ~25,0 M (`r_locator_ft_v2`), ~69 k (`mix_router_joint5_mix_12d`) |
+| Parametros activos | No disponible |
+| Longitud de contexto | No disponible |
+| Tipos de cuantizacion | No disponible |
+| Idiomas soportados | No disponible |
 | Licencia | MIT |
-| Formato de pesos | no disponible |
+| Formato de pesos | `.pt` (PyTorch) |
 
 ## Arquitectura y entrenamiento
 
-No se ha publicado informacion sobre la arquitectura del modelo en la model card ni en los resultados de busqueda. El repositorio no declara pipeline, familia de modelos ni formato de pesos, lo que impide determinar si se trata de un transformer denso, un modelo de mezcla de expertos, un modelo de espacio de estados o un artefacto hibrido.
+El repositorio se organiza en cinco checkpoints recomendados y seis checkpoints base o alternativos. Los localizadores `CopyLocator` de inicio (`l_locator_rl.pt`, ~26,8 M) y de fin (`r_locator_ft_v2.pt`, ~25,0 M) se especializan en detectar posiciones de copia y riesgos de parada; el de fin incorpora en la versión v2 mecanismos anti-parada-temprana y freno de desbordamiento (*overrun brake*). El localizador de inicio fue afinado con RL consciente del hardware, optimizando el coste de verificación y deshacer (*undo*).
 
-Respecto al entrenamiento, no hay datos sobre numero de tokens, composicion del dataset, tecnicas de alineacion (RLHF, DPO) ni innovaciones tecnicas. El unico contexto recuperable es el marco "InferenceEvolve", descrito en la busqueda web como un framework evolutivo que usa modelos de lenguaje para descubrir estimadores de efectos causales, con resultados que sugieren que la evolucion guiada por modelos de lenguaje puede optimizar programas cientificos estructurados incluso con observacion parcial de resultados. No se especifica que modelo base se emplea en ese framework ni si `evolution-infer` contiene pesos derivados de ese proceso.
+`DSpark` es un borrador no autorregresivo de ~560,1 M afinado para chat (`chat_extra`). El enrutador `Mix` (`JointSurvSetTF`, ~69 k parámetros) selecciona dinámicamente entre modos de ejecución. También se incluye `copygen.pt` (~200 MB) como reproducción de la línea base `CopyGen` sin cabeza de calibración. No se detallan en la información disponible el número de tokens de entrenamiento, la composición del dataset ni si se empleó RLHF o DPO, más allá de las menciones a RL en algunos checkpoints.
 
 ## Capacidades
 
-- No se han documentado capacidades especificas en la model card.
-- No hay evidencia de soporte de tool calling o function calling.
-- No hay evidencia de soporte de agentes o razonamiento multi-paso.
-- No se declaran capacidades multilingues ni idiomas soportados.
-- No se declaran modos especiales (thinking mode, vision, audio).
-- El contexto de investigacion asociado (InferenceEvolve) sugiere un posible uso para generacion y evaluacion de programas de inferencia causal, pero no se confirma que el repositorio implemente esa funcionalidad.
+- Aceleración de inferencia mediante decodificación especulativa con drafter no autorregresivo (`DSpark`).
+- Localización de posiciones de inicio y fin para verificación y copia (`CopyLocator`).
+- Enrutado dinámico entre modos de ejecución (`mix`, `copy_locator`, `dspark`, `copy_locator+dspark`, `copygen`).
+- Mecanismos anti-parada-temprana y freno de desbordamiento en el localizador de fin.
+- No se documentan capacidades de generación de texto, razonamiento, código, visión, tool calling ni multilingüismo del propio repositorio.
 
 ## Casos de uso
 
-- Exploracion de investigacion en inferencia causal: el repositorio podria servir como punto de partida para reproducir o extender el framework InferenceEvolve, aunque requiere inspeccion manual del contenido al no haber documentacion.
-- Prototipado de estimadores de efectos causales: si el repositorio incluye codigo de inferencia, podria emplearse para generar y comparar estimadores en experimentos controlados; la idoneidad no esta verificada.
-- Evaluacion de artefactos de investigacion: util para investigadores que quieran auditar la reproducibilidad de un repositorio publicado sin model card ni benchmarks.
-- Docencia sobre evolucion guiada por modelos de lenguaje: el material asociado en la busqueda web puede servir como referencia conceptual para explicar optimizacion de programas cientificos con LLMs.
-- Integracion experimental en pipelines de analisis causal: solo tras validar manualmente el contenido del repositorio y su licencia MIT, que permite uso comercial con atribucion.
-- Base para comparaciones metodologicas: puede citarse como ejemplo de publicacion minima en Hugging Face frente a repositorios con model cards completas.
+- Investigación en decodificación especulativa: usar `dspark_chat_ft.pt` junto con los localizadores para evaluar ganancias de velocidad frente a decodificación autorregresiva clásica en modelos de chat.
+- Optimización de pipelines de verificación: integrar `l_locator_rl.pt` y `r_locator_ft_v2.pt` para reducir el coste de verificación de tokens candidatos en entornos con hardware limitado.
+- Experimentación con enrutado dinámico: emplear `mix_router_joint5_mix_12d.pt` para seleccionar automáticamente el modo de inferencia según la carga o el tipo de petición.
+- Reproducción de líneas base: utilizar `copygen.pt` como referencia sin cabeza de calibración en estudios comparativos de métodos de copia.
+- Ablación de políticas de RL: comparar `l_locator.pt`, `l_locator_rl_u016_ep1.pt` y `l_locator_rl.pt` para medir el efecto del coste de deshacer en la calidad de la localización.
+- Desarrollo de frenos de generación: aprovechar las variantes v1 y v2 de `r_locator_ft` para estudiar estrategias anti-parada-temprana en tareas de generación larga.
 
 ## Benchmarks y rendimiento
 
@@ -51,29 +50,27 @@ No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible, al desconocerse el tamano del modelo.
+- VRAM estimada: no disponible de forma explícita; el checkpoint mayor (`dspark_chat_ft.pt`) ocupa 2,14 GB en disco en precisión original, por lo que la inferencia requerirá al menos esa huella más overhead.
 - GPU recomendadas: no disponible.
-- Compatibilidad con GPU de consumo: no disponible.
-- Opciones de despliegue (vLLM, llama.cpp, Ollama, TGI): no disponible.
-- Latencia y throughput estimados: no disponible.
+- Compatibilidad con GPU de consumo: no disponible; por tamaño, el drafter de ~560 M podría caber en GPUs de consumo, pero no se confirma.
+- Opciones de despliegue: no disponible (solo se indica la colocación de ficheros `.pt` en `checkpoints/`).
+- Latencia y throughput: no disponible.
 
 ## Comparativa con modelos similares
 
-No disponible. No se conocen modelos comparables de la misma categoria a partir de la informacion proporcionada, y el repositorio no declara familia, tamano ni tarea que permitan establecer una comparacion fundamentada.
+No disponible. El repositorio no declara categoría de modelo generativo ni alternativas comparables en la información proporcionada.
 
 ## Limitaciones y advertencias
 
-- Ausencia total de model card sustantiva: solo se declara la licencia MIT, sin descripcion, arquitectura ni instrucciones de uso.
-- Cero descargas y un unico "like" en el momento de la consulta, lo que indica nula validacion por parte de la comunidad.
-- Sin benchmarks ni evaluaciones publicadas; no es posible estimar calidad, sesgos o riesgo de alucinacion.
-- Sin idiomas declarados; se desconoce el soporte multilingue real.
-- Sin formato de pesos declarado; no se puede confirmar que sea cargable con frameworks estandar.
-- La licencia MIT permite uso comercial y modificacion con atribucion, pero no exime de validar el contenido y los posibles derechos de terceros sobre datos o codigo incluidos.
-- El contexto de investigacion asociado (InferenceEvolve) no garantiza que el repositorio implemente dicho framework; se recomienda inspeccion manual antes de cualquier uso en produccion.
-- Fecha de creacion futura respecto a la mayoria de referencias habituales (2026-12-12), lo que aconseja verificar la autenticidad y procedencia del repositorio.
+- La información pública es muy escasa: no se especifican idiomas, contexto, cuantizaciones ni benchmarks.
+- No es un modelo de propósito general; es un conjunto de componentes de investigación para aceleración de inferencia.
+- El repositorio tiene 0 descargas y 3 likes, lo que sugiere un proyecto incipiente sin validación externa.
+- Riesgo de alucinación y sesgos: no evaluables con la información disponible.
+- La licencia MIT permite uso comercial, pero la ausencia de documentación técnica limita su uso en producción sin validación propia.
+- Los checkpoints están en formato `.pt`, lo que exige cargarlos con PyTorch y no son directamente compatibles con GGUF, vLLM o llama.cpp sin conversión.
 
 ## Enlaces
 
-- Repositorio en Hugging Face: https://huggingface.co/zlxFTH/evolution-infer
-- Referencia web a "InferenceEvolve: Towards Automated Causal Effect Estimators through...": http://go/v1/AbSwRMjjPQ7-ax2AYAGrTWMO5C_OYz_sq0RJd4vmgavZnYzN5QRZpfATH2IVb-ffgFiRsyM5yO-sh69yhzJ8Rcv1SVdS3CwEvl4QyM21uncxEiPVqzL7eF3i7-Vd6pa9MzFLg5jdQJZpVWNEYrLPurNOH-_bGBi9h5iiEe_Mja67MR_k1XK-Zr7p3gUvbDnIbp0C
-- Referencia web secundaria sobre InferenceEvolve y evolucion guiada por modelos de lenguaje: http://go/v1/AbSwRMjjPQ7-ax2AYAGrTWMO5C_OYz_sq0RJd4vmgjhpq_Ul7RDeb5a827_LUDOpZAOkkOsneBeZIlaDdmD2ZUzdQwVP9nixAub1W8Buhl989KHiH6fShZ2sr6ToDhw0_AN6pxjDVyZZPXjQTqrvBGN8rSpPVsc8ZD2ktY5NzUAnMbpcE0G6MQ0wgMmvcIH8PWwjDg
+- Hugging Face: https://huggingface.co/zlxFTH/evolution-infer
+- Repositorio GitHub: https://github.com/zlxFTH/evolution-infer/
+- Dataset: https://huggingface.co/datasets/zlxFTH/evolution-infer

@@ -2,81 +2,90 @@
 
 ## Resumen
 
-`rustikkabirov/chinchilla-pretraining-checkpoints` es un repositorio de archivo de checkpoints de preentrenamiento en PyTorch, no un modelo listo para inferencia. Lo publica el usuario rustikkabirov y contiene 82 ficheros verificados que suman 152,23 GB (163,3 GB de tamano total del repositorio), con un indice `checkpoints.json` que mapea cada fichero a su servidor de origen, directorio, paso de entrenamiento, presupuesto objetivo y hash SHA-256.
+`rustikkabirov/chinchilla-pretraining-checkpoints` es un repositorio de Hugging Face que no contiene un modelo final listo para uso, sino un archivo de estados de entrenamiento (checkpoints) en formato nativo de PyTorch y pesos en formato original, procedentes de distintas ejecuciones de preentrenamiento bajo el proyecto iPavlov Slurm (fecha de los checkpoints: 16 de diciembre de 2026). Lo mantiene el usuario `rustikkabirov` y se presenta como un catálogo verificable de artefactos intermedios de entrenamiento, no como un modelo desplegable.
 
-El repositorio esta orientado a la reproduccion de experimentos de preentrenamiento bajo el regimen descrito por Chinchilla (escalado optimo de tokens por parametro) y aparece etiquetado con `pretraining` y `tucker`, lo que sugiere su vinculacion con los trabajos previos del autor sobre el modelo Tucker y el optimizador Muon. No se trata de pesos finales empaquetados para uso directo: son estados de entrenamiento de PyTorch y algunos pesos en formato original, pensados para reanudar el entrenamiento con el codigo y la configuracion del run correspondiente.
+El contenido indexado incluye 82 ficheros verificados que suman 152,23 GB, con un índice `checkpoints.json` que enlaza cada fichero con el servidor de origen, el directorio fuente, el paso de entrenamiento, el presupuesto objetivo y el hash SHA-256. Los ficheros se organizan por series (`RUNS.md`), por lo que el repositorio sirve para auditar y reanudar experimentos de escalado tipo Chinchilla, no para inferencia directa.
 
-La relevancia es acotada pero concreta: sirve como material de investigacion para estudiar dinamicas de entrenamiento, curvas de perdida y checkpoints intermedios de una familia de modelos pequenos entrenados con un presupuesto de tokens fijado. No hay model card con especificaciones de arquitectura, parametros o contexto, ni datos de benchmarks, licencia o idiomas.
+Su relevancia es de tipo metodológico: permite reproducir curvas de entrenamiento y comparar presupuestos de cómputo por paso en modelos entrenados con la técnica Tucker y optimizador Muon (según las etiquetas y el enlace a checkpoints previos de `tucker-muon-180m-checkpoints`). No aporta una model card con especificaciones de arquitectura, contexto, idiomas o licencia, de modo que la mayoría de datos técnicos figuran como no disponibles.
 
-## Especificaciones tecnicas
+## Especificaciones técnicas
 
-| Parametro | Valor |
+| Parámetro | Valor |
 |---|---|
-| Arquitectura | no disponible (etiqueta `tucker` en los tags; sin detalle en la model card) |
-| Parametros totales | no disponible |
-| Parametros activos | no disponible |
-| Longitud de contexto | no disponible |
-| Tipos de cuantizacion | no disponible (el repositorio contiene estados de entrenamiento en PyTorch, no pesos cuantizados) |
-| Idiomas soportados | no disponible |
-| Licencia | no disponible |
-| Formato de pesos | estados de entrenamiento PyTorch (`.pt`/similares) y pesos en formato original; indice `checkpoints.json` |
+| Arquitectura | No disponible (se citan técnicas Tucker y Muon en las etiquetas y enlaces, sin detalle de arquitectura) |
+| Parámetros totales | No disponible |
+| Parámetros activos | No disponible |
+| Longitud de contexto | No disponible |
+| Tipos de cuantización | No disponible |
+| Idiomas soportados | No disponible |
+| Licencia | No disponible |
+| Formato de pesos | Checkpoints nativos de PyTorch y pesos en formato original |
+
+Datos adicionales del repositorio: 308,4 GB de tamaño total del repo, 82 ficheros verificados con 152,23 GB indexados, 0 descargas y 0 likes, creado el 2026-12-09 y actualizado el 2026-12-18.
 
 ## Arquitectura y entrenamiento
 
-La model card no describe la arquitectura del modelo subyacente. Los tags indican `pytorch`, `pretraining` y `tucker`; el repositorio enlazado (`tucker-muon-180m-checkpoints`) sugiere una familia de modelos Tucker de aproximadamente 180 M de parametros entrenados con el optimizador Muon, aunque esta ficha no puede confirmar que todos los checkpoints de este archivo correspondan a esa configuracion.
+La información disponible no describe la arquitectura del modelo subyacente: no se indica si es un transformer denso, una variante con capas Tucker u otra configuración, ni se detalla el número de parámetros, capas, dimensiones o longitud de contexto. Las etiquetas del repositorio apuntan a `pretraining` y `tucker`, y el enlace a `rustikkabirov/tucker-muon-180m-checkpoints` sugiere el uso de la factorización Tucker junto con el optimizador Muon en al menos una serie de ejecuciones, pero no hay documentación técnica que confirme los detalles.
 
-El contenido son estados de entrenamiento guardados a distintos pasos, con un presupuesto objetivo de tokens por run segun el indice. La model card advierte explicitamente de que el paso guardado y el paso objetivo pueden diferir, y que para reanudar el entrenamiento hay que usar el codigo y la configuracion del run correspondiente. No se documentan composicion del dataset, numero total de tokens, ni si hubo RLHF, DPO o ajuste posterior: el repositorio es exclusivamente de preentrenamiento.
+En cuanto al entrenamiento, el índice `checkpoints.json` asocia cada fichero a un paso de entrenamiento y a un presupuesto objetivo, lo que indica sesiones de preentrenamiento planificadas con presupuestos de cómputo definidos (enfoque de escalado tipo Chinchilla, según el propio nombre del repositorio). El autor advierte de que el paso guardado y el paso objetivo pueden diferir. No se documenta el número de tokens procesados, la composición del dataset, ni si hubo etapas de ajuste como RLHF o DPO. El uso previsto es el de reanudar entrenamiento con el código y la configuración de la ejecución correspondiente; no se han publicado pesos finales convertidos a safetensors ni a GGUF.
 
 ## Capacidades
 
-- No es un modelo desplegable para inferencia: no hay pesos finales consolidados ni pipeline declarado.
-- Reanudacion de entrenamiento: permite retomar un run desde un paso intermedio usando el codigo y la configuracion originales.
-- Analisis de dinamicas de entrenamiento: los checkpoints intermedios permiten estudiar evolucion de pesos, perdida y estabilidad del optimizador.
-- Verificacion de integridad: cada fichero lleva hash SHA-256 en el indice, y las copias identicas se agrupan en el campo `sources`.
-- Descarga selectiva por fichero y revision mediante `hf_hub_download`.
-- No se documentan capacidades de generacion de texto, codigo, matematicas, vision, tool calling, agentes ni multilingues.
+- Generación de texto: no documentada; el repositorio aloja checkpoints intermedios, no un modelo desplegable.
+- Razonamiento, código, matemáticas: no disponible.
+- Soporte de tool calling o function calling: no disponible.
+- Soporte de agentes y razonamiento multi-paso: no disponible.
+- Capacidades multilingües: no disponibles.
+- Capacidad especial documentada: verificación de integridad de ficheros mediante índice SHA-256 y reanudación de entrenamiento desde estados intermedios.
+- Descarga selectiva por fichero y revisión mediante `hf_hub_download` con los campos `file` y `revision` del índice.
 
 ## Casos de uso
 
-- Reproduccion de experimentos de escalado: descargar el checkpoint de un paso concreto y reanudar el entrenamiento con la configuracion del run para verificar curvas de perdida frente al presupuesto de tokens objetivo.
-- Estudio de optimizadores: comparar estados intermedios de runs entrenados con Muon u otros optimizadores para analizar normas de gradiente, actualizaciones de pesos y estabilidad.
-- Investigacion sobre leyes de escalado: usar los distintos pasos y presupuestos objetivo del indice para ajustar curvas de perdida frente a tokens vistos.
-- Auditoria de integridad de artefactos: validar los SHA-256 del indice para garantizar que los checkpoints descargados coinciden con los originales antes de reutilizarlos.
-- Docencia y formacion: disponer de checkpoints intermedios reales para explicar el ciclo de preentrenamiento, el guardado de estados y la reanudacion en PyTorch.
-- Base para fine-tuning controlado: partir de un checkpoint intermedio concreto para experimentos de ajuste supervisado, asumiendo que hay que reconstruir el codigo del modelo desde el run original.
-- Deduplicacion y gestion de almacenamiento: usar el campo `sources` del indice para identificar copias identicas y evitar descargas redundantes en un repositorio de mas de 150 GB.
+- Reanudación de preentrenamiento: descargar el checkpoint del paso deseado indicando `file` y `revision` del índice y continuar el entrenamiento con el código y la configuración del run, aprovechando que el repositorio aporta el estado exacto de PyTorch y los pesos en formato original.
+- Auditoría de reproducibilidad: usar los hashes SHA-256 y el campo `sources` para verificar que un checkpoint procede del servidor y del directorio declarados, y detectar copias idénticas por contenido.
+- Estudio de curvas de escalado: comparar checkpoints de distintos pasos y presupuestos objetivos para analizar pérdida frente a cómputo y validar decisiones de asignación de presupuesto entre tamaño de modelo y tokens.
+- Investigación sobre optimizadores: aprovechar las series asociadas a Muon y a capas Tucker para medir el efecto de estos cambios en convergencia y calidad, comparando checkpoints equivalentes en pasos de entrenamiento.
+- Análisis de estados intermedios: enjaular representaciones o pesos en puntos concretos del entrenamiento para estudiar estabilidad, normas de gradiente o deriva de parámetros sin volver a entrenar desde cero.
+- Archivado a largo plazo de experimentos de laboratorio: dado que el índice enlaza cada fichero a servidor de origen y paso de entrenamiento, el repositorio sirve como registro trazable para conservar resultados parciales de clúster Slurm que de otro modo se perderían.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible.
+No se han publicado resultados de benchmarks en la información disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada: no disponible; depende del tamano del modelo subyacente, que no se documenta. El repositorio enlazado sugiere una familia de ~180 M de parametros, pero no se confirma para todos los checkpoints.
-- GPU recomendadas: no disponible. Para reanudar entrenamiento con estados de optimizador en memoria, el requisito suele ser varias veces el de inferencia; sin especificaciones no se puede estimar.
-- GPU de consumo: no confirmable sin conocer el tamano del modelo y el modo de uso (inferencia frente a reanudacion de entrenamiento).
-- Almacenamiento: 163,3 GB de repositorio; la descarga selectiva por fichero es imprescindible para no replicar el archivo completo.
-- Opciones de despliegue: no aplica como modelo de inferencia; el uso previsto es PyTorch con el codigo del run original. No hay indicios de soporte para vLLM, llama.cpp, Ollama o TGI.
-- Latencia y throughput: no disponibles.
+- VRAM para inferencia: no aplica de forma directa, ya que el repositorio contiene estados de entrenamiento intermedios y no un modelo con tamaños de pesos especificados. El tamaño agregado del repo es de 308,4 GB y el de los 82 ficheros verificados, 152,23 GB.
+- GPU recomendadas: no disponible; no se especifica la arquitectura del modelo ni el tamaño de las ejecuciones, aunque las etiquetas mencionan un enlace previo a checkpoints de 180M como referencia de una serie anterior.
+- Ejecución en GPU de consumo: no disponible.
+- Opciones de despliegue: no procede para inferencia; la carga se realiza con PyTorch y el código de entrenamiento del run correspondiente, usando `huggingface_hub` para la descarga selectiva. No hay indicios de ficheros GGUF, safetensors ni soporte para vLLM, llama.cpp, Ollama o TGI.
+- Latencia y throughput: no disponible.
+- Almacenamiento: planificar espacio para al menos 152,23 GB si se descarga el conjunto verificado, con descarga fichero a fichero mediante `file` y `revision`.
 
 ## Comparativa con modelos similares
 
-No disponible. No se conocen en la informacion proporcionada repositorios comparables de checkpoints de preentrenamiento con el mismo autor, arquitectura o presupuesto de tokens.
+| Repositorio | Tipo de contenido | Tamaño | Licencia | Formato | Uso previsto |
+|---|---|---|---|---|---|
+| `rustikkabirov/chinchilla-pretraining-checkpoints` | Checkpoints intermedios de preentrenamiento | 308,4 GB (repo); 152,23 GB verificados | No disponible | PyTorch nativo y formato original | Reanudar entrenamiento y auditar experimentos |
+| `rustikkabirov/tucker-muon-180m-checkpoints` | Checkpoints de una serie anterior (180M) | No disponible | No disponible | No disponible | Misma finalidad, serie concreta de 180M |
+| Modelos finales tipo serie Chinchilla publicados por terceros | Pesos finales para inferencia | No disponible | Variable según autor | Safetensors/GGUF habitualmente | Inferencia directa |
+
+No se han identificado en la información proporcionada otros repositorios directamente comparables con el mismo formato de catálogo indexado de checkpoints.
 
 ## Limitaciones y advertencias
 
-- No es un modelo utilizable directamente: requiere el codigo y la configuracion del run original para reconstruir la arquitectura y reanudar el entrenamiento.
-- Ausencia total de especificaciones: sin parametros, contexto, idiomas ni arquitectura documentados en la model card.
-- Licencia no declarada: no hay garantia de uso comercial ni de redistribucion; hay que contactar con el autor antes de cualquier uso en produccion.
-- Riesgo de confusion entre paso guardado y paso objetivo: la propia model card advierte de que pueden diferir, lo que afecta a la interpretacion de resultados.
-- Tamano elevado: 163,3 GB exigen planificacion de almacenamiento y descargas selectivas; el indice `checkpoints.json` es obligatorio para localizar ficheros.
-- Sin datos de sesgos, alucinacion o calidad: al no haber evaluacion publicada, no se puede valorar el comportamiento del modelo resultante.
-- Fecha de creacion futura en los metadatos (2026-12-09): inconsistencia que conviene verificar antes de confiar en la trazabilidad del repositorio.
-- Sin soporte declarado de cuantizacion ni de formatos de inferencia estandar (GGUF, safetensors empaquetados).
+- No es un modelo final: los ficheros son estados de entrenamiento y pesos en formato original; no se garantiza que generen texto coherente ni que sean utilizables sin el código y la configuración del run.
+- Falta de model card descriptiva: no constan arquitectura, parámetros, contexto, idiomas, licencia ni rendimiento, lo que impide su uso comercial responsable sin consultar con el autor.
+- Licencia no disponible: sin una licencia declarada, no se puede asumir permiso de uso, redistribución ni reentrenamiento en entornos comerciales.
+- Pasos de guardado y objetivo pueden diferir, según advierte el propio autor, por lo que el paso anotado en el índice no equivale necesariamente al presupuesto cumplido.
+- Riesgo de descargas parciales: al ser un catálogo de descarga selectiva por `file` y `revision`, omitir la revisión puede llevar a obtener una versión distinta de la indexada.
+- Tamaño elevado: 152,23 GB verificados exigen espacio de almacenamiento y ancho de banda considerables, y no hay indicación de cuánto ocupa cada fichero individual.
+- Sin verificación de calidad de los datos: se han verificado hashes, no la validez numérica de los pesos ni la reproducibilidad del entrenamiento.
+- Sesgos y alucinaciones: no evaluables, dado que no se describe el dataset ni se han publicado resultados de evaluación o de uso en producción.
 
 ## Enlaces
 
 - Repositorio en Hugging Face: https://huggingface.co/rustikkabirov/chinchilla-pretraining-checkpoints
-- Indice de checkpoints: https://huggingface.co/rustikkabirov/chinchilla-pretraining-checkpoints/blob/main/checkpoints.json
-- Lista de runs: https://huggingface.co/rustikkabirov/chinchilla-pretraining-checkpoints/blob/main/RUNS.md
-- Checkpoints previos (Tucker Muon 180M): https://huggingface.co/rustikkabirov/tucker-muon-180m-checkpoints
+- Series previas de checkpoints: https://huggingface.co/rustikkabirov/tucker-muon-180m-checkpoints
+- Índice de checkpoints (relativo al repo): https://huggingface.co/rustikkabirov/chinchilla-pretraining-checkpoints/blob/main/checkpoints.json
+- Listado de runs (relativo al repo): https://huggingface.co/rustikkabirov/chinchilla-pretraining-checkpoints/blob/main/RUNS.md
+- Directorio de checkpoints del 16 de diciembre de 2026 (relativo al repo): https://huggingface.co/rustikkabirov/chinchilla-pretraining-checkpoints/tree/main/slurm-20261216

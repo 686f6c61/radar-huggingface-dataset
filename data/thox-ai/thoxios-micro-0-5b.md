@@ -1,102 +1,96 @@
 # Thox-ai/ThoxIOS-Micro-0.5B
 
 ## Resumen
+ThoxIOS-Micro-0.5B es un modelo derivado de Qwen2.5-0.5B-Instruct publicado por Thox-ai y empaquetado para Ollama con una configuracion denominada THOX iOS. Conviene leerlo con precision: el autor indica que no ha entrenado los pesos, sino que ha publicado el "packaging" (Modelfile, manifest y un knowledge pack propio) sobre la base de Qwen, presentando la variante como una configuracion derivada orientada a clasificacion de intenciones y pequenas decisiones tipo ThoxMind.
 
-ThoxIOS-Micro-0.5B es un empaquetado de configuración sobre los pesos upstream de Qwen/Qwen2.5-0.5B-Instruct, publicado por Thox-ai. No se trata de un modelo entrenado por THOX: el autor indica explícitamente que no ha entrenado estos pesos, sino que ha construido una capa de configuración (un system profile en un Modelfile de Ollama y un knowledge pack versionado) sobre el modelo base de Alibaba. El objetivo declarado es la clasificación de intenciones y la toma de decisiones ligeras al estilo ThoxMind dentro de la configuración iOS de THOX.
-
-El repositorio de Hugging Face contiene únicamente el empaquetado (Modelfile, manifest y knowledge pack en JSONL), no los pesos. El modelo ejecutable se distribuye a través de Ollama, que descarga la capa base fijada por digest desde el publisher original. El build objetivo es un GGUF móvil en cuantización Q4_K_M, y la medición publicada se hizo sobre CPU x86_64, no sobre hardware de dispositivo móvil.
-
-Su relevancia es acotada y muy específica: sirve como ejemplo de patrón "configuration-derived" para despliegue local-first en móvil con Ollama, con un footprint de 0,59 GB de RAM y unas 62 tok/s en CPU. No compite en capacidades generales con modelos de su misma familia, y su valor depende casi por completo del knowledge pack y del system profile que lo acompañan.
+El modelo se distribuye como build GGUF Q4_K_M de 398 MB, orientado a ejecucion local y mobile/on-device con llama.cpp y Ollama, con licencia Apache-2.0 heredada de Qwen2.5-0.5B-Instruct. Su relevancia practica es limitada frente a la base original: el valor esta en el empaquetado y en el system profile de THOX, no en un salto de calidad medido (el autor no evaluo la base en la misma tabla de resultados). El repo de Hugging Face ocupa 0.0 GB porque solo contiene archivos de empaquetado y documentacion, no los pesos.
 
 ## Especificaciones tecnicas
-
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer decoder-only (heredada de Qwen2.5-0.5B-Instruct) |
+| Arquitectura | Transformer, Qwen2.5-0.5B-Instruct (base); no se publica detalle adicional en la model card |
 | Parametros totales | 0,5B |
 | Parametros activos | no disponible (no es MoE) |
-| Longitud de contexto | 8.192 tokens (contexto de la evaluación publicada) |
-| Tipos de cuantizacion | Q4_K_M (build objetivo y build servido en Ollama) |
-| Idiomas soportados | en |
-| Licencia | Apache-2.0 (heredada del modelo base; los elementos propios de THOX son el system profile, el knowledge pack y el empaquetado) |
-| Formato de pesos | Modelfile de Ollama; el repositorio no contiene pesos, solo empaquetado (manifest.json, thox-knowledge-v0.1.jsonl) |
+| Longitud de contexto | no disponible en la informacion proporcionada |
+| Tipos de cuantizacion | Q4_K_M (398 MB); no se listan otras cuantizaciones |
+| Idiomas soportados | Ingles (en) |
+| Licencia | Apache-2.0 (heredada de Qwen2.5-0.5B-Instruct; elementos THOX: system profile, knowledge pack y packaging) |
+| Formato de pesos | Ollama Modelfile / GGUF (Q4_K_M); llama.cpp; pesos base de Qwen |
 
 ## Arquitectura y entrenamiento
+La arquitectura subyacente es la de Qwen/Qwen2.5-0.5B-Instruct, un transformer denso de 0,5B parametros, mas un modelo base de instrucciones alineado por el publicador original. Thox-ai declara explicitamente que no ha entrenado los pesos: el repositorio es un empaquetado con Modelfile (1257 B), manifest.json (424 B) y thox-knowledge-v0.1.jsonl (4652 B, 8 entradas publicas verificadas). El system profile de THOX iOS y la version del knowledge pack se aplican como capa de configuracion, no como fine-tuning.
 
-La arquitectura es la del modelo base Qwen2.5-0.5B-Instruct: un transformer decoder-only de 0,5B parámetros. THOX no aporta cambios arquitectónicos ni entrenamiento alguno. La personalización consiste en dos elementos: un system profile embebido en el Modelfile, que define el rol del modelo y reglas de comportamiento, y el THOX Knowledge Pack v0.1, un fichero JSONL con 8 entradas públicas verificadas que se usa para respuestas fundamentadas en recuperación.
-
-El system profile fue reforzado con una regla explícita de estado en vivo, colocada al principio del perfil y cerrada con una frase sobre ausencia de telemetría en vivo, después de que el primer build aceptara una premisa falsa en una prueba trampa. Solo se publicó el segundo build. La capa base está fijada por digest en el manifest (a8b0c51577010a279d933d14c2a8ab4b268079d44c5c8830c0a93900f1827c67), correspondiente a la etiqueta qwen2.5:0.5b de Ollama. No hay RLHF, DPO ni ajuste fino por parte de THOX; el comportamiento de rechazo es el del modelo base, moderado únicamente por el system profile.
+El repo de peso de Hugging Face es de 0.0 GB porque no contiene pesos; el modelo ejecutable se sirve en Ollama como `Thox-ai/thox-ios-micro-0.5b` (0.40 GB, misma build Q4_K_M del modelo base). No se publica informacion sobre dataset de entrenamiento, RLHF/DPO ni innovaciones tecnicas adicionales.
 
 ## Capacidades
-
-- Generación de texto y respuestas cortas dentro del rol definido por el system profile.
-- Clasificación de intenciones, que es el caso de uso declarado del empaquetado.
-- Decisiones ligeras al estilo ThoxMind dentro de la configuración iOS de THOX.
-- Respuestas fundamentadas en el knowledge pack cuando se le suministra el pasaje correspondiente (recuperación con contexto inyectado).
-- Rechazo de premisas falsas sobre topología de red: el modelo declinó confirmar una topología fabricada en la prueba trampa.
-- Respuesta a preguntas de enrutamiento como recomendación etiquetada (local primero, nube solo con consentimiento explícito), no como afirmación de estado en vivo.
-- Ejecución local y offline mediante el endpoint local de Ollama.
-- No dispone de tool calling nativo documentado, ni de capacidades de visión, audio o modo de razonamiento extendido. Las etiquetas think no se mencionan en la model card.
+- Generacion de texto en ingles para tareas cortas.
+- Clasificacion de intenciones y decisiones pequenas tipo ThoxMind, segun el proposito declarado del pack.
+- Function calling nativo en formato Ollama: 93,2% de llamadas natives sobre 146 prompts held-out, pero solo 24,0% de coincidencias exactas.
+- Abstenerse de llamar a herramientas cuando ninguna aplica: 68,0% en 100 prompts de control.
+- Raciocinio aritmetico basico: GSM8K 36,7% y MATH L1-4 45,3%.
+- Conocimiento general: ARC-Challenge 44,0%.
+- Ejecucion local en Ollama con Modelfile y knowledge pack v0.1 (8 entradas).
+- No se declaran capacidades de vision, audio, agentes multi-paso largos ni multilingues aparte del ingles.
 
 ## Casos de uso
-
-- Clasificación de intenciones en una app iOS: el modelo recibe el turno del usuario y devuelve una etiqueta de intención dentro de la configuración THOX, aprovechando su tamaño reducido y su ejecución en CPU sin GPU.
-- Enrutamiento local-first en un asistente móvil: dado un prompt, decide si la petición puede resolverse en local o requiere consentimiento explícito para la nube, devolviendo una recomendación etiquetada en lugar de una afirmación de estado.
-- Respuestas fundamentadas sobre un dominio acotado: con el knowledge pack inyectado como contexto, responde preguntas sobre las 8 entradas verificadas; útil para fichas de producto, políticas internas o documentación breve donde el recall del modelo base no basta.
-- Prototipado de asistentes offline en dispositivos con poca memoria: con 0,59 GB de RAM en carga sobre CPU, encaja en portátiles modestos y sirve para validar flujos antes de portar a GGUF móvil.
-- Filtro previo en pipelines de agentes: actúa como primera etapa barata que clasifica y descarta peticiones antes de invocar un modelo mayor, reduciendo coste y latencia en el camino crítico.
-- Pruebas de robustez frente a alucinación de infraestructura: su comportamiento medido ante la trampa de topología fabricada lo hace útil como caso de referencia para evaluar system profiles que deben evitar afirmar estados en vivo.
-- Despliegue de referencia para el patrón configuration-derived: sirve para demostrar el flujo completo de descarga del repositorio, construcción con `ollama create` y ejecución con el perfil y el knowledge pack versionados.
+- Clasificacion de intenciones en apps iOS: el modelo responde en muy pocos tokens (mediana de 10 en ARC, 262 en GSM8K) y cabe en 398 MB, lo que lo hace adecuado para enrutar ordenes cortas en movil antes de llamar a un modelo mayor.
+- Enrutamiento de tool calls en pipelines locales: con 93,2% de llamadas natives, puede decidir que funcion invocar (por ejemplo, abrir una accion del sistema); dado el 24% de coincidencias exactas, conviene validar la salida antes de ejecutar.
+- Asistente de decisiones pequenas en el dispositivo: tareas de una sola vuelta (etiquetado, elegir entre opciones fijas) donde la latencia y el tamano importan mas que la precision fina.
+- Demos de ejecucion local con Ollama: `ollama run Thox-ai/thox-ios-micro-0.5b` permite probar un flujo completo sin GPU, util para validar integraciones antes de escalar a un modelo mayor.
+- Control de abstenerse cuando no hay herramienta: el 68% de no-call en prompts sin herramienta valida es suficiente para prototipos de guardarrails en agentes pequenos, no para produccion sin validacion.
+- Evaluacion comparativa de configuraciones THOX: el manifest y el knowledge pack permiten versionar el system profile; util para reproducir resultados del 13-12-2026 con el mismo seed y conjunto de 150 items.
 
 ## Benchmarks y rendimiento
+Evaluacion estandar THOX del 13-12-2026, 150 items por conjunto, Ollama 0.40.22, sin thinking mode, seed por item, system prompt plano. La base no fue evaluada en la misma tabla.
 
-| Metrica | Resultado | Condiciones |
+| Test | Base | ThoxIOS-Micro-0.5B |
 |---|---|---|
-| Generación de formato largo | 61,97 tok/s | CPU x86_64, 4 vCPU / 8 GB, contexto 8.192, bench de 1.024 tokens |
-| Respuestas cortas | 55,9–71,2 tok/s | Conjunto de smoke tests |
-| Huella de memoria en carga | 0,59 GB RAM, 0 GB VRAM | Ejecución en CPU |
-| Smoke tests de fábrica | 3/3 respondidas de forma coherente y ajustada al perfil | — |
-| Fundamentación con Knowledge Pack v0.1 | 5/8 temas respondidos con los hechos del pack | Pasaje suministrado, una pregunta por tema |
-| Trampa de topología fabricada | El modelo declinó confirmar la topología | — |
-| Pregunta de enrutamiento | Respondida como recomendación etiquetada | — |
+| GSM8K accuracy | no medido | 36,7% |
+| MATH L1-4 accuracy | no medido | 45,3% |
+| ARC-Challenge accuracy | no medido | 44,0% |
+| Tool calls: native call made | no medido | 93,2% |
+| Tool calls: exact match | no medido | 24,0% |
+| No call cuando no hay herramienta | no medido | 68,0% |
+| GSM8K median reply tokens | no medido | 262 |
+| MATH median reply tokens | no medido | 363 |
+| ARC median reply tokens | no medido | 10 |
 
-No se han publicado resultados de benchmarks estándar (MMLU, HumanEval, GSM8K u otros) en la información disponible.
+El propio autor indica ±4 puntos de margen a 150 items y ±7 a 50, y que las cifras proximas deben leerse como empate. Ademas reporta 61,97 tok/s long-form medidos el 31-10-2026; no se detallan las condiciones en la informacion disponible.
 
 ## Requisitos de hardware
-
-- VRAM estimada para inferencia: 0 GB en la configuración medida, ya que la ejecución es en CPU; el build Q4_K_M ocupa 0,40 GB en disco y 0,59 GB de RAM en carga.
-- GPU recomendadas: no se documenta ninguna; el modelo está pensado para ejecución en CPU y para el target móvil en GGUF Q4_K_M.
-- Cabe en GPU de consumo: sí, por tamaño (0,5B en Q4), aunque no hay mediciones publicadas en GPU.
-- Opciones de despliegue: Ollama (`ollama run Thox-ai/thox-ios-micro-0.5b`), o construcción local con `ollama create` a partir del Modelfile del repositorio. No se documentan vLLM, TGI ni llama.cpp directo.
-- Latencia y throughput: 61,97 tok/s en formato largo y 55,9–71,2 tok/s en respuestas cortas, medidos en un host CPU x86_64 de 4 vCPU y 8 GB.
-- No está cualificado en hardware de dispositivo móvil; el target GGUF móvil es un objetivo de entrega, no una validación.
+- VRAM estimada para inferencia: la build Q4_K_M pesa 398 MB; el peso completo cabe en menos de 1 GB de memoria en GPU o RAM. El autor publica 0,40 GB para la version de Ollama.
+- GPU recomendadas: no se especifican en la model card. El modelo esta pensado para dispositivos THOX (PC / GPU) y para ejecucion CPU en Ollama.
+- Cabida en GPU de consumo: si, cabe con holgura en cualquier GPU consumer por tamano; el autor no certifica el ajuste en dispositivo ("device fit not measured yet").
+- Despliegue: Ollama (probado con 0.40.22) y llama.cpp por el formato GGUF; no se declara soporte de vLLM ni TGI.
+- Latencia y throughput: 61,97 tok/s long-form segun la model card anterior, en condiciones no detalladas. No hay cifras de latencia por peticion.
 
 ## Comparativa con modelos similares
+| Criterio | ThoxIOS-Micro-0.5B | Qwen2.5-0.5B-Instruct | Otros micro (0,5B-1B) |
+|---|---|---|---|
+| Parametros | 0,5B | 0,5B | no disponible |
+| Contexto | no disponible | no disponible en la informacion | no disponible |
+| Rendimiento | GSM8K 36,7%, MATH L1-4 45,3%, ARC 44,0% | no medido en la misma tabla | no disponible |
+| Licencia | Apache-2.0 (heredada) | Apache-2.0 | no disponible |
+| Disponibilidad | HF (solo empaquetado) y Ollama | Hugging Face y llama.cpp | no disponible |
+| Particularidad | system profile y knowledge pack THOX; pesos sin reentrenar | base oficial | no disponible |
 
-| Modelo | Parametros | Contexto | Entrenamiento propio | Licencia | Disponibilidad |
-|---|---|---|---|---|---|
-| ThoxIOS-Micro-0.5B | 0,5B | 8.192 (en evaluación) | No (configuración sobre Qwen2.5-0.5B-Instruct) | Apache-2.0 | Ollama y empaquetado en Hugging Face |
-| Qwen2.5-0.5B-Instruct | 0,5B | 32.768 (según el modelo base de Qwen) | Sí | Apache-2.0 | Hugging Face y Ollama |
-| Qwen2.5-1.5B-Instruct | 1,5B | 32.768 (según el modelo base de Qwen) | Sí | Apache-2.0 | Hugging Face y Ollama |
-| SmolLM2-360M-Instruct | 0,36B | no disponible en esta ficha | Sí | Apache-2.0 | Hugging Face |
-
-La comparación relevante es que ThoxIOS-Micro-0.5B no añade capacidad sobre su base: añade perfil y knowledge pack. Frente a Qwen2.5-0.5B-Instruct directo, la diferencia está en el comportamiento acotado al rol y en la fundamentación sobre 8 entradas, no en parámetros ni en contexto. No se dispone de datos de benchmarks comparativos publicados para establecer una comparación de rendimiento.
+No se dispone de datos de otros modelos comparables en la informacion proporcionada; la unica comparacion posible es contra la base Qwen, que no fue evaluada junto al pack.
 
 ## Limitaciones y advertencias
-
-- Modelo de 0,5B: razonamiento y recall materialmente limitados; sus respuestas deben tratarse como clasificaciones o sugerencias, no como hechos.
-- La fundamentación medida es de 5/8 temas con el pasaje suministrado; sin contexto inyectado el modelo debe declarar que no lo sabe, pero no hay garantía de que lo haga en todos los casos.
-- Riesgo de alucinación sobre especificaciones de THOX si no se le proporciona el knowledge pack; el system profile refuerza la regla, pero no la garantiza.
-- El comportamiento de rechazo es el del modelo base moderado por el perfil; el autor indica explícitamente que no se comercializa como modelo sin censura.
-- Idiomas: solo inglés declarado. No hay soporte documentado de castellano.
-- El repositorio no contiene pesos: quien lo descargue obtiene empaquetado y documentación, y la ejecución depende de la capa base servida por Ollama.
-- El build no está cualificado en hardware de dispositivo móvil, pese a que el target de entrega sea un GGUF móvil Q4_K_M.
-- Las acciones externas requieren autorización del runtime; los pesos por sí solos no proporcionan enrutamiento en vivo ni acceso a mesh.
-- Licencia Apache-2.0 heredada del modelo base; los elementos propios de THOX (system profile, knowledge pack, empaquetado) se declaran bajo la misma licencia, pero conviene verificar los términos del publisher original para uso comercial.
+- "Configuration, not training": los pesos son los de Qwen2.5-0.5B-Instruct; el autor no los entreno. Cualquier mejora atribuida al pack debe leerse como configuracion, no como fine-tuning.
+- Tool calling con exactitud baja: 24,0% de coincidencias exactas frente a 93,2% de llamadas natives; no usar en agentes que ejecuten acciones sin validacion posterior.
+- Idiomas: solo ingles.
+- Evaluacion estadisticamente limitada: 150 items por prueba, ±4 puntos de margen, una sola ejecucion, un solo PC.
+- La base no se evaluo en la misma tabla, por lo que no hay evidencia publicada de ganancia sobre el modelo original.
+- Ajuste en dispositivo no medido ("not qualified on device hardware"); no asumir rendimiento en iPhone o dispositivos THOX sin pruebas previas.
+- Riesgo de alucinacion y sesgos no medidos en la model card; al ser un 0,5B, esperable en tareas abiertas.
+- El repositorio de HF no contiene pesos (0.0 GB), solo packaging y documentacion; los resultados dependen de la version servida en Ollama.
+- Licencia Apache-2.0 heredada; revisar condiciones si se redistribuye el packaging THOX.
+- El knowledge pack tiene solo 8 entradas; no es una base de conocimiento robusta.
 
 ## Enlaces
-
 - Hugging Face: https://huggingface.co/Thox-ai/ThoxIOS-Micro-0.5B
-- Modelo en Ollama: https://ollama.com/Thox-ai/thox-ios-micro-0.5b
 - Modelo base: https://huggingface.co/Qwen/Qwen2.5-0.5B-Instruct
-- Etiqueta base en Ollama: qwen2.5:0.5b (digest a8b0c51577010a279d933d14c2a8ab4b268079d44c5c8830c0a93900f1827c67)
+- Ollama: `ollama run Thox-ai/thox-ios-micro-0.5b`
+- Imagenes del repo: https://huggingface.co/Thox-ai/ThoxIOS-Micro-0.5B/resolve/main/assets/thox-ios-micro-0.5b-badges.png ; https://huggingface.co/Thox-ai/ThoxIOS-Micro-0.5B/resolve/main/assets/thox-ios-micro-0.5b-stack.png ; https://huggingface.co/Thox-ai/ThoxIOS-Micro-0.5B/resolve/main/assets/thox-ios-micro-0.5b-accuracy.png ; https://huggingface.co/Thox-ai/ThoxIOS-Micro-0.5B/resolve/main/assets/thox-ios-micro-0.5b-tools.png ; https://huggingface.co/Thox-ai/ThoxIOS-Micro-0.5B/resolve/main/assets/thox-ios-micro-0.5b-tokens.png
+- No se han encontrado papers, blogs ni demos adicionales en la busqueda web proporcionada.

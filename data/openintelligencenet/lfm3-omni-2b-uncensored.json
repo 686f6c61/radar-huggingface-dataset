@@ -36,8 +36,8 @@
     "base_model:finetune:LiquidAI/LFM3-Omni-2B",
     "region:us"
   ],
-  "likes": 26,
-  "downloads_30d": 879,
+  "likes": 27,
+  "downloads_30d": 878,
   "trending_score": 0,
   "parameters": 2166928384,
   "parameters_human": "2.17B",

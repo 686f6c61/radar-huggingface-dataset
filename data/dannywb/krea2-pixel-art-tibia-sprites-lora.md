@@ -1,89 +1,103 @@
 # dannywb/krea2-pixel-art-tibia-sprites-lora
 
 ## Resumen
-Suite de adaptadores LoRA para el modelo de difusion `krea/Krea-2-Turbo` disenada por el usuario `dannywb` para generar spritesheets de pixel art animados con proyeccion oblicua de 45 grados, en el estilo clasico de juegos 2D top-down como Tibia. El paquete incluye 11 adaptadores LoRA organizados en familias (bipedos, monstruos, cuadrupedos, aranas, dragones, criaturas pequenas de 32x32) que producen hojas de 36 fotogramas: 4 direcciones (South, West, East, North) por 9 columnas (1 idle + 8 de ciclo de caminado).
 
-Cada hoja se entrega con fondo RGBA transparente, contornos exteriores negros de 1 px y paletas bloqueadas (por defecto 32 colores, con opciones como Endesga 32, PICO-8, Sweetie 16 o Game Boy 4). El autor proporciona ademas un estudio web y CLI (`tibia_sprites_studio.py`) que automatiza la extraccion de rejilla de pixeles, la transposicion diagonal exacta `x <-> y` para derivar East/West de South/North, y el intercambio en caliente de LoRAs de fase 2 para animar el ciclo de 8 fotogramas.
+`krea2-pixel-art-tibia-sprites-lora` es una suite de 11 adaptadores LoRA desarrollada por el usuario `dannywb` sobre el modelo base `krea/Krea-2-Turbo`, orientada a la generación de spritesheets de pixel art animado con proyección oblicua de 45 grados (estilo del MMORPG Tibia). Cada hoja produce 36 fotogramas: 4 direcciones (`South`, `West`, `East`, `North`) combinando 1 fotograma de reposo y un ciclo de caminado de 8 fotogramas, con fondo RGBA transparente y contornos oscuros de 1 píxel.
 
-Es relevante porque resuelve un cuello de botella tipico de la generacion de assets 2D: mantener coherencia geometrica y de paleta entre direcciones y fotogramas de animacion, algo que los modelos text-to-image genericos no garantizan sin post-procesado. El repo ocupa 4,7 GB en Hugging Face y esta pensado para GPUs NVIDIA de 16-24 GB de VRAM.
+El paquete cubre familias de personajes y criaturas: bípedos jugador, héroes grandes, monstruos bípedos, cuadrúpedos, arácnidos e insectos, dragones y exóticos (experimental) y criaturas pequeñas en 32×32 (experimental). A diferencia de un LoRA aislado, el repositorio incluye un estudio web y una CLI (`studio/tibia_sprites_studio.py`, `inference.py`) que ejecutan un pipeline en dos etapas: extracción de rejilla de píxeles 8× sobre transparencia, transposición diagonal exacta `x ↔ y` para derivar las vistas `East` y `West`, y conmutación en caliente del adaptador de animación en menos de 50 ms.
+
+Su relevancia actual es acotada pero específica: el autor declara los adaptadores como experimentales y advierte de que no todos los prompts o semillas producen buenos resultados, especialmente en `dragons_exotics` y `small_critters32`. El repositorio ocupa 4,7 GB y no registra descargas ni "likes" en el momento de la consulta.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | LoRA (adaptadores de bajo rango) sobre el modelo de difusion `krea/Krea-2-Turbo` |
-| Parametros totales | no disponible (adaptadores LoRA; el modelo base no se detalla) |
-| Parametros activos | no disponible |
-| Longitud de contexto | no disponible (pipeline text-to-image) |
-| Tipos de cuantizacion | no disponible; el autor menciona ejecucion en FP8 nativo (~12,6 GB VRAM) en GPUs RTX 4090/5090/L40S/H100 y BF16 en A100/RTX 3090 |
-| Idiomas soportados | en (ingles) |
-| Licencia | krea-2-community-license (licencia comunitaria de Krea-2) |
-| Formato de pesos | safetensors (adaptadores LoRA en `weights/`) |
-| Tamano del repo | 4,7 GB |
-| Modelo base | krea/Krea-2-Turbo |
-| Libreria | diffusers |
-| Pipeline | text-to-image |
-| Resolucion de salida | 64x64 por celda (576x256 la hoja de 36 fotogramas) y 32x32 (288x128) para `small_critters32` |
+| Arquitectura | Adaptadores LoRA sobre el modelo de difusion base `krea/Krea-2-Turbo` (text-to-image) |
+| Parametros totales | No disponible (el repositorio no desglosa el numero de parametros de los LoRA) |
+| Parametros activos | No aplica (no es un modelo MoE) |
+| Longitud de contexto | No aplica (modelo de generacion de imagen) |
+| Tipos de cuantizacion | No disponible |
+| Idiomas soportados | Ingles (`en`) |
+| Licencia | `krea-2-community-license` (licencia comunitaria de Krea-2, con enlace al PDF en la model card) |
+| Formato de pesos | `safetensors` (adaptadores LoRA individuales en el directorio `weights/`) |
+
+Otros datos del repositorio: tamano de 4,7 GB, libreria `diffusers`, pipeline `text-to-image`, relacion respecto al modelo base `adapter`, creado y actualizado el 16 de diciembre de 2026.
 
 ## Arquitectura y entrenamiento
-Los adaptadores son LoRAs de bajo rango aplicados sobre el modelo de difusion `krea/Krea-2-Turbo` mediante la libreria `diffusers`. El sistema se divide en dos etapas: una fase 1 ("turnaround") que genera vistas en 2 direcciones (South y North) con un LoRA especifico por familia, y una fase 2 ("8-frame walk") que aplica un segundo LoRA para animar el ciclo de caminado de 8 fotogramas. Para la familia `big_hero` se combinan dos LoRAs de fase 1 con pesos 0,40 y 0,70. La familia `small_critters32` usa un unico LoRA de fase 1 que produce los 36 fotogramas en una sola pasada, sin fase 2.
 
-El pipeline aprovecha una propiedad geometrica de la proyeccion oblicua de 45 grados: East es la transposicion diagonal `x <-> y` de South, y West la de North. Por eso solo se generan dos direcciones y las otras dos se derivan por transposicion, reduciendo el computo a la mitad y garantizando simetria geometrica. El estudio incluido extrae la rejilla de pixeles a 8x, elimina el fondo de forma topologica (preservando brillos metalicos y huecos encerrados) y cuantiza a paletas fijas de 32 colores o menos. No se especifican en la informacion disponible el numero de tokens, la composicion del dataset de entrenamiento ni si se emplearon tecnicas de RLHF o DPO.
+El componente entrenable son adaptadores LoRA (Low-Rank Adaptation) que se aplican sobre `krea/Krea-2-Turbo`, un modelo de difusion para generacion de imagenes a partir de texto. El autor distribuye 11 adaptadores repartidos en siete familias de preset, cada una dividida en dos etapas: un LoRA de "turnaround" de 2 direcciones (etapa 1) y un LoRA de ciclo de caminado de 8 fotogramas (etapa 2). La familia `big_hero` usa una mezcla de dos LoRA (0,40 x `tibia64_player_bipeds_2dir` + 0,70 x `tibia64_biped_monsters_2dir_v2`) y `small_critters32` genera los 36 fotogramas de una sola pasada sin etapa 2.
+
+No se publican detalles de entrenamiento en la informacion disponible: ni numero de imagenes, ni composicion del dataset, ni hiperparametros, ni si hubo ajuste por refuerzo. La innovacion tecnica destacada es el pipeline de inferencia del propio repositorio, que combina tres mecanismos: decodificacion a traves de `Krea-2-Turbo` con extraccion de bloques de 1:1 pixeles sobre RGBA transparente (conservando plateados metalicos, blancos y huecos encerrados), sintesis de las vistas `South` y `North` con derivacion exacta de `East = transpose(South)` y `West = transpose(North)` mediante transposicion diagonal `x ↔ y`, y conmutacion en caliente del adaptador de la etapa 2 en menos de 50 ms sin recargar el modelo base. Las salidas se presentan con una paleta fijada a 32 colores.
 
 ## Capacidades
-- Generacion text-to-image de sprites de pixel art con proyeccion oblicua de 45 grados estilo Tibia.
-- Produccion de hojas de 36 fotogramas: 4 direcciones x (1 idle + 8 de caminado), con fondo RGBA transparente.
-- Familias especializadas: `player_bipeds`, `big_hero`, `biped_monsters`, `quadrupeds`, `spiders_insects`, `dragons_exotics` y `small_critters32`.
-- Coherencia de paleta mediante bloqueo a 32 colores o paletas predefinidas (Endesga 32, Dark Fantasy RPG 32, PICO-8, Sweetie 16, Game Boy 4) y paletas hex personalizadas.
-- Contornos exteriores negros de 1 px (`#000000`) preservados tras la cuantizacion.
-- Derivacion exacta de East y West por transposicion diagonal `x <-> y` de South y North.
-- Intercambio en caliente de LoRAs de fase 2 en menos de 50 ms sin recargar el modelo base.
-- Soporte de conceptos cross-genre: fantasia medieval, mechs sci-fi, cyberpunk, horror, steampunk, naturaleza y surrealismo.
-- No se menciona soporte de tool calling, agentes, vision, audio ni modo de razonamiento (es un pipeline text-to-image).
+
+- Generacion de texto a imagen (pipeline `text-to-image`) orientada a pixel art con proyeccion oblicua de 45 grados.
+- Produccion de spritesheets animados de 36 fotogramas: 4 direcciones (`South`, `West`, `East`, `North`) x 1 fotograma de reposo + ciclo de caminado de 8 fotogramas.
+- Celdas de 64×64 px con hoja de 576×256 px (9×4) en seis familias, y celdas de 32×32 px con hoja de 288×128 px en `small_critters32`.
+- Fondos RGBA transparentes con contornos exteriores oscuros de 1 px y clusters de pixeles limpios.
+- Cobertura de generos: fantasia medieval, mechs de ciencia ficcion, cyberpunk, terror, steampunk, naturaleza y conceptos cruzados.
+- Familia especifica de aranas, arácnidos, cangrejos e insectos, y familia experimental de dragones, voladores, serpientes y elementales.
+- Tipos de rig: bipedos, cuadrupedos, artropodos y criaturas exoticas.
+- Modo de borrador rapido de 4 direcciones (`--draft-4dir`) para previsualizar 2-3 semillas en unos 2 s antes de la pasada completa de 36 fotogramas.
+- Uso por CLI (`inference.py`) y por estudio web (`studio/tibia_sprites_studio.py`).
+- No se declaran capacidades de vision entrada/salida, audio, tool calling, agentes ni razonamiento multi-paso: es un modelo de generacion de imagen. Idioma de prompts: ingles.
 
 ## Casos de uso
-- Produccion de assets para RPG 2D: generar spritesheets completos de 36 fotogramas para personajes jugables y NPCs con las cuatro direcciones listas para importar en motores como Godot, Unity o Tiled, gracias a la salida RGBA transparente y a la rejilla fija de 64x64.
-- Prototipado rapido de enemigos y jefes: usar las familias `biped_monsters`, `quadrupeds`, `spiders_insects` y `dragons_exotics` para poblar un juego con variedad de criaturas sin encargar arte manual, manteniendo el estilo visual coherente.
-- Iteracion de direccion artistica: el bloqueo de paleta (Endesga 32, PICO-8, Sweetie 16, Game Boy 4) permite adaptar el mismo sprite a distintas esteticas retro con un solo parametro, util para comparar estilos antes de fijar la biblia de arte.
-- Generacion de mascotas y criaturas de 32x32: la familia `small_critters32` produce la hoja completa de 36 fotogramas en una sola pasada (288x128), adecuada para pets, insectos y objetos animados de juegos con resolucion baja.
-- Creacion de contenido para game jams: el estudio web y el CLI reducen el flujo a introducir un prompt y elegir familia y paleta, permitiendo generar docenas de sprites en pocas horas con una GPU consumer de 16-24 GB.
-- Assets cross-genre para mods y packs tematicos: los prompts admiten conceptos de sci-fi, cyberpunk o steampunk manteniendo la perspectiva oblicua y los contornos de 1 px, util para packs de mods de juegos existentes con estetica Tibia.
-- Automatizacion en pipelines de CI/CD de contenido: el CLI `inference.py` puede invocarse por lotes para regenerar spritesheets tras cambios de prompt o paleta, integrandose en un pipeline de build de assets.
+
+- Prototipado de personajes para videojuegos RPG 2D: cada preset genera en una sola ejecucion una hoja completa de 36 fotogramas con las cuatro direcciones, lo que permite evaluar rapidamente la direccion visual de un personaje antes de encargar arte final.
+- Produccion de assets para motores 2D isometricos: las hojas de 576×256 con celdas de 64×64 y fondo RGBA transparente se pueden trocear directamente en un spritesheet atlas para motores como Godot, Unity o PIXI.
+- Generacion de enemigos y criaturas por genero: las familias `biped_monsters`, `quadrupeds`, `spiders_insects` y `dragons_exotics` permiten poblar de bestias un juego con coherencia de perspectiva y de estilo de contorno.
+- Iteracion rapida con borrador: el modo `--draft-4dir` previsualiza 2-3 semillas en aproximadamente 2 s, adecuado para hacer pruebas A/B de prompts en sesiones de direccion de arte sin agotar presupuesto de computo.
+- Mascotas y criaturas pequenas en 32×32: `small_critters32` genera los 36 fotogramas en una sola pasada sobre 288×128, util para juegos con presupuesto de pixeles reducido o viewports pequenos.
+- Pipelines de previsualizacion en CI: el script `inference.py` puede invocarse desde una pipeline automatica para regenerar hojas de sprites cuando cambie un prompt o un preset, con resultados deterministas por semilla.
+- Aplicaciones de fan art y assets para servidores privados de juegos de rol por turnos en perspectiva oblicua, donde el estilo "Tibia" es el requisito visual dominante.
+- Generacion de retratos de reposo (turnarounds de 4 direcciones sin animacion) documentados como previews de 18 personajes cruzando generos, utiles para fichas de personaje o selection screens.
 
 ## Benchmarks y rendimiento
-No se han publicado resultados de benchmarks en la informacion disponible.
+
+No se han publicado resultados de benchmarks en la informacion disponible. La model card solo aporta valoraciones cualitativas del autor: `dragons_exotics` es mas propenso a anomalias anatomicas, recorte de alas y ciclos de caminado o aleteo ruidosos, y `small_critters32` tiene menor precision de detalle fino y menor consistencia del ciclo de caminado que los rigs de 64×64 en dos etapas. Tambien se indica que prompts complejos pueden producir ruido de color entre fotogramas o recortes menores en los bordes y requerir re-tiradas de semilla o retoques manuales.
 
 ## Requisitos de hardware
-- VRAM estimada: aproximadamente 12,6 GB en FP8 nativo con GQA rapido (RTX 4090/5090/L40S/H100); en BF16 para A100 y RTX 3090.
-- GPU recomendadas: NVIDIA CUDA con 16-24 GB o mas de VRAM (RTX 4090, RTX 5090, L40S, H100, A100, RTX 3090).
-- Cabe en GPU consumer: si, en RTX 4090 y RTX 5090 con FP8 nativo; en RTX 3090 en BF16.
-- Opciones de despliegue: pipeline `diffusers` con `krea/Krea-2-Turbo` como base; el autor incluye estudio web (`studio/tibia_sprites_studio.py`) y CLI (`inference.py`).
-- Latencia y throughput: no disponibles; el autor indica que el intercambio de adaptadores de fase 2 se realiza en menos de 50 ms sin recargar el modelo base.
-- Requisito adicional: aceptar la licencia comunitaria en `krea/Krea-2-Turbo` y autenticarse con `huggingface-cli login`.
+
+- VRAM para inferencia: no disponible en la informacion proporcionada. No se especifican requisitos de memoria para `Krea-2-Turbo` ni para los adaptadores LoRA (solo el tamano del repositorio, 4,7 GB).
+- GPU recomendadas: no disponibles. No se menciona ninguna GPU (A100, H100, RTX 4090 u otras).
+- Compatibilidad con GPU de consumo: no disponible; no se confirma si cabe en GPU consumer.
+- Opciones de despliegue: la model card documenta despliegue mediante la libreria `diffusers`, con `inference.py` (CLI) y `studio/tibia_sprites_studio.py` (estudio web), cargando el base `krea/Krea-2-Turbo` y conmutando adaptadores en caliente. No se mencionan vLLM, llama.cpp, Ollama ni TGI (no aplicables a un modelo de difusion de este tipo).
+- Latencia y throughput: el unico dato temporal es que la conmutacion del adaptador de la etapa 2 tarda menos de 50 ms y que el borrador de 4 direcciones con 2-3 semillas tarda unos 2 s. No hay cifras de latencia por hoja completa de 36 fotogramas.
 
 ## Comparativa con modelos similares
 
-| Modelo | Tipo | Parametros | Contexto | Licencia | Disponibilidad |
-|---|---|---|---|---|---|
-| dannywb/krea2-pixel-art-tibia-sprites-lora | LoRA sobre Krea-2-Turbo (text-to-image) | no disponible | no disponible | krea-2-community-license | Hugging Face, 0 descargas, 0 likes |
-| krea/Krea-2-Turbo | Modelo base de difusion | no disponible | no disponible | krea-2-community-license | Hugging Face (requiere aceptar licencia) |
-| Alternativas de pixel art LoRA para SDXL/SD1.5 | LoRA sobre modelos de difusion | no disponible | no disponible | variables | no disponible en la informacion proporcionada |
+No se han proporcionado datos de rendimiento ni referencias a modelos comparables en la informacion disponible. Se resumen a continuacion las diferencias estructurales conocidas dentro del propio repositorio:
 
-No se dispone de datos de benchmarks ni de comparativas cuantitativas con otros LoRAs de pixel art en la informacion proporcionada.
+| Familia | Celda | Hoja completa | Etapas | Estado |
+|---|---|---|---|---|
+| `player_bipeds` | 64×64 | 576×256 | 2 (turnaround + walk) | Estable segun el autor |
+| `big_hero` | 64×64 | 576×256 | 2 (mezcla dual de LoRA) | Estable segun el autor |
+| `biped_monsters` | 64×64 | 576×256 | 2 | Estable segun el autor |
+| `quadrupeds` | 64×64 | 576×256 | 2 | Estable segun el autor |
+| `spiders_insects` | 64×64 | 576×256 | 2 | Estable segun el autor |
+| `dragons_exotics` | 64×64 | 576×256 | 2 | Experimental |
+| `small_critters32` | 32×32 | 288×128 | 1 (36f en una pasada) | Experimental |
+
+Frente a alternativas externas (otros LoRA de pixel art o modelos dedicados a sprites), no hay datos comparativos de parametros, contexto, rendimiento ni disponibilidad en la informacion proporcionada; por tanto, la comparativa externa se considera no disponible.
 
 ## Limitaciones y advertencias
-- El modelo esta entrenado exclusivamente en ingles (`language: en`); los prompts en otros idiomas no estan soportados oficialmente.
-- La licencia `krea-2-community-license` es una licencia comunitaria con condiciones especificas; es necesario revisar el PDF enlazado antes de cualquier uso comercial.
-- Requiere aceptar la licencia y autenticarse en Hugging Face para descargar el modelo base `krea/Krea-2-Turbo`.
-- El repo tiene 0 descargas y 0 likes, y fue creado en diciembre de 2026; no hay evidencia publica de validacion por la comunidad.
-- No se han publicado benchmarks ni evaluaciones cuantitativas de calidad de los sprites generados.
-- El pipeline depende de un post-procesado especifico (extraccion de rejilla 8x, transposicion diagonal y cuantizacion); usar el LoRA con un cargador generico de imagenes no reproduce el resultado esperado.
-- La generacion de animaciones coherentes depende de la combinacion de dos LoRAs (fase 1 y fase 2) y del intercambio en caliente; no se documentan tasas de exito ni de fallo.
-- Riesgo de alucinacion visual y de artefactos en los sprites no cuantificado en la informacion disponible.
-- El requisito de 16-24 GB de VRAM excluye GPUs consumer de gama media-baja.
+
+- El propio autor califica los LoRA como experimentales: no todos los prompts ni todas las semillas producen buenos resultados.
+- `dragons_exotics` es la familia mas fragil: alas grandes, colas largas y cuerpos no estandar dentro de una celda de 64×64 provocan anomalias anatomicas, recorte de alas y ciclos de 8 fotogramas ruidosos.
+- `small_critters32` pierde precision de detalle fino y consistencia del ciclo de caminado frente a los rigs de 64×64 en dos etapas, aunque la ventaja sea generar los 36 fotogramas en una sola pasada.
+- En todas las familias pueden aparecer ruido de color entre fotogramas y recortes menores en los bordes con prompts complejos, lo que exige re-tiradas de semilla o retoques manuales de pixeles.
+- Riesgo de alucinacion: como modelo de difusion condicionado por texto, puede inventar detalles anatomicos o de atuendo no pedidos; no hay datos cuantitativos de evaluacion.
+- Idioma: la etiqueta de idioma es solo `en`; el comportamiento con prompts en castellano no esta documentado.
+- Licencia: `krea-2-community-license`, con enlace a un PDF en la model card; no se detallan en la informacion proporcionada las restricciones concretas de uso comercial. Hay que revisar el PDF antes de usar los assets en produccion.
+- El modelo base esta sujeto a su propia licencia; los adaptadores heredan las restricciones del modelo subyacente `krea/Krea-2-Turbo`.
+- Popularidad y soporte comunitario: 0 descargas y 0 "likes" en el momento de la consulta, sin historial de mantenimiento posterior al 16 de diciembre de 2026.
+- Uso como assets de produccion final requiere revision manual de las hojas generadas, dado que no hay garantias de coherencia pixel a pixel ni de animacion limpia.
 
 ## Enlaces
-- Hugging Face: https://huggingface.co/dannywb/krea2-pixel-art-tibia-sprites-lora
+
+- Modelo en Hugging Face: https://huggingface.co/dannywb/krea2-pixel-art-tibia-sprites-lora
 - Modelo base: https://huggingface.co/krea/Krea-2-Turbo
-- Licencia comunitaria Krea-2: https://cdn.jsdelivr.net/gh/krea-ai/krea-2@db3984fbc6e13b34c0064990fc2d95ac64d00058/assets/hf_samples/LICENSE.pdf
+- Licencia comunitaria Krea-2 (PDF): https://cdn.jsdelivr.net/gh/krea-ai/krea-2@db3984fbc6e13b34c0064990fc2d95ac64d00058/assets/hf_samples/LICENSE.pdf
 - Contador de visitas de la model card: https://hits.sh/huggingface.co/dannywb/krea2-pixel-art-tibia-sprites-lora/
+- No se han encontrado en la informacion proporcionada otros enlaces a papers, blogs, repositorios de codigo o demos adicionales.

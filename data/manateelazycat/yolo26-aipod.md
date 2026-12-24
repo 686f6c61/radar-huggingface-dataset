@@ -2,90 +2,107 @@
 
 ## Resumen
 
-YOLO26-AIPod es un paquete de despliegue de la familia completa de modelos de visión Ultralytics YOLO26 (25 variantes oficiales) empaquetado por el autor manateelazycat para su uso en el dispositivo NVIDIA Jetson AGX Thor (T5000, arquitectura `sm_110`). No se trata de un modelo de lenguaje, sino de un conjunto de modelos de visión por computador para tareas de detección de objetos, segmentación de instancias, estimación de pose, detección con cajas rotadas y clasificación de imágenes.
+YOLO26-AIPod es un paquete de despliegue para servir los 25 modelos vision de la familia Ultralytics YOLO26 sobre hardware NVIDIA Jetson (AGX Thor T5000 con `sm_110` y AGX Orin 64GB con `sm_87`). El repositorio está publicado por el usuario `manateelazycat` bajo el identificador `cloud.lazycat.aipod.yolo26` y se distribuye como artefacto orientado a «AI Pod», es decir, un formato de despliegue de aplicación sobre el que se exponen los modelos como servicio HTTP. La relevancia actual radica en que YOLO26 es la última iteración de la familia YOLO de Ultralytics orientada a detección y percepción embebida, y este paquete aporta la infraestructura de servido optimizada para TensorRT en dispositivos Jetson en lugar de ofrecer únicamente pesos sin compilar.
 
-El repositorio distribuye los modelos en formato ONNX junto con un `metadata.json` por variante, y el servicio construye en el propio dispositivo un motor TensorRT 10.16 en precisión FP16 con CUDA Graph, con caché persistente del `.engine` (45-120 segundos en el primer arranque y aproximadamente 1,4 segundos en cargas en caliente). El paquete expone una API HTTP en el puerto 18526 con endpoints de predicción, anotación de imagen, salud y métricas Prometheus.
+No se trata de un único modelo de pesos: el repositorio encapsula cinco especificaciones (`n`, `s`, `m`, `l`, `x`) y, para cada una, las cinco tareas oficiales (`detect` a 640, `seg` a 640, `pose` a 640, `obb` a 1024 y `cls` a 224). La ejecución se realiza sobre motores TensorRT en FP16 con CUDA Graph y TimingCache persistente, y la construcción de motores se hace en caliente a partir de modelos descargados de ModelScope o Hugging Face. El tamaño del repositorio es de 6,0 GB, lo que corresponde al conjunto completo de artefactos de las cinco escalas y cinco tareas.
 
-Su relevancia radica en que cubre las cinco tareas de visión de YOLO26 con selección de tamaño (n/s/m/l/x), tamaño de lote (1/4/8) y proveedor de descarga (ModelScope o Hugging Face) mediante parámetros de despliegue, orientado a escenarios de borde con aceleración TensorRT en Jetson Thor. No hay información sobre licencia, idiomas ni parámetros totales en la ficha de Hugging Face.
+La ficha se ha redactado con la información disponible en la model card y en los metadatos de Hugging Face; la mayoría de los datos habituales de una ficha de LLM (número de parámetros, ventana de contexto, licencia explícita) no están publicados en ese material.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Red neuronal convolucional de deteccion/segmentacion/pose/clasificacion de la familia Ultralytics YOLO26 (detalle interno no disponible) |
-| Parametros totales | no disponible |
-| Parametros activos | no aplica (no es MoE) |
-| Longitud de contexto | no aplica (modelo de vision; resolucion de entrada 640x640, 1024x1024 o 224x224 segun tarea) |
-| Tipos de cuantizacion | FP16 (TensorRT 10.16); no se documentan otras precisiones |
-| Idiomas soportados | no disponible (modelo de vision, sin componente linguistico) |
-| Licencia | no disponible |
-| Formato de pesos | ONNX (`.onnx` + `metadata.json`); motor TensorRT `.engine` generado en dispositivo |
+| Arquitectura | Red neuronal convolucional de la familia YOLO26 de Ultralytics (detección de un solo paso), compilada a TensorRT FP16 |
+| Parametros totales | No disponible (cinco variantes de escala: n, s, m, l, x) |
+| Parametros activos | No disponible (no es un modelo MoE) |
+| Longitud de contexto | No aplica (modelo de visión; resolución de entrada 640 px para detect/seg/pose, 1024 px para obb, 224 px para cls) |
+| Tipos de cuantizacion | FP16 en los motores TensorRT; el repo expone etiquetas `onnx`. No se documentan cuantizaciones INT8 o INT4 en la información disponible |
+| Idiomas soportados | No aplica (no procesa texto); las etiquetas de idioma figuran como no disponibles |
+| Licencia | No disponible en los metadatos de Hugging Face; la model card no indica la licencia del paquete ni de los modelos YOLO26 subyacentes |
+| Formato de pesos | ONNX (descarga desde `modelscope` o `huggingface`) compilado a `.engine` de TensorRT con caché persistente |
+| Tareas soportadas | `detect`, `seg`, `pose`, `obb`, `cls` (todas por escala) |
+| Tamano del repositorio | 6,0 GB |
+| Compatibilidad hardware declarada | NVIDIA Jetson AGX Thor (T5000, `sm_110`) y Jetson AGX Orin 64GB (JetPack 6 y JetPack 7, `sm_87`) |
 
 ## Arquitectura y entrenamiento
 
-Los modelos son las variantes oficiales de Ultralytics YOLO26 en cinco tareas: `detect` (deteccion de objetos 640x640 sobre las 80 clases de COCO, con salida extremo a extremo sin NMS), `seg` (segmentacion de instancias 640x640 con cajas y poligonos), `pose` (estimacion de pose 640x640 con 17 puntos clave de COCO), `obb` (deteccion con cajas orientadas 1024x1024 sobre las 15 clases de DOTA v1, con salida `xywhr` y coordenadas de las cuatro esquinas) y `cls` (clasificacion de imagenes 224x224 sobre las 1000 clases de ImageNet con Top-K). Cada tarea ofrece cinco tamanos: `n` (Nano), `s` (Small, por defecto), `m` (Medium), `l` (Large) y `x` (Extra-Large).
+El repositorio no entrena modelos propios: despliega los modelos Ultralytics YOLO26 publicados por Ultralytics y, por tanto, la arquitectura de red corresponde a la familia YOLO26 de detección de objetos en una sola etapa. Sobre esa red, el contenido propio del proyecto es la cadena de optimización: conversión del modelo a TensorRT en precisión FP16, captura de la ejecución con CUDA Graph para eliminar el lanzamiento repetido de kernels y reutilización de un `TimingCache` precalentado para acelerar la construcción del motor. Los perfiles de optimización de TensorRT se generan sincronizados con el parámetro `maxBatch` (1, 4 u 8) y con la estimación de memoria GPU reservada.
 
-El repositorio no documenta el proceso de entrenamiento (numero de tokens o imagenes, composicion del dataset, tecnicas de aumento, RLHF/DPO u otras). La innovacion tecnica del paquete es de despliegue: compilacion a TensorRT 10.16 en FP16 con CUDA Graph, inyeccion sincronizada de TensorRT Optimization Profile segun `maxBatch` y presupuesto de memoria de video, y cache persistente del motor compilado para reducir el tiempo de arranque en caliente a aproximadamente 1,4 segundos. El autor referencia una comparativa de consistencia numerica FP16 y una matriz de memoria de video en frio en `docs/THOR_BENCHMARK_AND_NSIGHT.md`.
+El flujo de arranque está detallado en la model card: en el primer inicio se construye y carga el motor `detect` por defecto, proceso que tarda aproximadamente 90 segundos; las otras cuatro tareas se compilan de forma diferida en la primera llamada o mediante `POST /v1/tasks/{task}/load`, se mantienen residentes en memoria y se persisten como ficheros `.engine`. En arranques posteriores, la carga en caliente de todas las tareas cacheadas se completa en unos 8 segundos. Los detalles de datos de entrenamiento (número de tokens o imágenes, composición del dataset, uso de RLHF/DPO) no están disponibles en la información proporcionada, ya que no aparecen en la model card; el proyecto tampoco reporta un proceso de ajuste propio. Los datos de consistencia numérica en FP16, la matriz de memoria GPU con caché fría y el análisis con Nsight Systems (`nsys`) se remiten al documento `docs/THOR_BENCHMARK_AND_NSIGHT.md`, cuyo contenido no se incluye en la información disponible.
 
 ## Capacidades
 
-- Deteccion de objetos en 640x640 sobre COCO 80 clases con salida extremo a extremo sin NMS.
-- Segmentacion de instancias 640x640 con cajas delimitadoras y contornos poligonales.
-- Estimacion de pose 640x640 con 17 puntos clave de COCO.
-- Deteccion con cajas orientadas 1024x1024 sobre DOTA v1 (15 clases), con salida `xywhr` y coordenadas de las cuatro esquinas.
-- Clasificacion de imagenes 224x224 sobre ImageNet 1000 clases con Top-K configurable.
-- Seleccion de tamano de modelo (n/s/m/l/x) y de lote maximo (1/4/8) en el despliegue.
-- API HTTP con endpoints `/v1/predict`, `/v1/predict/raw` y `/v1/predict/annotate` (imagen JPEG anotada), ademas de `/health`, `/ready`, `/v1/models` y `/metrics` (Prometheus).
-- Pagina web interactiva minima para arrastrar imagenes, visualizar resultados y ajustar el umbral de confianza.
-- No soporta tool calling, agentes ni razonamiento multi-paso: es un modelo de vision puro.
+- Detección de objetos (`detect`) con resolución de entrada de 640 px.
+- Segmentación de instancias (`seg`) a 640 px, con soporte para devolver máscaras mediante `return_masks`.
+- Estimación de pose (`pose`) con puntos clave a 640 px.
+- Detección con cajas orientadas (`obb`, *oriented bounding boxes*) a 1024 px, orientada a objetos rotados.
+- Clasificación de imagen (`cls`) a 224 px.
+- Selección de hasta cinco escalas de red (`n`, `s` por defecto, `m`, `l`, `x`), descargadas desde `modelscope` o `huggingface`.
+- Servicio HTTP REST en el puerto `18526` con sonda de salud (`/health`), readiness (`/ready`), listado de modelos (`/v1/models`) con estado por tarea (`status`), preload explícito de tareas y endpoints de inferencia (`/v1/predict`, `/v1/predict/raw`, `/v1/predict/annotate`).
+- Validación por lotes de hasta `maxBatch` (1, 4 u 8) imágenes por petición.
+- Devolución de imágenes anotadas en JPEG mediante `/v1/predict/annotate`.
+- Ajuste del umbral de confianza (`conf`) y del número de resultados (`topk`) por petición.
+- Página interactiva de pruebas en `GET /` con conmutador entre las cinco tareas, carga por arrastre y visualización de resultados.
+- Exportación de métricas Prometheus en `/metrics` (`aipod:requests_total`, `aipod:work_total`).
+- Persistencia y recarga en caliente de los motores `.engine` ya compilados.
 
 ## Casos de uso
 
-- **Vigilancia y conteo de personas en borde**: desplegando la variante `detect` en un Jetson AGX Thor con lote 4 u 8, el servicio procesa fotogramas de camaras IP y devuelve cajas con umbral de confianza ajustable, sin necesidad de NMS por la salida extremo a extremo.
-- **Analisis de escenas para robos o drones**: con `seg` se obtienen mascaras poligonales de objetos para planificacion de trayectorias o calculo de areas ocupadas, usando la imagen anotada de `/v1/predict/annotate` para inspeccion humana.
-- **Monitorizacion de postura en entornos industriales o deportivos**: la variante `pose` con 17 puntos clave permite detectar posturas ergonomicas o gestos en tiempo real sobre el dispositivo, con el perfil de lote configurable segun el numero de camaras.
-- **Deteccion aerea y de satelite**: la variante `obb` a 1024x1024 sobre las 15 clases de DOTA v1 sirve para localizar barcos, vehiculos o aviones con cajas orientadas y coordenadas de las cuatro esquinas, util en pipelines de teledeteccion.
-- **Clasificacion rapida de imagenes en la frontera**: la variante `cls` a 224x224 con Top-K devuelve las clases mas probables de ImageNet para filtrado previo o enrutado de imagenes antes de un analisis mas costoso.
-- **Servicio de inferencia local con observabilidad**: el endpoint `/metrics` con contadores `aipod:requests_total` y `aipod:work_total` permite integrar el servicio en un stack Prometheus/Grafana para monitorizar latencia y carga en produccion.
-- **Prototipado rapido con interfaz web**: la pagina de test integrada en `GET /` permite validar umbrales de confianza y visualizar resultados sin escribir cliente, util para pruebas de campo.
+- **Detección de objetos en robótica e inspección industrial sobre Jetson**: el servicio expone `/v1/predict?task=detect` con entrada de imagen por multipart; al ejecutarse en FP16 con CUDA Graph sobre AGX Thor u Orin, encaja en aplicaciones de inspección de calidad en línea con latencia controlada y sin depender de GPU de datacenter.
+- **Conteo y verificabilidad por lotes en cadenas de producción**: `maxBatch` sincroniza el perfil de optimización de TensorRT con la reserva de memoria, permitiendo procesar 4 u 8 imágenes por petición en lugar de cuadruplicar instancias del servicio.
+- **Reconocimiento de objetos rotados en logística**: la tarea `obb` a 1024 px está pensada para detección de mercancía, vehículos o palés con orientación arbitraria, donde las cajas alineadas a los ejes pierden precisión.
+- **Análisis de pose humana en gimnasios, ergonomía o seguimiento de personas**: la tarea `pose` de las escalas `n` o `s` permite extraer puntos clave con un modelo ligero y consumirlo como API desde aplicaciones de monitorización.
+- **Segmentación de instancias para conteo y medición de áreas**: `seg` con `return_masks=true` permite obtener máscaras binarias de cada objeto detectado, útil para cálculo de superficies en agricultura, inspección de superficie o seguimiento logístico.
+- **Clasificación de imágenes embebida**: la tarea `cls` a 224 px sobre escalas `n` o `s` funciona como un clasificador de bajo coste para triaje previo antes de pasar a los modelos de detección o segmentación.
+- **Integración en cuadros de mando y sistemas de alerta**: el endpoint `/metrics` en formato Prometheus permite conectar el servicio a un stack de observabilidad y disparar alertas sobre volumen de peticiones y tiempo de trabajo.
+- **Desarrollo y demostración rápida**: `GET /` ofrece una página de prueba autocontenida que permite cambiar de tarea, arrastrar una imagen y ajustar el umbral de confianza sin escribir código cliente.
 
 ## Benchmarks y rendimiento
 
-El autor remite a `docs/THOR_BENCHMARK_AND_NSIGHT.md` para la matriz completa de 25 modelos, la consistencia numerica FP16, la memoria de video en frio y el perfilado con Nsight Systems (`nsys`). En la informacion disponible no se incluyen cifras concretas de mAP, latencia ni throughput.
+No se han publicado resultados de benchmarks en la información disponible. La model card indica únicamente datos operativos de despliegue, no métricas de precisión (mAP, IoU o exactitud) ni comparativas numéricas con otros modelos:
 
-No se han publicado resultados de benchmarks en la informacion disponible.
+| Metrica operativa | Valor declarado |
+|---|---|
+| Arranque en frio con compilacion del motor `detect` | ~90 s |
+| Recarga en caliente con todas las tareas cacheadas | ~8 s |
+| Precisión de ejecución | FP16 (con comparativa de consistencia numerica FP16 en el documento `docs/THOR_BENCHMARK_AND_NSIGHT.md`) |
+| Lote maximo configurable | 1, 4 u 8 |
+| Latencia y throughput por escala | No disponible |
 
 ## Requisitos de hardware
 
-- GPU objetivo: NVIDIA Jetson AGX Thor (T5000, `sm_110`), con TensorRT 10.16 y CUDA Graph. No se documenta soporte para otras GPU.
-- Memoria de video: no se publican cifras por variante en la informacion disponible; el despliegue aplica un presupuesto de memoria de video segun `maxBatch` (1, 4 u 8).
-- No cabe en GPU de consumo (RTX 4090, etc.) segun la documentacion, que solo menciona Jetson AGX Thor.
-- Opciones de despliegue: servicio propio en el puerto 18526 con API HTTP; compilacion a TensorRT en el dispositivo. No se mencionan vLLM, llama.cpp, Ollama ni TGI (no aplican a modelos de vision).
-- Latencia y throughput: no disponible. Se indica un tiempo de compilacion del motor de 45-120 segundos en el primer arranque y aproximadamente 1,4 segundos de carga en caliente.
+- **VRAM estimada para inferencia**: no disponible de forma numérica en la información proporcionada; la model card indica que `maxBatch` se sincroniza con la «reserva de memoria GPU» y remite a una matriz de memoria GPU con caché fría en `docs/THOR_BENCHMARK_AND_NSIGHT.md`, documento cuyo contenido no se ha incluido.
+- **GPU recomendadas**: NVIDIA Jetson AGX Thor (T5000, arquitectura `sm_110`) y NVIDIA Jetson AGX Orin 64GB (arquitectura `sm_87`, JetPack 6 y JetPack 7), que son las plataformas declaradas y validadas en la model card.
+- **GPU de consumo (RTX 4090, 5090, etc.)**: no consta soporte validado en la información disponible; los motores TensorRT generados para `sm_110` o `sm_87` no son trasladables sin recompilación y el proyecto está expresamente orientado a Jetson.
+- **Opciones de despliegue**: despliegue como aplicación «AI Pod» con parámetros `modelSize`, `maxBatch` y `modelProvider`; servicio HTTP en el puerto 18526 con API REST propia. Se descargan modelos ONNX desde `modelscope` o `huggingface`. No se mencionan integraciones con vLLM, llama.cpp, Ollama o TGI, que no aplican a este tipo de modelo.
+- **Latencia y throughput estimados**: no disponibles como cifras; la model card remite a la medición completa con Nsight Systems (`nsys`) en `docs/THOR_BENCHMARK_AND_NSIGHT.md`. Solo se detallan los tiempos de arranque de motores (~90 s en frío, ~8 s en caliente).
 
 ## Comparativa con modelos similares
 
-| Modelo | Tarea | Parametros | Contexto / resolucion | Licencia | Disponibilidad |
-|---|---|---|---|---|---|
-| YOLO26-AIPod (este) | Deteccion, segmentacion, pose, OBB, clasificacion | no disponible | 640x640 / 1024x1024 / 224x224 | no disponible | Hugging Face (ONNX) |
-| Ultralytics YOLO26 oficial | Las mismas cinco tareas | no disponible | Las mismas resoluciones | no disponible en esta ficha | Repositorio Ultralytics |
-| Otras variantes YOLO (p. ej. YOLOv8/YOLO11) | Deteccion, segmentacion, pose, clasificacion | no disponible | 640x640 / 224x224 | no disponible en esta ficha | Multiples repositorios |
+No hay datos suficientes en la información proporcionada para elaborar una comparativa numérica con otros modelos de detección o con otras integraciones de YOLO26 para Jetson (no se publican mAP, latencias por imagen ni consumo de VRAM de este paquete).
 
-No se dispone de datos de rendimiento (mAP, latencia) para establecer una comparativa cuantitativa con alternativas. La diferencia principal de este paquete frente a los modelos YOLO26 oficiales es el empaquetado para Jetson AGX Thor con TensorRT FP16, CUDA Graph y API HTTP lista para produccion.
+| Modelo | Tareas | Escalas | Formato | Plataformas validadas | Licencia | Comparativa de rendimiento |
+|---|---|---|---|---|---|---|
+| `manateelazycat/YOLO26-AIPod` | detect, seg, pose, obb, cls | n, s, m, l, x | ONNX + TensorRT `.engine` | Jetson AGX Thor (T5000), Jetson AGX Orin 64GB | No disponible | No disponible |
+| YOLO26 de Ultralytics (modelos base) | detect, seg, pose, obb, cls | n, s, m, l, x | PyTorch / ONNX / exportaciones | No disponible en esta informacion | No disponible en esta informacion | No disponible |
+| Otras integraciones de YOLO26 para Jetson | No disponible | No disponible | No disponible | No disponible | No disponible | No disponible |
 
 ## Limitaciones y advertencias
 
-- No es un modelo de lenguaje: no soporta generacion de texto, razonamiento, codigo, tool calling ni agentes.
-- Solo se documenta despliegue en NVIDIA Jetson AGX Thor (`sm_110`); no hay informacion sobre compatibilidad con otras GPU o CPU.
-- La licencia no esta declarada en la ficha de Hugging Face; antes de uso comercial es necesario verificar la licencia de los modelos YOLO26 subyacentes de Ultralytics y la del propio paquete.
-- No se publican cifras de precision (mAP) ni de memoria de video por variante en la informacion disponible.
-- El primer arranque requiere compilar el motor TensorRT (45-120 segundos), lo que introduce una latencia inicial no despreciable.
-- La salida extremo a extremo sin NMS de la tarea `detect` puede afectar a la precision en escenas muy densas; no se documenta comportamiento en ese caso.
-- El repositorio registra 0 descargas y 0 likes en el momento de la consulta, sin senales de validacion comunitaria.
-- No se documentan sesgos conocidos ni tasas de error por clase.
+- **Licencia sin determinar**: los metadatos de Hugging Face y la model card no indican la licencia del paquete ni de los modelos YOLO26 subyacentes. Antes de usar el paquete en producción o en un producto comercial es imprescindible verificar la licencia de los modelos Ultralytics YOLO26 de origen, que puede restringir el uso comercial.
+- **Restricción a hardware específico**: el paquete está validado únicamente en Jetson AGX Thor (T5000, `sm_110`) y Jetson AGX Orin 64GB (JetPack 6/7, `sm_87`). Emplearlo en otras GPU Jetpack o en GPU de sobremesa exige recompilar los motores TensorRT y no está soportado según la información disponible.
+- **Arranque en frío costoso**: el primer arranque requiere ~90 s para compilar el motor `detect`, y cada tarea adicional paga su propia compilación en la primera llamada. En entornos donde el servicio se reinicia con frecuencia y no se conserva el directorio de motores, este coste se repite.
+- **Formato de artefactos grande**: el repositorio ocupa 6,0 GB, lo que implica unos requisitos de almacenamiento y descarga apreciables en dispositivos embebidos.
+- **Sin documentación de precisión**: no se publican valores de mAP, IoU ni exactitud por tarea y escala, lo que impide evaluar la degradación debida a la conversión a FP16 más allá de la referencia al documento de consistencia numérica.
+- **Sesgos y riesgo de error del modelo base**: los sesgos de los modelos YOLO26 originales (clases del dataset de entrenamiento, dominios visuales no cubiertos) no se documentan en este repositorio; el paquete no aplica filtrado ni salvaguardas adicionales.
+- **Alucinación en sentido estricto**: al no ser un modelo generativo de texto, no aplica el concepto habitual de alucinación, pero sí falsos positivos y detecciones de baja confianza; la API expone `conf` y `topk` precisamente para mitigarlos.
+- **Idiomas**: no procesa texto; las etiquetas de idioma aparecen como no disponibles y la model card está en chino.
+- **Métricas de producción escasas**: solo se exponen dos contadores Prometheus (`aipod:requests_total`, `aipod:work_total`), sin histogramas de latencia ni métricas de memoria GPU.
+- **Gestión de memoria opaca**: la reserva de memoria GPU se escala con `maxBatch`, pero no se dan cifras de consumo por escala y tarea, lo que dificulta dimensionar despliegues concurrentes.
 
 ## Enlaces
 
-- Hugging Face: https://huggingface.co/manateelazycat/YOLO26-AIPod
-- Documento de benchmarks y perfilado citado en la model card: `docs/THOR_BENCHMARK_AND_NSIGHT.md` (ruta relativa dentro del repositorio; no se proporciona URL absoluta)
-- No se han encontrado otros enlaces (papers, blogs, repos, demos) en la informacion disponible.
+- Repositorio en Hugging Face: https://huggingface.co/manateelazycat/YOLO26-AIPod
+- Documento de benchmarks y análisis Nsight Systems referenciado en la model card: `docs/THOR_BENCHMARK_AND_NSIGHT.md` (ruta dentro del repositorio; no se proporciona URL directa en la información disponible)
+- Servicio de inferencia local: `http://<host>:18526` (endpoints `/`, `/health`, `/ready`, `/v1/models`, `/v1/tasks/{task}/load`, `/v1/predict`, `/v1/predict/raw`, `/v1/predict/annotate`, `/metrics`)
+- Papers, blogs, repositorios de código y demos adicionales: no disponibles en la información proporcionada.

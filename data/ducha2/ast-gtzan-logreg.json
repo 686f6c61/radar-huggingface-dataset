@@ -46,7 +46,7 @@
       "task": "Audio Classification",
       "dataset": "marsyas/gtzan",
       "metric": "Accuracy",
-      "value": 0.9257
+      "value": 0.875
     }
   ],
   "sources": []

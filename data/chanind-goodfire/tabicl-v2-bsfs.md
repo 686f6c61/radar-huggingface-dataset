@@ -2,60 +2,49 @@
 
 ## Resumen
 
-TabICLv2 BSFs es un conjunto de block-sparse featurizers (BSFs) entrenados sobre las activaciones internas de TabICLv2, un modelo de aprendizaje en contexto (in-context learning) para datos tabulares desarrollado por jingang. Cada BSF se entrena sobre el residual stream a la salida de un bloque transformer concreto del modelo TabICLv2, produciendo un vector disperso de 512 dimensiones por cada fila de la tabla de entrada.
+TabICLv2 BSFs (block-sparse featurizers) es un conjunto de cuatro featurizers dispersos por bloques entrenados sobre las activaciones del modelo TabICLv2 de jingang, un transformer de clasificacion tabular por in-context learning (ICL). Cada featurizer aprende a representar cada fila de una tabla como un vector disperso de 512 dimensiones a partir del flujo residual de un bloque transformer concreto del modelo base.
 
-El repositorio lo publica el usuario chanind-goodfire y contiene siete variantes (tanto para el clasificador como para el regresor, en distintos bloques y anchos), cada una con su archivo `model.safetensors` y `config.json`. Su relevancia radica en que permite interpretar y analizar las representaciones internas de TabICLv2 mediante diccionarios dispersos con estructura de bloques, una tecnica util para investigacion de mecanismos internos en modelos tabulares.
+El modelo resuelve un problema de interpretabilidad y analisis de representaciones: extraer caracteristicas dispersas y legibles de las activaciones internas de TabICLv2 para entender como el modelo codifica la informacion tabular. La arquitectura de cada featurizer combina atomos agrupados en bloques de 4 con una compuerta top-k por bloques (BatchTopK sobre bloques), con una anchura total de 4.096 dimensiones (1.024 bloques x 4 atomos) y una activacion L0 de 8 bloques por fila.
 
-El tamano del repositorio es de 0,2 GB y el modelo base es `jingang/TabICL`. No se dispone de informacion sobre licencia, idiomas, pipeline ni metricas de rendimiento en la informacion proporcionada.
+Es relevante ahora porque los modelos fundacionales tabulares basados en in-context learning estan ganando adopcion, y herramientas como estos featurizers permiten auditar sus representaciones internas, algo poco habitual en la familia de modelos TabICL. El repositorio ocupa aproximadamente 0,1 GB y contiene los pesos en formato `safetensors` junto con un `config.json` por cada carpeta.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Block-sparse featurizer (BSF) sobre activaciones de TabICLv2; bloques de 4 atomos con compuerta top-k por bloque (BatchTopK) |
+| Arquitectura | Block-sparse featurizer sobre flujo residual de transformer (atomos en bloques de 4, BatchTopK por bloques) |
 | Parametros totales | no disponible |
-| Parametros activos | no disponible |
+| Parametros activos | no disponible (no es MoE; activacion L0 = 8 bloques por fila) |
 | Longitud de contexto | no disponible |
 | Tipos de cuantizacion | no disponible |
-| Idiomas soportados | no disponible |
+| Idiomas soportados | no disponible (uso sobre representaciones numericas, no texto) |
 | Licencia | no disponible |
-| Formato de pesos | safetensors (con `config.json` por carpeta) |
+| Formato de pesos | safetensors (+ config.json) |
 
 ## Arquitectura y entrenamiento
 
-Cada BSF es un featurizer disperso estructurado en bloques de 4 atomos, con una compuerta top-k a nivel de bloque implementada mediante BatchTopK sobre bloques. El ancho corresponde al numero de atomos (4.096 o 8.192) y L0 indica el numero de bloques activos por fila (8 en todas las variantes). La representacion resultante es un vector de 512 dimensiones por fila de tabla, extraido del residual stream a la salida de un bloque ICL concreto de TabICLv2.
+Cada featurizer es un autoencoder disperso por bloques entrenado sobre la salida de un bloque transformer de TabICLv2. Concretamente, se entrena sobre el flujo residual a la salida de un bloque ICL del modelo (`tabicl-classifier-v2-20260212.ckpt` y `tabicl-regressor-v2-20260212.ckpt`), tomando un vector de 512 dimensiones por cada fila de la tabla. La codificacion dispersa usa bloques de 4 atomos con una compuerta top-k sobre bloques (BatchTopK), de modo que cada fila activa como maximo 8 bloques (L0 = 8) sobre una anchura de 4.096 dimensiones (1.024 bloques x 4 atomos).
 
-Las siete variantes disponibles son:
-
-| Carpeta | Modelo | Sitio | Filas | Ancho | L0 |
-|---|---|---|---|---|---|
-| `clf_icl11_test_a4096_gs4_l8` | clasificador | bloque ICL 11 (ultimo) | test | 4.096 (1.024 x 4) | 8 |
-| `reg_icl11_test_a4096_gs4_l8` | regresor | bloque ICL 11 (ultimo) | test | 4.096 (1.024 x 4) | 8 |
-| `clf_icl8_a4096_gs4_l8` | clasificador | bloque ICL 8 | all | 4.096 (1.024 x 4) | 8 |
-| `reg_icl5_a4096_gs4_l8` | regresor | bloque ICL 5 | all | 4.096 (1.024 x 4) | 8 |
-| `clf_icl11_a8192_gs4_l8` | clasificador | bloque ICL 11 (ultimo) | all | 8.192 (2.048 x 4) | 8 |
-| `clf_icl8_a8192_gs4_l8` | clasificador | bloque ICL 8 | all | 8.192 (2.048 x 4) | 8 |
-| `reg_icl5_a8192_gs4_l8` | regresor | bloque ICL 5 | all | 8.192 (2.048 x 4) | 8 |
-
-Los checkpoints base empleados para extraer las activaciones son `tabicl-classifier-v2-20260212.ckpt` y `tabicl-regressor-v2-20260212.ckpt`. No se detalla en la informacion disponible el numero de tokens, la composicion del dataset de entrenamiento ni si se emplearon tecnicas de RLHF o DPO.
+Los cuatro featurizers publicados son: `clf_icl11_test_a4096_gs4_l8` (clasificador, salida del bloque ICL 11, el ultimo, sobre filas de test), `reg_icl11_test_a4096_gs4_l8` (regresor, bloque 11, filas de test), `clf_icl8_a4096_gs4_l8` (clasificador, bloque 8, todas las filas) y `reg_icl5_a4096_gs4_l8` (regresor, bloque 5, todas las filas). La entrada se escala con un `activation_scale` fijo por featurizer (almacenado en `config.json` y como `input_scale` en `model.safetensors`): se codifica `x / activation_scale` y se multiplica la salida del decodificador por `activation_scale` para volver al espacio de activaciones de TabICL.
 
 ## Capacidades
 
-- Extraccion de representaciones dispersas por fila de tabla a partir de activaciones internas de TabICLv2.
-- Soporte para dos tareas: clasificacion (`clf_*`) y regresion (`reg_*`).
-- Extraccion desde distintos bloques ICL (bloques 5, 8 y 11), permitiendo analisis por capa.
-- Dos anchos configurables: 4.096 y 8.192 atomos, con L0 fijo de 8 bloques activos por fila.
-- Uso orientado a interpretabilidad y analisis de mecanismos internos del modelo base.
-- No se documentan capacidades de generacion de texto, tool calling, agentes ni multilingues.
+- Extraccion de caracteristicas dispersas por fila tabular a partir de activaciones internas de TabICLv2.
+- Representacion de cada fila como vector de 512 dimensiones derivado de una codificacion dispersa de 4.096 dimensiones con L0 = 8 bloques.
+- Analisis de representaciones internas de un modelo de clasificacion y otro de regresion tabular (bloques 5, 8 y 11).
+- Codificacion y decodificacion reversible en el espacio de activaciones mediante el factor `activation_scale`.
+- Soporte de multiples bloques transformer y dominios (filas de test o todas las filas, segun el featurizer).
+- No dispone de generacion de texto, razonamiento linguistico, tool calling, capacidades de agentes ni multilingues textuales.
 
 ## Casos de uso
 
-- Interpretabilidad de modelos tabulares: analizar que caracteristicas del residual stream de TabICLv2 se activan para cada fila de una tabla, usando los BSFs como diccionarios dispersos para identificar patrones por bloque.
-- Comparativa entre capas: entrenar o evaluar featurizers en los bloques 5, 8 y 11 para estudiar como evoluciona la representacion de la tabla a lo largo de la red.
-- Analisis de clasificacion vs. regresion: comparar los featurizers `clf_*` y `reg_*` para estudiar diferencias en las representaciones aprendidas por cada cabeza.
-- Deteccion de caracteristicas relevantes por columna o fila: usar los vectores dispersos de 512 dimensiones para localizar que atomos se activan ante valores atipicos o patrones concretos.
-- Investigacion de mecanismos de in-context learning: emplear los BSFs para estudiar como TabICLv2 procesa ejemplos de contexto en tareas tabulares.
-- Experimentos de edicion o probing: utilizar los atomos activos como base para sondas lineales o tecnicas de intervencion sobre el modelo base.
+- Interpretabilidad de modelos tabulares: usar el featurizer para identificar que caracteristicas del flujo residual de TabICLv2 activan cada bloque disperso y asi auditar el comportamiento del modelo base.
+- Analisis de saliency en clasificacion tabular: mapear las representaciones de filas de test del clasificador a traves de `clf_icl11_test_a4096_gs4_l8` para localizar patrones discriminativos en predicciones concretas.
+- Depuracion de regresiones: inspeccionar las activaciones del bloque 5 en el regresor (`reg_icl5_a4096_gs4_l8`) para detectar caracteristicas anomala o sesgadas durante el entrenamiento o la inferencia.
+- Extraccion de features dispersas para downstream: aplicar la representacion de 512 dimensiones por fila como entrada de modelos ligeros de analisis o clustering sobre conjuntos tabulares.
+- Investigacion sobre diccionarios dispersos (SAE-like): comparar la estructura top-k por bloques de estos featurizers con otros diccionarios dispersos sobre modelos tabulares fundacionales.
+- Monitoreo de deriva en produccion: codificar filas nuevas con los featurizers por bloque para observar cambios en los patrones de activacion respecto a un conjunto de referencia.
+- Educacion y documentacion: ilustrar con ejemplos reales como se estructura el flujo residual de un transformer ICL tabular en bloques interpretables.
 
 ## Benchmarks y rendimiento
 
@@ -63,26 +52,32 @@ No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible de forma explicita; el repositorio completo ocupa 0,2 GB, por lo que cada variante individual es de tamano reducido y previsiblemente cabe en GPU consumer.
-- GPU recomendadas: no disponible en la informacion proporcionada.
-- Cabe en GPU consumer: previsiblemente si, dado el tamano del repo (0,2 GB), aunque no se especifica.
-- Opciones de despliegue: no disponible; los pesos estan en `safetensors` con `config.json`, lo que permite cargarlos con librerias estandar de Hugging Face.
-- Latencia y throughput estimados: no disponible.
+- VRAM estimada para inferencia: no disponible; el repositorio completo ocupa aproximadamente 0,1 GB, por lo que cabe con holgura en cualquier GPU consumer.
+- GPU recomendadas: cualquier GPU con al menos unos cientos de MB de VRAM libre; no requiere A100, H100 ni similares.
+- Cabe en GPU consumer: si, practicamente en cualquier modelo actual (RTX 3090, RTX 4090, RTX 4060, etc.) e incluso en CPU.
+- Opciones de despliegue: carga directa de los `safetensors` con la libreria de Python del usuario (no se especifica framework concreto en la model card); compatibles con cualquier runtime que lea safetensors.
+- Latencia y throughput estimados: no disponible, aunque al tratarse de featurizers de 4.096 dimensiones sobre vectores de 512 el coste por fila es muy bajo.
 
 ## Comparativa con modelos similares
 
-No disponible. No se han proporcionado modelos comparables en la informacion recibida.
+| Modelo | Tipo | Dimension | Dispersidad | Licencia | Disponibilidad |
+|---|---|---|---|---|---|
+| TabICLv2 BSFs (este) | Featurizer disperso sobre TabICLv2 | 4.096 (L0 = 8 bloques de 4) | Block-sparse BatchTopK | no disponible | Hugging Face (repo 0,1 GB) |
+| jingang/TabICL | Modelo base transformer ICL | no disponible | no aplica | no disponible | Hugging Face |
+| Otros featurizers/SAE sobre tabulares | no disponible | no disponible | no disponible | no disponible | no disponible |
 
 ## Limitaciones y advertencias
 
-- Licencia no disponible: no se puede confirmar si el uso comercial esta permitido.
-- No se documentan sesgos conocidos ni evaluaciones de robustez.
-- Los BSFs dependen de los checkpoints concretos de TabICLv2 (`tabicl-classifier-v2-20260212.ckpt` y `tabicl-regressor-v2-20260212.ckpt`); cambios en el modelo base pueden invalidar las representaciones.
-- Repositorio con 0 descargas y 0 likes: sin validacion comunitaria ni evidencia de uso en produccion.
-- No se especifican requisitos de preprocesado ni el formato exacto de entrada esperado mas alla de "una fila de tabla".
-- Uso previsto fundamentalmente de investigacion e interpretabilidad; no es un modelo generativo ni un clasificador/regresor autonomo.
+- Licencia no disponible: no se puede confirmar el uso comercial ni las restricciones de redistribucion. Debe verificarse en el repositorio antes de integrarlo en produccion.
+- Los featurizers estan especificamente entrenados sobre activaciones de TabICLv2 (checkpoints `tabicl-classifier-v2-20260212.ckpt` y `tabicl-regressor-v2-20260212.ckpt`) y no son portables a otros modelos sin reentrenamiento.
+- La escala de entrada (`activation_scale`) es fija por featurizer; aplicar una escala incorrecta invalida la representacion.
+- Cada featurizer corresponde a un bloque y un dominio de filas (test o todos); usar la combinacion equivocada puede degradar la calidad de la representacion.
+- No son modelos de proposito general: no generan texto, no responden preguntas, no soportan tool calling ni agentes.
+- El autor no proporciona metricas de reconstruccion, fidelidad o utilidad; cualquier evaluacion de rendimiento debe hacerse por parte del usuario.
+- No hay informacion sobre sesgos del modelo base ni sobre el dataset tabular empleado para entrenar los featurizers.
+- El repositorio indica 0 descargas y 0 likes en el momento de la consulta, lo que impide inferir adopcion o validacion comunitaria.
 
 ## Enlaces
 
-- Repositorio Hugging Face: https://huggingface.co/chanind-goodfire/tabicl-v2-bsfs
-- Modelo base TabICLv2: https://huggingface.co/jingang/TabICL
+- Modelo en Hugging Face: https://huggingface.co/chanind-goodfire/tabicl-v2-bsfs
+- Modelo base TabICL: https://huggingface.co/jingang/TabICL

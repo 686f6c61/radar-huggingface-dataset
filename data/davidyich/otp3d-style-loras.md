@@ -2,104 +2,83 @@
 
 ## Resumen
 
-OTP 3D Style LoRAs es una colección de adaptadores LoRA para modelos de generación de imágenes texto-a-imagen, publicada por el usuario Davidyich. No se trata de un modelo fundacional, sino de un catálogo de 170 checkpoints LoRA entrenados con Ostris AI Toolkit que imponen un estilo visual concreto (denominado OTP 3D) sobre seis modelos base distintos: Z-Image, Z-Image-Turbo, FLUX.2-dev, FLUX.2-klein-base-9B, FLUX.3-image-klein-base e Ideogram 4. Cada carpeta del repositorio corresponde a una ejecución de entrenamiento independiente sobre un modelo base concreto, con su propio trigger word y rango de LoRA.
+`Davidyich/otp3d-style-loras` es una coleccion de adaptadores LoRA para generacion de imagenes (text-to-image e image-to-image) que transfieren un estilo visual concreto, denominado "OTP 3D", sobre distintos modelos base de difusion. El repositorio es mantenido por Davidyich y reune 206 checkpoints entrenados con Ostris AI Toolkit a partir de 16 ejecuciones de entrenamiento sobre bases como FLUX.2 Dev, FLUX.2 Klein Base 9B, FLUX.3 Klein Base, Ideogram 4 y Z-Image (Base y Turbo) de Tongyi-MAI.
 
-La relevancia de este repositorio es práctica más que arquitectónica: ofrece adaptadores listos para usar con múltiples bases de generación de imagen de última generación, con metadatos de procedencia (pasos de entrenamiento, rangos, learning rate, tamaño de dataset) y checksums SHA-256 para verificar integridad. El repositorio ocupa 37,9 GB e incluye además un archivo recuperado de Civitai con 76 checkpoints adicionales, sumando 246 ficheros en total.
+El material no es un modelo con pesos propios, sino un catalogo de adaptadores de rango bajo (ranks 16 y 32) organizados por nivel de complejidad compositiva (S, M y L), cada uno con su palabra de activacion (`otpbase`, `otpbasel`, `otpbasem`, `otpbases`, `otpbaselm`) y sus pasos de entrenamiento documentados. Incluye ademas un archivo adicional de 76 checkpoints recuperados de Civitai y ficheros de manifiesto con sumas SHA-256.
 
-Al ser adaptadores LoRA, el modelo no tiene parámetros propios independientes ni una longitud de contexto en el sentido de los modelos de lenguaje: hereda las capacidades y limitaciones del modelo base sobre el que se aplica. La información disponible sobre licencia es inexistente en la model card, lo que constituye una limitación importante para uso comercial.
+Su relevancia es practica para quien necesite reproducir o adaptar un estilo 3D consistente sobre varios backbones sin reentrenar desde cero, aunque la ausencia de licencia explicita y la falta de benchmarks publicados limitan su uso directo en produccion.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | LoRA (adaptadores de bajo rango) sobre modelos base de difusión texto-a-imagen |
-| Parametros totales | No disponible (depende del modelo base; los LoRA son adaptadores de rango 16 o 32) |
+| Arquitectura | Adaptadores LoRA (rango 16 o 32) sobre modelos de difusion transformer para texto-a-imagen e imagen-a-imagen |
+| Parametros totales | No disponible (depende del checkpoint; el repo completo ocupa 40,8 GB) |
 | Parametros activos | No aplica (no es MoE) |
-| Longitud de contexto | No disponible (no aplica a modelos de imagen) |
-| Tipos de cuantizacion | No disponible (ficheros `.safetensors`; la cuantización depende del loader del modelo base) |
-| Idiomas soportados | Inglés (`en`) |
+| Longitud de contexto | No disponible (no aplica a modelos de difusion; resolucion de entrenamiento variable: 1024 px y 512 px segun ejecucion) |
+| Tipos de cuantizacion | No disponible (ficheros `.safetensors`; tipos de tensor registrados en `manifest.json`) |
+| Idiomas soportados | Ingles (`en`) |
 | Licencia | No disponible |
-| Formato de pesos | Safetensors |
-| Modelos base | Tongyi-MAI/Z-Image, Tongyi-MAI/Z-Image-Turbo, black-forest-labs/FLUX.2-dev, black-forest-labs/FLUX.2-klein-base-9B, black-forest-labs/flux-3-image-klein-base, ideogram-ai/ideogram-4-fp8 |
-| Rango de LoRA | 16 o 32 segun la ejecucion |
-| Numero de checkpoints | 170 (Ostris) + 76 (Civitai recuperados) = 246 |
-| Tamano del repositorio | 37,9 GB |
-| Pipeline | Text-to-image |
+| Formato de pesos | `safetensors` |
 
 ## Arquitectura y entrenamiento
 
-Cada checkpoint es un adaptador LoRA entrenado con Ostris AI Toolkit (versiones 0.13.25 para FLUX.2 y Z-Image, 0.13.34 para Ideogram 4 y 0.13.43 para FLUX.3). Los adaptadores se aplican sobre el modelo base correspondiente y se activan mediante un trigger word específico por ejecución (`otpbase`, `otpbasel`, `otpbasem`, `otpbaselm`, `otpbases`). El rango de LoRA es 32 en la mayoría de ejecuciones sobre FLUX.3, Ideogram y Z-Image-Turbo, y 16 en las ejecuciones sobre FLUX.2 Klein 9B, FLUX.2 Dev y Z-Image Base.
+Cada carpeta contiene LoRAs entrenados con Ostris AI Toolkit sobre un modelo base especifico. Las ejecuciones cubren: FLUX.3 Klein Base image-to-image (rank/alpha 16/16, AdamW, learning rate 0.0001, 108 imagenes apareadas a 1024 px, steps 1500-5000 cada 100); FLUX.3 Klein text-to-image en dos variantes (captions con etiquetas de detalle frente a captions planos, rank/alpha 32/32, 4000 y 5000 pasos); Ideogram 4 en configuraciones L/M/S separadas y una combinada L+M (32-76 imagenes a 512 px, rank/alpha 32/32, 3000-6000 pasos, Differential Guidance 3); FLUX.2 Dev y FLUX.2 Klein Base 9B (rank 16, 2500-5000 pasos, la variante `m2` en A40); y Z-Image Base y Turbo (rank 16 o 32, 3000-5000 pasos, Turbo en A40).
 
-Los detalles de entrenamiento varían por ejecución. Las dos ejecuciones sobre FLUX.3 Klein usaron el mismo dataset de 108 imágenes a 1024 px, con rank/alpha 32/32, AdamW y learning rate inicial de 0,0001 sobre una GPU A40; una de ellas (4000 pasos) incluye etiquetas de detalle (`minimal detail`, `moderate detail`, `rich detail`) en los captions y la otra (5000 pasos) usa captions planos. Las ejecuciones sobre Ideogram 4 L/M/S emplearon datasets con captions JSON de 36, 40 y 32 imágenes respectivamente, resolución de entrenamiento de 512 px, 3000 pasos, rank/alpha 32/32, learning rate 0,0001 y Differential Guidance scale 3. La ejecución combinada Ideogram L+M usa 76 pares imagen-caption, 6000 pasos, AdamW8Bit y batch/accumulation 1/1.
-
-El repositorio incluye un `manifest.json` con tamaños de fichero, checksums SHA-256, pasos de entrenamiento, épocas, tipos de tensor, rangos y mapeo de modelos, además de un fichero `SHA256SUMS` en formato estándar. Se conservan los nombres originales de carpetas y checkpoints; los sufijos numéricos indican checkpoints intermedios y el fichero sin sufijo es la exportación final de cada ejecución.
+Las etiquetas S, M y L indican complejidad compositiva, no resolucion. El entrenamiento de FLUX.3 Klein image-to-image usa una instruccion fija (`Recreate <ref_image_0> in the OTP 3D style.`) sin palabra de activacion adicional; en los demas casos se emplea la palabra de activacion indicada por carpeta. No se documenta uso de RLHF, DPO ni tecnicas de decodificacion especulativa. El repositorio incluye `manifest.json` con tamanos, checksums SHA-256, pasos, epocas, rangos y tipos de tensor, ademas de un fichero `SHA256SUMS` estandar.
 
 ## Capacidades
 
-- Generación de imágenes texto-a-imagen con un estilo visual 3D concreto (OTP 3D) impuesto mediante LoRA.
-- Aplicable sobre seis modelos base distintos, lo que permite elegir entre distintas familias de generadores (Z-Image, FLUX.2, FLUX.3, Ideogram 4).
-- Tres niveles de complejidad de composición etiquetados como S, M y L (no son resoluciones, sino complejidad compositiva).
-- Control de nivel de detalle en la ejecución FLUX.3 Klein de 4000 pasos mediante etiquetas en el caption (`minimal detail`, `moderate detail`, `rich detail`).
-- Compatibilidad con captions JSON estructurados en las ejecuciones sobre Ideogram 4.
-- No soporta tool calling, function calling, agentes ni razonamiento multi-paso: es un adaptador de generación de imagen.
-- Capacidad multilingüe limitada al inglés según los metadatos del repositorio.
-- No dispone de modo thinking, visión ni audio.
+- Generacion de imagenes a partir de texto (text-to-image) condicionada por la palabra de activacion de cada LoRA.
+- Edicion de imagenes (image-to-image) mediante instrucciones precisas, en el caso de FLUX.3 Klein image-to-image.
+- Transferencia de estilo 3D consistente denominado OTP 3D sobre distintos backbones (FLUX, Ideogram, Z-Image).
+- Gradacion de complejidad compositiva S/M/L para elegir el adaptador segun la escena.
+- Sin soporte de tool calling, razonamiento multimodiano, agentes ni modo thinking.
+- Cobertura multilingue limitada al ingles (`en`).
+- Compatibilidad con cargadores de LoRA del ecosistema de cada modelo base (requiere el backbone correspondiente, no basta con el adaptador).
 
 ## Casos de uso
 
-- Producción de ilustraciones con estética 3D coherente: aplicar el LoRA sobre Z-Image-Turbo o FLUX.3 Klein para generar un conjunto de imágenes con estilo unificado, útil en proyectos de arte conceptual o assets para videojuegos.
-- Generación de assets para entornos 3D estilizados: el adaptador impone un look 3D consistente que puede servir como base para texturas, sprites o referencias visuales en pipelines de modelado.
-- Iteración rápida de conceptos: usar la variante sobre Z-Image-Turbo (modelo Turbo) para obtener generaciones en menos pasos y explorar variaciones de composición S/M/L antes de fijar una dirección artística.
-- Control de complejidad compositiva: seleccionar los checkpoints S, M o L según la densidad visual deseada, por ejemplo S para iconos o retratos simples y L para escenas con múltiples elementos.
-- Integración en flujos con ComfyUI o AI Toolkit: cargar el `.safetensors` correspondiente con el loader del modelo base adecuado y el trigger word de la fila, encadenándolo con otros nodos de postprocesado.
-- Archivo y reproducibilidad de experimentos: usar el `manifest.json` y los checksums SHA-256 para verificar que los checkpoints desplegados en producción coinciden con los publicados y auditar la procedencia del entrenamiento.
-- Comparación de bases: mantener el mismo estilo OTP 3D sobre FLUX.2, FLUX.3, Z-Image e Ideogram 4 permite evaluar qué base responde mejor a un estilo concreto en términos de fidelidad y coste.
+- Uniformizacion visual de un catalogo de producto: aplicar un LoRA de estilo OTP 3D sobre un backbone FLUX o Z-Image para que todas las imagenes generadas compartan una estetica 3D coherente sin reentrenar.
+- Edicion controlada de referencias: usar el LoRA de FLUX.3 Klein image-to-image con la instruccion exacta para recrear una imagen del cliente en el estilo OTP 3D conservando su composicion.
+- Prototipado de assets 3D para videojuego o animacion: los niveles S, M y L permiten escoger adaptadores segun la complejidad de la escena (personajes, entornos, composiciones ricas).
+- Exploracion de consistencia entre backbones: al existir LoRAs equivalentes para FLUX.2, FLUX.3, Ideogram 4 y Z-Image, se puede comparar cual de los backbones reproduce mejor el estilo antes de fijar uno en produccion.
+- Generacion de variaciones con control de detalle: la variante de FLUX.3 con captions `minimal detail`, `moderate detail` y `rich detail` permite ajustar la densidad de detalle en la salida.
+- Archivo y auditoria de experimentos: el conjunto de checkpoints intermedios, el `manifest.json` y los checksums permiten reproducir una version concreta del adaptador para entregas o validaciones.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible. La model card no incluye métricas cuantitativas (FID, CLIP score, preferencia humana) ni comparaciones de calidad entre ejecuciones; de hecho, indica explícitamente que la calidad del modelo de la ejecución combinada Ideogram L+M no se ha clasificado frente a las ejecuciones L y M separadas.
+No se han publicado resultados de benchmarks en la informacion disponible. El autor indica explicitamente que la calidad de la ejecucion combinada `ideogram-lm-1` no se ha clasificado frente a las ejecuciones L y M separadas.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible de forma específica; depende enteramente del modelo base (FLUX.2-dev, FLUX.3 Klein, Z-Image, Ideogram 4) y de la cuantización elegida para ese base. Los LoRA en sí añaden una sobrecarga mínima.
-- GPU recomendadas: las ejecuciones de entrenamiento documentadas usaron NVIDIA A40 y RTX 5090, lo que da una referencia del orden de magnitud de memoria necesaria para entrenar; para inferencia se requiere al menos la VRAM que exija el modelo base.
-- Cabe en GPU de consumo: no disponible como dato directo; depende del modelo base. Las variantes sobre Z-Image-Turbo y FLUX.2 Klein 9B son las candidatas más plausibles para GPUs de consumo, pero no se confirma en la información proporcionada.
-- Opciones de despliegue: Ostris AI Toolkit (entrenamiento y exportación), ComfyUI y cualquier loader compatible con LoRA para el modelo base correspondiente. Para Ideogram 4 se requiere un loader compatible específico; el adaptador de entrenamiento incondicional de Ideogram no es un checkpoint de estilo.
-- Latencia y throughput: no disponibles.
+- VRAM: no disponible un dato directo para los LoRA (los adaptadores son pequenos). La VRAM efectiva la determina el modelo base; con FLUX.2 Klein 9B o FLUX.3 Klein se suele requerir hardware de gama alta (el autor reporta entrenamientos en A40 y RTX 5090).
+- GPU recomendadas: A40 (usada en varias ejecuciones) y RTX 5090 (usadas en FLUX.3 Klein y Ideogram 4).
+- Compatibilidad con GPU de consumo: no disponible de forma explicita; los repositorios de los modelos base son los que marcan el minimo.
+- Despliegue: segun el backbone que se cargue (cargadores de LoRA del ecosistema de FLUX, Ideogram o Z-Image, y arquitecturas compatibles con ai-toolkit). No aplica llama.cpp, Ollama ni TGI.
+- Latencia y throughput: no disponibles en la informacion proporcionada.
 
 ## Comparativa con modelos similares
 
-| Modelo | Tipo | Parametros | Contexto | Licencia | Disponibilidad |
-|---|---|---|---|---|---|
-| OTP 3D Style LoRAs (este) | Colección de LoRA de estilo | No disponible (adaptadores rango 16/32) | No aplica | No disponible | Hugging Face, 0 descargas, 1 like |
-| LoRA individual de estilo en Civitai | LoRA de estilo | Variable | No aplica | Variable según autor | Civitai |
-| Adaptadores oficiales del modelo base (p. ej. FLUX.2, Z-Image) | LoRA/adapter oficial | Variable | No aplica | La del modelo base | Hugging Face |
-
-No se dispone de información suficiente para comparar rendimiento, calidad o licencia con alternativas concretas; la comparativa se limita a la categoría y disponibilidad.
+No disponible. El autor no proporciona comparaciones cuantitativas frente a otros LoRA de estilo o frente a los backbones sin adaptador; los unicos backbones referidos son los propios modelos base (FLUX.2 Dev, FLUX.2 Klein Base 9B, FLUX.3 Klein Base, Ideogram 4, Z-Image Base y Turbo).
 
 ## Limitaciones y advertencias
 
-- Licencia no disponible: no se puede confirmar si el uso comercial está permitido. Es un riesgo legal relevante antes de desplegar en producción.
-- Solo inglés: los captions y triggers están en inglés; el soporte multilingüe no está documentado.
-- Dependencia estricta del modelo base: cada checkpoint requiere el base correcto y el trigger word correcto; usar un trigger equivocado o un loader incompatible degrada o anula el efecto del estilo.
-- Riesgo de alucinación visual: como todo generador texto-a-imagen, puede producir anatomía, texto o geometría incoherentes, especialmente en composiciones de complejidad L.
-- Sesgos: no documentados en la model card; al derivarse de datasets pequeños (32-108 imágenes por ejecución), es probable que el estilo esté sobreajustado a la distribución de esas imágenes y generalice mal fuera de ella.
-- Datasets de entrenamiento muy pequeños: 108 imágenes en FLUX.3 Klein, 32-40 en Ideogram, lo que limita la diversidad y aumenta el riesgo de sobreajuste.
-- Duplicados en el repositorio: existen ficheros con bytes idénticos conservados por preservar el archivo original, lo que infla el tamaño del repo.
-- Calidad no evaluada entre ejecuciones: la model card no clasifica la calidad de la ejecución combinada Ideogram L+M frente a las separadas.
-- Exclusiones: no se publican estados del optimizador, imágenes de muestra, archivos de muestras ni datos de entrenamiento locales, lo que dificulta la reproducción completa.
-- Trazabilidad parcial: los checksums y el manifest permiten verificar integridad, pero no garantizan la calidad ni la idoneidad para un caso de uso concreto.
+- Licencia no disponible: el uso comercial no esta autorizado de forma explicita en la informacion del repositorio.
+- Idiomas limitados al ingles en las captions y palabras de activacion.
+- Cada LoRA solo funciona con el modelo base emparejado; no hay interoperabilidad entre backbones documentada.
+- Los LoRAs estan entrenados con conjuntos muy pequeños (entre 32 y 108 imagenes), lo que limita generalizacion y aumenta el riesgo de sobreajuste al dataset de estilo.
+- No existen benchmarks publicados que respalden la calidad subjetiva del estilo OTP 3D.
+- Riesgo de alucinacion visual propio de los modelos de difusion al generar composiciones complejas; no se documenta mitigacion.
+- Los archivos duplicados por identidad de bytes conservados en el archivo pueden inflar la descarga si no se filtra por fichero concreto.
+- El repositorio completo asciende a 40,8 GB; se recomienda descargar solo el checkpoint y carpeta necesarios.
+- El paquete no incluye imagenes de ejemplo, datasets de entrenamiento ni estados del optimizador, por lo que la evaluacion visual previa queda a cargo del usuario.
+- Los pasos de entrenamiento entre ejecuciones no son homogeneos; mezclar checkpoints de carpetas distintas puede producir inconsistencias de estilo.
 
 ## Enlaces
 
-- Repositorio Hugging Face: https://huggingface.co/Davidyich/otp3d-style-loras
+- Hugging Face: https://huggingface.co/Davidyich/otp3d-style-loras
 - Ostris AI Toolkit (herramienta de entrenamiento): https://github.com/ostris/ai-toolkit
-- Archivo Civitai y procedencia: https://huggingface.co/Davidyich/otp3d-style-loras/blob/main/civitai/README.md
-- Manifest Civitai: https://huggingface.co/Davidyich/otp3d-style-loras/blob/main/civitai/manifest.json
-- Checksums Civitai: https://huggingface.co/Davidyich/otp3d-style-loras/blob/main/civitai/SHA256SUMS
-- Modelo base Tongyi-MAI/Z-Image: https://huggingface.co/Tongyi-MAI/Z-Image
-- Modelo base Tongyi-MAI/Z-Image-Turbo: https://huggingface.co/Tongyi-MAI/Z-Image-Turbo
-- Modelo base black-forest-labs/FLUX.2-dev: https://huggingface.co/black-forest-labs/FLUX.2-dev
-- Modelo base black-forest-labs/FLUX.2-klein-base-9B: https://huggingface.co/black-forest-labs/FLUX.2-klein-base-9B
-- Modelo base black-forest-labs/flux-3-image-klein-base: https://huggingface.co/black-forest-labs/flux-3-image-klein-base
-- Modelo base ideogram-ai/ideogram-4-fp8: https://huggingface.co/ideogram-ai/ideogram-4-fp8
+- Modelos base referenciados: https://huggingface.co/Tongyi-MAI/Z-Image, https://huggingface.co/black-forest-labs/FLUX.2-dev, https://huggingface.co/black-forest-labs/FLUX.2-klein-base-9B, https://huggingface.co/black-forest-labs/flux-3-image-klein-base, https://huggingface.co/ideogram-ai/ideogram-4-fp8
+- Manifiesto y sumas de verificacion: `manifest.json` y `SHA256SUMS` dentro del repositorio
+- Archivo Civitai recuperado: `civitai/README.md` y `civitai/manifest.json` dentro del repositorio

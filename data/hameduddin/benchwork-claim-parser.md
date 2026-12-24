@@ -2,103 +2,103 @@
 
 ## Resumen
 
-`benchwork-claim-parser` es un modelo de análisis sintáctico multitaréa especializado en reivindicaciones de patentes, desarrollado por el usuario de Hugging Face `hameduddin`. Se construye mediante ajuste fino del encoder `nreimers/MiniLMv2-L6-H384-distilled-from-RoBERTa-Large` y resuelve de forma conjunta tres tareas: etiquetado POS con 50 etiquetas Penn Treebank, chunking superficial BIO con 9 etiquetas y análisis de dependencias con 31 relaciones Universal Dependencies más arcos biaffine decodificados mediante el algoritmo Chu-Liu-Edmonds de árbol de expansión mínima con raíz única.
+`benchwork-claim-parser` es un modelo de analisis sintactico multitarea especializado en reivindicaciones (claims) de patentes en ingles. Lo desarrolla el usuario de Hugging Face `hameduddin` y deriva de `nreimers/MiniLMv2-L6-H384-distilled-from-RoBERTa-Large`, un transformer encoder de 6 capas destilado de RoBERTa-Large con representaciones ocultas de 384 dimensiones. El modelo resuelve un problema muy concreto: dado un claim tokenizado, devuelve de forma conjunta el etiquetado POS, el chunking de frases superficial (shallow parsing) y las dependencias sintacticas con arcos biaffine.
 
-El modelo está pensado para ejecutarse localmente con baja latencia (16 ms p50 en CPU para secuencias de 128 tokens con Core ML) y mantiene paridad exacta de argmax entre PyTorch, ONNX y Core ML (0 flips por millón). Su relevancia radica en que aborda un nicho poco cubierto, el análisis estructural de reivindicaciones de patente en inglés, con artefactos listos para producción en formato ONNX (116 MB) y Core ML, además de pesos PyTorch.
-
-La arquitectura es un transformer encoder compacto de 6 capas y dimensión oculta 384, derivado por destilación de RoBERTa Large. El modelo solo soporta inglés y se distribuye bajo licencia CC BY-SA 4.0 para los pesos.
+Su relevancia radica en que combina tres tareas sintacticas en una sola pasada con precisiones reportadas muy altas (F1 BIO NP del 99,16% y UAS del 95,34%) y ofrece exportaciones listas para despliegue local en ONNX y Core ML, con latencias p50 de 16 ms a 83 ms en CPU por buckets de 128, 256 y 512 tokens. El repositorio ocupa 0,3 GB y contiene el archivo ONNX autocontenido de 116 MB. La licencia de los pesos es CC BY-SA 4.0, mientras que el codigo y los runtimes usan Apache 2.0.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer encoder (MiniLMv2-L6-H384, destilado de RoBERTa Large) con cabezas multitaréa POS, BIO y biaffine dependency parsing |
-| Parametros totales | no disponible (repo de 0,3 GB; ONNX autocontenido de 116 MB) |
-| Parametros activos | no disponible (no es MoE) |
-| Longitud de contexto | Ventana de 512 tokens con esquema de ventaneo `(preamble + element)` para reivindicaciones largas; buckets Core ML de 128/256/512 |
-| Tipos de cuantizacion | no disponible (se distribuyen pesos PyTorch, ONNX y Core ML sin cuantización declarada) |
-| Idiomas soportados | Inglés (`en`) |
-| Licencia | CC BY-SA 4.0 para pesos; Apache 2.0 para código, scripts y runtimes Swift/Python |
-| Formato de pesos | PyTorch (`best.pt`), ONNX (`c2_parser.onnx`, 116 MB), Core ML (`c2_parser.mlmodelc`) |
+| Arquitectura | Transformer encoder (MiniLMv2-L6-H384, destilado de RoBERTa-Large) con cabezas multitarea POS y chunking BIO y cabeza de dependencias biaffine decodificada con MST de Chu-Liu-Edmonds |
+| Parametros totales | no disponible (modelo base de 6 capas, 384 dimensiones; recuento exacto no publicado) |
+| Parametros activos | no aplica (no es MoE) |
+| Longitud de contexto | Ventana por bucket de 128, 256 y 512 tokens; con ventana deslizante de preambulo mas elementos para claims arbitrariamente largos |
+| Tipos de cuantizacion | no disponible (se distribuyen pesos PyTorch, Core ML y ONNX sin cuantizar declarada) |
+| Idiomas soportados | Ingles (`en`) |
+| Licencia | Pesos: CC BY-SA 4.0; codigo, scripts y runtimes Swift/Python: Apache 2.0 |
+| Formato de pesos | PyTorch (`best.pt`), ONNX (`c2_parser.onnx`, 116 MB), Core ML (`c2_parser.mlmodelc`) y tokens/vocabulario |
 
 ## Arquitectura y entrenamiento
 
-El modelo parte del encoder `nreimers/MiniLMv2-L6-H384-distilled-from-RoBERTa-Large`, un transformer de 6 capas y dimensión oculta 384 obtenido por destilación de RoBERTa Large. Sobre ese encoder se añaden cabezas multitaréa que predicen simultáneamente etiquetas POS (50 clases Penn Treebank), etiquetas BIO de chunking (9 clases: `O`, `B/I-NP`, `B/I-VP`, `B/I-PP`, `B/I-CLAUSE`) y relaciones de dependencia (31 relaciones Universal Dependencies) con arcos biaffine decodificados mediante Chu-Liu-Edmonds con raíz única.
+El modelo es un encoder transformer de 6 capas y 384 dimensiones de oculto derivado de MiniLMv2, que a su vez destila RoBERTa-Large. Sobre el encoder se aplican cabezas concurrentes: una de clasificacion de tokens para las 50 etiquetas POS de Penn Treebank, otra de etiquetado BIO para 9 etiquetas de chunk (`O`, `B/I-NP`, `B/I-VP`, `B/I-PP`, `B/I-CLAUSE`) y una cabeza de scoring biaffine que predice 31 relaciones de Universal Dependencies. Las aristas se decodifican con un arbol de expansion minima de raiz unica mediante Chu-Liu-Edmonds, lo que garantiza un parseo sintactico bien formado por oracion.
 
-El entrenamiento utiliza un profesor plateado (silver teacher) de Stanza, lo que explica la procedencia Share-Alike de UD-EWT y UD-GUM y la elección de licencia CC BY-SA 4.0 para los pesos. El repositorio incluye scripts de entrenamiento (`training/train_c2.py`), exportación a Core ML con `EnumeratedShapes` para buckets 128/256/512 (`training/export_coreml.py`), exportación a ONNX (`scripts/export_onnx.py`) y herramientas de paridad. La model card menciona un proceso de adjudicación por aprendizaje activo, aunque no se detallan el número de tokens de entrenamiento ni la composición completa del dataset.
+El entrenamiento se realizo con datos supervisados derivados de Universal Dependencies (`UD-EWT` y `UD-GUM`), con un maestro silver generado por Stanza, segun se indica en la model card y en la seccion de licencias. La evaluacion reportada es sobre el conjunto `c2-minilm-l6-cased-gold` en la epoca 6, con 18 611 tokens. La card menciona un bucle de aprendizaje activo y adjudicacion, asi como un procedimiento de exportacion a Core ML con formas enumeradas para los buckets 128, 256 y 512. No se detalla el numero total de tokens de entrenamiento ni si hubo RLHF o DPO; es un modelo supervisado clasico de etiquetado y parseo.
 
 ## Capacidades
 
-- Etiquetado POS con 50 etiquetas Penn Treebank sobre texto de reivindicaciones de patente en inglés.
-- Chunking superficial BIO con 9 etiquetas (`O`, `B/I-NP`, `B/I-VP`, `B/I-PP`, `B/I-CLAUSE`).
-- Análisis de dependencias con 31 relaciones Universal Dependencies y arcos biaffine decodificados mediante Chu-Liu-Edmonds de raíz única.
-- Ventaneo `(preamble + element)` para procesar reivindicaciones de longitud arbitraria más allá de la ventana de 512 tokens.
-- Inferencia local en tres backends con paridad exacta de argmax: PyTorch, ONNX y Core ML (0 flips por millón).
-- Ejecución en CPU con latencias bajas (16/36/83 ms p50 en buckets 128/256/512 con Core ML).
-- No soporta tool calling, agentes, visión, audio ni modo de razonamiento; es un modelo puramente de etiquetado de tokens.
+- Etiquetado POS con 50 etiquetas Penn Treebank por token.
+- Chunking superficial con 9 etiquetas BIO que cubren sintagmas nominales, verbales, preposicionales y clausulas.
+- Extraccion de dependencias con 31 relaciones de Universal Dependencies y arcos biaffine decodificados como MST de raiz unica.
+- Procesamiento de claims de patente arbitrariamente largos mediante ventana de preambulo mas elementos.
+- Inferencia local en Python (PyTorch y ONNX) y en Swift con Core ML.
+- Paridad numerica exacta entre PyTorch y las exportaciones Core ML y ONNX: 0 flips por millon en argmax.
+- No soporta generacion de texto, tool calling, agentes, vision, audio ni modo de razonamiento extendido.
 
 ## Casos de uso
 
-- Análisis estructural de reivindicaciones en pipelines de propiedad industrial: el modelo descompone cada reivindicación en sintagmas nominales, verbales, preposicionales y cláusulas, lo que permite indexar y comparar reivindicaciones entre patentes de forma automática.
-- Extracción de relaciones de dependencia para construcción de grafos de reivindicaciones: las 31 relaciones UD y los arcos biaffine permiten reconstruir dependencias entre elementos (por ejemplo, qué término modifica a qué sintagma nominal) en herramientas de análisis de libertad de operación.
-- Búsqueda y recuperación semántica sobre corpus de patentes: las etiquetas POS y BIO sirven como características para indexación, filtrado y agrupación de reivindicaciones por estructura sintáctica.
-- Procesamiento por lotes en servidores sin GPU: al ejecutarse en CPU con latencias de decenas de milisegundos, es adecuado para digitalizar y analizar grandes volúmenes de patentes en infraestructura convencional.
-- Aplicaciones móviles o de escritorio en macOS/iOS: la exportación a Core ML con `EnumeratedShapes` (128/256/512) y el runtime Swift permiten integrar el parser en apps nativas de Apple sin dependencias de servidor.
-- Validación y control de calidad de anotaciones lingüísticas: los scripts de paridad PyTorch/ONNX/Core ML y las métricas de desarrollo permiten usar el modelo como referencia para auditar anotaciones humanas o de otros sistemas en corpus de patentes.
-- Sistemas de resumen y reescritura de reivindicaciones: la segmentación en chunks y dependencias facilita la generación de resúmenes estructurados o la reformulación controlada de reivindicaciones.
+- Analisis previo de reivindicaciones en pipelines de propiedad industrial: parsear cada claim en tokens con POS, chunking y dependencias para alimentar un motor de extraccion de elementos y relaciones. La F1 de 99,16% en BIO NP y la UAS del 95,34% hacen fiable la extraccion de sintagmas nominales.
+- Normalizacion structural de claims largos en procesos ETL: el ventaneo de preambulo mas elementos permite procesar reivindicaciones que exceden 512 tokens sin truncar el preambulo.
+- Deteccion de estructuras "comprising" y transiciones de verbos en reclamaciones: la alta exactitud verbo/no-verbo (99,49%) ayuda a identificar el termino transicional y delimitar la parte caracterizadora.
+- Busqueda sintactica de patentes: indexar los arcos de dependencias para recuperar claims con un patron de relaciones determinado, por ejemplo "metodo que comprende recibir una senal y procesarla".
+- Asistencia a reexaminacion y clasificacion interna: clasificar claims con problemas de claridad o de antecedente a partir de las dependencias detectadas entre terminos.
+- Procesado en el dispositivo en aplicaciones de analisis de patentes para portatiles y moviles: la exportacion Core ML con latencias p50 de 16, 36 y 83 ms en CPU permite inferencia local sin servidor.
+- Auditoria de calidad de anotaciones linguisticas en corpus juridicos: comparar las predicciones del modelo con anotaciones humanas para localizar discrepancias.
 
 ## Benchmarks y rendimiento
 
-Resultados publicados en la model card sobre el conjunto de desarrollo gold `c2-minilm-l6-cased-gold` (época 6, 18.611 tokens):
+Resultados impresos en la model card sobre `c2-minilm-l6-cased-gold` (epoca 6, 18 611 tokens):
 
 | Metrica | Valor |
 |---|---:|
-| BIO NP F1 | 99,16 % |
-| BIO Token Accuracy | 99,60 % |
-| POS Accuracy | 98,65 % |
-| Verb / Non-Verb Accuracy | 99,49 % |
-| UAS (Unlabeled Attachment) | 95,34 % |
-| LAS (Labeled Attachment) | 93,92 % |
-| Latencia Core ML (buckets 128 / 256 / 512, CPU) | 16 ms / 36 ms / 83 ms p50 |
-| Flips PyTorch ↔ Core ML / ONNX (argmax) | 0 ppm (coincidencia exacta) |
+| F1 BIO NP | 99,16 % |
+| Precision de tokens BIO | 99,60 % |
+| Precision POS | 98,65 % |
+| Precision verbo / no verbo | 99,49 % |
+| UAS (Unlabelled Attachment Score) | 95,34 % |
+| LAS (Labelled Attachment Score) | 93,92 % |
+| Latencia Core ML CPU (buckets 128 / 256 / 512, p50) | 16 ms / 36 ms / 83 ms |
+| Flips argmax PyTorch frente a Core ML/ONNX | 0 ppm, coincidencia exacta |
 
-No se han publicado resultados de benchmarks en la información disponible más allá de los anteriores.
+No se han publicado resultados sobre benchmarks generalistas como MMLU, HumanEval o GSM8K porque el modelo es un parser sintactico especializado y no un modelo generativo general.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible de forma explícita; el artefacto ONNX ocupa 116 MB y el repositorio completo 0,3 GB, lo que sugiere huella de memoria muy reducida (del orden de cientos de MB en FP32).
-- GPU recomendadas: no se especifican; el modelo está optimizado para CPU (latencia Core ML medida en CPU). Cualquier GPU consumer (RTX 4090, etc.) o profesional (A100, H100) puede ejecutarlo sin problemas, pero no aporta ventajas declaradas frente a CPU.
-- Cabe en GPU consumer: sí, con amplio margen, dado el tamaño del encoder (6 capas, 384 de dimensión oculta).
-- Opciones de despliegue: PyTorch (`weights/pytorch`), ONNX Runtime (`weights/onnx`, backend `onnx` en `ClaimParser`), Core ML (`weights/coreml`, runtime Swift `BenchworkClaimParser`). No se mencionan vLLM, llama.cpp, Ollama ni TGI, que no son aplicables a un modelo de token classification.
-- Latencia y throughput estimados: Core ML en CPU con buckets 128/256/512 da 16 ms / 36 ms / 83 ms p50; no se publica throughput (tokens/s) ni latencias para ONNX o PyTorch.
+- Al ser un encoder de 6 capas y 384 dimensiones, la inferencia es muy ligera: el archivo ONNX ocupa 116 MB y el repositorio completo 0,3 GB.
+- VRAM estimada: cabe con holgura en cualquier GPU consumer; con el modelo en precision completa no deberia superar unos pocos cientos de MB en funcion del batch y la longitud de secuencia, dado el tamano del checkpoint. No se han publicado cifras exactas de VRAM.
+- GPU recomendadas: cualquier RTX 30/40/50 sirve; tambien aceleracion en A100 y H100 para lotes grandes, aunque el cuello de botella tipico es la CPU.
+- Cabe en GPU consumer y tambien en CPU. Se documentan latencias p50 de 16 ms, 36 ms y 83 ms en Core ML CPU para buckets 128, 256 y 512.
+- Opciones de despliegue: PyTorch (`ClaimParser(..., backend="pytorch")`), ONNX Runtime (`backend="onnx"`), Core ML en macOS/iOS con Swift (`BenchworkClaimParser`). No se documentan integraciones con vLLM, llama.cpp, Ollama ni TGI, que no aplican a un modelo de clasificacion.
+- Throughput estimado: no disponible; solo se publica latencia por peticion.
 
 ## Comparativa con modelos similares
 
-No se han publicado comparativas con modelos similares en la información disponible. Como referencia estructural, el modelo se basa en `nreimers/MiniLMv2-L6-H384-distilled-from-RoBERTa-Large` (encoder de 6 capas, 384 de dimensión oculta, inglés), pero no se dispone de datos comparativos de rendimiento frente a otros parsers de dependencias o etiquetadores POS como los de Stanza o spaCy en el dominio de patentes.
+| Modelo | Tipo | Parametros | Contexto | Rendimiento reportado | Licencia | Disponibilidad |
+|---|---|---|---|---|---|---|
+| `hameduddin/benchwork-claim-parser` | Parser multitarea POS + chunk + dependencias | no disponible (base MiniLMv2-L6-H384) | Buckets 128/256/512 con ventaneo | F1 BIO NP 99,16 %; UAS 95,34 % | CC BY-SA 4.0 (pesos) / Apache 2.0 (codigo) | Hugging Face Hub; ONNX y Core ML |
+| Stanza (Stanford NLP) | Suite de analisis sintactico y POS | Variable por pipeline | Oracional | no disponible en la informacion | Apache 2.0 | Distribucion propia; ONNX/PyTorch |
+| MiniLMv2-L6-H384 (modelo base) | Encoder generico | ~22 M segun el modelo base | 512 tokens | no disponible en la informacion | Apache 2.0 | Hugging Face Hub |
+| spaCy `en_core_web_sm` | Pipeline POS/parser/NER | no disponible | Variable | no disponible en la informacion | MIT | Distribucion de spaCy y GitHub |
 
-| Modelo | Parametros | Contexto | Tarea | Licencia | Disponibilidad |
-|---|---|---|---|---|---|
-| benchwork-claim-parser | no disponible (encoder MiniLMv2-L6-H384) | 512 tokens (con ventaneo) | POS + BIO + dependency parsing en reivindicaciones | CC BY-SA 4.0 (pesos) / Apache 2.0 (código) | Hugging Face, ONNX, Core ML |
-| nreimers/MiniLMv2-L6-H384-distilled-from-RoBERTa-Large | no disponible | no disponible | Encoder generalista | no disponible | Hugging Face |
-| Stanza (UD-EWT / UD-GUM) | no disponible | no disponible | Dependency parsing general | no disponible | no disponible |
+La comparativa con Stanza y spaCy es qualitativa: no hay resultados cruzados publicados en la informacion disponible. El valor diferencial del modelo es la especializacion en claims de patente y la exportacion directa a ONNX y Core ML.
 
 ## Limitaciones y advertencias
 
-- Solo soporta inglés; no hay capacidades multilingües declaradas.
-- Dominio restringido a reivindicaciones de patentes: el rendimiento fuera de ese registro lingüístico no está documentado.
-- La ventana de 512 tokens exige el esquema de ventaneo `(preamble + element)` para reivindicaciones largas; sin ese preprocesado, las reivindicaciones extensas pueden truncarse.
-- Los pesos se distribuyen bajo CC BY-SA 4.0 por la procedencia Share-Alike de UD-EWT y UD-GUM del profesor plateado de Stanza; el uso comercial está permitido con atribución y compartir igual, pero impone obligaciones de licencia que deben revisarse antes de integrar en productos propietarios.
-- El código, los scripts y los runtimes Swift/Python están bajo Apache 2.0, por lo que la licencia de los pesos y la del código difieren.
-- Riesgo de alucinación estructural: el parser puede producir análisis sintácticos plausibles pero incorrectos en construcciones atípicas; la propia model card advierte de que los análisis sintácticos son ayudas de análisis lingüístico y no constituyen construcción legal de reivindicaciones ni opiniones de infracción o validez.
-- No se publican datos sobre sesgos, robustez ante adversariales ni evaluación fuera del conjunto de desarrollo gold.
-- El número de descargas y likes es 0 en el momento de la consulta, lo que indica un modelo reciente y sin validación comunitaria amplia.
+- Es un parser sintactico, no un modelo de generacion: no debe usarse para responder preguntas, redactar texto ni tomar decisiones legales.
+- La model card advierte expresamente que los analisis sintacticos son auxiliares linguisticos y no constituyen construccion juridica de reivindicaciones ni opiniones de infraccion o validez.
+- Solo cubre ingles; las reivindicaciones en otros idiomas no estan soportadas.
+- Las metricas corresponden a un conjunto de desarrollo interno (`c2-minilm-l6-cased-gold`) y a un dominio concreto (claims de patente en ingles). Su generalizacion a otros generos o jurisdictiones no esta documentada.
+- Riesgo de alucinacion acotado al parseo: el modelo produce un arbol completo y bien formado por construccion (MST de raiz unica), pero puede asignar arcos incorrectos en estructuras ambiguas o atipicas.
+- La licencia CC BY-SA 4.0 de los pesos obliga a mantener la atribucion y la comparticion bajo la misma licencia; el uso comercial esta permitido con esas condiciones. Hay que revisar los avisos de terceros del repositorio (encoder, maestro y corpus).
+- Las exportaciones ONNX y Core ML se distribuyen bajo la parte de codigo (Apache 2.0), pero los pesos subyacentes conservan su licencia CC BY-SA 4.0.
+- El repositorio tiene 0 descargas y 0 likes en el momento de la consulta y fue creado en diciembre de 2026: no hay un ecosistema de usuarios ni validacion independiente.
+- En la card no se documentan sesgos de genero, origen o edad; es un riesgo bajo pero no evaluado.
 
 ## Enlaces
 
-- Hugging Face: https://huggingface.co/hameduddin/benchwork-claim-parser
+- Modelo en Hugging Face: https://huggingface.co/hameduddin/benchwork-claim-parser
 - Modelo base: https://huggingface.co/nreimers/MiniLMv2-L6-H384-distilled-from-RoBERTa-Large
-- Documentación del modelo (referenciada en la model card): `docs/MODEL-CARD.md`
-- Guía de anotación de dependencias (referenciada): `docs/dependency-guideline.md`
-- Avisos de terceros (referenciado): `THIRD-PARTY-NOTICES.md`
-- Guía de contribución (referenciada): `CONTRIBUTING.md`
-- Scripts de entrenamiento y exportación (referenciados): `training/train_c2.py`, `training/export_coreml.py`, `scripts/export_onnx.py`
+- Documentacion de arquitectura y benchmarks (referenciada en la card): `docs/MODEL-CARD.md`
+- Guia de anotacion de dependencias: `docs/dependency-guideline.md`
+- Avisos de terceros: `THIRD-PARTY-NOTICES.md`
+- Repositorio de codigo y scripts de entrenamiento: no disponible como URL en la informacion proporcionada.

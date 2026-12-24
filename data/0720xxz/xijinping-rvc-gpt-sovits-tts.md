@@ -2,87 +2,97 @@
 
 ## Resumen
 
-XiJinping-RVC-GPT-SoVITS-TTS es un paquete de pesos de clonacion de voz publicado por el usuario 0720xxz en Hugging Face, orientado explicitamente a investigacion defensiva (deteccion de deepfakes, verificacion de identidad de voz y seguridad de contenidos). El repositorio no contiene un modelo de lenguaje generativo, sino dos sistemas de sintesis de voz: por un lado, pesos GPT-SoVITS V2ProPlus (checkpoint GPT `wen3-e16.ckpt` y modelo SoVITS `Xi_e12_s2292.pth`), y por otro, un modelo RVC v2 a 48 kHz. Ademas incluye paquetes de voz `.gsvm` para la aplicacion movil GSV Mobile 3.2.1 en Android, con variante CPU y variante acelerada por NPU mediante QNN.
+XiJinping-RVC-GPT-SoVITS-TTS es un paquete de pesos de síntesis de voz (TTS) y clonación de voz publicado por el usuario 0720xxz el 16 de diciembre de 2026. Incluye dos sistemas distintos: un modelo GPT-SoVITS V2ProPlus (checkpoint GPT `wen3-e16.ckpt` de 16 épocas y pesos SoVITS `Xi_e12_s2292.pth` de época 12, paso 2292) y un modelo RVC v2, ambos entrenados para reproducir la voz de una figura pública real (Xi Jinping). El autor declara que el uso previsto es la investigación defensiva: detección de deepfakes, verificación de identidad de voz, antifraude y seguridad de contenidos.
 
-El modelo clona la voz de una persona real (Xi Jinping) a partir de grabaciones publicas, y el propio autor restringe su uso a fines defensivos, prohibiendo su empleo para suplantacion, fraude o desinformacion. El repositorio ocupa 5,4 GB y solo declara soporte para chino (`zh`). Su relevancia actual es doble: por un lado, como material de referencia para entrenar y evaluar detectores de audio sintetico; por otro, como ejemplo de las tensiones eticas y legales que rodean la clonacion de voz de figuras publicas.
+El repositorio ocupa 5,4 GB e incluye, además de los pesos, paquetes de voz `.gsvm` para la aplicación móvil GSV Mobile 3.2.1 en Android (versión CPU y versión con aceleración NPU mediante `.qnn.gsvm`), muestras de audio de prueba y documentación de evaluación, entrenamiento y reproducibilidad. El modelo se entrenó con 1517 segmentos obtenidos por VAD de grabaciones públicas y anotados automáticamente con `funasr paraformer-zh`; la puntuación de similitud de voz medida con `resemblyzer` fue de 0,8206 de coseno, frente a una línea base intragrupo de 0,8962 con grabaciones reales de la misma persona.
+
+Su relevancia es limitada pero ilustrativa: se trata de un ejemplo documentado de un pipeline de clonación de voz de dos etapas (GPT-SoVITS a 32 kHz para TTS y RVC a 48 kHz para conversión de voz) sobre corpus en chino, con artefactos empaquetados para despliegue en móvil. La disponibilidad real es prácticamente nula (0 descargas en el momento de la consulta) y el modelo no publica métricas de benchmarks estándar.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | GPT-SoVITS V2ProPlus (checkpoint GPT + modelo SoVITS) y RVC v2 |
-| Parametros totales | no disponible |
-| Parametros activos | no aplica (no es MoE) |
-| Longitud de contexto | no disponible |
-| Tipos de cuantizacion | no disponible (se distribuyen pesos en `.ckpt`, `.pth` y paquetes `.gsvm`; el paquete QNN `.qnn.gsvm` implica cuantizacion para NPU, sin detalle de precision) |
-| Idiomas soportados | chino (`zh`) |
-| Licencia | `defensive-research-only` (campo `license: other`) |
-| Formato de pesos | `.ckpt` (GPT), `.pth` (SoVITS), `.gsvm` y `.qnn.gsvm` (Android); WAV de muestra y `SHA256SUMS.txt` |
+| Arquitectura | GPT-SoVITS V2ProPlus (TTS autorregresivo + SoVITS) y RVC v2 (conversión de voz) |
+| Parametros totales | No disponible (repositorio de 5,4 GB con pesos en `.pth`, `.ckpt` y `.gsvm`) |
+| Parametros activos | No disponible |
+| Longitud de contexto | No aplica (modelo de síntesis de voz, no de texto) |
+| Tipos de cuantizacion | No disponible; el paquete NPU `.qnn.gsvm` implica exportación a QNN, pero no se detalla la precisión |
+| Idiomas soportados | Chino (`zh`) |
+| Licencia | MIT |
+| Formato de pesos | `.ckpt` (GPT), `.pth` (SoVITS), `.gsvm` y `.qnn.gsvm` (GSV Mobile) |
+| Frecuencia de muestreo | 32 kHz en GPT-SoVITS; 48 kHz en RVC |
+| Entrenamiento | 16 épocas GPT; época 12 / paso 2292 SoVITS |
+| Hardware de entrenamiento | RTX 4090D 24 GB (5-8 GB usados); A800 80 GB en la fase RVC |
+| Software de entrenamiento | torch 2.1.2+cu121, transformers 4.49.0, x_transformers 1.38.0, librosa 0.10.2 |
+| Datos de entrenamiento | 1517 segmentos (VAD), anotación con `funasr paraformer-zh` |
 
 ## Arquitectura y entrenamiento
 
-El sistema combina dos pipelines de sintesis de voz. El primero es GPT-SoVITS V2ProPlus, que empareja un checkpoint GPT (modelo autorregresivo de tokens semanticos) con un modelo SoVITS que convierte las representaciones semanticas en audio a 32 kHz. El segundo es RVC v2, un modelo de conversion de voz a 48 kHz. En ambos casos se trata de modelos acusticos de sintesis/clonacion, no de modelos de lenguaje de gran escala, por lo que no aplican conceptos como ventana de contexto o parametros activos.
+El sistema combina dos modelos. GPT-SoVITS V2ProPlus es un pipeline de TTS zero-shot/few-shot formado por un modelo de lenguaje autorregresivo (GPT) que predice tokens semánticos de voz a partir de texto y una referencia acústica, y SoVITS, un modelo de voz basado en VITS que convierte esos tokens en audio a 32 kHz condicionado por un embedding de timbre. Encima se aplica RVC v2, un modelo de conversión de voz que transforma el audio generado a 48 kHz para acercar el timbre final al objetivo.
 
-El entrenamiento se realizo sobre grabaciones publicas de discursos, segmentadas con deteccion de actividad vocal (VAD) y etiquetadas automaticamente con `funasr paraformer-zh`. El conjunto v3 consta de 1517 segmentos, frente a los 1909 segmentos del conjunto de control de otra voz. La fase GPT-SoVITS se ejecuto en una RTX 4090D de 24 GB (con 5-8 GB de uso), y la fase RVC en una A800 de 80 GB. El entorno emplea torch 2.1.2+cu121, transformers 4.49.0, x_transformers 1.38.0 y librosa 0.10.2. Los pesos entregados son el checkpoint GPT `wen3-e16.ckpt` (16 epocas) y el SoVITS `Xi_e12_s2292.pth` (epoca 12, paso 2292). Como metrica de similitud de voz, el autor reporta una similitud coseno de 0,8206 con resemblyzer en desarrollo, frente a una linea base intra-hablante de 0,8962 con grabaciones reales de la misma persona.
+El entrenamiento se realizó sobre 1517 segmentos segmentados por VAD y etiquetados automáticamente con `funasr paraformer-zh`, una cifra pequeña para clonación de voz de alta fidelidad, coherente con la similitud final de 0,8206 frente a la línea base de 0,8962. El autor documenta configuración, épocas y problemas conocidos en `TRAINING_REPORT.md` y publica sumas SHA256, entorno e instrucciones de inferencia en `REPRODUCIBILITY.md`. No se menciona RLHF, DPO ni entrenamiento con realimentación humana; los checkpoints entregados son los de las épocas indicadas.
 
 ## Capacidades
 
-- Clonacion de voz de un hablante concreto en chino a partir de texto (GPT-SoVITS) y conversion de voz (RVC).
-- Sintesis a 32 kHz mediante GPT-SoVITS y a 48 kHz mediante RVC.
-- Empaquetado para movil: paquetes `.gsvm` para GSV Mobile 3.2.1 en Android, con version CPU (`Xi_e12.gsvm`) y version NPU (`Xi_e12.qnn.gsvm`).
-- Ajuste de velocidad de sintesis documentado en `GSV-SPEED.txt` (el modo QNN solo admite factor 1.0).
-- Muestras de audio de prueba incluidos en el repositorio (`Xi_e12-75.wav` y variantes a 0.70, 0.80 y 0.85).
-- No soporta tool calling, agentes, razonamiento multi-paso, vision ni audio de entrada; no es un modelo de lenguaje.
+- Síntesis de voz (TTS) en chino a partir de texto, condicionada por una referencia de audio.
+- Clonación de voz con el timbre de un hablante concreto.
+- Conversión de voz (RVC v2) a 48 kHz sobre audio fuente.
+- Paquete de voz listo para GSV Mobile 3.2.1 en Android, con variante CPU (`Xi_e12.gsvm`) y variante NPU (`Xi_e12.qnn.gsvm`).
+- Ajuste de velocidad de síntesis entre 0,70x y 0,85x en modo CPU; la variante QNN solo sintetiza a 1,0x.
+- Uso defendido de verificación de audio y detección de deepfakes como referencia de artefactos sintéticos.
+- No soporta tool calling, agentes, razonamiento multi-paso, visión ni audio de entrada fuera de la referencia acústica.
 
 ## Casos de uso
 
-- Investigacion en deteccion de deepfakes: el paquete permite generar audio sintetico controlado para entrenar y validar clasificadores de audio falsificado, comparando caracteristicas espectrales y artefactos de sintesis entre GPT-SoVITS y RVC.
-- Verificacion de identidad de voz: sirve como muestra negativa en sistemas de autenticacion por voz, midiendo la tasa de falsos positivos frente a grabaciones reales del hablante (el autor reporta similitud coseno 0,8206 con resemblyzer).
-- Pruebas de robustez de sistemas anti-fraude: se pueden sintetizar llamadas o mensajes falsos en entorno controlado para evaluar la capacidad de deteccion de los sistemas de seguridad.
-- Auditoria de plataformas de contenido: permite reproducir el tipo de audio que las politicas de moderacion deben detectar y marcar como contenido sintetico.
-- Evaluacion de marcas de agua y trazabilidad: util para comprobar si las marcas de agua de audio o los metadatos sobreviven al pipeline GPT-SoVITS/RVC.
-- Demostracion educativa sobre riesgos de la clonacion de voz: con las advertencias legales correspondientes, sirve para ilustrar el estado del arte de la tecnologia y sus implicaciones regulatorias.
-- Pruebas de despliegue movil: los paquetes `.gsvm` permiten evaluar la inferencia en Android con CPU y NPU (QNN), comparando latencia y calidad de sintesis.
+- Detección de deepfakes: generar muestras sintéticas etiquetadas con esta voz para entrenar o validar clasificadores de audio falso en chino, donde los corpus de deepfake son escasos.
+- Evaluación de sistemas de verificación de hablante: usar los pesos como clase positiva controlada en pruebas de `resemblyzer` u otros modelos de *speaker verification*.
+- Investigación en seguridad de contenidos: analizar artefactos espectrales y temporales que deja GPT-SoVITS + RVC en audio de 32 y 48 kHz para construir detectores de fraude telefónico.
+- Pruebas de marcas de agua y trazabilidad de audio: inyectar marcas y comprobar su supervivencia a la etapa RVC de conversión de voz.
+- Demo móvil de auditoría: empaquetar los `.gsvm` en GSV Mobile 3.2.1 para mostrar en un dispositivo Android cómo se detecta audio sintético en local, sin depender de un servidor.
+- Reproducibilidad de pipelines TTS: servir como caso de estudio documentado (informes de entrenamiento, evaluación y reproducibilidad) para equipos que montan un *stack* GPT-SoVITS + RVC con corpus pequeños en chino.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible. El unico dato cuantitativo de calidad es la similitud de voz con resemblyzer (0,8206 en desarrollo frente a una linea base de 0,8962), que no constituye un benchmark estandar de TTS.
+No se han publicado resultados de benchmarks en la información disponible. La única métrica reportada es la similitud de voz con `resemblyzer` (coseno 0,8206 en la versión v1 frente a 0,8962 de línea base con grabaciones reales). El autor califica su nivel de evidencia en "L2 → L3" dentro de su propio marco de evaluación.
 
 ## Requisitos de hardware
 
-- VRAM estimada: no disponible de forma explicita para inferencia. El autor indica que el entrenamiento GPT-SoVITS uso 5-8 GB en una RTX 4090D de 24 GB; la inferencia deberia requerir menos, aunque no se especifica.
-- GPU recomendadas: el entrenamiento se realizo en RTX 4090D (24 GB) y A800 (80 GB); para inferencia no se detallan modelos concretos.
-- Compatibilidad con GPU de consumo: probable, dado el uso de 5-8 GB durante el entrenamiento, pero no confirmado para inferencia.
-- Opciones de despliegue: GPT-SoVITS (escritorio, con entorno propio) y GSV Mobile 3.2.1 en Android (CPU o NPU mediante QNN).
-- Latencia y throughput: no disponibles. El modo QNN solo admite sintesis a 1.0x de velocidad.
-- Almacenamiento: el repositorio completo ocupa 5,4 GB; los pesos `.pth` y `.ckpt` se sirven con Git LFS.
+- Inferencia en PC con GPT-SoVITS V2ProPlus: el autor no da cifras de VRAM de inferencia; el entrenamiento ocupó 5-8 GB en una RTX 4090D 24 GB, por lo que cabe con holgura en GPU de consumo de 12 GB o superiores.
+- Fase RVC v2: se entrenó en una A800 de 80 GB, pero no se indica el mínimo de VRAM para inferencia.
+- GPU recomendadas: RTX 4090 / 4090D para GPT-SoVITS; A100, H800 o similares si se procesa por lotes. No hay datos de latencia ni de throughput.
+- En móvil Android: GSV Mobile 3.2.1 con el paquete CPU `Xi_e12.gsvm` (requiere el archivo de tubería `Dplus_e16-pipeline.qnn.gsvm` para el modo NPU).
+- Opciones de despliegue: GPT-SoVITS (escritorio), GSV Mobile 3.2.1 (Android). No se documenta integración con vLLM, llama.cpp, Ollama ni TGI, que no aplican a este tipo de modelo.
+- Descarga del repo: 5,4 GB, con pesos en Git LFS en la copia de GitHub y archivos completos en Hugging Face.
 
 ## Comparativa con modelos similares
 
-| Modelo | Tipo | Idiomas | Licencia | Disponibilidad |
-|---|---|---|---|---|
-| XiJinping-RVC-GPT-SoVITS-TTS | Clonacion de voz (GPT-SoVITS + RVC) | zh | defensive-research-only | Hugging Face, 5,4 GB |
-| GPT-SoVITS V2ProPlus (base) | Framework TTS/clonacion | multiidioma (segun version) | MIT (segun proyecto original) | GitHub y Hugging Face |
-| RVC v2 (base) | Conversion de voz | multiidioma | MIT (segun proyecto original) | GitHub |
-| Modelos de deteccion de deepfake (p. ej. AASIST) | Clasificador de audio | no aplica | variable | Hugging Face / GitHub |
+| Modelo | Tipo | Licencia | Idioma principal | Uso previsto | Disponibilidad |
+|---|---|---|---|---|---|
+| XiJinping-RVC-GPT-SoVITS-TTS | GPT-SoVITS V2ProPlus + RVC v2 (pesos) | MIT | Chino | Investigación defensiva | Repo de 5,4 GB; 0 descargas |
+| GPT-SoVITS V2ProPlus (modelo base) | Framework TTS | MIT | Multilingüe | TTS zero-shot general | Ampliamente distribuido |
+| RVC v2 (modelo base) | Conversión de voz | MIT | Multilingüe | Conversión de voz general | Ampliamente distribuido |
+| XTTS v2 (Coqui) | TTS multilingüe con clonación | Coqui Public Model License | Multilingüe | TTS y clonación | Público en Hugging Face |
 
-La comparativa con modelos de la misma categoria (clonacion de voz de un hablante concreto) no esta disponible en la informacion proporcionada. Frente a los frameworks base GPT-SoVITS y RVC, este repositorio aporta pesos afinados para un unico hablante y paquetes para movil, pero no anade arquitectura nueva.
+No se dispone de comparativas de rendimiento con estos modelos en la información proporcionada; las alternativas se listan por categoría y tipo de licencia, no por métricas.
 
 ## Limitaciones y advertencias
 
-- Uso restringido: la licencia `defensive-research-only` prohibe expresamente su uso para suplantacion, fraude, falsificacion de declaraciones o difusion de desinformacion.
-- Riesgo legal: la sintesis de la voz de una persona real puede infringir derechos de imagen, voz y normativa de contenido sintetico; el autor indica que retirara el repositorio si el titular lo solicita.
-- Obligacion de etiquetado: el autor recuerda que el audio sintetico debe marcarse de forma visible conforme a normativas como las disposiciones chinas sobre informacion sintetica.
-- Sesgos y calidad: el modelo se entrena solo con chino y con grabaciones de discursos publicos; el rendimiento fuera de ese dominio (otros idiomas, ruido, emociones) no esta documentado.
-- Similitud imperfecta: la similitud de voz medida (0,8206) es inferior a la linea base de grabaciones reales (0,8962), por lo que la deteccion automatica puede distinguirlo en algunos casos.
-- Sin datos de benchmarks ni de latencia, lo que dificulta evaluar su calidad objetiva.
-- Repositorio con 0 descargas y 1 like en el momento de la consulta; soporte y mantenimiento no garantizados.
-- La variante QNN solo sintetiza a velocidad 1.0x, lo que limita su uso en movil.
+- El modelo clona la voz de una persona real. El propio autor prohíbe su uso para suplantación, fraude, falsificación de declaraciones, desinformación o cualquier fin ilegal, y se compromete a retirar el repositorio si el titular de los derechos lo solicita.
+- Aunque el repo se publica con licencia MIT, la declaración de uso no forma parte formalmente de la licencia, según el propio autor: la responsabilidad legal de un uso indebido recae enteramente en quien lo haga.
+- En la Unión Europea y en España son aplicables el Reglamento de IA (AI Act, obligaciones de transparencia para contenido sintético, artículos 50 y siguientes), el RD-ley 12/2021 sobre desinformación y, en China, las normas sobre contenido sintético profundo que exigen etiquetado visible de audio generado.
+- El corpus de entrenamiento es pequeño (1517 segmentos) y la similitud de voz resultante (0,8206) queda por debajo de la línea base real (0,8962); la calidad puede degradarse en registros, volúmenes o emociones no presentes en los datos.
+- Idioma único: chino. No se garantiza pronunciación correcta de texto en otros idiomas ni de números o entidades raras.
+- La variante NPU de GSV Mobile solo soporta velocidad 1,0x; el resto de velocidades requiere el paquete CPU.
+- No hay benchmarks públicos, ni métricas de inteligibilidad (WER/MOS), ni análisis de sesgos o artefactos de voz; el nivel de evidencia del propio autor es intermedio.
+- El repositorio se creó y actualizó el 16 de diciembre de 2026 sin descargas registradas: es un artefacto sin validación independiente por parte de la comunidad.
+- No debe emplearse en producción sin revisión legal, sin etiquetado del audio generado y sin consentimiento explícito del titular de la voz, que aquí no consta.
 
 ## Enlaces
 
-- Hugging Face: https://huggingface.co/0720xxz/XiJinping-RVC-GPT-SoVITS-TTS
-- GPT-SoVITS (proyecto base): https://github.com/RVC-Boss/GPT-SoVITS
-- RVC (proyecto base): https://github.com/RVC-Project/Retrieval-based-Voice-Conversion-WebUI
-- FunASR (etiquetado automatico): https://github.com/modelscope/FunASR
-- Resemblyzer (metrica de similitud de voz): https://github.com/resemble-ai/Resemblyzer
+- Repositorio en Hugging Face: https://huggingface.co/0720xxz/XiJinping-RVC-GPT-SoVITS-TTS
+- Árbol de archivos del repo: https://huggingface.co/0720xxz/XiJinping-RVC-GPT-SoVITS-TTS/tree/main
+- Repositorio GitHub de documentación (referenciado en la model card): no disponible como URL directa
+- Documentos citados en la model card: `MODEL_EVALUATION.md`, `TRAINING_REPORT.md`, `EVALUATION_REPORT.md`, `REPRODUCIBILITY.md`, `LICENSE`, `SHA256SUMS.txt`, `GSV-INDEX.md`, `GSV-SPEED.txt` (relativos al repo)
+- Paper de GPT-SoVITS: no disponible en la información proporcionada
+- Paper de RVC v2: no disponible en la información proporcionada
+- Demos: no disponibles salvo los WAV de prueba dentro del repositorio

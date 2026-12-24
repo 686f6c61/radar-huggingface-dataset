@@ -2,90 +2,98 @@
 
 ## Resumen
 
-SD-Turbo es un modelo generativo de texto a imagen desarrollado por Stability AI, destilado a partir de Stable Diffusion 2.1 mediante una técnica denominada Adversarial Diffusion Distillation (ADD). Su principal particularidad es que puede sintetizar imágenes fotorrealistas en una sola evaluación de red (1 a 4 pasos de muestreo), lo que lo convierte en una herramienta adecuada para aplicaciones en tiempo real. La resolución nativa de generación es de 512x512 píxeles.
+SD-Turbo es un modelo de difusion texto-a-imagen destilado de Stable Diffusion 2.1, desarrollado por Stability AI y entrenado para sintesis en tiempo real con tan solo una a cuatro evaluaciones de red. Este repositorio concreto (`ExclusiveMoviesOfficial/sd-turbo`) es una copia byte a byte de los pesos originales de `stabilityai/sd-turbo` republicada por EXCLUSIVE MOVIES LTD el 9 de diciembre de 2026, sin entrenamiento ni evaluacion adicionales por parte de esa organizacion.
 
-La ficha corresponde al repositorio `ExclusiveMoviesOfficial/sd-turbo`, que es una copia de los pesos de `stabilityai/sd-turbo` (revisión `b261bac6fd2cf515557d5d0707481eafa0485ec2`) republicada por EXCLUSIVE MOVIES LTD. Según la propia model card, todos los archivos compartidos con el repositorio original son idénticos byte a byte (20 archivos verificados por sha256), y este repositorio no ha entrenado, ajustado ni evaluado el modelo. La licencia es la Stability AI Community License, que no es una licencia de código abierto ni openrail++.
+La innovacion tecnica clave es Adversarial Diffusion Distillation (ADD), una tecnica que combina score distillation sobre un modelo teacher de gran escala con una perdida adversarial para mantener la fidelidad de imagen en regimenes de muy pocos pasos. El modelo genera imagenes de 512x512 en una sola pasada, lo que reduce drasticamente la latencia frente a pipelines tradicionales de 20-50 pasos.
 
-El modelo es relevante porque demuestra que es posible reducir drásticamente el número de pasos de difusión (de decenas a uno o dos) manteniendo una calidad de imagen competitiva, lo que abre la puerta a pipelines de generación de imágenes con latencias compatibles con interfaces interactivas.
+Es relevante para desarrolladores que necesitan generar imagenes de forma iterativa o interactiva (previsualizacion en UI, prototipado rapido), aunque su licencia no es open source y su rendimiento en alineacion de prompt queda por debajo de SDXL-Turbo, recomendado por los propios autores para mayor calidad.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Diffusion model (UNet) destilado de Stable Diffusion 2.1 mediante Adversarial Diffusion Distillation (ADD) |
-| Parametros totales | no disponible |
-| Parametros activos | no disponible (no es MoE) |
-| Longitud de contexto | no disponible (no aplica; modelo de difusion texto-a-imagen) |
-| Tipos de cuantizacion | no disponible (el repositorio incluye variante fp16) |
-| Idiomas soportados | no disponible (prompts en texto; el modelo no declara lista de idiomas) |
-| Licencia | stability-ai-community-license (Stability AI Community License Agreement) |
-| Formato de pesos | safetensors (libreria diffusers) |
+| Arquitectura | Modelo de difusion de Latent Diffusion (destilado de Stable Diffusion 2.1, autoencoder VAE + U-Net + encoder de texto) |
+| Parametros totales | No disponible (el recuento del hub no esta verificado; el tamano del repo es 13,0 GB) |
+| Parametros activos | No aplica (no es MoE) |
+| Longitud de contexto | No disponible (texto de entrada condicionado, sin contexto autoregresivo) |
+| Tipos de cuantizacion | No disponible en la informacion proporcionada; los pesos se distribuyen en safetensors fp16 |
+| Idiomas soportados | No disponible |
+| Licencia | Stability AI Community License (no es open source, no es openrail++) |
+| Formato de pesos | safetensors (repo compartido con diffusers) |
 
 ## Arquitectura y entrenamiento
 
-SD-Turbo es un modelo de difusión basado en UNet, derivado de Stable Diffusion 2.1. Se entrenó con Adversarial Diffusion Distillation (ADD), un método que combina destilación por puntuación (score distillation) para aprovechar un modelo de difusión profesor de gran escala, junto con una pérdida adversarial que garantiza alta fidelidad de imagen incluso en el régimen de uno o dos pasos de muestreo. El resultado es un modelo capaz de generar imágenes en 1 a 4 pasos, frente a los 20-50 pasos típicos de los modelos de difusión convencionales.
+SD-Turbo parte de Stable Diffusion 2.1 y se destila mediante Adversarial Diffusion Distillation. El proceso usa score distillation para aprovechar un modelo difusion teacher de gran escala como senal de supervision, combinado con una perdida adversarial que preserva la fidelidad de imagen cuando se finaliza en uno o dos pasos de muestreo. El modulo VAE comprime latentes, la U-Net realiza la difusion en espacio latente y el encoder de texto puede anularse al enviar `guidance_scale=0.0`. Segun la model card, el modelo funciona con `num_inference_steps=1` para texto-a-imagen y con `num_inference_steps * strength >= 1` para imagen-a-imagen.
 
-No se dispone de información detallada sobre el número de tokens de entrenamiento, la composición del dataset ni si se aplicaron técnicas de RLHF o DPO. La model card original indica que el modelo se publica como artefacto de investigación para estudiar modelos de texto a imagen pequeños y destilados. Para mayor calidad y comprensión de prompts, Stability AI recomienda SDXL-Turbo.
+Los datos de entrenamiento concretos (numero de tokens, composicion del dataset, uso de RLHF o DPO) no figuran en la informacion disponible. Los autores describen el modelo como un artefacto de investigacion para estudiar modelos de difusion destilados de tamano pequeno. La evaluacion en usuario humano reportada por los autores indica preferencia de calidad y alineacion de prompt de SD-Turbo en un paso frente a LCM-LoRA XL y LCM-LoRA 1.5.
 
 ## Capacidades
 
-- Generación de texto a imagen fotorrealista en 1 a 4 pasos de inferencia.
-- Generación de imagen a imagen (image-to-image), con la restricción de que `num_inference_steps * strength` debe ser mayor o igual a 1.
-- No utiliza `guidance_scale` ni `negative_prompt`; se recomienda `guidance_scale=0.0`.
-- Resolución nativa de 512x512 píxeles, aunque admite resoluciones mayores.
-- No dispone de soporte de tool calling, function calling, agentes ni razonamiento multi-paso (no aplica a un modelo de difusión).
-- Capacidades multilingües no declaradas explícitamente; el modelo procesa prompts de texto sin lista de idiomas publicada.
-- No dispone de modo de razonamiento (thinking mode), visión ni audio.
+- Generacion de texto a imagen fotorrealista en una sola evaluacion de red.
+- Generacion imagen a imagen con `strength` configurable (requiere `num_inference_steps * strength >= 1`).
+- Salida nativa de 512x512 (se pueden usar tamanos superiores, aunque el modelo esta entrenado para 512x512).
+- Muestreo en muy pocos pasos (1-4), adecuado para inferencia interactiva.
+- Sin necesidad de `negative_prompt` ni `guidance_scale` (se recomienda `guidance_scale=0.0`).
+- Integracion directa con la libreria `diffusers` mediante `AutoPipelineForText2Image` y `AutoPipelineForImage2Image`.
+- Compatibilidad declarada con endpoints (etiqueta `endpoints_compatible` en el hub).
+- No soporta tool calling, function calling, agentes, multi-step reasoning ni modalidades de audio o video.
 
 ## Casos de uso
 
-- Generación de imágenes en tiempo real para interfaces interactivas: gracias a que requiere un solo paso de inferencia, el modelo puede integrarse en aplicaciones donde el usuario ve la imagen generada casi instantáneamente tras escribir el prompt.
-- Prototipado rápido de conceptos visuales en diseño: permite iterar sobre ideas de ilustración o composición en segundos, con 512x512 píxeles, antes de pasar a un modelo de mayor calidad como SDXL-Turbo.
-- Investigación sobre modelos de difusión destilados: el modelo sirve como referencia para estudiar el régimen de pocos pasos y comparar con LCM-LoRA u otras técnicas de aceleración.
-- Generación de imagen a imagen para edición ligera: con la restricción de que `num_inference_steps * strength >= 1`, puede usarse para variaciones rápidas de una imagen de entrada.
-- Herramientas educativas y creativas: aplicaciones de demostración para enseñar conceptos de difusión y destilación adversarial en entornos académicos.
-- Estudio de sesgos y seguridad en modelos generativos: al ser un artefacto de investigación, puede emplearse para analizar limitaciones y sesgos de modelos de difusión pequeños.
+- Prototipado visual de interfaces: generar miniaturas de 512x512 en un solo paso para previsualizar prompts en una herramienta de diseno o un editor de prompts, reduciendo el tiempo de feedback a una fraccion respecto a modelos de 20-50 pasos.
+- Aplicaciones de investigacion academica sobre difusion de pocos pasos: usar el modelo como referencia para estudiar ADD, compararla con metodos de destilacion como LCM o DMD en entornos de laboratorio.
+- Herramientas educativas interactivas: un aula o demostracion en navegador puede mostrar visualmente efecto prompt a imagen con latencia baja y sin infraestructura pesada.
+- Generacion de variaciones sobre una imagen existente (imagen a imagen): aplicar estilizacion o repintado rapido con `strength` y `num_inference_steps` calibrados para 1 paso efectivo.
+- Generacion de arte conceptual y bocetos: producir multiples candidatos en segundos para explorar direcciones creativas antes de refinar con un modelo de mayor calidad como SDXL-Turbo.
+- Pipelines de investigacion sobre seguridad y sesgos: exponer el modelo a conjuntos de prompts adversarios para medir alucinaciones visuales y sesgos de generacion, tal como proponen los propios autores.
+- No es adecuado como generador de produccion de alta fidelidad: los autores recomiendan SDXL-Turbo para mayor calidad y comprension de prompt.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks numericos en la informacion disponible. La model card original incluye gráficas de preferencia humana que indican que SD-Turbo evaluado en un solo paso es preferido por votantes humanos en calidad de imagen y seguimiento de prompt frente a LCM-LoRA XL y LCM-LoRA 1.5, pero no se proporcionan cifras concretas en la información disponible.
+No se han publicado resultados de benchmarks en la informacion disponible. La unica evaluacion reportada son graficos de estudio de usuario que muestran preferencia de SD-Turbo (a un paso) sobre LCM-LoRA XL y LCM-LoRA 1.5 en calidad de imagen y seguimiento de prompt, sin cifras numericas publicadas en la informacion proporcionada.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible de forma explícita; el repositorio ocupa 13.0 GB y se ofrece variante fp16, pero no se confirma el tamaño exacto de pesos.
-- GPU recomendadas: no disponible en la información proporcionada.
-- Compatibilidad con GPU de consumo: no disponible; no se confirma qué tarjetas consumer pueden ejecutarlo.
-- Opciones de despliegue: librería `diffusers` (con `AutoPipelineForText2Image` y `AutoPipelineForImage2Image`), `transformers` y `accelerate`. No se mencionan vLLM, llama.cpp, Ollama ni TGI (no aplican a un modelo de difusión).
-- Latencia y throughput estimados: no disponible; la model card destaca la generación en un solo paso como ventaja de velocidad, pero sin cifras de latencia.
+- VRAM estimada para inferencia: no disponible de forma verificada. El repo completo pesa 13,0 GB; con `torch_dtype=torch.float16` y `variant="fp16"` (configuracion recomendada por la model card), la huella es sustancialmente menor, pero el calculo exacto no figura en la informacion proporcionada.
+- La model card recomienda ejecutar con `torch.float16` y `.to("cuda")`.
+- GPU recomendadas: no disponible. No se especifican GPUs concretas en la informacion.
+- Compatibilidad con GPU de consumo: no disponible. No se confirma ni descarta compatibilidad con RTX 4090, RTX 3090 u otras.
+- Opciones de despliegue: `diffusers` (pipeline oficial en la model card); la etiqueta `endpoints_compatible` sugiere uso con Inference Endpoints del hub, aunque la model card declara `inference: false`.
+- Latencia y throughput: no disponibles numericamente; los autores destacan que una sola evaluacion de red basta para generar una imagen de alta calidad, lo que situa la latencia muy por debajo de pipelines multi-paso.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Rendimiento | Licencia | Disponibilidad |
+| Modelo | Parametros | Pasos de muestreo | Tamano de imagen | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| SD-Turbo | no disponible | no aplica | Preferido en 1 paso frente a LCM-LoRA XL y LCM-LoRA 1.5 (estudio de preferencia humana) | Stability AI Community License | Hugging Face (stabilityai/sd-turbo y copia ExclusiveMoviesOfficial/sd-turbo) |
-| SDXL-Turbo | no disponible | no aplica | Recomendado por Stability AI para mayor calidad y comprensión de prompts | Stability AI Community License | Hugging Face (stabilityai/sdxl-turbo) |
-| LCM-LoRA (XL y 1.5) | no disponible | no aplica | Inferior a SD-Turbo en preferencia humana a un paso según la model card | no disponible | no disponible |
+| SD-Turbo (este) | No disponible (13,0 GB de repo) | 1-4 | 512x512 | Stability AI Community License | Hugging Face (copia de tercero) |
+| SDXL-Turbo | No disponible | 1-4 | 512x512+ | Stability AI Community License | Hugging Face (stabilityai/sdxl-turbo) |
+| LCM-LoRA XL | No disponible | Variable | 1024x1024 | No disponible en la informacion | Hugging Face (referencia en model card) |
+| LCM-LoRA 1.5 | No disponible | Variable | 512x512 | No disponible en la informacion | Hugging Face (referencia en model card) |
+
+Los propios autores recomiendan SDXL-Turbo sobre SD-Turbo cuando se necesita mejor calidad y comprension de prompt. En el estudio de usuario citado, SD-Turbo a un paso fue preferido sobre LCM-LoRA XL y LCM-LoRA 1.5 en calidad de imagen y alineacion de prompt. No hay datos cuantitativos de MMLU, FID, CLIP Score ni otros benchmarks de imagen en la informacion proporcionada.
 
 ## Limitaciones y advertencias
 
-- La licencia Stability AI Community License no es de código abierto ni openrail++; el uso comercial requiere consultar https://stability.ai/license o https://stability.ai/membership.
-- El repositorio `ExclusiveMoviesOfficial/sd-turbo` es una copia no modificada de `stabilityai/sd-turbo`; no ha sido entrenado ni evaluado por el republicador, y las afirmaciones de entrenamiento y benchmarks son responsabilidad de Stability AI.
-- Riesgo de alucinación y sesgos: no se dispone de información específica sobre sesgos conocidos en la documentación proporcionada.
-- Limitaciones de contexto o idioma: no se declara lista de idiomas soportados ni límites de longitud de prompt.
-- Restricciones de uso: la model card excluye usos descritos en la licencia; no se detallan en la información disponible.
-- Para producción, la model card recomienda SDXL-Turbo si se necesita mayor calidad y comprensión de prompts.
-- El modelo no usa `guidance_scale` ni `negative_prompt`; intentar usarlos puede degradar el resultado.
+- Este repositorio es una copia no oficial de los pesos de `stabilityai/sd-turbo` republicada por EXCLUSIVE MOVIES LTD; los pesos son byte a byte identicos al original (verificado el 9 de diciembre de 2026), pero el autor de la copia no ha entrenado ni evaluado el modelo.
+- La licencia es la Stability AI Community License, que no es open source y exige consultar https://stability.ai/license para uso comercial; no es openrail++.
+- SD-Turbo se distribuye como artefacto de investigacion; su calidad y alineacion de prompt son inferiores a las de SDXL-Turbo segun los propios autores.
+- Riesgo de alucinacion visual y de sesgos de generacion: los prompts pueden producir contenido sesgado o inesperado; el modelo no incorpora un sistema de moderacion propio.
+- No ofrece soporte ni garantia por parte de Stability AI ni del republicador.
+- Longitud de contexto y componentes de texto: la model card no detalla la longitud maxima del prompt ni los idiomas soportados; los idiomas aparecen como no disponibles en el hub.
+- Para imagen a imagen es necesario que `num_inference_steps * strength >= 1`; un ajuste menor provoca que no se ejecute ningun paso de denoising.
+- No requiere `guidance_scale` ni `negative_prompt`; usar `guidance_scale > 0` puede degradar la salida.
+- En produccion conviene auditar sesgos y casos de uso potencialmente dañinos antes de exponer el modelo a usuarios, dado el alcance amplio de generacion texto-a-imagen.
 
 ## Enlaces
 
-- Repositorio en Hugging Face: https://huggingface.co/ExclusiveMoviesOfficial/sd-turbo
+- Repositorio Hugging Face: https://huggingface.co/ExclusiveMoviesOfficial/sd-turbo
 - Repositorio original: https://huggingface.co/stabilityai/sd-turbo
+- Repositorio original SDXL-Turbo: https://huggingface.co/stabilityai/sdxl-turbo/
+- Modelo base: https://huggingface.co/stabilityai/stable-diffusion-2-1
 - Licencia: https://huggingface.co/stabilityai/sd-turbo/blob/main/LICENSE.md
-- Licencia comercial: https://stability.ai/license
-- Membresía comercial: https://stability.ai/membership
-- Repositorio de código: https://github.com/Stability-AI/generative-models
-- Informe técnico (ADD): https://stability.ai/research/adversarial-diffusion-distillation
+- Informe sobre uso comercial: https://stability.ai/license
+- Membresia comercial: https://stability.ai/membership
+- Paper tecnico: https://stability.ai/research/adversarial-diffusion-distillation
+- Codigo de entrenamiento e inferencia: https://github.com/Stability-AI/generative-models
 - Demo de SDXL-Turbo: http://clipdrop.co/stable-diffusion-turbo
-- Stable Diffusion 2.1: https://huggingface.co/stabilityai/stable-diffusion-2-1
-- SDXL-Turbo: https://huggingface.co/stabilityai/sdxl-turbo
-- Provenance file by file: https://huggingface.co/ExclusiveMoviesOfficial/sd-turbo/blob/main/MODEL_CARD_EXCLUSIVE_MOVIES.md
+- Manifiesto de procedencia de la copia: https://huggingface.co/ExclusiveMoviesOfficial/sd-turbo/blob/main/MODEL_CARD_EXCLUSIVE_MOVIES.md

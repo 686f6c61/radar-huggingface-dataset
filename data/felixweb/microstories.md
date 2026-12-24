@@ -2,45 +2,50 @@
 
 ## Resumen
 
-MicroStories es un repositorio de modelo publicado en Hugging Face bajo el identificador `felixweb/MicroStories`, atribuido al usuario felixweb. La informacion disponible es minima: la model card unicamente declara la licencia MIT y una nota que indica que "the model is under review" (el modelo esta en revision). No se especifica arquitectura, tamano, contexto, idiomas ni tarea.
+MicroStories es un modelo de generacion de texto en ingles, de tipo completion, desarrollado por felixweb y publicado en Hugging Face. Con 787.072 parametros en su checkpoint FP32 y un peso de 3,15 MB, esta pensado para generar microrelatos sencillos a partir de una linea inicial, orientados a lectores principiantes. Se etiqueta como `micro-lm` y `edge-ai`, con el objetivo de ejecutarse localmente en dispositivos de bajo coste sin conexion a red ni cuenta en la nube.
 
-Por el nombre del repositorio y la ausencia de metadatos tecnicos, no es posible confirmar si se trata de un modelo de generacion de texto, un dataset empaquetado como modelo, o un experimento en fase temprana. En el momento de la consulta el repositorio registra 0 descargas y 0 likes, y no tiene pipeline asignado, lo que sugiere que no ha sido validado ni distribuido publicamente.
+No es un chatbot ni un asistente que siga instrucciones: su uso previsto son borradores cortos de historias en ingles, reproductores de cuentos sin conexion y prototipos que requieran generacion de texto local y privada. El modelo se distribuye bajo licencia MIT, con pesos FP32 de referencia y una exportacion opcional en FP8 de 1,32 MB para dispositivos con memoria muy limitada.
 
-Su relevancia actual es limitada para produccion: al no haber especificaciones tecnicas publicadas ni resultados de evaluacion, no se puede recomendar su uso en escenarios reales hasta que el autor complete la documentacion y retire la marca de revision.
+Es relevante como ejemplo de modelo ultrapequeno orientado a inferencia en el borde, aunque conviene tener en cuenta que, segun la propia model card, los archivos de pesos aun no estaban subidos al repositorio de Hugging Face en el momento de la consulta.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | no disponible |
-| Parametros totales | no disponible |
-| Parametros activos | no disponible |
-| Longitud de contexto | no disponible |
-| Tipos de cuantizacion | no disponible |
-| Idiomas soportados | no disponible |
+| Arquitectura | Transformer de tipo micro-LM (detalles de capas y dimensiones no disponibles) |
+| Parametros totales | 787.072 |
+| Parametros activos | No aplica (no es MoE) |
+| Longitud de contexto | No disponible |
+| Tipos de cuantizacion | FP32 (referencia) y FP8 (exportacion opcional) |
+| Idiomas soportados | Ingles |
 | Licencia | MIT |
-| Formato de pesos | no disponible |
+| Formato de pesos | safetensors (`model.safetensors`), mas `config.json`, `generation_config.json`, `tokenizer.json` y `tokenizer_config.json` |
 
 ## Arquitectura y entrenamiento
 
-No se ha publicado informacion sobre la arquitectura del modelo (transformer, MoE, SSM u otra), el numero de tokens de entrenamiento, la composicion del dataset ni si se aplicaron tecnicas de ajuste como RLHF o DPO. La model card solo contiene la declaracion de licencia MIT y la nota de que el modelo esta bajo revision.
+La model card describe el modelo como un "micro-LM" para generacion de historias, integrado en la libreria `transformers` con pipeline `text-generation`. No se especifican el numero de capas, la dimension del modelo, el mecanismo de atencion ni la longitud de contexto soportada; tampoco se detallan los datos de entrenamiento (numero de tokens, composicion del corpus, proceso de ajuste como RLHF o DPO). El tokenizador es en ingles (`tokenizer.json` de 88.316 bytes).
 
-No hay innovaciones tecnicas documentadas ni referencias a papers, blogs o repositorios asociados en la informacion disponible.
+El release incluye un checkpoint FP32 de 3.150.216 bytes con 787.072 parametros y un export FP8 opcional de 1.318.904 bytes que comparte tokenizador y configuracion. La model card indica que el checkpoint FP8 debe validarse en el dispositivo destino antes de usarse en produccion. No se documentan innovaciones tecnicas adicionales como decodificacion especulativa, atencion lineal ni modos de razonamiento.
 
 ## Capacidades
 
-- No se han documentado capacidades especificas en la model card.
-- No hay informacion sobre generacion de texto, razonamiento, codigo o matematicas.
-- No hay informacion sobre soporte de tool calling o function calling.
-- No hay informacion sobre capacidades de agentes o razonamiento multi-paso.
-- No hay informacion sobre capacidades multilingues.
-- No hay informacion sobre modos especiales (thinking mode, vision, audio).
+- Generacion de texto en modo completion: continua una linea inicial en forma de microrelato breve en ingles.
+- Escritura de historias cortas orientadas a lectores principiantes.
+- Funcionamiento totalmente local y sin conexion, adecuado para dispositivos sin red.
+- No soporta conversacion multi-turno ni seguimiento de instrucciones (no es un asistente).
+- No soporta tool calling ni function calling segun la informacion disponible.
+- No soporta agentes ni razonamiento multi-paso.
+- Solo ingles; no se declaran capacidades multilingues.
+- Sin capacidades de vision, audio ni modo de pensamiento.
 
 ## Casos de uso
 
-No es posible proponer casos de uso concretos y realistas con la informacion disponible. El repositorio no documenta la tarea para la que fue entrenado el modelo, no publica especificaciones de contexto ni de parametros, y la propia model card indica que el modelo esta en revision. Cualquier escenario de aplicacion (atencion al cliente, generacion de codigo, analisis de documentos, agentes, etc.) seria especulativo y no estaria respaldado por datos verificables.
-
-Se recomienda esperar a que el autor publique la documentacion tecnica completa antes de evaluar su idoneidad para casos de uso concretos.
+- Reproductores de cuentos sin conexion: el modelo puede generar microrelatos breves a partir de una linea inicial en dispositivos de bajo coste sin red, lo que encaja con su tamano de 3,15 MB en FP32 y 1,32 MB en FP8.
+- Dispositivos infantiles sin pantalla: la model card lo orienta explicitamente a dispositivos "screen-free" de bajo coste que reproducen o narran historias generadas localmente.
+- Prototipos de generacion de texto privada: util para pruebas de concepto en las que no se quiera enviar datos a la nube ni depender de una cuenta externa.
+- Aplicaciones educativas de lectura: generacion de borradores cortos de historia como estimulo de lectura para primeros lectores en ingles.
+- Demostraciones de inferencia en el borde: ejemplo de modelo ultrapequeno para validar pipelines de despliegue en hardware con memoria muy limitada (FP8 opcional).
+- Generacion de prompts de lectura: crear aperturas de microrelatos que sirvan como punto de partida en actividades de lectura o escritura.
 
 ## Benchmarks y rendimiento
 
@@ -48,27 +53,28 @@ No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible (se desconoce el numero de parametros).
-- GPU recomendadas: no disponible.
-- Compatibilidad con GPU de consumo: no disponible.
-- Opciones de despliegue (vLLM, llama.cpp, Ollama, TGI): no disponible.
-- Latencia y throughput estimados: no disponible.
+- VRAM estimada para inferencia: el checkpoint FP32 ocupa 3,15 MB y el FP8 1,32 MB, por lo que la huella de pesos es minima; la memoria total depende de la longitud de contexto y de los buffers de inferencia (no disponibles).
+- GPU recomendadas: no se especifican; por tamano, cualquier GPU consumer es sobrada y el modelo esta pensado para CPU y dispositivos de bajo coste.
+- Cabe en GPU consumer: si, en practicamente cualquier GPU consumer e incluso en CPU.
+- Opciones de despliegue: `transformers` (libreria declarada) y, en general, cualquier runtime compatible con safetensors; la model card indica que debe cargarse con el loader del paquete de release. No se mencionan vLLM, llama.cpp, Ollama ni TGI (y no hay pesos GGUF).
+- Latencia y throughput estimados: no disponibles.
 
 ## Comparativa con modelos similares
 
-No disponible. Al desconocerse la arquitectura, el tamano y la tarea del modelo, no es posible identificar alternativas comparables de la misma categoria.
+No disponible. No se proporcionan datos de modelos comparables en la informacion suministrada.
 
 ## Limitaciones y advertencias
 
-- La model card indica explicitamente que el modelo esta bajo revision ("the model is under review"), por lo que su contenido y comportamiento pueden cambiar sin aviso.
-- No hay informacion sobre sesgos conocidos.
-- No hay informacion sobre riesgo de alucinacion.
-- No hay informacion sobre limitaciones de contexto o de idioma.
-- La licencia MIT permite uso comercial, modificacion y redistribucion, pero al no existir documentacion tecnica no se puede verificar el cumplimiento de requisitos adicionales que el autor pudiera imponer mas adelante.
-- El repositorio registra 0 descargas y 0 likes, y no tiene pipeline asignado, lo que indica ausencia de validacion por parte de la comunidad.
-- No se recomienda su uso en produccion hasta que se publiquen especificaciones tecnicas y resultados de evaluacion.
+- Modelo de completion, no de instrucciones: no debe usarse como chatbot, para preguntas y respuestas ni para consejo factual.
+- Solo ingles: no se garantiza ni se declara soporte de otros idiomas.
+- No apto para escritura de formato largo; esta disenado para microrelatos.
+- Riesgo de alucinacion y de contenido incoherente propio de un modelo de 787.072 parametros, aunque no se documentan evaluaciones al respecto.
+- Sesgos conocidos: no disponibles en la documentacion.
+- Longitud de contexto: no disponible, lo que impide planificar usos con prompts largos.
+- Estado del repositorio: segun la model card, los archivos de pesos aun no estaban subidos a Hugging Face; el repositorio publicaba solo la model card. Hay que verificar que los pesos esten disponibles antes de integrar el modelo.
+- El checkpoint FP8 debe validarse en el dispositivo destino antes de usarlo en produccion.
+- Licencia MIT: permite uso comercial, pero sin garantias; conviene revisar el texto completo de la licencia para obligaciones de atribucion.
 
 ## Enlaces
 
-- Repositorio en Hugging Face: https://huggingface.co/felixweb/MicroStories
-- No se han encontrado otros enlaces relevantes (papers, blogs, repositorios o demos) en la informacion disponible.
+- Hugging Face: https://huggingface.co/felixweb/MicroStories

@@ -2,49 +2,49 @@
 
 ## Resumen
 
-SYNTHSCAN-NO-v1 es un modelo de clasificación de texto desarrollado por artificiallouis, especializado en la detección de texto generado por inteligencia artificial. Está construido como un fine-tuning del modelo base FacebookAI/xlm-roberta-base, una arquitectura transformer encoder multilingüe de aproximadamente 278 millones de parámetros. El modelo se distribuye bajo el identificador artificiallouis/SYNTHSCAN-NO-v1 y está orientado a tareas de investigación en detección de texto sintético.
+SYNTHSCAN-NO-v1 es un clasificador de texto especializado en la deteccion de contenido generado por IA, desarrollado por artificiallouis. Se construye como un fine-tuning del modelo base FacebookAI/xlm-roberta-base y se orienta a un caso de uso muy concreto: clasificar texto en noruego (bokmal, `nb`) y noruego nynorsk (`nn`) para investigacion sobre deteccion de texto sintetico. El pipeline declarado en Hugging Face es `text-classification`, con salida de etiquetas propias del dominio de deteccion.
 
-El modelo se enmarca dentro de la categoría de clasificadores binarios o multietiqueta para distinguir contenido humano de contenido generado por máquinas, un problema de creciente relevancia a medida que los modelos generativos de lenguaje se masifican. Su pipeline declarado es text-classification y su acceso está restringido (gated), lo que exige aceptar condiciones en Hugging Face antes de la descarga. El repositorio ocupa aproximadamente 0,1 GB y se distribuye en formato safetensors con pesos PyTorch.
+El modelo se publica bajo una licencia personalizada denominada `synthscan-research` y con acceso restringido (gated), por lo que su uso requiere aceptar las condiciones del autor en Hugging Face. El repositorio ocupa aproximadamente 0,1 GB, lo que es coherente con un clasificador basado en un transformer encoder de tamano base. La etiqueta `deprecated` en los metadatos indica que la version v1 se considera obsoleta y que los autores pueden haber continuado la linea en versiones posteriores.
 
-La relevancia actual del modelo radica en la necesidad de herramientas de detección robustas para plataformas educativas, medios de comunicación y sistemas de moderación de contenido. Sin embargo, la información pública disponible es muy limitada: no se han publicado métricas de rendimiento, detalles del dataset de entrenamiento ni documentación técnica extensa en la ficha proporcionada.
+Su relevancia es acotada pero especifica: cubre un nicho poco atendido, la deteccion de texto sintetico en lenguas nordicas minoritarias, donde los detectores entrenados principalmente en ingles pierden rendimiento. No obstante, al no estar disponibles datos de entrenamiento, benchmarks ni documentacion tecnica detallada en la informacion proporcionada, debe tratarse como un artefacto de investigacion y no como una solucion de produccion lista para usar.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer encoder (fine-tuning de FacebookAI/xlm-roberta-base) |
-| Parametros totales | No disponible (el modelo base XLM-RoBERTa-base tiene aproximadamente 278 M) |
-| Parametros activos | No aplica (no es MoE) |
-| Longitud de contexto | No disponible (el modelo base XLM-RoBERTa-base soporta 512 tokens) |
-| Tipos de cuantizacion | No disponible |
-| Idiomas soportados | Noruego bokmål (nb) y noruego nynorsk (nn) |
-| Licencia | synthscan-research (licencia personalizada "other") |
+| Arquitectura | Transformer encoder tipo XLM-RoBERTa (fine-tuning de FacebookAI/xlm-roberta-base); detalle de capas y cabezas de clasificacion no disponible |
+| Parametros totales | No disponible (el modelo base es de tamano "base", pero el autor no publica el conteo) |
+| Parametros activos | No aplica (no es un modelo MoE) |
+| Longitud de contexto | No disponible en la ficha; el modelo base XLM-RoBERTa soporta 512 tokens, pero no se confirma para este fine-tuning |
+| Tipos de cuantizacion | No disponible (solo se publican pesos en safetensors; no hay GGUF ni cuantizaciones oficiales listadas) |
+| Idiomas soportados | Noruego bokmal (`nb`) y noruego nynorsk (`nn`) |
+| Licencia | `synthscan-research` (licencia personalizada de investigacion, con acceso gated) |
 | Formato de pesos | safetensors (PyTorch) |
 
 ## Arquitectura y entrenamiento
 
-El modelo se basa en XLM-RoBERTa-base, un transformer encoder entrenado originalmente por Facebook AI con 100 idiomas y aproximadamente 278 millones de parámetros. XLM-RoBERTa utiliza atención bidireccional y está diseñado para tareas de comprensión del lenguaje, lo que lo hace adecuado para clasificación de texto. Sobre esta base, artificiallouis ha aplicado un proceso de fine-tuning específico para la tarea de detección de texto generado por IA, orientado a los idiomas noruegos (bokmål y nynorsk).
+El modelo parte de FacebookAI/xlm-roberta-base, un transformer encoder multilingue con tokenizacion SentencePiece y entrenamiento por denoising objetivo (masked language modeling) sobre corpus multilingues. Sobre esa base se aplica un fine-tuning de clasificacion con una cabeza de texto clasificacion, resultando en un repo de ~0,1 GB y formato safetensors.
 
-No se dispone de información pública sobre el número de tokens de entrenamiento, la composición del dataset, el uso de técnicas como RLHF o DPO, ni innovaciones técnicas específicas del fine-tuning. Tampoco se documentan detalles sobre el proceso de anotación, el equilibrio de clases del dataset o si se emplearon técnicas de aumento de datos. La ausencia de esta información limita la evaluación rigurosa de la calidad y generalización del modelo.
+No se dispone de informacion sobre el dataset de entrenamiento: numero de tokens, composicion de textos humanos frente a textos generados por IA, modelos generadores usados para crear los ejemplos negativos, si el conjunto incluye solo noruego o una mezcla de lenguas, ni si se aplico validacion cruzada o tecnicas de robustez. Tampoco consta si el fine-tuning usa weighted loss, data augmentation, ni si se realizo alguna fase de RLHF o DPO; en un clasificador encoder, ninguna de estas estan esperables. La etiqueta `deprecated` sugiere que el autor ha abandonado esta version en favor de otra, pero no se especifica en la ficha.
 
 ## Capacidades
 
-- Clasificación de texto para detectar contenido generado por IA en noruego bokmål y nynorsk.
-- Tarea de text-classification según el pipeline declarado en Hugging Face.
-- Soporte multilingüe limitado a los dos estándares escritos del noruego (nb y nn), heredado parcialmente del modelo base XLM-RoBERTa.
-- No se documenta soporte de tool calling, function calling, agentes ni razonamiento multi-paso, dado que es un modelo encoder de clasificación y no un modelo generativo.
-- No se documentan capacidades de visión, audio ni modos de razonamiento extendido (thinking mode).
-- No se documenta capacidad de generación de texto, código o matemáticas, al no ser un modelo causal de lenguaje.
+- Clasificacion binaria o multiclase de texto para deteccion de contenido generado por IA, segun el framework `text-classification` de Transformers.
+- Procesamiento de texto en `nb` (bokmal) y `nn` (nynorsk).
+- Funciona con el tokenizer y el pipeline estandar de Hugging Face, por lo que puede integrarse con los mismos patrones que cualquier modelo XLM-RoBERTa.
+- No hay evidencia de soporte de tool calling, function calling ni razonamiento multi-paso: es un clasificador puro.
+- No hay capacidad de generacion de texto; las tareas de salida son etiquetas y probabilidades asociadas.
+- No se indica capacidad multilingue adicional mas alla de los dos idiomas listados, aunque el backbone XLM-RoBERTa original cubre 100 idiomas, el fine-tuning puede haber degradado ese soporte.
 
 ## Casos de uso
 
-- Moderación de contenido en plataformas noruegas: el modelo puede clasificar publicaciones y comentarios en bokmål y nynorsk para señalar posible texto generado por IA, ayudando a equipos de confianza y seguridad a priorizar revisiones manuales.
-- Detección de ensayos generados por IA en entornos educativos noruegos: instituciones académicas podrían integrar el clasificador en flujos de revisión para marcar trabajos sospechosos antes de la evaluación humana.
-- Verificación de contenido en medios de comunicación: redacciones noruegas podrían usar el modelo para filtrar artículos o comunicados de prensa sospechosos de haber sido generados automáticamente.
-- Investigación académica en detección de texto sintético: el modelo sirve como baseline para estudios comparativos sobre detección de IA en lenguas de bajos recursos como el noruego.
-- Filtrado de datasets para entrenamiento: equipos que construyen corpus noruegos pueden emplear el clasificador para depurar conjuntos de datos y reducir la contaminación con texto generado.
-- Sistemas de auditoría de contenido en foros y comunidades online: el modelo puede integrarse en pipelines de moderación para clasificar mensajes en tiempo casi real y generar alertas cuando se detecte texto sintético.
-- Análisis de integridad en plataformas de reseñas: comercios electrónicos noruegos podrían usar el clasificador para detectar reseñas generadas automáticamente y proteger la fiabilidad de sus valoraciones.
+- Deteccion de texto generado por IA en articulos y noticias de medios noruegos: el modelo clasifica fragmentos o parrafos completos en `nb` y `nn`, sirviendo como filtro de primera linea en redacciones que quieren marcar contenido no humano.
+- Moderacion de comentarios en plataformas nordicas: como etapa previa a la revision humana, permite etiquetar comentarios sospechosos de ser generados por LLM y priorizar la cola de moderacion.
+- Investigacion academica sobre atribucion de autoria: al estar orientado a investigacion y restringido, es adecuado para corpus controlados donde se comparan articulos humanos con generados por distintos modelos.
+- Evaluacion de calidad en generadores de texto en noruego: sirve como metrica automatica para monitorear la tasa de texto sintetico en un dataset o en las respuestas de un sistema desplegado.
+- Filtrado de datos para entrenamiento de modelos nordicos: permite descartar ejemplos generados por IA al construir corpus para fine-tuning, siempre que el modelo se use dentro de las condiciones de la licencia.
+- Analisis forense de contenido digital: en auditorias de cuentas o comunicaciones, el clasificador puede aportar una senal preliminar sobre la autoria sintetica de mensajes en lengua nordica.
+- Construccion de baselines en papers de deteccion de texto: al tener un pipeline estandar y un backbone conocido, es facil de comparar con detectores multilingues genericos y con detectores especificos por idioma.
 
 ## Benchmarks y rendimiento
 
@@ -52,32 +52,37 @@ No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: al tratarse de un modelo basado en XLM-RoBERTa-base (aproximadamente 278 M de parámetros), se estima un consumo de entre 1 y 2 GB en precisión FP32 y menos de 1 GB en FP16 o cuantización de 8 bits. Esta estimación es orientativa, ya que no se han publicado mediciones oficiales.
-- GPU recomendadas: cualquier GPU consumer moderna (RTX 3060, RTX 4090) es suficiente para inferencia. Para despliegues de alto throughput se podrían usar A100 o H100, aunque el modelo es pequeño y no las requiere.
-- Cabe en GPU consumer: sí, en cualquier GPU con al menos 2 GB de VRAM, e incluso en CPU para cargas bajas.
-- Opciones de despliegue: al ser un modelo PyTorch con pesos safetensors, puede servirse con Hugging Face Transformers, Text Embeddings Inference (TEI) o convertirse a ONNX para inferencia optimizada. No se documenta compatibilidad con llama.cpp ni Ollama, al no ser un modelo GGUF.
-- Latencia y throughput estimados: no disponibles en la información proporcionada. Para un encoder de este tamaño, se esperan latencias de decenas de milisegundos por lote en GPU consumer, pero no hay datos oficiales.
+- VRAM estimada: no disponible en la ficha; por el tamano del repo (~0,1 GB) y por estar basado en un modelo "base", la inferencia en GPU consumer es viable (habitualmente por debajo de 2-4 GB en fp16 para modelos de esta familia, pero no consta dato oficial).
+- GPU recomendadas: no especificadas; un clasificador encoder de tamano base puede ejecutarse en una GPU consumer RTX 3060 / 4070 o superior con holgura, pero no hay mediciones publicadas.
+- Cabe en GPU consumer: si, segun el tamano del repo, aunque no se publica requisito oficial.
+- Opciones de despliegue: transformers + PyTorch (formato safetensors), y por tanto pipelines compatibles con TGI o inferencia embebida; no hay versiones GGUF publicadas para llama.cpp ni Ollama por parte del autor, aunque tecnicamente podria convertirse.
+- Latencia y throughput: no disponibles.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Idiomas | Licencia | Disponibilidad |
-|---|---|---|---|---|---|
-| artificiallouis/SYNTHSCAN-NO-v1 | No disponible (base ~278 M) | No disponible (base 512) | nb, nn | synthscan-research | Gated en Hugging Face |
-| FacebookAI/xlm-roberta-base | ~278 M | 512 | 100 idiomas | MIT | Pública |
-| Modelos de detección de IA multilingües (p. ej. basados en RoBERTa) | Variable | Variable | Variable | Variable | Variable |
+| Modelo | Parametros | Contexto | Idiomas | Licencia | Acceso | Rendimiento |
+|---|---|---|---|---|---|---|
+| SYNTHSCAN-NO-v1 | No disponible (base) | No disponible (base XLM-R = 512) | nb, nn | synthscan-research | Gated | No disponible |
+| Detectores multilingues genericos de texto IA (p. ej. basados en XLM-R o mDeBERTa) | Base | 512 | Multilingue | Variable | Abierto o gated | No disponible |
+| Detectores especificos en ingles (Grid detector, OpenAI detector, etc.) | Base | 512 | en | Variable | Abierto | No disponible |
+| Detectores especificos en nordico | No disponible | No disponible | nb, nn, sv, da | No disponible | No disponible | No disponible |
 
-No se dispone de información suficiente para establecer una comparativa cuantitativa con alternativas específicas de detección de texto generado por IA en noruego. El modelo base XLM-RoBERTa es la referencia arquitectónica más directa, pero no es un detector de IA por sí mismo. No se han identificado en la información proporcionada otros clasificadores comparables especializados en noruego.
+No se dispone de datos de rendimiento de ninguno de estos comparadores en la informacion proporcionada; la comparativa es, por tanto, estructural y no de metricas.
 
 ## Limitaciones y advertencias
 
-- Sesgos conocidos: no se documentan, pero al entrenarse sobre datos noruegos y heredar sesgos de XLM-RoBERTa, es probable que presente sesgos lingüísticos y culturales propios del corpus de entrenamiento.
-- Riesgo de alucinación: no aplica directamente al ser un clasificador, pero existe riesgo de falsos positivos y falsos negativos en la detección, especialmente en textos híbridos o editados.
-- Limitaciones de contexto o idioma: el modelo está orientado a noruego bokmål y nynorsk; su rendimiento fuera de estos idiomas no está documentado y probablemente sea deficiente.
-- Restricciones de licencia: la licencia "synthscan-research" es personalizada y el acceso está restringido (gated), por lo que el uso comercial puede estar limitado o requerir autorización explícita. Es imprescindible revisar los términos antes de cualquier despliegue en producción.
-- Caveats para producción: no se han publicado métricas de precisión, recall ni F1, lo que impide validar el rendimiento real. La ausencia de documentación sobre el dataset de entrenamiento dificulta evaluar la robustez frente a modelos generativos recientes. Además, el acceso gated añade fricción a la integración automatizada en pipelines.
-- El modelo tiene 0 descargas y 0 likes en el momento de la consulta, lo que sugiere que no ha sido validado por la comunidad.
+- El modelo esta marcado como `deprecated` en sus propios metadatos; no se recomienda su uso nuevo en produccion sin verificar si existe una version posterior.
+- Acceso restringido (gated): es necesario aceptar las condiciones de uso en Hugging Face antes de descargar los pesos.
+- La licencia `synthscan-research` es personalizada y limitada a investigacion; no se detallan en la ficha los terminos exactos, por lo que el uso comercial requiere revision legal y posible autorizacion expresa del autor.
+- No hay informacion sobre el dataset de entrenamiento, sesgos demograficos, de estilo o de tematica, ni sobre la tasa de falsos positivos y negativos; el riesgo de clasificar texto humano como IA (o viceversa) es dificil de cuantificar.
+- Un clasificador de texto IA puede verse afectado por cambios en los modelos generadores que han sido usados para crear los ejemplos negativos; si el entrenamiento se hizo con generadores desactualizados, la deteccion frente a LLM actuales puede degradarse.
+- Cobertura limitada a `nb` y `nn`: texto en ingles, sueco, danes o aleman puede clasificarse de forma no fiable aunque el backbone original sea multilingue.
+- El pipeline es `text-classification` con etiquetas propias del dominio; los umbrales para decidir "humano" frente a "IA" deben calibrarse en cada conjunto de datos.
+- Repositorio muy pequeno (~0,1 GB) y sin documentacion tecnica publicada en la ficha: no hay model card descrita, lo que complica la trazabilidad y el uso reproducible en investigacion.
+- Uso de este clasificador en moderacion automatica sin revision humana puede generar sanciones injustas si la tasa de falsos positivos no ha sido caracterizada.
 
 ## Enlaces
 
 - Hugging Face: https://huggingface.co/artificiallouis/SYNTHSCAN-NO-v1
 - Modelo base: https://huggingface.co/FacebookAI/xlm-roberta-base
+- Otros enlaces (paper, blog, repositorio, demo): no disponibles en la informacion proporcionada.

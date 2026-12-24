@@ -2,89 +2,91 @@
 
 ## Resumen
 
-Phi-2 es un modelo de lenguaje de tipo Transformer con 2.700 millones de parámetros (2.779.683.840 pesos según los metadatos del Hub), desarrollado originalmente por Microsoft Research. Se entrenó con las mismas fuentes de datos que Phi-1.5, ampliadas con textos sintéticos de NLP y contenido web filtrado por valor educativo y de seguridad. Su objetivo es ofrecer un modelo pequeño, abierto y sin restricciones de uso para que la comunidad investigadora pueda estudiar retos de seguridad como la toxicidad, los sesgos sociales y la controlabilidad.
+Phi-2 es un modelo de lenguajes transformer de 2.700 millones de parametros (2,78 mil millones segun los metadatos del Hub) desarrollado por Microsoft Research. Se entreno con las mismas fuentes de datos que Phi-1.5, ampliadas con textos sinteticos de NLP y webs filtradas por seguridad y valor educativo. Su objetivo es ofrecer a la comunidad investigadora un modelo pequeno y sin restricciones de uso para estudiar retos de seguridad como la toxicidad, los sesgos sociales y la controlabilidad.
 
-La ficha que nos ocupa corresponde a `ExclusiveMoviesOfficial/phi-2`, una réplica de los pesos de `microsoft/phi-2` (revisión `810d367871c1d460086d9f82db8696f2e0a0fcd0`) republicada por EXCLUSIVE MOVIES LTD. Según la propia model card, los 16 archivos compartidos con el repositorio original son idénticos byte a byte (verificado por sha256 el 9 de diciembre de 2026) y la organización no entrenó, ajustó ni evaluó el modelo. La licencia declarada es MIT, heredada de la model card de origen.
+El repositorio analizado, `ExclusiveMoviesOfficial/phi-2`, es una republicacion literal de los pesos de `microsoft/phi-2` en la revision `810d367871c1d460086d9f82db8696f2e0a0fcd0`, publicada por EXCLUSIVE MOVIES LTD. Segun su propia model card, los 16 archivos compartidos con el origen son identicos byte a byte (verificado por sha256 el 9 de diciembre de 2026) y nada fue entrenado, ajustado ni evaluado por esa organizacion.
 
-Es relevante ahora porque Phi-2 demostró que un modelo de menos de 3.000 millones de parámetros podía acercarse al estado del arte en razonamiento lógico, sentido común y comprensión del lenguaje entre modelos de menos de 13.000 millones, y porque su licencia permisiva y su reducido tamaño lo convierten en una opción práctica para experimentación en GPU de consumo.
+Su relevancia radica en que, con solo 2.700 millones de parametros, Phi-2 alcanzo un rendimiento cercano al estado del arte entre modelos de menos de 13.000 millones en pruebas de sentido comun, comprension del lenguaje y razonamiento logico, lo que lo convierte en una opcion atractiva para inferencia en GPU de consumo y para investigacion sobre alineacion en modelos pequenos.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer (decoder-only, estilo Phi) |
-| Parametros totales | 2.779.683.840 (2,7 B) |
-| Parametros activos | No aplica (no es MoE) |
-| Longitud de contexto | No disponible en la informacion proporcionada |
-| Tipos de cuantizacion | No disponible en la informacion proporcionada (los pesos se publican en safetensors; no se detallan variantes GGUF en este repositorio) |
-| Idiomas soportados | Ingles (en) |
-| Licencia | MIT |
-| Formato de pesos | safetensors (tamano del repo: 5,6 GB) |
+| Arquitectura | Transformer (decoder-only, segun la model card de origen) |
+| Parametros totales | 2.779.683.840 (2,7 mil millones) |
+| Parametros activos | no disponible (no es un modelo MoE) |
+| Longitud de contexto | no disponible en la informacion proporcionada |
+| Tipos de cuantizacion | no disponible en la informacion proporcionada (pesos en safetensors, presumiblemente FP16) |
+| Idiomas soportados | ingles (`en`) |
+| Licencia | MIT (segun el campo `license:` de la model card de origen) |
+| Formato de pesos | safetensors (repositorio de 5,6 GB con shards LFS) |
 
 ## Arquitectura y entrenamiento
 
-Phi-2 es un Transformer decoder-only de 2.700 millones de parámetros. Se entrenó con las mismas fuentes de datos que Phi-1.5, a las que se añadió una nueva fuente compuesta por textos sintéticos de NLP y sitios web filtrados por su valor educativo y de seguridad. La model card no detalla el número exacto de tokens de entrenamiento ni la composición porcentual del dataset.
+Phi-2 es un transformer decoder-only de 2.700 millones de parametros. Segun la model card original de Microsoft, se entreno con las mismas fuentes de datos que Phi-1.5, anadiendo una nueva fuente compuesta por textos sinteticos de NLP de diversa indole y sitios web filtrados por seguridad y valor educativo. No se proporcionan en la informacion disponible el numero de tokens de entrenamiento ni la composicion detallada del dataset.
 
-Un punto técnico destacable es que el modelo no se ajustó mediante aprendizaje por refuerzo con retroalimentación humana (RLHF): el propósito declarado es poner a disposición de la investigación un modelo pequeño sin restricciones para estudiar problemas de seguridad. La model card advierte de un problema conocido de desbordamiento de atención en FP16, que puede mitigarse activando o desactivando el autocast en la función `PhiAttention.forward()`. El modelo está integrado en `transformers` a partir de la versión 4.37.0; con versiones anteriores debe cargarse con `trust_remote_code=True`.
+El modelo no fue ajustado mediante RLHF (reinforcement learning from human feedback), una decision deliberada para ofrecer a la comunidad un modelo pequeno sin restricciones con el que explorar problemas de seguridad. La model card advierte de un problema conocido de desbordamiento de atencion con FP16, que puede mitigarse activando o desactivando autocast en `PhiAttention.forward()`. Se recomienda `transformers >= 4.37.0`; con versiones anteriores es necesario cargar el modelo con `trust_remote_code=True`.
 
 ## Capacidades
 
-- Generación de texto en inglés con formatos de pregunta-respuesta, chat y código.
-- Razonamiento lógico, sentido común y comprensión del lenguaje, evaluados por los autores en benchmarks de menos de 13.000 millones de parámetros.
-- Generación de código, con entrenamiento mayoritariamente orientado a Python según la model card.
-- Formato de chat de dos turnos (Alice/Bob) para conversaciones multi-turno.
-- Formato de instrucciones `Instruct: <prompt>\nOutput:` para respuestas más concisas.
-- No se documenta soporte de tool calling, function calling, agentes, visión, audio ni modo de razonamiento explícito.
+- Generacion de texto en ingles orientada a formatos de QA, chat y codigo.
+- Razonamiento logico, sentido comun y comprension del lenguaje, con rendimiento destacado para su tamano segun la model card de origen.
+- Generacion de codigo, con sesgo hacia Python (la mayoria de los datos de entrenamiento de codigo son de ese lenguaje).
+- Formatos de prompt documentados: QA directo, QA con `Instruct: <prompt>\nOutput:` y formato de dialogo tipo `Alice:`/`Bob:`.
+- No se documenta soporte de tool calling, function calling, agentes, vision, audio ni modo de razonamiento explicito en la informacion disponible.
+- Capacidades multilingues: limitadas al ingles segun el campo `language` del repositorio.
 
 ## Casos de uso
 
-- Prototipado de asistentes de preguntas y respuestas: el modelo responde de forma directa a preguntas independientes en formato QA, lo que permite montar un bot de consulta técnica o educativa con muy poca infraestructura.
-- Generación y autocompletado de código Python: dado un docstring o un comentario, Phi-2 completa la función; es adecuado para asistentes de IDE ligeros o para generar borradores de scripts que luego revisa un desarrollador.
-- Conversaciones de chat de dos turnos: el formato Alice/Bob permite simular diálogos multi-turno para experimentos de evaluación de diálogo o para demos de chatbot.
-- Investigación sobre seguridad y sesgos: al no estar ajustado con RLHF, el modelo sirve como banco de pruebas para estudiar toxicidad, sesgos sociales y controlabilidad, que es precisamente el uso declarado por los autores.
-- Educación y tutoría: su capacidad de razonamiento lógico y matemático dentro de un tamaño reducido lo hace útil para generar explicaciones paso a paso en entornos de aprendizaje.
-- Experimentación académica con recursos limitados: con 2,7 B de parámetros cabe en GPU de consumo, lo que facilita la reproducción de experimentos de fine-tuning o de evaluación sin clústeres grandes.
-- Generación de texto auxiliar en pipelines de NLP: resúmenes, reformulaciones o extracción de información en inglés dentro de flujos más amplios donde no se requiere un modelo de gran escala.
+- Generacion de codigo asistida en Python: el modelo completa funciones a partir de docstrings y comentarios, como muestra el ejemplo oficial de `print_prime(n)`, lo que lo hace util como autocompletado en editores y cuadernos.
+- Prototipado rapido de asistentes conversacionales en ingles: gracias al formato de dialogo `Alice:`/`Bob:` documentado, puede emplearse para iterar en el diseno de flujos de chat antes de pasar a modelos mayores.
+- Investigacion sobre seguridad y alineacion: al no tener RLHF y ser pequeno, es un banco de pruebas adecuado para estudiar reduccion de toxicidad, sesgos sociales y controlabilidad, que es precisamente el proposito declarado por Microsoft.
+- Generacion de respuestas QA con formato conciso: el formato `Instruct: ... Output:` permite obtener respuestas breves para sistemas de preguntas y respuestas de dominio general.
+- Educacion y tutoria en ingles: puede generar analogias y explicaciones (como el ejemplo de la analogia entre matematicas y un faro) para materiales didacticos que luego se revisan manualmente.
+- Evaluacion comparativa de tecnicas de cuantizacion e inferencia: su tamano de 2,7 mil millones de parametros lo hace manejable en GPU de consumo para experimentar con FP16, cuantizacion y latencias sin infraestructura de centro de datos.
+- Republicacion y archivado de pesos: el repositorio sirve como copia verificada byte a byte del modelo original, util para trazabilidad y preservacion de artefactos.
 
 ## Benchmarks y rendimiento
 
-La model card de origen afirma que Phi-2 alcanzó un rendimiento cercano al estado del arte entre modelos de menos de 13.000 millones de parámetros en benchmarks de sentido común, comprensión del lenguaje y razonamiento lógico, pero no se han publicado en la información disponible las tablas numéricas concretas (MMLU, HumanEval, GSM8K u otros) ni las comparaciones cuantitativas con modelos similares.
+No se han publicado resultados de benchmarks en la informacion disponible. La model card de origen solo afirma cualitativamente que Phi-2 mostro un rendimiento cercano al estado del arte entre modelos de menos de 13.000 millones de parametros en pruebas de sentido comun, comprension del lenguaje y razonamiento logico, sin cifras concretas verificables en esta ficha.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: los pesos en FP16 ocupan aproximadamente 5,6 GB (coherente con el tamaño del repositorio); en cuantizaciones de menor precisión el requisito baja, aunque no se detallan formatos cuantizados en este repositorio.
-- GPU recomendadas: cualquier GPU con al menos 8 GB de VRAM para FP16 con margen para el contexto; A100, H100 o RTX 4090 sobran para este tamaño.
-- Cabe en GPU de consumo: sí, en tarjetas de 8 GB o superiores (por ejemplo, RTX 3060 Ti, RTX 3070, RTX 4060 Ti) en FP16, y en tarjetas aún más modestas con cuantización.
-- Opciones de despliegue: `transformers` >= 4.37.0 es la vía documentada; el ecosistema habitual (vLLM, llama.cpp, Ollama, TGI) suele dar soporte a Phi-2, aunque este repositorio no lo documenta explícitamente.
-- Latencia y throughput estimados: no disponibles en la información proporcionada.
+- VRAM estimada para inferencia en FP16: aproximadamente 5,6 GB solo para los pesos (coherente con el tamano del repositorio), mas memoria para la cache KV durante la generacion.
+- Cabe en GPU de consumo: si, en tarjetas con 8 GB o mas de VRAM en FP16 (por ejemplo, RTX 3060 Ti, RTX 3070, RTX 4060 Ti, RTX 4070 y superiores); con cuantizacion de 4 bits cabe incluso en tarjetas de 6 GB, aunque los tipos de cuantizacion concretos no estan documentados en la informacion disponible.
+- GPU recomendadas para produccion: A100, H100 o L4 para servir a varios usuarios concurrentes; RTX 4090 para desarrollo e inferencia local de alta velocidad.
+- Opciones de despliegue: la model card documenta `transformers >= 4.37.0` con `AutoModelForCausalLM`; no se mencionan vLLM, llama.cpp, Ollama ni TGI en la informacion disponible, aunque el formato safetensors es compatible con los runners basados en transformers.
+- Latencia y throughput estimados: no disponibles en la informacion proporcionada.
+- Advertencia tecnica: activar o desactivar autocast en `PhiAttention.forward()` para evitar el desbordamiento de atencion en FP16 documentado.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Licencia | Disponibilidad |
-|---|---|---|---|---|
-| Phi-2 (este repo) | 2,7 B | No disponible | MIT | Hugging Face, safetensors |
-| Phi-1.5 | 1,3 B | No disponible | MIT (segun el repositorio original) | Hugging Face |
-| Gemma 2B | 2 B | No disponible en esta ficha | Terminos de Gemma | Hugging Face |
-| Qwen2.5 3B | 3 B | No disponible en esta ficha | Apache 2.0 (segun el modelo original) | Hugging Face |
+| Modelo | Parametros | Contexto | Rendimiento | Licencia | Disponibilidad |
+|---|---|---|---|---|---|
+| Phi-2 (este repositorio) | 2,7 mil millones | no disponible | Cercano al SOTA entre modelos de menos de 13 mil millones segun la model card de origen (sin cifras) | MIT | Hugging Face, copia verificada de `microsoft/phi-2` |
+| Phi-1.5 (mencionado en la model card) | no disponible | no disponible | Fuente de datos de entrenamiento de Phi-2 | no disponible | Hugging Face (`microsoft/phi-1.5`) |
+| Modelos de menos de 13 mil millones | no disponible | no disponible | Referencia comparativa citada por la model card de origen | no disponible | no disponible |
 
-Los datos de contexto y rendimiento de los modelos alternativos no se han verificado en la información proporcionada; la comparación se limita a tamaño, licencia y disponibilidad.
+No se dispone de datos numericos de modelos comparables en la informacion proporcionada; la unica comparacion disponible es la afirmacion cualitativa de la model card de origen frente a modelos de menos de 13.000 millones de parametros.
 
 ## Limitaciones y advertencias
 
-- Riesgo de alucinación: la model card advierte de que el modelo puede generar código y afirmaciones incorrectas; los resultados deben tratarse como sugerencias o puntos de partida, no como soluciones definitivas.
-- Alcance limitado en código: la mayor parte de los datos de entrenamiento de código es Python, por lo que el rendimiento en otros lenguajes es previsiblemente inferior.
-- Idioma: solo se declara inglés; no hay soporte multilingüe documentado.
-- Sin RLHF: al no haberse ajustado con retroalimentación humana, la controlabilidad y la alineación son limitadas, lo que aumenta el riesgo de respuestas tóxicas o sesgadas.
-- Uso en producción: los autores declaran explícitamente que la adopción directa en tareas de producción sin evaluación queda fuera del alcance del proyecto y que el modelo no se ha probado para aplicaciones de nivel producción.
-- Problema técnico conocido: desbordamiento de atención en FP16, que requiere gestionar el autocast en `PhiAttention.forward()`.
-- Licencia: MIT, permisiva para uso comercial, pero conviene verificar la procedencia de los pesos en esta réplica (idénticos byte a byte al original según la model card).
-- Este repositorio es una republicación no oficial: no ha sido entrenado, ajustado ni evaluado por la organización que lo aloja, y las afirmaciones de rendimiento son responsabilidad de los autores originales.
+- Riesgo de alucinacion: la model card advierte explicitamente de que el modelo puede generar codigo y afirmaciones incorrectas; los resultados deben tratarse como sugerencias o puntos de partida, no como soluciones definitivas.
+- Alcance limitado del codigo: la mayoria de los datos de entrenamiento de codigo son de Python, por lo que el rendimiento en otros lenguajes puede ser inferior.
+- Sin evaluacion para produccion: la model card indica que la adopcion directa en tareas de produccion sin evaluacion previa queda fuera del alcance del proyecto y que el modelo no se ha probado para garantizar un rendimiento adecuado en aplicaciones de produccion.
+- Sin RLHF: la ausencia de ajuste con retroalimentacion humana implica que la toxicidad, los sesgos y la controlabilidad no estan mitigados por defecto; es un modelo pensado para investigacion sobre esos problemas.
+- Idioma: solo ingles; no hay soporte documentado de castellano ni de otros idiomas.
+- Problema de atencion en FP16: desbordamiento de atencion conocido que requiere ajustar autocast en `PhiAttention.forward()`.
+- Compatibilidad de `transformers`: con versiones anteriores a 4.37.0 es necesario `trust_remote_code=True`.
+- Licencia: el campo del repositorio declara MIT, pero la model card enlaza la licencia del repositorio original de Microsoft; conviene verificar los terminos exactos en `microsoft/phi-2` antes de un uso comercial.
+- Este repositorio es una republicacion de terceros: no fue entrenado, ajustado ni evaluado por EXCLUSIVE MOVIES LTD.; las afirmaciones de entrenamiento y rendimiento son de los autores originales.
 
 ## Enlaces
 
 - Repositorio en Hugging Face: https://huggingface.co/ExclusiveMoviesOfficial/phi-2
-- Modelo original: https://huggingface.co/microsoft/phi-2
-- Licencia original: https://huggingface.co/microsoft/phi-2/resolve/main/LICENSE
-- Phi-1.5: https://huggingface.co/microsoft/phi-1.5
-- Procedencia archivo por archivo: https://huggingface.co/ExclusiveMoviesOfficial/phi-2/blob/main/MODEL_CARD_EXCLUSIVE_MOVIES.md
-- Código de `PhiAttention.forward()` en transformers: https://github.com/huggingface/transformers/blob/main/src/transformers/models/phi/modeling_phi.py#L306
+- Repositorio original: https://huggingface.co/microsoft/phi-2
+- Revision de origen de los pesos: 810d367871c1d460086d9f82db8696f2e0a0fcd0
+- Licencia enlazada por la model card: https://huggingface.co/microsoft/phi-2/resolve/main/LICENSE
+- Informe de procedencia archivo por archivo: https://huggingface.co/ExclusiveMoviesOfficial/phi-2/blob/main/MODEL_CARD_EXCLUSIVE_MOVIES.md
+- Modelo predecesor: https://huggingface.co/microsoft/phi-1.5
+- Codigo de `PhiAttention.forward()` en transformers: https://github.com/huggingface/transformers/blob/main/src/transformers/models/phi/modeling_phi.py#L306

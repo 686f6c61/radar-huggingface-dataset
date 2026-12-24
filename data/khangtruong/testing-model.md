@@ -2,98 +2,109 @@
 
 ## Resumen
 
-Testing-model es un modelo de segmentación de imágenes publicado en Hugging Face por el usuario KhangTruong, orientado a la detección y segmentación de imágenes generadas por IA (en particular, imágenes sintéticas producidas por modelos de difusión). El repositorio se etiqueta con el pipeline `image-segmentation`, la librería `sid-unet` y los tags `synthetic-image-detection` y `diffusion-detection`, lo que sitúa al modelo en la familia de detectores binarios o por píxel que tratan la imagen sintética como una región a localizar, no solo como una etiqueta global.
+Testing-model es un modelo de segmentación de imágenes orientado a la detección y localización de manipulación en imágenes, en particular imágenes sintéticas o generadas por difusión. Lo publica el usuario KhangTruong en Hugging Face bajo el identificador `KhangTruong/Testing-model`, con licencia Apache 2.0 y la librería `sid-unet`.
 
-La información publicada es muy escasa: la model card no describe la arquitectura interna, el número de parámetros, el dataset de entrenamiento ni el tokenizador (no aplica), y se limita a documentar el flujo de trabajo con las herramientas propias `sid-pull`, `sid-train` y `sid-push`, el esquema de checkpoints y el historial de versiones. El único dato cuantitativo de rendimiento es una mejor puntuación de validación de 0,6 obtenida en la época 1 de un total de 22 épocas de entrenamiento, lo que sugiere un proceso formativo corto o interrumpido y un ajuste todavía incompleto.
+El modelo se enmarca en la tarea de detección de imágenes falsas o manipuladas (tampering y detección de difusión), devolviendo una máscara de segmentación por píxel en lugar de una simple etiqueta binaria. La model card documenta una versión activa (`v1`) con una puntuación de validación de 0,6 en la época 1, tras 23 épocas totales de entrenamiento.
 
-Por su naturaleza, el modelo no procesa texto ni mantiene contexto conversacional: la fila de "longitud de contexto" no es aplicable. Su relevancia potencial está en el ámbito de la verificación de contenido y la lucha contra la desinformación visual, aunque el estado actual del artefacto (una única versión, métricas pobres y ausencia de documentación técnica) lo hace inadecuado para producción sin una reevaluación completa.
+Es relevante para desarrolladores e investigadores que necesitan evaluar rápidamente herramientas de análisis forense de imágenes y verificación de contenido sintético. No obstante, el repositorio presenta señales de ser un prototipo en pruebas: bajo número de descargas (14), cero likes y métricas globales modestas (IoU de 0,4397 y Dice/F1 de 0,4934 sobre 1660 muestras), con un rendimiento muy desigual entre subconjuntos del conjunto de evaluación.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | SID-UNet (familia U-Net, según la etiqueta `library_name: sid-unet`); detalles internos no disponibles |
+| Arquitectura | SID-UNet (red de segmentación tipo U-Net; el tarjet indica `sid-unet` y `pytorch`) |
 | Parametros totales | no disponible |
-| Parametros activos | no aplica (no se describe una arquitectura MoE) |
-| Longitud de contexto | no aplica (modelo de visión, no procesa secuencias de texto) |
-| Tipos de cuantizacion | no disponible; solo se publican checkpoints PyTorch (`.pt`), sin versiones GGUF, ONNX ni cuantizadas |
-| Idiomas soportados | no disponible (modelo de imagen; sin interfaz de texto) |
-| Licencia | Apache-2.0 |
-| Formato de pesos | PyTorch (`checkpoint_best.pt`, `checkpoint_latest.pt`, `checkpoint_periodic.pt`) con configuración en `config.yaml` y catálogo en `manifest.json` |
-| Tarea (pipeline) | `image-segmentation` (detección/segmentación de imágenes sintéticas y generadas por difusión) |
-| Entrada / salida | no disponible en detalle; por la tarea, se espera imagen de entrada y máscara/segmentación de salida |
-| Tamaño del repositorio | 5,8 GB (incluye checkpoints activos, archivo de versiones y reportes) |
-| Versiones publicadas | `v1` (activa), actualizada el 2026-10-28 |
-| Descargas / likes | 127 descargas, 0 likes |
-| Fecha de creación | 2026-10-06 |
+| Parametros activos | no disponible (no es un modelo MoE) |
+| Longitud de contexto | no disponible (modelo de visión, no de texto) |
+| Tipos de cuantizacion | no disponible |
+| Idiomas soportados | no disponible (modelo de visión, sin entrada de texto) |
+| Licencia | Apache 2.0 |
+| Formato de pesos | PyTorch (checkpoints `.pt`, según la model card) |
+
+Datos adicionales del repositorio: pipeline `image-segmentation`, tamaño del repositorio de 5,8 GB, creado el 2026-10-06 y actualizado el 2026-12-21.
 
 ## Arquitectura y entrenamiento
 
-La única información arquitectónica verificable es la etiqueta `sid-unet` y el uso de PyTorch, junto con una configuración de entrenamiento referenciada como `configs/experiments/diffusion_diff_minimized/default.yaml`. El nombre de esa configuración sugiere un experimento de detección de difusión con un diseño "minimizado", pero el repositorio no incluye la descripción de capas, el número de parámetros, la resolución de entrada, la función de pérdida ni el esquema de aumentado de datos. No hay información sobre si el modelo se inicializó desde pesos preentrenados ni sobre el backbone del encoder.
+La arquitectura declarada es SID-UNet, una red de segmentación de imágenes basada en U-Net con la librería personalizada `sid-unet`. La model card no detalla el número de parámetros, la profundidad de la red, los mecanismos de atención ni la composición exacta del dataset de entrenamiento; únicamente indica que el modelo se ha evaluado en tareas de detección de imágenes generadas por IA y segmentación de manipulación.
 
-En cuanto al entrenamiento, la model card indica 22 épocas totales y una mejor puntuación de validación de 0,6 registrada en la época 1, lo que implica que las 21 épocas restantes no superaron ese valor y que el checkpoint `checkpoint_best.pt` corresponde a un modelo muy poco entrenado. No se documenta el volumen de tokens (no aplica) ni el número de imágenes del dataset, su composición (proporción de imágenes reales frente a sintéticas, generadores incluidos, resolución) ni si se aplicaron técnicas de alineación como RLHF o DPO (no aplicables a esta tarea). Tampoco se describe ninguna innovación técnica destacable más allá del propio pipeline de herramientas `sid-*` para pull, entrenamiento y publicación de checkpoints.
+La versión activa (`v1`) se entrenó durante 23 épocas en total, con una mejor puntuación de validación de 0,6 alcanzada en la época 1. La model card menciona un checkpoint denominado `focal_v4_manifold_casia`, lo que sugiere el uso de una función de pérdida focal y entrenamiento sobre datos relacionados con CASIA, aunque no se confirma la composición completa del dataset ni si se emplearon técnicas de aumento de datos, RLHF u otras estrategias (no aplicables en un modelo de segmentación supervisada como este). No se reportan innovaciones técnicas adicionales como decodificación especulativa, atención lineal ni similares.
 
 ## Capacidades
 
-- Segmentación de imágenes orientada a localizar regiones generadas artificialmente, según la tarea declarada `image-segmentation` combinada con los tags `synthetic-image-detection` y `diffusion-detection`.
-- Detección de imágenes producidas por modelos de difusión (etiqueta `diffusion-detection`), presumiblemente a nivel de píxel o de región.
-- Flujo de trabajo reproducible de extremo a extremo mediante `sid-pull` (descarga de checkpoints por versión), `sid-train` (reanudación o fine-tuning desde `checkpoint_latest.pt`) y `sid-push` (publicación de nuevas versiones).
-- Versionado de artefactos con métricas asociadas por versión en `manifest.json` y reportes de evaluación en `reports/` (`training_curves.png`, `test_evaluation_report.json`).
-- Reanudación de entrenamiento con sobreescritura de hiperparámetros (por ejemplo, `--override training.epochs=40`).
-- No dispone de generación de texto, razonamiento, código, matemáticas, tool calling, capacidades de agente ni soporte multimodal de audio o vídeo.
+- Segmentación de imágenes a nivel de píxel mediante máscaras de salida.
+- Detección de manipulación de imágenes (tampering) y de imágenes sintéticas o generadas por difusión.
+- Evaluación sobre protocolos estándar de detección forense (por ejemplo, el protocolo `eval_mvss_v1_protocol`).
+- Capacidad de generalización cruzada mediante evaluación sobre múltiples subconjuntos (CASIA_V1, CASIA_V2, COCO_Inpaint, CocoGlide, Columbia_Gray, Coverage, HiFi_IFDL, IMD2020, IMD2020_RealLife, NIST16).
+- Entrada de imágenes y salida de mapas de segmentación; no es un modelo de generación de texto ni soporta tool calling, agentes ni razonamiento multi-paso.
+- No dispone de capacidades multilingües, de audio ni de modo de razonamiento (thinking mode).
 
 ## Casos de uso
 
-- Verificación de contenido en plataformas: dado que el modelo produce una segmentación y no solo una etiqueta, podría señalar qué zonas de una imagen publicada presentan artefactos compatibles con generación por difusión, lo que aporta evidencia visual al moderador humano. Requiere reentrenamiento previo, dado el bajo rendimiento actual.
-- Forense digital y peritaje: como herramienta auxiliar para triar grandes lotes de imágenes en una investigación y priorizar las que requieren análisis manual con técnicas de análisis de ruido o metadatos.
-- Filtrado en pipelines de curación de datasets: descartar imágenes sintéticas antes de entrenar un modelo de visión propio, usando la máscara de salida para decidir entre rechazo total o recorte de regiones contaminadas.
-- Investigación en detección de deepfakes visuales: servir de baseline reproducible para comparar nuevas propuestas, aprovechando que se publican checkpoints versionados y los reportes de evaluación por versión.
-- Integración en herramientas de publicación de contenidos: aviso automático al usuario cuando sube una imagen que el modelo considera sintética, con la región marcada como explicación.
-- Auditoría de datasets de terceros: comprobar la proporción de imágenes generadas en un corpus adquirido antes de usarlo en producción o en un artículo científico.
-- Fine-tuning sobre dominios específicos: reanudar el entrenamiento con `sid-train --resume checkpoints/checkpoint_latest.pt` sobre un dataset propio (por ejemplo, imágenes de un generador concreto) partiendo de los pesos publicados.
+- **Verificación de contenido en plataformas sociales**: el modelo puede generar máscaras para señalar regiones manipuladas en imágenes subidas por usuarios, permitiendo revisión humana de las zonas marcadas. La eficacia es alta en imágenes de tipo CASIA (IoU de 0,8429 en CASIA_V1 y 0,8979 en CASIA_V2), pero muy limitada en COCO_Inpaint.
+- **Análisis forense de medios**: útil como primera pasada para localizar ediciones en evidencias visuales, con precisión de píxel de 0,8707 y especificidad de 0,9261 en el conjunto agregado; sin embargo, la precisión (0,5166) exige confirmación humana.
+- **Detección de deepfakes o retoques en publicidad**: puede integrarse en pipelines de control editorial para detectar retoques o generaciones sintéticas antes de publicar, aunque con advertencias por su baja precisión en tipos de manipulación concretos.
+- **Investigación en detección de difusión**: el modelo y su protocolo de evaluación sirven como referencia reproducible para comparar algoritmos de segmentación forense sobre el dataset `Tampered-Images-Combined-Dataset-Fake`.
+- **Automatización de revisión de catálogos de imágenes**: segmentación previa para señalar posibles manipulaciones en imágenes de producto, como filtro complementario no excluyente.
+- **Validación de datasets de entrenamiento**: el modelo puede usarse para auditar conjuntos de imágenes y detectar muestras contaminadas con contenido sintético, si bien la alta tasa de falsos positivos o negativos en subconjuntos como COCO_Inpaint (IoU de 0,0188) limita su uso como filtro autónomo.
 
 ## Benchmarks y rendimiento
 
-Los únicos datos publicados en la información disponible son los del historial de versiones:
+Resultados de evaluación cruzada del checkpoint `focal_v4_manifold_casia` sobre `eval_mvss_v1_protocol` (dataset `KhangTruong/Tampered-Images-Combined-Dataset-Fake`, 1660 muestras):
 
-| Version | Best metric score | Best epoch | Epocas totales | Actualizado |
-|---|---|---|---|---|
-| `v1` | 0,6 | 1 | 22 | 2026-10-28 |
+| Metrica | Valor |
+|---|---|
+| Loss | 0,4813 |
+| IoU | 0,4397 (IC 95 %: 0,4200-0,4594) |
+| Dice / F1 | 0,4934 |
+| AUROC (a nivel de píxel) | 0,8113 |
+| Precision | 0,5166 |
+| Recall | 0,5661 |
+| Specificity | 0,9261 |
+| Pixel accuracy | 0,8707 |
 
-No se especifica qué métrica corresponde ese 0,6 (podría ser IoU, Dice, F1 o precisión equilibrada), ni se publican resultados de conjuntos de referencia estándar de detección de imágenes sintéticas. No se han publicado resultados de benchmarks en la información disponible.
+Desglose por subconjunto (IoU, Dice/F1, AUROC, Pixel Acc):
+
+| Sub-dataset | IoU | Dice/F1 | AUROC | Pixel Acc | Muestras |
+|---|---|---|---|---|---|
+| CASIA_V1 | 0,8429 | 0,8912 | 0,9847 | 0,9785 | 120 |
+| CASIA_V2 | 0,8979 | 0,9281 | 0,9927 | 0,9853 | 120 |
+| COCO_Inpaint | 0,0188 | 0,0332 | 0,5300 | 0,8859 | 120 |
+| CocoGlide | 0,4909 | 0,5728 | 0,8298 | 0,7955 | 120 |
+| Columbia_Gray | 0,9460 | 0,9603 | 0,9805 | 0,9775 | 120 |
+| Coverage | 0,6241 | 0,6970 | 0,9418 | 0,9290 | 100 |
+| HiFi_IFDL | 0,3882 | 0,4638 | 0,8227 | 0,7455 | 120 |
+| IMD2020 | 0,0506 | 0,0721 | 0,6622 | 0,8908 | 120 |
+| IMD2020_RealLife | 0,6181 | 0,7029 | 0,9830 | 0,9595 | 120 |
+| NIST16 | 0,5052 | 0,5735 | 0,8182 | 0,8668 | no disponible |
+
+No se incluyen comparaciones con otros modelos en la información disponible. Los mejores resultados se obtienen en Columbia_Gray y CASIA, mientras que COCO_Inpaint e IMD2020 muestran un rendimiento muy bajo.
 
 ## Requisitos de hardware
 
-- VRAM para inferencia: no disponible de forma directa. El repositorio ocupa 5,8 GB e incluye tres checkpoints activos más el archivo de versiones, por lo que el peso de un checkpoint individual sería presumiblemente de uno o dos gigabytes; a partir de ahí, una inferencia en FP32 necesitaría del orden de 4 a 8 GB de VRAM, y en FP16 aproximadamente la mitad. Esta cifra es una estimación derivada del tamaño del repositorio, no un dato publicado.
-- GPU recomendadas: no disponible. Cualquier GPU con al menos 8 GB de VRAM debería poder ejecutar la inferencia si la estimación anterior es correcta; para entrenamiento o fine-tuning conviene una GPU de 24 GB o superior (RTX 3090/4090, A5000, A100) por el estado del optimizador y los lotes de imágenes.
-- GPU de consumo: probablemente sí en modelos con 8-12 GB o más (RTX 3060 12 GB, RTX 4070, RTX 4090), sujeto a verificación empírica del consumo real.
-- Opciones de despliegue: al publicarse únicamente checkpoints `.pt` y depender de la librería `sid-unet` con las herramientas `sid-pull`/`sid-train`, el despliegue estándar es PyTorch nativo con esa librería. No hay artefactos GGUF, ONNX, TensorRT ni soporte declarado para vLLM, llama.cpp, Ollama o TGI (ninguna de estas herramientas aplica a segmentación de imágenes, salvo una conversión manual a ONNX/TensorRT).
+- El repositorio ocupa 5,8 GB, lo que sugiere checkpoints de tamaño considerable, pero no se especifican parámetros del modelo ni VRAM exacta necesaria.
+- Al ser un modelo PyTorch, se puede ejecutar en GPU mediante `torch.cuda`; se recomienda al menos una GPU con suficiente VRAM para cargar el checkpoint completo, no disponible con exactitud.
+- No se documenta si cabe en GPU de consumo (RTX 4090, etc.) ni configuraciones mínimas recomendadas.
+- No se confirman opciones de despliegue alternativas como vLLM, llama.cpp, Ollama o TGI; la librería asociada es `sid-unet`.
 - Latencia y throughput: no disponibles.
 
 ## Comparativa con modelos similares
 
-La información proporcionada no incluye datos de otros modelos de detección de imágenes sintéticas ni de segmentación con los que establecer una comparación cuantitativa. No se dispone de cifras de parámetros, contexto ni rendimiento de alternativas.
-
-| Modelo | Parametros | Contexto | Rendimiento | Licencia | Disponibilidad |
-|---|---|---|---|---|---|
-| KhangTruong/Testing-model | no disponible | no aplica | 0,6 (métrica sin especificar, época 1) | Apache-2.0 | Hugging Face, 127 descargas |
-| Alternativas de la categoría | no disponible | no aplica | no disponible | no disponible | no disponible |
+No se proporcionan datos de comparación con otros modelos de detección o segmentación de manipulación en la información disponible. Se pueden señalar alternativas genéricas de segmentación forense como MVSS-Net o ManTra-Net, pero no se dispone de sus métricas comparativas en esta ficha, por lo que la comparativa se considera no disponible.
 
 ## Limitaciones y advertencias
 
-- Rendimiento muy bajo según el propio autor: la mejor puntuación de validación es 0,6 y se alcanzó en la primera época de 22, lo que indica que el modelo no mejoró con el entrenamiento posterior. No es apto para uso en producción sin reentrenamiento.
-- Documentación insuficiente: se desconoce la arquitectura exacta, el número de parámetros, el dataset, la resolución de entrada, la métrica reportada y el procedimiento de evaluación, lo que impide reproducir o auditar los resultados.
-- Sesgos desconocidos: al no publicarse la composición del dataset, no puede evaluarse el sesgo hacia generadores concretos (por ejemplo, un único modelo de difusión), hacia determinadas resoluciones o hacia tipos de contenido específicos. Un detector entrenado con pocos generadores sufre degradación rápida ante generadores nuevos.
-- Riesgo elevado de falsos positivos y falsos negativos: con una puntuación de 0,6 y sin informe de evaluación accesible en la información disponible, no hay garantía de calibración. Un falso positivo en un contexto de moderación o peritaje puede tener consecuencias graves para el usuario final.
-- Generalización limitada esperable: los detectores de imágenes sintéticas basados en artefactos de baja frecuencia suelen degradarse cuando el generador aplica postprocesado, recompresión JPEG o cambios de resolución.
-- Sin soporte de texto ni multilingüe: no puede emplearse en tareas de NLP ni como componente de un agente conversacional.
-- Licencia Apache-2.0: permite uso comercial y modificación con obligación de conservar el aviso de licencia y el archivo NOTICE si existe; no hay cláusulas de uso aceptable adicionales declaradas, pero tampoco garantías por parte del autor.
-- Ausencia de mantenimiento verificable: 0 likes y 127 descargas, con una sola versión publicada; no hay evidencia de soporte, issues atendidos ni hoja de ruta.
-- Nombre del repositorio ("Testing-model") y naturaleza del artefacto sugieren un experimento de prueba más que un modelo destinado a distribución; conviene tratar los checkpoints como no validados.
+- Modelo de prototipo en pruebas: 14 descargas y 0 likes, con nombre genérico `Testing-model` y versión única de evaluación.
+- Rendimiento muy desigual: IoU de 0,0188 en COCO_Inpaint y 0,0506 en IMD2020 frente a más de 0,84 en CASIA, lo que indica una generalización pobre a ciertos tipos de manipulación.
+- Precisión y recall moderados (0,5166 y 0,5661), con una tasa considerable de falsos positivos y falsos negativos.
+- La puntuación de validación (0,6) se alcanzó en la época 1 del entrenamiento, lo que puede indicar sobreajuste o inestabilidad en épocas posteriores.
+- No hay información sobre sesgos del dataset ni sobre la composición de las imágenes de entrenamiento.
+- Aunque la licencia Apache 2.0 permite uso comercial, se recomienda validar exhaustivamente el modelo antes de desplegarlo en producción.
+- No se documentan requisitos de preprocesado, normalización de entrada ni formato de salida exacto, lo que complica su integración directa.
+- Ausencia de soporte multilingüe y de texto; su uso se restringe a entradas de imagen.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/KhangTruong/Testing-model
-- Perfil del autor: https://huggingface.co/KhangTruong
-- Ficha agregadora de terceros: https://free2aitools.com/model/khangtruong/testing-model
-- No se han encontrado en la búsqueda web papers, blogs tecnicos, repositorios de codigo ni demos adicionales asociados a este modelo.
+- Dataset de evaluación: KhangTruong/Tampered-Images-Combined-Dataset-Fake (referenciado en la model card; no se proporciona URL directa)
+- Checkpoint relacionado: KhangTruong/focal-v4-manifold-casia (referenciado en la model card; no se proporciona URL directa)
+- No se han encontrado papers, blogs, repositorios adicionales ni demos en la información disponible.

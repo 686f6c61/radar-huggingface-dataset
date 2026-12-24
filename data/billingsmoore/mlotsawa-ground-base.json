@@ -57,5 +57,11 @@
   "renamed_to": null,
   "renamed_at": null,
   "benchmarks": [],
-  "sources": []
+  "sources": [
+    {
+      "title": "Optimizing T5 for Lightweight Tibetan-English Translation",
+      "url": "https://www.researchsquare.com/article/rs-7409829/latest.pdf",
+      "snippet": "25.11.2025 ... The netuned T5-base model is available at: https://huggingface.co/billingsmoore/mlotsawa-ground-base. These models were chosen to balance ..."
+    }
+  ]
 }

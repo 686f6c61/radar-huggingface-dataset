@@ -1,113 +1,102 @@
 # roe-ai/difraud-deception-ensemble
 
 ## Resumen
+DIFrauD deception ensemble es un sistema de clasificación de texto desarrollado por Roe AI que determina si un texto es engañoso en siete dominios distintos: correos de phishing, ofertas de empleo fraudulentas, SMS spam, reseñas falsas de productos, noticias falsas, declaraciones políticas falsas y rumores falsos en Twitter. El sistema combina tres modelos afinados —Qwen3.5-9B, wps-decision-1 v1.1 (también de 9B) y RoBERTa-large— cuyas probabilidades se promedian con igual peso.
 
-DIFrauD deception ensemble es un sistema de clasificación de texto desarrollado por Roe AI que determina si un texto es engañoso en siete dominios distintos: correos de phishing, ofertas de empleo fraudulentas, spam por SMS, reseñas falsas de productos, noticias falsas, declaraciones políticas falsas y rumores falsos en Twitter. El sistema combina mediante media aritmética de probabilidades tres modelos ajustados con fine-tuning: Qwen3.5-9B, Kingsoft wps-decision-1 (también 9B) y RoBERTa-large (con tres semillas).
+El modelo alcanza un F1 medio de 0.865 sobre el conjunto de test de DIFrauD, superando el resultado publicado más alto que los autores conocen (PreXIA, LREC-COLING 2024, 0.8635), aunque la diferencia de 0.002 está dentro del intervalo de confianza bootstrap del 95 % (0.847–0.880), por lo que se trata de un empate estadístico. El conjunto de repositorio ocupa 58 GB en total, repartidos entre los seis checkpoints publicados (dos afinados de Qwen3.5-9B, uno de wps-decision-1 y tres semillas de RoBERTa-large) junto con el código de evaluación y entrenamiento.
 
-El ensemble alcanza un F1 medio de 0,8652 en el conjunto de test de DIFrauD, ligeramente por encima del mejor resultado publicado conocido (PreXIA, 0,8635). El repositorio ocupa 58 GB e incluye los seis checkpoints, las puntuaciones por fila, el código de evaluación y el código de entrenamiento, lo que permite reproducir el resultado completo. La licencia es Apache-2.0 y el modelo está orientado a inglés.
+El modelo es relevante porque demuestra que un ensamble de modelos heterogéneos con afinado ligero puede acercarse o igualar el estado del arte en detección de fraude textual, y publica todo el material necesario para reproducir la puntuación sin depender de GPU para verificar el número.
 
 ## Especificaciones tecnicas
-
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Ensemble de tres modelos: Qwen3.5-9B (transformer decoder), Kingsoft wps-decision-1 (transformer 9B) y RoBERTa-large (encoder bidireccional) |
-| Parametros totales | No disponible de forma agregada; componentes: 9B + 9B + ~355M por semilla de RoBERTa |
-| Parametros activos | No aplica (no es MoE) |
-| Longitud de contexto | 512 tokens para los miembros 9B; 2.048 tokens para la variante qwen-9b-jobs en job postings |
-| Tipos de cuantizacion | No disponible (pesos en bf16 para los 9B; safetensors) |
-| Idiomas soportados | Ingles (en) |
+| Arquitectura | Ensamble de tres modelos: Qwen3.5-9B (transformer decoder, MoE según base), wps-decision-1 v1.1 (9B) y RoBERTa-large (encoder bidireccional) |
+| Parametros totales | No disponible como cifra agregada; el repo pesa 58 GB e incluye 9B + 9B + ~355M (RoBERTa-large) |
+| Parametros activos | No disponible |
+| Longitud de contexto | 512 tokens para los miembros de 9B (corte según paper DIFrauD); 2.048 tokens en la variante `qwen-9b-jobs` para ofertas de empleo; no disponible para RoBERTa-large |
+| Tipos de cuantizacion | No disponible (los pesos se publican en safetensors bf16; cada 9B ocupa 18 GB) |
+| Idiomas soportados | Inglés (`en`) |
 | Licencia | Apache-2.0 |
-| Formato de pesos | safetensors (transformers) |
+| Formato de pesos | safetensors |
 
 ## Arquitectura y entrenamiento
+El ensamble promedia con igual peso las probabilidades de tres miembros, cada uno consultado en un formato propio. El miembro Qwen3.5-9B se consulta mediante plantilla de chat: el mensaje de sistema nombra el dominio y el usuario introduce el texto, y el modelo responde "yes" o "no" como primer token; la puntuación es la diferencia log P(yes) − log P(no) en un único forward pass, sin generación de texto. La variante `qwen-9b-jobs` es el mismo modelo entrenado una pasada adicional solo con ofertas fraudulentas de empleo y con 2.048 tokens de contexto, y responde únicamente para ese dominio. El miembro wps-decision-1 v1.1 emplea su formato de decisión (bloque `<state>` con el texto y pregunta con opciones A/B), con capas de atención completa bidireccional sobre el texto. RoBERTa-large se usa como clasificador de pares de frases (descripción del dominio + texto) y se afinaron tres semillas (`s42`, `s43`, `s44`) cuyas probabilidades se promedian en un único voto.
 
-El ensemble combina tres familias de modelos con historiales de entrenamiento diferentes. Los dos miembros de 9B (Qwen3.5-9B y wps-decision-1 v1.1) se ajustaron con LoRA sobre los 76.680 textos de entrenamiento de DIFrauD, con las ofertas de empleo fraudulentas repetidas 4 veces y los tuits 3 veces. Ambos responden en un único forward pass leyendo los logits de los tokens "yes" y "no" en la última posición, sin generar texto; la puntuación es log P(yes) − log P(no). El miembro wps-decision-1 emplea su formato de decisión propio con un bloque de estado y capas de atención completa que leen el bloque de texto en ambas direcciones.
-
-RoBERTa-large se ajustó completamente (full fine-tune) como clasificador de pares de frases (descripción del dominio más texto), con tres semillas cuyas probabilidades se promedian en un voto. La media final del ensemble es equiponderada y no tiene parámetros ajustados. La justificación de combinar modelos distintos es que cometen errores diferentes: los dos 9B comparten backbone pero tienen historiales distintos, y RoBERTa lee en ambas direcciones, lo que favorece textos cortos como tuits. En test, el ensemble mejora a qwen-9b solo sobre todo en reseñas de productos (+0,023) y declaraciones políticas (+0,010). Existe además una variante qwen-9b-jobs entrenada con una pasada adicional solo sobre ofertas de empleo fraudulentas, leyendo 2.048 tokens en lugar de 512, que solo responde para ese dominio.
+Todos los miembros se entrenaron sobre los 76.680 textos de entrenamiento de DIFrauD, replicando cuatro veces las ofertas de empleo fraudulentas y tres veces los tuits. Los modelos de 9B se ajustaron con LoRA; RoBERTa-large se afinó completo. La selección del ensamble se hizo únicamente sobre validación con una regla predefinida, y ninguna decisión se ajustó sobre el test. El propietario destaca que los errores de los miembros son distintos: RoBERTa aporta lectura bidireccional, útil en textos cortos como tuits, y el ensamble mejora sobre `qwen-9b` en reseñas de productos (+0.023) y declaraciones políticas (+0.010).
 
 ## Capacidades
-
-- Clasificación binaria de engaño (deceptivo / no deceptivo) con probabilidad calibrada.
-- Cobertura de siete dominios: phishing, job scams, SMS, product reviews, fake news, political statements y twitter rumours.
-- Procesamiento de textos en inglés de hasta 512 tokens (2.048 en la variante de job scams).
-- Salida estructurada con `p_deceptive` y decisión booleana `deceptive` (umbral 0,5).
-- Inferencia en un solo forward pass para los miembros 9B, sin generación de texto.
-- Procesamiento por lotes mediante `predict.py` con entrada JSONL.
-- No dispone de tool calling, capacidades de agente, visión, audio ni modo de razonamiento extendido.
+- Clasificación binaria de engaño (deceptivo / no deceptivo) en siete dominios: phishing, estafas de empleo, SMS, reseñas de productos, noticias falsas, declaraciones políticas y rumores en Twitter.
+- Salida probabilística (`p_deceptive`) y decisión binaria con umbral fijo de 0,5.
+- Inferencia en un único forward pass para los miembros de 9B: leen los logits de los tokens de respuesta sin generar texto.
+- Soporte de proceso por lotes vía `predict.py --input texts.jsonl --out predictions.jsonl`.
+- Modelo multimodal en cuanto a arquitectura (cada dominio se condiciona mediante prompt), pero sin capacidades de visión o audio.
+- No se documenta soporte de tool calling, agentes, razonamiento multi-paso ni modo de pensamiento.
+- Multilingüe: no; solo inglés.
 
 ## Casos de uso
-
-- Filtrado de correos de phishing en pasarelas de correo: el dominio `phishing` obtiene F1 de 0,990, por lo que el ensemble puede integrarse como clasificador previo a la entrega para marcar mensajes sospechosos con una probabilidad calibrada.
-- Moderación de spam en SMS: con F1 de 0,996 en el dominio `sms`, es adecuado para pasarelas de mensajería que necesitan filtrar spam y phishing por SMS antes de la entrega al usuario.
-- Detección de noticias falsas en plataformas editoriales: el dominio `fake_news` alcanza F1 de 0,995, lo que permite priorizar contenidos para revisión humana en flujos de verificación.
-- Control de reseñas falsas en marketplaces: con F1 de 0,757 en `product_reviews`, puede usarse como señal auxiliar en pipelines de confianza de vendedores, combinado con otras heurísticas.
-- Detección de ofertas de empleo fraudulentas en portales de empleo: el dominio `job_scams` obtiene F1 de 0,692, y la variante `qwen-9b-jobs` con contexto de 2.048 tokens está pensada específicamente para este caso, donde las ofertas suelen ser más largas.
-- Verificación de declaraciones políticas en redacciones o fact-checking: el dominio `political_statements` obtiene F1 de 0,796, útil como primera pasada para priorizar afirmaciones a verificar manualmente.
-- Monitorización de rumores en redes sociales: el dominio `twitter_rumours` obtiene F1 de 0,829, y el miembro RoBERTa bidireccional aporta especialmente en textos cortos como tuits.
-- Evaluación offline de datasets de fraude: el repositorio incluye puntuaciones por fila y código de reproducción, lo que permite auditar el rendimiento antes de desplegar en producción.
+- Filtrado de phishing en pasarelas de correo: el miembro RoBERTa y los 9B puntúan cada correo entrante y el ensamble produce una probabilidad de engaño; el dominio `phishing` alcanzó F1 0.990 en test, lo que lo hace adecuado como capa de pre-clasificación antes de reglas más costosas.
+- Moderación de reseñas de productos en marketplaces: el dominio `product_reviews` obtiene F1 0.757, la segunda puntuación más baja del conjunto; es el caso donde el ensamble aporta más sobre `qwen-9b` (+0.023), aunque conviene complementarlo con revisiones humanas por el margen de error.
+- Detección de ofertas de empleo fraudulentas en portales: la variante `qwen-9b-jobs` con 2.048 tokens permite leer descripciones largas; el dominio `job_scams` obtiene F1 0.692, el más bajo, por lo que debe usarse como señal de triaje y no como decisión automática.
+- Verificación de rumores y noticias en redes sociales: los dominios `twitter_rumours` (F1 0.829) y `fake_news` (F1 0.995) permiten puntuar publicaciones cortas y artículos, con RoBERTa aportando atención bidireccional específicamente útil en tuits.
+- Detección de spam y smishing en pasarelas de SMS: el dominio `sms` alcanza F1 0.996, el más alto del conjunto, lo que justifica su uso en filtros en tiempo real con umbral 0,5.
+- Análisis de declaraciones políticas y verificación factual: el dominio `political_statements` obtiene F1 0.796 y el ensamble mejora +0.010 sobre `qwen-9b` solo, lo que lo hace útil en redacciones de verificación como primera criba.
+- Despliegue ligero en entornos con poca GPU: usar solo las tres semillas de RoBERTa-large (4,3 GB, F1 medio 0.857) como alternativa al ensamble completo de 58 GB cuando el presupuesto de memoria sea limitado.
 
 ## Benchmarks y rendimiento
+Resultados en el split de test de DIFrauD, F1 binario sobre la clase deceptiva (umbral 0,5, sin ajuste en test):
 
-DIFrauD test split, F1 binario sobre la clase deceptiva por dominio (umbral 0,5, sin ajuste sobre test):
-
-| Dominio | Textos de test (deceptivos) | Este ensemble | PreXIA |
+| Dominio | Textos de test (deceptivos) | Este ensamble | PreXIA |
 |---|---|---|---|
-| Political statements | 1.250 (805) | 0,796 | 0,788 |
-| Fake news | 2.046 (883) | 0,995 | 0,988 |
-| Job scams | 1.430 (60) | 0,692 | 0,735 |
-| Product reviews | 2.098 (1.050) | 0,757 | 0,721 |
-| Phishing | 1.528 (608) | 0,990 | 0,990 |
-| Twitter rumours | 579 (197) | 0,829 | 0,851 |
-| SMS | 658 (128) | 0,996 | 0,972 |
-| **Media** | 9.589 | **0,8652** | 0,8635 |
+| Declaraciones políticas | 1.250 (805) | 0.796 | 0.788 |
+| Noticias falsas | 2.046 (883) | 0.995 | 0.988 |
+| Estafas de empleo | 1.430 (60) | 0.692 | 0.735 |
+| Reseñas de productos | 2.098 (1.050) | 0.757 | 0.721 |
+| Phishing | 1.528 (608) | 0.990 | 0.990 |
+| Rumores en Twitter | 579 (197) | 0.829 | 0.851 |
+| SMS | 658 (128) | 0.996 | 0.972 |
+| Media | 9.589 | 0.8652 | 0.8635 |
 
-Rendimiento de cada miembro por separado en el mismo test:
+Rendimiento de cada miembro sobre el mismo test:
 
-| Sistema | F1 medio | Tamano |
+| Sistema | F1 medio | Tamaño |
 |---|---|---|
-| Qwen3.5-9B fine-tune (`qwen-9b`) | 0,858 | 18 GB |
-| wps-decision-1 fine-tune (`wps-9b`) | 0,852 | 18 GB |
-| RoBERTa-large, media de tres semillas | 0,857 | 4,3 GB |
-| **El ensemble** | **0,865** | 58 GB |
+| Afinado de Qwen3.5-9B (`qwen-9b`) | 0.858 | 18 GB |
+| Afinado de wps-decision-1 (`wps-9b`) | 0.852 | 18 GB |
+| RoBERTa-large (media de tres semillas) | 0.857 | 4,3 GB |
+| El ensamble | 0.865 | 58 GB |
 
-El intervalo de confianza bootstrap al 95 % de la puntuación del ensemble es 0,847–0,880. El autor advierte que las etiquetas de test de DIFrauD son públicas y no existe leaderboard, por lo que cada trabajo reporta su propia puntuación; en el proyecto se evaluaron cuatro sistemas distintos sobre test (0,848, 0,852, 0,858 y 0,865), de modo que la diferencia de 0,002 frente a PreXIA debe tratarse como ruido.
+El intervalo de confianza bootstrap al 95 % de la puntuación del ensamble es 0.847–0.880, por lo que la diferencia con PreXIA (0.8635) no es significativa. Los propios autores advierten que se puntuaron más de una docena de sistemas sobre test a lo largo del proyecto (0.848, 0.852, 0.858 y 0.865 en las últimas cuatro versiones), y que las etiquetas de test de DIFrauD son públicas sin leaderboard.
 
 ## Requisitos de hardware
-
-- VRAM para los miembros 9B: 18 GB por miembro en bf16 (pesos). El script `predict.py` carga un miembro cada vez, puntúa todos los textos, lo libera y pasa al siguiente, por lo que el pico de VRAM corresponde a un solo miembro 9B más los buffers de activación.
-- RoBERTa-large: 4,3 GB para las tres semillas, ejecutable en GPU consumer.
-- GPU recomendadas: el autor probó el pipeline en una NVIDIA H100 80 GB. En GPUs menores, reducir `--batch-tokens`.
-- Opción ligera: las tres semillas de RoBERTa solas alcanzan F1 de 0,857 con una décima parte del tamano (4,3 GB), lo que permite despliegue en GPUs consumer como RTX 4090 o incluso inferencia en CPU.
-- Despliegue: el repositorio usa `transformers` y un script `predict.py` propio; no se documentan integraciones con vLLM, llama.cpp, Ollama ni TGI.
-- Latencia y throughput: no disponibles en la información proporcionada.
+- VRAM estimada para inferencia: cada miembro de 9B necesita 18 GB en bf16 (36 GB en total para los dos); RoBERTa-large ronda 4,3 GB entre las tres semillas. `predict.py` carga un miembro cada vez, puntúa todos los textos y libera la memoria antes de cargar el siguiente, por lo que el pico es de 18 GB más el coste del lote.
+- GPU recomendadas: NVIDIA H100 80 GB es la configuración sobre la que los autores probaron `predict.py`.
+- Cabe en GPU de consumo: no se confirma en la información proporcionada; con `--batch-tokens` reducido podría intentarse en GPUs de 24 GB para un miembro de 9B, pero el propietario no lo documenta. El subconjunto RoBERTa (4,3 GB) sí es viable en GPUs de consumo.
+- Opciones de despliegue: el script `predict.py` incluido; no se documentan integraciones con vLLM, llama.cpp, Ollama ni TGI. El pipeline de Hugging Face es `text-classification` y el repo está marcado `endpoints_compatible`.
+- Latencia y throughput: no disponible. Cada miembro de 9B responde en un único forward pass sin generación, lo que reduce el coste frente a modelos generativos.
 
 ## Comparativa con modelos similares
-
-| Modelo | Parametros | Contexto | F1 medio DIFrauD | Licencia | Disponibilidad |
+| Modelo | Parámetros | Contexto | F1 medio en DIFrauD | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| DIFrauD deception ensemble (este) | 9B + 9B + 3×RoBERTa-large | 512 (2.048 en job scams) | 0,865 | Apache-2.0 | Hugging Face, 58 GB |
-| PreXIA (LREC-COLING 2024) | No disponible | No disponible | 0,8635 | No disponible | Publicación académica |
-| qwen-9b (miembro del ensemble) | 9B | 512 | 0,858 | Apache-2.0 (hereda) | Incluido en el repo |
-| RoBERTa-large (3 semillas) | ~355M × 3 | 512 | 0,857 | Apache-2.0 (hereda) | Incluido en el repo |
+| DIFrauD deception ensemble (este) | 9B + 9B + RoBERTa-large (58 GB) | 512 tokens (2.048 en `qwen-9b-jobs`) | 0.865 | Apache-2.0 | Hugging Face, código y pesos publicados |
+| PreXIA (LREC-COLING 2024) | No disponible | No disponible | 0.8635 | No disponible | Publicación, sin pesos publicados en la información disponible |
+| Solo RoBERTa-large (tres semillas) | ~355M (4,3 GB) | No disponible | 0.857 | Apache-2.0 (base) | Incluido en el repo |
+| Solo Qwen3.5-9B afinado | 9B (18 GB) | 512/2.048 tokens | 0.858 | Apache-2.0 (base) | Incluido en el repo |
+| Solo wps-decision-1 afinado | 9B (18 GB) | 512 tokens | 0.852 | No disponible | Incluido en el repo |
 
 ## Limitaciones y advertencias
-
-- Solo soporta inglés; no hay evaluación en otros idiomas.
-- El dominio `job_scams` es el más débil (F1 0,692) y tiene un desbalance severo (60 deceptivos de 1.430 textos); para producción en ese dominio conviene usar la variante `qwen-9b-jobs` con contexto de 2.048 tokens.
-- El conjunto de test de DIFrauD es público y sin leaderboard; la comparación con PreXIA no es estadísticamente significativa (diferencia de 0,002 dentro del intervalo bootstrap).
-- El ensemble completo requiere 58 GB de disco y ~18 GB de VRAM en el pico por miembro; no es viable en GPUs consumer para la versión completa, solo para el subconjunto RoBERTa.
-- Los miembros 9B truncan los textos a 512 tokens, lo que puede perder información en documentos largos (excepto en la variante de job scams).
-- El umbral de decisión es fijo en 0,5; no se documenta calibración específica para cada dominio.
-- Riesgo de alucinación no aplica directamente al ser un clasificador binario, pero sí existe riesgo de falsos positivos y negativos según el dominio.
-- No se documentan sesgos demográficos ni análisis de equidad.
-- La licencia Apache-2.0 permite uso comercial, pero los modelos base (Qwen3.5-9B, wps-decision-1, RoBERTa-large) tienen sus propias licencias que deben respetarse.
+- La comparación con PreXIA no es concluyente: la diferencia media (0.8652 frente a 0.8635) cae dentro del intervalo bootstrap del 95 % (0.847–0.880).
+- Riesgo de sobreajuste a las etiquetas públicas de test: los autores reconocen haber puntuado más de una docena de sistemas sobre test; las etiquetas son abiertas y no hay leaderboard.
+- Dominios con rendimiento bajo: estafas de empleo (F1 0.692), reseñas de productos (0.757) y declaraciones políticas (0.796) muestran un margen de error considerable; no deben automatizarse decisiones de alto impacto solo con este modelo.
+- Fuertemente desbalance de clases en varios dominios (por ejemplo, 60 deceptivos de 1.430 en estafas de empleo), lo que limita la fiabilidad del F1 en clases minoritarias.
+- Solo inglés: no hay datos de rendimiento en español ni en otros idiomas.
+- El corte a 512 tokens descarta el resto del texto; solo la variante `qwen-9b-jobs` amplía a 2.048 tokens y se limita al dominio de ofertas de empleo.
+- El repositorio pesa 58 GB, lo que complica su despliegue en entornos con almacenamiento o ancho de banda limitados.
+- No hay cuantizaciones publicadas (GGUF, AWQ, GPTQ) ni integración prevista con servidores de inferencia de alto rendimiento.
+- No se documentan mecanismos de tool calling, agentes ni modo de pensamiento; el uso es estrictamente de clasificación.
+- Las licencias de los modelos base (Qwen3.5-9B y wps-decision-1) deben verificarse antes de uso comercial; el propietario indica que base y datos se acreditan en la sección de licencia del repositorio, no en el extracto disponible.
 
 ## Enlaces
-
 - Modelo en Hugging Face: https://huggingface.co/roe-ai/difraud-deception-ensemble
-- Dataset DIFrauD: https://huggingface.co/datasets/difraud/difraud
-- Roe AI: https://roe-ai.com
-- Sous (entrenamiento con decisiones del equipo): https://www.roe-ai.com/build
-- Modelo base Qwen3.5-9B: https://huggingface.co/Qwen/Qwen3.5-9B
-- Modelo base wps-decision-1: https://huggingface.co/Kingsoft-Office/wps-decision-1
-- Modelo base RoBERTa-large: https://huggingface.co/FacebookAI/roberta-large
+- Conjunto de datos DIFrauD: https://huggingface.co/datasets/difraud/difraud
+- Sitio de Roe AI: https://roe-ai.com
+- Plataforma Sous (entrenar modelos propios): https://www.roe-ai.com/build

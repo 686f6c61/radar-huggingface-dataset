@@ -2,49 +2,49 @@
 
 ## Resumen
 
-Neurobrix/Z-Image-Turbo-nbx es una adaptacion del modelo de generacion de imagenes Tongyi-MAI/Z-Image-Turbo, publicada por el proyecto Neurobrix con el objetivo de habilitar inferencia local mediante un backend propio basado en Triton. Se trata de un fine-tune del modelo original de Tongyi-MAI (Alibaba) orientado a text-to-image, empaquetado con la libreria `neurobrix` y sus kernels Triton asociados, lo que lo diferencia de las distribuciones estandar en formato diffusers o safetensors convencionales.
+Z-Image-Turbo-nbx es una distribucion optimizada del modelo de generacion de imagenes Z-Image-Turbo, desarrollado originalmente por Tongyi-MAI (grupo de investigacion de Alibaba/Tongyi). Neurobrix publica este repositorio como un empaquetado especifico orientado a inferencia local acelerada con Triton, con pesos y utilidades adaptadas para ejecutarse sin depender de servicios en la nube.
 
-El modelo hereda la arquitectura y las capacidades del Z-Image-Turbo original, pero la informacion disponible en la model card no detalla parametros, longitud de contexto, composicion del dataset ni resultados de benchmarks. El repositorio ocupa 98,6 GB, lo que sugiere pesos en precision alta (posiblemente fp32 o multiples variantes) y una huella de almacenamiento considerable para un modelo de difusion.
+El modelo pertenece a la categoria text-to-image y su proposito es convertir descripciones textuales en imagenes. La version nbx no es un entrenamiento nuevo, sino un fine-tune o reformateo del checkpoint base Tongyi-MAI/Z-Image-Turbo, segun los metadatos de la model card (base_model y base_model:finetune). El repositorio pesa 131,5 GB, lo que indica que incluye pesos en precision alta y probablemente varias variantes o artefactos adicionales.
 
-Su relevancia actual radica en la propuesta de ejecucion local con aceleracion Triton, un enfoque poco comun en modelos de difusion de gran tamano, y en su licencia Apache 2.0, que facilita el uso comercial siempre que se respeten las condiciones del modelo base. El acceso esta restringido (gated), por lo que es necesario aceptar las condiciones en Hugging Face antes de descargarlo.
+Es relevante porque combina una licencia permisiva (Apache 2.0) con soporte de inferencia local via Triton, un stack de compilacion de kernels GPU que puede reducir la latencia frente a implementaciones en PyTorch puro. El acceso es restringido (gated), por lo que es necesario aceptar las condiciones en Hugging Face antes de descargar los pesos.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | No disponible (modelo de difusion text-to-image, base Tongyi-MAI/Z-Image-Turbo) |
-| Parametros totales | No disponible |
-| Parametros activos | No aplica (no se indica que sea MoE) |
-| Longitud de contexto | No disponible |
-| Tipos de cuantizacion | No disponible |
-| Idiomas soportados | No disponible |
+| Arquitectura | no disponible (modelo de difusion text-to-image; detalles no publicados en la informacion disponible) |
+| Parametros totales | no disponible |
+| Parametros activos | no aplica (no consta que sea MoE) |
+| Longitud de contexto | no disponible |
+| Tipos de cuantizacion | no disponible |
+| Idiomas soportados | no disponible |
 | Licencia | Apache 2.0 |
-| Formato de pesos | No disponible (repositorio de 98,6 GB, libreria `neurobrix`) |
+| Formato de pesos | no disponible (repo de 131,5 GB; formato concreto no especificado) |
 
 ## Arquitectura y entrenamiento
 
-La informacion proporcionada no describe la arquitectura interna del modelo. Por los tags (`text-to-image`, `base_model:Tongyi-MAI/Z-Image-Turbo`, `base_model:finetune`) se deduce que es un modelo de difusion para generacion de imagenes a partir de texto, obtenido mediante fine-tuning del Z-Image-Turbo de Tongyi-MAI. El tag `triton` y la libreria `neurobrix` indican que la distribucion incluye kernels Triton para ejecutar la inferencia localmente, presumiblemente optimizando operaciones de atencion y convolucion del UNet o del transformer de difusion.
+La informacion disponible no detalla la arquitectura interna mas alla de su clasificacion como modelo text-to-image y su relacion con el checkpoint base Tongyi-MAI/Z-Image-Turbo. Los tags indican una variante orientada a inferencia local con kernels Triton, lo que sugiere que el repositorio incorpora codigo y pesos preparados para ejecucion optimizada en GPU.
 
-No se dispone de datos sobre el numero de tokens de entrenamiento, la composicion del dataset, el uso de tecnicas como RLHF o DPO (poco habituales en difusion) ni innovaciones concretas como decodificacion especulativa o atencion lineal. Tampoco se especifica si el fine-tune modifica el modelo completo o solo componentes como el text encoder o el scheduler.
+No se han publicado en la informacion proporcionada datos sobre el numero de tokens de entrenamiento, la composicion del dataset, el uso de RLHF/DPO ni innovaciones tecnicas especificas del entrenamiento. Cualquier afirmacion sobre estos aspectos requeriria consultar la model card original de Tongyi-MAI/Z-Image-Turbo.
 
 ## Capacidades
 
-- Generacion de imagenes a partir de prompts de texto (pipeline `text-to-image`).
-- Inferencia local con backend Triton a traves de la libreria `neurobrix`.
-- Fine-tune sobre Z-Image-Turbo, por lo que hereda las capacidades del modelo base en cuanto a fidelidad al prompt y estilos visuales.
-- Soporte de tool calling, agentes, razonamiento multi-paso, vision de entrada o audio: no disponible (no es un modelo de lenguaje, es un generador de imagenes).
-- Capacidades multilingues: no disponible; no se especifican idiomas para los prompts.
-- Modo thinking o etiquetas think: no aplica.
+- Generacion de imagenes a partir de texto (pipeline text-to-image).
+- Inferencia local acelerada mediante Triton, segun los tags del repositorio.
+- Integracion con la libreria `neurobrix`, indicada como libreria principal del modelo.
+- Compatibilidad con el ecosistema de Hugging Face para descarga y gestion de pesos.
+- Fine-tune derivado de Tongyi-MAI/Z-Image-Turbo, por lo que hereda las capacidades del modelo base en la medida en que este las conserve.
+- No consta soporte de tool calling, agentes, vision de entrada, audio ni modo de razonamiento explicito en la informacion disponible.
 
 ## Casos de uso
 
-- Generacion de ilustraciones para articulos tecnicos y documentacion: el modelo puede producir imagenes a partir de descripciones textuales, integrandose en pipelines de publicacion que necesiten material visual bajo licencia Apache 2.0.
-- Prototipado de conceptos de diseno: equipos de producto pueden generar variaciones rapidas de mockups o escenas a partir de prompts, ejecutando la inferencia en local con Triton para evitar costes de API.
-- Creacion de assets para videojuegos indie: generacion de texturas, fondos o sprites conceptuales en un entorno local controlado, aprovechando la licencia permisiva.
-- Generacion de imagenes para marketing y redes sociales: produccion de banners y creatividades a partir de briefs textuales, con la ventaja de no depender de servicios en la nube.
-- Investigacion en difusion: el paquete `neurobrix` con kernels Triton permite estudiar y modificar el pipeline de inferencia, util para experimentos academicos sobre optimizacion de modelos de difusion.
-- Educacion y demostraciones: al ser un modelo gated con licencia Apache 2.0, puede usarse en talleres y cursos para ensenar generacion de imagenes con modelos open source sin restricciones comerciales.
-- Fine-tuning adicional: al estar basado en Z-Image-Turbo y distribuirse con la libreria neurobrix, sirve como punto de partida para adaptaciones a dominios especificos (estilo artistico, producto, etc.).
+- Generacion de ilustraciones para prototipos de producto: el modelo permite obtener imagenes a partir de prompts descriptivos en local, sin enviar datos a APIs externas, lo que resulta util en equipos con requisitos de privacidad.
+- Creacion de assets para videojuegos y apps moviles: al ejecutarse con Triton sobre GPU local, se puede integrar en pipelines de generacion por lotes de sprites, fondos o iconos.
+- Diseno conceptual en estudios creativos: los equipos pueden iterar prompts rapidamente en estaciones de trabajo con GPU, reduciendo el coste por imagen frente a servicios de pago.
+- Generacion de imagenes para marketing y redes sociales: el empaquetado local facilita la automatizacion de campanas con control total sobre los datos y los prompts.
+- Investigacion en modelos de difusion: al estar bajo Apache 2.0 y con pesos accesibles tras aceptar la licencia, sirve como base para experimentos de fine-tuning o comparativas de rendimiento con kernels Triton.
+- Prototipado de interfaces de generacion de imagen: desarrolladores que construyen wrappers o apps pueden usar el modelo como backend local para pruebas de UX antes de escalar a infraestructura mayor.
+- Evaluacion de rendimiento en hardware propio: el tag `triton` y `local-inference` sugiere que el repositorio esta pensado para medir throughput y latencia en GPUs concretas.
 
 ## Benchmarks y rendimiento
 
@@ -52,33 +52,37 @@ No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible. El repositorio ocupa 98,6 GB, lo que sugiere que los pesos en precision completa requieren al menos esa cantidad de memoria o descarga; la VRAM real dependera de la precision y del pipeline de difusion.
-- GPU recomendadas: no disponible. Por el tamano del repo, es probable que se necesiten GPUs de datacenter (A100 80 GB, H100) o configuraciones multi-GPU, pero no se confirma en la informacion.
-- Cabe en consumer GPU: no disponible; el tamano del repositorio hace improbable que quepa en una RTX 4090 (24 GB) sin cuantizacion o descarga selectiva de componentes.
-- Opciones de despliegue: libreria `neurobrix` con backend Triton; no se mencionan vLLM, llama.cpp, Ollama ni TGI (no aplican a modelos de difusion).
+- El repositorio ocupa 131,5 GB, por lo que el espacio en disco necesario para descargar y desempaquetar los pesos es considerable; conviene reservar margen adicional para cache y checkpoints.
+- VRAM estimada para inferencia: no disponible. El tamano del repo no permite inferir directamente la VRAM, ya que puede contener varias precisiones o artefactos.
+- GPU recomendadas: no disponible en la informacion proporcionada. El uso de Triton sugiere GPUs NVIDIA con soporte de kernels compilados, pero no se especifican modelos concretos (A100, H100, RTX 4090, etc.).
+- Compatibilidad con GPU de consumo: no disponible.
+- Opciones de despliegue: la libreria indicada es `neurobrix`; no consta soporte explicito de vLLM, llama.cpp, Ollama ni TGI, que ademas estan orientados a modelos de lenguaje y no a difusion text-to-image.
 - Latencia y throughput estimados: no disponible.
 
 ## Comparativa con modelos similares
 
 | Modelo | Parametros | Contexto | Rendimiento | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| Neurobrix/Z-Image-Turbo-nbx | No disponible | No disponible | No disponible | Apache 2.0 | Gated en Hugging Face |
-| Tongyi-MAI/Z-Image-Turbo | No disponible | No disponible | No disponible | No disponible en la informacion | Hugging Face (modelo base) |
-| Otros modelos text-to-image open source (p. ej. SDXL, FLUX) | No disponible en la informacion proporcionada | No aplica | No disponible | Variables | Publicos |
+| Neurobrix/Z-Image-Turbo-nbx | no disponible | no disponible | no disponible | Apache 2.0 | Gated en Hugging Face |
+| Tongyi-MAI/Z-Image-Turbo (base) | no disponible | no disponible | no disponible | no disponible en esta ficha | Hugging Face |
+| Otros modelos text-to-image comparables | no disponible | no disponible | no disponible | no disponible | no disponible |
 
-La comparativa detallada no es posible con la informacion disponible; solo se confirma que el modelo deriva de Tongyi-MAI/Z-Image-Turbo y que comparte su licencia Apache 2.0.
+No se dispone de datos suficientes en la informacion proporcionada para establecer una comparativa cuantitativa con alternativas de la misma categoria.
 
 ## Limitaciones y advertencias
 
-- Sesgos conocidos: no disponibles; al ser un modelo de difusion, puede heredar sesgos del dataset de entrenamiento del modelo base, pero no se documentan.
-- Riesgo de alucinacion visual: los modelos text-to-image pueden generar contenido incoherente o no solicitado; no se aportan metricas de fidelidad al prompt.
-- Limitaciones de contexto o idioma: no se especifican idiomas soportados para los prompts ni limites de longitud.
-- Restricciones de licencia: Apache 2.0 permite uso comercial, pero el acceso es gated y puede estar sujeto a condiciones adicionales del modelo base Tongyi-MAI/Z-Image-Turbo que no se detallan.
-- Caveats para produccion: el repositorio de 98,6 GB y la dependencia de la libreria `neurobrix` (poco extendida) implican un coste de almacenamiento y una cadena de herramientas menos madura que diffusers; no hay benchmarks publicados que avalen el rendimiento en produccion.
-- La informacion de la model card es muy escasa: faltan parametros, arquitectura, datos de entrenamiento y requisitos de hardware, lo que dificulta la evaluacion tecnica rigurosa.
+- El acceso es restringido (gated): es obligatorio aceptar las condiciones en Hugging Face antes de descargar los pesos, lo que puede retrasar flujos automatizados de CI/CD.
+- El repositorio pesa 131,5 GB, lo que implica requisitos altos de almacenamiento y ancho de banda.
+- No se especifican los idiomas soportados para los prompts; los metadatos indican "no disponibles".
+- No hay informacion publicada sobre sesgos, tasas de alucinacion visual ni calidad en dominios concretos (texto en imagenes, rostros, escenas complejas).
+- La licencia Apache 2.0 es permisiva para uso comercial, pero al ser un modelo derivado conviene revisar tambien las condiciones del modelo base Tongyi-MAI/Z-Image-Turbo por si imponen restricciones adicionales.
+- No se documentan requisitos minimos de GPU, versiones de Triton ni dependencias de la libreria `neurobrix`, lo que incrementa el riesgo de problemas de reproducibilidad en produccion.
+- El modelo tiene 702 descargas y 0 likes en el momento de la consulta, lo que indica una adopcion todavia baja y poca validacion comunitaria.
+- No se han publicado benchmarks, por lo que no es posible verificar afirmaciones de rendimiento frente a alternativas.
 
 ## Enlaces
 
 - Hugging Face: https://huggingface.co/Neurobrix/Z-Image-Turbo-nbx
 - Modelo base: https://huggingface.co/Tongyi-MAI/Z-Image-Turbo
-- No se han encontrado otros enlaces (papers, blogs, repos, demos) en la informacion proporcionada.
+- Repositorio de la libreria `neurobrix`: no disponible en la informacion proporcionada
+- Paper, blog o demo adicionales: no disponibles en la informacion proporcionada

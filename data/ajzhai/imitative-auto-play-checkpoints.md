@@ -2,52 +2,50 @@
 
 ## Resumen
 
-El repositorio `ajzhai/imitative-auto-play-checkpoints` contiene los pesos entrenados asociados al articulo *Imitative Autonomous Play for Robotic World Model Data Collection*, firmado por Albert J. Zhai, Raven Huang, Yide Shentu y Philipp Wu. No se trata de un modelo de lenguaje, sino de un paquete de checkpoints para robotica que agrupa modelos de mundo latentes condicionados por accion, politicas de imitacion (IAP), politicas de tarea entrenadas con demostraciones y autoencoders DC-AE ajustados para camaras cenital y de muneca.
+`ajzhai/imitative-auto-play-checkpoints` es un repositorio de checkpoints publicado por Albert J. Zhai y colaboradores (Huang Huang, Yide Shentu, Philipp Wu) que acompanian al articulo *Imitative Autonomous Play for Robotic World Model Data Collection* (arXiv:2612.29261). No es un modelo de lenguaje, sino un paquete de pesos para robotica que agrupa world models de difusion latente condicionados por acciones, politicas de imitacion (IAP) y politicas de tarea, autoencoders afinados para las camaras superior y de muneca, y la red I3D para calculo de FVD.
 
-El objetivo del trabajo es la recogida de datos para modelos de mundo roboticos mediante juego autonomo imitativo: el sistema genera trayectorias de manipulacion sin supervision humana explicita y las utiliza para entrenar modelos predictivos del entorno. Es relevante porque aborda uno de los cuellos de botella clasicos en robotica basada en aprendizaje: la escasez de datos de interaccion reales y diversos para entrenar world models utilizables en planificacion y control.
+El objetivo del trabajo es reducir la dependencia de demostraciones humanas en la recogida de datos para entrenar world models roboticos: las politicas IAP generan "imitative autonomous play", es decir, datos autonomos que imitan la distribucion de las demostraciones humanas. Los checkpoints cubren entornos de manipulacion como `mug` y `stir` con distintas mezclas de datos humanos y autonomos (`mug_h2`, `mug_h4`, `mug_h2_a2`, `stir_h1_a1`, etc.).
 
-El repositorio ocupa 14,0 GB y esta publicado bajo licencia MIT. No incluye informacion sobre arquitectura de lenguaje, numero de parametros, contexto ni idiomas, ya que su dominio es la robotica de manipulacion y no el procesamiento de lenguaje natural.
+Es relevante porque ofrece pesos reproducibles para investigacion en world models y diffusion policies en robotica, bajo licencia MIT, aunque el repositorio pesa 14.0 GB y no incluye metricas, parametros ni especificaciones de arquitectura en la model card.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Modelos de mundo latentes con difusion condicionados por accion; politicas de imitacion; autoencoders DC-AE ajustados |
+| Arquitectura | World models de difusion latente condicionados por acciones; politicas de difusion; autoencoders DC-AE afinados; red I3D para FVD |
 | Parametros totales | no disponible |
 | Parametros activos | no disponible (no es MoE) |
 | Longitud de contexto | no disponible |
 | Tipos de cuantizacion | no disponible |
-| Idiomas soportados | no disponible (modelo de robotica, no linguistico) |
+| Idiomas soportados | no disponible (no es un modelo de lenguaje) |
 | Licencia | MIT |
-| Formato de pesos | `.pt` (PyTorch) y TorchScript (`i3d_torchscript.pt`) |
+| Formato de pesos | `world_model/<name>.pt`, `policy/iap_<env>_h2.pt`, `policy/task_<env>.pt`, `autoencoder/{sim,stir}_{top,wrist}.pt`, `i3d_torchscript.pt` |
 
 ## Arquitectura y entrenamiento
 
-El paquete incluye cuatro familias de artefactos. Los modelos de mundo (`world_model/<name>.pt`) son modelos latentes de difusion condicionados por accion, exportados con pesos EMA. Las politicas IAP (`policy/iap_<env>_h2.pt`, `iap_mug_h4.pt`, `iap_stir_h1.pt`) se entrenan mediante juego autonomo imitativo. Las politicas de tarea (`policy/task_<env>.pt`, `task_stir.pt`) se entrenan sobre demostraciones. Los autoencoders (`autoencoder/{sim,stir}_{top,wrist}.pt`) son DC-AE ajustados de forma especifica para las camaras cenital y de muneca de cada entorno.
+El repositorio combina varias piezas de un pipeline de robotica basado en world models. Los `world_model/<name>.pt` son modelos de difusion latente condicionados por acciones con pesos EMA; los `autoencoder/{sim,stir}_{top,wrist}.pt` son autoencoders DC-AE afinados para las camaras superior y de muneca, que comprimen observaciones visuales al espacio latente donde opera el world model. Las politicas `policy/iap_<env>_h2.pt` (imitative auto-play) generan datos autonomos y las `policy/task_<env>.pt` se entrenan con demostraciones. Se incluye `i3d_torchscript.pt` para calcular FVD.
 
-La nomenclatura de los ficheros refleja la composicion de los datos de entrenamiento: `mug_h2` corresponde a 2 horas de datos humanos, `mug_h4` a 4 horas, `mug_h2_a2` a 2 horas humanas mas 2 horas automaticas, y `stir_h1_a1` a 1 hora humana mas 1 hora automatica en el entorno de remover. El repositorio incluye ademas la red I3D en TorchScript (`i3d_torchscript.pt`) empleada para calcular FVD, la metrica habitual de calidad de video generado. No se detalla en la informacion disponible el numero de tokens, la composicion exacta de los datasets ni si se aplicaron tecnicas de RLHF o DPO, algo por otra parte ajeno al paradigma de robotica.
+Los nombres reflejan los datos de entrenamiento usados en el articulo: `mug_h2` corresponde a Human 2h, `mug_h4` a Human 4h, `mug_h2_a2` a Human 2h + Auto 2h y `stir_h1_a1` a Stir Human 1h + Auto 1h. No se especifican en la model card el numero de tokens, el numero de pasos de difusion, el tamano de los modelos ni si hubo etapas de ajuste adicionales; esa informacion debe consultarse en el paper y en el README del repositorio de codigo.
 
 ## Capacidades
 
-- Generacion de predicciones de video latentes condicionadas por acciones roboticas (world model).
-- Politicas de manipulacion entrenadas mediante juego autonomo imitativo (IAP) en entornos como taza y remover.
-- Politicas de tarea entrenadas a partir de demostraciones humanas.
-- Codificacion y decodificacion de imagenes de camara cenital y de muneca mediante DC-AE ajustados.
+- Prediccion de dinamica visual condicionada por acciones mediante world models de difusion latente.
+- Generacion de trayectorias y acciones autonomAS con politicas IAP para recogida de datos de "play".
+- Ejecucion de politicas de tarea entrenadas con demostraciones en entornos de manipulacion (`mug`, `stir`).
+- Codificacion y descodificacion de observaciones de camara superior y de muneca con DC-AE afinados.
 - Evaluacion de calidad de video generado mediante FVD con la red I3D incluida.
-- Soporte de tool calling: no disponible.
-- Soporte de agentes multi-paso: no disponible en el sentido de LLM; el sistema opera como pipeline de robotica.
-- Capacidades multilingues: no aplicable.
-- Capacidades especiales: modelo de mundo con difusion latente, no incluye modo thinking ni vision general.
+- Integracion con el repositorio de codigo `ajzhai/imitative-auto-play` descargando los pesos en la carpeta `checkpoints/`.
+- No dispone de capacidades de lenguaje natural, razonamiento simbolico, tool calling, agentes conversacionales ni vision generalista.
 
 ## Casos de uso
 
-- Investigacion en world models para robotica: utilizar los checkpoints `world_model/*.pt` como base para reproducir los experimentos del articulo y comparar variantes de entrenamiento con distintos volumenes de datos humanos y automaticos.
-- Recogida de datos autonomos: desplegar las politicas IAP (`iap_mug_h2.pt`, `iap_stir_h1.pt`) para generar trayectorias sin intervencion humana y alimentar el entrenamiento de modelos de mundo.
-- Entrenamiento de politicas de tarea: partir de `task_<env>.pt` como inicializacion o referencia al entrenar politicas con demostraciones en nuevos entornos de manipulacion.
-- Ajuste de autoencoders por camara: reutilizar `autoencoder/{sim,stir}_{top,wrist}.pt` como punto de partida para nuevos dominios visuales, dado que estan especializados por entorno y camara.
-- Evaluacion estandarizada: emplear `i3d_torchscript.pt` para calcular FVD en pipelines de evaluacion de video generado por modelos de mundo.
-- Reproducibilidad de resultados: descargar el paquete completo con `hf download` en la carpeta `checkpoints/` del repositorio de codigo para replicar las tablas del articulo.
-- Benchmarking de metodos de imitacion: comparar politicas IAP frente a politicas de tarea sobre los mismos entornos y presupuestos de datos.
+- Investigacion en world models roboticos: usar `world_model/<name>.pt` para predecir rollouts visuales condicionados por acciones y comparar arquitecturas de difusion latente.
+- Generacion de datos autonomos para entrenamiento: emplear las politicas `policy/iap_<env>_h2.pt` para recoger trays de "play" en entornos de manipulacion sin intervencion humana continua.
+- Entrenamiento de politicas de tarea: partir de `policy/task_<env>.pt` y `policy/task_stir.pt` para reproducir tareas demostradas y servir de linea base frente a politicas entrenadas con datos IAP.
+- Evaluacion reproducible con FVD: usar `i3d_torchscript.pt` junto con los autoencoders afinados para calcular metricas de calidad de video generado por el world model.
+- Experimentos de mezcla de datos humano y autonomo: reproducir los escenarios `mug_h2_a2` o `stir_h1_a1` para medir el impacto de datos IAP en el rendimiento del world model.
+- Benchmarking de manipulacion con camaras multivista: explotar los autoencoders `{sim,stir}_{top,wrist}.pt` para pipelines que combinen vista cenital y de muneca.
+- Reproduccion de resultados del articulo arXiv:2612.29261 descargando los pesos con `hf download ajzhai/imitative-auto-play-checkpoints --local-dir checkpoints` dentro del repositorio de codigo.
 
 ## Benchmarks y rendimiento
 
@@ -55,29 +53,29 @@ No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible en la informacion proporcionada; el tamano del repositorio (14,0 GB) incluye todos los checkpoints, no un unico modelo cargado.
-- GPU recomendadas: no disponibles; al tratarse de difusion latente y politicas de robotica, se requiere GPU con soporte CUDA, pero no se especifican modelos concretos.
-- Compatibilidad con GPU de consumo: no confirmada en la informacion disponible.
-- Opciones de despliegue: descarga mediante `hf download` y ejecucion a traves del repositorio de codigo asociado al articulo; no se mencionan vLLM, llama.cpp, Ollama ni TGI, que no aplican a este tipo de modelo.
-- Latencia y throughput: no disponibles.
+- VRAM estimada para inferencia: no disponible; el repositorio completo ocupa 14.0 GB, pero el requisito depende del checkpoint individual (world model, politica o autoencoder) y no se detalla.
+- GPU recomendadas: no disponible; no se especifica hardware de referencia en la model card.
+- Compatibilidad con GPU de consumo: no disponible.
+- Opciones de despliegue: los pesos estan en `.pt` (PyTorch) y un TorchScript (`i3d_torchscript.pt`), por lo que el despliegue previsto es mediante el codigo de `github.com/ajzhai/imitative-auto-play`; no hay mencion a vLLM, llama.cpp, Ollama ni TGI, que no aplican a este tipo de modelo.
+- Latencia y throughput estimados: no disponible.
 
 ## Comparativa con modelos similares
 
-No disponible. La informacion proporcionada no incluye modelos comparables de la misma categoria (world models roboticos con difusion latente y politicas IAP) ni datos de rendimiento que permitan una comparacion rigurosa.
+No disponible: la informacion proporcionada no incluye modelos comparables de world models roboticos ni diffusion policies con los que contrastar parametros, contexto o rendimiento.
 
 ## Limitaciones y advertencias
 
-- No es un modelo de lenguaje: no admite prompts textuales, tool calling ni razonamiento en lenguaje natural.
-- Los checkpoints estan atados a entornos concretos (taza, remover) y a configuraciones de camara especificas (cenital y muneca); su transferencia a otros dominios requiere reentrenamiento o ajuste.
-- La nomenclatura de los ficheros codifica el volumen y la mezcla de datos de entrenamiento; usar un checkpoint fuera de su contexto previsto puede degradar el rendimiento sin aviso.
-- Riesgo de sobreajuste a las condiciones de recogida de datos del articulo (iluminacion, objetos, robot).
-- No se documentan sesgos especificos, pero al ser un sistema de robotica los fallos se manifiestan como colisiones o manipulaciones erroneas, con riesgo fisico en despliegues reales.
-- Licencia MIT: permite uso comercial y modificacion, pero no se ofrece garantia ni soporte; conviene revisar el repositorio de codigo para dependencias adicionales con licencias distintas.
-- El repositorio no incluye informacion sobre cuantizaciones ni versiones optimizadas para inferencia en produccion.
+- Es un paquete de checkpoints experimentales de investigacion, no un modelo listo para produccion; requiere el repositorio de codigo asociado para ejecutarse.
+- Los entornos cubiertos se limitan a los usados en el articulo (`mug`, `stir`) y variantes de mezcla de datos; no hay evidencia de generalizacion a otras tareas.
+- El repositorio ocupa 14.0 GB, lo que puede ser costoso en almacenamiento y descarga.
+- No se documentan sesgos, tasas de alucinacion ni errores de politica; al tratarse de robotica visual, los fallos se manifiestan como predicciones o acciones fisicas incorrectas.
+- La licencia MIT permite uso comercial, pero no se incluyen garantias de seguridad fisica ni de validacion en entorno real.
+- La model card no detalla parametros, requisitos de hardware ni metricas, por lo que cualquier evaluacion cuantitativa debe obtenerse del paper.
+- Los nombres de los checkpoints (`mug_h2`, `mug_h4`, `mug_h2_a2`, `stir_h1_a1`) deben mapearse con la tabla del README del repositorio de codigo antes de usarlos.
 
 ## Enlaces
 
-- Repositorio de checkpoints: https://huggingface.co/ajzhai/imitative-auto-play-checkpoints
-- Dataset asociado: https://huggingface.co/datasets/ajzhai/imitative-auto-play-data
-- Articulo: *Imitative Autonomous Play for Robotic World Model Data Collection* (Albert J. Zhai, Raven Huang, Yide Shentu, Philipp Wu); no se proporciona URL directa en la informacion disponible.
-- Repositorio de codigo: referenciado en la model card pero sin URL explicita en la informacion disponible.
+- Hugging Face: https://huggingface.co/ajzhai/imitative-auto-play-checkpoints
+- Paper: https://arxiv.org/abs/2612.29261
+- Codigo: https://github.com/ajzhai/imitative-auto-play
+- Dataset: https://huggingface.co/datasets/ajzhai/imitative-auto-play-data

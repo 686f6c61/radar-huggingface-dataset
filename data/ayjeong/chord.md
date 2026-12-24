@@ -2,87 +2,83 @@
 
 ## Resumen
 
-CHORD es un modelo fundacional de electroencefalografía (EEG) desarrollado por Ah-Yeong Jeong y Heung-Il Suk (grupo KU-MILAB, Universidad de Corea), presentado en AAAI 2027. Se trata de un codificador preentrenado basado en modelos de espacio de estados (state-space models) con un mecanismo de acoplamiento entre canales de baja rang (low-rank cross-channel coupling), diseñado para aprender representaciones generales de señales EEG que puedan transferirse a múltiples tareas downstream mediante fine-tuning.
+CHORD es un modelo fundacional (foundation model) de codificadores preentrenados para senales EEG, desarrollado por Ah-Yeong Jeong y Heung-Il Suk y publicado en AAAI 2027. Su propuesta principal es un modelo de espacio de estados (state-space model) con acoplamiento entre canales de rango bajo, disenado para aprender representaciones generalistas del electroencefalograma y reutilizarlas mediante fine-tuning en tareas clinicas y de neurociencia.
 
-El modelo aborda un problema clásico del aprendizaje automático aplicado a EEG: la escasez de datos etiquetados y la alta variabilidad entre sujetos, montajes de electrodos y protocolos experimentales. En lugar de entrenar un modelo específico para cada tarea (detección de eventos, clasificación de sueño, diagnóstico de patologías), CHORD ofrece un codificador preentrenado que sirve como punto de partida común, reduciendo la necesidad de grandes volúmenes de datos anotados por tarea.
+El modelo se distribuye en cuatro checkpoints safetensors: dos variantes de tamano (base y large) para la version original CHORD (AAAI 2027) y las equivalentes para CHORD-v2, que refina el objetivo de preentrenamiento. El repositorio ocupa 0,3 GB y se publica bajo licencia MIT, lo que facilita su uso comercial y academico.
 
-El repositorio publica cuatro checkpoints organizados en dos versiones (CHORD original de AAAI 2027 y CHORD-v2, que refina el objetivo de preentrenamiento) y dos tamaños (base y large). El peso del repositorio es de 0,3 GB y la licencia es MIT, lo que facilita su uso tanto en investigación como en entornos comerciales. La información disponible sobre arquitectura interna, número de parámetros y datos de entrenamiento es limitada en la model card, por lo que varios apartados de esta ficha se marcan como no disponibles.
+Su relevancia radica en la escasez de modelos fundacionales de EEG abiertos con codigo, scripts de preprocesado e instrucciones de fine-tuning reproducibles, y en la adopcion de una arquitectura de espacio de estados en lugar de un transformer estandar para series temporales.
 
-## Especificaciones técnicas
+## Especificaciones tecnicas
 
-| Parámetro | Valor |
+| Parametro | Valor |
 |---|---|
-| Arquitectura | Modelo de espacio de estados (state-space model) con acoplamiento entre canales de baja rang |
-| Parámetros totales | no disponible (existen variantes base y large; cifras no publicadas) |
-| Parámetros activos | no aplica (no es MoE) |
+| Arquitectura | Modelo de espacio de estados con acoplamiento entre canales de rango bajo |
+| Parametros totales | no disponible |
+| Parametros activos | no aplica (no es MoE) |
 | Longitud de contexto | no disponible |
-| Tipos de cuantización | no disponible |
-| Idiomas soportados | no aplica (modelo de señales EEG, no de texto) |
+| Tipos de cuantizacion | no disponible (pesos en safetensors, sin variantes cuantizadas publicadas) |
+| Idiomas soportados | no disponible (el modelo opera sobre senales EEG, no sobre texto) |
 | Licencia | MIT |
 | Formato de pesos | safetensors |
 
 ## Arquitectura y entrenamiento
 
-CHORD es un codificador basado en modelos de espacio de estados (SSM), una familia de arquitecturas secuenciales que escalan de forma lineal con la longitud de la secuencia, lo que resulta adecuado para señales EEG de alta frecuencia de muestreo y ventanas temporales largas. La innovación declarada en el título es el acoplamiento entre canales de baja rang (low-rank cross-channel coupling), un mecanismo que modela las dependencias espaciales entre electrodos de forma eficiente en parámetros, explotando la estructura correlacionada de las señales EEG multicanal.
+CHORD emplea una columna vertebral de espacio de estados como codificador de series temporales multicanal, con un mecanismo de acoplamiento de rango bajo entre los distintos canales del EEG. El objetio es capturar tanto dependencias temporales de larga duracion como correlaciones intercanal sin el coste cuadratico tipico de la autoatencion.
 
-El modelo se distribuye en dos tamaños (base y large) y dos versiones del preentrenamiento: CHORD (AAAI 2027) y CHORD-v2, que refina el objetivo de preentrenamiento del original. No se especifican en la información disponible el número de tokens o épocas de preentrenamiento, la composición del corpus EEG utilizado, ni si se emplearon técnicas de ajuste por preferencias (RLHF/DPO), algo que en cualquier caso no aplica de forma típica a modelos de señales. Tampoco se detallan innovaciones adicionales como decodificación especulativa o atención lineal más allá del propio diseño SSM.
+La model card distingue dos versiones: CHORD (AAAI 2027) y CHORD-v2, que refina el objetivo de preentrenamiento del anterior. No se especifican el numero de tokens o registros de entrenamiento, la composicion del dataset ni si hubo etapas de ajuste por refuerzo; estos datos no estan disponibles en la informacion proporcionada. Los codificadores se distribuyen preentrenados y estan pensados para ser refinados con el codigo de `main.py` en datasets como TUEV.
 
 ## Capacidades
 
-- Extracción de representaciones latentes a partir de señales EEG multicanal preprocesadas.
-- Fine-tuning supervisado para tareas downstream de clasificación e identificación de eventos EEG (el ejemplo de la model card emplea el dataset TUEV).
-- Transferencia entre tareas y potencialmente entre montajes de electrodos, gracias al preentrenamiento como modelo fundacional.
-- Acoplamiento espacial entre canales mediante el mecanismo de baja rang, que modela dependencias interelectrodo.
-- Procesamiento de secuencias largas de señal con coste lineal propio de los SSM.
-- Soporte de tool calling / function calling: no disponible (no es un modelo de lenguaje).
-- Soporte de agentes y razonamiento multi-paso: no aplica.
-- Capacidades multilingües: no aplica.
-- Capacidades especiales (thinking mode, visión, audio): no disponible.
+- Codificacion de senales EEG multicanal en representaciones latentes reutilizables para downstream.
+- Clasificacion de tareas EEG tras fine-tuning (p. ej. el dataset TUEV se emplea como ejemplo en las instrucciones).
+- Adaptacion a distintos conjuntos mediante un script de fine-tuning comun (`main.py --dataset ...`).
+- Aprendizaje de correlaciones entre canales gracias al acoplamiento de rango bajo.
+- Procesamiento de series temporales de larga duracion propia de la arquitectura de espacio de estados.
+- No dispone de generacion de texto, capacidades multilingues, vision ni tool calling: no es un modelo de lenguaje.
 
 ## Casos de uso
 
-- Detección de eventos epileptiformes en EEG clínico: el codificador preentrenado se ajusta con datos etiquetados de un hospital para clasificar segmentos de EEG (por ejemplo, el dataset TUEV) y señalar descargas o anomalías, reduciendo el volumen de anotaciones necesario frente a entrenar desde cero.
-- Clasificación automática de etapas del sueño: fine-tuning sobre registros polisomnográficos para segmentar la noche en fases (N1, N2, N3, REM), aprovechando la capacidad del modelo para capturar dependencias temporales largas.
-- Interfaces cerebro-computador (BCI): uso del codificador como extractor de características para decodificar intención motora o estados cognitivos en tiempo real, con la ventaja de que el preentrenamiento reduce la calibración por usuario.
-- Monitorización de estados cognitivos en entornos de trabajo: detección de fatiga, carga mental o somnolencia a partir de EEG portátil, ajustando el modelo a registros de pocos sujetos.
-- Investigación en neurociencia computacional: extracción de embeddings EEG para análisis de similitud entre condiciones experimentales, clustering de sujetos o como base para modelos generativos de señal.
-- Detección de anomalías en dispositivos EEG de consumo: fine-tuning ligero sobre datos de wearables para alertar de patrones anómalos, gracias a la licencia MIT que permite integrarlo en productos comerciales.
-- Preentrenamiento de pipelines de investigación: servir como inicialización estándar en estudios que comparan arquitecturas para EEG, dada la disponibilidad de checkpoints base y large.
+- Deteccion de eventos epilepticos y otras anomalias EEG: el codificador preentrenado se afina sobre datasets etiquetados de registros intracraneanos o de cuero cabelludo, aprovechando la representacion temporal de largo alcance para localizar eventos en ventanas prolongadas.
+- Clasificacion de estados cognitivos en interfaces cerebro-computador (BCI): se utiliza como extractor de caracteristicas fijo o afinado para tareas como imagineria motora, con la ventaja de partir de pesos preentrenados en lugar de entrenar desde cero.
+- Monitorizacion de sueno (estadificacion): el acoplamiento intercanal permite explotar configuraciones multisensor habituales en polisomnografia al afinar el modelo sobre poligrafias.
+- Investigacion en neurociencia computacional: los embeddings latentes sirven para estudiar representaciones compartidas entre sujetos y tareas, o para agrupar registros por condiciones experimentales.
+- Deteccion de artefactos y calidad de senal: se puede afinar para discriminar tramos limpios de tramos contaminados por movimiento o parpadeo antes de otros analisis.
+- Reproduccion academica y baseline: al publicarse codigo, scripts de preprocesado y checkpoints con identificador de version (v1 y v2), sirve como linea base reproducible en comparativas de modelos de EEG.
+- Prediccion de patologia neurologica en cohortes clinicas: afinar el codificador sobre registros etiquetados por diagnostico, aprovechando la licencia MIT para integrarlo en pipelines de investigacion sin restricciones de uso comercial.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la información disponible. La model card únicamente referencia el dataset TUEV como ejemplo de uso en los comandos de descarga y fine-tuning, sin reportar métricas (accuracy, F1, AUROC u otras) ni comparaciones con modelos previos.
+No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible con precisión; el repositorio completo ocupa 0,3 GB, lo que sugiere que los checkpoints individuales son manejables en GPU de consumo, pero no se publican cifras por variante.
-- GPU recomendadas: no disponible. Por el tamaño del repositorio, es plausible que quepa en GPU consumer (RTX 3060/4090) para inferencia y fine-tuning ligero, pero es una estimación no confirmada por el autor.
-- ¿Cabe en GPU consumer?: probablemente sí para la variante base, sin confirmación oficial.
-- Opciones de despliegue: el flujo documentado usa PyTorch con `huggingface_hub` para descargar los pesos y `main.py` del repositorio de código para fine-tuning. No se mencionan vLLM, llama.cpp, Ollama ni TGI, que no aplican a este tipo de modelo.
+- VRAM estimada: no disponible. El repositorio completo ocupa 0,3 GB, lo que sugiere que cualquiera de las dos variantes cabe con holgura en GPU de consumo, aunque el tamano exacto por checkpoint no se detalla.
+- GPU recomendadas: no disponibles en la documentacion proporcionada; por el tamano del repositorio, GPU consumer como RTX 3090/4090 son suficientes, y A100/H100 quedarian sobredimensionadas para inferencia.
+- Cabe en GPU de consumo: previsiblemente si, pero el dato no esta confirmado de forma explicita.
+- Opciones de despliegue: inferencia con PyTorch a traves de `main.py` del repositorio de codigo; no se indican integraciones con vLLM, llama.cpp, Ollama ni TGI (no aplicables, al no ser un modelo de lenguaje).
 - Latencia y throughput: no disponibles.
 
 ## Comparativa con modelos similares
 
-No se dispone de datos de rendimiento ni de especificaciones detalladas de CHORD que permitan una comparación cuantitativa fiable con otros modelos fundacionales de EEG (como los basados en transformers para EEG o modelos auto-supervisados tipo masked modeling). La comparativa se limita a lo declarado en la información disponible.
+No se dispone de datos de rendimiento ni especificaciones comparables en la informacion proporcionada, por lo que no se puede establecer una comparativa fiable con otros modelos fundacionales de EEG.
 
-| Modelo | Arquitectura | Tamaños | Licencia | Disponibilidad |
+| Modelo | Parametros | Contexto | Licencia | Disponibilidad |
 |---|---|---|---|---|
-| CHORD | SSM con acoplamiento entre canales de baja rang | base, large | MIT | Hugging Face + GitHub |
-| Alternativas de la misma categoría | no disponible | no disponible | no disponible | no disponible |
+| CHORD (base/large, v1 y v2) | no disponible | no disponible | MIT | Hugging Face + GitHub |
+| Alternativas de modelos fundacionales de EEG | no disponible | no disponible | no disponible | no disponible |
 
 ## Limitaciones y advertencias
 
-- La model card no documenta sesgos conocidos; al tratarse de EEG, es esperable sensibilidad a diferencias entre sujetos, montajes y equipos de registro, pero no se cuantifica.
-- Riesgo de alucinación no aplica en el sentido de modelos de lenguaje, pero sí existe riesgo de falsos positivos/negativos en tareas clínicas; no se reportan métricas de calibración.
-- Limitaciones de contexto o idioma: no aplica idioma; la longitud de contexto (ventana de señal) no está publicada.
-- Restricciones de licencia: MIT permite uso comercial, pero el modelo se distribuye como pesos preentrenados sin garantías; el uso clínico requeriría validación regulatoria adicional.
-- El repositorio tiene 0 descargas y 0 likes en el momento de la consulta, y la fecha de creación indicada (2026-12-09) es posterior a la fecha habitual de consulta, lo que sugiere que el modelo es muy reciente o que los metadatos pueden no ser fiables.
-- No se documentan requisitos de preprocesamiento más allá de los scripts del repositorio de código; la reproducibilidad depende de seguir el pipeline exacto del autor.
-- La información sobre número de parámetros, datos de entrenamiento y benchmarks es insuficiente para evaluar su rendimiento frente a alternativas.
+- No se documentan sesgos conocidos, pero los modelos entrenados con registros EEG clinicos pueden heredar sesgos de las cohortes de origen (edad, sexo, tipo de equipo).
+- Riesgo de alucinacion no aplicable en el sentido de modelos de lenguaje; si es relevante el sobreajuste a los sujetos o datasets de preentrenamiento.
+- No hay informacion sobre idiomas ni sobre el rango de senales o montajes EEG soportados; el resultado del fine-tuning depende criticamente del preprocesado, que debe seguir los scripts del repositorio.
+- No se especifican el numero de parametros ni la longitud de contexto de la arquitectura, lo que dificulta estimar costes de inferencia con precision.
+- Licencia MIT: permite uso comercial y modificaciones, pero conviene revisar los terminos de los datasets de preentrenamiento originales, no documentados en la model card.
+- La version CHORD-v2 modifica el objetivo de preentrenamiento respecto a la v1; los resultados no son intercambiables y el flag `--size` debe coincidir con el checkpoint cargado.
 
 ## Enlaces
 
-- Hugging Face: https://huggingface.co/ayjeong/CHORD
-- Repositorio de código, preprocesamiento e instrucciones de fine-tuning: https://github.com/ku-milab/CHORD
+- Modelo en Hugging Face: https://huggingface.co/ayjeong/CHORD
+- Paper (arXiv): https://arxiv.org/abs/2612.26484
+- Codigo, preprocesado y fine-tuning: https://github.com/ku-milab/CHORD
 - Detalles de CHORD-v2: https://github.com/ku-milab/CHORD#chord-v2
-- Paper (AAAI 2027): no disponible como enlace directo en la información proporcionada; cita BibTeX en la model card.

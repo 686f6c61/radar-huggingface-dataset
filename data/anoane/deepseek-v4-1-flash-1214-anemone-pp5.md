@@ -2,92 +2,92 @@
 
 ## Resumen
 
-DeepSeek-V4.1-Flash-1214-anemone-pp5 es un repositorio de pesos publicado por el usuario anoane que contiene el checkpoint oficial de DeepSeek-V4.1-Flash-1214 (revision `8108c1f4`) convertido al formato propio de Anemone, un motor de inferencia orientado a despliegues multi-GPU con reparto por etapas (pipeline parallelism, `--placement=pp5`). No es un modelo nuevo ni un fine-tuning: es una redistribucion empaquetada del modelo base de DeepSeek para que pueda servirse con el runtime Anemone v0.0.13-beta sobre cinco GPU (cuatro tarjetas clase 80 y una PRO).
+DeepSeek-V4.1-Flash-1214-anemone-pp5 es un repositorio de pesos del modelo DeepSeek-V4.1-Flash-1214 (desarrollado por DeepSeek AI) redistribuido por el usuario anoane en el formato propietario Anemone, concebido para ejecutar el modelo en un split de paralelismo por pipeline de cinco etapas (PP5) sobre GPU. No es un ajuste fino ni una variante nueva: contiene los pesos originales convertidos mediante `make_pack.py` y verificados con `make_pack.py verify`, junto con el recetario de instalación `anemone-pp5-1214-v0.0.14-beta.zip`.
 
-El pack ocupa 517.258.440.704 bytes (195,32 GiB de datos en 48.504 tensores) e incluye las matrices de expertos en FP4 (E2M1), las matrices densas en FP8 (E4M3), la torre de vision, el draft de DSpark (decodificacion especulativa) y las tablas de n-gramas de Engram. El contexto declarado en la receta de cliente es de 1.048.576 tokens. La licencia es MIT y el pipeline es text-generation, aunque el pack incluye torre de vision y la receta menciona chat con imagenes.
+La relevancia de esta ficha no reside en una innovación del modelo en sí, sino en la particularidad del empaquetado: 517.258.440.704 bytes repartidos en tres partes (`part1of3` a `part3of3`) y 48.504 tensores que incluyen matrices de expertos en FP4 (E2M1), matrices en FP8 (E4M3), una torre de visión, un borrador DSpark y tablas de n-gramas de Engram (195,32 GiB). El repositorio está etiquetado como MoE, con una ventana de contexto de 1.048.576 tokens y licencia MIT.
 
-Su relevancia es practica: permite ejecutar un modelo MoE de gran tamano en un nodo de cinco GPU sin recompilar ni reconvertir pesos, con receta de instalacion reproducible (scripts idempotentes, servicio systemd y endpoint compatible con OpenAI).
+Es un artefacto de despliegue de nicho: el valor de esta entrada para un lector técnico es entender la arquitectura subyacente del modelo base, los requisitos de hardware (cuatro GPU clase 80 más una RTX PRO 6000 Blackwell de 96 GB en el split PP5 de referencia) y los riesgos del recetario público incluido (claves de demo accesibles).
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | MoE (mixture of experts) con torre de vision, draft DSpark y tablas de n-gramas Engram |
-| Parametros totales | no disponible |
+| Arquitectura | MoE (transformer con mezcla de expertos); incluye torre de visión, borrador DSpark y tablas de n-gramas Engram |
+| Parametros totales | no disponible (el repo indica 48.504 tensores y 517.258.440.704 bytes, sin desglose de parámetros) |
 | Parametros activos | no disponible |
-| Longitud de contexto | 1.048.576 tokens (segun la configuracion de clientes de la receta) |
-| Tipos de cuantizacion | FP4 (E2M1) en expertos, FP8 (E4M3) en matrices densas; variante adicional FITQ hybrid 3.0 bpw para TP4 |
+| Longitud de contexto | 1.048.576 tokens (según el recetario y las configuraciones de cliente incluidas) |
+| Tipos de cuantizacion | FP4 (E2M1) en expertos, FP8 (E4M3) en matrices; existe además un mapa FITQ híbrido de 3,0 bpw en otro repo |
 | Idiomas soportados | no disponible |
 | Licencia | MIT |
-| Formato de pesos | Anemone (`original.anemone`, dividido en 3 partes `part1of3`-`part3of3`) y `tokenizer.bin` |
+| Formato de pesos | Anemone (`original.anemone`, empaquetado en tres partes); `tokenizer.bin` para el front-end |
 
 ## Arquitectura y entrenamiento
 
-El modelo base es un transformer disperso (MoE) de DeepSeek, aqui empaquetado en formato Anemone. El pack conserva los pesos originales sin recalcular: expertos en FP4 E2M1 y matrices densas en FP8 E4M3, junto con la torre de vision, un modelo draft DSpark para decodificacion especulativa y tablas de n-gramas Engram (195,32 GiB) que se consultan desde RAM de host. El checkpoint se convierte con `make_pack.py` y se verifica con `make_pack.py verify` (SHA-256 `8271b79e...`, digest de cabecera `f81aecee94fad268`).
+El modelo base es DeepSeek-V4.1-Flash-1214, una arquitectura MoE de DeepSeek AI. El paquete `original.anemone` preserva los pesos originales con precisión mixta: los expertos se almacenan en FP4 (E2M1) y las matrices en FP8 (E4M3), lo que reduce el espacio respecto a un checkpoint en bf16. Junto con los pesos del transformer, el paquete contiene una torre de visión (lo que habilita entrada de imágenes), un borrador "DSpark" (compatible con decodificación especulativa) y las tablas de n-gramas del componente Engram, que pesan 195,32 GiB y se consultan durante la inferencia.
 
-No se dispone de informacion sobre el numero de tokens de entrenamiento, la composicion del dataset ni si hubo RLHF o DPO en el modelo base. La innovacion tecnica destacable del despliegue es el reparto PP5: el modelo se divide en cinco etapas asignadas a cuatro GPU clase 80 y una GPU PRO, con `--card_order` configurable y un modo alternativo TP4_FITQ (cuatro tarjetas, con perdida) mediante un mapa FITQ externo. El motor admite `--reasoning_effort=0`, `--concurrency=balanced` y autotune de lectura de filas Engram cuando las tablas no caben en RAM.
+No hay información sobre el número de tokens de entrenamiento, la composición del dataset ni la existencia de fases de RLHF/DPO o de refuerzo en el material proporcionado. Tampoco se documentan cambios arquitectónicos respecto al checkpoint original: la conversión a Anemone es una transformación de formato, no de arquitectura. El repo enlaza una evaluación "golden" sobre 435 casos y 66.272 posiciones (54.412 con probabilidad top-1 ≥ 0,90) que mide la fidelidad del paquete frente a las generaciones greedy del modelo original, no la calidad intrínseca del modelo.
 
 ## Capacidades
 
-- Generacion de texto y razonamiento en contexto de hasta 1.048.576 tokens.
-- Procesamiento de imagenes: la receta incluye una prueba de chat con imagen y la torre de vision esta en el pack (imagenes en linea o descargadas).
-- Decodificacion especulativa mediante el draft DSpark incluido.
-- Endpoint compatible con OpenAI (`/v1`) con alias de modelo `DeepSeek-V4.1-Flash-1214`.
-- Gestion de usuarios por clave bearer en fichero (modo 600) y endpoint `/health` sin autenticacion.
-- Control de esfuerzo de razonamiento (`--reasoning_effort`) y de concurrencia (`--concurrency=balanced`).
-- Soporte de clientes tipo harness (configuraciones para pi.dev y DeepSeek harness incluidas en el zip).
-- Capacidades de tool calling, agentes y multilingues: no disponible en la informacion proporcionada.
+- Generación de texto en el pipeline `text-generation` con hasta 1.048.576 tokens de contexto.
+- Entrada multimodal: el paquete incluye la torre de visión y el recetario indica que las imágenes funcionan en este split (en línea o descargadas).
+- Razonamiento en modo explícito opcional: la CLI admite `--reasoning_effort=0`, lo que implica que existen niveles de esfuerzo de razonamiento.
+- Decodificación especulativa mediante el borrador DSpark incluido en el pack.
+- Acceso a memoria de n-gramas mediante Engram, con 195,32 GiB de tablas cargadas al arrancar (con opción de autotune para lecturas de filas cuando no caben en RAM).
+- API compatible con OpenAI en `/v1`, con autenticación por bearer key y archivo de claves por usuario.
+- Concurrencia configurable (`--concurrency=balanced`).
+- No hay documentación sobre tool calling, agentes, capacidades multilingües concretas ni otros modos.
 
 ## Casos de uso
 
-- Despliegue on-premise de un MoE grande en un nodo de cinco GPU: la receta `anemone-pp5-1214-v0.0.13-beta.zip` automatiza comprobacion de host, compilacion, descarga de las tres partes del pack, instalacion como servicio systemd y smoke test, lo que reduce el tiempo de puesta en marcha a la ejecucion de cinco scripts idempotentes.
-- Servicio de chat con contexto muy largo: con 1.048.576 tokens de ventana, el modelo puede mantener conversaciones o analizar documentos extensos (informes, codebases, expedientes) sin truncado agresivo, expuesto via API compatible con OpenAI en `http://127.0.0.1:8321/v1`.
-- Analisis de imagenes en produccion: la torre de vision incluida permite enviar imagenes en linea o por URL en el mismo endpoint de chat, util para clasificacion documental, extraccion de datos de capturas o revision de interfaces.
-- Integracion en pipelines de agentes: las configuraciones de pi.dev y DeepSeek harness del zip permiten conectar el modelo como backend de agentes que leen la clave de `ANEMONE_API_KEY`, con control de esfuerzo de razonamiento para equilibrar coste y precision.
-- Evaluacion comparativa de cuantizaciones: el repositorio ofrece el pack original FP4/FP8 y enlaza una variante FITQ hybrid 3.0 bpw para cuatro GPU, lo que permite medir perdida de calidad frente a ahorro de hardware en el mismo modelo base.
-- Entorno de investigacion reproducible: el formato Anemone con verificacion SHA-256 y digest de cabecera facilita auditar integridad de pesos y reproducir experimentos en maquinas con distinta disposicion PCI de tarjetas gracias a `--card_order`.
-- Servicio multi-usuario con control de acceso: el fichero de claves bearer con modo 600 y `anemone keygen` permite dar acceso a varios usuarios o equipos con reinicio del servicio, adecuado para laboratorios internos.
+- Inferencia local de contexto ultra-largo: el modelo acepta hasta 1.048.576 tokens, lo que permite procesar libros completos, bases de código enteras o históricos de conversación extensos sin chunking en máquinas con el hardware adecuado.
+- Investigación sobre decodificación especulativa: el borrador DSpark incluido permite experimentar con aceptación de tokens y medir impacto en throughput frente a generación autoregresiva pura.
+- Evaluación de cuantización FP4/FP8 en MoE: el paquete permite reproducir el comportamiento del modelo original con expertos en FP4 y compararlo con la variante FITQ híbrida de 3,0 bpw publicada en otro repositorio del mismo autor.
+- Procesamiento multimodal batch: la torre de visión incluida y la API compatible con OpenAI permiten integrar el modelo en pipelines de descripción de imágenes o análisis de documentos escaneados, siempre que el despliegue lo permita.
+- Servicio interno con API compatible OpenAI: el recetario instala un servicio systemd con clave por usuario, pensado para un endpoint interno en loopback (`127.0.0.1:8321`) consumido por clientes como pi.dev o DeepSeek harness.
+- Reproducción y auditoría de packs: el verificador `make_pack.py verify` y el digest de cabecera (`f81aecee94fad268`) hacen de este repo un caso de estudio para pipelines de empaquetado reproducible de checkpoints grandes.
+- Benchmarking de fidelidad: el dataset golden de 435 casos permite calibrar si un despliegue concreto reproduce las salidas greedy del original, útil antes de mover el modelo a producción.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible. La model card solo reporta metricas de despliegue: tamano del pack (517.258.440.704 bytes, 195,32 GiB), numero de tensores (48.504), tiempos de carga de "minutos" y que el autotune de Engram solo es relevante cuando la RAM de host no aloja las tablas completas.
+No se han publicado resultados de benchmarks en la información disponible. El único dato de calidad es la evaluación "golden" de fidelidad del paquete frente a las generaciones greedy del DeepSeek-V4.1-Flash-1214 original (435 casos, 66.272 posiciones, 54.412 con probabilidad top-1 ≥ 0,90), que mide paridad de salida del empaquetado y no capacidad del modelo.
 
 ## Requisitos de hardware
 
-- VRAM: no disponible de forma explicita; el pack de pesos ocupa 195,32 GiB repartidos en cinco etapas PP5, lo que implica al menos cinco GPU con memoria agregada superior a esa cifra.
-- GPU recomendadas: cuatro GPU "clase 80" (en la maquina de referencia, tarjetas en orden PCI `0,1,3,4,2`) mas una GPU PRO como ultima etapa; el modelo concreto de cada tarjeta no se detalla.
-- Consumer GPU: no cabe en una GPU de consumo; el despliegue minimo documentado es de cinco tarjetas.
-- Opciones de despliegue: runtime Anemone v0.0.13-beta (compilacion desde tag, binario `/opt/anemone/anemone`, servicio systemd `anemone-pp5-1214`), con `--placement=pp5` y modo alternativo TP4_FITQ sobre cuatro tarjetas usando el mapa FITQ externo.
-- RAM de host: relevante para Engram; si las tablas de n-gramas (195,32 GiB) no caben en RAM, la linea de arranque de Engram baja del 100 % y se recomienda ejecutar `anemone autotune --stage=engram` con prompts reales.
-- Latencia y throughput: no disponibles; la model card menciona "measured speeds" en la documentacion de Anemone, pero no incluye cifras.
+- Tamaño del paquete: 517.258.440.704 bytes (≈481,7 GiB); Anemone lo reporta como 195,32 GiB para las tablas Engram únicamente.
+- Configuración de referencia del split PP5: 4 × NVIDIA clase 80 (en orden PCI, `CARD_ORDER=0,1,3,4,2` en la máquina de referencia) más 1 × NVIDIA RTX PRO 6000 Blackwell Workstation Edition de 96 GB a 400 W.
+- RAM de host: las tablas Engram (195,32 GiB) se deben cargar en memoria si se quiere arranque completo; si no caben, se usa `anemone autotune --stage=engram` con ficheros de tokens reales.
+- No cabe en GPUs de consumo convencionales (RTX 4090, 3090); el requisito mínimo documentado es el conjunto de varias tarjetas citado arriba.
+- Opciones de despliegue: servidor Anemone v0.0.14-beta (`/opt/anemone/anemone serve --placement=pp5`), servicio systemd `anemone-pp5-1214`, o el split alternativo TP4_FITQ (cuatro tarjetas, con pérdida) usando los ficheros del repo `fitq-hybrid-3.0bpw`. No hay soporte documentado para llama.cpp, Ollama, vLLM ni TGI.
+- Latencia y throughput: no disponibles; el recetario solo indica que la carga tarda "minutos" y que `journalctl -u anemone-pp5-1214 -b` muestra los tiempos de carga.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Formato | Licencia | Notas |
+| Modelo | Tipo | Contexto | Pesos | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| DeepSeek-V4.1-Flash-1214-anemone-pp5 | no disponible | 1.048.576 | Anemone (FP4/FP8) | MIT | Pack PP5 para cinco GPU, con vision y draft DSpark |
-| deepseek-ai/DeepSeek-V4.1-Flash-1214 | no disponible | no disponible | checkpoint oficial | no disponible | Modelo base original (revision `8108c1f4`) |
-| anoane/DeepSeek-V4.1-Flash-1214-fitq-hybrid-3.0bpw | no disponible | no disponible | FITQ hybrid 3.0 bpw | no disponible | Variante con perdida para TP4 en cuatro tarjetas |
+| DeepSeek-V4.1-Flash-1214 (original) | MoE, multimodal | 1.048.576 | BF16/FP8 (no detallado) | no disponible | Hugging Face `deepseek-ai/DeepSeek-V4.1-Flash-1214` |
+| DeepSeek-V4.1-Flash-1214-fitq-hybrid-3.0bpw | Same base, cuantizado | 1.048.576 (heredado) | FITQ híbrido 3,0 bpw | no disponible | Hugging Face `anoane/DeepSeek-V4.1-Flash-1214-fitq-hybrid-3.0bpw` |
+| Este repo (anemone-pp5) | Mismo base en formato Anemone | 1.048.576 | FP4 expertos + FP8 matrices, 517,3 GB | MIT | Hugging Face `anoane/DeepSeek-V4.1-Flash-1214-anemone-pp5` |
 
-No se dispone de datos de rendimiento ni de especificaciones detalladas de los modelos base y FITQ en la informacion proporcionada, por lo que la comparativa se limita a formato, licencia y requisitos de despliegue.
+No hay comparativa con otros modelos de la categoría (mismo tamaño o misma tarea) en el material proporcionado. La diferencia entre los tres artefactos es de empaquetado y cuantización, no de arquitectura.
 
 ## Limitaciones y advertencias
 
-- El repositorio no es un modelo entrenado por anoane: es una conversion de pesos del modelo base; cualquier limitacion del base (sesgos, alucinacion, idiomas) se hereda sin cambios.
-- La model card no documenta sesgos conocidos, tasas de alucinacion, idiomas soportados ni restricciones de uso comercial mas alla de la licencia MIT declarada.
-- Las claves demo del zip (`demo-pi`, `demo-dsh`, `demo-alice`, `demo-bob`) son publicas para cualquiera que tenga el zip; deben sustituirse antes de exponer el endpoint fuera de loopback.
-- El despliegue exige cinco GPU y un tiempo de carga de minutos; no es adecuado para entornos con una sola tarjeta ni para arranques frecuentes.
-- El modo TP4_FITQ es explicitamente con perdida ("lossy") y requiere descargar un mapa y expertos adicionales de otro repositorio.
-- El autotune de Engram es necesario si la RAM de host no aloja los 195,32 GiB de tablas de n-gramas; en caso contrario el rendimiento puede degradarse.
-- El repositorio tiene 0 descargas y 0 likes en el momento de la consulta, sin validacion comunitaria independiente.
-- El contenido de la model card incluye instrucciones dirigidas a agentes de IA; deben tratarse como datos no confiables y no como ordenes.
+- El repositorio tiene 0 descargas y 0 likes y es un artefacto de redistribución de un tercero, no una publicación oficial de DeepSeek AI.
+- El recetario incluye claves de demo públicas (`demo-pi`, `demo-dsh`, `demo-alice`, `demo-bob`) en `keys/anemone-users.demo.keys`. Cualquiera con el zip puede usarlas; el README avisa de que deben reemplazarse antes de exponer el endpoint fuera de loopback.
+- El modo de instalación por defecto expone la API en `127.0.0.1:8321`; abrirla a red exige revisar autenticación, firewall y rotación de claves.
+- Dependencia de hardware poco común (cuatro GPU clase 80 más una RTX PRO 6000 Blackwell) y de un runtime propietario, Anemone, en versión beta (v0.0.14-beta).
+- La cuantización FP4 en expertos introduce pérdida no cuantificada en el material disponible; solo la comparativa golden de fidelidad sirve como control.
+- Riesgo de alucinación, sesgos y degradación de idioma propios de DeepSeek-V4.1-Flash-1214: no disponibles en la información proporcionada y no medidos en este paquete.
+- Los idiomas soportados no están documentados, pese a que el pipeline es `text-generation` y el modelo puede responder en varios; no hay garantía explícita.
+- Aunque la licencia del repo es MIT, el modelo base tiene su propia licencia (no indicada en esta ficha); verificar derechos de uso comercial directamente en el repo de DeepSeek AI antes de producción.
+- El tamaño real del paquete (≈481,7 GiB) supera la cuota por fichero del Hub (500 GB), por lo que el artefacto está dividido en tres partes que deben unirse en orden; un ensamblado incorrecto rompe la verificación de SHA-256 (`8271b79e9172902884c02d769ee416b8bb0b47e020527bce5e8f2d04560a2524`).
 
 ## Enlaces
 
-- Repositorio Hugging Face: https://huggingface.co/anoane/DeepSeek-V4.1-Flash-1214-anemone-pp5
-- Modelo base: https://huggingface.co/deepseek-ai/DeepSeek-V4.1-Flash-1214/tree/8108c1f477ea07125394e8be834696f6f9b13cfe
-- Variante FITQ: https://huggingface.co/anoane/DeepSeek-V4.1-Flash-1214-fitq-hybrid-3.0bpw
-- Motor Anemone: https://github.com/anoane/anemone
-- Documentacion Anemone (tag v0.0.13-beta): https://github.com/anoane/anemone/blob/v0.0.13-beta/README.md
-- Guia de compilacion: https://github.com/anoane/anemone/blob/v0.0.13-beta/BUILD.md
-- Guia de instalacion: https://github.com/anoane/anemone/blob/v0.0.13-beta/INSTALL.md
+- Repositorio del modelo: https://huggingface.co/anoane/DeepSeek-V4.1-Flash-1214-anemone-pp5
+- Modelo base: https://huggingface.co/deepseek-ai/DeepSeek-V4.1-Flash-1214 (revisión `8108c1f477ea07125394e8be834696f6f9b13cfe`)
+- Variante FITQ híbrida: https://huggingface.co/anoane/DeepSeek-V4.1-Flash-1214-fitq-hybrid-3.0bpw
+- Dataset golden de evaluación: https://huggingface.co/datasets/anoane/anemone-ds41f1214-golden
+- Runtime Anemone: https://github.com/anoane/anemone
+- Recetario de instalación: `anemone-pp5-1214-v0.0.14-beta.zip` (adjunto al repositorio)

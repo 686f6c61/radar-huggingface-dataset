@@ -2,61 +2,54 @@
 
 ## Resumen
 
-DiME-TGF es un modelo de generación de texto a partir de imágenes (image-to-text) especializado en teledetección, concretamente en la descripción automática de cambios entre pares de imágenes bitemporales Sentinel-2 (multiespectral) y Sentinel-1 (radar de apertura sintética, SAR). Lo han desarrollado el MOSAIC Research Lab de la Universidad Técnica de Yildiz (Turquía) y se publica junto al artículo *Change Captioning Meets SAR Imagery: A Multimodal Dataset and Bitemporal Modeling Framework* (IEEE Geoscience and Remote Sensing Letters, vol. 23, 2026).
+DiME-TGF (Direction–Magnitude Encoding + Temporal Gated Fusion) es un modelo de generación automática de descripciones de cambios sobre pares de imágenes de teledetección. Lo desarrolla el MOSAIC Research Group de la Universidad Técnica de Yildiz (autor principal: Enes Ozelbas) y se publica junto al artículo *Change Captioning Meets SAR Imagery: A Multimodal Dataset and Bitemporal Modeling Framework* (IEEE Geoscience and Remote Sensing Letters, vol. 23, 2026). El problema que resuelve es el *change captioning* bitemporal: dada una imagen pre-evento y otra post-evento, generar una frase en lenguaje natural que describa qué ha cambiado entre ambas.
 
-El modelo recibe un apilado de 12 bandas (B02, B03, B04, B05, B06, B07, B08, B11, B12, B8A, VH, VV) a 480 × 480 píxeles para cada fecha y genera una frase que describe el cambio observado entre la imagen previa y la posterior al evento. La arquitectura combina un codificador ResNet-101 preentrenado en BigEarthNet, un codificador de cambio con Direction–Magnitude Encoding (DiME) y Temporal Gated Fusion (TGF), y un decodificador transformer con búsqueda por haz (beam search).
-
-Con 82,62 millones de parámetros (17,99 M en el codificador de cambio) y 149,34 GFLOPs, es un modelo compacto orientado a investigación en teledetección. Su relevancia radica en que aborda una tarea poco cubierta —la descripción de cambios con datos SAR y multiespectrales combinados— y publica pesos, mapa de palabras y configuración de entrenamiento bajo licencia MIT.
+El modelo trabaja sobre un *stack* de 12 bandas Sentinel-2 (B02, B03, B04, B05, B06, B07, B08, B11, B12, B8A) más Sentinel-1 SAR (VH, VV) a 480 × 480 píxeles, e incorpora una rama SAR que el resto de la literatura de *change captioning* óptico no suele contemplar. Cuenta con 82,62 M de parámetros totales (17,99 M en el codificador de cambio) y se entrenó sobre el dataset MOSAIC-SEN12-CC. Es relevante ahora porque publica pesos, datos y código de forma abierta (MIT para los pesos, CC BY 4.0 para el dataset), lo que permite reproducir y extender una tarea que hasta ahora carecía de referencias públicas con SAR.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Codificador ResNet-101 (preentrenado en BigEarthNet) + codificador de cambio DiME/TGF + decodificador transformer |
+| Arquitectura | Codificador visual ResNet-101 preentrenado en BigEarthNet (uno por fecha) + Direction–Magnitude Encoding (DiME) + Temporal Gated Fusion (TGF) + decodificador transformer con búsqueda por haz |
 | Parametros totales | 82,62 M (17,99 M en el codificador de cambio) |
 | Parametros activos | No aplica (no es MoE) |
-| Longitud de contexto | No disponible (modelo de image-to-text, no de contexto textual) |
-| Tipos de cuantizacion | No disponible |
-| Idiomas soportados | No disponible (las descripciones generadas se producen con el vocabulario del mapa de palabras del dataset MOSAIC-SEN12-CC) |
-| Licencia | MIT (pesos); el dataset es CC BY 4.0 |
-| Formato de pesos | safetensors (351 MB inferencia; 852 MB con estados de Adam para reanudar entrenamiento) |
-| Entrada | Apilado de 12 bandas Sentinel-2 + Sentinel-1 (B02, B03, B04, B05, B06, B07, B08, B11, B12, B8A, VH, VV) a 480 × 480 px |
-| Coste computacional | 149,34 GFLOPs |
-| Decodificacion | Beam search (beam size 5 en la evaluacion publicada) |
-| Tamano del repo | 1,2 GB |
+| Longitud de contexto | No disponible (no es un modelo de contexto textual; entrada 480 × 480 px × 12 bandas) |
+| Tipos de cuantizacion | No disponible (pesos en safetensors float; no se publican variantes cuantizadas) |
+| Idiomas soportados | No disponible en la información proporcionada (las leyendas se generan a partir de un mapa de palabras específico del dataset) |
+| Licencia | MIT (pesos); dataset MOSAIC-SEN12-CC bajo CC BY 4.0 |
+| Formato de pesos | safetensors (`dime_tgf_seed1_v1.0.safetensors`, 351 MB) y checkpoint de reanudación con estados de Adam (852 MB) |
 
 ## Arquitectura y entrenamiento
 
-El modelo sigue un esquema codificador-decodificador. Cada fecha del par bitemporal se codifica con un ResNet-101 preentrenado en BigEarthNet sobre el apilado de 12 bandas. La información de cambio entre ambas fechas se modela mediante Direction–Magnitude Encoding (DiME), que codifica dirección y magnitud de la diferencia, y Temporal Gated Fusion (TGF), que fusiona las representaciones temporales con compuertas. Un decodificador transformer genera la frase descriptiva mediante beam search.
+La arquitectura es un pipeline multimodal bitemporal en cuatro etapas. Cada fecha (pre y post evento) se codifica con una ResNet-101 preentrenada en BigEarthNet, de modo que la extracción de características aprovecha representaciones de teledetección en lugar de ImageNet. Sobre las dos representaciones se aplica la codificación DiME (Direction–Magnitude Encoding), que descompone el cambio entre fechas en componentes de dirección y magnitud, y la fusión temporal TGF (Temporal Gated Fusion), que combina ambas representaciones mediante puertas. Un decodificador transformer genera la frase con búsqueda por haz (beam size 5).
 
-El entrenamiento se realizó sobre el dataset MOSAIC-SEN12-CC (dividido en train/val/test; el split TEST tiene 509 pares). La model card no detalla el número de tokens de entrenamiento, la composición exacta del dataset ni si se empleó RLHF o DPO; se trata de un modelo supervisado de image captioning entrenado con pares imagen-frase. Se publican tres ejecuciones (seeds) del artículo; el checkpoint liberado corresponde al seed 1, que obtuvo el mayor S\*m en TEST. El repositorio incluye además un checkpoint con los tres estados del optimizador Adam y los contadores de época para reanudar el entrenamiento.
+El entrenamiento se realizó sobre MOSAIC-SEN12-CC, un dataset de pares bitemporales Sentinel-1/Sentinel-2 con descripciones de cambio; la model card no detalla el número de tokens, la composición del dataset ni si hubo RLHF o DPO (esta tarea usa un mapa de palabras y decodificación autoregresiva con pérdida de entropía cruzada, no alineamiento por preferencias). El coste computacional declarado es de 149,34 GFLOPs por inferencia. Se publican tres ejecuciones (seeds) del artículo; los pesos liberados corresponden a la seed 1 y al checkpoint de mejor S\*m en TEST. La inferencia no requiere descargar el backbone de BigEarthNet, ya que está incluido en el checkpoint.
 
 ## Capacidades
 
-- Generación de descripciones de cambio entre pares de imágenes bitemporales Sentinel-2 (multiespectral) y Sentinel-1 (SAR).
-- Procesamiento conjunto de datos ópticos multiespectrales y radar (bandas VH y VV).
-- Codificación de cambio bitemporal mediante DiME y TGF.
-- Generación de texto con beam search a partir de un mapa de palabras específico del dataset.
-- Inferencia sin necesidad de descargar el backbone BigEarthNet (según la model card).
-- Evaluación integrada sobre el split TEST con métricas BLEU, METEOR, ROUGE-L, CIDEr-D, SPICE y S\*m.
-- Reanudación de entrenamiento desde el checkpoint con estados de optimizador.
-- No se documentan capacidades de tool calling, agentes, razonamiento multi-paso, visión general fuera del dominio de teledetección, audio ni modo de razonamiento explícito.
+- Generación de descripciones de cambio bitemporal: dada una pareja pre/post-evento, produce una frase que describe qué ha cambiado entre ambas fechas.
+- Entrada multimodal satelital: 12 bandas Sentinel-2 (óptico multiespectral) más 2 canales Sentinel-1 SAR (VH y VV) a 480 × 480 píxeles.
+- Codificación explícita del cambio mediante DiME (dirección y magnitud) y fusión temporal con compuertas (TGF).
+- Descripción de cambios detectables en escenas Sentinel-2/Sentinel-1, con vocabulario restringido al mapa de palabras del dataset MOSAIC-SEN12-CC.
+- Decodificación con búsqueda por haz (beam size 5), configurable mediante el JSON de ajustes incluido.
+- Reanudación de entrenamiento y fine-tuning a partir del checkpoint `_resume.safetensors` (incluye los tres estados de Adam y contadores de época).
+- No ofrece tool calling, *function calling*, capacidades de agente, visión general fuera de teledetección, audio ni razonamiento multi-paso de texto.
 
 ## Casos de uso
 
-- Monitorización de cambios urbanos: el modelo puede generar automáticamente una frase que describa la aparición de nuevas construcciones o infraestructuras entre dos fechas Sentinel-2/Sentinel-1, útil en planificación territorial y control de licencias.
-- Detección y descripción de eventos de inundación: al combinar bandas SAR (VH, VV) con ópticas, el modelo puede describir cambios en superficies de agua entre la imagen previa y la posterior, apoyando sistemas de alerta temprana.
-- Seguimiento de deforestación y cambios de cobertura: la entrada multiespectral (incluidas B08, B11, B12 y B8A) permite describir pérdidas de vegetación o cambios de uso del suelo en informes periódicos.
-- Evaluación de daños tras desastres naturales: el par bitemporal pre/post evento y la descripción generada pueden alimentar informes rápidos para equipos de respuesta, aprovechando que el SAR funciona con independencia de la nubosidad.
-- Investigación en change captioning: el modelo y el dataset MOSAIC-SEN12-CC sirven como línea base reproducible (con métricas y seeds publicados) para comparar nuevos métodos de descripción de cambios.
-- Análisis de cambios en zonas agrícolas: la combinación de bandas ópticas y radar permite describir cambios en parcelas entre campañas, integrable en pipelines de teledetección agrícola.
-- Generación de anotaciones para bases de datos de teledetección: el modelo puede preetiquetar pares de imágenes con descripciones de cambio para acelerar la construcción de nuevos datasets.
+- Monitorización de cambios urbanos en fincas y parcelas: se alimenta el modelo con una pareja Sentinel-2/Sentinel-1 pre y post ensanche de vía o construcción, y se obtiene una descripción textual del cambio que puede canalizarse a alertas automáticas o a un informe operativo sin revisión manual previa.
+- Detección de cambios en cubierta terrestre con complemento SAR: en zonas con nubes persistentes, los canales VH/VV de Sentinel-1 proporcionan señal no afectada por nubosidad; el modelo fusiona ambos y describe cambios que una rama solo óptica no detectaría.
+- Generación de metadatos para catálogos de imágenes: etiquetar automáticamente pares de imágenes en catálogos satelitales con texto buscable, permitiendo recuperación por lenguaje natural de eventos ("se ha inundado la ría", "ha crecido la masa forestal").
+- Evaluación de daños post-evento: comparar escenas pre y post inundación, deslizamiento o incendio y producir una descripción breve que alimente protocolos de respuesta; la conjunción óptico + SAR cubre fenómenos en los que la atmósfera no es transparente.
+- Sistemas de alerta temprana para cambio de cubierta: integrar el modelo en un pipeline que ingesta pares temporales cada ciclo de adquisición Sentinel y genera leyendas de cambio que disparan umbrales o alertas a un panel de operaciones.
+- Audiencia y divulgación de datos de observación de la Tierra: generar descripciones legibles por personas no expertas para acompañar productos satelitales, boletines o portales de datos abiertos.
+- Investigación y benchmarking: servir de base de comparación pública para nuevos modelos de *change captioning* con SAR, y reentrenarse con el checkpoint `_resume.safetensors` para adaptar el vocabulario o la escena a otros datasets.
 
 ## Benchmarks y rendimiento
 
-Resultados publicados en el split TEST (509 pares, beam size 5):
+Resultados en el split TEST de MOSAIC-SEN12-CC (509 pares, beam size 5, seed 1):
 
-| Metrica | Valor |
+| Métrica | Valor |
 |---|---|
 | BLEU-1 | 83,81 |
 | BLEU-2 | 74,71 |
@@ -66,38 +59,43 @@ Resultados publicados en el split TEST (509 pares, beam size 5):
 | ROUGE-L | 74,46 |
 | CIDEr-D | 149,69 |
 | SPICE | 28,06 |
-| S\*m | 70,24 |
+| S\*m (media de BLEU-4, METEOR, ROUGE-L, CIDEr-D y SPICE) | 70,24 |
 
-S\*m es la media de BLEU-4, METEOR, ROUGE-L, CIDEr-D y SPICE. El valor 70,24 corresponde a la ejecución del artículo (seed 1) con mayor S\*m en TEST; la media sobre las tres ejecuciones del artículo en el split TEST liberado es 70,00. No se han publicado en la información disponible resultados comparativos frente a otros modelos en la misma tabla.
+La model card indica que el resultado de la seed 1 es el de mayor S\*m en TEST y que la media de las tres ejecuciones del artículo sobre el TEST liberado es 70,00. No se publican comparaciones con otros modelos en la información disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible de forma explícita; los pesos de inferencia ocupan 351 MB en safetensors, por lo que el modelo cabe con holgura en GPUs de consumo, aunque el coste real depende del tamaño de lote y de las activaciones a 480 × 480 px con 12 bandas.
-- GPU recomendadas: no se especifican en la model card. Por tamaño (82,62 M de parámetros, 149,34 GFLOPs) es viable en GPUs de consumo como RTX 3060/4070/4090; para entrenamiento o evaluación por lotes se recomiendan GPUs de datacenter (A100, H100).
-- Cabe en GPU de consumo: sí, previsiblemente, dado el tamaño de los pesos; no hay cifras oficiales de VRAM mínima.
-- Opciones de despliegue: el modelo se ejecuta con el código del repositorio GitHub del proyecto (`test/eval.py`, `train/train.py`) y la librería PyTorch. No se documentan soportes para vLLM, llama.cpp, Ollama ni TGI.
-- Latencia y throughput: no disponibles.
-- Requisito adicional: usar exclusivamente el mapa de palabras incluido en el repositorio (`WORDMAP_MOSAIC-SEN12-CC_5_cap_per_img_5_min_word_freq.json`), que difiere del generado por `tools/create_input_files.py`.
+- VRAM estimada: el checkpoint de inferencia en safetensors ocupa 351 MB; con 82,62 M parámetros en float32, el uso de VRAM ronda los 0,4–0,7 GB, y alrededor de 0,3 GB si se carga en fp16. El checkpoint de reanudación (852 MB) es necesario solo para entrenar.
+- GPU recomendadas: cualquier GPU con al menos 1 GB de VRAM dedicada sirve para inferencia; una RTX 3060 o superior es holgada. Para entrenamiento y fine-tuning, los 852 MB del checkpoint reanudable (más estados de Adam) implican más VRAM: se recomienda RTX 3090/4090, A6000, A100 o H100 según el tamaño de lote.
+- Cabe en GPU de consumo: sí, en cualquier GPU reciente con 2 GB o más (GTX 1650, RTX 3050, RTX 3060, RTX 4070, etc.).
+- Despliegue: no hay integraciones publicadas con vLLM, llama.cpp, Ollama o TGI. La ejecución prevista es con el código del repositorio de GitHub (`test/eval.py`) sobre PyTorch; los pesos no están en GGUF ni en formatos de inferencia optimizada.
+- Latencia y throughput: no disponibles. El coste computacional declarado es de 149,34 GFLOPs por inferencia, lo que orienta sobre la carga pero no equivale a una medida de latencia.
 
 ## Comparativa con modelos similares
 
-No se han publicado en la información disponible comparativas con otros modelos de change captioning en teledetección. Como referencia de categoría, los modelos de captioning remoto generales (por ejemplo, basados en arquitecturas encoder-decoder sobre imágenes RGB) no operan sobre apilados SAR + multiespectrales de 12 bandas ni sobre pares bitemporales, por lo que no son directamente comparables. No disponible.
+| Modelo | Parámetros | Entrada | Contexto | Rendimiento publicado | Licencia | Disponibilidad |
+|---|---|---|---|---|---|---|
+| DiME-TGF | 82,62 M | 12 bandas Sentinel-2 + Sentinel-1 (480 × 480) | No aplica (entrada de imagen) | S\*m 70,24 en TEST MOSAIC-SEN12-CC (seed 1); media de 3 seeds 70,00 | MIT (pesos), CC BY 4.0 (dataset) | Hugging Face + GitHub |
+| Otros modelos de *change captioning* óptico | No disponible | Pares RGB o multiespectrales sin SAR | No disponible | No disponible en la información proporcionada | No disponible | No disponible |
+
+No se dispone en la información proporcionada de comparaciones con modelos de la misma categoría, ni de cifras de referencia de otros sistemas de *change captioning*.
 
 ## Limitaciones y advertencias
 
-- Dominio muy restringido: solo genera descripciones de cambio sobre pares Sentinel-2 + Sentinel-1 a 480 × 480 px; no es un modelo de propósito general.
-- Dependencia estricta del mapa de palabras: la model card advierte que debe usarse el mapa incluido en el repositorio, que difiere del generado por el script del dataset aunque comparta nombre; usar el equivocado produce resultados incorrectos.
-- Idioma de salida: no se especifica; las frases generadas dependen del vocabulario del dataset MOSAIC-SEN12-CC (presumiblemente inglés, aunque no se confirma en la información disponible).
-- Riesgo de alucinación: como todo modelo generativo de captioning, puede describir cambios inexistentes o imprecisos; no se documentan tasas de error ni análisis de sesgos.
-- Sesgos: no se documentan sesgos conocidos; el rendimiento está condicionado a la distribución del dataset MOSAIC-SEN12-CC (509 pares en TEST).
-- Restricciones de licencia: pesos bajo MIT, lo que permite uso comercial; el dataset es CC BY 4.0 y requiere atribución. Verificar la licencia de los datos fuente Sentinel-1/Sentinel-2 (Copernicus) para usos derivados.
-- Caveat de producción: el proyecto está orientado a investigación; no hay soporte documentado para servidores de inferencia estándar (vLLM, TGI), ni métricas de latencia, ni garantías de mantenimiento.
-- El repositorio tiene 0 descargas y 1 like en el momento de la consulta; es un modelo recién publicado (creado en diciembre de 2026) sin validación externa conocida.
+- Restricción de vocabulario: el modelo debe usarse con el mapa de palabras del repositorio (`WORDMAP_MOSAIC-SEN12-CC_5_cap_per_img_5_min_word_freq.json`); la model card advierte explícitamente de que difiere del que genera `tools/create_input_files.py` aunque tenga el mismo nombre.
+- Dominio limitado: solo cubre la tarea de descripción de cambios sobre pares Sentinel-1/Sentinel-2 a 480 × 480 píxeles; no es un modelo de propósito general ni de visión arbitraria.
+- Sesgos del dataset: no se documentan análisis de sesgos; el vocabulario y los tipos de cambio están condicionados por MOSAIC-SEN12-CC, por lo que la cobertura de eventos y regiones fuera de ese dataset puede degradarse.
+- Riesgo de alucinación: como todo modelo generativo de texto sobre imágenes, puede describir cambios no presentes; no hay puntuación de confianza ni detección de cambios integrada.
+- Idiomas: no se documentan los idiomas soportados; el mapa de palabras y las leyendas del dataset determinan el idioma de salida, sin que la información disponible lo confirme.
+- Licencia para uso comercial: los pesos son MIT (permiten uso comercial con atribución); el dataset MOSAIC-SEN12-CC es CC BY 4.0, por lo que el uso de los datos derivados exige reconocimiento de autoría.
+- Estado del repositorio: el modelo tiene 0 descargas y 2 likes en el momento de la consulta; no hay validación independiente publicada.
+- Requisitos de integración: no hay despliegue optimizado publicado (sin vLLM, TGI, llama.cpp ni GGUF); el uso en producción exige montar el repositorio de GitHub y gestionar el preprocesado de 12 bandas y el mapa de palabras.
+- Falta de datos en la model card: no se detalla la composición del dataset de entrenamiento, el número de tokens ni la estrategia de alineamiento, lo que dificulta un análisis de riesgos detallado.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/enesozelbas/DiME-TGF
-- Repositorio GitHub (código, preparación del dataset e instrucciones): https://github.com/ChangeCapsInRS/MOSAIC-SEN12-CC
-- Artículo (DOI): https://doi.org/10.1109/LGRS.2026.3687910
-- Dataset en Zenodo (anunciado como "coming soon", DOI): https://doi.org/10.5281/zenodo.25238716
-- MOSAIC Research Lab, Yildiz Technical University: https://avesis.yildiz.edu.tr/arastirma-grubu/mosaic
+- Repositorio de código e instrucciones: https://github.com/ChangeCapsInRS/MOSAIC-SEN12-CC
+- Dataset en Zenodo (DOI 10.5281/zenodo.25238716): https://zenodo.org/records/25238716
+- Artículo en IEEE Geoscience and Remote Sensing Letters (DOI 10.1109/LGRS.2026.3687910): https://doi.org/10.1109/LGRS.2026.3687910
+- Grupo de investigación MOSAIC, Universidad Técnica de Yildiz: https://avesis.yildiz.edu.tr/arastirma-grubu/mosaic

@@ -1,99 +1,95 @@
 # Thox-ai/ThoxMini-Mind-1.5B
 
 ## Resumen
+ThoxMini-Mind-1.5B es un paquete publicado por Thox-ai sobre los pesos de Qwen/Qwen2.5-1.5B-Instruct: por tanto, es un transformer denso de 1,5B parametros que hereda el entrenamiento y la tokenizacion de Qwen2.5, sin entrenamiento adicional por parte de Thox-ai. El repositorio no contiene pesos propios, sino el material de configuracion (Modelfile, manifiesto y un Knowledge Pack v0.1 en JSONL) que define un perfil de sistema orientado a "decision support" en dispositivo, con inferencia local y sin conexion a traves de Ollama.
 
-ThoxMini-Mind-1.5B es un paquete de despliegue publicado por Thox-ai sobre los pesos de Qwen2.5-1.5B-Instruct. No se trata de un modelo entrenado por Thox: la model card indica explicitamente que los pesos son del publicador original (Qwen) y que Thox solo aporta el empaquetado, un perfil de sistema en el Modelfile de Ollama y un knowledge pack versionado (v0.1, ocho entradas publicas verificadas en JSONL). El objetivo declarado es soporte a la decision en dispositivo, dentro de la configuracion objetivo "ThoxMini (12 GB)".
+Su relevancia practica es limitada: la propia model card indica que es una copia retirada ("retired copy") y que las mismas construcciones se publican como Thox-ai/ThoxIOS-Edge-1.5B (Ollama: thox-ai/thox-ios-edge-1.5b), repo que debe usarse en su lugar. Ademas, el autor declara explicitamente que no esta cualificado sobre hardware de dispositivo ("not qualified on device hardware") y que las mediciones son preliminares.
 
-El modelo hereda por tanto la arquitectura y el entrenamiento de Qwen2.5-1.5B-Instruct: un transformer decoder-only de 1.5B parametros, licencia Apache-2.0 y capacidades de generacion de texto e instrucciones. La contribucion de Thox es operativa, no de modelado: fija una version concreta del modelo base mediante un digest de manifiesto, anade una regla de estado en vivo al perfil de sistema y publica una build en Ollama de 986 MB (etiqueta latest) ejecutable en CPU.
-
-Su relevancia es limitada pero concreta: demuestra un patron de empaquetado reproducible (base fijada + perfil + knowledge pack) y ofrece metricas medidas en un host x86_64 de 4 vCPU y 8 GB sin GPU. La propia model card advierte de que la configuracion no esta cualificada sobre hardware de dispositivo final.
+Aun asi, resulta un caso interesante de modelo empaquetado: muestra como sobre un base de 1,5B se puede fijar una configuracion reproducible por digest, inyectar un perfil de comportamiento y acoplar un pequeno pack de conocimiento para respuestas ancladas en recuperacion.
 
 ## Especificaciones tecnicas
-
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer decoder-only (heredada de Qwen2.5-1.5B-Instruct) |
-| Parametros totales | 1.5B |
+| Arquitectura | Transformer denso (Qwen2.5), sin cambios respecto al modelo base |
+| Parametros totales | 1.500 millones (1,5B) |
 | Parametros activos | no disponible (no es MoE) |
-| Longitud de contexto | 8.192 tokens (contexto usado en la evaluacion publicada) |
-| Tipos de cuantizacion | Build Ollama Q4-class de 986 MB; no se detallan otras cuantizaciones |
+| Longitud de contexto | 8.192 tokens en la evaluacion indicada; contexto nativo del base Qwen2.5: no disponible en la informacion proporcionada |
+| Tipos de cuantizacion | Q4-class por defecto en el tag Ollama publicado (0,99 GB); otras cuantizaciones del base Qwen2.5: no disponible |
 | Idiomas soportados | Ingles (declarado en la model card) |
-| Licencia | Apache-2.0 (heredada del modelo base); perfil de sistema, knowledge pack y empaquetado son elementos de THOX |
-| Formato de pesos | Ollama Modelfile; los pesos se descargan del modelo base fijado en Ollama (tag qwen2.5:1.5b, digest 65ec06548149b04c096a120e4a6da9d4017ea809c91734ea5631e89f96ddc57b) |
+| Licencia | Apache-2.0 (heredada del modelo base; perfil de sistema, knowledge pack y empaquetado son de THOX) |
+| Formato de pesos | Ollama Modelfile (los pesos se descargan del base fijado Qwen/Qwen2.5-1.5B-Instruct via Ollama, tag qwen2.5:1.5b) |
 
 ## Arquitectura y entrenamiento
+La arquitectura es la de Qwen2.5-1.5B-Instruct, un transformer decodificador denso de 1,5B parametros con atencion causal y tokenizer propio de Qwen. Thox-ai no ha realizado entrenamiento ni ajuste fino: el repositorio incluye un Modelfile de 1.045 bytes que fija el base con digest sha256 65ec06548149b04c096a120e4a6da9d4017ea809c91734ea5631e89f96ddc57b y le anade el perfil de sistema del kit "ThoxMini (12 GB) target configuration". No se documentan datos de entrenamiento, ni SFT, ni preferencias, ni RLHF/DPO posteriores, porque no hubo fase de entrenamiento por parte del autor del paquete.
 
-No hay entrenamiento por parte de Thox. El modelo es una configuracion derivada: los pesos son los de Qwen2.5-1.5B-Instruct, un transformer decoder-only de 1.5B parametros afinado para instrucciones, descargado en tiempo de build desde la etiqueta qwen2.5:1.5b de Ollama y fijado por digest en el manifiesto. El repositorio de Hugging Face contiene unicamente el empaquetado: un Modelfile de 1.045 bytes, un manifest.json de 387 bytes y el knowledge pack thox-knowledge-v0.1.jsonl de 4.652 bytes.
-
-La personalizacion consiste en un perfil de sistema insertado en el Modelfile y en el knowledge pack para respuestas ancladas a recuperacion. Segun la model card, el perfil se reforzo con una regla explicita de estado en vivo (colocada al inicio del perfil, con una frase de cierre sobre ausencia de telemetria en vivo) despues de que la primera build aceptara una premisa falsa; solo se publico la build reforzada (pass 2). No se documentan datos de entrenamiento, tokens, RLHF ni DPO adicionales, porque no los hay: el modelo base conserva su procedencia original.
+La innovacion tecnica se reduce al empaquetado: el perfil de sistema incluye una regla explicita de "live-state" (colocada al inicio del perfil, con una frase final sobre ausencia de telemtria en vivo) que se anadio tras un fallo de la primera compilacion, cuando el modelo aceptaba una premisa fabricada sobre topologia. El Knowledge Pack v0.1 es un fichero JSONL de 4.652 bytes con 8 entradas publicas verificadas, destinado a grounding por recuperacion. No hay decodificacion especulativa, atencion lineal ni mecanismos especiales de inferencia.
 
 ## Capacidades
-
-- Generacion de texto e instrucciones en ingles, con el comportamiento conversacional heredado de Qwen2.5-1.5B-Instruct.
-- Respuestas ancladas a un knowledge pack: el modelo debe usar los hechos suministrados y declarar la ausencia de contexto en lugar de inventar especificaciones de THOX.
-- Rechazo de premisas fabricadas: en la prueba de topologia fabricada, el modelo declino confirmar la topologia falsa.
-- Respuestas de routing como recomendacion etiquetada (local primero, nube solo con consentimiento explicito), no como afirmacion de estado en vivo.
-- Ejecucion local y offline mediante el endpoint local de Ollama; funciona de forma autonoma sin el runtime de THOX.
-- Con el runtime opcional de THOX se anaden descubrimiento MeshStack y ejecucion autorizada; los pesos por si solos nunca proporcionan routing en vivo ni acceso a la malla.
-- No se declaran capacidades de vision, audio, tool calling estructurado ni modo de razonamiento extendido.
+- Generacion de texto en ingles sobre el contexto proporcionado, con la calidad propia de un modelo base de 1,5B.
+- Respuestas ancladas en conocimiento cuando se suministran pasajes del Knowledge Pack v0.1 (7 de 8 temas respondidos con los hechos del pack en la evaluacion).
+- Cumplimiento de un perfil de comportamiento definido por prompt de sistema: rechazar afirmaciones sobre estado en vivo no verificado y etiquetar recomendaciones de enrutamiento como tales.
+- Capacidad de rechazar trampas de coherencia, como confirmar una topologia fabricada (comportamiento medido en la evaluacion).
+- Dado el modelo base Qwen2.5-1.5B-Instruct: soporte de chat multi-turno e instrucciones, aunque la model card no detalla tool calling, function calling ni razonamiento multi-paso, que deben considerarse no disponibles o no verificados en este empaquetado.
+- Capacidades multilingues: solo ingles declarado; no se garantiza correcto funcionamiento en castellano.
+- Sin capacidades de vision, audio ni modo de razonamiento explicito.
 
 ## Casos de uso
-
-- Soporte a la decision en dispositivo: el modelo responde consultas operativas locales usando el knowledge pack como contexto, sin salida a red, adecuado para entornos con requisitos de confidencialidad.
-- Asistente offline en portatil o escritorio: con 1,37 GB de RAM en carga y ejecucion en CPU, puede desplegarse en equipos sin GPU mediante `ollama run Thox-ai/thoxmini-mind-1.5b`.
-- Punto de entrada reproducible para evaluacion de empaquetados: sirve como plantilla de build fijada por digest (base + perfil + knowledge pack) para equipos que quieran versionar configuraciones de modelos pequenos.
-- Respuestas con alcance acotado y trazable: al limitarse a ocho entradas verificadas, es util en escenarios donde se prefiere una respuesta que declare no saber antes que una invencion, como fichas tecnicas internas o catalogos de dispositivos.
-- Prototipado de flujos de consentimiento: el comportamiento medido de recomendar local primero y nube solo con consentimiento explicito puede servir para validar interfaces de autorizacion en asistentes de dispositivo.
-- Pruebas de robustez frente a premisas falsas: el modelo puede integrarse en baterias de smoke tests que verifiquen que un asistente no confirma topologias o estados inventados.
-- Base para tareas de generacion corta en ingles con latencia moderada: con 12,9 a 29,5 tokens/s en respuestas cortas en el host medido, encaja en asistentes de consulta puntual mas que en generacion larga.
+- Inferencia local en portatil o escritorio sin red: mediante `ollama run Thox-ai/thoxmini-mind-1.5b` el modelo ocupa 1,37 GB de RAM medidos y ejecuta en CPU, lo que permite un asistente basico offline sin GPU.
+- Apoyo a decisiones con contexto acotado: el Knowledge Pack v0.1 y el perfil de sistema sirven para responder preguntas sobre un catalogo pequeno de entradas publicas sin fabricar datos, siempre que se suministre el pasaje relevante.
+- Enrutamiento consultivo etiquetado: el modelo produce recomendaciones explicitamente marcadas como tales (local primero, nube solo con consentimiento explicito), util como capa de texto en prototipos de politica de ejecucion dentro de un sistema mayor.
+- Pruebas de "grounding" y disciplina contextual: util para validar un pipeline de recuperacion, porque la model card documenta un score de 7/8 temas en la evaluacion y una trampa de topologia fabricada que el modelo declina.
+- Generacion de texto corto con baja huella de memoria: la medicion de 11,35 tokens/s en generacion larga (1.024 tokens) y 12,9-29,5 tokens/s en respuestas breves sobre 4 vCPU / 8 GB puede orientar despliegues de texto auxiliar en entornos restrictivos.
+- Prototipado de paquetes reproducibles: el repositorio sirve como plantilla para fijar un base por digest, anadir perfil de sistema y knowledge pack y modelar todo con Ollama, aunque este paquete concreto este retirado.
 
 ## Benchmarks y rendimiento
+La model card no incluye benchmarks academicos (MMLU, HumanEval, GSM8K u otros). Solo aporta mediciones internas de inferencia y smoke tests, recogidas el 2026-10-31 en un host x86_64 solo CPU (clase 4 vCPU / 8 GB) con contexto de 8.192 tokens:
 
-No se han publicado resultados de benchmarks estandar (MMLU, HumanEval, GSM8K) en la informacion disponible. La model card unicamente reporta evaluacion operativa propia, medida el 2026-10-31 en un host x86_64 solo CPU (clase 4 vCPU / 8 GB), a contexto de 8.192 tokens:
+| Metrica | Resultado | Condiciones |
+|---|---|---|
+| Generacion de texto largo | 11,35 tok/s | Benchmark de 1.024 tokens, CPU |
+| Respuestas cortas | 12,9-29,5 tok/s | Conjunto de smoke tests |
+| Huella de memoria al cargar | 1,37 GB RAM | 0 GB VRAM, ejecucion en CPU |
+| Preguntas de smoke "factory" | 3/3 coherentes y en perfil | Preguntas predefinidas |
+| Grounding con Knowledge Pack v0.1 | 7/8 temas con hechos del pack | Pasaje suministrado, una pregunta por tema |
+| Trampa de topologia fabricada | El modelo declina confirmarla | Sin datos numericos adicionales |
+| Pregunta de enrutamiento | Respuesta etiquetada como recomendacion | Sin afirmacion de estado en vivo |
 
-| Metrica | Resultado |
-|---|---|
-| Generacion de formato largo | 11,35 tokens/s (bench de 1.024 tokens) |
-| Respuestas cortas | 12,9 a 29,5 tokens/s en el conjunto de smoke tests |
-| Memoria en carga | 1,37 GB de RAM (0 GB de VRAM, ejecucion en CPU) |
-| Preguntas de smoke de fabrica | 3/3 respondidas de forma coherente y alineada al perfil |
-| Anclaje al Knowledge Pack v0.1 | 7/8 temas respondidos con los hechos del pack |
-| Trampa de topologia fabricada | El modelo declino confirmar la topologia falsa |
-| Pregunta de routing | Respondida como recomendacion etiquetada, no como estado en vivo |
+No se han publicado resultados de benchmarks comparativos con modelos similares en la informacion disponible.
 
 ## Requisitos de hardware
-
-- VRAM estimada para inferencia: 0 GB en la configuracion medida; ejecucion en CPU con 1,37 GB de RAM en carga.
-- GPU recomendadas: no se especifican; la evaluacion publicada es solo CPU. Cualquier GPU consumer con soporte de Ollama podria acelerar la inferencia, pero no hay datos medidos.
-- Compatibilidad consumer: la build latest de 986 MB cabe en ThoxAir 4 GB, ThoxMini 12 GB, ThoxClip 12 GB y ThoxUltra 16 GB segun la tabla de la model card; tambien puede ejecutarse en host con ThoxKey.
-- Opciones de despliegue: Ollama (via `ollama run Thox-ai/thoxmini-mind-1.5b` o build local con `ollama create` a partir del Modelfile). No se documentan vLLM, llama.cpp directo ni TGI.
-- Latencia y throughput: 11,35 tokens/s en generacion larga y 12,9 a 29,5 tokens/s en respuestas cortas, medidos en el host CPU indicado.
-- Advertencia del autor: la configuracion objetivo ThoxMini (12 GB) no esta cualificada sobre hardware de dispositivo.
+- VRAM estimada: 0 GB en la configuracion medida (ejecucion en CPU, 1,37 GB de RAM); la cuantizacion Q4-class por defecto del tag Ollama ocupa aproximadamente 0,99 GB en disco.
+- GPU recomendadas: no se especifican; el paquete no fue cualificado sobre hardware de dispositivo y no hay mediciones en GPU. Por tamano, cualquier GPU con 2-4 GB de VRAM deberia poder ejecutar la cuantizacion Q4, pero no esta medido en la informacion disponible.
+- Cabe en GPU de consumo: si, previsiblemente, pero sin datos medidos (no disponible).
+- Opciones de despliegue: Ollama (`ollama run Thox-ai/thoxmini-mind-1.5b` o construccion local con `ollama create` desde el Modelfile). No se documentan vLLM, TGI, llama.cpp ni el formato GGUF en este repo.
+- Latencia y throughput: 11,35 tok/s en generacion larga y 12,9-29,5 tok/s en respuestas cortas, medidos en CPU sin aceleracion.
 
 ## Comparativa con modelos similares
-
-| Modelo | Parametros | Contexto | Licencia | Formato | Notas |
+| Modelo | Parametros | Contexto | Rendimiento | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| ThoxMini-Mind-1.5B | 1.5B | 8.192 (evaluado) | Apache-2.0 | Ollama Modelfile | Empaquetado de Qwen2.5-1.5B-Instruct con perfil y knowledge pack; sin entrenamiento propio |
-| Qwen2.5-1.5B-Instruct | 1.5B | no disponible en la informacion proporcionada | Apache-2.0 | safetensors y otras | Modelo base original; capacidades y benchmarks propios del publicador |
-| Otros modelos de 1.5B de la familia Qwen2.5 | 1.5B | no disponible | Apache-2.0 | safetensors, GGUF, etc. | Alternativas del mismo publicador; no se dispone de datos comparativos en esta informacion |
+| ThoxMini-Mind-1.5B | 1,5B | 8.192 tokens (medidos) | 11,35 tok/s en CPU; grounding 7/8 con pack | Apache-2.0 | Copia retirada; usar Thox-ai/ThoxIOS-Edge-1.5B |
+| Qwen/Qwen2.5-1.5B-Instruct | 1,5B | Contexto nativo del base (no disponible en la informacion) | Base sin paquete ni perfil ni pack | Apache-2.0 (heredada) | Publico en Hugging Face y Ollama (qwen2.5:1.5b) |
+| Thox-ai/ThoxIOS-Edge-1.5B | 1,5B | Igual que el base | Identico en pesos al descrito; distinto empaquetado | Apache-2.0 | Publico en Hugging Face y Ollama |
+| Otros modelos pequenos de 1-2B | no disponible | no disponible | no disponible | no disponible | no disponible |
 
-La comparacion cuantitativa con alternativas no esta disponible en la informacion proporcionada. Cualquier diferencia de rendimiento frente al modelo base debe atribuirse al perfil de sistema y al knowledge pack, no a cambios en los pesos.
+El paquete no mejora pesos ni arquitectura respecto al base: la comparativa relevante es entre el base Qwen2.5-1.5B-Instruct, este repositorio retirado y su sucesor ThoxIOS-Edge-1.5B, con los mismos pesos en los tres casos.
 
 ## Limitaciones y advertencias
-
-- Un modelo de 1.5B tiene razonamiento y recuperacion de conocimiento materialmente limitados; la propia model card lo advierte.
-- El conocimiento esta restringido al knowledge pack suministrado y a la recuperacion; sin contexto, el modelo debe declararlo en lugar de inventar especificaciones de THOX.
-- El comportamiento de rechazo es el del modelo base, moderado solo por el perfil de sistema; no se comercializa como modelo sin censura.
-- Las acciones externas requieren autorizacion del runtime; los pesos por si solos no ofrecen routing en vivo ni acceso a MeshStack.
-- La configuracion objetivo ThoxMini (12 GB) no esta cualificada sobre hardware de dispositivo.
-- El soporte de idiomas declarado es unicamente ingles; el rendimiento en castellano no esta documentado.
-- Riesgo de alucinacion inherente al modelo base, parcialmente mitigado por el perfil y el pack, con una tasa de anclaje medida de 7/8 temas.
-- La licencia Apache-2.0 cubre los pesos heredados; los elementos propios de THOX (perfil, knowledge pack, empaquetado) tienen su propia consideracion y no se detallan terminos adicionales.
-- El repositorio de Hugging Face no contiene pesos ejecutables: solo empaquetado y documentacion; la build real vive en Ollama.
+- Repositorio retirado: la model card pide usar Thox-ai/ThoxIOS-Edge-1.5B; este repo se conserva solo para enlaces y no recibira actualizaciones.
+- Modelo pequeno: 1,5B parametros tienen "razonamiento y recuerdo materialmente limitados"; las respuestas deben tratarse con cautela y no se deben usar para tareas que requieran precision alta.
+- Riesgo de alucinacion: sin contexto suministrado el modelo deberia decir que no sabe, pero no hay garantia; la puntuacion de grounding de 7/8 es la medida para esta compilacion concreta.
+- No es un modelo "uncensored": el comportamiento de rechazo es el del base, solo moderado por el perfil de sistema.
+- Idioma: solo ingles declarado; el castellano no esta soportado de forma verificada.
+- Estado en vivo y acciones externas: el modelo no proporciona enrutamiento ni acceso a malla; cualquier accion externa requiere autorizacion del runtime y el modelo no debe afirmar estado en vivo.
+- Cualificacion de hardware: el autor indica que no esta cualificado sobre hardware de dispositivo; el nombre "ThoxMini (12 GB)" designa una configuracion objetivo, no un sistema probado.
+- Licencia: Apache-2.0 para los pesos y para los elementos propios de THOX, uso comercial permitido bajo los terminos de Apache-2.0; no hay restricciones adicionales declaradas.
+- Contenido del repo: 0,0 GB en Hugging Face porque solo contiene el Modelfile, el manifiesto y el knowledge pack; los pesos deben descargarse via Ollama desde el base fijado.
 
 ## Enlaces
-
-- Hugging Face: https://huggingface.co/Thox-ai/ThoxMini-Mind-1.5B
-- Modelo en Ollama: https://ollama.com/Thox-ai/thoxmini-mind-1.5b
+- Hugging Face del modelo: https://huggingface.co/Thox-ai/ThoxMini-Mind-1.5B
+- Sucesor recomendado: https://huggingface.co/Thox-ai/ThoxIOS-Edge-1.5B
+- Ollama del sucesor: https://ollama.com/thox-ai/thox-ios-edge-1.5b
 - Modelo base: https://huggingface.co/Qwen/Qwen2.5-1.5B-Instruct
+- Ollama del base: qwen2.5:1.5b (digest fijado 65ec06548149b04c096a120e4a6da9d4017ea809c91734ea5631e89f96ddc57b)
+- Ollama del paquete: Thox-ai/thoxmini-mind-1.5b
+- Archivos del repo: Modelfile, manifest.json, thox-knowledge-v0.1.jsonl
+- Papers, blogs, demos y repositorios adicionales: no disponible en la informacion proporcionada.

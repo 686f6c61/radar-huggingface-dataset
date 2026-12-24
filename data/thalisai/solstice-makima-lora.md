@@ -2,85 +2,92 @@
 
 ## Resumen
 
-Solstice Makima LoRA es un adaptador de tipo LoRA para generación de imágenes texto-a-imagen, desarrollado por ThalisAI, que se aplica sobre el modelo base Solstice 62M Pixel Art. Su función es especializar el modelo base en la generación de sprites de pixel art de 32×32 y retratos de busto del personaje Makima, activando el estilo mediante la palabra clave `Makima` al inicio del prompt.
+Solstice Makima LoRA es un adaptador de bajo rango (LoRA) para generacion de imagen texto-a-imagen, publicado por ThalisAI sobre el modelo base ThalisAI/solstice-62m-pixel-art. Su funcion es especializar ese modelo de 62 millones de parametros en la generacion de sprites y retratos en estilo pixel art del personaje Makima, con soporte para seis conjuntos de ropa distintos y vistas de cuerpo completo, tres cuartos, frontal y trasera.
 
-El adaptador se publica en formato safetensors con dos variantes de precisión (fp32 y bf16), bajo licencia Apache 2.0, y está pensado para cargarse junto al modelo base Solstice 62M Regular (versión d62-1211) con una fuerza inicial de 1.0. El entrenamiento se realizó con 182 ejemplos sintéticos (56 de ellos retratos) y 26 ejemplos de validación, generados con Krea 2 Turbo y un adaptador de pixel art, con rank y alpha de 16 sobre capas de atención y MLP.
+El adaptador se distribuye en formato safetensors (fp32 y bf16) bajo licencia Apache 2.0 y se integra mediante un nodo LoRA en Pixel Art Nodes para ComfyUI o mediante el script `generate.py` del repositorio del modelo base. Se entrena con 266 sprites sinteticos generados con Krea 2 (incluidos 84 retratos) y 38 de validacion, con rango y alpha de 16 y un 50 % de preservacion previa.
 
-Es relevante ahora porque demuestra un flujo de trabajo de ajuste fino ligero y de bajo coste computacional (LoRA sobre un modelo de 62M de parámetros) para estilos artísticos muy concretos, con documentación explícita de la configuración de entrenamiento y de las limitaciones observadas.
+Es relevante porque demuestra un flujo de trabajo completo de personalizacion de modelos generativos pequenos para activos de videojuego: un modelo base de 62M, un adaptador ligero y un conjunto de instrucciones de prompting estructurado que controla proporciones, vista y vestuario con vocabulario cerrado.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | LoRA (adaptador de bajo rango) sobre el modelo base text-to-image Solstice 62M Pixel Art |
-| Parametros totales | no disponible (el modelo base tiene 62M; el adaptador LoRA no declara su recuento) |
-| Parametros activos | no aplica (no es MoE) |
-| Longitud de contexto | no disponible |
-| Tipos de cuantizacion | no disponible (se distribuyen pesos fp32 y bf16) |
-| Idiomas soportados | no disponible |
-| Licencia | apache-2.0 |
+| Arquitectura | LoRA sobre modelo de difusion texto-a-imagen (base: ThalisAI/solstice-62m-pixel-art) |
+| Parametros totales | No disponible (rango y alpha 16 en capas de atencion y MLP; modelo base de 62M) |
+| Parametros activos | No aplica (no es MoE) |
+| Longitud de contexto | No disponible (no aplica a un modelo de difusion) |
+| Tipos de cuantizacion | No disponible; pesos en fp32 y bf16 |
+| Idiomas soportados | No disponibles (prompts en ingles segun los ejemplos de la model card) |
+| Licencia | Apache 2.0 (cubre los pesos del adaptador; no otorga derechos sobre el personaje, nombre o imagen) |
 | Formato de pesos | safetensors (`makima.safetensors` en fp32 y `makima.bf16.safetensors` en bf16) |
 
 ## Arquitectura y entrenamiento
 
-El adaptador es un LoRA de rango y alpha 16 aplicado sobre las capas de atención y MLP del modelo base Solstice 62M Pixel Art, un modelo texto-a-imagen de 62 millones de parámetros orientado a pixel art. El entrenamiento utilizó 182 ejemplos sintéticos, de los cuales 56 eran retratos, más 26 ejemplos de validación. Los renders de entrenamiento se generaron con Krea 2 Turbo junto con un adaptador de pixel art. La configuración incluye un 50 % de ejemplos de tipo "prior" (preservación del comportamiento del modelo base).
+El adaptador es un LoRA de rango 16 y alpha 16 aplicado sobre las capas de atencion y MLP del modelo base Solstice 62M, un modelo de difusion texto-a-imagen especializado en pixel art. El entrenamiento utilizo 304 sprites sinteticos generados con Krea 2: 266 para entrenamiento (84 de ellos retratos) y 38 reservados para validacion. Se aplico un 50 % de preservacion previa (prior preservation) para reducir el olvido de las capacidades originales del modelo base.
 
-El entrenamiento se detuvo en el paso 1.250 de 2.000. La pérdida en ejemplos no activados (sin la palabra clave) cambió un +3,00 % respecto al modelo base sobre 256 sprites de validación, lo que mide deriva del modelo base, no fidelidad al personaje. La configuración completa de entrenamiento está publicada en `train-config.json`.
+El entrenamiento se detuvo en el paso 1.750 de 2.000, con una perdida de validacion que paso de 0.1243 a 0.0738. Sobre 256 sprites ordinarios sin la palabra clave del personaje, la perdida cambio un +3,49 % respecto al modelo base; la propia model card aclara que esta metrica mide deriva (drift) y no fidelidad de semejanza. El adaptador funciona tanto con la variante Regular (normal) como con Turbo del modelo base.
 
 ## Capacidades
 
-- Generación de sprites de pixel art de 32×32 del personaje Makima mediante la palabra clave `Makima` al inicio del prompt.
-- Generación de retratos de busto (head-and-shoulders) del personaje, incluyendo vistas en tres cuartos.
-- Control de proporciones mediante descriptores en el prompt: `game proportions` (figura más baja y cabeza más grande) y `film proportions` (figura más alta).
-- Control de encuadre y pose mediante prompt: cuerpo completo, de pie, vista frontal, vista de tres cuartos.
-- Generación de variantes controlada por semilla (la model card muestra resultados con semillas 0 y 1).
-- Soporte de dos precisiones de pesos: fp32 y bf16.
-- No se documentan capacidades de tool calling, agentes, razonamiento multi-paso, visión de entrada ni audio.
+- Generacion de sprites pixel art a 32x32 y retratos del personaje Makima.
+- Control de vestuario mediante seis descripciones cerradas (camisa y corbata, abrigo largo negro, jersey de punto crema, vestido negro de coctel, vestido corset negro y camisa abierta con falda lapiz).
+- Control de proporciones con las palabras clave `game proportions` (cabeza mas grande, cuerpo mas corto) y `film proportions` (figura mas alta).
+- Control de encuadre y vista: cuerpo completo, retrato de cabeza y hombros, frontal, tres cuartos y vista trasera.
+- Uso con la palabra clave `Makima` al inicio del prompt; fuerza recomendada de 1.0.
+- Compatibilidad con las variantes Regular y Turbo del modelo base.
+- Integracion con ComfyUI mediante el nodo LoRA de Pixel Art Nodes.
+- No dispone de tool calling, razonamiento multi-paso ni capacidades multimodales de entrada.
 
 ## Casos de uso
 
-- Generación de sprites para videojuegos retro: el adaptador produce sprites de 32×32 listos para ampliar sin suavizado sobre fondo de tablero, adecuados para prototipado rápido de assets de personaje en proyectos de pixel art.
-- Creación de retratos de personaje para fichas o diálogos: la variante de retrato de busto permite generar avatares coherentes con el estilo del modelo base para interfaces de juego o narrativa visual.
-- Exploración de variantes de diseño de personaje: combinando semillas y descriptores de proporciones (`game proportions` frente a `film proportions`) se pueden comparar siluetas y encuadres antes de fijar un diseño definitivo.
-- Prototipado de documentación o material promocional: los retratos en vista de tres cuartos sirven como base para ilustraciones de fichas de personaje en blogs o manuales.
-- Evaluación de flujos LoRA de bajo coste: el adaptador y su configuración publicada (`train-config.json`) sirven como referencia para reproducir ajustes finos ligeros sobre modelos text-to-image pequeños.
-- Pruebas de integración de adaptadores en pipelines de difusión: al distribuirse en safetensors fp32 y bf16, se puede integrar en flujos que cargan el modelo base Solstice 62M Regular y aplican el adaptador con fuerza 1.0.
+- Generacion de hojas de personaje para un juego indie: partiendo de un unico prompt y variando la palabra clave de encuadre se obtienen las vistas frontal, trasera y de tres cuartos de un mismo personaje con proporciones coherentes, utiles como referencia para spritesheets 32x32.
+- Protojuego de RPG 2D: el modelo produce sprites de 32x32 directamente consumibles en motores como Godot o Unity, lo que acelera la creacion de arte provisional antes de contratar pixel art definitivo.
+- Retratos para dialogos e interfaces: con los prompts de retrato de la model card se generan bustos a mayor nivel de detalle que los sprites de cuerpo completo, adecuados para cajas de dialogo.
+- Variantes de vestuario para un mismo personaje: los seis conjuntos de ropa permiten poblar un catalogo de apariencias o estados narrativos (uniforme, abrigo, ropa casual) sin reentrenar.
+- Pruebas de concepto de personalizacion con LoRA: el adaptador sirve como ejemplo reproducible de entrenamiento de un LoRA de rango 16 sobre un modelo base pequeno, con configuracion de entrenamiento publicada (`train-config.json`).
+- Generacion por lotes en pipelines de arte: el script `generate.py` acepta semilla y salida, por lo que se puede automatizar la produccion de conjuntos de sprites con semillas fijas para mantener consistencia.
+- Evaluacion de deriva de adaptadores: la comparativa base frente a adaptador sobre prompts sin la palabra clave permite medir cuanto afecta el LoRA a generaciones ajenas al personaje.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible. La model card únicamente reporta una métrica de deriva: la pérdida en ejemplos no activados cambió un +3,00 % respecto al modelo base sobre 256 sprites de validación (paso 1.250 de 2.000).
+No se han publicado resultados de benchmarks en la informacion disponible. La unica metrica reportada es la perdida de validacion del entrenamiento (0.1243 a 0.0738) y el cambio de perdida del +3,49 % sobre 256 sprites sin la palabra clave, que mide deriva y no calidad ni semejanza.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible de forma explícita; al tratarse de un adaptador LoRA sobre un modelo base de 62M de parámetros, el requisito dominante es el del modelo base, no el del adaptador.
-- GPU recomendadas: no disponible.
-- Compatibilidad con GPU de consumo: no disponible de forma explícita; el tamaño del modelo base (62M) sugiere que es viable en GPU de consumo, pero no se documenta.
-- Opciones de despliegue: no se especifican frameworks de inferencia (vLLM, llama.cpp, Ollama, TGI u otros); el uso indicado es cargar el adaptador con el modelo base Solstice 62M Regular (d62-1211).
-- Latencia y throughput estimados: no disponible.
+- VRAM estimada para inferencia: no disponible de forma explicita; al tratarse de un modelo base de 62M con adaptador LoRA y pesos en fp32 o bf16, el requisito es bajo y deberia caber en GPU de consumo.
+- GPU recomendadas: no disponibles; por tamano del modelo base es viable en GPU de consumo, aunque no se especifican modelos concretos.
+- Cabe en GPU de consumo: si, previsiblemente, dado el tamano de 62M parametros; no se detallan cuales.
+- Opciones de despliegue: ComfyUI con el nodo LoRA de Pixel Art Nodes, o el script `generate.py` del repositorio del modelo base con el parametro `--lora`.
+- Latencia y throughput estimados: no disponibles.
+- Variante bf16: reduce el tamano del archivo a la mitad respecto a fp32.
 
 ## Comparativa con modelos similares
 
-No se dispone de información sobre modelos comparables en la documentación proporcionada.
+| Modelo | Parametros | Tipo | Licencia | Disponibilidad |
+|---|---|---|---|---|
+| ThalisAI/solstice-makima-lora | No disponible (base de 62M) | LoRA sobre difusion texto-a-imagen | Apache 2.0 (adaptador) | Hugging Face |
+| ThalisAI/solstice-62m-pixel-art | 62M | Modelo base de difusion pixel art | No disponible en la informacion | Hugging Face |
+| Alternativas de LoRA de personajes para modelos de difusion grandes | No disponible | LoRA sobre SDXL/SD u otros | Variables | No disponible |
 
-| Modelo | Parametros | Contexto | Rendimiento | Licencia | Disponibilidad |
-|---|---|---|---|---|---|
-| Solstice Makima LoRA | no disponible (base 62M) | no disponible | no disponible | apache-2.0 | Hugging Face |
-| Alternativas comparables | no disponible | no disponible | no disponible | no disponible | no disponible |
+No se dispone de datos de rendimiento ni de especificaciones detalladas de alternativas comparables en la informacion proporcionada.
 
 ## Limitaciones y advertencias
 
-- Las vistas traseras pueden renderizarse mirando hacia delante; conviene generar las direcciones de forma independiente y revisarlas antes de usarlas.
-- Los detalles pequeños y accesorios pueden cambiar entre semillas.
-- La métrica de deriva reportada (+3,00 % en pérdida no activada) mide deriva respecto al modelo base, no fidelidad al personaje.
-- La licencia de los pesos no concede derechos sobre el personaje ni implica respaldo de sus propietarios.
-- El entrenamiento se detuvo en el paso 1.250 de 2.000, por lo que el adaptador no está completamente entrenado.
-- Los encabezados de columna de la galería describen peticiones, no resultados garantizados.
-- No se documentan sesgos conocidos, riesgos de alucinación específicos ni limitaciones de idioma más allá de la ausencia de datos de idiomas.
-- El repositorio figura con 0 descargas y 0 likes en el momento de la consulta, y con un tamaño de repo de 0.0 GB, lo que puede indicar que los pesos no están efectivamente alojados o que las métricas no se han actualizado.
+- La licencia Apache 2.0 cubre solo los pesos del adaptador; no otorga derechos sobre el personaje, el nombre ni la imagen de Makima. Es un proyecto independiente no respaldado por los titulares de derechos.
+- Los dos vestidos negros (coctel y corset) se parecen a escala de juego; la model card recomienda usar proporciones de pelicula o un retrato para distinguir el escote.
+- El vestido corset puede generar mangas blancas en algunas semillas, segun la propia documentacion.
+- El modelo se entrena con datos sinteticos (Krea 2), por lo que la fidelidad al personaje original no esta garantizada ni medida con metricas de semejanza.
+- El adaptador puede introducir deriva en prompts ajenos al personaje (+3,49 % de perdida sobre sprites sin la palabra clave).
+- La calidad depende de seguir el esquema de prompting cerrado (palabra clave al inicio, fuerza 1.0, vocabulario de ropa y encuadre); fuera de ese esquema no hay garantias.
+- No hay informacion sobre sesgos, alucinacion en texto (no aplica) ni cobertura linguistica de prompts; los ejemplos estan en ingles.
+- El repositorio figura con 0 descargas y 0 likes en el momento de la consulta, por lo que no hay validacion de la comunidad.
+- El entrenamiento se detuvo en el paso 1.750 de 2.000, por lo que el modelo no esta entrenado hasta convergencia completa.
 
 ## Enlaces
 
 - Hugging Face: https://huggingface.co/ThalisAI/solstice-makima-lora
 - Modelo base: https://huggingface.co/ThalisAI/solstice-62m-pixel-art
-- Configuración de entrenamiento: `train-config.json` (referenciado en la model card)
-- Prompts de ejemplo: `prompts.txt` (referenciado en la model card)
+- Pixel Art Nodes (ComfyUI): https://github.com/thalismind/comfyui-pixel-art-nodes
+- Prompts de ejemplo (referenciado en la model card): `prompts.txt` en el repositorio
+- Configuracion de entrenamiento (referenciado en la model card): `train-config.json` en el repositorio
+- Licencia (referenciada en la model card): `LICENSE` en el repositorio

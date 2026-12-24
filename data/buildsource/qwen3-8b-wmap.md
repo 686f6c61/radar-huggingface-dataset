@@ -1,109 +1,111 @@
 # buildsource/Qwen3-8B-WMAP
 
 ## Resumen
+Qwen3-8B-WMAP es una recompilación sin pérdida de Qwen/Qwen3-8B (8B parámetros, familia Qwen3 de Alibaba Cloud, licencia Apache-2.0) publicada por buildsource el 16 de diciembre de 2026. No modifica los pesos originales: los empaqueta en el formato propietario `.wmap` (códec WXE1 de empaquetado de exponentes) mediante kernels fusionados en Rust y CUDA, con verificación reversible bit a bit por SHA-256.
 
-Qwen3-8B-WMAP es una reempaquetación sin pérdida de los pesos BF16 originales de Qwen/Qwen3-8B, publicada por el usuario buildsource. No se trata de un nuevo modelo entrenado ni de una cuantización: los pesos se almacenan en el formato propietario `.wmap` (códec WXE1 de empaquetado de exponentes) con kernels fusionados en Rust y CUDA, y se pueden restaurar bit a bit a los safetensors originales verificados por SHA-256.
+Su relevancia práctica es de infraestructura, no de calidad de modelo: reduce el tamaño en disco un 29,13 % (de 15,26 GiB a 10,81 GiB) y la VRAM de pesos un 34,5 % (hasta ~9,99 GiB), manteniendo el modelo en BF16 puro sin cuantización. Esto permite ejecutar Inferencia residente with CUDA Graph en GPUs de 16 GB o más, o en modo híbrido VRAM + RAM fijada (pinned) en GPUs de escritorio de 12 GB, donde el BF16 nativo cae por OOM.
 
-El objetivo es reducir el espacio en disco un 29,13% (de 15,26 GiB a 10,81 GiB) y la VRAM ocupada por pesos en GPU un 34,5% (de 15,26 GiB a unos 9,99 GiB) manteniendo la precisión BF16 sin cuantizar. Además, mantiene `embed_tokens` sin atar en RAM con `mmap` de copia cero y permite ejecución híbrida VRAM + RAM fijada en GPUs de 12 GB donde el BF16 nativo produce OOM.
-
-Es relevante porque demuestra una vía de compresión sin pérdida para modelos grandes en BF16, útil cuando no se quiere asumir la degradación de una cuantización agresiva (Q4, Q5) pero el hardware no permite cargar el modelo completo en VRAM.
+La semántica del modelo es, por tanto, la de Qwen3-8B: generación de texto y razonamiento multilingüe (en, pt, zh), con la ventaja añadida de una verificación de integridad criptográfica y la opción de restaurar a safetensors originales en cualquier momento.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer decoder-only (Qwen3), pesos BF16 sin cuantizar |
-| Parametros totales | 8B (heredados de Qwen/Qwen3-8B) |
-| Parametros activos | No aplica (no es MoE) |
-| Longitud de contexto | No disponible en la información proporcionada (la CLI de ejemplo usa `--max-seq 4096`) |
-| Tipos de cuantizacion | No aplica: el formato `.wmap` es BF16 sin pérdida; no se ofrecen variantes cuantizadas |
+| Arquitectura | Transformer (Qwen3-8B, base Qwen/Qwen3-8B); empaquetado WMap con códec WXE1 sobre pesos BF16 |
+| Parametros totales | ~8 mil millones (heredados de Qwen3-8B; no se indica desglose) |
+| Parametros activos | No aplica (modelo denso, no MoE) |
+| Longitud de contexto | No disponible en la información proporcionada (el comando de ejemplo usa `--max-seq 4096`; el modelo base Qwen3-8B soporta ventanas superiores, pero no se detalla) |
+| Tipos de cuantizacion | No aplica: el paquete es BF16 sin pérdida; no se publican versiones cuantizadas |
 | Idiomas soportados | Inglés (en), portugués (pt), chino (zh) |
 | Licencia | Apache-2.0 |
-| Formato de pesos | `.wmap` (códec WXE1, 5 shards, 399 tensores); restaurable a safetensors |
+| Formato de pesos | `.wmap` (5 shards, 399 tensores, 10,81 GiB); restaurable a `safetensors` originales; alternativa `GGUF` no disponible |
 
 ## Arquitectura y entrenamiento
+El modelo base es Qwen3-8B, un transformer denso de ~8B parámetros entrenado por Alibaba Cloud / Qwen Team. Este repositorio **no reentrena ni modifica los pesos**: es un repaqueteado del modelo en BF16. La innovación técnica se concentra en la capa de almacenamiento y ejecución:
 
-El modelo subyacente es Qwen/Qwen3-8B, un transformer decoder-only de 8.000 millones de parámetros entrenado por el equipo Qwen de Alibaba Cloud. Esta ficha no aporta información sobre el proceso de entrenamiento original (número de tokens, composición del dataset, RLHF/DPO), por lo que esos datos deben consultarse en la model card de Qwen/Qwen3-8B.
+- Códec **WXE1** de empaquetado de exponentes, que comprime la representación manteniendo reversibilidad sin pérdida.
+- Kernels fusionados en **Rust + CUDA** que descomprimen sobre la marcha durante el forward pass.
+- `embed_tokens` no atado (untied) mantenido en RAM con `mmap` y copia cero, lo que reduce la VRAM ocupada por pesos a ~9,99 GiB.
+- Verificación SHA-256 bit a bit de los 5 shards (tasa reportada de 0,77 GiB/s).
+- Capacidad de restauración exacta a safetensors (`wmap restore`).
+- Modo híbrido VRAM + RAM fijada con DMA automático para GPUs de 12 GB.
+- Decodificación especulativa opcional en el servidor (`--spec-k 4`).
 
-La innovación de este repositorio es exclusivamente de formato y runtime: el códec WXE1 empaqueta los exponentes de los pesos BF16 para reducir el tamaño en disco y en VRAM sin modificar ningún bit de los valores. Los kernels fusionados en Rust y CUDA realizan la descompresión al vuelo durante la carga y la inferencia. El repositorio incluye verificación SHA-256 por shard (5/5 shards verificados bit a bit a 0,77 GiB/s) y una operación `wmap restore` que reconstruye los safetensors originales con integridad verificada. El runtime soporta decodificación especulativa (`--spec-k 4` en el ejemplo de CLI), CUDA Graph para ejecución 100% residente en VRAM y modo híbrido automático VRAM + RAM fijada con DMA para GPUs de 12 GB.
+No se documentan en esta información datos de entrenamiento adicional (tokens, composición del dataset, RLHF/DPO) más allá de los propios del modelo base Qwen3-8B, que no se reproducen aquí.
 
 ## Capacidades
-
-- Generación de texto en inglés, portugués y chino, heredadas de Qwen3-8B.
-- Razonamiento y modo de pensamiento (etiquetas think) propios de la familia Qwen3.
-- Generación de código y matemáticas, según las capacidades del modelo base.
-- Ejecución en BF16 sin cuantizar con precisión idéntica al original (verificación SHA-256 bit a bit).
-- Modo híbrido VRAM + RAM fijada para GPUs de 12 GB donde el BF16 nativo produce OOM.
-- Ejecución 100% residente en VRAM con CUDA Graph en GPUs de 16 GB o más.
-- Decodificación especulativa configurable mediante `--spec-k`.
-- Servidor compatible con APIs de Ollama y OpenAI (`wmap serve` en el puerto 11434).
-- Interfaz gráfica WMap Studio y CLI multiplataforma (Linux, Windows).
-- Restauración reversible a safetensors originales.
+- Generación de texto en inglés, portugués y chino.
+- Razonamiento y resolución de tareas de lenguaje general, heredados de Qwen3-8B.
+- Ejecución de BF16 completo sin cuantizar, lo que evita la degradación típica de cuantizaciones agresivas.
+- Servicio mediante API compatible con Ollama y OpenAI, expuesta por `wmap serve`.
+- Verificación de integridad criptográfica de pesos (SHA-256) y restauración a safetensors.
+- Ejecución en GPU de 12 GB mediante modo híbrido VRAM + RAM fijada.
+- Decodificación especulativa opcional (`--spec-k`) para reducir latencia de decodificación.
+- Interfaz gráfica (WMap Studio) y CLI sin dependencias de Python.
+- Tool calling / function calling: no se documenta de forma explícita en esta información; depende del modelo base y del servidor.
 
 ## Casos de uso
-
-- Ejecución de Qwen3-8B en BF16 en GPUs de 12 GB: el modo híbrido automático (27/36 bloques en VRAM y 9 en RAM fijada) permite inferencia a 6,16 tok/s donde el formato safetensors nativo falla por OOM.
-- Servicio local compatible con OpenAI y Ollama: `wmap serve` expone el modelo en `http://127.0.0.1:11434/`, lo que permite conectar clientes existentes (SDKs de OpenAI, herramientas de agentes, interfaces de chat) sin reescribir integraciones.
-- Despliegue en estaciones de trabajo con 16 GB o más de VRAM: el modelo cabe íntegramente en VRAM con CUDA Graph, con un prefill de 1.402,7 tok/s a L=512 y TTFT de 365 ms, adecuado para asistentes interactivos de baja latencia.
-- Almacenamiento y distribución de pesos: el ahorro de 4,45 GiB en disco (de 15,26 a 10,81 GiB) reduce el coste de almacenamiento y el tiempo de transferencia en réplicas locales o en cachés de modelos.
-- Verificación de integridad en pipelines de despliegue: `wmap verify` comprueba SHA-256 de los 5 shards antes de servir el modelo, útil en entornos donde se requiere garantizar que los pesos no se han alterado.
-- Flujos de trabajo que exigen BF16 exacto: cuando una cuantización Q4/Q5 degrada tareas sensibles (código, matemáticas, razonamiento), este formato ofrece el mismo resultado numérico que el original con menor huella de memoria.
-- Restauración y auditoría: `wmap restore` regenera los safetensors originales bit a bit, lo que permite auditar que el empaquetado no ha modificado los pesos.
+- **Despliegue de BF16 completo en GPUs de escritorio de 12 GB**: escenarios donde safetensors BF16 de Qwen3-8B provoca OOM; el modo híbrido VRAM + pinned RAM con DMA permite inferencia a 6,16 tok/s.
+- **Servidores de inferencia con huella de VRAM reducida**: ~9,99 GiB de pesos permiten convivir con otros procesos en GPUs de 16 GB o 24 GB, liberando VRAM para KV cache o mayor longitud de contexto.
+- **Distribución y cacheado de modelos**: el tamaño de 10,81 GiB (-29,13 %) reduce costes de almacenamiento y transferencia en registries privados o CDNs internos.
+- **Entornos con requisitos de integridad**: la verificación SHA-256 bit a bit es adecuada para pipelines regulados donde se debe demostrar que los pesos no se han alterado.
+- **Migración reversible**: `wmap restore` permite volver a safetensors bit-exactos para integrar el modelo en pilas existentes (vLLM, TGI) cuando el runtime WMap no esté disponible.
+- **Estaciones de trabajo sin stack Python**: la instalación vía paquete `.deb`/`.exe` y el servidor compatible con OpenAI permiten servir el modelo en máquinas Windows o Ubuntu con mínima configuración.
+- **Evaluación de pipelines con `mmap` de arranque rápido**: tiempo de carga de 2,82 s sin restauración, útil para pruebas iterativas y ajuste de parámetros de servicio.
+- **Procesamiento por lotes con latencia de prefill conocida**: con `L=512` se reportan 1.402,7 tok/s de prefill y TTFT de 365,0 ms, datos que permiten dimensionar colas de trabajo.
 
 ## Benchmarks y rendimiento
+No se han publicado resultados de benchmarks de calidad (MMLU, HumanEval, GSM8K u otros) en la información disponible. El autor indica explícitamente que las mediciones cubren las entradas probadas y no garantizan precisión idéntica en cualquier benchmark. Los datos de rendimiento de infraestructura sí están publicados:
 
-Los datos publicados en la model card comparan el original Qwen3-8B BF16 (safetensors) con la versión WMap:
-
-| Metrica | Original Qwen3-8B BF16 | WMap `.wmap` |
+| Metrica | Qwen3-8B BF16 (safetensors) | Qwen3-8B-WMAP |
 |---|---:|---:|
-| Tamano en disco (5 shards, 399 tensores) | 15,26 GiB (15.622,6 MiB) | 10,81 GiB (-29,13%, 4,45 GiB ahorrados) |
-| VRAM de pesos en GPU (`embed_tokens` en RAM) | 15,26 GiB | ~9,99 GiB (-34,5%) |
-| Ejecución en GPU de 12 GB (BF16 puro) | OOM | Ejecuta mediante DMA híbrido automático |
-| Ejecución en GPU de 16+ GB (BF16 puro) | BF16 estándar | 100% residente en VRAM + CUDA Graph |
-| Tiempo de carga (`mmap`, sin restauración) | No disponible | 2,82 s |
-| Throughput de prefill (L=512, BF16) | No disponible | 1.402,7 tok/s (TTFT 365,0 ms) |
-| Decodificación híbrida (GPU de 12 GB compartida) | OOM | 6,16 tok/s (27/36 en VRAM + 9 en RAM fijada) |
-| Verificación SHA-256 bit a bit | Referencia | 5/5 shards verificados (0,77 GiB/s) |
-
-No se han publicado resultados de benchmarks de calidad (MMLU, HumanEval, GSM8K) en la información disponible; la model card solo afirma que la precisión oficial se preserva bit a bit.
+| Tamano en disco (5 shards, 399 tensores) | 15,26 GiB | 10,81 GiB (-29,13 %, 4,45 GiB menos) |
+| VRAM de pesos (`embed_tokens` en RAM) | 15,26 GiB | ~9,99 GiB (-34,5 %) |
+| Ejecución en GPU de 12 GB (BF16 puro) | OOM | Modo híbrido DMA operativo |
+| Ejecución en GPU de 16+ GB | BF16 estándar | 100 % residente + CUDA Graph |
+| Tiempo de carga (`mmap`) | — | 2,82 s |
+| Throughput de prefill (`L=512`) | — | 1.402,7 tok/s (TTFT 365,0 ms) |
+| Decode híbrido (12 GB, 27/36 VRAM + 9 pinned) | OOM | 6,16 tok/s |
+| Verificación SHA-256 | Referencia | 5/5 shards bit a bit (0,77 GiB/s) |
 
 ## Requisitos de hardware
-
-- VRAM para inferencia: unos 9,99 GiB de pesos en GPU en BF16 sin cuantizar, con `embed_tokens` en RAM.
-- GPU de 16 GB o más (por ejemplo, RTX 4080/4090 de 16-24 GB, A100, H100): ejecución 100% residente en VRAM con CUDA Graph.
-- GPU de 12 GB (por ejemplo, RTX 3060 12 GB, RTX 4070): ejecución mediante modo híbrido automático VRAM + RAM fijada con DMA; se reportan 6,16 tok/s en decodificación.
-- GPUs con menos de 12 GB: no se documenta soporte en la información disponible.
-- Despliegue: runtime `wmap` (Rust + CUDA) distribuido como `.deb`, `.exe`, `.tar.gz`/`.zip` o instalador de una línea; servidor con APIs de Ollama y OpenAI en el puerto 11434; WMap Studio como interfaz gráfica.
-- Latencia y throughput: prefill de 1.402,7 tok/s a L=512 con TTFT de 365 ms; carga por `mmap` en 2,82 s; decodificación híbrida de 6,16 tok/s en GPU de 12 GB.
-- No se documenta integración con vLLM, llama.cpp o TGI; el único runtime soportado en la información disponible es `wmap`.
+- **VRAM de pesos**: ~9,99 GiB en BF16 residente (con `embed_tokens` en RAM). El repositorio ocupa 11,6 GB en disco en total.
+- **GPU de 16 GB o superior**: ejecución 100 % residente con CUDA Graph (p. ej. RTX 4060 Ti 16 GB, RTX 4080/4090, A100, H100, L40S).
+- **GPU de 12 GB de escritorio**: ejecución mediante modo híbrido VRAM + RAM fijada (27/36 en VRAM, 9 en RAM fijada); decodificación a 6,16 tok/s.
+- **GPU de menos de 12 GB**: no se documenta soporte; se desconoce el comportamiento.
+- **Límite práctico de memoria del sistema**: el modo híbrido requiere RAM fijada (pinned) y suficiente memoria host; no se indican cifras concretas.
+- **Opciones de despliegue**: runtime `wmap` (Rust + CUDA) con WMap Studio, CLI (`wmap serve`), API compatible con Ollama y OpenAI en `http://127.0.0.1:11434/`. Formatos GGUF, vLLM y TGI no se mencionan; la restauración a safetensors permite usar pilas que acepten ese formato.
+- **Latencia y throughput**: prefill 1.402,7 tok/s con TTFT de 365,0 ms para `L=512`; decode de 6,16 tok/s en modo híbrido de 12 GB; no se da throughput residente de decodificación en 16+ GB.
+- **Instalación**: paquete `.deb` para Ubuntu/Debian, instalador gráfico `.exe` para Windows, `tar.gz`/`zip` o scripts de línea única; requiere GPU CUDA.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Formato / cuantizacion | Licencia | Disponibilidad |
-|---|---|---|---|---|---|
-| Qwen3-8B-WMAP | 8B | No disponible (ejemplo con `--max-seq 4096`) | `.wmap` BF16 sin pérdida (10,81 GiB) | Apache-2.0 | Hugging Face + runtime `wmap` |
-| Qwen/Qwen3-8B (original) | 8B | No disponible en esta ficha | safetensors BF16 (15,26 GiB) | Apache-2.0 | Hugging Face, ampliamente soportado (vLLM, llama.cpp, TGI, Ollama) |
-| Qwen3-8B en GGUF Q4_K_M | 8B | No disponible en esta ficha | GGUF cuantizado (~5 GiB) | Apache-2.0 | Hugging Face, llama.cpp, Ollama |
+| Modelo | Parametros | Contexto | Formato | Licencia | Peso en disco | Notas |
+|---|---|---|---|---|---|---|
+| Qwen3-8B-WMAP (este) | ~8B | No disponible | `.wmap` (BF16) | Apache-2.0 | 10,81 GiB | Inferencia BF16 completa sin OOM en GPU de 12 GB vía modo híbrido |
+| Qwen3-8B (original) | ~8B | No disponible | `safetensors` (BF16) | Apache-2.0 | 15,26 GiB | Requiere >16 GiB de VRAM para BF16 completo en GPU |
+| Qwen3-8B cuantizado (GGUF/4-bit) | ~8B | No disponible | GGUF | Apache-2.0 | No disponible | Cuantización con pérdida; no comparable en precisión |
+| Otros 8B BF16 en safetensors (p. ej. Llama-3-8B) | ~8B | No disponible | `safetensors` | No disponible | No disponible | Tampoco caben en 12 GB sin cuantizar; no son reempaquetados lossless |
 
-La diferencia clave frente al original es el ahorro de disco y VRAM sin pérdida; frente a una cuantización GGUF, WMAP conserva la precisión BF16 exacta a cambio de un mayor tamaño y de depender de un runtime específico.
+La ventaja diferencial de Qwen3-8B-WMAP es ejecutar BF16 exacto en GPUs donde el formato nativo no cabe; su desventaja es la dependencia del runtime propietario `wmap` y la ausencia de formatos estándar (GGUF, safetensors directamente utilizables).
 
 ## Limitaciones y advertencias
-
-- El repositorio tiene 0 descargas y 0 likes en el momento de la consulta; es un proyecto reciente y poco validado por la comunidad.
-- Depende de un runtime propietario (`wmap`, Rust + CUDA) distribuido fuera de Hugging Face; no es compatible con vLLM, llama.cpp, TGI ni Ollama de forma nativa (solo expone APIs compatibles).
-- El formato `.wmap` no es un estándar abierto documentado en la información disponible; la portabilidad a otras herramientas requiere ejecutar `wmap restore`.
-- Los benchmarks publicados miden tamaño, carga y throughput, pero no incluyen evaluaciones de calidad (MMLU, HumanEval, GSM8K); la afirmación de "cero pérdida" se apoya en la verificación SHA-256 de los pesos, no en evaluaciones de tareas.
-- La información sobre sesgos, riesgo de alucinación y limitaciones idiomáticas del modelo base no está incluida en esta ficha; debe consultarse la model card de Qwen/Qwen3-8B.
-- La licencia Apache-2.0 permite uso comercial, pero el runtime `wmap` se distribuye por separado y su licencia no se detalla en la información disponible.
-- El modo híbrido en GPU de 12 GB reduce el throughput a 6,16 tok/s, insuficiente para muchas cargas interactivas en producción.
-- El contexto máximo soportado no se especifica; el ejemplo de CLI usa `--max-seq 4096`.
+- **Verificación de precisión**: el propio autor aclara que las comparativas de kernels y las mediciones de rendimiento cubren las entradas probadas y **no garantizan precisión idéntica en cualquier benchmark**. La integridad bit a bit de los pesos está verificada por SHA-256, pero no el comportamiento del código de decodificación en todos los casos.
+- **Naturaleza subóptima para portabilidad**: el formato `.wmap` no es estándar; para usar vLLM, TGI o llama.cpp hay que restaurar los safetensors originales, lo que elimina la ventaja de tamaño.
+- **Runtime joven y métricas limitadas**: 0 descargas y 0 "likes" en el momento de la ficha; el proyecto `wmap` no tiene historial público disponible en esta información.
+- **Rendimiento de decodificación bajo en modo híbrido**: 6,16 tok/s en GPU de 12 GB es insuficiente para producciones interactivas; el modo está pensado para viabilidad, no para baja latencia.
+- **Idiomas**: solo se declaran en, pt y zh; el comportamiento en castellano no está validado por el autor.
+- **Sesgos y alucinación**: no hay evaluación específica publicada para este paquete; hereda los sesgos del modelo base Qwen3-8B, que no se detallan aquí.
+- **Restricciones de licencia**: Apache-2.0 permite uso comercial y redistribución siempre que se conserve la licencia y la atribución; los derechos de los pesos originales pertenecen a Alibaba Cloud / Qwen Team.
+- **Coste de memoria del sistema**: el modo híbrido usa RAM fijada (9 unidades en la configuración reportada de 27/36+9), lo que puede degradar el rendimiento de otros procesos si no hay memoria suficiente.
+- **Configuración de servidor**: la longitud de contexto del ejemplo es 4096; no se documenta el máximo real soportado en este formato.
+- **Etiquetas think**: el modelo base Qwen3 soporta etiquetas think, pero en esta información no se detalla su tratamiento en el runtime WMap.
 
 ## Enlaces
-
 - Hugging Face: https://huggingface.co/buildsource/Qwen3-8B-WMAP
 - Modelo base: https://huggingface.co/Qwen/Qwen3-8B
 - Repositorio del runtime: https://github.com/build-source/wmap
 - Releases del runtime: https://github.com/build-source/wmap/releases
-- Script de instalación Linux: https://raw.githubusercontent.com/build-source/wmap/main/scripts/install-release.sh
-- Script de instalación Windows: https://raw.githubusercontent.com/build-source/wmap/main/scripts/install-release.ps1
-- Benchmark (SVG): https://huggingface.co/buildsource/Qwen3-8B-WMAP/resolve/main/benchmark_qwen3_8b_wmap.svg
+- Script de instalación (Linux): https://raw.githubusercontent.com/build-source/wmap/main/scripts/install-release.sh
+- Script de instalación (Windows): https://raw.githubusercontent.com/build-source/wmap/main/scripts/install-release.ps1
+- Gráfica de benchmark: https://huggingface.co/buildsource/Qwen3-8B-WMAP/resolve/main/benchmark_qwen3_8b_wmap.svg

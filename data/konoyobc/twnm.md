@@ -2,106 +2,87 @@
 
 ## Resumen
 
-TWNM (The World is Not Mono) es un conjunto de checkpoints de código abierto para un modelo de audio-lenguaje espacial desarrollado por KonoyoBC. El objetivo es dotar a los grandes modelos de audio-lenguaje (LALM) de capacidad de comprensión espacial real mediante la incorporación de audio en formato de ambisonics de primer orden (FOA, first-order ambisonics) en lugar de audio monofónico. El repositorio publica los pesos entrenados del codificador espacial, el proyector híbrido y los adaptadores LoRA, que deben combinarse con un decodificador base congelado Audio-Flamingo-3 / Qwen2.5-7B y el codificador semántico Whisper nativo de AF3.
+TWNM (The World is Not Mono) es una familia de checkpoints publicados por KonoyoBC como reproduccion open source del trabajo homonimo de la Universidad de Pekin (You, Wei y Qu, 2026), orientado a dotar de comprension espacial a los grandes modelos de audio-lenguaje. El modelo procesa audio espacial en formato de ambisonicos de primer orden (first-order ambisonics, FOA) de cuatro canales en lugar de audio mono, y genera texto mediante un pipeline `audio-text-to-text`.
 
-La propuesta técnica se articula en cuatro etapas: un codificador FOA sin pérdidas de 129 bins (con variantes baseline EINV2 y Sp-ACCDOA), un proyector híbrido denso, un ajuste supervisado (SFT) con LoRA y una etapa final de optimización SAPO. El checkpoint principal (`stage4_sapo_full/best.pt`) alcanza un 61,50 % en el benchmark interno `test1000_v2`, lo que supone una mejora de 15,50 puntos porcentuales frente al control monofónico W-only, y un 53,20 % en STARSS23-QA-500. El repositorio ocupa 1,0 GB y se distribuye bajo licencia Apache 2.0, con la salvedad de que los términos de los datasets upstream son de solo investigación.
+El repositorio, de aproximadamente 1,0 GB, no contiene un unico modelo empaquetado, sino ocho checkpoints `.pt` correspondientes a cuatro etapas de entrenamiento: codificadores espaciales de cuatro canales FOA y lineas base (EINV2, Sp-ACCDOA) en la etapa 1, un proyector hibrido espacial-semantico en la etapa 2, ajuste supervisado (SFT) FOA completo frente a un control monoaural de canal W en la etapa 3, y una etapa final SAPO FOA completa en la etapa 4. La inferencia requiere combinarlos con el decodificador `AF3-Qwen2.5-7B` y el codificador semantico nativo AF3 Whisper, segun la guia del repositorio de codigo.
+
+Su relevancia radica en que la mayoria de los audio-language models actuales asumen entrada mono y pierden informacion direccional; TWNM propone una arquitectura que preserva la geometria de la escena sonora. El repositorio tiene 0 descargas y 0 likes en el momento de la consulta y se publico el 16 de diciembre de 2026 bajo licencia Apache 2.0.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Codificador espacial FOA (129 bins) + proyector híbrido denso + LoRA sobre decodificador congelado Audio-Flamingo-3 / Qwen2.5-7B |
-| Parametros totales | no disponible (el decodificador base Qwen2.5-7B aporta aproximadamente 7,6 mil millones; el tamaño exacto de los adaptadores no se detalla) |
-| Parametros activos | no disponible (no es MoE) |
+| Arquitectura | Audio-language model con codificador espacial FOA de 4 canales (etapa 1) y proyector hibrido espacial-semantico (etapa 2) acoplado a decodificador AF3-Qwen2.5-7B |
+| Parametros totales | no disponible (el decodificador base AF3-Qwen2.5-7B implica ~7B, pero el repo no desglosa parametros) |
+| Parametros activos | no aplica (no se indica que sea MoE) |
 | Longitud de contexto | no disponible |
-| Tipos de cuantizacion | no disponible |
-| Idiomas soportados | inglés (en) |
-| Licencia | Apache 2.0 (con términos de solo investigación para datasets upstream según NOTICE.md) |
-| Formato de pesos | checkpoints PyTorch (.pt), verificados con SHA-256 mediante `seed_20261207_manifest.json` |
+| Tipos de cuantizacion | no disponible (checkpoints en `.pt` de PyTorch) |
+| Idiomas soportados | en |
+| Licencia | apache-2.0 |
+| Formato de pesos | PyTorch (`.pt`) |
 
 ## Arquitectura y entrenamiento
 
-El sistema se construye sobre un decodificador congelado Audio-Flamingo-3 / Qwen2.5-7B y el codificador semántico Whisper nativo de AF3. La innovación principal reside en el codificador espacial FOA, que procesa audio ambisonics de primer orden en convención ACN `[W, Y, Z, X]` con polaridad izquierda-positiva. El entrenamiento se organiza en cuatro etapas: la etapa 1 entrena el codificador FOA sin pérdidas de 129 bins en dos fases (fase I con datos sintéticos de estado estacionario y fase II con una mezcla 70/30 sim-to-real sobre STARSS23); la etapa 2 entrena un proyector híbrido denso P2; la etapa 3 aplica SFT con LoRA sobre el proyector y el decodificador; y la etapa 4 aplica optimización SAPO durante 800 pasos.
+El sistema se organiza en cuatro etapas documentadas en el repositorio. La etapa 1 entrena codificadores espaciales sobre audio FOA de cuatro canales, con dos fases (fase I sintetica y fase II de adaptacion a STARSS23), ademas de dos lineas base de referencia (`stage1_einv2_v2_phase2` y `stage1_sp_accdoa_v2_phase2`). La etapa 2 entrena un proyector hibrido espacial-semantico que conecta la representacion espacial con el espacio del codificador semantico nativo AF3 Whisper. La etapa 3 aplica SFT con dos configuraciones: un control monoaural sobre el canal W (`stage3_w_only_sft`) y el ajuste FOA completo con proyector y LoRA (`stage3_full_foa_sft`). La etapa 4 aplica SAPO sobre FOA completo, tambien con proyector y LoRA (`stage4_sapo_full`).
 
-Se emplea una semilla global única (`20261207`) para garantizar reproducibilidad. La etapa 1 incluye dos baselines comparativos, EINV2 y Sp-ACCDOA, que permiten aislar la contribución del diseño del codificador. El checkpoint de la fase II del codificador sin pérdidas reporta una mejora de +23,41 pp en el apéndice H respecto a las alternativas. La etapa 3 compara de forma controlada el ajuste con audio FOA completo frente a un control monofónico W-only, demostrando que la ganancia proviene de la información espacial y no del ajuste genérico.
+El decodificador de lenguaje es `AF3-Qwen2.5-7B`, y el codificador semantico es el AF3 Whisper nativo; ambos se combinan con los checkpoints publicados segun la guia de inferencia y entrenamiento del repositorio `github.com/Konoyo-014/TWNM`. La composicion exacta del dataset de entrenamiento, el numero de tokens y el uso de RLHF o DPO no se detallan en la informacion disponible.
 
 ## Capacidades
 
-- Comprensión espacial de audio en formato FOA: localización de fuentes (DOA), conteo de fuentes y estimación de distancia.
-- Respuesta a preguntas sobre escenas sonoras (audio question answering) con información direccional.
-- Razonamiento multi-paso sobre escenas de audio, con consistencia ante permutación de opciones del 88,60 % en el checkpoint final.
-- Integración con el pipeline de Audio-Flamingo-3 / Qwen2.5-7B para generación de texto condicionada por audio.
-- Capacidad multilingüe limitada al inglés según la model card.
-- No se documentan capacidades de visión, tool calling ni modo de razonamiento explícito.
+- Comprension de audio espacial en formato first-order ambisonics (FOA) de cuatro canales, frente a modelos de audio que asumen entrada monoaural.
+- Generacion de texto condicionada por audio (`pipeline_tag: audio-text-to-text`).
+- Capacidad de describir escenas sonoras con informacion direccional y de localizacion, segun el objetivo declarado del trabajo.
+- Comparacion interna entre variantes FOA completo y control monoaural de canal W, lo que permite analisis controlados del efecto de la informacion espacial.
+- Lineas base EINV2 y Sp-ACCDOA incluidas para evaluacion comparativa de la etapa 1.
+- Idiomas: ingles.
+- Soporte de tool calling, agentes, vision, thinking mode y audio generativo: no disponible en la informacion proporcionada.
 
 ## Casos de uso
 
-- Localización de fuentes en salas y entornos reales: el codificador FOA de la etapa 1 reporta un MAE de DOA de 16,34° y un MAE de distancia de 0,385 m sobre STARSS23, lo que lo hace adecuado para sistemas de monitorización acústica que necesitan identificar dirección y distancia de eventos sonoros.
-- Análisis de escenas para robótica y vehículos autónomos: la combinación de conteo de fuentes (77,5 % en STARSS23) y localización permite alimentar módulos de percepción que deben distinguir múltiples fuentes simultáneas en el entorno.
-- Sistemas de asistencia auditiva: el modelo puede responder preguntas sobre la procedencia de sonidos en una escena, útil para aplicaciones de accesibilidad que describen el entorno sonoro al usuario.
-- Evaluación de calidad de grabaciones espaciales: el benchmark público TWNM-FOA-Benchmark y el evaluador online permiten medir la capacidad espacial de modelos antes de desplegarlos en producción.
-- Investigación en modelos de audio-lenguaje: los checkpoints por etapa (codificador, proyector, SFT y SAPO) permiten reproducir ablaciones y comparar baselines EINV2 y Sp-ACCDOA en condiciones controladas.
-- Generación de descripciones de escenas para vigilancia y seguridad: el modelo puede combinar la información direccional con el decodificador de lenguaje para producir descripciones textuales de eventos sonoros con atributos espaciales.
-- Desarrollo de agentes conversacionales con conciencia espacial: al integrarse en el pipeline de AF3, el modelo puede mantener diálogos multi-turno sobre lo que se escucha y desde dónde.
+- Analisis de escenas sonoras en produccion audiovisual: el modelo puede recibir grabaciones FOA de cuatro canales y generar descripciones textuales que incluyan donde ocurre cada sonido, algo imposible con un modelo monoaural.
+- Indexado semantico de bibliotecas de audio espacial: generar metadatos textuales direccionales para archivos FOA almacenados y habilitar busqueda por contenido y posicion.
+- Investigacion en percepcion auditiva y psicoacustica: usar las variantes FOA completo y control W para aislar experimentalmente la contribucion de las pistas espaciales.
+- Evaluacion de modelos con el benchmark acompanante `KonoyoBC/TWNM-FOA-Benchmark` y el evaluador online `KonoyoBC/TWNM-FOA-Evaluator`, como referencia reproducible para nuevos modelos de audio espacial.
+- Robotica y agentes que operan en entornos con microfonos ambisonicos: interpretar eventos sonoros con direccion para complementar la percepcion visual.
+- Reproduccion academica: servir como base para laboratorios que quieran reproducir o extender el trabajo de la Universidad de Pekin, dado que el codigo y los checkpoints estan publicados bajo Apache 2.0.
 
 ## Benchmarks y rendimiento
 
-| Checkpoint | Benchmark | Resultado |
-|---|---|---|
-| `stage1_lossless_v2_phase1/best.pt` | Sim Count | 90,8 % |
-| `stage1_lossless_v2_phase1/best.pt` | DOA MAE | 7,65° |
-| `stage1_lossless_v2_phase1/best.pt` | 5s count | 92,6 % |
-| `stage1_lossless_v2_phase2/best.pt` | STARSS23 Count | 77,5 % |
-| `stage1_lossless_v2_phase2/best.pt` | DOA MAE | 16,34° |
-| `stage1_lossless_v2_phase2/best.pt` | Dist MAE | 0,385 m |
-| `stage1_einv2_v2_phase2/best.pt` | STARSS23 Count | 73,7 % |
-| `stage1_einv2_v2_phase2/best.pt` | DOA MAE | 16,64° |
-| `stage1_einv2_v2_phase2/best.pt` | Dist MAE | 0,460 m |
-| `stage1_sp_accdoa_v2_phase2/best.pt` | STARSS23 Count | 73,4 % |
-| `stage1_sp_accdoa_v2_phase2/best.pt` | DOA MAE | 17,56° |
-| `stage1_sp_accdoa_v2_phase2/best.pt` | Dist MAE | 0,464 m |
-| `stage2_p2/best.pt` | test1000_v2 | 40,20 % |
-| `stage3_w_only_sft/best.pt` | test1000_v2 | 46,00 % (Spatial 33,81 %) |
-| `stage3_full_foa_sft/best.pt` | test1000_v2 | 60,10 % (+14,10 pp vs W-only, p=3,56e-14) |
-| `stage3_full_foa_sft/best.pt` | STARSS23-QA-500 | 47,60 % |
-| `stage4_sapo_full/best.pt` | test1000_v2 | 61,50 % (+15,50 pp vs W-only, p=2,68e-16) |
-| `stage4_sapo_full/best.pt` | synth_dev_v3 | 68,40 % |
-| `stage4_sapo_full/best.pt` | STARSS23-QA-500 | 53,20 % (+5,60 pp vs SFT, p=9,06e-3) |
-| `stage4_sapo_full/best.pt` | Option-shuffle consistency | 88,60 % |
-
-No se han publicado resultados de benchmarks estándar de lenguaje (MMLU, HumanEval, GSM8K) en la información disponible.
+No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada: no disponible de forma explícita. El repositorio ocupa 1,0 GB, pero la inferencia completa requiere cargar el decodificador base Audio-Flamingo-3 / Qwen2.5-7B congelado, lo que eleva el requisito a varios GB adicionales según la cuantización elegida.
-- GPU recomendadas: no disponible. Por el tamaño del decodificador base (Qwen2.5-7B), se requiere al menos una GPU con suficiente memoria para un modelo de 7B; no se especifican modelos concretos.
-- Cabe en GPU de consumo: no disponible de forma explícita; un modelo de 7B en cuantización de 4 bits suele caber en GPUs de 16-24 GB, pero no se confirma en la documentación.
-- Opciones de despliegue: no disponible. La librería declarada es PyTorch y los pesos son checkpoints `.pt`, sin formatos GGUF ni integraciones documentadas con vLLM, llama.cpp, Ollama o TGI.
-- Latencia y throughput: no disponible.
+- VRAM estimada: no disponible de forma explicita; el repositorio ocupa 1,0 GB en disco y el decodificador base es AF3-Qwen2.5-7B (~7B parametros), lo que situa la inferencia en el rango habitual de modelos de 7B, aunque el repo no publica cifras de memoria.
+- GPU recomendadas: no disponible; al depender de un decodificador de ~7B, las clases de GPU habituales para ese tamano (A100, H100, RTX 4090) son compatibles siempre que el stack de AF3 soporte el dispositivo.
+- Compatibilidad con GPU de consumo: no confirmada en la informacion disponible.
+- Opciones de despliegue: los checkpoints se distribuyen como `.pt` de PyTorch y la guia de inferencia esta en `github.com/Konoyo-014/TWNM`; no se indican integraciones con vLLM, llama.cpp, Ollama ni TGI, y el formato `.pt` no es directamente compatible con GGUF.
+- Latencia y throughput: no disponibles.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Enfoque | Licencia | Disponibilidad |
+| Modelo | Parametros | Contexto | Entrada espacial | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| TWNM (KonoyoBC) | Decodificador 7B + adaptadores | no disponible | Audio-lenguaje espacial FOA | Apache 2.0 (datasets upstream solo investigación) | Hugging Face, checkpoints por etapa |
-| Audio-Flamingo-3 | no disponible | no disponible | Audio-lenguaje monofónico | no disponible | Base congelado usado por TWNM |
-| Qwen2.5-7B | ~7,6B | no disponible | Lenguaje | no disponible | Decodificador base usado por TWNM |
+| TWNM (KonoyoBC) | decodificador AF3-Qwen2.5-7B incluido, total no disponible | no disponible | FOA 4 canales | Apache 2.0 | 8 checkpoints en HF, repo de codigo en GitHub |
+| Modelos audio-language monoaurales (categoria general) | no disponible | no disponible | Mono | no disponible | no disponible |
+| EINV2 y Sp-ACCDOA (lineas base incluidas en el repo) | no disponible | no disponible | FOA 4 canales | no disponible | incluidas como checkpoints de etapa 1 |
 
-No se dispone de datos suficientes para comparar TWNM con alternativas de audio-lenguaje espacial de la misma categoría; la información proporcionada no incluye otros modelos comparables con métricas de DOA o conteo de fuentes.
+No se dispone de datos comparativos de rendimiento frente a alternativas de la misma categoria en la informacion proporcionada.
 
 ## Limitaciones y advertencias
 
-- Los términos de los datasets upstream son de solo investigación según `NOTICE.md`, lo que puede restringir el uso comercial aunque la licencia del repositorio sea Apache 2.0.
-- El modelo solo soporta inglés; no se documenta cobertura multilingüe.
-- Los checkpoints no son autónomos: requieren el decodificador congelado Audio-Flamingo-3 / Qwen2.5-7B y el codificador Whisper de AF3, lo que añade dependencias y complejidad de despliegue.
-- No se han publicado datos de sesgos, tasas de alucinación ni comportamiento en dominios fuera de los benchmarks reportados.
-- La convención FOA es específica (ACN `[W, Y, Z, X]` con polaridad izquierda-positiva); usar otra convención de entrada puede degradar el rendimiento.
-- El repositorio tiene 0 descargas y 0 likes en el momento de la consulta, por lo que no hay evidencia comunitaria de robustez en producción.
-- No se documentan requisitos de hardware, latencia ni opciones de cuantización, lo que dificulta la planificación de despliegues.
+- Repositorio con 0 descargas y 0 likes en el momento de la consulta: es una publicacion reciente (16 de diciembre de 2026) sin validacion independiente conocida.
+- Los checkpoints corresponden a una reproduccion open source del trabajo original, no a los pesos oficiales de la Universidad de Pekin; los resultados pueden diferir de los del paper.
+- No se publican resultados de benchmarks ni metricas de evaluacion en la informacion disponible, por lo que el rendimiento real es desconocido.
+- Requiere obligatoriamente el decodificador AF3-Qwen2.5-7B y el codificador AF3 Whisper nativo para funcionar; los `.pt` no son autocontenidos.
+- Solo soporta ingles segun la metadata del modelo.
+- No se indica si los checkpoints SAPO tienen restricciones adicionales mas alla de Apache 2.0; conviene revisar la licencia del decodificador base AF3-Qwen2.5-7B antes de uso comercial.
+- El pipeline de inferencia no esta integrado en servidores estandar (vLLM, TGI, Ollama), lo que anade coste de ingenieria para llevarlo a produccion.
+- No se detalla la longitud de contexto, lo que impide evaluar su idoneidad para conversaciones o audios de larga duracion.
 
 ## Enlaces
 
-- Hugging Face: https://huggingface.co/KonoyoBC/TWNM
-- Código y reproducción: https://github.com/Konoyo-014/TWNM
-- Benchmark público v2: https://huggingface.co/datasets/KonoyoBC/TWNM-FOA-Benchmark
-- Evaluador online y leaderboard: https://huggingface.co/spaces/KonoyoBC/TWNM-FOA-Evaluator
+- Modelo en Hugging Face: https://huggingface.co/KonoyoBC/TWNM
+- Paper (arXiv 2601.02954): https://huggingface.co/papers/2601.02954
+- Repositorio de codigo: https://github.com/Konoyo-014/TWNM
+- Benchmark FOA: https://huggingface.co/datasets/KonoyoBC/TWNM-FOA-Benchmark
+- Evaluador online: https://huggingface.co/spaces/KonoyoBC/TWNM-FOA-Evaluator

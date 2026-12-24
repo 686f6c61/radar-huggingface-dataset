@@ -2,89 +2,82 @@
 
 ## Resumen
 
-AI-KSK/ksk-video-155-comfyui-workflows no es un modelo de IA en sentido estricto, sino un repositorio de flujos de trabajo (workflows) de ComfyUI exportados en formato JSON, publicados como material complementario del episodio 155 del canal AI-KSK. Los ficheros orquestan modelos de generación de vídeo de la familia LTX-2 (texto a vídeo e imagen a vídeo) con control de cámara, junto con utilidades de segmentación, traducción y TTS para el doblaje de los vídeos generados. El repositorio no contiene pesos de modelo: el tamaño del repo es de 0,0 GB y no se declaran parámetros, arquitectura ni contexto.
+KSK-video-155-comfyui-workflows es un repositorio de flujos de trabajo (workflows) para ComfyUI publicado por AI-KSK como parte del episodio 155 de su serie sobre generación de vídeo con IA. No contiene pesos de modelo: recopila 22 ficheros (grafos JSON, variantes y utilidades) que orquestan la pila LTX-2 de 19B parámetros para generación de vídeo texto-a-vídeo e imagen-a-vídeo con control de movimiento de cámara mediante LoRAs independientes.
 
-El interés del material es práctico: proporciona grafos listos para importar en ComfyUI que cubren tanto la ruta estándar (FP8) como la ruta NVFP4 de LTX-2, además de variantes para composición de primer y último fotograma con dos o tres imágenes. También incluye manifiestos de segmentos y flujos de fusión (`merge_segments`) para japonés, coreano, portugués y español, lo que permite construir un pipeline de localización de vídeo sobre las generaciones.
+El valor del repositorio reside en mostrar cómo dirigir movimientos de cámara (dolly in/out/left/right, jib up/down y static) cargando adaptadores LoRA específicos en nodos `LoraLoaderModelOnly` separados (17 en el grafo de dos/tres imágenes y 23 en el de texto-a-vídeo), en lugar de intentar describirlos en el prompt. Cubre dos variantes de checkpoint, bf16 (`ltx-2-19b-dev`) y NVFP4 (`ltx-2-19b-dev-fp4`), junto con el LoRA destilado de 384 pasos, el LoRA detailer y un upscaler espacial x2.
 
-Dado que se trata de un artefacto de tutorial y no de un modelo empaquetado, esta ficha documenta el repositorio como lo que es: un conjunto de plantillas de ComfyUI que dependen de que los modelos referenciados (LTX-2 y sus LoRA de control de cámara) estén instalados en el entorno del usuario. No hay información sobre licencia del contenido ni sobre los modelos subyacentes en la información proporcionada.
+Es relevante para quienes ya trabajan con LTX-2 en ComfyUI y buscan plantillas probadas de control de cámara y composición por keyframes (primera/última imagen), así como una comparación explícita del compromiso calidad/VRAM entre bf16 y NVFP4. El repositorio tiene 0 descargas y 0 likes en el momento de la consulta, y su tamaño es de 0.0 GB al no incluir pesos.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | no disponible (repositorio de workflows ComfyUI en JSON; no contiene modelo) |
-| Parametros totales | no disponible |
-| Parametros activos | no disponible |
-| Longitud de contexto | no disponible |
-| Tipos de cuantizacion | FP8 y NVFP4 (referenciados en los nombres de los workflows para los modelos LTX-2 subyacentes) |
-| Idiomas soportados | no disponible para el repositorio; los workflows de segmentación y TTS cubren japones, coreano, portugues y espanol |
-| Licencia | no disponible |
-| Formato de pesos | no aplica; los ficheros son JSON de ComfyUI (no hay safetensors ni GGUF en el repo) |
+| Arquitectura | No es un modelo: conjunto de grafos ComfyUI para LTX-2 (modelo de vídeo de 19B con codificador de texto Gemma-3 12B y upscaler espacial) |
+| Parametros totales | No disponible (los workflows orquestan LTX-2 19B; el repositorio no distribuye pesos) |
+| Parametros activos | No disponible |
+| Longitud de contexto | No disponible |
+| Tipos de cuantizacion | Variantes de checkpoint bf16 y NVFP4 (fp4) referenciadas en los grafos |
+| Idiomas soportados | en, zh (según etiquetas de la model card) |
+| Licencia | apache-2.0 (ficheros de workflow y notas; los pesos de terceros se rigen por sus propios términos) |
+| Formato de pesos | No aplica (el repositorio contiene JSON de ComfyUI; los grafos referencian `.safetensors` de terceros) |
 
 ## Arquitectura y entrenamiento
 
-No hay arquitectura ni entrenamiento que describir: el repositorio contiene 26 ficheros JSON de grafos de ComfyUI y tres imágenes de portada. Los grafos orquestan modelos LTX-2 (texto a vídeo e imagen a vídeo) con adaptadores LoRA de control de cámara, en variantes FP8 y NVFP4, y en versiones destiladas y no destiladas. La model card menciona siete LoRA de control de cámara del ecosistema LTX-2, aunque no se detallan sus características técnicas.
+El repositorio no entrena ningún modelo. Su arquitectura es la de los grafos de ComfyUI que conectan la pila LTX-2: una ruta de modelo compartida que se ramifica en un abanico de cargadores LoRA (`LoraLoaderModelOnly`), seguida de `CFGGuider` y `SamplerCustomAdvanced` con `KSamplerSelect`, y decodificación con `LTXVSpatioTemporalTiledVAEDecode` para acotar el uso de memoria. Los grafos de primera/última imagen añaden `LTXVImgToVideoInplace` y `LTXVPreprocess` por keyframe, con `ResizeImagesByLongerEdge` para normalizar las entradas.
 
-La parte de postproducción incluye flujos de segmentación a partir de subtítulos SRT (`source_segments_from_srt.json`) o de texto fuente de traducción, manifiestos de segmentos por idioma, ficheros de segmentos traducidos y colas de TTS pendientes. No se especifica qué motor de TTS ni qué modelo de traducción se usan en esos grafos.
+Según la documentación del autor, el control de cámara en LTX-2 no es un truco de prompt: cada movimiento es un LoRA entrenado por separado que sesga la trayectoria latente, de modo que cargar el adaptador equivocado produce un movimiento en la dirección incorrecta en lugar de un movimiento más débil. Los grafos cubren cinco ficheros principales: dos de keyframes (75 y 74 nodos, bf16 y NVFP4), un grafo imagen-a-vídeo con LoRAs de cámara (62 nodos), un grafo texto-a-vídeo con LoRAs de cámara y control canny/depth/pose (67 nodos) y una utilidad de segmentos de subtítulos (`merge_segments.json`, que no es un grafo de ComfyUI).
 
 ## Capacidades
 
-- Generación de vídeo a partir de texto (T2V) mediante LTX-2 con control de cámara, en variante FP8 y NVFP4.
-- Generación de vídeo a partir de imagen (I2V) con control de cámara, en variante FP8 y NVFP4.
-- Composición de primer y último fotograma con dos o tres imágenes de entrada.
-- Segmentación de guiones a partir de subtítulos SRT o de texto fuente de traducción.
-- Fusión de segmentos de vídeo (`merge_segments`) con variantes por idioma.
-- Generación de colas de TTS pendientes para japonés, coreano, portugués y español.
-- No incluye tool calling, razonamiento multi-paso ni capacidades de agente: es un conjunto de grafos de inferencia de difusión de vídeo.
+- Generación de vídeo texto-a-vídeo con selección de movimiento de cámara mediante LoRA (dolly in/out/left/right, jib up/down y static).
+- Generación de vídeo imagen-a-vídeo a partir de una imagen fija, con opción de frame final (grafo de dos imágenes) o dos frames adicionales (grafo de tres imágenes).
+- Control condicional por imagen en el grafo texto-a-vídeo mediante LoRAs de control canny, depth y pose.
+- Composición por keyframes de primera/última imagen con normalización de entradas (`ResizeImagesByLongerEdge`).
+- Pipeline de refinado con LoRA destilado de 384 pasos y LoRA detailer en la misma ruta del grafo.
+- Escalado espacial x2 como etapa separada (`ltx-2-spatial-upscaler-x2-1.0.safetensors`).
+- Salida en MP4 con la ruta latente de audio preservada; los fps y la duración dependen de los ajustes latentes del grafo, no del prompt.
+- Intercambio de calidad frente a VRAM entre el checkpoint bf16 y el NVFP4 sin recablear los grafos.
+- Soporte de idiomas en y zh según las etiquetas del repositorio.
 
 ## Casos de uso
 
-- Prototipado de vídeo generativo con control de cámara: importar los grafos `非蒸馏高质量LXT2镜头控制文生视频.json` o `NVFP4非蒸馏高质量LXT2镜头控制文生视频.json` en ComfyUI para producir clips con movimientos de cámara definidos por los LoRA de LTX-2, útil para equipos que quieren evaluar la calidad del control de cámara sin escribir el grafo desde cero.
-- Animación de imágenes fijas con transición controlada: usar los grafos de primer y último fotograma (`LTX 2图_3图首尾帧.json`) para interpolar entre dos imágenes clave, por ejemplo en storyboards o animáticas publicitarias.
-- Doblaje automatizado de vídeo generado: encadenar `source_segments_from_srt.json`, los manifiestos por idioma y `tts_pending_*.json` para producir pistas de voz en japonés, coreano, portugués o español a partir de los subtítulos del vídeo original.
-- Localización de contenido a cuatro idiomas: los flujos `merge_segments_<idioma>.json` permiten recomponer el vídeo con los segmentos traducidos y las pistas TTS correspondientes, lo que sirve como base para pipelines de distribución multilingüe.
-- Comparativa de precisión FP8 frente a NVFP4: los pares de grafos equivalentes en ambas rutas permiten medir en el mismo entorno la diferencia de calidad y de velocidad entre las dos cuantizaciones sobre hardware Blackwell.
-- Formación y documentación interna: los JSON sirven como referencia reproducible para enseñar a un equipo cómo se estructura un pipeline de vídeo generativo con segmentación, traducción y TTS en ComfyUI.
+- Planificación de planos comerciales con movimiento de cámara reproducible: cargar un único LoRA de cámara (por ejemplo `dolly-in`) permite repetir el mismo movimiento con el mismo prompt y comparar resultados entre tomas sin reescribir el texto.
+- Generación de vídeo a partir de un storyboard: el grafo de dos/tres imágenes admite frame inicial y final (o dos frames intermedios extra) para controlar la composición de principio a fin, útil en animáticas y previsionado.
+- Transiciones entre keyframes en piezas cortas: los grafos de primera/última imagen permiten interpolar entre dos imágenes dadas, aplicable a transiciones de producto o cambios de escena.
+- Control estructural del movimiento mediante depth/canny/pose: el grafo texto-a-vídeo carga LoRAs de control para guiar la geometría de la escena mientras el LoRA de cámara dirige el desplazamiento, útil en previsualización de VFX.
+- Evaluación de compromiso calidad/VRAM en pipelines de producción: los mismos grafos están cableados para bf16 y NVFP4, de modo que un equipo puede medir tiempo por iteración y consumo de VRAM en ambas variantes con la misma configuración.
+- Refinado en dos pasadas para vídeo generativo: el LoRA detailer y el upscaler espacial x2 como etapa separada permiten descartar tomas defectuosas antes de invertir cómputo en el escalado, reduciendo coste en lotes grandes.
+- Integración en flujos de postproducción con subtítulos: la utilidad `merge_segments.json` sirve para fusionar segmentos de subtítulos asociados a clips generados.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible.
+No se han publicado resultados de benchmarks en la informacion disponible. La model card indica explícitamente que no hay cifras de benchmark publicadas y que únicamente se hace explícito el compromiso de coste entre el checkpoint NVFP4 y el bf16 sobre grafos idénticos. Señala además que cualquier afirmación de tiempos sin GPU, resolución y número de pasos carece de sentido.
 
 ## Requisitos de hardware
 
-- No aplica al repositorio en sí (0,0 GB, solo JSON); los requisitos dependen de los modelos LTX-2 que se carguen en ComfyUI.
-- La ruta NVFP4 requiere hardware con soporte para FP4 (GPU Blackwell, por ejemplo serie RTX 50 o B200); la ruta FP8 es la opción para GPU Ada y Hopper (RTX 4090, L40S, H100).
-- VRAM concreta para inferencia de LTX-2: no disponible en la información proporcionada.
-- Despliegue: ComfyUI como entorno de ejecución de los grafos; no se mencionan vLLM, llama.cpp, Ollama ni TGI, que no son aplicables a difusión de vídeo.
+- VRAM estimada: no disponible en la información proporcionada. Los grafos cubren dos checkpoints (bf16 y NVFP4) y usan decodificación VAE con modo tileado (`LTXVSpatioTemporalTiledVAEDecode`) para acotar el uso de memoria, lo que indica que el consumo completo excede el de una inferencia estándar.
+- GPU recomendadas: no disponible. El autor advierte que cualquier dato de tiempos debe acompañarse de GPU, resolución y número de pasos, y no aporta esa información.
+- Compatibilidad con GPU de consumo: no confirmada. La existencia de la variante NVFP4 sugiere uso en GPUs recientes con soporte FP4, pero no se publican umbrales de VRAM.
+- Opciones de despliegue: ComfyUI con nodos nativos de LTX-2 (`LTXVPreprocess`, `LTXVImgToVideoInplace`, `LTXVSeparateAVLatent`, `LTXVConcatAVLatent`, `LTXVSpatioTemporalTiledVAEDecode`). Requiere además `gemma_3_12B_it` como codificador de texto (LTX-2 no carga sin él), el checkpoint de 19B (bf16 o fp4) y los LoRAs destilado y detailer. El checkpoint fp4 exige una versión reciente de ComfyUI con soporte NVFP4; versiones antiguas fallan al cargar.
 - Latencia y throughput: no disponibles.
 
 ## Comparativa con modelos similares
 
-No disponible. El repositorio no es un modelo y la información proporcionada no incluye datos de otros conjuntos de workflows comparables.
+No disponible. La información proporcionada no incluye datos de otros modelos de generación de vídeo ni resultados cuantitativos que permitan comparar parámetros, contexto, rendimiento o licencia entre alternativas.
 
 ## Limitaciones y advertencias
 
-- No es un modelo: no contiene pesos ni código de inferencia; sin los modelos LTX-2 y los LoRA de control de cámara instalados en el entorno, los grafos no se ejecutan.
-- Licencia no declarada: no hay información sobre condiciones de uso comercial del repositorio ni de los modelos a los que hace referencia.
-- Los enlaces a RunningHub incluyen códigos de referido del autor y el propio autor declara que puede recibir una compensación; conviene tenerlo en cuenta antes de usarlos.
-- La model card incluye enlaces de afiliado a 88API y avisos de monetización que no forman parte del contenido técnico.
-- Los ficheros `translated_segments.json` aparecen repetidos cinco veces en la tabla de workflows con el mismo nombre, lo que sugiere versiones por idioma no diferenciadas en el listado; puede requerir revisión manual al importarlos.
-- El repositorio se declara como tutorial y no como producto empaquetado; no hay garantías de mantenimiento ni de compatibilidad con versiones futuras de ComfyUI o de los nodos personalizados que referencian.
-- No se especifican sesgos, tasas de alucinación ni limitaciones idiomáticas del contenido generado, porque dependen de los modelos LTX-2 subyacentes, no documentados aquí.
+- Cargar dos LoRAs de cámara a la vez produce un movimiento que no es ninguno de los dos: el efecto es aditivo, no una mezcla. Salvo apilado deliberado con el detailer, debe cargarse exactamente un LoRA de cámara.
+- Los ficheros `merge_segments*.json` no son grafos de ComfyUI; cargarlos da como resultado un lienzo vacío.
+- El checkpoint fp4 requiere una versión reciente de ComfyUI con soporte NVFP4; builds anteriores fallan al cargar.
+- Los grafos de keyframes recortan al borde más largo, por lo que no pueden conservarse a la vez un frame inicial en vertical y un frame final en horizontal.
+- El repositorio no redistribuye pesos: LTX-2, Gemma-3 y los LoRAs de control de cámara son lanzamientos de terceros sujetos a sus propios términos. La licencia apache-2.0 declarada aplica a los ficheros de workflow y notas de AI-KSK, no a los pesos, que el autor no reclama como propios ni entrena.
+- No hay información sobre sesgos, tasas de alucinación (en el sentido de fidelidad semántica de vídeo) ni límites de contexto o idioma más allá de las etiquetas en/zh.
+- El repositorio tiene 0 descargas y 0 likes en el momento de la consulta y 0.0 GB de tamaño; no incluye comprobaciones de reproducibilidad más allá de la descripción cualitativa de los resultados del episodio.
+- Cualquier afirmación de rendimiento sin GPU, resolución y número de pasos se considera carente de sentido según el propio autor, por lo que no deben extrapolarse tiempos de los grafos.
 
 ## Enlaces
 
 - Hugging Face: https://huggingface.co/AI-KSK/ksk-video-155-comfyui-workflows
-- Vídeo en YouTube: https://youtu.be/DJRhC6IdZVM
-- Vídeo en Bilibili: https://www.bilibili.com/video/BV1vfrNBkEHc/
-- Mirror en ModelScope: https://modelscope.cn/models/Sunjian520/ksk-video-155-comfyui-workflows
-- Civitai, workflow LTX-2 de primer y último fotograma con 2 o 3 imágenes: https://civitai.com/models/3064827
-- Civitai, workflow LTX-2 de control de cámara I2V (FP8): https://civitai.com/models/3064829
-- Civitai, workflow LTX-2 de control de cámara T2V (FP8): https://civitai.com/models/3064830
-- Civitai, workflow LTX-2 de control de cámara I2V (NVFP4): https://civitai.com/models/3064831
-- RunningHub, T2V con control de cámara LXT2 no destilado: https://www.runninghub.ai/post/2072999305289703424?inviteCode=rh-v1111
-- RunningHub, I2V con control de cámara LXT2 no destilado: https://www.runninghub.ai/post/2072999302605348864?inviteCode=rh-v1111
-- RunningHub, LTX-2 primer y último fotograma con 2 o 3 imágenes: https://www.runninghub.ai/post/2072999305893683200?inviteCode=rh-v1111
-- RunningHub, T2V con control de cámara LXT2 NVFP4: https://www.runninghub.ai/post/2072999304773804032?inviteCode=rh-v1111
-- RunningHub, I2V con control de cámara LXT2 NVFP4: https://www.runninghub.ai/post/2072999304224350208?inviteCode=rh-v1111
-- RunningHub, LTX-2 primer y último fotograma NVFP4: https://www.runninghub.ai/post/2072999303528095744?inviteCode=rh-v1111
+- Model card (README del repositorio): https://huggingface.co/AI-KSK/ksk-video-155-comfyui-workflows/blob/main/README.md
+- No se han encontrado en la búsqueda web papers, blogs, repositorios adicionales ni demos enlazados desde la información proporcionada.

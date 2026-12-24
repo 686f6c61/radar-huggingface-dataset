@@ -2,11 +2,11 @@
 
 ## Resumen
 
-AlphaNovo es un modelo de aprendizaje profundo para secuenciación de novo de péptidos a partir de espectros de masas en tándem (MS/MS), desarrollado por MannLabs. El modelo lee un espectro de masas y escribe directamente la secuencia peptídica sin necesidad de consultar una base de datos de proteínas, lo que lo hace útil en proteómica de descubrimiento, identificación de péptidos no anotados y análisis de muestras con genomas no secuenciados.
+AlphaNovo es un modelo de aprendizaje profundo desarrollado por MannLabs para secuenciación de novo de péptidos a partir de espectros de masas en tándem (MS/MS). El modelo lee un espectro de masas y escribe la secuencia del péptido sin necesidad de una base de datos proteica de referencia, lo que permite identificar péptidos que los motores de búsqueda tradicionales no pueden explicar.
 
-La arquitectura emplea un codificador de espectros compartido que alimenta dos decodificadores independientes: uno genera la secuencia desde el extremo N-terminal y otro desde el extremo C-terminal. Además, incorpora una cabeza de confianza que asigna a cada candidato una probabilidad de ser correcto, lo que permite filtrar predicciones en producción. El repositorio contiene un único checkpoint de 1,09 GB en formato PyTorch (`.ckpt`) bajo licencia Apache 2.0.
+La arquitectura se compone de un codificador de espectros compartido que alimenta dos decodificadores: uno que genera la secuencia desde el extremo N-terminal y otro desde el extremo C-terminal. Adicionalmente, una cabeza de confianza asigna a cada candidato una probabilidad de ser correcto. Los pesos se distribuyen en un único checkpoint de 1,09 GB en formato PyTorch (`alphanovo.ckpt`).
 
-El modelo se distribuye exclusivamente como pesos, con el código de inferencia, instalación y ejemplos en un repositorio de GitHub separado. No se proporcionan datos sobre arquitectura interna detallada, número de parámetros, longitud de contexto ni idiomas, ya que no es un modelo de lenguaje sino un modelo especializado en una tarea concreta de espectrometría de masas.
+El modelo es relevante en proteómica computacional porque aborda el problema del "proteoma oculto": péptidos presentes en las muestras que no aparecen en las bases de datos de referencia. AlphaNovo propone candidatos que después pueden añadirse a la base de datos y confirmarse con motores de búsqueda establecidos.
 
 ## Especificaciones tecnicas
 
@@ -14,36 +14,37 @@ El modelo se distribuye exclusivamente como pesos, con el código de inferencia,
 |---|---|
 | Arquitectura | Codificador de espectros compartido con dos decodificadores (N-terminal y C-terminal) y cabeza de confianza |
 | Parametros totales | no disponible |
-| Parametros activos | no disponible |
-| Longitud de contexto | no disponible (no aplica como modelo de lenguaje; opera sobre espectros MS/MS) |
+| Parametros activos | no aplica (no es MoE) |
+| Longitud de contexto | no disponible |
 | Tipos de cuantizacion | no disponible |
-| Idiomas soportados | no disponible (no es un modelo de lenguaje) |
+| Idiomas soportados | no aplica (modelo de proteómica, no de lenguaje) |
 | Licencia | Apache 2.0 |
-| Formato de pesos | PyTorch checkpoint (`.ckpt`, 1,09 GB) |
+| Formato de pesos | PyTorch checkpoint (`alphanovo.ckpt`, 1,09 GB) |
 
 ## Arquitectura y entrenamiento
 
-AlphaNovo utiliza un esquema de codificador-decodificador dual. Un codificador compartido procesa el espectro de masas en tándem y produce una representación que alimenta dos decodificadores: uno predice la secuencia peptídica desde el extremo N-terminal y otro desde el extremo C-terminal. Esta doble dirección permite generar dos candidatos por espectro y contrastarlos. Una cabeza de confianza adicional estima la probabilidad de que cada candidato sea correcto, lo que facilita el filtrado y la priorización de resultados.
+AlphaNovo emplea un esquema de codificador-decodificador dual. Un codificador compartido procesa el espectro de masas en tándem y genera una representación que alimenta simultáneamente dos decodificadores: uno que escribe la secuencia peptídica desde el extremo N-terminal y otro desde el extremo C-terminal. Esta doble dirección permite contrastar y validar las predicciones. Una cabeza de confianza adicional asigna a cada candidato una probabilidad de corrección, lo que facilita el filtrado en producción.
 
-No se dispone de información sobre el número de tokens de entrenamiento, la composición del dataset, el uso de RLHF/DPO ni innovaciones técnicas adicionales como decodificación especulativa o atención lineal. El modelo se distribuye como pesos entrenados en PyTorch, con el código de inferencia en el repositorio de GitHub del proyecto.
+No se dispone de información detallada sobre el número de tokens de entrenamiento, la composición del dataset ni si se emplearon técnicas de RLHF o DPO. El modelo se distribuye como checkpoint PyTorch y la librería asociada (`alphanovo`) gestiona la inferencia sobre ficheros Thermo raw, mzML, MGF o HDF.
 
 ## Capacidades
 
-- Secuenciación de novo de péptidos a partir de espectros de masas en tándem (MS/MS) sin base de datos de proteínas.
-- Generación bidireccional: predicción desde el extremo N-terminal y desde el extremo C-terminal mediante decodificadores separados.
-- Estimación de confianza por candidato mediante una cabeza dedicada, útil para filtrar predicciones.
-- Procesamiento por lotes de espectros (el ejemplo de uso emplea `loaders.val_batch_size=32`).
-- Soporte de datos en memoria (`data.dataset_type=in_memory`) y archivos HDF de espectros (el ejemplo usa `demo/Apis-mellifera.hdf`).
-- No es un modelo de lenguaje: no soporta generación de texto, tool calling, agentes, razonamiento multi-paso ni capacidades multilingües.
+- Secuenciación de novo de péptidos a partir de espectros de masas en tándem (MS/MS) sin base de datos proteica.
+- Generación bidireccional de secuencias: desde el extremo N-terminal y desde el extremo C-terminal.
+- Asignación de una probabilidad de confianza a cada candidato peptídico.
+- Procesamiento de ficheros Thermo raw, mzML, MGF y HDF, así como directorios completos de los mismos.
+- Modo de coincidencia de precursor por ppm para ficheros MGF.
+- Integración con motores de búsqueda establecidos para confirmar los candidatos añadidos a la base de datos.
+- No soporta tool calling, agentes, razonamiento multi-paso ni capacidades multilingües (no es un modelo de lenguaje).
 
 ## Casos de uso
 
-- Identificación de péptidos en proteómica de descubrimiento: el modelo predice secuencias directamente desde espectros MS/MS sin depender de una base de datos de proteínas, lo que permite caracterizar péptidos en muestras de organismos con genomas no secuenciados o mal anotados.
-- Análisis de muestras ambientales o metaproteómicas: al no requerir base de datos, AlphaNovo puede aplicarse a comunidades microbianas complejas donde las secuencias de referencia son incompletas.
-- Validación cruzada de identificaciones existentes: los candidatos generados desde N-terminal y C-terminal, junto con la puntuación de confianza, permiten contrastar resultados de motores de búsqueda tradicionales y detectar péptidos no anotados.
-- Descubrimiento de variantes y modificaciones: la secuenciación de novo facilita la detección de péptidos con mutaciones o modificaciones no contempladas en la base de datos de referencia.
-- Procesamiento por lotes en pipelines de proteómica: el modelo admite inferencia con lotes (`val_batch_size=32`) y datos en memoria, lo que permite integrarlo en flujos automatizados de análisis de espectros HDF.
-- Investigación en espectrometría de masas: el checkpoint y el código abierto permiten reproducir experimentos, ajustar el modelo o evaluar su comportamiento en conjuntos de espectros propios.
+- Descubrimiento del proteoma oculto: AlphaNovo genera secuencias candidatas para espectros que la base de datos de referencia no explica; esos candidatos se añaden a la base de datos y se confirman con motores de búsqueda establecidos, ampliando la cobertura del proteoma identificado.
+- Análisis de muestras con proteínas no anotadas: en estudios de organismos poco caracterizados o de variantes no incluidas en las bases de datos, el modelo propone secuencias sin depender de una referencia previa.
+- Validación cruzada de identificaciones: los dos decodificadores (N-terminal y C-terminal) permiten contrastar la coherencia de las secuencias generadas, y la cabeza de confianza permite priorizar los candidatos más fiables.
+- Flujos de proteómica de alto rendimiento: la inferencia acepta directorios completos de ficheros raw, mzML, MGF o HDF, lo que facilita el procesamiento por lotes en pipelines de laboratorio.
+- Detección de péptidos modificados o variantes: al no depender de una base de datos, el modelo puede proponer secuencias que difieren de las anotadas y que después se confirman con búsquedas dirigidas.
+- Investigación en biología de sistemas y descubrimiento de biomarcadores: la identificación de péptidos no anotados puede revelar candidatos relevantes en estudios comparativos de muestras clínicas o experimentales.
 
 ## Benchmarks y rendimiento
 
@@ -51,33 +52,34 @@ No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible de forma explícita; el checkpoint ocupa 1,09 GB en disco, por lo que la inferencia en precisión completa requiere al menos esa cantidad de memoria más el overhead del modelo y los lotes de espectros.
-- GPU recomendadas: no disponibles; el ejemplo de la model card no especifica GPU concreta.
-- Cabe en GPU consumer: no confirmado, pero el tamaño del checkpoint (1,09 GB) sugiere que puede ejecutarse en GPUs consumer con suficiente VRAM; no se proporcionan datos oficiales.
-- Opciones de despliegue: inferencia mediante el script `scripts/inference.py` del repositorio de GitHub, con descarga del checkpoint vía `hf download` y ejecución con `uv run`. No se mencionan vLLM, llama.cpp, Ollama ni TGI (no aplican a este tipo de modelo).
-- Latencia y throughput estimados: no disponibles.
+- El checkpoint ocupa 1,09 GB en disco, lo que sugiere un modelo de tamaño moderado que cabe en GPU de consumo.
+- VRAM estimada para inferencia: no disponible de forma explícita; por el tamaño del checkpoint (1,09 GB) es razonable esperar que quepa en GPU de consumo con 8-16 GB de VRAM, aunque el dato no está confirmado.
+- GPU recomendadas: no disponible.
+- Opciones de despliegue: la librería oficial `alphanovo` mediante el comando `alphanovo-inference`; no se mencionan vLLM, llama.cpp, Ollama ni TGI (no aplican a este tipo de modelo).
+- Latencia y throughput estimados: no disponible.
 
 ## Comparativa con modelos similares
 
-No se dispone de información sobre modelos comparables en la documentación proporcionada. AlphaNovo pertenece a la categoría de modelos de secuenciación de novo de péptidos (como Casanovo, entre otros), pero no se han incluido datos de rendimiento ni especificaciones de alternativas en la información disponible.
+No se dispone de información sobre modelos comparables en la documentación proporcionada.
 
 | Modelo | Parametros | Contexto | Rendimiento | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| AlphaNovo | no disponible | no aplica | no disponible | Apache 2.0 | Pesos en Hugging Face, código en GitHub |
+| AlphaNovo | no disponible | no disponible | no disponible | Apache 2.0 | Hugging Face (MannLabs/alphanovo) |
 | Alternativas | no disponible | no disponible | no disponible | no disponible | no disponible |
 
 ## Limitaciones y advertencias
 
-- No es un modelo de lenguaje: no debe evaluarse con métricas de NLP ni usarse para tareas de texto, código o razonamiento.
-- No se dispone de información sobre sesgos, datos de entrenamiento ni composición del dataset, lo que limita la evaluación de su robustez en dominios alejados de los datos de entrenamiento.
-- Riesgo de alucinación en el sentido de predicciones de secuencia incorrectas: la cabeza de confianza mitiga parcialmente este riesgo, pero no se han publicado tasas de error.
-- Sin datos sobre el rendimiento en espectros de baja calidad, modificaciones postraduccionales o péptidos de longitud extrema.
-- La licencia Apache 2.0 permite uso comercial, pero el modelo se distribuye sin garantías y sin documentación sobre validación en producción.
-- El repositorio tiene 0 descargas y 0 likes en el momento de la consulta, lo que indica que es un lanzamiento reciente o poco adoptado; no hay evidencia comunitaria de su comportamiento en producción.
-- El uso requiere clonar el repositorio de código y ejecutar scripts de inferencia; no hay pipeline de Hugging Face ni integración directa con librerías estándar de inferencia.
+- No es un modelo de lenguaje: no soporta generación de texto, código, razonamiento general ni capacidades multilingües.
+- La precisión de las secuencias generadas depende de la calidad del espectro de entrada; no se han publicado métricas de rendimiento en la información disponible.
+- La cabeza de confianza asigna probabilidades, pero no se documentan umbrales recomendados ni calibración.
+- Los candidatos generados deben confirmarse con motores de búsqueda establecidos antes de considerarse identificaciones definitivas.
+- Licencia Apache 2.0: permite uso comercial con las condiciones estándar de la licencia (atribución y aviso de cambios).
+- El repositorio tiene 0 descargas y 2 likes en el momento de la consulta, lo que indica que es un modelo reciente y poco adoptado todavía.
+- No se dispone de información sobre sesgos, alucinaciones en el sentido habitual (no aplica) ni restricciones específicas de uso en producción.
 
 ## Enlaces
 
 - Hugging Face: https://huggingface.co/MannLabs/alphanovo
 - Repositorio de código: https://github.com/MannLabs/alphanovo
-- Checkpoint: `alphanovo.ckpt` (1,09 GB, SHA-256 `17c32a0f4c535d97bf58b5e25749ad34e6636b5fda5ac56b0b23a3103d9a1a57`)
+- Preprint: Lebedev, M., Hartout, P. et al. Revealing the hidden proteome with AlphaNovo. bioRxiv (2026). https://doi.org/10.64898/2026.12.17.774742
+- GIF de overview: https://huggingface.co/MannLabs/alphanovo/resolve/main/assets/alphanovo_overview.gif

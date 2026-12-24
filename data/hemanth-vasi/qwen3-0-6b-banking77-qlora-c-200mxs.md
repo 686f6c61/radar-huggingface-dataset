@@ -2,85 +2,107 @@
 
 ## Resumen
 
-`Hemanth-Vasi/qwen3-0.6b-banking77-qlora-c-200mxs` es un checkpoint publicado en Hugging Face por el usuario Hemanth-Vasi que, por su nomenclatura, corresponde a un ajuste fino mediante QLoRA del modelo base Qwen3-0.6B sobre el conjunto de datos Banking77, una tarea de clasificacion de intenciones en el dominio bancario. El identificador sugiere una variante experimental concreta ("c-200mxs"), pero ni el autor ni la model card aportan detalles sobre la configuracion exacta del entrenamiento, el numero de pasos, el rango LoRA ni el conjunto de evaluacion empleado.
+Qwen3-0.6B Banking77 QLoRA Adapter es un adaptador LoRA de tipo PEFT, desarrollo de Hemanth-Vasi, que se monta sobre el modelo base Qwen/Qwen3-0.6B para realizar clasificacion de intenciones bancarias en 77 clases sobre el conjunto de datos PolyAI/banking77. El modelo recibe una instruccion de sistema con la lista de intenciones numeradas de `00` a `76` y una consulta de cliente, y devuelve estrictamente el identificador de dos digitos de la intencion mas adecuada, sin texto adicional.
 
-La model card incluida es la plantilla generada automaticamente por Hugging Face y no contiene informacion sustantiva: todos los campos relevantes aparecen como "[More Information Needed]". El repositorio figura con un tamano de 0.0 GB, cero descargas y cero likes en el momento de la consulta, lo que indica que se trata de un artefacto de investigacion o de un experimento personal sin validacion publica ni adopcion por parte de la comunidad.
+El adaptador se ha entrenado con QLoRA (cuantizacion 4-bit NF4 con doble cuantizacion y LoRA de rango 8 sobre las proyecciones q, k, v y o) durante 200 pasos de optimizacion, equivalentes aproximadamente al 18 % de una epoca. Con solo 2.293.760 parametros entrenables (el 0,38 % del total de 598.343.680), consigue una adherencia al formato de dos digitos del 100 % frente al 13,5 % del modelo base, y una precision estricta del 63,5 % frente al 1,5 % del base en una porcion de validacion de 200 ejemplos.
 
-Su relevancia practica es limitada: puede servir como referencia para quien quiera reproducir un ajuste QLoRA de un modelo de 0.6B en una tarea de clasificacion de intenciones, pero no hay evidencia publicada de calidad, licencia ni procedencia de los datos que permita recomendarlo para uso en produccion.
+Su relevancia es practica: demuestra que un modelo de 0,6B de parametros puede convertirse en un clasificador de intenciones controlado y de formato rigido con un presupuesto de entrenamiento muy reducido, lo que resulta util para prototipado rapido de enrutamiento conversacional y como caso de estudio de ajuste eficiente de parametros. Conviene tener presente que es un punto de control de aprendizaje, no un modelo destinado a produccion bancaria real.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer decoder-only (heredada de Qwen3-0.6B; no confirmada en la model card) |
-| Parametros totales | No disponible (el modelo base Qwen3-0.6B tiene aproximadamente 0.6 mil millones) |
-| Parametros activos | No aplica (no es un modelo MoE) |
-| Longitud de contexto | No disponible |
-| Tipos de cuantizacion | No disponible (el nombre sugiere entrenamiento QLoRA, pero no se especifica el esquema de cuantizacion resultante) |
-| Idiomas soportados | No disponible |
-| Licencia | No disponible |
-| Formato de pesos | Safetensors (etiqueta `safetensors` en el repositorio) |
+| Arquitectura | Adaptador LoRA (PEFT) sobre transformer decoder causal Qwen/Qwen3-0.6B cuantizado a 4-bit NF4 |
+| Parametros totales | 598.343.680 (modelo base); 2.293.760 entrenables en el adaptador (0,38 %) |
+| Parametros activos | No aplica (modelo denso, no MoE) |
+| Longitud de contexto | No disponible en la informacion proporcionada (heredada del modelo base Qwen3-0.6B) |
+| Tipos de cuantizacion | QLoRA 4-bit NF4 con doble cuantizacion para entrenamiento; pesos del adaptador en safetensors (precisión completa del adaptador, no cuantizado) |
+| Idiomas soportados | Ingles (`en`) |
+| Licencia | Apache 2.0 |
+| Formato de pesos | Safetensors (adaptador PEFT/LoRA) |
 
 ## Arquitectura y entrenamiento
 
-La informacion disponible no describe la arquitectura de forma explicita. Por el identificador del repositorio, se trata de un ajuste fino del modelo Qwen3-0.6B, un transformer decoder-only de la familia Qwen3 con aproximadamente 0.6 mil millones de parametros. El sufijo `qlora` indica que el ajuste se realizo con Quantized Low-Rank Adaptation, una tecnica que congela los pesos del modelo base en precision reducida e introduce matrices de bajo rango entrenables, reduciendo de forma notable los requisitos de memoria durante el entrenamiento.
+El adaptador se aplica sobre Qwen/Qwen3-0.6B, un transformer decoder causal denso de 598.343.680 parametros. El entrenamiento se realizo con QLoRA: el modelo base se carga en 4-bit NF4 con doble cuantizacion y en precision de computo bfloat16 sobre una GPU NVIDIA L4. Los modulos objetivo del adaptador son `q_proj`, `k_proj`, `v_proj` y `o_proj`, con rango r=8, `lora_alpha=16` y `lora_dropout=0.05`. El hiperparametro de optimizacion es AdamW con tasa de aprendizaje 2e-4 y decaimiento de peso 0,01, con planificador coseno y 15 pasos de calentamiento.
 
-El sufijo `banking77` apunta al conjunto de datos Banking77, una tarea de clasificacion de intenciones con 77 clases orientadas a consultas bancarias de clientes. El sufijo `c-200mxs` no tiene una interpretacion publica documentada; podria referirse a una configuracion concreta de hiperparametros o a un numero de pasos, pero no hay informacion que lo confirme. No se han publicado detalles sobre el numero de tokens de entrenamiento, la composicion del dataset, el uso de RLHF o DPO, ni sobre innovaciones tecnicas como decodificacion especulativa o atencion lineal. La model card no incluye hiperparametros, regimen de entrenamiento ni resultados de evaluacion.
+La particularidad mas destacable es el enmascarado de perdida solo para el asistente: se asignan etiquetas `-100` a todos los tokens de la instruccion de sistema, a la consulta del usuario y al relleno, de modo que la funcion de perdida se calcula unicamente sobre el identificador de dos digitos y el token de fin de secuencia. Ello explica que el formato de salida sea tan rigido sin necesidad de un decodificador restringido. El entrenamiento total es de 200 pasos de optimizacion con micro-lote 4 y acumulacion de gradiente 2 (lote efectivo 8), lo que supone unos 1.600 ejemplos, cerca del 18 % de una epoca completa sobre el conjunto de entrenamiento de Banking77. La evaluacion se realizo con decodificacion voraz (`do_sample=False`), `max_new_tokens=6` y con la funcionalidad de pensamiento desactivada (etiquetas think deshabilitadas via `enable_thinking=False`).
 
 ## Capacidades
 
-- Clasificacion de intenciones en el dominio bancario, presumiblemente restringida a las 77 clases de Banking77.
-- Generacion de texto condicionada por el modelo base Qwen3-0.6B, aunque no hay evidencia publicada de que estas capacidades se conserven tras el ajuste.
-- No hay informacion sobre soporte de tool calling, function calling, agentes o razonamiento multi-paso.
-- No hay informacion sobre capacidades multilingues.
-- No hay informacion sobre modos especiales como thinking mode, vision o audio.
-- No se documenta el formato de prompt ni la plantilla de chat esperada por el checkpoint.
+- Clasificacion de intenciones bancarias en 77 categorias con salida restringida a un identificador numerico de dos digitos (`00` a `76`).
+- Formato de salida estricto sin texto adicional, con una adherencia del 100 % al formato de dos digitos en la porcion de validacion evaluada de 200 ejemplos.
+- Generacion de texto auto-regresiva como caso particular del modelo base, aunque el ajuste esta orientado a la tarea de clasificacion.
+- Razonamiento interno desactivable mediante la opcion de plantilla de chat del modelo base (etiquetas think desactivadas en la configuracion evaluada).
+- Capacidad multilingue limitada: el adaptador se ha entrenado y evaluado en ingles.
+- No se documenta soporte de tool calling, function calling, capacidades de agente, vision, audio ni modo de pensamiento prolongado.
 
 ## Casos de uso
 
-- Clasificacion de tickets bancarios: el modelo podria asignar una etiqueta de intencion a cada consulta de cliente dentro de las 77 categorias de Banking77, siempre que se valide su precision frente al modelo base.
-- Enrutamiento de conversaciones en atencion al cliente: uso como clasificador previo que dirija cada mensaje al departamento o flujo correspondiente, con la cautela de que no hay metricas publicadas.
-- Experimentacion academica con QLoRA: sirve como ejemplo reproducible de ajuste de bajo rango sobre un modelo de 0.6B en una tarea de clasificacion.
-- Prototipado de pipelines de clasificacion ligera: al tratarse de un modelo pequeno, podria desplegarse en entornos con recursos muy limitados, aunque sin garantias de calidad.
-- Generacion de datos sinteticos etiquetados en el dominio bancario: podria emplearse para aumentar un conjunto de entrenamiento si se valida la fidelidad de las etiquetas producidas.
-- Comparacion de configuraciones QLoRA: util como punto de referencia en estudios que comparen variantes de ajuste de bajo rango sobre el mismo modelo base.
+- Enrutamiento de consultas en un chatbot de banca: el adaptador recibe la consulta del usuario junto con la lista numerada de intenciones y devuelve una de las 77 clases, lo que permite despachar la conversacion al flujo o especialista correspondiente. Su ventaja es el coste minimo de inferencia con 0,6B de parametros activos y salida determinista.
+- Clasificacion por lotes de tickets de soporte: al aceptar una ventana de contexto heredada del modelo base y permitir `max_new_tokens=6`, puede procesar colecciones de consultas en hardware modesto (por ejemplo una L4) para etiquetar o priorizar casos de forma reproducible.
+- Prototipado rapido de modelos de intencion en dominios concretos: sirve como plantilla para demostrar como con 200 pasos de QLoRA y perdida enmascarada en la salida se consigue formato exacto, util en proyectos de investigacion o docencia.
+- Validacion de pipelines de anotacion: al devolver siempre dos digitos, el resultado puede mapearse de forma directa a la lista `label.names` del conjunto de datos sin depender de heuristicas de limpieza de texto.
+- Deteccion de intenciones en un asistente telefonico de bajo coste: el tamanio del modelo y la salida de seis tokens permiten inferencia de baja latencia en GPU de gama media o incluso en CPU, adecuado para centralitas IVR con restricciones de recursos.
+- Aprendizaje de la diferencia entre modelo base y ajustado: los resultados comparados (1,5 % frente a 63,5 % de precision estricta) lo convierten en un ejemplo didactico de como un adaptador pequeno transforma el comportamiento de un modelo generalista en una tarea cerrada.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible.
+Resultados declarados por el autor, no verificados, sobre `PolyAI/banking77` en la porcion `valid[:200]` con decodificacion voraz (`do_sample=False`, `max_new_tokens=6`, pensamiento desactivado):
+
+| Metrica | Qwen/Qwen3-0.6B base | Este adaptador (200 pasos QLoRA) | Diferencia |
+|---|---:|---:|---:|
+| Adherencia estricta al formato de dos digitos | 13,5 % (27/200) | 100,0 % (200/200) | +86,5 pp |
+| Precision estricta | 1,5 % (3/200) | 63,5 % (127/200) | +62,0 pp |
+| Consultas corregidas por el adaptador | — | 126 | — |
+
+Ejemplos de predicciones antes y despues:
+
+| Consulta | Intencion real | Salida del base | Salida tras QLoRA |
+|---|---|---|---|
+| `pending transaction?` | `45` (`pending_card_payment`) | `56: pending_transaction` | `45` |
+| `How do i authenticate a top-up card?` | `71` (`verify_top_up`) | `56: top_up_by` | `71` |
+| `It looks like my card payment might have been reverted.` | `53` (`reverted_card_payment?`) | `53: reverted_card_payment` | `53` |
+| `What are the requirements to open an account for a minor?` | `01` (`age_limit`) | `01: age_limit` | `01` |
+| `My card is showing a fee when I used it...` | `15` (`card_payment_fee_charged`) | `54: supported_cards_and` | `15` |
+
+No se han publicado resultados de benchmarks adicionales (MMLU, HumanEval, GSM8K y similares) en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible de forma oficial; para un modelo de aproximadamente 0.6 mil millones de parametros en precision fp16 se situaria en torno a 1.5-2 GB, y en cuantizacion de 4 bits alrededor de 0.5-1 GB, pero estos valores son estimaciones basadas en el modelo base y no en datos del repositorio.
-- GPU recomendadas: no disponible. Cualquier GPU consumer con al menos 4 GB de VRAM deberia poder cargar el modelo base en precision reducida.
-- Cabe en GPU consumer: previsiblemente si, en tarjetas como RTX 3060, RTX 4060 o superiores, aunque no hay confirmacion del autor.
-- Opciones de despliegue: el repositorio usa la libreria `transformers` y etiqueta `endpoints_compatible`, por lo que podria servirse con la infraestructura de Hugging Face Inference Endpoints. No hay informacion sobre compatibilidad con vLLM, llama.cpp, Ollama o TGI.
-- Latencia y throughput estimados: no disponible.
+- El adaptador pesa practicamente 0,0 GB en disco; el coste de memoria viene determinado por el modelo base Qwen/Qwen3-0.6B.
+- Inferencia en bfloat16: aproximadamente 1,2 GB de pesos mas memoria de activaciones; en 4-bit NF4 baja a alrededor de 0,4-0,5 GB.
+- Entrenamiento QLoRA reportado por el autor: una GPU NVIDIA L4 con bfloat16 como tipo de computo. Existen versiones NVIDIA L4 de 24 GB de VRAM, suficiente y con margen para lotes pequenos.
+- Cabe con holgura en GPU de consumo como RTX 3060, RTX 4060, RTX 4070 ti o superiores, y tambien en tarjetas de 8 GB, ya que el modelo base en 4-bit apenas supera los 0,5 GB.
+- Opciones de despliegue: PEFT con transformers (cargando el adaptador sobre el base, tal como muestra la model card), vLLM con soporte de adaptadores LoRA, o llama.cpp/Ollama si se fusionan los pesos adaptados al base y se convierten a GGUF.
+- Latencia y rendimiento: no se publican mediciones de latencia ni throughput; la generacion esta limitada a `max_new_tokens=6` en modo voraz, lo que reduce el coste por peticion al minimo.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Licencia | Disponibilidad |
-|---|---|---|---|---|
-| Hemanth-Vasi/qwen3-0.6b-banking77-qlora-c-200mxs | No disponible (base ~0.6B) | No disponible | No disponible | Publico en Hugging Face, sin descargas |
-| Qwen3-0.6B (modelo base) | ~0.6B | No disponible en esta ficha | No disponible en esta ficha | Publico en Hugging Face |
-| Otros ajustes QLoRA de Qwen3-0.6B | Variable | No disponible | Variable | Multiples en Hugging Face |
+| Modelo | Parametros | Contexto | Rendimiento en Banking77 | Licencia | Disponibilidad |
+|---|---|---|---|---|---|
+| Qwen3-0.6B Banking77 QLoRA (este) | 598M base, 2,29M adaptador | No disponible | 63,5 % precision estricta en valid[:200] | Apache 2.0 | Hugging Face |
+| Qwen/Qwen3-0.6B base | 598M | No disponible | 1,5 % precision estricta en valid[:200] | Apache 2.0 | Hugging Face |
+| Clasificadores BERT/TF-IDF de Banking77 | No comparable (tamano usual 110M-340M) | N/A | Precisión tipicamente superior en la tarea completa, pero sin datos en esta informacion | Variable | Varios |
+| Otros adaptadores LoRA sobre Qwen3-0.6B | Variable | No disponible | No disponible | Apache 2.0 en general | No disponible |
 
-No se dispone de datos de rendimiento ni de licencia que permitan una comparacion cuantitativa con alternativas.
+La informacion disponible no aporta resultados oficiales de modelos comparables en el mismo subconjunto `valid[:200]`, por lo que la comparativa numerica se limita al modelo base del que deriva.
 
 ## Limitaciones y advertencias
 
-- La model card es la plantilla automatica y no contiene informacion sobre sesgos, datos de entrenamiento ni evaluacion.
-- El repositorio tiene un tamano de 0.0 GB, lo que podria indicar que los pesos no estan realmente subidos o que el contenido es minimo; conviene verificar los archivos antes de usarlo.
-- No hay licencia declarada, lo que impide determinar si el uso comercial esta permitido.
-- No se conocen los datos de entrenamiento ni su procedencia, por lo que no se pueden evaluar sesgos ni riesgos de contaminacion.
-- El sufijo `c-200mxs` no esta documentado, lo que impide reproducir el experimento.
-- El modelo esta orientado a una tarea muy concreta (clasificacion de intenciones bancarias) y no hay evidencia de que conserve capacidades generales de generacion.
-- Riesgo de alucinacion no evaluado; no hay metricas de precision, recall ni F1 publicadas.
-- No se documenta la plantilla de prompt ni el formato de entrada esperado, lo que dificulta su uso directo.
-- Cero descargas y cero likes en el momento de la consulta: no hay validacion por parte de la comunidad.
+- Es un punto de control de aprendizaje entrenado 200 pasos (aproximadamente el 18 % de una epoca); el autor indica que entrenar 1-2 epocas completas (1.100-2.200 pasos) deberia mejorar la precision.
+- Evaluacion limitada a 200 ejemplos de validacion (`valid[:200]`), no al conjunto de prueba completo de 3.080 filas de Banking77; la precision de 63,5 % no es extrapolable sin mas.
+- No destinado a produccion bancaria ni a la toma de decisiones financieras.
+- Riesgo de alucinacion presente en el sentido de que el modelo puede devolver un identificador valido de dos digitos que corresponda a una intencion incorrecta, especialmente en consultas ambiguas o fuera de distribucion.
+- Sesgos: no se documentan analisis de sesgo; el ajuste puede heredar sesgos del modelo base Qwen3-0.6B y limitaciones del conjunto Banking77.
+- Idiomas: solo se ha ajustado en ingles; su uso con consultas en castellano o de Espana no esta evaluado.
+- Restricciones de licencia: Apache 2.0 para el adaptador; el uso comercial queda sujeto igualmente a la licencia del modelo base Qwen/Qwen3-0.6B.
+- La salida depende de que en la plantilla se desactive la funcionalidad de pensamiento (etiquetas think deshabilitadas); si no se configura correctamente, la generacion puede incluir texto que rompa el formato de dos digitos.
+- El repo se marca con 28 descargas y 0 likes, por lo que no se ha validado por terceros; los resultados del model index figuran como no verificados.
 
 ## Enlaces
 
-- Repositorio en Hugging Face: https://huggingface.co/Hemanth-Vasi/qwen3-0.6b-banking77-qlora-c-200mxs
-- Paper citado en las etiquetas (impacto ambiental, Lacoste et al., 2019): https://arxiv.org/abs/1910.09700
-- Modelo base Qwen3-0.6B (referencia): https://huggingface.co/Qwen/Qwen3-0.6B
+- Modelo en Hugging Face: https://huggingface.co/Hemanth-Vasi/qwen3-0.6b-banking77-qlora-c-200mxs
+- Modelo base: https://huggingface.co/Qwen/Qwen3-0.6B
+- Conjunto de datos: https://huggingface.co/datasets/PolyAI/banking77
+- Adaptador referenciado en la model card (ruta de ejemplo): Hemanth-Vasi/qwen3-0.6b-banking77-qlora
+- Otros enlaces (papers, blogs, repositorios, demostraciones): no disponible en la informacion proporcionada.

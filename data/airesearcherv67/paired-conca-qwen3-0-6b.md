@@ -2,104 +2,97 @@
 
 ## Resumen
 
-Paired ConCA y Paired SAE son dos familias de diccionarios de características (sparse autoencoders y su variante ConCA) entrenados sobre las activaciones del modelo Qwen3-0.6B, en concreto sobre el flujo residual a la salida del bloque decodificador 14 de 28. No se trata de un modelo generativo, sino de un artefacto de interpretabilidad: un par de diccionarios que permiten descomponer activaciones en coordenadas con significado y aplicar intervenciones causales sobre ellas. Lo publica el usuario airesearcherv67 como material asociado a un paper anónimo sobre aprendizaje de diccionarios a partir de intervenciones emparejadas.
+El repositorio `airesearcherv67/paired-conca-qwen3-0.6b` no contiene un modelo de lenguaje en sentido estricto, sino un conjunto de diccionarios de interpretabilidad mecanística entrenados sobre las activaciones internas de Qwen3-0.6B. Los diccionarios implementan dos métodos propuestos por los autores: Paired ConCA (un encoder lineal con LayerNorms separadas para los bloques de contenido y estilo, y penalización de esparsidad exponencial) y Paired SAE (un sparse autoencoder con activación ReLU y penalización L1), más una variante de Paired ConCA con penalización de cambio esparso (`sparse-change`, lambda_Delta = 10).
 
-La innovación central es el entrenamiento con supervisión emparejada: pares de paráfrasis (mismo hecho, distinta redacción) y pares contrafactuales de edición mínima (misma redacción, un hecho cambiado). El código se separa en un bloque de contenido C (coordenadas 0-1023) y un bloque de estilo S (1024-4095), de modo que las intervenciones sobre C cambian el hecho sin alterar la forma. El resultado es un mecanismo de control causal más limpio que el de un SAE estándar, con tasas de éxito conjunto del 64,4 % para ConCA y del 52,3 % para SAE a la intensidad de calibración (16x), manteniendo más del 94 % de las demás respuestas intactas.
+Estos diccionarios se entrenan con supervisión por pares: paráfrasis (mismo hecho, distinta redacción) y pares contrafactuales de edición mínima (misma redacción, un hecho cambiado). El objetivo es separar coordenadas de contenido, que controlan atributos concretos de la escena, de coordenadas de estilo. La relevancia práctica es que permiten ediciones causales de una sola coordenada sobre el residual stream de Qwen3-0.6B, con tasas de éxito conjunto del 64,4 % (Paired ConCA a 16x) y del 66,9 % (variante sparse-change a 8x) manteniendo más del 94 % de las demás respuestas sin alterar.
 
-Es relevante para investigación en interpretabilidad mecanicista y para quien quiera editar hechos en las representaciones internas de un modelo pequeño sin reentrenarlo. El repositorio ocupa 0,2 GB y contiene pesos en safetensors, configuración, coordenadas calibradas, diagnósticos y curvas de entrenamiento para tres semillas por método.
+El repositorio pesa 0,3 GB e incluye tres familias de diccionarios con tres semillas cada una, así como ficheros de configuración, coordenadas calibradas, diagnósticos de reconstrucción y curvas de entrenamiento. La licencia es MIT.
 
 ## Especificaciones técnicas
 
-| Parámetro | Valor |
+| Parametro | Valor |
 |---|---|
-| Arquitectura | Diccionario lineal (Paired ConCA) y SAE ReLU con L1 (Paired SAE) sobre activaciones residuales |
-| Parámetros totales | No disponible (depende del método y semilla; ver nota) |
-| Parámetros activos | No aplica (no es MoE) |
-| Longitud de contexto | No aplica (artefacto de interpretabilidad, no modelo generativo) |
-| Tipos de cuantización | No disponible (pesos en safetensors de precisión completa) |
-| Idiomas soportados | No disponible |
+| Arquitectura | Diccionarios sobre activaciones (Paired ConCA: encoder lineal con LayerNorms separadas y esparsidad exponencial; Paired SAE: ReLU SAE con L1) |
+| Parametros totales | No disponible (el diccionario no es un modelo de parámetros; anchura de código = 4096, d = 1024) |
+| Parametros activos | No aplica (no es un modelo MoE) |
+| Longitud de contexto | No disponible (es un diccionario; el modelo base Qwen3-0.6B determina el contexto) |
+| Tipos de cuantizacion | No disponible |
+| Idiomas soportados | No disponibles (heredados del modelo base Qwen3-0.6B, no declarados en el repo) |
 | Licencia | MIT |
-| Formato de pesos | safetensors (más config.json, coordinates.json, diagnostics.json, log.json) |
-
-Nota sobre parámetros: el diccionario mapea activaciones de dimensión d = 1024 a un código de anchura 4096 (bloque C de 1024 coordenadas + bloque S de 3072 coordenadas). El número exacto de parámetros del encoder/decoder no se detalla en la información disponible, aunque el tamaño del repo (0,2 GB para seis semillas) es coherente con diccionarios de escala pequeña.
-
-Modelo base: Qwen/Qwen3-0.6B, salida del bloque `model.layers[14]` (0-indexed) de 28, dimensión residual 1024.
+| Formato de pesos | safetensors |
 
 ## Arquitectura y entrenamiento
 
-Paired ConCA emplea un encoder lineal con LayerNorms separadas para el bloque de contenido C y el de estilo S, y una penalización de esparsidad exponencial. Paired SAE aplica la misma supervisión emparejada sobre un código SAE ReLU con regularización L1. En ambos casos la anchura del código es 4096, con C ocupando las coordenadas 0-1023 y S las 1024-4095. La escala de entrada usada en entrenamiento está plegada en los pesos, de modo que el modelo consume activaciones en bruto.
+El modelo base es Qwen3-0.6B (28 bloques decodificadores, dimensión d = 1024). Los diccionarios operan sobre el residual stream tras la salida del bloque 14 (indexado 0, `model.layers[14]`), con una anchura de código de 4096 dividida en un bloque de contenido C (coordenadas 0-1023) y un bloque de estilo S (coordenadas 1024-4095). La entrada son activaciones en crudo; el escalado de entrada usado en el entrenamiento está plegado en los pesos.
 
-El entrenamiento usa pares de paráfrasis y pares contrafactuales de edición mínima, lo que fuerza a que la diferencia entre un par quede codificada en coordenadas concretas de C. Para cada valor de atributo objetivo, `coordinates.json` guarda la coordenada de contenido seleccionada por calibración. Se publican tres semillas por método: 333328, 879564 y 204321 para ConCA; 993576, 815056 y 576953 para SAE. La edición de una coordenada j se aplica como `delta_t = gamma * (z_t(target)[j] - z_t(source)[j]) * W_dec[:, j]`, sumada a la salida del bloque 14, desde el primer token en que el prompt fuente y su contrafactual difieren.
+En Paired ConCA, el encoder es lineal con LayerNorms independientes para C y S y una penalización de esparsidad exponencial. Paired SAE aplica la misma supervisión por pares sobre un código ReLU con penalización L1. La variante `sparse-change` añade una penalización L1 sobre el cambio de contenido de cada edición mínima, con lambda_Delta = 10. Cada familia incluye tres semillas: Paired ConCA (333328, 879564, 204321), Paired SAE (993576, 815056, 576953) y sparse-change (993576, 815056, 576953). El entrenamiento combina pares de paráfrasis y pares contrafactuales de edición mínima; no se indica el número de tokens ni el dataset exacto.
 
 ## Capacidades
 
-- Descomposición de activaciones del bloque 14 de Qwen3-0.6B en un código de 4096 dimensiones con bloques de contenido y estilo separados.
-- Reconstrucción de activaciones (`encode`/`decode`) con errores documentados en `diagnostics.json`.
-- Edición causal de un solo hecho mediante intervención en una coordenada de contenido calibrada, sin reentrenar el modelo base.
-- Control de la fuerza de la intervención (gamma) con compromiso entre éxito conjunto y preservación de las demás respuestas.
-- Evaluación sobre pares contrafactuales en escenas y redacciones no vistas.
-- No soporta generación de texto, tool calling, agentes, visión ni audio: es un artefacto de interpretabilidad, no un modelo de lenguaje.
-- Multilingüismo: no disponible; depende de los datos del modelo base y no se documenta.
+- Edición causal de una sola coordenada sobre el residual stream del bloque 14 de Qwen3-0.6B.
+- Separación explícita de contenido (C) y estilo (S) mediante LayerNorms y anchuras de bloque fijas (1024 y 3072).
+- Codificación y decodificación de activaciones: `model.encode(h)` sobre tensores `[N, 1024]` y `model.decode(z)`.
+- Intervención por coordenada con `delta_t = gamma * (z_t(target)[j] - z_t(source)[j]) * W_dec[:, j]` aplicada a partir del primer token en que dos prompts difieren.
+- Calibración de fuerza (`gamma`) para maximizar el éxito conjunto multiplicando el delta; la fuerza óptima según la model card es 16x para Paired ConCA y Paired SAE, y 8x para la variante sparse-change.
+- Ficheros auxiliares por semilla: coordenadas calibradas (`coordinates.json`), errores de reconstrucción (`diagnostics.json`) y curva de entrenamiento (`log.json`).
 
 ## Casos de uso
 
-- Investigación en interpretabilidad mecanicista: descomponer activaciones del bloque 14 de Qwen3-0.6B para estudiar qué coordenadas codifican hechos concretos y cómo se separan de la forma lingüística.
-- Edición de conocimiento dirigida: cambiar un hecho en la representación interna aplicando el delta sobre la coordenada calibrada, útil para experimentos de control causal sin fine-tuning.
-- Auditoría de sesgos y atributos: localizar coordenadas asociadas a valores de atributo y medir su efecto sobre las respuestas del modelo.
-- Comparación de métodos de diccionarios: el par ConCA/SAE con la misma supervisión permite aislar el efecto de la arquitectura (lineal con esparsidad exponencial frente a ReLU con L1) sobre la calidad de la intervención.
-- Reproducibilidad de resultados: las tres semillas por método y los ficheros de diagnóstico y curva de entrenamiento permiten replicar y analizar la varianza del método.
-- Docencia y divulgación: ejemplo compacto (0,2 GB, modelo base de 0,6B) para enseñar sparse autoencoders, diccionarios y edición causal en un entorno asequible.
-- Base para experimentos de control en pipelines de seguridad: probar si la edición de coordenadas de contenido reduce respuestas indeseadas manteniendo el estilo.
+- Auditoría de representaciones internas: usar `model.encode(h)` sobre activaciones capturadas de Qwen3-0.6B para localizar coordenadas asociadas a atributos concretos de una escena y verificar qué FACTOR del prompt altera esas coordenadas.
+- Intervención controlada en generación: aplicar la edición de coordenada para cambiar un atributo de la escena manteniendo intactas las demás respuestas, útil para construir conjuntos de datos contrafactuales sin reentrenar el modelo base.
+- Investigación en seguridad y mecanística: medir cuánto control causal tiene una coordenada sobre una respuesta y documentar con `diagnostics.json` el coste de reconstrucción de cada diccionario.
+- Evaluación comparativa de métodos: reproducir la tabla del paper (éxito conjunto frente a respuestas preservadas) cargando las tres familias y las tres semillas para comparar Paired ConCA frente a Paired SAE y frente a la variante con penalización de cambio esparso.
+- Construcción de probes para monitorización: emplear las coordenadas calibradas como selector de atributos y combinar las activaciones codificadas con clasificadores simples para detectar cambios de contenido frente a cambios de estilo.
+- Reproducibilidad científica: validar el protocolo de calibración del `gamma` elegido (16x o 8x) sobre los pares de calibración para recalcular las métricas de éxito conjunto y preservación.
 
 ## Benchmarks y rendimiento
 
-Resultados sobre 280 pares contrafactuales en escenas y redacciones no vistas (20 por valor objetivo), promediados sobre 3 semillas. Joint = la respuesta editada toma el valor pedido y el resto de respuestas sobre la escena no cambia; kept = fracción de las demás respuestas que permanecen sin cambios.
+El autor publica resultados sobre 280 pares contrafactuales con escenas y redacciones no vistas (20 por valor objetivo), promediados sobre 3 semillas. "Joint" es el porcentaje de ediciones en que la respuesta editada pasa al valor solicitado sin cambiar ninguna otra respuesta sobre la escena; "kept" es el porcentaje de otras respuestas que permanecen sin cambios.
 
-| Fuerza | ConCA joint / kept (%) | SAE joint / kept (%) |
-|---|---|---|
-| 1x | 0,0 / 99,9 | 0,0 / 100,0 |
-| 2x | 0,4 / 99,9 | 0,0 / 100,0 |
-| 4x | 11,2 / 99,9 | 9,8 / 99,9 |
-| 8x | 48,0 / 99,4 | 48,9 / 99,9 |
-| 16x (calibración) | 64,4 / 94,4 | 52,3 / 99,2 |
-| 32x | 42,0 / 81,9 | 42,3 / 94,2 |
-| 64x | 15,1 / 63,8 | 27,3 / 81,2 |
+| Fuerza | Paired ConCA joint / kept (%) | Paired SAE joint / kept (%) | sparse-change joint / kept (%) |
+|---|---|---|---|
+| 1x | 0.0 / 99.9 | 0.0 / 100.0 | 0.1 / 99.9 |
+| 2x | 0.4 / 99.9 | 0.0 / 100.0 | 5.6 / 99.9 |
+| 4x | 11.2 / 99.9 | 9.8 / 99.9 | 42.3 / 99.9 |
+| 8x | 48.0 / 99.4 | 48.9 / 99.9 | **66.9 / 98.9** |
+| 16x | **64.4 / 94.4** | **52.3 / 99.2** | 54.0 / 95.2 |
+| 32x | 42.1 / 81.9 | 42.3 / 94.2 | 25.1 / 81.3 |
+| 64x | 15.4 / 64.0 | 27.3 / 81.2 | 9.9 / 56.9 |
 
-La fuerza se elige en pares de calibración maximizando el éxito conjunto con al menos un 94 % de preservación. A 16x, ConCA logra mayor éxito conjunto (64,4 % frente a 52,3 %) a costa de menor preservación (94,4 % frente a 99,2 %). No se han publicado resultados de benchmarks estándar (MMLU, HumanEval, GSM8K) en la información disponible, ya que el artefacto no es un modelo generativo.
+La fuerza óptima (en negrita) se elige sobre pares de calibración maximizando el éxito conjunto con al menos un 94 % de respuestas preservadas: 16x para Paired ConCA y Paired SAE, y 8x para la variante sparse-change.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: muy baja; los diccionarios son pequeños (repo de 0,2 GB para seis semillas) y las activaciones de entrada son tensores de [N, 1024].
-- GPU recomendadas: cualquier GPU con al menos unos pocos GB de VRAM; una RTX 3060 o superior es suficiente. Para ejecutar el modelo base Qwen3-0.6B y extraer activaciones, basta una GPU consumer con 4-8 GB en FP16.
-- Cabe en GPU consumer: sí, con holgura, incluidas GPUs de gama baja.
-- Opciones de despliegue: el paquete `paired_conca` (función `from_hub`) para cargar los diccionarios; el modelo base se sirve con vLLM, llama.cpp, Ollama o TGI para generar las activaciones que se van a analizar.
-- Latencia y throughput: no disponibles. El coste dominante es la extracción de activaciones del modelo base, no la codificación/decodificación del diccionario.
+- VRAM estimada: el repositorio completo pesa 0,3 GB; un diccionario individual cabe con holgura en CPU y en GPU consumer.
+- GPU recomendadas: no se requieren GPU de datacenter (A100, H100); la evaluación de ediciones se hace sobre activaciones de Qwen3-0.6B, que ocupa un orden de 0,6 B de parámetros.
+- GPU consumer: cualquier GPU con al menos 4-6 GB de VRAM permite cargar Qwen3-0.6B en fp16 junto con los diccionarios; el diccionario en sí funciona también en CPU.
+- Opciones de despliegue: inferencia del modelo base con vLLM, llama.cpp, Ollama o Hugging Face Transformers; el diccionario se carga con `load_dictionary` / `from_hub` del repositorio de código del paper.
+- Latencia y throughput estimados: no disponible.
 
 ## Comparativa con modelos similares
 
-| Artefacto | Base | Anchura de código | Supervisión | Licencia | Disponibilidad |
+| Método | Supervisión | Penalización | Éxito conjunto máximo (tabla) | Licencia | Repo |
 |---|---|---|---|---|---|
-| Paired ConCA (este) | Qwen3-0.6B, bloque 14 | 4096 (C 1024 + S 3072) | Pares de paráfrasis y contrafactuales | MIT | Hugging Face |
-| Paired SAE (este) | Qwen3-0.6B, bloque 14 | 4096 (C 1024 + S 3072) | Pares de paráfrasis y contrafactuales | MIT | Hugging Face |
-| SAE estándar sobre Qwen3-0.6B | Qwen3-0.6B | No disponible | Solo reconstrucción con esparsidad | No disponible | No disponible |
-| Diccionarios de interpretabilidad de otros modelos pequeños | Distintos | Distintos | Mayoritariamente no supervisada | Variable | Variable |
+| Paired ConCA | Pares paráfrasis + contrafactuales | Esparsidad exponencial | 64.4 % a 16x (kept 94.4 %) | MIT | airesearcherv67/paired-conca-qwen3-0.6b |
+| Paired SAE | Pares paráfrasis + contrafactuales | L1 sobre código ReLU | 52.3 % a 16x (kept 99.2 %) | MIT | airesearcherv67/paired-conca-qwen3-0.6b |
+| Paired ConCA sparse-change | Pares paráfrasis + contrafactuales | L1 sobre cambio de contenido (lambda_Delta = 10) | 66.9 % a 8x (kept 98.9 %) | MIT | airesearcherv67/paired-conca-qwen3-0.6b |
 
-No se dispone de datos de benchmarks comparables publicados para SAEs estándar sobre Qwen3-0.6B en la información proporcionada.
+No se proporcionan en la información disponible diccionarios comparables de otros autores sobre el mismo bloque y capa de Qwen3-0.6B.
 
 ## Limitaciones y advertencias
 
-- Es un artefacto de interpretabilidad, no un modelo de lenguaje: no genera texto ni responde a prompts por sí mismo.
-- Atado a un modelo base y a una capa concretos (Qwen3-0.6B, salida del bloque 14); no es transferible a otras capas o modelos sin reentrenar.
-- El éxito conjunto a la intensidad de calibración es moderado (64,4 % en ConCA, 52,3 % en SAE); la edición falla en una fracción significativa de casos.
-- Compromiso claro entre fuerza y preservación: a 32x y 64x la preservación cae por debajo del 95 % y el éxito conjunto se degrada.
-- Los resultados se miden sobre 280 pares contrafactuales en escenas y redacciones no vistas; el rendimiento en otros dominios o idiomas no está documentado.
-- Las coordenadas de contenido dependen de la calibración por valor de atributo; valores no cubiertos en `coordinates.json` carecen de coordenada seleccionada.
-- Licencia MIT: permite uso comercial, pero el paper asociado es una submission anónima y el código se enlaza desde un repositorio anónimo, lo que puede afectar a la trazabilidad y al mantenimiento.
-- Sin descargas ni likes en el momento de la consulta: no hay evidencia de uso en producción ni validación externa.
-- Riesgo de sobreinterpretación: una coordenada calibrada para un valor de atributo concreto no implica que el modelo base use esa coordenada de forma causal en todos los contextos.
+- Es un diccionario de interpretabilidad, no un modelo generativo: sin el código del paper y el modelo base Qwen3-0.6B no se puede usar.
+- Los resultados se miden sobre pares contrafactuales con escenas y redacciones no vistas (280 pares, 20 por valor objetivo); el éxito conjunto decae de forma pronunciada fuera de la fuerza calibrada (por encima de 16x cae al 42 % en Paired ConCA y al 15,4 % a 64x).
+- El `gamma` óptimo depende de los pares de calibración; el valor de 16x no está garantizado para otros atributos o escenas.
+- La edición se aplica a partir del primer token en que difieren origen y objetivo, por lo que la precisión depende de la alineación entre prompts.
+- El repositorio no declara idiomas soportados ni pipeline; esos datos dependen del modelo base Qwen3-0.6B.
+- No se publica cuantización ni requisitos de hardware específicos; solo el tamaño total del repo (0,3 GB).
+- El método se evaluó en un único modelo y una única capa (bloque 14 de 28); no hay evidencia en la información disponible sobre su transferencia a otros bloques o modelos.
+- La licencia MIT cubre el repositorio, pero conviene revisar las condiciones del modelo base Qwen3-0.6B antes de uso comercial combinado.
 
 ## Enlaces
 
-- Modelo en Hugging Face: https://huggingface.co/airesearcherv67/paired-conca-qwen3-0.6b
+- Repositorio Hugging Face: https://huggingface.co/airesearcherv67/paired-conca-qwen3-0.6b
 - Modelo base: https://huggingface.co/Qwen/Qwen3-0.6B
-- Paper: "From Correlated Features to Causal Control: Learning Dictionaries from Paired Interventions" (submission anónima; repositorio de código anónimo enlazado en el paper, no disponible en la información proporcionada)
+- Repositorio de código del paper (genérico, `paired_conca`): no disponible en la información proporcionada
+- Paper "From Correlated Features to Causal Control: Learning Dictionaries from Paired Interventions" (submission anónima): no disponible en la información proporcionada

@@ -2,85 +2,94 @@
 
 ## Resumen
 
-Web-VLA es un modelo de vision-lenguaje-accion (VLA) para manipulacion robotica bimanual, publicado por el usuario fffstrong en Hugging Face bajo el identificador `fffstrong/weights`. Combina un backbone vision-lenguaje PaliGemma-2-3B con una politica de accion de difusion DiT-B de 50 pasos, y se ha entrenado y evaluado sobre el benchmark RoboTwin 2.0 (50 tareas, pista estandar, 2.500 trayectorias de demostracion en `demo_clean`, RGB puro sin profundidad). El artefacto publicado son los checkpoints de pesos (pre-SFT y post-SFT) mas la configuracion minima de inferencia y las estadisticas del dataset.
+Web-VLA es una política de vision-language-action (VLA) orientada a manipulación robótica bimanual, publicada por el usuario de Hugging Face fffstrong en el repositorio `fffstrong/weights`. El modelo combina un backbone vision-language PaliGemma-2-3B con una política de acciones basada en difusión `DiT-B` de 50 pasos, y está entrenado específicamente sobre el benchmark RoboTwin 2.0 (50 tareas, pista Standard, 2.500 trayectorias `demo_clean` con RGB puro sin profundidad).
 
-El modelo resuelve el problema de mapear observaciones visuales multi-vista y consignas de tarea a trayectorias de accion continuas de 14 grados de libertad en un robot dual `arx_x5`, con horizonte de accion de 50 pasos y ejecucion cada 16 pasos. Su relevancia radica en que reporta resultados oficiales en RoboTwin 2.0 con una tasa de exito agregada del 80,66% (85,10% en `demo_clean` y 76,22% en `demo_randomized`), lo que lo convierte en una referencia reproducible para investigacion en manipulacion bimanual.
+Los checkpoints publicados incluyen una inicialización pre-SFT (`sft_before/`) y el modelo tras SFT (`sft_after/`, paso 90.000), junto con `config.yaml` y `dataset_statistics.json` (medias/desviaciones de 14 grados de libertad y máscara del gripper). Según la model card, alcanza un 85,10% de éxito en `demo_clean` y un 76,22% en `demo_randomized` (media del 80,66% sobre 10.000 ensayos).
 
-El repositorio ocupa 15,1 GB y se distribuye con licencia Apache 2.0. No incluye informacion sobre idiomas soportados ni sobre el proceso de entrenamiento mas alla de la fase de SFT sobre RoboTwin 2.0.
+Su relevancia radica en que publica pesos y protocolo reproducible sobre un benchmark estándar de manipulación bimanual, lo que permite evaluar y reproducir políticas VLA con arquitectura PaliGemma + difusión de acciones sin depender de infraestructura propietaria.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | VLA hibrida: backbone vision-lenguaje PaliGemma-2-3B + politica de accion de difusion DiT-B (50 pasos) |
-| Parametros totales | no disponible (el backbone PaliGemma-2-3B aporta ~3B; el total del conjunto no se detalla) |
-| Parametros activos | no disponible (no es MoE) |
-| Longitud de contexto | no disponible |
-| Tipos de cuantizacion | no disponible (checkpoints en `bfloat16` para inferencia) |
-| Idiomas soportados | no disponible |
+| Arquitectura | Vision-language-action (VLA): backbone PaliGemma-2-3B + política de acciones DiT-B con difusión de 50 pasos |
+| Parametros totales | No disponible de forma desglosada; el backbone es PaliGemma-2-3B (~3.000 millones) y se añade un DiT-B (tamaño exacto no disponible) |
+| Parametros activos | No aplica (no es MoE) |
+| Longitud de contexto | No disponible |
+| Tipos de cuantizacion | No disponible (los pesos se distribuyen en `pytorch_model.pt` en precisión de entrenamiento; la evaluación usa `bfloat16`) |
+| Idiomas soportados | No disponible (instrucciones de evaluación de tipo `unseen` en RoboTwin 2.0; idiomas no declarados) |
 | Licencia | Apache 2.0 |
-| Formato de pesos | PyTorch (`pytorch_model.pt`), configuracion en `config.yaml` y estadisticas en `dataset_statistics.json` |
+| Formato de pesos | PyTorch (`pytorch_model.pt`), configuración en `config.yaml`, estadísticas en `dataset_statistics.json` |
 
 ## Arquitectura y entrenamiento
 
-La arquitectura es una VLA que acopla un backbone vision-lenguaje PaliGemma-2-3B con una politica de accion generativa basada en difusion, concretamente un DiT-B de 50 pasos. El modelo recibe tres vistas RGB (`head`, `left_wrist`, `right_wrist`) y produce posiciones articulares absolutas de 14 grados de libertad para un robot dual `arx_x5`, con normalizacion `mean_std` y umbral binario de pinza de 0,49. La inferencia usa un muestreador DDIM de 20 pasos con `cfg_scale = 1.0` en `bfloat16`, horizonte de accion de 50 y ejecucion cada 16 pasos.
+Web-VLA (`WebVLAPaliGemma`) acopla un modelo vision-language PaliGemma-2-3B como codificador perceptivo y de instrucciones con una política de acciones `DiT-B` que genera acciones mediante difusión en 50 pasos. En inferencia se emplea un sampler DDIM de 20 pasos con `cfg_scale = 1.0` y precisión `bfloat16`. La entrada sensorial son tres vistas RGB (`head`, `left_wrist`, `right_wrist`) y el espacio de acción corresponde a un robot `aloha_agilex` de doble brazo con 14 grados de libertad en posiciones articulares absolutas, normalizadas con media/desviación (`dataset_statistics.json`) y un umbral binario de gripper de 0,49.
 
-El entrenamiento se realiza en dos fases documentadas en el repositorio: una inicializacion pre-SFT (`sft_before/`) y un ajuste supervisado posterior (`sft_after/`, paso 90.000) sobre el conjunto `demo_clean` de RoboTwin 2.0 (50 tareas x 50 demostraciones = 2.500 trayectorias). No se detallan en la informacion disponible el numero total de tokens, la composicion completa del dataset ni el uso de RLHF o DPO. La innovacion tecnica destacable es el uso de una politica de difusion para generar acciones continuas en lugar de regresion directa, lo que permite modelar la multimodalidad de las trayectorias de manipulacion.
+El entrenamiento se realiza sobre RoboTwin 2.0 en la pista Standard: 50 tareas × 50 trayectorias `demo_clean` = 2.500 trayectorias, con RGB puro sin profundidad. El repositorio incluye un checkpoint pre-SFT (`sft_before/`) y uno post-SFT (`sft_after/`, paso 90.000), lo que permite reproducir el SFT Clean. El horizonte de acción es de 50 con 16 pasos de ejecución. No se especifica en la información disponible el número total de tokens, la composición del dataset ni el uso de RLHF o DPO; el procedimiento de evaluación sigue el protocolo estándar de XPolicyLab RoboTwin 2.0 con instrucciones `unseen`.
 
 ## Capacidades
 
-- Control de manipulacion bimanual en 14 grados de libertad sobre el robot `arx_x5`.
-- Percepcion visual multi-vista a partir de tres camaras RGB (`head`, `left_wrist`, `right_wrist`), sin profundidad.
-- Generacion de trayectorias de accion continuas mediante politica de difusion DiT-B de 50 pasos.
-- Ejecucion de tareas de manipulacion del benchmark RoboTwin 2.0 (50 tareas en pista estandar).
-- Generalizacion a escenas aleatorizadas (`demo_randomized`) con una tasa de exito del 76,22%.
-- No se documentan capacidades de generacion de texto, razonamiento, codigo, tool calling ni agentes conversacionales; el modelo esta orientado exclusivamente a robotica.
-- No se documentan capacidades multilingues ni de audio.
+- Predicción de acciones robóticas bimanuales de 14 grados de libertad a partir de tres vistas RGB y una instrucción de tarea.
+- Manipulación bimanual en 50 tareas del benchmark RoboTwin 2.0 (pista Standard).
+- Generalización a escenas aleatorizadas (`demo_randomized`) con instrucciones `unseen`.
+- Control con horizonte de acción de 50 y ejecución en ventanas de 16 pasos.
+- Condicionamiento por lenguaje natural para seleccionar la tarea a ejecutar.
+- Generación de acciones mediante difusión (DiT-B, 50 pasos en entrenamiento; 20 pasos DDIM en inferencia).
+- No se documentan capacidades de tool calling, function calling, agentes multi-paso generales, visión más allá de la observación robótica, audio ni modo de razonamiento explícito.
 
 ## Casos de uso
 
-- Investigacion en manipulacion bimanual: el modelo sirve como linea base reproducible sobre RoboTwin 2.0, con checkpoints pre-SFT y post-SFT para comparar el efecto del ajuste supervisado en las mismas condiciones de evaluacion.
-- Evaluacion de politicas VLA en entornos simulados: permite lanzar la evaluacion estandar (semilla de escena 0, 100 ensayos x 50 tareas por split) usando el codigo de `XPolicyLab` del repositorio, adecuado por su protocolo cerrado y sus tasas de exito reportadas.
-- Desarrollo de politicas de difusion para acciones continuas: el componente DiT-B con DDIM de 20 pasos y horizonte de 50 es reutilizable como referencia para disenar politicas generativas en otros robots de 14 grados de libertad.
-- Transferencia a tareas de manipulacion con multiples camaras: la combinacion de vista de cabeza y vistas de muneca es aplicable a montajes reales con tres camaras RGB, gracias a que el modelo no depende de profundidad.
-- Reentrenamiento y ajuste fino sobre nuevos conjuntos de demostraciones: el checkpoint `sft_before/` permite repetir el SFT sobre `demo_clean` o sobre datos propios con la misma interfaz de 14 grados de libertad.
-- Prototipado de pipelines de robotica en simulacion antes de despliegue fisico: el modelo y sus estadisticas de normalizacion (`dataset_statistics.json`) facilitan integrar la salida de acciones en un bucle de control con ejecucion cada 16 pasos.
+- Evaluación reproducible en RoboTwin 2.0: cargar `sft_after/` y ejecutar el protocolo de XPolicyLab con seed de escena 0 (100 ensayos × 50 tareas por split) para comparar con líneas base publicadas.
+- Investigación en políticas VLA con backbone PaliGemma-2-3B: usar `sft_before/` y `sft_after/` para estudiar cuánto aporta el SFT sobre enseñanza limpia en 2.500 trayectorias.
+- Manipulación robótica bimanual en laboratorio con robot `aloha_agilex`: generar posiciones articulares absolutas de 14 grados de libertad a partir de tres cámaras RGB y una instrucción de tarea.
+- Integración en entornos de simulación personalizados: reutilizar `config.yaml` y `dataset_statistics.json` (media/desviación y máscara del gripper) para mantener la coherencia de normalización entre entrenamiento e inferencia.
+- Análisis de robustez a randomization: comparar los resultados de `demo_clean` (85,10%) y `demo_randomized` (76,22%) para cuantificar la degradación ante cambios de escena.
+- Base para fine-tuning con nuevos demos: partir de `sft_before/` o `sft_after/` para adaptar la política a tareas propias manteniendo la arquitectura PaliGemma + DiT-B.
 
 ## Benchmarks y rendimiento
 
-| Split | Semilla escena / modelo | Exitos / Ensayos | Tasa de exito |
+Resultados oficiales en RoboTwin 2.0 (pista Standard, instrucciones `unseen`, seed de escena 0):
+
+| Split | Seed escena / modelo | Éxitos / ensayos | Tasa de éxito |
 |---|---|---|---|
 | Clean (`demo_clean`) | S0 / M45 | 4.255 / 5.000 | 85,10% |
 | Randomized (`demo_randomized`) | S0 / M44 | 3.811 / 5.000 | 76,22% |
 | Promedio | — | 8.066 / 10.000 | 80,66% |
 
-No se han publicado en la informacion disponible resultados de benchmarks adicionales (MMLU, HumanEval, GSM8K u otros), ya que el modelo no es de proposito general.
+Protocolo de evaluación asociado: robot `aloha_agilex` dual-arm de 14 grados de libertad, tres vistas RGB (`head`, `left_wrist`, `right_wrist`), horizonte de acción 50 con 16 pasos de ejecución, sampler DDIM de 20 pasos, `cfg_scale = 1.0`, `bfloat16`. No se han publicado en la información disponible resultados de benchmarks generales de lenguaje (MMLU, HumanEval, GSM8K) ni comparativas numéricas con modelos VLA alternativos.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible de forma explicita; el repositorio ocupa 15,1 GB e incluye dos checkpoints (`sft_before/` y `sft_after/`), por lo que un unico checkpoint en `bfloat16` con backbone de ~3B y politica DiT-B requiere del orden de varios GB de VRAM, aunque no se confirma la cifra exacta.
-- GPU recomendadas: no disponible. Por el tamano del backbone (PaliGemma-2-3B) y el uso de `bfloat16`, se necesita una GPU con soporte de `bfloat16` (Ampere o superior), pero no se documentan modelos concretos.
-- Cabe en GPU de consumo: no disponible; no se especifica si el checkpoint completo cabe en GPUs como RTX 4090.
-- Opciones de despliegue: inferencia mediante el codigo de evaluacion de `fffstrong/webvla-robotwin` (XPolicyLab) y descarga con `scripts/download_weights.py`; no se documenta soporte para vLLM, llama.cpp, Ollama ni TGI.
-- Latencia y throughput: no disponibles; se conoce el muestreador (DDIM de 20 pasos, `bfloat16`) y el horizonte de ejecucion (16 pasos), pero no se reportan tiempos medidos.
+- Tamaño del repositorio: 15,1 GB, con los checkpoints `sft_before/pytorch_model.pt` y `sft_after/checkpoints/pytorch_model.pt`; el espacio en disco para descargar y evaluar debe contemplar ambos.
+- Backbone de unos 3.000 millones de parámetros más el DiT-B: la inferencia en `bfloat16` requiere, como referencia para el backbone, alrededor de 6 GB solo en pesos, más la política de difusión, las activaciones de tres vistas RGB y el estado de muestreo DDIM; la VRAM exacta no está disponible en la información proporcionada.
+- GPU recomendadas: no especificadas por el autor. Por tamaño y precisión `bfloat16`, GPU con 24 GB o más (por ejemplo RTX 4090, A100, H100) son las candidatas habituales; no hay datos oficiales de latencia ni throughput.
+- ¿Cabe en GPU de consumo? Previsiblemente en modelos con 24 GB o más de VRAM; no confirmado en la información disponible, y no se ha documentado una variante cuantizada (GGUF o similar) para GPUs más modestas.
+- Opciones de despliegue: la model card y el repositorio apuntan a un pipeline propio de evaluación con XPolicyLab RoboTwin y un script `scripts/download_weights.py`; no se mencionan soportes oficiales de vLLM, llama.cpp, Ollama o TGI para esta política.
+- Latencia y throughput estimados: no disponibles.
 
 ## Comparativa con modelos similares
 
-No se dispone en la informacion proporcionada de datos sobre modelos comparables de la misma categoria (VLA para manipulacion bimanual en RoboTwin 2.0), por lo que la comparativa cuantitativa no esta disponible. Como referencia cualitativa, el modelo se posiciona frente a otras VLA de manipulacion por su combinacion de backbone PaliGemma-2-3B y politica de difusion DiT-B, y por reportar resultados oficiales en los splits Clean y Randomized de RoboTwin 2.0.
+No se dispone de resultados de modelos VLA alternativos en la información proporcionada, por lo que no es posible construir una comparativa numérica rigurosa.
+
+| Modelo | Parámetros | Contexto | Rendimiento | Licencia | Disponibilidad |
+|---|---|---|---|---|---|
+| Web-VLA (`fffstrong/weights`, `WebVLAPaliGemma`) | Backbone PaliGemma-2-3B + DiT-B (total exacto no disponible) | No disponible | 85,10% clean / 76,22% randomized en RoboTwin 2.0 (80,66% medio) | Apache 2.0 | Pesos en Hugging Face (15,1 GB), código en GitHub |
+| Alternativas VLA comparables | No disponible | No disponible | No disponible | No disponible | No disponible |
 
 ## Limitaciones y advertencias
 
-- El modelo esta especializado en manipulacion robotica sobre el robot `arx_x5` y el benchmark RoboTwin 2.0; no es un modelo de proposito general y no se documentan capacidades de texto, codigo o conversacion.
-- La evaluacion se realiza en simulacion (RoboTwin 2.0) con RGB puro sin profundidad; no hay evidencia en la informacion disponible de transferencia a robot fisico.
-- El rendimiento cae del 85,10% en `demo_clean` al 76,22% en `demo_randomized`, lo que indica sensibilidad a la aleatorizacion de escenas.
-- No se documentan sesgos conocidos, riesgos de alucinacion ni limitaciones de idioma, aunque al no ser un modelo de lenguaje estas categorias no aplican de forma directa.
-- La licencia Apache 2.0 permite uso comercial, pero el modelo depende de PaliGemma-2-3B, cuyos terminos de uso deben verificarse por separado.
-- El repositorio no incluye informacion sobre cuantizacion ni sobre despliegue en entornos de produccion; el uso previsto es de investigacion y evaluacion.
-- La fecha de creacion del repositorio (2026-12-14) y el numero de descargas y likes (0) indican que se trata de un artefacto reciente y sin validacion comunitaria amplia.
+- Especialización estrecha: es una política de manipulación para RoboTwin 2.0 (`aloha_agilex`, 14 grados de libertad) con tres vistas RGB; no se ha documentado su uso fuera de ese entorno ni en otras morfologías de robot.
+- Sin datos de sesgos, idiomas ni robustez lingüística: la model card no declara idiomas soportados ni evaluación de seguridad o sesgo.
+- Riesgo de degradación fuera de distribución: el salto de 85,10% en `demo_clean` a 76,22% en `demo_randomized` indica una caída de casi 9 puntos ante cambios de escena; no hay resultados con instrucciones o tareas distintas a las del benchmark.
+- Entrenamiento limitado: 2.500 trayectorias de `demo_clean` en 50 tareas, sin profundidad; la generalización a entornos reales no está validada en la documentación disponible.
+- Licencia Apache 2.0: permite uso comercial con las obligaciones de atribución y aviso; conviene revisar las licencias de los componentes subyacentes (backbone PaliGemma-2-3B) antes de un despliegue productivo.
+- Repositorio con 0 descargas y 0 likes y creado el 14 de diciembre de 2026: no hay validación independiente de los resultados reportados más allá de los documentos del propio autor.
+- No se ofrecen variantes cuantizadas ni guías de despliegue en servidores de inferencia estándar (vLLM, TGI, Ollama), lo que complica la puesta en producción.
+- El aviso sobre el contenido de la model card recuerda que la información se ha tomado como referencia del autor; los datos técnicos no verificados deben tratarse como afirmaciones del autor.
 
 ## Enlaces
 
-- Hugging Face: https://huggingface.co/fffstrong/weights
-- Repositorio de codigo (post-entrenamiento y evaluacion XPolicyLab): https://github.com/fffstrong/webvla-robotwin
-- Informe tecnico (PDF): https://github.com/fffstrong/webvla-robotwin/blob/main/technical_report/Web_VLA_Technical_Report.pdf
-- Informe tecnico (Markdown): https://github.com/fffstrong/webvla-robotwin/blob/main/technical_report/TECHNICAL_REPORT.md
+- Modelo en Hugging Face: https://huggingface.co/fffstrong/weights
+- Repositorio de código y evaluación: https://github.com/fffstrong/webvla-robotwin
+- Informe técnico (PDF): https://github.com/fffstrong/webvla-robotwin/blob/main/technical_report/Web_VLA_Technical_Report.pdf
+- Informe técnico (Markdown): https://github.com/fffstrong/webvla-robotwin/blob/main/technical_report/TECHNICAL_REPORT.md

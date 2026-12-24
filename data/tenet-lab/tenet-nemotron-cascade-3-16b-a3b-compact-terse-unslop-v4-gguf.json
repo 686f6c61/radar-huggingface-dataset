@@ -1,0 +1,94 @@
+{
+  "schema": 2,
+  "id": "tenet-lab/Tenet-Nemotron-Cascade-3-16B-A3B-Compact-Terse-Unslop-v4-GGUF",
+  "slug": "tenet-lab-tenet-nemotron-cascade-3-16b-a3b-compact-terse-unslop-v4-gguf",
+  "author": "tenet-lab",
+  "url": "https://huggingface.co/tenet-lab/Tenet-Nemotron-Cascade-3-16B-A3B-Compact-Terse-Unslop-v4-GGUF",
+  "created_at": "2026-12-24T00:11:30.000Z",
+  "updated_at": "2026-12-24T00:13:45.000Z",
+  "license": "openmdw-1.1",
+  "license_family": "oss",
+  "pipeline_tag": "text-generation",
+  "library": "gguf",
+  "languages": [
+    "en"
+  ],
+  "tags": [
+    "gguf",
+    "nemotron_h",
+    "nvidia",
+    "nemotron-h",
+    "mamba2",
+    "mixture-of-experts",
+    "agentic-coding",
+    "tool-use",
+    "lmstudio",
+    "model-compression",
+    "edge-ai",
+    "low-overrefusal",
+    "false-refusal-calibration",
+    "devsecops",
+    "pruned",
+    "moe-pruned",
+    "expert-pruning",
+    "compact-moe",
+    "text-generation",
+    "custom_code",
+    "en",
+    "base_model:nvidia/Nemotron-Labs-Cascade-3-30B-A3B",
+    "base_model:finetune:nvidia/Nemotron-Labs-Cascade-3-30B-A3B",
+    "license:other",
+    "endpoints_compatible",
+    "region:us",
+    "imatrix",
+    "conversational"
+  ],
+  "likes": 0,
+  "downloads_30d": 0,
+  "trending_score": 0,
+  "parameters": 15968367908,
+  "parameters_human": "15.97B",
+  "storage_bytes": 38638432928,
+  "storage_human": "38.6 GB",
+  "context_length": 1048576,
+  "base_model": "nvidia/Nemotron-Labs-Cascade-3-30B-A3B",
+  "formats": [
+    "gguf"
+  ],
+  "is_conversational": true,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [],
+  "sources": [
+    {
+      "title": "Tenet (film) — Wikipédia",
+      "url": "https://fr.m.wikipedia.org/wiki/Tenet_(film)",
+      "snippet": "Tenet est un thriller de science-fiction américano - britannique écrit et réalisé par Christopher Nolan, sorti en 2020. Il met en vedette …Read more"
+    },
+    {
+      "title": "Tenet - Wikipedia",
+      "url": "https://en.m.wikipedia.org/wiki/Tenet",
+      "snippet": "Tenet (stylized in all caps, previously as TENƎꓕ[nb 1]) is a 2020 science fiction spy film written and directed by Christopher Nolan, …Read more"
+    },
+    {
+      "title": "Tenet - Film 2020 - AlloCiné",
+      "url": "https://www.allocine.fr/film/fichefilm_gen_cfilm=251315.html",
+      "snippet": "Muni d'un seul mot – Tenet – et décidé à se battre pour sauver le monde, notre protagoniste sillonne l'univers crépusculaire de …Read more"
+    },
+    {
+      "title": "Tenet (2020) - IMDb",
+      "url": "https://m.imdb.com/title/tt6723592/",
+      "snippet": "Sep 3, 2020 · Armed with only the word \"Tenet,\" and fighting for the survival of the entire world, CIA operative, The Protagonist, …Read more"
+    },
+    {
+      "title": "TENET - Explication de Film",
+      "url": "https://explicationdefilm.com/2020/08/26/tenet/",
+      "snippet": "Aug 26, 2020 · Un agent secret emprunte les couloirs du temps pour empêcher la fin du monde. Découvrez l'explication du film …Read more"
+    }
+  ]
+}

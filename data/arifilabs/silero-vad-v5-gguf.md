@@ -2,84 +2,98 @@
 
 ## Resumen
 
-Silero VAD v5 (GGUF) es una conversión a formato GGUF del detector de actividad de voz (VAD) Silero VAD v5, desarrollado originalmente por el equipo Silero (snakers4). El modelo original es un detector de voz extremadamente ligero que normalmente se ejecuta mediante PyTorch TorchScript u ONNX Runtime; esta versión lo empaqueta en un único archivo GGUF de apenas 1,18 MiB para ejecutarse en C++20 puro sin dependencias externas de runtime.
+Silero VAD v5 (GGUF) es una conversion al formato GGUF del detector de actividad de voz (VAD) Silero VAD v5, originalmente desarrollado por el equipo de Silero (snakers4) y distribuido bajo licencia MIT. La version GGUF la publica ArifiLabs con el objetivo de ejecutarlo en C++20 puro dentro del runtime propio `llama-voice.cpp`, eliminando la dependencia de PyTorch TorchScript u ONNX Runtime que normalmente requiere este modelo.
 
-La relevancia de esta conversión reside en su eficiencia: según el autor, alcanza 1.819 veces el tiempo real en CPU con 0 MiB de VRAM en GPU, lo que lo hace adecuado para pipelines de voz en servidor donde el coste computacional y la latencia importan. Se integra con el runtime llama-voice.cpp de ArifiLabs, que también ofrece modelos STT y TTS en GGUF.
+Se trata de un modelo de deteccion de voz de tamano muy reducido (1,18 MiB segun la model card; los metadatos del Hub reportan 309.633 parametros) pensado para segmentar audio en tramos de voz y silencio. Su relevancia radica en que permite incorporar VAD en pipelines de STT/TTS con un coste de recursos minimo: el autor reporta 1.819x tiempo real en CPU, 0 MiB de VRAM y una unica dependencia binaria.
 
-El modelo no es un LLM: es un clasificador binario de voz/no voz con 309.633 parámetros de pesos, pensado para segmentar audio y detectar turnos de habla en aplicaciones de reconocimiento y síntesis de voz.
+No es un modelo generativo ni un LLM: no produce texto, no tiene ventana de contexto en el sentido habitual y su salida es una probabilidad o etiqueta de voz por frame de audio.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Red neuronal ligera para deteccion de actividad de voz (VAD), originalmente TorchScript/ONNX, convertida a GGUF |
-| Parametros totales | 309.633 |
-| Parametros activos | no disponible (no es MoE) |
-| Longitud de contexto | no disponible (procesa ventanas de audio, no texto) |
-| Tipos de cuantizacion | no disponible (el repo contiene un unico GGUF de 1,18 MiB) |
-| Idiomas soportados | en (segun metadatos del Hub; el VAD es independiente del idioma en la practica) |
-| Licencia | MIT (pesos originales); runtime y conversores bajo MITNC-1.0 |
-| Formato de pesos | GGUF (`silero-vad-v5.gguf`, 1,18 MiB) |
+| Arquitectura | Detector de actividad de voz neuronal (red recurrente pequena; arquitectura exacta no disponible en la informacion proporcionada) |
+| Parametros totales | 309.633 (segun metadatos del Hub) |
+| Parametros activos | No aplica (no es MoE) |
+| Longitud de contexto | No aplica (procesa audio por frames; tamano de frame no disponible en la informacion proporcionada) |
+| Tipos de cuantizacion | GGUF (archivo unico de 1,18 MiB; niveles de cuantizacion disponibles no detallados) |
+| Idiomas soportados | No aplica (modelo de audio independiente del idioma); la model card indica `en` como idioma en metadatos |
+| Licencia | MIT (pesos); runtime y scripts de conversion de Arifi Labs bajo MITNC-1.0 |
+| Formato de pesos | GGUF (`silero-vad-v5.gguf`, 1,2 MiB) |
 
 ## Arquitectura y entrenamiento
 
-El modelo original Silero VAD v5 es una red neuronal pequeña (309.633 parámetros) diseñada para clasificar fragmentos de audio como voz o no voz. Se ejecuta tradicionalmente mediante PyTorch TorchScript u ONNX Runtime. Esta versión GGUF es una conversión directa de esos pesos, ejecutable en C++20 con ggml sin dependencias de Python ni de runtimes externos.
+La model card no detalla la arquitectura interna ni el proceso de entrenamiento del modelo original. Se sabe que es la version v5 de Silero VAD, un detector neuronal de actividad de voz que trabaja sobre frames de audio y cuya inferencia se distribuia habitualmente como TorchScript o ONNX. ArifiLabs ha realizado la conversion a GGUF para su ejecucion en C++20 dentro de `llama-voice.cpp`.
 
-No se dispone de información sobre el conjunto de datos de entrenamiento, el número de tokens de audio, ni si hubo ajuste fino con RLHF/DPO; estos datos corresponden al modelo original de Silero y no se detallan en la model card de esta conversión. La innovación destacable de esta versión es el empaquetado GGUF y el runtime nativo, junto con "Schmitt-trigger speech-preserving trim bounds" para recortar audio preservando el habla.
+Como innovacion practica, la conversion elimina las dependencias de Python, PyTorch y ONNX Runtime, y la model card menciona que el modelo se empaqueta con "Schmitt-trigger speech-preserving trim bounds", es decir, umbrales con histeresis para recortar audio preservando segmentos de voz y evitar cortes en los bordes. Se reporta verificacion sobre `llama-voice.cpp v0.7.3` con 1.813x tiempo real en CPU (1,76 ms) y 0 MiB de GPU.
 
 ## Capacidades
 
-- Detección de actividad de voz (VAD) binaria: distingue voz de no voz en flujos de audio.
-- Segmentación de audio para pipelines de STT/TTS.
-- Ejecución en CPU pura a 1.819x tiempo real, sin VRAM.
-- Integración con llama-voice.cpp mediante `llama-voice-server --vad`.
-- Recorte de audio con límites de disparo Schmitt para preservar el habla.
-- No soporta generación de texto, razonamiento, código, visión ni tool calling (no es un LLM).
+- Deteccion de actividad de voz (VAD) sobre flujo de audio, devolviendo segmentos de voz y silencio.
+- Ejecucion en CPU pura en C++20 sin dependencias externas de runtime.
+- Procesamiento de audio a velocidad muy superior al tiempo real (reportado: 1.813x-1.819x RT en CPU).
+- Integracion como modulo de VAD de servidor en `llama-voice-server` junto a modelos STT.
+- Recorte de audio con umbrales con histeresis (Schmitt-trigger) para preservar la voz en los bordes de segmento.
+- No soporta generacion de texto, tool calling, agentes, vision ni audio-to-text.
 
 ## Casos de uso
 
-- Segmentación previa a reconocimiento de voz: el modelo detecta tramos con voz en un flujo de audio para enviar solo esos fragmentos al motor STT, reduciendo coste y latencia gracias a su ejecución a 1.819x tiempo real en CPU.
-- Servidor de voz unificado: integrado en `llama-voice-server` junto a un modelo STT GGUF (por ejemplo `cohere-transcribe-2.0-nano-q5_0.gguf`) para gestionar detección de voz y transcripción en un único proceso C++ sin Python.
-- Detección de turnos de habla en asistentes conversacionales: el VAD marca cuándo empieza y termina la intervención del usuario, habilitando lógica de turn-taking en sistemas de diálogo.
-- Filtrado de silencio en grabaciones: recortar automáticamente los tramos sin voz de archivos de audio antes de almacenarlos o procesarlos, con límites de recorte que preservan el habla.
-- Puerta de activación en dispositivos de borde: al ocupar 1,18 MiB y 0 MiB de VRAM, cabe en sistemas embebidos y CPUs modestas para activar el pipeline de voz solo cuando hay habla.
-- Telefonía y atención al cliente: detectar voz en llamadas en tiempo real para segmentar conversaciones y alimentar sistemas de transcripción o análisis.
-- Preprocesado en pipelines de subtitulado: identificar regiones con voz para alinear transcripciones y generar subtítulos con marcas temporales.
+- Segmentacion previa a STT: colocar el VAD delante de un modelo de reconocimiento de voz para no enviar silencios al transcriptor, reduciendo coste y latencia. Su coste (1,18 MiB, 0 MiB VRAM) lo hace apto para entornos donde el STT es el recurso escaso.
+- Servidores de voz autoalojados: la propia model card muestra su uso con `llama-voice-server --vad models/silero-vad-v5.gguf --stt ...`, para filtrar turnos de voz entrantes en un servidor unificado sin Python.
+- Asistentes de voz en tiempo real en dispositivos de borde: al ejecutarse en CPU a 1.813x RT, se puede usar para activar la captura solo cuando hay voz, ahorrando energia y ancho de banda en Raspberry Pi o mini-PC.
+- Pipelines de grabacion y transcripcion por lotes: recortar automaticamente horas de audio eliminando silencios antes de la transcripcion, reduciendo el volumen de datos procesado por el STT.
+- Deteccion de turnos en sistemas de telefonia o VoIP: con los umbrales con histeresis del paquete se pueden definir cortes de turno sin partir palabras en los limites del segmento.
+- Preprocesado para dataset de habla: separar intervalos con voz de intervalos sin voz para construir datasets de entrenamiento o evaluacion de modelos de audio.
+- Filtrado en pipelines de moderacion de audio: descartar clips sin voz antes de aplicar modelos mas costosos de verificacion.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la información disponible. El único dato de rendimiento proporcionado por el autor es 1.819x tiempo real en CPU con 0 MiB de VRAM.
+| Metrica | Valor reportado |
+|---|---|
+| Velocidad en CPU (llama-voice.cpp v0.7.3) | 1.813x tiempo real (1,76 ms) |
+| Velocidad en CPU (anuncio general) | 1.819x tiempo real |
+| VRAM en GPU | 0 MiB |
+| Tamano en disco | 1,18 MiB (1,2 MiB) |
+| Checksum SHA-256 | `10842fbc79d1cb60829845ba6e556fc120e0478b631011f7f71bbba6555421ab` |
+
+No se han publicado en la informacion disponible resultados de benchmarks de precision (AUC, F1, tasa de falsos positivos) frente a otros VAD.
 
 ## Requisitos de hardware
 
-- VRAM estimada: 0 MiB (ejecución en CPU).
-- GPU recomendadas: no aplica; el modelo está pensado para CPU.
-- Cabe en cualquier CPU consumer y en sistemas embebidos (1,18 MiB de pesos).
-- Opciones de despliegue: llama-voice.cpp (`llama-voice-cli`, `llama-voice-server`), runtime C++20 con ggml.
-- Latencia y throughput: 1.819x tiempo real en CPU según el autor.
+- VRAM estimada: 0 MiB (ejecucion en CPU).
+- GPU recomendadas: no aplica; el modelo no depende de GPU.
+- Consumo de disco: 1,18 MiB para el unico archivo GGUF.
+- Despliegue: `llama-voice.cpp` (`llama-voice-cli` y `llama-voice-server`) en C++20; la model card no menciona soporte en llama.cpp, Ollama, vLLM ni TGI.
+- Latencia/throughput reportados: 1,76 ms por ~1 s de audio (1.813x RT) en CPU segun el autor, con hardware no especificado.
+- Cabe en cualquier CPU moderna; el cuello de botella sera el audio de entrada, no el modelo.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Formato | Licencia | Notas |
+| Modelo | Parametros | Formato/runtime | Licencia | Notas |
 |---|---|---|---|---|
-| Silero VAD v5 (GGUF) | 309.633 | GGUF | MIT | 1,18 MiB, 1.819x RT CPU, 0 MiB VRAM |
-| Silero VAD v5 original | 309.633 | TorchScript/ONNX | MIT | Requiere PyTorch u ONNX Runtime |
-| SAVA-GGUF | no disponible | GGUF | no disponible | Sibling del autor; inmunidad a ruido de ventilador/agua y cierre de turno prosódico de 224 ms |
+| Silero VAD v5 (GGUF, ArifiLabs) | 309.633 | GGUF en C++20 (`llama-voice.cpp`) | MIT | 1,18 MiB, 0 MiB VRAM, 1.813x RT CPU |
+| Silero VAD v5 (original, snakers4) | No disponible | TorchScript / ONNX Runtime | MIT | Requiere Python y runtime de PyTorch/ONNX |
+| SAVA-GGUF (ArifiLabs) | No disponible | GGUF en C++20 | No disponible en la informacion | Mencionado como socio para inmunidad a ruido fuerte y cierre de turno prosodico de 224 ms |
+
+No se han encontrado en la informacion proporcionada otros VAD en formato GGUF comparables con metricas detalladas.
 
 ## Limitaciones y advertencias
 
-- Es un detector de voz, no un modelo generativo: no produce texto ni responde preguntas.
-- Los metadatos declaran solo inglés (`en`), aunque el VAD suele ser independiente del idioma; no hay confirmación explícita de cobertura multilingüe.
-- El autor recomienda añadir SAVA-GGUF si se necesita inmunidad a ruido de ventilador o agua y cierre de turno prosódico; Silero VAD v5 prioriza huella mínima.
-- Riesgo de falsos positivos/negativos en audio con ruido de fondo o música; no se detallan métricas de precisión/recall en la información disponible.
-- La licencia de los pesos es MIT, pero el runtime y los conversores de ArifiLabs usan MITNC-1.0 (MIT + exclusión de uso por Anthropic/Claude); equipos con escáneres de cumplimiento deben solicitar confirmación por correo.
-- No se dispone de información sobre cuantizaciones alternativas ni sobre el proceso de entrenamiento del modelo original.
+- No es un modelo de lenguaje: no genera texto ni responde instrucciones; cualquier uso como LLM es incorrecto.
+- No ofrece metricas de precision, AUC ni tasa de falsos positivos en la model card; conviene validar en el dominio concreto antes de producion.
+- La model card cubre solo un unico archivo GGUF; no se detallan variantes de cuantizacion ni configuracion de frame.
+- El runtime asociado (`llama-voice.cpp`) se publica bajo MITNC-1.0, distinta de la licencia MIT de los pesos; verificar terminos si se usa comercialmente el runtime.
+- Silero VAD tiende a confundirse con ruido continuo de fondo (ventilador, agua) segun la propia model card, que recomienda combinarlo con `SAVA-GGUF` en esos entornos.
+- No se especifica el hardware exacto de las mediciones de 1.813x RT; los numeros dependen del CPU y del formato de audio.
+- La compatibilidad se ha verificado unicamente en `llama-voice.cpp v0.7.3`; no hay garantia declarada con otros runtimes.
+- Licencia MIT permite uso comercial, pero la atribucion a los modelos y autores originales debe mantenerse.
 
 ## Enlaces
 
 - Hugging Face: https://huggingface.co/ArifiLabs/Silero-VAD-v5-GGUF
-- Modelo original: https://github.com/snakers4/silero-vad
-- Runtime C++20: https://github.com/ArifiLabs/llama-voice.cpp
-- Colección de voz GGUF: https://huggingface.co/collections/ArifiLabs/local-voice-ai-gguf-6b1a2267c1ca6f3c94fb4723
-- Product hub: https://arifilabs.com/llama-voice-cpp/
-- Licencia del runtime: https://github.com/ArifiLabs/llama-voice.cpp/blob/main/LICENSE
+- Original upstream: https://github.com/snakers4/silero-vad
+- Runtime llama-voice.cpp (release v0.7.3): https://github.com/ArifiLabs/llama-voice.cpp/releases/tag/v0.7.3
+- Comparador de audio en vivo: https://arifilabs.com/llama-voice-cpp/benchmarks.html
+- Space de demostracion: https://huggingface.co/spaces/ArifiLabs/llama-voice-showcase
+- Coleccion de 26 GGUF de voz: https://huggingface.co/collections/ArifiLabs/local-voice-ai-gguf-6b1a2267c1ca6f3c94fb4723
+- Hub de producto: https://arifilabs.com/llama-voice-cpp/

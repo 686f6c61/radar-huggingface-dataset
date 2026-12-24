@@ -1,0 +1,356 @@
+{
+  "schema": 2,
+  "id": "Pristinenlp/alime-embedding-large-zh",
+  "slug": "pristinenlp-alime-embedding-large-zh",
+  "author": "Pristinenlp",
+  "url": "https://huggingface.co/Pristinenlp/alime-embedding-large-zh",
+  "created_at": "2024-01-22T03:05:54.000Z",
+  "updated_at": "2026-12-24T02:11:29.000Z",
+  "license": null,
+  "license_family": "unknown",
+  "pipeline_tag": "feature-extraction",
+  "library": "sentence-transformers",
+  "languages": [
+    "zh"
+  ],
+  "tags": [
+    "sentence-transformers",
+    "pytorch",
+    "safetensors",
+    "bert",
+    "feature-extraction",
+    "mteb",
+    "sentence-embeddings",
+    "sentence-similarity",
+    "semantic-search",
+    "transformers",
+    "zh",
+    "model-index",
+    "text-embeddings-inference",
+    "endpoints_compatible",
+    "region:us"
+  ],
+  "likes": 4,
+  "downloads_30d": 14,
+  "trending_score": 0,
+  "parameters": 325522432,
+  "parameters_human": "325.5M",
+  "storage_bytes": 2604350673,
+  "storage_human": "2.6 GB",
+  "context_length": null,
+  "base_model": null,
+  "formats": [
+    "safetensors"
+  ],
+  "is_conversational": false,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [
+    {
+      "task": null,
+      "dataset": "MTEB AFQMC",
+      "metric": null,
+      "value": 49.6479989785073
+    },
+    {
+      "task": null,
+      "dataset": "MTEB AFQMC",
+      "metric": null,
+      "value": 54.733173049795425
+    },
+    {
+      "task": null,
+      "dataset": "MTEB AFQMC",
+      "metric": null,
+      "value": 53.06330391299694
+    },
+    {
+      "task": null,
+      "dataset": "MTEB AFQMC",
+      "metric": null,
+      "value": 54.73321325021156
+    },
+    {
+      "task": null,
+      "dataset": "MTEB AFQMC",
+      "metric": null,
+      "value": 53.0477915350307
+    },
+    {
+      "task": null,
+      "dataset": "MTEB AFQMC",
+      "metric": null,
+      "value": 54.728508847750845
+    },
+    {
+      "task": null,
+      "dataset": "MTEB ATEC",
+      "metric": null,
+      "value": 48.658812679136325
+    },
+    {
+      "task": null,
+      "dataset": "MTEB ATEC",
+      "metric": null,
+      "value": 55.125070901329146
+    },
+    {
+      "task": null,
+      "dataset": "MTEB ATEC",
+      "metric": null,
+      "value": 55.73373519622172
+    },
+    {
+      "task": null,
+      "dataset": "MTEB ATEC",
+      "metric": null,
+      "value": 55.12506864911728
+    },
+    {
+      "task": null,
+      "dataset": "MTEB ATEC",
+      "metric": null,
+      "value": 55.71155132206361
+    },
+    {
+      "task": null,
+      "dataset": "MTEB ATEC",
+      "metric": null,
+      "value": 55.121598723227905
+    },
+    {
+      "task": null,
+      "dataset": "MTEB AmazonReviewsClassification (zh)",
+      "metric": null,
+      "value": 46.95
+    },
+    {
+      "task": null,
+      "dataset": "MTEB AmazonReviewsClassification (zh)",
+      "metric": null,
+      "value": 45.34383964066362
+    },
+    {
+      "task": null,
+      "dataset": "MTEB BQ",
+      "metric": null,
+      "value": 62.92731050834033
+    },
+    {
+      "task": null,
+      "dataset": "MTEB BQ",
+      "metric": null,
+      "value": 64.8881453551134
+    },
+    {
+      "task": null,
+      "dataset": "MTEB BQ",
+      "metric": null,
+      "value": 63.31447523186855
+    },
+    {
+      "task": null,
+      "dataset": "MTEB BQ",
+      "metric": null,
+      "value": 64.88814189042776
+    },
+    {
+      "task": null,
+      "dataset": "MTEB BQ",
+      "metric": null,
+      "value": 63.222442228527996
+    },
+    {
+      "task": null,
+      "dataset": "MTEB BQ",
+      "metric": null,
+      "value": 64.79818263591122
+    },
+    {
+      "task": null,
+      "dataset": "MTEB CLSClusteringP2P",
+      "metric": null,
+      "value": 42.518811360488925
+    },
+    {
+      "task": null,
+      "dataset": "MTEB CLSClusteringS2S",
+      "metric": null,
+      "value": 39.72890397315954
+    },
+    {
+      "task": null,
+      "dataset": "MTEB CMedQAv1",
+      "metric": null,
+      "value": 86.51852576014969
+    },
+    {
+      "task": null,
+      "dataset": "MTEB CMedQAv1",
+      "metric": null,
+      "value": 89.02047619047619
+    },
+    {
+      "task": null,
+      "dataset": "MTEB CMedQAv2",
+      "metric": null,
+      "value": 87.11415162833914
+    },
+    {
+      "task": null,
+      "dataset": "MTEB CMedQAv2",
+      "metric": null,
+      "value": 89.6338492063492
+    },
+    {
+      "task": null,
+      "dataset": "MTEB CmedqaRetrieval",
+      "metric": null,
+      "value": 24.883
+    },
+    {
+      "task": null,
+      "dataset": "MTEB CmedqaRetrieval",
+      "metric": null,
+      "value": 37.246
+    },
+    {
+      "task": null,
+      "dataset": "MTEB CmedqaRetrieval",
+      "metric": null,
+      "value": 39.11
+    },
+    {
+      "task": null,
+      "dataset": "MTEB CmedqaRetrieval",
+      "metric": null,
+      "value": 39.222
+    },
+    {
+      "task": null,
+      "dataset": "MTEB CmedqaRetrieval",
+      "metric": null,
+      "value": 32.956
+    },
+    {
+      "task": null,
+      "dataset": "MTEB CmedqaRetrieval",
+      "metric": null,
+      "value": 35.411
+    },
+    {
+      "task": null,
+      "dataset": "MTEB CmedqaRetrieval",
+      "metric": null,
+      "value": 37.834
+    },
+    {
+      "task": null,
+      "dataset": "MTEB CmedqaRetrieval",
+      "metric": null,
+      "value": 46.031
+    },
+    {
+      "task": null,
+      "dataset": "MTEB CmedqaRetrieval",
+      "metric": null,
+      "value": 47.033
+    },
+    {
+      "task": null,
+      "dataset": "MTEB CmedqaRetrieval",
+      "metric": null,
+      "value": 47.077000000000005
+    },
+    {
+      "task": null,
+      "dataset": "MTEB CmedqaRetrieval",
+      "metric": null,
+      "value": 43.415
+    },
+    {
+      "task": null,
+      "dataset": "MTEB CmedqaRetrieval",
+      "metric": null,
+      "value": 44.938
+    },
+    {
+      "task": null,
+      "dataset": "MTEB CmedqaRetrieval",
+      "metric": null,
+      "value": 37.834
+    },
+    {
+      "task": null,
+      "dataset": "MTEB CmedqaRetrieval",
+      "metric": null,
+      "value": 43.928
+    },
+    {
+      "task": null,
+      "dataset": "MTEB CmedqaRetrieval",
+      "metric": null,
+      "value": 51.312999999999995
+    },
+    {
+      "task": null,
+      "dataset": "MTEB CmedqaRetrieval",
+      "metric": null,
+      "value": 53.23
+    },
+    {
+      "task": null,
+      "dataset": "MTEB CmedqaRetrieval",
+      "metric": null,
+      "value": 38.397
+    },
+    {
+      "task": null,
+      "dataset": "MTEB CmedqaRetrieval",
+      "metric": null,
+      "value": 40.848
+    },
+    {
+      "task": null,
+      "dataset": "MTEB CmedqaRetrieval",
+      "metric": null,
+      "value": 37.834
+    },
+    {
+      "task": null,
+      "dataset": "MTEB CmedqaRetrieval",
+      "metric": null,
+      "value": 9.782
+    },
+    {
+      "task": null,
+      "dataset": "MTEB CmedqaRetrieval",
+      "metric": null,
+      "value": 1.583
+    },
+    {
+      "task": null,
+      "dataset": "MTEB CmedqaRetrieval",
+      "metric": null,
+      "value": 0.183
+    },
+    {
+      "task": null,
+      "dataset": "MTEB CmedqaRetrieval",
+      "metric": null,
+      "value": 21.664
+    },
+    {
+      "task": null,
+      "dataset": "MTEB CmedqaRetrieval",
+      "metric": null,
+      "value": 15.934000000000001
+    }
+  ],
+  "sources": []
+}

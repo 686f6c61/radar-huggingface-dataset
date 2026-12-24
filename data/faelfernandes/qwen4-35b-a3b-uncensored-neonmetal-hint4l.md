@@ -2,101 +2,105 @@
 
 ## Resumen
 
-Qwen4-35B-A3B-Uncensored-NeonMetal-HINT4L es un checkpoint experimental derivado de Qwen4-35B-A3B (arquitectura MoE de 35.000 millones de parametros totales y aproximadamente 3.000 millones activos), publicado por el usuario faelfernandes. El modelo parte de los pesos BF16 de OpenUncensored/Qwen4-35B-A3B-Uncensored y del drafter especulativo RadixArk/Qwen4-35B-A3B-Dflash2, y se distribuye en el formato propietario RFRT v1 para el motor de inferencia NeonMetal, escrito en Zig sobre Metal 4 y disenado para Apple Silicon.
+Qwen4-35B-A3B-Uncensored-NeonMetal-HINT4L es un checkpoint cuantizado del modelo MoE Qwen/Qwen4-35B-A3B, publicado por el usuario faelfernandes el 14 de diciembre de 2026. El autor lo presenta como una version "uncensored / abliterated" obtenida a partir de los pesos BF16 de OpenUncensored/Qwen4-35B-A3B-Uncensored, convertidos en una unica pasada a un formato mixto `HINT8-PC` + `HINT4L` para el motor de inferencia NeonMetal, escrito en Zig y Metal 4 y orientado a Apple Silicon.
 
-El objetivo principal es ofrecer una version sin censura ("abliterated") de Qwen4-35B-A3B que quepa en el presupuesto de memoria unificada de 24 GiB de un Apple M5. Para ello se convierte directamente de BF16 a HINT8-PC en el tronco denso y a HINT4L (NF4 con bloque de 256, 4,125 bits por peso) en los 256 expertos MoE enrutados, evitando la doble cuantizacion y reduciendo el uso de VRAM activa a unos 12,59 GiB segun las mediciones del autor.
+La relevancia del modelo radica en dos factores: por un lado, el checkpoint esta disenado para caber en 24 GiB de memoria unificada de un Apple M5 (el autor reporta 12,59 GiB de VRAM activa y 256K de contexto con un pool KV de unos 390 MiB); por otro, emplea un esquema de cuantizacion mixta que evita la doble cuantizacion (sin paso intermedio de pre-cuantizacion a 8 bits antes del empaquetado MoE en `HINT4L`). El repositorio ocupa 42,6 GB e incluye torre de vision, tablas de n-gramas en CPU y un drafter especulativo DFlash-2 embebido.
 
-Es relevante porque combina tres elementos poco habituales: una arquitectura MoE hibrida con capas Gated DeltaNet y QSA, un pipeline de cuantizacion directa BF16 a 4 bits para expertos, y un runtime especulativo (DFlash-2 con SuffixDecoding) orientado a Mac. El estado es beta/experimental y el formato RFRT v1 no garantiza compatibilidad hacia atras antes de la version 1.0.
+El proyecto esta marcado explicitamente como beta/experimental, con formato de runtime `RFRT v1` bajo desarrollo activo y sin garantias de compatibilidad hacia atras antes de la version 1.0. La licencia declarada es Apache 2.0 y el pipeline es imagen-texto-a-texto.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Qwen4 MoE hibrida: 40 capas (30 Gated DeltaNet + 10 QSA full attention), hidden_size 2048, vocab_size 248320, 256 expertos enrutados top-8 (ff 512, shared 512), torre de vision de 27 capas |
-| Parametros totales | 35B (denominacion del modelo base) |
-| Parametros activos | ~3B (denominacion A3B del modelo base) |
-| Longitud de contexto | Hasta 1M nativo; perfil objetivo de 256K (262.144 tokens) en Apple M5 de 24 GB |
-| Tipos de cuantizacion | HINT8-PC en tronco denso y capas compartidas (FWHT de 256 puntos + int8 por canal); HINT4L en los 256 expertos MoE (NF4_I8 B256, 4,125 bpw) |
-| Idiomas soportados | Ingles y multilingue (segun tags); sin lista detallada de idiomas |
-| Licencia | Apache 2.0 |
-| Formato de pesos | RFRT v1 (.rfrt, 39,63 GiB / 42.553.653.920 bytes); no se publican GGUF ni safetensors en este repositorio |
+| Arquitectura | MoE `qwen4-moe`: 40 capas (30 Gated DeltaNet + 10 QSA full attention), hidden_size 2048, vocab_size 248320, 256 expertos enrutados top-8, ff 512, shared 512 |
+| Parametros totales | 35B (denominacion del modelo base Qwen4-35B-A3B; desglose no disponible) |
+| Parametros activos | 3B (denominacion A3B del modelo base; desglose no disponible) |
+| Longitud de contexto | Hasta 1M de embeddings posicionales nativos; perfil objetivo de 256K (262.144 tokens) en Apple M5 de 24 GB |
+| Tipos de cuantizacion | Mixta: `HINT8-PC` (FWHT de 256 puntos + int8 por canal) en tronco de atencion y capas compartidas; `HINT4L` (`NF4_I8 B256`, 4,125 bpw) en los 256 expertos MoE enrutados; ambas directas desde BF16 |
+| Idiomas soportados | en, pt, zh y multilingue (segun los metadatos de la model card) |
+| Licencia | apache-2.0 |
+| Formato de pesos | `.rfrt` (RFRT v1, 39,63 GiB / 42.553.653.920 bytes), 2050 tensores empaquetados, flags `0xe5` (hint8_pc, ple, vision, dflash2, tied=false) |
 
 ## Arquitectura y entrenamiento
 
-La arquitectura subyacente es una mezcla de expertos (MoE) hibrida con 40 capas: 30 capas Gated DeltaNet (mecanismo de atencion lineal con estado recurrente) y 10 capas QSA de atencion completa. El modelo tiene hidden_size de 2048, un vocabulario de 248.320 tokens y 256 expertos enrutados con top-8, ademas de una capa compartida de 512 dimensiones. Incluye una torre de vision de 27 capas embebida en el archivo .rfrt y un drafter especulativo DFlash-2 (difusion por bloques) integrado.
+El modelo base es un transformer MoE hibrido de 40 capas: 30 capas Gated DeltaNet y 10 capas QSA de atencion completa, con un espacio latente de 2048, vocabulario de 248.320 tokens y 256 expertos enrutados con seleccion top-8, mas una rama compartida de dimension 512. Incluye una torre de vision de 27 capas embebida, tablas de n-gramas "Engram" almacenadas exclusivamente en CPU mediante `mmap` (20,27 GiB, 0 bytes de VRAM de GPU) y un drafter especulativo de difusion por bloques DFlash-2 para decodificacion especulativa en cascada con SuffixDecoding.
 
-El checkpoint no ha sido entrenado desde cero por el autor: es una conversion directa de los pesos BF16 de OpenUncensored/Qwen4-35B-A3B-Uncensored, un modelo base ya "abliterated" (sin censura). La innovacion tecnica de esta ficha es el pipeline de cuantizacion: se evita la pre-cuantizacion intermedia a 8 bits antes del empaquetado HINT4L de los expertos MoE, de modo que los expertos pasan de BF16 a NF4 en una sola pasada, lo que segun el autor preserva el enrutamiento y los matices del modelo abliterated. El tronco denso usa HINT8-PC con transformada FWHT de 256 puntos y cuantizacion int8 por canal, pensada para las unidades NAX W8A8 de Metal 4 en Apple M5. No se documentan datos de entrenamiento, tokens vistos, ni si hubo RLHF o DPO en el modelo base.
+No se dispone de informacion sobre el numero de tokens de entrenamiento, la composicion del dataset ni el proceso de alineacion del modelo base. El checkpoint derivado aplica "abliteration" (eliminacion de direcciones de rechazo) segun los tags y la model card, partiendo de OpenUncensored/Qwen4-35B-A3B-Uncensored en BF16, y realiza una conversion directa de BF16 a `HINT8-PC` + `HINT4L` para evitar perdida por doble cuantizacion. El autor indica que el esquema de cuantizacion mixto busca preservar el enrutamiento de expertos y los matices introducidos por la abliteracion.
 
 ## Capacidades
 
-- Generacion de texto conversacional en ingles y multilingue.
-- Razonamiento y generacion de codigo como modelo de base Qwen4, aunque no se detallan capacidades especificas por tarea.
-- Procesamiento de imagen y texto (pipeline image-text-to-text) mediante la torre de vision de 27 capas, cargada bajo demanda con `--vision-on-demand`.
-- Decodificacion especulativa integrada con DFlash-2 (difusion por bloques) y cascada SuffixDecoding, que acelera la generacion sin perdida de calidad.
-- Gestion de contexto largo mediante MFlash-Metal: pool caliente LRU en memoria compartida mas volcado a SSD con `F_NOCACHE`, con persistencia de KV entre sesiones.
-- Tablas de n-gramas Engram en CPU via mmap, que ocupan 20,27 GiB de RAM de host y 0 bytes de VRAM.
-- Comportamiento sin censura ("uncensored"/"abliterated"), orientado a evitar rechazos por politica de contenido.
-- No se mencionan soporte de tool calling, function calling ni modo de razonamiento explicito en la informacion disponible.
+- Generacion de texto y conversacion multilingue (en, pt, zh y multilingue declarado).
+- Razonamiento y modo de razonamiento (tag "reasoning" en los metadatos).
+- Capacidades de vision-lenguaje: el pipeline es `image-text-to-text` y la torre de vision de 27 capas se carga bajo demanda (`--vision-on-demand`).
+- Codigo y matematicas: no se documentan detalles especificos en la informacion disponible.
+- Tool calling / function calling: no documentado en la model card.
+- Soporte de agentes y razonamiento multi-paso: no documentado de forma explicita, aunque el modelo declara capacidad de razonamiento.
+- Decodificacion especulativa con drafter DFlash-2 embebido y cascada con SuffixDecoding.
+- Contexto largo: hasta 1M de posiciones nativas, con perfil verificado de 256K.
+- Version "uncensored": se ha aplicado abliteration para reducir los rechazos del modelo base.
 
 ## Casos de uso
 
-- Asistente conversacional local en Mac: el modelo cabe en 12,59 GiB de VRAM activa en un M5 de 24 GB con 256K de contexto, lo que permite mantener conversaciones multi-turno largas sin salir del equipo y sin enviar datos a la nube.
-- Analisis de documentos extensos: con 256K tokens de contexto y KV cache persistente en SSD entre sesiones, es adecuado para resumir o consultar contratos, informes tecnicos o codebases completos reutilizando el prefijo ya procesado.
-- Descripcion y analisis de imagenes: la torre de vision embebida permite tareas image-text-to-text (captioning, VQA, extraccion de datos de capturas) con 0 bytes de VRAM en reposo gracias a la carga bajo demanda.
-- Generacion de codigo asistida en local: al ser un MoE de ~3B activos con decodificacion especulativa, puede usarse como copiloto offline en entornos con requisitos de privacidad, aunque no se documenta tool calling.
-- Investigacion sobre cuantizacion de MoE: el checkpoint sirve como referencia reproducible de conversion directa BF16 a HINT4L sin doble cuantizacion, util para estudiar el impacto en calidad del enrutamiento de expertos.
-- Evaluacion de motores de inferencia en Apple Silicon: permite comparar NeonMetal (Metal 4 NAX) frente a llama.cpp u oMLX en M1-M4, y medir el efecto de `--expert-slots`, DFlash-2 y MFlash-Metal en latencia y throughput.
-- Despliegue de contenido sin filtros: para aplicaciones de escritura creativa o investigacion que requieran un modelo abliterated, siempre que se cumplan las obligaciones de la licencia Apache 2.0 y la legislacion aplicable.
+- Documentos legales o tecnicos extensos en Apple Silicon: con 256K de contexto verificado y un pool KV de unos 390 MiB en VRAM, el modelo permite analizar contratos, patentes o informes enteros sin fragmentacion agresiva en una maquina M5 de 24 GB.
+- Asistente conversacional multimodal en local: la torre de vision se carga bajo demanda (0 bytes en reposo) y el pipeline es imagen-texto-a-texto, lo que permite alternar consultas de texto e imagen en el mismo hilo en un portatil.
+- Investigacion sobre seguridad y comportamiento de modelos abliterated: util para estudiar como la eliminacion de direcciones de rechazo afecta al enrutamiento de expertos y a la calidad tras cuantizacion, al estar los pesos en un formato reproducible (RFRT v1).
+- Prototipado en macOS con persistencia de estado: la cache KV persistente en SSD (`--kv-cache-dir`) permite reutilizar prefijos entre sesiones, adecuado para aplicaciones de asistencia con contexto fijo (manuales, bases de conocimiento).
+- Generacion de codigo asistida en entornos sin acceso a la nube: un modelo MoE de 35B con 3B activos ofrece un equilibrio de velocidad (31-44 tok/s en M5) y capacidad que encaja en un portatil de 24 GB.
+- Evaluacion de formatos de cuantizacion: el autor proporciona metricas comparativas frente al flujo `refract` y detalles del empaquetado (`NF4_I8 B256`, 4,125 bpw), lo que lo hace util como caso de estudio de cuantizacion mixta para MoE.
+- Investigacion lingüistica en portugues, chino o ingles: al declarar soporte para esos idiomas y estar en formato local, se puede usar para tareas de traduccion o generacion sin conexion.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible. El autor solo reporta metricas de ejecucion en Apple M5 de 24 GB:
+No se han publicado resultados de benchmarks en la informacion disponible (el autor no incluye MMLU, HumanEval, GSM8K ni metricas equivalentes). La model card unicamente reporta metricas de inferencia en Apple M5 de 24 GB:
 
 | Metrica | Valor | Notas |
 |---|---|---|
-| Velocidad de decodificacion | 31-44 tok/s | Tronco HINT8-PC + MoE HINT4L + cascada DFlash-2 (K=3) |
-| VRAM activa de GPU | 12,59 GiB | Con `--expert-slots 152`, sin swap |
-| Perfil de contexto | 256K (262.144 tokens) | MFlash-Metal, pool caliente LRU |
-| KV cache en VRAM | ~390 MiB | Pool O(1) en memoria compartida + volcado SSD |
+| Velocidad de decodificacion | 31-44 tok/s | `HINT8-PC` en tronco + `HINT4L` en MoE + cascada DFlash-2, K=3 |
+| VRAM activa de GPU | 12,59 GiB | `--expert-slots 152`, sin swap |
+| Perfil de contexto | 256K (262.144 tokens) | `MFlash-Metal` LRU hot-block pool |
+| KV cache en VRAM | ~390 MiB | Pool O(1) en memoria + spill `F_NOCACHE` a SSD |
+| Huella de vision en reposo | 0 B | Carga/descarga bajo demanda |
 | Arranque en frio | 2,3-4,3 s | Medido en M5 24 GB |
-| Huella de vision en reposo | 0 B | Carga y descarga bajo demanda |
+
+El autor incluye estimaciones para otros chips: M5 de 16 GB (~12-22 tok/s), M5 Pro/Max (70-140 tok/s) y M5 Ultra (180-280+ tok/s). Los Mac con M1-M4 no son compatibles con el camino Metal 4 NAX de NeonMetal.
 
 ## Requisitos de hardware
 
-- VRAM estimada en inferencia: 12,59 GiB activos en GPU con el perfil medido (M5 24 GB, `--expert-slots 152`). El archivo de pesos ocupa 39,63 GiB en disco y las tablas Engram anaden 20,27 GiB en RAM de host.
-- GPU recomendadas: Apple M5 o superior obligatorio para NeonMetal (Metal 4 NAX, macOS 26+). En M5 24 GB se miden 31-44 tok/s; en M5 16 GB se estiman 12-22 tok/s con menos slots de expertos y mas streaming desde SSD; en M5 Pro/Max (32-128 GB, 300-600 GB/s) se estiman 70-140 tok/s con todo residente en RAM; en M5 Ultra (64-512 GB, ~1,2 TB/s) se estiman 180-280+ tok/s.
-- Apple M1, M2, M3 y M4 no son compatibles con la ruta Metal 4 NAX; el autor recomienda llama.cpp u oMLX en esos equipos.
-- No se documenta soporte para GPU NVIDIA, AMD ni CPU x86 en este repositorio.
-- Opciones de despliegue: motor NeonMetal (Zig + Metal 4), con flags como `--expert-slots`, `--vision-on-demand`, `--draft-mode cascade`, `--kv-cache-dir` y `--cpu-embed`. Para M1-M4, llama.cpp u oMLX, aunque el formato RFRT v1 no es directamente compatible con esos motores.
-- Latencia y throughput: 31-44 tok/s medidos en M5 24 GB; no hay datos de latencia por token en prefill.
+- VRAM estimada: 12,59 GiB de GPU en Apple M5 de 24 GB con `--expert-slots 152`; el repositorio completo ocupa 42,6 GB (39,63 GiB el artefacto `.rfrt`).
+- GPU recomendadas: exclusivamente Apple M5 o superior (Metal 4 NAX / macOS 26+) para el motor NeonMetal. Los M1, M2, M3 y M4 (Metal 3) no estan soportados; el autor recomienda usar `llama.cpp` o `oMLX` en esos equipos.
+- Cabe en consumer GPU: si, en Apple Silicon M5 de 24 GB de memoria unificada; el autor reporta 0 de swap. Para el resto de GPU (NVIDIA) no hay soporte documentado del formato RFRT.
+- Opciones de despliegue: NeonMetal (Zig + Metal 4), con flags como `--expert-slots`, `--vision-on-demand`, `--draft-mode cascade`, `--kv-cache-dir` y `--cpu-embed`. Alternativas para chips M1-M4: `llama.cpp` u `oMLX` (no se indica si cargan el formato RFRT v1).
+- Latencia y throughput estimados: 31-44 tok/s en M5 de 24 GB; ~12-22 tok/s en M5 de 16 GB; 70-140 tok/s en M5 Pro/Max; 180-280+ tok/s en M5 Ultra.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Rendimiento | Licencia | Disponibilidad |
-|---|---|---|---|---|---|
-| Qwen4-35B-A3B-Uncensored-NeonMetal-HINT4L | 35B totales / ~3B activos (MoE) | 256K en M5 24 GB (1M nativo) | 31-44 tok/s en M5 24 GB | Apache 2.0 | RFRT v1, solo NeonMetal en M5+ |
-| OpenUncensored/Qwen4-35B-A3B-Uncensored | 35B totales / ~3B activos (MoE) | No disponible | No disponible | No disponible | Pesos BF16 en Hugging Face |
-| RadixArk/Qwen4-35B-A3B-Dflash2 | 35B totales / ~3B activos (MoE) | No disponible | No disponible | No disponible | Pesos BF16 en Hugging Face (drafter) |
-| Qwen4-35B-A3B (base) | 35B totales / ~3B activos (MoE) | Hasta 1M nativo | No disponible | No disponible | Pesos BF16 en Hugging Face |
+| Modelo | Parametros | Contexto | Cuantizacion | Hardware objetivo | Licencia | Estado |
+|---|---|---|---|---|---|---|
+| Qwen4-35B-A3B-Uncensored-NeonMetal-HINT4L | 35B (3B activos) | Hasta 1M nativo, 256K verificado | HINT8-PC + HINT4L (4,125 bpw) | Apple M5+ (Metal 4 NAX / macOS 26+) | apache-2.0 | Beta, 0 descargas, 0 likes |
+| Qwen/Qwen4-35B-A3B (base) | 35B (3B activos) | no disponible | BF16 original | Cualquiera compatible con transformers | no disponible en la informacion | Modelo base upstream |
+| OpenUncensored/Qwen4-35B-A3B-Uncensored | 35B (3B activos) | no disponible | BF16 | Multiples | no disponible en la informacion | Fuente directa de los pesos |
+| RadixArk/Qwen4-35B-A3B-Dflash2 | no disponible | no disponible | no disponible | no disponible | no disponible en la informacion | Drafter especulativo referenciado |
 
-Los modelos comparables son variantes del mismo Qwen4-35B-A3B; no se dispone de datos de benchmarks ni de licencias de esos repositorios en la informacion proporcionada.
+No hay datos publicados para comparar rendimiento de benchmarks entre estos modelos en la informacion disponible. La principal diferencia frente al base es el esquema de cuantizacion mixta y el motor de ejecucion NeonMetal; frente al checkpoint de OpenUncensored, este es una version cuantizada para 24 GiB y formato RFRT v1.
 
 ## Limitaciones y advertencias
 
-- Version beta/experimental: el autor advierte de que pueden aparecer errores y de que el formato RFRT v1, los flags de CLI y las caracteristicas de rendimiento pueden cambiar sin garantia de compatibilidad hacia atras antes de la version 1.0.
-- Dependencia total del motor NeonMetal: los pesos no son utilizables con llama.cpp, vLLM, Ollama ni TGI, y solo funcionan en Apple M5 o superior con Metal 4 NAX y macOS 26+.
-- Riesgo de alucinacion: no se han publicado evaluaciones de calidad; ademas, la cuantizacion a 4 bits de los expertos y el proceso de abliteration pueden degradar la fidelidad y aumentar respuestas erroneas o sesgadas.
-- Modelo "uncensored"/"abliterated": reduce deliberadamente los rechazos de seguridad, lo que incrementa el riesgo de generar contenido danino, ilegal o inapropiado; requiere filtros y supervision en produccion.
-- Idiomas: la model card solo declara ingles y "multilingual" sin lista detallada; no hay garantia de calidad en castellano.
-- Sesgos conocidos: no disponibles.
-- Licencia Apache 2.0: permite uso comercial, pero el modelo base y el drafter tienen licencias no verificadas en esta informacion; conviene revisar sus repositorios antes de desplegar.
-- Repositorio sin descargas ni likes en el momento de la consulta y con fecha de creacion en diciembre de 2026, lo que indica un lanzamiento muy reciente y sin validacion de la comunidad.
-- El rendimiento estimado para M5 16 GB, M5 Pro/Max y M5 Ultra no esta medido, solo proyectado por el autor.
+- Beta/experimental: el autor advierte que el checkpoint y el formato RFRT v1 estan en desarrollo activo, pueden presentar errores y no garantizan compatibilidad hacia atras antes de la version 1.0.
+- Riesgo de alucinacion: al ser un modelo abliterated sin datos de alineacion documentados, no hay informacion sobre mitigaciones de alucinacion ni sobre evaluaciones de seguridad.
+- Sesgos y contenido: la denominacion "uncensored" implica que el modelo puede generar contenido que otros modelos rechazan; no hay documentacion sobre filtros, sesgos medidos ni evaluaciones de seguridad.
+- Comportamiento incierto tras cuantizacion: el autor afirma que la conversion directa preserva el enrutamiento de expertos, pero no aporta evaluaciones cuantitativas que lo respalden.
+- Limitacion de plataforma: el runtime NeonMetal y el formato RFRT v1 solo funcionan en Apple M5+ con Metal 4 NAX y macOS 26+; en M1-M4 no soportados y en GPU NVIDIA no hay soporte documentado.
+- Requisitos de memoria: el artefacto pesa 39,63 GiB y las tablas de n-gramas ocupan 20,27 GiB en CPU, por lo que un equipo con menos de 24 GB de memoria unificada necesita configuraciones reducidas de `--expert-slots` con streaming desde SSD.
+- Trafico a SSD: el autor menciona streaming de expertos hacia NVMe (92%+ de aciertos de cache) y spill de KV cache a SSD con `F_NOCACHE`, lo que puede degradar la latencia y el desgaste del disco.
+- Licencia: Apache 2.0 en los metadatos; no se documentan restricciones adicionales de uso comercial, pero el modelo base tiene su propia licencia (no disponible en la informacion).
+- Idiomas: solo se declaran en, pt, zh y multilingue; no hay evaluaciones de calidad por idioma.
+- Traccion minima: 0 descargas y 0 likes en la fecha de consulta, lo que indica ausencia de validacion por parte de la comunidad.
 
 ## Enlaces
 
-- Repositorio en Hugging Face: https://huggingface.co/faelfernandes/Qwen4-35B-A3B-Uncensored-NeonMetal-HINT4L
-- Modelo base: https://huggingface.co/OpenUncensored/Qwen4-35B-A3B-Uncensored
-- Drafter especulativo: https://huggingface.co/RadixArk/Qwen4-35B-A3B-Dflash2
+- Hugging Face: https://huggingface.co/faelfernandes/Qwen4-35B-A3B-Uncensored-NeonMetal-HINT4L
 - Motor NeonMetal: https://github.com/faelsete/neonmetal
+- Pesos base de la conversion (OpenUncensored): https://huggingface.co/OpenUncensored/Qwen4-35B-A3B-Uncensored
+- Drafter especulativo DFlash-2: https://huggingface.co/RadixArk/Qwen4-35B-A3B-Dflash2
+- Modelo base Qwen/Qwen4-35B-A3B: https://huggingface.co/Qwen/Qwen4-35B-A3B
 - llama.cpp (alternativa para M1-M4): https://github.com/ggml-org/llama.cpp

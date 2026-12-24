@@ -5,7 +5,7 @@
   "author": "MrKingLollipop",
   "url": "https://huggingface.co/MrKingLollipop/NemoChonk-Nano-Coder-64B-A7B-MLX-MXFP4",
   "created_at": "2026-12-18T09:32:35.000Z",
-  "updated_at": "2026-12-23T01:44:00.000Z",
+  "updated_at": "2026-12-23T14:16:48.000Z",
   "license": "mistral-5-ecosystem-open-weight-license",
   "license_family": "oss",
   "pipeline_tag": "text-generation",
@@ -29,7 +29,7 @@
     "region:us"
   ],
   "likes": 2,
-  "downloads_30d": 446,
+  "downloads_30d": 523,
   "trending_score": 0,
   "parameters": 67473300383,
   "parameters_human": "67.47B",

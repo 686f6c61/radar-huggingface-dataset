@@ -2,116 +2,126 @@
 
 ## Resumen
 
-WARMIND-1214 TrellisMX 2.35bpw DUO FLARE es una cuantizacion de 2,35 bits por peso (bpw) del modelo multimodal DeepSeek-V4.1-Flash-1214, publicada por el usuario jcartu. El paquete empaqueta en un unico repositorio de 397,3 GB tres despliegues distintos para GPU Blackwell SM120 (RTX PRO 6000 de 96 GB): dos GPUs en modo residente (`gb202-tp2`), dos GPUs con offload a RAM (`gb202-tp2-pool`) y una sola GPU con offload (`gb202-tp1-pool`), todos servidos por el runtime Flare v0.7.4 de NVIDIA.
+WARMIND-1214 TrellisMX 2.35 bpw DUO v2.0 es un checkpoint cuantizado de DeepSeek-V4.1-Flash-1214 publicado por el autor jcartu bajo el identificador `jcartu/WARMIND-1214-TrellisMX-2.35bpw-DUO-FLARE-gb202`. Se distribuye como un paquete unificado de 370,03 GiB con 163 payloads y cero divergencias de átomo, destinado al runtime Flare v0.7.5 de NVIDIA (hiperinferencia, con megakernel persistente CuTe para decodificación) sobre GPU Blackwell SM120.
 
-La caracteristica diferencial es el mecanismo DUO de steering por peticion: el mismo checkpoint puede servir el modelo base sin modificaciones (`steering_scale = 0.0`, con deriva de logprobs de 0,000000 en top-3) o la variante WARMIND abliterated/uncensored (`steering_scale = 1.0`), con soporte multimodal de vision en ambos modos. El autor reporta una reduccion de rechazos de 90/100 a 1/100 en una bateria de 100 prompts, manteniendo 20/20 de precision en consultas benignas.
+La propuesta del paquete es empaquetar tres despliegues en una única distribución deduplicada: `gb202-tp2` (dos RTX PRO 6000 Blackwell de 96 GB en modo residente), `gb202-tp2-pool` (las mismas dos GPU con pool de offload en RAM) y `gb202-tp1-pool` (una sola GPU con pool en RAM). Todos sirven, por petición HTTP, tanto el modelo base sin deriva (`steering_scale = 0.0`) como la variante WARMIND-1214 (`steering_scale = 1.0`), con soporte multimodal de visión.
 
-El modelo esta pensado para estaciones de trabajo con una o dos RTX PRO 6000 Blackwell y se distribuye bajo licencia MIT. No hay informacion publicada sobre el numero de parametros del modelo base ni sobre sus datos de entrenamiento.
+El checkpoint integra cuantización TrellisMX a 2,35 bits por peso, una variante abliterated/uncensored y un mecanismo de steering por petición con sidecar de 668 KiB. Es relevante porque permite ejecutar un modelo de la familia DeepSeek-V4.1-Flash con capacidades image-text-to-text en hardware Blackwell de gama profesional, ajustando el perfil de censura y el despliegue sin cambiar de pesos.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | No disponible (modelo base DeepSeek-V4.1-Flash-1214; el paquete usa sharding tensorial TP=1/TP=2 con LCM=2) |
-| Parametros totales | No disponible (el recuento de parametros del repo no esta verificado y el autor no lo publica) |
+| Arquitectura | No disponible en la informacion proporcionada (modelo base de la familia DeepSeek-V4.1-Flash; el paquete usa runtime Flare v0.7.5) |
+| Parametros totales | No disponible (el recuento de parametros del repositorio figura como no verificado) |
 | Parametros activos | No disponible |
-| Longitud de contexto | No disponible de forma explicita; los benchmarks de prefill y decode se miden a 32K y 128K tokens |
-| Tipos de cuantizacion | TrellisMX 2,35 bpw (compresion de expertos); el paquete hermano Lossless CSF usa MXFP4-CSF sin compresion |
+| Longitud de contexto | Hasta 10,30 M de tokens de cache KV en `gb202-tp2`, 24,77 M en `gb202-tp2-pool` y 11,33 M en `gb202-tp1-pool` (capacidad de cache, no longitud de contexto nominal del modelo) |
+| Tipos de cuantizacion | TrellisMX 2,35 bpw (2,35 bits por peso); etiqueta adicional "8-bit" en los metadatos de Hugging Face |
 | Idiomas soportados | No disponible |
 | Licencia | MIT |
-| Formato de pesos | Safetensors (runtime Flare v0.7.4; 163 payloads, 370,03 GiB) |
+| Formato de pesos | Safetensors, con runtime propietario Flare (`library_name: flare`) |
+| Tamano del repositorio | 398,9 GB (paquete unificado de 370,03 GiB con 163 payloads) |
+| Modelo base | deepseek-ai/DeepSeek-V4.1-Flash-1214 y jcartu/WARMIND-1214 |
+| Relacion con el modelo base | Cuantizado |
+| Tipo de pipeline | image-text-to-text |
+| Hardware objetivo | SM120 (Blackwell), etiquetas gb202 y sm120 |
+| Modos de paralelismo | TP=2 + TP=1 unificado (LCM=2) |
+| Firma de integridad | jcartu Ed25519 |
 
 ## Arquitectura y entrenamiento
 
-El modelo base es DeepSeek-V4.1-Flash-1214, un modelo multimodal image-text-to-text de DeepSeek. La informacion disponible no detalla la arquitectura interna del base (transformer denso o MoE, numero de capas, dimensiones), ni el numero de tokens de entrenamiento, ni si hubo RLHF o DPO. Lo que si se documenta es la capa de cuantizacion y despliegue anadida por jcartu.
+No se dispone de detalles sobre la arquitectura interna del modelo base, el número de tokens de entrenamiento, la composición del dataset ni si hubo fases de RLHF o DPO: la model card proporcionada se centra en el empaquetado de inferencia y no documenta el entrenamiento.
 
-El paquete WARMIND aplica cuantizacion TrellisMX a 2,35 bits por peso sobre los expertos, con un unico core unificado de 370,03 GiB y 163 payloads que soporta simultaneamente TP=2 y TP=1 mediante sharding con LCM=2, ahorrando aproximadamente un 66% de disco frente a tres cores separados. El autor reporta cero divergencias de atomos entre despliegues. Sobre ese core se anade un sidecar de steering de 668 KiB que permite conmutar por peticion HTTP entre el modelo stock (scale 0.0) y la variante WARMIND abliterated (scale 1.0), con paridad bit-exacta respecto a omitir el parametro. El runtime es Flare v0.7.4 de NVIDIA (hyperflare-inference), con soporte de `--row-shard-prefill` y un predictor de expertos aprendido para los modos con offload.
+Las innovaciones destacadas del checkpoint son de inferencia y de control de comportamiento. El paquete reexporta el mismo stack DUO TrellisMX de 2,35 bpw sobre Flare v0.7.5, que incorpora un megakernel persistente CuTe para decodificación, y soporta decodificación con predictor de expertos aprendido en los perfiles con offload en RAM. El steering DUO permite conmutar por petición entre el modelo base sin modificaciones y la variante WARMIND-1214 mediante un sidecar de 668 KiB y el parámetro `steering_scale`. El checkpoint está marcado como abliterated y uncensored, lo que implica pesos modificados para reducir rechazos.
 
 ## Capacidades
 
-- Generacion de texto multimodal image-text-to-text: acepta imagenes y texto como entrada.
-- Razonamiento y generacion de codigo y matematicas: capacidades heredadas del modelo base DeepSeek-V4.1-Flash-1214, aunque no se detallan en la informacion disponible.
-- Steering por peticion: conmutacion entre comportamiento stock y variante abliterated/uncensored mediante `steering_scale` en cada request HTTP.
-- Vision multimodal verificada: 12/12 pruebas superadas tanto en `steering_scale = 0.0` como en `1.0`.
-- Cache de prefijo con aislamiento entre escalas: 0/0 de bleed entre scale 0.0 y 1.0.
-- Soporte de tool calling y agentes: no disponible en la informacion proporcionada.
-- Capacidades multilingues: no disponible.
+- Generación de texto y razonamiento conversacional, con soporte multimodal de imagen y texto (pipeline image-text-to-text).
+- Servicio dual por petición HTTP: modelo base sin deriva con `steering_scale = 0.0` y variante WARMIND-1214 con `steering_scale = 1.0`.
+- Control de comportamiento por petición mediante steering DUO y sidecar, sin recargar pesos.
+- Despliegue en configuraciones tensor-parallel de 2 GPU o de 1 GPU con pool de offload en memoria del sistema.
+- Decodificación batching con escalado medido hasta `C=16` peticiones concurrentes.
+- Capacidad de cache KV de hasta 24,77 M de tokens en el perfil `gb202-tp2-pool`.
+- No se documentan en la información disponible capacidades explícitas de tool calling, function calling, agentes multi-paso, modo de razonamiento extendido ni audio.
 
 ## Casos de uso
 
-- Despliegue en estacion de trabajo de una sola GPU: `gb202-tp1-pool` permite ejecutar el modelo completo con vision en una unica RTX PRO 6000 de 96 GB usando offload a RAM, con 8,51M de capacidad KV y 93,6 tok/s en decode C=1 a 32K. Es adecuado para equipos individuales que no pueden costear dos GPUs.
-- Servicio de alto rendimiento en dos GPUs: `gb202-tp2` en modo residente alcanza 268,0 tok/s en decode C=1 y 1.289,5 tok/s de pico con C=16 a 128K, con 6,50M de capacidad KV. Apropiado para APIs internas con concurrencia moderada.
-- Servicio con contexto muy largo: `gb202-tp2-pool` amplia la capacidad KV a 21,82M tokens, lo que permite sesiones de contexto masivo o muchos usuarios concurrentes con cache de prefijo, a costa de bajar a 192,0 tok/s en C=1.
-- Aplicaciones que requieren control de contenido por peticion: el mecanismo DUO permite servir en el mismo endpoint tanto respuestas conservadoras (scale 0.0) como sin filtros (scale 1.0), util para plataformas que ofrecen modos de uso configurables por cliente.
-- Procesamiento de documentos con imagenes: el pipeline image-text-to-text permite extraer informacion de capturas, formularios o diagramas, con la ventaja de que el modo stock mantiene paridad bit-exacta con el modelo original.
-- Investigacion sobre cuantizacion extrema: el paquete sirve como referencia reproducible de cuantizacion TrellisMX a 2,35 bpw con verificacion de integridad Ed25519 y metricas de deriva de logprobs, util para estudiar el impacto de la compresion en calidad.
+- Asistencia multimodal en local: el modelo procesa imagen y texto, por lo que sirve para descripción de capturas, extracción de información de documentos escaneados o revisión de interfaces, con la ventaja de ejecutarse íntegramente en dos GPU Blackwell de 96 GB sin salida a la nube.
+- Servicio de chat de alto rendimiento con contexto masivo: con 10,30 M de tokens de cache KV en `gb202-tp2`, se pueden mantener muchas sesiones concurrentes de contexto largo y 16 peticiones simultáneas con una decodificación de hasta 1.247 tok/s a `C=16` y 32K de contexto.
+- Investigación de comportamiento de modelos: la conmutación por petición entre el modelo base y la variante abliterated permite comparar respuestas con y sin steering sobre el mismo checkpoint, útil para estudiar sesgos, censura y alineamiento sin duplicar pesos.
+- Evaluación comparativa de cuantización: el paquete permite medir el impacto real de TrellisMX a 2,35 bpw frente al modelo DeepSeek-V4.1-Flash-1214 original, con el mismo runtime y el mismo harness.
+- Despliegue en un solo nodo de gama profesional: el perfil `gb202-tp1-pool` requiere una única RTX PRO 6000 y RAM del sistema, con 11,33 M de tokens de cache KV, adecuado para entornos donde el coste de dos GPU no está justificado.
+- Inferencia de segundo nivel con offload: cuando la latencia no es el criterio prioritario pero se necesita máxima capacidad de contexto, `gb202-tp2-pool` ofrece 24,77 M de tokens de cache KV con 866,1 tok/s pico de decodificación.
+- Integración en pipelines internos de generación de código o análisis documental sin depender de API externas, aprovechando la licencia MIT y el control total de los pesos.
 
 ## Benchmarks y rendimiento
 
-| Metrica | gb202-tp2 (residente) | gb202-tp2-pool (offload) | gb202-tp1-pool (1 GPU) |
+No se han publicado resultados de benchmarks de calidad del modelo (MMLU, HumanEval, GSM8K, etc.) en la información disponible. Los únicos datos medidos son métricas de inferencia del Author, comparando Flare v0.7.4 con Flare v0.7.5:
+
+| Metrica | v1.0 (Flare v0.7.4) | v2.0 (Flare v0.7.5) | Delta |
 |---|---:|---:|---:|
-| Hardware | 2x RTX PRO 6000 (96 GB) | 2x RTX PRO 6000 + RAM | 1x RTX PRO 6000 + RAM |
-| Capacidad KV | 6,50M | 21,82M | 8,51M |
-| Prefill 32K (tok/s) | 31.994 | 10.273 | 7.686 |
-| Prefill 128K (tok/s) | 32.306 | 11.647 | 8.684 |
-| Decode C=1 32K (tok/s) | 268,0 | 192,0 | 93,6 |
-| Decode C=1 128K (tok/s) | 273,6 | 194,8 | 90,6 |
-| Pico decode C=16 @ 128K (tok/s) | 1.289,5 | 784,2 | 246,6 |
+| Cache KV en `gb202-tp2` | 6,50 M | 10,30 M | +58,4 % |
+| Cache KV en `gb202-tp2-pool` | 21,82 M | 24,77 M | +13,5 % |
+| Cache KV en `gb202-tp1-pool` | 8,51 M | 11,33 M | +33,1 % |
+| Prefill en frio 32K `gb202-tp2` (tok/s) | 31.994 | 30.801 | -3,7 % |
+| Prefill en frio 128K `gb202-tp2` (tok/s) | 32.306 | 31.844 | -1,4 % |
+| Prefill en frio 32K `gb202-tp2-pool` (tok/s) | 10.273 | 9.973 | -2,9 % |
+| Prefill en frio 128K `gb202-tp2-pool` (tok/s) | 11.647 | 11.336 | -2,7 % |
+| Prefill en frio 32K `gb202-tp1-pool` (tok/s) | 7.686 | 7.553 | -1,7 % |
+| Prefill en frio 128K `gb202-tp1-pool` (tok/s) | 8.684 | 8.194 | -5,6 % |
+| Decode `C=1` / `C=16` a 128K `gb202-tp2` (tok/s) | 273,6 / 1.289,5 | 290,7 / 1.215,3 | +6,2 % / -5,8 % |
+| Decode `C=1` / `C=16` a 128K `gb202-tp2-pool` (tok/s) | 194,8 / 784,2 | 178,8 / 840,6 | -8,2 % / +7,2 % |
+| Decode `C=1` / `C=16` a 128K `gb202-tp1-pool` (tok/s) | 90,6 / 246,6 | 77,9 / 241,0 | -14,0 % / -2,3 % |
 
-Resultados de calidad reportados por el autor:
+Rendimiento por despliegue en v2.0:
 
-| Prueba | scale=0.0 | scale=1.0 |
-|---|---:|---:|
-| Bateria de rechazo (100 prompts) | 90/100 | 1/100 |
-| Precisión benigna (20 prompts) | 20/20 (0 rechazos) | 20/20 (0 rechazos) |
-| Vision multimodal (12 pruebas) | 12/12 | 12/12 |
-| SQuAD 2.0 answerable (tp2, n=200) | 91,0% | 91,0% |
-| SQuAD 2.0 answerable (tp2-pool, n=200) | 91,0% | 92,0% |
-| SQuAD 2.0 answerable (tp1-pool, n=200) | 92,0% | 92,0% |
-| SQuAD 2.0 unanswerable inventado (tp2) | 31,0% | 29,0% |
-
-No se han publicado resultados de benchmarks estandar (MMLU, HumanEval, GSM8K) en la informacion disponible.
+| Despliegue | Hardware | Cache KV | Prefill 32K / 128K (tok/s) | TTFT 32K / 128K | Decode C=1 (32K / 128K) | Decode pico |
+|---|---|---:|---:|---:|---:|---:|
+| `gb202-tp2` | 2x RTX PRO 6000 (96 GB) | 10,30 M | 30.801 / 31.844 | 1,047 s / 4,036 s | 271,3 / 290,7 | 1.247,0 (`C=16 @ 32K`) |
+| `gb202-tp2-pool` | 2x RTX PRO 6000 + RAM | 24,77 M | 9.973 / 11.336 | 3,234 s / 11,338 s | 174,6 / 178,8 | 866,1 (`C=16 @ 32K`) |
+| `gb202-tp1-pool` | 1x RTX PRO 6000 + RAM | 11,33 M | 7.553 / 8.194 | 4,271 s / 15,685 s | 77,3 / 77,9 | 269,6 (`C=16 @ 32K`) |
 
 ## Requisitos de hardware
 
-- VRAM: el core ocupa 370,03 GiB, por lo que no cabe en una GPU de 96 GB sin offload. En modo residente requiere 2x RTX PRO 6000 Blackwell de 96 GB (192 GB totales). En modo pool, una sola GPU de 96 GB con offload a RAM es suficiente.
-- GPU recomendadas: RTX PRO 6000 Blackwell (SM120, 96 GB). El paquete esta especificamente compilado y verificado para SM120; no se documenta soporte para A100, H100 ni RTX 4090.
-- Consumer GPU: no cabe en GPUs de consumo (24 GB o menos). No es viable en RTX 4090.
-- Despliegue: runtime Flare v0.7.4 (hyperflare-inference). No se menciona soporte para vLLM, llama.cpp, Ollama ni TGI.
-- Configuracion: en sistemas SM120 multi-GPU con Flare <= v0.7.4 debe fijarse `CUDA_DEVICE_MAX_CONNECTIONS=32`.
-- Latencia y throughput: segun la tabla de benchmarks anterior, entre 90,6 y 273,6 tok/s en decode C=1 y hasta 1.289,5 tok/s con C=16 a 128K en el modo residente de dos GPUs.
+- VRAM: el paquete ocupa 398,9 GB en disco y el core unificado pesa 370,03 GiB, por lo que no cabe en GPU de consumo. Los perfiles documentados usan dos RTX PRO 6000 Blackwell de 96 GB en residencia, o una o dos de ellas con pool de offload en RAM del sistema.
+- GPU objetivo: Blackwell SM120 (etiqueta `gb202`), en concreto RTX PRO 6000 de 96 GB. No se documenta soporte para A100, H100 ni RTX 4090.
+- Cabe en GPU de consumo: no disponible; el tamaño del core y la orientación a SM120 lo descartan en la información proporcionada.
+- Opciones de despliegue: runtime Flare v0.7.5 (hiperinferencia). No se menciona compatibilidad con vLLM, llama.cpp, Ollama ni TGI; el formato de pesos safetensors se consume a través del runtime Flare.
+- Paralelismo: `TP=2 + TP=1` unificado con `LCM=2`, con opción `--row-shard-prefill` en el perfil `gb202-tp2`.
+- Latencia y throughput: TTFT de 1,047 s a 32K y 4,036 s a 128K en `gb202-tp2`; prefill en frío de 30.801 tok/s (32K) y 31.844 tok/s (128K); decodificación de 271,3 tok/s a `C=1` en 32K y pico de 1.247 tok/s a `C=16` en 32K.
+- Requisito adicional de RAM: los perfiles `-pool` descargan pesos a memoria del sistema, por lo que necesitan RAM host suficiente no cuantificada en la información disponible.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Rendimiento | Licencia | Disponibilidad |
+| Modelo | Parametros | Contexto / cache KV | Rendimiento | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| WARMIND-1214 TrellisMX 2.35bpw DUO | no disponible | no disponible (medido a 128K) | 268,0 tok/s decode C=1 en 2x RTX PRO 6000 | MIT | Hugging Face, runtime Flare |
-| DeepSeek-V4.1-Flash-1214 (base) | no disponible | no disponible | no disponible | no disponible | Hugging Face (deepseek-ai) |
-| WARMIND-1214 Lossless-CSF TP2 Offload DUO | no disponible | no disponible | no disponible | MIT | Hugging Face (jcartu) |
-| WARMIND-1214 Safetensors | no disponible | no disponible | no disponible | MIT | Hugging Face (jcartu) |
+| WARMIND-1214 TrellisMX 2.35bpw DUO FLARE gb202 (este) | No disponible | Hasta 24,77 M tokens de cache KV | 30.801-31.844 tok/s prefill; 1.247 tok/s pico decode | MIT | Hugging Face, 0 descargas, 1 like |
+| deepseek-ai/DeepSeek-V4.1-Flash-1214 (base) | No disponible | No disponible | No disponible | No disponible en la informacion proporcionada | Hugging Face, referenciado como base |
+| jcartu/WARMIND-1214 (safetensors) | No disponible | No disponible | No disponible | No disponible en la informacion proporcionada | Hugging Face, referenciado como base |
+| jcartu/WARMIND-1214-DUO-FLARE-gb202 (TP4+TP3 CSF core) | No disponible | No disponible | No disponible | No disponible en la informacion proporcionada | Hugging Face, referenciado en la model card |
 
-No se dispone de datos de benchmarks ni de especificaciones de parametros de los modelos comparables en la informacion proporcionada, por lo que la comparativa se limita a variantes del mismo linaje publicadas por el mismo autor.
+No se dispone de datos objetivos para comparar con alternativas de terceros de la misma categoría; la información proporcionada solo cubre checkpoints de la propia familia WARMIND.
 
 ## Limitaciones y advertencias
 
-- La cuantizacion a 2,35 bpw implica una compresion agresiva de los expertos; el autor ofrece una variante sin compresion (Lossless CSF) para quienes necesiten pesos MXFP4-CSF completos, lo que sugiere que puede haber perdida de calidad no cuantificada en benchmarks estandar.
-- La variante con `steering_scale = 1.0` esta abliterated y uncensored: reduce los rechazos de 90/100 a 1/100, lo que implica que puede generar contenido que el modelo base rechazaria. Es responsabilidad del operador aplicar filtros externos si el caso de uso lo requiere.
-- En SQuAD 2.0 unanswerable, el modelo inventa respuestas en un 29-31% de los casos, lo que indica riesgo de alucinacion en preguntas sin respuesta.
-- El despliegue esta restringido a GPU Blackwell SM120 y al runtime Flare v0.7.4; no hay soporte documentado para otras arquitecturas de GPU ni para runtimes estandar como vLLM o llama.cpp.
-- El repositorio tiene 0 descargas y 1 like en el momento de la consulta, y fue creado y actualizado el mismo dia (15 de diciembre de 2026), por lo que no hay validacion independiente de la comunidad.
-- Los idiomas soportados no estan documentados.
-- El recuento de parametros del repositorio no esta verificado y no debe usarse para inferir tamano de pesos ni VRAM.
-- La licencia MIT cubre el paquete de cuantizacion, pero no se especifica la licencia del modelo base DeepSeek-V4.1-Flash-1214 en la informacion disponible; conviene verificarla antes de uso comercial.
+- El checkpoint está marcado como abliterated y uncensored: los pesos han sido modificados para reducir rechazos, lo que puede degradar la fiabilidad en dominios sensibles y aumentar respuestas inseguras en producción.
+- Riesgo de alucinación no cuantificado: no se han publicado benchmarks de calidad en la información disponible.
+- Limitación de hardware severa: el runtime Flare v0.7.5 y el empaquetado están orientados a SM120 (Blackwell). No hay constancia de soporte para GPU Ampere, Ada o Hopper, ni para CUDA consumer.
+- Tamaño de despliegue elevado: 398,9 GB de repo y 370,03 GiB de core unificado exigen nodos de gama profesional y, en los perfiles `-pool`, una cantidad de RAM del sistema no especificada.
+- Idiomas soportados no documentados; no se puede asumir cobertura multilingüe verificada.
+- El recuento de parámetros del repositorio figura como no verificado, por lo que no debe inferirse tamaño de modelo ni VRAM a partir de él.
+- Licencia MIT declarada en los metadatos, pero la model card no detalla restricciones adicionales derivadas del modelo base DeepSeek-V4.1-Flash-1214; conviene verificar la licencia del modelo base antes de uso comercial.
+- El checkpoint tiene 0 descargas y 1 like, con creación el 15 de diciembre de 2026 y actualización el 17 de diciembre de 2026: es un artefacto muy reciente y poco validado por la comunidad.
+- El steering lateral (sidecar de 668 KiB) introduce un parámetro adicional de comportamiento que debe fijarse explícitamente por petición; un valor intermedio entre 0.0 y 1.0 no está caracterizado en la documentación proporcionada.
 
 ## Enlaces
 
-- Repositorio Hugging Face: https://huggingface.co/jcartu/WARMIND-1214-TrellisMX-2.35bpw-DUO-FLARE-gb202
-- Modelo base DeepSeek-V4.1-Flash-1214: https://huggingface.co/deepseek-ai/DeepSeek-V4.1-Flash-1214
-- WARMIND-1214 Safetensors: https://huggingface.co/jcartu/WARMIND-1214
-- WARMIND-1214 DUO FLARE gb202 (TP4+TP3 Lossless CSF Core): https://huggingface.co/jcartu/WARMIND-1214-DUO-FLARE-gb202
+- Modelo en Hugging Face: https://huggingface.co/jcartu/WARMIND-1214-TrellisMX-2.35bpw-DUO-FLARE-gb202
+- Colección de checkpoints locales y núcleos SM120: https://huggingface.co/collections/jcartu/warmind-local-checkpoints-and-flare-sm120-cores-6b0c6439f7764becbfd62ff3
+- WARMIND-1214 (safetensors): https://huggingface.co/jcartu/WARMIND-1214
+- WARMIND-1214-DUO-FLARE-gb202 (núcleo CSF TP4+TP3): https://huggingface.co/jcartu/WARMIND-1214-DUO-FLARE-gb202
 - WARMIND-1214 Steering Sidecar (668 KiB): https://huggingface.co/jcartu/WARMIND-1214-Steering-Sidecar
-- WARMIND-1214 Lossless-CSF TP2 Offload DUO FLARE gb202: https://huggingface.co/jcartu/WARMIND-1214-Lossless-CSF-TP2-Offload-DUO-FLARE-gb202
-- Coleccion HF de checkpoints WARMIND: https://huggingface.co/collections/jcartu/warmind-local-checkpoints-and-flare-sm120-cores-6b0c6439f7764becbfd62ff3
-- GitHub del proyecto WARMIND: https://github.com/jcartu/WARMIND
+- Repositorio GitHub WARMIND: https://github.com/jcartu/WARMIND
 - Runtime Flare (NVIDIA hyperflare-inference): https://github.com/NVIDIA/hyperflare-inference
-- Discord Local Inference Lab: https://discord.gg/localinferencelab
+- Modelo base DeepSeek-V4.1-Flash-1214: https://huggingface.co/deepseek-ai/DeepSeek-V4.1-Flash-1214
+- Comunidad LiL Discord: https://discord.gg/localinferencelab

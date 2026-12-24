@@ -2,109 +2,109 @@
 
 ## Resumen
 
-Kinesis-JEPA v3.1 es un modelo de mundo (world model) para robótica y IA encarnada desarrollado por el usuario gatilin. Combina un backbone congelado de representación contrastiva entre encarnaciones (Kinesis-JEPA v3, 11,76 M de parámetros, latente de 384 dimensiones) con unas cabezas de control ligeras (ControlHeads, 0,76 M de parámetros) especializadas en predicción física a 4 ticks (20 Hz), dinámica inversa, previsión de objetivos y control visuomotor. El total asciende a 12.515.040 parámetros.
+Kinesis-JEPA v3.1 es un modelo de mundo (world model) para robótica y IA encarnada desarrollado por el usuario gatilin. Combina un backbone congelado de codificación visual-propioceptiva contrastiva (`KinesisJEPAv3`, 11,76 M de parámetros, latente de 384 dimensiones) con unas cabezas de control ligeras (`ControlHeads`, 0,76 M de parámetros), sumando un total de 12,52 M de parámetros. El modelo resuelve el problema de la predicción física de corto horizonte y la política visuomotora en bucle cerrado a 20 Hz, con 4 ticks de anticipación sobre dominios de simulación (LIBERO, MuJoCo) y datos de robots reales.
 
-El modelo resuelve el problema de predecir la evolución del estado físico de un robot (posición del efector final, apertura de pinza) y generar comandos motores de 7 grados de libertad a partir de observaciones visuales duales (embeddings DINOv2 de 896 dimensiones), propiocepción y contexto textual. Su relevancia radica en que demuestra empíricamente que el rollout latente de JEPA aporta información real: al anularlo, el error de predicción de posición más que se duplica (de 3,28 mm a 7,59 mm).
+Su relevancia radica en que separa explícitamente la transición latente del modelo de mundo (el delta `dz` de 4 ticks calculado por el JEPA) de las cabezas de predicción, de modo que el forward model depende de forma demostrable del rollout latente: anular `dz` duplica el error de predicción de la posición del efector final (de 3,28 mm a 7,59 mm). Se distribuye con licencia Apache 2.0 en pesos safetensors en F32 (12.515.040 elementos, repositorio de 0,1 GB) y pipeline de robótica.
 
-Está pensado para investigación en planificación basada en modelos (MPC), aprendizaje por refuerzo con modelo y control de robots manipuladores, con evaluación en el dominio LIBERO de MuJoCo.
+## Especificaciones técnicas
 
-## Especificaciones tecnicas
-
-| Parametro | Valor |
+| Parámetro | Valor |
 |---|---|
-| Arquitectura | Transformer/JEPA contrastivo (backbone congelado) + cabezas MLP de control (context, forward_model, goal, actor, inverse) |
-| Parametros totales | 12.515.040 (backbone 11.755.936 + ControlHeads 759.104) |
-| Parametros activos | No aplica (no es MoE) |
-| Longitud de contexto | No disponible (modelo de estado, no de texto; ventana de rollout de 4 ticks a 20 Hz) |
-| Tipos de cuantizacion | No disponible (pesos en F32) |
-| Idiomas soportados | No disponible (usa embeddings de texto normalizados de 768 dimensiones como entrada, sin generación de lenguaje) |
+| Arquitectura | Backbone JEPA contrastivo (`KinesisJEPAv3`, congelado) + cabezas `ControlHeads` (context fusion, forward model, goal, actor, inverse) |
+| Parámetros totales | 12.515.040 (backbone 11.755.936 + control heads 759.104) |
+| Parámetros activos | No es MoE; no aplica |
+| Longitud de contexto | No disponible; el modelo opera sobre ventanas de 4 ticks a 20 Hz (rollout latente de 4 ticks) |
+| Tipos de cuantización | Pesos publicados en F32; no se ofrecen variantes cuantizadas (GGUF/INT8/INT4) |
+| Idiomas soportados | No disponibles como modelo de lenguaje; acepta embeddings de texto precalculados de 768 dimensiones, no texto bruto |
 | Licencia | Apache 2.0 |
-| Formato de pesos | PyTorch (`v31.pt`) y safetensors (`model.safetensors`) |
+| Formato de pesos | `v31.pt` (checkpoint completo PyTorch con `config`, `domain_stats`, `state_dict`, `heads`, `report`) y `model.safetensors` (prefijos `backbone.*` y `heads.*`); además `config.json` |
 
 ## Arquitectura y entrenamiento
 
-El modelo se compone de dos bloques. El backbone `KinesisJEPAv3` (variante contrastiva, 11.755.936 elementos) codifica vistas duales DINOv2 (896-D) junto con propiocepción en un estado latente `z_t` de 384 dimensiones y calcula el delta de rollout latente condicionado por acción a 4 ticks (`dz`). Sobre él se montan las `ControlHeads` (759.104 elementos): una capa `context` que proyecta `[z_t, propiocepción, texto normalizado, fase sinusoidal]` de 1.170-D a 256-D; un `forward_model` que predice el desplazamiento físico a 4 ticks `(dx, dy, dz)` y la apertura de pinza; un `goal` que predice el subobjetivo físico; un `actor` que emite un chunk de política de 7 DoF (6 DoF de movimiento + comando binario de pinza); y un `inverse` que recupera el chunk de acciones a partir del delta latente observado.
+El backbone `KinesisJEPAv3` (variante `contrast`, 11,76 M de parámetros) codifica una vista dual de DINOv2 (features de 896 dimensiones) junto con la propiocepción (9 dimensiones) en un estado latente `z_t` de 384 dimensiones y calcula el delta de rollout latente condicionado por acción `dz` a 4 ticks. Las `ControlHeads` (0,76 M de parámetros) fusionan `[z_t, proprio normalizado, texto normalizado, fase sinusoidal]` (1170 dimensiones a 256 dimensiones) y se reparten en cinco módulos: un forward model que predice el desplazamiento físico `(dx, dy, dz)` y la apertura de pinza a partir de `[h, acciones de 4 ticks, delta dz]`; un goal predictor del subobjetivo físico a 4 ticks; un actor que emite un chunk de política de 7 DoF (6 DoF de movimiento más comando binario de pinza); una cabeza de dinámica inversa que recupera el chunk de acción a partir de `[h, delta latente observado]`.
 
-El backbone v3 se entrenó sobre 78.893 fotogramas procedentes de 4 dominios de robot real y 3 dominios de simulación, con un objetivo contrastivo entre encarnaciones. En v3.1 el backbone permanece congelado y solo se entrenan las cabezas de control. La validación se realizó sobre 1.265 ventanas a 20 Hz en el dominio 4 de LIBERO. No se especifican en la información disponible el número total de tokens, la composición detallada del dataset ni si se empleó RLHF o DPO (no aplica a un modelo de control).
+El backbone se entrenó con objetivos contrastivos sobre 78.893 fotogramas procedentes de 4 dominios de robot real y 3 dominios de simulación, según la model card de la familia v3. En v3.1 el backbone permanece congelado y solo se entrena el bloque de cabezas sobre ventanas de validación a 20 Hz del dominio LIBERO 4 (N = 1.265). No se informa de uso de RLHF ni de DPO; el entrenamiento supervisado cubre predicción de estado físico, predicción de objetivo y dinámica inversa. La innovación técnica diferencial es el desacoplamiento explícito del `dz` del JEPA respecto a las cabezas, con ablaciones contrafactuales publicadas que verifican que el modelo no aprende atajos.
 
 ## Capacidades
 
-- Predicción física a 4 ticks (20 Hz) del desplazamiento del efector final `(dx, dy, dz)` y de la apertura de pinza.
-- Rollout latente condicionado por acción (`dz`) mediante el backbone JEPA congelado.
-- Generación de política visuomotora de 7 DoF (6 DoF de movimiento + comando binario de pinza) en chunks de 4 ticks.
-- Predicción de subobjetivos físicos a 4 ticks.
-- Dinámica inversa: recuperación del chunk de acciones a partir del delta latente observado.
-- Condicionamiento por texto mediante embeddings normalizados de 768 dimensiones.
-- Soporte multi-dominio (4 dominios de robot real + 3 de simulación en el backbone v3).
-- Integración con planificación por control predictivo de modelo (MPC) en MuJoCo/LIBERO.
-- No dispone de generación de texto, visión generativa, tool calling ni modo de razonamiento explícito.
+- Codificación visual-propioceptiva en estado latente de 384 dimensiones a partir de features DINOv2 de 896 dimensiones y 9 entradas propioceptivas.
+- Rollout latente condicionado por acción (`dz` a 4 ticks, equivalente a 200 ms a 20 Hz).
+- Predicción física del endpoint del efector final (3 grados de libertad), apertura de pinza y comando de pinza en 4 ticks.
+- Predicción directa de subobjetivos físicos (goal forecasting) a 4 ticks.
+- Política visuomotora de 7 DoF en chunks de 4 ticks, con comando binario de pinza.
+- Dinámica inversa: recuperación de la acción de 4 ticks a partir del delta latente observado.
+- Condicionamiento por embedding de texto de 768 dimensiones (no generación de texto).
+- Soporte de planificación con MPC mediante simulación de candidatos de acciones.
+- Tool calling, agentes multi-paso y capacidades de lenguaje natural: no disponibles (no es un modelo de lenguaje).
+- Multilingüismo: no disponible; el modelo no procesa texto bruto.
 
 ## Casos de uso
 
-- Planificación por MPC en manipulación robótica: el `forward_model` permite evaluar candidatos de acción a 4 ticks y seleccionar el que minimiza el error hacia el subobjetivo predicho por la cabeza `goal`; en la evaluación MuJoCo con 9 candidatos de traslación se completó `libero_spatial:0` en 117 pasos frente a 133 sin MPC.
-- Control visuomotor de robots manipuladores: la cabeza `actor` emite chunks de 7 DoF a 20 Hz directamente desde observaciones DINOv2 y propiocepción, adecuada para políticas de imitación en tiempo real.
-- Aprendizaje por imitación con dinámica inversa: la cabeza `inverse` (98,9 % de precisión en comando de pinza, MAE de movimiento 0,0722) permite etiquetar acciones a partir de trayectorias observadas en dominios donde no se registraron comandos.
-- Detección de anomalías y "sorpresa" en ejecución: comparando la predicción del `forward_model` con el estado observado se puede monitorizar el comportamiento del robot y detectar desviaciones.
-- Transferencia entre encarnaciones: el backbone contrastivo entrenado en 7 dominios (real + sim) permite reutilizar representaciones en robots con morfologías distintas sin reentrenar el encoder.
-- Investigación en world models para RL basado en modelo: el rollout latente `dz` sirve como simulador interno para planificar y para estudiar la utilidad del espacio latente (los experimentos contrafactuales con `dz = 0` cuantifican su aporte).
-- Evaluación comparativa de políticas en LIBERO/MuJoCo: el checkpoint incluye `config.json` con el informe de validación y los resultados de evaluación MuJoCo, útil como referencia reproducible.
+- Control visuomotor en bucle cerrado a 20 Hz sobre robots manipulados: el actor emite chunks de acción de 4 ticks y el forward model permite predecir el estado resultante antes de ejecutar, lo que esquiva el coste de simulación en tiempo real.
+- Planificación con MPC en manipulación de precisión: a partir de la cabeza `forward_model` (3,28 mm de error EEF a 4 ticks) se evalúan candidatos de traslación y se elige el de menor coste, como se reporta en la evaluación MuJoCo-LIBERO (9 candidatos, 117 pasos frente a 133 sin MPC en `libero_spatial:0`).
+- Etiquetado automático de dinámica inversa: la cabeza `inverse` (98,9% de acierto de comando de pinza, MAE de movimiento 0,0722) permite inferir acciones a partir de observaciones de trayectorias, útil para anotar datos de demostración de robots reales.
+- Predicción de subobjetivos para descomposición de tareas: el goal predictor (10,35 mm de error EEF a 4 ticks) genera metas intermedias que pueden alimentar un planificador jerárquico.
+- Detección de anomalías de ejecución en industria: comparar la posición predicha por el forward model con la observada a 4 ticks sirve como señal de desviación en tiempo real.
+- Aprendizaje por refuerzo guiado por modelo: el rollout latente `dz` actúa como sustituto barato de la simulación para imaginar trayectorias en el entrenamiento de agentes.
+- Investigación en IA encarnada y sim-a-real: al ser un backbone contrastivo entrenado en 4 dominios reales y 3 simulados, sirve como extractor de representación para transferir políticas entre morfologías.
 
 ## Benchmarks y rendimiento
 
-Validación sobre N = 1.265 ventanas a 20 Hz en LIBERO dominio 4:
+Validación sobre N = 1.265 ventanas a 20 Hz del dominio LIBERO 4, según la model card:
 
-| Cabeza / sonda | Error posicion EEF (↓) | MAE apertura (↓) | Precision comando pinza (↑) | MAE movimiento (↓) |
+| Cabeza / sonda | Error posición EEF ↓ | MAE de apertura ↓ | Acierto comando pinza ↑ | MAE de movimiento ↓ |
 |---|---|---|---|---|
-| Forward model (acciones registradas + `dz` JEPA) | 3,28 mm | 1,48 mm | 95,9 % | — |
-| Baseline estatico (sin movimiento) | 39,68 mm | 3,39 mm | 97,2 % | — |
-| Predictor de objetivo a 4 ticks | 10,35 mm | 2,16 mm | 93,6 % | — |
-| Politica de feedback a 4 ticks (`actor`) | — | — | 97,6 % | 0,0851 |
-| Dinamica inversa (`inverse`) | — | — | 98,9 % | 0,0722 |
+| Forward model (acciones registradas + `dz` JEPA) | 3,28 mm | 1,48 mm | 95,9% | — |
+| Baseline de reposo estático | 39,68 mm | 3,39 mm | 97,2% | — |
+| Predictor de objetivo a 4 ticks | 10,35 mm | 2,16 mm | 93,6% | — |
+| Política de retroalimentación a 4 ticks (actor) | — | — | 97,6% | 0,0851 |
+| Dinámica inversa | — | — | 98,9% | 0,0722 |
 
 Ablaciones contrafactuales:
 
-| Condicion | Todas las ventanas (N=1.265) EEF / apertura | Ventanas con cambio de comando de pinza (N=55) EEF / apertura |
+| Condición | Todas las ventanas (N=1.265) EEF / apertura ↓ | Ventanas de cambio de comando de pinza (N=55) EEF / apertura ↓ |
 |---|---|---|
-| Acciones registradas + rollout JEPA `dz` | 3,28 mm / 1,48 mm | 2,96 mm / 1,92 mm |
-| Delta latente nulo (`dz = 0`) | 7,59 mm / 2,92 mm | 6,05 mm / 2,96 mm |
-| Estatico (`a = 0`) | 39,68 mm / 3,39 mm | 17,64 mm / 4,26 mm |
+| Acciones registradas + rollout `dz` JEPA | 3,28 mm / 1,48 mm | 2,96 mm / 1,92 mm |
+| Delta latente anulado (`dz = 0`) | 7,59 mm / 2,92 mm | 6,05 mm / 2,96 mm |
+| Reposo estático (`a = 0`) | 39,68 mm / 3,39 mm | 17,64 mm / 4,26 mm |
 | Acciones contrafactuales desplazadas | 52,21 mm / 12,62 mm | 34,92 mm / 12,78 mm |
 
-Evaluación en bucle cerrado en MuJoCo LIBERO (16 episodios en 8 tareas): la política sola completa 2/16 (12,5 %) (`libero_spatial:0` y `libero_spatial:1`); el MPC de traslación con 9 candidatos completa 1/16 (6,2 %) (`libero_spatial:0` en 117 pasos frente a 133 sin MPC).
+Evaluación en bucle cerrado MuJoCo-LIBERO (16 episodios en 8 tareas): la política sola completa 2/16 (12,5%), en `libero_spatial:0` y `libero_spatial:1`; el MPC de traslación con 9 candidatos completa 1/16 (6,2%).
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: inferior a 1 GB en F32 (12,5 M de parámetros ≈ 50 MB de pesos más activaciones); cabe holgadamente en cualquier GPU consumer.
-- GPU recomendadas: cualquier GPU con soporte PyTorch; no requiere A100 ni H100. Funciona en CPU para inferencia puntual.
-- Cabe en GPU consumer: sí, en cualquier RTX o incluso en iGPU/CPU.
-- Opciones de despliegue: PyTorch nativo (script de quickstart con `huggingface_hub`); no se documentan integraciones con vLLM, llama.cpp, Ollama ni TGI (no aplica a un modelo de control robótico).
-- Latencia y throughput: no disponibles en la información proporcionada; el modelo opera a 20 Hz en la evaluación, lo que sugiere inferencia en tiempo real en hardware modesto.
+- VRAM estimada para inferencia en F32: en torno a 50 MB para 12,52 M de parámetros, más los buffers de activación de DINOv2 (no incluidos en el repositorio) y las features de 896 dimensiones por vista.
+- GPU recomendadas: no se especifican en la model card; el tamaño del modelo permite inferencia en CPU, y para el extractor DINOv2 de 896 dimensiones se recomienda cualquier GPU con al menos 4-8 GB de VRAM (RTX 3060/4060 o superiores).
+- Cabe en GPU de consumo: sí, con amplio margen, incluso en CPU para la parte backbone + cabezas una vez calculadas las features visuales.
+- Opciones de despliegue: PyTorch nativo mediante el repositorio `https://github.com/isLinXu/Kinesis` (`jepa_lab.models_v3`, `jepa_lab.v31`), con `torch.load` del checkpoint `v31.pt` en CPU; no se documenta soporte de vLLM, llama.cpp, Ollama ni TGI, dado que no es un modelo de lenguaje.
+- Latencia y throughput: no disponibles; el régimen operativo objetivo es de 20 Hz (50 ms por tick, 200 ms por ventana de 4 ticks).
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Latente | Contexto / ventana | Rendimiento clave | Licencia |
+| Modelo | Parámetros | Latente | Enfoque | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| Kinesis-JEPA v3.1 | 12,52 M | 384 | 4 ticks a 20 Hz | 3,28 mm EEF, 98,9 % inverse grip | Apache 2.0 |
-| Kinesis-JEPA v3 | 11,76 M | 384 | No disponible | Backbone contrastivo en 7 dominios | Apache 2.0 |
-| Kinesis-JEPA v2 | 5,93 M | 256 | No disponible | `cos(t+16)=0,9758`, Surprise AUC 0,9976, 37,5 % SR LIBERO | Apache 2.0 |
-
-No se dispone de comparación con modelos externos de la misma categoría en la información proporcionada.
+| Kinesis-JEPA v3.1 | 12,52 M | 384 | Backbone congelado + 5 cabezas de control a 4 ticks | Apache 2.0 | Hugging Face (`gatilin/Kinesis-JEPA-v3.1`) |
+| Kinesis-JEPA v3 | 11,76 M | 384 | Backbone contrastivo cross-embodiment | Apache 2.0 | Hugging Face (`gatilin/Kinesis-JEPA-v3`) |
+| Kinesis-JEPA v2 | 5,93 M | 256 | Flagship M3 robusto; 37,5% SR puro visual en LIBERO | Apache 2.0 | Hugging Face (`gatilin/Kinesis-JEPA-v2`) |
+| Kinesis-JEPA v3.2 | no disponible | 384 | Evolución posterior de v3.1 | Apache 2.0 | Hugging Face (`gatilin/Kinesis-JEPA-v3.2`); datos no verificados en esta ficha |
 
 ## Limitaciones y advertencias
 
-- El rendimiento en bucle cerrado es bajo: la política sola completa 2/16 episodios y el MPC 1/16 en la evaluación MuJoCo LIBERO; no está listo para despliegue en producción sin ajuste adicional.
-- El backbone está congelado en v3.1; solo las cabezas de control se entrenan, lo que limita la adaptación a dominios nuevos sin reentrenar el encoder.
-- La ventana de predicción es corta (4 ticks a 20 Hz, es decir, 0,2 s); no está diseñado para planificación de horizonte largo.
-- No es un modelo de lenguaje: no genera texto ni soporta tool calling; el texto solo se usa como embedding de condicionamiento.
-- Riesgo de deriva en bucle cerrado por acumulación de errores de predicción; los errores de 3,28 mm a 4 ticks pueden amplificarse en horizontes mayores.
-- Sesgos: no se documentan sesgos específicos, pero el entrenamiento en 7 dominios concretos puede limitar la generalización a morfologías o entornos no representados.
-- Licencia Apache 2.0: permite uso comercial con atribución y sin garantías; el autor no ofrece soporte ni garantías de idoneidad.
-- El repositorio tiene 0 descargas y 0 likes en el momento de la consulta; es un modelo reciente y poco validado por la comunidad.
-- Requiere clonar el repositorio `isLinXu/Kinesis` y añadirlo a `PYTHONPATH` para usar los módulos `jepa_lab.models_v3` y `jepa_lab.v31`; no es un paquete instalable estándar.
+- El rendimiento en bucle cerrado MuJoCo-LIBERO es muy bajo: 2/16 episodios completados con la política sola (12,5%) y 1/16 con MPC (6,2%); la precisión en predicción de 4 ticks (3,28 mm) no se traduce todavía en éxito de tarea.
+- Los benchmarks se limitan al dominio LIBERO 4 y a ventanas de validación a 20 Hz; no se reportan resultados en dominios de robot real distintos de los usados en el backbone v3.
+- Dependencia de un extractor DINOv2 externo (features de 896 dimensiones) y de embeddings de texto de 768 dimensiones que el propio usuario debe proporcionar; el repositorio no incluye esos extractores.
+- El backbone está congelado: no se puede ajustar de forma conjunta con las cabezas sin romper la compatibilidad de los parámetros publicados.
+- No es un modelo de lenguaje: no genera texto ni mantiene conversaciones; el condicionamiento textual se realiza mediante embeddings precalculados.
+- Riesgo de alucinación: elongado al marco de predicción; el rollout latente puede divergir fuera de la distribución de entrenamiento, como muestra el empeoramiento con acciones contrafactuales desplazadas (52,21 mm de error EEF frente a 3,28 mm con acciones reales).
+- Sesgos conocidos: no se documentan sesgos de datos concretos, pero el conjunto de 78.893 fotogramas procede de 4 dominios reales y 3 simulados, lo que restringe la generalización a morfologías no representadas.
+- Licencia Apache 2.0: permite uso comercial con atribución y redistribución de avisos, sin restricciones específicas de uso de campo.
+- Repositorio recién creado (21 de diciembre de 2026, 36 descargas, 0 likes): ecosistema joven, sin validación externa independiente.
 
 ## Enlaces
 
-- Hugging Face: https://huggingface.co/gatilin/Kinesis-JEPA-v3.1
-- Kinesis-JEPA v3: https://huggingface.co/gatilin/Kinesis-JEPA-v3
-- Kinesis-JEPA v2: https://huggingface.co/gatilin/Kinesis-JEPA-v2
-- Repositorio de código: https://github.com/isLinXu/Kinesis
+- Modelo en Hugging Face: https://huggingface.co/gatilin/Kinesis-JEPA-v3.1
+- Modelo base v3: https://huggingface.co/gatilin/Kinesis-JEPA-v3
+- Modelo v2: https://huggingface.co/gatilin/Kinesis-JEPA-v2
+- Modelo v3.2: https://huggingface.co/gatilin/Kinesis-JEPA-v3.2
+- Repositorio de código (referenciado en la model card): https://github.com/isLinXu/Kinesis
+- Paper, blog o demo adicionales: no disponibles en la información proporcionada.

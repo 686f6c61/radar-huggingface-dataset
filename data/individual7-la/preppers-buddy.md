@@ -2,72 +2,88 @@
 
 ## Resumen
 
-`individual7-la/preppers-buddy` es un modelo publicado en Hugging Face por el usuario `individual7-la` bajo licencia Apache 2.0. El repositorio se creó y actualizó el 21 de diciembre de 2026 y, en el momento de la consulta, registra cero descargas y cero likes. La model card asociada contiene únicamente la declaración de licencia, sin descripción del modelo, arquitectura, datos de entrenamiento ni capacidades.
+Prepper's Buddy AI es un ajuste fino (LoRA) de Qwen3-1.7B orientado a asistencia en situaciones de supervivencia y emergencias. Lo publica el usuario individual7-la en Hugging Face y está pensado para funcionar de forma local y sin conexión dentro de la aplicación Prepper's Buddy, disponible para teléfonos y ordenadores. El modelo responde a partir de notas de guía que la propia aplicación le entrega en cada consulta, con instrucciones breves y en lenguaje llano.
 
-Por la información disponible no es posible determinar qué tipo de modelo es (lenguaje, visión, audio u otro), su tamaño, su arquitectura ni su contexto. El nombre del repositorio, "preppers-buddy", sugiere un asistente orientado a preparacionistas, pero se trata de una inferencia a partir del identificador y no de un dato confirmado por el autor.
+El entrenamiento se realizó sobre unas 1.250 preguntas y respuestas verificadas extraídas de fuentes oficiales como Ready.gov, FEMA, el Servicio Meteorológico Nacional de EE. UU., los CDC y la Cruz Roja. La distribución incluye dos artefactos: un GGUF de 4 bits (Q4_K_M) de 1,1 GB para llama.cpp en PC y wllama en móviles, y una versión comprimida con el formato zfq (.zq2, 0,89 GB) para el motor zfq en PC.
 
-La relevancia práctica de esta ficha es limitada: al no existir documentación técnica ni métricas publicadas, cualquier evaluacion rigurosa requiere inspeccionar directamente los archivos del repositorio (pesos, configuración, tokenizer) antes de considerar su uso en producción.
+Su relevancia actual es acotada pero concreta: demuestra cómo adaptar un modelo pequeño de 1,7 mil millones de parámetros para un dominio vertical sensible, con un diseño que prioriza la fidelidad a las fuentes mediante recuperación de contexto en el prompt y filtrado posterior de las respuestas. Los metadatos del Hub indican 193 descargas y 1 like, por lo que se trata de un proyecto reciente y de nicho.
 
-## Especificaciones tecnicas
+## Especificaciones técnicas
 
-| Parametro | Valor |
+| Parámetro | Valor |
 |---|---|
-| Arquitectura | no disponible |
-| Parametros totales | no disponible |
-| Parametros activos | no disponible |
-| Longitud de contexto | no disponible |
-| Tipos de cuantizacion | no disponible |
-| Idiomas soportados | no disponible |
+| Arquitectura | Transformer denso (modelo base Qwen/Qwen3-1.7B, ajustado con LoRA); detalles internos del modelo base no disponibles en la información proporcionada |
+| Parámetros totales | 1.720.574.976 (según metadatos del Hub) |
+| Parámetros activos | No aplica (no es MoE) |
+| Longitud de contexto | No disponible |
+| Tipos de cuantización | GGUF Q4_K_M (4 bits); formato zfq zq2 (0,89 GB) |
+| Idiomas soportados | Inglés (en) |
 | Licencia | Apache 2.0 |
-| Formato de pesos | no disponible |
+| Formato de pesos | GGUF y zfq (.zq2) |
 
 ## Arquitectura y entrenamiento
 
-No disponible. La model card no describe la arquitectura (transformer, MoE, SSM u otra), el numero de tokens de entrenamiento, la composicion del dataset ni si se aplicaron tecnicas de alineacion como RLHF o DPO. Tampoco se documentan innovaciones tecnicas como decodificacion especulativa o atención lineal.
+El modelo parte de Qwen3-1.7B, un transformer denso de 1.720.574.976 parámetros. Sobre esa base se aplicó un ajuste fino con LoRA usando aproximadamente 1.250 preguntas y respuestas verificadas, elaboradas a partir de guías oficiales de Ready.gov, FEMA, el Servicio Meteorológico Nacional, los CDC, la Cruz Roja y otras fuentes gubernamentales de EE. UU. No se especifican en la información disponible hiperparámetros del ajuste, número de épocas, tokens totales vistos ni si se emplearon técnicas como RLHF o DPO.
 
-El unico metadato tecnico presente en el repositorio es la etiqueta `region:us` y la licencia `apache-2.0`, que no aportan informacion sobre el diseño del modelo.
+La innovación principal no está en el modelo en sí, sino en su integración en el pipeline de la aplicación: el modelo está instruido para responder a partir de las notas de guía que recibe en cada consulta ("Guide notes:" seguido de las notas y "Question:"), en pasos cortos y claros, y sin añadir hechos propios. Además, la aplicación comprueba cada frase de la respuesta contra la guía y descarta lo que no esté respaldado. El prompt esperado es de tipo ChatML.
 
 ## Capacidades
 
-No disponible. No hay informacion publicada sobre las capacidades del modelo. En concreto, no se puede confirmar:
-
-- Generacion de texto, razonamiento, codigo o matematicas.
-- Soporte de tool calling o function calling.
-- Soporte de agentes o razonamiento multi-paso.
-- Capacidades multilingues.
-- Capacidades especiales como modo de razonamiento, vision o audio.
+- Generación de texto conversacional en inglés, orientada a preguntas y respuestas sobre preparación para emergencias y supervivencia.
+- Respuesta condicionada a notas de contexto: el modelo usa la guía proporcionada en el prompt y evita añadir información no respaldada por ella.
+- Formato de respuesta en pasos breves y lenguaje sencillo.
+- Soporte de conversación multi-turno mediante el formato ChatML esperado.
+- Capacidades de razonamiento, código, matemáticas o visión: no disponibles (el modelo no las declara).
+- Tool calling / function calling: no disponible en la información proporcionada.
+- Modo thinking o etiquetas think: no disponible en la información proporcionada.
+- Capacidades multilingües: limitadas al inglés según los tags del modelo.
 
 ## Casos de uso
 
-No es posible proponer casos de uso concretos y realistas sin conocer la naturaleza del modelo. Cualquier escenario (atencion al cliente, generacion de codigo, analisis documental, etc.) seria especulativo y no estaria respaldado por la informacion disponible. Se recomienda inspeccionar los archivos del repositorio y, en su caso, solicitar al autor una model card completa antes de plantear aplicaciones.
+- Asistente offline de preparación para emergencias en móvil: el modelo se ejecuta con wllama y el GGUF Q4_K_M (1,1 GB) en el teléfono, respondiendo a preguntas sobre kits de emergencia, protocolos de evacuación o cortes de suministro a partir de las notas de guía que la app inyecta en cada turno.
+- Consulta de procedimientos ante fenómenos meteorológicos: dado que el entrenamiento incluye fuentes del Servicio Meteorológico Nacional, encaja para orientar sobre avisos de tormentas, inundaciones o huracanes, siempre que la app aporte las notas relevantes del contexto.
+- Primeros auxilios de baja complejidad: con fuentes CDC y Cruz Roja en el conjunto de entrenamiento, el modelo puede guiar pasos básicos como RCP o vendajes, con la advertencia explícita de que no sustituye a asistencia médica profesional.
+- Gestión de suministros y conservación de alimentos: puede responder sobre almacenamiento de agua, raciones, caducidades o conservación sin electricidad, respaldándose en las notas de guía.
+- Verificación de listas de equipamiento: el patrón de respuesta en pasos breves permite usarlo para comprobar que un kit de emergencia incluye los elementos recomendados por FEMA o Ready.gov.
+- Aplicación de escritorio con presupuesto de recursos muy bajo: para equipos sin GPU, el modelo de 1,7 B en Q4_K_M o en zfq (0,89 GB) puede correr en CPU con llama.cpp o el motor zfq, integrándose en una app local que llama al modelo por API compatible con endpoints.
+- Filtrado de contenido peligroso mediante doble control: la combinación de respuestas sujetas a las notas y el filtrado frase a frase de la app lo convierte en un candidato para escenarios donde no se desea que el modelo improvise procedimientos no verificados.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible.
+No se han publicado resultados de benchmarks en la información disponible.
 
 ## Requisitos de hardware
 
-No disponible. Al desconocerse el numero de parametros y el formato de pesos, no es posible estimar:
-
-- VRAM necesaria para inferencia segun cuantizacion.
-- GPU recomendadas (A100, H100, RTX 4090, etc.).
-- Si el modelo cabe en GPU de consumo.
-- Opciones de despliegue compatibles (vLLM, llama.cpp, Ollama, TGI, etc.).
-- Latencia y throughput estimados.
+- VRAM estimada: alrededor de 1,1 GB en disco y en memoria para el GGUF Q4_K_M; aproximadamente 0,89 GB para la versión zfq zq2. No se dispone de estimaciones oficiales de VRAM en ejecución.
+- Cabe sin dificultad en GPU de consumo: modelos como RTX 3060, RTX 4060, RTX 4090 o incluso gráficas integradas pueden alojar el modelo; el diseño está orientado a CPU y a teléfonos mediante wllama.
+- GPU de servidor (A100, H100): no son necesarias para un modelo de 1,7 B en 4 bits.
+- Opciones de despliegue: llama.cpp (para el GGUF), wllama (en Android/iOS), motor zfq (para el formato .zq2) y, potencialmente, cualquier runtime compatible con GGUF. Los tags indican compatibilidad con endpoints, aunque no se detallan los detalles de despliegue.
+- Latencia y throughput estimados: no disponibles en la información proporcionada.
 
 ## Comparativa con modelos similares
 
-No disponible. Al no conocerse la categoria, el tamano ni las capacidades del modelo, no es posible identificar alternativas comparables.
+| Modelo | Parámetros | Contexto | Idiomas | Licencia | Enfoque |
+|---|---|---|---|---|---|
+| Prepper's Buddy AI (este modelo) | 1,72 B | No disponible | Inglés | Apache 2.0 | Supervivencia y emergencias, ajuste LoRA sobre Qwen3-1.7B |
+| Qwen3-1.7B (modelo base) | 1,72 B | No disponible en esta ficha | Multilingüe según su model card original | Apache 2.0 | Propósito general |
+| Modelos de 1-2 B de propósito general | En torno a 1-2 B | Variable | Variable | Variable | Propósito general |
+
+No se dispone de datos de benchmarks ni de modelos comparables específicos de dominio (asistencia en emergencias) en la información proporcionada.
 
 ## Limitaciones y advertencias
 
-- Ausencia total de documentacion tecnica: la model card solo declara la licencia, por lo que no hay garantias sobre el origen de los datos, el proceso de entrenamiento ni el comportamiento del modelo.
-- Riesgo de sesgos y alucinaciones desconocido: no se han publicado evaluaciones.
-- Cero descargas y cero likes en el momento de la consulta, lo que indica que el modelo no ha sido validado por la comunidad.
-- La licencia Apache 2.0 permite uso comercial, pero sin documentacion sobre datos de entrenamiento no se puede verificar el cumplimiento de derechos de terceros.
-- Fecha de creacion inusualmente futura (diciembre de 2026) en los metadatos; conviene verificar la autenticidad del repositorio antes de utilizarlo.
-- No se recomienda su uso en producción sin una auditoria previa de los archivos del repositorio.
+- El propio autor advierte que las respuestas pueden ser incorrectas y que, ante lesiones graves, debe buscarse ayuda médica real; en caso de emergencia, recomienda llamar al 911.
+- El modelo está entrenado para responder solo a partir de las notas de guía que recibe; fuera de ese patrón (sin "Guide notes:" en el prompt) su comportamiento no está garantizado.
+- Está entrenado con fuentes estadounidenses (Ready.gov, FEMA, NWS, CDC, Cruz Roja de EE. UU.), por lo que sus recomendaciones pueden no ser aplicables a otros países.
+- Idioma limitado al inglés; no se declaran capacidades multilingües.
+- No se especifica la longitud de contexto soportada, lo que dificulta planificar escenarios con notas extensas.
+- Riesgo de alucinación presente como en cualquier modelo de 1,7 B; la app compensa con filtrado frase a frase, pero dicho filtrado no está incluido en el modelo.
+- Licencia Apache 2.0: permite uso comercial, pero conviene revisar los términos del modelo base Qwen3-1.7B y las condiciones de atribución.
+- El número de descargas (193) y la fecha de creación (diciembre de 2026) indican un proyecto muy reciente, sin validación comunitaria extensa.
+- Los tags indican "base_model:quantized:Qwen/Qwen3-1.7B", por lo que el ajuste pudo realizarse sobre una versión cuantizada del base, lo que puede afectar a la precisión final.
 
 ## Enlaces
 
-- Repositorio en Hugging Face: https://huggingface.co/individual7-la/preppers-buddy
+- Hugging Face: https://huggingface.co/individual7-la/preppers-buddy
+- Modelo base: https://huggingface.co/Qwen/Qwen3-1.7B
+- Fuentes citadas por el autor en la model card (sin URL explícita): Ready.gov, FEMA, Servicio Meteorológico Nacional de EE. UU., CDC, Cruz Roja

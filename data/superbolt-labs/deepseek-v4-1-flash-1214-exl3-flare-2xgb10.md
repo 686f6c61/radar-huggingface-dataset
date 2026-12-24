@@ -1,124 +1,107 @@
 # superbolt-labs/DeepSeek-V4.1-Flash-1214-EXL3-Flare-2xGB10
 
 ## Resumen
+DeepSeek-V4.1-Flash-1214-EXL3-Flare-2xGB10 es un paquete de inferencia precompilado de terceros publicado por superbolt-labs sobre el modelo base DeepSeek-V4.1-Flash-1214. Incluye una cuantización EXL3 de 3.05 bits por peso (bpw) para los expertos enrutados, atención, capas compartidas y torre de visión en FP8 nativo, cabezales de borrador DSpark MXFP4 y los Engrams (PLE) sin cuantizar almacenados en NVMe, por lo que no consumen VRAM.
 
-DeepSeek-V4.1-Flash-1214-EXL3-Flare-2xGB10 es un paquete de pesos precompilado y cuantizado del modelo DeepSeek-V4.1-Flash-1214, publicado por superbolt-labs. No es un modelo entrenado desde cero, sino una distribucion optimizada para un runtime concreto (Flare v0.7.5) y un hardware concreto (dos nodos NVIDIA GB10 / DGX Spark con memoria unificada de 256 GB y interconexion ConnectX-7 RoCE). El objetivo es servir el modelo completo en un cluster de dos nodos con cuantizacion EXL3 de 3,05 bits por peso en los expertos enrutados.
+Está empaquetado como núcleo de ejecución listo para servir en el formato `flare` (versión v0.7.5) y orientado específicamente a un nodo de dos NVIDIA GB10 (DGX Spark, SM121, 256 GB de memoria unificada con RoCE ConnectX-7) en paralelización tensorial TP=2. El payload completo suma aproximadamente 402,41 GiB, con unos 213,6 GiB de pesos y grafos para TP=2 y unos 188,8 GiB de Engrams en SSD. Ofrece un máximo de 1.048.576 tokens de contexto por petición, concurrencia C=8 y una caché KV nativa FP4 de 3.655.424 tokens repartidos en 3,1 GiB.
 
-La relevancia de esta publicacion reside en el empaquetado: incluye graficos CUDA precompilados, cabezas de borrador DSpark en MXFP4, torre de vision y una capa de "Engrams" (tabla de embeddings/PLE) almacenada en NVMe SSD en lugar de VRAM, lo que permite mantener un contexto maximo declarado de 1.048.576 tokens con concurrencia de 16 peticiones sobre hardware de escritorio de gama alta en lugar de centros de datos.
-
-El repositorio tiene un tamano de 0.0 GB en Hugging Face y cero descargas en el momento de la consulta; la model card describe un payload de 99 ficheros y 402,41 GiB totales, de los cuales 213,6 GiB son pesos y graficos en TP2 y 188,8 GiB corresponden a los Engrams en SSD.
+Su relevancia es operativa: permite ejecutar un modelo de gran tamaño con contexto de un millón de tokens y torre de visión activada en hardware de dos estaciones compactas, con datos medidos de velocidad de prefill (3.570 a 3.969 tok/s) y decodificación (42,1 tok/s con C=1 y 131,6 tok/s agregados con C=8 en contexto 8k). No es un modelo entrenado desde cero, sino un artefacto de despliegue con licencia MIT derivado del modelo base.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer con mezcla de expertos (MoE) segun el modelo base DeepSeek-V4.1-Flash-1214; runtime propietario Flare v0.7.5 |
-| Parametros totales | no disponible |
+| Arquitectura | Transformer de mezcla de expertos (MoE) derivado de deepseek-ai/DeepSeek-V4.1-Flash-1214, con atención nativa FP8, expertos compartidos, decodificación especulativa MTP (DSpark) y PLE/Engrams |
+| Parametros totales | no disponible (el recuento del repositorio no está verificado y no debe inferirse del tamaño de los pesos) |
 | Parametros activos | no disponible |
-| Longitud de contexto | 1.048.576 tokens por peticion (maximo declarado) |
-| Tipos de cuantizacion | EXL3-SC a 3,05 bpw en expertos enrutados; FP8 nativo en atencion, modulos compartidos y vision; MXFP4 nativo en cabezas de borrador DSpark (mtp.0..2); Engrams FP8 sin cuantizar en NVMe |
-| Idiomas soportados | no disponible |
+| Longitud de contexto | 1.048.576 tokens por petición; caché KV agregada de 3.655.424 tokens en FP4 (3,1 GiB) |
+| Tipos de cuantizacion | EXL3 3.05 bpw en expertos enrutados (EXL3-SC); FP8 nativo en atención, capas compartidas y visión; MXFP4 en cabezales de borrador MTP (mtp.0..2); Engrams en FP8 sin cuantizar en SSD; KV en FP4 nativo; etiqueta "8-bit" en metadatos |
+| Idiomas soportados | no disponibles |
 | Licencia | MIT |
-| Formato de pesos | Payload v2 del runtime Flare (99 ficheros, 402,41 GiB); no se indica safetensors ni GGUF |
-| Modelo base | deepseek-ai/DeepSeek-V4.1-Flash-1214 (y superbolt-labs/DeepSeek-V4.1-Flash-1214-EXL3) |
-| Hardware objetivo | 2x NVIDIA GB10 (SM121), 256 GB de memoria unificada, ConnectX-7 RoCE, TP=2 |
-| Concurrencia maxima | 16 peticiones simultaneas |
-| Decodificacion especulativa | DSpark con draft_tokens = 7, verificacion empaquetada adaptativa de anchura 1..8 |
-| Cache KV | 2.723.328 tokens FP4 nativos en pool |
-| Torre de vision | Incluida (texto+imagen -> texto), image_concurrency = 1, hasta 67M pixeles |
-| Almacenamiento de Engrams | NVMe SSD via io_uring, 0,0 GiB de VRAM, cache de filas de 512 MiB con prefetch |
+| Formato de pesos | safetensors (precompilado en formato de runtime `flare` v2: 99 archivos, 402,41 GiB totales) |
 
 ## Arquitectura y entrenamiento
+El artefacto es una redistribución cuantizada y optimizada del modelo base DeepSeek-V4.1-Flash-1214. La arquitectura subyacente es de mezcla de expertos con atención nativa en FP8, expertos compartidos y una torre de visión (entrada texto+imagen, salida texto, concurrencia de imagen 1 y hasta 67 millones de píxeles). La cuantización aplica EXL3-SC 3.05 bpw a los expertos enrutados, mientras que las capas de atención, las compartidas y la visión se mantienen en FP8 nativo para preservar fidelidad. La decodificación especulativa usa cabezales de borrador MTP `mtp.0..2` en MXFP4 con DSpark (`draft_tokens=7`) y verificación adaptativa con anchura 1–8.
 
-El modelo subyacente es DeepSeek-V4.1-Flash-1214, un transformer con mezcla de expertos de DeepSeek. Esta ficha no incluye detalles del entrenamiento (numero de tokens, composicion del dataset, uso de RLHF o DPO) porque la model card del repositorio cuantizado no los documenta: se limita a describir el proceso de cuantizacion y el empaquetado para el runtime.
-
-Las innovaciones tecnicas destacables de este paquete son tres. Primera, la cuantizacion EXL3-SC a 3,05 bpw aplicada solo a los expertos enrutados, manteniendo en FP8 nativo la atencion, los modulos compartidos y la torre de vision, con una perdida de calidad declarada de 0,0686 KLD medio en seis dominios y un 89,38 % de coincidencia Top-1 frente a BF16 (ruido de fondo de 0,0257). Segunda, los Engrams (tabla de embeddings/PLE) se mantienen sin cuantizar en FP8 y se sirven desde NVMe SSD mediante io_uring con una cache de 512 MiB y prefetch anticipado, de modo que no consumen VRAM. Tercera, la decodificacion especulativa DSpark usa cabezas de borrador nativas en MXFP4 (mtp.0..2) con 7 tokens de borrador y verificacion empaquetada adaptativa de anchura entre 1 y 8.
+Los Engrams (PLE, módulos de memoria/lookup periférica) se almacenan sin cuantizar en SSD NVMe con 0,0 GiB de VRAM, una caché de filas de 128 MiB y prefetch con lookahead; en la carga inicial se leen 106,8 GiB por rank en 22,1 s (4,83 GiB/s) y se suben 103 grafos CUDA con 1.728 kernels autotunelados para SM121. La procedencia de calidad se documenta en el repositorio base EXL3 mediante auditorías KLD de vocabulario completo: KLD medio de 0,0406 en 6 dominios, 0,0487 en WikiText-2 y suelo de ruido de 0,0061. No se aportan datos del entrenamiento original (tokens, composición del dataset, RLHF/DPO) en la información disponible.
 
 ## Capacidades
-
-- Generacion de texto autoregresiva con ventana de contexto de hasta 1.048.576 tokens por peticion.
-- Razonamiento y codigo heredados del modelo base DeepSeek-V4.1-Flash-1214 (no se detallan capacidades concretas en la model card).
-- Vision: entrada de texto e imagen y salida de texto, con hasta 67M pixeles por imagen y concurrencia de imagen de 1.
-- Decodificacion especulativa integrada (DSpark) para reducir latencia en generacion.
-- Servicio concurrente de hasta 16 peticiones con cache de prefijos en memoria (`--kv-cache-limit memory`).
-- Ejecucion distribuida en dos nodos con tensor parallelism (TP=2) sobre RoCE.
-- No se documenta soporte de tool calling, function calling, modo thinking ni capacidades de audio en la informacion disponible.
+- Generación de texto en contexto de hasta 1.048.576 tokens por petición, con prefill por bloques (`prefill_chunk = 2048`).
+- Capacidades de visión: entrada texto+imagen con hasta 67 millones de píxeles y concurrencia de imagen 1 configurada.
+- Servicio concurrente: hasta 8 peticiones simultáneas (C=8) con caché KV nativa FP4 autogestionada (límite de memoria).
+- Decodificación especulativa de baja latencia mediante DSpark con cabezales MTP y verificación adaptativa.
+- Razonamiento y generación de código: capacidades heredadas del modelo base DeepSeek-V4.1-Flash-1214 (no detalladas en la información proporcionada).
+- Memoria externa escalable mediante Engrams en NVMe con caché y prefetch dirigido a SSD.
+- Soporte de tool calling y modo de razonamiento explícito (etiquetas think): no disponible en la información proporcionada.
+- Idiomas: no disponibles en la información proporcionada.
 
 ## Casos de uso
-
-- Analisis de documentos extensos: con 1.048.576 tokens de contexto, el modelo puede ingerir libros tecnicos completos, expedientes o bases de codigo enteras en una sola peticion, evitando tecnicas de chunking y recuperacion.
-- Asistente de codigo sobre repositorios grandes: la ventana de un millon de tokens permite cargar varios modulos y ficheros de configuracion simultaneamente para tareas de refactorizacion o revision, siempre que el runtime Flare exponga una API compatible con OpenAI (`--served-model-name` y puerto 18088 en el ejemplo de la model card).
-- Procesamiento de imagenes tecnicas: la torre de vision incluida admite diagramas, capturas de pantalla o planos de hasta 67M pixeles, util para extraer texto de documentacion escaneada o describir figuras en informes.
-- Despliegue on-premise en dos nodos DGX Spark: equipos de 2x GB10 con 256 GB de memoria unificada pueden servir el modelo sin GPU de centro de datos, usando los graficos CUDA precompilados (108 grafos, 1.606 kernels) para arrancar en 21,9 s desde NVMe.
-- Servicio multiusuario de baja concurrencia: con C=16 y 194,6 tok/s agregados en contexto corto, es adecuado para un equipo pequeno de desarrollo o investigacion que comparta un cluster de dos nodos.
-- Evaluacion de tecnicas de cuantizacion: el repositorio sirve como referencia reproducible de EXL3 a 3,05 bpw con metricas KLD por dominio, util para investigadores que comparen esquemas de compresion.
-- Prototipado de agentes con contexto largo: la combinacion de contexto de un millon de tokens y cache KV de 2,7M tokens en pool permite mantener el historial completo de una sesion de agente sin truncar.
+- Servicio de asistencia con contexto extenso: el modelo admite hasta 1.048.576 tokens por petición y una caché KV agregada de 3,66 M tokens, adecuado para mantener hilos largos de conversación, documentación de usuario y escucha acumulada por sesión con hasta 8 usuarios concurrentes.
+- Análisis de repositorios y documentos en bloque: el prefill de 128k tokens completa 3.969 tok/s (TTFT de 32,38 s), lo que permite procesar grandes volúmenes textuales o código de forma interactiva sin truncamientos severos.
+- Tareas multimodales con imágenes: la torre de visión activada (hasta 67 M de píxeles) sirve para extraer información de capturas, planos o documentos escaneados junto a texto, con imagen de una en una concurrencia.
+- Almacenamiento y recuperación de memoria a largo plazo: los Engrams en SSD evitan ocupar VRAM y mantienen datos persistentes de contexto o conocimiento estructurado junto a la generación, útil para agentes con memoria acumulada.
+- Despliegue privado en dos estaciones compactas (DGX Spark con GB10 emparejadas): el paquete está optimizado para TP=2 sobre ConnectX-7 RoCE con kernels SM121 autotunelados, lo que reduce la dependencia de centros de datos con GPUs A100/H100.
+- Generación asistida por lotes o servicios pequeños: con C=8 se alcanzan 125,8 tok/s agregados en contexto corto (15,7 tok/s por usuario) y 131,6 tok/s en 8k, suficiente para un piloto departamental o backend de pruebas.
+- Pruebas de razonamiento sobre el modelo base: al derivar de DeepSeek-V4.1-Flash-1214, sirve para evaluar calidad EXL3 3.05 bpw con las auditorías KLD proporcionadas antes de pasar a producción.
 
 ## Benchmarks y rendimiento
+No se han publicado resultados de benchmarks de tareas en la información disponible. Se incluyen las mediciones de rendimiento de servicio (prefill y decodificación) reportadas por el autor para 2× NVIDIA GB10 con `flare v0.7.5`, C=8 SM121 autotunelado, DSpark `draft_tokens=7`, visión activada y Engrams en SSD.
 
-No se han publicado resultados de benchmarks de calidad (MMLU, HumanEval, GSM8K u otros) en la informacion disponible. La model card solo aporta metricas de fidelidad de cuantizacion y de rendimiento del runtime.
+Prefill:
 
-Metricas de fidelidad de cuantizacion:
+| Contexto | Tokens de prompt | TTFT | Velocidad prefill (C=8) | Mejora frente a C=16 sin autotunelar |
+|---|---:|---:|---:|---:|
+| 8k | 8.191 | 2,29 s | 3.570 tok/s | +4,8% |
+| 32k | 32.254 | 8,40 s | 3.839 tok/s | +2,2% |
+| 64k | 64.355 | 16,72 s | 3.849 tok/s | +7,7% |
+| 128k | 128.520 | 32,38 s | 3.969 tok/s | +0,7% |
 
-| Metrica | Valor |
-|---|---|
-| KLD medio en 6 dominios | 0,0686 |
-| Coincidencia Top-1 frente a BF16 | 89,38 % |
-| Ruido de fondo | 0,0257 |
+Decodificación agregada sostenida:
 
-Rendimiento de prefill medido en 2x GB10 con Flare v0.7.5:
+| Contexto | C=1 | C=2 | C=4 | C=8 |
+|---|---:|---:|---:|---:|
+| 0 (corto) | 42,1 tok/s | 66,3 tok/s | 89,2 tok/s | 125,8 tok/s |
+| 8k | 41,7 tok/s | 62,1 tok/s | 85,1 tok/s | 131,6 tok/s |
+| 32k | 39,6 tok/s | 63,8 tok/s | 93,8 tok/s | 118,3 tok/s |
 
-| Contexto | Tokens de prompt | TTFT | Velocidad de prefill |
-|---|---:|---:|---:|
-| 8k | 8.189 | 2,40 s | 3.405 tok/s |
-| 32k | 32.254 | 8,58 s | 3.757 tok/s |
-| 64k | 64.353 | 18,01 s | 3.574 tok/s |
-| 128k | 128.520 | 32,59 s | 3.943 tok/s |
-
-Rendimiento de decode agregado sostenido (tok/s):
-
-| Contexto | C=1 | C=2 | C=4 | C=8 | C=16 |
-|---|---:|---:|---:|---:|---:|
-| 0 (corto) | 41,7 | 65,5 (32,8/u) | 95,8 (24,0/u) | 136,0 (17,0/u) | 194,6 (12,2/u) |
-| 8k | 41,3 | 63,0 (31,5/u) | 97,4 (24,4/u) | 134,0 (16,8/u) | 199,4 (12,5/u) |
-| 32k | 45,2 | 58,3 (29,2/u) | 92,8 (23,2/u) | 126,3 (15,8/u) | 186,8 (11,7/u) |
+Otras medias documentadas: carga de pesos desde NVMe de 106,8 GiB por rank en 22,1 s (4,83 GiB/s), subida de 103 grafos CUDA con 1.728 kernels SM121 en 1,5 s y dos enlaces RoCE directos por par (`rocep1s0f0`, `roceP2p1s0f0`). Auditorías KLD del repositorio base EXL3: 0,0406 de media en 6 dominios, 0,0487 en WikiText-2 y ruido de 0,0061.
 
 ## Requisitos de hardware
-
-- VRAM: 213,6 GiB de pesos y graficos repartidos en TP2 (106,8 GiB por rank), mas 188,8 GiB de Engrams en NVMe SSD (0,0 GiB de VRAM). El total del payload es de 402,41 GiB.
-- GPU recomendadas: 2x NVIDIA GB10 (SM121, DGX Spark), cada una con 128 GB de memoria unificada (256 GB totales) e interconexion ConnectX-7 RoCE con dos rails directos por peer (200GbE).
-- No cabe en GPU de consumo convencionales (RTX 4090, 24 GB) ni en una unica GB10: la model card especifica TP=2 obligatorio.
-- Opciones de despliegue: exclusivamente el runtime Flare v0.7.5 (`flare run`), con rango 0 como head y rango 1 como worker, verificacion de pesos y claves de publisher. No se mencionan vLLM, llama.cpp, Ollama ni TGI.
-- Latencia y throughput: TTFT de 2,40 s con 8k de contexto y 32,59 s con 128k; decode de 41,7 tok/s con un usuario y 194,6 tok/s agregados con 16 usuarios en contexto corto.
-- Arranque: carga de 106,8 GiB por rank desde NVMe en 21,9 s (4,88 GiB/s); subida de 108 grafos CUDA (1.606 kernels) en 1,4 s.
-- Almacenamiento: se requiere NVMe SSD para los Engrams y para la carga inicial de pesos.
+- Objetivo principal: 2× NVIDIA GB10 (DGX Spark, SM121) con 256 GB de memoria unificada y ConnectX-7 RoCE en configuración TP=2; el payload completo suma 402,41 GiB (213,6 GiB de pesos y grafos para TP=2 más 188,8 GiB de Engrams en SSD).
+- VRAM efectiva de pesos: 106,8 GiB por rank según la medición de carga, complementada por almacenamiento SSD obligatorio para Engrams (0,0 GiB de VRAM).
+- Memoria de trabajo: caché KV nativa FP4 de 3,1 GiB para 3.655.424 tokens; caché de filas de Engrams de 128 MiB y prefetch.
+- GPU de consumo (RTX 4090 y similares): no soportado en la configuración documentada; se requiere el conjunto dual GB10 con SM121 y RoCE.
+- Opciones de despliegue: runtime `flare v0.7.5` (`gb10-tp2-cluster`, SM121) con grafos CUDA precompilados y autotune; no se documentan vLLM, llama.cpp, Ollama ni TGI para este paquete.
+- Latencia y throughput: TTFT de 2,29 s a 32,38 s según contexto (8k–128k); throughput de prefill de 3.570 a 3.969 tok/s; decodificación de 42,1 tok/s (C=1, corto) hasta 131,6 tok/s agregados (C=8, 8k).
 
 ## Comparativa con modelos similares
 
-No se dispone de datos comparativos con otros modelos en la informacion proporcionada. Como referencia estructural, el paquete es un artefacto de despliegue especifico para 2x GB10 y Flare v0.7.5, por lo que sus alternativas naturales serian otras cuantizaciones del mismo modelo base (por ejemplo, superbolt-labs/DeepSeek-V4.1-Flash-1214-EXL3 sin el empaquetado Flare) o despliegues del modelo base sin cuantizar, pero no se aportan cifras de parametros, contexto ni rendimiento de esos artefactos.
-
-| Modelo | Parametros | Contexto | Rendimiento | Licencia | Disponibilidad |
+| Modelo | Parámetros | Contexto | Rendimiento documentado | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| DeepSeek-V4.1-Flash-1214-EXL3-Flare-2xGB10 | no disponible | 1.048.576 tokens | 41,7 tok/s C=1; 194,6 tok/s C=16 | MIT | Repo Hugging Face, 0 descargas |
-| DeepSeek-V4.1-Flash-1214-EXL3 | no disponible | no disponible | no disponible | MIT | Repo Hugging Face |
-| deepseek-ai/DeepSeek-V4.1-Flash-1214 | no disponible | no disponible | no disponible | no disponible | Modelo base referenciado |
+| superbolt-labs/DeepSeek-V4.1-Flash-1214-EXL3-Flare-2xGB10 (este) | no disponible (base DeepSeek-V4.1-Flash-1214) | 1.048.576 tokens/petición | Prefill 3.570–3.969 tok/s; decodificación 42,1–131,6 tok/s en 2×GB10 | MIT | Repositorio HF, solo 1 like y 0 descargas a la fecha; requiere `flare` y dual GB10 |
+| superbolt-labs/DeepSeek-V4.1-Flash-1214-EXL3 | no disponible | no disponible | KLD medio 0,0406 (6 dominios), 0,0487 (WikiText-2) | MIT | Repositorio HF citado como base |
+| deepseek-ai/DeepSeek-V4.1-Flash-1214 | no disponible | no disponible | no disponible | no disponible | Modelo base citado en metadatos |
+
+No hay en la información proporcionada datos comparables de terceros (por ejemplo, variantes GGUF o cuantizaciones alternativas del mismo modelo) que permitan una comparación de rendimiento homogénea.
 
 ## Limitaciones y advertencias
-
-- Dependencia total del runtime Flare v0.7.5 y del hardware 2x GB10: no hay instrucciones ni formato compatible con vLLM, llama.cpp, Ollama o TGI, lo que limita su portabilidad.
-- La cuantizacion EXL3 a 3,05 bpw introduce una perdida medible de calidad (0,0686 KLD medio, 89,38 % Top-1 frente a BF16); en tareas sensibles a la precision conviene validar frente al modelo base.
-- Los Engrams residen en NVMe: el rendimiento depende de la velocidad y latencia del SSD y de la cache de 512 MiB; cargas de trabajo con acceso aleatorio intensivo a la tabla de embeddings pueden degradarse.
-- El repositorio muestra 0 descargas y 0 likes en el momento de la consulta, y el tamano declarado en Hugging Face es de 0.0 GB frente a los 402,41 GiB descritos en la model card: conviene verificar la integridad del payload antes de desplegar.
-- La model card incluye el uso de `--dangerously-accept-publisher local-development` y `--dangerously-approve-key`, lo que implica confiar en una clave de publisher; en produccion debe sustituirse por verificacion con claves propias.
-- La concurrencia de imagen esta limitada a 1 (`image_concurrency = 1`), por lo que cargas con muchas imagenes simultaneas se serializan.
-- No se documentan idiomas soportados, sesgos conocidos ni tasas de alucinacion; al ser un modelo de la familia DeepSeek, la evaluacion de sesgos y alucinaciones debe hacerse de forma independiente antes de uso en produccion.
-- La licencia MIT del repositorio cubre el artefacto cuantizado, pero las condiciones del modelo base DeepSeek-V4.1-Flash-1214 deben verificarse por separado en su repositorio de origen.
-- El contexto maximo de 1.048.576 tokens es una capacidad declarada del runtime; el rendimiento real con prompts cercanos al limite no se reporta (las mediciones llegan hasta 128k).
+- Es un paquete de terceros, no oficial de DeepSeek: la cuantización EXL3 de 3.05 bpw introduce pérdida de precisión frente al modelo base; el autor publica auditorías KLD pero no evaluaciones de tareas que cuantifiquen el impacto en razonamiento, código o matemáticas.
+- Idoneidad de hardware muy estrecha: está compilado y autotunelado para SM121 (GB10), TP=2 y RoCE ConnectX-7; no se documenta compatibilidad con A100, H100, RTX ni con despliegues estándar en vLLM o llama.cpp.
+- Dependencia de SSD NVMe para los Engrams: el rendimiento y la corrección dependen de la caché de filas (128 MiB) y del prefetch; discos lentos o saturados pueden degradar la latencia.
+- El tamaño del repositorio (432,1 GB) y la necesidad de dos nodos GB10 limitan su uso a infraestructura específica; no cabe en GPU de consumo.
+- Sesgos, riesgos de alucinación y comportamiento multilingüe del modelo base no están documentados en la información disponible; no se puede evaluar su calidad fuera de las pruebas KLD y de velocidad.
+- Contexto y concurrencia están limitados por la caché KV configurada (3,66 M tokens en 3,1 GiB); con 1.048.576 tokens por petición, una sola solicitud de contexto máximo consume más de un cuarto de la caché agregada.
+- Licencia MIT declarada por el autor en el paquete y en el modelo base de su propiedad, pero la licencia del modelo DeepSeek-V4.1-Flash-1214 original no figura en la información disponible; conviene verificar condiciones de uso comercial y redistribución del base antes de producción.
+- Repositorio con escasa tracción (0 descargas, 1 like, creado en diciembre de 2026): no hay histórico de mantenimiento ni soporte comunitario documentado.
+- No se documentan soporte de tool calling, modo de razonamiento explícito (etiquetas think), cuantizaciones alternativas ni idiomas soportados.
 
 ## Enlaces
-
-- Repositorio Hugging Face: https://huggingface.co/superbolt-labs/DeepSeek-V4.1-Flash-1214-EXL3-Flare-2xGB10
-- Repositorio de cuantizacion base: https://huggingface.co/superbolt-labs/DeepSeek-V4.1-Flash-1214-EXL3
-- Modelo base: https://huggingface.co/deepseek-ai/DeepSeek-V4.1-Flash-1214
-- Diagrama de arquitectura y precision: https://huggingface.co/superbolt-labs/DeepSeek-V4.1-Flash-1214-EXL3-Flare-2xGB10/resolve/main/assets/precision_architecture.png
-- Diagrama de KLD por dominio: https://huggingface.co/superbolt-labs/DeepSeek-V4.1-Flash-1214-EXL3-Flare-2xGB10/resolve/main/assets/per_domain_kld.png
+- Repositorio HF (paquete dual GB10): https://huggingface.co/superbolt-labs/DeepSeek-V4.1-Flash-1214-EXL3-Flare-2xGB10
+- Repositorio base cuantizado EXL3: https://huggingface.co/superbolt-labs/DeepSeek-V4.1-Flash-1214-EXL3
+- Modelo base DeepSeek-V4.1-Flash-1214: https://huggingface.co/deepseek-ai/DeepSeek-V4.1-Flash-1214
+- Recursos gráficos referenciados en la model card (activados por el autor):
+  - https://huggingface.co/superbolt-labs/DeepSeek-V4.1-Flash-1214-EXL3-Flare-2xGB10/resolve/main/assets/precision_architecture.png
+  - https://huggingface.co/superbolt-labs/DeepSeek-V4.1-Flash-1214-EXL3-Flare-2xGB10/resolve/main/assets/kld_verification.png
+  - https://huggingface.co/superbolt-labs/DeepSeek-V4.1-Flash-1214-EXL3-Flare-2xGB10/resolve/main/assets/per_domain_kld.png
+  - https://huggingface.co/superbolt-labs/DeepSeek-V4.1-Flash-1214-EXL3-Flare-2xGB10/resolve/main/assets/hardware_kv_fit.png
+  - https://huggingface.co/superbolt-labs/DeepSeek-V4.1-Flash-1214-EXL3-Flare-2xGB10/resolve/main/assets/DeepSeek-V4.1-Flash-1214-flare_speed_2xgb10_light.png

@@ -2,96 +2,116 @@
 
 ## Resumen
 
-IDS-OCR v1.1 (1221) es un modelo de visión y lenguaje desarrollado por Kushim-Jiang que actúa como lector abierto de glifos chinos: dada una imagen de un carácter, genera una secuencia de descripción ideográfica (IDS) en lugar de clasificarlo contra un inventario fijo de caracteres. Esta aproximación permite describir glifos que no tienen punto de código Unicode asignado, lo que resulta relevante para la investigación filológica, la digitalización de textos antiguos y el tratamiento de caracteres raros o variantes.
+IDS-OCR v1.1 (1223) es un modelo de vision-encoder-decoder desarrollado por Kushim-Jiang que convierte imagenes de glifos chinos individuales en secuencias de descripcion ideografica (IDS, ideographic description sequences). A diferencia de un OCR clasico, no devuelve directamente el caracter Unicode, sino una representacion recursiva que describe la composicion del glifo (operadores, caracteres componente y programas de trazos), lo que permite reconocimiento de vocabulario abierto incluso para caracteres raros o no vistos en el entrenamiento.
 
-El modelo combina un codificador ViT-S/16 inicializado con ImageNet-21k y un decodificador Transformer de 3 capas con anchura 256 y 8 cabezas, sumando aproximadamente 30,5 millones de parámetros. La entrada es una imagen de glifo en escala de grises de 224 × 224 píxeles y la salida es una IDS recursiva a nivel de carácter, generada mediante búsqueda por haz con restricciones gramaticales.
+La arquitectura combina un encoder ViT-S/16 inicializado con ImageNet-21k y un decoder Transformer de 3 capas con anchura 256 y 8 cabezas, con un total de aproximadamente 30,5 millones de parametros. La entrada es una imagen en escala de grises de 224x224 pixeles y la salida se decodifica mediante busqueda por haces (beam search) restringida por gramatica con beam 5, sobre un vocabulario de 10.752 tokens.
 
-La versión actual (v1.1, 1221, publicada el 21 de diciembre de 2026) mejora la versión anterior del 20 de diciembre, especialmente en caracteres no codificados, pasando de 0,6638 a 0,7048 en evaluación sin TTA y de 0,6954 a 0,7300 con TTA morfológica sobre las primeras 20.000 entradas de Hanzihai.
+La version 1223 es un "weight soup" al 90/10 entre un especialista en escritura manuscrita (`joint_all3_e2`) y el modelo general limpio v6 (`v1.1-1222`). Es relevante porque aborda un problema practico de digitalizacion de patrimonio documental chino: reconocer glifos manuscritos y poco frecuentes sin necesidad de un clasificador cerrado sobre un conjunto fijo de caracteres.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | ViT-S/16 (inicializado con ImageNet-21k) + decodificador Transformer de 3 capas, anchura 256, 8 cabezas |
-| Parametros totales | ~30,5 M (30.532.486 según metadatos del Hub) |
+| Arquitectura | ViT-S/16 encoder (inicializacion ImageNet-21k) + decoder Transformer de 3 capas, anchura 256, 8 cabezas |
+| Parametros totales | ~30,5 M (30.532.486 segun metadatos del Hub) |
 | Parametros activos | no disponible (no es MoE) |
-| Longitud de contexto | no disponible (secuencia máxima de decodificación: 96 tokens en el ejemplo de uso) |
+| Longitud de contexto | no disponible (max_seq_len definido en config.json, valor no publicado en la model card) |
 | Tipos de cuantizacion | no disponible |
 | Idiomas soportados | zh (chino) |
 | Licencia | Apache-2.0 |
-| Formato de pesos | safetensors (model.safetensors), librería PyTorch |
+| Formato de pesos | safetensors (libreria pytorch) |
+
+Otros datos tecnicos: entrada de 224x224 en escala de grises (un glifo por imagen), vocabulario de 10.752 tokens (operadores, caracteres componente, programas de trazos `#(...)` y parametros de parentesis), salida IDS recursiva a nivel de caracter, decodificacion con beam search restringido por gramatica (beam 5). Tamano del repositorio: 1,0 GB.
 
 ## Arquitectura y entrenamiento
 
-El modelo sigue una arquitectura de codificador-decodificador de visión: un ViT-S/16 con inicialización ImageNet-21k procesa la imagen del glifo y un decodificador Transformer de 3 capas (anchura 256, 8 cabezas) genera la secuencia IDS token a token. El vocabulario tiene 10.752 tokens e incluye operadores estructurales, caracteres componentes, programas de trazos con la forma `#(...)` y parámetros de paréntesis. La decodificación publicada utiliza búsqueda por haz con restricciones gramaticales (beam 5), con opción de TTA a 4 escalas y vistas de adelgazamiento de tinta (`erode`, `erode2`).
+El modelo sigue un esquema vision-encoder-decoder. El encoder es un ViT-S/16 con inicializacion desde ImageNet-21k, que procesa un unico glifo de 224x224 en escala de grises. El decoder es un Transformer de 3 capas con anchura 256 y 8 cabezas que genera la secuencia IDS token a token. La decodificacion en produccion usa busqueda por haces restringida por gramatica (beam 5) implementada en `tools/ws2024.py`; la funcion `model.generate` del codigo de ejemplo es solo una prueba de humo.
 
-El entrenamiento se realizó con tablas de códigos Unicode (desde Basic hasta Ext J), tablas de glifos de yedict y escaneos de libros, composiciones estructurales sintéticas y pseudoetiquetas filtradas por trazos procedentes de entradas de Hanzihai a partir de las primeras 20.000. Las mejoras de la versión 1221 provienen de tres cambios: repetir 50 veces las 1.242 filas no codificadas de Hanzihai durante el ajuste fino, añadir pseudoetiquetas filtradas por total de trazos y acuerdo entre modelos para 31.497 escaneos sin etiquetar, y añadir dos vistas morfológicas (`MaxFilter(3)` y `MaxFilter(5)`) a la TTA de 4 escalas.
+El entrenamiento combina 1.022.196 filas de escritura manuscrita de un solo caracter procedentes de CASIA-HWDB 1.0/1.1/1.2 (60 chunks de entrenamiento en 1.0 con 465.277 filas y 3.866 caracteres; 16 chunks en 1.1 con 343.050 filas y 3.755 caracteres; 9 chunks en 1.2 con 213.869 filas y 3.490 caracteres) con datos generales de replay y Hanzihai 20k x5. La mezcla conjunta alcanza 2.468.329 filas, con un 41,4% de escritura manuscrita. Las imagenes de CASIA se invirtieron (tinta blanca sobre fondo negro) y se rellenaron a cuadrado por el lado mayor antes del redimensionado a 224x224. No se usaron WS2024 ni Novel-IDS en el entrenamiento.
+
+La release v1.1-1223 es una mezcla de pesos 90/10 entre `joint_all3_e2` (modelo de replay conjunto entrenado una segunda epoca desde el especialista manuscrito) y el modelo general limpio v6 (`v1.1-1222`). Existe ademas una etiqueta `v1.1-1223-hand` con el especialista puro. No se menciona en la informacion disponible el uso de RLHF, DPO ni tecnicas de decodificacion especulativa.
 
 ## Capacidades
 
-- Lectura de glifos chinos y generación de secuencias de descripción ideográfica (IDS) recursivas a nivel de carácter.
-- Descripción de caracteres sin punto de código Unicode, gracias al enfoque de vocabulario abierto basado en operadores estructurales y componentes.
-- Generación de programas de trazos mediante tokens `#(...)`.
-- Decodificación con búsqueda por haz restringida por gramática (beam 5) para garantizar salidas sintácticamente válidas.
-- Soporte de TTA a múltiples escalas (0,8, 0,85, 0,9, 0,95) y vistas morfológicas de adelgazamiento de tinta.
-- Procesamiento de imágenes de glifos en escala de grises de 224 × 224 píxeles.
-- No dispone de tool calling, function calling, capacidades de agente ni razonamiento multi-paso.
-- Capacidad multilingüe limitada al chino (zh).
+- Reconocimiento de glifos chinos individuales a partir de imagenes en escala de grises de 224x224.
+- Generacion de secuencias IDS recursivas a nivel de caracter, en lugar de clasificacion cerrada sobre un conjunto fijo de caracteres.
+- Vocabulario abierto: al predecir la descripcion estructural del glifo, puede representar caracteres poco frecuentes o no vistos durante el entrenamiento (referencia de vocabulario abierto: 0,5571 top-1 en J1 test1, entrenado solo con CASIA 1.1 train).
+- Reconocimiento de escritura manuscrita ademas de texto impreso, con un componente especifico de senal manuscrita en esta release.
+- Decodificacion restringida por gramatica con beam search (beam 5).
+- Soporte de tool calling / function calling: no disponible.
+- Soporte de agentes y razonamiento multi-paso: no disponible.
+- Capacidades multilingues: solo chino (zh).
+- Capacidades especiales: no se documentan modos de pensamiento, vision general, audio ni otras modalidades fuera del reconocimiento de glifos.
 
 ## Casos de uso
 
-- Digitalización de textos antiguos y escaneos de libros: el modelo puede procesar glifos extraídos de escaneos y generar su IDS para catalogación, búsqueda o posterior transcripción, aprovechando su entrenamiento específico con escaneos de libros y tablas de glifos.
-- Investigación filológica sobre variantes y caracteres raros: al describir la estructura del glifo en lugar de clasificarlo contra un inventario cerrado, permite documentar caracteres sin punto de código Unicode o variantes regionales.
-- Construcción de bases de datos de glifos: la salida IDS es una representación estructurada y comparable que puede indexarse, agruparse por componentes o usarse para detectar duplicados estructurales.
-- Análisis de componentes y trazos para estudios paleográficos: los tokens de operadores estructurales y programas de trazos permiten analizar la composición interna de cada carácter.
-- Sistemas de OCR para chino con vocabulario abierto: integrado en un pipeline de reconocimiento, puede complementar clasificadores cerrados cuando el texto contiene caracteres fuera del inventario habitual.
-- Evaluación y benchmarking de representaciones IDS: el modelo y sus herramientas de evaluación (`tools/ws2024.py`, `tools/eval_vs.py`) sirven como referencia para comparar enfoques de descripción estructural de glifos.
+- Digitalizacion de manuscritos chinos historicos: el modelo procesa glifos manuscritos de CASIA-HWDB con un 0,8027 de top-1 en el chunk 1 del test de CASIA 1.1, lo que permite transcribir documentos academicos o de archivo caracter a caracter antes de aplicar un mapeo IDS a Unicode.
+- Reconocimiento de caracteres raros o fuera de vocabulario: al emitir IDS en lugar de un indice de clase cerrado, permite identificar glifos de extensiones Unicode poco frecuentes (Ext J: 0,9476 en `vs_char` y 0,7326 en `vs_ids`) que un OCR clasico no cubriria.
+- Indexacion y busqueda de corpus documentales: la salida IDS es una representacion estructural normalizable, util para indexar glifos por componentes y construir buscadores sobre colecciones de documentos escaneados.
+- Construccion de datasets de entrenamiento para OCR: el modelo puede etiquetar automaticamente glifos recortados de paginas escaneadas, generando pares imagen-IDS que alimenten modelos posteriores.
+- Analisis paleografico y de variantes de escritura: la representacion IDS recursiva permite comparar la estructura de componentes entre variantes de un mismo caracter en estudios de evolucion de la escritura.
+- Validacion en pipelines de digitalizacion masiva: con 30,5 M de parametros y entrada de 224x224, la inferencia es ligera y puede ejecutarse por lotes en GPU de consumo para procesar miles de glifos recortados por hora.
+- Integracion en herramientas de edicion de texto chino: dado un glifo dibujado o capturado, devolver su IDS para busqueda o insercion en editores especializados.
 
 ## Benchmarks y rendimiento
 
-Evaluación sobre las primeras 20.000 entradas de Hanzihai (holdout a nivel de fila, forma normal sin contexto):
+Metricas principales: top-1 tras el normalizador determinista de equivalencia IDS.
 
-| Configuracion | Overall | Encoded | Unencoded |
-|---|---:|---:|---:|
-| plain (beam 5) | 0,8330 | 0,9798 | 0,7048 |
-| base 4-scale TTA + `len-alpha 2.5` | 0,8427 | 0,9770 | 0,7253 |
-| 4-scale TTA + vistas `erode`/`erode2` | 0,8441 | 0,9748 | 0,7300 |
+### General
 
-Mejoras respecto a la versión v1.1 del 20 de diciembre (`full2_synth`): unencoded 0,6638 → 0,7048 en modo plain y 0,6954 → 0,7300 con TTA. En el subconjunto común de 16k, el resultado TTA unencoded es 0,7239; GlyphStudio obtiene 0,7859 bajo el mismo juez de equivalencia, por lo que persiste una brecha.
+| Benchmark | Metrica | v1.1-1222 (clean v6) | v1.1-1223 | Delta |
+|---|---|---:|---:|---:|
+| Hanzihai 20k | overall | 0,8458 | 0,8603 | +1,45 |
+| Hanzihai 20k | any@5 | 0,9157 | 0,9289 | +1,32 |
+| WS2024 | `vs_ids` top-1 | 0,9482 | 0,9401 | -0,81 |
+| WS2024 | any@5 | 0,9700 | 0,9690 | -0,10 |
+| Ext J | `vs_char` | 0,9544 | 0,9476 | -0,68 |
+| Ext J | `vs_ids` | 0,7371 | 0,7326 | -0,45 |
 
-Versión v1.0 (`vitnest2`, modelo a nivel de trazo con 380 tokens): holdout de Extension J con 0,9344 `vs_char` y 0,8883 `vs_ids` (no comparable con v1.1, ya que Extension J está en el inventario de entrenamiento de v1.1).
+### Escritura manuscrita
+
+| Dataset | Metrica | v1.1-1223 | v1.1-1223-hand (especialista) |
+|---|---|---:|---:|
+| CASIA 1.1 test chunk1 (7.756) | `vs_ids` top-1 | 0,8027 | 0,8235 |
+| CASIA 1.1 test chunk1 | any@5 | 0,9234 | 0,9346 |
+| CASIA 1.1 test chunk2 (7.755) | `vs_ids` top-1 | 0,6753 | 0,7123 |
+| CASIA 1.1 test chunk2 | any@5 | 0,8375 | 0,8647 |
+| Open-vocabulary J1 (solo 1.1 train), test1 | `vs_ids` top-1 | 0,5571 | no disponible |
+
+Datos adicionales de la version `v1.1-1223-hand`: Hanzihai 0,8619, WS2024 0,9380, Ext J 0,9432/0,7289. La brecha entre test1 y test2 es real (test2 es mas dificil). En el modelo J1 de vocabulario abierto, entrenado solo con CASIA 1.1 train, solo 15 de 3.755 caracteres de test se solapan; 0,5571 es la referencia actual de clases no vistas.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible de forma explícita; con ~30,5 M de parámetros en precisión completa (float32) el peso ocupa aproximadamente 122 MB, por lo que la inferencia cabe holgadamente en cualquier GPU con al menos 1-2 GB de VRAM libre.
-- GPU recomendadas: cualquier GPU moderna con soporte CUDA; el modelo es lo suficientemente pequeño para ejecutarse en GPUs de consumo como RTX 3060, RTX 4060 o superiores, así como en A100, H100 o L4 para despliegues por lotes.
-- Cabe en GPU de consumo: sí, con margen amplio.
-- Opciones de despliegue: el modelo se distribuye como pesos safetensors con código PyTorch propio (clases `IDSOCRModel`, `IDSTokenizer`); no se mencionan integraciones con vLLM, llama.cpp, Ollama o TGI.
-- Latencia y throughput estimados: no disponibles. El ejemplo de uso decodifica con `max_len=96` y la evaluación publicada usa `--batch 16` con beam 5 y TTA a 4 escalas.
+- VRAM estimada para inferencia: no disponible de forma explicita; con ~30,5 M de parametros en precision completa (fp32) los pesos ocupan aproximadamente 122 MB, y en fp16 unos 61 MB, a lo que se suma el estado de activaciones y los haces de decodificacion (beam 5).
+- GPU recomendadas: no se especifican en la model card; por tamano, cualquier GPU con al menos 1-2 GB de VRAM libre es suficiente.
+- Cabe en GPU de consumo: si, en cualquier GPU consumer moderna (por ejemplo RTX 3060, RTX 4090) e incluso en CPU para lotes pequenos.
+- Opciones de despliegue: la model card solo documenta carga directa con PyTorch y `safetensors` (`load_file` + `IDSOCRModel` + `IDSTokenizer`). No se mencionan vLLM, llama.cpp, Ollama ni TGI; el modelo no es un LLM de texto y su decodificacion con gramatica se implementa en `tools/ws2024.py`.
+- Latencia y throughput estimados: no disponibles en la informacion proporcionada.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Enfoque | Licencia | Disponibilidad |
-|---|---|---|---|---|---|
-| IDS-OCR v1.1 (1221) | ~30,5 M | no disponible | IDS de vocabulario abierto | Apache-2.0 | Hugging Face y GitHub |
-| IDS-OCR v1.0 (`vitnest2`) | no disponible | no disponible | IDS a nivel de trazo (380 tokens) | Apache-2.0 | Tag `v1.0` en el mismo repo |
-| GlyphStudio | no disponible | no disponible | Clasificación/descripción de glifos | no disponible | Referenciado en la model card (0,7859 en el subconjunto común de 16k) |
+No se han publicado en la informacion disponible comparativas con modelos externos. Las unicas comparaciones documentadas son internas entre variantes del propio modelo:
 
-No se dispone de datos de parámetros, contexto ni licencia de GlyphStudio en la información proporcionada.
+| Variante | Enfoque | Hanzihai 20k | WS2024 `vs_ids` | Ext J `vs_ids` | CASIA 1.1 test1 / test2 | Licencia |
+|---|---|---:|---:|---:|---:|---|
+| v1.1-1223 | 90% joint_all3_e2 + 10% clean v6 | 0,8603 | 0,9401 | 0,7326 | 0,8027 / 0,6753 | Apache-2.0 |
+| v1.1-1223-hand | especialista manuscrito puro | 0,8619 | 0,9380 | 0,7289 | 0,8235 / 0,7123 | Apache-2.0 |
+| v1.1-1222 | clean v6 general | 0,8458 | 0,9482 | 0,7371 | no disponible | Apache-2.0 |
 
 ## Limitaciones y advertencias
 
-- Hanzihai 20k es un holdout a nivel de fila: las primeras 20.000 entradas se excluyeron del entrenamiento y del pseudoetiquetado, pero los mismos caracteres pueden aparecer en otros libros o tablas de códigos. Además, el conjunto se usó para seleccionar modelo y TTA, por lo que los números deben tratarse como resultados de desarrollo y no como benchmark externo intacto.
-- Las pseudoetiquetas son ruidosas: el nivel de alta confianza tiene aproximadamente un 90 % de precisión en caracteres no codificados sobre el conjunto de test; el nivel extra de menor precisión se usa solo como cobertura adicional.
-- Extension J está en el inventario de entrenamiento; los resultados de holdout de Extension J de v1.0 no son comparables con v1.1.
-- El modelo se entrenó principalmente con glifos renderizados y escaneos de libros; la escritura a mano, la caligrafía y los escaneos con degradación severa quedan fuera de distribución.
-- Solo soporta chino (zh); no hay capacidades multilingües documentadas.
-- `model.generate` es la ruta greedy sin restricciones y solo sirve como prueba de humo; los números publicados requieren la búsqueda por haz con restricciones gramaticales de `tools/ws2024.py` o `tools/eval_vs.py`.
-- Restricciones de licencia: Apache-2.0 permite uso comercial con atribución y avisos de licencia; no se documentan restricciones adicionales.
-- Riesgo de alucinación: el modelo puede generar descripciones IDS plausibles pero incorrectas para glifos fuera de distribución o con degradación severa; se recomienda validación humana en contextos críticos.
+- La release v1.1-1223 no es uniformemente mejor que clean v6: mejora Hanzihai (+1,45) pero empeora WS2024 (-0,81) y Ext J (-0,68 en `vs_char`, -0,45 en `vs_ids`). Para evaluacion general estricta se recomienda mantener `v1.1-1222`; para maximo rendimiento en manuscrito, `v1.1-1223-hand`.
+- La brecha de rendimiento entre CASIA 1.1 test chunk1 (0,8027) y chunk2 (0,6753) es significativa; el chunk2 es sustancialmente mas dificil.
+- En escenario de vocabulario abierto (J1, entrenado solo con CASIA 1.1 train), el top-1 baja a 0,5571; los modelos finales usan datos 1.0/1.1/1.2 y por tanto cubren todos los caracteres de test empleados (clases vistas), por lo que las cifras de manuscrito no reflejan el rendimiento real sobre clases completamente nuevas.
+- Los datos de entrenamiento CASIA-HWDB tienen licencia de uso academico; las imagenes no se redistribuyen, solo los pesos. Conviene verificar las implicaciones de esa restriccion antes de un uso comercial, aunque los pesos publicados declaren Apache-2.0.
+- El modelo solo procesa glifos individuales de 224x224 en escala de grises; no segmenta lineas ni paginas completas, por lo que requiere un paso previo de deteccion y recorte de glifos.
+- Para escritura manuscrita es obligatorio aplicar el preprocesado de entrenamiento: invertir imagenes con tinta blanca sobre fondo negro y rellenar a cuadrado antes del redimensionado.
+- La funcion `model.generate` es solo una prueba de humo; las metricas publicadas usan la busqueda por haces restringida por gramatica de `tools/ws2024.py`.
+- El contexto `{...}` de metadatos de referencia no forma parte del objetivo visual ni de la comparacion normalizada.
+- No hay informacion sobre sesgos, tasas de alucinacion en la representacion IDS ni comportamiento fuera del idioma chino; el modelo esta etiquetado exclusivamente para zh.
 
 ## Enlaces
 
-- Hugging Face: https://huggingface.co/Kushim-Jiang/ids-ocr
-- Repositorio GitHub: https://github.com/Kushim-Jiang/ocr
-- Tags del repositorio: `v1.1` (modelo del 20 de diciembre de 2026) y `v1.0` (modelo del 15 de diciembre de 2026)
+- Modelo en Hugging Face: https://huggingface.co/Kushim-Jiang/ids-ocr
+- Dataset CASIA-HWDB en Hugging Face: https://huggingface.co/datasets/UndefinedCpp/casia-char-1
+- CASIA-HWDB (original, licencia academica): https://nlpr.ia.ac.cn/databases/handwriting/Download.html

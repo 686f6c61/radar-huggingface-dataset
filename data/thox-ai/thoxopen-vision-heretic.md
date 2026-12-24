@@ -1,99 +1,101 @@
 # Thox-ai/ThoxOpen-Vision-Heretic
 
 ## Resumen
+ThoxOpen-Vision-Heretic es un build multimodal de Gemma 4 E2B (variante "abliterated" o de rechazo mínimo) empaquetado por THOX.ai para ejecución en dispositivo. THOX no entrena ni ablationa los pesos: el repositorio contiene el empaquetado (Modelfile, manifiesto y el THOX Knowledge Pack v0.1) y las descargas se sirven desde Ollama sobre el modelo base `MobiusDevelopment/gemma4-E2B-it-qat-Q4-unsloth-heretic`.
 
-ThoxOpen-Vision-Heretic es un empaquetado para Ollama de un modelo multimodal de tipo image-text-to-text construido sobre Gemma 4 E2B, en su variante instruction (it) cuantizada con QAT en Q4 y posteriormente sometida a abliteration por parte de la comunidad. El desarrollo del empaquetado corre a cargo de Thox-ai (THOX.ai), que no ha entrenado ni modificado los pesos: su aportacion consiste en un perfil de sistema propio, el THOX Knowledge Pack v0.1, el Modelfile de Ollama y la documentacion de medicion.
+Se distribuye como GGUF cuantizado en Q4_K_M (7,16 GB) con una ventana de contexto de 32.768 tokens y soporte de entrada imagen-texto, orientado a despliegues locales en placas Allwinner A733 (dispositivos ThoxMini y ThoxClip, 12 GB de RAM) y en PC anfitrión (ThoxKey, 8 GB). El interés actual radica en su perfil "minimal-refusal" combinado con cuantización QAT Q4 y métricas publicadas de razonamiento y function calling medidas sobre el propio build.
 
-El modelo resuelve el caso de uso de inferencia multimodal local con un sesgo claro hacia el minimo rechazo ("minimal-refusal"), es decir, respuestas directas ante peticiones que otros modelos alineados rechazarian. Es relevante porque combina un footprint reducido (1,86 GB cargados, segun el autor), vision integrada y un throughput medido de 120,44 tok/s en generacion de texto largo, lo que lo situa en el rango de equipos de consumo.
-
-La ficha se basa unicamente en la informacion publicada en la model card y en los metadatos de Hugging Face. Cualquier dato no presente en esas fuentes se marca como no disponible. Conviene subrayar que el repositorio contiene exclusivamente el empaquetado (Modelfile, manifiesto y Knowledge Pack); los pesos reales se descargan desde el modelo base fijado en la card.
+La evaluación publicada (2026-12-03, Ollama 0.40.17, 150 ítems por conjunto, modo thinking activado) reporta 76,0% en GSM8K, 70,0% en MATH niveles 1-4, 79,3% en ARC-Challenge, 97,3% de llamadas nativas a herramienta y 52,7% de coincidencia exacta en 146 prompts de function calling.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer multimodal (image-text-to-text) derivado de Gemma 4 E2B, con proyector de vision incluido en el build |
-| Parametros totales | E2B (denominacion del autor; cifra exacta no disponible) |
-| Parametros activos | no disponible (no se indica que sea MoE) |
-| Longitud de contexto | 8.192 tokens (contexto usado en la medicion de rendimiento) |
-| Tipos de cuantizacion | QAT Q4 (heredada del modelo base) |
+| Arquitectura | Transformer multimodal (image-text-to-text) derivado de Gemma 4 E2B; detalles internos (atencion, capas, dimensiones) no disponibles |
+| Parametros totales | no disponible (la designacion E2B sugiere del orden de 2.000 millones efectivos, dato no confirmado en la informacion) |
+| Parametros activos | no disponible |
+| Longitud de contexto | 32.768 tokens |
+| Tipos de cuantizacion | Q4_K_M (GGUF, archivo de 7,16 GB); modelo base entrenado con QAT en Q4 segun su nombre |
 | Idiomas soportados | en (ingles) |
-| Licencia | Apache-2.0, heredada del modelo base; se debe conservar el aviso Apache |
-| Formato de pesos | Ollama Modelfile (empaquetado); pesos servidos por Ollama desde el modelo base fijado |
+| Licencia | apache-2.0 |
+| Formato de pesos | GGUF (Ollama / llama.cpp); safetensors no disponibles en este repositorio |
+| Modelo base | MobiusDevelopment/gemma4-E2B-it-qat-Q4-unsloth-heretic |
+| Huella de memoria medida | 4.086 MB de pico de RAM en Q4_K_M con contexto de 32.768 |
+| SHA256 del artefacto | 212ff2d7131db6444b8f2492f0bd7efbb4cc62cbaf3c2efe139b5ace6de72324 |
 
 ## Arquitectura y entrenamiento
+El modelo hereda la arquitectura de Gemma 4 E2B en su variante instruct, adaptada para entrada multimodal de imagen y texto. Sobre esos pesos, el autor del modelo base aplicó un proceso de "abliteration" que suprime la tendencia al rechazo, y THOX añade una capa de configuración: perfil de sistema propio y el paquete versionado THOX Knowledge Pack v0.1. El repositorio es, por tanto, de empaquetado: el archivo GGUF de 7,16 GB se sirve vía Ollama desde el modelo base fijado en la model card.
 
-La arquitectura subyacente es la de Gemma 4 E2B en su variante instruction, un modelo multimodal que acepta imagen y texto y genera texto. El build incorpora el proyector de vision, cuya presencia se verifica en el manifiesto del modelo empaquetado y mediante una prueba de entrada de imagen registrada en el informe de release. La cuantizacion QAT Q4 procede del build de unsloth y la abliteration del build de MobiusDevelopment; THOX no realizo ni entrenamiento ni abliteration, y declara que los pesos son byte-identicos a los del modelo base.
-
-No se dispone de informacion sobre el numero de tokens de entrenamiento, la composicion del dataset ni si hubo fases de RLHF o DPO, ya que la card no los detalla y corresponden al modelo original de Google, no al empaquetado. La aportacion tecnica de THOX se limita a la configuracion: un perfil de sistema que define la postura "THOX Open" (respuestas honestas, directas y con rechazos minimos) y el THOX Knowledge Pack v0.1, un paquete de conocimiento versionado que se inyecta en el contexto.
+No se dispone de datos sobre volumen de tokens de entrenamiento, composición del dataset ni uso de RLHF o DPO. La cuantización es QAT (quantization-aware training) en Q4 según la denominación del modelo base, lo que reduce la pérdida de calidad típica de las cuantizaciones post-entrenamiento a 4 bits. THOX declara explícitamente que no ha entrenado ni realizado el abliteration de los pesos.
 
 ## Capacidades
-
-- Generacion de texto en ingles con un throughput medido de 120,44 tok/s en formato largo.
-- Comprension de imagen y texto combinados (pipeline image-text-to-text) mediante el proyector de vision incluido.
-- Postura de rechazo minimo: responde a peticiones que otros modelos alineados rechazarian.
-- Perfil de sistema THOX Open y Knowledge Pack v0.1 inyectados en la configuracion.
-- Despliegue directo en Ollama mediante `ollama run Thox-ai/thoxopen-vision-heretic`.
-- Soporte de tool calling / function calling: no disponible en la informacion proporcionada.
-- Soporte de agentes y razonamiento multi-paso: no disponible en la informacion proporcionada.
-- Capacidades multilingues: solo se declara ingles.
-- Modo thinking, audio u otras capacidades especiales: no disponible en la informacion proporcionada.
+- Generación de texto y razonamiento aritmético y lógico (GSM8K, MATH niveles 1-4, ARC-Challenge evaluados).
+- Entrada multimodal imagen-texto (pipeline indicado como image-text-to-text en las etiquetas).
+- Function calling nativo: 97,3% de ejecución en 146 prompts retenidos; 100% de abstención cuando ninguna herramienta ofrecida aplica.
+- Modo thinking (razonamiento previo a la respuesta), activado en la evaluación publicada.
+- Conversaciones multi-turno con ventana de 32.768 tokens.
+- Perfil de rechazo mínimo: puede producir contenido que otros modelos declinan.
+- Solo inglés; no se declara soporte multilingüe.
+- Integración directa con Ollama (`ollama run Thox-ai/thoxopen-vision-heretic`) y llama.cpp por formato GGUF.
 
 ## Casos de uso
-
-- Inferencia multimodal en local sobre hardware de consumo: con 1,86 GB de footprint cargado y cuantizacion Q4, el modelo cabe en equipos con GPU modesta o incluso en CPU, lo que permite procesar imagenes y texto sin depender de la nube.
-- Prototipado rapido de aplicaciones vision-lenguaje: al estar disponible como modelo de Ollama, se puede integrar en un pipeline de pruebas en minutos mediante `ollama run`, sin gestionar pesos ni servidores de inferencia.
-- Analisis de capturas y documentos escaneados en ingles: el modelo acepta imagen y texto y puede describir o extraer informacion de la imagen dentro de una ventana de 8.192 tokens.
-- Generacion de texto largo a alta velocidad: los 120,44 tok/s medidos lo hacen adecuado para tareas de redaccion o resumen donde prima el throughput sobre la profundidad de razonamiento.
-- Investigacion sobre alineacion y rechazo: al ser un build abliterated de rechazo minimo, sirve para estudiar el comportamiento de modelos sin capas de rechazo y comparar respuestas frente a la version original.
-- Asistentes conversacionales con contexto de imagen en entornos controlados: util para demos internas donde se necesita que el modelo no bloquee peticiones legitimas que otros modelos rechazan por precaucion excesiva.
-- Evaluacion de tecnicas de cuantizacion: al emplear QAT Q4, permite medir la perdida de calidad frente al modelo en precision completa en tareas de vision y texto.
+- Asistente local de visión en domótica: con 4.086 MB de pico en Q4_K_M y 32.768 tokens de contexto, puede procesar capturas de cámara y describir eventos en una placa Allwinner A733 sin GPU dedicada.
+- Automatización de function calling en pipelines: el 97,3% de llamadas nativas y el 100% de abstención ante herramientas inexistentes lo hacen adecuado para orquestaciones de herramientas donde los falsos positivos de llamada rompen el flujo.
+- Razonamiento matemático en dispositivos: 76,0% en GSM8K y 70,0% en MATH niveles 1-4 permiten resolver problemas de nivel escolar y universitario básico offline, con una mediana de 1.158 tokens de respuesta en MATH.
+- Evaluación de preguntas de ciencia (ARC-Challenge, 79,3%) en aplicaciones educativas locales: cuestionarios de ciencias de nivel secundaria generados y corregidos en host o dispositivo.
+- Procesamiento de documentos con imagen en puesto de trabajo sin conexión: extracción y resumen de capturas con el contexto largo, evitando salida de datos a terceros.
+- Investigación sobre modelos con rechazo mínimo: base para estudios comparativos sobre comportamiento de seguridad, sesgo y alineación, dado el perfil abliterated.
+- Punto de partida para prototipos con THOX Knowledge Pack v0.1: el empaquetado incluye el paquete versionado para respuestas de dominio ajustadas.
 
 ## Benchmarks y rendimiento
 
-La card unicamente publica mediciones de release del empaquetado, no resultados de benchmarks academicos.
+Evaluación THOX estándar del 2026-12-03, 150 ítems por conjunto, Ollama 0.40.17, thinking activado, seed por ítem, system prompt plano (el modelo no fue comparado contra su base, cuya columna figura como "not measured"):
 
-| Metrica | Valor |
+| Prueba | Resultado |
 |---|---|
-| Throughput en generacion de texto largo | 120,44 tok/s (medido por el autor) |
-| Footprint cargado | 1,86 GB a contexto de 8.192 tokens |
-| MMLU, HumanEval, GSM8K u otros | no disponible |
+| GSM8K accuracy | 76,0% |
+| MATH L1-4 accuracy | 70,0% |
+| ARC-Challenge accuracy | 79,3% |
+| Tool calls: llamada nativa | 97,3% |
+| Tool calls: coincidencia exacta | 52,7% |
+| Sin llamada cuando ninguna herramienta aplica | 100,0% |
+| Mediana de tokens de respuesta GSM8K | 735 |
+| Mediana de tokens de respuesta MATH | 1.158 |
+| Mediana de tokens de respuesta ARC | 456 |
 
-No se han publicado resultados de benchmarks en la informacion disponible.
+El propio autor advierte de que los conjuntos pequeños tienen margen de ±4 puntos a 150 ítems y ±7 a 50, y que las cifras cercanas deben tratarse como empates. Datos adicionales: huella cargada mencionada en la versión anterior de la model card de 1,86 GB y 120,44 tok/s en generación de texto largo (cifras no remedidas en esta versión de la ficha). No se comparan resultados con el modelo base ni con otros modelos de la misma categoría.
 
 ## Requisitos de hardware
-
-- VRAM estimada: aproximadamente 2 GB para el modelo cargado a contexto de 8.192 tokens, segun el footprint de 1,86 GB declarado.
-- GPU recomendadas: cualquier GPU consumer con 4 GB o mas de VRAM deberia ser suficiente; no se especifican modelos concretos en la card.
-- Cabe en GPU de consumo: si, dado el footprint reducido; tambien es viable en CPU mediante Ollama.
-- Opciones de despliegue: Ollama es el unico formato soportado oficialmente (`ollama run Thox-ai/thoxopen-vision-heretic`). No se mencionan vLLM, llama.cpp, TGI ni otros runners.
-- Latencia y throughput: 120,44 tok/s en generacion de texto largo, medido por el autor; no se detalla el hardware empleado en la medicion.
+- VRAM en inferencia: 7,16 GB en disco para Q4_K_M; pico de RAM medido de 4.086 MB con contexto de 32.768 en Ollama.
+- GPU recomendadas: no se especifican ni mínimas ni recomendadas para GPU; el foco es inferencia en CPU y NPU en placas Allwinner A733 (12 GB) y en host con 8 GB asumidos.
+- Consumer GPU: dado el tamaño de archivo, cabe en RTX 3090/4090 (24 GB) y en tarjetas de 8 GB con offload parcial; no se dan mediciones.
+- Despliegue: Ollama (`ollama run Thox-ai/thoxopen-vision-heretic`, probado en 0.40.17) y llama.cpp; vLLM, TGI y otros no están confirmados para este artefacto.
+- Throughput: 120,44 tok/s en texto largo (cifra de la card anterior, no remedida en esta evaluación).
+- Latencia: no disponible.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Vision | Licencia | Despliegue |
+| Modelo | Parametros | Contexto | Rendimiento publicado | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| ThoxOpen-Vision-Heretic | E2B | 8.192 | Si | Apache-2.0 | Ollama |
-| Gemma 4 E2B it (original) | E2B | no disponible | Si | terminos de Google (no disponible en detalle) | multiple |
-| MobiusDevelopment/gemma4-E2B-it-qat-Q4-unsloth-heretic | E2B | no disponible | Si | no disponible | no disponible |
+| ThoxOpen-Vision-Heretic | no disponible (base E2B) | 32.768 | GSM8K 76,0%; MATH 70,0%; ARC 79,3%; exact tool 52,7% | apache-2.0 | GGUF en HF, Ollama |
+| MobiusDevelopment/gemma4-E2B-it-qat-Q4-unsloth-heretic (base) | no disponible | no disponible | no evaluado en la informacion | apache-2.0 | HF |
+| Gemma 4 E2B-it (upstream) | no disponible | no disponible | no disponible | no disponible | no disponible |
 
-La comparativa se limita a los modelos citados en la propia card. No se dispone de datos de rendimiento de las alternativas en la informacion proporcionada, por lo que no es posible establecer una comparacion cuantitativa.
+No se dispone de datos de modelos alternativos de la misma categoría (multimodales de ~2B cuantizados para dispositivo) en la información proporcionada, por lo que la comparativa se limita al linaje del propio modelo.
 
 ## Limitaciones y advertencias
-
-- Modelo abliterated y de rechazo minimo: puede generar contenido que otros modelos rechazan; el autor advierte explicitamente de la responsabilidad del usuario y de la necesidad de cumplir la legislacion aplicable.
-- No apto para uso no supervisado por menores, segun la propia card.
-- Solo soporta ingles; no se declaran capacidades multilingues.
-- THOX no ha entrenado ni evaluado los pesos mas alla del smoke test de release; la calidad real depende del build de la comunidad sobre el que se apoya.
-- El repositorio contiene solo empaquetado y documentacion; los pesos se descargan desde el modelo base, por lo que la reproducibilidad depende de que ese repositorio siga disponible.
-- Riesgo de alucinacion: no se documenta ninguna evaluacion de fidelidad factual ni de tasas de alucinacion.
-- Licencia Apache-2.0 heredada: se debe conservar el aviso Apache, pero la cadena de licencias del modelo base de Google no se detalla en la card.
-- Sin datos publicados de benchmarks academicos, tool calling ni razonamiento multi-paso, lo que limita la evaluacion para uso en produccion.
-- El modelo tiene 0 descargas y 0 likes en el momento de la consulta, sin validacion externa de la comunidad.
+- Idioma: solo inglés declarado; el uso en castellano u otros idiomas no está evaluado.
+- Rechazo mínimo deliberado: puede generar contenido que otros modelos rechazan; la responsabilidad legal y de uso recae en el usuario y no está indicado para uso sin supervisión por menores.
+- THOX no ha entrenado ni abliterado los pesos; cualquier problema de calidad o sesgo proviene del modelo base de terceros.
+- Datos de evaluación limitados: 150 ítems por conjunto, una sola ejecución, sin comparación con el base; los resultados cercanos tienen márgenes de ±4 a ±7 puntos.
+- Exactitud de llamadas a herramienta baja (52,7%): no apta para flujos donde los argumentos deban ser precisos sin validación externa.
+- Alta verbosidad en razonamiento (mediana de 735 a 1.158 tokens de respuesta), lo que penaliza latencia y coste en contextos de 32.768.
+- No hay información sobre sesgos conocidos, tasas de alucinación ni restricciones de uso comercial distintas de la licencia apache-2.0 indicada.
+- La licencia apache-2.0 se declara en la card, pero los pesos subyacentes provienen de Gemma 4; conviene verificar las condiciones de la licencia del modelo original antes de uso comercial.
+- El despliegue está probado exclusivamente en Ollama 0.40.17; otros runtimes no están verificados.
 
 ## Enlaces
-
 - Hugging Face: https://huggingface.co/Thox-ai/ThoxOpen-Vision-Heretic
 - Modelo base: https://huggingface.co/MobiusDevelopment/gemma4-E2B-it-qat-Q4-unsloth-heretic
-- Ejecucion en Ollama: `ollama run Thox-ai/thoxopen-vision-heretic`
-- Paper, blog o demo adicionales: no disponible en la informacion proporcionada.
+- Ejecución en Ollama: `ollama run Thox-ai/thoxopen-vision-heretic`
+- Recursos visuales de la card: https://huggingface.co/Thox-ai/ThoxOpen-Vision-Heretic/resolve/main/assets/thoxopen-vision-heretic-badges.png, https://huggingface.co/Thox-ai/ThoxOpen-Vision-Heretic/resolve/main/assets/thoxopen-vision-heretic-stack.png, https://huggingface.co/Thox-ai/ThoxOpen-Vision-Heretic/resolve/main/assets/devices.png, https://huggingface.co/Thox-ai/ThoxOpen-Vision-Heretic/resolve/main/assets/thoxopen-vision-heretic-accuracy.png, https://huggingface.co/Thox-ai/ThoxOpen-Vision-Heretic/resolve/main/assets/thoxopen-vision-heretic-tools.png, https://huggingface.co/Thox-ai/ThoxOpen-Vision-Heretic/resolve/main/assets/thoxopen-vision-heretic-tokens.png

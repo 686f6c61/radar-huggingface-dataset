@@ -5,7 +5,7 @@
   "author": "Abdullahu5mani",
   "url": "https://huggingface.co/Abdullahu5mani/FlowScribe-350M-GGUF",
   "created_at": "2026-12-23T04:06:05.000Z",
-  "updated_at": "2026-12-23T04:13:30.000Z",
+  "updated_at": "2026-12-23T05:18:37.000Z",
   "license": "apache-2.0",
   "license_family": "oss",
   "pipeline_tag": "text-generation",
@@ -31,7 +31,7 @@
     "conversational"
   ],
   "likes": 0,
-  "downloads_30d": 0,
+  "downloads_30d": 656,
   "trending_score": 0,
   "parameters": 340332224,
   "parameters_human": "340.3M",

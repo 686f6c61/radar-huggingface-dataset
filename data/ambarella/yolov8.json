@@ -5,7 +5,7 @@
   "author": "Ambarella",
   "url": "https://huggingface.co/Ambarella/YOLOV8",
   "created_at": "2026-09-09T06:38:03.000Z",
-  "updated_at": "2026-11-06T04:44:50.000Z",
+  "updated_at": "2026-12-23T14:14:16.000Z",
   "license": null,
   "license_family": "unknown",
   "pipeline_tag": null,
@@ -16,7 +16,7 @@
     "region:us"
   ],
   "likes": 0,
-  "downloads_30d": 35,
+  "downloads_30d": 12,
   "trending_score": 0,
   "parameters": null,
   "parameters_human": null,
@@ -34,5 +34,31 @@
   "renamed_to": null,
   "renamed_at": null,
   "benchmarks": [],
-  "sources": []
+  "sources": [
+    {
+      "title": "Ambarella | AI Vision Processors For Edge Applications",
+      "url": "https://www.ambarella.com/",
+      "snippet": "Ambarella's advanced imaging solutions make cameras smarter by extracting valuable data from high-resolution video streams."
+    },
+    {
+      "title": "Ambarella Inc. - Wikipedia",
+      "url": "https://en.wikipedia.org/wiki/Ambarella_Inc.",
+      "snippet": "Ambarella, Inc. is an American fabless semiconductor design company, [1] focusing on low-power, high-definition (HD) and Ultra HD …Read more"
+    },
+    {
+      "title": "Consumer | Ambarella",
+      "url": "https://www.ambarella.com/products/consumer/",
+      "snippet": "Ambarella’s H32 SoC is ideal for aftermarket dash cameras, wearable applications, and high-performance action cameras, offering …Read more"
+    },
+    {
+      "title": "Investor Relations | Ambarella Inc.",
+      "url": "https://investor.ambarella.com/",
+      "snippet": "Building on this footprint, Ambarella offers a full-stack edge AI platform, from highly optimized silicon and programmable software to …Read more"
+    },
+    {
+      "title": "Ambarella, Inc. (AMBA) Stock Price, News, Quote & History - Yahoo Finance",
+      "url": "https://finance.yahoo.com/quote/AMBA/",
+      "snippet": "Find the latest Ambarella, Inc. (AMBA) stock quote, history, news and other vital information to help you with your stock trading and …Read more"
+    }
+  ]
 }

@@ -52,5 +52,26 @@
   "renamed_to": null,
   "renamed_at": null,
   "benchmarks": [],
-  "sources": []
+  "sources": [
+    {
+      "title": "Digitální banka ve vaší kapse | Komerční banka",
+      "url": "https://www.kb.cz/cs/obcane",
+      "snippet": "Od běžného účtu přes půjčku až k investicím – uskutečněte své osobní i firemní plány s online bankovnictvím KB+ a mějte banku …Read more"
+    },
+    {
+      "title": "Internetové bankovnictví MojeBanka - Komerční banka",
+      "url": "https://www.kb.cz/cs/nase-aplikace/mojebanka",
+      "snippet": "MojeBanka. Veškeré bankovní operace a správa vašich účtů online s internetovým bankovnictvím od Komerční banky. Jednoduché …Read more"
+    },
+    {
+      "title": "KB+ | Online bankovnictví | Komerční banka",
+      "url": "https://www.kb.cz/cs/nase-aplikace/kb-plus",
+      "snippet": "Do internetového bankovnictví KB+ se přihlásíte na adrese plus.kb.cz nebo v mobilní aplikaci KB+. Po přihlášení máte okamžitý …Read more"
+    },
+    {
+      "title": "KB+ | Online banking | Komerční banka",
+      "url": "https://www.kb.cz/en/our-applications/kb-plus",
+      "snippet": "Signing in and payment verification are available directly in KB+ Mobile banking. Use up to 13 currencies in one account, make …Read more"
+    }
+  ]
 }

@@ -2,73 +2,110 @@
 
 ## Resumen
 
-Rio-9B-GGUF es una distribucion en formato GGUF de un modelo de lenguaje de 9.000 millones de parametros, publicada por el usuario howlow3 en Hugging Face bajo licencia Apache 2.0. El repositorio contiene unicamente los pesos cuantizados para su uso con motores de inferencia local como llama.cpp u Ollama, y no incluye model card tecnica, datos de entrenamiento ni informacion sobre el modelo base del que deriva.
+Rio 9B es un ajuste fino (fine-tune) del modelo Qwen3.5-9B, desarrollado por howlow3 (Arcsteel Reactor Studios), orientado a un asistente local de programación y uso de herramientas (tool calling y function calling). El modelo se distribuye en formato GGUF para su ejecución con llama.cpp en hardware propio, lo que lo convierte en una opción atractiva para entornos donde la privacidad y el coste de inferencia son críticos.
 
-La relevancia de esta ficha es limitada: el repositorio no aporta especificaciones verificables (arquitectura, contexto, idiomas, benchmarks), por lo que cualquier evaluacion rigurosa requiere consultar la ficha del modelo original. Se documenta aqui lo disponible y se marcan explicitamente los datos ausentes.
+La propuesta de valor es un modelo de 9.197.093.888 parámetros cuantizado a Q4_K_M (5,8 GB) con una ventana de contexto de 262.144 tokens, entrenado mediante QLoRA (r=32) sobre el modelo base y fusionado en él. El entrenamiento se centró en conversaciones de tool use, resolución de problemas de código (con filtrado por tests ocultos) y sesiones de agentes de programación, incorporando datasets como NousResearch/hermes-function-calling-v1, MBPP y nvidia/OpenCodeInstruct.
+
+Su relevancia radica en la combinación de un tamaño manejable para GPU de consumo (9B), una ventana de contexto muy amplia (256K) y la integración del chat template en el propio archivo GGUF, lo que simplifica el despliegue con una API compatible con OpenAI.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | no disponible |
-| Parametros totales | 9B (segun el nombre del repositorio) |
-| Parametros activos | no disponible |
-| Longitud de contexto | no disponible |
-| Tipos de cuantizacion | no disponible (formato GGUF; niveles concretos no especificados) |
-| Idiomas soportados | no disponible |
-| Licencia | apache-2.0 |
-| Formato de pesos | GGUF |
+| Arquitectura | Transformer (hereda la arquitectura del base Qwen/Qwen3.5-9B; no disponible el detalle interno) |
+| Parametros totales | 9.197.093.888 |
+| Parametros activos | No aplica (no es MoE) |
+| Longitud de contexto | 262.144 tokens (256K) |
+| Tipos de cuantizacion | Q4_K_M (el fichero distribuido es `rio-9b-q4_k_m.gguf`) |
+| Idiomas soportados | Ingles (`language: en` en la model card) |
+| Licencia | Apache-2.0 |
+| Formato de pesos | GGUF (llama.cpp) |
 
 ## Arquitectura y entrenamiento
 
-No se ha publicado informacion sobre la arquitectura del modelo en la informacion disponible. El nombre del repositorio sugiere un transformer de 9.000 millones de parametros, pero no se confirma ni el tipo de atencion, ni si emplea tecnicas como MoE, atencion lineal o decodificacion especulativa.
+Rio 9B parte del modelo base Qwen3.5-9B y se ajusta mediante QLoRA con rango r=32, incorporando el adaptador al modelo base tras el entrenamiento. El modelo opera sin thinking mode: la model card indica que Rio fue entrenado sin él y la configuración recomendada usa `--reasoning off`. Incluye además una "cabeza de borrador" (draft head) que puede aprovecharse con `--spec-type draft-mtp` para decodificación especulativa en llama.cpp.
 
-Tampoco hay datos sobre el corpus de entrenamiento, el numero de tokens, la composicion del dataset ni si se aplicaron tecnicas de ajuste como RLHF o DPO. El repositorio es una conversion a GGUF de un modelo del que no se identifica el origen en la model card.
+Los datos de entrenamiento, según la model card, se componen de conversaciones de uso de herramientas (llamadas simples, paralelas y multi-paso), soluciones de código que solo se conservaban si pasaban tests ocultos, sesiones de agentes de programación (corrección de bugs, exploración de código, sub-agentes), conversaciones de function calling provenientes de Hermes y ejemplos destinados a enseñar al modelo su nombre y funcionamiento. HumanEval se mantuvo fuera del conjunto de entrenamiento para usarse como test de evaluación. No se indica en la información disponible si hubo fases de RLHF o DPO.
 
 ## Capacidades
 
-- Generacion de texto: capacidad esperable en un modelo de 9B, aunque no verificada en la informacion disponible.
-- Razonamiento, codigo y matematicas: no disponible.
-- Soporte de tool calling / function calling: no disponible.
-- Soporte de agentes y razonamiento multi-paso: no disponible.
-- Capacidades multilingues: no disponible.
-- Capacidades especiales (modo thinking, vision, audio): no disponible.
+- Generación de texto y razonamiento general, con buenos resultados reportados en matemáticas (GSM8K 95,0 %) y ciencia (ARC-Challenge 94,5 %) en la evaluación del propio autor.
+- Tool calling y function calling: selección de herramienta, rellenado de argumentos y llamadas paralelas o multi-paso. El chat template está integrado en el GGUF y se activa con `--jinja`.
+- Trabajo de agente multi-paso, recuperación de errores y delegación a sub-agentes.
+- Programación: escritura de código, ejecución de tests y corrección de fallos (limitación importante en este punto, ver más abajo).
+- Autoconsciencia básica del modelo: los datos de entrenamiento incluyen ejemplos que enseñan su nombre y comportamiento.
+- Idiomas: inglés (único idioma declarado en la model card).
+- Decodificación especulativa mediante draft head (`--spec-type draft-mtp` en llama.cpp).
+- Sin modo de razonamiento extendido (thinking mode desactivado y no entrenado para ello).
 
 ## Casos de uso
 
-- Inferencia local en estaciones de trabajo: al distribuirse en GGUF, el modelo puede cargarse con llama.cpp u Ollama en equipos sin GPU dedicada, aunque el rendimiento real depende de la cuantizacion elegida.
-- Prototipado de aplicaciones de chat: un modelo de 9B cuantizado a 4-5 bits ocupa del orden de 5-6 GB, lo que permite ejecutarlo en portatiles con 16 GB de RAM para pruebas de concepto.
-- Integracion en pipelines offline: el formato GGUF facilita el despliegue en entornos sin acceso a red ni a APIs externas, por ejemplo en procesos batch de clasificacion o resumen.
-- Evaluacion comparativa de cuantizaciones: el repositorio puede servir para medir la perdida de calidad entre niveles de cuantizacion, siempre que se disponga de un conjunto de evaluacion propio.
-- Fine-tuning posterior sobre el modelo base: solo si se identifica y obtiene el modelo original en safetensors, ya que GGUF no es adecuado para entrenamiento.
-- Educacion y experimentacion: util para estudiar el comportamiento de modelos 9B en entornos controlados con hardware modesto.
+- Asistente de programación local en entorno de desarrollo: el modelo escribe funciones, genera tests y propone correcciones, ejecutándose sobre una GPU de consumo gracias a sus 5,8 GB en Q4_K_M y a la integración del template de chat en el GGUF.
+- Agente de herramientas en pipelines internos: con `--jinja` y el formato OpenAI de `tools`, Rio puede encadenar consultas a APIs (clima, precios, fechas, noticias) de forma multi-paso y paralela, reduciendo el riesgo de inventar datos sensibles al tiempo.
+- Automatización de tareas de exploración de código: las sesiones de entrenamiento cubren corrección de bugs y exploración de repositorios, lo que encaja con flujos de revisión o triaje en CI/CD, siempre que la aplicación añada un guard contra repeticiones.
+- Orquestación con sub-agentes: la capacidad declarada de delegar trabajo en sub-agentes permite usarlo como nodo planificador en arquitecturas multi-agente locales.
+- Procesamiento de documentos extensos: los 262.144 tokens de contexto permiten resumir, analizar o depurar ficheros y logs extensos en una sola conversación, siempre que el despliegue reserve memoria para ese contexto.
+- Evaluación de modelos base frente a fine-tunes: el propio autor publica una comparativa detallada frente a Qwen3.5-9B y Qwen4 35B-A3B, útil como punto de partida para experimentos de reproducibilidad con cuantización Q4_K_M y temperatura 0.
+- Servidor compatible con OpenAI en local: el arranque con `llama-server` expone `/v1` y permite sustituir un endpoint remoto por inferencia local en prototipos con el SDK de OpenAI.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible.
+Los resultados provienen de la model card del autor. Todos los modelos se ejecutaron en Q4_K_M con llama.cpp, thinking off y temperatura 0. El autor advierte que las puntuaciones son internas y no comparables con cifras publicadas.
+
+| Test | Rio 9B | Qwen3.5-9B (base) | Qwen4 35B | Rio frente a base |
+|---|---|---|---|---|
+| Coding con herramientas (HumanEval) | 74/164 (45,1 %) | 140/164 (85,4 %) | 133/164 (81,1 %) | Peor |
+| Coding con herramientas, con guard de repetición | 134/164 (81,7 %) | no probado | no probado | Sin diferencia clara |
+| Function calling (BFCL v3, 500 preguntas) | 433/500 (86,6 %) | 450/500 (90,0 %) | 388/500 (77,6 %) | Peor |
+| Seguimiento exacto de instrucciones (IFEval, 300) | 239/300 (79,7 %) | 259/300 (86,3 %) | 249/300 (83,0 %) | Peor |
+| Matemáticas (GSM8K, 300) | 285/300 (95,0 %) | 281/300 (93,7 %) | 288/300 (96,0 %) | Sin diferencia clara |
+| Conocimiento general (MMLU, 500) | 367/500 (73,4 %) | 374/500 (74,8 %) | 400/500 (80,0 %) | Sin diferencia clara |
+| Razonamiento científico (ARC-Challenge, 400) | 378/400 (94,5 %) | 374/400 (93,5 %) | 380/400 (95,0 %) | Sin diferencia clara |
+| Siguiente paso de agente de código (15 tareas propias) | 14/15 | 14/15 | 12/15 | Sin diferencia |
+| Uso de herramientas (59 tareas propias) | 58/59 (98,3 %) | 55/59 (93,2 %) | 43/59 (72,9 %) | Sin diferencia |
+
+El autor usa la prueba exacta de McNemar (p < 0,01) para marcar "peor". Con el guard de repetición aplicado por la aplicación, Rio resolvió 64 de los 87 problemas en los que se quedaba atascado, con 4 pérdidas sobre los 74 ya resueltos.
 
 ## Requisitos de hardware
 
-- VRAM estimada: no disponible de forma oficial; como referencia general para un modelo de 9B en GGUF, las cuantizaciones de 4 bits suelen requerir del orden de 5-6 GB y las de 8 bits en torno a 9-10 GB, pero estos valores no estan confirmados para este repositorio.
-- GPU recomendadas: no disponible. Por tamano, cabria esperar funcionamiento en GPU consumer con 8-12 GB de VRAM (RTX 3060 12 GB, RTX 4070, RTX 4090) y en GPU de datacenter (A100, H100) para mayor throughput.
-- Cabe en GPU consumer: probablemente si, en tarjetas con 8 GB o mas segun cuantizacion, aunque no hay datos confirmados.
-- Opciones de despliegue: llama.cpp, Ollama, LM Studio y, con conversion adicional, vLLM o TGI; el formato GGUF es nativo de llama.cpp y Ollama.
-- Latencia y throughput estimados: no disponible.
+- VRAM estimada en Q4_K_M: 5,8 GB de pesos; con KV cache para 32K tokens se recomienda alrededor de 8-10 GB de VRAM (cifra estimada, no publicada por el autor). Para el contexto máximo de 262.144 tokens el consumo crece significativamente y la model card indica que "se necesita más memoria".
+- GPU recomendadas: cualquier GPU con al menos 8 GB VRAM para 32K de contexto (RTX 3060 8 GB, RTX 4060, RTX 4070); para contexto máximo se requieren aceleradores con 24 GB o más (RTX 4090, A100, H100) o descarga parcial a CPU.
+- Compatible con GPU de consumo: sí, en el rango 8-16 GB con contexto reducido.
+- Opciones de despliegue: llama.cpp (probado con build b13544), `llama-server` con API compatible con OpenAI; llama.cpp exige `--jinja` para el tool calling. Otros motores GGUF (Ollama, LM Studio) no están declarados como probados.
+- Rendimiento: no se publican cifras de latencia ni throughput. Se recomienda usar `--spec-type draft-mtp` con la draft head integrada para acelerar la inferencia.
+- Ajustes recomendados por el autor: `temperature 0.3`, `top_p 0.8`, `top_k 20`, `-c 32768`, `-np 1`, `--reasoning off`.
 
 ## Comparativa con modelos similares
 
-No disponible. La ausencia de datos sobre arquitectura, contexto y rendimiento impide establecer una comparativa fundamentada con alternativas de la misma categoria (por ejemplo, otros modelos de 9B en GGUF como Gemma 2 9B o Mistral 7B cuantizados).
+| Modelo | Parámetros | Contexto | Licencia | Formato | Rendimiento clave | Disponibilidad |
+|---|---|---|---|---|---|---|
+| Rio 9B (este modelo) | 9,2B | 262.144 tokens | Apache-2.0 | GGUF Q4_K_M | GSM8K 95,0 %; IFEval 79,7 %; HumanEval con herramientas 45,1 % sin guard | Hugging Face (howlow3/Rio-9B-GGUF) |
+| Qwen/Qwen3.5-9B (base) | 9,2B | no disponible en la información | no disponible en la información | safetensors y cuantizaciones derivadas | HumanEval con herramientas 85,4 %; IFEval 86,3 %; BFCL v3 90,0 % | Hugging Face |
+| Qwen4 35B-A3B | 35B totales, 3B activos | no disponible | no disponible en la información | GGUF Q4_K_M (usado en la comparativa) | MMLU 80,0 %; GSM8K 96,0 %; ARC 95,0 % | Hugging Face (referenciado en la model card) |
+
+Rio no supera a su modelo base en ninguno de los benchmarks publicados, aunque mejora en la prueba propia de uso de herramientas (98,3 % frente a 93,2 %), diferencia que el autor no considera significativa. Su principal ventaja frente al base es operativa (chat template integrado, GGUF listo para llama.cpp y contexto de 256K), no de rendimiento bruto.
 
 ## Limitaciones y advertencias
 
-- Model card practicamente vacia: solo incluye la licencia, sin informacion sobre entrenamiento, datos ni evaluacion.
-- Riesgo de alucinacion: no cuantificado; sin benchmarks no puede estimarse la fiabilidad del modelo.
-- Sesgos conocidos: no disponible.
-- Limitaciones de contexto o idioma: no disponible.
-- Licencia Apache 2.0: permite uso comercial y modificacion, pero conviene verificar que el modelo base del que deriva no imponga restricciones adicionales, dato que no consta.
-- Repositorio sin descargas ni validacion de la comunidad (0 descargas, 1 like en el momento de la consulta): no hay evidencia de que la conversion a GGUF haya sido verificada.
-- Para produccion, se recomienda localizar el modelo original y su model card antes de adoptar esta distribucion.
+- Puede entrar en bucles de repetición: si un test que ha escrito es incorrecto, Rio puede reenviar el mismo código hasta agotar sus pasos. Es la causa principal de sus fallos de codificación (HumanEval cae al 45,1 % sin guard).
+- El guard de repetición no forma parte del fichero del modelo, sino de la aplicación que lo ejecuta. Quien construya un agente propio debe implementar las tres reglas descritas por el autor (aviso en el system prompt, recordatorio al segundo fallo idéntico, desactivación de herramientas al tercero) para recuperar rendimiento.
+- Llama a herramientas innecesarias: ante preguntas en las que ninguna herramienta encaja, Rio acierta el 67 % de las veces frente al 81 % del base.
+- Sigue peor las instrucciones exactas (IFEval 79,7 % frente a 86,3 % del base), incluidas restricciones de longitud o formato.
+- No tiene thinking mode, lo que limita tareas de razonamiento extendido que aprovechen el modo de razonamiento de la familia Qwen.
+- Idioma: la model card solo declara inglés; el rendimiento en castellano no está evaluado.
+- Contexto máximo de 262.144 tokens pero sin datos publicados de degradación a longitudes largas ni de requisitos de VRAM exactos.
+- Licencia Apache-2.0 permisiva para uso comercial, pero heredada del modelo base: conviene verificar que Qwen3.5-9B también es Apache-2.0 (la información disponible no lo confirma explícitamente para el base).
+- Los benchmarks son propios del autor, con muestras pequeñas (15-500 preguntas) y pruebas internas no comparables con publicaciones externas.
+- El tool calling solo solicita la herramienta; la ejecución y devolución del resultado depende de la aplicación.
+- Repositorio con muy poca tracción (361 descargas, 1 like al 22 de diciembre de 2026): la comunidad de usuarios y el soporte a largo plazo son limitados.
+- La build de llama.cpp debe ser b13544 o posterior; versiones anteriores pueden no cargar modelos Qwen3.5.
 
 ## Enlaces
 
-- Hugging Face: https://huggingface.co/howlow3/Rio-9B-GGUF
+- Repositorio Hugging Face: https://huggingface.co/howlow3/Rio-9B-GGUF
+- Modelo base: https://huggingface.co/Qwen/Qwen3.5-9B
+- llama.cpp (release b13544): https://github.com/ggml-org/llama.cpp/releases
+- Dataset NousResearch/hermes-function-calling-v1: https://huggingface.co/datasets/NousResearch/hermes-function-calling-v1
+- Dataset google-research-datasets/mbpp: https://huggingface.co/datasets/google-research-datasets/mbpp
+- Dataset nvidia/OpenCodeInstruct: https://huggingface.co/datasets/nvidia/OpenCodeInstruct
+- Documentación de la API de OpenAI (formato de `tools` referenciado en la model card): https://platform.openai.com/docs

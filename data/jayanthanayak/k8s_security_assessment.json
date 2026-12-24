@@ -34,16 +34,5 @@
   "renamed_to": null,
   "renamed_at": null,
   "benchmarks": [],
-  "sources": [
-    {
-      "title": "JayanthaNayak/K8s_Security_tool · Hugging Face",
-      "url": "https://huggingface.co/JayanthaNayak/K8s_Security_tool",
-      "snippet": "JayanthaNayak / K8s_Security_tool Like 1 Tabular Classification Joblib English scikit-learn kubernetes cybersecurity devsecops random-forest admission-gate pod-security-standards License:mit Model card FilesFiles and versions xet Community Copy to bucket new CDC-5: Machine Learning-Based Kubernetes Security Assessment & Admission Gate Model Summary 17 Extracted Security Features Quickstart ..."
-    },
-    {
-      "title": "JayanthaNayak (Jayantha Nayak) - Hugging Face",
-      "url": "https://huggingface.co/JayanthaNayak",
-      "snippet": "models1 JayanthaNayak/K8s_Security_tool Tabular Classification •Updated about 2 hours ago• 1"
-    }
-  ]
+  "sources": []
 }

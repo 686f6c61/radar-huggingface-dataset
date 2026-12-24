@@ -2,98 +2,103 @@
 
 ## Resumen
 
-ThoxOpen-8B es un derivado de Qwen3-8B publicado por Thox-ai (THOX.ai) que no incorpora pesos entrenados por el propio autor: se trata de un empaquetado de configuración sobre los pesos originales de Qwen. El repositorio de Hugging Face contiene únicamente el `Modelfile` de Ollama, un manifiesto de release y el denominado THOX Knowledge Pack v0.1 (8 entradas públicas verificadas en formato JSONL); los pesos reales se descargan desde el modelo base fijado (`Qwen/Qwen3-8B`). La model card es explícita al respecto: "THOX did not train these weights" y el release no es un fine-tune de mínima negativa ni una versión sin censura.
+ThoxOpen-8B es un paquete derivado de Qwen3-8B publicado por Thox-ai que combina los pesos originales de Qwen con el perfil de sistema THOX Open y el Knowledge Pack v0.1. No se trata de un fine-tune: el autor declara explicitamente que los pesos no fueron entrenados por THOX, sino empaquetados junto con una configuracion (Modelfile, manifiesto y prompt de sistema) y distribuidos via Ollama y GGUF para ejecucion local en portatiles.
 
-La propuesta del modelo se centra en el perfil de sistema THOX Open (respuestas directas, control del usuario) y en un paquete de conocimiento versionado que se inyecta en el prompt. Está orientado a ejecución local en portátil mediante Ollama, con una huella declarada de 6,68 GB a 8.192 tokens de contexto y una velocidad medida de 8,97 tok/s en CPU para texto largo (fecha de medición: 31 de octubre de 2026). El tamaño del repositorio es de 0,0 GB, lo que confirma que no aloja pesos.
+Con 8B parametros y una ventana de contexto de 32.768 tokens, el modelo se posiciona como una opcion local-first para tareas cotidianas de razonamiento, matematicas y llamadas a funciones en dispositivos modestos. La licencia Apache 2.0 y su formato Q4_K_M (5,23 GB) lo hacen apto para despliegue en CPU o GPU de gama media.
 
-Es relevante ahora como ejemplo de patrón de distribución "packaging-only": en lugar de publicar un checkpoint afinado, se publica una receta reproducible (Modelfile + manifiesto + knowledge pack) que cualquiera puede reconstruir localmente. Para desarrolladores que evalúan modelos, conviene tratarlo como una configuración de despliegue de Qwen3-8B, no como un modelo nuevo con capacidades propias.
+Es relevante ahora porque muestra una tendencia creciente: la distribucion de modelos "configuration-derived", donde el valor anadido no esta en el entrenamiento sino en la curaduria de configuracion, prompts de sistema y paquetes de conocimiento versionados para entornos de produccion locales.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer decoder-only (heredada de Qwen3-8B; no se detalla en la model card) |
-| Parametros totales | 8B |
-| Parametros activos | no disponible (no es MoE) |
-| Longitud de contexto | 8.192 tokens (según la medición de huella declarada) |
-| Tipos de cuantizacion | no disponible (gestionada por Ollama a partir del base fijado) |
-| Idiomas soportados | en |
-| Licencia | Apache-2.0 (heredada de Qwen3; conservar el aviso Apache) |
-| Formato de pesos | Ollama Modelfile (los pesos se obtienen del base `Qwen/Qwen3-8B`); no se publican safetensors ni GGUF en el repo |
+| Arquitectura | Transformer (heredada de Qwen/Qwen3-8B) |
+| Parametros totales | 8B (heredados del modelo base) |
+| Parametros activos | no disponible |
+| Longitud de contexto | 32.768 tokens |
+| Tipos de cuantizacion | Q4_K_M (unico publicado, 5,23 GB) |
+| Idiomas soportados | Ingles (segun model card) |
+| Licencia | Apache 2.0 |
+| Formato de pesos | GGUF (via Ollama) |
 
 ## Arquitectura y entrenamiento
 
-La arquitectura subyacente es la de Qwen3-8B, un transformer decoder-only de 8.000 millones de parámetros. THOX no aporta detalles adicionales sobre número de capas, cabezas de atención ni mecanismos internos, y tampoco publica información sobre el corpus de entrenamiento del base (número de tokens, composición del dataset, uso de RLHF o DPO). Todo ello debe consultarse en la model card de Qwen3-8B.
+La arquitectura subyacente corresponde a Qwen3-8B, un transformer denso de 8.000 millones de parametros. THOX no ha entrenado ni ajustado estos pesos: el repositorio contiene unicamente el empaquetado (Modelfile, manifiesto y Knowledge Pack v0.1) y el prompt de sistema THOX Open. No se documentan detalles sobre datos de entrenamiento, composicion del dataset, RLHF o DPO en la informacion disponible.
 
-La contribución de THOX es de naturaleza configuracional, no de entrenamiento. El `Modelfile` fija el modelo base y añade un perfil de sistema que instruye respuestas directas y control del usuario; el THOX Knowledge Pack v0.1 es un fichero JSONL de 4.652 bytes con 8 entradas públicas verificadas que se inyectan como contexto. No hay evidencia de decodificación especulativa, atención lineal ni otras innovaciones técnicas propias. La model card menciona además una variante separada, ThoxOpen-8B-Heretic, aprobada por decisión del fundador el 31 de octubre de 2026, que se publica a partir de un base abliterado verificado y no corresponde a este modelo.
+La innovacion diferencial del paquete es la capa de configuracion: un system profile orientado a respuestas directas y control del usuario, junto con un Knowledge Pack versionado. El autor indica explicitamente que la directividad del modelo proviene del prompt de sistema, no de un fine-tune sin censura. Existe una variante separada llamada ThoxOpen-8B-Heretic basada en un modelo abliterado, que no corresponde a este checkpoint.
 
 ## Capacidades
 
-- Generación de texto en inglés, heredada de Qwen3-8B.
-- Razonamiento y respuesta directa gracias al perfil de sistema THOX Open.
-- Grounding sobre el THOX Knowledge Pack v0.1: la evaluación declara 8/8 en aciertos de fundamentación sobre las entradas del paquete.
-- Rechazo de trampas de topología fabricada: la evaluación indica que el modelo declina preguntas sobre infraestructura inventada.
-- Ejecución local en portátil mediante Ollama, sin dependencia de servicios en la nube.
-- Soporte de tool calling y function calling: no disponible en la información proporcionada.
-- Capacidades de agente y razonamiento multi-paso: no disponible en la información proporcionada.
-- Capacidades multilingües: limitadas al inglés según el campo `language`.
-- Modo de pensamiento (thinking), visión o audio: no disponible en la información proporcionada.
+- Generacion de texto en ingles con foco en respuestas directas.
+- Razonamiento matematico evaluado en GSM8K (89,3%) y MATH niveles 1-4 (73,3%).
+- Razonamiento cientifico en ARC-Challenge (92,7%).
+- Soporte de tool calling / function calling: 100% de llamadas nativas emitidas en 146 prompts held-out, 52,7% de coincidencia exacta, y 100% de acierto al abstenerse cuando no hay herramienta aplicable.
+- Modo de razonamiento activado (thinking on) durante las evaluaciones; la model card menciona etiquetas think del modelo base.
+- Ejecucion local en dispositivos con 12 GB de RAM (ThoxMini, ThoxClip con Allwinner A733).
+- Multilingue: no disponible (solo ingles declarado).
 
 ## Casos de uso
 
-- Asistente local en portátil para redacción y resumen: con una huella de 6,68 GB y 8.192 tokens de contexto, cabe en equipos de consumo y permite trabajar sin conexión usando `ollama run Thox-ai/thoxopen-8b`.
-- Consulta de un corpus curado y pequeño: el Knowledge Pack v0.1 (8 entradas verificadas) sirve como base de conocimiento controlada para preguntas frecuentes internas, con grounding medido al 100 % sobre ese conjunto.
-- Despliegue reproducible en entornos de desarrollo: el `Modelfile` y el `manifest.json` permiten reconstruir la configuración exacta a partir del base fijado, útil para auditorías y para pipelines de CI que necesiten una imagen de modelo determinista.
-- Prototipado de asistentes con respuestas directas: el perfil de sistema THOX Open reduce rodeos y es adecuado para demos donde se prioriza la concisión sobre la matización.
-- Evaluación comparativa de configuraciones sobre Qwen3-8B: al no haber entrenamiento, sirve como línea base para medir el efecto de un perfil de sistema y un paquete de conocimiento frente al modelo base sin configurar.
-- Formación y experimentación docente: el reducido tamaño del repositorio (0,0 GB) y la simplicidad del `Modelfile` lo convierten en un ejemplo didáctico de empaquetado de modelos para Ollama.
-- Filtrado de preguntas fuera de dominio: la evaluación reporta que el modelo declina trampas de topología fabricada, lo que resulta útil en asistentes que deben evitar inventar infraestructura o datos inexistentes.
+- Atencion al cliente automatizada en local: con 32.768 tokens de contexto y 100% de precision al abstenerse de llamar herramientas irrelevantes, el modelo puede gestionar conversaciones multi-turno con integracion de APIs internas sin enviar datos a la nube.
+- Asistente de codigo con tool calling en pipelines locales: el 100% de emision de llamadas nativas permite integrarlo en flujos de CI/CD o agentes de edicion que invocan herramientas del sistema (compiladores, linters, scripts).
+- Resolucion de problemas matematicos en entornos educativos: 89,3% en GSM8K y 73,3% en MATH L1-4 lo hacen adecuado para tutoria en dispositivos economicos sin conectividad.
+- Razonamiento cientifico sobre material de estudio: 92,7% en ARC-Challenge permite responder preguntas de ciencias a nivel de bachillerato en local.
+- Despliegue en portatiles y dispositivos embebidos: cabe en 5,23 GB Q4_K_M con un pico medido de 10.028 MB en placas Allwinner A733 de 12 GB, habilitando asistentes offline.
+- Prototipado rapido con Ollama: el comando `ollama run Thox-ai/thoxopen-8b` permite evaluar el modelo en minutos en una estacion de trabajo, util para validar prompts y flujos de agente antes de escalar.
+- Agentes locales con Knowledge Pack: el perfil de sistema y el paquete de conocimiento versionado proporcionan una base reproducible para asistentes personales con contexto curado.
 
 ## Benchmarks y rendimiento
 
-| Métrica | Resultado | Condiciones |
+| Test | Base Qwen3-8B | ThoxOpen-8B |
 |---|---|---|
-| Velocidad de generación (texto largo) | 8,97 tok/s | CPU, medida el 31-10-2026 |
-| Huella de memoria | 6,68 GB | Contexto de 8.192 tokens |
-| Grounding sobre Knowledge Pack | 8/8 | Entradas del paquete v0.1 |
-| Trampa de topología fabricada | Declinada | Evaluación interna THOX |
+| GSM8K accuracy | no medido | 89,3% |
+| MATH L1-4 accuracy | no medido | 73,3% |
+| ARC-Challenge accuracy | no medido | 92,7% |
+| Tool calls: llamada nativa emitida | no medido | 100,0% |
+| Tool calls: coincidencia exacta | no medido | 52,7% |
+| Sin llamada cuando no aplica | no medido | 100,0% |
+| GSM8K tokens medianos de respuesta | no medido | 1.032 |
+| MATH tokens medianos de respuesta | no medido | 1.826 |
+| ARC tokens medianos de respuesta | no medido | 525 |
 
-No se han publicado resultados de benchmarks estándar (MMLU, HumanEval, GSM8K) en la información disponible. Las cifras anteriores son mediciones internas declaradas por el autor y no comparables con evaluaciones académicas.
+Metrica adicional reportada: 8,97 tokens/s en generacion de texto largo sobre CPU (medido el 2026-10-31). Las mediciones se realizaron el 2026-12-03 con 150 items por conjunto, Ollama 0.40.17, thinking on, semilla por item y prompt de sistema neutro. El propio autor advierte que con 150 items la incertidumbre es de aproximadamente +-4 puntos, por lo que diferencias cercanas deben tratarse como empates.
 
 ## Requisitos de hardware
 
-- VRAM/RAM estimada: 6,68 GB de huella a 8.192 tokens de contexto, según la medición del autor; en la práctica requiere al menos 8 GB de memoria disponible para el modelo y el contexto.
-- GPU recomendadas: no disponible en la información proporcionada; la única medición publicada es en CPU.
-- GPU de consumo: la huella de 6,68 GB sugiere que puede caber en tarjetas con 8 GB o más de VRAM, aunque el autor no lo confirma.
-- Opciones de despliegue: Ollama es la vía oficial (`ollama run Thox-ai/thoxopen-8b` o construcción local con `ollama create`). No se documentan vLLM, llama.cpp directo ni TGI.
-- Latencia y throughput: 8,97 tok/s en CPU para generación de texto largo; no hay datos de GPU.
+- VRAM/RAM estimada: pico medido de 10.028 MB en cuantizacion Q4_K_M con contexto de 32.768 tokens.
+- Dispositivos certificados por el autor: ThoxMini y ThoxClip (Allwinner A733, 12 GB de RAM), con Ollama.
+- GPU de consumo: no se reportan pruebas especificas en RTX 4090, RTX 3090 u otras; en funcion del peso (5,23 GB) es esperable que quepa en GPUs con 8 GB o mas de VRAM, aunque el dato no esta verificado en la ficha.
+- GPU de datacenter: no disponible.
+- Opciones de despliegue: Ollama (oficial), llama.cpp (GGUF), compatible con tag `llama.cpp` en la model card.
+- Rendimiento estimado: 8,97 tokens/s en CPU para generacion larga; throughput en GPU no disponible.
+- Latencia: no disponible.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parámetros | Contexto | Entrenamiento propio | Licencia | Distribución |
+| Modelo | Parametros | Contexto | Rendimiento publicado | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| ThoxOpen-8B | 8B | 8.192 (medido) | No (solo configuración) | Apache-2.0 | Ollama (packaging) |
-| Qwen3-8B | 8B | Según model card de Qwen (no disponible aquí) | Sí | Apache-2.0 | Pesos en Hugging Face |
-| ThoxOpen-8B-Heretic | 8B | no disponible | No (base abliterado) | no disponible | Anunciado, release separado |
+| ThoxOpen-8B | 8B | 32.768 | GSM8K 89,3%; ARC-C 92,7%; MATH L1-4 73,3% | Apache 2.0 | Ollama, GGUF |
+| Qwen/Qwen3-8B (base) | 8B | no disponible en esta ficha | no medido en la evaluacion THOX | Apache 2.0 | Hugging Face, Ollama |
+| Thox-ai/thoxmeshgroup-federated-8b | 8B | 32.768 (mismo archivo) | Mismo archivo SHA256 a3de86cd… | Apache 2.0 | Ollama |
 
-La comparación directa con Qwen3-8B es la más pertinente: ThoxOpen-8B no modifica los pesos, por lo que su rendimiento bruto debería coincidir con el del base, y las diferencias se limitan al perfil de sistema y al paquete de conocimiento. No se dispone de datos de benchmarks para establecer comparaciones cuantitativas con otras alternativas de 8B.
+El modelo comparte pesos exactos con `thoxmeshgroup-federated-8b`; la diferencia entre ambos esta en el nombre, el prompt de sistema y los ajustes, no en los pesos. No se dispone de comparativas con otros modelos de 8B en la informacion proporcionada.
 
 ## Limitaciones y advertencias
 
-- No es un modelo entrenado: cualquier mejora frente a Qwen3-8B proviene exclusivamente del prompt de sistema y del knowledge pack, no de los pesos.
-- El repositorio no contiene pesos; sin conexión a Ollama o al base fijado, el modelo no es ejecutable.
-- Idiomas: solo inglés declarado, lo que limita su uso en castellano u otros idiomas.
-- Contexto: 8.192 tokens según la medición, inferior a las ventanas de 32K o más habituales en modelos de 8B actuales.
-- Riesgo de alucinación: heredado de Qwen3-8B; el grounding 8/8 se refiere únicamente a las 8 entradas del paquete y no es extrapolable a dominios abiertos.
-- Licencia: Apache-2.0 permite uso comercial, pero obliga a conservar el aviso de Qwen; los elementos propios de THOX (perfil, knowledge pack, empaquetado) tienen su propia consideración.
-- Advertencias de la model card: incluye notas del fundador y de la Chief Agentic Officer que son material promocional y no técnico; no deben interpretarse como garantías de rendimiento.
-- Variante Heretic: no debe confundirse con este modelo; se publica por separado y desde un base distinto.
-- Cero descargas y cero likes en el momento de la consulta: no hay validación comunitaria independiente.
+- Solo soporta ingles; no hay datos sobre rendimiento en castellano u otros idiomas.
+- El autor declara que la model card contiene afirmaciones del card anterior (grounding 8/8, 6,68 GB footprint) que no fueron re-medidas para esta version; deben tomarse con cautela.
+- La coincidencia exacta en tool calling es del 52,7%, lo que implica que aunque las llamadas se emiten, los argumentos no siempre son correctos; requiere validacion en produccion.
+- Todos los benchmarks provienen de un unico conjunto de 150 items con incertidumbre de +-4 puntos; los numeros deben interpretarse como orientativos.
+- El modelo base (Qwen3-8B) no fue evaluado en la misma bateria, por lo que no se puede aislar el efecto de la configuracion THOX frente a los pesos puros.
+- THOX no ha entrenado los pesos; el rendimiento real depende del prompt de sistema y del Knowledge Pack, que pueden introducir sesgos propios.
+- Riesgo de alucinacion inherente a modelos de 8B, no mitigado por cambios en pesos.
+- Aunque la licencia Apache 2.0 permite uso comercial, la ausencia de evaluaciones multilingues y de tool calling en escenarios reales recomienda validacion previa.
+- El pico de memoria medido (10 GB) limita el despliegue a dispositivos con al menos 12 GB de RAM.
 
 ## Enlaces
 
-- Modelo en Hugging Face: https://huggingface.co/Thox-ai/ThoxOpen-8B
+- Hugging Face: https://huggingface.co/Thox-ai/ThoxOpen-8B
 - Modelo base: https://huggingface.co/Qwen/Qwen3-8B
-- Ejecución en Ollama: `ollama run Thox-ai/thoxopen-8b`
-- Repositorio del autor en Hugging Face: https://huggingface.co/Thox-ai
-- Paper, blog o demo adicionales: no disponible en la información proporcionada.
+- Variante federada: https://ollama.com/Thox-ai/thoxmeshgroup-federated-8b
+- Ejecucion en Ollama: https://ollama.com/Thox-ai/thoxopen-8b
+- Badges e imagenes: https://huggingface.co/Thox-ai/ThoxOpen-8B/resolve/main/assets/

@@ -2,94 +2,89 @@
 
 ## Resumen
 
-optionb-kraken-hhdonly-aug-s44 es un modelo de reconocimiento de lineas de texto manuscrito (HTR, handwritten text recognition) entrenado con Kraken 7.3 mediante el comando `ketos train` sobre la red VGSL por defecto. Lo desarrolla el usuario cyttic y se distribuye con licencia MIT. No es un modelo de lenguaje: es un reconocedor de lineas de escritura, es decir, un modelo vision-secuencia que recibe la imagen de una linea de texto manuscrito y emite la transcripcion correspondiente.
+`optionb-kraken-hhdonly-aug-s44` es un modelo de reconocimiento de lineas de texto manuscrito (HTR, *Handwritten Text Recognition*) entrenado con Kraken 7.3 mediante el comando `ketos train` y la red VGSL por defecto. Lo publica el usuario `cyttic` y forma parte de una serie de experimentos reproducibles sobre el conjunto de datos HHD, en concreto sobre su particion "Option-B" (`cyttic/hhd-optionb-split`).
 
-El modelo se ha entrenado desde cero sobre el split HHD Option-B (`cyttic/hhd-optionb-split`), con 3.872 lineas de entrenamiento y parada temprana sobre 949 lineas de desarrollo (20% de los escritores del conjunto de entrenamiento, semilla 42). El mejor modelo se evaluo una unica vez sobre 955 lineas de test disjuntas tanto en escritores como en parrafos, obteniendo un CER de 0,0748 y un WER de 0,3174 medidos con jiwer sobre texto crudo.
+El modelo se entrena desde cero sobre 3.872 lineas de entrenamiento y aplica *early stopping* sobre 949 lineas de validacion (20 % de los escribanos del conjunto de entrenamiento, semilla 42), con evaluacion final unica sobre 955 lineas de test disjuntas por escribano y parrafo. Se activa el aumento de datos (`--augment`) y la ejecucion se etiqueta como `kraken_aug_s44` con semilla 44.
 
-Su relevancia es acotada y experimental: se trata de un checkpoint de referencia para la revision item #12, con cero descargas y cero likes en el momento de la consulta, y un repositorio de 0,0 GB. Resulta util como linea base reproducible de HTR sobre el corpus HHD y como ejemplo de configuracion de entrenamiento con aumento de datos en Kraken, no como modelo de proposito general.
+Su relevancia es acotada y operativa: sirve como linea base (`baseline`) para el item de revision #12 de un estudio comparativo sobre el split HHD Option-B. No es un modelo fundacional ni de proposito general: es un reconocedor de lineas especializado, sin ficha de pipeline declarada y con un repositorio que no contiene pesos publicados (tamano del repo 0,0 GB en el momento de la consulta).
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Red VGSL por defecto de Kraken 7.3 (reconocedor de lineas imagen-a-secuencia) |
+| Arquitectura | Red VGSL por defecto de Kraken 7.3 (reconocedor de lineas de Kraken `ketos train`) |
 | Parametros totales | no disponible |
-| Parametros activos | no aplica (no es MoE) |
-| Longitud de contexto | no disponible (no aplica; entrada de altura fija por linea de imagen) |
+| Parametros activos | no aplica (no es un modelo MoE) |
+| Longitud de contexto | no disponible (modelo de reconocimiento de linea, no de texto generativo) |
 | Tipos de cuantizacion | no disponible |
-| Idiomas soportados | no disponible en la model card |
-| Licencia | MIT |
-| Formato de pesos | no disponible (checkpoint de Kraken, formato nativo de `ketos`) |
+| Idiomas soportados | no disponibles |
+| Licencia | cc-by-nc-sa-4.0 |
+| Formato de pesos | no disponible (no se han publicado pesos en el repositorio; tamano 0,0 GB) |
 
 ## Arquitectura y entrenamiento
 
-El modelo emplea la red VGSL por defecto que genera `ketos train` en Kraken 7.3, una arquitectura convolucional-recurrente orientada a reconocimiento de lineas de texto manuscrito: la imagen de la linea se procesa con capas convolucionales y se decodifica en una secuencia de caracteres. El entrenamiento se realizo desde cero, sin inicializacion desde pesos preentrenados, con tamano de lote 16 y aumento de datos activado mediante la opcion `--augment`.
+La arquitectura corresponde a la red VGSL por defecto que genera `ketos train` de Kraken 7.3, una arquitectura de redes neuronales convolucionales y recurrentes orientada al reconocimiento de lineas de manuscrito con decodificacion CTC, propia del ecosistema Kraken/Ketos. No se dispone del detalle de capas, canales ni dimensiones del modelo porque la model card no lo explicita.
 
-El conjunto de entrenamiento es el split HHD Option-B (`cyttic/hhd-optionb-split`), con 3.872 lineas de train. La parada temprana se aplico sobre 949 lineas de desarrollo, definidas como el 20% de los escritores del conjunto de entrenamiento con semilla 42. La evaluacion final se hizo una sola vez sobre 955 lineas de test disjuntas en escritores y en parrafos, lo que reduce el riesgo de fuga de informacion entre particiones. La ejecucion se identifica como `kraken_aug_s44` con semilla 44. No se documentan en la model card el numero de tokens, la composicion detallada del dataset ni el uso de RLHF o DPO, que en este tipo de modelos no aplican.
+El entrenamiento se realiza desde cero (no hay *fine-tuning* indicado) sobre el split Option-B de HHD: 3.872 lineas de entrenamiento, 949 lineas de validacion para *early stopping* (20 % de los escribanos del conjunto de entrenamiento, semilla 42) y 955 lineas de test disjuntas en cuanto a escribano y parrafo. Se utiliza `batch_size` 16 y aumento de datos (`--augment`). La ejecucion se identifica como `kraken_aug_s44` con semilla 44. No se indica el uso de RLHF, DPO ni tecnicas adicionales de alineacion, lo cual es coherente con un modelo supervisado de reconocimiento de caracteres.
 
 ## Capacidades
 
-- Reconocimiento de lineas de texto manuscrito: transcribe la imagen de una linea a texto plano.
-- Entrenamiento especifico sobre el corpus HHD Option-B, con particiones disjuntas por escritor y parrafo.
-- Aumento de datos durante el entrenamiento, orientado a mejorar la robustez frente a variaciones de escritura.
-- Integracion con el ecosistema Kraken 7.3 para segmentacion y reconocimiento de documentos historicos.
-- No soporta tool calling ni function calling.
-- No soporta razonamiento multi-paso ni comportamiento de agente.
-- Capacidades multilingues: no documentadas; el modelo depende del alfabeto y del corpus de entrenamiento.
-- No dispone de modo thinking, vision general, audio ni otras modalidades fuera de la imagen de linea.
+- Reconocimiento de lineas de texto manuscrito a texto plano (HTR) en formato de salida de Kraken.
+- Transcripcion de lineas aisladas segmentadas previamente; no gestiona la deteccion o segmentacion de lineas por si mismo.
+- Evaluacion mediante CER y WER sobre texto crudo (sin normalizacion) con la libreria `jiwer`.
+- Uso como linea base reproducible para comparaciones controladas sobre el split HHD Option-B.
+- No se documentan capacidades de *tool calling*, agentes, razonamiento multi-paso, vision mas alla del texto manuscrito ni modo de razonamiento.
+- No se documentan capacidades multilingues ni idiomas soportados.
 
 ## Casos de uso
 
-- Linea base de HTR en investigacion: sirve como referencia reproducible (CER 0,0748, WER 0,3174) para comparar nuevas configuraciones de entrenamiento sobre el split HHD Option-B en la revision item #12.
-- Transcripcion de documentos historicos manuscritos: integrado en un pipeline de Kraken, el modelo convierte imagenes de lineas segmentadas en texto para su posterior indexacion o analisis.
-- Evaluacion de aumento de datos: al haberse entrenado con `--augment`, permite medir el efecto del aumento frente a checkpoints sin aumento sobre el mismo split.
-- Reproduccion de experimentos: la configuracion documentada (batch 16, semilla 44, parada temprana sobre el 20% de escritores) facilita repetir el entrenamiento y verificar resultados.
-- Prototipado de digitalizacion de archivos: util para probar la viabilidad de un flujo de reconocimiento antes de invertir en un modelo entrenado con un corpus mayor.
-- Analisis de robustez por escritor: las particiones disjuntas por escritor permiten estudiar el comportamiento del modelo ante escritores no vistos.
-- Docencia y formacion: ejemplo practico de entrenamiento de un reconocedor VGSL con Kraken y evaluacion con jiwer.
+- Linea base de investigacion en HTR: sirve para fijar un punto de referencia reproducible (CER 0,0748 y WER 0,3174 en test) frente al que medir mejoras de arquitectura, aumentos de datos o preprocesado en el item de revision #12.
+- Evaluacion de pipelines Kraken: permite ejecutar de extremo a extremo `ketos`/Kraken 7.3 con una configuracion concreta (`batch_size` 16, `--augment`, semilla 44) para validar el flujo de entrenamiento antes de escalar a corpus mayores.
+- Reproducibilidad experimental: al fijar semilla, particion de escribanos y parrafo, y metrica de evaluacion, el modelo facilita la verificacion de resultados por terceros.
+- Estudio de tecnicas de aumento de datos: el sufijo `aug` identifica una ejecucion con aumento, lo que permite compararla con variantes sin aumento del mismo autor.
+- Analisis de generalizacion entre escribanos: la separacion estricta de escribanos y parrafos entre train, dev y test permite medir la degradacion del reconocedor ante escritores no vistos.
+- Deteccion de errores de transcripcion: la combinacion de CER y WER (jiwer, texto crudo) permite caracterizar el tipo de fallo predominante (sustituciones de caracteres frente a palabras completas) en el corpus HHD.
 
 ## Benchmarks y rendimiento
 
-| Metrica | Valor | Conjunto | Herramienta |
-|---|---|---|---|
-| CER | 0,0748 | 955 lineas de test (disjuntas por escritor y parrafo) | jiwer, texto crudo |
-| WER | 0,3174 | 955 lineas de test (disjuntas por escritor y parrafo) | jiwer, texto crudo |
+Unicos resultados publicados en la model card (evaluacion unica sobre 955 lineas de test, metricas `jiwer` sobre texto crudo):
 
-No se han publicado resultados comparativos con otros modelos en la informacion disponible.
+| Metrica | Valor |
+|---|---|
+| CER (test) | 0,0748 |
+| WER (test) | 0,3174 |
+| Lineas de entrenamiento | 3.872 |
+| Lineas de validacion | 949 |
+| Lineas de test | 955 |
+| Batch size | 16 |
+| Semilla de entrenamiento | 44 |
+| Semilla de particion | 42 |
+
+No se han publicado resultados de benchmarks comparativos con otros modelos en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible; al ser un reconocedor de lineas de imagen, la huella es muy inferior a la de un modelo de lenguaje del mismo nombre, pero no se documenta cifra alguna.
-- GPU recomendadas: no disponibles en la model card.
-- Compatibilidad con GPU de consumo: no documentada; Kraken puede ejecutarse en CPU, aunque no se especifican tiempos.
-- Opciones de despliegue: Kraken 7.3 (`ketos`/`kraken`), con el checkpoint en formato nativo; no se mencionan exportaciones a vLLM, llama.cpp, Ollama ni TGI, que no aplican a este tipo de modelo.
-- Latencia y throughput: no disponibles.
+- VRAM estimada: no disponible; el repositorio no contiene pesos (0,0 GB) y la model card no incluye datos de memoria.
+- GPU recomendadas: no disponible. El entrenamiento indicado (`batch_size` 16, red VGSL estandar de Kraken) es viable en GPU de gama media, pero no se especifica hardware real de ejecucion.
+- Cabe en GPU de consumo: no se puede confirmar sin conocer los pesos; los reconocedores de linea de Kraken suelen ser ligeros, pero este dato no esta verificado.
+- Opciones de despliegue: Kraken 7.3 (`ketos`) para entrenamiento e inferencia; no se documentan conversiones a GGUF, vLLM, TGI, llama.cpp ni Ollama, que por otra parte no aplican a este tipo de modelo.
+- Latencia y throughput: no disponible.
 
 ## Comparativa con modelos similares
 
-| Modelo | Tipo | Parametros | Contexto | CER/WER publicados | Licencia | Disponibilidad |
-|---|---|---|---|---|---|---|
-| optionb-kraken-hhdonly-aug-s44 | HTR Kraken VGSL | no disponible | no aplica | CER 0,0748 / WER 0,3174 | MIT | Hugging Face |
-| Otros checkpoints de Kraken sobre HHD | HTR Kraken | no disponible | no aplica | no disponible | variable | no disponible |
-| Modelos HTR genericos (p. ej. TrOCR) | Vision-encoder-decoder | no disponible en esta ficha | no aplica | no disponible | variable | no disponible |
-
-No se dispone de datos suficientes en la informacion proporcionada para establecer una comparativa cuantitativa con alternativas concretas; los modelos citados se incluyen solo como categorias y sus cifras no estan verificadas en esta ficha.
+No disponible: la model card no referencia modelos comparables, no se han publicado benchmarks frente a alternativas y el repositorio carece de pesos que permitan ejecucion comparativa.
 
 ## Limitaciones y advertencias
 
-- Entrenado exclusivamente sobre el split HHD Option-B; el rendimiento fuera de ese dominio (otras manos, idiomas o estilos) no esta documentado y previsiblemente sera peor.
-- El WER de 0,3174 es notablemente superior al CER de 0,0748, lo que indica errores frecuentes a nivel de palabra completa que pueden afectar a busquedas por terminos exactos.
-- El modelo se evaluo una sola vez sobre el test; no hay validacion cruzada ni intervalos de confianza publicados.
-- Riesgo de alucinacion en el sentido de transcripciones plausibles pero incorrectas, especialmente en lineas con ruido, tachaduras o escritura atipica.
-- Idiomas y alfabetos soportados no documentados; no debe asumirse cobertura multilingue.
-- Licencia MIT: permite uso comercial y modificacion, pero el autor no ofrece garantias ni soporte; conviene verificar la licencia del corpus HHD subyacente antes de un uso en produccion.
-- Repositorio de 0,0 GB y sin descargas ni likes: la disponibilidad de los pesos no esta confirmada por metricas de uso y debe comprobarse antes de integrarlo.
-- No apto para tareas de generacion de texto, razonamiento, codigo ni agentes; su unico cometido es la transcripcion de lineas de imagen.
+- Repositorio sin pesos: el tamano del repo es 0,0 GB y no hay formato de pesos declarado, por lo que el modelo no es directamente descargable ni desplegable a partir de esta referencia.
+- Licencia `cc-by-nc-sa-4.0`: prohibido el uso comercial y obligatoria la comparticion bajo la misma licencia de las obras derivadas; ademas exige atribucion.
+- Documentacion minima: sin parametros, sin idiomas declarados, sin pipeline definido y sin requisitos de hardware.
+- Alcance restringido a reconocimiento de lineas de manuscrito: no es un modelo generativo, no soporta prompts, tool calling ni agentes.
+- Metrica sobre texto crudo (sin normalizacion): el WER de 0,3174 no es directamente comparable con resultados publicados que aplican normalizacion o correccion ortografica.
+- Riesgo de sobreajuste al dominio HHD y a la particion Option-B concreta; la generalizacion a otros corpus manuscritos no esta evaluada.
+- Sesgos: no se documentan sesgos, pero el corpus se limita a los escribanos y parrafos de HHD Option-B, sin informacion sobre su composicion demografica o linguistica.
 
 ## Enlaces
 
-- Modelo en Hugging Face: https://huggingface.co/cyttic/optionb-kraken-hhdonly-aug-s44
-- Split de datos HHD Option-B: https://huggingface.co/cyttic/hhd-optionb-split
-- Kraken (herramienta de HTR): https://kraken.re
-- Repositorio de Kraken: https://github.com/mittagessen/kraken
-- jiwer (metrica CER/WER): https://github.com/jitsi/jiwer
+- Hugging Face: https://huggingface.co/cyttic/optionb-kraken-hhdonly-aug-s44
+- Particion de datos referenciada: `cyttic/hhd-optionb-split` (no se ha podido verificar una URL directa en la informacion proporcionada)

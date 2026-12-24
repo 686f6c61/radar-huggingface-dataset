@@ -2,90 +2,92 @@
 
 ## Resumen
 
-ControlNet-Canny es una adaptación del modelo ControlNet original de lllyasviel, empaquetada y optimizada por Qualcomm para su ejecución en dispositivos con hardware Snapdragon y Dragonwing. ControlNet añade un condicionamiento espacial a Stable Diffusion: a partir de una imagen de entrada procesada con el detector de bordes Canny, guía la generación de una imagen nueva que respeta la estructura de contornos del original, permitiendo control preciso sobre la composición frente al texto libre.
+ControlNet-Canny de Qualcomm es una exportación optimizada para dispositivos Qualcomm de la conocida implementación ControlNet-Canny (lllyasviel/ControlNet), un modelo de generación de imágenes condicionada que utiliza mapas de bordes Canny junto con un prompt de texto para guiar la síntesis de imágenes mediante Stable Diffusion. El modelo resuelve el problema del control espacial preciso en la generación de imágenes: a diferencia de un modelo texto-a-imagen convencional, permite imponer la estructura de una imagen de referencia (sus contornos) sobre la imagen generada, manteniendo la fidelidad estructural mientras se varía el estilo y el contenido semántico.
 
-El repositorio no contiene los pesos originales en formato de entrenamiento, sino artefactos precompilados para el runtime QNN de Qualcomm (Qualcomm AI Engine Direct Runtime, QAIRT) en precisión w8a16, listos para desplegar en chipsets móviles y de cómputo de borde. Esto lo convierte en una pieza de infraestructura para inferencia on-device más que en un modelo para investigación o fine-tuning.
+Qualcomm distribuye este repositorio con artefactos precompilados en formato QNN ONNX y QNN Context Binary cuantizados a w8a16, orientados a la ejecución en NPU y GPU de chipsets Snapdragon y Dragonwing (desde smartphones hasta plataformas de PC y IoT). El repositorio ocupa 87,6 GB, lo que refleja el conjunto de compilaciones y cuantizaciones por chipset más que un único juego de pesos. Su relevancia actual radica en la posibilidad de ejecutar generación de imágenes condicionada de alta resolución completamente en el dispositivo, sin depender de la nube, con licencia Apache 2.0 y soporte de la librería Qualcomm AI Hub Models para exportar con configuraciones personalizadas.
 
-Es relevante para desarrolladores que necesiten generación de imagen condicionada por estructura en Android, IoT industrial o portátiles ARM con Snapdragon X, sin depender de la nube. La licencia Apache 2.0 y la integración con la librería ai-hub-models facilitan la exportación con configuraciones propias.
+El modelo está etiquetado en Hugging Face con el pipeline `unconditional-image-generation`, aunque en la práctica se trata de generación condicionada por texto e imagen (mapa Canny), tal y como describe su model card.
 
-## Especificaciones tecnicas
+## Especificaciones técnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | ControlNet sobre Stable Diffusion (difusión latente con rama de control espacial) |
-| Parametros totales | no disponible |
-| Parametros activos | no aplica (no es MoE) |
-| Longitud de contexto | no disponible (modelo de imagen, no de texto) |
-| Tipos de cuantizacion | w8a16 (pesos 8 bits, activaciones 16 bits); se menciona también QNN_CONTEXT_BINARY en w8a1 |
-| Idiomas soportados | no disponible (el prompt de texto depende del modelo de texto subyacente) |
-| Licencia | Apache 2.0 |
-| Formato de pesos | ONNX precompilado para QNN (PRECOMPILED_QNN_ONNX) y binarios de contexto QNN |
+| Arquitectura | Red neuronal convolucional tipo ControlNet acoplada a Stable Diffusion (U-Net con bloques de control), según la implementación de lllyasviel/ControlNet |
+| Parametros totales | No disponible en la información proporcionada |
+| Parametros activos | No aplica (no es un modelo MoE) |
+| Longitud de contexto | No aplica (modelo de imagen); resolución de salida no indicada, la model card menciona "high-resolution image synthesis" |
+| Tipos de cuantizacion | w8a16 (pesos 8 bits, activaciones 16 bits) en las exportaciones precompiladas |
+| Idiomas soportados | No disponible (generación de imágenes a partir de prompts de texto; idiomas no declarados) |
+| Licencia | apache-2.0 |
+| Formato de pesos | PRECOMPILED_QNN_ONNX y QNN_CONTEXT_BINARY (QAIRT 2.51, ONNX Runtime 1.30.0); pesos PyTorch en la librería original |
 
 ## Arquitectura y entrenamiento
 
-ControlNet replica los bloques del encoder de Stable Diffusion y los conecta mediante conexiones de suma cero ("zero convolutions") al UNet congelado, de modo que la rama de control aprende a inyectar la condición espacial sin degradar el modelo base. La condición en esta variante es un mapa de bordes Canny extraído de la imagen de referencia. El entrenamiento original corresponde al trabajo publicado en el paper arXiv:2302.05543 (Adding Conditional Control to Text-to-Image Diffusion Models), y Qualcomm no documenta un reentrenamiento propio: su aportación es la exportación, compilación y perfilado con Qualcomm AI Hub Workbench.
+ControlNet-Canny sigue la arquitectura presentada en el paper arXiv:2302.05543: toma una copia de los bloques del U-Net de Stable Diffusion, congela los pesos originales y entrena copias paralelas con conexiones de cero-convolución que inyectan la señal de control (aquí, un mapa de bordes Canny) en el proceso de difusión. Así, el modelo aprende a respetar la estructura del mapa Canny mientras el modelo base aporta el conocimiento visual del prompt de texto. La implementación de referencia procede del repositorio lllyasviel/ControlNet.
 
-La innovación práctica del repositorio está en el despliegue: los artefactos se compilan para el acelerador Hexagon NPU mediante QAIRT 2.50/2.51 y ONNX Runtime 1.30.0, con cuantización w8a16 para reducir huella de memoria y latencia. Se ofrecen binarios específicos por chipset (Snapdragon 8 Elite Gen 5, 8 Elite, 8 Gen 3, 8 Gen 1, 7 Gen 4, X Elite, X2 Elite, X Plus, Dragonwing QCS6490, QCS8550, QCM6690, QCS9075, IQ-8275), lo que implica compilación estática por plataforma y no un único grafo portable.
+Qualcomm no detalla en la información disponible los datos de entrenamiento, el número de tokens de imagen, la composición del dataset ni si hubo fases de RLHF o DPO; estos extremos corresponden al modelo original de lllyasviel y no se recogen en este repositorio. La innovación principal de esta versión es la cadena de exportación y cuantización de Qualcomm AI Hub Models: compilación a QNN para distintos chipsets, cuantización w8a16 y generación de binarios de contexto QNN listos para desplegar en dispositivos con NPU Hexagon, medido y perfilado con Qualcomm AI Hub Workbench.
 
 ## Capacidades
 
-- Generación de imagen condicionada por mapa de bordes Canny a partir de un prompt de texto.
-- Síntesis de alta resolución on-device según la model card.
-- Control estructural fino: preserva contornos y composición de la imagen de referencia.
-- Ejecución en NPU Hexagon mediante QNN, sin GPU dedicada.
-- Integración con la librería ai-hub-models para exportar con configuraciones propias.
-- Perfilado y evaluación remotos vía Qualcomm AI Hub Workbench.
-- No soporta tool calling, agentes ni razonamiento multi-paso (no es un modelo de lenguaje).
-- Capacidades multilingües: no documentadas; dependen del codificador de texto de Stable Diffusion empleado, no especificado en la información disponible.
+- Generación de imágenes condicionada por un mapa de bordes Canny y un prompt de texto.
+- Control estructural preciso de la composición, proporciones y contornos de la imagen generada.
+- Síntesis de alta resolución orientada a ejecución en el dispositivo (on-device).
+- Ejecución acelerada en NPU/GPU de chipsets Snapdragon y Dragonwing mediante QNN y ONNX Runtime.
+- Exportación con configuraciones personalizadas mediante la librería Qualcomm AI Hub Models.
+- Perfilado y evaluación en dispositivos Qualcomm reales a través de AI Hub Workbench.
+- Soporte de tool calling, agentes, razonamiento multi-paso, multilingüismo y capacidades de visión/audio: no disponibles (no aplican a esta categoría de modelo).
 
 ## Casos de uso
 
-- Prototipado de ilustración en apps Android: el usuario dibuja un boceto, se extraen bordes Canny y el modelo genera una imagen coloreada que respeta el trazo, todo en el dispositivo y sin enviar datos a la nube.
-- Edición de imagen en tiempo real en móvil: recolorear o reestilizar una foto manteniendo su estructura, útil en apps de retoque que requieren privacidad y baja latencia.
-- Diseño de producto asistido: a partir de un wireframe o silueta, generar variantes visuales para iterar conceptos antes de pasar a renderizado 3D.
-- Generación de assets para videojuegos en dispositivos de borde: crear texturas o sprites coherentes con un contorno de referencia en portátiles Snapdragon X sin conexión.
-- Automatización industrial con Dragonwing: inspección visual o generación de imágenes sintéticas de piezas a partir de contornos capturados por cámara, en entornos sin conectividad.
-- Demos y experiencias interactivas en ferias o retail: instalaciones donde el visitante dibuja y obtiene una imagen generada al instante en hardware móvil.
-- Investigación en eficiencia de difusión: banco de pruebas para medir latencia y consumo de ControlNet cuantizado en NPU frente a GPU.
+- Edición asistida en dispositivos móviles: la aplicación captura la foto del usuario, extrae un mapa Canny y genera una variante estilizada manteniendo la estructura original; el modelo es adecuado porque se ejecuta en la NPU del Snapdragon sin subir la imagen a la nube.
+- Bocetado de producto en aplicaciones de diseño: el diseñador dibuja un contorno, se obtiene el mapa Canny y se generan renders fotorrealistas con distintos prompts de material e iluminación, todo en local.
+- Generación condicionada en equipos con Snapdragon X Elite / X Plus: integración en aplicaciones de escritorio Windows on Arm para creación de assets gráficos sin conexión.
+- Prototipado de interiores en tablets y smartphones: a partir de la planta o el contorno de una habitación, generar variantes de mobiliario y acabados respetando la distribución.
+- Realce y restilización de imágenes en aplicaciones de cámara: a partir de una captura se preservan los bordes y se aplican estilos artísticos con un modelo totalmente offline, útil en entornos sin conectividad.
+- Despliegue en dispositivos IoT industriales (Dragonwing QCS6490, IQ-8275, QCS8550, IQ-9075): generación de imágenes de referencia para inspección visual o supervisión de procesos, con la ventaja de la cuantización w8a16 y el bajo consumo del NPU.
+- Generación condicionada para publicidad y contenidos en dispositivos: misma silueta o logotipo con múltiples variantes controladas por prompt, ejecutando localmente para proteger la propiedad intelectual del material.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible. La model card remite a una sección de "performance summary" con métricas por dispositivo en Qualcomm AI Hub, pero los valores concretos no se incluyen en la información proporcionada.
+No se han publicado resultados de benchmarks en la información disponible. La model card menciona una sección de "performance summary" con métricas por dispositivo en Qualcomm AI Hub Workbench, pero no se han proporcionado los valores (latencia, throughput ni calidad de imagen) en la información disponible.
 
 ## Requisitos de hardware
 
-- VRAM: no aplica; el modelo se ejecuta en NPU Hexagon de SoC Qualcomm, no en GPU convencional.
-- Chipsets soportados: Snapdragon 8 Elite Gen 5 (incl. variantes For Galaxy y Extreme Gen 6), 8 Elite Gen 6, 8 Elite, 8 Gen 3, 8 Gen 1, 7 Gen 4; Snapdragon X Elite, X2 Elite, X Plus 8-Core; Dragonwing QCS6490, QCS8550, QCM6690, QCS9075, IQ-8275.
-- No cabe en GPU de consumo tipo RTX 4090 mediante estos artefactos; para esa vía habría que usar los pesos originales de ControlNet, no incluidos aquí.
-- Despliegue: QNN con QAIRT 2.50/2.51 y ONNX Runtime 1.30.0; exportación vía ai-hub-models.
-- Latencia y throughput: no disponibles en la información proporcionada; consultar el perfilado por dispositivo en AI Hub Workbench.
+- VRAM estimada para inferencia: no disponible de forma explícita; las exportaciones precompiladas son QNN ONNX y QNN Context Binary cuantizadas a w8a16 dentro de un repositorio de 87,6 GB que agrupa compilaciones para más de una docena de chipsets.
+- Chipsets soportados según las exportaciones disponibles: Snapdragon 8 Elite Gen 5 for Galaxy, Snapdragon 8 Elite for Galaxy, Snapdragon X2 Elite, Snapdragon X Elite, Snapdragon X Plus 8-Core, Snapdragon 8 Gen 1, Snapdragon 7 Gen 4, Snapdragon 8 Elite Extreme Gen 6, Snapdragon 8 Elite Gen 6, Dragonwing QCS6490, IQ-8275, QCS8550 (Proxy), Q-6690 e IQ-9075.
+- Ejecución en GPU de consumo (RTX 4090, etc.): no está soportada por las exportaciones QNN de este repositorio; no se proporcionan artefactos para GPUs NVIDIA.
+- Opciones de despliegue: QNN con ONNX Runtime 1.30.0, binarios de contexto QNN con QAIRT 2.51 y la librería Qualcomm AI Hub Models para reexportar. No se mencionan vLLM, llama.cpp, Ollama ni TGI (no aplican a un modelo de difusión condicionada).
+- Latencia y throughput estimados: no disponibles en la información proporcionada; se remite a Qualcomm AI Hub Workbench para medirlos por dispositivo.
 
 ## Comparativa con modelos similares
 
-| Modelo | Tipo de control | Formato | Licencia | Despliegue objetivo |
-|---|---|---|---|---|
-| ControlNet-Canny (qualcomm) | Bordes Canny | ONNX/QNN precompilado w8a16 | Apache 2.0 | NPU Qualcomm |
-| ControlNet original (lllyasviel) | Bordes Canny | PyTorch/safetensors | Apache 2.0 | GPU CUDA |
-| ControlNet Depth / OpenPose | Profundidad / poses | PyTorch/safetensors | Apache 2.0 | GPU CUDA |
+| Modelo | Parámetros | Tipo | Licencia | Disponibilidad | Notas |
+|---|---|---|---|---|---|
+| ControlNet-Canny (Qualcomm) | No disponible | ControlNet + Stable Diffusion, exportación QNN w8a16 | apache-2.0 | HF Qualcomm, chipsets Snapdragon/Dragonwing | Optimizado para NPU on-device |
+| ControlNet-Canny (lllyasviel) | No disponible en la información | ControlNet + Stable Diffusion, PyTorch | No indicada en la información | GitHub lllyasviel/ControlNet | Implementación de referencia, sin optimizar por chipset |
+| Otros ControlNet (Depth, Pose, etc.) | No disponible en la información | ControlNet + Stable Diffusion | No disponible | Repositorio original de ControlNet | Diferente señal de control, no son sustitutos directos |
 
-La diferencia clave frente a las variantes originales es el empaquetado para NPU y la cuantización; en calidad de generación se espera un comportamiento equivalente al ControlNet-Canny de referencia, aunque no se aportan métricas comparativas en la información disponible.
+Los modelos comparables de la misma categoría (ControlNet en variantes Canny, Depth, Scribble, etc.) comparten arquitectura y propósito; la diferencia de esta versión es la cadena de compilación y cuantización para dispositivos Qualcomm. La información disponible no incluye datos de rendimiento de los comparables, por lo que no se puede cuantificar la ventaja más allá de la disponibilidad de artefactos precompilados.
 
 ## Limitaciones y advertencias
 
-- Artefactos atados a chipset y versión de SDK: un binario compilado para un SoC concreto no es portable a otro.
-- La cuantización w8a16 puede introducir pérdida de calidad frente a los pesos en fp16/fp32 originales; no se documenta el delta.
-- Dependencia de un detector Canny externo cuyo umbral afecta directamente al resultado; no se especifica la configuración usada.
-- El repositorio pesa 87,6 GB por acumulación de binarios por plataforma; no es adecuado para clonado ligero.
-- Sin información sobre sesgos del modelo base ni sobre el dataset de entrenamiento original en esta ficha.
-- Riesgo de generación de contenido no deseado inherente a los modelos de difusión; se recomienda filtrado en producción.
-- Licencia Apache 2.0 permite uso comercial, pero conviene verificar las condiciones del modelo Stable Diffusion subyacente y de los artefactos de Qualcomm.
-- No es un modelo de lenguaje: no admite instrucciones conversacionales ni razonamiento simbólico.
+- Los datos de parámetros, benchmarks y calidad de imagen no se han publicado en la información disponible; cualquier evaluación de rendimiento debe realizarse directamente en AI Hub Workbench.
+- La salida está condicionada por la calidad y el detalle del mapa Canny: mapas ruidosos o con exceso de detalle degradan la fidelidad estructural.
+- Riesgo de alucinación visual y de desviaciones semánticas propias de los modelos de difusión: el prompt de texto puede no corresponderse exactamente con la imagen generada si el mapa Canny entra en conflicto con la semántica solicitada.
+- Sesgos heredados del modelo base comprometido de Stable Diffusion y del dataset de entrenamiento de ControlNet; no se proporciona análisis de sesgo en la información disponible.
+- Restricción técnica de despliegue: los artefactos son específicos de chipset (NPU/GPU Qualcomm) y de versiones concretas de QAIRT 2.51 y ONNX Runtime 1.30.0; no sirven para GPU NVIDIA, CPU genérica ni Accelerate.
+- Licencia Apache 2.0 en este repositorio, pero el uso debe verificar la licencia y las condiciones del modelo base Stable Diffusion asociado a la implementación original.
+- El pipeline declarado en Hugging Face es `unconditional-image-generation`, lo que puede llevar a confusión: en la práctica el modelo es condicionado por texto e imagen (Canny).
+- El tamaño del repositorio (87,6 GB) puede requerir planificación de almacenamiento y descargas selectivas por chipset.
+- No se declaran idiomas soportados para los prompts de texto; no hay garantía de rendimiento uniforme en castellano u otros idiomas.
 
 ## Enlaces
 
 - Hugging Face: https://huggingface.co/qualcomm/ControlNet-Canny
-- Repositorio ai-hub-models: https://github.com/qualcomm/ai-hub-models/blob/v0.68.0/src/qai_hub_models/models/controlnet_canny
-- Qualcomm AI Hub Workbench: https://workbench.aihub.qualcomm.com
 - Implementación original de ControlNet: https://github.com/lllyasviel/ControlNet
-- Paper: https://arxiv.org/abs/2302.05543
-- Qualcomm: https://www.qualcomm.com/
+- Paper ControlNet: https://arxiv.org/abs/2302.05543
+- Librería Qualcomm AI Hub Models (modelo controlnet_canny): https://github.com/qualcomm/ai-hub-models/blob/v0.70.0/src/qai_hub_models/models/controlnet_canny
+- Qualcomm AI Hub Workbench: https://workbench.aihub.qualcomm.com
+- Web de Qualcomm: https://www.qualcomm.com/
+- Qualcomm Software Center: https://softwarecenter.qualcomm.com/
+- Imagen demo del modelo: https://qaihub-public-assets.s3.us-west-2.amazonaws.com/qai-hub-models/models/controlnet_canny/web-assets/model_demo.png

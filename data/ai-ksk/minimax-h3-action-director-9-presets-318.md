@@ -2,85 +2,86 @@
 
 ## Resumen
 
-Este repositorio no contiene un modelo de IA en el sentido estricto, sino un paquete de flujo de trabajo (workflow) para ComfyUI orientado a la generación de vídeo con MiniMax H3. Lo publica el usuario AI-KSK bajo el identificador `AI-KSK/minimax-h3-action-director-9-presets-318`. El grafo incluye 95 nodos y 160 enlaces, con tres rutas de entrada previstas (texto a vídeo, primer/último fotograma y generación por referencia), nueve recetas aritméticas de LoRA y un refinado latente opcional.
+Este repositorio no contiene un modelo de pesos, sino un paquete de flujos de trabajo (workflows) para ComfyUI publicado por el usuario AI-KSK dentro de su serie "Episode 318". El paquete incluye un unico grafo de ComfyUI con 95 nodos y 160 enlaces, disenado para orquestar la generacion de video de accion con MiniMax H3 (referencia-a-video), un modelo de terceros que el autor no entrena ni redistribuye.
 
-El propósito declarado es servir como "director de acción": un único grafo que aplica distintas combinaciones de pesos de LoRA especializadas en combate, armas, GunFu, reparación de movimiento y flujo de pelea, seleccionables mediante un preset numérico. No es una publicación de pesos ni nueve flujos separados; es un JSON de workflow que depende de archivos de pesos externos que no se incluyen en el repositorio.
+El grafo implementa nueve "presets" o recetas de LoRA combinadas mediante nodos aritmeticos (`ComfyMathExpression`, `ComfySwitchNode`), junto con etapas opcionales de refinamiento latente y un escalado/restauracion dedicado. La relevancia practica reside en la ingenieria de cableado: 21 nodos `LoraLoaderModelOnly` permiten intercambiar adaptadores sin rehacer el grafo, y se documentan las rutas de entrada (imagen fija y pista de audio) y los fallos conocidos.
 
-La relevancia es limitada y muy específica: sirve a quien ya disponga del ecosistema MiniMax H3 en ComfyUI y quiera una plantilla con recetas de LoRA preconfiguradas. El repositorio tiene 0 descargas y 0 likes, tamaño de 0.0 GB y carece de licencia, idiomas o pipeline declarados, lo que limita seriamente su evaluación y su uso en producción.
+Al tratarse de un paquete de flujos y no de un modelo entrenado, el repositorio no tiene parametros propios, contexto, cuantizaciones ni benchmarks de inferencia; los datos tecnicos relevantes son los ficheros de pesos de terceros a los que el grafo hace referencia por nombre exacto.
 
-## Especificaciones técnicas
+## Especificaciones tecnicas
 
-| Parámetro | Valor |
+| Parametro | Valor |
 |---|---|
-| Arquitectura | no disponible (el repositorio es un workflow de ComfyUI, no un modelo; los pesos referenciados pertenecen a MiniMax H3) |
-| Parámetros totales | no disponible |
-| Parámetros activos | no disponible |
-| Longitud de contexto | no disponible |
-| Tipos de cuantización | no disponible como especificación del modelo; los nombres de archivo referencian variantes int8, nvfp4_awq, fp32 y bf16 |
-| Idiomas soportados | no disponible |
-| Licencia | no disponible |
-| Formato de pesos | no disponible; el repositorio contiene un JSON de workflow y una imagen de portada, no pesos |
+| Arquitectura | No aplica (paquete de workflows de ComfyUI sobre MiniMax H3, modelo de terceros) |
+| Parametros totales | No disponible (no redistribuye pesos) |
+| Parametros activos | No disponible |
+| Longitud de contexto | No disponible |
+| Tipos de cuantizacion | No disponible (los grafos referencian ficheros int8, fp16, fp32, bf16 y nvfp4_awq de terceros) |
+| Idiomas soportados | Ingles (en) y chino (zh), segun las etiquetas de la model card |
+| Licencia | Apache-2.0 para los contenidos del repositorio (grafos y notas); los modelos referenciados tienen sus propios terminos |
+| Formato de pesos | No aplica (el repositorio contiene un fichero JSON de workflow; los pesos referenciados son `.safetensors`) |
 
 ## Arquitectura y entrenamiento
 
-El repositorio no entrena ni publica un modelo. Su contenido es un grafo de ComfyUI que orquesta nodos de carga de pesos, condicionamiento, muestreo y decodificación de vídeo y audio. Los cargadores hacen referencia a archivos externos: `minimax_h3_fl2va_pruned_int8_convrot.safetensors`, `qwen3vl_32b_minimax_h3_nvfp4_awq.safetensors`, `minimax_h3_video_vae_int8_convrot.safetensors`, `minimax_h3_audio_vae_fp32.safetensors`, un LoRA de referencia `minimax_h3_ref_lora_layer20-49adaln_proj_rank_256_bf16.safetensors`, los LoRA de acción `H3_Combat_V2`, `Bunny_weapon_combatV1`, `GunFu`, `Motion_Repair_V2` y `H3_Fight_Flow_V1`, y un upscaler latente 3D `minimax_h3_latent_upscaler_3d_fp16.safetensors`. La propia model card advierte de que no debe inferirse arquitectura, mecánica de cuantización, compatibilidad de GPU ni derechos a partir de los nombres de archivo.
+El repositorio no entrena ni publica ningun modelo. Su contenido es un grafo de ComfyUI exportado (`MiniMax+H3｜武打导演工作流+9组预设.json`) con 95 nodos y 160 enlaces, construido sobre MiniMax H3 (referencia-a-video), un modelo de generacion de video de terceros. La composicion de nodos del grafo parseado es: `LoraLoaderModelOnly` x21, `PrimitiveFloat` x11, `ComfyMathExpression` x11, `ComfySwitchNode` x10, `PrimitiveInt` x5 y `PrimitiveBoolean` x5.
 
-En cuanto a la mecánica del grafo, el muestreo usa `res_multistep`; el selector de pasos enruta 20 pasos por las rutas ordinarias y 25 por la ruta de referencia. El programador de primera etapa almacena `simple/denoise 1` y el de refinado `simple/denoise 0.3`. La expresión de fotogramas evalúa a 124 para una petición de cinco segundos y 243 para diez segundos, ajustándose a la forma 17n+5. Con el refinado activo, la primera etapa recibe 896×512 y el nodo de refinado apunta a 1344×768. No se incluye ningún resultado de inferencia verificado, ni pruebas de rendimiento, memoria o compatibilidad.
+El grafo referencia por nombre exacto once ficheros de pesos de terceros, entre ellos `minimax_h3_fl2va_pruned_int8_convrot.safetensors`, `minimax_h3_audio_vae_fp32.safetensors`, `minimax_h3_video_vae_int8_convrot.safetensors`, `minimax_h3_latent_upscaler_3d_fp16.safetensors`, `minimax_h3_ref_lora_layer20-49adaln_proj_rank_256_bf16.safetensors` y `qwen3vl_32b_minimax_h3_nvfp4_awq.safetensors` (un codificador de texto Qwen3-VL de 32B en formato nvfp4_awq). Tambien incluye adaptadores LoRA de accion y combate como `Bunny_weapon_combatV1.safetensors`, `GunFu.safetensors`, `H3_Combat_V2.safetensors`, `H3_Fight_Flow_V1.safetensors` y `Motion_Repair_V2.safetensors`. No se documenta el numero de tokens de entrenamiento, la composicion del dataset ni si hubo RLHF o DPO, porque el autor no entreno los modelos base.
 
 ## Capacidades
 
-- Generación de vídeo a partir de texto: ruta disponible desactivando ambos controles de modo y editando el prompt 17.
-- Generación de vídeo a partir de primer y último fotograma: ruta disponible con el modo principal en falso y el secundario en verdadero, reemplazando las imágenes 97/98 y editando el prompt 96.
-- Generación por referencia: ruta con el modo principal en verdadero, reemplazando las imágenes 26/27 y editando el prompt 25, con un LoRA de referencia adicional.
-- Aplicación de recetas de LoRA de acción: nueve presets (A0 a A8) que combinan coeficientes de Combat, Weapon, GunFu, Motion y Fight Flow.
-- Refinado latente opcional mediante upscaler 3D, con objetivo de 1344×768.
-- Salida de vídeo y audio a través de los decodificadores correspondientes y los nodos CreateVideo y SaveVideo.
-- No se documentan capacidades de tool calling, razonamiento multi-paso, agentes ni multilingüismo, al no tratarse de un modelo de lenguaje.
+- Generacion de video de accion a partir de imagen(es) fija(s) y pista de audio, usando MiniMax H3 como modelo base de referencia-a-video.
+- Orquestacion de nueve recetas LoRA aritmeticas en un unico grafo, seleccionables mediante nodos de conmutacion (`ComfySwitchNode`).
+- Intercambio de adaptadores sin recablear el grafo gracias a los 21 nodos `LoraLoaderModelOnly`.
+- Etapa dedicada de escalado y restauracion (`minimax_h3_latent_upscaler_3d_fp16`).
+- Refinamiento latente opcional.
+- Soporte de tres rutas de entrada previstas (imagen, video, audio o prompt, segun declara el grafo).
+- Capacidades multilingues limitadas a ingles y chino en las etiquetas del repositorio.
+- No se documentan tool calling, function calling, modo de razonamiento ni soporte de agentes.
 
 ## Casos de uso
 
-- Prototipado de escenas de acción en ComfyUI: el preset A2 combina Combat y Fight Flow al 0.65 en primera etapa, útil para generar peleas cuerpo a cuerpo con continuidad de movimiento.
-- Generación de secuencias con armas de fuego: el preset A5 aplica GunFu al 0.9 en primera etapa y 0.65 en refinado, pensado para coreografías de disparo.
-- Interacción entre dos personajes: el preset A0, valor por defecto (preset 39 = 2), está descrito como la receta de interacción de dos personajes.
-- Reparación de movimiento en tomas con artefactos: el preset A8 aplica Motion al 0.9 y 0.3 en refinado para corregir continuidad.
-- Generación condicionada por referencia visual: la ruta de referencia con el LoRA `minimax_h3_ref_lora_layer20-49adaln_proj_rank_256_bf16` permite mantener la identidad de un personaje entre tomas.
-- Iteración rápida texto a vídeo: con el refinado desactivado y 20 pasos, el grafo produce clips de cinco o diez segundos a 896×512 sin la etapa adicional.
-- Integración en pipelines de postproducción: la salida a SaveVideo con prefijo de guardado permite encadenar el resultado con herramientas de montaje, siempre que se sustituya el prefijo heredado "Veda".
+- Coreografia de escenas de combate para cortometrajes: el grafo permite cargar una imagen de referencia y una pista de audio y aplicar uno de los nueve presets de accion (por ejemplo `H3_Combat_V2` o `GunFu`) para generar planos de lucha con coherencia temporal.
+- Prototipado rapido de secuencias de accion en produccion audiovisual: al mantener los 21 loaders de LoRA, un estudio puede alternar entre estilos de movimiento (combate cuerpo a cuerpo, gun-fu, reparacion de movimiento) sin rehacer el grafo, reduciendo el tiempo de iteracion.
+- Restauracion y reescalado de video generado: la etapa de upscale/restore con `minimax_h3_latent_upscaler_3d_fp16` permite llevar a resolucion final clips generados a baja resolucion sin salir del mismo pipeline.
+- Generacion de video con audio sincronizado: el grafo incluye `minimax_h3_audio_vae_fp32`, lo que permite condicionar el movimiento a una pista de audio, util para videoclips o doblaje de escenas de accion.
+- Integracion en pipelines de ComfyUI existentes: al ser un JSON exportado con layout original, se puede importar en instalaciones de ComfyUI recientes y ejecutar en local o en servicios como RunningHub, que ofrece copias ejecutables del mismo grafo.
+- Reproduccion de experimentos fallidos y depuracion: el autor documenta los ajustes incomodos y los fallos conocidos, lo que convierte el repositorio en una referencia para diagnosticar por que un grafo de MiniMax H3 deja de funcionar al cambiar de version de ComfyUI o al renombrar ficheros de pesos.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la información disponible. La model card indica explícitamente que no se incluye ninguna prueba nueva de inferencia, rendimiento, memoria o compatibilidad, y que las recetas de LoRA son evaluaciones aritméticas de las expresiones guardadas, no mediciones de efectos renderizados.
+No se han publicado resultados de benchmarks en la informacion disponible. El autor indica explicitamente que no publica ningun benchmark de tiempo de reloj ("wall-clock") porque el rendimiento depende de la GPU, la resolucion, el numero de pasos y la configuracion de offload, y que cualquier cifra sin esos parametros careceria de sentido.
 
 ## Requisitos de hardware
 
-- VRAM estimada: no disponible. Los nombres de archivo sugieren un UNet podado en int8 y un codificador Qwen3-VL de 32B en nvfp4 AWQ, pero la model card prohíbe inferir requisitos de memoria a partir de ellos.
-- GPU recomendadas: no disponible.
-- Compatibilidad con GPU de consumo: no disponible; no se ha verificado.
-- Opciones de despliegue: ComfyUI con los nodos de condicionamiento y decodificación de MiniMax H3, ComfyMathExpression, ResolutionSelector, switches y la implementación de handoff de refinado.
+- VRAM estimada: no disponible. Depende de los modelos de terceros referenciados (MiniMax H3, VAE de audio y video, codificador Qwen3-VL de 32B en nvfp4_awq, upscaler latente 3D y LoRAs), cuyos requisitos no se detallan en el repositorio.
+- GPU recomendadas: no disponible. El autor no especifica GPU concretas; solo senala que los resultados dependen del hardware y de la version de ComfyUI.
+- Compatibilidad con GPU de consumo: no disponible. La presencia de un codificador Qwen3-VL de 32B en nvfp4_awq y de un upscaler 3D en fp16 sugiere requisitos elevados, pero no se confirma.
+- Opciones de despliegue: ComfyUI (build reciente) con nodos ComfyMath/JSON extract; tambien existen copias ejecutables en RunningHub.
 - Latencia y throughput: no disponible.
 
 ## Comparativa con modelos similares
 
-No disponible. No se han identificado en la información proporcionada paquetes de workflow comparables de MiniMax H3 con recetas de LoRA de acción, ni se dispone de datos de parámetros, contexto o rendimiento para establecer una comparación rigurosa.
+No disponible. El repositorio no es un modelo con pesos propios, por lo que no existe una comparativa directa con otros modelos de la misma categoria. Como referencia cualitativa, se trata de un paquete de workflows para MiniMax H3, comparable en funcion a otros grafos de ComfyUI para generacion de video de accion, pero no se dispone de datos de rendimiento ni de alternativas equivalentes documentadas en la informacion proporcionada.
 
 ## Limitaciones y advertencias
 
-- El repositorio no incluye los pesos ni las imágenes o audios de entrada; solo el JSON del workflow y una portada promocional.
-- La portada es arte promocional, no un resultado de vídeo verificado ni una imagen de referencia incluida.
-- La licencia no está declarada, lo que impide evaluar el uso comercial y los derechos sobre el flujo.
-- Los nombres de archivo no deben usarse para inferir arquitectura, cuantización, compatibilidad de GPU ni derechos.
-- La ausencia de una extensión de refinado puede impedir la importación o validación del grafo aunque el refinado esté desactivado; no se suministra una alternativa verificada de una sola etapa.
-- Las selecciones de LoRA con peso cero no garantizan que se acepten archivos ausentes.
-- El cargador de audio 109 está guardado en modo 4 con selección None pese a su conexión con el nodo de referencia; debe revisarse el manejo de audio antes de ejecutar.
-- El prefijo de guardado conserva la denominación "Veda" aunque las notas de origen indican que las rutas de aceleración Turbo/Veda fueron eliminadas; no debe publicitarse una ruta de ocho pasos.
-- Cambiar el preset altera los coeficientes conectados, no las tres cadenas de prompt separadas; hay que ajustar manualmente el prompt a la escena deseada.
-- Riesgo de alucinación y sesgos: no aplica como modelo de lenguaje, pero no hay evidencia de calidad o consistencia de los resultados generados.
-- El repositorio registra 0 descargas y 0 likes, sin señales de validación por parte de la comunidad.
+- Los grafos resuelven los pesos por nombre exacto de fichero; si los ficheros se renombran o se colocan en otra subcarpeta, los loaders fallan de forma silenciosa o ruidosa segun el nodo. Es la causa mas comun de fallo de un grafo por lo demas correcto.
+- Apilar varios LoRA multiplica su efecto en lugar de mezclarlo; se recomienda cargar un solo movimiento o estilo a la vez.
+- Los resultados dependen del hardware y de la version de ComfyUI; un grafo que funciona en un build puede fallar en otro sin cambios en el JSON.
+- El repositorio no redistribuye pesos: los modelos de terceros (MiniMax H3, Qwen3-VL, LoRAs) estan sujetos a sus propios terminos, que deben revisarse antes de uso comercial.
+- La licencia Apache-2.0 cubre solo los grafos y notas del autor, no los modelos referenciados.
+- El repositorio tiene 0 descargas y 0 likes en el momento de la consulta, y un tamano de 0.0 GB, lo que confirma que no contiene pesos.
+- No se documentan sesgos conocidos, riesgo de alucinacion ni limitaciones de contexto o idioma mas alla de las etiquetas en ingles y chino.
+- El autor incluye un enlace de afiliado a la plataforma 88API y declara que puede recibir comisiones por registro.
 
 ## Enlaces
 
 - Repositorio en Hugging Face: https://huggingface.co/AI-KSK/minimax-h3-action-director-9-presets-318
-- Workflow JSON: https://huggingface.co/AI-KSK/minimax-h3-action-director-9-presets-318/blob/main/workflows/MiniMax+H3｜武打导演工作流+9组预设.json
-- Portada promocional: https://huggingface.co/AI-KSK/minimax-h3-action-director-9-presets-318/blob/main/covers/MiniMax+H3｜武打导演工作流+9组预设.png
+- Tutorial en Bilibili (chino): https://www.bilibili.com/video/BV1oFJ16BEH5/
 - Tutorial en YouTube: https://www.youtube.com/watch?v=t7pv8YAzpzY
-- Tutorial en Bilibili: https://www.bilibili.com/video/BV1oFJ16BEH5
+- Copia ejecutable en RunningHub: https://www.runninghub.ai/post/2109867240077217794?inviteCode=rh-v1111
+- Copia ejecutable en RunningHub: https://www.runninghub.ai/post/2110642838903279617?inviteCode=rh-v1111
+- Paquete en Quark: https://pan.quark.cn/s/9ec095b95838
+- Espejo en ModelScope: https://modelscope.cn/models/Sunjian520/minimax-h3-action-director-9-presets-318
+- Espejo en Civitai: https://civitai.com/models/3003606
+- Plataforma 88API (enlace de afiliado): https://88api.ai/sign-up?aff=usx3

@@ -29,8 +29,6 @@
     "bfloat16",
     "text-generation",
     "en",
-    "base_model:applesauce33/Qwen3.8-27B-TwinTurbo-Heretic-Vore-v1",
-    "base_model:quantized:applesauce33/Qwen3.8-27B-TwinTurbo-Heretic-Vore-v1",
     "license:apache-2.0",
     "endpoints_compatible",
     "region:us",
@@ -38,7 +36,7 @@
     "not-for-all-audiences"
   ],
   "likes": 0,
-  "downloads_30d": 3835,
+  "downloads_30d": 3839,
   "trending_score": 0,
   "parameters": 27320697856,
   "parameters_human": "27.32B",

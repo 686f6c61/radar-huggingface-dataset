@@ -2,102 +2,96 @@
 
 ## Resumen
 
-InterQuant-Pi05-LIBERO-4bit-Packed-Fused es una política de visión-lenguaje-acción (VLA) cuantizada a 4 bits, derivada del checkpoint OpenPI π₀.₅ LIBERO de Physical Intelligence. La desarrolla el usuario leoboy20 y emplea la técnica InterQuant junto con la representación de pesos LiftQuant para comprimir 455 proyecciones lineales del modelo (162 en el codificador visual, 126 en el backbone de lenguaje y 167 en el experto de acción). El resultado es un bundle de 2,35 GiB que cabe en una GPU de consumo y que, según el autor, completa 1.940 de 2.000 episodios LIBERO (97,00 %) en una RTX 4090 D con el backend SM89 packed-fused.
+InterQuant-Pi05-LIBERO-4bit-Packed-Fused es una política de visión-lenguaje-acción (VLA) derivada de π₀.₅ (pi05), cuantizada a 4 bits y empaquetada con un backend "packed-fused" optimizado para GPUs SM89 (arquitectura Ada Lovelace, como la RTX 4090). Está publicada por el usuario leoboy20 en Hugging Face y orientada al benchmark LIBERO de manipulación robótica.
 
-El modelo resuelve el problema de desplegar políticas robóticas VLA de forma eficiente en hardware asequible sin degradar sustancialmente el rendimiento en manipulación simulada. Es relevante porque demuestra que la cuantización agresiva de un VLA de ~944 millones de parámetros puede mantener tasas de éxito superiores al 93 % incluso en la suite más difícil (LIBERO-10), algo poco habitual en este tipo de políticas. La arquitectura subyacente es la de π₀.₅ (PaliGemma + experto de acción con flujo de difusión), con contexto y parámetros heredados del checkpoint original.
+El objetivo del modelo es servir como política de control robótico ejecutable en hardware de consumo: en lugar de los pesos completos en precisión alta, ofrece un artefacto de 2,35 GiB que el autor reporta ejecutando 1.940 de 2.000 episodios LIBERO con éxito (97,00%) en una GPU de la serie RTX 4090 usando el backend SM89.
+
+Su relevancia reside en la brecha entre entrenar/fine-tunear modelos VLA (que suelen requerir GPUs de datacenter) y desplegarlos en entornos de laboratorio o robótica de bajo coste. Con ~943,8 millones de parámetros de referencia en los metadatos del Hub y cuantización de 4 bits, el modelo apunta a inferencia local de políticas robóticas en una sola GPU consumer.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Vision-language-action (VLA) basada en PaliGemma + experto de acción con difusión (π₀.₅) |
-| Parametros totales | 943.810.285 |
+| Arquitectura | Vision-lenguaje-acción (VLA) derivada de π₀.₅, cuantizada a 4 bits con backend packed-fused para SM89 |
+| Parametros totales | 943.810.285 (según metadatos del Hub, pesos completos de referencia) |
 | Parametros activos | no disponible |
 | Longitud de contexto | no disponible |
-| Tipos de cuantizacion | 4 bits nominal en pesos comprimidos (InterQuant + LiftQuant); embeddings, biases, transformadas aprendidas y escalas en almacenamiento separado; claves y valores de atención en coma flotante |
-| Idiomas soportados | en |
-| Licencia | gemma (Gemma Terms of Use) |
-| Formato de pesos | safetensors (layout `pi05-liftquant-sm89-v1`, con `bundle.json` descriptivo) |
+| Tipos de cuantizacion | 4 bits (packed-fused, optimizada para SM89) |
+| Idiomas soportados | inglés (en) |
+| Licencia | gemma |
+| Formato de pesos | safetensors |
 
 ## Arquitectura y entrenamiento
 
-El modelo parte del checkpoint OpenPI π₀.₅ LIBERO (`gs://openpi-assets/checkpoints/pi05_libero/`), una política VLA que combina un backbone de lenguaje PaliGemma con un experto de acción que genera trayectorias mediante denoising iterativo. Sobre ese checkpoint, el autor aplica calibración InterQuant y la representación LiftQuant, cuantizando 455 proyecciones lineales a 4 bits nominales, reordenando los coeficientes para el backend SM89 y eliminando la cabeza de vocabulario del experto, que la inferencia de acciones no utiliza.
+El modelo es una variante cuantizada de π₀.₅ (pi05), una política de tipo visión-lenguaje-acción que combina un modelo de lenguaje/visión con un experto de acciones para generar comandos de control robótico a partir de observaciones visuales e instrucciones en lenguaje natural. La información proporcionada no detalla la arquitectura interna (número de capas, dimensiones, mecanismo de acción concreto ni si emplea flow matching o difusión).
 
-No se dispone de información sobre el número de tokens de entrenamiento, la composición del dataset ni si hubo etapas de RLHF o DPO en el checkpoint original. La calibración se realizó con 320 observaciones muestreadas de 80 demostraciones de entrenamiento que cubren las mismas 40 tareas, reteniendo la última llamada de cámara (una imagen enmascarada a cero) durante la calibración de visión. La evaluación reportada se ejecutó con PyTorch 2.8.0+cu128, prefijo y pasos de denoising compilados y CUDA graph, generando diez acciones con diez pasos de denoising y replanificando cada cinco acciones.
+Los detalles de entrenamiento no están disponibles: no se indican el número de tokens, la composición del dataset, ni si hubo fases de RLHF, DPO o instrucciones pos-entrenamiento. Lo único documentado es la evaluación: el autor reporta 1.940/2.000 episodios exitosos en el benchmark LIBERO (Spatial 98,20%, Object 98,20%, Goal 98,40%, Long/LIBERO-10 93,20%) sobre una GPU de la serie RTX 4090 con el backend SM89. La innovación técnica destacable es la cuantización a 4 bits con un formato empaquetado y fusionado específicamente optimizado para el conjunto de instrucciones SM89 de NVIDIA.
 
 ## Capacidades
 
-- Generación de acciones robóticas a partir de observaciones visuales (vista de escena y vista de muñeca) e instrucciones en lenguaje natural.
-- Control de manipulación en entornos simulados LIBERO (Spatial, Object, Goal y Long/LIBERO-10).
-- Razonamiento multimodal visión-lenguaje heredado del backbone PaliGemma.
-- Planificación multi-paso mediante replanificación cada cinco acciones.
-- Ejecución en GPU SM89 mediante kernels CUDA empaquetados y fusionados del repositorio InterQuant.
-- Inspección y decodificación en CPU de los pesos empaquetados mediante `decode.py` y `bundle.json`.
-- No se ha documentado soporte de tool calling, function calling ni modo de razonamiento explícito (etiquetas think) en la información disponible.
+- Control robótico de manipulación guiado por visión y lenguaje (política VLA), orientado a tareas del benchmark LIBERO.
+- Generación de acciones motrices a partir de observaciones visuales e instrucciones en lenguaje natural.
+- Evaluado en las suites Spatial, Object, Goal y Long (LIBERO-10).
+- Ejecución optimizada para GPUs SM89 mediante cuantización de 4 bits con backend packed-fused.
+- Soporte de tool calling / function calling: no disponible.
+- Soporte de agentes multi-paso: no disponible.
+- Capacidades multilingües: no disponible; el modelo declara únicamente inglés.
+- Capacidades especiales adicionales (modo de razonamiento, audio, visión general fuera de la tarea robótica): no disponible.
 
 ## Casos de uso
 
-- Evaluación de manipulación robótica en simulación: ejecutar las cuatro suites LIBERO con `evaluate.py --bundle PATH --packed-fused` en una GPU SM89 para reproducir la tasa de éxito del 97,00 % reportada.
-- Despliegue en estaciones de trabajo con GPU de consumo: el bundle de 2,35 GiB permite ejecutar la política en una RTX 4090 D, facilitando prototipado en laboratorios sin acceso a A100 o H100.
-- Investigación en cuantización de políticas VLA: servir como referencia reproducible para comparar 2, 2,5, 3 y 4 bits de la misma serie y medir la degradación de éxito por suite.
-- Integración en pipelines de simulación a gran escala: la replanificación cada cinco acciones y el uso de CUDA graph reducen la latencia por paso, adecuado para barridos de 2.000 episodios como el reportado.
-- Transferencia a robótica real como punto de partida: usar el checkpoint cuantizado como base para fine-tuning o destilación hacia plataformas embebidas, siempre que se respeten los términos de Gemma.
-- Análisis de calibración de visión: el procedimiento documentado (320 observaciones, imagen enmascarada) sirve de plantilla para recalibrar con vistas reales de otras cámaras o dominios.
-- Docencia y divulgación: el ejemplo de decodificación en CPU con `decode_weight` permite explicar representaciones de pesos empaquetadas sin necesidad de GPU.
+- Manipulación robótica en laboratorio de bajo coste: desplegar la política en una estación con RTX 4090 (o GPU SM89 compatible) para ejecutar tareas de pick-and-place sobre un entorno similar a LIBERO, aprovechando el tamaño de 2,35 GiB en disco y la cuantización de 4 bits.
+- Reproducción del benchmark LIBERO: comparar resultados con las cifras publicadas (97,00% global) para validar el pipeline de evaluación y el backend SM89 antes de pasar a escenarios propios.
+- Investigación en cuantización de modelos VLA: usar este checkpoint como referencia para estudiar el impacto de 4 bits packed-fused frente a pesos en precisión alta en tareas de control.
+- Automatización de tareas de largo horizonte: la suite Long (LIBERO-10) con un 93,20% de éxito sugiere utilidad en secuencias multi-paso de hasta 10 subtareas, aunque con mayor tasa de fallo que en las suites cortas.
+- Fine-tuning y destilación posteriores: partir de una política VLA liviana y cuantizada para adaptarla a dominios robóticos específicos con menos requisitos de memoria que el modelo original.
+- Integración en simuladores de robótica (por ejemplo, entornos de evaluación LIBERO) para generar trayectorias y datos de demostración antes de transferir a hardware real.
+- Despliegue embebido o periférico en estaciones de trabajo con GPU consumer, donde la carga de memoria de un modelo VLA en precisión alta sería prohibitiva.
 
 ## Benchmarks y rendimiento
 
-| Suite | Éxitos | Tasa de éxito |
-|---|---:|---:|
-| Spatial | 491 / 500 | 98,20 % |
-| Object | 491 / 500 | 98,20 % |
-| Goal | 492 / 500 | 98,40 % |
-| Long (LIBERO-10) | 466 / 500 | 93,20 % |
-| **Total** | **1.940 / 2.000** | **97,00 %** |
+Resultados LIBERO reportados por el autor:
 
-Cada suite contiene 10 tareas con 50 estados iniciales por tarea. El intervalo de confianza del 95 % para el éxito global es 95,30–98,30 %, estimado con 10.000 muestras bootstrap estratificadas por suite (semilla 20261201). Estos resultados corresponden a los pesos publicados y a la ruta de ejecución fusionada; el autor indica que deben reportarse por separado de los resultados de recalibración con dos vistas y de inferencia densa.
+| Suite | Éxitos | Tasa de éxito |
+|---|---|---|
+| Spatial | 491 / 500 | 98,20% |
+| Object | 491 / 500 | 98,20% |
+| Goal | 492 / 500 | 98,40% |
+| Long (LIBERO-10) | 466 / 500 | 93,20% |
+| **Global** | **1.940 / 2.000** | **97,00%** |
+
+No se han publicado resultados de MMLU, HumanEval, GSM8K ni de otros benchmarks no específicos de robótica en la información disponible.
 
 ## Requisitos de hardware
 
-- Tamaño en disco del bundle: 2,35 GiB (2,5 GB en el repositorio del Hub).
-- VRAM en inferencia: no se publica el pico de memoria; depende del runtime. El autor indica que el tamaño en disco cubre los ficheros de despliegue y que el pico en GPU depende del entorno de ejecución.
-- GPU de referencia en la evaluación: NVIDIA RTX 4090 D (arquitectura SM89).
-- Cabe en GPU de consumo: sí, al menos en RTX 4090 D según la evaluación reportada.
-- Backend de ejecución: kernels CUDA empaquetados y fusionados del repositorio InterQuant, con PyTorch 2.8.0+cu128, compilación de prefijo y denoising, y CUDA graph.
-- Inspección en CPU: posible con PyTorch, NumPy y safetensors mediante `decode.py`.
-- Modelo denso en PyTorch: requiere OpenPI en el commit `215abfb` con dependencias PyTorch y el overlay `transformers_replace` para Transformers 4.53.2.
-- Latencia y throughput: no disponibles en la información proporcionada.
+- VRAM estimada para inferencia: no disponible de forma explícita; los pesos en disco ocupan 2,35 GiB y el autor indica que el pico de memoria GPU depende del runtime.
+- GPU objetivo: NVIDIA GeForce RTX 4090 (serie SM89); el backend packed-fused está optimizado para esa arquitectura.
+- GPU recomendadas: RTX 4090 / GPUs con capacidad de cómputo 8.9. Compatibilidad con A100, H100 u otras arquitecturas no está documentada.
+- Cabe en GPU consumer: sí, específicamente en el objetivo SM89 para el que fue empaquetado.
+- Opciones de despliegue: no disponible; no se documenta vLLM, llama.cpp, Ollama ni TGI (pipeline es robotics).
+- Latencia y throughput estimados: no disponible.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parámetros | Contexto | Rendimiento LIBERO | Licencia | Disponibilidad |
+| Modelo | Parámetros | Contexto | Licencia | Rendimiento | Disponibilidad |
 |---|---|---|---|---|---|
-| InterQuant-Pi05-LIBERO-4bit-Packed-Fused | 943.810.285 | no disponible | 97,00 % (1.940/2.000) | gemma | Hugging Face |
-| InterQuant-Pi05-LIBERO-3bit-Packed-Fused | no disponible | no disponible | no disponible | gemma | Hugging Face (serie del mismo autor) |
-| InterQuant-Pi05-LIBERO-2.5bit-Packed-Fused | no disponible | no disponible | no disponible | gemma | Hugging Face (serie del mismo autor) |
-| InterQuant-Pi05-LIBERO-2bit-Packed-Fused | no disponible | no disponible | no disponible | gemma | Hugging Face (serie del mismo autor) |
-| OpenPI π₀.₅ LIBERO (checkpoint original) | no disponible | no disponible | no disponible en esta ficha | no disponible | `gs://openpi-assets/checkpoints/pi05_libero/` |
+| InterQuant-Pi05-LIBERO-4bit-Packed-Fused | 943.810.285 | no disponible | gemma | 97,00% LIBERO global | Hugging Face |
+| π₀.₅ (pi05) original | no disponible | no disponible | no disponible | referencia de la que deriva | no disponible |
+| Alternativas VLA de tamaño similar (OpenVLA, etc.) | no disponible | no disponible | no disponible | no disponible | no disponible |
 
-No se dispone de datos de benchmarks de los modelos de la serie de menor precisión ni del checkpoint original en la información proporcionada, por lo que la comparativa cuantitativa se limita al modelo 4 bits.
+No se han encontrado en la información proporcionada datos comparables de otros modelos VLA (parámetros, contexto, benchmarks o licencias) más allá de la referencia genérica a π₀.₅.
 
 ## Limitaciones y advertencias
 
-- Los resultados cubren exclusivamente manipulación simulada en LIBERO; no hay validación en robots reales.
-- La calibración de visión retuvo una imagen enmascarada a cero como última llamada de cámara, lo que puede introducir sesgos respecto a vistas reales; el autor recomienda reportar por separado los resultados de recalibración con dos vistas.
-- El decodificador de referencia en CPU expande los pesos en memoria del host y sus operaciones en coma flotante pueden producir acciones distintas de las del backend fusionado.
-- La arquitectura empaquetada no es compatible con `from_pretrained` estándar de Transformers; requiere el layout `pi05-liftquant-sm89-v1` y los kernels de InterQuant.
-- El uso y la redistribución están sujetos a los Gemma Terms of Use, incluida la sección 3.2 y la Gemma Prohibited Use Policy; el decodificador de referencia se distribuye bajo Apache-2.0.
-- El modelo solo declara inglés (`en`) como idioma soportado.
-- No se han documentado sesgos específicos ni tasas de alucinación en la información disponible.
-- Riesgo de alucinación en instrucciones de lenguaje natural: no evaluado en la información disponible; el dominio de evaluación es manipulación con instrucciones controladas.
+- El modelo solo declara inglés; cualquier instrucción en castellano o en otro idioma no está garantizada.
+- Solo está documentado su rendimiento en LIBERO; no hay evidencia pública de generalización a otros entornos, robots o tareas fuera de ese benchmark.
+- La cuantización de 4 bits puede introducir degradación frente a los pesos completos; no se reportan comparativas con el modelo original en precisión alta.
+- El backend packed-fused está optimizado para SM89; ejecutarlo en otras arquitecturas (A100, H100, GPUs AMD o Apple Silicon) puede fallar o no estar soportado.
+- Riesgo de alucinación y de ejecución de acciones incorrectas inherente a cualquier política VLA: en robótica real implica riesgos físicos y requiere mecanismos de seguridad externos.
+- La licencia "gemma" impone las condiciones del licenciamiento de Gemma; conviene revisar las restricciones de uso comercial y de redistribución antes de integrarlo en producto.
+- Autoría y popularidad: el repositorio tiene 0 descargas y 0 likes en el momento de la consulta, sin revisión por pares ni validación independiente de los resultados.
+- No hay documentación sobre requisitos de memoria en runtime, latencias ni tasa de refresco, datos críticos para despliegue en tiempo real.
 
 ## Enlaces
 
-- Hugging Face: https://huggingface.co/leoboy20/InterQuant-Pi05-LIBERO-4bit-Packed-Fused
-- Serie 2 bits: https://huggingface.co/leoboy20/InterQuant-Pi05-LIBERO-2bit-Packed-Fused
-- Serie 2,5 bits: https://huggingface.co/leoboy20/InterQuant-Pi05-LIBERO-2.5bit-Packed-Fused
-- Serie 3 bits: https://huggingface.co/leoboy20/InterQuant-Pi05-LIBERO-3bit-Packed-Fused
-- OpenPI (commit de referencia): https://github.com/Physical-Intelligence/openpi/tree/215abfb217dbac7d5f1273282331b9b1866c0479
-- Ejemplo LIBERO de OpenPI: https://github.com/Physical-Intelligence/openpi/tree/215abfb217dbac7d5f1273282331b9b1866c0479/examples/libero
-- LiftQuant: https://github.com/Heliulu/LiftQuant
-- Checkpoint original π₀.₅ LIBERO: `gs://openpi-assets/checkpoints/pi05_libero/`
+- Modelo en Hugging Face: https://huggingface.co/leoboy20/InterQuant-Pi05-LIBERO-4bit-Packed-Fused

@@ -2,53 +2,57 @@
 
 ## Resumen
 
-Mangaba Licitações 8B es un adaptador LoRA publicado por Mangaba AI sobre el modelo base Qwen3-8B, especializado en legislación brasileña de licitaciones y contratos públicos. Está orientado a pregoeiros, agentes de contratación, proveedores del Estado y abogados públicos que necesitan respuestas en portugués de Brasil fundamentadas en el texto vigente de las normas, citando artículo y ley.
+Mangaba-Licitacoes-8B es un adaptador LoRA publicado por Mangaba AI sobre el modelo base Qwen/Qwen3-8B, especializado en legislación brasileña de licitaciones y contratos públicos. Cubre la Nova Lei de Licitações (Lei 14.133/2021), la Lei das Estatais (Lei 13.303/2016), la Lei de Concessões (Lei 8.987/1995) y la Lei das PPPs (Lei 11.079/2004), y está diseñado para funcionar junto a una base de recuperación (RAG) que aporta los fragmentos normativos relevantes.
 
-El adaptador se entrenó sobre cuatro normas: Lei 14.133/2021 (Licitações e Contratos), Lei 13.303/2016 (Estatais), Lei 8.987/1995 (Concessões) y Lei 11.079/2004 (PPPs), con el texto vigente recogido del portal Planalto el 19/10/2026. El flujo de uso previsto es RAG: el modelo responde a partir de fragmentos recuperados de una base de búsqueda incluida en el repositorio (`busca/corpus/`, con embeddings bge-m3).
+El modelo responde en portugués de Brasil citando el artículo y la norma exactos a partir de los fragmentos recuperados. El repositorio incluye una versión v5 (diciembre de 2026) en la carpeta `v5/`, entrenada sobre Qwen/Qwen3.5-9B con preguntas acompañadas de fragmentos recuperados. La versión de la raíz usa Qwen3-8B y el nombre "8B" es histórico de la línea.
 
-El repositorio publica dos versiones del adaptador: la original en la raíz (sobre Qwen3-8B) y una v5 en la carpeta `v5/` (sobre una base de 9B, que la model card identifica como Qwen3.5-9B). La licencia declarada es Apache-2.0, heredada del modelo base.
+Es relevante porque demuestra un patrón de especialización sectorial con LoRA de bajo rango (r=32, α=64) sobre modelos abiertos de 8-9B, con evaluación explícita frente al modelo base sin ajuste y con búsqueda, lo que permite medir la ganancia real del adaptador en tareas de question answering normativo.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Adaptador LoRA (PEFT) sobre transformer Qwen3-8B; v5 sobre base de 9B (Qwen3.5-9B) |
-| Parametros totales | No disponible para el adaptador; el modelo base Qwen3-8B tiene 8B |
-| Parametros activos | No aplica (no es MoE) |
-| Longitud de contexto | No disponible en la informacion proporcionada |
-| Tipos de cuantizacion | No disponible en la informacion proporcionada |
-| Idiomas soportados | Portugues de Brasil (pt) |
-| Licencia | Apache-2.0 |
-| Formato de pesos | Safetensors (adaptador PEFT/LoRA); tamano del repo 0,6 GB |
+| Arquitectura | Transformer decoder-only (base Qwen3-8B; v5 sobre Qwen3.5-9B) con adaptador LoRA |
+| Parametros totales | 8B en la base (Qwen3-8B); el adaptador LoRA es de rango bajo (r=32, α=64) |
+| Parametros activos | no disponible (no es MoE) |
+| Longitud de contexto | no disponible |
+| Tipos de cuantizacion | no disponible |
+| Idiomas soportados | portugués (pt, pt-br) |
+| Licencia | apache-2.0 |
+| Formato de pesos | safetensors (adaptador PEFT/LoRA; librería peft) |
 
 ## Arquitectura y entrenamiento
 
-El modelo es un adaptador LoRA acoplado a la torre de lenguaje de Qwen3-8B. La configuración declarada es r=32 y α=64 aplicada a las proyecciones lineales de atención y MLP. El entrenamiento se realizó en dos etapas: la primera, 3 épocas con preguntas y respuestas generadas por artículo y recuperación del texto de cada artículo por su número; la segunda, 1 época con la pregunta acompañada de fragmentos recuperados (el fragmento correcto mezclado con fragmentos similares), enseñando al modelo a responder a partir de los fragmentos y a citar la etiqueta exacta. El cómputo se ejecutó en 2× NVIDIA L40S en servidores de Mangaba en Brasil.
+El modelo es un adaptador LoRA sobre Qwen3-8B (y en v5 sobre Qwen3.5-9B). El entrenamiento se hizo en dos etapas: la etapa 1 aplica LoRA r=32/α=64 en todas las proyecciones lineales durante 3 épocas, con preguntas y respuestas generadas por artículo y recuperación del texto de cada artículo por su número. La etapa 2 entrena 1 época con la pregunta acompañada de fragmentos recuperados (el dispositivo correcto mezclado con fragmentos parecidos), enseñando al modelo a responder a partir de los fragmentos y a citar la etiqueta exacta. El entrenamiento se realizó en 2× NVIDIA L40S en servidores de Mangaba en Brasil.
 
-La versión v5 se entrenó con LoRA r=32/α=64 en las proyecciones de atención y MLP de la torre de lenguaje, 2 épocas y aproximadamente 4.000 ejemplos con fragmentos recuperados, en GPUs de Mangaba en Brasil. El uso recomendado desactiva el modo de razonamiento mediante `chat_template_kwargs={"enable_thinking": false}`.
+La versión v5 (diciembre de 2026) usa LoRA r=32/α=64 en las proyecciones de atención y MLP de la torre de lenguaje, 2 épocas y aproximadamente 4.000 ejemplos con fragmentos recuperados, también en GPUs de Mangaba en Brasil. El sistema completo incluye una base de búsqueda en `busca/corpus/` con artículos y embeddings bge-m3, y reranking con bge-reranker-v2-m3 (BAAI). El uso recomendado desactiva el modo thinking mediante `chat_template_kwargs={"enable_thinking": false}`.
 
 ## Capacidades
 
-- Generación de texto en portugués de Brasil con respuestas fundamentadas en fragmentos recuperados.
-- Cita explícita de artículo y norma (Lei 14.133/2021, Lei 13.303/2016, Lei 8.987/1995, Lei 11.079/2004).
-- Integración con pipelines RAG: la base de búsqueda del repositorio (`busca/corpus/`) contiene artículos y embeddings bge-m3; la model card menciona además bge-reranker-v2-m3 (BAAI).
-- Modo de razonamiento configurable del modelo base Qwen3 (etiquetas think), que el autor recomienda desactivar en inferencia.
-- Conversación multi-turno (pipeline `text-generation`, tag `conversational`).
-- No se declaran capacidades de visión, audio, tool calling ni uso de agentes en la información proporcionada.
+- Generación de texto y question answering sobre legislación brasileña de licitaciones y contratos públicos.
+- Respuesta fundamentada en fragmentos recuperados (RAG), citando artículo y norma.
+- Cobertura de cuatro normas: Lei 14.133/2021, Lei 13.303/2016, Lei 8.987/1995 y Lei 11.079/2004.
+- Conversación en portugués de Brasil.
+- Integración con pipeline de búsqueda bge-m3 y reranker bge-reranker-v2-m3.
+- Soporte de despliegue como adaptador LoRA en vLLM (`--enable-lora --max-lora-rank 32`).
+- Modo thinking desactivable mediante `chat_template_kwargs`.
+- Tool calling / function calling: no disponible en la información proporcionada.
+- Capacidades de agentes multi-paso: no disponible en la información proporcionada.
+- Visión o audio: no disponible en la información proporcionada.
 
 ## Casos de uso
 
-- Asistencia a pregoeiros: consulta sobre requisitos de habilitación, modalidades y plazos de la Lei 14.133/2021, con respuesta anclada en el artículo recuperado por búsqueda.
-- Redacción de fundamentación jurídica en expedientes de contratación: el modelo cita norma y artículo exactos a partir de los fragmentos proporcionados, lo que reduce el riesgo de referencias inventadas.
-- Soporte a proveedores del Estado: resolución de dudas sobre participación, impugnaciones y recursos en procedimientos de licitación.
-- Contratación de empresas estatales: consultas sobre el régimen de la Lei 13.303/2016 para equipos jurídicos y de compras de empresas públicas.
-- Concesiones y PPPs: apoyo a equipos de estructuración de proyectos en la interpretación de la Lei 8.987/1995 y la Lei 11.079/2004.
-- Base de conocimiento interna para despachos de abogacía pública: despliegue on-premises con vLLM y el adaptador LoRA, usando la búsqueda local sobre el corpus normativo.
-- Evaluación de licitaciones en pipelines automatizados: generación de borradores de análisis con citas verificables contra el corpus recuperado.
+- Atención a preguntas de pregoeiros y agentes de contratación: el modelo responde consultas sobre procedimientos de licitación citando el artículo y la norma, siempre que el pipeline de búsqueda aporte los fragmentos correctos del texto vigente.
+- Asistencia a proveedores del gobierno: permite consultar requisitos, plazos y condiciones de participación en licitaciones a partir de la normativa recuperada, reduciendo la necesidad de revisar manualmente el texto legal.
+- Apoyo a abogados públicos: acelera la localización de la base legal aplicable a un caso concreto, con cita explícita del artículo para su posterior verificación profesional.
+- Sistemas RAG internos de entidades públicas: el adaptador se integra en un pipeline con bge-m3 y bge-reranker-v2-m3 para responder sobre el corpus normativo vigente recolectado del Planalto.
+- Formación y onboarding de equipos de contratación: sirve como asistente conversacional para explicar conceptos de la Nova Lei de Licitações con referencia normativa.
+- Despliegue on-premises en datacenters brasileños: al ser un LoRA sobre un modelo de 8-9B con licencia Apache-2.0, puede servirse con vLLM en GPUs L40S o similares, manteniendo los datos dentro de la infraestructura de la organización.
+- Evaluación comparativa de adaptadores sectoriales: el repositorio publica métricas frente al base sin ajuste y con búsqueda, útil como referencia para equipos que diseñan especializaciones LoRA similares.
 
 ## Benchmarks y rendimiento
 
-Evaluación declarada por el autor con 60 preguntas fuera del conjunto de entrenamiento y juicio de Mangaba Titan 122B:
+Resultados declarados por el autor (no verificados) sobre 60 preguntas fuera de entrenamiento, con juiz Mangaba Titan 122B:
 
 | Métrica | Qwen3-8B sin búsqueda | Qwen3-8B + búsqueda | Mangaba Licitações 8B + búsqueda |
 |---|---|---|---|
@@ -58,7 +62,7 @@ Evaluación declarada por el autor con 60 preguntas fuera del conjunto de entren
 | Cita la norma correcta | 35% | 97% | 95% |
 | Nota media de contenido (1–5) | 1,07 | 3,53 | 4,13 |
 
-Comparativa de la versión v5 (mismas 60 preguntas, misma búsqueda, juez Mangaba Titan; respuesta correcta = nota de contenido 4 o 5 sobre 5):
+Versión v5 (mismas 60 preguntas, misma búsqueda, juiz Mangaba Titan; respuesta correcta = nota de contenido 4 o 5 de 5):
 
 | Métrica | Base 9B + búsqueda | Mangaba Licitações 8B + búsqueda | Mangaba Licitações v5 + búsqueda |
 |---|---|---|---|
@@ -67,39 +71,42 @@ Comparativa de la versión v5 (mismas 60 preguntas, misma búsqueda, juez Mangab
 
 ## Requisitos de hardware
 
-- El adaptador ocupa 0,6 GB en el repositorio; la VRAM necesaria la determina el modelo base Qwen3-8B (o la base de 9B para la v5), no el adaptador.
-- El autor entrenó en 2× NVIDIA L40S; no se publican requisitos de inferencia medidos.
-- Despliegue recomendado por el autor con vLLM: `vllm serve Qwen/Qwen3-8B --enable-lora --max-lora-rank 32 --lora-modules licitacoes=mangaba-ai/Mangaba-Licitacoes-8B` y, para la v5, `vllm serve Qwen/Qwen3.5-9B --enable-lora --max-lora-rank 32 --lora-modules licitacoes=./v5`.
-- Descarga de la v5 con `hf download mangaba-ai/Mangaba-Licitacoes-8B --include "v5/*" --local-dir .`.
-- Latencia y throughput no disponibles en la información proporcionada.
-- Compatibilidad con GPUs de consumo, llama.cpp u Ollama no confirmada en la información proporcionada (el formato PEFT/LoRA requiere fusión o soporte de adaptadores).
+- VRAM estimada para inferencia: no disponible en la información proporcionada; al ser un LoRA sobre Qwen3-8B (y Qwen3.5-9B en v5), la VRAM depende de la cuantización del modelo base, no detallada en la ficha.
+- GPUs empleadas en entrenamiento: 2× NVIDIA L40S.
+- GPU recomendadas para inferencia: no disponible en la información proporcionada.
+- Compatibilidad con GPU de consumo: no disponible en la información proporcionada.
+- Opciones de despliegue: vLLM con `--enable-lora --max-lora-rank 32 --lora-modules licitacoes=...`; descarga del adaptador v5 con `hf download mangaba-ai/Mangaba-Licitacoes-8B --include "v5/*" --local-dir .`.
+- Latencia y throughput: no disponible en la información proporcionada.
 
 ## Comparativa con modelos similares
 
-| Modelo | Base | Contexto | Rendimiento declarado | Licencia | Disponibilidad |
+| Modelo | Base | Parámetros | Contexto | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| Mangaba Licitações 8B | Qwen3-8B (LoRA) | No disponible | 73% respuesta correcta con búsqueda; 82% en v5 | Apache-2.0 | HF, 104 descargas |
-| Qwen3-8B + búsqueda (sin adaptador) | Qwen3-8B | No disponible | 52% respuesta correcta | Apache-2.0 | HF |
-| Base 9B + búsqueda (sin adaptador) | Qwen3.5-9B | No disponible | 57% respuesta correcta | Apache-2.0 | HF |
+| Mangaba-Licitacoes-8B | Qwen3-8B (raíz) / Qwen3.5-9B (v5) | 8B / 9B + LoRA | no disponible | apache-2.0 | Hugging Face (mangaba-ai) |
+| Qwen3-8B sin ajuste | — | 8B | no disponible | apache-2.0 | Hugging Face (Qwen) |
+| Qwen3.5-9B sin ajuste (base de v5) | — | 9B | no disponible | apache-2.0 | Hugging Face (Qwen) |
 
-No se dispone de datos de otros especialistas sectoriales comparables en la información proporcionada.
+En la evaluación del autor, el adaptador mejora la respuesta correcta frente al base con búsqueda (73% frente a 52% en la versión de la raíz; 82% frente a 57% en v5). No se dispone de comparativas con otros adaptadores sectoriales en la información proporcionada.
 
 ## Limitaciones y advertencias
 
-- Sin el fragmento correcto en la búsqueda, la calidad cae mucho; el modelo está diseñado para funcionar en modo RAG, no como fuente autónoma de derecho.
-- Las normas infralegales y la jurisprudencia no forman parte de la base de conocimiento.
-- No sustituye un dictamen profesional.
-- El corpus se recogió el 19/10/2026; cambios normativos posteriores no están cubiertos.
-- Solo portugués de Brasil; no se declara soporte multilingüe.
-- Riesgo de alucinación en citas si el contexto recuperado es ambiguo o incompleto, aunque el entrenamiento en la etapa 2 busca mitigarlo.
-- La titularidad del ajuste está registrada a nombre del fundador (Dheiver Santos) hasta la constitución del CNPJ de Mangaba AI; el modelo base Qwen3-8B sigue la licencia Apache-2.0 de sus autores.
-- La model card no documenta sesgos específicos ni evaluaciones de seguridad.
+- Sin el fragmento correcto en la búsqueda, la calidad cae mucho, según el propio autor.
+- Las normas infralegales y la jurisprudencia no forman parte de la base.
+- No sustituye un parecer profesional.
+- El modelo responde únicamente en portugués de Brasil; no hay soporte multilingüe declarado.
+- Los benchmarks son declarados por el autor y no están verificados (`verified: false`).
+- La evaluación se realizó con un juiz LLM (Mangaba Titan 122B) sobre 60 preguntas, una muestra reducida.
+- La titularidad del ajuste y los pesos está registrada a nombre del fundador de Mangaba AI hasta la apertura del CNPJ; el modelo base Qwen sigue la licencia Apache-2.0 de sus autores.
+- El nombre "8B" es histórico: la versión v5 usa una base de 9B (Qwen3.5-9B).
+- Riesgo de alucinación en citas normativas si el pipeline de recuperación no aporta el texto vigente correcto.
+- Sesgos conocidos: no disponible en la información proporcionada.
 
 ## Enlaces
 
-- Hugging Face: https://huggingface.co/mangaba-ai/Mangaba-Licitacoes-8B
-- Colección de especialistas sectoriales: https://huggingface.co/collections/mangaba-ai/mangaba-ai-especialistas-setoriais-8b-6b0c19d1294d30cac4a10c8a
-- Modelo base: https://huggingface.co/Qwen/Qwen3-8B
-- Todos los modelos de Mangaba AI: https://huggingface.co/mangaba-ai
-- Web de Mangaba AI: https://www.mangaba.ia.br
-- Web alternativa: https://mangaba.ia.br
+- Modelo en Hugging Face: https://huggingface.co/mangaba-ai/Mangaba-Licitacoes-8B
+- Modelo base (raíz): https://huggingface.co/Qwen/Qwen3-8B
+- Modelo base (v5): https://huggingface.co/Qwen/Qwen3.5-9B
+- Colección Especialistas setoriales 8B: https://huggingface.co/collections/mangaba-ai/mangaba-ai-especialistas-setoriais-8b-6b0c19d1294d30cac4a10c8a
+- Dataset: https://huggingface.co/datasets/mangaba-ai/mangaba-especialistas-legislacao
+- Organización Mangaba AI: https://huggingface.co/mangaba-ai
+- Sitio web: https://www.mangaba.ia.br

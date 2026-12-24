@@ -2,75 +2,78 @@
 
 ## Resumen
 
-El repositorio `AI-KSK/ksk-video-174-comfyui-workflows` no contiene un modelo de IA entrenado, sino los recursos asociados al episodio 174 de un tutorial en video sobre ComfyUI publicado por el usuario AI-KSK. La model card describe un tutorial centrado en la actualizacion de un modelo de video denominado LTX2-Rapid, presentado como un merge sin censura con un adaptador LoRA sincronizado y un flujo de cuatro etapas con despliegue en un clic. El repositorio en si no aloja pesos, configuraciones de inferencia ni ficheros de modelo: su tamano es de 0,0 GB y la propia model card indica que el workflow JSON redistribuible de ComfyUI no esta disponible.
+`AI-KSK/ksk-video-174-comfyui-workflows` no es un modelo de IA, sino un repositorio de documentacion publicado por AI-KSK como complemento escrito del episodio 174 de su serie de tutoriales sobre ComfyUI. El episodio aborda, segun el titulo original en chino, la actualizacion de un modelo fusionado sin censura de LTX-2 junto con la sincronizacion de un adaptador LoRA, el ajuste de parametros y una fusion de cuatro flujos de trabajo.
 
-Por tanto, no se puede evaluar ninguna capacidad de generacion, razonamiento o sintesis. El contenido del repositorio consiste en enlaces a un video de YouTube, una imagen de GPU alojada en Compshare (con enlace de referido), imagenes de portada y enlaces de afiliado a una plataforma de APIs denominada 88API. La etiqueta `region:us` es la unica metadata tecnica presente, y no aporta informacion sobre arquitectura, parametros ni contexto.
+El repositorio contiene unicamente notas, licencia, metadatos y tres imagenes fijas (`covers/cover_01.jpg`, `cover_02.jpg` y `cover_03.jpg`) extraidas de la ejecucion grabada. No incluye pesos, grafos de ComfyUI ejecutables ni scripts: el grafo completo se muestra en el video enlazado. El tamano del repositorio es de 0,0 GB, coherente con este caracter documental.
 
-Esta ficha se limita a documentar lo que el repositorio es y no es. Cualquier dato sobre el supuesto modelo LTX2-Rapid debe consultarse en la fuente original del modelo (no incluida en este repositorio), no en esta pagina.
+Su relevancia es acotada: sirve como acompanamiento de un tutorial en video y como registro de los puntos de fallo encontrados durante la grabacion, pero no constituye una base sobre la que desplegar nada. Quien busque pesos o un flujo reproducible debe acudir al video y a los repositorios de terceros que menciona.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | no disponible |
+| Arquitectura | no disponible (repositorio de documentacion, sin modelo) |
 | Parametros totales | no disponible |
 | Parametros activos | no disponible |
 | Longitud de contexto | no disponible |
 | Tipos de cuantizacion | no disponible |
-| Idiomas soportados | no disponible |
-| Licencia | no disponible |
-| Formato de pesos | no disponible (el repositorio no contiene pesos; tamano 0,0 GB) |
+| Idiomas soportados | en, zh (metadatos del repositorio) |
+| Licencia | apache-2.0 |
+| Formato de pesos | no disponible (no redistribuye pesos) |
 
 ## Arquitectura y entrenamiento
 
-No hay informacion sobre arquitectura, datos de entrenamiento, tokens procesados ni tecnicas de alineacion (RLHF, DPO). El repositorio no contiene ficheros de modelo ni documentacion tecnica del supuesto LTX2-Rapid. La model card menciona un "merge" de modelo de video con "Adapter LoRA" y un "flujo de cuatro etapas", pero sin especificar la arquitectura base, el proceso de fusion ni los hiperparametros de entrenamiento del adaptador. No se dispone de ningun detalle verificable sobre innovaciones tecnicas como atencion lineal, decodificacion especulativa o modos de pensamiento.
+No hay arquitectura que describir: el repositorio no entrena ni distribuye ningun modelo. La model card indica explicitamente que AI-KSK no entreno los modelos tratados en el episodio, no redistribuye sus pesos y no reclama autoria sobre ellos. El material del episodio se apoya en releases de terceros y en nodos personalizados de ComfyUI, cuyas versiones concretas aparecen en pantalla en el video.
+
+El contenido redistribuible se limita a notas, enlaces y fotogramas. La estructura del repositorio documentada en la model card comprende `.gitattributes`, `LICENSE`, `README.md` y tres imagenes de portada en el directorio `covers/`. Tampoco se publican datos de entrenamiento, mezcla de datasets ni procesos de ajuste como RLHF o DPO, porque no aplica a este tipo de publicacion.
 
 ## Capacidades
 
-- No se documenta ninguna capacidad de generacion de texto, codigo, matematicas o vision.
-- No se documenta soporte de tool calling ni function calling.
-- No se documenta soporte de agentes ni razonamiento multi-paso.
-- No se documenta capacidad multilingue.
-- El unico contenido funcional descrito es un tutorial en video sobre ComfyUI y un supuesto flujo de trabajo para generacion de video con LTX2-Rapid, sin fichero de workflow redistribuible disponible.
+- Documentacion escrita del episodio 174 de la serie AI-KSK sobre ComfyUI.
+- Registro del brief ejecutado, del stack empleado y de los puntos de fallo observados.
+- Tres fotogramas fijos extraidos de la ejecucion grabada.
+- Referencia al tutorial en video para reconstruir el grafo nodo a nodo.
+- Enlace de afiliacion a la plataforma 88API para acceso a APIs de modelos de terceros.
+- No incluye inferencia, generacion de texto, tool calling, capacidades de agente ni vision.
 
 ## Casos de uso
 
-- Consulta de material formativo: el repositorio sirve como punto de entrada al video de YouTube del episodio 174, util para quienes siguen la serie de tutoriales de ComfyUI del autor.
-- Referencia de despliegue en la nube: el enlace a Compshare permite acceder a una imagen de GPU preconfigurada para seguir el tutorial, aunque requiere registro y el enlace es de referido.
-- Exploracion de plataformas de API: el enlace a 88API da acceso a un agregador de APIs de modelos, sin relacion tecnica con el contenido del repositorio.
-- No es adecuado para integracion en pipelines de produccion, generacion de codigo, atencion al cliente ni ninguna tarea de inferencia: no hay artefactos de modelo que cargar.
-- No es adecuado como fuente de evaluacion comparativa de modelos: carece de benchmarks, pesos y configuracion.
-- No es adecuado para auditoria de licencia o reproducibilidad: la licencia no esta declarada y el workflow no se distribuye.
+- Seguimiento de un tutorial en video: el repositorio aporta el contexto escrito y el titulo original en chino del episodio, de modo que el lector puede identificar que se probo antes de ver la grabacion.
+- Diagnostico previo a la reconstruccion: los puntos de fallo listados en la documentacion sirven como aviso de los errores tipicos antes de montar el flujo en una instancia propia de ComfyUI.
+- Comparacion de entornos: las notas permiten contrastar el stack mostrado en pantalla con el build de ComfyUI y los nodos personalizados disponibles en local.
+- Material de referencia para creadores de contenido: el formato de documentacion acompanante (notas, enlaces, fotogramas, advertencias de licencia) es reutilizable como plantilla para series similares.
+- Auditoria de procedencia: la seccion de licencia y procedencia aclara que los pesos son de terceros y que el repositorio no los redistribuye, util si se necesita justificar el origen de una configuracion.
+- Punto de partida para probar las APIs de terceros mencionadas: el enlace a 88API permite consultar rutas y precios de modelos alternativos si el flujo local no es viable.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible.
+No se han publicado resultados de benchmarks en la informacion disponible. La model card senala expresamente que no se publica ningun benchmark de tiempo de reloj porque el rendimiento depende de la GPU, la resolucion, el numero de pasos y la configuracion de offload, y que cualquier cifra sin esos parametros carece de sentido.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible (no hay modelo que ejecutar).
-- GPU recomendadas: no disponible.
-- Compatibilidad con GPU de consumo: no disponible.
-- Opciones de despliegue (vLLM, llama.cpp, Ollama, TGI): no aplicables; el unico entorno mencionado es ComfyUI, sin workflow distribuible.
-- Latencia y throughput: no disponibles.
+- VRAM para inferencia: no disponible; no hay modelo ni grafo que ejecutar en este repositorio.
+- GPU recomendadas: no disponibles. El comportamiento real depende del modelo LTX-2 de terceros y de los nodos usados en el video, no de este repositorio.
+- Ajuste en GPU de consumo: no disponible.
+- Opciones de despliegue: ninguna. No hay grafo ejecutable; la model card indica que nada aqui debe instalarse. Para reproducir el episodio hay que usar el build de ComfyUI y los nodos personalizados mostrados en el video.
+- Latencia y throughput: no disponibles. La model card advierte que cualquier numero publicado sin GPU, resolucion, pasos y offload seria enganoso.
 
 ## Comparativa con modelos similares
 
-No disponible. No se puede comparar un repositorio de recursos de tutorial sin pesos ni especificaciones con modelos de IA. Si el interes es el modelo de video LTX2-Rapid mencionado, la comparacion deberia hacerse contra la publicacion original de dicho modelo, que no se referencia en este repositorio.
+No disponible. No existen modelos comparables porque este repositorio no contiene un modelo: es documentacion de un tutorial. Como referencia de categoria, las alternativas serian otros repositorios de notas de tutoriales de ComfyUI, para los cuales no se ha proporcionado informacion comparativa.
 
 ## Limitaciones y advertencias
 
-- El repositorio no contiene un modelo: no hay pesos, tokenizador, configuracion ni workflow JSON, pese a que el nombre del repositorio sugiere "comfyui-workflows".
-- La model card declara explicitamente que el workflow JSON redistribuible no esta disponible, lo que limita la reproducibilidad del tutorial.
-- La licencia no esta declarada; no se puede asumir permiso de uso comercial de ningun contenido asociado.
-- El contenido incluye enlaces de afiliado (Compshare y 88API) con posible compensacion economica para el autor, lo que conviene tener en cuenta al evaluar las recomendaciones.
-- La descripcion del modelo LTX2-Rapid como "sin censura" (无审查) implica riesgos de contenido no filtrado; no hay informacion sobre salvaguardas.
-- El repositorio se declara independiente y no afiliado a los autores del modelo ni a RunningHub; la responsabilidad sobre el contenido recae en el publicador del tutorial.
-- No hay datos de sesgos, alucinacion ni rendimiento porque no hay modelo evaluable.
+- No se distribuye ningun grafo, por lo que la pagina no puede ejecutarse ni compararse con una configuracion local.
+- Lo mostrado en el video depende del hardware y de las versiones concretas; una reconstruccion en otro build puede comportarse de forma distinta.
+- Los enlaces al video, al paquete de disco y al espejo se mantienen de forma dinamica y pueden cambiar entre episodios.
+- Licencia Apache-2.0 aplicable solo a los contenidos del repositorio (notas y fotogramas); los modelos y herramientas comentados se rigen por sus propios terminos.
+- El autor no reclama autoria ni redistribuye pesos de los modelos de terceros; cualquier uso productivo requiere revisar las licencias originales de LTX-2 y de los nodos de ComfyUI.
+- El repositorio incluye un enlace de afiliacion a 88API con comision por registro; la model card lo declara de forma explicita.
+- El repositorio tiene 0 descargas y 0 likes, y el campo `pipeline` no esta definido.
+- Riesgo de alucinacion y sesgos: no aplica al no haber modelo; cualquier evaluacion de ese tipo debe hacerse sobre el modelo LTX-2 referenciado en el video.
 
 ## Enlaces
 
-- Repositorio en Hugging Face: https://huggingface.co/AI-KSK/ksk-video-174-comfyui-workflows
-- Video tutorial (YouTube): https://youtu.be/bjdc30M_twg
-- Imagen de GPU en Compshare (enlace de referido): https://www.compshare.cn/images/5mlceN27iWY0?referral_code=A7fTQUYY9lCDFJwA6MMvoq
-- Plataforma 88API (enlace de afiliado): https://88api.ai/sign-up?aff=usx3
+- Repositorio de Hugging Face: https://huggingface.co/AI-KSK/ksk-video-174-comfyui-workflows
+- Tutorial en YouTube: https://www.youtube.com/watch?v=bjdc30M_twg
+- Plataforma 88API (enlace de afiliacion): https://88api.ai/sign-up?aff=usx3

@@ -1,104 +1,117 @@
 # HadrianLabs/Inkling-2-Mini-Hadrian-Compact-GGUF
 
 ## Resumen
+Hadrian-Inkling-2-Mini-Compact-GGUF es una cuantización GGUF en un único fichero del modelo base thinkingmachines/Inkling-2-Mini, publicada por Hadrian Labs. El modelo original es un transformer de tipo MoE con arquitectura denominada `inkling2_loop` (looped-MoE), con 26.070.390.272 parámetros totales en sus pesos completos y una ventana de contexto de 1.048.576 tokens. El problema que resuelve esta versión es de despliegue: los pesos originales en Q8 GGUF ocupan unos 21,30 GiB y los Q4_K_M estándar superan los 16,2 GiB, lo que obliga a descargar capas a CPU en GPUs de 16 GB.
 
-Inkling-2-Mini-Hadrian-Compact-GGUF es una cuantización GGUF en un único archivo del modelo base `thinkingmachines/Inkling-2-Mini`, publicada por Hadrian Labs. El modelo base emplea una arquitectura MoE con capas recurrentes en bucle (`inkling2_loop`), orientada a generación de texto conversacional y razonamiento con ventanas de contexto muy largas: mantiene la ventana completa de 1.048.576 tokens y la plantilla de chat nativa con control de `reasoning_effort`.
+Esta build reduce el modelo a 11,97 GiB (12,85 GB) manteniendo la ventana de contexto completa de 1.048.576 tokens, la plantilla de chat nativa y los controles de `reasoning_effort`. En una RTX 5060 Ti de 16 GB cabe íntegramente en VRAM con 2,5–3,5 GiB de margen, lo que eleva el decode de 35 tok/s a 64 tok/s y el prefill de 90 tok/s a 1.505 tok/s a 32K de contexto.
 
-El problema que resuelve esta build es de despliegue: los pesos originales en Q8 ocupan unos 21,3 GiB y las cuantizaciones `Q4_K_M` estándar superan los 16,2 GiB, lo que obliga a descargar capas a CPU en GPUs de 16 GB. Esta versión reduce el archivo a 11,97 GiB (12,85 GB) manteniendo la ventana de contexto completa, de modo que cabe al 100 % en VRAM de una GPU de 16 GB con 2,5–3,5 GiB de margen.
-
-Es relevante ahora porque permite ejecutar un modelo MoE de 26.070.390.272 parámetros totales en hardware de consumo (RTX 5060 Ti 16 GB, 4060 Ti 16G, 4080, 5080 o Apple Silicon de 16–24 GB) con velocidades de decodificación de 64 tok/s y prefill de 1.505 tok/s a 32K de contexto, frente a 35 tok/s y 90 tok/s del baseline con offload. La licencia es Apache 2.0, heredada del modelo base.
+Es relevante porque demuestra que una cuantización agresiva (11,97 GiB frente a 21,30 GiB de referencia) puede mantener la calidad con una pérdida de perplejidad de solo +0,1223 en WikiText-2, menos de la mitad que una build MXFP4 de 4 bits de 13,27 GiB (+0,2558). La licencia es Apache 2.0 y el idioma declarado es únicamente inglés.
 
 ## Especificaciones técnicas
 
 | Parámetro | Valor |
 |---|---|
-| Arquitectura | MoE con capas en bucle (`inkling2_loop`, looped-MoE) |
+| Arquitectura | MoE con arquitectura `inkling2_loop` (looped-MoE) |
 | Parámetros totales | 26.070.390.272 |
 | Parámetros activos | no disponible |
-| Longitud de contexto | 1.048.576 tokens (ventana completa conservada en esta build) |
-| Tipos de cuantización | GGUF compacto de 11,97 GiB (12,85 GB); el autor compara con builds MXFP4 de 4 bits (13,27 GiB), `Q4_K_M` (16,21 GiB) y `UD-Q8_K_XL` (21,30 GiB) |
+| Longitud de contexto | 1.048.576 tokens |
+| Tipos de cuantización | GGUF cuantizado (build Hadrian Compact de 11,97 GiB / 12,85 GB), generada con imatrix |
 | Idiomas soportados | inglés (`en`) |
 | Licencia | Apache 2.0 |
-| Formato de pesos | GGUF (archivo único `Hadrian-Inkling-2-Mini-Compact.gguf`, 12.852.396.160 bytes) |
+| Formato de pesos | GGUF (fichero único) |
 
 ## Arquitectura y entrenamiento
+El modelo base Inkling-2-Mini de Thinking Machines emplea una arquitectura MoE con bucle (`inkling2_loop`), según los tags de la model card. Esta build es una cuantización GGUF realizada por Hadrian Labs sobre esos pesos, no un reentrenamiento: el autor indica explícitamente que es una conversión cuantizada (`base_model_relation: quantized`) con `imatrix`, orientada a reducir el tamaño sin sacrificar la ventana de contexto ni la plantilla de chat.
 
-El modelo base es un transformer de mezcla de expertos (MoE) con una variante denominada `inkling2_loop`, en la que determinadas capas se ejecutan en bucle (loop layers). La model card de esta cuantización no detalla el número de capas, el número de expertos, la dimensión oculta ni el ratio de activación de parámetros; esos datos no están disponibles en la información proporcionada.
-
-Tampoco se documentan en la información disponible el número de tokens de entrenamiento, la composición del dataset, ni si hubo fases de RLHF o DPO. Lo que sí se documenta es la interfaz de control de razonamiento del modelo base: la plantilla de chat soporta el parámetro `reasoning_effort` con los niveles `none`, `minimal`, `low`, `medium`, `high`, `xhigh` y `max`, lo que permite desactivar las trazas de razonamiento largas para obtener respuestas directas más rápidas. La build de Hadrian Labs no modifica los pesos en términos de arquitectura: es una cuantización del modelo base con relación `quantized`.
+No se dispone en la información proporcionada de datos sobre el número de tokens de entrenamiento, la composición del dataset, el uso de RLHF o DPO, ni innovaciones técnicas internas más allá de la propia arquitectura de bucle. La model card sí menciona que el modelo conserva controles de `reasoning_effort` y etiquetas think nativas del modelo original.
 
 ## Capacidades
-
-- Generación de texto conversacional multi-turno con plantilla de chat nativa.
-- Razonamiento con control explícito de esfuerzo mediante `reasoning_effort` (siete niveles, de `none` a `max`).
-- Generación de código: el autor reporta 68,0 % de `pass@1` en un subconjunto de 50 problemas de HumanEval.
-- Contexto largo: ventana de hasta 1.048.576 tokens, con configuraciones prácticas validadas a 32K y 64K en GPU de 16 GB.
-- Compatibilidad con el ecosistema `llama.cpp`, Ollama y LM Studio mediante el formato GGUF.
-- Capacidad de razonamiento multi-paso implícita en los niveles altos de `reasoning_effort`; no se documenta soporte explícito de tool calling o function calling en la información disponible.
-- Capacidades multimodales (visión, audio): no disponibles.
-- Multilingüismo: limitado a inglés según los metadatos del Hub.
+- Generación de texto conversacional en inglés con plantilla de chat nativa.
+- Razonamiento con control de esfuerzo mediante el parámetro `reasoning_effort` (valores como `none`).
+- Generación de código: la build reporta 68,0% pass@1 (34/50) en un subconjunto de HumanEval.
+- Memoria de contexto largo: 1.048.576 tokens, con pruebas de recuperación de valores actualizados a ~4K y ~16K tokens de distancia (97,1% en el test de ~4K).
+- Capacidades de agente y razonamiento multi-paso heredadas del modelo base, que reporta SWE-bench Verified 79,2%, Terminal Bench v2.1 71,6% y LongBench v2 66,9% en precisión completa.
+- Compatibilidad con `llama.cpp`, Ollama y LM Studio mediante soporte de `inkling2_loop`.
+- Idiomas: únicamente inglés según el campo `language`.
 
 ## Casos de uso
-
-- Asistente conversacional local en estación de trabajo: el modelo cabe al 100 % en VRAM de una GPU de 16 GB con 32K–64K de contexto, por lo que puede mantener conversaciones largas sin offload a CPU ni degradación de latencia.
-- Generación de código en local para desarrolladores: con 68,0 % de `pass@1` en HumanEval (subconjunto de 50 problemas) y 64 tok/s de decodificación, es viable como autocompletado y generación de funciones en un flujo de trabajo individual sin enviar código a servicios externos.
-- Procesamiento de documentos largos: la ventana de 1.048.576 tokens permite ingerir manuales, contratos o bases de código completas en una sola pasada, aunque en la práctica el autor valida configuraciones de 32K y 64K en 16 GB de VRAM.
-- Despliegue en Apple Silicon: con 16–24 GB de memoria unificada el modelo corre por Metal, lo que lo hace adecuado para prototipado y demos en portátiles Mac.
-- Servidor de inferencia ligero con `llama-server`: el prefill de 1.505 tok/s a 32K de contexto permite servir peticiones con prompts largos en entornos de un solo usuario o equipos pequeños.
-- Evaluación comparativa de cuantizaciones: al publicar el autor métricas de perplejidad y velocidad frente a builds MXFP4, `Q4_K_M` y `UD-Q8_K_XL`, sirve como referencia para decidir el equilibrio entre tamaño y calidad en despliegues con VRAM limitada.
-- Integración en Ollama o LM Studio: mediante un `Modelfile` de dos líneas se puede exponer el modelo como endpoint local compatible con clientes conversacionales.
+- Asistentes conversacionales en local en GPUs de 16 GB: el modelo cabe completo en VRAM, evitando el offloading a CPU que degrada la latencia en los pesos de 21,3 GiB.
+- Generación de código en pipelines de desarrollo: con 68,0% pass@1 en HumanEval (subconjunto de 50) y 64 tok/s de decode, es viable para autocompletado y revisión de código en entornos sin GPU de datacenter.
+- Procesamiento de documentos largos: la ventana de 1.048.576 tokens permite cargar manuales, contratos o repositorios completos sin troceado, con la salvedad de la caída de precisión observada en MRCR v2 8-needle a 256K–512K (46,4% en precisión completa).
+- Razonamiento de agente en terminal: el modelo base reporta 71,6% en Terminal Bench v2.1, útil para tareas de automatización con `llama.cpp` u Ollama.
+- Evaluación e investigación de cuantizaciones: la model card publica KL divergence frente a UD-Q8_K_XL (0,0273 a ctx=512 y 0,0221 a ctx=8192), lo que facilita estudiar el impacto de la cuantización en distribución de tokens.
+- Despliegue en estaciones de trabajo con LM Studio u Ollama: la compatibilidad declarada permite usar el fichero directamente sin infraestructura adicional.
+- Prototipado de aplicaciones con requisitos de privacidad: al ejecutarse en un solo fichero GGUF en hardware consumer, se evita el envío de datos a APIs externas.
 
 ## Benchmarks y rendimiento
+Resultados declarados por el autor en la model card (medidos en RTX 5060 Ti 16 GB, `llama.cpp`, `temperature=0`, `seed=42`, `reasoning_effort="none"`):
 
-Datos declarados por el autor, medidos en una NVIDIA RTX 5060 Ti de 16 GB (PCIe Gen 5) con `llama.cpp`, `temperature=0`, `seed=42` y `reasoning_effort="none"`:
-
-| Build | Tamaño de archivo | Ajuste en 16 GB VRAM | Prefill (PP) | Decode (TG) | WikiText-2 PPL (ctx=512) | HumanEval (n=50, pass@1) |
+| Build | Tamaño | Cabe en 16 GB VRAM | Prefill (t/s) | Decode (t/s) | WikiText-2 PPL (ctx=512) | HumanEval pass@1 (n=50) |
 |---|---:|---|---:|---:|---:|---:|
-| Hadrian Compact (esta build) | 11,97 GiB | 100 % VRAM (12,4–13,5 GiB) | 1.505,5 t/s | 64,2 t/s | 7,2925 ± 0,1431 (+0,1223) | 68,0 % (34/50) |
-| Build estándar MXFP4 de 4 bits | 13,27 GiB | 100 % VRAM (13,7 GiB) | 986,0 t/s | 64,7 t/s | 7,4260 ± 0,1414 (+0,2558) | — |
-| Build estándar `Q4_K_M` | 16,21 GiB | Se desborda de 16 GB | — | — | — | — |
-| Baseline de referencia `UD-Q8_K_XL` | 21,30 GiB | Se desborda (4 capas en CPU) | 89,5 t/s | 35,0 t/s | 7,1702 ± 0,1389 | 62,0 % (31/50) |
+| Hadrian Compact (este fichero) | 11,97 GiB | 100% VRAM (12,4–13,5 GiB) | 1.505,5 | 64,2 | 7,2925 ± 0,1431 | 68,0% (34/50) |
+| Build MXFP4 4-bit estándar | 13,27 GiB | 100% VRAM (13,7 GiB) | 986,0 | 64,7 | 7,4260 ± 0,1414 | no disponible |
+| Build Q4_K_M estándar | 16,21 GiB | descarga a CPU | no disponible | no disponible | no disponible | no disponible |
+| Referencia UD-Q8_K_XL | 21,30 GiB | descarga a CPU (4 capas) | 89,5 | 35,0 | 7,1702 ± 0,1389 | 62,0% (31/50) |
 
-Notas del autor: en WikiText-2 esta build queda a +0,1223 de perplejidad respecto al baseline de 21,30 GiB, menos de la mitad del impacto de la build MXFP4 de 13,27 GiB (+0,2558). La diferencia de +6,0 puntos porcentuales en HumanEval (34/50 frente a 31/50) está dentro del ruido muestral según el test exacto de McNemar bilateral (p = 0,581). No se han publicado resultados de benchmarks adicionales (MMLU, GSM8K, etc.) en la información disponible.
+Divergencia KL frente a UD-Q8_K_XL (menor es más fiel):
+
+| Fichero | Tamaño (GB) | KL media vs UD-Q8_K_XL | Mismo top token |
+|---|---:|---:|---:|
+| Unsloth UD-Q2_K_XL | 9,14 | 0,0595 | 91,6% |
+| Unsloth UD-IQ3_XXS | 11,66 | 0,0269 | 94,7% |
+| Hadrian Compact (este fichero) | 12,85 | 0,0273 (ctx=512) / 0,0221 (ctx=8192) | 92,7% / 93,9% |
+| Unsloth UD-Q3_K_XL | 13,63 | 0,0174 | 96,3% |
+| Unsloth UD-IQ4_XS | 15,73 | 0,0109 | 97,7% |
+| Unsloth UD-Q4_K_M | 16,61 | 0,0108 | 97,9% |
+| Unsloth UD-Q4_K_XL | 17,63 | 0,0107 | 98,0% |
+
+Contexto del modelo en precisión completa (publicado por Thinking Machines, no medido sobre este fichero):
+
+| Benchmark | Inkling-2-Mini precisión completa |
+|---|---:|
+| SWE-bench Verified (bash only) | 79,2% |
+| SWE-bench Multilingual (bash only) | 73,7% |
+| Terminal Bench v2.1 (en pi v0.83.0) | 71,6% |
+| LongBench v2 | 66,9% |
+| GraphWalks BFS 256K | 69,7% |
+| MRCR v2 8-needle, 256K–512K | 46,4% |
+| ARC-AGI v1 / v2 | 84,5% / 49,3% |
+| MMMU Pro (Standard 10) | 74,9% |
+
+Test de memoria de contexto largo sobre este fichero: 97,1% (233/240) en "newest value ~4K tokens back" frente a 97,9% (235/240) de la referencia UD-Q8_K_XL. No se han publicado más resultados de benchmarks en la información disponible.
 
 ## Requisitos de hardware
-
-- VRAM estimada: 11,97 GiB de pesos; en la práctica 12,4–13,5 GiB ocupados con 32K de contexto y caché KV `q4_0`, o 12,4 GiB con 8K de contexto y caché KV `Q8_0`.
-- GPU recomendadas: una GPU de 16 GB (RTX 5060 Ti, RTX 4060 Ti 16G, RTX 4080, RTX 5080) aloja el modelo al 100 % en VRAM con 2,5–3,5 GiB de margen para 32K–64K de contexto.
-- GPU de 12 GB (RTX 3060, RTX 4070, RTX 5070): funciona descargando 1–2 capas finales no-loop a CPU, por ejemplo con `-ot "blk\.2[23]\.ffn_.*_exps=CPU"`. El autor advierte de no descargar a CPU las capas intermedias del bucle `blk.6–17`.
-- Apple Silicon: funciona por Metal con 16–24 GB o más de memoria unificada.
-- Opciones de despliegue: `llama.cpp` (`llama-server`), Ollama (mediante `Modelfile` con `num_ctx 32768`) y LM Studio.
-- Requisito de versión: es necesario `llama.cpp` de finales de noviembre de 2026 o posterior, Ollama o LM Studio con soporte de `inkling2_loop`; las builds antiguas devuelven `unknown model architecture`.
-- Latencia y throughput: 64,2 tok/s de decodificación y 1.505,5 tok/s de prefill a 32K de contexto en RTX 5060 Ti; el baseline con offload rinde 35 tok/s de decode y 90 tok/s de prefill.
-- Verificación de integridad: SHA-256 completo del archivo `afd21a08bf4320d61a06bfe52e1362bb7e2a90884644ad7aab58435f1efd916a`.
+- VRAM estimada: 12,4–13,5 GiB en uso real para el fichero de 11,97 GiB (12,85 GB).
+- GPU de referencia del autor: NVIDIA RTX 5060 Ti 16 GB (PCIe Gen 5), donde caben los 11,97 GiB con 2,5–3,5 GiB libres.
+- En GPUs de 16 GB no sonviables los pesos Q4_K_M de 16,21 GiB ni UD-Q8_K_XL de 21,30 GiB sin descargar capas a CPU.
+- Opciones de despliegue: llama.cpp (versión posterior a finales de noviembre de 2026, con soporte `inkling2_loop`), Ollama y LM Studio. El autor advierte que builds antiguas devuelven `unknown model architecture`.
+- Throughput medido: 64,2 tok/s decode y 1.505,5 tok/s prefill a 32K de contexto; la referencia UD-Q8_K_XL con offloading ofrece 35,0 tok/s decode y 89,5 tok/s prefill.
+- Latencia por token inferida del throughput: aproximadamente 15,6 ms por token en decode en la RTX 5060 Ti.
+- Hardware de datacenter (A100, H100) no aparece en la información proporcionada.
 
 ## Comparativa con modelos similares
 
-La información disponible solo permite comparar frente a otras cuantizaciones del mismo modelo base, no frente a modelos de otros autores:
+| Modelo | Parámetros totales | Contexto | Perplejidad WikiText-2 / KL | Licencia | Disponibilidad |
+|---|---:|---:|---|---|---|
+| Hadrian Compact (este fichero) | 26.070.390.272 | 1.048.576 | PPL 7,2925 / KL 0,0273 | Apache 2.0 | GGUF en Hub |
+| Unsloth UD-Q3_K_XL | no disponible | no disponible | KL 0,0174 | no disponible | GGUF en unsloth/Inkling-2-Mini-GGUF |
+| Unsloth UD-Q2_K_XL | no disponible | no disponible | KL 0,0595 | no disponible | GGUF en unsloth/Inkling-2-Mini-GGUF |
+| Referencia UD-Q8_K_XL | 26.070.390.272 | 1.048.576 | PPL 7,1702 | Apache 2.0 (heredada) | GGUF, 21,30 GiB |
 
-| Modelo / build | Parámetros totales | Contexto | Licencia | Tamaño | Rendimiento reportado |
-|---|---|---|---|---|---|
-| Hadrian Compact (esta build) | 26.070.390.272 | 1.048.576 | Apache 2.0 | 11,97 GiB | PPL 7,2925; HumanEval 68,0 %; 64,2 t/s decode |
-| Inkling-2-Mini MXFP4 4 bits | 26.070.390.272 | 1.048.576 | Apache 2.0 | 13,27 GiB | PPL 7,4260; 64,7 t/s decode |
-| Inkling-2-Mini `Q4_K_M` | 26.070.390.272 | 1.048.576 | Apache 2.0 | 16,21 GiB | no disponible |
-| Inkling-2-Mini `UD-Q8_K_XL` | 26.070.390.272 | 1.048.576 | Apache 2.0 | 21,30 GiB | PPL 7,1702; HumanEval 62,0 %; 35,0 t/s decode |
-
-No hay datos en la información proporcionada para comparar con modelos de otros autores de tamaño o tarea equivalentes.
+Nota: Unsloth no publica la longitud de contexto ni el hardware usado en sus mediciones de KL, por lo que la comparativa no es estrictamente homogénea. No se dispone de comparativas frente a modelos de otras familias en la información proporcionada.
 
 ## Limitaciones y advertencias
-
-- Idiomas: los metadatos declaran únicamente inglés; no hay evidencia de rendimiento en castellano ni en otros idiomas.
-- Arquitectura reciente: `inkling2_loop` requiere versiones muy recientes de `llama.cpp`, Ollama o LM Studio; sin ellas el modelo no carga.
-- Riesgo de alucinación: no se documentan evaluaciones de veracidad; la perplejidad de 7,29 en WikiText-2 y el 68,0 % de HumanEval no informan sobre fiabilidad factual.
-- Sesgos: no se documenta ninguna evaluación de sesgos en la información disponible.
-- Control de razonamiento: los niveles altos de `reasoning_effort` generan trazas largas que consumen contexto y aumentan la latencia; el autor recomienda `none` para respuestas directas.
-- Offload en GPU de 12 GB: descargar a CPU las capas del bucle `blk.6–17` degrada gravemente el rendimiento; solo deben descargarse capas finales no-loop.
-- Licencia: Apache 2.0 permite uso comercial, pero el cumplimiento debe verificar también las condiciones del modelo base `thinkingmachines/Inkling-2-Mini`.
-- Métricas no verificadas: los resultados de benchmarks están marcados como `verified: false` en el model-index y proceden de mediciones locales del autor en un único equipo.
-- Parámetros activos: no disponibles, lo que impide estimar con precisión el coste computacional por token en comparación con otros MoE.
+- Idioma: solo inglés según el campo `language`; no hay soporte multilingüe declarado, lo que limita su uso en castellano sin validación previa.
+- RIESGO DE ALUCINACIÓN: no se documentan tasas específicas de alucinación en la información disponible; como todo modelo generativo, requiere validación en producción.
+- Calidad de cuantización: aunque la KL media (0,0273 a ctx=512) es mejores que UD-Q2_K_XL y similar a UD-IQ3_XXS, es peor que cualquier build de 4 bits de Unsloth (0,0107–0,0109), con un aumento de perplejidad de +0,1223 frente a la referencia de 8 bits.
+- Descenso notorio en memoria de contexto largo: el modelo en precisión completa obtiene solo 46,4% en MRCR v2 8-needle a 256K–512K, por lo que la ventana de 1M no debe asumirse como recuperación fiable de extremo a extremo.
+- La comparación de HumanEval (68,0% frente a 62,0%) tiene una diferencia de 6 puntos porcentuales que el propio autor considera ruido de muestra (McNemar p = 0,581, n=50).
+- Compatibilidad obligatoria: requiere `llama.cpp` posterior a finales de noviembre de 2026, Ollama o LM Studio con soporte `inkling2_loop`; versiones antiguas fallan.
+- Derechos de reimagen: la tag `endpoints_compatible` está presente, pero no se detallan condiciones de API alojada.
+- Licencia Apache 2.0 permite uso comercial sin restricciones documentadas, pero no se indica nada sobre patentes o marcas de Thinking Machines o Hadrian Labs.
 
 ## Enlaces
-
-- Hugging Face (esta build): https://huggingface.co/HadrianLabs/Inkling-2-Mini-Hadrian-Compact-GGUF
-- Modelo base: https://huggingface.co/thinkingmachines/Inkling-2-Mini
+- Hugging Face: https://huggingface.co/HadrianLabs/Inkling-2-Mini-Hadrian-Compact-GGUF
 - Repositorio de Hadrian Labs: https://github.com/hadrian-labs
+- Modelo base: https://huggingface.co/thinkingmachines/Inkling-2-Mini
+- Cuantizaciones de Unsloth: https://huggingface.co/unsloth/Inkling-2-Mini-GGUF

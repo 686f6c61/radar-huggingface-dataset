@@ -2,115 +2,122 @@
 
 ## Resumen
 
-Muse-Glimmer-1.5-30B-DFlash2-NPU2 es un modelo borrador (draft model) de decodificacion especulativa DFlash 2 publicado por FastFlowLM, derivado del modelo principal meta-models/Muse-Glimmer-1.5-30B-assistant (revision `f8417c12`). No es un modelo autonomo: funciona como segunda mitad del tag `muse-glimmer1.5-dflash2:30b` de FastFlowLM (`flm`), cuyos pesos principales son el paquete `muse-glimmer1.5:30b` (Muse-Glimmer-1.5-30B-NPU2). Su proposito es acelerar la decodificacion del modelo principal en la NPU AMD Ryzen AI (XDNA 2) mediante propuestas de tokens que el modelo principal verifica.
+Muse-Glimmer-1.5-30B-DFlash2-NPU2 es un modelo borrador (*draft model*) de decodificación especulativa DFlash 2 para Muse Glimmer 1.5 30B, desarrollado por FastFlowLM a partir del paquete `meta-models/Muse-Glimmer-1.5-30B-assistant` (revisión `f8417c12`). Está convertido específicamente para la NPU AMD Ryzen AI (XDNA 2) y se ejecuta mediante la herramienta `flm` de FastFlowLM.
 
-El borrador consta de 5 capas de ventana deslizante (ventana 2.048), tamano oculto 6.656, FFN 19.968 y 32 cabezas de consulta / 8 de clave-valor de 128 dimensiones, con convoluciones dinamicas de dos tomas (grupo 16) y un selector de candidatos (top 16, rango 256). Lee caracteristicas del modelo principal tras las capas 2, 14, 26, 38 y 50. El paquete ocupa 1,9 GB en el formato propietario `q4nx` de FLM, con cuantizacion Q4_K repackeada sin recuantizar, y requiere FLM >= v1.0.17.
+No funciona por sí solo: es la segunda mitad de la etiqueta `muse-glimmer1.5-dflash2:30b`, cuyos pesos principales son el paquete existente `muse-glimmer1.5:30b` (Muse-Glimmer-1.5-30B-NPU2). Su función es acelerar la decodificación del modelo anfitrión, consiguiendo un incremento medio de 2,5× en velocidad de generación (hasta 4,14× en matemáticas) sobre un conjunto de 104 prompts, sin alterar la precisión final del modelo principal.
 
-Su relevancia radica en el rendimiento: sobre una mezcla de 104 prompts, el tag completo decodifica 2,50x mas rapido que `muse-glimmer1.5:30b` (8,72 frente a 3,48 tokens/s de media), con hasta 4,14x en matematicas y 3,78x en llamadas a herramientas, manteniendo la misma precision del modelo principal (KL medio de 0,0244 frente a 0,0238 y coincidencia top-1 del 95,0 % frente a 95,1 %).
+El paquete ocupa 1,9 GB, está cuantizado en formato `q4nx` propietario de FLM (basado en Q4_K con repack para NPU) y soporta contexto de 32.768 tokens, entrada de imagen y vídeo, herramientas (*tool calling*) y razonamiento configurable mediante `reasoning_effort`.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Borrador de decodificacion especulativa DFlash 2 (5 capas de ventana deslizante, ventana 2.048) |
-| Parametros totales | no disponible (el repo pesa 1,9 GB en Q4_K) |
-| Parametros activos | no aplica (no es MoE) |
-| Longitud de contexto | 32.768 tokens (el valor por defecto); el borrador ve solo los ultimos 2.048 tokens |
-| Tipos de cuantizacion | Q4_K (matrices de capa repackeadas de la release de Meta) y BF16 (norms, tensores de convolucion dinamica y selector) |
-| Idiomas soportados | no disponibles en la ficha; la evaluacion incluye chino, japones y coreano |
-| Licencia | apache-2.0, con la politica de uso de Meta (`USAGE_POLICY.md`) |
-| Formato de pesos | `q4nx` (formato propietario de FLM, no cargable por otros runtimes) |
+| Arquitectura | Modelo borrador de decodificación especulativa DFlash 2: 5 capas de ventana deslizante (ventana 2.048), hidden size 6.656, FFN 19.968, 32 cabezas de query / 8 de key-value de 128, convoluciones dinámicas de dos tomas (grupo 16) y selector de candidatos (top 16, rango 256) |
+| Parametros totales | No disponible (borrador; el modelo principal asociado es de 30B) |
+| Parametros activos | No disponible (no es MoE) |
+| Longitud de contexto | 32.768 tokens (valor por defecto del modelo anfitrión) |
+| Tipos de cuantizacion | Q4_K (matrices de capa: atención y MLP, repack de la versión de Meta sin recuantizar); BF16 para normas, tensores de convolución dinámica y selector; proyección de salida restringida a las filas de `draft_vocab.txt` (65.536 tokens) |
+| Idiomas soportados | No disponible en la ficha; el modelo anfitrión incluye pruebas en chino, japonés y coreano |
+| Licencia | Apache 2.0, con la política de uso de Meta (`USAGE_POLICY.md`) |
+| Formato de pesos | `q4nx` (formato propietario de FastFlowLM, no cargable por otros runtimes); origen en GGUF `dflash-Muse-Glimmer-1.5-30B-INT4-Q4_K.gguf` (revisión `916bf4e6`) |
 
 ## Arquitectura y entrenamiento
 
-El modelo es un borrador de decodificacion especulativa disenado para acompanar a Muse Glimmer 1.5 30B. Consta de 5 capas con atencion de ventana deslizante de 2.048 tokens, tamano oculto de 6.656, FFN de 19.968 y 32 cabezas de consulta frente a 8 de clave-valor de dimension 128. Incorpora convoluciones dinamicas de dos tomas (grupo 16) y un selector de candidatos con top 16 y rango 256. El borrador lee las caracteristicas del modelo principal tras las capas 2, 14, 26, 38 y 50, y su proyeccion de salida reutiliza el `lm_head` del modelo principal restringido a las filas de `draft_vocab.txt` (65.536 ids de token).
+DFlash 2 es un modelo borrador de decodificación especulativa diseñado para acompañar a Muse Glimmer 1.5 30B. El borrador lee las características del modelo principal tras las capas 2, 14, 26, 38 y 50, y en cada paso propone 7 tokens en una sola pasada. El modelo principal verifica después esos 7 tokens junto con el último token confirmado en una pasada de 8 filas sobre la NPU, conservando el prefijo más largo con el que coincide más un token propio (entre 1 y 8 tokens por paso, unos 3,2 de media).
 
-Meta entreno el borrador para pesos de 4 bits mediante entrenamiento consciente de cuantizacion (quantization-aware training) y lo publico como Q4_K en el repositorio GGUF `meta-models/Muse-Glimmer-1.5-30B-GGUF` (archivo `dflash-Muse-Glimmer-1.5-30B-INT4-Q4_K.gguf`, revision `916bf4e6`). Este paquete repackea esos pesos para la NPU sin recuantizar, por lo que no se emplea matriz de importancia. En cada paso, el borrador propone 7 tokens en una pasada y el modelo principal verifica el ultimo token y las 7 propuestas en una pasada de 8 filas en la NPU, conservando el prefijo mas largo con el que coincide mas un token propio (entre 1 y 8 tokens por paso, unos 3,2 de media). Las matrices del borrador, la atencion y la proyeccion de salida, las 52 capas de verificacion y el `lm_head` de 8 filas se ejecutan en la NPU; las convoluciones dinamicas, el selector y la contabilidad de tokens aceptados corren en CPU.
+El entrenamiento del borrador empleó *quantization-aware training* para pesos de 4 bits, y Meta lo publicó como Q4_K en el repositorio GGUF del modelo. FastFlowLM repacka esos pesos para la NPU sin recuantizar, por lo que no se utiliza matriz de importancia. La proyección de salida reutiliza `lm_head` del modelo principal restringido a 65.536 tokens de `draft_vocab.txt`, aunque el modelo principal sigue comprobando cada token sobre el vocabulario completo de 202.048 tokens, de modo que esto solo afecta a la tasa de aceptación del borrador, nunca a la salida final. Las convoluciones dinámicas, el selector y la contabilidad de tokens aceptados se ejecutan en CPU bajo el trabajo de la NPU.
 
 ## Capacidades
 
-- Generacion de texto, razonamiento, codigo y matematicas delegando en el modelo principal; el borrador no genera respuestas por si mismo.
-- Soporte de tool calling / function calling, con las mismas garantias que `muse-glimmer1.5:30b`: muestreo, penalizaciones y gramaticas de `tool_choice` / `response_format` se aplican a cada posicion verificada.
-- Soporte de agentes y razonamiento multi-paso, incluido el modo de razonamiento (`reasoning_effort`) del modelo principal.
-- Entrada de imagen y video (pipeline `image-text-to-text`), heredada del modelo principal.
-- Capacidades multilingues, con evaluacion especifica en chino, japones y coreano.
-- Decodificacion especulativa con caida automatica a decodificacion token a token cuando la respuesta resulta impredecible (menos tokens por paso tras 8 pasos, con umbral mas alto en contexto largo).
-- Modo de desactivacion de especulacion mediante `FLM_DISABLE_SPECULATION=1`, que carga el borrador pero decodifica un token cada vez.
+- Generación de texto y razonamiento con modo *thinking* configurable mediante `reasoning_effort`, heredado del modelo anfitrión.
+- Matemáticas y llamadas a herramientas (*tool calling*) con aceleración notable (4,14× y 3,78× respectivamente frente a la decodificación sin especulación).
+- Entrada de imagen y vídeo (*image-text-to-text*), igual que `muse-glimmer1.5:30b`.
+- Salida estructurada y extracción de datos, con gramáticas `tool_choice` y `response_format` aplicadas a cada posición verificada.
+- Procesamiento de documentos largos dentro de la ventana de 32.768 tokens.
+- Soporte multilingüe, incluyendo chino, japonés y coreano (con menor aceleración en estos idiomas: 1,57×).
+- Decodificación especulativa con retroceso automático a decodificación token a token cuando las respuestas son impredecibles (menos tokens por paso tras 8 pasos, o umbral más alto en contexto largo).
 
 ## Casos de uso
 
-- Aceleracion de matematicas en produccion: el borrador eleva el rendimiento de 3,5 a 14,4 tokens/s (4,14x) en tareas matematicas, por lo que es adecuado para servicios de resolucion de problemas donde la latencia de decodificacion es el cuello de botella.
-- Agentes con tool calling: con 13,1 tokens/s frente a 3,5 (3,78x), reduce el tiempo de respuesta en flujos de agentes que encadenan llamadas a herramientas y requieren varias iteraciones por turno.
-- Extraccion y salida estructurada: 11,2 tokens/s frente a 3,5 (3,20x) en extraccion y salidas estructuradas, util para pipelines de parseo de documentos con gramaticas de `response_format`.
-- Asistencia de codigo en IDE: 9,8 tokens/s frente a 3,5 (2,82x) en generacion de codigo, y 9,2 frente a 3,5 (2,64x) con razonamiento activado, adecuado para autocompletado y generacion de funciones en local sobre NPU.
-- Chat multi-turno: 8,1 tokens/s frente a 3,5 (2,31x) en conversacion, con el mismo tiempo hasta el primer token (dentro del 2 %), lo que permite un asistente conversacional local en hardware Ryzen AI.
-- Resumen de documentos largos: en contextos de 7k a 14k tokens mantiene ventajas de 1,6x a 2,4x (6,3-8,1 tokens/s a 7k y 5,4-7,6 tokens/s a 14k) para resumen y extraccion de listas sobre textos extensos.
-- Redaccion creativa: 6,1 tokens/s frente a 3,5 (1,76x), aunque es el grupo con menor ganancia por la impredecibilidad del texto.
+- Atención al cliente automatizada: el modelo anfitrión gestiona conversaciones multi-turno con 32.768 tokens de contexto, y el borrador acelera la generación de respuestas de chat 2,31× (2,23× con razonamiento activado), reduciendo el tiempo percibido por el usuario sin cambiar la salida.
+- Resolución de problemas matemáticos: con una aceleración de 4,14× (3,75× con *thinking*), es adecuado para servicios de tutoría o resolución de ejercicios donde la latencia en respuestas largas es crítica.
+- Agentes y automatización con herramientas: las llamadas a herramientas se aceleran 3,78×, lo que facilita pipelines de agentes con múltiples pasos y llamadas encadenadas ejecutándose en local sobre NPU.
+- Extracción de datos y salida estructurada: 3,20× de aceleración en tareas de extracción, útil para procesar lotes de documentos y generar JSON u otros formatos estructurados en pipelines de ingesta.
+- Generación de código asistida: 2,82× en código y 2,64× con razonamiento, aplicable a asistentes de programación locales o revisión automatizada integrada en herramientas de desarrollo.
+- Resumen y análisis de documentos largos: con 2,37× de aceleración en documentos de 2-3,5k tokens (y 1,9×-2,4× en contextos de 7k-14k), sirve para resumir informes extensos o listar entidades en textos legales o técnicos.
+- Inferencia local en dispositivos con NPU AMD Ryzen AI: el paquete está pensado para ejecutarse en equipos como Ryzen AI MAX+ PRO 395 (Strix Halo), permitiendo despliegue de un modelo de 30B en equipos personales sin GPU dedicada.
 
 ## Benchmarks y rendimiento
 
-Precision del borrador frente al modelo BF16 (profesor forzado, top-20 logprobs, 3.579 posiciones sobre 8 familias de tareas):
+Precisión (distribución del siguiente token en NPU frente al modelo BF16, *teacher-forced*, top-20 logprobs, 3.579 posiciones en 8 familias de tareas):
 
-| Modelo | KL medio frente a BF16 | Coincidencia top-1 |
+| Modelo | KL medio vs BF16 | Coincidencia top-1 |
 |---|---:|---:|
-| `muse-glimmer1.5-dflash2:30b` | 0,0244 | 95,0 % |
-| `muse-glimmer1.5:30b` | 0,0238 | 95,1 % |
+| `muse-glimmer1.5-dflash2:30b` | 0,0244 | 95,0% |
+| `muse-glimmer1.5:30b` | 0,0238 | 95,1% |
 
-Velocidad en AMD Ryzen AI MAX+ PRO 395 (Strix Halo, 128 GB DRAM), Ubuntu 24.04, FLM v1.0.17, modo de energia Performance, decodificacion greedy, 104 prompts de 256 a 384 tokens nuevos:
+Velocidad de decodificación (AMD Ryzen AI MAX+ PRO 395, 128 GB DRAM, Ubuntu 24.04, FLM v1.0.17, modo Performance, greedy, 104 prompts de 256-384 tokens nuevos):
 
-| Grupo | Prompts | `muse-glimmer1.5:30b` (tok/s) | `muse-glimmer1.5-dflash2:30b` (tok/s) | Aceleracion |
+| Grupo | Prompts | `muse-glimmer1.5:30b` (tok/s) | `muse-glimmer1.5-dflash2:30b` (tok/s) | Aceleración |
 |---|---:|---:|---:|---:|
-| Matematicas | 12 | 3,5 | 14,4 | 4,14x |
-| Tool calls | 8 | 3,5 | 13,1 | 3,78x |
-| Matematicas (thinking on) | 8 | 3,5 | 13,0 | 3,75x |
-| Extraccion / salida estructurada | 12 | 3,5 | 11,2 | 3,20x |
-| Codigo | 12 | 3,5 | 9,8 | 2,82x |
-| Codigo (thinking on) | 6 | 3,5 | 9,2 | 2,64x |
-| Documentos largos (2-3,5k tokens) | 8 | 3,4 | 8,1 | 2,37x |
-| Chat | 12 | 3,5 | 8,1 | 2,31x |
-| Chat (thinking on) | 6 | 3,5 | 7,8 | 2,23x |
-| Redaccion creativa | 10 | 3,5 | 6,1 | 1,76x |
-| Chino / japones / coreano | 10 | 3,5 | 5,5 | 1,57x |
-| Total (104 prompts) | 104 | 3,48 | 8,72 | 2,50x |
+| Matemáticas | 12 | 3,5 | 14,4 | 4,14× |
+| Llamadas a herramientas | 8 | 3,5 | 13,1 | 3,78× |
+| Matemáticas (thinking) | 8 | 3,5 | 13,0 | 3,75× |
+| Extracción / salida estructurada | 12 | 3,5 | 11,2 | 3,20× |
+| Código | 12 | 3,5 | 9,8 | 2,82× |
+| Código (thinking) | 6 | 3,5 | 9,2 | 2,64× |
+| Documentos largos (2-3,5k tokens) | 8 | 3,4 | 8,1 | 2,37× |
+| Chat | 12 | 3,5 | 8,1 | 2,31× |
+| Chat (thinking) | 6 | 3,5 | 7,8 | 2,23× |
+| Escritura creativa | 10 | 3,5 | 6,1 | 1,76× |
+| Chino / japonés / coreano | 10 | 3,5 | 5,5 | 1,57× |
+| Todos (104, total tokens / tiempo total) | 104 | 3,48 | 8,72 | 2,50× |
 
-Contexto largo (resumen y listado de personajes de un fragmento de novela, maximo 512 tokens nuevos):
+Contexto largo (resumen y listado de personajes, máximo 512 tokens nuevos):
 
-| Contexto | `muse-glimmer1.5:30b` (tok/s) | `muse-glimmer1.5-dflash2:30b` resumen / listado (tok/s) | Aceleracion |
+| Contexto | `muse-glimmer1.5:30b` (tok/s) | `muse-glimmer1.5-dflash2:30b` (resumen / listado) | Aceleración |
 |---|---:|---:|---:|
-| 7k tokens | 3,4 | 6,3 / 8,1 | 1,9x / 2,4x |
-| 14k tokens | 3,3 | 5,4 / 7,6 | 1,6x / 2,3x |
+| 7k tokens | 3,4 | 6,3 / 8,1 | 1,9× / 2,4× |
+| 14k tokens | 3,3 | 5,4 / 7,6 | 1,6× / 2,3× |
+
+El tiempo hasta el primer token es el mismo que el de `muse-glimmer1.5:30b` (dentro del 2%).
 
 ## Requisitos de hardware
 
-- VRAM: no aplica en el sentido habitual; el paquete esta disenado para la NPU AMD Ryzen AI (XDNA 2) con memoria DRAM compartida. El archivo de pesos ocupa 1,91 GB (`dflash_weight.q4nx`) mas 0,4 MB de `draft_vocab.txt`.
-- GPU recomendadas: no disponible; el formato `q4nx` no es cargable por otros runtimes. El hardware de referencia es AMD Ryzen AI MAX+ PRO 395 (Strix Halo, 128 GB DRAM).
-- Cabe en GPU de consumo: no, al menos en el formato publicado; solo funciona en NPU XDNA 2 mediante FLM.
-- Opciones de despliegue: FastFlowLM (`flm`) >= v1.0.17, con `flm pull muse-glimmer1.5-dflash2:30b`, `flm run muse-glimmer1.5-dflash2:30b` o `flm serve muse-glimmer1.5-dflash2:30b`. No es compatible con vLLM, llama.cpp, Ollama ni TGI en este formato.
-- Latencia y throughput: 8,72 tokens/s de media en el conjunto de 104 prompts (frente a 3,48 del modelo base); tiempo hasta el primer token identico al de `muse-glimmer1.5:30b` dentro del 2 %.
+- NPU AMD Ryzen AI (XDNA 2), concretamente probado en AMD Ryzen AI MAX+ PRO 395 (Strix Halo, 128 GB DRAM) con Ubuntu 24.04.
+- El borrador ocupa 1,9 GB (archivo `dflash_weight.q4nx` de 1,91 GB más `draft_vocab.txt` de 0,4 MB); debe sumarse al modelo principal `Muse-Glimmer-1.5-30B-NPU2`.
+- Requiere FastFlowLM `flm` versión v1.0.17 o superior, la primera que soporta este modelo.
+- No es cargable por otros runtimes (no compatible con vLLM, llama.cpp, Ollama o TGI, ya que usa formato `q4nx`).
+- Comandos de ejecución: `flm run muse-glimmer1.5-dflash2:30b` o `flm serve muse-glimmer1.5-dflash2:30b`; `flm pull muse-glimmer1.5-dflash2:30b` descarga lo que falte.
+- Variable `FLM_DISABLE_SPECULATION=1` desactiva la especulación: carga el borrador pero decodifica token a token, respondiendo igual que `muse-glimmer1.5:30b`.
+- Rendimiento medido: 8,72 tokens/s de media con especulación frente a 3,48 tokens/s sin ella en la configuración de prueba.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Rendimiento | Licencia | Disponibilidad |
+| Modelo | Tipo | Contexto | Velocidad decodificación | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| Muse-Glimmer-1.5-30B-DFlash2-NPU2 (este) | no disponible (borrador de 5 capas; repo de 1,9 GB) | 32.768 (ventana del borrador 2.048) | 8,72 tok/s en 104 prompts; KL 0,0244 | apache-2.0 + politica de uso de Meta | Solo FLM en NPU XDNA 2 |
-| Muse-Glimmer-1.5-30B-NPU2 (`muse-glimmer1.5:30b`) | no disponible | 32.768 | 3,48 tok/s en 104 prompts; KL 0,0238 | apache-2.0 + politica de uso de Meta | Solo FLM en NPU XDNA 2 |
-| Muse-Glimmer-1.5-30B-GGUF (pesos principales y borrador) | no disponible | no disponible | no disponible | apache-2.0 + politica de uso de Meta | GGUF para runtimes compatibles |
+| `muse-glimmer1.5-dflash2:30b` (este paquete + principal) | 30B + borrador DFlash 2, NPU | 32.768 | 8,72 tok/s (2,50×) | Apache 2.0 + política de uso de Meta | HF FastFlowLM |
+| `muse-glimmer1.5:30b` | 30B sin especulación, NPU | 32.768 | 3,48 tok/s | Apache 2.0 + política de uso de Meta | HF FastFlowLM |
+| `dflash-Muse-Glimmer-1.5-30B-INT4-Q4_K.gguf` | Borrador DFlash 2 en GGUF | No disponible | No disponible | Apache 2.0 + política de uso de Meta | HF meta-models |
+
+No se dispone de datos de otros modelos borradores o cuantizaciones de la misma categoría en la información proporcionada.
 
 ## Limitaciones y advertencias
 
-- El modelo no funciona de forma autonoma: requiere el paquete principal `muse-glimmer1.5:30b` y el runtime FLM >= v1.0.17; los archivos `q4nx` no se pueden cargar en otros runtimes.
-- La ventana del borrador es de solo 2.048 tokens, por lo que las ganancias de velocidad disminuyen en contextos largos (de 2,4x a 7k tokens hasta 1,6x a 14k tokens).
-- La verificacion de 8 filas redondea de forma ligeramente distinta a la decodificacion token a token, por lo que las respuestas greedy pueden diferir de `muse-glimmer1.5:30b` en empates cercanos.
-- `draft_vocab.txt` restringe las propuestas a 65.536 ids de token; esto afecta solo a la frecuencia de aceptacion, no a la salida final, que el modelo principal verifica sobre el vocabulario completo de 202.048 tokens.
-- La licencia apache-2.0 viene acompanada de la politica de uso de Meta (`USAGE_POLICY.md`), que debe revisarse antes de un despliegue comercial.
-- No se han publicado datos sobre sesgos, tasas de alucinacion ni idiomas soportados en la informacion disponible.
-- El rendimiento reportado corresponde a un unico hardware (Ryzen AI MAX+ PRO 395) y a una version concreta de FLM; no hay datos de otros equipos.
-- El repo registra 0 descargas y 0 likes en el momento de la consulta, lo que indica una publicacion reciente sin validacion comunitaria.
+- No es un modelo autónomo: sin el paquete principal `muse-glimmer1.5:30b` no produce salidas.
+- Formato `q4nx` propietario de FastFlowLM: no es portable a otros runtimes ni a GPU estándar; solo funciona en NPU AMD Ryzen AI con `flm` ≥ v1.0.17.
+- Las respuestas greedy pueden diferir ligeramente de `muse-glimmer1.5:30b` en casos de casi empate, porque la verificación de 8 filas redondea de forma algo distinta a la decodificación token a token.
+- La ganancia en contexto largo es menor (1,6×-2,4× en 7k-14k tokens) porque el borrador solo ve los últimos 2.048 tokens mientras la comprobación abarca todo el contexto.
+- La aceleración en idiomas asiáticos (chino, japonés, coreano) es la más baja del conjunto (1,57×).
+- El vocabulario del borrador se limita a 65.536 tokens: no afecta a la salida, pero reduce la tasa de aceptación en dominios con tokens fuera de ese conjunto.
+- La licencia Apache 2.0 incorpora la política de uso de Meta (`USAGE_POLICY.md`); conviene revisarla antes de uso comercial.
+- No hay información sobre sesgos ni sobre idiomas oficialmente soportados en la ficha del paquete; deben consultarse en la del modelo anfitrión.
+- Riesgo de alucinación heredado del modelo principal; el borrador no lo incrementa porque el modelo anfitrión verifica todos los tokens.
 
 ## Enlaces
 
 - Hugging Face: https://huggingface.co/FastFlowLM/Muse-Glimmer-1.5-30B-DFlash2-NPU2
-- Modelo principal: https://huggingface.co/meta-models/Muse-Glimmer-1.5-30B-assistant
-- Paquete principal NPU2: https://huggingface.co/FastFlowLM/Muse-Glimmer-1.5-30B-NPU2
+- Modelo anfitrión: https://huggingface.co/meta-models/Muse-Glimmer-1.5-30B-assistant
+- Paquete principal en NPU: https://huggingface.co/FastFlowLM/Muse-Glimmer-1.5-30B-NPU2
 - Repositorio GGUF de Meta: https://huggingface.co/meta-models/Muse-Glimmer-1.5-30B-GGUF
-- Runtime FastFlowLM: https://github.com/ROCm/FastFlowLM
+- FastFlowLM (repositorio): https://github.com/ROCm/FastFlowLM

@@ -2,90 +2,101 @@
 
 ## Resumen
 
-`shiwano/birefnet-gguf` es un repositorio de conversiones a formato GGUF del modelo BiRefNet (Bilateral Reference for High-Resolution Dichotomous Image Segmentation), desarrollado originalmente por ZhengPeng7 y empaquetado por el usuario shiwano para su uso con `imaging.cpp`. Resuelve el problema de la segmentación dicotómica de imágenes de alta resolución: separar el primer plano del fondo de una imagen y devolver la máscara correspondiente. Se publican dos variantes en F16: la versión completa (`birefnet-f16.gguf`, 464,6 MiB, con backbone Swin-L) y la versión lite (`birefnet-lite-f16.gguf`, 85,9 MiB, con backbone Swin-T).
+`shiwano/birefnet-gguf` es un repositorio de conversiones a GGUF de la familia BiRefNet (Bilateral Reference Network), un modelo de segmentación dicotómica de imágenes de alta resolución orientado a eliminación de fondos y alpha matting. Lo publica el usuario shiwano y deriva de los pesos oficiales de ZhengPeng7 (BiRefNet, BiRefNet_lite y BiRefNet-matting), bajo licencia MIT.
 
-La relevancia de esta conversión es de infraestructura: permite ejecutar un modelo de segmentación de alta calidad fuera de PyTorch, mediante la CLI de `imaging.cpp`, con pesos en un único fichero GGUF y sin dependencias de frameworks de deep learning. Los metadatos del Hub indican 44.620.338 parámetros para los pesos completos. El repositorio ocupa 0,1 GB y no registra descargas ni likes en el momento de la consulta.
+El problema que resuelve es la segmentación fina de primer plano frente a fondo en imágenes de alta resolución, incluyendo bordes semitransparentes (pelo, cristal, vegetación) cuando se usa la variante de matting. Su relevancia ahora radica en que permite ejecutar estos modelos fuera de PyTorch mediante el runtime `imaging.cpp`, con pesos F16 en GGUF y un binario `imaging-cli` que devuelve tanto la imagen con canal alfa como una máscara en escala de grises de la misma resolución que la entrada.
+
+El repositorio contiene tres ficheros: `birefnet-f16.gguf` (464,6 MiB, backbone Swin-L), `birefnet-lite-f16.gguf` (85,9 MiB, backbone Swin-T) y `birefnet-matting-f16.gguf` (464,6 MiB, Swin-L). No es un modelo de lenguaje: no genera texto ni procesa instrucciones.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Red de segmentación dicotómica con backbone Swin (Swin-L en la variante completa, Swin-T en la lite) y módulo de referencia bilateral |
-| Parametros totales | 44.620.338 (metadatos del Hub, pesos completos) |
-| Parametros activos | No aplica (no es MoE) |
-| Longitud de contexto | No disponible (modelo de visión, no de lenguaje) |
-| Tipos de cuantizacion | F16 (lineales y convoluciones en F16; sesgos, normalización y embeddings posicionales en F32) |
-| Idiomas soportados | No disponible (modelo de imagen, sin componente de lenguaje) |
+| Arquitectura | BiRefNet (red de segmentacion con referencia bilateral; backbone Swin-L en las variantes estandar y matting, Swin-T en lite) |
+| Parametros totales | no disponible (el recuento de parametros no esta verificado) |
+| Parametros activos | no aplica (no es un modelo MoE) |
+| Longitud de contexto | no aplica (modelo de vision, no de texto) |
+| Tipos de cuantizacion | F16 (unico formato publicado en el repo) |
+| Idiomas soportados | no disponible (modelo de imagen sin procesamiento de lenguaje) |
 | Licencia | MIT |
-| Formato de pesos | GGUF (ggml), dos ficheros: `birefnet-f16.gguf` y `birefnet-lite-f16.gguf` |
+| Formato de pesos | GGUF (generado con el conversor `scripts/convert/birefnet.py` de imaging.cpp) |
+
+Detalle de ficheros publicados:
+
+| Fichero | Tamano | Arquitectura | Backbone |
+|---|---:|---|---|
+| `birefnet-f16.gguf` | 464,6 MiB | `birefnet` | Swin-L |
+| `birefnet-lite-f16.gguf` | 85,9 MiB | `birefnet-lite` | Swin-T |
+| `birefnet-matting-f16.gguf` | 464,6 MiB | `birefnet-matting` | Swin-L |
 
 ## Arquitectura y entrenamiento
 
-BiRefNet es una arquitectura de segmentación de imagen diseñada para segmentación dicotómica de alta resolución (DIS), es decir, la separación binaria primer plano/fondo con bordes finos. Combina un backbone Swin Transformer (Swin-L en la variante completa, Swin-T en la lite) con módulos de referencia bilateral que propagan información entre las ramas de segmentación y de detección de bordes. El artículo de referencia es "Bilateral Reference for High-Resolution Dichotomous Image Segmentation" (Zheng et al., CAAI Artificial Intelligence Research, 2024, arXiv:2401.03407).
+BiRefNet es una arquitectura de segmentacion dicotomica de imagen completa basada en un backbone Swin Transformer con modulos de referencia bilateral: un modulo de referencia bilateral (BiRef) que compara caracteristicas de alto y bajo nivel entre ramas para refinar los mapas de segmentacion, combinado con modulos de fusion multiescala. Las variantes publicadas difieren en el backbone: Swin-L para `birefnet` y `birefnet-matting`, y Swin-T para `birefnet-lite`, lo que explica la diferencia de tamano (464,6 MiB frente a 85,9 MiB en F16).
 
-Esta conversión concreta no entrena el modelo: parte de los checkpoints `ZhengPeng7/BiRefNet` (commit ee8863f) y `ZhengPeng7/BiRefNet_lite` (commit 2ae66b9), y los transforma a GGUF mediante `scripts/convert/birefnet.py` de `imaging.cpp` (commit 04394cdda748). Los cambios respecto a los pesos originales se limitan al redondeo de pesos lineales y convolucionales a F16, manteniendo sesgos, parámetros de normalización y embeddings posicionales en F32. No se dispone de información sobre el dataset de entrenamiento, el número de tokens o imágenes, ni sobre fases de ajuste fino o RLHF en la información proporcionada.
+En cuanto al entrenamiento, la informacion disponible no detalla el numero de tokens, la composicion del dataset ni si se emplearon tecnicas de ajuste por preferencias, ya que no corresponde a un modelo de lenguaje. Si se conoce el articulo de referencia: Peng Zheng et al., «Bilateral Reference for High-Resolution Dichotomous Image Segmentation», CAAI Artificial Intelligence Research, 3:9150038, 2024 (arXiv:2401.03407). La conversion a GGUF redondea a F16 los pesos de capas lineales y convolucionales, mientras que sesgos, parametros de normalizacion y embeddings posicionales se mantienen en F32.
 
 ## Capacidades
 
-- Segmentación dicotómica de imagen: genera una máscara que separa el primer plano del fondo de una imagen de entrada.
-- Eliminación de fondo (background removal) de alta resolución con bordes finos.
-- Procesamiento de imagen mediante CLI (`imaging-cli -m <modelo> -i input.png -o output`).
-- Dos variantes de compromiso calidad/tamaño: Swin-L (completa) y Swin-T (lite).
-- Integración con `ggen`, que usa `birefnet-f16.gguf` como pesos por defecto de `birefnet/image.matte`.
-- No soporta generación de texto, tool calling, agentes, razonamiento multi-paso ni capacidades multilingües: es un modelo puramente de visión.
+- Segmentacion dicotomica de imagen completa: separa primer plano y fondo en imagenes de alta resolucion.
+- Eliminacion de fondos: genera un canal alfa que conserva el RGB original.
+- Alpha matting: la variante `birefnet-matting` produce alfas con bordes finos y semitransparencias.
+- Salida de mascara: `mask.png` con el alfa como escala de grises de 8 bits, a la misma resolucion que la entrada.
+- Variante ligera: `birefnet-lite` reduce el tamano a 85,9 MiB (Swin-T) para entornos con recursos limitados.
+- Ejecucion sin PyTorch: inferencia mediante `imaging-cli` de imaging.cpp.
+- No soporta generacion de texto, razonamiento, codigo, tool calling ni agentes; estas capacidades no aplican a un modelo de segmentacion de imagen.
 
 ## Casos de uso
 
-- Eliminación de fondo en catálogos de producto: el modelo devuelve una máscara binaria del objeto sobre fondo uniforme o complejo, apta para generar imágenes de e-commerce con fondo transparente o blanco.
-- Procesamiento por lotes en pipelines de diseño gráfico: la variante lite (85,9 MiB) permite ejecutar la segmentación en entornos con recursos limitados y encadenar la máscara con composición posterior.
-- Recorte automático de retratos y avatares: la variante completa, con Swin-L y bordes finos, es adecuada para cabello y detalles de contorno en imágenes de personas.
-- Extracción de sujetos para datasets de visión por computador: generar máscaras de primer plano para entrenar o evaluar otros modelos de segmentación o detección.
-- Integración en herramientas de edición de imagen sin dependencias de PyTorch: el formato GGUF y la CLI de `imaging.cpp` permiten desplegar la segmentación en aplicaciones nativas o entornos embebidos.
-- Preprocesado para modelos generativos: aislar el sujeto antes de aplicar edición, inpainting o composición con modelos de difusión.
-- Automatización de flujos de matting en vídeo o fotografía: `ggen` usa estos pesos como valores por defecto para `birefnet/image.matte`.
+- Eliminacion de fondos en comercio electronico: procesar lotes de fotos de producto con `imaging-cli` y obtener PNG con canal alfa, usando `birefnet-f16.gguf` para objetos con contornos complejos y `birefnet-lite-f16.gguf` cuando el volumen exige menor coste por imagen.
+- Recorte de retratos y contenido para redes sociales: con `birefnet-matting-f16.gguf` se obtienen bordes de pelo y semitransparencias adecuados para recomponer sobre nuevos fondos.
+- Edicion de video cuadro a cuadro: integrar la CLI en un pipeline de extraccion de frames, manteniendo la resolucion original de cada fotograma para evitar perdidas por escalado.
+- Creacion de assets para diseno y videojuegos: generar mascaras de alta resolucion para sprites, texturas y capas de composicion, aprovechando la salida en escala de grises.
+- Edicion fotografica local en escritorio: distribuir el GGUF con la aplicacion y ejecutar la inferencia en local sin dependencias de nube ni de entornos PyTorch.
+- Aplicaciones sin GPU dedicada: usar `birefnet-lite-f16.gguf` (85,9 MiB) en entornos con memoria muy limitada donde las variantes Swin-L no serian viables.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la información disponible.
+No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible de forma explícita; como referencia, el fichero F16 completo ocupa 464,6 MiB y el lite 85,9 MiB, por lo que el peso en memoria es inferior a 1 GB en ambos casos, más el coste de activaciones durante la inferencia.
-- GPU recomendadas: no disponible. Al ser un modelo de menos de 500 MiB en F16, es compatible en principio con GPU de consumo, aunque no se especifican modelos concretos.
-- Cabe en GPU de consumo: sí, por tamaño de pesos (464,6 MiB la variante completa), aunque no hay datos de latencia ni de memoria pico publicados.
-- Opciones de despliegue: `imaging.cpp` (CLI `imaging-cli`) y `ggen`, que consume `birefnet-f16.gguf` como pesos por defecto de `birefnet/image.matte`. No se mencionan vLLM, llama.cpp, Ollama ni TGI, que no aplican a un modelo de segmentación de imagen.
+- Tamano de pesos en disco: 464,6 MiB por variante Swin-L (`birefnet-f16.gguf`, `birefnet-matting-f16.gguf`) y 85,9 MiB para `birefnet-lite-f16.gguf`; el repositorio completo ocupa 1,1 GB.
+- VRAM estimada para inferencia: no disponible en la informacion proporcionada. Como cota inferior, el modelo debe residir en memoria al tamano del fichero mas las activaciones, que no se detallan.
+- GPU recomendadas: no disponible. Una GPU consumer es suficiente en terminos de capacidad de memoria para cualquiera de las tres variantes, dado que los pesos F16 caben por debajo de 1 GB, pero no se publican requisitos oficiales.
+- Cabe en GPU consumer: si, en principio, para las tres variantes por tamano de pesos; no hay datos oficiales de VRAM minima.
+- Opciones de despliegue: `imaging-cli` de imaging.cpp, invocado como `imaging-cli -m birefnet-matting-f16.gguf -i input.png -o output`. No se mencionan vLLM, llama.cpp, Ollama ni TGI en la informacion disponible.
 - Latencia y throughput estimados: no disponible.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Tarea | Licencia | Disponibilidad |
-|---|---|---|---|---|---|
-| `shiwano/birefnet-gguf` (BiRefNet F16) | 44.620.338 | No aplica | Segmentación dicotómica de imagen | MIT | GGUF en Hugging Face |
-| `shiwano/birefnet-gguf` (BiRefNet lite F16) | No disponible | No aplica | Segmentación dicotómica de imagen | MIT | GGUF en Hugging Face |
-| `ZhengPeng7/BiRefNet` (original) | No disponible en la información | No aplica | Segmentación dicotómica de imagen | MIT | Safetensors en Hugging Face |
-| `ZhengPeng7/BiRefNet_lite` (original) | No disponible en la información | No aplica | Segmentación dicotómica de imagen | MIT | Safetensors en Hugging Face |
+| Modelo | Variante | Tamano en disco | Backbone | Licencia | Disponibilidad |
+|---|---|---:|---|---|---|
+| shiwano/birefnet-gguf (este repo) | `birefnet-f16.gguf` | 464,6 MiB | Swin-L | MIT | GGUF para imaging.cpp |
+| shiwano/birefnet-gguf (este repo) | `birefnet-lite-f16.gguf` | 85,9 MiB | Swin-T | MIT | GGUF para imaging.cpp |
+| shiwano/birefnet-gguf (este repo) | `birefnet-matting-f16.gguf` | 464,6 MiB | Swin-L | MIT | GGUF para imaging.cpp |
+| ZhengPeng7/BiRefNet | pesos originales | no disponible | Swin-L | MIT | safetensors en Hugging Face |
+| ZhengPeng7/BiRefNet_lite | pesos originales | no disponible | Swin-T | no disponible en la informacion | safetensors en Hugging Face |
+| ZhengPeng7/BiRefNet-matting | pesos originales | no disponible | Swin-L | no disponible en la informacion | safetensors en Hugging Face |
 
-No se dispone de datos de benchmarks ni de otros modelos comparables en la información proporcionada.
+La comparativa relevante es frente a los pesos originales de los que derivan: las diferencias son el formato (GGUF frente a safetensors) y el runtime (imaging.cpp frente a PyTorch). No se dispone de datos de otros modelos de segmentacion comparables en la informacion proporcionada.
 
 ## Limitaciones y advertencias
 
-- Es un modelo de segmentación de imagen, no un modelo de lenguaje: no genera texto, no soporta tool calling ni razonamiento multi-paso.
-- La conversión redondea pesos lineales y convolucionales a F16; puede introducir diferencias numéricas menores frente a los checkpoints originales en safetensors.
-- No se han publicado métricas de rendimiento ni comparativas en la información disponible, por lo que no se puede verificar la calidad de la segmentación tras la conversión.
-- La variante lite usa Swin-T en lugar de Swin-L, con menor capacidad y presumiblemente menor precisión en bordes finos; no hay datos que cuantifiquen la diferencia.
-- La licencia MIT permite uso comercial, pero se recomienda revisar la atribución exigida por el artículo y el copyright de los pesos originales (Copyright (c) 2024 ZhengPeng).
-- El repositorio no registra descargas ni likes, y la fecha de creación indicada es 2026-12-20, por lo que no hay evidencia de uso en producción.
-- No se especifican requisitos de memoria pico, latencia ni compatibilidad con aceleradores concretos.
+- Sesgos conocidos: no disponibles en la informacion proporcionada.
+- Riesgo de alucinacion: no es aplicable en el sentido de generacion de texto; en segmentacion, el riesgo equivalente es una mascara incorrecta en escenas ambiguas, sin datos cuantitativos publicados aqui.
+- Limitaciones de contexto o idioma: no aplica el concepto de contexto; no se documentan limites de resolucion de entrada mas alla de que la salida conserva la resolucion del original.
+- Restricciones de licencia: los pesos estan bajo MIT (Copyright (c) 2024 ZhengPeng), por lo que permiten uso comercial, modificacion y redistribucion manteniendo el aviso de copyright. No se documentan restricciones adicionales en la informacion disponible.
+- Requiere un build de imaging.cpp que soporte la arquitectura correspondiente (`birefnet`, `birefnet-lite` o `birefnet-matting`); usar un binario sin soporte fallara.
+- Los parametros totales no estan verificados por el autor del repositorio, por lo que no deben inferirse de los tamanos de fichero.
+- Solo se publica cuantizacion F16; no hay versiones de menor precision en el repositorio.
+- No hay resultados de benchmarks ni mediciones de latencia publicadas en la informacion disponible.
 
 ## Enlaces
 
-- Repositorio Hugging Face: https://huggingface.co/shiwano/birefnet-gguf
-- Modelo base completo: https://huggingface.co/ZhengPeng7/BiRefNet
-- Modelo base lite: https://huggingface.co/ZhengPeng7/BiRefNet_lite
-- Repositorio original BiRefNet: https://github.com/ZhengPeng7/BiRefNet
-- `imaging.cpp`: https://github.com/shiwano/imaging.cpp
-- `ggen`: https://github.com/shiwano/ggen
-- Artículo (arXiv): https://arxiv.org/abs/2401.03407
-- Checkpoint base completo (commit): https://huggingface.co/ZhengPeng7/BiRefNet/tree/ee8863f3d5a45cee9a24359528309b5b8b8ced06
-- Checkpoint base lite (commit): https://huggingface.co/ZhengPeng7/BiRefNet_lite/tree/2ae66b9b0d60c56f52edeb37328a1fa5e425bfcc
-- Checkout de `imaging.cpp` usado en la conversión: https://github.com/shiwano/imaging.cpp/tree/04394cdda748569b0c7faf068f4b644b5ac2e570
+- Repositorio GGUF: https://huggingface.co/shiwano/birefnet-gguf
+- Modelo base: https://huggingface.co/ZhengPeng7/BiRefNet (revision `ee8863f3d5a45cee9a24359528309b5b8b8ced06`)
+- Modelo base lite: https://huggingface.co/ZhengPeng7/BiRefNet_lite (revision `2ae66b9b0d60c56f52edeb37328a1fa5e425bfcc`)
+- Modelo base matting: https://huggingface.co/ZhengPeng7/BiRefNet-matting (revision `8f8a4ff740900da6d8115ebff754bb4daae2e4cd`)
+- Repositorio BiRefNet: https://github.com/ZhengPeng7/BiRefNet
+- Runtime imaging.cpp: https://github.com/shiwano/imaging.cpp
+- Articulo: https://arxiv.org/abs/2401.03407

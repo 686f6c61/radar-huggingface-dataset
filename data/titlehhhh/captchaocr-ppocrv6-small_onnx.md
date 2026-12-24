@@ -2,91 +2,93 @@
 
 ## Resumen
 
-CaptchaOCR PP-OCRv6 small (ONNX) es un modelo de reconocimiento optico de caracteres (OCR) especializado en la resolucion de captchas, publicado por el usuario Titlehhhh bajo licencia Apache-2.0. Se trata de un build en formato ONNX de la variante small de PP-OCRv6, entrenada con la misma receta que el reconocedor medium del mismo autor, y pensada especificamente para ejecutarse en navegador mediante ONNX Runtime Web.
+CaptchaOCR PP-OCRv6 small - ONNX es una exportación ONNX del checkpoint PP-OCRv6 small ajustado por Titlehhhh sobre el conjunto de datos CaptchaOCR, orientada a demostraciones en navegador con ONNX Runtime Web. El modelo resuelve el reconocimiento óptico de caracteres de captchas, en particular estilos de captcha asociados a Minecraft (según las etiquetas del repositorio), y se publica como un artefacto ligero (`model_fp16.onnx` más `character_list.txt`) pensado para ejecutarse íntegramente en el cliente.
 
-El modelo resuelve el problema de transcripcion de texto en imagenes de captcha, con un conjunto de 18.762 clases de salida (incluyendo el token en blanco en el indice 0) y una ventana de entrada fija de 48x320 pixeles. Su relevancia radica en que es un artefacto ligero y desplegable en cliente (browser demo publica), lo que permite integrar OCR de captchas sin servidor backend.
+Se trata de la conversión a ONNX del checkpoint `small_kd_all_v2` (época 1, paso 1788), un entrenamiento independiente del modelo medium publicado por el autor (`all24_v1`). El modelo small se entrenó con 22 tipos de entrenamiento, incluidos los estilos sonar, y no es un sustituto directo del medium: falla en cyrillic y en fuentes estilizadas. En su propia evaluación de una etapa sobre 22 estilos reservados obtiene exactitud exacta de mediana 0,6925, exactitud exacta micro 0,5300 y CER 0,0754.
 
-Es importante senalar que el propio autor advierte que no es un reemplazo directo de la variante medium: su precision exacta mediana es de 0,6925 frente a 0,8575 en la evaluacion de una etapa, y falla en alfabeto cirilico y fuentes estilizadas. El repositorio tiene 0 descargas y 0 likes en el momento de la consulta, y el tamano reportado es de 0,0 GB (posiblemente por metadatos incompletos).
+Su relevancia radica en que permite desplegar OCR de captchas sin backend: la entrada es un tensor float32 `[batch, 3, 48, 320]` en orden de canales BGR normalizado a [-1, 1] y la salida son logits float32 `[batch, 40, 18762]` sobre un vocabulario de 18.762 clases. El repositorio tiene 0 descargas y 0 likes en el momento de la consulta.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | PP-OCRv6 small (reconocedor OCR, backbone convolucional + cabeza CTC) |
+| Arquitectura | Red de reconocimiento de texto tipo PP-OCRv6 small (sin detalle de capas en la información disponible) |
 | Parametros totales | no disponible |
-| Parametros activos | no aplica (no es MoE) |
-| Longitud de contexto | no aplica (modelo de vision, entrada fija 3x48x320) |
-| Tipos de cuantizacion | fp16 (unico artefacto publicado: `model_fp16.onnx`) |
-| Idiomas soportados | no disponibles (el autor indica fallo en cirilico; presumiblemente latin y caracteres de captcha) |
+| Parametros activos | no disponible (no es MoE según la información disponible) |
+| Longitud de contexto | no aplica; entrada de imagen fija 3 x 48 x 320 y salida de 40 pasos |
+| Tipos de cuantizacion | fp16 (archivo `model_fp16.onnx`); no se documentan otras variantes |
+| Idiomas soportados | no disponibles (el autor indica que falla en cyrillic y fuentes estilizadas) |
 | Licencia | Apache-2.0 |
 | Formato de pesos | ONNX (fp16) |
 
 ## Arquitectura y entrenamiento
 
-El modelo es un reconocedor de texto basado en la familia PP-OCRv6 en su variante small, exportado a ONNX. La entrada es un tensor `pixel_values` de tipo float32 con forma `[batch, 3, 48, 320]`, en orden de canales BGR y normalizado al rango [-1, 1], tal como en el procesador original. La salida es un tensor `logits` float32 de forma `[batch, 40, 18762]`, sobre el que se aplica decodificacion CTC voraz (greedy): se omiten el token en blanco (indice 0) y las repeticiones consecutivas.
+El modelo sigue la familia PP-OCRv6 en su variante small, exportada a ONNX. La entrada es `pixel_values` en float32 con forma `[batch, 3, 48, 320]`, normalizada a [-1, 1] y con canales en orden BGR "como en el procesador original". La salida es `logits` en float32 con forma `[batch, 40, 18762]`, es decir, 40 pasos de decodificación sobre 18.762 clases, donde el índice 0 corresponde al token en blanco. El vocabulario se distribuye aparte en `character_list.txt`, con un carácter por línea.
 
-El autor indica que fue afinado con la misma receta que el reconocedor medium, pero no se proporcionan detalles sobre el numero de tokens de entrenamiento, la composicion del dataset, ni si hubo tecnicas de alineacion o refinamiento adicional. El vocabulario de salida contiene 18.762 clases, lo que sugiere un conjunto de caracteres amplio orientado a captchas (posiblemente con simbolos, letras y digitos). Existe un archivo `character_list.txt` con un caracter por linea para mapear indices a caracteres.
+El checkpoint corresponde a la época 1, paso 1788 (`small_kd_all_v2`), entrenado en ejecuciones propias distintas de las del modelo medium (`all24_v1`). Se entrenó con 22 tipos de entrenamiento, incluidos los estilos sonar. No se documentan en la información disponible el número total de tokens, la composición del dataset, ni si hubo RLHF, DPO u otras etapas de alineamiento. Los pesos pueden regenerarse desde el checkpoint de Transformers con el script incluido en el repositorio (`python tools/export_demo_onnx.py --repo-id Titlehhhh/captchaocr-ppocrv6-small --out build/model_fp16.onnx`).
 
 ## Capacidades
 
-- Reconocimiento optico de caracteres (OCR) sobre imagenes de captcha de 48x320 pixeles.
-- Decodificacion CTC voraz integrada en el flujo de inferencia.
-- Ejecucion en navegador mediante ONNX Runtime Web (browser demo publica).
-- Mapeo de 18.762 clases de salida a caracteres mediante `character_list.txt`.
-- No dispone de capacidades de generacion de texto, razonamiento, codigo, matematicas ni vision general.
-- No se documenta soporte de tool calling, function calling, agentes ni razonamiento multi-paso.
-- Capacidades multilingues no disponibles; el autor reporta fallo en cirilico y fuentes estilizadas.
+- Reconocimiento OCR de captchas en 40 pasos sobre un vocabulario de 18.762 clases, con 22 estilos de evaluación reservados.
+- Ejecución en navegador mediante ONNX Runtime Web, según indica la model card.
+- Estilos sonar incluidos explícitamente en el entrenamiento (22 tipos).
+- No se documenta soporte de tool calling ni function calling.
+- No se documenta soporte de agentes ni razonamiento multi-paso.
+- No se documenta capacidad multilingüe generalizada; el propio autor advierte de fallos en cyrillic.
+- No se documenta visión general ni audio; la tarea es específicamente OCR de captcha.
 
 ## Casos de uso
 
-- Resolucion automatizada de captchas en pruebas de integracion: el modelo puede decodificar imagenes de captcha de 48x320 pixeles en un pipeline de test end-to-end para validar formularios y flujos de registro sin intervencion manual, gracias a su formato ONNX ligero y ejecucion en cliente.
-- Demos interactivas en navegador: al ejecutarse con ONNX Runtime Web, permite construir una pagina web que suba una imagen de captcha y devuelva el texto reconocido sin backend, como demuestra la demo publicada por el autor.
-- Extraccion de texto en imagenes de bajo contraste o ruido moderado: el reconocedor CTC esta entrenado para secuencias cortas de caracteres, adecuado para captchas de 4 a 10 caracteres con distorsion limitada.
-- Clasificacion y transcripcion de codigos alfanumericos en formularios: util para digitalizar campos de verificacion o codigos de un solo uso presentes en capturas de pantalla.
-- Filtrado previo en pipelines de scraping etico: para identificar y descartar imagenes que contienen captchas antes de procesarlas con modelos mayores, reduciendo coste computacional.
-- Prototipado de sistemas OCR especializados: sirve como baseline ligero para comparar recetas de afinado antes de escalar a la variante medium (0,8575 de precision exacta mediana).
+- Demostración interactiva en navegador: el artefacto está exportado a ONNX fp16 y pensado para ONNX Runtime Web, por lo que se puede cargar directamente en el cliente y ejecutar inferencia sobre el canvas sin servidor de inferencia.
+- Pruebas de accesibilidad automatizadas sobre formularios propios: aplicar el modelo a captchas generados por el propio servicio para verificar que la tasa de reconocimiento es la esperada antes de desplegarlos.
+- Evaluación comparativa de OCR ligero: usar los 22 estilos reservados y las métricas del autor (exactitud exacta de mediana 0,6925, exactitud exacta micro 0,5300, CER 0,0754) como línea base frente a alternativas.
+- Integración en navegador o extensión para entornos de desarrollo: reconocer captchas de demonios de Minecraft y aplicaciones similares donde el autor indica que se entrenó con estilos representativos.
+- Referencia para pipelines de exportación ONNX: el script del repositorio permite reproducir la conversión y adaptarla a otros checkpoints de la familia PP-OCRv6 small.
+- Filtrado en canal de entrada de corpus: reducción de carga de revisión manual marcando automáticamente imágenes que el modelo resuelve con alta confianza, reservando el resto para revisión humana.
 
 ## Benchmarks y rendimiento
 
-El unico dato de rendimiento publicado en la model card es la precision exacta mediana en la evaluacion de una etapa:
+Resultados publicados por el autor en la evaluación de una etapa sobre 22 estilos reservados:
 
-| Metrica | small (ONNX) | medium |
-|---|---|---|
-| Precision exacta mediana (evaluacion de una etapa) | 0,6925 | 0,8575 |
+| Metrica | Valor |
+|---|---|
+| Exactitud exacta (mediana) | 0,6925 |
+| Exactitud exacta (micro) | 0,5300 |
+| CER | 0,0754 |
 
-No se han publicado resultados de benchmarks estandar (MMLU, HumanEval, GSM8K, etc.) en la informacion disponible, ya que no aplican a un modelo OCR especializado.
+El autor advierte de que las cifras no son directamente comparables con las del modelo medium, que se evaluó sobre un split y un protocolo distintos. No se han publicado más resultados de benchmarks en la información disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible de forma explicita; por el tamano del repo (0,0 GB reportado) y el formato fp16, es un modelo muy ligero, probablemente por debajo de 100 MB.
-- GPU recomendadas: no se especifican; al ser ONNX fp16 puede ejecutarse en CPU, GPU integrada o GPU dedicada de gama baja.
-- Cabe en GPU consumer: si, practicamente en cualquier GPU consumer moderna (RTX 3060 o superior) e incluso en CPU.
-- Opciones de despliegue: ONNX Runtime (incluido ONNX Runtime Web para navegador), y potencialmente conversion a otros runtimes ONNX-compatibles.
-- Latencia y throughput estimados: no disponibles.
+- Tamaño del repositorio: 0.0 GB según Hugging Face, compatible con ejecución en CPU y en navegador.
+- VRAM estimada: no disponible de forma explícita; los pesos publicados están en fp16 y el artefacto está destinado a ONNX Runtime Web.
+- GPU recomendadas: no se especifican; por el formato de entrada (3 x 48 x 320) y el tamaño del repositorio no requiere GPU dedicada.
+- Compatibilidad con GPU de consumo: esperable por el formato fp16 y el tamaño reducido, aunque el autor no documenta pruebas en GPU concretas.
+- Opciones de despliegue: ONNX Runtime Web (opción prevista por el autor); otras opciones como vLLM, llama.cpp, Ollama o TGI no están documentadas para este artefacto.
+- Latencia y throughput: no disponibles.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto/entrada | Precision | Licencia | Disponibilidad |
-|---|---|---|---|---|---|
-| CaptchaOCR PP-OCRv6 small (ONNX) | no disponible | 3x48x320 | 0,6925 (exacta mediana) | Apache-2.0 | Hugging Face, ONNX |
-| CaptchaOCR PP-OCRv6 medium | no disponible | no disponible | 0,8575 (exacta mediana) | Apache-2.0 (presumible) | Hugging Face |
-| PP-OCRv6 original (PaddleOCR) | no disponible | variable | no disponible | Apache-2.0 | PaddleOCR |
-
-La comparativa mas directa es con la variante medium del mismo autor, que ofrece mayor precision (0,8575 frente a 0,6925) a costa de mayor tamano y sin build ONNX para navegador documentado. Frente al PP-OCRv6 original de PaddleOCR, este modelo esta afinado especificamente para captchas y exportado a ONNX.
+| Modelo | Parametros | Contexto / E/S | Evaluacion | Licencia |
+|---|---|---|---|---|
+| CaptchaOCR PP-OCRv6 small (ONNX) | no disponible | entrada 3 x 48 x 320, salida 40 x 18762 | exacta mediana 0,6925, exacta micro 0,5300, CER 0,0754 (22 estilos) | Apache-2.0 |
+| Titlehhhh/captchaocr-ppocrv6-medium | no disponible | no disponible | no comparable (split y protocolo distintos) | Apache-2.0 (según repositorio enlazado) |
+| Titlehhhh/captchaocr-ppocrv6-small (safetensors) | no disponible | mismo checkpoint base que este ONNX | mismas cifras que la variante ONNX | Apache-2.0 (según repositorio enlazado) |
+| PP-OCRv6 small original | no disponible | no disponible | no disponible | no disponible |
 
 ## Limitaciones y advertencias
 
-- Precision limitada: 0,6925 de precision exacta mediana, inferior a la variante medium (0,8575); el autor lo desaconseja como reemplazo directo.
-- Fallo documentado en alfabeto cirilico y fuentes estilizadas.
-- Entrada fija de 48x320 pixeles: imagenes de otras dimensiones requieren redimensionado previo.
-- Sesgos conocidos: no disponibles.
-- Riesgo de alucinacion: no aplica en el sentido generativo, pero si puede producir transcripciones erroneas en captchas con ruido o distorsion.
-- Restricciones de licencia: Apache-2.0 permite uso comercial con atribucion y sin garantias; no se documentan restricciones adicionales.
-- Caveat para produccion: el modelo esta pensado para demos en navegador; para produccion con alta precision se recomienda evaluar la variante medium.
-- El repositorio tiene 0 descargas y 0 likes, y el tamano reportado es 0,0 GB, lo que sugiere metadatos incompletos o un artefacto muy reciente.
+- El autor indica explícitamente que el checkpoint falla en cyrillic y en fuentes estilizadas.
+- No es un sustituto directo del modelo medium; se entrenaron en ejecuciones separadas con configuraciones distintas.
+- Las métricas del modelo small no son comparables con las del medium porque la evaluación se hizo sobre un split y un protocolo distintos.
+- El checkpoint corresponde a la época 1 (paso 1788), por lo que puede no estar convergido.
+- Riesgo de alucinación de caracteres en estilos fuera del entrenamiento: la exactitud exacta micro de 0,5300 implica que cerca de la mitad de las cadenas evaluadas no coincide completamente.
+- La licencia Apache-2.0 permite uso comercial, pero el modelo está orientado a captchas; conviene revisar el marco legal y los términos de servicio de los sitios cuyos captchas se pretendan procesar.
+- No se documentan listas de sesgos ni composición del dataset de entrenamiento más allá de los 22 tipos mencionados.
 
 ## Enlaces
 
-- Hugging Face: https://huggingface.co/Titlehhhh/captchaocr-ppocrv6-small_onnx
-- Variante medium: https://huggingface.co/Titlehhhh/captchaocr-ppocrv6-medium
-- Demo en navegador: https://titlehhhh.github.io/CaptchaOCR/demo/
+- [Repositorio en Hugging Face](https://huggingface.co/Titlehhhh/captchaocr-ppocrv6-small_onnx)
+- [Demo en navegador](https://titlehhhh.github.io/CaptchaOCR/demo/)
+- [Modelo medium](https://huggingface.co/Titlehhhh/captchaocr-ppocrv6-medium)
+- [Checkpoint safetensors small](https://huggingface.co/Titlehhhh/captchaocr-ppocrv6-small)

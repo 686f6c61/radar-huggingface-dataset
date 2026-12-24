@@ -2,98 +2,102 @@
 
 ## Resumen
 
-Kinesis-JEPA v3 es un modelo de mundo (world model) accion-condicionado para robotica y IA encarnada, desarrollado por el usuario gatilin sobre el proyecto Kinesis. Se trata de un modelo de 11,76 millones de parametros con representaciones latentes de 384 dimensiones, disenado para unificar dominios heterogeneos de simulacion y robots reales en un unico espacio latente compartido (cross-embodiment).
+Kinesis-JEPA v3 es un modelo del mundo (*world model*) accion-condicionado para robótica y IA encarnada, desarrollado por el usuario de Hugging Face `gatilin` dentro del proyecto Kinesis. Su función es codificar observaciones visuales y propioceptivas de un robot junto con la acción ejecutada, y predecir la evolución del estado latente a lo largo de varios pasos, de modo que un planificador o un actor puedan evaluar contrafactuales («qué ocurriría si aplico esta secuencia de acciones») antes de mover hardware real o simulado.
 
-Frente a su predecesor de dominio unico (5,93M de parametros, 256-D), v3 escala a 78.893 frames procedentes de 7 dominios: cuatro conjuntos de robots reales (DROID, Austin BUDS, UTokyo xArm y Taco Play, con brazos Franka Panda y xArm) y tres suites de simulacion (LIBERO 40, Meta-World MT50 y LIBERO MPC). El modelo predice dinamica latente y chunks de acciones de 16 pasos a partir de embeddings visuales DINOv2, propiocepcion estandarizada y embeddings de dominio.
+La versión 3 escala el modelo original de Kinesis (5,93 M de parámetros, dimensión latente 256) hasta 11.755.936 parámetros y una dimensión latente de 384. Se ha entrenado con 78.893 fotogramas procedentes de 7 dominios heterogéneos: cuatro conjuntos de robots reales (DROID, Austin BUDS, UTokyo xArm y Taco Play, todos con Franka Panda salvo el xArm) y tres suites de simulación (LIBERO 40, Meta-World MT50 y LIBERO MPC). Esa mezcla es la que da sentido a la etiqueta *cross-embodiment*: un único backbone latente compartido entre brazos, tareas, tasas de control y entornos real/simulados.
 
-Su relevancia actual radica en el enfoque JEPA (Joint Embedding Predictive Architecture) aplicado a robotica: en lugar de reconstruir pixeles, aprende a predecir representaciones latentes futuras, lo que reduce el coste computacional y facilita la transferencia sim2real. La inclusion de un checkpoint con regularizacion contrastiva (InfoNCE sobre desplazamientos de accion) que duplica el rango efectivo de las representaciones lo convierte en una base interesante para investigacion en control visuomotor.
+El repo pesa 0,2 GB incluye tres checkpoints (contrastivo, candidato base y control no contrastivo) más una exportación en `safetensors`. La licencia Apache 2.0 y el tamaño contenido lo hacen directamente desplegable en GPU de consumo, lo que resulta relevante para laboratorios de robótica con presupuesto limitado que necesitan un modelo del mundo propio para planificación a corto horizonte.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | JEPA (Joint Embedding Predictive Architecture) con encoder espacial cross-view, predictor de dinamica latente con BPTT multi-rate y cabeza tangencial ZT-CTA |
+| Arquitectura | Red latente de world model tipo JEPA con codificador espacial de fusión entre vistas (`CrossViewSpatialEncoder`), predictor de dinámica recurrente con BPTT de 4x4, cabezas tangentes `ZT-CTA` y actor `IntentChunkActorV3` |
 | Parametros totales | 11.755.936 |
-| Parametros activos | no disponible (no es MoE) |
-| Longitud de contexto | no disponible (ventana de rollout de 16 pasos de accion; BPTT 4x4) |
-| Tipos de cuantizacion | no disponible (pesos exportados en F32) |
-| Idiomas soportados | no disponible (modelo visuomotor, no linguistico; acepta embeddings de texto de 768-D) |
+| Parametros activos | no disponible (no es un modelo MoE) |
+| Longitud de contexto | no aplica en el sentido de LLM; ventana de predicción de hasta 16 pasos y entrenamiento con rollouts BPTT de 4x4 segmentos |
+| Tipos de cuantizacion | no disponible (el repo solo publica pesos en F32) |
+| Idiomas soportados | no disponible (modelo visuomotor; acepta embeddings de texto de 768-D como condicionamiento) |
 | Licencia | Apache 2.0 |
-| Formato de pesos | PyTorch (.pt) y safetensors (F32) |
+| Formato de pesos | `v3_contrast.pt` (PyTorch), `model.safetensors` (exportación F32 de 11.755.936 elementos), `variants/v3_candidate.pt`, `variants/v3_control.pt` |
 
 ## Arquitectura y entrenamiento
 
-El modelo combina un encoder espacial cross-view (`CrossViewSpatialEncoder`) que divide embeddings duales de DINOv2 de 896-D en dos flujos, Exo (448-D) y Wrist (448-D), fusionados mediante una compuerta aprendible; a esto se suma propiocepcion estandarizada por dominio (16-D) y embeddings de dominio (`num_domains=8`). Sobre esa representacion opera un predictor de dinamica latente con rollout BPTT 4x4 que unifica frecuencias de control de 5, 10, 15 y 20 Hz mediante la codificacion de dominio y `log(dt)`, mas un residuo de un paso. Completan la arquitectura una cabeza tangencial ZT-CTA de 384-D (`fiber_rank=24`) y un actor `IntentChunkActorV3` que genera chunks de accion de 16 pasos.
+El modelo recibe embeddings duales de DINOv2 de 896 dimensiones, que se separan en dos corrientes de 448 dimensiones (vista exocéntrica y vista de muñeca) fusionadas mediante una puerta aprendible de fusión espacial entre vistas. A ello se añaden 16 dimensiones de propiocepción estandarizada por dominio y un embedding de dominio con `num_domains=8`. La salida es un estado latente de 384 dimensiones. El predictor de dinámica es un rollout recurrente con BPTT de 4x4 condicionado por dominio y por `log(dt)`, lo que unifica frecuencias de control de 5, 10, 15 y 20 Hz en un mismo modelo de dinámica latente, más un residuo de un paso. Un codificador objetivo con EMA y una regularización de Gram isotrópica por muestra dentro de dominio (`spread_loss`) evitan el colapso de representación sin confundir los desplazamientos entre dominios.
 
-El entrenamiento se realizo sobre 78.893 frames de 7 dominios (4 reales y 3 de simulacion) en dos etapas (balanced y adapt), con un encoder objetivo EMA y regularizacion isotropica sample-Gram (`spread_loss`) para evitar el colapso de representaciones dentro de cada dominio. La innovacion principal del checkpoint por defecto (`v3_contrast.pt`) es la adicion de InfoNCE sobre desplazamientos de accion (`displacement_nce`), que contrasta desplazamientos latentes predichos frente a secuencias de accion incorrectas del mismo estado inicial. Segun la model card, esto duplica el rango efectivo en robot real (9,44 a 18,90), multiplica por 2,15 el de simulacion (4,65 a 10,02) y eleva por 4,6 el coseno de desplazamiento contrafactual a 16 pasos (0,0334 a 0,1535).
+La innovación principal de esta versión es la pérdida contrastiva de desplazamiento de acción (`displacement_nce`): contrasta los desplazamientos latentes predichos frente a secuencias de acción incorrectas del mismo estado inicial dentro del mismo dominio. Según los datos de validación sobre los 7 dominios (N = 4.984 ventanas), esto duplica el rango efectivo (Effective Rank) en robots reales (9,44 a 18,90), multiplica por 2,15 el de simulación (4,65 a 10,02), eleva el coseno de desplazamiento contrafactual a 16 pasos un 4,6x (0,0334 a 0,1535) y mejora la tasa de acierto de discriminación de acciones del 70,2 % al 74,3 %, con un 89,4 % en LIBERO y un 85,6 % en el UTokyo xArm real. El coste del checkpoint contrastivo es una caída en el coseno de predicción pura: 0,8249 en real y 0,9281 en sim, frente a 0,9821 y 0,9887 del control no contrastivo. No se detalla en la información disponible el número total de tokens o pasos de entrenamiento ni la presencia de RLHF o DPO, que no aplican a este tipo de modelo.
 
 ## Capacidades
 
-- Prediccion de dinamica latente accion-condicionada en un espacio compartido entre dominios reales y de simulacion.
-- Generacion de chunks de accion de 16 pasos (`predict_action_chunk`) a partir de vision, propiocepcion y embeddings de texto.
-- Codificacion de estado latente (`encode`) de 384 dimensiones para planificacion o control aguas abajo.
-- Fusión de vistas Exo y Wrist mediante compuerta cross-view aprendible.
-- Soporte multi-rate: unifica frecuencias de control de 5, 10, 15 y 20 Hz en un mismo modelo.
-- Discriminacion contrafactual de acciones a 16 pasos (win rate del 74,3% en validacion de 7 dominios).
-- Transferencia cross-embodiment entre Franka Panda, xArm y Sawyer.
-- No dispone de capacidades linguisticas, de vision generativa ni de tool calling: es un modelo de representacion y prediccion para robotica.
+- Codificación de observaciones visuomotoras: genera un estado latente de 384-D a partir de embeddings DINOv2 de doble vista (896-D) y propiocepción de 16-D.
+- Predicción de dinámica accion-condicionada a 16 pasos en estado latente, con control de frecuencia mediante `log(dt)` (5, 10, 15 y 20 Hz).
+- Discriminación contrafactual de acciones: distingue qué secuencia de acciones produjo un desplazamiento latente dado.
+- Transferencia entre dominios y entre cuerpos (*cross-embodiment*): un único modelo cubre Franka Panda, xArm y Sawyer, en real y en simulación.
+- Predicción de fragmentos de acción (*action chunking*) de 16 pasos x 7 dimensiones mediante `predict_action_chunk`, condicionada por un embedding de texto de 768-D.
+- Cabeza tangente `ZT-CTA` de 384-D con `fiber_rank=24` y actor `IntentChunkActorV3` libre de confusión causal.
+- Codificación de dominio explícita (`num_domains=8`), lo que permite seleccionar el régimen de dinámica en inferencia.
+- No dispone de generación de texto ni de capacidades conversacionales: es un modelo exclusivamente visuomotor.
 
 ## Casos de uso
 
-- Planificacion visuomotora en simulacion: usar `encode` y `predict_action_chunk` dentro de un bucle MPC para seleccionar acciones en LIBERO o Meta-World, aprovechando que el modelo unifica dominios de simulacion con un mismo espacio latente de 384-D.
-- Control de brazo robotico real con transferencia sim2real: desplegar el checkpoint `v3_contrast.pt` sobre datos de DROID o Austin BUDS (Franka Panda) para predecir chunks de accion de 16 pasos y reducir la brecha entre simulacion y realidad.
-- Evaluacion de politicas contrafactuales: emplear la discriminacion de desplazamientos de accion (win rate 74,3%) para comparar secuencias de accion candidatas antes de ejecutarlas en el robot.
-- Investigacion en representaciones JEPA para robotica: servir como backbone congelado (como hace Kinesis-JEPA-v3.1 con sus `ControlHeads`) para entrenar cabezas de control de bajo coste (0,76M de parametros en v3.1).
-- Deteccion de anomalias y sorpresa en trayectorias: la familia Kinesis reporta metricas de Surprise AUC; el modelo puede usarse para puntuar la improbabilidad de transiciones observadas en robots reales.
-- Prototipado rapido en hardware modesto: con 11,76M de parametros y 263,9 Hz de inferencia en MPS (checkpoint `v3_control.pt`), es viable iterar en un portatil Apple Silicon antes de escalar a GPU de datacenter.
-- Benchmarking cross-embodiment: usar los 7 dominios y las metricas de validacion (cos(t+16), EffRank, MAE de accion) como protocolo reproducible para comparar nuevos world models.
+- Planificación de trayectorias en robot real: dado el estado latente actual y una candidata de acciones, el modelo predice el desplazamiento latente 16 pasos hacia delante y permite descartar trayectorias antes de ejecutarlas sobre hardware, reduciendo el desgaste y el riesgo físico.
+- Aprendizaje por refuerzo con modelo: usar el predictor de dinámica como entorno imaginado para entrenar políticas sin gastar horas de robot físico, aprovechando la ventana de 16 pasos y el condicionamiento por `log(dt)` para simular distintas frecuencias de control.
+- Control visuomotor de muñeca y exocéntrico en manipulación: la fusión entre las dos vistas DINOv2 de 448-D permite operar tareas de agarre en las que la vista global y la vista de muñeca aportan información complementaria (validado con el 85,6 % de discriminación en Taco Play sobre Franka Panda).
+- Adaptación sim2real: entrenar en LIBERO 40 o Meta-World MT50 y transferir a DROID o Austin BUDS reutilizando el backbone latente de 384-D y cambiando únicamente el embedding de dominio.
+- Enrutamiento y detección de acciones anómalas: la pérdida contrastiva permite puntuar si una secuencia de acciones es coherente con el estado observado, útil para detectar fallos de teleoperación en conjuntos de datos de robótica.
+- Generación de datos sintéticos de acción para aumento de dataset: dado un estado inicial, el modelo discrimina y puntúa secuencias candidatas, lo que sirve para filtrar datos antes de entrenar políticas.
+- Investigación en world models: el repo ofrece tres checkpoints comparables (contrastivo, candidato y control no contrastivo) con métricas publicadas, lo que permite reproducir el efecto de la pérdida contrastiva sobre el rango efectivo y la discriminación de acciones.
 
 ## Benchmarks y rendimiento
 
-Datos de validacion de 7 dominios publicados en la model card (`N = 4.984` ventanas):
+Los datos disponibles corresponden a la validación interna de 7 dominios con N = 4.984 ventanas, publicada en la model card. No hay comparación con modelos externos.
 
-| Checkpoint | Objetivo de entrenamiento | Real Avg cos(t+16) | Sim Avg cos(t+16) | EffRank Real / Sim | Val Action MAE Real / Sim | Win rate discriminacion 16 pasos | Coseno desplazamiento 16 pasos |
+| Checkpoint | Objetivo de entrenamiento | Real cos(t+16) | Sim cos(t+16) | EffRank real/sim | Action MAE val real/sim | Win rate discriminación 16 pasos | Coseno de desplazamiento registrado a 16 pasos |
 |---|---|---|---|---|---|---|---|
-| `variants/v3_candidate.pt` | Pretraining 2 etapas (balanced + adapt) | 0,9630 | 0,9824 | 12,51 / 5,63 | 0,2176 / 0,3884 | 62,5% | 0,0361 |
-| `variants/v3_control.pt` | Control no contrastivo emparejado | 0,9821 | 0,9887 | 9,44 / 4,65 | 0,2060 / 0,3720 | 70,2% | 0,0334 |
-| `v3_contrast.pt` (por defecto) | InfoNCE de desplazamiento + spread reg | 0,8249 | 0,9281 | 18,90 / 10,02 | 0,2020 / 0,3670 | 74,3% | 0,1535 |
+| `variants/v3_candidate.pt` | Pretraining en 2 fases (balanced + adapt) | 0,9630 | 0,9824 | 12,51 / 5,63 | 0,2176 / 0,3884 | 62,5 % | 0,0361 |
+| `variants/v3_control.pt` | Control no contrastivo emparejado | 0,9821 | 0,9887 | 9,44 / 4,65 | 0,2060 / 0,3720 | 70,2 % | 0,0334 |
+| `v3_contrast.pt` (por defecto) | InfoNCE de desplazamiento de acción + spread regularizer | 0,8249 | 0,9281 | 18,90 / 10,02 | 0,2020 / 0,3670 | 74,3 % | 0,1535 |
 
-Resultados adicionales citados: 89,4% de win rate en LIBERO y 85,6% en UTokyo xArm real. El checkpoint `v3_control.pt` reporta 3,79 ms por inferencia (263,9 Hz) en MPS. No se han publicado resultados de benchmarks estandar (MMLU, HumanEval, GSM8K) porque el modelo no es linguistico.
+Desglose de la tasa de discriminación del checkpoint contrastivo: 89,4 % en LIBERO y 85,6 % en el UTokyo xArm real. Throughput medido para el checkpoint control: 3,79 ms por inferencia, 263,9 Hz sobre MPS.
+
+No se han publicado resultados de benchmarks estándar de robótica (tasa de éxito en tareas LIBERO, Meta-World o DROID) en la información disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: inferior a 1 GB en F32 (11,76M de parametros, unos 47 MB de pesos mas activaciones); el repo completo ocupa 0,2 GB.
-- GPU recomendadas: cualquier GPU consumer moderna es suficiente; no requiere A100 ni H100. Funciona en CPU y en Apple Silicon via MPS (263,9 Hz reportados con `v3_control.pt`).
-- Cabe en cualquier GPU consumer (RTX 3060, RTX 4090, portatiles con GPU integrada) y en Apple Silicon.
-- Opciones de despliegue: PyTorch nativo (unico soportado oficialmente segun la model card); no se mencionan vLLM, llama.cpp, Ollama ni TGI, que no aplican a este tipo de modelo.
-- Latencia y throughput: 3,79 ms por paso (263,9 Hz) en MPS con `v3_control.pt`; no disponible para otros checkpoints o GPUs.
+- VRAM estimada: con 11,76 M de parámetros en F32, los pesos ocupan unos 47 MB; el cuello de botella son los embeddings DINOv2 de entrada (896-D por observación), externos a este repo. Un presupuesto de 1-2 GB de VRAM cubre modelo, estado de optimización en inferencia y buffers por lotes pequeños.
+- GPU recomendadas: cualquiera con soporte PyTorch, incluida Apple Silicon mediante MPS (el autor reporta 263,9 Hz en el checkpoint control sobre MPS). No requiere A100 ni H100; una RTX 4090 o incluso una RTX 3060 son sobradas.
+- Cabe en GPU de consumo: sí, en toda la gama consumer con al menos 2 GB de VRAM.
+- Opciones de despliegue: PyTorch nativo (carga directa de `v3_contrast.pt` o de `model.safetensors`), con integración en el repositorio `github.com/isLinXu/Kinesis`. No hay soporte documentado para vLLM, llama.cpp, Ollama ni TGI, ya que no es un modelo de lenguaje.
+- Latencia y throughput: 3,79 ms y 263,9 Hz medidos en MPS para `v3_control.pt`. No hay datos de latencia para `v3_contrast.pt` ni para CUDA.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Dim. latente | Dominios | Licencia | Notas |
+| Modelo | Parámetros | Dimensión latente | Dominios de entrenamiento | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| Kinesis-JEPA v3 (`v3_contrast`) | 11,76M | 384 | 7 (4 reales + 3 sim) | Apache 2.0 | Checkpoint contrastivo, EffRank real 18,90 |
-| Kinesis-JEPA v2 | 5,93M | 256 | 1 (simulador) | Apache 2.0 | Flagship de produccion M3, cos(t+16)=0,9758, Surprise AUC 0,9976 |
-| Kinesis-JEPA v3.1 | 12,52M | 384 | 7 | Apache 2.0 | Encoder v3 congelado + 0,76M `ControlHeads`, error EEF 3,28 mm a 4 ticks |
-| Kinesis-JEPA-M1-RollJEPA | no disponible | no disponible | no disponible | Apache 2.0 | Variante controlada de la familia |
+| Kinesis-JEPA-v3 (este) | 11,76 M | 384 | 7 (4 reales + 3 sim) | Apache 2.0 | Hugging Face, PyTorch |
+| Kinesis-JEPA-v2 | 5,93 M | 256 | no disponible en detalle | Apache 2.0 | Hugging Face |
+| Kinesis-JEPA-v3.1 | 12,52 M (encoder v3 congelado + 0,76 M de cabezas de control) | 384 | 7 (heredados de v3) | Apache 2.0 | Hugging Face |
+| Kinesis-JEPA-v3.2 | no disponible en la descripción aportada | 384 | no disponible | Apache 2.0 | Hugging Face |
 
-No se dispone de comparativa con world models externos (por ejemplo, variantes de Dreamer o TD-MPC) en la informacion proporcionada.
+Frente a v2 (marcado como «flagship production» en la propia documentación del autor), v3 amplía parámetros y dimensión latente y añade dominios reales; a cambio, v2 reporta métricas más altas de predicción pura (`cos(t+16)=0,9758`) y de rango efectivo (`EffRank=24,95`), aunque v2 se evalúa sobre una sola familia de datos. v3.1 es un derivado de control que congela el encoder contrastivo de v3 y añade cabezas para control en tiempo real (error de 3,28 mm en predicción de efector final a 4 ticks, 98,9 % de precisión en agarre inverso). No se dispone de comparación con modelos del mundo externos en la información proporcionada.
 
 ## Limitaciones y advertencias
 
-- El checkpoint por defecto (`v3_contrast.pt`) sacrifica precision de prediccion a 16 pasos frente al control: cos(t+16) real de 0,8249 frente a 0,9821 de `v3_control.pt`. Si la prioridad es precision de rollout y no discriminacion contrafactual, conviene evaluar el checkpoint de control.
-- El modelo no es linguistico ni generativo: no debe esperarse generacion de texto, vision ni razonamiento simbolico. Los embeddings de texto de 768-D son entradas auxiliares, no una capacidad de comprension del lenguaje.
-- Requiere el codigo externo del repositorio Kinesis (`jepa_lab.models_v3`) para cargar la arquitectura; no es autocontenido con `transformers`.
-- Entrenado sobre 78.893 frames de 7 dominios concretos; el rendimiento fuera de esas plataformas (brazos distintos, tareas no representadas) no esta validado.
-- Riesgo de sobreajuste a los dominios de entrenamiento y de degradacion en condiciones visuales no vistas; la model card no documenta analisis de sesgos ni de robustez fuera de distribucion.
-- Licencia Apache 2.0: permite uso comercial con atribucion y sin garantias; no hay restricciones adicionales documentadas.
-- Repositorio con 0 descargas y 0 likes en el momento de la consulta: no hay evidencia de adopcion ni de validacion independiente por la comunidad.
-- Los datos de validacion provienen del propio autor; no se han verificado de forma independiente.
+- El checkpoint por defecto (`v3_contrast.pt`) sacrifica precisión de predicción pura a cambio de discriminación contrafactual: `cos(t+16)` cae a 0,8249 en real frente a 0,9821 del control. Si el caso de uso exige predicción de estado, conviene evaluar `v3_control.pt`.
+- Es un modelo latente: no genera RGB, texto ni acciones directamente interpretables sin las cabezas correspondientes; la predicción se produce en el espacio de 384-D y requiere un decodificador o una política externa.
+- El acceso a la arquitectura exige clonar el repositorio `github.com/isLinXu/Kinesis` y añadirlo a `PYTHONPATH`; no hay integración nativa documentada con librerías estándar de despliegue.
+- El condicionamiento por dominio es obligatorio (`domain_id` de 0 a 6/7): usar un identificador incorrecto invalida la predicción. Un dominio no visto en entrenamiento no tiene garantía de comportamiento.
+- La evaluación se limita a métricas latentes internas (coseno, rango efectivo, MAE de acción) sobre 4.984 ventanas; no se han publicado tasas de éxito en tareas físicas reales.
+- El repo tiene 31 descargas y 0 me gusta, y se creó el 21 de diciembre de 2026: madurez y soporte limitados.
+- La exportación `model.safetensors` es F32 y corresponde a `v3_contrast.pt`; no hay versiones cuantizadas, por lo que el despliegue en dispositivos muy restringidos requiere cuantización propia.
+- Licencia Apache 2.0: uso comercial permitido con atribución y conservación de avisos; no incluye garantía ni responsabilidad del autor.
+- Dependencia de DINOv2: los embeddings de entrada (896-D) provienen de un modelo externo cuya licencia y coste de cómputo han de gestionarse aparte.
 
 ## Enlaces
 
-- Modelo en Hugging Face: https://huggingface.co/gatilin/Kinesis-JEPA-v3
-- Repositorio Kinesis: https://github.com/isLinXu/Kinesis
-- Pagina del proyecto Kinesis: https://islinxu.github.io/Kinesis/
+- Hugging Face: https://huggingface.co/gatilin/Kinesis-JEPA-v3
+- Proyecto Kinesis (repositorio): https://github.com/isLinXu/Kinesis
+- Página del proyecto: https://islinxu.github.io/Kinesis/
 - Kinesis-JEPA-v2: https://huggingface.co/gatilin/Kinesis-JEPA-v2
 - Kinesis-JEPA-v3.1: https://huggingface.co/gatilin/Kinesis-JEPA-v3.1
+- Kinesis-JEPA-v3.2: https://huggingface.co/gatilin/Kinesis-JEPA-v3.2

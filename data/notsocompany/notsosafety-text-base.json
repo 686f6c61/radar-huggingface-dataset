@@ -5,7 +5,7 @@
   "author": "NotSoCompany",
   "url": "https://huggingface.co/NotSoCompany/notsosafety-text-base",
   "created_at": "2026-12-20T18:33:00.000Z",
-  "updated_at": "2026-12-23T04:31:57.000Z",
+  "updated_at": "2026-12-23T06:12:21.000Z",
   "license": "apache-2.0",
   "license_family": "oss",
   "pipeline_tag": "text-classification",

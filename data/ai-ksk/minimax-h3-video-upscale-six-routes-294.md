@@ -2,80 +2,91 @@
 
 ## Resumen
 
-`AI-KSK/minimax-h3-video-upscale-six-routes-294` no es un modelo de IA en sentido estricto, sino un paquete de seis grafos de ComfyUI exportados para reescalado y redibujado generativo de video. Cinco de las rutas emplean la familia MiniMax H3 (variantes FL2VA de primer/ultimo fotograma y Ref2VA multi-referencia, en configuraciones de dos y tres etapas), mientras que la sexta utiliza LTX 2.5 en modo V2V (video a video) como detailer. El paquete lo publica el usuario AI-KSK y esta asociado al episodio 294 de un tutorial en video.
+AI-KSK/minimax-h3-video-upscale-six-routes-294 es un repositorio de flujos de trabajo (workflows) para ComfyUI, no un modelo de pesos. Publicado por el usuario AI-KSK dentro de su serie "Episode 294", reúne seis grafos ComfyUI (315 nodos en total) orientados a reescalado generativo de video: cinco rutas basadas en MiniMax H3 (FL2VA y Ref2VA, en variantes de dos y tres etapas) y una ruta de detallado V2V con LTX 2.5. El objetivo es llevar un video existente a mayor resolución añadiendo detalle generativo en lugar de un simple remuestreo.
 
-El repositorio no contiene pesos de modelo, LoRAs, CLIP, VAE ni upscalers: unicamente incluye los ficheros JSON de los flujos de trabajo, seis imagenes de portada y un manifiesto SHA256. El tamano del repo es de 0,0 GB, lo que confirma que no se distribuye ningun artefacto de inferencia. El autor declara explicitamente que no se ha ejecutado inferencia alguna para este paquete: no hay renders, ni mediciones de tiempo, ni cifras de VRAM, ni afirmaciones de calidad.
+El repositorio no distribuye pesos: los grafos referencian por nombre de archivo modelos de terceros como `minimax_h3_fl2va_bf16.safetensors`, `ltx-2.5-22b-distilled-transformer-bf16.safetensors` o `qwen3vl_32b_minimax_h3_nvfp4_awq.safetensors`, que el usuario debe obtener por su cuenta. Lo que aporta el autor es el cableado de nodos, los ajustes y la documentación de lo que falló.
 
-La relevancia es por tanto instrumental: sirve como referencia reproducible de pipelines de upscaling generativo sobre ComfyUI para quienes ya dispongan de los modelos base. No debe evaluarse como un modelo con capacidades propias, sino como una coleccion de configuraciones de grafo.
+Es relevante ahora porque documenta una cadena de procesamiento completa y reproducible para pipelines de video generativo en ComfyUI con modelos de 2025-2026 (MiniMax H3, LTX-2.5, Qwen3-VL, Gemma-4), con licencia Apache-2.0 sobre los grafos y notas.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | No aplica (paquete de flujos ComfyUI); los grafos invocan MiniMax H3 y LTX 2.5 |
-| Parametros totales | No disponible (los pesos no se incluyen) |
+| Arquitectura | No aplica (repositorio de grafos ComfyUI); los modelos subyacentes son MiniMax H3 (referencia a video) y LTX-2 / LTX-2.5 (video stack con encoder de texto Gemma-3) |
+| Parametros totales | No disponible como modelo; los archivos referenciados incluyen `ltx-2.5-22b-distilled-transformer-bf16` (22B), `ltx-2-19b-ic-lora-detailer` (19B), `qwen3vl_32b` (32B) y `gemma4-12b` (12B) |
 | Parametros activos | No disponible |
 | Longitud de contexto | No disponible |
-| Tipos de cuantizacion | Referencias a int8 (VAE de video H3), fp32 (VAE de audio H3), nvfp4 AWQ (CLIP Qwen3-VL 32B), bf16 e int8 convrot (LTX 2.5) en los nombres de fichero citados |
-| Idiomas soportados | No disponible |
-| Licencia | No disponible |
-| Formato de pesos | No se incluyen pesos; los grafos esperan safetensors (`.safetensors`) para VAE, CLIP y LoRAs |
+| Tipos de cuantizacion | No disponible como repositorio; los pesos referenciados incluyen bf16, fp32, int8 (convrot), nvfp4 AWQ |
+| Idiomas soportados | en, zh (segun tags del repositorio) |
+| Licencia | Apache-2.0 (contenidos del repositorio: grafos y notas) |
+| Formato de pesos | No redistribuye pesos; los grafos referencian archivos `.safetensors` externos |
 
 ## Arquitectura y entrenamiento
 
-El paquete no entrena ningun modelo. Los grafos orquestan dos familias de modelos generativos de video: MiniMax H3 (rutas FL2VA y Ref2VA) y LTX 2.5 (ruta V2V). En las rutas H3 se cargan un VAE de video int8 (`minimax_h3_video_vae_int8_convrot.safetensors`), un VAE de audio fp32 (`minimax_h3_audio_vae_fp32.safetensors`) y un codificador CLIP basado en Qwen3-VL 32B en nvfp4 AWQ (`qwen3vl_32b_minimax_h3_nvfp4_awq.safetensors`, tipo `minimax`). Las LoRAs turbo se aplican por etapas: `minimax_h3_fl2v_turbo_8step_v1.0_comfyui_bf16` en la primera pasada y `minimax_h3_fl2v_turbo_4step_v1_768p_comfyui_bf16` en las pasadas segunda y tercera; las rutas Ref2VA anaden `minimax_h3_ref2v_turbo_4step_*` y una LoRA de referencia de rango 256.
+El repositorio no entrena ni publica modelos. Su contenido son seis grafos ComfyUI exportados tal cual se ejecutaron, construidos sobre dos stacks: MiniMax H3 (rutas referencia-a-video, incluyendo FL2VA de primer/último fotograma y Ref2VA multi-referencia, con variantes turbo de 4 y 8 pasos y modelos pruned int8) y LTX-2 / LTX-2.5 (stack de video de 19B-22B con encoder de texto Gemma-3 y VAE de video dedicado). La composición de nodos de los grafos analizados es: MarkdownNote ×26, Note ×20, VHS_VideoCombine ×15, LoadImage ×15, KSamplerSelect ×12 y LoraLoaderModelOnly ×12.
 
-El patron de dos etapas consiste en una primera pasada a 8 pasos, CFG 1, sampler beta, denoise 1 y sigma shift 6/3; a continuacion un upscale en espacio de pixeles con nodo RTX (x1.5), y una segunda pasada a 4 pasos con denoise 0.65 y shift 12/3 ejecutada al tamano ya ampliado. La variante de tres etapas anade un segundo upscale RTX x1.5 y una tercera pasada de 4 pasos. La ruta LTX 2.5 emplea `LTXVLoopingSampler` con sampler euler, `ManualSigmas`, `CFGGuider`, codificacion VAE por mosaicos y decodificacion `LTXVSpatioTemporalTiledVAEDecode`, con salida a 30 fps. El autor documenta dos inconsistencias preservadas: en varios ficheros el titulo del nodo RTX indica x1.5 mientras el widget guardado es 2.0, y en el fichero 03 un titulo de scheduler de la pasada 2 dice "8 steps / denoise 0.30" frente a los widgets guardados de 4 pasos y 0.65.
+Técnicamente, los grafos encadenan etapas de generación generativa de detalle (dos o tres etapas segun la ruta), con 12 nodos de carga de LoRA que permiten intercambiar adaptadores sin recablear el grafo. El autor documenta explícitamente que no reivindica autoría sobre los modelos base y que los grafos resuelven los pesos por nombre exacto de archivo, lo que constituye la causa más frecuente de fallo.
 
 ## Capacidades
 
-- Re escalado generativo de video con redibujado de detalle, no simple remuestreo.
-- Ruta FL2VA (primer y ultimo fotograma) en configuracion de dos y tres etapas.
-- Ruta Ref2VA multi-referencia con hasta cinco o seis imagenes de referencia y condicionadores por pasada.
-- Ruta universal de una sola pasada para redibujado HD rapido.
-- Ruta LTX 2.5 V2V como detailer/upscaler alternativo.
-- Preservacion de audio: en la ruta FL2VA de tres etapas el autor recomienda conservar el audio de la primera pasada para la exportacion final.
-- Salidas a 2K en las rutas de tres etapas, con seleccion de resolucion por relacion de aspecto (9:16 y 16:9) y presupuesto en megapixeles.
-- Integracion nativa con ComfyUI (carga de video, escalado RTX, VAE por mosaicos, guardado de video).
+- Reescalado generativo de video a mayor resolución (hasta 2K en las rutas de tres etapas).
+- Rutas de primer/último fotograma (FL2VA) para continuidad temporal.
+- Rutas multi-referencia (Ref2VA) para condicionar el resultado con varias imágenes.
+- Detallado video-a-video (V2V) con LTX 2.5.
+- Lip sync guiado por audio (segun el autor).
+- Ensamblaje de MP4 mediante VideoHelperSuite (`VHS_VideoCombine`).
+- Carga y combinación de múltiples LoRA (12 nodos `LoraLoaderModelOnly`).
+- Soporte multilingüe limitado a inglés y chino (tags del repositorio).
 
 ## Casos de uso
 
-- Restauracion y ampliacion de metraje de archivo: la ruta universal de una pasada permite redibujar un clip existente a mayor resolucion con detalle generado, adecuada cuando se busca un primer resultado rapido sin cadena de varias pasadas.
-- Interpolacion y refinado entre fotogramas clave: la ruta FL2VA de dos etapas parte de un primer y un ultimo fotograma y recondiciona en la segunda pasada al tamano ampliado, util para completar transiciones con coherencia temporal.
-- Consistencia de personaje o producto en reescalado: la ruta Ref2VA con cinco o seis imagenes de referencia mantiene la identidad visual a lo largo de las pasadas, apropiada para planos con sujetos recurrentes.
-- Acabado a 2K para publicacion: las rutas de tres etapas encadenan dos upscales x1.5 y tres pasadas de muestreo, pensadas para entregables finales de mayor resolucion.
-- Redibujado estilizado de video: la ruta LTX 2.5 V2V con LoRA detailer permite reinterpretar el aspecto del metraje original conservando su estructura temporal.
-- Base para automatizacion por lotes: al ser grafos JSON con parametros explicitos (pasos, denoise, shift, prefijos de salida), se pueden versionar y encadenar en pipelines de procesamiento por episodios, como demuestra la propia organizacion del paquete por episodio (294).
+- Reescalado de material de archivo a 2K: la ruta Ref2VA de tres etapas permite subir la resolución de videos existentes añadiendo detalle generativo con varias referencias de estilo, útil para restauración de contenido antiguo.
+- Mejora de cortos generados en baja resolución: los grafos FL2VA turbo de 4 pasos permiten iterar rápido sobre una primera generación y luego pasar a una etapa final de detalle sin regenerar desde cero.
+- Interpolación entre fotogramas clave con coherencia temporal: la ruta FL2VA (primer y último fotograma) sirve para construir transiciones controladas en piezas publicitarias o de animación.
+- Producción de video con personajes consistentes: Ref2VA permite condicionar la generación con múltiples imágenes de referencia del mismo personaje u objeto a lo largo de una secuencia.
+- Postproducción de video V2V: la ruta LTX 2.5 V2V de detallado se aplica sobre metraje propio para añadir textura y nitidez sin cambiar el contenido.
+- Sincronización de audio y video: la capacidad de lip sync guiado por audio facilita doblaje o locución en videos cortos dentro de un pipeline ComfyUI.
+- Automatización por lotes: al ser grafos exportados de ComfyUI, pueden lanzarse mediante la API de ComfyUI para procesar una cola de videos de forma repetible, cosa que no se consigue tan directamente con scripts ad hoc.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible. El autor indica explicitamente que no se ejecuto inferencia para este paquete y que no hay cifras de tiempo, VRAM ni afirmaciones de calidad.
+No se han publicado resultados de benchmarks en la informacion disponible. El autor indica explícitamente que no publica tiempos de pared porque dependen de GPU, resolución, número de pasos y configuración de offload.
 
 ## Requisitos de hardware
 
-- VRAM estimada: no disponible; el autor no publica cifra alguna y los pesos no se incluyen.
-- GPU recomendadas: no disponible. Los grafos hacen referencia a un nodo de upscale "RTX", lo que sugiere uso previsto en GPUs NVIDIA, pero no se especifica modelo.
-- Compatibilidad con GPU de consumo: no disponible.
-- Opciones de despliegue: ComfyUI es el unico entorno soportado, ya que los artefactos son grafos nativos de esa herramienta. No hay soporte declarado para vLLM, llama.cpp, Ollama ni TGI.
-- Latencia y throughput: no disponible.
+- VRAM estimada: no disponible. Depende de los pesos referenciados: el transformer LTX-2.5 de 22B en bf16 requiere del orden de decenas de GB de VRAM si se carga completo sin offload; las variantes int8 (convrot) y nvfp4 AWQ reducen el requisito.
+- GPU recomendadas: no disponible en el repositorio. Por tamaño de los modelos referenciados (22B bf16, 32B en nvfp4 AWQ), se necesitan GPU de 48-80 GB (A100, H100) para las rutas completas, o configuraciones con offload a RAM/SSD.
+- En consumer GPU: no disponible; sería necesaria cuantización int8/nvfp4 y offload agresivo para acercarse a GPUs de 24 GB.
+- Despliegue: ComfyUI (build reciente), ComfyUI-VideoHelperSuite, nodos nativos LTX-2, ComfyUI-KJNodes, ComfyUI-Easy-Use, ComfyMath / nodos de extracción JSON.
+- Latencia y throughput: no disponible. El autor advierte que los grafos son hardware- y versión-dependientes.
 
 ## Comparativa con modelos similares
 
-No disponible. El paquete no es un modelo con parametros y contexto comparables; es una coleccion de flujos de trabajo. Las alternativas equivalentes serian otros paquetes de grafos de ComfyUI para upscaling de video, pero no se dispone de datos en la informacion proporcionada para establecer una comparacion con cifras.
+No aplica como modelo aislado; el repositorio compite con colecciones de workflows de video en ComfyUI. No hay datos de rendimiento publicados que permitan comparar directamente con alternativas.
+
+| Elemento | Este repositorio | Alternativas de tipo | Fuente |
+|---|---|---|---|
+| Tipo | 6 grafos ComfyUI | Repositorios de workflows ComfyUI | No disponible |
+| Modelo base | MiniMax H3 y LTX-2.5 | Otros stacks de video generativo | No disponible |
+| Parametros | No aplica | No disponible | — |
+| Contexto | No disponible | No disponible | — |
+| Licencia | Apache-2.0 en grafos y notas | Variable | — |
+| Pesos redistribuidos | No | Variable | — |
 
 ## Limitaciones y advertencias
 
-- No contiene pesos: sin los modelos MiniMax H3, LTX 2.5, CLIP, VAE, LoRAs y upscalers, los grafos no son ejecutables.
-- Ausencia total de validacion: no hay renders, tiempos, consumo de VRAM ni evaluacion de calidad publicados por el autor.
-- Inconsistencias internas documentadas: titulos de nodos que no coinciden con los widgets guardados (multiplicador RTX x1.5 frente a 2.0; scheduler "8 steps / denoise 0.30" frente a 4 pasos y 0.65). Es necesario revisar los valores guardados antes de encolar.
-- Procedencia parcial de terceros: varios grafos conservan notas que referencian MarkDKBerry.com (YouTube/Patreon); el paquete no reclama ser la fuente original.
-- Licencia no disponible: no se puede determinar si el uso comercial esta permitido; ademas, la licencia de los modelos base subyacentes es independiente y debe verificarse por separado.
-- Dependencia de versiones concretas de ComfyUI y de nodos personalizados (RTX upscale, `MiniMaxH3HybridLoader`, `LTXVLoopingSampler`), lo que puede romper la reproducibilidad con versiones distintas.
-- Idiomas y sesgos: no aplica ni se documenta, al no tratarse de un modelo de lenguaje o multimodal con comportamiento propio.
+- El repositorio no incluye pesos: sin descargar los (`safetensors`) listados, ningún grafo funciona. Los modelos base son de terceros y tienen sus propios términos.
+- Los grafos resuelven los pesos por nombre exacto de archivo; renombrar las copias locales hace fallar los loaders, SILENCIOSA O RUPTURAMENTE segun el nodo.
+- Los resultados dependen del hardware y de la versión de ComfyUI; un grafo que funciona en un build puede fallar en otro sin cambios en el JSON.
+- Apilar varios LoRA multiplica su efecto en lugar de mezclarlo; el autor recomienda cargar uno cada vez.
+- Riesgo de alucinación visual en detalles generados: el detalle añadido por el generador puede no corresponder a la fuente, conviene revisar fotogramas.
+- Idiomas: los tags solo indican inglés y chino; la documentación incluye títulos y notas en chino.
+- No hay benchmarks ni tiempos de pared publicados; no es posible estimar coste de producción sin ejecutarlo.
 
 ## Enlaces
 
-- Repositorio en Hugging Face: https://huggingface.co/AI-KSK/minimax-h3-video-upscale-six-routes-294
-- Tutorial original en YouTube: https://youtu.be/gWAvmRaJ9gY
-- Version en Bilibili: https://www.bilibili.com/video/BV1kZbQ6xEMg/
-- Referencia de terceros citada en las notas de los grafos: MarkDKBerry.com (YouTube/Patreon)
+- Hugging Face: https://huggingface.co/AI-KSK/minimax-h3-video-upscale-six-routes-294
+- Walkthrough en Bilibili (chino): https://www.bilibili.com/video/BV1kZbQ6xEMg/
+- Walkthrough en YouTube: https://www.youtube.com/watch?v=gWAvmRaJ9gY
+- Copia ejecutable en RunningHub: https://www.runninghub.ai/post/2088625693134512130?inviteCode=rh-v1111
+- Copia ejecutable en RunningHub: https://www.runninghub.ai/post/2088625742452572161?inviteCode=rh-v1111

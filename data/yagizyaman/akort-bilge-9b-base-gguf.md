@@ -1,109 +1,105 @@
 # yagizyaman/Akort-Bilge-9B-base-GGUF
 
 ## Resumen
-
-Akort-Bilge-9B-base-GGUF es un repositorio de cuantizaciones GGUF del modelo base BILGEM-AI/Bilge-9B-base, desarrollado por TÜBİTAK BİLGEM y cuantizado por el usuario yagizyaman mediante la herramienta Akort. Se trata de un modelo de generación de texto de 9.031.693.312 parámetros (aproximadamente 9B) orientado principalmente al idioma turco, con soporte secundario de inglés. El repositorio contiene 14 archivos GGUF con distintos niveles de cuantización, desde Q8_0 (9,60 GB) hasta IQ2_S (3,09 GB), todos ellos medidos frente al original en BF16 con métricas de divergencia KL y perplejidad.
-
-La relevancia de este repositorio radica en que ofrece una alternativa lista para usar con llama.cpp y ecosistemas compatibles (Ollama, LM Studio, etc.) de un modelo base turco de tamaño medio, con datos objetivos de calidad por cuantización. Es importante señalar que se trata de un modelo base, no de un modelo de chat o instrucciones, por lo que requiere ajuste fino o prompting específico para tareas conversacionales. La licencia es la TÜBİTAK Bilge Community License Agreement (bilge-community-1.0), con restricciones de uso aceptable que deben revisarse antes de cualquier despliegue en producción.
+Akort-Bilge-9B-base-GGUF es un conjunto de 14 archivos GGUF cuantizados por el usuario yagizyaman (Yağız Yaman) a partir del modelo base BILGEM-AI/Bilge-9B-base, desarrollado por TÜBİTAK BİLGEM. Bilge-9B-base es un modelo de lenguaje de tipo base (no ajustado para chat) con 9.031.693.312 parámetros y soporte de turco e inglés, orientado a tareas de generación de texto y como punto de partida para ajuste posterior. Lo relevante de esta publicación es el proceso de cuantización: cada archivo GGUF se generó con llama.cpp usando importance matrix (imatrix) y se midió frente al original en BF16 con métricas de divergencia KL y perplejidad, en lugar de publicar cuantizaciones sin evaluar.
+El repositorio cubre un rango desde Q8_0 (9,60 GB, prácticamente sin pérdida) hasta IQ2_S (3,09 GB), con Q4_K_M (5,53 GB) como opción por defecto recomendada. La publicación es una derivada no oficial: no cuenta con respaldo, pruebas ni certificación de TÜBİTAK BİLGEM, y hereda la licencia de la comunidad Bilge (bilge-community-1.0) y sus restricciones de uso aceptable.
+Esta ficha documenta la cuantización GGUF y no el modelo original: los datos arquitectónicos y de entrenamiento corresponden al modelo base BILGEM-AI/Bilge-9B-base cuando se indica, y se marcan como no disponibles cuando la información proporcionada no los detalla.
 
 ## Especificaciones tecnicas
-
 | Parametro | Valor |
 |---|---|
-| Arquitectura | no disponible (modelo base transformer, detalles no especificados en la información proporcionada) |
-| Parametros totales | 9.031.693.312 (aproximadamente 9B) |
-| Parametros activos | no disponible (no se indica que sea MoE) |
-| Longitud de contexto | no disponible (la model card menciona un ejemplo de caché para 8.192 tokens, pero no confirma la longitud máxima oficial) |
-| Tipos de cuantizacion | Q8_0, Q6_K, Q5_K_M, Q4_K_M, Q4_K_S, Q4_0, IQ4_XS, Q3_K_L, Q3_K_M, IQ3_M, IQ3_XS, Q2_K, IQ2_M, IQ2_S (14 archivos) |
-| Idiomas soportados | turco (tr), inglés (en) |
-| Licencia | bilge-community-1.0 (TÜBİTAK Bilge Community License Agreement) |
-| Formato de pesos | GGUF (convertido desde safetensors BF16) |
+| Arquitectura | no disponible (modelo base de tipo transformer, segun la referencia a pesos en safetensors BF16; no se detalla en la informacion disponible) |
+| Parametros totales | 9.031.693.312 |
+| Parametros activos | no disponible (no consta que sea MoE) |
+| Longitud de contexto | no disponible en la model card; el autor estima una caché de contexto de 0,15 MB por token (aprox. 1,2 GB para 8.192 tokens con caché F16 por defecto) |
+| Tipos de cuantizacion | GGUF mediante llama.cpp con importance matrix: Q8_0, Q6_K, Q5_K_M, Q4_K_M, Q4_K_S, Q4_0, IQ4_XS, Q3_K_L, Q3_K_M, IQ3_M, IQ3_XS, Q2_K, IQ2_M, IQ2_S |
+| Idiomas soportados | tr (turco), en (ingles) |
+| Licencia | bilge-community-1.0 (TÜBİTAK Bilge Community License Agreement); campo Hub: other |
+| Formato de pesos | GGUF (14 archivos); el modelo base se distribuye en safetensors BF16 |
+| Tamano del repositorio | 72,1 GB (14 archivos GGUF) |
+| Requisito de runtime | llama.cpp b13263 o superior (PR ggml-org/llama.cpp#34408) |
+| Libreria | gguf / llama.cpp |
+| Fecha de publicacion | Creado el 2026-12-17; ultima actualizacion el 2026-12-21 |
 
 ## Arquitectura y entrenamiento
-
-No se dispone de información detallada sobre la arquitectura interna del modelo original BILGEM-AI/Bilge-9B-base en la documentación proporcionada. Los metadatos indican que es un modelo de generación de texto con 9.031.693.312 parámetros, lo que sugiere una arquitectura transformer densa de aproximadamente 9B parámetros, aunque no se confirma explícitamente el tipo de atención, la composición del dataset de entrenamiento, el número de tokens vistos ni si se aplicaron técnicas de alineación como RLHF o DPO. Tampoco se documentan innovaciones técnicas específicas como decodificación especulativa o atención lineal.
-
-El proceso de cuantización sí está documentado: los 14 archivos GGUF se generaron con la herramienta Akort, que convierte los pesos originales en safetensors BF16 a GGUF y aplica cuantización con matrices de importancia (imatrix) mediante llama.cpp. Cada archivo fue evaluado frente al modelo BF16 de referencia sobre el mismo texto turco reservado (held-out), midiendo divergencia KL media, porcentaje de coincidencia en el token top y perplejidad. No se realizó entrenamiento ni fusión de pesos; los archivos son versiones modificadas de los pesos originales.
+No se ha publicado en la informacion disponible la arquitectura interna de Bilge-9B-base (tipo de atención, número de capas, cabezas, función de activación ni ventana de contexto nativa). Se conoce que el original se distribuye en safetensors en BF16 y que esta publicación es una conversión de formato más cuantización, sin entrenamiento ni fusión de pesos: "No weights were trained or merged".
+La única innovación técnica documentada de este repositorio es la cuantización con importance matrix (imatrix) en llama.cpp y la evaluación de calidad de cada uno de los 14 archivos frente a la referencia BF16 sobre texto turco reservado (held-out), con tres métricas por archivo: divergencia KL media (KLD), porcentaje de acuerdo en el token top-1 ("same top token") y perplejidad (PPL). Los resultados crudos están en el archivo `Akort-Bilge-9B-base.quality.json`. No se dispone de datos sobre corpus de entrenamiento, número de tokens, composición del dataset ni uso de RLHF/DPO para el modelo base.
 
 ## Capacidades
-
-- Generación de texto en turco e inglés, con foco principal en turco según la documentación del modelo base.
-- Modelo base (no ajustado para instrucciones ni chat): está diseñado para completar texto y servir como punto de partida para ajuste fino, no para seguir instrucciones directamente.
-- Capacidad de razonamiento y generación de código: no disponible en la información proporcionada; al ser un modelo base de 9B, sus capacidades dependen del ajuste posterior.
-- Soporte de tool calling / function calling: no disponible (no es una capacidad documentada para este modelo base).
-- Soporte de agentes y razonamiento multi-paso: no disponible.
-- Capacidades multilingües: limitadas a turco e inglés según los metadatos.
-- Capacidades especiales (modo thinking, visión, audio): no disponibles.
-- Compatibilidad con llama.cpp (versión b13263 o superior según la model card), lo que permite su uso en ecosistemas como Ollama, LM Studio y servidores compatibles con la API de OpenAI (endpoints_compatible).
+- Generacion de texto en turco e ingles (modelo de tipo base, no ajustado para seguir instrucciones de chat).
+- Punto de partida para ajuste fino (SFT, LoRA) en turco y en dominios concretos.
+- Inferencia cuantizada en local con llama.cpp en CPUs y GPUs de NVIDIA y AMD, con pesos desde 3,09 GB hasta 9,60 GB.
+- Compatible con endpoints (etiqueta `endpoints_compatible` del Hub) para despliegue gestionado.
+- Eleccion fina de compromiso calidad/memoria: 14 niveles de cuantizacion medidos objetivamente frente a BF16.
+- No consta soporte de tool calling, function calling, agentes, razonamiento multi-paso, vision, audio ni modo de pensamiento en la informacion disponible.
+- No consta capacidad multilingue fuera de tr/en.
 
 ## Casos de uso
-
-- Ajuste fino para tareas en turco: al ser un modelo base de 9B con buen rendimiento en turco, puede servir como punto de partida para fine-tuning supervisado en dominios como atención al cliente, resumen de documentos o clasificación de texto en turco, aprovechando que el modelo original fue entrenado con foco en ese idioma.
-- Generación de texto en aplicaciones de bajo recursos: las cuantizaciones Q4_K_M (5,53 GB) e IQ3_M (4,25 GB) permiten ejecutar el modelo en GPUs de consumo de 8 GB o 6 GB respectivamente, con calidad medida frente al BF16 (KLD de 0,0191 y 0,0539), lo que lo hace adecuado para prototipos locales sin infraestructura en la nube.
-- Investigación sobre cuantización: el repositorio incluye métricas detalladas (KLD, mismo token top, perplejidad) para 14 niveles de cuantización, lo que lo convierte en un caso de estudio útil para investigar el compromiso entre tamaño y calidad en modelos de 9B, especialmente en idiomas de recursos medios como el turco.
-- Despliegue en servidores con llama.cpp: gracias a la compatibilidad con llama.cpp (b13263+) y la etiqueta endpoints_compatible, puede integrarse en servicios de inferencia locales o privados que expongan una API compatible con OpenAI, útil para organizaciones que necesitan procesar texto en turco sin enviar datos a servicios externos.
-- Evaluación comparativa de cuantizaciones en producción: los datos de calidad por archivo permiten a los equipos elegir la cuantización óptima según la memoria disponible (por ejemplo, Q8_0 para 12 GB o más, Q6_K para 10 GB, Q4_K_M para 8 GB) con expectativas cuantificadas de degradación.
-- Generación de texto en entornos CPU: las cuantizaciones Q4_0 (5,25 GB) están optimizadas para ARM y algunas CPUs mediante repacking en línea, lo que facilita la ejecución en servidores sin GPU para tareas de generación de texto por lotes en turco.
-- Base para modelos de chat: aunque el modelo no está ajustado para instrucciones, puede utilizarse como base para entrenar un modelo de chat o asistente en turco mediante SFT y DPO, aprovechando su tamaño manejable (9B) y su licencia comunitaria.
+- Ajuste fino para turco en GPU de consumo: usar Q4_K_M (5,53 GB) o Q6_K (7,42 GB) como inicializacion cuantizada para LoRA o QLoRA, aprovechando que el autor mide la degradacion frente a BF16 (KLD 0,0191 y 0,0130 respectivamente).
+- Inferencia local en equipos sin GPU dedicada: IQ3_M (4,25 GB) o IQ4_XS (5,00 GB) caben en sistemas con 8 GB de RAM y permiten generar texto turco con calidad intermedia documentada (86,4 % y 89,7 % de acuerdo en token top-1).
+- Servicio de texto en produccion con presupuesto de VRAM ajustado: Q4_0 (5,25 GB) es la opcion indicada por el autor para ARM y algunas CPU con repacking online, útil para nodos de CPU heterogeneos.
+- Despliegue en servidor con una GPU de 16 GB o superior: Q8_0 (9,60 GB, KLD 0,0019, PPL 19,84 frente a 20,04 de Q4_K_M) es la opcion casi sin pérdida cuando hay memoria; el autor remarca que el salto Q8_0→Q6_K es mayor de lo habitual en este modelo.
+- Evaluacion comparativa de metodologias de cuantizacion: el repositorio incluye las métricas KLD, same tok y PPL de los 14 archivos, lo que permite reproducir el analisis de calidad frente a BF16 sobre el mismo texto reservado.
+- Base para estudios academicos sobre modelos turcos: Bilge-9B-base, desarrollado por TÜBİTAK BİLGEM, es un modelo de referencia en turco; esta versión cuantizada facilita su ejecución en entornos sin GPU de datacenter, siempre que se cumplan las reglas de uso aceptable de la licencia.
+- Prototipado de pipelines de generación multilingue tr/en en local: usar Q4_K_M con llama.cpp b13263 o superior y caché F16, reservando 1–2 GB adicionales para el contexto (unos 0,15 MB por token).
 
 ## Benchmarks y rendimiento
+No se han publicado resultados de benchmarks estandar (MMLU, HumanEval, GSM8K y similares) en la informacion disponible. El autor sí publica una evaluación de fidelidad de la cuantización frente al BF16 sobre texto turco reservado:
 
-No se han publicado resultados de benchmarks estándar (MMLU, HumanEval, GSM8K, etc.) en la información disponible. Sin embargo, el repositorio sí proporciona métricas de calidad de cuantización frente al modelo BF16 de referencia, evaluadas sobre texto turco reservado:
-
-| Archivo | Tamano | Mean KLD (menor es mejor) | Mismo token top | Perplejidad | Notas |
+| Archivo | Tamano | Mean KLD ↓ | Same top token ↑ | PPL ↓ | Nota |
 |---|---:|---:|---:|---:|---|
-| Q8_0 | 9,60 GB | 0,0019 | 96,5 % | 19,84 | Casi sin pérdida |
+| Q8_0 | 9,60 GB | 0,0019 | 96,5 % | 19,84 | Casi sin perdida |
 | Q6_K | 7,42 GB | 0,0130 | 91,8 % | 20,02 | Calidad muy alta |
 | Q5_K_M | 6,44 GB | 0,0141 | 91,5 % | 20,03 | Calidad alta |
-| Q4_K_M | 5,53 GB | 0,0191 | 90,8 % | 20,04 | Calidad buena; opción por defecto |
-| Q4_K_S | 5,27 GB | 0,0203 | 90,6 % | 20,12 | Ligeramente menor que Q4_K_M |
-| Q4_0 | 5,25 GB | 0,0284 | 88,7 % | 20,30 | Rápido en ARM y algunas CPUs |
-| IQ4_XS | 5,00 GB | 0,0217 | 89,7 % | 20,14 | Similar a Q4_K_S, más pequeño |
-| Q3_K_L | 4,86 GB | 0,0338 | 88,1 % | 20,39 | Calidad menor; para memoria limitada |
-| Q3_K_M | 4,51 GB | 0,0370 | 87,7 % | 20,43 | Calidad menor; para memoria limitada |
+| Q4_K_M | 5,53 GB | 0,0191 | 90,8 % | 20,04 | Opcion por defecto |
+| Q4_K_S | 5,27 GB | 0,0203 | 90,6 % | 20,12 | Algo menor que Q4_K_M |
+| Q4_0 | 5,25 GB | 0,0284 | 88,7 % | 20,30 | Rapido en ARM y algunas CPU |
+| IQ4_XS | 5,00 GB | 0,0217 | 89,7 % | 20,14 | Similar a Q4_K_S, mas pequeno |
+| Q3_K_L | 4,86 GB | 0,0338 | 88,1 % | 20,39 | Calidad inferior |
+| Q3_K_M | 4,51 GB | 0,0370 | 87,7 % | 20,43 | Calidad inferior |
 | IQ3_M | 4,25 GB | 0,0539 | 86,4 % | 20,69 | Calidad baja, usable |
 | IQ3_XS | 3,95 GB | 0,0659 | 85,7 % | 20,94 | Calidad baja |
-| Q2_K | 3,57 GB | 0,1070 | 80,5 % | 21,93 | Calidad muy baja; último recurso |
-| IQ2_M | 3,31 GB | 0,1756 | 74,4 % | 23,32 | Calidad muy baja; sorprendentemente usable |
-| IQ2_S | 3,09 GB | 0,2334 | 71,4 % | 24,78 | Calidad muy baja |
+| Q2_K | 3,57 GB | 0,1070 | 80,5 % | 21,93 | Calidad muy baja |
+| IQ2_M | 3,31 GB | 0,1756 | 74,4 % | 23,32 | Calidad muy baja |
+| IQ2_S | 3,09 GB | 0,2334 | 71,4 % | 24,78 | no disponible (ultima opcion) |
+
+Observaciones del autor: el salto de Q8_0 a Q6_K es mayor de lo habitual en este modelo; Q6_K, Q5_K_M y Q4_K_M quedan agrupados; por debajo de 4 bits en GPU NVIDIA o AMD los archivos IQ suelen ser mejores que los Q*_K a igual tamano, pero en CPU son mas lentos.
 
 ## Requisitos de hardware
-
-- VRAM estimada para inferencia: depende de la cuantización. Q8_0 requiere 9,60 GB de pesos más aproximadamente 0,15 MB por token de caché de contexto (unos 1,2 GB para 8.192 tokens con caché F16 por defecto). Q4_K_M requiere 5,53 GB de pesos más la caché de contexto. IQ3_M requiere 4,25 GB.
-- GPU recomendadas: para Q8_0, GPU con 12 GB o más (RTX 3060 12 GB, RTX 4070 Ti, A10, L4). Para Q6_K, 10 GB (RTX 3080 10 GB, RTX 4070). Para Q4_K_M, 8 GB (RTX 3060 Ti, RTX 4060, RTX 3070). Para IQ3_M, 6 GB (RTX 2060 6 GB, GTX 1660 Ti).
-- Cabe en GPU de consumo: sí, en GPUs de 6 a 12 GB según la cuantización elegida. La model card recomienda dejar 1-2 GB libres para el contexto.
-- Opciones de despliegue: llama.cpp (versión b13263 o superior, según la model card), y por compatibilidad con GGUF, también Ollama, LM Studio, y servidores compatibles con la API de OpenAI (etiqueta endpoints_compatible).
-- Latencia y throughput estimados: no disponible en la información proporcionada. La model card no incluye mediciones de velocidad de generación ni de tokens por segundo.
+- VRAM o RAM del modelo: de 3,09 GB (IQ2_S) a 9,60 GB (Q8_0); opción por defecto Q4_K_M con 5,53 GB. El autor recomienda 1–2 GB adicionales para el contexto; la caché F16 consume unos 0,15 MB por token (aprox. 1,2 GB para 8.192 tokens).
+- Guia del autor por memoria disponible: 12 GB o mas → Q8_0; 10 GB → Q6_K; 8 GB → Q4_K_M; 6 GB → IQ3_M; 5 GB → IQ2_M.
+- GPUs recomendadas: no se listan modelos concretos en la informacion disponible; cualquier GPU con 8 GB o mas de VRAM puede ejecutar Q4_K_M, y con 12 GB o mas, Q8_0.
+- GPU de consumo: si cabe en GPU de consumo de 8 GB (Q4_K_M) y de 6 GB (IQ3_M); para 5 GB se recomienda IQ2_M, con calidad muy baja documentada (KLD 0,1756, 74,4 % de acuerdo top-1).
+- CPU: los 14 archivos son compatibles con llama.cpp en CPU; el autor advierte de que los IQ son mas lentos en CPU que los Q*_K, y que Q4_0 es rapido en ARM y algunas CPU por el repacking online.
+- Opciones de despliegue: llama.cpp b13263 o superior (requerido por el PR ggml-org/llama.cpp#34408); etiqueta `endpoints_compatible` en el Hub. No se mencionan vLLM, TGI ni Ollama en la informacion disponible.
+- Latencia y throughput: no disponibles.
 
 ## Comparativa con modelos similares
-
-No se dispone de datos de benchmarks estándar ni de información suficiente sobre modelos comparables en la documentación proporcionada. A continuación se presenta una comparativa basada únicamente en datos conocidos de los modelos mencionados en la información disponible (el modelo base Bilge-9B-base y sus cuantizaciones), sin datos de rendimiento de terceros:
-
-| Modelo | Parametros | Contexto | Licencia | Formato | Disponibilidad |
-|---|---:|---|---|---|---|
-| Akort-Bilge-9B-base-GGUF (este repositorio) | 9,03B | no disponible | bilge-community-1.0 | GGUF (14 cuantizaciones) | Hugging Face, llama.cpp, Ollama |
-| BILGEM-AI/Bilge-9B-base (original) | 9,03B | no disponible | bilge-community-1.0 | safetensors BF16 | Hugging Face |
-| Otros modelos de 9B comparables | no disponible | no disponible | no disponible | no disponible | no disponible |
-
-No se han encontrado en la información proporcionada modelos alternativos de la misma categoría (9B, foco en turco) con datos comparables de parámetros, contexto, rendimiento y licencia.
+| Modelo | Parametros | Contexto | Idiomas | Licencia | Formato | Notas |
+|---|---|---|---|---|---|---|
+| Akort-Bilge-9B-base-GGUF (esta publicacion) | 9,03 B | no disponible | tr, en | bilge-community-1.0 | GGUF (14 cuantizaciones, con imatrix) | Derivada no oficial; calidad medida frente a BF16 |
+| BILGEM-AI/Bilge-9B-base | no disponible en la informacion (el total del derivado es 9,03 B) | no disponible | tr, en | bilge-community-1.0 | safetensors BF16 | Modelo original de TÜBİTAK BİLGEM; referencia de la cuantizacion |
+| Otras cuantizaciones GGUF de Bilge-9B-base | no disponible | no disponible | tr, en | bilge-community-1.0 | GGUF | no disponible en la informacion |
+| Modelos comparables de ~9B para turco | no disponible | no disponible | no disponible | no disponible | no disponible | no disponible |
 
 ## Limitaciones y advertencias
-
-- Es un modelo base, no un modelo de chat ni ajustado para instrucciones: no se debe esperar que siga instrucciones complejas o mantenga conversaciones multi-turno sin un ajuste fino previo.
-- Sesgos conocidos: no disponible en la información proporcionada; al ser un modelo entrenado con foco en turco, es probable que tenga sesgos culturales y lingüísticos asociados a los datos de entrenamiento, pero no se documentan.
-- Riesgo de alucinación: inherente a los modelos de lenguaje de este tamaño; no se han publicado evaluaciones específicas de fidelidad factual para este modelo.
-- Limitaciones de contexto o idioma: el contexto máximo oficial no está documentado (la model card solo menciona un ejemplo de 8.192 tokens para el cálculo de caché). Los idiomas soportados son turco e inglés; no hay evidencia de buen rendimiento en otros idiomas.
-- Restricciones de licencia para uso comercial: la licencia bilge-community-1.0 (TÜBİTAK Bilge Community License Agreement) incluye reglas de uso aceptable (§8) y términos de uso específicos (https://bilge.gov.tr/terms-of-use/#bilge-9b-base) que deben revisarse antes de cualquier uso comercial o distribución. Si se integra en un producto para terceros, es obligatorio informar a los usuarios de esas restricciones.
-- Advertencia sobre la cuantización: los archivos GGUF son versiones modificadas de los pesos originales; no están respaldados, probados ni certificados por TÜBİTAK o TÜBİTAK BİLGEM. "Tübitak Bilge" es una marca registrada de TÜBİTAK BİLGEM.
-- Calidad en cuantizaciones bajas: por debajo de 4 bits (IQ3, Q2, IQ2), la calidad cae significativamente (KLD de 0,0539 a 0,2334 y coincidencia del token top de 86,4 % a 71,4 %). En GPU NVIDIA o AMD, los archivos IQ suelen ser mejores que los Q*_K para su tamaño, pero en CPU son más lentos.
-- Requisito de versión de llama.cpp: se necesita llama.cpp b13263 o superior para usar estos archivos correctamente.
+- Es un modelo base, no un modelo de chat: no se le debe esperar seguimiento de instrucciones ni conversacion sin ajuste posterior.
+- Riesgo de alucinacion propio de un modelo de lenguaje base sin evaluacion en tareas de fidelidad factual en la informacion disponible.
+- Cobertura lingüistica limitada a turco e ingles; no consta rendimiento en castellano u otros idiomas.
+- Las cuantizaciones por debajo de 4 bits pierden calidad de forma significativa y documentada: IQ3_M con KLD 0,0539 y 86,4 % de acuerdo top-1; Q2_K con 80,5 %; IQ2_M con 74,4 %; IQ2_S con 71,4 %.
+- En GPU NVIDIA o AMD los archivos IQ por debajo de 4 bits rinden mejor que los Q*_K a igual tamano, pero en CPU son mas lentos.
+- Licencia bilge-community-1.0: las reglas de uso aceptable (§8) y los terminos de uso de Bilge-9B-base (bilge.gov.tr/terms-of-use) aplican tambien a estos archivos; si se integra en un producto para terceros, hay que informar a los usuarios de esas restricciones. No se detalla en la informacion disponible si se permite uso comercial irrestricto.
+- Publicacion no oficial: no esta respaldada, probada ni certificada por TÜBİTAK ni TÜBİTAK BİLGEM. "Tübitak Bilge" es marca registrada de TÜBİTAK BİLGEM (ver TRADEMARK.md).
+- Los archivos GGUF son versiones modificadas de los pesos originales (conversion y cuantizacion); no se entrenaron ni fusionaron pesos.
+- Requiere llama.cpp b13263 o superior para cargar estos archivos.
+- El repositorio ocupa 72,1 GB; hay que descargar solo el archivo elegido, no el conjunto completo.
 
 ## Enlaces
-
 - Repositorio Hugging Face: https://huggingface.co/yagizyaman/Akort-Bilge-9B-base-GGUF
-- Modelo base original: https://huggingface.co/BILGEM-AI/Bilge-9B-base
-- Licencia del modelo: https://bilge.gov.tr/license
-- Términos de uso de Bilge-9B-base: https://bilge.gov.tr/terms-of-use/#bilge-9b-base
+- Perfil del autor: https://huggingface.co/yagizyaman
+- Modelo base: https://huggingface.co/BILGEM-AI/Bilge-9B-base
+- Licencia Bilge: https://bilge.gov.tr/license
+- Terminos de uso de Bilge-9B-base: https://bilge.gov.tr/terms-of-use/#bilge-9b-base
+- Pull request de llama.cpp referenciado: https://github.com/ggml-org/llama.cpp/pull/34408
 - Herramienta Akort: https://github.com/Yaman-yagiz/akort
-- Pull request de llama.cpp relacionado: https://github.com/ggml-org/llama.cpp/pull/34408
-- Perfil del autor en Hugging Face: https://huggingface.co/yagizyaman
+- Metricas de calidad crudas: `Akort-Bilge-9B-base.quality.json` (en el repositorio)

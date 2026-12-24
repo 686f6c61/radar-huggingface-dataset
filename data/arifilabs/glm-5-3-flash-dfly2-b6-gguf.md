@@ -1,106 +1,96 @@
 # ArifiLabs/GLM-5.3-Flash-DFly2-B6-GGUF
 
 ## Resumen
+GLM-5.3-Flash-DFly2-B6-GGUF es un repositorio de pesos GGUF preconvertidos y cuantizados del modelo borrador (drafter) especulativo DFly2-B6 de AngelSpec (Tencent), diseñado para acelerar la decodificación especulativa del modelo objetivo GLM-5.3-Flash, un MoE de 460.000 millones de parámetros. Lo publica ArifiLabs y se apoya en su fork de llama.cpp con soporte nativo `ggml-vulkan` y un pool MoE automático en NVMe.
 
-GLM-5.3-Flash-DFly2-B6-GGUF es un paquete de conversiones GGUF del modelo borrador (draft) de decodificacion especulativa DFly2-B6, desarrollado por Tencent AngelSpec y distribuido por ArifiLabs. No es un modelo de chat autonomo: es un drafter disenado para acelerar la inferencia de GLM-5.3-Flash, un modelo MoE de 460.000 millones de parametros, reutilizando su cache KV existente en las capas [35, 39, 43], lo que elimina por completo el KV cache adicional del borrador (0 bytes) y reduce la memoria KV total un 43% a 64K de contexto frente a DFlash2 estandar.
+El drafter tiene 10.339.281.506 parámetros en los metadatos del Hub y se distribuye en dos cuantizaciones GGUF (IQ3_S y Q4_K_M) pensadas para mini-PC y portátiles con iGPU integrada (Radeon 890M, por ejemplo) orientados a inferencia portátil sobre Vulkan. Su innovación técnica clave es que reutiliza la caché KV existente del modelo objetivo en las capas [35, 39, 43], lo que supone 0 bytes de caché KV extra para el borrador y reduce la memoria KV total un 43 % a 64K de contexto frente a DFlash2 estándar.
 
-El artefacto se publica en dos cuantizaciones (IQ3_S de 4,37 GiB y Q4_K_M de 5,88 GiB) con 10.339.281.506 parametros de pesos completos y un tamano de repositorio de 11,0 GB. Su proposito es habilitar decodificacion especulativa portable sobre Vulkan en mini-PCs y portatiles con iGPU integrada, un escenario donde el modelo objetivo de 460B se ejecuta con cuantizaciones agresivas (IQ2_XXS) y donde cada gigabyte de VRAM disponible cuenta.
-
-La relevancia actual del repositorio radica en que combina tres piezas poco habituales: un drafter de bloque de 6 tokens (hasta 5 tokens borrador por paso), una implementacion nativa en C++/ggml-vulkan dentro de un fork de llama.cpp y una receta de conversion reproducible sin dependencia de PyTorch. La licencia Apache-2.0 facilita su uso comercial.
+Es relevante ahora porque permite ejecutar modelos MoE de gran escala con decodificación especulativa en hardware de consumo con memoria unificada, con tasas de aceptación verificadas de hasta 90,6 % a 32K y 80,4 % a 64K.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Modelo borrador de decodificacion especulativa DFly2 (bloque de 6, hasta 5 tokens borrador por paso); arquitectura interna no detallada |
-| Parametros totales | 10.339.281.506 (pesos completos, metadatos del Hub) |
+| Arquitectura | Modelo borrador especulativo DFly2 (AngelSpec) compatible con LLM objetivo GLM-5.3-Flash (MoE 460B); decodificación especulativa con reutilización de KV del objetivo |
+| Parametros totales | 10.339.281.506 |
 | Parametros activos | no disponible |
-| Longitud de contexto | Hasta 65.536 tokens en las pruebas publicadas (2K / 32K / 64K) |
-| Tipos de cuantizacion | IQ3_S, Q4_K_M |
+| Longitud de contexto | No propia: hereda la del objetivo (verificado hasta 64K en los benchmarks; el motor reporta hasta ~1M) |
+| Tipos de cuantizacion | IQ3_S (4,37 GiB) y Q4_K_M (5,88 GiB); conversión intermedia F16 |
 | Idiomas soportados | no disponible |
 | Licencia | Apache-2.0 |
-| Formato de pesos | GGUF (llama.cpp / ggml-vulkan) |
+| Formato de pesos | GGUF (llama.cpp / ggml-vulkan); origen en safetensors |
 
 ## Arquitectura y entrenamiento
+DFly2 es un modelo borrador de decodificación especulativa del framework AngelSpec de Tencent. El bloque DFly2-B6 propone hasta 5 tokens drafteados por paso (tamaño de bloque 6) y se apoya en la caché KV del modelo objetivo en las capas 35, 39 y 43, lo que elimina la necesidad de una caché KV propia para el borrador. Según el autor, esto reduce la memoria KV total un 43 % a 64K de contexto respecto a DFlash2 estándar. El motor ArifiLabs llama.cpp implementa un modelo `DFlyGlm53DraftModel` en C++/`ggml-vulkan` que detecta DFly2 automáticamente a partir del flag `-md`.
 
-DFly2 es una tecnica de decodificacion especulativa que emplea un modelo borrador ligero para proponer hasta 5 tokens por paso (tamano de bloque 6) que el modelo objetivo verifica en paralelo. Su innovacion principal es que el borrador reutiliza el KV cache ya calculado por el objetivo en las capas [35, 39, 43], de modo que el borrador no necesita cache KV propio (0 bytes adicionales). El resultado, segun la model card, es una reduccion del 43% en memoria KV total a 64K de contexto respecto a DFlash2 estandar. El drafter funciona tambien con cuantizaciones del objetivo que carecen de capa MTP integrada, como GLM-5.3-Flash-GSQ-RCO-3.0bit.gguf.
-
-No se dispone de informacion sobre el numero de tokens de entrenamiento, la composicion del dataset ni si se aplicaron tecnicas de RLHF o DPO. Los pesos provienen de AngelSlim/GLM-5.3-Flash-DFly2-B6 (Apache-2.0) y la conversion a GGUF se realiza con un script en Python puro + NumPy + gguf-py sin PyTorch, seguido de llama-quantize con guardas de precision para MLA, mHC y correction-gate. Existen dos articulos asociados: DFly2 (arXiv:2611.34776) y el informe tecnico de AngelSpec (arXiv:2607.25852).
+No se dispone de información sobre el dataset de entrenamiento del borrador, el número de tokens, la composición de datos ni si se empleó RLHF o DPO. Tampoco se detallan innovaciones adicionales como decodificación especulativa más allá de la reutilización de KV y el tamaño de bloque. Los pesos se convirtieron desde `AngelSlim/GLM-5.3-Flash-DFly2-B6` con un script Python/NumPy sin dependencia de PyTorch y se cuantizaron con `llama-quantize` de ArifiLabs con guardas de precisión para MLA, mHC y correction-gate.
 
 ## Capacidades
-
-- Aceleracion de inferencia: actua como modelo borrador para GLM-5.3-Flash (460B MoE), con hasta 5 tokens borrador por paso.
-- Reutilizacion de KV cache: cero bytes de KV cache adicional para el borrador; comparte capas [35, 39, 43] con el objetivo.
-- Compatibilidad con cuantizaciones del objetivo: funciona con IQ2_XXS, GSQ-RCO-3.0bit y otras variantes GGUF.
-- Ejecucion portable: soporte nativo en ggml-vulkan (Vulkan0), pensado para iGPU integrada y GPU discretas.
-- Pool MoE en NVMe: el motor ArifiLabs gestiona automaticamente un pool de expertos del objetivo en disco.
-- No es un modelo de chat: no genera respuestas finales por si mismo; su salida es consumida por el verificador del modelo objetivo.
-- Capacidades multilingues: no disponibles (el drafter hereda el comportamiento del objetivo, pero no se documenta nada al respecto).
+- No es un modelo de propósito general: su única función es draftear tokens para acelerar la decodificación especulativa del objetivo GLM-5.3-Flash.
+- Genera hasta 5 tokens candidatos por paso (bloque 6) con reutilización de KV del objetivo.
+- Compatible con cuantizaciones del objetivo que no tienen capa MTP incorporada (por ejemplo, `GLM-5.3-Flash-GSQ-RCO-3.0bit.gguf`).
+- Funciona sobre `llama-server` con Vulkan, tanto en iGPUs integradas como en GPUs discretas.
+- Soporta contextos largos verificados de 2K a 64K con reutilización exacta de recall (5/5 + 7747) a 32K y 64K.
+- No se documentan capacidades de tool calling, agentes, visión, audio ni multilingüismo propias.
 
 ## Casos de uso
-
-- Acelerar GLM-5.3-Flash en mini-PCs con memoria unificada: con IQ3_S de 4,37 GiB se libera 1,51 GiB adicionales de VRAM para el pool MoE en NVMe del objetivo, permitiendo ejecutar el modelo de 460B en equipos de 64 GB con iGPU Radeon 890M.
-- Inferencia local en portatiles: el motor ggml-vulkan permite ejecutar decodificacion especulativa sin CUDA, usando la iGPU integrada como dispositivo Vulkan0.
-- Despliegue en produccion con cuantizacion agresiva del objetivo: combinado con GLM-5.3-Flash-Maya-S-v2-IQ2_XXS, mantiene una tasa de aceptacion del borrador del 80,4% a 64K de contexto.
-- Contexto largo con memoria limitada: a 64K de contexto el KV cache total es de 811,5 MiB, un 43% menos que DFlash2, lo que hace viable el contexto extendido en equipos con VRAM restringida.
-- Pipelines de generacion de codigo y texto estructurado: la cuantizacion Q4_K_M ofrece un +2,3% de aceptacion en codigo y texto estructurado frente a IQ3_S, util cuando hay margen de VRAM.
-- Evaluacion de tecnicas de decodificacion especulativa: el repositorio incluye la receta completa de conversion y cuantizacion, sirviendo como base reproducible para experimentos con drafters DFly2.
-- Integracion en servidores HTTP: el motor llama-server expone la API con deteccion automatica de DFly2 a partir del flag -md, facilitando su inclusion en servicios existentes.
+- Inferencia local en mini-PC con iGPU: desplegar GLM-5.3-Flash (460B MoE) cuantizado en IQ2_XXS con el drafter IQ3_S sobre Vulkan, obteniendo 8,01 tok/s en decodificación de código a 2K y 6,57 tok/s a 64K en un Ryzen AI 9 HX 370 con 96 GB unificados.
+- Aceleración de código en portátiles: usar Q4_K_M cuando hay margen de VRAM para obtener +2,3 % de aceptación en código y texto estructurado frente a IQ3_S.
+- Servidores de chat con contexto largo: mantener la caché KV en 811,5 MiB a 64K (-43 % frente a DFlash2) para atender conversaciones multi-turno prolongadas en memoria unificada.
+- Integración en pipelines de generación asistida: emplear speculative decoding en `llama-server` para reducir la latencia de decodificación en tareas de autocompletado o generación de código sin reentrenar.
+- Pruebas de modelos objetivo "recortados": usar el drafter con cuantizaciones del objetivo sin capa MTP integrada, como `GLM-5.3-Flash-GSQ-RCO-3.0bit.gguf`.
+- Reproducción de investigación: reconstruir los GGUF desde safetensors con el script público y las guardas de precisión para validar resultados de forma reproducible.
+- Despliegue en GPUs discretas Vulkan: el mismo binario y los mismos pesos sirven en GPUs dedicadas con soporte Vulkan, sin cambios de configuración más allá de `-dev`.
 
 ## Benchmarks y rendimiento
+Medidos en `llama-server` HTTP API (temperature=0, seed=42, sin variables de entorno manuales) en Minisforum AI X1 Pro (Ryzen AI 9 HX 370, Radeon 890M, 96 GB DDR5-5600 unificados, Vulkan) con `GLM-5.3-Flash-Maya-S-v2-IQ2_XXS` + `GLM-5.3-Flash-DFly2-B6-IQ3_S.gguf`:
 
-Mediciones end-to-end con llama-server (v1.2.7-b13157), temperature=0, seed=42, en un Minisforum AI X1 Pro (Ryzen AI 9 HX 370, Radeon 890M iGPU, 96 GB DDR5-5600), con GLM-5.3-Flash-Maya-S-v2-IQ2_XXS + GLM-5.3-Flash-DFly2-B6-IQ3_S.gguf:
+| Contexto | Decode (tok/s) | 2K pico / largo (tok/s) | Prefill (tok/s) | Aceptación draft | Caché KV | Calidad / recall |
+|---|---|---|---|---|---|---|
+| 2K | 8,01 código / 6,67 chat | 12,92 pico / 9,54 largo | 94,46 | 60,5 % | 263,7 MiB | Bit-exact SHA (342d64126215702b) |
+| 32K | 8,38 | 8,38 | 53,39 | 90,6 % | 519,4 MiB | 5/5 + 7747 recall exacto |
+| 64K | 6,57 | 6,57 | 46,63 | 80,4 % | 811,5 MiB (-43 % vs DFlash2) | 5/5 + 7747 recall exacto |
 
-| Contexto | Decode (tok/s) | 2K pico / largo (tok/s) | Prefill (tok/s) | Aceptacion borrador | KV cache | Calidad / recall |
-|---|---:|---:|---:|---:|---:|---|
-| 2K | 8,01 codigo / 6,67 chat | 12,92 pico / 9,54 largo | 94,46 | 60,5% | 263,7 MiB | SHA bit-exacto (342d64126215702b) |
-| 32K | 8,38 | 8,38 | 53,39 | 90,6% | 519,4 MiB | 5/5 + 7747 recall exacto |
-| 64K | 6,57 | 6,57 | 46,63 | 80,4% | 811,5 MiB (-43% vs DFlash2) | 5/5 + 7747 recall exacto |
-
-No se han publicado resultados de benchmarks de calidad del modelo objetivo ni comparativas con otros drafters en la informacion disponible.
+El autor reporta además 9,56 tok/s a contexto ~1M con la versión `v1.3.0-b13203` del engine. No se publican benchmarks de modelos borradores comparables (MMLU, HumanEval, etc.) en la información disponible.
 
 ## Requisitos de hardware
-
-- VRAM del borrador: 4,37 GiB (IQ3_S, recomendado por defecto) o 5,88 GiB (Q4_K_M).
-- VRAM del objetivo: variable segun cuantizacion; con IQ2_XXS en tres shards el modelo de 460B se reparte entre VRAM y pool MoE en NVMe.
-- GPU recomendadas: iGPU Radeon 890M (Ryzen AI 9 HX 370) verificada; GPU discretas compatibles con Vulkan; no se documentan pruebas en A100, H100 ni RTX 4090.
-- Cabe en consumer GPU: si, en iGPUs y GPU discretas con al menos ~4,4 GiB libres para el borrador; el objetivo requiere el pool MoE en disco si la VRAM no alcanza.
-- Opciones de despliegue: llama-server y llama.cpp del fork ArifiLabs (v1.2.7-b13157 o superior), con backend ggml-vulkan; no se documenta compatibilidad con vLLM, Ollama ni TGI.
-- Latencia y throughput: prefill de 94,46 tok/s a 2K, 53,39 tok/s a 32K y 46,63 tok/s a 64K; decode de 6,57 a 8,38 tok/s segun contexto (ver tabla de benchmarks).
+- VRAM del drafter: 4,37 GiB para IQ3_S y 5,88 GiB para Q4_K_M; la caché KV del objetivo se comparte y asciende a 263,7 MiB (2K), 519,4 MiB (32K) y 811,5 MiB (64K).
+- Configuración de referencia verificada: mini-PC con iGPU Radeon 890M y 96 GB de memoria unificada (Ryzen AI 9 HX 370), con pool MoE automático en NVMe.
+- Cableado de CPU/GPU: funciona en GPUs integradas (iGPU) y discretas con soporte Vulkan; el autor indica que el IQ3_S es el valor por defecto recomendado para mini-PC de 64 GB unificados por dejar +1,51 GiB de VRAM libre para el pool MoE del objetivo.
+- Opciones de despliegue: ArifiLabs llama.cpp `v1.2.7-b13157` o superior (verificado `v1.3.0-b13203`), con `llama-server -md` para detección automática de DFly2; el autor no documenta vLLM, Ollama ni TGI para este formato.
+- Latencia y throughput: 8,01 tok/s de decode a 2K (código), 8,38 tok/s a 32K y 6,57 tok/s a 64K en el hardware de referencia.
+- No cabe en GPUs de consumo con 8-12 GB para el modelo objetivo completo; el drafter sí cabe, pero requiere el objetivo GLM-5.3-Flash (460B MoE) cargado.
 
 ## Comparativa con modelos similares
 
-| Modelo | Tipo | Parametros | Contexto | Licencia | Disponibilidad |
+| Modelo | Parámetros | Contexto | Rol | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| GLM-5.3-Flash-DFly2-B6-GGUF (este) | Drafter DFly2 en GGUF | 10.339.281.506 | Hasta 64K | Apache-2.0 | Hugging Face, GGUF |
-| AngelSlim/GLM-5.3-Flash-DFly2-B6 | Drafter DFly2 en safetensors | no disponible | no disponible | Apache-2.0 | Hugging Face, safetensors |
-| DFlash2 (drafter estandar) | Drafter especulativo | no disponible | no disponible | no disponible | no disponible (referenciado en la model card) |
-| GLM-5.3-Flash (objetivo) | MoE 460B | 460.000 millones | no disponible | no disponible | zai-org/GLM-5.3-Flash |
+| GLM-5.3-Flash-DFly2-B6 (este, GGUF) | 10,34B | hereda del objetivo (hasta ~1M) | Drafter especulativo DFly2 | Apache-2.0 | GGUF en Hugging Face |
+| AngelSlim/GLM-5.3-Flash-DFly2-B6 | no disponible | no disponible | Drafter upstream en safetensors | Apache-2.0 | Hugging Face |
+| DFlash2 estándar (referencia del autor) | no disponible | no disponible | Drafter previo; +43 % KV a 64K | no disponible | no disponible |
+| GLM-5.3-Flash (objetivo) | 460B (MoE) | hasta ~1M | Modelo objetivo | no disponible | GGUF cuantizado en Hugging Face |
 
-La comparativa se limita a los artefactos referenciados en la model card; no se dispone de datos de rendimiento de DFlash2 ni de otros drafters para una comparacion numerica directa.
+No hay datos de rendimiento de borradores alternativos (EAGLE, Medusa) en la información proporcionada.
 
 ## Limitaciones y advertencias
-
-- No es un modelo autonomo: requiere GLM-5.3-Flash como modelo objetivo y un motor compatible con DFly2 (fork ArifiLabs de llama.cpp v1.2.7-b13157 o superior); no funciona en llama.cpp upstream sin soporte DFly2.
-- Dependencia de Vulkan: el soporte documentado es ggml-vulkan; no se menciona CUDA, ROCm ni Metal.
-- Rendimiento modesto en iGPU: el throughput de decode medido (6,57-8,38 tok/s) es bajo para aplicaciones interactivas en tiempo real.
-- Riesgo de alucinacion: no aplica directamente al borrador, pero la tasa de aceptacion del 60,5% a 2K implica que el 39,5% de los tokens propuestos se descartan, con el coste computacional asociado.
-- Idiomas y sesgos: no disponibles; no se documenta nada sobre el comportamiento multilingue del drafter.
-- Licencia: Apache-2.0 permite uso comercial, pero conviene verificar las condiciones de los modelos base (zai-org/GLM-5.3-Flash y AngelSlim/GLM-5.3-Flash-DFly2-B6) antes de desplegar en produccion.
-- Verificacion de integridad: se recomienda comprobar los SHA-256 con SHA256SUMS.txt tras la descarga.
-- Datos de benchmarks limitados a un unico hardware (Minisforum AI X1 Pro); no hay mediciones en GPU discretas de gama alta.
+- Sesgos: no se documentan; al no ser un modelo de generación autónoma, los sesgos dependen del objetivo.
+- Alucinación: el drafter propone tokens que el objetivo verifica; la calidad final la determina GLM-5.3-Flash, no el borrador.
+- Dependencia estricta del objetivo: requiere GLM-5.3-Flash cargado y el motor ArifiLabs llama.cpp; no funciona con llama.cpp estándar ni con otros servidores.
+- Restricción de licencia: Apache-2.0, con atribución a AngelSlim (Tencent) y a zai-org; no especifica restricciones comerciales adicionales.
+- Idiomas: no disponibles; cualquier limitación lingüística proviene del objetivo.
+- Rendimiento dependiente del hardware: los tok/s reportados (6,57-8,38) corresponden a una iGPU con memoria unificada; en GPUs discretas no se han publicado mediciones.
+- Contexto: aunque el motor reporta hasta ~1M, las mediciones verificadas del repositorio solo cubren 2K, 32K y 64K.
+- El repo ocupa 11,0 GB; hay que verificar la integridad con `SHA256SUMS.txt`.
 
 ## Enlaces
-
-- Repositorio Hugging Face: https://huggingface.co/ArifiLabs/GLM-5.3-Flash-DFly2-B6-GGUF
-- Modelo base (drafter): https://huggingface.co/AngelSlim/GLM-5.3-Flash-DFly2-B6
+- Modelo en Hugging Face: https://huggingface.co/ArifiLabs/GLM-5.3-Flash-DFly2-B6-GGUF
+- Modelo upstream: https://huggingface.co/AngelSlim/GLM-5.3-Flash-DFly2-B6
 - Modelo objetivo: https://huggingface.co/zai-org/GLM-5.3-Flash
 - Framework AngelSpec: https://github.com/Tencent/AngelSpec
-- Paper DFly2: https://arxiv.org/abs/2611.34776
-- Informe tecnico AngelSpec: https://arxiv.org/abs/2607.25852
-- Motor llama.cpp (ArifiLabs): https://github.com/ArifiLabs/llama.cpp/releases
-- Script de conversion: https://github.com/ArifiLabs/llama.cpp/blob/main/scripts/convert_dfly2_glm53_to_gguf.py
-- Guia de arquitectura: https://github.com/ArifiLabs/llama.cpp/blob/main/docs/arifi/DFLY2-GUIDE.md
+- Motor llama.cpp de ArifiLabs (releases): https://github.com/ArifiLabs/llama.cpp/releases
+- Release verificado: https://github.com/ArifiLabs/llama.cpp/releases/tag/v1.3.0-b13203
+- Script de conversión: https://github.com/ArifiLabs/llama.cpp/blob/main/scripts/convert_dfly2_glm53_to_gguf.py
+- Guía DFly2: https://github.com/ArifiLabs/llama.cpp/blob/main/docs/arifi/DFLY2-GUIDE.md
 - Benchmarks interactivos: https://arifilabs.com/llama-cpp/
-- Motor de voz complementario: https://github.com/ArifiLabs/llama-voice.cpp
-- Mas modelos GGUF de ArifiLabs: https://huggingface.co/ArifiLabs
+- Paper DFly2: https://arxiv.org/abs/2611.34776
+- Technical Report AngelSpec: https://arxiv.org/abs/2607.25852

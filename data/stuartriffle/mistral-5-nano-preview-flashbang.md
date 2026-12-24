@@ -2,91 +2,83 @@
 
 ## Resumen
 
-Mistral-5-Nano-Preview-Flashbang es un paquete de pesos cuantizados del modelo mistralai/NemoChonk-Nano-95B-A7B-Preview, empaquetado por StuartRiffle para el motor de inferencia Flashbang, un servidor local compatible con la API de OpenAI orientado a GPU NVIDIA y a cargas de trabajo con muchos agentes concurrentes. No es un GGUF ni un formato estándar de llama.cpp: cada paquete es un ZIP sin comprimir que contiene los bytes de tensor del GGUF tal cual, la capa MTP (no ejecutada todavía), el codificador de visión, el tokenizador y la plantilla de chat.
+Mistral-5-Nano-Preview-Flashbang es un paquete de distribucion del punto de control mistralai/NemoChonk-Nano-95B-A7B-Preview, preparado por StuartRiffle para el motor de inferencia Flashbang, un servidor local compatible con la API de OpenAI disenado para GPUs NVIDIA y orientado al rendimiento con muchos agentes concurrentes. El modelo base es un Mixture-of-Experts (MoE) de 95B de parametros totales y 7B activos, con arquitectura multimodal: el paquete incluye el codificador de vision, el tokenizer, la plantilla de chat y una capa MTP (multi-token prediction) que todavia no se ejecuta.
 
-El modelo base es un Mixture-of-Experts de 95B parámetros totales con 7B activos (A7B), lo que permite ejecutar un modelo de gran capacidad con un coste computacional por token propio de un modelo de 7B. El paquete se ofrece en tres cuantizaciones (Q2, Q3 y Q4) y, además, incorpora una abliteración comunitaria (OpenUncensored/NemoChonk-Nano-95B-A7B-Uncensored) aplicada como ediciones de pocos MB sobre los pesos originales, activable mediante el ajuste `abliterated` de Flashbang, desactivado por defecto.
-
-Su relevancia radica en dos aspectos: por un lado, permite ejecutar en local un MoE de 95B en GPU de consumo mediante cuantización agresiva; por otro, el paquete incluye una vía de desbloqueo de rechazos que conviene conocer antes de desplegarlo en producción. El repositorio ocupa 89,7 GB y la licencia es `mistral-5-ecosystem-open-weight`.
+A diferencia de un GGUF convencional, cada paquete es un ZIP sin comprimir que contiene los bytes de tensores tal cual, en tres cuantizaciones: Q2 (Q2_K), Q3 (Q3_K) y Q4 (MXFP4). Ademas, cada paquete incorpora una abliteration comunitaria de OpenUncensored (NemoChonk-Nano-95B-A7B-Uncensored) como unos pocos MB de ediciones aplicadas en tiempo de ejecucion cuando el ajuste `abliterated` esta activado; por defecto esta desactivado. Es relevante ahora porque permite ejecutar localmente un MoE de 95B con solo 7B activos por token y con muchas peticiones simultaneas, algo que los formatos GGUF habituales de llama.cpp no cubren a esta escala.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Mixture-of-Experts (MoE) con expertos enrutados, experto compartido, capa MTP y codificador de visión; transformador con matrices FP8 |
-| Parametros totales | 95B (según el nombre del modelo base) |
-| Parametros activos | 7B (A7B) |
+| Arquitectura | Mixture-of-Experts (MoE) multimodal, con capa MTP de prediccion multi-token y codificador de vision |
+| Parametros totales | 95B |
+| Parametros activos | 7B |
 | Longitud de contexto | no disponible |
-| Tipos de cuantizacion | Q2 (Q2_K), Q3 (Q3_K), Q4 (MXFP4 para expertos enrutados; matrices FP8 redondeadas a E4M3 y almacenadas como Q8_0) |
+| Tipos de cuantizacion | Q2_K, Q3_K, MXFP4 (exportados como paquetes Flashbang .flashbang.zip); matrices FP8 almacenadas como Q8_0 |
 | Idiomas soportados | no disponible |
-| Licencia | `mistral-5-ecosystem-open-weight` (licencia del modelo base, © 2026 Mistral) |
-| Formato de pesos | Paquete Flashbang (ZIP sin comprimir con bytes de tensor GGUF, capa MTP, codificador de visión, tokenizador y plantilla de chat); no es GGUF cargable por llama.cpp |
+| Licencia | mistral-5-ecosystem-open-weight (license: other) |
+| Formato de pesos | Paquete .flashbang.zip (ZIP sin comprimir con bytes de tensores, capa MTP, codificador de vision, tokenizer y plantilla de chat); no es GGUF |
 
 ## Arquitectura y entrenamiento
 
-El modelo base es un Mixture-of-Experts de 95B parámetros totales con 7B activos, con expertos enrutados y un experto compartido, y dispone de una capa MTP (multi-token prediction) que el paquete incluye pero que Flashbang no ejecuta todavía. El checkpoint original de Mistral contiene matrices en FP8; el empaquetado redondea esas matrices a E4M3, igual que hace el serving de Mistral, y las almacena como Q8_0. Los expertos enrutados se mantienen en MXFP4 en la variante Q4 y se recuantizan a Q3_K y Q2_K en las otras dos. El resto de tensores se conserva tal cual.
+El modelo base es mistralai/NemoChonk-Nano-95B-A7B-Preview, un transformer MoE con 95B de parametros totales y 7B activos por token, que incluye expertos compartidos y expertos enrutados. El paquete anade una capa MTP (multi-token prediction) que aun no se ejecuta, asi que actualmente no aporta aceleracion en esta distribucion. La conversion mantiene los expertos enrutados en MXFP4 para el paquete Q4 y los recuantiza a Q3_K y Q2_K en los paquetes Q3 y Q2 respectivamente; las matrices FP8 se redondean a E4M3 (como hace el serving oficial de Mistral) y se almacenan como Q8_0, mientras que el resto de tensores se preserva sin cambios.
 
-La conversión la realiza la herramienta `tool/m5n_pack.py` de Flashbang a partir de la revisión `9cd610c3` del checkpoint de Mistral. No se dispone de información sobre el número de tokens de entrenamiento, la composición del dataset ni si hubo fases de RLHF o DPO. El paquete incorpora además una abliteración comunitaria de OpenUncensored: una base de rechazo de rango 2 por bloque, proyectada fuera de la salida del mixer y del FFN (proyección up del experto compartido y de los expertos enrutados) en los bloques 8 a 35, dejando los expertos intactos. Flashbang aplica estas ediciones en tiempo de ejecución cuando el ajuste `abliterated` está activado.
+La abliteration comunitaria, tomada de OpenUncensored/NemoChonk-Nano-95B-A7B-Uncensored, se aplica como una base de rechazo de rango 2 por bloque, proyectada fuera de la salida del mixer y del FFN (proyeccion up del experto compartido y de los expertos enrutados) en los bloques 8 a 35, dejando intactos los expertos. Flashbang aplica estas ediciones en tiempo de ejecucion cuando el ajuste `abliterated` esta activado. No hay informacion disponible sobre el numero de tokens de entrenamiento, la composicion del dataset ni si se uso RLHF o DPO.
 
 ## Capacidades
 
-- Generación de texto y razonamiento con un MoE de 95B parámetros totales y 7B activos.
-- Capacidades multimodales: el paquete incluye el codificador de visión del modelo base.
-- Predicción multi-token (capa MTP presente en el paquete, aunque Flashbang no la ejecuta todavía).
-- Soporte de agentes y concurrencia: Flashbang está diseñado para throughput con muchos agentes concurrentes y expone una API compatible con OpenAI.
-- Plantilla de chat y tokenizador incluidos en el paquete.
-- Modo abliterado opcional que elimina los rechazos integrados del modelo (activado manualmente en Flashbang).
-- Soporte de tool calling / function calling: no disponible en la información proporcionada.
-- Capacidades multilingües: no disponibles en la información proporcionada.
+- Generacion de texto en modo conversacional y tareas de razonamiento.
+- Capacidad multimodal: el paquete incluye el codificador de vision y el modelo base es de tipo vision-language, aunque la model card no detalla tareas de vision especificas.
+- Prediccion multi-token (MTP): la capa esta presente en el paquete pero no se ejecuta todavia.
+- Modo abliterado opcional: con `abliterated` activado, el modelo carece de salvaguardas incorporadas y responde a la mayoria de peticiones que el modelo original rechaza (segun su autor, 3 rechazos de 100 peticiones daninas frente a 98 en el original).
+- Compatibilidad con la API de OpenAI a traves del servidor Flashbang, pensado para muchos agentes concurrentes.
+- No hay informacion disponible sobre soporte de tool calling, function calling, agentes o capacidades multilingues detalladas.
 
 ## Casos de uso
 
-- Servidor local de agentes concurrentes: Flashbang está construido para throughput con muchos agentes simultáneos y expone una API compatible con OpenAI, por lo que este paquete encaja en despliegues donde varios agentes comparten una misma GPU NVIDIA.
-- Automatización de flujos de trabajo con herramientas propias: al ser compatible con la API de OpenAI, se puede integrar en pipelines existentes que esperan ese contrato sin reescribir el cliente.
-- Procesamiento multimodal en local: el codificador de visión incluido permite tareas de comprensión de imagen sin depender de servicios externos.
-- Evaluación de cuantizaciones en hardware de consumo: las variantes Q2, Q3 y Q4 permiten comparar el compromiso entre calidad y memoria en una misma máquina antes de fijar una configuración de producción.
-- Investigación sobre alineación y rechazos: la abliteración incluida permite estudiar el comportamiento del modelo con y sin guardrails activando o desactivando el ajuste `abliterated`.
-- Prototipado de asistentes de código y razonamiento: un MoE de 95B con 7B activos ofrece capacidad de modelo grande con coste por token de modelo pequeño, adecuado para prototipos que luego se escalan.
-- Despliegue en entornos con requisitos de soberanía de datos: al ejecutarse en local sobre GPU NVIDIA, los datos no salen de la infraestructura propia.
+- Servidor local de inferencia con API compatible con OpenAI: Flashbang expone el modelo en formato OpenAI, lo que permite sustituir llamadas a un servicio en la nube por un servidor local en GPUs NVIDIA con el mismo esquema de peticiones.
+- Orquestacion de muchos agentes concurrentes: el diseno de Flashbang y el MoE con 7B activos estan orientados al rendimiento con gran numero de peticiones simultaneas, adecuado para flotas de agentes o pipelines multi-paso.
+- Prototipado de aplicaciones multimodales: el paquete incluye el codificador de vision y la plantilla de chat, de modo que sirve para construir demos de vision-lenguaje sobre la base Mistral.
+- Despliegue en entornos con GPUs de capacidad media: las cuantizaciones Q2 y Q3 reducen el peso de los expertos enrutados y permiten ejecutar el modelo en tarjetas con menos VRAM que la version FP8.
+- Entornos de investigacion sobre alineacion y salvaguardas: la abliteration opcional de rango 2 permite comparar el comportamiento del modelo stock frente al abliterado en experimentos controlados.
+- Evaluacion de inferencia local con presupuesto de VRAM limitado: los paquetes Q2_K y Q3_K permiten medir la degradacion de calidad frente al Q4 MXFP4 en el mismo motor.
+- Uso en investigacion sobre MoE de gran escala: el modelo permite estudiar el comportamiento de un MoE de 95B/7B activos en local sin depender de endpoints externos.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la información disponible.
+No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-- GPU NVIDIA obligatoria: Flashbang es un servidor local para GPU NVIDIA; no hay soporte documentado para CPU ni para otras marcas.
-- VRAM estimada: no disponible de forma explícita. El repositorio completo ocupa 89,7 GB y contiene las tres cuantizaciones; cada paquete individual pesa menos, pero no se indica el tamaño por variante.
-- La variante Q4 mantiene los expertos enrutados en MXFP4 y las matrices FP8 como Q8_0, por lo que es la de mayor huella; Q3 y Q2 reducen los expertos a Q3_K y Q2_K respectivamente.
-- GPU recomendadas: no disponible en la información proporcionada.
-- Compatibilidad con GPU de consumo: no disponible; debe verificarse el peso de cada paquete frente a la VRAM de la GPU objetivo.
-- Motores de despliegue: exclusivamente Flashbang (instalador en Windows disponible en su página de releases; la aplicación descarga el paquete desde su página de modelo). llama.cpp y otros motores no pueden cargar estos paquetes.
-- Latencia y throughput: no disponibles.
+- VRAM estimada: no disponible de forma explicita. El repositorio ocupa 296,5 GB, lo que corresponde al conjunto de los tres paquetes; el tamano por paquete y la VRAM exacta por cuantizacion no se detallan.
+- GPU recomendadas: no disponible; la model card solo indica que Flashbang es un servidor para GPUs NVIDIA.
+- Cabe en GPU de consumo: no disponible.
+- Opciones de despliegue: exclusivamente el motor Flashbang (instalador en Windows disponible en su pagina de releases). Los paquetes no son GGUFs, por lo que llama.cpp, Ollama y otros motores no pueden cargarlos.
+- Latencia y throughput: no disponible.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Licencia | Formato / disponibilidad |
+| Modelo | Parametros totales / activos | Contexto | Licencia | Disponibilidad |
 |---|---|---|---|---|
-| Mistral-5-Nano-Preview-Flashbang (este) | 95B totales / 7B activos | no disponible | `mistral-5-ecosystem-open-weight` | Paquete Flashbang (ZIP), solo motor Flashbang |
-| mistralai/NemoChonk-Nano-95B-A7B-Preview | 95B totales / 7B activos | no disponible | `mistral-5-ecosystem-open-weight` | Checkpoint original de Mistral |
-| OpenUncensored/NemoChonk-Nano-95B-A7B-Uncensored | 95B totales / 7B activos | no disponible | licencia del modelo base | Abliteración comunitaria (ediciones de pocos MB) |
-
-No se dispone de datos de rendimiento comparado entre estas variantes en la información proporcionada.
+| Mistral-5-Nano-Preview-Flashbang | 95B / 7B | no disponible | mistral-5-ecosystem-open-weight | Paquete .flashbang.zip en HF |
+| mistralai/NemoChonk-Nano-95B-A7B-Preview | 95B / 7B | no disponible | mistral-5-ecosystem-open-weight | Punto de control en HF |
+| OpenUncensored/NemoChonk-Nano-95B-A7B-Uncensored | 95B / 7B | no disponible | licencia del modelo base | Punto de control en HF |
+| Otras alternativas MoE de ~90B | no disponible | no disponible | no disponible | no disponible |
 
 ## Limitaciones y advertencias
 
-- Los paquetes no son GGUF: llama.cpp, Ollama, vLLM y otros motores no pueden cargarlos; solo funcionan con Flashbang.
-- La capa MTP está incluida pero no se ejecuta todavía en Flashbang.
-- La abliteración elimina los guardrails integrados: según su autor, con el ajuste activado el modelo responde a la mayoría de peticiones que el modelo original rechaza (3 rechazos de 100 peticiones dañinas frente a 98). Solo debe usarse con moderación propia.
-- El ajuste `abliterated` está desactivado por defecto; conviene verificar su estado antes de desplegar.
-- Las cuantizaciones Q2 y Q3 recuantizan los expertos enrutados desde MXFP4, lo que puede degradar la calidad respecto a Q4; no hay evaluaciones publicadas que cuantifiquen esa pérdida.
-- No hay información sobre sesgos, riesgo de alucinación, longitud de contexto efectiva ni idiomas soportados.
-- La licencia `mistral-5-ecosystem-open-weight` es una licencia "other" con términos propios; deben revisarse las restricciones de uso comercial en el archivo LICENSE antes de producción.
-- El repositorio tiene 0 descargas y 0 likes en el momento de la consulta, por lo que no hay validación comunitaria del empaquetado.
+- No es un GGUF: llama.cpp, Ollama y motores similares no pueden cargarlo; depende del motor Flashbang y de la plataforma que soporta (el instalador solo se menciona para Windows).
+- Sin benchmarks publicados en la informacion disponible, no hay evidencia cuantitativa de calidad frente al modelo base.
+- La abliteration opcional elimina las salvaguardas: con `abliterated` activado el modelo responde a solicitudes daninas que el original rechaza (3 de 100 frente a 98, segun el autor); requiere moderacion propia.
+- La licencia es "mistral-5-ecosystem-open-weight" (license: other), con restricciones propias del modelo base; no se detallan los terminos en la informacion disponible.
+- La capa MTP esta presente pero no se ejecuta, por lo que no aporta aceleracion en esta distribucion.
+- No hay informacion sobre idiomas soportados, longitud de contexto ni sesgos conocidos.
+- El paquete no es un checkpoint entrenado por el autor: redistribuye y cuantiza pesos de Mistral bajo su licencia.
 
 ## Enlaces
 
-- Repositorio en Hugging Face: https://huggingface.co/StuartRiffle/Mistral-5-Nano-Preview-Flashbang
+- Hugging Face: https://huggingface.co/StuartRiffle/Mistral-5-Nano-Preview-Flashbang
 - Modelo base: https://huggingface.co/mistralai/NemoChonk-Nano-95B-A7B-Preview
-- Abliteración comunitaria: https://huggingface.co/OpenUncensored/NemoChonk-Nano-95B-A7B-Uncensored
-- Motor Flashbang (repositorio): https://github.com/StuartRiffle/Flashbang
-- Instaladores de Flashbang: https://github.com/StuartRiffle/Flashbang/releases
+- Abliteration comunitaria: https://huggingface.co/OpenUncensored/NemoChonk-Nano-95B-A7B-Uncensored
+- Motor Flashbang: https://github.com/StuartRiffle/Flashbang
+- Releases de Flashbang: https://github.com/StuartRiffle/Flashbang/releases

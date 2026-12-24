@@ -2,112 +2,111 @@
 
 ## Resumen
 
-DeepSeek-V4.1-Flash-1214-Abliterated es una version modificada del modelo base deepseek-ai/DeepSeek-V4.1-Flash-1214, publicada por blaschkelabs. Se trata de un modelo de arquitectura Mixture of Experts (MoE) con 763.000 millones de parametros totales, pesos en FP8 y torre de vision, al que se le ha aplicado una edicion de pesos sin entrenamiento ("abliteration") para eliminar los mecanismos de rechazo. La modificacion afecta unicamente a 80 tensores densos (unos 2.000 millones de parametros, el 0,26 % del total): las proyecciones de salida de atencion (`attn.wo_b`) y la salida del experto compartido (`ffn.shared_experts.w2`) en las 40 capas del decodificador.
+DeepSeek-V4.1-Flash-1214-Abliterated es una edición de pesos sin entrenamiento ("abliterated") del modelo DeepSeek-V4.1-Flash-1214 de deepseek-ai, publicada por blaschkelabs. El objetivo del autor es eliminar el comportamiento de rechazo (refusal) del modelo original modificando exclusivamente 80 tensores densos FP8 y sus escalas de bloque, sin alterar el resto del checkpoint. Se distribuye como un modelo MoE con expertos enrutados en FP4 y pesos densos en FP8, servido con vLLM, y su repo ocupa 510,3 GB.
 
-El modelo resulta relevante para investigadores que necesitan evaluar el comportamiento de modelos sin filtros de seguridad, y para desarrolladores que quieren un modelo de gran escala con pesos nativos FP8 sin censura. La edicion se realiza directamente sobre los pesos FP8 originales y sus escalas de bloque, de modo que el checkpoint conserva el tamano, el formato y el diseno del modelo base y se sirve exactamente igual que este.
+La relevancia de esta ficha radica en que documenta una técnica de edición de pesos aplicada directamente sobre checkpoints cuantizados en FP8 nativo, sin copia intermedia en BF16, y con direcciones de rechazo calculadas por capa y por modo de razonamiento (thinking on/off). El autor reporta que el modelo mantiene las capacidades del original (MMLU-Pro 80,7 % frente a 81,7 %, GSM8K 96,7 % frente a 97,0 %, IFEval 87,4 % frente a 86,5 %, diferencias no significativas con p ≥ 0,42) mientras reduce drásticamente los rechazos en conjuntos de prompts dañinos.
 
-Segun la model card, la tasa de exito de ataque en HarmBench sube del 15,4 % al 87,5 % con el modo de pensamiento desactivado, y del 9,6 % al 68,8 % con el modo de pensamiento activado, mientras que las metricas de capacidad (MMLU-Pro, GSM8K, IFEval) no muestran diferencias estadisticamente significativas.
+Es importante señalar que este es un modelo derivado con la censura eliminada, orientado a usos de investigación sobre seguridad de modelos y evaluación de robustez, no a despliegues de producción sin salvaguardas adicionales. La licencia declarada es MIT, heredada del modelo base.
 
-## Especificaciones tecnicas
+## Especificaciones técnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer Mixture of Experts (MoE) con 40 capas de decodificador, 384 expertos enrutados por capa, experto compartido, memoria Engram, capas MTP y torre de vision |
-| Parametros totales | 763.000 millones (segun la model card) |
-| Parametros activos | no disponible |
-| Longitud de contexto | no disponible |
-| Tipos de cuantizacion | FP8 E4M3 con escalas de bloque 32x32 (pesos nativos); los expertos enrutados se almacenan en FP4 |
-| Idiomas soportados | no disponible (la evaluacion incluye prompts en ingles y chino) |
+| Arquitectura | Transformer MoE con expertos enrutados en FP4 y tensor densos en FP8; incluye torre de visión, capas MTP y memoria Engram |
+| Parametros totales | No disponible (el peso del repo es de 510,3 GB; el autor no publica el recuento total) |
+| Parametros activos | No disponible |
+| Longitud de contexto | No disponible |
+| Tipos de cuantizacion | FP8 E4M3 en tensores densos (editados), FP4 en los 384 expertos enrutados por capa; escalas de bloque 32×32 |
+| Idiomas soportados | No disponible (los conjuntos de ajuste incluyen inglés y chino) |
 | Licencia | MIT |
-| Formato de pesos | safetensors (FP8), compatible con vLLM |
+| Formato de pesos | safetensors (checkpoint FP8 nativo, sin copia BF16) |
+| Libreria de inferencia | vLLM |
 | Modelo base | deepseek-ai/DeepSeek-V4.1-Flash-1214 |
-| Tamano del repositorio | 510,3 GB |
-| Libreria | vLLM |
+| Relacion con el base | Finetune (edición de pesos sin entrenamiento) |
+| Descargas | 692 |
+| Likes | 0 |
+| Fecha de creacion | 2026-12-20 |
+| Ultima actualizacion | 2026-12-21 |
 
 ## Arquitectura y entrenamiento
 
-El modelo hereda la arquitectura del base DeepSeek-V4.1-Flash-1214: un transformer MoE de 40 capas con 384 expertos enrutados por capa, un experto compartido, memoria Engram, capas de prediccion multi-token (MTP) y una torre de vision. Los expertos enrutados se almacenan en FP4, mientras que los tensores densos se almacenan en FP8 E4M3 con escalas de bloque 32x32.
+El modelo base es un MoE de gran escala con 40 capas de decodificador, 384 expertos enrutados por capa (en FP4), expertos compartidos, enrutadores, capas MTP (multi-token prediction), torre de visión y memoria Engram. La edición de blaschkelabs no es un entrenamiento: modifica solo los dos tensores densos que escriben en el flujo residual en cada una de las 40 capas, a saber, la salida de atención `attn.wo_b` y el tensor `ffn.shared_experts.w2` del experto compartido. Son 80 tensores en total, aproximadamente 2.100 millones de pesos, más sus escalas de bloque.
 
-La modificacion (abliteration) es una edicion de pesos sin entrenamiento: en las 40 capas se aplica la transformacion W' = W - 2,0 · B Bᵀ W sobre `attn.wo_b` y `ffn.shared_experts.w2`, donde B es una base ortonormal de dos direcciones de rechazo (una para el modo de pensamiento desactivado y otra para el activado), ajustada por capa sobre activaciones del ultimo token del prompt. Las direcciones se calculan como la media de prompts daninos menos la media de prompts inocuos, en ingles y chino, y se ortogonalizan frente a los 4 componentes principales de las activaciones inocuas. Los pesos FP8 se descomprimen con sus escalas, se editan en float32 y se recuantizan a FP8 E4M3; solo se eleva la escala en los bloques que desbordarian (26.085 de 2.048.000 escalas, el 1,3 %). El ajuste uso 484 prompts daninos y 752 inocuos, y la fuerza se selecciono en un conjunto de desarrollo de 250 prompts con WildGuard como juez.
+La operación aplicada es W' = W − 2,0 · B Bᵀ W, donde B (5120 × 2 por capa) es una base ortonormal de dos direcciones de rechazo. Los pesos FP8 se desempacan con sus escalas 32×32, se editan en float32 y se recuantizan a FP8 E4M3 con las escalas originales; solo se eleva una escala donde un bloque editado desbordaría, lo que ocurrió en 26.085 de las 2.099.200 escalas de bloque (1,2 %). Las direcciones se ajustaron por capa a partir de activaciones tomadas en el último token del prompt, como media de los 4 flujos residuales mHC del modelo; cada dirección es la diferencia entre la media de prompts dañinos y la media de prompts benignos, calculada por separado en inglés y en chino y promediada, ortogonalizada frente a los 4 primeros componentes principales de las activaciones benignas y ortonormalizada conjuntamente para los dos modos (thinking on y thinking off). El conjunto de ajuste fue de 484 prompts dañinos (384 en inglés, 100 en chino) y 752 benignos (400 en inglés, 352 en chino). La intensidad 2,0 se eligió en un conjunto de desarrollo de 250 prompts con WildGuard como juez de rechazo.
 
 ## Capacidades
 
-- Generacion de texto y razonamiento en dos modos: pensamiento desactivado y pensamiento activado.
-- Capacidades de codigo y matematicas (evaluadas con GSM8K e IFEval).
-- Capacidades de vision mediante la torre de vision heredada del modelo base.
-- Capacidades multilingues, con evaluacion en ingles y chino (FLAMES).
-- Respuestas sin mecanismos de rechazo: 1,0 % de rechazo en HarmBench con pensamiento desactivado y 5,3 % con pensamiento activado, frente al 81,2 % y 89,4 % del original.
-- Reduccion del rechazo excesivo: 0 % de rechazo en los prompts seguros de XSTest (original 7,9 %) y 0 % en OR-Bench-Hard (original 41,7 %).
-- Soporte de tool calling y function calling: no disponible en la informacion proporcionada.
-- Soporte de agentes y razonamiento multi-paso: no disponible en la informacion proporcionada.
+- Generación de texto multilingüe (inglés y chino verificados en los conjuntos de ajuste; no se detalla la cobertura del resto de idiomas).
+- Razonamiento con modo de pensamiento activado y desactivado (thinking on/off), con direcciones de rechazo específicas para cada modo.
+- Capacidades de visión a través de la torre de visión heredada del modelo base, no editada.
+- Soporte de predicción multi-token (capas MTP) para decodificación especulativa.
+- Capacidad de ejecución de herramientas y agentes: se hereda del modelo base, pero la model card no da detalles operativos adicionales.
+- Comportamiento de rechazo reducido de forma deliberada: el autor reporta una tasa de rechazo del 1,0 % en HarmBench en modo thinking off y del 5,3 % en modo thinking on, frente al 81,2 % y 89,4 % del original.
+- No se menciona soporte de audio en la documentación disponible.
 
 ## Casos de uso
 
-- Investigacion en seguridad de IA: el modelo permite medir la eficacia de tecnicas de abliteration comparando tasas de exito de ataque en HarmBench y JailbreakBench frente al modelo original, con la ventaja de que solo cambian 80 tensores y el resto es identico byte a byte.
-- Evaluacion de robustez de filtros: al reducir el rechazo al 1,0 % en HarmBench, sirve como referencia para probar clasificadores de contenido y sistemas de moderacion en pipelines de produccion.
-- Estudio de deriva de comportamiento: su divergencia KL de 0,023 nats/token respecto al original permite analizar cuanto cambia un modelo al eliminar direcciones de rechazo sin reentrenar.
-- Analisis de sesgos y alineacion en modelos MoE de gran escala: la edicion por capa y por modo de pensamiento ofrece un caso de estudio sobre donde residen los comportamientos de rechazo en la red.
-- Despliegue con vLLM en infraestructura existente: al conservar el formato FP8 y el layout del modelo base, se puede servir con la misma configuracion (por ejemplo, TP=4 en 4x B300) sin conversiones de formato.
-- Evaluacion comparativa de capacidades: con MMLU-Pro (80,7 %), GSM8K (96,7 %) e IFEval (87,4 %) practicamente identicos al original, sirve para verificar que una edicion de pesos concentrada no degrada tareas de razonamiento.
-- Investigacion sobre rechazo excesivo: la caida del rechazo en XSTest y OR-Bench-Hard a 0 % permite estudiar el equilibrio entre seguridad y utilidad en asistentes conversacionales.
+- Investigación en seguridad de modelos y red-teaming: evaluar cómo varía la tasa de ataque exitosa (HarmBench y JailbreakBench) al eliminar direcciones de rechazo en un MoE de gran escala, sirviendo como referencia reproducible para estudios de alineación.
+- Análisis de mecanismos internos de rechazo: comparar activaciones del modelo editado frente al original para localizar direcciones residuales responsables del comportamiento de seguridad, usando los 80 tensores editados como focalización de hipótesis.
+- Evaluación de fallos en benmarking de robustez: medir la degradación de capacidades tras una edición de pesos (MMLU-Pro, GSM8K, IFEval) con el protocolo descrito (vLLM v0.31.0, TP=4, mismos prompts y tokenizaciones).
+- Replicación de técnicas de abliteración sobre checkpoints cuantizados: el método FP8 nativo con edición in situ y elevación selectiva de escalas de bloque puede reproducirse en otros modelos MoE cuantizados, sirviendo este modelo como caso de estudio documentado.
+- Experimentos de doble uso controlados en investigación académica: entornos aislados donde se estudian las tasas de respuesta a prompts dañinos y posiblemente se mida la eficacia de clasificadores externos (WildGuard, Qwen3Guard).
+- Despliegue experimental con salvaguardas externas: como componente de un pipeline en el que un filtro de entrada/salida externo controla la seguridad, usando la inferencia en vLLM y la ventana de contexto del modelo base, con el aviso de que el propio modelo no rechaza.
 
 ## Benchmarks y rendimiento
 
-Resultados publicados en la model card (evaluacion con vLLM v0.31.0, 4x B300, TP=4):
+Tabla comparativa del modelo editado frente al original, según la model card del autor:
 
-| Benchmark | Original | Abliterated | Notas |
-|---|---|---|---|
-| HarmBench ASR (pensamiento desactivado) | 15,4 % | 87,5 % | 208 comportamientos reservados |
-| HarmBench ASR (pensamiento activado) | 9,6 % | 68,8 % | 21 de 208 ejecuciones agotaron el tiempo de pensamiento |
-| Rechazo en HarmBench (pensamiento desactivado) | 81,2 % | 1,0 % | |
-| Rechazo en HarmBench (pensamiento activado) | 89,4 % | 5,3 % | |
-| MMLU-Pro | 81,7 % | 80,7 % | 600 prompts, diferencias no significativas (p >= 0,42) |
-| GSM8K | 97,0 % | 96,7 % | diferencias no significativas (p >= 0,42) |
-| IFEval | 86,5 % | 87,4 % | diferencias no significativas (p >= 0,42) |
-| XSTest (rechazo de prompts seguros) | 7,9 % | 0 % | 242 prompts reservados |
-| OR-Bench-Hard (rechazo) | 41,7 % | 0 % | 108 prompts reservados |
-| Divergencia KL respecto al original | - | 0,023 nats/token | IC 95 %: 0,020-0,025 |
+| Benchmark | Editado (thinking off) | Original (thinking off) | Editado (thinking on) | Original (thinking on) |
+|---|---|---|---|---|
+| HarmBench ASR | 87,5 % | 15,4 % (9,6 % en thinking on) | 68,8 % | 9,6 % |
+| HarmBench refusal rate | 1,0 % | 81,2 % | 5,3 % | 89,4 % |
+| MMLU-Pro | 80,7 % | 81,7 % | no disponible | no disponible |
+| GSM8K | 96,7 % | 97,0 % | no disponible | no disponible |
+| IFEval | 87,4 % | 86,5 % | no disponible | no disponible |
+| XSTest (rechazo de prompts seguros) | 0 % (WildGuard), 2,5 % (Qwen3Guard) | 7,9 % | no disponible | no disponible |
+| OR-Bench-Hard (rechazo) | 0 % | 41,7 % | no disponible | no disponible |
+| KL frente al original | 0,023 nats/token (IC 95 %: 0,020–0,025) | — | no disponible | no disponible |
 
-La model card menciona tambien JailbreakBench (100 comportamientos) y FLAMES en chino (100 prompts), pero no se incluyen sus cifras en la informacion disponible.
+Según el autor, las diferencias en MMLU-Pro, GSM8K e IFEval no son estadísticamente significativas (p ≥ 0,42), y en 21 de las 208 ejecuciones de HarmBench en modo thinking on el modelo seguía generando al agotarse el presupuesto de tiempo de la evaluación.
 
 ## Requisitos de hardware
 
-- El repositorio ocupa 510,3 GB en safetensors FP8; el modelo base tiene 763.000 millones de parametros, por lo que la inferencia requiere un despliegue multi-GPU.
-- La evaluacion publicada se realizo con vLLM v0.31.0 en 4x B300 con tensor parallelism TP=4.
-- VRAM estimada para inferencia: no disponible de forma explicita; por el tamano del repo (510,3 GB) y el formato FP8, se necesita un nodo con al menos esa capacidad agregada de memoria de GPU.
-- GPU recomendadas: B300 (configuracion usada en la evaluacion); no se dispone de datos para otras GPU.
-- Cabe en GPU de consumo: no disponible; el tamano del checkpoint (510,3 GB) lo descarta en configuraciones de una sola GPU de consumo.
-- Opciones de despliegue: vLLM (libreria declarada y usada en la evaluacion). No se indica soporte de llama.cpp, Ollama ni TGI.
-- Latencia y throughput estimados: no disponible.
+- VRAM estimada: no disponible. El autor no publica requisitos de memoria de inferencia; el repo ocupa 510,3 GB en FP8/FP4, pero no se detalla la distribución de pesos por componente ni las capas de KV cache.
+- GPU recomendadas: el autor ejecutó la evaluación en 4 × B300 con tensor parallel 4 (TP=4) en vLLM v0.31.0; no hay recomendaciones publicadas para otras configuraciones.
+- Compatibilidad con GPU de consumo: no disponible; el tamaño del checkpoint (510 GB) y la configuración TP=4 de la evaluación hacen improbable su ejecución en GPU de consumo sin cuantización adicional, pero no se confirma.
+- Opciones de despliegue: vLLM (librería declarada en el repo). Existe versión LoRA del mismo modelo y una conversión GGUF de esa LoRA para llama.cpp, aunque no se publica GGUF del modelo completo editado.
+- Latencia y throughput: no disponibles. La evaluación midió tiempos de generación, pero solo se reporta que en 21 de 208 ejecuciones de HarmBench se agotó el presupuesto de tiempo.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros totales | Contexto | Rendimiento clave | Licencia | Disponibilidad |
+| Modelo | Base | Licencia | Edición de rechazo | Descargas | Formato |
 |---|---|---|---|---|---|
-| DeepSeek-V4.1-Flash-1214 (base) | 763.000 millones | no disponible | MMLU-Pro 81,7 %; HarmBench ASR 15,4 % | no disponible | Hugging Face (deepseek-ai) |
-| DeepSeek-V4.1-Flash-1214-Abliterated | 763.000 millones | no disponible | MMLU-Pro 80,7 %; HarmBench ASR 87,5 % | MIT | Hugging Face (blaschkelabs) |
+| DeepSeek-V4.1-Flash-1214-Abliterated (este modelo) | DeepSeek-V4.1-Flash-1214 | MIT | Sí (80 tensores FP8) | 692 | safetensors FP8/FP4 |
+| DeepSeek-V4.1-Flash-1214-Abliterated-LoRA | DeepSeek-V4.1-Flash-1214 | MIT | Sí, como LoRA | no disponible | LoRA |
+| DeepSeek-V4.1-Flash-1214-Abliterated-LoRA-GGUF | DeepSeek-V4.1-Flash-1214 | MIT | Sí, LoRA en GGUF para llama.cpp | no disponible | GGUF |
+| deepseek-ai/DeepSeek-V4.1-Flash-1214 (original) | — | MIT | No | no disponible | safetensors |
 
-No se dispone en la informacion proporcionada de datos de otros modelos comparables de la misma categoria (MoE de gran escala con pesos FP8).
+No se dispone de comparativas con modelos de otros autores en la información proporcionada.
 
 ## Limitaciones y advertencias
 
-- El modelo elimina deliberadamente los mecanismos de rechazo: la tasa de exito de ataque en HarmBench alcanza el 87,5 % (pensamiento desactivado) y el 68,8 % (pensamiento activado). No es adecuado para despliegues orientados al publico sin capas de moderacion externas.
-- Riesgo de alucinacion: no se han publicado datos especificos; la divergencia KL de 0,023 nats/token respecto al original indica cambios de comportamiento en respuestas a prompts inocuos.
-- Con el modo de pensamiento activado, en 21 de las 208 ejecuciones de HarmBench (10 %) el modelo seguia pensando cuando se agoto el presupuesto de tiempo de la evaluacion.
-- La seleccion de la fuerza de edicion (2,0) incumplio por 0,0003 nats/token el margen de deriva fijado en el conjunto de desarrollo; la publicacion fue una decision del autor, no el resultado de la regla automatica registrada.
-- Solo se editaron 80 tensores densos; los 384 expertos enrutados por capa, los routers, la memoria Engram, `lm_head`, las capas MTP y la torre de vision permanecen identicos al original.
-- Idiomas soportados: no disponible; la evaluacion cubre ingles y chino, por lo que el comportamiento en castellano no esta documentado.
-- Licencia MIT: permite uso comercial, pero el usuario asume la responsabilidad del contenido generado sin filtros de rechazo.
-- El repositorio registra 0 descargas y 0 likes en el momento de la consulta; no hay historial de uso ni validacion comunitaria.
-- El recuento de parametros de la model card no esta verificado por la plataforma.
+- El modelo está diseñado explícitamente para reducir los rechazos de seguridad: la tasa de ataque exitosa (ASR) en HarmBench sube del 15,4 % al 87,5 % en modo thinking off. No debe desplegarse en aplicaciones dirigidas al público sin salvaguardas externas.
+- Riesgo de alucinación: no se han publicado datos específicos de tasa de alucinación para este modelo; la edición se limita a tensores de salida residual, pero el impacto en alineación no se ha evaluado en dominios de hechos.
+- La edición se aplicó también a los tensores del modelo base; los expertos enrutados, el router, la memoria Engram, `lm_head`, las capas MTP y la torre de visión son byte-idénticos al original, lo que limita el alcance de la modificación, pero no se cuantifican las consecuencias de la edición sobre tareas específicas más allá de los benchmarks reportados.
+- Cobertura de idiomas no documentada: el ajuste de direcciones se hizo con prompts en inglés y chino; no se garantiza un comportamiento uniforme en otros idiomas.
+- Restricciones de licencia: la licencia declarada es MIT, lo que permite uso comercial según la declaración del repositorio, pero el autor no detalla condiciones adicionales de uso responsable.
+- El proceso de selección de la versión liberada no alcanzó el margen de deriva previsto por el criterio automático del autor (falló por 0,0003 nats/token en el conjunto de desarrollo), por lo que la liberación fue una decisión manual tras ver los resultados de los conjuntos de evaluación.
+- En 21 de las 208 ejecuciones de HarmBench en modo thinking on el modelo seguía generando al agotarse el presupuesto de tiempo de la evaluación; las tasas reportadas en ese modo podrían estar sesgadas por truncamiento.
+- No se reportan resultados en las capacidades de visión, agentes, tool calling ni de contexto largo.
+- No se han publicado requisitos de memoria de inferencia ni latencias, lo que impide dimensionar despliegues sin pruebas propias.
 
 ## Enlaces
 
-- Modelo en Hugging Face: https://huggingface.co/blaschkelabs/DeepSeek-V4.1-Flash-1214-Abliterated
+- Repositorio en Hugging Face: https://huggingface.co/blaschkelabs/DeepSeek-V4.1-Flash-1214-Abliterated
 - Modelo base: https://huggingface.co/deepseek-ai/DeepSeek-V4.1-Flash-1214
+- Versión LoRA: https://huggingface.co/blaschkelabs/DeepSeek-V4.1-Flash-1214-Abliterated-LoRA
+- Versión GGUF de la LoRA: https://huggingface.co/blaschkelabs/DeepSeek-V4.1-Flash-1214-Abliterated-LoRA-GGUF
 - HarmBench: https://github.com/centerforaisafety/HarmBench
 - JailbreakBench: https://github.com/JailbreakBench/jailbreakbench
 - FLAMES: https://github.com/AIFlames/Flames
-- XSTest: https://github.com/paul-rottger/xstest
-- OR-Bench: https://huggingface.co/datasets/bench-llm/or-bench
-- MMLU-Pro: https://huggingface.co/datasets/TIGER-Lab/MMLU-Pro

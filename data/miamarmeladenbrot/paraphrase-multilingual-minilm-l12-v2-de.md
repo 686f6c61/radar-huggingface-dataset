@@ -2,86 +2,90 @@
 
 ## Resumen
 
-`paraphrase-multilingual-MiniLM-L12-v2-de` es una copia podada de vocabulario de `sentence-transformers/paraphrase-multilingual-MiniLM-L12-v2`, el conocido modelo de embeddings multilingue de Sentence Transformers. La desarrolla la usuaria de Hugging Face MiaMarmeladenbrot y su objetivo es concreto: reducir el peso de carga del modelo en el navegador para texto en aleman (y algo de ingles), manteniendo intactas las 12 capas del transformer original y todos los pesos que se conservan.
+`paraphrase-multilingual-MiniLM-L12-v2-de` es un export ONNX int8 de MiniLM-L12 podado por vocabulario, derivado de `sentence-transformers/paraphrase-multilingual-MiniLM-L12-v2` a traves del export de `Xenova/paraphrase-multilingual-MiniLM-L12-v2`. Lo publica el usuario MiaMarmeladenbrot y resuelve un problema concreto de despliegue: el modelo original dedica aproximadamente el 82 % de sus parametros a la matriz de embeddings, con 250.002 tokens para mas de 50 idiomas, lo que lo hace pesado de cargar en navegador.
 
-El modelo original dedica el 82 % de sus parametros a la matriz de embeddings: 250.002 tokens para mas de 50 idiomas. Esta version conserva 28.801 tokens (los del corpus de libros y episodios de 2seiten, los 50.000 palabras alemanas y 20.000 inglesas mas frecuentes, y todos los caracteres latinos, digitos y signos de puntuacion), elimina el resto de filas de la matriz de embeddings y renumera el tokenizador en consecuencia. El resultado es un ONNX int8 de 33,4 MB frente a los 112,8 MB del original, y un `tokenizer.json` de 1,3 MB frente a 16,3 MB.
+Esta copia conserva 28.823 tokens: los usados por un corpus propio de libros y episodios de 2seiten, los 50.000 terminos alemanes y 20.000 ingleses mas frecuentes, y todo el alfabeto latino, digitos y signos de puntuacion. El resultado reduce `onnx/model_quantized.onnx` de 112,8 MB a 33,4 MB y `tokenizer.json` de 16,3 MB a 1,3 MB, con un repo total de 0,1 GB.
 
-Es relevante para quienes despliegan busqueda semantica o similitud de frases en el cliente (navegador, extensiones, apps web) con `transformers.js`, donde el tamano de descarga y el tiempo de arranque son criticos. La contrapartida es clara: solo debe usarse con texto aleman o ingles, y las frases con palabras fuera del vocabulario conservado pueden producir vectores ligeramente distintos al original.
+Es relevante porque permite ejecutar similitud semantica de frases en cliente (transformers.js) sobre texto aleman e ingles sin descargar un modelo multilingue completo. Las 12 capas del transformer no se modifican y, para cualquier texto cuyos tokens se preserven, los vectores de salida son identicos bit a bit a los del modelo original.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer BERT (MiniLM-L12), encoder de 12 capas para sentence embeddings |
-| Parametros totales | no disponible (el original ronda los 118 M; esta version reduce la matriz de embeddings a 28.801 filas) |
-| Parametros activos | no aplica (no es MoE) |
-| Longitud de contexto | no disponible en la informacion proporcionada (el modelo base MiniLM suele usar 128 tokens, sin confirmacion aqui) |
-| Tipos de cuantizacion | ONNX int8 (`onnx/model_quantized.onnx`, dtype `q8` en transformers.js) |
-| Idiomas soportados | aleman (principal) e ingles (parcial) |
+| Arquitectura | BERT MiniLM (transformer encoder de 12 capas), export ONNX int8 |
+| Parametros totales | No disponible de forma explicita; el repo contiene un unico ONNX cuantizado de 33,4 MB |
+| Parametros activos | No aplica (no es MoE) |
+| Longitud de contexto | No disponible en la informacion proporcionada (MiniLM de sentence-transformers suele usar 128 tokens de entrada, dato no confirmado aqui) |
+| Tipos de cuantizacion | int8 (archivo `onnx/model_quantized.onnx`); la API de transformers.js usa `dtype: 'q8'` |
+| Idiomas soportados | Aleman y algunos textos en ingles (vocabulario podado a esos idiomas) |
 | Licencia | Apache 2.0 |
-| Formato de pesos | ONNX (int8), tokenizador JSON |
+| Formato de pesos | ONNX (`onnx/model_quantized.onnx`), tokenizador `tokenizer.json` reindexado |
+| Dimension de embedding | No disponible (heredada del modelo base, no se indica en la informacion) |
+| Tamano del vocabulario | 28.823 tokens (frente a los 250.002 del original) |
+| Tamano del repo | 0,1 GB |
 
 ## Arquitectura y entrenamiento
 
-La arquitectura es la del modelo base: un transformer tipo BERT con 12 capas (MiniLM-L12), entrenado originalmente por Sentence Transformers para producir embeddings de frase mediante pooling con normalizacion. Esta version no reentrena ni modifica ningun peso conservado: las 12 capas del transformer estan intactas y las filas de la matriz de embeddings que se mantienen son identicas bit a bit a las del original.
+El modelo es un transformer tipo BERT de 12 capas orientado a extraccion de caracteristicas y similitud de frases, entrenado originalmente por sentence-transformers y exportado a ONNX int8 por Xenova. El cambio de esta version es exclusivamente de vocabulario: se eliminaron filas de la matriz de embeddings y se renumeraron los indices del tokenizador para que coincidan, sin tocar ningun peso conservado ni las 12 capas del transformer.
 
-La unica intervencion es la poda de vocabulario. Se conservan los tokens del corpus de 2seiten (libros y episodios), los de las 50.000 palabras alemanas y 20.000 inglesas mas frecuentes, y todos los caracteres latinos, digitos y signos de puntuacion; se eliminan las demas filas de la matriz de embeddings y se renumera el tokenizador para que coincida. No se documenta en la informacion disponible ningun proceso adicional de entrenamiento, RLHF, DPO ni ajuste fino.
+Los tokens conservados son los del corpus de libros y episodios de 2seiten, los 50.000 terminos alemanes y 20.000 ingleses mas frecuentes, y todo el alfabeto latino, digitos y signos de puntuacion. Para textos cuyos tokens estan en el vocabulario, la salida es identica bit a bit al modelo original. Si aparece una palabra fuera del vocabulario, se divide en subunidades conservadas: no falla, pero el vector puede diferir ligeramente del original. No se documenta entrenamiento adicional, RLHF, DPO ni datos de ajuste especificos de la version podada.
 
 ## Capacidades
 
-- Extraccion de embeddings de frase (`feature-extraction`) para similitud semantica y busqueda vectorial.
-- Generacion de vectores con pooling de media y normalizacion, segun el ejemplo de uso de la model card.
-- Texto en aleman como idioma principal; soporte parcial de ingles.
-- Ejecucion en navegador mediante `transformers.js` y ONNX Runtime Web.
-- Salida identica bit a bit al original para cualquier texto cuyos tokens esten en el vocabulario conservado.
-- No soporta generacion de texto, tool calling, agentes, vision ni audio: es exclusivamente un encoder de embeddings.
+- Generacion de embeddings de frases y textos cortos (`feature-extraction`).
+- Similitud semantica entre frases (`sentence-similarity`), con pooling medio y normalizacion en el ejemplo de uso.
+- Busqueda semantica y recuperacion densa sobre corpus en aleman y, en menor medida, en ingles.
+- Funcionamiento en navegador y en entornos sin GPU mediante transformers.js y ONNX int8.
+- Compatibilidad con el pipeline `feature-extraction` de `@huggingface/transformers` con `dtype: 'q8'`.
+- No soporta tool calling, generacion de texto libre, vision, audio ni razonamiento multi-paso.
+- No es multilingue: las capacidades se limitan a aleman y algunos textos en ingles.
 
 ## Casos de uso
 
-- Busqueda semantica en el navegador: indexar y consultar documentos alemanes en el cliente sin llamadas al servidor, gracias a los 33,4 MB del ONNX int8 y al tokenizador de 1,3 MB.
-- Deteccion de duplicados y near-duplicates en corpus alemanes: calcular similitud coseno entre frases para agrupar parafrasis en pipelines de limpieza de datos.
-- Clasificacion de texto por similitud a prototipos: comparar embeddings de consultas o tickets con vectores de referencia de categorias predefinidas.
-- Recomendacion de contenido: generar embeddings de titulos y resumenes de articulos o episodios en aleman para un motor de recomendacion ligero.
-- Extensiones de navegador y apps de escritorio: empaquetar el modelo dentro de la propia extension (repo de 0,1 GB) para funciones de busqueda o agrupacion sin dependencia de red.
-- Filtrado previo en pipelines RAG: usar el modelo como primer recuperador de bajo coste en textos alemanes antes de un reranker mas pesado en servidor.
-- Prototipado rapido de similitud de frases: validar una idea de producto con un modelo de 33 MB antes de invertir en infraestructura de inferencia.
+- Busqueda semantica en aplicaciones web alemanas: los embeddings pueden calcularse en el cliente con transformers.js y un unico ONNX de 33,4 MB, lo que permite rankear contenido sin servidor de inferencia.
+- Deduplicacion y agrupacion de noticias o documentos en aleman: se obtienen vectores normalizados y se aplica coseno para detectar parafrasis o duplicados.
+- Sistemas de recomendacion de articulos en aleman: comparar la frase consulta con titulares o extractos precalculados en local.
+- Moderacion o filtrado de contenido por similitud: detectar mensajes cercanos a plantillas o temas ya etiquetados, ejecutando el modelo en el navegador.
+- Extensiones de navegador para similitud de frases: el repo de 0,1 GB y el tokenizador de 1,3 MB hacen viable la carga inicial en extensiones.
+- Clasificacion por prototipos (few-shot) en aleman: etiquetar soportes o tickets comparando embeddings con vectores de referencia, sin entrenamiento adicional.
+- Aplicaciones offline o edge en dispositivos sin GPU: inferencia int8 en CPU con ONNX Runtime.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible. La model card solo aporta una garantia de equivalencia: para texto cuyos tokens se conservan, los vectores de salida son identicos bit a bit a los del modelo original. No se ofrecen cifras de MTEB, precision de recuperacion ni latencia.
+No se han publicado resultados de benchmarks en la informacion disponible. La model card solo garantiza que los vectores son identicos bit a bit al modelo original para textos con tokens preservados y que pueden diferir ligeramente si hay palabras fuera del vocabulario.
 
 ## Requisitos de hardware
 
-- VRAM estimada: no aplica en el caso principal; el modelo esta pensado para ejecucion en CPU en el navegador. El ONNX int8 ocupa 33,4 MB en disco y una huella de memoria del orden de decenas de MB en runtime.
-- GPU: no requiere GPU dedicada; puede ejecutarse en cualquier CPU moderna. En servidor puede acelerarse con GPUs convencionales (RTX 4090, A100, H100) mediante ONNX Runtime, aunque el modelo es demasiado pequeno para aprovecharlas.
-- GPU de consumo: cabe sobradamente en cualquier GPU de consumo e incluso en moviles y navegadores.
-- Despliegue: `transformers.js` (via `@huggingface/transformers` con `dtype: 'q8'`), ONNX Runtime Web y ONNX Runtime en servidor. No se documenta soporte de vLLM, TGI o llama.cpp, orientados a modelos generativos.
+- Inferencia en CPU: el ONNX int8 de 33,4 MB requiere del orden de decenas a cientos de MB de memoria de trabajo, aunque no se publican cifras medidas.
+- Cabe en cualquier PC, portatil, movil o navegador; el uso previsto es transformers.js en cliente.
+- No entra ningun requisito de GPU dedicada en la documentacion; no hay GPU recomendada documentada.
+- Despliegue: ONNX Runtime y transformers.js (`pipeline('feature-extraction', ..., { dtype: 'q8' })`). No se documentan configuraciones para vLLM, llama.cpp, Ollama ni TGI.
 - Latencia y throughput: no disponibles en la informacion proporcionada.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Idiomas | Licencia | Formato |
+| Modelo | Parametros o tamano | Contexto | Idiomas | Licencia | Notas |
 |---|---|---|---|---|---|
-| Este modelo (podado) | no disponible (embeddings reducidos a 28.801 filas) | no disponible | de, en | Apache 2.0 | ONNX int8 |
-| `sentence-transformers/paraphrase-multilingual-MiniLM-L12-v2` | ~118 M | no disponible | mas de 50 | Apache 2.0 | safetensors, PyTorch |
-| `Xenova/paraphrase-multilingual-MiniLM-L12-v2` | ~118 M | no disponible | mas de 50 | Apache 2.0 | ONNX int8 (112,8 MB) |
+| `MiaMarmeladenbrot/paraphrase-multilingual-MiniLM-L12-v2-de` | ONNX int8 de 33,4 MB, vocabulario 28.823 | No disponible | de, en | Apache 2.0 | Version podada de este modelo |
+| `Xenova/paraphrase-multilingual-MiniLM-L12-v2` | ONNX int8 de 112,8 MB, tokenizador 16,3 MB | No disponible | Mas de 50 idiomas | Apache 2.0 | Export ONNX del que deriva esta copia |
+| `sentence-transformers/paraphrase-multilingual-MiniLM-L12-v2` | 250.002 tokens de vocabulario | No disponible | Mas de 50 idiomas | Apache 2.0 | Modelo base original |
 
-Frente al original de Sentence Transformers, esta version sacrifica cobertura linguistica (de mas de 50 idiomas a aleman e ingles) a cambio de un tercio del tamano en ONNX y una doceava parte del tokenizador. Frente a la exportacion de Xenova, mantiene la misma calidad para texto aleman con tokens conservados, pero descarta el resto de idiomas. Para aplicaciones multilingues reales conviene el original; para aleman en el navegador, esta version es la opcion mas ligera de las tres.
+El modelo podado reduce el peso aproximadamente en un 70 % respecto al export de Xenova y esta restringido a aleman e ingles.
 
 ## Limitaciones y advertencias
 
-- Solo debe usarse con texto aleman o ingles; con otros idiomas el vocabulario conservado es insuficiente y los embeddings pierden calidad.
-- Las palabras fuera del vocabulario conservado se dividen en piezas mas pequenas, de modo que no fallan, pero el vector resultante puede diferir del original.
-- No es un modelo generativo: no produce texto, no hace razonamiento, tool calling ni agentes.
-- Posible sesgo heredado del corpus original de Sentence Transformers y del corpus de 2seiten usado para seleccionar el vocabulario; no se documenta analisis de sesgos.
-- El riesgo de alucinacion no aplica a la tarea de embeddings, pero si la similitud coseno puede dar falsos positivos en textos cortos o ambiguos.
-- La licencia Apache 2.0 permite uso comercial, igual que el modelo original; conviene conservar el aviso de licencia.
-- El modelo se creo en noviembre de 2026 y tiene 236 descargas y 0 likes: validacion comunitaria practicamente nula, por lo que conviene evaluar su calidad en el dominio propio antes de produccion.
-- No hay garantia de mantenimiento ni de actualizaciones por parte del autor.
+- Vocabulario limitado a aleman e ingles: no debe usarse para otros idiomas de los que cubria el modelo multilingue original.
+- Las palabras fuera del vocabulario se dividen en subunidades conservadas, por lo que los vectores pueden diferir del original.
+- No es un modelo generativo: solo produce embeddings y no genera texto.
+- No se documenta la longitud maxima de contexto ni la dimension de embedding en la informacion proporcionada.
+- Riesgo de alucinacion no aplica a embeddings, pero la similitud semantica puede devolver empates o resultados engañosos en tareas sin margen de calibracion.
+- No hay datos de sesgo documentados ni evaluacion de calidad publicada por el autor.
+- El numero de descargas (139) y de likes (0) indica una adopcion baja; conviene validar en el caso de uso concreto.
+- La licencia Apache 2.0 permite uso comercial, siempre que se mantenga la atribucion y el aviso de licencia del modelo base y del export original.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/MiaMarmeladenbrot/paraphrase-multilingual-MiniLM-L12-v2-de
-- Modelo base (Sentence Transformers): https://huggingface.co/sentence-transformers/paraphrase-multilingual-MiniLM-L12-v2
-- Exportacion ONNX de referencia (Xenova): https://huggingface.co/Xenova/paraphrase-multilingual-MiniLM-L12-v2
-- Libreria transformers.js: https://huggingface.co/docs/transformers.js
+- Export ONNX de referencia: https://huggingface.co/Xenova/paraphrase-multilingual-MiniLM-L12-v2
+- Modelo base: https://huggingface.co/sentence-transformers/paraphrase-multilingual-MiniLM-L12-v2
+- Licencia: https://huggingface.co/MiaMarmeladenbrot/paraphrase-multilingual-MiniLM-L12-v2-de/blob/main/LICENSE

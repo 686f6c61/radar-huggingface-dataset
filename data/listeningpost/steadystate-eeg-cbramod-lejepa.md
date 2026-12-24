@@ -2,93 +2,94 @@
 
 ## Resumen
 
-SteadyState EEG CBraMod-LeJEPA es un artefacto de investigación publicado por Listening Post que adapta el codificador de EEG `braindecode/cbramod-pretrained` mediante un objetivo LeJEPA (auto-supervisión con predicción en el espacio latente) para tareas de clasificación de sueño (sleep staging) sobre el conjunto de datos Sleep-EDF. No es un modelo de lenguaje ni un clasificador aislado: es un paquete de referencia (encoder adaptado más bundle de cabecera de clasificación y calibración conforme) diseñado para adaptar un codificador EEG congelado a un nuevo sujeto en CPU en menos de un segundo, con una compuerta que rechaza la adaptación si empeora alguna clase.
+SteadyState es un artefacto de investigación de Listening Post que adapta un codificador fundacional de EEG congelado (el CBraMod de `braindecode/cbramod-pretrained`, en su variante LeJEPA) a un nuevo sujeto en CPU y en segundos, y se niega a aplicar la adaptación si empeora cualquier clase. Este repositorio concreto contiene los pesos del codificador adaptado con LeJEPA (`encoder.safetensors`, 19,72 MB), con licencia BSD-3-Clause y derivados de una cohorte de referencia de 447 sujetos de EEG sin etiquetar (OpenNeuro CC0 y CinC 2018), junto con un bundle de staging de sueño entrenado sobre 75 sujetos y 192.620 ventanas de 30 s de Sleep-EDF (0,17 MB).
 
-El problema que aborda es el de la personalización por sujeto en señales biomédicas: un probe ingenuo por sujeto tiende a degradar las clases raras (por ejemplo, la fase N1 del sueño o una crisis epiléptica). SteadyState ajusta una corrección por sujeto, la evalúa clase a clase sobre una porción posterior de los datos del propio sujeto y solo la aplica si supera la compuerta; además incorpora control conformal online para detectar deriva. El repositorio incluye `encoder.safetensors` (19,72 MB) y el bundle `sleep-edf-staging/` (0,17 MB) con cabecera poblacional, estadísticas de normalización, matriz de anclaje y cuantiles de no conformidad por clase.
+El problema que resuelve es la pérdida de clases raras en la adaptación por sujeto: una sonda ingenua por sujeto suele degradar primero la clase poco frecuente (una crisis, una fase de sueño). Aquí la corrección se ajusta, se evalúa clase por clase sobre un tramo posterior de los propios datos del sujeto y solo entonces puede sustituir a la cabeza poblacional, con control conformal online para detectar deriva. Es relevante porque propone un patrón de adaptación con contrato de seguridad (fichas de metadatos, digest SHA-256, rechazo en fallo) aplicable a biosensores sin reentrenamiento en GPU.
 
-Es relevante ahora porque propone un patrón reproducible de adaptación personalizada con calibración estadística explícita y fallo cerrado (carga que lanza `Refused` ante tensores ausentes, formas incorrectas o valores no finitos), orientado a investigación retrospectiva sobre datos públicos y no a uso clínico.
+El modelo es un clasificador de referencia (sleep staging con clases Wake, N1, N2, N3 y REM) que consume embeddings de 200 dimensiones generados por el codificador congelado; no es un dispositivo médico ni está validado clínicamente.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Codificador EEG CBraMod adaptado con objetivo LeJEPA (auto-supervisión latente); cabecera lineal poblacional M0 más parche anclado por sujeto |
-| Parametros totales | No disponible (pesos del encoder: 19,72 MB en safetensors; bundle de tarea: 0,17 MB) |
-| Parametros activos | No aplica (no es MoE) |
-| Longitud de contexto | No disponible (ventanas de 30 s para sleep staging; dimensión de embedding D = 200 para CBraMod) |
-| Tipos de cuantizacion | No disponible (pesos en safetensors de precisión nativa; no se documentan cuantizaciones) |
-| Idiomas soportados | No disponible (modelo de señales EEG, no de texto) |
-| Licencia | BSD-3-Clause |
-| Formato de pesos | safetensors (`encoder.safetensors`, `sleep-edf-staging/model.safetensors`) más `config.json` |
+| Arquitectura | Encoder de EEG CBraMod adaptado con LeJEPA (frozen) + cabeza lineal/Mahalanobis por tarea (`m0_weight` `[C, D]`, `m0_bias` `[C]`, `c_anchor` `[D, D]`) |
+| Parametros totales | No disponible (tamaño en disco: 19,72 MB el encoder y 0,17 MB el bundle de sleep staging) |
+| Parametros activos | No disponible (no es MoE) |
+| Longitud de contexto | No disponible (ventanas de 30 s para sleep staging; pooling final de dimensión D = 200 o 768 para universal-brain) |
+| Tipos de cuantizacion | No disponible (safetensors en coma flotante; no se documentan cuantizaciones alternativas) |
+| Idiomas soportados | No disponible (señal de EEG, no texto) |
+| Licencia | BSD-3-Clause en el encoder, coherente con el upstream; el campo `license` del Hub figura como `other` con `license_name: mitnc-1.0` |
+| Formato de pesos | safetensors (`encoder.safetensors`, `sleep-edf-staging/model.safetensors` y `config.json`) |
 
 ## Arquitectura y entrenamiento
 
-El encoder parte de `braindecode/cbramod-pretrained` y se adapta con un objetivo LeJEPA sobre 447 sujetos de EEG sin etiquetar procedentes de OpenNeuro (CC0) y CinC 2018. El encoder se mantiene congelado durante el uso: el método no reentrena el codificador por sujeto, sino que ajusta una cabecera lineal (M0) sobre la cohorte de referencia y, para un sujeto nuevo, un parche anclado hacia la matriz de segundo momento encogida de la cohorte (`c_anchor`, de forma `[D, D]`).
+La arquitectura combina un codificador fundacional de EEG, `braindecode/cbramod-pretrained`, adaptado mediante LeJEPA (Joint-Embedding Predictive Architecture sobre el espacio latente) y entregado congelado. Los embeddings finales (pooled, de dimensión D = 200, o 768 en universal-brain) se estandarizan con `(h - ref_mean) / ref_std` y se clasifican con una cabeza poblacional ajustada sobre toda la cohorte de referencia. El paquete añade una matriz de segundo momento encogida (`c_anchor`) hacia la que se contrae el parche de adaptación por sujeto, y resúmenes cuantilares out-of-fold de 250 puntuaciones de no conformidad por clase (`mondrian_warm_scores_<class>`), calculados agrupando sujetos en cinco grupos y puntuando cada grupo con una cabeza ajustada sobre los otros cuatro.
 
-El bundle de sleep staging se construyó sobre 75 sujetos de Sleep-EDF con 192.620 ventanas de 30 s y cinco clases (`Wake`, `N1`, `N2`, `N3`, `REM`), marcando `N1` como clase crítica. La normalización previa aplica `(h - ref_mean) / ref_std` porque las salidas crudas del encoder contienen dimensiones constantes de gran magnitud que dominarían la normalización. La calibración usa puntuaciones de no conformidad fuera de pliegue (`mondrian_warm_scores_<class>`, 250 valores por clase) obtenidas con validación cruzada de cinco grupos por sujeto, lo que permite arrancar el controlador conformal condicional por clase sin abstenerse por defecto en clases raras. La carga es de fallo cerrado.
+El entrenamiento del encoder LeJEPA usó 447 sujetos de EEG sin etiquetas (OpenNeuro CC0 y CinC 2018). La cabeza de sleep staging se ajustó sobre 75 sujetos y 192.620 ventanas de 30 s de Sleep-EDF. El flujo de inferencia incluye adaptación por sujeto con certificación sobre un tramo posterior, guardia conformal Mondrian (condicional por clase) y una carga que falla de forma cerrada (tensor ausente, forma errónea, valor no finito o esquema desconocido lanzan `Refused`). No se documenta RLHF/DPO ni datos de texto.
 
 ## Capacidades
 
-- Clasificación de fases del sueño en cinco clases (`Wake`, `N1`, `N2`, `N3`, `REM`) a partir de embeddings de EEG en ventanas de 30 s.
-- Adaptación personalizada por sujeto en CPU en menos de un segundo, con compuerta que rechaza el parche si degrada cualquier clase.
-- Control conformal online condicional por clase (Mondrian) para detectar deriva en el flujo de datos.
-- Extracción de embeddings EEG mediante `steadystate.encoders.embed_eeg` con `encoder='cbramod' | 'cbramod-lejepa' | 'labram'`.
-- Carga segura de parches con `steadystate.read_patch()`, que rechaza parches que no superaron su compuerta.
-- No soporta tool calling, agentes, generación de texto ni capacidades multilingües: es un modelo de señales biomédicas.
+- Clasificación de fases de sueño (Wake, N1 como clase crítica, N2, N3, REM) a partir de embeddings de EEG de ventanas de 30 s.
+- Adaptación por sujeto en CPU en segundos con validación por clase y rechazo si la adaptación degrada alguna clase.
+- Control conformal online condicional por clase (Mondrian) para monitorizar deriva sobre la transmisión de datos.
+- Extracción de embeddings con `steadystate.encoders.embed_eeg` para los codificadores `cbramod`, `cbramod-lejepa` y `labram`.
+- Verificación de procedencia y de contrato de seguridad en los parches (`steadystate.read_patch`), con flag de certificación, id de codificador, esquema, formas y digest SHA-256.
+- Soporte de múltiples tareas en la colección (seizure detection y sleep staging; en este repo, sleep staging).
+- No dispone de generación de texto, visión, audio ni tool calling.
 
 ## Casos de uso
 
-- Investigación en clasificación de sueño: usar el bundle `sleep-edf-staging` como línea base reproducible sobre Sleep-EDF y comparar métodos de adaptación por sujeto con la misma partición y métricas.
-- Personalización rápida en entornos sin GPU: adaptar el codificador congelado a un sujeto nuevo en CPU en menos de un segundo, útil en laboratorios con estaciones de trabajo modestas.
-- Monitorización con detección de deriva: el controlador conformal online permite marcar ventanas o sujetos donde la distribución de embeddings se aleja de la cohorte de referencia.
-- Validación de pipelines de EEG: comprobar que la extracción de embeddings (muestreo, ventaneo, pooling) coincide con la configuración fijada en `config.json` antes de integrar un modelo en un estudio.
-- Estudio de clases raras: el esquema de calibración condicional por clase con cuantiles fuera de pliegue sirve de plantilla para tareas con desbalance severo, como N1 en sueño o crisis en CHB-MIT.
-- Docencia y reproducción metodológica: el repositorio de código (Apache-2.0) y el Space interactivo permiten reproducir el flujo completo de ajuste, certificación y compuerta sobre flujos grabados.
-- Integración en investigación clínica retrospectiva: análisis offline de cohortes públicas con trazabilidad de licencias (BSD-3-Clause para pesos, Apache-2.0 para código).
+- Monitorización de sueño en cohortes nuevas: un hospital que recibe señales de un equipo de EEG puede usar el bundle de Sleep-EDF como referencia y adaptarlo por paciente en CPU, evitando reentrenar el encoder congelado.
+- Investigación en la conservación de clases raras: sirve para estudiar y auditar métodos de adaptación donde la clase crítica (N1) debe certificarse antes de sustituir a la cabeza poblacional.
+- Detección de deriva en streaming de biosensores: el guardia conformal Mondrian permite marcar episodios donde la distribución del sujeto cambia respecto a la cohorte de referencia.
+- Integración en pipelines de datos retrospectivos: los embeddings de 200 dimensiones se extraen offline y se alimentan a la cabeza, lo que permite reprocesar cohortes públicas como Sleep-EDF sin GPU.
+- Prototipado de investigación clínica no regulatoria: validar una tubería de adaptación por sujeto con certificación clase a clase antes de escalar a ensayos más amplios.
+- Educación y reproducibilidad: el repo incluye un Space interactivo de replay sobre flujos grabados y un script `scripts/01_extract_embeddings.py` para reproducir los experimentos.
+- Auditoría de seguridad de modelo: los mecanismos de carga fallida (`Refused`) y los digests SHA-256 sirven como ejemplo de contrato de sellado de artefactos en aplicaciones sensibles.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la información disponible. La model card menciona resultados piloto del método medidos leave-one-subject-out con intervalos de bootstrap pareado al 95 % sobre sujetos, pero los valores numéricos no aparecen en la información proporcionada y remiten al `README.md` del repositorio de código.
+No se han publicado resultados numéricos de benchmarks completos en la información disponible. La model card menciona únicamente que los resultados del piloto se midieron con validación leave-one-subject-out e intervalos de bootstrap pareado al 95 %, pero la tabla de resultados se corta en el texto proporcionado; por tanto, no se reproducen cifras.
 
 ## Requisitos de hardware
 
-- Inferencia en CPU: el ajuste por sujeto se completa en menos de un segundo en CPU según la model card; el encoder pesa 19,72 MB y el bundle 0,17 MB.
-- VRAM estimada: no disponible; el flujo documentado es de CPU y no requiere GPU.
-- GPU recomendadas: no disponibles; cualquier GPU con soporte de PyTorch podría acelerar la extracción de embeddings, pero no se documenta.
-- Cabe en GPU de consumo: sí, por tamaño de pesos (decenas de MB), aunque no hay cifras de latencia en GPU.
-- Opciones de despliegue: paquete `listeningpost-steadystate` (`pip install listeningpost-steadystate`, con extra `[biosignal]` para extracción de embeddings), script `scripts/01_extract_embeddings.py` y Space interactivo `sethington/steadystate`. No se documenta soporte para vLLM, llama.cpp, Ollama ni TGI, que no aplican a este tipo de modelo.
-- Latencia y throughput: adaptación por sujeto en menos de un segundo en CPU; no se publican cifras de throughput de extracción de embeddings.
+- Inferencia con el bundle de sleep staging: no se reporta VRAM; el bundle ocupa 0,17 MB y la cabeza es una multiplicación de matrices `[C, D]` sobre embeddings, ejecutable en CPU.
+- Extracción de embeddings con el encoder: exige el codificador CBraMod-LeJEPA (19,72 MB en disco); no se documenta la memoria activa, aunque el tamaño del peso indica que cabe en GPU de consumo.
+- GPU recomendadas: no disponibles. Las pruebas de la metodología son explícitamente «CPU fit in seconds».
+- Despliegue: paquete `listeningpost-steadystate` (con extra `[biosignal]`), script `scripts/01_extract_embeddings.py`, Space interactivo de replay y `steadystate.read_patch()` para cargar parches. No se documentan integraciones con vLLM, llama.cpp, Ollama ni TGI porque no es un modelo de lenguaje.
+- Latencia y throughput: no disponibles.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto / ventana | Tarea | Licencia | Disponibilidad |
+| Modelo | Codificador base | Tarea | Contexto | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| SteadyState EEG CBraMod-LeJEPA (sleep) | No disponible (encoder 19,72 MB) | Ventanas de 30 s, D = 200 | Sleep staging con adaptación por sujeto | BSD-3-Clause | Hugging Face, código Apache-2.0 |
-| SteadyState EEG CBraMod | No disponible | No disponible | Paquete de referencia CBraMod | BSD-3-Clause | Hugging Face |
-| SteadyState EEG LaBraM | No disponible | No disponible | Paquete de referencia LaBraM | BSD-3-Clause | Hugging Face |
-| SteadyState EEG universal-brain | No disponible (D = 768) | No disponible | Paquete de referencia universal-brain | CC-BY-NC-4.0 | Hugging Face |
-| `braindecode/cbramod-pretrained` | No disponible | No disponible | Codificador EEG base | BSD-3-Clause | Hugging Face / braindecode |
-
-La comparativa se limita a la familia SteadyState y al codificador base, porque la información disponible no incluye cifras de rendimiento de alternativas externas.
+| CBraMod-LeJEPA (este repo) | CBraMod adaptado con LeJEPA | Sleep staging | Ventanas de 30 s | BSD-3-Clause (encoder), `mitnc-1.0` en el Hub | Hugging Face `listeningpost/steadystate-eeg-cbramod-lejepa` |
+| SteadyState CBraMod | CBraMod sin JEPA | Tarea de referencia (crisis/sueño) | Ventanas de 30 s | BSD-3-Clause | Hugging Face `listeningpost/steadystate-eeg-cbramod` |
+| SteadyState LaBraM | LaBraM | Tarea de referencia | Ventanas de 30 s | BSD-3-Clause | Hugging Face `listeningpost/steadystate-eeg-labram` |
+| SteadyState universal-brain | universal-brain-base | Tarea de referencia | Ventanas de 30 s | CC-BY-NC-4.0 | Hugging Face `listeningpost/steadystate-eeg-universal-brain` |
+| `braindecode/cbramod-pretrained` | CBraMod | Representación fundacional | No disponible | No disponible en esta ficha | Hugging Face (modelo base) |
 
 ## Limitaciones y advertencias
 
-- Artefacto de investigación, no dispositivo médico: no está aprobado para uso clínico y los resultados son retrospectivos sobre datos públicos.
-- La cabecera poblacional M0 está ajustada sobre toda la cohorte de referencia, incluidos los sujetos de CHB-MIT y Sleep-EDF; evaluarla sobre esos sujetos es in-sample y sobreestima el rendimiento. Los números válidos son los medidos leave-one-subject-out con reajuste.
-- No es un clasificador autónomo: su valor está en el parche por sujeto y en la compuerta que decide si aplicarlo; algunos sujetos nunca superan la compuerta y conservan la cabecera poblacional.
-- Dependencia estricta del encoder: el bundle exige embeddings del codificador exacto indicado en `config.json`, con el mismo pooling, ventaneo y frecuencia de muestreo; el config fija el id del encoder y un digest de sus pesos.
-- Riesgo de deriva y de calibración: el control conformal mitiga la deriva, pero no garantiza cobertura si el sujeto o el montaje difieren sustancialmente de la cohorte de referencia.
-- Sesgos: la cohorte de referencia (447 sujetos sin etiquetar; 75 sujetos de Sleep-EDF) no se describe por edad, sexo, patología ni dispositivo de registro, por lo que no se puede evaluar su representatividad.
-- Licencia BSD-3-Clause en pesos y Apache-2.0 en código: permisivas para uso comercial, pero el aviso de no dispositivo médico limita su uso en productos sanitarios.
-- No hay información sobre cuantizaciones, idiomas ni pipeline de Hugging Face; el repositorio aparece con 0 descargas y 0 likes en el momento de la consulta.
+- Artefacto de investigación, no dispositivo médico: no está autorizado para uso clínico. Resultados retrospectivos sobre datasets públicos.
+- La cabeza poblacional se ajustó sobre toda la cohorte de referencia, incluidos los sujetos evaluados; puntuarla sobre sujetos de CHB-MIT o Sleep-EDF es in-sample y sobreestima el rendimiento. Las cifras del piloto se obtuvieron leave-one-subject-out, no con estos ficheros.
+- El bundle es una referencia para adaptación, no un clasificador independiente; el valor del método reside en el parche por sujeto y en la compuerta que decide si aplicarlo.
+- Debe usarse exactamente el codificador indicado en cada carpeta, con el mismo pooling, ventaneo y frecuencia de muestreo; el `config.json` fija el id y el digest de los pesos.
+- Algunos sujetos nunca superan la compuerta y conservan la cabeza poblacional; es un comportamiento intencionado.
+- La licencia aparece con discrepancia: la model card declara BSD-3-Clause para el encoder, pero los metadatos del Hub indican `license: other` con `license_name: mitnc-1.0`; conviene revisar `LICENSE` antes de uso comercial.
+- Riesgo de alucinación no aplicable (no genera texto), pero sí de falsos positivos/negativos al clasificar fases de sueño con un modelo no validado clínicamente.
+- No se documentan sesgos conocidos, idiomas ni cobertura geográfica de los datos de entrenamiento; los datasets (Sleep-EDF, CHB-MIT, CinC 2018, OpenNeuro) proceden de cohortes limitadas.
+- La verificación de procedencia de parches es un contrato de seguridad con metadatos y SHA-256, no resistencia criptográfica frente a manipulación; los ficheros no están firmados.
 
 ## Enlaces
 
-- Modelo en Hugging Face: https://huggingface.co/listeningpost/steadystate-eeg-cbramod-lejepa
+- Hugging Face: https://huggingface.co/listeningpost/steadystate-eeg-cbramod-lejepa
+- Colección SteadyState: https://huggingface.co/collections/listeningpost/steadystate-6b21790fd4a8efac09ec80f8
 - CBraMod SteadyState: https://huggingface.co/listeningpost/steadystate-eeg-cbramod
 - LaBraM SteadyState: https://huggingface.co/listeningpost/steadystate-eeg-labram
 - universal-brain SteadyState: https://huggingface.co/listeningpost/steadystate-eeg-universal-brain
-- Colección SteadyState: https://huggingface.co/collections/listeningpost/steadystate-6b21790fd4a8efac09ec80f8
-- Space interactivo: https://huggingface.co/spaces/sethington/steadystate
-- Código (Apache-2.0): https://github.com/ListeningPost/steadystate
 - Modelo base: https://huggingface.co/braindecode/cbramod-pretrained
+- Código fuente (Apache-2.0): https://github.com/ListeningPost/steadystate
+- Space interactivo de replay: https://huggingface.co/spaces/sethington/steadystate
+- Datasets citados: CHB-MIT y Sleep-EDF (no se proporcionan URLs completas)
+- Papel o blog del método: no disponible en la información proporcionada

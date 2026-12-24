@@ -2,88 +2,115 @@
 
 ## Resumen
 
-DeepRiver Flash Server no es un modelo fundacional nuevo, sino un motor de inferencia local desarrollado por BlackRiver AI para ejecutar el checkpoint completo DeepSeek V4.1 Flash 1214 (un MoE de DeepSeek con 384 expertos por capa y 40 capas) sobre una unica maquina AMD Strix Halo con 128 GB de memoria unificada. El repositorio de Hugging Face actua como punto de distribucion del motor y su documentacion, no como alojamiento de pesos: los pesos, tokenizer, plantilla de chat y el drafter DSpark pertenecen a DeepSeek.
+DeepRiver Flash Server v0.5.0 es un motor de inferencia local desarrollado por BlackRiver AI, no un modelo de pesos propio. Su funcion es ejecutar el checkpoint completo DeepSeek V4.1 Flash 1214 —todos los 384 expertos en las 40 capas, con una ventana de contexto de 1.048.576 tokens y una tabla Engram respaldada por SSD de 103 GiB— sobre una unica maquina AMD Strix Halo con 128 GB de memoria unificada. El repositorio de Hugging Face no aloja pesos ni adaptadores: solo contiene el motor, el empaquetado y las herramientas operativas.
 
-La propuesta tecnica es relevante porque el checkpoint ocupa 232 GiB (249 GB) en siete shards GGUF, con un backbone de 128,89 GiB (123,00 GiB en tensores de expertos enrutados) y una tabla Engram de 103,00 GiB, cifras que exceden la memoria de la maquina objetivo. DeepRiver resuelve el problema tratando el checkpoint como una jerarquia de almacenamiento y computo: pesos densos residentes en dispositivo, embeddings mapeados en host de solo lectura, expertos enrutados en streaming desde NVMe con cache acotada, tabla Engram respaldada en SSD y cache de prompt en RAM y disco.
+El problema que resuelve es de capacidad: el checkpoint pesa 232 GiB (249 GB) en siete shards GGUF, con un backbone de 128,89 GiB (123,00 GiB de tensores expert by routed) mas 103,00 GiB adicionales de tabla Engram. DeepRiver trata el checkpoint como una jerarquia de almacenamiento y computo, combinando streaming de expertos desde NVMe con cache acotada, tabla Engram en SSD, decodificacion especulativa DSpark y rutas nativas MXFP4/MXFP8.
 
-El motor declara soporte para ROCm 7.15 sobre gfx1151, rutas nativas MXFP4/MXFP8, decodificacion especulativa DSpark con profundidad adaptativa y API HTTP compatible con OpenAI y Anthropic en el puerto 8091. La version documentada es v0.4.1 y la licencia del repositorio es MIT.
+Es relevante ahora porque demuestra inferencia viable de un modelo de mezcla de expertos de gran tamano sobre hardware de consumidor/prosumer (gfx1151, ROCm 7.15), con resultados reportados por el autor de 32,4 tok/s en modo Flash, 25,6 tok/s en modo Turbo (experimental) y 10,7 tok/s en modo Native.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Motor de inferencia para un transformer MoE (DeepSeek V4.1 Flash 1214); 40 capas, 384 expertos por capa |
-| Parametros totales | No disponible (no se publica el recuento de parametros; se indica que el backbone pesa 128,89 GiB y los expertos enrutados 123,00 GiB) |
-| Parametros activos | No disponible |
+| Arquitectura | Mezcla de expertos (MoE) del checkpoint DeepSeek V4.1 Flash 1214; motor de inferencia DeepRiver sobre Gufo |
+| Parametros totales | No disponible (peso en disco de 232 GiB / 249 GB en 7 shards GGUF; backbone de 128,89 GiB) |
+| Parametros activos | No disponible; 384 expertos por capa, 40 capas, enrutados por cargado/esparso |
 | Longitud de contexto | 1.048.576 tokens |
-| Tipos de cuantizacion | GGUF con IQ4_NL (tabla Engram de 103 GiB) e IQ2_XS (drafter DSpark); ruta nativa MXFP4 (expertos enrutados, 268,95 GiB) y MXFP8 (proyecciones densas, tabla Engram externa de 202,8 GB); embeddings y head en BF16; routers en F32 |
-| Idiomas soportados | Ingles (segun la model card y los metadatos del repositorio) |
-| Licencia | MIT (repositorio del motor; los pesos subyacentes son de DeepSeek) |
-| Formato de pesos | GGUF en siete shards (232 GiB / 249 GB en disco); el repositorio no aloja pesos |
+| Tipos de cuantizacion | GGUF (incluye IQ4_NL, IQ2_XS); ruta nativa MXFP4 (expertos) y MXFP8 (proyecciones densas); BF16 en embeddings/head; F32 en routers |
+| Idiomas soportados | Ingles (en) |
+| Licencia | MIT (para el motor); la licencia de los pesos del checkpoint depende de DeepSeek |
+| Formato de pesos | GGUF (7 shards) y ruta nativa MXFP4/MXFP8; el repositorio no aloja pesos |
+| Version | v0.5.0 |
+| Hardware objetivo | AMD Strix Halo, gfx1151, ROCm 7.15, 128 GB de memoria unificada |
+| Pipeline | text-generation |
+| Tamano del repositorio | 0.0 GB (solo motor y documentacion) |
 
 ## Arquitectura y entrenamiento
 
-DeepRiver es una capa de integracion de produccion alrededor del proyecto upstream Gufo: un motor fijado y parcheado con rutas de kernel nativas MXFP4/MXFP8, politica de streaming y cache, herramientas de cuantizacion y validacion operativa. El modelo subyacente es un transformer de mezcla de expertos con 40 capas y 384 expertos por capa, todos preservados sin poda, fusion ni aproximacion. La capa de servicio expone una API HTTP compatible con OpenAI y Anthropic en el puerto 8091, e incluye planificador, cache de prompt, streaming SSE, soporte de herramientas, vision, tokenizer y muestreo.
+DeepRiver no entrena ningun modelo: la arquitectura, los pesos, el tokenizador, la plantilla de chat y el drafter DSpark pertenecen a DeepSeek. DeepRiver es la integracion de produccion de BlackRiver AI alrededor de Gufo, con rutas de kernel nativas MXFP4/MXFP8, politicas de streaming y cache, herramientas de cuantizacion y validacion operativa.
 
-El mecanismo central es el streaming de expertos desde SSD con cache acotada en GPU (aproximadamente 88-98 GiB segun perfil), con expulsion LRU por clase de frecuencia, reloj y proteccion por capa, lecturas directas alineadas a 1 MiB con rafagas de 512 KiB en workers paralelos, prefetch de la siguiente capa predicho por el router y streaming por olas de sub-expertos (las filas gate/up se lanzan segun llegan y las filas down cuando llega la segunda pieza). La tabla Engram de 103,00 GiB nunca es residente: cada token hashea sus n-gramas en 48 filas de 256 valores, que se leen con lecturas posicionadas y se descomprimen en host.
+El checkpoint de DeepSeek V4.1 Flash 1214 ocupa 232 GiB en siete shards GGUF. El backbone es de 128,89 GiB, de los cuales 123,00 GiB corresponden a tensores expertos enrutados, y la tabla Engram suma 103,00 GiB. El motor reparte el estado en clases de almacenamiento: pesos densos, expertos compartidos, routers, atencion, puertas Engram, KV comprimido en FP4, workspace de prefill, drafter DSpark y proyector de vision residen en dispositivo; los embeddings de tokens y las filas de puertas Engram se mapean en host; los expertos gate/up/down de las 40 capas se transmiten desde NVMe con una cache accesible por GPU de aproximadamente 88-98 GiB segun perfil; y la tabla Engram (IQ4_NL de 103 GiB o MXFP8 externa de 202,8 GB) vive en SSD.
 
-La decodificacion especulativa DSpark usa un drafter de tres etapas que propone hasta cinco tokens a partir del flujo residual del objetivo, verificados en una sola pasada; DeepRiver anade profundidad de borrador adaptativa basada en confianza aprendida, margen de logits top-1/top-2 y residencia en cache de expertos, con la salida greedy inalterada por la politica de ancho de borrador. La cache de prompt almacena checkpoints de estado del decodificador (KV, historial Engram, anillo de replay) en 4 GiB de RAM y hasta 32 GiB en disco. No se proporcionan datos sobre volumen de tokens de entrenamiento, composicion del dataset ni si el modelo base recibio RLHF o DPO.
+Cuatro mecanismos habilitan la ejecucion en 128 GB: streaming de expertos con cache acotada y eviction LRU por frecuencia de uso, lecturas directas alineadas de 1 MiB (rafagas de 512 KiB), prefetch predictivo por router de la siguiente capa y streaming por oleadas de sub-expertos (filas gate/up se lanzan al llegar, filas down cuando llega la pieza 2); tabla Engram en SSD con hash de 4-gramos a 48 filas de 256 valores por token, leidas con positioned reads y dequantizadas en host; decodificacion especulativa DSpark en tres etapas que propone hasta cinco tokens desde el stream residual del objetivo y los verifica en una pasada, con profundidad adaptativa basada en confianza aprendida, margen top-1/top-2 y residencia en cache de expertos; y una ruta nativa sin perdida (MXFP4 de 268,95 GiB para expertos enrutados, MXFP8 para proyecciones densas). Se dispone tambien de cache de prompt con checkpoints de estado del decodificador (KV, historial Engram, replay ring), 4 GiB en RAM y hasta 32 GiB en disco, para que una conversacion de agente solo re-prefill del sufijo nuevo.
 
 ## Capacidades
 
-- Generacion de texto con contexto largo de hasta 1.048.576 tokens.
-- Razonamiento y conversacion multi-turno con re-prefill solo del sufijo nuevo gracias a la cache de prompt en RAM y disco.
-- Soporte de tool calling y function calling a traves de la API compatible con OpenAI y Anthropic.
-- Capacidades de vision mediante el proyector de vision incluido en la clase de almacenamiento residente en dispositivo.
-- Decodificacion especulativa DSpark con verificacion en una pasada y profundidad de borrador adaptativa.
-- Ejecucion local en hardware AMD Strix Halo (gfx1151) con ROCm 7.15.
-- Streaming SSE para respuestas incrementales.
-- Soporte de LoRA (segun las etiquetas del repositorio).
-- Capacidad multilingue limitada al ingles segun los metadatos declarados.
+- Generacion de texto autoregresiva con ventana de 1.048.576 tokens.
+- Razonamiento de multiples pasos sobre contexto largo con cache de prompt persistente.
+- Mezcla de expertos con enrutamiento a 384 expertos por capa en 40 capas, todos preservados sin poda ni fusion.
+- Servidor HTTP compatible con las APIs de OpenAI y Anthropic en el puerto 8091, con SSE en streaming.
+- Soporte de herramientas (tools) y vision, segun la descripcion de la capa de servicio Gufo (se menciona tokenizador, sampling y proyector de vision).
+- LoRA, segun las etiquetas del repositorio.
+- Decodificacion especulativa con drafter DSpark de tres etapas y hasta 5 tokens propuestos; la salida greedy no cambia con la politica de ancho de draft.
+- Soporte de cuantizacion y herramientas de cuantizacion para el formato GGUF y ruta nativa MXFP4/MXFP8.
+- Idiomas: ingles unicamente.
+- No se indica soporte de audio ni de etiquetas think en la informacion disponible.
 
 ## Casos de uso
 
-- Asistentes de codigo con repositorios completos: el contexto de 1.048.576 tokens permite cargar arboles de proyecto extensos y mantener conversaciones largas sin truncar, con la cache de prompt evitando re-prefill completo en cada turno.
-- Agentes autonomos multi-paso: el soporte de tool calling y la API compatible con OpenAI y Anthropic facilitan integrar el motor en frameworks de agentes existentes sin adaptadores personalizados.
-- Analisis de documentos extensos en local: informes, contratos o expedientes de cientos de miles de tokens pueden procesarse en una maquina de escritorio con 128 GB de memoria unificada, sin enviar datos a la nube.
-- Investigacion sobre inferencia de MoE en hardware consumer: el motor sirve como banco de pruebas para tecnicas de streaming de expertos, prefetch predicho por router y decodificacion especulativa sobre gfx1151.
-- Despliegue de un asistente con vision en entorno de escritorio: el proyector de vision residente permite tareas de descripcion de imagenes y extraccion de informacion de capturas o documentos escaneados.
-- Servicio de generacion de texto compatible con clientes existentes: al exponer endpoints OpenAI y Anthropic en el puerto 8091, herramientas ya integradas pueden apuntar al motor local cambiando solo la URL base.
-- Evaluacion de cuantizaciones GGUF frente a rutas nativas MXFP4/MXFP8: el repositorio incluye herramientas de cuantizacion y presupuesto de memoria para comparar perfiles de calidad y rendimiento.
+- Atencion al cliente automatizada: conversaciones multi-turno con re-prefill acotado gracias a la cache de prompt (4 GiB en RAM y hasta 32 GiB en disco) y a la ventana de 1.048.576 tokens, que permite mantener historicos largos sin reenviar el contexto completo.
+- Analisis de documentos extensos en local: procesar codigos de gran volumen usando la ventana de 1M tokens y la tabla Engram en SSD, sin salida a servicios en la nube.
+- Agentes de multiples pasos: la API compatible con OpenAI y Anthropic, el soporte de herramientas y la cache de estado del decodificador facilitan bucles de razonamiento y llamadas a herramientas con contexto reutilizado.
+- Despliegue en estacion de trabajo con GPU AMD: ejecutar un checkpoint que excede la memoria del equipo mediante streaming de expertos desde NVMe a traves de ROCm 7.15 sobre gfx1151, con tools de presupuesto de memoria (preflight.py, memory_budget.py).
+- Evaluacion e investigacion en contexto largo: experimentar con prompts cercanos a 1M tokens usando checkpoints reutilizables y la politica de eviction de la cache de expertos.
+- Prototipado de pipelines de generacion con herramientas: integrar el servidor :8091 en entornos locales que hablen el protocolo de OpenAI o Anthropic, con decodificacion especulativa para reducir latencia.
+- Pruebas comparativas de cuantizacion: alternar perfiles GGUF (IQ4_NL, IQ2_XS) y la ruta nativa MXFP4/MXFP8 para medir el compromiso entre 32,4 tok/s (Flash), 25,6 tok/s (Turbo, experimental) y 10,7 tok/s (Native).
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible. La model card unicamente reporta cifras de velocidad de generacion en una maquina Strix Halo de 128 GB: 30,8 tok/s en perfil Flash, 23,3 tok/s en perfil Turbo (experimental) y 10,4 tok/s en perfil Native.
+No se han publicado resultados de benchmarks estandar (MMLU, HumanEval, GSM8K, etc.) en la informacion disponible. Los unicos datos de rendimiento proporcionados por el autor son de velocidad de inferencia en Strix Halo con 128 GB:
+
+| Modo | Velocidad reportada |
+|---|---|
+| Flash | 32,4 tok/s |
+| Turbo (experimental) | 25,6 tok/s |
+| Native | 10,7 tok/s |
 
 ## Requisitos de hardware
 
-- Memoria: maquina AMD Strix Halo con 128 GB de memoria unificada; el checkpoint completo ocupa 232 GiB (249 GB) en disco y requiere almacenamiento NVMe para el streaming de expertos.
-- GPU: gfx1151 con ROCm 7.15. No se documentan requisitos para A100, H100 ni RTX 4090, y el motor esta orientado especificamente a Strix Halo.
-- Cache de expertos en GPU: aproximadamente 88-98 GiB segun perfil, con presupuesto calculado por `tools/preflight.py` y `tools/memory_budget.py`.
-- Almacenamiento: siete shards GGUF de 232 GiB mas la tabla Engram en SSD (103 GiB en IQ4_NL o 202,8 GB en MXFP8 externa); cache de prompt de hasta 32 GiB en disco.
-- Despliegue: motor propio DeepRiver Flash Server v0.4.1 con API HTTP en el puerto 8091; no se mencionan vLLM, llama.cpp, Ollama ni TGI como opciones de despliegue de este motor.
-- Rendimiento: 30,8 tok/s (Flash), 23,3 tok/s (Turbo, experimental) y 10,4 tok/s (Native) en la configuracion de referencia.
+- Memoria unificada objetivo: 128 GB (AMD Strix Halo, gfx1151).
+- Backbone en dispositivo: 128,89 GiB, con 123,00 GiB de tensores expertos enrutados en streaming; el checkpoint completo ocupa 232 GiB / 249 GB en 7 shards GGUF.
+- Tabla Engram: 103,00 GiB (IQ4_NL) en SSD o 202,8 GB (MXFP8 externa) en perfiles nativos.
+- Cache de expertos en GPU: aproximadamente 88-98 GiB segun perfil.
+- Cache de prompt: 4 GiB en RAM y hasta 32 GiB en disco.
+- GPU recomendadas: AMD Strix Halo (gfx1151) con ROCm 7.15; no se indican A100, H100 ni RTX 4090 en la documentacion disponible.
+- Encaje en GPU de consumidor: si, en equipos Strix Halo con 128 GB de memoria unificada; no hay datos para otras tarjetas.
+- Opciones de despliegue: servidor DeepRiver sobre Gufo con API HTTP en el puerto 8091; el repositorio menciona herramientas preflight.py y memory_budget.py. No se documentan vLLM, llama.cpp, Ollama ni TGI para este motor.
+- Latencia y throughput: 32,4 tok/s (Flash), 25,6 tok/s (Turbo, experimental) y 10,7 tok/s (Native), reportados por el autor en el hardware objetivo.
 
 ## Comparativa con modelos similares
 
-No disponible. La informacion proporcionada no incluye modelos comparables de la misma categoria ni datos de rendimiento frente a alternativas.
+No se dispone de tablas comparativas en la informacion proporcionada. Los siguientes datos comparan el checkpoints objetivo con el propio motor, que no es un modelo:
+
+| Elemento | DeepSeek V4.1 Flash 1214 (checkpoint ejecutado) | DeepRiver Flash Server v0.5.0 (motor) |
+|---|---|---|
+| Tipo | Modelo MoE | Motor de inferencia |
+| Parametros | No disponible (232 GiB en GGUF) | No aplica |
+| Contexto | 1.048.576 tokens | No aplica (soporta ese contexto) |
+| Licencia | De DeepSeek, no disponible en la ficha | MIT |
+| Disponibilidad de pesos | No alojados en el repositorio | Motor en repo de 0,0 GB |
+| Hardware | Strix Halo 128 GB (via DeepRiver) | gfx1151, ROCm 7.15 |
+
+Comparativas con otras alternativas de la misma categoria (motores de inferencia o modelos de tamano equivalente): no disponible.
 
 ## Limitaciones y advertencias
 
-- El repositorio no aloja pesos ni adaptadores: es necesario obtener el checkpoint DeepSeek V4.1 Flash 1214 por separado.
-- Los pesos subyacentes, tokenizer, plantilla de chat y drafter DSpark son obra de DeepSeek; la licencia MIT del repositorio cubre el motor, no necesariamente el modelo base, cuyos terminos deben verificarse antes de uso comercial.
-- El soporte de idiomas declarado se limita al ingles.
-- El motor esta orientado a hardware AMD Strix Halo (gfx1151) con ROCm 7.15; no hay evidencia de soporte para GPUs NVIDIA u otras plataformas.
-- El rendimiento depende criticamente del almacenamiento NVMe y de la cache de expertos; configuraciones con SSD mas lento o menor memoria pueden degradar el throughput.
-- El perfil Turbo esta marcado como experimental.
-- El proyecto tiene 0 descargas y 0 likes en Hugging Face en el momento de la consulta, sin historial publico de validacion por terceros.
-- No se publican benchmarks de calidad (MMLU, HumanEval, GSM8K u otros), por lo que no hay evidencia independiente del rendimiento cognitivo del sistema completo.
-- Riesgo de alucinacion y sesgos: no disponible en la informacion proporcionada.
+- DeepRiver no es un modelo fundacional nuevo: la arquitectura, los pesos, el tokenizador, la plantilla de chat y el drafter DSpark son de DeepSeek; no se debe atribuir el rendimiento del modelo a BlackRiver AI.
+- El repositorio no aloja pesos ni adaptadores; obtener el checkpoint DeepSeek V4.1 Flash 1214 corre por cuenta del usuario y esta sujeto a su licencia.
+- La licencia MIT del motor no exime del cumplimiento de la licencia de los pesos.
+- Soporte de idiomas limitado a ingles (en).
+- Requisitos de hardware muy especificos: AMD Strix Halo gfx1151 con 128 GB y ROCm 7.15; no hay informacion de funcionamiento en NVIDIA ni en otras GPUs.
+- Rendimiento dependiente de SSD/NVMe: el streaming de expertos (232 GiB) y la tabla Engram (103 GiB) exigen almacenamiento rapido y espacio libre; los valores de tok/s son del autor y no han sido verificados de forma independiente.
+- El modo Turbo se marca como experimental; la decodificacion especulativa puede alterar el perfil de latencia segun la residencia en cache de expertos.
+- Posible riesgo de alucinacion propio de un modelo generativo de gran tamano; no se han publicado evaluaciones de seguridad o sesgo.
+- El repositorio muestra 0 descargas y 1 like en el momento de la consulta, con creacion el 17-12-2026 y actualizacion el 18-12-2026; ecosistema y validacion externa muy limitados.
+- No hay datos de benchmarks estandar, ni de cuantizacion fuera de los perfiles descritos, ni de compatibilidad con vLLM, llama.cpp u Ollama.
 
 ## Enlaces
 
-- Hugging Face: https://huggingface.co/BlackRiverAI/DeepRiver-Flash-Server
-- GitHub: https://github.com/BlackRiver-AI/DeepRiver-Flash-Server
-- Release v0.4.1: https://github.com/BlackRiver-AI/DeepRiver-Flash-Server/releases/tag/v0.4.1
+- Repositorio en Hugging Face: https://huggingface.co/BlackRiverAI/DeepRiver-Flash-Server
+- Perfil del autor en Hugging Face: https://huggingface.co/BlackRiverAI
+- GitHub del proyecto: https://github.com/BlackRiver-AI/DeepRiver-Flash-Server
+- Release v0.5.0: https://github.com/BlackRiver-AI/DeepRiver-Flash-Server/releases/tag/v0.5.0
 - Documentacion ROCm: https://rocm.docs.amd.com/
-- Perfil de BlackRiver AI en Hugging Face: https://huggingface.co/BlackRiverAI
+- Imagen de rendimiento del autor: https://huggingface.co/BlackRiverAI/DeepRiver-Flash-Server/resolve/main/assets/deepriver-flash-server-performance-showcase.webp

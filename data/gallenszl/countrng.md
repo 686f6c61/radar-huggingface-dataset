@@ -1,80 +1,71 @@
 # gallenszl/CountRnG
 
 ## Resumen
+CountRnG es un modelo de reconstruccion 3D unificada desarrollado por Zhelun Shen, Junpeng Jing, Shangchen Zhou y Jiankang Deng, publicado bajo el identificador `gallenszl/CountRnG` en Hugging Face. El modelo aborda el problema de aprovechar cada muestra de entrenamiento en tareas de reconstruccion 3D unificada, segun indica el titulo del paper asociado (arXiv:2612.24299). No se trata de un modelo de lenguaje: es un modelo de vision por computador orientado a reconstruccion 3D, por lo que las filas habituales de parametros, contexto o tool calling no aplican en el sentido clasico.
 
-CountRnG es un repositorio publicado en Hugging Face por el usuario gallenszl bajo licencia CC BY-SA 4.0. La model card asociada no contiene ninguna descripcion funcional, arquitectonica ni de entrenamiento: unicamente incluye la declaracion de licencia en el frontmatter YAML. No se dispone de informacion sobre el pipeline, los idiomas soportados, el tamano del modelo ni el proposito del mismo.
+El repositorio, de 12,6 GB, distribuye dos checkpoints en formato `safetensors`: `CountRnG-256` (reproduce las metricas GSO reportadas) y `CountRnG-256-real` (destinado a datos reales "in-the-wild"). Ambos operan a una resolucion de 256. La relevancia actual radica en su propuesta metodologica de reconstruccion 3D unificada y en la disponibilidad de pesos preentrenados para investigacion.
 
-Por el nombre del repositorio ("CountRnG", posiblemente abreviatura de "Count and Random Number Generation") podria tratarse de un experimento relacionado con conteo o generacion de numeros aleatorios, pero esta interpretacion es especulativa y no esta respaldada por ningun contenido publicado. Sin model card, sin archivos de pesos documentados y sin resultados de evaluacion, no es posible determinar que problema resuelve ni por que seria relevante.
-
-En el momento de redactar esta ficha, el repositorio registra 0 descargas y 0 likes, y fue creado y actualizado en la misma fecha (2026-12-08), lo que sugiere una publicacion reciente sin difusion ni validacion por parte de la comunidad. Se recomienda tratar este repositorio como no verificado hasta que el autor publique documentacion tecnica.
+La informacion publicada en Hugging Face es muy limitada: no se detallan parametros, arquitectura concreta, idiomas ni resultados de benchmarks mas alla de la mencion a las metricas GSO. La licencia CC BY-NC-SA 4.0 restringe su uso a investigacion no comercial.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | no disponible |
+| Arquitectura | no disponible (modelo de reconstruccion 3D unificada; no es un LLM) |
 | Parametros totales | no disponible |
 | Parametros activos | no disponible |
-| Longitud de contexto | no disponible |
+| Longitud de contexto | no aplica / no disponible |
 | Tipos de cuantizacion | no disponible |
 | Idiomas soportados | no disponible |
-| Licencia | CC BY-SA 4.0 |
-| Formato de pesos | no disponible |
+| Licencia | CC BY-NC-SA 4.0 (solo investigacion no comercial) |
+| Formato de pesos | safetensors (`countrng_256.safetensors`, `countrng_256_real.safetensors`) |
+| Resolucion de entrada | 256 |
+| Tamano del repositorio | 12,6 GB |
 
 ## Arquitectura y entrenamiento
+No se proporciona en la informacion disponible el detalle de la arquitectura interna (tipo de backbone, numero de capas, parametros o mecanismos de atencion). El titulo del paper, "Make Every Training Sample Count in Unified 3D Reconstruction", sugiere una contribucion centrada en la estrategia de entrenamiento y el aprovechamiento de muestras para reconstruccion 3D unificada, pero el documento no desarrolla estos detalles en la model card.
 
-No se ha publicado informacion sobre la arquitectura del modelo (transformer, MoE, SSM u otra), el numero de parametros, el volumen de tokens de entrenamiento, la composicion del dataset ni si se aplicaron tecnicas de alineacion como RLHF o DPO. La model card unicamente contiene el bloque de metadatos con la licencia.
-
-Tampoco hay referencia a innovaciones tecnicas como decodificacion especulativa, atencion lineal o modos de razonamiento extendido. Cualquier afirmacion sobre estos aspectos seria una invencion, por lo que se declaran como no disponibles.
+Se dispone de dos variantes de pesos: una orientada a reproducir las metricas sobre el conjunto GSO y otra (`-real`) pensada para datos reales en condiciones no controladas. No hay informacion sobre el numero de tokens, composicion del dataset, ni sobre tecnicas de ajuste como RLHF o DPO (no aplicables a este tipo de modelo). La innovacion tecnica concreta debe consultarse en el paper y el repositorio de codigo enlazados.
 
 ## Capacidades
-
-- No se han documentado capacidades de generacion de texto, razonamiento, codigo, matematicas o vision.
-- No hay informacion sobre soporte de tool calling o function calling.
-- No hay informacion sobre uso en agentes o razonamiento multi-paso.
-- No hay informacion sobre capacidades multilingues.
-- No hay informacion sobre modos especiales (thinking, vision, audio).
-- El nombre del repositorio sugiere una posible relacion con conteo o generacion de numeros aleatorios, pero no existe documentacion que lo confirme.
+- Reconstruccion 3D unificada a partir de entradas de imagen (resolucion de trabajo 256).
+- Reproduccion de metricas sobre el benchmark GSO con el checkpoint `CountRnG-256`.
+- Inferencia sobre datos reales "in-the-wild" con el checkpoint `CountRnG-256-real`.
+- No se documentan capacidades de generacion de texto, razonamiento simbolico, codigo, matematicas, vision-lenguaje, tool calling, agentes ni multilingue.
+- No se documentan modos especiales (thinking, vision-lenguaje, audio).
 
 ## Casos de uso
-
-No es posible proponer casos de uso concretos y realistas sin conocer la naturaleza, las capacidades y los requisitos del modelo. A continuacion se indican escenarios que quedarian condicionados a la publicacion de documentacion tecnica por parte del autor:
-
-- Evaluacion experimental de tecnicas de conteo: solo si el autor confirma que el repositorio implementa un modelo o utilidad de conteo, se podria emplear como referencia en experimentos controlados.
-- Generacion de numeros aleatorios en entornos de investigacion: unicamente si se documenta el metodo y se garantiza su calidad estadistica; no apto para criptografia sin auditoria.
-- Reproduccion de experimentos academicos: si el autor publica el codigo y los datos de entrenamiento, el repositorio podria servir para replicar resultados.
-- Docencia sobre licencias abiertas: el repositorio puede usarse como ejemplo de publicacion bajo CC BY-SA 4.0 en Hugging Face.
-- Integracion en pipelines: no recomendable hasta que existan pesos, tokenizador y documentacion de inferencia.
-- Despliegue en produccion: descartado por ausencia total de especificaciones y garantias.
-
-En ninguno de estos casos existe evidencia publicada que respalde el funcionamiento del modelo.
+- Investigacion en reconstruccion 3D: uso de `CountRnG-256` para reproducir las metricas GSO reportadas en el paper y servir de linea base en experimentos academicos.
+- Evaluacion comparativa de metodos de reconstruccion: el checkpoint GSO permite contrastar nuevos enfoques frente a un resultado de referencia publicado.
+- Reconstruccion sobre imagenes reales: `CountRnG-256-real` esta disenado para escenarios in-the-wild, util en prototipos de digitalizacion de objetos con capturas no controladas.
+- Generacion de mallas o representaciones 3D para prototipado en investigacion: integrable en pipelines de vision 3D siguiendo el repositorio de codigo.
+- Benchmarking interno de laboratorios: uso como referencia para calibrar metricas de reconstruccion en conjuntos propios.
+- Docencia y formacion: ejemplo practico de reconstruccion 3D unificada con pesos abiertos para uso no comercial.
 
 ## Benchmarks y rendimiento
-
-No se han publicado resultados de benchmarks en la informacion disponible.
+No se han publicado resultados de benchmarks en la informacion disponible. La model card unicamente indica que `CountRnG-256` reproduce las metricas GSO reportadas, sin incluir los valores numericos. Deben consultarse en el paper (arXiv:2612.24299) y la pagina del proyecto.
 
 ## Requisitos de hardware
-
-- VRAM estimada para inferencia: no disponible (se desconoce el tamano del modelo).
+- VRAM estimada: no disponible. El repositorio pesa 12,6 GB y contiene dos checkpoints `safetensors`, lo que sugiere que cada uno puede rondar varios GB, pero no se confirma el tamano individual ni el pico de memoria de inferencia.
 - GPU recomendadas: no disponible.
-- Compatibilidad con GPU de consumo: no disponible.
-- Opciones de despliegue (vLLM, llama.cpp, Ollama, TGI): no disponible.
-- Latencia y throughput estimados: no disponible.
+- Compatibilidad con GPU de consumo: no disponible; depende del tamano real de cada checkpoint y del pico de memoria, que no se detallan.
+- Opciones de despliegue: no se documentan integraciones con vLLM, llama.cpp, Ollama o TGI (no aplicables a un modelo de reconstruccion 3D). El uso se realiza mediante el repositorio de codigo del proyecto.
+- Latencia y throughput: no disponible.
 
 ## Comparativa con modelos similares
-
-No disponible. No es posible identificar modelos comparables sin conocer la categoria, el tamano y la tarea del modelo.
+No disponible. La informacion proporcionada no incluye modelos comparables de reconstruccion 3D unificada ni datos que permitan establecer una comparacion cuantitativa.
 
 ## Limitaciones y advertencias
-
-- Ausencia total de model card funcional: solo contiene la licencia, sin descripcion, arquitectura ni instrucciones de uso.
-- Imposibilidad de verificar sesgos, alucinaciones o limitaciones de contexto al no existir evaluaciones publicadas.
-- La licencia CC BY-SA 4.0 permite uso comercial y modificacion, pero obliga a compartir las obras derivadas bajo la misma licencia y a atribuir al autor; conviene revisar las implicaciones para productos propietarios.
-- Riesgo de que el repositorio no contenga pesos utilizables o que se trate de un placeholder; no se ha verificado el contenido de los archivos.
-- Sin descargas ni likes, no existe validacion por parte de la comunidad.
-- No debe emplearse en produccion ni en sistemas criticos sin auditoria previa del autor y del contenido real del repositorio.
+- Licencia CC BY-NC-SA 4.0: uso restringido a investigacion no comercial; prohibido el uso comercial sin autorizacion.
+- La licencia ShareAlike obliga a distribuir obras derivadas bajo la misma licencia.
+- Informacion tecnica incompleta en la model card: sin datos de arquitectura, parametros ni benchmarks numericos.
+- No se documentan sesgos, tasas de alucinacion ni limitaciones de idioma (no aplicables directamente, pero ausentes).
+- La resolucion de trabajo es 256, lo que puede limitar el detalle fino en reconstrucciones de alta fidelidad.
+- El checkpoint `-real` esta diferenciado del de GSO; usar el equivocado puede degradar resultados segun el dominio.
+- El ID de arXiv (2612.24299) y las fechas del repositorio corresponden a 2026; verificar la vigencia de los enlaces y del codigo antes de integrarlo en produccion.
 
 ## Enlaces
-
-- Repositorio en Hugging Face: https://huggingface.co/gallenszl/CountRnG
-- No se han encontrado papers, blogs, repositorios de codigo ni demos asociados en la informacion disponible.
+- Hugging Face: https://huggingface.co/gallenszl/CountRnG
+- Paper (arXiv): https://arxiv.org/abs/2612.24299
+- Pagina del proyecto: https://countrng.github.io/
+- Codigo: https://github.com/gallenszl/CountRnG

@@ -1,99 +1,92 @@
 # chandranarvind/qwen3-1.7b-call-analyst
 
 ## Resumen
+Qwen3-1.7B call analyst es un adaptador LoRA sobre el modelo base Qwen3-1.7B desarrollado por el usuario chandranarvind. Su funcion es leer la transcripcion de una llamada de atencion al cliente y devolver, en una sola pasada, ocho campos analiticos en formato JSON: intencion, sentimiento al inicio y al final, si el caso se resolvio y cuatro comprobaciones de calidad (saludo, verificacion de identidad, empatia y aviso de cumplimiento normativo).
 
-Qwen3-1.7B call analyst es un ajuste fino mediante LoRA del modelo Qwen3-1.7B de Alibaba, desarrollado por el usuario chandranarvind como parte de una serie de autoaprendizaje sobre ajuste fino y destilación de modelos pequenos. El modelo está especializado en una única tarea: leer la transcripción de una llamada de atención al cliente y devolver ocho campos analíticos en formato JSON, incluyendo la intención detectada (entre diez categorías posibles), el sentimiento al inicio y al final de la llamada, si la incidencia quedó resuelta y cuatro comprobaciones de calidad (saludo, verificación de identidad, empatía y divulgación de cumplimiento normativo).
+El entrenamiento se realizo mediante destilacion en caja negra: 1.400 llamadas sinteticas etiquetadas con Claude Haiku 5.5 y ajuste supervisado con QLoRA usando Unsloth. La accuracy media sobre los ocho campos pasa de 0,40 (modelo sin entrenar) a 0,90 tras el ajuste, con un tiempo de 0,82 segundos por llamada en una GPU T4 y un 100 % de salidas JSON validas.
 
-Se trata de un modelo de 1.700 millones de parámetros con una ventana de contexto heredada de la familia Qwen3, entrenado sobre 1.400 llamadas sintéticas etiquetadas por Claude Haiku con un coste total de 0,39 dólares en API. El autor reporta una puntuación media de 0,90 sobre los ocho campos en 100 llamadas de validación, frente al 0,40 del modelo base sin entrenar, con un 100% de JSON válido y un coste de inferencia de 0,82 segundos por llamada en una GPU T4.
-
-La relevancia del modelo es doble: por un lado demuestra que un ajuste fino pequeño y barato puede superar a alternativas más costosas (destilación de razonamiento o un modelo base de 4B con la misma receta); por otro, sirve como plantilla reproducible para equipos que quieran construir analítica de conversaciones sin depender de APIs propietarias. La licencia Apache 2.0 y el formato safetensors facilitan su integración en producción, aunque el entrenamiento exclusivamente con datos sintéticos en inglés limita su validez fuera de ese dominio.
+Es relevante porque demuestra que una tarea de analitica conversacional con campos de juicio y clases desbalanceadas se puede resolver con un modelo de 1.700 millones de parametros en hardware modesto, lo que permite desplegar en local un analizador de llamadas privado y rapido.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer decoder-only (Qwen3), ajuste fino LoRA sobre base Qwen3-1.7B |
-| Parametros totales | 1.700 millones (modelo base); adaptador LoRA de rango 16 |
-| Parametros activos | No aplica (no es MoE) |
-| Longitud de contexto | No disponible (heredada de Qwen3-1.7B; el autor no la especifica) |
-| Tipos de cuantizacion | Base entrenada en 4 bits (QLoRA); pesos publicados en safetensors; cuantizaciones GGUF no disponibles |
-| Idiomas soportados | Inglés |
-| Licencia | Apache 2.0 |
-| Formato de pesos | Safetensors (adaptador LoRA; repositorio de 0,1 GB) |
+| Arquitectura | Transformer decoder-only (Qwen3), ajuste mediante adaptador LoRA |
+| Parametros totales | 1.700 millones en el modelo base (el adaptador LoRA usa rank 16) |
+| Parametros activos | no disponible (no es MoE) |
+| Longitud de contexto | 2.048 tokens durante el entrenamiento |
+| Tipos de cuantizacion | 4-bit (carga en 4-bit durante el entrenamiento con QLoRA) |
+| Idiomas soportados | ingles |
+| Licencia | apache-2.0 |
+| Formato de pesos | safetensors (adaptador LoRA) |
+| Modelo base | unsloth/Qwen3-1.7B |
+| Tamano del repositorio | 0,1 GB aprox. |
 
 ## Arquitectura y entrenamiento
+El modelo es un adaptador LoRA sobre el transformer decoder-only Qwen3 de 1,7 mil millones de parametros. El ajuste se realizo con QLoRA mediante Unsloth: rank 16, alpha 16, dropout 0, modulos objetivo todas las proyecciones de atencion y MLP (q, k, v, o, gate, up, down), 2 epocas, learning rate 2e-4 con 10 pasos de warmup, tamano de batch efectivo de 8 (2 por dispositivo x 4 de acumulacion de gradientes), longitud maxima de secuencia 2.048 y funcion de perdida calculada solo sobre la respuesta del asistente. El entrenamiento completo duro 27 minutos en una unica GPU T4.
 
-El modelo parte de Qwen3-1.7B, un transformer decoder-only de la familia Qwen3, y se ajusta mediante QLoRA con la librería Unsloth: base cuantizada a 4 bits, rango LoRA 16, 2 épocas, tasa de aprendizaje 2e-4, batch de 8 y cálculo de la pérdida únicamente sobre la respuesta (no sobre el prompt). El entrenamiento completo se ejecutó en 27 minutos sobre una única GPU Kaggle T4, con coste de cómputo cero. El conjunto de datos consiste en 1.400 llamadas de soporte sintéticas generadas y etiquetadas por Claude Haiku, con un desembolso de 0,39 dólares en API.
-
-Una innovación destacable del trabajo es de tipo negativo: el autor probó dos alternativas y ambas rindieron peor que el etiquetado plano. La destilación de razonamiento (entrenar con las justificaciones del profesor además de las etiquetas) bajó la media de 0,90 a 0,88 y duplicó el tiempo de inferencia (2,22 s frente a 0,82 s por llamada). Un Qwen3-4B con la misma receta tampoco superó al 1.7B (0,89 frente a 0,90), lo que sugiere que para esta tarea concreta el cuello de botella está en la calidad y el equilibrio de los datos, no en la capacidad del modelo. El prompt de entrenamiento debe replicarse exactamente, con la plantilla de chat y el modo de razonamiento desactivado (etiquetas think desactivadas) y decodificación greedy.
+Los datos son 1.400 llamadas sinteticas de soporte (alrededor de 515 palabras cada una) generadas a partir de una rejilla de escenarios que combina intencion, estado de animo del cliente, resultado y comportamiento del agente, y etiquetadas por Claude Haiku 5.5 mediante destilacion en caja negra. No se aplico RLHF ni DPO. Como innovacion a destacar, el autor comprobo que la destilacion de una justificacion previa a las etiquetas empeora el resultado en 1,7B (0,88 frente a 0,90) y casi triplica el tiempo por llamada, y que ampliar a Qwen3-4B no aporta mejora significativa (0,89 frente a 0,90) a cambio de duplicar la latencia.
 
 ## Capacidades
-
-- Generación de texto estructurado: devuelve siempre un objeto JSON con ocho campos, con un 100% de validez JSON reportado en el conjunto de prueba.
-- Clasificación de intención en diez categorías cerradas: billing_dispute, cancel_service, refund_request, technical_issue, plan_upgrade, address_change, payment_failed, delivery_status, account_locked y general_inquiry.
-- Análisis de sentimiento en dos puntos temporales de la llamada (inicio y final), con tres valores posibles: positive, neutral, negative.
-- Detección de resolución de la incidencia (campo booleano resolved).
-- Auditoría de calidad de la conversación: cuatro comprobaciones booleanas de saludo, verificación de identidad, empatía y divulgación de cumplimiento.
-- Procesamiento de transcripciones de llamadas en inglés; no soporta otros idiomas.
-- No soporta tool calling, function calling, agentes multi-paso, visión, audio ni modo de razonamiento extendido; el autor recomienda explícitamente desactivar el pensamiento.
+- Generacion de texto estructurado: devuelve un objeto JSON con las ocho claves solicitadas en una sola pasada.
+- Clasificacion de intencion en 10 categorias: billing_dispute, cancel_service, refund_request, technical_issue, plan_upgrade, address_change, payment_failed, delivery_status, account_locked y general_inquiry.
+- Analisis de sentimiento al inicio y al final de la llamada (positive, neutral, negative).
+- Deteccion de resolucion del incidente (resolved, booleano).
+- Comprobaciones QA automaticas: greeting, verification, empathy y compliance_disclosure (booleanos).
+- Soporte de tool calling / function calling: no disponible de forma especifica; la salida estructurada se obtiene por prompt y plantilla de chat.
+- Soporte de agentes y razonamiento multi-paso: no disponible; el ajuste esta disenado para una unica pasada.
+- Capacidades multilingues: solo ingles.
+- Capacidades especiales: el modelo recomienda ejecutarse con las etiquetas think desactivadas (enable_thinking=False) y decodificacion greedy.
 
 ## Casos de uso
-
-- Analítica automática de llamadas de atención al cliente: el modelo procesa cada transcripción y devuelve un JSON con intención, sentimiento y resolución, que puede volcarse directamente a un data warehouse para construir dashboards de motivos de contacto y evolución del sentimiento. Su coste de 0,82 s por llamada en T4 lo hace viable para volúmenes medios en lote.
-- Control de calidad de agentes humanos: las cuatro comprobaciones booleanas (saludo, verificación, empatía, cumplimiento) permiten puntuar automáticamente cada llamada y generar informes de cumplimiento de protocolo sin revisión manual, con una precisión reportada del 0,98 en saludo y 0,89 en cumplimiento.
-- Enrutamiento posterior a la llamada: la intención clasificada (macro-F1 de 0,87) puede alimentar sistemas de ticketing para asignar el caso al equipo correcto (facturación, técnico, retenciones) y priorizar según el sentimiento final.
-- Detección de incidencias no resueltas: el campo resolved (precisión 0,94) permite identificar llamadas que requieren seguimiento o segunda contactación, reduciendo el riesgo de clientes que abandonan tras una interacción fallida.
-- Investigación sobre ajuste fino eficiente: sirve como caso de estudio reproducible de QLoRA con Unsloth, con receta, prompt e hiperparámetros publicados, útil para equipos que quieran replicar el pipeline con sus propios datos.
-- Prototipado rápido de analítica conversacional: al ser un adaptador LoRA de 0,1 GB con licencia Apache 2.0, puede desplegarse en entornos de desarrollo o en una sola GPU consumer para validar un producto antes de invertir en datos y modelos mayores.
-- Extracción de motivos de cancelación: la categoría cancel_service junto con el sentimiento final permite construir informes de churn y detectar patrones en las llamadas de baja.
+- Etiquetado masivo de transcripciones de call center: el modelo procesa cada llamada en 0,82 s en T4 y devuelve los ocho campos en JSON, util para enrutar llamadas, construir informes agregados y auditar agentes.
+- Control de calidad de agentes humanos: las claves booleans greeting, verification, empathy y compliance_disclosure permiten generar informes automaticos de adherencia a guiones y detectar incumplimientos de divulgacion.
+- Analisis de sentimiento en atencion al cliente: comparar sentiment_start y sentiment_end permite identificar interacciones que empeoran durante la llamada y priorizar revision manual.
+- Deteccion de intencion para enrutado post-llamada: clasificar las 10 categorias de intent permitiria redirigir tickets o alimentar dashboards operativos.
+- Prototipado de analitica conversacional interna: el adaptador sirve como referencia reproducible (entrenamiento en 27 min en T4) para construir un analizador de produccion sin depender de APIs externas.
+- Medicion de resolucion de casos: el campo resolved puede combinarse con datos de CRM para evaluar el impacto real de los agentes.
+- Retroalimentacion de equipos de formacion: las etiquetas de empatia, verificacion y divulgacion sirven para generar informes individuales por agente.
 
 ## Benchmarks y rendimiento
-
-Resultados reportados por el autor sobre 100 llamadas de validación (10 por intención):
+Resultados sobre 100 llamadas de test reservadas y adjudicadas. El conjunto se estratifico por intencion previa a la adjudicacion, y las etiquetas gold se construyeron con las etiquetas de Claude Haiku 5.5, las intenciones del escenario y el arbitraje de Claude Sonnet 5.5 en cada desacuerdo.
 
 | Modelo | Media de 8 campos | Intent | Intent macro-F1 | Verification | Empathy | Compliance | s/llamada (T4) |
 |---|---|---|---|---|---|---|---|
-| Qwen3-1.7B sin entrenar | 0,40 | 0,61 | 0,595 | 0,47 | 0,44 | 0,12 | 0,91 |
+| Qwen3-1.7B, sin entrenar | 0,40 | 0,61 | 0,595 | 0,47 | 0,44 | 0,12 | 0,91 |
 | Este modelo (solo etiquetas) | 0,90 | 0,89 | 0,87 | 0,82 | 0,92 | 0,89 | 0,82 |
-| 1.7B entrenado con razonamiento + etiquetas | 0,88 | 0,84 | 0,779 | 0,77 | 0,90 | 0,87 | 2,22 |
+| 1.7B entrenado con justificacion y etiquetas | 0,88 | 0,84 | 0,779 | 0,77 | 0,90 | 0,87 | 2,22 |
 | Qwen3-4B, misma receta | 0,89 | 0,90 | 0,878 | 0,79 | 0,87 | 0,90 | 1,69 |
 
-Otros campos de este modelo: sentiment_start 0,86, sentiment_end 0,91, resolved 0,94, greeting 0,98; JSON válido 100%. El autor advierte que con 100 llamadas de prueba las diferencias inferiores a 3 puntos están dentro del ruido.
+Otros campos de este modelo: sentiment_start 0,86, sentiment_end 0,91, resolved 0,94, greeting 0,98; JSON valido 100 %.
 
 ## Requisitos de hardware
-
-- VRAM estimada para inferencia: aproximadamente 1,5-2 GB en cuantización de 4 bits (el adaptador se carga con load_in_4bit=True según el ejemplo del autor); en FP16 serían unos 3,5 GB para el modelo base más el adaptador.
-- GPU recomendadas: cualquier GPU con al menos 4 GB de VRAM para 4 bits. El autor validó la inferencia en una T4; también cabe en RTX 3060, RTX 4060, RTX 4090, A100 y H100, aunque en estas últimas el modelo estará infrautilizado.
-- Cabe en GPU consumer: sí, en cualquier tarjeta con 4 GB o más en 4 bits.
-- Opciones de despliegue: el ejemplo oficial usa Unsloth (FastLanguageModel); al ser un adaptador LoRA sobre Qwen3-1.7B, puede servirse con vLLM, TGI o llama.cpp fusionando previamente el adaptador con el modelo base y convirtiendo a GGUF (no se proporcionan artefactos GGUF en el repositorio).
-- Latencia y throughput: 0,82 segundos por llamada en T4 con decodificación greedy, según el autor; el throughput agregado no está publicado.
+- VRAM estimada: el adaptador se carga en 4-bit sobre Qwen3-1.7B; el repositorio ocupa 0,1 GB, aunque el modelo base requiere memoria adicional. La carga de 4 bits esta pensada para GPU de gama media; con cuantizacion GGUF puede ejecutarse en CPU o GPUs lentas, aunque no se detallan cifras.
+- GPU recomendadas: el autor reporta entrenamiento e inferencia en una unica NVIDIA T4 con 0,82 s por llamada.
+- GPU de consumo: cabe en consumer GPU como RTX 3060 o superiores; no disponible la cifra exacta de VRAM por cuantizacion.
+- Opciones de despliegue: stacks basados en Unsloth/PEFT para cargar el adaptador; tambien es posible convertir el modelo a otros formatos (vLLM, llama.cpp, Ollama) si se fusiona el adaptador con el base, aunque el autor no documenta estos flujos.
+- Latencia y throughput: 0,82 s por llamada en T4 con cuantizacion 4-bit; el tiempo total incluye la generacion completa del JSON.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parámetros | Contexto | Rendimiento en la tarea | Licencia | Disponibilidad |
+| Modelo | Parametros | Contexto | Accuracy media (8 campos) | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| Este modelo (Qwen3-1.7B call analyst) | 1,7B | No disponible | Media 0,90 en 8 campos; macro-F1 0,87 | Apache 2.0 | Hugging Face, safetensors |
-| Qwen3-1.7B sin ajustar | 1,7B | No disponible | Media 0,40; macro-F1 0,595 | Apache 2.0 | Hugging Face |
-| Qwen3-4B con la misma receta | 4B | No disponible | Media 0,89; macro-F1 0,878; 1,69 s/llamada | Apache 2.0 | No publicado como modelo específico |
-| Claude Haiku (profesor de etiquetas) | No disponible | No disponible | Etiquetas de referencia del conjunto de prueba | Propietaria | API de Anthropic |
-
-No se dispone de comparaciones con otros modelos especializados en analítica de llamadas; el autor no incluye alternativas de terceros y advierte que comparar contra Haiku sería circular, ya que las etiquetas de prueba derivan de ese mismo modelo.
+| chandranarvind/qwen3-1.7b-call-analyst | 1,7B (LoRA) | 2.048 | 0,90 | apache-2.0 | Hugging Face |
+| Qwen3-1.7B sin entrenar | 1,7B | no disponible | 0,40 | apache-2.0 | Hugging Face |
+| Qwen3-4B, misma receta | 4B | mismo pipeline | 0,89 | apache-2.0 | no disponible publicamente |
+| 1.7B con justificacion + etiquetas | 1,7B (LoRA) | 2.048 | 0,88 | apache-2.0 | no disponible publicamente |
 
 ## Limitaciones y advertencias
-
-- Entrenado y evaluado exclusivamente con llamadas sintéticas generadas por Claude Haiku; las llamadas reales incluyen solapamiento de voces, errores de ASR y silencios largos, por lo que el rendimiento puede degradarse. El autor recomienda probar con datos propios antes de usarlo.
-- Las etiquetas de prueba se construyeron a partir de las etiquetas de Haiku, con Claude Sonnet arbitrando desacuerdos; la model card no reclama superioridad frente a Haiku.
-- Los datos de entrenamiento están desequilibrados (394 disputas de facturación frente a 25 consultas generales), por lo que las intenciones raras son menos fiables.
-- Con solo 100 llamadas de prueba, las diferencias inferiores a 3 puntos están dentro del ruido estadístico.
-- Solo soporta inglés; no hay soporte multilingüe ni de otros idiomas.
-- No soporta tool calling, agentes, visión ni audio; es un modelo de una sola tarea y no debe usarse como asistente general.
-- Riesgo de alucinación en la clasificación: al ser un modelo de 1,7B, puede asignar intenciones plausibles pero incorrectas en transcripciones ambiguas o fuera de dominio.
-- El prompt de entrenamiento debe replicarse exactamente, con el modo de razonamiento desactivado y decodificación greedy; desviarse de esa configuración puede degradar la validez del JSON.
-- Licencia Apache 2.0 permite uso comercial, pero el autor no ofrece garantías ni soporte; el repositorio tiene cero descargas y cero likes, por lo que no ha sido validado por la comunidad.
+- Sesgos y dominio: entrenado y evaluado sobre llamadas sinteticas generadas por Claude Haiku; las llamadas reales incluyen solapamiento de voces, errores de ASR y esperas largas, por lo que la accuracy en transcripciones reales sera inferior.
+- Verificacion de identidad es el campo mas dificil, con 0,82 de accuracy.
+- Alucinacion: aunque el 100 % de salidas son JSON validos, los valores booleanos o de intencion pueden ser incorrectos en casos ambiguos; se recomienda validar con transcripciones propias antes de produccion.
+- Idioma: solo ingles; cualquier transcripcion en otro idioma queda fuera del alcance del ajuste.
+- Contexto: las secuencias de entrenamiento se limitaron a 2.048 tokens, por lo que transcripciones mas largas pueden requerir truncado o particionado.
+- Licencia: apache-2.0, lo que permite uso comercial, pero el modelo no ha sido validado por el autor en produccion.
+- El modelo requiere la plantilla de chat con las etiquetas think desactivadas y decodificacion greedy para reproducir los resultados publicados.
 
 ## Enlaces
-
 - Modelo en Hugging Face: https://huggingface.co/chandranarvind/qwen3-1.7b-call-analyst
+- Dataset de entrenamiento y test: https://huggingface.co/datasets/chandranarvind/synthetic-support-calls
+- Repositorio con codigo, pipeline de datos y harness de evaluacion: https://github.com/chandranarvind/call-analytics-slm
+- Modelo con la misma receta en otra tarea: https://huggingface.co/chandranarvind/qwen3-1.7b-receipt-extractor
 - Modelo base: https://huggingface.co/unsloth/Qwen3-1.7B
-- Unsloth (librería de ajuste fino): https://github.com/unslothai/unsloth
-- Familia Qwen3: https://huggingface.co/Qwen

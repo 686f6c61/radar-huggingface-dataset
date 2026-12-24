@@ -2,107 +2,97 @@
 
 ## Resumen
 
-KSK-video-256-comfyui-workflows es un repositorio de flujos de trabajo (workflows) para ComfyUI publicados por el usuario AI-KSK, no un modelo de pesos en sentido estricto. Contiene nueve grafos JSON orientados a la edicion de video por referencia con la familia Bernini-R sobre la pila de modelos Wan2.2. El repositorio no incluye pesos: los flujos referencian modelos externos (Bernini HIGH/LOW en fp8, el codificador de texto umt5-xxl en fp8 y el VAE de Wan2.1) que el usuario debe descargar por separado.
+AI-KSK/ksk-video-256-comfyui-workflows no es un modelo de IA, sino un repositorio de flujos de trabajo (workflows) para ComfyUI que orquestan modelos de generación y edición de vídeo de la familia Wan 2.2. Lo publica la cuenta AI-KSK, que no entrena ni redistribuye los pesos de los modelos subyacentes: su aportación es el cableado de nodos, los ajustes reproducibles y las notas sobre lo que no funcionó. El episodio 256 se centra en la edición de vídeo con referencia (Bernini-R), con nueve grafos que cubren sustitución de sujeto, sustitución de fondo, VRC2V, V2V simple, R2V, T2V y T2I.
 
-La propuesta del autor es cubrir tareas de edicion de video por referencia: sustitucion de sujeto, sustitucion de fondo, VRC2V, V2V simple, R2V, T2V y T2I. Cada grafo comparte una misma pila de modelos y un muestreador en dos etapas con dos nodos KSamplerAdvanced a 14 pasos, CFG 1 y scheduler euler/simple, dividiendo el rango de pasos entre 0-10 y 10-10000.
+El repo ocupa 0.0 GB en disco porque solo contiene archivos JSON de grafos e imágenes de portada; los pesos reales (safetensors en fp8 y bf16) deben descargarse por separado desde los repositorios de terceros. De los nueve flujos, tres fueron analizados nodo a nodo en la documentación (130 nodos en total); el resto son variantes o utilidades.
 
-Es relevante para quien trabaja con pipelines de generacion y edicion de video en ComfyUI y quiere plantillas reproducibles para tareas de referencia multi-imagen. El tamano del repositorio es de 0,0 GB, lo que confirma que solo contiene los JSON y la documentacion, no los pesos. La licencia declarada es "other" y el idioma indicado es ingles.
+Es relevante porque documenta un pipeline de dos etapas de muestreo sobre Wan 2.2 con 18 nodos `LoraLoaderModelOnly`, lo que permite intercambiar adaptadores sin recablear el grafo. El repositorio se actualiza en diciembre de 2026 y declara haber ejecutado todos los flujos, incluyendo los ajustes aparentemente imperfectos.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | No aplica al repositorio (flujos ComfyUI); la pila subyacente es Wan2.2 con Bernini-R |
-| Parametros totales | No disponible (los pesos no se alojan en este repositorio) |
+| Arquitectura | No disponible (el repo no contiene un modelo; los grafos apuntan a modelos Wan 2.2 de terceros) |
+| Parametros totales | No disponible |
 | Parametros activos | No disponible |
 | Longitud de contexto | No disponible |
-| Tipos de cuantizacion | fp8 para Bernini HIGH/LOW y para el codificador de texto umt5-xxl |
-| Idiomas soportados | en |
-| Licencia | other |
-| Formato de pesos | JSON de workflows ComfyUI; los pesos referenciados son externos (no incluidos) |
+| Tipos de cuantizacion | No disponible en el repo; los pesos referenciados se publican en `fp8_e4m3fn_scaled` y `bf16` |
+| Idiomas soportados | Ingles (`en` segun los metadatos); los prompts dependen del modelo Wan 2.2 y del codificador umt5 |
+| Licencia | `other` (el contenido del repositorio, grafos y notas, se publica bajo Apache-2.0 segun la model card; los modelos referenciados tienen sus próprias licencias) |
+| Formato de pesos | No redistribuidos en el repo. Se referencian archivos `.safetensors` de terceros: `Bernini_HIGH_fp8_e4m3fn_scaled.safetensors`, `Bernini_LOW_fp8_e4m3fn_scaled.safetensors`, LoRAs `Wan22_T2V_UnifiedReward-Flex`, `lightx2v_T2V_14B_cfg_step_distill_v2_lora_rank128_bf16`, `wan2.2_t2v_A14b_{high,low}_noise_lora_rank64_lightx2v_4step_v1217`, `umt5_xxl_fp8_e4m3fn_scaled.safetensors` y `wan_2.1_vae_Comfy-Org.safetensors` |
 
 ## Arquitectura y entrenamiento
 
-El repositorio no entrena ni publica un modelo. Lo que distribuye son nueve grafos JSON de ComfyUI, cada uno de entre 32 y 48 nodos, que comparten una unica pila de modelos: Bernini HIGH y LOW en fp8, el codificador de texto umt5-xxl en fp8 y el VAE de Wan2.1. La generacion se articula mediante dos nodos KSamplerAdvanced configurados a 14 pasos, CFG 1 y sampler euler con scheduler simple, repartiendo los pasos en dos tramos (0-10 y 10-10000).
+No hay arquitectura ni entrenamiento propios en este repositorio: no se publica ningún modelo. Los grafos de ComfyUI que se distribuyen están diseñados para ejecutar modelos Wan 2.2 (generación y edición de vídeo) junto con codificadores de texto `umt5_xxl` y el VAE `wan_2.1_vae`. La edición con referencia (Bernini-R) se implementa mediante el sampler de dos etapas: un paso con el modelo `HIGH` y otro con `LOW`, cada uno con su LoRA emparejada, lo que en la práctica exige mantener emparejados los archivos HIGH/LOW en cada `UNETLoader`.
 
-Sobre esa base se aplica una pila de LoRA de Wan2.2: UnifiedReward con rango 64, lightx2v de 4 pasos para ruido alto y bajo, y un LoRA de destilacion cfg-step de rango 128 con pesos 3.0 y 1.0. El autor indica que el codificador de texto original de Wan se comporta de forma inconsistente, por lo que recomienda construir los prompts mediante un nodo LLM en lugar de confiar en el codificador de texto por defecto. No se aportan datos sobre el dataset de entrenamiento de los modelos subyacentes.
+La composición de nodos de los grafos analizados (130 nodos) es: `LoraLoaderModelOnly` ×18, `PrimitiveInt` ×9, `easy showAnything` ×9, `Note` ×6, `UNETLoader` ×6 y `PreviewAny` ×6. Destaca el uso de 18 nodos cargadores de LoRA para permitir el intercambio de adaptadores sin recablear el grafo, y la integración con VideoHelperSuite para ensamblar el MP4 de salida. No se documentan detalles como número de tokens de entrenamiento, composición del dataset ni fases de RLHF/DPO, porque el repositorio no entrena ningún modelo.
 
 ## Capacidades
 
-- Edicion de video por referencia con sustitucion de sujeto.
-- Edicion de video por referencia con sustitucion de fondo.
-- VRC2V (edicion de video con referencia y control).
-- V2V simple (video a video).
-- R2V (referencia a video).
-- T2V (texto a video).
-- T2I (texto a imagen).
-- Entrada de multiples imagenes de referencia mediante un nodo Batch Images hacia la entrada de imagen de referencia.
-- Construccion de prompts asistida por un nodo LLM integrado en el grafo.
-- Muestreo en dos etapas con LoRA de destilacion para reducir pasos.
-- No se documentan capacidades de tool calling, agentes ni audio.
+- Generación de vídeo a partir de texto (T2V) y de imagen (R2V), apoyándose en los modelos Wan 2.2 referenciados.
+- Generación de imagen a partir de texto (T2I) en los grafos que lo soportan.
+- Edición de vídeo con referencia: sustitución de sujeto (subject swap) y sustitución de fondo (background swap).
+- Video-to-video (V2V) simple y variante VRC2V con referencia.
+- Ingesta de una o más imágenes fijas, un vídeo fuente y prompts de texto como entradas; salida en MP4 mediante el nodo `VHS_VideoCombine`.
+- Muestreo en dos etapas (HIGH/LOW) con LoRAs emparejadas, más LoRA de destilación de pasos (`lightx2v_T2V_14B_cfg_step_distill_v2_lora_rank128_bf16`, variantes de 4 pasos).
+- Inspección intermedia mediante nodos de vista previa (`PreviewAny`, `easy showAnything`), útil para depurar sin lanzar el render completo.
 
 ## Casos de uso
 
-- Sustitucion de sujeto en video: se importa el grafo correspondiente, se selecciona el tipo de tarea RV2V y se alimenta la referencia del nuevo sujeto junto con el video original para regenerar el clip con el sujeto reemplazado.
-- Sustitucion de fondo en video: util para cambiar el entorno de una grabacion manteniendo al sujeto, usando el grafo de reemplazo de fondo con referencia de la nueva escena.
-- Edicion V2V simple: permite aplicar transformaciones estilisticas o de contenido a un clip existente sin necesidad de referencias adicionales.
-- Generacion de video a partir de una o varias imagenes de referencia (R2V): el autor incluye variantes de referencia con una y tres imagenes para controlar la apariencia del resultado.
-- Prototipado de texto a video y texto a imagen: los grafos T2V y T2I sirven para generar material base antes de pasarlo por las rutas de edicion por referencia.
-- Creacion de plantillas reproducibles en ComfyUI: los nueve JSON permiten a un equipo estandarizar la pila de modelos (Bernini fp8, umt5-xxl fp8, VAE Wan2.1) y los parametros de muestreo en dos etapas.
-- Evaluacion comparativa de rutas de edicion: al compartir la misma pila de modelos, los grafos permiten comparar el comportamiento de las distintas tareas (RV2V, VRC2V, V2V, R2V) bajo identicas condiciones de muestreo.
+- Sustitución de sujeto en vídeo: cargar el grafo de sustitución de sujeto, aportar el vídeo fuente y la imagen del sujeto objetivo, y dejar que el sampler en dos etapas y las LoRAs de referencia realicen el intercambio. Es adecuado porque el flujo está construido explícitamente para esa tarea y mantiene emparejados los pesos HIGH/LOW.
+- Sustitución de fondo en clips rodados: sustituir el entorno de un plano conservando la actuación del sujeto, util para pruebas de vestuario o cambios de localización con material ya grabado.
+- Edición V2V de corrección estilística: aplicar un estilo o corrección colectiva a un plano sin regenerarlo entero, usando el grafo V2V simple con un LoRA de estilo cargado en un `LoraLoaderModelOnly` aislado.
+- Generación rápida de borradores T2V: usar el grafo T2V con la LoRA de destilación de 4 pasos (`wan2.2_t2v_A14b_*_noise_lora_rank64_lightx2v_4step_v1217`) para producir previsualizaciones de bajo coste antes de comprometerse a un render largo.
+- Storyboard a partir de una imagen fija (R2V): convertir una única referencia visual en un plano animado para presentar una idea a cliente antes de producción.
+- Prototipado de image-to-video en T2I/T2V: generar key frames con T2I y encadenarlos con un R2V para validar coherencia estética.
+- Reproducción de experimentos documentados: los grafos mantienen la semilla y los ajustes que el autor ejecutó, lo que permite replicar un resultado concreto para depuración o auditoría.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible.
+No se han publicado resultados de benchmarks en la informacion disponible. La model card indica de forma explícita que no se publica ningún benchmark de tiempo de pared y que el rendimiento depende de la GPU, la resolución, el número de pasos y el offload, de modo que cualquier cifra sin esos parámetros sería engañosa.
 
 ## Requisitos de hardware
 
-- VRAM estimada: no disponible. El autor no publica cifras de memoria; la pila incluye Bernini HIGH/LOW en fp8, umt5-xxl en fp8 y el VAE de Wan2.1, lo que en la practica exige una GPU con memoria suficiente para cargar esos componentes simultaneamente.
-- GPU recomendadas: no disponible en la informacion proporcionada.
-- Cabe en GPU de consumo: no disponible; el autor no confirma ni descarta su ejecucion en GPUs de consumo.
-- Opciones de despliegue: ComfyUI (formato nativo de los grafos). No se mencionan vLLM, llama.cpp, Ollama ni TGI, que no aplican a este tipo de pipeline.
-- Latencia y throughput: no disponible.
-- El autor ofrece ejecucion en la nube mediante RunningHub como alternativa al despliegue local.
+- No hay cifras de VRAM publicadas para estos grafos concretos; las necesidades dependen de los modelos Wan 2.2 de terceros que se carguen (los archivos referenciados incluyen pesos fp8_e4m3fn y bf16 de la serie `A14b`, además de `umt5_xxl` en fp8).
+- GPU recomendadas: no disponibles en la documentación consultada; por los pesos citados cabría esperar tarjetas con memoria suficiente para cargar simultáneamente codificador de texto, VAE y el par HIGH/LOW, pero el repositorio no da guías de GPU concretas.
+- Encaje en GPU de consumo: no disponible; la model card no confirma ni descarta que los flujos corran en RTX 4090 u otras consumer GPU.
+- Despliegue: ComfyUI (build reciente) con las extensiones ComfyUI-VideoHelperSuite, ComfyUI-KJNodes y ComfyUI-Easy-Use. No se documenta soporte para llama.cpp, vLLM u Ollama, porque no es un modelo de texto.
+- Latencia y throughput: no disponible; la model card evita dar números sin GPU, resolución y número de pasos.
+- Nota operativa: existen copias ejecutables en RunningHub y en ModelScope enlazadas desde el propio README, que reducen la necesidad de disponer de hardware propio.
 
 ## Comparativa con modelos similares
 
-No disponible. La informacion proporcionada no incluye modelos comparables ni datos de rendimiento que permitan una comparacion rigurosa. Se trata ademas de un repositorio de workflows y no de un modelo con pesos propios, por lo que la comparacion directa con modelos de la misma categoria no es posible con los datos disponibles.
+No aplica como modelo: se compara con otros repositorios de workflows de vídeo para ComfyUI.
+
+| Alternativa | Tipo | Capacidad documentada | Licencia | Disponibilidad |
+|---|---|---|---|---|
+| AI-KSK/ksk-video-256-comfyui-workflows | 9 grafos ComfyUI sobre Wan 2.2 (sustitución de sujeto, fondo, VRC2V, V2V, R2V, T2V, T2I) | 3 grafos analizados nodo a nodo; 18 cargadores LoRA; sampler en dos etapas | Contenido Apache-2.0; pesos de terceros con licencia `other` | Hugging Face, ModelScope, Civitai y copias en RunningHub |
+| Otros episodios de la serie AI-KSK | Workflows ComfyUI de episodios anteriores | No disponible | Igual que este repo | No disponible en la información proporcionada |
+| Workflows comunitarios de Wan 2.2 en ComfyUI | Grafos de la comunidad, no revisados | No disponible | Variable segun repo | ModelScope, Civitai, HF |
 
 ## Limitaciones y advertencias
 
-- El image-to-video simple es mas debil que las rutas basadas en referencia, segun el propio autor.
-- El codificador de texto es el original de Wan y se comporta de forma inconsistente; se recomienda usar un nodo LLM para construir los prompts.
-- Las imagenes multiples fuera de la entrada de referencia pueden no aplicarse correctamente.
-- El repositorio no contiene pesos; requiere descargar por separado Bernini HIGH/LOW fp8, umt5-xxl fp8 y el VAE de Wan2.1, con las obligaciones de licencia que cada uno imponga.
-- La licencia declarada es "other", sin terminos detallados en la informacion disponible; conviene verificar las condiciones antes de un uso comercial.
-- Idioma documentado: unicamente ingles.
-- Los enlaces de RunningHub y 88API incluidos en la model card son de afiliacion y pueden beneficiar economicamente al autor; no constituyen recomendacion tecnica.
-- No se documentan sesgos ni tasas de alucinacion especificas; al tratarse de generacion de video, existe riesgo de artefactos y de resultados inconsistentes entre ejecuciones.
+- Los grafos resuelven los pesos por nombre exacto de archivo; si los archivos se renombran o se colocan en otra subcarpeta, los `UNETLoader` fallan en silencio o de forma ruidosa según el nodo.
+- Apilar varios LoRA multiplica sus efectos en lugar de mezclarlos; la model card recomienda cargar un solo movimiento o estilo cada vez.
+- Los resultados dependen del hardware y de la versión de ComfyUI: un grafo que funciona en un build puede fallar en otro sin cambios en el JSON.
+- Seis de los nueve JSON del repositorio son variantes o utilidades (algunos son archivos de subtítulos, no grafos ComfyUI); cargarlos en ComfyUI produce un lienzo vacío. Solo tres grafos están documentados nodo a nodo.
+- Repositorio con 0 descargas y 0 likes; la única fuente de promoción son los vídeos y copias en RunningHub/ModelScope/Civitai enlazados.
+- Licencia `other` en los metadatos, con Apache-2.0 declarada para los grafos; los pesos de terceros (Wan 2.2, Bernini, LoRAs lightx2v y UnifiedReward-Flex) tienen sus propias condiciones y hay que comprobar su uso comercial antes de llevarlos a producción.
+- Riesgo de alucinación: no aplica al modelo (no hay modelo), pero sí al contenido generado por los modelos subyacentes: los vídeos producidos pueden contener artefactos y no se ofrecen métricas de calidad objetivas.
+- Idiomas: los metadatos solo declaran inglés; el README está en chino e inglés y los nombres de archivo de grafos están en chino, lo que complica su manejo en some entornos.
+- No se publica ningún benchmark de tiempo ni de calidad, por lo que no se puede estimar coste de producción sin hacer medidas propias.
 
 ## Enlaces
 
 - Hugging Face: https://huggingface.co/AI-KSK/ksk-video-256-comfyui-workflows
-- Tutorial en Bilibili: https://www.bilibili.com/video/BV1yLEc6dEJc/
-- Tutorial en YouTube: https://youtu.be/mX1OIrjj6hk
-- RunningHub (internacional), pagina del autor: https://www.runninghub.ai/post/2072998889130860544?inviteCode=rh-v1111
-- RunningHub (China continental): https://www.runninghub.cn/post/2062503672382320641/?inviteCode=rh-v1111
-- RunningHub, sustitucion de sujeto: https://www.runninghub.ai/post/2062503702258348033/?inviteCode=rh-v1111
-- RunningHub, sustitucion de fondo: https://www.runninghub.ai/post/2062503708742733826/?inviteCode=rh-v1111
-- RunningHub, referencia con una imagen: https://www.runninghub.ai/post/2062503688601690114/?inviteCode=rh-v1111
-- RunningHub, referencia con tres imagenes: https://www.runninghub.ai/post/2062503680565403649/?inviteCode=rh-v1111
-- RunningHub, V2V: https://www.runninghub.ai/post/2062503672382320641/?inviteCode=rh-v1111
-- RunningHub, texto a video: https://www.runninghub.ai/post/2062533464225837057/?inviteCode=rh-v1111
-- RunningHub, texto a imagen: https://www.runninghub.ai/post/2062533470706036738/?inviteCode=rh-v1111
-- RunningHub, imagen a video: https://www.runninghub.ai/post/2062533786738446337/?inviteCode=rh-v1111
-- RunningHub, edicion de imagen: https://www.runninghub.ai/post/2062541633941495810/?inviteCode=rh-v1111
-- ModelScope (espejo): https://modelscope.cn/models/Sunjian520/ksk-video-256-comfyui-workflows
-- Civitai, referencia con una imagen: https://civitai.com/models/3066118
-- Civitai, imagen a video: https://civitai.com/models/3066120
-- Civitai, edicion de imagen: https://civitai.com/models/3066121
-- Civitai, sustitucion de fondo: https://civitai.com/models/3066122
-- Civitai, texto a video: https://civitai.com/models/3066123
-- Civitai, V2V: https://civitai.com/models/3066124
-- Civitai, referencia con tres imagenes: https://civitai.com/models/3066125
-- Civitai, sustitucion de sujeto: https://civitai.com/models/3066126
-- Civitai, texto a imagen: https://civitai.com/models/3066128
-- Coleccion Quark del autor: https://pan.quark.cn/s/f2a5b3c4de5a
+- ModelScope: https://modelscope.cn/models/Sunjian520/ksk-video-256-comfyui-workflows
+- Civitai (Bernini R 单图参考成片工作流): https://civitai.com/models/3066118
+- Bilibili (tutorial en chino): https://www.bilibili.com/video/BV1yLEc6dEJc/
+- YouTube (tutorial): https://www.youtube.com/watch?v=mX1OIrjj6hk
+- RunningHub (copia ejecutable 1): https://www.runninghub.ai/post/2062503672382320641?inviteCode=rh-v1111
+- RunningHub (copia ejecutable 2): https://www.runninghub.ai/post/2062503680565403649?inviteCode=rh-v1111
+- RunningHub (copia ejecutable 3): https://www.runninghub.ai/post/2062503688601690114?inviteCode=rh-v1111
+- RunningHub (copia ejecutable 4): https://www.runninghub.ai/post/2062503702258348033?inviteCode=rh-v1111
+- RunningHub (copia ejecutable 5): https://www.runninghub.ai/post/2062503708742733826?inviteCode=rh-v1111
+- RunningHub (copia ejecutable 6): https://www.runninghub.ai/post/2062533464225837057?inviteCode=rh-v1111
+- Paquete Quark drive: https://pan.quark.cn/s/f2a5b3c4de5a

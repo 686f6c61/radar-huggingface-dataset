@@ -1,98 +1,99 @@
 # MrKingLollipop/BugBuddy-Nemotron-3.5-Decision-8B-Verifier-LoRA
 
 ## Resumen
+BugBuddy-Nemotron-3.5-Decision-8B-Verifier-LoRA (BugBuddy v2) es un adaptador LoRA de 120 MB desarrollado por MrKingLollipop que se aplica sobre el modelo MrKingLollipop/NVIDIA-Nemotron-3.5-Decision-8B-MLX-8bit (8.000 millones de parametros) para convertir un modelo de decision de 8B en un verificador de hallazgos de revision de codigo. Su proposito es filtrar falsos positivos y confirmar bugs candidatos en pipelines locales de revision automatica de codigo sobre Apple Silicon sin recurrir a generacion autoregresiva.
 
-BugBuddy-Nemotron-3.5-Decision-8B-Verifier-LoRA es un adaptador LoRA de 80 MB (20,97 millones de parametros entrenables, rango 16 sobre las 16 capas superiores del transformer) desarrollado por el usuario MrKingLollipop. Se aplica sobre el modelo base MrKingLollipop/NVIDIA-Nemotron-3.5-Decision-8B-MLX-8bit, una version cuantizada en 8 bits para Apple Silicon (MLX) del modelo de decision Nemotron-3.5-Decision-8B de NVIDIA. Su proposito es actuar como verificador binario de hallazgos de revision de codigo: dado un diff de Git y un hallazgo candidato (ruta, severidad, titulo y descripcion), devuelve una probabilidad calibrada `p_true` de que el bug descrito este realmente presente en el diff.
+En lugar de invertir entre 15 y 40 segundos de generacion autoregresiva por cada comentario candidato, el modelo evalua el par {diff, candidate_finding} en una sola pasada forward bidireccional y devuelve una probabilidad calibrada p_true de que el bug descrito este realmente presente. Está entrenado con LoRA de rango 16 en las 24 capas superiores del transformer, con supervisión binaria calibrada (BCE) y margen pairwise Bradley-Terry sobre 10 lenguajes.
 
-El problema que resuelve es el coste de filtrar falsos positivos en pipelines de revision de codigo con LLM. En lugar de gastar 15-40 segundos de generacion autorregresiva por cada comentario candidato, el adaptador evalua `{diff, candidate_finding}` en un unico forward pass bidireccional de aproximadamente 1 segundo en Apple M5 Max, con un ROC-AUC de 0,9562 en un benchmark contrafactual de PRs estrictamente fuera de entrenamiento. Es relevante porque permite construir revisores de codigo locales en Apple Silicon con una etapa de filtrado rapida y calibrada (Brier 0,0862) antes de invocar un critico generativo mas caro.
+Su relevancia actual reside en que reduce el coste de filtrado de comentarios anomalos en revisiones automaticas de codigo en produccion, con una mejora de +13,39 puntos de exactitud pairwise frente al modelo base en el benchmark contrafactual de PR mantenido fuera del entrenamiento.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | LoRA (rango 16, alpha 32, dropout 0,05) sobre transformer del modelo base Nemotron-3.5-Decision-8B; evaluacion en un unico forward pass bidireccional |
-| Parametros totales | 20,97 millones de parametros entrenables en el adaptador (80 MB); parametros del modelo base: no disponible |
-| Parametros activos | no disponible (no es MoE segun la informacion disponible) |
+| Arquitectura | Transformer (adaptador LoRA rango 16 sobre las 24 capas superiores del modelo base Nemotron-3.5-Decision-8B) |
+| Parametros totales | 120 MB de adaptador LoRA (modelo base de 8B parametros) |
+| Parametros activos | no disponible (no es MoE) |
 | Longitud de contexto | no disponible |
-| Tipos de cuantizacion | El adaptador es LoRA en precision de entrenamiento MLX; el modelo base referenciado es MLX 8-bit |
-| Idiomas soportados | no disponible (el entrenamiento cubre codigo Python, TypeScript y Swift) |
-| Licencia | openmdw-1.1 (OpenMDW License Agreement, version 1.1) |
-| Formato de pesos | Adaptador MLX (libreria `mlx`); modelo base en formato MLX 8-bit |
+| Tipos de cuantizacion | 8 bits (variante MLX-8bit del modelo base) |
+| Idiomas soportados | no disponibles declarados; entrenado con codigo en Python, TypeScript, Swift, Go, Kotlin, Rust, C++, JavaScript y Java (10 lenguajes) |
+| Licencia | openmdw-1.1 |
+| Formato de pesos | MLX (biblioteca mlx / mlx-lm) |
 
 ## Arquitectura y entrenamiento
+El adaptador se inyecta como LoRA de rango 16 en las 24 capas superiores del transformer Nemotron-3.5-Decision-8B en su variante cuantizada a 8 bits para MLX. La tarea es clasificacion binaria: dado un estado que contiene el diff y un candidate_finding, el modelo responde a una pregunta de tipo noul (si/no) sobre bug_present mediante una pasada forward bidireccional con attention_layout="state_sees_own_question".
 
-El adaptador es un LoRA de rango 16 con alpha 32 y dropout 0,05 aplicado sobre las proyecciones `q_proj`, `k_proj`, `v_proj`, `o_proj`, `gate_proj`, `up_proj` y `down_proj` de las 16 capas superiores del transformer base, sumando 20,97 millones de parametros entrenables. El modelo base es NVIDIA-Nemotron-3.5-Decision-8B en formato MLX 8-bit, derivado de nvidia/NVIDIA-Nemotron-3.5-Decision-8B-BF16, que a su vez procede de nvidia/Nemotron-Labs-Diffusion-8B y mistralai/Ministral-3-8B-Instruct-2512-BF16. La evaluacion se realiza con un layout de atencion `state_sees_own_question` en un unico forward pass bidireccional, sin generacion autorregresiva.
-
-El entrenamiento usa supervision estrictamente binaria (entropia cruzada de 1 bit en el token especial `<SPECIAL_100>` sobre las opciones `[A=false, B=true]`) con pares contrafactuales de PRs `(buggy_diff, fixed_diff)` y negativos duros de hallazgos desemparejados, sobre codigo Python, TypeScript y Swift. No hay objetivo de generacion de codigo fuente. El adaptador devuelve una probabilidad calibrada `p_true` en lugar de texto, lo que reduce la latencia a aproximadamente 1 segundo por evaluacion en Apple M5 Max.
+El entrenamiento usa supervisión binaria estricta (cross-entropy de 1 bit sobre los tokens [A=false, B=true]) sobre pares contrafactuales de PR (buggy_diff vs fixed_diff) y negativos duros de hallazgos miscasados, combinado con BCE calibrada y un margen pairwise Bradley-Terry. El entrenamiento se hizo sobre repositorios en Python, TypeScript y Swift, sin objetivo de generacion de codigo fuente. El adaptador v1 tenia 80 MB; v2 aumenta a 120 MB y mejora la exactitud pairwise y la precision, a costa de una ligera perdida de recall y calibracion respecto a v1.
 
 ## Capacidades
-
-- Verificacion binaria de hallazgos de revision de codigo: determina si un bug descrito en un `candidate_finding` esta realmente presente en un diff de Git.
-- Salida calibrada: devuelve `p_true` con Brier score de 0,0862, apto para umbrales operativos (`p_true < 0,25` refutacion rapida, `0,25-0,60` segunda etapa generativa, `>= 0,60` bug real de alta precision).
-- Evaluacion en un unico forward pass bidireccional, sin generacion autorregresiva, con latencia mediana de ~1.047 ms en Apple M5 Max.
-- Soporte de preguntas estructuradas tipo `noul` con criterios `true`/`false` e instrucciones en el campo `questions`.
-- Deteccion de falsos positivos y de bugs ya corregidos mediante pares contrafactuales (diff con bug frente a diff corregido).
-- Cobertura de codigo en Python, TypeScript y Swift segun los datos de entrenamiento.
-- No se documentan capacidades de generacion de texto, tool calling, agentes multi-paso, vision ni audio en la informacion disponible.
+- Verificacion binaria de si un hallazgo de bug descrito en un candidate_finding esta presente en el diff bajo revision.
+- Filtrado de falsos positivos y de hallazgos ya corregidos en revisiones automaticas de codigo.
+- Evaluacion en una sola pasada forward con latencia de ~1 segundo en Apple M5 Max (frente a 15-40 segundos de generacion autoregresiva).
+- Salida calibrada (p_true) apta para umbrales de gating en pipelines multi-etapa.
+- Soporte de evaluacion multi-lenguaje (10 lenguajes: Go, Python, Swift, Kotlin, Rust, C++, TypeScript, JavaScript, Java y el/los presentes en entrenamiento).
+- Integracion con pipelines locales de revision de codigo sobre Apple Silicon via MLX.
+- No dispone de soporte declarado de tool calling, agentes multi-paso ni vision.
 
 ## Casos de uso
-
-- Filtrado de falsos positivos en revision de codigo local: el modelo evalua cada comentario candidato generado por un LLM revisor contra el diff exacto y refuta en ~1 segundo los hallazgos alucinados o ya corregidos, evitando gastar turnos de critico generativo.
-- Gate multi-etapa en pipelines de CI/CD: con umbral `p_true < 0,25` se descartan candidatos rapidamente; los que caen en `0,25-0,60` se envian a un critico generativo con contexto adicional; los `>= 0,60` se publican como bugs reales con 96,4% de recall y 84,4% de precision en pares contrafactuales.
-- Revision de PRs en entornos Apple Silicon: al ejecutarse con MLX sobre el modelo base 8-bit, permite revision de codigo completamente local en Macs con chip de la serie M sin depender de APIs externas.
-- Deteccion de regresiones introducidas por cambios pequenos: el modelo compara el diff con el hallazgo candidato y detecta cambios de logica como `and` a `or` en condiciones de autorizacion, tal como muestra el ejemplo de la model card en `auth.py`.
-- Auditoria de seguridad en codigo Python, TypeScript y Swift: verificacion de hallazgos de severidad alta (por ejemplo, escalado de privilegios) antes de abrir incidencias, reduciendo el ruido en los tickets.
-- Priorizacion de hallazgos en herramientas de analisis estatico: el score `p_true` calibrado permite ordenar y agrupar candidatos por probabilidad de ser reales antes de la revision humana.
-- Evaluacion de calidad de revisores LLM: uso del verificador como juez binario para medir la tasa de falsos positivos de un pipeline de revision de codigo generativo.
+- Filtrado rapido de falsos positivos en revision automatica de PRs: usar p_true < 0.25 como umbral de refutacion instantanea, descartando comentarios anomalos o ya corregidos en ~1 segundo sin gastar una vuelta de critico generativo.
+- Segunda etapa selectiva: los hallazgos con 0.25 <= p_true < 0.60 se escalan a un revisor generativo con contexto adicional de fichero y llamadores, reduciendo el coste total del pipeline.
+- Revision de seguridad en diffs de autenticacion y control de acceso: el modelo detecta cambios como el paso de and a or en comprobaciones de permisos y confirma si el candidate_finding corresponde al bug real.
+- CI/CD en local sobre Apple Silicon: integrar el verificador en un pre-commit o pipeline de PRs para bloquear bugs de alta severidad con precision 84,13% y recall 94,64% (t=0.50) en pares contrafactuales.
+- Auditoria de cambios en repositorios multilingues: evaluar diffs en Go, Python, Swift, Kotlin, Rust, C++, TypeScript, JavaScript y Java en la misma pasada, con 80% de exactitud pairwise en el benchmark externo de 9 lenguajes.
+- Reduccion de ruido en herramientas de analisis estatico: confirmar hallazgos de linters y SAST antes de notificar a los desarrolladores, evitando alert fatigue.
+- Generacion de conjuntos etiquetados de bugs: usar p_true como etiqueta blanda para depurar el dataset de entrenamiento de un clasificador de bugs mas grande.
 
 ## Benchmarks y rendimiento
 
-Evaluacion en 56 pares contrafactuales de PRs estrictamente fuera de entrenamiento (112 diffs, sin solapamiento de PRs con el entrenamiento). Cada par contiene un diff con bug real emparejado con su hallazgo verdadero (positivo) y la version corregida del mismo diff emparejada con el mismo hallazgo (negativo duro).
+Benchmark contrafactual de PR mantenido fuera del entrenamiento (56 pares, 112 diffs, sin solapamiento con entrenamiento):
 
-| Metrica (evaluacion contrafactual fuera de entrenamiento) | Base Nemotron-3.5-Decision-8B (MLX 8-bit) | + BugBuddy Verifier LoRA (80 MB) | Ganancia |
-|---|---:|---:|---:|
-| ROC-AUC | 0,8106 | 0,9562 | +14,56 pts |
-| Precision de ranking por pares (buggy > fixed) | 83,93% | 93,75% | +9,82 pts |
-| F1 (t = 0,50) | 70,10% | 89,26% | +19,16 pts |
-| Mejor F1 (t = 0,60) | 74,77% | 90,00% | +15,23 pts |
-| Recall (t = 0,60) | 60,71% | 96,43% | +35,72 pts |
-| Calibracion (Brier, menor es mejor) | 0,2067 | 0,0862 | -58,3% de error |
-| Latencia mediana (Apple M5 Max) | 998 ms | 1.047 ms | +49 ms |
+| Metrica | Base Nemotron-3.5-Decision-8B | BugBuddy v1 (80 MB) | BugBuddy v2 (120 MB) | Mejora vs base |
+|---|---:|---:|---:|---:|
+| Pairwise Ranking Acc (buggy > fixed) | 83,93% | 93,75% | 97,32% | +13,39 pts |
+| ROC-AUC | 0,8106 | 0,9562 | 0,9456 | +13,50 pts |
+| Precision (t=0,50) | 68,25% | 83,08% | 84,13% | +15,88 pts |
+| Recall (t=0,50) | 76,79% | 96,43% | 94,64% | +17,85 pts |
+| F1 Score (t=0,50) | 70,10% | 89,26% | 89,08% | +18,98 pts |
+| Calibracion (Brier, menor es mejor) | 0,2067 | 0,0862 | 0,1065 | -48,5% de error |
+| Latencia mediana (Apple M5 Max) | 998 ms | 1.047 ms | 1.183 ms | pasada unica |
+
+Benchmark externo de 100 pares en 9 lenguajes OSS (200 vistas de codigo, cabeceras neutrales identicas):
+
+| Metrica | Base | v1 | v2 | Mejora vs base |
+|---|---:|---:|---:|---:|
+| Pairwise Ranking Acc | 63,00% | 74,50% | 80,00% | +17,00 pts |
+| ROC-AUC | 0,6561 | 0,7507 | 0,8012 | +14,51 pts |
+| Best F1 | 67,69% | 73,56% | 74,71% | +7,02 pts |
+| Latencia mediana (Apple M5 Max) | 311 ms | 342 ms | 357 ms | pasada unica |
 
 ## Requisitos de hardware
-
-- VRAM/unified memory estimada: no disponible de forma explicita; el adaptador ocupa 80 MB y se suma al modelo base MLX 8-bit de 8B parametros (aproximadamente 8-9 GB en memoria unificada, estimacion no confirmada en la informacion proporcionada).
-- GPU recomendadas: Apple Silicon con MLX; la latencia medida es en Apple M5 Max (~1.047 ms por evaluacion).
-- Cabe en GPU consumer: si, en Macs con chip de la serie M; no se documenta soporte para GPUs NVIDIA/AMD en la informacion disponible.
-- Opciones de despliegue: MLX y `mlx-lm` con `NemotronDecisionMLX.from_pretrained(..., adapter_path=...)`; no se documentan vLLM, llama.cpp, Ollama ni TGI.
-- Latencia y throughput: latencia mediana de 1.047 ms por evaluacion en Apple M5 Max (998 ms para el modelo base sin adaptador); throughput no disponible.
+- VRAM estimada: no disponible de forma explicita; el modelo base esta en MLX-8bit, por lo que se requiere memoria unificada para cargar los 8B en 8 bits (~8 GB aproximados) mas el adaptador de 120 MB.
+- GPU recomendadas: el adaptador esta orientado a Apple Silicon (biblioteca mlx); no se declara soporte para GPU NVIDIA/AMD.
+- Compatibilidad con GPU consumer: orientado a Apple Silicon; no se declara soporte en RTX 4090 ni otras GPUs consumer NVIDIA.
+- Opciones de despliegue: MLX / mlx-lm con from_pretrained y adapter_path; no se declara soporte para vLLM, llama.cpp, Ollama ni TGI.
+- Latencia declarada: ~1,18 s mediana en Apple M5 Max para el benchmark contrafactual de PR y ~357 ms en el benchmark de 9 lenguajes. Throughput no disponible.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Rendimiento en verificacion | Licencia | Disponibilidad |
-|---|---|---|---|---|---|
-| BugBuddy-Nemotron-3.5-Decision-8B-Verifier-LoRA | 20,97M entrenables (adaptador) sobre base 8B | no disponible | ROC-AUC 0,9562; F1 89,26% (t=0,50); Brier 0,0862 | openmdw-1.1 | Hugging Face, MLX |
-| Base Nemotron-3.5-Decision-8B (MLX 8-bit) | 8B (base) | no disponible | ROC-AUC 0,8106; F1 70,10% (t=0,50); Brier 0,2067 | openmdw-1.1 (segun el adaptador) | Hugging Face, MLX |
-| Critico generativo LLM (cualquiera) | no disponible | no disponible | no disponible | no disponible | no disponible |
+| Modelo | Parametros | Contexto | Rendimiento relevante | Licencia | Disponibilidad |
+|---|---|---|---:|---|---|
+| BugBuddy v2 (este modelo) | LoRA 120 MB sobre base 8B | no disponible | 97,32% pairwise acc (counterfactual PR); 80,00% (9-lang) | openmdw-1.1 | Hugging Face (MLX) |
+| BugBuddy v1 | LoRA 80 MB sobre base 8B | no disponible | 93,75% pairwise acc (counterfactual PR); 74,50% (9-lang) | no disponible en la informacion | Hugging Face |
+| Base Nemotron-3.5-Decision-8B MLX-8bit | 8B | no disponible | 83,93% pairwise acc (counterfactual PR); 63,00% (9-lang) | no disponible en la informacion | Hugging Face |
 
-No se dispone de datos de benchmarks de otros modelos verificadores de hallazgos de codigo en la informacion proporcionada; la comparativa se limita al modelo base frente al adaptador.
+No se dispone de informacion sobre otros modelos comparables de verificacion de hallazgos de revision de codigo en el material proporcionado.
 
 ## Limitaciones y advertencias
-
-- Entrenado solo con codigo Python, TypeScript y Swift; el rendimiento en otros lenguajes no esta documentado.
-- La evaluacion se realizo sobre 56 pares contrafactuales (112 diffs); el tamano de muestra es reducido y puede no reflejar la distribucion de PRs reales.
-- El modelo es un verificador binario de hallazgos existentes: no genera revisiones ni descubre bugs por si mismo.
-- Depende del modelo base MrKingLollipop/NVIDIA-Nemotron-3.5-Decision-8B-MLX-8bit y de la libreria MLX; no es portable a otros runtimes sin conversion.
-- La licencia OpenMDW 1.1 impone condiciones de atribucion y avisos (`LICENSE` y `NOTICE` incluidos); revisar los terminos antes de uso comercial.
-- No se documentan sesgos conocidos, tasas de alucinacion ni limitaciones de contexto o idioma.
-- El repositorio tiene 0 descargas y 0 likes en el momento de la consulta; no hay validacion comunitaria independiente.
-- El umbral recomendado `p_true >= 0,60` reporta 84,4% de precision, por lo que un 15,6% de los hallazgos aceptados pueden ser falsos positivos.
+- El benchmark contrafactual de PR es pequeno (56 pares, 112 diffs); la estimacion de rendimiento tiene alta varianza y puede no generalizar a repositorios fuera de la distribucion de entrenamiento.
+- La exactitud pairwise en el benchmark externo de 9 lenguajes baja al 80,00%, y F1 al 74,71%, sustancialmente por debajo del benchmark principal; el rendimiento en lenguaje y dominio no vigilados es inferior.
+- v2 pierde recall (94,64% frente a 96,43% de v1) y calibracion (Brier 0,1065 frente a 0,0862 de v1); si la prioridad es maximizar recall o calibracion, evaluar v1.
+- El modelo solo evalua diffs; no genera codigo ni parches, y no debe usarse como unico mecanismo de decision sin verificar falsos negativos, ya que un p_true bajo puede refutar un bug real.
+- Solo hay soporte declarado para MLX/Apple Silicon; su uso en otros entornos (GPUs NVIDIA, servidores Linux sin MLX) no esta respaldado por la informacion disponible.
+- Licencia openmdw-1.1: revisar las condiciones concretas antes de uso comercial en produccion.
+- Dependencia fuerte del modelo base MrKingLollipop/NVIDIA-Nemotron-3.5-Decision-8B-MLX-8bit; el comportamiento del adaptador fuera de esa base puede degradarse.
+- El repositorio tiene 0 descargas y 1 like en el momento de la consulta, con creacion el 2026-12-15; se trata de un artefacto muy reciente y poco validado por la comunidad.
+- Los umbrales de gating (0,25 y 0,60) estan calibrados sobre los benchmarks declarados; recalibrar sobre el corpus objetivo antes de desplegar.
 
 ## Enlaces
-
-- Hugging Face del adaptador: https://huggingface.co/MrKingLollipop/BugBuddy-Nemotron-3.5-Decision-8B-Verifier-LoRA
-- Modelo base MLX 8-bit: https://huggingface.co/MrKingLollipop/NVIDIA-Nemotron-3.5-Decision-8B-MLX-8bit
-- Modelo base BF16 de NVIDIA: https://huggingface.co/nvidia/NVIDIA-Nemotron-3.5-Decision-8B-BF16
-- Modelo origen de NVIDIA: https://huggingface.co/nvidia/Nemotron-Labs-Diffusion-8B
-- Modelo origen de Mistral: https://huggingface.co/mistralai/Ministral-3-8B-Instruct-2512-BF16
-- Licencia OpenMDW 1.1: https://openmdw.ai/license/1-1/
+- Hugging Face: https://huggingface.co/MrKingLollipop/BugBuddy-Nemotron-3.5-Decision-8B-Verifier-LoRA
+- Modelo base: https://huggingface.co/MrKingLollipop/NVIDIA-Nemotron-3.5-Decision-8B-MLX-8bit

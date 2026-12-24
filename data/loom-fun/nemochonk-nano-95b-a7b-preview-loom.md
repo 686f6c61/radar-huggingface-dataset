@@ -2,140 +2,128 @@
 
 ## Resumen
 
-NemoChonk-Nano-95B-A7B-Preview-loom es un paquete de despliegue para el runtime Loom de AMD, desarrollado por loom-fun, que empaqueta el checkpoint GGUF `unsloth/NemoChonk-Nano-95B-A7B-Preview-GGUF` en su cuantizacion `UD-Q4_K_XL` junto con un `model.json` y programas `.loom` listos para ejecutar. El modelo subyacente es un transformer de tipo Mixture-of-Experts con 95.000 millones de parametros totales y aproximadamente 7.000 millones activos por token, orientado a tareas de imagen-texto-a-texto (vision y lenguaje) y con soporte de decodificacion especulativa mediante Multi-Token Prediction (MTP).
+NemoChonk-Nano-95B-A7B-Preview-loom es un paquete de despliegue en formato `.loom` (programas `.loom` mas una tarjeta `model.json`) publicado por el usuario `loom-fun` para el checkpoint GGUF sin modificar `unsloth/NemoChonk-Nano-95B-A7B-Preview-GGUF`, en su cuantizacion `UD-Q4_K_XL`. El paquete no es un modelo nuevo: es un empaquetado que permite ejecutar ese GGUF sobre el runtime AMD Loom (`loom-serve`, distribuido en el extra `hrx-loom[hf]==0.3.0`), generado en un AMD Ryzen AI Max+ 395 "Strix Halo" con el flujo de trabajo `loom-skills`.
 
-El paquete esta pensado para hardware AMD Ryzen AI Max+ 395 "Strix Halo" (GPU integrada Radeon 8060S) y se distribuye bajo licencia MIT. Su relevancia actual radica en que demuestra inferencia de un MoE de 95B en cuantizacion 4 bits sobre una APU de consumo con hasta 1 millon de tokens de contexto nativo (`chat-1m`), con mejoras medidas frente a llama.cpp en ROCm HIP y Vulkan de entre el 71 % y el 394 % segun la metrica.
+Por el nombre del checkpoint base se deduce un modelo multimodal de tipo imagen-texto con arquitectura MoE de 95.000 millones de parametros totales y unos 7.000 millones activos, con contexto nativo de 1M tokens segun la documentacion del paquete (`chat-1m` admite 1.048.495 tokens). La tarjeta esta centrada en rendimiento de inferencia local sobre GPU integrada AMD: declara entre 60,9 y 104,5 tokens/s en decodificacion segun carga, y 2.174-2.799 tokens/s en prefill, con ganancias de entre el +93 % y el +399 % frente a llama.cpp en la misma maquina.
 
-El repositorio tiene 704 descargas y 4 likes en el momento de la consulta, con un tamano de repo de 0,0 GB (los pesos se referencian desde el modelo base, no se duplican). La ficha se centra en el paquete Loom y en las prestaciones que documenta su model card; los datos del modelo base que no aparecen en la informacion proporcionada se marcan como no disponibles.
+Su relevancia actual es practica: demuestra decodificacion especulativa (MTP, con un 55 % de tokens aceptados) y planificacion mixta por ITL para servir contextos de 128K-1M en hardware consumer AMD. La licencia del paquete es MIT y el repositorio acumula 1.394 descargas y 9 "likes".
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer Mixture-of-Experts (MoE); decodificacion especulativa con Multi-Token Prediction (MTP) |
-| Parametros totales | 95B (segun el nombre del checkpoint) |
-| Parametros activos | A7B, aproximadamente 7B activos por token |
-| Longitud de contexto | 1M tokens nativo en el preset `chat-1m`; benchmarks a 128K y 256K |
-| Tipos de cuantizacion | `UD-Q4_K_XL` (Unsloth Dynamic) para el modelo; `Q8_0` para el modulo MTP |
-| Idiomas soportados | no disponible |
+| Arquitectura | Transformer con mezcla de expertos (MoE), multimodal imagen-texto (inferido del pipeline y del nombre del checkpoint; no detallado en la tarjeta) |
+| Parametros totales | 95 000 millones (95B, segun el nombre del checkpoint) |
+| Parametros activos | 7 000 millones (A7B, segun el nombre del checkpoint) |
+| Longitud de contexto | Hasta 1M tokens (preset `chat-1m`; admite 1 048 495 tokens). Se reportan mediciones a 128K y 256K |
+| Tipos de cuantizacion | GGUF `UD-Q4_K_XL` (unsloth) para el modelo; `Q8_0` para el cabezal MTP de decodificacion especulativa |
+| Idiomas soportados | No disponible |
 | Licencia | MIT |
-| Formato de pesos | GGUF (checkpoint base) empaquetado como programas `.loom` + `model.json` para Loom |
-| Pipeline | image-text-to-text (vision + lenguaje) |
-| Modelo base | unsloth/NemoChonk-Nano-95B-A7B-Preview-GGUF |
-| Runtime objetivo | Loom (hrx-loom 0.3.0) sobre AMD Strix Halo / ROCm; tambien via Lemonade |
-| Tamano del repo | 0,0 GB (referencia al modelo base) |
+| Formato de pesos | GGUF (empaquetado como programas `.loom` + `model.json`) |
 
 ## Arquitectura y entrenamiento
 
-El checkpoint base es un transformer Mixture-of-Experts con 95B de parametros totales y unos 7B activos por token, lo que permite ejecutar un modelo de gran tamano nominal con el coste computacional de un modelo de 7B en cada paso de decodificacion. El paquete anade decodificacion especulativa basada en Multi-Token Prediction (MTP): se usa un modulo adicional `mtp-NemoChonk-Nano-95B-A7B-Preview-Q8_0.gguf` como modelo borrador, con profundidad de borrador 7 en Loom frente a `--spec-draft-n-max 3` en llama.cpp. Tambien incorpora prompt-lookup para cargas de copia y edicion.
+El checkpoint subyacente es una mezcla de expertos (MoE) de 95B totales y ~7B activos por token, con capacidades de vision y entrada imagen-texto (tags `vision` e `image-text-to-text`, pipeline `image-text-to-text`). El paquete anade decodificacion especulativa mediante un cabezal MTP (`mtp-NemoChonk-Nano-95B-A7B-Preview-Q8_0.gguf`), con profundidad de borrador configurable (7 en Loom, 3 en el `--spec-draft-n-max` de llama.cpp) y un amortiguador de aceptacion del 55 % de tokens esbozados. Tambien declara decodificacion adaptativa sobre prompts estructurados (codigo, matematicas, tool calling, edicion/copia) combinando MTP y prompt-lookup.
 
-El paquete Loom no modifica los pesos: empaqueta el GGUF `UD-Q4_K_XL` en dos ficheros (`-00001-of-00002.gguf`) y anade planificacion de memoria elastica por defecto, una opcion de pool fijo (`--pool_backing=fixed`, no soportada para `chat-1m` en Windows 64/64) y planificacion mixta con cota de ITL (`decode-itl-v3`) que mantiene flujos de decodificacion activos mientras se hace prefill de prompts largos. No se dispone de informacion sobre el numero de tokens de entrenamiento, la composicion del dataset ni si hubo RLHF o DPO.
+En el plano de entrenamiento no hay informacion publicada en la tarjeta: no se indican tokens de entrenamiento, composicion del dataset, fases SFT/RLHF/DPO ni detalles de la vision encoder. La contribucion tecnica del paquete es de inferencia, no de modelado: memoria elástica por defecto (`--pool_backing=elastic`), espera activa de completions en GPU (`completion_spin_ns=4294967295`), y planificacion mixta acotada por ITL (`decode-itl-v3`) que mantiene flujos de decodificacion concurrentes durante un prefill de 128K (ITL mediana de 250 ms frente a 2.328 ms).
 
 ## Capacidades
 
-- Generacion de texto y razonamiento con control de esfuerzo mediante el parametro `reasoning_effort` (la model card muestra `low`).
-- Procesamiento de imagen y texto (pipeline `image-text-to-text`), con soporte de vision declarado en los tags.
-- Generacion de codigo, con cargas de benchmark especificas para 4 prompts de generacion de codigo.
-- Resolucion de problemas matematicos con soluciones desarrolladas (4 prompts de benchmark).
-- Tool calling / function calling: la model card reporta pruebas con 4 esquemas OpenAI.
-- Cargas de copia y edicion de texto mediante prompt-lookup combinado con MTP.
-- Contexto largo nativo de hasta 1M tokens en el preset `chat-1m`, con mediciones a 128K y 256K.
-- Servicio concurrente: 4 flujos en paralelo y planificacion mixta que mantiene la latencia entre tokens acotada durante prefills largos.
-- Decodificacion especulativa con MTP como mecanismo de aceleracion.
-- Servidor compatible con la API `/v1/chat/completions` de estilo OpenAI en `http://127.0.0.1:8080`.
+- Generacion de texto y conversacion multi-turno en formato de API compatible con OpenAI (`/v1/chat/completions`).
+- Razonamiento con nivel de esfuerzo configurable (`reasoning_effort`, p. ej. `low`).
+- Soporte de tool calling: la tarjeta evalua el modelo con 4 esquemas de funciones OpenAI.
+- Capacidades de agente y razonamiento multi-paso, con decodificacion adaptativa para prompts estructurados.
+- Vision: pipeline imagen-texto (inferido del pipeline y de los tags; no hay detalles de resolucion ni numero de imagenes por prompt).
+- Generacion de codigo y resolucion de problemas matematicos (cargas incluidas en sus benchmarks).
+- Contexto largo nativo de hasta 1M tokens admitidos.
+- Decodificacion especulativa integrada (MTP) y copia/edicion rapida mediante prompt-lookup.
+- Concurrencia: multiples flujos de decodificacion simultaneos (mediciones a 4 streams y a 3 streams + prefill de 128K).
 
 ## Casos de uso
 
-- Asistente local con vision sobre PC de sobremesa o mini-PC con Strix Halo: el paquete se instala con `lemonade pull` o `loom-fetch` y sirve un endpoint compatible con OpenAI, de modo que cualquier cliente existente puede enviar imagenes y texto sin infraestructura de servidor dedicada.
-- Generacion de codigo asistida en local: la model card mide 77,7 tok/s en modo greedy sobre 4 prompts de codigo, lo que lo hace adecuado para autocompletado y generacion de funciones en un IDE sin depender de la nube.
-- Razonamiento matematico con soluciones paso a paso: con 88,5 tok/s en greedy sobre 4 prompts de soluciones desarrolladas, es viable para tutoria o verificacion de ejercicios en un flujo interactivo.
-- Agentes con tool calling: el soporte de 4 esquemas OpenAI y 86,6-87,7 tok/s en esas cargas permite orquestar herramientas locales (ficheros, shell, APIs internas) con latencias de decenas de milisegundos por token.
-- Analisis de documentos largos: con 1M de contexto nativo y 2.551 tok/s de prefill a 128K, se pueden cargar manuales, contratos o bases de codigo completas y hacer preguntas sobre ellas en una sola pasada.
-- Edicion y reescritura de texto masiva: la carga de copia y edicion alcanza 104,4-106,7 tok/s gracias a prompt-lookup, util para reescribir plantillas, normalizar documentos o aplicar cambios repetitivos sobre ficheros largos.
-- Servicio multiusuario en una sola maquina: 4 flujos concurrentes con 149,1 tok/s agregados en muestreo recomendado permiten atender a varios usuarios o agentes en paralelo sobre una unica APU.
-- Despliegue en entornos con restricciones de conectividad o privacidad: al ejecutarse completamente en local sobre hardware AMD de consumo, evita enviar datos a servicios externos.
+- **Asistente de codigo local sobre portatil AMD**: usar `loom-serve` sobre un Ryzen AI Max+ 395 para autocompletado y explicacion de codigo a ~75-77 tokens/s en decodificacion, sin depender de la nube ni de una GPU dedicada.
+- **Agentes con tool calling en produccion interna**: el modelo se ha medido con 4 esquemas OpenAI a 87,1-87,3 tokens/s, lo que permite ciclos de herramienta iterativos con latencia acotada en entornos de escritorio y edge.
+- **Analisis de documentos extensos (128K-1M tokens)**: gracias al preset `chat-1m` y a un prefill de ~2.571 tokens/s a 128K, es viable indexacion y preguntas sobre contratos, manuales tecnicos o bases de codigo completas en local.
+- **Transcripcion y analisis de capturas de pantalla o diagramas**: combinando la pipeline imagen-texto con contexto largo se pueden procesar series de imagenes acompanadas de texto de referencia.
+- **Tutoria matematica paso a paso**: las cargas de soluciones matematicas trabajadas rinden 84,9-89,0 tokens/s, adecuadas para generar explicaciones detalladas e iterativas en un entorno interactivo.
+- **Traduccion y reescritura de ficheros**: el perfil de "copy/edit" combina prompt-lookup y MTP y alcanza 104,5-105,7 tokens/s, apropiado para transformar plantillas, configuraciones o documentacion masiva.
+- **Atencion al cliente automatizada multi-turno**: contexto de 1M tokens y concurrencia de varios flujos con ITL estable (250 ms con 3 flujos y prefill de 128K) permiten mantener sesiones largas sin bloquearse.
+- **Servidor de inferencia experimental para investigacion**: el paquete incluye metodologia de comparacion frente a llama.cpp ROCm y Vulkan, util para reproducir benchmarks en hardware Strix Halo.
 
 ## Benchmarks y rendimiento
 
-Rendimiento frente a llama.cpp en Strix Halo (Ryzen AI Max+ 395, Radeon 8060S) a 123 W con el mismo GGUF `UD-Q4_K_XL`:
+La tarjeta no publica benchmarks academicos (MMLU, HumanEval, GSM8K, etc.); los unicos datos son de rendimiento de inferencia en un GMKtec EVO-X2 con Ryzen AI Max+ 395 (Radeon 8060S), limite de 123 W, GGUF `UD-Q4_K_XL`.
 
-| Metrica | Loom | Margen vs mejor llama.cpp | Loom % del roofline |
+| Metrica | Loom | Margen vs mejor llama.cpp | % de roofline |
 |---|---:|---:|---:|
-| Decode tok/s, prompt corto, muestreo recomendado | 62,0 | +96 % | — |
-| Decode tok/s, prompt corto, greedy | 68,6 | +127 % | 118 % |
-| Decode tok/s, contexto 2k, muestreo recomendado | 71,7 | +134 % | — |
-| Decode tok/s, contexto 2k, greedy | 79,6 | +114 % | 106 % |
-| Decode tok/s, contexto 32k, muestreo recomendado | 67,8 | +115 % | — |
-| Decode tok/s, contexto 32k, greedy | 78,0 | +157 % | 117 % |
-| Prefill tok/s, documento 1k | 2169,3 | +254 % | 46 % |
-| Prefill tok/s, documento 2k | 2495,4 | +297 % | 54 % |
-| Prefill tok/s, documento 8k | 2640,2 | +320 % | 59 % |
-| Prefill tok/s, documento 16k | 2757,7 | +356 % | 65 % |
-| Prefill tok/s, documento 32k | 2738,1 | +394 % | 70 % |
-| 4 flujos, decode agregado, muestreo recomendado | 149,1 | +71 % | — |
-| 4 flujos, decode agregado, greedy | 164,9 | +86 % | 116 % |
+| Decode tok/s, prompt corto, muestreo recomendado | 60,9 | +93 % | — |
+| Decode tok/s, prompt corto, greedy | 68,4 | +126 % | 123 % |
+| Decode tok/s, 2K contexto, muestreo recomendado | 71,8 | +135 % | — |
+| Decode tok/s, 2K contexto, greedy | 79,3 | +113 % | 109 % |
+| Decode tok/s, 32K contexto, muestreo recomendado | 66,5 | +110 % | — |
+| Decode tok/s, 32K contexto, greedy | 78,1 | +157 % | 117 % |
+| Prefill tok/s, documento 1K | 2.174,1 | +254 % | 47 % |
+| Prefill tok/s, documento 8K | 2.701,1 | +329 % | 60 % |
+| Prefill tok/s, documento 32K | 2.764,7 | +399 % | 71 % |
+| 4 streams, decode agregado, greedy | 165,2 | +86 % | 116 % |
+| Tokens esbozados aceptados (especulativa) | 55 % | n/a | n/a |
 
-Decode en prompts estructurados con MTP adaptativo (tok/s):
+Decodificacion con MTP adaptativo (tokens/s):
 
 | Carga | Loom greedy | Loom muestreo recomendado | llama.cpp ROCm HIP (MTP n=3) | llama.cpp Vulkan (MTP n=3) |
 |---|---:|---:|---:|---:|
-| Generacion de codigo (4 prompts) | 77,7 | 76,2 | 35,7 (greedy) / 31,1 (sampled) | 31,4 (greedy) / 28,0 (sampled) |
-| Soluciones matematicas (4 prompts) | 88,5 | 85,1 | 38,7 (greedy) / 38,7 (sampled) | 35,4 (greedy) / 35,6 (sampled) |
-| Tool calling (4 esquemas OpenAI) | 86,6 | 87,7 | 36,5 (greedy) / 34,0 (sampled) | 35,4 (greedy) / 29,7 (sampled) |
-| Copia / edicion (prompt-lookup + MTP) | 104,4 | 106,7 | 46,1 (greedy) / 44,7 (sampled) | 43,0 (greedy) / 38,8 (sampled) |
+| Generacion de codigo (4 prompts) | 77,3 | 75,6 | 35,7 / 31,1 | 31,4 / 28,0 |
+| Soluciones matematicas (4 prompts) | 89,0 | 84,9 | 38,7 / 38,7 | 35,4 / 35,6 |
+| Tool calling (4 esquemas OpenAI) | 87,3 | 87,1 | 36,5 / 34,0 | 35,4 / 29,7 |
+| Copiar / editar (prompt-lookup + MTP) | 104,5 | 105,7 | 46,1 / 44,7 | 43,0 / 38,8 |
 
-Rendimiento en contexto largo con `chat-1m` (mediana de 3 ejecuciones, `--pool_backing=elastic`):
+Contexto largo (`chat-1m`, mediana de 3 ejecuciones):
 
-| Profundidad de contexto | Prefill tok/s | Decode tok/s |
+| Profundidad | Prefill tok/s | Decode tok/s |
 |---|---:|---:|
-| 128K | 2551,2 | 72,8 |
-| 256K | 2360,9 | 66,9 |
-
-Responsividad concurrente durante prompts largos: con planificacion mixta `decode-itl-v3` y 3 flujos de decode simultaneos a un prefill de 128K (137,6K tokens), la latencia mediana entre tokens fue de 250 ms (maximo 276 ms) frente a 2.328 ms en Main #3, es decir, 8,3 veces menor ITL, manteniendo 2.144 tok/s de prefill.
-
-No se han publicado resultados de benchmarks de calidad del modelo (MMLU, HumanEval, GSM8K y similares) en la informacion disponible; las cifras anteriores son de rendimiento de inferencia, no de exactitud.
+| 128K | 2.571,6 | 71,5 |
+| 256K | 2.381,1 | 68,6 |
+| Admision de 1M | — | — (1.048.495 tokens admitidos) |
 
 ## Requisitos de hardware
 
-- Hardware de referencia: AMD Ryzen AI Max+ 395 "Strix Halo" con GPU integrada Radeon 8060S y memoria unificada; las mediciones se hicieron en un GMKtec EVO-X2 a 123 W (los runners de DevLab usan 85 W).
-- VRAM estimada: no disponible de forma explicita; el peso en `UD-Q4_K_XL` de un MoE de 95B se situa en el rango de decenas de GB y el paquete usa memoria elastica por defecto, con opcion `--pool_backing=fixed` para reservar el pool por adelantado en Linux.
-- GPU recomendadas: Strix Halo / Radeon 8060S es el objetivo declarado. No se documenta soporte para A100, H100 ni RTX 4090 en la informacion disponible.
-- Cabe en GPU de consumo: si, en APUs con memoria unificada como Strix Halo; no hay datos para GPUs discretas de consumo.
-- Opciones de despliegue: `lemonade pull loom-fun/NemoChonk-Nano-95B-A7B-Preview-loom`; `pipx install "hrx-loom[hf]==0.3.0"` seguido de `loom-fetch` y `loom-serve --device=amdgpu://?completion_spin_ns=4294967295`. La comparativa usa llama.cpp ROCm HIP (PR #35028, `14e7c7ad`, ROCm 7.13.0 / AMD Clang 23.0.0) y llama.cpp Vulkan.
-- Latencia y throughput: 62,0-79,6 tok/s en decodificacion de un flujo segun contexto y muestreo; 149,1-164,9 tok/s agregados con 4 flujos; 2.169-2.758 tok/s de prefill entre 1k y 32k; ITL mediana de 250 ms con 3 flujos de decode concurrentes durante un prefill de 128K.
-- Ajuste de rendimiento: `completion_spin_ns=4294967295` activa espera activa en las finalizaciones de GPU (consume CPU mientras hay trabajo en vuelo); las mediciones de la model card usan ese ajuste.
+- Al ser un MoE de 95B con ~7B activos y los pesos en `Q4_K_XL`, el peso del checkpoint ocupa decenas de gigabytes; el repositorio de la tarjeta indica 0,0 GB porque los pesos residen en el repo base `unsloth/NemoChonk-Nano-95B-A7B-Preview-GGUF`.
+- El entorno de referencia es una GPU integrada AMD Radeon 8060S (Ryzen AI Max+ 395 "Strix Halo") con memoria unificada, no una GPU dedicada; no se especifica la VRAM exacta consumida.
+- El preset `chat-1m` emplea respaldo elástico de memoria (`--pool_backing=elastic`); `--pool_backing=fixed` no esta soportado para `chat-1m` en Windows 64/64.
+- Opciones de despliegue: `loom-serve` (via `pipx install "hrx-loom[hf]==0.3.0"`) y Lemonade (`lemonade pull loom-fun/NemoChonk-Nano-95B-A7B-Preview-loom`). Como comparativa tambien se puede ejecutar con llama.cpp (ROCm HIP o Vulkan) cargando el GGUF del repo base.
+- Rendimiento esperado en el hardware de referencia: 60,9-79,3 tok/s en decodificacion a 1 stream, hasta 165,2 tok/s agregados con 4 streams, y 2.174-2.799 tok/s en prefill; frente a llama.cpp el margen medido va del +76 % al +399 %.
+- No se dan requisitos ni mediciones para GPU NVIDIA (A100, H100, RTX 4090) ni para despliegue con vLLM o TGI: no disponible.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Rendimiento documentado | Licencia | Disponibilidad |
+| Modelo | Parametros | Contexto | Formato de ejecucion | Licencia | Rendimiento en hardware local AMD |
 |---|---|---|---|---|---|
-| NemoChonk-Nano-95B-A7B-Preview-loom (este) | 95B totales / ~7B activos | 1M nativo | 62,0-79,6 tok/s decode (1 flujo) en Strix Halo a 123 W | MIT | Hugging Face, via Loom / Lemonade |
-| unsloth/NemoChonk-Nano-95B-A7B-Preview-GGUF | 95B totales / ~7B activos | no disponible | Mismo checkpoint; sirve de base y se ejecuta en llama.cpp | no disponible en esta ficha | Hugging Face |
-| llama.cpp ROCm HIP (PR #35028) sobre el mismo GGUF | 95B totales / ~7B activos | hasta 32k en las pruebas | 31,1-46,1 tok/s en prompts estructurados con MTP n=3 | MIT (llama.cpp) | GitHub |
-| llama.cpp Vulkan (PR #35028) sobre el mismo GGUF | 95B totales / ~7B activos | hasta 32k en las pruebas | 28,0-43,0 tok/s en prompts estructurados con MTP n=3 | MIT (llama.cpp) | GitHub |
+| NemoChonk-Nano-95B-A7B-Preview-loom (este paquete) | 95B totales / 7B activos | Hasta 1M | `.loom` sobre `loom-serve` o Lemonade | MIT | 60,9-105,7 tok/s decode; 2.174-2.799 tok/s prefill |
+| NemoChonk-Nano-95B-A7B-Preview-GGUF (unsloth, base) | 95B totales / 7B activos | Hasta 1M (preset `chat-1m`) | GGUF para llama.cpp, Ollama, Lemonade | No detallada en la informacion disponible | Medido aqui en llama.cpp ROCm HIP / Vulkan: 28-46 tok/s en cargas estructuradas |
+| llama.cpp ROCm HIP PR #35028 (14e7c7ad) ejecutando el mismo GGUF | Igual al checkpoint base | Igual al checkpoint base | Binario llama.cpp | Segun el proyecto llama.cpp | 35,7 / 31,1 tok/s (codigo, greedy/muestreo), 46,1 / 44,7 tok/s (copia/edicion) |
 
-La comparativa disponible es de motores de inferencia sobre el mismo checkpoint, no frente a otros modelos de la misma categoria; no se dispone de datos de modelos alternativos de 95B MoE con vision en la informacion proporcionada.
+No se dispone de datos de modelos comparables de otros fabricantes con este tamano, contexto o hardware; no disponible.
 
 ## Limitaciones y advertencias
 
-- Sesgos conocidos: no disponible; la model card no documenta evaluaciones de sesgo ni de seguridad.
-- Riesgo de alucinacion: no se han publicado evaluaciones de exactitud (MMLU, HumanEval, GSM8K) que permitan acotarlo; las cifras de la model card miden velocidad, no calidad.
-- Limitaciones de contexto o idioma: el contexto nativo es de 1M tokens en el preset `chat-1m`, pero las mediciones solo cubren hasta 256K; no se especifican los idiomas soportados.
-- Restricciones de licencia: MIT en el paquete y en el modelo base declarado, lo que permite uso comercial con atribucion; conviene verificar la licencia del checkpoint original de Unsloth antes de produccion.
-- Dependencia de hardware: el paquete esta optimizado para AMD Strix Halo y ROCm; no hay datos de funcionamiento en GPUs NVIDIA ni en otras arquitecturas.
-- Opciones de memoria: `--pool_backing=fixed` no esta soportado para `chat-1m` en Windows 64/64; el modo elastico es el valor por defecto.
-- Ajuste de rendimiento: las cifras publicadas usan `completion_spin_ns=4294967295`, que consume CPU de forma activa; sin ese ajuste el rendimiento puede ser inferior.
-- Metodologia de benchmark: las mediciones son la mediana de una sesion (mediana de 3 para 4 flujos), con un solo equipo y sin barrido de ajustes en ninguno de los dos motores; la comparacion es frente a una PR concreta de llama.cpp, no frente a una version estable.
-- El paquete no incluye los pesos (tamano de repo 0,0 GB): requiere descargar el GGUF base de Unsloth.
-- Naturaleza "Preview": el nombre del checkpoint indica una version preliminar, sin garantias de estabilidad de la API ni de los presets.
+- No hay datos publicados sobre sesgos, calidad multilingue, tasas de alucinacion ni evaluaciones academicas; la tarjeta solo documenta rendimiento de inferencia.
+- Los idiomas soportados no estan declarados en la tarjeta.
+- El paquete esta orientado a hardware AMD (Strix Halo); no se documenta soporte para NVIDIA ni para backends como vLLM, TGI u Ollama.
+- La decodificacion especulativa acepta el 55 % de los tokens esbozados: un 45 % se descarta, con el coste de computo asociado.
+- La opcion `completion_spin_ns=4294967295` mantiene la CPU ocupada mientras hay trabajo en GPU; puede competir con otras cargas del sistema.
+- `--pool_backing=fixed` no esta soportado para `chat-1m` en Windows 64/64.
+- Todas las cifras proceden de una unica maquina GMKtec EVO-X2 a 123 W con una sesion de medicion (algunas, mediana de 3) y sin barrido de ajustes en ninguno de los dos motores; no son extrapolables a otros sistemas.
+- El estado "Preview" del checkpoint y la fecha de creacion (17 de diciembre de 2026) sugieren un artefacto experimental y reciente.
+- Aunque la licencia del paquete es MIT, no se detalla la licencia del checkpoint original de Mistral (referenciado en el ejemplo de peticion como `mistralai/NemoChonk-Nano-95B-A7B-Preview`), lo que debe verificarse antes de uso comercial en produccion.
+- El contenido de la model card termina truncado en la seccion de metodologia (ultima frase incompleta), por lo que falta parte de la descripcion del procedimiento con 4 streams.
 
 ## Enlaces
 
-- Repositorio en Hugging Face: https://huggingface.co/loom-fun/NemoChonk-Nano-95B-A7B-Preview-loom
-- Modelo base GGUF: https://huggingface.co/unsloth/NemoChonk-Nano-95B-A7B-Preview-GGUF
-- Runtime Loom (ROCm): https://github.com/ROCm/hrx-system
-- Flujo de trabajo loom-skills: https://github.com/loom-fun/loom-skills
-- Web del ecosistema Loom: https://loom-fun.github.io/loom-dev/
-- Lemonade Server (instalacion): https://lemonade-server.ai/docs/guide/install/
-- Paper referenciado (arXiv:2402.13516): https://arxiv.org/abs/2402.13516
-- Paper referenciado (arXiv:1401.7662): https://arxiv.org/abs/1401.7662
+- Modelo en Hugging Face: https://huggingface.co/loom-fun/NemoChonk-Nano-95B-A7B-Preview-loom
+- Checkpoint base GGUF (unsloth): https://huggingface.co/unsloth/NemoChonk-Nano-95B-A7B-Preview-GGUF
+- Repositorio `hrx-system` (Loom): https://github.com/ROCm/hrx-system
+- Flujo `loom-skills`: https://github.com/loom-fun/loom-skills
+- Sitio del ecosistema Loom: https://loom-fun.github.io/loom-dev/
+- Documentacion de Lemonade: https://lemonade-server.ai/docs/guide/install/
+- Referencia arXiv 2402.13516 (tag de la model card): https://arxiv.org/abs/2402.13516
+- Referencia arXiv 1401.7662 (tag de la model card): https://arxiv.org/abs/1401.7662

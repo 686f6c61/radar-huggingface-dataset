@@ -2,94 +2,96 @@
 
 ## Resumen
 
-ACE-Step-1.5-Psytrance-Full-SFT-v3 es un fine-tune completo del DiT base de ACE-Step 1.5 (2B parametros) especializado en la generacion de psytrance full-on y progressive. Lo publica el usuario loopreactor sobre el modelo base ACE-Step/acestep-v15-base, desarrollado por ACE Studio y StepFun, y sustituye por completo los pesos del DiT (1.575B parametros entrenables) en lugar de anadir un adaptador LoRA.
+ACE-Step 1.5 Psytrance Full-SFT v3 es un ajuste fino completo (full fine-tune) del modelo de generacion de audio a partir de texto ACE-Step 1.5 Base, publicado por el usuario loopreactor. Concretamente, sustituye los pesos del DiT (Diffusion Transformer) de 2B parametros de `ACE-Step/acestep-v15-base` por un modelo especializado en psytrance en sus subgeneros full-on y progressive, capaz de producir arreglos completos de intro a outro en ventanas de 180 segundos con lineas de bajo offbeat, leads acido y percusion definida.
 
-El modelo resuelve un problema muy concreto: generar pistas completas de psytrance de 180 segundos con estructura intro-to-outro, linea de bajo offbeat rodante, leads acido y arpegios hipnoticos, sin estructura pop ni voces. Es relevante para productores y disenadores de audio que necesitan bocetos instrumentales rapidos y controlables mediante prompts de texto y etiquetas de seccion.
+El modelo resuelve un problema muy concreto: la generacion de musica electronica de nicho con estructura y coherencia estilistica, algo que los modelos text-to-audio generalistas suelen abordar de forma superficial. Al tratarse de un full fine-tune (1,575 miles de millones de parametros entrenables) y no de un LoRA, reemplaza por completo el DiT y se integra en el repositorio oficial ACE-Step 1.5 manteniendo el VAE y el codificador de texto originales.
 
-El pipeline es text-to-audio, la licencia es MIT (heredada del modelo base) y el repositorio ocupa 4.9 GB, correspondientes al checkpoint safetensors de 4.79 GB / 4.46 GiB. No se han publicado datos de idiomas ni benchmarks estandar.
+Es relevante ahora porque demuestra un flujo de especializacion reproducible y documentado (informe de entrenamiento, curvas de perdida, discusion) ejecutado en una unica RTX 3090 en 4,5 horas, con licencia MIT heredada del modelo base. El proyecto pertenece a la familia ACE-Step 1.5 desarrollada por ACE Studio y StepFun.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | DiT (Diffusion Transformer) de ACE-Step 1.5, fine-tune completo del decoder |
-| Parametros totales | 2B (DiT base); 1.575B parametros entrenables en el fine-tune |
-| Parametros activos | no disponible (no es MoE) |
-| Longitud de contexto | no disponible (generacion de audio de 180 s) |
-| Tipos de cuantizacion | no disponible (checkpoint en safetensors, sin versiones GGUF publicadas) |
-| Idiomas soportados | no disponible (modelo de audio, no de texto) |
+| Arquitectura | DiT (Diffusion Transformer) de ACE-Step 1.5, full fine-tune del decodificador |
+| Parametros totales | 2B (modelo base); 1,575 B parametros entrenables en el ajuste |
+| Parametros activos | no disponible (no es un modelo MoE) |
+| Longitud de contexto | no disponible; ventana de generacion de 180 s de audio |
+| Tipos de cuantizacion | no disponible (pesos publicados en safetensors, sin variantes GGUF ni cuantizadas en la informacion) |
+| Idiomas soportados | no disponible (entrada en texto, salida en audio; prompts en ingles en los ejemplos) |
 | Licencia | MIT |
-| Formato de pesos | safetensors (`ACE-Step-1.5_Psytrance_Full-SFT_v3.safetensors`, 4.79 GB) |
+| Formato de pesos | safetensors (`ACE-Step-1.5_Psytrance_Full-SFT_v3.safetensors`, 4,79 GB / 4,46 GiB) |
 
 ## Arquitectura y entrenamiento
 
-El modelo es un fine-tune completo del DiT de ACE-Step 1.5 Base (2B parametros), que reemplaza los pesos del DiT original. El VAE y el text encoder se mantienen sin cambios respecto al modelo base. No es un LoRA ni un adaptador: el archivo safetensors contiene los pesos completos del DiT y debe colocarse directamente en la carpeta del checkpoint como `model.safetensors`, sin subcarpeta `transformer/`.
+El modelo parte de ACE-Step 1.5 Base, cuyo componente generativo principal es un DiT de 2B parametros. El ajuste reemplaza unicamente los pesos del DiT; el VAE y el codificador de texto permanecen sin cambios respecto al modelo base. El repositorio ocupa 5,2 GB e incluye el archivo safetensors de 4,79 GB que debe colocarse como `model.safetensors` dentro de una copia de la carpeta `checkpoints/acestep-v15-base`.
 
-El entrenamiento uso 900 ventanas de 180 segundos extraidas de 234 pistas (541 full-on/progressive y 359 dark), con etiquetas de seccion. El split fue de 851 ventanas de entrenamiento y 49 de validacion, sin pistas compartidas entre ambos conjuntos. Se ejecutaron 15 epochs y 3,180 pasos con learning rate de 1e-5 a 1e-6 (cosine), precision bf16, durante 4.5 horas en una RTX 3090. La perdida de validacion bajo de 0.8395 en la epoch 1 a 0.8282 en la epoch 15 (mejor resultado en la ultima epoch, sin sobreajuste). Aproximadamente el 70% de la mejora de validacion se alcanzo en la epoch 4.
+El entrenamiento empleo un dataset de 900 ventanas extraidas de 234 pistas (541 de full-on/progressive y 359 de dark), cada una de 180 s con etiquetas de seccion, divididas en 851 de entrenamiento y 49 de validacion sin solapamiento de pistas entre conjuntos. Se ejecutaron 15 epocas y 3.180 pasos con tasa de aprendizaje de 1e-5 a 1e-6 con decaimiento cosino, en precision bf16, durante 4,5 horas en una RTX 3090. La perdida de validacion descendio de 0,8395 a 0,8282 en la ultima epoca, que fue la mejor, sin indicios de sobreajuste; cerca del 70% de la mejora se consiguio en las cuatro primeras epocas.
 
-Un hallazgo tecnico destacable: el fine-tune nunca vio codigos de audio del LM de 5Hz durante el entrenamiento, por lo que esos codigos quedan fuera de distribucion. La recomendacion del autor es desactivar el LM (`use_lm=False`), ya que con el activado la generacion es unas 4.5 veces mas lenta (106 s frente a 24 s por pista) y termina antes (167-176 s en lugar de 175-180 s) sin ganancia consistente en estructura.
+Como detalle tecnico relevante, el ajuste nunca vio codigos de audio generados por el modelo de lenguaje de 5 Hz (`acestep-5Hz-lm-4B`) durante el entrenamiento, por lo que el autor recomienda desactivarlo (`use_lm` en OFF): con el LM activo la generacion es aproximadamente 4,5 veces mas lenta (106 s frente a 24 s por pista), termina antes de tiempo (167-176 s en lugar de 175-180 s) y no aporta mejoras consistentes de estructura.
 
 ## Capacidades
 
-- Generacion de audio musical text-to-audio a partir de prompts de texto y etiquetas de estructura.
-- Especializacion en psytrance full-on y progressive: bajo offbeat rodante, leads acido, arpegios hipnoticos y percusion nitida.
-- Generacion de pistas completas de 180 segundos con arreglo intro-to-outro mediante etiquetas de seccion (`[Intro]`, `[Build-up]`, `[Drop]`, `[Breakdown]`, `[Outro]`).
-- Control de BPM (rango recomendado 138-150) y tonalidad (menor, con F# minor como valor verificado).
-- Generacion instrumental sin voces ni estructura pop.
-- Reproducibilidad mediante seeds (seeds recomendadas: 1003, 1002, 1008, 1007, 1012, 123).
-- Ajuste de CFG, steps, shift y ADG para controlar el muestreo.
-- No soporta tool calling, agentes, razonamiento multi-paso ni capacidades multilingues de texto.
+- Generacion de audio a partir de texto (pipeline text-to-audio) especializada en psytrance full-on y progressive.
+- Produccion de arreglos completos de 180 s de intro a outro con etiquetas de estructura por seccion (`[Intro]`, `[Build-up]`, `[Drop]`, `[Breakdown]`, `[Outro]`).
+- Control de tempo (rango recomendado de 138 a 150 BPM) y tonalidad (por ejemplo, F# minor) mediante prompt y campos dedicados.
+- Generacion de lineas de bajo offbeat rodantes, arpegios hipnoticos, leads acido psiquedelicos y percusion nitida.
+- Salida en WAV a 48 kHz y 32 bits float sin mastering, limitador ni normalizacion de sonoridad.
+- Reproducibilidad mediante semillas ("golden seeds" 1003, 1002, 1008, 1007, 1012 y 123).
+- No soporta tool calling, agentes, razonamiento multi-paso ni capacidades de vision o audio de entrada; es un modelo generativo de audio.
 
 ## Casos de uso
 
-- Produccion de bocetos de psytrance: generar pistas instrumentales completas de 180 s con estructura definida por etiquetas, utiles como base para edicion posterior en un DAW.
-- Generacion de loops y secciones para DJ sets: producir drops y breakdowns controlados por etiquetas de seccion y BPM para integrarlos en mezclas.
-- Prototipado rapido de ideas musicales: evaluar variaciones de estilo (full-on frente a progressive) cambiando solo el prompt y la tonalidad, con 24 s de generacion por pista en una RTX 3090.
-- Creacion de bandas sonoras para videojuegos o contenido audiovisual: pistas instrumentales sin voces ni estructura pop, adecuadas como musica de fondo de accion o ambientacion electronica.
-- Investigacion sobre fine-tuning de modelos de difusion de audio: el modelo documenta un proceso completo de full-SFT sobre un DiT de 2B con curvas de perdida, split y configuracion reproducibles.
-- Generacion de datasets sinteticos de psytrance: producir pistas etiquetadas por seccion y BPM para entrenar clasificadores o modelos de analisis musical.
-- Demostraciones y evaluacion de calidad de audio: los demos incluidos estan normalizados a -14 LUFS con limitacion ligera, lo que facilita comparaciones objetivas de sonoridad.
+- Produccion musical de nicho: generacion de pistas completas de psytrance full-on o progressive con estructura definida en 180 s, util para productores que necesitan bocetos rapidos o referencias de arreglo.
+- Prototipado de ideas en estudio: renderizar una pista de 3 minutos en unos 24 s en una RTX 3090 permite iterar sobre BPM y tonalidad con decenas de semillas en una sesion corta.
+- Generacion de material para sellos y recopilatorios: el ajuste produce pistas con intro, build-up, drop, breakdown y outro, lo que reduce el trabajo de edicion posterior en contextos de musica de club.
+- Creacion de fondos musicales para videojuegos o experiencias interactivas: el control de BPM y clave permite ajustar la energia y la armonia a escenas concretas.
+- Investigacion sobre fine-tuning de modelos de difusion para audio: el repositorio incluye informe de entrenamiento, curvas de perdida, tablas CSV por epoca y un registro detallado de fallos de las versiones v1 y v2, util como caso de estudio reproducible.
+- Evaluacion de integraciones en pipelines de generacion musical: al ejecutarse dentro del repositorio oficial ACE-Step 1.5 con VAE y text encoder sin modificar, sirve para comparar un modelo especializado frente al base en el mismo entorno.
+- Generacion de demos y muestras para catalogos musicales: los ejemplos publicados (WAV a 48 kHz, 32 bits float) sirven como material de presentacion sin postproceso.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible.
-
-Los unicos datos de rendimiento proporcionados son de entrenamiento e inferencia: perdida de validacion de 0.8282 en la epoch 15, 24 s por pista de 3 minutos en una RTX 3090 y pico de VRAM de aproximadamente 7.6 GB.
+No se han publicado resultados de benchmarks en la informacion disponible. El autor proporciona una curva de perdida de entrenamiento y validacion por epoca (perdida de validacion de 0,8395 en la epoca 1 a 0,8282 en la epoca 15), pero no metricas estandar de evaluacion de audio como FAD, CLAP score o MOS.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: pico de ~7.6 GB segun el autor, con los ajustes verificados (30 steps, CFG 4.0, shift 3.0, ADG activado, LM desactivado, 180 s).
-- GPU recomendadas: RTX 3090 (referencia del autor, 24 s por pista de 3 minutos); GPUs con al menos 8 GB de VRAM deberian ser suficientes dado el pico medido.
-- Cabe en GPU consumer: si, en tarjetas con 8 GB o mas de VRAM.
-- Opciones de despliegue: el repositorio oficial ACE-Step 1.5 mediante `uv run acestep --config_path acestep-v15-psy-v3 --init_service true --init_llm false`. No se documentan integraciones con vLLM, llama.cpp, Ollama ni TGI (no aplican a un modelo de difusion de audio).
-- Latencia y throughput estimados: ~24 s por pista de 180 s en RTX 3090 con LM desactivado; ~106 s por pista con el LM de 5Hz activado.
-- Requiere copiar la carpeta `checkpoints/acestep-v15-base/` a `checkpoints/acestep-v15-psy-v3/` y sustituir `model.safetensors` por el checkpoint descargado.
+- VRAM estimada para inferencia: aproximadamente 7,6 GB de pico segun el autor, con 30 pasos, CFG 4,0, shift 3,0 y ADG activado.
+- GPU recomendadas: RTX 3090 (medida de referencia del autor); cualquier GPU con 8 GB o mas de VRAM deberia ser suficiente, aunque no se han publicado pruebas con otras tarjetas.
+- Cabe en GPU de consumo: si, con al menos unos 8 GB de VRAM; no se han documentado pruebas en tarjetas de gama de entrada.
+- Opciones de despliegue: el flujo documentado usa el repositorio oficial ACE-Step 1.5 con `uv run acestep --config_path acestep-v15-psy-v3 --init_service true --init_llm false`; no se mencionan soporte de vLLM, llama.cpp, Ollama ni TGI (son orientados a modelos de texto, no a este DiT de audio).
+- Latencia y throughput estimados: unos 24 s por pista de 3 minutos en una RTX 3090 con el LM de 5 Hz desactivado; con el LM activo, unos 106 s por pista. No hay datos de throughput por lotes.
 
 ## Comparativa con modelos similares
 
 | Modelo | Parametros | Contexto / duracion | Especializacion | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| ACE-Step-1.5-Psytrance-Full-SFT-v3 | 2B (DiT) | 180 s | Psytrance full-on / progressive | MIT | Hugging Face, Civitai |
-| ACE-Step/acestep-v15-base | 2B (DiT) | no disponible | Generacion musical general | MIT | Hugging Face |
-| acestep-5Hz-lm-4B | 4B | no disponible | LM de 5Hz para ACE-Step 1.5 | no disponible | Hugging Face |
+| ACE-Step 1.5 Psytrance Full-SFT v3 | 2B DiT (1,575 B entrenables) | 180 s de audio | Psytrance full-on y progressive | MIT | Hugging Face y Civitai |
+| ACE-Step 1.5 Base (`ACE-Music/acestep-v15-base`) | 2B DiT | 180 s de audio | Generacion de musica generalista | MIT (segun el modelo hijo) | Hugging Face |
+| ACE-Step 5Hz LM 4B (`acestep-5Hz-lm-4B`) | 4B | no disponible | Modelo de lenguaje auxiliar para codigos de audio | no disponible | Hugging Face (dentro de ACE-Step) |
 
-El modelo base `acestep-v15-base` es la referencia directa: misma arquitectura y licencia, pero sin especializacion en psytrance. El LM de 5Hz es un componente opcional del ecosistema ACE-Step 1.5 que el autor recomienda desactivar con este fine-tune por su lentitud y su tendencia a terminar las pistas antes de tiempo. No se dispone de datos de benchmarks comparativos entre estos modelos.
+No se dispone de datos de otros modelos text-to-audio comparables en la informacion proporcionada.
 
 ## Limitaciones y advertencias
 
-- El LM de 5Hz activado provoca finalizacion temprana: las pistas se desvanecen desde ~160 s y terminan en 167-176 s. Workaround sugerido: renderizar 195 s y recortar.
-- Mas pasos o CFG no mejora el resultado: 50-64 steps o CFG 8.5 no aportaron beneficio frente a 30 steps y CFG 4.0. Mantener CFG en 5.0 o inferior.
-- No usar un cargador de LoRA: es un reemplazo completo del DiT, no un adaptador.
-- Mantener las etiquetas de seccion y la duracion de 180 s: clips cortos con `[Instrumental]` suenan apagados.
-- El fine-tune nunca vio codigos de audio del LM durante el entrenamiento, por lo que esos codigos estan fuera de distribucion.
-- Especializacion estrecha: el modelo esta entrenado para psytrance full-on y progressive; no se ha evaluado su comportamiento en otros generos.
-- Dataset pequeno (234 pistas, 900 ventanas), lo que puede limitar la diversidad estilistica y aumentar el riesgo de sobreajuste a las caracteristicas de las pistas de entrenamiento, aunque la curva de validacion no muestra sobreajuste.
-- No hay datos publicados sobre sesgos, idiomas ni evaluaciones subjetivas formales.
-- La licencia MIT permite uso comercial, pero se hereda del modelo base ACE-Step 1.5; conviene revisar las condiciones del proyecto original.
+- Es un full fine-tune, no un LoRA: no debe cargarse con un loader de LoRA. Sustituye los pesos del DiT y requiere el procedimiento de copia de carpeta descrito por el autor.
+- Con el modelo de lenguaje de 5 Hz activado (`use_lm` en True), las pistas tienden a desvanecerse desde los 160 s y terminan entre los 167 y 176 s; el autor sugiere renderizar 195 s y recortar.
+- Mas pasos no implican mejor calidad: 50-64 pasos o CFG 8,5 no aportaron beneficios frente a 30 pasos y CFG 4,0; recomienda mantenerse en CFG 5,0 o inferior.
+- Los clips cortos con la etiqueta `[Instrumental]` suenan apagados; se recomienda mantener las etiquetas de seccion y la duracion de 180 s.
+- Riesgo de alucinacion estructural y estilistica: el modelo esta entrenado solo con psytrance (full-on/progressive y dark) y no se ha evaluado su comportamiento fuera de ese dominio.
+- No hay informacion sobre sesgos, idiomas de los prompts distintos del ingles o calidad fuera de los rangos de BPM (138-150) y tonalidades menores sugeridos.
+- Licencia MIT, igual que el modelo base, permisiva para uso comercial, pero el usuario debe verificar las condiciones de ACE-Step 1.5 y de los datos de entrenamiento usados por el autor (234 pistas de procedencia no detallada).
+- Repositorio con 0 descargas y 1 like en el momento de la consulta: no existe validacion independiente de la calidad mas alla de los tres demos publicados por el propio autor.
+- El hash SHA-256 aparece truncado en la model card (`7832b5a886e71783ab0af2f3be157147ba48a4fb9128cd8`), por lo que no se puede verificar la integridad del archivo con el dato disponible.
 
 ## Enlaces
 
 - Hugging Face: https://huggingface.co/loopreactor/ACE-Step-1.5-Psytrance-Full-SFT-v3
 - Modelo base: https://huggingface.co/ACE-Step/acestep-v15-base
 - Repositorio oficial ACE-Step 1.5: https://github.com/ACE-Step/ACE-Step-1.5
-- Civitai (autor boulderdash666): https://civitai.com/user/boulderdash666
+- Civitai (perfil del autor): https://civitai.com/user/boulderdash666
+- Demo seed 123: https://huggingface.co/loopreactor/ACE-Step-1.5-Psytrance-Full-SFT-v3/resolve/main/demo_seed_123_raw.wav
+- Demo seed 1003: https://huggingface.co/loopreactor/ACE-Step-1.5-Psytrance-Full-SFT-v3/resolve/main/demo_seed_1003_raw.wav
+- Demo seed 1008: https://huggingface.co/loopreactor/ACE-Step-1.5-Psytrance-Full-SFT-v3/resolve/main/demo_seed_1008_raw.wav
+- Tablas de datos: https://huggingface.co/loopreactor/ACE-Step-1.5-Psytrance-Full-SFT-v3/tree/main/data
+- Informe de entrenamiento: `TRAINING_REPORT.md` en el repositorio de Hugging Face
+- Discusion: `DISCUSSION.md` en el repositorio de Hugging Face

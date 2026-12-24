@@ -2,85 +2,85 @@
 
 ## Resumen
 
-NestFlow es un conjunto de pesos de redes neuronales de colocación (placement networks) desarrollado por el autor `itecgo` como material suplementario del manuscrito *NestFlow* (2026), preparado para la revista *Engineering Applications of Artificial Intelligence*. No se trata de un modelo de lenguaje: son snapshots de PyTorch orientados a resolver el problema de nesting o irregular packing, es decir, el encaje óptimo de piezas irregulares dentro de una lámina de material, un problema clásico de optimización combinatoria con aplicaciones directas en la industria.
+itecgo/nestflow-weights es un repositorio de pesos de un modelo de difusion score-based orientado al problema de nesting y empaquetado irregular (irregular packing), publicado por el usuario itecgo en Hugging Face. El modelo aborda la generacion de configuraciones de empaquetado de piezas geometricas irregulares (por ejemplo, piezas de CFRP o tejido de fibra de carbono) mediante tecnicas de difusion, un enfoque poco habitual frente a los metodos heuristicos o de optimizacion combinatoria clasicos del sector.
 
-La aproximación técnica combina modelos de difusión con formulaciones score-based, un enfoque generativo poco habitual en este dominio, donde predominan los métodos heurísticos y los solvers de búsqueda. El repositorio incluye la estirpe principal de entrenamiento (H6 y sus ancestros), brazos de receta, una prueba de escala con cuatro veces los parámetros, un localizador para bucles de reparación y un prototipo previo.
+El repositorio ocupa aproximadamente 9,0 GB en formato PyTorch y fue creado en noviembre de 2026, con una actualizacion en diciembre de 2026. El acceso esta restringido (gated) y la licencia figura como "see-readme", sin que la informacion disponible detalle condiciones. No hay descargas ni likes registrados y la model card asociada no aporta especificaciones de arquitectura, parametros ni contexto.
 
-El modelo evaluado en el texto principal es el snapshot H6 (`main_h6_lineage/h6/run/h6_e00520000.pt`). El repositorio ocupa 7,9 GB y no otorga licencia de uso más allá de la reproducción y verificación del manuscrito. Es relevante ahora porque publica pesos entrenados sin exposición a los tableros de producción de prueba, con trazabilidad de procedencia documentada.
+Su relevancia actual radica en la escasez de modelos abiertos especificamente entrenados para irregular packing con metodos generativos de difusion, un nicho relevante en fabricacion de composites y corte de materiales. Sin embargo, la ausencia de documentacion tecnica publica limita seriamente su evaluacion practica.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Red de difusión score-based para colocación (placement); no disponible el detalle de capas salvo `f7d` con 16 capas |
-| Parametros totales | No disponible; la variante `g1b` de `wide_4x/` tiene cuatro veces los parámetros de la estándar `g1a` |
-| Parametros activos | No aplica (no es MoE) |
-| Longitud de contexto | No disponible (no es un modelo de lenguaje) |
-| Tipos de cuantizacion | No disponible; pesos en precisión nativa PyTorch (EMA) |
-| Idiomas soportados | No disponible (no aplica) |
-| Licencia | `other` / `see-readme`: sin licencia concedida todavía; uso permitido solo para reproducir y verificar el manuscrito |
-| Formato de pesos | PyTorch (`torch.save`), claves `ema` y configuración de la ejecución; empaquetados con `tar.zst` |
+| Arquitectura | Difusion score-based (score-based diffusion) aplicada a nesting y empaquetado irregular; detalles de backbone no disponibles |
+| Parametros totales | No disponible |
+| Parametros activos | No disponible (no se indica que sea MoE) |
+| Longitud de contexto | No disponible |
+| Tipos de cuantizacion | No disponible |
+| Idiomas soportados | No disponible |
+| Licencia | "see-readme" (licencia "other", condicionada a la model card); el repo es gated y requiere aceptar condiciones |
+| Formato de pesos | Probablemente PyTorch (checkpoints .pt/.pth o safetensors, no especificado); el tamano del repo es de 9,0 GB |
 
 ## Arquitectura y entrenamiento
 
-La arquitectura es una red de difusión con formulación score-based aplicada a la generación de colocaciones de piezas irregulares. Los snapshots de noviembre guardan los pesos EMA bajo la clave `ema` junto con la configuración de la ejecución, y deben cargarse únicamente con el snapshot de código empaquetado junto a ellos (`candidate/` dentro de los packs `<run>_run_files.tar.zst` o `<stage>_stage_files.tar.zst`). Cada pack incluye plan, estado, curva de entrenamiento, logs, scripts de lanzamiento y el código con el que se entrenó; `PACKS.tsv` lista cada fichero con su ruta de origen y `SHA256SUMS.txt` contiene el SHA-256 de todos los ficheros.
+Los tags del repositorio indican que el modelo emplea difusion score-based ("diffusion", "score-based") y esta orientado a las tareas de "nesting" e "irregular-packing", con la etiqueta "cfrp", lo que sugiere un dominio de aplicacion en piezas composite de fibra de carbono reforzada con polimero. El repositorio contiene unicamente pesos (9,0 GB) bajo la libreria PyTorch, lo que hace plausible una red neuronal con backbone convolucional o tipo U-Net / Transformer de difusion, pero la informacion proporcionada no incluye detalles sobre el backbone, el numero de pasos de difusion ni la parametrizacion.
 
-El entrenamiento se organiza en estirpes y etapas. La estirpe principal `main_h6_lineage/` contiene las ejecuciones `s1`, `s2`, `s3` (con brazos `run_A` sin geometría exacta de contacto y `run_B` con ella), `s4`, `s5`, `s6` y `h1` a `h7`. Las etapas R1, R2 y R3 del manuscrito corresponden a `s1`, `s2` y `s3/run_B`; R5 y R6 son `s5` (estado a 2,2 millones de ejemplos) y `s6`; H1 a H4 y H6 son `h1` a `h4` y `h6`. Los brazos de receta (`recipe_arms/`) son continuaciones de H6 durante 0,3 millones de layouts con distintas opciones (W, S, D, R, P, M y L con 16 capas). La prueba de escala `wide_4x/` entrena desde cero `g1a` (tamaño estándar) y `g1b` (cuádruple de parámetros) sobre la mezcla final de datos durante 0,6 millones de layouts. H6 y todos sus ancestros se entrenaron sin los diez tableros de producción del manuscrito, con hashes de padres registrados en `init.json` y comprobaciones en `provenance_log.jsonl`.
+No hay datos publicados sobre el numero de tokens o ejemplos de entrenamiento, la composicion del dataset, ni sobre uso de RLHF, DPO u otros ajustes por preferencia. Tampoco se documentan innovaciones tecnicas concretas (muestreo acelerado, decodificacion especulativa, condicionamiento geometrico, etc.). Cualquier detalle sobre el proceso de entrenamiento queda fuera de la informacion disponible.
 
 ## Capacidades
 
-- Generación de colocaciones de piezas irregulares (nesting) mediante muestreo de difusión score-based.
-- Modelado de geometría de contacto exacta en los brazos `run_B`.
-- Localización de errores de colocación mediante el localizador de `localiser/e2/`, integrado en un bucle de reparación.
-- Entrenamiento y evaluación sobre conjuntos de datos propios publicados en `itecgo/nestflow-datasets`.
-- Comparación con GFPack++ mediante la red entrenada sobre el conjunto dental liberado por dicho trabajo (`dental_swap/nf_vedsm_v195/`).
-- Trazabilidad completa de procedencia y verificación criptográfica de los ficheros.
-- No soporta tool calling, agentes, razonamiento multi-step genérico ni capacidades multilingües: no es un modelo de lenguaje.
+- Generacion de configuraciones de nesting y empaquetado irregular de piezas geometricas (capacidad inferida de la tarea declarada en los tags).
+- Modelado generativo mediante difusion score-based: permite muestrear soluciones de empaquetado a partir de ruido condicionado (no se detalla el mecanismo de condicionamiento).
+- Potencial aplicacion a dominio CFRP; no se especifica si es un modelo especifico del dominio o de proposito general para packing.
+- Soporte de tool calling / function calling: no disponible.
+- Soporte de agentes o razonamiento multi-paso: no disponible.
+- Capacidades multilingues: no disponible (no es un modelo de lenguaje natural; los idiomas no aplican).
+- Capacidades especiales (modo thinking, vision, audio): no disponibles.
 
 ## Casos de uso
 
-- Reproducción del manuscrito NestFlow: cargar el snapshot H6 con el código empaquetado en su pack para regenerar las figuras y tablas del texto principal, verificando previamente los SHA-256.
-- Investigación en difusión aplicada a optimización combinatoria: usar los brazos de receta (`f1c`, `f1w`, `f1s`, `f2d`, `f4r`, `f5p`, `f6m`, `f7d`) para estudiar el efecto de cada opción de entrenamiento sobre la calidad de colocación.
-- Estudio de escalado: comparar `g1a` y `g1b` de `wide_4x/` para analizar el rendimiento con el cuádruple de parámetros sobre la misma mezcla de datos.
-- Desarrollo de bucles de reparación: integrar el localizador `loc2_s001000.pt` en un pipeline que detecte y corrija colocaciones defectuosas, tal como se describe en la sección 6 y el apéndice D.
-- Benchmarking frente a GFPack++: emplear la red de `dental_swap/nf_vedsm_v195/` sobre el conjunto dental liberado para replicar la tabla comparativa del apéndice E.
-- Auditoría de fuga de datos: utilizar `init.json`, `provenance_log.jsonl` y `PACKS.tsv` para verificar que ningún tablero de producción contaminó el entrenamiento de la estirpe H6.
-- Docencia y experimentación con modelos generativos en packing: el prototipo `prototype_s1_s15/` permite recorrer la evolución de quince etapas con sus estados padre e hijo.
+- **Optimizacion de corte en placas de CFRP**: el modelo evalua layouts de corte en planchas de compuestos y, en una tarea de nesting -1, puede utilizar la difusion para proponer geometrias de colocacion de piezas. La ventaja es que los metodos generativos pueden explorar configuraciones no triviales frente a heuristicas como NFD.
+- **Pipeline de fabricacion en produccion**: integrar un paso de generacion de nesting-1 en un software de CAM/CNC para previsualizar propuestas de corte y reducir desperdicio de material.
+- **Investigacion en generacion de formas de empaquetado**: como modelo de referencia para evaluar metodos de difusion aplicados a problemas geometricos combinatorios.
+- **Generacion de configuraciones para contenedores o contornos irregulares**: en logistica y manufactura ligera, generar propuestas de colocacion de piezas planas dentro de contornos no rectangulares.
+- **Benchmarking comparativo de tecnicas de difusion**: usar el modelo como baseline en estudios que comparan metodos heuristicos de nesting con metodos de aprendizaje automatico.
+- **Prototipado de software de diseno asistido**: como componente de un sistema que sugiere multiples layouts al usuario para su seleccion final.
+
+En todos los casos anteriores las capacidades son inferidas de la tarea declarada en el repositorio; el autor no ha publicado demos ni documentacion sobre entradas y salidas, por lo que el uso real puede requerir experimentacion.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible. La model card remite a las tablas del manuscrito (apéndices A a E) y a `status.json` en los ficheros de ejecución de `dental_swap/` como fuente de la comparación, pero no incluye cifras numéricas.
+No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible; el repositorio completo ocupa 7,9 GB, pero el tamaño de cada snapshot individual no se especifica.
-- GPU recomendadas: no disponible.
-- Compatibilidad con GPU de consumo: no disponible.
-- Opciones de despliegue: carga directa con PyTorch (`torch.load`) usando el snapshot de código `candidate/` empaquetado con cada ejecución; no se documentan vLLM, llama.cpp, Ollama ni TGI, que no aplican a este tipo de modelo.
-- Latencia y throughput: no disponible.
+- VRAM estimada para inferencia: no disponible; un repo de 9,0 GB sugiere un modelo de orden de varios millones a miles de millones de parametros, pero no se puede estimar con precision sin saber el formato de pesos y el tamaño exacto.
+- GPU recomendadas: no disponibles; en funcion del tamano real podria requerir una GPU de datacenter (A100/H100) o una RTX 4090 si el modelo se mantiene por debajo de ~24 GB en precisión completa.
+- Encaje en GPU de consumo: no determinado; si el modelo esta disenado para inferencia en PyTorch con precision completa, podria no caber en GPUs de 16-24 GB. No hay informacion sobre cuantizacion.
+- Opciones de despliegue: llama.cpp, Ollama o vLLM no son aplicables o no se documentan para un modelo de difusion geometrica. En principio el despliegue seria via PyTorch (`torch.load` / `state_dict`) en Python, dado que el repo es de libreria "pytorch" y contiene pesos.
+- Latencia y throughput: no disponibles.
 
 ## Comparativa con modelos similares
 
-| Modelo | Dominio | Parámetros | Contexto | Licencia | Disponibilidad |
-|---|---|---|---|---|---|
-| NestFlow (H6) | Nesting / irregular packing con difusión score-based | No disponible (variante 4x en `g1b`) | No aplica | Sin licencia concedida (`see-readme`) | Pesos públicos en HF, uso restringido a reproducción |
-| GFPack++ | Irregular packing | No disponible | No aplica | No disponible | Conjunto dental de entrenamiento liberado; comparado en apéndice E |
-| NestFlow prototipo (C4) | Nesting, prototipo previo | No disponible | No aplica | Sin licencia concedida | Pesos públicos en HF, evaluado sobre tableros de producción |
+| Modelo | Tipo | Tarea | Parametros | Contexto | Licencia | Disponibilidad |
+|---|---|---|---|---|---|---|
+| itecgo/nestflow-weights | Difusion score-based | Nesting / empaquetado irregular, CFRP | No disponible (repo 9,0 GB) | No disponible | see-readme (gated) | Hugging Face, acceso restringido |
+| NFD (Nesting For Diffusion) | Difusion (propuesta metodologica) | Nesting | No disponible | N/A | No disponible | Publicacion y codigo en investigacion; no hay checkpoint comparable documentado aqui |
+| Metodos heuristicos (p. ej. NFP) | No neuronal | Nesting | N/A | N/A | Varias | Codigo abierto disponible |
 
-No se dispone de datos suficientes para comparar parámetros, contexto ni rendimiento con otras alternativas de la misma categoría.
+Nota: no se dispone en la informacion proporcionada de modelos open source comparables en la misma categoria y tamano; la comparativa anterior es orientativa y varios datos quedan como no disponibles.
 
 ## Limitaciones y advertencias
 
-- Licencia restrictiva: no se concede licencia alguna; hasta la publicación del manuscrito los ficheros solo pueden usarse para reproducir y verificar el trabajo. Uso comercial no permitido.
-- Parte de las formas de entrenamiento provienen de un taller asociado (ver repositorio de datos), lo que puede condicionar la redistribución.
-- Los pesos deben cargarse exclusivamente con el snapshot de código empaquetado junto a ellos; el formato `torch.save` con clave `ema` no es portable a otros frameworks.
-- El prototipo del apéndice C fue evaluado sobre los tableros de producción durante su desarrollo, por lo que sus métricas no son comparables con las de H6 en términos de generalización.
-- Fuera del repositorio quedan la ejecución entrenada con piezas de los tableros de producción y una ajustada a dichos tableros: están expuestas a los datos de test y no forman parte de la estirpe válida.
-- El repositorio no incluye datos de benchmarks, idiomas, parámetros ni requisitos de hardware, lo que dificulta una evaluación rápida sin consultar el manuscrito.
-- Sin descargas ni likes registrados en Hugging Face en el momento de la consulta, lo que limita la validación comunitaria.
+- La model card no esta disponible en la informacion proporcionada; no se conocen sesgos, casos de fallo ni dominio exacto de entrenamiento.
+- Riesgo de alucinacion: al tratarse de un modelo generativo de configuraciones geometricas, puede producir layouts fisicamente invalidos (solapamientos, piezas fuera de contorno) si no se validan post-facto.
+- La licencia es "other" / "see-readme" y el repositorio esta restringido (gated); es imprescindible revisar los terminos de uso, especialmente para uso comercial o para redistribuir los pesos.
+- Sin datos sobre cuantizacion ni del soporte de despliegue en entornos de produccion; el coste de integracion puede ser alto.
+- No hay benchmarks ni demos publicadas, de modo que el rendimiento real frente a metodos clasicos de nesting es desconocido.
+- No hay informacion sobre el idioma documental ni sobre el formato exacto de entrada/salida del modelo; se requieren consultas directas al autor o al repositorio.
+- El tamano del repo (9,0 GB) implica requisitos de almacenamiento y ancho de banda considerables para probar el modelo.
 
 ## Enlaces
 
-- Hugging Face: https://huggingface.co/itecgo/nestflow-weights
-- Repositorio de datos: https://huggingface.co/itecgo/nestflow-datasets
-- Manuscrito: NestFlow (2026), *Engineering Applications of Artificial Intelligence* (referenciado en la model card; sin URL directa disponible)
+- Repositorio de Hugging Face: https://huggingface.co/itecgo/nestflow-weights
+- No se han encontrado en la busqueda web otros enlaces relevantes (paper, blog, repositorio de codigo o demo) asociados a este modelo.

@@ -2,98 +2,97 @@
 
 ## Resumen
 
-obz-ai es un adaptador LoRA de rango 16 sobre el modelo base Meta-Llama-3-8B, desarrollado por el Centre of Applied AI Excellence de OneByZero (OBZ) y publicado por el usuario 1by0ai en Hugging Face. Está especializado en tres tareas de análisis de sentimiento financiero del benchmark FinBen: FPB (Financial PhraseBank), FiQA-SA y clasificación de titulares sobre el mercado del oro (Headlines). El adaptador entrena únicamente 41,9 millones de parámetros, el 0,52 % de los 8.030 millones del modelo base, y se entrenó en una sola GPU NVIDIA L40S de 48 GB.
+Llama-3-8B-OBZ-FinBen-LoRA es un adaptador LoRA publicado por el usuario 1by0ai sobre el modelo base meta-llama/Meta-Llama-3-8B, orientado a tareas de analisis de sentimiento financiero en ingles. El adaptador se ha entrenado con conjuntos de datos de la suite FinBen (FPB, FiQA-SA y Headlines) y se distribuye a traves de la libreria PEFT, lo que permite cargarlo sobre el modelo base sin duplicar los pesos completos.
 
-El modelo resuelve la clasificación de sentimiento en textos financieros en inglés, una tarea donde los modelos generalistas rinden de forma mediocre: Llama 3 8B sin ajuste obtiene un F1 ponderado de 0,52 en FPB, mientras que este adaptador alcanza 0,877. Según los datos declarados por el autor, supera a GPT-4, Gemini Pro y Llama 2 70B en las tres tareas evaluadas, con 8,75 veces menos parámetros que Llama 2 70B.
+El modelo resuelve un problema acotado: clasificar el sentimiento de frases y titulares financieros en categorias positivas, negativas o neutras. Con 8.000 millones de parametros en el modelo base, ofrece una ventana de contexto amplia y un coste de despliegue moderado, lo que lo hace util para equipos que quieren evaluar rapidamente un clasificador financiero ajustado sin entrenar desde cero.
 
-Es relevante porque demuestra que un ajuste LoRA de bajo coste (1,73 dólares por ejecución en AWS on-demand, 55,8 minutos por ejecución) puede igualar o superar a modelos mucho mayores en tareas financieras verticales, y porque publica de forma transparente la metodología de evaluación, los splits y la eliminación de fugas entre entrenamiento y test.
+Su relevancia actual es limitada pero practica: es un ejemplo de adaptacion ligera (LoRA) sobre un modelo abierto de gran difusion, con resultados declarados por el autor en tres tareas de FinBen. La model card no incluye informacion sobre el proceso de entrenamiento, hiperparametros, datos de validacion ni verificacion independiente de las metricas.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer decoder-only (Llama 3 8B) con adaptador LoRA de rango 16 |
-| Parametros totales | 8,03B en el modelo base; 41,9M entrenables en el adaptador (0,52 %) |
+| Arquitectura | Transformer decoder-only (Llama 3) con adaptador LoRA (PEFT) |
+| Parametros totales | 8.000 millones en el modelo base; parametros del adaptador no disponibles |
 | Parametros activos | No aplica (no es MoE) |
-| Longitud de contexto | 512 tokens (longitud máxima usada en entrenamiento; el modelo base soporta 8.192 tokens) |
-| Tipos de cuantizacion | No disponible (el adaptador se publica en precisión de entrenamiento; el modelo base admite bfloat16, float16 y cuantizaciones estándar de llama.cpp/vLLM) |
-| Idiomas soportados | Inglés (en) |
+| Longitud de contexto | No disponible en la informacion proporcionada (el modelo base Llama 3 8B soporta 8.192 tokens) |
+| Tipos de cuantizacion | No disponible (el adaptador LoRA se aplica sobre los pesos del modelo base; las cuantizaciones dependen del base) |
+| Idiomas soportados | Ingles (en) |
 | Licencia | llama3 (Llama 3 Community License) |
-| Formato de pesos | Adaptador PEFT/LoRA (librería peft); fusionable a safetensors del modelo base |
+| Formato de pesos | Adaptador PEFT/LoRA sobre safetensors del modelo base |
 
 ## Arquitectura y entrenamiento
 
-El modelo es un adaptador LoRA de rango 16 aplicado sobre Meta-Llama-3-8B, en su versión base (no Instruct). La arquitectura subyacente es un transformer decoder-only con atención causal estándar; el adaptador se entrena con pérdida de entropía cruzada calculada únicamente sobre los tokens de la respuesta, con una longitud máxima de 512 tokens (prompt más respuesta). El entrenamiento duró 2 épocas y 1.222 pasos, con 3 semillas, en una NVIDIA L40S de 48 GB con un pico de memoria de 19,2 GB. Los hiperparámetros de LoRA (alpha, dropout, módulos objetivo y tasa de aprendizaje) no están publicados en la model card.
+El modelo es un adaptador LoRA (Low-Rank Adaptation) entrenado sobre meta-llama/Meta-Llama-3-8B, un transformer decoder-only de 8.000 millones de parametros con atencion causal y normalizacion RMSNorm. El adaptador se carga mediante la libreria PEFT y modifica un subconjunto de matrices de pesos del modelo base con matrices de bajo rango, lo que reduce el numero de parametros entrenables y el espacio de almacenamiento del artefacto.
 
-Los datos provienen de los splits oficiales de FinBen para FPB (3.100 train / 776 val / 970 test), FiQA-SA (750 / 188 / 235) y Headlines (71.892 / 10.269 / 20.547). Se eliminaron 509 filas de entrenamiento cuyo prompt era idéntico a uno de validación o test para evitar fugas. El conjunto por época quedó balanceado en 39.082 filas: FPB repetido 2 veces, FiQA-SA 4 veces y Headlines limitado a 30.000 filas aleatorias. No se menciona uso de RLHF ni DPO; el ajuste es supervisado sobre respuestas de una palabra.
+No se dispone de informacion sobre el numero de tokens de entrenamiento, la composicion exacta del dataset, el uso de RLHF o DPO, ni los hiperparametros del ajuste. Los tags de la model card indican que se han utilizado los datasets TheFinAI/en-fpb, TheFinAI/en-fiqasa y TheFinAI/en-headlines, correspondientes a tareas de sentimiento financiero y clasificacion de titulares. No se documenta ninguna innovacion tecnica adicional como decodificacion especulativa o atencion lineal.
 
 ## Capacidades
 
-- Clasificación de sentimiento financiero en tres clases (positive, negative, neutral) para frases de noticias financieras (FPB) y publicaciones y titulares financieros (FiQA-SA).
-- Clasificación binaria (Yes / No) de titulares relacionados con el mercado del oro (Headlines).
-- Generación de texto autoregresiva heredada del modelo base Llama 3 8B, aunque el ajuste está orientado a respuestas de una palabra.
-- Razonamiento y conocimiento general limitados al modelo base; el adaptador no añade capacidades conversacionales.
-- No soporta tool calling ni function calling de forma nativa (el modelo base no es Instruct y el adaptador no se entrenó para ello).
-- No soporta modo de razonamiento extendido ni etiquetas think.
-- Capacidades multilingües: solo inglés; el ajuste se realizó exclusivamente sobre datos en inglés.
-- No dispone de visión ni audio.
+- Clasificacion de sentimiento financiero en frases y noticias en ingles (tareas FPB y FiQA-SA).
+- Clasificacion de titulares de noticias financieras (tarea Headlines).
+- Generacion de texto condicionada por el modelo base Llama 3 8B, aunque el adaptador esta orientado a clasificacion.
+- Soporte de tool calling y function calling: no documentado en la informacion disponible.
+- Soporte de agentes y razonamiento multi-paso: no documentado.
+- Capacidades multilingues: limitadas al ingles segun los metadatos.
+- Capacidades especiales (modo thinking, vision, audio): no disponibles.
 
 ## Casos de uso
 
-- Análisis de sentimiento de noticias financieras en tiempo real: el modelo clasifica frases extraídas de artículos en positive, negative o neutral con un F1 ponderado de 0,877 en FPB, adecuado para pipelines de monitorización de medios que procesan titulares y párrafos en inglés.
-- Clasificación de publicaciones en foros y redes financieras: con un F1 de 0,875 en FiQA-SA, puede alimentar sistemas de alerta temprana sobre cambios de sentimiento en comunidades de inversores.
-- Filtrado de titulares sobre materias primas: la tarea Headlines (AvgF1 de 0,979) permite construir clasificadores binarios de titulares relacionados con el oro para boletines o sistemas de seguimiento de mercado.
-- Señales para modelos cuantitativos: el sentimiento clasificado puede agregarse por ventana temporal y usarse como feature en estrategias de trading o en modelos de riesgo.
-- Enriquecimiento de bases de datos documentales: etiquetado masivo de corpus financieros históricos en inglés para construir índices de sentimiento consultables.
-- Evaluación comparativa de modelos financieros: sirve como referencia reproducible en experimentos de FinBen gracias a la publicación de splits, prompts y código de métricas.
-- Moderación y triaje de comunicados: clasificación rápida de comunicados de empresa para priorizar revisión humana según el tono detectado.
+- Analisis de sentimiento de noticias financieras en tiempo real: el adaptador clasifica titulares y frases de prensa economica en positivo, negativo o neutro, lo que permite alimentar paneles de seguimiento de mercado con senales de sentimiento.
+- Monitorizacion de redes sociales y foros de inversion: se puede aplicar a menciones de empresas cotizadas para detectar cambios de tono en el discurso publico, usando el modelo base para preprocesar y el adaptador para clasificar.
+- Investigacion academica en finanzas computacionales: sirve como linea base ajustada para comparar con modelos especificos de dominio en las tareas FPB, FiQA-SA y Headlines de FinBen.
+- Filtrado previo en pipelines de analisis de riesgo: el adaptador puede priorizar noticias con sentimiento negativo para revision humana en departamentos de cumplimiento o gestion de riesgos.
+- Clasificacion de informes y comunicados corporativos: permite etiquetar automaticamente comunicados de prensa o resumenes de resultados segun su tono, reduciendo el trabajo manual de analistas.
+- Evaluacion de adaptadores LoRA en produccion: equipos que quieran medir el coste y el rendimiento de servir un adaptador PEFT sobre Llama 3 8B pueden usar este modelo como caso de prueba realista con datos financieros.
 
 ## Benchmarks y rendimiento
 
-Datos declarados por el autor (media de 3 semillas en el split de test; el resto de filas provienen de la Tabla 3 del paper de FinBen, sin ajuste fino):
+Resultados declarados por el autor en la model card (no verificados de forma independiente):
 
-| Modelo | Tamaño | FPB F1 | FiQA-SA F1 | Headlines AvgF1 |
-|---|---|---|---|---|
-| obz-ai (Llama 3 8B + LoRA r16) | 8B | 0,877 | 0,875 | 0,979 |
-| Llama 3 8B, ajuste completo (referencia del autor) | 8B | 0,873 | 0,865 | 0,980 |
-| FinMA 7B (entrenado en estos datasets) | 7B | 0,88 | 0,79 | 0,97 |
-| GPT-4 | n/a | 0,78 | 0,80 | 0,86 |
-| Gemini Pro | n/a | 0,77 | 0,81 | 0,78 |
-| Llama 2 70B | 70B | 0,73 | 0,83 | 0,63 |
-| Llama 3 8B sin ajuste | 8B | 0,52 | 0,70 | 0,60 |
+| Tarea | Dataset | Metrica | Valor |
+|---|---|---|---|
+| Financial sentiment (FPB) | FinBen FPB (Financial PhraseBank), split test | Weighted F1 | 0,877 |
+| Financial sentiment (FiQA-SA) | FinBen FiQA-SA, split test | Weighted F1 | 0,875 |
+| Gold news headline classification | FinBen Headlines, split test | AvgF1 | 0,979 |
 
-La comparación más directa es con FinMA 7B: obz-ai lidera en FiQA-SA (0,875 frente a 0,79) y Headlines (0,979 frente a 0,97) y queda 0,003 por debajo en FPB. Frente a Llama 3 8B sin ajuste, la mejora es de +0,357 en FPB, +0,175 en FiQA-SA y +0,379 en Headlines.
+No se han publicado resultados comparativos con otros modelos en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: el modelo base en bfloat16 requiere aproximadamente 16 GB de pesos más overhead de activaciones y KV cache; el adaptador LoRA añade unos 84 MB (41,9M parámetros en bfloat16). Con cuantización de 4 bits el modelo base baja a unos 5-6 GB.
-- GPU recomendadas: NVIDIA L40S 48 GB (usada en entrenamiento, pico de 19,2 GB), A100 40/80 GB, H100, o GPUs consumer de 24 GB como RTX 4090 para inferencia en bfloat16.
-- Cabe en GPU consumer: sí, en RTX 4090 (24 GB) en bfloat16 y en GPUs de 8-12 GB con cuantización de 4 bits del modelo base.
-- Opciones de despliegue: transformers + peft (flujo de la model card), vLLM tras fusionar el adaptador con `merge_and_unload()`, y llama.cpp/Ollama tras convertir el modelo fusionado a GGUF. TGI no está documentado para este adaptador.
-- Latencia y throughput: no disponibles. La evaluación se realizó con decodificación greedy en vLLM, pero no se publican cifras de latencia ni tokens por segundo.
+- VRAM estimada para inferencia: no disponible en la informacion proporcionada. Como referencia general, el modelo base Llama 3 8B en FP16 requiere aproximadamente 16 GB de VRAM; en cuantizacion de 8 bits unos 8-10 GB y en 4 bits unos 5-6 GB, pero estos valores no estan confirmados para este adaptador.
+- GPU recomendadas: no disponibles en la informacion proporcionada. El modelo base es compatible con GPU de clase A100, H100, L40S y, en cuantizacion, con RTX 4090 y RTX 3090.
+- Compatibilidad con GPU de consumo: no confirmada en la informacion disponible; depende de la cuantizacion del modelo base.
+- Opciones de despliegue: el adaptador es PEFT, por lo que puede cargarse con la libreria peft junto con transformers. No se documentan configuraciones para vLLM, llama.cpp, Ollama o TGI.
+- Latencia y throughput estimados: no disponibles.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parámetros | Contexto | FPB F1 | FiQA-SA F1 | Headlines AvgF1 | Licencia | Disponibilidad |
-|---|---|---|---|---|---|---|---|
-| obz-ai (LoRA sobre Llama 3 8B) | 8B (41,9M entrenables) | 512 tokens en entrenamiento (8.192 del base) | 0,877 | 0,875 | 0,979 | llama3 | Hugging Face (adaptador PEFT) |
-| FinMA 7B | 7B | No disponible | 0,88 | 0,79 | 0,97 | No disponible | Hugging Face |
-| Llama 3 8B sin ajuste | 8B | 8.192 tokens | 0,52 | 0,70 | 0,60 | llama3 | Hugging Face (gated) |
-| Llama 2 70B | 70B | 4.096 tokens | 0,73 | 0,83 | 0,63 | llama2 | Hugging Face (gated) |
+| Modelo | Parametros | Contexto | Rendimiento en sentimiento financiero | Licencia | Disponibilidad |
+|---|---|---|---|---|---|
+| Llama-3-8B-OBZ-FinBen-LoRA | 8B base + adaptador LoRA | No disponible (base: 8.192 tokens) | F1 0,877 en FPB; F1 0,875 en FiQA-SA; AvgF1 0,979 en Headlines (declarados por el autor) | llama3 | Gated en Hugging Face |
+| FinBERT | ~110M | 512 tokens | No disponible en esta ficha | Apache 2.0 (segun fuente publica, no verificada aqui) | Publico |
+| Llama-3-8B base | 8B | 8.192 tokens | No disponible | llama3 | Gated en Hugging Face |
+| Modelos FinBen de referencia | No disponible | No disponible | No disponible | No disponible | No disponible |
 
-obz-ai ofrece el mejor equilibrio entre tamaño y rendimiento en las tres tareas: iguala o supera a FinMA 7B con un adaptador de 41,9M parámetros y supera a modelos de 70B y a GPT-4 en los datos declarados. La contrapartida es un contexto de entrenamiento corto (512 tokens) y soporte exclusivo de inglés.
+No se dispone de datos suficientes para una comparativa cuantitativa rigurosa con alternativas de la misma categoria.
 
 ## Limitaciones y advertencias
 
-- Sesgos conocidos: los datasets de FinBen tienen distribuciones de clases desbalanceadas (FPB: 59 % neutral, 29 % positive, 12 % negative; Headlines: 68 % no, 32 % yes), lo que puede sesgar las predicciones hacia las clases mayoritarias.
-- Riesgo de alucinación: el modelo base Llama 3 8B puede generar texto libre; fuera del formato de prompt esperado, las respuestas no son fiables para clasificación.
-- Limitaciones de contexto: el ajuste se realizó con 512 tokens máximo; textos más largos deben truncarse o dividirse, y el modelo no fue entrenado para manejar entradas extensas.
-- Limitaciones de idioma: solo inglés; el rendimiento en otros idiomas no está evaluado y probablemente sea deficiente.
-- Restricciones de licencia: la licencia llama3 impone condiciones de uso comercial (política de uso aceptable de Llama 3 y umbral de 700 millones de usuarios mensuales para licencia comercial separada). El modelo base meta-llama/Meta-Llama-3-8B está gated y requiere aceptar su licencia.
-- Caveats para producción: los resultados no están verificados (`verified: false` en el model-index) y proceden del propio autor; el adaptador está entrenado sobre el modelo base, no Instruct, por lo que no sigue instrucciones conversacionales generales. No se publican hiperparámetros completos de LoRA (alpha, dropout, módulos objetivo, tasa de aprendizaje). El prompt debe seguir exactamente el formato de la model card (instrucción, `Text: ...`, `Answer:`) para obtener el rendimiento declarado.
+- Las metricas declaradas no han sido verificadas de forma independiente (campo "verified": false en el model-index).
+- No se documenta el proceso de entrenamiento, los hiperparametros, la semilla ni el conjunto de validacion, lo que dificulta reproducir los resultados.
+- El modelo esta orientado exclusivamente al ingles; su uso en castellano u otros idiomas no esta soportado.
+- El adaptador esta especializado en clasificacion de sentimiento financiero; su uso como generador general puede degradar la calidad respecto al modelo base.
+- Riesgo de alucinacion y sesgos: no hay evaluacion publicada de sesgos ni de tasas de alucinacion.
+- Licencia llama3: el uso comercial esta sujeto a los terminos de la Llama 3 Community License, que incluyen restricciones y obligaciones de atribucion; debe revisarse antes de desplegar en produccion.
+- El acceso al modelo esta restringido (gated) en Hugging Face y requiere aceptar condiciones.
+- El modelo tiene 0 descargas y 1 like en el momento de la consulta, lo que indica una validacion comunitaria muy limitada.
+- No se documenta compatibilidad con herramientas de despliegue como vLLM, TGI o llama.cpp, por lo que la integracion en produccion requerira pruebas adicionales.
 
 ## Enlaces
 
-- Modelo en Hugging Face: https://huggingface.co/1by0ai/Llama-3-8B-OBZ-FinBen-LoRA
+- Hugging Face: https://huggingface.co/1by0ai/Llama-3-8B-OBZ-FinBen-LoRA
 - Modelo base: https://huggingface.co/meta-llama/Meta-Llama-3-8B
-- Paper de FinBen: https://arxiv.org/abs/2402.12659
+- Dataset FPB: https://huggingface.co/datasets/TheFinAI/en-fpb
+- Dataset FiQA-SA: https://huggingface.co/datasets/TheFinAI/en-fiqasa
+- Dataset Headlines: https://huggingface.co/datasets/TheFinAI/en-headlines

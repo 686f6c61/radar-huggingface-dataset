@@ -2,94 +2,89 @@
 
 ## Resumen
 
-`ducha2/ast-gtzan-logreg` es un clasificador de generos musicales que combina representaciones extraidas de un modelo Audio Spectrogram Transformer (AST) con una regresion logistica entrenada sobre el conjunto de datos GTZAN. Lo publica el usuario ducha2 como entrega practica de la Unidad 4 del Hugging Face Audio Course, y se distribuye como artefacto `joblib` (no como pesos de red neuronal completos) con licencia Apache 2.0.
+`ducha2/ast-gtzan-logreg` es un clasificador de genero musical que combina embeddings extraidos de un modelo Audio Spectrogram Transformer (AST) con una regresion logistica. Lo publica el usuario `ducha2` como solucion del ejercicio de la unidad 4 del Hugging Face Audio Course, sobre el clasico dataset GTZAN (`marsyas/gtzan`, 1000 clips de 10 generos).
 
-El modelo resuelve una tarea acotada: asignar un clip de audio a uno de los generos musicales presentes en el subconjunto de GTZAN utilizado. La tuberia es en dos fases: primero se congelan las embeddings de 768 dimensiones del modelo `MIT/ast-finetuned-audioset-10-10-0.4593`, se aplica un pooling de medias sobre el `last_hidden_state` y, despues, un `LogisticRegression(C=10)` sobre caracteristicas estandarizadas con `StandardScaler` predice la clase.
+Tecnicamente no es una red neuronal end-to-end: las features son medias de la ultima capa oculta (`last_hidden_state`, 768 dimensiones) del modelo preentrenado `MIT/ast-finetuned-audioset-10-10-0.4593`, extraidas con ZeroGPU, y encima se entrena un `LogisticRegression(C=10)` sobre features estandarizadas. El artefacto se distribuye como archivo `joblib`, no como pesos de transformer.
 
-Su relevancia es metodologica mas que de produccion: demuestra una tecnica de transferencia de caracteristicas con coste de entrenamiento minimo (un clasificador lineal sobre 736 clips) que alcanza una precision retenida de 0,9257 en 8 generos. El repositorio ocupa 0,0 GB y registra 0 descargas y 0 likes en el momento de la consulta.
+Su relevancia es practica y pedagogica: demuestra un pipeline de clasificacion de audio con una accuracy reportada de 0,875 en held-out, una linea base util para comparar metodos, pero con alcance limitado a 10 generos y sin inferencia directa sin re-extraer features.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Clasificador lineal (regresion logistica) sobre embeddings de Audio Spectrogram Transformer (AST) |
-| Parametros totales | No disponible (el artefacto publicado es un `joblib` con el clasificador; el extractor AST subyacente es `MIT/ast-finetuned-audioset-10-10-0.4593`) |
+| Arquitectura | AST (Audio Spectrogram Transformer) como extractor de features, 768 dimensiones, seguido de regresion logistica |
+| Parametros totales | No disponible (el repo ocupa 0.0 GB; el clasificador es un `joblib` de `LogisticRegression`, sin conteo publicado) |
 | Parametros activos | No aplica (no es MoE) |
-| Longitud de contexto | No disponible (modelo de audio; la entrada es un clip de audio, no una secuencia de texto) |
-| Tipos de cuantizacion | No disponible (no se publican pesos cuantizados; el artefacto es `joblib`) |
-| Idiomas soportados | No disponibles (tarea de clasificacion de audio, sin componente linguistico) |
-| Licencia | Apache 2.0 |
-| Formato de pesos | `joblib` (clasificador); las embeddings provienen de un modelo AST en formato Hugging Face |
+| Longitud de contexto | No aplica (clasificacion de audio) |
+| Tipos de cuantizacion | No disponible |
+| Idiomas soportados | No disponibles (no aplica a clasificacion de audio) |
+| Licencia | Apache-2.0 |
+| Formato de pesos | `joblib` (scikit-learn) |
 
 ## Arquitectura y entrenamiento
 
-La arquitectura efectiva es un pipeline de dos etapas. La primera etapa es el extractor `MIT/ast-finetuned-audioset-10-10-0.4593`, un Audio Spectrogram Transformer preentrenado en AudioSet. De el se toma el `last_hidden_state` y se aplica un pooling de medias para obtener un vector de 768 dimensiones por clip. La extraccion se realizo mediante ZeroGPU en el espacio `ducha2/audio-u4-feat`.
+El pipeline tiene dos etapas. Primero se pasa cada clip de GTZAN por `MIT/ast-finetuned-audioset-10-10-0.4593`, un transformer de vision adaptado a espectrogramas de audio, y se toma la media del `last_hidden_state` (vector de 768 dimensiones). Las features se extrajeron con ZeroGPU en los 1000 clips; se indica que `jazz.00054` tenia una cabecera RIFF corrupta y fue reparado antes de la extraccion.
 
-La segunda etapa es un `LogisticRegression` con regularizacion `C=10` entrenado sobre caracteristicas normalizadas con `StandardScaler`. El conjunto de entrenamiento es GTZAN (`marsyas/gtzan`), aunque la model card indica que solo estan presentes 8 generos en el conjunto de caracteristicas usado, sobre un total de 736 clips. La evaluacion emplea una particion estratificada 80/20 y la metrica reportada es la precision en el conjunto retenido. No se documenta el numero de tokens, la composicion detallada del dataset ni si hubo tecnicas de aumento de datos o ajuste fino del backbone AST.
+Despues se entreno un `LogisticRegression(C=10)` sobre dichas features normalizadas con `StandardScaler`, con particion estratificada 80/20 y `random_state=42`. No hay informacion sobre data augmentation, regularizacion adicional, epocas (la regresion logistica converge con optimizacion convexa) ni sobre el proceso de seleccion de hiperparametros.
 
 ## Capacidades
 
-- Clasificacion de audio en generos musicales (8 clases presentes en el subconjunto de GTZAN utilizado).
-- Extraccion de representaciones de audio de 768 dimensiones mediante el backbone AST congelado.
-- Inferencia ligera: el clasificador es un modelo lineal, por lo que el coste de prediccion sobre embeddings precalculadas es minimo.
-- No soporta generacion de texto, codigo, matematicas, vision ni razonamiento multi-paso.
-- No soporta tool calling ni function calling.
-- No soporta agentes ni razonamiento multi-paso.
-- Capacidades multilingues: no aplica (tarea de audio).
-- No dispone de modo de razonamiento ni de etiquetas think.
+- Clasificacion de genero musical en 10 categorias del dataset GTZAN.
+- Extraccion de embeddings de audio de 768 dimensiones a traves del modelo AST subyacente (requiere ejecutar el extractor por separado).
+- Inferencia sobre clips de audio cuyo preprocesado respete el espectrograma esperado por `MIT/ast-finetuned-audioset-10-10-0.4593`.
+- No dispone de generacion de texto, razonamiento, codigo ni matematicas.
+- No soporta tool calling ni agentes.
+- No tiene capacidades multilingues relevantes.
+- No tiene modo razonamiento.
 
 ## Casos de uso
 
-- Clasificacion de generos musicales en catalogos: dado un clip de audio, el pipeline extrae embeddings AST y el clasificador lineal asigna uno de los 8 generos; es adecuado para etiquetado masivo de bibliotecas musicales con coste de inferencia bajo.
-- Prototipado academico de transferencia de caracteristicas: sirve como referencia reproducible para comparar un clasificador lineal sobre embeddings congeladas frente a un ajuste fino completo del backbone.
-- Filtrado previo en pipelines de recomendacion: el clasificador puede actuar como etapa rapida de etiquetado por genero antes de modelos de ranking mas costosos.
-- Deteccion de contenido en archivos de audio: permite segmentar o descartar clips segun su genero estimado en procesos de curacion de datasets.
-- Docencia y evaluacion en cursos de audio: el repositorio documenta explicitamente la asignatura (Unidad 4 del Hugging Face Audio Course) y sirve como ejemplo de evaluacion con particion estratificada 80/20.
-- Analisis de colecciones musicales para investigacion: util para obtener etiquetas de genero aproximadas sobre muestras pequenas de GTZAN en estudios comparativos.
-- Integracion en demos con Hugging Face Spaces: al ser un artefacto `joblib` pequeno y un pipeline `audio-classification`, se puede desplegar en un Space con GPU ZeroGPU para extraccion de caracteristicas.
+- Clasificacion de generos en catalogos musicales: se puede usar como linea base para etiquetar automaticamente pistas en 10 generos, sabiendo que el modelo no es end-to-end y hay que re-extraer features AST.
+- Prototipado docente: servir como ejemplo reproducible de un pipeline features + clasificador lineal para cursos de audio.
+- Comparacion de metodos: usar su accuracy de 0,875 como referencia frente a soluciones fine-tuned o modelos lineales sobre otras features.
+- Filtrado rapido de bibliotecas privadas: aplicar el clasificador a embeddings precomputados para separar generos en lotes sin coste de inferencia del transformer en cada paso.
+- Investigacion de paradojas y fallos: analizar errores de un clasificador lineal sobre embeddings AST para estudiar representaciones de audio.
+- Integracion como baseline en experimentos: cargar el `joblib` en un notebook y medir la mejora frente a modelos mas complejos.
 
 ## Benchmarks y rendimiento
 
-| Tarea | Dataset | Metrica | Valor | Verificado |
-|---|---|---|---|---|
-| Audio Classification | marsyas/gtzan | Accuracy | 0,9257 | No |
+| Modelo | Dataset | Tarea | Metrica | Valor | Verificado |
+|---|---|---|---|---|---|
+| ast-gtzan-logreg | marsyas/gtzan | Audio Classification | Accuracy | 0.8750 | No |
 
-Los datos proceden del `model-index` declarado por el autor. La metrica corresponde a la precision en el conjunto retenido de una particion estratificada 80/20 sobre 736 clips y 8 generos. No se han publicado resultados adicionales de benchmarks en la informacion disponible.
+Solo se reporta el resultado anterior en la model-index; no hay otros benchmarks publicados.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible de forma explicita. El clasificador `joblib` es de tamano despreciable; el coste real lo marca el backbone AST (`MIT/ast-finetuned-audioset-10-10-0.4593`), que requiere GPU para extraccion de caracteristicas en lotes.
-- GPU recomendadas: no disponibles en la informacion proporcionada. La extraccion de caracteristicas se realizo mediante ZeroGPU en el espacio `ducha2/audio-u4-feat`.
-- Cabe en GPU consumer: si, siempre que se ejecute el backbone AST en una GPU con memoria suficiente para el modelo y el lote de espectrogramas; el clasificador lineal en si cabe en CPU.
-- Opciones de despliegue: pipeline `audio-classification` de Hugging Face, carga del artefacto `joblib` con `joblib.load` y ejecucion del backbone AST con `transformers`. No se documentan configuraciones para vLLM, llama.cpp, Ollama ni TGI (no aplican a este tipo de modelo).
+- Inferencia del clasificador linea: CPU, sin requisito de VRAM relevante; el `joblib` es de tamano muy reducido.
+- Extraccion de features AST: requiere ejecutar `MIT/ast-finetuned-audioset-10-10-0.4593`, que puede ejecutarse en GPU consumer (por ejemplo RTX 3090 o superior) o en ZeroGPU.
+- GPU recomendadas para el extractor: cualquier GPU con suficiente VRAM para un transformer de audio base; el modelo AST original es de tamano base (aprox. cientos de millones de parametros, dato no publicado en el repo).
+- Despliegue: carga directa con `joblib.load` en Python; el extractor debe servirse con `transformers` o con un pipeline propio.
 - Latencia y throughput estimados: no disponibles.
 
 ## Comparativa con modelos similares
 
 | Modelo | Parametros | Contexto | Rendimiento | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| ducha2/ast-gtzan-logreg | Clasificador lineal sobre embeddings AST (768-dim) | No aplica (audio) | Accuracy 0,9257 en GTZAN (8 generos, 736 clips) | Apache 2.0 | Hugging Face, 0 descargas, 0 likes |
-| MIT/ast-finetuned-audioset-10-10-0.4593 | Backbone AST | No aplica (audio) | Preentrenado en AudioSet; no se reporta accuracy en GTZAN en la informacion disponible | No disponible en la informacion proporcionada | Hugging Face (referenciado como extractor) |
-| Alternativas de clasificacion de genero en GTZAN | No disponible | No disponible | No disponible | No disponible | No disponible |
+| ast-gtzan-logreg | No disponible | No aplica | 0.875 (GTZAN, accuracy) | Apache-2.0 | Hugging Face |
+| MIT/ast-finetuned-audioset-10-10-0.4593 | No disponible en el repo | No aplica | No disponible en la informacion | No disponible | Hugging Face |
+| Modelos fine-tuned de audio para GTZAN | No disponible | No aplica | No disponible | No disponible | No disponible |
 
-No se dispone de datos suficientes en la informacion proporcionada para comparar con otros clasificadores de genero musical concretos.
+No se dispone de comparativas adicionales en la informacion proporcionada.
 
 ## Limitaciones y advertencias
 
-- El conjunto de caracteristicas solo contiene 8 generos de GTZAN, no los 10 habituales del dataset; el modelo no puede predecir las clases ausentes.
-- La evaluacion se realiza sobre 736 clips con particion 80/20, lo que implica un conjunto de test pequeno y alta varianza en la estimacion de la precision.
-- El resultado de 0,9257 no esta verificado (`verified: false` en el `model-index`).
-- El clasificador es lineal sobre embeddings congeladas: su capacidad de generalizacion a generos, dominios o condiciones de grabacion distintos de GTZAN es limitada.
-- Riesgo de alucinacion: no aplica en el sentido de generacion de texto, pero si existe riesgo de clasificacion erronea en clips ambiguos o con generos mezclados.
-- Sesgos conocidos: no documentados en la model card; GTZAN tiene sesgos conocidos de etiquetado y duplicados, aunque no se detallan en la informacion disponible.
-- Restricciones de licencia: Apache 2.0 permite uso comercial, pero el backbone AST subyacente tiene su propia licencia que debe verificarse por separado.
-- Caveat para produccion: el repositorio tiene 0 descargas y 0 likes, y su proposito declarado es una asignatura de curso; no hay evidencia de validacion en entornos productivos.
-- El artefacto publicado es un `joblib`, no un modelo de Hugging Face con pesos `safetensors`; la integracion requiere cargar el clasificador y el extractor por separado.
+- El modelo no es un clasificador end-to-end: requiere ejecutar el extractor AST para obtener features nuevas.
+- Solo cubre los 10 generos del dataset GTZAN; no generaliza fuera de esas etiquetas.
+- La accuracy reportada (0.875) no esta verificada (`verified: false`).
+- Posibles sesgos del dataset GTZAN (distribucion y duplicados conocidos) no se han analizado aqui.
+- Hay riesgo de alucinacion no aplicable en el sentido de texto generativo, pero si de errores de clasificacion en generos ambiguos o no representados.
+- La licencia Apache-2.0 cubre el artefacto publicado, pero conviene revisar las condiciones de uso del dataset GTZAN y del modelo AST de origen (no detalladas en el repo).
+- Repositorio con 0 descargas y 0 likes; no hay evidencia de mantenimiento o soporte continuo.
 
 ## Enlaces
 
-- Modelo en Hugging Face: https://huggingface.co/ducha2/ast-gtzan-logreg
-- Extractor AST referenciado: https://huggingface.co/MIT/ast-finetuned-audioset-10-10-0.4593
-- Espacio de extraccion de caracteristicas: https://huggingface.co/spaces/ducha2/audio-u4-feat
-- Dataset GTZAN: https://huggingface.co/datasets/marsyas/gtzan
-- Hugging Face Audio Course (Unidad 4): no disponible como enlace en la informacion proporcionada
+- [Hugging Face: ducha2/ast-gtzan-logreg](https://huggingface.co/ducha2/ast-gtzan-logreg)
+- [Modelo base: MIT/ast-finetuned-audioset-10-10-0.4593](https://huggingface.co/MIT/ast-finetuned-audioset-10-10-0.4593)
+- [Dataset: marsyas/gtzan](https://huggingface.co/datasets/marsyas/gtzan)
+- [Hugging Face Audio Course](https://huggingface.co/learn/audio-course)

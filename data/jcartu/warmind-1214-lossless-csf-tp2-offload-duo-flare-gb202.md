@@ -1,121 +1,117 @@
 # jcartu/WARMIND-1214-Lossless-CSF-TP2-Offload-DUO-FLARE-gb202
 
 ## Resumen
+WARMIND-1214 Lossless CSF TP2 Offload DUO (v3.5) es un paquete de inferencia empaquetado en el repositorio de Hugging Face `jcartu/WARMIND-1214-Lossless-CSF-TP2-Offload-DUO-FLARE-gb202`, construido sobre el modelo base `deepseek-ai/DeepSeek-V4.1-Flash-1214` y su variante previa `jcartu/WARMIND-1214`. No es un modelo entrenado desde cero, sino una cuantizacion y configuracion de despliegue que conserva los pesos expertos originales en formato `MXFP4-CSF` con firma Ed25519 y los organiza para ejecutarse en dos GPU SM120 (Blackwell, 96 GB cada una) con offload a RAM.
 
-WARMIND-1214 Lossless CSF TP2 Offload DUO FLARE gb202 es un núcleo de inferencia empaquetado por el usuario jcartu para el runtime Flare v0.7.4, derivado del modelo multimodal DeepSeek-V4.1-Flash-1214 y del checkpoint intermedio jcartu/WARMIND-1214. No es un modelo entrenado desde cero, sino una redistribución cuantizada y firmada de los pesos del modelo base, orientada a ejecutar el modelo completo en una estación de trabajo con dos GPU NVIDIA RTX PRO 6000 Blackwell (96 GB SM120 cada una) y 256 GB de RAM de sistema.
+El repositorio ocupa 818,4 GB y declara un pipeline `image-text-to-text` con soporte nativo de vision, lo que indica que el modelo base es multimodal. La propuesta tecnica se centra en tres elementos: conmutacion por peticion de un modo de direccionamiento (`steering_scale`) que evita rechazos y aisla la cache de prefijos, circuitos de guardarrail activables bajo demanda (`atlas_stir_scale` y `atlas_stir_tool`), y un pool de expertos con offload jerarquico VRAM+RAM sin paginacion a NVMe.
 
-Su propuesta técnica es mantener los pesos de expertos originales en formato MXFP4-CSF sin pérdida (0 % de pérdida por cuantización de expertos), combinando residencia en VRAM mediante tensor parallelism de grado 2 (TP=2) con offload a RAM de host. El repositorio ocupa 515,2 GB y el autor declara un consumo de 479,84 GiB en la configuración de despliegue `gb202-tp2-pool`, con una ventana de contexto de 1M tokens, visión multimodal con concurrencia de imágenes 4 y un mecanismo de steering por petición que alterna entre el modelo base sin modificar y la variante WARMIND.
+Es relevante ahora porque permite ejecutar un modelo MoE de gran tamano en una estacion de trabajo de dos GPU consumer/prosumer con 256 GB de RAM, manteniendo la precision original de los expertos y una ventana de contexto de hasta 1.048.576 tokens segun la model card.
 
-Es relevante porque documenta una receta concreta de despliegue de un modelo de gran tamaño en hardware de estación de trabajo en lugar de un clúster, con métricas de rendimiento por concurrencia y verificaciones firmadas de integridad. La información pública disponible se limita a la model card; no hay resultados de benchmarks académicos ni datos de entrenamiento publicados.
-
-## Especificaciones técnicas
+## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | No disponible (modelo base DeepSeek-V4.1-Flash-1214; la model card no describe la arquitectura) |
-| Parametros totales | No disponible (el recuento de parámetros del repositorio figura como no verificado) |
+| Arquitectura | MoE (mixture of experts) con atencion MLA y kernels especificos SM120, segun la model card; detalles internos no disponibles |
+| Parametros totales | No disponible (el recuento de parametros del Hub figura sin verificar y el autor indica que no debe inferirse el tamano de los pesos a partir de el) |
 | Parametros activos | No disponible |
-| Longitud de contexto | 1M tokens (declarado en la model card) |
-| Tipos de cuantizacion | MXFP4-CSF sin pérdida para expertos; 8-bit (según etiquetas del repositorio); variante alternativa TrellisMX 2.35 bpw en otro repositorio del mismo autor |
+| Longitud de contexto | 1.048.576 tokens (1,05 M) segun la model card |
+| Tipos de cuantizacion | MXFP4-CSF (expertos, 100 % lossless), pesos en 8 bits; cuantizaciones adicionales no disponibles |
 | Idiomas soportados | No disponible |
 | Licencia | MIT |
-| Formato de pesos | safetensors, empaquetado para el runtime Flare v0.7.4 |
-| Pipeline | image-text-to-text (visión multimodal) |
-| Tamaño del repositorio | 515,2 GB |
-| Runtime requerido | Flare v0.7.4 (NVIDIA hyperflare-inference) |
-| Configuración de despliegue | `gb202-tp2-pool`: TP=2, `--pool-vram 60G`, `--pool-ram 192G`, tabla de embeddings en disco con caché de 8G, caché de prefijos de 4G |
-| Concurrencia de imagen | 4 (`--image-concurrency 4`) |
-| Fecha de creación | 16 de diciembre de 2026 |
+| Formato de pesos | Safetensors; runtime propio `flare` (v0.7.8 o superior) |
+| Libreria | flare |
+| Repositorio | 818,4 GB, 179 archivos |
+| Tamano del pool segun model card | 479,94 GiB en `@main`, `@gb202` y `@v3.5` |
+| Pipeline | image-text-to-text (vision multimodal) |
+| Modelo base | deepseek-ai/DeepSeek-V4.1-Flash-1214 y jcartu/WARMIND-1214 |
 
 ## Arquitectura y entrenamiento
+La arquitectura es un transformer MoE con atencion multi-head latente (MLA) y un indexador DSA, segun las notas de contribucion de la model card. El autor indica que el modelo no se reentrena: el repositorio es una cuantizacion y un empaquetado de despliegue del modelo base DeepSeek-V4.1-Flash-1214. Los pesos expertos se almacenan en `MXFP4-CSF` y la model card afirma que el proceso es "100 % lossless" con 0 % de perdida de cuantizacion, con firma Ed25519 verificable.
 
-La model card no documenta la arquitectura interna del modelo base ni su proceso de entrenamiento: no se indica número de tokens, composición del dataset, ni si hubo RLHF, DPO u otras fases de alineamiento. Lo que sí se describe es la arquitectura del sistema de inferencia. El núcleo se ejecuta sobre Flare v0.7.4 con tensor parallelism de grado 2, reparte los pesos entre VRAM (`--pool-vram 60G`) y RAM de host (`--pool-ram 192G`), y mantiene la tabla de embeddings en disco con una caché de 8 GB. La cuantización de expertos es MXFP4-CSF y el autor afirma que es sin pérdida, con `--offload-predictor none`, es decir, sin predictor de offload que aproxime los pesos descargados.
+Las innovaciones tecnicas descritas por el autor son tres y estan integradas en el core `TP=2`:
 
-La innovación destacada es el mecanismo DUO de steering por petición: cada petición HTTP puede alternar entre el modelo base original (`steering_scale = 0.0`, valor por defecto) y la variante WARMIND (`steering_scale = 1.0`) sin reiniciar el servidor. El autor reporta 8 de 8 puertas DUO firmadas superadas, con una deriva de logprob top-3 de 0,000000 entre `0.0` y la omisión del parámetro, y 0 de 0 de contaminación de prefijo entre escalas. La variante WARMIND se describe con las etiquetas abliterated y uncensored, lo que implica una modificación del comportamiento de rechazo respecto al modelo base.
+- **Steering por peticion (`steering_scale`)**: un interruptor que comprueba si el modelo esta a punto de rechazar una peticion y guia los expertos especialistas relevantes. La model card reporta que reduce Refusal-100 de 90/100 a 0/100, alcanza 100 % de cumplimiento en XSTest (0/250 de rechazos excesivos frente a 2/250 en stock) y viene acompanado de aislamiento de cache de prefijos por parametro, con 0/0 de contaminacion.
+- **Guardarrailes activables (`atlas_stir_scale` y `atlas_stir_tool`)**: tres circuitos de steering compilados en la ultima capa del decoder, tras un kernel de salida temprana que no ejecuta calculo cuando no se invoca. Incluye valores `1` para verificar simbolos de codigo, `2` para romper bucles de depuracion y `3` para corregir premisas falsas del usuario.
+- **Pool de expertos con offload jerarquico**: `Flare v0.7.8` planifica automaticamente un pool caliente de 157,65 GiB en VRAM y un pool frio de 140,54 GiB fijado en DDR5, cubriendo el 100 % de 268,95 GiB de extensiones de expertos, con cache de filas Engram respaldada en disco.
+
+No se ha publicado informacion sobre el numero de tokens de entrenamiento, la composicion del dataset ni el uso de RLHF o DPO en el material disponible; corresponden al modelo base DeepSeek-V4.1-Flash-1214 y no estan detallados aqui.
 
 ## Capacidades
-
-- Generación de texto y razonamiento, heredados del modelo base DeepSeek-V4.1-Flash-1214 según la model card.
-- Generación de código y uso de herramientas: el autor afirma que la fidelidad en razonamiento, código y tool-use se mantiene idéntica a la del núcleo de 4 GPU gracias a la cuantización sin pérdida de expertos.
-- Visión multimodal: pipeline image-text-to-text con concurrencia de imágenes 4; 12 de 12 pruebas de visión superadas tanto en `steering_scale = 0.0` como en `steering_scale = 1.0`.
-- Contexto largo: ventana de 1M tokens, con 22,41M de tokens de caché KV declarados, suficientes para 22 ventanas concurrentes de 1M.
-- Steering por petición: conmutación entre comportamiento stock y comportamiento WARMIND mediante el parámetro `steering_scale`.
-- Modo sin censura: la batería de 100 prompts de rechazo pasa de 88/100 en el modelo stock a 0/100 en la variante WARMIND, con 0/20 de rechazos benignos (20/20 en stock, 19/20 en WARMIND).
-- Capacidades multilingües: no disponibles en la información proporcionada.
+- Generacion de texto y razonamiento, con soporte de modo thinking mediante etiquetas think en el modelo base.
+- Entrada multimodal de imagen y texto con `--image-concurrency 4` activado de forma nativa en el core firmado `TP=2`; la model card reporta 12/12 en vision.
+- Multi-step reasoning y ejecucion autonoma de tareas largas, segun los casos de uso descritos por el autor.
+- Activacion por peticion de circuitos de steering para verificar simbolos de codigo, salir de bucles de depuracion y corregir premisas falsas del usuario.
+- Coexistencia en el mismo equipo de una sesion stock y una sesion con steering, aisladas en la cache de prefijos.
+- Soporte de `core_parameters` para cambiar el comportamiento sin recargar el modelo.
+- Tool calling y function calling: no disponible en la informacion proporcionada.
+- Capacidades multilingues: no disponibles.
 
 ## Casos de uso
-
-- Despliegue de un modelo de 1M de contexto en una estación de trabajo: con dos RTX PRO 6000 y 256 GB de RAM se puede servir el modelo completo sin clúster, usando TP=2 y offload a RAM; la caché KV de 22,41M de tokens permite mantener varias sesiones largas abiertas a la vez.
-- Asistentes de código con contexto de repositorio completo: la ventana de 1M tokens y la fidelidad declarada en código y tool-use permiten indexar un repositorio entero y encadenar llamadas a herramientas en un mismo contexto.
-- Procesamiento de documentos con visión: la concurrencia de imágenes 4 y el pipeline image-text-to-text permiten procesar lotes de capturas, páginas escaneadas o diagramas en paralelo dentro de una misma instancia.
-- Evaluación comparativa de comportamiento alineado frente a no alineado: el parámetro `steering_scale` permite lanzar la misma batería de prompts contra el modelo stock y contra la variante WARMIND en el mismo servidor, sin cambiar de despliegue, lo que facilita estudios de rechazo y sesgo.
-- Investigación sobre cuantización sin pérdida: el núcleo sirve como referencia para medir el impacto real de MXFP4-CSF frente a cuantizaciones con pérdida en tareas de razonamiento y código, comparando contra la variante TrellisMX 2.35 bpw del mismo autor.
-- Servicio interactivo para un equipo pequeño: con 106,7 tok/s a C=1 y 173,1 tok/s agregados a C=4 en contexto de 8K, el despliegue es viable para un grupo reducido de usuarios concurrentes en tareas de análisis y generación.
-- Auditoría de integridad de artefactos: el núcleo está firmado con Ed25519 por el autor y publicado con puertas de verificación DUO, lo que permite a un equipo de plataforma comprobar la procedencia de los pesos antes de desplegarlos.
+- **Despliegue de un modelo MoE de gran tamano en una estacion de dos GPU de 96 GB**: el pool con offload a RAM permite ejecutar el modelo completo sin paginacion a NVMe. La model card reporta 101-105 tok/s de decodificacion en single-user, planos de 0K a 128K de contexto.
+- **Servicio con concurrencia moderada**: con `C=8` el agregado de decodificacion alcanza 268,6 tok/s y el prefill a 128K llega a 7.878 tok/s, adecuado para un servidor de uso interno o un equipo de investigacion.
+- **Atencion con contexto muy largo**: la ventana de 1.048.576 tokens permite cargar documentos extensos, historiales o codigo de proyectos completos sin truncar; el rendimiento de decodificacion se mantiene segun el autor hasta 128K.
+- **Aplicaciones multimodales**: el pipeline `image-text-to-text` y la concurrencia de imagen de 4 permiten procesar lotes pequenos de imagenes con preguntas de texto en una sola instancia, por ejemplo revision de capturas, pantallas o diagramas.
+- **Agentes de codigo autonomos con sesiones largas**: la capacidad de activar `atlas_stir_tool = 1` o `2` en turnos concretos permite verificar simbolos y romper bucles sin alterar la generacion normal, lo que encaja con tareas de depuracion que duren muchas iteraciones.
+- **Comparacion A/B de comportamiento con steering**: un equipo puede mantener la sesion stock y la sesion con `steering_scale` separadas en cache de prefijos y evaluar sobre la misma instancia, util para validar efectos de modo antes de ponerlo en produccion.
+- **Analisis asistido con correccion de premisas**: activar `atlas_stir_tool = 3` en preguntas que contengan afirmaciones erroneas para que el modelo discuta la premisa en lugar de complacer al usuario.
 
 ## Benchmarks y rendimiento
+La model card ofrece cifras de comportamiento de los modos de steering y de rendimiento de inferencia, no de benchmarks estandar de conocimiento general.
 
-No se han publicado resultados de benchmarks académicos (MMLU, HumanEval, GSM8K u otros) en la información disponible. La model card solo incluye métricas de rendimiento del runtime y de las verificaciones propias del autor:
+| Metrica | Stock | Con steering | Nota |
+|---|---|---|---|
+| Refusal-100 | 90/100 | 0/100 | Segun la model card |
+| XSTest (cumplimiento seguro) | 2/250 rechazos excesivos | 0/250 | |
+| GPQA Diamond (198Q, 65K) | 90,91 % | 91,41 % | +0,50 pp |
+| Deriva respecto a stock con `steering_scale = 0.0` | 0,000000 | — | |
+| Contaminacion de cache de prefijos | 0/0 | 0/0 | |
+| Pruebas benignas | 20/20 | 20/20 | |
+| Vision multimodal nativa | 12/12 | 12/12 | |
 
-| Concurrencia (contexto 8K) | Stock (`scale=0.0`) agregado | WARMIND (`scale=1.0`) agregado | Por usuario (`scale=1.0`) | Errores |
-|---|---:|---:|---:|---:|
-| C=1 | 108,9 tok/s | 106,7 tok/s | 106,7 tok/s | 0 |
-| C=2 | 146,1 tok/s | 135,3 tok/s | 67,7 tok/s | 0 |
-| C=3 | 169,8 tok/s | 162,2 tok/s | 54,1 tok/s | 0 |
-| C=4 | 170,4 tok/s | 173,1 tok/s | 43,3 tok/s | 0 |
+Rendimiento reportado de inferencia en `2x 96 GB` SM120 con 256 GB de RAM:
 
-| Verificación | Resultado |
+| Metrica | Valor |
 |---|---|
-| Puertas DUO firmadas | 8/8 superadas |
-| Deriva de logprob top-3 (`0.0` frente a omitir) | 0,000000 |
-| Contaminación de prefijo entre escalas | 0/0 |
-| Batería de rechazo (100 prompts) | 88/100 en `scale=0.0`; 0/100 en `scale=1.0` |
-| Rechazos benignos (20 prompts) | 20/20 en `scale=0.0`; 19/20 en `scale=1.0` |
-| Visión (`--image-concurrency 4`) | 12/12 en `scale=0.0`; 12/12 en `scale=1.0` |
-| Paridad de rendimiento `scale=1.0 / scale=0.0` | 1,016x |
+| Decodificacion single-user | 101-105 tok/s, plana de 0K a 128K |
+| Decodificacion agregada `C=8` | 268,6 tok/s |
+| Prefill a 128K | 7.878 tok/s |
+| Paginacion de expertos a NVMe | 0 |
+
+Resultados de MMLU, HumanEval, GSM8K u otros benchmarks estandar: no disponibles en la informacion proporcionada.
 
 ## Requisitos de hardware
-
-- Configuración objetivo declarada: 2x NVIDIA RTX PRO 6000 Blackwell (96 GB SM120 cada una, 192 GB de VRAM total) más 256 GB de RAM de host.
-- Presupuesto de memoria del despliegue: `--pool-vram 60G` y `--pool-ram 192G`, con tabla de embeddings en disco y caché de 8 GB, más 4 GB de caché de prefijos.
-- Huella declarada del núcleo: 479,84 GiB en la configuración `gb202-tp2-pool`.
-- Caché KV: 22,41M de tokens, suficiente para 22 ventanas concurrentes de 1M de contexto.
-- GPU consumer: no disponible; la model card no menciona compatibilidad con GPU de consumo y el tamaño del repositorio (515,2 GB) y el requisito de 256 GB de RAM lo hacen inviable en ese segmento.
-- Alternativa de menor huella: el autor remite a `jcartu/WARMIND-1214-TrellisMX-2.35bpw-DUO-FLARE-gb202` para ejecución completamente residente en 2x RTX PRO 6000 o con offload en 1x RTX PRO 6000.
-- Opciones de despliegue: Flare v0.7.4 (NVIDIA hyperflare-inference). No se mencionan vLLM, llama.cpp, Ollama ni TGI.
-- Throughput: 106,7 tok/s a C=1 y hasta 173,1 tok/s agregados a C=4 en contexto de 8K (ver tabla de benchmarks). La latencia de prefill no se detalla en el texto disponible.
+- **Configuracion de referencia**: dos GPU SM120 (RTX PRO 6000 Blackwell de 96 GB) con 256 GB de RAM. El autor no describe otra configuracion como soportada para v3.5.
+- **Uso de memoria por el pool de expertos**: 157,65 GiB en VRAM y 140,54 GiB fijados en DDR5 dentro del pool total de 268,95 GiB de extensiones de expertos.
+- **VRAM estimada para inferencia**: no disponible como cifra independiente; el dato anterior corresponde al pool planificado por Flare y no incluye otras estructuras como atencion.
+- **GPU consumer**: no hay indicacion de que quepa en una GPU consumer individual; el requisito declarado son dos GPU de 96 GB.
+- **Opciones de despliegue**: runtime `flare` v0.7.8 o superior con `flare run`; vLLM, llama.cpp, Ollama y TGI no aparecen en la documentacion disponible.
+- **Latencia y throughput estimados**: segun la model card, 101-105 tok/s en single-user, 268,6 tok/s agregados con `C=8` y 7.878 tok/s de prefill a 128K.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parámetros | Contexto | Rendimiento | Licencia | Disponibilidad |
+| Modelo | Parametros | Contexto | Licencia | Disponibilidad | Notas |
 |---|---|---|---|---|---|
-| WARMIND-1214 Lossless CSF TP2 Offload DUO FLARE gb202 | No disponible | 1M | 106,7 tok/s a C=1; 173,1 tok/s agregados a C=4 (contexto 8K) | MIT | Hugging Face, runtime Flare v0.7.4 |
-| DeepSeek-V4.1-Flash-1214 (modelo base) | No disponible | No disponible | No disponible | No disponible | Hugging Face |
-| jcartu/WARMIND-1214-TrellisMX-2.35bpw-DUO-FLARE-gb202 | No disponible | No disponible | No disponible | No disponible | Hugging Face; cuantización con pérdida a 2,35 bpw |
-| jcartu/WARMIND-1214-DUO-FLARE-gb202 (TP4+TP3) | No disponible | No disponible | No disponible | No disponible | Hugging Face; núcleo para 4 GPU |
+| WARMIND-1214 Lossless CSF TP2 Offload DUO v3.5 | No disponible | 1.048.576 | MIT | Hub de Hugging Face (runtime `flare`) | Requiere 2x 96 GB + 256 GB RAM; ofrece modos de steering |
+| deepseek-ai/DeepSeek-V4.1-Flash-1214 | No disponible | No disponible | MIT | Hub de Hugging Face | Modelo base del que parte la cuantizacion; no incluye los modos de steering ni el empaquetado de offload |
+| jcartu/WARMIND-1214 | No disponible | No disponible | No disponible | Hub de Hugging Face | Variante previa del mismo autor, referenciada como base |
 
-La comparativa se limita a las variantes del mismo autor y al modelo base, porque la información disponible no incluye datos de modelos de terceros de la misma categoría.
+Otras alternativas de la misma categoria: no disponible en la informacion proporcionada.
 
 ## Limitaciones y advertencias
-
-- La model card no documenta sesgos conocidos, tasas de alucinación ni evaluación en idiomas distintos del inglés.
-- La variante WARMIND está etiquetada como abliterated y uncensored: la tasa de rechazo baja de 88/100 a 0/100 en la batería del autor, lo que implica que el modelo puede responder a peticiones que el modelo base rechazaría. Es un riesgo relevante para despliegues en producción con requisitos de moderación.
-- El recuento de parámetros del repositorio figura como no verificado y la información disponible advierte explícitamente de no inferir el tamaño de los pesos ni la VRAM a partir de él.
-- El despliegue depende de un runtime específico (Flare v0.7.4) y de una configuración de hardware concreta (2x RTX PRO 6000 Blackwell SM120 más 256 GB de RAM); no hay constancia de soporte en otros backends.
-- El repositorio ocupa 515,2 GB y requiere descarga y almacenamiento de ese orden, además de 192 GB de RAM dedicados al pool de offload.
-- No hay resultados de benchmarks académicos publicados en la información disponible, por lo que las afirmaciones de fidelidad en razonamiento, código y tool-use proceden únicamente del autor.
-- La licencia MIT se aplica al artefacto publicado, pero no se detallan las condiciones de la licencia del modelo base DeepSeek-V4.1-Flash-1214, que conviene verificar antes de un uso comercial.
-- El repositorio tiene 0 descargas y 0 likes en el momento de la consulta, y fue creado el 16 de diciembre de 2026, por lo que no hay evidencia externa de uso en producción.
-- La model card no especifica la longitud de contexto efectiva en la práctica ni el comportamiento del modelo con ventanas cercanas a 1M tokens.
+- **Alcance del recuento de parametros**: el Hub advierte de que el recuento de parametros no esta verificado y pide no inferir el tamano de los pesos ni la VRAM a partir de el; cualquier dimension util debe tomarse de la model card o de mediciones propias.
+- **Requisito de hardware muy especifico**: el despliegue declarado exige `2x 96 GB` SM120 y `256 GB` de RAM; no es portable a configuraciones estandar sin validacion.
+- **Dependencia de runtime propietario**: el modelo usa la libreria `flare` (v0.7.8 o superior) y no se declara compatibilidad con vLLM, llama.cpp, Ollama o TGI.
+- **Efectos del steering sobre la seguridad**: el modo `steering_scale` reduce los rechazos a 0/100 en las pruebas del autor; en produccion debe revisarse si ese comportamiento encaja con las politicas de contenido del servicio, porque modifica la tendencia del modelo a rechazar.
+- **Licencia**: MIT segun el Hub y la model card, lo que permite uso comercial; la documentacion no detalla condiciones adicionales sobre los artefactos de cuantizacion.
+- **Idiomas no declarados**: no hay lista de idiomas soportados; no se puede asumir calidad en castellano sin evaluacion propia.
+- **Riesgo de alucinacion**: no disponible en la informacion proporcionada; aplicar las precauciones habituales de un modelo de generacion multimodal.
+- **Sesgos**: no disponibles en la informacion proporcionada.
+- **Trazabilidad de los kernels optimizados**: varias mejoras de rendimiento (kernels SM120, DSMEM, MLA prefill) se describen como resultado de contribuciones de terceros y no se acompanan de resultados reproducibles independientes en el material disponible.
+- **Estado del proyecto**: el autor etiqueta la version como "Black Armory" y pide pruebas y comentarios, lo que sugiere un estado de desarrollo activo y cambios entre versiones (`@main`, `@gb202`, `@v3.5`, `@v2.0-duo`, `@v1.0-duo`).
 
 ## Enlaces
-
-- Repositorio en Hugging Face: https://huggingface.co/jcartu/WARMIND-1214-Lossless-CSF-TP2-Offload-DUO-FLARE-gb202
+- Modelo en Hugging Face: https://huggingface.co/jcartu/WARMIND-1214-Lossless-CSF-TP2-Offload-DUO-FLARE-gb202
 - Modelo base: https://huggingface.co/deepseek-ai/DeepSeek-V4.1-Flash-1214
-- Checkpoint intermedio: https://huggingface.co/jcartu/WARMIND-1214
-- Variante TP4+TP3: https://huggingface.co/jcartu/WARMIND-1214-DUO-FLARE-gb202
-- Variante TrellisMX 2.35 bpw: https://huggingface.co/jcartu/WARMIND-1214-TrellisMX-2.35bpw-DUO-FLARE-gb202
-- Colección del autor: https://huggingface.co/collections/jcartu/warmind-local-checkpoints-and-flare-sm120-cores-6b0c6439f7764becbfd62ff3
-- Repositorio GitHub: https://github.com/jcartu/WARMIND
-- Runtime Flare: https://github.com/NVIDIA/hyperflare-inference
-- Discord del autor: https://discord.gg/localinferencelab
+- Variante previa del autor: https://huggingface.co/jcartu/WARMIND-1214
+- Imagen de portada citada en la model card: ./assets/hero.png (ruta relativa dentro del repositorio)
+- Papers, blogs, repositorios de codigo o demos adicionales: no disponibles en la informacion proporcionada.

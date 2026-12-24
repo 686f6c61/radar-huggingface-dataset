@@ -2,101 +2,98 @@
 
 ## Resumen
 
-`1c99/nnunet-resenc-p150` es un paquete de despliegue para Tenstorrent p150 que empaqueta tres checkpoints públicos de nnU-Net v2 con encoder residual (ResEnc) del German Cancer Research Center (DKFZ): `msd-spleen` (bazo en TC, preset ResEnc L), `spider` (columna lumbar en RM, ResEnc L) e `isles2022` (ictus isquémico a partir de ADC y DWI, ResEnc M). Los pesos no se modifican: el repositorio los descarga en tiempo de servicio desde los repositorios originales de MIC-DKFZ y añade el servidor HTTP, la compilación de kernels y la lógica de inferencia sobre el acelerador.
+`1c99/nnunet-resenc-p150` es un paquete de despliegue que empaqueta tres checkpoints públicos de nnU-Net v2 con arquitectura Residual Encoder (ResEnc) para segmentación de imagen médica 3D y los ejecuta sobre hardware Tenstorrent p150. No entrena pesos nuevos: reutiliza sin modificar los modelos publicados por la División de Informática de Imágenes Médicas del DKFZ (`MIC-DKFZ/nnUNet_msd-spleen`, `MIC-DKFZ/nnUNet_spider` y `MIC-DKFZ/nnUNet_isles2022`) y los expone mediante un servidor HTTP propio con endpoint `/predict`.
 
-El modelo resuelve segmentación 3D de imágenes médicas en formato NIfTI, con lectura, normalización, remuestreo, ventana deslizante con mezcla gaussiana y exportación delegados en las funciones propias de nnU-Net v2 (versión 2.8.1, sin test-time mirroring, `fold_all`). Es relevante porque permite ejecutar una referencia consolidada de segmentación médica 3D sobre hardware Tenstorrent en lugar de CPU o GPU convencional, con dos perfiles de precisión (`fast` y `accurate`).
+El problema que resuelve es la inferencia de segmentación 3D completa (lectura de NIfTI, normalización, remuestreo, ventana deslizante con mezcla gaussiana y exportación) sobre aceleradores Tenstorrent p150, con los kernels de las capas convolucionales y de normalización ejecutándose en dispositivo. Cada variante es una U-Net 3D `3d_fullres` con encoder residual de 5 o 7 etapas y entre 32 y 320 canales.
 
-No es un modelo de lenguaje: no hay arquitectura transformer generativa, ni contexto en tokens, ni capacidades de chat. El pipeline declarado es `image-segmentation` y la licencia es CC-BY-SA-4.0.
+Es relevante para desarrolladores e investigadores que evalúan alternativas de hardware no NVIDIA en pipelines biomédicos: permite comparar la implementación en p150 con las rutas CPU y GPU de nnU-Net v2 usando los mismos pesos y las mismas funciones de preprocesado y postprocesado de la librería original (versión 2.8.1). El repositorio ocupa 4,2 GB y está publicado bajo licencia CC-BY-SA-4.0.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | U-Net 3D completa (`3d_fullres`) con encoder residual (ResEnc), InstanceNorm y LeakyReLU; bloques BasicBlockD |
+| Arquitectura | U-Net 3D `3d_fullres` con encoder residual (ResEnc), InstanceNorm y LeakyReLU; 7 etapas y 32-320 canales en variante L (bloques BasicBlockD 1/3/4/6/6/6/6), 5 etapas en variante M (1/3/4/6/6) |
 | Parametros totales | no disponible |
 | Parametros activos | no aplica (no es MoE) |
-| Longitud de contexto | no aplica; se procesan volúmenes 3D con ventana deslizante (tiles de 80 x 256 x 256, 80 x 256 x 320 y 80 x 96 x 80 vóxeles según variante) |
-| Tipos de cuantizacion | no disponible; perfiles de precisión bf16 con acumulación fp32 y matmuls HiFi2 (`fast`) o HiFi4 (`accurate`) |
-| Idiomas soportados | no aplica (entrada de imagen médica, no texto) |
+| Longitud de contexto | no aplica; ventana deslizante con parches de 80x256x256 (`msd-spleen`), 80x256x320 (`spider`) y 80x96x80 (`isles2022`) vóxeles; entrada limitada a 512x512 y espaciado de vóxel entre 0,05 y 50 mm |
+| Tipos de cuantizacion | no disponible (perfiles de precisión bf16 para activaciones y pesos conv3d, acumulación fp32, HiFi2 o HiFi4 en matmuls) |
+| Idiomas soportados | no disponible (modelo de imagen, sin componente de texto) |
 | Licencia | cc-by-sa-4.0 |
-| Formato de pesos | checkpoints nnU-Net v2 descargados de los repositorios MIC-DKFZ (no incluidos en la imagen Docker); entrada y salida en NIfTI (`.nii` / `.nii.gz`) |
-| Hardware objetivo | Tenstorrent p150 (mesh P150) |
-| Variantes incluidas | `msd-spleen` (ResEnc L, TC, 1 canal), `spider` (ResEnc L, RM lumbar, T1/T2/T2-SPACE), `isles2022` (ResEnc M, ADC + DWI) |
-| Tamano del repo | 1.1 GB |
-| Empaquetado | tt-model-manager 0.1.0, esquema de manifiesto 5.1 |
+| Formato de pesos | checkpoints nnU-Net v2 con `plans.json`; entrada y salida en NIfTI (`.nii` / `.nii.gz`) |
 
 ## Arquitectura y entrenamiento
 
-Cada variante es una U-Net 3D `3d_fullres` con encoder residual construida a partir del `plans.json` del checkpoint original. La variante L tiene 7 etapas con 32 a 320 canales y 1/3/4/6/6/6/6 bloques BasicBlockD; la variante M tiene 5 etapas con 1/3/4/6/6 bloques. La normalización es InstanceNorm con LeakyReLU. En el perfil `accurate` (por defecto) la InstanceNorm está fusionada con estadísticas en fp32 y escala y desplazamiento en bf16; el perfil `fast` usa estadísticas fp32 con escala y desplazamiento bf16 y matmuls HiFi2.
+Cada variante es una red de segmentación volumétrica 3D derivada de nnU-Net v2, configurada a partir de su propio `plans.json`. El encoder es residual, con InstanceNorm y activación LeakyReLU. La variante L (usada en `msd-spleen` y `spider`) tiene 7 etapas con 32 a 320 canales y 1/3/4/6/6/6/6 bloques BasicBlockD; la variante M (usada en `isles2022`) tiene 5 etapas con 1/3/4/6/6 bloques. Las tareas cubiertas son: bazo en TC (Medical Segmentation Decathlon Task09), columna lumbar en RM (SPIDER: 9 vértebras, 9 discos intervertebrales y canal espinal) y lesión isquémica de ictus a partir de ADC y DWI (ISLES 2022).
 
-No se ha realizado entrenamiento adicional: los pesos son los checkpoints públicos de nnU-Net v2 Hub de DKFZ, sin modificar. Los datos de entrenamiento, la composición de los datasets y los resultados de validación cruzada deben consultarse en las model cards originales de `MIC-DKFZ/nnUNet_msd-spleen`, `MIC-DKFZ/nnUNet_spider` y `MIC-DKFZ/nnUNet_isles2022`. La metodología subyacente está descrita en Isensee et al., *Nature Methods* 2021, y en la revisión de nnU-Net con presets ResEnc presentada en MICCAI 2024 (arXiv:2404.09556). La inferencia replica el pipeline de nnU-Net v2: recorte, normalización, remuestreo, ventana deslizante con mezcla gaussiana y exportación, ejecutando cada tile de red en el dispositivo.
+El entrenamiento no se ha realizado en este repositorio: se utilizan los pesos originales de DKFZ sin modificar. Los datos de entrenamiento, la validación cruzada y los resultados de referencia deben consultarse en las model cards de los checkpoints originales y en los artículos de Isensee et al. (Nature Methods 2021 y MICCAI 2024, arXiv:2404.09556, que introduce los presets Residual Encoder). El pipeline de inferencia usa las funciones propias de nnU-Net v2 2.8.1 para lectura, recorte, normalización, remuestreo, ventana deslizante con mezcla gaussiana y exportación, con test-time mirroring desactivado y `fold_all`; cada parche de red se ejecuta en el dispositivo Tenstorrent. El empaquetado se hizo con tt-model-manager 0.1.0 (esquema de manifiesto 5.1).
 
 ## Capacidades
 
-- Segmentación 3D de bazo en TC (variante `msd-spleen`, Medical Segmentation Decathlon Task09).
-- Segmentación de columna lumbar en RM sagital: 9 vértebras, 9 discos intervertebrales y canal espinal (variante `spider`).
-- Segmentación de lesión de ictus isquémico a partir de ADC y DWI (variante `isles2022`).
-- Entrada de 1 a 4 canales NIfTI en una misma rejilla, con espaciado de vóxel entre 0,05 y 50 mm y hasta 512 x 512 x 2048 vóxeles.
-- Salida de mapa de etiquetas `uint8` en la geometría del volumen de entrada, como archivo NIfTI, junto con recuentos de vóxeles por clase.
-- Servidor HTTP propio en el puerto 20000 con `POST /predict`, `GET /health`, `GET /info` y un `GET /v1/models` de relleno.
-- No expone API compatible con OpenAI ni capacidades de chat, tool calling, agentes o razonamiento multi-paso.
-- Sin capacidades multilingües ni de texto: la modalidad es exclusivamente imagen médica 3D.
+- Segmentación 3D de imágenes médicas por volumen, con salida de mapa de etiquetas `uint8` en la geometría de la entrada y recuento de vóxeles por clase.
+- Variante `msd-spleen` (por defecto): segmentación del bazo en TC en unidades Hounsfield, ResEnc L.
+- Variante `spider`: segmentación de 9 vértebras, 9 discos intervertebrales y canal espinal en RM sagital lumbar (T1, T2 o T2-SPACE), ResEnc L.
+- Variante `isles2022`: segmentación de lesión isquémica de ictus a partir de dos canales, ADC y DWI, ResEnc M.
+- Entrada multimodal hasta 4 canales NIfTI, todos sobre la misma rejilla.
+- Servidor HTTP propio con `POST /predict` (cuerpo JSON con imágenes en base64), `GET /health` y `GET /info` (estado, perfil de precisión y variantes con sus canales); `GET /v1/models` es solo un stub.
+- Dos perfiles de servicio seleccionables con `--profile`: `accurate` (por defecto, matmuls HiFi4) y `fast` (HiFi2), ambos con activaciones y pesos conv3d en bf16, InstanceNorm fusionada con estadísticas fp32 y acumulación fp32.
+- Cliente de referencia en `code/tt_nnunet_resenc/server/client.py` (solo biblioteca estándar) para construir peticiones desde ficheros `.nii`/`.nii.gz` por canal y guardar el mapa de etiquetas.
+- Capacidad de ventana deslizante incorporada mediante las funciones de nnU-Net v2, con mezcla gaussiana entre parches.
 
 ## Casos de uso
 
-- Procesamiento por lotes de datasets de investigación: el servidor acepta un caso 3D por petición y devuelve el mapa de etiquetas, por lo que se puede recorrer un directorio de volúmenes NIfTI con el cliente `server/client.py` incluido y almacenar las segmentaciones para análisis posterior.
-- Comparación con la implementación upstream en CPU o GPU: al mantener los pesos sin modificar y usar las funciones de nnU-Net v2.8.1, los resultados son directamente comparables con la ejecución de referencia, lo que permite medir diferencias numéricas entre el acelerador y la implementación original.
-- Prototipado de pipelines de segmentación médica sobre Tenstorrent: el paquete permite validar la integración de un modelo 3D real en el stack `tt-model-manager` antes de invertir en portar modelos propios.
-- Evaluación de precisión numérica: los perfiles `fast` y `accurate` permiten cuantificar el impacto de HiFi2 frente a HiFi4 y de la fusión de InstanceNorm en la calidad de la segmentación, manteniendo el mismo checkpoint.
-- Extracción de volúmenes de interés en estudios de columna: la variante `spider` devuelve etiquetas separadas para vértebras, discos y canal espinal, útiles para medir alturas discales o contar vértebras de forma automática en lotes de RM.
-- Caracterización de lesiones en estudios de ictus: la variante `isles2022` consume ADC y DWI y devuelve la máscara de lesión con recuento de vóxeles, lo que facilita el cálculo de volúmenes lesionados en series de investigación.
-- Validación de infraestructura de despliegue: el flujo `tt serve 1c99/nnunet-resenc-p150` y la petición `curl` de ejemplo sirven como prueba de humo para verificar que el hardware p150, Docker y la compilación de kernels funcionan correctamente.
+- Procesamiento por lotes de conjuntos de investigación: el servidor `/predict` acepta volúmenes NIfTI y devuelve mapas de etiquetas, lo que permite recorrer un directorio de estudios con el cliente incluido y obtener recuentos de vóxeles por clase sin escribir el pipeline de preprocesado.
+- Comparación de la ruta Tenstorrent frente a CPU y GPU: al usar los mismos pesos y las mismas funciones de nnU-Net v2.8.1, los resultados son directamente comparables con la implementación de referencia para validar precisión y tiempos.
+- Segmentación de órganos en TC abdominal (bazo) en estudios del Medical Segmentation Decathlon: la variante `msd-spleen` es la predeterminada y su checkpoint se descarga al arrancar el servicio.
+- Análisis de RM de columna lumbar: la variante `spider` segmenta vértebras, discos y canal espinal a partir de una única secuencia T1, T2 o T2-SPACE, útil en estudios de cohortes de patología raquídea.
+- Delimitación de lesión isquémica en ictus: la variante `isles2022` consume ADC y DWI como dos canales y devuelve la máscara de lesión en la geometría original.
+- Prototipado de servicios de inferencia médica sobre hardware no NVIDIA: el despliegue con `tt serve` levanta un contenedor Docker con servidor HTTP en el puerto 20000, lo que sirve de base para integraciones con orquestadores propios.
+- Extracción de métricas de volumen: la respuesta incluye recuento de vóxeles por clase, aprovechable para calcular volúmenes aproximados en estudios longitudinales una vez aplicado el espaciado del NIfTI.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible. La model card remite a las model cards originales de `MIC-DKFZ/nnUNet_msd-spleen`, `MIC-DKFZ/nnUNet_spider` y `MIC-DKFZ/nnUNet_isles2022` para los resultados de validación cruzada. Tampoco se proporcionan cifras de latencia ni de throughput en el acelerador.
+No se han publicado resultados de benchmarks en la informacion disponible. La model card remite a las model cards originales de `MIC-DKFZ/nnUNet_msd-spleen`, `MIC-DKFZ/nnUNet_spider` y `MIC-DKFZ/nnUNet_isles2022` para los datos de validación cruzada.
 
 ## Requisitos de hardware
 
-- Hardware obligatorio: Tenstorrent p150 (mesh P150). No se documenta soporte para GPU convencional ni CPU en este paquete.
-- Espacio en disco: aproximadamente 0,3 GB libres para el checkpoint `msd-spleen` (descargado en tiempo de servicio); `spider` ocupa 0,3 GB e `isles2022` 0,1 GB y se descargan en la primera petición. El repositorio en sí ocupa 1,1 GB.
-- Software: CLI de Tenstorrent (`uv tool install tenstorrent`) o `tt-model`, más Docker.
-- Despliegue: `tt serve 1c99/nnunet-resenc-p150` o, sin la CLI, `tt-model serve 1c99/nnunet-resenc-p150`. El servidor escucha en el puerto 20000 o en el siguiente libre.
-- Arranque: la primera ejecución compila kernels para el dispositivo y tarda varios minutos; el servidor está listo cuando registra `Application startup complete`.
-- VRAM estimada, GPU recomendadas, latencia y throughput: no disponibles en la información proporcionada.
+- Hardware: Tenstorrent p150 obligatorio (perfil de malla P150); no se documenta ejecución en GPU NVIDIA, AMD ni CPU dentro de este paquete.
+- VRAM: no disponible; el paquete no publica requisitos de memoria del dispositivo.
+- GPU consumer: no disponible; el paquete no está pensado para GPU de consumo.
+- Disco: unos 0,3 GB libres para el checkpoint `msd-spleen` (por defecto), 0,3 GB para `spider` y 0,1 GB para `isles2022`, descargados al servir o en la primera petición; el repositorio completo ocupa 4,2 GB.
+- Software: Docker y la CLI de Tenstorrent (`uv tool install tenstorrent`) o, alternativamente, `tt-model serve`; empaquetado con tt-model-manager 0.1.0.
+- Despliegue: `tt serve 1c99/nnunet-resenc-p150` arranca el servidor en el puerto 20000 (o el siguiente libre); la primera puesta en marcha compila kernels para el dispositivo y tarda varios minutos.
+- Latencia y throughput: no disponibles; no se publican tiempos por volumen.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto / entrada | Rendimiento | Licencia | Disponibilidad |
+| Modelo | Tarea | Arquitectura | Contexto / parche | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| `1c99/nnunet-resenc-p150` | no disponible | Volúmenes 3D NIfTI, hasta 512 x 512 x 2048 vóxeles | no disponible | cc-by-sa-4.0 | Hugging Face; requiere Tenstorrent p150 |
-| `MIC-DKFZ/nnUNet_msd-spleen` | no disponible | Volúmenes 3D NIfTI (TC) | Resultados en su model card | no disponible en la información proporcionada | Hugging Face; ejecución en CPU/GPU con nnU-Net v2 |
-| `MIC-DKFZ/nnUNet_spider` | no disponible | Volúmenes 3D NIfTI (RM lumbar) | Resultados en su model card | no disponible en la información proporcionada | Hugging Face; ejecución en CPU/GPU con nnU-Net v2 |
-| `MIC-DKFZ/nnUNet_isles2022` | no disponible | Volúmenes 3D NIfTI (ADC + DWI) | Resultados en su model card | no disponible en la información proporcionada | Hugging Face; ejecución en CPU/GPU con nnU-Net v2 |
+| `1c99/nnunet-resenc-p150` | Segmentación 3D (bazo TC, columna RM, ictus) | nnU-Net v2 ResEnc L y M, empaquetado para Tenstorrent p150 | Parches de 80x256x256, 80x256x320 y 80x96x80; entrada hasta 512x512 | cc-by-sa-4.0 | Hugging Face, requirere hardware p150 |
+| `MIC-DKFZ/nnUNet_msd-spleen` | Bazo en TC | nnU-Net v2 ResEnc L | Según `plans.json` del checkpoint | Ver model card original | Hugging Face |
+| `MIC-DKFZ/nnUNet_spider` | Vértebras, discos y canal espinal en RM | nnU-Net v2 ResEnc L | Según `plans.json` del checkpoint | Ver model card original | Hugging Face |
+| `MIC-DKFZ/nnUNet_isles2022` | Lesión isquémica (ADC + DWI) | nnU-Net v2 ResEnc M | Según `plans.json` del checkpoint | Ver model card original | Hugging Face |
 
-La comparación relevante es frente a los checkpoints originales de DKFZ, de los que este paquete deriva sin modificar los pesos: la diferencia está en el entorno de ejecución (Tenstorrent p150 con perfiles bf16/HiFi2/HiFi4 frente a CPU o GPU con nnU-Net v2) y en el empaquetado como servidor HTTP.
+Frente a los checkpoints originales, este paquete no cambia los pesos ni el pipeline: aporta la compilación de kernels y el servidor HTTP para p150. Datos cuantitativos de rendimiento comparado no disponibles.
 
 ## Limitaciones y advertencias
 
-- Uso previsto exclusivamente de investigación: la model card indica explícitamente que no es para uso clínico.
-- Licencia CC-BY-SA-4.0: impone atribución y compartir igual; cualquier trabajo derivado debe publicarse bajo la misma licencia, lo que condiciona el uso comercial y la distribución de productos derivados.
-- Dependencia de hardware propietario: solo funciona en Tenstorrent p150; no hay ruta documentada para GPU o CPU en este paquete.
-- Los pesos no están incluidos en la imagen Docker: se descargan de los repositorios de MIC-DKFZ en tiempo de servicio, por lo que el despliegue requiere acceso a Hugging Face.
-- Primera ejecución lenta por compilación de kernels, de varios minutos.
-- Sin API compatible con OpenAI: la integración debe adaptarse al esquema de petición y respuesta propio del servidor (`images` en base64, salida con `segmentation` y `voxel_counts`).
-- Límites de entrada: como máximo 4 canales, todos en la misma rejilla, espaciado entre 0,05 y 50 mm y hasta 512 x 512 x 2048 vóxeles.
-- Inferencia con `fold_all` y sin test-time mirroring: los resultados pueden diferir de configuraciones de nnU-Net con mirroring activado.
-- Sesgos y riesgo de alucinación: no aplican en el sentido habitual de modelos generativos, pero la calidad de la segmentación depende de la distribución de los datos de entrenamiento originales de cada checkpoint y de la adherencia de la imagen de entrada al protocolo esperado (por ejemplo, TC en unidades Hounsfield para `msd-spleen`).
-- Número de descargas y likes del repositorio: 0 en el momento de la consulta, lo que indica ausencia de validación comunitaria publicada.
+- Uso no clínico: la model card lo restringe a investigación, procesamiento por lotes de conjuntos públicos, comparación con la implementación de referencia y prototipado; no está validado para diagnóstico ni decisiones clínicas.
+- Dependencia de hardware propietario: solo Tenstorrent p150; no se documentan rutas alternativas de ejecución para este paquete.
+- Licencia CC-BY-SA-4.0: obliga a atribución y a compartir derivados bajo la misma licencia; revisar las condiciones de los checkpoints originales de DKFZ antes de uso comercial.
+- Riesgo de alucinación de bordes: como cualquier red de segmentación, puede producir máscaras plausibles pero incorrectas en anatomías atípicas, artefactos o intensidades fuera de rango; no se publican umbrales de confianza.
+- Limitaciones de entrada: máximo 512x512 píxeles, espaciado de vóxel entre 0,05 y 50 mm, y de 1 a 4 canales; los estudios fuera de esos límites requieren remuestreo previo.
+- No es una API compatible con OpenAI: el servidor expone formas de petición y respuesta propias; `GET /v1/models` es un stub y no hay soporte de chat, tool calling ni agentes.
+- Primer arranque lento: la compilación de kernels para el dispositivo tarda varios minutos y el checkpoint no va incluido en la imagen Docker.
+- Sesgos y composición de datos: no se detallan en esta model card; deben consultarse en las fichas originales de cada checkpoint.
+- Idiomas: no aplica; el artefacto solo procesa imagen médica.
+- Idiomas/documentación: la documentación del servidor y del cliente está en inglés dentro del repositorio.
 
 ## Enlaces
 
-- Repositorio en Hugging Face: https://huggingface.co/1c99/nnunet-resenc-p150
+- Modelo en Hugging Face: https://huggingface.co/1c99/nnunet-resenc-p150
 - Checkpoint base `msd-spleen`: https://huggingface.co/MIC-DKFZ/nnUNet_msd-spleen
 - Checkpoint base `spider`: https://huggingface.co/MIC-DKFZ/nnUNet_spider
 - Checkpoint base `isles2022`: https://huggingface.co/MIC-DKFZ/nnUNet_isles2022
-- Paper nnU-Net (Nature Methods 2021): https://doi.org/10.1038/s41592-020-01008-z
-- Paper nnU-Net Revisited (MICCAI 2024): https://arxiv.org/abs/2404.09556
-- Herramienta de empaquetado tt-model-manager: https://github.com/tenstorrent/tt-model-manager
+- Artículo nnU-Net (Nature Methods 2021): https://doi.org/10.1038/s41592-020-01008-z
+- Artículo nnU-Net Revisited (MICCAI 2024): https://arxiv.org/abs/2404.09556
+- tt-model-manager: https://github.com/tenstorrent/tt-model-manager
 - Prerrequisitos de la CLI de Tenstorrent: https://github.com/tenstorrent/tt-cli/blob/main/docs/prerequisites.md
-- Muestra de TC incluida en el repositorio: https://huggingface.co/1c99/nnunet-resenc-p150/resolve/main/code/tt_nnunet_resenc/samples/msd_spleen_10_crop.nii.gz

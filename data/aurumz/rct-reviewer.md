@@ -2,97 +2,91 @@
 
 ## Resumen
 
-RCT-Reviewer es un conjunto de artefactos de aprendizaje automatico (no un modelo de lenguaje generativo) empaquetados en el repositorio de Hugging Face `Aurumz/RCT-Reviewer`. Su proposito es alimentar la aplicacion RCT-Reviewer, una herramienta de revision sistematica que evalua el riesgo de sesgo (Risk of Bias) de ensayos clinicos aleatorizados (RCT), extrae componentes PICO (Poblacion, Intervencion, Comparacion, Resultado) y clasifica articulos como RCT. Los artefactos proceden de RobotReviewer, un sistema academico de mineria de evidencia biomedica, y se han convertido a formatos nativos de Python (`.joblib` y `.npz`) para simplificar su despliegue en una aplicacion Streamlit.
+RCT-Reviewer v4.0 es un paquete de artefactos de aprendizaje automatico clasico, distribuido por el usuario Aurumz, que empaqueta los pesos originales del sistema RobotReviewer para evaluar ensayos clinicos aleatorizados (RCT). No es un modelo generativo ni un transformer: reune clasificadores y extractores entrenados para tres tareas concretas de sintesis de evidencia: evaluacion del riesgo de sesgo (Risk of Bias), extraccion de elementos PICO (poblacion, intervencion, comparador, resultado) y clasificacion de articulos como RCT.
 
-El repositorio tiene un tamano aproximado de 0,3 GB y contiene clasificadores y matrices dispersas (tipicamente pesos de SVM lineal y vectores TF-IDF) organizados por tarea en los directorios `bias`, `pico`, `rct` y `vocab`. No se trata de una red neuronal profunda ni de un transformer: la model card indica explicitamente que los ficheros `.pickle`, `.pck` y TensorFlow/CNN heredados no estan incluidos y se alojan en un repositorio aparte (`Aurumz/RCT-Reviewer-pickle`).
+El paquete agrupa pesos en formato `.joblib`, `.npz` y diez ficheros HDF5 (`rct/cnn0.h5` a `rct/cnn9.h5`) que se ejecutan mediante un forward pass en NumPy, por lo que no se requiere TensorFlow en tiempo de inferencia. La clasificacion de RCT emplea un ensemble compuesto por un SVM lineal con pesos dispersos y diez redes convolucionales, con un componente opcional de tipo de publicacion (`ptyp`). El repositorio ocupaba 0,3 GB en su ultima actualizacion.
 
-Su relevancia radica en que ofrece una via reproducible y ligera para integrar evaluacion automatizada de sesgo y extraccion PICO en flujos de revision sistematica, con licencia GPL-3.0 y soporte exclusivo para ingles.
+Su relevancia es practica: facilita el despliegue de RobotReviewer dentro de la aplicacion Streamlit RCT-Reviewer sin depender de los formatos legacy `.pickle`/`.pck`. Las metricas heredadas del sistema original son 71,0 % de exactitud en Risk of Bias, 87 % de precision en texto de soporte y 90 % de recall, atribuidas por el autor directamente a RobotReviewer.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | No disponible (clasificadores y matrices dispersas; la model card menciona SVM lineal y TF-IDF como ejemplos de los `.npz`) |
-| Parametros totales | No disponible |
-| Parametros activos | No aplica (no es un modelo MoE) |
-| Longitud de contexto | No disponible (no es un modelo de lenguaje con ventana de contexto) |
-| Tipos de cuantizacion | No aplica (artefactos `.joblib` y `.npz`, no pesos de red neuronal) |
+| Arquitectura | Ensemble de clasificadores clasicos: SVM lineal (pesos dispersos en `.npz`) y diez CNN (HDF5, forward pass en NumPy) para clasificacion de RCT; clasificadores y vectorizadores serializados en `.joblib` para Risk of Bias y PICO |
+| Parametros totales | No disponible (artefactos separados por tarea; no se publica recuento de parametros) |
+| Parametros activos | No aplica (no es MoE) |
+| Longitud de contexto | No disponible (el modelo trabaja por documento o seccion, no se especifica limite) |
+| Tipos de cuantizacion | No aplica; no hay cuantizacion de pesos, los artefactos se distribuyen en formato nativo Python/NumPy |
 | Idiomas soportados | Ingles (`en`) |
 | Licencia | GPL-3.0 |
-| Formato de pesos | `.joblib` (modelos serializados) y `.npz` (matrices NumPy/dispersas) |
-| Tamano del repositorio | 0,3 GB |
-| Tareas declaradas | `text-classification`, `token-classification` |
-| Pipeline de Hugging Face | No disponible |
-| Descargas / likes | 0 descargas, 1 like |
-| DOI | 10.57967/hf/9149 |
+| Formato de pesos | `.joblib` (clasificadores y vectorizadores), `.npz` (matrices dispersas, pesos SVM, embeddings), `.h5` (diez CNN en `rct/cnn0.h5`–`rct/cnn9.h5`) |
 
 ## Arquitectura y entrenamiento
 
-La model card no describe una arquitectura de red neuronal concreta. Indica que el repositorio contiene artefactos convertidos a `joblib` procedentes de RobotReviewer, y que los ficheros `.npz` contienen tipicamente matrices dispersas usadas para pesos de SVM lineal o vectores TF-IDF. Los artefactos se organizan por tarea: `data/bias/` para modelos de riesgo de sesgo, `data/pico/` para extraccion PICO, `data/rct/` para pesos de clasificacion de RCT y `data/vocab/` para vocabulario y embeddings.
+El pipeline se divide por tareas dentro del directorio `data`: `bias/` contiene los modelos de Risk of Bias en `.npz` y `.joblib`; `pico/` los extractores PICO en `.npz`; `rct/` los pesos del clasificador de RCT en `.npz` y `.joblib` junto con los diez CNN HDF5; y `vocab/` los vocabularios y embeddings en `.npz`. La clasificacion de RCT combina un SVM lineal con diez redes convolucionales cuyo forward pass se reimplementa en NumPy dentro de `rct_reviewer/ml/cnn_runner.py`, eliminando la dependencia de TensorFlow. El autor indica que probar el SVM aislado fue un experimento de ablacion y no el pipeline desplegado.
 
-No se proporcionan datos sobre el corpus de entrenamiento, el numero de tokens, la composicion del dataset ni si se aplicaron tecnicas de ajuste como RLHF o DPO. Tampoco se documentan innovaciones tecnicas como decodificacion especulativa o atencion lineal. La unica informacion de procedencia es que los modelos se desarrollaron originalmente en RobotReviewer y se redistribuyen para facilitar el despliegue en la aplicacion RCT-Reviewer.
+Los modelos no se entrenaron en este repositorio: son los artefactos originales de RobotReviewer, convertidos a joblib para su redistribucion. No se detallan en la model card el volumen de tokens, la composicion del conjunto de datos ni procesos de RLHF o DPO, que no aplican a este tipo de clasificadores entrenados con datos etiquetados de revisiones sistematicas y RCT. Las metricas declaradas (71,0 % de exactitud en Risk of Bias, 87 % de precision en texto de soporte y 90 % de recall) son las reportadas por RobotReviewer y se mantienen identicas.
 
 ## Capacidades
 
-- Evaluacion de riesgo de sesgo (Risk of Bias) en ensayos clinicos aleatorizados mediante clasificadores serializados en `.joblib` y `.npz`.
-- Extraccion de componentes PICO (Poblacion, Intervencion, Comparacion, Resultado) a partir de texto de articulos cientificos.
-- Clasificacion de documentos para determinar si corresponden a un RCT.
-- Procesamiento de texto en ingles exclusivamente.
-- Carga directa en Python mediante `joblib`, `scipy.sparse.load_npz` y `numpy.load`.
-- Descarga automatizada del repositorio mediante `huggingface_hub.snapshot_download` o `hf_hub_download`.
-- No se documenta soporte de tool calling, function calling, agentes, razonamiento multi-paso, modo thinking, vision ni audio.
+- Clasificacion de articulos como ensayos clinicos aleatorizados (RCT) mediante el ensemble SVM + CNN, con componente opcional de tipo de publicacion (`ptyp`).
+- Evaluacion de riesgo de sesgo (Risk of Bias) por dominio mediante clasificadores serializados en `.joblib`.
+- Extraccion conjunta de elementos PICO (poblacion, intervencion, comparador y resultado) a partir de texto clinico en ingles.
+- Localizacion de texto de soporte para las decisiones del modelo, con precision declarada del 87 % y recall del 90 %.
+- Inferencia puramente en Python con `joblib`, `scikit-learn`, `scipy` y `numpy`, sin frameworks de deep learning obligatorios.
+- No dispone de generacion de texto libre, razonamiento conversacional, tool calling, capacidades de agente, vision, audio ni multilingueismo; no existe un modo de razonamiento asociado.
 
 ## Casos de uso
 
-- Revision sistematica asistida: el clasificador de RCT permite filtrar automaticamente articulos recuperados de bases como PubMed o Embase, descartando estudios no aleatorizados antes de la criba manual y reduciendo el volumen de lectura.
-- Evaluacion preliminar de riesgo de sesgo: los modelos de `data/bias/` generan una primera valoracion de dominios de sesgo que el revisor humano puede confirmar o corregir, acelerando la fase de evaluacion critica.
-- Extraccion PICO estructurada: los modelos de `data/pico/` identifican poblacion, intervencion, comparador y resultado en el texto del articulo, alimentando tablas de evidencia y facilitando la comparabilidad entre estudios.
-- Construccion de tablas de evidencia: al combinar clasificacion RCT, extraccion PICO y evaluacion de sesgo, el flujo puede poblar automaticamente tablas resumen para revisiones sistematicas o metanalisis.
-- Integracion en aplicaciones Streamlit: la model card documenta explicitamente el uso en la aplicacion RCT-Reviewer, por lo que es adecuado para prototipos de herramientas de investigacion desplegadas en entornos Python.
-- Reproducibilidad de investigacion: al estar los artefactos versionados en Hugging Face con DOI, se pueden citar y reproducir resultados de evaluacion en estudios metodologicos sobre automatizacion de revisiones sistematicas.
-- Formacion y docencia: el repositorio sirve como ejemplo practico de integracion de clasificadores ligeros (SVM, TF-IDF) en pipelines de procesamiento de literatura biomedica.
+- Cribado de referencias en revisiones sistematicas: el ensemble de RCT permite filtrar rapidamente un lote de articulos recuperados en bases bibliograficas y retener solo los ensayos clinicos aleatorizados antes de la lectura completa.
+- Extraccion de PICO para tablas de evidencia: los modelos de `pico/` procesan cada articulo seleccionado y estructuran poblacion, intervencion, comparador y resultado, reduciendo la carga manual en sintesis de evidencia.
+- Evaluacion de riesgo de sesgo en pipelines de meta-analisis: los clasificadores de `bias/` asignan juicios por dominio sobre el texto del articulo y devuelven el fragmento que respalda cada juicio, lo que facilita la auditoria por parte de revisores humanos.
+- Integracion en una aplicacion web de revision asistida: el paquete esta pensado para descargarse mediante `snapshot_download` y ejecutarse dentro de la app Streamlit RCT-Reviewer, sirviendo como backend local sin servicios en la nube.
+- Automatizacion en entornos sanitarios con control de datos: al ejecutarse en local con NumPy y joblib, el articulo completo no sale de la infraestructura del hospital o centro de investigacion.
+- Docencia y validacion metodologica: la separacion por tareas y la ausencia de dependencia de TensorFlow permiten reproducir la ablacion SVM sola frente al ensemble completo, util para comparar enfoques en cursos de aprendizaje automatico aplicado a medicina.
+- Enriquecimiento de repositorios bibliograficos propios: un script batch puede recorrer una coleccion de PDFs ya extraidos a texto y etiquetar sistematicamente cuales son RCT y que elementos PICO contienen.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible.
+No se han publicado resultados de benchmarks en la informacion disponible. El unico dato de rendimiento declarado por el autor son las metricas heredadas de RobotReviewer: 71,0 % de exactitud en Risk of Bias, 87 % de precision en texto de soporte y 90 % de recall. No se ofrecen comparaciones con otros modelos, resultados de MMLU, HumanEval, GSM8K ni equivalentes.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible; al tratarse de clasificadores ligeros y matrices dispersas, la inferencia se ejecuta en CPU y no requiere GPU.
-- GPU recomendadas: no aplica; el repositorio no contiene pesos de red neuronal profunda.
-- Cabe en cualquier equipo consumer: si, dado que el repositorio completo ocupa 0,3 GB y los modelos se cargan en memoria RAM con `joblib` y `scipy`.
-- Opciones de despliegue: carga directa en Python con `joblib`, `scipy` y `numpy`; descarga mediante `huggingface_hub`; integracion en la aplicacion Streamlit RCT-Reviewer. No se documenta soporte para vLLM, llama.cpp, Ollama ni TGI, ya que no son modelos de lenguaje.
-- Latencia y throughput estimados: no disponibles.
+- VRAM estimada para inferencia: no disponible. El repositorio completo ocupa 0,3 GB; al ser clasificadores clasicos, la inferencia puede ejecutarse en CPU sin GPU dedicada.
+- GPU recomendadas: no es necesario GPU; cualquier CPU moderna es suficiente y el cuello de botella real es la extraccion de texto de los articulos.
+- Cabe en GPU consumer: si, y tambien en CPU; la ejecucion en GPU no aporta ventajas significativas con estos modelos.
+- Opciones de despliegue: ejecucion directa en Python con la aplicacion Streamlit RCT-Reviewer; los artefactos se descargan con `huggingface_hub.snapshot_download` y se cargan con `joblib.load`, `scipy.sparse.load_npz` y `numpy.load`. No hay soporte de vLLM, llama.cpp, Ollama ni TGI, que son formatos y runtimes para modelos generativos.
+- Latencia y throughput estimados: no disponibles. Los tiempos dependen mas del preprocesamiento del articulo que del modelo en si.
 
 ## Comparativa con modelos similares
 
-| Modelo / sistema | Tipo | Parametros | Contexto | Licencia | Disponibilidad |
-|---|---|---|---|---|---|
-| RCT-Reviewer (Aurumz/RCT-Reviewer) | Clasificadores y matrices dispersas (joblib, npz) | No disponible | No aplica | GPL-3.0 | Hugging Face |
-| RobotReviewer (original) | Sistema de mineria de evidencia biomedica | No disponible | No aplica | No disponible en la informacion proporcionada | GitHub y Zenodo |
-| RCT-Reviewer-pickle (Aurumz) | Artefactos legacy (.pickle, .pck, TensorFlow/CNN) | No disponible | No aplica | No disponible en la informacion proporcionada | Hugging Face |
+| Modelo | Tipo | Parametros | Contexto | Rendimiento | Licencia | Disponibilidad |
+|---|---|---|---|---|---|---|
+| RCT-Reviewer (este paquete) | Ensemble SVM + CNN y clasificadores .joblib/.npz | No disponible | No disponible | 71,0 % exactitud RoB; 87 % precision y 90 % recall en texto de soporte | GPL-3.0 | Hugging Face Aurumz/RCT-Reviewer y GitHub aurumz-rgb/RCT-Reviewer |
+| RobotReviewer (original) | Mismo pipeline en formato .pickle/.pck | No disponible | No disponible | Identicas metricas reportadas | Segun repositorio original (no detallado en la card) | GitHub ijmarshall/robotreviewer y Zenodo 6855718 |
+| RCT-Reviewer-pickle | Redistribucion legacy en .pickle/.pck | No disponible | No disponible | No disponible | No disponible | Hugging Face Aurumz/RCT-Reviewer-pickle |
 
-No se dispone de datos de rendimiento comparativo entre estas alternativas en la informacion proporcionada.
+Alternativas basadas en LLM generativos para revision sistematica no se comparan en la informacion disponible, por lo que no se puede ofrecer una comparativa con modelos de ese tipo sin inventar datos.
 
 ## Limitaciones y advertencias
 
-- Solo soporta ingles; no se documenta cobertura multilingue.
-- No es un modelo de lenguaje generativo: no produce texto libre ni razonamiento, solo clasificaciones y extracciones basadas en los artefactos incluidos.
-- Los artefactos proceden de RobotReviewer y se redistribuyen; cualquier limitacion o sesgo del sistema original se hereda sin que la model card los documente.
-- No se proporcionan metricas de evaluacion (precision, recall, F1) ni datos de validacion, por lo que el rendimiento real en produccion es desconocido.
-- La licencia GPL-3.0 es copyleft: el uso comercial o la redistribucion derivada exige cumplir con las obligaciones de la GPL, lo que puede ser restrictivo en productos propietarios.
-- El repositorio tiene 0 descargas y 1 like, lo que indica una adopcion practicamente nula y ausencia de validacion por parte de la comunidad.
-- Los ficheros `.pickle`, `.pck` y TensorFlow/CNN no estan incluidos; quien necesite esas variantes debe acudir al repositorio `Aurumz/RCT-Reviewer-pickle`.
-- No se documenta pipeline de Hugging Face ni integracion con frameworks de inferencia estandar, lo que limita su uso fuera de Python.
-- Riesgo de alucinacion: no aplica en el sentido habitual de modelos generativos, pero si existe riesgo de clasificaciones erroneas o extracciones PICO incompletas que deben ser revisadas por un humano.
+- Solo admite ingles: cualquier articulo en otro idioma, incluido el castellano, quedara fuera del dominio de entrenamiento.
+- La licencia GPL-3.0 es copyleft: integrar los pesos en un producto distribuido obliga a liberar el codigo derivado bajo la misma licencia, lo que limita su uso en software propietario.
+- El propio autor advierte de que los pesos son artefactos originales de RobotReviewer; la calidad del sistema depende de un modelo de 2016-2018 y no refleja el estado del arte actual.
+- Existe riesgo de falsos positivos y falsos negativos en la clasificacion de RCT y en la asignacion de sesgo; las metricas declaradas (71,0 % de exactitud en RoB) implican un margen de error sustancial que exige revision humana.
+- La verificacion de los pesos descargados es critica: los ficheros `.joblib` y `.pickle` pueden ejecutar codigo arbitrario al cargarse; conviene cargar solo desde un origen de confianza y, si es posible, aislar en un entorno controlado.
+- No hay soporte documentado para articulos no estructurados o con extraccion de texto deficiente; la precision depende de la calidad del texto de entrada.
+- El repositorio no declara versiones minimas de `scikit-learn` ni de `joblib`; incompatibilidades de version pueden impedir la carga de los artefactos.
+- No hay garantia de mantenimiento continuo ni de soporte del autor; el ultimo cambio registrado es del 16 de diciembre de 2026 y el numero de descargas es cero en el momento de la consulta.
+- La aplicacion no ofrece explicaciones generativas: las salidas son etiquetas y fragmentos de texto, por lo que no se debe presentar como un asistente clinico conversacional.
 
 ## Enlaces
 
-- Repositorio Hugging Face: https://huggingface.co/Aurumz/RCT-Reviewer
-- Repositorio legacy (pickle/TensorFlow): https://huggingface.co/Aurumz/RCT-Reviewer-pickle
-- Codigo RCT-Reviewer: https://github.com/aurumz-rgb/RCT-Reviewer
-- Web RCT-Reviewer: https://rct-reviewer.github.io
-- Zenodo RCT-Reviewer: https://zenodo.org/records/20618339
+- Hugging Face: https://huggingface.co/Aurumz/RCT-Reviewer
+- Repositorio legacy: https://huggingface.co/Aurumz/RCT-Reviewer-pickle
+- Repositorio GitHub: https://github.com/aurumz-rgb/RCT-Reviewer
+- Web de la aplicacion: https://rct-reviewer.github.io
+- Zenodo de RCT-Reviewer: https://zenodo.org/records/20618339
 - RobotReviewer original: https://github.com/ijmarshall/robotreviewer
-- Zenodo RobotReviewer: https://zenodo.org/records/6855718
-- DOI del repositorio: 10.57967/hf/9149
+- Zenodo de RobotReviewer: https://zenodo.org/records/6855718
+- DOI: https://doi.org/10.57967/hf/9149

@@ -45,31 +45,5 @@
   "renamed_to": null,
   "renamed_at": null,
   "benchmarks": [],
-  "sources": [
-    {
-      "title": "GitHub - 7zumax/road-damage-yolo",
-      "url": "https://github.com/7zumax/road-damage-yolo",
-      "snippet": "It trains and compares three YOLO versions for detecting 6 types of road damage, tunes their hyperparameters, evaluates them on a …"
-    },
-    {
-      "title": "Road damage detection based on improved YOLO algorithm",
-      "url": "https://www.nature.com/articles/s41598-025-14461-7",
-      "snippet": "Aug 5, 2025 · As a result, adopting deep learning-based road damage detection technologies has emerged as a leading-edge and …"
-    },
-    {
-      "title": "tahadhiab/velopath-road-damage-yolo11 · Hugging Face",
-      "url": "https://huggingface.co/tahadhiab/velopath-road-damage-yolo11",
-      "snippet": "VeloPath / RoadGuard AI — YOLO11n Road Damage Detection (TFLite) On-device TFLite models trained for 4-class RDD2022 road …"
-    },
-    {
-      "title": "Optimizing YOLO Architectures for Optimal Road Damage Detection …",
-      "url": "https://arxiv.org/html/2410.08409v1",
-      "snippet": "Oct 1, 2024 · This paper presents a comprehensive workflow for road damage detection using deep learning models, focusing on …"
-    },
-    {
-      "title": "Road Damage Detection Model Based on YOLOv11s, 2026",
-      "url": "https://oadoi.org/10.3233/ATDE250767",
-      "snippet": "Aug 24, 2026 · The proposed MSF_YOLO model addresses the issues of misdetection and missed detection in road damage …"
-    }
-  ]
+  "sources": []
 }

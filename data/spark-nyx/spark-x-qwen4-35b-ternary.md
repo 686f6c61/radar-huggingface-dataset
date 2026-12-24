@@ -2,85 +2,107 @@
 
 ## Resumen
 
-Spark-X-Qwen4-35B-Ternary es un modelo de lenguaje publicado en Hugging Face por el usuario Spark-NYX bajo licencia Apache 2.0. Por su denominación, se trata de una variante cuantizada en precisión ternaria de un modelo de la familia Qwen con aproximadamente 35.000 millones de parámetros, presumiblemente orientado a reducir el coste de memoria e inferencia frente a los pesos en precisión completa.
+Spark-X-Qwen4-35B-Ternary (denominado SparkQ1-Beta en su model card) es una distribucion cuantizada del modelo Qwen4-35B-A3B, un MoE de 256 expertos con arquitectura hibrida DeltaNet + QSA, publicada por Spark-NYX. El modelo se ofrece en formato propietario `.q4core` con cuantizacion `Q2_64` (2,50 bits por peso, bloques asimetricos de 64 elementos, derivada de pesos `Q8_0`) y ocupa 11,19 GB en disco.
 
-La información pública disponible es mínima: la model card únicamente contiene la declaración de licencia, sin descripción de arquitectura, datos de entrenamiento, idiomas ni resultados de evaluación. El repositorio registra cero descargas y un único like en el momento de la consulta, y no se ha localizado documentación técnica asociada en la búsqueda web.
+Su relevancia radica en que demuestra inferencia de un MoE de 35B parametros con contexto de hasta 65.536 tokens sobre una GPU de portatil de 8 GB (RTX 4060 Laptop, `sm_89`), manteniendo los 256 expertos sin poda. Para ello depende de un motor CUDA propio, `q4engine-cuda` V6.1, que implementa kernels especificos (`__dp4a`, deduplicacion Pair-MoE, DeltaNet en 64 KB de SMEM, Split-K Flash-Decoding y cache KV hibrida `K8V4`). No es compatible con llama.cpp, Ollama ni vLLM.
 
-Su relevancia potencial radica en el interés general por las cuantizaciones extremas (ternarias o de 1,58 bits) aplicadas a modelos de tamaño medio-grande, que permiten ejecutar modelos de decenas de miles de millones de parámetros en hardware más modesto. No obstante, al no existir información verificable sobre el proceso de cuantización, el modelo base exacto ni el rendimiento resultante, debe tratarse como un artefacto experimental sin garantías de calidad.
+La ficha refleja datos del autor; no se han encontrado enlaces externos verificables mas alla del repositorio de Hugging Face.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | no disponible (presumiblemente transformer, por la denominación Qwen) |
-| Parametros totales | no disponible (la denominación indica 35B) |
-| Parametros activos | no disponible |
-| Longitud de contexto | no disponible |
-| Tipos de cuantizacion | ternaria (según la denominación del modelo); no se detalla el esquema exacto |
-| Idiomas soportados | no disponible |
-| Licencia | Apache 2.0 |
-| Formato de pesos | no disponible |
+| Arquitectura | MoE de 256 expertos, hibrida DeltaNet + QSA (base Qwen4-35B-A3B) |
+| Parametros totales | Modelo base Qwen4-35B-A3B; numero exacto de parametros no disponible |
+| Parametros activos | No disponible (denominacion A3B en el modelo base sugiere ~3B activos, no confirmado en la model card) |
+| Longitud de contexto | Hasta 65.536 tokens (`--ctx 65536 --kv-type k8v4`) |
+| Tipos de cuantizacion | `Q2_64` (2,50 bpw asimetrico, bloque 64, origen `Q8_0`) |
+| Idiomas soportados | Ingles (`en`) e indonesio (`id`) segun metadatos |
+| Licencia | Apache-2.0 |
+| Formato de pesos | `.q4core` propietario (incompatible con safetensors, GGUF) |
 
 ## Arquitectura y entrenamiento
 
-No se ha publicado información sobre la arquitectura en la model card ni en fuentes externas. La denominación "Qwen4" sugiere que deriva de un modelo de la familia Qwen, y "Ternary" indica que los pesos han sido cuantizados a valores ternarios (típicamente -1, 0 y +1), una técnica que reduce drásticamente el tamaño en disco y la memoria necesaria para la inferencia a costa de una pérdida de precisión numérica.
+El modelo parte de Qwen4-35B-A3B, un transformer de mezcla de expertos con 256 expertos y atencion hibrida que combina DeltaNet (atencion lineal de estado recurrente) con QSA. Spark-NYX conserva integramente los 256 expertos y aplica cuantizacion asimetrica `Q2_64` sobre los pesos `Q8_0` del modelo original. Incluye un cabezal de decodificacion especulativa MTP (`blk.40`) con tasa de aceptacion declarada del 85-91 % y rollback de KV en rechazo.
 
-Se desconoce el número de tokens de entrenamiento, la composición del dataset, si hubo ajuste por instrucciones o preferencias (RLHF/DPO/RL) y si la cuantización se aplicó tras el entrenamiento o durante el mismo (quantization-aware training). Tampoco hay datos sobre innovaciones técnicas como decodificación especulativa o mecanismos de atención lineal.
+No se dispone de informacion sobre el dataset de entrenamiento, numero de tokens, composicion ni si el modelo base empleo RLHF o DPO. La model card no documenta procesos de ajuste adicionales por parte de Spark-NYX; se trata de una cuantizacion y empaquetado con motor de inferencia personalizado.
+
+El motor `q4engine-cuda` aporta innovaciones tecnicas propias: cache KV por bloques de 32 con formato hibrido `K8V4` (claves INT8, valores asimetricos de 4 bits, 9,28 KiB por token), Flash-Decoding Split-K con 64 bloques, prefill con GQA compartido en memoria compartida, muestreo Top-256 en GPU con penalizacion de repeticion de 256 tokens, pre-tokenizador BPE oficial de Qwen4 con 247.587 fusiones y un detector de bucles n-grama a nivel de token que cierra etiquetas think tras 16 tokens repetidos.
 
 ## Capacidades
 
-- Generación de texto: no hay evidencia publicada de las capacidades concretas del modelo.
-- Razonamiento y matemáticas: no disponible.
-- Generación de código: no disponible.
-- Soporte de tool calling / function calling: no disponible.
-- Soporte de agentes y razonamiento multi-paso: no disponible.
-- Capacidades multilingües: no disponible (no se declaran idiomas).
-- Capacidades especiales (modo de razonamiento, visión, audio): no disponible.
+- Generacion de texto y razonamiento en modo thinking (con etiquetas think y muestreo recomendado `temp=0.60, top_p=0.95, top_k=20, min_p=0.05`).
+- Generacion de codigo en Python y C++ (evaluado con pruebas unitarias y compilacion `g++ -O2`).
+- Depuracion y parcheo de codigo (5/5 en la evaluacion del autor).
+- Soporte nativo de tool calling con API compatible con OpenAI (`tools` / `tool_calls`) y coercion estricta de tipos JSON.
+- Razonamiento agentico de multiples pasos y cache de estado de prefijo (`StateSnapshot`).
+- Recuerdo en contexto largo (evaluado a ~13,5K tokens con 3/3 aciertos verbatim).
+- Multilingue limitado a ingles e indonesio segun metadatos.
+- Decodificacion especulativa MTP integrada (`blk.40`).
+- Tokenizacion UTF-8 completa con pre-tokenizador Qwen4 que evita la fragmentacion de tokens en CSS, HTML, JS y rutas de fichero.
 
 ## Casos de uso
 
-Al no existir documentación técnica ni evaluaciones publicadas, los casos de uso son hipotéticos y deben validarse antes de cualquier despliegue:
-
-- Experimentación en cuantización extrema: el modelo puede servir como banco de pruebas para investigar el impacto de pesos ternarios en un modelo de aproximadamente 35.000 millones de parámetros, comparando perplejidad y calidad de generación frente al modelo base.
-- Inferencia en hardware con memoria limitada: si la cuantización ternaria reduce el tamaño a unos pocos GB, podría ejecutarse en GPU de consumo o incluso en CPU, aunque el rendimiento real está por medir.
-- Investigación sobre técnicas de recuperación de precisión: útil para estudiar métodos de calibración, escalado de pesos o corrección de errores en modelos de baja precisión.
-- Evaluación comparativa de formatos: permite analizar compatibilidad con runtimes de inferencia que soporten cuantización ternaria o de muy baja precisión.
-- Prototipado de pipelines de generación de texto: solo si las pruebas propias confirman una calidad aceptable; no se recomienda para producción sin validación.
-- Estudio académico de degradación por cuantización: comparar curvas de rendimiento en tareas como MMLU o HumanEval frente a versiones de 8, 4 y 2 bits.
+- Asistente de codigo en portatil con GPU de 8 GB: el modelo cabe con 64K de contexto y ~51 % de expertos residentes en VRAM, lo que permite autocompletado y generacion de funciones en Python y C++ sin depender de servicios en la nube.
+- Depuracion automatica en pipelines de CI: la evaluacion declara 5/5 en correccion de errores en primer intento, adecuado para tareas de parcheo automatico previas a revision humana.
+- Agentes con tool calling: la API compatible con OpenAI facilita integrarlo en frameworks de agentes existentes usando el endpoint `q4_server_cuda`, con coercion estricta de enteros para parametros como `start_line` y `end_line`.
+- Analisis de repositorios medianos: con 65.536 tokens de contexto cabe un modulo completo o varios ficheros relacionados, util para preguntas de arquitectura y refactorizacion.
+- Automatizacion de edicion CSS/HTML/JS: el pre-tokenizador Qwen4 preserva tokens nativos de propiedades como `-family`, `-sizing` y rutas, lo que reduce errores de generacion en ficheros de estilo y scripts de front-end.
+- Prototipado offline en entornos sin conexion: la licencia Apache-2.0 y el empaquetado local permiten ejecutar el modelo en estaciones de trabajo sin acceso a internet.
+- Atencion al cliente en ingles o indonesio: soporte multilingue limitado a esos dos idiomas y contexto largo para conversaciones multi-turno.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la información disponible.
+Evaluacion de calidad del autor (`eval_v4_results.json`, `temperature=0.0`, `--ctx 16384`):
+
+| Categoria | Resultado | Notas |
+|---|---|---|
+| Coding Pass@1 (Python y C++) | 8/12 (66,7 %) | 5/8 Python, 3/4 C++ |
+| Debugging y parcheo | 5/5 (100 %) | Correccion en primer intento |
+| Agentic tool calling (`tools`) | 6/8 (75,0 %) | 8/8 JSON valido; coercion estricta corregida |
+| Recuerdo en contexto largo (~13,5K tokens) | 3/3 (100 %) | Needles al inicio, medio y final |
+| Total | 22/28 (78,6 %) | 21/28 (75,0 %) antes de la correccion de coercion |
+
+Rendimiento en RTX 4060 Laptop (8 GB GDDR6, `sm_89`), prompt de 1.546 tokens, modo Auto Max Speed (`7.505,9 MiB` VRAM, 56,8 % expertos en GPU):
+
+| Configuracion | Prefill | Decode | Aceptacion MTP | Cache hit |
+|---|---|---|---|---|
+| V4 No-MTP | 2.491,4 ms (620,5 tok/s) | 57,30 tok/s | — | 83,5 % |
+| V4 MTP `blk.40` | 2.405,2 ms (642,8 tok/s) | 74,91 tok/s | 29/34 (85,3 %) | 91,5 % |
+
+Comprobacion en contexto de 64K con KV `K8V4`: `7.506 MiB` de VRAM total, `5.332/10.496` expertos residentes y 44,17 tok/s de decode a 13.916 tokens. No se han publicado resultados de benchmarks estandar (MMLU, HumanEval, GSM8K) en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible. Como referencia teórica, un modelo de 35.000 millones de parámetros en pesos ternarios (aproximadamente 1,58 bits por peso) ocuparía del orden de 7 GB en pesos puros, más el overhead de escalas y metadatos; sin embargo, el esquema exacto de cuantización no está documentado.
-- GPU recomendadas: no disponible.
-- ¿Cabe en GPU de consumo? No se puede confirmar sin conocer el formato y el runtime de inferencia.
-- Opciones de despliegue: no disponible. No se indica compatibilidad con vLLM, llama.cpp, Ollama, TGI ni otros motores.
-- Latencia y throughput estimados: no disponible.
+- VRAM estimada: el modelo completo ocupa 11,19 GB en disco, pero con descarga por capas cabe en 8 GB de VRAM con contexto de 64K usando KV `K8V4` (594 MiB a 64K; `q8`: 748 MiB; `q4`: 440 MiB).
+- GPU recomendadas: RTX 4060 Laptop 8 GB validada por el autor (`sm_89`); GPUs Ampere o superiores con soporte `__dp4a` y cuBLAS FP16 Tensor Core. No se documentan pruebas en A100/H100.
+- Cabe en GPU de consumo: si, en RTX 4060 Laptop 8 GB y previsiblemente en cualquier RTX serie 30/40 con 8 GB o mas; requiere al menos 15 GiB de RAM del sistema en el caso validado.
+- Despliegue: exclusivamente `q4engine-cuda` V6.1 (codigo fuente en `engine/`). No compatible con llama.cpp, Ollama ni vLLM.
+- Latencia y throughput: prefill 642,8 tok/s con prompt de 1.546 tokens; decode 74,91 tok/s en modo MTP y 44,17 tok/s a ~14K de contexto en RTX 4060 Laptop.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Licencia | Disponibilidad |
-|---|---|---|---|---|
-| Spark-X-Qwen4-35B-Ternary | no disponible (denominación 35B) | no disponible | Apache 2.0 | Hugging Face |
-| Qwen2.5-32B (referencia de la familia) | 32B | 128K (según documentación oficial de Qwen) | Apache 2.0 en la mayoría de variantes | Hugging Face |
-| BitNet b1.58 (modelos ternarios de Microsoft) | 2B–7B | variable | MIT | Hugging Face / GitHub |
+| Modelo | Parametros | Contexto | Formato | Licencia | Motor |
+|---|---|---|---|---|---|
+| Spark-X-Qwen4-35B-Ternary | 256-expert MoE (Qwen4-35B-A3B) | 65.536 tokens | `.q4core` | Apache-2.0 | `q4engine-cuda` |
+| Qwen4-35B-A3B (base) | 35B totales, ~3B activos (no confirmado) | No disponible | safetensors (presumible) | No disponible | vLLM, TGI, llama.cpp |
+| Otras cuantizaciones Q2 de MoE 35B en GGUF | 35B | Depende del modelo base | GGUF | Segun autor | llama.cpp, Ollama |
 
-La comparación con modelos de la familia Qwen o con propuestas ternarias como BitNet es solo orientativa: no hay datos de rendimiento del modelo de Spark-NYX que permitan una comparación rigurosa.
+La ventaja diferencial de Spark-X es la combinacion de cuantizacion Q2_64 con un motor CUDA de bajo nivel que permite 64K de contexto en 8 GB de VRAM. Su desventaja principal es la dependencia exclusiva de un motor propietario sin ecosistema de terceros.
 
 ## Limitaciones y advertencias
 
-- Ausencia total de documentación: la model card no describe arquitectura, entrenamiento, idiomas ni evaluación, lo que impide verificar cualquier afirmación sobre el modelo.
-- Riesgo elevado de degradación por cuantización ternaria: sin datos de perplejidad ni benchmarks, no se puede descartar una pérdida significativa de calidad frente al modelo base.
-- Sesgos desconocidos: al no conocerse los datos de entrenamiento, no es posible evaluar sesgos.
-- Riesgo de alucinación: no cuantificado; los modelos cuantizados agresivamente suelen mostrar mayor tasa de errores factuales.
-- Licencia Apache 2.0: permite uso comercial, pero el autor no ofrece garantías ni soporte; conviene revisar si el modelo base impone condiciones adicionales (no verificable con la información disponible).
-- Repositorio sin tracción: cero descargas y un like sugieren que el modelo no ha sido validado por la comunidad.
-- No apto para producción sin evaluación propia: cualquier despliegue debería ir precedido de pruebas de calidad, seguridad y latencia.
+- Formato `.q4core` propietario: no funciona con llama.cpp, Ollama, vLLM ni otras herramientas estandar; exige compilar `q4engine-cuda`.
+- Repositorio recien creado (diciembre de 2026) con 0 descargas y 1 like; sin validacion independiente de los resultados declarados por el autor.
+- Los benchmarks son propios y de muestra pequena (28 pruebas); no sustituyen a evaluaciones estandar como HumanEval o MMLU.
+- Cobertura linguistica limitada a ingles e indonesio; el rendimiento en castellano u otros idiomas no esta evaluado.
+- Cuantizacion Q2 extremadamente agresiva: riesgo de degradacion en tareas de razonamiento complejo o generacion precisa de codigo frente a pesos de mayor precision.
+- Riesgo de alucinacion inherente a modelos cuantizados a baja precision; el autor mitiga bucles con un detector n-grama, pero no elimina el riesgo.
+- Licencia Apache-2.0 permite uso comercial, pero el motor `q4engine-cuda` incluido en el repositorio debe revisarse por separado en cuanto a su propia licencia y condiciones de redistribucion.
+- La model card no documenta el dataset ni el proceso de entrenamiento del modelo base; sesgos heredados no cuantificados.
+- Nomenclatura ambigua: el repositorio se llama Spark-X-Qwen4-35B-Ternary mientras la model card lo denomina SparkQ1-Beta, lo que puede generar confusion en la integracion.
 
 ## Enlaces
 
-- Hugging Face: https://huggingface.co/Spark-NYX/Spark-X-Qwen4-35B-Ternary
-- No se han encontrado enlaces adicionales relevantes (paper, blog, repositorio o demo) en la búsqueda web; los resultados obtenidos corresponden a productos y proyectos homónimos sin relación con el modelo (Spark email client, Apache Spark, Spark Models, Ormco Spark).
+- Modelo en Hugging Face: https://huggingface.co/Spark-NYX/Spark-X-Qwen4-35B-Ternary
+- No se han encontrado otros enlaces relevantes (paper, blog, repositorio) en la busqueda web; los resultados obtenidos correspondian a productos no relacionados (Spark Mail, Apache Spark).

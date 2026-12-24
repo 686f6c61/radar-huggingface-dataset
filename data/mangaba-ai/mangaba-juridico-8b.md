@@ -2,102 +2,108 @@
 
 ## Resumen
 
-Mangaba Jurídico 8B es un adaptador LoRA desarrollado por Mangaba AI sobre el modelo base Qwen3-8B, especializado en legislación brasileña de derecho civil, procesal y del consumidor. Cubre el texto vigente de cuatro normas: el Código de Proceso Civil (Ley 13.105/2015), el Código de Defensa del Consumidor (Ley 8.078/1990), el Código Civil (Ley 10.406/2002) y la Ley de los Juizados Especiais (Ley 9.099/1995). El modelo está diseñado para funcionar en un pipeline RAG: recibe fragmentos recuperados del corpus normativo y responde en portugués de Brasil citando el artículo y la norma exactos.
+Mangaba-Juridico-8B es un adaptador LoRA publicado por Mangaba AI sobre el modelo base Qwen/Qwen3-8B, especializado en legislación brasileña de derecho civil, procesal y del consumidor. Está orientado a abogados, despachos de litigación en masa y departamentos jurídicos que necesitan respuestas en portugués de Brasil citando el artículo y la norma exactos a partir de fragmentos recuperados por un sistema de búsqueda (RAG).
 
-El repositorio incluye una versión 5 (diciembre de 2026) construida sobre una base de 9B (Qwen3.5-9B), entrenada con preguntas acompañadas de fragmentos recuperados por búsqueda. El adaptador v5 se encuentra en la carpeta `v5/` del repositorio, mientras que la versión anterior permanece en la raíz. El tamaño del repositorio es de 0,7 GB y la librería declarada es PEFT.
+El adaptador se entrenó sobre los textos vigentes del Planalto (CPC, CDC, Código Civil y Lei dos Juizados Especiais, recolectados el 19/10/2026) y una base de búsqueda incluida en el repositorio con artículos y embeddings bge-m3. Es relevante porque combina un modelo abierto de 8B con un corpus normativo acotado y una evaluación propia con juez LLM, y porque existe una versión posterior (v5) sobre Qwen3.5-9B que eleva la tasa de respuesta correcta.
 
-La relevancia del modelo radica en su enfoque sectorial: en lugar de un modelo generalista, ofrece un especialista entrenado para citar con precisión artículos de normas brasileñas concretas, con métricas de evaluación publicadas por el autor sobre 60 preguntas fuera del conjunto de entrenamiento.
+El repositorio ocupa 0,7 GB, la licencia declarada es Apache-2.0 y el idioma soportado según la model card es portugués de Brasil. El sufijo "8B" es histórico: la raíz usa Qwen3-8B y la carpeta `v5/` usa Qwen3.5-9B.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Adaptador LoRA sobre Qwen3-8B (transformer decoder-only); v5 sobre Qwen3.5-9B |
-| Parametros totales | No disponible (adaptador LoRA; el modelo base Qwen3-8B tiene 8B) |
-| Parametros activos | No aplica (no es MoE) |
-| Longitud de contexto | No disponible |
-| Tipos de cuantizacion | No disponible |
-| Idiomas soportados | Portugues (pt, pt-br) |
+| Arquitectura | Transformer decoder-only con adaptador LoRA (r=32, α=64 en todas las proyecciones lineales) sobre Qwen3-8B; v5: LoRA r=32/α=64 en atencion y MLP sobre Qwen3.5-9B |
+| Parametros totales | 8B en el base (Qwen3-8B); v5 sobre base de 9B |
+| Parametros activos | no disponible (no es MoE) |
+| Longitud de contexto | no disponible |
+| Tipos de cuantizacion | no disponible |
+| Idiomas soportados | pt (portugues de Brasil) |
 | Licencia | Apache-2.0 |
-| Formato de pesos | Safetensors (adaptador PEFT/LoRA) |
+| Formato de pesos | safetensors (adaptador PEFT); libreria peft |
 
 ## Arquitectura y entrenamiento
 
-El modelo es un adaptador LoRA (r=32, α=64) aplicado sobre las proyecciones lineales de Qwen3-8B. El entrenamiento se realizó en dos etapas: la primera, con LoRA r=32/α=64 en todas las proyecciones lineales durante 3 épocas, usando preguntas y respuestas generadas por artículo más la recuperación del texto de cada artículo por su número. La segunda etapa, de 1 época, introduce la pregunta acompañada de fragmentos recuperados (el dispositivo correcto mezclado con fragmentos similares), enseñando al modelo a responder a partir de los fragmentos y a citar la etiqueta exacta. El entrenamiento se llevó a cabo en 2× NVIDIA L40S en servidores de Mangaba en Brasil.
+El modelo es un adaptador LoRA sobre un transformer decoder-only Qwen3-8B (Apache-2.0). El entrenamiento se realizó en dos etapas: la etapa 1 aplicó LoRA r=32/α=64 en todas las proyecciones lineales durante 3 épocas, con preguntas y respuestas generadas por artículo y recuperación del texto de cada artículo por su número. La etapa 2 añadió 1 época con la pregunta acompañada de fragmentos recuperados (el dispositivo correcto mezclado con fragmentos parecidos), enseñando al modelo a responder a partir de los fragmentos y a citar la etiqueta exacta. El entrenamiento se ejecutó en 2× NVIDIA L40S en servidores de Mangaba en Brasil.
 
-La versión 5 se entrenó con LoRA r=32/α=64 en las proyecciones de atención y MLP de la torre de lenguaje, 2 épocas y aproximadamente 4.000 ejemplos con fragmentos recuperados, también en GPUs de Mangaba en Brasil. La búsqueda asociada utiliza el corpus `busca/corpus/` con artículos y embeddings bge-m3, junto con bge-reranker-v2-m3 de BAAI.
+La versión 5 (diciembre de 2026) cambia la base a Qwen3.5-9B y se entrena con preguntas acompañadas de los fragmentos recuperados: LoRA r=32/α=64 en las proyecciones de atención y MLP de la torre de lenguaje, 2 épocas y aproximadamente 4.000 ejemplos con fragmentos recuperados. La búsqueda asociada usa bge-m3 y bge-reranker-v2-m3 de BAAI. No se documenta uso de RLHF o DPO.
 
 ## Capacidades
 
-- Generación de texto en portugués de Brasil con citación de artículo y norma.
-- Respuesta condicionada a fragmentos recuperados (RAG): el modelo responde a partir de los trechos proporcionados.
-- Especialización en derecho civil, procesal y del consumidor brasileño.
-- Citación precisa de artículos y normas (CPC, CDC, Código Civil, Ley de Juizados Especiais).
-- Modo de pensamiento desactivable mediante `chat_template_kwargs={"enable_thinking": false}`.
-- No se declaran capacidades de tool calling, agentes, visión, audio ni matemáticas avanzadas.
+- Generación de texto conversacional en portugués de Brasil, orientada a preguntas jurídicas sobre legislación.
+- Respuesta fundamentada en fragmentos recuperados (RAG), con cita del artículo y la norma.
+- Identificación de la etiqueta exacta del artículo dentro de los fragmentos proporcionados.
+- Cobertura normativa de CPC (Lei 13.105/2015), CDC (Lei 8.078/1990), Código Civil (Lei 10.406/2002) y Lei dos Juizados Especiais (Lei 9.099/1995).
+- Ejecución con el boilerplate de Qwen3: la model card recomienda `chat_template_kwargs={"enable_thinking": false}` (etiquetas think desactivadas).
+- No se documentan capacidades de tool calling, agentes multietapa, visión ni audio.
 
 ## Casos de uso
 
-- Asistencia a abogados en consultas sobre derecho civil y del consumidor: el modelo responde citando el artículo y la norma exactos a partir de fragmentos recuperados del corpus normativo, lo que reduce el riesgo de citas erróneas.
-- Atención al cliente en departamentos jurídicos: gestión de consultas sobre derechos del consumidor (CDC) con respuestas fundamentadas en el texto vigente de la norma.
-- Contencioso de masa: clasificación y redacción de respuestas iniciales en procesos repetitivos, apoyándose en la citación automática de artículos del CPC y del Código Civil.
-- Generación de borradores de escritos con fundamentación normativa: el modelo produce texto en portugués de Brasil citando las normas aplicables, que el abogado revisa y completa.
-- Sistemas RAG jurídicos internos: integración con el corpus `busca/corpus/` (embeddings bge-m3) para responder preguntas sobre legislación vigente en un pipeline de búsqueda más generación.
-- Formación y consulta interna en juizados especiais: respuestas sobre el procedimiento de la Ley 9.099/1995 para equipos no juristas.
-- Evaluación de citas normativas: verificación de que un texto cita correctamente el artículo y la norma, usando el modelo como comprobador con los fragmentos recuperados.
+- Respuesta a consultas de derecho del consumidor: con el corpus `busca/corpus/` cargado, el modelo recupera los artículos del CDC relevantes y responde citando el artículo y la norma, lo que pasa la evaluación de 60 preguntas fuera de entrenamiento con un 77 % de respuestas correctas.
+- Asistencia a despachos de litigación en masa: el adaptador puede procesar lotes de preguntas sobre procedimiento civil y juizados especiales manteniendo la cita del artículo, reduciendo el tiempo de localización manual de la norma.
+- Construcción de un asistente jurídico interno con RAG: se integra con un pipeline de búsqueda bge-m3 y bge-reranker-v2-m3 y se sirve con vLLM mediante `--enable-lora`, con el adaptador como módulo `juridico`.
+- Primera línea de soporte en departamentos jurídicos: el modelo aclara dudas sobre plazos y trámites de los juizados especiales a partir de los artículos vigentes, derivando a un abogado cuando la recuperación no aporta el fragmento adecuado.
+- Generación de borradores de citas normativas: dado un conjunto de fragmentos recuperados, el modelo produce párrafos con la cita exacta del artículo, útil para memorandos internos.
+- Evaluación y auditoría de respuestas jurídicas: la base `mangaba-ai/mangaba-especialistas-legislacao` y la rúbrica con juez LLM permiten usar el modelo como referencia de dominio en estudios comparativos.
+- Prototipos on-premise en Brasil: con la versión v5 sobre Qwen3.5-9B, el despliegue se hace con vLLM y adaptador LoRA, encajando en la propuesta de Mangaba AI de infraestructura soberana.
 
 ## Benchmarks y rendimiento
 
-Evaluación del autor sobre 60 preguntas fuera del entrenamiento, con juez Mangaba Titan 122B:
+Resultados declarados por el autor en la raíz del repositorio (60 preguntas fuera de entrenamiento; juiz: Mangaba Titan 122B):
 
-| Métrica | Qwen3-8B sin búsqueda | Qwen3-8B + búsqueda | Mangaba Jurídico 8B + búsqueda |
+| Metrica | Qwen3-8B sin busqueda | Qwen3-8B + busqueda | Mangaba Juridico 8B + busqueda |
 |---|---|---|---|
-| Respuesta correcta (nota 5 de contenido) | 0% | 45% | 77% |
-| Correcta y con el artículo exacto | 0% | 23% | 78% |
-| Cita el artículo correcto | No disponible | 83% | 83% |
-| Cita la norma correcta | 47% | 97% | 97% |
-| Nota media de contenido (1–5) | 1,07 | 3,50 | 4,23 |
+| Respuesta correcta (nota 5 de contenido) | 0 % | 45 % | 77 % |
+| Correcta y con el articulo exacto | 0 % | 23 % | 78 % |
+| Cita el articulo correcto | 0 % | 83 % | 83 % |
+| Cita la norma correcta | 47 % | 97 % | 97 % |
+| Nota media de contenido (1-5) | 1,07 | 3,50 | 4,23 |
 
-Evaluación de la versión 5 (mismas 60 preguntas, misma búsqueda, juez Mangaba Titan; respuesta correcta = nota de contenido 4 o 5 de 5):
+Resultados de la version v5 sobre Qwen3.5-9B (mismas 60 preguntas, todas las configuraciones con la misma búsqueda; respuesta correcta = nota de contenido 4 o 5):
 
-| Métrica | Base 9B + búsqueda | Mangaba Jurídico 8B + búsqueda | Mangaba Jurídico v5 + búsqueda |
+| Metrica | Base 9B + busqueda | Mangaba Juridico 8B + busqueda | Mangaba Juridico v5 + busqueda |
 |---|---|---|---|
-| Respuesta correcta | 62% | 75% | 83% |
-| Cita el artículo correcto | 88% | 83% | 87% |
+| Respuesta correcta | 62 % | 75 % | 83 % |
+| Cita el articulo correcto | 88 % | 83 % | 87 % |
+
+Los valores no están verificados (`verified: false` en el model-index).
 
 ## Requisitos de hardware
 
-- El adaptador LoRA es ligero (repositorio de 0,7 GB), pero requiere cargar el modelo base Qwen3-8B (o Qwen3.5-9B para la v5) en VRAM.
-- El entrenamiento se realizó en 2× NVIDIA L40S; para inferencia se recomienda una GPU con VRAM suficiente para el modelo base en la cuantización elegida.
-- No se dispone de datos específicos de VRAM estimada para inferencia en la información proporcionada.
-- Despliegue recomendado por el autor: `vllm serve Qwen/Qwen3-8B --enable-lora --max-lora-rank 32 --lora-modules juridico=mangaba-ai/Mangaba-Juridico-8B`, con `chat_template_kwargs={"enable_thinking": false}`. Para la v5: `vllm serve Qwen/Qwen3.5-9B --enable-lora --max-lora-rank 32 --lora-modules juridico=./v5`.
-- No se declaran latencias ni throughput estimados.
+- VRAM estimada: no disponible en la información proporcionada. Como referencia práctica, la base Qwen3-8B en FP16 ronda los 16 GB de pesos más overhead de vLLM; el adaptador LoRA añade poco peso.
+- GPU recomendadas: no documentadas. El autor entrenó con 2× NVIDIA L40S.
+- GPU de consumo: no hay datos de compatibilidad ni de rendimiento en GPU de consumo.
+- Despliegue: vLLM con LoRA habilitado (`vllm serve Qwen/Qwen3-8B --enable-lora --max-lora-rank 32 --lora-modules juridico=mangaba-ai/Mangaba-Juridico-8B`); para v5, `vllm serve Qwen/Qwen3.5-9B --enable-lora --max-lora-rank 32 --lora-modules juridico=./v5`. No se documentan cargas con llama.cpp, Ollama ni TGI.
+- Latencia y throughput: no disponibles.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parámetros | Contexto | Rendimiento (respuesta correcta, 60 preguntas) | Licencia | Disponibilidad |
+| Modelo | Parametros | Contexto | Rendimiento | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| Mangaba Jurídico 8B + búsqueda | Adaptador LoRA sobre 8B | No disponible | 77% (v5: 83%) | Apache-2.0 | Hugging Face |
-| Qwen3-8B + búsqueda | 8B | No disponible | 45% | Apache-2.0 | Hugging Face |
-| Base 9B + búsqueda (v5) | 9B | No disponible | 62% | Apache-2.0 | No disponible |
+| Mangaba-Juridico-8B (raiz) | LoRA sobre Qwen3-8B | no disponible | 77 % respuesta correcta con busqueda (60 preguntas, juez LLM) | Apache-2.0 | Hugging Face |
+| Mangaba-Juridico v5 | LoRA sobre Qwen3.5-9B | no disponible | 83 % respuesta correcta con busqueda | Apache-2.0 | Hugging Face (`v5/`) |
+| Qwen3-8B (base, sin adaptador) | 8B | no disponible | 45 % respuesta correcta con busqueda; 97 % cita la norma correcta | Apache-2.0 | Hugging Face |
+| Qwen3.5-9B (base, sin adaptador) | 9B | no disponible | 62 % respuesta correcta con busqueda; 88 % cita el articulo correcto | Apache-2.0 | Hugging Face |
 
-No se dispone de datos de otros modelos especializados en legislación brasileña en la información proporcionada.
+No hay datos de modelos jurídicos de otros autores en la información proporcionada.
 
 ## Limitaciones y advertencias
 
-- Sin el fragmento correcto en la búsqueda, la calidad cae mucho; el modelo depende críticamente del pipeline RAG.
-- Las normas infralegales y la jurisprudencia no forman parte de la base de conocimiento.
-- El modelo no sustituye un parecer profesional.
-- Solo soporta portugués de Brasil; no se declaran otros idiomas.
-- La evaluación se realizó con un juez propio (Mangaba Titan 122B) y sobre 60 preguntas, una muestra pequeña.
-- La propiedad intelectual del ajuste y los pesos resultantes es de Mangaba AI; la empresa está en constitución y la titularidad está registrada a nombre del fundador, Dheiver Santos.
-- El modelo base Qwen/Qwen3-8B pertenece a sus autores y sigue su licencia Apache-2.0.
-- No se declaran sesgos conocidos ni riesgos de alucinación específicos más allá de la dependencia del RAG.
+- Dependencia de la búsqueda: sin el fragmento correcto en la recuperación, la calidad cae mucho; el modelo está entrenado para responder a partir de los fragmentos aportados.
+- Cobertura normativa acotada: solo cubre CPC, CDC, Código Civil y Lei dos Juizados Especiais. Quedan fuera las normas infralegales y la jurisprudencia.
+- No sustituye un dictamen profesional; la model card lo declara explícitamente.
+- Idioma: solo portugués de Brasil; no se documenta soporte de otros idiomas.
+- Riesgo de alucinación en citas: aunque el autor reporta un 83 % de acierto en cita del artículo correcto, un 17 % de respuestas puede citar el artículo equivocado; en producción conviene verificación contra el texto vigente.
+- Evaluación no verificada: los resultados son declarados por el autor y no han sido validados con `verified: true`.
+- Licencia: Apache-2.0 sobre el adaptador y sobre el modelo base; la model card aclara que la titularidad de la adaptación figura a nombre del fundador hasta la constitución del CNPJ.
+- La versión v5 exige la base Qwen3.5-9B y la carpeta `v5/`, no la base Qwen3-8B; no mezclar rutas en despliegue.
+- Recomendación de desactivar las etiquetas think (`enable_thinking: false`) al servir el modelo.
 
 ## Enlaces
 
 - Hugging Face: https://huggingface.co/mangaba-ai/Mangaba-Juridico-8B
-- Colección de especialistas sectoriales: https://huggingface.co/collections/mangaba-ai/mangaba-ai-especialistas-setoriais-8b-6b0c19d1294d30cac4a10c8a
-- Modelo base Qwen/Qwen3-8B: https://huggingface.co/Qwen/Qwen3-8B
-- Sitio de Mangaba AI: https://mangaba.ia.br
-- Todos los modelos y bases: https://huggingface.co/mangaba-ai
+- Colección de especialistas sectoriales de Mangaba AI: https://huggingface.co/collections/mangaba-ai/mangaba-ai-especialistas-setoriais-8b-6b0c19d1294d30cac4a10c8a
+- Modelo base Qwen3-8B: https://huggingface.co/Qwen/Qwen3-8B
+- Modelo base Qwen3.5-9B (v5): https://huggingface.co/Qwen/Qwen3.5-9B
+- Dataset de evaluación: mangaba-ai/mangaba-especialistas-legislacao
+- Sitio de Mangaba AI: https://www.mangaba.ia.br
+- Todos los modelos de Mangaba AI: https://huggingface.co/mangaba-ai

@@ -2,102 +2,105 @@
 
 ## Resumen
 
-PyraLM-10M es un modelo de lenguaje causal en inglés de 9.987.600 parámetros desarrollado por EmotionMachine, entrenado desde cero con una arquitectura decoder-only de 18 capas y un tokenizador BPE propio de 5.120 entradas. Su rasgo diferencial es la asignación piramidal decreciente de las dimensiones de la FFN SwiGLU a lo largo de las capas (`[624×5, 408×5, 312×4, 232×4]`), que concentra capacidad en las capas iniciales y reduce el coste computacional en las finales.
+PyraLM-10M es un modelo de lenguaje causal (decoder-only) en ingles de 9.987.600 parametros, desarrollado por EmotionMachine y entrenado desde cero. Emplea una arquitectura Transformer personalizada de 18 capas con FFN de tipo piramide decreciente (SwiGLU), atencion con GQA y un tokenizador BPE propio de 5.120 tokens. Su ventana de contexto es de 512 tokens.
 
-Se trata de un modelo de la categoría SLM (small language model) orientado a investigación en eficiencia, no a producción generalista: con 512 tokens de contexto y menos de 10 millones de parámetros, su utilidad es experimental y educativa. Su relevancia actual radica en que está verificado oficialmente en el Open SLM Leaderboard (puesto #5 en la categoría de menos de 10M) y en BETU (#2 en la misma categoría), lo que lo convierte en una referencia reproducible para estudiar arquitecturas compactas y pipelines de entrenamiento a escala reducida.
+El modelo se enmarca en la familia PyraLM, orientada a modelos de lenguaje pequenos (SLM) por debajo de 10M de parametros, y esta verificado oficialmente en el Open SLM Leaderboard (puesto 5 de 111 en la categoria sub-10M, con indice II de 9.59) y en BETU (puesto 2 en su categoria, con puntuacion global de 22.55). Su relevancia radica en servir como referencia reproducible de entrenamiento from scratch a escala minima, con arquitectura y pipeline propios, y con licencia MIT que permite uso comercial sin restricciones.
+
+Al tratarse de un modelo de 10M de parametros y 512 tokens de contexto, su utilidad practica se limita a experimentacion academica, prototipado de arquitecturas y tareas muy acotadas; no es apto para aplicaciones de produccion con requisitos de razonamiento o conocimiento general.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer decoder-only con FFN SwiGLU piramidal decreciente, GQA, RoPE, Peri-LN y convoluciones locales Canon-A/C |
-| Parametros totales | 9.987.600 (embeddings de entrada/salida atados) |
+| Arquitectura | Transformer decoder-only de 18 capas, FFN piramidal decreciente SwiGLU (PyraLMForCausalLM) |
+| Parametros totales | 9.987.600 (embeddings de entrada y salida compartidos) |
 | Parametros activos | no disponible (no es MoE) |
 | Longitud de contexto | 512 tokens |
 | Tipos de cuantizacion | no disponible |
-| Idiomas soportados | inglés |
+| Idiomas soportados | Ingles (en) |
 | Licencia | MIT |
-| Formato de pesos | safetensors (librería transformers, requiere `trust_remote_code`) |
+| Formato de pesos | safetensors (biblioteca transformers, custom_code) |
+
+Datos adicionales de arquitectura: hidden size (d_model) de 256; atencion GQA con 8 cabezas de consulta, 2 cabezas KV y head_dim de 32; RoPE con theta 10000; QK-Norm por cabeza; puerta de salida por cabeza (headwise output gate); ventana local de 16 en la capa 0; FFN piramidal con dimensiones [624x5, 408x5, 312x4, 232x4]; normalizacion Peri-LN (RMSNorm) y convoluciones causales depthwise Canon-A/C (kernel 4, enmascaradas por documento). Tokenizador BPE propio de 5.120 tokens (bos_token = null, pad = 0, eos = 1). Checkpoint unico de entrenamiento sin promediado (no merging, soup, SWA ni EMA). SHA-256 de pesos: 457f89e1606e066b70e9e0f4724a4a588c17a041acc3839da0334f2eed923fa2.
 
 ## Arquitectura y entrenamiento
 
-El modelo es un Transformer causal de 18 capas con `d_model = 256`. La atención usa GQA con 8 cabezas de consulta y 2 cabezas KV (`head_dim = 32`), RoPE con `theta = 10000`, QK-Norm por cabeza, una puerta de salida por cabeza y una ventana local de 16 en la capa 0. La FFN SwiGLU sigue una asignación piramidal: cinco capas de 624, cinco de 408, cuatro de 312 y cuatro de 232 unidades, en lugar de una anchura uniforme. El modelo incorpora Peri-LN con RMSNorm y convoluciones causales depthwise Canon-A/C de kernel 4 con máscara de documento, que aportan mezcla local entre tokens adyacentes.
+PyraLM-10M es un Transformer causal de 18 capas con una asignacion piramidal decreciente en las capas FFN SwiGLU, sustituyendo el esquema uniforme habitual (12 capas con 721 de dimension) por una progresion de [624x5, 408x5, 312x4, 232x4]. La atencion incorpora GQA, RoPE, QK-Norm por cabeza y una puerta de salida por cabeza, ademas de una ventana local de 16 tokens en la primera capa. Para mezcla local utiliza convoluciones causales depthwise (Canon-A/C, kernel 4) enmascaradas por documento, y la normalizacion es Peri-LN con RMSNorm.
 
-El tokenizador es un BPE propio de 5.120 entradas (`bos_token = null`, `pad = 0`, `eos = 1`). El checkpoint publicado es un único estado de entrenamiento sin promediar: no se aplicó merging, model soup, SWA ni EMA. El autor indica un pipeline de preentrenamiento de 20B tokens más un post-entrenamiento no orientado a benchmarks, todo desde cero. El código de atención, Peri-LN y Canon está adaptado de Ethoric-10M (MIT), sobre el que PyraLM-10M añade la asignación piramidal de la FFN, el tokenizador propio y el pipeline de entrenamiento independiente. No se detalla la composición del dataset ni si hubo RLHF o DPO.
+El codigo de atencion, Peri-LN y Canon se adapta del modelo Ethoric-10M (licencia MIT), mientras que PyraLM-10M introduce la asignacion piramidal de FFN, un tokenizador BPE propio de 5.120 vocabulario y un pipeline independiente de preentrenamiento de 20B tokens mas postentrenamiento sin benchmarks, entrenado completamente desde cero. No se especifican detalles sobre composicion del dataset ni sobre tecnicas de alineacion como RLHF o DPO.
 
 ## Capacidades
 
-- Generación de texto causal en inglés, con completado de secuencias cortas.
-- Razonamiento básico de sentido común y elección entre alternativas (evaluado en HellaSwag, ARC y PIQA).
-- Aritmética elemental dentro de los límites de un modelo de menos de 10M de parámetros (evaluado en ArithMark-3.0 y ArithMark-4).
-- Capacidad multilingüe: no disponible; el modelo está declarado únicamente en inglés.
-- Soporte de tool calling / function calling: no disponible.
-- Soporte de agentes y razonamiento multi-paso: no disponible.
-- Modo de razonamiento extendido (etiquetas think): no disponible.
-- Visión y audio: no disponible.
+- Generacion de texto causal en ingles.
+- Razonamiento basico y multiple choice de baja complejidad (resultados verificados de 24,15 a 58,32 en tareas estandar de 0-shot).
+- Aritmetica elemental (57,90 en ArithMark-3.0; 30,06 en ArithMark-4).
+- Sin soporte de tool calling o function calling documentado.
+- Sin capacidades de vision ni audio.
+- Multilingue limitado al ingles.
+- No dispone de modo thinking ni etiquetas think.
 
 ## Casos de uso
 
-- Investigación en arquitecturas compactas: el modelo sirve como banco de pruebas reproducible para medir el efecto de la asignación piramidal de la FFN frente a una asignación uniforme, dado que el autor documenta explícitamente la transición de 12 capas uniformes de 721 a 18 capas con `[624..232]`.
-- Experimentos de tokenización: con un vocabulario BPE de solo 5.120 entradas, es adecuado para estudiar el compromiso entre tamaño de vocabulario, longitud efectiva de secuencia y calidad en modelos de menos de 10M.
-- Docencia y divulgación: su tamaño permite entrenar e inferir en una CPU o en una GPU de gama baja, lo que lo hace útil para explicar de extremo a extremo el ciclo de preentrenamiento, post-entrenamiento y evaluación.
-- Evaluación comparativa de SLM: al estar verificado en el Open SLM Leaderboard y en BETU, puede usarse como línea base en estudios de ablación de arquitecturas pequeñas.
-- Prototipado de pipelines de inferencia: sirve para validar integraciones con `transformers` y código personalizado (`trust_remote_code`) antes de escalar a modelos mayores de la misma familia, como PyraLM-50M.
-- Generación de texto de dominio muy restringido: con 512 tokens de contexto y vocabulario reducido, puede emplearse en tareas de completado de plantillas o secuencias cortas donde no se requiera coherencia de largo alcance.
+- Experimentacion academica en arquitecturas SLM: el modelo sirve como base reproducible para comparar asignaciones piramidales de FFN frente a esquemas uniformes, al estar entrenado from scratch con codigo publico.
+- Prototipado de tokenizadores: permite estudiar el efecto de un vocabulario BPE de 5.120 tokens en la eficiencia y calidad de modelos sub-10M.
+- Benchmarking de infraestructura de inferencia: con 9,99M de parametros es util para validar pipelines de despliegue (transformers, llama.cpp) y comparar latencias antes de escalar a modelos mayores.
+- Generacion de texto acotada y sin produccion: puede emplearse en demos o pruebas de concepto para completar textos cortos en ingles con contexto reducido.
+- Evaluacion de alineacion en modelos minimos: el pipeline de postentrenamiento sin benchmarks permite estudiar como el postentrenamiento afecta a un SLM de 10M sin contaminacion de evaluacion.
+- Docencia e investigacion de entrenamiento from scratch: con 20B tokens de preentrenamiento documentados, es un caso de estudio para entender el coste computacional y los limites de un modelo de 10M.
 
 ## Benchmarks y rendimiento
 
-Resultados declarados por el autor y verificados oficialmente en el Open SLM Leaderboard (verificación del 2026-12-05), evaluación 0-shot con `acc_norm`:
+Resultados declarados por el autor y verificados oficialmente en el Open SLM Leaderboard (2026-12-05); todos en 0-shot con metrica acc_norm:
 
-| Benchmark | Metrica | Valor |
+| Benchmark | Resultado | Fuente |
 |---|---|---|
-| HellaSwag (validation) | acc_norm | 28,44 |
-| ARC-Easy (test) | acc_norm | 40,36 |
-| ARC-Challenge (test) | acc_norm | 24,15 |
-| PIQA (validation) | acc_norm | 58,32 |
-| ArithMark-3.0 (test) | acc_norm | 57,90 |
-| ArithMark-4 (held-out oficial) | acc_norm | 30,06 |
+| HellaSwag (validation) | 28,44 | Open SLM Leaderboard (oficial, 2026-12-05) |
+| ARC-Easy (test) | 40,36 | Open SLM Leaderboard (oficial, 2026-12-05) |
+| ARC-Challenge (test) | 24,15 | Open SLM Leaderboard (oficial, 2026-12-05) |
+| PIQA (validation) | 58,32 | Open SLM Leaderboard (oficial, 2026-12-05) |
+| ArithMark-3.0 (test) | 57,90 | Open SLM Leaderboard (oficial, 2026-12-05) |
+| ArithMark-4 (evaluacion held-out oficial) | 30,06 | Open SLM Leaderboard (oficial, 2026-12-05) |
 
-Puntuaciones agregadas declaradas por el autor: Open SLM II 9,59 (puesto #5 en la categoría de menos de 10M) y BETU Overall 22,55 (puesto #2 en la misma categoría), con rankings comprobados el 2026-12-20. No se han publicado en la información disponible resultados de MMLU, HumanEval, GSM8K ni de otras tareas de código o matemáticas avanzadas.
+Puntuacion compuesta: Open SLM II 9,59 (puesto 5 de 111 en la categoria sub-10M); BETU Overall 22,55 (puesto 2 en la categoria sub-10M). No hay resultados publicados de MMLU, HumanEval ni GSM8K en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: inferior a 100 MB en precisión completa (9,99M de parámetros en fp32 equivalen a unos 40 MB de pesos, más el estado de la caché KV para 512 tokens, que es despreciable).
-- GPU recomendadas: cualquier GPU, incluidas integradas; el modelo cabe holgadamente en tarjetas consumer como RTX 3060, RTX 4090 o incluso en CPU.
-- Cabe en consumer GPU: sí, sin restricciones prácticas de memoria.
-- Opciones de despliegue: `transformers` con `trust_remote_code=True` es la vía soportada, ya que el modelo usa arquitectura y código personalizados (`PyraLMForCausalLM`). No hay constancia de conversiones a GGUF, ni de soporte en vLLM, llama.cpp, Ollama o TGI.
-- Latencia y throughput estimados: no disponible en la información proporcionada.
+- VRAM estimada para inferencia en fp32: aproximadamente 40 MB de pesos, mas el overhead del contexto (512 tokens); margen minimo de 1-2 GB en cualquier GPU.
+- GPU recomendadas: cualquier GPU con al menos 4 GB de VRAM; el modelo cabe en CPU con holgura.
+- Cabida en GPU consumer: si, en cualquier tarjeta consumer (RTX 4090, RTX 3060, GTX 1650, incluso iGPU moderna) y en CPU.
+- Opciones de despliegue: transformers con trust_remote_code (custom_code/transformers), y previsiblemente llama.cpp u Ollama mediante conversion a GGUF, aunque no hay informacion disponible sobre cuantizaciones o soporte verificado en esos formatos.
+- Latencia y throughput estimados: no disponibles en la informacion proporcionada.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Open SLM II | BETU Overall | Licencia |
-|---|---|---|---|---|---|
-| PyraLM-10M | 9,99M | 512 | 9,59 | 22,55 | MIT |
-| PyraLM-10M-v2 | 9,97M | 1.024 | 12,03 | 27,21 | MIT |
-| PyraLM-3M | 2,97M | 1.024 | 7,54 | 14,59 | MIT |
-| PyraLM-50M | 49,81M | 1.024 | 22,86 | 35,64 | MIT |
+| Modelo | Parametros | Contexto | Open SLM II | BETU Overall | Licencia | Disponibilidad |
+|---|---:|---:|---:|---:|---|---|
+| PyraLM-50M | 49,81M | 1.024 | 22,86 | 35,64 | MIT | Hugging Face, ModelScope |
+| PyraLM-10M-v2 | 9,97M | 1.024 | 12,03 | 27,21 | MIT | Hugging Face, ModelScope |
+| PyraLM-10M | 9,99M | 512 | 9,59 | 22,55 | MIT | Hugging Face, ModelScope |
+| PyraLM-3M | 2,97M | 1.024 | 7,54 | 14,59 | MIT | Hugging Face, ModelScope |
 
-Dentro de la familia PyraLM, PyraLM-10M-v2 supera a PyraLM-10M en ambas puntuaciones agregadas con un número de parámetros prácticamente idéntico y el doble de contexto, por lo que es la alternativa natural si el objetivo es calidad. PyraLM-3M reduce el tamaño un 70 % a costa de unas puntuaciones claramente inferiores. PyraLM-50M multiplica por cinco los parámetros y sube a 22,86 en Open SLM II. No se dispone en la información proporcionada de comparativas con modelos de otros autores de la misma categoría de menos de 10M.
+Frente a sus hermanos de familia, PyraLM-10M queda por debajo de PyraLM-10M-v2 (mismo tamano pero mayor contexto y mejor puntuacion) y por debajo de PyraLM-50M, mientras que supera a PyraLM-3M. El modelo base de su arquitectura, Ethoric-10M, no tiene datos comparativos disponibles en la informacion proporcionada.
 
 ## Limitaciones y advertencias
 
-- Riesgo de alucinación alto: con menos de 10M de parámetros y 512 tokens de contexto, el modelo no mantiene coherencia de largo alcance ni conocimiento factual fiable.
-- Contexto muy limitado (512 tokens): no es adecuado para conversaciones multi-turno, documentos largos ni tareas que requieran memoria extensa.
-- Solo inglés: no hay soporte declarado de otros idiomas, incluido el español.
-- Rendimiento bajo en razonamiento: 24,15 en ARC-Challenge y 28,44 en HellaSwag están muy por debajo de modelos de mayor escala; no debe usarse en tareas que exijan razonamiento complejo.
-- Código personalizado: la carga requiere `trust_remote_code=True`, lo que implica ejecutar código del autor; conviene revisar el repositorio antes de desplegarlo.
-- Checkpoint único sin promediar: el autor indica que no se aplicó merging, soup, SWA ni EMA, por lo que no hay una versión estabilizada por promedio de pesos.
-- Licencia MIT: permite uso comercial y modificación, pero el código de atención, Peri-LN y Canon deriva de Ethoric-10M (MIT), cuyos términos de atribución deben conservarse.
-- Sin cuantizaciones publicadas: no hay versiones GGUF ni de otro formato optimizado, lo que limita el despliegue fuera de `transformers`.
-- Fecha de creación futura en los metadatos del Hub (2026-12-03): conviene verificar la procedencia y el estado de mantenimiento del repositorio antes de adoptarlo.
+- Tamano extremadamente reducido (9,99M de parametros): muy limitado para razonamiento, conocimiento del mundo y generacion fiable en tareas abiertas.
+- Riesgo alto de alucinacion y de generaciones incoherentes fuera de tareas muy simples.
+- Contexto de solo 512 tokens, insuficiente para conversaciones multi-turno largas o documentos extensos.
+- Solo soporta ingles; no debe usarse en castellano ni en otros idiomas.
+- Sin soporte documentado de tool calling, agentes ni function calling.
+- El modelo se distribuye como checkpoint unico sin promediado, sin garantias de estabilizacion para uso en produccion.
+- La licencia MIT permite uso comercial, pero el codigo y los pesos proceden de una arquitectura adaptada de Ethoric-10M (MIT), por lo que conviene mantener la atribucion correspondiente.
+- Los resultados de BETU pueden variar segun la cohorte del leaderboard.
+- No hay datos de sesgos, toxicidad o evaluacion de seguridad en la informacion disponible.
 
 ## Enlaces
 
-- Modelo en Hugging Face: https://huggingface.co/EmotionMachine/PyraLM-10M
-- Colección de la familia PyraLM: https://huggingface.co/collections/Lazyshu/pyralm-6b1511eb1966063404be1688
+- Hugging Face: https://huggingface.co/EmotionMachine/PyraLM-10M
+- Coleccion PyraLM: https://huggingface.co/collections/EmotionMachine/pyralm
+- Open SLM Leaderboard: https://huggingface.co/spaces/AxiomicLabs/Open_SLM_Leaderboard
 - PyraLM-50M: https://huggingface.co/EmotionMachine/PyraLM-50M
 - PyraLM-10M-v2: https://huggingface.co/EmotionMachine/PyraLM-10M-v2
 - PyraLM-3M: https://huggingface.co/EmotionMachine/PyraLM-3M
-- Open SLM Leaderboard: https://huggingface.co/spaces/AxiomicLabs/Open_SLM_Leaderboard
-- Modelo base de la arquitectura (Ethoric-10M): https://huggingface.co/techdotus/Ethoric-10M
-- Réplicas en ModelScope: https://modelscope.cn/models/Lazyshu/PyraLM-10M
+- ModelScope PyraLM-10M: https://modelscope.cn/models/Lazyshu/PyraLM-10M
+- Ethoric-10M (atribucion de arquitectura): https://huggingface.co/techdotus/Ethoric-10M

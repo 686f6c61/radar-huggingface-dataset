@@ -2,89 +2,97 @@
 
 ## Resumen
 
-Logos 2.0 (4B) es un modelo de lenguaje de 4.000 millones de parametros especializado en ingenieria de software, publicado por el usuario assFDASD en Hugging Face bajo licencia Apache 2.0. Esta afinado especificamente para tareas de programacion, depuracion, analisis de compromisos tecnicos (trade-offs) y diseno de sistemas, segun indica su model card. El modelo se distribuye unicamente en formato GGUF, con cuantizaciones Q4_K_M y Q8_0, y esta pensado para ejecutarse en local mediante Ollama o llama.cpp.
+Logos 2.0 es un modelo de lenguaje de 4.022 millones de parametros (aproximadamente 4B) desarrollado por el usuario assFDASD y publicado en Hugging Face bajo el identificador `assFDASD/logos-2.0`. Esta especializado en ingenieria de software: generacion de codigo, depuracion, analisis de compromisos tecnicos (trade-offs) y diseno de sistemas, y se distribuye exclusivamente en formato GGUF para su uso con Ollama y otras herramientas compatibles con llama.cpp.
 
-Su relevancia practica radica en el enfoque de despliegue: con la cuantizacion Q4_K_M ocupa aproximadamente 2,6 GB y cabe en GPU de 8 GB de VRAM con una ventana de contexto de 8192 tokens, lo que lo situa en la categoria de modelos de codigo ejecutables en hardware de consumo. La model card incluye configuraciones de Ollama con temperatura 0.4 y recomendaciones para aceleracion Vulkan en tarjetas AMD RDNA1.
+El modelo esta orientado a despliegue local en hardware modesto. Con cuantizacion Q4_K_M ocupa unos 2.6 GB y cabe en GPUs de 8 GB de VRAM con una ventana de contexto de 8192 tokens, lo que lo posiciona como un asistente de programacion ejecutable en equipos de consumo. La model card incluye configuraciones listas para Ollama (`Modelfile` y `Modelfile.q8`) e instrucciones para aceleracion por GPU en tarjetas AMD RDNA1 mediante el backend Vulkan.
 
-No obstante, la informacion publicada es muy escasa: no se detalla la arquitectura base, los datos de entrenamiento, el proceso de ajuste ni resultados de evaluacion medidos. Las cifras de HumanEval que aparecen en la imagen de benchmarks son, segun la propia model card, estimaciones previas a la evaluacion.
+Su relevancia actual radica en su combinacion de tamano reducido, licencia Apache 2.0 permisiva y etiquetas orientadas a tareas de desarrollo, si bien el proyecto es reciente (creado el 21 de diciembre de 2026) y cuenta con poca traccion publica (300 descargas, 0 likes). Los datos de arquitectura interna y entrenamiento no estan documentados en la informacion disponible.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | no disponible |
-| Parametros totales | 4B (segun nombre y descripcion del modelo) |
+| Arquitectura | no disponible (modelo denso de 4B segun parametros totales) |
+| Parametros totales | 4.022.468.096 (~4B) |
 | Parametros activos | no disponible (no se indica que sea MoE) |
-| Longitud de contexto | 8192 tokens (configurado en los Modelfile de Ollama) |
-| Tipos de cuantizacion | Q4_K_M (~2,6 GB), Q8_0 (~4,3 GB) |
-| Idiomas soportados | ingles (en) |
+| Longitud de contexto | 8192 tokens (configurado en los Modelfile; no se documenta el maximo nativo) |
+| Tipos de cuantizacion | Q4_K_M, Q8_0 |
+| Idiomas soportados | Ingles (en) |
 | Licencia | Apache 2.0 |
 | Formato de pesos | GGUF |
 
 ## Arquitectura y entrenamiento
 
-La model card no proporciona informacion sobre la arquitectura del modelo (tipo de transformer, mecanismos de atencion, normalizacion, etc.). Tampoco se documenta el numero de tokens de entrenamiento, la composicion del dataset, ni si hubo fases de RLHF, DPO o ajuste supervisado.
+No se ha publicado informacion sobre la arquitectura interna del modelo en la model card ni en los metadatos disponibles; solo se conoce el recuento de parametros (4.022.468.096), que apunta a un modelo denso de aproximadamente 4B. No se documenta si emplea Transformer estandar, atencion linear u otra variante, ni detalles de la capa de atencion.
 
-Lo unico que se indica es que el modelo esta "tuned" para programacion, depuracion, trade-offs de ingenieria y diseno de sistemas, lo que sugiere un ajuste especifico sobre una base de 4B parametros, pero sin detallar la base ni el procedimiento. Los archivos incluidos son dos GGUF y dos Modelfile de Ollama, con `num_ctx 8192` y `temperature 0.4` como parametros recomendados.
+Tampoco se han publicado datos sobre el entrenamiento: numero de tokens, composicion del dataset, tecnicas de alineacion (RLHF, DPO u otras) o innovaciones tecnicas destacables. La unica informacion funcional es la orientacion declarada a tareas de ingenieria de software (coding, debugging, systems design) y la configuracion recomendada en Ollama con temperatura 0.4 y `num_ctx` 8192. No se debe asumir ningun procedimiento de entrenamiento concreto ante esta ausencia de datos.
 
 ## Capacidades
 
-- Generacion de codigo en ingles, orientada a tareas de ingenieria de software.
-- Depuracion de errores y analisis de codigo (segun la descripcion del autor).
-- Razonamiento sobre compromisos de ingenieria (trade-offs) y diseno de sistemas.
-- Generacion de texto general (pipeline `text-generation`).
-- Soporte de tool calling / function calling: no disponible (no se menciona).
-- Soporte de agentes y razonamiento multi-paso: no disponible (no se menciona).
-- Capacidades multilingues: solo ingles segun el campo `language`.
-- Capacidades especiales (modo thinking, vision, audio): no disponible.
+- Generacion de texto conversacional en ingles (`pipeline_tag: text-generation`, etiqueta `conversational`).
+- Programacion y generacion de codigo, segun la especializacion declarada del modelo.
+- Depuracion y analisis de errores (debugging).
+- Razonamiento sobre compromisos de ingenieria (engineering trade-offs).
+- Diseno de sistemas (systems design).
+- Compatible con endpoints (`endpoints_compatible`), lo que permite su uso mediante API compatible con OpenAI en Ollama.
+- Soporte de tool calling / function calling: no disponible en la documentacion.
+- Soporte de agentes y razonamiento multi-paso: no disponible en la documentacion.
+- Capacidades multimodales (vision, audio): no disponibles.
+- Modo de razonamiento explicito (thinking mode): no disponible.
 
 ## Casos de uso
 
-- Asistente de programacion en local: el modelo puede generar y revisar codigo en ingles dentro de un flujo de Ollama, aprovechando que la cuantizacion Q4_K_M cabe en GPU de 8 GB con 8192 tokens de contexto. Es adecuado para desarrolladores que quieren un asistente sin depender de API externas.
-- Depuracion de errores en el editor: integrado via Ollama o llama.cpp, el modelo puede analizar mensajes de error y fragmentos de codigo para proponer correcciones, tarea para la que fue afinado explicitamente segun la model card.
-- Revision de diseno de sistemas: el modelo esta orientado a discutir trade-offs de arquitectura (por ejemplo, eleccion de bases de datos o patrones de comunicacion), lo que permite usarlo como interlocutor tecnico en fases de diseno.
-- Prototipado rapido en entornos con GPU de consumo: al ejecutarse con Vulkan en tarjetas AMD RDNA1 como la RX 5700 XT, sirve para equipos sin GPU NVIDIA que necesitan generacion de codigo local.
-- Educacion y formacion en programacion: con temperatura 0.4 y contexto de 8192 tokens, puede explicar conceptos y revisar ejercicios en ingles de forma reproducible y sin coste de API.
-- Automatizacion de tareas de texto tecnico: al ser un modelo de `text-generation` en GGUF, puede integrarse en scripts de llama.cpp para generar documentacion o comentarios de codigo en ingles.
+- Asistente de programacion local en estaciones de desarrollo: con la cuantizacion Q4_K_M (~2.6 GB) se puede ejecutar via Ollama en un portatil con GPU de 8 GB, integrandolo en el flujo de trabajo para autocompletado, explicacion de fragmentos y generacion de funciones sin depender de la nube.
+- Revision de codigo en pipelines de pre-commit: el modelo puede invocarse desde scripts locales para senalar problemas evidentes antes de abrir un pull request, aprovechando su especializacion en debugging.
+- Depuracion de errores en entornos aislados: al ejecutarse completamente en local con datos que no salen de la maquina, es adecuado para analizar logs y fragmentos de codigo bajo restricciones de confidencialidad.
+- Diseno de sistemas asistido: puede usarse como apoyo para redactar propuestas de arquitectura y comparar alternativas tecnicas (trade-offs) en documentos de diseno, dentro de sus capacidades declaradas.
+- Prototipado en GPUs AMD de gama antigua: la documentacion detalla el uso del backend Vulkan en Ollama, LM Studio y llama.cpp, lo que permite aceleracion por GPU en tarjetas RDNA1 como la RX 5700 XT.
+- Entorno de investigacion para modelos pequenos de codigo: las dos cuantizaciones publicadas (Q4_K_M y Q8_0) permiten comparar la perdida de calidad por cuantizacion en tareas de programacion.
+- Aplicaciones de chat tecnico en ingles con 8192 tokens de contexto: suficiente para conversaciones multi-turno sobre un repositorio o un fichero de codigo medio, con la configuracion de temperatura 0.4 recomendada por el autor.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks medidos en la informacion disponible. La model card incluye una imagen de benchmarks, pero advierte explicitamente de que las cifras de HumanEval pass@1 son estimaciones previas a la evaluacion (`~67-72% est.`) y deben sustituirse por resultados medidos.
+La model card incluye una imagen con resultados de benchmarks, pero no proporciona la tabla numerica en texto. El autor advierte explicitamente que las cifras de HumanEval pass@1 de esa visual son estimaciones previas a la evaluacion (`~67–72% est.`) y deben sustituirse por resultados medidos tras la evaluacion.
 
-| Benchmark | Resultado | Nota |
-|---|---|---|
-| HumanEval pass@1 | ~67-72% (estimacion) | Cifra estimada, no medida, segun la model card |
-| Otros benchmarks | no disponible | Sin datos publicados |
+| Benchmark | Resultado |
+|---|---|
+| HumanEval pass@1 | Estimacion previa del autor: ~67-72% (no medido) |
+| MMLU | no disponible |
+| GSM8K | no disponible |
+
+No se han publicado resultados de benchmarks medidos en la informacion disponible mas alla de la estimacion indicada por el propio autor.
 
 ## Requisitos de hardware
 
-- VRAM estimada: ~2,6 GB con Q4_K_M y ~4,3 GB con Q8_0, segun los tamanos de archivo indicados en la model card.
-- GPU recomendadas: no se especifican modelos concretos; la model card indica que Q4_K_M cabe facilmente en 8 GB de VRAM con `num_ctx 8192` y que Q8_0 tambien cabe en 8 GB.
-- GPU de consumo: si, cabe en GPU de 8 GB. Se menciona compatibilidad con AMD RDNA1 (RX 5700 XT) activando el backend Vulkan en Ollama, LM Studio o llama.cpp.
-- Opciones de despliegue: Ollama (con los Modelfile incluidos), llama.cpp y LM Studio.
-- Latencia y throughput: no disponible.
+- VRAM estimada: ~2.6 GB con Q4_K_M y ~4.3 GB con Q8_0, segun los tamanos de fichero indicados en la model card.
+- Compatibilidad con GPU de consumo: si, ambas cuantizaciones caben en GPUs de 8 GB de VRAM con `num_ctx` de 8192, tal como indica el autor.
+- GPU recomendadas: no se especifican modelos concretos; la documentacion menciona expresamente tarjetas AMD RDNA1 como la RX 5700 XT, usando el backend Vulkan en Ollama, LM Studio o llama.cpp.
+- Opciones de despliegue: Ollama (con los `Modelfile` incluidos), llama.cpp y LM Studio (compatibles con GGUF); otros frameworks GGUF como TGI o vLLM no se mencionan.
+- Latencia y throughput: no disponibles.
+- Tamano del repositorio en Hugging Face: 14.3 GB (incluye ficheros auxiliares como imagenes y configuraciones, ademas de los dos GGUF).
 
 ## Comparativa con modelos similares
 
-No se han proporcionado datos de rendimiento medidos que permitan una comparativa cuantitativa fiable con otros modelos de 4B orientados a codigo. La comparativa se limita a caracteristicas publicadas.
+No se dispone de datos comparativos publicados en la informacion proporcionada. La tabla siguiente recoge unicamente los parametros conocidos de Logos 2.0; los modelos alternativos no estan documentados en los datos disponibles.
 
-| Modelo | Parametros | Contexto | Licencia | Formato | Rendimiento |
+| Modelo | Parametros | Contexto | Licencia | Rendimiento publicado | Disponibilidad |
 |---|---|---|---|---|---|
-| Logos 2.0 (4B) | 4B | 8192 tokens | Apache 2.0 | GGUF | HumanEval ~67-72% (estimado, no medido) |
-| Alternativas de 4B para codigo | no disponible | no disponible | no disponible | no disponible | no disponible |
-
-No se dispone de informacion suficiente para identificar alternativas concretas con datos verificables en esta ficha.
+| Logos 2.0 (assFDASD) | ~4B | 8192 (configurado) | Apache 2.0 | Solo estimacion de HumanEval (~67-72%, no medida) | Hugging Face, GGUF/Ollama |
+| Alternativa de ~4B orientada a codigo | no disponible | no disponible | no disponible | no disponible | no disponible |
 
 ## Limitaciones y advertencias
 
-- Sesgos conocidos: no disponibles; no se documenta ninguna evaluacion de sesgos.
-- Riesgo de alucinacion: no cuantificado; como modelo de 4B sin benchmarks medidos, el riesgo en tareas de codigo y diseno de sistemas no esta evaluado.
-- Limitaciones de contexto e idioma: ventana de 8192 tokens configurada en los Modelfile; el modelo solo declara soporte de ingles, por lo que su rendimiento en castellano u otros idiomas no esta garantizado.
-- Restricciones de licencia: Apache 2.0 permite uso comercial, modificacion y redistribucion con atribucion y aviso de cambios; no se indican restricciones adicionales.
-- Caveats para produccion: las cifras de HumanEval son estimaciones del autor, no resultados medidos; no hay informacion sobre arquitectura, datos de entrenamiento ni evaluaciones independientes. El repositorio tiene 0 descargas y 0 likes en el momento de la consulta, lo que indica ausencia de validacion por parte de la comunidad.
-- Calidad de la documentacion: la model card es minima y no permite verificar afirmaciones sobre capacidades de depuracion o diseno de sistemas.
+- Solo soporta ingles; no hay indicios de capacidad multilingue y el castellano no esta respaldado por la documentacion.
+- Modelo de 4B parametros: la precisión en tareas complejas de razonamiento, matematicas o arquitecturas de software extensas sera limitada comparada con modelos mayores, y el riesgo de alucinacion de APIs y detalles tecnicos es relevante.
+- Los unicos datos de rendimiento existentes son estimaciones del propio autor (HumanEval ~67-72% estimado) no medidas; deben tratarse con cautela hasta que haya evaluaciones independientes.
+- No hay documentacion sobre entrenamiento, datos, sesgos ni alineacion, lo que impide evaluar riesgos de sesgo o comportamiento en produccion.
+- Proyecto muy reciente y con escaso respaldo de la comunidad (300 descargas, 0 likes al momento de la consulta); no hay evidencia de mantenimiento continuado.
+- La ventana de 8192 tokens esta configurada en los Modelfile, pero no se documenta el contexto maximo nativo del modelo ni el rendimiento a contextos mayores.
+- La licencia Apache 2.0 permite uso comercial y modificacion, pero el usuario debe verificar de forma independiente que los pesos del modelo y los datos subyacentes cumplan las condiciones que el autor no ha hecho publicas.
 
 ## Enlaces
 
-- Hugging Face: https://huggingface.co/assFDASD/logos-2.0
-- No se han encontrado otros enlaces (papers, blogs, repositorios o demos) en la informacion proporcionada.
+- Modelo en Hugging Face: https://huggingface.co/assFDASD/logos-2.0
+- Banner incluido en la model card: https://huggingface.co/assFDASD/logos-2.0/resolve/main/banner.png
+- Imagen de benchmarks: https://huggingface.co/assFDASD/logos-2.0/resolve/main/benchmark.png
+- Repositorio de ficheros GGUF y Modelfile: https://huggingface.co/assFDASD/logos-2.0/tree/main

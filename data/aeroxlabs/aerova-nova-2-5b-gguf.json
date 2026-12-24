@@ -64,8 +64,8 @@
   "removed": false,
   "removed_at": null,
   "removal_pattern": null,
-  "renamed_to": null,
-  "renamed_at": null,
+  "renamed_to": "OrbitalAI/Aerova-Nova-2.5B-GGUF",
+  "renamed_at": "2026-12-24T02:21:07.247Z",
   "benchmarks": [],
   "sources": []
 }

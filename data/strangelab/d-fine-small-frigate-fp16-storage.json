@@ -44,6 +44,37 @@
   "removal_pattern": null,
   "renamed_to": null,
   "renamed_at": null,
-  "benchmarks": [],
+  "benchmarks": [
+    {
+      "task": null,
+      "dataset": "Strange Lab test — Frigate replay. Counts measure detections rather than precision or recall.",
+      "metric": "ONNX graph (MB)",
+      "value": 21.3
+    },
+    {
+      "task": null,
+      "dataset": "Strange Lab test — Frigate replay. Counts measure detections rather than precision or recall.",
+      "metric": "Detections across 20 COCO validation images (count)",
+      "value": 134
+    },
+    {
+      "task": null,
+      "dataset": "Strange Lab test — Frigate replay. Counts measure detections rather than precision or recall.",
+      "metric": "Detections across 20 frames of one fixed camera (count)",
+      "value": 223
+    },
+    {
+      "task": null,
+      "dataset": "Strange Lab test — Frigate replay. Counts measure detections rather than precision or recall.",
+      "metric": "Stock detections on the same camera frames (count)",
+      "value": 222
+    },
+    {
+      "task": null,
+      "dataset": "Strange Lab test — Frigate replay. Counts measure detections rather than precision or recall.",
+      "metric": "Reference ONNX graph (MB)",
+      "value": 41.75
+    }
+  ],
   "sources": []
 }

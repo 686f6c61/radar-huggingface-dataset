@@ -1,93 +1,85 @@
 # HyperionGrayAI/cybermodels-memory-safety-2.4t
 
 ## Resumen
+HyperionGrayAI/cybermodels-memory-safety-2.4t (v0.4) es un adaptador LoRA de PEFT especializado en seguridad defensiva y programacion de sistemas en C, C++ y Rust con foco en seguridad de memoria. Lo desarrolla el equipo Hyperion Gray y se publica bajo licencia Apache 2.0 con soporte exclusivo para ingles. El adaptador se monta sobre el modelo base `hyperiongray/qwennifer-flash-2.4t`, que da nombre al identificador ("2.4t"), aunque la model card no detalla la arquitectura ni el numero de parametros del modelo base.
 
-HyperionGrayAI/cybermodels-memory-safety-2.4t (v0.3) es un adaptador LoRA de especialización en seguridad defensiva de la memoria para C, C++ y Rust, desarrollado por Hyperion Gray sobre el modelo base `hyperiongray/qwennifer-flash-2.4t`. El adaptador se centra en detección de vulnerabilidades, idioms seguros, sanitizers y hardening de compiladores para programación de sistemas con garantías de seguridad de memoria.
+El modelo resuelve un problema muy concreto: disponer de un especialista ligero que detecte vulnerabilidades de memoria, recomiende idiomas seguros, explique sanitizers (ASan, UBSan, Miri) y aplique estrategias de endurecimiento de compilador sin salirse del ambito defensivo. Es relevante ahora porque el entrenamiento se ha realizado con una tecnica denominada "GPUless native averaged MeZO + pTPU VNNI" con adaptacion rank-8 sobre `lm_head`, lo que permite afinar modelos grandes sin GPU dedicada y con un consumo de recursos minimo. El repositorio ocupa 0.0 GB y solo contiene el adaptador y artefactos de evaluacion, no pesos completos.
 
-El entrenamiento se realizó con una técnica denominada "GPUless native averaged MeZO + pTPU VNNI", con adaptación sparse de rango 4 sobre `lm_head` y sin fuga de pasajes entre los splits de entrenamiento y evaluación. El paquete incluye el adaptador PEFT (`adapter_model.safetensors`), un índice de referencia offline en SQLite FTS5 (`references.sqlite`), puntuaciones de evaluación held-out y metadatos de procedencia (`release.json`).
+La evaluacion publicada muestra mejoras modestas pero consistentes frente al modelo base tanto sin recuperacion (Top-1 de 49.80% frente a 48.21%) como con recuperacion FTS5 (78.05% frente a 77.28%), con descenso de la NLL en ambos casos.
 
-Es relevante porque propone un flujo de especialización de bajo coste (entrenamiento sin GPU mediante MeZO y pTPU) aplicado a un dominio técnico acotado, con evaluación RAG explícita que separa el rendimiento closed-book del rendimiento con recuperación.
-
-## Especificaciones tecnicas
+## Especificaciones técnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | LoRA (PEFT) sobre modelo base transformer `hyperiongray/qwennifer-flash-2.4t`; adaptación sparse de rango 4 en `lm_head` |
-| Parametros totales | no disponible (adaptador LoRA; el modelo base no detalla su tamaño en la información proporcionada) |
-| Parametros activos | no disponible |
-| Longitud de contexto | no disponible |
-| Tipos de cuantizacion | no disponible |
-| Idiomas soportados | inglés (en) |
+| Arquitectura | Adaptador LoRA (PEFT) rank-8 sobre `lm_head` del modelo base `hyperiongray/qwennifer-flash-2.4t`; arquitectura del base no disponible |
+| Parametros totales | No disponible (adaptador de tamano muy reducido; repo 0.0 GB) |
+| Parametros activos | No disponible |
+| Longitud de contexto | No disponible |
+| Tipos de cuantizacion | No disponible |
+| Idiomas soportados | Ingles (en) |
 | Licencia | Apache 2.0 |
-| Formato de pesos | safetensors (adaptador PEFT: `adapter_model.safetensors`, `adapter_config.json`) |
+| Formato de pesos | PEFT safetensors (`adapter_model.safetensors`), `adapter_config.json` |
 
 ## Arquitectura y entrenamiento
+Se trata de un adaptador LoRA de rango 8 aplicado unicamente a la capa `lm_head` del modelo base `hyperiongray/qwennifer-flash-2.4t`. La model card indica que el entrenamiento se realizo con "GPUless native averaged MeZO + pTPU VNNI". MeZO es un optimizador zero-order que estima gradientes mediante perturbaciones, por lo que reduce drasticamente los requisitos de memoria; la nomenclatura pTPU VNNI sugiere ejecucion sobre aceleradores con instrucciones VNNI, aunque el detalle tecnico no esta documentado en la card. La adaptacion se restringe a una unica capa, lo que explica la ausencia de cambios en la arquitectura base y el tamano minusculo del repositorio.
 
-El artefacto es un adaptador LoRA de tipo PEFT que se aplica sobre el modelo base `hyperiongray/qwennifer-flash-2.4t`. La adaptación se limita a una modificación sparse de rango 4 sobre la capa `lm_head`, lo que implica un número muy reducido de parámetros entrenables y un coste de almacenamiento mínimo (el tamaño del repositorio figura como 0.0 GB).
-
-El entrenamiento se describe como "GPUless native averaged MeZO + pTPU VNNI": optimización sin memoria de gradiente mediante MeZO (Zero-Order optimization) con promediado nativo y ejecución sobre pTPU con instrucciones VNNI. El autor indica que no hubo fuga de pasajes entre los conjuntos de entrenamiento y de evaluación held-out. No se detallan el número de tokens de entrenamiento, la composición del dataset ni si se aplicaron etapas de RLHF o DPO. El paquete incluye un índice de referencia offline en SQLite FTS5 (`references.sqlite`) para recuperación de pasajes en tiempo de inferencia.
+El dominio de entrenamiento es estrictamente defensivo: seguridad de memoria en C, C++ y Rust. La card enfatiza que no hay fuga de pasajes entre los conjuntos de entrenamiento y de evaluacion ("zero train/test passage leakage"), lo cual es una salvaguarda metodologica destacable frente a benchmarks contaminados. Ademas del adaptador se publica un indice offline en SQLite con FTS5 (`references.sqlite`) que permite recuperacion local sobre el catalogo de referencias, y un archivo `release.json` con trazabilidad.
 
 ## Capacidades
-
-- Generación de texto en inglés orientada a conocimiento técnico de seguridad defensiva.
-- Detección de vulnerabilidades de seguridad de memoria en C, C++ y Rust.
-- Recomendación de idioms seguros y patrones de programación memory-safe.
-- Conocimiento sobre sanitizers (por ejemplo, ASan, UBSan) y hardening de compiladores.
-- Soporte de flujo RAG mediante el índice FTS5 incluido (`references.sqlite`), que mejora la precisión en preguntas con recuperación de pasajes.
-- Especialización de dominio acotada: seguridad defensiva y ingeniería de sistemas; no se documentan capacidades de tool calling, agentes, visión, audio ni modo de razonamiento extendido.
+- Generacion de texto centrada en conocimiento tecnico de seguridad defensiva.
+- Deteccion y explicacion de vulnerabilidades de memoria en C, C++ y Rust (buffer overflows, use-after-free, dobles liberaciones, datos no inicializados, aliasing).
+- Recomendacion de idiomas y patrones seguros (ownership de Rust, `std::span`, smart pointers, contenedores seguros).
+- Explicacion y uso de sanitizers (AddressSanitizer, UndefinedBehaviorSanitizer, MemorySanitizer, Miri) y de flags de endurecimiento del compilador.
+- Integracion con un indice SQLite FTS5 offline para recuperacion de referencias (RAG local sin llamadas de red).
+- El pipeline es text-generation, con soporte de solo ingles.
+- No se menciona soporte de tool calling, agentes, vision, audio ni modo thinking en la informacion disponible.
 
 ## Casos de uso
-
-- Revisión de código en C y C++ para detectar patrones de desbordamiento de buffer, use-after-free y dobles liberaciones: el adaptador aporta conocimiento específico de vulnerabilidades de memoria y puede integrarse en pipelines de análisis estático asistido por LLM.
-- Asistencia en migración de código C/C++ a Rust: el modelo puede sugerir equivalentes seguros y señalar construcciones que requieren `unsafe` y por qué.
-- Consulta técnica con recuperación documental: usando el índice FTS5 incluido, el sistema puede responder preguntas sobre sanitizers y flags de hardening recuperando primero pasajes relevantes y generando después la respuesta.
-- Formación y concienciación en seguridad: generación de explicaciones sobre clases de vulnerabilidad de memoria y su mitigación para equipos de desarrollo.
-- Configuración de toolchains de compilación endurecida: recomendaciones sobre flags de compilador y opciones de sanitizers en proyectos de sistemas.
-- Base para especializaciones adicionales: al ser un adaptador LoRA sobre un modelo base compartido, puede combinarse o sustituirse por otros adaptadores de la familia Cybermodels para cubrir dominios de seguridad distintos.
-- Evaluación comparativa de técnicas de entrenamiento sin GPU: el paquete incluye `eval/scores.json` y `release.json`, lo que permite reproducir y auditar la metodología MeZO + pTPU.
+- Revision de codigo en CI/CD: ejecutar el modelo como parte de un pipeline de analisis estatico asistido que enumera riesgos de memoria en fragmentos de C/C++/Rust y propone parches, apoyandose en `references.sqlite` para citar reglas concretas.
+- Deteccion de vulnerabilidades en auditorias: analizar funciones sospechosas (copias sin comprobar longitud, manejo manual de punteros) y generar explicaciones tecnicas trazables utiles para informes.
+- Migracion asistida de C/C++ a Rust: explicar equivalencias de ownership, prestamos y lifetimes y sugerir reescrituras seguras de funciones concretas.
+- Formacion de desarrolladores: generar material didactico sobre sanitizers, flags de compilador y patrones seguros de programacion, siempre en el dominio defensivo y en ingles.
+- Endurecimiento de builds: revisar Makefile/CMakeLists y proponer flags de hardening y comprobaciones de sanitizers para detectar fallos antes de produccion.
+- Analisis de informes de crash: dado un stack trace e informacion de un fallo de memoria, identificar la clase de error y proponer mitigaciones (guardas, validaciones de longitud, isolacion de memoria).
+- Asistente offline en entornos sin GPU: al estar entrenado con MeZO y publicarse como LoRA, puede montarse sobre el modelo base en un entorno controlado, con recuperacion FTS5 local como complemento.
 
 ## Benchmarks y rendimiento
+La unica evaluacion publicada es la del autor, con cero fuga de pasajes entre splits:
 
-Evaluación held-out con cero fuga de pasajes entre train y test, según la model card:
-
-| Condición | Tokens | Base Top-1 | LoRA Top-1 | Base NLL | LoRA NLL |
+| Condicion | Tokens | Base Top-1 | LoRA Top-1 | Base NLL | LoRA NLL |
 |---|---:|---:|---:|---:|---:|
-| Solo pregunta (`test-closed`) | 251 | 48.21% | 49.40% | 3.258 | 3.084 |
-| Con recuperación FTS5 (`test-rag`) | 647 | 77.28% | 78.21% | 1.374 | 1.312 |
+| Solo pregunta (`test-closed`) | 251 | 48.21% | 49.80% | 3.258 | 3.066 |
+| Con recuperacion FTS5 (`test-rag`) | 647 | 77.28% | 78.05% | 1.374 | 1.301 |
 
-La mejora del adaptador sobre el base es moderada en Top-1 (aproximadamente +1.2 puntos en ambas condiciones) y algo mayor en NLL (reducción de 0.174 en closed y 0.062 en RAG). El salto principal de rendimiento proviene de la recuperación FTS5, que eleva el Top-1 de ~48-49% a ~77-78%.
+El dataset es pequeno (251 tokens en cerrado y 647 en RAG), por lo que la ganancia debe interpretarse con cautela. No se han publicado resultados de MMLU, HumanEval, GSM8K ni de benchmarks de seguridad de memoria (por ejemplo, Cybench o CVE-Bench) en la informacion disponible.
 
 ## Requisitos de hardware
-
-- VRAM estimada para inferencia: no disponible; depende del modelo base `qwennifer-flash-2.4t`, cuyas especificaciones no se detallan en la información proporcionada. El adaptador LoRA en sí ocupa un espacio mínimo (repo de 0.0 GB).
+- VRAM para inferencia: no disponible en la model card; depende del modelo base `qwennifer-flash-2.4t`, cuyo tamano no esta documentado en la informacion proporcionada.
 - GPU recomendadas: no disponible.
-- Cabe en GPU de consumo: no disponible; el entrenamiento se realizó sin GPU (GPUless), pero la inferencia requiere cargar el modelo base.
-- Opciones de despliegue: PEFT sobre el modelo base; no se documentan integraciones con vLLM, llama.cpp, Ollama o TGI.
-- Latencia y throughput: no disponible.
+- Encaje en GPU de consumo: no confirmado; el adaptador LoRA por si mismo es de muy baja huella, pero la inferencia exige cargar el modelo base.
+- Opciones de despliegue: PEFT + `transformers` es la ruta directa por el tag `peft`. No se documentan vLLM, TGI, llama.cpp ni Ollama.
+- Latencia y throughput: no disponibles.
+- El entrenamiento se hizo sin GPU dedicada ("GPUless native averaged MeZO + pTPU VNNI"), lo que sugiere que el afinado es viable en entornos modestos, pero no implica que la inferencia lo sea.
 
 ## Comparativa con modelos similares
+No hay comparables directos identificables con informacion verificable en la card. Como referencia estructural (adaptadores LoRA de dominio, no de seguridad), el propio proyecto declara un catalogo con `HyperionGrayAI/cybermodels-team` y `HyperionGrayAI/cybermodels-v0.4`; no se dispone de cifras comparativas de otros afines.
 
-No se dispone de datos de modelos comparables en la información proporcionada. Como referencia estructural, este adaptador se diferencia de otros modelos de seguridad por ser un LoRA de dominio acotado sobre un modelo base compartido, con evaluación RAG explícita y entrenamiento sin GPU, pero no hay cifras de parámetros, contexto ni benchmarks de alternativas para establecer una comparación cuantitativa.
-
-| Modelo | Parámetros | Contexto | Licencia | Disponibilidad |
-|---|---|---|---|---|
-| cybermodels-memory-safety-2.4t | no disponible (LoRA sobre base) | no disponible | Apache 2.0 | Hugging Face |
-| Alternativas comparables | no disponible | no disponible | no disponible | no disponible |
+| Modelo | Base | Contexto | Licencia | Dominio | Benchmark publicado |
+|---|---|---|---|---|---|
+| HyperionGrayAI/cybermodels-memory-safety-2.4t | `qwennifer-flash-2.4t` | no disponible | Apache 2.0 | Seguridad de memoria C/C++/Rust | Eval propio (Top-1 49.80% cerrado / 78.05% RAG) |
+| Alternativas comparables | no disponible | no disponible | no disponible | no disponible | no disponible |
 
 ## Limitaciones y advertencias
-
-- Dominio muy restringido: solo cubre seguridad defensiva de memoria en C, C++ y Rust; fuera de ese ámbito el rendimiento no está garantizado.
-- Solo inglés: no se documenta soporte multilingüe.
-- Riesgo de alucinación en recomendaciones técnicas de seguridad: el Top-1 en modo closed-book es de 49.40%, por lo que conviene usar siempre la variante con recuperación FTS5 (78.21%) y validar las salidas.
-- Requiere el modelo base `hyperiongray/qwennifer-flash-2.4t` para funcionar; el adaptador no es autónomo.
-- Licencia Apache 2.0: permite uso comercial, pero debe verificarse la licencia del modelo base, no detallada en la información proporcionada.
-- Repositorio con 0 descargas y 0 likes en el momento de la consulta; sin evidencia de uso en producción.
-- No se documentan longitudes de contexto, cuantizaciones ni requisitos de hardware, lo que dificulta planificar el despliegue.
-- El entrenamiento GPUless con MeZO y pTPU es una metodología poco extendida; conviene auditar `eval/scores.json` y `release.json` antes de adoptarla en producción.
+- Ambito deliberadamente restringido a "seguridad defensiva y ingenieria de sistemas"; el modelo probablemente rechace o degrade en tareas fuera de este dominio.
+- Solo ingles; no hay cobertura de castellano ni de otros idiomas.
+- Dataset de evaluacion muy pequeno (251 y 647 tokens), por lo que las mejoras reportadas tienen alta varianza.
+- El adaptador afecta unicamente a `lm_head` (rank-8), lo que puede limitar cambios profundos de razonamiento; conviene validar en datos propios antes de usarlo en produccion.
+- Riesgo de alucinacion en referencias, CVE, flags de compilador y APIs concretas: la card recomienda el uso de `references.sqlite` mediante RAG para mitigar este riesgo.
+- Requiere emparejarse con el modelo base `hyperiongray/qwennifer-flash-2.4t`, cuyas condiciones de uso y tamano no estan detallados en esta ficha.
+- Sin informes independientes de seguridad ni revision externa del propio modelo; el autor es el unico evaluador publicado.
+- Licencia Apache 2.0 permite uso comercial, pero al no especificarse restricciones adicionales en la card, se recomienda revisar `release.json` y la licencia del modelo base antes de producción.
 
 ## Enlaces
-
 - Modelo en Hugging Face: https://huggingface.co/HyperionGrayAI/cybermodels-memory-safety-2.4t
 - Dataset del equipo: https://huggingface.co/datasets/HyperionGrayAI/cybermodels-team
-- Dataset v0.3: https://huggingface.co/datasets/HyperionGrayAI/cybermodels-v0.3
-- Modelo base: `hyperiongray/qwennifer-flash-2.4t` (referenciado en la model card; no se proporciona URL directa)
+- Dataset v0.4: https://huggingface.co/datasets/HyperionGrayAI/cybermodels-v0.4

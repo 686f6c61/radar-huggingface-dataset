@@ -56,6 +56,277 @@
   "removal_pattern": null,
   "renamed_to": null,
   "renamed_at": null,
-  "benchmarks": [],
+  "benchmarks": [
+    {
+      "task": "Universal Dependencies parsing (German)",
+      "dataset": "UD German-GSD r2.19",
+      "metric": "UPOS",
+      "value": 94.8
+    },
+    {
+      "task": "Universal Dependencies parsing (German)",
+      "dataset": "UD German-GSD r2.19",
+      "metric": "Morphological features",
+      "value": 83.1
+    },
+    {
+      "task": "Universal Dependencies parsing (German)",
+      "dataset": "UD German-GSD r2.19",
+      "metric": "Lemma",
+      "value": 96.3
+    },
+    {
+      "task": "Universal Dependencies parsing (German)",
+      "dataset": "UD German-GSD r2.19",
+      "metric": "UAS",
+      "value": 79.3
+    },
+    {
+      "task": "Universal Dependencies parsing (German)",
+      "dataset": "UD German-GSD r2.19",
+      "metric": "LAS",
+      "value": 74.1
+    },
+    {
+      "task": "Universal Dependencies parsing (Spanish)",
+      "dataset": "UD Spanish-AnCora r2.19",
+      "metric": "UPOS",
+      "value": 97.9
+    },
+    {
+      "task": "Universal Dependencies parsing (Spanish)",
+      "dataset": "UD Spanish-AnCora r2.19",
+      "metric": "Morphological features",
+      "value": 97.4
+    },
+    {
+      "task": "Universal Dependencies parsing (Spanish)",
+      "dataset": "UD Spanish-AnCora r2.19",
+      "metric": "Lemma",
+      "value": 98.7
+    },
+    {
+      "task": "Universal Dependencies parsing (Spanish)",
+      "dataset": "UD Spanish-AnCora r2.19",
+      "metric": "UAS",
+      "value": 86.6
+    },
+    {
+      "task": "Universal Dependencies parsing (Spanish)",
+      "dataset": "UD Spanish-AnCora r2.19",
+      "metric": "LAS",
+      "value": 82.5
+    },
+    {
+      "task": "Universal Dependencies parsing (Spanish)",
+      "dataset": "UD Spanish-GSD r2.19",
+      "metric": "UPOS",
+      "value": 95.6
+    },
+    {
+      "task": "Universal Dependencies parsing (Spanish)",
+      "dataset": "UD Spanish-GSD r2.19",
+      "metric": "Morphological features",
+      "value": 95.9
+    },
+    {
+      "task": "Universal Dependencies parsing (Spanish)",
+      "dataset": "UD Spanish-GSD r2.19",
+      "metric": "Lemma",
+      "value": 96.5
+    },
+    {
+      "task": "Universal Dependencies parsing (Spanish)",
+      "dataset": "UD Spanish-GSD r2.19",
+      "metric": "UAS",
+      "value": 85.1
+    },
+    {
+      "task": "Universal Dependencies parsing (Spanish)",
+      "dataset": "UD Spanish-GSD r2.19",
+      "metric": "LAS",
+      "value": 80.1
+    },
+    {
+      "task": "Universal Dependencies parsing (French)",
+      "dataset": "UD French-GSD r2.19",
+      "metric": "UPOS",
+      "value": 97.5
+    },
+    {
+      "task": "Universal Dependencies parsing (French)",
+      "dataset": "UD French-GSD r2.19",
+      "metric": "Morphological features",
+      "value": 97.2
+    },
+    {
+      "task": "Universal Dependencies parsing (French)",
+      "dataset": "UD French-GSD r2.19",
+      "metric": "Lemma",
+      "value": 98
+    },
+    {
+      "task": "Universal Dependencies parsing (French)",
+      "dataset": "UD French-GSD r2.19",
+      "metric": "UAS",
+      "value": 87.9
+    },
+    {
+      "task": "Universal Dependencies parsing (French)",
+      "dataset": "UD French-GSD r2.19",
+      "metric": "LAS",
+      "value": 84.8
+    },
+    {
+      "task": "Universal Dependencies parsing (French)",
+      "dataset": "UD French-Sequoia r2.19",
+      "metric": "UPOS",
+      "value": 98.2
+    },
+    {
+      "task": "Universal Dependencies parsing (French)",
+      "dataset": "UD French-Sequoia r2.19",
+      "metric": "Morphological features",
+      "value": 95.7
+    },
+    {
+      "task": "Universal Dependencies parsing (French)",
+      "dataset": "UD French-Sequoia r2.19",
+      "metric": "Lemma",
+      "value": 98.1
+    },
+    {
+      "task": "Universal Dependencies parsing (French)",
+      "dataset": "UD French-Sequoia r2.19",
+      "metric": "UAS",
+      "value": 89.5
+    },
+    {
+      "task": "Universal Dependencies parsing (French)",
+      "dataset": "UD French-Sequoia r2.19",
+      "metric": "LAS",
+      "value": 86.4
+    },
+    {
+      "task": "Universal Dependencies parsing (Italian)",
+      "dataset": "UD Italian-MarkIT r2.19",
+      "metric": "UPOS",
+      "value": 94.2
+    },
+    {
+      "task": "Universal Dependencies parsing (Italian)",
+      "dataset": "UD Italian-MarkIT r2.19",
+      "metric": "Morphological features",
+      "value": 87.8
+    },
+    {
+      "task": "Universal Dependencies parsing (Italian)",
+      "dataset": "UD Italian-MarkIT r2.19",
+      "metric": "Lemma",
+      "value": 85.9
+    },
+    {
+      "task": "Universal Dependencies parsing (Italian)",
+      "dataset": "UD Italian-MarkIT r2.19",
+      "metric": "UAS",
+      "value": 77.3
+    },
+    {
+      "task": "Universal Dependencies parsing (Italian)",
+      "dataset": "UD Italian-MarkIT r2.19",
+      "metric": "LAS",
+      "value": 70.8
+    },
+    {
+      "task": "Universal Dependencies parsing (Italian)",
+      "dataset": "UD Italian-Valico r2.19",
+      "metric": "UPOS",
+      "value": 93.8
+    },
+    {
+      "task": "Universal Dependencies parsing (Italian)",
+      "dataset": "UD Italian-Valico r2.19",
+      "metric": "Morphological features",
+      "value": 85.4
+    },
+    {
+      "task": "Universal Dependencies parsing (Italian)",
+      "dataset": "UD Italian-Valico r2.19",
+      "metric": "Lemma",
+      "value": 86.4
+    },
+    {
+      "task": "Universal Dependencies parsing (Italian)",
+      "dataset": "UD Italian-Valico r2.19",
+      "metric": "UAS",
+      "value": 81.4
+    },
+    {
+      "task": "Universal Dependencies parsing (Italian)",
+      "dataset": "UD Italian-Valico r2.19",
+      "metric": "LAS",
+      "value": 74
+    },
+    {
+      "task": "Universal Dependencies parsing (Portuguese)",
+      "dataset": "UD Portuguese-Bosque r2.19",
+      "metric": "UPOS",
+      "value": 95.5
+    },
+    {
+      "task": "Universal Dependencies parsing (Portuguese)",
+      "dataset": "UD Portuguese-Bosque r2.19",
+      "metric": "Morphological features",
+      "value": 84.5
+    },
+    {
+      "task": "Universal Dependencies parsing (Portuguese)",
+      "dataset": "UD Portuguese-Bosque r2.19",
+      "metric": "Lemma",
+      "value": 97.7
+    },
+    {
+      "task": "Universal Dependencies parsing (Portuguese)",
+      "dataset": "UD Portuguese-Bosque r2.19",
+      "metric": "UAS",
+      "value": 85.5
+    },
+    {
+      "task": "Universal Dependencies parsing (Portuguese)",
+      "dataset": "UD Portuguese-Bosque r2.19",
+      "metric": "LAS",
+      "value": 80.5
+    },
+    {
+      "task": "Universal Dependencies parsing (Portuguese)",
+      "dataset": "UD Portuguese-Porttinari r2.19",
+      "metric": "UPOS",
+      "value": 97
+    },
+    {
+      "task": "Universal Dependencies parsing (Portuguese)",
+      "dataset": "UD Portuguese-Porttinari r2.19",
+      "metric": "Morphological features",
+      "value": 86
+    },
+    {
+      "task": "Universal Dependencies parsing (Portuguese)",
+      "dataset": "UD Portuguese-Porttinari r2.19",
+      "metric": "Lemma",
+      "value": 98.6
+    },
+    {
+      "task": "Universal Dependencies parsing (Portuguese)",
+      "dataset": "UD Portuguese-Porttinari r2.19",
+      "metric": "UAS",
+      "value": 88
+    },
+    {
+      "task": "Universal Dependencies parsing (Portuguese)",
+      "dataset": "UD Portuguese-Porttinari r2.19",
+      "metric": "LAS",
+      "value": 83.4
+    }
+  ],
   "sources": []
 }

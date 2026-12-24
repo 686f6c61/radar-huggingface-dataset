@@ -1,0 +1,53 @@
+{
+  "schema": 2,
+  "id": "Perhovin/act-so101-tube-to-box",
+  "slug": "perhovin-act-so101-tube-to-box",
+  "author": "Perhovin",
+  "url": "https://huggingface.co/Perhovin/act-so101-tube-to-box",
+  "created_at": "2026-12-23T22:11:21.000Z",
+  "updated_at": "2026-12-23T22:11:48.000Z",
+  "license": "apache-2.0",
+  "license_family": "oss",
+  "pipeline_tag": "robotics",
+  "library": "lerobot",
+  "languages": [],
+  "tags": [
+    "lerobot",
+    "safetensors",
+    "robotics",
+    "act",
+    "so101",
+    "imitation-learning",
+    "dataset:Perhovin/so101-tube-to-box",
+    "license:apache-2.0",
+    "region:us"
+  ],
+  "likes": 0,
+  "downloads_30d": 0,
+  "trending_score": 0,
+  "parameters": 51668614,
+  "parameters_human": "51.7M",
+  "storage_bytes": 206714864,
+  "storage_human": "207 MB",
+  "context_length": null,
+  "base_model": null,
+  "formats": [
+    "safetensors"
+  ],
+  "is_conversational": false,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [],
+  "sources": [
+    {
+      "title": "Tubo De Pornografia E Vídeos De Sexo MILF Grátis Em Tubemilf.com",
+      "url": "https://www.tubemilf.com/pt/",
+      "snippet": "veja uma coleção deslumbrante de vídeos de sexo num dos melhores tubos de pornografia MILF da cidade. Um site raro e exclusivo …"
+    }
+  ]
+}

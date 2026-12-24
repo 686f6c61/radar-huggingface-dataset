@@ -2,91 +2,89 @@
 
 ## Resumen
 
-Muse-Glimmer-1.5-30B-UNCENSORED-BF16-GGUF es una recopilación de cuantizaciones en formato GGUF del modelo Muse-Glimmer-1.5-30B-UNCENSORED-BF16, publicado por el usuario mradermacher a partir del modelo base de dealignai. El modelo original es un modelo multimodal de vision-lenguaje (vision-language) de aproximadamente 27.850 millones de parámetros, con capacidades declaradas de razonamiento, tool calling y conversación multilingüe en nueve idiomas (inglés, español, francés, alemán, ruso, chino, japonés, coreano y tailandés).
+Muse-Glimmer-1.5-30B-UNCENSORED-BF16 en formato GGUF es una cuantizacion estatica del modelo Muse-Glimmer-1.5-30B-UNCENSORED-BF16, publicado por el desarrollador dealignai y cuantizado por mradermacher. Se trata de un modelo multimodal de tipo vision-language y con capacidades de razonamiento y tool calling, disponible en nueve idiomas y con pesos compatibles con llama.cpp mediante el formato GGUF. El repositorio ofrece once cuantizaciones GGUF mas dos ficheros mmproj (proyeccion multimodal) para su uso con modelos de vision.
 
-La variante "UNCENSORED" indica que el modelo base ha sido sometido a un proceso de dealineación (eliminación o reducción de los mecanismos de rechazo y alineamiento de seguridad), lo que lo orienta a casos de uso donde se requiere menor restricción en las respuestas. Esta ficha describe la versión GGUF, que permite ejecutar el modelo en hardware de consumo mediante llama.cpp y herramientas compatibles, incluyendo un suplemento multimodal (mmproj) para las capacidades de visión.
+El modelo base cuenta con 27.854.794.240 parametros (~27,85 B) en pesos BF16, lo que lo situa en la categoria de modelos de alrededor de 30.000 millones de parametros. La cuantizacion GGUF permite ejecutarlo en hardware de consumo con cuantizaciones agresivas (desde 10,8 GB en Q2_K) hasta cuantizaciones de mayor calidad (29,7 GB en Q8_0). Su relevancia actual radica en que combina vision, razonamiento, tool calling y multilingue en un unico modelo abierto con licencia comunitaria, y en que dicho formato GGUF ofrece una alternativa de despliegue local sin depender de API externas.
 
-La relevancia de esta publicación radica en que ofrece cuantizaciones estáticas listas para usar (desde Q2_K hasta Q8_0, además de f16), lo que facilita el despliegue local de un modelo de ~28B parámetros con capacidades multimodales y de razonamiento sin necesidad de GPUs de datacenter.
+## Especificaciones tecnicas
 
-## Especificaciones técnicas
-
-| Parámetro | Valor |
+| Parametro | Valor |
 |---|---|
-| Arquitectura | no disponible (modelo multimodal vision-language; detalles de la arquitectura no especificados en la información disponible) |
-| Parámetros totales | 27.854.794.240 (~27,85B) |
-| Parámetros activos | no disponible (no se indica que sea MoE) |
+| Arquitectura | Vision-language multimodal; detalles internos no disponibles |
+| Parametros totales | 27.854.794.240 (~27,85 B) |
+| Parametros activos | no disponible (no se indica que sea MoE) |
 | Longitud de contexto | no disponible |
-| Tipos de cuantización | x-f16, Q8_0, Q6_K, Q5_K_M, Q5_K_S, Q4_K_M, Q4_K_S, Q3_K_L, Q3_K_M, Q3_K_S, Q2_K, IQ4_XS; suplemento multimodal mmproj en Q8_0 y f16 |
+| Tipos de cuantizacion | Q2_K, Q3_K_S, Q3_K_M, Q3_K_L, IQ4_XS, Q4_K_S, Q4_K_M, Q5_K_S, Q5_K_M, Q6_K, Q8_0; mmproj Q8_0 y f16 |
 | Idiomas soportados | en, es, fr, de, ru, zh, ja, ko, th |
-| Licencia | dealignai-community-v0.3 (licencia "other") |
-| Formato de pesos | GGUF (cuantizaciones); el modelo base en safetensors/BF16 |
+| Licencia | dealignai-community-v0.3 (licencia "other" con enlace LICENSE) |
+| Formato de pesos | GGUF (ficheros safetensors en el modelo base; este repo distribuye GGUF) |
 
 ## Arquitectura y entrenamiento
 
-La información disponible no detalla la arquitectura interna del modelo base (tipo de transformer, mecanismos de atención, número de capas o dimensiones ocultas). Los metadatos indican que se trata de un modelo multimodal de vision-language con capacidades de razonamiento y tool calling, lo que sugiere una arquitectura de transformer con un codificador visual acoplado, aunque no se especifican los detalles del acoplamiento ni del entrenamiento.
+La informacion disponible indica que se trata de un modelo multimodal vision-language compatible con transformers y con etiqueta de razonamiento (reasoning) y tool calling. No se proporcionan detalles sobre la arquitectura concreta (transformer denso, MoE, hibrida u otra), el numero de tokens de entrenamiento, la composicion del dataset ni si se aplicaron tecnicas de RLHF o DPO. La model card es una plantilla de cuantizacion de mradermacher y no incluye especificaciones de arquitectura ni de entrenamiento.
 
-Tampoco se dispone de datos sobre el número de tokens de entrenamiento, la composición del dataset, ni si se aplicaron técnicas de RLHF, DPO u otras. La etiqueta "uncensored" y la referencia a "dealignai" indican que el modelo base ha pasado por un proceso de dealineación, pero no se documenta la metodología empleada. La cuantización GGUF fue realizada por mradermacher mediante conversión desde el formato Hugging Face (convert_type: hf), con cuantizaciones estáticas; no había cuantizaciones ponderadas/imatrix disponibles en el momento de la publicación.
+La innovacion principal de este repositorio es puramente de despliegue: ofrece cuantizaciones GGUF estaticas listas para llama.cpp con ficheros mmproj separados para la parte multimodal, ademas de cuantizaciones con imatrix (weighted/imatrix) en un repositorio hermano. No hay informacion disponible sobre tecnicas de atencion, decodificacion especulativa ni otros detalles tecnicos internos.
 
 ## Capacidades
 
-- Generación de texto y conversación multi-turno (pipeline conversacional).
-- Razonamiento (etiqueta "reasoning"; la model card no detalla si emplea etiquetas think).
-- Capacidades multimodales de visión-lenguaje, con suplemento mmproj para procesar imágenes.
+- Generacion de texto conversacional.
+- Razonamiento (etiqueta reasoning en la model card).
+- Capacidades vision-language: soporte multimodal mediante ficheros mmproj.
 - Tool calling / function calling.
-- Capacidades multilingües en nueve idiomas: inglés, español, francés, alemán, ruso, chino, japonés, coreano y tailandés.
-- Modo "uncensored": respuestas con menor restricción de alineamiento de seguridad.
-- Compatibilidad con endpoints (etiqueta "endpoints_compatible").
+- Multilingue: ingles, espanol, frances, aleman, ruso, chino, japones, coreano y tailandes.
+- Modelo "uncensored" segun la denominacion del autor, orientado a reducir rechazos.
+- Compatible con endpoints (tag endpoints_compatible).
+- No hay informacion disponible sobre modo thinking con etiquetas think, soporte de audio o capacidades de agentes multi-paso.
 
 ## Casos de uso
 
-- Asistente conversacional local multilingüe: el modelo puede gestionar conversaciones multi-turno en nueve idiomas, adecuado para despliegues en estaciones de trabajo con GPU de consumo mediante llama.cpp.
-- Análisis de imágenes con descripción textual: gracias al suplemento mmproj, puede procesar imágenes y generar descripciones o responder preguntas sobre ellas en entornos locales.
-- Automatización de agentes con tool calling: puede integrarse en flujos de agentes que requieran invocar funciones externas, aprovechando su soporte declarado de function calling.
-- Generación de contenido sin filtros de seguridad restrictivos: orientado a casos donde se necesita menor tasa de rechazos, como investigación creativa o análisis de contenido sensible, con la debida supervisión humana.
-- Procesamiento de documentos en varios idiomas: útil para tareas de resumen o extracción en inglés, español, francés, alemán, ruso, chino, japonés, coreano y tailandés.
-- Evaluación de modelos de razonamiento en investigación: permite comparar el comportamiento de una variante dealineada frente a modelos alineados en tareas de razonamiento y multilingüismo.
-- Despliegue en hardware limitado: las cuantizaciones Q4_K_S (16,2 GB) y Q2_K (10,8 GB) permiten ejecutar el modelo en GPUs de consumo con VRAM reducida.
+- Atencion al cliente multilingue: el modelo cubre nueve idiomas y admite conversaciones con tool calling; puede integrarse en un chatbot que consulte sistemas de gestion de tickets mediante function calling, aunque la longitud de contexto no esta documentada y debe validarse antes de produccion.
+- Analisis de imagenes con salida textual: usando los ficheros mmproj, puede procesar imagenes y generar descripciones, resumenes o respuesta a preguntas visuales en local con llama.cpp.
+- Despliegue local en estaciones de trabajo: las cuantizaciones Q4_K_M (17,0 GB) y Q5_K_M (19,9 GB) permiten ejecutar el modelo en GPUs de consumo con 24 GB de VRAM, adecuado para prototipado y entornos con requisitos de privacidad.
+- Generacion de codigo asistida con herramientas: el soporte de tool calling permite integrarlo en pipelines que invoquen ejecutores de codigo o APIs externas.
+- Investigacion sobre modelos sin censura: el etiquetado uncensored lo hace relevante para estudios de alineacion y seguridad en entornos controlados.
+- Traduccion y procesamiento documental multilingue: cubre el par espanol-ingles y otros idiomas, util para preprocesar contenido en nueve idiomas.
+- Razonamiento sobre imagenes medicas o tecnicas en entornos aislados: al ejecutarse en local con GGUF, se evita enviar datos sensibles a servicios externos.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la información disponible.
+No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia (según cuantización): Q2_K ~10,8 GB; Q4_K_S ~16,2 GB; Q8_0 y f16 requieren más VRAM (el repo completo ocupa 62,3 GB, incluyendo todas las cuantizaciones y los mmproj).
-- Suplemento multimodal: mmproj-Q8_0 añade 2,2 GB y mmproj-f16 añade 3,9 GB.
-- GPU recomendadas: no disponible en la información proporcionada; por tamaño, las cuantizaciones Q4_K_S y Q2_K son compatibles con GPUs de consumo de 16-24 GB de VRAM (por ejemplo, RTX 4090), mientras que las cuantizaciones mayores requieren GPUs de datacenter (A100, H100) o múltiples GPUs.
-- Cabe en GPU de consumo: sí, con cuantizaciones Q4_K_S o inferiores en GPUs de 16-24 GB.
-- Opciones de despliegue: llama.cpp y herramientas basadas en GGUF (Ollama, LM Studio, etc.); la model card remite a las instrucciones de TheBloke para el uso de archivos GGUF y la concatenación de archivos multiparte.
-- Latencia y throughput estimados: no disponible.
+- VRAM estimada para inferencia segun la cuantizacion: Q2_K ~10,8 GB; Q3_K_S ~12,6 GB; Q3_K_M ~13,8 GB; Q3_K_L ~14,8 GB; IQ4_XS ~15,4 GB; Q4_K_S ~16,2 GB; Q4_K_M ~17,0 GB; Q5_K_S ~19,4 GB; Q5_K_M ~19,9 GB; Q6_K ~23,0 GB; Q8_0 ~29,7 GB. A estos valores hay que anadir el fichero mmproj (2,2 GB en Q8_0 o 3,9 GB en f16) si se usa la parte visual, mas el overhead de contexto KV.
+- Cabe en GPU de consumo con 24 GB de VRAM (por ejemplo, RTX 4090) usando cuantizaciones hasta Q4_K_M o Q5_K_M; Q6_K es ajustado y Q8_0 requiere GPU de 32 GB o mas.
+- GPU recomendadas para cuantizaciones mayores y mayor contexto: A100 40/80 GB, H100, RTX A6000 (48 GB) o RTX 5090 (32 GB).
+- Opciones de despliegue: llama.cpp y derivados (Ollama, LM Studio, KoboldCpp) mediante GGUF; el modelo base es compatible con transformers, lo que permite tambien vLLM o TGI si se usa el repositorio safetensors.
+- Latencia y throughput estimados: no disponibles.
 
 ## Comparativa con modelos similares
 
-No se dispone de datos de rendimiento ni de especificaciones detalladas de modelos comparables en la información proporcionada. La comparativa se limita a los datos estructurales disponibles:
-
-| Modelo | Parámetros | Contexto | Licencia | Formato |
-|---|---|---|---|---|
-| Muse-Glimmer-1.5-30B-UNCENSORED (GGUF) | ~27,85B | no disponible | dealignai-community-v0.3 | GGUF |
-| Modelo base dealignai/Muse-Glimmer-1.5-30B-UNCENSORED-BF16 | ~27,85B | no disponible | dealignai-community-v0.3 | safetensors/BF16 |
-| Alternativas de la misma categoría | no disponible | no disponible | no disponible | no disponible |
+| Modelo | Parametros | Contexto | Licencia | Formato | Notas |
+|---|---|---|---|---|---|
+| Muse-Glimmer-1.5-30B-UNCENSORED-BF16 (GGUF) | ~27,85 B | no disponible | dealignai-community-v0.3 | GGUF | Multimodal, 9 idiomas, tool calling |
+| Muse-Glimmer-1.5-30B-UNCENSORED-BF16 (base) | ~27,85 B | no disponible | dealignai-community-v0.3 | safetensors | Repo original sin cuantizar |
+| Cuantizaciones imatrix de mradermacher | ~27,85 B | no disponible | dealignai-community-v0.3 | GGUF (i1) | Variante con weighted/imatrix quants |
+| Alternativas comparables | no disponible | no disponible | no disponible | no disponible | No hay datos de modelos similares en la informacion proporcionada |
 
 ## Limitaciones y advertencias
 
-- Modelo "uncensored": el proceso de dealineación reduce los mecanismos de rechazo, lo que aumenta el riesgo de generar contenido inapropiado, sesgado o dañino; requiere supervisión humana y filtros adicionales en producción.
-- Riesgo de alucinación: no se han publicado evaluaciones de fiabilidad; como todo modelo de lenguaje, puede generar información incorrecta con apariencia plausible.
-- Longitud de contexto no documentada: se desconoce la ventana máxima, lo que dificulta planificar casos de uso con documentos largos.
-- Licencia dealignai-community-v0.3: es una licencia "other" con términos específicos de la comunidad dealignai; es necesario revisar el archivo LICENSE antes de cualquier uso comercial.
-- Idiomas: aunque se declaran nueve idiomas, no hay datos sobre la calidad relativa en cada uno; el tailandés y el coreano podrían tener un rendimiento inferior al inglés.
-- Cuantizaciones: las cuantizaciones de baja precisión (Q2_K) degradan la calidad; la model card recomienda Q4_K_S como opción rápida y equilibrada. No había cuantizaciones ponderadas/imatrix disponibles.
-- Sin benchmarks publicados: no hay evidencia cuantitativa de rendimiento en tareas estándar (MMLU, HumanEval, GSM8K, etc.).
-- El repositorio tiene 0 descargas y 0 likes en el momento de la consulta, lo que indica que es una publicación reciente y poco validada por la comunidad.
+- Sesgos conocidos: no hay informacion disponible sobre evaluaciones de sesgo.
+- Riesgo de alucinacion: no evaluado oficialmente en la informacion disponible; al ser un modelo uncensored, la probabilidad de contenido no filtrado o inexacto es mayor y requiere validacion.
+- La licencia dealignai-community-v0.3 es una licencia personalizada ("other"); hay que revisar el fichero LICENSE antes de cualquier uso comercial, ya que las condiciones concretas no se detallan en la model card.
+- Longitud de contexto no documentada: es un parametro critico para produccion y debe medirse empiricamente.
+- Las cuantizaciones Q2_K y Q3_K pierden calidad de forma significativa; la propia model card advierte de "lower quality" en Q3_K_M.
+- El modelo es una cuantizacion de terceros (mradermacher), no el lanzamiento oficial del desarrollador; conviene contrastar resultados con el modelo base.
+- No se indica que el modelo haya sido evaluado para uso en entornos de seguridad critica ni sanitarios.
+- El tamano del repositorio (197,5 GB) implica descargas muy pesadas si se quieren todas las cuantizaciones.
 
 ## Enlaces
 
-- Repositorio GGUF: https://huggingface.co/mradermacher/Muse-Glimmer-1.5-30B-UNCENSORED-BF16-GGUF
+- Repositorio GGUF en Hugging Face: https://huggingface.co/mradermacher/Muse-Glimmer-1.5-30B-UNCENSORED-BF16-GGUF
 - Modelo base: https://huggingface.co/dealignai/Muse-Glimmer-1.5-30B-UNCENSORED-BF16
-- Página de descargas del cuantizador: https://hf.tst.eu/model#Muse-Glimmer-1.5-30B-UNCENSORED-BF16-GGUF
-- Guía de uso de GGUF (TheBloke): https://huggingface.co/TheBloke/KafkaLM-70B-German-V0.1-GGUF
-- Solicitudes de cuantización de mradermacher: https://huggingface.co/mradermacher/model_requests
-- Gráfica de calidad de cuantizaciones (ikawrakow): https://www.nethype.de/huggingface_embed/quantpplgraph.png
+- Cuantizaciones imatrix: https://huggingface.co/mradermacher/Muse-Glimmer-1.5-30B-UNCENSORED-BF16-i1-GGUF
+- Pagina resumen de descargas: https://hf.tst.eu/model#Muse-Glimmer-1.5-30B-UNCENSORED-BF16-GGUF
+- Guia de uso de GGUF (referencia): https://huggingface.co/TheBloke/KafkaLM-70B-German-V0.1-GGUF
+- Grafica comparativa de cuantizaciones: https://www.nethype.de/huggingface_embed/quantpplgraph.png
 - Notas sobre cuantizaciones (Artefact2): https://gist.github.com/Artefact2/b5f810600771265fc1e39442288e8ec9
+- Solicitudes de cuantizacion de mradermacher: https://huggingface.co/mradermacher/model_requests

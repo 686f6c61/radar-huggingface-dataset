@@ -1,62 +1,52 @@
 # Squezilia/Senna-Bilge-9B
 
 ## Resumen
+Senna-Bilge-9B es un modelo de lenguaje de 9.030 millones de parámetros desarrollado por el usuario Squezilia como post-entrenamiento de la comunidad sobre BILGEM-AI/Bilge-9B-base, un checkpoint de arquitectura Qwen3 Causal LM con vocabulario de 144.000 tokens y ventana de contexto nativa de 40.960 tokens. Se dirige específicamente al turco como idioma principal, manteniendo el inglés como segundo idioma, e incorpora un modo de razonamiento híbrido conmutable mediante etiquetas think junto con soporte nativo de tool calling y function calling.
 
-Senna-Bilge-9B es un modelo de lenguaje de 9,03B parametros desarrollado por Squezilia como post-entrenamiento comunitario sobre el checkpoint base BILGEM-AI/Bilge-9B-base, un modelo turco de arquitectura Qwen3 Causal LM con vocabulario de 144.000 tokens y ventana de contexto nativa de 40.960 tokens. El modelo se entrena integramente en BF16 puro, sin atajos de cuantizacion, mediante un pipeline de cinco etapas que combina cuatro fases de SFT de parametros completos, anclaje de pesos WiSE-FT y DPO con rejection sampling on-policy y recompensas verificables deterministas.
+El modelo se entrenó íntegramente en BF16, sin atajos de cuantización, mediante un pipeline de cinco etapas: cuatro fases SFT a parámetros completos, anclaje de pesos WiSE-FT y una etapa de DPO por rechazo muestreado on-policy (RS-DPO) con recompensas verificables deterministas. Es relevante porque aporta a la comunidad turca un modelo de 9B con capacidades de razonamiento y agentes que alcanza cifras competitivas en matemáticas y tool calling en ese idioma.
 
-El objetivo principal es dotar al modelo base de capacidades de razonamiento hibrido conmutable (modo thinking activado o desactivado mediante plantilla ChatML de Qwen3), tool calling nativo bilingue en turco e ingles con soporte de llamadas simples, multiples y paralelas, y una mejora sustancial en matematicas y razonamiento practico en turco. Destaca por su comportamiento de abstencion ante herramientas irrelevantes (92,92% en BFCL v3 Irrelevance) y por alcanzar 70,99% en GSM8K-TR, practicamente empatando con Qwen3-8B (71,07%).
+## Especificaciones técnicas
 
-Es relevante ahora porque cubre un nicho poco atendido: modelos abiertos de rango 8B-12B con razonamiento y agentic tool calling de calidad en turco, un idioma con escasa representacion en modelos frontera. Su licencia bilge-community-1.0 restringe el uso comercial sin revisar los terminos.
-
-## Especificaciones tecnicas
-
-| Parametro | Valor |
+| Parámetro | Valor |
 |---|---|
-| Arquitectura | Qwen3 Causal LM (transformer decoder-only) |
-| Parametros totales | 9,03B |
-| Parametros activos | No aplica (modelo denso) |
-| Longitud de contexto | 40.960 tokens (nativo) |
-| Tipos de cuantizacion | BF16 (entrenado y publicado en BF16 puro); no se documentan GGUF ni otras |
-| Idiomas soportados | Turco (tr), ingles (en) |
-| Licencia | bilge-community-1.0 (licencia "other") |
-| Formato de pesos | Safetensors (libreria transformers) |
+| Arquitectura | Qwen3 Causal LM (transformer causal, decoder-only) |
+| Parámetros totales | 9.031.693.312 (9,03B) |
+| Parámetros activos | No disponible (no es MoE según la información proporcionada) |
+| Longitud de contexto | 40.960 tokens |
+| Tipos de cuantización | Pesos publicados en BF16; el resto no disponible (el modelo se entrenó sin cuantización) |
+| Idiomas soportados | Turco (tr) e inglés (en) |
+| Licencia | bilge-community-1.0 (licencia "other", enlace oficial en bilge.gov.tr) |
+| Formato de pesos | safetensors (librería transformers) |
 
 ## Arquitectura y entrenamiento
+El modelo parte de BILGEM-AI/Bilge-9B-base, un transformer causal tipo Qwen3 con 9,03B de parámetros, vocabulario de 144.000 tokens y contexto nativo de 40.960 tokens. Sobre ese checkpoint se aplicó un post-entrenamiento en cinco etapas: cuatro etapas de SFT a parámetros completos en BF16, un anclaje de pesos WiSE-FT con un 5% del modelo base (con `embed_tokens` y `lm_head` bloqueados al 100% respecto a la etapa 4) y una etapa final de RS-DPO on-policy anclada con KL (β=0,1, rpo_alpha=0,1, LoRA r=32, α=64, fusionada de nuevo a BF16). Los datasets de entrenamiento son públicos (Squezilia/senna-bilge-sft-datasets), junto con todos los checkpoints intermedios, registros de evaluación y scripts de entrenamiento (Squezilia/senna-bilge-checkpoints).
 
-Senna-Bilge-9B parte de BILGEM-AI/Bilge-9B-base, un transformer causal denso con arquitectura Qwen3, 9,03B parametros, vocabulario de 144.000 tokens y ventana de contexto nativa de 40.960 tokens. El post-entrenamiento se ejecuta en cinco etapas: cuatro fases de SFT de parametros completos en BF16, un anclaje WiSE-FT del 5% de los pesos del modelo base (con embed_tokens y lm_head bloqueados al 100% respecto a la etapa 4) y una fase final de On-Policy Rejection-Sampling DPO con anclaje KL (beta=0,1, rpo_alpha=0,1, LoRA r=32, alpha=64) sobre 1.718 pares estrictamente descontaminados por 10-gramas y verificados de forma determinista, fusionados de vuelta a BF16 puro.
-
-La innovacion tecnica principal es la combinacion de reasoning hibrido conmutable mediante etiquetas think (activables o desactivables via enable_thinking en la plantilla ChatML oficial de Qwen3) y tool calling bilingue nativo con marcadores tools, tool_call y tool_response. El entrenamiento con recompensas verificables deterministas en la fase DPO busca mejorar la fidelidad de las respuestas de razonamiento y la abstencion ante herramientas irrelevantes, sin recurrir a cuantizacion durante el entrenamiento.
+La etapa de DPO utilizó 1.718 pares on-policy estrictamente descontaminados por n-gramas de 10 y verificados de forma determinista. No se dispone en la información proporcionada del número de tokens de entrenamiento ni de la composición detallada de los datasets SFT, más allá de que están publicados en el Hub.
 
 ## Capacidades
-
-- Generacion de texto en turco e ingles con ventana de contexto de 40.960 tokens.
-- Razonamiento hibrido conmutable: modo thinking explicito (etiquetas think) o respuesta directa rapida mediante enable_thinking=True/False.
-- Razonamiento matematico en turco (70,99% en GSM8K-TR) y razonamiento practico (40,59% en Global PIQA-TR).
-- Tool calling y function calling nativo: llamadas simples, multiples y paralelas en turco e ingles con marcadores tools, tool_call y tool_response.
-- Abstencion ante herramientas irrelevantes: 92,92% en BFCL v3 Irrelevance, util para evitar alucinacion de llamadas.
-- Soporte de agentes y razonamiento multi-paso mediante cadenas de pensamiento y encadenamiento de llamadas a herramientas.
-- Capacidades multilingues limitadas a turco e ingles.
-- Evaluacion en comprension lectora (Belebele-TR 63,00%), conocimiento (TurkishMMLU 30,33% 0-shot, 43,56% con CoT) e INCLUDE-TR (44,16%).
-- No se documentan capacidades de vision, audio ni generacion de imagenes.
+- Generación de texto en turco e inglés.
+- Modo de razonamiento híbrido conmutable mediante etiquetas think (`enable_thinking=True` para cadena de pensamiento explícita y `False` para respuestas directas), usando la plantilla Jinja ChatML oficial de Qwen3.
+- Tool calling y function calling nativos y bilingües (turco e inglés) con los tokens `<tools>`, `<tool_call>` y `<tool_response>`, así como llamadas simples, múltiples y paralelas.
+- Capacidad de abstención ante herramientas irrelevantes (92,92% en BFCL v3 Irrelevance).
+- Razonamiento matemático práctico en turco (70,99% en GSM8K-TR).
+- Razonamiento multi-step y comportamiento orientado a agentes.
+- Comprensión lectora y sentido común en turco (Belebele-TR, INCLUDE-TR, Global PIQA-TR).
 
 ## Casos de uso
-
-- Atencion al cliente en turco: el modelo gestiona conversaciones multi-turno con hasta 40.960 tokens de contexto, manteniendo el historial completo y respondiendo en turco o ingles segun el usuario, con modo thinking desactivable para respuestas de baja latencia.
-- Agentes de automatizacion con herramientas: integrado en orquestadores que exponen APIs como funciones, el modelo decide cuando llamar, encadenar o abstenerse (92,92% de abstencion en BFCL Irrelevance) evitando llamadas erroneas en produccion.
-- Asistencia matematica educativa en turco: con 70,99% en GSM8K-TR, es adecuado para tutoria de problemas aritmeticos de primaria y secundaria en turco, mostrando el razonamiento paso a paso mediante el modo thinking.
-- Generacion de codigo y scripts con soporte de function calling: util en pipelines de CI/CD donde el modelo invoca herramientas de build, test o despliegue en entornos bilingues turco/ingles.
-- Procesamiento de documentos largos en turco: resumen, extraccion de entidades y QA sobre contratos o informes de hasta 40.960 tokens, aprovechando la ventana nativa sin truncado agresivo.
-- Clasificacion y enrutado de intenciones con function calling: en sistemas de soporte interno, el modelo decide que herramienta o departamento corresponde a cada peticion y devuelve argumentos estructurados validables por AST.
-- Razonamiento hibrido para entornos con presupuesto de latencia: en aplicaciones donde el modo thinking es demasiado lento, enable_thinking=False ofrece respuestas directas con el mismo checkpoint.
-- Evaluacion comparativa de modelos turcos: referencia abierta para investigadores que necesitan un baseline 8B-12B con benchmarks publicados en turco (TurkishMMLU, Belebele-TR, GSM8K-TR, BFCL v3).
+- Atención al cliente automatizada en turco: el modelo puede gestionar conversaciones multi-turno con contexto largo gracias a su ventana de 40.960 tokens, y su buen desempeño en abstención ante herramientas irrelevantes reduce llamadas erróneas a sistemas de soporte.
+- Agentes con herramientas empresariales en turco e inglés, como reservas o consultas de pedidos: el soporte nativo de llamadas paralelas y múltiples permite orquestar varios servicios en una sola interacción.
+- Tutoría o asistencia matemática en turco: con casi un 71% en GSM8K-TR y razonamiento híbrido conmutable, puede resolver problemas paso a paso o responder de forma directa según el caso de uso.
+- Extracción y razonamiento sobre documentación en turco, apoyándose en el contexto de 40.960 tokens para documentos extensos.
+- Generación de contenidos bilingües turco-inglés en aplicaciones que requieran respuestas directas de baja latencia (modo sin razonamiento).
+- Investigación sobre post-entrenamiento: los scripts, checkpoints y datasets públicos permiten reproducir y estudiar el pipeline SFT/WiSE-FT/RS-DPO.
 
 ## Benchmarks y rendimiento
 
-Resultados publicados por el autor en el leaderboard de la model card (harness BF16 identico):
+Evaluaciones en BF16 con `lm-evaluation-harness` (0-shot), razonamiento generativo CoT (T=0,6, top_p=0,95, top_k=20, max_new_tokens=1536), GSM8K-TR completo (1.319 problemas), BFCL v3 Non-Live (1.240 ítems) y massive-agents tr-TR.
 
 | Modelo | Params | TurkishMMLU (0-shot) | Belebele-TR | INCLUDE-TR | TokSuite-TR | Global PIQA-TR | GSM8K-TR | BFCL-AST | BFCL-Irrel | Massive-TR-Fn |
 |---|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|
-| Senna-Bilge-9B (final) | 9,0B | 30,33% (CoT: 43,56%) | 63,00% | 44,16% | 55,72% | 40,59% | 70,99% | 60,88% | 92,92% | 40,21% |
+| Senna-Bilge-9B (Final) | 9,0B | 30,33% (CoT: 43,56%) | 63,00% | 44,16% | 55,72% | 40,59% | 70,99% | 60,88% | 92,92% | 40,21% |
 | Bilge-9B-base | 9,0B | 34,78% | 71,11% | 54,20% | 76,65% | 32,04% | 51,48% | — | — | — |
 | Qwen3-8B | 8,2B | 60,00% | 81,00% | 55,47% | 68,28% | 35,59% | 71,07% | 90,94% | 85,00% | 69,84% |
 | Trendyol-LLM-8B-T1 | 8,2B | 55,11% | 78,11% | 55,29% | 68,76% | 38,58% | 63,78% | — | — | — |
@@ -64,61 +54,49 @@ Resultados publicados por el autor en el leaderboard de la model card (harness B
 | GLM-Z1-9B-0414 | 9,4B | 37,00% | 61,33% | 46,72% | 53,30% | 34,11% | 67,65% | — | — | — |
 | Ministral-8B-Instruct-2410 | 8,0B | 31,44% | 67,89% | 46,72% | 64,57% | 36,05% | 62,34% | — | — | — |
 | DeepSeek-R1-Distill-Llama-8B | 8,0B | 24,33% | 46,00% | 35,77% | 44,44% | 33,61% | 47,30% | — | — | — |
-| Gemma-3-12b-it (ref. 12B) | 12,2B | 61,78% | 85,33% | 58,58% | 78,74% | 48,90% | 84,13% | — | — | — |
+| Gemma-3-12b-it | 12,2B | 61,78% | 85,33% | 58,58% | 78,74% | 48,90% | 84,13% | — | — | — |
 
-Ablation Stage 4 SFT vs. Stage 5 RS-DPO:
+Ablación etapa 4 (SFT) frente a etapa 5 (RS-DPO):
 
-| Metrica | Bilge-9B-base | Stage 4 (SFT) | Stage 5 (RS-DPO) | Delta (5 vs 4) |
+| Métrica | Bilge-9B-base | Etapa 4 (SFT) | Etapa 5 (RS-DPO) | Δ (etapa 5 vs. 4) |
 |---|---:|---:|---:|---:|
 | GSM8K-TR | 51,48% | 65,68% | 70,99% | +5,31% |
 | TurkishMMLU-CoT (T=0,6) | 34,78% (raw) | 38,22% | 43,56% | +5,34% |
-| Answer Parsed Rate (<=1536 tok) | — | 60,22% | 68,67% | +8,45% |
-| Accuracy on Parsed Answers | — | 63,47% | 63,43% | -0,04% |
-| BFCL-Irrel | — | 89,17% | 92,92% | +3,75% |
-| TokSuite-TR | 76,65% | 53,46% | 55,72% | +2,26% |
-| Massive-TR-Fn | — | 38,62% | 40,21% | +1,59% |
-| Belebele-TR | 71,11% | 62,44% | 63,00% | +0,56% |
-| TurkishMMLU (raw 0-shot) | 34,78% | 30,33% | 30,33% | +0,00% |
-
-Nota: Turkish-Gemma-9b-T1 omite GSM8K-TR por cuello de botella de throughput con atencion eager de Gemma-2 bajo generate() de HF.
+| Tasa de respuesta parseada (≤1536 tok) | — | 60,22% | 68,67% | +8,45% |
 
 ## Requisitos de hardware
-
-- VRAM estimada para inferencia en BF16: aproximadamente 18-20 GB para pesos (9,03B x 2 bytes) mas overhead de KV cache; en cuantizacion de 8 bits rondaria 10-12 GB, y en 4 bits 6-8 GB (no se publican pesos cuantizados, habria que generarlos).
-- GPU recomendadas para BF16: A100 40GB, H100 80GB o L40S; una RTX 4090 (24GB) puede ejecutar el modelo en BF16 con contexto moderado, y con cuantizacion 4/8 bits cabe comodamente.
-- Cabe en GPU consumer: si en RTX 3090/4090 (24GB) en BF16 con contexto limitado; en RTX 4080 (16GB) o inferiores requiere cuantizacion.
-- Opciones de despliegue: transformers (libreria declarada), vLLM, TGI y llama.cpp/Ollama tras conversion a GGUF; el tag endpoints_compatible sugiere compatibilidad con endpoints gestionados tipo HF Inference Endpoints.
-- Latencia y throughput estimados: no disponibles en la informacion proporcionada.
+- VRAM estimada para inferencia en BF16: aproximadamente 18 GB solo para los pesos, más memoria para el KV cache y activaciones; el repositorio ocupa 18,1 GB.
+- GPU recomendadas: A100 (40/80 GB) o H100 para BF16 con contexto largo; RTX 4090 (24 GB) solo para inferencia en BF16 con contexto moderado.
+- Cabe en GPU de consumo: sí, en tarjetas de 24 GB (p. ej. RTX 4090) con cuantización o gestión cuidadosa de memoria; no cabe en tarjetas de 16 GB en BF16.
+- Opciones de despliegue: transformers (librería oficial, con la plantilla ChatML de Qwen3), text-generation-inference (el tag indica endpoints_compatible); vLLM, llama.cpp u Ollama no aparecen confirmados en la información proporcionada.
+- Latencia y throughput estimados: no disponibles.
 
 ## Comparativa con modelos similares
 
-| Modelo | Params | Contexto | GSM8K-TR | BFCL-AST | BFCL-Irrel | Licencia | Disponibilidad |
-|---|---:|---:|---:|---:|---:|---|---|
-| Senna-Bilge-9B | 9,0B | 40.960 | 70,99% | 60,88% | 92,92% | bilge-community-1.0 | HF (Squezilia/Senna-Bilge-9B) |
-| Qwen3-8B | 8,2B | 40.960 (Qwen3) | 71,07% | 90,94% | 85,00% | Apache 2.0 (Qwen3) | HF oficial |
-| Trendyol-LLM-8B-T1 | 8,2B | no disponible | 63,78% | — | — | no disponible | HF |
-| Turkish-Gemma-9b-T1 | 9,2B | no disponible | — | — | — | no disponible | HF |
-| GLM-Z1-9B-0414 | 9,4B | no disponible | 67,65% | — | — | no disponible | HF |
+| Aspecto | Senna-Bilge-9B | Qwen3-8B | Turkish-Gemma-9b-T1 | Trendyol-LLM-8B-T1 |
+|---|---|---|---|---|
+| Parámetros | 9,03B | 8,2B | 9,2B | 8,2B |
+| Contexto | 40.960 tokens | no disponible en la ficha | no disponible en la ficha | no disponible en la ficha |
+| GSM8K-TR | 70,99% | 71,07% | no evaluado | 63,78% |
+| BFCL-AST | 60,88% | 90,94% | no disponible | no disponible |
+| BFCL-Irrelevancia | 92,92% | 85,00% | no disponible | no disponible |
+| Licencia | bilge-community-1.0 | no disponible en la ficha | no disponible en la ficha | no disponible en la ficha |
+| Disponibilidad | Hugging Face (16 descargas, 0 likes a fecha de ficha) | ampliamente disponible | disponible en Hub | disponible en Hub |
 
-Senna-Bilge-9B iguala a Qwen3-8B en GSM8K-TR (70,99% vs 71,07%, diferencia de 1 problema sobre 1.319) y supera a Trendyol-LLM-8B-T1 y GLM-Z1-9B-0414 en matematicas turcas, pero queda muy por debajo de Qwen3-8B en tool calling estricto (BFCL-AST 60,88% vs 90,94%) y en Massive-TR-Fn (40,21% vs 69,84%). Su punto fuerte frente a Qwen3-8B es la abstencion ante herramientas irrelevantes (92,92% vs 85,00%).
+Además, en TurkishMMLU 0-shot (30,33%) y Belebele-TR (63,00%) el modelo queda por debajo de sus alternativas turcas y multilingües, aunque recupera hasta el 43,56% con CoT en TurkishMMLU-CoT.
 
 ## Limitaciones y advertencias
-
-- Rendimiento inferior al modelo base en varias tareas: TurkishMMLU 0-shot cae de 34,78% a 30,33%, Belebele-TR de 71,11% a 63,00%, INCLUDE-TR de 54,20% a 44,16% y TokSuite-TR de 76,65% a 55,72%. El post-entrenamiento degrada conocimiento general y comprension lectora.
-- Tool calling estricto (BFCL-AST 60,88%) muy por debajo de Qwen3-8B (90,94%): riesgo alto de argumentos incorrectos en produccion si no se valida el AST.
-- Riesgo de alucinacion en conocimiento factual, dado el bajo TurkishMMLU 0-shot (30,33%) y la caida respecto al base.
-- Cobertura linguistica limitada a turco e ingles; no se garantiza calidad en otros idiomas.
-- Licencia bilge-community-1.0 (etiquetada como "other"): es necesario revisar los terminos en https://bilge.gov.tr/license antes de uso comercial; no es una licencia permisiva tipo Apache o MIT.
-- Modelo comunitario con 0 descargas y 0 likes en el momento de la ficha: ecosistema, soporte y validacion externa practicamente inexistentes.
-- El modo thinking incrementa el consumo de tokens (hasta 1.536 tokens nuevos en evaluacion CoT) y la latencia; el Answer Parsed Rate en CoT es solo 68,67%, lo que implica respuestas truncadas en un tercio de los casos bajo ese presupuesto.
-- No se publican pesos cuantizados ni recetas de cuantizacion; el despliegue en hardware limitado requiere conversion propia.
-- El modelo se apoya en la plantilla ChatML de Qwen3; usar plantillas distintas puede romper el modo thinking o el tool calling.
+- En tareas de conocimiento turco en 0-shot (TurkishMMLU, Belebele-TR, INCLUDE-TR, TokSuite-TR) el modelo queda por debajo incluso de su propio checkpoint base, con excepción de Global PIQA-TR y GSM8K-TR.
+- El rendimiento en tool calling queda muy por detrás de Qwen3-8B en BFCL-AST (60,88% frente a 90,94%) y Massive-TR-Fn (40,21% frente a 69,84%).
+- Riesgo de alucinación: no se han publicado tasas de alucinación en la información disponible; conviene aplicar validación en producción.
+- Limitaciones de idioma: solo turco e inglés; el rendimiento en otros idiomas puede degradarse.
+- Licencia bilge-community-1.0: incluye posibles restricciones de uso comercial; deben revisarse los términos en bilge.gov.tr antes de desplegar.
+- El modelo es un post-entrenamiento de comunidad con pocas descargas y sin validación externa; no se detalla la composición de los datasets SFT.
+- El modo de razonamiento consume más tokens y aumenta la latencia; el modo CoT también registra una tasa de respuesta parseada del 68,67%, lo que implica fallos ocasionales de formato.
 
 ## Enlaces
-
 - Modelo en Hugging Face: https://huggingface.co/Squezilia/Senna-Bilge-9B
 - Modelo base: https://huggingface.co/BILGEM-AI/Bilge-9B-base
+- Dataset de entrenamiento: https://huggingface.co/datasets/Squezilia/senna-bilge-sft-datasets
+- Checkpoints, logs y scripts: https://huggingface.co/Squezilia/senna-bilge-checkpoints
 - Licencia: https://bilge.gov.tr/license
-- Dataset GSM8K-TR: https://huggingface.co/datasets/malhajar/gsm8k_tr-v0.2
-- Dataset Massive-Agents: https://huggingface.co/datasets/AmazonScience/massive-agents
-- No se proporcionan enlaces a paper, blog, repositorio de codigo ni demo adicionales en la informacion disponible.

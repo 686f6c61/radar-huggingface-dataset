@@ -2,52 +2,53 @@
 
 ## Resumen
 
-AION Sentinel es un sistema propietario de análisis corporativo alojado (hosted), desarrollado por aion-analytics-india, orientado a la preparación de estados financieros, el análisis de relaciones corporativas y la revisión basada en evidencias de empresas cotizadas en la India. No se distribuye como modelo de pesos abiertos: la model card describe una capacidad de producto y una API pública, no un repositorio de pesos ejecutables ni de código Sentinel.
+AION Sentinel es un sistema propietario de análisis corporativo alojado (no un modelo de pesos abiertos) desarrollado por aion-analytics-india. Se orienta al análisis de relaciones corporativas, la preparación de estados financieros y la revisión basada en evidencia de empresas indias cotizadas, mediante comprobaciones contables y de gobierno corporativo y la generación de informes de revisión empresarial fechados.
 
-El sistema combina registros financieros anuales, reconstrucción de flujos de caja, medidas de calidad del beneficio (accruals, comparación beneficio/caja, capital circulante), cribados forenses de liquidez y análisis de propiedad y gobernanza (participaciones de promotores, cambios, evidencia de pignoraciones). Genera salidas de revisión empresarial fechadas y rankings relativos que ayudan al analista a decidir qué examinar, sin constituir conclusiones sobre irregularidades.
+El sistema no emite conclusiones de fraude ni probabilidades de impago, ni asesoramiento de inversión, ni ratings de crédito: produce rankings relativos y alertas ("flags") que sirven como punto de partida para revisión humana cualificada. El repositorio de Hugging Face asociado (aion-analytics-india/aion-sentinel) tiene un tamaño de 0,0 GB y la model card indica explícitamente que no contiene código ejecutable ni pesos del modelo, sino documentación pública de capacidades.
 
-La relevancia actual reside en su enfoque de due diligence asistida sobre el universo de empresas cotizadas en la India (NSE), con una proyección diaria de búsqueda y un feed proactivo de hasta 200 registros clasificados. La información disponible no especifica arquitectura de red neuronal, número de parámetros ni longitud de contexto; se trata de documentación de capacidades de producto.
+Su relevancia actual radica en la cobertura diaria de identidades de empresas cotizadas en la India (NSE), con una proyección de búsqueda diaria sin límite de resultados para suscriptores institucionales y un feed proactivo de hasta 200 registros rankeados. No se dispone de información sobre arquitectura, parámetros o longitud de contexto.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | no disponible (sistema de análisis alojado; no se documenta arquitectura de modelo) |
-| Parametros totales | no disponible |
-| Parametros activos | no disponible (no se indica que sea MoE) |
-| Longitud de contexto | no disponible |
-| Tipos de cuantizacion | no disponible (no se distribuyen pesos) |
-| Idiomas soportados | en |
-| Licencia | aion-proprietary (license: other, license_name: aion-proprietary) |
-| Formato de pesos | no disponible (producto hosted; no hay pesos publicados) |
+| Arquitectura | No disponible (sistema propietario alojado; no se publican detalles del modelo) |
+| Parametros totales | No disponible |
+| Parametros activos | No disponible |
+| Longitud de contexto | No disponible |
+| Tipos de cuantizacion | No disponible (no se distribuyen pesos) |
+| Idiomas soportados | Ingles (segun la model card; los subtitulos del video demo incluyen ingles, hindi, telugu, tamil y bengali) |
+| Licencia | aion-proprietary (licencia "other" con license_name: aion-proprietary) |
+| Formato de pesos | No disponible (el repositorio no contiene pesos ni codigo ejecutable) |
 
 ## Arquitectura y entrenamiento
 
-No se dispone de información sobre la arquitectura del modelo subyacente (transformer, MoE, SSM u otra), el número de tokens de entrenamiento, la composición del dataset ni el uso de RLHF o DPO. La model card describe la capa analítica del producto, no la topología del modelo.
+No se ha publicado información sobre la arquitectura del modelo subyacente, el número de parámetros, los datos de entrenamiento ni el proceso de ajuste (RLHF, DPO u otros). La model card describe el producto como un "sistema propietario alojado de análisis corporativo" y delimita el repositorio de Hugging Face como documentación pública de capacidades, no como un artefacto con pesos o código ejecutable.
 
-Lo que sí se documenta es la lógica de procesamiento por capas: registros financieros (cuentas anuales, endeudamiento e intereses, impuestos, capital circulante, flujo de caja, base de reporte y contexto de fuente), reconstrucción de caja a partir de estados financieros, medidas de calidad del beneficio, cribados forenses de liquidez y evaluación de propiedad y gobernanza. El modelo puntúa una instantánea de entrada versionada de forma independiente, cuya fecha difiere de la fecha de salida diaria y del período de cada presentación; los percentiles dependen de la población de entrada y no son comparables entre versiones sin contexto poblacional.
+La documentación describe las capas analíticas del sistema: preparación de evidencia financiera y de relaciones corporativas, ejecución de comprobaciones contables y de gobierno corporativo, y generación de salidas de revisión empresarial fechadas. También indica que las funcionalidades tienen distintos niveles de cobertura de entrada, cómputo, reporte y entrega al cliente, y que un resultado interno no debe asumirse presente en toda respuesta orientada al cliente. No hay innovaciones técnicas publicadas (decodificación especulativa, atención lineal, etc.).
 
 ## Capacidades
 
-- Preparación de registros financieros anuales: retención de cuentas anuales, campos de endeudamiento e intereses, impuestos, capital circulante, información de flujo de caja, base de reporte y contexto de fuente.
-- Reconstrucción de movimientos de caja anuales a partir de la información disponible en los estados financieros y comparación con los saldos declarados (análisis basado en estados, no en un libro de transacciones bancarias).
-- Cálculo de medidas de devengo (accruals), comparaciones beneficio/caja, medidas de capital circulante e indicadores seleccionados de calidad del beneficio.
-- Cribados forenses de liquidez: tensión de liquidez a corto plazo, alargamiento de pagos a proveedores cuando el capital circulante se vuelve negativo y capex no acompañado por ingresos. No aplicable a bancos, NBFC ni aseguradoras.
-- Evaluación de propiedad y gobernanza: participaciones de promotores y sus cambios, evidencia de pignoraciones y contexto de gobernanza asociado.
-- Búsqueda bajo demanda por ticker, nombre o CIN mediante API con clave (`X-API-Key`), sin límite de resultados sobre la proyección diaria de identidades.
-- Feed proactivo de monitorización con hasta 200 registros clasificados por ranking diario.
+- Preparación de estados financieros y de evidencia financiera de empresas cotizadas en la India.
+- Análisis de relaciones corporativas entre entidades.
+- Revisiones basadas en evidencia de empresas indias cotizadas, con alertas explicadas en lenguaje llano, año fiscal de la evidencia y estado de la fuente.
+- Comprobaciones contables y de gobierno corporativo.
 - Generación de salidas de revisión empresarial fechadas y rankings relativos.
-- No se documenta soporte de tool calling, razonamiento multi-paso genérico, visión, audio ni modo thinking.
+- Búsqueda bajo demanda sobre todas las identidades de la proyección de búsqueda diaria actual, sin tope de resultados.
+- Feed de monitorización proactivo diario con hasta 200 registros rankeados.
+- API pública con rutas `GET /api/v1/sentinel/search/universe?q=...` (búsqueda por ticker, nombre o CIN) y `GET /api/v1/sentinel/company/{identifier}`, autenticación mediante `X-API-Key`.
+- Espacio de trabajo institucional privado bajo acuerdo escrito y demo gratuito independiente con nombres enmascarados.
+- No se documentan capacidades de tool calling, agentes, razonamiento multi-paso, visión ni audio. Los subtítulos multilingües del vídeo demo no implican soporte multilingüe del modelo.
 
 ## Casos de uso
 
-- Due diligence previa a inversión en renta variable india: el analista consulta la ficha de una empresa cotizada en la proyección diaria de búsqueda y examina la historia de resultados y balance, con los huecos de datos visibles, para decidir si profundiza en la revisión.
-- Detección de señales de calidad del beneficio: comparación entre beneficio declarado y caja reconstruida a partir de los estados, junto con medidas de devengo y capital circulante, para identificar preguntas sobre sostenibilidad de resultados, cobros e inventario.
-- Cribado forense de liquidez en el espacio institucional: aplicación de pantallas de tensión de liquidez a corto plazo y de alargamiento de pagos a proveedores sobre el ejercicio fiscal más reciente con todas las entradas requeridas, como disparador de revisión (no como conclusión).
-- Monitorización proactiva de cartera: suscripción al feed diario de hasta 200 registros clasificados para priorizar qué empresas examinar a continuación dentro de una cartera de seguimiento.
-- Análisis de gobernanza y control: revisión de cambios en participaciones de promotores, evidencia de pignoraciones y contexto de financiación que requiera explicación, útil en procesos de compliance y relación con inversores.
-- Integración en flujos de trabajo de análisis mediante API: los endpoints `GET /api/v1/sentinel/search/universe` y `GET /api/v1/sentinel/company/{identifier}` permiten incorporar la búsqueda de identidades y los detalles de empresa en herramientas internas de research.
-- Verificación de cobertura y estado de publicación: consulta de registros que devuelven solo identidad o estado de publicación, para distinguir entre empresa no puntuada y empresa clasificada, evitando tratar la ausencia de datos como resultado limpio.
+- Búsqueda de contrapartes por ticker, nombre o CIN: un analista institucional consulta la ruta pública de búsqueda del universo y obtiene la identidad y el estado de publicación de la empresa en la proyección diaria, sin límite de resultados.
+- Triaje previo a due diligence: el feed proactivo diario de hasta 200 registros rankeados permite a un equipo de análisis priorizar qué empresas revisar primero; los rankings son relativos y no constituyen conclusiones sobre mala conducta.
+- Revisión de alertas contables y de gobierno corporativo: el panel de evidencia muestra cada alerta en lenguaje llano con su año fiscal y estado de fuente, lo que permite al analista decidir si procede una revisión más profunda.
+- Preparación de informes de revisión fechados: el sistema genera salidas de revisión empresarial con fecha, adecuadas para documentar el estado de una evaluación en un proceso interno de investigación.
+- Monitorización de cambios entre instantáneas: el panel "Today's Changes" del monitor de universo muestra los cambios de clasificación respecto a la instantánea anterior, útil para seguimiento continuo de una cartera de empresas cubiertas.
+- Integración en flujos institucionales vía API: las rutas HTTP con `X-API-Key` permiten incorporar la búsqueda de identidades y la ficha de empresa a herramientas internas de análisis y sistemas de alerta.
+- Investigación cualificada con soporte de evidencia: el sistema está diseñado para apoyar a investigadores humanos cualificados con evidencia financiera y de relaciones preparada, no para sustituir la decisión humana.
 
 ## Benchmarks y rendimiento
 
@@ -55,38 +56,34 @@ No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-- No aplicable en el sentido habitual: AION Sentinel es un sistema alojado; no se distribuyen pesos ni se documentan requisitos de VRAM.
-- El acceso se realiza mediante gateway HTTP con clave de API (`X-API-Key`), no mediante despliegue local de modelos.
-- No se documentan GPU recomendadas, opciones de despliegue (vLLM, llama.cpp, Ollama, TGI) ni estimaciones de latencia o throughput.
-- La disponibilidad depende del plan de suscripción: búsqueda bajo demanda sin tope de resultados, feed proactivo de hasta 200 registros y límites de peticiones de detalle de empresa según el plan.
+- VRAM estimada para inferencia: no disponible. El sistema es propietario y alojado; no se distribuyen pesos para ejecución local.
+- GPU recomendadas: no disponible.
+- Compatibilidad con GPU de consumo: no aplicable al no existir inferencia local del modelo.
+- Opciones de despliegue: acceso al espacio de trabajo institucional bajo acuerdo escrito, demo gratuito con nombres enmascarados y API pública con clave (`X-API-Key`). No se mencionan vLLM, llama.cpp, Ollama ni TGI.
+- Latencia y throughput: no disponibles. La documentación describe una actualización diaria de la salida; la fecha de salida no coincide necesariamente con la fecha de descarga de cada documento subyacente.
 
 ## Comparativa con modelos similares
 
-| Sistema | Tipo | Cobertura | Licencia | Distribución |
-|---|---|---|---|---|
-| AION Sentinel | Análisis corporativo alojado para empresas cotizadas en la India | Proyección diaria de búsqueda; feed proactivo de hasta 200 registros | aion-proprietary | Hosted, API con clave |
-| Alternativas de análisis financiero / screening | no disponible | no disponible | no disponible | no disponible |
-
-No se dispone de información sobre modelos o sistemas comparables en la documentación proporcionada.
+No disponible. La documentación describe un sistema propietario alojado específico para análisis de empresas cotizadas indias; no se identifican en la información proporcionada modelos comparables de la misma categoría, tamaño o tarea. Los resultados de búsqueda web obtenidos corresponden a productos homónimos sin relación (videojuego AION de Gameforge/NCSoft y vehículo GAC AION).
 
 ## Limitaciones y advertencias
 
-- El producto no establece fraude, no predice probabilidades de impago, no proporciona asesoramiento de inversión, no emite ratings de crédito y no toma decisiones de préstamo o inversión.
-- Los rankings relativos son ayudas para decidir qué examinar; no son conclusiones sobre irregularidades.
-- Cobertura incompleta: algunas identidades cubiertas, principalmente listados SME, no tienen registros financieros para todos los ejercicios; un registro sin detalle de puntuación es no puntuado o solo de estado, nunca ROUTINE por ausencia.
-- Estar fuera del Top 200 no implica clasificación ROUTINE ni aprobación.
-- La fecha de salida diaria no es la fecha de obtención de cada presentación subyacente; los períodos de presentación y las fechas de obtención varían por empresa y campo. Un resultado trimestral aún no exigible no es una señal adversa por el mero hecho de no haberse presentado.
-- Los percentiles del modelo dependen de la población de entrada versionada y no son directamente comparables entre versiones sin contexto poblacional.
-- Los cribados forenses usan el ejercicio fiscal más reciente con todas las entradas requeridas; no aplican a bancos, NBFC ni aseguradoras. Un cribado sin sus entradas se lee como Not Evaluated, que no es un resultado limpio. Los umbrales no se publican.
-- La reconstrucción de caja se basa en estados financieros, no en un libro de transacciones bancarias, y la cobertura de historia acumulada es incompleta.
-- Los ratios pueden no estar disponibles, estar desactualizados o verse afectados por definiciones de reporte.
-- Idioma soportado: únicamente inglés.
-- Licencia propietaria (aion-proprietary): el uso comercial está restringido a los términos del plan contratado; no hay pesos ni código reutilizables.
-- No se documenta el comportamiento del modelo ante sesgos, ni tasas de alucinación, ni límites de contexto.
+- Licencia propietaria (`aion-proprietary`): el uso está sujeto a un acuerdo escrito; el repositorio no contiene código ejecutable ni pesos, por lo que no es posible inspeccionar ni ejecutar el modelo.
+- El sistema no establece fraude, no predice probabilidades de impago, no ofrece asesoramiento de inversión, no emite ratings de crédito y no toma decisiones de préstamo o inversión.
+- Los rankings relativos y las alertas son indicios para revisión, no conclusiones de mala conducta.
+- El tamaño del universo cubierto no es fijo: se recalcula en cada instantánea publicada y puede variar por altas y bajas de cotización, resolución de identidades, cobertura de fuentes y elegibilidad de publicación. No debe leerse como el número permanente de empresas del NSE.
+- La cobertura no equivale a todas las cotizaciones del NSE: la documentación advierte explícitamente de que no es una afirmación de cubrir todo el listado.
+- Una empresa fuera del feed Top 200 no está clasificada como ROUTINE ni descartada por ese motivo.
+- Algunas identidades cubiertas, principalmente listados SME, carecen de registros financieros de todos los años; un registro sin detalle de puntuación actual es "unscored" o solo de estado, nunca ROUTINE por ausencia.
+- Los percentiles dependen de la población de entrada y de la versión de la instantánea de entrada; valores de versiones distintas no son comparables sin contexto de población.
+- La fecha de salida diaria no es la fecha de descarga de cada presentación subyacente; un resultado trimestral aún no vencido no es una señal adversa por no haberse presentado.
+- Los idiomas publicados se limitan al inglés; no se documentan sesgos específicos ni tasas de alucinación, que serían no disponibles.
+- El repositorio en Hugging Face registra 0 descargas y 0 likes; la fecha del último commit consultado en la búsqueda es anterior al de creación, según los metadatos disponibles, lo que no aporta evidencia sobre madurez operativa.
 
 ## Enlaces
 
-- Hugging Face: https://huggingface.co/aion-analytics-india/aion-sentinel
+- Repositorio en Hugging Face: https://huggingface.co/aion-analytics-india/aion-sentinel
 - Página del modelo: https://aionanalytics.in/models/sentinel
-- Contrato de API pública: docs/SENTINEL_UNIVERSE_SEARCH.md (referenciado en la model card)
-- Resultados de búsqueda web: no se han encontrado enlaces relevantes al modelo; los resultados obtenidos corresponden al videojuego AION (Gameforge, NCSoft) y a la entrada «Aiôn» de Wikipedia, sin relación con este sistema.
+- Demo gratuito: https://aionanalytics.in/demo/sentinel
+- Vídeo demo (YouTube, 1:46): https://www.youtube.com/watch?v=osef-TNEsCc
+- Contrato de API pública (referencia en la model card): docs/SENTINEL_UNIVERSE_SEARCH.md

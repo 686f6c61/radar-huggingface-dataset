@@ -2,97 +2,95 @@
 
 ## Resumen
 
-LSRE (local software reverse engineering) es una aplicacion de escritorio para Windows x64 orientada al analisis estatico y dinamico de programas, binarios y archivos, ejecutada integramente en local. No es un modelo de lenguaje: el repositorio de Hugging Face `Salawat84/LSRE` distribuye una aplicacion compilada en Rust (build 0.4.0) junto con su interfaz grafica, no pesos de red neuronal. El proyecto lo desarrolla el usuario Salawat84 (repositorio GitHub `SalawatKoz/LSRE`) y se publica bajo licencia MIT.
+R-over 0.6.1 (ID `Salawat84/LSRE`) es una distribucion portable para Windows x64 de una aplicacion de escritorio enfocada a la inspeccion de programas y archivos, publicada por Salawat84. No es un modelo generativo: el repositorio contiene binarios compilados en Rust (`R-over.exe`, `craft-anything-cli.exe`, `craft-anything-web.exe`), herramientas externas empaquetadas y un unico conjunto de pesos de embeddings, `all-MiniLM-L6-v2`.
 
-La aplicacion resuelve el triaje y la inspeccion de artefactos sospechosos o desconocidos sin enviar datos a la nube: identifica el formato por firma (PE/ELF/Mach-O, APK/JAR/DEX, PDF, archivos comprimidos), extrae secciones, importaciones, exportaciones, firmas y callbacks TLS, y ofrece desensamblado y descompilacion mediante Ghidra en modo Deep. Ademas integra instrumentacion dinamica con Frida, analisis de telefonos via adb, reglas YARA-X y parsers Kaitai para formatos concretos.
+La aplicacion se presenta como un fork de Craft Anything 0.6.1 que permite ver de que estan compuestos ejecutables y aplicaciones, que hacen y con que se comunican, sin enviar archivos a la nube ni requerir cuenta. Incluye una interfaz grafica en egui con 323 herramientas y un cliente de linea de comandos con servidor MCP.
 
-Es relevante en el contexto de analisis de malware y auditoria de software porque combina en un solo binario autocontenido herramientas que habitualmente requieren cadenas de scripts dispares. La model card declara 323 herramientas integradas, aunque parte de ellas dependen de binarios externos instalados por el usuario (Ghidra, adb, JADX, Apktool, Frida, GDB/LLDB, mitmproxy, binwalk, unblob). El tamano del repositorio es de 0,1 GB y el artefacto principal es un archivo autoextraible de 7-Zip.
+Su relevancia practica radica en el enfoque local y portable: empaqueta motores de analisis estatico y dinamico (adb 37.0.1, Apktool 3.0.3, JADX 1.5.6, Vineflower 1.12.0, Rizin 0.9.1 y Frida 17.24.3 con Python 3.14) y suministra las sumas SHA-256 para verificar la integridad de la distribucion. El repositorio ocupa 1,2 GB y no registra descargas ni likes en el momento de la consulta.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | no disponible (aplicacion de escritorio; no es un modelo neuronal) |
-| Parametros totales | no disponible (no aplica) |
-| Parametros activos | no disponible (no aplica) |
-| Longitud de contexto | no disponible (no aplica) |
-| Tipos de cuantizacion | no disponible (no aplica) |
-| Idiomas soportados | ru, en (interfaz y documentacion) |
-| Licencia | MIT (interfaz basada en Craft Anything, MIT OR Apache-2.0) |
-| Formato de pesos | no disponible (distribucion como ejecutable `lsre.exe` y archivo SFX `LSRE-0.4.0-windows-x64-sfx.exe`) |
+| Arquitectura | No aplica como modelo generativo; es una aplicacion de escritorio en Rust con interfaz egui que integra motores de analisis y un modelo de embeddings (`all-MiniLM-L6-v2`) |
+| Parametros totales | No disponible |
+| Parametros activos | No aplica (no es MoE) |
+| Longitud de contexto | No disponible |
+| Tipos de cuantizacion | No disponible |
+| Idiomas soportados | Ruso (ru) e ingles (en) |
+| Licencia | MIT (heredada del proyecto base Craft Anything: MIT OR Apache-2.0) |
+| Formato de pesos | Pesos de embeddings `all-MiniLM-L6-v2` empaquetados en `CraftAnythingData/embeddings/all-MiniLM-L6-v2`; distribucion en ZIP portable (`R-over-0.6.1-windows-x64.zip`) con sumas SHA-256 |
 
 ## Arquitectura y entrenamiento
 
-No aplica en el sentido habitual: LSRE no es un modelo entrenado, sino una aplicacion nativa. El motor esta escrito en Rust y la interfaz grafica se construye sobre Craft Anything, un fork de UI con licencia MIT OR Apache-2.0 que usa egui y egui_kittest para pruebas de comportamiento. El binario `lsre.exe` solo importa 42 funciones de DLL del sistema Windows (`kernel32`, `user32`, `dwrite`, `dxgi`, `ole32`, `bcrypt`, `wintrust`, `ws2_32`, entre otras), sin dependencias de VC++ Redistributable, .NET, Java, Python ni Node.
+No existe un entrenamiento propio documentado. El repositorio distribuye una build portable de una aplicacion Rust (stable, toolchain GNU para Windows) con tres componentes ejecutables: `R-over.exe` (GUI en egui), `craft-anything-cli.exe` (CLI y servidor MCP) y `craft-anything-web.exe`. Las verificaciones declaradas en la model card se ejecutaron en Windows 11 x64 con los comandos `cargo +stable-x86_64-pc-windows-gnu metadata --no-deps` y `cargo +stable-x86_64-pc-windows-gnu build --release` para los tres crates (`craft-anything`, `craft-anything-cli`, `craft-anything-web`).
 
-La aplicacion incluye un componente de IA opcional: el chip "Pi" actua como supervisor de sesion y puede consultar una instancia local de Ollama en `127.0.0.1:11434`, o bien conectarse a proveedores externos (Gemini, OpenRouter) o a cualquier servidor con API compatible con OpenAI (LM Studio, Unsloth, DSH). No se documenta ningun modelo propio entrenado; el componente de IA es un cliente de modelos de terceros. La memoria local del analisis se almacena en SQLite con FTS5 y embeddings, y el grafo de relaciones se persiste en disco.
+El componente de aprendizaje automatico es un modelo de embeddings textuales de terceros, `all-MiniLM-L6-v2`, incluido con el proposito de ejecutarse en CPU. El resto de la pila son motores de analisis de aplicaciones: adb 37.0.1, Apktool 3.0.3, JADX 1.5.6, Vineflower 1.12.0, una version compacta de Rizin 0.9.1 y Frida 17.24.3 con Python 3.14 y frida-tools. Ghidra, JDK, Chromium y mitmproxy son dependencias externas opcionales que se localizan en el sistema. Hidra y YARA-X no estan integrados en la version 0.6.1 y tampoco se incluyen en el archivo.
 
 ## Capacidades
 
-- Triaje por firma de binarios PE, ELF y Mach-O, paquetes APK, JAR y DEX, documentos PDF y archivos comprimidos.
-- Extraccion de secciones, importaciones con nombres, exportaciones, PDB, firma digital, cabecera Rich, callbacks TLS y overlay.
-- Desensamblado y descompilacion mediante Ghidra en modo Deep, con grafo de llamadas, cadenas y referencias cruzadas (xrefs) y cache de proyectos.
-- Instrumentacion dinamica con Frida: enumeracion de procesos y modulos, inyeccion de scripts en el proceso objetivo y soporte de adb para dispositivos Android.
-- Deteccion con reglas YARA-X personalizadas y parsers Kaitai para png, sqlite3, gzip y pcap.
-- Conversion de YAML a JSON sin ejecucion de etiquetas.
-- Memoria local de hallazgos con busqueda FTS5, embeddings y grafo de relaciones.
-- Flujo de proyecto guiado: descomposicion, construccion, verificacion y refinamiento con evidencias en cada paso.
-- Integracion como servidor MCP para Claude Code, Gemini CLI, Codex, Cursor, VS Code y DSH mediante `craft-anything-cli.exe`.
-- Interfaz en ruso e ingles; editor de maquetas FigCraft integrado para diseno de prototipos.
+- Analisis de ejecutables y aplicaciones: despliegue de herramientas de decompilacion y desensamblado (JADX, Apktool, Vineflower, Rizin) sobre binarios y paquetes Android.
+- Analisis dinamico con Frida: localizacion de dispositivos mediante `frida-devices-find` (la verificacion publicada detecta 3 dispositivos) y ejecucion de instrumentacion.
+- Interfaz grafica con 323 herramientas disponibles desde la aplicacion de escritorio.
+- Modo CLI y servidor MCP: los comandos `--deep capabilities`, `--deep frida-devices-find` y `--format json` permiten integrar la aplicacion en flujos programaticos.
+- Interoperabilidad MCP: el subcomando `mcp` expone las herramientas a clientes compatibles con Model Context Protocol.
+- Generacion de embeddings de texto en CPU con `all-MiniLM-L6-v2` para tareas de busqueda y similitud semantica internas.
+- Ejecucion portable sin cuenta ni conexion a la nube: configuracion, registros y motores se guardan en `CraftAnythingData` junto al ejecutable (modo `portable.txt`).
 
 ## Casos de uso
 
-- Triaje rapido de muestras sospechosas: el analista arrastra un binario o archivo y obtiene en segundos el formato, las importaciones, la firma y los callbacks TLS, lo que permite clasificar la muestra antes de abrir herramientas mas pesadas.
-- Analisis estatico de malware con Ghidra: el modo Deep lanza el desensamblador y descompilador sobre el binario, genera grafo de llamadas y cachea el proyecto para revisiones posteriores, todo sin salir de la interfaz.
-- Analisis dinamico en Windows: mediante Frida se enumeran procesos y modulos, se inyecta un script en el proceso objetivo y se observa el comportamiento en ejecucion, util para confirmar hallazgos estaticos.
-- Analisis de aplicaciones Android: con adb y las herramientas JADX y Apktool conectadas, el flujo permite inspeccionar APK, DEX y manifiestos, y ejecutar instrumentacion en el dispositivo.
-- Auditoria de documentos y archivos comprimidos: los parsers Kaitai y el triaje por firma permiten inspeccionar PDF, png, sqlite3, gzip y pcap, y detectar contenido embebido u overlay.
-- Deteccion con reglas propias: un equipo de respuesta a incidentes puede cargar reglas YARA-X y ejecutarlas sobre las muestras recogidas, manteniendo los datos en local.
-- Integracion en flujos de agentes de codificacion: el binario CLI expone LSRE como servidor MCP, de modo que Claude Code, Cursor o VS Code pueden invocar las herramientas de analisis como parte de un pipeline automatizado.
-- Gestion de conocimiento de analisis: la memoria local con FTS5 y embeddings permite buscar hallazgos previos, relacionar muestras y reutilizar conclusiones entre sesiones.
+- Auditoria de paquetes Android: descompilar un APK con Apktool y JADX para revisar permisos, componentes exportados y manifiesto, con la ventaja de que todo el analisis ocurre en local sin subir el binario a servicios externos.
+- Ingenieria inversa de aplicaciones de escritorio o moviles: desensamblado de clases y metodos con Vineflower y Rizin desde la interfaz o la CLI, util para investigacion de seguridad y cumplimiento.
+- Analisis dinamico en dispositivos de prueba: deteccion de dispositivos conectados por Frida y trazado de llamadas en tiempo de ejecucion para estudiar el comportamiento real de una aplicacion en un entorno controlado.
+- Automatizacion en pipelines de seguridad: invocar `craft-anything-cli.exe --deep capabilities --format json` desde scripts para obtener un inventario JSON de motores disponibles y decidir que comprobaciones ejecutar.
+- Integracion con agentes mediante MCP: exponer las 323 herramientas al servidor MCP para que un asistente de codigo o un agente de analisis pueda lanzar comprobaciones de forma programatica y correlacionar resultados.
+- Busqueda semantica en informes de analisis: usar los embeddings de `all-MiniLM-L6-v2` en CPU para indexar hallazgos y recuperar informes similares sin depender de servicios externos.
+- Evaluacion de software en maquinas aisladas: la build portable en ZIP con sumas SHA-256 permite desplegar la herramienta en estaciones sin acceso a Internet y verificar la integridad del binario antes de ejecutarlo.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible. La model card unicamente reporta resultados de la bateria de pruebas del propio proyecto sobre Windows 11 x64 con Rust stable:
+No se han publicado resultados de benchmarks en la informacion disponible.
 
-| Prueba | Resultado |
-|---|---|
-| `cargo check --workspace --all-targets` | 0 errores |
-| `cargo build --release` | Finished |
-| `cargo test -p craft-anything-ui-egui --test smoke` | 108 passed, 0 failed |
-| `cargo test -p craft-anything-ui-egui --lib` | 111 passed, 1 ignored |
-| `cargo test -p craft-anything-ai --lib` | 540 passed, 1 ignored |
-| `lsre.exe --version` | craft-anything 0.4.0 |
+Las unicas verificaciones documentadas son comprobaciones funcionales de la build: `R-over.exe --version` devuelve `craft-anything 0.6.1`; `craft-anything-cli.exe --deep capabilities --format json` confirma la deteccion de los motores adb, jadx, apktool, frida, rizin y vineflower; y `craft-anything-cli.exe --deep frida-devices-find --format json` devuelve 3 dispositivos.
 
 ## Requisitos de hardware
 
-- Sistema operativo: Windows 10/11 x64 exclusivamente; no se distribuyen builds para Linux ni macOS.
-- VRAM: no aplica para el nucleo de la aplicacion; con GPU se usa aceleracion grafica del renderizado, y sin GPU se puede forzar el renderizado por software con la variable `CRAFT_ANYTHING_RENDERER=software`.
-- GPU recomendadas: no se especifican modelos concretos; cualquier GPU compatible con DXGI en Windows 11 deberia servir para el renderizado de la interfaz.
-- Cabe en GPU de consumo: si, aunque el requisito real es de CPU y memoria del sistema; el repositorio ocupa 0,1 GB y el binario importa solo DLL del sistema.
-- Despliegue: aplicacion de escritorio autocontenida; no requiere contenedores ni servidores de inferencia. Para el componente de IA opcional, se necesita Ollama en `127.0.0.1:11434` o un endpoint compatible con la API de OpenAI.
-- Dependencias externas opcionales: JDK 21 y Ghidra para el modo Deep (la aplicacion puede descargarlos y verificar su suma de control), adb, JADX, Apktool, Frida, GDB/LLDB, mitmproxy, binwalk y unblob.
+- VRAM: no aplica. El unico componente de inferencia es un modelo de embeddings pensado para CPU (`all-MiniLM-L6-v2`).
+- GPU: no se especifica ninguna GPU recomendada ni requerida.
+- CPU y memoria: no disponibles; la model card no publica minimos de CPU ni de RAM.
+- Almacenamiento: el repositorio ocupa 1,2 GB; el archivo ZIP incluye los binarios, las licencias, los motores portables y los pesos de embeddings.
+- Sistema operativo: Windows x64 (verificado en Windows 11 x64). No se declara soporte para Linux ni macOS.
+- Despliegue: distribucion portable en ZIP, sin instalador, con configuracion y motores en `CraftAnythingData` junto al ejecutable. Opciones de ejecucion: interfaz grafica (`R-over.exe`), CLI (`craft-anything-cli.exe`) y servidor web (`craft-anything-web.exe`).
 - Latencia y throughput: no disponibles.
+- Dependencias externas opcionales presentes en el sistema: Ghidra, JDK, Chromium y mitmproxy.
 
 ## Comparativa con modelos similares
 
-No disponible. LSRE no es un modelo de lenguaje y no se han proporcionado alternativas comparables en la informacion. Como referencia cualitativa del ecosistema de analisis local, podrian citarse suites como Ghidra, Cutter o Binary Ninja, pero no se dispone de datos de rendimiento del proyecto frente a ellas en la documentacion facilitada.
+No disponible. El repositorio no contiene un modelo de lenguaje publicable como ficha de pesos, sino una aplicacion de escritorio empaquetada, por lo que no existe una categoria de modelos comparables con parametros, contexto o benchmarks equiparables. Como referencia interna, el unico modelo de pesos incluido es `all-MiniLM-L6-v2`, un modelo de embeddings de terceros de proposito general sobre el que esta ficha no documenta datos propios.
+
+| Criterio | R-over 0.6.1 | Modelo de embeddings incluido (`all-MiniLM-L6-v2`) | Alternativas de la misma categoria |
+|---|---|---|---|
+| Naturaleza | Aplicacion de escritorio (Rust/GUI) | Modelo de embeddings de texto | No disponible |
+| Licencia | MIT | No documentada en la model card | No disponible |
+| Idiomas | ru, en | No documentado | No disponible |
+| Contexto | No disponible | No disponible | No disponible |
+| Plataforma | Windows x64 | CPU | No disponible |
 
 ## Limitaciones y advertencias
 
-- No es un modelo de IA: no genera texto, codigo ni razonamiento propio; cualquier capacidad de ese tipo depende de proveedores externos configurados por el usuario.
-- Plataforma unica: solo Windows 10/11 x64; no hay builds para Linux ni macOS.
-- Funciones incompletas en esta version: las pestanas "Predproekt" y "Fabrika" no estan incluidas en la build 0.4.0.
-- Pi sin Ollama funciona en modo reducido: solo contadores, registro y deteccion de repeticiones.
-- Los motores externos (Ghidra, adb, JADX, Apktool, Frida, GDB/LLDB, mitmproxy, binwalk, unblob) no se incluyen en el archivo y debe instalarlos el usuario; `doctor` solo informa de lo que se ha detectado.
-- El repositorio de Hugging Face no contiene pesos ni model card en el sentido habitual, por lo que las busquedas y filtros de la plataforma pueden clasificarlo de forma enganosa.
-- Al ser una herramienta de analisis de software potencialmente malicioso, su uso debe limitarse a entornos controlados y con autorizacion; la ejecucion de muestras con Frida o adb conlleva riesgo para el sistema anfitrion.
-- Licencia MIT para el codigo propio; la interfaz hereda MIT OR Apache-2.0 de Craft Anything, con textos completos en `LICENSE-MIT`, `LICENSE-APACHE` y `NOTICE`. No se documentan restricciones adicionales para uso comercial.
-- No se han publicado resultados de benchmarks ni evaluaciones independientes de la aplicacion en la informacion disponible.
+- No es un modelo generativo: no debe evaluarse como LLM ni asignarsele capacidades de razonamiento, generacion de codigo o tool calling propias de un modelo de lenguaje. Los tags y la descripcion apuntan a una aplicacion de analisis de software.
+- Plataforma limitada: solo Windows x64; no hay builds para Linux ni macOS.
+- Cobertura linguistica reducida: la interfaz y la documentacion se declaran en ruso e ingles; no se anuncia castellano.
+- Herramientas no integradas: Hidra y YARA-X no estan conectados en el codigo de la 0.6.1 ni incluidos en el archivo, por lo que no deben presuponerse capacidades de deteccion de reglas YARA o de analisis con Hidra.
+- Dependencias opcionales: Ghidra, JDK, Chromium y mitmproxy deben existir en el sistema; sin ellos algunas funciones no estaran disponibles.
+- Verificacion de integridad imprescindible: el paquete se distribuye como ZIP ejecutable; la model card exige comprobar las sumas SHA-256 con `SHA256SUMS.txt` antes de ejecutar los .exe.
+- Frida y adb implican instrumentacion de dispositivos y aplicaciones: su uso debe limitarse a equipos y software propios o con autorizacion explicita.
+- Actividad del repositorio muy baja: 0 descargas y 0 likes en el momento de la consulta, sin pipeline declarado ni historial de versiones en la informacion disponible; conviene tratar la build como no auditada por terceros.
+- Licencia: MIT en la raiz, con componentes heredados de Craft Anything bajo MIT OR Apache-2.0; deben conservarse `LICENSE-MIT`, `LICENSE-APACHE` y `NOTICE` en cualquier redistribucion.
 
 ## Enlaces
 
 - Repositorio en Hugging Face: https://huggingface.co/Salawat84/LSRE
-- Repositorio GitHub: https://github.com/SalawatKoz/LSRE
-- Release v0.4.0: https://github.com/SalawatKoz/LSRE/releases/tag/v0.4.0
-- Proyecto base de la interfaz (Craft Anything): https://github.com/storytold/craft-anything
+- Proyecto base Craft Anything: https://github.com/storytold/craft-anything
+- Documentacion de egui (interfaz grafica): no disponible como enlace en la informacion proporcionada
+- Paper, blog o demo adicionales: no disponible

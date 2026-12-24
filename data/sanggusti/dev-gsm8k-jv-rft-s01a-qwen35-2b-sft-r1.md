@@ -2,94 +2,98 @@
 
 ## Resumen
 
-`sanggusti/dev-gsm8k-jv-rft-s01a-qwen35-2b-sft-r1` es un checkpoint experimental de ajuste fino mediante LoRA sobre el modelo base `Qwen/Qwen3.5-2B`, desarrollado por el usuario `sanggusti` en el marco de un estudio de ajuste por preferencias nativo (denominado `s01a_language_medium`). El objetivo declarado es mejorar el rendimiento en razonamiento matematico de nivel escolar (GSM8K) en javanes (`jv`), un idioma de bajos recursos, combinando RFT-SFT (rejection fine-tuning / supervised fine-tuning) con adaptadores LoRA.
+`dev-gsm8k-jv-rft-s01a-qwen35-2b-sft-r1` es un adaptador LoRA publicado por el usuario `sanggusti` sobre el modelo base `Qwen/Qwen3.5-2B`, obtenido dentro de un estudio de ajuste por preferencias nativas (serie `s01a_language_medium`) con el método RFT-SFT (Rejection Fine-Tuning con Supervised Fine-Tuning). Su objetivo es mejorar el rendimiento en razonamiento matemático de nivel escolar (GSM8K) en javanés (`jv`), un idioma de bajos recursos.
 
-El modelo se publica como un checkpoint de desarrollo (pilot/smoke run), con fines de investigacion, bajo licencia MIT. Su relevancia radica en que documenta una linea de trabajo reproducible sobre adaptacion linguistica de modelos pequenos a idiomas de bajos recursos, con evaluaciones comparadas en javanes e ingles sobre el mismo conjunto de 1319 ejemplos.
+El checkpoint se etiqueta como versión de desarrollo (pilot/smoke run) y está pensado para investigación: la propia model card advierte de que es un checkpoint de desarrollo y que no se registraron los datos de entrenamiento ni los hiperparámetros más allá de la configuración del adaptador. El repositorio ocupa 3,9 GB en formato `safetensors` y se distribuye bajo licencia MIT.
 
-No se dispone de informacion sobre arquitectura interna, numero de parametros, longitud de contexto ni datos de entrenamiento en la documentacion proporcionada; el modelo base referencia a la familia Qwen3.5-2B, pero sus especificaciones no estan detalladas en la ficha del autor.
+La relevancia actual reside en que documenta una línea de trabajo reproducible (con configuración de serie, pines de revisiones de dataset, exportaciones de evaluación y registro de experimentos) para evaluar hasta qué punto el ajuste con datos de preferencia mejora el razonamiento matemático en lenguas infrarrepresentadas, comparando además el comportamiento en inglés con el mismo protocolo.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | no disponible (modelo base `Qwen/Qwen3.5-2B`, tipo `qwen3_5_text`) |
-| Parametros totales | no disponible |
-| Parametros activos | no disponible |
-| Longitud de contexto | no disponible |
-| Tipos de cuantizacion | no disponible |
-| Idiomas soportados | javanes (`jv`); evaluado tambien en ingles (`en`) |
+| Arquitectura | Transformer de texto (`qwen3_5_text`), adaptador LoRA sobre `Qwen/Qwen3.5-2B` |
+| Parametros totales | No disponible (el recuento de parámetros del repo figura sin verificar; no se debe inferir el tamaño de los pesos a partir de él) |
+| Parametros activos | No disponible (no se indica que el modelo sea MoE) |
+| Longitud de contexto | No disponible |
+| Tipos de cuantizacion | No disponible (el repo contiene `safetensors`; no se documentan variantes cuantizadas) |
+| Idiomas soportados | Javanés (`jv`) como idioma objetivo de entrenamiento; evaluación adicional en inglés (`en`). El campo de idiomas de la ficha de Hugging Face figura como no disponible |
 | Licencia | MIT |
-| Formato de pesos | safetensors (libreria `transformers`) |
+| Formato de pesos | `safetensors` (adaptador LoRA en Transformers) |
 
 ## Arquitectura y entrenamiento
 
-El checkpoint se obtiene mediante ajuste fino con LoRA sobre `Qwen/Qwen3.5-2B`. La configuracion del adaptador registrada incluye `lora_r = 16`, `lora_alpha = 32`, `lora_dropout = 0.05` y modulos objetivo que cubren las proyecciones de atencion y de mezcla de expertos/MLP: `q_proj`, `k_proj`, `v_proj`, `o_proj`, `out_proj`, `gate_proj`, `up_proj`, `down_proj`, `in_proj_qkv`, `in_proj_z`, `in_proj_a`, `in_proj_b`. La presencia de `in_proj_qkv`, `in_proj_z`, `in_proj_a` e `in_proj_b` sugiere componentes de tipo SSM o hibridos en el modelo base, aunque la arquitectura exacta no se detalla en la documentacion.
+El modelo parte de `Qwen/Qwen3.5-2B` y se ajusta mediante LoRA con los siguientes hiperparámetros declarados en la model card: `r = 16`, `alpha = 32`, `dropout = 0.05`, con módulos objetivo `down_proj`, `out_proj`, `o_proj`, `in_proj_b`, `k_proj`, `in_proj_qkv`, `v_proj`, `gate_proj`, `in_proj_z`, `q_proj`, `in_proj_a`, `up_proj` y `up_proj`. La nomenclatura de estos módulos indica una arquitectura con proyecciones de atención especializadas (tipo QKV lineal con puertas de estado), coherente con la familia Qwen 3.5.
 
-El metodo indicado es RFT-SFT (rejection fine-tuning seguido de supervised fine-tuning) dentro de un estudio de ajuste por preferencias nativo. No se registran en el repositorio los datos de entrenamiento concretos (composicion, numero de tokens ni proceso de generacion de preferencias), ni si hubo etapas adicionales de RLHF o DPO. El autor indica explicitamente que se trata de un checkpoint de desarrollo (pilot/smoke run) y que los hiperparametros mas alla de la configuracion del adaptador no estan registrados.
+El procedimiento es RFT-SFT: generación de respuestas candidatas, filtrado por recompensa (rechazo) y ajuste supervisado posterior sobre las muestras seleccionadas. No se registra en el repositorio el número de tokens de entrenamiento, la composición del dataset, ni si hubo etapas adicionales de RLHF o DPO. Tampoco se documentan técnicas de inferencia como decodificación especulativa.
 
 ## Capacidades
 
-- Generacion de texto conversacional (etiqueta `conversational`).
-- Razonamiento matematico de nivel escolar, orientado a GSM8K, con evaluacion especifica en javanes e ingles.
-- Adaptacion a un idioma de bajos recursos (javanes) mediante ajuste fino supervisado con LoRA.
-- Capacidad multilingue parcial: el autor reporta evaluacion tanto en `jv` como en `en`.
-- Compatibilidad con endpoints (`endpoints_compatible` en los tags), lo que indica que puede servirse mediante infraestructura de inferencia estandar de Hugging Face.
-- No se documentan capacidades de tool calling, function calling, agentes, vision, audio ni modo de razonamiento explicito (etiquetas think).
+- Generación de texto conversacional en formato de chat (`conversational`).
+- Razonamiento aritmético de nivel GSM8K, con especial foco en javanés: 0,3002 de exactitud en el conjunto de evaluación `jv` (n = 1319).
+- Razonamiento aritmético en inglés: 0,7657 de exactitud en el conjunto de evaluación `en` (n = 1319), lo que sugiere transferencia parcial pero una brecha notable respecto al inglés.
+- Capacidad multilingüe limitada y no documentada formalmente: solo se declara `jv` como idioma de entrenamiento y se evalúa en `en`.
+- Al ser un adaptador LoRA sobre un modelo base, hereda las capacidades de texto del base, pero no se documentan tool calling, function calling, modo agente ni razonamiento multi-paso más allá del dominio matemático evaluado.
+- No se documentan capacidades de visión ni audio.
+- No se documenta un modo de razonamiento explícito (etiquetas think) para este checkpoint.
 
 ## Casos de uso
 
-- Investigacion en adaptacion linguistica de bajos recursos: el checkpoint sirve como referencia reproducible para estudiar como el ajuste fino con LoRA sobre un modelo de 2B afecta al rendimiento en javanes frente a ingles en tareas aritmeticas.
-- Evaluacion comparativa de metodos de ajuste por preferencias: al estar integrado en un estudio con ledger de experimentos (`docs/experiments.md`), permite comparar RFT-SFT frente a otras condiciones de la matriz `s01a_language_medium`.
-- Generacion de respuestas aritmeticas en javanes para prototipos educativos: con una precision del 30,02 % en el conjunto dev de javanes, es adecuado para experimentacion en tutoria matematica de bajo coste, no para despliegue en produccion.
-- Analisis de transferencia entre idiomas: la evaluacion paralela en `en` (76,57 %) y `jv` (30,02 %) permite medir la brecha de rendimiento entre idiomas y disenar estrategias de aumento de datos.
-- Punto de partida para ajustes adicionales: al publicarse como adaptador LoRA sobre Qwen3.5-2B, puede servir como base para continuar el entrenamiento con mas datos o con tecnicas de preferencia adicionales.
-- Validacion de pipelines de evaluacion con `numeric_match_locale`: el checkpoint y sus intervalos de Wilson al 95 % permiten probar herramientas de scoring numerico localizado en entornos de investigacion.
+- Evaluación académica de ajuste por preferencias en lenguas de bajos recursos: usar `sanggusti/gsm8k-jv@2b92d78b` como banco de pruebas reproducible junto con el adaptador para medir el efecto de RFT-SFT sobre razonamiento matemático en javanés.
+- Investigación de transferencia entre idiomas: comparar la exactitud en `jv` (0,3002) y en `en` (0,7657) con el mismo conjunto de 1319 ejemplos para cuantificar el gap multilingüe de un modelo de 2B.
+- Línea base para experimentos de datos y currículo: reutilizar la configuración de serie (`configs/series/s01a_language_medium.yaml`) como punto de partida para variantes de la serie `s01a` con distintos idiomas o presupuestos de datos.
+- Reproducción de pipelines LoRA: servir como ejemplo de integración de adaptadores con la librería `transformers` y de pinning de revisiones de dataset (`data/dataset_revisions.json`).
+- Prototipado de asistentes educativos en javanés: integrar el adaptador en una demo de resolución paso a paso de problemas aritméticos escolares, siempre con revisión humana dada la exactitud del 30 %.
+- Estudio de calibración y confianza: usar las métricas con intervalos de Wilson 95 % publicadas como referencia para análisis estadísticos de detectabilidad en modelos de 2B.
+- Fine-tuning incremental sobre dominio: partir del adaptador como inicialización para ajustes posteriores con datos javanés propios, dado que el checkpoint es de desarrollo y no está validado en producción.
 
 ## Benchmarks y rendimiento
 
-Evaluacion con el scorer `numeric_match_locale` (principal), intervalos de Wilson al 95 %, sobre 1319 ejemplos en cada idioma. El autor indica que no hay referencia del modelo base disponible para estos conjuntos (evaluaciones dev fuera de la matriz).
+Evaluación declarada en la model card, con scorer `numeric_match_locale` e intervalos de confianza de Wilson al 95 %:
 
-| Eval | Condicion | Precision | n | Base | Delta | Datos de evaluacion |
+| Eval | Condición | Exactitud | n | Base | Delta | Conjunto de evaluación |
 |---|---|---|---|---|---|---|
 | jv | dev eval (fuera de la matriz) | 0,3002 [0,276; 0,326] | 1319 | ? | ? | `sanggusti/gsm8k-jv@2b92d78b` |
 | en | dev eval (fuera de la matriz) | 0,7657 [0,742; 0,788] | 1319 | ? | ? | `sanggusti/gsm8k-en@7b1298ef` |
 
-No se han publicado resultados de benchmarks adicionales (MMLU, HumanEval, etc.) en la informacion disponible.
+No se publican métricas base de referencia ni comparativas con otros adaptadores; no se informa la configuración de decodificación empleada.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible en la documentacion del autor. El tamano del repositorio es de 3,9 GB, pero el autor advierte explicitamente que el recuento de parametros no esta verificado y que no debe inferirse el tamano de pesos ni la VRAM a partir de el.
-- GPU recomendadas: no disponible.
-- Encaje en GPU consumer: no disponible; no se puede confirmar sin conocer el tamano real de pesos.
-- Opciones de despliegue: la libreria declarada es `transformers`; los tags incluyen `endpoints_compatible`, lo que sugiere compatibilidad con la infraestructura de inferencia de Hugging Face. No se documenta soporte para vLLM, llama.cpp, Ollama ni TGI.
+- VRAM estimada: no disponible. La model card no documenta tamaño de pesos ni requisitos; el tamaño de repo (3,9 GB) corresponde a artefactos almacenados y el propio autor advierte de que el recuento de parámetros no está verificado, por lo que no se debe inferir la VRAM a partir de él.
+- GPU recomendadas: no disponible. Por el nombre del base (`Qwen/Qwen3.5-2B`) se espera un perfil de inferencia de rango bajo, pero no hay mediciones publicadas en la ficha.
+- Ajuste en GPU de consumo: no disponible (no documentado).
+- Opciones de despliegue: la ficha está marcada como `endpoints_compatible`, por lo que es compatible con Inference Endpoints de Hugging Face; con `transformers` puede cargarse aplicando el adaptador sobre `Qwen/Qwen3.5-2B`. No se documentan soporte para vLLM, llama.cpp, Ollama ni TGI, ni variantes GGUF.
 - Latencia y throughput: no disponibles.
 
 ## Comparativa con modelos similares
 
-No se dispone de datos suficientes en la informacion proporcionada para comparar este checkpoint con alternativas concretas (parametros, contexto, rendimiento o disponibilidad de modelos comparables no estan documentados). El unico punto de referencia interno es el propio modelo base `Qwen/Qwen3.5-2B`, cuyo rendimiento en los conjuntos dev no se reporta ("?" en la tabla de evaluacion).
+No hay datos publicados en la ficha para construir una comparativa con alternativas de la misma categoría (modelos de 2B ajustados para matemáticas en javanés o en lenguas de bajos recursos). Lo único explícitamente comparable que aparece es el modelo base:
 
-| Modelo | Parametros | Contexto | Rendimiento GSM8K jv | Licencia | Disponibilidad |
-|---|---|---|---|---|---|
-| Este checkpoint (LoRA sobre Qwen3.5-2B) | no disponible | no disponible | 0,3002 (n=1319) | MIT | Hugging Face |
-| Qwen/Qwen3.5-2B (base) | no disponible | no disponible | no disponible | no disponible | Hugging Face |
-| Alternativas comparables | no disponible | no disponible | no disponible | no disponible | no disponible |
+| Modelo | Parametros | Contexto | Rendimiento GSM8K jv | Rendimiento GSM8K en | Licencia | Disponibilidad |
+|---|---|---|---|---|---|---|
+| sanggusti/dev-gsm8k-jv-rft-s01a-qwen35-2b-sft-r1 | No disponible (base Qwen3.5-2B) | No disponible | 0,3002 (n=1319) | 0,7657 (n=1319) | MIT | Adaptador LoRA en Hugging Face |
+| Qwen/Qwen3.5-2B (base) | No disponible | No disponible | ? (no evaluado en la matriz) | ? (no evaluado en la matriz) | No disponible | Hugging Face |
+
+Otras alternativas de la misma categoría: no disponible.
 
 ## Limitaciones y advertencias
 
-- Checkpoint de desarrollo (pilot/smoke run): el propio autor lo declara como tal; no debe usarse en produccion sin validacion adicional.
-- Datos de entrenamiento no registrados en el repositorio, lo que impide auditar la composicion del dataset y evaluar riesgos de contaminacion.
-- Hiperparametros incompletos: solo se documenta la configuracion del adaptador LoRA; el resto de hiperparametros de entrenamiento no esta registrado.
-- Brecha de idioma significativa: 30,02 % de precision en javanes frente a 76,57 % en ingles sobre el mismo tamano de muestra, lo que indica que la adaptacion al javanes es limitada.
-- No hay referencia del modelo base en los conjuntos dev, por lo que no se puede cuantificar la mejora (delta) atribuible al ajuste fino.
-- Riesgo de alucinacion en razonamiento aritmetico: con una precision del 30 % en javanes, una proporcion elevada de respuestas sera incorrecta.
-- Restricciones de licencia: MIT permite uso comercial, pero al ser un checkpoint de investigacion y derivado de un modelo base, deben verificarse las condiciones de la licencia de `Qwen/Qwen3.5-2B` antes de cualquier uso comercial.
-- Idiomas soportados: solo se declara javanes (`jv`) en la model card; el rendimiento en otros idiomas distintos del ingles no esta documentado.
-- Sesgos conocidos: no disponibles en la informacion proporcionada.
+- Es un checkpoint de desarrollo (pilot/smoke run); no está validado para producción.
+- No se registran los datos de entrenamiento ni hiperparámetros más allá de la configuración del adaptador (`lora_r`, `lora_alpha`, `lora_dropout`, `target_modules`), lo que impide reproducir el entrenamiento o hacer auditoría de datos.
+- No existe referencia base en la evaluación: las columnas `Base` y `Delta` figuran como desconocidas, de modo que no se puede afirmar que el adaptador mejore al modelo base.
+- Exactitud baja en javanés (0,3002, IC 95 % [0,276; 0,326]): conviene tratar las salidas como sugerencias sujetas a verificación humana, particularmente en aplicaciones educativas.
+- Riesgo de alucinación no cuantificado: no se ofrece tasa de error por paso, solo coincidencia numérica exacta; los razonamientos intermedios no están evaluados.
+- Brecha multilingüe marcada: 0,7657 en inglés frente a 0,3002 en javanés con el mismo tamaño de evaluación.
+- El recuento de parámetros del repositorio está sin verificar; no se deben extrapolar requisitos de memoria ni latencias a partir de él.
+- No se documenta la longitud de contexto efectiva ni el comportamiento en conversaciones largas.
+- La licencia MIT permite uso comercial, pero la documentación del base `Qwen/Qwen3.5-2B` no se detalla en esta ficha y debe consultarse para cumplir sus términos antes de un despliegue productivo.
+- No se documenta la configuración de decodificación usada en la evaluación, lo que dificulta la comparación directa con otros resultados.
 
 ## Enlaces
 
-- Hugging Face: https://huggingface.co/sanggusti/dev-gsm8k-jv-rft-s01a-qwen35-2b-sft-r1
+- Modelo en Hugging Face: https://huggingface.co/sanggusti/dev-gsm8k-jv-rft-s01a-qwen35-2b-sft-r1
 - Modelo base: https://huggingface.co/Qwen/Qwen3.5-2B
-- Conjunto de evaluacion en javanes: `sanggusti/gsm8k-jv@2b92d78b`
-- Conjunto de evaluacion en ingles: `sanggusti/gsm8k-en@7b1298ef`
-- Referencias internas del estudio (mencionadas en la model card, sin URL): `configs/series/s01a_language_medium.yaml`, `data/dataset_revisions.json`, `docs/experiments.md` (seccion 3)
+- Dataset de evaluación en javanés: https://huggingface.co/datasets/sanggusti/gsm8k-jv (revisión `2b92d78b`)
+- Dataset de evaluación en inglés: https://huggingface.co/datasets/sanggusti/gsm8k-en (revisión `7b1298ef`)
+- Referencias de linaje citadas en la model card (no verificables desde la búsqueda): `configs/series/s01a_language_medium.yaml`, `data/dataset_revisions.json`, `docs/experiments.md` (sección 3)

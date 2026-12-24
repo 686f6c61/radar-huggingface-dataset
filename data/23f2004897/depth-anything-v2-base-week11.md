@@ -2,93 +2,82 @@
 
 ## Resumen
 
-Depth Anything V2 Base Week 11 es un ajuste fino (fine-tuning) del modelo Depth Anything V2 Base de 97,47 millones de parámetros, especializado en estimación de profundidad monocular sobre imágenes de carretera degradadas por condiciones de baja iluminación y ruido. Lo desarrolla el usuario 23f2004897 y se publica como un checkpoint de la semana 11 de un proceso de entrenamiento, presumiblemente dentro de un curso o proyecto de investigación. El modelo resuelve un problema concreto: los modelos de profundidad genéricos pierden precisión cuando la imagen de entrada tiene poco contraste o ruido de sensor, algo habitual en cámaras de vehículos nocturnas.
+`23f2004897/depth-anything-v2-base-week11` es un fine-tuning de Depth Anything V2 Base, el modelo de estimacion de profundidad monocular de Depth Anything, especializado en imagenes de carretera degradadas (baja iluminacion y ruido). Lo publica el usuario 23f2004897 como experimento de la "semana 11" de un curso o proyecto, con 97,47 millones de parametros y pesos en safetensors.
 
-La relevancia práctica está en aplicaciones de conducción autónoma, robótica móvil y sistemas de asistencia que operan de noche o con sensores de bajo coste. Al partir de la arquitectura DINOv2-based de Depth Anything V2, hereda su capacidad de generalización, pero el ajuste se ha realizado sobre 6686 imágenes con un objetivo de pérdida en el espacio del leaderboard (128x128, normalización min-max por imagen), alcanzando un RMSE de validación de 12,838 en escala 0-255 con flip TTA.
+El modelo resuelve un problema concreto: la estimacion de profundidad relativa en escenarios nocturnos o con ruido, donde los modelos de profundidad genericos pierden precision. Mantiene la interfaz de la libreria `depth-anything-v2` y de `transformers` (`AutoModelForDepthEstimation`), lo que facilita su sustitucion directa en pipelines existentes.
 
-Es un modelo pequeño (0,4 GB en safetensors) y ligero, pensado para inferencia rápida y despliegue en entornos con recursos limitados. La model card es muy escueta y no documenta licencia, idiomas ni composición detallada del dataset, por lo que varios apartados de esta ficha quedan como "no disponible".
+Es relevante como ejemplo de adaptacion por dominio de un modelo base de profundidad, aunque su ecosistema es minimo: cero descargas, cero likes y sin licencia declarada, por lo que no deberia usarse en produccion sin validar origen y terminos.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Depth Anything V2 (encoder DINOv2 + decoder de profundidad monocular) |
+| Arquitectura | Depth Anything V2 Base (encoder ViT-B seguido de cabezal DPT de estimacion de profundidad; afiliada a `depth-anything-v2`) |
 | Parametros totales | 97.470.785 |
-| Parametros activos | no aplica (no es MoE) |
-| Longitud de contexto | no aplica (modelo de visión, entrada 256x256 redimensionada a 266x266) |
-| Tipos de cuantizacion | no disponible (pesos en safetensors; cuantización a FP16/INT8 posible vía herramientas externas) |
-| Idiomas soportados | no disponible (no procesa texto) |
-| Licencia | no disponible |
-| Formato de pesos | safetensors |
+| Parametros activos | No aplica (no es MoE) |
+| Longitud de contexto | No aplica (modelo de vision; entrada 256x256 redimensionada a 266x266) |
+| Tipos de cuantizacion | No disponible |
+| Idiomas soportados | No aplicable (entrada visual); no disponibles |
+| Licencia | No disponible |
+| Formato de pesos | Safetensors (tamano del repo: 0,8 GB) |
 
 ## Arquitectura y entrenamiento
 
-El modelo sigue la arquitectura de Depth Anything V2, que combina un backbone DINOv2 (ViT) como encoder con un decoder de profundidad densa que produce un mapa de profundidad relativa. La entrada es una imagen RGB de 256x256 redimensionada a 266x266, normalizada con media y desviación estándar de ImageNet. La salida es profundidad relativa donde valores altos indican cercanía (near = high).
+El modelo parte de `depth-anything/Depth-Anything-V2-Base-hf`, un estimador de profundidad monocular basado en un encoder ViT-B y un cabezal de decodificacion tipo DPT. La entrada es RGB de 256x256 redimensionada a 266x266 con normalizacion ImageNet (media y desviacion estandar). La salida es profundidad relativa con la convencion de que lo cercano toma valores altos.
 
-El ajuste fino se realizó sobre 6686 imágenes de carretera degradadas (baja iluminación y ruido), con una pérdida calculada en el espacio del leaderboard: resolución 128x128 y normalización min-max por imagen. No se documenta el número de tokens de entrenamiento (no aplica en visión), la composición exacta del dataset, ni si hubo etapas de RLHF o DPO (no aplicables a un modelo de profundidad). La innovación principal es la adaptación del modelo base a un dominio degradado específico, mejorando la robustez frente a ruido y poca luz sin cambiar la arquitectura.
+El fine-tuning se realizo sobre 6.686 imagenes de carretera degradadas (baja iluminacion y ruido) con una funcion de perdida calculada en el espacio del leaderboard, a 128x128 con normalizacion min-max por imagen. La validacion reporta un RMSE de 12,905 en escala 0-255 con flip TTA. No se documentan datos de RLHF/DPO ni innovaciones tecnicas adicionales mas alla del ajuste por dominio.
 
 ## Capacidades
 
-- Estimación de profundidad monocular relativa a partir de una imagen RGB.
-- Robustez mejorada frente a imágenes de baja iluminación y ruido de sensor (dominio de entrenamiento).
-- Salida densa de profundidad con valores relativos (cercanía alta = valor alto).
-- Inferencia con flip TTA (test-time augmentation) para mejorar la precisión, según la validación reportada.
-- No soporta tool calling ni function calling (no es un modelo de lenguaje).
-- No soporta agentes ni razonamiento multi-paso.
-- No tiene capacidades multilingües (no procesa texto).
-- No dispone de modo thinking, visión general, audio ni otras capacidades multimodales más allá de la profundidad.
+- Estimacion de profundidad relativa monocular en imagenes RGB.
+- Enfoque especifico en imagenes degradadas: baja iluminacion y ruido.
+- Funciona con la API `AutoModelForDepthEstimation` de `transformers` y con la libreria `depth-anything-v2`.
+- Introduccion simple: 256x256 -> 266x266, normalizacion ImageNet.
+- Sin soporte declarado de tool calling, agentes, multimodalidad de texto, audio ni generacion de lenguaje.
 
 ## Casos de uso
 
-- Conducción autónoma nocturna: el modelo estima profundidad en imágenes de carretera con poca luz, permitiendo al sistema de percepción detectar obstáculos y estimar distancias cuando los sensores ópticos convencionales fallan por falta de contraste.
-- Asistencia a la conducción (ADAS): integrado en un pipeline de visión a bordo, genera mapas de profundidad en tiempo real para alertas de colisión frontal en condiciones de iluminación adversas.
-- Robótica móvil en interiores oscuros: un robot de servicio puede usar el modelo para navegar en almacenes o pasillos con iluminación mínima, estimando la distancia a paredes y objetos a partir de una cámara RGB de bajo coste.
-- Reconstrucción 3D en fotogrametría de escenas nocturnas: a partir de secuencias de imágenes con ruido, el modelo proporciona mapas de profundidad que alimentan pipelines de reconstrucción densa.
-- Preprocesado para segmentación y detección: el mapa de profundidad sirve como canal adicional en modelos de detección de peatones o vehículos en imágenes nocturnas, mejorando la separación de objetos cercanos y lejanos.
-- Evaluación de calidad de sensores: el RMSE de validación (12,838 en escala 0-255) permite usar el modelo como referencia para comparar cámaras o algoritmos de denoising en condiciones de baja luz.
-- Investigación en robustez visual: sirve como baseline para estudiar cómo afecta el ruido y la baja iluminación a la estimación de profundidad, gracias a su ajuste específico en ese dominio.
+- Percepcion para vehiculos autonomos en condiciones nocturnas: el modelo estima distancia relativa de obstaculos en imagenes de carretera con poca luz, aprovechando el fine-tuning especifico en este dominio.
+- Preprocesado para sistemas ADAS de bajo coste: permite obtener mapas de profundidad aproximados a partir de una unica camara RGB en condiciones de ruido, sin depender de LiDAR.
+- Analisis de trafico de videovigilancia nocturna: extrae profundidad relativa para segmentar peatones, vehiculos y obstaculos en condiciones de iluminacion precaria.
+- Generacion de pseudo-etiquetas de profundidad para pipelines de conduccion: su salida puede usarse como supervision en modelos de deteccion 3D o planificacion.
+- Experimentacion academica en adaptacion por dominio de modelos de profundidad: sirve como referencia de fine-tuning de 97,47 millones de parametros con 6.686 imagenes y metrica RMSE 12,905 validada con flip TTA.
+- Robotica movil en entornos con iluminacion baja: integracion en bucle de navegacion para obtener mapas de profundidad por frame en un encoder ViT-B ligero.
 
 ## Benchmarks y rendimiento
 
-| Metrica | Valor |
-|---|---|
-| RMSE de validación (escala 0-255, flip TTA) | 12,838 |
-| Imágenes de entrenamiento | 6686 |
-| Resolución de pérdida | 128x128 (normalización min-max por imagen) |
-
-No se han publicado resultados de benchmarks adicionales (MMLU, HumanEval, GSM8K, etc.) en la información disponible, ya que no aplican a un modelo de estimación de profundidad. Tampoco se ofrecen comparaciones con otros modelos en la model card.
+No se han publicado resultados de benchmarks comparativos en la informacion disponible. El unico dato reportado es la validacion RMSE (escala 0-255, flip TTA) de 12,905 sobre el conjunto de validacion del fine-tuning.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: inferior a 1 GB en FP32 (97,5 M de parámetros, ~0,4 GB de pesos); en FP16 alrededor de 0,2 GB.
-- GPU recomendadas: cualquier GPU moderna con al menos 2 GB de VRAM; funciona en RTX 3060, RTX 4090, A100, H100 sin problema.
-- Cabe en GPU de consumo: sí, en cualquier GPU consumer con 2 GB o más (GTX 1650, RTX 3050, etc.), e incluso en CPU para inferencia por lotes pequeños.
-- Opciones de despliegue: `transformers` con `AutoModelForDepthEstimation`, exportación a ONNX, TensorRT, o integración en pipelines de PyTorch. No se documenta soporte nativo en vLLM, llama.cpp u Ollama (no aplican a visión).
-- Latencia y throughput estimados: no disponibles en la información proporcionada; por el tamaño del modelo se espera latencia de milisegundos en GPU moderna, pero no hay datos oficiales.
+- VRAM estimada para inferencia: aproximadamente 0,4-1 GB en fp16/fp32 con entrada 266x266, dado el tamano de 97,47 millones de parametros; el repo ocupa 0,8 GB en safetensors.
+- GPU recomendadas: cualquier GPU con al menos 2 GB de VRAM; por ejemplo RTX 3050, RTX 4060, RTX 4090, A100 o H100. El modelo es pequeno para estas tarjetas.
+- Cabe en GPU consumer: si, en practicamente cualquier GPU moderna y tambien en CPU para inferencia por lotes pequenos.
+- Opciones de despliegue: `transformers` (`AutoModelForDepthEstimation`), libreria `depth-anything-v2`; no se documenta soporte GGUF, vLLM, Ollama ni TGI.
+- Latencia y throughput: no disponibles.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto/entrada | Rendimiento | Licencia | Disponibilidad |
+| Modelo | Parametros | Tipo | Ajuste de dominio | Licencia | Estado |
 |---|---|---|---|---|---|
-| Depth Anything V2 Base Week 11 (este) | 97,47 M | Imagen 256x256 (redim. 266x266) | RMSE 12,838 (val, flip TTA) | no disponible | Hugging Face |
-| Depth Anything V2 Base (original) | ~97 M | Imagen variable | no disponible en esta ficha | no disponible | Hugging Face |
-| MiDaS (modelos pequeños) | ~30-100 M | Imagen variable | no disponible | MIT (según versión) | Hugging Face / GitHub |
-| ZoeDepth | ~100-300 M | Imagen variable | no disponible | no disponible | Hugging Face |
+| 23f2004897/depth-anything-v2-base-week11 | 97,47 M | Depth Anything V2 Base fine-tuned | Imagenes de carretera con poca luz y ruido | No disponible | 0 descargas, 0 likes |
+| depth-anything/Depth-Anything-V2-Base-hf | ~97 M (base) | Depth Anything V2 Base | Generico | No disponible en esta ficha | Modelo base oficial de la familia |
+| Depth Anything V2 (familia Small/Base/Large) | ~24,8 M / 97 M / 335 M | Depth Anything V2 | Generico | No disponible en esta ficha | Familia de referencia |
 
-La comparación cuantitativa con alternativas no está disponible en la información proporcionada; solo se conoce el RMSE de validación del modelo ajustado. El modelo base Depth Anything V2 Base es el referente directo, pero no se documentan sus métricas en esta ficha.
+La comparativa detallada con otros estimadores de profundidad (MiDaS, ZoeDepth, Marigold) no esta disponible en la informacion proporcionada.
 
 ## Limitaciones y advertencias
 
-- Sesgos conocidos: no documentados; al entrenarse sobre imágenes de carretera degradadas, puede generalizar peor a otros dominios (interiores, escenas diurnas limpias).
-- Riesgo de alucinación: en modelos de profundidad se traduce en mapas de profundidad incorrectos en regiones sin textura o con oclusiones; no hay evaluación específica reportada.
-- Limitaciones de contexto o idioma: no aplica idioma (modelo visual); la entrada está limitada a 256x256 redimensionada a 266x266, lo que puede perder detalle en imágenes de alta resolución.
-- Restricciones de licencia para uso comercial: la licencia no está disponible, por lo que no se puede confirmar si permite uso comercial; es un riesgo importante para producción.
-- Caveat importante para producción: el modelo es un checkpoint de la semana 11 de un proyecto, con 0 descargas y 0 likes, sin documentación de dataset ni proceso de validación externo; se recomienda validar exhaustivamente antes de usarlo en sistemas críticos.
-- La model card no especifica la composición del dataset de entrenamiento ni posibles sesgos demográficos o geográficos.
+- Licencia no declarada: no hay terminos legales publicados, lo que impide un uso comercial seguro sin confirmacion del autor.
+- Cero descargas y cero likes: no hay evidencia de uso ni de reproducibilidad de los resultados reportados.
+- Rendimiento validado solo con una metrica (RMSE 12,905 con flip TTA) sobre el conjunto de validacion del fine-tuning; sin evaluaciones en datasets publicos de referencia.
+- Fine-tuning especializado en imagenes de carretera degradadas; el comportamiento fuera de ese dominio (interiores, imagenes aereas, escenas sin degradacion) no esta documentado.
+- Salida de profundidad relativa (no metrica) y con normalizacion min-max por imagen, por lo que no debe interpretarse como distancia absoluta.
+- Entrada limitada a 256x256 redimensionada a 266x266: pierde detalle en escenas de alta resolucion.
+- No es un modelo de lenguaje: no soporta instrucciones, texto ni tareas multimodales.
+- Riesgo de artefactos y sesgos heredados del modelo base Depth Anything V2 Base, no caracterizados en esta ficha.
 
 ## Enlaces
 
 - Hugging Face: https://huggingface.co/23f2004897/depth-anything-v2-base-week11
 - Modelo base: https://huggingface.co/depth-anything/Depth-Anything-V2-Base-hf
-- Repositorio Depth Anything V2 (referencia): https://github.com/DepthAnything/Depth-Anything-V2
-- Paper Depth Anything V2 (referencia): https://arxiv.org/abs/2406.09414

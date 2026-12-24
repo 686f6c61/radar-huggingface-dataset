@@ -54,9 +54,9 @@
   "benchmarks": [],
   "sources": [
     {
-      "title": "将基础模型中的原生机器人控制从预训练扩展到实时部署 - arXivDaily",
-      "url": "https://www.arxivdaily.com/papers/2612.22941",
-      "snippet": "vor 5 Tagen ... 以Qwen3.5-9B为基础，我们通过两阶段具身CPT（约450亿个联合token）、27.8万上下文的协同SFT以及采用前沿折扣策略优化（FDPO）的KL正则化多轮RL训练SPAR。"
+      "title": "manyuan97/SPAR-9B-CoSFT - Hugging Face",
+      "url": "https://huggingface.co/manyuan97/SPAR-9B-CoSFT",
+      "snippet": "11.12.2026 ... Model Details · Backbone: Unmodified Qwen/Qwen3.5-9B (24 Gated DeltaNet + 8 Full-Attention layers; zero extra action heads or vocabulary surgery) ..."
     }
   ]
 }
